@@ -89,6 +89,9 @@ public final class RadarAddonNetwork {
                 real(CannonScopeFirePacket::handle), Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(id++, CannonScopeRangeZeroPacket.class, CannonScopeRangeZeroPacket::encode, CannonScopeRangeZeroPacket::decode,
                 real(CannonScopeRangeZeroPacket::handle), Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        // CREW-P3S zero (card 3.6): the T0 item screen still sends its mag / reticle here (unchanged real packet and handler)
+        INSTANCE.registerMessage(id++, CannonScopeSettingsPacket.class, CannonScopeSettingsPacket::encode, CannonScopeSettingsPacket::decode,
+                real(CannonScopeSettingsPacket::handle), Optional.of(NetworkDirection.PLAY_TO_SERVER));
         RadarAddonMod.LOGGER.info("[P3S-MAIN] bench main channel: {} scope packets", id);
     }
 

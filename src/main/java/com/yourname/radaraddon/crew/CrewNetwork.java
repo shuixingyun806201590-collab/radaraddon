@@ -11,8 +11,9 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Protocol 2 (CREW-P3): 1 = {@link CrewGunPacket} (C2S, the gun sight's intent), 2 = {@link CrewGunStatusPacket} (S2C, the
  * gun's state for the seated players).
  * Protocol 3 (CREW-P3S): {@link CrewGunPacket}'s flags byte gains bit 1 = manual traverse; 3 = {@link CrewGunOpticsPacket}
- * (S2C, the T0 gun scope on the vehicle's gun). Both sides check with {@code PROTOCOL::equals}: a 2 / 3 mix is refused at the
- * login handshake (review L3').
+ * (S2C, the T0 gun scope on the vehicle's gun); 4 = {@link CrewGunZeroPacket} (C2S, a T0 scope's zero range from the crew view
+ * or the item screen; user 11-18, added inside P3S before it merged, so still protocol 3). Both sides check with
+ * {@code PROTOCOL::equals}: a 2 / 3 mix is refused at the login handshake (review L3'). Next free message id: 5.
  * Changing a packet's fields / ids / meaning on either side raises the protocol. Top-level.
  */
 public final class CrewNetwork {
@@ -34,6 +35,8 @@ public final class CrewNetwork {
                 CrewGunStatusPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(3, CrewGunOpticsPacket.class, CrewGunOpticsPacket::encode, CrewGunOpticsPacket::decode,
                 CrewGunOpticsPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(4, CrewGunZeroPacket.class, CrewGunZeroPacket::encode, CrewGunZeroPacket::decode,
+                CrewGunZeroPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
 
     public static void sendToServer(Object pkt) {

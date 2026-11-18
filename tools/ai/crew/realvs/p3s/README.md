@@ -30,6 +30,13 @@
     - `/radar_crew leave` 后查出口清理。
   - `BenchGunBackend`：P3 记录用后端加真炮镜读取（`CrewScopeRead`：光学、目镜眼点、炮镜有人占着 → HAND）。没有炮座时和 P3 一样。
 - 运行：`JVM_EXTRA="-Dcrew.p3s=gun" bash run.sh testmods/p3s.jar dl/cbc/createbigcannons-5.8.2-mc.1.20.1-forge.jar`，一轮约 70 s。
+- **归零增量**（用户 11-18“两种都要”，卡 §3.4，`-Dcrew.p3s=gun` 后段 r 540–725）：
+  - 构建清单另加 `network/CannonScopeSettingsPacket`、`client/screen/CannonScopeConfigScreen`（真界面）；替身主通道多注册 `CannonScopeSettingsPacket`（真处理器，界面的倍率 / 分划仍走它）。
+  - 真 X 键：`run_xkey.sh.txt` 在同一个 xvfb 里起 `xkey.py.txt`，用 XTest 按下 / 松开 X，游戏里 `InputConstants.isKeyDown` 读到的就是真按键；客户端驱动写 `game/xkey.cmd` 触发。运行：`JVM_EXTRA="-Dcrew.p3s=gun" bash run_xkey.sh testmods/p3s.jar dl/cbc/...`。
+  - Z1：X + 真滚轮一格、不按 X 滚轮、伪造 9999、关视角后发、离座后发。Z2：真界面点 + 7 次、挂上炮座、打开界面后服务端把手里换成泥土、空副手、一刻 50 包。
+  - 审查 L2：S1 后 3 刻内再拒 5 次（不记日志），≥ 100 刻后再拒 1 次（一行，带“5 more”）。
+  - `BenchGunBackend` 的 `zero` / `zeroHand` 同 `GroundGunBackend`，直接调真 `CrewScopeRead.setZero` / `setHandZero`，并计数。
+  - 截图 `p3s-zero-300.jpg`：HUD 归零行 300（X+滚轮）、动作栏“炮镜归零 300 格”。
   - P3 回归：同一个 jar 用 `-Dcrew.p3=gun`。
   - 旧代码：`OLD=1 ... build_p3s.sh` 后用 `-Dcrew.p3s=s1`。
 - 共用测试模组的两处改动：

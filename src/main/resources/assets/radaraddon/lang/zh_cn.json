@@ -2982,7 +2982,7 @@
   "crew.radaraddon.scope_mode_unavailable": "暂时不能手动转炮：还读不到炮管指向",
   "crew.radaraddon.scope_hud_mouse": "鼠标瞄准（V）｜距离刻线仅作参考",
   "crew.radaraddon.scope_hud_manual": "手动转炮（V）｜%s°/刻｜WASD 不开车",
-  "crew.radaraddon.scope_hud_zero": "归零 %s 格｜×%s",
+  "crew.radaraddon.scope_hud_zero": "归零 %s 格（X+滚轮）｜×%s",
   "crew.radaraddon.scope_sens": "转炮速度 %s°/刻",
   "message.radaraddon.limb_drive.stand": "步行机：站起",
   "message.radaraddon.limb_drive.walk": "步行机：前进（慢档 %s m/s，松开 W 减速停下，S 刹车）",
@@ -2993,5 +2993,15 @@
   "message.radaraddon.limb_drive.stop": "步行机：停下",
   "message.radaraddon.limb_drive.jump": "步行机：起跳",
   "message.radaraddon.limb_drive.lie": "步行机：趴下（W / A / D 站起）",
-  "message.radaraddon.limb_drive.refused": "步行机：%s"
+  "message.radaraddon.limb_drive.refused": "步行机：%s",
+  "crew.radaraddon.scope_zero_set": "炮镜归零 %s 格",
+  "crew.radaraddon.scope_zero_item": "炮镜物品归零预设 %s 格（挂上炮座后生效）",
+  "crew.radaraddon.scope_zero_refused": "不能调归零：%s",
+  "crew.radaraddon.scope_zero_why.1": "不在车组乘员座上",
+  "crew.radaraddon.scope_zero_why.2": "这辆车的炮还没有车组接管",
+  "crew.radaraddon.scope_zero_why.3": "只有正在瞄准的炮手能调",
+  "crew.radaraddon.scope_zero_why.4": "炮上没有挂 T0 炮镜",
+  "crew.radaraddon.scope_zero_why.5": "调得太快",
+  "crew.radaraddon.scope_zero_why.6": "无效请求",
+  "crew.radaraddon.scope_zero_why.7": "手里不是 T0 光学炮镜"
 }

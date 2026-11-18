@@ -26,6 +26,8 @@ import java.util.Locale;
  */
 public final class BenchGunBackend implements CrewGunBackend {
     public int aims, releases, stops, fires, heCalls, takes, letGos;
+    /** CREW-P3S zero (card 3.4): back end calls the crew layer let through, written / refused by the production CrewScopeRead. */
+    public volatile int gunZeroOk, gunZeroNo, handOk, handNo;
     public volatile Vec3 lastAim;
     public long aimSince = -1, reloadAt = -1;
     public boolean loaded = true, he;
@@ -54,6 +56,24 @@ public final class BenchGunBackend implements CrewGunBackend {
     public CrewGunOptics optics(ServerLevel level, Object ship) {
         BlockPos m = mountYard;
         return m == null ? null : scope.optics(level, ship, m);
+    }
+
+    /** CREW-P3S user 11-18 (card 3.4): as GroundGunBackend.zero - the production CrewScopeRead.setZero on the bench mount. */
+    @Override
+    public boolean zero(ServerLevel level, Object ship, int rangeZero) {
+        boolean ok = scope.setZero(level, ship, mountYard, rangeZero);
+        if (ok) gunZeroOk++;
+        else gunZeroNo++;
+        return ok;
+    }
+
+    /** As GroundGunBackend.zeroHand - the production CrewScopeRead.setHandZero. */
+    @Override
+    public boolean zeroHand(net.minecraft.server.level.ServerPlayer player, net.minecraft.world.InteractionHand hand, int rangeZero) {
+        boolean ok = CrewScopeRead.setHandZero(player, hand, rangeZero);
+        if (ok) handOk++;
+        else handNo++;
+        return ok;
     }
 
     @Override

@@ -47,7 +47,8 @@ for f in cannon/CannonScopeAttachments cannon/CannonScopeAim cannon/CannonScopeA
   cannon/CannonScopeOccupancy cannon/CannonScopeBallistics cannon/ScopeTaovBridge cannon/ModernCannonScopeBind firecontrol/FireControlSolver \
   firecontrol/FireControlSolution firecontrol/FireControlSimHit firecontrol/FireControlPitchResult firecontrol/FireControlWarmStart firecontrol/FireControlWarmEntry firecontrol/FireControlPrediction firecontrol/MunitionLoadout client/CannonScopeOptics client/CannonScopeEnterClient item/CannonScopeItem \
   network/CannonScopeSyncPacket network/CannonScopeLoadoutPacket network/EnterCannonScopePacket network/RequestEnterCannonScopePacket \
-  network/FlipCannonScopeSidePacket network/CannonScopeFirePacket network/CannonScopeRangeZeroPacket network/SafeClientDispatch; do SCOPE="$SCOPE $R/$f.java"; done
+  network/FlipCannonScopeSidePacket network/CannonScopeFirePacket network/CannonScopeRangeZeroPacket network/SafeClientDispatch \
+  network/CannonScopeSettingsPacket client/screen/CannonScopeConfigScreen; do SCOPE="$SCOPE $R/$f.java"; done
 [ -z "$OLD" ] && SCOPE="$SCOPE $R/crew/backend/CrewScopeRead.java"
 cd $W && rm -f $OUT && MIXIN_CONFIGS=mixins.crewtest.json EXTRA_CP=$CBC bash build_mod.sh $M $OUT $(PA2SRC=$R $W/pa2files.sh | grep -v '/build/pa2patch/NpcParachutes.java') $R/parachute/NpcParachutes.java \
   $R/client/CameraPositions.java $R/client/DetachedWorldCamera.java $R/mixin/MixinPlayerCrewShift.java $R/mixin/vs/MixinVSGameUtilsKtLaserPodCamera.java \

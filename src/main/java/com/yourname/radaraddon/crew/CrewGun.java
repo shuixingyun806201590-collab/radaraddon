@@ -120,11 +120,91 @@ public final class CrewGun {
         }
     }
 
+    /** CREW-P3S user 11-18: zero range packets this tick per player ({game time, count}; emptied every tick end). */
+    private static final Map<UUID, long[]> ZERO_TICK = new HashMap<>();
+    /** Per player: game time of the last zero refusal logged, refusals not logged since (a modified client cannot flood the log). */
+    private static final Map<UUID, long[]> ZERO_REFUSED_LOGGED = new HashMap<>();
+    static final long ZERO_REFUSE_LOG_TICKS = 20;
+
+    /**
+     * CREW-P3S user 11-18 "两种都要" (card 3.4): a T0 scope's zero range from a client ({@link CrewGunZeroPacket}). Both targets: at
+     * most {@link CrewGunRules#ZERO_PER_TICK} a tick per player, the value clamped 0..500. GUN (crew view, X + wheel): only the
+     * player whose sight lays this ship's gun ({@link CrewGunRules#zeroGun}), and only onto a T0 scope hung on that mount (the
+     * back end's check) - then the optics are read again and sent to the ship's seated players this same tick (the HUD and the
+     * manual lay point move at once). HAND (the item screen): the T0 scope item in that hand on receipt (a modern scope or
+     * anything else swapped in after the screen opened: refused). Every change and refusal is logged (refusals at most once per
+     * player per {@link #ZERO_REFUSE_LOG_TICKS}); the player gets the outcome in the action bar.
+     */
+    public static void onZero(ServerPlayer p, int target, net.minecraft.world.InteractionHand hand, int value) {
+        long now = p.serverLevel().getGameTime();
+        long[] pt = ZERO_TICK.computeIfAbsent(p.getUUID(), k -> new long[]{now, 0});
+        if (pt[0] != now) {
+            pt[0] = now;
+            pt[1] = 0;
+        }
+        int code = CrewGunRules.zeroRate((int) Math.min(Integer.MAX_VALUE, pt[1]++));
+        int v = CrewGunRules.zeroValue(value);
+        String who = p.getGameProfile().getName();
+        if (code == CrewGunRules.Z_OK && target == CrewGunRules.ZT_HAND) {
+            code = CrewGunRules.Z_NOT_T0;
+            for (CrewGunBackend b : BACKENDS) {
+                if (b.zeroHand(p, hand, v)) {
+                    code = CrewGunRules.Z_OK;
+                    break;
+                }
+            }
+            if (code == CrewGunRules.Z_OK) {
+                CrewSeats.log("gun scope item: %s set the zero of the T0 scope in his %s hand to %d (asked %d)", who,
+                        hand == net.minecraft.world.InteractionHand.OFF_HAND ? "off" : "main", v, value);
+                p.displayClientMessage(Component.translatable("crew.radaraddon.scope_zero_item", v), true);
+                return;
+            }
+        } else if (code == CrewGunRules.Z_OK && target == CrewGunRules.ZT_GUN) {
+            Object ship = p.getVehicle() instanceof CrewSeatEntity se && se.seatPos() != null ? VsPhysics.shipAt(p.serverLevel(), se.seatPos()) : null;
+            long id = ship == null ? -1 : VsPhysics.shipId(ship);
+            CrewGunSession s = ship == null ? null : SESSIONS.get(id);
+            code = CrewGunRules.zeroGun(ship != null, s != null, s == null ? -1 : s.lastState, s != null && p.getUUID().equals(s.controller));
+            if (code == CrewGunRules.Z_OK && (s.level == null || s.ship == null || !s.backend.zero(s.level, s.ship, v))) code = CrewGunRules.Z_NO_SCOPE;
+            if (code == CrewGunRules.Z_OK) {
+                int was = s.optics == null ? -1 : s.optics.rangeZero();
+                CrewSeats.log("gun ship %d: zero %d -> %d (%s at the sight, asked %d)", id, was, v, who, value);
+                pushOptics(id, s, p.server);                              // the same tick: HUD, marks and the manual lay point
+                p.displayClientMessage(Component.translatable("crew.radaraddon.scope_zero_set", s.optics == null ? v : s.optics.rangeZero()), true);
+                return;
+            }
+        } else if (code == CrewGunRules.Z_OK) {
+            code = CrewGunRules.Z_TARGET;
+        }
+        p.displayClientMessage(Component.translatable("crew.radaraddon.scope_zero_refused", Component.translatable("crew.radaraddon.scope_zero_why." + code)), true);
+        long[] lg = ZERO_REFUSED_LOGGED.computeIfAbsent(p.getUUID(), k -> new long[]{Long.MIN_VALUE / 2, 0});
+        if (now - lg[0] < ZERO_REFUSE_LOG_TICKS && now >= lg[0]) {
+            lg[1]++;
+            return;
+        }
+        CrewSeats.log("gun scope zero refused: %s, target %d, value %d (why %d)%s", who, target, value, code,
+                lg[1] > 0 ? " - " + lg[1] + " more refused since the last line" : "");
+        lg[0] = now;
+        lg[1] = 0;
+    }
+
+    /** The optics of this ship read again now and sent to its seated players who have not got them (changed). */
+    private static void pushOptics(long shipId, CrewGunSession s, MinecraftServer server) {
+        List<CrewGunCand> cands = new ArrayList<>();
+        for (ServerPlayer q : server.getPlayerList().getPlayers()) {
+            if (!q.isAlive() || !(q.getVehicle() instanceof CrewSeatEntity se) || se.seatPos() == null) continue;
+            Object ship = VsPhysics.shipAt(q.serverLevel(), se.seatPos());
+            if (ship != null && VsPhysics.shipId(ship) == shipId) cands.add(new CrewGunCand(q, q.serverLevel(), ship, se.seatPos(), 0, 0));
+        }
+        if (!cands.isEmpty()) optics(shipId, s, s.backend, true, cands);
+    }
+
     /** Logout / dimension change (8.3 M3): the player's sight state and counters start over. */
     public static void forgetPlayer(UUID player) {
         INTENTS.remove(player);
         PER_TICK.remove(player);
         SEATED_SINCE.remove(player);
+        ZERO_TICK.remove(player);
+        ZERO_REFUSED_LOGGED.remove(player);
         BOOK.forget(player);
     }
 
@@ -146,6 +226,7 @@ public final class CrewGun {
         SEATED_SINCE.keySet().retainAll(seated);
         INTENTS.keySet().retainAll(seated);
         PER_TICK.keySet().retainAll(seated);
+        ZERO_TICK.clear();                                                    // per tick only (also the item screen's, unseated)
         BOOK.retain(seated);                                                  // CREW-P3S exit 1 (off the seat / dead / gone)
         for (Map.Entry<Long, List<CrewGunCand>> en : byShip.entrySet()) step(en.getKey(), en.getValue(), now);
         SESSIONS.entrySet().removeIf(en -> {
@@ -393,6 +474,8 @@ public final class CrewGun {
         INTENTS.clear();
         SEATED_SINCE.clear();
         PER_TICK.clear();
+        ZERO_TICK.clear();
+        ZERO_REFUSED_LOGGED.clear();
         BOOK.clear();                                                         // CREW-P3S exit 3
         CrewAmmoStore.clear();
         for (CrewGunBackend b : BACKENDS) b.clear();

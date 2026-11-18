@@ -2920,7 +2920,7 @@
   "crew.radaraddon.scope_mode_unavailable": "Manual traverse unavailable: the gun's direction is not known yet",
   "crew.radaraddon.scope_hud_mouse": "Mouse aim (V) | range marks for reference only",
   "crew.radaraddon.scope_hud_manual": "Manual traverse (V) | %s deg/tick | WASD does not drive",
-  "crew.radaraddon.scope_hud_zero": "Zero %s m | %sx",
+  "crew.radaraddon.scope_hud_zero": "Zero %s m (X + scroll) | %sx",
   "crew.radaraddon.scope_sens": "Traverse speed %s deg/tick",
   "message.radaraddon.limb_drive.stand": "Walker: standing up",
   "message.radaraddon.limb_drive.walk": "Walker: forward (slow, %s m/s; let go of W to slow and stop, S brakes)",
@@ -2931,5 +2931,15 @@
   "message.radaraddon.limb_drive.stop": "Walker: stopping",
   "message.radaraddon.limb_drive.jump": "Walker: jump",
   "message.radaraddon.limb_drive.lie": "Walker: lying down (W / A / D stand it up)",
-  "message.radaraddon.limb_drive.refused": "Walker: %s"
+  "message.radaraddon.limb_drive.refused": "Walker: %s",
+  "crew.radaraddon.scope_zero_set": "Scope zero %s m",
+  "crew.radaraddon.scope_zero_item": "Scope item zero preset %s m (takes effect on the mount)",
+  "crew.radaraddon.scope_zero_refused": "Zero not changed: %s",
+  "crew.radaraddon.scope_zero_why.1": "not in a crew seat",
+  "crew.radaraddon.scope_zero_why.2": "the crew does not hold this vehicle's gun",
+  "crew.radaraddon.scope_zero_why.3": "only the gunner at the sight can change it",
+  "crew.radaraddon.scope_zero_why.4": "no T0 scope on the gun",
+  "crew.radaraddon.scope_zero_why.5": "too fast",
+  "crew.radaraddon.scope_zero_why.6": "invalid request",
+  "crew.radaraddon.scope_zero_why.7": "not a T0 optical scope in that hand"
 }

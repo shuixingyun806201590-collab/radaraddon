@@ -638,6 +638,24 @@ public class CrewChecks {
     ok(oc.forget(1) && !oc.forget(1) && oc.last(1) == null && oc.last(2) == oa, "P3S optics cache: ship gone / pooled drops it once");
     ok(oc.clear() == 1 && oc.clear() == 0 && oc.size() == 0, "P3S optics cache: server stop drops all once");
 
+    // CREW-P3S user 11-18 "两种都要" (card 3.6): the zero range from the crew view (X + wheel) and from the item screen
+    oc.put(3, oa, 200);
+    ok(oc.stale(3) && oc.fresh(3, 201) == null && oc.last(3) == oa && !oc.stale(3), "P3S zero: the cache read again the same tick, the last read (ballistics) kept");
+    ok(CrewGunRules.zeroValue(9999) == 500 && CrewGunRules.zeroValue(-7) == 0 && CrewGunRules.zeroValue(300) == 300 && CrewGunRules.zeroValue(Integer.MIN_VALUE) == 0, "P3S zero: clamped 0..500");
+    ok(CrewGunRules.zeroGun(true, true, CrewGunRules.GUN, true) == CrewGunRules.Z_OK, "P3S zero: the gunner at the sight of a GUN session may set it");
+    ok(CrewGunRules.zeroGun(false, true, CrewGunRules.GUN, true) == CrewGunRules.Z_NO_SEAT && CrewGunRules.zeroGun(true, false, CrewGunRules.GUN, true) == CrewGunRules.Z_NO_SESSION, "P3S zero: not seated / no session -> refused");
+    ok(CrewGunRules.zeroGun(true, true, CrewGunRules.GUN, false) == CrewGunRules.Z_NOT_GUNNER && CrewGunRules.zeroGun(true, true, CrewGunRules.HAND_OWNED, true) == CrewGunRules.Z_NOT_GUNNER
+            && CrewGunRules.zeroGun(true, true, CrewGunRules.IDLE, true) == CrewGunRules.Z_NOT_GUNNER, "P3S zero: another seat / gun not laid by the crew -> refused");
+    int acc = 0;
+    for (int i = 0; i < 50; i++) if (CrewGunRules.zeroRate(i) == CrewGunRules.Z_OK) acc++;
+    ok(acc == CrewGunRules.ZERO_PER_TICK && CrewGunRules.ZERO_PER_TICK == 4 && CrewGunRules.zeroRate(4) == CrewGunRules.Z_RATE, "P3S zero: 50 packets in a tick -> 4 accepted");
+    ok(CrewGunRules.zeroBase(250, 300, 100, 105) == 300 && CrewGunRules.zeroBase(300, 300, 100, 105) == 300 && CrewGunRules.zeroBase(250, 300, 100, 120) == 250
+            && CrewGunRules.zeroBase(250, -1, 100, 101) == 250 && CrewGunRules.zeroBase(250, 300, 100, 99) == 250, "P3S zero: two notches before the optics answer step on from the request; stale after 20 t");
+    ok(CrewGunRules.wheel(false, true, false, true) == CrewGunRules.W_ZERO && CrewGunRules.wheel(false, true, true, true) == CrewGunRules.W_ZERO, "P3S wheel: X + wheel with a T0 scope = zero (mouse and by hand)");
+    ok(CrewGunRules.wheel(true, true, true, true) == CrewGunRules.W_SENS && CrewGunRules.wheel(true, false, true, false) == CrewGunRules.W_SENS, "P3S wheel: Ctrl + wheel by hand stays the traverse speed");
+    ok(CrewGunRules.wheel(false, true, false, false) == CrewGunRules.W_ZOOM && CrewGunRules.wheel(false, false, false, true) == CrewGunRules.W_MAG
+            && CrewGunRules.wheel(true, false, false, true) == CrewGunRules.W_MAG, "P3S wheel: no scope -> P3 zoom (X ignored); scope -> magnification; Ctrl in mouse aim -> magnification");
+
     System.out.println("RESULT pass=" + pass + " fail=" + fail);
     System.exit(fail == 0 ? 0 : 1);
   }
@@ -781,6 +799,19 @@ MUTATIONS = [
     ("p3s-book-ship-gone-noop", "CrewGunSightBook.java", "    public int shipGone(long shipId) {\n        return dropShip(shipId);", "    public int shipGone(long shipId) {\n        return 0;"),
     ("p3s-book-no-resend-on-open", "CrewGunSightBook.java", "    public void opened(UUID p) {\n        sentShip.remove(p);\n        sent.remove(p);", "    public void opened(UUID p) {"),
     ("p3s-cache-never-expires", "CrewGunOpticsCache.java", "return t != null && now - t < TICKS && now >= t ? optics.get(shipId) : null;", "return optics.get(shipId);"),
+    ("p3s-zero-cache-stale-noop", "CrewGunOpticsCache.java", "        return at.remove(shipId) != null;", "        return at.containsKey(shipId);"),
+    ("p3s-zero-cache-stale-drops-last", "CrewGunOpticsCache.java", "    public boolean stale(long shipId) {\n        return at.remove(shipId) != null;", "    public boolean stale(long shipId) {\n        optics.remove(shipId);\n        return at.remove(shipId) != null;"),
+    ("p3s-zero-unclamped", "CrewGunRules.java", "return Math.max(0, Math.min(CrewGunOptics.RANGE_MAX, rangeZero));", "return Math.max(0, rangeZero);"),
+    ("p3s-zero-any-seat", "CrewGunRules.java", "if (state != GUN || !atSight) return Z_NOT_GUNNER;", "if (state != GUN) return Z_NOT_GUNNER;"),
+    ("p3s-zero-any-state", "CrewGunRules.java", "if (state != GUN || !atSight) return Z_NOT_GUNNER;", "if (!atSight) return Z_NOT_GUNNER;"),
+    ("p3s-zero-unseated", "CrewGunRules.java", "if (!seatedOnShip) return Z_NO_SEAT;", ""),
+    ("p3s-zero-no-rate", "CrewGunRules.java", "return countedThisTick >= ZERO_PER_TICK ? Z_RATE : Z_OK;", "return Z_OK;"),
+    ("p3s-zero-rate-off-by-one", "CrewGunRules.java", "return countedThisTick >= ZERO_PER_TICK ? Z_RATE : Z_OK;", "return countedThisTick > ZERO_PER_TICK ? Z_RATE : Z_OK;"),
+    ("p3s-zero-base-ignores-pending", "CrewGunRules.java", "now - pendingAt < ZERO_PENDING_TICKS ? pending : opticsZero;", "now - pendingAt < 0 ? pending : opticsZero;"),
+    ("p3s-zero-base-pending-forever", "CrewGunRules.java", "now - pendingAt >= 0 && now - pendingAt < ZERO_PENDING_TICKS ? pending", "now - pendingAt >= 0 ? pending"),
+    ("p3s-wheel-x-beats-ctrl", "CrewGunRules.java", "        if (manual && ctrl) return W_SENS;\n        if (x && scope) return W_ZERO;", "        if (x && scope) return W_ZERO;\n        if (manual && ctrl) return W_SENS;"),
+    ("p3s-wheel-x-without-scope", "CrewGunRules.java", "if (x && scope) return W_ZERO;", "if (x) return W_ZERO;"),
+    ("p3s-wheel-x-ignored", "CrewGunRules.java", "if (x && scope) return W_ZERO;", ""),
     ("p3s-cache-forget-noop", "CrewGunOpticsCache.java", "        at.remove(shipId);\n        return optics.remove(shipId) != null;", "        return optics.containsKey(shipId);"),
 ]
 
