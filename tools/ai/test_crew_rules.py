@@ -29,13 +29,16 @@ REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoard
         # CREW-P3T part B: the turret gunner's pure rules / hold (crew/backend) and TURRET's lease they run over (pure)
         "backend/TurretCrewRules.java", "backend/TurretCrewHold.java", "../turret/TurretLease.java", "../turret/TurretLeaseRules.java",
         # user 11-18: the crew's eye on a turret - where the barrel leaves it
-        "backend/TurretEyeRules.java"]
+        "backend/TurretEyeRules.java",
+        # CREW-L1 (PL-027): the carousel autoloader's load cycle
+        "backend/CrewAutoloaderRules.java"]
 
 HARNESS = r'''
 import com.yourname.radaraddon.crew.*;
 import com.yourname.radaraddon.crew.backend.TurretCrewHold;
 import com.yourname.radaraddon.crew.backend.TurretCrewRules;
 import com.yourname.radaraddon.crew.backend.TurretEyeRules;
+import com.yourname.radaraddon.crew.backend.CrewAutoloaderRules;
 import com.yourname.radaraddon.turret.TurretLease;
 import com.yourname.radaraddon.turret.TurretLeaseRules;
 import java.util.*;
@@ -773,6 +776,54 @@ public class CrewChecks {
     ok(CrewGunRules.wheel(false, true, false, false) == CrewGunRules.W_ZOOM && CrewGunRules.wheel(false, false, false, true) == CrewGunRules.W_MAG
             && CrewGunRules.wheel(true, false, false, true) == CrewGunRules.W_MAG, "P3S wheel: no scope -> P3 zoom (X ignored); scope -> magnification; Ctrl in mouse aim -> magnification");
 
+
+    // ---- CREW-L1 (PL-027): carousel autoloader cycle ----
+    {
+        int alI = CrewAutoloaderRules.IDLE, alSEL = CrewAutoloaderRules.SELECT, alTA = CrewAutoloaderRules.TO_ANGLE, alLI = CrewAutoloaderRules.LIFT,
+            alRS = CrewAutoloaderRules.RAM_SHOT, alRC = CrewAutoloaderRules.RAM_CHARGE, alRE = CrewAutoloaderRules.RETURN;
+        int alE = CrewAutoloaderRules.BORE_EMPTY, alSH = CrewAutoloaderRules.BORE_SHOT, alRD = CrewAutoloaderRules.BORE_READY, alUN = CrewAutoloaderRules.BORE_UNKNOWN;
+        ok(CrewAutoloaderRules.mayStart(true, alE, true, true) && !CrewAutoloaderRules.mayStart(true, alE, false, true)
+                && !CrewAutoloaderRules.mayStart(true, alE, true, false) && !CrewAutoloaderRules.mayStart(false, alE, true, true), "L1 start: empty albore + round + charge + crew's turret");
+        ok(CrewAutoloaderRules.mayStart(true, alSH, false, true) && CrewAutoloaderRules.firstPhase(alSH) == alTA && CrewAutoloaderRules.firstPhase(alE) == alSEL,
+                "L1 start: projectile already in -> charge-only cycle straight to the angle");
+        ok(!CrewAutoloaderRules.mayStart(true, alRD, true, true) && !CrewAutoloaderRules.mayStart(true, alUN, true, true), "L1 start: never on a loaded albore or an unknown breech");
+        ok(CrewAutoloaderRules.nextCell(new boolean[]{false, false, true, false, true}, 3) == 4 && CrewAutoloaderRules.nextCell(new boolean[]{false, true, false}, 2) == 1
+                && CrewAutoloaderRules.nextCell(new boolean[3], 0) == -1, "L1 carousel: next wanted cell turning one way (wraps)");
+        ok(CrewAutoloaderRules.cellsBetween(20, 2) == 4 && CrewAutoloaderRules.selectTicks(5, 5) == 1 && CrewAutoloaderRules.selectTicks(0, 3) == 3 * CrewAutoloaderRules.TICKS_PER_CELL,
+                "L1 carousel: cells and ticks to turn");
+        ok(CrewAutoloaderRules.loadAngle(-10, 60) == 0.0 && CrewAutoloaderRules.loadAngle(5, 60) == 5.0 && CrewAutoloaderRules.loadAngle(-20, -3) == -3.0,
+                "L1 loading angle clamped into the gun's range");
+        ok(CrewAutoloaderRules.atAngle(0.2, 0, false) && !CrewAutoloaderRules.atAngle(0.2, 0, true) && !CrewAutoloaderRules.atAngle(3, 0, false), "L1 alat the loading angle only when still");
+        // a full cycle, every tick ok, counting ticks and actions
+        int alph = alSEL, alt = 0, alsel = CrewAutoloaderRules.selectTicks(0, 11), altotal = 0, alshotRams = 0, alchargeRams = 0, aldone = 0, albore = alE;
+        boolean alrammed = false;
+        while (alph != alI && altotal < 1000) {
+            boolean alat = alph == alTA && alt >= 10;                                // the gun arrives after 10 ticks
+            int[] alr = CrewAutoloaderRules.step(alph, alt, alsel, true, alat, albore, alrammed);
+            if (alr[1] == CrewAutoloaderRules.A_RAM_SHOT) { alshotRams++; alrammed = true; albore = alSH; }
+            else if (alr[1] == CrewAutoloaderRules.A_RAM_CHARGE) { alchargeRams++; alrammed = true; albore = alRD; }
+            else if (alr[1] == CrewAutoloaderRules.A_DONE) aldone++;
+            if (alr[0] != alph) { alph = alr[0]; alt = 0; if (alr[1] != CrewAutoloaderRules.A_RAM_SHOT && alr[1] != CrewAutoloaderRules.A_RAM_CHARGE) alrammed = false; } else alt++;
+            altotal++;
+        }
+        ok(alshotRams == 1 && alchargeRams == 1 && aldone == 1 && albore == alRD, "L1 cycle: one projectile, one charge, aldone");
+        ok(altotal >= 120 && altotal <= 160, "L1 cycle about 7 s (" + altotal + " ticks)");
+        ok(CrewAutoloaderRules.holdsPitch(alTA) && CrewAutoloaderRules.holdsPitch(alRC) && !CrewAutoloaderRules.holdsPitch(alSEL) && !CrewAutoloaderRules.holdsPitch(alRE)
+                && !CrewAutoloaderRules.holdsPitch(alI), "L1 the gunner's pitch suppressed TO_ANGLE..RAM_CHARGE only");
+        int[] alab = CrewAutoloaderRules.step(alLI, 5, 1, false, true, alE, false);
+        ok(alab[0] == alI && alab[1] == CrewAutoloaderRules.A_ABORT, "L1 abort when the turret is no longer the crew's / stowing");
+        int[] alrf = CrewAutoloaderRules.step(alRS, 0, 1, true, true, alE, false);
+        ok(alrf[0] == alI && alrf[1] == CrewAutoloaderRules.A_ABORT, "L1 abort when the breech refused the projectile");
+        int[] alrc = CrewAutoloaderRules.step(alRC, 0, 1, true, true, alSH, false);
+        ok(alrc[0] == alI && alrc[1] == CrewAutoloaderRules.A_ABORT, "L1 charge refused: abort (projectile stays in -> next cycle charge-only)");
+        int[] alta = CrewAutoloaderRules.step(alTA, CrewAutoloaderRules.ANGLE_MAX - 1, 1, true, false, alE, false);
+        ok(alta[0] == alI && alta[1] == CrewAutoloaderRules.A_ABORT, "L1 gives up when the gun never reaches the loading angle");
+        int[] alco = CrewAutoloaderRules.step(alTA, 3, 1, true, true, alSH, false);
+        ok(alco[0] == alRC && alco[1] == CrewAutoloaderRules.A_RAM_CHARGE, "L1 charge-only cycle rams the charge on reaching the angle");
+        int[] alhand = CrewAutoloaderRules.step(alSEL, 0, 5, true, false, alSH, false);
+        ok(alhand[0] == alI && alhand[1] == CrewAutoloaderRules.A_ABORT, "L1 someone loaded by alhand during SELECT: abort");
+        ok(CrewAutoloaderRules.refillNow(40, 3) && !CrewAutoloaderRules.refillNow(41, 3) && !CrewAutoloaderRules.refillNow(40, 0), "L1 slow refill only with a free cell");
+    }
     System.out.println("RESULT pass=" + pass + " fail=" + fail);
     System.exit(fail == 0 ? 0 : 1);
   }
@@ -1044,7 +1095,7 @@ def layer_contract():
         bad.append("backend/CrewScopeRead.java -> ground AI / TAOV")
     # CREW-P3T: the turret gunner's rules / hold are pure (the turret's lease only); its back end never reaches TAOV or the
     # CBC-mount AI's lease (review H1: GroundGunHold is not the turret's)
-    for name in ("TurretCrewRules.java", "TurretCrewHold.java", "TurretEyeRules.java"):
+    for name in ("TurretCrewRules.java", "TurretCrewHold.java", "TurretEyeRules.java", "CrewAutoloaderRules.java"):
         with open(os.path.join(PKG, "backend", name), encoding="utf-8") as f:
             txt = code_only(f.read())
         for m in re.finditer(r"^\s*import\s+([\w.]+);", txt, re.M):
