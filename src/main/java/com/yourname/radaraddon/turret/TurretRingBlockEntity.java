@@ -241,10 +241,10 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	 */
 	public boolean command(int who, double yawDeg, double slewDps) {
 		CraneRigServo s = servo;
-		if (!active || stowing || s == null || level == null || level.isClientSide() || !Double.isFinite(yawDeg)) {
+		if (s == null || level == null || level.isClientSide() || !Double.isFinite(yawDeg)) {
 			return false;
 		}
-		if (!lease.claim(who, level.getGameTime())) {
+		if (!TurretLeaseRules.write(lease, who, level.getGameTime(), active, stowing)) {
 			return false;
 		}
 		double before = s.target(0), speedBefore = s.speed(0);
@@ -294,7 +294,8 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 				s.setSpeed(0, Math.max(s.speed(0), 45.0));
 				s.setTarget(0, s.value(0) + CraneRigMath.wrap(0.0 - s.value(0)));
 				for (TurretTrunnionBlockEntity t : trunnions()) {
-					t.command(0.0, Double.NaN);   // P2: the guns come level while the turret turns back
+					t.ceaseFire();
+					t.lay(0.0, Double.NaN);   // P2: the guns come level while the turret turns back - the turret's own write, no lease (P3T H2)
 				}
 				if (player != null) {
 					player.displayClientMessage(TurretAssembler.msg("stowing"), true);

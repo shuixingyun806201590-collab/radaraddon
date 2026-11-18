@@ -59,4 +59,29 @@ public final class VsPhysics {
 		org.joml.Vector3d w = s.getTransform().getShipToWorldRotation().transform(new org.joml.Vector3d(local.x, local.y, local.z));
 		return new Vec3(w.x, w.y, w.z);
 	}
+
+	// ---- CREW-P3T part A: what the ground port reads -------------------------------------------------------------------------
+
+	@Nullable
+	public static Vec3 worldPos(@Nullable Object ship) {
+		if (!(ship instanceof Ship s)) {
+			return null;
+		}
+		org.joml.Vector3dc p = s.getTransform().getPositionInWorld();
+		return new Vec3(p.x(), p.y(), p.z());
+	}
+
+	public static Vec3 pointVelocity(Object ship, Vec3 worldPoint) {
+		if (!(ship instanceof Ship s) || worldPoint == null) {
+			return Vec3.ZERO;
+		}
+		org.joml.Vector3dc v = s.getVelocity(), w = s.getOmega(), c = s.getTransform().getPositionInWorld();
+		org.joml.Vector3d r = new org.joml.Vector3d(worldPoint.x - c.x(), worldPoint.y - c.y(), worldPoint.z - c.z());
+		org.joml.Vector3d wr = new org.joml.Vector3d(w).cross(r);
+		return new Vec3(v.x() + wr.x, v.y() + wr.y, v.z() + wr.z);
+	}
+
+	public static boolean isShipInDimension(Level level, @Nullable Object ship) {
+		return ship instanceof Ship && level != null;
+	}
 }
