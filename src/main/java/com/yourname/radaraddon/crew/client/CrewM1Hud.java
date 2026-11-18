@@ -99,14 +99,8 @@ public final class CrewM1Hud {
         CrewLaseResultPacket lr = CrewGunView.m1Lase();
         long age = now - CrewGunView.m1LaseAt();
         boolean blinkOn = (now / 5) % 2 == 0;                                    // 2 Hz
-        int value = lr == null ? CrewLaser.BATTLESIGHT : lr.range;
-        boolean show = true;
-        if (lr != null && lr.fresh && lr.status == CrewLaser.INVALID && age <= INVALID_TICKS) {
-            value = 0;
-            show = blinkOn;
-        } else if (lr != null && lr.fresh && lr.status == CrewLaser.FAR && age <= INVALID_TICKS) {
-            show = blinkOn;
-        }
+        int value = lr == null ? CrewLaser.BATTLESIGHT : CrewLaser.displayRange(lr.status, lr.range, lr.stored, lr.fresh, age, INVALID_TICKS);
+        boolean show = lr == null || !(lr.fresh && lr.status != CrewLaser.OK && age <= INVALID_TICKS) || blinkOn;
         boolean ready = (s.flags & CrewGunStatusPacket.F_LAID) != 0 && (s.flags & CrewGunStatusPacket.F_LOADED) != 0;
         boolean multi = lr != null && lr.fresh && lr.multi && age <= 200;
         boolean cooling = thermal && CrewGunView.m1ThermalAge() < COOL_TICKS;

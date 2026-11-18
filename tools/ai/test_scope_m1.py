@@ -49,6 +49,14 @@ public class ScopeM1Checks {
     ok(CrewLaser.store(200, CrewLaser.evaluate(new double[]{15}, 510, false)) == 200, "1: INVALID keeps the stored range");
     ok(CrewLaser.store(200, CrewLaser.evaluate(new double[]{800}, 510, false)) == 200, "1: FAR keeps the stored range");
     ok(CrewLaser.store(200, CrewLaser.evaluate(new double[]{333}, 510, false)) == 333, "1: OK stores the reading");
+    // CREW review M1: after INVALID / FAR the wheel steps from the stored range; the display falls back to it
+    ok(CrewLaser.wheelBase(CrewLaser.store(300, CrewLaser.evaluate(new double[]{15}, 510, false))) == 300, "1/CREW-M1: INVALID then wheel -> base 300 (not 0)");
+    ok(CrewLaser.wheelBase(CrewLaser.store(300, CrewLaser.evaluate(new double[]{900}, 510, false))) == 300, "1/CREW-M1: FAR 900 then wheel -> base 300 (not 900)");
+    ok(CrewLaser.displayRange(CrewLaser.INVALID, 0, 300, true, 10, 40) == 0 && CrewLaser.displayRange(CrewLaser.INVALID, 0, 300, true, 41, 40) == 300,
+        "1/CREW-M1: INVALID shows 0000 for the window, then the stored range");
+    ok(CrewLaser.displayRange(CrewLaser.FAR, 900, 300, true, 10, 40) == 900 && CrewLaser.displayRange(CrewLaser.FAR, 900, 300, true, 41, 40) == 300,
+        "1/CREW-M1: FAR shows the reading for the window, then the stored range");
+    ok(CrewLaser.displayRange(CrewLaser.OK, 0, 333, false, 0, 40) == 333, "1/CREW-M1: a resend shows the stored range");
     // max range of the crew gun's spec (P3: 8 b/t, g -0.05, drag 0.01 quadratic, +30 deg, 200 ticks) - review B1 ~510
     double mr = CrewLaser.maxRange(8.0, -0.05, 0.01, true, 30.0, 200);
     ok(mr > 400 && mr < 650, "1: crew gun max range ~510 (got " + mr + ")");
@@ -223,6 +231,8 @@ MUTATIONS = [
     ("guard-no-steer-cap", "cannon/ScopeAloneRules.java", "if (c[1] >= STEER_PER_TICK) return RATE;", ""),
     ("guard-no-fire-rate", "cannon/ScopeAloneRules.java", "if (now - t[kind] < gap && now >= t[kind]) return RATE;", ""),
     ("guard-anchor-per-player", "cannon/ScopeAloneRules.java", "return m == null ? null : m.get(mountKey);", "return m == null || m.isEmpty() ? null : m.values().iterator().next();"),
+    ("wheel-from-reading", "crew/CrewLaser.java", "    public static int wheelBase(int stored) {\n        return stored;", "    public static int wheelBase(int stored) {\n        return 0;"),
+    ("display-far-forever", "crew/CrewLaser.java", "if (fresh && age <= window && status == FAR) return reading;", "if (fresh && status == FAR) return reading;"),
     ("swallow-any-key", "crew/client/ScopeKeyRules.java", "for (int k : sightKeys) if (k == vanillaKey) return true;\n        return false;", "return true;"),
     ("swallow-with-screen", "crew/client/ScopeKeyRules.java", "if (!sightOpen || screenUp ||", "if (!sightOpen ||"),
     ("pick-t0-first", "crew/CrewScopePick.java", "if (modernKind == CrewGunOptics.KIND_M1_DAY || modernKind == CrewGunOptics.KIND_M1_TIS) return modernKind;\n        return t0Hung", "if (t0Hung) return CrewGunOptics.KIND_T0;\n        if (modernKind == CrewGunOptics.KIND_M1_DAY || modernKind == CrewGunOptics.KIND_M1_TIS) return modernKind;\n        return t0Hung"),

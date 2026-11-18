@@ -73,6 +73,21 @@ public final class CrewLaser {
         return leadVel != null && leadVel.length >= 3 && Math.sqrt(leadVel[0] * leadVel[0] + leadVel[1] * leadVel[1] + leadVel[2] * leadVel[2]) > 0.05;
     }
 
+    /**
+     * CREW review M1: what the seven segments show - the reading of a fresh INVALID (0000) / FAR answer within {@code window}
+     * ticks, else the stored range; the X + wheel always steps from the stored range ({@link #wheelBase}).
+     */
+    public static int displayRange(int status, int reading, int stored, boolean fresh, long age, long window) {
+        if (fresh && age <= window && status == INVALID) return 0;
+        if (fresh && age <= window && status == FAR) return reading;
+        return stored;
+    }
+
+    /** CREW review M1: the base of an X + wheel step in the M1 sight - the server's stored range, never a failed reading. */
+    public static int wheelBase(int stored) {
+        return stored;
+    }
+
     /** The stored range after a lase: only an OK reading replaces it (INVALID / FAR keep it, card 1.5 / review B1). */
     public static int store(int stored, CrewLaseResult r) {
         return r != null && r.ok() ? r.range() : stored;

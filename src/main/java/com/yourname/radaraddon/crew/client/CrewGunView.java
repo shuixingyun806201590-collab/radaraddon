@@ -586,7 +586,8 @@ public final class CrewGunView {
         } else if (what == CrewGunRules.W_ZERO) {               // X + wheel: the T0 scope's zero range (user 11-18, card 3.4)
             // SCOPE-M1 (3.7.1 #10): in the M1 sight the same keys set the stored range by hand - stepped from the shown range
             CrewLaseResultPacket lr = o.m1() ? m1Lase() : null;
-            int base = o.m1() ? (lr == null ? com.yourname.radaraddon.crew.CrewLaser.BATTLESIGHT : lr.range) : o.rangeZero();
+            int base = o.m1() ? com.yourname.radaraddon.crew.CrewLaser.wheelBase(lr == null ? com.yourname.radaraddon.crew.CrewLaser.BATTLESIGHT : lr.stored)
+                    : o.rangeZero();                                 // CREW review M1: from the stored range, never a failed reading
             if (dir != 0 && mcw.level != null) CrewScopeZero.stepGun(dir, base, mcw.level.getGameTime());
         } else if (o != null && o.m1()) {                        // SCOPE-M1: two fields of view, 3x / 10x (card 1.4)
             m1Zoom = dir > 0 ? 1 : dir < 0 ? 0 : m1Zoom;

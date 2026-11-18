@@ -446,7 +446,7 @@ public final class CrewGun {
         int status = fresh && r != null ? r.status() : CrewLaser.OK;
         int shown = fresh && r != null && !r.ok() ? r.range() : s.laseRange;
         boolean multi = fresh && r != null && r.multi();
-        CrewLaseResultPacket pkt = new CrewLaseResultPacket(shipId, shown, status, multi, CrewLaser.leadOn(s.leadVel), fresh);
+        CrewLaseResultPacket pkt = new CrewLaseResultPacket(shipId, shown, status, multi, CrewLaser.leadOn(s.leadVel), fresh, s.laseRange);
         for (ServerPlayer q : server.getPlayerList().getPlayers()) {
             if (!q.isAlive() || !(q.getVehicle() instanceof CrewSeatEntity se) || se.seatPos() == null) continue;
             Object sh = VsPhysics.shipAt(q.serverLevel(), se.seatPos());
