@@ -140,6 +140,17 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 		return servo.value(0);
 	}
 
+	/** Elevation between the last tick and this one (the renderer's). */
+	public double pitch(float partialTicks) {
+		return servo.value(0, partialTicks);
+	}
+
+	/** P2b: the cradle is drawn above this block and, on an active turret, wherever the turret carries it. */
+	@Override
+	public net.minecraft.world.phys.AABB getRenderBoundingBox() {
+		return level != null && TurretFrames.live(level, worldPosition) ? INFINITE_EXTENT_AABB : new net.minecraft.world.phys.AABB(worldPosition).inflate(2.0);
+	}
+
 	public double pitchTarget() {
 		return servo.target(0);
 	}
@@ -277,7 +288,9 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 				return msg("no_cannon");
 			}
 			Direction along = cannon.initialOrientation();
-			if (along.getAxis().isHorizontal() && along.getAxis() != facing().getAxis()) {
+			if (along != facing()) {
+				// P2b (card review 8.1-2, integration 11-18): only a gun whose muzzle points where the trunnion faces - the
+				// cradle's elevating arc meshes with the gearbox on one side only, and a vertical gun has no cradle pose
 				return msg("axis", Component.translatable("radaraddon.direction." + facing().getName()));
 			}
 			if (!cannon.canBeTurnedByController(this)) {

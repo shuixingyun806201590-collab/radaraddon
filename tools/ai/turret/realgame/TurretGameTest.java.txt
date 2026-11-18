@@ -380,6 +380,52 @@ public final class TurretGameTest {
 		return level().getBlockEntity(breech) instanceof rbasamoyai.createbigcannons.cannons.autocannon.breech.AbstractAutocannonBreechBlockEntity b ? b.getFireRate() : -1;
 	}
 
+	// ---- P2b: the trunnion's v3 art (fixed carriage + cradle), both paints ------------------------------------------------
+	private static final BlockPos VN = new BlockPos(20, Y, 70), VE = new BlockPos(24, Y, 70), VS = new BlockPos(28, Y, 70), VW = new BlockPos(32, Y, 70),
+			VX = new BlockPos(38, Y, 70), VG = new BlockPos(46, Y, 70), VR = new BlockPos(54, Y, 70), VU = new BlockPos(60, Y, 70), VT = new BlockPos(68, Y, 70);
+	private static final boolean VIDEO = System.getenv("TURRET_VIDEO") != null;
+	private static net.minecraft.world.level.GameType GAMEMODE_BACK = net.minecraft.world.level.GameType.SURVIVAL;
+
+	/** A cast-iron autocannon (breech + barrel, unloaded) on {@code trunnion}, its muzzle toward {@code dir}. */
+	private static void placeAutocannonAlong(ServerLevel level, BlockPos trunnion, Direction dir) {
+		net.minecraft.world.level.block.state.properties.DirectionProperty F = net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
+		BlockPos c = trunnion.above();
+		level.setBlock(c, rbasamoyai.createbigcannons.index.CBCBlocks.CAST_IRON_AUTOCANNON_BREECH.getDefaultState().setValue(F, dir), 3);
+		level.setBlock(c.relative(dir), rbasamoyai.createbigcannons.index.CBCBlocks.CAST_IRON_AUTOCANNON_BARREL.getDefaultState().setValue(F, dir), 3);
+		rbasamoyai.createbigcannons.cannons.autocannon.AutocannonBlock.onPlace(level, c);
+		rbasamoyai.createbigcannons.cannons.autocannon.AutocannonBlock.onPlace(level, c.relative(dir));
+	}
+
+	private static void artScene(ServerLevel level) {
+		ServerPlayer sp = Minecraft.getInstance().getSingleplayerServer().getPlayerList().getPlayers().get(0);
+		GAMEMODE_BACK = sp.gameMode.getGameModeForPlayer();
+		Direction[] ds = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+		BlockPos[] ps = {VN, VE, VS, VW};
+		for (int i = 0; i < 4; i++) {
+			level.setBlock(ps[i], TurretRegistry.TRUNNION.get().defaultBlockState().setValue(com.yourname.radaraddon.turret.TurretTrunnionBlock.FACING, ds[i]), 3);
+		}
+		// neighbours on every side but the front: their faces against the trunnion must stay
+		level.setBlock(VX, trunnionState(), 3);
+		for (BlockPos n : new BlockPos[] {VX.north(), VX.east(), VX.west(), VX.north().above(), VX.east().above()}) {
+			level.setBlock(n, Blocks.STONE_BRICKS.defaultBlockState(), 3);
+		}
+		// a gun the right way round (the big cannon of scene T), one backwards, one upright
+		level.setBlock(VG, trunnionState(), 3);
+		armCannon(level, placeCannon(level, VG, null));
+		trunnionAt(VG).requestToggle(null);
+		level.setBlock(VR, trunnionState(), 3);
+		placeAutocannonAlong(level, VR, Direction.NORTH);
+		level.setBlock(VU, trunnionState(), 3);
+		placeAutocannonAlong(level, VU, Direction.UP);
+		// a green trunnion with an autocannon in a turret
+		level.setBlock(VT, TurretRegistry.RING.get().defaultBlockState(), 3);
+		level.setBlock(VT.above(), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+		level.setBlock(VT.above(2), trunnionState().setValue(TurretRegistry.PAINT, com.yourname.radaraddon.turret.TurretPaint.GREEN), 3);
+		placeAutocannonAlong(level, VT.above(2), Direction.SOUTH);
+		level.addFreshEntity(new SuperGlueEntity(level, new AABB(VT.getX(), VT.getY() + 1, VT.getZ(), VT.getX() + 1, VT.getY() + 3, VT.getZ() + 1)));
+		((TurretRingBlockEntity) level.getBlockEntity(VT)).requestToggle(null);
+	}
+
 	private static void groundGun(ServerLevel level) {
 		level.setBlock(TG, trunnionState(), 3);
 		tgCells = placeCannon(level, TG, null);
@@ -683,9 +729,260 @@ public final class TurretGameTest {
 						check(b1 == left[0] && b2 == left[1] && b3 == left[2],
 								"A no dupe (review B3): the breech blocks hold what was left after firing - wrench " + b1 + "/" + left[0] + ", turret stowed " + b2 + "/" + left[1] + ", disassemble() " + b3 + "/" + left[2]);
 						check(blockRate(A1.above()) == 7 && blockRate(A2.above(3)) == 7 && blockRate(A3.above()) == 7, "A put back: the breeches have the fire rate they were built with (7)");
-						buildShip(level());
+						artScene(level());
 					});
-					step = 1;
+					step = 200;
+				}
+				case 200 -> {
+					if (!wait(t, 1.5)) return;
+					srv(() -> {
+						BlockState st = level().getBlockState(VS);
+						check(!st.canOcclude() && Math.abs(st.getShape(level(), VS).max(Direction.Axis.Y) - 0.5) < 1.0e-6 && Math.abs(st.getCollisionShape(level(), VS).max(Direction.Axis.Y) - 0.5) < 1.0e-6,
+								f("V shape: the trunnion does not occlude its neighbours; its shape and collision reach y %.2f (the fixed carriage)", st.getShape(level(), VS).max(Direction.Axis.Y)));
+						net.minecraft.world.phys.BlockHitResult hi = level().clip(new net.minecraft.world.level.ClipContext(Vec3.atLowerCornerOf(VS).add(0.5, 0.75, 3.0), Vec3.atLowerCornerOf(VS).add(0.5, 0.75, -3.0),
+								net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, null));
+						net.minecraft.world.phys.BlockHitResult lo = level().clip(new net.minecraft.world.level.ClipContext(Vec3.atLowerCornerOf(VS).add(0.5, 0.25, 3.0), Vec3.atLowerCornerOf(VS).add(0.5, 0.25, -3.0),
+								net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, null));
+						check(hi.getType() == net.minecraft.world.phys.HitResult.Type.MISS && lo.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && lo.getBlockPos().equals(VS),
+								"V shape: a ray through the upper half of the trunnion's cell misses it, one through the lower half hits it");
+						// old data: a state saved before the paint property existed reads as tan (vanilla's reader; the name parser JRN-1 uses)
+						net.minecraft.nbt.CompoundTag old = new net.minecraft.nbt.CompoundTag();
+						old.putString("Name", "radaraddon:turret_trunnion");
+						net.minecraft.nbt.CompoundTag props = new net.minecraft.nbt.CompoundTag();
+						props.putString("facing", "east");
+						props.putString("carried", "false");
+						old.put("Properties", props);
+						BlockState fromNbt = net.minecraft.nbt.NbtUtils.readBlockState(level().holderLookup(net.minecraft.core.registries.Registries.BLOCK), old);
+						BlockState fromName = null, round = null;
+						String ser = "?";
+						try {
+							fromName = net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(level().holderLookup(net.minecraft.core.registries.Registries.BLOCK),
+									"radaraddon:turret_trunnion[carried=false,facing=east]", false).blockState();
+							BlockState green = trunnionState().setValue(TurretRegistry.PAINT, com.yourname.radaraddon.turret.TurretPaint.GREEN);
+							ser = net.minecraft.commands.arguments.blocks.BlockStateParser.serialize(green);
+							round = net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(level().holderLookup(net.minecraft.core.registries.Registries.BLOCK), ser, false).blockState();
+						} catch (com.mojang.brigadier.exceptions.CommandSyntaxException pe) {
+							say("V old data: parse failed " + pe.getMessage());
+						}
+						check(fromNbt.is(TurretRegistry.TRUNNION.get()) && fromNbt.getValue(TurretRegistry.PAINT) == com.yourname.radaraddon.turret.TurretPaint.TAN && fromNbt.getValue(com.yourname.radaraddon.turret.TurretTrunnionBlock.FACING) == Direction.EAST,
+								"V old data: a saved state without 'paint' (NbtUtils.readBlockState) reads as " + fromNbt);
+						check(fromName != null && fromName.getValue(TurretRegistry.PAINT) == com.yourname.radaraddon.turret.TurretPaint.TAN && fromName.getValue(com.yourname.radaraddon.turret.TurretTrunnionBlock.FACING) == Direction.EAST,
+								"V old data: a state name without 'paint' (BlockStateParser, as the campaign's name table) parses as " + fromName);
+						check(round != null && round.getValue(TurretRegistry.PAINT) == com.yourname.radaraddon.turret.TurretPaint.GREEN && ser.contains("paint=green"), "V old data: a green state written by name and read back is green (" + ser + ")");
+						// a gun built backwards and a gun built upright are refused (regression: the old check only wanted the same axis)
+						for (BlockPos r : new BlockPos[] {VR, VU}) {
+							net.minecraft.network.chat.Component said = trunnionAt(r).assembleGun();
+							String key = said.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc ? tc.getKey() : "?";
+							int left = 0;
+							Direction d = r == VR ? Direction.NORTH : Direction.UP;
+							if (level().getBlockState(r.above()).getBlock() instanceof rbasamoyai.createbigcannons.cannons.CannonContraptionProviderBlock) left++;
+							if (level().getBlockState(r.above().relative(d)).getBlock() instanceof rbasamoyai.createbigcannons.cannons.CannonContraptionProviderBlock) left++;
+							check(!trunnionAt(r).running() && key.endsWith("turret_trunnion.axis") && left == 2,
+									"V refuse: a gun built " + (r == VR ? "backwards (muzzle against the trunnion's facing)" : "upright") + " is not taken, its blocks untouched [" + key + ", " + left + " of 2 left]");
+						}
+						check(trunnionAt(VG).running() && trunnionAt(VG).gun() != null, "V gun: a cannon with its muzzle where the trunnion faces is taken as before");
+						trunnionAt(VG).command(25.0, 60.0);
+					});
+					camera(Vec3.atCenterOf(VE).add(0.0, 3.0, 7.0), Vec3.atCenterOf(VE).add(0.0, 0.5, 0.0));
+					step = 201;
+				}
+				case 201 -> {
+					if (!wait(t, 2.0)) return;
+					shot("trunnion-1-four-facings");
+					camera(Vec3.atCenterOf(VX).add(2.2, 2.6, 2.6), Vec3.atCenterOf(VX).add(0.0, 0.3, 0.0));
+					step = 202;
+				}
+				case 202 -> {
+					if (!wait(t, 1.5)) return;
+					shot("trunnion-2-neighbours");
+					camera(Vec3.atCenterOf(VN).add(-2.0, 1.6, -2.4), Vec3.atCenterOf(VN).add(0.0, 0.6, 0.0));
+					step = 203;
+				}
+				case 203 -> {
+					if (!wait(t, 1.5)) return;
+					shot("trunnion-3-close-tan");
+					camera(Vec3.atCenterOf(VG).add(4.5, 2.4, 1.5), Vec3.atCenterOf(VG).add(0.0, 1.2, 1.0));
+					step = 204;
+				}
+				case 204 -> {
+					if (!wait(t, 2.0)) return;
+					com.yourname.radaraddon.turret.TurretTrunnionBlockEntity cl = mc.level.getBlockEntity(VG) instanceof com.yourname.radaraddon.turret.TurretTrunnionBlockEntity c ? c : null;
+					double clPitch = cl == null ? Double.NaN : cl.pitch(1.0F);
+					srv(() -> {
+						double sv = trunnionAt(VG).pitch();
+						check(Math.abs(clPitch - sv) < 0.1 && Math.abs(sv - 25.0) < 0.1, f("V pitch: the renderer's elevation (client, %.2f) is the server's (%.2f)", clPitch, sv));
+					});
+					shot("trunnion-4-gun-up25");
+					srv(() -> trunnionAt(VG).command(-10.0, 60.0));
+					step = 205;
+				}
+				case 205 -> {
+					if (!wait(t, 2.0)) return;
+					shot("trunnion-5-gun-down10");
+					// paint: the real use key with green dye on the south-facing trunnion's fixed carriage
+					srv(() -> {
+						ServerPlayer sp = Minecraft.getInstance().getSingleplayerServer().getPlayerList().getPlayers().get(0);
+						sp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+						sp.getAbilities().flying = true;
+						sp.getAbilities().mayfly = true;
+						sp.onUpdateAbilities();
+						sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GREEN_DYE, 5));
+					});
+					camera(Vec3.atLowerCornerOf(VS).add(0.5, 1.6, 2.4), Vec3.atLowerCornerOf(VS).add(0.5, 0.3, 0.9));
+					step = 206;
+				}
+				case 206 -> {
+					if (!wait(t, 2.0)) return;
+					useKey();
+					step = 207;
+				}
+				case 207 -> {
+					if (!wait(t, 1.0)) return;
+					shot("trunnion-6-green");
+					srv(() -> {
+						ServerPlayer sp = Minecraft.getInstance().getSingleplayerServer().getPlayerList().getPlayers().get(0);
+						BlockState st = level().getBlockState(VS);
+						int n = sp.getMainHandItem().getCount();
+						check(st.getValue(TurretRegistry.PAINT) == com.yourname.radaraddon.turret.TurretPaint.GREEN && n == 4 && st.getValue(com.yourname.radaraddon.turret.TurretTrunnionBlock.FACING) == Direction.SOUTH,
+								"V paint: the real use key with green dye painted the trunnion green and used one dye (state " + st + ", dyes " + n + " of 5)");
+						net.minecraft.world.phys.BlockHitResult hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atLowerCornerOf(VS).add(0.5, 0.5, 0.9), Direction.UP, VS, false);
+						net.minecraft.world.InteractionResult again = st.use(level(), sp, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+						check(again == net.minecraft.world.InteractionResult.PASS && sp.getMainHandItem().getCount() == 4 && level().getBlockState(VS).getValue(TurretRegistry.PAINT) == com.yourname.radaraddon.turret.TurretPaint.GREEN,
+								"V paint: green dye on a green trunnion changes nothing and uses nothing");
+						sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BROWN_DYE, 3));
+						level().getBlockState(VS).use(level(), sp, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+						check(level().getBlockState(VS).getValue(TurretRegistry.PAINT) == com.yourname.radaraddon.turret.TurretPaint.TAN && sp.getMainHandItem().getCount() == 2, "V paint: brown dye paints it tan again (dyes " + sp.getMainHandItem().getCount() + " of 3)");
+						sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RED_DYE, 3));
+						net.minecraft.world.InteractionResult red = level().getBlockState(VS).use(level(), sp, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+						check(level().getBlockState(VS).getValue(TurretRegistry.PAINT) == com.yourname.radaraddon.turret.TurretPaint.TAN && sp.getMainHandItem().getCount() == 3, "V paint: a dye that is no paint (red) changes nothing and is not used [" + red + "]");
+						sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+						sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GREEN_DYE, 2));
+						level().getBlockState(VS).use(level(), sp, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+						check(level().getBlockState(VS).getValue(TurretRegistry.PAINT) == com.yourname.radaraddon.turret.TurretPaint.GREEN && sp.getMainHandItem().getCount() == 2, "V paint: creative mode paints without using the dye");
+						sp.setGameMode(GAMEMODE_BACK);
+						// the gun trunnion: repainting keeps the facing, the gun and its elevation
+						com.yourname.radaraddon.turret.TurretTrunnionBlockEntity g = trunnionAt(VG);
+						sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GREEN_DYE, 2));
+						level().getBlockState(VG).use(level(), sp, net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(VG), Direction.UP, VG, false));
+						com.yourname.radaraddon.turret.TurretTrunnionBlockEntity g2 = trunnionAt(VG);
+						check(g2 == g && g2.running() && g2.gun() != null && Math.abs(g2.pitch() + 10.0) < 0.1 && level().getBlockState(VG).getValue(TurretRegistry.PAINT) == com.yourname.radaraddon.turret.TurretPaint.GREEN
+								&& level().getBlockState(VG).getValue(com.yourname.radaraddon.turret.TurretTrunnionBlock.FACING) == Direction.SOUTH, "V paint: repainting a trunnion with a gun keeps the block entity, the gun, the facing and the elevation");
+						// in an active turret: refused
+						TurretRingBlockEntity ring = (TurretRingBlockEntity) level().getBlockEntity(VT);
+						BlockPos tp = VT.above(2);
+						sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BROWN_DYE, 2));
+						level().getBlockState(tp).use(level(), sp, net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(tp), Direction.UP, tp, false));
+						BlockState standIn = ring.part() == null ? null : ring.part().getContraption().getBlocks().get(new BlockPos(0, 1, 0)).state();
+						check(ring.active() && level().getBlockState(tp).getValue(TurretRegistry.PAINT) == com.yourname.radaraddon.turret.TurretPaint.GREEN && sp.getMainHandItem().getCount() == 2
+								&& standIn != null && standIn.is(TurretRegistry.TRUNNION.get()) && standIn.getValue(TurretRegistry.PAINT) == com.yourname.radaraddon.turret.TurretPaint.GREEN,
+								"V paint in a turret: a green trunnion's stand-in in the turning part is green; a dye on it while the turret is active is refused, nothing used (stand-in " + standIn + ")");
+						ring.command(TurretLease.HAND, 40.0, 90.0);
+						for (com.yourname.radaraddon.turret.TurretTrunnionBlockEntity tq : ring.trunnions()) tq.command(20.0, 60.0);
+					});
+					camera(Vec3.atCenterOf(VT).add(4.0, 4.2, 4.5), Vec3.atCenterOf(VT).add(0.0, 2.6, 0.5));
+					step = 208;
+				}
+				case 208 -> {
+					if (!wait(t, 2.5)) return;
+					shot("trunnion-7-green-in-turret");
+					CranePartEntity cp = mc.level.getBlockEntity(VT) instanceof TurretRingBlockEntity cr ? cr.part() : null;
+					int twins = 0;
+					if (cp != null) for (net.minecraft.world.level.block.entity.BlockEntity b : cp.getContraption().presentBlockEntities.values()) if (b instanceof com.yourname.radaraddon.turret.TurretTrunnionBlockEntity) twins++;
+					check(cp != null && twins == 0, "V one cradle: the turning part on the client holds no trunnion block entity (nothing draws a second cradle) [" + twins + "]");
+					srv(() -> ((TurretRingBlockEntity) level().getBlockEntity(VT)).requestToggle(null));
+					step = 209;
+				}
+				case 209 -> {
+					if (!wait(t, 3.0)) return;
+					srv(() -> {
+						BlockState st = level().getBlockState(VT.above(2));
+						check(!((TurretRingBlockEntity) level().getBlockEntity(VT)).active() && st.is(TurretRegistry.TRUNNION.get()) && st.getValue(TurretRegistry.PAINT) == com.yourname.radaraddon.turret.TurretPaint.GREEN && !st.getValue(TurretRegistry.CARRIED),
+								"V paint in a turret: stowed, the trunnion in the world is still green (" + st + ")");
+						ServerPlayer sp = Minecraft.getInstance().getSingleplayerServer().getPlayerList().getPlayers().get(0);
+						sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+						if (!VIDEO) buildShip(level());
+					});
+					step = VIDEO ? 300 : 1;
+				}
+				// ---- TURRET_VIDEO=1: a short show for the recording (elevation, repainting, turning while elevating), then the end
+				case 300 -> {
+					if (!wait(t, 1.0)) return;
+					say("VIDEO start");
+					org.slf4j.LoggerFactory.getLogger("radaraddon").info("[TURRET test] VIDEO start");
+					srv(() -> trunnionAt(VG).command(-10.0, 30.0));
+					camera(Vec3.atCenterOf(VG).add(4.5, 2.4, 1.5), Vec3.atCenterOf(VG).add(0.0, 1.2, 1.0));
+					step = 301;
+				}
+				case 301 -> {
+					if (!wait(t, 3.0)) return;
+					srv(() -> trunnionAt(VG).command(60.0, 14.0));
+					step = 302;
+				}
+				case 302 -> {
+					if (!wait(t, 6.5)) return;
+					srv(() -> trunnionAt(VG).command(0.0, 20.0));
+					step = 303;
+				}
+				case 303 -> {
+					if (!wait(t, 4.5)) return;
+					srv(() -> {
+						ServerPlayer sp = Minecraft.getInstance().getSingleplayerServer().getPlayerList().getPlayers().get(0);
+						sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BROWN_DYE, 8));
+					});
+					camera(Vec3.atLowerCornerOf(VG).add(3.2, 1.5, 0.5), Vec3.atLowerCornerOf(VG).add(0.9, 0.3, 0.5));
+					step = 304;
+				}
+				case 304 -> {
+					if (!wait(t, 2.5)) return;
+					useKey();
+					step = 305;
+				}
+				case 305 -> {
+					if (!wait(t, 2.5)) return;
+					srv(() -> {
+						ServerPlayer sp = Minecraft.getInstance().getSingleplayerServer().getPlayerList().getPlayers().get(0);
+						check(level().getBlockState(VG).getValue(TurretRegistry.PAINT) == com.yourname.radaraddon.turret.TurretPaint.TAN, "VIDEO: brown dye by the real key painted the gun trunnion tan");
+						sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GREEN_DYE, 8));
+					});
+					step = 306;
+				}
+				case 306 -> {
+					if (!wait(t, 2.5)) return;
+					useKey();
+					step = 307;
+				}
+				case 307 -> {
+					if (!wait(t, 2.5)) return;
+					srv(() -> {
+						check(level().getBlockState(VG).getValue(TurretRegistry.PAINT) == com.yourname.radaraddon.turret.TurretPaint.GREEN, "VIDEO: green dye by the real key painted it green");
+						((TurretRingBlockEntity) level().getBlockEntity(VT)).requestToggle(null);
+					});
+					camera(Vec3.atCenterOf(VT).add(4.5, 4.4, 5.0), Vec3.atCenterOf(VT).add(0.0, 2.8, 0.5));
+					step = 308;
+				}
+				case 308 -> {
+					if (!wait(t, 3.0)) return;
+					srv(() -> {
+						TurretRingBlockEntity ring = (TurretRingBlockEntity) level().getBlockEntity(VT);
+						ring.command(TurretLease.HAND, 150.0, 25.0);
+						for (com.yourname.radaraddon.turret.TurretTrunnionBlockEntity tq : ring.trunnions()) tq.command(50.0, 10.0);
+					});
+					step = 309;
+				}
+				case 309 -> {
+					if (!wait(t, 6.5)) return;
+					srv(() -> {
+						TurretRingBlockEntity ring = (TurretRingBlockEntity) level().getBlockEntity(VT);
+						ring.command(TurretLease.HAND, 0.0, 30.0);
+						for (com.yourname.radaraddon.turret.TurretTrunnionBlockEntity tq : ring.trunnions()) tq.command(0.0, 12.0);
+					});
+					step = 310;
+				}
+				case 310 -> {
+					if (!wait(t, 6.0)) return;
+					say("VIDEO end");
+					org.slf4j.LoggerFactory.getLogger("radaraddon").info("[TURRET test] VIDEO end");
+					step = 9999;
 				}
 				case 1 -> {
 					if (!wait(t, 2.0)) return;
@@ -814,6 +1111,13 @@ public final class TurretGameTest {
 							&& Math.abs(net.minecraft.util.Mth.wrapDegrees(c.yaw - sg.yaw)) < 1.0 && Math.abs(c.pitch - sg.pitch) < 1.0 && c.position().distanceTo(sg.position()) < 0.1,
 							"P pitch: the client's gun entity is posed as the server's (yaw, pitch, position)");
 					shot("turret-2b-gun-elevated");
+					{
+						CranePartEntity cpart = clientPart();
+						int twins = 0;
+						if (cpart != null) for (net.minecraft.world.level.block.entity.BlockEntity b : cpart.getContraption().presentBlockEntities.values()) if (b instanceof com.yourname.radaraddon.turret.TurretTrunnionBlockEntity) twins++;
+						check(cpart != null && twins == 0 && com.yourname.radaraddon.turret.TurretFrames.live(mc.level, yard(TRUN)),
+								"P one cradle: on the ship the turning part holds no trunnion block entity; the real one is carried [" + twins + "]");
+					}
 					srv(() -> {
 						Vec3 near = shipToWorld(Vec3.atCenterOf(ringYard));
 						for (AbstractCannonProjectile r : rounds(level(), near)) r.discard();
@@ -834,6 +1138,31 @@ public final class TurretGameTest {
 								f("P fire: one CBC round left the turret gun along the bore (rounds %d, %.1f deg off the bore in the world)", rs.size(), off));
 						for (AbstractCannonProjectile r : rs) r.discard();
 					});
+					// P2b: 40 blocks away and back - the cradle must still be drawn
+					srv(() -> {
+						Vec3 g = shipToWorld(trunnionAt(yard(TRUN)).gun().position().add(0.5, 0.5, 0.5));
+						camera(g.add(3.2, 1.6, 3.4), g);
+					});
+					step = 192;
+				}
+				case 192 -> {
+					if (!wait(t, 2.5)) return;
+					shot("turret-2d-ship-trunnion-close");
+					memo.put("eyeBack", eye);
+					memo.put("lookBack", look);
+					camera(eye.add(40.0, 6.0, 0.0), look);
+					step = 194;
+				}
+				case 194 -> {
+					if (!wait(t, 2.5)) return;
+					camera((Vec3) memo.get("eyeBack"), (Vec3) memo.get("lookBack"));
+					step = 193;
+				}
+				case 193 -> {
+					if (!wait(t, 2.5)) return;
+					shot("turret-2c-back-from-40");
+					check(mc.level.getBlockEntity(yard(TRUN)) instanceof com.yourname.radaraddon.turret.TurretTrunnionBlockEntity cb && cb.running()
+							&& com.yourname.radaraddon.turret.TurretFrames.live(mc.level, yard(TRUN)), "P away and back: 40 blocks away and back, the client still has the carried trunnion (screenshot turret-2c)");
 					// camera above the lever for the click
 					srv(() -> {
 						Vec3 l = partToWorld(Vec3.atCenterOf(local(LEVER)).add(0, -0.3, 0));

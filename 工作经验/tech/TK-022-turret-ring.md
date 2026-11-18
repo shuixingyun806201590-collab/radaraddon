@@ -33,6 +33,7 @@ turret_ring（方块 + 方块实体，唯一 tick 源，存档只追加 Turret* 
 ## 炮耳轴（P2）
 `turret_trunnion` = 我们自己的矮炮座：方块实体实现 CBC `ControlPitchContraption.Block`，炮实体（CBC 的 `PitchOrientedContraptionEntity`）按 `controllerPos` 找它，不用混入。装炮照抄 `CannonMountBlockEntity.assemble`（取上方那格的 `CannonContraptionProviderBlock`），所以附属模组的炮自动兼容。每刻两端写炮实体的 `yaw / pitch / 位置`（CBC 炮座也是这样写）：yaw = 搭建朝向 + 炮塔转角，pitch = 仰角 × CBC 的符号（朝向为 +X 或 −Y/−Z 时为 +），位置 = `TurretFrames.point(耳轴上方那格底面中心)`。事实：CBC 铸铁炮尾 `facing` 朝炮口反方向才组装；CBC 对未知控制器的俯仰限位取不到数据包值（返回默认），限位由耳轴自己管；带方块模型的留位方块要有 `carried` 状态，否则原位还画一个不转的。
 耳轴返修（11-18）：拆炮前先 `saveWithoutId`（CBC 只在存实体时把活方块实体写回方块表，漏了就按装炮时的数据放回 = 刷弹）；CBC 机关炮只要炮闩射速 > 0 就每刻自己开火，耳轴必须把射速压在 0，开火 / 停火都走 `onRedstoneUpdate`（机关炮 `fire()` = 按住 10 刻）；炮塔上的炮归座圈管，耳轴 `isAssembled()` 在炮塔里为 false；握把式机关炮拒装。待办：大半径炮塔在加载边缘被 CBC 自拆（审查 L13）。
+耳轴 v3 美术（P2b，11-18）：方块模型只画固定炮架（`paint` 状态分沙色 / 绿色，染料换色，激活炮塔上不让换）；摇架是额外登记的模型，由 `client/TurretTrunnionRenderer` 按仰角绕炮轴画，叠 `TurretFrames.renderTurn`，用实体的 cutout 层才有分面明暗；只装炮口朝耳轴朝向的炮（反向 / 竖直拒装）。占位格没有方块实体，不会多画一份摇架。坑：船上占位格画的固定炮架偏暗（构件在船坞里取光），未解决。
 
 ## 不变量
 - 炮的姿态只有耳轴伺服 + 炮塔伺服两个来源，都在服务端；拆炮前必须先摆回搭建姿态（CBC 按实体当前姿态写回方块）。

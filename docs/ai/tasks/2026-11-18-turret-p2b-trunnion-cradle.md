@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：**审卡通过，可开工**（11-18，复核 `42751994`，见第 8 段）；唯一条件：8.1 第 2 条"只装炮口朝耳轴朝向的炮"**待整合会话批**，不批按第 3 段的退路做
+- 状态：待审代码（11-18 审卡通过，复核 `42751994`，见第 8 段；8.1 第 2 条"只装炮口朝耳轴朝向的炮"整合会话 11-18 已批；代码与结果已推，见第 6 段）
 - 来源：策划卡 [PL-023](../plans/PL-023-turret-loader-20261118.md) Q4；用户 11-18 对 v3 "就这样吧"；涂装"可能两个颜色都保留"→ 两种都上，默认沙色（整合会话 11-18 正式派工）
 - 执行：turret-loader 执行会话（写 P1 / P2 的同一会话）；允许替代：无
 - 准入：推送 GitHub；能跑容器真客户端并录像（`tools/ai/turret/realgame/`，TK-017）
@@ -86,16 +86,37 @@
 - 游戏内检查项（交整合卡清单）：开光影看摇架明暗是否与炮一致；远处（> 64 格）摇架是否还在；耳轴两侧贴着方块时立柱穿进邻块 3 px 是否可接受。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 编译通过（容器测试模组的 javac；整模组 gradle 编不了，照实写）
-- [ ] 相关测试全跑，各自通过数；失败照实写
-- [ ] 回归测试在旧代码上失败（贴输出）
-- [ ] 无吞异常；新增静态状态在停服 / 换存档时清理（预计无新增静态状态，"缺模型只警告一次"的标志除外）
-- [ ] 协议 / 存档键 / 注册 ID：未改；方块状态属性 +1（`paint`，默认 `tan`）
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-* HEAD`）
-- [ ] 没有违反相关技术卡的不变量
+- [x] 已推送，提交号：见本卡提交（`feat/turret-loader`）
+- [x] 编译通过（容器测试模组的 javac：真源码 `turret/*`、两个新客户端类；整模组 gradle **没编**）
+- [x] 相关测试全跑：容器 138 / 0；离线 50 过、变异 22 / 22
+- [x] 回归测试在旧代码上失败（第 27 轮 3 项失败，见第 6 段第 6 条）
+- [x] 无吞异常；新增静态状态只有"缺模型只警告一次"的标志
+- [x] 协议 / 存档键 / 注册 ID：未改；方块状态属性 +1（`paint`，默认 `tan`）
+- [ ] 与整合线冲突文件：本容器里没有当前整合线的远端分支可比（`origin/integrate-20261014` 是旧基线），**没跑 merge-tree**；lang 两个文件我是在炮塔键中间插入，不在文件末尾
+- [x] 没有违反相关技术卡的不变量
 
 ## 6 结果（执行者填）
+- **做了**（按第 3 段，无偏离之处除下列）：`TurretPaint`、`TurretRegistry.PAINT`、`TurretTrunnionBlock`（`paint` 状态、染料换色、`noOcclusion`、8 px 形状）、`TurretTrunnionBlockEntity`（`along != facing()` 拒装、`pitch(float)`、渲染包围盒）、`client/TurretTrunnionClient`、`client/TurretTrunnionRenderer`、blockstates 16 变体、`--mod` 写出的三个模型三张贴图、lang（改 `axis` 文案，加 `paint_in_turret`）。服务端除装炮判定和换色外零改动；无新 NBT 键 / 包 / 注册 ID。
+- **偏离卡面的三处**：
+  - 第 2 条写的是"CBC 钢制炮"，容器里用的是 T 场景那门**铸铁炮**（钢制炮要螺式炮闩，搭法没在容器里验过，没花时间试）。摇架尺寸按药室截面定，两种材质截面相同（美术 README）。
+  - 第 3 / 10 条的反向炮、竖直炮、炮塔里的炮用的是 CBC **机关炮**（竖直的大炮没有炮尾块装不成，测不到我们这条判定）。
+  - 第 9 条里只有"绿色染料换绿"和录像里的两次换色是真使用键；"同色不消耗 / 棕色换回 / 非涂装染料 / 创造不消耗 / 炮塔里拒绝"是服务端直接调方块的 `use`。
+- **分面明暗**：`Sheets.cutoutBlockSheet()` 画出来顶面、侧面明暗不同（截图 `trunnion-3-close-tan.png`），没有用到"自己按面乘亮度"的退路。
+- **容器真客户端（运行已验·容器）**：第 26 轮 `TURRET_TEST done: 138 pass, 0 fail`（[日志](evidence/turret-p2b/turret-test-run26-log.txt)；基线 118 项全在）。逐条：
+  1. 模型换上：[四个朝向](evidence/turret-p2b/trunnion-1-four-facings.png)、[近景](evidence/turret-p2b/trunnion-3-close-tan.png)；[贴着砖块](evidence/turret-p2b/trunnion-2-neighbours.png)邻面都在；日志 `V shape` 第一条（`canOcclude` 为假）。
+  2. 俯仰：[+25°](evidence/turret-p2b/trunnion-4-gun-up25.png)、[−10°](evidence/turret-p2b/trunnion-5-gun-down10.png)；日志 `V pitch` 客户端 25.00 = 服务端 25.00。
+  3. 反向 / 竖直拒装、原方块 2 / 2 都在；正例照常装上（日志 `V refuse` 两条、`V gun`）。
+  4. 在炮塔上：地面[绿色耳轴炮塔转 40°、仰 20°](evidence/turret-p2b/trunnion-7-green-in-turret.png)；倾斜 VS 船上[近景](evidence/turret-p2b/turret-2d-ship-trunnion-close.png)（转 37°、仰 20°）；构件里没有耳轴方块实体（`V one cradle`、`P one cradle` 各 0）；[走开 40 格再回来](evidence/turret-p2b/turret-2c-back-from-40.png)摇架还在。
+  5. 形状：上界 0.50；上半格的射线打不到、下半格打得到（`V shape` 两条）。
+  6. 旧代码上失败：把判定改回"只判同轴"并去掉 `noOcclusion` 重跑（第 27 轮，[日志](evidence/turret-p2b/turret-test-run27-old-code-log.txt)）→ 正好 3 项失败：`V shape` 第一条、`V refuse` 两条（反向炮、竖直炮都被装上了）。
+  7. 不退化：容器 138 / 0（含原 118 项）；`test_turret_pure.sh --mutate` 50 过、22 / 22。
+  8. 录像：[trunnion-p2b-container.mp4](evidence/turret-p2b/trunnion-p2b-container.mp4)（44 秒）：单独耳轴的炮 −10° → +60° → 放平；真使用键棕色染料换沙色、绿色染料换绿色；绿色耳轴的炮塔转到 150° 同时仰到 50°，再转回放平。
+  9. 涂装：真按键绿色染料 → `paint=green`、染料 5 → 4（[截图](evidence/turret-p2b/trunnion-6-green.png)）；其余五种情况见 `V paint` 各条。
+  10. 涂装进炮塔：占位格 `paint=green`，收起后世界里仍是绿色（`V paint in a turret` 两条）。
+  11. 旧存档默认值：`NbtUtils.readBlockState` 和 `BlockStateParser` 读不带 `paint` 的状态都得到 `paint=tan,facing=east`；绿色状态按名字写出再读回不变（`V old data` 三条）。
+- **看到但没解决**：倾斜船上的近景里，**固定炮架（构件占位格画的那份）明显偏暗**，摇架和炮是亮的。这是炮塔部件自己的构件光照（船坞里取光），P1 起占位格一直这样画，只是以前是 Create 外壳贴图看不出来；地面上的炮塔没有这个问题。本卡没动构件光照，留给游戏内检查项 / 另开卡。
+- **没验 / 运行待验**：整模组 gradle 编译（容器里只编了炮塔相关的真源码）；光影包下摇架与炮的明暗是否一致；蓝图 / 入库自己读方块状态的那条路对缺 `paint` 的处理（只验了原版 NBT 和按名字解析两条）；> 64 格外摇架消失的观感；立柱穿进邻块 3 px 的观感；钢制炮和附属模组的炮。
+- 与整合线：见第 5 段。
 
 ## 7 风险与未知
 - 模型朝北时"绕 X 转正角"是抬起还是压低、以及朝向转角的正负，要靠第 2 / 3 条的截图定，不凭推算；卡里只定"上为正 = 炮口抬起"。

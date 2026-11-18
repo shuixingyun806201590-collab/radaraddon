@@ -45,6 +45,9 @@ public final class TurretRegistry {
 	 * cell (the stand-in in the turret part, without it, is what is seen). Blocks drawn by a block entity renderer turn
 	 * themselves ({@link TurretFrames#renderTurn}) and need no such property.
 	 */
+	/** P2b: the paint of a trunnion's fixed carriage (default {@link TurretPaint#TAN}). */
+	public static final net.minecraft.world.level.block.state.properties.EnumProperty<TurretPaint> PAINT =
+			net.minecraft.world.level.block.state.properties.EnumProperty.create("paint", TurretPaint.class);
 	public static final net.minecraft.world.level.block.state.properties.BooleanProperty CARRIED =
 			net.minecraft.world.level.block.state.properties.BooleanProperty.create("carried");
 
