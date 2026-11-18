@@ -2184,6 +2184,8 @@ public final class SoldierChecks {
         check(body(fsl, "public void readAdditionalSaveData(CompoundTag tag)").contains("holdYaw = tag.contains(HOLD_YAW) ? tag.getFloat(HOLD_YAW) : yBodyRot;"), "4b3: contract: FsHoldYaw read, an older save takes the body's way");
         String fg = code(src("campaign/soldier/FriendGroup.java"));
         check(fg.contains("s.holdYaw = yaw;") && fg.contains("s.holdYaw = p.getYRot();"), "4b3: contract: attack and hold orders set the way to watch");
+    }
+
     // ---------------- SOLDIER-ANIM: gait, leg IK, layered rig ----------------
 
     static void anim() {

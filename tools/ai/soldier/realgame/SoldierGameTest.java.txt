@@ -48,7 +48,6 @@ public final class SoldierGameTest {
     /** SOLDIER-4D2a: -Dsoldier.scene=battle - a campaign squad and the player's squad fight across two cover lines (nothing else). */
     static final boolean BATTLE2 = "battle2".equals(System.getProperty("soldier.scene"));
     static final boolean BATTLE = BATTLE2 || "battle".equals(System.getProperty("soldier.scene"));
-    static final boolean BATTLE = "battle".equals(System.getProperty("soldier.scene"));
     /** SOLDIER-ANIM: -Dsoldier.scene=anim - one scripted rifleman: run, crouch behind a wall, side-step out aiming, fire, back, crouched reload. */
     static final boolean ANIM = "anim".equals(System.getProperty("soldier.scene"));
     private static SiegeSoldier animS;
