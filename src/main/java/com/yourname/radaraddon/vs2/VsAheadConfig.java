@@ -22,9 +22,9 @@ public final class VsAheadConfig {
 		THREADS = b.comment("Threads that work the ground out (they never touch the world).").defineInRange("threads", 2, 1, 16);
 		KEEP_TICKS = b.comment("Ticks a column that no fast ship needs any more is kept before it is taken out of the physics again.").defineInRange("keepTicks", 200, 20, 6000);
 		RIDERS = b.comment("Whatever is carried fast (a player on a ship, in a plane) does not make the server's thread load or generate the chunk it is in and wait for it: until that chunk is there it reads as air, as it does on a client.").define("ridersDoNotWait", true);
-		RIDER_SPEED = b.comment("Carried at least this fast over the ground (m/s) counts for the above.").defineInRange("riderSpeed", 30.0, 5.0, 1000.0);
+		RIDER_SPEED = b.comment("Carried about this fast over the ground (m/s) counts for the above: a player from four fifths of it on (its speed is measured over two fifths of a second, and wavers about the true one), a ship from it on.").defineInRange("riderSpeed", 30.0, 5.0, 1000.0);
 		NO_NEW = b.comment("A player carried too fast for the world to be made about it does not have new chunks generated for its view: only chunks that are already saved are loaded while it is that fast; what was left out is asked for as soon as it slows down. (At 200 m/s a view is left behind before one chunk of it is made, yet every chunk once asked for is made to the end all the same: the work piles up for as long as the flight lasts.) Needs terrainAhead and ridersDoNotWait.").define("noNewChunksWhileFast", true);
-		NO_NEW_SPEED = b.comment("Carried at least this fast over the ground (m/s) counts for the above; AI aircraft of this mod at least this fast ask for no new chunks either.").defineInRange("noNewChunksSpeed", 100.0, 30.0, 1000.0);
+		NO_NEW_SPEED = b.comment("Carried about this fast over the ground (m/s) counts for the above (a player from four fifths of it on: see riderSpeed); AI aircraft of this mod at least this fast ask for no new chunks either.").defineInRange("noNewChunksSpeed", 100.0, 30.0, 1000.0);
 		b.pop();
 		SPEC = b.build();
 	}

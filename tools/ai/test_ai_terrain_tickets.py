@@ -239,6 +239,12 @@ else:
     g = ts.split("static double ground(", 1)[1].split("\n\t}", 1)[0]
     check("CampaignChunks.loaded(l, col)" in g and "hasChunkAt" not in g.replace("// Spark 10-25: hasChunkAt", ""),
           "TacSense.ground reads only chunks already loaded (spark 10-25: hasChunkAt let getHeight wait for a generating chunk)")
+    check("VsPhysics.groundAhead(l, x, z)" in g and "known > l.getSeaLevel() ? known : l.getSeaLevel()" in g,
+          "VSPEED-2: TacSense.ground, with no chunk loaded, reads the ground a fast hull's physics was given (never below sea level, NaN falls to sea level)")
+    fp = (SRC / "ai/FighterAirPilot.java").read_text(encoding="utf-8")
+    ct = fp.split("private static double columnTop(", 1)[1].split("\n\t}", 1)[0]
+    check("VsPhysics.groundAhead(sl, x, z)" in ct and "known > BvrAirSteer.SEA ? known : BvrAirSteer.SEA" in ct and "getChunkNow" in ct,
+          "VSPEED-2: FighterAirPilot.columnTop, with no chunk loaded, reads the same ground (and still never asks for a chunk)")
     tc = (SRC / "ai/AiTerrainChunks.java").read_text(encoding="utf-8")
     check("public final class AiTerrainChunks" in tc and "class " not in tc.split("public final class AiTerrainChunks", 1)[1], "AiTerrainChunks: top-level, no nested types")
 

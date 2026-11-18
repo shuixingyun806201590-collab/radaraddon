@@ -47,7 +47,7 @@
 
 ### 3.3 第三部分：快到做不完的视野，不再新生成（`world/ChunkDemand` + 2 个织进原版的 Mixin）
 - 规则一句话：**高速时只加载盘上已有的，不生成新的；慢下来立刻按原版补。**
-- “高速”：玩家用同一测法（`RiderTrack`）达到 `noNewChunksSpeed`（默认 100 m/s），之后保持 2 s；船按 VS 速度（`VsTerrainAhead.carries`）。
+- “高速”：玩家用同一测法（`RiderTrack`）达到 `noNewChunksSpeed`（默认 100 m/s；测法按 0.8 倍起算，所以玩家实际约 80 m/s 起，`riderSpeed` 同理约 24 m/s 起，配置注释已写明），之后保持 2 s；船按 VS 速度（`VsTerrainAhead.carries`）。
 - 玩家视野：`MixinPlayerTicketTrackerNoNewWhileFast` 在原版 `DistanceManager$PlayerTicketTracker.onLevelChange(JIZZ)` 头部问 `ChunkDemand.intercept`。要给票时，若这个世界有高速玩家、没有任何不高速的玩家把这块放在自己视野里（按原版记的视野中心 `getLastSectionPos`，范围取跟踪器自己的 `viewDistance`），且“这块及其周围 4 格内不是全部已存盘完整”，就先不给、记下来；要撤票时，没给过的直接作废。每 2 tick 复查记下来的：理由没了（慢下来了 / 有慢玩家在看 / 查盘结果回来是完整的）就用原版自己的方法（反射调同一个 `onLevelChange`）交还，从此走原版节流、原版撤票。
 - “已存盘完整”：原版存储线程的 `ChunkScanAccess.scanChunk` 只读区块 NBT 的 `Status` 字段（含未落盘的待写），每块查一次，“不是”600 tick 后可再查；区域文件不存在的直接算“不是”，不向存储线程发请求（否则每飞过一个区域留下一个空 `.mca`）。每 tick 至多 96 次、同时至多 512 次查询，查不过来的当“不是”。
 - 别的模组自己的视野票（用户整合包有 C2ME：模拟距离以外的视野由它的 `c2me_no_tick_vd` 票加载，每块一张、同时若干张、离开视野就撤，留下的积压与原版票一样）：`MixinDistanceManagerDemandScope` 在 `DistanceManager.addTicket / removeTicket(long, Ticket)` 头部问 `ChunkDemand.interceptView`，票类型名含 `no_tick` / `notick`（与 `ChunkTicketCensus.playerDriven` 同一判据）的按同一规则先不挂、记下这张票；理由没了就由近到远、每 2 tick 至多 48 张用同一个 `addTicket` 挂回去。读过 c2meF 0.2.0-alpha.12 的字节码（`PlayerNoTickDistanceMap`）：票没挂上时没有 holder，它自己等区块的 future 立刻完成、并发名额立刻释放；它撤票时本来就没有票。
@@ -152,3 +152,102 @@
 - 其他模组的生成器若在 `fillFromNoise` 里访问世界，会失败并记日志，那一列 10 s 后重试，船在那里仍会撞墙。
 
 ## 8 审查结论
+（以下两段为审查会话原文，未改动；其后是执行者的处理。）
+
+- 审查者：Claude Opus 5.5（get_session：configured_model / session_context.model / last_served_model 均为 `claude-opus-5-5`），会话 session_01AcTM7RQJmSKsdEGcvheXqH
+- 审查对象：`feat/vspeed2-terrain-ahead`@`fc0faf06`（审查时 origin 上的 HEAD；之后的补测提交不在本次范围）
+- **结论：修后合。** 由执行者修，修完复审一次。没有阻断项。合并前必须做完下面“合并前必做”各条。
+
+### 1 交付物
+- 分支已推送，origin HEAD = `fc0faf06`，与本地一致。
+- 基线：`git merge-base HEAD origin/integrate-20261014` = `8ccb5761f`，与卡头一致；基线以来共 8 个提交、40 个文件，+3382/−8。
+- 自检第 1 条写“提交号见卡尾‘提交’一行”，但卡里**没有这一行**（grep“提交”只命中第 90 行这条自检本身）。需要补上，属于文档缺项，不按打回处理。
+
+### 2 逐条验收（证据取自卡第 6 段与我读过的代码）
+| # | 判定 | 依据 |
+|---|---|---|
+| 4.1 | 部分 | `p3-250`：238 m/s，撞停 0，TPS 20.0（最小 19.7），MSPT 8.4 / p95 19.9，单轮数字达标；但“每格 3 轮”只跑了 1 轮 |
+| 4.2 | 部分 | 回程 236 m/s，撞停 0；同样只有 1 轮 |
+| 4.3 | 部分 | `p3-low`：撞停 0，稠密分段 109；1 轮 |
+| 4.4 | 未做 | 100 / 400 m/s 待补测 |
+| 4.5 | 未做 | 20 m/s 开 / 关对照待补测 |
+| 4.6 | 部分 | 只有“全关 / 开一二部分 / 全开”三档；单独关 `terrainAhead`、单独关 `ridersDoNotWait` 的组没跑 |
+| 4.7 | 未做 | 没有专门测；`p3-low` 收尾时“跟随的列”为 124，不是 0，也不知道离停船过了多久 |
+| 4.8 | 完成 | 我实跑 `test_vspeed2_ahead.py`：17 过 0 失败；“只挂中线一列”的反例在 `VsAheadMathChecks.java:59-62` |
+| 4.9 / 4.13 | 完成（单轮） | `p3-pl6`、`p3-pl6b`、`p3-pl8`：各船 200，撞停 0，TPS 均 ≥ 20.0，MSPT 均 13.9–17.4 |
+| 4.10 | 完成 | 不新增票类型（ChunkDemand 交还的仍是原票）；不对船施力；不改存档 / 注册 / 协议；钉哈希 5 类未动（`test_crane_rig_lift.py` 43 过）；`VsTerrainAhead.complain` 打印堆栈，前 5 次记日志。`AiFarKeep` 里的 `catch (Throwable ignored)` 是原有代码 |
+| 4.11 | **未达 / 报告不实** | 验收要求 `light` 票峰值 ≤ 100，`p3-250` 实际 138、`p3-low` 172，第 6 段却写“4.11 过”；“末 − 初 ≤ 500”也没有给出数字（只给了峰值 4 955） |
+| 4.12 | 完成（单轮） | `p3-over-savedb`：交还 828，带内加载 2 219 块，新生成 0，TPS 均 20.0 |
+| 4.14 | 完成 | `p3-ai6`：TPS 均 20.0；`test_ai_terrain_tickets.py` 27 过（见第 3 节） |
+| 4.15 | 完成 | 快玩家数 0，门回答次数 +0 |
+| 4.16 | 部分 | `c2me-pl6` 达标；单船 `c2me-on` 有每秒 16 块的泄漏，复测 `c2me-on2` 还没跑 |
+
+### 3 反查测试（在审查容器里实际运行）
+- `test_vspeed2_ahead.py`：**17 过 / 0 失败**
+- `test_vspeed2_demand.py`：**22 过 / 0 失败**。跑的是真 `ChunkDemand` 加替身，不是 grep 源码；10 个变异全部被发现
+- `test_ai_terrain_tickets.py`：浅克隆下 **26 过 / 1 失败**，失败项要读 `d80e5dcd`；`git fetch --unshallow` 之后 **27 过 / 0 失败**。另把 `AiFarKeep` 换回基线版本再跑，新增 VSPEED-2 断言中有 **3 条失败**（never saved / edge / TICKETS 保留），证明这些回归测试在旧代码上确实会失败。`--old` 仍按设计失败
+- `test_crane_rig_lift.py`：43 过；`workspace.py check`：PASS。注意 `AGENTS_HANDOFF.md` 已到 10236/10240 字节
+- 测试缺口：`RiderChunkGate` 与 `VsTerrainAhead` 的 give / ask / sweep 没有离线测试，只靠容器真游戏（单轮）。整模组没有编译，`VsPhysics.tooFastForChunks` 只读过，没编译过（卡上如实写了）
+- 我没有跑容器真游戏（TK-017）。上面的运行数字都是执行者的，我只核对了逻辑和口径
+
+### 4 发现的问题
+1. **【中】“快”的判定对所有非玩家实体生效，炮弹会在未加载区块里穿地形。**
+   - 场景：`RiderChunkGate.fast(Entity)`（`RiderChunkGate.java:214-219`）只看实体自己上一 tick 的位移，≥ 1.5 格/tick 就算快。箭、CBC 炮弹、钩锁弹、导弹几乎都满足。这类实体 tick 时，`MixinServerChunkCacheRiderNoWait` 对未加载区块：`create=true` 返回 `EmptyLevelChunk`，`create=false` 返回 null。
+   - 错误结果：远程炮击时，弹道一 tick 的扫掠段穿过一个还没加载完的区块（RPL 或票异步还没到），以前会同步加载并撞上地形，现在读到空气，炮弹穿过山体或漏掉命中。第 3.2 节写了“其他实体”，但第 7 段风险里没有提到投射物。第 2 节第 3 条要解决的非玩家情形（被 VS 拖着的实体、票周围的实体）分别由“载具骑乘”和 HOT / NEAR 区域覆盖，本来不需要按投射物自己的速度开门。
+   - 建议：非玩家只在“被带着”时算快（`getVehicle()` 快，或位于快船 HOT 区内），或者显式排除 `Projectile`、`chunkload_weapons` 标签以及 CBC / TAOV 弹体；再补一条容器用例：CBC 炮弹从视距外射向未加载区块里的山体，命中结果与关掉本卡时一致。
+2. **【中】我方 AI 机 ≥ 100 m/s 飞过未存盘陆地时，地面感知读不到地形，物理却有代理地形。**
+   - 场景：新规则下 `AiFarKeep` 不挂票，区块永远不会加载，`FighterAirPilot.columnTop`（`:3288-3299`）对 `getChunkNow==null` 一律按海平面算；而 `VsTerrainAhead` 已经把真实的山体骨架交给了物理。
+   - 错误结果：AI 以为下面是海平面，按低空飞，撞上它看不见的山。以前地形票至少会把近处的块拉起来。第 7 段只提到 TAOV 的 AI，没有提我方 AI。
+   - 建议：`columnTop` 在没有区块且 `tooFastForChunks` 为真时，退回生成器高度（`ChunkGenerator.getBaseHeight`，或复用 `VsAheadProxy` 的列结果缓存）；或者至少写进第 7 段并列为运行待验。
+3. **【中】报告与验收口径不符。** 4.11 实测 138 / 172 > 100，卡上写“过”；“末 − 初”没有数字。请重测，或给出起步段扣除的依据，并如实改第 6 段的判定。验收文字不能改。
+4. **【低】门在快船 14 区块、快玩家 12 区块范围内，对服务器线程上的所有调用者生效，不只对被带着的实体。**
+   - 写操作会被静默丢弃（`setBlock` 落到 `EmptyLevelChunk`）。`/locate` 这类按结构起始点的查询会读到空。另外，原版对非主线程的 `getChunk` 会把调用转到主线程执行，这时会拿到 `EmptyLevelChunk` 而不是真区块（比如 LOD 类模组）。
+   - 注意 HOT 用的阈值是 `onSpeed`=24 m/s，不是 `riderSpeed`。
+   - 建议：至少写进第 7 段。也可以把 HOT / NEAR 只用于 `create=false` 或只读路径，或者把 HOT 的阈值提到 `riderSpeed`。
+5. **【低】tick 内有磁盘 IO：** `ChunkDemand.region` 在服务器线程上调用 `Files.exists`。每个区域每 600 tick 最多一次，量很小，记录在案即可。
+6. **【低】`ChunkDemand.now` 只在 `runAllUpdates` 正常 RETURN 时清空。** 中途抛异常时 `now` 会残留，之后在 `runAllUpdates` 之外（`updatePlayerTickets`）的回调可能被记到错误的世界。建议在 `begin` 时校验 manager，或者 `intercept` 优先用 `BY_TRACKER`。
+7. **【低】文档：** `AGENTS_HANDOFF.md` 里 VSPEED-2 那一行仍写“三未做”，已经过时；卡尾缺“提交”一行；`test_ai_terrain_tickets.py` 需要完整历史（浅克隆下会失败 1 条），建议在测试头注明。
+
+已核对、无问题的部分：
+- 静态状态的清理：`VsTerrainAhead` 的 WORLDS 与线程池、`RiderChunkGate` 各表、`ChunkDemand` 的 BY_MANAGER / BY_TRACKER / VIEW_TYPES 都已覆盖，`LevelEvent.Unload` 与 `ServerStopped` 都有处理。
+- 客户端 / 服务端：门只在服务器线程生效，单人游戏的客户端线程不受影响。
+- 船坞坐标：只用世界 AABB，船坞坐标没有混入 HOT。
+- 经济、存档、协议：都不涉及。
+- 被按住的票：撤票时直接作废，交还时走原版 `onLevelChange`（`haveTicketFor` 复查），逻辑正确。
+- VS 覆盖顺序：`LevelTickEvent` END 晚于 VS 的 `postTick`，真区块的 overwrite 后到，覆盖我们的分段，顺序正确。
+- TK-016 不变量 16 满足；VS 物理只读、不施力。
+
+### 5 试合并
+- `git merge-tree --write-tree origin/integrate-20261014(7fbac5b7d) fc0faf06` → 树 `3d0ed9c5`，**无文字冲突**（integrate 比基线多 129 个提交）。
+- 语义：integrate 动了 `VsPhysics`（GRP-1 的 `tetherController` / `isStaticNow` 改为 public）和 `MixinBigCannonNavalMunition`，与本卡不在同一函数，`AiFarKeep` 在 integrate 上没有变化。`DistanceManager.addTicket` / `removeTicket` 上已有 `MixinDistanceManagerCensus`（第 7 段已注明重复计数）。`ServerChunkCache` 上已有 FarMove / ShipYardGuard / ScanMark 三个 Mixin，钩的都不是 `getChunk`，没有冲突。合并后 mixins.json 共 41 项，配置注册与 `tooFastForChunks` 都在。GRP-1 的钩锁弹同样受问题 1 影响。
+- 在合并树上重跑：`test_vspeed2_ahead` 17/17、`test_vspeed2_demand` 22/22、`test_ai_terrain_tickets` 27/27、`test_crane_rig_lift` 43/43，`workspace.py check` PASS。
+
+### 6 合并前必做（执行者）
+1. 问题 1：收窄非玩家“快”的判定，或排除投射物，并补容器用例。
+2. 问题 3：4.11 如实判定或重测。
+3. 补完 4.4、4.5、4.6（两组单独关）、4.7、4.16 复测，以及 4.1–4.3 的 3 轮。
+4. 问题 2 修掉，或写入第 7 段并列为运行待验。
+5. 补卡尾“提交”一行，更新交接里的“三未做”。
+
+问题 4–6 可以随这次一起修，也可以记入第 7 段。修完后复审一次。
+
+运行待验（用户整合包）：全部，见第 7 段，另加问题 1、问题 2 两项。
+
+### 8.1 增量复核（`fc0faf06..5e9222bbc`，审查者 Claude Opus 5.5）
+- 增量内容：只有 1 个提交。`RiderChunkGate` 的玩家测速改用新的顶层类 `world/RiderTrack`，判据是最近两段各 ≥ 0.2 s 的墙钟位移，两段都要 ≥ 0.8 × 阈值，且方向夹角 ≤ 60°；原来的 `SUSTAINED` 计数删掉了。新增 `test_vspeed2_rider.py`，另有 `realvs` 下的工具脚本。“交还原因”计数在 `fc0faf06` 里已经有了，这次没有改 `ChunkDemand`。
+- 逻辑核对：
+  - 来回跳的位置互相抵消，船速 20 m/s 时不算快。
+  - 单次传送只落在其中一段，另一段接近 0，不算快（4.15 的语义保持）。
+  - 追帧时 20 ms 以内的样本不记，32 个样本至少覆盖 0.64 s，两段 0.4 s 的回看窗口不会被挤掉。
+  - 换维度时 `forget()` 会清空样本。`PLAYERS` 的清理和停服清理跟原来一样。
+  - `viewers` / `open` / `fast` 都已改用新字段，没有遗漏的旧数组下标。
+- 在审查容器里实跑（`5e9222bbc`）：
+  - `test_vspeed2_rider` 16/0（真类，带变异）
+  - `test_vspeed2_ahead` 17/0
+  - `test_vspeed2_demand` 22/0
+  - `test_ai_terrain_tickets` 27/0
+- 试合并：`git merge-tree --write-tree origin/integrate-20261014 5e9222bbc` → 树 `4a0ada8a`，无文字冲突。
+- 新增问题：
+  8. **【低】阈值语义变了。** `faster(speed)` 实际按 0.8 × speed 判，所以 `riderSpeed=30` 时约 24 m/s 就开门，`noNewChunksSpeed=100` 时约 80 m/s 就开始按住视野票。配置注释写的是“至少这么快”，卡 3.3 写的是“连续 3 tick 达到”，两处都与代码不一致。建议去掉 0.8，或者在配置注释和卡 3.3 里如实写明，同时改掉 3.3 里“连续 3 tick”的旧说法。另外，进入“快”的延迟从约 150 ms 变成了约 400 ms 以上，起步段按原版给票的时间会更长，4.11 的 `light` 票峰值可能因此变高，复测时请留意。
+  9. **【低】同方向连续两次传送会被判成快。** 例如 0.2–0.4 s 内连扔两颗末影珍珠、两次同向 `/tp`，玩家会被误判为快，最长 1.5 s。影响很小，记入第 7 段即可。
+- 第 6 节“合并前必做”五条仍然有效。问题 1（非玩家投射物）和问题 2（AI 地面感知）这次都没有涉及。
