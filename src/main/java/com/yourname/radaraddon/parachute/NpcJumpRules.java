@@ -90,6 +90,20 @@ public final class NpcJumpRules {
 		return resumedInAir ? Double.POSITIVE_INFINITY : 0.0;
 	}
 
+	/**
+	 * PA-2 (11-18): how far under the door he counts once he has left the aircraft - the more of his drop under its deck
+	 * in the cable's frame ({@code belowInFrame}) and his drop in the world since he left ({@code exitY - y}). An aircraft
+	 * going down faster than he falls keeps him above its sill in its own frame, so only the world sees him fall: the line
+	 * never armed and the canopy opened 9 blocks over the ground (PA-2 dive run). Level, the two are the same; climbing,
+	 * the frame's is the more. Not left yet ({@code exitY} not a number): the frame's alone.
+	 */
+	public static double belowAfterExit(double belowInFrame, double exitY, double y) {
+		if (!Double.isFinite(exitY) || !Double.isFinite(y)) {
+			return belowInFrame;
+		}
+		return Math.max(belowInFrame, exitY - y);
+	}
+
 	/** Ticks between tries to open a pack whose seat was refused (Fable code r2 R2: not a canopy spawned every tick). */
 	public static final int PULL_RETRY = 5;
 

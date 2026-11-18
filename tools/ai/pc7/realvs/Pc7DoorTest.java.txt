@@ -41,6 +41,8 @@ import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
 @Mod.EventBusSubscriber(modid = "radaraddon")
 public final class Pc7DoorTest {
 	static final boolean ON = Boolean.getBoolean("pc7.door");
+	/** PA-2 dive run (11-18): two ticks after A is out (its level speed taken), the cabin dives at 30 m/s; no control. */
+	static final boolean DIVE = Boolean.getBoolean("pc7.dive");
 	static final int START = 300;                 // VS bakes terrain and water late: build 15 s after the player is in
 	static PrintWriter out;
 	static int t = -1, top, y0, phase, phaseAt;
@@ -100,8 +102,10 @@ public final class Pc7DoorTest {
 		if (!(e instanceof LivingEntity m)) return "gone";
 		String v = m.getVehicle() instanceof ParachuteEntity c ? String.format(Locale.ROOT, "chute(state=%d)", c.state()) : "none";
 		Vec3 local = VsPhysics.pointToLocal(ship, m.position(), false);
-		return String.format(Locale.ROOT, "pos=(%.2f,%.2f,%.2f) below_sill=%.2f vy=%.3f ground=%s hooked=%s armed=%s vehicle=%s hp=%.1f",
-				m.getX(), m.getY(), m.getZ(), local == null ? Double.NaN : sillYard.getY() + 1.0 - local.y, m.getDeltaMovement().y, m.onGround(),
+		Vec3 sillNow = world(new Vec3(sillYard.getX() + 0.5, sillYard.getY() + 1.0, sillYard.getZ() + 0.5));
+		return String.format(Locale.ROOT, "pos=(%.2f,%.2f,%.2f) sill_y=%.2f below_sill=%.2f vy=%.3f ground=%s hooked=%s armed=%s vehicle=%s hp=%.1f",
+				m.getX(), m.getY(), m.getZ(), sillNow == null ? Double.NaN : sillNow.y, local == null ? Double.NaN : sillYard.getY() + 1.0 - local.y,
+				m.getDeltaMovement().y, m.onGround(),
 				NpcParachutes.hooked(m), NpcParachutes.armed(m), v, m.getHealth());
 	}
 
@@ -139,6 +143,7 @@ public final class Pc7DoorTest {
 		if (t > START && t <= START + 60 && t % 10 == 1) doorCamera(p, l);
 		if (t == START + 40) fitOut(l);
 		if (t == START + 60) jump(l, p, true);
+		if (DIVE && phase == 1 && t - phaseAt == 2) dive(l);
 		if (phase == 1) follow(l, p, aId, true);
 		if (phase == 1 && (landedA || t - phaseAt > 700)) {
 			log("A done: armed " + armedA + ", canopy " + chuteA + ", landed event " + landedA + " | " + state(l, aId));
@@ -146,7 +151,11 @@ public final class Pc7DoorTest {
 			phase = 2;
 			phaseAt = t;
 		}
-		if (phase == 2 && t - phaseAt == 60) jump(l, p, false);
+		if (phase == 2 && DIVE && t - phaseAt == 40) {
+			log(String.format(Locale.ROOT, "RESULT dive: A armed %b, canopy %b, landed %b", armedA, chuteA, landedA));
+			done = true;
+		}
+		if (phase == 2 && !DIVE && t - phaseAt == 60) jump(l, p, false);
 		if (phase == 3) follow(l, p, bId, false);
 		if (phase == 3) {
 			Entity b = l.getEntity(bId);
@@ -178,6 +187,15 @@ public final class Pc7DoorTest {
 		ship = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(0, y0, 2), set, l);
 		VsPhysics.setStatic(ship, true);
 		log("cabin is VS ship " + ship.getId() + ", static " + ship.isStatic());
+	}
+
+	/** The cabin starts falling and is thrown down at 30 m/s (VS teleport keeps its pose, sets its velocity). */
+	static void dive(ServerLevel l) {
+		VsPhysics.setStatic(ship, false);
+		org.valkyrienskies.mod.common.VSGameUtilsKt.getVsCore().teleportShip(org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(l), ship,
+				new org.valkyrienskies.core.impl.game.ShipTeleportDataImpl(ship.getTransform().getPositionInWorld(), ship.getTransform().getShipToWorldRotation(),
+						new org.joml.Vector3d(0, -30, 0), new org.joml.Vector3d(), null, null));
+		log("the cabin dives: static " + ship.isStatic() + ", velocity (0, -30, 0) m/s");
 	}
 
 	/** Shipyard cells by the world cells they were built from (the ship has not moved: it is static). */

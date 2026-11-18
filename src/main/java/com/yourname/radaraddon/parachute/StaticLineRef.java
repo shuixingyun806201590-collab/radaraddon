@@ -29,6 +29,8 @@ public final class StaticLineRef {
 	public boolean exited;
 	/** PC-7, an NPC's: hooked again in the air when read back - his deck unknown, taken as above him (NpcJumpRules.belowDeck). */
 	public boolean resumedInAir;
+	/** PA-2 (11-18), an NPC's: his world height when first seen out of the aircraft; NaN until then (NpcJumpRules.belowAfterExit). */
+	public double exitY = Double.NaN;
 
 	public StaticLineRef(ResourceKey<Level> dim, BlockPos cable, long hookedAt) {
 		this.dim = dim;
