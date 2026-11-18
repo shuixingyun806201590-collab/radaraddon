@@ -49,7 +49,7 @@ jar 以注册类字节码为准（javap 取字符串常量），每个方块另�
 - 网络：面包通道 `PACKET_HANDLER`（本仓库已是 `radaraddon:bread_mw`，协议 "1"，`bread/MianbaosModernwarfareMod.java:63`）；jar 里消息类 26 个 + `HxgGravityNet` 自建的第二通道。
 - `gravity/HxgGravity*`：实体自定义重力方向（贴墙走），没有面包物品引用它，只由 Mixin 与主类初始化接入。
 - 9 个生物群系修改器：9 种无人机（wasp/hornet/raven/snitch/smasher/bomb/bunker/fireball 无人机、rocketer）在主世界自然刷出，权重 3。2 个命令：`mianbao` 根命令下的无人机生成、爆炸测试。
-- 原版命名空间标签 `minecraft:worldgen/biome/is_overworld`、`minecraft:damage_type/is_projectile`，以及 `c:`、`forge:`、`da:` 物品标签：内容全为空（`values: []`），不移植。
+- 标签 46 个（B1 审卡 r1 H1 更正，原先“全为空”不对）：16 个为空（`minecraft:worldgen/biome/is_overworld`、`minecraft:damage_type/is_projectile`、`c:`/`forge:`/`da:` 物品标签、`minecraft` 的若干方块/物品标签、面包 `items/tag` 等），不移植；30 个有内容：方块标签 `minecraft:mineable/pickaxe` 170、`needs_iron_tool` 49、`plants` 113、`wool` 2、`logs`/`leaves`/`mineable/axe` 各 1、`createbigcannons:spark_effect_on_impact` 90、面包 `era` 58、`fencearmor` 40；实体标签 12 个（`projectile` 94、`no_effect_by_aps` 39 等）；物品标签 8 个（弹药类）。随所属方块/实体/物品分批移植，面包命名空间的改为 `radaraddon:`。
 - 存档键（H3）：玩家能力在 jar 里是 `mianbaos_modernwarfare:player_variables`，本仓库现为 `radaraddon:player_variables`（`bread/network/MianbaosModernwarfareModVariables.java:97`）；地图/世界变量 SavedData 文件名 `mianbaos_modernwarfare_mapvars`、`mianbaos_modernwarfare_worldvars`，本仓库尚未移植。
 - 注册表存档（H4，javap 核 Forge 47.2.0 `GameData`）：`BLOCK_ENTITY_TYPES`、`PARTICLE_TYPES`、`MENU_TYPES` 都是 `disableSaving()`，旧档不会为它们触发 `MissingMappingsEvent`。`ForgeRegistry.addAlias(ResourceLocation, ResourceLocation)` 是 public。
 
@@ -121,7 +121,7 @@ jar 以注册类字节码为准（javap 取字符串常量），每个方块另�
 | 消息类 26 个 | 一律走面包的 `PACKET_HANDLER`（`radaraddon:bread_mw`），**不进主通道**（H5）；每批写明新增消息编号；`bread_mw` 协议版本每批加 1 | B2–B4 |
 | 9 个生物群系修改器（无人机自然刷出） | **不移植**（用户 11-18）；刷怪蛋保留 | — |
 | `mianbao` 命令（刷无人机、制造爆炸） | **不移植**（用户 11-18） | — |
-| 原版/第三方命名空间空标签 | 不移植 | — |
+| 空标签（16 个） | 不移植；有内容的 30 个随所属批次移植（B1 审卡 r1 H1） | B1–B4 |
 
 ### 3.4 明确不做
 声明 `mianbaos_modernwarfare` modId、注册别名、Java 类替身；“面包来源”分类页；改 CTAB-1 判定顺序；合并 vendor 分支。

@@ -35,10 +35,10 @@ block,autocannonmidbarrel,missing,,B2
 block,autocannonmuzzlebrake,missing,,B2
 block,autocannonwidebarrel,missing,,B2
 block,autoreloadsystem,missing,,B2
-block,back_light_type_1_green_left,missing,,B1
-block,back_light_type_1_green_right,missing,,B1
-block,back_light_type_1_sand_left,missing,,B1
-block,back_light_type_1_sand_right,missing,,B1
+block,back_light_type_1_green_left,missing,,B2
+block,back_light_type_1_green_right,missing,,B2
+block,back_light_type_1_sand_left,missing,,B2
+block,back_light_type_1_sand_right,missing,,B2
 block,backlightarmourblack,main,registered elsewhere as block,-
 block,backlightarmourblue,main,registered elsewhere as block,-
 block,backlightarmourbrown,main,registered elsewhere as block,-
@@ -81,15 +81,15 @@ block,close_missile_2rack,ported,bread/init,-
 block,cluster_bombrack,ported,bread/init,-
 block,clusterbombblock,ported,bread/init,-
 block,commanders_scope_type_1_green,missing,,B1
-block,commanders_scope_type_1_green_adjustable,missing,,B1
+block,commanders_scope_type_1_green_adjustable,missing,,B2
 block,commanders_scope_type_1_green_small,missing,,B1
 block,commanders_scope_type_1_sand,missing,,B1
-block,commanders_scope_type_1_sand_adjustable,missing,,B1
+block,commanders_scope_type_1_sand_adjustable,missing,,B2
 block,commanders_scope_type_1_sand_small,missing,,B1
 block,commanders_scope_type_2_green,missing,,B1
-block,commanders_scope_type_2_green_adjustable,missing,,B1
+block,commanders_scope_type_2_green_adjustable,missing,,B2
 block,commanders_scope_type_2_sand,missing,,B1
-block,commanders_scope_type_2_sand_adjustable,missing,,B1
+block,commanders_scope_type_2_sand_adjustable,missing,,B2
 block,compositearmourblack,missing,,B1
 block,compositearmourblue,missing,,B1
 block,compositearmourbrown,missing,,B1
@@ -127,16 +127,16 @@ block,farrocketlaserguidedrack,ported,bread/init,-
 block,farrocketslauncherhead,ported,bread/init,-
 block,farrocketslaunchertail,ported,bread/init,-
 block,farrocketwprack,ported,bread/init,-
-block,fence_armor_down_green,missing,,B1
-block,fence_armor_down_sand,missing,,B1
-block,fence_armor_front_green,missing,,B1
-block,fence_armor_front_sand,missing,,B1
-block,fence_armor_left_green,missing,,B1
-block,fence_armor_left_sand,missing,,B1
-block,fence_armor_right_green,missing,,B1
-block,fence_armor_right_sand,missing,,B1
-block,fence_armor_up_green,missing,,B1
-block,fence_armor_up_sand,missing,,B1
+block,fence_armor_down_green,missing,,B2
+block,fence_armor_down_sand,missing,,B2
+block,fence_armor_front_green,missing,,B2
+block,fence_armor_front_sand,missing,,B2
+block,fence_armor_left_green,missing,,B2
+block,fence_armor_left_sand,missing,,B2
+block,fence_armor_right_green,missing,,B2
+block,fence_armor_right_sand,missing,,B2
+block,fence_armor_up_green,missing,,B2
+block,fence_armor_up_sand,missing,,B2
 block,fencearmourblack,missing,,B1
 block,fencearmourblue,missing,,B1
 block,fencearmourbrown,missing,,B1
@@ -200,12 +200,12 @@ block,flamelauncherbarrel,ported,bread/init,-
 block,forestcamo,main,registered elsewhere as block,-
 block,forestcamoblock,missing,,B1
 block,france_air_force,main,registered elsewhere as block,-
-block,front_light_type_1_green_left,missing,,B1
-block,front_light_type_1_green_right,missing,,B1
-block,front_light_type_1_sand_left,missing,,B1
-block,front_light_type_1_sand_right,missing,,B1
-block,fueltank,missing,,B1
-block,fueltank_2,missing,,B1
+block,front_light_type_1_green_left,missing,,B2
+block,front_light_type_1_green_right,missing,,B2
+block,front_light_type_1_sand_left,missing,,B2
+block,front_light_type_1_sand_right,missing,,B2
+block,fueltank,missing,,B2
+block,fueltank_2,missing,,B2
 block,gasbomb,ported,bread/init,-
 block,gasbombexplodeblock,missing,,B2
 block,gasbombrack,ported,bread/init,-
@@ -238,30 +238,30 @@ block,groundmissilelauncherhead,ported,bread/init,-
 block,groundmissilelaunchertail,ported,bread/init,-
 block,groundnuclearcruisemissile,ported,bread/init,-
 block,gunners_scope_type_1_green,missing,,B1
-block,gunners_scope_type_1_green_adjustable,missing,,B1
+block,gunners_scope_type_1_green_adjustable,missing,,B2
 block,gunners_scope_type_1_green_small,missing,,B1
 block,gunners_scope_type_1_sand,missing,,B1
-block,gunners_scope_type_1_sand_adjustable,missing,,B1
+block,gunners_scope_type_1_sand_adjustable,missing,,B2
 block,gunners_scope_type_1_sand_small,missing,,B1
 block,gunners_scope_type_2_green,missing,,B1
-block,gunners_scope_type_2_green_adjustable,missing,,B1
+block,gunners_scope_type_2_green_adjustable,missing,,B2
 block,gunners_scope_type_2_sand,missing,,B1
-block,gunners_scope_type_2_sand_adjustable,missing,,B1
-block,h_2_fueltank,missing,,B1
-block,h_2_fueltank_2,missing,,B1
-block,h_eshellrack,missing,,B1
-block,h_eshellrackbig,missing,,B1
+block,gunners_scope_type_2_sand_adjustable,missing,,B2
+block,h_2_fueltank,missing,,B2
+block,h_2_fueltank_2,missing,,B2
+block,h_eshellrack,missing,,B2
+block,h_eshellrackbig,missing,,B2
 block,headattackmine,missing,,B2
-block,heavy_era_lvse,missing,,B1
-block,heavy_era_lvse_2,missing,,B1
-block,heavy_era_lvse_3,missing,,B1
-block,heavy_era_lvse_4,missing,,B1
-block,heavy_era_shase,missing,,B1
-block,heavy_era_shase_2,missing,,B1
-block,heavy_era_shase_3,missing,,B1
-block,heavy_era_shase_4,missing,,B1
-block,heavy_era_third_lvse,missing,,B1
-block,heavy_era_thirdsand,missing,,B1
+block,heavy_era_lvse,missing,,B2
+block,heavy_era_lvse_2,missing,,B2
+block,heavy_era_lvse_3,missing,,B2
+block,heavy_era_lvse_4,missing,,B2
+block,heavy_era_shase,missing,,B2
+block,heavy_era_shase_2,missing,,B2
+block,heavy_era_shase_3,missing,,B2
+block,heavy_era_shase_4,missing,,B2
+block,heavy_era_third_lvse,missing,,B2
+block,heavy_era_thirdsand,missing,,B2
 block,heavy_erasecond_2lvse,missing,,B2
 block,heavy_erasecond_2shase,missing,,B2
 block,heavy_erasecond_3lvse,missing,,B2
@@ -314,28 +314,28 @@ block,ironcrosssign_2,main,registered elsewhere as block,-
 block,jdam_1rack,ported,bread/init,-
 block,jdam_2rack,ported,bread/init,-
 block,jetradar,ported,bread/init,-
-block,jumppad,missing,,B1
+block,jumppad,missing,,B2
 block,junglecamo,missing,,B1
 block,junglecamoblock,missing,,B1
 block,laser_guided_missile_rack,ported,bread/init,-
 block,laser_jamming_system_type_1_green,missing,,B2
 block,laser_jamming_system_type_1_sand,missing,,B2
-block,laser_jamming_system_type_2,missing,,B1
-block,laser_range_finder_type_1_green,missing,,B1
-block,laser_range_finder_type_1_sand,missing,,B1
-block,laseralermsystem,missing,,B1
-block,laseralermsystemshase,missing,,B1
+block,laser_jamming_system_type_2,missing,,B2
+block,laser_range_finder_type_1_green,missing,,B2
+block,laser_range_finder_type_1_sand,missing,,B2
+block,laseralermsystem,missing,,B2
+block,laseralermsystemshase,missing,,B2
 block,laserguidedmissilesecondrack,missing,,B2
 block,laserpointerblock,missing,,B2
 block,laserpointerblockshase,missing,,B2
-block,light_belt_blue,missing,,B1
-block,light_belt_green,missing,,B1
-block,light_belt_red,missing,,B1
-block,light_era_1,missing,,B1
-block,light_era_1shase,missing,,B1
-block,light_era_2,missing,,B1
-block,light_era_2shase,missing,,B1
-block,lightblock,missing,,B1
+block,light_belt_blue,missing,,B2
+block,light_belt_green,missing,,B2
+block,light_belt_red,missing,,B2
+block,light_era_1,missing,,B2
+block,light_era_1shase,missing,,B2
+block,light_era_2,missing,,B2
+block,light_era_2shase,missing,,B2
+block,lightblock,missing,,B2
 block,littilebombblock,ported,bread/init,-
 block,littilebombrack,ported,bread/init,-
 block,medicalkitsbenti,main,registered elsewhere as block,-
@@ -344,10 +344,10 @@ block,medicalkitsbenti_2,main,registered elsewhere as block,-
 block,medium_ai_mmissile_2rack,missing,,B2
 block,medium_bomb,literal,string literal only,B2
 block,medium_bombrack,ported,bread/init,-
-block,medium_er_ashase,missing,,B1
-block,medium_er_ashase_2,missing,,B1
-block,medium_era,missing,,B1
-block,medium_era_2,missing,,B1
+block,medium_er_ashase,missing,,B2
+block,medium_er_ashase_2,missing,,B2
+block,medium_era,missing,,B2
+block,medium_era_2,missing,,B2
 block,medium_missile_rack,ported,bread/init,-
 block,medium_rocket_pod_type_1,missing,,B2
 block,medium_rocket_pod_type_2,missing,,B2
@@ -435,8 +435,8 @@ block,rackcontrolterminal,ported,bread/init,-
 block,radar,literal,string literal only,B2
 block,radio,main,registered elsewhere as block,-
 block,radiofunctional,missing,,B2
-block,red_stone_button,missing,,B1
-block,red_stone_button_create,missing,,B1
+block,red_stone_button,missing,,B2
+block,red_stone_button_create,missing,,B2
 block,redstar,main,registered elsewhere as block,-
 block,redstoneair,missing,,B2
 block,rivetedrolledhomogeneousarmourblack,missing,,B1
@@ -551,17 +551,17 @@ block,spacedarmourwhite,missing,,B1
 block,symbol_arasaka_red,missing,,B1
 block,symbol_arasaka_white,missing,,B1
 block,symbol_militech,missing,,B1
-block,tankers_hatch_type_1_gray,missing,,B1
-block,tankers_hatch_type_1_green,missing,,B1
-block,tankers_hatch_type_1_sand,missing,,B1
-block,tankers_hatch_type_1_white,missing,,B1
+block,tankers_hatch_type_1_gray,missing,,B2
+block,tankers_hatch_type_1_green,missing,,B2
+block,tankers_hatch_type_1_sand,missing,,B2
+block,tankers_hatch_type_1_white,missing,,B2
 block,tankperiscope_1,missing,,B1
 block,tankperiscope_2,missing,,B1
 block,tankperiscope_3,missing,,B1
 block,targetpointerblock,main,registered elsewhere as block,-
 block,terminalboard,missing,,B2
 block,terminalreceiver,missing,,B2
-block,tnt,missing,,B1
+block,tnt,missing,,B2
 block,torpedolauncherhead,missing,,B2
 block,torpedolaunchertail,missing,,B2
 block,trailsmokerleftdown,missing,,B2
@@ -572,10 +572,10 @@ block,uk_air_force,main,registered elsewhere as block,-
 block,usa_air_force,main,registered elsewhere as block,-
 block,usa_air_force_2,main,registered elsewhere as block,-
 block,victory_day_mark,main,registered elsewhere as block,-
-block,warning_light_blue,missing,,B1
-block,warning_light_green,missing,,B1
-block,warning_light_red,missing,,B1
-block,warning_light_yellow,missing,,B1
+block,warning_light_blue,missing,,B2
+block,warning_light_green,missing,,B2
+block,warning_light_red,missing,,B2
+block,warning_light_yellow,missing,,B2
 block,weapon_station_type_1_green,missing,,B1
 block,weapon_station_type_1_sand,missing,,B1
 block,weapon_station_type_2_green,missing,,B1
@@ -645,10 +645,10 @@ item,autocannonmidbarrel,missing,,B2
 item,autocannonmuzzlebrake,missing,,B2
 item,autocannonwidebarrel,missing,,B2
 item,autoreloadsystem,missing,,B2
-item,back_light_type_1_green_left,missing,,B1
-item,back_light_type_1_green_right,missing,,B1
-item,back_light_type_1_sand_left,missing,,B1
-item,back_light_type_1_sand_right,missing,,B1
+item,back_light_type_1_green_left,missing,,B2
+item,back_light_type_1_green_right,missing,,B2
+item,back_light_type_1_sand_left,missing,,B2
+item,back_light_type_1_sand_right,missing,,B2
 item,backlightarmourblack,main,registered elsewhere as item,-
 item,backlightarmourblue,main,registered elsewhere as item,-
 item,backlightarmourbrown,main,registered elsewhere as item,-
@@ -705,15 +705,15 @@ item,clusterbombblock,ported,bread/init,-
 item,clusterbombitem,ported,bread/init,-
 item,clustergrenadeitem,missing,,B2
 item,commanders_scope_type_1_green,missing,,B1
-item,commanders_scope_type_1_green_adjustable,missing,,B1
+item,commanders_scope_type_1_green_adjustable,missing,,B2
 item,commanders_scope_type_1_green_small,missing,,B1
 item,commanders_scope_type_1_sand,missing,,B1
-item,commanders_scope_type_1_sand_adjustable,missing,,B1
+item,commanders_scope_type_1_sand_adjustable,missing,,B2
 item,commanders_scope_type_1_sand_small,missing,,B1
 item,commanders_scope_type_2_green,missing,,B1
-item,commanders_scope_type_2_green_adjustable,missing,,B1
+item,commanders_scope_type_2_green_adjustable,missing,,B2
 item,commanders_scope_type_2_sand,missing,,B1
-item,commanders_scope_type_2_sand_adjustable,missing,,B1
+item,commanders_scope_type_2_sand_adjustable,missing,,B2
 item,compositearmourblack,missing,,B1
 item,compositearmourblue,missing,,B1
 item,compositearmourbrown,missing,,B1
@@ -765,16 +765,16 @@ item,farrocketslauncherhead,ported,bread/init,-
 item,farrocketslaunchertail,ported,bread/init,-
 item,farrocketswp,ported,bread/init,-
 item,farrocketwprack,ported,bread/init,-
-item,fence_armor_down_green,missing,,B1
-item,fence_armor_down_sand,missing,,B1
-item,fence_armor_front_green,missing,,B1
-item,fence_armor_front_sand,missing,,B1
-item,fence_armor_left_green,missing,,B1
-item,fence_armor_left_sand,missing,,B1
-item,fence_armor_right_green,missing,,B1
-item,fence_armor_right_sand,missing,,B1
-item,fence_armor_up_green,missing,,B1
-item,fence_armor_up_sand,missing,,B1
+item,fence_armor_down_green,missing,,B2
+item,fence_armor_down_sand,missing,,B2
+item,fence_armor_front_green,missing,,B2
+item,fence_armor_front_sand,missing,,B2
+item,fence_armor_left_green,missing,,B2
+item,fence_armor_left_sand,missing,,B2
+item,fence_armor_right_green,missing,,B2
+item,fence_armor_right_sand,missing,,B2
+item,fence_armor_up_green,missing,,B2
+item,fence_armor_up_sand,missing,,B2
 item,fencearmourblack,missing,,B1
 item,fencearmourblue,missing,,B1
 item,fencearmourbrown,missing,,B1
@@ -846,12 +846,12 @@ item,flamelauncherbarrel,ported,bread/init,-
 item,forestcamo,main,registered elsewhere as item,-
 item,forestcamoblock,missing,,B1
 item,france_air_force,main,registered elsewhere as item,-
-item,front_light_type_1_green_left,missing,,B1
-item,front_light_type_1_green_right,missing,,B1
-item,front_light_type_1_sand_left,missing,,B1
-item,front_light_type_1_sand_right,missing,,B1
-item,fueltank,missing,,B1
-item,fueltank_2,missing,,B1
+item,front_light_type_1_green_left,missing,,B2
+item,front_light_type_1_green_right,missing,,B2
+item,front_light_type_1_sand_left,missing,,B2
+item,front_light_type_1_sand_right,missing,,B2
+item,fueltank,missing,,B2
+item,fueltank_2,missing,,B2
 item,gasbomb,ported,bread/init,-
 item,gasbombexplodeblock,missing,,B2
 item,gasbombitem,ported,bread/init,-
@@ -897,31 +897,31 @@ item,groundnuclearcruisemissileitem,ported,bread/init,-
 item,gun_turretitem,missing,,B2
 item,gundefendercaritem,missing,,B4
 item,gunners_scope_type_1_green,missing,,B1
-item,gunners_scope_type_1_green_adjustable,missing,,B1
+item,gunners_scope_type_1_green_adjustable,missing,,B2
 item,gunners_scope_type_1_green_small,missing,,B1
 item,gunners_scope_type_1_sand,missing,,B1
-item,gunners_scope_type_1_sand_adjustable,missing,,B1
+item,gunners_scope_type_1_sand_adjustable,missing,,B2
 item,gunners_scope_type_1_sand_small,missing,,B1
 item,gunners_scope_type_2_green,missing,,B1
-item,gunners_scope_type_2_green_adjustable,missing,,B1
+item,gunners_scope_type_2_green_adjustable,missing,,B2
 item,gunners_scope_type_2_sand,missing,,B1
-item,gunners_scope_type_2_sand_adjustable,missing,,B1
-item,h_2_fueltank,missing,,B1
-item,h_2_fueltank_2,missing,,B1
-item,h_eshellrack,missing,,B1
-item,h_eshellrackbig,missing,,B1
+item,gunners_scope_type_2_sand_adjustable,missing,,B2
+item,h_2_fueltank,missing,,B2
+item,h_2_fueltank_2,missing,,B2
+item,h_eshellrack,missing,,B2
+item,h_eshellrackbig,missing,,B2
 item,hatchkey,missing,,B4
 item,headattackmine,missing,,B2
-item,heavy_era_lvse,missing,,B1
-item,heavy_era_lvse_2,missing,,B1
-item,heavy_era_lvse_3,missing,,B1
-item,heavy_era_lvse_4,missing,,B1
-item,heavy_era_shase,missing,,B1
-item,heavy_era_shase_2,missing,,B1
-item,heavy_era_shase_3,missing,,B1
-item,heavy_era_shase_4,missing,,B1
-item,heavy_era_third_lvse,missing,,B1
-item,heavy_era_thirdsand,missing,,B1
+item,heavy_era_lvse,missing,,B2
+item,heavy_era_lvse_2,missing,,B2
+item,heavy_era_lvse_3,missing,,B2
+item,heavy_era_lvse_4,missing,,B2
+item,heavy_era_shase,missing,,B2
+item,heavy_era_shase_2,missing,,B2
+item,heavy_era_shase_3,missing,,B2
+item,heavy_era_shase_4,missing,,B2
+item,heavy_era_third_lvse,missing,,B2
+item,heavy_era_thirdsand,missing,,B2
 item,heavy_erasecond_2lvse,missing,,B2
 item,heavy_erasecond_2shase,missing,,B2
 item,heavy_erasecond_3lvse,missing,,B2
@@ -981,18 +981,18 @@ item,jdam_1rack,ported,bread/init,-
 item,jdam_2,ported,bread/init,-
 item,jdam_2rack,ported,bread/init,-
 item,jetradar,ported,bread/init,-
-item,jumppad,missing,,B1
+item,jumppad,missing,,B2
 item,junglecamo,missing,,B1
 item,junglecamoblock,missing,,B1
 item,laser_guided_missile,ported,bread/init,-
 item,laser_guided_missile_rack,ported,bread/init,-
 item,laser_jamming_system_type_1_green,missing,,B2
 item,laser_jamming_system_type_1_sand,missing,,B2
-item,laser_jamming_system_type_2,missing,,B1
-item,laser_range_finder_type_1_green,missing,,B1
-item,laser_range_finder_type_1_sand,missing,,B1
-item,laseralermsystem,missing,,B1
-item,laseralermsystemshase,missing,,B1
+item,laser_jamming_system_type_2,missing,,B2
+item,laser_range_finder_type_1_green,missing,,B2
+item,laser_range_finder_type_1_sand,missing,,B2
+item,laseralermsystem,missing,,B2
+item,laseralermsystemshase,missing,,B2
 item,laserguidedmissilesecond,missing,,B2
 item,laserguidedmissilesecondrack,missing,,B2
 item,lasermissilelauncheritem,missing,,B2
@@ -1000,14 +1000,14 @@ item,laserpointer,ported,bread/init,-
 item,laserpointerblock,missing,,B2
 item,laserpointerblockshase,missing,,B2
 item,laserturretitem,missing,,B2
-item,light_belt_blue,missing,,B1
-item,light_belt_green,missing,,B1
-item,light_belt_red,missing,,B1
-item,light_era_1,missing,,B1
-item,light_era_1shase,missing,,B1
-item,light_era_2,missing,,B1
-item,light_era_2shase,missing,,B1
-item,lightblock,missing,,B1
+item,light_belt_blue,missing,,B2
+item,light_belt_green,missing,,B2
+item,light_belt_red,missing,,B2
+item,light_era_1,missing,,B2
+item,light_era_1shase,missing,,B2
+item,light_era_2,missing,,B2
+item,light_era_2shase,missing,,B2
+item,lightblock,missing,,B2
 item,littilebombblock,ported,bread/init,-
 item,littilebombrack,ported,bread/init,-
 item,littlebombitem,ported,bread/init,-
@@ -1024,10 +1024,10 @@ item,medium_ai_mmissile_2rack,missing,,B2
 item,medium_bomb,literal,string literal only,B2
 item,medium_bombitem,ported,bread/init,-
 item,medium_bombrack,ported,bread/init,-
-item,medium_er_ashase,missing,,B1
-item,medium_er_ashase_2,missing,,B1
-item,medium_era,missing,,B1
-item,medium_era_2,missing,,B1
+item,medium_er_ashase,missing,,B2
+item,medium_er_ashase_2,missing,,B2
+item,medium_era,missing,,B2
+item,medium_era_2,missing,,B2
 item,medium_missile,ported,bread/init,-
 item,medium_missile_rack,ported,bread/init,-
 item,medium_rocket_pod_type_1,missing,,B2
@@ -1144,8 +1144,8 @@ item,radarconnector,missing,,B2
 item,radio,main,registered elsewhere as item,-
 item,radiofunctional,missing,,B2
 item,ravendrone_spawn_egg,missing,,B2
-item,red_stone_button,missing,,B1
-item,red_stone_button_create,missing,,B1
+item,red_stone_button,missing,,B2
+item,red_stone_button_create,missing,,B2
 item,redstar,main,registered elsewhere as item,-
 item,redstoneair,missing,,B2
 item,rivetedrolledhomogeneousarmourblack,missing,,B1
@@ -1269,10 +1269,10 @@ item,speedupstick,missing,,B4
 item,symbol_arasaka_red,missing,,B1
 item,symbol_arasaka_white,missing,,B1
 item,symbol_militech,missing,,B1
-item,tankers_hatch_type_1_gray,missing,,B1
-item,tankers_hatch_type_1_green,missing,,B1
-item,tankers_hatch_type_1_sand,missing,,B1
-item,tankers_hatch_type_1_white,missing,,B1
+item,tankers_hatch_type_1_gray,missing,,B2
+item,tankers_hatch_type_1_green,missing,,B2
+item,tankers_hatch_type_1_sand,missing,,B2
+item,tankers_hatch_type_1_white,missing,,B2
 item,tankperiscope_1,missing,,B1
 item,tankperiscope_2,missing,,B1
 item,tankperiscope_3,missing,,B1
@@ -1283,7 +1283,7 @@ item,terminalconector,ported,bread/init,-
 item,terminalreceiver,missing,,B2
 item,terminalsaver,ported,bread/init,-
 item,tn_tdetonater,missing,,B4
-item,tnt,missing,,B1
+item,tnt,missing,,B2
 item,torpedolauncherhead,missing,,B2
 item,torpedolaunchertail,missing,,B2
 item,trailsmokerleftdown,missing,,B2
@@ -1296,10 +1296,10 @@ item,uk_air_force,main,registered elsewhere as item,-
 item,usa_air_force,main,registered elsewhere as item,-
 item,usa_air_force_2,main,registered elsewhere as item,-
 item,victory_day_mark,main,registered elsewhere as item,-
-item,warning_light_blue,missing,,B1
-item,warning_light_green,missing,,B1
-item,warning_light_red,missing,,B1
-item,warning_light_yellow,missing,,B1
+item,warning_light_blue,missing,,B2
+item,warning_light_green,missing,,B2
+item,warning_light_red,missing,,B2
+item,warning_light_yellow,missing,,B2
 item,waspdrone_spawn_egg,missing,,B2
 item,weapon_station_type_1_green,missing,,B1
 item,weapon_station_type_1_sand,missing,,B1
@@ -1782,9 +1782,9 @@ menu,mortarchange,missing,,B3
 menu,portableantiairmissilelaunchermode,ported,bread/init,-
 menu,portableantitankrocketgui,missing,,B3
 menu,rackcontrolterminalgui_1new,ported,bread/init,-
-menu,radargui,missing,,B3
-menu,radioworkgui,missing,,B3
-menu,targetpointergui,missing,,B3
+menu,radargui,dropped,user 11-18: menu deleted / merged (card 3.3),-
+menu,radioworkgui,dropped,user 11-18: menu deleted / merged (card 3.3),-
+menu,targetpointergui,dropped,user 11-18: menu deleted / merged (card 3.3),-
 menu,terminalreceivergui,missing,,B3
 effect,gas,ported,bread/init,-
 effect,jamed,ported,bread/init,-
@@ -1797,13 +1797,13 @@ effect,radarscan,ported,bread/init,-
 effect,targetpointerlocked,ported,bread/init,-
 effect,uavonline,ported,bread/init,-
 effect,zaped,ported,bread/init,-
-key,key.mianbaos_modernwarfare.coordinatechangerbutton,review,card 3.3 keys,B3
-key,key.mianbaos_modernwarfare.laserpointerchage,review,card 3.3 keys,B3
-key,key.mianbaos_modernwarfare.laserpointerworkbutton,review,card 3.3 keys,B3
-key,key.mianbaos_modernwarfare.launcherammotype,review,card 3.3 keys,B3
-key,key.mianbaos_modernwarfare.portable_rpg_item_reload_key,review,card 3.3 keys,B3
-key,key.mianbaos_modernwarfare.targetpointerbutton,review,card 3.3 keys,B3
-key,key.mianbaos_modernwarfare.uca_vdetonate,review,card 3.3 keys,B3
+key,key.mianbaos_modernwarfare.coordinatechangerbutton,review,"merged -> hand_action (X, hand-held context)",B3
+key,key.mianbaos_modernwarfare.laserpointerchage,review,"kept, unbound (V conflicts)",B3
+key,key.mianbaos_modernwarfare.laserpointerworkbutton,review,"merged -> hand_action (X, hand-held context)",B3
+key,key.mianbaos_modernwarfare.launcherammotype,review,"kept (Y, hand-held context)",B3
+key,key.mianbaos_modernwarfare.portable_rpg_item_reload_key,review,unbound or merged into our reload key (R conflicts),B3
+key,key.mianbaos_modernwarfare.targetpointerbutton,review,"merged -> hand_action (X, hand-held context)",B3
+key,key.mianbaos_modernwarfare.uca_vdetonate,review,"merged -> hand_action (X, hand-held context)",B3
 trade_item,bombjetitem,dropped,user 11-18: villager trades deleted,-
 trade_item,ciw_smissileitem,dropped,user 11-18: villager trades deleted,-
 trade_item,ciws_item,dropped,user 11-18: villager trades deleted,-
@@ -1820,49 +1820,49 @@ trade_item,portableflamelauncherpack_chestplate,dropped,user 11-18: villager tra
 trade_item,rocket_turretitem,dropped,user 11-18: villager trades deleted,-
 trade_item,smokegrenade,dropped,user 11-18: villager trades deleted,-
 trade_item,wolvesgrenade,dropped,user 11-18: villager trades deleted,-
-tag,c/tags/items/tag.json,data,,B4
-tag,create/tags/blocks/contraptions/movable.json,data,,B4
-tag,createbigcannons/tags/blocks/spark_effect_on_impact.json,data,,B4
-tag,da/tags/items/dd.json,data,,B4
-tag,forge/tags/items/pd.json,data,,B4
-tag,mianbaos_modernwarfare/tags/blocks/era.json,data,,B4
-tag,mianbaos_modernwarfare/tags/blocks/fencearmor.json,data,,B4
-tag,mianbaos_modernwarfare/tags/entity_types/bomb.json,data,,B4
-tag,mianbaos_modernwarfare/tags/entity_types/drone.json,data,,B4
-tag,mianbaos_modernwarfare/tags/entity_types/heat.json,data,,B4
-tag,mianbaos_modernwarfare/tags/entity_types/missile.json,data,,B4
-tag,mianbaos_modernwarfare/tags/entity_types/mortar.json,data,,B4
-tag,mianbaos_modernwarfare/tags/entity_types/no_effect_by_aps.json,data,,B4
-tag,mianbaos_modernwarfare/tags/entity_types/no_effect_by_everything.json,data,,B4
-tag,mianbaos_modernwarfare/tags/entity_types/other.json,data,,B4
-tag,mianbaos_modernwarfare/tags/entity_types/projectile.json,data,,B4
-tag,mianbaos_modernwarfare/tags/entity_types/rocket.json,data,,B4
-tag,mianbaos_modernwarfare/tags/entity_types/seat_entity.json,data,,B4
-tag,mianbaos_modernwarfare/tags/entity_types/turret.json,data,,B4
-tag,mianbaos_modernwarfare/tags/items/autocannon_ammo.json,data,,B4
-tag,mianbaos_modernwarfare/tags/items/bomb.json,data,,B4
-tag,mianbaos_modernwarfare/tags/items/far_rocket_launcher_ammo.json,data,,B4
-tag,mianbaos_modernwarfare/tags/items/ground_missile.json,data,,B4
-tag,mianbaos_modernwarfare/tags/items/heavy_rocket.json,data,,B4
-tag,mianbaos_modernwarfare/tags/items/machinegun_ammo.json,data,,B4
-tag,mianbaos_modernwarfare/tags/items/mortar_ammo.json,data,,B4
-tag,mianbaos_modernwarfare/tags/items/tag.json,data,,B4
-tag,mianbaos_modernwarfare/tags/items/torpedo.json,data,,B4
-tag,minecraft/tags/blocks/air.json,data,,B4
-tag,minecraft/tags/blocks/animals_spawnable_on.json,data,,B4
-tag,minecraft/tags/blocks/crops.json,data,,B4
-tag,minecraft/tags/blocks/dirt.json,data,,B4
-tag,minecraft/tags/blocks/leaves.json,data,,B4
-tag,minecraft/tags/blocks/logs.json,data,,B4
-tag,minecraft/tags/blocks/mineable/axe.json,data,,B4
-tag,minecraft/tags/blocks/mineable/hoe.json,data,,B4
-tag,minecraft/tags/blocks/mineable/pickaxe.json,data,,B4
-tag,minecraft/tags/blocks/mineable/shovel.json,data,,B4
-tag,minecraft/tags/blocks/needs_iron_tool.json,data,,B4
-tag,minecraft/tags/blocks/plants.json,data,,B4
-tag,minecraft/tags/blocks/sand.json,data,,B4
-tag,minecraft/tags/blocks/wool.json,data,,B4
-tag,minecraft/tags/damage_type/is_projectile.json,data,,B4
-tag,minecraft/tags/items/arrows.json,data,,B4
-tag,minecraft/tags/items/gh.json,data,,B4
-tag,minecraft/tags/worldgen/biome/is_overworld.json,data,,B4
+tag,c/tags/items/tag.json,dropped,empty (values: []),-
+tag,create/tags/blocks/contraptions/movable.json,dropped,empty (values: []),-
+tag,createbigcannons/tags/blocks/spark_effect_on_impact.json,data,"90 values; B1 takes the B1 blocks' entries, later batches the rest",B1+
+tag,da/tags/items/dd.json,dropped,empty (values: []),-
+tag,forge/tags/items/pd.json,dropped,empty (values: []),-
+tag,mianbaos_modernwarfare/tags/blocks/era.json,data,"58 values; B1 takes the B1 blocks' entries, later batches the rest",B1+
+tag,mianbaos_modernwarfare/tags/blocks/fencearmor.json,data,"40 values; B1 takes the B1 blocks' entries, later batches the rest",B1+
+tag,mianbaos_modernwarfare/tags/entity_types/bomb.json,data,12 values,B2
+tag,mianbaos_modernwarfare/tags/entity_types/drone.json,data,9 values,B2
+tag,mianbaos_modernwarfare/tags/entity_types/heat.json,data,9 values,B2
+tag,mianbaos_modernwarfare/tags/entity_types/missile.json,data,32 values,B2
+tag,mianbaos_modernwarfare/tags/entity_types/mortar.json,data,6 values,B2
+tag,mianbaos_modernwarfare/tags/entity_types/no_effect_by_aps.json,data,39 values,B2
+tag,mianbaos_modernwarfare/tags/entity_types/no_effect_by_everything.json,data,9 values,B2
+tag,mianbaos_modernwarfare/tags/entity_types/other.json,data,25 values,B2
+tag,mianbaos_modernwarfare/tags/entity_types/projectile.json,data,94 values,B2
+tag,mianbaos_modernwarfare/tags/entity_types/rocket.json,data,14 values,B2
+tag,mianbaos_modernwarfare/tags/entity_types/seat_entity.json,data,3 values,B2
+tag,mianbaos_modernwarfare/tags/entity_types/turret.json,data,8 values,B2
+tag,mianbaos_modernwarfare/tags/items/autocannon_ammo.json,data,6 values,B2
+tag,mianbaos_modernwarfare/tags/items/bomb.json,data,12 values,B2
+tag,mianbaos_modernwarfare/tags/items/far_rocket_launcher_ammo.json,data,6 values,B2
+tag,mianbaos_modernwarfare/tags/items/ground_missile.json,data,6 values,B2
+tag,mianbaos_modernwarfare/tags/items/heavy_rocket.json,data,5 values,B2
+tag,mianbaos_modernwarfare/tags/items/machinegun_ammo.json,data,2 values,B2
+tag,mianbaos_modernwarfare/tags/items/mortar_ammo.json,data,7 values,B2
+tag,mianbaos_modernwarfare/tags/items/tag.json,dropped,empty (values: []),-
+tag,mianbaos_modernwarfare/tags/items/torpedo.json,data,3 values,B2
+tag,minecraft/tags/blocks/air.json,dropped,empty (values: []),-
+tag,minecraft/tags/blocks/animals_spawnable_on.json,dropped,empty (values: []),-
+tag,minecraft/tags/blocks/crops.json,dropped,empty (values: []),-
+tag,minecraft/tags/blocks/dirt.json,dropped,empty (values: []),-
+tag,minecraft/tags/blocks/leaves.json,data,"1 values; B1 takes the B1 blocks' entries, later batches the rest",B1+
+tag,minecraft/tags/blocks/logs.json,data,"1 values; B1 takes the B1 blocks' entries, later batches the rest",B1+
+tag,minecraft/tags/blocks/mineable/axe.json,data,"1 values; B1 takes the B1 blocks' entries, later batches the rest",B1+
+tag,minecraft/tags/blocks/mineable/hoe.json,dropped,empty (values: []),-
+tag,minecraft/tags/blocks/mineable/pickaxe.json,data,"170 values; B1 takes the B1 blocks' entries, later batches the rest",B1+
+tag,minecraft/tags/blocks/mineable/shovel.json,dropped,empty (values: []),-
+tag,minecraft/tags/blocks/needs_iron_tool.json,data,"49 values; B1 takes the B1 blocks' entries, later batches the rest",B1+
+tag,minecraft/tags/blocks/plants.json,data,"113 values; B1 takes the B1 blocks' entries, later batches the rest",B1+
+tag,minecraft/tags/blocks/sand.json,dropped,empty (values: []),-
+tag,minecraft/tags/blocks/wool.json,data,"2 values; B1 takes the B1 blocks' entries, later batches the rest",B1+
+tag,minecraft/tags/damage_type/is_projectile.json,dropped,empty (values: []),-
+tag,minecraft/tags/items/arrows.json,dropped,empty (values: []),-
+tag,minecraft/tags/items/gh.json,dropped,empty (values: []),-
+tag,minecraft/tags/worldgen/biome/is_overworld.json,dropped,empty (values: []),-
