@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 4 段方案已定，照着做；第 5 段验收不许删改。本卡只做第一阶段：参考表、方案定稿、最小样片。用户认可样片后，另写第二阶段的卡。
 
-- 状态：r2。审卡 r1（Opus 子会话，最高强度）有条件通过，M1–M10 已改入本版，待审卡者核对差异
+- 状态：r3。r1 有条件通过（M1–M10）；r2 核对仍需改 N1–N4，建议 N5–N8，都已改入 r3，待审卡者核对这几条和第 5 段的相应改动。另外要等用户确认格式（第 7 段的"用户 11-18 答复"）
 - 来源：用户 11-18 看完 4D2a 录像后的原话（整合会话转达）："感觉很蠢 动作很僵硬 还需要你参考地狱尖兵这个电影来大改士兵的动作"。
   - 参考片写作"《Солнцепёк》制作方的俄乌战争片（用户称《地狱尖兵》）"。用户截图的片头字幕是"ОТ СОЗДАТЕЛЕЙ ФИЛЬМА «СОЛНЦЕПЕК»"；公开检索找不到能把具体片名对上的资料，所以不写片名。
 - 优先级：排在手榴弹/烟雾弹和 4B1 后续项之前（整合会话 11-18）。行为上的"蠢"另见 [SOLDIER-BEH](2026-11-18-soldier-beh-dumb-review.md)。
@@ -10,10 +10,10 @@
 - 准入：
   - 能推送 GitHub；
   - 能跑 `tools/ai/soldier/realgame/` 台架（Xvfb、llvmpipe、ffmpeg）和 `tools/ai/test_soldier_rules.py`；
-  - 能编辑 `art/soldier_20261106/` 下的 `.bbmodel` 并用它的导出脚本出 SamModels JSON。
+  - 能跑 Python 3 加 PIL，跑新写的 `tools/ai/build_soldier_rig.py`。美术源头不是手改 `.bbmodel`：art 分支的 `art/soldier_20261106/build.py` 是用代码生成模型、再写出 bbmodel 和 SamModels，而且依赖 scipy，容器里没有。所以本卡照 `tools/ai/build_soldier_rpg.py` 的先例，从现有 `soldier_rifle_*.json` 派生新骨架。
 - 审查：Claude Opus 5.5 子会话，审卡最高强度、代码审查高强度。
   - 审卡 r1 提的疑问：按 roster，"新系统架构"属于 Fable 档。是否升档由整合会话决定；本卡沿用 4A-S 的先例。
-- 基线：`feat/soldier-3@4c06190ef` ｜ 分支名：`feat/soldier-anim`（从该提交新开，不和待审的 4B1 混在一起）
+- 基线：`feat/soldier-3@9f8403af1`（含已过代码审查 r2 的 4B1 和本卡 r2）｜ 分支名：`feat/soldier-anim`，从该提交新开。4B1 合线后，本分支变基到整合线。
 - 部署：**不合线、不部署。** 样片代码默认关闭，只有 `-Dradaraddon.soldier.animSample=true` 时才走新画法；用户认可之前，现有士兵的画法逐字不变。
 - 相关技术卡：
   - [TK-017](../../../工作经验/tech/TK-017-real-game-test-in-container.md)：容器实跑与录像；
@@ -22,10 +22,10 @@
 - 文件范围：
   - `campaign/soldier/client/*`；
   - `campaign/soldier/SoldierMob.java`：只加客户端绘制状态字段；
-  - `campaign/soldier/` 下新增纯 Java 类：`SoldierRig`（骨骼分层与求值）、`SoldierGait`（步态相位）、`SoldierIk`（两骨 IK）；
+  - `campaign/soldier/` 下新增纯 Java 类：`SoldierRig`（按骨骼分组掩码合并两层的每节点 9 个数，再加扭转和后坐）、`SoldierGait`（有符号的步态相位、按骨盆系速度选片段）、`SoldierIk`（两骨 IK）。采样（读轨道，依赖 gson）由 SamModels 的新方法输出数组，纯类不碰 gson；
   - `SoldierPose`、`SoldierBlend`：只加东西，不改现有方法；
   - `fleet/client/SamModels.java`、`SamNode.java`：只加士兵专用的新方法，舰队用到的方法逐字不变；
-  - 美术：`art/soldier_20261106/`（`.bbmodel` 加骨骼、导出脚本）；新资源放 `src/main/resources/assets/radaraddon/sam_models/soldier_rifle_rig_*.json`（只做步枪兵一种，另起新文件名，不覆盖现有文件）；
+  - 美术：新写 `tools/ai/build_soldier_rig.py`。它读现有 `soldier_rifle_{hold,walk,aim,reload}.json`，拆腿、加 pelvis 和 spine、把 weapon 改挂到 torso 下，写出 `src/main/resources/assets/radaraddon/sam_models/soldier_rifle_rig_*.json`（只做步枪兵一种，另起新文件名，不覆盖现有文件；新片段的占位关键帧也由它生成；带 `--check` 模式）。`art/soldier_20261106/` 不动（它只在 art 分支上）；
   - `tools/ai/test_soldier_rules.py`、`tools/ai/soldier-tests/`；
   - `tools/ai/soldier/realgame/`：样片场景、逐帧日志字段、`frames.py` 正向运动学。
 - 不许碰：
@@ -119,15 +119,17 @@ root
     left_leg / left_shin  对称
     spine                枢轴 (0, 0.75, 0)            新增：上身相对骨盆的扭转和前倾
       torso（胸）         枢轴 (0, 0.875, 0)            保持现有的 body、head、arm、forearm
-        weapon → magazine 枢轴不变，世界坐标不变         从 root 挪到 torso 下：枪随上身转
+        weapon → magazine                             从 root 挪到 torso 下：枪随上身转
 ```
-- 腿的方块按膝盖高度拆成两段，导出脚本做这一步，不手拆。
+- 腿的方块按膝盖高度拆成两段，由 `build_soldier_rig.py` 完成。
+- **weapon 换父节点要做坐标换算**：SamNode 的枢轴是模型空间的绝对坐标，子节点继承父节点的矩阵；torso 静止时自带 40° 偏航（`r=[0,40,0]`），片段里也有关键帧。所以脚本要把 weapon 的静止旋转和每一帧的关键帧都换算到 torso 的局部坐标系：先算世界矩阵，再左乘 torso 世界矩阵的逆，按 SamNode 的 Z→Y→X 顺序分解成欧拉角。这样在旧片段的每个采样时刻，weapon 的世界变换和旧文件一致，误差 ≤ 1e-3（验收 2）。
 
 ### 4.3 动作片段（样片只做这几段，都放进 `soldier_rifle_rig_*`）
 | 片段 | 用途 | 驱动方式 |
 |---|---|---|
 | `run` | 下身：跑步循环，膝盖弯曲 | 相位 = `SoldierGait.phase(累计水平位移)`，自己算，不用 `walkAnimation` |
-| `walk_low` | 下身：低姿碎步，用于 PEEK 横移、移动中换弹 | 同上，步幅短 |
+| `walk_low` | 下身：低姿碎步前进（移动中换弹、蹲行） | 有符号相位：骨盆前向的位移分量，倒走时相位往回走 |
+| `strafe_l` / `strafe_r` | 下身：左右横移碎步（PEEK 横移） | 有符号相位：骨盆侧向的位移分量 |
 | `crouch` | 下身：蹲 | 静止 |
 | `aim` | 上身：举枪瞄准 | 枪口方向 = `yHeadRot` 加俯仰 |
 | `low_ready` | 上身：低位持枪（跑动时） | 静止加呼吸 |
@@ -138,9 +140,10 @@ root
   - 下身组（pelvis、腿、小腿）从 lower 片段采样；
   - 上身组（spine 及以下）从 upper 片段采样；
   - spine 补上 `aimYaw − pelvisYaw` 的扭转，上限 ±60°（`TWIST_MAX`），超出部分由骨盆转身吸收（骨盆沿用 `approachYaw` 的 30°/tick 上限）；
+  - **下身片段不要求骨盆朝向速度方向**：每帧把位移换算到骨盆坐标系（前向 f、侧向 s）。|f| ≥ |s| 时用前进类片段，相位增量取 f；否则用横移片段（s>0 用 `strafe_r`，s<0 用 `strafe_l`），相位增量取 |s|。这样 PEEK 时骨盆和瞄准方向一致（在 60° 内），腿横着迈步，脚不会侧滑（解决审卡 N3）；
   - 后坐作用在 spine 和 torso，用 4A-S 的 `kick` 曲线，不再整个模型后仰。
 - `SoldierIk.twoBone(hip, knee, ankleTarget)`：两骨 IK。样片里只用于蹲姿时让脚保持着地，跑步循环不用 IK。
-- `SoldierGait.phase(distance)`：用累计水平位移除以步幅，按位移推进；静止时相位冻结。
+- `SoldierGait.step(phase, dx, dz, pelvisYaw)` 返回 {新相位, 片段 id}：把位移换算到骨盆系，按上面的规则选片段；相位按**有符号**分量除以步幅累加（不是累计距离），静止时冻结，倒走时减小。
 - 姿态到上下身片段的映射，客户端从现有实体数据推断，不加新数据：
   | 服务端姿态 | 移动中 | 静止 |
   |---|---|---|
@@ -149,6 +152,9 @@ root
   | RELOAD | walk_low + reload | 前一个是 CROUCH 就 crouch + reload |
   | CROUCH | walk_low（蹲行）+ low_ready | crouch + low_ready |
   - "上一个姿态"取自现有的 `clientBefore`，属于客户端推断；第二阶段可能要加实体数据，见第 8 段风险。
+  - WALK、RUSH 静止时：`settle` 会让 WALK 在停下后最多再保持 6 tick（`SoldierPose.java:34,41-45`）。这期间下身用站立片段（hold 的腿），上身用 low_ready。
+  - 表外的姿态（HOLD、SIGNAL、PRONE、THROW、DRAG、DOWNED）在开关打开时也走旧画法，不变。
+- **层过渡**：上身或下身的片段 id 一变（不论服务端姿态变没变），就从这一层上一帧画出的节点值开始，按 `SoldierBlend.weight` 过渡 4 tick。两层各自记录自己的起点。
 - 绘制：`SamModels` 新增 `drawSoldierRig(id, float[] nodes, ...)`，按数组画（同 4A-S 的 `drawSoldierBlend` 的做法）。分层过渡沿用 `SoldierBlend.weight`，逐节点、上下身分开过渡。
 
 ### 4.5 4A-S 代码保留清单
@@ -162,29 +168,35 @@ root
 - 死亡时整个模型侧倒 90°：留到第二阶段。
 
 ### 4.6 样片怎么驱动
-- 台架新场景 `SCENE=anim`：驱动脚本让一个步枪兵按固定路线和固定姿态序列走完第 1 段那串动作（直接设导航目标和 `setSoldierPose`，不靠 AI 决策），新旧两版输入完全相同。
+- 台架新场景 `SCENE=anim`：驱动脚本让一个步枪兵按固定路线和固定姿态序列走完第 1 段那串动作，新旧两版输入完全相同：
+  - 关掉这个兵的 `SoldierBrainGoal`：台架用反射把它从 goalSelector 移除；
+  - 驱动直接设导航目标和 `setSoldierPose`；
+  - 朝向照 `face()`（`SoldierBrainGoal` 的 face）的同样做法设置：`setLookAt` 加 yRot、yBodyRot、yHeadRot。
 - 两份录像用同一个场景跑两遍，差别只在 `-Dradaraddon.soldier.animSample` 开或关。
-- 上身瞄准方向用 `yHeadRot` 和 `xRot`。台架日志要能证明，PEEK 横移时它指向目标，误差 ≤ 10°。
+- 上身瞄准方向用 `yHeadRot` 和 `xRot`。
+  - 脚本场景里，这只能证明驱动脚本本身是对的。
+  - 生产环境靠的是 AI 的 `face()` 加原版 LookControl，所以要在 AI 场景里另量一次：用 4D2a 的 `SCENE=battle` 中 PEEK 的帧，记下 `yHeadRot` 和目标方向的夹角，照实写出数值。
+  - 夹角大于 10° 的话，第二阶段改成客户端直接按目标位置算瞄准方向（不加数据：目标位置客户端已知），本卡不判失败。
 
 ## 5 验收（第一阶段，不许删改）
 1. **参考表**：第 2 段每一条有出处（写到章节或页），或写明"推断"。收到用户素材后，补"对应镜头"一列。
-2. **骨架与资源**：`soldier_rifle_rig_*.json` 由 `.bbmodel` 经导出脚本生成，骨骼名、层级、枢轴与 4.2 一致。离线测试读入这些文件，校验节点树、枢轴和腿段高度。
+2. **骨架与资源**：`soldier_rifle_rig_*.json` 由 `tools/ai/build_soldier_rig.py` 从现有文件派生，`--check` 能复现。骨骼名、层级、枢轴与 4.2 一致。离线测试读入这些文件，校验节点树、枢轴和腿段高度；还要在旧片段的每个采样时刻，按正向运动学算 weapon 的世界变换，和旧文件比，误差 ≤ 1e-3。
 3. **纯类测试**（`SoldierChecks` 新增 `anim` 段）：
    - `SoldierRig`：两组骨骼各自只从自己的片段采样；扭转在 ±60° 截住；超出部分转给骨盆；`kick` 只作用在 spine 和 torso。
    - `SoldierIk`：目标点可达时脚落在目标点，误差 ≤ 0.01 格；不可达时腿伸直、指向目标；膝盖朝前。
-   - `SoldierGait`：相位只按位移推进，静止时冻结，倒走时往回走。
+   - `SoldierGait`：相位按骨盆系有符号分量推进，静止时冻结，倒走时减小；横移时选 `strafe_l` / `strafe_r`，相位取侧向分量。
    - 变异体全杀，至少包括：分组串了、扭转不截、IK 膝盖朝后、相位按时间推进。
 4. **样片**：`SCENE=anim` 新旧两份，左右并排，10–20 s，≤ 5 MB，中文字幕，标出每个动作。
 5. **逐帧指标**（台架逐帧记下每个节点的 9 个数，以及 drawYaw、kick、目标位置；`frames.py` 按 SamNode 的变换顺序：平移 → Z → Y → X → 缩放，做正向运动学，算出脚底和枪口的世界坐标）。新旧两组数值都要给出：
    - **脚滑**：每帧取较低的那只脚，离地面不超过 0.05 格算"触地"；量它的水平位移，单位格/tick，要给中位数和 p95，必须包含 PEEK 横移和移动中换弹这两段。新做法 p95 ≤ 0.03 格/tick，且不高于现版本。
    - **上下身分离**：PEEK 横移、横移速度 > 0.1 格/tick 且姿态为 AIM 的帧里，腿的摆角幅度 ≥ 15°，且枪口方向和目标方向的夹角 ≤ 10°。现版本预计不满足（腿不动），照实给出数值。
-   - **切换跳变**：只量姿态切换后 BLEND（4 tick）内的帧，每个节点每 tick 的角度变化 ≤ 32°（沿用 4A-S 验收第 8 条）。
+   - **切换跳变**：只量切换后 BLEND（4 tick）内的帧。"切换"包括服务端姿态的切换和任一层片段 id 的切换。每个节点每 tick 的角度变化 ≤ 32°（沿用 4A-S 验收第 8 条）。
    - **转身**：骨盆 ≤ 30°/tick；上身相对骨盆的扭转 ≤ 60°。
-   - **性能**：在渲染调用前后打 nanoTime。56 个兵同屏的场景（台架里刷 56 个兵，样片开关开或关），给出每帧士兵渲染耗时的中位数和 p99，新做法 ≤ 现版本 × 1.3，且 p99 ≤ 2 ms（llvmpipe 下）。FPS 只作参考。
+   - **性能**：在渲染调用前后打 nanoTime。站位写死：56 个兵排成 7×8 方阵，间距 2 格，方阵中心离摄像机 12 格，摄像机朝向方阵，所以全在近处 LOD 档。分别在开关开、关两种情况下，给出每帧士兵渲染总耗时的中位数和 p99。判定：新做法的中位数和 p99 都 ≤ 现版本 × 1.3。绝对值只记录，不判（llvmpipe 下没有依据）。FPS 只作参考。
 6. **回归**：
    - 现有离线测试全过，旧变异体全杀；
-   - 舰队用的 `draw`、`raw` 和 4A-S 的 `rawSoldier`、`rawSoldierBlend` 与基线逐字相同（脚本比对）；
-   - 样片开关关闭时，现有兵的 4A-S 指标（`frames.py` 的现有项）与基线相同。
+   - 舰队用的 `draw`、`raw`，`SamNode.draw`，4A-S 的 `rawSoldier`、`rawSoldierBlend`、`drawSoldier`、`drawSoldierBlend`，都与基线逐字相同（脚本比对）；
+   - 样片开关关闭时，源码层面走原代码分支（脚本比对渲染器里开关判断之外的部分），运行时的 4A-S 指标仍在 4A-S 卡的阈值内（AI 场景每次跑的结果都不同，不要求和基线逐项相同）。
 7. **观察项**（BEH 卡 D8）：在样片的近景里看"原地转圈"和"停步开火的时机"，写进结果，不设阈值。
 8. **用户认可**：样片交给用户。用户说"可以"之后才写第二阶段的卡（全兵种、全姿态、4F）；不认可就按意见改样片。
 
@@ -236,3 +248,15 @@ root
   - M10：4F 暂停、用户题、D8 观察项。
   
   r2 已全部改入。疑问已记在卡头（升档）、4.1（整合包运行时的 GeckoLib 版本）、第 2 段（条令段落号）。
+- **核对 r2（同一子会话）：仍需改**。
+  - 必改 N1–N4：
+    - N1 美术源头：bbmodel 是产物，不是源头，改为新写派生脚本；
+    - N2 weapon 换父节点要做坐标换算；
+    - N3 PEEK 横移会侧滑，改为骨盆系分量选片段，加 strafe 片段和有符号相位；
+    - N4 样片驱动要关掉 goal、照 face() 设朝向，瞄准误差要在 AI 场景另量。
+  - 建议 N5–N8：
+    - N5 层过渡的触发条件，以及表外姿态怎么画；
+    - N6 回归和性能阈值改成可控的；
+    - N7 基线改成 9f8403af1；
+    - N8 纯类不碰 gson，回归比对补上 draw 系方法。另外，4F 卡的状态行由整合会话去改。
+  - r3 已全部改入。
