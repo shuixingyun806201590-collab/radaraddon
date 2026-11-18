@@ -995,6 +995,7 @@ public final class LimbGameTest {
 			}
 			case 2 -> {
 				if (!wait(t, 2.0)) return true;
+				if (stillAssembling(server, WBASE, t)) return true;
 				shot("W-01-lying");
 				server.execute(() -> {
 					int legs = 0;
@@ -1683,7 +1684,10 @@ public final class LimbGameTest {
 		org.joml.Vector3d up = q.transform(new org.joml.Vector3d(0, 1, 0)), fw = q.transform(new org.joml.Vector3d(0, 0, -1));
 		double tilt = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, up.y))));
 		double heading = Math.toDegrees(Math.atan2(fw.x, -fw.z));
-		NS.add(new double[] {t, c.x(), c.y(), c.z(), tilt, heading});
+		org.joml.Vector3d rt = q.transform(new org.joml.Vector3d(1, 0, 0));
+		// 6 / 7: nose up and right side up (deg), for the lying-down trace
+		NS.add(new double[] {t, c.x(), c.y(), c.z(), tilt, heading, Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, fw.y)))),
+				Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, rt.y))))});
 		if (t >= nLegFrom && t <= nLegFrom + 8.0 && (int) (t * 4) != (int) (nLegLast * 4)) {
 			// diagnosis rows (4 a second): per leg load kN / slip m/s / foot y (shipyard) / ctl height
 			nLegLast = t;
@@ -1705,6 +1709,132 @@ public final class LimbGameTest {
 		}
 		nLast = String.format(Locale.ROOT, "t %.1f com %.2f %.2f %.2f (%.2f above ground) tilt %.1f heading %.1f", t, c.x(), c.y(), c.z(), c.y() - nGround,
 				tilt, heading);
+	}
+
+	// ---- SH-1 (user 11-18 「你没看出来有阴影bug吗」: leg parts go dark in patches while the walker turns) -------------------
+	// Each client tick, every part of the walker as Create's contraption shader lights it: the shader samples the part's
+	// light volume (a 3D texture over shipyard cells, GL_LINEAR, GL_MIRRORED_REPEAT) at (uModel * v - lightBox.min) /
+	// lightBox.size, both the uniforms FlwContraption holds (VS: uModel = ship render transform x part, lightBox = the
+	// world AABB of the shipyard volume box). Done here on the CPU at 8 points inside each of the part's blocks, from the
+	// real uniforms and the real texture data, against the same texture read where the point really is (its shipyard
+	// position). Sky light 0..15 (block light is 0 in this world).
+	private static Object shWorlds;
+	private static java.lang.reflect.Field shInfos, shBox, shMv;
+	private static double shVs = 99, shTrue = 99, shHead;
+	private static final double[] SH_BY_HEAD = new double[12];
+	private static int shPoints, shNotFlw;
+	private static String shWorst = "";
+
+	private static void shReset() {
+		shVs = 99;
+		shTrue = 99;
+		shPoints = 0;
+		shNotFlw = 0;
+		shWorst = "";
+		java.util.Arrays.fill(SH_BY_HEAD, 99);
+	}
+
+	private static void shProbe() {
+		Minecraft mc = Minecraft.getInstance();
+		ServerShip walker = nWalker;
+		if (mc.level == null || walker == null) {
+			return;
+		}
+		try {
+			if (shInfos == null) {
+				java.lang.reflect.Field w = com.simibubi.create.content.contraptions.render.ContraptionRenderDispatcher.class.getDeclaredField("WORLDS");
+				w.setAccessible(true);
+				shWorlds = w.get(null);
+				shInfos = com.simibubi.create.content.contraptions.render.ContraptionRenderingWorld.class.getDeclaredField("renderInfos");
+				shInfos.setAccessible(true);
+				shBox = com.simibubi.create.content.contraptions.render.FlwContraption.class.getDeclaredField("lightBox");
+				shBox.setAccessible(true);
+				shMv = com.simibubi.create.content.contraptions.render.FlwContraption.class.getDeclaredField("modelViewPartial");
+				shMv.setAccessible(true);
+			}
+			Object rw = ((com.jozufozu.flywheel.util.WorldAttached<?>) shWorlds).get(mc.level);
+			Map<?, ?> infos = (Map<?, ?>) shInfos.get(rw);
+			for (Entity e : mc.level.entitiesForRendering()) {
+				if (!(e instanceof CranePartEntity part) || part.getContraption() == null) {
+					continue;
+				}
+				org.valkyrienskies.core.api.ships.Ship ship = org.valkyrienskies.mod.common.VSGameUtilsKt.getShipManaging(e);
+				if (!(ship instanceof org.valkyrienskies.core.api.ships.ClientShip cs) || ship.getId() != walker.getId()) {
+					continue;
+				}
+				Object info = infos.get(e.getId());
+				if (!(info instanceof com.simibubi.create.content.contraptions.render.FlwContraption fc)) {
+					shNotFlw++;
+					continue;
+				}
+				net.minecraft.world.phys.AABB lb = (net.minecraft.world.phys.AABB) shBox.get(fc);
+				org.joml.Matrix4f mv = (org.joml.Matrix4f) shMv.get(fc);
+				if (lb == null || mv == null || fc.getLighter() == null) {
+					continue;
+				}
+				com.jozufozu.flywheel.light.GPULightVolume vol = fc.getLighter().lightVolume;
+				int[] mn = {vol.getMinX(), vol.getMinY(), vol.getMinZ()}, sz = {vol.sizeX(), vol.sizeY(), vol.sizeZ()};
+				org.joml.Vector3d fw = cs.getRenderTransform().getShipToWorldRotation().transform(new org.joml.Vector3d(0, 0, -1));
+				double head = Math.toDegrees(Math.atan2(fw.x, -fw.z));
+				int bucket = Math.floorMod((int) Math.floor(head / 30.0), 12);
+				for (BlockPos p : part.getContraption().getBlocks().keySet()) {
+					for (int c = 0; c < 8; c++) {
+						double lx = p.getX() + ((c & 1) == 0 ? 0.1 : 0.9), ly = p.getY() + ((c & 2) == 0 ? 0.1 : 0.9),
+								lz = p.getZ() + ((c & 4) == 0 ? 0.1 : 0.9);
+						org.joml.Vector4f w = mv.transform(new org.joml.Vector4f((float) lx, (float) ly, (float) lz, 1f));
+						double vs = shSky(vol, mn, sz, new double[] {(w.x - lb.minX) / (lb.maxX - lb.minX), (w.y - lb.minY) / (lb.maxY - lb.minY),
+								(w.z - lb.minZ) / (lb.maxZ - lb.minZ)});
+						Vec3 sp = part.toGlobalVector(new Vec3(lx, ly, lz), 1f);
+						double tr = shSky(vol, mn, sz, new double[] {(sp.x - mn[0]) / sz[0], (sp.y - mn[1]) / sz[1], (sp.z - mn[2]) / sz[2]});
+						shPoints++;
+						shTrue = Math.min(shTrue, tr);
+						SH_BY_HEAD[bucket] = Math.min(SH_BY_HEAD[bucket], vs);
+						if (vs < shVs) {
+							shVs = vs;
+							shHead = head;
+							shWorst = String.format(Locale.ROOT, "part %d block %s at heading %.0f: shader sample %.1f, where it is %.1f (volume %d %d %d + %dx%dx%d)",
+									e.getId(), p.toShortString(), head, vs, tr, mn[0], mn[1], mn[2], sz[0], sz[1], sz[2]);
+						}
+					}
+				}
+			}
+		} catch (ReflectiveOperationException x) {
+			throw new IllegalStateException(x);
+		}
+	}
+
+	/** The sky light the shader reads at texture coordinates {@code bc} (0..1 across the volume box): trilinear, mirrored. */
+	private static double shSky(com.jozufozu.flywheel.light.GPULightVolume vol, int[] mn, int[] sz, double[] bc) {
+		int[] i0 = new int[3];
+		double[] f = new double[3];
+		for (int k = 0; k < 3; k++) {
+			double u = bc[k] * sz[k] - 0.5;
+			i0[k] = (int) Math.floor(u);
+			f[k] = u - i0[k];
+		}
+		double sum = 0;
+		for (int c = 0; c < 8; c++) {
+			double wgt = 1;
+			int[] ix = new int[3];
+			for (int k = 0; k < 3; k++) {
+				int hi = (c >> k) & 1;
+				wgt *= hi == 0 ? 1 - f[k] : f[k];
+				int m = Math.floorMod(i0[k] + hi, 2 * sz[k]);
+				ix[k] = m >= sz[k] ? 2 * sz[k] - 1 - m : m;
+			}
+			short packed = vol.getPackedLight(mn[0] + ix[0], mn[1] + ix[1], mn[2] + ix[2]);
+			sum += wgt * ((packed >> 12) & 0xF);
+		}
+		return sum;
+	}
+
+	private static String shSummary(String what) {
+		StringBuilder b = new StringBuilder();
+		for (int i = 0; i < 12; i++) {
+			b.append(String.format(Locale.ROOT, " %d:%s", i * 30, SH_BY_HEAD[i] > 50 ? "-" : String.format(Locale.ROOT, "%.1f", SH_BY_HEAD[i])));
+		}
+		return String.format(Locale.ROOT, "%s light (SH-1): %d points, darkest shader sample %.1f (where they are: darkest %.1f), "
+				+ "not instanced %d; darkest by heading:%s; worst %s", what, shPoints, shVs, shTrue, shNotFlw, b, shWorst);
 	}
 
 	/** Samples from t0 to t1: {first, last, {max tilt, min height, max height, max |heading - first's|}}. */
@@ -1825,6 +1955,7 @@ public final class LimbGameTest {
 		if (s >= 2) {
 			server.execute(() -> nSample(t));
 			nCamera();
+			shProbe();
 		}
 		switch (s) {
 			case 0 -> {
@@ -1845,7 +1976,9 @@ public final class LimbGameTest {
 			}
 			case 2 -> {
 				if (!wait(t, 2.0)) return true;
+				if (stillAssembling(server, NBASE, t)) return true;
 				shot(tag + "-01-lying");
+				shReset();
 				server.execute(() -> {
 					int legs = 0;
 					for (BlockPos p : NBASE) {
@@ -1978,6 +2111,8 @@ public final class LimbGameTest {
 			case 18 -> {
 				// R3f (user 11-17 「原地转向 大概要是15秒左右就能转360°」): from standing, turn on the spot 24 deg/s right
 				if (!wait(t, 0.5)) return true;
+				say(shSummary(tag + " before the spin"));
+				shReset();
 				server.execute(() -> {
 					nSpinMsg = LimbWalk.turn(level, NBASE[0], 24.0);
 					say(tag + " spin: " + nSpinMsg);
@@ -1992,6 +2127,10 @@ public final class LimbGameTest {
 			}
 			case 20 -> {
 				if (!wait(t, 9.0)) return true;
+				say(shSummary(tag + " spin"));
+				// SH-1: every point of every part as the shader lights it, the whole turn round: no dark patches
+				check(shPoints > 0 && shVs >= 13.0, String.format(Locale.ROOT, "%s parts lit all the way round the spin (darkest shader light sample %.1f, at "
+						+ "least 13; %d points)", tag, shVs, shPoints));
 				server.execute(() -> {
 					double[] st = nTurnStats(nSpin + 1.0, nSpin + 17.0);
 					java.util.regex.Matcher mm = java.util.regex.Pattern.compile("up to ([0-9.]+) deg/s").matcher(nSpinMsg);
@@ -2062,6 +2201,17 @@ public final class LimbGameTest {
 					}
 					say(String.format(Locale.ROOT, "%s lay down: max tilt %.1f, now tilt %.1f, centre of mass %.2f above ground, %d feet off, %d still lowering",
 							tag, sp[2][0], tilt, h, down, lying));
+					// the way down, every 0.1 s: seconds since asked / height / nose up / right side up
+					StringBuilder tr = new StringBuilder(tag + " lying trace (s / h / nose up / right up):");
+					double next = nLie;
+					synchronized (NS) {
+						for (double[] r : NS) {
+							if (r[0] < next || r[0] > nLie + nLieSecs + 4.5) continue;
+							tr.append(String.format(Locale.ROOT, " %.1f/%.2f/%.1f/%.1f", r[0] - nLie, r[2] - nGround, r.length > 7 ? r[6] : 0, r.length > 7 ? r[7] : 0));
+							next = r[0] + 0.1;
+						}
+					}
+					say(tr.toString());
 					check(sp[2][0] < 10.0 && tilt < 4.0 && h < 2.5 && down == NBASE.length && lying == 0, String.format(Locale.ROOT,
 							"%s lies down level on its belly, every foot off (max tilt %.1f, tilt %.1f, %.2f up, %d/%d off)", tag, sp[2][0], tilt, h, down,
 							NBASE.length));
@@ -2100,6 +2250,36 @@ public final class LimbGameTest {
 		}
 		nextAt = -1;
 		return true;
+	}
+
+	private static double asmSince = -1;
+
+	/**
+	 * After a walker's toggles (11-18 run: a fresh ship's block entities started ticking about 4.7 s after it was made, so
+	 * the clicks took 2.0 s instead of one tick and a fixed 2 s wait raced them): true - look again in 0.25 s - while fewer
+	 * than all of {@code bases} are assembled and less than 8 s have gone since the first look.
+	 */
+	private static boolean stillAssembling(IntegratedServer server, BlockPos[] bases, double t) {
+		int n = server.submit(() -> {
+			int k = 0;
+			for (BlockPos p : bases) {
+				LimbBaseBlockEntity b = p == null ? null : be(server.overworld(), p);
+				k += b != null && b.assembled() && b.leg() != null ? 1 : 0;
+			}
+			return k;
+		}).join();
+		if (asmSince < 0) {
+			asmSince = t;
+		}
+		if (n < bases.length && t - asmSince < 8.0) {
+			nextAt = t + 0.25;
+			return true;
+		}
+		if (t - asmSince > 0.01) {
+			say(String.format(Locale.ROOT, "legs assembled %.2f s after the first look (%d/%d)", t - asmSince, n, bases.length));
+		}
+		asmSince = -1;
+		return false;
 	}
 
 	private static final int[] A = new int[4];
