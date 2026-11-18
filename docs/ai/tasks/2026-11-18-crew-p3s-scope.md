@@ -238,3 +238,47 @@
 - L1：行号改为 L346 / L440。L2：S1 的证明写成服务端拒绝日志加客户端收包计数为 0。**已改。**
 - §4 新增的验收是开工前按审卡意见加的，不算删改验收。
 - **结论：可开工。** 卡头写明整合会话还会另开一个独立的 Opus 会话抽查 §3，这一步由整合会话安排；派单前要把 M2（T0 炮镜只对 CBC 炮座有效）告诉用户。
+
+### 8.6 独立抽查 §3（11-18，Opus 5.5 抽查会话，整合会话指派；先审后读 §8.1–8.5）
+- 对象：`card/crew-p3s-scope@d8a9ae635`，基线 `integrate-20261014@09904ea42`（merge-base 一致，本分支只改卡）。用户拍板 S1–S4 与两项确认按事实处理，未重议。
+- 读过的代码（基线）：`GroundGunBackend`（`scopeHeld` L205-214）、`CrewGun`（`onIntent` L87-109、`tickEnd` L119-146、`release / letGo` L273-290、`shipGone` L339）、`CrewGunPacket`、`CrewNetwork`、`CannonScopeOccupancy`（全文）、`ScopeTaovBridgeInner.applySteer / tryFire`（L55-117）、`CannonScopeFirePacket`、`CannonScopeRangeZeroPacket`、`GunnerSeatOps.forceRelease`、`ModernCannonScopeOps`（L144、L166）、`CannonScopeAttachments.eyeWorldOnPoce`（L101-110）。
+- **结论：修后可开工。B1 必须先改卡再开工**；1 阻断、1 高、4 中、4 低，全是改卡。
+
+**阻断**
+- **B1 车组占用炮镜会给炮手打开主通道的旧开火口，绕过车组开火闸和弹药记账（TK-018 #6、#13、#14）。**
+  - 场景：§3.1 / §3.1 后端写定 `holdScope` 经 `CannonScopeOccupancy.tryOccupy(level, mount, 炮手UUID)`。`ScopeTaovBridgeInner.tryFire`（L104-117）只查 `isOccupiedBy`，`CannonScopeFirePacket.handle`（L29-34）不查座位、距离、速率；炮手一进 GUN，任何（改过的）客户端发 `CannonScopeFirePacket(mount)` 就直接 `taov$fire(15→0)`。
+  - 错误结果：同一门炮出现第二个开火写者，不过 `GroundGunnery` 开火闸；打掉的是车组装进膛的弹，`CrewAmmoPort.takeOwnShot` 记账错位（下一发被当成“AI 的弹”去扣 AI 弹匣，或膛内状态与实物不符）。同理 `CannonScopeRangeZeroPacket`（L41）让炮手经主通道改挂件存档里的归零值，`tickSync` 每 10 刻向他推 `CannonScopeLoadoutPacket`。
+  - §8.3 原审的判断“`tryFire` 没改、车组让位，是单写者的正确做法”只对“别人占用”成立；车组自己占用后，占用者就是车组炮手，这条口子是本卡新开的。
+  - 修法（二选一，写死）：
+    - **(b′，推荐)** 车组不经 `CannonScopeOccupancy` 占用。S1 之后 T0 的占用入口只剩 `CannonScopeInteract.tryEnter`（L270）一处，已被拒；现存唯一的“亲手”占用是现代炮镜 `ModernCannonScopeOps.enterAt`（L144），P3 的 `scopeHeld` 已把它判 HAND、车组让位，正合 #6“玩家亲手优先”。于是 `holdScope / releaseScope`、H1 的车组占用者表和 `scopeOwner` 例外都可删，§4.1 第 2、4 条和 §4.2“占用与兜底”按此申请改写成“视角开着时 `CannonScopeOccupancy` 中无车组炮手；现代炮镜占用同一炮座 → HAND”。
+    - (a′) 坚持占用：须在 `ScopeTaovBridgeInner.tryFire / applySteer` 与 `CannonScopeRangeZeroPacket` 加“该炮座被车组持有则拒绝”（新增只读查询，不改包字段），并加验收：车组炮手伪造 `CannonScopeFirePacket` → 不开火、弹数不变（容器测试台直接发包）。
+- 这条不改，B1 本身就是 §2 所列不变量的违反，按卡头约定算阻断。
+
+**高**
+- **H1′ 占用按“玩家”记、车组按“船”记，交接与释放没写清（仅在 B1 选 (a′) 时适用）。**
+  - 控制者 `ctl` 会在同车多名观看者之间换（`CrewGunRules.pick` 按座位等级 / 先坐者）。A 持有时 B 接手：`tryOccupy(B)` 在 A 仍在线时返回 false（`CannonScopeOccupancy` L29），卡没写失败后怎么办（不进 GUN？视角关？）。
+  - `releaseScope` 若用 `releasePlayer`，会清掉该玩家所有炮座的占用并清 `CannonScopeGps`；`shipGone`（`CrewGun` L339）只删会话不走 release，若 `forget` 只删车组占用者表而不放占用，占用就留在一个在线玩家名下（叠加 B1 = 开火口常开）。
+  - 修法：后端在持有时记 `{dimKey, mountYard, uuid}`；释放一律 `CannonScopeOccupancy.release(level, mount, uuid)` 定点放；`forget / clear` 也放；换控制者同一刻先放旧再占新；ship 已卸载时只凭记录放，不读船。
+
+**中**
+- **M1′ 车组占用会改变现代炮镜行为，与卡头“不碰现代炮镜行为”冲突（仅 (a′)）。** 车组持有时，坐 `Seat2Entity` 的玩家用绑定同一炮座的现代炮镜进镜会被 `tryOccupy` 拒（L144），亲手让位给车组，和 #6 相反。选 (b′) 自然消失。
+- **M2′ 手动转炮在倾斜车体上的坐标系没定。** §3.1 说客户端累加“世界方向”、俯仰夹在 `pitchRange` 内；`pitchRange` 是炮座本地限位，车体俯仰 / 侧倾时拿世界俯仰去夹会提前卡住或越限；车转向时世界稳定的方向也不再“跟着炮管走”（原炮镜是炮座本地手感）。修法：`steer` 在炮座本地 yaw/pitch 上累加并夹限位，每刻用船的姿态换成世界方向再填 `yaw / pitch`；“镜头 = 期望方向还是实际炮管方向”二选一写死（§1.3 写“镜头跟着炮管走”，§3.1 写“镜头 = 本地维护的期望方向”，炮塔限速时两者不同）。§4.2 加一条：车体前倾 ≥10° 时手动压到底，后端俯仰停在炮座下限 ±0.5°。
+- **M3′ 目镜点会随炮转动，状态包每 5 刻一次，转炮时眼点滞后。** `eyeWorldOnPoce` = 模型中心 + 侧偏 + 开火方向 × `EYE_FORWARD`（L101-110），随炮的方位 / 俯仰变；`CrewGun.status` 每 `STATUS_EVERY = 5` 刻发一次。转炮中眼点最多落后 5 刻，§4.2“≤ 0.05 格”只在炮静止时成立。修法：optics 包带目镜在炮身系下的偏移（侧、前），客户端按炮的当前角度合成；或验收写明“炮静止时测，转炮中误差 ≤ X 格”。
+- **M4′ 分划在两种模式下的含义没定。** 鼠标模式下服务端已按准星下距离加高低修正（P3 `aimPoint`），T0 分划的距离刻线 / 密位表若照常显示，玩家再按刻线提前量会修两次。手动模式下 §3.1 说“服务端路径不变：射线、`aimPoint`、经炮手限速”，即服务端仍沿镜线测距并加弹道修正，W/S 抬的是镜线不是炮管，刻线同样失去意义。修法：写死“鼠标模式只用中心点，距离刻线作参考 / 变暗”；手动模式要么服务端不加弹道修正（炮管 = 镜线 + 归零距离），要么 HUD 不画距离刻线。二选一，§4.2 S2 相应加一条可量的判据。
+
+**低**
+- **L1′ optics 字段来源**：T0 挂件设置只有 `DefaultMag / MaxMag / Reticle / RangeZero`，没有 `magMin` 和灵敏度。写死 `magMin` 常量（同旧控制器），`steerSens` 为客户端本地值（默认 0.4、0.05–4.0），不进 S2C 包；服务端组包前把 NBT 值夹到合法范围（有限、`MaxMag ≥ magMin`）。
+- **L2′ 炮镜被取下 / 翻面时**：optics 按船缓存 20 刻，期间眼点和分划是旧的；写明取下后回到 P3 通用视角，翻面后 ≤20 刻更新（或挂件变动时清缓存）。
+- **L3′ 协议不一致**：`CrewNetwork` 两端都是 `PROTOCOL::equals`，2/3 混用时 Forge 在登录握手就拒连，不会出现半通；写进 §3.2。`manual` 可放进现有那个字节的 bit1（`view` 在 bit0），但含义变了仍要升 3。服务端校验沿用 P3：在座、在船（`onIntent` L88-90）、每刻 ≤3 包（L98）、seq 递增、yaw/pitch 有限（`CrewGunRules` L88）；`manual` 只进日志 / 状态，不需新增校验。
+- **L4′ 释放路径的覆盖**：死亡、下车、跨维度、掉线、区块卸载都归结为“玩家不在已加载船的 `CrewSeatEntity` 上”→ `tickEnd` L138-146 的一条出口；删船 / 回池走 `shipGone → forget`；停服走 `clear`；炮座被拆 / 解体走 `present=false` →“后端变了”出口。§4.1 的释放路径表按这四个出口列即可。选 (b′) 后这一整块只剩 P3 已有的路径。
+
+**验收可量化性**
+- §4.1 全可量。§4.2：S1、视角眼点（静止时）、倍率范围、S2 俯仰增量、占用 / 释放日志都可量；需补：B1 的伪造开火包（选 (a′) 时）、M2′ 斜坡限位、M4′ 模式判据。
+- 只能进游戏看的：分划图样和密位表画得对不对（截图人工比对）、手感、真 TAOV 炮塔（容器没有 TAOV）、专用服不加载客户端类。
+
+**与原审卡（§8.1–8.5）不一致处**
+1. 原 §8.3 认为 `tryFire` 不改、车组让位即满足单写者；我认为车组自己占用后这个口子归车组炮手所有，是新漏洞（B1，阻断）。
+2. 原 H1 推荐方案 (a)（记车组占用者、`scopeHeld` 例外）；我推荐原文提过的 (b)，因为 (a) 正是 B1 的来源，还带出 H1′、M1′。
+3. 原 §8.5 结论“可开工”；我的结论“修后可开工，先改 B1”。
+4. 原审未涉及：控制者交接（H1′）、倾斜车体的转炮坐标系（M2′）、眼点滞后（M3′）、两种模式下分划含义（M4′）、optics 字段来源（L1′）。
+5. 一致处：§2 事实、S1 入口（`tryEnter` L255 / L270、`CannonScopeBlock.use`）、协议 2→3、M2（新炮塔归 CREW-P3T）、L2 证明方式。
