@@ -3304,5 +3304,8 @@
   "block.radaraddon.weapon_station_type_2_green": "遥控武器站",
   "block.radaraddon.weapon_station_type_2_sand": "遥控武器站",
   "block.radaraddon.weaponboxlong": "武器箱",
-  "radaraddon.scope_m1.turret_crew_only": "炮塔上的现代炮镜请坐车组座位，轻按 Shift 使用"
+  "radaraddon.scope_m1.turret_crew_only": "炮塔上的现代炮镜请坐车组座位，轻按 Shift 使用",
+  "block.radaraddon.crew_autoloader": "转盘自动装弹机",
+  "crew.radaraddon.gun_why.12": "自动装填中（转盘约 7 秒一发，炮管回到装填角）",
+  "crew.radaraddon.autoloader_full": "转盘里没有空位放这个（只收弹丸和满装药筒）"
 }
