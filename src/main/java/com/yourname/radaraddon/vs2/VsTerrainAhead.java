@@ -17,7 +17,7 @@ import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Vector3dc;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
 import org.valkyrienskies.core.api.ships.LoadedServerShip;
 import org.valkyrienskies.core.apigame.VSCore;
@@ -102,7 +102,7 @@ public final class VsTerrainAhead {
 	private static boolean anyFast(ServerLevel level) {
 		double on = VsAheadConfig.onSpeed();
 		for (LoadedServerShip ship : VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) {
-			Vector3dc v = ship.getVelocity();
+			Vec3 v = VsPhysics.linearVelocity(ship);
 			if (v.x() * v.x() + v.z() * v.z() >= on * on) return true;
 		}
 		return false;
@@ -184,7 +184,7 @@ public final class VsTerrainAhead {
 		double gateSpeed = Math.max(on, VsAheadConfig.riderSpeed());
 		for (LoadedServerShip ship : VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) {
 			if (ship.isStatic()) continue;
-			Vector3dc v = ship.getVelocity();
+			Vec3 v = VsPhysics.linearVelocity(ship);
 			boolean isFast = v.x() * v.x() + v.z() * v.z() >= on * on;
 			if (isFast) w.lastFast.put(ship.getId(), tick);
 			if (isFast && v.x() * v.x() + v.z() * v.z() >= tooFast * tooFast) w.lastTooFast.put(ship.getId(), tick);

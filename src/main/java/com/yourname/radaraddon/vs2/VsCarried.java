@@ -2,7 +2,7 @@ package com.yourname.radaraddon.vs2;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import net.minecraft.world.entity.Entity;
-import org.joml.Vector3dc;
+import net.minecraft.world.phys.Vec3;
 import org.valkyrienskies.core.api.ships.LoadedShip;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
 import org.valkyrienskies.mod.common.util.EntityDraggingInformation;
@@ -35,7 +35,8 @@ public final class VsCarried {
 				if (id != null) ship = VSGameUtilsKt.getShipObjectWorld(e.level()).getLoadedShips().getById(id);
 			}
 			if (ship == null) return -1;
-			Vector3dc v = ship.getVelocity();
+			Vec3 v = VS2ReflectionHelper.getShipVelocity(ship);
+			if (v == null) return -1;
 			return v.x() * v.x() + v.z() * v.z();
 		} catch (Throwable t) {
 			if (!said) {
