@@ -26,6 +26,8 @@ import java.util.Locale;
  * forces inducer (bench only; the mod's code pushes ships through VsPhysics). Gravity is carried, spin is damped.
  */
 final class VSpeedShip {
+	static final double THRUST = Double.parseDouble(System.getProperty("vspeed.thrust", "30"));
+
 	static final class Hold implements ShipForcesInducer {
 		final double dx, dz;
 		volatile double speed;
@@ -76,7 +78,13 @@ final class VSpeedShip {
 				}
 			}
 			double k = 0.3 * 60.0;
-			Vector3d f = new Vector3d((dx * want - v.x()) * k, (0 - v.y()) * k + 10.0, (dz * want - v.z()) * k).mul(m);
+			// a pilot's throttle: horizontal acceleration at most THRUST (m/s^2, section 4 of the card: 30); height is held hard
+			double ax = (dx * want - v.x()) * k, az = (dz * want - v.z()) * k, ah = Math.hypot(ax, az);
+			if (ah > THRUST) {
+				ax *= THRUST / ah;
+				az *= THRUST / ah;
+			}
+			Vector3d f = new Vector3d(ax, (0 - v.y()) * k + 10.0, az).mul(m);
 			ps.applyInvariantForce(f);
 			Matrix3dc inertia = p.getInertia().getMomentOfInertiaTensor();
 			Vector3d tq = inertia.transform(new Vector3d(w)).mul(-k);

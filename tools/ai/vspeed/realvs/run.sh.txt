@@ -31,7 +31,7 @@ open(p, 'w').write('\n'.join(lines) + '\n')
 EOF
 rm -rf $G/config/spark/*.sparkprofile $G/vspeed.log
 T0=$(date +%s)
-EXTRA_JVM="-Dvspeed.mode=$MODE -Dvspeed.speed=$SPEED -Dvspeed.leg=${LEG:-40} -Dvspeed.vd=${VD:-10} -Dvspeed.extra=$EXTRA -Dvspeed.spark=${SPARK:-true} -Dvspeed.size=${SIZE:-5x3x3} -Dvspeed.lead=${LEAD_S:-0} -Dvspeed.leadW=${LEAD_W:-1} -Dvspeed.leadR=${LEAD_R:-1} -Dvspeed.gov=${GOV:-false} -Dvspeed.bake=${BAKE:-10}" \
+EXTRA_JVM="-Dvspeed.mode=$MODE -Dvspeed.speed=$SPEED -Dvspeed.leg=${LEG:-40} -Dvspeed.vd=${VD:-10} -Dvspeed.extra=$EXTRA -Dvspeed.spark=${SPARK:-true} -Dvspeed.size=${SIZE:-5x3x3} -Dvspeed.lead=${LEAD_S:-0} -Dvspeed.leadW=${LEAD_W:-1} -Dvspeed.leadR=${LEAD_R:-1} -Dvspeed.gov=${GOV:-false} -Dvspeed.bake=${BAKE:-10} -Dvspeed.thrust=${THRUST:-30}" \
 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${RUN_TIMEOUT:-600} xvfb-run -a -s "-screen 0 1280x720x24" bash $RG/launch.sh > $OUT/out.txt 2>&1
 echo "run $TAG exit $? after $(( $(date +%s) - T0 )) s"
 cp $G/vspeed.log $OUT/ 2>/dev/null; cp $G/config/spark/*.sparkprofile $OUT/ 2>/dev/null; cp $G/logs/latest.log $OUT/ 2>/dev/null
