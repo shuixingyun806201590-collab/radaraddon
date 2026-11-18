@@ -562,7 +562,8 @@ public final class VsPhysics {
     * TURRET-P5: the share of an active turret's weight said under `key` (a ring's or a trunnion's position as a long) weighs
     * `weightNewtons` and its centre lies at (x, y, z) of the shipyard; said once a tick while it holds, and with no weight the
     * moment it does not. Put on the ship every physics step by VsTurretLoadInducer (many keys on one ship; a static ship is
-    * never woken). False: the ship is not loaded.
+    * never woken). False: nothing was written or taken back - the ship is not loaded, or a share was taken back from a ship
+    * that never had one said on it (not an error).
     */
    public static boolean turretLoad(@Nullable Object ship, long key, double weightNewtons, double x, double y, double z) {
       VsTurretLoadInducer f = weightNewtons > 0 ? VsTurretLoadInducer.getOrCreate(ship) : VsTurretLoadInducer.peek(ship);

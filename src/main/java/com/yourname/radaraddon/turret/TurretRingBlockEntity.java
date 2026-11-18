@@ -438,6 +438,9 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 					setChanged();
 				}
 			}
+		} else if (!sl.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(TurretAssembler.pivot(worldPosition)))) {
+			// review 8.5 (low): where the part should be has not loaded its entities yet - not "missing"; the clock starts when it has
+			ballastMissing = -1L;
 		} else if (ballastMissing < 0L) {
 			ballastMissing = now;
 		}
