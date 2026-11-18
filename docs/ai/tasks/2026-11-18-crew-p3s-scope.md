@@ -90,7 +90,7 @@
   - 抽查 M2′：手动模式下，客户端在**炮座本地**的方位 / 俯仰上按 WASD 累加，俯仰夹在炮座 `pitchRange` 内；每刻用船的姿态换成世界方向，填进 `yaw / pitch` 发出。镜头 = 这个期望方向（不等炮管）。
   - 抽查 M4′：
     - 鼠标模式：服务端照 P3（射线、`aimPoint`、按准星下距离加弹道修正）；HUD 只突出中心点，距离刻线 / 密位表变暗，只作参考；
-    - 手动模式：服务端**不加弹道修正**，炮管 = 镜线 + 挂件归零距离 `RangeZero` 对应的抬高角（同一个弹道解），刻线照常有效；经炮手限速不变。
+    - 手动模式：服务端不按准星下的距离加修正，瞄准点取“镜线原点 + 方向 × `RangeZero`”，交给 P3 原有火控解算（§8.7 复核建议，`crew/` 不另写抬高角，也不引用 `GroundGunSpec`）。炮管因此 = 镜线 + 归零距离的抬高角，刻线照常有效；经炮手限速不变。
 - `CrewGun`：
   - ~~进 GUN 时 `holdScope`；离开时各 `releaseScope` 恰好一次；车组自身占用的例外（审卡 H1，方案 a）~~：**删（抽查 B1，(b′)）**。owner 判定照 P3 不改：有任何人占着这门炮座的炮镜 → HAND（`scopeHeld` L210-213）。车组从不占用，所以不会自己锁死（审卡 H1 的问题随之消失）。
   - 抽查 L4′：视角状态（optics 缓存、手动模式）的清理按 P3 已有的四个出口：玩家不在已加载船的乘员座上（离座 / 死亡 / 跨维度 / 掉线 / 区块卸载）→ `tickEnd` 出口；删船 / 回池 → `shipGone → forget`；停服 → `clear`；炮座被拆 / 解体 → `present = false` 的“后端变了”出口。
@@ -98,7 +98,7 @@
   - `steer(yaw, pitch, keys, sens, pitchMin, pitchMax)`：手动转炮一步，俯仰夹在炮座 `pitchRange` 内，`pitchRange` 由状态包带回；
   - ~~`scopeRelease(...)`：释放路径表~~（抽查 B1 删：没有占用要放）；
   - `steer` 在炮座本地角上累加（抽查 M2′），世界方向由胶水按船姿态换算；
-  - `zeroElevation(rangeZero, spec)`：手动模式的抬高角（抽查 M4′），与 P3 的弹道解同一实现。
+  - `manualAim(origin, dir, rangeZero)`：手动模式的瞄准点 = 原点 + 方向 × 归零距离（抽查 M4′，按 §8.7 复核建议，不另写 `zeroElevation`）。
 
 **后端 `crew/backend/GroundGunBackend`（本包可引用 `cannon.*`）**
 - `optics`：`CannonScopeAttachments.peek(yard, mountAt)`，读挂件物品的 `CannonScope{DefaultMag, MaxMag, Reticle, RangeZero}` 设置；按船缓存 20 刻，回池 / 删船清（#1）。抽查 L2′：炮镜取下后 ≤ 20 刻回到 P3 通用视角，翻面后 ≤ 20 刻更新（不新增挂件变动回调）。
@@ -145,7 +145,7 @@
      **申请改写（抽查 B1，(b′)）**：清理路径表按 P3 的四个出口（离座类 / 删船回池 / 停服 / 后端变了），每条清 optics 缓存与手动状态恰好 1 次；
    - 别人占着炮镜 → HAND；
    - ~~车组自己占着炮镜 → 仍为 FREE / 车组，不判 HAND；去掉这个例外的变异要被杀（审卡 H1 加）；~~
-     **申请改写（抽查 B1，(b′)）**：`steer` 在炮座本地角上累加：车体前倾 10°、压到底时，本地俯仰停在 `pitchMin`（不按世界俯仰提前卡住），去掉本地换算的变异要被杀；`zeroElevation` 与 P3 弹道解在归零距离上一致（±0.05°）；
+     **申请改写（抽查 B1，(b′)）**：`steer` 在炮座本地角上累加：车体前倾 10°、压到底时，本地俯仰停在 `pitchMin`（不按世界俯仰提前卡住），去掉本地换算的变异要被杀；`manualAim` 的瞄准点 = 镜线原点 + 方向 × `RangeZero`（±0.01 格），靶距不同时不变；
    - 变异 ≥ 6 全杀，原有用例照过；
    - 层契约：`crew/`、`crew/client/` 不 import `ai.ground`、TAOV。
 2. 容器真客户端（TK-017，CBC 炮座 + 真实的 `CannonScopeAttachments` / `CannonScopeOccupancy`，炮仍用 P3 的记录用后端）：
