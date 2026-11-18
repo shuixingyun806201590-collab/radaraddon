@@ -9,6 +9,7 @@
 - 部署：本卡不部署
 - 相关技术卡：[TK-022](../../../工作经验/tech/TK-022-turret-ring.md)（本卡新建）；TK-005、TK-010、TK-013（CBC / 吊机）、TK-016、TK-018、TK-017
 - P1b 另动 `rcws/RcwsStationBlockEntity`（1 处）、`rcws/RcwsMountPose`（3 处）、`rcws/MgRcwsBlock`（形状）、`client/RcwsStationRenderer`（1 处），新增 `rcws/RcwsTurretFrame`——**需与 rcws owner 协调**，见 6b
+- 审查 B1 的修法动两处 blueprint 共享文件：`blueprint/BlueprintControlCraft.looksLikeHullContraption`、`blueprint/BlueprintContraptionPrep.disassembleBeforeCapture`——整合会话 11-18 批准并登记（`FullShipIO` 不动）
 - 共享文件（各一行）：`RadarAddonMod`（注册 `TurretRegistry`）、`mixins.radaraddon.json`（一条混入）、`pickaxe.json`（一个 id）、`lang/zh_cn.json` `lang/en_us.json`（文件末尾追加 11 键）
 - 不许碰：`crane/*`、`limb/*`、`crew/*`、`ai/ground/*`、`GroundTurretArmor` 与它的混入、VS 物理、主通道、既有 Registry ID / NBT
 
@@ -72,14 +73,14 @@
   - 第 1 轮：激活只装起 1 块——测试把胶放在建船之前，VS 建船不带走实体（TK-022 事实 5，测试的错，不是产品的）；
   - 第 2 轮：38 / 38，但机炮对照炮塔 4 发、甲板 5 发（当时容差 ±1）→ 查出 CBC 累积伤害每 20 刻回落 3，座圈补上、判据收紧为相等；
   - 第 3、4 轮（第 4 轮是内嵌类改顶层后的最终代码）：`TURRET_TEST done: 38 pass, 0 fail`，`GL_INVALID` 0，`[turret] … failed` 0。
-  - 关键数值（第 4 轮日志 [evidence/turret-p1/turret-test-run4.txt](evidence/turret-p1/turret-test-run4.txt)）：CBC 实心弹质量 3、木板韧性 3、铁块韧性 9；4 格/刻的快弹木板与铁块在甲板和炮塔上都被打穿，0.4 格/刻的慢弹两边都打不动；机炮两边同发数。
+  - 关键数值（第 4 轮日志 [evidence/turret-p1/turret-test-run4-log.txt](evidence/turret-p1/turret-test-run4-log.txt)）：CBC 实心弹质量 3、木板韧性 3、铁块韧性 9；4 格/刻的快弹木板与铁块在甲板和炮塔上都被打穿，0.4 格/刻的慢弹两边都打不动；机炮两边同发数。
   - 截图（同目录）：`turret-2-yaw37.png`（倾斜的船上炮塔转 37°）、`turret-4-trapdoor.png`（真按键打开活板门）、`turret-6-after-fire.png`（逐格弹孔，甲板对照块被打掉，慢弹停在对照块旁）、`turret-7-stowed.png`（收起后落回、弹孔保留）。
 - **没做 / 运行未验**：整模组 gradle 编译（无 `libs/`）；第 4 段第 6 条全部游戏内检查项；区块未加载 / 超 Create 上限两种拒绝（走的是 Create 自己的异常路径，未单独造场景）；存档重进。
 
 ### 6b P1b 留位功能方块（用户 11-18："这个重机枪或者我们 mod 的武器站要能被正常使用，或者远程进入操作使用"；重机枪是以后我们自己做的内容）
 - **设计**：标签 `radaraddon:turret_live` 里的方块（先只有机枪武器站 `weaponcontrolsystem_2`）激活时**不搬进构件**，仍是原位的真方块——方块实体、界面、遥控、AI、网络包、存档都不变。`turret/TurretFrames` 回答"这一格是不是某座激活炮塔的留位方块、炮塔转了多少"，并把点 / 方向从搭建时的坐标换到炮塔现在带到的位置。构件里放同状态的占位格（`TurretContraption.addStandIn`）承担碰撞、点击、受击：右键占位格 = 对真方块 `use`（`TurretLiveInteraction`，经 Create 自己的交互注册表，无混入）；占位格被打掉 = 真方块被毁；真方块没了占位格跟着撤。座圈新增存档 / 同步键 `TurretLiveCells`（相对座圈的坐标）。
 - **武器站接线**（`rcws/*`，他人模块，各处只加一两行，未在容器编译）：服务端 `RcwsStationBlockEntity.stationFrame` 包一层新类 `RcwsTurretFrame`；客户端 / 通用 `RcwsMountPose.worldPoint / worldLook / localDir` 先过 `TurretFrames`；`RcwsStationRenderer` 画之前按炮塔转角绕枢轴转；`MgRcwsBlock` 留位时形状为空并声明 `dynamicShape()`（方块状态会缓存形状，不声明则不生效——容器第 5 轮查出）。不在激活炮塔上时这些调用都是原值返回。
-- **容器真客户端（运行已验·容器，第 6 轮，[日志](evidence/turret-p1/turret-test-run6-live.txt)）**：`TURRET_TEST done: 47 pass, 0 fail`，GL 错误 0。用替身留位方块（带方块实体、形状写法与 `MgRcwsBlock` 相同、`use` 计数）新增 9 项：激活后两块留位方块仍在船坞且有占位格；`TurretFrames.point` 与 Create 对占位格的变换一致（差 0）；方向来回一致；原位无碰撞、别的方块不受影响；客户端知道转角；真使用键点占位格 = 真方块收到 1 次点击；占位格被 CBC 打掉 → 真方块消失；另一块不受影响；收起后还是**同一个方块实体对象**、碰撞恢复。
+- **容器真客户端（运行已验·容器，第 6 轮，[日志](evidence/turret-p1/turret-test-run6-live-log.txt)）**：`TURRET_TEST done: 47 pass, 0 fail`，GL 错误 0。用替身留位方块（带方块实体、形状写法与 `MgRcwsBlock` 相同、`use` 计数）新增 9 项：激活后两块留位方块仍在船坞且有占位格；`TurretFrames.point` 与 Create 对占位格的变换一致（差 0）；方向来回一致；原位无碰撞、别的方块不受影响；客户端知道转角；真使用键点占位格 = 真方块收到 1 次点击；占位格被 CBC 打掉 → 真方块消失；另一块不受影响；收起后还是**同一个方块实体对象**、碰撞恢复。
 - **运行待验（用户整合包）**：真机枪武器站装在炮塔上——模型是否画在转过去的位置、炮镜遥控进入、瞄准与弹着（两层旋转）、AI / ECS 使用、装弹箱（右键占位格）、被 CBC 打掉；`rcws` 这几处改动的整模组编译。
 - **限制**：座圈上至少要有一块普通方块（留位方块不能直接当枢轴）；重机炮武器站（带独立炮管方块）与机炮吊舱还没进标签；其他模组的功能方块不在此列。
 
@@ -91,7 +92,7 @@
   - **单独使用**：不在炮塔里时，扳手 / 空手右键耳轴装炮 / 拆炮，就是一座固定的俯仰炮架。
   - **搜索**：新 `TurretSearchContraption` 跳过所有炮件（`CannonContraptionProviderBlock`），炮件不进炮塔构件，也避开了用户包里"Create 不许搬散装炮件"的限制（TK-010）。
   - 命令：`/radar_turret pitch <度> [度/秒]`、`/radar_turret fire`（看着座圈，作用于炮塔上所有耳轴）。
-- **容器真客户端（运行已验·容器，第 10 轮，[日志](evidence/turret-p1/turret-test-run10-gun.txt)）**：`TURRET_TEST done: 61 pass, 0 fail`，GL 错误 0。新增 14 项，用**真 CBC 铸铁炮**（炮尾 + 药室 + 两节炮管，程序连接并装了火药包和实心弹）：
+- **容器真客户端（运行已验·容器，第 10 轮，[日志](evidence/turret-p1/turret-test-run10-gun-log.txt)）**：`TURRET_TEST done: 61 pass, 0 fail`，GL 错误 0。新增 14 项，用**真 CBC 铸铁炮**（炮尾 + 药室 + 两节炮管，程序连接并装了火药包和实心弹）：
   - T 地面单独耳轴：CBC 装上；仰 30° 后炮膛方向 (0, 0.5, 0.866)；超限命令被夹到 60；`fireShot` 发出 1 发，出膛速度 (0, 1.00, 1.73) = 正好 30°；拆回 4 块。
   - P 炮塔上（倾斜的 VS 船）：激活时装炮、耳轴标 `carried`；炮塔转 37° 后炮膛方向与轴位置都对；仰 20° 后炮膛 = 偏航 37° + 仰 20°（差 0.0001）；客户端炮实体姿态 = 服务端；开火 1 发，出膛方向与炮膛世界方向差 0.7°；收起时炮放平、拆回原位 4 块、无残留炮实体；再激活炮再次装上。
   - 截图：`turret-0-ground-gun.png`、`turret-2b-gun-elevated.png`。
@@ -115,7 +116,7 @@
 ### 8.1 交付物（REVIEW §1）
 - 已推送 ✓；`git merge-base` = `6d0b11a6` 与卡头一致 ✓。
 - 卡第 5 段没写提交号（写"见第 6 段"，第 6 段也没有）→ 补 `464acaf4` 与返修提交号。
-- §6 引用的 `evidence/turret-p1/turret-test-run4.txt` **不在仓库**：被 `.gitignore:55 **/*.log` 吃掉（`git check-ignore` 命中）。仓内只有 4 张截图 + 61 s 录像（录像里没有判定文字）；`python tools/ai/workspace.py check` 也因这条断链报 FAIL（审查前已如此）。→ 改名 `.txt` 入库、改链接。本环境无 libs，没有复跑容器，38/38 只能以截图 / 录像作旁证。
+- §6 引用的 `evidence/turret-p1/turret-test-run4-log.txt` **不在仓库**：被 `.gitignore:55 **/*.log` 吃掉（`git check-ignore` 命中）。仓内只有 4 张截图 + 61 s 录像（录像里没有判定文字）；`python tools/ai/workspace.py check` 也因这条断链报 FAIL（审查前已如此）。→ 改名 `.txt` 入库、改链接。本环境无 libs，没有复跑容器，38/38 只能以截图 / 录像作旁证。
 
 ### 8.2 逐条验收（§4）
 | 项 | 结果 | 证据 / 说明 |
@@ -192,11 +193,11 @@
 ### 8.8 审查期间新到的 P1b（`a3c24ba4`，未审）
 - 本审查提交先推到 `review/turret-p1`（`feat/turret-loader` 已前进到 `a3c24ba4`，推送被拒）；随后无冲突变基到 `a3c24ba4` 之上，推进了 `feat/turret-loader`。`review/turret-p1` 只留作备份，不必再合。
 - `a3c24ba4`（留位功能方块，改 `rcws/*` 四个文件 + 新类）**不在本次审查范围**，要另行指定审查，并先与 rcws owner 登记。只核了与本结论相关的两点：`TurretHits` 只加了停服清表一行，B2 照旧成立；存取链路未动，B1 照旧成立，而且留位方块的"原位无碰撞"状态随座圈 NBT 进快照，放出后会更乱。
-- 它的证据日志 `evidence/turret-p1/turret-test-run6-live.txt` 同样被 `.gitignore` 吃掉、不在仓库（同 8.1）。
+- 它的证据日志 `evidence/turret-p1/turret-test-run6-live-log.txt` 同样被 `.gitignore` 吃掉、不在仓库（同 8.1）。
 - PL-023 第 8 段把"留位功能方块"写成"待用户定"，P1b 已先实现——属第 9.3 段 Q16，需用户确认后再合线。
 
 ## 9 返修（执行会话，11-18；针对第 8 段，代码基线 = 审查提交之上的 `306eb634`）
-证据：[第 13 轮容器日志](evidence/turret-p1/turret-test-run13-review-fixes.txt) `TURRET_TEST done: 72 pass, 0 fail`、GL 错误 0；离线 `test_turret_pure.sh --mutate` 39 过、变异 13 / 13（含审查的 R1–R8）。日志此前被 `.gitignore` 的 `*.log` 吃掉，全部改名 `.txt` 入库（第 4、6、10、13 轮）。整模组仍未 gradle 编译。
+证据：[第 13 轮容器日志](evidence/turret-p1/turret-test-run13-review-fixes-log.txt) `TURRET_TEST done: 72 pass, 0 fail`、GL 错误 0；离线 `test_turret_pure.sh --mutate` 39 过、变异 13 / 13（含审查的 R1–R8）。日志此前被 `.gitignore` 的 `*.log` 吃掉，全部改名 `.txt` 入库（第 4、6、10、13 轮）。整模组仍未 gradle 编译。
 
 | 项 | 做法 | 证据 |
 |---|---|---|
@@ -212,4 +213,10 @@
 返修中容器自己查出的一处测试错误：打掉中间一块后再激活，隔着缺口的那块不再和炮塔相连（留在世界里），第一次把榴弹打在了它上面——改成打仍属于炮塔的块，并加了"目标确属炮塔"的断言。
 
 **仍未覆盖 / 待复审**：P1b（留位功能方块，改了 `rcws/*`）与 P2（炮耳轴）都在审查之后才到，尚未审；真 `FullShipIO` 存取往返、崩服、复制座圈、5.8.3edited 的 `javap` 核对。
+
+### 9.1 整合会话 11-18 转达的用户拍板（PL-023 §9.3）与本卡的对应
+- Q7 容器被打掉物品掉出 = H1 已做。Q14 激活中遇入库 / 飞机库 / 自动排障先收起再存 = B1 已做。Q4、Q5、Q12、Q16 按卡上建议（Q5"收起只认扳手"尚未改，下一轮做）。
+- Q11 铁门 / 铁活板门不能空手开，照原版只吃红石：现状即如此，不做例外。
+- Q9 座圈被毁 → 殉爆：方案见 PL-023 §10，待用户确认细节后另开卡；在那之前仍是"座圈没了立即按搭建朝向落回"。
+- 车组 / AI 写者顺序：玩家坐炮手座接管**玩家自己放了 AI 核心的车**，离座 AI 收回；战役单位不能接管。`TurretLease` 的 手 > 车组 > AI 顺序不变，"战役单位不让车组接管"由车组层在调用前判（座圈不认识战役身份）。证据日志改名 `*-log.txt`（都是逐条判定的摘录，不是 `latest.log` 原文）。
 
