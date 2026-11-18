@@ -17,6 +17,7 @@ cp $LIMB/RadarAddonContraptionTypes.java.txt $P/bread/cannon/RadarAddonContrapti
 for n in CraneBaseBlockEntity CraneRigProbeLog; do cp $LIMB/$n.java.txt $P/crane/rig/$n.java; done
 cp $LIMB/VS2ReflectionHelper.java.txt $P/vs2/VS2ReflectionHelper.java
 cp $HERE/VsPhysics.java.txt $P/vs2/VsPhysics.java
+mkdir -p $P/destruction && cp $HERE/WeaponDestruction.java.txt $P/destruction/WeaponDestruction.java
 cp $LIMB/CraneRigRenderer.java.txt $P/client/CraneRigRenderer.java
 for n in TurretClientSetup TurretGameTest TestLiveBlock TestLiveBlockEntity TestOwnRound; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
 # CraneRigSpike: the real Params class and warnOnce, without its command / ticking (as the limb self-test)

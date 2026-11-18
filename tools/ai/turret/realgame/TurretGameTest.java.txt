@@ -1078,6 +1078,136 @@ public final class TurretGameTest {
 								&& com.yourname.radaraddon.turret.TurretHits.kindOf(rbasamoyai.createbigcannons.munitions.big_cannon.he_shell.HEShellProjectile.class) == 1
 								&& com.yourname.radaraddon.turret.TurretHits.kindOf(rbasamoyai.createbigcannons.munitions.autocannon.flak.FlakAutocannonProjectile.class) == 2,
 								"G kinds (review B2): CBC's HE shell is settled as a big round, its flak round as an autocannon round, a class with its own block-hit code is left alone");
+						cookoffScenes(level());
+					});
+					camera(new Vec3(C1.getX() + 9, Y + 7, C1.getZ() + 9), Vec3.atCenterOf(C1.above(2)));
+					step = 110;
+				}
+				case 110 -> {
+					if (!wait(t, 2.0)) return;
+					srv(() -> {
+						for (BlockPos r : new BlockPos[] {C1, C2, C3}) {
+							TurretRingBlockEntity be = (TurretRingBlockEntity) level().getBlockEntity(r);
+							check(be.active() && be.command(TurretLease.HAND, 30.0, 90.0), "C: ring " + r.toShortString() + " active, turning to 30");
+						}
+					});
+					step = 111;
+				}
+				case 111 -> {
+					if (!wait(t, 1.5)) return;
+					srv(() -> {
+						com.yourname.radaraddon.destruction.WeaponDestruction.BLASTS.clear();
+						memo.put("c1Part", ((TurretRingBlockEntity) level().getBlockEntity(C1)).part());
+						memo.put("c2Part", ((TurretRingBlockEntity) level().getBlockEntity(C2)).part());
+						memo.put("c3Part", ((TurretRingBlockEntity) level().getBlockEntity(C3)).part());
+						memo.put("c2Pos", ((CranePartEntity) memo.get("c2Part")).position());
+						// C1, C2: a fast solid shot into the ring block itself (eastward: the rings stand in a north-south line); C3: into the turret's ammunition chest
+						fire(level(), CBCEntityTypes.SHOT.get(), Vec3.atCenterOf(C1), new Vec3(1, 0, 0), 8.0, 4.0);
+						fire(level(), CBCEntityTypes.SHOT.get(), Vec3.atCenterOf(C2), new Vec3(1, 0, 0), 8.0, 4.0);
+						CranePartEntity p3 = (CranePartEntity) memo.get("c3Part");
+						fire(level(), CBCEntityTypes.SHOT.get(), p3.toGlobalVector(Vec3.atCenterOf(new BlockPos(1, 1, 0)), 1.0F), p3.applyRotation(new Vec3(0, 0, 1), 1.0F), 4.0, 4.0);
+					});
+					step = 112;
+				}
+				case 112 -> {
+					if (!wait(t, 1.0)) return;
+					shot("turret-9-blown-off");
+					srv(() -> {
+						List<double[]> blasts = new ArrayList<>(com.yourname.radaraddon.destruction.WeaponDestruction.BLASTS);
+						CranePartEntity p1 = (CranePartEntity) memo.get("c1Part"), p2 = (CranePartEntity) memo.get("c2Part"), p3 = (CranePartEntity) memo.get("c3Part");
+						int near1 = 0, near2 = 0, near3 = 0;
+						double pw1 = 0, pw3 = 0;
+						for (double[] bl : blasts) {
+							Vec3 at = new Vec3(bl[0], bl[1], bl[2]);
+							if (at.distanceTo(Vec3.atCenterOf(C1.above())) < 1.0) { near1++; pw1 = bl[3]; }
+							if (at.distanceTo(Vec3.atCenterOf(C2.above())) < 1.0) near2++;
+							if (at.distanceTo(Vec3.atCenterOf(C3.above())) < 1.0) { near3++; pw3 = bl[3]; }
+						}
+						// 6 solid shot + 6 powder charges = 12 units -> 3 + 0.5 * 11 = 8.5; 64 + 64 units -> the cap, 24
+						check(level().getBlockState(C1).isAir() && near1 == 1 && Math.abs(pw1 - 8.5) < 1.0e-6,
+								f("C1 cook-off: the ring shot away with 12 units of ammunition in the turret - one blast of the destruction service at the pivot, power %.2f (want 8.5)", pw1) + " [" + near1 + "]");
+						check(p1.isAlive() && p1.owner() == null && com.yourname.radaraddon.turret.TurretWrecks.marker(p1) != null
+								&& com.yourname.radaraddon.turret.TurretWrecks.marker(p1).getInt("Kind") == com.yourname.radaraddon.turret.TurretWrecks.BLOWN
+								&& p1.getY() > C1.getY() + 3.0, f("C1 blown off: the turret is a wreck in the air (y %.1f, ring at %d)", p1.getY(), C1.getY()));
+						check(com.yourname.radaraddon.turret.TurretAmmo.units(p1) == 0.0, "C1: the ammunition is used up by the blast");
+						check(level().getBlockState(C2).isAir() && near2 == 0 && p2.isAlive() && p2.owner() == null
+								&& com.yourname.radaraddon.turret.TurretWrecks.marker(p2) != null
+								&& com.yourname.radaraddon.turret.TurretWrecks.marker(p2).getInt("Kind") == com.yourname.radaraddon.turret.TurretWrecks.JAM
+								&& p2.position().distanceTo((Vec3) memo.get("c2Pos")) < 1.0e-6,
+								"C2 jam: the ring shot away with no ammunition - no blast, the turret stays where it stood, jammed");
+						check(level().getBlockState(C3).is(TurretRegistry.RING.get()) && !((TurretRingBlockEntity) level().getBlockEntity(C3)).active() && near3 == 1 && Math.abs(pw3 - 24.0) < 1.0e-6
+								&& com.yourname.radaraddon.turret.TurretWrecks.marker(p3) != null,
+								f("C3 store shot through: the turret's ammunition went off (power %.1f = the cap 24), the turret is blown off, the ring stands", pw3) + " [" + near3 + "]");
+					});
+					step = 113;
+				}
+				case 113 -> {
+					if (!wait(t, 7.0)) return;
+					shot("turret-9b-wreck-landed");
+					srv(() -> {
+						CranePartEntity p1 = (CranePartEntity) memo.get("c1Part"), p2 = (CranePartEntity) memo.get("c2Part"), p3 = (CranePartEntity) memo.get("c3Part");
+						double d1 = Math.hypot(p1.getX() - C1.getX(), p1.getZ() - C1.getZ());
+						check(p1.isAlive() && !com.yourname.radaraddon.turret.TurretWrecks.flying(p1) && d1 < 16.0 && p1.getY() < C1.getY() + 4.0,
+								f("C1 landed: the wreck came down %.1f blocks from its ring and stays (y %.1f)", d1, p1.getY()));
+						memo.put("c1Landed", p1.position());
+						// C2: a new ring at the old place takes the jammed turret over, as it is turned
+						level().setBlock(C2, TurretRegistry.RING.get().defaultBlockState(), 3);
+						((TurretRingBlockEntity) level().getBlockEntity(C2)).requestToggle(null);
+						// C1: a new ring; a ring elsewhere must not get this wreck
+						level().setBlock(C1, TurretRegistry.RING.get().defaultBlockState(), 3);
+						level().setBlock(C1.east(4), TurretRegistry.RING.get().defaultBlockState(), 3);
+						ServerPlayer sp = Minecraft.getInstance().getSingleplayerServer().getPlayerList().getPlayers().get(0);
+						sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(com.simibubi.create.AllItems.WRENCH.get()));
+						check(!((TurretRingBlockEntity) level().getBlockEntity(C1.east(4))).repairClick(sp), "C1: a ring at another place gets nothing from the wreck (never fitted to another vehicle)");
+						// C3: its own ring puts it back (through the same entry a held wrench drives; the real key is used on C1)
+						TurretRingBlockEntity r3 = (TurretRingBlockEntity) level().getBlockEntity(C3);
+						int clicks = 0;
+						while (com.yourname.radaraddon.turret.TurretWrecks.marker(p3) != null && clicks < 60) {
+							r3.repairClick(sp);
+							clicks++;
+						}
+						check(clicks == 40 && !p3.isAlive() && level().getBlockState(C3.above()).is(Blocks.OAK_PLANKS) && level().getBlockState(C3.above(2)).is(Blocks.OAK_PLANKS)
+								&& level().getBlockState(C3.above(2).east()).isAir(),
+								"C3 put back: after 40 wrench clicks the turret is blocks on its ring again, the shot-away chest's cell empty (" + clicks + " clicks)");
+					});
+					// the camera on C1's new ring for the real wrench
+					camera(Vec3.atCenterOf(C1).add(1.6, 1.4, -2.2), Vec3.atCenterOf(C1));
+					step = 114;
+				}
+				case 114 -> {
+					if (!wait(t, 2.0)) return;
+					srv(() -> {
+						TurretRingBlockEntity r2 = (TurretRingBlockEntity) level().getBlockEntity(C2);
+						check(r2.active() && Math.abs(r2.yaw() - 30.0) < 0.1 && r2.part() == memo.get("c2Part") && r2.command(TurretLease.HAND, 0.0, 90.0),
+								f("C2 taken over: the new ring holds the jammed turret, still at yaw %.1f, and turns it", r2.yaw()));
+					});
+					mc.options.keyUse.setDown(true);
+					memo.put("holdFrom", t);
+					step = 115;
+				}
+				case 115 -> {
+					// the use key held on the new ring with a wrench in hand: a click every 4 ticks, 40 to put the turret back
+					CranePartEntity p1 = (CranePartEntity) memo.get("c1Part");
+					double held = t - (Double) memo.get("holdFrom");
+					if (p1.isAlive() && held < 60.0) return;
+					mc.options.keyUse.setDown(false);
+					double heldFor = held;
+					srv(() -> {
+						boolean back = level().getBlockState(C1.above()).is(Blocks.OAK_PLANKS) && level().getBlockState(C1.above(2)).is(Blocks.OAK_PLANKS)
+								&& level().getBlockState(C1.above(2).east()).is(Blocks.CHEST);
+						TurretRingBlockEntity r1 = (TurretRingBlockEntity) level().getBlockEntity(C1);
+						check(!p1.isAlive() && back && !r1.active(), f("C1 put back: the real use key held with a wrench on the new ring put the turret back as blocks (held %.1f s)", heldFor));
+						r1.requestToggle(null);
+						((TurretRingBlockEntity) level().getBlockEntity(C2)).requestToggle(null);
+					});
+					step = 116;
+				}
+				case 116 -> {
+					if (!wait(t, 3.0)) return;
+					srv(() -> {
+						TurretRingBlockEntity r1 = (TurretRingBlockEntity) level().getBlockEntity(C1), r2 = (TurretRingBlockEntity) level().getBlockEntity(C2);
+						check(r1.active() && r1.part() != null && r1.part().getContraption().getBlocks().size() == 3, "C1: the put-back turret activates again (3 blocks)");
+						check(!r2.active() && level().getBlockState(C2.above(2)).is(Blocks.OAK_PLANKS), "C2: the taken-over turret stows as usual");
 						refusals(level());
 					});
 					step = 23;
@@ -1146,6 +1276,30 @@ public final class TurretGameTest {
 				.setItem(4, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 5));
 		level.addFreshEntity(new SuperGlueEntity(level, new AABB(G.getX() - 3, G.getY() + 1, G.getZ(), G.getX() + 4, G.getY() + 3, G.getZ() + 1)));
 		gRing().requestToggle(null);
+	}
+
+	private static final BlockPos C1 = new BlockPos(-40, Y, -20), C2 = new BlockPos(-40, Y, 0), C3 = new BlockPos(-40, Y, 20);
+
+	/** C: three ground turrets (pivot plank, a plank on it, a chest beside that): C1 12 units of ammunition, C2 none, C3 the cap. */
+	private static void cookoffScenes(ServerLevel level) {
+		int k = 0;
+		for (BlockPos r : new BlockPos[] {C1, C2, C3}) {
+			level.setBlock(r, TurretRegistry.RING.get().defaultBlockState(), 3);
+			level.setBlock(r.above(), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+			level.setBlock(r.above(2), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+			level.setBlock(r.above(2).east(), Blocks.CHEST.defaultBlockState(), 3);
+			net.minecraft.world.level.block.entity.ChestBlockEntity chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) level.getBlockEntity(r.above(2).east());
+			int n = k == 0 ? 6 : k == 1 ? 0 : 64;
+			if (n > 0) {
+				chest.setItem(0, new net.minecraft.world.item.ItemStack(rbasamoyai.createbigcannons.index.CBCBlocks.SOLID_SHOT.get(), n));
+				chest.setItem(1, new net.minecraft.world.item.ItemStack(rbasamoyai.createbigcannons.index.CBCBlocks.POWDER_CHARGE.get(), n));
+			} else {
+				chest.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 5));
+			}
+			level.addFreshEntity(new SuperGlueEntity(level, new AABB(r.getX(), r.getY() + 1, r.getZ(), r.getX() + 2, r.getY() + 3, r.getZ() + 1)));
+			((TurretRingBlockEntity) level.getBlockEntity(r)).requestToggle(null);
+			k++;
+		}
 	}
 
 	private static void refusals(ServerLevel level) {

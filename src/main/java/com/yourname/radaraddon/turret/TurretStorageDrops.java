@@ -83,6 +83,31 @@ public final class TurretStorageDrops {
 		return dropped;
 	}
 
+	/** The item handlers of the part's mounted storages by local cell (empty when Create's fields were not found). */
+	public static Map<BlockPos, IItemHandlerModifiable> storages(CranePartEntity part) {
+		Map<BlockPos, IItemHandlerModifiable> out = new java.util.LinkedHashMap<>();
+		Contraption c = part == null ? null : part.getContraption();
+		if (c == null) {
+			return out;
+		}
+		resolve();
+		try {
+			Object manager = storageManager == null ? null : storageManager.get(c);
+			Object map = manager == null || storageMap == null ? null : storageMap.get(manager);
+			if (map instanceof Map<?, ?> m) {
+				for (Map.Entry<?, ?> en : m.entrySet()) {
+					if (en.getKey() instanceof BlockPos p && en.getValue() instanceof com.simibubi.create.content.contraptions.MountedStorage ms
+							&& ms.getItemHandler() != null) {
+						out.put(p, ms.getItemHandler());
+					}
+				}
+			}
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			LOG.warn("[turret] reading the turret's mounted storages failed", e);
+		}
+		return out;
+	}
+
 	private static void resolve() {
 		if (resolved) {
 			return;

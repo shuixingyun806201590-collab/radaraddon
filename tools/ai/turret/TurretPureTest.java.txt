@@ -120,6 +120,19 @@ public final class TurretPureTest {
 		check(l.holder(47) == TurretLease.AI, "lease: only the holder can release");
 		l.release(TurretLease.AI);
 		check(l.holder(47) == TurretLease.FREE && !l.claim(0, 48) && !l.claim(9, 48), "lease: released; nonsense writers refused");
+		// ---- §10 cook-off power and putting the turret back
+		check(com.yourname.radaraddon.turret.TurretCookoff.power(0) == 0 && com.yourname.radaraddon.turret.TurretCookoff.power(-3) == 0
+				&& com.yourname.radaraddon.turret.TurretCookoff.power(Double.NaN) == 0, "cook-off: no ammunition, no blast");
+		check(com.yourname.radaraddon.turret.TurretCookoff.power(1) == 3.0 && com.yourname.radaraddon.turret.TurretCookoff.power(12) == 8.5
+				&& com.yourname.radaraddon.turret.TurretCookoff.power(0.1) == 3.0, "cook-off: 3 with the first unit, half a point for each further one");
+		check(com.yourname.radaraddon.turret.TurretCookoff.power(43) == 24.0 && com.yourname.radaraddon.turret.TurretCookoff.power(128) == 24.0
+				&& com.yourname.radaraddon.turret.TurretCookoff.power(42) == 23.5, "cook-off: capped at 24 (three CBC HE shells)");
+		int pr = 0;
+		for (int i = 0; i < 39; i++) pr = com.yourname.radaraddon.turret.TurretCookoff.reattachStep(pr, i * 4L, i * 4L + 4);
+		check(pr == 39 && com.yourname.radaraddon.turret.TurretCookoff.reattachStep(pr, 156, 160) == 40
+				&& com.yourname.radaraddon.turret.TurretCookoff.reattachStep(40, 160, 164) == 40, "reattach: 40 clicks, never past");
+		check(com.yourname.radaraddon.turret.TurretCookoff.reattachStep(20, 100, 700) == 21 && com.yourname.radaraddon.turret.TurretCookoff.reattachStep(20, 100, 701) == 1,
+				"reattach: progress kept for 600 ticks, then it starts over");
 		System.out.println("turret pure: " + pass + " pass, " + fail + " fail");
 		System.exit(fail == 0 ? 0 : 1);
 	}

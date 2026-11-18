@@ -79,6 +79,13 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	private int syncAge;
 	private boolean wasMoving;
 	/** Server: game time since which the active turret's part could not be found (-1: found); logged once past a while. */
+	/** §10: game time this ring was last struck by a round or an explosion (its removal right after = destroyed by fire). */
+	private long hitTick = Long.MIN_VALUE;
+	/** §10: an ammunition store of the turret was shot through - the ammunition goes off from the next tick. */
+	private boolean cookoffNextTick;
+	/** §10.1: clicks of a wrench held on the ring toward putting the blown-off turret back, and when the last one came. */
+	private int reattach;
+	private long reattachAt = Long.MIN_VALUE;
 	private long missingSince = -1L;
 	private boolean missingLogged, mixedLogged;
 
@@ -286,6 +293,9 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			}
 			return;
 		}
+		if (adoptJammed(sl, player)) {
+			return;
+		}
 		TurretAssembly o;
 		try {
 			o = TurretAssembler.assemble(sl, worldPosition);
@@ -360,6 +370,17 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	public void remove() {
 		super.remove();
 		if (level instanceof ServerLevel sl && active && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			if (sl.getGameTime() - hitTick <= 2L && hitTick != Long.MIN_VALUE) {
+				// §10 (user 11-18): the ring was shot away - with ammunition in the turret it goes off and the turret is
+				// blown off; without, the turret jams where it stands
+				try {
+					cookoff(sl, true);
+				} catch (RuntimeException e) {
+					LOG.error("[turret] cook-off at {} failed", worldPosition.toShortString(), e);
+				}
+				clearTable();
+				return;
+			}
 			try {
 				for (TurretTrunnionBlockEntity t : trunnions()) {
 					t.disassembleGun();
@@ -397,7 +418,12 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		if (info == null || info.state().isAir()) {
 			return false;
 		}
-		TurretStorageDrops.spill((ServerLevel) level, p, local, dropAt != null ? dropAt : dropPoint());
+		if (TurretAmmo.units(p, local) > 0.0) {
+			// §10 (user 11-18 "2 也要能殉爆"): an ammunition store shot through - nothing spills, the turret's ammunition goes off
+			cookoffNextTick = true;
+		} else {
+			TurretStorageDrops.spill((ServerLevel) level, p, local, dropAt != null ? dropAt : dropPoint());
+		}
 		p.setBlock(local.immutable(), new StructureBlockInfo(info.pos(), Blocks.AIR.defaultBlockState(), null));
 		c.invalidateColliders();
 		// P1b: a live block's stand-in was shot away - the real block goes with it
@@ -412,6 +438,124 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		partial.remove(local.asLong());
 		lost++;
 		setChanged();
+		return true;
+	}
+
+	// ---- §10 cook-off, §10.1 putting a blown-off turret back ------------------------------------------------------------------
+
+	/** The ring block was struck by a round or caught in an explosion (from the block; see {@link #remove()}). */
+	public void markHit() {
+		if (level != null) {
+			hitTick = level.getGameTime();
+		}
+	}
+
+	/**
+	 * The turret's ammunition is asked: none - with the ring gone the turret jams where it stands (a new ring takes it
+	 * over); some - it goes off (one blast of the destruction service at the pivot, power by {@link TurretCookoff}) and the
+	 * turret is blown off ({@link TurretWrecks}). Guns go back as blocks first; live blocks stay on the hull, their
+	 * stand-ins leave the part.
+	 */
+	private void cookoff(ServerLevel sl, boolean ringGone) {
+		CranePartEntity p = part();
+		if (p == null) {
+			return;
+		}
+		double units = TurretAmmo.units(p);
+		double power = TurretCookoff.power(units);
+		if (power <= 0.0 && !ringGone) {
+			return;
+		}
+		for (TurretTrunnionBlockEntity t : trunnions()) {
+			t.disassembleGun();
+		}
+		BlockPos pivot = TurretAssembler.pivot(worldPosition);
+		for (BlockPos real : live) {
+			BlockPos local = real.subtract(pivot);
+			StructureBlockInfo info = p.getContraption().getBlocks().get(local);
+			if (info != null && !info.state().isAir()) {
+				p.setBlock(local, new StructureBlockInfo(info.pos(), Blocks.AIR.defaultBlockState(), null));
+			}
+			BlockState st = sl.isLoaded(real) ? sl.getBlockState(real) : null;
+			if (st != null && st.hasProperty(TurretRegistry.CARRIED) && st.getValue(TurretRegistry.CARRIED)) {
+				sl.setBlock(real, st.setValue(TurretRegistry.CARRIED, false), 2 | 16);
+			}
+		}
+		p.getContraption().invalidateColliders();
+		double yaw = yaw();
+		if (power <= 0.0) {
+			TurretWrecks.jam(sl, worldPosition, p, yaw, glue);
+			return;
+		}
+		Vec3 centre = dropPoint();
+		TurretAmmo.consume(p);
+		TurretWrecks.blowOff(sl, worldPosition, p, yaw, glue, sl.getGameTime() ^ worldPosition.asLong());
+		LOG.info("[turret] ring {}: {} units of ammunition went off, power {} at {}", worldPosition.toShortString(), units, power, centre);
+		TurretBlast.at(sl, centre, power);
+	}
+
+	/**
+	 * §10.1: a wrench held on this (stowed) ring while its blown-off turret lies within reach - one call per click (a held
+	 * use repeats every 4 ticks). False: nothing of this ring's to put back (the click is an ordinary one).
+	 */
+	public boolean repairClick(ServerPlayer player) {
+		if (active || !(level instanceof ServerLevel sl)) {
+			return false;
+		}
+		CranePartEntity wreck = TurretWrecks.find(sl, worldPosition, TurretWrecks.BLOWN);
+		if (wreck == null) {
+			return false;
+		}
+		if (TurretWrecks.flying(wreck)) {
+			player.displayClientMessage(TurretAssembler.msg("wreck_flying"), true);
+			return true;
+		}
+		reattach = TurretCookoff.reattachStep(reattach, reattachAt, sl.getGameTime());
+		reattachAt = sl.getGameTime();
+		if (reattach < TurretCookoff.REATTACH_CLICKS) {
+			player.displayClientMessage(TurretAssembler.msg("reattaching", reattach * 100 / TurretCookoff.REATTACH_CLICKS), true);
+			return true;
+		}
+		reattach = 0;
+		List<AABB> wreckGlue = TurretWrecks.glue(wreck);
+		TurretWrecks.clear(wreck);
+		TurretAssembly o;
+		try {
+			// back on the ring as built, as blocks (a stow); the player activates it as usual afterwards
+			o = TurretAssembler.disassemble(sl, worldPosition, wreck, wreckGlue, List.of(), true);
+		} catch (RuntimeException e) {
+			LOG.error("[turret] putting the blown-off turret back at {} failed", worldPosition.toShortString(), e);
+			o = TurretAssembly.failed(TurretAssembler.msg("internal_error"));
+		}
+		player.displayClientMessage(o.ok() ? TurretAssembler.msg("reattached", o.blocks()) : o.message(), true);
+		return true;
+	}
+
+	/** §10: a turret that jammed when its ring was shot away (no ammunition) is taken over by this new ring, turned as it is. */
+	private boolean adoptJammed(ServerLevel sl, @Nullable ServerPlayer player) {
+		CranePartEntity wreck = TurretWrecks.find(sl, worldPosition, TurretWrecks.JAM);
+		if (wreck == null) {
+			return false;
+		}
+		double yaw = TurretWrecks.yaw(wreck);
+		glue = List.copyOf(TurretWrecks.glue(wreck));
+		TurretWrecks.clear(wreck);
+		wreck.setOwner(worldPosition);
+		active = true;
+		partId = wreck.getUUID();
+		live = List.of();
+		servo = freshServo();
+		servo.load(0, yaw, yaw, Double.NaN, Double.NaN, Double.NaN);
+		follow = null;
+		bound = new WeakReference<>(wreck);
+		stowing = false;
+		lost = 0;
+		partial.clear();
+		if (player != null) {
+			player.displayClientMessage(TurretAssembler.msg("unjammed"), true);
+		}
+		LOG.info("[turret] ring {} took over its jammed turret (part {}) at yaw {}", worldPosition.toShortString(), partId, yaw);
+		commanded();
 		return true;
 	}
 
@@ -571,6 +715,19 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			toggleNextTick = false;
 			toggle(toggleBy == null ? null : sl.getServer().getPlayerList().getPlayer(toggleBy));
 			toggleBy = null;
+		}
+		if (cookoffNextTick && level instanceof ServerLevel sl) {
+			cookoffNextTick = false;
+			if (active) {
+				try {
+					cookoff(sl, false);
+				} catch (RuntimeException e) {
+					LOG.error("[turret] cook-off at {} failed", worldPosition.toShortString(), e);
+				}
+				clearTable();
+				commanded();
+				return;
+			}
 		}
 		CraneRigServo s = servo;
 		if (!active || s == null) {

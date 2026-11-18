@@ -52,10 +52,35 @@ public class TurretRingBlock extends Block implements IBE<TurretRingBlockEntity>
 			return InteractionResult.SUCCESS;
 		}
 		if (player instanceof ServerPlayer sp) {
-			// done in the block entity's own tick (as Create's bearing: assembleNextTick)
-			withBlockEntityDo(level, pos, be -> be.requestToggle(sp));
+			withBlockEntityDo(level, pos, be -> {
+				// §10.1: a wrench held on the ring puts its blown-off turret back (one step per click); otherwise the click
+				// activates / stows in the block entity's own tick (as Create's bearing: assembleNextTick)
+				if (!(wrench && be.repairClick(sp))) {
+					be.requestToggle(sp);
+				}
+			});
 		}
 		return InteractionResult.SUCCESS;
+	}
+
+	// §10: a round or an explosion on the ring is remembered - a ring removed right after was destroyed by fire (a ring
+	// broken by a player, moved by Create or copied into a ship by VS was not: no positive sign, so no cook-off)
+
+	@Override
+	@SuppressWarnings("deprecation")
+	public void onProjectileHit(Level level, BlockState state, BlockHitResult hit, net.minecraft.world.entity.projectile.Projectile projectile) {
+		if (!level.isClientSide()) {
+			withBlockEntityDo(level, hit.getBlockPos(), TurretRingBlockEntity::markHit);
+		}
+		super.onProjectileHit(level, state, hit, projectile);
+	}
+
+	@Override
+	public void onBlockExploded(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.Explosion explosion) {
+		if (!level.isClientSide()) {
+			withBlockEntityDo(level, pos, TurretRingBlockEntity::markHit);
+		}
+		super.onBlockExploded(state, level, pos, explosion);
 	}
 
 	@Override

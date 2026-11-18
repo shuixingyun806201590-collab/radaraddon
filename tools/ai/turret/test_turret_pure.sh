@@ -8,14 +8,14 @@ export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
 run() { # $1 = dir with the three sources
   local out; out=$(mktemp -d)
   cp "$HERE/TurretPureTest.java.txt" "$out/TurretPureTest.java"
-  javac -nowarn -d "$out" "$1/TurretRay.java" "$1/TurretPen.java" "$1/TurretPenResult.java" "$1/TurretLease.java" "$out/TurretPureTest.java" 2>&1 | grep -v 'Picked up' || true
+  javac -nowarn -d "$out" "$1/TurretRay.java" "$1/TurretPen.java" "$1/TurretPenResult.java" "$1/TurretLease.java" "$1/TurretCookoff.java" "$out/TurretPureTest.java" 2>&1 | grep -v 'Picked up' || true
   java -cp "$out" TurretPureTest
 }
 run "$SRC"
 if [ "$1" = "--mutate" ]; then
   n=0
   mutate() { # $1 file, $2 from, $3 to, $4 name
-    local d; d=$(mktemp -d); cp "$SRC"/Turret{Ray,Pen,PenResult,Lease}.java "$d/"
+    local d; d=$(mktemp -d); cp "$SRC"/Turret{Ray,Pen,PenResult,Lease,Cookoff}.java "$d/"
     python3 - "$d/$1" "$2" "$3" <<'PY'
 import sys
 p, a, b = sys.argv[1:4]
@@ -39,5 +39,8 @@ PY
   mutate TurretPen.java 'double bounceChance = deflection < 0.01 || incidence > deflection ? 0.0 : Math.max(baseBounce, 1.0 - incidence / deflection);' 'double bounceChance = deflection < 0.01 || incidence > deflection ? 0.0 : Math.max(baseBounce, 1.0 - incidence / deflection) * Math.max(1.0 - (hardness - penetration), 0.0);' 'R7 auto: big-cannon bounce bonus applied'
   mutate TurretPen.java 'return (int) Math.floor(total / toughness) >= PARTIAL_PARTS;' 'return (int) Math.floor(total / toughness) >= PARTIAL_PARTS - 1;' 'R8 partial: destroyed one toughness early'
   mutate TurretPen.java 'return total > 0;   // CBC' 'return false;   // CBC' 'toughness 0 never breaks'
-  echo "mutants caught: $n of 13"
+  mutate TurretCookoff.java 'if (!(units > 0.0)) {' 'if (units < 0.0) {' 'cook-off: a blast with no ammunition'
+  mutate TurretCookoff.java 'return Math.min(CAP, BASE + PER_UNIT * Math.max(0.0, units - 1.0));' 'return BASE + PER_UNIT * Math.max(0.0, units - 1.0);' 'cook-off: no cap'
+  mutate TurretCookoff.java 'now - lastClick > REATTACH_KEEP' 'now - lastClick > REATTACH_KEEP * 100' 'reattach: progress never lapses'
+  echo "mutants caught: $n of 16"
 fi

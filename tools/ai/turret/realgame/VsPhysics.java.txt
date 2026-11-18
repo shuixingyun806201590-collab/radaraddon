@@ -27,6 +27,12 @@ public final class VsPhysics {
 		return ship instanceof Ship s ? s.getId() : 0L;
 	}
 
+	/** The ship's rotation (ship → world), as the real one. */
+	@Nullable
+	public static org.joml.Quaterniond rotation(Object ship) {
+		return ship instanceof Ship s ? new org.joml.Quaterniond(s.getTransform().getShipToWorldRotation()) : null;
+	}
+
 	@Nullable
 	public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render) {
 		if (!(ship instanceof Ship s) || local == null) {

@@ -2864,5 +2864,9 @@
   "message.radaraddon.turret_trunnion.axis": "The cannon does not run along the trunnion's facing (%s): turn the trunnion or the cannon",
   "message.radaraddon.turret_trunnion.in_turret": "This trunnion is in an active turret: its cannon comes and goes with the turret",
   "message.radaraddon.turret_trunnion.internal_error": "Assembling the cannon failed; see the server log",
-  "message.radaraddon.turret_ring.no_gun": "No trunnion with an assembled cannon on this turret"
+  "message.radaraddon.turret_ring.no_gun": "No trunnion with an assembled cannon on this turret",
+  "message.radaraddon.turret_ring.reattaching": "Putting the turret back on the ring: %s%% (hold the wrench)",
+  "message.radaraddon.turret_ring.reattached": "Turret put back: %s blocks on the ring again; right-click to activate",
+  "message.radaraddon.turret_ring.wreck_flying": "The turret has not come down yet",
+  "message.radaraddon.turret_ring.unjammed": "The jammed turret is taken over by the new ring"
 }

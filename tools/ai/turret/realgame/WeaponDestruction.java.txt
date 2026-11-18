@@ -1,0 +1,22 @@
+package com.yourname.radaraddon.destruction;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.LevelAccessor;
+
+/**
+ * PL-023 self-test stand-in for the destruction service (the real one needs most of the mod): records the blasts the
+ * turret asks for - {x, y, z, power} - and breaks nothing.
+ */
+public final class WeaponDestruction {
+	public static final List<double[]> BLASTS = Collections.synchronizedList(new ArrayList<>());
+
+	private WeaponDestruction() {}
+
+	public static boolean withEntityDamage(LevelAccessor world, Entity source, double x, double y, double z, double power) {
+		BLASTS.add(new double[] {x, y, z, power});
+		return true;
+	}
+}

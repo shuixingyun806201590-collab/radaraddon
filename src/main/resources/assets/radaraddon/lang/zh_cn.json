@@ -2926,5 +2926,9 @@
   "message.radaraddon.turret_trunnion.axis": "炮身方向和耳轴朝向（%s）不在一条线上：转一下耳轴或炮身",
   "message.radaraddon.turret_trunnion.in_turret": "这个耳轴在激活的炮塔里：火炮随炮塔一起激活和收起",
   "message.radaraddon.turret_trunnion.internal_error": "火炮组装出错，详情见服务端日志",
-  "message.radaraddon.turret_ring.no_gun": "这座炮塔上没有装好火炮的耳轴"
+  "message.radaraddon.turret_ring.no_gun": "这座炮塔上没有装好火炮的耳轴",
+  "message.radaraddon.turret_ring.reattaching": "正在把炮塔接回座圈：%s%%（按住扳手右键）",
+  "message.radaraddon.turret_ring.reattached": "炮塔已接回：%s 个方块落回座圈上，右键激活",
+  "message.radaraddon.turret_ring.wreck_flying": "炮塔还没落地",
+  "message.radaraddon.turret_ring.unjammed": "卡死的炮塔已由新座圈接管"
 }
