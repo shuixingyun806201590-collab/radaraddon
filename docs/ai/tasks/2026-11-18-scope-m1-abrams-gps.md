@@ -274,6 +274,39 @@
 - [ ] 参考截图未进 `src/main/resources`（`git diff --stat` 为证）
 
 ## 6 实际修改与结果（执行者填）
+### 6.1 M1a（`feat/scope-m1@b4b9adb1`，基线 `integrate-20261014@41ef3cb69`，即 P3S 合并）
+- **服务端**：
+  - `crew/CrewLaser`：纯函数。负责回波聚类、门限判定（`LASE_MIN` 20 / `maxRange` / `LASE_MAX` 2000）、光斑 5 条射线、最大射程积分、`store` / `layVelocity` / `routeZero`。`BATTLESIGHT = 200`。
+  - `crew/CrewLeadTracker`：纯函数。1 s 窗口，最小二乘求角速度，再加回本车速度的横向分量。
+  - `CrewLaseResult` / `CrewLaseResultPacket`：id 5。
+  - `CrewGun.layM1 / lase / sendLase / crewHolds`；测距键、清提前量键的按压由服务端锁存（`LASE_PRESS` / `DUMP_PRESS`）。
+  - `CrewGunBackend` 新增默认方法 `aim(..., velMps)` / `heldMount` / `maxRange`。`GroundGunBackend` 覆盖它们：保留 `mayWrite` 守卫和 `gunnery.tick()`。`maxRange` 按 spec 积分，结果 505。
+  - `CrewScopeRead` 认现代炮镜方块，读取缓存键为船 + 炮座。
+  - `CrewGunOptics` 新增 `kind` / `camSide` / `camFwd`，P3S 的构造器保留。
+  - `CrewAmmoRules.chambered`：膛内弹种。
+- **单独使用**：
+  - `cannon/ScopeAloneRules`（纯函数）+ `ScopeAloneGuard`：开火 / 转炮 / 归零 / `OP_LASE` 四种包都经过守卫。
+  - 进镜锚点：点方块进镜时锚点是方块，否则是炮座。
+  - 车组持有这门炮时，`enterAt` 拒绝单独进镜。
+  - `laseM1` 改用 `CrewLaser`，只有 OK 才走旧的 `layFromHit` 写炮。
+  - `CannonScopeOccupancy.releasePlayer` 时 `ScopeAloneGuard.forget`；停服时 `clear`。
+- **客户端**：
+  - `CrewGunKeys` 新增 E / T / 首末回波三个键。
+  - `ScopeM1Keys` 按“按下沿”判按键（审卡 M4：这一点我没去核 Forge 源码，直接按最坏情况用 `isDown` 取按下沿）。
+  - `crew/client/ScopeKeyRules`（纯函数）+ `client/ScopeKeySwallow`。后者放在 `client/` 包，因为 `crew/` 不许引用单独使用的炮镜控制器（P3S 的分层规则）。
+  - `CrewGunView`：M1 下 3× / 10×、目镜点用 `cannon/ModernScopeEye`（已加入 `test_crew_rules` 的允许名单）、`onLase`、X + 滚轮以测距距离为基数。
+  - `CannonScopeClientController` 的现代分支：裸 N / R 改成 E / T / LCtrl+T 键位映射，微光档去掉。没有热像的 I 型由客户端按方块或物品的注册名判断，主通道不加字段。
+- **与卡的偏差**：
+  - 炮管指向不进状态包，客户端按自己的炮实体算（`CrewGunView.barrelWorld`，P3S 已有）。少一个协议字段，画面也更平滑。
+  - 卡里写的 `cannon/ScopeKind` 并入 `crew/CrewScopePick.kindOfId`（纯函数，便于离线测）。
+  - 审卡 R2 的前提有误：`CrewLoadStep.lastShotKind` 是在装填时写入的，不是打出时；它的问题只是空膛时不清空。所以改成“已装填才显示”。
+- **验证**：
+  - 离线 `tools/ai/test_scope_m1.py`：67/67 通过，变异 19/19 杀死。其中“去掉提前量”“INVALID 覆盖已存距离”“手动模式也带提前量”“不加回本车速度”四个变异都会被杀。
+  - `test_crew_rules.py`：308/308，分层检查 none。
+  - **编译**：TK-017 测试台（真 Forge 47.2.0 + VS + Create + CBC 5.8.2），用 P3S 的源码清单加本分支新文件，0 error。`ModernCannonScopeBlockEntity` 和 `CampaignIntel` 用了替身（真类依赖太多），本段调用的方法在真类上都存在。
+  - **运行（容器）**：P3S 回归 `-Dcrew.p3s=gun` 带真 X 键 42/0 PASS；P3 回归 `-Dcrew.p3=gun` 21/0 PASS；crew 协议 4 握手正常。
+  - **M1 专属的 §4.2 场景还没跑**：测距、提前量命中、守卫拦截、吞键都要在台上放现代炮镜方块并写 M1 驱动，与 M1b / M1c 一起做。所以现在是**运行待验**。
+  - 整模组 `compileJava` 待合线后由 Grok 做。
 - 已知限制（CREW 11-18 §3.7.1 第 2d 条；TURRET 11-18 回复后更新）：新炮塔的端口 `turret/TurretGroundPort` 实现 `GroundTurretPort`（含 `pointVelocity`），提前量链不受端口阻挡——P3T B 段的 `TurretGunBackend` 只要也覆盖 `aim(..., velMps, tick)` 走 `GroundGunnery.aimAt(pos, velMps)` 就有提前量（由 CREW 在 B 段决定）；走默认实现则只有超高。`TurretGroundPort` 只对大口径炮返回，机炮返回 null（机炮炮塔无 M1 火控）。
 - 已知限制（审卡 L3）：车组入口只认**本船上**的现代炮镜方块；放在地面、绑定船上炮的方块，车组入口找不到（单独使用仍可）。
 - 已知限制（审卡 H3）：超高不随弹种变（P3 后端两弹共用弹道参数）。
