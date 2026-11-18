@@ -50,6 +50,9 @@ public final class TurretBallastGameTest {
 	private static long due;
 	private static Vec3 eye, look;
 	private static final Map<String, Object> memo = new HashMap<>();
+	private static final boolean VIDEO = System.getenv("TURRET_VIDEO") != null;
+	static volatile String label;
+	private static int labelTick;
 
 	private TurretBallastGameTest() {}
 
@@ -179,6 +182,11 @@ public final class TurretBallastGameTest {
 			if (t < 0) return;
 			server.execute(() -> place(server));
 			if (finished) return;
+			// TURRET_VIDEO: what the scene is showing, kept on the action bar
+			String lb = label;
+			if (VIDEO && lb != null && ++labelTick % 20 == 0) {
+				run(server, "title @a actionbar {\"text\":\"" + lb + "\",\"color\":\"yellow\"}");
+			}
 			if ("probe".equals(MODE)) probe(t); else TurretBallastScenes.tick(t);
 		} catch (Throwable ex) {
 			say("FAIL exception " + ex);
