@@ -1,0 +1,437 @@
+t=20 ms=1794995342363 sea surface y -21, cabin floor y 49
+t=300 ms=1794995356696 cabin is VS ship 6, static true
+t=340 ms=1794995357870 sill: world (0,49,4) -> yard BlockPos{x=-28669952, y=49, z=12290052} = Block{minecraft:spruce_planks}
+t=340 ms=1794995357874 cable under the roof by the door: yard BlockPos{x=-28669952, y=52, z=12290051} = com.yourname.radaraddon.parachute.StaticLineCableBlockEntity@482f400b
+t=360 ms=1794995358884 A hookAtDoor -> true; sill world (0.50,50.00,4.50), put out at (0.50,50.00,5.50) | pos=(0.50,50.00,5.50) sill_y=50.00 below_sill=0.00 vy=0.000 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=360 ms=1794995358885 A pos=(0.50,50.00,5.50) sill_y=50.00 below_sill=0.00 vy=0.000 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=360 ms=1794995358885 LINE trails=0 reeling=false (since -) | A vehicle=none
+t=361 ms=1794995358971 A pos=(0.50,50.00,5.50) sill_y=50.00 below_sill=0.00 vy=-0.078 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=361 ms=1794995358972 LINE trails=0 reeling=false (since -) | A vehicle=none
+t=362 ms=1794995359008 A pos=(0.50,49.92,5.50) sill_y=50.00 below_sill=0.08 vy=-0.155 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=362 ms=1794995359009 LINE trails=0 reeling=false (since -) | A vehicle=none
+t=363 ms=1794995359039 A pos=(0.50,49.77,5.50) sill_y=50.00 below_sill=0.23 vy=-0.231 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=363 ms=1794995359051 LINE trails=0 reeling=false (since -) | A vehicle=none
+t=364 ms=1794995359082 A pos=(0.50,49.54,5.50) sill_y=50.00 below_sill=0.46 vy=-0.304 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=364 ms=1794995359082 LINE trails=0 reeling=false (since -) | A vehicle=none
+t=365 ms=1794995359096 A pos=(0.50,49.23,5.50) sill_y=50.00 below_sill=0.77 vy=-0.377 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=365 ms=1794995359096 LINE trails=0 reeling=false (since -) | A vehicle=none
+t=366 ms=1794995359149 A pos=(0.50,48.85,5.50) sill_y=50.00 below_sill=1.15 vy=-0.447 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=366 ms=1794995359150 LINE trails=0 reeling=false (since -) | A vehicle=none
+t=367 ms=1794995359197 A pos=(0.50,48.41,5.50) sill_y=50.00 below_sill=1.59 vy=-0.517 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=367 ms=1794995359198 LINE trails=0 reeling=false (since -) | A vehicle=none
+t=368 ms=1794995359242 A pos=(0.50,47.89,5.50) sill_y=50.00 below_sill=2.11 vy=-0.585 ground=false hooked=true armed=false vehicle=none hp=20.0
+t=368 ms=1794995359242 LINE trails=0 reeling=false (since -) | A vehicle=none
+t=369 ms=1794995359297 A pos=(0.50,47.31,5.50) sill_y=50.00 below_sill=2.69 vy=-0.652 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=369 ms=1794995359297 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=370 ms=1794995359345 A pos=(0.50,46.65,5.50) sill_y=50.00 below_sill=3.35 vy=-0.717 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=370 ms=1794995359345 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=371 ms=1794995359391 A pos=(0.50,45.94,5.50) sill_y=50.00 below_sill=4.06 vy=-0.781 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=371 ms=1794995359391 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=372 ms=1794995359448 A pos=(0.50,45.16,5.50) sill_y=50.00 below_sill=4.84 vy=-0.844 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=372 ms=1794995359449 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=373 ms=1794995359496 A pos=(0.50,44.31,5.50) sill_y=50.00 below_sill=5.69 vy=-0.905 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=373 ms=1794995359496 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=374 ms=1794995359541 A pos=(0.50,43.41,5.50) sill_y=50.00 below_sill=6.59 vy=-0.966 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=374 ms=1794995359541 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=375 ms=1794995359607 A pos=(0.50,42.44,5.50) sill_y=50.00 below_sill=7.56 vy=-1.025 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=375 ms=1794995359608 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=376 ms=1794995359693 A pos=(0.50,41.42,5.50) sill_y=50.00 below_sill=8.58 vy=-1.083 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=376 ms=1794995359693 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=377 ms=1794995359714 A pos=(0.50,40.33,5.50) sill_y=50.00 below_sill=9.67 vy=-1.139 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=377 ms=1794995359714 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=378 ms=1794995359746 A pos=(0.50,39.19,5.50) sill_y=50.00 below_sill=10.81 vy=-1.195 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=378 ms=1794995359746 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=379 ms=1794995359796 A pos=(0.50,38.00,5.50) sill_y=50.00 below_sill=12.00 vy=-1.250 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=379 ms=1794995359796 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=380 ms=1794995359884 A pos=(0.50,36.75,5.50) sill_y=50.00 below_sill=13.25 vy=-1.303 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=380 ms=1794995359884 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=381 ms=1794995359908 A pos=(0.50,35.45,5.50) sill_y=50.00 below_sill=14.55 vy=-1.355 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=381 ms=1794995359909 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=382 ms=1794995359942 A pos=(0.50,34.09,5.50) sill_y=50.00 below_sill=15.91 vy=-1.407 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=382 ms=1794995359942 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=383 ms=1794995359999 A pos=(0.50,32.68,5.50) sill_y=50.00 below_sill=17.32 vy=-1.457 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=383 ms=1794995359999 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=384 ms=1794995360060 A pos=(0.50,31.23,5.50) sill_y=50.00 below_sill=18.77 vy=-1.506 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=384 ms=1794995360060 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=385 ms=1794995360101 A pos=(0.50,29.72,5.50) sill_y=50.00 below_sill=20.28 vy=-1.554 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=385 ms=1794995360101 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=386 ms=1794995360156 A pos=(0.50,28.17,5.50) sill_y=50.00 below_sill=21.83 vy=-1.602 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=386 ms=1794995360157 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=387 ms=1794995360202 A pos=(0.50,26.56,5.50) sill_y=50.00 below_sill=23.44 vy=-1.648 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=387 ms=1794995360202 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=388 ms=1794995360248 A pos=(0.50,24.92,5.50) sill_y=50.00 below_sill=25.08 vy=-1.694 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=388 ms=1794995360248 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=389 ms=1794995360323 A pos=(0.50,23.22,5.50) sill_y=50.00 below_sill=26.78 vy=-1.738 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=389 ms=1794995360323 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=390 ms=1794995360354 A pos=(0.50,21.49,5.50) sill_y=50.00 below_sill=28.51 vy=-1.782 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=390 ms=1794995360354 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=391 ms=1794995360404 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=392 ms=1794995360445 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=393 ms=1794995360512 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=394 ms=1794995360639 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=395 ms=1794995360763 A pos=(0.50,12.16,5.50) sill_y=50.00 below_sill=37.84 vy=-1.987 ground=false hooked=false armed=true vehicle=none hp=20.0
+t=395 ms=1794995360763 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=396 ms=1794995360768 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=397 ms=1794995360774 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=398 ms=1794995360849 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=399 ms=1794995360852 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=400 ms=1794995360855 A pos=(0.50,2.15,5.51) sill_y=50.00 below_sill=47.85 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=400 ms=1794995360855 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=401 ms=1794995360914 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=402 ms=1794995360943 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=403 ms=1794995361011 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=404 ms=1794995361047 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=405 ms=1794995361090 A pos=(0.50,-3.98,5.67) sill_y=50.00 below_sill=53.98 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=405 ms=1794995361091 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=406 ms=1794995361154 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=407 ms=1794995361191 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=408 ms=1794995361242 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=409 ms=1794995361401 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=410 ms=1794995361405 A pos=(0.50,-6.83,5.93) sill_y=50.00 below_sill=56.83 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=410 ms=1794995361405 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=411 ms=1794995361408 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=412 ms=1794995361450 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=413 ms=1794995361490 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=414 ms=1794995361549 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=415 ms=1794995361601 A pos=(0.50,-8.80,6.21) sill_y=50.00 below_sill=58.80 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=415 ms=1794995361601 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=416 ms=1794995361657 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=417 ms=1794995361695 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=418 ms=1794995361750 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=419 ms=1794995361792 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=420 ms=1794995361847 A pos=(0.50,-10.39,6.51) sill_y=50.00 below_sill=60.39 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=420 ms=1794995361847 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=421 ms=1794995361899 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=422 ms=1794995362017 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=423 ms=1794995362033 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=424 ms=1794995362041 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=425 ms=1794995362093 A pos=(0.50,-11.78,6.80) sill_y=50.00 below_sill=61.78 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=425 ms=1794995362093 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=426 ms=1794995362146 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=427 ms=1794995362190 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=428 ms=1794995362248 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=429 ms=1794995362298 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=430 ms=1794995362347 A pos=(0.50,-13.09,7.10) sill_y=50.00 below_sill=63.09 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=430 ms=1794995362347 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=431 ms=1794995362394 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=432 ms=1794995362451 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=433 ms=1794995362491 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=434 ms=1794995362548 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=435 ms=1794995362596 A pos=(0.50,-14.37,7.40) sill_y=50.00 below_sill=64.37 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=435 ms=1794995362597 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=436 ms=1794995362640 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=437 ms=1794995362696 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=438 ms=1794995362742 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=439 ms=1794995362792 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=440 ms=1794995362841 A pos=(0.50,-15.63,7.70) sill_y=50.00 below_sill=65.63 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=440 ms=1794995362841 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=441 ms=1794995362891 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=442 ms=1794995362947 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=443 ms=1794995362994 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=444 ms=1794995363042 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=445 ms=1794995363090 A pos=(0.50,-16.88,8.00) sill_y=50.00 below_sill=66.88 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=445 ms=1794995363090 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=446 ms=1794995363143 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=447 ms=1794995363195 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=448 ms=1794995363243 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=449 ms=1794995363290 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=450 ms=1794995363340 A pos=(0.50,-18.14,8.30) sill_y=50.00 below_sill=68.14 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=450 ms=1794995363340 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=451 ms=1794995363390 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=452 ms=1794995363449 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=453 ms=1794995363490 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=454 ms=1794995363545 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=455 ms=1794995363643 A pos=(0.50,-19.39,8.60) sill_y=50.00 below_sill=69.39 vy=-0.078 ground=false hooked=false armed=false vehicle=chute(state=0) hp=20.0
+t=455 ms=1794995363643 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=456 ms=1794995363650 LINE trails=1 reeling=false (since -) | A vehicle=chute
+t=456 ms=1794995363690 EVENT outcome=LANDED damage=0.00 at=(0.5,-19.89,8.7) jumper=92197187-16c1-4ff1-872e-3931f35d2e30 alive=true
+t=457 ms=1794995363691 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=458 ms=1794995363751 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=459 ms=1794995363812 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=460 ms=1794995363856 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=460 ms=1794995363856 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=461 ms=1794995363925 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=462 ms=1794995363945 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=463 ms=1794995363996 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=464 ms=1794995364041 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=465 ms=1794995364092 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=465 ms=1794995364092 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=466 ms=1794995364142 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=467 ms=1794995364200 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=468 ms=1794995364261 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=469 ms=1794995364290 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=470 ms=1794995364342 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=470 ms=1794995364342 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=471 ms=1794995364398 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=472 ms=1794995364446 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=473 ms=1794995364504 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=474 ms=1794995364545 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=475 ms=1794995364590 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=475 ms=1794995364590 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=476 ms=1794995364650 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=477 ms=1794995364690 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=478 ms=1794995364742 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=479 ms=1794995364799 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=480 ms=1794995364846 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=480 ms=1794995364847 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=481 ms=1794995364894 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=482 ms=1794995364943 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=483 ms=1794995365110 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=484 ms=1794995365154 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=485 ms=1794995365170 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=485 ms=1794995365170 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=486 ms=1794995365177 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=487 ms=1794995365190 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=488 ms=1794995365243 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=489 ms=1794995365290 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=490 ms=1794995365408 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=490 ms=1794995365408 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=491 ms=1794995365426 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=492 ms=1794995365452 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=493 ms=1794995365499 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=494 ms=1794995365547 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=495 ms=1794995365590 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=495 ms=1794995365590 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=496 ms=1794995365641 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=497 ms=1794995365694 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=498 ms=1794995365740 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=499 ms=1794995365789 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=500 ms=1794995365841 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=500 ms=1794995365841 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=501 ms=1794995365894 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=502 ms=1794995365968 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=503 ms=1794995365996 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=504 ms=1794995366049 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=505 ms=1794995366108 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=505 ms=1794995366109 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=506 ms=1794995366191 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=507 ms=1794995366215 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=508 ms=1794995366277 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=509 ms=1794995366304 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=510 ms=1794995366348 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=510 ms=1794995366348 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=511 ms=1794995366390 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=512 ms=1794995366449 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=513 ms=1794995366500 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=514 ms=1794995366552 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=515 ms=1794995366593 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=515 ms=1794995366593 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=516 ms=1794995366645 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=517 ms=1794995366696 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=518 ms=1794995366743 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=519 ms=1794995366791 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=520 ms=1794995366851 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=520 ms=1794995366851 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=521 ms=1794995366897 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=522 ms=1794995366941 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=523 ms=1794995366991 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=524 ms=1794995367041 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=525 ms=1794995367093 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=525 ms=1794995367093 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=526 ms=1794995367142 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=527 ms=1794995367201 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=528 ms=1794995367245 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=529 ms=1794995367290 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=530 ms=1794995367353 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=530 ms=1794995367353 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=531 ms=1794995367390 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=532 ms=1794995367494 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=533 ms=1794995367500 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=534 ms=1794995367543 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=535 ms=1794995367590 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=535 ms=1794995367590 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=536 ms=1794995367645 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=537 ms=1794995367690 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=538 ms=1794995367742 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=539 ms=1794995367791 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=540 ms=1794995367842 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=540 ms=1794995367842 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=541 ms=1794995367895 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=542 ms=1794995367941 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=543 ms=1794995367997 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=544 ms=1794995368054 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=545 ms=1794995368098 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=545 ms=1794995368098 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=546 ms=1794995368152 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=547 ms=1794995368189 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=548 ms=1794995368325 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=549 ms=1794995368333 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=550 ms=1794995368338 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=550 ms=1794995368338 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=551 ms=1794995368391 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=552 ms=1794995368445 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=553 ms=1794995368496 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=554 ms=1794995368571 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=555 ms=1794995368602 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=555 ms=1794995368602 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=556 ms=1794995368641 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=557 ms=1794995368690 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=558 ms=1794995368740 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=559 ms=1794995368789 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=560 ms=1794995368860 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=560 ms=1794995368860 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=561 ms=1794995368891 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=562 ms=1794995368939 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=563 ms=1794995368992 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=564 ms=1794995369168 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=565 ms=1794995369171 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=565 ms=1794995369171 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=566 ms=1794995369181 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=567 ms=1794995369190 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=568 ms=1794995369241 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=569 ms=1794995369290 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=570 ms=1794995369339 A pos=(0.50,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=570 ms=1794995369339 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=571 ms=1794995369389 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=572 ms=1794995369445 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=573 ms=1794995369490 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=574 ms=1794995369549 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=575 ms=1794995369610 A pos=(0.45,-20.00,8.72) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=575 ms=1794995369610 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=576 ms=1794995369650 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=577 ms=1794995369700 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=578 ms=1794995369743 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=579 ms=1794995369794 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=580 ms=1794995369844 A pos=(0.13,-20.00,8.37) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=580 ms=1794995369844 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=581 ms=1794995369897 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=582 ms=1794995369945 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=583 ms=1794995369991 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=584 ms=1794995370043 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=585 ms=1794995370091 A pos=(-0.23,-20.00,7.92) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=585 ms=1794995370091 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=586 ms=1794995370150 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=587 ms=1794995370189 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=588 ms=1794995370241 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=589 ms=1794995370293 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=590 ms=1794995370347 A pos=(-0.61,-20.00,7.50) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=590 ms=1794995370347 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=591 ms=1794995370396 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=592 ms=1794995370443 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=593 ms=1794995370495 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=594 ms=1794995370543 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=595 ms=1794995370591 A pos=(-0.99,-20.00,7.08) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=595 ms=1794995370591 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=596 ms=1794995370644 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=597 ms=1794995370698 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=598 ms=1794995370749 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=599 ms=1794995370795 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=600 ms=1794995370843 A pos=(-1.38,-20.00,6.66) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=600 ms=1794995370844 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=601 ms=1794995370893 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=602 ms=1794995370943 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=603 ms=1794995370996 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=604 ms=1794995371040 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=605 ms=1794995371097 A pos=(-1.78,-20.00,6.25) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=605 ms=1794995371097 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=606 ms=1794995371140 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=607 ms=1794995371192 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=608 ms=1794995371243 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=609 ms=1794995371294 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=610 ms=1794995371342 A pos=(-2.18,-20.00,5.84) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=610 ms=1794995371342 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=611 ms=1794995371393 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=612 ms=1794995371440 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=613 ms=1794995371490 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=614 ms=1794995371539 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=615 ms=1794995371593 A pos=(-2.58,-20.00,5.43) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=615 ms=1794995371593 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=616 ms=1794995371643 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=617 ms=1794995371689 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=618 ms=1794995371747 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=619 ms=1794995371790 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=620 ms=1794995371870 A pos=(-2.98,-20.00,5.03) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=620 ms=1794995371870 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=621 ms=1794995371890 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=622 ms=1794995371940 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=623 ms=1794995371991 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=624 ms=1794995372041 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=625 ms=1794995372089 A pos=(-3.38,-20.00,4.62) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=625 ms=1794995372089 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=626 ms=1794995372142 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=627 ms=1794995372190 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=628 ms=1794995372240 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=629 ms=1794995372292 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=630 ms=1794995372342 A pos=(-3.78,-20.00,4.22) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=630 ms=1794995372342 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=631 ms=1794995372390 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=632 ms=1794995372446 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=633 ms=1794995372493 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=634 ms=1794995372549 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=635 ms=1794995372589 A pos=(-4.29,-20.00,3.96) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=635 ms=1794995372589 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=636 ms=1794995372652 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=637 ms=1794995372693 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=638 ms=1794995372749 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=639 ms=1794995372790 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=640 ms=1794995372841 A pos=(-4.82,-20.00,3.76) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=640 ms=1794995372841 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=641 ms=1794995372890 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=642 ms=1794995372941 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=643 ms=1794995372995 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=644 ms=1794995373052 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=645 ms=1794995373091 A pos=(-5.38,-20.00,3.65) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=645 ms=1794995373091 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=646 ms=1794995373141 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=647 ms=1794995373193 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=648 ms=1794995373240 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=649 ms=1794995373291 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=650 ms=1794995373339 A pos=(-5.94,-20.00,3.58) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=650 ms=1794995373339 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=651 ms=1794995373390 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=652 ms=1794995373440 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=653 ms=1794995373492 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=654 ms=1794995373543 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=655 ms=1794995373590 A pos=(-6.51,-20.00,3.54) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=655 ms=1794995373590 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=656 ms=1794995373639 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=657 ms=1794995373689 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=658 ms=1794995373742 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=659 ms=1794995373791 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=660 ms=1794995373843 A pos=(-7.06,-20.00,3.47) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=660 ms=1794995373843 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=661 ms=1794995373896 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=662 ms=1794995373940 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=663 ms=1794995373990 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=664 ms=1794995374042 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=665 ms=1794995374097 A pos=(-7.54,-20.00,3.17) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=665 ms=1794995374097 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=666 ms=1794995374139 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=667 ms=1794995374196 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=668 ms=1794995374241 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=669 ms=1794995374292 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=670 ms=1794995374345 A pos=(-7.90,-20.00,2.92) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=670 ms=1794995374345 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=671 ms=1794995374390 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=672 ms=1794995374443 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=673 ms=1794995374491 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=674 ms=1794995374542 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=675 ms=1794995374589 A pos=(-7.93,-20.00,2.90) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=675 ms=1794995374589 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=676 ms=1794995374641 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=677 ms=1794995374695 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=678 ms=1794995374743 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=679 ms=1794995374790 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=680 ms=1794995374844 A pos=(-7.93,-20.00,2.90) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=680 ms=1794995374844 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=681 ms=1794995374895 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=682 ms=1794995374945 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=683 ms=1794995374999 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=684 ms=1794995375041 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=685 ms=1794995375103 A pos=(-7.93,-20.00,2.90) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=685 ms=1794995375103 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=686 ms=1794995375143 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=687 ms=1794995375194 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=688 ms=1794995375239 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=689 ms=1794995375289 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=690 ms=1794995375339 A pos=(-7.93,-20.00,2.90) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=690 ms=1794995375339 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=691 ms=1794995375390 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=692 ms=1794995375441 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=693 ms=1794995375489 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=694 ms=1794995375542 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=695 ms=1794995375590 A pos=(-7.93,-20.00,2.90) sill_y=50.00 below_sill=70.00 vy=-0.078 ground=true hooked=false armed=false vehicle=none hp=20.0
+t=695 ms=1794995375590 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=696 ms=1794995375646 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=697 ms=1794995375699 LINE trails=1 reeling=false (since -) | A vehicle=none
+t=697 ms=1794995375699 RESULT reel: line hanging from t+9, canopy at t+36, reeling from t+-1, gone at t+-1 (-37 ticks after the canopy) | landed true

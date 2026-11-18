@@ -65,6 +65,27 @@ public final class Pc7DoorTest {
 	static final boolean LOST = Boolean.getBoolean("pc7.lost");
 	/** The control: C hooked standing inside, the cable block taken away 10 ticks later - he just comes off it, nothing armed. */
 	static final boolean CUT = Boolean.getBoolean("pc7.cut");
+	/**
+	 * User 11-18 (the used static line reeled back once the canopy is open): A out of the door with hookAtDoor; the camera
+	 * stays on the door; the cable's lines logged every tick - when A's canopy opens, when his line starts reeling, when it is gone.
+	 */
+	static final boolean REEL = Boolean.getBoolean("pc7.reel");
+	/**
+	 * The canopy redraw (CREW's probe 11-18: 31 of 775 canopy frames skipped by vanilla, the section not compiled): A out of
+	 * the door; the camera looks up and away (east, at the sky) from his jump on, so the sky he falls through is never in
+	 * view; 8 ticks after his canopy opens it turns onto him from 14 blocks; 60 ticks of it. Pc7DoorClient counts the canopy
+	 * frames vanilla skips; the fix's own count by reflection.
+	 */
+	public static final boolean SKIP = Boolean.getBoolean("pc7.skip");
+	/**
+	 * The canopy redraw, take 2: a zombie under a round canopy spawned 60 blocks east, 40 over the cabin - sky the camera
+	 * (looking west since the start) has never had in view, so its sections are not compiled; 20 ticks later the camera
+	 * turns onto it from 14 blocks; 60 ticks of it. Counted as in SKIP.
+	 */
+	public static final boolean SKIP2 = Boolean.getBoolean("pc7.skip2");
+	static UUID skipId;
+	static int skipChuteAt = -1, skipView0, skipSkipped0, skipFix0;
+	static int chuteAt = -1, reelAt = -1, goneAt = -1, trailAt = -1;
 	static UUID cId;
 	static boolean armedC, chuteC, landedC, aDone, cDone;
 	static int playerStep = -1;
@@ -145,6 +166,10 @@ public final class Pc7DoorTest {
 
 	/** Beside the door, the cabin and the drop under it in view: the jumper's way out and the line. */
 	static void doorCamera(ServerPlayer p, ServerLevel l) {
+		if (REEL && phase == 1) {
+			look(p, l, new Vec3(3.0, y0 + 0.5, 9.0), new Vec3(0.5, y0 - 0.5, 5.0));   // close on the door and its used line
+			return;
+		}
 		look(p, l, new Vec3(6.5, y0 + 2.2, 12.5), new Vec3(0.5, y0 - 1.5, 5.0));
 	}
 
@@ -168,6 +193,15 @@ public final class Pc7DoorTest {
 		if (t == START) build(l);
 		if (t > START && t <= START + 60 && t % 10 == 1) doorCamera(p, l);
 		if (t == START + 40) fitOut(l);
+		if (t == START + 60 && SKIP2) {
+			Zombie z = zombie(l, new Vec3(60.5, y0 + 40, 5.5));
+			ParachuteEntity c = ParachuteEntity.deploy(l, z, 0x556b2f, ParachuteEntity.ROUND);
+			skipId = c.getUUID();
+			phase = 6;
+			phaseAt = t;
+			log("SKIP2 canopy spawned at " + fmt(c.position()) + " (east, never in view)");
+		}
+		if (SKIP2 && phase == 6) { skip2Follow(l, p); return; }
 		if (t == START + 60) {
 			if (PLAYER) playerOnSill(l, p);
 			else if (CUT) { inside(l); phase = 5; phaseAt = t; }
@@ -180,7 +214,17 @@ public final class Pc7DoorTest {
 		if (PLAYER && phase == 1) { playerFollow(l, p); return; }
 		if (DIVE && phase == 1 && t - phaseAt == 2) dive(l);
 		if (phase == 1) follow(l, p, aId, true);
-		if (phase == 1 && (landedA || t - phaseAt > 700)) {
+		if (REEL && phase == 1 && t - phaseAt == 1) doorCamera(p, l);
+		if (SKIP && phase == 1) { skipFollow(l, p); return; }
+		if (REEL && phase == 1) reelLog(l);
+		if (REEL && phase == 1 && (goneAt >= 0 && landedA || chuteAt >= 0 && t - phaseAt > chuteAt + 300 || t - phaseAt > 700)) {
+			log(String.format(Locale.ROOT, "RESULT reel: line hanging from t+%d, canopy at t+%d, reeling from t+%d, gone at t+%d (%d ticks after the canopy) | landed %b",
+					trailAt, chuteAt, reelAt, goneAt, goneAt - chuteAt, landedA));
+			shot = "pc7-reel";
+			phase = 4;
+			phaseAt = t;
+		}
+		if (phase == 1 && !REEL && (landedA || t - phaseAt > 700)) {
 			log("A done: armed " + armedA + ", canopy " + chuteA + ", landed event " + landedA + " | " + state(l, aId));
 			shot = "pc7door-a-landed";
 			phase = 2;
@@ -432,6 +476,87 @@ public final class Pc7DoorTest {
 		}
 	}
 
+	static void skip2Follow(ServerLevel l, ServerPlayer p) {
+		int k = t - phaseAt;
+		Entity c = l.getEntity(skipId);
+		if (k == 20 && c != null) {
+			skipView0 = Pc7DoorClient.inView;
+			skipSkipped0 = Pc7DoorClient.skipped;
+			skipFix0 = Pc7DoorClient.fixDraws();
+			log(String.format(Locale.ROOT, "SKIP2 camera onto the canopy at %s | before: in view %d, vanilla skipped %d, fix drew %d",
+					fmt(c.position()), skipView0, skipSkipped0, skipFix0));
+		}
+		if (k >= 20 && c != null) {
+			Vec3 at = c.position();
+			look(p, l, at.add(10, 1, 10), at.add(0, 1.5, 0));
+		}
+		if (k == 80 || c == null && k > 20) {
+			int fix = Pc7DoorClient.fixDraws();
+			log(String.format(Locale.ROOT, "RESULT canopy redraw: after the turn - canopy frames in view %d, vanilla skipped %d (section uncompiled), the fix drew %s",
+					Pc7DoorClient.inView - skipView0, Pc7DoorClient.skipped - skipSkipped0, fix < 0 ? "- (not in this build)" : String.valueOf(fix - skipFix0)));
+			shot = "pc7-skip2";
+			phase = 4;
+			phaseAt = t;
+		}
+	}
+
+	static void skipFollow(ServerLevel l, ServerPlayer p) {
+		int k = t - phaseAt;
+		Entity a = l.getEntity(aId);
+		if (k <= 2) look(p, l, new Vec3(0.5, y0 + 3, 5.0), new Vec3(60.5, y0 + 40, 5.0));   // up and away, east, at the sky
+		if (skipChuteAt < 0 && a != null && a.getVehicle() instanceof ParachuteEntity) {
+			skipChuteAt = k;
+			log("SKIP canopy open at t+" + k + " " + fmt(a.position()));
+		}
+		if (skipChuteAt >= 0 && k == skipChuteAt + 8 && a != null) {
+			skipView0 = Pc7DoorClient.inView;
+			skipSkipped0 = Pc7DoorClient.skipped;
+			skipFix0 = Pc7DoorClient.fixDraws();
+			Vec3 c = a.position();
+			look(p, l, c.add(10, 2, 10), c.add(0, 2, 0));
+			log(String.format(Locale.ROOT, "SKIP camera onto the canopy | before: in view %d, vanilla skipped %d, fix drew %d", skipView0, skipSkipped0, skipFix0));
+		}
+		if (skipChuteAt >= 0 && k > skipChuteAt + 8 && a != null && a.getVehicle() instanceof ParachuteEntity) {
+			Vec3 c = a.position();
+			look(p, l, c.add(10, 2, 10), c.add(0, 2, 0));
+		}
+		if (skipChuteAt >= 0 && k == skipChuteAt + 68 || k > 700) {
+			int fix = Pc7DoorClient.fixDraws();
+			log(String.format(Locale.ROOT, "RESULT canopy redraw: after the turn - canopy frames in view %d, vanilla skipped %d (section uncompiled), the fix drew %s",
+					Pc7DoorClient.inView - skipView0, Pc7DoorClient.skipped - skipSkipped0, fix < 0 ? "- (not in this build)" : String.valueOf(fix - skipFix0)));
+			shot = "pc7-skip";
+			phase = 4;
+			phaseAt = t;
+		}
+	}
+
+	/** StaticLineTrail.reelFrom by reflection: the field is not there before the reel change (then: never reeling). */
+	static long reelFrom(Object trail) {
+		try {
+			return trail.getClass().getField("reelFrom").getLong(trail);
+		} catch (ReflectiveOperationException x) {
+			return Long.MIN_VALUE;
+		}
+	}
+
+	/** The cable's used lines this tick (server side), and the moments asked for. */
+	static void reelLog(ServerLevel l) {
+		int k = t - phaseAt;
+		Entity a = l.getEntity(aId);
+		if (chuteAt < 0 && a != null && a.getVehicle() instanceof ParachuteEntity) chuteAt = k;
+		if (!(l.getBlockEntity(cableYard) instanceof StaticLineCableBlockEntity cable)) {
+			log("LINE no cable");
+			return;
+		}
+		int n = cable.trails().size();
+		long rf = n == 0 ? Long.MIN_VALUE : reelFrom(cable.trails().get(0));
+		if (trailAt < 0 && n > 0) trailAt = k;
+		if (reelAt < 0 && rf != Long.MIN_VALUE) reelAt = k;
+		if (goneAt < 0 && trailAt >= 0 && n == 0) goneAt = k;
+		log(String.format(Locale.ROOT, "LINE trails=%d reeling=%s (since %s) | A vehicle=%s", n, rf != Long.MIN_VALUE,
+				rf == Long.MIN_VALUE ? "-" : String.valueOf(l.getGameTime() - rf), a == null ? "gone" : a.getVehicle() instanceof ParachuteEntity ? "chute" : "none"));
+	}
+
 	static boolean down(ServerLevel l, UUID id) {
 		Entity e = l.getEntity(id);
 		return !(e instanceof LivingEntity m) || !m.isAlive() || m.onGround() && t - phaseAt > 20 && !(m.getVehicle() instanceof ParachuteEntity);
@@ -446,7 +571,7 @@ public final class Pc7DoorTest {
 		if (e instanceof LivingEntity m) {
 			if (NpcParachutes.armed(m)) { if (a) armedA = true; else armedB = true; }
 			if (m.getVehicle() instanceof ParachuteEntity) { if (a) chuteA = true; else chuteB = true; }
-			if (t - phaseAt >= 14) {
+			if (t - phaseAt >= 14 && !REEL) {
 				// the client draws the jumper 2-3 ticks behind the server: aim where it is drawn, not where it is
 				Vec3 v = m.getDeltaMovement();
 				boolean chute = m.getVehicle() instanceof ParachuteEntity;

@@ -116,3 +116,30 @@ PA-2 实测发现，出门那一刻飞机若开始俯冲，伞兵会摔死（`fe
 | `cut`：C 站在地板上 | 未录（修复没改这条路径） | 只离绳，没上保险，没开伞，仍站在地板上 |
 
 日志：`pc7-lost-old-log.txt`、`pc7-lost-fix-log.txt`、`pc7-cut-fix-log.txt`。录像：`video/pc7-lost-old.mp4`、`video/pc7-lost-fix.mp4`。
+
+## 用过的静力绳开伞后自动收回（11-18，`feat/static-line-reel`；用户选的）
+- `-Dpc7.reel=true`：A 用 `hookAtDoor` 出门；镜头停在舱门外近处，对着门和用过的绳；每刻记一行钢索上的绳（`LINE trails=… reeling=…`，`reelFrom` 用反射读，旧代码上没有这个字段时当作没在收）。
+- 修复前用 integrate 09904ea42 的源码，修复后用本分支。
+
+| | 修复前 | 修复后 |
+|---|---|---|
+| 绳子拉出 | 出门第 9 刻 | 第 9 刻 |
+| 开伞 | 第 36 刻 | 第 36 刻 |
+| 开始收绳 | 不收，开伞后 300 刻仍挂在门外（`TRAIL_TICKS` 30 秒） | 第 37 刻 |
+| 收完 | — | 第 77 刻（开伞后 41 刻） |
+
+日志：`pc6-reel-old-log.txt`、`pc6-reel-fix-log.txt`。录像：`video/pc6-reel-old.mp4`、`video/pc6-reel-fix.mp4`。机舱静止，绳是垂着的；飞行中迎风飘的样子待飞行中的 VS 机身验。
+
+## 伞在未编译区段的补画（11-18，`fix/chute-skip-draw`；CREW 探针：伞在视野里 775 帧，31 帧没画）
+原版 `LevelRenderer.renderLevel` 只画所在区段已编译的实体（1.20.1 字节码：`shouldRender` → `isOutsideBuildHeight || isChunkCompiled` → `renderEntity`，`AFTER_ENTITIES` 在这个循环之后派发）。从没进过视野的天空区段要等进了视野几帧后才编译，伞在这几帧里不画。
+- `Pc7DoorClient` 的探针（`-Dpc7.skip` / `-Dpc7.skip2`）：每帧对每顶伞，分发器判"该画"就计"在视野里"；同时在建筑高度内、区段未编译，就计"原版跳过"。修复类的补画数用反射读，修复前的包里没有这个类。
+- `-Dpc7.skip`：A 出门，镜头朝东上方看天，开伞 8 刻后转向他。没复现：伞下落途中进过视野，区段早已编译，两组都是 0 帧跳过。日志 `pc7-skip-fix-log.txt`。
+- `-Dpc7.skip2`：在东边 60 格、舱上 40 格放一个骑着圆伞的僵尸。镜头从开始就朝西，那片天空从没进过视野；20 刻后转向伞，再看 60 刻。
+
+| | 转向后伞在视野里的帧 | 原版跳过（区段未编译） | 修复类补画 |
+|---|---|---|---|
+| 修复前（integrate 09904ea42） | 65 | 3（这 3 帧伞不画） | 无这个类 |
+| 修复后 | 76 | 4 | 4（正好补上，不多画） |
+
+日志：`pc7-skip2-old-log.txt`、`pc7-skip2-fix-log.txt`。构建脚本 `build.sh.txt` 在修复类存在时把它一起编进去。
+
