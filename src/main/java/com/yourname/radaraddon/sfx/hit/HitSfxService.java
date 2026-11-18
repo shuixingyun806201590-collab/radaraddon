@@ -41,6 +41,16 @@ public final class HitSfxService {
 	 */
 	public static void report(ServerLevel level, Vec3 at, HitSfxKind kind, HitSfxMaterial material, HitSfxCaliber caliber, int origin,
 	                          double speed, Entity round) {
+		report(level, at, kind, material, caliber, origin, speed, round, null, null);
+	}
+
+	/**
+	 * VFX-HIT-1 (card 3.3): as above, plus the geometry the client's visuals use.
+	 * @param dir           incoming direction in world space (null = unknown)
+	 * @param storageNormal face normal in the frame of {@code at} (shipyard on a ship; null = unknown); sent as a world vector
+	 */
+	public static void report(ServerLevel level, Vec3 at, HitSfxKind kind, HitSfxMaterial material, HitSfxCaliber caliber, int origin,
+	                          double speed, Entity round, Vec3 dir, Vec3 storageNormal) {
 		if (level == null || at == null || kind == null || material == null || caliber == null) return;
 		if (!Double.isFinite(at.x) || !Double.isFinite(at.y) || !Double.isFinite(at.z)) return;
 		if (!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
@@ -51,8 +61,19 @@ public final class HitSfxService {
 			if (LOG) LOGGER.info("[HITSFX] gated {} {} {} round={} speed={}", kind, material, caliber, round.getId(), String.format("%.2f", speed));
 			return;
 		}
+		// TK-015 rule 1: a hit on a ship travels as shipId + shipyard point, the client re-resolves it (the hot spot rides along)
+		com.yourname.radaraddon.vs2.ShipAnchorPoint anchor = com.yourname.radaraddon.vs2.ShipAnchor.at(level, at);
+		boolean onShip = anchor != null && anchor.onShip();
+		double[] n = {0, 0, 0};
+		if (storageNormal != null && storageNormal.lengthSqr() > 1.0e-9) {
+			Vec3 tip = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level, at.add(storageNormal.normalize()));
+			if (tip != null) n = HitVfxMath.unit(tip.x - world.x, tip.y - world.y, tip.z - world.z);
+		}
+		double[] d = dir == null ? new double[]{0, 0, 0} : HitVfxMath.unit(dir.x, dir.y, dir.z);
 		THROTTLES.computeIfAbsent(dim(level), k -> new HitSfxThrottle())
-				.add(new HitSfxEvent(kind, material, caliber, origin, 1, world.x, world.y, world.z, (float) speed));
+				.add(new HitSfxEvent(kind, material, caliber, origin, 1, world.x, world.y, world.z, (float) speed,
+						onShip ? anchor.shipId : 0L, onShip ? anchor.lx : 0, onShip ? anchor.ly : 0, onShip ? anchor.lz : 0,
+						(float) d[0], (float) d[1], (float) d[2], (float) n[0], (float) n[1], (float) n[2]));
 		if (LOG) LOGGER.info("[HITSFX] report {} {} {} origin={} at={},{},{} speed={}", kind, material, caliber, origin,
 				String.format("%.1f", world.x), String.format("%.1f", world.y), String.format("%.1f", world.z), String.format("%.2f", speed));
 	}

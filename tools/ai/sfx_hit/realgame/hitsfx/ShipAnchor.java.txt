@@ -1,0 +1,15 @@
+package com.yourname.radaraddon.vs2;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+/** TEST STAND-IN (no Valkyrien Skies in the container): every point is a world point, same signatures as the real ShipAnchor. */
+public final class ShipAnchor {
+  private ShipAnchor() {}
+  public static ShipAnchorPoint at(Level level, Vec3 storagePoint) {
+    return storagePoint == null ? null : ShipAnchorPoint.world(storagePoint.x, storagePoint.y, storagePoint.z);
+  }
+  public static ShipPointTransform renderTransform(Level level, long shipId) { return null; }
+  public static Vec3 resolve(Level level, ShipAnchorPoint p) {
+    double[] r = p.resolve(null);
+    return new Vec3(r[0], r[1], r[2]);
+  }
+}

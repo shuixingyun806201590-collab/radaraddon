@@ -1,0 +1,12 @@
+package com.yourname.radaraddon.init;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+/** TEST STAND-IN: only the two VFX-HIT-1 entries of the real ModParticles (same ids, same constructor). */
+public class ModParticles {
+  public static final DeferredRegister<ParticleType<?>> PARTICLE_TYPES = DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, "radaraddon");
+  public static final RegistryObject<SimpleParticleType> HIT_SPARK = PARTICLE_TYPES.register("hit_spark", () -> new SimpleParticleType(true) {});   // anonymous: the constructor is public only under Forge's access transformer
+  public static final RegistryObject<SimpleParticleType> HIT_GLOW = PARTICLE_TYPES.register("hit_glow", () -> new SimpleParticleType(true) {});   // anonymous: the constructor is public only under Forge's access transformer
+}

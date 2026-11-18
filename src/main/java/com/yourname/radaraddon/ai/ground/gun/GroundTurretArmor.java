@@ -104,7 +104,7 @@ public final class GroundTurretArmor {
 			com.yourname.radaraddon.sfx.hit.HitSfxService.report(sl, hit, com.yourname.radaraddon.sfx.hit.HitSfxKind.RICOCHET,
 					com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL, big ? com.yourname.radaraddon.sfx.hit.HitSfxCaliber.LARGE
 							: com.yourname.radaraddon.sfx.hit.HitSfxCaliber.MEDIUM, com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_TURRET,
-					projectile.getDeltaMovement().length(), projectile);
+					projectile.getDeltaMovement().length(), projectile, dir, null);   // VFX-HIT-1: direction for the visuals
 			RadarAddonMod.LOGGER.info("[GV-11] tank ship {}: round {} glanced off the {} at {}° from the face normal", shipId, kind, gun ? "gun" : "turret",
 					Math.round(Math.toDegrees(Math.acos(Math.min(1.0, cosIn)))));
 			return;
@@ -135,7 +135,7 @@ public final class GroundTurretArmor {
 			com.yourname.radaraddon.sfx.hit.HitSfxService.report(sl, hit, big ? com.yourname.radaraddon.sfx.hit.HitSfxKind.PENETRATE
 							: com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN, com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL,
 					big ? com.yourname.radaraddon.sfx.hit.HitSfxCaliber.LARGE : com.yourname.radaraddon.sfx.hit.HitSfxCaliber.MEDIUM,
-					com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_TURRET, projectile.getDeltaMovement().length(), projectile);
+					com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_TURRET, projectile.getDeltaMovement().length(), projectile, dir, null);
 		}
 		RadarAddonMod.LOGGER.info("[GV-11] tank ship {}: turret hit ({}) by {} at ({}, {}, {}), TAOV bar -{}%{}", shipId, gun ? "gun" : "turret", kind,
 				Math.round(hit.x), Math.round(hit.y), Math.round(hit.z), Math.round(fraction * 100.0), module);

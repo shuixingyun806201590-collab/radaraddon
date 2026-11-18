@@ -265,8 +265,8 @@ def source_contract():
         out.append("ext protocol changed")
     try:
         net = read("sfx/hit/HitSfxNetwork.java")
-        if 'PROTOCOL = "1"' not in net:
-            out.append("hitsfx protocol is not 1")
+        if 'PROTOCOL = "2"' not in net:   # VFX-HIT-1 bumped it 1 -> 2 (ship anchor, direction, normal)
+            out.append("hitsfx protocol is not 2")
     except FileNotFoundError:
         out.append("missing sfx/hit/HitSfxNetwork.java")
     # 11-17 real-game finding: two mixins on one target with the same @Unique static names share one field (the water

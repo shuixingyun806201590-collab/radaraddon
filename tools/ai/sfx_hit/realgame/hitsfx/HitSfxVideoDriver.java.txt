@@ -61,6 +61,27 @@ public final class HitSfxTestDriver {
 
   static void mark(String label) { LOG.info("[SFXTEST] MARK {} {}", System.currentTimeMillis(), label); }
 
+  /** -Dsfx.vfx=true (VFX-HIT-1): eye position and aim point per lane A..H, switched 1.5 s before the lane fires; I keeps the stand. */
+  static final double[][] VFX_CAM = {
+      {33.5, Y + 2.8, -6.0, 40, Y + 1.5, 0.5},     // A thin iron
+      {33.5, Y + 2.8, 4.0, 40, Y + 1.5, 10.5},     // B thick iron
+      {51.0, Y + 2.5, 14.0, 58, Y + 0.2, 20.5},    // C ricochet on the floor (lands about x = 58)
+      {33.5, Y + 2.8, 24.0, 40, Y + 1.5, 30.5},    // D dirt
+      {19.0, Y + 3.0, 34.0, 25, Y + 0.0, 40.5},    // E water
+      {33.5, Y + 2.8, 44.0, 40, Y + 1.5, 50.5},    // F autocannon on iron
+      {33.5, Y + 2.8, 54.0, 40, Y + 1.5, 60.5},    // G planks
+      {33.5, Y + 2.8, 64.0, 40, Y + 1.5, 70.5}};   // H stone
+
+  static void vfxCamera(ServerLevel lv, ServerPlayer pl) {
+    int lane = (int) ((t - 130) / 120);   // lanes fire at 160 + 120 i; the camera moves 30 ticks earlier
+    if (t < 130 || lane >= VFX_CAM.length) { pl.teleportTo(lv, 22.5, Y + 3, -9.5, -28f, 14f); return; }
+    double[] c = VFX_CAM[lane];
+    double dx = c[3] - c[0], dy = c[4] - c[1], dz = c[5] - c[2];
+    float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+    float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+    pl.teleportTo(lv, c[0], c[1] - pl.getEyeHeight(), c[2], yaw, pitch);
+  }
+
   static void step(ServerLevel lv, ServerPlayer pl) {
     double eye = Y + 1.5;
     if (Boolean.getBoolean("sfx.video")) { video(lv, pl); return; }
@@ -88,7 +109,10 @@ public final class HitSfxTestDriver {
       fill(lv, 40, Y, 58, 41, Y + 4, 62, Blocks.OAK_PLANKS.defaultBlockState());       // G planks
       fill(lv, 40, Y, 68, 42, Y + 4, 72, Blocks.STONE.defaultBlockState());            // H stone
     }
-    if (t >= 40 && t < 1240) pl.teleportTo(lv, 22.5, Y + 3, -9.5, -28f, 14f);          // hold the camera still
+    if (t >= 40 && t < 1240) {
+      if (Boolean.getBoolean("sfx.vfx")) vfxCamera(lv, pl);                          // VFX-HIT-1: a close camera per lane
+      else pl.teleportTo(lv, 22.5, Y + 3, -9.5, -28f, 14f);                           // hold the camera still
+    }
     if (t == 120) mark("CAMERA READY");
     // 6 s between tests: 0.5 s before each new lane, remove the previous lane's rounds still skipping around (test scene only)
     if (t >= 150 && (t - 150) % 120 == 0) for (Entity en : lv.getEntitiesOfClass(Entity.class, pl.getBoundingBox().inflate(600)))

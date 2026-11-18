@@ -244,7 +244,8 @@ public final class RcwsRoundService {
                 m == com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL ? com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN
                         : com.yourname.radaraddon.sfx.hit.HitSfxKind.SURFACE, m,
                 round.weapon == RcwsRound.MG ? com.yourname.radaraddon.sfx.hit.HitSfxCaliber.SMALL : com.yourname.radaraddon.sfx.hit.HitSfxCaliber.MEDIUM,
-                com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, speedBpt(round), null);
+                com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, speedBpt(round), null,
+                round.velMps == null ? null : new net.minecraft.world.phys.Vec3(round.velMps.x(), round.velMps.y(), round.velMps.z()), null);   // VFX-HIT-1
     }
 
     private static double speedBpt(RcwsRound round) {

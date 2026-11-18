@@ -1,0 +1,6 @@
+package com.yourname.radaraddon.client;
+/** TEST STAND-IN (no Oculus in the container): no shader pack is ever in use. */
+public final class ShaderPipelineCompat {
+  private ShaderPipelineCompat() {}
+  public static boolean packInUse() { return false; }
+}

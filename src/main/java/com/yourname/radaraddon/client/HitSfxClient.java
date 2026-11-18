@@ -37,6 +37,7 @@ public final class HitSfxClient {
         Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
         long now = mc.level.getGameTime();
         for (HitSfxEvent e : p.events) {
+            HitVfxClient.spawn(mc, e);   // VFX-HIT-1: the visuals, whatever the sound switches say
             double d = cam.distanceTo(new Vec3(e.x, e.y, e.z));
             // switched off (or flybys off for a flyby event): the old sound this event replaced, if any
             if (!HitSfxClientConfig.enabled() || (e.kind.flyby() && !HitSfxClientConfig.flyby())) {
