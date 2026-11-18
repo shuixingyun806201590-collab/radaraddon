@@ -60,7 +60,8 @@ public final class VsTerrainAhead {
 	private static final Map<ResourceKey<Level>, VsAheadWorld> WORLDS = new HashMap<>();
 	private static final AtomicInteger COMPLAINTS = new AtomicInteger();
 	/** A ship that was fast is followed for this many ticks after (its own surroundings only). */
-	private static final int LINGER_TICKS = 600;
+	/** A ship that was fast and is not is followed this long (its own surroundings): with keepTicks at its 200 and the sweep once a second, what was given for it is taken back within 40 s of its stop. */
+	private static final int LINGER_TICKS = 560;
 	private static ExecutorService pool;
 	private static int poolThreads;
 	private static Field known;
@@ -351,9 +352,9 @@ public final class VsTerrainAhead {
 
 	private static int status(CommandContext<CommandSourceStack> ctx) {
 		CommandSourceStack src = ctx.getSource();
-		String head = String.format(Locale.ROOT, "[VsAhead] terrain ahead %s (ships from %.0f m/s, %.1f s ahead); riders do not wait %s (from %.0f m/s): %d reads answered without waiting, %d fast players now",
+		String head = String.format(Locale.ROOT, "[VsAhead] terrain ahead %s (ships from %.0f m/s, %.1f s ahead); riders do not wait %s (from %.0f m/s): %d reads answered without waiting, %d fast players now; requests from other threads out now %d, reads not answered by place because of them %d",
 				VsAheadConfig.terrain() ? "on" : "off", VsAheadConfig.onSpeed(), VsAheadConfig.seconds(), VsAheadConfig.riders() ? "on" : "off", VsAheadConfig.riderSpeed(), com.yourname.radaraddon.world.RiderChunkGate.answered(),
-				com.yourname.radaraddon.world.RiderChunkGate.fastPlayers());
+				com.yourname.radaraddon.world.RiderChunkGate.fastPlayers(), com.yourname.radaraddon.world.RiderChunkGate.offThreadNow(), com.yourname.radaraddon.world.RiderChunkGate.offThreadShut());
 		src.sendSuccess(() -> Component.literal(head), false);
 		if (WORLDS.isEmpty()) src.sendSuccess(() -> Component.literal("[VsAhead] no world has a fast ship"), false);
 		String demand = com.yourname.radaraddon.world.ChunkDemand.status(src.getLevel());

@@ -73,6 +73,7 @@ public final class RiderChunkGate {
 	private static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> WEAPONS = net.minecraft.tags.TagKey.create(Registries.ENTITY_TYPE, new net.minecraft.resources.ResourceLocation(RadarAddonMod.MOD_ID, "chunkload_weapons"));
 	private static final java.util.concurrent.atomic.AtomicInteger OFF_THREAD = new java.util.concurrent.atomic.AtomicInteger();
 	private static volatile long offThreadAt;
+	private static long offThreadShut;
 	private static int strict;
 	private static final EmptyLevelChunk[] EMPTY = new EmptyLevelChunk[8];
 	private static volatile Thread server;
@@ -251,7 +252,10 @@ public final class RiderChunkGate {
 		if (depth > 0) return true;
 		// (see offThread; a count that has stood for ten seconds was left by a request that never came back)
 		if (OFF_THREAD.get() > 0) {
-			if (System.nanoTime() - offThreadAt < 10_000_000_000L) return false;
+			if (System.nanoTime() - offThreadAt < 10_000_000_000L) {
+				offThreadShut++;
+				return false;
+			}
 			OFF_THREAD.set(0);
 		}
 		int dim = level.dimension().hashCode();
@@ -268,6 +272,15 @@ public final class RiderChunkGate {
 			if (Math.abs(cx - px) <= NEAR && Math.abs(cz - pz) <= NEAR) return true;
 		}
 		return false;
+	}
+
+	/** For /radar_vsahead: requests from other threads out right now, and how many reads were not answered by place because one was (a pack whose mods ask from other threads all the time would show it here). */
+	public static int offThreadNow() {
+		return OFF_THREAD.get();
+	}
+
+	public static long offThreadShut() {
+		return offThreadShut;
 	}
 
 	/** The server's thread, as far as this knows it. */

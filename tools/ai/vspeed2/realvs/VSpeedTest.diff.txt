@@ -276,7 +276,7 @@
 +			com.yourname.radaraddon.vs2.VsAheadWorld aw = com.yourname.radaraddon.vs2.VsTerrainAhead.peek(level);
 +			ship += aw == null ? " | ahead -" : String.format(Locale.ROOT, " | ahead fast %d held %d pending %d asked %d given %d empty %d dense %d removed %d vs %d failed %d ms %.2f", aw.fastShips, aw.held.size(), aw.pending, aw.asked, aw.given,
 +					aw.sectionsEmpty, aw.sectionsDense, aw.removed, aw.takenByVs, aw.failed, aw.jobs == 0 ? 0 : aw.jobNanos / 1.0e6 / aw.jobs);
-+			ship += " | riders " + com.yourname.radaraddon.world.RiderChunkGate.answered() + " fastPlayers " + com.yourname.radaraddon.world.RiderChunkGate.fastPlayers() + " hooks " + com.yourname.radaraddon.world.RiderChunkGate.hooksSeen() + " | demand " + com.yourname.radaraddon.world.ChunkDemand.status(level);
++			ship += " | riders " + com.yourname.radaraddon.world.RiderChunkGate.answered() + " fastPlayers " + com.yourname.radaraddon.world.RiderChunkGate.fastPlayers() + " hooks " + com.yourname.radaraddon.world.RiderChunkGate.hooksSeen() + " offThread " + com.yourname.radaraddon.world.RiderChunkGate.offThreadNow() + " shutBy " + com.yourname.radaraddon.world.RiderChunkGate.offThreadShut() + " | demand " + com.yourname.radaraddon.world.ChunkDemand.status(level);
 +		}
  		Runtime rt = Runtime.getRuntime();
  		String ahead = aheadFullMin == 99 ? "ahead -" : "aheadFull " + aheadFullMin + " aheadVs " + aheadVsMin;

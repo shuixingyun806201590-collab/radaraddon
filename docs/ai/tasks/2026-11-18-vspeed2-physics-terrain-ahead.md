@@ -91,7 +91,7 @@
 - [x] 整模组编译：容器无 `libs/`，不能。测试模组编入全部新类与 7 个 Mixin（`tools/ai/vspeed2/realvs/build.sh.txt` 的 `REAL` 列表），编译通过并在真游戏里跑过；`AiFarKeep` 与 `VsPhysics` 的改动不在测试模组里：`AiFarKeep` 对替身编译通过并由 `test_ai_terrain_tickets.py` 运行，`VsPhysics.tooFastForChunks` 一行转调，**只读过未编译**
 - [x] 离线测试：`test_vspeed2_ahead.py` 17 过（含“中线一列”反例）；`test_vspeed2_demand.py` 23 过（11 条行为 + 11 个变异全部被发现）；`test_vspeed2_rider.py` 16 过（9 条行为 + 6 个变异）；`test_ai_terrain_tickets.py` 29 过（新增 7 条；`--old` 仍按设计失败）
 - [x] 新增静态状态在停服 / 卸载世界时清理：`VsTerrainAhead.WORLDS` 与线程池、`RiderChunkGate` 各表、`ChunkDemand.BY_MANAGER / BY_TRACKER / VIEW_TYPES` 与反射缓存
-- [x] 与整合线：`git merge-tree --write-tree origin/integrate-20261014(7fbac5b7d) HEAD` 无文字冲突；共享文件 `RadarAddonMod`（配置注册一段）、`mixins.radaraddon.json`（+7 项）、`vs2/VsPhysics`（+1 方法）、`ai/AiFarKeep`（3 处判断）、`工作经验/INDEX.md`（+1 条）、`AGENTS_HANDOFF.md`（本会话两行）
+- [x] 与整合线：`git merge-tree --write-tree origin/integrate-20261014(7fbac5b7d) HEAD` 无文字冲突；共享文件 `RadarAddonMod`（配置注册一段）、`mixins.radaraddon.json`（+7 项）、`vs2/VsPhysics`（+1 方法）、`ai/AiFarKeep`（3 处判断）、`ai/FighterAirPilot`（`columnTop` 无区块分支）、`ai/tac/TacSense`（`ground` 无区块分支；这两个 AI 文件交接里当前没有在做的会话，11-06 以后整合线没人动过，已告知整合会话）、`工作经验/INDEX.md`（+1 条）、`AGENTS_HANDOFF.md`（本会话两行）
 - [x] 无吞异常：反射找不到方法 → 记一次日志并关掉对应功能；查盘失败 → 计数 + 记一次日志，当“未存盘”；生成器代理失败 → `VsTerrainAhead.complain`
 
 ## 6 结果（容器，4 核，seed 12345，视距 10；终稿代码，干净环境）
@@ -148,7 +148,7 @@
 | 4.4 | 过 | 100、400 出航撞停 0，TPS 20.0 |
 | 4.5 | 过 | 20 m/s：请求列数 0、门回答 0；MSPT 27.4 / 21.6 对 27.3 / 24.0（+0.4% / −10%） |
 | 4.6 | 过 | 只关 `terrainAhead`：28 m/s、撞停 16（回到基线）；只关 `ridersDoNotWait`：回程出现整秒 0 tick、已加载区块 1.97 万 |
-| 4.7 | **未达（临界）** | 停稳后 41 s “跟随的列”归 0，期限是 `keepTicks`(10 s) + 30 s = 40 s；清扫每秒一次、采样每秒一次。给出 2 450 列，VS 接手 17，其余收回 |
+| 4.7 | 过（修后复测） | `f-endwait`：停稳后 41 s 才归 0（期限 `keepTicks` 10 s + 30 s = 40 s）。把“停下的船继续跟随”的时长从 600 tick 改成 560 后 `i-endwait`：停稳后 38.1 s 归 0。给出 2 450 列，VS 接手 17，其余收回 |
 | 4.8 | 过 | `test_vspeed2_ahead.py` 17 过，含“中线一列”反例 |
 | 4.9 / 4.13 | 过（各 1 轮终稿 + 早先 2 / 1 轮） | 6 船、8 船：每条全程 200（≥190）、撞停 0、TPS 均 20.0–20.5、MSPT 均 14.2–17.3 |
 | 4.10 | 过 | 见第 5 段 |
@@ -301,4 +301,19 @@
 
 整模组仍未编译（容器无 `libs/`）。对源码树做过一次 `javac -sourcepath src/main/java` 归因检查：缺库的类报错 936 处，本卡改动的文件（含 `FighterAirPilot`、`TacSense`、`AiFarKeep`、`VsPhysics`）0 处。
 
-提交：分支 `feat/vspeed2-terrain-ahead`，头见 `git log`（本行之后只会有审查复核与合并说明的提交）；代码最后一次改动是 `678ca50a1`。
+### 8.3 复审（审查者 Claude Opus 5.5，`628d0464f`；以下是执行者按其 06:40 消息做的摘要，原文在审查会话 session_01AcTM7RQJmSKsdEGcvheXqH）
+- 结论：**修后合，没有代码阻断**；只剩验收口径与登记，处理完审查者核对一次即可合并。
+- 8.2 各条全部认可（弹体、AI 地面“尽力而为”、4.11 如实、按位置的门、`now` 残留、0.8 倍保留并写明、交还限流）。
+- 实跑（审查容器，分支头）：`test_vspeed2_rider` 16/0、`test_vspeed2_ahead` 17/0、`test_vspeed2_demand` 23/0、`test_ai_terrain_tickets` 29/0、`test_crane_rig_lift` 43/0、`workspace.py check` PASS；把 `ai/`、`vs2/` 退回 `5e9222bbc` 后新增的两条 AI 断言失败（它们是源码约定，不是行为测试）。没有跑容器真游戏。
+- 验收：4.1–4.6、4.8、4.9 / 4.13、4.10、4.12、4.14–4.16 过；4.7 未达（41 s 对 40 s）；4.11 部分（全程 `light` 峰值 111 / 115 / 93）。验收文字与初审时逐字相同。
+- 新发现（低）：a. `FighterAirPilot`、`TacSense` 两个共享文件没登记；b. `offThread` 计数是全局的，整合包里若有模组频繁从别的线程读区块，“按位置”的门可能长期关着，建议在 `/radar_vsahead` 里露出计数；c. `groundKnown` 只覆盖走廊列（已在第 7 段）。
+- 试合并：对 `integrate-20261014@18766274` 无文字冲突，合并树上 5 个测试通过数相同。
+- 合并前必做：① 4.7、4.11 修到达标，或在卡上申请改验收、由用户裁定（审查者意见：两项偏差来自测量粒度和场景设计，不是功能缺陷，可以接受）；② 补登记两个共享文件。
+
+### 8.4 执行者处理（针对 8.3）
+- 4.7：已修并复测达标（见第 6 段：38.1 s）。`VsTerrainAhead.LINGER_TICKS` 600 → 560。
+- 共享文件：已补进第 5 段，已告知整合会话。
+- 8.3 b：`/radar_vsahead` 首行加了“别的线程在途请求数 / 因此没按位置回答的次数”；容器 `i-endwait` 全程 0 / 0。
+- **4.11 申请（待用户裁定）**：验收原文“`light` 票峰值 ≤ 100”没有限定时段。实测出航巡航段为 0、出航全段峰值 12；全程峰值 93–115 出现在远端停船 8 s 之后——那是玩家停在没生成的地方、原版按自己的节奏（同时 4 张玩家票，每张要周围 5×5 完整）补视野，本卡不该也没有去压它（压它等于拖慢正常停船后的地形加载）。申请把这一条读作“飞行段（速度 ≥ `noNewChunksSpeed` 期间）`light` 票峰值 ≤ 100”。不改第 4 段文字，裁定结果记在本段。
+
+提交：分支 `feat/vspeed2-terrain-ahead`，头见 `git log`；代码最后一次改动见 8.4 之后的提交说明。
