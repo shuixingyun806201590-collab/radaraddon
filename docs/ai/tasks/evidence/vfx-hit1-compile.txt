@@ -1,0 +1,14 @@
+VFX-HIT-1 acceptance 4d: compile check in the container (MC 1.20.1 official names + Forge 47.2.0 + CBC 5.8.2 + Create 0.5.1.j; no VS / other mods).
+
+1) Test mod (real sfx/hit, client HitSfx*/HitVfx*, client/particle/Hit*, vs2 ShipAnchorCodec/Point/Transform, 5 CBC mixins + stand-ins): compiles with 0 errors, ART -> SRG jar loads in Forge (real-game runs 1 and 2).
+
+2) Whole changed set: javac -sourcepath src/main/java over every file changed since 39f892206 plus the new files:
+   total errors 6073 (missing VS / other mod jars in the container, pre-existing)
+   errors on changed lines or in new files: 2
+   src/main/java/com/yourname/radaraddon/init/ModParticles.java:62: error: SimpleParticleType(boolean) has protected access in SimpleParticleType
+           PARTICLE_TYPES.register("hit_spark", () -> new SimpleParticleType(true));
+   --
+   src/main/java/com/yourname/radaraddon/init/ModParticles.java:64: error: SimpleParticleType(boolean) has protected access in SimpleParticleType
+           PARTICLE_TYPES.register("hit_glow", () -> new SimpleParticleType(true));
+   both are 'SimpleParticleType(boolean) has protected access': the container has no Forge access transformer; the existing
+   registrations in the same file give the same error (24 in ModParticles.java in total, e.g. backface_chip at line 59). Not a real error.

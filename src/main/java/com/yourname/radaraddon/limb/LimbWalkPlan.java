@@ -333,6 +333,119 @@ public final class LimbWalkPlan {
 	}
 
 	/**
+	 * R3i (user 11-18 「尽量站着 如果不能保持平衡就趴下」): how far a standing foot may be held off its stand point along its
+	 * facing, a share of its leg's size (half the longest stride, LimbGait#STRIDE_MAX).
+	 */
+	public static final double HOLD_REACH = 0.5 * LimbGait.STRIDE_MAX;
+	/**
+	 * R3i: across, a foot held off by its hip's yaw at most this share of YAW_MAX, and only standing at least HOLD_OUT_MIN out
+	 * from its hip (nearer, a small move across turns the hip far).
+	 */
+	public static final double HOLD_YAW_SHARE = 0.8, HOLD_OUT_MIN = 0.3;
+	/** R3i: the grid (blocks) {@link #standShift} looks over. */
+	static final double HOLD_STEP = 0.05;
+	/**
+	 * R3i: a body standing on the feet a lost leg left that leans past this (degrees) is not keeping its balance - they lie it
+	 * down (LimbWalk#legLost; offline a trot at 1 m/s carried on toward the lost corner and rolled over).
+	 */
+	public static final double HOLD_TILT_MAX = 8.0;
+	/**
+	 * R3i: faster than this (m/s) the body does not try to stand on the feet left (they lie it down at once): a walk stopped
+	 * on three legs pitches toward where it went - offline trots at 1-3 m/s leant 12-19° before lying down, 9-15° lying at
+	 * once; at 0.5 m/s they stood (1°).
+	 */
+	public static final double HOLD_SPEED_MAX = 0.6;
+
+	/**
+	 * R3i (user 11-18 「尽量站着 如果不能保持平衡就趴下」): the shortest move {x, z} (ship blocks) of the body over its feet - each
+	 * foot staying where the stand puts it (as {@link #standMargin}), its hip moving - that puts the centre of mass {@code com}
+	 * {@link #STAND_MIN} inside them, every foot held within {@link #HOLD_REACH} of its leg's size along its facing (and
+	 * across within its hip's yaw, {@link #holdOffset}); {0, 0} when it is already; null when none does (the legs left lie the
+	 * body down, LimbWalk#legLost). LIMB-4 scene X: a quadruped shot down to three legs has its mass on the line of the two
+	 * either side of the lost corner - offline 0.85 block back from a lost front leg puts it 0.5 inside. A body moving
+	 * {@code vel} {x, z} (ship frame, m/s; null: still) carries on: its mass taken where it will stop, √(h / g) on (h: the
+	 * legs' stand height - the capture point; offline a trot at 1 m/s, 0.7 on, rolled over toward the lost front corner).
+	 */
+	public static double[] standShift(int[] facing2d, double[][] hips, LimbLeg[] legs, double[] com, double[] vel) {
+		int n = facing2d.length;
+		if (n == 0 || hips.length != n || legs.length != n) {
+			return null;
+		}
+		double ground = Double.NEGATIVE_INFINITY, cx = 0.0, cz = 0.0, reach = 0.0;
+		for (int i = 0; i < n; i++) {
+			ground = Math.max(ground, hips[i][1] - legs[i].standHeight());
+			cx += hips[i][0] / n;
+			cz += hips[i][2] / n;
+			reach = Math.max(reach, HOLD_REACH * legs[i].size());
+		}
+		if (com != null && com.length >= 2 && Double.isFinite(com[0]) && Double.isFinite(com[1])) {
+			cx = com[0];
+			cz = com[1];
+		}
+		if (vel != null && vel.length >= 2 && Double.isFinite(vel[0]) && Double.isFinite(vel[1])) {
+			if (Math.hypot(vel[0], vel[1]) > HOLD_SPEED_MAX) {
+				return null;
+			}
+			double h = 0.0;
+			for (LimbLeg l : legs) {
+				h = Math.max(h, l.standHeight());
+			}
+			double on = Math.sqrt(h / 9.81);
+			cx += vel[0] * on;
+			cz += vel[1] * on;
+		}
+		double[] x = new double[n], z = new double[n], out = new double[n];
+		for (int i = 0; i < n; i++) {
+			double[] f = LimbKinematics.forward(facing2d[i]);
+			out[i] = legs[i].standOut(hips[i][1] - ground);
+			x[i] = hips[i][0] + f[0] * out[i];
+			z[i] = hips[i][2] + f[2] * out[i];
+		}
+		if (LimbSupport.margin(x, z, null, cx, cz) >= STAND_MIN) {
+			return new double[] {0.0, 0.0};
+		}
+		double[] best = null;
+		double bestD = Double.POSITIVE_INFINITY;
+		int k = (int) Math.ceil(reach / HOLD_STEP);
+		for (int a = -k; a <= k; a++) {
+			for (int b = -k; b <= k; b++) {
+				double sx = a * HOLD_STEP, sz = b * HOLD_STEP, d = Math.hypot(sx, sz);
+				if (!(d < bestD - 1.0e-9) || !held(facing2d, legs, out, sx, sz) || LimbSupport.margin(x, z, null, cx + sx, cz + sz) < STAND_MIN) {
+					continue;
+				}
+				best = new double[] {sx, sz};
+				bestD = d;
+			}
+		}
+		return best;
+	}
+
+	/** R3i: every foot can be held where a body move {sx, sz} leaves it (its reach along, its hip's yaw across). */
+	private static boolean held(int[] facing2d, LimbLeg[] legs, double[] out, double sx, double sz) {
+		for (int i = 0; i < facing2d.length; i++) {
+			double[] o = holdOffset(facing2d[i], new double[] {sx, sz});
+			if (Math.abs(o[0]) > HOLD_REACH * legs[i].size() + 1.0e-9) {
+				return false;
+			}
+			double along = out[i] + o[0];
+			if (Math.abs(o[1]) > 1.0e-9
+					&& (along < HOLD_OUT_MIN || Math.abs(o[1]) > along * Math.tan(Math.toRadians(HOLD_YAW_SHARE * LimbKinematics.YAW_MAX)))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * R3i: a foot facing {@code facing2d} held where the body moving {@code shift} {x, z} over it leaves it: {along its facing,
+	 * to its right} off its stand point (blocks; LimbGaitParams#holdAlong / #holdSide).
+	 */
+	public static double[] holdOffset(int facing2d, double[] shift) {
+		double[] f = LimbKinematics.forward(facing2d), r = LimbKinematics.right(facing2d);
+		return new double[] {-(shift[0] * f[0] + shift[1] * f[2]), -(shift[0] * r[0] + shift[1] * r[2])};
+	}
+
+	/**
 	 * R3f (user 11-17 「原地转向 大概要是15秒左右就能转360°」): a turn on the spot at {@code rate} deg/s - the legs and gait of a
 	 * {@code pattern} walk toward {@code walkFacing2d} (its phases, heights, feet), no speed, each foot stepping out to
 	 * {@link #SPIN_OUT} of its size and running along its arc about the centre of mass (LimbGait#spinFoot).

@@ -40,6 +40,34 @@ public final class SoldierSide {
         return false;
     }
 
+    /**
+     * SOLDIER-4D2a: can a soldier of shooterSide hit this target (its hitscan bodies, and which Musket Mod bullets may land).
+     * ENEMY: players and FRIENDLY soldiers; FRIENDLY: ENEMY soldiers only (its rounds pass through players). Anything else
+     * (targetIsPlayer false and targetSide NONE: a pet, a crewman, a paratrooper) never.
+     */
+    public static boolean hittable(int shooterSide, boolean targetIsPlayer, int targetSide) {
+        if (targetIsPlayer) return shooterSide == ENEMY;
+        return hostile(shooterSide, targetSide);
+    }
+
+    /** SOLDIER-4D2a Musket Mod targets: a real player, a Forge / TAOV fake player (an AI seat), a soldier, anything else. */
+    public static final int T_PLAYER = 0, T_FAKE = 1, T_SOLDIER = 2, T_OTHER = 3;
+    /** What to do with a soldier's Musket Mod bullet hit: leave it, cancel it, cancel and hurt with the player table / the NPC table. */
+    public static final int M_PASS = 0, M_CANCEL = 1, M_PLAYER = 2, M_NPC = 3;
+
+    /**
+     * SOLDIER-4D2a: a Musket Mod bullet a soldier of shooterSide fired lands on a target (targetKind T_*, targetSide for a soldier).
+     * A fake player (an AI seat) as before: left alone. An ENEMY bullet on a real player: the player table (as before). A bullet
+     * on a soldier it can hit: the NPC table (same damage with or without Musket Mod). Anything it cannot hit (a FRIENDLY bullet
+     * on a player, any bullet on its own side or on a pet / crewman / paratrooper): cancelled - the same bodies the hitscan hits.
+     */
+    public static int musket(int shooterSide, int targetKind, int targetSide) {
+        if (targetKind == T_FAKE) return M_PASS;
+        boolean player = targetKind == T_PLAYER;
+        if (!hittable(shooterSide, player, targetKind == T_SOLDIER ? targetSide : NONE)) return M_CANCEL;
+        return player ? M_PLAYER : M_NPC;
+    }
+
     /** CampaignSource value a soldier's round carries: ENEMY SOURCE - town (always negative); others 0 = no stamp. */
     public static long stamp(int side, int town) {
         return side == ENEMY ? SOURCE - Math.max(0, town) : 0L;

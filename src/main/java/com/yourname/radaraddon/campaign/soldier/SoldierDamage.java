@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -42,16 +43,29 @@ public final class SoldierDamage {
         return d != null && d.is(SHOT);
     }
 
-    /** A Musket Mod bullet fired by a soldier at a real player: the hit becomes soldier_shot with the player table's damage. */
+    /**
+     * A Musket Mod bullet a soldier fired lands (SOLDIER-4D2a: SoldierSide.musket decides, the same bodies the hitscan hits): an
+     * AI seat (fake player) as before; the campaign's bullet on a real player becomes soldier_shot with the player table (as
+     * before); a bullet on another side's soldier becomes a mob attack with the NPC table (the same damage as without Musket
+     * Mod); anything else it may not hit (the player's soldiers' bullet on a player, a bullet on its own side, a pet, a crewman)
+     * is cancelled.
+     */
     @SubscribeEvent
     public static void attack(LivingAttackEvent e) {
-        if (!(e.getEntity() instanceof Player p) || !(p.level() instanceof ServerLevel l)) return;
+        LivingEntity target = e.getEntity();
+        if (!(target.level() instanceof ServerLevel l)) return;
         DamageSource d = e.getSource();
-        // SOLDIER-4D1: the player table is the campaign's (ENEMY) soldiers' only; the player's own soldiers come with SOLDIER-4D2
-        if (isShot(d) || !(d.getEntity() instanceof SoldierBody s) || s.side() != SoldierSide.ENEMY || FarCoordEntityGuard.isForgeFakePlayer(p)) return;
+        if (isShot(d) || !(d.getEntity() instanceof SoldierBody s)) return;
         Entity direct = d.getDirectEntity();
         if (direct == null || !direct.getClass().getName().startsWith("ewewukek.musketmod")) return;
-        e.setCanceled(true);
-        p.hurt(source(l, s), SoldierKind.PLAYER_DAMAGE[s.kind()]);
+        int kind = target instanceof Player p ? (FarCoordEntityGuard.isForgeFakePlayer(p) ? SoldierSide.T_FAKE : SoldierSide.T_PLAYER)
+                : target instanceof SoldierBody ? SoldierSide.T_SOLDIER : SoldierSide.T_OTHER;
+        int side = target instanceof SoldierBody b ? b.side() : SoldierSide.NONE;
+        switch (SoldierSide.musket(s.side(), kind, side)) {
+            case SoldierSide.M_CANCEL -> e.setCanceled(true);
+            case SoldierSide.M_PLAYER -> { e.setCanceled(true); target.hurt(source(l, s), SoldierKind.PLAYER_DAMAGE[s.kind()]); }
+            case SoldierSide.M_NPC -> { e.setCanceled(true); target.hurt(l.damageSources().mobAttack(s.mob()), SoldierKind.NPC_DAMAGE[s.kind()]); }
+            default -> { }
+        }
     }
 }

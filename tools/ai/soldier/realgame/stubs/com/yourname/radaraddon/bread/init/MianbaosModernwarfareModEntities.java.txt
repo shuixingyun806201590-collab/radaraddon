@@ -1,10 +1,32 @@
 package com.yourname.radaraddon.bread.init;
 
+import com.yourname.radaraddon.bread.entity.SmokelauncherammogoEntity;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.RegisterEvent;
 import java.util.function.Supplier;
-/** Harness stand-in: the launchers are not in the test squads; these types are never asked for. */
+/**
+ * Harness stand-in: the launchers are not in the test squads (those types are never asked for). SOLDIER-4B1: the smoke round
+ * is registered under the real id (radaraddon:smokelauncherammogo) with the harness's stand-in class.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class MianbaosModernwarfareModEntities {
     public static final Supplier<EntityType<? extends AbstractArrow>> ANTIAIRMISSILETANSHE = () -> null;
     public static final Supplier<EntityType<? extends AbstractArrow>> FARROCKETEXPLOSIONTANSHE = () -> null;
+    private static EntityType<SmokelauncherammogoEntity> smoke;
+    public static final Supplier<EntityType<SmokelauncherammogoEntity>> SMOKELAUNCHERAMMOGO = () -> smoke;
+
+    @SubscribeEvent
+    public static void register(RegisterEvent e) {
+        e.register(Registries.ENTITY_TYPE, h -> {
+            smoke = EntityType.Builder.<SmokelauncherammogoEntity>of(SmokelauncherammogoEntity::new, MobCategory.MISC)
+                    .setTrackingRange(128).setUpdateInterval(1).sized(0.25f, 0.25f).build("radaraddon:smokelauncherammogo");
+            h.register(new ResourceLocation("radaraddon", "smokelauncherammogo"), smoke);
+        });
+    }
 }

@@ -51,6 +51,15 @@ public final class SoldierFire {
         return d.lengthSqr() < 1e-6 ? eye : eye.add(d.normalize().scale(0.7));
     }
 
+    /** SOLDIER-4D2a: NPC bodies a round is tested against at most (the shooter's other side, nearest). */
+    static final int NPC_BODIES = 8;
+
+    /** Debug (harness, -Dradaraddon.soldier.debug=true): a round on another side's soldier. */
+    static void npcHit(SoldierBody shooter, net.minecraft.world.entity.LivingEntity target, int kind, boolean hurt) {
+        if (SoldierMob.DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] npc hit {} side {} -> {} side {} dmg {} hurt {} health {}",
+                shooter.mob().getId(), shooter.side(), target.getId(), target instanceof SoldierBody b ? b.side() : SoldierSide.NONE, SoldierKind.NPC_DAMAGE[kind], hurt, target.getHealth());
+    }
+
     /** One round from a gunner at the aim point. Returns what it met (SoldierShot.MISS/BODY/BLOCK/HULL). */
     static int shoot(ServerLevel l, SoldierBody soldier, Vec3 aim, boolean walking, Random rng) {
         return shoot(l, soldier, aim, walking, Integer.MAX_VALUE, rng);
@@ -70,14 +79,21 @@ public final class SoldierFire {
         WorldShipRayHit hit = WorldShipRayClip.clip(l, from, end, 0L);
         boolean struck = hit != null && hit.kind() != WorldShipRayKind.MISS && hit.location() != null;
         double blockAt = struck ? from.distanceTo(hit.location()) : -1;
-        ServerPlayer body = null;
+        net.minecraft.world.entity.LivingEntity body = null;
         double bodyAt = -1;
         double[] o = {from.x, from.y, from.z};
-        for (ServerPlayer p : SoldierPlayers.of(l)) {
+        // SOLDIER-4D2a: players only where this side may hit them (the player's soldiers' rounds pass through players)
+        if (SoldierSide.hittable(soldier.side(), true, SoldierSide.NONE)) for (ServerPlayer p : SoldierPlayers.of(l)) {
             if (!p.isAlive() || p.isSpectator()) continue;
             var b = p.getBoundingBox().inflate(0.1);
             double t = SoldierShot.enter(o, d, new double[]{b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ}, range);
             if (t >= 0 && (bodyAt < 0 || t < bodyAt)) { bodyAt = t; body = p; }
+        }
+        // SOLDIER-4D2a: the other side's nearest soldiers (at most NPC_BODIES boxes a round)
+        for (SoldierMob n : SoldierBodies.hostiles(l, soldier, range, NPC_BODIES)) {
+            var b = n.getBoundingBox().inflate(0.1);
+            double t = SoldierShot.enter(o, d, new double[]{b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ}, range);
+            if (t >= 0 && (bodyAt < 0 || t < bodyAt)) { bodyAt = t; body = n; }
         }
         int met = SoldierShot.judge(bodyAt, blockAt, struck && hit.kind() == WorldShipRayKind.SHIP);
         float volume = VOLUME[kind], pitch = PITCH[kind] * (0.95f + rng.nextFloat() * 0.1f);
@@ -89,11 +105,14 @@ public final class SoldierFire {
             case SoldierShot.BODY:
                 at = from.add(dir.scale(bodyAt));
                 // SOLDIER-2: players take the armour-ignoring player table (SoldierDamage); a Musket Mod bullet is turned into it there
-                if (!musket) body.hurt(SoldierDamage.source(l, soldier), SoldierKind.PLAYER_DAMAGE[kind]);
+                // SOLDIER-4D2a: another side's soldier takes the NPC table as a mob attack (armour counts)
+                if (!musket && body instanceof ServerPlayer) body.hurt(SoldierDamage.source(l, soldier), SoldierKind.PLAYER_DAMAGE[kind]);
+                else if (!musket) { boolean hurt = body.hurt(l.damageSources().mobAttack(s), SoldierKind.NPC_DAMAGE[kind]); npcHit(soldier, body, kind, hurt); }
                 break;
             case SoldierShot.HULL:
                 at = hit.location();
-                if (rng.nextDouble() < SoldierKind.VEHICLE_CHIP[kind]) RcwsGuns.chipSoft(l, from, hit);
+                // SOLDIER-4D2a: only the campaign's rounds chip a hull (the player's soldiers never hurt players' vehicles)
+                if (soldier.side() == SoldierSide.ENEMY && rng.nextDouble() < SoldierKind.VEHICLE_CHIP[kind]) RcwsGuns.chipSoft(l, from, hit);
                 break;
             case SoldierShot.BLOCK:
                 at = hit.location();
@@ -102,7 +121,7 @@ public final class SoldierFire {
                 at = end;
         }
         if (musket) return met;   // its smoke, shot sound, fly-by and hit effects
-        if (met == SoldierShot.HULL || met == SoldierShot.BLOCK) hitSfx(l, hit, at);   // SFX-HIT-1 card 3.2-9 (only without Musket Mod, L2)
+        if (met == SoldierShot.HULL || met == SoldierShot.BLOCK) hitSfx(l, hit, at, dir);   // SFX-HIT-1 card 3.2-9 (only without Musket Mod, L2)
         SoldierFx.shot(l, from, dir, at, met != SoldierShot.MISS);
         l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.MUSKET_FIRE.get(), SoundSource.HOSTILE, volume, pitch);
         if (met != SoldierShot.BODY) flyby(l, from, dir, at);
@@ -110,14 +129,17 @@ public final class SoldierFire {
     }
 
     /** SFX-HIT-1: a soldier's round on a hull / block (steel = NONPEN, else SURFACE; SMALL); unloaded / no block = nothing. */
-    private static void hitSfx(ServerLevel l, WorldShipRayHit hit, Vec3 at) {
+    private static void hitSfx(ServerLevel l, WorldShipRayHit hit, Vec3 at, Vec3 dir) {
         if (hit == null || at == null) return;
         com.yourname.radaraddon.sfx.hit.HitSfxMaterial m = com.yourname.radaraddon.sfx.hit.HitSfxProbe.material(l, hit.blockPos(), null);
         if (m == null) return;
-        com.yourname.radaraddon.sfx.hit.HitSfxService.report(l, at,
+        // VFX-HIT-1 review 8.1-1: world point -> shipyard point on a ship (ship anchor)
+        Vec3 yard = com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(l, hit.shipId(), at);
+        com.yourname.radaraddon.sfx.hit.HitSfxService.report(l, yard,
                 m == com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL ? com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN
                         : com.yourname.radaraddon.sfx.hit.HitSfxKind.SURFACE, m, com.yourname.radaraddon.sfx.hit.HitSfxCaliber.SMALL,
-                com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, 40.0, null);
+                com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, 40.0, null, dir,
+                com.yourname.radaraddon.sfx.hit.HitSfxService.faceNormal(l, yard, hit.blockPos(), dir));   // VFX-HIT-2 review 8.1-2: the struck face
     }
 
     /** The existing fly-by crack where a missed round passes within 3 blocks of a player. */

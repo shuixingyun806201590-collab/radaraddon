@@ -2,7 +2,7 @@ package com.yourname.radaraddon.client;
 
 import net.minecraftforge.common.ForgeConfigSpec;
 
-/** SFX-HIT-1 client switches ({@code radaraddon-hitsfx-client.toml}). Spec only, no Minecraft types. */
+/** SFX-HIT-1 / VFX-HIT-1 client switches ({@code radaraddon-hitsfx-client.toml}). Spec only, no Minecraft types. */
 public final class HitSfxClientConfig {
     public static final String FILE = "radaraddon-hitsfx-client.toml";
     public static final ForgeConfigSpec SPEC;
@@ -10,6 +10,8 @@ public final class HitSfxClientConfig {
     public static final ForgeConfigSpec.BooleanValue FLYBY;
     public static final ForgeConfigSpec.BooleanValue REPLACE_CBC;
     public static final ForgeConfigSpec.DoubleValue VOLUME;
+    public static final ForgeConfigSpec.BooleanValue VFX_ENABLED;
+    public static final ForgeConfigSpec.DoubleValue VFX_INTENSITY;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -22,6 +24,12 @@ public final class HitSfxClientConfig {
                 .define("replaceCbcHitSounds", true);
         VOLUME = b.comment("Volume of the new sounds, 0..1 (on top of the Blocks / Neutral sliders).")
                 .defineInRange("volume", 1.0, 0.0, 1.0);
+        b.pop();
+        b.push("hitVfx");
+        VFX_ENABLED = b.comment("VFX-HIT-1: flash, sparks, embers, hot spot and dust where kinetic rounds hit (independent of the sounds).")
+                .define("enabled", true);
+        VFX_INTENSITY = b.comment("How many particles, 0.25..2 (also follows the vanilla Particles setting).")
+                .defineInRange("intensity", 1.0, 0.25, 2.0);
         b.pop();
         SPEC = b.build();
     }
@@ -41,6 +49,16 @@ public final class HitSfxClientConfig {
     public static boolean flyby() { return enabled() && get(FLYBY, true); }
 
     public static boolean replaceCbc() { return get(REPLACE_CBC, true); }
+
+    public static boolean vfxEnabled() { return get(VFX_ENABLED, true); }
+
+    public static double vfxIntensity() {
+        try {
+            return SPEC.isLoaded() ? VFX_INTENSITY.get() : 1.0;
+        } catch (IllegalStateException e) {
+            return 1.0;
+        }
+    }
 
     public static float volume() {
         try {

@@ -1,0 +1,53 @@
+VFX-HIT-1 acceptance 4c: tools/ai/test_hit_vfx.py run against the baseline sources (39f892206) with only the new HitVfxMath/HitVfxPlan copied in.
+Command: python3 tools/ai/test_hit_vfx.py --src=<baseline>/src/main/java/com/yourname/radaraddon  -> exit 1
+
+other source <scratch>/oldsrc/src/main/java/com/yourname/radaraddon: compile failed
+HitSfxKind,HitSfxMaterial,HitSfxCaliber,int,int,int,int,int,float,long,int,int,int,float,float,float,float,float,float
+  reason: actual and formal argument lists differ in length
+<tmp>/HitVfxChecks.java:125: error: cannot find symbol
+    ok(ev.shipId == 77L && ev.lx == 10 && ev.lz == 30 && ev.dx == 0.5f && ev.dy == 0f && ev.ny == 1f, "4a event keeps the geometry, NaN -> 0");
+         ^
+  symbol:   variable shipId
+  location: variable ev of type HitSfxEvent
+<tmp>/HitVfxChecks.java:125: error: cannot find symbol
+    ok(ev.shipId == 77L && ev.lx == 10 && ev.lz == 30 && ev.dx == 0.5f && ev.dy == 0f && ev.ny == 1f, "4a event keeps the geometry, NaN -> 0");
+                             ^
+  symbol:   variable lx
+  location: variable ev of type HitSfxEvent
+<tmp>/HitVfxChecks.java:125: error: cannot find symbol
+    ok(ev.shipId == 77L && ev.lx == 10 && ev.lz == 30 && ev.dx == 0.5f && ev.dy == 0f && ev.ny == 1f, "4a event keeps the geometry, NaN -> 0");
+                                            ^
+  symbol:   variable lz
+  location: variable ev of type HitSfxEvent
+<tmp>/HitVfxChecks.java:125: error: cannot find symbol
+    ok(ev.shipId == 77L && ev.lx == 10 && ev.lz == 30 && ev.dx == 0.5f && ev.dy == 0f && ev.ny == 1f, "4a event keeps the geometry, NaN -> 0");
+                                                           ^
+  symbol:   variable dx
+  location: variable ev of type HitSfxEvent
+<tmp>/HitVfxChecks.java:125: error: cannot find symbol
+    ok(ev.shipId == 77L && ev.lx == 10 && ev.lz == 30 && ev.dx == 0.5f && ev.dy == 0f && ev.ny == 1f, "4a event keeps the geometry, NaN -> 0");
+                                                                            ^
+  symbol:   variable dy
+  location: variable ev of type HitSfxEvent
+<tmp>/HitVfxChecks.java:125: error: cannot find symbol
+    ok(ev.shipId == 77L && ev.lx == 10 && ev.lz == 30 && ev.dx == 0.5f && ev.dy == 0f && ev.ny == 1f, "4a event keeps the geometry, NaN -> 0");
+                                                                                           ^
+  symbol:   variable ny
+  location: variable ev of type HitSfxEvent
+<tmp>/HitVfxChecks.java:127: error: cannot find symbol
+    ok(old.shipId == 0L && old.dx == 0f && old.nx == 0f, "4a old constructor = no geometry");
+          ^
+  symbol:   variable shipId
+  location: variable old of type HitSfxEvent
+<tmp>/HitVfxChecks.java:127: error: cannot find symbol
+    ok(old.shipId == 0L && old.dx == 0f && old.nx == 0f, "4a old constructor = no geometry");
+                              ^
+  symbol:   variable dx
+  location: variable old of type HitSfxEvent
+<tmp>/HitVfxChecks.java:127: error: cannot find symbol
+    ok(old.shipId == 0L && old.dx == 0f && old.nx == 0f, "4a old constructor = no geometry");
+                                              ^
+  symbol:   variable nx
+  location: variable old of type HitSfxEvent
+10 errors
+

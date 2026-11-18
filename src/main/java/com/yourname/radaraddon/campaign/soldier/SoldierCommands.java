@@ -25,6 +25,28 @@ public final class SoldierCommands {
                                 .executes(c -> run(c.getSource(), 4))
                                 .then(Commands.argument("n", IntegerArgumentType.integer(1, SoldierSquads.MAX))
                                         .executes(c -> run(c.getSource(), IntegerArgumentType.getInteger(c, "n")))))));
+        // SOLDIER-4D2a (PL-022 #7, OP 2 as /campaign siege): the player's own soldiers
+        e.getDispatcher().register(Commands.literal("campaign")
+                .then(Commands.literal("squad").requires(s -> s.hasPermission(2))
+                        .then(Commands.literal("spawn")
+                                .executes(c -> reply(c.getSource(), FriendGroup.spawn(c.getSource().getPlayerOrException(), 4)))
+                                .then(Commands.argument("n", IntegerArgumentType.integer(1, FriendGroup.PER_OWNER))
+                                        .executes(c -> reply(c.getSource(), FriendGroup.spawn(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "n"))))))
+                        .then(Commands.literal("hold").executes(c -> order(c.getSource(), "hold")))
+                        .then(Commands.literal("follow").executes(c -> order(c.getSource(), "follow")))
+                        .then(Commands.literal("dismiss").executes(c -> order(c.getSource(), "dismiss")))
+                        .then(Commands.literal("attack").executes(c -> reply(c.getSource(), FriendGroup.attack(c.getSource().getPlayerOrException()))))));
+    }
+
+    private static int reply(CommandSourceStack src, FriendReply r) {
+        src.sendSuccess(() -> Component.translatable(r.key(), r.args()), true);
+        return 1;
+    }
+
+    private static int order(CommandSourceStack src, String what) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        int n = FriendGroup.order(src.getPlayerOrException(), what);
+        src.sendSuccess(() -> Component.translatable("radaraddon.soldier.squad." + what, n), true);
+        return 1;
     }
 
     private static int run(CommandSourceStack src, int n) throws com.mojang.brigadier.exceptions.CommandSyntaxException {

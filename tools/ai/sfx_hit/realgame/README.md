@@ -18,3 +18,9 @@
 
 ## 录像（带声音，11-18）
 `hitsfx/HitSfxVideoDriver.java.txt`（替换驱动，`-Dsfx.video=true`：白天、镜头固定朝靶场、各道间隔 6 秒、换道前 0.5 秒清掉上一道还在跳的弹、每发记毫秒 `MARK`）+ `hitsfx/record_video.sh.txt`：Xvfb `:77` + `ffmpeg x11grab -copyts`（视频时间戳是墙钟）录屏；声音用 OpenAL Soft 自带的 wave 输出（`ALSOFT_DRIVERS=wave` + `ALSOFT_CONF` 指定 `[wave] file=`），实时写游戏混音 WAV；按“WAV 出现时刻 − 视频首帧墙钟”对齐，按 `MARK` 生成字幕。剪辑命令要用输入端 `-ss`（输出端 `-ss` 会让字幕时间对不上）。
+
+## 视觉（VFX-HIT-1，11-18）
+- 同步：`hitsfx/sync.sh.txt <仓库> <sfxmod 目录>` 把真代码（`sfx/hit/*`、`client/HitSfx*|HitVfx*`、`client/particle/Hit*`、`vs2/ShipAnchorCodec|ShipAnchorPoint|ShipPointTransform`、5 个 mixin）和替身（主类注册粒子与粒子 provider、`ModParticles` 只有两个新 ID 且用匿名子类绕开容器里没有的 Forge 访问转换器、`ShipAnchor` 无 VS；`ShaderPipelineCompat` 用真类，没装 Oculus 时就是无光影，`SFX_FAKEPACK=1` 时换成替身、配 `-Dsfx.fakepack=true` 假装开着 BSL）拷进测试模组，再用 `hitsfx/build.sh.txt` 编译和改名。
+- 录像：`record_video.sh` 的启动参数再加 `-Dsfx.vfx=true`，每道提前 1.5 秒切到约 9 格外的近景机位（`VFX_CAM` 表），I 道仍用原机位。日志 `-Dradaraddon.hitsfx.log=true` 每个事件出一行 `[HITSFX] vfx <kind> <material> <calibre> dist=… total=…`。
+- 全量编译检查：只看改动行和新文件上的报错；`ModParticles` 的 `SimpleParticleType(boolean) has protected access` 是容器缺 Forge 访问转换器，原有 22 条注册同样报，不算问题。
+- 光影（VFX-HIT-2，11-18）：Oculus 1.8.0 + Embeddium 0.3.31 + BSL v8.4 在容器的 llvmpipe（GL 4.5）上能进世界。三个文件从 Modrinth 下到单独目录、核对 sha512，只在这一轮放进 `mods/`、`shaderpacks/`，写 `config/oculus.properties`（`enableShaders=true`、`shaderPack=BSL_v8.4.zip`），跑完删掉。光影下首次建地形很慢，启动参数加 `-Dsfx.lead=400`（驱动整体推迟 20 秒），否则 A 道还在“Loading terrain”。
