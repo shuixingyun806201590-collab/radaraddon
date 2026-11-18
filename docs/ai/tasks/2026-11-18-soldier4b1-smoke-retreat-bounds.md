@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：r3（复审 r2 有条件通过，A–G 已改入，待审卡者核对差异）。4A-S 和 4D2a 已完成，按顺序轮到本卡
+- 状态：r4，**审卡通过**（复审 r2 有条件通过 → r3 核对仍需 2 条 → r4 改入），可开工。4A-S 和 4D2a 已完成，按顺序轮到本卡
 - 来源：策划卡 [PL-022](../plans/PL-022-infantry-drama-friendly-20261117.md) 第 3 段 #2 #4 #10。PL-022 的 4B 拆成两张：
   - **4B1（本卡）**：烟幕、撤退、扇形找掩体跃进。
   - **4B2**：贴墙 #6、林带/战壕路线 #13、沿战壕跃进 #17、战壕格判定。这几项共用"沿某类格子串路点"，放一张写。
@@ -138,9 +138,9 @@
 - `int throwStep(long now, int member)`：投掷状态机（复审 E），返回 `HOLD_THROW = 0`（不是我 / 还没到时）、`RELEASE_NOW = 1`、`CANCEL = 2`：
   - `!throwPending || throwBy != member` → 0；
   - **先判超时**：`now - throwFrom > THROW_TIMEOUT` → 清 `throwPending`，返回 2（睡醒的投掷者不会扔过期的烟）；
-  - 再判出手：`now >= throwFrom + RELEASE` → 清 `throwPending`、`smokeAt = now`，返回 1；
+  - 再判出手：`now >= throwFrom + RELEASE` → 清 `throwPending`，返回 1（**不写 `smokeAt`**）；
   - 否则 0。
-  - `lob` 返回 null 由胶水调 `cancelThrow()`（清 `throwPending`，不记 `smokeAt`）。
+  - `void released(long now)`：`smokeAt = now`。胶水在烟雾弹实体 `addFreshEntity` 成功后才调；`lob` 为 null 或生成失败时不调，这颗烟不占冷却（复审 r3 #2）。
 - `mayMove`：新增 4 参数重载 `mayMove(member, kind, now, retreating)`；旧 3 参数版本保留并转调 `retreating = false`（`SoldierChecks.java:646-651` 在用；复审 G）。
 
 **`SoldierShout`**：
@@ -165,20 +165,20 @@
   - `smokeAt` 在真正出手时才记。
 - **投掷者那边**（它自己的 goal，每 tick）：发现 `throwPending && throwBy == 自己` 时：
   - 姿态 THROW；**不开火**：`SoldierSense` 新增 `throwing`，在 `brain.step` **之前**置真，`step` 里视同不许开枪，不调 `gun.fire()`、不取射线（复审 D：守住 `SoldierSense:46-50`"没开的枪不扣任何东西"）；导航停住；朝向烟点；
-  - 每 tick 调 `squad.throwStep(now, member)`：返回 1 时出手一次，返回 2 时打一行 debug；
+  - 每 tick 调 `squad.throwStep(now, member)`：返回 1 时出手一次（`lob` 为 null 或生成失败就放弃，不调 `released`），成功后 `squad.released(now)`；返回 2 时打一行 debug；
     - 出手点 = 眼高 + 水平朝烟点前移 0.6 格；
     - `lob(水平距离, 落点地面 − 出手点高度)`；
     - 实体 `new SmokelauncherammogoEntity(SMOKELAUNCHERAMMOGO.get(), 投掷者, level)`：伤害 0、击退 0、`pickup = DISALLOWED`；
     - `ai_smoke_life = min(120, 飞行 tick + 4)`；`addFreshEntity`；
     - 整段包在 try/catch 里，失败打 warn，不静默吞掉；
-  - `lob` 返回 null：`cancelThrow()`，不记 `smokeAt`。超时和出手的先后由 `throwStep` 定死（先超时后出手）。
+  - 超时和出手的先后由 `throwStep` 定死（先超时后出手）。
   - 投掷者在睡眠早退（`SoldierBrainGoal:121-127`）之前调 `throwStep`，不会因为睡眠错过出手时刻（审卡 r1 #7）。
 
 **撤退**（只给敌兵）：
 - **判定**：在 `SiegeInfantry.objectives` 里，**放在 `patrolAndSearch` 和 `REPICK` 门槛之前**，每秒一次（审卡 r1 #3）。
   - 存活人数取本城同班还活着的；`size` 在 `SiegeInfantry.spawn` 成功后加 1；
   - `trigger(...)` 为真时：
-    - 威胁点（复审 B）：`tradeKnown` 为真时用交换点 `tradeX/Z`（真击杀者位置）；否则取存活成员里最新的 `threat()`。`threat()` 是新增的 `SoldierBody` 默认方法（默认 null），敌兵覆盖为 goal 里 `seenOwn` 为真时的 `lastSeen`（自己亲眼看到的，不含 `duel()` 换进来的交换点）。两者都没有：不撤，置 `retreatDone = true`，打一行 debug；
+    - 威胁点（复审 B）：`tradeKnown` 为真时用交换点 `tradeX/Z`（真击杀者位置）；否则取存活成员里 `threatAt()` 最大的那个 `threat()`。`threat()` / `long threatAt()` 是新增的 `SoldierBody` 默认方法（默认 null / `MIN/2`），敌兵覆盖为 goal 里 `seenOwn` 为真时的 `lastSeen`（自己亲眼看到的，不含 `duel()` 换进来的交换点）。两者都没有：不撤，置 `retreatDone = true`，打一行 debug；
     - 候选点用 `SoldierRetreat.choose(candidates, ok)`，`ok` = 区块已加载、地面能站、在城内（`sec.at >= 0`）。
   - 找到：
     - 写 `retreatX/Z`、`retreatSince = now`、`retreatDone = true`；
@@ -190,10 +190,11 @@
   - `objectives` 对这个班跳过 `patrolAndSearch` 和选点（`skipPick`）。到点或超时后 `holdUntil = now + HOLD`，守点期间同样跳过。
   - `holdUntil` 过后：`lastPick = MIN/2`、`forcePick = true`。`objectives` 里"同扇区且已有 goal 就跳过"（`SiegeInfantry:434`）在 `forcePick` 时不跳过；写完全班 goal 后清 `forcePick`。
   - 进入撤退时清空班的巡逻路线 `q.route`；守点结束由 `patrolAndSearch` 照常重建。
-  - `SoldierSense` 新增 `retreating`，**取 `squad.skipPick(now)`**（撤退途中和 30 s 守点都为真；复审 A）。`SoldierBrain.choose` 在 `retreating` 为真时：
-    - 没有目标：**跳过 HUNT / ANGLE / PEEK / PATROL**，直接走 MOVE（goal 已是撤退点）；
-    - 有目标：照常 ENGAGE；轮到本组时允许 ADVANCE，**包括机枪手和发射器兵**（审卡 r1 #2）。
-  - goal 侧：`retreating` 时 `hunt = null`，不做巡逻点覆盖（`SoldierBrainGoal:165-170`）；守点期间 goal 就是撤退点，到了以后原地 MOVE 结束即站住；`tactic` 对所有兵种都算：`SoldierCover.ahead(方向 = 远离威胁, rMin 8, rMax 12, …)`，找不到就取朝撤退点方向 8 格内能站的格。
+  - `SoldierSense` 新增两个标志（复审 A、r3 #1）：
+    - `fallback` = `squad.skipPick(now)`（撤退途中和 30 s 守点都为真）：没有目标时**跳过 HUNT / ANGLE / PEEK / PATROL**，直接走 MOVE（goal 是撤退点）；goal 侧不做巡逻点覆盖；
+    - `retreating` = `squad.retreating(now)`（只在撤退途中）：有目标时照常 ENGAGE，轮到本组时允许 ADVANCE，**包括机枪手和发射器兵**（审卡 r1 #2），`tactic` 朝远离威胁找。
+    - 守点期间（`fallback` 真、`retreating` 假）有目标时按平常规则：机枪手和发射器兵不 ADVANCE，`tactic` 照常朝敌找。
+  - goal 侧：`fallback` 时 `hunt = null`，不做巡逻点覆盖（`SoldierBrainGoal:165-170`）；守点期间 goal 就是撤退点，到了以后原地 MOVE 结束即站住；`retreating` 时 `tactic` 对所有兵种都算：`SoldierCover.ahead(方向 = 远离威胁, rMin 8, rMax 12, …)`，找不到就取朝撤退点方向 8 格内能站的格。
   - `SoldierSquad.mayMove` 加参数 `retreating`：为真时机枪手按 0 号组正常轮换。
 
 **扇形前进**（双号成员，不在撤退时）：
@@ -255,21 +256,21 @@
    - `choose`：正后方不合格时取 +30°；10 个都不合格返回 −1；
    - 敌人和班中心重合时，方向取 +x。
 8. **撤退中的行为**（大脑 + 班级，离线模拟）：
-   - `retreating` 为真、没有目标时，大脑走 MOVE，不进 HUNT / ANGLE / PEEK / PATROL（各给一个"不撤退时会进"的对照）；
+   - `fallback` 为真、没有目标时，大脑走 MOVE，不进 HUNT / ANGLE / PEEK / PATROL（各给一个"不撤退时会进"的对照）；
    - 有目标、轮到本组时，机枪手和火箭筒兵能进 ADVANCE（不撤退时不能）；
    - `mayMove(机枪手, retreating=true)` 轮到 0 组时为真；
    - `skipPick` 在撤退和守点期间为真，`holdUntil` 之后为假；
    - `leader`：机枪手 0 号活着、步枪 1、3 号活着时选 1；只剩机枪手时选它；全死返回 −1。
-   - **守点期间**（`holding` 为真、`retreating` 为假），`sense.retreating`（= `skipPick`）为真；有过期 `lastSeen`、班有巡逻路线时，大脑仍走 MOVE，不进 HUNT / PATROL（复审 A）；
+   - **守点期间**（`holding` 为真、`retreating` 为假），`sense.fallback`（= `skipPick`）为真；有过期 `lastSeen`、班有巡逻路线时，大脑仍走 MOVE，不进 HUNT / PATROL（复审 A）；有目标时机枪手不进 ADVANCE，`tactic` 不朝后找（r3 #1）；
    - `forcePick`：守点结束后为真，扇区不变且已有 goal 时本轮仍重写 goal（班级刷新的离线模拟）；
-   - `throwStep`：不是投掷者 → 0；`throwFrom + 5` → 0；`+6` → 1 且 `smokeAt` 写入；`+41` 才第一次调 → 2 且 `smokeAt` 不变（先超时后出手）；出手后再调 → 0。
+   - `throwStep`：不是投掷者 → 0；`throwFrom + 5` → 0；`+6` → 1 且 `smokeAt` **不变**；之后 `released(now)` 才写入 `smokeAt`；`+41` 才第一次调 → 2 且 `smokeAt` 不变（先超时后出手）；出手后再调 → 0。
    - 威胁点：`tradeKnown` 为假时不用交换点；`threat()` 不返回 `seenOwn` 为假的位置；两者都没有时不撤、`retreatDone` 为真。
 9. **喊话**：
    - `FALL_BACK` 是紧急句：不受普通句 60 tick 间隔限制，200 tick 内不重复；
    - `forState(before, ADVANCE, 双号, false, smoke = true)` 返回 NONE，`smoke = false` 时返回 MOVING；旧 4 参数版本结果不变。
 10. **回归**：
     - 原有各段离线测试全过，旧变异体全杀；
-    - 新变异体全杀，至少包括：阈值 `<=`、`want` 去掉间隔、撤退不跳过选点、`fan` 去掉角度、撤退时机枪手不动、`trigger` 改成 `<=`、`throwStep` 先出手后超时、`sense.retreating` 只取撤退途中、`lob` 不要求下降段；
+    - 新变异体全杀，至少包括：阈值 `<=`、`want` 去掉间隔、撤退不跳过选点、`fan` 去掉角度、撤退时机枪手不动、`trigger` 改成 `<=`、`throwStep` 先出手后超时、`sense.fallback` 只取撤退途中、守点期间机枪手能 ADVANCE、`throwStep` 出手即写 `smokeAt`、`lob` 不要求下降段；
     - 新测试在基线代码上失败（贴输出）。
 11. **录像**（真客户端）三段，每段 10–30 s、≤ 5 MB，中文字幕。日志里要有：
     - `shout smoke`；
@@ -361,3 +362,5 @@
 - TV 通道视线要在烟里穿过约 5.1 格，透光率才低于 0.1。
 
 **复审 r2（Opus 5.5 子会话，11-18）：有条件通过**。必须改卡 A（守点期间大脑行为未定义）、B（撤退方向会用到死者自己的位置）、C（`lob` 落点判定未定义，验收 4 的 5 格 +2 做不到）；实现时改 D（禁火须在 step 之前）、E（投掷状态机纯化、先超时后出手）、F（扇形开销口径）、G（`mayMove`/`forState` 保留旧重载、不用 grep 合同）；事实两处（移速、goal 也在 spawn 写）。r3 已全部改入第 2、3、4、7 段；疑问"用户同意范围"转整合会话确认。
+
+**r3 差异核对（同一审卡子会话）**：A–G、事实、lob 期望值（独立复算 9 格一致）到位；仍需 2 条：守点期间遇敌会继续后撤（拆成 `fallback` / `retreating` 两个标志）；`throwStep` 出手即写 `smokeAt` 与放弃冲突（改为 `released(now)` 在实体生成成功后写）。另 `threat()` 比新旧需 `threatAt()`。r4 已改入；审卡者明确这两条改完核对差异即可。
