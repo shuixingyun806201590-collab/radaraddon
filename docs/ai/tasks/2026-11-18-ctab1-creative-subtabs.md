@@ -319,3 +319,46 @@
 - L1：`swallowedButton` 没在 `onInit`、`onClosing` 时清。
 - L2：`outsideHookSeen` 误报。
 - L3：§5 自检数字不对。
+
+### 代码审查 r3（审卡会话；对象 `feat/ctab1-subtabs@ef756d854`，含 r8/r9 档案夹 + 小类 `85881c932`，2026-11-18）
+**结论：修后合**，只剩 1 中、1 低，修完我看一眼数字和截图即可，不再全量复审。
+
+**上轮问题**
+- M1 ✓：`--old` 改成替换双参数 `classify`，并要求 `full_coverage` 和 `other_share` 都 FAIL。实跑 OLD FAILS as expected（OTHER 1530/1530）。
+- L1 ✓：`onInit`、`onClosing` 时清 `swallowedButton`。
+- L2 ✓：Mixin 入口无条件调 `noteOutsideHook()`。
+- L5 ✓：`updateBounds` 上下各加 `ceil((out+16)·sin(maxTilt))+3`，左侧加 2。
+- L3 部分：§5 写 `--old` 47 项失败，实跑是 **51** 项（r9 新增的小类和语言检查也一起失败了）。其余数字（65/65、10/10、merge-tree）对得上。
+
+**离线测试（审查环境实跑）**
+- 默认：65/65。
+- 变异：10/10 被杀。
+- `--old`：fail=51，判 OLD FAILS。
+- 小类覆盖与非空、41 个中英语言键齐全 ✓。
+
+**r8/r9 小类**
+- `CreativeSubTabRules.section/sections` 仍是纯 Java、用顶层数据结构；只在大类内再分，`classify` 结果不变。
+- 过滤条件是"大类相同且（未选小类或小类相同）"；选大类时把小类重置为 null；`reset()` 清掉小类缓存。
+- 我抽查了几组分类结果：
+  - 发射挂架/烟幕 196 件，全是 `*smokelauncher*` 系列；
+  - 装甲/舱盖 49 件，全是 `tankershatch*`；
+  - 火炮/瞄具 76 件，全是 scope 系列；
+  - 电子/控制台 52 件，全是 console 部件。
+  - 分得合理。
+- 点击、防掉落、JEI 共用的仍是 `CreativeSubTabPapers` 一个矩形：文件条在档案夹上方，`updateBounds` 展开时已把各档案夹文件条的高度算进 `top`，`docAt` 也只认悬停档案夹上方的那些条 ✓。
+
+**中**
+- M7 最小界面（240 高）下，第一个档案夹的第一张文件跑到屏幕外，验收 12 也没按 r9 重跑。
+  - 场景：MC 默认窗口 854×480 自动缩放（界面 427×240），或 960×720 缩放 3，`topPos=52`。展开时 `tgtY[0] = 52-18 = 34`，"雷达电子"有 7 个小类；`strip()` 最小 6 px → 文件顶在 `34-7×6 = -8`。
+  - 后果："雷达"那张文件整条在屏幕外（-8..-2）点不到，第二张只露出一半；点击矩形的 `top` 也是负数。
+  - §6.2 里验收 12 的矩形数字还是 r5 收纳栏的（`[8,56]-[60,70]`），r9 没有在 320×240 重跑。
+  - 修法：展开时 `tgtY[i] = max(guiTop-18+i·STEP, 2 + docs(i).size()·6 + swing)`，或者整列下移；最小 strip 保证在屏内。然后按验收 12 口径，在 320×240 和 427×240 重跑：日志打印 bounds 和每张文件的 top，断言都 ≥0、底边 ≤height，并截图。
+
+**低**
+- L3 余项：§5 的 `--old` 失败数改成 51。
+
+**运行待验（不变）**
+1. 全模组 `compileJava --offline`；
+2. `/radar_ctab dump` 转储后重跑验收 1、6；
+3. 验收 13、14；
+4. 整合包实机：外观、JEI 让位、服务端不换 jar 能否进。
