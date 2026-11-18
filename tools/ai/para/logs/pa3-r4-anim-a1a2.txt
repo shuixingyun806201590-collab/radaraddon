@@ -1,0 +1,16 @@
+# anim review 8.8 A1/A2 (20bb6512), full 30 m/s; old = bf07f0c1 (body pose pushPose/popPose), new = bf07f0c1 + 20bb6512 (para sources only; bf07f0c1..cc54a41a has no para/parachute change)
+# ParaP3BodyProbe: -Dpara.bodyprobe=true per-pose body() stats; -Dpara.cancelpre=true a LOWEST Pre listener added at runtime cancels every 3rd draw with a body pose
+## a8old-stats: RESULT mode full: PASS | exit 0 after 124 s
+P3-BODY per pose {ticks, with body, max|lean|, max|roll|, max drop}: CANOPY {505, 505, 0.000, 0.181, 0.000} EXIT {60, 60, 0.611, 0.000, 0.550} FREEFALL {188, 188, 0.000, 0.000, 0.000} GATHER {119, 119, 0.262, 0.000, 0.500} HOOK_UP {692, 692, 0.000, 0.000, 0.000} IN_DOOR {36, 36, 0.323, 0.000, 0.093} LAND_ROLL {50, 50, 0.000, 1.391, 0.443} NONE {8350, 32, 0.000, 0.000, 0.757} STAND_UP {30, 13, 0.000, 0.000, 0.600}
+P3-CANCEL Pre of paratroopers with a body pose seen 0, cancelled 0
+## a8new-stats: RESULT mode full: PASS | exit 0 after 116 s
+P3-BODY per pose {ticks, with body, max|lean|, max|roll|, max drop}: CANOPY {567, 567, 0.000, 0.181, 0.000} EXIT {70, 70, 0.611, 0.000, 0.550} FREEFALL {187, 187, 0.000, 0.000, 0.000} GATHER {120, 120, 0.262, 0.000, 0.500} HOOK_UP {691, 691, 0.000, 0.000, 0.000} IN_DOOR {37, 37, 0.323, 0.000, 0.093} LAND_ROLL {48, 48, 0.000, 1.391, 0.443} NONE {8174, 28, 0.000, 0.000, 0.757} STAND_UP {29, 11, 0.000, 0.000, 0.600}
+P3-CANCEL Pre of paratroopers with a body pose seen 0, cancelled 0
+## a8old-cancel:  | exit 255 after 39 s
+java.lang.IllegalStateException: Pose stack not empty
+	at net.minecraft.client.renderer.LevelRenderer.m_109588_(LevelRenderer.java:1431) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.renderer.LevelRenderer.m_109599_(LevelRenderer.java:1229) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.renderer.GameRenderer.m_109089_(GameRenderer.java:1126) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+## a8new-cancel: RESULT mode full: PASS | exit 0 after 119 s
+P3-BODY per pose {ticks, with body, max|lean|, max|roll|, max drop}: CANOPY {538, 538, 0.000, 0.181, 0.000} EXIT {58, 58, 0.611, 0.000, 0.700} FREEFALL {178, 178, 0.000, 0.000, 0.000} GATHER {80, 80, 0.262, 0.000, 0.500} HOOK_UP {723, 723, 0.000, 0.000, 0.000} IN_DOOR {35, 35, 0.349, 0.000, 0.100} LAND_ROLL {36, 36, 0.000, 1.391, 0.443} NONE {8329, 31, 0.000, 0.000, 0.757} STAND_UP {30, 12, 0.000, 0.000, 0.600}
+P3-CANCEL Pre of paratroopers with a body pose seen 1739, cancelled 579
