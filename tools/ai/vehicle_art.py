@@ -35,11 +35,12 @@ BS_DIR = REPO / "src/main/resources/assets/radaraddon/blockstates"
 DATA_VERSION = 3465  # 1.20.1
 
 M = "radaraddon:"
-RHA = M + "rolledhomogeneousarmourlightgreen"
+RHA = M + "highhardnessarmourlightgreen"
 RIV = M + "rivetedrolledhomogeneousarmourlightgreen"
 SPACED = M + "spacedarmourlightgreen"
 NERA = M + "neralightgreen"
-SLAT = M + "fencearmourlightgreen"
+ERA_LIGHT = M + "neralightgray"
+CHAIN = "minecraft:chain"
 GRILLE = M + "fencearmourtoplightgreen"
 NET = M + "forestcamo"
 SIGHT = M + "tankperiscope_2"
@@ -54,10 +55,9 @@ CBC = "createbigcannons:"
 CC = "copycats:"
 
 # 外部模组方块白名单（不在本模组 blockstates 里的 ID 只许这些）
-EXTERNAL = {CBC + "steel_quickfiring_breech", CBC + "steel_cannon_chamber", CBC + "steel_cannon_barrel",
+EXTERNAL = {CHAIN, CBC + "steel_quickfiring_breech", CBC + "steel_cannon_chamber", CBC + "steel_cannon_barrel",
             CBC + "steel_autocannon_breech", CBC + "steel_autocannon_recoil_spring", CBC + "steel_autocannon_barrel",
-            CC + "copycat_slope", CC + "copycat_slope_layer", CC + "copycat_layer", CC + "copycat_slab",
-            CC + "copycat_vertical_slice", CC + "copycat_beam"}
+            CC + "copycat_slope", CC + "copycat_slope_layer", CC + "copycat_layer", CC + "copycat_slice"}
 
 SIDES = {1: "west", -1: "east"}   # +r = 西
 
@@ -92,21 +92,18 @@ F_REAR, F_FRONT = -6, 5      # 履带排 12 格（≈ 7.2 m）
 
 
 def hull(m: Model, bmpt=False):
+    """履带用本模组 track_heavy 原样（自带侧裙 / 挡泥板，负重轮 / 诱导轮 / 主动轮 / 环带由 GeckoLib 画）。"""
     for side in (1, -1):
         r = 3 * side
         for f in range(F_REAR, F_FRONT + 1):
             m.put(r, 0, f, TRACK, {"facing": "south", "side": "right" if side > 0 else "left",
                                    "front": str(f < F_FRONT).lower(), "back": str(f > F_REAR).lower(), "skirt": "true"})
-        # 挡泥板（2 px 顶板）+ 车尾段储物箱（半格）
-        for f in range(F_REAR, F_FRONT + 1):
-            if -5 <= f <= -1:
-                m.cc(r, 1, f, "copycat_slab", SPACED, facing="up", type="bottom")
-            else:
-                m.cc(r, 1, f, "copycat_layer", RHA, facing="up", layers=1)
-        # 侧裙爆反挂板（履带外侧 4 px 竖板）：T-72B3 前段 4 格；BMPT 全长
-        f0 = F_REAR + 1 if bmpt else 2
-        for f in range(f0, F_FRONT + 1):
-            m.cc(4 * side, 0, f, "copycat_layer", NERA, facing=SIDES[side], layers=2)
+            # 挡泥板上一排储物箱 / 油箱（同 T-72，盖住车体侧壁）
+            if F_REAR + 1 <= f <= F_FRONT - 2:
+                m.cc(r, 1, f, "copycat_layer", SPACED if f % 2 else RHA, facing="up", layers=6)
+            # T-72B3：侧裙前段外挂一排浅色爆反块（贴在履带侧裙上半，6 px 厚）
+            if not bmpt and f >= -1:
+                m.cc(4 * side, 0, f, "copycat_slice", ERA_LIGHT, facing=SIDES[-side], half="top", layers=3)
     for r in range(-2, 3):
         # u=0 下车体；车首下装甲 = 倒挂楔（后侧满高，斜面朝前下）
         for f in range(F_REAR, F_FRONT):
@@ -119,17 +116,19 @@ def hull(m: Model, bmpt=False):
             m.put(r, 1, f, RHA, {"facing": "south"})
         m.cc(r, 1, F_FRONT, "copycat_slope_layer", NERA, facing="north", layers=2)
         m.cc(r, 1, F_FRONT - 1, "copycat_slope_layer", NERA, facing="north", layers=6)
-    # 发动机舱格栅
+        # 车尾斜板
+        m.cc(r, 1, F_REAR - 1, "copycat_slope_layer", RHA, facing="south", layers=6)
+        m.cc(r, 0, F_REAR - 1, "copycat_layer", RHA, facing="south", layers=3)
+    # 发动机舱格栅（只露顶面：格栅块嵌在车体里）
     for r in (-1, 0, 1):
-        for f in (-5, -4, -3):
+        for f in (-5, -4):
             m.put(r, 1, f, GRILLE, {"facing": "south"})
-    # 车尾格栅装甲（两层高）
-    for r in range(-3, 4):
-        for u in (0, 1):
-            m.put(r, u, F_REAR - 1, SLAT, {"facing": "south"})
-    # 车尾伪装网（摊在发动机舱后段）
-    for r in (-2, -1, 0, 1, 2):
+    # 车尾伪装网（摊在发动机舱上）
+    for r in (-2, -1, 1, 2):
         m.put(r, 2, F_REAR, NET, {"face": "floor", "facing": "south"})
+    # 天线
+    m.put(-2, 2, -5, CHAIN, {"axis": "y"})
+    m.put(-2, 3, -5, CHAIN, {"axis": "y"})
     m.put(0, 1, 0, RING)
 
 
@@ -152,42 +151,42 @@ def cannon_line(m: Model, u, parts):
 def build_mbt():
     m = Model("mbt_t72b3")
     hull(m)
-    # 炮塔 u=2：5×5 去四角，前缘楔形爆反
-    for r in range(-2, 3):
-        for f in range(-2, 3):
-            if abs(r) == 2 and abs(f) == 2:
-                continue
+    # 炮塔本体 u=2（一层高，扁平铸造炮塔）：中间 3 列实心，两侧 45° 斜面收窄，后角斜切
+    for f in range(-2, 3):
+        for r in (-1, 0, 1):
             m.put(r, 2, f, RHA, {"facing": "south"})
+        m.cc(2, 2, f, "copycat_slope", RHA, facing="east")
+        m.cc(-2, 2, f, "copycat_slope", RHA, facing="west")
     m.face(0, 2, 1, TRUNNION, carried="false", paint="green")
-    for r in (-2, -1, 0, 1, 2):
+    # 前缘楔块爆反（Kontakt-5 式）：前脸竖直前伸一格；炮下留防盾
+    for r in (-2, -1, 1, 2):
         m.face(r, 2, 3, NERA)
-    for r in (-1, 0, 1):
-        m.cc(r, 2, 4, "copycat_slope", NERA, facing="north")
-    m.cc(2, 2, -2, "copycat_slope", RHA, facing="east")
-    m.cc(-2, 2, -2, "copycat_slope", RHA, facing="west")
-    # 尾舱储物筐 + 卷起的伪装网
-    for r in (-1, 0, 1):
-        m.face(r, 2, -3, GRILLE)
-        m.put(r, 3, -3, NET, {"face": "floor", "facing": "south"})
-    # u=3：两颊斜面、顶板，前缘上斜爆反楔
+    m.cc(0, 2, 3, "copycat_slope_layer", RHA, facing="north", layers=6)
+    # 炮塔顶 u=3：顶板 12 px（炮从炮塔里伸出），两侧与前缘低斜面收口
     for f in range(-2, 2):
         for r in (-1, 1):
-            m.put(r, 3, f, RHA, {"facing": "south"})
-        m.cc(2, 3, f, "copycat_slope", RHA, facing="east")
-        m.cc(-2, 3, f, "copycat_slope", RHA, facing="west")
-    m.cc(0, 3, -2, "copycat_slope", RHA, facing="south")
+            m.cc(r, 3, f, "copycat_layer", RHA, facing="up", layers=6)
+        m.cc(2, 3, f, "copycat_slope_layer", RHA, facing="east", layers=3)
+        m.cc(-2, 3, f, "copycat_slope_layer", RHA, facing="west", layers=3)
     for r in (-2, -1, 1, 2):
-        m.cc(r, 3, 2, "copycat_slope", NERA, facing="north")
-    # 主炮：125 mm 级，耳轴 (0,2,1) 正上方起，炮管伸出车首
+        m.cc(r, 3, 2, "copycat_slope_layer", NERA, facing="north", layers=3)
+    m.cc(0, 3, -2, "copycat_slope_layer", RHA, facing="south", layers=3)
+    # 尾舱储物筐 + 伪装网
+    for r in range(-2, 3):
+        m.cc(r, 2, -3, "copycat_layer", SPACED, facing="up", layers=5)
+    for r in (-1, 0, 1):
+        m.put(r, 3, -3, NET, {"face": "floor", "facing": "south"})
+    # 主炮：125 mm 级，耳轴 (0,2,1) 正上方起，炮管伸出车首约 7 格
     parts = [(-1, CBC + "steel_quickfiring_breech", {"axis_along_first": "true"}),
              (0, CBC + "steel_cannon_chamber", {}), (1, CBC + "steel_cannon_chamber", {})]
-    parts += [(f, CBC + "steel_cannon_barrel", {}) for f in range(2, 10)]
+    parts += [(f, CBC + "steel_cannon_barrel", {}) for f in range(2, 11)]
     cannon_line(m, 3, parts)
-    # 炮塔顶：车长机枪、炮长瞄准镜箱、烟幕弹发射器
+    # 炮塔顶：车长机枪、炮长瞄准镜箱、烟幕弹发射器、天线
     m.face(-1, 4, -1, MG)
     m.face(1, 4, 0, SIGHT)
-    m.face(1, 4, 1, SMOKE, pitch="0")
-    m.face(-1, 4, 1, SMOKE, pitch="0")
+    m.face(2, 3, 3, SMOKE, pitch="0")
+    m.face(-2, 3, 3, SMOKE, pitch="0")
+    m.put(1, 4, -1, CHAIN, {"axis": "y"})
     glue_turret(m)
     return m
 
@@ -197,20 +196,15 @@ def build_mbt():
 def build_bmpt():
     m = Model("bmpt_terminator")
     hull(m, bmpt=True)
-    # 低矮武器站：u=2 底座 5×5 去四角，u=3 中央炮座
-    for r in range(-2, 3):
-        for f in range(-2, 3):
-            if abs(r) == 2 and abs(f) == 2:
-                continue
-            m.put(r, 2, f, RHA, {"facing": "south"})
-    for r in (-2, 2):
-        m.cc(r, 2, 3, "copycat_slope", NERA, facing="north")
+    # 低矮武器站底座 u=2：3 宽 × 5 长，前缘斜楔，两侧斜裙
     for r in (-1, 0, 1):
-        m.cc(r, 2, 3, "copycat_slope_layer", NERA, facing="north", layers=6)
-    for r in (-1, 1):
-        for f in (-2, -1, 0, 1):
-            m.put(r, 3, f, RHA, {"facing": "south"})
-        m.cc(r, 3, 2, "copycat_slope", NERA, facing="north")
+        for f in range(-2, 3):
+            m.put(r, 2, f, RHA, {"facing": "south"})
+        m.cc(r, 2, 3, "copycat_slope", NERA, facing="north")
+        m.cc(r, 2, -3, "copycat_slope_layer", RHA, facing="south", layers=4)
+    for side in (1, -1):
+        for f in range(-2, 3):
+            m.cc(2 * side, 2, f, "copycat_slope_layer", RHA, facing=SIDES[-side], layers=4)
     m.face(0, 2, -1, TRUNNION, carried="false", paint="green")
     # 30 mm 机关炮（耳轴正上方起：炮闩、复进簧、6 节炮管）
     parts = [(-2, CBC + "steel_autocannon_breech", {"handle": "false"}),
@@ -218,20 +212,23 @@ def build_bmpt():
     parts += [(f, CBC + "steel_autocannon_barrel", {"assembled": "false", "end": "flanged" if f == 5 else "nothing"})
               for f in range(0, 6)]
     cannon_line(m, 3, parts)
-    # 炮座两侧导弹发射筒（各一组双联）
+    # 炮两侧装甲罩
+    for r in (-1, 1):
+        for f in (-2, -1):
+            m.cc(r, 3, f, "copycat_layer", RHA, facing="up", layers=5)
+        m.cc(r, 3, 0, "copycat_slope_layer", NERA, facing="north", layers=5)
+    # 炮座两侧导弹发射筒（各两组双联，上下叠）
     for side in (1, -1):
-        m.face(2 * side, 3, 0, ATGM)
         m.face(2 * side, 3, -1, ATGM)
-        m.cc(2 * side, 3, -2, "copycat_slope", RHA, facing=SIDES[-side])
-    # 尾舱、观瞄、烟幕
-    for r in (-1, 0, 1):
-        m.face(r, 2, -3, GRILLE)
-    m.face(1, 4, -1, SIGHT)
-    m.face(-1, 4, 0, SMOKE, pitch="0")
-    m.face(1, 4, 0, SMOKE, pitch="0")
+        m.face(2 * side, 3, 0, ATGM)
+    # 观瞄、烟幕、天线
+    m.face(1, 4, -2, SIGHT)
+    m.face(-1, 4, -2, SMOKE, pitch="0")
+    m.put(0, 3, -3, CHAIN, {"axis": "y"})
+    m.put(0, 4, -3, CHAIN, {"axis": "y"})
     # 车首两侧挡泥板上的榴弹发射器
     for side in (1, -1):
-        m.face(3 * side, 2, 4, AGS)
+        m.face(3 * side, 1, 4, AGS)
     glue_turret(m)
     return m
 
@@ -344,33 +341,76 @@ def _material_texture(assets, mc, name):
     return next(iter(tex.values()), "minecraft:block/stone")
 
 
-def _voxel_elements(name, props, texture, res=8):
-    """copycat 外形按 res³ 体素近似成模型元素（斜面成台阶；仅预览用，游戏里由 Copycats+ 画真斜面）。"""
-    polys = [cs.planes(p) for p in cs.polys(name, props)]
-    step = 1.0 / res
-    occ = set()
-    for i in range(res):
-        for j in range(res):
-            for k in range(res):
-                c = ((i + .5) * step, (j + .5) * step, (k + .5) * step)
-                if any(cs.inside(pl, c) for pl in polys):
-                    occ.add((i, j, k))
+def _obj(name, props):
+    """copycat 外形 → OBJ 文本（真斜面；每面按主法向平面投影取贴图坐标）。"""
+    out, vi = ["usemtl #t"], 1
+    for v, faces in cs.polys(name, props):
+        c = [sum(p[i] for p in v) / len(v) for i in range(3)]
+        for f in faces:
+            pts = [v[i] for i in f]
+            a = [pts[1][i] - pts[0][i] for i in range(3)]
+            b = [pts[2][i] - pts[0][i] for i in range(3)]
+            n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+            if sum(n[i] * (pts[0][i] - c[i]) for i in range(3)) < 0:
+                pts = pts[::-1]
+                n = [-x for x in n]
+            ax = max(range(3), key=lambda i: abs(n[i]))
+            uax = [k for k in range(3) if k != ax]
+            for q in pts:
+                out.append("v %.4f %.4f %.4f" % tuple(q))
+                out.append("vt %.4f %.4f" % (q[uax[0]], 1 - q[uax[1]] if uax[1] == 1 else q[uax[1]]))
+            out.append("f " + " ".join(f"{vi + k}/{vi + k}" for k in range(len(pts))))
+            vi += len(pts)
+    return "\n".join(out) + "\n"
+
+
+GEO = REPO / "src/main/resources/assets/radaraddon/geo/track_heavy.geo.json"
+FACE_FLIP = {"north": "south", "south": "north", "east": "west", "west": "east", "up": "up", "down": "down"}
+
+
+def _geo_bones():
+    g = json.loads(GEO.read_text())["minecraft:geometry"][0]
+    return {b["name"]: b for b in g["bones"]}
+
+
+def track_parts(bones, kind, right):
+    """本模组履带活动件的静止姿态 → 预览模型元素（朝南）：中间格双负重轮，车头格诱导轮，车尾格主动轮；每格下段 / 上段各 4 块履带板。
+    GeckoLib 约定：车头 = −Z、外侧 = +X、原点 = 方块底面中心；诱导轮静止位 z −16、主动轮 +16（渲染器 posZ ∓16 放进本格）。"""
+    def cubes(name, dz=0.0, dy=0.0):
+        for c in bones[name].get("cubes", []):
+            yield c, dz, dy
+    parts = []
+    if kind == "front":
+        parts += list(cubes("idler", 16.0))
+    elif kind == "rear":
+        parts += list(cubes("sprocket", -16.0))
+    else:
+        parts += list(cubes("road"))
+    for z in (-6.0, -2.0, 2.0, 6.0):                       # 下段履带板（节距 4 px）
+        parts += list(cubes("link", z))
+    if kind == "mid":
+        for z in (-6.0, -2.0, 2.0, 6.0):                   # 上段（压在负重轮顶上）
+            parts += list(cubes("link", z, 16.5))
+    sx = -1 if right else 1                                 # 右侧外侧 = 西（−x）
     els = []
-    for j in range(res):
-        for k in range(res):
-            i = 0
-            while i < res:
-                if (i, j, k) in occ:
-                    i0 = i
-                    while i < res and (i, j, k) in occ:
-                        i += 1
-                    fr = [i0 * 16 / res, j * 16 / res, k * 16 / res]
-                    to = [i * 16 / res, (j + 1) * 16 / res, (k + 1) * 16 / res]
-                    els.append({"from": fr, "to": to, "faces": {f: {"texture": "#t"} for f in
-                                                                ("down", "up", "north", "south", "west", "east")}})
-                else:
-                    i += 1
-    return {"textures": {"t": texture, "particle": texture}, "elements": els}
+    for c, dz, dy in parts:
+        ox, oy, oz = c["origin"]
+        w, h, d = c["size"]
+        xs = sorted((8 + sx * ox, 8 + sx * (ox + w)))
+        zs = sorted((8 - (oz + dz), 8 - (oz + d + dz)))
+        el = {"from": [xs[0], oy + dy, zs[0]], "to": [xs[1], oy + h + dy, zs[1]], "faces": {}}
+        for fn, fv in c["uv"].items():
+            u, v = fv["uv"]
+            uw, vh = fv["uv_size"]
+            key = fn if not (fn in ("east", "west") and sx < 0) else FACE_FLIP[fn]
+            key = FACE_FLIP[key] if key in ("north", "south") else key
+            el["faces"][key] = {"texture": "#t", "uv": [u / 4, v / 4, (u + uw) / 4, (v + vh) / 4]}
+        rot = c.get("rotation")
+        if rot and rot[0]:
+            px, py, pz = c["pivot"]
+            el["rotation"] = {"origin": [8 + sx * px, py + dy, 8 - (pz + dz)], "axis": "x", "angle": -rot[0]}
+        els.append(el)
+    return {"textures": {"t": "radaraddon:block/track", "particle": "radaraddon:block/track"}, "elements": els}
 
 
 def render(models, jars: Path, out: Path):
@@ -386,20 +426,33 @@ def render(models, jars: Path, out: Path):
     written = []
     n = 0
 
-    def standin(model_json):
+    def standin(model_json, obj=None):
         nonlocal n
         n += 1
+        if obj is not None:
+            (tmp / f"assets/vart/models/block/s{n}.obj").write_text(obj)
+            model_json = {"loader": "forge:obj", "model": f"vart:models/block/s{n}.obj", "textures": model_json}
         (tmp / f"assets/vart/models/block/s{n}.json").write_text(json.dumps(model_json))
         (tmp / f"assets/vart/blockstates/s{n}.json").write_text(json.dumps({"variants": {"": {"model": f"vart:block/s{n}"}}}))
         return f"vart:s{n}"
 
-    # 履带：游戏里由 GeckoLib 方块实体画环带；离线图用深色带 + 负重轮近似
-    tread = "minecraft:block/polished_blackstone"
-    wheel = "minecraft:block/gray_concrete"
-    track_model = {"textures": {"t": tread, "w": wheel, "particle": tread}, "elements": [
-        {"from": [0, 0, 0], "to": [16, 2, 16], "faces": {f: {"texture": "#t"} for f in ("down", "up", "north", "south", "west", "east")}},
-        {"from": [0, 14, 0], "to": [16, 16, 16], "faces": {f: {"texture": "#t"} for f in ("down", "up", "north", "south", "west", "east")}},
-        {"from": [1, 3, 3], "to": [15, 13, 13], "faces": {f: {"texture": "#w"} for f in ("down", "up", "north", "south", "west", "east")}}]}
+    bones = _geo_bones()
+
+    def track_state(b):
+        """多部件：履带方块自己的静态模型（侧裙 / 安装板）+ 活动件静止姿态。"""
+        right = b.props["side"] == "right"
+        kind = "front" if b.props["front"] == "false" else "rear" if b.props["back"] == "false" else "mid"
+        key = ("track", right, kind, b.props["skirt"])
+        if key not in cache:
+            nonlocal n
+            n += 1
+            (tmp / f"assets/vart/models/block/s{n}.json").write_text(json.dumps(track_parts(bones, kind, right)))
+            ref, rx, ry, _ = mc.variants(assets, TRACK, b.props)[0]
+            (tmp / f"assets/vart/blockstates/s{n}.json").write_text(json.dumps({"multipart": [
+                {"apply": {"model": ref, "x": rx, "y": ry}}, {"apply": {"model": f"vart:block/s{n}"}}]}))
+            cache[key] = f"vart:s{n}"
+        return cache[key]
+
     cache = {}
     for build in models:
         m = build()
@@ -409,12 +462,11 @@ def render(models, jars: Path, out: Path):
             if b.name.startswith(CC):
                 key = (b.name, tuple(sorted(b.props.items())), b.nbt["Material"]["Name"])
                 if key not in cache:
-                    cache[key] = standin(_voxel_elements(b.name, b.props, _material_texture(assets, mc, key[2])))
+                    tex = _material_texture(assets, mc, key[2])
+                    cache[key] = standin({"t": tex, "particle": tex}, _obj(b.name, b.props))
                 st = cache[key]
             elif b.name == TRACK:
-                if "track" not in cache:
-                    cache["track"] = standin(track_model)
-                st = cache["track"]
+                st = track_state(b)
             else:
                 st = b.name + ("[" + ",".join(f"{k}={v}" for k, v in sorted(b.props.items())) + "]" if b.props else "")
             lines.append(f"{x} {y} {z} {st}")
@@ -423,7 +475,7 @@ def render(models, jars: Path, out: Path):
         dst = out / f"{m.key}.png"
         cmd = [sys.executable, str(REPO / "tools/ai/mc-render/mc_render.py"), "--assets",
                ",".join([str(tmp)] + [str(s) for s in srcs]), "--blocks", str(bl), "--out", str(dst),
-               "--view", "iso,iso2", "--size", "1400x900", "--zoom", "0.85"]
+               "--view", "iso,side", "--size", "1400x900", "--zoom", "1.15"]
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         shutil.rmtree(out / f"{m.key}.scene", ignore_errors=True)   # 渲染器中间文件，不入库
         written += sorted(out.glob(m.key + "*.png"))

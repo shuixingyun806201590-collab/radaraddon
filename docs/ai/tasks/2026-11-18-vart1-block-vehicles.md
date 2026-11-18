@@ -46,12 +46,18 @@
 
 ## 6 结果
 - 用户 11-18 拍板：“先做模型 不加入AI” → 题 4 = 只做结构模板、不导出 TAOV；其余按默认。
-- 做了：`tools/ai/vehicle_art.py`（gen / check / render）；`structures/vehicle_art/mbt_t72b3.nbt`（273 块，9×5×17）与 `bmpt_terminator.nbt`（270 块，9×5×14）；预览 `docs/ai/previews/vart1/*-iso{,2}.png`。
-- 离线已验：`vehicle_art.py check` 12 项 PASS（NBT = 方块表、ID 全在本模组 blockstates / 白名单、copycat 带同材质 Item、耳轴上方是 CBC 炮件、胶框对称且只框炮塔、尺寸）。
-- 未编译 / 未部署（只加资源与工具）；运行待验：`/place template radaraddon:vehicle_art/mbt_t72b3`、`…/bmpt_terminator` 放出无缺块 / X 框；座圈激活带走炮塔；耳轴组炮。
-- 预览说明：copycat 斜面按 2 px 体素台阶近似；履带用深色带 + 负重轮替身（游戏里由 GeckoLib 画环带）。
+- v1（`effceee7`）用户评“一坨”。v2 返修：
+  - 履带改回本模组 `track_heavy` 原样（用户：“履带系统我们mod有”），`skirt=true` 用自带侧裙，不再自拼假侧裙；
+  - 挡泥板上一排储物箱 / 油箱盖住车体侧壁；T-72B3 侧裙前段外挂一排浅灰爆反块；
+  - 炮塔：一层本体 + 两侧 45° 斜面收窄，前缘竖直楔块 + 12 px 顶板（炮从炮塔里伸出），烟幕弹 / 机枪 / 瞄准镜 / 天线；
+  - 装甲换纹理更素的 `highhardnessarmourlightgreen`；去掉车尾两层格栅墙、炮塔尾部格栅笼。
+- 预览：copycat 按 `copycat_shapes` 真斜面画（OBJ）；履带 = 方块静态模型 + `geo/track_heavy.geo.json` 的负重轮 / 诱导轮 / 主动轮 / 履带板静止姿态。
+- 文件：`structures/vehicle_art/mbt_t72b3.nbt`（273 块）、`bmpt_terminator.nbt`（238 块）；预览 `docs/ai/previews/vart1/*-{iso,side}.png`。
+- 离线已验：`vehicle_art.py check` 12 项 PASS。未编译 / 未部署；运行待验同上（放置、座圈激活、耳轴组炮）。
 
 ## 7 风险与未知
 - 强力胶实体随 `/place` 旋转：胶框已做成以座圈为中心对称，但未实机确认 Create 胶实体在结构模板里旋转是否正确。
 - BMPT 用耳轴装 CBC 机关炮（炮闩 + 复进簧 + 6 节炮管）未实机验；真车双 30 mm 这里只做一门（一座圈一耳轴最稳）。
+- 本模组履带侧裙是沙色（履带美术 R2 配色），绿车上色差明显；要统一需另开履带涂装卡。
+- 履带板在方块底下约 8 px：放置时脚下要留一格（`/place template … ~ ~1 ~`）或组装成 VS 船。
 - copycat 材质用带 facing 的本模组装甲块（`Material` 只写方块名 = 默认朝向），Copycats+ 是否接受未实机验。
