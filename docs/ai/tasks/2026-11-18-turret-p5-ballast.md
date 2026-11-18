@@ -9,7 +9,7 @@
 - 审查：整合会话指定的 Opus 会话（先审卡，再审代码）；不是执行会话
 - 基线：`feat/turret-loader@79fb1f10` 之后含 P2b / L1 的整合线（开工时写死提交号）｜分支名：`feat/turret-p5-ballast`
 - 部署：本卡不部署；合线后由 Grok 构建部署
-- 相关技术卡：[TK-022](../../../工作经验/tech/TK-022-turret-ring.md)（炮塔）、[TK-010](../../../工作经验/tech/TK-010-ground-ai-tank.md)（TAOV 池船按质量判死、质量读法）、VS 物理规则 `.cursor/rules/vs-physics.mdc`（施力只走 `VsPhysics`）
+- 相关技术卡：[TK-022](../../../工作经验/tech/TK-022-turret-ring.md)（炮塔）、[TK-010](../../../工作经验/tech/TK-010-taov-tank-turret.md)（TAOV 池船按质量判死、质量读法）、VS 物理规则 `.cursor/rules/vs-physics.mdc`（施力只走 `VsPhysics`）
 - 不许碰：Registry ID、网络包、主通道协议；`VsFloodInducer` / `floodLoad` / `airLift` 的行为（AIRC 在用，一条船只有一个水重槽位，不能借）；TAOV 源码与 `ai/ground/body/GroundTaovTurret`；`crew/*`
 - 要动的共享文件（**需整合会话登记 vs2 owner**）：`vs2/VsPhysics.java` 只加一个静态方法；新增 `vs2/VsTurretLoadInducer.java`
 
