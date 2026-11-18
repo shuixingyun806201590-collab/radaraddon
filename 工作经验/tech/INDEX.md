@@ -60,3 +60,5 @@
 - [TK-018](TK-018-crew-control.md)：车组控制（陆战，GHPC 式选座 + NPC 补位 + 经乘员操作驾驶/炮手/车长）先验卡：玩家无键盘驾驶入口、只能写 `GroundDriveOverride`、炮塔无租约、单写者、状态不挂船号、独立通道；[PL-020](../../docs/ai/plans/PL-020-crew-control-20261117.md) D1–D7 已定；P1 乘员 NPC 复查通过可合（`feat/crew-p1-npc`），P2–P4 未开工。
 - [TK-019](TK-019-npc-walk-on-vs-hull.md)：NPC 在 VS 机身上走（伞兵 PA-0 小样）：飞行中自己的船上路线 + 船本地转向 16 格全过；原版寻路在地面机身上不可用；船上门按船坞坐标开、梯子可爬；出舱清拖拽 + 继承机速由 PC-7 做；真走客户端每帧跳 ∝ 速度、隐形载体平滑；NaN 力会崩 VS 物理线程；地面停放船体会挡住原版寻路的直线（P1 录屏 11-17）。PA-1 卡可开工（`feat/para-p1-board`）。
 - [TK-020](TK-020-town-nav-refs.md)：城镇寻路参考场景（地面 AI 训练用）：12 个城 `ground_worlds.py --refs` 导出、坦克尺 `CityTankChecks`（站得下 4.25 / 原地转 4.8 / 连到广场）、v50 与 v51 对照、难点（街口、桥、两层码头、首都环街）。
+
+- [TK-021](TK-021-vs-ship-tether.md)：VS 船与船（或船与地）之间的绳——自有物理线程 inducer 每子步算单向弹簧阻尼、两端各发带逆惯量快照、超拉放绳防回弹、收绳渐减、多绳分摊、静止端当固定点；钩锁炮 GRP-1 首用；A 期代码、离线测试、容器真 VS 对拉已完成（`feat/grapple-cannon`，审查 r2 通过），B 期炮与钩弹在审。

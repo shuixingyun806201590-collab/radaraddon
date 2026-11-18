@@ -56,6 +56,10 @@ public final class NavalCbcBridge {
 			MountedBigCannonContraption cannon, @Nullable Entity projectile, float requested) {
 		// TC-2 rule 1: remember which ship fired our shell, so its own hull is transparent to it.
 		com.yourname.radaraddon.munitions.OwnShipCbcBridge.stampLaunch(level, poce, projectile);
+		// GRP-1: a grapple hook is bound to its cannon here, before it enters the world (bind never throws)
+		if (projectile instanceof com.yourname.radaraddon.grapple.GrappleHookProjectile hook) {
+			com.yourname.radaraddon.grapple.GrappleCannons.bind(level, poce, cannon, hook);
+		}
 		NavalCannonFireFx.onProjectileShot(level, poce, cannon, projectile, requested);
 		if (poce != null && NavalCannonIds.isNavalContraption(cannon)) {
 			NavalHullOps.checkLegacy(level, cannon, poce.blockPosition());
@@ -82,6 +86,16 @@ public final class NavalCbcBridge {
 
 	public static boolean isNavalBlock(@Nullable Block block) {
 		return NavalCannonIds.isNavalBlock(block);
+	}
+
+	/**
+	 * GRP-1: the grapple hook goes into a grapple barrel or breech only - no CBC cannon, no naval tube. Its own rule:
+	 * riding on isNavalMunition let naval tubes take it, since isNavalBlock answers for the host without knowing which
+	 * munition asks (GRP-1 B-a review r2, item 4).
+	 */
+	public static boolean refusesHook(@Nullable Block munition, @Nullable Block host) {
+		return com.yourname.radaraddon.grapple.GrappleCannons.isHook(munition)
+				&& !com.yourname.radaraddon.grapple.GrappleCannons.isGrappleBlock(host);
 	}
 
 	// ---- MixinCannonBehaviorNavalJoin

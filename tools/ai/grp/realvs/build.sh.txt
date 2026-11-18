@@ -1,0 +1,15 @@
+#!/bin/bash
+# GRP-1 A3: the real rope sources + test stand-ins + driver, compiled with official names, renamed to SRG
+set -e
+S=$(cd "$(dirname "$0")/.." && pwd); T=$S/grp
+R=/home/user/radaraddon/src/main/java; J=$R/com/yourname/radaraddon
+export JAVA_TOOL_OPTIONS=
+CP="$(cat $S/cp.txt):$(ls $S/vsjars/*.jar | tr '\n' ':')$S/mods/valkyrienskies-120-2.3.0-beta.10.jar:$S/mods/kotlinforforge-4.11.0-all.jar"
+rm -rf $T/out $T/jar && mkdir -p $T/out $T/jar
+javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$CP" -sourcepath "$T/src:$R" -d $T/out $(find $T/src -name "*.java") \
+  $J/grapple/*.java $J/vs2/Tether*.java $J/vs2/VsTetherInducer.java 2>&1 | grep -v "^Note:" || true
+cp -r $T/out/* $T/jar/ && cp -r $T/res/* $T/jar/
+(cd $T/jar && jar cf ../grp-official.jar . )
+java -jar $S/client/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input $T/grp-official.jar --output $T/grp.jar \
+  --names $S/official2srg.tsrg --lib $S/mc-forge-official.jar --lib $S/mods/valkyrienskies-120-2.3.0-beta.10.jar 2>&1 | tail -1
+ls -la $T/grp.jar

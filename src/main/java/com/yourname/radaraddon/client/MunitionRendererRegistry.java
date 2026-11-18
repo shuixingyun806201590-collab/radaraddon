@@ -38,6 +38,9 @@ public class MunitionRendererRegistry {
                 ctx -> new BigCannonProjectileRenderer(ctx));
         event.registerEntityRenderer(RadarAddonMod.NAVAL_AP_SHOT_ENTITY.get(),
                 ctx -> new BigCannonProjectileRenderer(ctx));
+        // GRP-1: CBC draws the flying hook with its block model along its flight
+        event.registerEntityRenderer(RadarAddonMod.GRAPPLE_HOOK_ENTITY.get(),
+                ctx -> new BigCannonProjectileRenderer(ctx));
         event.registerEntityRenderer(RadarAddonMod.NAVAL_LANDING_POD_ENTITY.get(),
                 NavalLandingPodRenderer::new);
         event.registerEntityRenderer(RadarAddonMod.HEAVY_ROCKET_ENTITY.get(),

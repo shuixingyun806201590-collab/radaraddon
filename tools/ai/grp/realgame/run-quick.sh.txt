@@ -1,0 +1,11 @@
+#!/bin/bash
+# GRP-1 B1 quick run without recording: run-quick.sh <jar> <tag>; writes vid/q-<tag>.log and game-grpb/run-<tag>.out
+S=$(cd "$(dirname "$0")/.." && pwd); C=$S/client; G=$C/game-grpb
+cp "$1" $G/mods/grpb.jar
+rm -rf $G/saves/grpsea $C/grp-cannon.log $G/screenshots $G/logs
+cp -r $G/saves/grpsea-clean $G/saves/grpsea && rm -f $G/saves/grpsea/session.lock
+export JAVA_TOOL_OPTIONS= LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+cd $C
+timeout ${3:-1700} xvfb-run -n 97 -s "-screen 0 1280x720x24" bash launch-grpb.sh > game-grpb/run-$2.out 2>&1
+echo "exit $?"
+cp grp-cannon.log vid/q-$2.log 2>/dev/null

@@ -2799,5 +2799,14 @@
   "subtitles.radaraddon.hit_penetrate": "Armour penetrated",
   "subtitles.radaraddon.hit_nonpen": "Round strikes armour",
   "subtitles.radaraddon.hit_surface": "Round impacts",
-  "subtitles.radaraddon.hit_flyby": "Round flies past"
+  "subtitles.radaraddon.hit_flyby": "Round flies past",
+  "block.radaraddon.grapple_barrel": "Grapple Cannon Barrel",
+  "block.radaraddon.grapple_breech": "Grapple Winch Breech",
+  "block.radaraddon.grapple_hook": "Grapple Hook Shell",
+  "entity.radaraddon.grapple_hook": "Grapple Hook",
+  "message.radaraddon.grapple.power": "Pull level %s: %s kN",
+  "message.radaraddon.grapple.hook_only": "A grapple cannon takes only grapple hooks",
+  "message.radaraddon.grapple.not_grapple": "Only a grapple cannon can fire a grapple hook - the hook is lost",
+  "message.radaraddon.grapple.limit": "Too many grapple ropes on this server (64) - the hook is lost",
+  "message.radaraddon.grapple.refused": "The rope did not hold: %s"
 }

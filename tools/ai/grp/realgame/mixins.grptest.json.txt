@@ -1,0 +1,11 @@
+{
+    "required": true,
+    "minVersion": "0.8",
+    "package": "com.yourname.radaraddon.mixin",
+    "compatibilityLevel": "JAVA_17",
+    "mixins": [
+        "cbc.MixinBigCannonNavalMunition",
+        "cbc.MixinMountedBigCannonFire"
+    ],
+    "injectors": { "defaultRequire": 0 }
+}

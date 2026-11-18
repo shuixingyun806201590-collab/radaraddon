@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S",
+    "S",
+    "S"
+  ],
+  "key": {
+    "S": {
+      "item": "create:iron_sheet"
+    }
+  },
+  "result": {
+    "item": "radaraddon:grapple_barrel",
+    "count": 2
+  }
+}

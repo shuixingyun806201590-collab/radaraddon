@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=up": {
+      "model": "radaraddon:block/grapple_hook"
+    },
+    "facing=down": {
+      "model": "radaraddon:block/grapple_hook",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "radaraddon:block/grapple_hook",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/grapple_hook",
+      "x": 90,
+      "y": 180
+    },
+    "facing=east": {
+      "model": "radaraddon:block/grapple_hook",
+      "x": 90,
+      "y": 90
+    },
+    "facing=west": {
+      "model": "radaraddon:block/grapple_hook",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

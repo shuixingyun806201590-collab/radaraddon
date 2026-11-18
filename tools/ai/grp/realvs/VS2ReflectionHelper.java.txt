@@ -1,0 +1,18 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.server.MinecraftServer;
+import net.minecraftforge.server.ServerLifecycleHooks;
+import org.valkyrienskies.core.api.ships.LoadedServerShip;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+/** GRP-1 A3 self-test: the helper the inducers ask for, answered with the VS API itself (as the AIRC self-test). */
+public final class VS2ReflectionHelper {
+	public static Object asLoadedServerShip(Object ship) {
+		if (ship instanceof LoadedServerShip) return ship;
+		MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+		if (server == null || !(ship instanceof Ship s)) return null;
+		Object loaded = VSGameUtilsKt.getShipObjectWorld(server).getLoadedShips().getById(s.getId());
+		return loaded instanceof LoadedServerShip ? loaded : null;
+	}
+}

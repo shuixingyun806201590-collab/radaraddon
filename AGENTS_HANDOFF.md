@@ -26,7 +26,6 @@
 - RADIO/Claude：R6/RW/BP-1已合(radionet4)；CBU-AT/[GA-8b](docs/ai/tasks/2026-11-06-ga8b-cbu-release-lag.md)/[CL-OWN](docs/ai/tasks/2026-11-06-cl-own-cluster-carrier.md)已合
 - [PL-016](docs/ai/plans/PL-016-city-siege-20261106.md)S2-5(S5坦克接线)/[S8](docs/ai/tasks/2026-11-06-soldier1-siege-infantry.md)、[PERF-PHYS](docs/ai/tasks/2026-11-06-perf-ship-phys.md)已合;城防视线射线只读已加载区块(spark qShWKCxNww)
 - 伞降 / 吊机会话（session_01AcTM7PBK7ujiyuffYrC6zX，owner：parachute/*、rappel/*、client/Parachute*·StaticLine*·T5Pack*）：PC-1–7（[PC-5](docs/ai/tasks/2026-11-12-pc5-drag-chute.md) 减速伞 r7、PC-6 T-5、[PC-7 NPC 伞降](docs/ai/tasks/2026-11-17-pc7-npc-parachute.md)）、RP-1 绳降 r3、[BOOM-LEN](docs/ai/tasks/2026-11-12-boom-len.md) 已合；PC-7 VS 机身上待验。
-- GRP-1 钩锁炮（CR-1 同上会话）：卡 r2 `feat/grapple-cannon`@8cf5e5cad 复审中；A 期（绳物理+调试指令+容器两船对拉）复审后开工；将改共享：RadarAddonMod、cannon/naval/NavalCbcBridge·NavalCannonIds、VsPhysics(tetherController)、WeaponFlightChunkSupport、chunkload_weapons.json、lang。
 - CVBG / Opus（session_01AcTM7N5CF8tNpLYrLo5bzp）：[RAIL-1](docs/ai/tasks/2026-11-12-cvbg-rail1-slide-rail.md)已合，实机验收11–16待验；[RAIL-2](docs/ai/tasks/2026-11-15-cvbg-rail2-slope.md)（`feat/cvbg-p1-rail2`）过审待合，容器真游戏20/20，实机11–15余项见卡§6.3。P3-1待排期。
 - 光影 / Fable（SHD-2）：[BSL 精进](docs/ai/tasks/2026-11-14-shd2-bsl-polish.md) `feat/shd2-bsl-polish`：第一批已合 integrate；第二批（标记与屏幕 BSL 下自发光）、第三批（全亮烟吃环境光）、第四批（墙屏嵌套渲染诊断日志 `[SHD2-NESTED]`，修复方案在卡 5.6）已推待审。离线替身+变异过，未编译，实机待验。
 - 物理气室 / Fable（AIRC，session_01AcTM7RwTmU4xiUJQxVQZV1）：分支 `feat/airc-p1`，用户 11-16 免复审、授权本会话自己合线。状态、共享文件清单、逐条运行待验都在 [AIRC-3 卡](docs/ai/tasks/2026-11-16-airc3a-dry-cabins.md)（含舱底泵 `airc_pump`、气室浮力）；容器真 VS 已验部分场景（[TK-017](工作经验/tech/TK-017-real-game-test-in-container.md)），整合包运行待验。
@@ -35,6 +34,7 @@
 - CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1→P1b→P1c→P2→[UI1](docs/ai/tasks/2026-11-17-crew-ui1-wheel.md) 已合，实机待验（P1b 复审未完；通道 radaraddon:crew v1）；[PA-1](docs/ai/tasks/2026-11-17-para-p1-board.md) `feat/para-p1-board` 第 3 步已推（owner `para/*`；只加 troop_seat/paratrooper、`CrewContent` SEAT_BE 1 实参）；[CAM-1](docs/ai/tasks/2026-11-17-cam1-vehicle-camera.md) `feat/cam1-vehicle-camera`：owner `client/vehcam/*`，共享 `TrackDriveFx.camera`/`WheelHitFx.camera` 抖动幅度、`CameraOwnership` 1 行（履带会话知悉）。
 - SFX-HIT/Opus：[SFX-HIT-1](docs/ai/tasks/2026-11-17-sfx-hit1-impact-audio.md)已合；通道 hitsfx=1；部署前按卡§7 javap+5 行`[HITSFX] active`。
 - soldier/Opus：[PL-022](docs/ai/plans/PL-022-infantry-drama-friendly-20261117.md) 4A/4D1/FIX1 已合（未编译、实机待验）；owner campaign/soldier/*；共享 CbcExplosionHooks 1 行、lang。
+- GRP-1 钩锁炮 / Claude（session_01AcTM7PBK7ujiyuffYrC6zX）：[卡](docs/ai/tasks/2026-11-17-grp1-grapple-cannon.md) A、B-a 已合（Opus r2 过；整包编译待验）；共享 RadarAddonMod、NavalCbcBridge、VsPhysics、WeaponFlightChunkSupport、MixinBigCannonNavalMunition、chunkload_weapons.json、lang；遗留 A_MAX 待 B 期真船体。
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。

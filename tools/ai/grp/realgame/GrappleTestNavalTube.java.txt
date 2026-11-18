@@ -1,0 +1,26 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.phys.shapes.Shapes;
+import rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlockEntity;
+import rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonTubeBlock;
+import rbasamoyai.createbigcannons.crafting.casting.CannonCastShape;
+import rbasamoyai.createbigcannons.index.CBCBigCannonMaterials;
+
+/**
+ * GRP-1 B1 test only: NavalCannonTubeBlock as the loading rule sees it - a CBC steel tube with CBC's own big-cannon
+ * behaviour (NavalCannonBlockEntity overrides only blockCanHandle, not canLoadBlock), which the stand-in bridge counts as
+ * a naval block the way NavalCannonIds.isNavalBlock does. The real class pulls in the 3x3 hull and the naval join.
+ */
+public class GrappleTestNavalTube extends BigCannonTubeBlock {
+
+	public GrappleTestNavalTube(Properties properties) {
+		super(properties, CBCBigCannonMaterials.STEEL, () -> CannonCastShape.VERY_SMALL, Shapes.block());
+	}
+
+	@Override
+	public BlockEntityType<? extends BigCannonBlockEntity> getBlockEntityType() {
+		return RadarAddonMod.TEST_NAVAL_TUBE_BE.get();
+	}
+}
