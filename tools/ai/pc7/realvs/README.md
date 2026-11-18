@@ -17,8 +17,9 @@ PA-2 前置 P1 的运行验证：伞兵在 VS 飞机舱门门槛上挂钩，出�
 | `Pc7TestLayers.java.txt` | 同 realgame，只是开关换成 `Pc7DoorTest.ON` |
 | `RadarAddonMod.java.txt` | 同 realgame：只注册伞降包和它的两个通道 |
 | `build.sh.txt` | 编译 → 打包（带 radaraddon 的 assets）→ ForgeAutoRenamingTool 改 SRG 名。`REPO=<integrate 的 worktree>` |
+| `record-pc7dive.sh.txt` | 俯冲对照：`record-pc7dive.sh <jar> <标签>`，启动参数多加 `-Dpc7.dive=true`（`launch-pc7dive.sh` 由 `launch-pc7vs.sh` 加这一项得到） |
 | `record-pc7vs.sh.txt` | 用 `grpsea-clean` 平海存档，在 Xvfb 下跑客户端，ffmpeg 每秒 15 帧录屏 |
-| `pc7-door.log` | 11-18 第 2 轮的逐 tick 日志 |
+| `pc7-door-log.txt` | 逐 tick 日志（仓库忽略 `*.log`，所以用 .txt。11-18 第 2 轮那份没进库，已用同一份代码重跑补上） |
 | `video/` | 两段剪好的录像（0.5 倍速，带中文标注） |
 
 游戏目录 `mods/` 放 VS、KFF、Create、CBC 和 `pc7vs.jar`，不放钩锁炮测试包（两者 modid 相同）。
@@ -46,3 +47,17 @@ PA-2 前置 P1 的运行验证：伞兵在 VS 飞机舱门门槛上挂钩，出�
 - 运行待验：
   - 飞行中（非静止）的 VS 机身：机速继承由 `leaveAircraft` 负责，这里机舱静止，测不到；
   - CREW 载体实际交接的整条流程：属 PA-2 验收。
+
+## 俯冲出门（11-18，`feat/pc7-dive-exit`）
+PA-2 实测发现，出门那一刻飞机若开始俯冲，伞兵会摔死（`feat/para-p2-jump` 的 `tools/ai/para/logs/pa2-jump-descend-dive-on-exit.txt`）：
+- 飞机比人掉得快，按船本地坐标他一直在门槛上方，静力绳不解锁；
+- 飞机拉平时离地只剩 9 格才开伞。
+
+这里复现：`-Dpc7.dive=true`。A 用 `hookAtDoor` 出门，第 2 tick（此时已按平飞继承了机速）机舱取消静止，并以 30 m/s 往下冲，没有对照组。修复前后各跑一轮：
+- **修复前**（integrate cd0ff8526 的伞降源码）：
+  - `below_sill` 一直为负，始终没有解锁；
+  - 机舱砸到石台后，他又掉了 6 格，落地受伤 51.8，摔死。
+  - 日志 `pc7-dive-before-log.txt`，录像 `video/pc7-dive-before.mp4`（11.1 秒）。
+- **修复后**（`feat/pc7-dive-exit`）：
+  - 第 9 tick 解锁（与平飞相同），开伞，落地伤害 0；
+  - 日志 `pc7-dive-after-log.txt`，录像 `video/pc7-dive-after.mp4`（15.7 秒）。

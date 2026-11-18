@@ -194,6 +194,7 @@ public final class NpcParachutes {
 				continue;
 			}
 			if (ticking(level, mob)) {
+				deckAfterExit(mob, ref, level);
 				tickHooked(mob, ref, level);
 			}
 		}
@@ -223,6 +224,31 @@ public final class NpcParachutes {
 	private static boolean ticking(ServerLevel level, LivingEntity mob) {
 		BlockPos at = mob.blockPosition();
 		return level.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4) != null && level.isPositionEntityTicking(at);
+	}
+
+	/**
+	 * PA-2 dive (11-18), before tickHooked: once out of the aircraft, his deck's height in the cable's frame is raised so
+	 * that tickHooked's belowDeck is NpcJumpRules.belowAfterExit - his fall in the world since he left counts too. An
+	 * aircraft diving faster than he fell kept him over its sill in its own frame: the line never armed. Never lowers the
+	 * deck; back on a deck (tickHooked clears exited) the exit height goes. Kept out of tickHooked (pinned by PA-2 P1).
+	 */
+	static void deckAfterExit(LivingEntity mob, StaticLineRef ref, ServerLevel level) {
+		if (!ref.exited || mob.onGround()) {
+			ref.exitY = Double.NaN;
+			return;
+		}
+		if (Double.isNaN(ref.exitY)) {
+			ref.exitY = mob.getY();
+		}
+		Object ship = ref.deck == null ? null : VsPhysics.shipAt(level, ref.cable);
+		Vec3 feet = ship == null ? null : VsPhysics.pointToLocal(ship, mob.position(), false);
+		if (feet == null) {
+			return;                                      // no deck known, or not on a ship (one frame: nothing to add)
+		}
+		double inFrame = ref.deck.y - feet.y, below = NpcJumpRules.belowAfterExit(inFrame, ref.exitY, mob.getY());
+		if (below > inFrame) {
+			ref.deck = new Vec3(ref.deck.x, feet.y + below, ref.deck.z);
+		}
 	}
 
 	/** One tick of a hooked NPC, as StaticLineHooks.tick for a player; the decision NpcJumpRules.hooked. No messages. */

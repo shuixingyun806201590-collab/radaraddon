@@ -424,6 +424,28 @@
   - 飞行中的机身（继承机速）；
   - CREW 载体交接的整条流程（PA-2 验收）。
 
+### 俯冲出门照样解锁（11-18，`feat/pc7-dive-exit`；证据来自 PA-2）
+- 问题：PA-2 实测（`feat/para-p2-jump` 的 `tools/ai/para/logs/pa2-jump-descend-dive-on-exit.txt`）发现，出门那一刻飞机开始俯冲：
+  - 飞机比人掉得快，按船本地坐标他一直在门槛上方，`belowDeck` < 0.5，静力绳不解锁；
+  - 飞机拉平时离地只剩 9 格才开伞，摔死。
+- 修法：出门以后，"在门下多远"取两者中较大的——船本地坐标下低于门槛的量，和世界坐标下比出门时低了多少（新增纯函数 `NpcJumpRules.belowAfterExit`）。
+  - 平飞时两者相等，结果不变；爬升时船本地那个更大，结果也不变；没出门时只看船本地，在机舱里跳一下不会解锁。
+  - 落实方式：`NpcParachutes.deckAfterExit` 在主循环里先于 `tickHooked` 跑，把他的甲板高度在钢索坐标系里往上抬（只抬不降）。`StaticLineRef.exitY` 记下他出门后第一 tick 的世界高度，回到甲板就清掉。
+  - `tickHooked` 一字未动，因为 PA-2 P1 的测试钉住了它。
+- 已知副作用：俯冲出门时，解锁那一刻拉绳的门口点在门正上方，高出飞机已下降的那段距离，只影响画面。
+- 测试 `tools/ai/test_pc7_dive_exit.py` 13/13：
+  - 纯规则（javac 跑真类）：
+    - 俯冲：旧规则在第 26 tick 摘钩，不开伞；新规则第 9 tick 解锁；
+    - 平飞、爬升：解锁时刻和以前相同；
+  - 源码检查，变异 6/6；
+  - `test_pc7_npc_parachute.py`（78/78）、`test_pa2_hook_at_door.py`（11/11）原样通过；
+  - 容器里用真 MC + Forge 编译通过（79/79）。
+- 运行已验（容器真客户端 + VS，`tools/ai/pc7/realvs/` 的 `-Dpc7.dive=true`）：
+  - 修复前：一直不解锁，摔死，受伤 51.8；
+  - 修复后：第 9 tick 解锁，开伞，伤害 0。
+  - 有录像。
+- 没改：玩家路径（PC-6 `StaticLineHooks`）用的是同一条船本地规则，玩家俯冲出门理论上也会不开伞。那段代码被旧测试按原文钉着，另提。
+
 ## 7 风险与未知
 - 【待证，Fable #3】VS 的 `ticksSinceStoodOnShip` 在 LevelTick END 时是否已经累加：已用 `SHIP_GRACE` 缓解。A11 日志打出 `onCableShip` 和 `dist`；游戏内检查"机舱里站 10 秒不掉钩"。
 - 【待证】`pointVelocity` 的单位按每秒算（除以 20）；PA-0 的 S6 会测清拖拽与不清拖拽两种，数据回来再核。
