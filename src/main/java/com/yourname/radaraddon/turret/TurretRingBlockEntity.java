@@ -85,6 +85,9 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	private long hitTick = Long.MIN_VALUE;
 	/** §10: an ammunition store of the turret was shot through - the ammunition goes off from the next tick. */
 	private boolean cookoffNextTick;
+	/** A live block (real position) whose store set the cook-off going: broken once the blast has used its ammunition up. */
+	@Nullable
+	private BlockPos storeLive;
 	/** The store whose piercing set the cook-off going, and where it was hit (its other content drops there after the blast). */
 	@Nullable
 	private BlockPos storeCell;
@@ -545,7 +548,25 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		if (info == null || info.state().isAir()) {
 			return false;
 		}
-		if (TurretCookoff.storeCooksOff(bigRound, TurretAmmo.units(p, local), roll)) {
+		// a live block's stand-in: its store is the real block's (the ammunition rack, an autoloader), read where it stands
+		BlockPos liveReal = TurretAssembler.pivot(worldPosition).offset(local);
+		net.minecraft.world.level.block.entity.BlockEntity liveBe = live.contains(liveReal) && level.isLoaded(liveReal) ? level.getBlockEntity(liveReal) : null;
+		double liveUnits = liveBe == null ? 0.0 : TurretAmmo.units(liveBe.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER).orElse(null));
+		boolean goesOff = TurretCookoff.storeCooksOff(bigRound, TurretAmmo.units(p, local) + liveUnits, roll);
+		if (goesOff && liveUnits > 0.0) {
+			// the real block must outlive this call: the cook-off (next tick) counts and uses up what it holds; broken after it
+			cookoffNextTick = true;
+			storeCell = null;
+			storeAt = dropAt;
+			storeLive = liveReal.immutable();
+			p.setBlock(local.immutable(), new StructureBlockInfo(info.pos(), Blocks.AIR.defaultBlockState(), null));
+			c.invalidateColliders();
+			partial.remove(local.asLong());
+			lost++;
+			setChanged();
+			return true;
+		}
+		if (goesOff) {
 			// §10 (user 11-18 "2 也要能殉爆", option "乙"): an ammunition store shot through - nothing spills, the turret's
 			// ammunition goes off. A big round: always; an autocannon: by chance, else the ammunition spills below
 			cookoffNextTick = true;
@@ -887,8 +908,10 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			cookoffNextTick = false;
 			BlockPos spillCell = storeCell;
 			Vec3 spillAt = storeAt;
+			BlockPos brokenLive = storeLive;
 			storeCell = null;
 			storeAt = null;
+			storeLive = null;
 			if (active) {
 				boolean went = false;
 				CranePartEntity p = part();
@@ -900,6 +923,9 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 					}
 				} catch (RuntimeException e) {
 					LOG.error("[turret] cook-off at {} failed", worldPosition.toShortString(), e);
+				}
+				if (went && brokenLive != null && level.getBlockState(brokenLive).is(TurretRegistry.LIVE)) {
+					level.destroyBlock(brokenLive, false);   // the store that was shot through, now empty of ammunition
 				}
 				if (!went) {
 					// pre-review low item: nothing went off (the part is not loaded, the ammunition is gone) - the turret stays this ring's

@@ -168,6 +168,21 @@ public final class TurretGunPort {
 	}
 
 	/**
+	 * Every item store of the active turret (read / write, for whoever feeds its guns - the crew back end, an autoloader):
+	 * Create's mounted storages in the turning part (chests, barrels, vaults glued into the turret) first, then the live
+	 * blocks' own stores ({@link #liveStores}: the ammunition rack). The handlers are the live ones - what is taken is gone.
+	 */
+	public static List<IItemHandler> stores(TurretRingBlockEntity ring) {
+		List<IItemHandler> out = new ArrayList<>();
+		CranePartEntity p = ring.part();
+		if (p != null) {
+			out.addAll(TurretStorageDrops.storages(p).values());
+		}
+		out.addAll(liveStores(ring));
+		return out;
+	}
+
+	/**
 	 * Units of ammunition the turret's gunner can draw on: its storages in the turning part (the cook-off's count) and
 	 * its live blocks' stores (the ammunition rack; that one cooks off by its own rules, not the turret's).
 	 */
