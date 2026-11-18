@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿，待审卡。§7 的 Q-T1、Q-T2 等用户定（不挡审卡；挡开工的只有 Q-T2）。
+- 状态：草稿，待审卡。Q-T2 用户 11-18 已定（离炮手座位最近的那座，§3.1 / §3.2 已写死）；Q-T1 按 A3 结果定，不挡开工；Q-T3 交整合会话另派。
 - 来源：
   - 用户 11-18 原话：“炮手的相关 炮塔 和炮镜应该都在做了 你整合他们的工作”。由 CREW 牵头整合。
   - [PL-023](../plans/PL-023-turret-loader-20261118.md) P3：“`CrewGunBackend` 后端、租约”。
@@ -34,7 +34,7 @@
    - 弹药扣真实物品（同 P3：车上箱子；另加炮塔自己挂载的存储，见 §3.2）。
 2. 让位：有人用 `/radar_turret` 手动转炮（HAND）时，车组让出，屏上显示“有人在手动操炮”。这和 P3 遇到 TAOV 炮控时的让位一样。
 3. 炮镜（接 P3S）：T0 炮镜可以挂到耳轴炮上。挂了之后，轻按 Shift 打开的就是这具炮镜（目镜眼点、分划、倍率），也能切 WASD 手动转炮（P3S S2）。
-4. 一条船一个炮手、一门炮（P3 / S4）：车上有多座炮塔时只认“主炮塔”，取法见 Q-T2。
+4. 一条船一个炮手、一门炮（P3 / S4）：车上有多座炮塔时，炮手操**离他座位最近的那座**（用户 11-18，Q-T2）。
 
 ## 2 已证事实（`1ca425ec7`；CREW 11-18 读 + 子代理逐处核对 + TURRET 会话回信）
 **车组侧（P3 已合）**
@@ -81,7 +81,7 @@
 ## 3 设计（定死）
 ### 3.1 A 段：`turret/TurretGunPort`（TURRET，签名照 TURRET 11-18 回信写死）
 新顶层类，静态方法，服务端线程；只读方法无副作用。
-- `static @Nullable TurretRingBlockEntity primary(ServerLevel level, Object ship)`：这条船的主炮塔（取法见 Q-T2）。没有激活座圈或没有装好炮 → null。按船号从激活座圈登记表里筛，不扫方块。
+- ~~`static @Nullable TurretRingBlockEntity primary(ServerLevel level, Object ship)`~~ → `static @Nullable TurretRingBlockEntity nearest(ServerLevel level, Object ship, BlockPos seatYard)`（用户 11-18，Q-T2）：这条船上装着炮的激活座圈里，离炮手座位（船坞坐标）最近的那座；距离相等取船坞坐标最小的。没有激活座圈或没有装好炮 → null。按船号从激活座圈登记表里筛，不扫方块。
 - `static List<TurretRingBlockEntity> all(ServerLevel level, Object ship)`：留给以后多炮塔。
 - `static @Nullable TurretTrunnionBlockEntity gun(TurretRingBlockEntity ring)`：主炮耳轴，`running()` 且炮实体已加载。
 - `static double[] bearing(ring, gun, Vec3 worldPoint)` → `{yawDeg, pitchDeg}`：从炮枢轴看向世界点，换算到座圈的搭建朝向偏航（与 `ring.command` 同一约定），以及几何仰角。船的姿态已算进去，弹道不含。
@@ -101,7 +101,8 @@
 
 ### 3.2 B 段：`crew/backend/TurretGunBackend`（CREW）
 - 注册优先级 1，高于 `GroundGunBackend` 的 0。一条船同时有 CBC 炮座和自制炮塔时，取炮塔。
-- `present`：`TurretGunPort.primary(level, ship) != null && gun(ring) != null`。
+- 选哪座（用户 11-18，Q-T2）：P3 的当前控制者（`CrewGun` 会话里的 `ctl`）所坐的乘员座 → `TurretGunPort.nearest(level, ship, 座位)`。控制者换人或换座、座圈收起 / 激活时重选，其余时间按船缓存；没有控制者时用船上第一个乘员座（只为 `present` 判定）。
+- `present`：`nearest(...) != null && gun(ring) != null`。
 - `owner`：映射 `ring.lease().holder(gameTime)`：FREE → FREE，AI → AI，CREW → 车组，HAND → HAND。战役单位照 P3 规则不接管（复用 `GroundGunBackend.campaignUnit` 的判定，抽成共用静态方法）。
 - 火控：`new GroundGunnery(new CrewTurretAmmoPort(level, groundPort), spec, id, MAX).crewOwned()`，与 P3 同一条路径，弹道修正和装填照旧。
   - `spec`：从耳轴炮的 CBC 类型读口径和初速，与 `GroundGunBackend.spec` 同法。
@@ -118,8 +119,9 @@
 ### 3.3 B 段：T0 炮镜挂到耳轴炮上（接 P3S，共享文件只加不改）
 - `CannonScopeItem.useOn` / `CannonScopeAim`：可挂的方块多认一种 `turret_trunnion`。挂件仍按“维度 + 方块 BlockPos”索引，存档格式不变。
 - 眼点：`eyeWorldOnPoce(gun.poce(), side, …)`，同一个函数。
-- `TurretGunBackend.optics / holdScope / releaseScope`：与 P3S 在 `GroundGunBackend` 上的实现同法，包括车组自身占用不判 HAND（P3S 审卡 H1）。
-- 手动转炮（P3S S2）的俯仰限位取 `gun.pitchRange()`。
+- `TurretGunBackend.optics`：与 P3S 在 `GroundGunBackend` 上的实现同法。**车组不占用炮镜**（P3S 独立抽查 B1 定 (b′)），没有 `holdScope / releaseScope`。
+- 目镜点：客户端按耳轴炮的客户端炮实体（POCE）逐帧合成（P3S 抽查 M3′）。
+- 手动转炮（P3S S2）：按炮座本地角累加（P3S 抽查 M2′），俯仰限位取 `gun.pitchRange()`；手动模式下服务端不加弹道修正，炮管 = 镜线 + 归零距离（P3S 抽查 M4′）。
 
 ### 3.4 明确不做
 - 乘员座放进炮塔里（PL-023 P5，TURRET 同意）；
@@ -146,6 +148,7 @@
 **B 段（CREW）**
 5. 纯测试（`tools/ai/test_crew_rules.py`，真实 `crew/` 类）：
    - owner 映射四种；
+   - 多座炮塔选离控制者座位最近的那座，距离相等取船坞坐标最小的；控制者换座后重选（用户 11-18，Q-T2）；
    - 选后端：炮塔 > 炮座 > 无；
    - 释放路径每条恰好一次；
    - 弹源顺序：先炮塔存储，再车上箱子；
@@ -182,9 +185,7 @@
 - **Q-T1（用户定，不挡开工）**：大炮的装填。
   - 本卡用 P3 的车组装填：弹从炮塔存储或车上箱子取，推进 CBC 速射炮闩。前提是 A3 证明 `GroundGunLoader` 对耳轴炮有效；
   - 无效时，这次只能打掉膛里已装的那一发，装填另开卡（TURRET 建议单独卡，涉及 CBC 构件里的活方块实体）。
-- **Q-T2（用户定，挡开工）**：一条船上有多座炮塔时，炮手操哪座？
-  - TURRET 的默认提议：装着炮的激活座圈里，船坞坐标最小的那座（固定，不随时间变）；
-  - 另一种是“离炮手座位最近的那座”。
+- **Q-T2（用户 11-18 已定）**：一条船上有多座炮塔时，炮手操**离他座位最近的那座**。TURRET 原先的默认提议（船坞坐标最小的那座）不用，只在距离相等时用来决胜负。
 - **Q-T3（整合会话派）**：炮塔方块不计船质量。
   - 炮塔激活后，这部分质量从 VS 船上消失（T72 例约 41%）：悬挂会变，TAOV 池船有 2 秒判死的风险；
   - 玩家自己的车上，后果是车变轻；接 AI 坦克之前必须修；
