@@ -15,7 +15,11 @@
        up in the seat; LAND_ROLL / GATHER / CLIMB always win;
   4  the shared numbers on the source: the count and the round canopy's grip are client.ParachutePose's, CLIMB is
      ParatrooperModel's ladder pose, the sitting pose vanilla's;
-  5  mutants (card 3.7: the inference taken out, a duration 0, the blend taken out; and more), each must fail a check.
+  5  mutants (card 3.7: the inference taken out, a duration 0, the blend taken out; and more), each must fail a check;
+  6  the client part on the comment-stripped source: ParatrooperModel only gains the one call, last in setupAnim, and
+     ParatrooperRenderer (staleCarrier) none; the new client classes are top-level, Dist.CLIENT, no packet / NBT, used
+     only from para/client (a dedicated server never loads them); every ParaJumpAct number maps to the same-named pose;
+     the body pose pops only what it pushed; mutants on these too.
 Run: python tools/ai/para/test_para_jump_poses.py
 """
 import re
@@ -295,8 +299,73 @@ MUTANTS = [
 ]
 
 
+CLIENT = ["para/client/ParatrooperPoses.java", "para/client/ParatrooperPoseTrack.java", "para/client/ParatrooperBodyPose.java"]
+MODEL, RENDERER, ACT = "para/client/ParatrooperModel.java", "para/client/ParatrooperRenderer.java", "para/ParaJumpAct.java"
+
+
+def code(text):
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    return re.sub(r"//[^\n]*", "", text)
+
+
+def client_checks(F, poses_src):
+    """6: F = {rel: source} of the client files, ParatrooperModel / Renderer, ParaJumpAct."""
+    res = {}
+    model = code(F[MODEL])
+    sa = model[model.find("public void setupAnim("):]
+    sa = sa[:sa.find("\n    }\n")]
+    res["6 ParatrooperModel: the one call, last in setupAnim"] = (
+        model.count("ParatrooperPoses") == 1 and sa.rstrip().endswith("ParatrooperPoses.apply(this, t, age);"))
+    rend = code(F[RENDERER])
+    res["6 ParatrooperRenderer untouched by the animation (staleCarrier as it was)"] = (
+        "ParatrooperPoses" not in rend and "ParatrooperBodyPose" not in rend
+        and "if (!(t.getVehicle() instanceof ParaCarrierEntity c) || c.tickCount > 3) return false;" in rend)
+    for rel in CLIENT:
+        c = code(F[rel])
+        tops = re.findall(r"^(?:public |final |abstract )*(?:class|interface|record|enum) \w+", c, flags=re.M)
+        nested = re.findall(r"^\s+(?:public |private |protected |static |final |abstract )*(?:class|interface|record|enum) \w+", c, flags=re.M)
+        name = Path(rel).stem
+        res[f"6 {name}: one top-level type, nothing nested"] = len(tops) == 1 and not nested
+        res[f"6 {name}: Dist.CLIENT"] = "@OnlyIn(Dist.CLIENT)" in c or "value = Dist.CLIENT" in c
+        res[f"6 {name}: no packet / NBT"] = not re.search(r"SimpleChannel|FriendlyByteBuf|CompoundTag|NetworkRegistry", c)
+    users = [str(f.relative_to(J)) for f in J.rglob("*.java")
+             if not str(f.relative_to(J)).startswith("para/client/")
+             and re.search(r"\b(ParatrooperPoses|ParatrooperBodyPose|ParatrooperPoseTrack)\b", code(f.read_text(encoding="utf-8")))]
+    res[f"6 the client classes used only from para/client ({users or 'none outside'})"] = not users
+    act = F.get(ACT)
+    if act is None:
+        res["6 ParaJumpAct exists (CREW)"] = False
+        return res
+    nums = dict((k, int(v)) for k, v in re.findall(r"\b([A-Z_]+) = (\d+)", code(act)))
+    pose_nums = dict((k, int(v)) for k, v in re.findall(r"\b([A-Z_]+) = (\d+)", poses_src[poses_src.find("public static final int NONE"):]))
+    names = ["NONE", "STAND_UP", "HOOK_UP", "IN_DOOR", "LAND_ROLL", "GATHER", "CLIMB"]
+    res["6 ParaJumpAct's numbers = the poses' (" + ", ".join(f"{n}={nums.get(n)}" for n in names) + ")"] = all(
+        n in nums and nums[n] == pose_nums.get(n) for n in names)
+    fa = code(F[CLIENT[0]])
+    fa = fa[fa.find("static int fromAct("):]
+    fa = fa[:fa.find("\n    }\n")]
+    res["6 fromAct maps every ParaJumpAct to the same-named pose"] = all(
+        f"case ParaJumpAct.{n} -> {n};" in fa for n in names[1:]) and "default -> NONE;" in fa
+    bp = code(F[CLIENT[2]])
+    res["6 the body pose pops only what it pushed, a new frame forgets"] = (
+        bp.count("ms.pushPose();") == 1 and "PUSHED.push(did);" in bp and "Boolean did = PUSHED.poll();" in bp
+        and "if (did != null && did) {\n            e.getPoseStack().popPose();" in bp and "Stage.AFTER_SKY" in bp)
+    return res
+
+
+CLIENT_MUTANTS = [
+    ("the model's call taken out", MODEL, "        ParatrooperPoses.apply(this, t, age);\n", ""),
+    ("CLIMB not mapped", CLIENT[0], "            case ParaJumpAct.CLIMB -> CLIMB;\n", ""),
+    ("a nested class", CLIENT[1], "    final float[] model = new float[ParaJumpPoses.N];", "    final float[] model = new float[ParaJumpPoses.N];\n    static final class X {}"),
+    ("popped though not pushed", CLIENT[2], "if (did != null && did) {", "if (did != null) {"),
+]
+
+
 def main():
     src, card = SRC.read_text(encoding="utf-8"), CARD.read_text(encoding="utf-8")
+    F = {rel: (J / rel).read_text(encoding="utf-8") for rel in CLIENT + [MODEL, RENDERER] if (J / rel).exists()}
+    if (J / ACT).exists():
+        F[ACT] = (J / ACT).read_text(encoding="utf-8")
     res = checks(src, card)
     for line in res.pop("_print", []):
         print(line)
@@ -311,6 +380,21 @@ def main():
         if not caught[-1]:
             print("  mutant missed:", name)
     res[f"5 mutants caught {sum(caught)}/{len(MUTANTS)}"] = len(caught) == len(MUTANTS) and all(caught)
+    if not all(rel in F for rel in CLIENT):
+        res["6 the client classes exist"] = False
+    else:
+        res.update(client_checks(F, src))
+        cc = []
+        for name, rel, a, b in CLIENT_MUTANTS:
+            if F[rel].count(a) != 1:
+                res[f"6 mutant anchor unique: {name} ({F[rel].count(a)})"] = False
+                continue
+            m = dict(F)
+            m[rel] = F[rel].replace(a, b)
+            cc.append(not all(client_checks(m, src).values()))
+            if not cc[-1]:
+                print("  mutant missed:", name)
+        res[f"6 client mutants caught {sum(cc)}/{len(CLIENT_MUTANTS)}"] = len(cc) == len(CLIENT_MUTANTS) and all(cc)
     bad = [k for k, ok in res.items() if not ok]
     for k, ok in res.items():
         print(("ok   " if ok else "FAIL ") + k)
