@@ -11,7 +11,7 @@ import org.valkyrienskies.core.api.ships.PhysShip;
 import org.valkyrienskies.core.api.ships.ShipForcesInducer;
 
 /**
- * GRP-1 / TK-020: on every ship at either end of a grapple rope, every physics step ① publishes this ship's snapshot with
+ * GRP-1 / TK-021: on every ship at either end of a grapple rope, every physics step ① publishes this ship's snapshot with
  * its inverse inertia ({@link TetherRegistry}), ② takes the reactions other ships' ropes posted to it, ③ computes the
  * ropes the main thread assigned to this ship ({@link TetherStep}). A static ship publishes nothing, drops its reactions
  * and pulls nothing (the main thread treats it as a fixed point). Attached with {@code setAttachment} (not saved; the

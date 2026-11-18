@@ -7,11 +7,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import javax.annotation.Nullable;
 
 /**
- * GRP-1 / TK-020 main thread &lt;-&gt; physics thread hand-off for ropes between ships (thread-safe, top-level):
+ * GRP-1 / TK-021 main thread &lt;-&gt; physics thread hand-off for ropes between ships (thread-safe, top-level):
  * <ul>
  *   <li>links, by the ship that computes them, then rope id; a link the main thread stopped publishing lets go after
  *       {@link #LINK_STALE_NANOS};</li>
- *   <li>every roped ship's own snapshot WITH its inverse inertia (TK-020 fact 10: the deck snapshots have none), unused
+ *   <li>every roped ship's own snapshot WITH its inverse inertia (TK-021 fact 10: the deck snapshots have none), unused
  *       after {@link #BODY_STALE_NANOS};</li>
  *   <li>reactions posted to the other ship, drained by its own inducer (at most one physics step late);</li>
  *   <li>per-rope reports for the winch and the debug list.</li>

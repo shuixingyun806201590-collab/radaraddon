@@ -1,4 +1,4 @@
-# TK-020 VS 船与船（或船与地）之间的绳：拉力怎么算、在哪算、怎么画
+# TK-021 VS 船与船（或船与地）之间的绳：拉力怎么算、在哪算、怎么画
 
 - 状态：方法卡（钩锁炮 GRP 首用，先验，代码待写；11-17 按 GRP-1 审卡 r1 修订）｜首次：2026-11-17
 - 关键词：钩锁炮 拖船 系留 绳 拉力 单向约束 阻尼 弹簧振荡 拉翻 穿模 两船对拉 轻的动 DeckRegistry addReaction inducer 物理子步 超拉放绳 打滑 渐减 分摊 逆惯量快照 applyForce 100 ms 保持 inertiaMass 质心 renderTransform ShipAnchor

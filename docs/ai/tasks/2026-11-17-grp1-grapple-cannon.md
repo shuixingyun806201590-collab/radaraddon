@@ -12,7 +12,7 @@
 - 基线：`origin/integrate-20261014`@e3d5b6e46 ｜ 分支名：`feat/grapple-cannon`
 - 部署：本卡不部署；合并整合线后由整合会话打包
 - 相关技术卡：
-  - [TK-020](../../../工作经验/tech/TK-020-vs-ship-tether.md)：VS 船之间的绳，本卡新建，不变量全部适用；
+  - [TK-021](../../../工作经验/tech/TK-021-vs-ship-tether.md)：VS 船之间的绳，本卡新建，不变量全部适用；
   - [TK-016](../../../工作经验/tech/TK-016-vs-contraption-transition.md) 不变量 15–17；
   - [TK-015](../../../工作经验/tech/TK-015-ship-anchored-effects.md)：船锚点、远射不同步加载；
   - [TK-013 CBC](../../../工作经验/tech/TK-013-cbc-cannons.md)、[TK-013 吊机](../../../工作经验/tech/TK-013-crane-flat-rig.md) 不变量 7；
@@ -111,7 +111,7 @@
   - 覆写时不调 `super` 会绕过仓库挂在它头部的 mixin（`MixinAbstractBigCannonProjectile`、本舰穿过 `MixinOwnCannonDestruction`），所以要自己调 `OwnShipCbcBridge.transparent`。
 - 开火时挂钩子：`mixin/cbc/MixinMountedBigCannonFire.java:99-144` 对 `shoot` 的 `@Redirect` 调 `NavalCbcBridge.onProjectileShot`（`NavalCbcBridge.java:57-65`），发生在 `addFreshEntity` 之前、`stampLaunch` 之后，是绑定"钩头 ↔ 炮"的地方。重定向是 `require = 0`，桥里抛出的异常会被吞；5.8.3edited 对不上或钩头由 `/summon` 生成时，就是一个没有绳的钩头。
 
-### 2.2 VS 船间施力（见 TK-020 事实 1–10）
+### 2.2 VS 船间施力（见 TK-021 事实 1–10）
 - 绳的弹簧必须在自有 inducer 里每个物理子步算；主线程的 `applyForce` 会保持 100 ms 且是替换语义。
 - `DeckRegistry` 的快照来自钉住的 `VsDeckInducer.readBody`，**不带逆惯量**（`VsDeckInducer.java:63-75`）；`VsDeckInducer` 在本船静止时把取走的反作用力丢掉（`:54`）。所以本卡两端都挂自己的 inducer，发布带逆惯量的快照、收自己的反作用力，只调用 `DeckRegistry.link` 防 QoS 冻结一边。
 - 质量用 `inertiaMass` / `massOf`；质心用 `centerOfMassInShip`；逆惯量用 `VsWheelInducer.invInertia`（包内，反射，约每秒读一次）。
@@ -368,7 +368,7 @@ A 期（11-17，至 0b683e653；B、C 期交付时再勾各自部分）：
 - [x] 无吞异常：物理侧 `catch Throwable` 只记前 5 次（`VsTetherInducer`）；`GrappleTethers` 停服时清空 `TETHERS`、`GONE` 和 `TetherRegistry`。
 - [x] 协议、存档、注册：A 期都没有新增，只加了 `/radar_grapple` 指令。
 - [x] 冲突：`git merge-tree --write-tree origin/integrate-20261014 feat/grapple-cannon` 无冲突。共享文件已在交接登记（整合线 45a14c4d0）。
-- [x] 不变量：TK-020 不变量 1–9 对照 A2 源码检查；未触 TK-016 15–17 和 TK-015 的范围（A 期不画线）。
+- [x] 不变量：TK-021 不变量 1–9 对照 A2 源码检查；未触 TK-016 15–17 和 TK-015 的范围（A 期不画线）。
 
 B-a 期（11-17，审查 r2 返修后补，对应其第 6 节第 1 条；C 期交付时再勾 C 的部分）：
 - [x] 推送：`feat/grapple-cannon`，B-a 提交见 §6。
@@ -416,7 +416,7 @@ B-a 期（11-17，审查 r2 返修后补，对应其第 6 节第 1 条；C 期�
   - `GrappleTethers` 先查 `VsPhysics.isLiveLevel`；grapple 包不直接引 VS；
   - 外部 mixin 只按字符串反射 `NavalCbcBridge`；没新增 mixin；
   - CBC 弹不 pin、不 discard 修坐标。锚定钩头每 tick 放回锚点（`settleAnchor`），属卡头写明的例外；
-  - Registry ID、存档键、主通道未改；TK-020 不变量 1–9 和钉住的 5 个类仍由 A2 源码检查覆盖。
+  - Registry ID、存档键、主通道未改；TK-021 不变量 1–9 和钉住的 5 个类仍由 A2 源码检查覆盖。
 - [x] 吞异常：
   - `GrappleCannons.bind` 失败时带堆栈记日志，并丢弃钩头；
   - mixin 新加的 `radar$refusesHook` 沿用该文件已有写法：反射失败按 CBC 原逻辑放行，不记日志。这是失败时的退路，不是用来代替修复。
@@ -547,18 +547,19 @@ B-a 期（11-17，审查 r2 返修后补，对应其第 6 节第 1 条；C 期�
   - 新增"海军炮管拒收钩弹"✅；
   - 其余 19 项同第 9 轮。数字：钩头离锚点最大 0.078 格，到 6 格接近速度 0.044，锚住 1369 tick，打掉被钩方块后 16 tick 断（每 20 tick 查一次，判据 20 tick 内）。
 - 审查 r2 第 3 节：A3 场景说明和 INVALID 计数见上面"A 期返修"。
-- 审查 r2 第 4 节（低）：技术卡索引 TK-020 状态已改。
+- 审查 r2 第 4 节（低）：技术卡索引 TK-021 状态已改。
 - 本次没有处理的：审查 r1 问题 4（真门面主线程耗时）、问题 5（`ships()` 拒绝原因、物理步计时范围），仍随 B 期整包。
 ## 7 风险与未知
 - 5.8.3edited 和 5.8.2 的差别：开火 `shoot` 的重定向目标、`addUntouchableEntity`、落地 400 tick 的常数、`QuickfiringBreechBlock` 的构造参数。执行时先核对。
 - VS 的 `Level.clip` 命中位置是不是世界坐标（落地舱按"是"处理，TK-013 写的是未证实）。
 - 从运动中的船上开火，钩头会不会继承船速，在船坞空间还是世界空间飞。
 - 张力档位、`A_MAX`、`K_SLOW` 要按真 VS 实测调一次（A3）。重船（mEff 1000 t）的刚度约 4×10⁷ N/m，几毫米伸长就到上限，基本一直在饱和区，这是预期。
-- 反作用力晚一个子步（TK-020 事实 7），高频时会有小幅抖动。离线和真 VS 都要看保持阶段。
+- 反作用力晚一个子步（TK-021 事实 7），高频时会有小幅抖动。离线和真 VS 都要看保持阶段。
 - 射程 500 m 时，对方船可能在客户端没有加载，画线要能退回到兜底点；在服务端没加载的船打不到（按落空），写进玩家说明。
 - TK-017 的测试模组还没有带 mixin 的先例，B1 的绑定路径可能只能源码检查加"运行待验"。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+- 11-18：技术卡 TK-020 改号为 TK-021。原因：与城市会话的 TK-020 撞号，整合会话要求改。下面照录的审查原文仍写 TK-020，指的就是现在的 TK-021。
 - r1（Fable，11-17）：修后可做；9 条阻断/高、10 条中、5 条低。执行者按 §9 处理。
 - r2 复审（Fable，11-17）：**可做，A 期可以开工**；24 条处理到位。剩 5 中 5 低，r2.1 已并入（§9 末），审查者在 A 期代码审查时核对，不再单独复审。
 - 代码审查改由 Opus 5.5 审查子会话（用户 11-17：Fable 额度用完）。
@@ -761,14 +762,14 @@ B-a 期（11-17，审查 r2 返修后补，对应其第 6 节第 1 条；C 期�
 | # | 处理 | 位置 |
 |---|---|---|
 | 1 静止船整根绳没力 | 主线程按 `wake`/static 每 tick 定计算方，链接同时带船号、船坞点和世界点 | §3.1 谁来算；A1-12、13 |
-| 2 对端拿不到转动惯量 | 两端都挂 `VsTetherInducer`，发布带逆惯量的自有快照、收自有反作用力；读不到时 ω 减半 | §2.2、§3.1；TK-020 事实 10、不变量 2 |
+| 2 对端拿不到转动惯量 | 两端都挂 `VsTetherInducer`，发布带逆惯量的自有快照、收自有反作用力；读不到时 ω 减半 | §2.2、§3.1；TK-021 事实 10、不变量 2 |
 | 3 收到 6 格不减速 | 绞盘最后 8 格渐减，`K_SLOW ≤ 1/τ`；验收改为到达速度和区间 | §3.1 绞盘；A1-1、9；A3 |
 | 4 橡皮筋回弹 | 无状态超拉放绳 `Leff = max(L, d − Tcap/k)` | §3.1；A1-7；A3 |
 | 5 多绳不归一 | 分摊数 n，k、c、Tcap 除以 n，本船合力再封顶 | §3.1；A1-10 |
 | 6 锚定后持票 | 加标签 + 改 `isStuck` / `onLeave` 认锚定钩头，共享文件登记；RPL 说法更正 | §2.1、§3.2；B1 |
 | 7 混装 | 经已有 `canLoadBlock` 钩子扩规则；`bind` 核对材质 | §3.2；B1 |
 | 8 扳手刷物品 | 覆写 `onWrenched` / `onSneakWrenched` | §3.2；B1 |
-| 9 TK-020 不变量 9 矛盾 | 改 TK-020：渲染变换每帧解析、自有 buffer、不外推，不写死同步间隔 | TK-020 |
+| 9 TK-021 不变量 9 矛盾 | 改 TK-021：渲染变换每帧解析、自有 buffer、不外推，不写死同步间隔 | TK-021 |
 | 10 回报过期还在收 | 回报 > 250 ms 暂停；距离检查回退主线程每 20 tick 自算 | §3.1；A1-8 |
 | 11 横向阻尼没封顶 | 合力按矢量封顶到 Tcap | §3.1；A1-6 |
 | 12 客户端跑命中、未绑定 | 命中/锚定/绑定只在服务端；锚定状态同步；`bind` 自己记日志；未绑定自毁 | §3.2；B1 |
@@ -783,13 +784,13 @@ B-a 期（11-17，审查 r2 返修后补，对应其第 6 节第 1 条；C 期�
 | 21 材质注册时机 | 只在方块注册 supplier 里首次引用 | §2.1、§3.2 |
 | 22 炮闩渲染 | 自己注册渲染器画开合 | §3.2 |
 | 23 事件线程和语义 | 删除只入队；爆炸只标脏；"打掉"= 空气或无碰撞箱，20 tick 轮询为准 | §3.1 |
-| 24 文档 | TK-020 进技术卡索引；`TetherRegistry` 停服清空；`VsPhysics.tetherController`；共享文件清单 | 卡头、§3.1 |
+| 24 文档 | TK-021 进技术卡索引；`TetherRegistry` 停服清空；`VsPhysics.tetherController`；共享文件清单 | 卡头、§3.1 |
 
 ### r2 复审遗留（r2.1 处理）
 | # | 处理 | 位置 |
 |---|---|---|
 | M1 切换残留两端都算 | 每根绳单一归属船，发布删别处同 id；inducer 只算归属本船的；切换隔一 tick | §3.1；A2 |
-| M2 张力暂停与采用 Leff 打架 | `ṡ = ḋ + 收绳速度`；去掉张力暂停，只留回报过期；A1-8 改写 | §3.1；A1-8；TK-020 不变量 6 |
+| M2 张力暂停与采用 Leff 打架 | `ṡ = ḋ + 收绳速度`；去掉张力暂停，只留回报过期；A1-8 改写 | §3.1；A1-8；TK-021 不变量 6 |
 | M3 模拟器无主线程节拍、无绝对质量 | 模拟器写明 20 Hz 主线程；A1-1 给绝对质量和 2000 t 硬绳组 | §4 |
 | M4 Tcap 整体除以 n | `Tcap = min(Tmax, A_MAX·m轻/n)` | §3.1 |
 | M5 真 VS 只挂质心 | 调试指令加偏移；A3 加偏心例 | §3.1；A3 |

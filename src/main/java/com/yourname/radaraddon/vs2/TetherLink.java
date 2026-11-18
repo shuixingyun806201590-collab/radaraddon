@@ -4,7 +4,7 @@ import com.yourname.radaraddon.vehicle.wheel.WheelVec;
 import javax.annotation.Nullable;
 
 /**
- * GRP-1 / TK-020: one rope as the main thread last published it, for the physics thread of the ship that computes it.
+ * GRP-1 / TK-021: one rope as the main thread last published it, for the physics thread of the ship that computes it.
  * {@code selfAnchor} is that ship's shipyard point; the other end is another ship's shipyard point ({@code otherShip} &gt; 0,
  * its own inducer publishes a snapshot and takes the reaction) or a fixed world point (ground, or a ship that is static /
  * frozen: infinitely heavy, no reaction). Length and reel speed for extrapolation, pull level, share count, publish time.

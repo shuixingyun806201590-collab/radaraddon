@@ -1,7 +1,7 @@
 package com.yourname.radaraddon.grapple;
 
 /**
- * GRP-1 grapple rope physics: pure maths, no game classes, so the offline simulator runs the real thing (TK-020).
+ * GRP-1 grapple rope physics: pure maths, no game classes, so the offline simulator runs the real thing (TK-021).
  * SI units (block = m, kg, N, s).
  * <ul>
  *   <li>A rope pulls, never pushes: T = clamp(k·s + c·ṡ, 0, Tcap), nothing while slack. k, c from the reduced mass of
@@ -148,7 +148,7 @@ public final class TetherMath {
 	 * Next rope length after one tick at {@code speed}: not below the stop length (unless already shorter); a slipped length
 	 * is adopted less this tick's reel. (Adopting the slip as it is pinned the rope to the last step's d - Tcap/k: on a
 	 * heavy pair Tcap/k is about 1 mm, less than one step's closing, so the step after a publish went slack - tension
-	 * jumped between 0 and Tcap step to step, half the mean pull at dt 1/30 and 1/20. A-review item 1, TK-020 inv. 6.)
+	 * jumped between 0 and Tcap step to step, half the mean pull at dt 1/30 and 1/20. A-review item 1, TK-021 inv. 6.)
 	 */
 	public static double nextLength(double length, double speed, double slipped) {
 		double reel = Math.max(0.0, speed) * TICK;
@@ -158,7 +158,7 @@ public final class TetherMath {
 
 	/**
 	 * Winch pause: the physics report is missing or stale (the computing ship is static, unloaded or its partner's
-	 * snapshot is old). A rope at its cap needs no pause: adopting the slipped length holds the winch (TK-020 inv. 6).
+	 * snapshot is old). A rope at its cap needs no pause: adopting the slipped length holds the winch (TK-021 inv. 6).
 	 */
 	public static boolean stalled(long reportAgeNanos) {
 		return reportAgeNanos < 0 || reportAgeNanos > REPORT_STALE_NANOS;
@@ -175,7 +175,7 @@ public final class TetherMath {
 		return distance > BREAK_DISTANCE;
 	}
 
-	/** Which end's ship computes the rope (TK-020 invariant 2): none, the cannon's, or the hook's. */
+	/** Which end's ship computes the rope (TK-021 invariant 2): none, the cannon's, or the hook's. */
 	public static final int END_NONE = -1, END_CANNON = 0, END_HOOK = 1;
 
 	/** The hook's ship computes unless it is fixed (ground / static / frozen); then the cannon's; both fixed: nobody. */

@@ -34,7 +34,7 @@ import net.minecraftforge.fml.common.Mod;
  * the physics distance (main-thread distance every 20 ticks when the report is stale); which ship computes it (hook's,
  * else cannon's, else nobody; a switch withdraws first and publishes a tick later); the link with the share count; the
  * inducers of both moving ends. Deleted / pooled ships come through a concurrent queue (the VS hooks fire on their own
- * thread). Server-wide limit {@link TetherMath#MAX_TETHERS}; cleared when the server stops. TK-020.
+ * thread). Server-wide limit {@link TetherMath#MAX_TETHERS}; cleared when the server stops. TK-021.
  */
 @Mod.EventBusSubscriber(modid = com.yourname.radaraddon.RadarAddonMod.MOD_ID)
 public final class GrappleTethers {
@@ -192,7 +192,7 @@ public final class GrappleTethers {
 		}
 		boolean fixedA = sa == null || !VsPhysics.wake(sa) || VsPhysics.isStaticNow(sa);
 		boolean fixedB = sb == null || !VsPhysics.wake(sb) || VsPhysics.isStaticNow(sb);
-		// winch (TK-020 invariant 6)
+		// winch (TK-021 invariant 6)
 		TetherReport rep = TetherRegistry.reportOf(t.id);
 		long age = rep == null ? -1 : now - rep.nanos();
 		boolean stalled = TetherMath.stalled(age);
@@ -227,7 +227,7 @@ public final class GrappleTethers {
 		}
 		t.wasFixedA = fixedA;
 		t.wasFixedB = fixedB;
-		// who computes (TK-020 invariant 2); a switch withdraws now and publishes next tick
+		// who computes (TK-021 invariant 2); a switch withdraws now and publishes next tick
 		int end = TetherMath.computeEnd(fixedA, fixedB);
 		long ship = end == TetherMath.END_HOOK ? t.shipB : end == TetherMath.END_CANNON ? t.shipA : 0;
 		boolean publish = true;

@@ -59,4 +59,4 @@
 
 - [TK-018](TK-018-crew-control.md)：车组控制（陆战，GHPC 式选座 + NPC 补位 + 经乘员操作驾驶/炮手/车长）先验卡：玩家无键盘驾驶入口、只能写 `GroundDriveOverride`、炮塔无租约、单写者、状态不挂船号、独立通道；[PL-020](../../docs/ai/plans/PL-020-crew-control-20261117.md) D1–D7 已定；P1 乘员 NPC 复查通过可合（`feat/crew-p1-npc`），P2–P4 未开工。
 
-- [TK-020](TK-020-vs-ship-tether.md)：VS 船与船（或船与地）之间的绳——自有物理线程 inducer 每子步算单向弹簧阻尼、两端各发带逆惯量快照、超拉放绳防回弹、收绳渐减、多绳分摊、静止端当固定点；钩锁炮 GRP-1 首用；A 期代码、离线测试、容器真 VS 对拉已完成（`feat/grapple-cannon`，审查 r2 通过），B 期炮与钩弹在审。
+- [TK-021](TK-021-vs-ship-tether.md)：VS 船与船（或船与地）之间的绳——自有物理线程 inducer 每子步算单向弹簧阻尼、两端各发带逆惯量快照、超拉放绳防回弹、收绳渐减、多绳分摊、静止端当固定点；钩锁炮 GRP-1 首用；A 期代码、离线测试、容器真 VS 对拉已完成（`feat/grapple-cannon`，审查 r2 通过），B 期炮与钩弹在审。

@@ -10,7 +10,7 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 /**
- * GRP-1 / TK-020: one physics step of the grapple ropes a ship computes. No VS or game classes - the offline simulator
+ * GRP-1 / TK-021: one physics step of the grapple ropes a ship computes. No VS or game classes - the offline simulator
  * (tools/ai/test_grapple.py) runs exactly this, with {@link TetherRegistry} carrying snapshots and reactions between the
  * two simulated hulls in the real order. Top-level class.
  */
