@@ -41,8 +41,10 @@ public final class CorePlanner {
 	public static final double ACCEL = 3.0, BRAKE = 4.0, TURN_ACC = Math.toRadians(60.0), LAT_MAX = 3.0, SPIN_MAX = Math.toRadians(24.0);
 	/** Back up at most (m/s). */
 	public static final double BACK_MAX = 5.0;
-	/** The hull's up turns this share of the way to the plane of the planted feet. */
-	public static final double TILT_FOLLOW = 0.5;
+	/** A planted foot stays within this share of its leg's reach (the hull goes no higher). */
+	public static final double REACH_KEEP = 0.97;
+	/** The hull's up turns this share of the way to the plane of the terrain under the feet. */
+	public static final double TILT_FOLLOW = 0.3;
 	/** Swing: least lift and clearance over what lies under its path (blocks). */
 	public static final double LIFT_MIN = 0.4, CLEAR = 0.35;
 	/** Standing, a foot this far off its neutral point steps back to it (blocks). */
@@ -833,15 +835,14 @@ public final class CorePlanner {
 
 	// ---- hull targets -----------------------------------------------------------------------------------------------
 
-	private CoreTargets targets(CoreState s, CoreGround g) {
-		// plane through the planted feet (their ground): y = c0 + a x + b z
+	/** How far ahead the terrain the hull's height and tilt follow is read (s of the commanded speed). */
+	public static final double TERRAIN_LOOK = 0.4;
+
+	/** Least-squares plane y = c0 + a x + b z through {@code pts[0..k)} ({x, y, z}); {c0, a, b} (a flat c0 under 3 points). */
+	static double[] plane(double[][] pts, int k) {
 		double sx = 0, sz = 0, sy = 0, sxx = 0, szz = 0, sxz = 0, sxy = 0, szy = 0;
-		int k = 0;
-		for (int i = 0; i < n; i++) {
-			if (mode[i] != CoreTargets.FOOT_PLANTED) {
-				continue;
-			}
-			double x = anchor[i][0] - s.p[0], z = anchor[i][2] - s.p[2], y = anchor[i][1] - legs[i].footR;
+		for (int i = 0; i < k; i++) {
+			double x = pts[i][0], y = pts[i][1], z = pts[i][2];
 			sx += x;
 			sz += z;
 			sy += y;
@@ -850,30 +851,67 @@ public final class CorePlanner {
 			sxz += x * z;
 			sxy += x * y;
 			szy += z * y;
-			k++;
+		}
+		double c0 = sy / Math.max(1, k), a = 0.0, b = 0.0;
+		if (k >= 3) {
+			double mx = sx / k, mz = sz / k, my = sy / k;
+			double vxx = sxx - k * mx * mx, vzz = szz - k * mz * mz, vxz = sxz - k * mx * mz, vxy = sxy - k * mx * my, vzy = szy - k * mz * my;
+			double det = vxx * vzz - vxz * vxz;
+			if (Math.abs(det) > 1.0e-6) {
+				a = (vxy * vzz - vzy * vxz) / det;
+				b = (vzy * vxx - vxy * vxz) / det;
+				c0 = my - a * mx - b * mz;
+			}
+		}
+		return new double[] {c0, a, b};
+	}
+
+	private CoreTargets targets(CoreState s, CoreGround g) {
+		// the hull's height and tilt follow the terrain where the feet are going (quad-sdk / OCS2 legged_control / ANYmal:
+		// body reference from the height map under the footholds, not the plane of the feet still down - on a descent those
+		// stand on the crest and held the hull up there, the front feet hanging short of the ground below): the ground under
+		// each leg's stance centre, ahead by TERRAIN_LOOK of the commanded speed
+		double[] dwl = s.dirToWorld(dirB);
+		double dll = Math.hypot(dwl[0], dwl[2]);
+		double lx = dll > 0 ? dwl[0] / dll * vCmd * TERRAIN_LOOK : 0.0, lz = dll > 0 ? dwl[2] / dll * vCmd * TERRAIN_LOOK : 0.0;
+		double[][] pts = new double[n][];
+		int k = 0;
+		for (int i = 0; i < n; i++) {
+			if (mode[i] == CoreTargets.FOOT_LOST) {
+				continue;
+			}
+			double[] w = s.toWorld(home(i));
+			double x = w[0] + lx, z = w[2] + lz;
+			double top = g.top((int) Math.floor(x), (int) Math.floor(z));
+			if (Double.isFinite(top)) {
+				pts[k++] = new double[] {x - s.p[0], top, z - s.p[2]};
+			}
 		}
 		double c0, a = 0.0, b = 0.0;
 		if (k == 0) {
-			int bx = (int) Math.floor(s.p[0]), bz = (int) Math.floor(s.p[2]);
-			double top = g.top(bx, bz);
+			double top = g.top((int) Math.floor(s.p[0]), (int) Math.floor(s.p[2]));
 			c0 = Double.isFinite(top) ? top : s.p[1] - h0;
 		} else {
-			c0 = sy / k;
-			if (k >= 3) {
-				// least squares on centred data
-				double mx = sx / k, mz = sz / k, my = sy / k;
-				double vxx = sxx - k * mx * mx, vzz = szz - k * mz * mz, vxz = sxz - k * mx * mz, vxy = sxy - k * mx * my, vzy = szy - k * mz * my;
-				double det = vxx * vzz - vxz * vxz;
-				if (Math.abs(det) > 1.0e-6) {
-					a = (vxy * vzz - vzy * vxz) / det;
-					b = (vzy * vxx - vxy * vxz) / det;
-					c0 = my - a * mx - b * mz;
-				}
-			}
+			double[] pl = plane(pts, k);
+			c0 = pl[0];
+			a = pl[1];
+			b = pl[2];
 		}
 		double yRef = c0 + h0 + crouch;
 		if (lying) {
 			yRef = c0 + bellyHeight(s);
+		} else if (jump == JUMP_NONE) {
+			// no higher than every planted foot is still in reach of its hip
+			for (int i = 0; i < n; i++) {
+				if (mode[i] != CoreTargets.FOOT_PLANTED) {
+					continue;
+				}
+				double[] hw = s.toWorld(legs[i].hip);
+				double dxz = Math.hypot(hw[0] - anchor[i][0], hw[2] - anchor[i][2]), r = REACH_KEEP * legs[i].reachMax;
+				if (dxz < r) {
+					yRef = Math.min(yRef, anchor[i][1] + Math.sqrt(r * r - dxz * dxz) - (hw[1] - s.p[1]));
+				}
+			}
 		}
 		lastYRef = yRef;
 		double fa = Math.max(-0.5, Math.min(0.5, a)) * TILT_FOLLOW, fb = Math.max(-0.5, Math.min(0.5, b)) * TILT_FOLLOW;
