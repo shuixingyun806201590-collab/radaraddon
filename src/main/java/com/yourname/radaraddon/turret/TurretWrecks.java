@@ -86,6 +86,7 @@ public final class TurretWrecks {
 		}
 		t.put("Glue", g);
 		part.getPersistentData().put(NBT, t);
+		part.setWreck(true);
 		return t;
 	}
 
@@ -107,6 +108,7 @@ public final class TurretWrecks {
 
 	public static void clear(CranePartEntity part) {
 		part.getPersistentData().remove(NBT);
+		part.setWreck(false);
 	}
 
 	/** No ammunition: the turret stays where it is, as it is turned, without an owner. */
@@ -174,8 +176,8 @@ public final class TurretWrecks {
 	// ---- review M9: no wreck is ever lost -----------------------------------------------------------------------------------
 
 	/**
-	 * A click on a part without an owner. Client: true for a wrench in the main hand (the click is sent; the marker lives
-	 * on the server). Server: a wreck (jammed or blown off, at rest) is taken apart one step per click - a held use
+	 * A click on a part whose synced wreck flag is set. Client: true for a wrench in the main hand (the click is sent; the
+	 * marker itself lives on the server). Server: a wreck (jammed or blown off, at rest) is taken apart one step per click - a held use
 	 * repeats every 4 ticks, {@link TurretCookoff#REATTACH_CLICKS} steps, progress kept as for putting it back - and at
 	 * the last step drops as items: every block by its own loot table, what its storages hold, its glue is gone. This is
 	 * the way out for every wreck its ring cannot take back (the ship was stored and has a new id, the wreck lies out of
@@ -186,7 +188,7 @@ public final class TurretWrecks {
 			return false;
 		}
 		if (!(part.level() instanceof ServerLevel level)) {
-			return clientMayBeWreck(part);
+			return true;   // the caller saw the synced wreck flag; the server decides the rest
 		}
 		CompoundTag t = marker(part);
 		if (t == null || !part.isAlive()) {
@@ -206,25 +208,6 @@ public final class TurretWrecks {
 		int n = scrap(level, part, player.position());
 		player.displayClientMessage(TurretAssembler.msg("scrapped", n), true);
 		return true;
-	}
-
-	/**
-	 * Client (final review): the marker and the cleared owner live on the server only - a client that was already
-	 * tracking the part still holds the owner it got with the entity's spawn. So the client sends the click whenever no
-	 * owner it can see is holding this part: no owner, nothing (or no part owner) at the owner's place, or a turret ring
-	 * there that is not active with this very part. A part its crane base or an active ring holds: Create's own click.
-	 */
-	static boolean clientMayBeWreck(CranePartEntity part) {
-		BlockPos owner = part.owner();
-		net.minecraft.world.level.Level level = part.level();
-		if (owner == null || level == null || !level.isLoaded(owner)) {
-			return true;
-		}
-		net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(owner);
-		if (be instanceof TurretRingBlockEntity ring) {
-			return !(ring.active() && ring.part() == part);
-		}
-		return !(be instanceof com.yourname.radaraddon.crane.rig.CranePartOwner || be instanceof com.yourname.radaraddon.crane.rig.CraneBaseBlockEntity);
 	}
 
 	/** The wreck as items at {@code at}; the entity is gone. Returns how many blocks it was. */
@@ -349,9 +332,12 @@ public final class TurretWrecks {
 	/** A wreck that was still flying when the world was saved goes on falling when it comes back. */
 	@SubscribeEvent
 	public static void onEntityJoin(EntityJoinLevelEvent event) {
-		if (!event.getLevel().isClientSide() && event.getEntity() instanceof CranePartEntity p && flying(p)) {
-			synchronized (FLYING) {
-				FLYING.add(new WeakReference<>(p));
+		if (!event.getLevel().isClientSide() && event.getEntity() instanceof CranePartEntity p && marker(p) != null) {
+			p.setWreck(true);   // the synced flag is not saved; the marker is
+			if (flying(p)) {
+				synchronized (FLYING) {
+					FLYING.add(new WeakReference<>(p));
+				}
 			}
 		}
 	}
