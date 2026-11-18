@@ -42,7 +42,7 @@ public class CreativeSubTabPapers extends AbstractWidget {
 	static final int DOC_X = 26;                                 // document left edge inside the folder
 	static final int STRIP = 11;                                 // visible strip of each risen document
 	static final int SW = 20, SH = 18;                           // sketch cell
-	static final int STEP = 13;                                  // folder spacing when fanned out
+	static final int STEP = 16;                                  // folder spacing when fanned out (user 11-18: 13 was too tight)
 	static final int HOVER_OUT = 132;
 	static final int INK = 0xFF3A2C14, INK_RED = 0xFFB0281E, INK_SOFT = 0xFF8A7650;
 
@@ -57,6 +57,8 @@ public class CreativeSubTabPapers extends AbstractWidget {
 	private boolean expanded;
 	private int hovered = -1;
 	private int hoveredDoc = -1;
+	private int shift;   // fanned column moved down (columnShift), cached per layout
+	private int gap;     // fanned: room opened above the hovered folder for its documents
 	private long lastFrame;
 	private boolean drawnBehind;
 
@@ -131,7 +133,9 @@ public class CreativeSubTabPapers extends AbstractWidget {
 	/** Strip height for folder i's documents: STRIP, squeezed when the screen top is too close. */
 	private int strip(int i, int count) {
 		if (count == 0) return STRIP;
-		int room = (int) tgtY[i] - 5; // 2 px margin + 3 px lift of the hovered document
+		// fanned: the documents sit in a gap above the hovered folder; the whole column above it moves up by that
+		// gap, so the room is what is left above the first folder. 2 px margin + 3 px lift of the hovered document.
+		int room = expanded ? guiTop - 18 + shift - 5 : (int) tgtY[i] - 5;
 		return Math.max(6, Math.min(STRIP, room / count));
 	}
 
@@ -144,20 +148,26 @@ public class CreativeSubTabPapers extends AbstractWidget {
 		int screenH = Minecraft.getInstance().getWindow().getGuiScaledHeight();
 		int lastBottom = guiTop - 18 + (n - 1) * STEP + FH;
 		int roomBelow = Math.max(0, screenH - 2 - lastBottom);
-		int wantFull = 0, wantMin = 0;
+		int maxCount = 0;
 		for (int i = 0; i < n; i++) {
-			int count = CreativeSubTabRules.sections(CreativeSubTab.values()[i]).size();
-			if (count == 0) continue;
-			int base = guiTop - 18 + i * STEP;
-			wantFull = Math.max(wantFull, 2 + count * STRIP + 3 - base);
-			wantMin = Math.max(wantMin, 2 + count * 6 + 3 - base);
+			maxCount = Math.max(maxCount, CreativeSubTabRules.sections(CreativeSubTab.values()[i]).size());
 		}
+		// user 11-18: the documents open a gap above the hovered folder (folders above move up), so the gap must fit
+		// above the first folder
+		int base0 = guiTop - 18;
+		int wantFull = 2 + maxCount * STRIP + 3 - base0;
+		int wantMin = 2 + maxCount * 6 + 3 - base0;
 		return Math.max(0, Math.max(Math.min(wantFull, roomBelow), wantMin));
 	}
 
 	private void layoutTargets() {
 		int cur = CreativeSubTabState.current().ordinal();
-		int shift = expanded ? columnShift() : 0;
+		shift = expanded ? columnShift() : 0;
+		gap = 0;
+		if (expanded && hovered >= 0) {
+			int count = docs(hovered).size();
+			gap = count * strip(hovered, count);
+		}
 		for (int i = 0; i < n; i++) {
 			tgtRise[i] = 0F;
 			if (expanded) {
@@ -168,7 +178,7 @@ public class CreativeSubTabPapers extends AbstractWidget {
 					tgtRise[i] = 1F;
 				}
 				tgtOut[i] = Math.min(maxOut, out);
-				tgtY[i] = guiTop - 18 + i * STEP + shift;
+				tgtY[i] = guiTop - 18 + i * STEP + shift - (hovered >= 0 && i < hovered ? gap : 0);
 				tgtRot[i] = i == hovered ? 0F : tilt(i) * 0.35F;
 			} else if (i == cur) {
 				tgtOut[i] = Math.min(maxOut, Math.max(80, tabLabelEnd(i) + 14) + (hovered >= 0 ? 8 : 0));
@@ -226,6 +236,17 @@ public class CreativeSubTabPapers extends AbstractWidget {
 	/** Folder on top under (mx, my), by target positions; a hovered folder owns the documents above it. */
 	private int sheetAt(double mx, double my) {
 		if (mx >= guiLeft) return -1;
+		if (expanded) {
+			// user 11-18: bands that do not overlap. Folder i owns [its top, next folder's top); the hovered one also
+			// owns its documents' gap above it. Before, the hovered folder (drawn on top, 44 px tall, plus documents)
+			// swallowed its neighbours, so the categories in the middle were hard to hit.
+			for (int i = 0; i < n; i++) {
+				double top = tgtY[i] - (i == hovered ? gap : 0);
+				double bottom = i == n - 1 ? tgtY[i] + FH : tgtY[i + 1] - (i + 1 == hovered ? gap : 0);
+				if (my >= top && my < bottom) return mx >= guiLeft - tgtOut[i] ? i : -1;
+			}
+			return -1;
+		}
 		int[] order = drawOrder();
 		for (int k = order.length - 1; k >= 0; k--) {
 			int i = order[k];
@@ -251,7 +272,9 @@ public class CreativeSubTabPapers extends AbstractWidget {
 	}
 
 	private int[] drawOrder() {
-		int top = expanded ? hovered : CreativeSubTabState.current().ordinal();
+		// fanned: natural order, each folder covers the lower part of the one above (matches the hit bands);
+		// collapsed: the current folder on top
+		int top = expanded ? -1 : CreativeSubTabState.current().ordinal();
 		int[] o = new int[n];
 		int k = 0;
 		for (int i = 0; i < n; i++) {
