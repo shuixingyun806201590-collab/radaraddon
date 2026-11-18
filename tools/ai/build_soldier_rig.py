@@ -215,6 +215,127 @@ def build(pose):
     return {'nodes': nodes}, old
 
 
+
+# ---------------- placeholder lower-layer clips (card 4.3) ----------------
+# Each loop clip is one full stride cycle over CYCLE seconds of clip time (phase 0..1 -> t = phase * CYCLE); the left foot goes
+# down at phase 0, the right at 0.5. A foot on the ground slides back in a straight line at the body's speed (no foot slide by
+# construction: stride = 4 * reach per cycle), then swings forward lifted. Hip and knee from the same two-bone IK as SoldierIk.
+CYCLE = 1.0
+KEYS = 32
+LOWER_CLIPS = {
+    # name: (kind, reach (blocks, half a step), lift, pelvis drop, crouch foot offsets)
+    'stand': ('still', 0.0, 0.0, 0.0),
+    'run': ('forward', 0.30, 0.18, 0.06),
+    'walklow': ('forward', 0.20, 0.08, 0.14),
+    'strafel': ('side', 0.16, 0.08, 0.10),
+    'strafer': ('side', 0.16, 0.08, 0.10),
+    'crouch': ('crouch', 0.0, 0.0, 0.30),
+}
+STRIDE = {name: 4 * v[1] for name, v in LOWER_CLIPS.items()}   # blocks per cycle (SoldierGait.advance)
+
+
+def ik(thigh, shin, forward, down):
+    """SoldierIk.twoBone: (hipX, kneeX) degrees; kneeX <= 0."""
+    d = math.hypot(forward, down)
+    phi = math.atan2(forward, down)
+    if d >= thigh + shin - 1e-9 or d < 1e-9:
+        return math.degrees(phi), 0.0
+    d = max(d, abs(thigh - shin) + 1e-9)
+    alpha = math.acos(max(-1, min(1, (thigh * thigh + d * d - shin * shin) / (2 * thigh * d))))
+    inner = math.acos(max(-1, min(1, (thigh * thigh + shin * shin - d * d) / (2 * thigh * shin))))
+    return math.degrees(phi + alpha), -math.degrees(math.pi - inner)
+
+
+def foot_path(phase, reach, lift):
+    """(along, up) of one foot at this phase (0: just down, forward); stance 0..0.5 slides back, swing 0.5..1 comes forward."""
+    if phase < 0.5:
+        return reach - 4 * reach * phase, 0.0
+    u = (phase - 0.5) * 2
+    return -reach + 2 * reach * u, lift * math.sin(math.pi * u)
+
+
+def lower_keys(name, hip_y, thigh, shin):
+    kind, reach, lift, drop = LOWER_CLIPS[name]
+    keys = {k: {'p': [], 'r': []} for k in ('pelvis', 'right_leg', 'left_leg', 'right_shin', 'left_shin')}
+    n = KEYS if kind in ('forward', 'side') else 1
+    for i in range(n + (1 if n > 1 else 0)):
+        ph = i / KEYS if n > 1 else 0.0
+        t = round(ph * CYCLE, 5)
+        bob = -drop - (0.02 * abs(math.cos(2 * math.pi * ph)) if kind in ('forward', 'side') else 0.0)
+        keys['pelvis']['p'].append([t, 0.0, bob, 0.0])
+        keys['pelvis']['r'].append([t, 0.0, 0.0, 0.0])
+        down0 = hip_y + bob
+        for side, off in (('left', 0.0), ('right', 0.5)):
+            if kind == 'still':
+                hx, kx, rz = 0.0, 0.0, 0.0
+            elif kind == 'crouch':
+                fwd = 0.12 if side == 'left' else -0.08
+                hx, kx = ik(thigh, shin, fwd, down0)
+                rz = 0.0
+            else:
+                along, up = foot_path((ph + off) % 1.0, reach, lift)
+                if kind == 'forward':
+                    hx, kx = ik(thigh, shin, along, down0 - up)
+                    rz = 0.0
+                else:
+                    # sideways: the leg tilts in the frontal plane (Rz: + moves the foot to +x, the model's right);
+                    # strafing right (+x) the planted foot slides to -x relative to the hip
+                    lat = along if name == 'strafer' else -along
+                    # the leg's length to the foot in the tilted plane, then the tilt: the foot lands exactly (lat, -(down - up))
+                    hx, kx = ik(thigh, shin, 0.0, math.hypot(down0 - up, lat))
+                    rz = math.degrees(math.atan2(lat, down0 - up))
+            # the thigh node's rest is 0; tracks carry the whole rotation (x for swing, z for the side step)
+            keys[f'{side}_leg']['r'].append([t, hx, 0.0, rz])
+            keys[f'{side}_leg']['p'].append([t, 0.0, 0.0, 0.0])
+            keys[f'{side}_shin']['r'].append([t, kx, 0.0, 0.0])
+            keys[f'{side}_shin']['p'].append([t, 0.0, 0.0, 0.0])
+    return keys
+
+
+def build_lower(name, base_nodes):
+    nodes = copy.deepcopy(base_nodes)
+    leg = find(nodes, 'right_leg')
+    hip_y = leg['p'][1]
+    thigh, shin = hip_y - find(nodes, 'right_shin')['p'][1], find(nodes, 'right_shin')['p'][1]
+    for node, tr in lower_keys(name, hip_y, thigh, shin).items():
+        nd = find(nodes, node)
+        nd['launch'] = {'p': tr['p'], 'r': tr['r'], 's': []}
+    return {'nodes': nodes}
+
+
+def foot_world(nodes, side, t):
+    """The sole's centre (x, y, z) in model space: the shin's pivot carried down by its length."""
+    w = worlds(nodes, t)
+    shin = find(nodes, f'{side}_shin')
+    v = np.array([shin['p'][0], 0.0, shin['p'][2], 1.0])
+    return (w[f'{side}_shin'] @ v)[0:3]
+
+
+def check_lower(name, clip):
+    """Foot slide in clip space: the lowest foot's horizontal speed against the body's (blocks per cycle = STRIDE)."""
+    kind = LOWER_CLIPS[name][0]
+    if kind not in ('forward', 'side'):
+        return True
+    nodes = clip['nodes']
+    worst, n = 0.0, 64
+    body_step = STRIDE[name] / n   # the body moves this far per sample; a planted foot moves back as far
+    axis = 2 if kind == 'forward' else 0
+    sign = 1.0 if kind == 'forward' else (-1.0 if name == 'strafer' else 1.0)
+    for i in range(n):
+        t0, t1 = i / n * CYCLE, (i + 1) / n * CYCLE
+        for side in ('left', 'right'):
+            a, b = foot_world(nodes, side, t0), foot_world(nodes, side, t1)
+            if max(a[1], b[1]) > 0.003:
+                continue   # swinging (or lifting off / touching down)
+            # planted: in the body's frame the foot moves back by body_step (model forward is -z; right is +x)
+            moved = (b[axis] - a[axis]) * (1 if kind == 'forward' else -sign)
+            slip = abs(moved - body_step) if kind == 'forward' else abs(abs(b[axis] - a[axis]) - body_step)
+            worst = max(worst, slip)
+    ok = worst <= 0.01
+    print(f"{name}: planted-foot slip per sample max {worst:.4f} (body step {body_step:.4f}) {'ok' if ok else 'FAIL'}")
+    return ok
+
+
 def check_weapon(old, new, pose):
     """The weapon's world matrix, old vs new, at key times and midpoints."""
     w = find(new['nodes'], 'weapon')
@@ -255,6 +376,19 @@ def main():
         else:
             out.write_text(text)
             shutil.copyfile(TEX / f"soldier_{KIND}_{pose}.png", TEX / (OUT.format(pose) + '.png'))
+    base = json.loads((MODELS / (OUT.format('hold') + '.json')).read_text())['nodes'] if not check else build('hold')[0]['nodes']
+    for name in LOWER_CLIPS:
+        clip = build_lower(name, base)
+        good &= check_lower(name, clip)
+        out = MODELS / (OUT.format(name) + '.json')
+        text = json.dumps(clip, separators=(',', ':'))
+        if check:
+            same = out.exists() and out.read_text() == text
+            print(f"{out.name}: {'same' if same else 'DIFFERS / missing'}")
+            good &= same
+        else:
+            out.write_text(text)
+            shutil.copyfile(TEX / f"soldier_{KIND}_hold.png", TEX / (OUT.format(name) + '.png'))
     sys.exit(0 if good else 1)
 
 
