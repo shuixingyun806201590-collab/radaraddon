@@ -84,7 +84,10 @@ public class ParaFollowGoal extends Goal {
         } else {
             sinceProgress++;
         }
-        if (sinceProgress >= ParaRallyRules.CLIMB_AFTER && sinceProgress % 10 == 0 && ParaClimb.tryStart(level, mob, w.x, w.z)) return;
+        if (sinceProgress >= ParaRallyRules.CLIMB_AFTER) {
+            if (sinceProgress % 10 == 0 && ParaClimb.tryStart(level, mob, w.x, w.z)) return;
+            if (!ParaRallyRules.stuck(sinceProgress) && ParaClimb.swimTo(mob, w.x, w.z)) return;
+        }
         if (ParaRallyRules.stuck(sinceProgress)) {
             mob.getNavigation().stop();
             long now = level.getGameTime();

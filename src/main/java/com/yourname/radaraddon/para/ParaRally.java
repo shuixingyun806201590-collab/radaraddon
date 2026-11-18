@@ -337,7 +337,10 @@ public final class ParaRally {
             lose(level, s, m, t, "no way to his slot");
             return;
         }
-        if (m.sinceProgress >= ParaRallyRules.CLIMB_AFTER && m.sinceProgress % 10 == 0 && ParaClimb.tryStart(level, t, m.slotX, m.slotZ)) return;
+        if (m.sinceProgress >= ParaRallyRules.CLIMB_AFTER) {
+            if (m.sinceProgress % 10 == 0 && ParaClimb.tryStart(level, t, m.slotX, m.slotZ)) return;
+            if (ParaClimb.swimTo(t, m.slotX, m.slotZ)) return;                    // in water: on to the bank, then climb
+        }
         if (ParaRallyRules.finalApproach(d)) {                                       // straight at the slot, not to its block's centre
             t.getNavigation().stop();
             t.getMoveControl().setWantedPosition(m.slotX, m.slotY, m.slotZ, ParaRallyRules.JOG);

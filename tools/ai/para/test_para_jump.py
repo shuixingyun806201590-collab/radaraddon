@@ -54,6 +54,11 @@ public class JumpTest {
         ok(ParaJumpRules.eta(-148, 0, -20, 0, 0, 0, 48) == Double.POSITIVE_INFINITY, "eta flying away = never");
         ok(ParaJumpRules.eta(-148, 0, 0.2, 0, 0, 0, 48) == Double.POSITIVE_INFINITY, "eta standing (0.2 m/s) = never");
         ok(ParaJumpRules.eta(-148, 0, Double.NaN, 0, 0, 0, 48) == Double.POSITIVE_INFINITY, "eta NaN = never");
+        // PA-3 container 11-18: one cell out with the plane's speed was caught back through the tail door on a slow ship tick
+        ok(Math.abs(ParaJumpRules.exitClear(1.5) - 3.0) < 1e-9, "exit clear at 30 m/s (1.5 a tick) = 2 ticks of travel = 3 blocks");
+        ok(Math.abs(ParaJumpRules.exitClear(0.5) - 1.0) < 1e-9, "exit clear at 10 m/s = 1 block");
+        ok(ParaJumpRules.exitClear(2.0) == 4.0 && ParaJumpRules.exitClear(3.0) == 4.0, "exit clear at 40 m/s and over = 4 (the cap)");
+        ok(ParaJumpRules.exitClear(0) == 0 && ParaJumpRules.exitClear(-1) == 0 && ParaJumpRules.exitClear(Double.NaN) == 0, "exit clear standing / bad = 0 (the outside cell)");
         double ch = ParaJumpRules.chordSec(-148, 0, 40, 0, 0, 0, 48);
         ok(Math.abs(ch - 2.4) < 1e-9, "chord through the centre at 40 m/s, r 48 = 2.4 s (" + ch + ")");
         ok(ParaJumpRules.fits(6, ch) == 3, "40 m/s, r 48: 3 of 6 jump inside the zone");
@@ -121,6 +126,9 @@ public class JumpTest {
 
 OLD_RED = [(r"return eta <= lead;", "return eta <= 0;")]
 MUT = [
+    ("exit clear none", "ParaJumpRules.java", "return Math.min(EXIT_CLEAR_MAX, EXIT_CLEAR_TICKS * speedPerTick);", "return 0;"),
+    ("exit clear uncapped", "ParaJumpRules.java", "return Math.min(EXIT_CLEAR_MAX, EXIT_CLEAR_TICKS * speedPerTick);", "return EXIT_CLEAR_TICKS * speedPerTick;"),
+    ("exit clear one tick", "ParaJumpRules.java", "EXIT_CLEAR_TICKS = 2.0", "EXIT_CLEAR_TICKS = 1.0"),
     ("redLead ignores the stick", "ParaJumpRules.java", "(k - 1) * STAND_GAP_SEC", "0 * STAND_GAP_SEC"),
     ("redLead 0.4 s a man", "ParaJumpRules.java", "STAND_GAP_SEC = 0.5", "STAND_GAP_SEC = 0.4"),
     ("eta counts a tangent", "ParaJumpRules.java", "if (disc <= 0) return Double.POSITIVE_INFINITY;", "if (disc < 0) return Double.POSITIVE_INFINITY;"),

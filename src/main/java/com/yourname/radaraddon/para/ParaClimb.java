@@ -41,12 +41,37 @@ public final class ParaClimb {
         return s != null && s.getCollisionShape(level, p).isEmpty() && s.getFluidState().isEmpty();
     }
 
-    /** Looks at the wall one block ahead toward (tx, tz) and starts the climb when it is 2..4 high with a top he can stand on. */
+    /**
+     * Looks at the wall one block ahead toward (tx, tz) - along the main axis of the way, then along the other one if the way
+     * has some of it (container 11-18: a bank across the corner) - and starts the climb when it is 2..4 high with a top he can
+     * stand on.
+     */
     public static boolean tryStart(ServerLevel level, ParatrooperEntity t, double tx, double tz) {
         if (climbing(t.getUUID())) return true;
         double dx = tx - t.getX(), dz = tz - t.getZ();
         if (dx * dx + dz * dz < 0.25) return false;
-        int sx = Math.abs(dx) >= Math.abs(dz) ? (int) Math.signum(dx) : 0, sz = sx == 0 ? (int) Math.signum(dz) : 0;
+        boolean xMain = Math.abs(dx) >= Math.abs(dz);
+        if (tryAxis(level, t, xMain ? (int) Math.signum(dx) : 0, xMain ? 0 : (int) Math.signum(dz), tx, tz)) return true;
+        double minor = xMain ? dz : dx;
+        return Math.abs(minor) >= 0.5 && tryAxis(level, t, xMain ? 0 : (int) Math.signum(dx), xMain ? (int) Math.signum(dz) : 0, tx, tz);
+    }
+
+    /**
+     * In water with no bank right ahead: straight at (tx, tz) this tick. A swimming path stops a block or two short of a
+     * bank too high to step on (container 11-18: 1 block of water between him and the bank, never climbed, LOST). Only in
+     * water - on land a straight walk could take him over an edge; there the path itself ends at the wall.
+     */
+    public static boolean swimTo(ParatrooperEntity t, double tx, double tz) {
+        if (!t.isInWater() || climbing(t.getUUID())) return false;
+        double dx = tx - t.getX(), dz = tz - t.getZ(), d = Math.hypot(dx, dz);
+        if (d < 0.5) return false;
+        t.getNavigation().stop();
+        t.getMoveControl().setWantedPosition(t.getX() + dx / d * 2, t.getY(), t.getZ() + dz / d * 2, ParaRallyRules.JOG);
+        return true;
+    }
+
+    private static boolean tryAxis(ServerLevel level, ParatrooperEntity t, int sx, int sz, double tx, double tz) {
+        if (sx == 0 && sz == 0) return false;
         BlockPos feet = t.blockPosition(), ahead = feet.offset(sx, 0, sz);
         int h = 0;
         for (int y = 0; y <= ParaRallyRules.MAX_CLIMB; y++) {

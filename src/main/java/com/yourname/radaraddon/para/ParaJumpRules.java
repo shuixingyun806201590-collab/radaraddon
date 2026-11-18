@@ -41,6 +41,20 @@ public final class ParaJumpRules {
     /** Flying: faster than this (m/s) or the sill higher than {@link #GROUNDED_SILL} above the ground. */
     public static final double FLIGHT_MS = 1.0, GROUNDED_SILL = 3.0;
 
+    /**
+     * PA-3 container 11-18: a jumper is put this many ticks of the aircraft's own travel out of the door (along the door's
+     * way out), at most {@link #EXIT_CLEAR_MAX} blocks. One cell out (0.2 clear of the hull) with the aircraft's speed was
+     * not enough: the ship's travel between two server ticks jitters (1.0-2.0 blocks at 30 m/s, 0 on a catch-up tick) while
+     * he moves his steady speed, and a slow tick or two put him back through a tail door onto the floor.
+     */
+    public static final double EXIT_CLEAR_TICKS = 2.0, EXIT_CLEAR_MAX = 4.0;
+
+    /** Blocks beyond the outside cell to put a jumper, the aircraft at {@code speedPerTick} blocks a tick. */
+    public static double exitClear(double speedPerTick) {
+        if (!(speedPerTick > 0) || !Double.isFinite(speedPerTick)) return 0;
+        return Math.min(EXIT_CLEAR_MAX, EXIT_CLEAR_TICKS * speedPerTick);
+    }
+
     /** Seconds from the red light until the last of {@code n} jumpers is queued ({@code lastRouteSec}: his walk). */
     public static double redLead(int n, double lastRouteSec) {
         int k = Math.max(1, n);

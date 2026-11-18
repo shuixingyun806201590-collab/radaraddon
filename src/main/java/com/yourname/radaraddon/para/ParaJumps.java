@@ -123,6 +123,29 @@ public final class ParaJumps {
         return w != null && ParaRules.inWorld(w.x, w.z) ? w : null;
     }
 
+    /**
+     * PA-3 container 11-18 (ParaJumpRules.exitClear): the jumper's point out of the door, pushed along the door's way out by
+     * two ticks of the aircraft's travel (at most 4) - only through cells clear in the hull snapshot (head and feet) and a
+     * world box free of blocks; where not, as far as it is clear, down to the outside cell itself.
+     */
+    static Vec3 clearOut(ServerLevel level, ParaJumpPlan p, Object ship, ParatrooperEntity t, ShipRouteStep in, Vec3 out) {
+        int dx = Integer.signum(p.doorStation[0] - in.x), dz = Integer.signum(p.doorStation[2] - in.z);
+        double k = ParaJumpRules.exitClear(VsPhysics.linearVelocity(ship).horizontalDistance() / 20.0);
+        if (k <= 0 || dx == 0 && dz == 0) return out;
+        int sx = p.doorStation[0], sy = p.doorStation[1], sz = p.doorStation[2];
+        for (int s = 1; s <= (int) Math.ceil(k); s++) {
+            if (p.snap.cells.blocks(sx + dx * s, sy, sz + dz * s) || p.snap.cells.blocks(sx + dx * s, sy + 1, sz + dz * s)) {
+                k = Math.min(k, s - 1);
+                break;
+            }
+        }
+        for (; k > 0; k -= 0.5) {
+            Vec3 w = ParaBoarding.world(ship, p.snap, sx + 0.5 + dx * k, sy, sz + 0.5 + dz * k);
+            if (w != null && ParaRules.inWorld(w.x, w.z) && level.noCollision(t, t.getType().getDimensions().makeBoundingBox(w))) return w;
+        }
+        return out;
+    }
+
     static double sillAboveGround(ServerLevel level, @Nullable Vec3 out) {
         if (out == null) return Double.NaN;
         double g = groundY(level, out.x, out.z);
@@ -555,6 +578,7 @@ public final class ParaJumps {
             t.setYBodyRot(yaw);
             t.setYHeadRot(yaw);
         }
+        out = clearOut(level, p, ship, t, in, out);
         t.teleportTo(out.x, out.y, out.z);
         c.discard();
         ParaBoarding.out(level, o);
