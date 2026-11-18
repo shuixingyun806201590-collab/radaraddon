@@ -116,3 +116,17 @@ PA-2 实测发现，出门那一刻飞机若开始俯冲，伞兵会摔死（`fe
 | `cut`：C 站在地板上 | 未录（修复没改这条路径） | 只离绳，没上保险，没开伞，仍站在地板上 |
 
 日志：`pc7-lost-old-log.txt`、`pc7-lost-fix-log.txt`、`pc7-cut-fix-log.txt`。录像：`video/pc7-lost-old.mp4`、`video/pc7-lost-fix.mp4`。
+
+## 用过的静力绳开伞后自动收回（11-18，`feat/static-line-reel`；用户选的）
+- `-Dpc7.reel=true`：A 用 `hookAtDoor` 出门；镜头停在舱门外近处，对着门和用过的绳；每刻记一行钢索上的绳（`LINE trails=… reeling=…`，`reelFrom` 用反射读，旧代码上没有这个字段时当作没在收）。
+- 修复前用 integrate 09904ea42 的源码，修复后用本分支。
+
+| | 修复前 | 修复后 |
+|---|---|---|
+| 绳子拉出 | 出门第 9 刻 | 第 9 刻 |
+| 开伞 | 第 36 刻 | 第 36 刻 |
+| 开始收绳 | 不收，开伞后 300 刻仍挂在门外（`TRAIL_TICKS` 30 秒） | 第 37 刻 |
+| 收完 | — | 第 77 刻（开伞后 41 刻） |
+
+日志：`pc6-reel-old-log.txt`、`pc6-reel-fix-log.txt`。录像：`video/pc6-reel-old.mp4`、`video/pc6-reel-fix.mp4`。机舱静止，绳是垂着的；飞行中迎风飘的样子待飞行中的 VS 机身验。
+
