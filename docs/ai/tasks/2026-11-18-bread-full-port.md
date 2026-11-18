@@ -5,7 +5,7 @@
 - 状态：草稿 r3（审卡 r1 意见 + 用户 11-18 对追问的答复，待复审）
 - 来源：用户 11-18（整合会话 session_01SwoeVDMmcxhb1tnsJRg9fP 转述 + 本会话直接答复）：把面包军火库（mianbao's ModernWarfare 2.7.0，modId `mianbaos_modernwarfare`）所有东西并进本模组，在创造页按 CTAB-1 分类给出。
 - 授权：用户 11-18 确认作者 45185 同意合并与分发，并向用户提供过源码；原 jar 在孤儿分支 `origin/vendor/mianbao-2.7.0`（只读，永不合并）。作者授权给用户（11-18 用户确认）；授权凭据由用户保存，仓库不存原文（审卡 r1 M4）。
-- 第三方内容排除（M4）：jar 里不属于作者原创的部分不移植，除非另有许可——jarjar 的 `mixinextras-forge-0.5.0`（MIT 依赖库，不从面包 jar 带入，需要时本模组另行声明）；`takeaseat` 包（座椅，疑似参考同名模组）、`MianbaosModernwarfareModPlayerAnimationAPI`（MCreator 插件生成）、`gravity/Hxg*` 与 `Hxg*Mixin`（前缀非作者）三组逐个记来源，不在作者授权范围内的不移植；Hxg 重力系统已定不移植（§3.3c）。
+- 第三方内容排除（M4）：jar 里不属于作者原创的部分不移植，除非另有许可——jarjar 的 `mixinextras-forge-0.5.0`（MIT 依赖库，不从面包 jar 带入，需要时本模组另行声明）；`takeaseat` 包（座椅，疑似参考同名模组）、`MianbaosModernwarfareModPlayerAnimationAPI`（MCreator 插件生成）、`gravity/Hxg*` 与 `Hxg*Mixin`（前缀非作者）三组逐个记来源，不在作者授权范围内的不移植。用户 11-18 定：`takeaseat`、`PlayerAnimationAPI` 都不搬，座椅、单兵武器动画用到时按本模组写法重写，不等作者回复；Hxg 重力系统不移植（§3.3c）。
 - 执行：Claude Opus 5.5 / 高（session_01AcTM7SJaWMzLVzCG6nTwts）；允许替代：无
 - 准入：能推送 GitHub；能跑离线脚本和 TK-017 容器真客户端；全模组编译由整合会话做。
 - 审查：Claude Opus 5.5 / 高（审查子会话，审卡、审代码分开）
@@ -113,7 +113,7 @@ jar 以注册类字节码为准（javap 取字符串常量），每个方块另�
 | 内容 | 建议 | 批 |
 |---|---|---|
 | `Hxg*` 重力系统（2 个服务端 + 5 个客户端 Mixin、`HxgGravityNet` 第二通道） | **不移植**：没有物品用它；服务端 `Entity`/`LivingEntity` 26 处注入与 VS 物理、本模组相机 Mixin 冲突风险高；来源待确认（M4） | — |
-| 玩家动画（`PlayerAnimationMixin`、`PlayerAnimationRendererMixin`、`PlayPlayerAnimation` 消息、AT `setupRotations`/`slim`） | 改写：只在移植到的单兵武器需要时引入，Mixin 按本模组写法（双名、`remap=false`、`require=0`），与 CREW 乘员/伞兵姿势核冲突 | B3 |
+| 玩家动画（`PlayerAnimationMixin`、`PlayerAnimationRendererMixin`、`PlayPlayerAnimation` 消息、AT `setupRotations`/`slim`、`PlayerAnimationAPI`） | **不搬**（用户 11-18）；单兵武器需要动画时按本模组写法重写，与 CREW 乘员/伞兵姿势核冲突 | B3 |
 | `ItemInHandLayer` / `ItemInHandRenderer` / `LivingEntityRenderer` / `EntityRenderDispatcher` / `LevelRenderer` Mixin | 逐个读反编译代码，按物品需要改写或删除；与 `MixinEntityRenderDispatcherSeekerHide`、`MixinEntityRendererAircLight` 核对同目标方法 | B2/B3 |
 | `CameraAccessor` | 删除（只给 Hxg 用） | — |
 | AT `ArmorItem.ARMOR_MODIFIER_UUID_PER_TYPE` | 需要时加进本模组 AT（护甲物品） | B4 |
