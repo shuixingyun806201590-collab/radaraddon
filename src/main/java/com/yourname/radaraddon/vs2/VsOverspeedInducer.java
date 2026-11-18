@@ -15,8 +15,9 @@ import org.valkyrienskies.core.api.ships.properties.ShipTransform;
  * Krunch treats as solid (the ship would lose all its speed in one step). Every physics step: the hull's footprint, as the server
  * last saw it ({@link OverspeedSnapshot}, world coordinates) moved by how far the ship's centre has gone since, is swept along the
  * ship's horizontal velocity of this very step ({@link OverspeedMath#room}), and the speed from which the ship still stops before
- * the first column that is not ready, sqrt(2 * decel * room), is the limit. Above it the ship is slowed along -v by at most decel
- * plus what its own thrust adds (measured from the last step), aMax in all; aMax at once when the footprint already touches such a
+ * the first column that is not ready, sqrt(2 * decel * room), is the limit. Above it the ship is slowed along -v so that the net
+ * deceleration stays within decel: decel plus what its own thrust adds, less what its own brakes already take (measured over the
+ * last 5 steps), aMax in all; aMax at once when the footprint already touches such a
  * column (a teleport, a server that stalled: the next snapshot puts it right). An old snapshot is kept (a lagging server renews it
  * every tick it completes); only one not renewed for STALE_NS (10 s of wall clock: the guard stopped looking after this ship, or
  * the server did not finish a tick for 10 s) is dropped and the limit lifted, logged (code review C5).
@@ -146,7 +147,10 @@ public final class VsOverspeedInducer implements ShipForcesInducer {
 				lastRoom = room;
 				lastAllowed = allowed;
 				if (vh > allowed + 0.5) {
-					double cap = room <= 0 ? s.aMax : Math.min(s.aMax, s.decel + Math.max(0, Math.min(aOther, s.aMax)));
+					// felt deceleration <= decel: our share is decel plus the pilot's own thrust (aOther > 0), less his own braking (aOther < 0;
+					// container fix3-seated-250: with braking pilots ignored the net deceleration reached 110 m/s^2). aMax only when the hull
+					// already touches a column not in physics.
+					double cap = room <= 0 ? s.aMax : Math.max(0, Math.min(s.aMax, s.decel + Math.min(aOther, s.aMax)));
 					brake = Math.min((vh - allowed) / dt, cap);
 					double m = VsWheelInducer.massOf(physShip, Double.NaN);
 					if (brake > 0 && m > 0 && Double.isFinite(m) && Double.isFinite(brake)) {

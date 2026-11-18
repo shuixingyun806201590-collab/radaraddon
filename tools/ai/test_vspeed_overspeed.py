@@ -203,6 +203,9 @@ def contracts():
     check(re.search(r"for \(Long p : s\.held\.keySet\(\)\)[^}]*inflight\+\+", guard, re.S) is not None, "in flight counts our tickets on old lanes too (C3)")
     check(re.search(r"if \(wall\) walls\.incrementAndGet\(\);\s*//[^\n]*\n\s*else if \(prevBrake > 0\) maxNetDecel", ind) is not None, "a wall step is kept out of the largest net deceleration (C4)")
     check("never ignored for being old" not in ind, "the class comment matches the 10 s fail-safe (C5)")
+    # container fix3-seated-250: a pilot braking on his own must reduce our share (net deceleration <= decel), not be clamped to 0
+    check(re.search(r"Math\.max\(0,\s*Math\.min\(s\.aMax,\s*s\.decel \+ Math\.min\(aOther,\s*s\.aMax\)\)\)", ind) is not None,
+          "the brake share is decel + aOther with aOther allowed below 0")
     check("applyInvariantForce" in ind and "applyInvariantTorque" not in ind, "the inducer pushes along -v only (no torque)")
     check("isStatic()" in ind, "static ships are skipped")
     m = re.search(r'TicketType\.create\(\s*"radaraddon_vs_lane"[^;]*?,\s*(\d+)\s*\)', guard, re.S)
