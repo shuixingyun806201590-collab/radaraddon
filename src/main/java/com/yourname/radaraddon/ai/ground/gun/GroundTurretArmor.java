@@ -101,7 +101,8 @@ public final class GroundTurretArmor {
 			sl.sendParticles(ParticleTypes.CRIT, hit.x, hit.y, hit.z, 16, 0.2, 0.2, 0.2, 0.9);
 			sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, hit.x, hit.y, hit.z, 10, 0.2, 0.2, 0.2, 0.3);
 			// SFX-HIT-1 card 3.2-6: ricochet event (client plays ours, or ANVIL_LAND 3.0/1.7 as fallback when switched off)
-			com.yourname.radaraddon.sfx.hit.HitSfxService.report(sl, hit, com.yourname.radaraddon.sfx.hit.HitSfxKind.RICOCHET,
+			com.yourname.radaraddon.sfx.hit.HitSfxService.report(sl, com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(sl, shipId, hit),
+					com.yourname.radaraddon.sfx.hit.HitSfxKind.RICOCHET,
 					com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL, big ? com.yourname.radaraddon.sfx.hit.HitSfxCaliber.LARGE
 							: com.yourname.radaraddon.sfx.hit.HitSfxCaliber.MEDIUM, com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_TURRET,
 					projectile.getDeltaMovement().length(), projectile, dir, null);   // VFX-HIT-1: direction for the visuals
@@ -132,7 +133,8 @@ public final class GroundTurretArmor {
 			sl.playSound(null, BlockPos.containing(hit), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 4.0F, 0.55F);   // HE: unchanged (its burst is the sound)
 		} else {
 			// SFX-HIT-1 card 3.2-6 (M7): kinetic big = penetration, small = non-penetration; fallback ANVIL_LAND 4.0/0.55
-			com.yourname.radaraddon.sfx.hit.HitSfxService.report(sl, hit, big ? com.yourname.radaraddon.sfx.hit.HitSfxKind.PENETRATE
+			com.yourname.radaraddon.sfx.hit.HitSfxService.report(sl, com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(sl, shipId, hit),
+					big ? com.yourname.radaraddon.sfx.hit.HitSfxKind.PENETRATE
 							: com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN, com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL,
 					big ? com.yourname.radaraddon.sfx.hit.HitSfxCaliber.LARGE : com.yourname.radaraddon.sfx.hit.HitSfxCaliber.MEDIUM,
 					com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_TURRET, projectile.getDeltaMovement().length(), projectile, dir, null);

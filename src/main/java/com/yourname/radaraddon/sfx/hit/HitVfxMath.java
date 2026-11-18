@@ -139,6 +139,16 @@ public final class HitVfxMath {
 		return FACE_UNKNOWN;
 	}
 
+	/** Face of the axis a vector runs along most, if that component is at least {@code min} of a unit vector; else unknown. */
+	public static int dominantFace(double[] v, double min) {
+		double[] u = unit(v[0], v[1], v[2]);
+		if (!known(u)) return FACE_UNKNOWN;
+		double ax = Math.abs(u[0]), ay = Math.abs(u[1]), az = Math.abs(u[2]);
+		if (ay >= ax && ay >= az) return ay >= min ? (u[1] > 0 ? 1 : 0) : FACE_UNKNOWN;
+		if (az >= ax) return az >= min ? (u[2] > 0 ? 3 : 2) : FACE_UNKNOWN;
+		return ax >= min ? (u[0] > 0 ? 5 : 4) : FACE_UNKNOWN;
+	}
+
 	/** Unit normal of a face (see {@link #face}); null when unknown. */
 	public static double[] faceNormal(int face) {
 		switch (face) {

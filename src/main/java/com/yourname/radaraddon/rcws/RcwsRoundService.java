@@ -240,7 +240,8 @@ public final class RcwsRoundService {
     private static void hitSfx(ServerLevel level, RcwsRound round, WorldShipRayHit hit) {
         com.yourname.radaraddon.sfx.hit.HitSfxMaterial m = com.yourname.radaraddon.sfx.hit.HitSfxProbe.material(level, hit.blockPos(), null);
         if (m == null) return;   // not loaded / no block: nothing
-        com.yourname.radaraddon.sfx.hit.HitSfxService.report(level, hit.location(),
+        // VFX-HIT-1 review 8.1-1: the ray hit is a world point; on a ship send its shipyard point so the hit carries the ship anchor
+        com.yourname.radaraddon.sfx.hit.HitSfxService.report(level, com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(level, hit.shipId(), hit.location()),
                 m == com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL ? com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN
                         : com.yourname.radaraddon.sfx.hit.HitSfxKind.SURFACE, m,
                 round.weapon == RcwsRound.MG ? com.yourname.radaraddon.sfx.hit.HitSfxCaliber.SMALL : com.yourname.radaraddon.sfx.hit.HitSfxCaliber.MEDIUM,

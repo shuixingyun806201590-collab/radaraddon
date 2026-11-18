@@ -113,7 +113,8 @@ public final class SoldierFire {
         if (hit == null || at == null) return;
         com.yourname.radaraddon.sfx.hit.HitSfxMaterial m = com.yourname.radaraddon.sfx.hit.HitSfxProbe.material(l, hit.blockPos(), null);
         if (m == null) return;
-        com.yourname.radaraddon.sfx.hit.HitSfxService.report(l, at,
+        // VFX-HIT-1 review 8.1-1: world point -> shipyard point on a ship (ship anchor)
+        com.yourname.radaraddon.sfx.hit.HitSfxService.report(l, com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(l, hit.shipId(), at),
                 m == com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL ? com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN
                         : com.yourname.radaraddon.sfx.hit.HitSfxKind.SURFACE, m, com.yourname.radaraddon.sfx.hit.HitSfxCaliber.SMALL,
                 com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, 40.0, null, dir, null);   // VFX-HIT-1: direction

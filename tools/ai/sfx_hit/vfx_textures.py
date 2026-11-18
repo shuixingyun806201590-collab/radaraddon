@@ -104,7 +104,7 @@ def _round_mark(seed, core_r, core_rgb, ring_rgb, edge_rgb, ring_a, rough):
             elif r < 1:
                 t = (r - core_r) / (1 - core_r)
                 rgb = tuple(int(round(ring_rgb[i] * (1 - t) + edge_rgb[i] * t)) for i in range(3))
-                a = ring_a * (1 - t) ** 1.3
+                a = ring_a * (1 - t) ** 0.7   # run 4: a faster fade left the marks too faint on white iron
             else:
                 rgb, a = edge_rgb, 0.0
             k = 0.8 + 0.4 * nz(v, u)
@@ -131,7 +131,7 @@ def decal_scrape():
             groove = 1 - t
             shade = int(40 + 70 * t + 40 * nz(u, v))                 # dark bottom, lighter torn edges
             a = min(1.0, 0.95 * (1 - t ** 3) + 0.1)
-            im.putpixel((x, y), (shade, shade - 3, shade - 6, int(round(a * 255 * (0.6 + 0.4 * groove)))))
+            im.putpixel((x, y), (shade, shade - 3, shade - 6, int(round(a * 255 * (0.8 + 0.2 * groove)))))
     return im
 
 

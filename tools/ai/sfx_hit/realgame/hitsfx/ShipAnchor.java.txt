@@ -9,6 +9,7 @@ public final class ShipAnchor {
   }
   public static ShipPointTransform renderTransform(Level level, long shipId) { return null; }
   public static Vec3 directionToLocal(Level level, Vec3 storagePoint, Vec3 worldDir) { return worldDir; }
+  public static Vec3 storagePoint(Level level, long shipId, Vec3 world) { return world; }
   public static Vec3 resolve(Level level, ShipAnchorPoint p) {
     double[] r = p.resolve(null);
     return new Vec3(r[0], r[1], r[2]);

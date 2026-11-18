@@ -61,24 +61,24 @@ public final class HitVfxMarks {
 		boolean steel = material == HitSfxMaterial.STEEL;
 		if (steel && kind == HitSfxKind.RICOCHET) {
 			decal = DECAL_SCRAPE;
-			u = HitVfxPlan.pick(caliber, 0.18, 0.30, 0.45);
-			v = HitVfxPlan.pick(caliber, 0.04, 0.07, 0.10);
+			u = HitVfxPlan.pick(caliber, 0.24, 0.40, 0.48);   // run 4: smaller ones barely showed on white iron
+			v = HitVfxPlan.pick(caliber, 0.05, 0.09, 0.14);
 			hot = 15;
 		} else if (steel && kind == HitSfxKind.PENETRATE) {
 			decal = DECAL_HOLE;
-			u = v = HitVfxPlan.pick(caliber, 0.10, 0.16, 0.25);
+			u = v = HitVfxPlan.pick(caliber, 0.14, 0.24, 0.36);
 			hot = 40;
 		} else if (steel) {   // non-penetration, and a round landing on a steel deck (smaller)
 			decal = DECAL_DENT;
-			u = v = HitVfxPlan.pick(caliber, 0.08, 0.13, 0.20) * (kind == HitSfxKind.SURFACE ? 0.7f : 1f);
+			u = v = HitVfxPlan.pick(caliber, 0.12, 0.20, 0.30) * (kind == HitSfxKind.SURFACE ? 0.7f : 1f);
 			hot = 25;
 		} else if (material == HitSfxMaterial.CONCRETE) {
 			decal = DECAL_CHIP;
-			u = v = HitVfxPlan.pick(caliber, 0.08, 0.14, 0.22);
+			u = v = HitVfxPlan.pick(caliber, 0.10, 0.18, 0.28);
 			hot = 0;
 		} else if (material == HitSfxMaterial.WOOD) {
 			decal = DECAL_SPLINTER;
-			u = v = HitVfxPlan.pick(caliber, 0.06, 0.10, 0.16);
+			u = v = HitVfxPlan.pick(caliber, 0.08, 0.14, 0.22);
 			hot = 0;
 		} else {   // earth, water: nothing stays
 			decal = DECAL_NONE;

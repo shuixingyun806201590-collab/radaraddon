@@ -157,7 +157,7 @@ public final class HitVfxClient {
 			vanilla(mc, type, face, n[0] * 0.04 + jitter(0.02), n[1] * 0.04 + 0.03 + jitter(0.01), n[2] * 0.04 + jitter(0.02));
 		}
 		if (p.style == HitVfxPlan.STYLE_PENETRATE && k > 1.0) vanilla(mc, ParticleTypes.CAMPFIRE_COSY_SMOKE, face, 0, 0.04, 0);
-		if (p.debris > 0 || p.dust > 0) surface(mc, level, p, at, face, toCam, dist);
+		if (p.debris > 0 || p.dust > 0) surface(mc, level, p, e, anchor, at, face, toCam, dist);
 		if (m.decal != HitVfxMarks.DECAL_NONE) decal(mc, level, e, m, anchor);
 		if (m.spall()) spall(mc, p, m, at, cam, dist);
 	}
@@ -197,20 +197,22 @@ public final class HitVfxClient {
 
 	private static void decal(Minecraft mc, ClientLevel level, HitSfxEvent e, HitVfxMarks m, ShipAnchorPoint anchor) {
 		boolean onShip = anchor != null;
+		double[] pt = onShip ? new double[]{e.lx, e.ly, e.lz} : new double[]{e.x, e.y, e.z};
+		ShipPointTransform t = onShip ? ShipAnchor.renderTransform(level, anchor.shipId) : null;
+		if (onShip && t == null) return;
+		double[] dl = onShip ? localDir(t, pt, e.dir()) : HitVfxMath.unit(e.dx, e.dy, e.dz);
 		int face = e.face;
 		if (face < 0 && !onShip) face = HitVfxMath.face(e.normal());   // world hits from sources without a face: snap the normal
+		// turret / RCWS / soldier hits have no face: the face most against the shot, if it clearly is one
+		if (face < 0) face = HitVfxMath.dominantFace(new double[]{-dl[0], -dl[1], -dl[2]}, 0.6);
 		double[] nf = HitVfxMath.faceNormal(face);
 		double[][] ax = HitVfxMath.faceAxes(face);
 		if (nf == null || ax == null) return;
-		double[] pt = onShip ? new double[]{e.lx, e.ly, e.lz} : new double[]{e.x, e.y, e.z};
 		BlockPos bp = BlockPos.containing(pt[0] - nf[0] * 0.01, pt[1] - nf[1] * 0.01, pt[2] - nf[2] * 0.01);
 		if (!level.isLoaded(bp)) return;
 		BlockState st = level.getBlockState(bp);
 		if (st.isAir() || !st.isCollisionShapeFullBlock(level, bp)) return;
-		ShipPointTransform t = onShip ? ShipAnchor.renderTransform(level, anchor.shipId) : null;
-		if (onShip && t == null) return;
 		// long axis of a scrape: the face axis the shot's direction (in the hit's frame) runs along most
-		double[] dl = onShip ? localDir(t, pt, e.dir()) : HitVfxMath.unit(e.dx, e.dy, e.dz);
 		boolean alongV = m.decal == HitVfxMarks.DECAL_SCRAPE && Math.abs(HitVfxMath.dot(dl, ax[1])) > Math.abs(HitVfxMath.dot(dl, ax[0]));
 		double[] l = alongV ? ax[1] : ax[0], s = alongV ? ax[0] : ax[1];
 		double[] nAxis = {Math.abs(nf[0]), Math.abs(nf[1]), Math.abs(nf[2])};
@@ -234,6 +236,8 @@ public final class HitVfxClient {
 		};
 		HitDecalParticle dark = decalQuad(mc, level, anchor, t, c, l, s, hl, hs, 0, alongV, fu, fv, sprite,
 				HitVfxMarks.DECAL_LIFE + RANDOM.nextInt(40), HitVfxMarks.DECAL_FADE, false, 0xFFFFFF, 0.92f, b);
+		if (LOG) LOGGER.info("[HITSFX] decal {} face={} block={},{},{} ship={} made={}", m.decal, face, bp.getX(), bp.getY(), bp.getZ(),
+				onShip ? anchor.shipId : 0L, dark != null);
 		if (dark != null) {
 			while (DECALS.size() >= HitVfxMarks.MAX_DECALS) {
 				HitDecalParticle old = DECALS.pollFirst();
@@ -339,9 +343,23 @@ public final class HitVfxClient {
 	}
 
 	/** Block debris thrown up in a crown, and dust in the block's own colour (earth / stone / wood). */
-	private static void surface(Minecraft mc, ClientLevel level, HitVfxPlan p, Vec3 at, Vec3 face, Vec3 toCam, double dist) {
+	private static void surface(Minecraft mc, ClientLevel level, HitVfxPlan p, HitSfxEvent e, ShipAnchorPoint anchor, Vec3 at, Vec3 face, Vec3 toCam,
+	                            double dist) {
 		double[] n = p.n;
-		BlockPos pos = BlockPos.containing(at.x - n[0] * 0.2, at.y - n[1] * 0.2, at.z - n[2] * 0.2);
+		BlockPos pos;
+		if (anchor != null) {
+			// review 8.1-2: a ship's blocks live in the shipyard; look the struck block up there (its face, or against the shot)
+			double[] nl = HitVfxMath.faceNormal(e.face);
+			if (nl == null) {
+				ShipPointTransform t = ShipAnchor.renderTransform(level, anchor.shipId);
+				if (t == null) return;
+				double[] dl = localDir(t, new double[]{e.lx, e.ly, e.lz}, e.dir());
+				nl = new double[]{-dl[0], -dl[1], -dl[2]};
+			}
+			pos = BlockPos.containing(e.lx - nl[0] * 0.2, e.ly - nl[1] * 0.2, e.lz - nl[2] * 0.2);
+		} else {
+			pos = BlockPos.containing(at.x - n[0] * 0.2, at.y - n[1] * 0.2, at.z - n[2] * 0.2);
+		}
 		if (!level.isLoaded(pos)) return;
 		BlockState state = level.getBlockState(pos);
 		if (state.isAir()) return;

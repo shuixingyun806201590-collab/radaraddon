@@ -180,6 +180,9 @@ public class HitVfxChecks {
     }
     ok(axesOk, "2-4a face axes u x v = normal (quads wind outwards)");
     ok(HitVfxMath.faceNormal(-1) == null && HitVfxMath.faceAxes(9) == null, "2-4a unknown face");
+    ok(HitVfxMath.dominantFace(v(-0.9, 0.3, 0.1), 0.6) == 4 && HitVfxMath.dominantFace(v(0.1, -0.95, 0.2), 0.6) == 0
+       && HitVfxMath.dominantFace(v(0.2, 0.1, 0.97), 0.6) == 3, "2-4a dominant face");
+    ok(HitVfxMath.dominantFace(v(0.55, 0.55, 0.5), 0.6) == -1 && HitVfxMath.dominantFace(v(0, 0, 0), 0.6) == -1, "2-4a no clear face");
     ok(near(HitVfxMath.clampOnFace(40.02, 0.25, 40), 40.25, 1e-9) && near(HitVfxMath.clampOnFace(40.99, 0.25, 40), 40.75, 1e-9)
        && near(HitVfxMath.clampOnFace(40.5, 0.25, 40), 40.5, 1e-9) && near(HitVfxMath.clampOnFace(40.5, 0.9, 40), 40.5, 1e-9), "2-4a decal kept on its face");
     // wire
@@ -257,6 +260,8 @@ MUTATIONS = [
     ("marks-far", "HitVfxMarks.java", "distance > HitVfxPlan.FAR) return NONE;", "distance > 999) return NONE;"),
     ("earth-marks", "HitVfxMarks.java", "decal = DECAL_NONE;\n\t\t\tu = v = 0f;", "decal = DECAL_CHIP;\n\t\t\tu = v = 0.1f;"),
     ("deck-dent-full", "HitVfxMarks.java", "(kind == HitSfxKind.SURFACE ? 0.7f : 1f)", "(kind == HitSfxKind.SURFACE ? 1f : 1f)"),
+    ("dominant-face-no-threshold", "HitVfxMath.java", "if (ay >= ax && ay >= az) return ay >= min ? (u[1] > 0 ? 1 : 0) : FACE_UNKNOWN;", "if (ay >= ax && ay >= az) return u[1] > 0 ? 1 : 0;"),
+    ("dominant-face-sign", "HitVfxMath.java", "return ax >= min ? (u[0] > 0 ? 5 : 4) : FACE_UNKNOWN;", "return ax >= min ? (u[0] > 0 ? 4 : 5) : FACE_UNKNOWN;"),
 ]
 
 

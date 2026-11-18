@@ -53,6 +53,18 @@ public final class ShipAnchor {
         return VsPhysics.directionToLocal(ship, worldDir, false);
     }
 
+    /**
+     * 服务端：已知船号的世界命中点 → 船坞点（审查 VFX-HIT-1 8.1 问题 1：地面炮塔、RCWS、士兵的命中点是世界点，
+     * 不换回船坞点就带不上船锚）。shipId 为 0、船不在或换算失败时原样返回世界点。
+     */
+    public static Vec3 storagePoint(Level level, long shipId, Vec3 world) {
+        if (shipId == 0L || world == null) return world;
+        Object ship = VsPhysics.shipById(level, shipId);
+        if (ship == null) return world;
+        Vec3 yard = VsPhysics.pointToLocal(ship, world, false);
+        return yard == null ? world : yard;
+    }
+
     /** 客户端：锚点本帧世界位置。 */
     public static Vec3 resolve(Level level, ShipAnchorPoint p) {
         double[] r = p.resolve(p.onShip() ? renderTransform(level, p.shipId) : null);
