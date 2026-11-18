@@ -72,6 +72,16 @@ public class RallyTest {
         while (Math.hypot(400 - x, -300 - z) > ParaRallyRules.AT_R && steps < 100) { double[] l = ParaRallyRules.leg(x, z, 400, -300); x = l[0]; z = l[1]; steps++; }
         ok(steps <= 21 && steps > 1, "leg: 500 blocks reached in " + steps + " legs");
         ok(ParaRallyRules.arrived(0.8) && !ParaRallyRules.arrived(0.81), "arrived within AT_R 0.8");
+        // container 11-18: a path ends anywhere in the slot's block (0.9-1.2 off seen) -> the last 2 blocks straight at the slot
+        ok(ParaRallyRules.finalApproach(1.2) && ParaRallyRules.finalApproach(2.0) && !ParaRallyRules.finalApproach(2.01) && !ParaRallyRules.finalApproach(0.8),
+                "final approach: AT_R < d <= 2 walks straight at the slot (path legs farther, arrived within AT_R)");
+        // container 11-18: the 6th was out of the door after the 1st came down and got no slot -> slots for the whole stick
+        ok(ParaRallyRules.ringSize(6, 1) == 6 && ParaRallyRules.ringSize(1, 3) == 3 && ParaRallyRules.ringSize(0, 0) == 1, "ring: the stick's size, at least its members, at least 1");
+        boolean late = true;
+        double[][] ring6 = new double[6][];
+        for (int k = 0; k < 6; k++) ring6[k] = ParaRallyRules.slot(k, ParaRallyRules.ringSize(6, 1), 0, 0, 0.3);
+        for (int i = 0; i < 6; i++) for (int j = i + 1; j < 6; j++) if (Math.hypot(ring6[i][0] - ring6[j][0], ring6[i][1] - ring6[j][1]) < 1.2) late = false;
+        ok(late, "ring laid out when 1 is down and 5 still in the air: the 5 late slots apart from the first and each other");
         // ---------------- stuck / progress
         ok(ParaRallyRules.improved(10, 9) && !ParaRallyRules.improved(10, 9.1), "progress = 1 block closer than the best");
         ok(!ParaRallyRules.stuck(199) && ParaRallyRules.stuck(200), "stuck after 200 ticked ticks without progress");
@@ -163,6 +173,9 @@ MUT = [
     ("door-waits-whole-gap", "ParaRallyRules.java", "now - lastJumpAt >= jumpGap - ParaJumpAct.DOOR_MIN_TICKS", "now - lastJumpAt >= jumpGap"),
     ("hookup-cuts-standup", "ParaRallyRules.java", "&& now - since >= ParaJumpPoses.STAND_UP_TICKS", ""),
     ("sweep-keeps-door", "ParaRallyRules.java", "&& !(jumpOrder && onCarrier)) return ParaJumpAct.NONE;", "&& false) return ParaJumpAct.NONE;"),
+    ("approach-never", "ParaRallyRules.java", "return d > AT_R && d <= APPROACH;", "return false;"),
+    ("approach-whole-way", "ParaRallyRules.java", "return d > AT_R && d <= APPROACH;", "return d > AT_R;"),
+    ("ring-members-only", "ParaRallyRules.java", "return Math.max(1, Math.max(expected, members));", "return Math.max(1, members);"),
     ("stale-never", "ParaRallyRules.java", "return lastTickedAt != Long.MIN_VALUE && now - lastTickedAt > RALLY_KEEP;", "return false;"),
 ]
 

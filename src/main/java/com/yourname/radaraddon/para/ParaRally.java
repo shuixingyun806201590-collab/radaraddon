@@ -52,10 +52,11 @@ public final class ParaRally {
         if (s == null) {
             Vec3 v = ship == null ? Vec3.ZERO : VsPhysics.linearVelocity(ship);
             s = new ParaRallyStick(nextId++, level.dimension(), p.shipId, now, yaw(v));
+            s.expected = p.n;
             STICKS.put(s.id, s);
             p.rallyId = s.id;
         }
-        join(s, t);
+        join(level, s, t);
     }
 
     /** Card re-review R4: a pack pulled when the plane vanished (K4) - his own stick, his owner, his own drift as the track. */
@@ -63,15 +64,17 @@ public final class ParaRally {
         if (OF.containsKey(t.getUUID())) return;
         ParaRallyStick s = new ParaRallyStick(nextId++, level.dimension(), 0, level.getGameTime(), yaw(t.getDeltaMovement()));
         STICKS.put(s.id, s);
-        join(s, t);
+        join(level, s, t);
         ParaJumps.log("%s joins gather %d of his own (pack pulled, no plane)", t.getStringUUID(), s.id);
     }
 
-    static void join(ParaRallyStick s, ParatrooperEntity t) {
+    static void join(ServerLevel level, ParaRallyStick s, ParatrooperEntity t) {
         UUID owner = t.owner() == null ? t.getUUID() : t.owner();
-        s.members.put(t.getUUID(), new ParaRallyMember(t.getUUID(), owner));
+        ParaRallyMember m = new ParaRallyMember(t.getUUID(), owner);
+        s.members.put(t.getUUID(), m);
         if (t.owner() != null) s.owners.add(t.owner());
         OF.put(t.getUUID(), s.id);
+        if (s.rally != null) assignSlot(level, s, m);                          // out of the door after the first came down
     }
 
     static double yaw(Vec3 v) {
@@ -188,21 +191,29 @@ public final class ParaRally {
     static void setRally(ServerLevel level, ParaRallyStick s, Vec3 p, UUID by) {
         s.rally = p;
         s.rallyBy = by;
-        int n = s.members.size(), k = 0;
-        for (ParaRallyMember m : s.members.values()) {
-            Vec3 slot = null;
-            for (int j = 0; j < n && slot == null; j++) {
-                double[] xz = ParaRallyRules.slot((k + j) % n, n, p.x, p.z, s.trackYaw);
-                slot = CrewSeats.stand(level, xz[0], p.y, xz[1]);
-            }
-            if (slot == null) slot = p;
-            m.slotX = slot.x;
-            m.slotY = slot.y;
-            m.slotZ = slot.z;
-            m.slotSet = true;
-            k++;
+        s.ring = ParaRallyRules.ringSize(s.expected, s.members.size());
+        s.nextSlot = 0;
+        for (ParaRallyMember m : s.members.values()) assignSlot(level, s, m);
+        ParaJumps.log("gather %d: rally point (%.1f, %.1f, %.1f) where %s came down; %d slots for %d members so far", s.id, p.x, p.y, p.z, by, s.ring,
+                s.members.size());
+    }
+
+    /** The next slot of the ring (M6: one he can stand on, else the next angle, else the rally point itself). */
+    static void assignSlot(ServerLevel level, ParaRallyStick s, ParaRallyMember m) {
+        Vec3 p = s.rally, slot = null;
+        int n = s.ring, k = s.nextSlot++;
+        for (int j = 0; k < n && j < n && slot == null; j++) {
+            double[] xz = ParaRallyRules.slot((k + j) % n, n, p.x, p.z, s.trackYaw);
+            slot = CrewSeats.stand(level, xz[0], p.y, xz[1]);
         }
-        ParaJumps.log("gather %d: rally point (%.1f, %.1f, %.1f) where %s came down; %d slots", s.id, p.x, p.y, p.z, by, n);
+        if (slot == null) {
+            slot = p;
+            ParaJumps.log("gather %d: %s gets the rally point itself (slot %d of %d: none to stand on)", s.id, m.id, k, n);
+        }
+        m.slotX = slot.x;
+        m.slotY = slot.y;
+        m.slotZ = slot.z;
+        m.slotSet = true;
     }
 
     static boolean[] toB(List<Boolean> l) {
@@ -327,6 +338,11 @@ public final class ParaRally {
             return;
         }
         if (m.sinceProgress >= ParaRallyRules.CLIMB_AFTER && m.sinceProgress % 10 == 0 && ParaClimb.tryStart(level, t, m.slotX, m.slotZ)) return;
+        if (ParaRallyRules.finalApproach(d)) {                                       // straight at the slot, not to its block's centre
+            t.getNavigation().stop();
+            t.getMoveControl().setWantedPosition(m.slotX, m.slotY, m.slotZ, ParaRallyRules.JOG);
+            return;
+        }
         if (now < m.nextMove && t.getNavigation().isInProgress()) return;
         m.nextMove = now + ParaRallyRules.MOVE_EVERY;
         double[] l = ParaRallyRules.leg(t.getX(), t.getZ(), m.slotX, m.slotZ);

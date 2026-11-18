@@ -28,6 +28,8 @@ final class ParaRallyStick {
     final Map<UUID, Long> ownerLandedAt = new LinkedHashMap<>();
     final Map<UUID, Vec3> ownerLandedPos = new LinkedHashMap<>();
     final Map<UUID, Boolean> ownerLandedFlat = new LinkedHashMap<>();
+    /** Paratroopers in the plane's stick (the slots round the rally point are laid out for all of them), and the next free slot. */
+    int expected = 1, ring = 1, nextSlot;
     @Nullable Vec3 rally;
     @Nullable UUID rallyBy;
     long doneAt = -1;

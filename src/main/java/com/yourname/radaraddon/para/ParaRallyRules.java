@@ -80,6 +80,18 @@ public final class ParaRallyRules {
         return d <= AT_R;
     }
 
+    /** The last APPROACH blocks he walks straight at his slot: a path ends anywhere in the slot's block (up to ~1.3 off). */
+    public static final double APPROACH = 2.0;
+
+    public static boolean finalApproach(double d) {
+        return d > AT_R && d <= APPROACH;
+    }
+
+    /** Slots round the rally point: as many as the stick will have (some may still be in the air), at least its members. */
+    public static int ringSize(int expected, int members) {
+        return Math.max(1, Math.max(expected, members));
+    }
+
     /** Closer than the best so far by PROGRESS: progress (the stuck clock starts over). */
     public static boolean improved(double best, double d) {
         return d <= best - PROGRESS;
