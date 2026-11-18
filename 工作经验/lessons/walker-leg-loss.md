@@ -1,6 +1,6 @@
 # 步行机断腿：先把车身挪到剩下的脚上方站住，站不住才按高度放平
 
-- 状态：离线刚体台已验（R3g 用例与变异）；LIMB-4 场景 X 实机：断腿趴平已过，修好后起身翻车已修（离线复现并验证，实机待复测）；用户整合包运行待验
+- 状态：离线刚体台已验（R3g 用例与变异）；LIMB-4 场景 X 实机：R3i 站着断腿挪车身站住、修好后站回并小跑，39/39；用户整合包运行待验
 - 适用范围：腿被打断或禁用后的站姿决策（`LimbWalk.legLost`）、`/radar_limb stand` 是否允许、任何要把车身放到地上的动作
 - 检索词：断腿、翻车、尽量站着、standShift、holdOffset、捕获点、HOLD_TILT_MAX、HOLD_SPEED_MAX、legLost、standMargin、TIP_MIN、STAND_MIN、lieDown、lieDone、LIE_RATE、lieHeight、缓出、holdStub、残段、stubs、修好后起身、repair=、hMin、两段腿折不低、YS/YF/YO/YN
 - 来源：[LIMB-3](../../docs/ai/tasks/2026-11-17-limb3-walker.md) 第 16 段（R3g、16.5 修正）、第 18 段（R3i），LIMB-4 场景 X 实机报告
@@ -26,3 +26,4 @@
 - 离线：`test_limb_walk.py` 中的 lost* 用例；`lose=<腿>@<秒>`、`repair=<秒>`（修好后全部起身）、`stubhold`（旧行为对照）参数；环境变量 `LOSS_TRACE=1` 每半秒打印一行倾角、高度、各腿关节和承重；`L` 行依次为最大倾角、最低高度、最后倾角、最后高度、余量、触地速度、抬脚时髋高、折叠高度。
 - “车身不放低”这个变异，看倾角和最后状态都抓不到（会从高处平着落下）。要看抬脚那一刻髋离地的高度。
 - 实机：LIMB-4 场景 X（用 CBC 打断一条腿）；本分支打不断腿。
+- 在 limb 里新增 `VsPhysics` 调用时，要同步补实机测试架的替身 `tools/ai/limb/realgame/VsPhysics.java.txt`。R3i 漏补了 `directionToLocal` / `rotation`，当时构建照样打出缺类的 jar，LIMB-4 在 df7c2d83 补上，现在 build.sh 会检查 javac 的退出码。
