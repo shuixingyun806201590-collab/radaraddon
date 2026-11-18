@@ -1,6 +1,6 @@
 # TURRET-P1 炮塔座圈最小切片：激活 / 转方位 / 构件交互 / CBC 炮弹按格受击 / 收起
 
-- 状态：**待审**（`feat/turret-loader` 已推；离线 28 项 + 4 变异过；容器真客户端全过，见第 6 段；整模组未 gradle 编译，用户整合包运行待验）
+- 状态：**审查 11-18：不可合（驳回返修，2 阻断 / 1 高 / 4 中，见第 8 段）**；原报：`feat/turret-loader` 已推；离线 28 项 + 4 变异过；容器真客户端全过，见第 6 段；整模组未 gradle 编译，用户整合包运行待验
 - 来源：策划卡 [PL-023](../plans/PL-023-turret-loader-20261118.md) P1；用户 11-18 "直接把这个做了"（先策划后任务卡的顺序因此压缩：本卡由执行会话自己写，**事后**交审卡 + 审代码）
 - 执行：本会话（turret-loader 会话）；允许替代：无
 - 准入：推送 GitHub；能跑容器真客户端（`tools/ai/turret/realgame/`）
@@ -85,4 +85,83 @@
 - 带方块实体的格（箱子等）被打掉：P1 只把方块置空，挂载存储 / 方块实体数据未清（P4）。
 
 ## 8 审查结论
-（审查者填）
+审查：Opus 5.5 审查会话（session_01AcTM7NFEEig29PkySvNL57，整合会话指定），11-18。代码按 `feat/turret-loader@464acaf4` 审；其后 f5e05a1f（§3.0）、918d716a（录像）、00773e61（PL-023 记武器站新要求）只动文档 / 证据，一并看过。CBC 对照用 Modrinth `createbigcannons-5.8.2-mc.1.20.1-forge.jar`（sha256 `66455fe5…190c9e`，与执行者同一 jar）CFR 反编译，下称"CBC:行号"（CFR 输出行号）；Create 用 `create-1.20.1-0.5.1.j.jar`。
+
+**结论：不可合（驳回返修）。** 2 项阻断，修法都是局部的；连同 1 项高、4 项中由执行会话在本分支一轮修完，本会话复审一次。返修基线 = 本审查提交所在的 `feat/turret-loader` 头；B1 要改两个 blueprint 共享文件各一处，先由整合会话登记 owner。
+
+### 8.1 交付物（REVIEW §1）
+- 已推送 ✓；`git merge-base` = `6d0b11a6` 与卡头一致 ✓。
+- 卡第 5 段没写提交号（写"见第 6 段"，第 6 段也没有）→ 补 `464acaf4` 与返修提交号。
+- §6 引用的 `evidence/turret-p1/turret-test-run4.log` **不在仓库**：被 `.gitignore:55 **/*.log` 吃掉（`git check-ignore` 命中）。仓内只有 4 张截图 + 61 s 录像（录像里没有判定文字）；`python tools/ai/workspace.py check` 也因这条断链报 FAIL（审查前已如此）。→ 改名 `.txt` 入库、改链接。本环境无 libs，没有复跑容器，38/38 只能以截图 / 录像作旁证。
+
+### 8.2 逐条验收（§4）
+| 项 | 结果 | 证据 / 说明 |
+|---|---|---|
+| 1 离线 | 完成 | 本环境复跑 `test_turret_pure.sh --mutate`：28 pass / 0 fail，变异 4/4。强度不足见 8.3 |
+| 2 容器 S | 完成（日志缺） | `TurretGameTest.java.txt` 判据先写、可量化的有：yaw 误差 < 0.1°、客户端 < 0.05°、Create 变换 < 1e-3、机炮发数相等、收起多重集逐格相等。受击对照只在**正入射、远离阈值**（4 格/刻必穿、0.4×韧性/质量必停，:501-511、:524-527）做"碎 / 不碎"，斜入射、近阈值、穿后剩余质量都没对照 |
+| 3 容器 G / 4 容器 X | 完成 | 同上 |
+| 5 GL_INVALID / failed 日志 | 无法复核 | 日志未入库 |
+| 6 游戏内项 | 未做 | 按卡属正常，交整合卡 |
+
+### 8.3 反查测试（REVIEW §3）
+在本环境对纯测试加了 9 个变异（脚本存 `evidence/turret-p1/review-mutants.sh.txt`），**8 个存活**（R9 是等价变异，不计）：
+- R1 `TurretLease.claim` 的 `who < holder` → `<=`：同一写者无法续租，AI / 车组从第二条命令起全被拒 —— 存活。
+- R2 大炮弹穿后剩余质量除以总速度而非法向速度（斜入射质量算错）—— 存活。
+- R3 跳弹概率丢掉 `bounceBonus`；R4 机炮伤害下限 `max(0.25, …)` 丢失；R5 `shatter` 不看是否表面命中；R6 机炮忽略入射角；R7 机炮误乘大炮跳弹加成 —— 全部存活。
+- R8 部分伤害阈值提前一档 —— 抓到。
+
+原因：纯测试全是正入射、硬度 = 穿深的数，CBC 算式里斜入射、硬度项、机炮下限、续租都没锁住；TK-022 不变量"改 `TurretPen` 先跑 --mutate"因此守不住。另 `partialDestroys(100, 0) == false` 断言与 CBC 相反（CBC `PartialBlockDamageManager.damageBlock` 用 1/韧性，韧性 0 时任何正伤害即碎；默认韧性 = 爆炸抗性，史莱姆 / 蜂蜜块 / TNT 为 0），属于"断言执行者自以为的行为"（低）。
+
+### 8.4 问题清单
+**阻断**
+
+**B1 激活中的炮塔经 `FullShipIO.captureKeepItems` 存取后丢失（入库、取回、飞机库、物理排障自动重放）。**
+- 场景：坦克（VS 船）上炮塔处于激活状态（正常使用状态）→ 入库 / 取回（`ShipYardOps.java:674,1312,1378`）、飞机库（`AircraftBayBlockEntity.java:200`），或物理 TPS 偏低时 `PhysAutoRemediation.java:261` **自动**"捕获→删船→+5 格放出"。
+- 链路：`FullShipIO.captureKeepItemsUnguarded` 只先拆襟翼 / 轴承与 CBC 炮座（`FullShipIO.java:92-93`），随后 `captureAssembledAbsolute`（:96-97）把船上所有 `AbstractContraptionEntity` 存成实体快照（`BlueprintShipEntities.isShipStructureEntity` 沿父类链认出 `CranePartEntity`，:1011-1014）并删 UUID（:729-731、:743-745），放出时新建实体（新 UUID，:1060、:1068）。`CraneRigOwner` 是自定义键，不随船平移，仍指旧船坞坐标。座圈 NBT 的 `TurretPart` 是旧 UUID → `part()` / `rebind()` 找不到（`TurretRingBlockEntity.java:124-134、342-362`）；放出的部件 `claimOwner` 去旧坐标找主人（`CranePartEntity.java:220-245`），旧船已删、区块不加载 → 永远没人摆、没人收的冻结实体。玩家再点座圈 → "部件不在" → 只放回胶（`TurretAssembler.java:105-109`），炮塔方块没了。
+- 同一函数对 CBC 炮座的注释正是这个坑："已组装实体快照会放出无碰撞虚影"，所以先拆回方块再扫。
+- 修法（最小，FullShipIO 不动）：① `TurretRingBlockEntity` 加公开 `isAssembled()`（= active）、`disassemble()`（立即收起：恒等姿态、剔空气项、放回、放回胶、清表；与 `remove()` 强制路径同一实现）、`assemble()`（下一刻激活）；② `BlueprintControlCraft.looksLikeHullContraption`（:171-188）加一行认 `TurretRingBlockEntity`，入库前就会被 `disassembleFlapBlockEntities`（`BlueprintContraptionPrep.java:529-541`）收起、放出后被 `tryReassembleControlCraftFlaps`（:273-305）重新激活；③ 蓝图路径 `BlueprintContraptionPrep.disassembleBeforeCapture` 第 1 步（:89、:92）会先直接拆实体（整 90° 时 `CranePartEntity.disassemble` 不剔空气项、不放胶，非整 90° 时被拒），要在第 1 步之前先调座圈 `disassemble()`（一行）。②③ 是 blueprint 共享文件。④ 容器补一项：yaw 37° 激活态入库再取回 → 方块多重集一致、胶数一致、旧船坞无残留 `crane_part`、取回后炮塔重新激活。
+- 同病：吊机 / 机械肢已合代码有同一缺口（本卡不修，建议另开卡）；炮塔把它变成主路径（坦克是最常入库的船）。若用户选"拒绝入库并提示先收起"（PL-023 §9 Q14），② 换成在 ShipYardOps 入口拒绝。
+
+**B2 `TurretHits` 对所有 `AbstractCannonProjectile` 一律套 CBC 大炮 / 机炮算式，挡下时直接让弹消失，弹自己的命中逻辑一概不走。**
+- CBC 事实：引信起爆只在 `onImpact`（`FuzedBigCannonProjectile` CBC:74-81、`FlakAutocannonProjectile.onImpact`、`MortarStoneProjectile` CBC:74-85），`onImpact` 只由 `calculateBlockPenetration` 调（大炮 CBC:254，机炮 CBC:230）；`onClip` 返回 true → `clipAndDamage` 置 `shouldRemove`（`AbstractCannonProjectile` CBC:288-290）→ `removeNextTick`（CBC:357-358）→ 下一刻开头 `discard`（CBC:135-137）。子类 `onClip` 都先调 `super.onClip`（Fuzed CBC:61-63、Flak 同），我们的 HEAD 注入先于近炸判断。
+- 后果：① CBC 榴弹、穿甲榴弹、榴霰弹、烟幕弹、流体弹、迫击炮石、高射机炮弹打到激活炮塔 → **不炸、直接消失**，与用户目标"被 CBC 炮弹按方块摧毁"相反；② 覆写了 `calculateBlockPenetration` 的本模组弹被当普通大炮弹：`NavalLandingPodProjectile`（:669，载人登陆舱，`MAX_SEATS` 乘员）撞炮塔 → 下一刻 discard，舱里的玩家 / NPC 在半空被放出；`NavalNukeShellProjectile`（:53）哑火；`GrappleHookProjectile`（:176）钩子丢失；`NavalApShell/Shot`（NG-N3 能量模型）在炮塔和船体上判法不同；`FuzedBigCannonProjectile` 的本模组子类（Cluster / CannonMissile / RAP / EMP / Illumination / Guided / Gas…）同样哑火。
+- 仓内先例：`MixinAbstractBigCannonProjectile.java:113-115`"取消穿透会跳过 Fuzed.onImpact；对爆破弹补一次 detonate"。
+- 修法：`tryClip` 开头按运行时类判一次（`ClassValue` 缓存）：只有 `calculateBlockPenetration` 的声明类是 CBC 的 `AbstractBigCannonProjectile` / `AbstractAutocannonProjectile` 才按格结算，其余 `return false`（保持 P1 前行为：穿过炮塔，打后面的车体，按各自逻辑）直到 P4；按格结算的弹在挡下 / 碎弹 / 跳弹时照 CBC 顺序反射调弹自己的 `onImpact(BlockHitResult(命中点, 面, 格, false), ImpactResult(outcome, shatter), ctx)`，返回值并入 shatter（引信自己定是否起爆）。容器补：CBC 榴弹（着发引信）打炮塔 / 打甲板各一发，起爆次数都 = 1、起爆点距命中面 ≤ 0.5 格。
+
+**高**
+
+**H1 被打掉的格里的挂载存储在收起时蒸发（打车体时会掉出来）。** `breakBlock` 只把方块置空（`TurretRingBlockEntity.java:291-307`），挂载存储、座椅、actor 仍挂在构件上；收起时空气项被剔除（`TurretAssembler.java:111`），Create `addBlocksToWorld` 只给放回的格写回挂载存储 → 箱子 / 保险库里的东西没了。CBC 打车体是 `setBlock(AIR)`，原版箱子 `onRemove` 掉出内容。炮塔里放弹药箱是常见搭法（P5 也要弹药架）。修：`breakBlock` 时取该格 `MountedStorage` 的物品在世界命中点掉出、删掉该格的 storage / actor / interactor，座椅上的乘客弹下来。（与 PL-023 §9 Q7 联动：若用户定"蒸发"，改成写明。）
+
+**中**
+- **M1 `part()` / `rebind()` 只按 UUID 找部件，不核对 `p.owner()` == 本座圈**（`TurretRingBlockEntity.java:129、351`）。复制出来的座圈（`/clone`、创造模式带 NBT 取方块、蓝图复制部署 `consumeWorld=false`）会把原炮塔抢过来逐刻摆到自己的座圈上，两座圈来回争；从复制座圈收起会把原炮塔放到复制处。修：两处加 owner 判定。
+- **M2 崩服一致性（TK-016 坑 14）。** 1.20 实体与区块分文件落盘：区块旧于实体（方块还在世界、座圈未激活、部件也在）→ 部件走吊机孤儿路径 `disassemble` → Create `addBlocksToWorld` 对同一实心格 `destroyBlock(target, true)`（Create `Contraption` 反编译已核）→ 世界那份掉成物品、再放部件那份 = **刷**（含箱子内容物）；实体旧于区块 → 座圈激活但部件不在 → 收起即**丢**。只在崩服 / 强杀时出现，吊机同病。建议：`bindPart` 对"本座圈未激活但 owner 指向本座圈"的部件先比世界格——全相同则只丢弃部件不放块，全空才放回，混杂则拒绝并 WARN；座圈激活但部件超过 N 秒找不到时 WARN 一次（不自动复原，防双份）。
+- **M3 租约与 CREW-P3 不一致、续租无测试。** `TurretLease` 顺序是 手 > 车组 > AI；CREW-P3 卡 8.6 Q9 建议（★待用户确认）同车 AI 核心优先、车组让位。P3 前须统一；R1 变异存活说明"同一写者续租"没被测。现在就补 R1–R7 对应断言（斜入射 30° / 60° 的穿后质量、硬度 > 穿深的跳弹概率、机炮 0.25 下限、表面 / 内部 shatter、机炮入射角、同一写者连续 claim）。
+- **M4 证据与对照强度。** 日志入库（8.1）；容器受击对照加三组：近阈值（动量 = 韧性 × 1.02 / × 0.98）、斜入射 45°、穿第一块后弹的剩余质量（炮塔 vs 甲板差 ≤ 1e-4）。
+
+**低**
+- L1 装甲表按 `BlockPos.containing(命中点)` 取（`TurretHits.java:204-206`）：面上的点可能落到相邻格；读方块实体的装甲提供者（仿形类）会读到无关格、极端情况下同步加载区块。建议先 `level.isLoaded(at)`，并在 TK-022 写明仿形类按默认值。
+- L2 法线没归一化（`TurretHits.java:169-176`）：真 `VsPhysics.directionToWorld` 含船缩放（容器替身用纯旋转，测不出），缩放 ≠ 1 的船入射角会错。
+- L3 射线从线段起点走、上限 256 格（`TurretHits.java:65、154`）：先把线段裁到部件包围盒再走更稳（CBC 原版弹速达不到，B2 修后本模组高速舰炮弹也不进来）。
+- L4 每发弹每段对每个激活座圈先做两次反射坐标变换再判包围盒：建议座圈每刻缓存世界系包围球，先按距离剔除。
+- L5 被挡下的弹仍按整步移动一刻再消失（CBC:357-358 + tick 位移），客户端看到弹穿过炮塔一刻；同一子段里炮塔前方的实体不再被命中（`onClip` 先于实体收集，CBC:288-300）。
+- L6 车体专用规则未镜像：过穿爆炸与非穿透崩落爆炸（大炮 CBC:230-248，会伤炮塔里的乘员）、`state.onProjectileHit`（TNT / 靶子 / 钟）、SFX-HIT-1 命中音（客户端静音 CBC 命中声后炮塔命中只剩原版方块声）、弹药库扣 HP（`MixinAbstractBigCannonProjectile`）。写进 TK-022"P1 没做"。
+- L7 座圈被拆 / 被 VS 建船或 Create 搬走时 `remove()` 立即按搭建朝向放回原处（无丢无刷，但与 PL-023 Q9 建议"卡死不转"相反，见 PL-023 §9 Q9）；激活时若把已组装的 CBC 炮座胶进炮塔，炮实体失去控制器会自己拆回原地（CBC POCE `tickContraption`），用户包里 CBC 炮件又是 `unmovableBlock` 会直接拒绝激活 → 提示文案可点名"炮件不能进炮塔（P2 用耳轴）"。
+- L8 实体加载晚于区块的几刻内点收起 → "部件不在"分支先清表，部件随后加载走吊机孤儿路径放回（不剔空气项），WARN 文案"nothing to put back"误导。
+- L9 `pickaxe.json` 插在 `limb_base` 与 `limb_joint` 之间，不是末尾追加（易与机械肢分支冲突）；`turret_ring` 没有合成表，生存拿不到（待用户定）；收起与激活同为空手右键，战斗中误点代价大（PL-023 §9 Q5）；转动没有挡块探测（吊机有 stall 探测），炮塔会扫过车体 / 别的构件，P2 加炮管前要补。
+
+### 8.5 必查项核对
+- CBC 混入：只 `@Inject(onClip, HEAD, cancellable)`，无 `@Shadow` ✓；`require` 用默认 1——同一注入点已被已部署的 `MixinAbstractCannonProjectileTurretArmor` / `…TorpedoNet` 硬要求，5.8.3edited 若没有该签名整包早已起不来，可接受 ✓；不硬引本模组实现类（反射 `TurretHits`）✓；`@Unique` 名 `radar$turret*` 与同目标 8 个混入无重名 ✓（`…Munition` / `…TorpedoNet` 共用 `radar$resolved` 是旧问题，见 [经验](../../../工作经验/lessons/mixin-unique-static-clash.md)）。
+- 5.8.3edited：`TurretHits` 的非反射 CBC 调用（`griefState`、`addPlayedEffect`、命中特效包构造器、装甲表三方法、`CBCConfigs.SERVER.munitions.*`）在已部署的 `NavalApImpact` 里都有，整合构建会在编译期拦住；反射的 `getBallisticProperties`、`getForces` 被本模组子类直接覆写 / 调用（编译期保证）；只有字段 `lastPenetratedBlock`、`penetrationTime` 没有编译期保证，对不上时炮塔块变成"打不着"并 WARN 一次。**部署前（交 Grok）**：`javap -p` 5.8.3edited `AbstractCannonProjectile` 确认两字段；`javap -c` 对比 5.8.2 / 5.8.3edited 两个 `calculateBlockPenetration` 指令序列。另：CBC 5.9.0 已把 `CBCConfigs.SERVER` 改成 `server()`，升 CBC 时 `TurretHits` 与 `NavalApImpact` 一起编不过。
+- 吊机未退化：`crane/*` 零改动；部件认领走 `CranePartOwner` 分支（`CranePartEntity.java:233`），吊机自己的 `CraneBaseBlockEntity` 判定在前不变；吊机堵转探测把炮塔部件当障碍（`CraneRigProbe.java:135-136`）✓；炮塔部件的日志仍以 `[crane-rig]` 前缀出现（低）。
+- 存档：新 Registry ID 只有 `turret_ring`（方块 / 物品 / 方块实体），新 NBT 键只在新方块实体上 ✓；部件结构类型沿用 `crane_part` ✓。拆装守恒容器已验；区块卸载 / 读档在源码层面成立（Create 0.5.1.j `SmartBlockEntity.setRemoved` 卸区块时不调 `remove()`，已核），容器未验；崩服见 M2；存取见 B1。
+- 受击：只读已加载区块（Create 搜索遇未加载抛 `unloadedChunk`；L1 例外）✓；没有另写爆炸 ✓；但按格结算是 CBC 算式的第二份实现（CBC 自己的函数写世界方块，不得不抄），漂移风险靠 M3 / M4 和部署前 javap 兜。
+- 线程 / VS：全在服务端主线程；VS 只经 `VsPhysics.shipAt / pointToLocal / pointToWorld / directionToWorld` ✓；FakeLevel 先 `isLiveMinecraftLevel` ✓；全部顶层类、无匿名 / 内部类 ✓；无新通道 / 新包 ✓；`ACTIVE` 弱引用、停服清 ✓。
+- 共享文件：`RadarAddonMod` +1 行、`mixins.radaraddon.json` +1 行、两个语言文件末尾追加 11 键（JSON 有效、无重复键，代码用到的键都在）、`pickaxe.json` +1 id（L9）✓。
+- 试合并：`git merge-tree --write-tree origin/integrate-20261014@7fbac5b7`（比基线多 3 个提交，LIMB R3h）对 464acaf4 与当前分支头都无冲突。语言文件末尾追加，若 CREW-P3 等分支先合，会在最后一行逗号处有一处文字冲突，合线时取并集。
+
+### 8.6 第 6 条游戏内检查项的补充（能量化的写判据）
+- 只能进用户包验：CBC 5.8.3edited 下炮塔 = 车体（同上 M4 三组，判据同）；行驶 / 转向中受击；存档退出重进后角度、已掉格、机炮累计伤害；第二客户端；专用服；TAOV 池船上的座圈（P3 前必须处理质量线，TK-010）；光影；大战场 spark（每打掉 1 格的服务端耗时，Create 碰撞重建 + 客户端重建网格）。
+- 容器能补的：B1 的存取往返、B2 的 HE 起爆、H1 的箱子内容掉落、M4 三组、区块卸载再加载（玩家飞远再回来）后角度与已掉格不变。
+
+### 8.7 复审要点
+返修后本会话复审：B1（含 ②③ 两行与容器存取往返）、B2（类判定 + `onImpact` + 容器 HE）、H1、M1–M4 逐条看实际差异与证据；其余低项可进 TK-022 待办，不挡合线。
