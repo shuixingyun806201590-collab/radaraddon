@@ -2,226 +2,336 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的设计已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿 r1
-- 来源：整合会话 11-18 转达。用户看过 ANIM-P 探身样片和 4B3 对战录像后答复"那就做呗"，算作认可样片方向（即 [ANIM 卡](2026-11-18-soldier-anim-overhaul.md) 第 5 段第 8 条的"用户认可"）。整合会话的要求：
+- 状态：r2（r1 审卡有条件通过，M1–M10 已改入，待同一审查者核对）
+- 来源：整合会话 11-18 转达。用户看过 ANIM-P 探身样片和 4B3 对战录像后答复"那就做呗"，算作认可样片方向（[ANIM 卡](2026-11-18-soldier-anim-overhaul.md) 第 5 段第 8 条）。整合会话的要求：
   - ANIM 第一阶段全面铺开到所有兵种；
   - 交付时补上逐帧指标（脚滑、上下身相位、切换跳变、渲染耗时）；
-  - 审过后，和 ANIM-P（`feat/soldier-peek`）、ANIM 新画法（`feat/soldier-anim`）一起报整合会话合线。
+  - 审过后，和 ANIM-P（`feat/soldier-peek`）、ANIM（`feat/soldier-anim`）一起报整合会话合线。
+  - "默认开启"是否也已授权，已请整合会话向用户确认（11-18）；答复写到这里。
 - 执行：soldier 会话（session_01AcTM7NHRCTVq31fGTHdZyN），Claude Opus 5.5 / 高；不允许替代
-- 准入：
-  - 能推送 GitHub；
-  - 能跑 `tools/ai/soldier/realgame/` 台架（Xvfb、llvmpipe、ffmpeg）、`tools/ai/test_soldier_rules.py`；
-  - 能跑 Python 3 加 numpy，跑 `tools/ai/build_soldier_rig.py`。
+- 准入：能推送 GitHub；能跑 `tools/ai/soldier/realgame/` 台架（Xvfb、llvmpipe、ffmpeg）、`tools/ai/test_soldier_rules.py`、Python 3 加 numpy。
 - 审查：Claude Opus 5.5 子会话。审卡用最高强度，代码审查用高强度。
-- 基线：`feat/soldier-anim@bef4d4f9c`（ANIM 样片加 ANIM-P 客户端部分）｜ 分支：继续用 `feat/soldier-anim`
-  - 需要 AI 行为的台架场景（battle2、peek），用 `feat/soldier-anim` 与 `feat/soldier-peek` 的合并构建（三个文件取并集、补回右花括号，同 ANIM-P 交付）。合并工作树只用来构建，不提交。
-- 部署：本卡不合线、不部署。和 ANIM-P、ANIM 一起报整合会话，由整合会话合线。
-- 相关技术卡：
-  - [TK-017](../../../工作经验/tech/TK-017-real-game-test-in-container.md)：容器实跑与录像；
-  - 索引里搜"骨骼 / 动画 / SamModels"：只有 ANIM 卡本身，没有新的不变量。
+  - **代码审查范围**：`feat/soldier-anim` 相对 `feat/soldier-3` 的**全部改动**，包括 ANIM 第一阶段样片代码（从未过代码审查）、ANIM-P 客户端部分和本卡。默认开启之前都要过审。
+- 基线：`feat/soldier-anim@bef4d4f9c` ｜ 分支：继续用 `feat/soldier-anim`。本卡在 `feat/soldier-3` 上的提交只放卡。
+- 合并构建：需要 AI 行为的台架场景（battle2）用合并构建，做法如下：
+  - `feat/soldier-anim` 合并 `feat/soldier-peek@7e91eb378`（ANIM-P 若有新提交，就写新提交号，重新合并）；
+  - 冲突的 4 个文件（`git merge-tree` 11-18：SoldierChecks、test_soldier_rules、SoldierGameTest、video/README）取并集，补回右花括号；
+  - 合并树的哈希写进第 6 段，供审查者复现；
+  - 合并工作树只用来构建，不提交。
+  - 两个分支由整合会话在同一次整合构建里合，中间不出包。
+- 部署：本卡不合线、不部署。
+- 相关技术卡：[TK-017](../../../工作经验/tech/TK-017-real-game-test-in-container.md)（容器实跑与录像）；索引里搜"骨骼 / 动画 / SamModels / 欧拉"，只命中 ANIM 卡本身。
 - 文件范围：
-  - `campaign/soldier/client/SoldierRigRenderer.java`、`SiegeSoldierRenderer.java`（只改开关判断那一处和注释）；
-  - `campaign/soldier/SoldierRigPlan.java`、`SoldierRig.java`；可加纯类 `SoldierRigKinds`（兵种可用片段表）；
+  - `campaign/soldier/client/SoldierRigRenderer.java`；
+  - `campaign/soldier/client/SiegeSoldierRenderer.java`，只改三处：开关判断那一处、构造器的预解析、注释；
+  - `campaign/soldier/SoldierRigPlan.java`、`SoldierRig.java`、`SoldierRigState.java`、`SoldierPeekView.java`；
   - `tools/ai/build_soldier_rig.py`；
-  - `src/main/resources/assets/radaraddon/sam_models/soldier_<kind>_rigs_*.json` 与 `textures/sam/soldier_<kind>_rigs_hold.png`（全部由脚本生成）；
+  - `src/main/resources/assets/radaraddon/sam_models/soldier_<kind>_rigs_*.json`、`textures/sam/soldier_<kind>_rigs_hold.png`：全部由脚本生成；删除步枪兵多余的 10 张 PNG 和 `soldier_rifle_rigs_walk.json`；
   - `tools/ai/test_soldier_rules.py`、`tools/ai/soldier-tests/`；
-  - `tools/ai/soldier/realgame/`：场景参数、逐帧字段、指标脚本、剪辑脚本。
+  - `tools/ai/soldier/realgame/`：场景、逐帧字段、指标脚本、剪辑脚本；`feat/soldier-peek` 上的 `cut_peek.py`、`frames_peek.py` 也一起改，把 `ANIMSAMPLE` 换掉；
+  - ANIM 卡第 9 段：在 `feat/soldier-3` 上补写。
 - 不许碰：
-  - 服务端行为、伤害、AI（ANIM-P 已在 `feat/soldier-peek`，本卡不改）；
+  - 服务端行为、伤害、AI；
   - Registry ID、NBT、SavedData、网络包、实体数据（不加 `DATA_*`）；
-  - 舰队、导弹用到的 SamModels 方法（逐字不变）；
-  - 现有 `soldier_<kind>_<pose>.json/png`（4F 和旧画法还要用）；
-  - 4F 的 `_rig_` 文件名（留给 GPT 交付）。
+  - 舰队、导弹用到的 SamModels/SamNode 方法（逐字不变）；
+  - 现有 `soldier_<kind>_<pose>.json/png`；
+  - 4F 的 `_rig_` 文件名。
 
 ## 1 目标与玩家可见结果
-- 5 个兵种（步枪、机枪、精确射手、维尔巴、火箭筒）都用新画法，**默认开启**：
+- 5 个兵种都用新画法，**默认开启**：
   - 腿有膝盖；跑、蹲行、横移各有步态，脚不滑；
   - 上身持枪稳定，能边走边瞄；
-  - 后坐在胸部和枪上；
-  - 探身有举枪过冲、侧倾、站跪交替。
-- 服务端会发的全部姿态都由新画法画：信号、投掷、卧倒也包括在内。新旧画法之间不再在切换的那一帧硬切。
-- 交付时附上 ANIM 第 5.5 段的逐帧指标：每个兵种的脚本场景各一份，AI 对战场景一份，另有渲染耗时。ANIM 第一阶段欠的这几项一并补齐（ANIM 卡第 9 段至今是空的）。
+  - 后坐作用在胸部和枪上；
+  - 探身时有举枪过冲、上身侧倾、站跪交替。
+- 服务端会发的全部姿态都由新画法画，信号、投掷、卧倒也包括在内。模型解析完成后，新旧画法之间不再来回切换。
+- 交付时附上 ANIM 第 5.5 段的逐帧指标：
+  - 每个兵种的脚本场景各一份；
+  - AI 对战场景一份；
+  - 渲染耗时一份。
+  - ANIM 第一阶段欠的这几项一并补齐。
 
-## 2 已证事实（文件:行号，基线 bef4d4f9c）
-- **只画步枪兵、默认关闭**：`SoldierRigRenderer.java:28,34`。开关是 `ON = Boolean.getBoolean("radaraddon.soldier.animSample")`，条件是 `s.kind() != SoldierKind.RIFLE` 时返回 false。
-- **覆盖的姿态**：`SoldierRigPlan.covers`（`SoldierRigPlan.java:26-29`）只有 HOLD、WALK、RUSH、AIM、RELOAD、CROUCH 六种。其余姿态走旧画法。
-  - 旧画法用 14 个节点，新画法用 18 个，所以新旧画法之间切换时，这一帧是硬切（ANIM 卡 4.4 节）。
-- **服务端实际会发的表外姿态**（搜 `src/main/java`）：
-  - SIGNAL：`SoldierBrainGoal.java:269`，AIM 时喊"接敌"，持续 20 tick；
-  - THROW：`SoldierBrain.java:146`，扔烟；
-  - PRONE：`SoldierBrain.java:99`，`duckProne`。
-  - DRAG、DOWNED 目前没有任何地方发。
-- **骨架**：5 个兵种的 hold、walk、aim、reload 文件都是同一棵 14 节点树，枢轴相同（腿 y=0.75、torso y=0.875、上臂 ±0.312/1.375、前臂 ±0.375/1.125）。不同的只有 weapon 和 magazine 的枢轴：
+## 2 已证事实（文件:行号，基线 bef4d4f9c；r1 审卡逐条核对）
+- **开关**：`SoldierRigRenderer.java:28,34`。`ON = Boolean.getBoolean("radaraddon.soldier.animSample")`；不是步枪兵就返回 false。
+- **覆盖的姿态**：`SoldierRigPlan.covers`（`:25-28`）只有 HOLD、WALK、RUSH、AIM、RELOAD、CROUCH。其余姿态走旧画法；旧画法 14 个节点、新画法 18 个，两者切换时这一帧是硬切。
+- **上身片段的来源**：渲染器用 `SoldierPose.frame` 的 f[0] 选上身片段（`SoldierRigRenderer.java:64-65`），AIM 的 tick 钉在 SHOULDERED（`:67`）。`SoldierRigPlan.upper()` 只有测试在调用（`SoldierChecks.java:2260`）。
+  - 上一个姿态是 AIM 时，`frame` 对非 AIM 姿态先返回 AIM 放下段（`SoldierPose.java:89-92`）。
+  - 从 SIGNAL、THROW 回到 AIM 时，直接是 SHOULDERED（`:87`）。
+- **表外姿态由服务端发出的地方**：
+  - SIGNAL：AIM 时喊"接敌"，持续 20 tick（`SoldierBrainGoal.java:269,511`）；
+  - THROW：`SoldierBrain.java:146`，烟在第 6 tick 出手（`SoldierSmoke.java:21` `RELEASE=6`）；
+  - PRONE：`SoldierBrain.java:99`；
+  - DRAG、DOWNED：没有地方发。
+- **静止姿势取决于上一个姿态**：`SoldierRigPlan.lower` 规定，静止的 AIM/RELOAD 只有上一个姿态是 CROUCH 时才跪（`:37`）。所以 CROUCH → SIGNAL → AIM 时，AIM 的上一个姿态是 SIGNAL，兵会站起来。
+- **骨盆朝瞄准方向**：只在 `aims()` 为真时成立，`aims()` 只认 AIM、RELOAD（`:57-59`）。
+- **探身推断**：姿态一离开 AIM，推断就结束（`SoldierPeekView.java:29-31`）。这个推断不看兵种（`SoldierRigRenderer.java:73-75`）。发射器兵种不进 PEEK（`SoldierBrain.java:202,209` 的 `!launcher`）。
+- **骨架**：5 个兵种的旧文件都是同一棵 14 节点树，枢轴相同。不同的只有 weapon、magazine 的枢轴：
   - rifle (-0.2,1.238,-0.25)；
   - lmg (-0.225,1.25,-0.188)；
   - sniper (-0.312,1.231,-0.237)；
-  - verba 和 rpg (-0.263,1.069,-0.125)，其中 magazine 没有面。
-  - 维尔巴、火箭筒没有 reload 文件。
-  - 每个兵种的 4 张贴图 md5 相同。
-  - 以上是 11-18 用脚本读文件核实的。
-- **同一兵种各片段文件的枢轴和静止旋转完全相同**：步枪兵 11 个 `_rigs_` 文件逐节点比对过 `p` 和 `r`，没有差异。所以可以画一份网格，叠加任意片段的轨道值：
-  - `SamNode.drawSoldierArray` 用的是"所画模型的静止值 + 数组里的轨道值"（`SamNode.java:169-177`）；
-  - `sampleSoldier` 只输出轨道值（`SamNode.java:155-166`）。
+  - verba、rpg (-0.263,1.069,-0.125)，magazine 无面。
+  - verba、rpg 没有 reload 文件。
+  - 同一兵种内，各文件的贴图 md5 相同，各节点网格的 md5 相同，枢轴和静止值也相同。
+- **只画一份网格是成立的**：
+  - `drawSoldierArray` 用所画模型的枢轴和静止值，再加数组里的轨道值（`SamNode.java:169-177`）；`sampleSoldier` 只输出轨道值（`:155-166`）。
+  - 步枪兵 11 个 `_rigs_` 文件逐节点比对，`p`、`r` 都相同；在内存里重建后，5 个兵种的同一兵种各片段静止值也相同。
+  - 节点编号 `soldierIndex`：每个模型第一次用到时按前序遍历独立编号（`SamModels.java:50-57`，`SamNode.java:64-68`）。所以树和子节点顺序必须一致。
+  - LOD 表只给被画的模型建（`SamModels.java:86`），`q` 为空的节点会跳过 LOD（`:113-114`）。
+  - 贴图按所画模型的 id 取（`:88`）。
+  - `SamNode` 要求每个节点的 name、cell、p、r、ready、launch（p、r、s）、children、q 齐全，其中 q 可以为空（`SamNode.java:20-26`）。
+- **解析是异步的**：模型第一次用到时才开始解析（`SamModels.java:74-81,122-126`）。片段没就绪时，渲染器走旧画法（`SoldierRigRenderer.java:88`）。由于 `||` 短路，上身片段要等下身片段就绪后才开始解析。加载失败不会重试（`SamModels.java:124`）。
+- **旧画法的预解析**：渲染器构造时把全部旧模型送去解析（`SiegeSoldierRenderer.java:41-52`），共约 21 MB。
 - **资源大小**：
-  - 现有 `soldier_*.json` 共 24 MB；
-  - sniper、verba 的 hold 各 1.36 MB；
-  - 步枪兵 `_rigs_` 每个片段 0.13–0.46 MB，11 个共约 3.5 MB，每个文件都带整份网格。
-  - 照这个做法铺到 5 个兵种，约 13 个片段 × 5，会多出约 40 MB。
-  - `SamNode` 要求每个节点有 `q` 数组，但空数组可以（`SamNode.java:22`）。
-- **旧画法的卧倒**：`SiegeSoldierRenderer.java:170-176`。卧倒量 `drawFlat` 按 `SoldierBlend.amount` 渐入渐出（12/8 tick），整模型先平移 (0, 0.4, 0.95)，再绕 X 转 -90°。蹲姿压扁 0.2；有真动画的姿态不压扁。
-- **探身推断**：`SoldierPeekView` 只看姿态和横移，不看兵种（`SoldierRigRenderer.java:72-74`）。4B3 的探身状态各兵种都有；ANIM-P 的节奏 `tempo` 只对步枪兵生效。
-- **ANIM 第 5.5 段的逐帧指标从未交付**：样片 README 写着"卡里的逐帧指标还没做，留给第一阶段交付"（`tools/ai/soldier/realgame/video/README.md:49`）。
-  - 已有的工具：`frames.py`（4A-S 正向运动学）、`footslip_peek.py`（探身场景的脚滑，读回骨盆朝向和下身片段 tick）、`overshoot_check.py`。
+  - 步枪兵 11 个 `_rigs_` 文件共约 3.5 MB，每个都带整份网格（约 126 KB）。文件的大头是轨道：hold 的上身轨道约 185 KB，被原样复制进 6 个下身片段（`build_soldier_rig.py:295-303,453`）。
+  - 照现在的做法铺到 5 个兵种，合计约 16.7 MB；只清空 `q`，约 10.1 MB；每个片段只留本层轨道，约 4.3 MB（r1 审查实算）。
+- **weapon 换父节点在万向锁处出错**：lmg/reload 和 sniper/reload 的中点误差分别是 2.19 和 2.06，阈值是 1e-2。原因是 weapon 在 torso 系里到了 Y=−90°，分解出的欧拉角跳到另一组解，而 `unwrap` 只会加减 360（`build_soldier_rig.py:88-103,173-195`）。其余兵种和片段都能过。
+- **旧画法的卧倒**：`flatOn = !own && flat(want)`（`SiegeSoldierRenderer.java:148`）。变换顺序是：偏航 → 死亡侧倒 → 后坐 → 放倒（平移 (0,0.4f,0.95f)，再绕 X 转 −90f°），见 `:161-177`；f 按 12/8 tick 渐入渐出。后坐在 `drawFlat > 0` 时为 0（`:151`）。
+- **扭转和侧倾**：都加在 spine 上（`SoldierRigRenderer.java:108-110`）。
+- **台架**：
+  - `frames.py` 只比较轨道采样（`:49-60`），不算世界坐标。正向运动学在 `build_soldier_rig.worlds`，由 `footslip_peek.py:23-25,39` 引用。
+  - 帧日志只记 `SiegeSoldier`（`SoldierTestClient.java.txt:57`），但友方兵用的是同一个渲染器（`SoldierClient.java:23`）。
+  - R 段只有新画法才写（`:79`）。
+  - `drawnNodes()` 返回的是旧路径实际画出的数组（`SoldierMob.java:141-143`），新画法不更新它。
+  - 脚本场景里，换弹是蹲着不动做的（`SoldierGameTest.java.txt:365`）。
+- **旧断言**：`SoldierChecks.java:2259` 断言 `lower(PRONE)==NONE && !covers(SIGNAL)`。`test_soldier_rules.py:161` 的变异体锚在 `lower` 的源码文本上。
+- **ANIM 第 5.5 段的逐帧指标从未交付**（`tools/ai/soldier/realgame/video/README.md:49`）。
 
 ## 3 设计（定死）
-### 3.1 资源：每个兵种一份网格，其余片段只有轨道
-- `build_soldier_rig.py` 改为对 5 个兵种循环，`KIND` 改成参数，产物如下：
-  - `soldier_<kind>_rigs_hold.json`：完整网格（拆腿、加 pelvis/spine、weapon 换父节点，同 ANIM 4.2 节）。贴图 `soldier_<kind>_rigs_hold.png` 复制该兵种的 hold 贴图。**画的永远是这一份**；
-  - 其他片段 `soldier_<kind>_rigs_<clip>.json`：节点树、枢轴、静止值和 hold 完全相同，**每个节点的 `q` 为空**，只有轨道。clip 包括：
-    - 下身：stand、run、walklow、strafel、strafer、crouch；
-    - 上身：aim；reload（只有该兵种有 reload 时才生成）；highready（只有 rifle、lmg、sniper 生成）；
-    - 新占位：signal、throw，见 3.3；
-    - 不再生成 `walk`：它没有被用到，只在 `--check` 里验证 weapon 换父节点（这项验证保留，在内存里做，不写文件）；
-    - 不生成 PNG。
-  - 步枪兵现有的 11 个 `_rigs_` 文件按新规则重新生成：网格只留在 hold 里，删掉其余 10 张 PNG。
-- `--check` 逐兵种验证：
-  - ANIM 验收 2 的 weapon 世界变换（关键帧 ≤ 1e-3，中点 ≤ 1e-2，用该兵种自己的旧文件）；
-  - highready 的刚体检查（≤ 1e-3，枪口抬 35°）；
-  - 同一兵种所有片段的节点树、枢轴、静止值都和 hold 逐项相同；
-  - 只有 hold 带面；
-  - 产物和磁盘上的文件逐字相同。
-- 渲染器只画 `model(art, LOW_READY)`（即 `_rigs_hold`）的网格和贴图，片段只用来 `sampleSoldier`。
+### 3.1 资源：每个兵种一份网格，片段只带本层轨道
+- `build_soldier_rig.py` 对 5 个兵种循环（`KIND` 改为参数），每个兵种的产物如下：
+  - **`soldier_<kind>_rigs_hold.json`**：完整网格，带全部轨道。做法同 ANIM 4.2 节：拆腿、加 pelvis/spine、weapon 换父节点。配一张 `soldier_<kind>_rigs_hold.png`，复制该兵种的 hold 贴图。**画的永远是这一份**。
+  - **其他片段 `soldier_<kind>_rigs_<clip>.json`**：节点树（含子节点顺序）、枢轴、静止值和 hold 完全相同；每个节点的 `q` 为空；字段齐全（见第 2 段）。轨道只留本层：
+    - 下身片段（stand、run、walklow、strafel、strafer、crouch）只留 root、pelvis、腿、小腿的轨道，其余节点的轨道为空；
+    - 上身片段（aim、reload、highready、signal、throw）只留 spine 子树的轨道。
+    - 混合本来就只取本层的值（`SoldierRig.java:83-94`），所以画面不变。
+  - **哪些兵种生成哪些片段**：
+    - reload 只给有 reload 的兵种生成；
+    - highready 只给 rifle、lmg、sniper 生成；
+    - signal、throw 每个兵种都生成；
+    - 不生成 walk（只在内存里做换父节点的验证）；
+    - 只有 hold 有 PNG。
+- **欧拉角分解**（M4）：
+  - 两组等价解 (x,y,z) 和 (x+180, 180−y, z+180)，取离上一个关键帧最近的那组（三个分量的差都按 ±180 折回）。
+  - 万向锁（|cos y| < 1e-6）时沿用上一帧的 z，只解 x。
+  - 第一个关键帧取 |y| ≤ 90 的那组。
+- **`--check`** 对每个兵种逐项验证并打印：
+  - weapon 世界变换：关键帧 ≤ 1e-3，中点 ≤ 1e-2，用该兵种自己的旧文件做比对，覆盖全部有旧文件的姿态；
+  - highready 刚体检查：≤ 1e-3，枪口抬 35°；
+  - signal、throw：右前臂、weapon、magazine 的世界矩阵在全部关键帧上与 aim 在 SHOULDERED 时刻的一致（≤ 1e-3），即枪不脱手；左臂每 tick 的角速度 ≤ 25°；
+  - 同一兵种全部片段：节点树、子节点顺序、枢轴、静止值都与 hold 逐项相同；只有 hold 带面；
+  - 每个片段只带本层轨道；
+  - 产物和磁盘上的文件逐字相同；
+  - 片段表和 Java 侧的 `SoldierRigPlan.has` 一致：脚本把这张表写进 `tools/ai/soldier-tests/rig_kinds.txt`，由离线测试比对。
 
-### 3.2 兵种可用片段（纯类，可离线测试）
-- `SoldierRigPlan.clipFor(int kind, int clip)` 把兵种没有的片段换成有的：
-  - verba、rpg：RELOAD → LOW_READY（发射筒冷却时端着筒，和旧画法回落到 hold 一致）；HIGH_READY → LOW_READY；
-  - 其余兵种原样返回。
-- `SoldierRigPlan.has(kind, clip)` 给构建脚本和离线测试共用一张表。离线测试校验这张表和磁盘上的文件一一对应：表里有的文件必须存在，表里没有的文件必须不存在。
-
-### 3.3 全部姿态都走新画法
-- `covers(pose)` 对 0..LAST 全部返回 true；`lower`、`upper` 补上这些映射：
+### 3.2 片段选择（纯方法，渲染器只调它们）
+- **`SoldierRigPlan.has(kind, clip)`**：兵种和片段的对应表。`clipFor(kind, clip) = has ? clip : LOW_READY`，只在 `model(kind, clip)` 这一个出口套用。逻辑判断（`aims` 等）一律用套表之前的片段。
+- **`SoldierRigPlan.upperPick(pose, before, since, f0, f1) → {clip, tick}`**：取代渲染器里现在的那几行。
+  - SIGNAL → (SIGNAL, clamp(since, 0, SIGNAL_LEN))；
+  - THROW → (THROW, clamp(since, 0, THROW_LEN))；
+  - 上面两条不经过 AIM 放下段。
+  - 其余姿态照现在的逻辑：f0 是 AIM 就取 (AIM, SHOULDERED)；f0 是 RELOAD 就取 (RELOAD, f1)；否则取 (LOW_READY, 呼吸循环)。HIGH_READY 的规则（ANIM-P）不变。
+- **`aims(clip)`**：AIM、RELOAD、SIGNAL、THROW 时为真，骨盆朝瞄准方向。
+- **站跪记忆 `SoldierRigPlan.stance(carried, pose, before) → 新 carried`**：
+  - 插话姿态 I = {SIGNAL, THROW}，持枪姿态 A = {AIM, RELOAD}。
+  - 取下面两种情况之一时，有效的"上一个姿态"沿用 carried：
+    - pose ∈ I，且 before ∈ I ∪ A；
+    - pose ∈ A，且 before ∈ I。
+  - 其他情况下，有效的"上一个姿态"取 before。
+  - 静止时，有效的"上一个姿态"是 CROUCH 就跪，否则站。
+  - carried 挂在 `SoldierRigState` 上，姿态变化时更新。
+- **探身推断**：渲染器传给 `SoldierPeekView.frame` 时，SIGNAL 当 AIM 传。
+- **`covers(pose)`**：对 0..LAST 全部为真。`lower` 和 `upper` 的映射：
 
   | 服务端姿态 | 下身（移动 / 静止） | 上身 | 另加 |
   |---|---|---|---|
-  | SIGNAL | 步态片段 / 上一个姿态是 CROUCH 就 crouch，否则 stand | `signal`（一次，20 tick） | — |
-  | THROW | 同上 | `throw`（一次，18 tick） | — |
-  | PRONE、DOWNED | stand | LOW_READY | 整个骨架放倒，见下 |
-  | DRAG | walklow（相位有符号，倒走时往回走） | LOW_READY | — |
+  | SIGNAL、THROW | 步态片段 / 按站跪记忆选跪或站 | signal（20 tick）/ throw（18 tick） | — |
+  | PRONE、DOWNED | stand | LOW_READY | 放倒，见 3.4 |
+  | DRAG | walklow（相位有符号） | LOW_READY | — |
 
-- **放倒**：沿用旧画法的数值和渐变。
-  - 在 `SoldierRigRenderer` 里，用旧的 `SoldierBlend.amount(drawFlat, flat, dt, FLAT_DOWN, FLAT_UP)` 得到 `drawFlat`。这个字段由 `SiegeSoldierRenderer` 在调用前算好，本卡不重复算。
-  - 骨盆朝向的旋转之后，再做旧画法的平移 (0, 0.4·f, 0.95·f) 和 X 轴 -90·f°。
-  - 放倒时后坐为 0。
-  - 本卡不做真正的卧倒动画（归 4F 二期）。
-- **signal 占位**（脚本生成）：
-  - 起点是 aim 在 SHOULDERED 时刻的姿势；
-  - 左上臂和左前臂抬到指向前上方：0–5 tick 抬起，5–15 保持，15–20 放回；
-  - 右手、枪和其余节点保持 aim 的值。
-- **throw 占位**（脚本生成）：
-  - 起点是 aim 的 SHOULDERED 时刻；
-  - 左臂动作：0–8 tick 后引，8–11 前送，11–18 收回；
-  - 右手和枪不动。
-- signal 和 throw 的检查：右前臂、weapon、magazine 的世界矩阵在所有关键帧上和 aim 在 SHOULDERED 时刻的一致（≤ 1e-3）。也就是说，枪不脱手。
-- **上身时钟**：signal 和 throw 的片段 tick 用 `since`，即从姿态切换起算，夹在片段长度之内。
-- **层过渡**：沿用现有规则，片段 id 一变就从上一帧画出的值开始过渡 4 tick。新旧画法之间不再切换，所以不存在 14/18 节点数变化造成的硬切。只有开关关闭，或模型还在解析时，才走旧画法。
+- **占位关键帧**（脚本生成）：
+  - 两个片段都从 aim 在 SHOULDERED 时刻的姿势出发，只动左上臂和左前臂。
+  - signal：0–5 tick 抬到指向前上方，5–15 保持，15–20 放回。
+  - throw：0–4 后引，4–7 前送（第 6 tick 出手），7–18 收回。
 
-### 3.4 开关：默认开启
-- `SoldierRigRenderer.ON = !"false".equalsIgnoreCase(System.getProperty("radaraddon.soldier.rig", "true"))`。
-  - 旧的 `radaraddon.soldier.animSample` 不再读。
-  - 台架 `run.sh.txt`：`RIG=0` 时传 `-Dradaraddon.soldier.rig=false`。`ANIMSAMPLE` 这个环境变量删掉，所有引用它的脚本和 README 一起改。
-- 删掉渲染器里 `s.kind() != SoldierKind.RIFLE` 这个限制；改为 `String art = SoldierKind.ART[SoldierKind.clamp(s.kind())]`。
-- 旧画法的代码分支逐字保留，开关关闭时走它。
+### 3.3 解析与回退（M3）：按兵种全有或全无
+- 渲染器构造时（每次资源重载都会重新构造），对每个兵种：
+  - 核对 `has` 表里的全部文件都存在。缺任何一个，这个兵种就整个走旧画法，并打一次警告。
+  - 文件齐全就全部送去解析。
+- `SoldierRigRenderer` 记一张"兵种就绪"表，构造时清空。某兵种的全部片段都已解析完，才置为就绪。
+  - 就绪之前，这个兵种整个走旧画法；
+  - 就绪之后，这个兵种不再回退。
+  - 万一出现采样失败（解析结果为空），整个兵种标记为失效，走旧画法，打一次警告。不在新旧画法之间来回切。
+- **开关开时**，旧模型只预解析各兵种的 hold，供回退使用；关时照旧全部预解析。`SiegeSoldierRenderer` 构造器里只在 `SamModels.ready(id)` 前加一个判断。
+- 帧日志按兵记下"本帧由哪种画法画"（R 段有没有，加上一个路径标记）。
 
-### 3.5 台架与指标
-- **逐帧字段**：`soldier-frames.log` 的 R 段（ANIM-P 已有）加兵种和放倒量。指标脚本用 `frames.py` 的正向运动学加 R 段读回的值，算出每只脚底和枪口的世界坐标。规则同 `footslip_peek.py`：画的是骨盆旋转加 `_rigs_hold` 的静止值，再加上帧数组的值。
-  - 为此，台架客户端从 `s.rig.frame` 读回每个节点的 9 个数（这一帧实际画的值，已经含扭转、侧倾、后坐）。这样指标就不再靠"片段在某 tick 的采样"间接推算，层过渡期间的帧也能量。
-- **场景**：
-  - `SCENE=anim KIND=<0..4>`：ANIM 的脚本场景按兵种跑，新旧各一遍（`RIG=0` 是旧画法）。
-  - `SCENE=battle2`：合并构建，新画法一遍，量所有在画面内的兵。
-  - `SCENE=rigperf`：新场景。56 个兵排成 7×8 方阵，间距 2 格，方阵中心离摄像机 10 格。兵种按列轮换 5 种。移除 AI，由驱动按同一脚本让全部兵循环这些姿态：跑 → AIM 横移 → 蹲 → 换弹 → 站 → SIGNAL → THROW → PRONE，各占一段。新旧画法各跑一遍。
-- **渲染耗时**：只在台架里量，生产代码不加计时。
-  - 台架补丁 `base-rigcost.patch.txt` 在 `SiegeSoldierRenderer.render` 进出处打 nanoTime，累加到每帧的静态计数里，由 `SoldierTestClient` 写进帧行。
-  - 新旧两个 jar 都打同一个补丁（同 4B3 的 `base-cost.patch.txt` 做法）。
-- 指标脚本叫 `rig_metrics.py`，定义沿用 ANIM 第 5.5 段，下面写死：
-  - **脚滑**：每帧取较低的脚，离地 ≤ 0.05 格算触地，量它相邻两帧的水平位移，换算成格/tick。按下身片段分组，给出中位数和 p95。
-    - 排除：台架瞬移的帧（同 `footslip_peek.py`）、开关关闭时没有 R 段的帧。
-    - 新做法的帧**不排除**层过渡。
-  - **上下身相位**：
-    - (a) **步态相位跟随位移**：循环片段（run、walklow、strafel、strafer）的帧里，用相位增量乘步幅换算出的距离，和骨盆系对应分量的位移比较，相对误差的中位数 ≤ 5%；
-    - (b) **上下身分离**：AIM 且骨盆系横向速度 > 0.1 格/tick 的帧里，腿的摆角幅度 ≥ 15°（按片段循环内大腿 X/Z 转角的最大值减最小值），且枪口方向和目标方向的夹角 ≤ 10°。脚本场景用驱动给定的目标；battle2 用服务端日志里这个兵的目标。夹角只记录，不判。
-  - **切换跳变**：只量服务端姿态切换后 4 tick 内的帧，以及任一层片段 id 切换后 4 tick 内的帧。每个节点每 tick 的角度变化 ≤ 32°；画出的根节点朝向（骨盆）≤ 30°/tick；扭转 ≤ 60°。给出最大值和超限帧数。
-  - **渲染耗时**：每帧士兵渲染总耗时的中位数和 p99，新旧分别给出。
+### 3.4 放倒、死亡、后坐（M7）
+- 新画法自己维护放倒量：`r.flat = SoldierBlend.amount(r.flat, SoldierPose.flat(want), dt, FLAT_DOWN, FLAT_UP)`，首帧直接取 0 或 1。它和 `own`、`drawFlat` 无关。
+- 纯方法 `SoldierRig.extras(twist, lean, kick, flat, dead) → {twist, lean, kick}`：
+  - 扭转、侧倾乘 (1 − flat)；
+  - flat > 0 或 dead 时，后坐为 0。
+  - 渲染器只调用这个方法。
+- 变换顺序和旧画法一样：骨盆偏航 → 死亡侧倒 → 放倒（平移 (0, 0.4f, 0.95f)，再绕 X 转 −90f°）。后坐在 spine/torso 上，不再整模型后仰。
 
-### 3.6 明确不做
-- 4F 美术、真正的卧倒/拖拽/倒地动画、友方外观（归 4F）；
-- 瞄准朝向同步（实体数据，要审；只记录夹角）；
-- 服务端行为；
-- 各兵种走路、跑步的差异化步态（用同一组下身片段）。
+### 3.5 开关：默认开启
+- `ON = !"false".equalsIgnoreCase(System.getProperty("radaraddon.soldier.rig", "true"))`。
+  - 只认 "false"；写 "0"、"off" 仍然是开着的。注释和游戏内检查项里写明这一点。
+  - 旧属性 `animSample` 不再读。
+- 台架：`RIG=0` 时传 `-Dradaraddon.soldier.rig=false`。删掉 `ANIMSAMPLE`，引用它的脚本和 README 一起改，包括 peek 分支上的 `cut_peek.py`、`frames_peek.py`。
+- 去掉"只画步枪兵"的限制；兵种取 `SoldierKind.ART[SoldierKind.clamp(kind)]`。
+- 旧画法的代码分支逐字保留。
+
+### 3.6 台架
+- **帧日志**：
+  - 记录全部 `SoldierMob`（敌我两边），标明阵营。
+  - R 段加：兵种、路径标记、放倒量、`deathTime`，以及 `r.frame` 的全部节点值（这一帧实际画出的值，已含扭转、侧倾、后坐）。
+  - 旧画法的帧用 `drawnNodes()`，即旧路径实际画出的数组。
+- **场景 `SCENE=anim KIND=<0..4>`**（同一个 jar，RIG=0 和 RIG=1 各跑一遍）。在 ANIM 原来的序列之后加这几段：
+  - 换弹加导航前进 ≥ 3 格；
+  - 从 AIM 进 SIGNAL 一次；
+  - 从 CROUCH 进 SIGNAL、再回 AIM 一次；
+  - THROW 一次；
+  - PRONE 进出一次。
+- **场景 `SCENE=battle2`**：合并构建，新画法一局，全部兵（敌我）。
+- **场景 `SCENE=rigperf`**：
+  - 56 个兵排成 7×8 方阵，间距 2 格，方阵中心离摄像机 10 格，兵种按列轮换。
+  - 移除 AI，由驱动按同一脚本循环：跑 → AIM 横移 → 蹲 → 换弹 → 站 → SIGNAL → THROW → PRONE。移动幅度 ≤ 1 格，同方向同速度。
+  - 同一个 jar 跑 RIG=0 和 RIG=1 两遍。
+  - 两遍都只记相同的字段（每帧耗时、LOD 档），不写 R 段。
+  - 从全部模型解析完成后开始统计。
+- **渲染耗时**：台架补丁 `base-rigcost.patch.txt`，在 `SiegeSoldierRenderer.render` 进出处打 nanoTime，按帧累加。生产代码里不加计时。
+
+### 3.7 指标定义（`rig_metrics.py`，写死）
+- **共同规则**：
+  - 只取 0 < dt ≤ 1 tick 的帧。
+  - 下列帧排除，但分类计数：
+    - 台架瞬移：单帧位移 > 1 格；
+    - 卡顿后的第一帧：dt > 1 tick 或 dt < 0；
+    - 实体首帧；
+    - 死亡帧：`deathTime > 0`；
+    - 兵种就绪前的帧。
+  - 每一类排除了多少帧都要报出。
+  - 世界坐标的算法同 `footslip_peek.py`：骨盆偏航（旧画法用 drawYaw）+ 所画模型的静止值 + 帧数组，用 `build_soldier_rig.worlds` 的约定计算。
+    - 旧画法额外乘上蹲姿压扁和放倒；
+    - 新画法乘上死亡侧倒和放倒。
+- **脚滑**：
+  - 每帧取较低的脚，离地 ≤ 0.05 格算触地，量它相邻两帧的水平位移，换算成格/tick。
+  - 按组统计。新画法按下身片段分组；旧画法按"服务端姿态 × 移动与否"分组。PEEK 横移段和移动中换弹段单独列出。
+  - 每组样本数 ≥ 200 帧才判，不足的照实给出、不判。
+- **上下身相位**：
+  - (a) 触地期滑移：一次触地（同一只脚连续触地的帧段）中，这只脚的世界位移累计值，给出中位数和 p95。这一项不使用相位推进的计算，与之独立。
+  - (b) 上下身分离：取 AIM 且骨盆系横向速度 > 0.1 格/tick 的帧。
+    - 腿摆幅度：从实际画出的帧数组算大腿的世界转角，在一个步幅周期（20 片段 tick）的滑窗里取最大减最小；
+    - 枪口方向和目标方向的夹角。
+- **切换跳变**：
+  - 只量服务端姿态切换后 4 tick 内的帧，以及任一层片段 id 切换后 4 tick 内的帧。
+  - 每个节点的局部旋转矩阵，相邻帧之间的夹角，换算成 °/tick。
+  - 画出的骨盆偏航 °/tick；扭转值。
+- **渲染耗时**：每帧士兵渲染总耗时的中位数和 p99。
+
+### 3.8 明确不做
+- 4F 美术，真正的卧倒、拖拽、倒地动画，友方外观；
+- 瞄准朝向同步；
+- 服务端行为。"PEEK 中用 SIGNAL 顶替 AIM"是否要改，已交整合会话决定；
+- 各兵种步态差异化。
 
 ## 4 验收（不许删改）
 1. **资源**：
-   - `python3 tools/ai/build_soldier_rig.py --check` 通过，逐兵种打印 3.1 节每一项；
-   - 产物齐全，和 `SoldierRigPlan.has` 的表一一对应；
-   - 只有 `_rigs_hold` 带面、带 PNG；
-   - 新增 `_rigs_` 资源总大小 ≤ 8 MB（贴 `du` 输出）。
+   - `--check` 通过，逐兵种打印 3.1 节每一项；lmg、sniper 的 reload 中点误差 ≤ 1e-2。
+   - 改后全部 `_rigs_` 的 json 加 png 合计 ≤ 8 MB（贴 `du` 输出）。
+   - 离线测试比对 `rig_kinds.txt` 和 `has`，并核对文件一一对应：表里有的必须存在，表里没有的必须不存在。
 2. **纯类测试**（`SoldierChecks` 新增 `anim2` 段）：
-   - `covers` 覆盖全部姿态；
-   - `clipFor`：verba、rpg 的 RELOAD 和 HIGH_READY 换成 LOW_READY，其他兵种不变；
-   - SIGNAL、THROW、PRONE、DOWNED、DRAG 的上下身映射符合 3.3 节的表；
-   - signal、throw 的 tick 由 `since` 驱动并夹住；
-   - 放倒量为正时后坐为 0。
+   - `covers` 全为真；
+   - `clipFor`、`has`：verba、rpg 的 RELOAD、HIGH_READY 换成 LOW_READY，其他兵种不变；
+   - `upperPick`：AIM → SIGNAL 的第 1 tick 就是 signal，tick 由 `since` 驱动并被夹住；THROW 同理；
+   - `aims` 含 SIGNAL、THROW；
+   - `stance`：CROUCH→SIGNAL→AIM 静止时跪；CROUCH→AIM→SIGNAL→AIM 静止时跪；HOLD→AIM→SIGNAL 静止时站；
+   - `extras`：放倒时扭转、侧倾按 (1 − flat) 缩小，后坐为 0；死亡时后坐为 0；
+   - 放倒量的渐变：PRONE 进 12 tick、出 8 tick，与 `own` 无关。
    - 变异体全杀，至少包括：
      - verba 不换 RELOAD；
      - rpg 不换 HIGH_READY；
      - `covers` 漏掉 THROW；
      - PRONE 不放倒；
-     - signal 的 tick 按年龄（`age`）推进而不是 `since`；
-     - 放倒时后坐不归零。
+     - signal 的 tick 用 age 推进；
+     - SIGNAL 走 AIM 放下段；
+     - `aims` 漏掉 SIGNAL；
+     - `stance` 不沿用 carried；
+     - 放倒时后坐不归零；
+     - 扭转不乘 (1 − flat)。
+   - **被取代的旧断言**：`SoldierChecks.java:2259` 的 `lower(PRONE)==NONE && !covers(SIGNAL)` 由本卡取代，改为 `covers(SIGNAL) && lower(PRONE, …)==STAND`。`test_soldier_rules.py:161` 等锚在被改源码上的旧变异体，按新源码更新锚文本，语义不变。其余旧断言一律不动。
 3. **新测试在基线上失败**：贴输出。
 4. **逐帧指标（脚本场景，5 个兵种，新旧都给）**：
-   - 脚滑：新做法 p95 ≤ 0.03 格/tick，且不高于现版本。必须包含 PEEK 横移段和移动中换弹段；维尔巴、火箭筒没有 reload 片段，换弹段照实给出（上身是 LOW_READY）。
-   - 上下身相位 (a)：中位数 ≤ 5%。
-   - 上下身相位 (b)：腿摆 ≥ 15°；夹角按 ANIM 原定义 ≤ 10°。
-   - 切换跳变：每节点 ≤ 32°/tick，骨盆 ≤ 30°/tick，扭转 ≤ 60°。
-   - 每个兵种出一张表。
-5. **逐帧指标（battle2，新做法一局）**：
-   - 同样四项，按兵种和下身片段分组给出。脚滑 p95 ≤ 0.03，跳变 ≤ 32°/tick。超限的帧列出前 10 个，写上原因（例如台架瞬移、实体被推挤）。
-   - 本局出现的 SIGNAL、THROW、PRONE 切换，各至少一次在跳变统计里。没出现就照实写，并在 `rigperf` 场景里补量。
-6. **渲染耗时**（`rigperf`，新旧各一遍）：
+   - 脚滑：新做法每个下身片段组的 p95 ≤ 0.03 格/tick；PEEK 横移段和移动中换弹段的 p95 不高于现版本的对应段。
+   - (a) 触地期滑移：新做法中位数 ≤ 0.02 格，p95 ≤ 0.05 格。
+   - (b) 腿摆幅度 ≥ 15°；枪口与目标的夹角 ≤ 10°，用驱动给定的目标，只在脚本场景里判。
+   - 切换跳变：每个节点 ≤ 32°/tick，骨盆 ≤ 30°/tick，扭转 ≤ 60°，超限帧数为 0。
+   - 新加的 SIGNAL、THROW、PRONE 段各至少有一次切换计入跳变统计。
+   - 每个兵种一张表。
+5. **逐帧指标（battle2，新做法一局，敌我全部兵）**：
+   - 同样四项，按兵种和下身片段分组给出。
+   - 脚滑 p95 ≤ 0.03；跳变 ≤ 32°/tick。
+   - 夹角只记录（用服务端日志里这个兵的目标）。
+   - 超限的帧只能属于 3.7 节列出的排除类别。其余原因的超限，有一帧就不过。
+   - 兵种就绪之后，新旧画法之间的切换次数为 0。
+6. **渲染耗时**（`rigperf`，同一个 jar 跑 RIG=0 和 RIG=1）：
    - 实测核对全部兵都在 LOD 第 0 档；
    - 新做法的中位数和 p99 都 ≤ 现版本 × 1.3；
    - 绝对值只记录。
 7. **回归**：
-   - 现有离线测试全过，旧变异体全杀；
+   - 现有离线测试全过，旧变异体全杀（第 2 条写明的取代和锚文本更新除外）；
    - 舰队方法、4A-S 的 soldier 方法和基线逐字相同（脚本比对）；
-   - `RIG=0` 时，源码层面走旧代码分支（脚本比对渲染器里开关判断之外的部分）；
-   - ANIM-P 的 `animPeek` 段测试仍然全过。
+   - `RIG=0` 时，源码层面走旧代码分支（脚本比对渲染器里开关判断之外的部分，构造器的预解析判断单独列出）；
+   - ANIM-P 的 `animPeek` 段仍然全过。
 8. **样片**：
    - 5 个兵种，各取脚本场景 4–6 s，新旧左右并排，中文字幕标兵种和动作；
    - 加 battle2 新画法 20 s；
    - 一个文件，≤ 8 MB。
-   - 同时把 ANIM 卡第 9 段补上步枪兵的结果，引用本卡的数值。
+   - ANIM 卡第 9 段补上步枪兵的结果，引用本卡的数值。
 9. **游戏内检查项**（交整合卡清单）：
-   - `/campaign siege soldiers` 刷兵后，5 个兵种都是新骨架；
+   - 刷兵后，5 个兵种都是新骨架；
    - 喊"接敌"时左手举起，扔烟时左手投掷，卧倒时贴地；
-   - `-Dradaraddon.soldier.rig=false` 时恢复旧画法。
+   - 进入世界后第一次看到每个兵种时，没有新旧画法的闪烁；
+   - `-Dradaraddon.soldier.rig=false`（只认 false）时恢复旧画法。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
+- [ ] 已推送，提交号；合并树哈希
 - [ ] 编译：台架编译（容器无 Gradle），整包由整合会话编
 - [ ] 离线测试、变异体通过数
 - [ ] 新测试在基线上失败（贴输出）
 - [ ] 舰队方法逐字未变（贴比对输出）
 - [ ] 协议、存档键、注册 ID、实体数据：未改
-- [ ] 顶层类；无吞异常；客户端状态挂在实体上
+- [ ] 顶层类；无吞异常；客户端状态挂在实体上；静态的"兵种就绪"表在资源重载时清空
 - [ ] 与整合线冲突文件（`git merge-tree`）
+- [ ] 万向锁修复已写进 `工作经验/lessons/`
 
 ## 6 结果（执行者填）
 
 ## 7 风险与未知
-- 默认开启以后，玩家看到的是占位关键帧（下身是脚本按 IK 生成的；信号、投掷是旋转手臂得到的），观感上限要靠 4F 美术。4F 交付 `_rig_` 文件后，另开小卡把文件名换过去，并下线 `_rigs_`。
-- 维尔巴、火箭筒扛的发射筒，在 aim 时的上身扭转、侧倾下可能穿模。样片里要看；如果穿模，就把这两个兵种的侧倾上限降低，记进结果。
-- 合并构建依赖 ANIM-P 的三文件并集；那边改动的话，要重做合并。
-- llvmpipe 下的耗时只作新旧相对比较。
+- **占位动作**：默认开启后，玩家看到的是占位关键帧，观感上限要靠 4F 美术。
+- **4F 交付后的切换路径**（已请整合会话据此改 4F 卡二期）：
+  - 4F 文件经 `build_soldier_rig.py` 转换：节点树和枢轴必须与 hold 一致；
+  - 片段的静止值改基为"片段静止值 + 关键帧 − hold 静止值"（绘制时是"静止值 + 关键帧"，`SamNode.java:174`）；
+  - 额外的网格（例如抓握的手）并进 hold，在其他片段里用缩放 0 隐藏；
+  - 友方贴图要给新画法另开贴图入口，因为现在贴图按模型 id 取（`SamModels.java:88`）。
+- **扭转引起的穿模**：维尔巴、火箭筒扛的发射筒，在扭转 ±60° 时可能穿模。样片里要看；如果穿模，就降低这两个兵种的扭转上限，记进结果。
+- **跳变余量小**：举枪曲线过渡实算，verba、rpg 约 30°/tick，lmg 约 27°/tick，离 32 很近。
+- **`rig=false` 的局限**：合入 ANIM-P 后，`rig=false` 下步枪兵会"枪没举起就开枪"（预举枪靠新画法表现）。这个开关只当调试或应急用。
+- **PEEK 中接敌**：服务端在 PEEK 中用 SIGNAL 顶替 AIM，第一次接敌的探身会画成"举左手打点射"。是否在 ANIM-P 里改，由整合会话决定。
+- **合并依赖**：合并构建依赖 ANIM-P 的提交。那边改了，就要重做合并。
+- **耗时口径**：llvmpipe 下的耗时只作新旧相对比较。
+- **预解析量**：开关开时，旧模型只预解析 hold（各兵种约 1.4 MB 以内）；新模型约 4.3 MB。
 
 ## 8 审查结论（审查者填）
+- **审卡 r1（Opus 5.5 子会话，最高强度，11-18）：有条件通过**，必改 M1–M10：
+  - M1 事实更正（frames.py 不算世界坐标、发射器不进 PEEK、资源估算、行号、冲突文件为 4 个）；
+  - M2 SIGNAL/THROW 的上身时钟、`aims`、站跪记忆、探身推断、投掷出手时机；
+  - M3 解析时的回退，改为按兵种全有或全无；
+  - M4 万向锁的欧拉角分解；
+  - M5 片段只带本层轨道，资源总量口径；
+  - M6 被取代的旧断言和变异体锚；
+  - M7 放倒量的来源、变换顺序、扭转乘 (1 − f)、测试落在纯方法上；
+  - M8 指标定义（旧画法的正向运动学、分组 p95、独立的相位指标、实际画出的帧、排除类别、矩阵夹角、死亡帧）；
+  - M9 台架段落、友方兵、耗时公平；
+  - M10 4F 切换路径。
+  - 建议 S1–S9 全部采纳。
+  - 疑问已转整合会话：默认开启是否授权、4F 二期、PEEK 中的 SIGNAL；代码审查范围写进卡头。
+  - r2 已全部改入。
