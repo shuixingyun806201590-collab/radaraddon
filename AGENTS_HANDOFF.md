@@ -29,6 +29,7 @@
 
 - 机械肢 / Claude 履带会话：[LIMB-1](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3](docs/ai/tasks/2026-11-17-limb3-walker.md) R3a–R3i、SH-1、[LIMB-5 驾驶](docs/ai/tasks/2026-11-18-limb5-walker-driver.md)(limb_drive=1) 已合（实机待验；陡台阶偶翻、转后放平倾斜为已知限制）；共享 CranePartLighter；外观/损毁 [LIMB-4](docs/ai/tasks/2026-11-17-limb4-walker-art-damage.md) `feat/mech-limb-art`。
 - CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1–P3、PA-1/2、CAM-1、[P3S](docs/ai/tasks/2026-11-18-crew-p3s-scope.md)（含归零，crew 协议 3）、P3T A 段（TurretGunPort）已合（实机待验；取弹后退出重进弹数不变、现代炮镜被拒、专用服、真 TAOV 抬高角为必查）；P3T B 段在做（顺序 A→P5→B）；步行机接乘员座 LIMB-6 由 VW-1 会话开卡，改 crew/* 须 CREW 同意。
+- PA-3 交接（session_01AcTM7NZdmi9ipR4GN4CqEQ，owner para/*）：[PA-3](docs/ai/tasks/2026-11-18-para-p3-flow.md) §8.5 已修、§6.3 容器已验，待审查核对后合线；实机待验。
 - SFX-HIT/Opus：[SFX-HIT-1](docs/ai/tasks/2026-11-17-sfx-hit1-impact-audio.md)+[VFX-HIT-1](docs/ai/tasks/2026-11-18-vfx-hit1-impact-visuals.md)+[VFX-HIT-2](docs/ai/tasks/2026-11-18-vfx-hit2-decals-spall-shaders.md)已合；hitsfx=3；部署前按 SFX 卡§7 javap+`[HITSFX] active`。
 - soldier/Opus：[PL-022](docs/ai/plans/PL-022-infantry-drama-friendly-20261117.md) 4A/4A-S/4D1/FIX1/4D2a(friendly_soldier) 已合（未编译、实机待验）；owner campaign/soldier/*；共享 CbcExplosionHooks 1 行、lang。
 - GRP-1 钩锁炮 / Claude（session_01AcTM7PBK7ujiyuffYrC6zX）：[卡](docs/ai/tasks/2026-11-17-grp1-grapple-cannon.md) A、B-a 已合（Opus r2 过；整包编译待验）；共享 RadarAddonMod、NavalCbcBridge、VsPhysics、WeaponFlightChunkSupport、MixinBigCannonNavalMunition、chunkload_weapons.json、lang；遗留 A_MAX 待 B 期真船体。

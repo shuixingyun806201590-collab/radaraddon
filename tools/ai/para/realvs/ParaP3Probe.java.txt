@@ -1,0 +1,194 @@
+package com.yourname.radaraddon.selftest;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.world.entity.Entity;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
+
+/**
+ * PA-3 hand-over (user 11-18 after the revision 3 video), client probe, -Dpara.probe=legs (aggregates only, light):
+ * <ul>
+ * <li>"no footsteps in the plane": every drawn frame of a paratrooper riding his cabin carrier, the right leg's xRot the
+ * model was left with (RenderLivingEvent.Post: after setupAnim and any pose on top of it) and the carrier's own move in
+ * shipyard coordinates this tick (worked out here, not by the code under test). Walks = runs of >= 20 ticks the carrier
+ * moved >= 0.05 a tick; each walk's leg range, by the jump act he had then. A walk "swings" at a range >= 0.6 rad.</li>
+ * <li>"no static line in the cabin": every frame, each paratrooper riding a carrier with JUMP_ACT HOOK_UP / IN_DOOR - is
+ * there a hook for him on the cable block entity the client has (StaticLineCableBlockEntity.hooks), and would
+ * StaticLineCableRenderer skip him (it skips riders); out of the door on the line: the same.</li>
+ * </ul>
+ * Summary lines P3-LEGS / P3-CABLE when the run stops. Bench only. Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class ParaP3Probe {
+    private ParaP3Probe() {}
+
+    static final boolean ON = System.getProperty("para.probe", "").equals("legs");
+    static final double MOVING = 0.05;
+    static final int MIN_WALK = 20;
+
+    /** carrier entity id -> {x, z} last tick; -> its move this tick */
+    static final Map<Integer, double[]> CARRIER_AT = new HashMap<>();
+    static final Map<Integer, Double> CARRIER_MOVE = new HashMap<>();
+
+    /** per trooper: the walk being recorded (null: standing) */
+    static final class Walk {
+        long from, last;
+        float min = 99, max = -99;
+        Map<String, Integer> acts = new TreeMap<>();
+    }
+
+    static final Map<UUID, Walk> WALK = new HashMap<>();
+    static final Map<UUID, Long> STILL_FROM = new HashMap<>();
+    static final Map<UUID, Integer> LOW = new HashMap<>();
+    static final List<String> WALKS = new ArrayList<>();
+    static int standFrames, standOff;
+    static int cabinHookFrames, cabinHookInBe, cabinHookSkipped, outLineFrames, outLineInBe, outLineSkipped;
+    static boolean printed;
+    /** The parachute session's cabin line (feat/static-line-cabin): frames a cabin trooper had a cable block drawing his line. */
+    static int cabinLineFrames;
+    static final java.lang.reflect.Method CABIN_ON = cabinOn();
+
+    static java.lang.reflect.Method cabinOn() {
+        try {
+            return Class.forName("com.yourname.radaraddon.client.StaticLineCabinHooks").getMethod("on", net.minecraft.core.BlockPos.class, long.class);
+        } catch (ReflectiveOperationException ex) {
+            return null;
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent e) {
+        if (!ON || e.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null) {
+            long gt = mc.level.getGameTime();
+            java.util.Set<Integer> seen = new java.util.HashSet<>();
+            for (Entity en : mc.level.entitiesForRendering()) {
+                if (!(en instanceof com.yourname.radaraddon.para.ParaCarrierEntity c)) continue;
+                seen.add(c.getId());
+                double[] was = CARRIER_AT.put(c.getId(), new double[]{c.getX(), c.getZ()});
+                double d = was == null ? 0 : Math.hypot(c.getX() - was[0], c.getZ() - was[1]);
+                CARRIER_MOVE.put(c.getId(), d > 1.0 ? 0 : d);
+            }
+            CARRIER_AT.keySet().retainAll(seen);
+            CARRIER_MOVE.keySet().retainAll(seen);
+            // close walks of troopers whose carrier stopped (or who left it)
+            for (Entity en : mc.level.entitiesForRendering()) {
+                if (!(en instanceof com.yourname.radaraddon.para.ParatrooperEntity t)) continue;
+                double mv = t.getVehicle() instanceof com.yourname.radaraddon.para.ParaCarrierEntity c ? CARRIER_MOVE.getOrDefault(c.getId(), 0.0) : -1;
+                // the carrier's moves reach the client unevenly (0.30 then 0.00 a tick): a walk ends after 4 ticks without one
+                if (mv >= MOVING) {
+                    LOW.put(t.getUUID(), 0);
+                    WALK.computeIfAbsent(t.getUUID(), k -> {
+                        Walk n = new Walk();
+                        n.from = gt;
+                        return n;
+                    }).last = gt;
+                } else if (LOW.merge(t.getUUID(), 1, Integer::sum) >= 4 || mv < 0) close(t.getUUID(), gt);
+                if (mv >= 0 && mv < 0.005) STILL_FROM.putIfAbsent(t.getUUID(), gt);
+                else STILL_FROM.remove(t.getUUID());
+            }
+        }
+        if (ParaP3Flow.stopped && !printed) {
+            printed = true;
+            for (UUID u : new ArrayList<>(WALK.keySet())) close(u, Long.MAX_VALUE);
+            for (String s : summary()) com.yourname.radaraddon.RadarAddonMod.LOGGER.info(s);
+        }
+    }
+
+    static void close(UUID u, long gt) {
+        Walk w = WALK.remove(u);
+        if (w == null || w.last - w.from + 1 < MIN_WALK) return;
+        String act = w.acts.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse("?");
+        WALKS.add(String.format(Locale.ROOT, "%s|%s|%d|%.2f|%s", ParaP3Flow.id(u), act, w.last - w.from + 1, w.max - w.min, w.acts));
+    }
+
+    @SubscribeEvent
+    public static void onLivingDrawn(net.minecraftforge.client.event.RenderLivingEvent.Post<?, ?> e) {
+        if (!ON || !(e.getEntity() instanceof com.yourname.radaraddon.para.ParatrooperEntity t)) return;
+        if (!(t.getVehicle() instanceof com.yourname.radaraddon.para.ParaCarrierEntity c)) return;
+        if (!(e.getRenderer().getModel() instanceof HumanoidModel<?> m)) return;
+        long gt = t.level().getGameTime();
+        double mv = CARRIER_MOVE.getOrDefault(c.getId(), 0.0);
+        float leg = m.rightLeg.xRot;
+        Walk w = WALK.get(t.getUUID());
+        if (w != null) {
+            w.min = Math.min(w.min, leg);
+            w.max = Math.max(w.max, leg);
+            w.acts.merge(ParaP3Flow.actName(P3Api.act(t)), 1, Integer::sum);
+        } else {
+            Long s = STILL_FROM.get(t.getUUID());
+            if (s != null && gt - s >= 10) {                       // standing for a while: legs at rest
+                standFrames++;
+                if (Math.abs(leg) > 0.15F) standOff++;
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRender(net.minecraftforge.client.event.RenderLevelStageEvent e) {
+        if (!ON || e.getStage() != net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || ParaP3Flow.yardO == null) return;
+        List<Object> hooks = new ArrayList<>();
+        List<Object> cabinLines = new ArrayList<>();                     // StaticLineCabinHooks.on(cable, now) of every cable block
+        long now = mc.level.getGameTime();
+        for (int cx = ParaP3Flow.CABLE_X0; cx <= ParaP3Flow.CABLE_X1; cx++) {
+            net.minecraft.core.BlockPos cp = ParaP3Flow.yardO.offset(cx, ParaP3Flow.CABLE_Y, ParaP3Flow.CABLE_Z);
+            if (mc.level.getBlockEntity(cp) instanceof com.yourname.radaraddon.parachute.StaticLineCableBlockEntity cb) hooks.addAll(cb.hooks());
+            if (CABIN_ON != null) try {
+                Object l = CABIN_ON.invoke(null, cp, now);
+                if (l instanceof java.util.Collection<?> c) cabinLines.addAll(c);
+            } catch (ReflectiveOperationException ex) { /* bench probe */ }
+        }
+        for (Entity en : mc.level.entitiesForRendering()) {
+            if (!(en instanceof com.yourname.radaraddon.para.ParatrooperEntity t)) continue;
+            boolean onLine = false;
+            for (Object o : hooks)
+                if (o instanceof com.yourname.radaraddon.parachute.StaticLineHook h && (h.entity == t.getId() || t.getUUID().equals(h.player))) onLine = true;
+            int act = P3Api.act(t);
+            boolean cabin = t.getVehicle() instanceof com.yourname.radaraddon.para.ParaCarrierEntity
+                    && (act == com.yourname.radaraddon.para.ParaJumpAct.HOOK_UP || act == com.yourname.radaraddon.para.ParaJumpAct.IN_DOOR);
+            if (cabin) {
+                cabinHookFrames++;
+                if (cabinLines.contains(t.getId())) cabinLineFrames++;
+                if (onLine) cabinHookInBe++;
+                if (onLine && t.isPassenger()) cabinHookSkipped++;
+            } else if (onLine) {
+                outLineFrames++;
+                outLineInBe++;
+                if (t.isPassenger()) outLineSkipped++;
+            }
+        }
+    }
+
+    static List<String> summary() {
+        List<String> out = new ArrayList<>();
+        Map<String, int[]> by = new TreeMap<>();                  // act -> {walks, swinging}
+        for (String s : WALKS) {
+            String[] f = s.split("\\|");
+            int[] k = by.computeIfAbsent(f[1], x -> new int[2]);
+            k[0]++;
+            if (Double.parseDouble(f[3]) >= 0.6) k[1]++;
+            out.add("P3-LEGS walk " + s.replace('|', ' '));
+        }
+        StringBuilder sb = new StringBuilder("P3-LEGS summary: walks (>= " + MIN_WALK + " t on a moving carrier) by jump act, swinging (leg range >= 0.6 rad) / all:");
+        for (Map.Entry<String, int[]> en : by.entrySet()) sb.append(' ').append(en.getKey()).append(' ').append(en.getValue()[1]).append('/').append(en.getValue()[0]);
+        sb.append(String.format(Locale.ROOT, "; standing >= 10 t on a carrier: %d frames, legs off rest (> 0.15 rad) %d", standFrames, standOff));
+        out.add(sb.toString());
+        out.add(String.format(Locale.ROOT, "P3-CABLE summary: in the cabin with HOOK_UP / IN_DOOR on a carrier %d frames, a hook for him on the cable %d, of those skipped as a rider %d; a cabin line drawn for him (StaticLineCabinHooks %s) %d; out of the door on the line %d frames, skipped as a rider %d",
+                cabinHookFrames, cabinHookInBe, cabinHookSkipped, CABIN_ON == null ? "absent" : "present", cabinLineFrames, outLineFrames, outLineSkipped));
+        return out;
+    }
+}

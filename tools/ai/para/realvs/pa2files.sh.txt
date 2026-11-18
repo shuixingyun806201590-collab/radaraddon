@@ -1,0 +1,22 @@
+#!/bin/bash
+# PA-2 bench: the real sources compiled into the crew test mod (pa2wt checkout) - crew, hullwalk, para, parachute + the
+# parachute client classes; the bench stubs (testmods/crew/java less its T5PackHumanoidLayer stand-in, pa2stubs) answer the rest.
+W=/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/realgame
+R=${PA2SRC:-/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/pa2wt/src/main/java/com/yourname/radaraddon}
+# ParachuteRegistry: bench copy with `new SimpleParticleType(true) {}` - the bench MC jar keeps that constructor protected
+# (the real build's AT opens it); the source itself is not changed
+mkdir -p $W/build/pa2patch && sed 's/new SimpleParticleType(true))/new SimpleParticleType(true) {})/g' $R/parachute/ParachuteRegistry.java > $W/build/pa2patch/ParachuteRegistry.java
+echo $W/build/pa2patch/ParachuteRegistry.java
+# NpcParachutes: bench copy with a seam for PA-2 code review 8.3 M3 (H1 step 4): a mob tagged pa2_refuse is refused at the door
+sed 's/^\(\s*public static boolean hookAtDoor(LivingEntity mob, StaticLineCableBlockEntity cable, Vec3 sillLocal) {\)$/\1\n\t\tif (mob.getTags().contains("pa2_refuse")) return false; \/\/ PA-2 bench seam (review 8.3 M3)/' $R/parachute/NpcParachutes.java > $W/build/pa2patch/NpcParachutes.java
+echo $W/build/pa2patch/NpcParachutes.java
+find $R/crew $R/hullwalk $R/para $R/parachute -name '*.java' -not -path '*/crew/backend/*' -not -name ParachuteRegistry.java -not -name NpcParachutes.java
+for f in world/LoadedBlocks mixin/vs/MixinVsServerDeleteShip campaign/soldier/SoldierKind campaign/soldier/SoldierPose campaign/soldier/SoldierLod \
+  fleet/client/SamNode fleet/client/SamTrack client/GuiShaderSafeMesh client/RadioRoseModel client/RadioWheelChrome radionet/RadioMarkSnap \
+  client/StaticLineClient client/ParachuteClientInput client/LandingRoll client/StaticLineCableRenderer client/T5PackLayer client/T5PackHumanoidLayer \
+  client/T5PackModel client/ParachutePose client/ParachuteRenderer client/ParachuteClientSetup client/ParachuteClientEvents client/LandingRollRender \
+  client/ParachuteKeys client/RoundCanopyDraw client/AirdropCrateRenderer client/RetroCanopyRenderer client/DragCanopyRenderer client/RetroPlumeParticle client/CrossCanopyDraw; do echo $R/$f.java; done
+find $W/pa2stubs $W/taovstub -name '*.java'
+# optional (newer checkouts only): P3 crew sight view's camera helper
+for f in client/CameraPositions client/ParachuteSkippedDraw client/StaticLineCabinHooks client/StaticLineCabinHook; do [ -f $R/$f.java ] && echo $R/$f.java; done
+true

@@ -74,6 +74,8 @@ public final class ParaJumps {
     /** M5: who is out of the door (jump tick) - memory only; the entity itself saves IDLE / FOLLOW. */
     private static final Map<UUID, Long> JUMPED = new LinkedHashMap<>();
     private static final Map<UUID, ResourceKey<Level>> JUMPED_DIM = new HashMap<>();
+    /** PA-3 K4: ticks running a jumper has been out of the door on no line, no pack armed, under no canopy. */
+    private static final Map<UUID, Integer> LOOSE = new HashMap<>();
     private static final Map<UUID, Long> PULL = new LinkedHashMap<>();
 
     static void log(String fmt, Object... a) {
@@ -123,6 +125,32 @@ public final class ParaJumps {
         return w != null && ParaRules.inWorld(w.x, w.z) ? w : null;
     }
 
+    /**
+     * PA-3 container 11-18 (ParaJumpRules.exitClear): the jumper's point out of the door, pushed along the door's way out by
+     * two ticks of the aircraft's travel (at most 4) - only through cells clear in the hull snapshot (head and feet) and a
+     * world box free of blocks; where not, as far as it is clear, down to the outside cell itself.
+     */
+    static Vec3 clearOut(ServerLevel level, ParaJumpPlan p, Object ship, ParatrooperEntity t, ShipRouteStep in, Vec3 out) {
+        int dx = Integer.signum(p.doorStation[0] - in.x), dz = Integer.signum(p.doorStation[2] - in.z);
+        // code review 8.4 M1: a side door's push stays inside the columns its clearance sweep looked at
+        AABB wb = VsPhysics.worldBounds(ship);
+        int[] aft = aftLocal(ship, wb == null ? out : wb.getCenter(), VsPhysics.linearVelocity(ship));
+        double k = ParaJumpRules.exitPush(VsPhysics.linearVelocity(ship).horizontalDistance() / 20.0, ParaJumpRules.sideDoor(dx, dz, aft[0], aft[1]));
+        if (k <= 0 || dx == 0 && dz == 0) return out;
+        int sx = p.doorStation[0], sy = p.doorStation[1], sz = p.doorStation[2];
+        for (int s = 1; s <= (int) Math.ceil(k); s++) {
+            if (p.snap.cells.blocks(sx + dx * s, sy, sz + dz * s) || p.snap.cells.blocks(sx + dx * s, sy + 1, sz + dz * s)) {
+                k = Math.min(k, s - 1);
+                break;
+            }
+        }
+        for (; k > 0; k -= 0.5) {
+            Vec3 w = ParaBoarding.world(ship, p.snap, sx + 0.5 + dx * k, sy, sz + 0.5 + dz * k);
+            if (w != null && ParaRules.inWorld(w.x, w.z) && level.noCollision(t, t.getType().getDimensions().makeBoundingBox(w))) return w;
+        }
+        return out;
+    }
+
     static double sillAboveGround(ServerLevel level, @Nullable Vec3 out) {
         if (out == null) return Double.NaN;
         double g = groundY(level, out.x, out.z);
@@ -143,6 +171,7 @@ public final class ParaJumps {
     public static void tickEnd(MinecraftServer server) {
         boolean tenth = server.getTickCount() % DISCOVER_EVERY == 0;
         tickPulls(server);
+        tickLoose(server);                                                   // code review 8.4 H1: every tick, not every tenth
         if (tenth) {
             discover(server);
             tickJumped(server);
@@ -350,6 +379,7 @@ public final class ParaJumps {
                     toBack(level, p, ship, "timeout", now);           // nobody out of the door for a minute (stuck queue)
                     return;
                 }
+                doorAhead(level, p, now);                                       // PA-3 H1: IN_DOOR from JUMP_GAP - 6
                 if (now - p.lastJumpAt >= ParaJumpRules.JUMP_GAP) jumpNext(level, p, ship, now);
             }
             case ParaJumpPlan.HOLD -> {
@@ -487,19 +517,36 @@ public final class ParaJumps {
                 return;
             }
             p.up.add(u);
+            t.setJumpAct(ParaJumpAct.STAND_UP);                                   // PA-3
             log("%s up for the door (%d/%d): %s", u, p.up.size(), p.n, o);
             return;
         }
     }
 
-    /** GREEN: the first of the stick still to go, if he stands in the door on his carrier, goes. */
+    /** GREEN: the first of the stick still to go, if he stands in the door on his carrier (PA-3 H1: IN_DOOR 6 t), goes. */
     static void jumpNext(ServerLevel level, ParaJumpPlan p, Object ship, long now) {
         for (UUID u : p.stick.keySet()) {
             if (!p.open(u)) continue;
             ParaOrder o = ParaBoarding.get(u);
             if (o == null || !o.jump || o.phase != ParaOrder.CARRIER || o.route == null || o.i < o.route.size() - 1 || o.along != 0) return;
             if (!(level.getEntity(u) instanceof ParatrooperEntity t) || !(t.getVehicle() instanceof ParaCarrierEntity c)) return;
+            if (t.jumpAct() != ParaJumpAct.IN_DOOR || !ParaRallyRules.doorGo(now, t.jumpActSince())) return;
             jump(level, p, ship, t, o, c, now);
+            return;
+        }
+    }
+
+    /**
+     * PA-3 (card 3.8 H1): every GREEN tick, the head of the stick standing in the door takes IN_DOOR from JUMP_GAP - DOOR_MIN
+     * after the last jump (at once for the first), outside the jump gap's gate - so only the first waits the extra 6 ticks.
+     */
+    static void doorAhead(ServerLevel level, ParaJumpPlan p, long now) {
+        for (UUID u : p.stick.keySet()) {
+            if (!p.open(u)) continue;
+            ParaOrder o = ParaBoarding.get(u);
+            if (o == null || !o.jump || o.phase != ParaOrder.CARRIER || o.route == null || o.i < o.route.size() - 1 || o.along != 0) return;
+            if (!(level.getEntity(u) instanceof ParatrooperEntity t) || !(t.getVehicle() instanceof ParaCarrierEntity)) return;
+            if (t.jumpAct() != ParaJumpAct.IN_DOOR && ParaRallyRules.doorStand(now, p.lastJumpAt, ParaJumpRules.JUMP_GAP)) t.setJumpAct(ParaJumpAct.IN_DOOR);
             return;
         }
     }
@@ -537,14 +584,17 @@ public final class ParaJumps {
             t.setYBodyRot(yaw);
             t.setYHeadRot(yaw);
         }
+        out = clearOut(level, p, ship, t, in, out);
         t.teleportTo(out.x, out.y, out.z);
         c.discard();
         ParaBoarding.out(level, o);
-        t.setParaState(ParatrooperEntity.FOLLOW);
+        t.setParaState(ParatrooperEntity.IDLE);          // PA-3: saved as standing by - a reload mid-air / mid-gather never teleports
+        t.setJumpAct(ParaJumpAct.NONE);
         p.jumped.add(t.getUUID());
         p.waitTicks = 0;
         JUMPED.put(t.getUUID(), now);
         JUMPED_DIM.put(t.getUUID(), level.dimension());
+        ParaRally.jumped(level, p, t, ship, now);
         boolean ticking = level.isPositionEntityTicking(BlockPos.containing(out));
         log("%s out of the door (%d/%d): hooked at sill %s, put at (%.2f, %.2f, %.2f), sill %.1f over ground, plane %.1f m/s%s", t.getStringUUID(),
                 p.jumped.size(), p.n, String.format(Locale.ROOT, "(%.2f, %.2f, %.2f)", sill.x, sill.y, sill.z), out.x, out.y, out.z,
@@ -555,6 +605,7 @@ public final class ParaJumps {
     /** A refusal at the door (H1 step 1 / 4): he is on his carrier in the door; the third one sends him back to a seat. */
     static void refused(ServerLevel level, ParaJumpPlan p, Object ship, ParatrooperEntity t, ParaOrder o, ParaCarrierEntity c, String key) {
         o.hookFails++;
+        t.setJumpAct(ParaJumpAct.NONE);
         for (UUID owner : p.owners) ParaBoarding.tell(level, owner, key, t.getDisplayName(), o.hookFails, ParaJumpRules.HOOK_RETRY);
         log("%s refused at the door (%s) %d/%d, riding %s", t.getStringUUID(), key, o.hookFails, ParaJumpRules.HOOK_RETRY,
                 t.getVehicle() == c ? "his carrier" : String.valueOf(t.getVehicle()));
@@ -567,6 +618,7 @@ public final class ParaJumps {
      */
     static void seatNow(ServerLevel level, ParaJumpPlan p, Object ship, ParatrooperEntity t, ParaOrder o, ParaCarrierEntity c) {
         long now = level.getGameTime();
+        t.setJumpAct(ParaJumpAct.NONE);
         p.back.add(t.getUUID());
         t.stopRiding();
         boolean sat = CrewSeats.sit(level, o.seat, t);
@@ -594,6 +646,7 @@ public final class ParaJumps {
      * rider and he just left it): said in the log, and in flight his pack is opened rather than letting him fall.
      */
     static void remount(ServerLevel level, ParatrooperEntity t, ParaCarrierEntity c, Object ship, String why) {
+        t.setJumpAct(ParaJumpAct.NONE);
         if (t.startRiding(c, true)) return;
         log("%s could not get back on carrier %s (%s) - at (%.1f, %.1f, %.1f)%s", t.getStringUUID(), c.getStringUUID(), why, t.getX(), t.getY(), t.getZ(),
                 inFlight(level, ship) ? ", in flight: pack opened" : "");
@@ -609,6 +662,7 @@ public final class ParaJumps {
             ParaOrder o = ParaBoarding.get(u);
             if (o == null || !o.jump) continue;
             Entity e = level.getEntity(u);
+            if (e instanceof ParatrooperEntity t0) t0.setJumpAct(ParaJumpAct.NONE);
             if (e instanceof ParatrooperEntity t && turnBack(level, t, o, ship)) {
                 k++;
             } else {
@@ -676,23 +730,29 @@ public final class ParaJumps {
      * (on foot in the cabin, set down outside) is a breach.
      */
     static void conserve(ServerLevel level, ParaJumpPlan p) {
-        int j = 0, s = 0, c = 0, d = 0, x = 0;
+        // PA-3 (card 3.8 M1): exclusive groups by priority; on foot with the plane down (got off at a station) is the ground
+        // group, not a breach (the PA-2 log's false alarm); on foot in the cabin in flight still is one
+        Object ship = VsPhysics.loadedShipById(level, p.shipId);
+        boolean flying = ship != null && inFlight(level, ship);
+        int[] g = new int[ParaRallyRules.GROUPS];
+        int x = 0, unloaded = 0;
         for (UUID u : p.stick.keySet()) {
-            if (p.jumped.contains(u)) {
-                j++;
-                continue;
-            }
             Entity e = level.getEntity(u);
-            if (!(e instanceof ParatrooperEntity t) || !t.isAlive()) d++;
-            else if (t.getVehicle() instanceof CrewSeatEntity) s++;
-            else if (t.getVehicle() instanceof ParaCarrierEntity) c++;
-            else x++;
+            if (e == null) unloaded++;                                       // code review 8.4 L2: in the dead group, logged apart
+            boolean dead = !(e instanceof ParatrooperEntity t0) || !t0.isAlive();
+            ParatrooperEntity t = dead ? null : (ParatrooperEntity) e;
+            boolean onGround = t != null && t.getVehicle() == null && t.onGround() && ParaRules.inWorld(t.getX(), t.getZ());
+            int k = ParaRallyRules.group(dead, t != null && t.getVehicle() instanceof ParaCarrierEntity, t != null && t.getVehicle() instanceof CrewSeatEntity,
+                    ParaRally.phaseOf(u) >= 0, p.jumped.contains(u) || JUMPED.containsKey(u), onGround);
+            g[k]++;
+            if (t != null && t.getVehicle() == null && !p.jumped.contains(u) && ParaRally.phaseOf(u) < 0 && (flying || !onGround)) x++;
         }
-        String now = j + "/" + s + "/" + c + "/" + d + "/" + x;
+        String now = java.util.Arrays.toString(g) + "/" + x + "/" + unloaded;
         if (now.equals(p.counted) && x == 0) return;
         p.counted = now;
-        log("ship %d conserve %s: jumped %d + seated %d + carrier %d + dead %d = %d of %d%s", p.shipId, ParaJumpPlan.NAMES[p.state], j, s, c, d,
-                j + s + c + d, p.n, x == 0 ? "" : " - BREACH: " + x + " neither (on foot / outside)");
+        log("ship %d conserve %s: dead %d (of them not loaded %d) + carrier %d + seated %d + gathering %d + jumped %d + air %d + ground %d = %d of %d%s", p.shipId,
+                ParaJumpPlan.NAMES[p.state], g[0], unloaded, g[1], g[2], g[3], g[4], g[5], g[6], g[0] + g[1] + g[2] + g[3] + g[4] + g[5] + g[6], p.n,
+                x == 0 ? "" : " - BREACH: " + x + " on foot in flight / off the ground outside");
     }
 
     // ------------------------------------------------------------------ jumpers in the air
@@ -707,12 +767,39 @@ public final class ParaJumps {
         UUID u = e.jumperId != null ? e.jumperId : e.jumper == null ? null : e.jumper.getUUID();
         if (u == null || JUMPED.remove(u) == null) return;
         JUMPED_DIM.remove(u);
-        if (e.jumper instanceof ParatrooperEntity t) t.setParaState(ParatrooperEntity.FOLLOW);
+        // PA-3: no FOLLOW here - the gather (ParaRally.landed, called next by ParaEvents) decides follow / stand by
         log("%s %s at (%.1f, %.1f, %.1f), hurt %.1f%s", u, e.outcome == ParachuteEntity.LANDED ? "landed" : "cut away", e.at.x, e.at.y, e.at.z,
                 e.damage, e.jumper == null ? "" : String.format(Locale.ROOT, ", %.0f hp", e.jumper.getHealth()));
     }
 
-    /** Jumpers gone (dead, unloaded, left) or quiet for a minute with no canopy and no line: let go. */
+    /**
+     * PA-3 K4, every tick (code review 8.4 H1: inside the tenth-tick pass LOOSE_TICKS = 3 meant 21-30 ticks, ~27 blocks of fall
+     * in pa3-k4): a jumper out of the door, off the line, with no pack armed and no canopy (the cable went with the plane) -
+     * pulled once he has been so for LOOSE_TICKS ticks in a row. Only the few JUMPED troopers are looked at.
+     */
+    static void tickLoose(MinecraftServer server) {
+        if (JUMPED.isEmpty()) return;
+        for (UUID u : JUMPED.keySet()) {
+            ResourceKey<Level> dim = JUMPED_DIM.get(u);
+            ServerLevel level = dim == null ? null : server.getLevel(dim);
+            Entity e = level == null ? null : level.getEntity(u);
+            if (!(e instanceof ParatrooperEntity lt) || !lt.isAlive()) {
+                LOOSE.remove(u);
+                continue;
+            }
+            boolean under = lt.getVehicle() instanceof ParachuteEntity, hooked = NpcParachutes.hooked(lt), armed = NpcParachutes.armed(lt);
+            boolean loose = !under && !lt.onGround() && !lt.isInWater() && !hooked && !armed && !lt.isPassenger();
+            int n = loose ? LOOSE.merge(u, 1, Integer::sum) : 0;
+            if (!loose) LOOSE.remove(u);
+            if (ParaJumpRules.pullLoose(under, lt.onGround(), lt.isInWater(), hooked, armed, n)) {
+                LOOSE.remove(u);
+                log("%s out of the door on no line and no pack armed for %d t (%.1f over the ground) - pulled", u, n, sillAboveGround(level, lt.position()));
+                pullNow(lt);
+            }
+        }
+    }
+
+    /** Jumpers gone (dead, unloaded, left) or quiet for a minute with no canopy and no line: let go (every tenth tick). */
     static void tickJumped(MinecraftServer server) {
         for (Iterator<Map.Entry<UUID, Long>> it = JUMPED.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, Long> en = it.next();
@@ -727,6 +814,7 @@ public final class ParaJumps {
             if (why == null) continue;
             it.remove();
             JUMPED_DIM.remove(u);
+            LOOSE.remove(u);
             log("%s let go (%s)", u, why);
         }
     }
@@ -736,6 +824,7 @@ public final class ParaJumps {
         if (!ParachutePacks.worn(t) || !(t.level() instanceof ServerLevel level)) return;
         if (NpcParachutes.pull(t) != null) {
             log("%s canopy pulled (the plane is gone under him)", t.getStringUUID());
+            ParaRally.pulled(level, t);                                          // PA-3 M1 / R4: he gathers too
             return;
         }
         PULL.put(t.getUUID(), level.getGameTime() + PULL_TRIES);
@@ -760,6 +849,7 @@ public final class ParaJumps {
             }
             if (NpcParachutes.pull(t) != null) {
                 log("%s canopy pulled (retry)", t.getStringUUID());
+                if (t.level() instanceof ServerLevel tl) ParaRally.pulled(tl, t);
                 it.remove();
             } else if (now > en.getValue()) {
                 log("%s canopy could not be pulled", t.getStringUUID());
@@ -811,5 +901,6 @@ public final class ParaJumps {
         JUMPED.clear();
         JUMPED_DIM.clear();
         PULL.clear();
+        LOOSE.clear();
     }
 }

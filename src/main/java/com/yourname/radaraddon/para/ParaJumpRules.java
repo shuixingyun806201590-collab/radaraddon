@@ -41,6 +41,49 @@ public final class ParaJumpRules {
     /** Flying: faster than this (m/s) or the sill higher than {@link #GROUNDED_SILL} above the ground. */
     public static final double FLIGHT_MS = 1.0, GROUNDED_SILL = 3.0;
 
+    /**
+     * PA-3 container 11-18: a jumper is put this many ticks of the aircraft's own travel out of the door (along the door's
+     * way out), at most {@link #EXIT_CLEAR_MAX} blocks. One cell out (0.2 clear of the hull) with the aircraft's speed was
+     * not enough: the ship's travel between two server ticks jitters (1.0-2.0 blocks at 30 m/s, 0 on a catch-up tick) while
+     * he moves his steady speed, and a slow tick or two put him back through a tail door onto the floor.
+     */
+    public static final double EXIT_CLEAR_TICKS = 2.0, EXIT_CLEAR_MAX = 4.0;
+
+    /**
+     * PA-3 container 11-18 (K4): a jumper out of the door whose static line went with the plane (cable gone before the pack
+     * armed: PC-7 lets him off the line, nothing opens it) fell 70 blocks. Out of the door, in the air, on no line, not
+     * armed, under no canopy for this many ticks running: his pack is pulled now.
+     */
+    public static final int LOOSE_TICKS = 3;
+
+    public static boolean pullLoose(boolean underCanopy, boolean onGround, boolean inWater, boolean hooked, boolean armed, int looseTicks) {
+        return !underCanopy && !onGround && !inWater && !hooked && !armed && looseTicks >= LOOSE_TICKS;
+    }
+
+    /** Blocks beyond the outside cell to put a jumper, the aircraft at {@code speedPerTick} blocks a tick. */
+    public static double exitClear(double speedPerTick) {
+        if (!(speedPerTick > 0) || !Double.isFinite(speedPerTick)) return 0;
+        return Math.min(EXIT_CLEAR_MAX, EXIT_CLEAR_TICKS * speedPerTick);
+    }
+
+    /**
+     * PA-3 code review 8.4 M1: through a side door the push stays inside what {@code ParaDoors.clearBehind} swept for that door
+     * (the outside cell and one more column out): pushed further (3-4 at 30-40 m/s) he could drift aft into a wing or tailplane
+     * the sweep never looked at.
+     */
+    public static final double SIDE_EXIT_MAX = 1.0;
+
+    /** A door opening across the flight (its way out square to the aft direction); no flight (aft 0, 0): not a side door. */
+    public static boolean sideDoor(int doorDx, int doorDz, int aftX, int aftZ) {
+        return (doorDx != 0 || doorDz != 0) && (aftX != 0 || aftZ != 0) && doorDx * aftX + doorDz * aftZ == 0;
+    }
+
+    /** {@link #exitClear}, capped at {@link #SIDE_EXIT_MAX} through a side door. */
+    public static double exitPush(double speedPerTick, boolean sideDoor) {
+        double k = exitClear(speedPerTick);
+        return sideDoor ? Math.min(k, SIDE_EXIT_MAX) : k;
+    }
+
     /** Seconds from the red light until the last of {@code n} jumpers is queued ({@code lastRouteSec}: his walk). */
     public static double redLead(int n, double lastRouteSec) {
         int k = Math.max(1, n);

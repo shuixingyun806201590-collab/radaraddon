@@ -1,0 +1,257 @@
+# excerpt: [PA3] driver lines (state lines every 40 t, 1 in 8 kept; EXIT+k traces of #1/#2 and any on a deck or dragged), [jump] production lines, exceptions; cut at 260
+java.lang.IllegalStateException: Failed to open OpenAL device
+	at com.mojang.blaze3d.audio.Library.m_193472_(Library.java:283) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at com.mojang.blaze3d.audio.Library.m_231084_(Library.java:153) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.sounds.SoundEngine.m_120323_(SoundEngine.java:104) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.sounds.SoundEngine.m_120239_(SoundEngine.java:96) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.sounds.SoundManager.m_5787_(SoundManager.java:125) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.sounds.SoundManager.m_5787_(SoundManager.java:40) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.server.packs.resources.SimplePreparableReloadListener.m_10789_(SimplePreparableReloadListener.java:13) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:718) ~[?:?]
+	at java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:482) ~[?:?]
+	at net.minecraft.server.packs.resources.SimpleReloadInstance.m_143940_(SimpleReloadInstance.java:69) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.util.thread.BlockableEventLoop.m_6367_(BlockableEventLoop.java:156) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.util.thread.ReentrantBlockableEventLoop.m_6367_(ReentrantBlockableEventLoop.java:23) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.util.thread.BlockableEventLoop.m_7245_(BlockableEventLoop.java:130) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.util.thread.BlockableEventLoop.m_18699_(BlockableEventLoop.java:115) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.Minecraft.m_91383_(Minecraft.java:1106) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.Minecraft.m_91374_(Minecraft.java:718) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at net.minecraft.client.main.Main.main(Main.java:218) ~[client-1.20.1-20230612.114412-srg.jar%23154!/:?]
+	at jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[?:?]
+	at java.lang.reflect.Method.invoke(Method.java:580) ~[?:?]
+	at net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget(CommonLaunchHandler.java:111) ~[fmlloader-1.20.1-47.2.0.jar:?]
+	at net.minecraftforge.fml.loading.targets.CommonLaunchHandler.clientService(CommonLaunchHandler.java:99) ~[fmlloader-1.20.1-47.2.0.jar:?]
+	at net.minecraftforge.fml.loading.targets.CommonClientLaunchHandler.lambda$makeService$0(CommonClientLaunchHandler.java:25) ~[fmlloader-1.20.1-47.2.0.jar:?]
+	at cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch(LaunchServiceHandlerDecorator.java:30) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:53) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:71) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.Launcher.run(Launcher.java:108) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.Launcher.main(Launcher.java:78) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.BootstrapLaunchConsumer.accept(BootstrapLaunchConsumer.java:26) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.modlauncher.BootstrapLaunchConsumer.accept(BootstrapLaunchConsumer.java:23) ~[modlauncher-10.0.9.jar:?]
+	at cpw.mods.bootstraplauncher.BootstrapLauncher.main(BootstrapLauncher.java:141) ~[bootstraplauncher-1.1.2.jar:?]
+12:09:27.687 [PA3] mode k4 speed 30 (rally code PA-3): built the transport at 12, -60, 0 (ground feet -60), ship 3
+12:09:28.906 [PA3] /radar_para zone set 48 at (-779.0, 3.5) -> 1; 800 ahead of the plane
+12:09:28.939 [PA3] CAP 1795003768938 PA-3：玻璃运输机（VS 船）停在地面；尾门、舱顶一段静力绳钢索、墙上跳伞灯、6 个运兵座
+12:09:29.060 [PA3] /radar_para spawn 6 -> 6
+12:09:29.138 [PA3] stick: 6  b785 0af5 c2d2 600e 2dd6 4957
+12:09:29.138 [PA3] CAP 1795003769138 尾门外 12 格 /radar_para spawn 6（背 T-5 伞包）
+12:09:29.734 [PA3] /radar_para board -> 6
+12:09:29.734 [PA3] CAP 1795003769734 /radar_para board：6 人走到尾门、上机入座
+12:09:38.698 [PA3] CHECK PASS acc3 all 6 boarded and seated in 9.7 s (<= 60)
+12:09:38.698 [PA3] CAP 1795003778698 6 人全部登机入座（9.7 秒）
+12:09:39.692 [PA3] CAP 1795003779692 玩家进舱（站在钢索旁，面向尾门）
+12:09:40.700 [PA3] takeoff run at t=293: speed ramped 4 m/s^2 to 30, past 15 m/s the climb at 3 m/s to ground + 70
+12:09:40.701 [PA3] CAP 1795003780701 起飞：加速到 30 m/s，过 15 m/s 后爬升到离地 70 格；空投区在前方 800 格
+12:09:44.046 [PA3] t=360 plan - eta 65.2 speed 11.3 sill 0.6 over ground; player (9.5, -58.4, 5.5) | b785 SEAT - NONE st3 | 0af5 SEAT - NONE st3 | c2d2 SEAT - NONE st3 | 600e SEAT - NONE st3 | 2dd6 SEAT - NONE st3 | 4957 SEAT - NONE st3
+12:09:46.368 [PARA] [jump] ship 3 plan: door entry(17,1,3 out 1,0) cable -28669940, -56, 12290051 (2.7) stick 6 (unreachable 0) last walk 4.7 s, zone (-779, 3) r 48 eta 34.2 s aft 1,0
+12:09:46.368 [PA3] plan state IDLE at t=406
+12:09:51.351 [PA3] plan state none at t=506
+12:09:51.852 [PARA] [jump] ship 3 plan: door entry(17,1,3 out 1,0) cable -28669940, -56, 12290051 (2.7) stick 6 (unreachable 0) last walk 4.7 s, zone (-779, 3) r 48 eta 18.4 s aft 1,0
+12:09:51.852 [PA3] plan state IDLE at t=516
+12:09:56.842 [PA3] plan state none at t=616
+12:09:57.354 [PARA] [jump] ship 3 plan: door entry(17,1,3 out 1,0) cable -28669940, -56, 12290051 (2.7) stick 6 (unreachable 0) last walk 4.7 s, zone (-779, 3) r 48 eta 13.1 s aft 1,0
+12:09:57.355 [PA3] plan state IDLE at t=626
+12:09:58.902 [PARA] [jump] ship 3 tells para.radaraddon.jump.red [6, 12]
+12:09:58.902 [PARA] [jump] ship 3 tells para.radaraddon.jump.only_k [4, 6]
+12:09:58.902 [PARA] [jump] ship 3 RED: eta 11.6 s lead 11.7 s sill 43.2 over ground, 4 of 6 inside the zone, speed 30.0 m/s
+12:09:58.902 [PA3] plan state RED at t=657
+12:09:58.902 [PA3] CAP 1795003798902 红灯：离空投区约 12 秒，伞兵起身、挂钩、在尾门排队
+12:09:59.018 [PARA] [jump] b7858c8d-8cb2-409f-94cb-2df2c969eb74 up for the door (1/6): out phase 2 step 0/9 -> (10,1,2) along 0.00 q0
+12:09:59.019 [PA3] ACT t=658 b785 NONE -> STAND_UP
+12:09:59.393 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 1 + seated 5 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+12:09:59.456 [PARA] [jump] 4957d3bc-6bb7-4bb7-81f0-86648fb1052a up for the door (2/6): out phase 2 step 0/10 -> (9,1,2) along 0.00 q0
+12:09:59.456 [PA3] ACT t=668 4957 NONE -> STAND_UP
+12:09:59.854 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 2 + seated 4 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+12:09:59.943 [PARA] [jump] 0af5ade9-bced-43f5-8da1-b329e334bfaa up for the door (3/6): out phase 2 step 0/11 -> (8,1,2) along 0.00 q0
+12:09:59.943 [PA3] ACT t=678 0af5 NONE -> STAND_UP
+12:10:00.046 [PA3] t=680 plan RED eta 10.6 speed 30.0 sill 45.6 over ground; player (-408.6, -13.5, 5.5) | b785 CARRIER - STAND_UP st2 | 0af5 CARRIER - STAND_UP st2 | c2d2 SEAT - NONE st3 | 600e SEAT - NONE st3 | 2dd6 SEAT - NONE st3 | 4957 CARRIER - STAND_...
+12:10:00.209 [PA3] ACT t=683 4957 STAND_UP -> HOOK_UP
+12:10:00.396 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 3 + seated 3 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+12:10:00.451 [PARA] [jump] 2dd6c1ec-9037-432d-bf71-dac07c07e0b0 up for the door (4/6): out phase 2 step 0/12 -> (7,1,2) along 0.00 q0
+12:10:00.452 [PA3] ACT t=688 2dd6 NONE -> STAND_UP
+12:10:00.854 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 4 + seated 2 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+12:10:00.944 [PARA] [jump] c2d2d722-2364-4756-b0d8-04005a66d6bc up for the door (5/6): out phase 2 step 0/13 -> (6,1,2) along 0.00 q0
+12:10:00.944 [PA3] ACT t=698 c2d2 NONE -> STAND_UP
+12:10:01.349 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 5 + seated 1 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+12:10:01.397 [PA3] ACT t=707 0af5 STAND_UP -> HOOK_UP
+12:10:01.455 [PARA] [jump] 600e1336-01ca-4402-b823-7242b98b80e0 up for the door (6/6): out phase 2 step 0/14 -> (5,1,2) along 0.00 q0
+12:10:01.455 [PA3] ACT t=708 600e NONE -> STAND_UP
+12:10:01.847 [PARA] [jump] ship 3 conserve RED: dead 0 (of them not loaded 0) + carrier 6 + seated 0 + gathering 0 + jumped 0 + air 0 + ground 0 = 6 of 6
+12:10:01.950 [PA3] ACT t=718 600e STAND_UP -> HOOK_UP
+12:10:02.155 [PA3] ACT t=722 b785 STAND_UP -> HOOK_UP
+12:10:02.793 [PA3] ACT t=735 2dd6 STAND_UP -> HOOK_UP
+12:10:03.160 [PA3] ACT t=742 c2d2 STAND_UP -> HOOK_UP
+12:10:10.956 [PARA] [jump] ship 3 tells para.radaraddon.jump.green []
+12:10:10.962 [PARA] [jump] ship 3 GREEN: GREEN ship 3 stick 6 up 6 jumped 0 back 0 lost 0 wait 0
+12:10:10.962 [PA3] plan state GREEN at t=898
+12:10:10.962 [PA3] CAP 1795003810962 进区、离地 ≥ 40 格 → 绿灯：门口那人站门 ≥ 6 刻后出门，之后每秒一人
+12:10:10.963 [PA3] b785 in place at t=721 (3.2 s after red), 8.6 s before the zone
+12:10:10.963 [PA3] 0af5 in place at t=731 (3.7 s after red), 8.1 s before the zone
+12:10:10.963 [PA3] c2d2 in place at t=741 (4.2 s after red), 7.6 s before the zone
+12:10:10.963 [PA3] 600e in place at t=748 (4.6 s after red), 7.3 s before the zone
+12:10:10.963 [PA3] 2dd6 in place at t=734 (3.9 s after red), 8.0 s before the zone
+12:10:10.963 [PA3] 4957 in place at t=728 (3.6 s after red), 8.3 s before the zone
+12:10:10.963 [PA3] CHECK PASS acc3 red: up and queued before the zone (6 of 6 in place with eta > 0)
+12:10:10.998 [PA3] ACT t=899 b785 HOOK_UP -> IN_DOOR
+12:10:11.299 [PARA] [jump] b7858c8d-8cb2-409f-94cb-2df2c969eb74 out of the door (1/6): hooked at sill (-28669938.50, -59.00, 12290051.50), put at (-728.49, 13.08, 3.50), sill 73.1 over ground, plane 30.0 m/s
+12:10:11.299 [PA3] PHASE t=905 b785 - -> AIR
+12:10:11.300 [PA3] b785#1 out at t=905 (1/6), eta 0.0, world (-728.5, 13.1, 3.5), 73.1 over the ground
+12:10:11.302 [PA3] EXIT+0 b785#1 world (-728.49, 13.08, 3.50) cabin (21.50, 1.00, 3.50) v (0.00, 0.00, 0.00) ground false vehicle - drag 3/18/mounted hooked true armed false
+12:10:11.302 [PA3] ACT t=905 b785#1 IN_DOOR -> NONE
+12:10:11.356 [PARA] [jump] ship 3 conserve GREEN: dead 0 (of them not loaded 0) + carrier 5 + seated 0 + gathering 1 + jumped 0 + air 0 + ground 0 = 6 of 6
+12:10:11.356 [PA3] EXIT+1 b785#1 world (-728.49, 13.08, 3.50) cabin (23.00, 1.03, 3.50) v (-1.50, -0.10, -0.00) ground false vehicle - drag null/0 hooked true armed false
+12:10:11.405 [PA3] EXIT+2 b785#1 world (-729.99, 12.97, 3.50) cabin (23.50, 0.96, 3.50) v (-1.37, -0.18, 0.00) ground false vehicle - drag null/1 hooked true armed false
+12:10:11.450 [PA3] EXIT+3 b785#1 world (-731.36, 12.79, 3.50) cabin (23.13, 0.79, 3.50) v (-1.24, -0.26, 0.00) ground false vehicle - drag null/2 hooked true armed false
+12:10:11.498 [PA3] EXIT+4 b785#1 world (-732.60, 12.54, 3.50) cabin (23.39, 0.56, 3.50) v (-1.13, -0.33, 0.00) ground false vehicle - drag null/3 hooked true armed false
+12:10:11.550 [PA3] EXIT+5 b785#1 world (-733.73, 12.21, 3.50) cabin (23.76, 0.26, 3.50) v (-1.03, -0.40, 0.00) ground false vehicle - drag null/4 hooked true armed false
+12:10:11.597 [PA3] EXIT+6 b785#1 world (-734.76, 11.81, 3.50) cabin (24.23, -0.11, 3.50) v (-0.94, -0.47, 0.00) ground false vehicle - drag null/5 hooked false armed true
+12:10:11.652 [PA3] EXIT+7 b785#1 world (-735.69, 11.33, 3.50) cabin (24.80, -0.56, 3.50) v (-0.85, -0.54, 0.00) ground false vehicle - drag null/6 hooked false armed true
+12:10:11.696 [PA3] EXIT+8 b785#1 world (-736.54, 10.79, 3.50) cabin (25.45, -1.07, 3.50) v (-0.78, -0.61, 0.00) ground false vehicle - drag null/7 hooked false armed true
+12:10:11.750 [PA3] EXIT+9 b785#1 world (-737.32, 10.19, 3.50) cabin (25.67, -1.66, 3.50) v (-0.71, -0.67, 0.00) ground false vehicle - drag null/8 hooked false armed true
+12:10:11.795 [PA3] EXIT+10 b785#1 world (-738.03, 9.51, 3.50) cabin (26.47, -2.31, 3.50) v (-0.64, -0.74, 0.00) ground false vehicle - drag null/9 hooked false armed true
+12:10:11.998 [PA3] ACT t=919 4957 HOOK_UP -> IN_DOOR
+12:10:12.293 [PARA] [jump] 4957d3bc-6bb7-4bb7-81f0-86648fb1052a out of the door (2/6): hooked at sill (-28669938.50, -59.00, 12290051.50), put at (-757.99, 12.56, 3.50), sill 72.6 over ground, plane 30.0 m/s
+12:10:12.293 [PA3] PHASE t=925 4957 - -> AIR
+12:10:12.293 [PA3] 4957#2 out at t=925 (2/6), eta 0.0, world (-758.0, 12.6, 3.5), 72.6 over the ground
+12:10:12.293 [PA3] EXIT+0 4957#2 world (-757.99, 12.56, 3.50) cabin (21.50, 1.00, 3.50) v (0.00, 0.00, 0.00) ground false vehicle - drag 3/38/mounted hooked true armed false
+12:10:12.293 [PA3] ACT t=925 4957#2 IN_DOOR -> NONE
+12:10:12.352 [PARA] [jump] ship 3 conserve GREEN: dead 0 (of them not loaded 0) + carrier 4 + seated 0 + gathering 2 + jumped 0 + air 0 + ground 0 = 6 of 6
+12:10:12.352 [PA3] EXIT+1 4957#2 world (-757.99, 12.56, 3.50) cabin (23.00, 1.02, 3.50) v (-1.50, -0.10, -0.00) ground false vehicle - drag null/0 hooked true armed false
+12:10:12.408 [PA3] EXIT+2 4957#2 world (-759.49, 12.46, 3.50) cabin (23.00, 0.95, 3.50) v (-1.37, -0.18, 0.00) ground false vehicle - drag null/1 hooked true armed false
+12:10:12.412 [PA3] plane deleted (K4: in flight, 2 out, 4 aboard)
+12:10:12.412 [PA3] CAP 1795003812412 K4：2 人出门后，飞行中删掉飞机 → 机上的人直接开伞，也去集合
+12:10:12.412 [PA3] K4 t=927 sill 72.6 over the ground
+12:10:12.467 [PARA] [jump] 0af5ade9-bced-43f5-8da1-b329e334bfaa canopy pulled (the plane is gone under him)
+12:10:12.467 [PARA] [jump] 0af5ade9-bced-43f5-8da1-b329e334bfaa joins gather 2 of his own (pack pulled, no plane)
+12:10:12.468 [PARA] [jump] 2dd6c1ec-9037-432d-bf71-dac07c07e0b0 canopy pulled (the plane is gone under him)
+12:10:12.468 [PARA] [jump] 2dd6c1ec-9037-432d-bf71-dac07c07e0b0 joins gather 3 of his own (pack pulled, no plane)
+12:10:12.469 [PARA] [jump] c2d2d722-2364-4756-b0d8-04005a66d6bc canopy pulled (the plane is gone under him)
+12:10:12.469 [PARA] [jump] c2d2d722-2364-4756-b0d8-04005a66d6bc joins gather 4 of his own (pack pulled, no plane)
+12:10:12.469 [PARA] [jump] 600e1336-01ca-4402-b823-7242b98b80e0 canopy pulled (the plane is gone under him)
+12:10:12.469 [PARA] [jump] 600e1336-01ca-4402-b823-7242b98b80e0 joins gather 5 of his own (pack pulled, no plane)
+12:10:12.470 [PARA] [jump] ship 3 tells para.radaraddon.jump.done [2, 6]
+12:10:12.470 [PARA] [jump] ship 3 conserve GREEN: dead 0 (of them not loaded 0) + carrier 0 + seated 0 + gathering 6 + jumped 0 + air 0 + ground 0 = 6 of 6
+12:10:12.470 [PARA] [jump] ship 3 DONE (the plane is gone): GREEN ship 3 stick 6 up 6 jumped 2 back 0 lost 0 wait 2
+12:10:12.470 [PA3] TASK4 b785#1 armed by PC-7 at t=928 (K4 t=927), 55.3 over the ground
+12:10:12.470 [PA3] PHASE t=928 0af5 - -> AIR
+12:10:12.470 [PA3] PHASE t=928 c2d2 - -> AIR
+12:10:12.470 [PA3] PHASE t=928 600e - -> AIR
+12:10:12.470 [PA3] PHASE t=928 2dd6 - -> AIR
+12:10:12.470 [PA3] TASK4 4957#2 armed by PC-7 at t=928 (K4 t=927), 72.3 over the ground
+12:10:12.470 [PA3] EXIT+3 4957#2 world (-760.86, 12.28, 3.50) cabin - v (-1.24, -0.25, 0.00) ground false vehicle - drag null/2 hooked false armed true
+12:10:12.517 [PA3] EXIT+4 4957#2 world (-762.10, 12.03, 3.50) cabin - v (-1.13, -0.33, 0.00) ground false vehicle - drag null/3 hooked false armed true
+12:10:12.578 [PA3] EXIT+5 4957#2 world (-763.23, 11.70, 3.50) cabin - v (-1.03, -0.40, 0.00) ground false vehicle - drag null/4 hooked false armed true
+12:10:12.603 [PA3] EXIT+6 4957#2 world (-764.26, 11.30, 3.50) cabin - v (-0.94, -0.47, 0.00) ground false vehicle - drag null/5 hooked false armed true
+12:10:12.652 [PA3] EXIT+7 4957#2 world (-765.19, 10.83, 3.50) cabin - v (-0.85, -0.54, 0.00) ground false vehicle - drag null/6 hooked false armed true
+12:10:12.700 [PA3] EXIT+8 4957#2 world (-766.04, 10.29, 3.50) cabin - v (-0.78, -0.61, 0.00) ground false vehicle - drag null/7 hooked false armed true
+12:10:12.750 [PA3] EXIT+9 4957#2 world (-766.82, 9.69, 3.50) cabin - v (-0.72, -0.67, -0.00) ground false vehicle - drag null/8 hooked false armed true
+12:10:12.799 [PA3] EXIT+10 4957#2 world (-767.54, 9.01, 3.50) cabin - v (-0.66, -0.74, 0.00) ground false vehicle - drag null/9 hooked false armed true
+12:10:13.165 [PA3] b785#1 canopy open at t=942 (1.85 s out), 30.5 over the ground
+12:10:13.165 [PA3] CAP 1795003813165 静力绳拉开伞：出门 1.9 秒，离地约 31 格
+12:10:13.367 [PARA] [jump] 0af5ade9-bced-43f5-8da1-b329e334bfaa jump act 2 swept to 0
+12:10:13.368 [PARA] [jump] c2d2d722-2364-4756-b0d8-04005a66d6bc jump act 2 swept to 0
+12:10:13.368 [PARA] [jump] 600e1336-01ca-4402-b823-7242b98b80e0 jump act 2 swept to 0
+12:10:13.368 [PARA] [jump] 2dd6c1ec-9037-432d-bf71-dac07c07e0b0 jump act 2 swept to 0
+12:10:13.368 [PA3] ACT t=946 0af5 HOOK_UP -> NONE
+12:10:13.368 [PA3] ACT t=946 c2d2 HOOK_UP -> NONE
+12:10:13.368 [PA3] ACT t=946 600e HOOK_UP -> NONE
+12:10:13.368 [PA3] ACT t=946 2dd6 HOOK_UP -> NONE
+12:10:14.158 [PA3] 4957#2 canopy open at t=962 (1.85 s out), 30.1 over the ground
+12:10:16.048 [PA3] conserve t=1000 dead 0 carrier 0 seat 0 gather 6 jumped 0 air 0 ground 0 = 6
+12:10:16.048 [PA3] t=1000 plan GREEN eta NaN speed 0.0 sill NaN over ground; player (-745.8, -30.0, 3.5) | b785#1 CANOPY AIR NONE st0 (-741.9, 0.8, 3.5) | 0af5 CANOPY AIR NONE st1 (-763.0, 51.3, 3.5) | c2d2 CANOPY AIR NONE st1 (-767.4, 51.3, 3.5) | 600e CAN...
+12:10:16.147 [PA3] CAP 1795003816147 第 1 人落地（伤害 0）：原地翻滚 16 刻、收伞 40 刻，不动
+12:10:16.147 [PA3] b785#1 LANDED event t=1002 outcome 1 hurt 0.0 at (-741.8, -59.7, 3.5) himself at (-741.8, -59.7, 3.5) alive true
+12:10:16.147 [PARA] [jump] b7858c8d-8cb2-409f-94cb-2df2c969eb74 landed at (-741.8, -59.7, 3.5), hurt 0.0, 20 hp
+12:10:16.147 [PARA] [jump] b7858c8d-8cb2-409f-94cb-2df2c969eb74 down at (-741.8, -59.7, 3.5) - flat ground (gather 1)
+12:10:16.147 [PARA] [jump] gather 1: rally point (-741.8, -59.7, 3.5) where b7858c8d-8cb2-409f-94cb-2df2c969eb74 came down; 6 slots for 2 members so far
+12:10:16.149 [PA3] PHASE t=1002 b785#1 AIR -> ROLL
+12:10:16.149 [PA3] ACT t=1002 b785#1 NONE -> LAND_ROLL
+12:10:16.149 [PA3] CAP 1795003816149 第 1 个落在平地上的人的落点 = 集合点（暂定：主人还没跳）
+12:10:16.149 [PA3] RALLY first seen t=1002 at (-741.8, -59.7, 3.5)
+12:10:16.943 [PA3] PHASE t=1018 b785#1 ROLL -> GATHER
+12:10:16.943 [PA3] ACT t=1018 b785#1 LAND_ROLL -> GATHER
+12:10:17.090 [PA3] 4957#2 LANDED event t=1021 outcome 1 hurt 0.0 at (-771.5, -59.9, 3.5) himself at (-771.5, -59.9, 3.5) alive true
+12:10:17.090 [PARA] [jump] 4957d3bc-6bb7-4bb7-81f0-86648fb1052a landed at (-771.5, -59.9, 3.5), hurt 0.0, 20 hp
+12:10:17.090 [PARA] [jump] 4957d3bc-6bb7-4bb7-81f0-86648fb1052a down at (-771.5, -59.9, 3.5) - flat ground (gather 1)
+12:10:17.091 [PA3] PHASE t=1021 4957#2 AIR -> ROLL
+12:10:17.091 [PA3] ACT t=1021 4957#2 NONE -> LAND_ROLL
+12:10:17.902 [PA3] PHASE t=1037 4957#2 ROLL -> GATHER
+12:10:17.902 [PA3] ACT t=1037 4957#2 LAND_ROLL -> GATHER
+12:10:18.958 [PA3] PHASE t=1058 b785#1 GATHER -> MOVE
+12:10:18.958 [PA3] ACT t=1058 b785#1 GATHER -> NONE
+12:10:19.299 [PA3] PHASE t=1065 b785#1 MOVE -> AT
+12:10:19.895 [PA3] PHASE t=1077 4957#2 GATHER -> MOVE
+12:10:19.895 [PA3] ACT t=1077 4957#2 GATHER -> NONE
+12:10:25.548 [PARA] [jump] gather 1 done: at 2, lost 0, dead 0, 0 follow their owner; gather 1 of 2: air 0 roll/gather 0 moving 0 at 2 lost 0 dead 0 gone 0, rally (-742, -60, 3), closed
+12:10:25.548 [PA3] PHASE t=1190 4957#2 MOVE -> AT
+12:10:26.246 [PA3] 0af5 LANDED event t=1204 outcome 1 hurt 0.0 at (-750.8, -59.7, 3.5) himself at (-750.8, -59.7, 3.5) alive true
+12:10:26.246 [PARA] [jump] 0af5ade9-bced-43f5-8da1-b329e334bfaa down at (-750.8, -59.7, 3.5) - flat ground (gather 2)
+12:10:26.246 [PARA] [jump] gather 2: rally point (-750.8, -59.7, 3.5) where 0af5ade9-bced-43f5-8da1-b329e334bfaa came down; 1 slots for 1 members so far
+12:10:26.247 [PA3] 2dd6 LANDED event t=1204 outcome 1 hurt 0.0 at (-753.1, -59.7, 3.5) himself at (-753.1, -59.7, 3.5) alive true
+12:10:26.247 [PARA] [jump] 2dd6c1ec-9037-432d-bf71-dac07c07e0b0 down at (-753.1, -59.7, 3.5) - flat ground (gather 3)
+12:10:26.247 [PARA] [jump] gather 3: rally point (-753.1, -59.7, 3.5) where 2dd6c1ec-9037-432d-bf71-dac07c07e0b0 came down; 1 slots for 1 members so far
+12:10:26.247 [PA3] c2d2 LANDED event t=1204 outcome 1 hurt 0.0 at (-755.2, -59.7, 3.5) himself at (-755.2, -59.7, 3.5) alive true
+12:10:26.248 [PARA] [jump] c2d2d722-2364-4756-b0d8-04005a66d6bc down at (-755.2, -59.7, 3.5) - flat ground (gather 4)
+12:10:26.248 [PARA] [jump] gather 4: rally point (-755.2, -59.7, 3.5) where c2d2d722-2364-4756-b0d8-04005a66d6bc came down; 1 slots for 1 members so far
+12:10:26.248 [PA3] 600e LANDED event t=1204 outcome 1 hurt 0.0 at (-757.7, -59.7, 3.5) himself at (-757.7, -59.7, 3.5) alive true
+12:10:26.248 [PARA] [jump] 600e1336-01ca-4402-b823-7242b98b80e0 down at (-757.7, -59.7, 3.5) - flat ground (gather 5)
+12:10:26.249 [PARA] [jump] gather 5: rally point (-757.7, -59.7, 3.5) where 600e1336-01ca-4402-b823-7242b98b80e0 came down; 1 slots for 1 members so far
+12:10:26.250 [PA3] PHASE t=1204 0af5 AIR -> ROLL
+12:10:26.250 [PA3] ACT t=1204 0af5 NONE -> LAND_ROLL
+12:10:26.250 [PA3] PHASE t=1204 c2d2 AIR -> ROLL
+12:10:26.251 [PA3] ACT t=1204 c2d2 NONE -> LAND_ROLL
+12:10:26.251 [PA3] PHASE t=1204 600e AIR -> ROLL
+12:10:26.251 [PA3] ACT t=1204 600e NONE -> LAND_ROLL
+12:10:26.251 [PA3] PHASE t=1204 2dd6 AIR -> ROLL
+12:10:26.251 [PA3] ACT t=1204 2dd6 NONE -> LAND_ROLL
+12:10:27.043 [PA3] PHASE t=1220 0af5 ROLL -> GATHER
+12:10:27.044 [PA3] ACT t=1220 0af5 LAND_ROLL -> GATHER
+12:10:27.044 [PA3] PHASE t=1220 c2d2 ROLL -> GATHER
+12:10:27.044 [PA3] ACT t=1220 c2d2 LAND_ROLL -> GATHER
+12:10:27.044 [PA3] PHASE t=1220 600e ROLL -> GATHER
+12:10:27.044 [PA3] ACT t=1220 600e LAND_ROLL -> GATHER
+12:10:27.044 [PA3] PHASE t=1220 2dd6 ROLL -> GATHER
+12:10:27.044 [PA3] ACT t=1220 2dd6 LAND_ROLL -> GATHER
+12:10:29.041 [PA3] PHASE t=1260 0af5 GATHER -> MOVE
+12:10:29.041 [PA3] ACT t=1260 0af5 GATHER -> NONE
+12:10:29.041 [PA3] PHASE t=1260 c2d2 GATHER -> MOVE
+12:10:29.041 [PA3] ACT t=1260 c2d2 GATHER -> NONE
+12:10:29.041 [PA3] PHASE t=1260 600e GATHER -> MOVE
+12:10:29.041 [PA3] ACT t=1260 600e GATHER -> NONE
+12:10:29.041 [PA3] PHASE t=1260 2dd6 GATHER -> MOVE
+12:10:29.041 [PA3] ACT t=1260 2dd6 GATHER -> NONE
+12:10:29.393 [PARA] [jump] gather 2 done: at 1, lost 0, dead 0, 0 follow their owner; gather 2 of 1: air 0 roll/gather 0 moving 0 at 1 lost 0 dead 0 gone 0, rally (-751, -60, 3), closed
+12:10:29.394 [PARA] [jump] gather 3 done: at 1, lost 0, dead 0, 0 follow their owner; gather 3 of 1: air 0 roll/gather 0 moving 0 at 1 lost 0 dead 0 gone 0, rally (-753, -60, 3), closed
+12:10:29.394 [PARA] [jump] gather 4 done: at 1, lost 0, dead 0, 0 follow their owner; gather 4 of 1: air 0 roll/gather 0 moving 0 at 1 lost 0 dead 0 gone 0, rally (-755, -60, 3), closed
+12:10:29.394 [PARA] [jump] gather 5 done: at 1, lost 0, dead 0, 0 follow their owner; gather 5 of 1: air 0 roll/gather 0 moving 0 at 1 lost 0 dead 0 gone 0, rally (-758, -60, 3), closed
+12:10:29.394 [PA3] PHASE t=1267 0af5 MOVE -> AT
+12:10:29.394 [PA3] PHASE t=1267 c2d2 MOVE -> AT
+12:10:29.394 [PA3] PHASE t=1267 600e MOVE -> AT
+12:10:29.394 [PA3] PHASE t=1267 2dd6 MOVE -> AT
+12:10:29.394 [PA3] GATHER CLOSED at t=1267: [gather 1 of 2: air 0 roll/gather 0 moving 0 at 2 lost 0 dead 0 gone 0, rally (-742, -60, 3), closed, gather 2 of 1: air 0 roll/gather 0 moving 0 at 1 lost 0 dead 0 gone 0, rally (-751, -60, 3), closed, gather 3 o...
+12:10:31.397 [PA3] P3-FRAME canopies: in view 0 frames, skipped by vanilla (section uncompiled) 0 (canopy redraws by ParachuteSkippedDraw 3), their paratrooper riders so skipped 0 (redrawn by ParatrooperShipDraw)
+12:10:31.397 [PA3] CHECK PASS never on foot in shipyard coordinates / past the border
+12:10:31.397 [PA3] CHECK PASS user 11-18 boarding in single file: walkers who had both walked >= 2 blocks kept >= 1.2 apart (closest 1.70, t=156 b785 / 4957)
+12:10:31.397 [PA3] CHECK PASS head count every tick: 7 exclusive groups = 6, nobody missing (0 bad ticks)
+12:10:31.397 [PA3] CHECK PASS no teleport: never more than 4 blocks in a tick on foot (0)
+12:10:31.397 [PA3] CHECK PASS no hurt aboard ({})
+12:10:31.397 [PA3] CHECK PASS out of the door 2 (2)
+12:10:31.399 [PA3] CHECK PASS acc3 canopies open 2 / LANDED 6 (6) (out of the door only; the pulled ones below)
+12:10:31.399 [PA3] CHECK PASS acc3 landing hurt 0.0 (events) + {}, 0 dead at landing
+12:10:31.399 [PA3] CHECK PASS no hurt out of the door before the canopy ({})
+12:10:31.399 [PA3] CHECK PASS acc3 still for LAND_ROLL + GATHER = 56 t from the tick after LANDED: moved at most 0.000 (<= 0.3)
+12:10:31.399 [PA3] CHECK PASS acc3 gather closed (t=1267): at 6, lost 0, dead 0 (at 6 expected)
+12:10:31.399 [PA3] CHECK PASS acc3 at the close: each within AT_R 0.8 of his slot (worst 0.65), pairwise in a gather >= 0.8 apart (closest 1.87)
+12:10:31.399 [PA3] CHECK PASS acc3 last landing to the close 3.2 s <= farthest 30.8 / 2 + 20 = 35.4 s
+12:10:31.399 [PA3] CHECK FAIL H1 off the line in the air -> pulled within 3 t:
+12:10:31.399 [PA3] CHECK FAIL H1 those pulled landed unhurt (worst 0.0)
+12:10:31.399 [PA3] CHECK PASS task4 line lost at K4 (2 out): opened once by one side (PC-7 2, H1 pull 0), one canopy each, opened >= 20 over the ground, unhurt: b785#1: PC-7 armed, canopies 1, opened 30.5 over the ground (0.75 s after K4), landing hurt 0.0;...
+12:10:31.400 [PA3] CHECK PASS acc15 K4 at t=927: 4 aboard; their JUMP_ACT all NONE from 25 t after
+12:10:31.400 [PA3] CHECK PASS acc15 the pulled ones joined a gather too (4 of 4)
+12:10:31.400 [PA3] CHECK PASS acc6 client probe: 38 of 38 server JUMP_ACT changes made while the client tracked him seen (0 of them first on coming back into its range; not counted: 0 as he left its range, 0 while it did not track him), worst 2 ticks late (...
+12:10:31.402 [PA3] SEQ #1 phases [AIR, ROLL, GATHER, MOVE, AT] acts [STAND_UP, HOOK_UP, IN_DOOR, NONE, LAND_ROLL, GATHER, NONE]
+12:10:31.402 [PA3] SEQ #2 phases [AIR, ROLL, GATHER, MOVE, AT] acts [STAND_UP, HOOK_UP, IN_DOOR, NONE, LAND_ROLL, GATHER, NONE]
+12:10:31.402 [PA3] SUMMARY mode k4 speed 30 seated@253 takeoff@293 red@657 green@898 allOut@-1 lastLanding@1204 closed@1267 playerLanded@-1 end@1307
+12:10:31.402 [PA3] RESULT mode k4: FAIL [PASS acc3 all 6 boarded and seated in 9.7 s (<= 60), PASS acc3 red: up and queued before the zone (6 of 6 in place with eta > 0), PASS never on foot in shipyard coordinates / past the border, PASS user 11-18 boarding...
+12:10:31.402 [PA3] END

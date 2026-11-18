@@ -1,0 +1,51 @@
+# PA-3 revision 3: PA-1 boarding scenario steal on the PA-3 branch (single-file boarding, QUEUE_STEP 2.0), container real client
+10:17:54.037 PARAB built cabin at 11, -60, 6, ship 3
+10:17:54.039 PARAB CAP 1794997074038 PA-1：停放的机舱（VS 船，玻璃便于看）。橡木尾门关着、侧门敞开；梯子 + 木活板门舱口通上层；6 个运兵座（下 4 上 2）
+10:17:55.037 PARAB cabin corner in the shipyard -28669957, -60, 12290054 block Block{minecraft:spruce_planks}, seat (6,1,1): Block{radaraddon:troop_seat}
+10:17:55.305 [PARA] spawn 5 by Tester at (6.5, -60.0, 9.5): 5 made
+10:17:55.306 PARAB spawn 5 -> 5
+10:17:55.306 PARAB CAP 1794997075306 在机舱另一侧（离尾门最远）/radar_para spawn 6 → 5 名伞兵
+10:17:55.700 [PARA] entry (10,1,6) station (10,1,7) world (21.5, -59.0, 13.5) ground -60.0: ok
+10:17:55.701 [PARA] entry (13,1,3) station (14,1,3) world (25.5, -59.0, 9.5) ground -60.0: ok
+10:17:55.711 [PARA] board by Tester: ship 3, 6 free troop seats, 2 stations, 5 sent, 0 without a seat
+10:17:55.713 PARAB board -> 5 sent
+10:17:55.714 PARAB CAP 1794997075714 /radar_para board → 派出 5 人（最里面的座位先走；世界段绕机身到入口，机身段载体带着走）
+10:17:55.810 [PARA] b8f9ac4f-16d7-4148-a801-fd85b7a38f86 route in to seat -28669956, -55, 12290055: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (6,1,5), (5,1,5), (5,1,4), (4,1,4), (4,1,3), (4,2,3)L^, (4,3,3)L^+open, (4,4,3)L^+open, (3,5,3)^, (3,5,2), (2,5,2),
+10:17:55.811 [PARA] 098f8203-eb9c-438a-900a-2222a1e43faf route in to seat -28669955, -55, 12290055: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (6,1,5), (5,1,5), (5,1,4), (4,1,4), (4,1,3), (4,2,3)L^, (4,3,3)L^+open, (4,4,3)L^+open, (3,5,3)^, (3,5,2), (2,5,2),
+10:17:55.811 [PARA] 116c1d8a-5660-4563-ae98-83cede2007e6 route in to seat -28669951, -59, 12290055: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (7,1,4), (7,1,3), (7,1,2), (6,1,2), (6,1,1)]
+10:17:55.811 [PARA] 8adabff3-7bf2-4c6b-bbb1-9799ff811c3f route in to seat -28669950, -59, 12290055: [(10,1,7), (10,1,6), (10,1,5), (9,1,5), (8,1,5), (7,1,5), (7,1,4), (7,1,3), (7,1,2), (7,1,1)]
+10:17:55.878 [PARA] 90665803-d00f-451f-aa24-87edf3e6d69c route in to seat -28669949, -59, 12290055: [(10,1,7), (10,1,6), (10,1,5), (10,1,4), (10,1,3), (10,1,2), (9,1,2), (8,1,2), (8,1,1)]
+10:17:55.878 PARAB second board while the stick is under way -> 0
+10:17:55.878 PARAB CAP 1794997075878 验收 12：第一批在路上时再 board → 派出 0（应 0：不重复分座）
+10:17:57.547 PARAB thief sat on (6,1,1): true
+10:17:57.547 PARAB CAP 1794997077547 抢座：一个村民先坐上 (6,1,1)（已被某伞兵预约）→ 那名伞兵应改派别的座位或下机提示
+10:17:58.011 [PARA] b8f9ac4f-16d7-4148-a801-fd85b7a38f86 on carrier 924d4569-80fc-49e9-9ab0-00cc016dc55f at (10,1,7) (boarding)
+10:17:58.586 [PARA] 098f8203-eb9c-438a-900a-2222a1e43faf on carrier 6df45bee-1785-4366-b5d7-bf203f5cbcd2 at (10,1,7) (boarding)
+10:17:59.106 PARAB t=140 orders=5 carriers=2 | b8f9 CARRIER1 in phase 2 step 3/18 -> (8,1,5) along 0.15 q0 w(20.5,-59.0,11.5) | 098f CARRIER1 in phase 2 step 0/17 -> (10,1,6) along 0.15 q0 w(21.5,-59.0,13.5) | 8ada foot in phase 1 step 0/9 -> (10,1,6) along 0.00 q1 w(19.4,
+10:17:59.610 [PARA] 116c1d8a-5660-4563-ae98-83cede2007e6 on carrier 10d7263e-ce7a-4115-a77f-01a727a684fd at (10,1,7) (boarding)
+10:18:00.619 [PARA] 8adabff3-7bf2-4c6b-bbb1-9799ff811c3f on carrier ce2e9434-f3bc-4e34-95e0-e0a63325566e at (10,1,7) (boarding)
+10:18:01.674 [PARA] 90665803-d00f-451f-aa24-87edf3e6d69c on carrier 0ba4f287-4af4-4a97-8a6d-528ace0a3eb8 at (10,1,7) (boarding)
+10:18:02.072 [PARA] b8f9ac4f-16d7-4148-a801-fd85b7a38f86 opened -28669953, -56, 12290057
+10:18:02.626 [PARA] b8f9ac4f-16d7-4148-a801-fd85b7a38f86 opened -28669953, -56, 12290057
+10:18:03.270 [PARA] 116c1d8a-5660-4563-ae98-83cede2007e6 seat taken: re-routed to -28669948, -59, 12290055: [(6,1,2), (7,1,2), (8,1,2), (9,1,2), (9,1,1)]
+10:18:03.373 [PARA] 098f8203-eb9c-438a-900a-2222a1e43faf opened -28669953, -56, 12290057
+10:18:03.938 [PARA] 098f8203-eb9c-438a-900a-2222a1e43faf opened -28669953, -56, 12290057
+10:18:04.084 PARAB t=240 orders=5 carriers=5 | b8f9 CARRIER1 in phase 2 step 15/18 -> (2,5,2) along 0.75 q0 w(13.9,-55.0,8.5) | 098f CARRIER2 in phase 2 step 12/17 -> (4,4,3)L^+open along 0.40 q0 w(15.5,-56.7,9.5) | 8ada CARRIER1 in phase 2 step 6/9 -> (7,1,3) along 0.30 q
+10:18:04.182 PARAB GAP t=242 phase 0 1.40: 9066 in phase 2 step 5/8 -> (9,1,2) along 0.00 q0 waiting | 116c in phase 2 step 2/4 -> (9,1,2) along 0.60 q0
+10:18:04.234 PARAB GAP t=243 phase 0 1.25: 9066 in phase 2 step 5/8 -> (9,1,2) along 0.00 q0 waiting | 116c in phase 2 step 2/4 -> (9,1,2) along 0.75 q0
+10:18:04.288 PARAB GAP t=244 phase 0 1.10: 9066 in phase 2 step 5/8 -> (9,1,2) along 0.00 q0 waiting | 116c in phase 2 step 2/4 -> (9,1,2) along 0.90 q0
+10:18:04.343 PARAB GAP t=245 phase 0 1.00: 9066 in phase 2 step 5/8 -> (9,1,2) along 0.00 q0 waiting | 116c in phase 2 step 3/4 -> (9,1,1) along 0.00 q0
+10:18:04.393 [PARA] 116c1d8a-5660-4563-ae98-83cede2007e6 seated at -28669948, -59, 12290055 after 9.3 s
+10:18:04.393 PARAB 116c1d8a seated at t=246 (9.3 s after board)
+10:18:04.584 [PARA] b8f9ac4f-16d7-4148-a801-fd85b7a38f86 seated at -28669956, -55, 12290055 after 9.5 s
+10:18:04.584 PARAB b8f9ac4f seated at t=250 (9.5 s after board)
+10:18:04.722 [PARA] 8adabff3-7bf2-4c6b-bbb1-9799ff811c3f seated at -28669950, -59, 12290055 after 9.7 s
+10:18:04.724 PARAB 8adabff3 seated at t=253 (9.7 s after board)
+10:18:05.091 [PARA] 90665803-d00f-451f-aa24-87edf3e6d69c seated at -28669949, -59, 12290055 after 10.0 s
+10:18:05.091 PARAB 90665803 seated at t=260 (10.0 s after board)
+10:18:05.623 [PARA] 098f8203-eb9c-438a-900a-2222a1e43faf seated at -28669955, -55, 12290055 after 10.5 s
+10:18:05.623 PARAB 098f8203 seated at t=269 (10.5 s after board)
+10:18:05.624 PARAB STEAL done t=269 seated 5/5, still on carriers 0, orders 0, alive 5, live reservations 0
+10:18:05.624 PARAB CAP 1794997085624 抢座结果（5 人 6 座，被抢 1 座）：坐下 5 人，留在载体上 0 人（应 0），登机单 0
+10:18:07.537 PARAB END steal
+10:18:11.193 PARAB AFTER STOP orders 0 carriers 0
