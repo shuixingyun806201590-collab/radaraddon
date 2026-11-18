@@ -89,6 +89,10 @@
 - [ ] merge-tree 对整合线
 
 ## 6 结果（执行者填）
+- 11-18 用户（经整合会话）：取消审查与大量测试，B1 做完即推送待合；B2+ 暂停。
+- 偏差：jar 实有 4 种朝向（水平 213、六向 8 面旗等、附着面 1 `junglecamo`、无 3），`BreadStaticFacing` 照实现，生成器其余写法仍一律失败。
+- 离线：`test_b1_offline.py` 13/13（确定性、夹具失败、独立核对 0 差异+6 变异全抓、资源 --check 0）；`test_ctab1.py` 65/65（补 weapon_station/symbol_/weaponboxlong）。冲突 40 个保留仓库旧版（`assets-conflicts.csv`）；`symbol_arasaka*`/`symbol_militech` 疑似第三方商标，已移植但在 manifest 标“待用户确认”。
+- 容器真客户端（替身+真 B1 类，编译过 Forge 47.2.0）：验收 5–8 全过，见 `evidence/bread-full/b1/realgame-5-8.log`。全模组编译与实机待整合会话。
 
 ## 7 风险与未知
 - 反编译的 lambda / switch 写法若 Vineflower 版本不同会变，生成器只认本卡固定版本的输出。
