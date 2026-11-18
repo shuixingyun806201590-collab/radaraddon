@@ -7,6 +7,7 @@ import com.yourname.radaraddon.campaign.soldier.SoldierGait;
 import com.yourname.radaraddon.campaign.soldier.SoldierKind;
 import com.yourname.radaraddon.campaign.soldier.SoldierLod;
 import com.yourname.radaraddon.campaign.soldier.SoldierMob;
+import com.yourname.radaraddon.campaign.soldier.SoldierPeekView;
 import com.yourname.radaraddon.campaign.soldier.SoldierPose;
 import com.yourname.radaraddon.campaign.soldier.SoldierRig;
 import com.yourname.radaraddon.campaign.soldier.SoldierRigPlan;
