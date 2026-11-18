@@ -2,9 +2,10 @@
 
 > 给执行者：这张卡是总卡，定盘点结论、兼容方案、移植规则和分批；每一批另开批次卡（先审卡再写代码）。第 4 段验收不许删改。
 
-- 状态：草稿（待审卡）
+- 状态：草稿 r2（按审卡 r1 的 H1–H6、M1、M3、M4、L1、L2 修改，待复审）
 - 来源：用户 11-18（整合会话 session_01SwoeVDMmcxhb1tnsJRg9fP 转述 + 本会话直接答复）：把面包军火库（mianbao's ModernWarfare 2.7.0，modId `mianbaos_modernwarfare`）所有东西并进本模组，在创造页按 CTAB-1 分类给出。
-- 授权：用户 11-18 确认作者 45185 同意合并与分发，并向用户提供过源码；原 jar 在孤儿分支 `origin/vendor/mianbao-2.7.0`（只读，永不合并）。
+- 授权：用户 11-18 确认作者 45185 同意合并与分发，并向用户提供过源码；原 jar 在孤儿分支 `origin/vendor/mianbao-2.7.0`（只读，永不合并）。授权凭据（作者原话）由用户保存，仓库不存原文，本卡只记“用户 11-18 确认”（审卡 r1 M4）。
+- 第三方内容排除（M4）：jar 里不属于作者原创的部分不移植，除非另有许可——jarjar 的 `mixinextras-forge-0.5.0`（MIT 依赖库，不从面包 jar 带入，需要时本模组另行声明）；`takeaseat` 包（座椅，疑似参考同名模组）、`MianbaosModernwarfareModPlayerAnimationAPI`（MCreator 插件生成）、`gravity/Hxg*` 与 `Hxg*Mixin`（前缀非作者）三组列为“来源待确认”，相应批次开工前请用户向作者确认。
 - 执行：Claude Opus 5.5 / 高（session_01AcTM7SJaWMzLVzCG6nTwts）；允许替代：无
 - 准入：能推送 GitHub；能跑离线脚本和 TK-017 容器真客户端；全模组编译由整合会话做。
 - 审查：Claude Opus 5.5 / 高（审查子会话，审卡、审代码分开）
@@ -20,27 +21,43 @@
 ### 2.1 盘点（`python -I tools/ai/bread_inventory.py <解压目录>`，结果在 `docs/ai/evidence/bread-full/inventory.csv` 与 `inventory-summary.md`）
 jar 以注册类字节码为准（javap 取字符串常量），每个方块另有同名方块物品：
 
-| 类型 | jar | 已移植（bread/init 同名） | 主模组已注册同名 | 别名 | 只出现字面量 | 未移植 |
+| 类型 | jar | 已移植（bread/init 同名） | 主模组已注册同名（同一注册表） | 别名 | 该注册表未注册、名字以别的身份出现 | 未移植 |
 |---|---|---|---|---|---|---|
-| 方块 | 596 | 87 | 89 | 1 | 12 | 407 |
-| 物品 | 727 | 144 | 89 | 1 | 22 | 471 |
-| 实体 | 133 | 57 | 1 | 0 | 0 | 75 |
-| 方块实体 | 151 | 36 | 13 | 0 | 6 | 96 |
+| 方块 | 596 | 87 | 89 | 1 | 6 | 413 |
+| 物品 | 727 | 144 | 89 | 1 | 6 | 487 |
+| 实体 | 133 | 57 | 0 | 0 | 1 | 75 |
+| 方块实体 | 151 | 36 | 1 | 0 | 17 | 97 |
 | 声音 | 64 | 43 | 1 | 0 | 0 | 20 |
 | 粒子 | 99 | 84 | 0 | 0 | 0 | 15 |
 | 菜单 | 17 | 3 | 0 | 0 | 0 | 14 |
 | 药水效果 | 11 | 11 | 0 | 0 | 0 | 0 |
 
+（审卡 r1 H1：脚本改为按注册表类型判断——先按文件内 `DeferredRegister` 变量定类型，再按全局变量名；`bread/init/*` 按文件定类型；只有一种注册表的文件里不带变量的 `register("x")` 辅助调用也归该类型。第 6 列的 ID 在该类型下并未注册，按“未移植”处理，例如方块实体 `antitankmine` 只是同名方块存在。原先误判的 12 个方块实体、实体 `ciws` 已纠正。字面量扫描排除 `ctab/CreativeSubTabRules.java`（L1）。`inventory.csv` 加 `batch` 列（M3）：B1 方块/物品各 296；B2 方块 123、物品 174、实体 76、方块实体 114；B3 菜单 14、按键 7；B4 声音 21、粒子 15、物品 23、标签 46。）
+
 其他：按键 7、村民交易 16 组（涉及 16 种物品）、标签 46（含 `create`、`createbigcannons`、`c`、`forge`、`da` 命名空间）、战利品表 596、配方 0、MCreator 过程类 695。
 
-- “97 个字面引用”核清：主模组里用 `register("同名")` 或 `BreadDecoBlocks` 注册的 89 个（多为装饰块，已在主注册，**不得再注册**）；只作为字符串出现、未注册的 22 个物品 ID（如 `radar`、`bomb`、`nuke`、`mortar`、`tnt`、`fueltank`、`jumppad`），移植前逐个确认主模组没有同名注册（用 `/radar_ctab dump` 的真注册表核）。
+- “97 个字面引用”核清（r2 按注册表重算）：主模组按同一注册表注册的方块/物品 89 个（多为装饰块，**不得再注册**）；方块/物品里未注册、只作为字符串出现的 6 个（`bomb`、`electroopticalpod`、`medium_bomb`、`mortar`、`nuke`、`radar`），移植前用 `/radar_ctab dump` 的真注册表再核。
+- M1：`radaraddon:radio` 已是装饰块（`BreadDecoBlocks`），`MianbaoMissingMappings.resolve` 先找同 path，所以旧档 `radio → company_hall` 的别名**已失效**，旧档 `radio` 落到装饰块。ID 不动；B1 里把这条别名删掉或注明“只在无同名时生效”。
+- L2：声音 `missile_explode` 本模组已有同名（`init/ModSounds.java:17`）但内容不同，保留本模组版本，不导入面包音频。
 - `MianbaoMissingMappings`（`bread/MianbaoMissingMappings.java:24`）只重映射方块、物品、实体、方块实体、声音、粒子；同 path 优先，另有 `radio→company_hall`、`seatblock_2→seatblock`、烟幕发射器几条别名。**菜单、药水效果没覆盖。**
 - 已有移植范围：弹药与航空挂架（`bread/BREAD_PORT_README.txt`）；移植脚本 `D:\5\_ia_tmp\port_bread_racks.py` 不在仓库。
-- 我们模组已占用默认键 V、R 各一个；面包 7 个键里 4 个默认都是 X。
+- 按键占用（审卡 r1 H6，`client/KeyBindings.java`）：本模组 X 被 `HUD_FIRE`（:159）和 `MANPADS_AIM`（:166）占用，Y 被 `HUD_RADAR_RANGE`（:52），V 被 `HUD_EW`（:174），R 被 `TEL_HOIST_UP`（:286）。面包 7 个键里 4 个默认 X，另有 V、Y、R 各一。
+
+### 2.3 jar 里注册表以外的内容（审卡 r1 H2、H3、H4）
+- Mixin 15 个（`mianbaos_modernwarfare.mixins.json`）：服务端 `HxgEntityMixin`（Entity，16 处注入）、`HxgLivingEntityMixin`（LivingEntity，10 处）；客户端 `PlayerAnimationMixin`（PlayerModel）、`PlayerAnimationRendererMixin`（PlayerRenderer）、`ItemInHandLayerMixin`、`ItemInHandRendererMixin`、`LivingEntityRendererMixin`、`EntityRenderDispatcherMixin`、`LevelRendererMixin`、`CameraAccessor`、`HxgCameraMixin`（Camera）、`HxgGameRendererMixin`（GameRenderer）、`HxgEntityRenderMixin`（EntityRenderDispatcher）、`HxgLocalPlayerMixin`（LocalPlayer）、`HxgOverlayMixin`（ScreenEffectRenderer）。本模组同目标的 Mixin：`MixinCameraAircDry`、`MixinCameraLandingPodBody`、`MixinCameraWingmanEo`、`MixinEntityRenderDispatcherSeekerHide`、`MixinEntityRendererAircLight`、`MixinGameRendererThermal`、`MixinLocalPlayerContraptionLadder`、`MixinLocalPlayerLandingPodSneak`。
+- AT 3 条：`ArmorItem.ARMOR_MODIFIER_UUID_PER_TYPE`、`PlayerRenderer.setupRotations`、`PlayerModel.slim`（均改 public）。jarjar：`mixinextras-forge-0.5.0`。
+- 网络：面包通道 `PACKET_HANDLER`（本仓库已是 `radaraddon:bread_mw`，协议 "1"，`bread/MianbaosModernwarfareMod.java:63`）；jar 里消息类 26 个 + `HxgGravityNet` 自建的第二通道。
+- `gravity/HxgGravity*`：实体自定义重力方向（贴墙走），没有面包物品引用它，只由 Mixin 与主类初始化接入。
+- 9 个生物群系修改器：9 种无人机（wasp/hornet/raven/snitch/smasher/bomb/bunker/fireball 无人机、rocketer）在主世界自然刷出，权重 3。2 个命令：`mianbao` 根命令下的无人机生成、爆炸测试。
+- 原版命名空间标签 `minecraft:worldgen/biome/is_overworld`、`minecraft:damage_type/is_projectile`，以及 `c:`、`forge:`、`da:` 物品标签：内容全为空（`values: []`），不移植。
+- 存档键（H3）：玩家能力在 jar 里是 `mianbaos_modernwarfare:player_variables`，本仓库现为 `radaraddon:player_variables`（`bread/network/MianbaosModernwarfareModVariables.java:97`）；地图/世界变量 SavedData 文件名 `mianbaos_modernwarfare_mapvars`、`mianbaos_modernwarfare_worldvars`，本仓库尚未移植。
+- 注册表存档（H4，javap 核 Forge 47.2.0 `GameData`）：`BLOCK_ENTITY_TYPES`、`PARTICLE_TYPES`、`MENU_TYPES` 都是 `disableSaving()`，旧档不会为它们触发 `MissingMappingsEvent`。`ForgeRegistry.addAlias(ResourceLocation, ResourceLocation)` 是 public。
 
 ### 2.2 兼容路由（用户 11-18 定：没有模组依赖面包军火库）
 - 只做移植，不声明 `mianbaos_modernwarfare` modId、不做注册别名、不做 Java 类替身。
-- 保留并补全旧存档用的 MissingMappings：加菜单（`MENU_TYPES`）、药水效果（`MOB_EFFECTS`）两种；新移植的类型自动走同 path 规则。
+- 保留并补全旧存档用的 MissingMappings：加药水效果（`MOB_EFFECTS`，会存档）；菜单、方块实体、粒子不存档，MissingMappings 对它们是空操作（H4）。
+- 方块实体旧档数据（H4）：区块 NBT 里方块实体的 `id` 是 `mianbaos_modernwarfare:<path>`，按名字查找，查不到会丢数据。做法：注册完成后（`FMLCommonSetupEvent.enqueueWork`）把 `ForgeRegistries.BLOCK_ENTITY_TYPES` 强转 `ForgeRegistry`，对每个已移植的面包方块实体调 `addAlias(mianbaos_modernwarfare:<p>, radaraddon:<p>)`；B1 先给已移植的 37 个加，之后每批补。若容器实测别名对 `BlockEntity.loadStatic` 不生效，退路是一个只改 `id` 命名空间的 Mixin（`BlockEntity.loadStatic` HEAD，require=0）。
+- 玩家能力（H3）：保持新键 `radaraddon:player_variables`，另挂一个只读旧键 `mianbaos_modernwarfare:player_variables` 的提供者：反序列化时把旧数据并入新能力，序列化返回空（不再写旧键）。SavedData 移植时沿用文件名 `mianbaos_modernwarfare_mapvars` / `_worldvars`。
 - 将来如果真有模组依赖面包：按 ID 引用的配方/标签可在数据包里加别名或用 Forge 注册表别名（`IForgeRegistry` 的 alias / `MissingMappingsEvent` 只管存档，配方要靠数据包）；`ModList.isLoaded("mianbaos_modernwarfare")` 只能靠再声明一个 modId（代价是不能和原 jar 同装）；直接引用 `net.mcreator.myfirstmod.*` 类的不支持。届时另开卡。
 
 ## 3 设计
@@ -76,7 +93,7 @@ jar 以注册类字节码为准（javap 取字符串常量），每个方块另�
 | radargui | 未移植 | 删除：面包雷达方块改为装饰/保留外形，雷达功能用本模组雷达；旧档 `radar` 方块保持同名、去掉界面 |
 | autocannongui、heavymachinegungui、autoreloadsystemgui | 未移植 | 先保留（B3）；之后评估并入 TURRET 装填（PL-023）的可能 |
 
-**按键（7）**——用户 11-18 定（经整合会话再确认，覆盖之前“全部不绑定”的写法）：**合并 + 去冲突**。4 个默认 X 的键合并为一个“手持装备动作”键，默认仍是 X（本模组未占用 X）；弹药类型配置保留默认 Y（本模组未占用）；与本模组冲突的切换放大倍率（V）、RPG 装填（R）默认不绑定，RPG 装填若与本模组已有装填键语义相同则并入（B3 卡核实）。下表为原始数据：
+**按键（7）**——用户 11-18 定（经整合会话再确认，覆盖之前“全部不绑定”的写法）：**合并 + 去冲突**。4 个默认 X 的键合并为一个“手持装备动作”键；弹药类型配置保留；切换放大倍率（V）、RPG 装填（R）默认不绑定或并入本模组已有装填键（B3 卡核实）。**事实更正（审卡 r1 H6）**：本模组 X（`HUD_FIRE`、`MANPADS_AIM`）、Y（`HUD_RADAR_RANGE`）、V（`HUD_EW`）、R（`TEL_HOIST_UP`）都已占用，所以合并后的动作键和弹药类型键默认放在 X、Y 也会冲突；在用户再定之前，按“全部默认不绑定”实现（整合会话已转问用户）。下表为原始数据：
 | 键 | 默认 | 建议 |
 |---|---|---|
 | 激光指示器工作、目标指示器工作、坐标设置器远程设置、弹簧刀无人机空爆 | 都是 X | 合并为一个“手持装备动作”键（X），按手持物品分派 |
@@ -87,10 +104,24 @@ jar 以注册类字节码为准（javap 取字符串常量），每个方块另�
 **村民交易（16 组，涉及手雷、烟雾弹、夜视仪、火焰喷射器、炮塔物品、CIWS、坐标设置器、电钻等）**：用户 11-18 定——**删除**，不移植 `MianbaosModernwarfareModTrades`。原因：本模组贸易桥要求“避免无限增发”（[边界约定](../BOUNDARIES.md)），村民无限换武器会绕开它；若用户要保留，改为只换装饰/低价值物品，并按经济规则另审（审查升 A/B 最高档）。
 
 ### 3.3b 删除项的旧存档兜底（用户 11-18 要求：不能崩档）
-- 菜单 `radargui`、`radioworkgui`、`targetpointergui` 不注册：`MianbaoMissingMappings` 对 `MENU_TYPES` 里这 3 个 path 调 `mapping.ignore()`（菜单类型只在 Forge 注册表快照里，世界数据不引用）；其余菜单同 path 重映射。
+- 菜单 `radargui`、`radioworkgui`、`targetpointergui` 不注册：菜单注册表不存档（H4），旧档里没有它们的记录，世界数据也不引用菜单类型，删掉不会崩档，MissingMappings 无需处理。
 - 药水效果全部同 path 重映射（11 个都已移植）。
 - 交易不进存档：村民已生成的交易单里只有物品，物品都保留，无需处理。
-- 验收 3 的旧存档里要包含这 3 个菜单的注册表快照（装原版面包建档即有），读入日志不得有 missing registry 报错。
+- 验收 3 的旧存档读入日志不得有 missing registry 报错。
+
+### 3.3c jar 里注册表以外的内容怎么处理（审卡 r1 H2、H5）
+| 内容 | 建议 | 批 |
+|---|---|---|
+| `Hxg*` 重力系统（2 个服务端 + 5 个客户端 Mixin、`HxgGravityNet` 第二通道） | **不移植**：没有物品用它；服务端 `Entity`/`LivingEntity` 26 处注入与 VS 物理、本模组相机 Mixin 冲突风险高；来源待确认（M4） | — |
+| 玩家动画（`PlayerAnimationMixin`、`PlayerAnimationRendererMixin`、`PlayPlayerAnimation` 消息、AT `setupRotations`/`slim`） | 改写：只在移植到的单兵武器需要时引入，Mixin 按本模组写法（双名、`remap=false`、`require=0`），与 CREW 乘员/伞兵姿势核冲突 | B3 |
+| `ItemInHandLayer` / `ItemInHandRenderer` / `LivingEntityRenderer` / `EntityRenderDispatcher` / `LevelRenderer` Mixin | 逐个读反编译代码，按物品需要改写或删除；与 `MixinEntityRenderDispatcherSeekerHide`、`MixinEntityRendererAircLight` 核对同目标方法 | B2/B3 |
+| `CameraAccessor` | 删除（只给 Hxg 用） | — |
+| AT `ArmorItem.ARMOR_MODIFIER_UUID_PER_TYPE` | 需要时加进本模组 AT（护甲物品） | B4 |
+| mixinextras | 不从面包 jar 带；改写后的 Mixin 用到再单独声明依赖 | — |
+| 消息类 26 个 | 一律走面包的 `PACKET_HANDLER`（`radaraddon:bread_mw`），**不进主通道**（H5）；每批写明新增消息编号；`bread_mw` 协议版本每批加 1 | B2–B4 |
+| 9 个生物群系修改器（无人机自然刷出） | **待用户定**：建议不移植（敌对无人机会出现在所有整合包世界），保留刷怪蛋与命令 | B2 |
+| `mianbao` 命令 | 保留，改到本模组命令注册，只给管理员 | B4 |
+| 原版/第三方命名空间空标签 | 不移植 | — |
 
 ### 3.4 明确不做
 声明 `mianbaos_modernwarfare` modId、注册别名、Java 类替身；“面包来源”分类页；改 CTAB-1 判定顺序；合并 vendor 分支。
@@ -98,7 +129,7 @@ jar 以注册类字节码为准（javap 取字符串常量），每个方块另�
 ## 4 验收（总卡；批次卡另有细项）
 1. 盘点可重跑：`python -I tools/ai/bread_inventory.py <解压目录>` 输出与 `inventory-summary.md` 一致；全部批次合线后再跑，方块/物品/实体/方块实体/声音/粒子/菜单/效果的“未移植”都为 0，或只剩 §3.3 用户批准删除的项（逐条列出）。
 2. 无重复注册：真注册表转储（`/radar_ctab dump`）里每个 `radaraddon:<面包 path>` 只出现一次；22 个“只出现字面量”的 ID 在移植前逐个核过（批次卡列结论）。
-3. 旧存档：用装了原版面包 2.7.0 的世界（放每类代表方块/实体/物品、有药水效果的玩家、打开过的菜单）换成新 jar 读入 → 日志无 missing registry；物品、方块、实体都在；回归测试：去掉菜单/效果的 remap 后同一存档报缺失。
+3. 旧存档：用装了原版面包 2.7.0 的世界（放每类代表方块/实体/物品、有药水效果的玩家、带数据的面包方块实体、玩家变量非默认值）换成新 jar 读入 → 日志无 missing registry；物品、方块、实体都在；**方块实体内数据保留**（H4，读回后核对 NBT 字段）；玩家变量保留（H3）；回归：去掉方块实体别名后同一存档的方块实体数据丢失、去掉效果 remap 后报缺失。
 4. 创造页：`test_ctab1.py` 用真注册表跑，全覆盖、OTHER 白名单为空。
 5. 性能：每批列出的扫描点有改法；容器真客户端 spark（TK-017 方法）对比该批方块/实体放置前后，服务端线程无新增全图扫描热点。
 6. 资源可重建：`tools/ai/bread_assets.py` 从 jar 重新生成的文件与仓库一致（脚本自检打印差异数 0）。
