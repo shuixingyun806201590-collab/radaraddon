@@ -14,8 +14,9 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
  * VFX-HIT-1 streak (card 3.6): a quad stretched along the velocity, facing the camera, head bright and tail fading
- * (hit_spark.png). One class for the radial sparks, round embers (short), dark metal chips (not bright, not additive) and the
- * deflected tracer (long). The spawner calls {@link #setup}; until then it is a plain short white spark.
+ * (hit_spark.png). One class for the radial sparks, round embers (short), dark metal chips (not bright) and the deflected tracer
+ * (long). The spawner calls {@link #setup}; until then it is a plain short white spark. Translucent but full bright by default:
+ * additive light vanishes against a white wall in daylight (real-game run 1, 11-18).
  */
 @OnlyIn(Dist.CLIENT)
 public class HitSparkParticle extends TextureSheetParticle {
@@ -23,7 +24,7 @@ public class HitSparkParticle extends TextureSheetParticle {
 	/** Streak length = speed x this many ticks (never shorter than 1.5 widths). */
 	private float lengthTicks = 1.6f;
 	private float hr = 1f, hg = 1f, hb = 1f, cr = 1f, cg = 0.5f, cb = 0.1f;
-	private boolean additive = true;
+	private boolean additive;
 	private boolean bright = true;
 
 	protected HitSparkParticle(ClientLevel level, double x, double y, double z, double vx, double vy, double vz, SpriteSet sprites) {
@@ -40,11 +41,12 @@ public class HitSparkParticle extends TextureSheetParticle {
 	}
 
 	/**
-	 * @param hot  RGB at birth, @param cool RGB at death (0xRRGGBB)
-	 * @param additive light (sparks, embers, tracer) or a solid translucent bit (chips)
+	 * @param hot      RGB at birth, @param cool RGB at death (0xRRGGBB)
+	 * @param bright   full bright (sparks, embers, tracer) or lit by the world (chips)
+	 * @param additive add light (night glow) or translucent (keeps its colour on a white wall in daylight; the default for sparks)
 	 */
 	public HitSparkParticle setup(int life, float width, float lengthTicks, int hot, int cool, float gravity, float friction, boolean physics,
-	                              boolean additive) {
+	                              boolean bright, boolean additive) {
 		this.lifetime = Math.max(1, life);
 		this.width = width;
 		this.lengthTicks = lengthTicks;
@@ -58,7 +60,7 @@ public class HitSparkParticle extends TextureSheetParticle {
 		this.friction = friction;
 		this.hasPhysics = physics;
 		this.additive = additive;
-		this.bright = additive;
+		this.bright = bright;
 		colour(0f);
 		return this;
 	}

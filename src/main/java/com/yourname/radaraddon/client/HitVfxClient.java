@@ -44,13 +44,13 @@ public final class HitVfxClient {
 	private HitVfxClient() {}
 
 	/** Colours (0xRRGGBB) per style: flash, glow, spark hot / cool, hot spot. Research doc 1.0 (warm ricochet, user 11-18). */
-	private static final int[] FLASH = {0xFFEDC0, 0xFFEAB8, 0xFFD58C, 0xFFE6C0};
+	private static final int[] FLASH = {0xFFE7B0, 0xFFE3A8, 0xFFC879, 0xFFE0B0};
 	private static final int[] GLOW = {0xFF8C33, 0xFF8A3A, 0xFF7322, 0xFFB070};
-	private static final int[] SPARK_HOT = {0xFFF2C6, 0xFFEBB3, 0xFFCC73, 0xFFE0A0};
-	private static final int[] SPARK_COOL = {0xFF6B1A, 0xFF8026, 0xE6400D, 0xFF7A2A};
-	private static final int[] HOT_SPOT = {0xFF7F26, 0xFF8833, 0xFF4D14, 0xFF7F26};
-	private static final int EMBER_HOT = 0xFFA640, EMBER_COOL = 0x991405, CHIP = 0x38352F, TRACER_HOT = 0xFF8C40, TRACER_COOL = 0xFF4014,
-			FIRE = 0xFF801F;
+	private static final int[] SPARK_HOT = {0xFFE9A8, 0xFFE39C, 0xFFC466, 0xFFD890};
+	private static final int[] SPARK_COOL = {0xFF5A0F, 0xFF6A18, 0xE0380A, 0xFF7020};
+	private static final int[] HOT_SPOT = {0xFF6A1A, 0xFF7426, 0xF2400D, 0xFF6A1A};
+	private static final int EMBER_HOT = 0xFFA640, EMBER_COOL = 0x991405, CHIP = 0x4A4540, TRACER_HOT = 0xFF9A4A, TRACER_COOL = 0xFF3A10,
+			FIRE = 0xFF7A1C;
 
 	public static void spawn(Minecraft mc, HitSfxEvent e) {
 		ClientLevel level = mc.level;
@@ -73,17 +73,21 @@ public final class HitVfxClient {
 		double[] n = p.n;
 		double k = p.k;
 		Vec3 face = at.add(n[0] * 0.08, n[1] * 0.08, n[2] * 0.08);
+		// billboards are flat quads facing the camera: pull them towards it by their half size so they do not cut into the wall
+		// (run 1: a glow half inside the armour showed as a hard-edged rectangle)
+		Vec3 toCam = dist > 1.0e-3 ? cam.subtract(at).scale(1.0 / dist) : new Vec3(n[0], n[1], n[2]);
 		if (p.flashSize > 0) {
-			glow(mc, face.add(n[0] * 0.1, n[1] * 0.1, n[2] * 0.1), Vec3.ZERO, p.flashLife, p.flashSize, p.flashSize * 1.3f, FLASH[s], 1f,
-					true, HitGlowParticle.SPRITE_GLOW, false);
+			glow(mc, pull(face, toCam, p.flashSize, dist), Vec3.ZERO, p.flashLife, p.flashSize, p.flashSize * 1.3f, FLASH[s], 1f, true, true,
+					HitGlowParticle.SPRITE_GLOW, false);
 		}
 		if (p.glowSize > 0) {
-			glow(mc, face, Vec3.ZERO, p.flashLife + 1, p.glowSize, p.glowSize * 1.15f, GLOW[s], p.glowAlpha, true, HitGlowParticle.SPRITE_GLOW, false);
+			glow(mc, pull(face, toCam, p.glowSize, dist), Vec3.ZERO, p.flashLife + 1, p.glowSize, p.glowSize * 1.15f, GLOW[s], p.glowAlpha,
+					true, true, HitGlowParticle.SPRITE_GLOW, false);
 		}
 		if (LOG) LOGGER.info("[HITSFX] vfx {} {} {} dist={} total={}{}", e.kind, e.material, e.caliber, String.format("%.1f", dist), p.total(),
 				flashOnly ? " (budget: flash only)" : "");
 		if (flashOnly) return;
-		float width = (float) (0.02 + 0.045 * k);
+		float width = (float) (0.012 + 0.018 * k);
 		for (int i = 0; i < p.sparks; i++) {
 			double[] dir;
 			Vec3 from = face;
@@ -104,46 +108,53 @@ public final class HitVfxClient {
 				life = (p.style == HitVfxPlan.STYLE_PENETRATE ? 5 : 3) + RANDOM.nextInt(5);
 			}
 			double v = p.sparkSpeed * (0.5 + RANDOM.nextDouble());
-			spark(mc, from, dir, v, life, width, 1.6f, SPARK_HOT[s], SPARK_COOL[s], 0.5f, 0.92f, false, true);
+			spark(mc, from, dir, v, life, width, 1.2f, SPARK_HOT[s], SPARK_COOL[s], 0.5f, 0.88f, false, true, false);
 		}
 		for (int i = 0; i < p.embers; i++) {
 			double[] dir = HitVfxMath.cone(n, Math.toRadians(85), RANDOM.nextDouble(), RANDOM.nextDouble());
-			double v = 0.08 + 0.22 * RANDOM.nextDouble();
+			double v = 0.06 + 0.16 * RANDOM.nextDouble();
 			int life = (p.style == HitVfxPlan.STYLE_PENETRATE ? 20 : 12) + RANDOM.nextInt(14);
-			Particle q = spark(mc, face, dir, v, life, width * 1.2f, 0.6f, EMBER_HOT, EMBER_COOL, 0.9f, 0.96f, true, true);
-			if (q != null) q.setParticleSpeed(dir[0] * v, dir[1] * v + 0.1, dir[2] * v);
+			Particle q = spark(mc, face, dir, v, life, width * 1.8f, 0.5f, EMBER_HOT, EMBER_COOL, 0.9f, 0.96f, true, true, false);
+			if (q != null) q.setParticleSpeed(dir[0] * v, dir[1] * v + 0.08, dir[2] * v);
 		}
 		for (int i = 0; i < p.chips; i++) {
-			double[] dir = HitVfxMath.cone(HitVfxMath.blend(n, UP, 0.5), Math.toRadians(60), RANDOM.nextDouble(), RANDOM.nextDouble());
-			double v = 0.15 + 0.3 * RANDOM.nextDouble();
-			spark(mc, face, dir, v, 20 + RANDOM.nextInt(15), (float) (0.03 + 0.06 * k), 0.5f, CHIP, CHIP, 1.0f, 0.97f, true, false);
+			double[] dir = HitVfxMath.cone(HitVfxMath.blend(n, UP, 0.6), Math.toRadians(50), RANDOM.nextDouble(), RANDOM.nextDouble());
+			double v = 0.3 + 0.35 * RANDOM.nextDouble();
+			spark(mc, face, dir, v, 20 + RANDOM.nextInt(15), (float) (0.03 + 0.04 * k), 0.4f, CHIP, CHIP, 1.0f, 0.97f, true, false, false);
 		}
 		if (p.tracer > 0) {
-			spark(mc, face, p.r, 2.0 + k, (int) Math.round(5 + 3 * k), (float) (0.05 + 0.06 * k), 2.5f, TRACER_HOT, TRACER_COOL, 0.05f, 0.99f,
-					false, true);
+			spark(mc, face, p.r, 1.5 + 0.8 * k, (int) Math.round(5 + 3 * k), (float) (0.03 + 0.03 * k), 2.0f, TRACER_HOT, TRACER_COOL, 0.05f,
+					0.99f, false, true, false);
 		}
 		if (p.hotLife > 0) {
-			HitGlowParticle h = glow(mc, face, Vec3.ZERO, p.hotLife, p.hotSize, p.hotSize * 0.7f, HOT_SPOT[s], 0.95f, true,
+			Vec3 hp = pull(face, toCam, p.hotSize, dist);
+			HitGlowParticle h = glow(mc, hp, Vec3.ZERO, p.hotLife, p.hotSize, p.hotSize * 0.7f, HOT_SPOT[s], 0.95f, false, true,
 					HitGlowParticle.SPRITE_GLOW, true);
-			if (h != null && anchor != null) h.anchor(anchor, face.x - at.x, face.y - at.y, face.z - at.z);
+			if (h != null && anchor != null) h.anchor(anchor, hp.x - at.x, hp.y - at.y, hp.z - at.z);
 		}
 		for (int i = 0; i < p.fire; i++) {
 			double[] dir = HitVfxMath.cone(n, Math.toRadians(25), RANDOM.nextDouble(), RANDOM.nextDouble());
 			double v = 0.06 + 0.06 * RANDOM.nextDouble();
-			float size = (float) ((0.35 + 0.25 * RANDOM.nextDouble()) * k);
-			glow(mc, face.add(n[0] * 0.2, n[1] * 0.2, n[2] * 0.2), new Vec3(dir[0] * v, dir[1] * v, dir[2] * v), 5 + RANDOM.nextInt(4), size,
-					size * 1.6f, FIRE, 0.85f, true, HitGlowParticle.SPRITE_GLOW, true);
+			float size = (float) ((0.18 + 0.14 * RANDOM.nextDouble()) * k);
+			glow(mc, pull(face.add(n[0] * 0.2, n[1] * 0.2, n[2] * 0.2), toCam, size, dist), new Vec3(dir[0] * v, dir[1] * v, dir[2] * v),
+					5 + RANDOM.nextInt(4), size, size * 1.6f, FIRE, 0.85f, false, true, HitGlowParticle.SPRITE_GLOW, true);
 		}
 		for (int i = 0; i < p.smoke; i++) {
 			ParticleOptions type = p.style == HitVfxPlan.STYLE_PENETRATE ? ParticleTypes.LARGE_SMOKE : ParticleTypes.SMOKE;
 			vanilla(mc, type, face, n[0] * 0.04 + jitter(0.02), n[1] * 0.04 + 0.03 + jitter(0.01), n[2] * 0.04 + jitter(0.02));
 		}
 		if (p.style == HitVfxPlan.STYLE_PENETRATE && k > 1.0) vanilla(mc, ParticleTypes.CAMPFIRE_COSY_SMOKE, face, 0, 0.04, 0);
-		if (p.debris > 0 || p.dust > 0) surface(mc, level, p, at, face);
+		if (p.debris > 0 || p.dust > 0) surface(mc, level, p, at, face, toCam, dist);
+	}
+
+	/** Towards the camera by a billboard's half size (at most 1.5 blocks, never past the camera). */
+	static Vec3 pull(Vec3 at, Vec3 toCam, double half, double dist) {
+		double d = Math.min(Math.min(half, 1.5), Math.max(0.0, dist - 0.5));
+		return at.add(toCam.x * d, toCam.y * d, toCam.z * d);
 	}
 
 	/** Block debris thrown up in a crown, and dust in the block's own colour (earth / stone / wood). */
-	private static void surface(Minecraft mc, ClientLevel level, HitVfxPlan p, Vec3 at, Vec3 face) {
+	private static void surface(Minecraft mc, ClientLevel level, HitVfxPlan p, Vec3 at, Vec3 face, Vec3 toCam, double dist) {
 		double[] n = p.n;
 		BlockPos pos = BlockPos.containing(at.x - n[0] * 0.2, at.y - n[1] * 0.2, at.z - n[2] * 0.2);
 		if (!level.isLoaded(pos)) return;
@@ -163,9 +174,10 @@ public final class HitVfxClient {
 		for (int i = 0; i < p.dust; i++) {
 			double[] dir = HitVfxMath.cone(crown, Math.toRadians(30), RANDOM.nextDouble(), RANDOM.nextDouble());
 			double v = 0.03 + 0.05 * RANDOM.nextDouble();
-			float size = (float) ((0.5 + 0.9 * k) * (0.8 + 0.4 * RANDOM.nextDouble()));
-			glow(mc, face.add(dir[0] * 0.3 * k, dir[1] * 0.3 * k, dir[2] * 0.3 * k), new Vec3(dir[0] * v, dir[1] * v + 0.015, dir[2] * v),
-					24 + RANDOM.nextInt(20), size, size * 2.2f, tint, 0.55f, false, HitGlowParticle.SPRITE_DUST, false);
+			float size = (float) ((0.25 + 0.4 * k) * (0.8 + 0.4 * RANDOM.nextDouble()));
+			glow(mc, pull(face.add(dir[0] * 0.3 * k, dir[1] * 0.3 * k, dir[2] * 0.3 * k), toCam, size, dist),
+					new Vec3(dir[0] * v, dir[1] * v + 0.015, dir[2] * v), 24 + RANDOM.nextInt(20), size, size * 2.2f, tint, 0.45f, false, false,
+					HitGlowParticle.SPRITE_DUST, false);
 		}
 	}
 
@@ -181,17 +193,17 @@ public final class HitVfxClient {
 	}
 
 	private static HitSparkParticle spark(Minecraft mc, Vec3 from, double[] dir, double v, int life, float width, float lengthTicks, int hot,
-	                                      int cool, float gravity, float friction, boolean physics, boolean additive) {
+	                                      int cool, float gravity, float friction, boolean physics, boolean bright, boolean additive) {
 		Particle q = mc.particleEngine.createParticle(ModParticles.HIT_SPARK.get(), from.x, from.y, from.z, dir[0] * v, dir[1] * v, dir[2] * v);
 		if (!(q instanceof HitSparkParticle sp)) return null;
-		return sp.setup(life, width, lengthTicks, hot, cool, gravity, friction, physics, additive);
+		return sp.setup(life, width, lengthTicks, hot, cool, gravity, friction, physics, bright, additive);
 	}
 
 	private static HitGlowParticle glow(Minecraft mc, Vec3 at, Vec3 vel, int life, float size0, float size1, int rgb, float alpha, boolean additive,
-	                                    int sprite, boolean flicker) {
+	                                    boolean bright, int sprite, boolean flicker) {
 		Particle q = mc.particleEngine.createParticle(ModParticles.HIT_GLOW.get(), at.x, at.y, at.z, vel.x, vel.y, vel.z);
 		if (!(q instanceof HitGlowParticle g)) return null;
-		return g.setup(life, size0, size1, rgb, alpha, additive, sprite, flicker);
+		return g.setup(life, size0, size1, rgb, alpha, additive, bright, sprite, flicker);
 	}
 
 	/** Vanilla particle with the exact velocity (the vanilla constructors randomise and rescale it). */

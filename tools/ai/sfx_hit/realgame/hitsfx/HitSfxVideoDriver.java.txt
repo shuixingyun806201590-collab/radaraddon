@@ -65,7 +65,7 @@ public final class HitSfxTestDriver {
   static final double[][] VFX_CAM = {
       {33.5, Y + 2.8, -6.0, 40, Y + 1.5, 0.5},     // A thin iron
       {33.5, Y + 2.8, 4.0, 40, Y + 1.5, 10.5},     // B thick iron
-      {51.0, Y + 2.5, 14.0, 58, Y + 0.2, 20.5},    // C ricochet on the floor (lands about x = 58)
+      {44.5, Y + 2.5, 14.0, 50.5, Y + 0.2, 20.5},  // C ricochet on the floor (run 1: lands at x = 50.5)
       {33.5, Y + 2.8, 24.0, 40, Y + 1.5, 30.5},    // D dirt
       {19.0, Y + 3.0, 34.0, 25, Y + 0.0, 40.5},    // E water
       {33.5, Y + 2.8, 44.0, 40, Y + 1.5, 50.5},    // F autocannon on iron

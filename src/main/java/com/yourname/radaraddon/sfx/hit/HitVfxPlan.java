@@ -26,6 +26,7 @@ public final class HitVfxPlan {
 	public final double k;
 	/** Unit vectors: face normal (towards the shooter), incoming direction, CBC bounce direction. */
 	public final double[] n, d, r;
+	/** Billboard half sizes in blocks (the quad is twice as wide), glow alpha. */
 	public final float flashSize, glowSize, glowAlpha, hotSize;
 	public final int flashLife, hotLife;
 	public final int sparks, embers, chips, tracer, fire, smoke, debris, dust;
@@ -132,7 +133,7 @@ public final class HitVfxPlan {
 		double[] dd = HitVfxMath.fixDir(dir, nn);
 		double[] rr = HitVfxMath.reflect(dd, nn);
 		double k = pick(caliber, 0.45, 0.75, 1.2);
-		double speed = pick(caliber, 0.5, 0.75, 1.0);
+		double speed = pick(caliber, 0.35, 0.45, 0.55);
 		float farScale = far ? 1.5f : 1f;
 		boolean minimal = setting == SETTING_MINIMAL;
 		// steel landings (a round skipping on a deck) look like a weak non-penetration
@@ -148,9 +149,9 @@ public final class HitVfxPlan {
 					c[2] = n(pick(caliber, 0, 4, 10), f);
 					c[3] = far || minimal || lod < 0.3 ? 0 : 1;
 					c[5] = n(pick(caliber, 0, 1, 2), f);
-					return cap(new HitVfxPlan(STYLE_RICOCHET, material, k, nn, dd, rr, pick(caliber, 0.6, 1.1, 2.0) * farScale, 2,
-							pick(caliber, 1.8, 3.3, 6.0) * farScale, 0.35f, c, hot(far, minimal, pick(caliber, 6, 10, 16)),
-							pick(caliber, 0.12, 0.2, 0.3), 0.0, 0.45, speed));
+					return cap(new HitVfxPlan(STYLE_RICOCHET, material, k, nn, dd, rr, pick(caliber, 0.25, 0.45, 0.8) * farScale, 2,
+							pick(caliber, 0.45, 0.8, 1.4) * farScale, 0.35f, c, hot(far, minimal, pick(caliber, 6, 10, 16)),
+							pick(caliber, 0.12, 0.18, 0.26), 0.0, 0.45, speed));
 				}
 				case PENETRATE: {
 					c[0] = n(pick(caliber, 10, 24, 40), f);
@@ -158,18 +159,18 @@ public final class HitVfxPlan {
 					c[2] = n(pick(caliber, 0, 2, 5), f);
 					c[4] = n(pick(caliber, 1, 3, 5), f);
 					c[5] = n(pick(caliber, 1, 2, 4), f);
-					return cap(new HitVfxPlan(STYLE_PENETRATE, material, k, nn, dd, rr, pick(caliber, 0.6, 1.3, 2.4) * farScale, 3,
-							pick(caliber, 2.1, 4.5, 8.4) * farScale, 0.45f, c, hot(far, minimal, pick(caliber, 12, 20, 30)),
-							pick(caliber, 0.14, 0.24, 0.36), 0.4, 0.0, speed));
+					return cap(new HitVfxPlan(STYLE_PENETRATE, material, k, nn, dd, rr, pick(caliber, 0.25, 0.55, 1.0) * farScale, 3,
+							pick(caliber, 0.5, 1.0, 1.8) * farScale, 0.4f, c, hot(far, minimal, pick(caliber, 12, 20, 30)),
+							pick(caliber, 0.14, 0.22, 0.32), 0.4, 0.0, speed));
 				}
 				default: {   // NONPEN (and steel landings)
 					c[0] = n(pick(caliber, 8, 18, 32), f * weak);
 					c[1] = n(pick(caliber, 2, 4, 8), f * weak);
 					c[2] = n(pick(caliber, 0, 3, 6), f * weak);
 					c[5] = n(pick(caliber, 0, 1, 2), f * weak);
-					return cap(new HitVfxPlan(STYLE_NONPEN, material, k, nn, dd, rr, (float) (pick(caliber, 0.5, 0.9, 1.6) * farScale * weak), 2,
-							(float) (pick(caliber, 1.5, 2.7, 4.8) * farScale * weak), 0.3f, c, hot(far, minimal, pick(caliber, 4, 8, 12)),
-							pick(caliber, 0.1, 0.16, 0.24), 0.0, 0.0, speed * (0.8 + 0.2 * weak)));
+					return cap(new HitVfxPlan(STYLE_NONPEN, material, k, nn, dd, rr, (float) (pick(caliber, 0.2, 0.38, 0.65) * farScale * weak), 2,
+							(float) (pick(caliber, 0.36, 0.68, 1.2) * farScale * weak), 0.3f, c, hot(far, minimal, pick(caliber, 4, 8, 12)),
+							pick(caliber, 0.1, 0.15, 0.22), 0.0, 0.0, speed * (0.8 + 0.2 * weak)));
 				}
 			}
 		}
@@ -189,9 +190,9 @@ public final class HitVfxPlan {
 				c[7] = n(pick(caliber, 1, 3, 5), f);
 				break;
 		}
-		float flash = material == HitSfxMaterial.CONCRETE ? pick(caliber, 0.0, 0.4, 0.8) : pick(caliber, 0.0, 0.0, 0.6);
+		float flash = material == HitSfxMaterial.CONCRETE ? pick(caliber, 0.0, 0.18, 0.35) : pick(caliber, 0.0, 0.0, 0.3);
 		if (!(flash > 0) && far) return EMPTY;   // nothing left to show that far
-		return cap(new HitVfxPlan(STYLE_SURFACE, material, k, nn, dd, rr, flash * farScale, 2, flash * 2.5f * farScale, 0.25f, c, 0, 0f,
+		return cap(new HitVfxPlan(STYLE_SURFACE, material, k, nn, dd, rr, flash * farScale, 2, flash * 1.8f * farScale, 0.25f, c, 0, 0f,
 				0.0, 0.0, speed * 0.6));
 	}
 
