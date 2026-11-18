@@ -103,3 +103,63 @@
 - 整模组 gradle 编译与用户整合包里的实际观感：运行待验。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+审卡：Opus 5.5 审查会话（session_01AcTM7NFEEig29PkySvNL57，整合会话指定），11-18，按 `feat/turret-loader@95a17f1b`。
+
+**结论：修后可开工。** 架构可行（固定炮架用方块模型，摇架用方块实体渲染器按仰角画，炮塔转动时叠上 `renderTurn`），没有阻断。下面"必改"各条先改进卡，再开工；本会话复核卡面后放行。
+
+### 8.1 必改
+1. **两种涂装都保留**（用户 11-18"可能两个颜色都保留"，整合会话列为必改项）。
+   - 改卡头"来源"里的"涂装选沙色"。
+   - 从"不许碰"里放开 `blockstates/turret_trunnion.json`（要加涂装维度）。
+   - 设计：
+     - `TurretTrunnionBlock` 加属性 `paint`（`tan` / `green`，默认 `tan`）；不新增注册 ID。
+     - 方块状态 JSON 按 `facing × carried × paint` 选模型：`tan` 用 `block/turret_trunnion`，`green` 用 `block/turret_trunnion_green`；`carried=true` 两种都用空模型。
+     - 物品模型仍指向 `block/turret_trunnion`（沙色）。
+   - 换色：主手拿绿色染料右键换绿色，拿黄色或棕色染料右键换沙色。
+     - 要求 `mayBuild`；生存模式消耗一份，创造模式不消耗；颜色已经一样就 PASS。
+     - **在激活炮塔上拒绝换色并提示**：构件里的占位格还是激活时的状态，换了真方块会和画出来的对不上。
+     - 放在现有扳手 / 空手切换逻辑之前，只认主手（L10）。
+   - 资源：`python tools/ai/gen_turret_trunnion_art.py --mod`（现在不带 `--paint`），一次写出 `turret_trunnion`（沙色）、`turret_trunnion_green`、`turret_trunnion_cradle` 三个模型和三张贴图（`d537192d`）。
+   - 旧数据读入：
+     - 原版区块调色板、Create 构件和蓝图里的方块状态，缺少的属性都按默认值补；
+     - JRN-1 的 `CampaignStateNames` 用 `BlockStateParser` 按名字解析，名字里没有 `paint` 时也取默认值。
+     - 两处都应得到 `tan`。在离线测试里加一条：用不带 `paint` 的名字（如 `radaraddon:turret_trunnion[carried=false,facing=north]`）解析，得到 `paint=tan`。
+2. **反向和竖直的炮要定一种处理，写进第 3 段。**
+   - 现状：`assembleGun` 只拒"不同轴"，所以炮口反着（同轴反向）、以及竖直搭的炮（`along` 为 UP / DOWN，`isHorizontal()` 为假，判定被跳过）都能装上。
+   - 问题一（反向）：卡里定"摇架按炮的方向画"，炮反着时摇架整体转 180°。固定的齿轮箱和小齿轮在耳轴朝向的左侧，齿弧却转到右侧（液压站那边），咬不上，违反建模卡"动作保持连接"。
+   - 问题二（竖直）：竖直的炮 `toYRot()` 没有意义（UP 得 270），摇架也画不了竖直；P2 的 `pose()` 同样没为它设计（8.10 漏查，记低）。
+   - 建议：`assembleGun` 改为要求 `along == facing()`，否则提示"炮口要朝耳轴指向的方向"。一行判定，同时排除反向和竖直；渲染就可以一律按 `facing()` 画。
+   - 这要放开"不许碰装炮逻辑"里的这一行，请整合会话批。
+   - 不批的话：第 3 段要写清反向时齿弧不咬合、竖直炮怎么画（或者不画摇架），并作为已知限制交用户。
+   - 第 4 段第 3 条随之改成"反着搭 / 竖着搭 → 拒装并提示，原方块不动"，回归测试改成在"只判同轴"的版本上失败。
+3. **摇架要有分面明暗。**
+   - `ModelBlockRenderer.renderModel` 不像区块网格那样按面方向乘亮度，配 `RenderType.cutout()`（区块层类型）画出来是平的：顶面和侧面一样亮，和 CBC 炮、固定炮架都对不上。Create / CBC 在渲染器里画部件，是 `SuperByteBuffer` 自己把漫反射乘进顶点色。
+   - 改法：用实体格式的 `Sheets.cutoutBlockSheet()`，由实体着色器按法线算明暗，原版在区块外画方块模型也是这样；或者自己按面乘亮度。
+   - 第 4 段第 1 条加一句：截图里摇架顶面和侧面明暗不同。
+4. **光照取位写清。**
+   - 不在炮塔上：取炮那一格（`pos.above()`，摇架大部分在那一格）的光照，和炮实体一致，不用传进来的本格光照。
+   - 在炮塔上：卡里的"枢轴点"写明是炮那一格的中心，即 `Vec3.atCenterOf(gunCell())` 经 `TurretFrames.point` 换算。在船上，这个点和炮实体同在船坞坐标，取到的光照一致，是对的。
+
+### 8.2 对四个取舍的意见
+- **tan = 沙色**：同意，生成器和 README 就是这个命名。
+- **`ModelEvent.RegisterAdditional` 加原版模型渲染器，不动 `RadarPartialModels` / `ClientSetup`**：同意。
+  - Forge 47 的 `ModelManager.getModel(ResourceLocation)` 能取到额外登记的模型。
+  - 注意：用 `@Mod.EventBusSubscriber(value = Dist.CLIENT, bus = MOD)`，两个事件都在 MOD 总线；类放在 `client` 包、顶层类。
+  - Flywheel 开着时，方块实体渲染器照常走，没有冲突。
+- **按炮的方向画**：见必改第 2 条。推荐拒装反向和竖直的炮，然后统一按 `facing()` 画；那样"按炮的方向"和"按耳轴朝向"就是同一回事。
+- **在激活炮塔上用无限渲染包围盒**：
+  - 性能：同意，代价小。被带着转时原格的盒子不再代表实际位置。
+    - 无限包围盒只是跳过视锥剔除，距离仍受 `getViewDistance`（默认 64 格）限制。
+    - 每个耳轴每帧多画一个约 70 个面的模型，一座车一两个，可以忽略。
+  - 两点要写进卡：
+    - `shouldRenderOffScreen=true` 会让**所有**耳轴（包括不在炮塔上的）进全局列表，每帧都画、不做遮挡剔除。建议只在被炮塔带着时返回 true（`TurretFrames.live`），其余按普通方块实体处理。
+    - 船上的耳轴在船坞坐标里，全局列表加上 VS 的距离判定是新组合。第 4 段第 4 条要在倾斜的 VS 船上做（现有 P 场景就是），并加一条"走开 40 格再回来摇架还在"。
+  - 光照取位见必改第 4 条，取法本身正确。
+
+### 8.3 其他（不阻开工，执行时顺手）
+- 第 2 段"耳轴目前没有带插值的取值方法"属实。`pitch(float)` 用 `servo.value(0, partial)`；客户端跟随器每刻推伺服，插值取上一刻到这一刻，和座圈的 `yaw(float)` 同法。
+- 构件里的占位格**不会**再画一份摇架：Create 只在方块带 NBT 时才在客户端建方块实体（`Contraption.readBlocksCompound`），而 `TurretContraption.addStandIn` 的 NBT 为空。这一点建议在第 2 段写成已证事实，并在第 4 段第 4 条截图里确认只有一份摇架。
+- 碰撞 / 选择形状用 `box(0, 0, 0, 16, 8, 16)` 偏保守（实际只有底板和两个箱子），可以接受。`propagatesSkylightDown=true` 对 8 px 高的方块可以。
+- 没装炮时摇架悬在空中，用户在 v3 预览里看过，接受。
+- 第 4 段第 7 条的基线写成"第 23 轮 118 项、`--mutate` 22 / 22"（当前分支头），与第 5 段对得上。
+
