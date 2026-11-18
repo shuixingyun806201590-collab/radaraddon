@@ -111,7 +111,7 @@ REAL="$J/limb/*.java $J/vs2/VsFootInducer.java $J/vs2/ReflectCache.java $J/vehic
  $J/vehicle/wheel/WheelHeightProbe.java $J/world/LoadedBlocks.java $J/crane/rig/CranePartEntity.java $J/crane/rig/CranePartOwner.java $J/crane/rig/CranePartContraption.java
  $J/crane/rig/CranePartLighter.java $J/crane/rig/CraneRigLightMath.java $J/crane/rig/CraneRigServo.java $J/crane/rig/CraneRigFollow.java
  $J/crane/rig/CraneRigMath.java $J/crane/rig/CraneRigLayout.java $J/crane/CraneHoistMath.java $J/crane/TelescopicBoomMath.java
- $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java $J/client/FlwLightVolumeFlat.java
+ $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java $J/client/FlwLightVolumeFlat.java $J/client/LimbDriveClient.java
  $J/limb/damage/*.java $J/limb/art/*.java $J/block/SensorDisplayWrench.java $J/mixin/cbc/MixinAbstractCannonProjectileLimbArmor.java"   # LIMB-4 (CBC on CP)
 export JAVA_TOOL_OPTIONS=
 # LIMB-4 (11-18): javac's own exit status - an error in any source fails the build (it used to pass with a part of the classes

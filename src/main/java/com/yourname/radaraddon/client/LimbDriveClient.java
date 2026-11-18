@@ -1,0 +1,64 @@
+package com.yourname.radaraddon.client;
+
+import com.simibubi.create.content.contraptions.actors.seat.SeatEntity;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.limb.LimbDriveLogic;
+import com.yourname.radaraddon.limb.LimbDriveNetwork;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.Input;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * LIMB-5 (user 11-18 「那现在能否让驾驶员去操作了」): on a Create seat on a ship (no screen open), the movement keys the game
+ * already reads (W / S, A / D, jump, sprint - no new key mappings) go to the server as LimbDriveLogic bits: when they change,
+ * and every {@link #RESEND} ticks while any is held (the server lets them go after LimbDriveLogic#LEASE_TICKS without one);
+ * all let go is sent once. The server decides whether this seat drives a walker (LimbDrive#receive). Top-level class.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+public final class LimbDriveClient {
+	/** Ticks between resends of held keys (as the turret seat's 8, TelGunnerClient). */
+	static final int RESEND = 8;
+	private static int last, seq, since;
+
+	private LimbDriveClient() {}
+
+	@SubscribeEvent
+	public static void onClientTick(TickEvent.ClientTickEvent e) {
+		if (e.phase != TickEvent.Phase.END) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		LocalPlayer p = mc.player;
+		int keys = p != null && mc.screen == null && p.getVehicle() instanceof SeatEntity seat && onShip(seat) ? keys(p.input, mc) : 0;
+		since++;
+		if (keys != last || keys != 0 && since >= RESEND) {
+			LimbDriveNetwork.send(keys, ++seq);
+			last = keys;
+			since = 0;
+		}
+	}
+
+	/** The key bits of this tick's movement input (and the sprint key). */
+	static int keys(Input in, Minecraft mc) {
+		int k = 0;
+		if (in != null) {
+			k |= in.forwardImpulse > 0.0F ? LimbDriveLogic.W : in.forwardImpulse < 0.0F ? LimbDriveLogic.S : 0;
+			k |= in.leftImpulse > 0.0F ? LimbDriveLogic.A : in.leftImpulse < 0.0F ? LimbDriveLogic.D : 0;
+			k |= in.jumping ? LimbDriveLogic.JUMP : 0;
+		}
+		k |= mc.options.keySprint.isDown() ? LimbDriveLogic.SPRINT : 0;
+		return k;
+	}
+
+	/** The seat is in a VS shipyard chunk (a ship's seat; false without VS). */
+	private static boolean onShip(SeatEntity seat) {
+		BlockPos at = seat.blockPosition();
+		return VS2ReflectionHelper.isOfficialShipyardChunk(seat.level(), at.getX() >> 4, at.getZ() >> 4);
+	}
+}

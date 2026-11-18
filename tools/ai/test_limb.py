@@ -617,7 +617,8 @@ def main():
     check("LimbLeg.footCell(chain.cells.get(last), chain.hinges[last])" in asm, "assembly finds the foot: the tip cell of the last segment")
     gt = base[base.index("private void gaitTargets("):]
     gt = gt[:gt.index("\n\t}\n")]
-    check("now < gaitStart || gaitStop >= 0L && LimbGait.stopped(stopTicks, gaitRamp)" in gt
+    check(("now < gaitStart || gaitStop >= 0L && LimbGait.stopped(stopTicks, gaitRamp)" in gt
+           or "now < gaitStart || gaitStop >= 0L && (idle || LimbGait.stopped(stopTicks, gaitRamp))" in gt)   # LIMB-5: at no throttle at once
           and ("LimbGait.STAND_SPEED : LimbGait.walkSpeed(g, l)" in gt or "LimbPose.standServo(jumping, poseMoving(now), LimbPose.gap(s.values(), t)) : LimbGait.walkSpeed(g, l)" in gt)
           and "if (server && gaitStop >= 0L)" in gt and 'g.contains("A", Tag.TAG_DOUBLE) ? g.getDouble("A") : gaitCycle' in base,
           "gait: standing until the shared start tick, slowing down over a cycle after a stop (then the server ends the walk); 20 / 180 deg/s "
@@ -951,6 +952,54 @@ def main():
     lwk3 = rd("limb/LimbWalk.java")
     check(lwk3.count("String wrong = wrongWay(legs);") >= 3 and "l.wrongWay()" in lwk3 and "public boolean wrongWay()" in rd("limb/LimbLeg.java"),
           "R3h: stand / walk / turn on the spot refuse a leg whose wide joint bends the wrong way for it, and say how to turn it over")
+    # ---- LIMB-5 (user 11-18 「那现在能否让驾驶员去操作了」): driving from a Create seat; the logic: tools/ai/test_limb_walk.py ----
+    dnet, dpk, drv, dev, dcl = (rd(x) for x in ("limb/LimbDriveNetwork.java", "limb/LimbDrivePacket.java", "limb/LimbDrive.java",
+                                                "limb/LimbDriveEvents.java", "client/LimbDriveClient.java"))
+    mod = rd("RadarAddonMod.java")
+    check('new ResourceLocation("radaraddon", "limb_drive")' in dnet and 'PROTOCOL = "1";' in dnet and "() -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals" in dnet
+          and "CHANNEL.registerMessage(0, LimbDrivePacket.class, LimbDrivePacket::encode, LimbDrivePacket::decode, LimbDrivePacket::handle," in dnet
+          and "Optional.of(NetworkDirection.PLAY_TO_SERVER)" in dnet and mod.count("LimbDriveNetwork.register();") == 1
+          and "LimbDrive" not in rd("network/RadarAddonNetwork.java"),
+          "LIMB-5: its own channel radaraddon:limb_drive, protocol 1, id 0 client to server only, registered once from the mod (main channel untouched)")
+    check("buf.writeByte(m.keys);" in dpk and "buf.writeVarInt(m.seq);" in dpk and "new LimbDrivePacket(buf.readUnsignedByte(), buf.readVarInt())" in dpk
+          and "this.keys = keys & LimbDriveLogic.ALL;" in dpk and "c.enqueueWork(() -> LimbDrive.receive(c.getSender(), m.keys, m.seq));" in dpk
+          and "c.setPacketHandled(true);" in dpk,
+          "LIMB-5 packet: key bits (masked to the six keys) and a var-int sequence; handled on the server thread with the sender")
+    rcv = body(drv, "public static void receive(ServerPlayer p, int keys, int seq)")
+    check("!(p.getVehicle() instanceof SeatEntity seat)" in rcv and "if (ship == null) {" in rcv and "LimbWalk.legs(level, at).isEmpty()" in rcv
+          and "LimbDriveLogic.fresh(now, d.lastTick)" in rcv and "return;   // someone else drives it" in rcv
+          and "d.lastTick == now || d.seq != Integer.MIN_VALUE && seq - d.seq <= 0" in rcv and "d.keys = keys & LimbDriveLogic.ALL;" in rcv
+          and rcv.index("d.lastTick == now") < rcv.index("d.seq = seq;") < rcv.index("d.lastTick = now;"),
+          "LIMB-5 server: keys only from a player on a Create seat on a ship with legs, one a tick, sequence going up, one driver a walker "
+          "until the lease runs out (TK-007 §5)")
+    dtk = body(drv, "public static void tick(MinecraftServer server)")
+    check("boolean fresh = seated && LimbDriveLogic.fresh(now, d.lastTick);" in dtk and "int keys = fresh ? d.keys : 0;" in dtk
+          and "it.remove();   // let go and settled" in dtk and "TickEvent.Phase.END" in dev and "LimbDrive.tick(e.getServer());" in dev
+          and "public static void onServerStopped(ServerStoppedEvent e)" in dev and "LimbDrive.clear();" in dev
+          and "VsPhysics.directionToLocal(ship, look, false)" in drv,
+          "LIMB-5 server tick: a driver off the seat or silent past the lease counts as all keys let go; the table emptied when the server "
+          "stops; the look turned into the ship's frame (TK-004)")
+    check("value = Dist.CLIENT" in dcl and "mc.screen == null && p.getVehicle() instanceof SeatEntity seat && onShip(seat) ? keys(p.input, mc) : 0" in dcl
+          and "VS2ReflectionHelper.isOfficialShipyardChunk(" in dcl and "static final int RESEND = 8;" in dcl
+          and "if (keys != last || keys != 0 && since >= RESEND) {" in dcl and "LimbDriveNetwork.send(keys, ++seq);" in dcl
+          and "KeyMapping" not in dcl,
+          "LIMB-5 client: sends only seated on a ship's Create seat with no screen open - the game's own movement input (no new keys), "
+          "on change and every 8 ticks while held")
+    gtg = body(bee, "private void gaitTargets(")
+    check({"TA", "TF", "TT", "TR"} <= set(gkeys) and 'g.contains("TA", Tag.TAG_LONG) ? g.getLong("TA") : -1L' in bee
+          and "g.throttle = throttleNow(now);" in gtg and "if (!walking() || spinning()) {" in body(bee, "public boolean setThrottle(long now, double to)")
+          and all("thrAt = -1L;" in body(bee, fn) for fn in ("public boolean relax(double speed)", "private void endGait()",
+                                                             "public boolean beginGait(int mode, long start, LimbGaitParams g)"))
+          and "c.throttle = throttle;" in rd("limb/LimbGaitParams.java") and "b.setThrottle(now, to)" in lwk3
+          and "g.stride = s[0] * thr;" in rd("limb/LimbLegControl.java") and "g.stride *= thr;" in rd("limb/LimbLegControl.java")
+          and "boolean idle = walk && throttleNow(now) <= 0.0;" in gtg and "gaitStop >= 0L && (idle || LimbGait.stopped(stopTicks, gaitRamp))" in gtg,
+          f"LIMB-5: the throttle saved under new gait keys (TA / TF / TT / TR; absent: full) and synced, set only on a walk (not on the spot), "
+          f"cleared by a new gait / relax / its end; the gait's copy carries it; it scales the stride where the legs steer (both sides); "
+          f"a stop at no throttle ends the walk at once - {gkeys}")
+    dkeys = ("stand", "walk", "walk_fast", "spin_left", "spin_right", "spin_stop", "stop", "jump", "lie", "refused")
+    check(all(f"message.radaraddon.limb_drive.{k}" in en and f"message.radaraddon.limb_drive.{k}" in zh for k in dkeys)
+          and '"message.radaraddon.limb_drive." + key' in drv and '"message.radaraddon.limb_drive.refused", said' in drv,
+          "LIMB-5: the driver's action-bar messages in both languages")
     print(f"limb: {PASS}/{PASS + FAIL} checks passed")
     return 1 if FAIL else 0
 

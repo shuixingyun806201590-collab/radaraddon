@@ -2793,5 +2793,15 @@
   "message.radaraddon.limb_base.repair_walking": "先让步行机停下再修腿",
   "message.radaraddon.limb_base.repairing": "正在修腿：%s%%",
   "message.radaraddon.limb_base.repaired": "腿已修好",
-  "entity.radaraddon.limb_debris": "腿部残骸"
+  "entity.radaraddon.limb_debris": "腿部残骸",
+  "message.radaraddon.limb_drive.stand": "步行机：站起",
+  "message.radaraddon.limb_drive.walk": "步行机：前进（慢档 %s m/s，松开 W 减速停下，S 刹车）",
+  "message.radaraddon.limb_drive.walk_fast": "步行机：前进（快档 %s m/s，松开 W 减速停下，S 刹车）",
+  "message.radaraddon.limb_drive.spin_left": "步行机：原地左转",
+  "message.radaraddon.limb_drive.spin_right": "步行机：原地右转",
+  "message.radaraddon.limb_drive.spin_stop": "步行机：停止原地转",
+  "message.radaraddon.limb_drive.stop": "步行机：停下",
+  "message.radaraddon.limb_drive.jump": "步行机：起跳",
+  "message.radaraddon.limb_drive.lie": "步行机：趴下（W / A / D 站起）",
+  "message.radaraddon.limb_drive.refused": "步行机：%s"
 }

@@ -2731,5 +2731,15 @@
   "message.radaraddon.limb_base.repair_walking": "Stop the walker first to repair the leg",
   "message.radaraddon.limb_base.repairing": "Repairing the leg: %s%%",
   "message.radaraddon.limb_base.repaired": "Leg repaired",
-  "entity.radaraddon.limb_debris": "Leg Debris"
+  "entity.radaraddon.limb_debris": "Leg Debris",
+  "message.radaraddon.limb_drive.stand": "Walker: standing up",
+  "message.radaraddon.limb_drive.walk": "Walker: forward (slow, %s m/s; let go of W to slow and stop, S brakes)",
+  "message.radaraddon.limb_drive.walk_fast": "Walker: forward (fast, %s m/s; let go of W to slow and stop, S brakes)",
+  "message.radaraddon.limb_drive.spin_left": "Walker: turning left on the spot",
+  "message.radaraddon.limb_drive.spin_right": "Walker: turning right on the spot",
+  "message.radaraddon.limb_drive.spin_stop": "Walker: stops turning",
+  "message.radaraddon.limb_drive.stop": "Walker: stopping",
+  "message.radaraddon.limb_drive.jump": "Walker: jump",
+  "message.radaraddon.limb_drive.lie": "Walker: lying down (W / A / D stand it up)",
+  "message.radaraddon.limb_drive.refused": "Walker: %s"
 }
