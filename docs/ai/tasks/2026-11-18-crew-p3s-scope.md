@@ -1,30 +1,40 @@
-# CREW-P3S 炮镜接入车组炮手视角：车上炮装了炮镜，乘员座轻按 Shift 就用那具炮镜瞄准
+# CREW-P3S T0 炮镜改为车组专用：车上炮挂了 T0 炮镜，乘员座轻按 Shift 就用它瞄准；可切鼠标 / 手动转炮
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（待用户拍板 §3.0 的 S1–S4；待 CREW-P3 合线后写死基线）
-- 来源：用户 11-18 原话：“我们 mod 之前做过两个炮镜……他们几乎没什么关联性，差不多就只能专门一个使用，比如没有和我们的炮手视角挂钩，无法 Shift 进入使用不了”。依赖 CREW-P3（卡 `docs/ai/tasks/2026-11-18-crew-p3-gunner.md`，在分支 `feat/crew-p3-gunner`，未合线）（车组炮手：轻按 Shift 进视角、经炮手限速瞄准、实物弹药），本卡在它之上加“用这门炮已装的炮镜当炮手视角”。
+- 状态：草稿（用户 11-18 已拍板 S1–S4，见 §3.0；S2 的具体手感待用户确认；待 CREW-P3 合线后写死基线）
+- 来源：
+  - 用户 11-18 原话：“我们 mod 之前做过两个炮镜……他们几乎没什么关联性，差不多就只能专门一个使用，比如没有和我们的炮手视角挂钩，无法 Shift 进入使用不了”。
+  - 拍板：“s1 不保留了，炮镜就专门给车组使用了；s2 这个可以保留，就是换成开关；s3 现代炮镜估计完全重置，专门补设定的时候给你；s4 一个炮手只能用一个炮镜，并且也只能操纵一门炮和并列机枪，之后再做多炮手多炮管”。
+  - 依赖 CREW-P3（卡 `docs/ai/tasks/2026-11-18-crew-p3-gunner.md`，在分支 `feat/crew-p3-gunner`，未合线）。
+- 范围：**只做 T0 光学炮镜（`cannon_scope`）**。现代炮镜（`cannonscope_1/2`）等用户补设定后另开卡重做，本卡不碰它的代码与行为。
 - 执行：建议 CREW 会话（P3 作者，`crew/` 与 `CrewGunView` 的 owner）在 P3 合线后接，Claude Opus 5.5 / 高；允许替代：新开 Opus 5.5 会话（须先读 P3 卡全文）。**由用户 / 整合会话指定，不自动派发。**
 - 准入：能推送 GitHub、能在 TK-017 容器真客户端跑（台上装 CBC；没有 TAOV）
 - 审查：Opus 5.5 审查子会话（写卡人可审代码；不是执行会话）
 - 基线：P3 合线后的 `integrate-20261014@<开工时写死>`｜分支：`feat/crew-p3s-scope`
 - 部署：本卡不部署；合线后由 Grok 构建部署
 - 相关技术卡：[TK-018](../../../工作经验/tech/TK-018-crew-control.md)（不变量 0、1、3、6、10、12、14、15、16）、[TK-010](../../../工作经验/tech/TK-010-taov-tank-turret.md)；技术卡索引按“镜 / scope”搜过，没有炮镜专卡
-- 不许碰：已有 Registry ID（`cannon_scope`、`cannonscope_1`、`cannonscope_2`）、炮镜方块实体 NBT 键、`radaraddon_cannon_scopes` 存档；主通道 `RadarAddonNetwork` 的炮镜包（不加、不改、不升协议）；炮镜**单独使用**的现有行为（走到炮旁右键进镜、WASD 经 TAOV 玩家炮控器转炮、红石脉冲开火）；`GroundGunnery` 开火闸
+- 不许碰：
+  - 已有 Registry ID（`cannon_scope`、`cannonscope_1`、`cannonscope_2`）、炮镜方块实体 NBT 键、存档 `radaraddon_cannon_scopes`（读可以，格式不改）；
+  - 主通道 `RadarAddonNetwork` 的炮镜包：不加、不删、不改字段、不升协议，单独进镜只在服务端拒绝；
+  - 现代炮镜全部代码（`ModernCannonScope*`、`GunnerSeatOps` 的现代炮镜自动进镜）；
+  - `GroundGunnery` 开火闸。
 
 ## 1 玩家可见结果
-1. 车上的炮装了炮镜（T0 光学炮镜挂在炮座上，或现代炮镜方块 / 物品绑定了这门炮），坐在任一乘员座**轻按 Shift** → 打开的炮手视角就是这具炮镜：
-   - 眼点在炮镜的目镜位置（不再是“炮耳轴上方 0.8 格”）；
-   - 十字线是这具炮镜自己的分划（`de_tzf` / `de_88` / `su_tsh` / `us_m70` / `us_tel`），带按弹种算的密位表；
-   - 倍率范围、默认倍率用这具炮镜的设置，滚轮调；
-   - 现代炮镜额外有：日间 / 夜视 / 热像切换（N）、距离读数、GPS 点。
-2. 瞄准、开火、装填照 CREW-P3：鼠标看哪里，炮手就限速把炮转过去并按距离抬炮；左键开火要等对准和装填；弹药扣车上实物。炮镜单独使用时的 WASD 操炮在车组模式里不起作用。
-3. 车上没有炮镜 → 仍是 P3 的通用瞄准视角，行为不变。
-4. 互斥（TK-018 #6）：
-   - 有人正在**单独使用**这具炮镜 → 车组不碰这门炮，提示“炮镜有人在用”；
-   - 车组正在经这具炮镜瞄准 → 别人走过去右键进这具炮镜会被拒（提示同上）；
-   - 车组退出视角、下车、掉线、死亡、删船或回池 → 炮镜立即可以再单独使用。
-5. 炮镜单独使用的玩法完全不变（离开车组座位也能照旧用）。
+1. **车组专用（S1）**：T0 炮镜不再能单独使用。
+   - 走到炮旁空手右键挂件、点旧的放置方块、点炮的构件，一律进不了镜，提示“炮镜只能在车组乘员座上用（轻按 Shift）”。
+   - 挂、取、左右翻转炮镜（Shift + 空手 / 扳手）照旧。
+2. 车上的炮挂了 T0 炮镜，坐在任一乘员座**轻按 Shift** → 打开的炮手视角就是这具炮镜：
+   - 眼点在目镜；
+   - 十字线用挂件设置的分划（`de_tzf` / `de_88` / `su_tsh` / `us_m70` / `us_tel`），带按当前弹种算的密位表；
+   - 倍率用挂件设置的范围和默认值，滚轮调；归零距离照挂件设置显示。
+   - 车上没有炮镜 → 仍是 P3 的通用瞄准视角，不变。
+3. **两种转炮方式，按键切换（S2，默认 V，可改键）**：
+   - **鼠标瞄准**（默认）：同 P3，看哪里，炮手就限速把炮转过去，并按准星下的距离抬炮。
+   - **手动转炮**：同炮镜原来的手感，镜头跟着炮管走；W / S 抬、压炮管，A / D 左右转塔；速度用挂件设置的灵敏度（默认 0.4°/刻，Ctrl + 滚轮调）。仍经炮手限速，不超过炮塔转速。**手动转炮时你的 WASD 不开车**，你是唯一能开车的人时，车会松油门滑停，屏上提示。
+   - 左键开火、R 换弹种、弹药扣车上实物，两种方式都一样（同 P3）。
+4. **一个炮手一具炮镜、一门炮（S4）**：车组只认这辆车上的那一门炮（P3 已定：一船一门、一个操炮者），只用挂在这门炮上的那具 T0 炮镜。其他炮上的炮镜不参与，打开视角时不提示、不报错。并列机枪本卡不做，见 §3.3。
+5. 兜底：退出视角、下车、掉线、死亡、删船、回池时，炮镜占用全部放开；多人同车时只有一人在镜里。
 
 ## 2 已证事实（`integrate-20261014@7fbac5b7` + `feat/crew-p3-gunner@5d4f5909e`；审卡会话 11-18 读，子代理逐行核对，关键处主审亲查）
 **两套炮镜（各自独立，和车组无任何引用）**
@@ -55,71 +65,84 @@
 
 **TK-018 不变量（本卡涉及，违反 = 阻断）**：0、1（按船号缓存回池 / 删船清）、3（跨刻占用要有释放路径：停服、删船、回池、掉线、死亡）、6（每门炮一个写者，玩家亲手优先）、10（眼点、射线过 `inWorld`）、12（只读已加载区块 / 已有方块实体）、14（车组包走 `radaraddon:crew`，只带意图）、15（顶层类，客户端类不进专用服）、16。
 
-## 3 设计（定死；§3.0 待用户拍板）
-### 3.0 待用户拍板（按推荐先写）
-- **S1 保留单独使用？** 推荐保留：离开车组座位走过去右键照旧能用，只是同一时刻和车组互斥。
-- **S2 车组模式怎么操炮？** 推荐鼠标瞄准，经炮手限速转炮（和 P3 一样）。炮镜原有的 WASD 操炮只在单独使用时保留；车组模式里 WASD 仍是开车（P2）。
-- **S3 现代炮镜的测距怎么做？** 推荐车组模式里**持续测距**：P3 每刻本来就从瞄准点打一条射线，直接显示那个距离，最远按炮镜的 384 m 封顶，不需要按键。原来的 R 测距键在车组模式里不用，R 仍是 P3 的换弹种，避免同键冲突。
-- **S4 一门炮挂了多具炮镜（比如左右各一具）用哪具？** 推荐：优先坐在炮手座、并且绑定这门炮的现代炮镜方块（离炮手座最近的那具），其次 T0 挂件，再其次物品绑定（物品绑定要求玩家手里拿着才算）。
+## 3 设计（定死；§3.0 为用户 11-18 拍板）
+### 3.0 用户 11-18 已拍板
+- **S1 不保留单独使用**：T0 炮镜只给车组用，单独进镜的入口在服务端拒绝。
+  - 改的入口：`CannonScopeInteract.tryEnter`（L255，所有挂件进镜都经过它：客户端请求 L223、构件交互 L188-220），以及旧方块 `CannonScopeBlock.use`（L73）的进镜分支。
+  - 客户端仍会发 `RequestEnterCannonScopePacket`，服务端拒绝并发提示；包本身不改。
+  - **后果须告知用户**：没有乘员座的固定炮位（不在 VS 船上的炮）从此用不了 T0 炮镜（P3 的乘员座要求在船上）。
+- **S2 保留 WASD 手动转炮，做成开关**：新键 `key.radaraddon.crew_gun_aim_mode`（默认 V），鼠标瞄准 ⇄ 手动转炮，状态只在客户端，切换时提示。手感按炮镜原样（`CannonScopeClientController` 的 `steerSens`，默认 0.4、范围 0.05–4.0、步长 0.05，L55-58）。
+  - **待用户确认**：手动转炮时 WASD 改为转炮、不开车。我们推荐这样，否则同一组键一边开车一边转炮会打架。
+- **S3 现代炮镜**：等用户补设定后整体重做，本卡不碰。
+- **S4 一个炮手一具炮镜，只操纵一门炮和并列机枪**：一门炮挂多具 T0 炮镜不可能（挂件按炮座索引，一座一个），所以不用选。并列机枪留给下一张卡 CREW-P3C，多炮手、多炮管以后再做。
 
 ### 3.1 分层
-**职能层 `crew/`（不 import `cannon.*` 的 TAOV 部分 / `ai.ground`）**
-- `CrewGunOptics`（record，顶层）：`int kind`（NONE / T0 / MODERN）、`String reticle`、`float magMin, magMax, magDefault`、`int rangeZero`、`boolean nv`（现代：夜视 / 热像可用）、`boolean rangefinder`、`int maxRange`。
-- `CrewGunBackend` 新增：`@Nullable CrewGunOptics optics(level, ship)`；`boolean scopeBusy(level, ship, UUID except)`（有别人单独占用）；`boolean holdScope(level, ship, UUID player)` / `void releaseScope(level, ship)`（车组占用 / 释放）。`NONE` 后端给默认值。
+**职能层 `crew/`（不 import `ai.ground`、TAOV）**
+- `CrewGunOptics`（record，顶层）：`boolean present`、`String reticle`、`float magMin, magMax, magDefault`、`int rangeZero`、`float steerSens`。
+- `CrewGunBackend` 新增：
+  - `@Nullable CrewGunOptics optics(level, ship)`；
+  - `boolean holdScope(level, ship, UUID player)` / `void releaseScope(level, ship)`：车组占用 / 释放这具炮镜，防止任何残留的单独进镜路径和车组同时操作；
+  - `NONE` 后端给“无炮镜”。
+- `CrewGunIntent` 加 `boolean manual`（手动转炮）。手动模式下，客户端按 WASD 累加出想要的世界方向，仍放在 `yaw / pitch` 里发，**服务端路径不变**：射线、`aimPoint`、经炮手限速瞄准；`manual` 只用于日志和状态显示。
 - `CrewGun`：
-  - owner 判定加一条：`scopeBusy` → HAND（顺带补上 §2 所说的漏洞）。
-  - 进 GUN 时 `holdScope(controller)`。离开 GUN / IDLE 的所有路径（视角关、离座、掉线、死亡、删船、回池、停服）`releaseScope` 一次。
-  - 视角开着时，每刻把射线距离写进状态（持续测距）。
-- `CrewGunRules` 纯函数：`pickOptics(candidates…)`（S4 优先级）、`scopeOwner(...)`、`clampRange(hit, maxRange)`。
+  - 进 GUN 时 `holdScope`；
+  - 离开 GUN / IDLE 的所有路径（视角关、离座、掉线、死亡、删船、回池、停服）各 `releaseScope` 恰好一次；
+  - owner 判定加上 P3 审查 R1-M5：有人占着这门炮的炮镜且不是车组 → HAND（S1 之后理论上只剩旧档残留的占用）。
+- `CrewGunRules`（纯函数）：
+  - `steer(yaw, pitch, keys, sens, pitchMin, pitchMax)`：手动转炮一步，俯仰夹在炮座 `pitchRange` 内，`pitchRange` 由状态包带回；
+  - `scopeRelease(...)`：释放路径表。
 
 **后端 `crew/backend/GroundGunBackend`（本包可引用 `cannon.*`）**
-- `optics`：按 `mountAt` 的炮座位置查。
-  - T0：`CannonScopeAttachments.peek(yard, mount)`，读挂件物品的 `CannonScope{…}` 设置。
-  - 现代：用 `ExistingBlockEntities` 扫本船 `localBounds` 里 `ModernCannonScopeBlockEntity` 的 `MountX/Y/Z == mount`。
-  - 结果按船缓存 20 刻，回池 / 删船清（#1）。
-- `sightLocal`：有炮镜时返回炮镜目镜点（T0：`eyeWorldOnPoce` 换船坞；现代：方块位置 + `CamFwd / CamSide` 偏移，与 `ModernCannonScopeOps` 的眼点同一算法，抽成共用静态方法，**只加不改行为**），没有炮镜时仍返回炮耳轴 + 0.8。
-- `scopeBusy / holdScope / releaseScope`：经 `CannonScopeOccupancy` 的现有方法；**不新增存档**，只在内存里占用。
+- `optics`：`CannonScopeAttachments.peek(yard, mountAt)`，读挂件物品的 `CannonScope{DefaultMag, MaxMag, Reticle, RangeZero}` 设置；按船缓存 20 刻，回池 / 删船清（#1）。
+- `sightLocal`：有挂件时返回目镜点：`CannonScopeAttachments.eyeWorldOnPoce(poce, side, …)` 换成船坞坐标；读不到就退回炮耳轴 + 0.8，并记一次日志。
+- `holdScope / releaseScope`：经 `CannonScopeOccupancy` 现有的 `tryOccupy / releasePlayer`，只在内存里占用，不加存档。
 
-**共享文件（只加，默认行为不变；交接登记）**
-- `CannonScopeOccupancy`：如缺“按 UUID 释放某炮座”或“查占用者”的只读方法则新增。现有方法不改。
-- `CannonScopeInteract.tryEnter` / `ModernCannonScopeOps.enterAt`：现有 `tryOccupy` 失败分支已经会拒绝；车组占着时就自然被拒，**不改代码**，只核对提示语。
-- `ScopeTaovBridgeInner.tryFire`：不改（车组模式不走它）。
+**共享文件（交接登记）**
+- `CannonScopeInteract.tryEnter`：开头加一个服务端拒绝分支（S1），发提示后返回。挂、取、翻转分支不改。
+- `CannonScopeBlock.use`：进镜分支改为拒绝并提示；绑定分支不改。
+- `CannonScopeOccupancy`：如缺只读查询（“这门炮座被谁占着”）就新增，现有方法不改。
+- 渲染复用：`CannonScopeOptics.render(g, mc, reticle)`（public，L32）和 `CannonScopeBallistics` 的密位表。若需要从 `CannonScopeHudRenderer` 抽出静态方法，只加不改，单独使用的渲染路径照旧（以后可删）。
 
 **客户端 `crew/client/`**
-- `CrewGunView`：状态带了 optics 时，倍率范围改为炮镜的 `magMin..magMax`（滚轮连续调），HUD 交给 `CrewGunHud` 按 optics 画；现代炮镜按 N 切日间 / 夜视 / 热像，复用 `ModernCannonScopeNvEffects` 的后处理，只调用它的开关接口，不改行为。
-- `CrewGunHud`：`CannonScopeOptics.render(g, mc, reticle)` 画分划；密位表复用 `CannonScopeBallistics`，弹种用 P3 状态里的 AP / HE；现代炮镜加距离读数（4 位）和 GPS 点。
-- **不用** `CannonScopeClientController` 的相机实体，避免两套相机同时抢镜头；只复用它的纯渲染部件，需要时抽成静态方法，只加不改。
+- `CrewGunView`：
+  - 有 optics 时，眼点用状态包里的目镜偏移，倍率在 `magMin..magMax` 内连续调（滚轮）；
+  - 切换键在两种转炮方式间切换。手动模式下：
+    - 镜头方向 = 本地维护的炮管方向（`steer` 结果），开模式那一刻从当前视线初始化；
+    - 用 `MovementInputUpdateEvent` 把 WASD 从车辆输入里清零；
+    - Ctrl + 滚轮调灵敏度。
+  - 不用 `CannonScopeClientController` 的相机实体（避免两套相机抢镜头）。
+- `CrewGunHud`：有 optics 时画炮镜分划和密位表，加归零距离；转炮方式写在屏上；其余同 P3。
 
 ### 3.2 网络 / 存档
-- `radaraddon:crew` 协议 `"2"` → `"3"`：新增 id 3 `CrewGunOpticsPacket`（S2C，optics 变化或视角打开时发）。`CrewGunStatusPacket` 加 `short rangeM`（持续测距，−1 = 无），因为字段变了所以一起升协议。
-- 主通道不加包、不升协议；无新 Registry ID / NBT / SavedData；语言键只加（`crew.radaraddon.scope_*`）；新按键：N（夜视 / 热像，只在车组视角里生效，可改键）。
+- `radaraddon:crew` 协议 `"2"` → `"3"`：
+  - `CrewGunPacket` 加 `flags` 位 `manual`；
+  - 新增 id 3 `CrewGunOpticsPacket`（S2C）：optics 变化或视角打开时发，带 reticle、倍率、归零、灵敏度、炮座俯仰范围。
+- 主通道不加包、不改包、不升协议；无新 Registry ID / NBT / SavedData；语言键只加（`crew.radaraddon.scope_*`）；新按键 1 个（V，转炮方式）。
 
 ### 3.3 明确不做
-- 炮镜单独使用的任何改动（S1 选“保留”时）；
+- 现代炮镜（等用户补设定，另开卡整体重做）；
+- 并列机枪（下一张卡 CREW-P3C：同一炮手、同一视角里第二种武器）；
+- 多炮手、多炮管；
 - `Seat2Entity` 与 `CrewSeatEntity` 合并；
-- 炮镜的 WASD / TAOV 操炮接入车组；
-- 炮队镜（`BatteryTelescope*`）、RCWS 画面；
-- 车长指示目标（P4）。
+- 炮队镜（`BatteryTelescope*`）、RCWS；
+- 车长指示目标（P4）；
+- 旧放置方块迁移成挂件。
 
 ## 4 验收（不许删改；要改先在卡上申请）
 1. 纯测试 `tools/ai/test_crew_rules.py`（真实 `crew/` 类）：
-   - `pickOptics` 各优先级分支（S4）；
-   - 有人单独占用 → HAND；
-   - `clampRange` 封顶 / 未中；
+   - `steer`：WASD 各方向的步长 = 灵敏度，俯仰夹在 `pitchRange` 内；
    - 释放路径表：GUN→离座 / 掉线 / 死亡 / 删船 / 回池 / 停服，每条恰好 1 次 `releaseScope`；
+   - 别人占着炮镜 → HAND；
    - 变异 ≥ 6 全杀，原有用例照过；
    - 层契约：`crew/`、`crew/client/` 不 import `ai.ground`、TAOV。
-2. 容器真客户端（TK-017，CBC 炮座，后端用记录用后端加上**真实的** `CannonScopeAttachments` / `CannonScopeOccupancy` / 现代炮镜方块实体）：
-   - **T0**：给炮座挂上 T0 炮镜，坐车长座轻按 Shift → 视角打开：镜头在目镜点（与 `eyeWorldOnPoce` 换算点距离 ≤ 0.05 格），HUD 分划 id 与挂件设置一致（截图 + 日志），滚轮倍率在 `magMin..magMax` 内。
-   - **现代**：现代炮镜方块绑定这门炮，轻按 Shift → 分划 `us_m70`；按 N 三档循环；瞄准 40 m 处的墙，距离读数在 40 ± 1 m；瞄天空显示无读数。
-   - **互斥一**：另一名玩家（测试台第二客户端，做不到时由服务端假玩家调用 `tryEnter` 代替，写明用的哪种）在车组视角开着时右键进这具炮镜 → 被拒。
-   - **互斥二**：车组退出视角后 1 刻内，同一玩家能进镜。
-   - **互斥三**：有人单独占用炮镜时，车组状态为 HAND_OWNED，视角打不开。
-   - **兜底**：车组视角开着时，玩家被 `/kill` → 占用释放（日志 + 再进镜成功）；删船 → 释放。
-   - **回归**：没有炮镜的车 → 视角、眼点、倍率与 P3 完全一致（P3 的 16 项照跑全过）。
-   - 炮镜单独使用：离开座位后右键 T0 / 现代炮镜照常能进、能退（不需要 TAOV 的部分）。
-3. 源码检查：主通道与炮镜包零改动；炮镜方块实体 NBT / 存档键 / Registry ID 零改动；`CannonScopeClientController`、`ScopeTaovBridgeInner.tryFire` 零改动；`crew` 协议为 `"3"`。
-- 游戏内检查（运行待验，整模组构建后）：真 TAOV 炮塔上 T0 / 现代炮镜经车组限速瞄准、开火扣实物；夜视 / 热像画面；与 TAOV 玩家炮控器、炮镜单独使用互斥；专用服启动不加载客户端类。
+2. 容器真客户端（TK-017，CBC 炮座 + 真实的 `CannonScopeAttachments` / `CannonScopeOccupancy`，炮仍用 P3 的记录用后端）：
+   - **S1**：给船上的炮座挂 T0 炮镜，站在旁边空手右键 → 进不了镜，收到提示（日志与截图），没有发 `EnterCannonScopePacket`；挂、取、翻转照旧可用。
+   - **视角**：坐车长座轻按 Shift → 视角打开：镜头与 `eyeWorldOnPoce` 换算点距离 ≤ 0.05 格；HUD 分划 id 与挂件设置一致（截图 + 日志）；滚轮倍率不超出 `magMin..magMax`。
+   - **S2**：按 V 切手动 → 按住 W 20 刻，记录后端收到的俯仰增量 = 20 × 灵敏度（±0.1°，未到限位时）；同期车辆输入为 0（P2 日志）。再按 V 切回鼠标 → 瞄准点与视线夹角 ≤ 0.5°。
+   - **占用与兜底**：视角开着时炮镜被车组占用（日志）；退出视角、`/kill`、删船后都放开（日志），且各只放开一次。
+   - **回归**：没挂炮镜的车 → 视角、眼点、倍率与 P3 一致（P3 的 16 项照跑全过）。
+3. 源码检查：主通道与炮镜包零改动；Registry ID、NBT、存档格式零改动；`ModernCannonScope*`、`GunnerSeatOps`、`CannonScopeClientController` 零改动；`crew` 协议为 `"3"`。
+- 游戏内检查（运行待验，整模组构建后）：真 TAOV 炮塔上经 T0 炮镜鼠标 / 手动两种方式瞄准，开火扣实物；单独进镜确实被拒；专用服启动不加载客户端类。
 
 ## 5 自检（交付前逐条勾）
 - [ ] 已推送，提交号：
@@ -134,9 +157,9 @@
 ## 6 结果（执行者填）
 
 ## 7 风险与未知
-- `CannonScopeOccupancy` 死亡不释放、距离只在客户端判（§2）。车组模式由 `CrewGun` 的释放路径兜住，单独使用时的这个旧问题本卡不修，只记录；要修另开卡。
-- 现代炮镜的眼点算法（`sampleModernSight`）读的是客户端渲染变换。服务端算的 `sightLocal` 与客户端可能差一帧插值，容器里量一下。
-- 夜视 / 热像后处理与 CAM-1 / 其他镜头同时开着的冲突：`CameraOwnership` 只保证同一时刻一个镜头，后处理开关要随视角关闭一起关。
-- 旧放置的 `cannon_scope` 方块（`CannonScopeBlock`）不经占用登记，本卡只认挂件与现代炮镜，旧方块当作“没有炮镜”。
+- S1 的后果：不在船上的炮位用不了 T0 炮镜。已经挂了炮镜的老存档，炮镜还在，只是进不了镜，没有数据丢失。
+- `CannonScopeOccupancy` 死亡不释放、距离只在客户端判（§2）。S1 之后单独进镜关掉了，占用只剩车组一个来源，由 `CrewGun` 的释放路径兜住。
+- 手动转炮时把客户端移动输入清零，P2 会理解为松油门。这辆车如果由别的玩家在驾驶座开，不受影响（P2 一船只取一个输入者，驾驶座优先）；需要在容器里确认。
+- 旧放置的 `cannon_scope` 方块（`CannonScopeBlock`）只关掉进镜，不迁移成挂件；要不要自动迁移另行再定。
 
 ## 8 审查结论（审查者填，写明实际模型）
