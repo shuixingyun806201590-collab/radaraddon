@@ -6,7 +6,7 @@
 - 来源：
   - 用户 11-18 原话：“炮手的相关 炮塔 和炮镜应该都在做了 你整合他们的工作”。由 CREW 牵头整合。
   - [PL-023](../plans/PL-023-turret-loader-20261118.md) P3：“`CrewGunBackend` 后端、租约”。
-  - [PL-020](../plans/PL-020-crew-control-20261117.md)：[CREW-P3](2026-11-18-crew-p3-gunner.md) 已合（`172001867`）；[CREW-P3S](2026-11-18-crew-p3s-scope.md) 审卡修后可开工。
+  - [PL-020](../plans/PL-020-crew-control-20261117.md)：[CREW-P3](2026-11-18-crew-p3-gunner.md) 已合（`172001867`）；CREW-P3S（`card/crew-p3s-scope`，卡 `docs/ai/tasks/2026-11-18-crew-p3s-scope.md`）审卡修后可开工。
 - 分工（TURRET 会话 11-18 已同意：`crew/*` 归 CREW，`turret/*` 的口子归 TURRET）：
   - **A 段**：TURRET 会话（Fable 5.2），分支 `feat/turret-p3-port`。改 `turret/*`，提供 §3.1 的接口。
   - **B 段**：CREW 会话（Opus 5.5 / 高），分支 `feat/crew-p3t-turret`。改 `crew/*`，以及 §3.3 列出的 `cannon/` 两处。
