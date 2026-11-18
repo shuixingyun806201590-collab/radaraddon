@@ -2,105 +2,186 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（待审卡）
-- 来源：紧急 bug。4D1 审卡（S2）发现；用户 11-18 拍板：单开一张卡，改用 `CampaignIntel.playerPos` 并检查 inWorld；卡里写清敌兵会有哪些行为变化；离线测试构造"只有坐车玩家"的场景；实跑时坐坦克进城，看 RPG 兵和防空兵开不开火。
+- 状态：r2（审卡 r1 退回，M1–M10 已改，S1–S7 已采纳），待复审
+- 来源：紧急 bug。4D1 审卡（S2）发现，用户 11-18 拍板：
+  - 单开一张卡；
+  - 改用 `CampaignIntel.playerPos` 并检查 inWorld；
+  - 写清楚敌兵的行为会怎么变；
+  - 离线测试构造"只有坐车玩家"的场景；
+  - 实跑时坐坦克进城，看 RPG 兵和防空兵开不开火。
 - 执行：soldier 会话（session_01AcTM7NHRCTVq31fGTHdZyN），Claude Opus 5.5 / 高；允许替代：无
 - 准入：能推送 GitHub；能跑 `tools/ai/test_soldier_rules.py`、`test_siege_*`
-- 审查：审卡、代码审查都用 Claude Opus 5.5 子会话（用户 11-18 指定），不是执行会话
-- 基线：`feat/soldier-3` 上 4D1 之后的提交（4D1 审过再开工；开工时写死提交号）｜分支名：`feat/soldier-3`
+- 审查：审卡和代码审查都用 Claude Opus 5.5 子会话（用户 11-18 指定），不能是执行会话
+- 基线：开工时写死提交号（4D1 代码审查通过后的 `feat/soldier-3` 头）｜分支名：`feat/soldier-3`
 - 部署：本卡不部署；合线后由 Grok 4.6 部署
-- 相关技术卡：[TK-004](../../../工作经验/tech/TK-004-campaign-seated-player-position.md)（坐座椅时玩家实体在船坞坐标；`playerPos` 换算链；世界范围校验）
-- 文件范围：`campaign/soldier/*`、`tools/ai/soldier-tests/SoldierChecks.java`、`tools/ai/test_soldier_rules.py`
-- 不许碰：`campaign/CampaignIntel.java`（只调用）、`campaign/siege/*`、`ai/ground/*`、Registry、NBT、网络
+- 相关技术卡：[TK-004](../../../工作经验/tech/TK-004-campaign-seated-player-position.md)，不变量见 2.1
+- 文件范围：
+  - `campaign/soldier/*`
+  - `tools/ai/soldier-tests/SoldierChecks.java`
+  - `tools/ai/test_soldier_rules.py`：`PURE` 加 `SoldierWhere`；编译源加 `crew/CrewRules.java`，只读
+- 不许碰：`campaign/CampaignIntel.java`（只调用）、`campaign/siege/*`（只调用 `SiegeTally.sectorOf`）、`ai/ground/*`、`crew/*`（只编译 `CrewRules`）、Registry、NBT、网络
 
 ## 1 目标与玩家可见结果
 玩家坐在 VS 载具（坦克、车、飞机）里进城时，步兵按玩家的**世界位置**判断远近：
-- 醒着，会看目标；
-- RPG 兵会打你的坦克，防空兵会打你的低空飞机；
-- 刷兵时也会把你算作"在城里"。
+- 兵醒着，会看目标；
+- 增援会刷出来；
+- RPG 兵打坦克，防空兵打低空飞机；
+- 坐车击杀会招来报复。
 
-现在的推断是：只有坐车玩家在附近时，全镇的兵都会睡着不动，刷兵也会判错。这是推断，运行待验，见第 4 段实跑。
+现在是推断，运行待验：只有坐车玩家在附近时，城里的兵睡着不动，增援也刷不出来（一直排队等"附近有玩家"）。实跑方法见第 4 段。
 
-## 2 已证事实（基线 4D1 之后）
-- **TK-004**：玩家坐在座椅上时，实体坐标在船坞里（约 2.87e7 格外）。`CampaignIntel.playerPos(p)`（`CampaignIntel.java:24-32`）把它换成世界坐标；换不了时原样返回原始坐标，所以调用方还要自己做世界范围校验。
-- `CampaignIntel.inWorld` 是包私有的（`:43`）。公开可用的同口径校验是 `CrewRules.inWorld(x, z)`（`crew/CrewRules.java:165`），只调用，不改。
-- **士兵包里直接读玩家原始坐标的地方**：
-  1. `SiegeGroup.referenceDistance`：4D1 从 `SoldierBrainGoal.nearestPlayer` 原样搬过来（基线 `SoldierBrainGoal.java:581`）。它决定睡眠（大于 160 格就不思考）、看目标周期和重新寻路周期。
-  2. `SiegeInfantry.spawnSquad`：
-     - `:223`：附近有没有玩家，同时决定 `flying`（空中）和 `vehicles`（地面载具，决定是否补 RPG 兵）；
-     - `:228`：城内玩家数，决定一个班的人数。
-  3. `SiegeInfantry.objectives`（`:397`）：玩家在哪个扇区，决定小队的进攻目标。
-  4. `SiegeInfantry.spawnPoint`（`:562`）：刷兵点离最近的玩家多远。
-  5. `SiegeInfantry.testSquad`（`:635`、`:654`、`:659`）：指令刷兵时，用下指令的玩家位置找城镇、刷兵点、目标点。
-  6. `SiegeInfantry.spawnContest`（`:685`、`:691`、`:704`）：CZ-G 据点反攻，同 2 和 4 的写法。CZ-G 是 GV-21 的玩法，代码在本包里。
-  7. `SoldierHearing.atEntity`（`:30-33`）：把玩家实体发出的声音记在 `p.position()`，坐车时就写进了船坞坐标的城镇搜索记忆；`atPosition`（`:37-39`）用 `p.position()` 和声音位置比距离。
-- **不受影响的地方**：
-  - `SoldierBrainGoal.look` 的人员目标：坐车的玩家本来就跳过（`playerShip(p) != 0`），只打载具，载具位置走 `VsShipCache` / `pickGround` / `pickAir`，已经是世界坐标。
-  - `follow()` 同理。
+## 2 已证事实
+### 2.1 TK-004 不变量与无效试法（抄自技术卡）
+- **不变量 1**：战役里玩家的世界位置只能来自 `CampaignIntel.playerPos`，不得直接用 `p.position()`、`getEyePosition()`、`blockPosition()` 参与距离或射线计算。
+  - **本卡的例外**：原始坐标本身就在世界内时直接用。理由一：此时 `playerPos` 在找不到船的情况下本来也原样返回（`CampaignIntel.java:26`）。理由二：原始坐标优先，可以避开 WP-1"世界点被误判成船"的问题（`BlastWorldPoint.java:22-29`）。
+  - 只有原始坐标不在世界内时，才调 `playerPos` 换算。
+- **不变量 2**：换算结果必须通过 inWorld（|x|、|z| < 2.7e7）。任何换算结果都不能未经校验就用。
+- **不变量 3**：不能为了让距离变小去改阈值。
+- **无效试法**：只调 `pointToWorld(..., false)`、不校验结果，换算失败时就会原样返回船坞坐标。这就是 TK-004 的症状。
+
+### 2.2 换算与校验
+- `CampaignIntel.playerPos(p)`（`:24-32`）：换算失败时原样返回原始坐标。`CampaignIntel.inWorld` 是包私有的（`:43`），可用的公开同口径函数是 `CrewRules.inWorld(x, z)`（`crew/CrewRules.java:165`，界限 `WORLD_LIMIT = 2.7e7`）。
+- `BlastWorldPoint.worldOrNull` 找不到船时原样返回入参（`:20`）；`pointToWorld` 的结果只检查是不是 null 或 NaN（`:31-37`）。所以它的结果也必须再过一次 inWorld。
+
+### 2.3 要改的调用点（读玩家或击杀者的原始坐标，用来算距离或位置）
+1. `SiegeGroup.referenceDistance`（4D1 搬过来的，基线 `SoldierBrainGoal.java:581`）：决定兵睡不睡（超过 160 格就睡）、多久看一次目标、多久重新寻路。
+2. `SiegeInfantry.spawnSquad`：
+   - `:223`：附近有没有玩家；
+   - `:228`：城内玩家数。
+   - 只有坐车玩家时 `near` 为空，每次尝试都被判成"no player within 256"，这个班刷不出来，被放进等待队列（`:198`，每城最多 8 班）。
+3. `SiegeInfantry.objectives`（`:397`）：玩家在哪个扇区，决定小队去哪。
+4. `SiegeInfantry.spawnPoint`（`:562`）：刷兵点离最近玩家的距离。
+5. `SiegeInfantry.testSquad`：`:635` 找城镇，`:654` 找可站格，`:657` 找不到时退回 `p.blockPosition()`，`:659` 定目标点。坐车下指令时，这些都会落在船坞里的船上。
+6. `SiegeInfantry.spawnContest`（`:685`、`:691`、`:704`，CZ-G 据点反攻）：`near` 为空时直接返回 −1（`:693`），反攻步兵从不出现。
+7. `SoldierHearing`：
+   - `atEntity`（`:30-33`）把声音记在 `p.position()`；
+   - `atPosition` 在 `:40` 拿 `p.position()` 和声音位置比距离。
+8. `SiegeInfantry.down`（`:310`、`:315`）：记击杀者位置用 `killer.position()`。坐车击杀时，小队的报复点和城镇搜索记忆都写成船坞坐标；`SoldierSearch.sighting` 会重开搜索，连带冲掉原来有效的记忆。
+9. `SiegeInfantry.contact`（`:143`）：已经在用 `playerPos`，但结果没过 inWorld，而且每个兵、每个玩家都换算一次。
+
+### 2.4 有意保留原始坐标的地方（理由逐条写；合同白名单按这张表列）
+- `SoldierBrainGoal.chest(p)`（`:541-542`）、`lookRays` 里的 `p.distanceToSqr(s)`（`:445`），以及 `SoldierFire` 命中判定里的 `p.getBoundingBox()`（`:78`）、`p.getEyePosition()`（`:128`）：只对**步行**玩家生效。坐车玩家不当人员目标（`:297` 判 `playerShip(p) != 0` 后跳过，`follow` 在 `:431` 同样跳过），所以原始坐标就是世界坐标。
+- `SoldierFx.send` 的 `p.distanceToSqr`（`SoldierFx.java:33`）：决定把枪口特效发给谁，和原版 `sendParticles` 的口径一致。见第 8 段风险。
+- `SoldierWhere` 和 `SoldierPlayers.at` 本身：必须读原始坐标才能判断要不要换算。
+
+### 2.5 攻城的占领口径
+攻城本身判占领用 `SiegeTally.sectorOf(sec, x, y, z, ground, aboardAircraft)`（`SiegeTally.java:22-27`），会排除高度带以外的玩家和飞机上的玩家（`CampaignCitySiege.java:415-417`）。
 
 ## 3 设计（定死）
-- **`SoldierPlayers`** 新增 `Vec3 at(ServerLevel l, ServerPlayer p)`：
-  - 返回 `CampaignIntel.playerPos(p)`；如果结果不过 `CrewRules.inWorld(x, z)`，返回 null，调用方跳过这名玩家，不当作在附近。
-  - **按 tick 缓存**：`playerPos` 每次都要查一次 VS 船，24 个兵每 tick 都问一遍就太贵了。缓存用静态 `Map<UUID, Vec3>`，加上缓存所属的 tick；换 tick 时清空，`SiegeInfantry.unload` 时也清空。
-  - 选择规则做成纯函数 `SoldierPlayers.pick(double rawX, double rawZ, double[] converted)`，或写在新的纯类 `SoldierWhere` 里：
-    - 原始坐标在世界内：用原始坐标；
-    - 否则用换算结果，换算结果也要在世界内；
-    - 都不在世界内：null。
+### 3.1 新增纯类 `SoldierWhere`（加进 `PURE`）
+- `static final double WORLD_LIMIT = 2.7e7`。测试断言它等于 `CrewRules.WORLD_LIMIT`，`CrewRules.java` 加进测试编译源。
+- `inWorld(x, z)`：同口径。
+- `pick(double rx, double ry, double rz, Supplier<double[]> convert)`：
+  - 原始坐标在世界内：直接返回 `{rx, ry, rz}`，不调 `convert`；
+  - 否则调 `convert`（惰性），结果在世界内就返回它，否则返回 null。
+- `nearest(double[][] pts, x, z)`：水平最近距离；`pts` 为空时返回 `Double.MAX_VALUE`。
+- `count(double[][] pts, x, z, r)`：r 以内的点数。
+- **按 tick 的缓存**：新增顶层纯类 `SoldierWhereCache`。
+  - `get(long tick, UUID id, Supplier<double[]> compute)`：换 tick 时清空。同一 tick 内同一个 id 只算一次，**换算失败的结果也缓存**（用 `containsKey` 判断，或存哨兵值）。
+  - 提供 `computed()` 计数，给测试用。
+  - `clear()`。
 
-    离线测试直接测这个函数。
-- 上面 2 里列的 1–7 处，都改用 `SoldierPlayers.at`，拿到 null 就跳过这名玩家：
-  - 1：`referenceDistance` 用 `at` 算水平距离。
-  - 2、4、6：`Math.hypot(at.x - ..., at.z - ...)`。
-  - 3：`sec.at(floor(at.x), floor(at.z))`。
-  - 5：`testSquad` 用 `at` 找城镇、算刷兵点。看向用 `p.getLookAngle()`，方向不受坐标换算影响；高度用 `at.y`。
-  - 7：`atEntity` 把声音位置记在 `at`；`atPosition` 用 `at` 比距离。声音自己的位置如果在船坞里，先用 `BlastWorldPoint.worldOrNull` 换算，换不了就丢掉。
-- 远近算法、阈值、配额都不改。
-- 不做：玩家坐车时也当人员目标（保持"打载具"）；改 `CampaignIntel`。
+### 3.2 MC 侧
+- `SoldierPlayers.at(ServerLevel l, ServerPlayer p)`：
+  - 返回 `SoldierWhereCache.get(l.getGameTime(), p.getUUID(), () -> SoldierWhere.pick(原始坐标, () -> CampaignIntel.playerPos(p) 转数组))`；
+  - 缓存是 `SoldierPlayers` 里的一个静态实例，只在服务端线程用；
+  - `SiegeInfantry.unload` 时调 `clear()`；
+  - 结果为 null 时，调用方跳过这名玩家。
+- `SoldierPlayers.points(ServerLevel l, List<ServerPlayer> ps)`：一次性算出 `double[][]`，null 的不放进去。供 `spawnPoint` / `spawnContest` 的内层循环使用，不要每轮都调 `at()`。
+
+### 3.3 2.3 各调用点怎么改（拿到 null 就跳过）
+| 编号 | 位置 | 改法 |
+|---|---|---|
+| 1 | `referenceDistance` | `SoldierWhere.nearest(points, sx, sz)`，旁观者照旧排除 |
+| 2 | `spawnSquad` | `near` 和 `players` 都用 `at()`，`players` 用 `SoldierWhere.count` 算 |
+| 3 | `objectives` | 改调 `SiegeTally.sectorOf(sec, at.x, at.y, at.z, 地面高度, aboard)`，和攻城的占领口径一致：高空飞过、坐在飞机上的不算占扇区。`ground` 和 `aboard` 的取法照抄 `CampaignCitySiege.java:415-417` 的调用方式，只调用不改 |
+| 4、6 | `spawnPoint` / `spawnContest` | 开头算好 `points`，内层用 `SoldierWhere.nearest` / `count` |
+| 5 | `testSquad` | 用 `at` 找城镇；可站格从 `at` 出发，找不到时退回 `BlockPos.containing(at.x, 地表高度, at.z)`（用 heightmap 落地，不刷在飞机机体里）。原始坐标在船坞时，看向方向用 `VsPhysics.directionToWorld(ship, look, false)` 换算；找不到船就照用原方向，标为运行待验。玩家在船上时，从载具包围盒外 2 格起找可站格，避免刷进车体 |
+| 7 | `SoldierHearing` | `take()` 里先做便宜的过滤（音量、主世界、`enabledNow`、20 tick 节流）。`atEntity` 用 `at()`。`atPosition` 先拿声音位置：在世界外时才过 `BlastWorldPoint.worldOrNull`，结果**再过 inWorld**，不过就丢掉；比距离用 `at()` |
+| 8 | `down` | killer 是真玩家（排除 `FarCoordEntityGuard.isForgeFakePlayer`，即 TAOV 的 AiBoundFakePlayer）时用 `at()`。拿到 null 时不记搜索，报复点退回兵自己的位置。非玩家击杀者照旧 |
+| 9 | `contact` | 改走 `at()`，用缓存，并过 inWorld |
+
+### 3.4 不做
+- 坐车玩家也当人员目标：不做，保持只打载具。
+- 改 `CampaignIntel`、改阈值、改数值：不做。
 
 ## 4 验收（不许删改）
-- **"只有坐车玩家"场景**（离线，纯函数 + 规则组合）：
-  - 一名玩家的原始坐标是 (2.87e7, 2.87e7)，换算后在城中心旁 20 格。
-  - 旧做法（原始坐标）：最近距离 > 160，判为睡眠；城内玩家数 0；所在扇区 −1。
-  - 新做法（`pick` 之后）：最近距离 20，不睡，看目标周期取近档（5 tick）；城内玩家数 1；所在扇区等于换算位置所在的扇区。
-  - 旧、新两条路径都在测试里写出来，断言二者结论不同，这条兼作回归。
-- **反例**：换算失败（换算结果也在船坞里）时这名玩家被跳过，不算在附近，不会把兵吵醒到错误的位置。
-- **步行玩家不变**：原始坐标在世界内时，`pick` 返回原始坐标，和旧做法逐项相同。
-- **缓存**：同一 tick 内对同一玩家只换算一次；换 tick 后重新换算；`unload` 后清空（合同检查）。
-- **合同**：士兵包的代码部分（不含注释）不再有 `p.getX()` / `p.getZ()` / `p.position()` 用来算距离。白名单只有 `testSquad` 的看向计算。
-- **旧检查**：`test_soldier_rules.py` 全过；变异体全部被杀，新增变异体"`pick` 直接返回原始坐标"会被杀。
-- **SIEGE**：`air_entry` / `air_trace` / `glue` / `hud_cache` / `rules` / `tanks`（`--no-mutants`，跑完还原预览图）全过。
-- **编译**：容器里编不了，交整合会话构建。
-- **实跑**（交整合会话，用户点名）：
-  - 坐坦克进被围城镇，停在城内，不下车。看：
-    - 日志 `-Dradaraddon.soldier.debug=true` 里士兵在喊话；
-    - RPG 兵朝坦克开火；
-    - 刷兵日志里这名玩家算在城内。
-  - 开低空飞机过城，看防空兵（Verba）是否开火。
-  - 新旧 jar 对照：旧 jar 预期兵不动、不开火（印证推断），新 jar 开火。
+### 4.1 "只有坐车玩家"场景（离线，直接喂生产用的纯函数）
+- 一名玩家原始坐标 (2.87e7, 64, 2.87e7)，`convert` 返回城中心旁 20 格。用 `SoldierWhere.pick` → `nearest` / `count`，再接 `SoldierPathBudget.asleep` / `look`，以及 `SiegeSectors.of(CityPlan)` 的扇区判断：
+  - 最近距离 20，不睡，看目标周期是近档 5 tick；
+  - 城内玩家数 1；
+  - 扇区判断等于换算后位置所在的扇区（或按 `sectorOf` 的口径）。
+- **反例**：
+  - `convert` 也返回船坞坐标，`pick` 返回 null，`nearest` 为 `MAX_VALUE`（睡），城内玩家数 0；
+  - `convert` 返回 NaN，结果同上。
+- **步行玩家**：原始坐标在世界内时 `pick` 不调 `convert`（计数为 0），返回原始坐标。
+- **缓存**：同一 tick 内同一个 id 只算一次；换 tick 重算；换算失败也只算一次；`clear` 后重算。
 
-## 5 敌兵行为变化（用户要求写清）
-修好后，玩家坐在 VS 载具里时，敌兵会：
-1. **醒过来**：载具在 160 格内，附近的兵就开始思考；48 格内每 5 tick 看一次目标（原来可能一直睡着）。
-2. **RPG 兵打你的地面载具**，防空兵打你的低空飞机，步枪兵和机枪兵对近距离载具点射（原有的"载具份额"规则）。这些规则原本就有，只是以前兵睡着了用不上。
-3. **刷兵**：你坐车在城内时算作"城内玩家"，增援班人数按玩家数加；载具在场时补 RPG 兵（`vehicles` 判断本来就对，问题在于你没被算进"附近玩家"）。
-4. **小队目标**：你开车进的扇区算"玩家正在占"，小队会转去那里。
-5. **刷兵点**：不会刷在离你的载具太近的地方。
-6. **听觉**：你在车里开枪，或做出其他响动，记进城镇搜索记忆的是世界位置，不再是一个远在船坞的点（以前那个点没有兵会去搜）。
+### 4.2 回归（在旧代码上必须失败）
+- 合同"2.3 列的调用点都走 `SoldierPlayers.at` / `SoldierWhere`，除 2.4 白名单外不再读原始坐标"。白名单逐项写出（文件:方法）。
+  - 这条合同在基线树上实跑一次，证明它失败，做法同 harness 现有的 pre-S8 回归，把输出贴进第 7 段；
+  - 在新代码上通过。
+- 合同的正则要覆盖这些写法：`p.getX()`、`p.getZ()`、`p.position()`、`p.blockPosition()`、`p.distanceToSqr(`、`p.getEyePosition()`、`killer.position()`。
 
-整体是**难度上升**：以前坐车进城等于隐身。这是修 bug，不改数值。
+### 4.3 新增变异体
+- `pick` 不检查 inWorld：由 4.1 的反例杀死；
+- 缓存不按 tick 失效：由缓存测试杀死；
+- `referenceDistance` 改回 `p.getX()`：由合同杀死；
+- `down` 改回 `killer.position()`：由合同杀死。
+
+### 4.4 旧检查
+- `test_soldier_rules.py` 全过，变异体全部被杀。
+- SIEGE：`air_entry` / `air_trace` / `glue` / `hud_cache` / `rules` / `tanks --no-mutants` 全过；跑完还原 `docs/ai/previews/pl016/`。
+
+### 4.5 编译
+容器里编不了，交整合会话构建。
+
+### 4.6 实跑（交整合会话；用户点名）
+- **前提**：生存模式、没有被豁免（`pickGround` / `pickAir` 会排除被豁免玩家的载具，`CampaignCiws.java:60`）；开 `-Dradaraddon.soldier.debug=true`。
+- **RPG 兵**：坐坦克停在被围城镇的地面上，用 `/campaign siege soldiers 4` 刷一个班（坐车时 `testSquad` 会编入 RPG 兵，`:641-643`），然后倒车到 10 格以外（RPG 最小射程 `SoldierRocket.MIN_RANGE`）。看 RPG 兵是否朝坦克开火。
+- **增援**：坐在车里等一次增援。刷兵日志 `:247` 加上 `players` / `flying` / `vehicles` 三个数，作为"这名玩家算在城内"的证据。
+- **防空兵**：开低空飞机在城上空盘旋，等一次增援，看日志里的 kinds 是否含 3（Verba）、Verba 是否开火。
+- **新旧 jar 对照**：旧 jar 不要用 `testSquad`（会刷进船坞），看 `:198` 的 "waits for a player" 日志；新 jar 看到增援刷出、兵喊话、开火。
+
+## 5 敌兵行为变化（用户要求写清；整体难度上升，以前坐车进城相当于隐身）
+1. **增援会刷出来**：以前只有坐车玩家时，增援班被判成"附近没玩家"，一直排队（每城最多 8 班）。修后进城时，每 5 秒最多补 6 班，直到 24 人上限。**这是最明显的变化。**
+2. **兵醒过来**：载具在 160 格内，兵开始思考；48 格内每 5 tick 看一次目标。
+3. **打载具**：
+   - RPG 兵打地面载具，防空兵打低空飞机。条件是刷班当时你在车上或在飞（`SoldierSquads.compose`）。
+   - 步枪兵、机枪兵、精确射手在射程 0.8 倍内也打载具（`SoldierTargets.java:44`）。
+   - 命中时按 `VEHICLE_CHIP = {0.08, 0.06, 0.20}` 的概率拆掉载具上硬度不超过木板的方块（`SoldierKind.java:40`、`RcwsGuns.java:99`）。这条会**新增载具受损**。
+4. **坐车击杀会招来报复**：同队的兵会朝你的载具位置报复、探身；RPG 兵会朝搜索记忆里的点盲射（`SoldierBrainGoal.java:262-271`）。
+5. **小队目标**：你开车进的扇区算"玩家正在占"，按攻城口径；高空飞过的飞机不算。
+6. **刷兵点**：不会刷在离你载具太近的地方。
+7. **听觉**：你在车里开枪，城镇搜索记忆记下的是世界位置。
+8. **CZ-G 据点反攻**：坐车争夺据点时，反攻步兵（含 RPG）会出现。以前从不出现。需通知 GV-21。
 
 ## 6 自检（交付前逐条勾）
 - [ ] 已推送，提交号：
 - [ ] 编译：未编译（写明）
-- [ ] 测试通过数；回归（新旧结论不同）贴输出
-- [ ] 新增静态缓存在 tick 切换和 `unload` 时清理
-- [ ] 协议 / 存档 / 注册：未改
-- [ ] 接口通知：GV-21（CZ-G 反攻的刷兵也按世界坐标了）
+- [ ] 测试通过数；回归合同在基线树上失败（贴输出）
+- [ ] 缓存在换 tick 和 `unload` 时清理
+- [ ] 协议、存档、注册：未改
+- [ ] 接口通知：GV-21（CZ-G 反攻改按世界坐标，第 5 段第 8 条）
 
 ## 7 结果（执行者填）
 
 ## 8 风险与未知
 - 修后坐车进城会明显变难（第 5 段），需要用户实跑确认能不能接受。
-- `playerPos` 在换算链失败时会打一次 warn（`SHIPYARD_WARNED`），只打一次，不刷屏。
+- **待核实**：原版的实体追踪、区块 entity-ticking、`playSound` / `sendParticles` 的广播都按玩家原始坐标判断。坐车时可能看不到枪口烟、听不到枪声，甚至城里的兵根本不 tick。如果是最后一种，本卡修完也看不出变化。要看 VS 有没有对应的 mixin。新 jar 下兵仍然不动时，先看 debug 日志里 `rays peak/tick … soldiers N` 和喊话行。
+- `playerPos` 在换算链回退时会打一次 warn，只打一次。
+- `testSquad` 的看向方向换算标为运行待验。
 
 ## 9 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
+- **审卡 r1**（Opus 5.5 / 高 子会话，11-18）：退回。M1–M10 已在 r2 改完：
+  - M1、M2：补上漏改的 `down`、`testSquad:657`；
+  - M3：`at` 和 `pick` 统一成一套规则，并写明 TK-004 的例外；
+  - M4：纯类和缓存放进 `PURE`，`CrewRules` 加进编译源；
+  - M5：白名单逐项写出，合同正则补全；
+  - M6：回归改成可在基线上失败的合同；
+  - M7：声音位置换算后再过 inWorld；
+  - M8：第 5 段补上刷兵、CZ-G、拆块、报复、扇区口径；
+  - M9：实跑步骤写具体；
+  - M10：第 2 段抄 TK-004 的不变量和无效试法。
+
+  S1–S7 已采纳：`contact`、`points` 数组、看向方向、缓存键、风险项、变异体、行号。
