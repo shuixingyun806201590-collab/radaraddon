@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（待 Opus 审卡）
+- 状态：r2。审卡 r1（Opus 子会话，最高强度）有条件通过，必改 M1–M11 已改入，待审卡者核对
 - 来源：[SOLDIER-BEH](2026-11-18-soldier-beh-dumb-review.md)（审卡通过 r5）第 4 段 B2、B3、B4①、B5、B7，以及 B6 的台架部分。用户 11-18 拍板（整合会话转达）：
   - 掩体纪律敌我都用；
   - B2 兵打兵选 b：同一连发合计一次结算，打玩家照旧；
@@ -36,144 +36,195 @@
 - **追兵限距**：追"最后见到的士兵"时，只追到最近的射击位，不穿过开阔地。追玩家不变。
 - **墙后蹲着等**：在掩体格里、没有目标、不在移动时，姿态用蹲（CROUCH）。只是姿态，碰撞箱不变。
 
-## 2 已证事实（基线 b97d35c28）
-- **兵打兵命中**：`SoldierFire.shoot` 的 NPC 分支直接调 `body.hurt(mobAttack(s), NPC_DAMAGE[kind])`，然后 `npcHit` 记日志。
-- **原版受伤冷却**：1.20.1 `LivingEntity.hurt` 在 `invulnerableTime > 10` 时，只结算超过上一次伤害的差额。
-- **连发参数**：
-  - 步枪：间隔 2 tick，一次连发 3–5 发，停 20–40 tick；
+## 2 已证事实（基线 b97d35c28；`src/`、`tools/` 与 9186c2e8d 相同。实现时按当时的 HEAD 重新对行号）
+- **兵打兵命中有两条路径**：
+  - 普通弹：`SoldierFire.shoot` 在 `!musket` 时走 NPC 分支（`SoldierFire.java:102,110`），调 `hurt(mobAttack(s), NPC_DAMAGE[kind])`，再记 `npcHit` 日志（`:58-60`，写的是名义伤害）。
+  - Musket Mod 的子弹：`SoldierDamage.attack` 的 `M_NPC` 分支（`SoldierDamage.java:67`）逐发 `hurt`。4D2a 卡要求装与不装 Musket 时伤害一致。
+- **原版受伤冷却**：1.20.1 `LivingEntity.hurt`：`invulnerableTime > 10` 时只结算超过上次的差额；否则设成 20。
+- **连发参数**：`SoldierKind.java:28-32`、`SoldierGun.java:42-50`。
+  - 步枪：间隔 2 tick，一次 3–5 发，连发之间停 20–40 tick；
   - 机枪：间隔 2 tick，一次 8–15 发，停 16–30 tick；
-  - 精确射手：间隔 32 tick，一次 1 发。
-  - 出处：`SoldierKind.INTERVAL/BURST/PAUSE`；`SoldierGun.fire` 管连发计数 `burstLeft`。
-- **实测**：两轮 4D2a 里兵打兵命中 60–62% 是白打，其中 58/59 和 51/55 是"前 1 秒内同一射手对同一目标已有一发计数"（BEH 第 1 段）。
-- **掩体判定**：`SoldierCover.covered(g,x,y,z,tx,tz)` 要求朝向威胁一侧的胸高格（y+1）是实心，所以掩体格正面看不见敌人。`find` 半径 6、最多 170 格，`fan` 在 4B1 加了扇形；两者都没有占位。
-- **占位先例**：`SoldierSquad.takeDuckSpot` 按一次躲避的序号清空，间距 `SoldierThreats.SPREAD`。
-- **侧翼和前进点**：`SoldierBrainGoal.tacticSpot`。
-  - 单号成员去侧翼点，位置是"目标往射手方向退 4 格、再往侧面 10 格"，只检查能站；
-  - 双号成员走 `SoldierCover.ahead`，要求有掩护。
-  - 撤退时走 `retreatSpot`（4B1）。
-- **PEEK**：`SoldierDuel.choose` 要有最后见到的位置，并且 `lost < PEEK_WINDOW(240)`（`SoldierBrain.choose`）。肩部探身偏 1.3 格，大幅横移偏 4 格。
-- **追击**：`hunt = lastSeen`，或全城搜索点（`SoldierBrainGoal.tick`），HUNT 最多 300 tick。
-  - 报仇：`duel()` 把小队的击杀者位置（`tradeX/Z`）写进 `lastSeen`，`seenOwn=false`。
-  - 小队记击杀者位置的地方：`SiegeInfantry.down`，不知道击杀者时记阵亡者自己的位置；`FriendGroup.down` 只记敌方士兵。
-- **`npc` 字段每次"看"都会先清空**，追击时一定是 null，不能用来判断追的是不是士兵（BEH r4）。
-- **友方的方向来源**：`ownSighting` 只在 `lookEnemy` 里调，`threat()` 和 `threatAt()` 只有 `SiegeSoldier` 覆写；`FriendGroup.sighted/searchSpot` 是空实现。
-- **友方存档键**：`FriendlySoldier` 只存 `FsOwner`、`FsKind`、`FsHold`。attack 到点后，`FriendGroup` 会把它转成 hold（`hold = attack 点`）。
-- **姿态**：持枪站立是 `SoldierPose.HOLD`；CROUCH 已有降级画法（`drawCrouch`，4A-S）。
+  - 精确射手：间隔 32 tick。
+  - 两次连发之间的停顿最短 16 tick，大于 10。
+- **射击要射线配额**：没拿到配额，这一刻就不开火（`SoldierBrainGoal.java:125` 的 `shotRay`）。
+- **掩体判定** `SoldierCover.covered`（`SoldierCover.java:16-22`）：
+  - 威胁在 2 格以内恒为假；
+  - 轴向威胁时，看朝威胁那一侧的胸高邻格；
+  - 斜向威胁时，三个邻格（x 向、z 向、对角）任意一格实心就算有掩护。
+- **前进点**：受 cover 配额限制，离目标不到 10 格时为 null（`SoldierBrainGoal.java:438-441`）。
+- **侧翼点**：只检查能站，不用配额（`:431-436`）。
+- **PEEK**：要有最后见到的位置，`lost < PEEK_WINDOW(240)`；除报仇外还要求兵在掩体里（`SoldierDuel.java:47`）。只有 SHOULDER 会转 RETURN（`SoldierBrain.java:187-189`），ANGLE 在 `:191` 先返回。`peekSpot` 每刻在 `duel()` 里重算或清空（`SoldierBrainGoal.java:260-272`），`lastPeek` 影响下一次选 WIDE（`SoldierBrain.java:201`）。
+- **HOLD 转 PATROL**：停 60–120 tick 就转（`SoldierBrain.java:38,201`）。
+- **报仇的条件**：60 tick 以内、24 格以内、`seenAt < tradeAt`（`SoldierBrainGoal.java:248-250`）。报仇点写进 `lastSeen`；它同时用于压制瞄准（`:220`）、PEEK、ANGLE 和朝向。
+- **追击**：`hunt` 每刻重算（`:175`）。到点容差 3 格（`:177`）。`lastSeen` 只在离开 HUNT 时清（`:204`）。
+- **`npc` 字段每次"看"都会先清空**（`:340-341`、`:389-390`）。
+- **`die` 不在 `SoldierMob` 里**，在 `SiegeSoldier.java:95` 和 `FriendlySoldier.java:165`。`registerGoals` 在 Mob 构造器里调用，这时 `SoldierMob` 的字段初始化器还没跑。
+- **友方相关**：
+  - `ownSighting` 只在 `:351` 调；`FriendGroup.sighted/searchSpot` 是空实现；`FriendGroup.down` 只记敌方士兵（`FriendGroup.java:268-276`）；
+  - 友方存档键 `FsOwner/FsKind/FsHold`（`FriendlySoldier.java:121-143`）；
+  - attack 到点转 hold（`FriendGroup.java:174`）；下 attack 命令在 `FriendGroup.attack`（`:251-262`）。
+- **射线配额**：`SoldierPathBudget.ray` 超额就拒绝（`SoldierPathBudget.java:18,73-79`），所以"射线峰值 ≤ 48"恒成立，不能拿来验收。
+- **look 间隔**：离玩家远时 10 或 20 tick（`SoldierPathBudget.java:93-95`）。
+- **台架**：
+  - `setup()` 对所有场景都会加 z=−9 的墙（`SoldierGameTest.java.txt:297`）；
+  - P 行只有 x、z、pose、血量（`:162-163`）；
+  - 修复前的 jar 用 `git worktree add <dir> <基线提交>`，再对那个目录跑 `build.sh.txt`（4A-S 用过这种做法）。
 
 ## 3 设计（定死）
 ### 3.1 连发合计（B2b）
-- 新增纯类 **`SoldierBurst`**，每个兵的 goal 持有一个，记录一次待结算：目标实体 id、累计伤害、命中次数、最后一次命中的 tick。
-  - `add(targetId, dmg, now)`：
-    - 没有待结算，或目标相同：累加；
-    - 目标不同：返回"先结算旧的"，再开新的一笔。
-  - `due(now)`：有待结算，并且 `now − last ≥ GAP`。`GAP = 4`，比最短连发间隔 2 tick 多两个 tick。
+- **新增纯类 `SoldierBurst`**：记一笔待结算，内容是目标实体 id、累计伤害、命中次数、首次命中 tick、最后一次命中 tick。
+  - `add(targetId, dmg, now)`：没有待结算，或目标相同，就累加；目标不同，返回"先结算旧的"，再开一笔新的。
+  - `due(now, burstOver)`：有待结算，并且满足以下任一条：
+    - `burstOver`：本次连发结束，即 `SoldierGun.burstLeft == 0`、开始换弹，或离开 ENGAGE/ANGLE/PEEK；
+    - `now − last ≥ GAP = 11`；
+    - `now − first ≥ HOLD_MAX = 40`：最长保留。
+  - `GAP = 11` 的理由：同一射手对同一目标相邻两笔至少隔 11 tick，不会落进第一笔的 10 tick 冷却；两次连发之间的停顿 ≥ 16，不会把两次连发并成一笔。
   - `take()`：取出 {id, 总伤害, 次数}，然后清空。
-- `SoldierFire.shoot` 的 NPC 分支：给 goal 加一个累加入口，不直接 `hurt`，改为 `burst.add`。
-  - `SoldierFire.shoot` 的签名加一个 `SoldierBurst` 参数，可为 null；为 null 时照旧，供台架和旧调用用。
-  - 换目标时，先结算旧的那一笔。
-- **结算**：goal 每 tick（在睡眠早退之前）判断 `due`。到点就按 id 在本层找实体：
-  - 实体活着：`hurt(mobAttack(shooter), 总伤害)`，并记一行 `npcHit` 日志（伤害写总数，附命中次数）；
-  - 实体死了或不在：丢弃。
-- **兵本身死亡**：`SoldierMob.die` 时，把它这个 goal 未结算的那一笔立即结算（`SoldierMob` 持有 goal 的 `SoldierBurst` 引用，goal 构造时登记），免得死前打出的连发丢失。
-- 打玩家这一路、打载具这一路都不变。
+- **调用**：
+  - `SoldierFire.shoot` 加参数 `SoldierBurst burst`，可为 null。NPC 分支不再直接 `hurt`，改为 `burst.add`；换目标时先结算旧的那一笔。
+  - Musket 路径：`SoldierDamage.attack` 只放开 `M_NPC` 分支。射手是活着的 `SoldierMob` 时，把伤害加进它的 burst；否则照旧直接 `hurt`。其他分支不动。
+- **burst 挂在哪**：`SoldierMob.burst()` 懒建，第一次用到时才建。goal 不在构造时登记，避开字段初始化的顺序问题。
+- **结算**：在 goal 每刻的睡眠早退之前，以及 `shoot` 之前，判断 `due`。到点就在本层按 id 找实体：
+  - 活着：`hurt(mobAttack(shooter), 总伤害)`，记一行日志 `npc hit … dmg <总> hits <次数> dealt <实际扣血>`；
+  - 已死或不在：丢弃。
+  - 结算后如果射手自己已死（互杀嵌套），本刻直接 return，不再射击。
+- **射手死亡**：`SiegeSoldier.die`、`FriendlySoldier.die` 里先结算射手的 burst，再走原逻辑。
+- **打玩家、打载具**这两条路径都不变。
 
 ### 3.2 射击位（B3②、B4①）
-- 新增纯类 **`SoldierFirePos`**：
-  - `boolean is(g, x,y,z, tx,tz)`：本格对 (tx,tz) 有掩护（`covered`），并且左侧或右侧相邻格（垂直于威胁方向的 ±1 格）能站、对 (tx,tz) 没有掩护。这一格叫"探身格"。
-  - `int[] side(g, x,y,z, tx,tz)`：返回探身格 {x,y,z}，左右都可以时取离目标近的那一侧。
-  - `int[] fan(g, x,y,z, dirX,dirZ, rMin,rMax, tx,tz, SoldierClaims claims, int member, long now, int[] used)`：和 `SoldierCover.fan` 一样的扇环搜索（±45°、最多 `FAN_CELLS`），只收射击位，并跳过被别人占用的格。
-- **前进点（双号成员）**：`tacticSpot` 改用 `SoldierFirePos.fan(朝目标, 8, min(12, d−4))`，找不到就不跃进（tactic 为 null），不再退回老的 `find`。
-- **侧翼点（单号成员）**：方向朝原侧翼点，半径 6–12，在扇形里找对目标的射击位；找不到就不去侧翼。
-- **撤退**（4B1 的 `retreatSpot`）：不变，还用 `SoldierCover.ahead`。撤退只要求有掩护，不要求能看见敌人。
-- **守着探身（无目标）**：兵在掩体格、没有目标、HOLD 或 ANGLE 状态、有方向来源（3.6）时，每 100–160 tick（随机）做一次"守望探身"：
-  - goal 设 `sense.watchPeek = true`，并给出 `peekSpot = side(...)`、`peekOrigin = 当前格`；
-  - `SoldierBrain` 在 `s.watchPeek && peekRest == 0` 时进 PEEK，不要求 `lost < PEEK_WINDOW`；
-  - 到点看 `SHOULDER_LOOK` tick 后回原格（RETURN），复用现有的 PEEK 和 RETURN。
-  - 看见目标就照常 ENGAGE。
+- **新增纯类 `SoldierFirePos`**。
+  - `int[] side(g, x,y,z, tx,tz)` 先取"挡住本格的那面墙"：
+    - `covered` 的 x 向邻格实心，就是墙在 x 向，探身格取 z±1；
+    - z 向邻格实心，就是墙在 z 向，探身格取 x±1；
+    - 只有对角邻格实心，这一格不算射击位。
+  - 探身格要求：能站，本身对目标没有掩护，并且从探身格胸高（y+1.5）往目标走 ≤ 6 格，用 `SoldierShot.march` 加 `solid` 检查，不被挡。
+  - 两侧都可以时，取离目标近的那一侧。
+  - `is(...)`：本格 `covered`，并且 `side` 不为 null。
+  - `fan(g, …, SoldierClaims claims, int member, long now, int[] used)`：扇环搜索（±45°、最多 `FAN_CELLS`），只收射击位，用 `claims.free` 跳过被占的格。
+- **前进点**：`tacticSpot` 的双号成员改用 `SoldierFirePos.fan(朝目标, 8, min(12, d−4))`，找不到就不跃进。配额沿用 cover。
+- **侧翼点**：单号成员朝原侧翼点方向，半径 6–12，找对目标的射击位；**补上 cover 配额**；找不到就不去侧翼。
+- **撤退**（4B1 的 `retreatSpot`）：不变。
+- **暴露交火时去射击位**（B7 的 AI 部分）：ENGAGE 状态、看得见目标、自己不在掩体里，并且 `engageT ≥ 20`、`coverRest == 0`。
+  - look 时用 `SoldierFirePos.fan(朝目标, 0, 8)`（cover 配额）找最近的射击位；找到就 `sense.firePosNear = true`，`cover` 设成那一格。
+  - `SoldierBrain` 的目标分支加一条：满足以上条件就进 COVER（复用"换掩体"那条路），在现有的 hurt→COVER 规则之后、ADVANCE 之前。
+  - 这属于"敌兵少站空地"，用户 11-18 已同意。
+- **守望（墙后、没有目标）**：
+  - 条件：`sense.watch` 为真，即兵在掩体格里、有方向来源（3.6）、班在 30 s 内有过接触（`now − lastContact ≤ 600`）。
+  - `watch` 为真时，HOLD 不转 PATROL。不在交火期间（接触超过 30 s）照常巡逻，保留用户 11-09 的"会移动"。
+  - 每 60–100 tick（随机）在 `duel()` 里给出 `peekSpot = side(...)`、`peekOrigin = 当前格`，并亮一刻 `sense.watchPeek`。
+  - `SoldierBrain`：`s.watchPeek && peekRest == 0 && !launcher && state == HOLD` 时进 PEEK，`peekType` 固定为 SHOULDER，不写 `lastPeek`。检查位置放在 MOVE 之后、PATROL 之前，不抢 HUNT 和 ANGLE。
+  - 守望探身到位后，至少停留到下一次"看"之后（`max(SHOULDER_LOOK, look 间隔 + 1)`），再 RETURN。
+- **普通 PEEK**（有最后见到的位置）：兵在射击位上时，`peekSpot` 用 `side()`，不用 1.3 格横移；其余照旧。
+- **蹲**（B7 姿态）：`watch` 为真并且 HOLD、不移动时，pose 用 CROUCH。CROUCH 和 HOLD 之间切换加 10 tick 滞回（`SoldierRigPlan`/`settle` 之外，在 goal 里计时）。碰撞箱不变。
 
 ### 3.3 占位（B5）
-- 新增纯类 **`SoldierClaims`**，每班一个，挂在 `SoldierSquad`，不存档：
-  - `boolean take(x, z, member, now)`：如果有别的成员的占位离这里 < `SPACING = 2` 格，并且还没过期，返回 false；否则记下或更新本成员的占位（每个成员只占一个），返回 true。
-  - `release(member)`。
-  - 过期：`now − claimedAt > 200`，或者本成员离占位格超过 3 格（goal 每秒调一次 `refresh` 检查）。
-  - 成员阵亡时释放：`SiegeInfantry.down`、`FriendGroup.down` 里调用。
-- `SoldierCover.find/fan/ahead` 和 `SoldierFirePos.fan` 都改成可以传入 claims；传入 null 时不检查占位，老调用照旧。
-- **报仇错开**：`duel()` 写报仇点时，按成员加横向偏移 `(member % 3 − 1) × 2` 格（垂直于"自己到击杀点"的方向）。
+- **新增纯类 `SoldierClaims`**，每班一个，挂在 `SoldierSquad`，不存档：
+  - `free(x, z, member, now)`：只读判断。别的成员的有效占位离这里 < `SPACING = 2` 格时为假。搜索时只用它。
+  - `take(x, z, member, now)`：选定之后才占；每个成员只占一个，新占位替换旧的。
+  - `refresh(member, x, z, now)`：goal 每秒调用一次。成员到过占位格（离它 ≤ 1 格）之后，人在位就续期；到过之后又离开超过 3 格就释放。在路上不释放。
+  - 过期：`now − 最后续期 > 200`。
+  - `release(member)`：在 `SiegeInfantry.down` 和 `FriendGroup.down` 里调用。
+- **传入 claims 的调用点**：look 的掩体搜索、`tacticSpot`、暴露交火时去射击位、`retreatSpot`、士兵追击点（3.5）。爆炸躲避的 `find` 不传，照旧。
+- **报仇错开**：只偏追击点 `hunt`，不改 `lastSeen`，压制瞄准、PEEK、ANGLE、朝向都不受影响；并且只在 `tradeSoldier` 为真（击杀者是士兵）时才偏，追玩家不变。
+  - 偏移量 =（成员在本班存活成员里的序号 − (存活数 − 1)/2）× 2 格，方向垂直于"自己到击杀点"。
 
 ### 3.4 残血不冲（B3①）
 - `SoldierSense.weak`：血量 < 最大血量 × 0.5。
-- `SoldierBrain.choose` 里，向前跃进（非撤退的 ADVANCE）要求 `!s.weak`：`bounder = s.retreating || (!launcher && kind != LMG && !s.weak)`。DUCK、COVER、撤退跃进都不受影响。
+- `bounder = s.retreating || (!launcher && kind != LMG && !s.weak)`。DUCK、COVER、撤退跃进都不受影响。
 
 ### 3.5 追兵限距（B3③）
 - goal 加字段 **`seenSoldier`**：
-  - 选中目标时，按目标是不是 `SoldierMob` 记下（`lookEnemy` 和 `lookFriendly` 都要记）；
+  - 选中目标时，按目标是不是 `SoldierMob` 记下（`lookEnemy`、`lookFriendly` 都要记）；
   - `duel()` 写报仇点时，取 `SoldierSquad.tradeSoldier`。
-- `SoldierSquad` 新增 **`tradeSoldier`**：
-  - `SiegeInfantry.down` 写入"击杀者是 `SoldierMob`"，击杀者不明时记 false；
-  - `FriendGroup.down` 写 true（友方那一路只记敌方士兵）。
-- `hunt` 的计算：`seenSoldier` 为真时，`hunt` = `SoldierFirePos.fan(朝 lastSeen, 2, 8)` 找到的射击位；找不到就不追（hunt 为 null，原地守）。`seenSoldier` 为假时（追玩家、全城搜索点），完全照旧。
+- `SoldierSquad.tradeSoldier`：`SiegeInfantry.down` 记"击杀者是 `SoldierMob`"，击杀者不明时为 false；`FriendGroup.down` 记 true。
+- **士兵追击点**：只在 `seenSoldier` 为真，并且 `lastSeen` 变化时算一次（cover 配额），结果缓存：
+  - 用 `SoldierFirePos.fan(朝 lastSeen, 2, 8)` 找射击位，带 claims；
+  - 找到：`hunt` 设成它，到点容差 1 格；
+  - 找不到：清掉 `lastSeen` 和 `seenSoldier`，`hunt` 退回原逻辑（全城搜索点等），不会卡住。
+- `seenSoldier` 为假（追玩家）：`hunt` 的计算和基线逐字相同。
 
 ### 3.6 友方的方向来源与存档
-- 把 `ownSighting/threat/threatAt` 的实现从 `SiegeSoldier` 挪到 `SoldierMob`（两边共用），`lookFriendly` 选中目标时也调 `ownSighting`。
-- **守点朝向**：`FriendlySoldier.holdYaw`（float），新 NBT 键 **`FsHoldYaw`**。
-  - 下 hold 命令时取主人当时的朝向；
-  - attack 到点自动转成 hold 时，取"兵到 attack 点"的方向；
-  - 旧存档没有这个键时，取兵当前的身体朝向。
-- 守望探身的方向：有 `threat()`（30 s 以内）时朝它；友方没有时朝 `holdYaw` 方向 20 格处；敌兵没有 threat 时不做守望探身。
+- `ownSighting/threat/threatAt` 的实现从 `SiegeSoldier` 挪到 `SoldierMob`；`lookFriendly` 选中目标时也调。
+- **`FriendlySoldier.holdYaw`**，新 NBT 键 **`FsHoldYaw`**（审卡 r1 同意新增），只在 `hold != null` 时写：
+  - 下 hold 命令时，取主人当时的朝向；
+  - 下 attack 命令时（`FriendGroup.attack`），取"主人到 attack 点"的方向；attack 到点转 hold 时沿用；
+  - 旧档没有这个键时，取身体朝向（`Entity.load` 已经先把 `yBodyRot` 设成存档里的 yRot）。
+- **守望的方向**：
+  - 有 30 s 以内的 `threat()` 时，朝它；
+  - 友方没有时：守点朝 `holdYaw` 方向 20 格；跟随时朝主人的朝向；
+  - 敌兵没有 threat 时不守望。
 
-### 3.7 墙后蹲着等（B7）
-- `SoldierBrain`：HOLD 状态并且 `s.inCover && !s.moving` 时，pose 用 CROUCH，不改状态和碰撞箱。
-- `inCover` 现在只在有威胁点时计算；没有威胁点、但有方向来源（3.6）时，也按方向来源 20 格处的点计算。
+### 3.7 诊断日志（BEH 要求；手雷卡共用）
+- 调试开关下，按兵每 2 s 最多一行：
+  - **"被墙挡"**：最近的敌方士兵或玩家在 30 格内，但 `clear` 为假时，记 `[Soldier] blocked <id> -> <目标id> <距离>`；
+  - **"对耗"**：失去目标不到 10 s、最后见到的位置在 8 格内、连续 ≥ 5 s 没有视线，记 `[Soldier] standoff <id>`。判定写成纯方法 `SoldierDuel.standoff(lostTicks, distToLastSeen, noSightTicks)`，手雷卡直接用。
+- **射击日志**：每次开火（不论是否命中）记 `[Soldier] shot <id> kind <k>`（4D2b 防被动验收用）。
+- **性能日志**：每秒记 `[Soldier] cost goalNs <均值/最大> coverCells <总数>`。
 
-### 3.8 台架（B6 和验收基线）
-- **battle 场景改版**（新场景名 `battle2`，旧的 `battle` 保留）：
-  - 两道墙改为每 3 格一个缺口；
-  - z=−9 那道墙两端各留 1 格缺口，制造墙端射击位；
-  - 敌方班的 goal 改为北墙后 3 格，不在小屋下。
-- **批量跑**：`run_batch.sh N SCENE`，每轮新拷世界、关录像、只出日志。
-- **`beh_stats.py` 新增客观指标**：
-  1. 每方"开阔地兵·秒"：不在任何墙 2 格以内、并且在本方墙线敌方一侧的兵秒数；
-  2. 伤害交换比：敌方受到的总伤害 / 友方受到的总伤害，取自 `npcHit`；
-  3. 首次接触到一方全灭的时间；
-  4. 兵打兵命中的白打比例；
-  5. 射击位使用率：瞄准时站在射击位或探身格上的兵秒占比；
-  6. 间距：两种口径。
-- 修复前用基线 jar（台架 `basewt` 做法），修复后用新 jar，各在 `battle2` 上跑 10 轮。
+### 3.8 台架
+- **新场景 `battle2`**，旧的 `battle` 保留：
+  - 两道掩体墙（z=±15）改为每 3 格一个缺口，x ≡ 0 mod 3；
+  - 只在 battle2 里，把 `setup()` 的 z=−9 墙在 x=−5 和 x=5 处各拆掉一列，造出两个墙端射击位；
+  - 敌方班生成后，把 goal 改到 (0, 18)，也就是北墙后 3 格。
+- **P 行加字段**，由驱动独立计算，不用 `SoldierFirePos`：
+  - `los`：用 `level.clip` 从兵的眼到最近敌人的胸口，是否通视；
+  - `cov`：兵到最近敌人的方向上，1.5 格内有没有胸高实心方块；
+  - `st`：大脑状态。
+- **批量跑**：`run_batch.sh N SCENE JAR`，每轮新拷世界，不录像。
+  - 修复前的 jar 按第 2 段的 worktree 做法从基线提交编；修复后用新 jar。各在 battle2 上跑 10 轮有效轮。
+  - 无接触的轮（双方都没进入 aim）作废，另跑补足，作废数列出。
+  - 120 s 内没分出全灭的轮，全灭时间按删失记录。
+- **`beh_stats.py` 新增指标**：
+  1. **敌方开阔地兵·秒**：不在任何墙 2 格以内、在本方墙线敌侧、并且不在 PATROL/MOVE 状态的兵秒；
+  2. **同射手冷却损失**：同一射手对同一目标、1 s 内的命中里，名义伤害没变成实际扣血的比例。修复后用 `dealt` 字段，修复前用血量差。跨射手的冷却损失照实列出，不设阈值；
+  3. **伤害交换比**：用实际扣血计；
+  4. **掩护下交火占比**：`aim` 并且 `los` 的兵秒里，`cov` 为真的比例；
+  5. 间距（两种口径）、首次接触到全灭的时间、`cost` 日志的均值和最大值。
 
 ## 4 验收（不许删改）
 1. **连发合计**（离线）：
-   - 同一目标 5 次 `add`，间隔 2 tick：在 `last + 3` 不到期，`last + 4` 到期；`take` 的总伤害等于 5 × dmg，次数为 5。
-   - 中途换目标：`add` 返回"先结算旧的"，旧的那一笔数值正确。
-   - 变异体："不累加"、"到期判断用 >"、"换目标不结算"要被杀。
-2. **射击位**（离线，用格子世界）：
-   - 2 格高的墙，墙端旁的格子：`is` 为真，`side` 返回墙外一格；
-   - 墙中段的格子：`is` 为假（两侧都有掩护）；
-   - 空地：`is` 为假；
-   - `fan` 只返回射击位，并跳过被占的格。
-   - 变异体："不要求探身格没有掩护"、"不要求本格有掩护"要被杀。
-3. **占位**：
-   - 两个成员占同一格：第二个返回 false；相距 2 格：都成功；
-   - 过期或 `release` 之后可以再占；成员换格时旧的占位自动更新。
-   - 变异体："不比间距"要被杀。
-4. **残血**（离线大脑）：
-   - `weak` 时，步枪手在轮到本组时不进 ADVANCE；
-   - 撤退时（`retreating`）照样跃进；
-   - 对照：不 `weak` 时会进。
-5. **守望探身**（离线大脑）：`watchPeek` 时，没有目标、HOLD 状态也能进 PEEK 并 RETURN；对照：`watchPeek` 为假、没有最后见到的位置时不进。
-6. **追兵限距**：`seenSoldier` 为真时，`hunt` 只取射击位，找不到就为 null；`seenSoldier` 为假时，`hunt` 和基线逐字相同（合同测试，或者把 hunt 的选择抽成纯方法后做单测）。
-7. **存档**：`FsHoldYaw` 能写能读；旧存档没有这个键时取身体朝向（离线做不了的部分，由台架的存读档验证）。
-8. **真客户端批量**（`battle2`，修复前后各 10 轮）：
-   - 兵打兵白打比例：修复后 < 10%（修复前约 60%）；
-   - 每方开阔地兵·秒：修复后比修复前少 ≥ 30%；
-   - 射击位使用率：修复后 ≥ 50%；
-   - 间距：每秒最近一对的中位数 ≥ 2 格；
-   - 交换比、全灭时间：照实列出，不设阈值。用户关心的是"不蠢"，胜负比例不定死；
-   - 性能：单 tick 射线峰值 ≤ 48；掩体搜索每 tick 不超过现有配额（日志里的 `rays peak/tick` 和 cover 计数）。
-9. **录像**：`battle2` 一轮 1–2 min，中文字幕标出：射击位探身、连发合计结算（日志行）、残血不冲、追兵到射击位停下。≤ 5 MB。
-10. **回归**：现有离线测试全过、变异体全杀；新测试在基线上失败（贴输出）。4B1 的撤退和放烟在 `SCENE=smoke` 下照旧（重跑一轮，日志里要有 `falls back`、`smoke registered`）。
-- 游戏内检查项（交整合卡清单）：
+   - 5 次 `add`，间隔 2 tick：`last + 10` 不到期，`last + 11` 到期；`burstOver` 立即到期；`first + 40` 到期；`take` 的总伤害等于 5 × dmg、次数为 5；
+   - 换目标时，`add` 返回"先结算旧的"；
+   - 变异体："不累加"、"GAP 用 4"、"换目标不结算"、"不看 burstOver"要被杀。
+2. **Musket 路径**：`SoldierDamage` 的 `M_NPC` 在射手是 `SoldierMob` 时走 burst（合同测试，或者把选择抽成纯方法）；其他分支和基线逐字相同。
+3. **射击位**（离线，用格子世界）：
+   - 墙端旁的格子：`is` 为真，`side` 返回墙外一格；
+   - 墙中段：假；空地：假；
+   - 斜向 30° 和 45° 的威胁，墙在 x 向时探身格取 z±1；
+   - 反例：墙后第二排的格子，从探身格到目标的射线会撞墙，判假；
+   - 只有对角邻格实心：假；
+   - `fan` 只返回射击位，跳过被占的格；
+   - 变异体："不要求探身格没有掩护"、"不查射线"、"探身轴取错"要被杀。
+4. **占位**：
+   - 同一格，第二个成员 `free` 为假；相距 2 格都可以；
+   - 在路上（还没到过）离开超过 3 格不释放；到过之后再离开超过 3 格就释放；在位时续期，不过期；
+   - 变异体："不比间距"、"在路上就释放"要被杀。
+5. **残血**（离线大脑）：`weak` 时步枪手不前进跃进；撤退时照样跃进；对照：不 `weak` 时会进。
+6. **守望探身**（离线大脑）：
+   - `watchPeek` 时，HOLD、没有目标也进 PEEK（SHOULDER），然后 RETURN；
+   - `watch` 时 HOLD 不转 PATROL，对照：不 `watch` 时会转；
+   - 有搜索点（HUNT 条件成立）时，`watchPeek` 不抢 HUNT；
+   - 变异体："watchPeek 放在 HUNT 之前"要被杀。
+7. **暴露交火去射击位**（离线大脑）：ENGAGE、不在掩体里、`firePosNear`、`engageT ≥ 20` 时进 COVER；对照：在掩体里时不进。
+8. **追兵限距**：
+   - `seenSoldier` 为真：只去射击位；找不到时 `lastSeen` 清除，`hunt` 退回原逻辑；
+   - `seenSoldier` 为假：`hunt` 和基线逐字相同（把 hunt 的选择抽成纯方法再单测）；
+   - 报仇偏移只在 `tradeSoldier` 为真时生效，并且不改 `lastSeen`。
+9. **存档**：`FsHoldYaw` 能写能读，旧档默认取身体朝向；attack 命令记录方向。台架里做一次存读档验证。
+10. **真客户端批量**（battle2，修复前后各 10 有效轮）：
+    - 同射手冷却损失：修复后 < 10%（修复前约 60%）；
+    - 敌方开阔地兵·秒：修复后比修复前少 ≥ 30%；
+    - 掩护下交火占比：修复后高于修复前，给出两组数值；
+    - 间距：每秒最近一对的中位数 ≥ 2 格；
+    - 交换比、全灭时间（含删失）、作废轮数：照实列出，不设阈值；
+    - 性能：`cost` 日志的 goal 耗时均值 ≤ 修复前 × 1.3，掩体搜索格数照实列出。
+11. **录像**：battle2 一轮，1–2 min，中文字幕标出射击位探身、连发合计结算（日志行）、残血不冲、追兵到射击位停下。≤ 5 MB。
+12. **回归**：
+    - 现有离线测试全过、变异体全杀；新测试在基线上失败（贴输出）；
+    - 4B1 的撤退和放烟在 `SCENE=smoke` 下照旧：重跑一轮，日志里要有 `falls back`、`smoke registered`。
+- **游戏内检查项**（交整合卡清单）：
   - 攻城中敌兵不再站在空地上对射；
-  - 友方兵和敌兵交火能在 10 s 内分出胜负；
+  - 友方兵和敌兵交火能分出胜负、不长期对峙；
   - spark：同场景 ≤ 4B1 基线 × 1.10。
 
 ## 5 自检（交付前逐条勾）
@@ -191,11 +242,27 @@
 ## 7 风险与未知
 - **难度变化**（用户 11-18 已同意掩体纪律、B2 选 b）：
   - 兵打兵每次连发的伤害是现在的 3–5 倍，交火变快；
-  - 兵少站空地，玩家更难打到敌兵；
+  - 敌兵少站空地，暴露时会去射击位，玩家更难打到；
   - 友方也更会用掩体。
-- 连发结算有最多 4 tick 的延迟：目标在这期间换了位置、进了掩体，伤害照样结算（命中时已经判定过了）。
-- 两名射手的连发同时到达同一目标：后结算的那一笔仍受原版受伤冷却影响，只结算超出的差额。这是原版行为，不另做处理。
-- 射击位的"能看见"是几何近似：探身格对目标没有掩护，不等于真有视线。真视线仍由"看"的射线决定。
-- 守望探身会让墙后的兵周期性露出 1–2 s，敌我都一样，这是有意为之。
+- **连发结算有延迟**：最多约 0.5 s（GAP 11 tick），封顶 2 s（HOLD_MAX 40 tick）。目标在这期间进了掩体，伤害照样结算（命中时已经判定过）。
+- **两名射手同时打同一目标**：后结算的那一笔仍受原版冷却影响，只结算差额。这是原版行为，不另处理；台架里单独列出这一项。
+- **射击位不等于有视线**：射击位用射线近似判断"能看见"，真视线仍由"看"的射线决定。
+- **守望会周期性暴露**：墙后的兵周期性露出 1–2 s，敌我都一样，这是有意为之。
+- **可能长期对峙**：开阔地上找不到射击位时，侧翼和前进都会取消。破局靠手雷卡（"对耗"判定已在本卡给出）和 4B2 的路线。整合卡"分出胜负"那一项有风险。
+- **姿态与射线高度不一致**：按 ANIM 卡，CROUCH 之后的瞄准画成跪姿，但射线仍从站姿眼高出发。只是视觉错位。
 
 ## 8 审查结论（审查者填）
+- **审卡 r1（Opus 5.5 子会话，最高强度，11-18）：有条件通过**。必改 M1–M11：
+  - M1 Musket 路径；
+  - M2 GAP 改为 11，加连发结束条件和最长保留；
+  - M3 burst 懒建，结算后射手已死就停，最长保留；
+  - M4 射击位探身轴取挡墙方向，加射线检查；
+  - M5 守望接进状态机（SHOULDER、MOVE 之后 PATROL 之前、不写 lastPeek、watch 时不转 PATROL、看过一次再回）；
+  - M6 追兵：lastSeen 变化才算一次，找不到就清 lastSeen，容差 1 格；
+  - M7 占位：free/take 分开，到过才释放，写明调用点，侧翼补配额；
+  - M8 报仇错开：只偏 hunt，只在 tradeSoldier 时偏，序号公式；
+  - M9 FsHoldYaw：attack 命令时记录，跟随时的方向，只在 hold 时写；
+  - M10 B7 的 AI 部分：暴露交火时去射击位；
+  - M11 验收口径：只判敌方开阔地、同射手冷却损失、驱动独立计算 los/cov、cost 日志、作废轮、删失、实际扣血、worktree 做法、battle2 坐标。
+  - 疑问也已采纳：CROUCH 滞回、跪姿视觉错位记入风险、守望看过一次再回、"对耗"判定、"被墙挡"诊断。
+  - r2 已改入。
