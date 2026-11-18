@@ -75,8 +75,12 @@ def parse(path, lo=None, hi=None):
         sol = {}
         for p in parts[1:]:
             v = p.split()
-            sol[int(v[0])] = dict(x=float(v[1]), y=float(v[2]), z=float(v[3]), body=float(v[4]), head=float(v[5]),
-                                  pose=int(v[6]), model=int(v[7]), clip=float(v[8]), walk=float(v[9]))
+            d = dict(x=float(v[1]), y=float(v[2]), z=float(v[3]), body=float(v[4]), head=float(v[5]),
+                     pose=int(v[6]), model=int(v[7]), clip=float(v[8]), walk=float(v[9]))
+            if len(v) >= 18:   # SOLDIER-4A-S: the renderer's own drawn state
+                d.update(yaw=float(v[10]), flat=float(v[11]), crouch=float(v[12]), kick=float(v[13]), dt=float(v[14]),
+                         shot=int(v[15]), rot=float(v[16]), npos=float(v[17]), drawn=int(v[18]) if len(v) >= 19 else 1)
+            sol[int(v[0])] = d
         frames.append((ms, t, int(head[4]), sol))
     return frames
 
@@ -171,6 +175,68 @@ def main():
               f'position median {statistics.median(swapPos):.2f} max {max(swapPos):.2f} model units')
     print(f'clip tick jumps inside one model {clipJumps}; flat on/off snaps {flatSnaps}; crouch on/off snaps {crouchSnaps}')
     print(f'server pose changes {changes}, held under 5 ticks {short}')
+    stops = sum(1 for runs in poseRuns.values() for (p, t0), (q, t1) in zip(runs, runs[1:]) if p in (1, 6) and q in (0, 5) and t1 - t0 < 6)
+    holdMoving = 0
+    for a, b in zip(fr, fr[1:]):
+        dt = b[1] - a[1]
+        if dt <= 0:
+            continue
+        for sid, s1 in b[3].items():
+            s0 = a[3].get(sid)
+            if s0 and s1['model'] == 0 and ((s1['x'] - s0['x']) ** 2 + (s1['z'] - s0['z']) ** 2) ** .5 / dt > 0.05:
+                holdMoving += 1
+    print(f'stopping (walk/rush -> hold/crouch) after under 6 ticks: {stops}; frames drawing hold while moving: {holdMoving}')
+    per_tick(fr)
+
+
+H = 1.8   # soldier height (blocks): head top for the prone / crouch height rate
+
+
+def head(flat, crouch):
+    import math
+    return 0.4 * flat + H * (1 - 0.2 * crouch * (1 - flat)) * math.cos(math.radians(90 * flat))
+
+
+def per_tick(fr):
+    """SOLDIER-4A-S card 4.8: per-tick rates of what the renderer drew (frames with its state only), first / rebuilt frames
+    and gaps over one tick left out. Before the fix (no drawn state): the snaps priced at the frame's tick gap."""
+    rot, yaw, headRate, flatRate, err = [], [], [], [], []
+    kicks = misses = frames = 0
+    pending = {}
+    for a, b in zip(fr, fr[1:]):
+        dt = b[1] - a[1]
+        for sid, s1 in b[3].items():
+            if 'yaw' not in s1:
+                return
+            s0 = a[3].get(sid)
+            # kick after every shot (unless lying)
+            if s0 and s1['shot'] != s0['shot'] and s1['shot'] > 0:
+                pending[sid] = [b[1], False]
+            if sid in pending:
+                if s1['drawn'] and s1['kick'] > 0:
+                    kicks += 1
+                    del pending[sid]
+                elif b[1] - pending[sid][0] > 4:
+                    if pending[sid][1]:
+                        misses += 1   # drawn (standing) within the 4 ticks and never kicked
+                    del pending[sid]
+                elif s1['drawn'] and s1['flat'] == 0:
+                    pending[sid][1] = True
+            if s0 is None or 'yaw' not in s0 or not (0 < dt <= 1) or s1['dt'] <= 0 or s0['dt'] < 0 or not (s0['drawn'] and s1['drawn']):
+                continue
+            frames += 1
+            if s1['rot'] >= 0:
+                rot.append(s1['rot'] / dt)
+            yaw.append(abs(wrap(s1['yaw'] - s0['yaw'])) / dt)
+            err.append(abs(wrap(s1['body'] - s1['yaw'])))
+            headRate.append(abs(head(s1['flat'], s1['crouch']) - head(s0['flat'], s0['crouch'])) / dt)
+            flatRate.append(abs(s1['flat'] - s0['flat']) * 90 / dt)
+    if not frames:
+        return
+    print(f'[drawn, per tick over {frames} soldier frames] node rotation max {max(rot):.1f} p99 {pct(rot, .99):.1f} deg/tick; '
+          f'drawn yaw max {max(yaw):.1f} deg/tick (steady follow error p99 {pct(err, .99):.1f} max {max(err):.1f} deg); '
+          f'head height max {max(headRate):.3f} blocks/tick; prone angle max {max(flatRate):.1f} deg/tick; '
+          f'shots with a kick within 4 ticks {kicks}, without (not lying) {misses}')
 
 
 if __name__ == '__main__':
