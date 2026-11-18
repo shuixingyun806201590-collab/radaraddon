@@ -36,7 +36,8 @@ def main():
             cur = (int(m.group(1)), int(m.group(2)))
             if prev and cur != prev:
                 who = '敌方' if cur[0] < prev[0] else '友方'
-                events.append((t, f'{who}倒下一人（剩 敌 {cur[0]} / 友 {cur[1]}），同班队友喊"倒了一个！"'))
+                left = cur[0] if who == '敌方' else cur[1]
+                events.append((t, f'{who}倒下一人（剩 敌 {cur[0]} / 友 {cur[1]}）' + ('，同班队友喊"倒了一个！"' if left > 0 else '，该方全灭')))
             prev = cur
     # first call-outs (wall clock in run.out -> seconds into the recording)
     day = datetime.datetime.fromtimestamp(r0 / 1000, datetime.timezone.utc).date()   # the game logs wall clock in UTC here
