@@ -41,6 +41,12 @@ public final class CoreHull {
 	private boolean launched;
 	private final boolean[] landed;
 	private final double[][] landAnchor;
+	/**
+	 * LIMB-7b: what {@link #landedAt} / {@link #launched} read - the game runs this controller on the physics thread and the
+	 * planner on the main thread (the offline bench runs both on one): published as each step finds it.
+	 */
+	private final java.util.concurrent.atomic.AtomicReferenceArray<double[]> landedPub;
+	private volatile boolean launchedPub;
 	/** Last step's totals and per-foot forces (logs, tests). */
 	public final double[] lastF = new double[3], lastTau = new double[3];
 	public final double[][] lastFeet;
@@ -53,17 +59,24 @@ public final class CoreHull {
 	public CoreHull(int feet) {
 		landed = new boolean[feet];
 		landAnchor = new double[feet][];
+		landedPub = new java.util.concurrent.atomic.AtomicReferenceArray<>(feet);
 		lastFeet = new double[feet][3];
 		lastAt = new double[feet][];
 	}
 
 	/** Physics-thread contact of a READY foot (null: none yet) - the planner takes it over as planted. */
 	public double[] landedAt(int i) {
-		return landed[i] ? landAnchor[i].clone() : null;
+		double[] a = landedPub.get(i);
+		return a == null ? null : a.clone();
 	}
 
 	public boolean launched() {
-		return launched;
+		return launchedPub;
+	}
+
+	/** How many feet this controller was made for. */
+	public int feet() {
+		return landed.length;
 	}
 
 	/**
@@ -78,12 +91,14 @@ public final class CoreHull {
 		airTau[0] = airTau[1] = airTau[2] = 0.0;
 		if (t.mode != CoreTargets.PUSH && t.mode != CoreTargets.AIR) {
 			launched = false;
+			launchedPub = false;
 		}
 		int[] st = new int[n];
 		for (int i = 0; i < n; i++) {
 			st[i] = t.footAt(i, now);
 			if (st[i] != CoreTargets.FOOT_READY) {
 				landed[i] = false;   // a foot keeps the place it first touched while it is READY
+				landedPub.set(i, null);
 			}
 			lastAt[i] = null;
 		}
@@ -115,6 +130,7 @@ public final class CoreHull {
 					if ((dist <= t.readyTol[i] || down) && onFace) {
 						landed[i] = true;
 						landAnchor[i] = gp;
+						landedPub.set(i, gp.clone());
 					}
 				} else if (!landed[i] && Double.isFinite(t.ground[i])) {
 					// touches where it reaches its ground: at the place it aimed for, or (late contact: MIT Cheetah, Bledt et
@@ -130,6 +146,7 @@ public final class CoreHull {
 					if (aimed || down) {
 						landed[i] = true;
 						landAnchor[i] = gp;
+						landedPub.set(i, gp.clone());
 					}
 				}
 				at = landed[i] ? landAnchor[i] : null;
@@ -166,6 +183,7 @@ public final class CoreHull {
 		if (t.mode == CoreTargets.PUSH) {
 			if (s.v[1] >= t.vTakeoff) {
 				launched = true;
+				launchedPub = true;
 				clearLast();
 				return 0;
 			}

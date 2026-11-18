@@ -2808,5 +2808,8 @@
   "message.radaraddon.limb_base.segment_in": "第 %s 节已装回",
   "message.radaraddon.limb_base.segment_walking": "先停下再单独修改一节",
   "message.radaraddon.limb_base.segment_refused": "第 %s 节现在变不回方块",
-  "message.radaraddon.limb_base.segment_gap": "这一节没有连到下一个关节（%s 处断开）"
+  "message.radaraddon.limb_base.segment_gap": "这一节没有连到下一个关节（%s 处断开）",
+  "message.radaraddon.limb_core.on": "这台步行机已切到新核心（重启服务端前有效；/radar_limb core old 切回）",
+  "message.radaraddon.limb_core.off": "这台步行机已切回旧核心",
+  "message.radaraddon.limb_core.no_walker": "不是步行机：这条船上没有可用的腿"
 }

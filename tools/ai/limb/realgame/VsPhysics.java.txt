@@ -12,7 +12,7 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
  * Self-test stand-in: the VsPhysics methods the limb uses, on VS's own API instead of the real class's reflection
  * (same meaning: the loaded ship first, the simulation transform, the shipyard box). No QoS in the test world: wake does
  * nothing. R2: directionToWorld / linearVelocity (the walker's heading and ground sampling). footController / footControllerIfPresent are the real ones' one-liners.
- * R3d: centerOfMassInShip (the gait's support around the mass).
+ * R3d: centerOfMassInShip (the gait's support around the mass). LIMB-7b: angularVelocity, onShipPooled.
  */
 public final class VsPhysics {
 	private VsPhysics() {}
@@ -108,6 +108,19 @@ public final class VsPhysics {
 
 	public static boolean wake(@Nullable Object ship) {
 		return ship != null;
+	}
+
+	/** LIMB-7b: angular velocity (world, rad/s); ZERO when unknown (as the real one). */
+	public static Vec3 angularVelocity(@Nullable Object ship) {
+		if (!(ship instanceof Ship s)) {
+			return Vec3.ZERO;
+		}
+		org.joml.Vector3dc w = s.getOmega();
+		return w == null ? Vec3.ZERO : new Vec3(w.x(), w.y(), w.z());
+	}
+
+	/** LIMB-7b: the test world never pools a ship: the listener is kept and never called. */
+	public static void onShipPooled(java.util.function.LongConsumer listener) {
 	}
 
 	@Nullable

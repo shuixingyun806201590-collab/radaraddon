@@ -121,6 +121,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	// ---- LIMB-3 leg / gait (saved, in the client packet) ----
 	@Nullable
 	private int[] foot;
+	/** LIMB-7b: the new core's joint targets and the game time they hold until (#coreDrive; not saved). */
+	private double[] coreT;
+	private long coreUntil = Long.MIN_VALUE;
 	@Nullable
 	private LimbLeg leg;
 	private int gait = LimbGait.OFF;
@@ -353,6 +356,46 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 
 	public int jointCount() {
 		return hinges.length;
+	}
+
+	/** LIMB-7b: the hinges as assembled (LimbChain#hinges rows; a copy). */
+	public int[][] hinges() {
+		int[][] h = new int[hinges.length][];
+		for (int i = 0; i < h.length; i++) {
+			h[i] = hinges[i].clone();
+		}
+		return h;
+	}
+
+	/** LIMB-7b: the foot cell found at assembly (null: none - not a leg). */
+	@Nullable
+	public int[] footCell() {
+		return foot == null ? null : foot.clone();
+	}
+
+	/**
+	 * LIMB-7b: the new core drives this leg until game time {@code until}: its joints go to {@code targets} (the servo's rows:
+	 * pitch, yaw per joint) at the sprint's servo speed, its own gait and foot are not run. The server's LimbCoreWalker every
+	 * tick; the client from LimbJointsPacket. Not saved: when it stops coming the leg is its own again.
+	 */
+	public void coreDrive(double[] targets, long until) {
+		coreT = targets == null ? null : targets.clone();
+		coreUntil = until;
+	}
+
+	/** LIMB-7b: the new core drives this leg now. */
+	public boolean coreDriven() {
+		return level != null && coreT != null && level.getGameTime() <= coreUntil;
+	}
+
+	/** LIMB-7b: the new core's joint angles into the servo. */
+	private void coreTargets(CraneRigServo s) {
+		double[] t = coreT;
+		double v = LimbJoints.servoSpeed(1.0);
+		for (int i = 0; i < s.size(); i++) {
+			s.setSpeed(i, v);
+			s.setTarget(i, t != null && i < t.length && Double.isFinite(t[i]) ? t[i] : s.value(i));
+		}
 	}
 
 	/** LIMB-3: this limb as a leg; null = not one (under two hinges, or assembled before LIMB-3: put back and assemble again). */
@@ -1264,8 +1307,14 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		// after the entities ticked (both sides): servo, then the kinematics, then every claimed part
 		boolean client = level.isClientSide();
 		CraneRigFollow f = follow;
-		gaitTargets(s, level.getGameTime(), !client);
-		if (client && f != null && gait == LimbGait.OFF) {
+		// LIMB-7b: driven by the new core (LimbCoreWalker), the joints follow its angles - its own gait not run
+		boolean core = coreDriven();
+		if (core) {
+			coreTargets(s);
+		} else {
+			gaitTargets(s, level.getGameTime(), !client);
+		}
+		if (client && f != null && gait == LimbGait.OFF && !core) {
 			f.tick(s);
 		} else {
 			// the server, or a client running the same gait from the same game time
@@ -1295,7 +1344,11 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		if (!client) {
 			ServerLevel sl = (ServerLevel) level;
-			publishFoot(sl, s);
+			if (core) {
+				dropFoot(sl);   // LIMB-7b: the new core puts the force on the planted feet itself (VsFootInducer)
+			} else {
+				publishFoot(sl, s);
+			}
 			if (relaxing && !s.moving()) {
 				relaxing = feet = false;
 				dropFoot(sl);

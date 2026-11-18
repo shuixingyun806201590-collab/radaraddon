@@ -1,0 +1,320 @@
+package com.yourname.radaraddon.limb;
+
+import com.yourname.radaraddon.limb.core.CoreCommand;
+import com.yourname.radaraddon.limb.core.CoreHull;
+import com.yourname.radaraddon.limb.core.CoreLeg;
+import com.yourname.radaraddon.limb.core.CorePlanner;
+import com.yourname.radaraddon.limb.core.CorePose;
+import com.yourname.radaraddon.limb.core.CoreState;
+import com.yourname.radaraddon.limb.core.CoreTargets;
+import com.yourname.radaraddon.vs2.VsFootInducer;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * LIMB-7b (PL-026): one walker on the new core, server main thread. Every server tick it reads the ship's pose and
+ * velocity, plans with {@link CorePlanner} over {@link LimbCoreGround}, hands the targets to the ship's physics thread
+ * ({@link VsFootInducer#putCore}: the hull controller there puts the force on the planted feet) and each leg's joint
+ * angles to its base ({@link LimbBaseBlockEntity#coreDrive}) and to the clients ({@link LimbJointsPacket}). Its legs are
+ * the usable legs on the ship (LimbWalk#legs), in base-position order; when that set changes it plans afresh. A leg
+ * broken (LIMB-4) or with a segment out (LIMB-8) is lost to the planner. Top-level class.
+ */
+public final class LimbCoreWalker {
+	/** Ticks a leg keeps the joint angles last given (then it is its own again). */
+	static final long HOLD_TICKS = 2;
+
+	public final long ship;
+	public final ResourceKey<Level> dim;
+	private BlockPos anchor;
+	private long[] keys = new long[0];
+	private int[] joints = new int[0];
+	private boolean[] lost = new boolean[0];
+	@Nullable
+	private CorePlanner plan;
+	private boolean started;
+	/** What the driver (or nobody: standing) asks; the game time it was last asked. */
+	public final CoreCommand cmd = new CoreCommand();
+	public long cmdTick = Long.MIN_VALUE;
+	/** The game time a walker got up from lying is left to rise until (LimbCoreWalkers#drive). */
+	long riseUntil = Long.MIN_VALUE;
+	/** The walk's speed chosen when W was pressed (LimbCoreWalkers#drive: the cruise, with sprint the top gear). */
+	double gear = LimbDriveLogic.CRUISE;
+	/** The last planner tick's targets (tests, logs). */
+	@Nullable
+	public CoreTargets last;
+
+	LimbCoreWalker(long ship, ResourceKey<Level> dim, BlockPos anchor) {
+		this.ship = ship;
+		this.dim = dim;
+		this.anchor = anchor.immutable();
+	}
+
+	@Nullable
+	public CorePlanner planner() {
+		return plan;
+	}
+
+	public BlockPos anchor() {
+		return anchor;
+	}
+
+	/** One server tick; false when the walker is gone (no ship, no legs). */
+	boolean tick(ServerLevel level) {
+		Object shipObj = VsPhysics.shipAt(level, anchor);
+		if (shipObj == null || VsPhysics.shipId(shipObj) != ship) {
+			return false;
+		}
+		List<LimbBaseBlockEntity> legs = LimbWalk.legs(level, anchor);
+		List<LimbBaseBlockEntity> all = new ArrayList<>(legs);
+		for (LimbBaseBlockEntity b : LimbWalk.stubs(level, anchor)) {
+			if (!all.contains(b)) {
+				all.add(b);
+			}
+		}
+		all.removeIf(b -> b.leg() == null || b.footCell() == null);
+		if (all.isEmpty()) {
+			return false;
+		}
+		all.sort((a, b) -> Long.compare(a.getBlockPos().asLong(), b.getBlockPos().asLong()));
+		anchor = all.get(0).getBlockPos().immutable();
+		long[] now = new long[all.size()];
+		for (int i = 0; i < now.length; i++) {
+			now[i] = all.get(i).getBlockPos().asLong();
+		}
+		CoreState s = state(shipObj);
+		if (s == null) {
+			return true;   // not readable this tick: the physics drops the stale targets on its own
+		}
+		if (plan == null || !Arrays.equals(now, keys)) {
+			int built = build(level, shipObj, all);
+			if (built != BUILT) {
+				return built == NOT_YET;   // its blocks not readable yet: again next tick; legs it cannot plan: gone
+			}
+			keys = now;
+		}
+		LimbCoreGround ground = new LimbCoreGround(level, s.p[1]);
+		if (!started) {
+			plan.plantAll(s, ground);
+			if (all.get(0).gait() == LimbGait.OFF) {
+				plan.lie();   // it was lying (or never stood): it gets up when asked
+			}
+			started = true;
+		}
+		for (int i = 0; i < all.size(); i++) {
+			LimbBaseBlockEntity b = all.get(i);
+			boolean gone = !b.legUsable() || b.anyOut();
+			if (gone && !lost[i]) {
+				lost[i] = true;
+				plan.lose(i, s);
+			}
+		}
+		VsFootInducer ind = VsPhysics.footController(shipObj);
+		CoreHull hull = ind == null ? null : ind.coreHull(all.size());
+		double t = level.getGameTime() / 20.0;
+		CoreTargets tg = plan.tick(t, s, cmd, ground, hull);
+		cmd.jump = false;
+		cmd.lie = false;
+		last = tg;
+		if (ind != null) {
+			ind.putCore(new LimbCoreSnapshot(tg, t, System.nanoTime()));
+		}
+		long until = level.getGameTime() + HOLD_TICKS;
+		long[] sent = new long[all.size()];
+		double[][] angles = new double[all.size()][];
+		int k = 0;
+		for (int i = 0; i < all.size(); i++) {
+			CorePose p = lost[i] ? null : plan.poses[i];
+			if (p == null) {
+				continue;
+			}
+			double[] a = angles(p, joints[i]);
+			all.get(i).coreDrive(a, until);
+			sent[k] = keys[i];
+			angles[k++] = a;
+		}
+		if (k > 0) {
+			LimbJointsPacket.send(level, all.get(0).getBlockPos(), Arrays.copyOf(sent, k), Arrays.copyOf(angles, k));
+		}
+		if (cmd.speed != 0.0 || cmd.turn != 0.0) {
+			VsPhysics.wake(shipObj);   // a walker on the move is never frozen idle (QoS)
+		}
+		return true;
+	}
+
+	private static final int BUILT = 1, NOT_YET = 0, CANNOT = -1;
+
+	/** The planner for these legs, the ship's centre of mass and its blocks as the hull: BUILT, NOT_YET (try again) or CANNOT. */
+	private int build(ServerLevel level, Object shipObj, List<LimbBaseBlockEntity> all) {
+		Vec3 com = VsPhysics.centerOfMassInShip(shipObj);
+		AABB box = VsPhysics.localBounds(shipObj);
+		double[][] boxes = box == null ? null : hullBoxes(level, box);
+		if (com == null || boxes == null || boxes.length == 0) {
+			return NOT_YET;
+		}
+		CoreLeg[] legs = new CoreLeg[all.size()];
+		joints = new int[all.size()];
+		for (int i = 0; i < legs.length; i++) {
+			LimbBaseBlockEntity b = all.get(i);
+			BlockPos p = b.getBlockPos();
+			int[][] h = b.hinges();
+			joints[i] = h.length;
+			try {
+				legs[i] = new CoreLeg(new double[] {p.getX(), p.getY(), p.getZ()}, b.facing().get2DDataValue(), h, b.footCell(), false);
+			} catch (IllegalArgumentException e) {
+				return CANNOT;
+			}
+		}
+		CorePlanner fresh = new CorePlanner(legs, new double[] {com.x, com.y, com.z}, boxes);
+		if (plan != null) {
+			fresh.setDirection(new double[] {com.x, com.y, com.z}, plan.direction());
+		}
+		plan = fresh;
+		lost = new boolean[legs.length];
+		started = false;
+		return BUILT;
+	}
+
+	/** The most cells of a ship's bounds read for its hull (64 x 64 x 64); a bigger ship is not planned. */
+	static final int HULL_CELLS = 64 * 64 * 64;
+
+	/**
+	 * The ship's hull as the planner's clip boxes (shipyard, {minX, minY, minZ, maxX, maxY, maxZ}): its blocks with a
+	 * collision shape in {@code bounds}, merged into as few boxes as runs allow (rows along x, then equal rows along z, then
+	 * equal slabs along y). Not the bounds themselves: a leg swings beside the body inside them (LIMB-7b real client: one
+	 * box for the ship left the quadruped no stroke at all - stride 0). The legs' moving parts are entities, not in it.
+	 * Shipyard chunks not loaded: null (planned when they are).
+	 */
+	@Nullable
+	static double[][] hullBoxes(ServerLevel level, AABB bounds) {
+		int x0 = (int) Math.floor(bounds.minX), y0 = (int) Math.floor(bounds.minY), z0 = (int) Math.floor(bounds.minZ);
+		int nx = (int) Math.ceil(bounds.maxX) - x0 + 1, ny = (int) Math.ceil(bounds.maxY) - y0 + 1, nz = (int) Math.ceil(bounds.maxZ) - z0 + 1;
+		if (nx <= 0 || ny <= 0 || nz <= 0 || (long) nx * ny * nz > HULL_CELLS) {
+			return null;
+		}
+		boolean[] solid = new boolean[nx * ny * nz];
+		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+		for (int x = 0; x < nx; x++) {
+			for (int z = 0; z < nz; z++) {
+				net.minecraft.world.level.chunk.LevelChunk chunk = com.yourname.radaraddon.world.LoadedBlocks.chunk(level, (x0 + x) >> 4, (z0 + z) >> 4);
+				if (chunk == null) {
+					return null;
+				}
+				for (int y = 0; y < ny; y++) {
+					at.set(x0 + x, y0 + y, z0 + z);
+					net.minecraft.world.level.block.state.BlockState st = chunk.getBlockState(at);
+					solid[(y * nz + z) * nx + x] = !st.isAir() && !st.getCollisionShape(level, at).isEmpty();
+				}
+			}
+		}
+		return mergeBoxes(solid, nx, ny, nz, x0, y0, z0);
+	}
+
+	/** Greedy merge of solid cells (index (y * nz + z) * nx + x) into boxes, offset by (x0, y0, z0). Pure. */
+	static double[][] mergeBoxes(boolean[] solid, int nx, int ny, int nz, int x0, int y0, int z0) {
+		boolean[] used = new boolean[solid.length];
+		List<double[]> out = new ArrayList<>();
+		for (int y = 0; y < ny; y++) {
+			for (int z = 0; z < nz; z++) {
+				for (int x = 0; x < nx; x++) {
+					if (!solid[(y * nz + z) * nx + x] || used[(y * nz + z) * nx + x]) {
+						continue;
+					}
+					int w = 1;
+					while (x + w < nx && free(solid, used, nx, nz, x + w, y, z)) {
+						w++;
+					}
+					int d = 1;
+					while (z + d < nz && rowFree(solid, used, nx, nz, x, w, y, z + d)) {
+						d++;
+					}
+					int h = 1;
+					while (y + h < ny && slabFree(solid, used, nx, nz, x, w, y + h, z, d)) {
+						h++;
+					}
+					for (int yy = y; yy < y + h; yy++) {
+						for (int zz = z; zz < z + d; zz++) {
+							for (int xx = x; xx < x + w; xx++) {
+								used[(yy * nz + zz) * nx + xx] = true;
+							}
+						}
+					}
+					out.add(new double[] {x0 + x, y0 + y, z0 + z, x0 + x + w, y0 + y + h, z0 + z + d});
+				}
+			}
+		}
+		return out.toArray(new double[0][]);
+	}
+
+	private static boolean free(boolean[] solid, boolean[] used, int nx, int nz, int x, int y, int z) {
+		int i = (y * nz + z) * nx + x;
+		return solid[i] && !used[i];
+	}
+
+	private static boolean rowFree(boolean[] solid, boolean[] used, int nx, int nz, int x, int w, int y, int z) {
+		for (int xx = x; xx < x + w; xx++) {
+			if (!free(solid, used, nx, nz, xx, y, z)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static boolean slabFree(boolean[] solid, boolean[] used, int nx, int nz, int x, int w, int y, int z, int d) {
+		for (int zz = z; zz < z + d; zz++) {
+			if (!rowFree(solid, used, nx, nz, x, w, y, zz)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** The ship as the planner reads it (main thread): centre of mass (world, shipyard), rotation, velocities. */
+	@Nullable
+	static CoreState state(Object shipObj) {
+		Vec3 com = VsPhysics.centerOfMassInShip(shipObj);
+		Vec3 w = com == null ? null : VsPhysics.pointToWorld(shipObj, com, false);
+		org.joml.Quaterniond q = VsPhysics.rotation(shipObj);
+		if (w == null || q == null || !Double.isFinite(w.x + w.y + w.z)) {
+			return null;
+		}
+		CoreState s = new CoreState();
+		s.p[0] = w.x;
+		s.p[1] = w.y;
+		s.p[2] = w.z;
+		s.comB[0] = com.x;
+		s.comB[1] = com.y;
+		s.comB[2] = com.z;
+		s.q = new double[] {q.w, q.x, q.y, q.z};
+		Vec3 v = VsPhysics.linearVelocity(shipObj), om = VsPhysics.angularVelocity(shipObj);
+		s.v[0] = v.x;
+		s.v[1] = v.y;
+		s.v[2] = v.z;
+		s.w[0] = om.x;
+		s.w[1] = om.y;
+		s.w[2] = om.z;
+		return s;
+	}
+
+	/** A leg's servo rows (pitch, yaw per joint) for pose {@code p}: hip pitch and yaw, knee pitch, the third joint's pitch (as LimbGait#targets). */
+	static double[] angles(CorePose p, int joints) {
+		double[] out = new double[2 * Math.max(1, joints)];
+		out[0] = p.pitch[0];
+		out[1] = p.yaw;
+		if (joints > 1 && p.pitch.length > 1) {
+			out[2] = p.pitch[1];
+		}
+		if (joints > 2 && p.pitch.length > 2) {
+			out[4] = p.pitch[2];
+		}
+		return out;
+	}
+}

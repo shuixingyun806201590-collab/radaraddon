@@ -678,9 +678,10 @@ def main():
     tk3 = base[base.index("public void tick() {"):]
     tk3 = tk3[:tk3.index("\n\t}\n")]
     check(tk3.index("gaitTargets(s, level.getGameTime(), !client);") < tk3.index("f.tick(s);") < tk3.index("s.step();")
-          and "if (client && f != null && gait == LimbGait.OFF)" in tk3,
-          "walker tick: the gait's targets from this level's game time on both sides before the servo steps; the client "
-          "follows packets only when no gait runs (same game time, same targets)")
+          and "if (client && f != null && gait == LimbGait.OFF && !core)" in tk3
+          and tk3.index("boolean core = coreDriven();") < tk3.index("coreTargets(s);") < tk3.index("gaitTargets(s, level.getGameTime(), !client);"),
+          "walker tick: the gait's targets from this level's game time on both sides before the servo steps (LIMB-7b: the new "
+          "core's angles instead while it drives); the client follows packets only when no gait and no core runs")
     srv = tk3[tk3.index("if (!client) {"):]
     check(srv.index("publishFoot(sl, s);") < srv.index("relaxing && !s.moving()") and tk3.index("e.setPose(") < tk3.index("publishFoot(sl, s);"),
           "walker tick (server): the foot goes to the ship's physics after the parts are posed; relaxed legs take their feet off once still")
@@ -1040,15 +1041,38 @@ def main():
     dnet, dpk, drv, dev, dcl = (rd(x) for x in ("limb/LimbDriveNetwork.java", "limb/LimbDrivePacket.java", "limb/LimbDrive.java",
                                                 "limb/LimbDriveEvents.java", "client/LimbDriveClient.java"))
     mod = rd("RadarAddonMod.java")
-    check('new ResourceLocation("radaraddon", "limb_drive")' in dnet and 'PROTOCOL = "1";' in dnet and "() -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals" in dnet
+    check('new ResourceLocation("radaraddon", "limb_drive")' in dnet and 'PROTOCOL = "2";' in dnet and "() -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals" in dnet
           and "CHANNEL.registerMessage(0, LimbDrivePacket.class, LimbDrivePacket::encode, LimbDrivePacket::decode, LimbDrivePacket::handle," in dnet
           and "Optional.of(NetworkDirection.PLAY_TO_SERVER)" in dnet and mod.count("LimbDriveNetwork.register();") == 1
-          and "LimbDrive" not in rd("network/RadarAddonNetwork.java"),
-          "LIMB-5: its own channel radaraddon:limb_drive, protocol 1, id 0 client to server only, registered once from the mod (main channel untouched)")
+          and "CHANNEL.registerMessage(1, LimbJointsPacket.class, LimbJointsPacket::encode, LimbJointsPacket::decode, LimbJointsPacket::handle," in dnet
+          and "Optional.of(NetworkDirection.PLAY_TO_CLIENT)" in dnet and dnet.count("CHANNEL.registerMessage(") == 2
+          and "LimbDrive" not in rd("network/RadarAddonNetwork.java") and "LimbJoints" not in rd("network/RadarAddonNetwork.java"),
+          "LIMB-5 / 7b: its own channel radaraddon:limb_drive, protocol 2 (7b), id 0 client to server, id 1 the new core's joints server "
+          "to client, registered once from the mod (main channel untouched)")
     check("buf.writeByte(m.keys);" in dpk and "buf.writeVarInt(m.seq);" in dpk and "new LimbDrivePacket(buf.readUnsignedByte(), buf.readVarInt())" in dpk
           and "this.keys = keys & LimbDriveLogic.ALL;" in dpk and "c.enqueueWork(() -> LimbDrive.receive(c.getSender(), m.keys, m.seq));" in dpk
           and "c.setPacketHandled(true);" in dpk,
           "LIMB-5 packet: key bits (masked to the six keys) and a var-int sequence; handled on the server thread with the sender")
+    # ---- LIMB-7b (user 11-18 「接上」): the seat drives the new core (limb/core) on a switched walker ----
+    cw, cws, fi = rd("limb/LimbCoreWalker.java"), rd("limb/LimbCoreWalkers.java"), rd("vs2/VsFootInducer.java")
+    ctk = body(drv, "private static boolean tick(MinecraftServer server, LimbDriver d)")
+    check("if (LimbCoreWalkers.enabled(d.ship)) {" in ctk and ctk.index("LimbCoreWalkers.enabled(d.ship)") < ctk.index("int state = walkerState(legs);")
+          and "LimbCoreWalkers.tick(" in dev and "LimbCoreWalkers.clear();" in dev,
+          "LIMB-7b: a walker on the new core takes the seat's keys as its command (not LimbWalk's actions); planned every server tick, "
+          "none after the server stops")
+    check("double[][] boxes = box == null ? null : hullBoxes(level, box);" in cw and "static double[][] mergeBoxes(" in cw
+          and "LoadedBlocks.chunk(level" in cw and "{box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ}" not in cw,
+          "LIMB-7b: the planner's hull is the ship's blocks merged into boxes (loaded chunks only), never its bounds as one box "
+          "(real client: the bounds swallowed the legs' columns, stride 0)")
+    check("System.nanoTime() - cs.nanos <= LimbFootSpec.STALE_NANOS" in fi and "stepCore(physShip, cs);" in fi
+          and "applyInvariantForce" in body(fi, "private void stepCore(PhysShip physShip, LimbCoreSnapshot cs)")
+          and "public void dropCore()" in fi and "ind.dropCore();" in cws and "VsPhysics.onShipPooled(POOLED::add);" in cws,
+          "LIMB-7b: the physics thread runs the hull controller only on a fresh snapshot (stale: dropped, the old feet back); "
+          "switched off / pooled ships let go of it")
+    check("w.gear = sprint ? TOP : CRUISE;" in cws and "LimbDriveLogic.turnRate(w.gear)" in cws and "TURN_SPIN = LimbDriveLogic.SPIN_RATE" in cws
+          and "fwd && w.cmd.speed == 0.0 && speedNow < STILL" in cws,
+          "LIMB-7b: the new core's keys as the old driver's: the gear chosen setting off, the walking turn LimbDriveLogic#turnRate, "
+          "the turn on the spot SPIN_RATE (real client: 45-60 deg/s turned the heading past 180 in a check)")
     rcv = body(drv, "public static void receive(ServerPlayer p, int keys, int seq)")
     check("!(p.getVehicle() instanceof SeatEntity seat)" in rcv and "if (ship == null) {" in rcv and "LimbWalk.legs(level, at).isEmpty()" in rcv
           and "LimbDriveLogic.fresh(now, d.lastTick)" in rcv and "return;   // someone else drives it" in rcv

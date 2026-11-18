@@ -9,11 +9,12 @@ import net.minecraftforge.network.simple.SimpleChannel;
 /**
  * LIMB-5 (user 11-18 「那现在能否让驾驶员去操作了」): the walker driver's own channel {@code radaraddon:limb_drive} (the main
  * channel is full; new features take their own channel - 工作经验/lessons/network-capacity.md). Protocol 1: id 0
- * {@link LimbDrivePacket} (C2S: byte key bits W 1 / S 2 / A 4 / D 8 / jump 16 / sprint 32, var-int sequence). Changing a
+ * {@link LimbDrivePacket} (C2S: byte key bits W 1 / S 2 / A 4 / D 8 / jump 16 / sprint 32, var-int sequence). Protocol 2
+ * (LIMB-7b): id 1 {@link LimbJointsPacket} (S2C: a walker on the new core's joint angles each tick). Changing a
  * packet's fields, ids or meaning bumps the protocol. Registered from RadarAddonMod's common setup. Top-level class.
  */
 public final class LimbDriveNetwork {
-	private static final String PROTOCOL = "1";
+	private static final String PROTOCOL = "2";
 	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
 			new ResourceLocation("radaraddon", "limb_drive"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 	private static boolean ready;
@@ -31,6 +32,8 @@ public final class LimbDriveNetwork {
 		ready = true;
 		CHANNEL.registerMessage(0, LimbDrivePacket.class, LimbDrivePacket::encode, LimbDrivePacket::decode, LimbDrivePacket::handle,
 				Optional.of(NetworkDirection.PLAY_TO_SERVER));
+		CHANNEL.registerMessage(1, LimbJointsPacket.class, LimbJointsPacket::encode, LimbJointsPacket::decode, LimbJointsPacket::handle,
+				Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 	}
 
 	/** Client: the driver's keys now (the server checks everything again). */

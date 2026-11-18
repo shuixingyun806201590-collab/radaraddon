@@ -2298,9 +2298,29 @@ public final class LimbGameTest {
 		return false;
 	}
 
-	/** The walker's state as the driver code sees it (LimbDrive#walkerState: LimbDriveLogic LYING / STANDING / ...), -1: no legs. */
+	/** LIMB-7b: LIMB_CORE=new runs scene K on the new core (/radar_limb core new once the legs are assembled). */
+	private static final boolean K_NEW = "new".equals(System.getenv("LIMB_CORE"));
+
+	/**
+	 * The walker's state as the driver code sees it (LimbDrive#walkerState: LimbDriveLogic LYING / STANDING / ...), -1: no legs.
+	 * LIMB-7b, on the new core: its planner's (lying; jumping or falling: busy; asked to walk / turn; else standing).
+	 */
 	private static int kState(IntegratedServer server) {
 		return server.submit(() -> {
+			if (K_NEW) {
+				com.yourname.radaraddon.limb.LimbCoreWalker w = nWalker == null ? null : com.yourname.radaraddon.limb.LimbCoreWalkers.walker(nWalker.getId());
+				com.yourname.radaraddon.limb.core.CorePlanner pl = w == null ? null : w.planner();
+				if (pl == null) {
+					return -1;
+				}
+				if (pl.lying()) {
+					return LimbDriveLogic.LYING;
+				}
+				if (pl.jump != com.yourname.radaraddon.limb.core.CorePlanner.JUMP_NONE || pl.falling) {
+					return LimbDriveLogic.BUSY;
+				}
+				return Math.abs(pl.vCmd) > 0.05 ? LimbDriveLogic.WALKING : Math.abs(pl.wCmd) > 1.0e-3 ? LimbDriveLogic.SPINNING : LimbDriveLogic.STANDING;
+			}
 			List<LimbBaseBlockEntity> legs = LimbWalk.legs(server.overworld(), NBASE[0]);
 			return legs.isEmpty() ? -1 : LimbDrive.walkerState(legs);
 		}).join();
@@ -2310,10 +2330,36 @@ public final class LimbGameTest {
 	private static final boolean K_SPLIT = "1".equals(System.getenv("LIMB_K_SPLIT")), K_TOPONLY = "1".equals(System.getenv("LIMB_K_TOPONLY"));
 	private static boolean kSplit;
 	private static int kWatchState = -9;
+	private static double kNewLog = -9.0;
+	private static boolean kGeomSaid;
 	private static long kWatchHold = Long.MIN_VALUE;
 
 	/** R1 diagnosis: the walker's state (LimbDrive#walkerState) and the driver's refusals (holdUntil), logged as they change. */
 	private static void kWatch(IntegratedServer server, double t) {
+		if (K_NEW && t - kNewLog >= 1.0) {
+			// LIMB-7b: the new core's planner each second (lying / jump / falling, asked speed and turn, each foot's mode)
+			kNewLog = t;
+			com.yourname.radaraddon.limb.LimbCoreWalker w = nWalker == null ? null : com.yourname.radaraddon.limb.LimbCoreWalkers.walker(nWalker.getId());
+			com.yourname.radaraddon.limb.core.CorePlanner pl = w == null ? null : w.planner();
+			say(pl == null ? "K core: no planner" : String.format(Locale.ROOT, "K core t %.1f lying %s jump %d falling %s v %.2f w %.1f cmd %.1f/%.0f modes %s",
+					t, pl.lying(), pl.jump, pl.falling, pl.vCmd, Math.toDegrees(pl.wCmd), w.cmd.speed, w.cmd.turn, java.util.Arrays.toString(pl.mode)));
+			if (pl != null && !kGeomSaid) {
+				// once: what the planner was built from (to replay it offline) and the stride / top speed it found
+				kGeomSaid = true;
+				StringBuilder b = new StringBuilder("K core geometry: aabb " + com.yourname.radaraddon.vs2.VsPhysics.localBounds(nWalker) + " com "
+						+ com.yourname.radaraddon.vs2.VsPhysics.centerOfMassInShip(nWalker) + String.format(Locale.ROOT, " stride %.3f vMax %.3f h0 %.3f", pl.strideMax, pl.vMax, pl.h0));
+				for (LimbBaseBlockEntity lb : LimbWalk.legs(server.overworld(), NBASE[0])) {
+					b.append(" | base ").append(lb.getBlockPos().toShortString()).append(" f ").append(lb.facing().get2DDataValue()).append(" hinges ")
+							.append(java.util.Arrays.deepToString(lb.hinges())).append(" foot ").append(java.util.Arrays.toString(lb.footCell()));
+				}
+				for (int i = 0; i < pl.n; i++) {
+					com.yourname.radaraddon.limb.core.CoreLeg l = pl.legs[i];
+					b.append(String.format(Locale.ROOT, " | leg %d hip %s reach %.3f standH %.3f out %.3f r %.3f", i, java.util.Arrays.toString(l.hip), l.reachMax,
+							l.standH, l.standOut, l.radius));
+				}
+				say(b.toString());
+			}
+		}
 		List<LimbBaseBlockEntity> legs = LimbWalk.legs(server.overworld(), NBASE[0]);
 		int st = legs.isEmpty() ? -1 : LimbDrive.walkerState(legs);
 		com.yourname.radaraddon.limb.LimbDriver d = nWalker == null ? null : LimbDrive.driverOf(nWalker.getId());
@@ -2348,6 +2394,36 @@ public final class LimbGameTest {
 			b.append(String.format(Locale.ROOT, " %.1f:%.0f", u - t0, sp == null ? Double.NaN : sp[1][5]));
 		}
 		return b.toString();
+	}
+
+	/**
+	 * LIMB-7b: the joints' targets on the client (LimbJointsPacket) against the server's, the most off over the 4 legs (deg;
+	 * NaN: a leg or its servo missing on a side). Client thread.
+	 */
+	private static double kJointsOff(IntegratedServer server) {
+		double[][][] srv = server.submit(() -> {
+			double[][][] out = new double[4][][];
+			for (int i = 0; i < 4; i++) {
+				LimbBaseBlockEntity b = NBASE[i] == null ? null : be(server.overworld(), NBASE[i]);
+				CraneRigServo sv = b == null ? null : b.servo();
+				if (sv != null) {
+					out[i] = new double[][] {new double[sv.size()]};
+					for (int j = 0; j < sv.size(); j++) out[i][0][j] = sv.target(j);
+				}
+			}
+			return out;
+		}).join();
+		Minecraft mc = Minecraft.getInstance();
+		double worst = 0.0;
+		for (int i = 0; i < 4; i++) {
+			net.minecraft.world.level.block.entity.BlockEntity e = mc.level == null || NBASE[i] == null ? null : mc.level.getBlockEntity(NBASE[i]);
+			CraneRigServo cv = e instanceof LimbBaseBlockEntity b ? b.servo() : null;
+			if (cv == null || srv[i] == null || cv.size() != srv[i][0].length) {
+				return Double.NaN;
+			}
+			for (int j = 0; j < cv.size(); j++) worst = Math.max(worst, Math.abs(cv.target(j) - srv[i][0][j]));
+		}
+		return worst;
 	}
 
 	private static double[] kLast() {
@@ -2423,6 +2499,12 @@ public final class LimbGameTest {
 					check(legs == 4, "K 4 legs assembled on the ship (" + legs + ")");
 					LimbBaseBlockEntity b0 = be(level, NBASE[0]);
 					nHeight = b0 != null && b0.leg() != null ? b0.leg().standHeight() : 5.0;
+					if (K_NEW) {
+						// LIMB-7b: the walker onto the new core (as /radar_limb core new looking at a base)
+						String said = com.yourname.radaraddon.limb.LimbCoreWalkers.set(level, NBASE[0], true).getString();
+						boolean on = nWalker != null && com.yourname.radaraddon.limb.LimbCoreWalkers.enabled(nWalker.getId());
+						check(on, "K new core switched on (" + said + ")");
+					}
 				});
 				eye = null;   // from here the player sits: no camera moves (place() would teleport them off the seat)
 			}
@@ -2457,6 +2539,10 @@ public final class LimbGameTest {
 						"K lying, W stood it up: state %d (standing %d), centre of mass %.2f above ground (%.2f), tilt %.1f", st, LimbDriveLogic.STANDING,
 						sp == null ? -1 : sp[1][2] - nGround, nHeight, sp == null ? -1 : sp[2][0]));
 				shot("K-01-standing");
+				if (K_NEW) {
+					double off = kJointsOff(server);
+					check(off < 1.0, String.format(Locale.ROOT, "K new core standing: the client's joint targets the server's (most off %.3f deg, < 1)", off));
+				}
 				kLook = kCamLook();
 				kAt = kLast();
 				// R1 (user 11-18 「最高挡位至少20m/s」, then 18 of the options - card section 8): sprint + W from standing, the top gear, north along x 130
@@ -2549,6 +2635,10 @@ public final class LimbGameTest {
 				int st = kState(server);
 				check(v < 0.2 && st == LimbDriveLogic.STANDING, String.format(Locale.ROOT, "K W let go: within 3 s stopped (%.2f m/s over the last 0.5 s; under 0.2 "
 						+ "%.2f s after) and standing (state %d)", v, under, st));
+				if (K_NEW) {
+					double off = kJointsOff(server);
+					check(off < 1.0, String.format(Locale.ROOT, "K new core stopped: the client's joint targets the server's (most off %.3f deg, < 1)", off));
+				}
 				kHead = kLast()[5];
 				kAt = kLast();
 				key("a", true);   // A held, standing: turns left on the spot

@@ -1,12 +1,16 @@
 package com.yourname.radaraddon.vs2;
 
+import com.yourname.radaraddon.limb.LimbCoreSnapshot;
 import com.yourname.radaraddon.limb.LimbFootContact;
 import com.yourname.radaraddon.limb.LimbFootSpec;
+import com.yourname.radaraddon.limb.core.CoreHull;
+import com.yourname.radaraddon.limb.core.CoreState;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.annotation.Nullable;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
@@ -30,7 +34,13 @@ import org.valkyrienskies.core.api.ships.properties.ShipTransform;
  * <p>
  * Effective masses at each foot from the ship's mass and world inverse inertia (VS's tensor, read as the wheels do,
  * {@link VsWheelInducer#invInertia}); the feet hang metres below the centre of mass, the whole mass there made the
- * offline walker's roll mode reverse every step. Top-level class.
+ * offline walker's roll mode reverse every step.
+ * <p>
+ * LIMB-7b (PL-026): a ship on the new core gets a {@link LimbCoreSnapshot} each server tick instead
+ * ({@link #putCore}): while one is fresh, every physics step runs the hull controller ({@link CoreHull}) on the ship's
+ * state now and puts its foot forces and righting torque on the ship; the old feet are not run (the legs stop publishing
+ * them). The controller is made on the main thread (published through a volatile), stepped only here; what the planner
+ * reads back from it ({@link CoreHull#landedAt}) it publishes thread-safely. Top-level class.
  */
 public final class VsFootInducer implements ShipForcesInducer {
 	private static final AtomicLong ERRORS = new AtomicLong();
@@ -42,6 +52,13 @@ public final class VsFootInducer implements ShipForcesInducer {
 	private final transient HashMap<Long, double[]> anchors = new HashMap<>();
 	/** Physics thread writes, main thread reads: foot → {normal force N, slip m/s, System.nanoTime}. */
 	private final transient ConcurrentHashMap<Long, double[]> loads = new ConcurrentHashMap<>();
+
+	/** LIMB-7b: the new core's last targets (main thread writes) and its hull controller (made on the main thread, stepped here). */
+	private final AtomicReference<LimbCoreSnapshot> core = new AtomicReference<>();
+	private volatile CoreHull hull;
+	/** Physics thread only: the snapshot being run and physics seconds since it came. */
+	private transient LimbCoreSnapshot coreSeen;
+	private transient double coreSince;
 
 	public VsFootInducer() {}
 
@@ -96,6 +113,28 @@ public final class VsFootInducer implements ShipForcesInducer {
 		return feet.size();
 	}
 
+	/** LIMB-7b (main thread): the new core's targets for this tick. */
+	public void putCore(LimbCoreSnapshot snap) {
+		if (snap != null) {
+			core.set(snap);
+		}
+	}
+
+	/** LIMB-7b (main thread): the new core no longer drives this ship. */
+	public void dropCore() {
+		core.set(null);
+	}
+
+	/** LIMB-7b (main thread): the hull controller for {@code feet} feet (a new one when the walker's legs changed). */
+	public CoreHull coreHull(int feet) {
+		CoreHull h = hull;
+		if (h == null || h.feet() != feet) {
+			h = new CoreHull(feet);
+			hull = h;
+		}
+		return h;
+	}
+
 	/**
 	 * R2 (main thread): the ground (world y) each of the ship's legs stands on / will land on and its hip's place along the
 	 * walk, {along[], ground[]} from their last fresh specs ({@link LimbFootSpec#groundRef}, {@link LimbFootSpec#along});
@@ -126,11 +165,17 @@ public final class VsFootInducer implements ShipForcesInducer {
 
 	@Override
 	public void applyForces(PhysShip physShip) {
-		if (physShip == null || feet.isEmpty()) {
+		LimbCoreSnapshot cs = core.get();
+		boolean coreOn = cs != null && System.nanoTime() - cs.nanos <= LimbFootSpec.STALE_NANOS;
+		if (physShip == null || feet.isEmpty() && !coreOn) {
 			return;
 		}
 		try {
 			if (physShip.isStatic()) {
+				return;
+			}
+			if (coreOn) {
+				stepCore(physShip, cs);
 				return;
 			}
 			step(physShip);
@@ -207,6 +252,74 @@ public final class VsFootInducer implements ShipForcesInducer {
 			ty += r[2] * f[0] - r[0] * f[2];
 			tz += r[0] * f[1] - r[1] * f[0];
 			loads.put(s.key, new double[] {f[1], f[1] > 0 ? Math.hypot(v3[0], v3[2]) : 0.0, now});
+		}
+		if (fx != 0 || fy != 0 || fz != 0) {
+			physShip.applyInvariantForce(new Vector3d(fx, fy, fz));
+		}
+		if (tx != 0 || ty != 0 || tz != 0) {
+			physShip.applyInvariantTorque(new Vector3d(tx, ty, tz));
+		}
+	}
+
+	/** LIMB-7b: one physics step of the new core's hull controller on snapshot {@code cs}. */
+	private void stepCore(PhysShip physShip, LimbCoreSnapshot cs) {
+		CoreHull h = hull;
+		if (h == null || h.feet() != cs.feet) {
+			return;   // the main thread makes the controller with the snapshot: the next step has it
+		}
+		ShipTransform tf = physShip.getTransform();
+		Vector3dc com = tf == null ? null : tf.getPositionInWorld(), comShip = tf == null ? null : tf.getPositionInShip();
+		Quaterniondc q = tf == null ? null : tf.getShipToWorldRotation();
+		Vector3dc[] vw = VsWheelInducer.kinematics(physShip);
+		double mass = VsWheelInducer.massOf(physShip, 0.0);
+		double[] invI = q == null ? null : worldInvInertia(VsWheelInducer.invInertia(physShip), q);
+		if (com == null || comShip == null || q == null || vw == null || invI == null || !(mass > 0.0)) {
+			logOnce("core state", new IllegalStateException("ship state unreadable: transform " + (tf != null) + ", velocity " + (vw != null)
+					+ ", inertia " + (invI != null) + ", mass " + mass));
+			return;
+		}
+		long now = System.nanoTime();
+		double dt = VsWheelInducer.physicsDt(now);
+		if (coreSeen != cs) {
+			coreSeen = cs;
+			coreSince = 0.0;
+		}
+		coreSince += dt;
+		CoreState s = new CoreState();
+		s.p[0] = com.x();
+		s.p[1] = com.y();
+		s.p[2] = com.z();
+		s.comB[0] = comShip.x();
+		s.comB[1] = comShip.y();
+		s.comB[2] = comShip.z();
+		s.q = new double[] {q.w(), q.x(), q.y(), q.z()};
+		s.v[0] = vw[0].x();
+		s.v[1] = vw[0].y();
+		s.v[2] = vw[0].z();
+		s.w[0] = vw[1].x();
+		s.w[1] = vw[1].y();
+		s.w[2] = vw[1].z();
+		s.mass = mass;
+		s.setInverseInertiaWorld(invI);
+		double[][] out = new double[cs.feet][3];
+		h.step(cs.planNow + coreSince, s, cs.targets, out);
+		double fx = 0, fy = 0, fz = 0, tx = h.airTau[0], ty = h.airTau[1], tz = h.airTau[2];
+		for (int i = 0; i < cs.feet; i++) {
+			double[] at = h.lastAt[i], f = out[i];
+			if (at == null || !(Double.isFinite(f[0]) && Double.isFinite(f[1]) && Double.isFinite(f[2]))) {
+				continue;
+			}
+			double rx = at[0] - s.p[0], ry = at[1] - s.p[1], rz = at[2] - s.p[2];
+			fx += f[0];
+			fy += f[1];
+			fz += f[2];
+			tx += ry * f[2] - rz * f[1];
+			ty += rz * f[0] - rx * f[2];
+			tz += rx * f[1] - ry * f[0];
+		}
+		if (!(Double.isFinite(fx + fy + fz) && Double.isFinite(tx + ty + tz))) {
+			logOnce("core force", new IllegalStateException("hull controller force not finite"));
+			return;
 		}
 		if (fx != 0 || fy != 0 || fz != 0) {
 			physShip.applyInvariantForce(new Vector3d(fx, fy, fz));

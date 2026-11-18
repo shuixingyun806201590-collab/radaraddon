@@ -78,6 +78,13 @@ public final class CoreState {
 	}
 
 	/** {@code m} (row-major 3 x 3) times {@code x}. */
+	/** LIMB-7b: the inertia from its world inverse {@code inv} (row major; the game's physics gives that): both kept. */
+	public void setInverseInertiaWorld(double[] inv) {
+		System.arraycopy(inv, 0, invInertia, 0, 9);
+		double[] m = CoreForces.invert(inv);
+		System.arraycopy(m, 0, inertia, 0, 9);
+	}
+
 	public static double[] mul(double[] m, double[] x) {
 		return new double[] {m[0] * x[0] + m[1] * x[1] + m[2] * x[2], m[3] * x[0] + m[4] * x[1] + m[5] * x[2],
 				m[6] * x[0] + m[7] * x[1] + m[8] * x[2]};

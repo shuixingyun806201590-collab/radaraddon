@@ -2746,5 +2746,8 @@
   "message.radaraddon.limb_base.segment_in": "Segment %s is back on",
   "message.radaraddon.limb_base.segment_walking": "Stop walking before editing one segment",
   "message.radaraddon.limb_base.segment_refused": "Segment %s cannot go back into blocks now",
-  "message.radaraddon.limb_base.segment_gap": "This segment no longer reaches the next joint (gap at %s)"
+  "message.radaraddon.limb_base.segment_gap": "This segment no longer reaches the next joint (gap at %s)",
+  "message.radaraddon.limb_core.on": "This walker now runs on the new core (until the server restarts; /radar_limb core old to go back)",
+  "message.radaraddon.limb_core.off": "This walker is back on the old core",
+  "message.radaraddon.limb_core.no_walker": "Not a walker: no usable legs on this ship"
 }

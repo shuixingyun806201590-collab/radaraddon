@@ -298,6 +298,27 @@ public final class CorePlanner {
 		return dirB.clone();
 	}
 
+	/** LIMB-7b: lying, it gets up - every foot put down under its neutral point and the hull raised to its stand. */
+	public void standUp(CoreState s, CoreGround g) {
+		if (!lying) {
+			return;
+		}
+		lying = false;
+		jump = JUMP_NONE;
+		falling = false;
+		plantAll(s, g);
+	}
+
+	/** LIMB-7b: lie down where it stands (as CoreCommand#lie). */
+	public void lie() {
+		lying = true;
+	}
+
+	/** LIMB-7b: lying down (or lain). */
+	public boolean lying() {
+		return lying;
+	}
+
 	/** Every foot planted at its neutral point on the ground under it (the walker standing as built). */
 	public void plantAll(CoreState s, CoreGround g) {
 		for (int i = 0; i < n; i++) {
