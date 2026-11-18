@@ -58,6 +58,11 @@ public class JumpTest {
         ok(Math.abs(ParaJumpRules.exitClear(1.5) - 3.0) < 1e-9, "exit clear at 30 m/s (1.5 a tick) = 2 ticks of travel = 3 blocks");
         ok(Math.abs(ParaJumpRules.exitClear(0.5) - 1.0) < 1e-9, "exit clear at 10 m/s = 1 block");
         ok(ParaJumpRules.exitClear(2.0) == 4.0 && ParaJumpRules.exitClear(3.0) == 4.0, "exit clear at 40 m/s and over = 4 (the cap)");
+        // PA-3 container 11-18 (K4): the static line went with the plane before his pack armed -> pulled after 3 ticks loose
+        ok(ParaJumpRules.pullLoose(false, false, false, false, false, 3) && !ParaJumpRules.pullLoose(false, false, false, false, false, 2), "loose 3 t in the air: pulled (2 t: not yet)");
+        ok(!ParaJumpRules.pullLoose(true, false, false, false, false, 9) && !ParaJumpRules.pullLoose(false, true, false, false, false, 9) && !ParaJumpRules.pullLoose(false, false, true, false, false, 9),
+                "not pulled under a canopy / on the ground / in water");
+        ok(!ParaJumpRules.pullLoose(false, false, false, true, false, 9) && !ParaJumpRules.pullLoose(false, false, false, false, true, 9), "not pulled while on the line or armed (PC-7 opens him)");
         ok(ParaJumpRules.exitClear(0) == 0 && ParaJumpRules.exitClear(-1) == 0 && ParaJumpRules.exitClear(Double.NaN) == 0, "exit clear standing / bad = 0 (the outside cell)");
         double ch = ParaJumpRules.chordSec(-148, 0, 40, 0, 0, 0, 48);
         ok(Math.abs(ch - 2.4) < 1e-9, "chord through the centre at 40 m/s, r 48 = 2.4 s (" + ch + ")");
@@ -126,6 +131,9 @@ public class JumpTest {
 
 OLD_RED = [(r"return eta <= lead;", "return eta <= 0;")]
 MUT = [
+    ("loose at once", "ParaJumpRules.java", "LOOSE_TICKS = 3;", "LOOSE_TICKS = 0;"),
+    ("loose while armed", "ParaJumpRules.java", "&& !hooked && !armed && looseTicks", "&& !hooked && looseTicks"),
+    ("loose under a canopy", "ParaJumpRules.java", "return !underCanopy && !onGround", "return !onGround"),
     ("exit clear none", "ParaJumpRules.java", "return Math.min(EXIT_CLEAR_MAX, EXIT_CLEAR_TICKS * speedPerTick);", "return 0;"),
     ("exit clear uncapped", "ParaJumpRules.java", "return Math.min(EXIT_CLEAR_MAX, EXIT_CLEAR_TICKS * speedPerTick);", "return EXIT_CLEAR_TICKS * speedPerTick;"),
     ("exit clear one tick", "ParaJumpRules.java", "EXIT_CLEAR_TICKS = 2.0", "EXIT_CLEAR_TICKS = 1.0"),

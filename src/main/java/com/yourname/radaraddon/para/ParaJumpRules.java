@@ -49,6 +49,17 @@ public final class ParaJumpRules {
      */
     public static final double EXIT_CLEAR_TICKS = 2.0, EXIT_CLEAR_MAX = 4.0;
 
+    /**
+     * PA-3 container 11-18 (K4): a jumper out of the door whose static line went with the plane (cable gone before the pack
+     * armed: PC-7 lets him off the line, nothing opens it) fell 70 blocks. Out of the door, in the air, on no line, not
+     * armed, under no canopy for this many ticks running: his pack is pulled now.
+     */
+    public static final int LOOSE_TICKS = 3;
+
+    public static boolean pullLoose(boolean underCanopy, boolean onGround, boolean inWater, boolean hooked, boolean armed, int looseTicks) {
+        return !underCanopy && !onGround && !inWater && !hooked && !armed && looseTicks >= LOOSE_TICKS;
+    }
+
     /** Blocks beyond the outside cell to put a jumper, the aircraft at {@code speedPerTick} blocks a tick. */
     public static double exitClear(double speedPerTick) {
         if (!(speedPerTick > 0) || !Double.isFinite(speedPerTick)) return 0;

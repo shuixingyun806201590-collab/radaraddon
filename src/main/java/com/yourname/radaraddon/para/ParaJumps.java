@@ -74,6 +74,8 @@ public final class ParaJumps {
     /** M5: who is out of the door (jump tick) - memory only; the entity itself saves IDLE / FOLLOW. */
     private static final Map<UUID, Long> JUMPED = new LinkedHashMap<>();
     private static final Map<UUID, ResourceKey<Level>> JUMPED_DIM = new HashMap<>();
+    /** PA-3 K4: ticks running a jumper has been out of the door on no line, no pack armed, under no canopy. */
+    private static final Map<UUID, Integer> LOOSE = new HashMap<>();
     private static final Map<UUID, Long> PULL = new LinkedHashMap<>();
 
     static void log(String fmt, Object... a) {
@@ -774,12 +776,25 @@ public final class ParaJumps {
             ServerLevel level = dim == null ? null : server.getLevel(dim);
             Entity e = level == null ? null : level.getEntity(u);
             String why = null;
+            if (e instanceof ParatrooperEntity lt && lt.isAlive()) {
+                // PA-3 K4: off the line with no pack armed (the cable went with the plane) - pulled before he falls far
+                boolean under = lt.getVehicle() instanceof ParachuteEntity, hooked = NpcParachutes.hooked(lt), armed = NpcParachutes.armed(lt);
+                boolean loose = !under && !lt.onGround() && !lt.isInWater() && !hooked && !armed && !lt.isPassenger();
+                int n = loose ? LOOSE.merge(u, 1, Integer::sum) : 0;
+                if (!loose) LOOSE.remove(u);
+                if (ParaJumpRules.pullLoose(under, lt.onGround(), lt.isInWater(), hooked, armed, n)) {
+                    LOOSE.remove(u);
+                    log("%s out of the door on no line and no pack armed for %d t (%.1f over the ground?) - pulled", u, n, sillAboveGround(level, lt.position()));
+                    pullNow(lt);
+                }
+            }
             if (!(e instanceof ParatrooperEntity t) || !t.isAlive()) why = "gone / dead";
             else if (level.getGameTime() - en.getValue() > JUMPED_TIMEOUT && !(t.getVehicle() instanceof ParachuteEntity)
                     && !NpcParachutes.hooked(t) && !NpcParachutes.armed(t)) why = "no landing event in 60 s";
             if (why == null) continue;
             it.remove();
             JUMPED_DIM.remove(u);
+            LOOSE.remove(u);
             log("%s let go (%s)", u, why);
         }
     }
@@ -866,5 +881,6 @@ public final class ParaJumps {
         JUMPED.clear();
         JUMPED_DIM.clear();
         PULL.clear();
+        LOOSE.clear();
     }
 }
