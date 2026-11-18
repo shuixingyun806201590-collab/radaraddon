@@ -57,7 +57,7 @@
 - 不做：别的票源（僚机、制导武器、航母、弹药租约、别的模组）各自的收敛；它们仍可能在高速时制造同样的积压，见第 7 段。
 
 ### 3.4 配置 / 命令 / 存档
-- `config/radaraddon-vsahead.toml`（COMMON）：`terrainAhead=true`、`onSpeed=24`、`aheadSeconds=4`、`aheadMost=1600`、`groundMargin=16`、`columnsPerTick=96`、`threads=2`、`keepTicks=200`、`ridersDoNotWait=true`、`riderSpeed=30`、`noNewChunksWhileFast=true`（需要 `ridersDoNotWait`）、`noNewChunksSpeed=100`。
+- `config/radaraddon-vsahead.toml`（COMMON）：`terrainAhead=true`、`onSpeed=24`、`aheadSeconds=4`、`aheadMost=1600`、`groundMargin=16`、`columnsPerTick=96`、`threads=2`、`keepTicks=200`、`ridersDoNotWait=true`、`riderSpeed=30`、`noNewChunksWhileFast=true`（需要 `terrainAhead` 与 `ridersDoNotWait` 都开）、`noNewChunksSpeed=100`。
 - `/radar_vsahead`（权限 2）：两部分的开关、计数、每列耗时。`-Dradaraddon.vsahead.trace=true`：每 5 s 在日志里列出“门关着时仍在等区块”的调用者。
 - 不改存档、NBT、注册 ID、网络协议；`RadarAddonMod` 加一段配置注册；`mixins.radaraddon.json` 加 7 项；`VsPhysics` 加 `tooFastForChunks`；`ai/AiFarKeep` 三处判断（`tools/ai/test_ai_terrain_tickets.py` 加 5 条）。
 

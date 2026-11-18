@@ -126,6 +126,7 @@ public final class ChunkDemand {
 	public static boolean interceptView(Object manager, long pos, Ticket<?> ticket, boolean add) {
 		if (handing || ticket == null) return false;
 		Object type = ticket.getType();
+		// (the commonest first, without the look-up: its name would not match either)
 		if (type == TicketType.PLAYER) return false;
 		Boolean view = VIEW_TYPES.get(type);
 		if (view == null) {
