@@ -29,10 +29,17 @@ public final class StaticLineClient {
 	}
 
 	public static boolean hooked(UUID id) {
-		return HOOKED.containsKey(id);
+		return HOOKED.containsKey(id) || cabinHooked(id);
+	}
+
+	/** User 11-18: hooked up in the cabin (StaticLineCabinHooks, drawn from a cable but not on it yet). */
+	static boolean cabinHooked(UUID id) {
+		net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
+		return level != null && StaticLineCabinHooks.shown(id, level.getGameTime());
 	}
 
 	public static void clear() {
 		HOOKED.clear();
+		StaticLineCabinHooks.clear();
 	}
 }
