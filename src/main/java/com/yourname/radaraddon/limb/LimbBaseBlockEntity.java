@@ -122,6 +122,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	 */
 	private long lieStart = -1L;
 	private double lieFrom = Double.NaN, lieTo = Double.NaN, lieTicks = 1.0;
+	/**
+	 * R3i (user 11-18 「尽量站着 如果不能保持平衡就趴下」): standing over the feet a lost leg left (LimbWalk#legLost) - the game
+	 * time the move began (−1: not) and this foot's hold off its stand point (LimbGaitParams#holdAlong / #holdSide).
+	 */
+	private long holdStart = -1L;
+	private double gaitHoldAlong, gaitHoldSide;
 	private long gaitStart, gaitStop = -1L;
 	private double gaitCycle = Double.POSITIVE_INFINITY, gaitPhase, gaitStride, gaitLift, gaitHeight, gaitDuty = LimbGait.duty(LimbGait.TROT);
 	private int gaitDir = 1;
@@ -482,6 +488,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		ctl.omega = 0.0;
 		endJump();
 		lieStart = -1L;   // R3g: a new gait ends lying down
+		holdStart = -1L;   // R3i: and standing over the feet a lost leg left
+		gaitHoldAlong = gaitHoldSide = 0.0;
 		if (mode == LimbGait.STAND) {
 			ctl.reset();
 		}
@@ -539,6 +547,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			return false;
 		}
 		lieStart = -1L;
+		holdStart = -1L;
+		gaitHoldAlong = gaitHoldSide = 0.0;
 		gait = LimbGait.OFF;
 		gaitStop = -1L;
 		relaxing = feet;
@@ -583,6 +593,27 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	}
 
 	/**
+	 * R3i, server: standing (a fresh stand, LimbWalk#legLost), the body moves over the feet a lost leg left - this foot held
+	 * {@code along} its facing and {@code side} to its right off its stand point (blocks; LimbWalkPlan#holdOffset), eased in
+	 * from game time {@code now} (LimbPose#holdShare). False when not standing.
+	 */
+	public boolean holdOver(long now, double along, double side) {
+		if (!assembled || leg() == null || gait != LimbGait.STAND || !Double.isFinite(along) || !Double.isFinite(side)) {
+			return false;
+		}
+		holdStart = now;
+		gaitHoldAlong = along;
+		gaitHoldSide = side;
+		commanded();
+		return true;
+	}
+
+	/** R3i: standing over the feet a lost leg left (LimbWalk#legLost). */
+	public boolean holding() {
+		return holdStart >= 0L;
+	}
+
+	/**
 	 * R3g: this leg was lost (LIMB-4 LimbDamage: its foot no longer bears, LimbWalk#legLost): what is left of it stops where it
 	 * is - the gait ends, every joint held (it swung on with the walk's gait).
 	 */
@@ -600,6 +631,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	/** A manual command takes the joints over: the gait ends where it is, the feet stay on. */
 	private void endGait() {
 		lieStart = -1L;
+		holdStart = -1L;
+		gaitHoldAlong = gaitHoldSide = 0.0;
 		gait = LimbGait.OFF;
 		gaitStop = -1L;
 		relaxing = false;
@@ -732,7 +765,18 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			lieDone(down);   // R3g: down (before this tick's stand targets would take the joints back)
 			return;
 		}
+		if (server && pattern == LimbGait.STAND && holdStart >= 0L && level instanceof ServerLevel held
+				&& LimbWalk.tilt(held, worldPosition) > LimbWalkPlan.HOLD_TILT_MAX) {
+			LimbWalk.legLost(held, worldPosition);   // R3i: not keeping its balance on the feet left - they lie it down
+			return;
+		}
 		LimbGaitParams g = params(pattern);
+		if (pattern == LimbGait.STAND && holdStart >= 0L) {
+			// R3i: standing over the feet a lost leg left - each foot held off its stand point, eased in (LimbPose#holdShare)
+			double share = LimbPose.holdShare(now - holdStart);
+			g.holdAlong = gaitHoldAlong * share;
+			g.holdSide = gaitHoldSide * share;
+		}
 		if (server && level instanceof ServerLevel sl) {
 			control(sl, g, l, now, ticks, stopTicks, pattern != LimbGait.STAND);
 		} else {
@@ -748,8 +792,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		// R3b: a sprint's servos faster; R3c: a jump's as a sprint's, a pitch move's faster than the stand's
 		double speed = pattern == LimbGait.STAND ? LimbPose.standServo(jumping, poseMoving(now), LimbPose.gap(s.values(), t)) : LimbGait.walkSpeed(g, l);
-		if (pattern == LimbGait.STAND && lieStart >= 0L) {
-			speed = LimbPose.standServo(true, false, 0.0);   // R3g: lying down's as a jump's
+		if (pattern == LimbGait.STAND && (lieStart >= 0L || holdStart >= 0L && now - holdStart < LimbPose.HOLD_TICKS)) {
+			speed = LimbPose.standServo(true, false, 0.0);   // R3g: lying down's as a jump's; R3i: moving over the feet left too
 		}
 		for (int i = 0; i < s.size(); i++) {
 			s.setSpeed(i, speed);
@@ -1120,6 +1164,11 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			g.putDouble("NO", gaitSpinOut);
 			g.putDouble("NA", gaitSpinAlong);
 			g.putDouble("NS", gaitSpinSide);
+			if (holdStart >= 0L) {   // R3i (add-only): standing over the feet a lost leg left
+				g.putLong("HT", holdStart);
+				g.putDouble("HA", gaitHoldAlong);
+				g.putDouble("HS", gaitHoldSide);
+			}
 			if (lieStart >= 0L) {   // R3g (add-only): lying down
 				g.putLong("YS", lieStart);
 				g.putDouble("YF", lieFrom);
@@ -1215,6 +1264,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		gaitSpinOut = finite(g, "NO");
 		gaitSpinAlong = finite(g, "NA");
 		gaitSpinSide = finite(g, "NS");
+		holdStart = g != null && g.contains("HT", Tag.TAG_LONG) ? g.getLong("HT") : -1L;   // R3i (absent: not holding)
+		gaitHoldAlong = holdStart >= 0L ? finite(g, "HA") : 0.0;
+		gaitHoldSide = holdStart >= 0L ? finite(g, "HS") : 0.0;
 		lieStart = g != null && g.contains("YS", Tag.TAG_LONG) ? g.getLong("YS") : -1L;   // R3g (absent: not lying down)
 		lieFrom = g == null ? Double.NaN : g.getDouble("YF");
 		lieTo = g == null ? Double.NaN : g.getDouble("YO");
