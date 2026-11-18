@@ -1,0 +1,304 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.impl.game.ShipTeleportDataImpl;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+/**
+ * TURRET-P5 real-game self-test (env TURRET_P5 set; -Dturret.test=true; the main turret test stands aside then).
+ * TURRET_P5=probe: the two things the card wants measured before any code - whether VS's inertia data follows a block
+ * change within the same call, and VS's gravity - and whether a plank raft floats in a pool here.
+ * Results: turret-p5-test.log in the game directory. Test-only file.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class TurretBallastGameTest {
+	static final String MODE = System.getenv("TURRET_P5");
+	private static final boolean ON = Boolean.getBoolean("turret.test") && MODE != null;
+	private static final int Y = -60;
+	private static PrintWriter log;
+	private static int pass, fail;
+	private static long start = -1;
+	private static double nextAt;
+	private static int step;
+	private static boolean finished;
+	private static long due;
+	private static Vec3 eye, look;
+	private static final Map<String, Object> memo = new HashMap<>();
+	private static final boolean VIDEO = System.getenv("TURRET_VIDEO") != null;
+	static volatile String label;
+	private static int labelTick;
+
+	private TurretBallastGameTest() {}
+
+	private static synchronized void say(String s) {
+		try {
+			if (log == null) {
+				log = new PrintWriter(Files.newBufferedWriter(Path.of("turret-p5-test.log")));
+			}
+			log.println(s);
+			log.flush();
+		} catch (Exception ignored) {
+		}
+		RadarAddonMod.LOGGER.info("[TURRET-P5 test] {}", s);
+	}
+
+	private static synchronized void check(boolean ok, String what) {
+		if (ok) pass++; else fail++;
+		say((ok ? "PASS " : "FAIL ") + what);
+	}
+
+	private static String f(String fmt, Object... a) {
+		return String.format(Locale.ROOT, fmt, a);
+	}
+
+	private static void srv(Runnable r) {
+		Minecraft.getInstance().getSingleplayerServer().submit(r).join();
+	}
+
+	private static ServerLevel level() {
+		return Minecraft.getInstance().getSingleplayerServer().overworld();
+	}
+
+	private static void camera(Vec3 e, Vec3 l) {
+		eye = e;
+		look = l;
+	}
+
+	private static void place(IntegratedServer server) {
+		if (eye == null) return;
+		double dx = look.x - eye.x, dy = look.y - eye.y, dz = look.z - eye.z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+		float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			p.teleportTo(server.overworld(), eye.x, eye.y - 1.62, eye.z, yaw, pitch);
+		}
+	}
+
+	private static void run(IntegratedServer server, String c) {
+		server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), c));
+	}
+
+	private static boolean wait(double t, double seconds) {
+		if (nextAt < 0) {
+			nextAt = t + seconds;
+			return false;
+		}
+		if (t < nextAt) return false;
+		nextAt = -1;
+		return true;
+	}
+
+	static void put(ServerLevel level, DenseBlockPosSet set, BlockPos p, BlockState s) {
+		level.setBlock(p, s, 3);
+		if (set != null) set.add(p.getX(), p.getY(), p.getZ());
+	}
+
+	static BlockPos find(ServerLevel level, ServerShip ship, net.minecraft.world.level.block.Block block) {
+		org.joml.primitives.AABBic b = ship.getShipAABB();
+		for (int x = b.minX(); x <= b.maxX(); x++) for (int y = b.minY(); y <= b.maxY(); y++) for (int z = b.minZ(); z <= b.maxZ(); z++) {
+			BlockPos p = new BlockPos(x, y, z);
+			if (level.getBlockState(p).is(block)) return p;
+		}
+		return null;
+	}
+
+	static void teleport(ServerLevel level, ServerShip ship, double x, double y, double z) {
+		VSGameUtilsKt.getShipObjectWorld(level).teleportShip(ship, new ShipTeleportDataImpl(new Vector3d(x, y, z), new Quaterniond(), new Vector3d(), new Vector3d(), null, null));
+	}
+
+	/** A pool above the flat ground: glass walls and floor, water inside (x0..x0+n-1, z0..z0+n-1, depth blocks deep from Y). */
+	static void pool(ServerLevel level, int x0, int z0, int n, int depth) {
+		for (int x = x0 - 1; x <= x0 + n; x++) for (int z = z0 - 1; z <= z0 + n; z++) for (int y = Y; y < Y + depth; y++) {
+			boolean wall = x == x0 - 1 || x == x0 + n || z == z0 - 1 || z == z0 + n;
+			level.setBlock(new BlockPos(x, y, z), wall ? Blocks.GLASS.defaultBlockState() : Blocks.WATER.defaultBlockState(), 2);
+		}
+	}
+
+	// ---- probe ----------------------------------------------------------------------------------------------------------
+
+	private static volatile ServerShip probe, raft;
+	private static final StringBuilder series = new StringBuilder();
+	private static int samples;
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		if (!ON || finished || e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		try {
+			if (start < 0) {
+				if (mc.screen != null && mc.level == null) {
+					for (GuiEventListener l : mc.screen.children()) {
+						if (l instanceof Button b) {
+							String t = b.getMessage().getString();
+							if (t.contains("Know What") || t.contains("Proceed") || t.equals("Yes")) {
+								b.onPress();
+								return;
+							}
+						}
+					}
+				}
+				if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) return;
+				IntegratedServer server = mc.getSingleplayerServer();
+				say("in the world; mode " + MODE);
+				run(server, VIDEO ? "gamemode spectator @p" : "gamemode creative @p");   // spectator: no hand, no hotbar in the recording
+				run(server, "time set noon");
+				run(server, "gamerule doDaylightCycle false");
+				run(server, "weather clear");
+				run(server, "gamerule doMobSpawning false");
+				run(server, "kill @e[type=!player]");
+				run(server, "tp @p 200 -40 180 0 30");
+				start = System.currentTimeMillis() + 6000;
+				nextAt = -1;
+				return;
+			}
+			IntegratedServer server = mc.getSingleplayerServer();
+			double t = (System.currentTimeMillis() - start) / 1000.0;
+			if (t < 0) return;
+			server.execute(() -> place(server));
+			if (finished) return;
+			// TURRET_VIDEO: what the scene is showing, kept on the action bar
+			String lb = label;
+			if (VIDEO && lb != null && ++labelTick % 20 == 0) {
+				run(server, "title @a actionbar {\"text\":\"" + lb + "\",\"color\":\"yellow\"}");
+			}
+			if ("probe".equals(MODE)) probe(t); else TurretBallastScenes.tick(t);
+		} catch (Throwable ex) {
+			say("FAIL exception " + ex);
+			RadarAddonMod.LOGGER.error("[TURRET-P5 test]", ex);
+			finish();
+		}
+	}
+
+	static void finish() {
+		say(f("TURRET_P5_TEST done: %d pass, %d fail", pass, fail));
+		finished = true;
+		Minecraft.getInstance().execute(() -> Minecraft.getInstance().stop());
+	}
+
+	static void sayP(String s) { say(s); }
+	static void checkP(boolean ok, String s) { check(ok, s); }
+	static String fP(String fmt, Object... a) { return f(fmt, a); }
+	static void srvP(Runnable r) { srv(r); }
+	static ServerLevel levelP() { return level(); }
+	static boolean waitP(double t, double s) { return wait(t, s); }
+	static void cameraP(Vec3 e, Vec3 l) { camera(e, l); }
+	static Map<String, Object> memoP() { return memo; }
+
+	private static void probe(double t) {
+		switch (step) {
+			case 0 -> {
+				camera(new Vec3(210, Y + 14, 185), new Vec3(210, Y + 3, 210));
+				srv(() -> {
+					ServerLevel level = level();
+					DenseBlockPosSet set = new DenseBlockPosSet();
+					for (int x = 0; x < 3; x++) for (int z = 0; z < 3; z++) put(level, set, new BlockPos(150 + x, Y, 150 + z), Blocks.OAK_PLANKS.defaultBlockState());
+					put(level, set, new BlockPos(151, Y + 1, 151), Blocks.IRON_BLOCK.defaultBlockState());
+					put(level, set, new BlockPos(150, Y + 1, 150), Blocks.WHITE_WOOL.defaultBlockState());
+					probe = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(151, Y, 151), set, level);
+					probe.setStatic(true);
+					pool(level, 200, 200, 21, 6);
+					DenseBlockPosSet rs = new DenseBlockPosSet();
+					for (int x = 0; x < 7; x++) for (int z = 0; z < 7; z++) put(level, rs, new BlockPos(150 + x, Y, 170 + z), Blocks.OAK_PLANKS.defaultBlockState());
+					raft = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(153, Y, 173), rs, level);
+					raft.setStatic(true);
+				});
+				step = 1;
+			}
+			case 1 -> {
+				if (!wait(t, 2.0)) return;
+				srv(() -> {
+					ServerLevel level = level();
+					double m0 = VsPhysics.inertiaMassOrNaN(probe);
+					Vec3 c0 = VsPhysics.centerOfMassInShip(probe);
+					BlockPos iron = find(level, probe, Blocks.IRON_BLOCK), wool = find(level, probe, Blocks.WHITE_WOOL);
+					level.setBlock(iron, Blocks.AIR.defaultBlockState(), 3);
+					double m1 = VsPhysics.inertiaMassOrNaN(probe);
+					Vec3 c1 = VsPhysics.centerOfMassInShip(probe);
+					level.setBlock(wool, Blocks.AIR.defaultBlockState(), 3);
+					double m2 = VsPhysics.inertiaMassOrNaN(probe);
+					memo.put("m", new double[] {m0, m1, m2});
+					say(f("PROBE inertia: 9 planks + iron + wool = %.1f kg, CoM %s; iron removed, read in the same call = %.1f kg, CoM %s; wool removed, same call = %.1f kg (iron %.1f, wool %.1f, one plank %.1f)",
+							m0, c0, m1, c1, m2, m0 - m1, m1 - m2, m2 / 9.0));
+					say("PROBE inertia: the iron block's cell " + iron + ", + 0.5 = its centre; removed mass centre by the two readings = " + (m0 - m1 > 0.5 ? c0.scale(m0).subtract(c1.scale(m1)).scale(1.0 / (m0 - m1)) : null));
+				});
+				step = 2;
+			}
+			case 2 -> {
+				if (!wait(t, 0.5)) return;
+				srv(() -> {
+					double[] m = (double[]) memo.get("m");
+					double later = VsPhysics.inertiaMassOrNaN(probe);
+					check(Math.abs(later - m[2]) < 1.0e-6 && m[0] - m[1] > 1.0, f("PROBE inertia: the mass read in the same call as the block change (%.1f) is the mass read 10 ticks later (%.1f) - synchronous", m[2], later));
+					// free fall: 60 blocks up, let go
+					org.joml.Vector3dc p = probe.getTransform().getPositionInWorld();
+					teleport(level(), probe, p.x(), p.y() + 60.0, p.z());
+					probe.setStatic(false);
+					samples = 0;
+					series.setLength(0);
+				});
+				step = 3;
+			}
+			case 3 -> {
+				srv(() -> {
+					series.append(f("%d:%.4f:%.4f ", level().getGameTime(), probe.getTransform().getPositionInWorld().y(), probe.getVelocity().y()));
+					long gt = level().getGameTime();
+					double vy = probe.getVelocity().y();
+					if (samples == 0 || memo.get("gt0") == null) {
+						if (vy < -0.5 && memo.get("gt0") == null) {
+							memo.put("gt0", gt);
+							memo.put("vy0", vy);
+						}
+					} else if (gt - (Long) memo.get("gt0") == 10L && memo.get("g") == null) {
+						memo.put("g", (vy - (Double) memo.get("vy0")) / 0.5);
+					}
+					samples++;
+				});
+				if (samples < 45) return;
+				say("PROBE fall (gameTime:y:vy): " + series);
+				say(f("PROBE gravity: velocity change over 10 game ticks (0.5 s) of free fall = %s m/s^2", String.valueOf(memo.get("g"))));
+				srv(() -> {
+					probe.setStatic(true);
+					teleport(level(), raft, 210.5, Y + 6.5, 210.5);
+					raft.setStatic(false);
+					samples = 0;
+					series.setLength(0);
+				});
+				step = 4;
+			}
+			case 4 -> {
+				if (!wait(t, 0.5)) return;
+				srv(() -> series.append(f("%.3f/%.3f ", raft.getTransform().getPositionInWorld().y(), raft.getVelocity().y())));
+				if (++samples < 40) return;
+				say(f("PROBE raft (7x7 planks, %.0f kg) dropped into the pool (water y %d..%d), y/vy every 0.5 s: %s", VsPhysics.inertiaMassOrNaN(raft), Y, Y + 5, series));
+				finish();
+			}
+			default -> finish();
+		}
+	}
+}

@@ -1,0 +1,39 @@
+package com.yourname.radaraddon.cannon;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+
+/**
+ * CREW-P3S bench stand-in (no TAOV on the bench): the real class talks to TAOV's controllers; ScopeTaovBridge only calls it when
+ * TAOV is loaded (isPresent), which it never is here - every answer is the "no TAOV" one. Its tryFire gate (the scope occupancy)
+ * is checked by the bench directly.
+ */
+final class ScopeTaovBridgeInner {
+    private ScopeTaovBridgeInner() {}
+
+    static boolean tryClaim(ServerPlayer player, ServerLevel level, BlockPos mount) {
+        return false;
+    }
+
+    static boolean shouldSkipScheduleAim(Object ctrlBe) {
+        return false;
+    }
+
+    static boolean applySteer(ServerPlayer player, ServerLevel level, BlockPos mount, double targetYaw, double targetPitch) {
+        return false;
+    }
+
+    static boolean tryFire(ServerPlayer player, ServerLevel level, BlockPos mount) {
+        return false;
+    }
+
+    static float[] readMountAngles(Level level, BlockPos mount) {
+        return null;
+    }
+
+    static int taovHold(ServerLevel yard, BlockPos mount) {
+        return ScopeTaovBridge.TAOV_FREE;
+    }
+}

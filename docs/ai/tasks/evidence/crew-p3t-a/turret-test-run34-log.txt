@@ -1,0 +1,197 @@
+in the world; Create 0.5.1.j, Create Big Cannons 5.8.2, Valkyrien Skies 2.3.0-beta.10
+T: CBC did not assemble with the cannon end facing south; trying north
+PASS T assemble: CBC's own assembly put the cannon on the lone trunnion (end facing north, cells left 0)
+PASS T pitch: command 30 deg accepted
+PASS T pitch: elevation 30.00, the bore points south and 30 up (0.000 0.500 0.866)
+PASS T pitch: a command past the limit is clamped (target 60.0)
+shot turret-0-ground-gun
+PASS T fire: CBC's fireShot launched one round from the elevated gun (rounds 1, velocity -0.00 1.00 1.73, 30.0 deg up)
+PASS T put back: the cannon is blocks again where it was built (4 of 4)
+PASS A assemble: three CBC autocannons (breech + barrel, 32 rounds in the magazine) on trunnions - two alone, one in a turret [32 32 32]
+PASS A cease fire (review H2): every breech's fire rate is 0 from assembly [0 0 0]
+PASS A handle (review L12): a handle autocannon is refused, its blocks untouched
+PASS A owners (review M5): the lone trunnion answers for its gun, in an active turret the ring does
+PASS A idle (review H2): ten seconds on the trunnion, no round fired [32 32 32, rounds in flight 0]
+PASS A assemble() on an assembled gun / an active turret changed nothing (review M5)
+PASS A fire (review H2): the trigger held 3 s - rounds left the magazines [left 29 29 29 of 32, most rounds seen in flight at once 3]
+PASS A trigger let go: the fire rate is 0 again
+PASS A cease fire holds: two seconds later the magazines are as they were
+PASS P3T lease: a lone gun has its own lease (free again 40 ticks after the hand's burst); a gun in a turret uses its ring's
+PASS P3T lease (container): while the crew holds a turret's trigger the AI can neither lay its gun, fire it nor turn its ring; the crew can
+PASS P3T live use (AH1): cobblestone used on the trunnion of an active turret - no block appears around it and the stack is whole [handled true, cells changed 0, held 8]
+PASS P3T live use (AH1, the wrong version): the item's own useOn at that click puts a block into the turret's space [1] - undone
+PASS P3T A4: the trigger held by the crew for 40 ticks - shots() rose by exactly what left the magazines (lone gun 3 / 3, turret gun 3 / 3)
+PASS P3T A4: 2 s after the last fire(CREW) both triggers are let go
+PASS P3T L3: a hand took the turret - the crew's held trigger is let go within 5 ticks (not after the 10-tick hold) and the crew is refused [rate 0]
+P3T H2 (container): the turret was not caught stowing (active false, stowing false) - covered by the offline test only
+PASS A put back: all three autocannons are blocks again
+PASS A no dupe (review B3): the breech blocks hold what was left after firing - wrench 26/26, turret stowed 25/25, disassemble() 29/29
+PASS A put back: the breeches have the fire rate they were built with (7)
+PASS V shape: the trunnion does not occlude its neighbours; its shape and collision reach y 0.50 (the fixed carriage)
+PASS V shape: a ray through the upper half of the trunnion's cell misses it, one through the lower half hits it
+PASS V old data: a saved state without 'paint' (NbtUtils.readBlockState) reads as Block{radaraddon:turret_trunnion}[carried=false,facing=east,paint=tan]
+PASS V old data: a state name without 'paint' (BlockStateParser, as the campaign's name table) parses as Block{radaraddon:turret_trunnion}[carried=false,facing=east,paint=tan]
+PASS V old data: a green state written by name and read back is green (radaraddon:turret_trunnion[carried=false,facing=south,paint=green])
+PASS V refuse: a gun built backwards (muzzle against the trunnion's facing) is not taken, its blocks untouched [message.radaraddon.turret_trunnion.axis, 2 of 2 left]
+PASS V refuse: a gun built upright is not taken, its blocks untouched [message.radaraddon.turret_trunnion.axis, 2 of 2 left]
+PASS V gun: a cannon with its muzzle where the trunnion faces is taken as before
+shot trunnion-1-four-facings
+shot trunnion-2-neighbours
+shot trunnion-3-close-tan
+PASS V pitch: the renderer's elevation (client, 25.00) is the server's (25.00)
+shot trunnion-4-gun-up25
+shot trunnion-5-gun-down10
+shot trunnion-6-green
+PASS V paint: the real use key with green dye painted the trunnion green and used one dye (state Block{radaraddon:turret_trunnion}[carried=false,facing=south,paint=green], dyes 4 of 5)
+PASS V paint: green dye on a green trunnion changes nothing and uses nothing
+PASS V paint: brown dye paints it tan again (dyes 2 of 3)
+PASS V paint: a dye that is no paint (red) changes nothing and is not used [PASS]
+PASS V paint: creative mode paints without using the dye
+PASS V paint: repainting a trunnion with a gun keeps the block entity, the gun, the facing and the elevation
+PASS V paint in a turret: a green trunnion's stand-in in the turning part is green; a dye on it while the turret is active is refused, nothing used (stand-in Block{radaraddon:turret_trunnion}[carried=false,facing=south,paint=green])
+shot trunnion-7-green-in-turret
+PASS V one cradle: the turning part on the client holds no trunnion block entity (nothing draws a second cradle) [0]
+PASS V paint in a turret: stowed, the trunnion in the world is still green (Block{radaraddon:turret_trunnion}[carried=false,facing=south,paint=green])
+PASS L1: a ground turret with an opaque block beside its trunnion, turning to 37
+shot trunnion-8-opaque-neighbour
+ship 3 made: 11x11 iron deck, ring, 65 turret blocks (lever, trapdoor, iron block, two holes), 4 control blocks
+PASS S build: the ship's shipyard holds the turret as built (65 of 65 cells), ring at -28669947, -59, 12290053
+ship lifted: ring centre in the world 5.69 -52.52 5.85, ship rotation ( 6.738E-2  2.582E-1 -1.805E-2  9.636E-1)
+PASS S activate: active, the part holds 68 blocks (built 65 + 3 stand-ins)
+PASS L activate: both live blocks are still real blocks in the shipyard, listed by the ring, with stand-ins in the part
+PASS P activate: the turret's trunnion is a live block and CBC assembled its cannon (cannon cells left 0)
+PASS P activate: the real trunnion is marked carried (not drawn at its built cell); its stand-in in the part is the visible one
+PASS S activate: every turret cell in the shipyard is empty (0 left)
+PASS S activate: ring, deck and control blocks untouched
+PASS S activate: the glue entity left the world (kept by the ring), found 0
+shot turret-1-active
+PASS S yaw: command 37 deg at 45 deg/s accepted
+PASS S yaw: server yaw 37.000 (want 37), stopped
+PASS S yaw: Create's transform puts the south point where yaw 37 says (off by 0.00000)
+PASS L frame: TurretFrames.point = Create's transform of the stand-in (off by 0.0000000; moved 0.91 from the built cell)
+PASS L frame: directions turn with the part and come back
+PASS L frame: a live block has no collision at its built cell; any other block is untouched
+PASS S lease: an AI write is refused while a hand holds the turret
+PASS S yaw: the client's part is turned as the server's (off by 0.0000 deg)
+PASS P yaw: the gun turned with the turret - bore -0.602 0.000 0.799 (want -0.602 0 0.799), pivot where the turret carries it
+PASS P pitch: command 20 deg accepted
+PASS L frame: the client knows the live block and its turret's yaw (37.00)
+shot turret-2-yaw37
+PASS P pitch: elevation 20.00; bore -0.565 0.342 0.750 = yaw 37 and 20 up (off by 0.00010)
+PASS P pitch: the client's gun entity is posed as the server's (yaw, pitch, position)
+shot turret-2b-gun-elevated
+PASS P one cradle: on the ship the turning part holds no trunnion block entity; the real one is carried [0]
+PASS P fire: one CBC round left the turret gun along the bore (rounds 1, 0.7 deg off the bore in the world)
+shot turret-2d-ship-trunnion-close
+L1 light (sky/block, block there): 0, 0, 0=15/0 turret_trunnion; 0, 1, 0=15/0 air; 0, -1, 0=15/0 air; 0, 0, -1=15/0 air; 0, 0, 1=15/0 air; 1, 0, 0=15/0 air; -1, 0, 0=14/0 test_live; -1, 0, 0=14/0 test_live; -1, 1, 0=15/0 air; 0, 0, -2=13/0 test_live; -1, 0, 0=14/0 test_live;
+L1 carried centre -0.10 0.50 0.30 -> cell offset -1, 0, 0
+shot turret-2c-back-from-40
+PASS P away and back: 40 blocks away and back, the client still has the carried trunnion (screenshot turret-2c)
+PASS S interact: the use key on the lever flipped it on the server (was false)
+PASS S interact: the client's turret shows the same lever state
+shot turret-3-lever
+PASS S interact: the use key on the trapdoor toggled it on the server (was open=false)
+PASS S interact: the client's turret shows the same trapdoor state
+shot turret-4-trapdoor
+PASS L interact: the use key on the stand-in is one click on the real block at its built position (1)
+shot turret-4b-live-click
+CBC numbers: solid shot mass 3.00; toughness planks 3.00, iron 9.00; fast shot 4.0, slow shot 0.400 blocks/tick
+control (deck, CBC's own path): planks fast shot gone=true, iron fast shot gone=true, planks slow shot gone=false
+PASS S hit: planks, fast shot - turret block gone=true, deck block gone=true
+PASS S hit: iron, fast shot - turret block gone=true, deck block gone=true
+PASS S hit: planks, slow shot - turret block gone=false, deck block gone=false
+PASS S hit: the blocks next to the planks target are still there (3 of 3)
+PASS S hit: at least one turret block was shot away (else nothing was tested)
+PASS L hit: the stand-in shot away took the real block with it (shipyard cell Block{minecraft:air}, live left 2)
+PASS L hit: the other live block is untouched
+PASS S hit: the stopped round is gone (removed=true)
+PASS S hit: the client's turret agrees about the planks target (client Block{minecraft:air})
+shot turret-5-hit
+PASS S gap: a shot through the two holes took no turret block
+PASS S gap: the world block beyond the turret took the shot (now Block{minecraft:air})
+PASS S autocannon: rounds to destroy planks - turret 5 (gone=true), deck 5 (gone=true)
+shot turret-6-after-fire
+PASS S stow: the ring counted the blocks shot away (6: part shows 5 + 1 live)
+PASS S stow: the ring is stowed
+PASS S stow: every cell is back as built, less the 5 shot away, lever / trapdoor as left (0 differ)
+PASS S stow: the lever and the trapdoor kept the state they were clicked to
+PASS S stow: the glue is back (1)
+PASS S stow: no part entity left (0)
+PASS P stow: the gun came level and is blocks again where it was built (4 of 4, gun entities left 0)
+PASS L stow: the live block is the same block entity, solid again; the destroyed one's cell is empty
+shot turret-7-stowed
+PASS S again: activated again with 62 blocks (2 stand-ins), the gun assembled again
+PASS S again: yaw -90.00 (want -90)
+PASS S again: stowed from -90, every cell as before (0 differ)
+PASS G: a ring on the ground activated its turret (pivot + a row of 6 planks and a chest)
+G pairs: solid shot mass 3.00, planks toughness 3.00; speeds 4.000 / 1.100 / 0.900 / 4.000 (fast, 1.10 x threshold, 0.90 x threshold, 40 deg oblique)
+shot turret-8-ground
+PASS G pair fast, square on: turret block gone=true, world block gone=true; round mass left 2.2424 / 2.2424
+PASS G pair 1.10 x threshold: turret block gone=true, world block gone=true; round mass left 0.2452 / 0.2452
+PASS G pair 0.90 x threshold: turret block gone=false, world block gone=false; round mass left 0.0000 / 0.0000
+PASS G pair 40 deg oblique: turret block gone=true, world block gone=true; round mass left 2.0111 / 2.0111
+PASS G pairs: the two threshold shots straddle the threshold (1.10 pierced, 0.90 stopped)
+PASS G chest (review H1): the chest shot off the turret dropped what it held (5 of 5 ingots on the ground)
+PASS G store: active at yaw 45.0 before the capture
+PASS G store: disassemble() put the turret back as built at once (cells right: true, parts left 0, glue 1)
+PASS G store: nothing dropped as an item by the stow (0)
+PASS G store: assemble() activated it again (3 blocks: the pivot and the two planks still joined to it; the plank beyond the gap stays in the world)
+PASS G HE: the target is a block of the active turret
+PASS G HE (review B2): an impact-fuzed CBC HE shell detonated once on the world block (0.50 from its centre) and once on the turret block (0.50) [1 / 1]
+PASS G kinds (review B2): CBC's HE shell is settled as a big round, its flak round as an autocannon round, a class with its own block-hit code is left alone
+PASS C: ring -40, -60, -20 active, turning to 30
+PASS C: ring -40, -60, 0 active, turning to 30
+PASS C: ring -40, -60, 20 active, turning to 30
+PASS C: ring -60, -60, -20 active, turning to 30
+PASS C: ring -60, -60, 0 active, turning to 30
+PASS C: ring -60, -60, 20 active, turning to 30
+PASS C4 / C5: the ammunition chests broken as by an autocannon round
+shot turret-9-blown-off
+PASS C1 cook-off: the ring shot away with 12 units of ammunition in the turret - one blast of the destruction service at the pivot, power 8.50 (want 8.5) [1]
+PASS C1 blown off: the turret is a wreck in the air (y -51.7, ring at -60)
+PASS C1: the ammunition is used up by the blast
+PASS C2 jam: the ring shot away with no ammunition - no blast, the turret stays where it stood, jammed
+PASS C3 store shot through: the turret's ammunition went off (power 24.0 = the cap 24), the turret is blown off, the ring stands [1]
+PASS C3: what else the pierced store held (5 iron ingots) dropped, its ammunition did not [5 ingots, 0 ammunition items]
+PASS C4 autocannon, roll at the chance (0.80 of 0.80): no blast, the turret stays active, the chest is gone and its ammunition lies as items [0 blasts, 128 items]
+PASS C5 autocannon, roll under the chance (0.7999): the ammunition went off (power 24.0), the turret is blown off, nothing spilled [1 blasts, 0 items]
+PASS C6 real autocannon rounds broke the chest: exactly one of 'went off' / 'spilled' (went off) [1 blasts, 0 items, active false]
+shot turret-9b-wreck-landed
+PASS C1 landed: the wreck came down 5.5 blocks from its ring and stays (y -59.9)
+PASS C1: a ring at another place gets nothing from the wreck (never fitted to another vehicle)
+PASS C3 put back: after 40 wrench clicks the turret is blocks on its ring again, the shot-away chest's cell empty (40 clicks)
+PASS C2 taken over: the new ring holds the jammed turret, still at yaw 30.0, and turns it
+PASS C1 put back: the real use key held with a wrench on the new ring put the turret back as blocks (held 8.1 s)
+PASS C1: the put-back turret activates again (3 blocks)
+PASS C2: the taken-over turret stows as usual
+PASS M: four ground turrets and the ship's turret active
+PASS C7 (review M7): a snowball on the ring and the ring broken in the same tick - no cook-off, the turret is back as blocks [0 blasts]
+PASS C9 (review M8): CBC autocannon rounds shot the ring away - the ammunition went off [1 blasts, ring Block{minecraft:air}]
+PASS C10 (review M8): the destruction service broke the ring - the ammunition went off [1 blasts]
+PASS M9 capture: the ship's jammed turret (ring shot away, no ammunition) is put back as blocks before the ship is captured [jam true, put back 1, pivot cell Block{minecraft:oak_planks}]
+PASS C8 (review M7): a ring marked as hit and broken a second later (dug out) - no cook-off, the turret is back as blocks [0 blasts]
+PASS M9 scrap: C5's blown-off turret taken apart with 40 wrench clicks - gone as an entity, its 2 planks lie as items (another item in hand does nothing) [clicks 40, planks 2]
+PASS C11: a jammed wreck stands where its ring was shot away (no owner on the server)
+C11 client: the part's owner on the client is BlockPos{x=-100, y=-60, z=0} (the server's is null)
+PASS C11 client: the synced wreck flag is set on the client's entity
+PASS C1 client: the part of an active turret (put back and activated again) is no wreck on the client
+FAIL C11 real wrench (final review): the real use key held on the wreck entity took it apart (held 7.8 s, planks 0)
+PASS P3T A3 set-up: the ship's turret is active again with a gun; nearest() from a seat on the hull finds it [gun MountedBigCannonContraption, breech facing north]
+PASS P3T A3 probe: a quick-firing steel cannon (breech + chamber + 2 barrels) assembles on the trunnion and groundPort wraps it [MountedBigCannonContraption]
+PASS P3T A3 (a): a shot through the breech - the bore reads EMPTY before and SHOT in the same tick [0 -> 1]
+PASS P3T A3 (c): of a stack of 3 shots exactly one went in (rest 2)
+P3T A3 (b) first try in the same tick as the shot: simulate returned the same stack (refused), insert false, bore 1
+PASS P3T A3 (a): the cartridge went in after 2.1 s and the bore read READY in the same tick [same tick]
+PASS P3T A3 (b): during CBC's loading cooldown a simulated insert hands the same stack back and a real one is refused
+PASS P3T port (M2): commanded ship-frame yaw 25.0 pitch 12 - the bore read back from CBC's entity is yaw 25.00 pitch 12.00; 3 s later, on hold() alone, the lease is still the crew's
+PASS P3T bearing (container, tilted ship): a point along the bore comes back as ring yaw 25.00 (ring 25.00), elevation 12.00 (gun 12.00)
+PASS P3T sightLocal: 0.75 above the gun's pivot, in the ship's own coordinates
+PASS P3T A3 (d): fire() through the port is true, shots() +1 in the same tick, one CBC round in the air, the bore no longer READY [fired true, shots 1 -> 2, bore 0; the AI's fire was refused: true]
+PASS P3T A3 (d): fire() on the empty gun is false and counts nothing
+PASS P3T ammo: units read; nothing taken when nothing matches
+PASS P3T takeAmmo (AM3): 5 shot in the active turret's chest, one asked for - one shot handed out, 4 left [before 5, got 1 solid_shot, after 4]
+PASS P3T takeAmmo (AM3): the active part saved and read back holds 4 shot and the 5 charges - nothing duplicated, nothing lost [4 shot, 5 charges]
+PASS P3T takeAmmo (AM3): stowed - the chest in the world holds 4 shot and 5 charges [active false, 4 shot, 5 charges]
+PASS X: a ring with nothing on it stays stowed
+PASS X: a ring with another ring in its turret refuses, the world untouched
+TURRET_TEST done: 160 pass, 1 fail

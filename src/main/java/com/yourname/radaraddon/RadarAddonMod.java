@@ -2354,9 +2354,7 @@ public class RadarAddonMod {
    public static final RegistryObject<CreativeModeTab> RADAR_ADDON_TAB = CREATIVE_MODE_TABS.register(
       "radaraddon_tab", RadarAddonCreativeTabs::all
    );
-   public static final RegistryObject<CreativeModeTab> BREAD_DECO_TAB = CREATIVE_MODE_TABS.register(
-      "bread_deco", com.yourname.radaraddon.bread.deco.BreadDecoBlocks::tab
-   );
+   // CTAB-1: bread_deco / fleet_missiles / heavy_bombs tabs folded into RADAR_ADDON_TAB (sub-category buttons).
 
    public RadarAddonMod() {
       com.yourname.radaraddon.campaign.CampaignNetwork.init();

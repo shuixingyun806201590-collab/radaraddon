@@ -50,6 +50,8 @@ public final class TurretWrecks {
 	static final double GRAVITY = 0.05, DRAG = 0.99, THROW_UP = 0.85, THROW_SIDE = 0.18, SPIN_DEG = 9.0;
 	static final int MAX_FLIGHT_TICKS = 400;
 	private static final List<WeakReference<CranePartEntity>> FLYING = new ArrayList<>();
+	/** TURRET-P5: turrets jammed on a ship that still carry weight to put back (said every server tick); cleared when the server stops. */
+	private static final List<WeakReference<CranePartEntity>> JAMMED = new ArrayList<>();
 
 	private TurretWrecks() {}
 
@@ -106,14 +108,70 @@ public final class TurretWrecks {
 		return t == null ? 0.0 : t.getDouble("Yaw");
 	}
 
+	/** P5: {mass, rel x, y, z, blocks} a jammed wreck carries for its ship; all 0 when none. */
+	public static double[] ballast(CranePartEntity part) {
+		CompoundTag t = marker(part);
+		if (t == null || !(t.getDouble("BMass") > 0.0)) {
+			return new double[5];
+		}
+		return new double[] {t.getDouble("BMass"), t.getDouble("BRelX"), t.getDouble("BRelY"), t.getDouble("BRelZ"), t.getInt("BBlocks")};
+	}
+
+	/** P5: a jammed wreck's weight said on its ship for this tick (by the blocks it still has); false: it carries none or its ship is not here. */
+	private static boolean sayJammed(CranePartEntity part) {
+		CompoundTag t = marker(part);
+		if (t == null || t.getInt("Kind") != JAM || !(t.getDouble("BMass") > 0.0) || !(part.level() instanceof ServerLevel level)) {
+			return false;
+		}
+		BlockPos ring = BlockPos.of(t.getLong("Ring"));
+		if (!level.isLoaded(ring) || VsPhysics.shipId(VsPhysics.shipAt(level, ring)) != t.getLong("Ship")) {
+			return false;
+		}
+		int now = TurretBallastLoad.blocks(part, TurretAssembler.pivot(ring), List.of());
+		return TurretBallastLoad.say(level, ring, ring.asLong(), t.getDouble("BMass"), new double[] {t.getDouble("BRelX"), t.getDouble("BRelY"), t.getDouble("BRelZ")},
+				now, t.getInt("BBlocks"), t.getDouble("Yaw"));
+	}
+
+	/** P5: the weight a wreck carried for its ship is taken back now (it leaves the ship, is taken apart, or goes back as blocks). */
+	private static void dropLoad(CranePartEntity part) {
+		CompoundTag t = marker(part);
+		if (t == null || !t.contains("Ring") || !(part.level() instanceof ServerLevel level)) {
+			return;
+		}
+		BlockPos ring = BlockPos.of(t.getLong("Ring"));
+		TurretBallastLoad.drop(level, ring, ring.asLong());
+		t.remove("BMass");
+		synchronized (JAMMED) {
+			JAMMED.removeIf(r -> r.get() == null || r.get() == part);
+		}
+	}
+
 	public static void clear(CranePartEntity part) {
+		synchronized (JAMMED) {
+			JAMMED.removeIf(r -> r.get() == null || r.get() == part);
+		}
 		part.getPersistentData().remove(NBT);
 		part.setWreck(false);
 	}
 
-	/** No ammunition: the turret stays where it is, as it is turned, without an owner. */
-	public static void jam(ServerLevel level, BlockPos ring, CranePartEntity part, double yaw, List<AABB> glue) {
-		mark(part, JAM, ring, VsPhysics.shipId(VsPhysics.shipAt(level, ring)), yaw, glue);
+	/**
+	 * No ammunition: the turret stays where it is, as it is turned, without an owner. P5: it goes on weighing on its ship -
+	 * {@code mass} kg whose centre was built at {@code rel} from the pivot, {@code blocks} blocks at activation - under the
+	 * ring's key, said here at once and then every server tick (the guns are back in the shipyard: not in this).
+	 */
+	public static void jam(ServerLevel level, BlockPos ring, CranePartEntity part, double yaw, List<AABB> glue, double mass, double[] rel, int blocks) {
+		CompoundTag t = mark(part, JAM, ring, VsPhysics.shipId(VsPhysics.shipAt(level, ring)), yaw, glue);
+		if (mass > 0.0 && rel != null && rel.length >= 3 && blocks > 0) {
+			t.putDouble("BMass", mass);
+			t.putDouble("BRelX", rel[0]);
+			t.putDouble("BRelY", rel[1]);
+			t.putDouble("BRelZ", rel[2]);
+			t.putInt("BBlocks", blocks);
+			synchronized (JAMMED) {
+				JAMMED.add(new WeakReference<>(part));
+			}
+			sayJammed(part);
+		}
 		part.setOwner(null);
 		LOG.info("[turret] ring {} destroyed by fire, no ammunition in the turret: jammed where it stands (part {})", ring.toShortString(), part.getUUID());
 	}
@@ -125,6 +183,7 @@ public final class TurretWrecks {
 	public static void blowOff(ServerLevel level, BlockPos ring, CranePartEntity part, double yaw, List<AABB> glue, long seed) {
 		Object ship = VsPhysics.shipAt(level, ring);
 		CompoundTag t = mark(part, BLOWN, ring, VsPhysics.shipId(ship), yaw, glue);
+		TurretBallastLoad.drop(level, ring, ring.asLong());   // P5: it leaves the ship - no weight of it stays behind
 		part.setOwner(null);
 		Vec3 anchor = part.position();
 		double[] q = part.rotation();
@@ -230,6 +289,7 @@ public final class TurretWrecks {
 			}
 		}
 		LOG.info("[turret] wreck (part {}) taken apart into items at {}: {} blocks", part.getUUID(), at, n);
+		dropLoad(part);   // P5: in this call, not when the word runs out
 		clear(part);
 		part.discard();
 		return n;
@@ -255,6 +315,7 @@ public final class TurretWrecks {
 			try {
 				BlockPos ring = BlockPos.of(t.getLong("Ring"));
 				List<AABB> g = glue(p);
+				dropLoad(p);   // P5: its blocks are about to be mass in the shipyard again - never both
 				clear(p);
 				TurretAssembler.disassemble(yardLevel, ring, p, g, List.of(), true);
 				n++;
@@ -274,6 +335,24 @@ public final class TurretWrecks {
 	public static void onServerTick(TickEvent.ServerTickEvent event) {
 		if (event.phase != TickEvent.Phase.END) {
 			return;
+		}
+		List<CranePartEntity> jammed = new ArrayList<>();
+		synchronized (JAMMED) {
+			for (Iterator<WeakReference<CranePartEntity>> it = JAMMED.iterator(); it.hasNext();) {
+				CranePartEntity p = it.next().get();
+				if (p == null || !p.isAlive() || marker(p) == null) {
+					it.remove();
+				} else {
+					jammed.add(p);
+				}
+			}
+		}
+		for (CranePartEntity p : jammed) {
+			try {
+				sayJammed(p);
+			} catch (RuntimeException e) {
+				LOG.warn("[turret] a jammed turret's weight could not be said this tick (part {})", p.getUUID(), e);
+			}
 		}
 		List<CranePartEntity> now = new ArrayList<>();
 		synchronized (FLYING) {
@@ -339,6 +418,13 @@ public final class TurretWrecks {
 					FLYING.add(new WeakReference<>(p));
 				}
 			}
+			if (ballast(p)[0] > 0.0) {
+				// P5: a turret jammed on its ship carries weight for it again after a reload
+				synchronized (JAMMED) {
+					JAMMED.removeIf(r -> r.get() == null || r.get() == p);
+					JAMMED.add(new WeakReference<>(p));
+				}
+			}
 		}
 	}
 
@@ -346,6 +432,9 @@ public final class TurretWrecks {
 	public static void onServerStopped(ServerStoppedEvent event) {
 		synchronized (FLYING) {
 			FLYING.clear();
+		}
+		synchronized (JAMMED) {
+			JAMMED.clear();
 		}
 	}
 }
