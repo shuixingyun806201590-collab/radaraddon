@@ -32,8 +32,11 @@ public final class CrewM1Hud {
     static void render(GuiGraphics g, Minecraft mc, CrewGunStatusPacket s, CrewGunOptics o, float pt) {
         int w = g.guiWidth(), h = g.guiHeight();
         boolean thermal = CrewGunView.m1Thermal();
-        sight(g, thermal, thermal && CrewGunView.m1Wide(), CrewGunView.fovDeg());
-        if (thermal && CrewGunView.m1ThermalAge() < COOL_TICKS) cooling(g, mc);
+        // review 8.8 M1: one batch for the field's hundreds of row fills (GuiGraphics.fill flushes each one when unmanaged)
+        g.drawManaged(() -> {
+            sight(g, thermal, thermal && CrewGunView.m1Wide(), CrewGunView.fovDeg());
+            if (thermal && CrewGunView.m1ThermalAge() < COOL_TICKS) cooling(g, mc);
+        });
         long now = mc.level == null ? 0 : mc.level.getGameTime();
         if (now - CrewGunView.m1LaseAt() <= BARREL_TICKS && CrewGunView.m1Lase() != null && CrewGunView.m1Lase().fresh) barrel(g, mc, pt, w, h);
         readout(g, mc, s, now, thermal);
@@ -106,7 +109,7 @@ public final class CrewM1Hud {
         boolean cooling = thermal && CrewGunView.m1ThermalAge() < COOL_TICKS;
         boolean fault = cooling || (lr != null && lr.fresh && lr.status != CrewLaser.OK && age <= INVALID_TICKS);
         String letter = (s.flags & CrewGunStatusPacket.F_SHOT_KNOWN) == 0 ? null : (s.flags & CrewGunStatusPacket.F_SHOT_HE) != 0 ? "H" : "S";
-        digits(g, mc, value, show, ready, multi, fault && (!cooling || blinkOn), letter);
+        g.drawManaged(() -> digits(g, mc, value, show, ready, multi, fault && (!cooling || blinkOn), letter));
     }
 
     /**

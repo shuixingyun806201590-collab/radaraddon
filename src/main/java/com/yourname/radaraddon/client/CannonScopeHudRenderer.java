@@ -64,13 +64,13 @@ public final class CannonScopeHudRenderer {
     private static void renderModern(GuiGraphics g, Minecraft mc) {
         boolean tis = CannonScopeClientController.modernViewMode() == CannonScopeClientController.VIEW_TIS;
         double fov = mc.options.fov().get() / Math.max(1.0, CannonScopeClientController.currentMagnification());
-        com.yourname.radaraddon.crew.client.CrewM1Hud.sight(g, tis, tis && CannonScopeClientController.currentMagnification() < 5.0, fov);
+        g.drawManaged(() -> com.yourname.radaraddon.crew.client.CrewM1Hud.sight(g, tis, tis && CannonScopeClientController.currentMagnification() < 5.0, fov));   // review 8.8 M1
         long now = mc.level == null ? 0 : mc.level.getGameTime();
         long age = now - CannonScopeClientController.modernLaseAt();
         boolean miss = !CannonScopeClientController.modernLaseHit() && age <= 40;
         int value = miss ? 0 : CannonScopeClientController.modernLastGood();
         boolean show = !miss || (now / 5) % 2 == 0;
-        com.yourname.radaraddon.crew.client.CrewM1Hud.digits(g, mc, value, show, CannonScopeClientController.modernReady(), false, miss, null);
+        g.drawManaged(() -> com.yourname.radaraddon.crew.client.CrewM1Hud.digits(g, mc, value, show, CannonScopeClientController.modernReady(), false, miss, null));
         String line = "[左键开火 · 滚轮变焦 · E 测距 · T 热像 · Ctrl+T 黑/白热 · 右键退出]";
         g.drawString(mc.font, line, 8, mc.getWindow().getGuiScaledHeight() - 14, 0xFFB0B0B0, true);
     }
