@@ -1,0 +1,525 @@
+package com.yourname.radaraddon.turret;
+
+import com.simibubi.create.content.contraptions.Contraption;
+import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import com.yourname.radaraddon.crane.rig.CranePartEntity;
+import com.yourname.radaraddon.crane.rig.CranePartOwner;
+import com.yourname.radaraddon.crane.rig.CraneRigFollow;
+import com.yourname.radaraddon.crane.rig.CraneRigLayout;
+import com.yourname.radaraddon.crane.rig.CraneRigMath;
+import com.yourname.radaraddon.crane.rig.CraneRigServo;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+
+/**
+ * PL-023 P1 turret ring: the only tick source of its turret (TK-005 / TK-013). Active, the glued structure on top of it is
+ * one {@link CranePartEntity} this block entity poses every tick on both sides, after the entities ticked: anchor = the
+ * pivot cell (the block on the ring), rotation = the yaw servo's value about the vertical axis. The server's servo is the
+ * authority; the client follows the server's progress ({@link CraneRigFollow}, RIG-S2 - it never runs at 20 Hz on its
+ * own). Everything goes over this block entity's own update packet (no channel, no new packet): on a command, every
+ * {@link #SYNC_TICKS} while turning, once when it stops.
+ * <p>
+ * Yaw is in degrees, Minecraft's convention, relative to the turret as built (0 = as built; positive turns south toward
+ * west, i.e. clockwise seen from above). Stowing turns the turret back to 0 first and only then puts the blocks back.
+ * <p>
+ * Saved here (new keys only, nothing keyed by a ship id): {@code TurretActive}, {@code TurretPart}, {@code TurretYaw},
+ * {@code TurretGlue}, {@code TurretStow}, {@code TurretLost}, {@code TurretDmg}. Top-level class.
+ */
+public class TurretRingBlockEntity extends SmartBlockEntity implements CranePartOwner {
+	private static final Logger LOG = com.mojang.logging.LogUtils.getLogger();
+	static final String NBT_ACTIVE = "TurretActive", NBT_PART = "TurretPart", NBT_YAW = "TurretYaw", NBT_GLUE = "TurretGlue",
+			NBT_STOW = "TurretStow", NBT_LOST = "TurretLost", NBT_DMG = "TurretDmg", NBT_TIME = "TurretTime";
+	/** Default traverse (deg/s) and the fastest a command may ask for. */
+	public static final double SLEW_DEFAULT = 24.0, SLEW_MAX = 90.0;
+	static final int SYNC_TICKS = 10, REBIND_TICKS = 10;
+	static final double REBIND_REACH = 2.0;
+	static final int PARTIAL_HEAL_TICKS = 20, PARTIAL_HEAL = 3;
+
+	private boolean active;
+	@Nullable
+	private UUID partId;
+	@Nullable
+	private CraneRigServo servo;
+	@Nullable
+	private CraneRigFollow follow;
+	private WeakReference<CranePartEntity> bound = new WeakReference<>(null);
+	private List<AABB> glue = List.of();
+	private boolean toggleNextTick;
+	@Nullable
+	private UUID toggleBy;
+	/** Server: turning back to 0 to be put back as blocks. */
+	private boolean stowing;
+	/** Blocks shot off the turret since it was activated. */
+	private int lost;
+	/** Server: accumulated autocannon damage per local cell (CBC's partial damage, kept here for turret blocks). */
+	private final Map<Long, Integer> partial = new HashMap<>();
+	private final TurretLease lease = new TurretLease();
+	private int syncAge;
+	private boolean wasMoving;
+
+	public TurretRingBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+		super(type, pos, state);
+	}
+
+	@Override
+	public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
+	}
+
+	// ---- state ----------------------------------------------------------------------------------------------------------
+
+	public boolean active() {
+		return active;
+	}
+
+	public boolean stowing() {
+		return stowing;
+	}
+
+	public int lostBlocks() {
+		return lost;
+	}
+
+	public TurretLease lease() {
+		return lease;
+	}
+
+	/** Current yaw (deg, see the class comment); 0 when not active. */
+	public double yaw() {
+		CraneRigServo s = servo;
+		return s == null ? 0.0 : s.value(0);
+	}
+
+	public double yawTarget() {
+		CraneRigServo s = servo;
+		return s == null ? 0.0 : CraneRigMath.wrap(s.target(0));
+	}
+
+	public boolean turning() {
+		CraneRigServo s = servo;
+		return s != null && s.moving();
+	}
+
+	/** The turret's part entity (bound from its tick; the server also finds it by id); null when not active or not loaded. */
+	@Nullable
+	public CranePartEntity part() {
+		CranePartEntity e = bound.get();
+		if (e != null && e.isAlive()) {
+			return e;
+		}
+		if (active && partId != null && level instanceof ServerLevel sl && sl.getEntity(partId) instanceof CranePartEntity p && p.isAlive()) {
+			bound = new WeakReference<>(p);
+			return p;
+		}
+		return null;
+	}
+
+	/** Local → world (shipyard) rotation of the turret at {@code yawDeg}: about +Y by −yaw (Minecraft's yaw turns the other way). */
+	public static double[] rotation(double yawDeg) {
+		return CraneRigMath.axisAngle(0.0, 1.0, 0.0, -yawDeg);
+	}
+
+	static CraneRigServo freshServo() {
+		CraneRigServo s = new CraneRigServo(new int[] {CraneRigLayout.ROOT}, new int[0]);
+		s.setSpeed(0, SLEW_DEFAULT);
+		return s;
+	}
+
+	// ---- commands (server) ----------------------------------------------------------------------------------------------
+
+	/**
+	 * Lay the turret to {@code yawDeg} at {@code slewDps} (NaN: keep the speed) for writer {@code who}
+	 * ({@link TurretLease}). False: not active, stowing, not finite, or a higher writer holds the turret. The turret takes
+	 * the shorter way round.
+	 */
+	public boolean command(int who, double yawDeg, double slewDps) {
+		CraneRigServo s = servo;
+		if (!active || stowing || s == null || level == null || level.isClientSide() || !Double.isFinite(yawDeg)) {
+			return false;
+		}
+		if (!lease.claim(who, level.getGameTime())) {
+			return false;
+		}
+		double before = s.target(0), speedBefore = s.speed(0);
+		if (Double.isFinite(slewDps)) {
+			s.setSpeed(0, Math.max(0.5, Math.min(SLEW_MAX, slewDps)));
+		}
+		s.setTarget(0, s.value(0) + CraneRigMath.wrap(yawDeg - s.value(0)));
+		if (Math.abs(s.target(0) - before) > 1.0e-6 || Math.abs(s.speed(0) - speedBefore) > 1.0e-6) {
+			commanded();
+		}
+		return true;
+	}
+
+	/** Stop where it is (the explicit stop a writer owes on letting go, TK-018 #7) and release {@code who}'s lease. */
+	public void halt(int who) {
+		CraneRigServo s = servo;
+		if (active && !stowing && s != null && level != null && !level.isClientSide() && lease.holder(level.getGameTime()) <= who) {
+			if (s.moving()) {
+				s.setTarget(0, s.value(0));
+				commanded();
+			}
+		}
+		lease.release(who);
+	}
+
+	private void commanded() {
+		syncAge = 0;
+		setChanged();
+		sendData();
+	}
+
+	/** A player's click: activated / stowed from this block entity's next tick (as Create's bearing). */
+	public void requestToggle(@Nullable ServerPlayer player) {
+		toggleNextTick = true;
+		toggleBy = player == null ? null : player.getUUID();
+	}
+
+	private void toggle(@Nullable ServerPlayer player) {
+		if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			return;
+		}
+		if (active) {
+			// turned back as built first; the blocks go back when it gets there (tick)
+			CraneRigServo s = servo;
+			if (s != null && !stowing) {
+				stowing = true;
+				s.setSpeed(0, Math.max(s.speed(0), 45.0));
+				s.setTarget(0, s.value(0) + CraneRigMath.wrap(0.0 - s.value(0)));
+				if (player != null) {
+					player.displayClientMessage(TurretAssembler.msg("stowing"), true);
+				}
+				commanded();
+			}
+			return;
+		}
+		TurretAssembly o;
+		try {
+			o = TurretAssembler.assemble(sl, worldPosition);
+		} catch (RuntimeException e) {
+			// a throw here must not take the server down with the click; logged in full
+			LOG.error("[turret] activating at {} failed", worldPosition.toShortString(), e);
+			o = TurretAssembly.failed(TurretAssembler.msg("internal_error"));
+		}
+		if (o.ok()) {
+			active = true;
+			partId = o.part();
+			glue = o.glue();
+			servo = freshServo();
+			follow = null;
+			bound = new WeakReference<>(null);
+			stowing = false;
+			lost = 0;
+			partial.clear();
+		}
+		if (player != null) {
+			player.displayClientMessage(o.message(), true);
+		}
+		commanded();
+	}
+
+	private void putBack(ServerLevel sl, boolean force, @Nullable ServerPlayer player) {
+		TurretAssembly o;
+		try {
+			o = TurretAssembler.disassemble(sl, worldPosition, part(), glue, force);
+		} catch (RuntimeException e) {
+			LOG.error("[turret] stowing at {} failed", worldPosition.toShortString(), e);
+			o = TurretAssembly.failed(TurretAssembler.msg("internal_error"));
+		}
+		if (o.ok()) {
+			clearTable();
+		} else {
+			stowing = false;
+		}
+		if (player != null) {
+			player.displayClientMessage(o.message(), true);
+		}
+		commanded();
+	}
+
+	private void clearTable() {
+		active = false;
+		partId = null;
+		servo = null;
+		follow = null;
+		bound = new WeakReference<>(null);
+		glue = List.of();
+		stowing = false;
+		partial.clear();
+		TurretHits.forget(this);
+	}
+
+	/** Broken (Create calls this only when not unloading the chunk): the turret goes back into the world as built. */
+	@Override
+	public void remove() {
+		super.remove();
+		if (level instanceof ServerLevel sl && active && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			try {
+				TurretAssembler.disassemble(sl, worldPosition, part(), glue, true);
+			} catch (RuntimeException e) {
+				LOG.error("[turret] putting back (ring broken) at {} failed", worldPosition.toShortString(), e);
+			}
+			clearTable();
+		}
+	}
+
+	// ---- hits (server) --------------------------------------------------------------------------------------------------
+
+	/**
+	 * A block of the active turret is destroyed (local cell of the part): it becomes air in the part, on every client
+	 * through Create's own block-change packet; the part's collision is rebuilt. False when there was nothing there.
+	 */
+	public boolean breakBlock(BlockPos local) {
+		CranePartEntity p = part();
+		if (p == null || level == null || level.isClientSide()) {
+			return false;
+		}
+		Contraption c = p.getContraption();
+		StructureBlockInfo info = c == null ? null : c.getBlocks().get(local);
+		if (info == null || info.state().isAir()) {
+			return false;
+		}
+		p.setBlock(local.immutable(), new StructureBlockInfo(info.pos(), Blocks.AIR.defaultBlockState(), null));
+		c.invalidateColliders();
+		partial.remove(local.asLong());
+		lost++;
+		setChanged();
+		return true;
+	}
+
+	/** Adds autocannon damage to a turret block; the new total. */
+	public int addPartial(BlockPos local, int damage) {
+		int total = partial.merge(local.asLong(), Math.max(0, damage), Integer::sum);
+		setChanged();
+		return total;
+	}
+
+	/**
+	 * CBC's partial damage wears off: every {@link #PARTIAL_HEAL_TICKS} game ticks each damaged block loses
+	 * {@link #PARTIAL_HEAL} (CBC 5.8.2 PartialBlockDamageManager.tick: 3 every 20 ticks) - the same here, or a turret block
+	 * would fall to fewer autocannon rounds than the same block on the hull.
+	 */
+	private void healPartial(long gameTime) {
+		if (partial.isEmpty() || gameTime % PARTIAL_HEAL_TICKS != 0L) {
+			return;
+		}
+		partial.replaceAll((cell, damage) -> damage - PARTIAL_HEAL);
+		partial.values().removeIf(damage -> damage <= 0);
+		setChanged();
+	}
+
+	// ---- parts ----------------------------------------------------------------------------------------------------------
+
+	@Override
+	public boolean bindPart(CranePartEntity part) {
+		if (!active || partId == null || !partId.equals(part.getUUID())) {
+			return false;
+		}
+		bound = new WeakReference<>(part);
+		return true;
+	}
+
+	/** RIG-S1 (as the crane / limb base): a part in a chunk this side has not loaded does not tick, so it never claims us. */
+	private void rebind() {
+		if (level == null || partId == null || level.getGameTime() % REBIND_TICKS != 0L) {
+			return;
+		}
+		CranePartEntity have = bound.get();
+		if (have != null && have.isAlive()) {
+			return;
+		}
+		if (level instanceof ServerLevel sl) {
+			if (sl.getEntity(partId) instanceof CranePartEntity e && e.isAlive()) {
+				bound = new WeakReference<>(e);
+			}
+			return;
+		}
+		BlockPos pivot = TurretAssembler.pivot(worldPosition);
+		UUID id = partId;
+		for (CranePartEntity e : level.getEntitiesOfClass(CranePartEntity.class, new AABB(pivot).inflate(REBIND_REACH), c -> c.isAlive() && id.equals(c.getUUID()))) {
+			bound = new WeakReference<>(e);
+			break;
+		}
+	}
+
+	// ---- tick -----------------------------------------------------------------------------------------------------------
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			return;
+		}
+		if (toggleNextTick && level instanceof ServerLevel sl) {
+			toggleNextTick = false;
+			toggle(toggleBy == null ? null : sl.getServer().getPlayerList().getPlayer(toggleBy));
+			toggleBy = null;
+		}
+		CraneRigServo s = servo;
+		if (!active || s == null) {
+			return;
+		}
+		boolean client = level.isClientSide();
+		CraneRigFollow f = follow;
+		if (client && f != null) {
+			f.tick(s);
+		} else {
+			s.step();
+		}
+		rebind();
+		CranePartEntity e = bound.get();
+		if (e != null && e.isAlive()) {
+			e.beforePose();
+			e.setPose(Vec3.atLowerCornerOf(TurretAssembler.pivot(worldPosition)), rotation(s.value(0)));
+		}
+		if (client) {
+			return;
+		}
+		ServerLevel sl = (ServerLevel) level;
+		TurretHits.track(this);
+		healPartial(sl.getGameTime());
+		boolean moving = s.moving();
+		if (stowing && !moving && Math.abs(CraneRigMath.wrap(s.value(0))) < 1.0e-6) {
+			putBack(sl, false, null);
+			return;
+		}
+		if (moving && ++syncAge >= SYNC_TICKS || !moving && wasMoving) {
+			// turning: the client's follower is told at least every SYNC_TICKS; stopped: saved where it stopped, told once
+			syncAge = 0;
+			setChanged();
+			sendData();
+		}
+		wasMoving = moving;
+	}
+
+	// ---- save / sync ----------------------------------------------------------------------------------------------------
+
+	@Override
+	protected void write(CompoundTag compound, boolean clientPacket) {
+		super.write(compound, clientPacket);
+		if (clientPacket && level != null) {
+			compound.putLong(NBT_TIME, level.getGameTime());
+		}
+		compound.putBoolean(NBT_ACTIVE, active);
+		if (!active) {
+			return;
+		}
+		if (partId != null) {
+			compound.putUUID(NBT_PART, partId);
+		}
+		CraneRigServo s = servo;
+		if (s != null) {
+			CompoundTag t = new CompoundTag();
+			t.putDouble("V", s.value(0));
+			t.putDouble("T", s.target(0));
+			t.putDouble("S", s.speed(0));
+			compound.put(NBT_YAW, t);
+		}
+		compound.putBoolean(NBT_STOW, stowing);
+		compound.putInt(NBT_LOST, lost);
+		if (clientPacket) {
+			return;
+		}
+		ListTag g = new ListTag();
+		for (AABB b : glue) {
+			CompoundTag t = new CompoundTag();
+			t.putDouble("x0", b.minX);
+			t.putDouble("y0", b.minY);
+			t.putDouble("z0", b.minZ);
+			t.putDouble("x1", b.maxX);
+			t.putDouble("y1", b.maxY);
+			t.putDouble("z1", b.maxZ);
+			g.add(t);
+		}
+		compound.put(NBT_GLUE, g);
+		if (!partial.isEmpty()) {
+			ListTag d = new ListTag();
+			for (Map.Entry<Long, Integer> en : partial.entrySet()) {
+				CompoundTag t = new CompoundTag();
+				t.putLong("P", en.getKey());
+				t.putInt("D", en.getValue());
+				d.add(t);
+			}
+			compound.put(NBT_DMG, d);
+		}
+	}
+
+	@Override
+	protected void read(CompoundTag compound, boolean clientPacket) {
+		super.read(compound, clientPacket);
+		UUID before = partId;
+		partId = compound.hasUUID(NBT_PART) ? compound.getUUID(NBT_PART) : null;
+		active = compound.getBoolean(NBT_ACTIVE) && partId != null;
+		stowing = active && compound.getBoolean(NBT_STOW);
+		lost = active ? compound.getInt(NBT_LOST) : 0;
+		if (!clientPacket) {
+			List<AABB> boxes = new ArrayList<>();
+			ListTag g = compound.contains(NBT_GLUE, Tag.TAG_LIST) ? compound.getList(NBT_GLUE, Tag.TAG_COMPOUND) : new ListTag();
+			for (int i = 0; i < g.size(); i++) {
+				CompoundTag t = g.getCompound(i);
+				AABB b = new AABB(t.getDouble("x0"), t.getDouble("y0"), t.getDouble("z0"), t.getDouble("x1"), t.getDouble("y1"), t.getDouble("z1"));
+				if (Double.isFinite(b.minX + b.minY + b.minZ + b.maxX + b.maxY + b.maxZ)) {
+					boxes.add(b);
+				}
+			}
+			glue = active ? List.copyOf(boxes) : List.of();
+			partial.clear();
+			ListTag d = compound.contains(NBT_DMG, Tag.TAG_LIST) ? compound.getList(NBT_DMG, Tag.TAG_COMPOUND) : new ListTag();
+			for (int i = 0; active && i < d.size(); i++) {
+				partial.put(d.getCompound(i).getLong("P"), d.getCompound(i).getInt("D"));
+			}
+		}
+		if (before == null || !before.equals(partId)) {
+			bound = new WeakReference<>(null);
+		}
+		if (!active) {
+			servo = null;
+			follow = null;
+			return;
+		}
+		CraneRigServo got = freshServo();
+		CompoundTag y = compound.contains(NBT_YAW, Tag.TAG_COMPOUND) ? compound.getCompound(NBT_YAW) : new CompoundTag();
+		got.load(0, num(y, "V"), num(y, "T"), num(y, "S"), Double.NaN, Double.NaN);
+		long serverTime = compound.contains(NBT_TIME, Tag.TAG_LONG) ? compound.getLong(NBT_TIME) : CraneRigFollow.NO_TIME;
+		CraneRigServo mine = servo;
+		boolean first = mine == null || before == null || !before.equals(partId);
+		if (clientPacket && !first) {
+			// client (RIG-S2): target / speed from the server, the value only past the threshold; the packet as sent
+			// becomes the prediction the shown yaw follows
+			mine.resync(got, false);
+			if (follow == null) {
+				follow = new CraneRigFollow();
+			}
+			follow.onPacket(got, serverTime, System.nanoTime());
+		} else {
+			servo = got;
+			if (clientPacket) {
+				follow = new CraneRigFollow();
+				follow.onPacket(got.copy(), serverTime, System.nanoTime());
+			}
+		}
+	}
+
+	private static double num(CompoundTag t, String key) {
+		return t.contains(key, Tag.TAG_DOUBLE) ? t.getDouble(key) : Double.NaN;
+	}
+}

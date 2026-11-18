@@ -2377,6 +2377,7 @@ public class RadarAddonMod {
       com.yourname.radaraddon.beampd.BeamPdRegistry.register(bus);
       com.yourname.radaraddon.bombsight.NordenSightRegistry.register(bus); // NB-1 Norden bombsight
       com.yourname.radaraddon.limb.LimbRegistry.register(bus); // LIMB-1 mechanical limb (new ids: limb_base, limb_joint)
+      com.yourname.radaraddon.turret.TurretRegistry.register(bus); // PL-023 turret loader (new id: turret_ring)
       ModParticles.PARTICLE_TYPES.register(bus);
       ModSounds.SOUND_EVENTS.register(bus);
       com.yourname.radaraddon.sfx.hit.HitSfxSounds.SOUND_EVENTS.register(bus); // SFX-HIT-1: 81 new hit / flyby sound ids

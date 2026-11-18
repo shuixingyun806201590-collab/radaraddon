@@ -2906,5 +2906,16 @@
   "message.radaraddon.grapple.hook_only": "钩锁炮只能装钩弹",
   "message.radaraddon.grapple.not_grapple": "只有钩锁炮能打钩弹，钩头丢失",
   "message.radaraddon.grapple.limit": "全服钩锁绳已达上限（64 根），钩头丢失",
-  "message.radaraddon.grapple.refused": "绳没挂上：%s"
+  "message.radaraddon.grapple.refused": "绳没挂上：%s",
+  "block.radaraddon.turret_ring": "炮塔座圈",
+  "message.radaraddon.turret_ring.how": "用扳手或空手右键座圈：激活 / 收起它上面用强力胶粘住的炮塔",
+  "message.radaraddon.turret_ring.activated": "炮塔已激活：%s 个方块。再右键一次，炮塔回正后落回成方块",
+  "message.radaraddon.turret_ring.stowing": "炮塔正在回正，到位后落回成方块",
+  "message.radaraddon.turret_ring.stowed": "炮塔已收起：放回 %s 个方块",
+  "message.radaraddon.turret_ring.no_structure": "座圈上面没有方块：把炮塔搭在座圈正上方，并用强力胶粘成一体",
+  "message.radaraddon.turret_ring.nested": "炮塔里还有一个座圈（%s）：这一版不支持炮塔上再装炮塔",
+  "message.radaraddon.turret_ring.part_missing": "炮塔所在区块没有加载，暂时不能收起",
+  "message.radaraddon.turret_ring.internal_error": "炮塔操作出错，详情见服务端日志",
+  "message.radaraddon.turret_ring.look": "请看着一个炮塔座圈（8 格内）",
+  "message.radaraddon.turret_ring.not_active": "炮塔没有激活、正在收起，或正被别的操作者占用"
 }

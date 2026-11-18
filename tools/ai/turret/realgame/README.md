@@ -1,0 +1,46 @@
+# PL-023 炮塔座圈：在真 Forge + Create + CBC + VS 客户端里跑（容器内回归）
+
+方法见 [TK-017](../../../../工作经验/tech/TK-017-real-game-test-in-container.md)，壳子照 [LIMB](../../limb/realgame/README.md)。这里把**座圈真源码**（`turret/*`、`mixin/cbc/MixinAbstractCannonProjectileTurretBlocks`）和它复用的吊机部件真源码（`CranePartEntity`、`CranePartContraption`、`CraneSearchContraption`、伺服 / 跟随 / 数学、`CranePartRenderer`）加几个替身编成测试模组，装进真 Forge 1.20.1-47.2.0 + Create 0.5.1.j + Create Big Cannons 5.8.2 + Valkyrien Skies 2.3.0-beta.10 的客户端里跑。容器里没有 TAOV，也不是用户包里的 CBC 5.8.3edited。
+
+## 文件（带 `.txt` 后缀，`build.sh.txt` 自己放进包目录）
+
+| 文件 | 作用 |
+|---|---|
+| `RadarAddonMod.java.txt` | 主类替身：注册 `crane_part` 实体（照真主类）和 `TurretRegistry` |
+| `VsPhysics.java.txt` | 座圈用到的 4 个方法（`shipAt`、`pointToLocal`、`pointToWorld`、`directionToWorld`），直接调 VS API |
+| `TurretClientSetup.java.txt` | 给 `crane_part` 注册 `CranePartRenderer` |
+| `mixins.turrettest.json.txt` | 只含本卡的 CBC 混入 |
+| `TurretGameTest.java.txt` | 驱动（`-Dturret.test=true`），见下 |
+| LIMB 目录的替身 | `RadarAddonContraptionTypes`、`CraneBaseBlockEntity`、`CraneRigProbeLog`、`VS2ReflectionHelper`、`CraneRigRenderer` 原样复用 |
+
+## 一次性准备（工作目录 `$RG`；本会话从空容器搭起，约 15 分钟）
+
+1. Forge 安装器装 `$RG/client`、`$RG/server`；piston-meta 取 `1.20.1.json` 放 `client/versions/1.20.1/`；`fetch.py`、`launch.py`（AIRC 目录）拷进 `client/` 跑。`launch.py` 的输出改三处存成 `$RG/launch.sh`：`-Dairc.client=1` → `-Dturret.test=true`、`--gameDir $RG/game`、`--quickPlaySingleplayer turret`。
+2. 编译用 jar：PC-7 目录的 `mkjar.sh`（合并 srg 客户端 → `mkmap.py` → `ForgeAutoRenamingTool --reverse` 得 `mc-forge-official.jar`、`libs.txt`、`official2srg.tsrg`），再用 `ApplyAt.java` 套 Forge 的 AT 得 `mc-forge-official-at.jar`。
+3. 模组：Modrinth 下 Create 0.5.1.j、CBC 5.8.2、VS 2.3.0-beta.10、Kotlin for Forge 4.11.0 放 `$RG/game/mods/`。**编译用的模组 jar 也要换回官方名**（否则继承来的 MC 成员对不上）：对 Create、它 `META-INF/jarjar` 里的 Flywheel / Registrate、CBC、它 `META-INF/jars` 里的 RPL、VS 各跑一次 `ForgeAutoRenamingTool --input x.jar --output $RG/off/<名>.jar --names official2srg.tsrg --reverse --lib joined-srg.jar`；VS 的 `META-INF/jars/*.jar` 解到 `$RG/modsrc/vs/`，KFF 的 `META-INF/jarjar/*.jar` 解到 `$RG/modsrc/kffx/`。
+4. 世界：服务端 `level-type=minecraft\:flat` 跑一次后 `stop`，得 `$RG/server/world`。
+5. Java 21 可用（Forge 47.2.0 服务端、客户端都起得来）。Maven Central 上 `org.jetbrains:annotations` 本环境取不到（404），`build.sh` 自己编一个 `@Nullable` 只进编译类路径。
+
+## 跑
+
+```
+RG=... bash tools/ai/turret/realgame/build.sh.txt
+RG=... bash tools/ai/turret/realgame/run.sh.txt        # 约 4–5 分钟；工具超时给 ≥ 10 分钟
+```
+
+结果：`$RG/game/turret-test.log`（`PASS / FAIL` 逐条，末行 `TURRET_TEST done: N pass, 0 fail`）、`$RG/game/screenshots/turret-*.png`。
+
+## 场景与判据（判据先于运行写在 [PL-023](../../../../docs/ai/plans/PL-023-turret-loader-20261118.md) §6）
+
+- **S 船上**：11×11 铁甲板 + 座圈 + 胶粘 5×3×5 木板炮塔（一块铁、两个对穿的孔、顶上一根拉杆、一扇木活板门）+ 甲板上 4 块对照方块，做成 VS 船，抬高 6 格、偏航 30°、俯仰 8°、设静止。
+  - 激活：部件方块数 = 搭建数；船坞里炮塔格全空；座圈、甲板、对照块不动；胶实体离开世界。
+  - 转到 37°：服务端到位；Create 自己的变换把"枢轴南 2 格"的点放到 (−sin37·2, 0, cos37·2)；客户端部件姿态 = 服务端；AI 写者在手动占用时被拒。
+  - 交互：镜头摆到拉杆 / 活板门上方，按**真使用键**（`KeyMapping.click`，走 Create 自己的构件交互与数据包）；服务端与客户端的构件里那格状态都翻转。
+  - 受击：先打甲板上的对照块（CBC 原生链路），再用同一种弹、同速、正对外表面打炮塔上同材质的块——木板快弹、铁块快弹、木板慢弹三组，"没了 / 还在"必须一致；目标相邻块都在；被挡下的弹被移除；客户端一致。弹是 CBC 自己类型的炮弹实体，在飞行中生成（不经炮管）。
+  - 穿孔：沿两孔连线打一发，炮塔不掉块，孔外 6 格处临时放的世界方块被打掉。
+  - 机炮：穿甲机炮弹每 5 刻一发各打一块木板直到打掉，炮塔与甲板所需发数相同（CBC 的累积伤害每 20 刻回落 3，座圈照做）。
+  - 收起：回正后落回；每格 = 搭建时状态，被打掉的为空，拉杆 / 活板门保持被点后的状态；胶回来 1 个；没有残留部件实体。再激活、转到 −90°、再收起，仍一致。
+- **G 地面**：地上座圈 + 胶粘 3 格木柱：激活、转 45°、打顶上一块、收起。
+- **X 拒绝**：座圈上没有方块；炮塔里又有一个座圈——都不激活，世界不变。
+
+没覆盖（仍是运行待验）：区块未加载 / 超 Create 上限的拒绝、存档重进、多人、船在运动中、TAOV、用户包的 CBC 5.8.3edited、光影。

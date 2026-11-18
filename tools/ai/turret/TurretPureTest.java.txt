@@ -1,0 +1,95 @@
+import com.yourname.radaraddon.turret.TurretLease;
+import com.yourname.radaraddon.turret.TurretPen;
+import com.yourname.radaraddon.turret.TurretRay;
+import java.util.List;
+
+/** PL-023 P1: offline checks of the turret's pure classes (run by test_turret_pure.sh; no Minecraft needed). */
+public final class TurretPureTest {
+	static int pass, fail;
+
+	static void check(boolean ok, String what) {
+		if (ok) pass++; else { fail++; System.out.println("FAIL " + what); }
+	}
+
+	public static void main(String[] a) {
+		// ---- ray: cells in order, start and end included, entry parameters rising
+		List<double[]> c = TurretRay.cells(0.5, 0.5, 0.5, 3.5, 0.5, 0.5, 64);
+		check(c.size() == 4 && c.get(0)[0] == 0 && c.get(3)[0] == 3, "ray: straight along +x visits 4 cells");
+		check(Math.abs(c.get(1)[3] - 1.0 / 6.0) < 1e-9 && Math.abs(c.get(3)[3] - 5.0 / 6.0) < 1e-9, "ray: entry parameters along +x");
+		c = TurretRay.cells(3.5, 0.5, 0.5, 0.5, 0.5, 0.5, 64);
+		check(c.size() == 4 && c.get(0)[0] == 3 && c.get(3)[0] == 0, "ray: straight along -x");
+		c = TurretRay.cells(-0.5, -0.5, -0.5, -2.5, -0.5, -0.5, 64);
+		check(c.size() == 3 && c.get(0)[0] == -1 && c.get(2)[0] == -3, "ray: negative cells floor, not truncate");
+		c = TurretRay.cells(0.2, 0.2, 0.2, 0.8, 0.8, 0.8, 64);
+		check(c.size() == 1, "ray: a segment inside one cell is that cell");
+		c = TurretRay.cells(0.5, 0.1, 0.5, 2.5, 1.9, 0.5, 64);
+		boolean mono = true, adjacent = true;
+		for (int i = 1; i < c.size(); i++) {
+			mono &= c.get(i)[3] >= c.get(i - 1)[3];
+			adjacent &= Math.abs(c.get(i)[0] - c.get(i - 1)[0]) + Math.abs(c.get(i)[1] - c.get(i - 1)[1]) + Math.abs(c.get(i)[2] - c.get(i - 1)[2]) == 1;
+		}
+		check(mono && adjacent && c.get(0)[0] == 0 && c.get(0)[1] == 0 && c.get(c.size() - 1)[0] == 2 && c.get(c.size() - 1)[1] == 1,
+				"ray: a slanted segment steps one face at a time from the start cell to the end cell");
+		// every cell reported really is crossed, and none crossed is skipped (sampled)
+		java.util.Random rnd = new java.util.Random(7);
+		boolean sampled = true;
+		for (int k = 0; k < 300 && sampled; k++) {
+			double[] p = new double[6];
+			for (int i = 0; i < 6; i++) p[i] = rnd.nextDouble() * 12 - 6;
+			List<double[]> cells = TurretRay.cells(p[0], p[1], p[2], p[3], p[4], p[5], 256);
+			java.util.Set<String> got = new java.util.HashSet<>();
+			for (double[] r : cells) got.add((int) r[0] + "," + (int) r[1] + "," + (int) r[2]);
+			for (int i = 0; i <= 2000; i++) {
+				double t = i / 2000.0;
+				String s = (int) Math.floor(p[0] + (p[3] - p[0]) * t) + "," + (int) Math.floor(p[1] + (p[4] - p[1]) * t) + "," + (int) Math.floor(p[2] + (p[5] - p[2]) * t);
+				if (!got.contains(s)) { sampled = false; break; }
+			}
+		}
+		check(sampled, "ray: 300 random segments - every cell a fine sampling finds is in the walk");
+		check(TurretRay.cells(Double.NaN, 0, 0, 1, 1, 1, 64).isEmpty() && TurretRay.cells(0, 0, 0, 100, 0, 0, 5).size() == 5, "ray: not finite gives nothing; the cap holds");
+
+		// ---- big cannon rounds (numbers by hand from CBC's formula)
+		com.yourname.radaraddon.turret.TurretPenResult r = TurretPen.big(10, 4, 1, 100, 0.1, 5, 1, 1, 1, 0.5, 0.05, true, true, false, 0.5);
+		check(r.outcome == TurretPen.PENETRATE && r.blockBroken && Math.abs(r.mass - (10 - 1 * 5 / 4.0)) < 1e-5 && !r.shatter, "big: momentum 40 over toughness 5 pierces, mass 10 - 5/4");
+		r = TurretPen.big(10, 4, 1, 100, 0.1, 41, 1, 1, 1, 0.5, 0.05, true, true, false, 0.5);
+		check(r.outcome == TurretPen.STOP && !r.blockBroken && r.mass == 0, "big: momentum 40 under toughness 41 stops, mass 0");
+		r = TurretPen.big(10, 4, 1, 100, 0.1, 40.005, 1, 1, 1, 0.5, 0.05, true, true, false, 0.5);
+		check(r.outcome == TurretPen.PENETRATE, "big: CBC's 0.01 margin (toughness - momentum < 0.01 breaks)");
+		r = TurretPen.big(10, 4, 1, 100, 0.1, 5, 1, 1, 1, 0.5, 0.05, true, true, true, 0.5);
+		check(r.outcome == TurretPen.STOP && !r.blockBroken, "big: an unbreakable block stops the round");
+		r = TurretPen.big(10, 4, 1, 2, 0.5, 79, 1, 1, 1, 0.5, 0.05, true, true, false, 0.5);
+		check(r.outcome == TurretPen.PENETRATE, "big: the velocity bonus (1 + (4-2)*0.5 = 2) doubles the momentum");
+		r = TurretPen.big(10, 4, 0.3, 100, 0.1, 500, 1, 1, 1, 0.5, 0.05, true, true, false, 0.39);
+		check(r.outcome == TurretPen.BOUNCE, "big: a glancing hit (incidence 0.3 under deflection 0.5) bounces on a roll under 0.4");
+		r = TurretPen.big(10, 4, 0.3, 100, 0.1, 500, 1, 1, 1, 0.5, 0.05, true, true, false, 0.41);
+		check(r.outcome == TurretPen.STOP, "big: the same hit on a roll over 0.4 does not bounce");
+		r = TurretPen.big(10, 4, 0.3, 100, 0.1, 500, 1, 1, 1, 0.5, 0.05, false, true, false, 0.0);
+		check(r.outcome == TurretPen.STOP, "big: no bounce inside armour (not a surface impact)");
+		r = TurretPen.big(10, 4, 0.3, 100, 0.1, 500, 1, 1, 1, 0.5, 0.05, true, false, false, 0.0);
+		check(r.outcome == TurretPen.STOP, "big: no bounce when CBC's config forbids it");
+		r = TurretPen.big(10, 4, 1, 100, 0.1, 5, 6, 1, 2, 0.5, 0.05, true, true, false, 0.5);
+		check(r.shatter && Math.abs(r.mass - (10 - 6 * 5 / 4.0)) < 1e-5, "big: hardness 6 against penetration 1, round toughness 2: shatters, mass 10 - 6*5/4");
+
+		// ---- autocannon rounds
+		r = TurretPen.auto(2, 3, 1, 100, 0.1, 1, 1, 1, 0.5, 0.05, true, true, false, 0.5);
+		check(r.outcome == TurretPen.STOP && r.partialDamage == 6 && !r.blockBroken, "auto: stops, damage ceil(2*3) = 6");
+		r = TurretPen.auto(2, 3, 1, 100, 0.1, 3, 1, 4, 0.5, 0.05, true, true, false, 0.5);
+		check(r.partialDamage == 3, "auto: hardness 3 over penetration 1 with round toughness 4 halves the damage");
+		r = TurretPen.auto(2, 3, 1, 100, 0.1, 1, 1, 1, 0.5, 0.05, true, true, true, 0.5);
+		check(r.partialDamage == 0, "auto: no damage to an unbreakable block");
+		check(!TurretPen.partialDestroys(29, 3) && TurretPen.partialDestroys(30, 3) && !TurretPen.partialDestroys(100, 0), "partial: destroyed at 10 toughnesses");
+
+		// ---- lease
+		TurretLease l = new TurretLease();
+		check(l.claim(TurretLease.AI, 0) && l.holder(1) == TurretLease.AI, "lease: free → AI");
+		check(l.claim(TurretLease.CREW, 2) && !l.claim(TurretLease.AI, 3), "lease: the crew gunner takes it from the AI and keeps it");
+		check(l.claim(TurretLease.HAND, 4) && !l.claim(TurretLease.CREW, 5), "lease: a hand takes it from the crew gunner");
+		check(l.holder(44) == TurretLease.HAND && l.holder(45) == TurretLease.FREE && l.claim(TurretLease.AI, 46), "lease: quiet for more than 40 ticks frees it");
+		l.release(TurretLease.CREW);
+		check(l.holder(47) == TurretLease.AI, "lease: only the holder can release");
+		l.release(TurretLease.AI);
+		check(l.holder(47) == TurretLease.FREE && !l.claim(0, 48) && !l.claim(9, 48), "lease: released; nonsense writers refused");
+		System.out.println("turret pure: " + pass + " pass, " + fail + " fail");
+		System.exit(fail == 0 ? 0 : 1);
+	}
+}

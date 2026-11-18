@@ -2844,5 +2844,16 @@
   "message.radaraddon.grapple.hook_only": "A grapple cannon takes only grapple hooks",
   "message.radaraddon.grapple.not_grapple": "Only a grapple cannon can fire a grapple hook - the hook is lost",
   "message.radaraddon.grapple.limit": "Too many grapple ropes on this server (64) - the hook is lost",
-  "message.radaraddon.grapple.refused": "The rope did not hold: %s"
+  "message.radaraddon.grapple.refused": "The rope did not hold: %s",
+  "block.radaraddon.turret_ring": "Turret Ring",
+  "message.radaraddon.turret_ring.how": "Right-click the ring with a wrench or an empty hand to activate / stow the glued turret on top of it",
+  "message.radaraddon.turret_ring.activated": "Turret activated: %s blocks. Right-click again to turn it back and put it back as blocks",
+  "message.radaraddon.turret_ring.stowing": "Turret turning back; it is put back as blocks when it gets there",
+  "message.radaraddon.turret_ring.stowed": "Turret stowed: %s blocks put back",
+  "message.radaraddon.turret_ring.no_structure": "Nothing on top of the ring: build the turret right above it and glue it together",
+  "message.radaraddon.turret_ring.nested": "Another turret ring inside the turret (%s): turrets on turrets are not supported yet",
+  "message.radaraddon.turret_ring.part_missing": "The turret's chunk is not loaded; it cannot be stowed now",
+  "message.radaraddon.turret_ring.internal_error": "Turret operation failed; see the server log",
+  "message.radaraddon.turret_ring.look": "Look at a turret ring (within 8 blocks)",
+  "message.radaraddon.turret_ring.not_active": "The turret is not active, is being stowed, or is held by another operator"
 }

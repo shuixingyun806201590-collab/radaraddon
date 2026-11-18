@@ -1,0 +1,781 @@
+package com.yourname.radaraddon.selftest;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.simibubi.create.content.contraptions.Contraption;
+import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.crane.rig.CranePartEntity;
+import com.yourname.radaraddon.turret.TurretLease;
+import com.yourname.radaraddon.turret.TurretRegistry;
+import com.yourname.radaraddon.turret.TurretRingBlockEntity;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.impl.game.ShipTeleportDataImpl;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+import rbasamoyai.createbigcannons.block_armor_properties.BlockArmorPropertiesHandler;
+import rbasamoyai.createbigcannons.index.CBCEntityTypes;
+import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
+
+/**
+ * PL-023 P1 real-game self-test (-Dturret.test=true; a client with its integrated server; Create 0.5.1.j, Create Big Cannons
+ * 5.8.2 and Valkyrien Skies 2.3.0-beta.10 installed). The criteria were written in the plan card (PL-023 §6) before this ran.
+ * <ol>
+ *   <li>S: an 11 x 11 iron deck with a turret ring and a glued 5 x 3 x 5 plank turret (one iron block, two holes, a lever,
+ *       a wooden trapdoor) and control blocks on the deck, made a VS ship, lifted, turned 30 deg and tilted 8 deg, held
+ *       static. Activate; yaw 37; the lever and the trapdoor clicked with the real use key (Create's own contraption
+ *       interaction); real CBC rounds (entities of CBC's own types, spawned in flight - not through a barrel) at turret
+ *       blocks and at the same blocks on the deck with the same shot; a shot through the two holes; autocannon rounds
+ *       until a block is gone on both; stow and compare every cell with what was built; activate / stow once more.</li>
+ *   <li>G: a ring on the ground (no ship) with a glued column: activate, yaw, one shot, stow.</li>
+ *   <li>X: refusals - a ring with nothing on it, a ring with another ring in its turret: nothing changes.</li>
+ * </ol>
+ * Results: turret-test.log in the game directory, screenshots/. Test-only file (the top-level-class rule does not apply).
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class TurretGameTest {
+	private static final boolean ON = Boolean.getBoolean("turret.test");
+	private static final int Y = -60;
+	private static PrintWriter log;
+	private static int pass, fail;
+	private static long start = -1;
+	private static double nextAt;
+	private static int step;
+	private static boolean finished;
+	private static long due;
+	private static Vec3 eye, look;
+
+	private static volatile ServerShip ship;
+	private static BlockPos ringWorld = new BlockPos(5, Y + 1, 5), ringYard, off;
+	/** Turret cells as built: world-built position → state. */
+	private static final Map<BlockPos, BlockState> built = new LinkedHashMap<>();
+	private static final Map<String, Object> memo = new HashMap<>();
+
+	private TurretGameTest() {}
+
+	private static synchronized void say(String s) {
+		try {
+			if (log == null) {
+				log = new PrintWriter(Files.newBufferedWriter(Path.of("turret-test.log")));
+			}
+			log.println(s);
+			log.flush();
+		} catch (Exception ignored) {
+		}
+		RadarAddonMod.LOGGER.info("[TURRET test] {}", s);
+	}
+
+	private static synchronized void check(boolean ok, String what) {
+		if (ok) {
+			pass++;
+		} else {
+			fail++;
+		}
+		say((ok ? "PASS " : "FAIL ") + what);
+	}
+
+	private static String f(String fmt, Object... a) {
+		return String.format(Locale.ROOT, fmt, a);
+	}
+
+	private static void srv(Runnable r) {
+		Minecraft.getInstance().getSingleplayerServer().submit(r).join();
+	}
+
+	private static ServerLevel level() {
+		return Minecraft.getInstance().getSingleplayerServer().overworld();
+	}
+
+	// ---- geometry --------------------------------------------------------------------------------------------------------
+
+	private static BlockPos yard(BlockPos worldBuilt) {
+		return worldBuilt.offset(off);
+	}
+
+	private static Vec3 shipToWorld(Vec3 p) {
+		Vector3d w = ship.getTransform().getShipToWorld().transformPosition(new Vector3d(p.x, p.y, p.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+
+	private static Vec3 shipDir(Vec3 d) {
+		Vector3d w = ship.getTransform().getShipToWorldRotation().transform(new Vector3d(d.x, d.y, d.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+
+	private static volatile TurretRingBlockEntity ringBe;
+
+	/** The ship's ring (looked up on the server thread the first time: a server level answers no other thread). */
+	private static TurretRingBlockEntity ring() {
+		TurretRingBlockEntity be = ringBe;
+		if (be == null || be.isRemoved()) {
+			be = level().getBlockEntity(ringYard) instanceof TurretRingBlockEntity found ? found : null;
+			ringBe = be;
+		}
+		return be;
+	}
+
+	/** Local cell of the turret part for a world-built position (the pivot is the block on the ring). */
+	private static BlockPos local(BlockPos worldBuilt) {
+		return worldBuilt.subtract(ringWorld.above());
+	}
+
+	/** World point of a part-local point of the ship turret, by Create's transform then the ship's. */
+	private static Vec3 partToWorld(Vec3 localPoint) {
+		return shipToWorld(ring().part().toGlobalVector(localPoint, 1.0F));
+	}
+
+	private static Vec3 partDir(Vec3 localDir) {
+		return shipDir(ring().part().applyRotation(localDir, 1.0F));
+	}
+
+	private static BlockState partState(BlockPos localCell) {
+		CranePartEntity p = ring().part();
+		StructureBlockInfo i = p == null ? null : p.getContraption().getBlocks().get(localCell);
+		return i == null ? null : i.state();
+	}
+
+	private static boolean partHas(BlockPos localCell) {
+		BlockState s = partState(localCell);
+		return s != null && !s.isAir();
+	}
+
+	// ---- building --------------------------------------------------------------------------------------------------------
+
+	private static void put(ServerLevel level, DenseBlockPosSet set, BlockPos p, BlockState s) {
+		level.setBlock(p, s, 3);
+		if (set != null) {
+			set.add(p.getX(), p.getY(), p.getZ());
+		}
+	}
+
+	private static final BlockPos H1 = new BlockPos(1, Y + 1, 9), H2 = new BlockPos(9, Y + 1, 9), H3 = new BlockPos(1, Y + 1, 1), H4 = new BlockPos(9, Y + 1, 1);
+	// turret cells (world-built): W1 planks (south wall), IRON (north wall), LOW planks (east wall), AUTO planks (west wall)
+	private static final BlockPos W1 = new BlockPos(6, Y + 3, 7), IRON = new BlockPos(4, Y + 3, 3), LOW = new BlockPos(7, Y + 3, 4), AUTO = new BlockPos(3, Y + 3, 4);
+	private static final BlockPos HOLE_W = new BlockPos(3, Y + 3, 5), HOLE_E = new BlockPos(7, Y + 3, 5);
+	private static final BlockPos TRAP = new BlockPos(4, Y + 4, 4), LEVER = new BlockPos(6, Y + 5, 6);
+
+	private static void buildShip(ServerLevel level) {
+		DenseBlockPosSet set = new DenseBlockPosSet();
+		for (int x = 0; x <= 10; x++) for (int z = 0; z <= 10; z++) {
+			put(level, set, new BlockPos(x, Y, z), Blocks.IRON_BLOCK.defaultBlockState());
+		}
+		put(level, set, ringWorld, TurretRegistry.RING.get().defaultBlockState());
+		for (int x = 3; x <= 7; x++) for (int y = Y + 2; y <= Y + 4; y++) for (int z = 3; z <= 7; z++) {
+			boolean shell = x == 3 || x == 7 || z == 3 || z == 7 || y == Y + 2 || y == Y + 4;
+			BlockPos p = new BlockPos(x, y, z);
+			if (!shell || p.equals(HOLE_W) || p.equals(HOLE_E)) {
+				continue;
+			}
+			BlockState s = Blocks.OAK_PLANKS.defaultBlockState();
+			if (p.equals(IRON)) {
+				s = Blocks.IRON_BLOCK.defaultBlockState();
+			} else if (p.equals(TRAP)) {
+				s = Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.HALF, Half.TOP).setValue(TrapDoorBlock.OPEN, false);
+			}
+			put(level, set, p, s);
+			built.put(p, s);
+		}
+		BlockState lever = Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR).setValue(LeverBlock.FACING, Direction.NORTH);
+		put(level, set, LEVER, lever);
+		built.put(LEVER, lever);
+		put(level, set, H1, Blocks.OAK_PLANKS.defaultBlockState());
+		put(level, set, H2, Blocks.IRON_BLOCK.defaultBlockState());
+		put(level, set, H3, Blocks.OAK_PLANKS.defaultBlockState());
+		put(level, set, H4, Blocks.OAK_PLANKS.defaultBlockState());
+		ship = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(5, Y, 5), set, level);
+		say("ship " + ship.getId() + " made: 11x11 iron deck, ring, " + built.size() + " turret blocks (lever, trapdoor, iron block, two holes), 4 control blocks");
+	}
+
+	private static void findRing(ServerLevel level) {
+		org.joml.primitives.AABBic b = ship.getShipAABB();
+		for (int x = b.minX(); x <= b.maxX() && ringYard == null; x++) for (int y = b.minY(); y <= b.maxY() && ringYard == null; y++)
+			for (int z = b.minZ(); z <= b.maxZ(); z++) {
+				BlockPos p = new BlockPos(x, y, z);
+				if (level.getBlockState(p).is(TurretRegistry.RING.get())) {
+					ringYard = p;
+					break;
+				}
+			}
+		off = ringYard.subtract(ringWorld);
+		// the glue goes on the ship, as a player glues a turret built on a ship (VS does not carry entities into the shipyard)
+		level.addFreshEntity(new SuperGlueEntity(level, new AABB(yard(new BlockPos(3, Y + 2, 3)), yard(new BlockPos(8, Y + 5, 8)))));
+		int same = 0;
+		for (Map.Entry<BlockPos, BlockState> e : built.entrySet()) {
+			if (level.getBlockState(yard(e.getKey())) == e.getValue()) {
+				same++;
+			}
+		}
+		check(same == built.size(), f("S build: the ship's shipyard holds the turret as built (%d of %d cells), ring at %s", same, built.size(), ringYard.toShortString()));
+	}
+
+	private static void liftShip(ServerLevel level) {
+		ship.setStatic(true);
+		org.joml.Vector3dc p = ship.getTransform().getPositionInWorld();
+		Quaterniond q = new Quaterniond().rotateY(Math.toRadians(30.0)).rotateX(Math.toRadians(8.0));
+		VSGameUtilsKt.getShipObjectWorld(level).teleportShip(ship, new ShipTeleportDataImpl(new Vector3d(p.x(), p.y() + 6.0, p.z()), q, new Vector3d(), new Vector3d(), null, null));
+	}
+
+	// ---- shooting --------------------------------------------------------------------------------------------------------
+
+	/** A CBC round in flight toward {@code target} along {@code dir} (unit), from {@code dist} away, no gravity. */
+	private static AbstractCannonProjectile fire(ServerLevel level, EntityType<? extends AbstractCannonProjectile> type, Vec3 target, Vec3 dir, double speed, double dist) {
+		AbstractCannonProjectile r = type.create(level);
+		Vec3 from = target.subtract(dir.scale(dist));
+		r.setPos(from.x, from.y, from.z);
+		r.setNoGravity(true);
+		r.setDeltaMovement(dir.scale(speed));
+		level.addFreshEntity(r);
+		return r;
+	}
+
+	/** Centre of a deck block and the world direction of a shot into its face {@code face} (ship frame). */
+	private static Vec3 hullCentre(BlockPos worldBuilt) {
+		return shipToWorld(Vec3.atCenterOf(yard(worldBuilt)));
+	}
+
+	private static double toughness(BlockState s) {
+		return BlockArmorPropertiesHandler.getProperties(s).toughness(level(), s, BlockPos.ZERO, true);
+	}
+
+	// ---- client ----------------------------------------------------------------------------------------------------------
+
+	private static void shot(String name) {
+		Minecraft mc = Minecraft.getInstance();
+		Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
+		say("shot " + name);
+	}
+
+	private static void camera(Vec3 e, Vec3 l) {
+		eye = e;
+		look = l;
+	}
+
+	private static void place(IntegratedServer server) {
+		if (eye == null) {
+			return;
+		}
+		double dx = look.x - eye.x, dy = look.y - eye.y, dz = look.z - eye.z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+		float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			p.teleportTo(server.overworld(), eye.x, eye.y - 1.62, eye.z, yaw, pitch);
+		}
+	}
+
+	private static void run(IntegratedServer server, String c) {
+		server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), c));
+	}
+
+	private static void useKey() {
+		Minecraft mc = Minecraft.getInstance();
+		InputConstants.Key k = mc.options.keyUse.getKey();
+		KeyMapping.click(k);
+	}
+
+	/** The client's copy of the ship turret part, or null. */
+	private static CranePartEntity clientPart() {
+		Minecraft mc = Minecraft.getInstance();
+		CranePartEntity s = ring().part();
+		Entity e = s == null || mc.level == null ? null : mc.level.getEntity(s.getId());
+		return e instanceof CranePartEntity c ? c : null;
+	}
+
+	private static BlockState clientState(BlockPos localCell) {
+		CranePartEntity c = clientPart();
+		StructureBlockInfo i = c == null || c.getContraption() == null ? null : c.getContraption().getBlocks().get(localCell);
+		return i == null ? null : i.state();
+	}
+
+	private static boolean wait(double t, double seconds) {
+		if (nextAt < 0) {
+			nextAt = t + seconds;
+			return false;
+		}
+		if (t < nextAt) {
+			return false;
+		}
+		nextAt = -1;
+		return true;
+	}
+
+	// ---- the script ------------------------------------------------------------------------------------------------------
+
+	private static int autoT, autoH, autoTick;
+	private static boolean autoTDone, autoHDone;
+	private static BlockPos marker;
+	private static AbstractCannonProjectile lowRound;
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		if (!ON || finished || e.phase != TickEvent.Phase.END) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		try {
+			if (start < 0) {
+				if (mc.screen != null && mc.level == null) {
+					for (GuiEventListener l : mc.screen.children()) {
+						if (l instanceof Button b) {
+							String t = b.getMessage().getString();
+							if (t.contains("Know What") || t.contains("Proceed") || t.equals("Yes")) {
+								b.onPress();
+								return;
+							}
+						}
+					}
+				}
+				if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) {
+					return;
+				}
+				IntegratedServer server = mc.getSingleplayerServer();
+				say("in the world; Create " + ver("create") + ", Create Big Cannons " + ver("createbigcannons") + ", Valkyrien Skies " + ver("valkyrienskies"));
+				run(server, "gamemode creative @p");
+				run(server, "time set noon");
+				run(server, "gamerule doDaylightCycle false");
+				run(server, "weather clear");
+				run(server, "gamerule doMobSpawning false");
+				run(server, "kill @e[type=!player]");
+				run(server, "tp @p 5 -50 -12 0 20");
+				mc.options.hideGui = true;
+				start = System.currentTimeMillis() + 6000;
+				nextAt = -1;
+				return;
+			}
+			IntegratedServer server = mc.getSingleplayerServer();
+			double t = (System.currentTimeMillis() - start) / 1000.0;
+			if (t < 0) {
+				return;
+			}
+			server.execute(() -> place(server));
+			switch (step) {
+				case 0 -> {
+					srv(() -> buildShip(level()));
+					step++;
+				}
+				case 1 -> {
+					if (!wait(t, 2.0)) return;
+					srv(() -> {
+						findRing(level());
+						liftShip(level());
+					});
+					step++;
+				}
+				case 2 -> {
+					if (!wait(t, 3.0)) return;
+					srv(() -> {
+						Vec3 c = shipToWorld(Vec3.atCenterOf(ringYard.above(2)));
+						camera(c.add(-11, 7, -13), c);
+						say(f("ship lifted: ring centre in the world %.2f %.2f %.2f, ship rotation %s", c.x, c.y - 2, c.z, ship.getTransform().getShipToWorldRotation()));
+						ring().requestToggle(null);
+					});
+					step++;
+				}
+				case 3 -> {
+					if (!wait(t, 2.0)) return;
+					srv(() -> {
+						TurretRingBlockEntity be = ring();
+						CranePartEntity p = be == null ? null : be.part();
+						int n = p == null ? -1 : p.getContraption().getBlocks().size();
+						check(be != null && be.active() && n == built.size(), f("S activate: active, the part holds %d blocks (built %d)", n, built.size()));
+						int left = 0;
+						for (BlockPos b : built.keySet()) {
+							if (!level().getBlockState(yard(b)).isAir()) left++;
+						}
+						check(left == 0, "S activate: every turret cell in the shipyard is empty (" + left + " left)");
+						check(level().getBlockState(ringYard).is(TurretRegistry.RING.get()) && level().getBlockState(yard(H1)).is(Blocks.OAK_PLANKS)
+								&& level().getBlockState(ringYard.below()).is(Blocks.IRON_BLOCK), "S activate: ring, deck and control blocks untouched");
+						int glue = level().getEntitiesOfClass(SuperGlueEntity.class, new AABB(yard(new BlockPos(3, Y + 2, 3)), yard(new BlockPos(8, Y + 5, 8)))).size();
+						check(glue == 0, "S activate: the glue entity left the world (kept by the ring), found " + glue);
+					});
+					shot("turret-1-active");
+					step++;
+				}
+				case 4 -> {
+					if (!wait(t, 1.0)) return;
+					srv(() -> check(ring().command(TurretLease.HAND, 37.0, 45.0), "S yaw: command 37 deg at 45 deg/s accepted"));
+					step++;
+				}
+				case 5 -> {
+					if (!wait(t, 3.0)) return;
+					srv(() -> {
+						TurretRingBlockEntity be = ring();
+						check(Math.abs(be.yaw() - 37.0) < 0.1 && !be.turning(), f("S yaw: server yaw %.3f (want 37), stopped", be.yaw()));
+						// independent check of the convention: a point 2 south of the pivot centre goes to (-sin, 0, cos) * 2
+						Vec3 got = be.part().toGlobalVector(new Vec3(0.5, 0.5, 2.5), 1.0F);
+						Vec3 pc = Vec3.atCenterOf(ringYard.above());
+						double a = Math.toRadians(37.0);
+						Vec3 want = pc.add(-Math.sin(a) * 2.0, 0.0, Math.cos(a) * 2.0);
+						check(got.distanceTo(want) < 1.0e-3, f("S yaw: Create's transform puts the south point where yaw 37 says (off by %.5f)", got.distanceTo(want)));
+						check(be.command(TurretLease.HAND, 37.0, Double.NaN) && !be.command(TurretLease.AI, 0.0, Double.NaN) && Math.abs(be.yawTarget() - 37.0) < 1.0e-6,
+								"S lease: an AI write is refused while a hand holds the turret");
+					});
+					CranePartEntity c = clientPart();
+					CranePartEntity s = ring().part();
+					double dq = 999;
+					if (c != null && s != null) {
+						double[] x = c.rotation(), y = s.rotation();
+						dq = Math.toDegrees(2 * Math.acos(Math.min(1.0, Math.abs(x[0] * y[0] + x[1] * y[1] + x[2] * y[2] + x[3] * y[3]))));
+					}
+					check(c != null && dq < 0.05, f("S yaw: the client's part is turned as the server's (off by %.4f deg)", dq));
+					shot("turret-2-yaw37");
+					// camera above the lever for the click
+					srv(() -> {
+						Vec3 l = partToWorld(Vec3.atCenterOf(local(LEVER)).add(0, -0.3, 0));
+						Vec3 up = shipDir(new Vec3(0, 1, 0)), side = shipDir(new Vec3(1, 0, 0));
+						camera(l.add(up.scale(2.2)).add(side.scale(0.6)), l);
+					});
+					step++;
+				}
+				case 6 -> {
+					if (!wait(t, 2.0)) return;
+					memo.put("lever", partState(local(LEVER)).getValue(LeverBlock.POWERED));
+					useKey();
+					step++;
+				}
+				case 7 -> {
+					if (!wait(t, 1.5)) return;
+					boolean before = (Boolean) memo.get("lever");
+					BlockState sv = partState(local(LEVER)), cl = clientState(local(LEVER));
+					check(sv != null && sv.getValue(LeverBlock.POWERED) != before, "S interact: the use key on the lever flipped it on the server (was " + before + ")");
+					check(cl != null && sv != null && cl == sv, "S interact: the client's turret shows the same lever state");
+					shot("turret-3-lever");
+					srv(() -> {
+						Vec3 l = partToWorld(Vec3.atCenterOf(local(TRAP)).add(0, 0.4, 0));
+						Vec3 up = shipDir(new Vec3(0, 1, 0)), side = shipDir(new Vec3(1, 0, 0));
+						camera(l.add(up.scale(2.2)).add(side.scale(-0.6)), l);
+					});
+					step++;
+				}
+				case 8 -> {
+					if (!wait(t, 2.0)) return;
+					memo.put("trap", partState(local(TRAP)).getValue(TrapDoorBlock.OPEN));
+					useKey();
+					step++;
+				}
+				case 9 -> {
+					if (!wait(t, 1.5)) return;
+					boolean before = (Boolean) memo.get("trap");
+					BlockState sv = partState(local(TRAP)), cl = clientState(local(TRAP));
+					check(sv != null && sv.getValue(TrapDoorBlock.OPEN) != before, "S interact: the use key on the trapdoor toggled it on the server (was open=" + before + ")");
+					check(cl != null && sv != null && cl == sv, "S interact: the client's turret shows the same trapdoor state");
+					shot("turret-4-trapdoor");
+					srv(() -> {
+						Vec3 c = shipToWorld(Vec3.atCenterOf(ringYard.above(2)));
+						camera(c.add(-11, 7, -13), c);
+						// control shots at the deck blocks: planks and iron at 4 blocks/tick, into their outer faces
+						double tp = toughness(Blocks.OAK_PLANKS.defaultBlockState()), ti = toughness(Blocks.IRON_BLOCK.defaultBlockState());
+						AbstractCannonProjectile probe = CBCEntityTypes.SHOT.get().create(level());
+						double m = probe.getProjectileMass();
+						probe.discard();
+						double low = Math.max(0.05, 0.4 * tp / Math.max(1.0e-3, m));
+						memo.put("low", low);
+						say(f("CBC numbers: solid shot mass %.2f; toughness planks %.2f, iron %.2f; fast shot 4.0, slow shot %.3f blocks/tick", m, tp, ti, low));
+						fire(level(), CBCEntityTypes.SHOT.get(), hullCentre(H1), shipDir(new Vec3(1, 0, 0)), 4.0, 4.0);
+						fire(level(), CBCEntityTypes.SHOT.get(), hullCentre(H2), shipDir(new Vec3(-1, 0, 0)), 4.0, 4.0);
+						fire(level(), CBCEntityTypes.SHOT.get(), hullCentre(H3), shipDir(new Vec3(1, 0, 0)), low, 2.0);
+					});
+					step++;
+				}
+				case 10 -> {
+					if (!wait(t, 3.0)) return;
+					srv(() -> {
+						boolean h1 = level().getBlockState(yard(H1)).isAir(), h2 = level().getBlockState(yard(H2)).isAir(), h3 = level().getBlockState(yard(H3)).isAir();
+						memo.put("h1", h1);
+						memo.put("h2", h2);
+						memo.put("h3", h3);
+						say("control (deck, CBC's own path): planks fast shot gone=" + h1 + ", iron fast shot gone=" + h2 + ", planks slow shot gone=" + h3);
+						// the same shots at the turret, each into the block's outer face, square on
+						Vec3 w1 = partToWorld(Vec3.atCenterOf(local(W1))), ir = partToWorld(Vec3.atCenterOf(local(IRON))), lo = partToWorld(Vec3.atCenterOf(local(LOW)));
+						fire(level(), CBCEntityTypes.SHOT.get(), w1, partDir(new Vec3(0, 0, -1)), 4.0, 4.0);
+						fire(level(), CBCEntityTypes.SHOT.get(), ir, partDir(new Vec3(0, 0, 1)), 4.0, 4.0);
+						lowRound = fire(level(), CBCEntityTypes.SHOT.get(), lo, partDir(new Vec3(-1, 0, 0)), (Double) memo.get("low"), 2.0);
+					});
+					step++;
+				}
+				case 11 -> {
+					if (!wait(t, 3.0)) return;
+					srv(() -> {
+						boolean w1 = !partHas(local(W1)), ir = !partHas(local(IRON)), lo = !partHas(local(LOW));
+						check(w1 == (Boolean) memo.get("h1"), "S hit: planks, fast shot - turret block gone=" + w1 + ", deck block gone=" + memo.get("h1"));
+						check(ir == (Boolean) memo.get("h2"), "S hit: iron, fast shot - turret block gone=" + ir + ", deck block gone=" + memo.get("h2"));
+						check(lo == (Boolean) memo.get("h3"), "S hit: planks, slow shot - turret block gone=" + lo + ", deck block gone=" + memo.get("h3"));
+						int near = 0;
+						for (BlockPos n : new BlockPos[] {W1.above(), W1.below(), W1.west()}) {
+							if (partHas(local(n))) near++;
+						}
+						check(near == 3, "S hit: the blocks next to the planks target are still there (" + near + " of 3)");
+						check(w1 || ir || lo, "S hit: at least one turret block was shot away (else nothing was tested)");
+						if (!lo) {
+							check(lowRound.isRemoved(), "S hit: the stopped round is gone (removed=" + lowRound.isRemoved() + ")");
+						}
+						BlockState cw = clientState(local(W1));
+						check((cw == null || cw.isAir()) == w1, "S hit: the client's turret agrees about the planks target (client " + cw + ")");
+						memo.put("lostBeforeGap", ring().lostBlocks());
+						// through the two holes: a world block beyond takes the shot instead
+						Vec3 a = partToWorld(Vec3.atCenterOf(local(HOLE_W))), d = partDir(new Vec3(1, 0, 0));
+						marker = BlockPos.containing(partToWorld(Vec3.atCenterOf(local(HOLE_E))).add(d.scale(6.0)));
+						level().setBlock(marker, Blocks.OAK_PLANKS.defaultBlockState(), 3);
+						fire(level(), CBCEntityTypes.SHOT.get(), a, d, 4.0, 4.0);
+					});
+					shot("turret-5-hit");
+					step++;
+				}
+				case 12 -> {
+					if (!wait(t, 3.0)) return;
+					srv(() -> {
+						check(ring().lostBlocks() == (Integer) memo.get("lostBeforeGap"), "S gap: a shot through the two holes took no turret block");
+						check(level().getBlockState(marker).isAir(), "S gap: the world block beyond the turret took the shot (now " + level().getBlockState(marker).getBlock() + ")");
+						level().setBlock(marker, Blocks.AIR.defaultBlockState(), 3);
+					});
+					autoTick = 0;
+					step++;
+				}
+				case 13 -> {
+					// autocannon AP rounds, one every 5 client ticks at each target until it is gone (most 80)
+					if (++autoTick % 5 != 0) return;
+					srv(() -> {
+						if (!autoHDone) {
+							if (level().getBlockState(yard(H4)).isAir()) autoHDone = true;
+							else {
+								autoH++;
+								fire(level(), CBCEntityTypes.AP_AUTOCANNON.get(), hullCentre(H4), shipDir(new Vec3(-1, 0, 0)), 3.0, 3.0);
+							}
+						}
+						if (!autoTDone) {
+							if (!partHas(local(AUTO))) autoTDone = true;
+							else {
+								autoT++;
+								fire(level(), CBCEntityTypes.AP_AUTOCANNON.get(), partToWorld(Vec3.atCenterOf(local(AUTO))), partDir(new Vec3(1, 0, 0)), 3.0, 3.0);
+							}
+						}
+					});
+					if ((autoHDone && autoTDone) || autoTick > 5 * 80) {
+						check(autoHDone && autoTDone && autoT == autoH,
+								f("S autocannon: rounds to destroy planks - turret %d (gone=%s), deck %d (gone=%s)", autoT, autoTDone, autoH, autoHDone));
+						step++;
+					}
+				}
+				case 14 -> {
+					if (!wait(t, 1.0)) return;
+					shot("turret-6-after-fire");
+					srv(() -> {
+						// what the turret holds now: the expectation for the stow
+						Map<BlockPos, BlockState> want = new HashMap<>();
+						int gone = 0;
+						for (BlockPos b : built.keySet()) {
+							BlockState s = partState(local(b));
+							if (s == null || s.isAir()) {
+								gone++;
+								want.put(b, Blocks.AIR.defaultBlockState());
+							} else {
+								want.put(b, s);
+							}
+						}
+						memo.put("want", want);
+						memo.put("gone", gone);
+						check(gone == ring().lostBlocks(), "S stow: the ring counted the blocks shot away (" + ring().lostBlocks() + ", part shows " + gone + ")");
+						ring().requestToggle(null);
+					});
+					step++;
+				}
+				case 15 -> {
+					if (!wait(t, 4.0)) return;
+					srv(() -> {
+						@SuppressWarnings("unchecked")
+						Map<BlockPos, BlockState> want = (Map<BlockPos, BlockState>) memo.get("want");
+						TurretRingBlockEntity be = ring();
+						check(be != null && !be.active(), "S stow: the ring is stowed");
+						int bad = 0;
+						StringBuilder which = new StringBuilder();
+						for (Map.Entry<BlockPos, BlockState> en : want.entrySet()) {
+							BlockState now = level().getBlockState(yard(en.getKey()));
+							boolean same = en.getValue().isAir() ? now.isAir() : now == en.getValue();
+							if (!same) {
+								bad++;
+								if (which.length() < 300) which.append(' ').append(en.getKey().toShortString()).append('=').append(now).append(" want ").append(en.getValue());
+							}
+						}
+						check(bad == 0, "S stow: every cell is back as built, less the " + memo.get("gone") + " shot away, lever / trapdoor as left (" + bad + " differ)" + which);
+						check(level().getBlockState(yard(LEVER)).getValue(LeverBlock.POWERED) != built.get(LEVER).getValue(LeverBlock.POWERED)
+								&& level().getBlockState(yard(TRAP)).getValue(TrapDoorBlock.OPEN) != built.get(TRAP).getValue(TrapDoorBlock.OPEN),
+								"S stow: the lever and the trapdoor kept the state they were clicked to");
+						int glue = level().getEntitiesOfClass(SuperGlueEntity.class, new AABB(yard(new BlockPos(3, Y + 2, 3)), yard(new BlockPos(8, Y + 5, 8)))).size();
+						check(glue == 1, "S stow: the glue is back (" + glue + ")");
+						int parts = level().getEntitiesOfClass(CranePartEntity.class, new AABB(ringYard).inflate(8)).size();
+						check(parts == 0, "S stow: no part entity left (" + parts + ")");
+						be.requestToggle(null);
+					});
+					shot("turret-7-stowed");
+					step++;
+				}
+				case 16 -> {
+					if (!wait(t, 2.0)) return;
+					srv(() -> {
+						TurretRingBlockEntity be = ring();
+						int n = be.part() == null ? -1 : be.part().getContraption().getBlocks().size();
+						check(be.active() && n == built.size() - (Integer) memo.get("gone"), "S again: activated again with " + n + " blocks");
+						be.command(TurretLease.HAND, -90.0, 90.0);
+					});
+					step++;
+				}
+				case 17 -> {
+					if (!wait(t, 2.5)) return;
+					srv(() -> {
+						check(Math.abs(ring().yaw() + 90.0) < 0.1, f("S again: yaw %.2f (want -90)", ring().yaw()));
+						ring().requestToggle(null);
+					});
+					step++;
+				}
+				case 18 -> {
+					if (!wait(t, 4.0)) return;
+					srv(() -> {
+						@SuppressWarnings("unchecked")
+						Map<BlockPos, BlockState> want = (Map<BlockPos, BlockState>) memo.get("want");
+						int bad = 0;
+						for (Map.Entry<BlockPos, BlockState> en : want.entrySet()) {
+							BlockState now = level().getBlockState(yard(en.getKey()));
+							if (!(en.getValue().isAir() ? now.isAir() : now == en.getValue())) bad++;
+						}
+						check(!ring().active() && bad == 0, "S again: stowed from -90, every cell as before (" + bad + " differ)");
+						ground(level());
+					});
+					camera(new Vec3(30.5 - 6, Y + 6, 30.5 - 8), new Vec3(30.5, Y + 2, 30.5));
+					step++;
+				}
+				case 19 -> {
+					if (!wait(t, 2.0)) return;
+					srv(() -> {
+						TurretRingBlockEntity g = (TurretRingBlockEntity) level().getBlockEntity(G);
+						check(g.active() && g.part() != null && g.part().getContraption().getBlocks().size() == 3, "G: a ring on the ground activated its 3-block column");
+						g.command(TurretLease.HAND, 45.0, 90.0);
+					});
+					step++;
+				}
+				case 20 -> {
+					if (!wait(t, 2.0)) return;
+					srv(() -> {
+						TurretRingBlockEntity g = (TurretRingBlockEntity) level().getBlockEntity(G);
+						CranePartEntity p = g.part();
+						Vec3 c = p.toGlobalVector(new Vec3(0.5, 2.5, 0.5), 1.0F), d = p.applyRotation(new Vec3(1, 0, 0), 1.0F);
+						fire(level(), CBCEntityTypes.SHOT.get(), c, d, 4.0, 4.0);
+					});
+					step++;
+				}
+				case 21 -> {
+					if (!wait(t, 2.5)) return;
+					shot("turret-8-ground");
+					srv(() -> {
+						TurretRingBlockEntity g = (TurretRingBlockEntity) level().getBlockEntity(G);
+						StructureBlockInfo top = g.part().getContraption().getBlocks().get(new BlockPos(0, 2, 0));
+						boolean gone = top == null || top.state().isAir();
+						check(gone == (Boolean) memo.get("h1"), "G hit: the top plank of the ground turret gone=" + gone + " (deck control gone=" + memo.get("h1") + ")");
+						memo.put("gGone", gone);
+						g.requestToggle(null);
+					});
+					step++;
+				}
+				case 22 -> {
+					if (!wait(t, 3.0)) return;
+					srv(() -> {
+						TurretRingBlockEntity g = (TurretRingBlockEntity) level().getBlockEntity(G);
+						boolean gone = (Boolean) memo.get("gGone");
+						check(!g.active() && level().getBlockState(G.above()).is(Blocks.OAK_PLANKS) && level().getBlockState(G.above(2)).is(Blocks.OAK_PLANKS)
+								&& level().getBlockState(G.above(3)).isAir() == gone, "G stow: the column is back (top " + level().getBlockState(G.above(3)).getBlock() + ")");
+						refusals(level());
+					});
+					step++;
+				}
+				case 23 -> {
+					if (!wait(t, 2.0)) return;
+					srv(() -> {
+						TurretRingBlockEntity a = (TurretRingBlockEntity) level().getBlockEntity(X1), b = (TurretRingBlockEntity) level().getBlockEntity(X2);
+						check(!a.active(), "X: a ring with nothing on it stays stowed");
+						check(!b.active() && level().getBlockState(X2.above()).is(Blocks.OAK_PLANKS) && level().getBlockState(X2.above(2)).is(TurretRegistry.RING.get()),
+								"X: a ring with another ring in its turret refuses, the world untouched");
+					});
+					step++;
+				}
+				default -> {
+					if (!wait(t, 1.0)) return;
+					say(f("TURRET_TEST done: %d pass, %d fail", pass, fail));
+					finished = true;
+					due = System.currentTimeMillis() + 2000;
+				}
+			}
+		} catch (Throwable ex) {
+			say("FAIL exception " + ex);
+			RadarAddonMod.LOGGER.error("[TURRET test]", ex);
+			finished = true;
+			due = System.currentTimeMillis() + 1000;
+		}
+	}
+
+	private static final BlockPos G = new BlockPos(30, Y, 30), X1 = new BlockPos(40, Y, 30), X2 = new BlockPos(44, Y, 30);
+
+	private static void ground(ServerLevel level) {
+		level.setBlock(G, TurretRegistry.RING.get().defaultBlockState(), 3);
+		for (int i = 1; i <= 3; i++) {
+			level.setBlock(G.above(i), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+		}
+		level.addFreshEntity(new SuperGlueEntity(level, new AABB(G.above(), G.above(4).offset(1, 0, 1))));
+		((TurretRingBlockEntity) level.getBlockEntity(G)).requestToggle(null);
+	}
+
+	private static void refusals(ServerLevel level) {
+		level.setBlock(X1, TurretRegistry.RING.get().defaultBlockState(), 3);
+		level.setBlock(X2, TurretRegistry.RING.get().defaultBlockState(), 3);
+		level.setBlock(X2.above(), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+		level.setBlock(X2.above(2), TurretRegistry.RING.get().defaultBlockState(), 3);
+		level.addFreshEntity(new SuperGlueEntity(level, new AABB(X2.above(), X2.above(3).offset(1, 0, 1))));
+		((TurretRingBlockEntity) level.getBlockEntity(X1)).requestToggle(null);
+		((TurretRingBlockEntity) level.getBlockEntity(X2)).requestToggle(null);
+	}
+
+	private static String ver(String id) {
+		return net.minecraftforge.fml.ModList.get().getModContainerById(id).map(c -> c.getModInfo().getVersion().toString()).orElse("MISSING");
+	}
+
+	@SubscribeEvent
+	public static void onEnd(TickEvent.ClientTickEvent e) {
+		if (ON && finished && due > 0 && e.phase == TickEvent.Phase.END && System.currentTimeMillis() > due) {
+			due = 0;
+			Minecraft.getInstance().stop();
+		}
+	}
+}
