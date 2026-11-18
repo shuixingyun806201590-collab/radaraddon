@@ -62,4 +62,7 @@ public class ModParticles {
         PARTICLE_TYPES.register("hit_spark", () -> new SimpleParticleType(true));
     public static final RegistryObject<SimpleParticleType> HIT_GLOW =
         PARTICLE_TYPES.register("hit_glow", () -> new SimpleParticleType(true));
+    /** VFX-HIT-2: mark lying on a struck block face (scrape, dent, hole, chip, splinter; hot layer). */
+    public static final RegistryObject<SimpleParticleType> HIT_DECAL =
+        PARTICLE_TYPES.register("hit_decal", () -> new SimpleParticleType(true));
 }

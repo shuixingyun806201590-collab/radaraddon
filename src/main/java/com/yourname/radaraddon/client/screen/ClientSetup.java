@@ -298,6 +298,8 @@ public class ClientSetup {
                 com.yourname.radaraddon.client.particle.HitSparkParticleProvider::new);   // VFX-HIT-1
         event.registerSpriteSet(ModParticles.HIT_GLOW.get(),
                 com.yourname.radaraddon.client.particle.HitGlowParticleProvider::new);
+        event.registerSpriteSet(ModParticles.HIT_DECAL.get(),
+                com.yourname.radaraddon.client.particle.HitDecalParticleProvider::new);   // VFX-HIT-2
     }
 
     @SubscribeEvent

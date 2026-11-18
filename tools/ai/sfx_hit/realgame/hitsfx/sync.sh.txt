@@ -4,9 +4,10 @@ R=$1; T=$2; J=$R/src/main/java/com/yourname/radaraddon; H=$R/tools/ai/sfx_hit/re
 mkdir -p $D/sfx/hit $D/client/particle $D/vs2 $D/init $D/selftest $D/network $D/mixin/cbc
 cp $J/sfx/hit/*.java $D/sfx/hit/
 cp $J/client/HitSfxClient.java $J/client/HitSfxClientConfig.java $J/client/HitSfxFlybyClient.java $J/client/HitVfxClient.java \
-   $J/client/HitVfxRenderType.java $D/client/
+   $J/client/HitVfxRenderType.java $J/client/HitVfxVertex.java $J/client/PackEmissive.java $D/client/
 cp $J/client/particle/HitSparkParticle.java $J/client/particle/HitGlowParticle.java $J/client/particle/HitSparkParticleProvider.java \
-   $J/client/particle/HitGlowParticleProvider.java $D/client/particle/
+   $J/client/particle/HitGlowParticleProvider.java $J/client/particle/HitDecalParticle.java $J/client/particle/HitDecalParticleProvider.java \
+   $D/client/particle/
 cp $J/vs2/ShipAnchorCodec.java $J/vs2/ShipAnchorPoint.java $J/vs2/ShipPointTransform.java $D/vs2/
 cp $J/network/SafeClientDispatch.java $D/network/
 cp $J/mixin/cbc/MixinCannonProjectileHitSfx.java $J/mixin/cbc/MixinCannonProjectileHitSfxFluid.java $J/mixin/cbc/MixinBlockHitEffectSfxMute.java \
@@ -17,5 +18,5 @@ cp $H/ShipAnchor.java.txt $D/vs2/ShipAnchor.java
 cp $H/ShaderPipelineCompat.java.txt $D/client/ShaderPipelineCompat.java
 cp $H/HitSfxVideoDriver.java.txt $D/selftest/HitSfxTestDriver.java
 A=$R/src/main/resources/assets/radaraddon; mkdir -p $T/res/assets/radaraddon/particles $T/res/assets/radaraddon/textures/particle
-cp $A/particles/hit_spark.json $A/particles/hit_glow.json $T/res/assets/radaraddon/particles/
-cp $A/textures/particle/hit_spark.png $A/textures/particle/hit_glow.png $A/textures/particle/hit_dust.png $T/res/assets/radaraddon/textures/particle/
+cp $A/particles/hit_spark.json $A/particles/hit_glow.json $A/particles/hit_decal.json $T/res/assets/radaraddon/particles/
+cp $A/textures/particle/hit_*.png $T/res/assets/radaraddon/textures/particle/

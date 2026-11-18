@@ -2,6 +2,7 @@ package com.yourname.radaraddon.client.particle;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.yourname.radaraddon.client.HitVfxRenderType;
+import com.yourname.radaraddon.client.HitVfxVertex;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleRenderType;
@@ -79,9 +80,10 @@ public class HitSparkParticle extends TextureSheetParticle {
 		this.alpha = f < 0.6f ? 1f : Math.max(0f, 1f - (f - 0.6f) / 0.4f);
 	}
 
+	/** Additive light, self-lit glow (full bright: sparks, embers, tracer), or lit matter (chips). VFX-HIT-2: shader-pack aware. */
 	@Override
 	public ParticleRenderType getRenderType() {
-		return additive ? HitVfxRenderType.ADDITIVE : ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+		return additive ? HitVfxRenderType.ADDITIVE : bright ? HitVfxRenderType.GLOW : ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
 	}
 
 	@Override
@@ -91,6 +93,9 @@ public class HitSparkParticle extends TextureSheetParticle {
 
 	@Override
 	public void render(VertexConsumer buffer, Camera camera, float partialTick) {
+		ParticleRenderType type = getRenderType();
+		if (HitVfxVertex.skip(type)) return;
+		boolean entity = HitVfxVertex.entity(type);
 		Vec3 cam = camera.getPosition();
 		double hx = Mth.lerp(partialTick, this.xo, this.x) - cam.x;
 		double hy = Mth.lerp(partialTick, this.yo, this.y) - cam.y;
@@ -121,13 +126,9 @@ public class HitSparkParticle extends TextureSheetParticle {
 		sx *= half; sy *= half; sz *= half;
 		float u0 = getU0(), u1 = getU1(), v0 = getV0(), v1 = getV1();
 		int light = getLightColor(partialTick);
-		vertex(buffer, hx + sx, hy + sy, hz + sz, u0, v0, light);
-		vertex(buffer, hx - sx, hy - sy, hz - sz, u0, v1, light);
-		vertex(buffer, tx - sx, ty - sy, tz - sz, u1, v1, light);
-		vertex(buffer, tx + sx, ty + sy, tz + sz, u1, v0, light);
-	}
-
-	private void vertex(VertexConsumer b, double x, double y, double z, float u, float v, int light) {
-		b.vertex(x, y, z).uv(u, v).color(this.rCol, this.gCol, this.bCol, this.alpha).uv2(light).endVertex();
+		HitVfxVertex.put(buffer, entity, hx + sx, hy + sy, hz + sz, u0, v0, rCol, gCol, bCol, alpha, light);
+		HitVfxVertex.put(buffer, entity, hx - sx, hy - sy, hz - sz, u0, v1, rCol, gCol, bCol, alpha, light);
+		HitVfxVertex.put(buffer, entity, tx - sx, ty - sy, tz - sz, u1, v1, rCol, gCol, bCol, alpha, light);
+		HitVfxVertex.put(buffer, entity, tx + sx, ty + sy, tz + sz, u1, v0, rCol, gCol, bCol, alpha, light);
 	}
 }

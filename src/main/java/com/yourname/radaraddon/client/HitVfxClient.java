@@ -1,14 +1,17 @@
 package com.yourname.radaraddon.client;
 
+import com.yourname.radaraddon.client.particle.HitDecalParticle;
 import com.yourname.radaraddon.client.particle.HitGlowParticle;
 import com.yourname.radaraddon.client.particle.HitSparkParticle;
 import com.yourname.radaraddon.init.ModParticles;
 import com.yourname.radaraddon.sfx.hit.HitSfxEvent;
 import com.yourname.radaraddon.sfx.hit.HitSfxMaterial;
+import com.yourname.radaraddon.sfx.hit.HitVfxMarks;
 import com.yourname.radaraddon.sfx.hit.HitVfxMath;
 import com.yourname.radaraddon.sfx.hit.HitVfxPlan;
 import com.yourname.radaraddon.vs2.ShipAnchor;
 import com.yourname.radaraddon.vs2.ShipAnchorPoint;
+import com.yourname.radaraddon.vs2.ShipPointTransform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -22,6 +25,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -37,6 +41,13 @@ public final class HitVfxClient {
 	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
 	private static final RandomSource RANDOM = RandomSource.create();
 	private static final double[] UP = {0, 1, 0};
+	/** VFX-HIT-2: dark marks alive, oldest first (at most {@link HitVfxMarks#MAX_DECALS}). */
+	private static final java.util.ArrayDeque<HitDecalParticle> DECALS = new java.util.ArrayDeque<>();
+	/** VFX-HIT-2: render transform per ship for this frame (one lookup per ship per frame for all marks). */
+	private static final java.util.HashMap<Long, Object> FRAME_SHIPS = new java.util.HashMap<>();
+	private static final Object NO_SHIP = new Object();
+	private static long frame, shipsFrame = -1;
+	private static int decalSeq;
 
 	private static long budgetTick = Long.MIN_VALUE;
 	private static int budgetUsed;
@@ -62,13 +73,14 @@ public final class HitVfxClient {
 		HitVfxPlan p = HitVfxPlan.of(e.kind, e.material, e.caliber, e.count(), e.dir(), e.normal(), dist, setting(mc),
 				HitSfxClientConfig.vfxIntensity());
 		if (p.empty) return;
+		HitVfxMarks m = HitVfxMarks.of(e.kind, e.material, e.caliber, e.count(), e.exit, dist, setting(mc), HitSfxClientConfig.vfxIntensity());
 		long now = level.getGameTime();
 		if (now != budgetTick) {
 			budgetTick = now;
 			budgetUsed = 0;
 		}
-		boolean flashOnly = budgetUsed + p.total() > MAX_PER_TICK;
-		budgetUsed += flashOnly ? 2 : p.total();
+		boolean flashOnly = budgetUsed + p.total() + m.total() > MAX_PER_TICK;
+		budgetUsed += flashOnly ? 2 : p.total() + m.total();
 		int s = p.style;
 		double[] n = p.n;
 		double k = p.k;
@@ -146,6 +158,178 @@ public final class HitVfxClient {
 		}
 		if (p.style == HitVfxPlan.STYLE_PENETRATE && k > 1.0) vanilla(mc, ParticleTypes.CAMPFIRE_COSY_SMOKE, face, 0, 0.04, 0);
 		if (p.debris > 0 || p.dust > 0) surface(mc, level, p, at, face, toCam, dist);
+		if (m.decal != HitVfxMarks.DECAL_NONE) decal(mc, level, e, m, anchor);
+		if (m.spall()) spall(mc, p, m, at, cam, dist);
+	}
+
+	// ---- VFX-HIT-2: spall off the back of the armour -----------------------------------------------------------------
+
+	private static void spall(Minecraft mc, HitVfxPlan p, HitVfxMarks m, Vec3 at, Vec3 cam, double camDist) {
+		double[] d = p.d;
+		double k = p.k;
+		Vec3 o = at.add(d[0] * (m.exit + 0.1), d[1] * (m.exit + 0.1), d[2] * (m.exit + 0.1));
+		double dist = cam.distanceTo(o);
+		Vec3 toCam = dist > 1.0e-3 ? cam.subtract(o).scale(1.0 / dist) : new Vec3(-d[0], -d[1], -d[2]);
+		glow(mc, pull(o, toCam, m.spallFlash, dist), Vec3.ZERO, 3, m.spallFlash, m.spallFlash * 1.4f, 0xFFD08A, 1f, true, true,
+				HitGlowParticle.SPRITE_GLOW, false);
+		float width = (float) (0.02 + 0.04 * k);
+		for (int i = 0; i < m.spallSparks; i++) {
+			double[] dir = HitVfxMath.cone(d, Math.toRadians(40), RANDOM.nextDouble(), RANDOM.nextDouble());
+			double v = (0.3 + 0.5 * RANDOM.nextDouble()) * (0.8 + 0.4 * k);
+			spark(mc, o, dir, v, 6 + RANDOM.nextInt(7), width, 2.0f, 0xFFE0A0, 0xFF5010, 0.4f, 0.9f, false, true, false);
+		}
+		for (int i = 0; i < m.spallChips; i++) {
+			double[] dir = HitVfxMath.cone(d, Math.toRadians(45), RANDOM.nextDouble(), RANDOM.nextDouble());
+			double v = 0.25 + 0.35 * RANDOM.nextDouble();
+			spark(mc, o, dir, v, 18 + RANDOM.nextInt(14), (float) (0.03 + 0.04 * k), 0.4f, CHIP, CHIP, 1.0f, 0.97f, true, false, false);
+		}
+		for (int i = 0; i < m.spallEmbers; i++) {
+			double[] dir = HitVfxMath.cone(d, Math.toRadians(55), RANDOM.nextDouble(), RANDOM.nextDouble());
+			double v = 0.1 + 0.2 * RANDOM.nextDouble();
+			spark(mc, o, dir, v, 18 + RANDOM.nextInt(16), (float) (0.03 + 0.03 * k), 0.5f, EMBER_HOT, EMBER_COOL, 0.9f, 0.96f, true, true, false);
+		}
+		for (int i = 0; i < m.spallSmoke; i++) {
+			vanilla(mc, ParticleTypes.SMOKE, o, d[0] * 0.05 + jitter(0.02), d[1] * 0.05 + 0.02, d[2] * 0.05 + jitter(0.02));
+		}
+	}
+
+	// ---- VFX-HIT-2: marks on the struck face -------------------------------------------------------------------------
+
+	private static void decal(Minecraft mc, ClientLevel level, HitSfxEvent e, HitVfxMarks m, ShipAnchorPoint anchor) {
+		boolean onShip = anchor != null;
+		int face = e.face;
+		if (face < 0 && !onShip) face = HitVfxMath.face(e.normal());   // world hits from sources without a face: snap the normal
+		double[] nf = HitVfxMath.faceNormal(face);
+		double[][] ax = HitVfxMath.faceAxes(face);
+		if (nf == null || ax == null) return;
+		double[] pt = onShip ? new double[]{e.lx, e.ly, e.lz} : new double[]{e.x, e.y, e.z};
+		BlockPos bp = BlockPos.containing(pt[0] - nf[0] * 0.01, pt[1] - nf[1] * 0.01, pt[2] - nf[2] * 0.01);
+		if (!level.isLoaded(bp)) return;
+		BlockState st = level.getBlockState(bp);
+		if (st.isAir() || !st.isCollisionShapeFullBlock(level, bp)) return;
+		ShipPointTransform t = onShip ? ShipAnchor.renderTransform(level, anchor.shipId) : null;
+		if (onShip && t == null) return;
+		// long axis of a scrape: the face axis the shot's direction (in the hit's frame) runs along most
+		double[] dl = onShip ? localDir(t, pt, e.dir()) : HitVfxMath.unit(e.dx, e.dy, e.dz);
+		boolean alongV = m.decal == HitVfxMarks.DECAL_SCRAPE && Math.abs(HitVfxMath.dot(dl, ax[1])) > Math.abs(HitVfxMath.dot(dl, ax[0]));
+		double[] l = alongV ? ax[1] : ax[0], s = alongV ? ax[0] : ax[1];
+		double[] nAxis = {Math.abs(nf[0]), Math.abs(nf[1]), Math.abs(nf[2])};
+		double hl = Math.min(0.48, m.halfU), hs = Math.min(0.48, m.halfV);
+		int[] b = {bp.getX(), bp.getY(), bp.getZ()};
+		double cl = HitVfxMath.clampOnFace(HitVfxMath.dot(pt, l), hl, (int) Math.round(HitVfxMath.dot(new double[]{b[0], b[1], b[2]}, l)));
+		double cs = HitVfxMath.clampOnFace(HitVfxMath.dot(pt, s), hs, (int) Math.round(HitVfxMath.dot(new double[]{b[0], b[1], b[2]}, s)));
+		double plane = HitVfxMath.dot(new double[]{b[0], b[1], b[2]}, nAxis) + (HitVfxMath.dot(nf, nAxis) > 0 ? 1 : 0);
+		double off = 0.01 + 0.0015 * (decalSeq++ & 7);
+		double sign = HitVfxMath.dot(nf, nAxis) > 0 ? 1 : -1;
+		double[] c = new double[3];
+		for (int i = 0; i < 3; i++) c[i] = l[i] * cl + s[i] * cs + nAxis[i] * (plane + sign * off);
+		boolean round = m.decal != HitVfxMarks.DECAL_SCRAPE;
+		boolean fu = round && RANDOM.nextBoolean(), fv = round && RANDOM.nextBoolean();
+		int sprite = switch (m.decal) {
+			case HitVfxMarks.DECAL_SCRAPE -> HitDecalParticle.SPRITE_SCRAPE;
+			case HitVfxMarks.DECAL_HOLE -> HitDecalParticle.SPRITE_HOLE;
+			case HitVfxMarks.DECAL_CHIP -> HitDecalParticle.SPRITE_CHIP;
+			case HitVfxMarks.DECAL_SPLINTER -> HitDecalParticle.SPRITE_SPLINTER;
+			default -> HitDecalParticle.SPRITE_DENT;
+		};
+		HitDecalParticle dark = decalQuad(mc, level, anchor, t, c, l, s, hl, hs, 0, alongV, fu, fv, sprite,
+				HitVfxMarks.DECAL_LIFE + RANDOM.nextInt(40), HitVfxMarks.DECAL_FADE, false, 0xFFFFFF, 0.92f, b);
+		if (dark != null) {
+			while (DECALS.size() >= HitVfxMarks.MAX_DECALS) {
+				HitDecalParticle old = DECALS.pollFirst();
+				if (old != null) old.expire();
+			}
+			DECALS.addLast(dark);
+		}
+		if (m.hot > 0) {
+			decalQuad(mc, level, anchor, t, c, l, s, hl * 1.2, hs * 1.6, sign * 0.004, alongV, false, false, HitDecalParticle.SPRITE_GLOW,
+					m.hot, 1, true, 0xFFC060, 0.95f, b);
+		}
+	}
+
+	/** One mark quad: corners a, b, c, d around centre c (in the hit's frame), wound outwards; null if not created. */
+	private static HitDecalParticle decalQuad(Minecraft mc, ClientLevel level, ShipAnchorPoint anchor, ShipPointTransform t, double[] c, double[] l,
+	                                          double[] s, double hl, double hs, double lift, boolean swapped, boolean fu, boolean fv, int sprite,
+	                                          int life, int fade, boolean hot, int rgb, float alpha, int[] b) {
+		double[] nAxis = {0, 0, 0};
+		double[][] q = {{-hl, -hs}, {hl, -hs}, {hl, hs}, {-hl, hs}};
+		float[][] uv = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+		int[] order = swapped ? new int[]{0, 3, 2, 1} : new int[]{0, 1, 2, 3};   // l x s = -normal when swapped: keep the outward winding
+		double[] loc = new double[12], wld = new double[12];
+		float[] uvs = new float[8];
+		double[] lv = {l[1] * s[2] - l[2] * s[1], l[2] * s[0] - l[0] * s[2], l[0] * s[1] - l[1] * s[0]};
+		for (int i = 0; i < 3; i++) nAxis[i] = (swapped ? -lv[i] : lv[i]);
+		for (int k = 0; k < 4; k++) {
+			int j = order[k];
+			for (int i = 0; i < 3; i++) loc[k * 3 + i] = c[i] + l[i] * q[j][0] + s[i] * q[j][1] + nAxis[i] * lift;
+			uvs[k * 2] = fu ? 1 - uv[j][0] : uv[j][0];
+			uvs[k * 2 + 1] = fv ? 1 - uv[j][1] : uv[j][1];
+		}
+		if (t != null) {
+			for (int k = 0; k < 4; k++) {
+				double[] w = t.point(loc[k * 3], loc[k * 3 + 1], loc[k * 3 + 2]);
+				if (w == null) return null;
+				System.arraycopy(w, 0, wld, k * 3, 3);
+			}
+		} else {
+			System.arraycopy(loc, 0, wld, 0, 12);
+		}
+		double cx = (wld[0] + wld[6]) * 0.5, cy = (wld[1] + wld[7]) * 0.5, cz = (wld[2] + wld[8]) * 0.5;
+		Particle p = mc.particleEngine.createParticle(ModParticles.HIT_DECAL.get(), cx, cy, cz, 0, 0, 0);
+		if (!(p instanceof HitDecalParticle d)) return null;
+		return d.setup(anchor != null ? anchor.shipId : 0L, loc, wld, uvs, b[0], b[1], b[2], sprite, life, fade, hot, rgb, alpha);
+	}
+
+	/** The shot's direction in the ship's frame: the render transform's axes (images of the unit axes), transposed. */
+	private static double[] localDir(ShipPointTransform t, double[] p, double[] worldDir) {
+		double[] w = HitVfxMath.unit(worldDir[0], worldDir[1], worldDir[2]);
+		double[] o = t.point(p[0], p[1], p[2]);
+		double[] ex = t.point(p[0] + 1, p[1], p[2]), ey = t.point(p[0], p[1] + 1, p[2]), ez = t.point(p[0], p[1], p[2] + 1);
+		if (o == null || ex == null || ey == null || ez == null) return w;
+		double[][] cols = {{ex[0] - o[0], ex[1] - o[1], ex[2] - o[2]}, {ey[0] - o[0], ey[1] - o[1], ey[2] - o[2]}, {ez[0] - o[0], ez[1] - o[1], ez[2] - o[2]}};
+		return HitVfxMath.unit(HitVfxMath.dot(cols[0], w), HitVfxMath.dot(cols[1], w), HitVfxMath.dot(cols[2], w));
+	}
+
+	/**
+	 * A mark's four corners in world space now ({@code out}, 12 values). On a ship through its render transform, looked up once
+	 * per ship per frame when {@code render} (else at tick); if the ship is not known here, the corners saved at spawn.
+	 */
+	public static void corners(net.minecraft.world.level.Level level, long shipId, double[] local, double[] world, double[] out, boolean render) {
+		if (shipId == 0L) {
+			System.arraycopy(local, 0, out, 0, 12);
+			return;
+		}
+		ShipPointTransform t;
+		if (render) {
+			if (shipsFrame != frame) {
+				FRAME_SHIPS.clear();
+				shipsFrame = frame;
+			}
+			Object o = FRAME_SHIPS.computeIfAbsent(shipId, id -> {
+				ShipPointTransform r = ShipAnchor.renderTransform(level, id);
+				return r == null ? NO_SHIP : r;
+			});
+			t = o instanceof ShipPointTransform pt ? pt : null;
+		} else {
+			t = ShipAnchor.renderTransform(level, shipId);
+		}
+		if (t != null) {
+			for (int k = 0; k < 4; k++) {
+				double[] w = t.point(local[k * 3], local[k * 3 + 1], local[k * 3 + 2]);
+				if (w == null) {
+					System.arraycopy(world, 0, out, 0, 12);
+					return;
+				}
+				System.arraycopy(w, 0, out, k * 3, 3);
+			}
+			return;
+		}
+		System.arraycopy(world, 0, out, 0, 12);
+	}
+
+	@SubscribeEvent
+	public static void onRenderStage(RenderLevelStageEvent e) {
+		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) frame++;
 	}
 
 	/** Towards the camera by a billboard's half size (at most 1.5 blocks, never past the camera). */
@@ -223,5 +407,7 @@ public final class HitVfxClient {
 	public static void onLogout(ClientPlayerNetworkEvent.LoggingOut e) {
 		budgetTick = Long.MIN_VALUE;
 		budgetUsed = 0;
+		DECALS.clear();
+		FRAME_SHIPS.clear();
 	}
 }

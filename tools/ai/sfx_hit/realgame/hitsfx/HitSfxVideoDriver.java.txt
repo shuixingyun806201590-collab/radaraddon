@@ -70,11 +70,14 @@ public final class HitSfxTestDriver {
       {19.0, Y + 3.0, 34.0, 25, Y + 0.0, 40.5},    // E water
       {33.5, Y + 2.8, 44.0, 40, Y + 1.5, 50.5},    // F autocannon on iron
       {33.5, Y + 2.8, 54.0, 40, Y + 1.5, 60.5},    // G planks
-      {33.5, Y + 2.8, 64.0, 40, Y + 1.5, 70.5}};   // H stone
+      {33.5, Y + 2.8, 64.0, 40, Y + 1.5, 70.5},    // H stone
+      {33.5, Y + 2.8, 60.0, 40, Y + 1.5, 70.5},    // I (flyby; the H stone stays in view with its marks)
+      {47.0, Y + 3.0, 74.5, 41, Y + 1.5, 80.5}};   // J behind the plate
 
   static void vfxCamera(ServerLevel lv, ServerPlayer pl) {
     int lane = (int) ((t - 130) / 120);   // lanes fire at 160 + 120 i; the camera moves 30 ticks earlier
     if (t < 130 || lane >= VFX_CAM.length) { pl.teleportTo(lv, 22.5, Y + 3, -9.5, -28f, 14f); return; }
+    if (lane == 8 && t < 1210) { pl.teleportTo(lv, 22.5, Y + 3, -9.5, -28f, 14f); return; }   // I keeps the stand (flyby past the camera)
     double[] c = VFX_CAM[lane];
     double dx = c[3] - c[0], dy = c[4] - c[1], dz = c[5] - c[2];
     float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
@@ -108,8 +111,9 @@ public final class HitSfxTestDriver {
       fill(lv, 40, Y, 48, 43, Y + 4, 52, Blocks.IRON_BLOCK.defaultBlockState());       // F autocannon target
       fill(lv, 40, Y, 58, 41, Y + 4, 62, Blocks.OAK_PLANKS.defaultBlockState());       // G planks
       fill(lv, 40, Y, 68, 42, Y + 4, 72, Blocks.STONE.defaultBlockState());            // H stone
+      fill(lv, 40, Y, 78, 40, Y + 3, 83, Blocks.IRON_BLOCK.defaultBlockState());       // J 1-block plate, open behind (spall)
     }
-    if (t >= 40 && t < 1240) {
+    if (t >= 40 && t < 1360) {
       if (Boolean.getBoolean("sfx.vfx")) vfxCamera(lv, pl);                          // VFX-HIT-1: a close camera per lane
       else pl.teleportTo(lv, 22.5, Y + 3, -9.5, -28f, 14f);                           // hold the camera still
     }
@@ -126,7 +130,8 @@ public final class HitSfxTestDriver {
     if (t >= 880 && t < 890) { if (t == 880) mark("G  machine gun -> planks"); shoot(lv, "createbigcannons:machine_gun_bullet", new Vec3(30, eye, 60.5), dir(6, 0)); }
     if (t == 1000) { mark("H  AP shot -> stone"); shoot(lv, "createbigcannons:ap_shot", new Vec3(20, eye, 70.5), dir(8, 0)); }
     if (t == 1120) { mark("I  autocannon round passing 2.5 blocks from the camera (supersonic crack)"); shoot(lv, "createbigcannons:ap_autocannon", new Vec3(5, Y + 4.6, -6.5), dir(6, 0)); }
-    if (t == 1240) { mark("END"); LOG.info("[SFXTEST] END"); done = true; }
+    if (t == 1240 && Boolean.getBoolean("sfx.vfx")) { mark("J  AP shot through a 1-block iron plate, seen from behind (spall)"); shoot(lv, "createbigcannons:ap_shot", new Vec3(10, eye, 80.5), dir(8, 0)); }
+    if (t == (Boolean.getBoolean("sfx.vfx") ? 1360 : 1240)) { mark("END"); LOG.info("[SFXTEST] END"); done = true; }
   }
 
   /** Client side: counts every sound the client plays (ours and CBC's) per client tick. */

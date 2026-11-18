@@ -1,15 +1,21 @@
 package com.yourname.radaraddon.client.particle;
 
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.yourname.radaraddon.client.HitVfxRenderType;
+import com.yourname.radaraddon.client.HitVfxVertex;
 import com.yourname.radaraddon.vs2.ShipAnchor;
 import com.yourname.radaraddon.vs2.ShipAnchorPoint;
+import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.client.particle.TextureSheetParticle;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /**
  * VFX-HIT-1 soft billboard (card 3.6): flash and glow (fake light; additive, full bright), hot spot and fire tongue (translucent,
@@ -102,9 +108,36 @@ public class HitGlowParticle extends TextureSheetParticle {
 		return size0 + (size1 - size0) * f;
 	}
 
+	/** Additive light (flash, glow), self-lit glow (hot spot, fire) or lit matter (dust). VFX-HIT-2: shader-pack aware. */
 	@Override
 	public ParticleRenderType getRenderType() {
-		return additive ? HitVfxRenderType.ADDITIVE : ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+		return additive ? HitVfxRenderType.ADDITIVE : bright ? HitVfxRenderType.GLOW : ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+	}
+
+	/** SingleQuadParticle's camera-facing quad, written in the batch's layout (VFX-HIT-2, {@link HitVfxVertex}). */
+	@Override
+	public void render(VertexConsumer buffer, Camera camera, float partialTick) {
+		ParticleRenderType type = getRenderType();
+		if (HitVfxVertex.skip(type)) return;
+		boolean entity = HitVfxVertex.entity(type);
+		Vec3 cam = camera.getPosition();
+		float px = (float) (Mth.lerp(partialTick, this.xo, this.x) - cam.x);
+		float py = (float) (Mth.lerp(partialTick, this.yo, this.y) - cam.y);
+		float pz = (float) (Mth.lerp(partialTick, this.zo, this.z) - cam.z);
+		Quaternionf q = camera.rotation();
+		float size = getQuadSize(partialTick);
+		Vector3f[] c = {new Vector3f(-1f, -1f, 0f), new Vector3f(-1f, 1f, 0f), new Vector3f(1f, 1f, 0f), new Vector3f(1f, -1f, 0f)};
+		for (Vector3f v : c) {
+			v.rotate(q);
+			v.mul(size);
+			v.add(px, py, pz);
+		}
+		float u0 = getU0(), u1 = getU1(), v0 = getV0(), v1 = getV1();
+		int light = getLightColor(partialTick);
+		HitVfxVertex.put(buffer, entity, c[0].x(), c[0].y(), c[0].z(), u1, v1, rCol, gCol, bCol, alpha, light);
+		HitVfxVertex.put(buffer, entity, c[1].x(), c[1].y(), c[1].z(), u1, v0, rCol, gCol, bCol, alpha, light);
+		HitVfxVertex.put(buffer, entity, c[2].x(), c[2].y(), c[2].z(), u0, v0, rCol, gCol, bCol, alpha, light);
+		HitVfxVertex.put(buffer, entity, c[3].x(), c[3].y(), c[3].z(), u0, v1, rCol, gCol, bCol, alpha, light);
 	}
 
 	@Override
