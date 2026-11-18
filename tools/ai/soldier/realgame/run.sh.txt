@@ -6,7 +6,7 @@ rm -rf $RG/game/saves/soldier $RG/game/soldier-test.log
 mkdir -p $RG/game/saves
 cp -r $RG/world-pristine $RG/game/saves/soldier && rm -f $RG/game/saves/soldier/session.lock
 # 无焦点时不暂停（Xvfb 里窗口没有焦点，集成服务端会停 tick）、不弹教程、视距 8
-printf 'pauseOnLostFocus:false\ntutorialStep:none\nonboardAccessibility:false\nskipMultiplayerWarning:true\nrenderDistance:8\nsimulationDistance:8\nfov:0.0\n' > $RG/game/options.txt
+printf 'pauseOnLostFocus:false\ntutorialStep:none\nonboardAccessibility:false\nskipMultiplayerWarning:true\nrenderDistance:8\nsimulationDistance:8\nfov:0.0\nlang:zh_cn\n' > $RG/game/options.txt
 unset JAVA_TOOL_OPTIONS
 Xvfb ${XD:-:99} -screen 0 1280x720x24 >/dev/null 2>&1 &
 XPID=$!
