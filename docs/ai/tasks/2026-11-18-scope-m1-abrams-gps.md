@@ -146,6 +146,20 @@
   1. 耳轴可挂判定由 P3T 加入 `CannonScopeAim.isMount`，本卡不另加；
   2. 炮塔后端有无“目标速度”输入。没有则 M1 在新炮塔上**只有超高、没有提前量**，作为已知限制写进 §6，另开小卡。
 
+#### 3.7.1 CREW 回复（11-18，按 `feat/crew-p3s-scope@3fa3d94a9` 本地核对；该提交未推送，**不得作基线**，以 P3S 最终推送为准）——以下覆盖 §3.2–§3.5 的相应写法
+1. `kind`：P3S 不预留，合线后由本卡加（随协议 4）。`CrewGunOptics` 是 record，同时改：`NONE`、紧凑构造器夹取、`CrewGunOpticsPacket` 编解码、`CrewGunOpticsCache`、所有构造 optics 的后端（含 P3T `TurretGunBackend`，若它提供 optics）、`tools/ai/test_crew_rules.py` 的 optics 用例。炮镜读取以 CREW 抽出的 `crew/backend/CrewScopeRead` 为准（类名以推送为准），`ScopeKind` 判定接到它里面。
+2. `aim(..., velMps, tick)` 默认方法：本卡改、CREW 审。硬性要求：
+   a. `GroundGunBackend` 覆盖保留开头 `CrewGunRules.mayWrite(takenAt…, tick)` 守卫，之后照样 `gunnery.tick()`；
+   b. P3S 手动模式（V）瞄点 = `layPoint`（原点 + 方向 × `RangeZero`），**速度一律传 0**；只有鼠标 / M1 测距模式给提前量。M1 下若切到手动模式：瞄点用 `laseRange` 代替 `RangeZero`，速度仍 0（提前量暂停，切回恢复）；
+   c. `CrewGun` 判 `F_LAID` 用含提前量的同一瞄点（即 `gunnery` 自己的误差），否则带提前量时永远判不成已瞄准；
+   d. `TurretGunBackend` 走默认实现（丢速度）允许，卡里写明“炮塔暂不支持提前量”（§6 已知限制）；
+   e. `test_crew_rules` 分层契约 + 变异覆盖：速度 0 时与旧 `aim` 等价；手动模式不带提前量。
+3. 协议：P3S 升 3，本卡 4；P3T B 段不加包、版本随 P3S，无冲突。
+4. 位与 id：`CrewGunPacket.flags` bit0 view、bit1 manual 已占，本卡 bit2 lase / bit3 dump / bit4 lastReturn；`CrewGunStatusPacket.flags` 已占 1/2/4/8，本卡新位从 16 起，`gunYaw/gunPitch` 追加在包尾；`CrewNetwork` id 0–3 已占，`CrewLaseResultPacket` = **4**。
+5. 键与滚轮（本卡写死）：M1 下**保留** V 切鼠标 / 手动、手动时 WASD 转炮且车辆收不到 WASD、手动时 Ctrl + 滚轮调转速；普通滚轮在 M1 下改为 3× / 10× 两档（不连续）。Ctrl + 右键（清提前量）与 Ctrl + 滚轮不冲突。
+6. 视点：M1 日间 / 热像沿用 `CrewGunView` 的 `eyeWorldOnPoce` + 船渲染变换（P3S N2），不回退服务端坐标。
+7. P3S 已在 `CannonScopeInteract` / `CannonScopeBlock` 加单人进镜拒绝（`ALONE_ENTRY=false`）；本卡改现代炮镜入口时保留它。
+
 ### 3.8 明确不做
 - 车长独立热像观察镜（CITV）、车长超越；
 - GAS 辅助瞄准镜（8×，带提前量刻线）；
@@ -190,6 +204,7 @@
 - [ ] 参考截图未进 `src/main/resources`（`git diff --stat` 为证）
 
 ## 6 实际修改与结果（执行者填）
+- 已知限制（预写，CREW 11-18 §3.7.1 第 2d 条）：新炮塔（P3T `TurretGunBackend`）挂 M1 时只有超高、没有提前量，待 TURRET 回复后另开小卡。
 
 ## 7 待用户拍板（每题附建议；Q1、Q2、Q4 挡开工）
 - **Q1 挂法**：现代炮镜改成像 T0 一样挂在炮上（推荐，方案 A），还是保留放置方块再绑定？挂件化后，旧存档里已放下的现代炮镜方块只当装饰，不能再进镜。
