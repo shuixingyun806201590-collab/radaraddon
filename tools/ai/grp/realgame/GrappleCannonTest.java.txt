@@ -85,6 +85,9 @@ public final class GrappleCannonTest {
 	private static int deleteTick = -1, knockTick = -1, c1Ready = -1, c1Fired = -1, c1AnchorTick = -1, c1Arrive = -1;
 	private static int handStep, handWait, refireAt = -1, refireChecked = -1, knockLetGo = -1;
 	private static boolean handLoaded, refire, refireOk;
+	private static int deleteLetGo = -1;
+	private static ItemStack tryStack;
+	private static String handRefused = "";
 	private static long firstRope = -1;
 	private static int c1HookLeft = -1;
 	private static double raftX0 = Double.NaN, raftPulled;
@@ -165,6 +168,7 @@ public final class GrappleCannonTest {
 		}
 		if (t >= 76 && t < 96) { closeUp = t < 86 ? 1 : 2; if (t == 84) GrappleVsClient.SHOT = "grp-art-breech"; if (t == 94) GrappleVsClient.SHOT = "grp-art-muzzle"; }
 		if (t == 96) closeUp = 0;
+		if (t == 73) unloadCheck(level);
 		if (t == 75) aim(level);
 		if (t >= 80 && c1Ready < 0) handLoadC1(server, level);
 		if (c1Ready > 0 && tick == c1Ready + 20 && !refire) GrappleVsClient.SHOT = "grp-b1-before";
@@ -210,6 +214,10 @@ public final class GrappleCannonTest {
 			VSGameUtilsKt.getShipObjectWorld(level).deleteShip(target);
 			deleteTick = tick;
 			say("target ship deleted");
+		}
+		if (deleteTick > 0 && deleteLetGo < 0 && GrappleTethers.all().stream().noneMatch(r -> target != null && r.shipB == target.getId())) {
+			deleteLetGo = tick - deleteTick;
+			say("C1's rope let go " + deleteLetGo + " ticks after the ship was deleted");
 		}
 		if (t == 3000 || (deleteTick > 0 && tick - deleteTick > 60)) finish();
 	}
@@ -371,7 +379,31 @@ public final class GrappleCannonTest {
 				handStep = 1;
 			}
 			case 1 -> {
-				if (!qbe.isOpen()) return;
+				if (!qbe.isOpen() || qbe.onInteractionCooldown()) return;
+				if (!refire) {
+					// B-a review r1 medium 3: a CBC solid shot and a powder charge by hand through the breech - refused
+					handStep = 10;
+					return;
+				}
+				handStep = 12;
+			}
+			case 10, 11 -> {
+				if (qbe.onInteractionCooldown()) return;
+				Block munition = cbc(handStep == 10 ? "solid_shot" : "powder_charge");
+				tryStack = new ItemStack(munition.asItem(), 3);
+				pl.setItemInHand(InteractionHand.MAIN_HAND, tryStack);
+				boolean r = qf.onInteractWhileAssembled(pl, bpos, o.getOpposite(), InteractionHand.MAIN_HAND, level, (Contraption) c, be, info, p);
+				BlockEntity first = c.presentBlockEntities.get(c.getStartPos());
+				BlockState held = first instanceof IBigCannonBlockEntity cbe ? cbe.cannonBehavior().block().state() : null;
+				boolean refused = held != null && held.isAir() && pl.getMainHandItem().getCount() == 3;
+				handRefused += (handStep == 10 ? "solid shot " : ", powder ") + (refused ? "refused" : "TAKEN (" + held + ")");
+				say("C1 breech open, " + munition + " in hand -> " + r + "; first barrel holds " + held + "; stack left " + pl.getMainHandItem().getCount());
+				pl.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+				if (handStep == 11) verdict(!handRefused.contains("TAKEN"), "B1 C1's breech by hand: " + handRefused + " (review r1 medium 3)");
+				handStep++;
+			}
+			case 12 -> {
+				if (qbe.onInteractionCooldown()) return;
 				ItemStack stack = new ItemStack(RadarAddonMod.GRAPPLE_HOOK_ITEM.get(), 3);
 				pl.setItemInHand(InteractionHand.MAIN_HAND, stack);
 				boolean r = qf.onInteractWhileAssembled(pl, bpos, o.getOpposite(), InteractionHand.MAIN_HAND, level, (Contraption) c, be, info, p);
@@ -394,6 +426,28 @@ public final class GrappleCannonTest {
 			}
 			default -> { }
 		}
+	}
+
+	/**
+	 * B-a review r1 medium 1: a hook bound to C2, then its chunk unloads under it (setRemoved(UNLOADED_TO_CHUNK), what the
+	 * section manager does; remove() is never called) - its shot must not stay in GrappleCannons' table.
+	 */
+	private static void unloadCheck(ServerLevel level) {
+		PitchOrientedContraptionEntity p = poce(level, MOUNTS.get("C2"));
+		if (p == null || !(p.getContraption() instanceof MountedBigCannonContraption c)) {
+			verdict(false, "B1 unload check: C2 not assembled");
+			return;
+		}
+		GrappleHookProjectile hook = RadarAddonMod.GRAPPLE_HOOK_ENTITY.get().create(level);
+		hook.setPos(p.getX(), p.getY() + 4, p.getZ());
+		level.addFreshEntity(hook);
+		int before = com.yourname.radaraddon.grapple.GrappleCannons.inFlight();
+		com.yourname.radaraddon.grapple.GrappleCannons.bind(level, p, c, hook);
+		int bound = com.yourname.radaraddon.grapple.GrappleCannons.inFlight();
+		hook.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+		int after = com.yourname.radaraddon.grapple.GrappleCannons.inFlight();
+		verdict(bound == before + 1 && after == before,
+				"B1 a hook in flight unloaded with its chunk leaves no shot behind (in flight " + before + " -> bound " + bound + " -> unloaded " + after + "; review r1 medium 1)");
 	}
 
 	/** C3 up 3 degrees (out to the miss range), C4 down 10 degrees (into the water), well before they fire. */
@@ -519,7 +573,8 @@ public final class GrappleCannonTest {
 		verdict(knockLetGo >= 0 && knockLetGo <= 20, "B1 knocking out the hooked wall block let go of C5's rope within 20 ticks (" + knockLetGo + ")");
 		verdict(refireOk, "B1 firing C1 again let go of the old rope first, one rope per cannon");
 		boolean shipRope = GrappleTethers.all().stream().anyMatch(t -> target != null && t.shipB == target.getId());
-		verdict(deleteTick > 0 && !shipRope, "B1 deleting the hooked ship let go of C1's rope");
+		verdict(deleteTick > 0 && !shipRope && deleteLetGo >= 0 && deleteLetGo <= 2,
+				"B1 deleting the hooked ship let go of C1's rope within 2 ticks (" + deleteLetGo + ")");
 		verdict(OUTCOME.getOrDefault("C3", "").startsWith("gone without"), "B1 C3 (3 degrees up) missed: " + OUTCOME.get("C3"));
 		verdict(OUTCOME.getOrDefault("C4", "").startsWith("gone without"), "B1 C4 (10 degrees down, water) missed: " + OUTCOME.get("C4"));
 		verdict(GrappleTethers.count() == 0, "B1 no rope left at the end: " + GrappleTethers.count());

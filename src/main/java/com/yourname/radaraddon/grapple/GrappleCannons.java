@@ -59,6 +59,11 @@ public final class GrappleCannons {
 				refuse(level, hook, poce, "message.radaraddon.grapple.not_grapple");
 				return;
 			}
+			// one cannon, one rope: this cannon's old rope and shot go first, so a cannon at the limit can still fire again
+			// (B-a review r1, low 1)
+			UUID cannonId = poce.getUUID();
+			GrappleTethers.releaseCannon(cannonId, "the cannon fired again");
+			SHOTS.values().removeIf(s -> s.cannon().equals(cannonId));
 			if (GrappleTethers.count() + SHOTS.size() >= TetherMath.MAX_TETHERS) {
 				refuse(level, hook, poce, "message.radaraddon.grapple.limit");
 				return;
@@ -73,9 +78,6 @@ public final class GrappleCannons {
 			Vec3 muzzle = poce.toGlobalVector(muzzleLocal, 1.0F);
 			Vec3 launch = ship == null ? muzzle : VsPhysics.pointToWorld(ship, muzzle, false);
 			if (launch == null) launch = hook.position();
-			UUID cannonId = poce.getUUID();
-			GrappleTethers.releaseCannon(cannonId, "the cannon fired again");
-			SHOTS.values().removeIf(s -> s.cannon().equals(cannonId));
 			hook.markBound(launch);
 			SHOTS.put(hook.getUUID(), new GrappleShot(cannonId, muzzleLocal, shipId, TetherMath.tmaxNewtons(power(cannon)), launch));
 		} catch (RuntimeException e) {
@@ -109,6 +111,11 @@ public final class GrappleCannons {
 		t.attachCannon(shot.cannon(), shot.muzzleLocal(), hook.getUUID(), cell.immutable(), level);
 		hook.setAnchor(shipId, point, world);
 		return true;
+	}
+
+	/** Hooks bound and still flying (each holds one of the 64 until it anchors, misses or leaves the world). */
+	public static int inFlight() {
+		return SHOTS.size();
 	}
 
 	public static void miss(GrappleHookProjectile hook, String why) {

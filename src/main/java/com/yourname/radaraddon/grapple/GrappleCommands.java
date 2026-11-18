@@ -135,7 +135,8 @@ public final class GrappleCommands {
 	}
 
 	private static int list(CommandContext<CommandSourceStack> c) {
-		StringBuilder s = new StringBuilder("ropes: ").append(GrappleTethers.count()).append(" / ").append(TetherMath.MAX_TETHERS);
+		StringBuilder s = new StringBuilder("ropes: ").append(GrappleTethers.count()).append(" / ").append(TetherMath.MAX_TETHERS)
+				.append(", hooks in flight: ").append(GrappleCannons.inFlight());
 		double mainSum = 0, physSum = 0;
 		int n = 0;
 		for (GrappleTether t : GrappleTethers.all()) {

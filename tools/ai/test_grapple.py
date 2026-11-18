@@ -502,6 +502,11 @@ def method_body(src, head):
     raise ValueError(head)
 
 
+def order_in(text, *parts):
+    idx = [text.find(x) for x in parts]
+    return all(i >= 0 for i in idx) and idx == sorted(idx)
+
+
 def strip_strings(src):
     """Code without the package line, comments and string literals (a mixin names the bridge it reflects on in a string)."""
     src = re.sub(r"^package [\w.]+;", "", src, flags=re.M)
@@ -549,6 +554,12 @@ def ba_checks(g):
         ('remove(t.id, "hook gone")' in g["Tethers"] and "GrappleTethers.hookGone(hook.getUUID()" in can and "hook.discard();" in g["Tethers"],
          "hook gone lets go of the rope; a rope let go loses its hook"),
         ("GrappleTethers.releaseCannon(cannonId" in can, "B1 one cannon, one rope: firing again lets go of the old one"),
+        (order_in(method_body(can, "public static void bind("), "GrappleTethers.releaseCannon(cannonId", "SHOTS.values().removeIf(s -> s.cannon().equals(cannonId));",
+                  "GrappleTethers.count() + SHOTS.size() >= TetherMath.MAX_TETHERS"),
+         "a cannon's own old rope and shot go before the limit check (B-a review r1 low 1)"),
+        ("public void onRemovedFromWorld() {" in hook and "super.onRemovedFromWorld();" in method_body(hook, "public void onRemovedFromWorld(")
+         and "GrappleCannons.hookGone(this, why == null ? Entity.RemovalReason.UNLOADED_TO_CHUNK : why);" in method_body(hook, "public void onRemovedFromWorld("),
+         "every way out of the world clears the hook's shot - a chunk unload never calls remove() (B-a review r1 medium 1)"),
         ("GrappleTethers.count() + SHOTS.size() >= TetherMath.MAX_TETHERS" in can, "B1 at the limit the hook is discarded with a notice"),
         ("this.anchoredAt = world;" in hook and hook.count("this.settleAnchor();") >= 2,
          "B1 the hook stays on its anchor in the tick it hits (CBC's queued move to the hit undone; B1 run: 17.5 blocks past the hull)"),
@@ -556,6 +567,8 @@ def ba_checks(g):
 
 
 BA_MUTANTS = [
+    ("Hook", "an unloaded hook keeps its shot", "GrappleCannons.hookGone(this, why == null ? Entity.RemovalReason.UNLOADED_TO_CHUNK : why);", ""),
+    ("Cannons", "the limit checked before the cannon's own rope goes", '\t\t\tUUID cannonId = poce.getUUID();\n\t\t\tGrappleTethers.releaseCannon(cannonId, "the cannon fired again");\n\t\t\tSHOTS.values().removeIf(s -> s.cannon().equals(cannonId));\n\t\t\tif (GrappleTethers.count() + SHOTS.size() >= TetherMath.MAX_TETHERS) {\n\t\t\t\trefuse(level, hook, poce, "message.radaraddon.grapple.limit");\n\t\t\t\treturn;\n\t\t\t}\n', '\t\t\tif (GrappleTethers.count() + SHOTS.size() >= TetherMath.MAX_TETHERS) {\n\t\t\t\trefuse(level, hook, poce, "message.radaraddon.grapple.limit");\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tUUID cannonId = poce.getUUID();\n\t\t\tGrappleTethers.releaseCannon(cannonId, "the cannon fired again");\n\t\t\tSHOTS.values().removeIf(s -> s.cannon().equals(cannonId));\n'),
     ("Bridge", "a naval tube takes the hook", "&& !com.yourname.radaraddon.grapple.GrappleCannons.isGrappleBlock(host);",
      "&& !(com.yourname.radaraddon.grapple.GrappleCannons.isGrappleBlock(host) || NavalCannonIds.isNavalBlock(host));"),
     ("Bridge", "the hook rides the naval rule again", "return NavalCannonIds.isNavalMunition(block);",

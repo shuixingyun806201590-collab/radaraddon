@@ -220,6 +220,20 @@ public class GrappleHookProjectile extends AbstractBigCannonProjectile {
 		if (!this.level().isClientSide()) GrappleCannons.hookGone(this, reason);
 	}
 
+	/**
+	 * Every way out of the world, the chunk unloading under a flying hook among them: that is setRemoved(UNLOADED_TO_CHUNK),
+	 * which never calls remove(), but Forge calls this when the level stops tracking the entity. Without it the hook's shot
+	 * stayed in GrappleCannons' table until a restart and counted against the 64 (B-a review r1, medium 1).
+	 */
+	@Override
+	public void onRemovedFromWorld() {
+		super.onRemovedFromWorld();
+		if (!this.level().isClientSide()) {
+			Entity.RemovalReason why = this.getRemovalReason();
+			GrappleCannons.hookGone(this, why == null ? Entity.RemovalReason.UNLOADED_TO_CHUNK : why);
+		}
+	}
+
 	@Override
 	public BlockState getRenderedBlockState() {
 		BlockState s = RadarAddonMod.GRAPPLE_HOOK_BLOCK.get().defaultBlockState();
