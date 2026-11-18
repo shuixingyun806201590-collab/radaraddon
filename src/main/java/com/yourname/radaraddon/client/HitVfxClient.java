@@ -46,8 +46,8 @@ public final class HitVfxClient {
 	/** Colours (0xRRGGBB) per style: flash, glow, spark hot / cool, hot spot. Research doc 1.0 (warm ricochet, user 11-18). */
 	private static final int[] FLASH = {0xFFE7B0, 0xFFE3A8, 0xFFC879, 0xFFE0B0};
 	private static final int[] GLOW = {0xFF8C33, 0xFF8A3A, 0xFF7322, 0xFFB070};
-	private static final int[] SPARK_HOT = {0xFFE9A8, 0xFFE39C, 0xFFC466, 0xFFD890};
-	private static final int[] SPARK_COOL = {0xFF5A0F, 0xFF6A18, 0xE0380A, 0xFF7020};
+	private static final int[] SPARK_HOT = {0xFFD878, 0xFFD070, 0xFFB850, 0xFFD080};
+	private static final int[] SPARK_COOL = {0xFF5010, 0xFF5A14, 0xE0300A, 0xFF6018};
 	private static final int[] HOT_SPOT = {0xFF6A1A, 0xFF7426, 0xF2400D, 0xFF6A1A};
 	private static final int EMBER_HOT = 0xFFA640, EMBER_COOL = 0x991405, CHIP = 0x4A4540, TRACER_HOT = 0xFF9A4A, TRACER_COOL = 0xFF3A10,
 			FIRE = 0xFF7A1C;
@@ -87,7 +87,8 @@ public final class HitVfxClient {
 		if (LOG) LOGGER.info("[HITSFX] vfx {} {} {} dist={} total={}{}", e.kind, e.material, e.caliber, String.format("%.1f", dist), p.total(),
 				flashOnly ? " (budget: flash only)" : "");
 		if (flashOnly) return;
-		float width = (float) (0.012 + 0.018 * k);
+		// run 2: 0.034 blocks was 1-2 px at 9 blocks and vanished next to CBC's own debris; about 3-4 px now
+		float width = (float) (0.02 + 0.04 * k);
 		for (int i = 0; i < p.sparks; i++) {
 			double[] dir;
 			Vec3 from = face;
@@ -108,13 +109,13 @@ public final class HitVfxClient {
 				life = (p.style == HitVfxPlan.STYLE_PENETRATE ? 5 : 3) + RANDOM.nextInt(5);
 			}
 			double v = p.sparkSpeed * (0.5 + RANDOM.nextDouble());
-			spark(mc, from, dir, v, life, width, 1.2f, SPARK_HOT[s], SPARK_COOL[s], 0.5f, 0.88f, false, true, false);
+			spark(mc, from, dir, v, life, width, 2.0f, SPARK_HOT[s], SPARK_COOL[s], 0.5f, 0.88f, false, true, false);
 		}
 		for (int i = 0; i < p.embers; i++) {
 			double[] dir = HitVfxMath.cone(n, Math.toRadians(85), RANDOM.nextDouble(), RANDOM.nextDouble());
 			double v = 0.06 + 0.16 * RANDOM.nextDouble();
 			int life = (p.style == HitVfxPlan.STYLE_PENETRATE ? 20 : 12) + RANDOM.nextInt(14);
-			Particle q = spark(mc, face, dir, v, life, width * 1.8f, 0.5f, EMBER_HOT, EMBER_COOL, 0.9f, 0.96f, true, true, false);
+			Particle q = spark(mc, face, dir, v, life, (float) (0.03 + 0.03 * k), 0.5f, EMBER_HOT, EMBER_COOL, 0.9f, 0.96f, true, true, false);
 			if (q != null) q.setParticleSpeed(dir[0] * v, dir[1] * v + 0.08, dir[2] * v);
 		}
 		for (int i = 0; i < p.chips; i++) {
@@ -123,7 +124,7 @@ public final class HitVfxClient {
 			spark(mc, face, dir, v, 20 + RANDOM.nextInt(15), (float) (0.03 + 0.04 * k), 0.4f, CHIP, CHIP, 1.0f, 0.97f, true, false, false);
 		}
 		if (p.tracer > 0) {
-			spark(mc, face, p.r, 1.5 + 0.8 * k, (int) Math.round(5 + 3 * k), (float) (0.03 + 0.03 * k), 2.0f, TRACER_HOT, TRACER_COOL, 0.05f,
+			spark(mc, face, p.r, 1.5 + 0.8 * k, (int) Math.round(5 + 3 * k), (float) (0.04 + 0.04 * k), 2.0f, TRACER_HOT, TRACER_COOL, 0.05f,
 					0.99f, false, true, false);
 		}
 		if (p.hotLife > 0) {

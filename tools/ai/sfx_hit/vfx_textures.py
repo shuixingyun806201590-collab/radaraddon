@@ -1,6 +1,6 @@
 """VFX-HIT-1 particle textures (card 3.6), generated, not drawn: run to (re)write them, --check to verify the committed ones.
 
-  hit_spark.png  32x8  white streak: soft across (v), bright head at u=0 fading to the tail at u=1
+  hit_spark.png  32x8  white streak: solid core with soft edges across (v), bright head at u=0 fading to the tail at u=1
   hit_glow.png   32x32 white soft disc (gaussian), for flash / glow / hot spot / fire (additive)
   hit_dust.png   32x32 lumpy puff (seeded value noise under a radial falloff), for dust (translucent, tinted)
 
@@ -24,8 +24,8 @@ def spark():
         u = (x + 0.5) / w
         along = (1.0 - u) ** 0.8 if u > 0.06 else u / 0.06   # short soft head, long fading tail
         for y in range(h):
-            v = (y + 0.5) / h * 2 - 1
-            across = math.exp(-(v * v) / 0.18)
+            v = abs((y + 0.5) / h * 2 - 1)
+            across = 1.0 if v < 0.3 else max(0.0, 1 - (v - 0.3) / 0.7) ** 1.5   # solid core, soft edge (run 2: too faint)
             a = max(0.0, min(1.0, along * across))
             im.putpixel((x, y), (255, 255, 255, int(round(a * 255))))
     return im
