@@ -116,7 +116,8 @@
 
 #### 3.1.5 单独使用的 M1 化（客户端）
 - `CannonScopeClientController` 的 modern 分支：HUD 换成 §3.4 的 `CrewM1Hud`（同一绘制类，传入读数）；按键换成 §3.5 的 KeyMapping（替换裸 GLFW N / R）；去掉 `VIEW_NV`（`ModernCannonScopeNvEffects` 类保留不删，无入口）。
-- 测距：沿用 `ModernCannonScopeActionPacket.lase` → `laseOccupied`；`laseOccupied` 改调 `CrewLaser`（§3.3，审卡 M1），`laseMount` / `laseSight` 不动（CC 在用），`OK` 时直接把该炮座归零距离设为读数（服务端改，不经客户端归零包），回包沿用 `ModernCannonScopeRangePacket`（字段不变：`hit` = OK，`range`）。多回波 / FAR 在单独使用里不显示（主通道包不加字段）。
+- 测距：沿用 `ModernCannonScopeActionPacket.lase` → `laseOccupied`；`laseOccupied` 改调 `CrewLaser`（§3.3，审卡 M1），`laseMount` / `laseSight` 不动（CC 在用），~~`OK` 时直接把该炮座归零距离设为读数（服务端改，不经客户端归零包），~~（审卡 8.1.1：归零真源在客户端，服务端改会两端不一致，作废）回包沿用 `ModernCannonScopeRangePacket`（字段不变：`hit` = OK，`range`）。多回波 / FAR 在单独使用里不显示（主通道包不加字段）。
+- 单独使用的“测距 → 超高”**只保留一条写炮路径**（审卡 8.1.1 第 1 问；执行者核实 `a03253a59`）：旧 `laseOccupied`（`ModernCannonScopeOps:163-189`）本来就在测距命中后走 `CannonScopeGps.layFromHit`（服务端按命中点算超高并记进 GPS 保持）+ `ScopeTaovBridge.applySteer` 写炮——这就是单独使用现成的“测距 → 自动超高”。保留它（旧用法不变），**不**再让测距改归零距离、不发 `CannonScopeRangeZeroPacket`；`X` + 滚轮手调归零照旧（`CannonScopeBallistics.RANGE_MAX = 500` 与 B1 的 `maxRange ≈ 510` 一致，不用改）。`layFromHit` 只在 `CrewLaser` 状态 `OK` 时调（`INVALID` / `FAR` 不写炮，按 B1 门限）。`publishIllumination` 照旧。
 
 ### 3.2 optics 扩展（M1a；与 P3S 对齐后落）
 - `CrewGunOptics` 加 `byte kind`（0 = 通用，1 = T0，2 = M1 日间，3 = M1 热像），P3S 的 S2C `CrewGunOpticsPacket` 带上（P3S 未合则在 P3S 合并后的协议上 +1，见 §3.5）。
