@@ -215,11 +215,13 @@ def files():
     tag.append(f"radaraddon:{WIDE_ID}")
     out[f"assets/radaraddon/models/block/{WIDE_ID}.json"] = model(mesh(cell_local(1, 0), 1), tex=WIDE_TEX)
     variants = {}
-    for facing, y in FACING_Y.items():
-        v = {"model": f"radaraddon:block/{WIDE_ID}"}
-        if y:
-            v["y"] = y
-        variants[f"facing={facing}"] = v
+    # R3h (user 11-18): bend=down / up - which way it bends (LimbWideJointBlock#BEND); one placeholder model for both (LIMB-4's art)
+    for bend in ("down", "up"):
+        for facing, y in FACING_Y.items():
+            v = {"model": f"radaraddon:block/{WIDE_ID}"}
+            if y:
+                v["y"] = y
+            variants[f"bend={bend},facing={facing}"] = v
     out[f"assets/radaraddon/blockstates/{WIDE_ID}.json"] = {"variants": variants}
     out[f"assets/radaraddon/models/item/{WIDE_ID}.json"] = {"parent": f"radaraddon:block/{WIDE_ID}"}
     out[f"data/radaraddon/loot_tables/blocks/{WIDE_ID}.json"] = {"type": "minecraft:block", "pools": [

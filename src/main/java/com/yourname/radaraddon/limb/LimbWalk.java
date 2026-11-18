@@ -88,6 +88,10 @@ public final class LimbWalk {
 				return "[limb] jumping: wait for the landing";
 			}
 		}
+		String wrong = wrongWay(legs);   // R3h
+		if (wrong != null) {
+			return wrong;
+		}
 		// R3g: legs that cannot hold the mass up (a quadruped down to three: it stood, tipped and rolled onto its back)
 		double margin = standMargin(legs);
 		if (!(margin >= LimbWalkPlan.TIP_MIN)) {
@@ -151,6 +155,10 @@ public final class LimbWalk {
 			if (b.jumping()) {
 				return "[limb] jumping: wait for the landing";
 			}
+		}
+		String wrong = wrongWay(legs);   // R3h
+		if (wrong != null) {
+			return wrong;
 		}
 		if (!(level.getBlockEntity(pos) instanceof LimbBaseBlockEntity from)) {
 			return none(level, pos);
@@ -275,6 +283,10 @@ public final class LimbWalk {
 				return "[limb] not standing: /radar_limb stand first";
 			}
 		}
+		String wrong = wrongWay(legs);   // R3h
+		if (wrong != null) {
+			return wrong;
+		}
 		if (!(level.getBlockEntity(pos) instanceof LimbBaseBlockEntity from)) {
 			return none(level, pos);
 		}
@@ -346,6 +358,21 @@ public final class LimbWalk {
 			walking |= b.walking();
 		}
 		return walking ? stop(level, legs.get(0).getBlockPos()) : "[limb] " + legs.size() + " legs left";
+	}
+
+	/**
+	 * R3h (user 11-18: the player places a wide-angle joint the way it is to bend): the first leg whose wide-angle joint
+	 * bends the wrong way for it (LimbLeg#wrongWay - an arched ankle placed bending up), as the chat's answer; null: none.
+	 */
+	static String wrongWay(List<LimbBaseBlockEntity> legs) {
+		for (LimbBaseBlockEntity b : legs) {
+			LimbLeg l = b.leg();
+			if (l != null && l.wrongWay()) {
+				return String.format(Locale.ROOT, "[limb] the leg at %s: its wide-angle joint bends the wrong way for it - take the leg apart, "
+						+ "turn the joint over with a Create wrench (or place it the other way up) and assemble it again", b.getBlockPos().toShortString());
+			}
+		}
+		return null;
 	}
 
 	/** R3g: how far the mass is inside / outside the feet, in words ({@link LimbWalkPlan#standMargin}). */

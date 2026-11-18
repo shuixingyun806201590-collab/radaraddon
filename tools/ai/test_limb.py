@@ -478,7 +478,7 @@ def main():
         ("step from the base instead of from the previous joint", "double[] d = CraneRigMath.rotate(q, p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);",
          "double[] d = CraneRigMath.rotate(q, p[0] - 0.5, p[1] - 0.5, p[2] - 0.5);"),
         ("pitch about the forward axis", "CraneRigMath.axisAngle(s[0], s[1], s[2], pitch)", "CraneRigMath.axisAngle(s[2], 0.0, -s[0], pitch)"),
-        ("limits ignored", "double pitch = clamp(value(values, 2 * j), pitchLimit(hinges[j])), yaw = clamp(value(values, 2 * j + 1), YAW_MAX);",
+        ("limits ignored", "double pitch = clamp(value(values, 2 * j), pitchMin(hinges[j]), pitchMax(hinges[j])), yaw = clamp(value(values, 2 * j + 1), YAW_MAX);",
          "double pitch = value(values, 2 * j), yaw = value(values, 2 * j + 1);"),
         ("even hinge: anchor offset not turned with the part", "double[] o = CraneRigMath.rotate(q, a[0] + 0.5 - p[0], a[1] + 0.5 - p[1], a[2] + 0.5 - p[2]);",
          "double[] o = {a[0] + 0.5 - p[0], a[1] + 0.5 - p[1], a[2] + 0.5 - p[2]};"),
@@ -821,17 +821,19 @@ def main():
           and "radaraddon:limb_joint_wide" in tag and all("block.radaraddon.limb_joint_wide" in d for d in (en, zh)),
           "R3e: limb_joint_wide registered (new id, block + item), mineable with a pickaxe, en / zh names")
     wst = json.loads((RES / "assets/radaraddon/blockstates/limb_joint_wide.json").read_text(encoding="utf-8"))["variants"]
-    check(set(wst) == {f"facing={d}" for d in ("north", "east", "south", "west")}
-          and all(v.get("y", 0) == HM.FACING_Y[k.split("=")[1]] for k, v in wst.items())
+    # (R3h, user 11-18: + bend=down / up - the R3e check's four facings, each both ways)
+    check(set(wst) == {f"bend={b},facing={d}" for b in ("down", "up") for d in ("north", "east", "south", "west")}
+          and all(v.get("y", 0) == HM.FACING_Y[k.split("facing=")[1]] for k, v in wst.items())
           and all((RES / ("assets/radaraddon/models/" + v["model"].split(":")[1] + ".json")).exists() for v in wst.values())
           and (RES / "data/radaraddon/loot_tables/blocks/limb_joint_wide.json").exists(),
           f"R3e: the wide joint's blockstate covers its four facings (turned), its model and loot table present - {sorted(wst)}")
-    check("extends LimbJointBlock" in wjb and "public boolean wide()" in wjb and "return true;" in wjb and "h.wide() ? 1 : 0" in hgb
-          and "h.length > 4 ? h[4] : 0" in chn, "R3e: the wide flag rides each hinge row ([4]) from the block to the chain")
-    check("PITCH_WIDE = 150.0" in kin and "clamp(value(values, 2 * j), pitchLimit(hinges[j]))" in kin
-          and "LimbKinematics.pitchLimit(hinges != null && j < hinges.length ? hinges[j] : null)" in jnt,
-          "R3e: a wide joint pitches ±150 in the kinematics and its servo (the others ±90)")
-    check('t.putInt("W", 1)' in bee and 't.getInt("W")' in bee and bee.count("LimbJoints.fresh(hinges)") >= 2 and "LimbJoints.limit(got, hinges)" in bee,
+    check("extends LimbJointBlock" in wjb and "public boolean wide()" in wjb and "return true;" in wjb and "h.wideCode(state)" in hgb
+          and "h.length > 4 ? h[4] : 0" in chn, "R3e: the wide flag rides each hinge row ([4]) from the block to the chain (R3h: which way it bends)")
+    # (R3h, user 11-18 「我要求改成130度」: R3e's ±150 is now 0..130 one way)
+    check("PITCH_WIDE = 130.0" in kin and "clamp(value(values, 2 * j), pitchMin(hinges[j]), pitchMax(hinges[j]))" in kin
+          and "s.setLimits(i, LimbKinematics.pitchMin(h), LimbKinematics.pitchMax(h));" in jnt,
+          "R3e: a wide joint pitches past ±90 in the kinematics and its servo (R3h: one way, 0..130 down or up; the others ±90)")
+    check('t.putInt("W", hinges[i][4])' in bee and 't.getInt("W")' in bee and bee.count("LimbJoints.fresh(hinges)") >= 2 and "LimbJoints.limit(got, hinges)" in bee,
           "R3e: the BE saves the wide flag (add-only W) and limits its servo per hinge on assembly and on load")
     check("LimbPose.foldFirst(l, s.values(), t);" in bee and "pattern == LimbGait.STAND && !jumping" in bee,
           "R3e: a standing arched leg folds its ankle before hip and knee move (LimbPose#foldFirst, as offline)")
@@ -892,6 +894,21 @@ def main():
           < lost2.find("stub.relax(LimbGait.LIE_SPEED);") and "stub.relax();" in rlx2 and "stubs(level, pos)" in rlx2,
           "R3g-fix: lying down (a leg lost, or /radar_limb relax) every lost leg's stub folds back to 0 with the rest - repaired, the leg "
           "comes back as the others are")
+    # ---- R3h (user 11-18 「我要求改成130度 无非就是让玩家自己正放反放铰链」): the wide joint bends one way, 0..130 ----
+    lbend = rd("limb/LimbBend.java")
+    check('DOWN("down"), UP("up")' in lbend and "implements StringRepresentable" in lbend and 'EnumProperty.create("bend", LimbBend.class)' in wjb
+          and "builder.add(BEND);" in wjb and "setValue(BEND, LimbBend.DOWN)" in wjb,
+          "R3h: limb_joint_wide has a bend state (down / up; down by default), a top-level enum")
+    check("d == Direction.DOWN || d != Direction.UP && ctx.getClickLocation().y - ctx.getClickedPos().getY() > 0.5" in wjb
+          and "implements IWrenchable" in wjb and "public InteractionResult onWrenched(" in wjb,
+          "R3h: placed on a face's upper half (or under a block) it bends up, else down; the Create wrench turns it over")
+    check("WIDE_DOWN = 1, WIDE_UP = 2" in kin and "return w == WIDE_UP ? 0.0 : w != 0 ? -PITCH_WIDE : -PITCH_MAX;" in kin
+          and "return w == WIDE_UP ? PITCH_WIDE : w != 0 ? 0.0 : PITCH_MAX;" in kin
+          and "LimbKinematics.WIDE_UP : LimbKinematics.WIDE_DOWN" in wjb,
+          "R3h: hinge[4] 1 = bending down (R3e's saved 1 reads as down), 2 = up; its range -130..0 / 0..130")
+    lwk3 = rd("limb/LimbWalk.java")
+    check(lwk3.count("String wrong = wrongWay(legs);") >= 3 and "l.wrongWay()" in lwk3 and "public boolean wrongWay()" in rd("limb/LimbLeg.java"),
+          "R3h: stand / walk / turn on the spot refuse a leg whose wide joint bends the wrong way for it, and say how to turn it over")
     print(f"limb: {PASS}/{PASS + FAIL} checks passed")
     return 1 if FAIL else 0
 
