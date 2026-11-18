@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的设计已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：r5（r1–r4 核对均为有条件通过；r4 的 Q1–Q3 与 S1–S4 已改入，待同一审查者核对）
+- 状态：r6（r1–r5 核对均为有条件通过；r5 的 R1、R2 与 S1、S2 已改入，待同一审查者核对）
 - **默认开启已授权**（整合会话 11-18：用户的"那就做呗"算作上线授权；保留 `-Dradaraddon.soldier.rig=false` 退回旧画法）。PEEK/RETURN 期间不切 SIGNAL 已在 ANIM-P 里改（`feat/soldier-peek@4ea51628c`）。
 - 来源：整合会话 11-18 转达。用户看过 ANIM-P 探身样片和 4B3 对战录像后答复"那就做呗"，算作认可样片方向（[ANIM 卡](2026-11-18-soldier-anim-overhaul.md) 第 5 段第 8 条）。整合会话的要求：
   - ANIM 第一阶段全面铺开到所有兵种；
@@ -12,7 +12,7 @@
 - 准入：能推送 GitHub；能跑 `tools/ai/soldier/realgame/` 台架（Xvfb、llvmpipe、ffmpeg）、`tools/ai/test_soldier_rules.py`、Python 3 加 numpy。
 - 审查：Claude Opus 5.5 子会话。审卡用最高强度，代码审查用高强度。
   - **代码审查范围**：`feat/soldier-anim` 相对 `feat/soldier-3` 的**全部改动**，包括 ANIM 第一阶段样片代码（从未过代码审查）、ANIM-P 客户端部分和本卡。默认开启之前都要过审。
-- 基线：`feat/soldier-anim@c5c045281`（ANIM-P 代码审查 r3 通过的版本；含腿朝移动方向转 `legOffset`、`turnLegs`，停步时保留腿转；Java 行号与 d4491a7df 相同，`SoldierRigRenderer` 的腿转一行除外）｜ 分支：继续用 `feat/soldier-anim`。ANIM-P 客户端再有新提交时，基线跟着更新，第 2 段行号随之重核。本卡在 `feat/soldier-3` 上的提交只放卡。
+- 基线：`feat/soldier-anim@c5c045281`（ANIM-P 代码审查 r3 通过的版本；含腿朝移动方向转 `legOffset`、`turnLegs`，停步时保留腿转；`SoldierRigRenderer` 比 d4491a7df 多一行，第 2 段行号已按 c5c045281 重核）｜ 分支：继续用 `feat/soldier-anim`。ANIM-P 客户端再有新提交时，基线跟着更新，第 2 段行号随之重核。本卡在 `feat/soldier-3` 上的提交只放卡。
 - 合并构建：需要 AI 行为的台架场景（battle2）用合并构建，做法如下：
   - `feat/soldier-anim` 合并 `feat/soldier-peek@b78b5db94`（ANIM-P 若有新提交，就写新提交号，重新合并）；
   - 冲突的 4 个文件（`git merge-tree` 11-18：SoldierChecks、test_soldier_rules、SoldierGameTest、video/README）取并集，补回右花括号；
@@ -78,7 +78,7 @@
   - LOD 表只给被画的模型建（`SamModels.java:86`）；`q` 全空的模型跳过图标 LOD（`:113-114`）。
   - 贴图按所画模型的 id 取（`:88`）。
   - `SamNode` 要求每个节点的 name、cell、p、r、ready、launch（p、r、s）、children、q 齐全，其中 q 可以为空（`SamNode.java:20-26`）。
-- **解析是异步的**：模型第一次用到时才开始解析（`SamModels.java:74-81,122-126`）。片段没就绪时，渲染器走旧画法（`SoldierRigRenderer.java:96`）。由于 `||` 短路，上身片段要等下身片段就绪后才开始解析。加载失败不会重试（`SamModels.java:124`）。
+- **解析是异步的**：模型第一次用到时才开始解析（`SamModels.java:74-81,122-126`）。片段没就绪时，渲染器走旧画法（`SoldierRigRenderer.java:97`）。由于 `||` 短路，上身片段要等下身片段就绪后才开始解析。加载失败不会重试（`SamModels.java:124`）。
 - **预解析会被清掉**：`EntityRenderersEvent.AddLayers` 在实体渲染器的重载里同步发出（全部实体渲染器构造完之后），`FleetClient.java:40` 在其中调 `FleetModels.reset()`，清空 SamModels 的已解析表和解析中表（`SamModels.java:29`）。所以渲染器构造器发出的解析（`SiegeSoldierRenderer.java:50`）完成得早的会被清掉，要等渲染时再调 `ready()` 才重新解析。旧路径的数组第一次分配时会给后续一帧 `first=true`（`SiegeSoldierRenderer.java:130-136`）。
 - **旧画法的预解析**：渲染器构造时把全部旧模型送去解析（`SiegeSoldierRenderer.java:41-52`），共约 21 MB（随即被上一条清掉）。开关开时，旧路径的前置代码每帧仍对当前姿态调 `SamModels.ready(target)`（`:125-128`），旧模型照样会在第一次用到时解析。
 - **资源大小**：
@@ -86,7 +86,7 @@
   - 照现在的做法铺到 5 个兵种，合计约 16.7 MB；只清空 `q`，约 10.1 MB；每个片段只留本层轨道，约 4.3 MB（r1 审查实算）。
 - **weapon 换父节点在万向锁处出错**：lmg/reload 和 sniper/reload 的中点误差分别是 2.19 和 2.06，阈值是 1e-2。原因是 weapon 在 torso 系里到了 Y=−90°，分解出的欧拉角跳到另一组解，而 `unwrap` 只会加减 360（`build_soldier_rig.py:88-103,173-195`）。其余兵种和片段都能过。
 - **旧画法的卧倒**：`flatOn = !own && flat(want)`（`SiegeSoldierRenderer.java:148`）。变换顺序是：偏航 → 死亡侧倒 → 后坐 → 放倒（平移 (0,0.4f,0.95f)，再绕 X 转 −90f°），见 `:161-177`；f 按 12/8 tick 渐入渐出。后坐在 `drawFlat > 0` 时为 0（`:151`）。
-- **扭转、侧倾、腿转**：扭转和侧倾加在 spine 上，随后 `turnLegs` 把 pelvis 转 −legOffset、spine 精确反转（`SoldierRigRenderer.java:117-119`；`SoldierRig.turnLegs`）。混合 `SoldierRig.blend` 在 `SoldierRig.java:116-127`。
+- **扭转、侧倾、腿转**：扭转和侧倾加在 spine 上，随后 `turnLegs` 把 pelvis 转 −legOffset、spine 精确反转（`SoldierRigRenderer.java:118-120`；`SoldierRig.turnLegs`）。混合 `SoldierRig.blend` 在 `SoldierRig.java:116-127`。
 - **台架帧率**：约每 tick 2.3 帧（`4as-metrics.txt`：game ticks per frame median 0.44）。
 - **台架**：
   - `frames.py` 只比较轨道采样（`:49-60`），不算世界坐标。正向运动学在 `build_soldier_rig.worlds`，由 `footslip_peek.py:23-25,39` 引用。
@@ -122,13 +122,14 @@
   - **入场模拟**（N3）：分别从 low ready 的每个 tick（0..47）、aim SHOULDERED、high ready 出发，按渲染器的层过渡（`SoldierRig.blendTicks` 与最短时长表取大）进入 signal 和 throw，按 3.7 的附加角速度，逐节点 ≤ 30°/tick；
   - 同一兵种全部片段：节点树、子节点顺序、枢轴、静止值都与 hold 逐项相同；只有 hold 带面；
   - 每个片段只带本层轨道；
+  - turnLegs 的精确前提（基线 c5c045281 已加，原按步枪兵 POSES 读文件、含将删除的 walk）改为按 `has` 表遍历全部兵种的全部片段（R1）；
   - 片段对过渡模拟（P1、Q1、Q2）：见 3.2 末"过渡时长"，逐对打印附加角速度的峰值，全部 ≤ 30°/tick；举枪（MOUNT）和缩回（OUT_QUAD）两类按 32°/tick 判（例外：曲线由 ANIM-P 定死，lmg 实算 30.2）；
-  - 循环片段自身（Q1、S3）：按额定速度播放（run 0.22、walklow 0.15、strafe 0.16 与 0.25 格/tick），相邻 1/32 周期的节点转角 ≤ 15°。run 的生成器加大骨盆下沉，使着地腿膝角始终 ≥ 10°（离开 IK 的伸直奇点；现在蹬离时 1/32 周期膝角变 23.6°）；
+  - 循环片段自身（Q1、S3）：按额定速度播放（run 0.22、walklow 0.15、strafe 0.16 与 0.25 格/tick），相邻 1/32 周期的节点转角 ≤ 15°（这是起约束作用的检查；现在 run 蹬离时 1/32 周期膝角变 23.6°）。生成器的改法（S2）：抬脚从零速起步（抬高按 smoothstep，不按 sin），加大骨盆下沉让腿离开伸直的 IK 奇点；
   - 产物和磁盘上的文件逐字相同；
   - 片段表和 Java 侧的 `SoldierRigPlan.has` 一致：脚本把这张表写进 `tools/ai/soldier-tests/rig_kinds.txt`，由离线测试比对。
 
 ### 3.2 片段选择（纯方法，渲染器只调它们）
-- **`SoldierRigPlan.has(kind, clip)`**：兵种和片段的对应表。`clipFor(kind, clip) = has ? clip : LOW_READY`，只在新加的 `model(int kind, int clip)` 这一个出口套用；渲染器只调它。原有的 `model(String, int)` 保留不动（旧断言 `SoldierChecks.java:2261,2353` 在用，S1）。逻辑判断（`aims` 等）一律用套表之前的片段。
+- **`SoldierRigPlan.has(kind, clip)`**：兵种和片段的对应表。`clipFor(kind, clip) = has ? clip : LOW_READY`，只在新加的 `model(int kind, int clip)` 这一个出口套用；渲染器只调它。原有的 `model(String, int)` 保留不动（旧断言 `SoldierChecks.java:2261,2371` 在用，S1）。逻辑判断（`aims` 等）一律用套表之前的片段。
 - **`SoldierRigPlan.upperPick(pose, before, since, age, f0, f1) → {clip, tick}`**：取代渲染器里现在的那几行。
   - SIGNAL → (SIGNAL, clamp(since, 0, SIGNAL_LEN))；
   - THROW → (THROW, clamp(since, 0, THROW_LEN))；
@@ -156,7 +157,7 @@
 
 - **占位关键帧**（脚本生成）：
   - 两个片段都从 aim 在 SHOULDERED 时刻的姿势出发，只动左上臂和左前臂。
-  - signal：先停在 aim SHOULDERED，直到进入它的层过渡走完（按入场模拟，至少 4 tick），然后用 5 tick 抬到指向前上方，保持，最后 5 tick 放回，总长 20 tick。
+  - signal：先停在 aim SHOULDERED，直到进入它的层过渡走完，然后用 5 tick 抬到指向前上方，保持，最后 5 tick 放回，总长 20 tick。进入 signal 的过渡最长 6 tick（`minBlend` 对目标为 signal 的片段对封顶 6），所以举手至少保持 4 tick（S1）；入场模拟在 6 tick 内过不了的，就减小抬手角度。
   - throw：0–4 后引，4–7 前送（第 6 tick 出手，`SoldierSmoke.RELEASE`），7–18 收回。出手时刻不变；后引的幅度和时机以 3.1 的入场模拟为准，可以在这些约束内调整关键帧时刻，结果段写明最终值。
 - **层过渡**：任一层片段 id 一变，就从上一帧画出的值开始过渡（ANIM 一期规则）。新旧画法之间不再切换，所以不存在 14/18 节点数变化造成的硬切。
 - **过渡时长按姿势差定（P1）**：纯方法 `SoldierRig.blendTicks(from, to, isUpper, upper)`：Δmax = 本层各节点起点与目标的最大旋转差（矩阵夹角），T = clamp(⌈1.5·Δmax/30⌉, 4, 8) tick，权重按 `SoldierBlend.weight` 的形状拉伸到 T。举枪的 MOUNT 曲线和缩回的 OUT_QUAD 曲线不变（ANIM-P 已定）。
@@ -183,9 +184,9 @@
   - 扭转、侧倾乘 (1 − flat)；
   - flat > 0 或 dead 时，后坐为 0。
   - 渲染器只调用这个方法。
-- 帧数组上的执行顺序（N1）：`extras` → `lean` → `apply`（扭转、后坐）→ `turnLegs`。层过渡的基底 `r.last` 仍在 `extras` 之前拷贝（`SoldierRigRenderer.java:114`），不得挪到 `turnLegs` 之后：turnLegs 重新分解 spine 的欧拉角，扭转加腿转超过 90° 时会换到另一组等价解，从那里混合会绕远路（S4）。
+- 帧数组上的执行顺序（N1）：`extras` → `lean` → `apply`（扭转、后坐）→ `turnLegs`。层过渡的基底 `r.last` 仍在 `extras` 之前拷贝（`SoldierRigRenderer.java:115`），不得挪到 `turnLegs` 之后：turnLegs 重新分解 spine 的欧拉角，扭转加腿转超过 90° 时会换到另一组等价解，从那里混合会绕远路（S4）。
 - 新画法不用调用方传入的 `first`，只用自己的 dt < 0 和状态初始化判断首帧（S1）。
-- 放倒时腿转（legOffset）照常；腿转只在循环片段里不为零，PRONE 的下身是 stand，所以放倒时 legOffset 以 30°/tick 回零。
+- **放倒时腿转回零**（R1）：基线停步时保留腿转（`SoldierRigRenderer.java:90`），放倒后模型 Y 轴水平，残留的腿转会让双腿绕身体纵轴翻滚。所以放倒量 > 0 时腿转目标取 0，按 30°/tick 回零；起身后保持 0，等下一步再转。测试和变异体见验收 2。
 - 整体变换顺序和旧画法一样：骨盆偏航 → 死亡侧倒 → 放倒（平移 (0, 0.4f, 0.95f)，再绕 X 转 −90f°）。后坐在 spine/torso 上，不再整模型后仰。
 
 ### 3.5 开关：默认开启
@@ -282,7 +283,9 @@
      - 放倒时后坐不归零；
      - 扭转不乘 (1 − flat)；
      - `blendTicks` 恒为 4；
-     - `lowerPeek` 的站跪不写回 carried。
+     - `lowerPeek` 的站跪不写回 carried；
+     - 放倒时腿转目标不取 0（R1）。
+   - 放倒量 > 0 时腿转按 30°/tick 回零，起身后保持 0（R1）；
    - `blendTicks`：Δmax 60° → 4，90° → 5，105° → 6，极大 → 8；探身第奇数次（站）→ RELOAD 静止仍站。
    - **被取代的旧断言**：`SoldierChecks.java:2259` 的 `lower(PRONE)==NONE && !covers(SIGNAL)` 由本卡取代，改为 `covers(SIGNAL) && lower(PRONE, …)==STAND`；ANIM 一期"RELOAD 只在上一个姿态是 CROUCH 时跪"的断言（若有）按 S4 的新规则改写。`test_soldier_rules.py:161` 等锚在被改源码上的旧变异体，按新源码更新锚文本，语义不变。其余旧断言一律不动。
 3. **新测试在基线上失败**：贴输出。
@@ -292,7 +295,14 @@
    - (b) 腿摆幅度 ≥ 15°；枪口与目标的夹角 ≤ 10°，用驱动给定的目标，只在脚本场景里判。
    - 切换跳变：每个节点的过渡附加角速度 ≤ 32°/tick，骨盆 ≤ 30°/tick，扭转 ≤ 60°，超限帧数为 0。
    - 原地转向的帧：脚滑 p95 ≤ 0.10 格/tick（站姿 0.125、蹲姿约 0.17 格的脚离转轴，30°/tick 的几何上限），帧数照实给出。
-   - 下身过渡（Q3）：每次事件触地脚累计滑移——起步 ≤ 0.45 格，收步 ≤ 0.5 格，步态切换 ≤ 0.45 格；给出每次的值、中位数和最大值。（模拟：起步 0.25–0.35、收步 0.16–0.42 格，按 4–6 tick 的 T；最短时长表让 T 变长时，若模拟超出这些上限，就要改过渡做法而不是放宽上限。）
+   - 下身过渡（Q3、R2）：每次事件的累计滑移——两只脚分别算（各自在该事件内触地帧上的世界位移累加），取较大的那只。上限按模拟（含腿转变化，按 r5 的过渡时长）加约 10% 定：
+     | 类别 | 模拟（格） | 上限（格） |
+     |---|---|---|
+     | 起步（含起步时腿转转回 ≤ 55°） | 0.25–0.51 | 0.6 |
+     | 收步 | 0.16–0.42 | 0.5 |
+     | 步态切换（前进 ↔ 横移、左右换向） | 0.37–0.81 | 0.9 |
+     | 其他（静止片段之间，如站 ↔ 蹲：脚位差 0.08–0.12） | ≤ 0.12 | 0.2 |
+     给出每次的值、中位数和最大值。实现若超出这些上限，改过渡做法（例如 IK 钉脚），不放宽上限。
    - 各片段组的脚滑 p95 ≤ 0.03 只量稳态帧（见 3.7）。
    - 新加的 SIGNAL、THROW、PRONE 段各至少有一次切换计入跳变统计。
    - 跑步、PEEK 横移、移动中换弹、蹲行四组每组 ≥ 200 帧；这几组不得以样本不足为由不判。PEEK 横移按 strafel + strafer 合并计（S5）。
@@ -302,7 +312,7 @@
    - 同样四项，按兵种和下身片段分组给出。
    - 脚滑 p95 ≤ 0.03；跳变 ≤ 32°/tick。
    - 夹角只记录（用服务端日志里这个兵的目标）。
-   - **跳变**超限的帧只能属于 3.7 节列出的排除类别；其余原因的跳变超限，有一帧就不过。脚滑按组 p95 判，被推挤等帧照实计入；收步、原地转向按第 4 条的单列口径判。
+   - **跳变**超限的帧只能属于 3.7 节列出的排除类别；其余原因的跳变超限，有一帧就不过。脚滑按组 p95 判，被推挤等帧照实计入；下身过渡（起步、收步、步态切换、其他）与原地转向按第 4 条的单列口径判。
    - 兵种就绪之后，新旧画法之间的切换次数为 0。
 6. **渲染耗时**（`rigperf`，同一个 jar 跑 RIG=0 和 RIG=1）：
    - 实测核对全部兵都在 LOD 第 0 档；
@@ -345,7 +355,7 @@
   - 额外的网格（例如抓握的手）并进 hold，在其他片段里用缩放 0 隐藏；
   - 友方贴图要给新画法另开贴图入口，因为现在贴图按模型 id 取（`SamModels.java:88`）。
 - **扭转引起的穿模**：维尔巴、火箭筒扛的发射筒，在扭转 ±60° 时可能穿模。样片里要看；如果穿模，就降低这两个兵种的扭转上限，记进结果。
-- **起步、收步滑脚**：选了改指标（P2 方案 A），下身过渡里触地脚会被拖（模拟：收步 0.16–0.42 格、起步 0.25–0.35 格，随 T 变长而增加），画面上是"起步、停步时脚蹭一下"。要彻底消除得用 IK 钉脚（方案 B），留到 4F 美术接手时再定。
+- **下身过渡滑脚**：选了改指标（P2 方案 A），下身过渡里触地脚会被拖（模拟：起步 0.25–0.51、收步 0.16–0.42、步态切换 0.37–0.81 格），画面上是"起步、停步、急转时脚蹭一下"。步态切换最明显，但只在行进中突然改向时出现（探身的出去和缩回都从静止开始，属于起步）。要彻底消除得用 IK 钉脚（方案 B），另开卡，可与 4F 美术一起做。
 - **跳变余量小**：举枪过渡按矩阵夹角实算，lmg 30.2°/tick，verba、rpg 约 28°/tick，离 32 很近。
 - **run 蹬离时膝盖甩**（S3）：现片段蹬离时小腿约 125°/tick，已在 3.1 要求生成器加大骨盆下沉并加循环片段角速度检查；改后跑姿会略低。
 - **站跪记忆只在渲染时更新**（S2，接受）：屏幕外发生的姿态变化会漏掉，兵进入视野的那一刻站跪可能错一次，随后的姿态变化即纠正。
@@ -377,6 +387,7 @@
   - N5 样本量（重复段到 ≥ 200 帧）、兵种不就绪判不过、"一帧不过"只管跳变、原地转向单列。
   - 建议 S1–S9 全部采纳（S2 记入风险；S4 定为 A→A 沿用站跪）。r3 已改入。
 - **核对 r3（同一子会话）：有条件通过**。必改 P1 层过渡 4 tick 与 32°/tick 冲突（stand↔crouch 39°/tick 等），改为按姿势差定时长、全片段对模拟；P2 收步与原地转向的脚滑口径，选方案 A（单列两类、几何上限）。建议 S1–S6 全部采纳。r4 已改入。
+- **核对 r5（同一子会话）：有条件通过**。必改 R1（基线换后的行号、放倒时腿转回零、turnLegs 前提检查按 has 表遍历）；R2（步态切换上限无模拟支撑、起步含腿转、"其他"无上限、累计算法、验收 5 措辞）→ 上限按模拟加约 10% 写死（起步 0.6、收步 0.5、步态切换 0.9、其他 0.2），两脚分别累计取大。建议 S1（signal 进入过渡封顶 6 tick，举手至少保持 4 tick）、S2（真正的约束是 1/32 周期 ≤ 15°；抬脚从零速起步）采纳。r6 已改入。
 - **核对 r4（同一子会话）：有条件通过**。必改：
   - Q1 跳变量原始角速度，循环片段自身就超限 → 改量过渡附加角速度（参照帧），R 段补片段 tick；
   - Q2 lmg 举枪曲线 30.2 → MOUNT/OUT_QUAD 按 32 判；最短时长表（纯方法，Python 同表）；
