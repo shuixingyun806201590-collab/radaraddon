@@ -15,6 +15,8 @@ import org.valkyrienskies.core.impl.game.ships.PhysShipImpl;
  */
 public final class CamRockInducer implements ShipForcesInducer {
     public volatile double holdY, speed = 3, rollDeg = 4, pitchDeg = 2, heave = 0.25, yawDeg = 0;
+    /** Speed tracking gain (1/s); CAM-1b review 8.4 dead stop: 40 stops the hull within a physics tick or two (a wall). */
+    public volatile double gain = 4;
     public volatile int nanSkips;
     private final long t0 = System.nanoTime();
 
@@ -26,7 +28,7 @@ public final class CamRockInducer implements ShipForcesInducer {
         Vector3dc pos = p.getPoseVel().getPos(), v = p.getPoseVel().getVel(), w = p.getPoseVel().getOmega();
         Quaterniondc rot = p.getPoseVel().getRot();
         double ty = holdY + heave * Math.sin(2 * Math.PI * 3 * t);
-        double ax = -v.x() * 4, az = (speed - v.z()) * 4;
+        double ax = -v.x() * gain, az = (speed - v.z()) * gain;
         double ay = 10.0 + (ty - pos.y()) * 400 - v.y() * 40;
         Vector3d f = new Vector3d(ax * m, ay * m, az * m);
         if (f.isFinite()) p.applyInvariantForce(f); else nanSkips++;

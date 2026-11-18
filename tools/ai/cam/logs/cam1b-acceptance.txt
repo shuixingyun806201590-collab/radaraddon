@@ -53,3 +53,19 @@ J19 frames 185 behind-wall 0 in-block 0
 02:32:46.886 PHASE 3 frames 97 chaseActive 0 | camera roll mean 1.04 max 1.85 deg | hull roll mean 1.04 max 1.85 deg | camera y std 0.073 m, hull centre y std 0.073 m | pivot distance NaN..-1.00 (rule NaN) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 0.00 | pitch std camera 0.811 deg, hull 0.811 deg
 02:32:49.395 PHASE 4 frames 61 chaseActive 61 | camera roll mean 0.00 max 0.00 deg | hull roll mean 1.05 max 1.90 deg | camera y std 0.030 m, hull centre y std 0.074 m | pivot distance 11.60..11.60 (rule 11.60) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 11.58 | pitch std camera 0.000 deg, hull 0.817 deg
 02:32:52.399 PHASE 5 frames 76 chaseActive 1 | camera roll mean 0.00 max 0.00 deg | hull roll mean 1.04 max 1.87 deg | camera y std 0.532 m, hull centre y std 0.073 m | pivot distance 11.60..11.60 (rule 11.60) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 4.10 | pitch std camera 0.000 deg, hull 0.828 deg
+
+== after review 8.4 fix (frameDt real dt for the tracker + MAX_LEAD 0.3), same driver, 11-18
+A1 J3 horizontal shake RMS 0.0078 m (limit 0.012) PASS
+A1 J4 horizontal shake RMS 0.0216 m (limit 0.035) PASS
+A1 J5 horizontal shake RMS 0.0218 m (limit 0.03) PASS
+A1 J6 horizontal shake RMS 0.0187 m (limit 0.035) PASS
+A2 J7 distance shake RMS 0.0767 m (limit 0.12) PASS
+A3 J8 largest frame-to-frame camera jump 0.170 m (limit 0.35) PASS
+A4 J4 mean camera-hull offset vs stopped 0.001 m (limit 0.15) PASS
+A4 J5 mean camera-hull offset vs stopped 0.002 m (limit 0.15) PASS
+A4 J9 step, instantaneous (includes the hull's own drawing jitter): largest camera-hull deviation 0.300 m, 1 s after each change 0.205 m
+A4 J9 step, trailing (0.6 s trend of the offset): largest 0.317 m (limit 1.0), 1 s after each change 0.106 m (limit 0.15) PASS
+   J9 hull drawing jitter (z, shake RMS) 0.040 m
+A5 J1 stopped still camera movement 0.0000 m (limit 0)
+A5 J2 vertical shake 0.0221 m (limit 0.025) PASS
+A5 yaw / pitch range over all phases 0.0017 / 0.0000 deg (limit 0)

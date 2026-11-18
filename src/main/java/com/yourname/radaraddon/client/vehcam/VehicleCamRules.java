@@ -37,6 +37,10 @@ public final class VehicleCamRules {
     public static final double RAY_SPREAD = 0.2;
     /** CAM-1b: nearest the camera is pulled to the pivot (blocks). */
     public static final double CLIP_MIN = 0.5;
+    /** CAM-1b review 8.4 (medium): the pivot is never farther than this (blocks, horizontal) from the measured hull centre. */
+    public static final double MAX_LEAD = 0.3;
+    /** CAM-1b review 8.4 (high): longest frame step (s) the eased filters take; the pivot tracker takes the real one. */
+    public static final double DT_MAX = 0.1;
 
     /** Camera distance from the pivot for a hull of lx * ly * lz blocks (voxel box). */
     public static double distance(double lx, double ly, double lz) {
@@ -85,6 +89,43 @@ public final class VehicleCamRules {
         double next = pred + a * (meas - pred);
         double tr = trend + b * ((next - level) / dt - trend);
         return new double[]{next, Double.isFinite(tr) ? tr : 0};
+    }
+
+    /**
+     * CAM-1b review 8.4 (high): the time between two render-clock readings (ns), {real s, capped at DT_MAX}. The pivot tracker
+     * takes the real time - after a stall (chunk load, autosave) the hull's distance over the real time is its speed, not
+     * over a capped one (that read a 0.5 s stall at 10 m/s as 50 m/s and threw the camera 2 m ahead); the eased filters take
+     * the capped one. First frame / clock not ahead: {0, 0} (nothing steps).
+     */
+    public static double[] frameDt(long lastNanos, long nowNanos) {
+        if (lastNanos == 0 || nowNanos <= lastNanos) return new double[]{0, 0};
+        double real = (nowNanos - lastNanos) / 1e9;
+        return new double[]{real, Math.min(DT_MAX, real)};
+    }
+
+    /**
+     * CAM-1b: the horizontal pivot this frame, {x, vx, z, vz}: a Holt step per axis ({@link #holt}) towards the measured hull
+     * centre (mx, mz) over the real frame time {@code dt}, then held within MAX_LEAD of it ({@link #lead}).
+     */
+    public static double[] track(double x, double vx, double z, double vz, double mx, double mz, double dt) {
+        double[] hx = holt(x, vx, mx, dt, TAU_POS, TAU_VEL), hz = holt(z, vz, mz, dt, TAU_POS, TAU_VEL);
+        return lead(hx[0], hx[1], hz[0], hz[1], mx, mz);
+    }
+
+    /**
+     * CAM-1b review 8.4 (medium): a pivot (x, z) more than MAX_LEAD from the measured centre (mx, mz) is put back on that
+     * circle; ahead of it and still moving away (the hull stopped dead against a wall) the trend's outward part is dropped, so
+     * it eases back with no swing past and back (its part along the circle - a turn - is kept). Within MAX_LEAD: unchanged.
+     */
+    public static double[] lead(double x, double vx, double z, double vz, double mx, double mz) {
+        double dx = x - mx, dz = z - mz, d = Math.sqrt(dx * dx + dz * dz);
+        if (!(d > MAX_LEAD)) return new double[]{x, vx, z, vz};
+        double ux = dx / d, uz = dz / d, out = vx * ux + vz * uz;
+        if (out > 0) {
+            vx -= out * ux;
+            vz -= out * uz;
+        }
+        return new double[]{mx + ux * MAX_LEAD, vx, mz + uz * MAX_LEAD, vz};
     }
 
     /**

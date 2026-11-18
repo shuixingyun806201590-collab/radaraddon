@@ -50,7 +50,7 @@ public final class VehicleChaseCam {
     private static double pivotY = Double.NaN, px = Double.NaN, pvx, pz = Double.NaN, pvz;
     private static double cx = Double.NaN, cy = Double.NaN, cz = Double.NaN, ruleDist = Double.NaN, camDist = Double.NaN, hold;
     private static long lastFrameNanos;
-    private static double frameDt;
+    private static double frameDt, realDt;
     private static boolean stepped;
 
     /** This frame the ground-vehicle chase camera owns the view. */
@@ -62,7 +62,9 @@ public final class VehicleChaseCam {
     public static void frame(TickEvent.RenderTickEvent e) {
         if (e.phase != TickEvent.Phase.START) return;
         long now = System.nanoTime();
-        frameDt = lastFrameNanos == 0 ? 0 : Math.min(0.1, Math.max(0, (now - lastFrameNanos) / 1e9));
+        double[] fd = VehicleCamRules.frameDt(lastFrameNanos, now);       // review 8.4: real time for the tracker, capped for the rest
+        realDt = fd[0];
+        frameDt = fd[1];
         lastFrameNanos = now;
         stepped = false;
         Object s = eligibleShip(Minecraft.getInstance());
@@ -102,7 +104,7 @@ public final class VehicleChaseCam {
         AABB lb = VsPhysics.localBounds(s);
         if (lb == null) return;
         // filters advance once a rendered frame (a second ComputeCameraAngles in the same frame reuses them)
-        double dt = stepped ? 0 : frameDt;
+        double dt = stepped ? 0 : frameDt, rdt = stepped ? 0 : realDt;
         stepped = true;
         Vec3 lc = lb.getCenter();
         cx = VehicleCamRules.follow(cx, lc.x, dt, VehicleCamRules.TAU_BOUNDS);
@@ -111,12 +113,12 @@ public final class VehicleChaseCam {
         ruleDist = VehicleCamRules.follow(ruleDist, VehicleCamRules.distance(lb.getXsize(), lb.getYsize(), lb.getZsize()), dt, VehicleCamRules.TAU_BOUNDS);
         Vec3 c = VsPhysics.pointToWorld(s, new Vec3(cx, cy, cz), true);
         if (c == null) return;
-        double[] hx = VehicleCamRules.holt(px, pvx, c.x, dt, VehicleCamRules.TAU_POS, VehicleCamRules.TAU_VEL);
-        double[] hz = VehicleCamRules.holt(pz, pvz, c.z, dt, VehicleCamRules.TAU_POS, VehicleCamRules.TAU_VEL);
-        px = hx[0];
-        pvx = hx[1];
-        pz = hz[0];
-        pvz = hz[1];
+        // review 8.4: the tracker steps over the real frame time (a stall is no lunge) and stays within MAX_LEAD (no overshoot)
+        double[] tk = VehicleCamRules.track(px, pvx, pz, pvz, c.x, c.z, rdt);
+        px = tk[0];
+        pvx = tk[1];
+        pz = tk[2];
+        pvz = tk[3];
         pivotY = VehicleCamRules.follow(pivotY, c.y + VehicleCamRules.pivotLift(lb.getYsize()), dt, VehicleCamRules.TAU_VERTICAL);
         Vec3 pivot = new Vec3(px, pivotY, pz);
         float pt = (float) e.getPartialTick();

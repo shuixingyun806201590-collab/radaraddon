@@ -33,6 +33,13 @@ public final class CamJitterProbe {
 
     @SubscribeEvent
     public static void renderTick(TickEvent.RenderTickEvent e) {
+        long st = CamTest.stallMs;
+        if (e.phase == TickEvent.Phase.END && st > 0) {
+            // CAM-1b review 8.4: an injected stall on the render thread (the chase camera reads the clock at the next START)
+            CamTest.stallMs = 0;
+            try { Thread.sleep(st); } catch (InterruptedException ignored) { }
+            CamTest.say("client stalled " + st + " ms");
+        }
         if (e.phase == TickEvent.Phase.START) {
             calls = 0;
             firstYaw = firstPitch = Float.NaN;
@@ -58,7 +65,7 @@ public final class CamJitterProbe {
     @SubscribeEvent
     public static void frame(RenderLevelStageEvent e) {
         int ph = CamTest.phase;
-        if (!CamTest.on() || e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || ph < 11 || ph > 19) return;
+        if (!CamTest.on() || e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || ph < 11 || ph > 21) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
         org.valkyrienskies.core.api.ships.ClientShip cs = null;

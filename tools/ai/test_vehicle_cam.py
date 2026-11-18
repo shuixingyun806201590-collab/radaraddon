@@ -6,6 +6,8 @@ harness against it (CAM-1 card 4-1, 4-2; CAM-1b card 4-7).
   python tools/ai/test_vehicle_cam.py --mutate     # tests + mutations (each must make a test fail)
   python tools/ai/test_vehicle_cam.py --old-shake  # regression: the old road-shake formula put back -> must fail
   python tools/ai/test_vehicle_cam.py --old-follow # CAM-1b regression: the camera follows the hull directly again -> must fail
+  python tools/ai/test_vehicle_cam.py --old-dt     # CAM-1b review 8.4 high: tracker on the capped frame time -> must fail
+  python tools/ai/test_vehicle_cam.py --old-lead   # CAM-1b review 8.4 medium: no lead clamp -> must fail
 
 Prints RESULT pass=N fail=M (and MUTATIONS killed=K/N).
 """
@@ -55,11 +57,56 @@ public class CamTest {
             t += dt;
             double j = hz > 0 ? noise * Math.sqrt(2) * Math.sin(2 * Math.PI * hz * t) : noise * (rnd.nextDouble() * 2 - 1) * Math.sqrt(3);
             double meas = truth.applyAsDouble(t) + j;                                     // rms of j = noise
-            double[] h = VehicleCamRules.holt(level, trend, meas, dt, VehicleCamRules.TAU_POS, VehicleCamRules.TAU_VEL);
+            double[] h = VehicleCamRules.track(level, trend, 0, 0, meas, 0, dt);          // the glue's step: Holt + MAX_LEAD
             level = h[0]; trend = h[1];
             if (t > from) { double e = level - truth.applyAsDouble(t); max = Math.max(max, Math.abs(e)); sq += e * e; n++; }
         }
         return new double[]{max, Math.sqrt(sq / Math.max(1, n))};
+    }
+
+    /**
+     * CAM-1b review 8.4 (high): the glue's chain - render clock (ns) -> frameDt -> track over the real time - on a hull at v m/s
+     * along x (z fixed at 3) at {@code fps}, one stall of {@code stall} s at 2 s; {@code noise}: uniform drawing jitter (m).
+     * Returns {max |pivot - hull| after the stall}.
+     */
+    static double[] stall(double stall, double fps, double v, double noise) {
+        java.util.Random rnd = new java.util.Random(11);
+        long start = 1_000_000_000L, clock = start, last = 0;
+        double[] s = {Double.NaN, 0, Double.NaN, 0};
+        double max = 0;
+        boolean stalled = false;
+        while (clock - start < 5_000_000_000L) {
+            double step = 1 / fps;
+            if (!stalled && clock - start >= 2_000_000_000L) { step = stall; stalled = true; }
+            clock += (long) (step * 1e9);
+            double t = (clock - start) / 1e9;
+            double[] fd = VehicleCamRules.frameDt(last, clock);
+            last = clock;
+            double j = noise * (rnd.nextDouble() * 2 - 1);
+            s = VehicleCamRules.track(s[0], s[1], s[2], s[3], v * t + j, 3.0 + j, fd[0]);
+            if (stalled) max = Math.max(max, Math.hypot(s[0] - v * t, s[2] - 3.0));
+        }
+        return new double[]{max};
+    }
+
+    /**
+     * CAM-1b review 8.4 (medium): a hull at v m/s along x stops dead at 2 s (a wall). Returns {largest overshoot past the hull
+     * along the motion, largest swing back behind it, |pivot - hull| from 1 s after the stop}.
+     */
+    static double[] stop(double v, double fps) {
+        long start = 1_000_000_000L, clock = start, last = 0;
+        double[] s = {Double.NaN, 0, Double.NaN, 0};
+        double over = 0, back = 0, settle = 0, sg = Math.signum(v);
+        while (clock - start < 4_000_000_000L) {
+            clock += (long) (1e9 / fps);
+            double t = (clock - start) / 1e9, hull = v * Math.min(t, 2);
+            double[] fd = VehicleCamRules.frameDt(last, clock);
+            last = clock;
+            s = VehicleCamRules.track(s[0], s[1], s[2], s[3], hull, 0, fd[0]);
+            if (t >= 2) { over = Math.max(over, (s[0] - hull) * sg); back = Math.max(back, -(s[0] - hull) * sg); }
+            if (t >= 3) settle = Math.max(settle, Math.hypot(s[0] - hull, s[2]));
+        }
+        return new double[]{over, back, settle};
     }
 
     public static void main(String[] a) {
@@ -143,7 +190,41 @@ public class CamTest {
             worstAll2 = Math.max(worstAll2, Math.abs(lv2 - x));
             if (t2 >= 1) worst2 = Math.max(worst2, Math.abs(lv2 - x));
         }
-        check("holt: a hull speeding up over 1 s, camera within 0.15 m 1 s after", worst2 <= 0.15, String.format("%.3f m (largest %.3f)", worst2, worstAll2));
+        // review 8.4 low: was 0.15 (TAU_VEL 0.25 survived); the pure ramp has no drawing jitter, so tighter than the container's 0.083
+        check("holt: a hull speeding up over 1 s, camera within 0.05 m 1 s after", worst2 <= 0.05, String.format("%.3f m (largest %.3f)", worst2, worstAll2));
+        // ---- CAM-1b review 8.4: the frame clock, a stall (high), a crash stop (medium); the glue's chain frameDt -> track
+        double[] f0 = VehicleCamRules.frameDt(0, 123456789L), f5 = VehicleCamRules.frameDt(1_000_000_000L, 1_500_000_000L), fb = VehicleCamRules.frameDt(2_000_000_000L, 1_900_000_000L);
+        check("frameDt: first frame steps nothing", f0[0] == 0 && f0[1] == 0, "");
+        check("frameDt: a 0.5 s frame is 0.5 s for the tracker, DT_MAX for the eased filters", Math.abs(f5[0] - 0.5) < 1e-9 && Math.abs(f5[1] - VehicleCamRules.DT_MAX) < 1e-9, f5[0] + " / " + f5[1]);
+        check("frameDt: clock not ahead steps nothing", fb[0] == 0 && fb[1] == 0, "");
+        for (double st : new double[]{0.3, 0.5}) {
+            double[] r = stall(st, 22, 10, 0);
+            check("track: 10 m/s, a " + st + " s stall at 22 fps, then within 0.1 m", r[0] <= 0.1, String.format("max %.3f m", r[0]));
+        }
+        double[] rLong = stall(1.5, 22, 10, 0);   // 15 m: past SNAP, restarts like a teleport (trend cleared) - held within MAX_LEAD
+        check("track: 10 m/s, a 1.5 s stall (past SNAP) stays within MAX_LEAD", rLong[0] <= VehicleCamRules.MAX_LEAD + 1e-9, String.format("max %.3f m", rLong[0]));
+        double[] rj = stall(0.5, 22, 10, 0.15), r144s = stall(0.5, 144, 10, 0);
+        check("track: 10 m/s with 0.15 m drawing jitter, a 0.5 s stall, within 0.3 m", rj[0] <= 0.3, String.format("max %.3f m", rj[0]));
+        check("track: 10 m/s, a 0.5 s stall at 144 fps, within 0.1 m", r144s[0] <= 0.1, String.format("max %.3f m", r144s[0]));
+        double[] s22 = stop(10, 22), s144 = stop(10, 144), sRev = stop(-5, 22);
+        System.out.printf("STOP 10 -> 0: overshoot %.3f m (22 fps) / %.3f m (144 fps), reversing 5 -> 0: %.3f m; swing back %.3f / %.3f / %.3f%n",
+                s22[0], s144[0], sRev[0], s22[1], s144[1], sRev[1]);
+        check("track: 10 -> 0 dead stop, overshoot <= 0.3 m (22 fps)", s22[0] <= 0.3 + 1e-9, String.format("%.3f m", s22[0]));
+        check("track: 10 -> 0 dead stop, overshoot <= 0.3 m (144 fps)", s144[0] <= 0.3 + 1e-9, String.format("%.3f m", s144[0]));
+        check("track: reversing 5 -> 0 dead stop, overshoot <= 0.3 m", sRev[0] <= 0.3 + 1e-9, String.format("%.3f m", sRev[0]));
+        check("track: after a dead stop a swing back behind the hull <= 0.1 m (under the drawing jitter)", Math.max(s22[1], Math.max(s144[1], sRev[1])) <= 0.1,
+                String.format("%.3f / %.3f / %.3f", s22[1], s144[1], sRev[1]));
+        check("track: 1 s after a dead stop within 0.02 m", Math.max(s22[2], Math.max(s144[2], sRev[2])) <= 0.02, String.format("%.4f / %.4f / %.4f", s22[2], s144[2], sRev[2]));
+        double[] lIn = VehicleCamRules.lead(0.1, 10, 0.1, 0, 0, 0), lAhead = VehicleCamRules.lead(0.5, 10, 0, 0, 0, 0),
+                lBehind = VehicleCamRules.lead(-0.5, 10, 0, 0, 0, 0), lSide = VehicleCamRules.lead(0, 10, 0.5, 0, 0, 0), lNan = VehicleCamRules.lead(Double.NaN, 1, 0, 0, 0, 0);
+        check("lead: within MAX_LEAD unchanged", lIn[0] == 0.1 && lIn[1] == 10 && lIn[2] == 0.1 && lIn[3] == 0, "");
+        check("lead: ahead and moving on -> on the circle, outward trend dropped", Math.abs(lAhead[0] - VehicleCamRules.MAX_LEAD) < 1e-12 && lAhead[1] == 0, lAhead[0] + " " + lAhead[1]);
+        check("lead: behind (speeding up) -> on the circle, trend kept", Math.abs(lBehind[0] + VehicleCamRules.MAX_LEAD) < 1e-12 && lBehind[1] == 10, lBehind[0] + " " + lBehind[1]);
+        check("lead: off to the side (a turn) -> on the circle, trend along it kept", Math.abs(lSide[2] - VehicleCamRules.MAX_LEAD) < 1e-12 && lSide[1] == 10 && lSide[3] == 0, "");
+        double[] lMix = VehicleCamRules.lead(0.5, 10, 0, 5, 0, 0);
+        check("lead: ahead with a sideways trend -> only the outward part dropped", lMix[1] == 0 && lMix[3] == 5, lMix[1] + " " + lMix[3]);
+        check("lead: NaN passes through", Double.isNaN(lNan[0]) && lNan[1] == 1, "");
+        check("lead: MAX_LEAD over the drawing jitter (0.18 m), under the review's 0.4 m", VehicleCamRules.MAX_LEAD > 0.18 && VehicleCamRules.MAX_LEAD <= 0.4, "");
         // ---- CAM-1b: occlusion distance
         double[] c0 = VehicleCamRules.clip(Double.NaN, Double.NaN, 11.6, 0.05);
         check("clip: first frame at the allowed distance", c0[0] == 11.6 && c0[1] == 0, "");
@@ -180,6 +261,16 @@ OLD_SHAKE = [
     (r"BUMP_HZ = 2\.6", "BUMP_HZ = 7.48"),
 ]
 
+OLD_DT = [
+    # CAM-1b as reviewed (8.4 high): the tracker stepped over the frame time capped at 0.1 s
+    (r"return new double\[\]\{real, Math\.min\(DT_MAX, real\)\};", "return new double[]{Math.min(DT_MAX, real), Math.min(DT_MAX, real)};"),
+]
+
+OLD_LEAD = [
+    # CAM-1b as reviewed (8.4 medium): nothing held the pivot near the hull
+    (r"if \(!\(d > MAX_LEAD\)\) return new double\[\]\{x, vx, z, vz\};", "if (true) return new double[]{x, vx, z, vz};"),
+]
+
 OLD_FOLLOW = [
     # CAM-1 followed the drawn hull directly: the tracker returns the measurement
     (r"double pred = level \+ trend \* dt;", "if (true) return new double[]{meas, 0};\n        double pred = level + trend * dt;"),
@@ -193,6 +284,13 @@ MUTATIONS = [
     ("holt position too fast", r"TAU_POS = 0\.15", "TAU_POS = 0.01"),
     ("holt no snap", r"Math\.abs\(meas - level\) > SNAP\) return new double\[\]\{meas, 0\};", "false) return new double[]{meas, 0};"),
     ("holt dt 0 steps anyway", r"if \(!\(dt > 0\) \|\| !\(tauPos > 0\) \|\| !\(tauVel > 0\)\) return new double\[\]\{level, trend\};", "if (!(tauPos > 0)) return new double[]{level, trend}; if (!(dt > 0)) dt = 0.05;"),
+    ("frameDt capped for the tracker too (8.4 high)", r"return new double\[\]\{real, Math\.min\(DT_MAX, real\)\};", "return new double[]{Math.min(DT_MAX, real), Math.min(DT_MAX, real)};"),
+    ("frameDt first frame steps", r"if \(lastNanos == 0 \|\| nowNanos <= lastNanos\)", "if (nowNanos <= lastNanos)"),
+    ("no lead clamp (8.4 medium)", r"if \(!\(d > MAX_LEAD\)\) return new double\[\]\{x, vx, z, vz\};", "if (true) return new double[]{x, vx, z, vz};"),
+    ("lead keeps the push", r"if \(out > 0\) \{", "if (false) {"),
+    ("lead drops the whole trend", r"vx -= out \* ux;\s*vz -= out \* uz;", "vx = 0; vz = 0;"),
+    ("lead 1 m", r"MAX_LEAD = 0\.3;", "MAX_LEAD = 1.0;"),
+    ("holt velocity 0.25 (8.4 low)", r"TAU_VEL = 0\.15", "TAU_VEL = 0.25"),
     ("clip pulls in slowly", r"if \(allowed < cur\) return new double\[\]\{allowed, CLIP_HOLD\};", "if (allowed < cur) return new double[]{smooth(cur, allowed, dt, TAU_CLIP_OUT), CLIP_HOLD};"),
     ("clip no hold", r"if \(left > 0\) return", "if (false) return"),
     ("clip hold too short", r"CLIP_HOLD = 1\.2", "CLIP_HOLD = 0.05"),
@@ -247,6 +345,17 @@ def main():
         print(out or err)
         print("REGRESSION direct follow (CAM-1):", "fails as expected" if failed(out) else "PASSES (bad: the test does not catch the old follow)")
         return
+    for flag, subs, what in (("--old-dt", OLD_DT, "tracker on the capped frame time (CAM-1b 8.4 high)"),
+                             ("--old-lead", OLD_LEAD, "no lead clamp (CAM-1b 8.4 medium)")):
+        if flag in sys.argv:
+            t = base
+            for a, b in subs:
+                t, n = re.subn(a, b, t)
+                assert n == 1, a
+            out, err = run(t)
+            print(out or err)
+            print("REGRESSION " + what + ":", "fails as expected" if failed(out) else "PASSES (bad: the test does not catch it)")
+            return
     if "--old-shake" in sys.argv:
         t = base
         for a, b in OLD_SHAKE:

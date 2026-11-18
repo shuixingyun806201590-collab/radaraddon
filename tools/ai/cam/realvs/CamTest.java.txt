@@ -37,6 +37,8 @@ public final class CamTest {
 
     public static volatile boolean stopped;
     public static volatile int phase;
+    /** CAM-1b review 8.4: the client render thread sleeps this long once (a stall: chunk load, autosave), then clears it. */
+    public static volatile long stallMs;
     public static volatile long t;
     public static volatile long shipId = -1;
     public static volatile String shot;
@@ -279,6 +281,7 @@ public final class CamTest {
                 if (t == 560) end();
             }
             case "jitter" -> jitter(level, player);
+            case "events" -> events();
             case "exit" -> {
                 if (t == 60) {
                     phase = 4;
@@ -337,6 +340,22 @@ public final class CamTest {
         if (t == at[8]) set(19, 0, 0, 0, 0, 0, 15, "J9 不晃，起步 / 刹车：0 → 10 → 0 m/s 每 3 秒");
         if (t > at[8] && t < at[9] && (t - at[8]) % 60 == 0) rock.speed = rock.speed > 0 ? 0 : 10;
         if (t == at[9]) end();
+    }
+
+    /**
+     * CAM-1b review 8.4: J10 10 m/s smooth, the client stalls 0.3 s then 0.5 s (high: the pivot lunged ahead after a stall);
+     * J11 10 m/s smooth, a dead stop (gain 40: within a physics tick or two, as against a wall), reversing at 5 m/s, a dead stop
+     * (medium: the pivot overshot the hull). CamJitterProbe logs every frame.
+     */
+    static void events() {
+        if (t == 60) set(20, 10, 0, 0, 0, 0, 15, "J10 10 m/s 平路：客户端卡顿 0.3 秒，再卡 0.5 秒");
+        if (t == 160) { stallMs = 300; say("J10 stall 300 ms at t=" + t); }
+        if (t == 240) { stallMs = 500; say("J10 stall 500 ms at t=" + t); }
+        if (t == 320) set(21, 10, 0, 0, 0, 0, 15, "J11 10 m/s 平路后撞墙式急停；再倒车 5 m/s 急停");
+        if (t == 400) { rock.gain = 40; rock.speed = 0; say("J11 dead stop from 10 m/s at t=" + t); }
+        if (t == 460) { rock.gain = 4; rock.speed = -5; say("J11 reversing at t=" + t); }
+        if (t == 540) { rock.gain = 40; rock.speed = 0; say("J11 dead stop from -5 m/s at t=" + t); }
+        if (t == 600) end();
     }
 
     static void set(int ph, double speed, double roll, double pitch, double heave, double yaw, float look, String what) {

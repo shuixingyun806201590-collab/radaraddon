@@ -21,3 +21,7 @@
 - 并排对比录像：`sidebyside.py.txt` 按两次运行的驱动字幕切出 J4、J7，左右拼接，得到 `video/cam1b-chase-before-after.mp4`。
 - 修复后重录的三段第三人称：`video/cam1b-size.mp4`、`video/cam1b-wall.mp4`、`video/cam1b-exit.mp4`（`run_cam1v.sh.txt size wall exit`）。
 - `CamRockInducer` 加了 `yawDeg`（J6 车头摆动）。
+- 审查 8.4（11-18）：`-Dcam.test=events` 两段，探针同上。
+  - J10：10 m/s 平路，客户端渲染线程人为卡 0.3 s、0.5 s（`CamTest.stallMs`，在 `CamJitterProbe` 的 RenderTick END 里 `sleep`）。
+  - J11：10 m/s 平路后撞墙式急停（`CamRockInducer.gain` 40，一两个物理刻停住），再倒车 5 m/s 急停。
+  - 分析 `python tools/ai/cam/cam_events.py cam-jitter.csv --accept`。修复前后各一遍用 `run_cam_events.sh.txt old new`，jar 由 `build_cam2.sh.txt` 加 `VEHCAM=` 分别编出，改名 `cam2-old.jar` / `cam2-new.jar`。
