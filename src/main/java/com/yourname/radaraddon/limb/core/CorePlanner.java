@@ -32,13 +32,19 @@ import com.yourname.radaraddon.crane.rig.CraneRigMath;
 public final class CorePlanner {
 	public static final double DT = 0.05;
 	/** Stance / swing times (s): least, most. */
-	public static final double TS_MIN = 0.12, TS_MAX = 0.9, TW_MIN = 0.1, TW_MAX = 0.3;
+	public static final double TS_MIN = 0.12, TS_MAX = 0.5, TW_MIN = 0.1, TW_MAX = 0.3;
 	/** Duty slow and at {@link #FAST} m/s and over. */
 	public static final double DUTY_SLOW = 0.65, DUTY_FAST = 0.55, FAST = 3.0;
 	/** Raibert velocity-error gain (s): a share of the capture point's sqrt(h / g) (MIT Cheetah's foothold rule). */
 	public static final double K_RAIBERT = 0.6;
 	/** Command ramps: speed up / down (m/s²; U9: braking ~4, 20 m/s stops in ~5 s); turn (rad/s²); most sideways acceleration of a walking turn (m/s²); spin (rad/s). */
-	public static final double ACCEL = 3.0, BRAKE = 4.0, TURN_ACC = Math.toRadians(60.0), LAT_MAX = 3.0, SPIN_MAX = Math.toRadians(24.0);
+	public static final double ACCEL = 8.0, BRAKE = 8.0, TURN_ACC = Math.toRadians(360.0), LAT_MAX = 6.0, SPIN_MAX = Math.toRadians(90.0);
+	/** U10 (user 11-18, 「动物级」): the hull leans into its acceleration (share of a / g): forward speeding up, back braking, in on a turn. */
+	public static final double LEAN = 0.25;
+	/** A jump asked for on the move stops first (hard, BRAKE) and steps its feet home (m/s it counts as stopped): a crouch
+	 *  at speed left the planted feet behind, out of the push's reach (tried: braking to 1.5 m/s and holding the feet - 0.5
+	 *  to 4.7 blocks, landing flips). */
+	public static final double JUMP_RUN = 0.1;
 	/** Back up at most (m/s). */
 	public static final double BACK_MAX = 5.0;
 	/** The stroke limit: a planted foot may run this far past its PEP before the hull waits for it to lift (blocks). */
@@ -100,6 +106,10 @@ public final class CorePlanner {
 	public boolean lying;
 	private double[] dirB = {0.0, 0.0, -1.0};
 	private double headErr;
+	/** U10: a jump asked for while walking - it starts once the feet in the air are down (no new step meanwhile). */
+	private boolean jumpWanted;
+	/** The command ramp's acceleration this tick (m/s², along the walk), for the lean. */
+	private double aCmd;
 	private double last = Double.NaN, rFar, crouchDepth, legRise;
 	/** The height target handed to the hull last tick (world y). */
 	private double lastYRef = Double.NaN;
@@ -363,11 +373,17 @@ public final class CorePlanner {
 
 	private void ramp(CoreCommand c, double dt) {
 		double want = Math.max(-BACK_MAX, Math.min(vMax, c.speed));
-		if (jump != JUMP_NONE || lying) {
+		if (lying) {
 			want = 0.0;
+		} else if (jump != JUMP_NONE) {
+			want = vCmd;   // a jump keeps the little speed it took off with
+		} else if (jumpWanted) {
+			want = 0.0;   // U10: a jump on the move stops hard first
 		}
 		double rate = Math.abs(want) > Math.abs(vCmd) && Math.signum(want) == Math.signum(vCmd) || vCmd == 0.0 ? ACCEL : BRAKE;
+		double before = vCmd;
 		vCmd = toward(vCmd, want, rate * dt);
+		aCmd = dt > 0.0 ? (vCmd - before) / dt : 0.0;
 		double wMax = Math.min(SPIN_MAX, Math.abs(vCmd) > 0.1 ? LAT_MAX / Math.abs(vCmd) : SPIN_MAX);
 		double wWant = jump != JUMP_NONE || lying ? 0.0 : Math.max(-wMax, Math.min(wMax, Math.toRadians(c.turn)));
 		wCmd = toward(wCmd, wWant, TURN_ACC * dt);
@@ -425,6 +441,10 @@ public final class CorePlanner {
 		}
 		double sw = moving ? tw : SETTLE_SWING;
 		double T = moving ? ts + tw : SETTLE_SWING / (1.0 - DUTY_SLOW);
+		if (!Double.isFinite(period) && (moving || urgent >= 0 || settle)) {
+			phase = 0.0;   // U10: from standing the first group steps now, not up to a cycle later
+			lastCross[0] = Double.NEGATIVE_INFINITY;
+		}
 		period = T;
 		// the leg about to lose its foot: its group lifts now if the others stand (Walknet: a leg at its posterior extreme
 		// position lifts)
@@ -779,7 +799,13 @@ public final class CorePlanner {
 				for (int i = 0; i < n; i++) {
 					all &= mode[i] == CoreTargets.FOOT_PLANTED && !pending[i] || mode[i] == CoreTargets.FOOT_LOST;
 				}
-				if (c.jump && all && !lying && Math.abs(vCmd) < 1.0) {
+				jumpWanted |= c.jump && !lying;
+				boolean home = true;
+				for (int i = 0; i < n && jumpWanted; i++) {
+					home &= mode[i] != CoreTargets.FOOT_PLANTED || offNeutral(i, s) <= SETTLE;
+				}
+				if (jumpWanted && all && home && !lying && Math.abs(vCmd) <= JUMP_RUN && Math.hypot(s.v[0], s.v[2]) < 0.3 && s.tilt() < 3.0) {
+					jumpWanted = false;
 					jump = JUMP_CROUCH;
 					jumpT = now;
 					vTakeoff = Math.sqrt(2.0 * CoreHull.G * Math.max(0.5, JUMP_RISE - crouchDepth * 0 - legRise));
@@ -946,10 +972,23 @@ public final class CorePlanner {
 		}
 		lastYRef = yRef;
 		double fa = Math.max(-0.5, Math.min(0.5, a)) * TILT_FOLLOW, fb = Math.max(-0.5, Math.min(0.5, b)) * TILT_FOLLOW;
-		double nl = Math.sqrt(fa * fa + 1.0 + fb * fb);
-		double[] up = {-fa / nl, 1.0 / nl, -fb / nl};
 		double[] dw = s.dirToWorld(dirB);
 		double dl = Math.hypot(dw[0], dw[2]);
+		// U10 lean (as an animal's body leads its legs): the up tilts toward the commanded acceleration - the ramp's along the
+		// walk, the turn's centripetal (yaw rate x velocity) - by LEAN of a / g, at most 0.15 (8.5 deg)
+		double dux = dl > 0 ? dw[0] / dl : 0.0, duz = dl > 0 ? dw[2] / dl : 0.0, wy = -wCmd;
+		double gx = dux * aCmd + wy * duz * vCmd, gz = duz * aCmd - wy * dux * vCmd;
+		double qx = LEAN * gx / CoreHull.G, qz = LEAN * gz / CoreHull.G, ql = Math.hypot(qx, qz);
+		if (ql > 0.15) {
+			qx *= 0.15 / ql;
+			qz *= 0.15 / ql;
+		}
+		if (jump != JUMP_NONE || lying) {
+			qx = qz = 0.0;
+		}
+		double ex = -fa + qx, ez = -fb + qz;
+		double nl = Math.sqrt(ex * ex + 1.0 + ez * ez);
+		double[] up = {ex / nl, 1.0 / nl, ez / nl};
 		// the stroke limit (hexapod walkers since Walknet: the body goes no faster than the legs can follow): no planted foot
 		// runs past its PEP before its lift - a lift held back (a neighbour not down yet) holds the hull back with it
 		double vt = vCmd;

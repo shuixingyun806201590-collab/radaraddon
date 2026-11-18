@@ -18,7 +18,7 @@ public final class CoreHull {
 	/** Height: natural frequency (rad/s), damping ratio. Attitude: the same. */
 	public static final double H_W = 5.0, H_Z = 1.0, A_W = 6.0, A_Z = 1.0;
 	/** Velocity gain (1/s) and the most a velocity correction asks (m/s²); yaw-rate gain (1/s). */
-	public static final double V_K = 2.5, V_ACC = 6.0, YAW_K = 4.0;
+	public static final double V_K = 4.0, V_ACC = 8.0, YAW_K = 6.0;
 	/** A foot's most normal force, times its share of the weight: walking, and pushing / landing a jump. */
 	public static final double PEAK = 3.0, JUMP_PEAK = 6.0;
 	/** A planted foot further than its reach plus this from its hip pushes nothing (blocks). */

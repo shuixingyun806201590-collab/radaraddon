@@ -159,6 +159,7 @@ public class CoreSim {
 		double tiltMax = 0, tiltWalk = 0, beltSecs = 0, volHull = 0, volLegs = 0, volGround = 0, missMax = 0, loadMax = 0, rise = 0;
 		double stopTime = Double.NaN, vSum = 0, vN = 0, yawDrift = 0, settleT = Double.NaN, landTilt = 0, landT = Double.NaN;
 		double tiltAfterLose = 0, yawStart = Double.NaN, spun = 0, lastYaw = startYaw, spinT = Double.NaN;
+		double accT = Double.NaN, turned1 = Double.NaN, yawAtTurn = Double.NaN;
 		boolean lost = false, lyingEnd = false;
 		int steps = (int) Math.round(secs / DT);
 		for (int step = 0; step <= steps; step++) {
@@ -287,6 +288,9 @@ public class CoreSim {
 			double vh = Math.hypot(s.v[0], s.v[2]);
 			if (t > secs * 0.5 && (Double.isNaN(stopAt) || t < stopAt) && speed > 0) { vSum += vh; vN++; }
 			if (Double.isFinite(stopAt) && t >= stopAt && Double.isNaN(stopTime) && vh < 0.3 && Math.abs(plan.vCmd) < 1e-9) stopTime = t - stopAt;
+			if (speed > 0 && t >= 1.0 && Double.isNaN(accT) && vh >= 0.9 * Math.min(speed, plan.vMax)) accT = t - 1.0;
+			if (turn != 0 && t >= turnAt && Double.isNaN(yawAtTurn)) yawAtTurn = plan.heading(s);
+			if (turn != 0 && Double.isFinite(yawAtTurn) && Double.isNaN(turned1) && t >= turnAt + 1.0) turned1 = Math.toDegrees(Math.abs(CorePlanner.wrap(plan.heading(s) - yawAtTurn)));
 			double yaw = plan.heading(s);
 			if (turn == 0 && spin == 0) yawDrift = Math.max(yawDrift, Math.abs(Math.toDegrees(CorePlanner.wrap(yaw - startYaw))));
 			if (spin != 0) {
@@ -316,9 +320,9 @@ public class CoreSim {
 		double prog = (s.p[0] - start[0]) * dir[0] + (s.p[2] - start[2]) * dir[2];
 		prog = -(s.p[2] - start[2]);   // north
 		System.out.printf(java.util.Locale.ROOT,
-				"R %s %.3f %.2f %.2f %.3f %.4f %.4f %.4f %.3f %.2f %.2f %.3f %.2f %.2f %.2f %.2f %.2f %.3f %d %.3f %.3f%n",
+				"R %s %.3f %.2f %.2f %.3f %.4f %.4f %.4f %.3f %.2f %.2f %.3f %.2f %.2f %.2f %.2f %.2f %.3f %d %.3f %.3f %.3f %.1f%n",
 				layout, vN > 0 ? vSum / vN : 0.0, tiltMax, yawDrift, beltSecs, volHull, volLegs, volGround, missMax, loadMax, rise,
 				Double.isNaN(stopTime) ? -1.0 : stopTime, Double.isNaN(spinT) ? -1.0 : spinT, landTilt, Double.isNaN(settleT) ? -1.0 : settleT,
-				tiltAfterLose, prog, plan.strideMax, lyingEnd ? 1 : 0, plan.vMax, s.tilt());
+				tiltAfterLose, prog, plan.strideMax, lyingEnd ? 1 : 0, plan.vMax, s.tilt(), Double.isNaN(accT) ? -1.0 : accT, Double.isNaN(turned1) ? -1.0 : turned1);
 	}
 }
