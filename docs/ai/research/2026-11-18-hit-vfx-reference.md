@@ -19,6 +19,13 @@ S44《Reign of Steel》91.25 s，30 fps，n 为帧号，每帧 33 ms：
 | n13–21 | 左侧留一个红热发光点，带光晕，约 0.3 s 后淡出（推断是弹头或曳光） | 弹头偏转后继续飞行的红热曳光 |
 | n16–31 | 一大片橙色火星飘散、慢慢变暗，灰烟升起，持续 >0.5 s | 余烬场 + 灰烟 |
 
+### 1.0b 老版跳弹（用户要“更早的、装甲对抗”）
+《Post Scriptum》2018 年实机录像《Tiger Bouncing Shells》（作者 Red Channel，Internet Archive 存档，49 fps，内容是克伦威尔打虎式）：
+- 74.46 s，打在炮盾上：先是一道白黄曳光光束（1 帧），接着 1 帧大闪光，比炮塔还大；+98–160 ms 一圈**白色细长火花向四周爆开**（约 100 根，近似球形）；+355 ms 起弹着点留一个橙色亮斑，闪烁约 0.5 s，还有少量火花和灰烟。
+- 59.53 s，打在远处炮塔侧面（长焦放大看）：1 帧大闪光；+42–124 ms 白橙放射火花，同时**十几片深色金属碎片翻飞**，碎片在空中停留约 0.6 s；弹着点留橙色亮斑。
+- 和 §1.0 的 S44 新版相比：结构一样，都是“闪光 → 放射细火花 → 亮斑”；老版多了深色碎片和更明显的亮斑，新版的火花更长、更暖。
+- 另外查过：Steam 公告里 2021 年装甲改版开发日志附的 21 个官方 Medal.tv 短片已经全部失效（跳转到 not-found）；老官网 postscriptumgame.com 已经跳转到新站，原来的视频文件不在了；同一档案站上的《Tank Mix》是炮镜视角，命中太小，没法用。
+
 这段和《人间地狱》① 的差别：**HLL 的跳弹火花是冷白/蓝白色，S44 的是暖白芯配橙红尾**。用户选了 S44，所以我们的跳弹按暖色做。
 
 ## 1 逐类观察（时间相对第一帧）
@@ -90,6 +97,7 @@ S44《Reign of Steel》91.25 s，30 fps，n 为帧号，每帧 33 ms：
 - 用户在本机下载其中一部，发 mp4 过来，就能按同样流程切片。
 
 ## 来源
+- Internet Archive：Post Scriptum - Tiger Bouncing Shells（2018，Red Channel）：https://archive.org/details/tiger-bouncing-shells
 - Steam 商店 API：https://store.steampowered.com/api/appdetails?appids=686810 ，https://store.steampowered.com/api/appdetails?appids=736220 （预告片列表与 HLS 地址）
 - 人间地狱载具资料：https://hll-guide.pages.dev/bible/all-tanks/
 - Squad 44 开发简报 #135 装甲改版：https://pbsgameteam.com/?p=69188
