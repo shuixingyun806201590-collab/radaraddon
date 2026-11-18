@@ -2887,7 +2887,7 @@
   "block.radaraddon.turret_ring": "Turret Ring",
   "message.radaraddon.turret_ring.how": "Right-click the ring with a wrench or an empty hand to activate the glued turret on top of it; stow it with a wrench",
   "message.radaraddon.turret_ring.stow_wrench": "The turret is active - stow it with a wrench",
-  "message.radaraddon.turret_ring.activated": "Turret activated: %s blocks. Right-click again to turn it back and put it back as blocks",
+  "message.radaraddon.turret_ring.activated": "Turret activated: %s blocks. Right-click again with a wrench to turn it back and put it back as blocks",
   "message.radaraddon.turret_ring.stowing": "Turret turning back; it is put back as blocks when it gets there",
   "message.radaraddon.turret_ring.stowed": "Turret stowed: %s blocks put back",
   "message.radaraddon.turret_ring.no_structure": "Nothing on top of the ring: build the turret right above it and glue it together",
