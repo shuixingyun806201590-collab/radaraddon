@@ -148,6 +148,46 @@ public final class SoldierSquad {
         holdUntil = now + SoldierRetreat.HOLD;
     }
 
+    public static final int FALL_NONE = 0, FALL_ON = 1, FALL_OVER = 2;
+
+    /** The fall-back starts now toward (x, z) (once per squad); the patrol loop is dropped. */
+    public void startRetreat(long now, double x, double z) {
+        retreatDone = true;
+        retreatX = x;
+        retreatZ = z;
+        retreatSince = now;
+        holdUntil = Long.MIN_VALUE / 2;
+        route = null;
+        goalX = x;
+        goalZ = z;
+    }
+
+    /**
+     * One objective pass (once a second) of a fall-back, the squad's centre toPoint from its point: on the way - there or run
+     * long enough -> hold (FALL_ON); holding (FALL_ON); the hold just over -> pick again at once, goals rewritten (FALL_OVER);
+     * else FALL_NONE.
+     */
+    public int fallStep(long now, double toPoint) {
+        if (retreatSince != Long.MIN_VALUE / 2 && holdUntil == Long.MIN_VALUE / 2) {
+            if (SoldierRetreat.over(now - retreatSince, toPoint)) hold(now);
+            return FALL_ON;
+        }
+        if (holding(now)) return FALL_ON;
+        if (holdUntil != Long.MIN_VALUE / 2) {
+            holdUntil = Long.MIN_VALUE / 2;
+            retreatSince = Long.MIN_VALUE / 2;
+            lastPick = Long.MIN_VALUE / 2;
+            forcePick = true;
+            return FALL_OVER;
+        }
+        return FALL_NONE;
+    }
+
+    /** The objective pass keeps the squad's goals: same sector, goals set, not forced to rewrite them. */
+    public boolean samePick(int pick, boolean hasGoal) {
+        return pick == objective && lastPick > 0 && hasGoal && !forcePick;
+    }
+
     /** Who throws the squad's smoke: the alive non-MG member with the lowest number; all MGs: the lowest alive; none: -1. */
     public static int leader(int[] members, boolean[] mg, boolean[] alive) {
         int best = -1, bestAny = -1;

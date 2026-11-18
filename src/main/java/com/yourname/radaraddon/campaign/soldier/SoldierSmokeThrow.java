@@ -27,7 +27,7 @@ public final class SoldierSmokeThrow {
         double ox = eye.x + hx / d * AHEAD, oz = eye.z + hz / d * AHEAD;
         double[] lob = SoldierSmoke.lob(d - AHEAD, y - eye.y);
         if (lob == null) {
-            RadarAddonMod.LOGGER.debug("[Soldier] smoke by {}: no lob to {} {} {} ({} blocks)", thrower.getId(), x, y, z, d);
+            if (SoldierMob.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] smoke by {}: no lob to {} {} {} ({} blocks)", thrower.getId(), x, y, z, d);
             return false;
         }
         double p = Math.toRadians(SoldierSmoke.PITCH);
@@ -40,7 +40,7 @@ public final class SoldierSmokeThrow {
             round.shoot(hx / d * Math.cos(p), Math.sin(p), hz / d * Math.cos(p), (float) lob[0], 0f);
             round.getPersistentData().putInt("ai_smoke_life", (int) Math.min(120, Math.ceil(lob[1]) + 4));
             if (!l.addFreshEntity(round)) return false;
-            RadarAddonMod.LOGGER.debug("[Soldier] smoke thrown by {} to {} {} {} (speed {}, {} ticks)", thrower.getId(), x, y, z, lob[0], lob[1]);
+            if (SoldierMob.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] smoke thrown by {} to {} {} {} (speed {}, {} ticks)", thrower.getId(), x, y, z, lob[0], lob[1]);
             return true;
         } catch (Throwable t) {
             RadarAddonMod.LOGGER.warn("[Soldier] smoke by {} not thrown: {}", thrower.getId(), t.toString());

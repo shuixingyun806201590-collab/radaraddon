@@ -435,7 +435,7 @@ public final class SiegeInfantry {
                 if (at >= 0) inside[at]++;
             }
             int pick = SoldierObjective.pick(holder, inside, dist, q.ordered);
-            if (pick < 0 || pick >= n || pick == q.objective && q.lastPick > 0 && m.get(0).hasGoal && !q.forcePick) continue;
+            if (pick < 0 || pick >= n || q.samePick(pick, m.get(0).hasGoal)) continue;
             q.forcePick = false;   // SOLDIER-4B1: back from the fall-back point - the goals are written again
             q.objective = pick;
             q.route = null;   // a new sector: a new patrol loop
@@ -463,39 +463,29 @@ public final class SiegeInfantry {
         cx /= m.size();
         cy /= m.size();
         cz /= m.size();
-        if (q.retreatSince != Long.MIN_VALUE / 2 && q.holdUntil == Long.MIN_VALUE / 2) {   // on the way back (a run past MAX_RUN ends here too)
-            if (SoldierRetreat.over(now - q.retreatSince, Math.hypot(cx - q.retreatX, cz - q.retreatZ))) {
-                q.hold(now);
-                if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] squad {} holds its fall-back point until {}", q.id, q.holdUntil);
-            }
-            return true;
-        }
-        if (q.holding(now)) return true;
-        if (q.holdUntil != Long.MIN_VALUE / 2) {
-            // the hold is over: back to the objective (the next pass writes every goal again)
-            q.holdUntil = Long.MIN_VALUE / 2;
-            q.retreatSince = Long.MIN_VALUE / 2;
-            q.lastPick = Long.MIN_VALUE / 2;
-            q.forcePick = true;
+        long was = q.holdUntil;
+        int st = q.fallStep(now, Math.hypot(cx - q.retreatX, cz - q.retreatZ));
+        if (SiegeSoldier.DEBUG && was == Long.MIN_VALUE / 2 && q.holdUntil != was) RadarAddonMod.LOGGER.info("[Soldier] squad {} holds its fall-back point until {}", q.id, q.holdUntil);
+        if (st == SoldierSquad.FALL_ON) return true;
+        if (st == SoldierSquad.FALL_OVER) {
             if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] squad {} leaves its fall-back point", q.id);
             return false;
         }
         if (!SoldierRetreat.trigger(m.size(), q.size, now - q.lastContact, q.retreatDone)) return false;
         q.retreatDone = true;
-        double tx = 0, tz = 0;
-        boolean known = q.tradeKnown && q.tradeAt > Long.MIN_VALUE / 2;
-        if (known) { tx = q.tradeX; tz = q.tradeZ; }
-        else {
-            long best = Long.MIN_VALUE / 2;
-            for (SiegeSoldier s : m) {
-                net.minecraft.world.phys.Vec3 t = s.threat();
-                if (t != null && s.threatAt() > best) { best = s.threatAt(); tx = t.x; tz = t.z; known = true; }
-            }
+        double[][] seen = new double[m.size()][];
+        long[] seenAt = new long[m.size()];
+        for (int i = 0; i < seen.length; i++) {
+            net.minecraft.world.phys.Vec3 t = m.get(i).threat();
+            seen[i] = t == null ? null : new double[]{t.x, t.z};
+            seenAt[i] = m.get(i).threatAt();
         }
-        if (!known) {
-            RadarAddonMod.LOGGER.debug("[Soldier] squad {} would fall back but knows no threat", q.id);
+        double[] th = SoldierRetreat.threat(q.tradeKnown && q.tradeAt > Long.MIN_VALUE / 2, q.tradeX, q.tradeZ, seen, seenAt);
+        if (th == null) {
+            if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] squad {} would fall back but knows no threat", q.id);
             return false;
         }
+        double tx = th[0], tz = th[1];
         double[][] cands = SoldierRetreat.candidates(cx, cz, tx, tz);
         SoldierWorld w = new SoldierWorld(l);
         final double fy = cy;
@@ -506,16 +496,10 @@ public final class SiegeInfantry {
             return Math.abs(y - fy) <= 4 && w.standable(x, y, z);   // not a roof
         });
         if (pick < 0) {
-            RadarAddonMod.LOGGER.debug("[Soldier] squad {} would fall back but finds no point", q.id);
+            if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] squad {} would fall back but finds no point", q.id);
             return false;
         }
-        q.retreatX = cands[pick][0];
-        q.retreatZ = cands[pick][1];
-        q.retreatSince = now;
-        q.holdUntil = Long.MIN_VALUE / 2;
-        q.route = null;
-        q.goalX = q.retreatX;
-        q.goalZ = q.retreatZ;
+        q.startRetreat(now, cands[pick][0], cands[pick][1]);
         SiegeSoldier nearest = null;
         for (SiegeSoldier s : m) {
             double[] off = SoldierSquads.offset(s.member, Math.max(m.size(), SoldierSquads.MIN));

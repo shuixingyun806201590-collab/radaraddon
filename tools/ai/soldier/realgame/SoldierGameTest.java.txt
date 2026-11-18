@@ -47,6 +47,8 @@ public final class SoldierGameTest {
     /** SOLDIER-4D2a: -Dsoldier.scene=battle - a campaign squad and the player's squad fight across two cover lines (nothing else). */
     static final boolean BATTLE = "battle".equals(System.getProperty("soldier.scene"));
     private static int battleEnd = -1;
+    /** SOLDIER-4B1: -Dsoldier.scene=smoke - a smoked bound, the player's own smoke, a squad falling back (smokeScene). */
+    static final boolean SMOKE = "smoke".equals(System.getProperty("soldier.scene"));
     /** Stub hooks: the player is not a target (CampaignIntel.exempt); the stand-in aircraft's box (CampaignCiws.pickAir). */
     public static volatile boolean hidden;
     public static volatile AABB airBox;
@@ -87,7 +89,9 @@ public final class SoldierGameTest {
         if (l.getGameTime() - seen < 200) return;   // the client settles in
         if (start < 0) { setup(l, p); start = l.getGameTime(); return; }
         long t = l.getGameTime() - start;
+        com.yourname.radaraddon.bread.entity.SmokelauncherammogoEntity.tickClouds(l);   // SOLDIER-4B1: the stand-in clouds' particles
         if (BATTLE) { battle(l, p, t); return; }
+        if (SMOKE) { smokeScene(l, p, t); return; }
         // a fresh squad: the old one goes and the player steps to the origin one tick before the spawn (SoldierPlayers caches
         // the player's spot per tick, so a spawn in the teleport's own tick would use the old spot)
         if (t == 19 || t == 30 * 20 - 1 || t == 85 * 20 - 1) prep(l, p, 0.5);
@@ -162,6 +166,81 @@ public final class SoldierGameTest {
             if (battleEnd < 0 && t > 200 && (enemies == 0 || friends == 0)) { battleEnd = (int) t + 100; log("B one side is gone: E" + enemies + " F" + friends); }
         }
         if (t == 125 * 20 || battleEnd >= 0 && t >= battleEnd) { log("DONE"); done = true; }
+    }
+
+    // ---------------- SOLDIER-4B1: smoke and falling back ----------------
+
+    /** Camera / target spot for the smoke scene: south-west of the squad, hovering (the soldiers see and shoot the creative player). */
+    static final double CAM_X = -12.5, CAM_Z = -21.5, CAM_H = 6;
+
+    /**
+     * Three parts, each with a fresh squad spawned 8 blocks south of the origin (+z) and the player (creative, the soldiers' only
+     * target) hovering south-west at (CAM_X, CAM_Z), a low wall (2 high, gaps) at z -2 as the cover 9-11 blocks ahead of them:
+     *  K1 0-40 s   a smoked bound: the even member bounds over 10 open cells to the wall, the squad's thrower smokes it first
+     *  K2 40-70 s  the player's own smoke: 6 s into the fight the driver bursts a smoke round half way - the soldiers lose him
+     *  K3 70-135 s falling back: a 6-man squad, 8 s into the fight 4 of it die to the player -> "fall back!", smoke, 24 blocks
+     *              away from the player, hold 30 s, back to the sector
+     * A line a second: every soldier's pose, brain state and whether it has a target (reflection on its goal: harness only).
+     */
+    private static void smokeScene(ServerLevel l, ServerPlayer p, long t) {
+        if (t == 1) {
+            for (int x = -10; x <= 10; x++) {
+                if (Math.floorMod(x, 4) == 0) continue;
+                for (int dy = 0; dy < 2; dy++) set(l, x, y + dy, -2, Blocks.STONE_BRICKS.defaultBlockState());
+            }
+            log("K setup: low wall z -2 (x -10..10, 2 high, gaps); camera / target at " + CAM_X + " " + CAM_Z + " up " + CAM_H);
+        }
+        if (t == 19 || t == 40 * 20 - 1 || t == 70 * 20 - 1) prep(l, p, 0.5);
+        if (t == 20) { log("K1 SMOKED BOUND squad: " + fresh(l, p).replaceAll("§.", "")); cam(l, p, CAM_X, CAM_H, CAM_Z, -25f, 12f); }
+        if (t == 40 * 20) { log("K2 PLAYER SMOKE squad: " + fresh(l, p).replaceAll("§.", "")); cam(l, p, CAM_X, CAM_H, CAM_Z, -25f, 12f); }
+        if (t == 46 * 20) {
+            double[] c = squadCentre(l);
+            double mx = (c[0] + CAM_X) / 2, mz = (c[1] + CAM_Z) / 2;
+            var round = new com.yourname.radaraddon.bread.entity.SmokelauncherammogoEntity(com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.SMOKELAUNCHERAMMOGO.get(), l);
+            round.setPos(mx, y + 0.5, mz);
+            round.getPersistentData().putInt("ai_smoke_life", 4);
+            l.addFreshEntity(round);
+            log("K2 the player's smoke bursts half way at " + (int) mx + " " + y + " " + (int) mz);
+        }
+        if (t == 70 * 20) { log("K3 FALL BACK squad: " + SiegeInfantry.testSquad(p, 6).replaceAll("§.", "")); cam(l, p, CAM_X, CAM_H + 4, CAM_Z, -25f, 18f); }
+        if (t == 78 * 20) {
+            int killed = 0;
+            for (SiegeSoldier s : new java.util.ArrayList<>(SiegeInfantry.of(0)))
+                if (s.isAlive() && s.member >= 2) { s.hurt(l.damageSources().playerAttack(p), 1000f); killed++; }
+            log("K3 the player kills " + killed + " of the squad (members 2..5): 2 left of 6");
+        }
+        if (t % 20 == 0 && t > 20) {
+            StringBuilder b = new StringBuilder("P " + t / 20 + "s");
+            for (SiegeSoldier s : SiegeInfantry.of(0)) {
+                if (!s.isAlive()) continue;
+                String[] st = brainOf(s);
+                SoldierSquad q = SiegeInfantry.squad(s);
+                b.append(String.format(java.util.Locale.ROOT, " | %d m%d k%d p%d %.1f,%.1f %s%s%s", s.getId(), s.member, s.kind(), s.pose(), s.getX(), s.getZ(), st[0], st[1],
+                        q != null && q.skipPick(l.getGameTime()) ? (q.retreating(l.getGameTime()) ? " RET" : " HOLD") : ""));
+            }
+            log(b.toString());
+        }
+        if (t == 135 * 20) { log("DONE"); done = true; }
+    }
+
+    /** Harness: the soldier's brain state and " aim" when it has a target (Mob.goalSelector by its SRG name, then the goal's fields). */
+    private static String[] brainOf(SiegeSoldier s) {
+        try {
+            var gs = net.minecraftforge.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.world.entity.Mob.class, "f_21345_");
+            var sel = (net.minecraft.world.entity.ai.goal.GoalSelector) gs.get(s);
+            for (var w : sel.getAvailableGoals()) {
+                if (!(w.getGoal() instanceof SoldierBrainGoal g)) continue;
+                var bf = SoldierBrainGoal.class.getDeclaredField("brain");
+                var af = SoldierBrainGoal.class.getDeclaredField("aim");
+                bf.setAccessible(true);
+                af.setAccessible(true);
+                SoldierBrain b = (SoldierBrain) bf.get(g);
+                return new String[]{b == null ? "-" : b.stateName(), af.get(g) != null ? " aim" : ""};
+            }
+        } catch (Throwable ex) {
+            return new String[]{"?" + ex.getClass().getSimpleName(), ""};
+        }
+        return new String[]{"-", ""};
     }
 
     /** Battle: every hurt the test player takes, with the attacker's side (a player's soldier must never be one). */

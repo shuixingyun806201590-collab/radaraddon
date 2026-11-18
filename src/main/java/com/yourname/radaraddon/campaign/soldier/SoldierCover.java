@@ -72,7 +72,7 @@ public final class SoldierCover {
         for (int ox = -r; ox <= r && looked < FAN_CELLS; ox++) {
             for (int oz = -r; oz <= r && looked < FAN_CELLS; oz++) {
                 double d = Math.sqrt(ox * ox + oz * oz);
-                if (d < rMin || d > rMax || (ox * ux + oz * uz) < d * cosHalf) continue;
+                if (d < rMin || d > rMax || (ox * ux + oz * uz) < d * cosHalf - 1e-9) continue;   // the 45-degree edge counts
                 looked++;
                 for (int oy : FLOORS) {
                     int cx = x + ox, cy = y + oy, cz = z + oz;

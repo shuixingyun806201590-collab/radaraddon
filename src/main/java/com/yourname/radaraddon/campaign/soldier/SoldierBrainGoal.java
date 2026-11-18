@@ -625,7 +625,7 @@ public final class SoldierBrainGoal extends Goal {
         var t = thrower.mob();
         if (!SoldierSmoke.want(open, Math.hypot(aim.x - sp[0], aim.z - sp[1]), Math.hypot(t.getX() - sp[0], t.getZ() - sp[1]), now - squad.smokeAt)) return null;
         squad.startThrow(thrower.member(), now, sp[0], groundY(l, sp[0], sp[1]), sp[1]);
-        RadarAddonMod.LOGGER.debug("[Soldier] smoke planned by {} for {}: {} open cells, spot {} {}", t.getId(), s.getId(), open, sp[0], sp[1]);
+        if (SoldierMob.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] smoke planned by {} for {}: {} open cells, spot {} {}", t.getId(), s.getId(), open, sp[0], sp[1]);
         return thrower;
     }
 
@@ -657,7 +657,7 @@ public final class SoldierBrainGoal extends Goal {
                 throwPoseUntil = now + (long) SoldierPose.THROW_LEN - SoldierSmoke.RELEASE;
             }
         } else if (r == SoldierSquad.CANCEL) {
-            RadarAddonMod.LOGGER.debug("[Soldier] smoke by {} dropped: not thrown within {} ticks", s.getId(), SoldierSmoke.THROW_TIMEOUT);
+            if (SoldierMob.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] smoke by {} dropped: not thrown within {} ticks", s.getId(), SoldierSmoke.THROW_TIMEOUT);
         }
     }
 

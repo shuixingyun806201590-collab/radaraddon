@@ -37,6 +37,18 @@ public final class SoldierRetreat {
         return out;
     }
 
+    /**
+     * The threat to fall back from: the trade spot when it is the real killer's (tradeKnown), else the latest own sighting
+     * (seen[i] = {x, z} or null, at seenAt[i]); null when there is none.
+     */
+    public static double[] threat(boolean tradeKnown, double tradeX, double tradeZ, double[][] seen, long[] seenAt) {
+        if (tradeKnown) return new double[]{tradeX, tradeZ};
+        double[] best = null;
+        long at = Long.MIN_VALUE;
+        for (int i = 0; i < seen.length; i++) if (seen[i] != null && seenAt[i] > at) { at = seenAt[i]; best = seen[i]; }
+        return best;
+    }
+
     /** The first candidate ok takes, or -1. */
     public static int choose(double[][] cands, IntPredicate ok) {
         for (int i = 0; i < cands.length; i++) if (ok.test(i)) return i;
