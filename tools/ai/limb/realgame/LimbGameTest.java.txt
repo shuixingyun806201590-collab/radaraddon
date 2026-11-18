@@ -2808,6 +2808,25 @@ public final class LimbGameTest {
 				if (!xShotMid && t - xRepairFrom > 4.0) {
 					xShotMid = true;
 					shot("X-04-repairing");
+					// LIMB-4 (R3g, 11-18): three legs cannot hold a quadruped - LimbWalk#legLost lies it down level on its belly, the
+					// other three feet off, the broken leg's stub held (LIMB-3's ask: max tilt, flat at the end, every foot off)
+					double brokeAt = xBroke, nowT = t;
+					server.execute(() -> {
+						double[][] all = wSpan(brokeAt, nowT), end = wSpan(nowT - 1.0, nowT);
+						int off = 0, lowering = 0;
+						for (int i = 1; i < 4; i++) {
+							LimbBaseBlockEntity b = be(level, WBASE[i]);
+							off += b != null && !b.feet() && b.gait() == LimbGait.OFF ? 1 : 0;
+							lowering += b != null && b.lyingDown() ? 1 : 0;
+						}
+						double maxTilt = all == null ? -1 : all[2][0], tilt = end == null ? -1 : end[1][4],
+								h = end == null ? -1 : end[1][2] - wGround;
+						say(String.format(Locale.ROOT, "X lay down on three legs: max tilt %.1f, now tilt %.1f, %.2f above ground, %d/3 feet off, %d still lowering",
+								maxTilt, tilt, h, off, lowering));
+						check(all != null && end != null && maxTilt < 20.0 && tilt < 4.0 && h < 2.5 && off == 3 && lowering == 0, String.format(Locale.ROOT,
+								"X three legs lie it down level on its belly (R3g; max tilt %.1f < 20, tilt %.1f < 4, %.2f up, %d/3 feet off)", maxTilt, tilt, h,
+								off));
+					});
 				}
 				if (!xRepaired && t - xRepairFrom < 15.0) {
 					nextAt = t + 0.05;
