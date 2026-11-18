@@ -1,0 +1,23 @@
+#!/bin/bash
+# PC-7 hookAtDoor real-VS test mod: the parachute package's real sources (REPO, default the integration worktree), stubs
+# for the rest of the mod, a VS-backed VsPhysics stand-in, the runtime main class and the door driver; official names,
+# renamed to SRG.
+set -e
+S=$(cd "$(dirname "$0")/.." && pwd); P=$S/pc7vs
+REPO=${REPO:-$S/intwt}; R=$REPO/src/main/java; J=$R/com/yourname/radaraddon
+export JAVA_TOOL_OPTIONS=
+cd $S
+rm -rf $P/out $P/jar && mkdir -p $P/out $P/jar
+javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$(cat $S/grpb/cp.txt)" -sourcepath "$P/src:$P/stubs:$R" -d $P/out \
+  $(find $P/src -name "*.java") $J/parachute/*.java $J/client/StaticLineCableRenderer.java $J/client/T5PackLayer.java $J/client/T5PackHumanoidLayer.java \
+  $J/client/ParachutePose.java $J/client/ParachuteRenderer.java $J/client/ParachuteClientSetup.java $J/client/ParachuteClientEvents.java \
+  $J/client/LandingRollRender.java $J/mixin/client/MixinHumanoidModelParachute.java 2>&1 | grep -v "^Note:" || true
+test -f $P/out/com/yourname/radaraddon/selftest/Pc7DoorTest.class
+cp -r $P/out/* $P/jar/ && cp -r $P/res/* $P/jar/
+mkdir -p $P/jar/assets && (cd $REPO/src/main/resources/assets && tar cf - --exclude=radaraddon/sounds radaraddon) | (cd $P/jar/assets && tar xf -)
+printf 'Manifest-Version: 1.0\nMixinConfigs: mixins.radaraddon.json\n' > $P/manifest.txt
+(cd $P/jar && jar cfm ../pc7vs-official.jar ../manifest.txt . )
+LIBS=""; for j in $S/mc-forge-official.jar $S/mods/*.jar $S/createjars/*.jar $S/cbcjars/*.jar; do LIBS="$LIBS --lib $j"; done
+java -jar $S/client/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input $P/pc7vs-official.jar \
+  --output $P/pc7vs.jar --names $S/official2srg.tsrg $LIBS 2>&1 | tail -1
+ls -la $P/pc7vs.jar

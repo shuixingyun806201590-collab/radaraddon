@@ -1,0 +1,20 @@
+package com.yourname.radaraddon;
+
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+
+/** PC-7 A11b self-test mod: only the parachute package's registries and channels (the real ones). */
+@Mod(RadarAddonMod.MOD_ID)
+public class RadarAddonMod {
+	public static final String MOD_ID = "radaraddon";
+
+	public RadarAddonMod() {
+		var bus = FMLJavaModLoadingContext.get().getModEventBus();
+		com.yourname.radaraddon.parachute.ParachuteRegistry.register(bus);
+		bus.addListener((FMLCommonSetupEvent e) -> e.enqueueWork(() -> {
+			com.yourname.radaraddon.parachute.DragChuteNetwork.register();
+			com.yourname.radaraddon.parachute.ParachuteNetwork.register();
+		}));
+	}
+}

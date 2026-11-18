@@ -415,7 +415,14 @@
   - 变异 5/5；
   - `test_pc7_npc_parachute.py --quick --compile`：79/79，含 A11a 真 MC 1.20.1 + Forge 47.2.0 编译；
   - 在基线代码上跑：新检查 FAIL。
-- 运行待验：PA-2 在 VS 机身门口的真游戏流程（CREW 的 PA-2 验收）。
+- 运行已验（11-18，容器真客户端加 VS，`tools/ai/pc7/realvs/`，用户经整合会话要求补录像）：
+  - 场景：VS 静止木板机舱，离地 70 格。穿 T-5 的僵尸站在门槛上，调 `hookAtDoor`，再被放到门外一格。
+  - 结果：第 9 tick 解锁，约 48 格后开伞，落地 LANDED，伤害 0。
+  - 对照：用普通 `hook` 时一直不解锁，约 32 格处摘钩，不开伞，摔死。
+  - 录像：`video/pc7-door-hookatdoor.mp4`（13.8 秒）、`video/pc7-door-control.mp4`（10.4 秒）。
+- 运行待验：
+  - 飞行中的机身（继承机速）；
+  - CREW 载体交接的整条流程（PA-2 验收）。
 
 ## 7 风险与未知
 - 【待证，Fable #3】VS 的 `ticksSinceStoodOnShip` 在 LevelTick END 时是否已经累加：已用 `SHIP_GRACE` 缓解。A11 日志打出 `onCableShip` 和 `dist`；游戏内检查"机舱里站 10 秒不掉钩"。
