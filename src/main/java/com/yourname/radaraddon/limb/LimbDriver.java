@@ -20,6 +20,10 @@ public final class LimbDriver {
 	/** Game time of the last packet taken; its sequence number (Integer.MIN_VALUE: none yet). */
 	public long lastTick = Long.MIN_VALUE;
 	public int seq = Integer.MIN_VALUE;
+	/** Packets taken in the tick {@link #lastTick} (at most LimbDrive#PER_TICK: a press and its release can come together). */
+	public int inTick;
+	/** Game time until which no action is tried (one the legs refused: not again every tick). */
+	public long holdUntil = Long.MIN_VALUE;
 	/** Where the driver looks, in the ship's frame (horizontal; null: not known). */
 	public Vec3 look;
 	public final LimbDriveState state = new LimbDriveState();

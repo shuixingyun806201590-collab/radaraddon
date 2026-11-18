@@ -1419,6 +1419,14 @@ public class WalkUnit {
   for (int t = 0; t < 30; t++) dc(bad, is, 0, WK, 0.2, LimbDriveLogic.NONE, Double.NaN, "idle throttle not yet 0 " + t);
   for (int t = 1; t < LimbDriveLogic.IDLE_TICKS; t++) dc(bad, is, 0, WK, 0.0, LimbDriveLogic.NONE, Double.NaN, "idle " + t);
   dc(bad, is, 0, WK, 0.0, LimbDriveLogic.STOP, Double.NaN, "idle " + LimbDriveLogic.IDLE_TICKS);
+  // a new driver taking over a walking walker (review 11-18): the throttle and turn asked again first (not known), so they
+  // match the keys (with what the last driver left - throttle 0, W held - it stepped in place for ever)
+  LimbDriveState ts = new LimbDriveState();
+  dc(bad, ts, W, WK, 0.3, LimbDriveLogic.THROTTLE, 1.0, "takeover W: throttle");
+  dc(bad, ts, W, WK, 0.35, LimbDriveLogic.TURN, 0.0, "takeover W: turn");
+  dc(bad, ts, W, WK, 0.4, LimbDriveLogic.NONE, Double.NaN, "takeover W: on");
+  dc(bad, new LimbDriveState(), 0, WK, 0.5, LimbDriveLogic.THROTTLE, 0.0, "takeover none: throttle 0");
+  dc(bad, new LimbDriveState(), A, SP, 1.0, LimbDriveLogic.SPIN_STOP, Double.NaN, "takeover spinning: stop first");
   // busy (jumping, lying down, slowing to a stop): nothing, whatever the keys
   for (int k : new int[] {0, W, S, A, D, J, W | F}) dc(bad, new LimbDriveState(), k, BU, 1.0, LimbDriveLogic.NONE, Double.NaN, "busy " + k);
   u(bad.length() == 0, "drive_table", bad.toString());

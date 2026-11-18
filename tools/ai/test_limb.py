@@ -968,21 +968,25 @@ def main():
     rcv = body(drv, "public static void receive(ServerPlayer p, int keys, int seq)")
     check("!(p.getVehicle() instanceof SeatEntity seat)" in rcv and "if (ship == null) {" in rcv and "LimbWalk.legs(level, at).isEmpty()" in rcv
           and "LimbDriveLogic.fresh(now, d.lastTick)" in rcv and "return;   // someone else drives it" in rcv
-          and "d.lastTick == now || d.seq != Integer.MIN_VALUE && seq - d.seq <= 0" in rcv and "d.keys = keys & LimbDriveLogic.ALL;" in rcv
+          and "d.seq != Integer.MIN_VALUE && seq - d.seq <= 0" in rcv and "d.lastTick == now && ++d.inTick > PER_TICK" in rcv
+          and "p.isSpectator()" in rcv and "if (id < 0L) {" in rcv and "d.keys = keys & LimbDriveLogic.ALL;" in rcv
           and rcv.index("d.lastTick == now") < rcv.index("d.seq = seq;") < rcv.index("d.lastTick = now;"),
-          "LIMB-5 server: keys only from a player on a Create seat on a ship with legs, one a tick, sequence going up, one driver a walker "
-          "until the lease runs out (TK-007 §5)")
-    dtk = body(drv, "public static void tick(MinecraftServer server)")
+          "LIMB-5 server: keys only from a living non-spectator on a Create seat on a ship with legs, sequence going up (the newest of a "
+          "tick wins, at most 4 a tick), one driver a walker until the lease runs out (TK-007 §5)")
+    dtk = body(drv, "private static boolean tick(MinecraftServer server, LimbDriver d)")
+    dtl = body(drv, "public static void tick(MinecraftServer server)")
     check("boolean fresh = seated && LimbDriveLogic.fresh(now, d.lastTick);" in dtk and "int keys = fresh ? d.keys : 0;" in dtk
-          and "it.remove();   // let go and settled" in dtk and "TickEvent.Phase.END" in dev and "LimbDrive.tick(e.getServer());" in dev
+          and "p.level().dimension() == d.dim" in dtk and "d.holdUntil = now + REFUSED_TICKS;" in dtk and "now - d.lastTick <= ORPHAN_TICKS" in dtk
+          and "} catch (RuntimeException e) {" in dtl and "RadarAddonMod.LOGGER.error(" in dtl and "TickEvent.Phase.END" in dev and "LimbDrive.tick(e.getServer());" in dev
           and "public static void onServerStopped(ServerStoppedEvent e)" in dev and "LimbDrive.clear();" in dev
           and "VsPhysics.directionToLocal(ship, look, false)" in drv,
-          "LIMB-5 server tick: a driver off the seat or silent past the lease counts as all keys let go; the table emptied when the server "
-          "stops; the look turned into the ship's frame (TK-004)")
+          "LIMB-5 server tick: a driver off the seat (or in another dimension) or silent past the lease counts as all keys let go; a refused "
+          "action not retried for a second; a driver gone 20 s dropped; one walker's failure logged and dropped, not the server tick's; the "
+          "table emptied when the server stops; the look turned into the ship's frame (TK-004)")
     check("value = Dist.CLIENT" in dcl and "mc.screen == null && p.getVehicle() instanceof SeatEntity seat && onShip(seat) ? keys(p.input, mc) : 0" in dcl
           and "VS2ReflectionHelper.isOfficialShipyardChunk(" in dcl and "static final int RESEND = 8;" in dcl
           and "if (keys != last || keys != 0 && since >= RESEND) {" in dcl and "LimbDriveNetwork.send(keys, ++seq);" in dcl
-          and "KeyMapping" not in dcl,
+          and "KeyMapping" not in dcl and dcl.index("if (mc.getConnection() == null) {") < dcl.index("LimbDriveNetwork.send(keys, ++seq);"),
           "LIMB-5 client: sends only seated on a ship's Create seat with no screen open - the game's own movement input (no new keys), "
           "on change and every 8 ticks while held")
     gtg = body(bee, "private void gaitTargets(")
@@ -992,10 +996,12 @@ def main():
                                                              "public boolean beginGait(int mode, long start, LimbGaitParams g)"))
           and "c.throttle = throttle;" in rd("limb/LimbGaitParams.java") and "b.setThrottle(now, to)" in lwk3
           and "g.stride = s[0] * thr;" in rd("limb/LimbLegControl.java") and "g.stride *= thr;" in rd("limb/LimbLegControl.java")
-          and "boolean idle = walk && throttleNow(now) <= 0.0;" in gtg and "gaitStop >= 0L && (idle || LimbGait.stopped(stopTicks, gaitRamp))" in gtg,
+          and "boolean idle = walk && throttleNow(now) <= 0.0;" in gtg and "gaitStop >= 0L && (idle || LimbGait.stopped(stopTicks, gaitRamp))" in gtg
+          and "!LimbDrive.drives(VsPhysics.shipId(VsPhysics.shipAt(own, worldPosition)))" in gtg and "stopGait(now);" in gtg
+          and "b.driven(now);" in drv and "if (!walking() || thrAt >= 0L) {" in body(bee, "public void driven(long now)"),
           f"LIMB-5: the throttle saved under new gait keys (TA / TF / TT / TR; absent: full) and synced, set only on a walk (not on the spot), "
           f"cleared by a new gait / relax / its end; the gait's copy carries it; it scales the stride where the legs steer (both sides); "
-          f"a stop at no throttle ends the walk at once - {gkeys}")
+          f"a stop at no throttle ends the walk at once; a driver's walk (marked driven) with no driver for its ship stops itself - {gkeys}")
     dkeys = ("stand", "walk", "walk_fast", "spin_left", "spin_right", "spin_stop", "stop", "jump", "lie", "refused")
     check(all(f"message.radaraddon.limb_drive.{k}" in en and f"message.radaraddon.limb_drive.{k}" in zh for k in dkeys)
           and '"message.radaraddon.limb_drive." + key' in drv and '"message.radaraddon.limb_drive.refused", said' in drv,
