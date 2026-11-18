@@ -361,6 +361,10 @@ def model(elems, sheet_name, credit, item_display):
     m = {"credit": credit, "parent": "minecraft:block/block", "render_type": "minecraft:cutout", "textures": t,
          "elements": elems}
     if item_display:
+        # TURRET-L1: the fixed carriage is drawn without smooth lighting. Its posts reach 3 px into the cells beside it;
+        # with smooth lighting their corners take the light inside an opaque neighbour (0) and the posts turn dark
+        # beside armour - in a turret's turning part most of all. Flat lighting takes the block's own cell.
+        m["ambientocclusion"] = False
         m["display"] = {"gui": {"rotation": [30, 225, 0], "translation": [0, -2.5, 0], "scale": [0.5, 0.5, 0.5]},
                         "fixed": {"scale": [0.4, 0.4, 0.4]}, "ground": {"translation": [0, 2, 0], "scale": [0.2, 0.2, 0.2]}}
     Z.fix_data(m)

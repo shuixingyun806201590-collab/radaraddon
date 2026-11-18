@@ -382,7 +382,7 @@ public final class TurretGameTest {
 
 	// ---- P2b: the trunnion's v3 art (fixed carriage + cradle), both paints ------------------------------------------------
 	private static final BlockPos VN = new BlockPos(20, Y, 70), VE = new BlockPos(24, Y, 70), VS = new BlockPos(28, Y, 70), VW = new BlockPos(32, Y, 70),
-			VX = new BlockPos(38, Y, 70), VG = new BlockPos(46, Y, 70), VR = new BlockPos(54, Y, 70), VU = new BlockPos(60, Y, 70), VT = new BlockPos(68, Y, 70);
+			VX = new BlockPos(38, Y, 70), VG = new BlockPos(46, Y, 70), VR = new BlockPos(54, Y, 70), VU = new BlockPos(60, Y, 70), VT = new BlockPos(68, Y, 70), VO = new BlockPos(78, Y, 70);
 	private static final boolean VIDEO = System.getenv("TURRET_VIDEO") != null;
 	private static net.minecraft.world.level.GameType GAMEMODE_BACK = net.minecraft.world.level.GameType.SURVIVAL;
 
@@ -424,6 +424,14 @@ public final class TurretGameTest {
 		placeAutocannonAlong(level, VT.above(2), Direction.SOUTH);
 		level.addFreshEntity(new SuperGlueEntity(level, new AABB(VT.getX(), VT.getY() + 1, VT.getZ(), VT.getX() + 1, VT.getY() + 3, VT.getZ() + 1)));
 		((TurretRingBlockEntity) level.getBlockEntity(VT)).requestToggle(null);
+		// TURRET-L1: a turret whose trunnion has an opaque block right beside it (as armour in a real turret)
+		level.setBlock(VO, TurretRegistry.RING.get().defaultBlockState(), 3);
+		level.setBlock(VO.above(), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+		level.setBlock(VO.above().west(), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+		level.setBlock(VO.above(2), trunnionState(), 3);
+		level.setBlock(VO.above(2).west(), Blocks.STONE_BRICKS.defaultBlockState(), 3);
+		level.addFreshEntity(new SuperGlueEntity(level, new AABB(VO.getX() - 1, VO.getY() + 1, VO.getZ(), VO.getX() + 1, VO.getY() + 3, VO.getZ() + 1)));
+		((TurretRingBlockEntity) level.getBlockEntity(VO)).requestToggle(null);
 	}
 
 	private static void groundGun(ServerLevel level) {
@@ -900,6 +908,16 @@ public final class TurretGameTest {
 								"V paint in a turret: stowed, the trunnion in the world is still green (" + st + ")");
 						ServerPlayer sp = Minecraft.getInstance().getSingleplayerServer().getPlayerList().getPlayers().get(0);
 						sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+						TurretRingBlockEntity ro = (TurretRingBlockEntity) level().getBlockEntity(VO);
+						check(ro.active() && ro.command(TurretLease.HAND, 37.0, 90.0), "L1: a ground turret with an opaque block beside its trunnion, turning to 37");
+					});
+					camera(Vec3.atCenterOf(VO.above(2)).add(1.8, 1.6, 3.0), Vec3.atCenterOf(VO.above(2)).add(-0.2, 0.3, 0.0));
+					step = 210;
+				}
+				case 210 -> {
+					if (!wait(t, 2.5)) return;
+					shot("trunnion-8-opaque-neighbour");
+					srv(() -> {
 						if (!VIDEO) buildShip(level());
 					});
 					step = VIDEO ? 300 : 1;
@@ -1148,6 +1166,21 @@ public final class TurretGameTest {
 				case 192 -> {
 					if (!wait(t, 2.5)) return;
 					shot("turret-2d-ship-trunnion-close");
+					{
+						// TURRET-L1 probe: the light the client has at the trunnion's own (built) cell, around it, and where the turret carries it
+						BlockPos tb = yard(TRUN);
+						Vec3 carried = com.yourname.radaraddon.turret.TurretFrames.point(mc.level, tb, Vec3.atCenterOf(tb), 1.0F);
+						BlockPos cc = BlockPos.containing(carried);
+						StringBuilder sb = new StringBuilder("L1 light (sky/block, block there):");
+						for (BlockPos q : new BlockPos[] {tb, tb.above(), tb.below(), tb.north(), tb.south(), tb.east(), tb.west(), cc, cc.above(), yard(LIVE_A), yard(LIVE_B)}) {
+							sb.append(" ").append(q.subtract(tb).toShortString()).append("=")
+									.append(mc.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, q)).append("/")
+									.append(mc.level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, q)).append(" ")
+									.append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(q).getBlock()).getPath()).append(";");
+						}
+						say(sb.toString());
+						say(f("L1 carried centre %.2f %.2f %.2f -> cell offset %s", carried.x - tb.getX(), carried.y - tb.getY(), carried.z - tb.getZ(), cc.subtract(tb).toShortString()));
+					}
 					memo.put("eyeBack", eye);
 					memo.put("lookBack", look);
 					camera(eye.add(40.0, 6.0, 0.0), look);

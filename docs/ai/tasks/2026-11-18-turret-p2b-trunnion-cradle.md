@@ -114,7 +114,7 @@
   9. 涂装：真按键绿色染料 → `paint=green`、染料 5 → 4（[截图](evidence/turret-p2b/trunnion-6-green.png)）；其余五种情况见 `V paint` 各条。
   10. 涂装进炮塔：占位格 `paint=green`，收起后世界里仍是绿色（`V paint in a turret` 两条）。
   11. 旧存档默认值：`NbtUtils.readBlockState` 和 `BlockStateParser` 读不带 `paint` 的状态都得到 `paint=tan,facing=east`；绿色状态按名字写出再读回不变（`V old data` 三条）。
-- **看到但没解决**：倾斜船上的近景里，**固定炮架（构件占位格画的那份）明显偏暗**，摇架和炮是亮的。这是炮塔部件自己的构件光照（船坞里取光），P1 起占位格一直这样画，只是以前是 Create 外壳贴图看不出来；地面上的炮塔没有这个问题。本卡没动构件光照，留给游戏内检查项 / 另开卡。
+- **船上固定炮架偏暗（已修，见 [TURRET-L1](2026-11-18-turret-l1-ship-carriage-light.md)）**：是本卡改成非整块模型带出来的回归，不是我最初报的"P1 起就这样"。读数排除了世界光照；对照实验确认是固定炮架模型在构件里按平滑光照烘焙造成的，模型加 `ambientocclusion: false` 后正常（[修前 / 修后](evidence/turret-p2b/l1-ship-before-after.png)）。修后全套第 30 轮 139 / 0（[日志](evidence/turret-p2b/turret-test-run30-log.txt)）。
 - **没验 / 运行待验**：整模组 gradle 编译（容器里只编了炮塔相关的真源码）；光影包下摇架与炮的明暗是否一致；蓝图 / 入库自己读方块状态的那条路对缺 `paint` 的处理（只验了原版 NBT 和按名字解析两条）；> 64 格外摇架消失的观感；立柱穿进邻块 3 px 的观感；钢制炮和附属模组的炮。
 - 与整合线：见第 5 段。
 
