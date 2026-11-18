@@ -232,7 +232,9 @@ public final class OverspeedGuard {
 		// lane tickets: refresh ours in the lane, add new ones near first within the in-flight caps
 		if (OverspeedConfig.lane()) {
 			boolean refresh = now - s.lastRefresh >= REFRESH_TICKS;
-			int budget = OverspeedMath.newTickets(OverspeedConfig.inflightPerShip(), inflight, globalLeft, mspt, OverspeedConfig.msptSoft(),
+			// globalLeft is what the other ships leave; this ship's own chunks in flight count against it too (container fix-250-cap12:
+			// without this a ship alone reached its per-ship cap of 16 over a global cap of 12)
+			int budget = OverspeedMath.newTickets(OverspeedConfig.inflightPerShip(), inflight, globalLeft - inflight, mspt, OverspeedConfig.msptSoft(),
 					OverspeedConfig.msptHard());
 			for (int i = 0; i < lane.length; i++) {
 				long p = lane[i];

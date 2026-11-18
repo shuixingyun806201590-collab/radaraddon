@@ -15,7 +15,7 @@ import net.minecraftforge.fml.common.Mod;
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class VSpeedClient {
-	private static boolean quiet;
+	private static boolean quiet, relogged;
 
 	private VSpeedClient() {
 	}
@@ -30,8 +30,18 @@ public final class VSpeedClient {
 		}
 		if (VSpeedTest.exitClient) {
 			VSpeedTest.exitClient = false;
+			Minecraft mc = Minecraft.getInstance();
+			if (VSpeedTest.RELOG && !VSpeedTest.session2 && !relogged) {
+				// 4.18: leave the world (the integrated server stops) and enter it again
+				relogged = true;
+				RadarAddonMod.LOGGER.info("[VSPEED] leaving the world to enter it again");
+				if (mc.level != null) mc.level.disconnect();
+				mc.clearLevel(new net.minecraft.client.gui.screens.GenericDirtMessageScreen(net.minecraft.network.chat.Component.translatable("menu.savingLevel")));
+				mc.createWorldOpenFlows().loadLevel(new net.minecraft.client.gui.screens.TitleScreen(), "vsspeed");
+				return;
+			}
 			RadarAddonMod.LOGGER.info("[VSPEED] quitting");
-			Minecraft.getInstance().stop();
+			mc.stop();
 		}
 	}
 }

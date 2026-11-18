@@ -64,6 +64,10 @@ public final class VSpeedTest {
 	/** "line" (default) or "circle": source 0 flies a circle of RADIUS (4.17); BACK flies it the other way round. */
 	static final boolean CIRCLE = "circle".equals(System.getProperty("vspeed.path", "line"));
 	static final double RADIUS = Double.parseDouble(System.getProperty("vspeed.radius", "400"));
+	/** 4.18: after the run the client leaves the world and enters it again; the second session checks nothing is left over. */
+	static final boolean RELOG = Boolean.getBoolean("vspeed.relog");
+	static volatile boolean session2;
+	private static MinecraftServer lastServer;
 	static final int SETTLE = 15;
 	static final int[] SIZE = java.util.Arrays.stream(System.getProperty("vspeed.size", "5x3x3").split("x")).mapToInt(Integer::parseInt).toArray();
 
@@ -137,6 +141,13 @@ public final class VSpeedTest {
 		}
 		long dur = System.nanoTime() - tickStartNs;
 		MinecraftServer server = e.getServer();
+		if (lastServer != null && server != lastServer) {
+			session2 = true;
+			t0Wall = -1;
+			phase = 10;
+			say("second session (left the world and entered it again)");
+		}
+		lastServer = server;
 		ServerLevel level = server.overworld();
 		List<ServerPlayer> players = server.getPlayerList().getPlayers();
 		if (players.isEmpty()) return;
@@ -170,6 +181,7 @@ public final class VSpeedTest {
 	private static void step(MinecraftServer server, ServerLevel level, ServerPlayer player, double wall) {
 		switch (phase) {
 			case 0 -> {
+				if (session2) break;
 				if (wall >= 2 && pos0 == null) {
 					player.setGameMode(GameType.CREATIVE);
 					player.getAbilities().flying = true;
@@ -209,6 +221,20 @@ public final class VSpeedTest {
 				if ("ship".equals(MODE)) VSpeedShip.target(0);
 				move(level, player, wall, 0);
 				if (wall - legStartWall >= HOLD) begin(server, 3, wall, "back over the same, generated, terrain (-heading)");
+			}
+			case 10 -> {
+				if (wall >= 15) {
+					say("relog check: overspeed status and lane tickets follow on the next S line");
+					phase = 11;
+					legStartWall = wall;
+				}
+			}
+			case 11 -> {
+				if (wall - legStartWall >= 3) {
+					phase = 12;
+					say("done");
+					exitClient = true;
+				}
 			}
 			case 4 -> {
 				if ("ship".equals(MODE)) VSpeedShip.target(0);
@@ -404,7 +430,8 @@ public final class VSpeedTest {
 		overspeedStatus(server);
 		stableSecs = pendingFull == 0 && ticksThisSec / secs >= 18 ? stableSecs + 1 : 0;
 		String vs = ModList.get().isLoaded("valkyrienskies") ? VSpeedVs.line(server, level) : "vs -";
-		String ship = "ship".equals(MODE) ? VSpeedShip.line(level) : "";
+		if (session2) vs += " session2";
+		String ship = "ship".equals(MODE) && !session2 ? VSpeedShip.line(level) : "";
 		Runtime rt = Runtime.getRuntime();
 		String ahead = aheadFullMin == 99 ? "ahead -" : "aheadFull " + aheadFullMin + " aheadVs " + aheadVsMin;
 		aheadFullMin = 99;

@@ -32,7 +32,7 @@ def parse(path):
             continue
         r['s'], r['ph'] = int(m.group(1)), int(m.group(2))
         r['tps'], r['mspt'], r['max'] = float(m.group(3)), float(m.group(4)), float(m.group(5))
-        for k in ('load', 'new', 'unload', 'loaded', 'holders', 'pendFull', 'physTps', 'voxels', 'vsCols', 'vsSections', 'physSteps', 'limited', 'heap'):
+        for k in ('load', 'new', 'unload', 'loaded', 'holders', 'pendFull', 'physTps', 'voxels', 'vsCols', 'vsSections', 'physSteps', 'limited', 'heap', 'vdFull'):
             mm = re.search(r'\b' + k + r' (-?[\d.]+)', line)
             if mm:
                 r[k] = float(mm.group(1))
@@ -79,6 +79,7 @@ def summary(rows, ph):
         'tps': st.mean(g('tps')), 'tpsMin': min(g('tps')),
         'mspt': st.mean(g('mspt')), 'mspt95': p95(g('mspt')), 'msptMax': max(g('max')),
         'load': st.mean(g('load')), 'new': st.mean(g('new')), 'pendFull': max(g('pendFull')), 'loaded': max(g('loaded')),
+        'vdFull': st.mean(g('vdFull')) if g('vdFull') else None,
         'player': max(g('t_player')), 'bench': max(g('t_vspeed_bench')), 'unknown': max(g('t_unknown')),
     }
     if len(seg) > 1 and 'px' in seg[0]:
@@ -98,7 +99,7 @@ def summary(rows, ph):
 
 
 COLS = ['n', 'vEff', 'drops', 'aheadFull', 'aheadVs', 'aheadVsMin', 'tps', 'tpsMin', 'mspt', 'mspt95', 'msptMax', 'load', 'new', 'pendFull', 'loaded', 'steps', 'stepsMin', 'gap', 'v', 'limited', 'physTps', 'voxels',
-        'sections', 'player', 'bench', 'unknown']
+        'sections', 'vdFull', 'player', 'bench', 'unknown']
 
 
 def main(args):

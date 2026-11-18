@@ -188,6 +188,8 @@ def contracts():
     check("getPlayerList().getPlayers()" in guard and "isSpectator()" in guard, "crew = real players in the player list, not spectators (H3)")
     check("offTicks()" in guard and "offSpeed()" in guard, "hysteresis on the fast state (H1)")
     check("inflightPerShip()" in guard and "inflightGlobal()" in guard and "OverspeedMath.newTickets(" in guard, "new tickets bounded by the in-flight caps (H2)")
+    # container fix-250-cap12: the ship's own chunks in flight must count against what the other ships leave of the global cap
+    check(re.search(r"newTickets\([^;]*globalLeft\s*-\s*inflight", guard, re.S) is not None, "the global cap counts this ship's own chunks in flight")
     check("LevelEvent.Unload" in guard and "ServerStoppedEvent" in guard and "onShipDeleting" in guard, "state cleared on unload / stop / ship deletion (M6)")
     check("m_140327_" in guard and "f_140761_" in guard, "readiness reads VS's own condition: holder ticking future and the ticket map")
     for fn in ("speedLimit(", "clearSpeedLimit(", "speedLimitStats("):
