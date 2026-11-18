@@ -1,0 +1,36 @@
+#!/bin/bash
+# TURRET-P1 review (11-18): the reviewer's extra mutants for the turret pure test. Evidence only, not part of the suite.
+# Run from anywhere inside the checkout:  bash docs/ai/tasks/evidence/turret-p1/review-mutants.sh.txt
+# Result at review time (feat/turret-loader@464acaf4): caught 1, survived 8 (R9 is an equivalent mutant).
+ROOT=$(git rev-parse --show-toplevel)
+HERE=$ROOT/tools/ai/turret
+SRC=$ROOT/src/main/java/com/yourname/radaraddon/turret
+export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
+run() {
+  local out; out=$(mktemp -d)
+  cp "$HERE/TurretPureTest.java.txt" "$out/TurretPureTest.java"
+  javac -nowarn -d "$out" "$1/TurretRay.java" "$1/TurretPen.java" "$1/TurretPenResult.java" "$1/TurretLease.java" "$out/TurretPureTest.java" 2>&1 | grep -v 'Picked up' || true
+  java -cp "$out" TurretPureTest
+}
+caught=0; survived=0
+mutate() { # $1 file, $2 from, $3 to, $4 name
+  local d; d=$(mktemp -d); cp "$SRC"/Turret{Ray,Pen,PenResult,Lease}.java "$d/"
+  python3 -I - "$d/$1" "$2" "$3" <<'PY'
+import sys
+p, a, b = sys.argv[1:4]
+s = open(p, encoding="utf-8").read()
+assert s.count(a) >= 1, "mutation target not found: " + a
+open(p, "w", encoding="utf-8").write(s.replace(a, b, 1))
+PY
+  if run "$d" > /dev/null 2>&1; then echo "SURVIVED: $4"; survived=$((survived+1)); else echo "caught:   $4"; caught=$((caught+1)); fi
+}
+mutate TurretLease.java 'if (who < holder(now))' 'if (who <= holder(now))' 'R1 lease: same writer cannot renew (every AI command after the first refused)'
+mutate TurretPen.java 'float durabilityPenalty = ((float) Math.max(0.0, hardnessPenalty) + 1.0F) * (float) toughness / (float) incidentVel;' 'float durabilityPenalty = ((float) Math.max(0.0, hardnessPenalty) + 1.0F) * (float) toughness / (float) velMag;' 'R2 big: mass loss divides by speed instead of normal speed (oblique hits)'
+mutate TurretPen.java ': Math.max(baseBounce, 1.0 - incidence / deflection) * bounceBonus;' ': Math.max(baseBounce, 1.0 - incidence / deflection);' 'R3 big: bounce chance loses the hardness bonus'
+mutate TurretPen.java 'momentum * Math.max(0.25, 1.0 - hardnessPenalty / roundToughness)' 'momentum * (1.0 - hardnessPenalty / roundToughness)' 'R4 auto: damage floor 0.25 dropped (can go negative)'
+mutate TurretPen.java 'boolean shatter = surfaceImpact && outcome != BOUNCE && hardnessPenalty > roundToughness;' 'boolean shatter = outcome != BOUNCE && hardnessPenalty > roundToughness;' 'R5 big: shatters inside armour (not only on the surface)'
+mutate TurretPen.java 'double momentum = mass * velMag * incidence * bonus;' 'double momentum = mass * velMag * bonus;' 'R6 auto: incidence ignored (glancing hits do full damage)'
+mutate TurretPen.java 'double bounceChance = deflection < 0.01 || incidence > deflection ? 0.0 : Math.max(baseBounce, 1.0 - incidence / deflection);' 'double bounceChance = deflection < 0.01 || incidence > deflection ? 0.0 : Math.max(baseBounce, 1.0 - incidence / deflection) * Math.max(1.0 - (hardness - penetration), 0.0);' 'R7 auto: big-cannon bounce bonus wrongly applied to autocannon'
+mutate TurretPen.java 'return toughness > 0.0 && (int) Math.floor(total / toughness) >= PARTIAL_PARTS;' 'return toughness > 0.0 && (int) Math.floor(total / toughness) >= PARTIAL_PARTS - 1;' 'R8 partial: destroyed one toughness early'
+mutate TurretRay.java 'if (t > 1.0) {' 'if (t > 1.5) {' 'R9 ray: walks past the segment end (equivalent: the end-cell stop guards it)'
+echo "reviewer mutants: caught $caught, survived $survived"
