@@ -171,7 +171,7 @@ public final class SoldierGameTest {
     // ---------------- SOLDIER-4B1: smoke and falling back ----------------
 
     /** Camera / target spot for the smoke scene: south-west of the squad, hovering (the soldiers see and shoot the creative player). */
-    static final double CAM_X = -12.5, CAM_Z = -21.5, CAM_H = 6;
+    static final double CAM_X = -8.5, CAM_Z = -14.5, CAM_H = 5;
 
     /**
      * Three parts, each with a fresh squad spawned 8 blocks south of the origin (+z) and the player (creative, the soldiers' only
@@ -192,7 +192,7 @@ public final class SoldierGameTest {
         }
         if (t == 19 || t == 40 * 20 - 1 || t == 70 * 20 - 1) prep(l, p, 0.5);
         if (t == 20) { log("K1 SMOKED BOUND squad: " + fresh(l, p).replaceAll("§.", "")); cam(l, p, CAM_X, CAM_H, CAM_Z, -25f, 12f); }
-        if (t == 40 * 20) { log("K2 PLAYER SMOKE squad: " + fresh(l, p).replaceAll("§.", "")); cam(l, p, CAM_X, CAM_H, CAM_Z, -25f, 12f); }
+        if (t == 40 * 20) { hidden = false; log("K2 PLAYER SMOKE squad: " + fresh(l, p).replaceAll("§.", "")); cam(l, p, CAM_X, CAM_H, CAM_Z, -25f, 12f); }
         if (t == 46 * 20) {
             double[] c = squadCentre(l);
             double mx = (c[0] + CAM_X) / 2, mz = (c[1] + CAM_Z) / 2;
@@ -208,6 +208,12 @@ public final class SoldierGameTest {
             for (SiegeSoldier s : new java.util.ArrayList<>(SiegeInfantry.of(0)))
                 if (s.isAlive() && s.member >= 2) { s.hurt(l.damageSources().playerAttack(p), 1000f); killed++; }
             log("K3 the player kills " + killed + " of the squad (members 2..5): 2 left of 6");
+        }
+        if (t == 80 * 20) {
+            // the fall-back started at the last objective pass (contact was fresh); now only the camera: hidden, to the side
+            hidden = true;
+            cam(l, p, -24.5, 9, 14.5, -90f, 16f);
+            log("K3 camera to the side (player hidden: the squad runs and holds with no target)");
         }
         if (t % 20 == 0 && t > 20) {
             StringBuilder b = new StringBuilder("P " + t / 20 + "s");

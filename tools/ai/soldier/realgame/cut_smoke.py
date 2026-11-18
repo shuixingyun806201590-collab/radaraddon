@@ -26,12 +26,12 @@ def clip(mp4, dst, parts, title, events, env):
     tmp = []
     for i, (a, b) in enumerate(parts):
         vf = [vf_title]
-        busy = [-1.0, -1.0]
+        busy = [-1.0, -1.0, -1.0]
         for t, text in sorted(events):
             if not (a - 0.5 <= t <= b):
                 continue
             s, e = max(0.0, t - a), min(b - a, t - a + 6)
-            row = 0 if busy[0] <= s else 1 if busy[1] <= s else 0
+            row = next((r for r in range(3) if busy[r] <= s), min(range(3), key=lambda r: busy[r]))
             busy[row] = e
             y = 672 - row * 44
             vf.append(f"drawbox=x=0:y={y}:w=1280:h=42:color=black@0.55:t=fill:enable='between(t,{s:.1f},{e:.1f})',"
