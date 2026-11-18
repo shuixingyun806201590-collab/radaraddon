@@ -46,6 +46,8 @@ final class TurretBallastScenes {
 
 	private static final int Y = -60;
 	private static final double H_ABS = 0.05, A_ABS = 0.5;
+	/** Barrels of each cannon (after the end and the chamber): a long gun, so that its weight counted twice is seen beyond the tolerance (run 2: 4 t was not). */
+	private static final int BARRELS = 6;
 	private static int step;
 	private static volatile ServerShip shipF, shipG;
 	/** Ring positions in the shipyard; F's hull centre (a shipyard point) is the height reference. */
@@ -62,7 +64,7 @@ final class TurretBallastScenes {
 
 	// ---- building --------------------------------------------------------------------------------------------------------
 
-	/** A turret on the ring cell {@code r} (world-built): pivot plank, a 3 x 1 x 2 block of planks and two iron blocks, a trunnion with a cannon firing south. Returns the trunnion cell. */
+	/** A turret on the ring cell {@code r} (world-built): pivot plank, a 3 x 1 x 2 block of planks and two iron blocks, a trunnion with a long cannon firing south. Returns the trunnion cell. */
 	private static BlockPos turret(ServerLevel level, DenseBlockPosSet set, BlockPos r, boolean gun) {
 		TurretBallastGameTest.put(level, set, r, TurretRegistry.RING.get().defaultBlockState());
 		TurretBallastGameTest.put(level, set, r.above(), Blocks.OAK_PLANKS.defaultBlockState());
@@ -77,19 +79,20 @@ final class TurretBallastScenes {
 			BlockPos c = trun.above();
 			TurretBallastGameTest.put(level, set, c.north(), rbasamoyai.createbigcannons.index.CBCBlocks.CAST_IRON_CANNON_END.getDefaultState().setValue(F, Direction.NORTH));
 			TurretBallastGameTest.put(level, set, c, rbasamoyai.createbigcannons.index.CBCBlocks.CAST_IRON_CANNON_CHAMBER.getDefaultState().setValue(F, Direction.SOUTH));
-			TurretBallastGameTest.put(level, set, c.south(), rbasamoyai.createbigcannons.index.CBCBlocks.CAST_IRON_CANNON_BARREL.getDefaultState().setValue(F, Direction.SOUTH));
-			TurretBallastGameTest.put(level, set, c.south(2), rbasamoyai.createbigcannons.index.CBCBlocks.CAST_IRON_CANNON_BARREL.getDefaultState().setValue(F, Direction.SOUTH));
+			for (int k = 1; k <= BARRELS; k++) {
+				TurretBallastGameTest.put(level, set, c.south(k), rbasamoyai.createbigcannons.index.CBCBlocks.CAST_IRON_CANNON_BARREL.getDefaultState().setValue(F, Direction.SOUTH));
+			}
 		}
 		return trun;
 	}
 
 	/** After the ship is made: the glue over the turret (in the shipyard) and the cannon blocks joined (CBC does it only for a player's placement). */
 	private static void finish(ServerLevel level, BlockPos ringYard, boolean gun) {
-		level.addFreshEntity(new SuperGlueEntity(level, new AABB(ringYard.getX() - 1, ringYard.getY() + 1, ringYard.getZ() - 2, ringYard.getX() + 2, ringYard.getY() + 6, ringYard.getZ() + 4)));
+		level.addFreshEntity(new SuperGlueEntity(level, new AABB(ringYard.getX() - 1, ringYard.getY() + 1, ringYard.getZ() - 2, ringYard.getX() + 2, ringYard.getY() + 6, ringYard.getZ() + 2 + BARRELS)));
 		if (gun) {
 			BlockPos c = ringYard.above(4);
-			for (BlockPos p : List.of(c.north(), c, c.south(), c.south(2))) {
-				rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlock.onPlace(level, p);
+			for (int k = -1; k <= BARRELS; k++) {
+				rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlock.onPlace(level, c.south(k));
 			}
 		}
 	}
@@ -367,8 +370,8 @@ final class TurretBallastScenes {
 				double[] c = stats(), b = (double[]) memo().get("B"), pB = (double[]) memo().get("pB"), pC = (double[]) memo().get("pC");
 				say(show("C (active, yaw 90)", c));
 				double dx = pC[1] - pB[1], dz = pC[3] - pB[3];
-				boolean okX = Math.abs(dx) < 0.3 || Math.signum(c[1] - b[1]) == Math.signum(dx), okZ = Math.abs(dz) < 0.3 || Math.signum(c[2] - b[2]) == Math.signum(dz);
-				check(okX && okZ && (Math.abs(dx) >= 0.3 || Math.abs(dz) >= 0.3), f("P5 (card 4.2): turned to yaw 90 the two loads' common centre moved %+.2f toward +x and %+.2f toward +z; the hull leaned %+.3f deg toward +x and %+.3f deg toward +z - the same way", dx, dz,
+				boolean okX = Math.abs(dx) < 0.1 || Math.signum(c[1] - b[1]) == Math.signum(dx), okZ = Math.abs(dz) < 0.1 || Math.signum(c[2] - b[2]) == Math.signum(dz);
+				check(okX && okZ && (Math.abs(dx) >= 0.1 || Math.abs(dz) >= 0.1), f("P5 (card 4.2): turned to yaw 90 the two loads' common centre moved %+.2f toward +x and %+.2f toward +z; the hull leaned %+.3f deg toward +x and %+.3f deg toward +z - the same way", dx, dz,
 						c[1] - b[1], c[2] - b[2]));
 				srv(() -> {
 					watchKey = null;
@@ -461,6 +464,30 @@ final class TurretBallastScenes {
 				check(!within(jw, b, tol()), "P5 jam, the wrong version (card 4.4): with the gun's weight counted twice the ship does not ride as it did active - J' - B: " + diff(jw, b));
 				srv(() -> {
 					VsPhysics.turretLoad(shipF, 77L, 0, 0, 0, 0);
+					// a reload, as far as it can be had here: the server-stopped handler empties the wreck table (nobody says the load
+					// any more, it runs out), then the entity "joins" again and its marker puts it back in the table
+					watchKey = null;
+					TurretWrecks.onServerStopped(null);
+				});
+				step = 160;
+			}
+			case 160 -> {
+				if (!wait(t, 3.0)) return;
+				srv(() -> {
+					boolean gone = !has(shipF, ringF);
+					net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.EntityJoinLevelEvent((CranePartEntity) memo().get("partF"), level()));
+					memo().put("goneAfterStop", gone);
+				});
+				step = 161;
+			}
+			case 161 -> {
+				if (!wait(t, 0.3)) return;
+				srv(() -> {
+					check(memo().get("goneAfterStop") == Boolean.TRUE && has(shipF, ringF) && count(shipF) == 1,
+							"P5 save (card 4.7, by the handlers a reload runs - not a real exit and re-entry): the wreck table emptied as on server stop - the load ran out; the wreck entity joining the level again says it again [gone " + memo().get("goneAfterStop") + ", loads " + count(shipF) + "]");
+					watched = 0;
+					watchMissing = 0;
+					watchKey = ringF;
 					level().setBlock(ringF, TurretRegistry.RING.get().defaultBlockState(), 3);
 				});
 				step = 17;
