@@ -361,3 +361,50 @@
 - L1–L3：已改。
 - **低（建议，不阻塞）**：H2 第 2 点只拒绝 `command / fire`，这是对的。实施时注意 `halt(who)` 和 `ceaseFire(who)` 在收起中**不能**一起被拒：它们要照常放掉租约、松开扳机，收起中的 `halt` 本来就不写目标。§3.2 表中“开始收起 → 这一刻 `letGo`”依赖这一点。
 - **结论：通过，可以开工**（A 段先行，或 A 推送后 B 合入 A 的分支）。ROSTER 例外已在卡头写明。
+
+### 8.5 B 段代码审查（11-18，Opus 5.5 审卡会话；`feat/crew-p3t-turret@6cdbf8705`）
+- 交付物：`merge-base` = 整合线 `bb0e5e23c`，即当前整合线头；`git merge-tree` 无冲突；没有改动 `turret/*`（核对 diff 属实）。
+- 本审查环境复跑：`test_crew_rules.py` 335/335；`--old-shift` 334/1，按预期失败；`--mutate` 163/163；层契约通过。容器结果（4.5–4.12）采信日志，本环境没有复跑。
+- **结论：通过，可以合线。** 无阻断、无高；2 条中、1 条低，可以合后另行处理（见下）。
+
+**逐项核对**
+- **单写者 / 租约（审卡 H1、H2、M4）**：
+  - `take()` 每刻经 `TurretCrewHold.take` 续租，GUN 和 IDLE 都续；换炮塔时同一刻先放开旧的再持有新的（`free` 在先）。
+  - 接管当刻不写（`mayWrite`，`aim` 和 `fire` 都受它管）。
+  - 被手动接管时走 `lost()`，什么都不写；`letGo` 只停转一次。
+  - 不碰 `GroundGunHold`。
+  - 租约持有者是 CREW 时映射为 FREE（`TurretCrewRules.owner`）。
+  - 战役单位走共用的 `CrewCampaignUnits`，永不接管。
+- **生命周期（M1）**：
+  - 殉爆或残骸：先查 `isRemoved()`，不调用已移除的方块实体；
+  - 炮被拆：只让座圈停转；
+  - 删船、卸区块、停服：`forget / clear`，不写；
+  - 收起中：A 段的 `halt / ceaseFire` 照常放租约。
+- **开火闸（M2）**：
+  - 大炮走 P3 的 `GroundGunnery`，端口经 `TurretGroundPort` 从 POCE 读炮膛；
+  - 机关炮按 A 段偏离 ① 写明：无弹道修正、无“对准”闸，`fire(CREW)` 受租约约束，按住期间每刻续扳机。
+- **弹药（经济类，最高强度）**：
+  - 弹源顺序：炮塔自带存储 → 车上箱子（`TurretCrewRules.source`）；
+  - 装填整串仍是 P3 的 `CrewLoadStep`；没装进去的弹退回车上箱子（不是炮塔存储），只是换个地方，不刷不丢；
+  - 炮塔上没有 AI 弹匣，`takeOwnShot` 只清标记；
+  - 4.11 做了**真实存档重启两遍**，补上了 A 段 AM3 只做实体往返的缺口。
+- **非速射炮闩**：显示原因 10（`R_BREECH`），不显示成“装填中”，不动存储（4.12）。
+- **炮镜挂到耳轴**：`CannonScopeAim.isScopeMount` 只用于挂炮镜；进镜、取下、翻面仍用 `isMount`，P3S 的 S1 不受影响。
+- **§6.4 偏离裁定**：
+  1. §4.7 的申请（“屏上计数”改为“日志计数”）**同意**。状态包加弹匣字段需要升协议，留给后续卡。
+  2. 选炮塔不加滞回：认可，座位和座圈格子都是固定的。
+  3. 在后端里做适配：认可，`GroundTurretMount / TurretGroundPort` 零改动。
+  4. 耳轴上的炮镜不能手动取下或翻面：认可为已知限制，但附带一个后果，见 M1。
+  5. 两节炮管散布大：认可，原因是 CBC 短管本身的发射偏差，与本卡无关。
+
+**中**
+- **M1 耳轴上的炮镜在炮塔被打爆时会丢。**
+  - 取下炮镜只能靠玩家敲掉耳轴（`CannonScopeInteract.onBreak` 会掉落挂件）。但殉爆、残骸、爆炸、删船都不触发 `BreakEvent`：挂件留在 `radaraddon_cannon_scopes` 里成了孤儿，炮镜物品就这么丢了。CBC 炮座上本来也有同样的问题，但炮塔被打爆要频繁得多。
+  - 同一位置以后再放一个耳轴，会“继承”那具炮镜。
+  - 修法（另开小卡，或并入 TURRET P5）：炮塔的毁坏路径（`TurretWrecks`、殉爆、`breakBlock`）在耳轴消失时调用 `CannonScopeAttachments.remove` 并掉落物品；同时补上耳轴的“空手潜行取下”。不挡本卡合线。
+- **M2 `optics()` 每刻用 `level.getBlockEntity(at)` 取耳轴（`TurretGunBackend` L322 / L325），违反 TK-018 #12 的写法。** 这一格在激活炮塔上，实际已加载，所以不会真的加载区块。但要按项目约束改成 `ExistingBlockEntities.get`，或直接用 `pick` 得到的 `TurretGunPort.gun(ring)` 对象。改动一行，合后顺手改即可。
+
+**低**
+- **L1** 和 `feat/scope-m1` 的两处文字冲突（`CrewGunBackend.heldMount` 重复、`CrewGunSession` 末尾都加了字段）：按执行者说的“后合线的一方处理”。处理时要确认 `heldMount` 只保留一个定义，且炮塔返回耳轴位置的语义保留。
+
+**运行待验**：完整 gradle 构建；专用服；真 VS 角速度；真 `MunitionProbe`；`/radar_turret` 走玩家视线射线的那条路径（测试台直接调了 `ring.command(HAND)`）。
