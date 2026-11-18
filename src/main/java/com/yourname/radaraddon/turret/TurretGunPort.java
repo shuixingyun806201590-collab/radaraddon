@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.IItemHandlerModifiable;
 import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
 import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
@@ -144,10 +145,54 @@ public final class TurretGunPort {
 
 	// ---- ammunition stowed in the turret (Create's mounted storage in the turning part) -----------------------------------
 
-	/** Units of ammunition in the turret's storages (the cook-off's count). */
+	/**
+	 * The item stores of the turret's live blocks (user 11-18: our ammunition rack feeds the turret's guns): a live block
+	 * stays a real block on the hull, so its own store is read where it is, through its item capability. One store per
+	 * handler - the members of a multi-block rack all answer with their controller's.
+	 */
+	public static List<IItemHandler> liveStores(TurretRingBlockEntity ring) {
+		java.util.Set<IItemHandler> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+		List<IItemHandler> out = new ArrayList<>();
+		net.minecraft.world.level.Level level = ring.getLevel();
+		if (level == null) {
+			return out;
+		}
+		for (BlockPos p : ring.liveCells()) {
+			net.minecraft.world.level.block.entity.BlockEntity be = level.isLoaded(p) ? level.getBlockEntity(p) : null;
+			IItemHandler h = be == null ? null : be.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER).orElse(null);
+			if (h != null && seen.add(h)) {
+				out.add(h);
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Every item store of the active turret (read / write, for whoever feeds its guns - the crew back end, an autoloader):
+	 * Create's mounted storages in the turning part (chests, barrels, vaults glued into the turret) first, then the live
+	 * blocks' own stores ({@link #liveStores}: the ammunition rack). The handlers are the live ones - what is taken is gone.
+	 */
+	public static List<IItemHandler> stores(TurretRingBlockEntity ring) {
+		List<IItemHandler> out = new ArrayList<>();
+		CranePartEntity p = ring.part();
+		if (p != null) {
+			out.addAll(TurretStorageDrops.storages(p).values());
+		}
+		out.addAll(liveStores(ring));
+		return out;
+	}
+
+	/**
+	 * Units of ammunition the turret's gunner can draw on: its storages in the turning part (the cook-off's count) and
+	 * its live blocks' stores (the ammunition rack; that one cooks off by its own rules, not the turret's).
+	 */
 	public static double ammoUnits(TurretRingBlockEntity ring) {
 		CranePartEntity p = ring.part();
-		return p == null ? 0.0 : TurretAmmo.units(p);
+		double sum = p == null ? 0.0 : TurretAmmo.units(p);
+		for (IItemHandler h : liveStores(ring)) {
+			sum += TurretAmmo.units(h);
+		}
+		return sum;
 	}
 
 	/** Copies of the ammunition stacks in the turret's storages (read only). */
@@ -158,6 +203,14 @@ public final class TurretGunPort {
 			return out;
 		}
 		for (IItemHandlerModifiable h : TurretStorageDrops.storages(p).values()) {
+			for (int i = 0; i < h.getSlots(); i++) {
+				ItemStack s = h.getStackInSlot(i);
+				if (TurretAmmo.units(s) > 0.0) {
+					out.add(s.copy());
+				}
+			}
+		}
+		for (IItemHandler h : liveStores(ring)) {
 			for (int i = 0; i < h.getSlots(); i++) {
 				ItemStack s = h.getStackInSlot(i);
 				if (TurretAmmo.units(s) > 0.0) {
@@ -193,6 +246,24 @@ public final class TurretGunPort {
 					got.setCount(take);
 				} else {
 					got.grow(take);
+				}
+			}
+		}
+		// then the live blocks' stores (the ammunition rack), through their own extractItem (their own slot rules)
+		for (IItemHandler h : liveStores(ring)) {
+			for (int i = 0; i < h.getSlots() && got.getCount() < n; i++) {
+				ItemStack s = h.getStackInSlot(i);
+				if (s.isEmpty() || !(got.isEmpty() ? want.test(s) : ItemStack.isSameItemSameTags(got, s))) {
+					continue;
+				}
+				ItemStack taken = h.extractItem(i, n - got.getCount(), false);
+				if (taken.isEmpty()) {
+					continue;
+				}
+				if (got.isEmpty()) {
+					got = taken;
+				} else {
+					got.grow(taken.getCount());
 				}
 			}
 		}

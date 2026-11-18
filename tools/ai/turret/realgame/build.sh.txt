@@ -33,9 +33,27 @@ s = s[:i] + """
 open(p, "w", encoding="utf-8").write(s)
 PY
 cp $HERE/VsPhysics.java.txt $P/vs2/VsPhysics.java
+# LIMB-4 (integration line): CranePartRenderer draws a leg's hinges through limb/art/LimbHingeRender - the limb packages
+# are not in this test mod, so a stand-in that draws nothing (a turret part has no hinges)
+mkdir -p $P/limb/art && cat > $P/limb/art/LimbHingeRender.java <<'JAVA'
+package com.yourname.radaraddon.limb.art;
+
+/** Turret self-test stand-in: no limb hinges here. */
+public final class LimbHingeRender {
+	private LimbHingeRender() {}
+
+	public static void render(com.yourname.radaraddon.crane.rig.CranePartEntity part, float pt, com.mojang.blaze3d.vertex.PoseStack ms,
+			net.minecraft.client.renderer.MultiBufferSource buffers, int light) {
+	}
+
+	public static net.minecraft.world.phys.AABB cullBox(com.yourname.radaraddon.crane.rig.CranePartEntity part) {
+		return null;
+	}
+}
+JAVA
 mkdir -p $P/destruction && cp $HERE/WeaponDestruction.java.txt $P/destruction/WeaponDestruction.java
 cp $LIMB/CraneRigRenderer.java.txt $P/client/CraneRigRenderer.java
-for n in TurretClientSetup TurretGameTest TurretBallastGameTest TurretBallastScenes TestLiveBlock TestLiveBlockEntity TestOwnRound; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
+for n in TurretClientSetup TurretGameTest TurretBallastGameTest TurretBallastScenes TurretSupportScenes TestLiveBlock TestLiveBlockEntity TestOwnRound; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
 # CraneRigSpike: the real Params class and warnOnce, without its command / ticking (as the limb self-test)
 python3 - "$J/crane/rig/CraneRigSpike.java" "$P/crane/rig/CraneRigSpike.java" <<'PY'
 import sys
@@ -93,6 +111,8 @@ cp $R/assets/radaraddon/lang/en_us.json $R/assets/radaraddon/lang/zh_cn.json $T/
 # the live tag as shipped plus the test block
 mkdir -p $T/jar/data/radaraddon/tags/blocks
 printf '{"replace": false, "values": [{"id": "radaraddon:weaponcontrolsystem_2", "required": false}, "radaraddon:turret_trunnion", "radaraddon:test_live"]}\n' > $T/jar/data/radaraddon/tags/blocks/turret_live.json
+# the sight-rest tag as shipped plus a vanilla stand-in for the sight block (not in the test mod)
+printf '{"replace": false, "values": [{"id": "radaraddon:cannonscope_2", "required": false}, "minecraft:iron_bars"]}\n' > $T/jar/data/radaraddon/tags/blocks/turret_scope_rest.json
 cp $HERE/mods.toml.txt $T/jar/META-INF/mods.toml
 cp $HERE/mixins.turrettest.json.txt $T/jar/mixins.turrettest.json
 printf '{"pack":{"description":"turret self-test","pack_format":15}}\n' > $T/jar/pack.mcmeta
