@@ -9,8 +9,8 @@ package com.yourname.radaraddon.para;
  * <li>Worked out on the client, not synced ({@link #which}): EXIT ({@link #EXIT_TICKS} after he leaves the carrier in the
  * air), FREEFALL, CANOPY (riding the canopy; its opening shock sways him for {@link #CANOPY_SWAY_TICKS}).</li>
  * </ul>
- * A pose is a {@code float[N]} ({@link #target}): the humanoid joints (radians; NaN - left to the model: the vanilla /
- * carrier animation, or PC-7's canopy pose), then the whole body (lean, roll, drop, pivot). Each pose starts where the one
+ * A pose is a {@code float[N]} ({@link #target}): the humanoid joints (radians), then the whole body (lean, roll, drop,
+ * pivot); NaN - left to the model and its renderer (the vanilla / carrier animation, PC-7's canopy pose, the seat's drop). Each pose starts where the one
  * before it in a jump ends and no joint moves more than {@link #MAX_STEP} a tick; the client follows the target at most
  * that fast ({@link #step}), which is the blend: a gap of up to {@code BLEND_TICKS * MAX_STEP} closes within
  * {@link #BLEND_TICKS}, and handing a joint back to the model goes the same way. Top-level.
@@ -59,9 +59,12 @@ public final class ParaJumpPoses {
      */
     public static final int LEAN = 13, ROLL = 14, DROP = 15, PIVOT = 16, N = 17;
 
-    /** Vanilla's riding pose (HumanoidModel.setupAnim, riding): STAND_UP starts from it. */
+    /**
+     * Vanilla's riding pose (HumanoidModel.setupAnim, riding) and the seat's drop (ParatrooperRenderer.SEATED_DROP): STAND_UP
+     * starts from them, on the carrier at standing height, so the drop comes off as he gets up.
+     */
     static final float SIT_ARM_X = (float) (-Math.PI / 5.0), SIT_LEG_X = -1.4137167F, SIT_LEG_Y = (float) (Math.PI / 10.0),
-            SIT_LEG_Z = 0.07853982F;
+            SIT_LEG_Z = 0.07853982F, SIT_DROP = 0.85F;
     /** Hooked up: right hand up on the static line, left on the harness at the chest, looking up a little. */
     static final float HOOK_RA_X = -2.6F, HOOK_RA_Z = -0.15F, HOOK_LA_X = -0.6F, HOOK_LA_Z = 0.35F, HOOK_HEAD_X = -0.15F;
     /** In the door: both hands forward and out on its edges, knees bent, looking out, leaning out 20 degrees. */
@@ -156,9 +159,10 @@ public final class ParaJumpPoses {
         }
     }
 
+    /** Everything left to the model (NONE). */
     public static float[] blank() {
         float[] p = new float[N];
-        java.util.Arrays.fill(p, 0, JOINTS, Float.NaN);
+        java.util.Arrays.fill(p, 0, PIVOT, Float.NaN);
         p[PIVOT] = (float) ROLL_PIVOT;
         return p;
     }
@@ -181,7 +185,7 @@ public final class ParaJumpPoses {
 
     static float[] standing() {
         float[] p = blank();
-        java.util.Arrays.fill(p, 0, JOINTS, 0.0F);
+        java.util.Arrays.fill(p, 0, PIVOT, 0.0F);
         return p;
     }
 
@@ -195,6 +199,7 @@ public final class ParaJumpPoses {
         p[LL_Y] = -SIT_LEG_Y;
         p[RL_Z] = SIT_LEG_Z;
         p[LL_Z] = -SIT_LEG_Z;
+        p[DROP] = SIT_DROP;
         return p;
     }
 
@@ -275,10 +280,11 @@ public final class ParaJumpPoses {
 
     /** The joints are PC-7's canopy pose (left to the model); the opening shock sways the body, dying out. */
     static void canopy(float[] p, float t) {
+        p[LEAN] = 0.0F;
+        p[DROP] = 0.0F;
         p[PIVOT] = SWAY_PIVOT;
-        if (t < CANOPY_SWAY_TICKS) {
-            p[ROLL] = SWAY * (float) Math.sin(2.0 * Math.PI * t / SWAY_PERIOD) * (1.0F - t / CANOPY_SWAY_TICKS);
-        }
+        p[ROLL] = t < CANOPY_SWAY_TICKS
+                ? SWAY * (float) Math.sin(2.0 * Math.PI * t / SWAY_PERIOD) * (1.0F - t / CANOPY_SWAY_TICKS) : 0.0F;
     }
 
     /** Arms in from the risers, over onto the right side and back up (PC-6's curve, squeezed), then standing. */

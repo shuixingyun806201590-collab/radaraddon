@@ -52,12 +52,12 @@ public class PoseHarness {
     }
     return g;
   }
-  static float[] standing() { float[] p = blank(); java.util.Arrays.fill(p, 0, JOINTS, 0F); return p; }
+  static float[] standing() { float[] p = blank(); java.util.Arrays.fill(p, 0, PIVOT, 0F); return p; }
   static float[] vanillaSit() {
     float[] p = standing();
     p[RA_X] = p[LA_X] = (float) (-Math.PI / 5.0);
     p[RL_X] = p[LL_X] = -1.4137167F; p[RL_Y] = (float) (Math.PI / 10.0); p[LL_Y] = -p[RL_Y];
-    p[RL_Z] = 0.07853982F; p[LL_Z] = -p[RL_Z];
+    p[RL_Z] = 0.07853982F; p[LL_Z] = -p[RL_Z]; p[DROP] = 0.85F;   // + ParatrooperRenderer.SEATED_DROP
     return p;
   }
   /** client.ParachutePose: the count (round canopy, nothing filled yet) and the grip (full, no bank, no sway). */
@@ -121,7 +121,7 @@ public class PoseHarness {
     double mc = maxStep(CLIMB, 0, 200, true);
     ok(mc <= 0.35 + 1e-6, String.format("3 a tick inside CLIMB <= 0.35 (%.3f)", mc));
     // the follow: a whole jump tick by tick, with the model's own values where a pose leaves a joint to it
-    float[] shown = blank(); java.util.Arrays.fill(shown, 0, JOINTS, Float.NaN);
+    float[] shown = blank();
     float[] model = standing();
     int[][] seq = {{NONE, 12}, {STAND_UP, STAND_UP_TICKS}, {NONE, 20}, {HOOK_UP, 25}, {IN_DOOR, 8}, {EXIT, EXIT_TICKS},
       {FREEFALL, 30}, {CANOPY, 60}, {LAND_ROLL, LAND_ROLL_TICKS}, {GATHER, GATHER_TICKS}, {NONE, 15}, {CLIMB, 30}, {NONE, 20}};
@@ -150,6 +150,7 @@ public class PoseHarness {
     System.out.printf("  follow over a whole jump: worst %.3f rad a tick, %d ticks%n", worstFollow, tick);
     ok(worstFollow <= 0.35 + 1e-6, String.format("3 the follow never moves more than 0.35 a tick (%.3f)", worstFollow));
     ok(released, "3 joints handed back to the model are let go");
+    ok(Float.isNaN(shown[DROP]) && Float.isNaN(shown[LEAN]), "3 the body handed back too (NONE leaves it to the renderer)");
     // a small gap closes within BLEND_TICKS
     float[] s2 = at(FREEFALL, 0); float[] tg2 = at(FREEFALL, 0); tg2[RA_X] += 0.9F;
     for (int k = 0; k < BLEND_TICKS; k++) step(s2, tg2, standing());
@@ -250,6 +251,9 @@ def shared(src):
     res["4 the sitting pose is vanilla's (PI / 5, 1.4137167, PI / 10, 0.07853982)"] = (
         "SIT_ARM_X = (float) (-Math.PI / 5.0)" in src and "SIT_LEG_X = -1.4137167F" in src
         and "SIT_LEG_Y = (float) (Math.PI / 10.0)" in src and "SIT_LEG_Z = 0.07853982F" in src)
+    renderer = (J / "para/client/ParatrooperRenderer.java").read_text(encoding="utf-8")
+    seat = re.search(r"SEATED_DROP = ([\d.]+)f", renderer)
+    res["4 STAND_UP's drop = ParatrooperRenderer.SEATED_DROP"] = bool(seat) and num(src, "SIT_DROP") == float(seat.group(1))
     return res
 
 
