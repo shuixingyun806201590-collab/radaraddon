@@ -27,13 +27,26 @@ PURE = ["limb/LimbGait.java", "limb/LimbFootContact.java", "limb/LimbLeg.java", 
 PASS = FAIL = 0
 
 
-def check(cond, msg):
-    global PASS, FAIL
+def check(cond, msg, known=None):
+    """known: R3h - the user's accepted limit this case may fall to (printed KNOWN with its numbers, not failed)."""
+    global PASS, FAIL, KNOWN
     if cond:
         PASS += 1
+    elif known:
+        KNOWN += 1
+        print("KNOWN", f"({known})", msg)
     else:
         FAIL += 1
         print("FAIL", msg)
+
+
+# R3h (user 11-18 「我要求改成130度」, then on the measured cost 「单向 130°，接受限制」): with the wide ankle one way to 130 the
+# arched leg's ankle stands 8° short of its limit; a foot coming up 0.6 over rough ground puts it there and knee and hip fold
+# instead, three times the joint travel (a landing's height jump of 0.8 block: knee and hip 20°+ in a tick, R3e the ankle 14°):
+# over uneven ground these may tip past their gates - reported with their numbers each run (card 17)
+R3H_KNOWN = {"archturnrough": "R3h 130° accepted: rough ground turning", "archforest": "R3h 130° accepted: forest floor",
+             "archspinstep": "R3h 130° accepted: turning on the spot up a step"}   # and the arched terrain variants' share
+KNOWN = 0
 
 
 SIM = r'''
@@ -979,17 +992,22 @@ public class WalkUnit {
   }
   {
    // R3e: the arched leg (thigh 2, shank 3, foot link 5 off the wide-angle ankle): arched, stands 2 sin45 + 5 cos42 below the
-   // hip, walks as big as it stands high; the same leg with a plain ankle is not arched
+   // hip (R3h: + 3 sin ARCH_SHANK), walks as big as it stands high; the same leg with a plain ankle is not arched
    int[][] ha = {{1, 0, 0, 1, 0}, {3, 0, 0, 1, 0}, {6, 0, 0, 1, 1}}, hp = {{1, 0, 0, 1, 0}, {3, 0, 0, 1, 0}, {6, 0, 0, 1, 0}};
    LimbLeg al = LimbLeg.of(2, ha, new int[] {11, 0, 0}), pl = LimbLeg.of(2, hp, new int[] {11, 0, 0});
-   double hS = 2 * Math.sin(Math.toRadians(45)) + 5 * Math.cos(Math.toRadians(42)), oS = al.standOut(al.standHeight());
+   // (R3h, user 11-18 「我要求改成130度」: the shank ARCH_SHANK below level - its stand is the design's: thigh ARCH_THIGH, shank
+   // ARCH_SHANK down, foot link ARCH_TILT; R3e's thigh 45 / shank level / link 42 put the ankle at 132, past the 130)
+   double tD = -Math.toDegrees(LimbLeg.ARCH_THIGH), sD = Math.toDegrees(LimbLeg.ARCH_SHANK), kD = -Math.toDegrees(LimbLeg.ARCH_TILT);
+   double hS = 2 * Math.sin(Math.toRadians(tD)) + 3 * Math.sin(Math.toRadians(sD)) + 5 * Math.cos(Math.toRadians(kD)), oS = al.standOut(al.standHeight());
    u(al.arch() && al.limAnkle == LimbKinematics.PITCH_WIDE && !pl.arch() && Math.abs(al.standHeight() - hS) < 1e-9
      && Math.abs(al.size() - hS / LimbGait.HEIGHT) < 1e-9 && pl.size() == pl.length(), "arch_leg", al.standHeight() + " out " + oS + " size " + al.size());
-   // standing: the knee at the stand's 45, the shank level, the foot link 42 back under the body, the ankle past a plain joint's 90
+   // standing: the knee at the stand's (thigh + shank angle), the shank ARCH_SHANK down (R3e: level), the foot link back under
+   // the body, the ankle past a plain joint's 90 - (R3h) and at least 5 short of its 130 (folding up the foot has room before the
+   // ankle rides its limit)
    double[] q0 = al.joints(oS, -al.standHeight(), 0.0);
    double link = Math.toDegrees(al.rest3) + q0[0] + q0[1] + q0[2] + 90.0, shank = Math.toDegrees(al.rest2) + q0[0] + q0[1];
-   u(Math.abs(q0[1] - 45.0) < 0.5 && Math.abs(shank) < 0.5 && Math.abs(link + 42.0) < 0.5 && q0[2] < -95.0, "arch_stand_pose",
-     q0[0] + " " + q0[1] + " " + q0[2] + " link " + link);
+   u(Math.abs(q0[1] - (tD - sD)) < 0.5 && Math.abs(shank + sD) < 0.5 && Math.abs(link + kD) < 0.5 && q0[2] < -95.0
+     && q0[2] > -LimbKinematics.PITCH_WIDE + 5.0, "arch_stand_pose", q0[0] + " " + q0[1] + " " + q0[2] + " link " + link);
    // its band: the foot comes up high (the knee bends the other way: the ankle's +-150 alone closes 3.5 under the hip) and
    // reaches deep; across a stride either side of the stand (STRIDE_MAX of its size) and the whole band the IK lands the
    // foot, continuous (a 0.05
@@ -1024,6 +1042,54 @@ public class WalkUnit {
    double[] ja = LimbPose.jumpPlan(1.5, -2.6, 4.07), jpl = LimbPose.jumpPlan(1.5, -2.6, 0.52);
    u(Math.abs(ja[LimbPose.J_UP] - 0.55 * 1.5) < 1e-9 && Math.abs(ja[LimbPose.J_RISE] - 1.5) < 0.05 && Math.abs(jpl[LimbPose.J_UP] - 0.52) < 1e-9
      && Math.abs(jpl[LimbPose.J_RISE] - 1.5) < 0.05, "arch_jump_push", ja[LimbPose.J_UP] + " rise " + ja[LimbPose.J_RISE] + " / plain " + jpl[LimbPose.J_UP]);
+   // R3h (user 11-18 「我要求改成130度 无非就是让玩家自己正放反放铰链」): the wide joint bends one way, 0..130 - down (hinge[4]
+   // 1, R3e's saved 1) -130..0, up (2) 0..130; a plain hinge +-90; the servo values clamped to them
+   int[] hw0 = {6, 0, 0, 1, 0}, pdn = {6, 0, 0, 1, 1}, pup = {6, 0, 0, 1, 2};
+   double[][] cl = LimbKinematics.solve(3, new int[][] {pdn}, new double[] {-150.0, 0.0}), cu = LimbKinematics.solve(3, new int[][] {pdn}, new double[] {-130.0, 0.0});
+   double[][] cz = LimbKinematics.solve(3, new int[][] {pdn}, new double[] {40.0, 0.0}), c0 = LimbKinematics.solve(3, new int[][] {pdn}, new double[] {0.0, 0.0});
+   u(LimbKinematics.pitchMin(hw0) == -90.0 && LimbKinematics.pitchMax(hw0) == 90.0 && LimbKinematics.pitchMin(pdn) == -130.0 && LimbKinematics.pitchMax(pdn) == 0.0
+     && LimbKinematics.pitchMin(pup) == 0.0 && LimbKinematics.pitchMax(pup) == 130.0 && LimbKinematics.PITCH_WIDE == 130.0
+     && java.util.Arrays.equals(cl[0], cu[0]) && java.util.Arrays.equals(cz[0], c0[0]), "bend_ranges",
+     LimbKinematics.pitchMin(pdn) + ".." + LimbKinematics.pitchMax(pdn) + " / " + LimbKinematics.pitchMin(pup) + ".." + LimbKinematics.pitchMax(pup));
+   // the arched leg's ankle folds down: placed down it is arched and right; placed up (the same blocks) it is the wrong way
+   // round - not arched, and wrongWay says so; a plain three-link leg and one with a wide knee placed down are right, that
+   // knee placed up is wrong (a three-link leg's knee and ankle bend down as it stands)
+   int[][] hu = {{1, 0, 0, 1, 0}, {3, 0, 0, 1, 0}, {6, 0, 0, 1, 2}}, kd = {{1, 0, 0, 1, 0}, {3, 0, 0, 1, 1}, {5, 0, 0, 1, 0}}, ku = {{1, 0, 0, 1, 0}, {3, 0, 0, 1, 2}, {5, 0, 0, 1, 0}};
+   LimbLeg au = LimbLeg.of(2, hu, new int[] {11, 0, 0}), lkd = LimbLeg.of(3, kd, new int[] {7, 0, 0}), lku = LimbLeg.of(3, ku, new int[] {7, 0, 0});
+   LimbLeg l33 = LimbLeg.of(3, new int[][] {{1, 0, 0, 1}, {3, 0, 0, 1}, {5, 0, 0, 1}}, new int[] {7, 0, 0});
+   u(al.arch() && !al.wrongWay() && !au.arch() && au.wrongWay() && !l33.wrongWay() && !lkd.wrongWay() && lku.wrongWay(), "bend_wrong_way",
+     "down " + al.wrongWay() + " up " + au.wrongWay() + " plain " + l33.wrongWay() + " knee down " + lkd.wrongWay() + " knee up " + lku.wrongWay());
+   // across its band the arched leg's joints stay inside the one-way range (folding up, the ankle rides its 130 and the knee
+   // search bends the knee instead), so the real chain (clamped to it) puts the foot where the leg's IK says - the joint sign
+   // the leg's IK uses is the hinge's
+   double worstA = 0, ankleMax = -180;
+   for (double y = -al.reachLimit(); y <= -al.foldLimit(); y += 0.25) {
+    for (double x = oS - 1.1; x <= oS + 1.1; x += 0.25) {
+     double[] q = al.joints(x, y, 0.0);
+     double[][] pose = LimbKinematics.solve(2, ha, new double[] {q[0], 0, q[1], 0, q[2], 0});
+     double[] c = LimbKinematics.carry(pose, ha, 2, 2, al.foot[0], al.foot[1], al.foot[2]), fa = al.fk3(q[0], q[1], q[2]);
+     double alg = -(c[2] - al.hip[2]), up = c[1] - al.hip[1];   // facing north: along = -z
+     worstA = Math.max(worstA, Math.hypot(alg - fa[0], up - fa[1]));
+     ankleMax = Math.max(ankleMax, q[2]);
+     if (q[2] < -130.0 - 1e-6 || q[2] > 1e-6) worstA = Double.POSITIVE_INFINITY;   // (the knee search's bisection: a millionth of a degree)
+    }
+   }
+   u(worstA < 1e-6, "bend_arch_chain", "worst " + worstA + " ankle up to " + ankleMax);
+   // (R3h: the arched stand's feet 1.02 out of a 6.78 size - the turning cases no longer tip whichever way the turn swings
+   // them, so the rule is held here) a turning walk's arched foot standing past TURN_OUT_FREE of its size turns about where it
+   // stands: its hip yaws as LimbGait#turnAbout says, less than the gait's 20
+   LimbGaitParams tw = new LimbGaitParams();
+   tw.pattern = LimbGait.TROT; tw.cycleTicks = 30; tw.rampTicks = 30; tw.height = al.standHeight(); tw.out = oS; tw.yaw = 20.0;
+   double[] twq = LimbGait.targets(tw, 1000, -1, al, 3), twe = LimbGait.turnAbout(oS, oS, 20.0, LimbGait.TURN_OUT_FREE * al.size());
+   u(Math.abs(twq[1] - twe[1]) < 1e-9 && twq[1] < 15.0, "turn_about_arch", twq[1] + " (gait 20, turnAbout " + twe[1] + ")");
+   // (R3h: the ankle folds 122 to stand, not 132 - standing up all joints at once no longer throws the body past the rise gate,
+   // so the rule is held here) standing up, an arched leg's hip and knee hold while its ankle is more than ARCH_FOLD_FIRST from
+   // its target, then go
+   double[] ffT = {-45, 0, 35, 0, -122, 0}, ffA = ffT.clone(), ffB = ffT.clone();
+   LimbPose.foldFirst(al, new double[] {0, 0, 0, 0, 0, 0}, ffA);
+   LimbPose.foldFirst(al, new double[] {-10, 0, 5, 0, -100, 0}, ffB);
+   u(ffA[0] == 0.0 && ffA[2] == 0.0 && ffA[4] == -122.0 && ffB[0] == -45.0 && ffB[2] == 35.0, "fold_first_arch",
+     ffA[0] + "/" + ffA[2] + "/" + ffA[4] + " then " + ffB[0] + "/" + ffB[2]);
   }
   // R3f (user 11-17 「原地转向 大概要是15秒左右就能转360°」): a turn on the spot, the test quadruped's three-link legs
   {
@@ -1248,10 +1314,11 @@ MUTANTS = [
     ("a wide-angle ankle walks as a plain three-link leg (never arched)", "limb/LimbLeg.java", "this.arched = band != null;", "this.arched = false;",
      ["archstand"]),
     ("the arched knee never bends the other way (the ±150 ankle closes high under the hip)", "limb/LimbLeg.java",
-     "double b0 = -ARCH_THIGH, lo = -Math.toRadians(170.0), hi = Math.toRadians(170.0)", "double b0 = -ARCH_THIGH, lo = Math.toRadians(1.0), hi = Math.toRadians(170.0)",
+     "double b0 = -ARCH_THIGH - ARCH_SHANK, lo = -Math.toRadians(170.0), hi = Math.toRadians(170.0)",   # (R3h: the stand's shank ARCH_SHANK below level)
+     "double b0 = -ARCH_THIGH - ARCH_SHANK, lo = Math.toRadians(1.0), hi = Math.toRadians(170.0)",
      ["units", "archsteep", "archhill"]),
     ("a turn swings every foot standing out about its hip (the trot's diagonals off the mass)", "limb/LimbGait.java",
-     "TURN_OUT_FREE * leg.size());", "Double.POSITIVE_INFINITY);", ["archstop", "archturn"]),
+     "TURN_OUT_FREE * leg.size());", "Double.POSITIVE_INFINITY);", ["archstop", "archturn", "units"]),   # (R3h: + units turn_about_arch)
     ("a jump's push stretches the legs as far as they reach", "limb/LimbPose.java", "Math.min(JUMP_UP_SHARE * r, Double.isFinite(hi) ? hi : 0.0)",
      "Math.min(1.0e9 * r, Double.isFinite(hi) ? hi : 0.0)", ["archjump"]),
     # R3f (user 11-17 「原地转向 大概要是15秒左右就能转360°」)
@@ -1289,7 +1356,14 @@ MUTANTS = [
     ("a slope taken up past an arched leg's fold room (the body stays level)", "limb/LimbAdapt.java",
      "return h - lo < hi - h ? Math.min(r, 2.0 * (h - lo - room)) : r;", "return r;", ["units"]),
     ("an arched leg stands up all joints at once (hip and knee there long before the ankle)", "limb/LimbPose.java",
-     "if (Math.abs(targets[4] - values[4]) > ARCH_FOLD_FIRST) {", "if (false) {", ["archrise"]),
+     "if (Math.abs(targets[4] - values[4]) > ARCH_FOLD_FIRST) {", "if (false) {", ["archrise", "units"]),   # (R3h: + units fold_first_arch)
+    # R3h (user 11-18 「我要求改成130度 无非就是让玩家自己正放反放铰链」)
+    ("a wide joint bends both ways (no up / down)", "limb/LimbKinematics.java",
+     "return w == WIDE_UP ? 0.0 : w != 0 ? -PITCH_WIDE : -PITCH_MAX;", "return w != 0 ? -PITCH_WIDE : -PITCH_MAX;", ["units"]),
+    ("a leg with its wide joint the wrong way round is let stand / walk", "limb/LimbLeg.java",
+     "if (q[k] < lo[k] - 0.5 || q[k] > hi[k] + 0.5) {", "if (false) {", ["units"]),
+    ("the arched stand's shank level (the ankle at its 130 limit as it stands)", "limb/LimbLeg.java",
+     "ARCH_SHANK = Math.toRadians(10.0);", "ARCH_SHANK = Math.toRadians(0.0);", ["units"]),
 ]
 SPEED = {"pitchwalk": 2.0, "pitchslow": 0.1, "pitchrun": 5.0, "rockwalk": 1.0, "trot": 0.8, "crawl": 0.5, "slowcrawl": 0.3, "slow": 0.3, "heavy": 0.8, "risewalk": 0.8, "fast": 2.0, "run": 5.0, "run3": 5.0,
          "overspeed": 30.0, "sprint": 23.0, "sprintstop": 23.0, "steep": 1.0, "turn3": 1.5, "turnrough": 1.0, "turnstop": 1.5, "walk3": 1.0, "slowwalk3": 0.1, "slowcrawl3": 0.1, "slowturn": 0.2, "tightturn": 0.5, "hill": 1.0, "hillslow": 0.8, "hillfast": 1.6, "logs": 1.0, "rough": 1.0,
@@ -1898,7 +1972,8 @@ def main():
               f"R3b sprint stop: from 23 m/s it slows down over the ramp and stands, up and level - {s}")
         for name in TURN:
             s = R[name]
-            check(turn_ok(s, name), f"R2 {name}: turns {TURN[name][0]} deg/s asked from {TURN[name][1]} s: at least a third of it, up and level - {s}")
+            check(turn_ok(s, name), f"R2 {name}: turns {TURN[name][0]} deg/s asked from {TURN[name][1]} s: at least a third of it, up and level - {s}",
+                  R3H_KNOWN.get(name))
         for name in AGILE:
             s = R[name]
             check(agile_ok(s, name), f"R3 {name}: {' '.join(cases[name][1:3] + cases[name][5:])} - up and level, under way"
@@ -1913,7 +1988,8 @@ def main():
                   f"stops turning where it is (on < {OVERSHOOT} deg, ends within {SETTLE}), up and level - {s}")
         for name in TERRAIN:
             s = R[name]
-            check(terrain_ok(s, name), f"R2 {name}: crosses the {' '.join(cases[name][5:])} course at {SPEED[name]} m/s, never down, tilt < 25 deg - {s}")
+            check(terrain_ok(s, name), f"R2 {name}: crosses the {' '.join(cases[name][5:])} course at {SPEED[name]} m/s, never down, tilt < 25 deg - {s}",
+                  R3H_KNOWN.get(name))
         for name in PITCH:
             s = R[name]
             check(pitch_ok(s, name), f"R3c {name}: {' '.join(cases[name][1:3] + cases[name][5:])} - holds {PITCH[name]} deg "
@@ -1942,7 +2018,7 @@ def main():
                   + {"full": f"a full circle within {SPINS[name][1]} s of the ask ({s['t360']:.1f}), level, in its place",
                      "share": f"at least {SPINS[name][1]:.0%} of the {s.get('spinMax', 0):.1f} deg/s its legs allow, level, in its place",
                      "stop": f"and stops when asked (on {abs(s['yawStood'] - s['yawStop']):.1f} deg past it), stands",
-                     "rough": f"over uneven ground, never down, tilt under {SPINS[name][1]}"}[SPINS[name][0]] + f" - {s}")
+                     "rough": f"over uneven ground, never down, tilt under {SPINS[name][1]}"}[SPINS[name][0]] + f" - {s}", R3H_KNOWN.get(name))
         for name in LOSSES:
             s = R[name]
             check(loss_ok(s, name), f"R3g {name}: {' '.join(cases[name][1:3] + cases[name][5:])} - a leg lost: "
@@ -1954,7 +2030,7 @@ def main():
                   f"up again: leant under {REPAIRS[name]} deg, level at its stand height, every foot bearing - {s}")
         ap, an, af = variants(javac, java, "legsarch")
         check(ap >= ARCH_VARIANTS_MIN * an, f"R3e arched terrain variants (5 courses x 3 speeds x 2 masses): {ap}/{an} through, at least "
-              f"{ARCH_VARIANTS_MIN:.0%} - failed {af}")
+              f"{ARCH_VARIANTS_MIN:.0%} - failed {af}", "R3h 130° accepted: uneven ground (R3e 28/30; R3h 25/30, the forest at 1 m/s)")
         vp, vn, vf = variants(javac, java)
         check(vp >= VARIANTS_MIN * vn, f"R3 terrain variants (7 courses x 5 speeds x 4 masses): {vp}/{vn} through, at least "
               f"{VARIANTS_MIN:.0%} - failed {vf}")
@@ -2002,7 +2078,7 @@ def main():
                         caught, why = True, f"{name}: {res}"
                 OUT = saved
                 check(caught, f"mutant caught - {what}" + (f" ({why})" if verbose else ""))
-    print(f"limb walk: {PASS}/{PASS + FAIL} checks passed")
+    print(f"limb walk: {PASS}/{PASS + FAIL} checks passed" + (f", {KNOWN} known (R3h 130°, card 17)" if KNOWN else ""))
     return 1 if FAIL else 0
 
 
