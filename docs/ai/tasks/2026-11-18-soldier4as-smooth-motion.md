@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿 r3（审卡 r1、r2 驳回，均已改入；r3 只复核 r2 的新问题）
+- 状态：已审（审卡 r3 有条件通过，两处文字已按 r3 改入）；待实现
 - 来源：用户看 4A 录像后的反馈（11-18，经整合会话转达）："soldier的问题是还是动作有点卡一卡的"。整合会话定的顺序：本卡先做，然后双方小队互打，4B1/4B2 排在这两项之后。
 - 执行：soldier 会话（session_01AcTM7NHRCTVq31fGTHdZyN），Claude Opus 5.5 / 高；允许替代：无
 - 准入：能推送 GitHub；能跑 `tools/ai/test_soldier_rules.py`；能用 `tools/ai/soldier/realgame/` 台架在容器里起真客户端、录像、逐帧记录。
@@ -87,6 +87,7 @@
     - `SoldierFire.shoot`：在 `:63` 的发射器 / 非活世界守卫之后，`:103` 的 Musket 早退之前，调 `soldier.fired()`。脱靶也算。
     - `launch`：`addFreshEntity` 成功之后（`:171` 附近）。
     - `rocket`：`addFreshEntity` 成功之后（`:200` 附近）。
+  - `SiegeSoldier.clientShotAt` 初始化为 -1000（和 `lastHurt` 同样的写法），刚进视距的兵前 4 tick 不会无故后坐。
   - 客户端在 `onSyncedDataUpdated` 里：`tickCount == 0` 时收到的值（实体随生成包带来的初始数据）只记下、不算开枪；之后值每变一次，记 `clientShotAt = tickCount` 和 `clientKickFrom = 当前后坐量`。默认值 0 不会随初始数据发过来，所以进视距后真开的第一枪不会被吞掉。
 
 ### 3.3 客户端（`client/SiegeSoldierRenderer`；状态放在 `SiegeSoldier` 的字段上）
@@ -100,13 +101,13 @@
 
 渲染流程（每帧一次）：
 1. `age = tickCount + partial`，`dt = SoldierBlend.clampDt(age, lastAge)`，然后 `lastAge = age`。
-2. 目标模型 = `SoldierKind.model(kind, f[0])`。以下任一情况都开始一次过渡：`from ← last` 的拷贝，`blendAt = age`：
-   - 模型 id 和 `blendModel` 不同；
+2. 目标模型 = `SoldierKind.model(kind, f[0])`。本帧实际要画的模型 `id = SamModels.ready(目标) ? 目标 : hold 的 id`（`ready` 是现成的公开方法，`SamModels.java:60`；没载入时它会顺带启动后台解析）。以下任一情况都开始一次过渡：`from ← last` 的拷贝，`blendAt = age`：
+   - `id` 和 `blendModel` 不同（目标载入的那一帧，id 从 hold 变成目标，正好过渡一次）；
    - `clientChanged != blendChanged`（姿态变了，哪怕模型没变，比如 AIM 片段从放枪跳回举枪）。
    `dt == -1`（首帧或卡顿）时不开始过渡，直接画目标。
 3. 绘制：`SamModels.rawSoldierBlend(id, f[1], from, weight(age - blendAt), last, level, edges, pose, buffers, light, overlay)`。
    - 返回 true（模型已载入）：`blendModel = id`。
-   - 返回 false（还在解析或加载失败）：改画 hold，**也用 `rawSoldierBlend`**，同样的 from/last；`blendModel` 记成 hold 的 id。目标模型载入后，它和 hold 的 id 不同，第 2 步自然再开始一次从 hold 出发的过渡。加载失败时就一直画 hold 循环，不冻结。
+   - 返回 false（极少见：`ready` 刚报已载入、本帧又取不到）：本帧改画 hold，也用 `rawSoldierBlend`，`blendModel` 记成 hold 的 id。解析期间和加载失败时，第 2 步已经选了 hold，`id` 每帧不变，所以不会反复开始过渡，hold 循环照常播放，不冻结。
    - 无论成败，`blendChanged = clientChanged`。
 4. **身体朝向**：渲染用 `drawYaw = approachYaw(drawYaw, rotLerp(partial, yBodyRotO, yBodyRot), dt, YAW_MAX, YAW_TAU)`，代替原来的 `body`。`dt == -1` 时直接取目标。只改画面：字幕、碰撞箱、实体朝向数据都不动。
 5. **卧倒 / 下蹲**（只在 fallback 路径，4F 交付真模型后不走这里）：
@@ -156,7 +157,8 @@
 5. **后坐**：
    - `kick(t, 0)` 在 t = 0、0.5、1、2.5、4、5 时，分别是 0、0.5、1、在 (0,1) 之间、0、0；
    - 连射：每 2 tick 开一枪、每枪的 `startValue` 取当时的值，连打 6 枪，第 2 枪到第 6 枪之间 k 始终 ≥ 0.4，不回零；
-   - 第一次同步不算开枪（离线测"首个值只记录"的纯方法，或写进游戏内检查项）。
+   - 第一次同步不算开枪（离线测"首个值只记录"的纯方法，或写进游戏内检查项）；
+   - `kick(0 − (−1000), 0)` 和 `kick(3 − (−1000), 0)` 都是 0：用初始值 −1000 时，新实体前几 tick 没有后坐。
 6. **`clampDt`**：(10, 9.5) 得 0.5；(0.3, NaN)（新对象首帧）得 −1；(5, 9) 得 −1；(20, 10)（卡顿）得 −1。
 7. **防抖**：
    - walk→hold 在 `heldTicks` 为 5 时保持 walk，为 6 时切；
@@ -229,3 +231,7 @@
   - 加 `lastDt` 给台架；
   - 自检残留已删；
   - τ 的说明写进第 7 段。
+- **审卡 r3：有条件通过**。两处已改：
+  - A：先用 `SamModels.ready` 决定本帧画目标还是 hold，再和 `blendModel` 比，解析中不冻结；
+  - B：`clientShotAt` 初始化为 −1000，并加离线断言。
+  审查者模拟了"放枪中途又举枪"的过渡，最大 26.2°/tick，在 32 的阈值内。
