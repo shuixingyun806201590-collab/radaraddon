@@ -61,6 +61,7 @@ public final class SoldierFire {
         var s = soldier.mob();
         int kind = soldier.kind();
         if (SoldierKind.launcher(kind) || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return SoldierShot.MISS;
+        soldier.fired();   // SOLDIER-4A-S: a round leaves the barrel (hit or miss): the clients draw the kick
         Vec3 from = muzzle(soldier, aim);
         double range = SoldierKind.RANGE[kind];
         double[] d = SoldierShot.scatter(new double[]{from.x, from.y, from.z}, new double[]{aim.x, aim.y, aim.z}, SoldierShot.sigma(kind, walking, from.distanceTo(aim), onTarget), rng);
@@ -169,6 +170,7 @@ public final class SoldierFire {
         if (soldier.stamp() != 0) arrow.getPersistentData().putLong("CampaignSource", soldier.stamp());
         IrSeekerFlight.cue(arrow, cue);
         if (!l.addFreshEntity(arrow)) return false;
+        soldier.fired();   // SOLDIER-4A-S: recoil on the clients
         l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.ROCKET_LAUNCHER.get(), SoundSource.HOSTILE, 2.0F, 0.6F);
         RcwsFireFx.cannonMuzzle(l, eye.add(look.scale(-0.8)), look.scale(-1));
         return true;
@@ -198,6 +200,7 @@ public final class SoldierFire {
         r.setSilent(true);
         if (soldier.stamp() != 0) r.getPersistentData().putLong("CampaignSource", soldier.stamp());
         if (!l.addFreshEntity(r)) return false;
+        soldier.fired();   // SOLDIER-4A-S: recoil on the clients
         l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.ROCKET_LAUNCHER.get(), SoundSource.HOSTILE, 2.5F, 0.8F);
         Vec3 dir = new Vec3(d[0], d[1], d[2]);
         RcwsFireFx.cannonMuzzle(l, eye.subtract(dir.scale(0.9)), dir.scale(-1));   // backblast

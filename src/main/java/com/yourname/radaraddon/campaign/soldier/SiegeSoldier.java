@@ -29,6 +29,8 @@ public final class SiegeSoldier extends PathfinderMob implements SoldierBody {
     static final EntityDataAccessor<Byte> DATA_POSE = SynchedEntityData.defineId(SiegeSoldier.class, EntityDataSerializers.BYTE);
     /** SOLDIER-4A: the last call-out (SoldierShout.encode: line << 24 | tick); appended after the others, 0 = none. */
     static final EntityDataAccessor<Integer> DATA_SHOUT = SynchedEntityData.defineId(SiegeSoldier.class, EntityDataSerializers.INT);
+    /** SOLDIER-4A-S: shots fired (wraps; vanilla entity data, defined after the others): the client kicks the model back on a change. */
+    static final EntityDataAccessor<Byte> DATA_FIRE = SynchedEntityData.defineId(SiegeSoldier.class, EntityDataSerializers.BYTE);
     /** Ticks after a hit that the brain counts as "under fire". */
     static final int HURT_MEMORY = 40;
 
@@ -44,6 +46,18 @@ public final class SiegeSoldier extends PathfinderMob implements SoldierBody {
     /** Client: pose clock for the renderer (SoldierPose.frame). */
     int clientPose, clientBefore;
     int clientChanged;
+    /**
+     * SOLDIER-4A-S client draw state (the renderer's, render thread; plain fields so a soldier tracked again starts clean): node
+     * transforms last drawn and the blend's start snapshot (9 floats a node), the model last drawn, the pose change it saw, when
+     * the blend started; drawn yaw, prone and crouch amounts, the last frame's age and gap; the last shot (entity tick) and the
+     * kick it started from.
+     */
+    public float[] blendLast, blendFrom;
+    public String blendModel;
+    public int blendChanged = Integer.MIN_VALUE;
+    public float blendAt, drawYaw, drawFlat, drawCrouch, drawKick, lastAge = Float.NaN, lastDt = -1;
+    public int clientShotAt = -1000;
+    public float clientKickFrom;
 
     public SiegeSoldier(EntityType<? extends SiegeSoldier> type, Level level) {
         super(type, level);
@@ -76,6 +90,7 @@ public final class SiegeSoldier extends PathfinderMob implements SoldierBody {
         entityData.define(DATA_KIND, (byte) SoldierKind.RIFLE);
         entityData.define(DATA_POSE, (byte) SoldierPose.HOLD);
         entityData.define(DATA_SHOUT, 0);
+        entityData.define(DATA_FIRE, (byte) 0);
     }
 
     @Override
@@ -115,6 +130,12 @@ public final class SiegeSoldier extends PathfinderMob implements SoldierBody {
     }
 
     static final boolean DEBUG = Boolean.getBoolean("radaraddon.soldier.debug");
+
+    /** SOLDIER-4A-S: a round, rocket or missile left this soldier's weapon (server): the clients see the model kick. */
+    @Override
+    public void fired() {
+        entityData.set(DATA_FIRE, (byte) (entityData.get(DATA_FIRE) + 1));
+    }
 
     /** Client: the current call-out code (renderer). */
     public int shoutCode() {
@@ -177,6 +198,35 @@ public final class SiegeSoldier extends PathfinderMob implements SoldierBody {
         return town;
     }
 
+    /** SOLDIER-4A-S (harness, read only): what the renderer drew this frame. */
+    public float[] drawnNodes() {
+        return blendLast;
+    }
+
+    public float drawnYaw() {
+        return drawYaw;
+    }
+
+    public float drawnFlat() {
+        return drawFlat;
+    }
+
+    public float drawnCrouch() {
+        return drawCrouch;
+    }
+
+    public float drawnKick() {
+        return drawKick;
+    }
+
+    public float drawnDt() {
+        return lastDt;
+    }
+
+    public int shotAt() {
+        return clientShotAt;
+    }
+
     /** Client pose clock (renderer): pose now, pose before the last change, entity tick of that change. */
     public int clientPose() {
         return clientPose;
@@ -198,6 +248,11 @@ public final class SiegeSoldier extends PathfinderMob implements SoldierBody {
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
+        // SOLDIER-4A-S: a shot (not the value that came with the spawn): kick from wherever the last kick is now
+        if (key == DATA_FIRE && level().isClientSide && SoldierBlend.shot(tickCount)) {
+            clientKickFrom = SoldierBlend.kick(tickCount - clientShotAt, clientKickFrom);
+            clientShotAt = tickCount;
+        }
         if (key == DATA_POSE && level().isClientSide) {
             int now = pose();
             if (now != clientPose) {

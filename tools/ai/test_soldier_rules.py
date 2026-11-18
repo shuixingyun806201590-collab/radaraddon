@@ -11,7 +11,7 @@ PURE = ["SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierConta
         "SoldierGround", "SoldierCover", "SoldierYield", "SoldierPathBudget", "SoldierSquads", "SoldierRoster",
         "SoldierReach", "SoldierObjective", "SoldierSquad", "SoldierStuck", "SoldierSearch", "SoldierPatrol", "SoldierDuel", "SoldierRocket",
         "SoldierShout", "SoldierThreats", "SoldierDuck", "SoldierRoof", "SoldierSide",
-        "SoldierWhere", "SoldierWhereCache"]
+        "SoldierWhere", "SoldierWhereCache", "SoldierBlend"]
 
 # (file under campaign/, old text, new text, section that must fail)
 MUTANTS = [
@@ -64,6 +64,17 @@ MUTANTS = [
     ("soldier/SiegeInfantry.java", "if (player) at = SoldierPlayers.at((ServerLevel) s.level(), (ServerPlayer) killer);", "if (player) at = killer.position();", "soldierfix1"),
     ("soldier/SoldierHearing.java", "private static long lastTick = Long.MIN_VALUE / 2;", "private static long lastTick = Long.MIN_VALUE;", "soldierfix1"),
     ("soldier/SoldierWhere.java", "if (lx > 1e-9) t = Math.min(t, (maxX - px) / lx);", "", "soldierfix1"),
+    # SOLDIER-4A-S
+    ("soldier/SoldierBlend.java", "return u * u * (3 - 2 * u);", "return u;", "soldier4as"),
+    ("soldier/SoldierBlend.java", "return from + wrap(to - from) * w;", "return from + (to - from) * w;", "soldier4as"),
+    ("soldier/SoldierBlend.java", "if (step > cap) step = cap;", "", "soldier4as"),
+    ("soldier/SoldierPose.java", "return moving && stopping && heldTicks < DWELL ? current : wanted;", "return wanted;", "soldier4as"),
+    ("soldier/SoldierPose.java", "boolean moving = current == WALK || current == RUSH, stopping = wanted == HOLD || wanted == CROUCH;", "boolean moving = true, stopping = true;", "soldier4as"),
+    ("soldier/SoldierBlend.java", "return (1 - u) * (1 - u);", "return 1;", "soldier4as"),
+    ("soldier/SoldierBlend.java", "if (sinceShot < KICK_RISE) return startValue + (1 - startValue) * (sinceShot / KICK_RISE);", "if (sinceShot < KICK_RISE) return sinceShot / KICK_RISE;", "soldier4as"),
+    ("soldier/SoldierBlend.java", "if (dt < 0 || dt > MAX_DT) return -1;", "if (dt > MAX_DT) return -1;", "soldier4as"),
+    ("soldier/SoldierBlend.java", "if (Float.isNaN(lastAge)) return -1;", "", "soldier4as"),
+    ("soldier/SoldierBrainGoal.java", "body.setSoldierPose(next);", "body.setSoldierPose(want);", "soldier4as"),
 ]
 
 

@@ -19,11 +19,15 @@ import java.util.Locale;
  * SOLDIER-4A harness, client side (-Dsoldier.test=true): hides the HUD for a clean recording, quits at the end, and (SOLDIER-4A-S)
  * writes one line per rendered frame to soldier-frames.log: wall ms, game tick, partial tick, fps, then for every soldier within
  * 48 blocks what the renderer draws this frame - interpolated feet position, body and head yaw, the server pose, the clip
- * {model pose, clip tick} (SoldierPose.frame, the renderer's own fallback rule), walk animation speed. Top-level.
+ * {model pose, clip tick} (SoldierPose.frame, the renderer's own fallback rule), walk animation speed; and (SOLDIER-4A-S) the
+ * renderer's own drawn state read back from the soldier: drawn yaw, prone / crouch amounts, kick, the frame gap it used (-1 =
+ * drawn as a first frame), the last shot tick, and the largest node rotation (deg) / position change against the nodes it
+ * drew the frame before. Top-level.
  */
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
 public final class SoldierTestClient {
     private static FileWriter frames;
+    private static final java.util.Map<Integer, float[]> PREV = new java.util.HashMap<>();
 
     private SoldierTestClient() {}
 
@@ -54,9 +58,21 @@ public final class SoldierTestClient {
             boolean still = s.walkAnimation.speed() < 0.01f;
             float since = s.tickCount - s.clientChanged() + pt;
             float[] f = SoldierPose.frame(drawPose, own ? before : SoldierPose.fallback(before), since, s.tickCount + pt, s.walkAnimation.position(pt), still);
-            b.append(String.format(Locale.ROOT, " | %d %.3f %.3f %.3f %.1f %.1f %d %d %.2f %.3f",
+            float[] nodes = s.drawnNodes(), prev = PREV.get(s.getId());
+            float rot = -1, pos = -1;
+            if (nodes != null && prev != null && prev.length == nodes.length) {
+                rot = 0;
+                pos = 0;
+                for (int i = 0; i < nodes.length; i += 9) {
+                    for (int a = 0; a < 3; a++) pos = Math.max(pos, Math.abs(nodes[i + a] - prev[i + a]));
+                    for (int a = 3; a < 6; a++) rot = Math.max(rot, Math.abs(Mth.wrapDegrees(nodes[i + a] - prev[i + a])));
+                }
+            }
+            if (nodes != null) PREV.put(s.getId(), nodes.clone());
+            b.append(String.format(Locale.ROOT, " | %d %.3f %.3f %.3f %.1f %.1f %d %d %.2f %.3f %.2f %.3f %.3f %.3f %.3f %d %.2f %.4f",
                     s.getId(), Mth.lerp(pt, s.xo, s.getX()), Mth.lerp(pt, s.yo, s.getY()), Mth.lerp(pt, s.zo, s.getZ()),
-                    Mth.rotLerp(pt, s.yBodyRotO, s.yBodyRot), Mth.rotLerp(pt, s.yHeadRotO, s.yHeadRot), want, (int) f[0], f[1], s.walkAnimation.speed(pt)));
+                    Mth.rotLerp(pt, s.yBodyRotO, s.yBodyRot), Mth.rotLerp(pt, s.yHeadRotO, s.yHeadRot), want, (int) f[0], f[1], s.walkAnimation.speed(pt),
+                    s.drawnYaw(), s.drawnFlat(), s.drawnCrouch(), s.drawnKick(), s.drawnDt(), s.shotAt(), rot, pos));
         }
         try {
             if (frames == null) frames = new FileWriter("soldier-frames.log", false);

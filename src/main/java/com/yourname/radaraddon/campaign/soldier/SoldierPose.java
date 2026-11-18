@@ -26,6 +26,21 @@ public final class SoldierPose {
 
     private SoldierPose() {}
 
+    /** SOLDIER-4A-S: a walk / rush must last this many ticks before it may stop to hold / crouch (no walk-stop-walk flicker). */
+    public static final int DWELL = 6;
+
+    /**
+     * SOLDIER-4A-S: the pose to write this tick. Only stopping is held back: from WALK or RUSH to HOLD or CROUCH while the walk
+     * has lasted under {@link #DWELL} ticks; starting to move and every change into or out of the other poses (aim, reload,
+     * prone, sign, throw, drag, downed) goes through at once.
+     */
+    public static int settle(int current, int wanted, int heldTicks) {
+        current = clamp(current);
+        wanted = clamp(wanted);
+        boolean moving = current == WALK || current == RUSH, stopping = wanted == HOLD || wanted == CROUCH;
+        return moving && stopping && heldTicks < DWELL ? current : wanted;
+    }
+
     public static int clamp(int pose) {
         return pose >= HOLD && pose <= LAST ? pose : HOLD;
     }
