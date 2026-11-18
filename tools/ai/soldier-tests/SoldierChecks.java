@@ -2400,25 +2400,32 @@ public final class SoldierChecks {
         nh.newHit = true;
         nhb.step(nh, rng);
         check(nhb.state != SoldierBrain.WAIT && nhb.state != SoldierBrain.PEEK, "peek: a new hit while waiting (shooter unseen): out of the cycle (" + nhb.stateName() + ")");
-        // 6 the gun's burst and pause do not carry into the next peek: a leftover 1-round burst, a full pause before the wait
+        // 6 the gun's burst and pause do not carry into the next peek: a real burst from a peek (the gun's own burst 3-5 leaves rounds,
+        // its pause 20-40 starts), home, the shortest wait, the next peek - its first round in time and a second one after it
         boolean allOk = true;
+        String why = "";
         for (int r = 0; r < 10; r++) {
             Random rr = new Random(700 + r);
             SoldierSense cs = new SoldierSense();
             cs.stoppedTicks = 10;
             SoldierBrain cb2 = inWait(cs, rr);
-            cb2.gun.cooldown = 40;
-            cb2.gun.burstLeft = 1;
             cs.atOrigin = true;
-            int n = 0;
-            while (cb2.state == SoldierBrain.WAIT && n < 45) { cb2.step(cs, rr); n++; }
+            for (int n = 0; n < 45 && cb2.state == SoldierBrain.WAIT; n++) cb2.step(cs, rr);
+            cs.atOrigin = false;
+            int f0 = firstShot(cb2, cs, rr, 1);
+            for (int n = 0; n < 20 && cb2.state == SoldierBrain.PEEK; n++) cb2.step(cs, rr);
+            cs.target = false; cs.seen = false; cs.atOrigin = true;
+            for (int n = 0; n < 10 && cb2.state == SoldierBrain.RETURN; n++) cb2.step(cs, rr);
+            for (int n = 0; n < 45 && cb2.state == SoldierBrain.WAIT; n++) cb2.step(cs, rr);
             cs.atOrigin = false;
             int f = firstShot(cb2, cs, rr, 2);
             int more = 0;
             for (int t = 0; t < 8; t++) { cs.target = true; cs.seen = true; cb2.step(cs, rr); if (cb2.fire) more++; }
-            allOk &= f >= 0 && f <= bound2 && more >= 1;
+            boolean ok = f0 >= 0 && f >= 0 && f <= bound2 && more >= 1;
+            if (!ok) why += " seed " + r + ": " + f0 + "/" + f + "/" + more;
+            allOk &= ok;
         }
-        check(allOk, "peek: a full pause and a leftover burst before the wait: first round in time, a 2nd round follows");
+        check(allOk, "peek: after a real burst and the shortest wait: the next peek's first round in time, a 2nd round follows" + why);
         // 7 sides: the other one when both are open; next(): a wide swing only to an open run, else a shoulder peek
         check(SoldierDuel.pickSide(1, true, true) == -1 && SoldierDuel.pickSide(-1, true, true) == 1 && SoldierDuel.pickSide(1, true, false) == -1
                 && SoldierDuel.pickSide(-1, false, true) == 1 && SoldierDuel.pickSide(1, false, false) == 0, "peek: pickSide alternates over two open sides");

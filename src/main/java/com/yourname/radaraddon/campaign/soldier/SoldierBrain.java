@@ -93,6 +93,11 @@ public final class SoldierBrain {
         if (s.target) huntT = 0;
         int before = state;
         oneSideWait = s.oneSide;
+        // SOLDIER-ANIM-P: this peek so far (counted before the decision: 4 unseen ticks -> back on the 4th)
+        if (state == PEEK) {
+            if (s.target) { peekSeen = true; peekLostT = 0; } else if (peekSeen) peekLostT++;
+            atPeekT = s.atPeek ? atPeekT + 1 : 0;
+        }
         // SOLDIER-4A #3: rifle suppression cadence - a burst of 3 every 30 ticks while it lasts
         boolean sup = rifleSuppress(s);
         if (sup) { if (supT % RIFLE_SUPPRESS_EVERY == 0) supLeft = RIFLE_SUPPRESS_ROUNDS; supT++; } else { supT = 0; supLeft = 0; supFired = false; }
@@ -101,10 +106,6 @@ public final class SoldierBrain {
         if (state != before) entered(before, rng);
         // SOLDIER-ANIM-P: a target found while peeking - the weapon is already on the known spot
         if (tempo && state == PEEK && s.target && !had) react = SoldierDuel.REACT_PREAIM;
-        if (state == PEEK) {
-            if (s.target) { peekSeen = true; peekLostT = 0; } else if (peekSeen) peekLostT++;
-            atPeekT = s.atPeek ? atPeekT + 1 : 0;
-        }
         if ((state == PEEK || state == RETURN) && s.newHit) cycleHit = true;
         if (state == WAIT) waitT++;
         aiming = state == ENGAGE || state == ANGLE || state == PEEK;
