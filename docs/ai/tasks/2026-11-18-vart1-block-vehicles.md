@@ -1,6 +1,6 @@
 # VART-1 多方块载具美术资产（T-72B3 类 + BMPT 类）
 
-- 状态：草稿（等用户拍板第 5 段）
+- 状态：第 1 批已交（离线校验过，运行待验）
 - 来源：用户 11-18 需求（整合会话 session_01SwoeVDMmcxhb1tnsJRg9fP 转派）
 - 执行：Claude（本会话 VART-1）；审查：用户 11-18 省 token 约束，不开审查
 - 基线：`card/vehicle-art@1d68577` ｜ 分支 `feat/vehicle-art`
@@ -45,4 +45,13 @@
 5. **可动程度**：默认装座圈 + 耳轴 + 真 CBC 炮且预置胶（能转能打）；可选纯静态（全装饰方块，最省事）。
 
 ## 6 结果
-（拍板后填）
+- 用户 11-18 拍板：“先做模型 不加入AI” → 题 4 = 只做结构模板、不导出 TAOV；其余按默认。
+- 做了：`tools/ai/vehicle_art.py`（gen / check / render）；`structures/vehicle_art/mbt_t72b3.nbt`（273 块，9×5×17）与 `bmpt_terminator.nbt`（270 块，9×5×14）；预览 `docs/ai/previews/vart1/*-iso{,2}.png`。
+- 离线已验：`vehicle_art.py check` 12 项 PASS（NBT = 方块表、ID 全在本模组 blockstates / 白名单、copycat 带同材质 Item、耳轴上方是 CBC 炮件、胶框对称且只框炮塔、尺寸）。
+- 未编译 / 未部署（只加资源与工具）；运行待验：`/place template radaraddon:vehicle_art/mbt_t72b3`、`…/bmpt_terminator` 放出无缺块 / X 框；座圈激活带走炮塔；耳轴组炮。
+- 预览说明：copycat 斜面按 2 px 体素台阶近似；履带用深色带 + 负重轮替身（游戏里由 GeckoLib 画环带）。
+
+## 7 风险与未知
+- 强力胶实体随 `/place` 旋转：胶框已做成以座圈为中心对称，但未实机确认 Create 胶实体在结构模板里旋转是否正确。
+- BMPT 用耳轴装 CBC 机关炮（炮闩 + 复进簧 + 6 节炮管）未实机验；真车双 30 mm 这里只做一门（一座圈一耳轴最稳）。
+- copycat 材质用带 facing 的本模组装甲块（`Material` 只写方块名 = 默认朝向），Copycats+ 是否接受未实机验。
