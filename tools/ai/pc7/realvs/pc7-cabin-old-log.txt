@@ -1,0 +1,6 @@
+t=20 ms=1795001141281 sea surface y -21, cabin floor y 49
+t=300 ms=1795001155785 cabin is VS ship 6, static true
+t=340 ms=1795001157255 sill: world (0,49,4) -> yard BlockPos{x=-28669952, y=49, z=12290052} = Block{minecraft:spruce_planks}
+t=340 ms=1795001157257 cable under the roof by the door: yard BlockPos{x=-28669952, y=52, z=12290051} = com.yourname.radaraddon.parachute.StaticLineCableBlockEntity@60a7d5f1
+t=360 ms=1795001158264 CABIN zombie 27 standing inside at (0.50,50.00,2.50), not hooked on the server: false
+t=400 ms=1795001160247 RESULT cabin line: client shows the hook -1 times, the class there false

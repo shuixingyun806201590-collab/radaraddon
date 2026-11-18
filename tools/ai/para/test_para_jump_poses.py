@@ -362,6 +362,13 @@ def client_checks(F, poses_src):
     fa = fa[:fa.find("\n    }\n")]
     res["6 fromAct maps every ParaJumpAct to the same-named pose"] = all(
         f"case ParaJumpAct.{n} -> {n};" in fa for n in names[1:]) and "default -> NONE;" in fa
+    ap = code(F[CLIENT[0]])
+    ap = ap[ap.find("public static void apply("):]
+    ap = ap[:ap.find("\n    }\n")]
+    res["6 hooked up / in the door on a carrier: shown to the cable as hooked up in the cabin (its shipyard block)"] = (
+        "if ((k.pose == HOOK_UP || k.pose == IN_DOOR) && t.getVehicle() instanceof ParaCarrierEntity c) {" in ap
+        and "com.yourname.radaraddon.client.StaticLineCabinHooks.show(t.level(), t, c.blockPosition());" in ap
+        and ap.index("advance(t, k,") < ap.index("StaticLineCabinHooks.show("))
     bp = code(F[CLIENT[2]])
     res["6 the body pose pops only what it pushed, a new frame forgets"] = (
         bp.count("ms.pushPose();") == 1 and "PUSHED.push(did);" in bp and "Boolean did = PUSHED.poll();" in bp
@@ -374,6 +381,7 @@ CLIENT_MUTANTS = [
     ("CLIMB not mapped", CLIENT[0], "            case ParaJumpAct.CLIMB -> CLIMB;\n", ""),
     ("a nested class", CLIENT[1], "    final float[] model = new float[ParaJumpPoses.N];", "    final float[] model = new float[ParaJumpPoses.N];\n    static final class X {}"),
     ("popped though not pushed", CLIENT[2], "if (did != null && did) {", "if (did != null) {"),
+    ("no cabin line", CLIENT[0], "            com.yourname.radaraddon.client.StaticLineCabinHooks.show(t.level(), t, c.blockPosition());\n", ""),
 ]
 
 

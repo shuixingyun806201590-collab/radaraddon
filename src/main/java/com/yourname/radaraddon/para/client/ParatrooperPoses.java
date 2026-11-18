@@ -37,6 +37,10 @@ public final class ParatrooperPoses {
         ParatrooperPoseTrack k = TRACKS.computeIfAbsent(t, e -> new ParatrooperPoseTrack());
         read(m, t, k.model);
         advance(t, k, t.level().getGameTime());
+        // user 11-18: hooked up / in the door on his carrier - the cable draws his line before he is on it (at the door)
+        if ((k.pose == HOOK_UP || k.pose == IN_DOOR) && t.getVehicle() instanceof ParaCarrierEntity c) {
+            com.yourname.radaraddon.client.StaticLineCabinHooks.show(t.level(), t, c.blockPosition());
+        }
         float pt = age - (float) Math.floor(age);
         for (int i = 0; i < JOINTS; i++) {
             float v = shown(k, i, pt);

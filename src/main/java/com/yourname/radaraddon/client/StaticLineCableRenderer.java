@@ -45,10 +45,14 @@ public final class StaticLineCableRenderer implements BlockEntityRenderer<Static
 	@Override
 	public void render(StaticLineCableBlockEntity be, float pt, PoseStack ms, MultiBufferSource buffers, int light, int overlay) {
 		Level level = be.getLevel();
-		if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level) || be.hooks().isEmpty() && be.trails().isEmpty()) {
+		if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return;
 		}
 		BlockPos pos = be.getBlockPos();
+		java.util.List<Integer> cabin = StaticLineCabinHooks.on(pos, level.getGameTime());
+		if (be.hooks().isEmpty() && be.trails().isEmpty() && cabin.isEmpty()) {
+			return;
+		}
 		Object ship = VsPhysics.shipAt(level, pos);
 		Vec3 origin = Vec3.atLowerCornerOf(pos);
 		Vec3 down = new Vec3(0.0, -1.0, 0.0);
@@ -83,10 +87,38 @@ public final class StaticLineCableRenderer implements BlockEntityRenderer<Static
 				prev = q;
 			}
 		}
+		// user 11-18: the jumpers hooked up in the cabin (StaticLineCabinHooks) - this cable block's span, its line to the pack
+		for (int id : cabin) {
+			if (!(level.getEntity(id) instanceof LivingEntity p)) {
+				continue;
+			}
+			Vec3 packW = packTop(p, pt), pack = ship == null ? packW : VsPhysics.pointToLocal(ship, packW, true);
+			if (pack == null) {
+				continue;
+			}
+			int self = be.axis() == net.minecraft.core.Direction.Axis.X ? pos.getX() : pos.getZ();
+			Vec3 snap = be.at(StaticLineMath.snap(self + 0.1, self + 0.9, be.along(pack)));
+			if (snap.distanceTo(pack) > StaticLineMath.FAR) {
+				continue;
+			}
+			line(vc, m, nm, snap, pack, down, origin, light);
+		}
 		double time = level.getGameTime() + pt;
 		int i = 0;
 		for (StaticLineTrail t : be.trails()) {
 			trail(vc, m, nm, be, t, ship, down, origin, light, time, i++);
+		}
+	}
+
+	/** A hooked line: snap -> pack, sagging by the slack left of StaticLineMath.LINE. */
+	static void line(VertexConsumer vc, Matrix4f m, Matrix3f nm, Vec3 snap, Vec3 pack, Vec3 down, Vec3 origin, int light) {
+		double sag = StaticLineMath.sag(StaticLineMath.LINE - snap.distanceTo(pack));
+		Vec3 mid = snap.add(pack).scale(0.5).add(down.scale(sag)), prev = snap;
+		for (int k = 1; k <= SEGMENTS; k++) {
+			double s = (double) k / SEGMENTS, a = (1 - s) * (1 - s), b = 2 * s * (1 - s), c = s * s;
+			Vec3 q = snap.scale(a).add(mid.scale(b)).add(pack.scale(c));
+			ribbon(vc, m, nm, prev, q, origin, light, T5PackModel.WHITE_U, T5PackModel.WHITE_V);
+			prev = q;
 		}
 	}
 
