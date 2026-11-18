@@ -2,8 +2,8 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：待审卡（机制、基线、原型已有容器实测；游戏代码未写）
-- 来源：紧急 bug（用户原话：“vs物理引擎最大阻碍 vs实体超速（100m/s以上）导致的区块加载负担 最终导致的服务器tps降低和物理tps同步降低”）；整合会话 session_01SwoeVDMmcxhb1tnsJRg9fP 派发；用户 11-17 追加：“测试的时候需要看 fable 写的模拟游戏环境测试”（= TK-017）、“同时也能使用 spark 报告的 对自己的要求和目标高点 要进行压力测试”
+- 状态：审卡修后合（8.1），已按 8.1 改卡（r2），待审查者审代码前复核
+- 来源：紧急 bug（用户原话：“vs物理引擎最大阻碍 vs实体超速（100m/s以上）导致的区块加载负担 最终导致的服务器tps降低和物理tps同步降低”）；整合会话 session_01SwoeVDMmcxhb1tnsJRg9fP 派发；用户 11-17 追加：“测试的时候需要看 fable 写的模拟游戏环境测试”（= TK-017）、“同时也能使用 spark 报告的 对自己的要求和目标高点 要进行压力测试”、“主要是速度越快越卡 很多玩家会把速度开到250m/s”；11-18 用户定（M4）：**默认关闭**（`enabled=false`，服主在配置里手动打开，默认行为与现在相同）；起始速度 `onSpeed`“先等等”（暂用 40，**待用户定**，非定论）
 - 执行：Claude Opus 5.5 / xhigh，会话 session_01AcTM7RVBxW5FLRcGUUaFkN；允许替代：无
 - 准入：能推送 GitHub；能在容器里按 TK-017 跑真 Forge 47.2.0 + VS 2.3.0-beta.10 + Create 0.5.1.j + spark
 - 审查：Claude Opus 5.5 / 最高，由执行会话用 create_session 开的独立审查子会话（不用 Fable，额度已尽）；审卡、审代码各一次
@@ -45,49 +45,65 @@
 - TK-017：容器“运行已验”须写明容器；对照实验一次只改一个量；判据先写后跑；单轮差异大至少 3 轮。
 - 已查技术卡索引，无直接覆盖本问题的卡。
 
-## 3 设计（参数依 6.3 原型定；实现后按第 4 段在容器里复测）
+## 3 设计（r2：按 8.1 审卡意见改；参数依 6.3 原型，实现后按第 4 段在容器里复测）
 
 ### 3.0 方案取舍（依据第 2 段与 6.2 / 6.3 数据）
 | 方案 | 结论 | 理由 |
 |---|---|---|
-| A 航迹走廊票（逐块、不经原版 4 块节流、按 MSPT 余量限每 tick 新票数） | **采用** | 船撞墙是因为前方区块没进物理；原版玩家票同时只放 4 块，区域票不受限。AI 机已有同类 `AiTerrainChunks`（长度 ≤256 m），玩家船没有。 |
-| E 就绪软限速（物理线程按“到第一个未就绪区块边界的距离”限速，玩家看到提示） | **采用** | 撞“未加载 = 实心”墙是硬清速；tp 对照证明载体真按 250 m/s 走时原版服务器 TPS 掉到 0.4–0.7。限速把两种坏结果都变成平滑可预期的上限。 |
+| A 航迹走廊票（逐块半径 1、不经原版 4 块节流、**在途上限**） | **采用** | 船撞墙是因为前方区块没进物理；原版玩家票同时只放 4 块，区域票不受限。AI 机已有同类 `AiTerrainChunks`（≤256 m），有人驾驶的玩家船没有。 |
+| E 就绪软限速（物理线程沿**当步速度方向**采样“已就绪列”快照，按 `sqrt(2·decel·room)` 限速） | **采用** | 撞“未加载 = 实心”墙是硬清速；tp 对照证明载体真按 250 m/s 走时原版 TPS 掉到 0.4–0.7。限速把两种坏结果都变成平滑上限。 |
+| E 单独（不挂走廊票，靠玩家视距票） | 不单用 | 原型 q-gov（计时 bug 前）10.5 m/s；修好后的 E 单独见 6.3 m2（M2）。E 单独不多生成区块，但已生成地形也被原版 4 块节流压住（对照回程 98 m/s），达不到 4.2。 |
+| Mixin 把原版节流的 4 调大 | 否决 | 作用于所有玩家和假玩家，生成并发与主线程 FULL 后处理一起放大（tp 对照：载体真高速时原版本身就崩）；用户整合包的 C2ME notickvd 已替换了视距加载（并发 = 核数 + 1），对它无效；不区分船的航迹。 |
 | B 收紧本模组高速物体的票 | 本卡不做 | 容器场景里本模组的票不在场；交用户实机 `/radar_chunks` 普查后另卡。 |
 | C 未就绪区块当空气 / 沿用上一帧 | **否决** | “未加载 = 实心”在 Krunch 原生库里，改成空气等于让船穿地掉出世界；本模组自己的查询已不等块（PERF-4）。 |
-| D 同步改异步 | 不另做 | 带船模式下主线程无同步等块（spark：`managedBlock` 全在 `waitUntilNextTick`）；tp 模式的 `Entity.setPosRaw → getChunk` 同步等块由 E 消除（船到不了未就绪区块，玩家也到不了）。 |
+| D 同步改异步 | 不另做 | 带船模式下主线程无同步等块（`managedBlock` 全在 `waitUntilNextTick`）；tp 模式的 `Entity.setPosRaw → getChunk` 同步等块由 E 消除（船到不了未就绪区块，骑船玩家也到不了）。 |
 
-### 3.1 新增类（全部顶层类，包 `com.yourname.radaraddon.vs2`）
+### 3.1 范围（H3）
+- 只管**有真玩家的船**：本维度 `PlayerList.getPlayers()` 里（不含 FakePlayer / TAOV 假玩家，它们不在 PlayerList）有玩家的包围盒与船世界包围盒（水平外扩 2 m、竖直外扩 3 m）相交。
+- 跳过 AI 机：`AiFarKeep.holdsChunksFor(level, shipId)` 为真的船不挂票、不限速（只读调用，不改 AiFarKeep；两套是否合并另卡）。
+- 无人船（玩家下船、被炸飞、被推着走）不介入：不挂票、不限速——否则半径 1 票让船所在区块一直 ticking，船一路飞一路生成世界。
+- 静止 / `isStatic` / 不在本维度的船不介入。
+
+### 3.2 新增类（全部顶层类，包 `com.yourname.radaraddon.vs2`）
 - `OverspeedMath`（纯函数，无 MC 类型，离线可测）：
-  - `long[] lane(x, z, vx, vz, halfWidth, leadSeconds, minAhead, maxAhead, max)`：船所在区块起，沿水平速度方向每 4 m 采样，横向覆盖**船体在垂直速度方向上的半宽 + 2 m**（必须覆盖船体压到的每一列；原型 s-w0：船侧贴在区块边界、只挂中心一列 → 侧面那列不进 VS，仍撞墙 509 次），长 `clamp(v·laneSeconds, 64, laneMaxAhead)`，近的在前，最多 `laneMaxPerShip`。
-  - `double horizon(...)`：沿速度方向每 4 m 采样船宽范围（同上）内的区块，第一个未就绪处的沿向坐标减一个采样步（保守）；走廊外一律算未就绪。
-  - `double allowed(room, decel)` = `sqrt(2·decel·max(0, room))`；`int budget(base, msptAvg)` = `base · clamp((45 − mspt)/20, 0, 1)`。
-- `OverspeedGuard`（服务端，`@Mod.EventBusSubscriber`；`ServerTickEvent` END；`LevelEvent.Unload` / `ServerStoppedEvent` 清理）：
-  - 每 tick 对每个有 VS 船的 `ServerLevel`：`VsPhysics.allShips` → 水平速度 ≥ `onSpeed` 的船；静止 / 慢船清限速、不挂票。
-  - 走廊票：类型 `radaraddon_vs_lane`（寿命 40 tick，重挂续期），每块一张**半径 1** 票（中心等级 32 = 在 tick，且每块都进票表，VS 才转成物理地形；半径 0 只到 FULL，VS 不收，见 6.3 原型 p1）；每 5 tick 刷新；全局新票数 / tick ≤ `budget`；跳过船坞区块（`VS2ReflectionHelper.chunkRegionTouchesShipyard`，VS #1563）。
-  - 就绪：区块 `getChunkNow != null`、有本类走廊票、且 `ChunkHolder.getTickingChunkFuture()` 已完成（VS 的同一条件），三者同时成立已满 `bakeTicks`（覆盖 VS 下一次 `postTick` 转换 + 烘焙线程）。**整条走廊每 tick 都计时**（原型 q-gov 只计到第一个未就绪块，就绪距离每 10 tick 才推进一块，船被压到 10 m/s）。
-  - 发布：`VsPhysics.speedLimit(ship, ux, uz, sEnd, frontOffset)`，`sEnd` 是世界坐标里沿 `u` 的标量，物理线程用当步位置自己算剩余距离，服务器卡住时仍有效。
-  - 提示：限速生效时，船世界包围盒内的玩家每秒一条动作栏“前方地形加载中 · 限速 N m/s”（语言键，中英）。
-  - 状态：`/radar_overspeed`（权限 2）列出各快船的速度、允许速度、就绪距离、走廊票数、本秒新票、MSPT。
-- `VsOverspeedInducer`（物理线程，`ShipForcesInducer`，`setAttachment`，不存档）：`v·u > allowed + 0.5` 时施加 `−m·min((v·u − allowed)/dt, aMax)·u`；`physShip.isStatic()` 跳过；速度 / 质量用 `VsWheelInducer.kinematics / massOf`（只调用，不改那个类）；异常记一次日志后本步跳过（不吞成静默）。
-- `OverspeedConfig`（`config/radaraddon-overspeed.toml`，COMMON）及默认值：`enabled=true`、`onSpeed=40`（m/s，水平；低于它不挂票不限速）、`laneSeconds=3.0`、`laneMaxAhead=1024`（m）、`laneMaxPerShip=320`、`ticketsPerTick=96`、`msptSoft=40`（`budget = ticketsPerTick·clamp((msptSoft+20−mspt)/20, 0, 1)`，MSPT 取 `MinecraftServer.getAverageTickTime()`）、`decel=50`（m/s²）、`aMax=80`（m/s²，限速施力上限）、`margin=4`（m）、`bakeTicks=10`、`notice=true`。
-  - 参数依据：原型 A+E（decel 30、走廊 2 s）回程只有 144 m/s，因为 `sqrt(2·30·500 m) = 173`：走廊长度与减速度共同决定上限。250 m/s 需要 `v²/(2·decel)` = 625 m 就绪距离（decel 50），走廊 3 s = 750 m。
+  - `long[] lane(minX, minZ, maxX, maxZ, vx, vz, laneSeconds, laneMaxAhead, max)`：船世界包围盒水平投影（外扩 `margin`=2 m）沿水平速度方向每 4 m 平移一次，覆盖到的**每一列**区块（原型 s-w0 反例：船侧贴区块边界、只挂中心列 → 侧列不进 VS，仍撞墙 509 次），长 `clamp(v·laneSeconds, 64, laneMaxAhead)`，近的在前，最多 `max`。
+  - `double room(minX, minZ, maxX, maxZ, dx, dz, ready, need)`：同样的平移采样，返回包围盒（外扩 2 m）第一次压到“不在 `ready` 集合里”的列之前能走的距离（减一个采样步，保守）；**快照外一律算未就绪**（L6）。
+  - `double allowed(room, decel)` = `sqrt(2·decel·max(0, room))`，`room ≤ 0` 时 0。
+  - `int newTickets(perShip, inflight, globalLeft, mspt, msptSoft, msptHard)` = `min(perShip − inflight, globalLeft) · g`，`g = clamp((msptHard − mspt)/(msptHard − msptSoft), 0, 1)`（唯一一个写法，H2）。
+- `OverspeedGuard`（服务端，`@Mod.EventBusSubscriber`；`ServerTickEvent` END；`LevelEvent.Unload`、`ServerStoppedEvent` 清理；`RegisterCommandsEvent` 注册命令）：
+  - 状态表以（维度键, shipId）为键（M6）。
+  - **滞回（H1）**：水平速度 ≥ `onSpeed` 进入“快船”；低于 `offSpeed`（15）持续 `offTicks`（60）才退出；退出时 `VsPhysics.clearSpeedLimit`，不再续票（旧票 40 tick 自然过期）。
+  - **走廊票 + 在途上限（H2）**：类型 `radaraddon_vs_lane`（寿命 40 tick，重挂续期），每块一张**半径 1** 票（中心等级 32 = ticking，且每块都进票表，VS 才转成物理地形；半径 0 只到 FULL，VS 不收，见 6.3 p1）。走廊由近到远检查：已就绪的不挂；已挂本类票但还没 ticking 的计为“在途”；新票只在 `newTickets(...)` 允许时挂（每船在途 ≤ `inflightPerShip`=12，全局 ≤ `inflightGlobal`=2×worker 数，`worker = max(1, 核数−1)`），所以**只多生成船马上要到的那几块**，前面的就绪了才往远处延。每 5 tick 给本船走廊里的本类票续期。跳过船坞区块（`VS2ReflectionHelper.chunkRegionTouchesShipyard`，VS #1563）。MSPT 取最近 20 tick 的 `MinecraftServer.tickTimes` 均值，作为第二道闸。
+    - 为什么不违反 ai-terrain-tickets（“地形票不能再往前多生成区块”）：那次放弃的是一次性挂满 3 s / 1.5 km 走廊；本设计同时在生成队列里的本类区块每船 ≤ 12、全局 ≤ 2×worker，且只沿船当前航向、由近到远延伸。验收 4.14 量化“玩家视距不被挤占”。
+  - **就绪**：`ChunkMap.getVisibleChunkIfPresent(pos)`（反射，SRG `m_140327_`）的 `getTickingChunkFuture()` 已完成 且 `DistanceManager.tickets`（反射，SRG `f_140761_`，与 `ChunkTicketCensus` 同一字段）有该键——与 VS `postTick` 同一条件；同时成立已满 `bakeTicks`（10）。**整条走廊每 tick 都计时**（原型 q-gov 的 bug）。就绪集合按维度记首次就绪 tick，200 tick 未见则剪掉。
+  - **发布（H4）**：每 tick 把“本船走廊 + 船周围 5×5 中已就绪的列”做成不可变 `long[]`（排序，二分查找）快照，连同发布时的船世界包围盒与船心（世界坐标），经 `VsPhysics.speedLimit(ship, snapshot)` 交给物理线程。
+  - 提示：限速生效时，船上的真玩家每秒一条动作栏“前方地形加载中 · 限速 N m/s”（语言键，中英）。
+  - 状态：`/radar_overspeed`（权限 2）列出各快船：速度、允许速度、就绪距离、本类票 / 在途、本秒新票、MSPT、限速步占比、撞墙数（L1：物理线程统计“沿速度方向单步降 > 20 m/s 且非本类施力”）。
+- `VsOverspeedInducer`（物理线程，`ShipForcesInducer`，`setAttachment`，不存档——F4 已核）：
+  - 每步：`pos = physShip.getTransform().getPositionInWorld()`（**世界坐标**，M5；不是船坞坐标）；把快照里的包围盒按 `pos − 发布时船心` 平移；沿**当步水平速度方向**用 `OverspeedMath.room` 采样，`need = v²/(2·decel) + 32`。
+  - `allowed = OverspeedMath.allowed(room − margin, decel)`；`v_h > allowed + 0.5` 时沿 `−v_h` 方向施加 `m·a`：`a = min((v_h − allowed)/dt, decel + max(0, aOther))`，其中 `aOther` 是上一步扣掉本类施力后测得的沿向加速度（推进器），总和 ≤ `aMax`；`room ≤ 0`（已压到未就绪列）时上限直接 `aMax`。玩家感到的净减速度 ≤ `decel`（H4），推进器弱于 `aMax − decel` 时压得住。
+  - **不靠 room 判过期（M1）**：传送后船在快照外 → 按“未就绪”刹车，服务端下一 tick 重发新快照（≤ 1 tick）。
+  - `physShip.isStatic()` 跳过；速度 / 质量 / 步长用 `VsWheelInducer.kinematics / massOf / physicsDt`（只调用，不改那个类）；异常记一次日志后本步跳过（不吞成静默）；NaN 防护：任何非有限数本步不施力（TK-019：NaN 力会崩 VS 物理线程）。
+- `OverspeedConfig`（`config/radaraddon-overspeed.toml`，COMMON）及默认值：**`enabled=false`（用户 11-18）**、`lane=true`、`governor=true`（两者只在 `enabled` 时生效）、`onSpeed=40`（**待用户定**）、`offSpeed=15`、`offTicks=60`、`laneSeconds=3.0`、`laneMaxAhead=1024`、`lanePerShipMax=320`、`inflightPerShip=12`、`inflightGlobal=0`（0 = 2×worker）、`msptSoft=40`、`msptHard=55`、`decel=50`、`aMax=80`、`margin=4`、`bakeTicks=10`、`notice=true`。
+  - 参数依据：原型 A+E（decel 30、走廊 2 s）回程 144 m/s，因为 `sqrt(2·30·500 m) = 173`；250 m/s 需要 `v²/(2·decel)` = 625 m 就绪距离（decel 50），走廊 3 s = 750 m。是否达到 4.2 的 180 m/s 由 6.3 的 m3 原型先验（M3），未达标则在第 4 段追加申请。
 
-### 3.2 线程与数据流
-服务端线程（tick 末）算走廊、挂票、判就绪、写 `sEnd` → `VsOverspeedInducer` 的 volatile 字段 → VS 物理线程每步读、限速。不加 Mixin，不改 VS 行为本身（只是本模组对船施力，走 `VsPhysics`）。
-- 物理线程用当步位置算 `room = sEnd − (pos·u + front) − margin`；`room < −64`（船被传送、`sEnd` 过期）时本步不限速，等服务端下一 tick 重算。
-- 船静止、被删除、离开维度：`OverspeedGuard` 清自己的表；票靠寿命 40 tick 自然过期；`VsPhysics.onShipDeleting` 回调里摘限速。
-- 施力上限 `aMax`：若玩家推进器加速度大于 `aMax`，船仍可能超出允许速度（风险，见第 7 段），不做无上限的硬夹紧（数值爆炸会崩 VS 物理线程，TK-019）。
+### 3.3 线程与数据流
+服务端线程（tick 末）：选船 → 走廊 → 挂票（在途上限）→ 判就绪 → 发布不可变快照 → `VsOverspeedInducer` 的 volatile 引用 → VS 物理线程每步读快照、沿当步速度采样、限速。**业务入口只走 `VsPhysics.speedLimit / clearSpeedLimit`；inducer 和 `VsFloodInducer` 一样在物理线程直接对 `PhysShip` 施力**（M5）。`OverspeedGuard` 不 import VS 类、不调 `VSCompat`。不加 Mixin，不改 VS。
+- 删船：`VsPhysics.onShipDeleting` 监听（静态初始化里只注册一次，M6）里摘状态。
+- 换存档 / 停服：`LevelEvent.Unload` 清该维度表，`ServerStoppedEvent` 清全部（M6）。
 
-### 3.2b 共享文件
-- `vs2/VsPhysics.java`：只追加 `speedLimit` / `clearSpeedLimit` 两个静态方法（与 GRP-1、CREW 同文件不同函数，合并前 `merge-tree` 核对）。
+### 3.3b 共享文件
+- `vs2/VsPhysics.java`：只追加 `speedLimit` / `clearSpeedLimit` 两个静态方法（与 GRP-1 `tetherController`、CREW 删船监听同文件不同函数；交付前对最新 `origin/integrate-20261014` 跑 `merge-tree`，L5）。
+- `RadarAddonMod.java`：只追加 1 处 `registerConfig`（与 AIRC 配置同写法）。
 - `assets/radaraddon/lang/zh_cn.json`、`en_us.json`：只追加键。
+- `ai/AiFarKeep.java`：只读调用 `holdsChunksFor`，不改。
 - 其余全是新文件。
 
-### 3.3 存档 / 网络 / 注册
+### 3.4 存档 / 网络 / 注册
 不改存档、NBT、SavedData、注册 ID、网络协议（提示用原版动作栏消息）。新增 1 个票类型、1 个配置文件、1 条命令、语言键。
 
-### 3.4 明确不做
-不改原版 / C2ME 的玩家视距加载；不改 VS / Krunch；不改钉哈希的 5 个物理类；不提高船尺寸上限；不加预生成命令（写进经验，推荐服务器用预生成）。
+### 3.5 明确不做
+不改原版 / C2ME 的玩家视距加载；不改 VS / Krunch；不改钉哈希的 5 个物理类；不提高船尺寸上限；不加预生成命令（写进经验，推荐服务器用预生成）；不管 AI 机与无人船（3.1）。
 
 ## 4 验收（不许删改；要改先在卡上申请）
 容器场景同 6.1（真 Forge 47.2.0 + VS 2.3.0-beta.10 + Create + spark，seed 12345，VD 10，5×3×3 铁船，测试推进最大 30 m/s²），出航 120 s，回程回到起点；**测试模组编入本卡真源码**（`build.sh FIX=...`），不用驱动里的原型。每格 3 轮，取 3 轮均值，同时列每轮。撞墙 = 物理步间沿航向速度降 > 20 m/s 且非指令。对照 = 同驱动、`overspeed.enabled=false`。
@@ -106,6 +122,23 @@
 | 4.10 | 玩家提示 | 限速时骑船玩家收到动作栏提示（服务端日志计数 + 截图一张） | — |
 | 4.11 | 离线 `tools/ai/test_vspeed_overspeed.py` | `OverspeedMath`：走廊覆盖船体横向压到的每列（含贴区块边界的反例 = 原型 s-w0）；半径 1；就绪距离保守（不越过第一个未就绪块）；允许速度随距离单调、`room ≤ 0` 时为 0；MSPT ≥ msptSoft+20 时预算 0；源码契约：不新增 Mixin、不碰钉哈希 5 类、施力只经 `VsPhysics`、票类型有寿命。**在基线提交上运行必须失败**（交付时贴输出）。 | — |
 | 4.12 | 约束 | `git diff` 不含 Registry / NBT / SavedData / 网络协议改动；无吞异常、无屏蔽日志 | — |
+
+
+**追加（r2，按 8.1；前面各行不改）**
+
+| # | 场景 | 期望（改后，`enabled=true`） | 对照 |
+|---|---|---|---|
+| 4.7b | 4.7 改判（H3）：额外两条船无人驾驶，按 3.1 不介入 | 有玩家的船每段撞墙 ≤ 5；额外两条船本类票 = 0、限速步 = 0；TPS 最小 ≥ 15、MSPT p95 ≤ 60 | 新跑 3 轮 |
+| 4.13 | 滞回（H1）：ship 45 m/s 新地形 120 s | 撞墙 ≤ 5；快船进入 / 退出切换 ≤ 2 次；4.8 同时列改前 / 改后撞墙数 | 新跑 3 轮 |
+| 4.14 | 视距不被挤占（H2）：ship 250 出航 | 玩家 VD 内 FULL 区块数均值 ≥ 对照的 95%；本类在途峰值 ≤ `inflightPerShip` | 对照 3 轮 |
+| 4.15 | 无人船（H3）：250 m/s 120 s，玩家不在船上 | 本类票 = 0、限速步 = 0 | — |
+| 4.16 | AI 船（H3）：`holdsChunksFor` 为真的船（驱动替身返回真） | 本类票 = 0、限速步 = 0 | — |
+| 4.17 | 绕圈（H4）：已生成地形上 250 m/s 绕半径 400 m 的圆 60 s | 撞墙 ≤ 5；物理线程测得最大净减速度 ≤ `decel` + 5 | — |
+| 4.18 | 退出再进（M6）：单人退出存档再进 | `/radar_overspeed` 为空，无本类票、无限速 | — |
+| 4.19 | 默认关闭（用户 11-18）：不写配置直接跑 ship 250 | 本类票 = 0、限速步 = 0，数据与对照同形态 | 对照 |
+| 4.20 | 强推进器（L4，只记录）：推进 120 m/s² | 不出 NaN、物理线程不崩；记下撞墙数 | — |
+| 4.21 | 4.11 补（L3 / L6 / M5）：离线测试带“只挂中心列”的反例实现，必须被覆盖断言抓到；快照外算未就绪；`OverspeedGuard` 不 import VS 类、不调 `VSCompat`；inducer 用 `getPositionInWorld` | — |
+| 4.22 | spark（L2）：4.1 / 4.7b 交付时附服务端线程 VS `postTick`、`ChunkMap` 卸载存盘、本模组 `OverspeedGuard` 占比，与对照对比 | — |
 
 报告分三栏：编译通过 / 运行已验（容器） / 运行待验（用户整合包：TAOV、CBC、ControlCraft 推进器、多人、专用服、真机核数）。
 
@@ -159,7 +192,9 @@
 - 船转弯时走廊里已生成的区块可能白生成；预算按 MSPT 收紧，最坏情况是多生成一条走廊。
 - VS 版本变化：本卡就绪判断照抄 VS 2.3 的“在 tick + 有票键”条件；VS 若改成更严条件会重新撞墙（容器测速驱动可复测）。
 - “物理 TPS 降”容器未复现（所有场景物理步 ≈ 59/s）；若用户实机确有，需 `spark --thread *` 另查，本卡不声称解决。
-- 限速是玩家可感知的行为变化（新地形上被限到生成速度）；有动作栏说明和配置开关。
+- 限速是玩家可感知的行为变化（新地形上被限到生成速度）；有动作栏说明和配置开关；**默认关闭**（用户 11-18）。
+- 范围只含有真玩家的船（3.1）：AI 机由 `AiFarKeep` 管；无人船不管（照旧撞墙）。
+- `bakeTicks` 按 tick 计，VS 烘焙按墙钟（本机 1 条烘焙线程）；服务器很快、烘焙积压时可能判早——`/radar_overspeed` 的撞墙列用来在实机发现（L1）。
 
 ## 8 审查结论
 

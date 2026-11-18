@@ -27,6 +27,8 @@ import java.util.Locale;
  */
 final class VSpeedShip {
 	static final double THRUST = Double.parseDouble(System.getProperty("vspeed.thrust", "30"));
+	/** Option E prototype braking deceleration (m/s^2). */
+	static final double DECEL = Double.parseDouble(System.getProperty("vspeed.decel", "30"));
 
 	static final class Hold implements ShipForcesInducer {
 		final double dx, dz;
@@ -71,7 +73,7 @@ final class VSpeedShip {
 				Vector3dc at = ps.getTransform().getPositionInWorld();
 				double front = at.x() * ux + at.z() * uz + halfLen;
 				double room = sEnd - front - 4.0;
-				double allow = Math.sqrt(2 * 30.0 * Math.max(0, room));
+				double allow = Math.sqrt(2 * DECEL * Math.max(0, room));
 				if (allow < Math.abs(speed)) {
 					want = Math.signum(speed) * allow;
 					limitedSteps++;
