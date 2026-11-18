@@ -33,7 +33,10 @@ import java.util.UUID;
  * {@link CrewGunRules#FIRE_WINDOW} ticks for the gun to be laid and loaded. When laying stops (sight closed, player off,
  * gunner dead, AI or a player's own hands on the gun) the back end releases the gun once - held, mount stopped. Every 5 ticks
  * the seated players get the gun's state ({@link CrewGunStatusPacket}). Sessions by ship id, memory only, dropped when the
- * ship is deleted / pooled (TK-018 #1). Server thread. Top-level.
+ * ship is deleted / pooled (TK-018 #1). CREW-P3S: the back end's T0 gun scope ({@link CrewGunBackend#optics}) goes to the seated
+ * players when it changes and when a sight opens ({@link CrewGunOpticsPacket}); a sight traversed by hand lays for the scope's
+ * zero range along the line of sight ({@link CrewGunRules#layPoint}, review M4'); the crew never occupies the scope (review B1).
+ * Server thread. Top-level.
  */
 public final class CrewGun {
     private CrewGun() {}
@@ -46,6 +49,8 @@ public final class CrewGun {
     private static final Map<UUID, Long> SEATED_SINCE = new HashMap<>();
     /** Packets this tick per player (card review 8.3 M3: at most {@link #MAX_PER_TICK}, the rest dropped and counted). */
     private static final Map<UUID, int[]> PER_TICK = new HashMap<>();
+    /** CREW-P3S: each seated player's optics sent / manual traverse (cleared by the four exits, review L4'). */
+    private static final CrewGunSightBook BOOK = new CrewGunSightBook();
     static final int STATUS_EVERY = 5, MAX_PER_TICK = 3;
     private static long dropped, droppedLogged;
 
@@ -107,6 +112,12 @@ public final class CrewGun {
         // stale / repeated - unless the sight was closed (a reopened sight, a reconnected client starts over: 8.3 M3)
         if (prev != null && prev.shipId() == id && prev.intent().view() && in.seq() <= prev.intent().seq()) return;
         INTENTS.put(p.getUUID(), new CrewGunLast(in, now, id));
+        // CREW-P3S card 3.2: the optics go out again when a sight opens
+        if (in.view() && (prev == null || !prev.intent().view() || prev.shipId() != id)) BOOK.opened(p.getUUID());
+        boolean manual = in.view() && in.manual();
+        if (BOOK.manual(p.getUUID(), id, manual)) {
+            CrewSeats.log("gun ship %d: %s %s", id, p.getGameProfile().getName(), manual ? "traverses by hand (zero range along the sight line)" : "aims by the mouse");
+        }
     }
 
     /** Logout / dimension change (8.3 M3): the player's sight state and counters start over. */
@@ -114,6 +125,7 @@ public final class CrewGun {
         INTENTS.remove(player);
         PER_TICK.remove(player);
         SEATED_SINCE.remove(player);
+        BOOK.forget(player);
     }
 
     public static void tickEnd(MinecraftServer server) {
@@ -134,6 +146,7 @@ public final class CrewGun {
         SEATED_SINCE.keySet().retainAll(seated);
         INTENTS.keySet().retainAll(seated);
         PER_TICK.keySet().retainAll(seated);
+        BOOK.retain(seated);                                                  // CREW-P3S exit 1 (off the seat / dead / gone)
         for (Map.Entry<Long, List<CrewGunCand>> en : byShip.entrySet()) step(en.getKey(), en.getValue(), now);
         SESSIONS.entrySet().removeIf(en -> {
             if (byShip.containsKey(en.getKey())) return false;
@@ -156,8 +169,13 @@ public final class CrewGun {
             if (s.backend != CrewGunBackend.NONE) {
                 release(shipId, s, now, "gun back end changed", -1);
                 letGo(s, now);
+                // CREW-P3S exit 4 (mount broken / disassembled): the sight state and the old back end's optics go
+                int n = BOOK.backendChanged(shipId);
+                s.backend.forget(shipId);
+                CrewSeats.log("gun ship %d: gun back end changed - sight state of %d player(s) and the optics dropped", shipId, n);
             }
             s.backend = b;
+            s.optics = CrewGunOptics.NONE;
         }
         // who has an open, fresh sight on this ship
         List<CrewGunCand> viewers = new ArrayList<>();
@@ -177,6 +195,7 @@ public final class CrewGun {
         }
         boolean present = b != CrewGunBackend.NONE;                                 // b.present was true (read-only, 8.1 B1)
         int owner = present ? b.owner(any.level(), any.ship()) : CrewGunRules.OWNER_FREE;
+        optics(shipId, s, b, present, cands);
         int gunner = gunnerKind(any.level(), any.seat());
         int state = CrewGunRules.decide(present, owner, gunner != GUNNER_NONE, ctl != null, gunner == GUNNER_PLAYER);
         if (state != s.lastState) {
@@ -227,10 +246,15 @@ public final class CrewGun {
         Vec3 origin = local == null ? null : VsPhysics.pointToWorld(ship, local, false);
         double[] dir = CrewGunRules.dir(in.yawDeg(), in.pitchDeg());
         if (origin == null || dir == null || !CrewRules.inWorld(origin.x, origin.z)) return CrewGunRules.R_NO_GUN;
-        Vec3 far = origin.add(dir[0] * CrewGunRules.AIM_RAY, dir[1] * CrewGunRules.AIM_RAY, dir[2] * CrewGunRules.AIM_RAY);
-        WorldShipRayHit hit = WorldShipRayClip.clip(level, origin, far, shipId);
-        double hitDist = hit == null || hit.miss() ? Double.NaN : origin.distanceTo(hit.location());
-        double[] pt = CrewGunRules.aimPoint(new double[]{origin.x, origin.y, origin.z}, dir, hitDist);
+        double hitDist = Double.NaN;
+        if (!in.manual()) {                                  // mouse aim (P3): the range under the cross
+            Vec3 far = origin.add(dir[0] * CrewGunRules.AIM_RAY, dir[1] * CrewGunRules.AIM_RAY, dir[2] * CrewGunRules.AIM_RAY);
+            WorldShipRayHit hit = WorldShipRayClip.clip(level, origin, far, shipId);
+            hitDist = hit == null || hit.miss() ? Double.NaN : origin.distanceTo(hit.location());
+        }
+        // CREW-P3S review M4': by hand the gun lays for the scope's zero range along the sight line (no range correction)
+        CrewGunOptics o = s.optics == null ? CrewGunOptics.NONE : s.optics;
+        double[] pt = CrewGunRules.layPoint(in.manual(), new double[]{origin.x, origin.y, origin.z}, dir, hitDist, o.rangeZero());
         if (pt == null || !CrewRules.inWorld(pt[0], pt[2])) return CrewGunRules.R_NO_GUN;
         b.aim(level, ship, new Vec3(pt[0], pt[1], pt[2]), now);
         if (!s.active) CrewSeats.log("gun ship %d: laying (sight %.1f %.1f %.1f)", shipId, origin.x, origin.y, origin.z);
@@ -309,6 +333,27 @@ public final class CrewGun {
         }
     }
 
+    /**
+     * CREW-P3S (card 3.2): this ship's optics now (the back end caches its read 20 ticks) to every seated player who has not
+     * got them yet - changed, another ship, or his sight just opened. Read-only on the gun; never the scope's occupancy.
+     */
+    private static void optics(long shipId, CrewGunSession s, CrewGunBackend b, boolean present, List<CrewGunCand> cands) {
+        CrewGunCand any = cands.get(0);
+        CrewGunOptics o = present ? b.optics(any.level(), any.ship()) : null;
+        if (o == null) o = CrewGunOptics.NONE;
+        String line = o.present() ? String.format(java.util.Locale.ROOT, "T0 scope %s x%.1f-%.1f zero %d side %d", o.reticle(), o.magDefault(), o.magMax(),
+                o.rangeZero(), o.side()) : "no scope";
+        if (!line.equals(s.opticsLine)) CrewSeats.log("gun ship %d: optics %s (gun entity %d, pitch %.0f..%.0f)", shipId, line, o.poceId(), o.pitchMin(), o.pitchMax());
+        s.opticsLine = line;
+        s.optics = o;
+        for (CrewGunCand c : cands) {
+            UUID u = c.player().getUUID();
+            if (!BOOK.needsSend(u, shipId, o)) continue;
+            CrewNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(c::player), new CrewGunOpticsPacket(shipId, o));
+            BOOK.sent(u, shipId, o);
+        }
+    }
+
     private static void tellSeated(List<CrewGunCand> cands, String key) {
         for (CrewGunCand c : cands) c.player().displayClientMessage(Component.translatable(key), true);
     }
@@ -338,6 +383,7 @@ public final class CrewGun {
     /** The ship was deleted / pooled: its session goes (nothing left to release), the back end forgets it. */
     public static void shipGone(long shipId) {
         SESSIONS.remove(shipId);
+        BOOK.shipGone(shipId);                                                // CREW-P3S exit 2
         CrewAmmoStore.forget(shipId);
         for (CrewGunBackend b : BACKENDS) b.forget(shipId);
     }
@@ -347,6 +393,7 @@ public final class CrewGun {
         INTENTS.clear();
         SEATED_SINCE.clear();
         PER_TICK.clear();
+        BOOK.clear();                                                         // CREW-P3S exit 3
         CrewAmmoStore.clear();
         for (CrewGunBackend b : BACKENDS) b.clear();
     }

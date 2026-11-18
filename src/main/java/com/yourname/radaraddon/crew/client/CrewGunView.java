@@ -1,7 +1,11 @@
 package com.yourname.radaraddon.crew.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.cannon.CannonScopeAttachments;
+import com.yourname.radaraddon.cannon.CannonScopeBallistics;
 import com.yourname.radaraddon.client.CameraPositions;
+import com.yourname.radaraddon.crew.CrewGunOptics;
+import com.yourname.radaraddon.crew.CrewGunOpticsPacket;
 import com.yourname.radaraddon.crew.CrewGunPacket;
 import com.yourname.radaraddon.crew.CrewGunRules;
 import com.yourname.radaraddon.crew.CrewGunStatusPacket;
@@ -9,11 +13,16 @@ import com.yourname.radaraddon.crew.CrewNetwork;
 import com.yourname.radaraddon.crew.CrewSeatEntity;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.player.Input;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.MovementInputUpdateEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
@@ -21,6 +30,7 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.jetbrains.annotations.Nullable;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
 
 /**
  * CREW-P3 (card 3.1): the gun sight, client side. In one of our crew seats a tap of the view key ({@link CrewGunKeys#VIEW},
@@ -28,7 +38,16 @@ import org.jetbrains.annotations.Nullable;
  * the camera then sits at the sight (ship-local point from the status, carried by the ship's render transform), looking where
  * the player looks; scroll = 3x / 8x; left click = trigger (vanilla attack cancelled); the ammo key = AP / HE. While open,
  * one {@link CrewGunPacket} per client tick (intent only); closed once with {@code view = false}. Closes by itself when the
- * player leaves the seat or the status turns away from GUN / IDLE (gunner dead, AI, ...). Client only. Top-level.
+ * player leaves the seat or the status turns away from GUN / IDLE (gunner dead, AI, ...).
+ * <p>CREW-P3S (card 3.1): with a T0 gun scope on the gun ({@link CrewGunOpticsPacket}) the sight IS that scope - the eye at its
+ * eyepiece, composed every frame from this client's own gun entity in shipyard coordinates through the ship's render transform
+ * (review M3' / N2, the {@link CannonScopeAttachments#eyeWorldOnPoce} formula), its reticle and mil table
+ * ({@link CrewGunHud}), its magnification range on the wheel. The aim-mode key ({@link CrewGunKeys#AIM_MODE}) switches mouse
+ * aim / manual traverse (client state only): by hand W / S / A / D move a wanted direction in the mount's own angles
+ * ({@link CrewGunRules#steer}, review M2'; started from the barrel), the camera looks along it and the intents carry it with
+ * {@code manual} set; the vehicle gets no WASD meanwhile ({@link MovementInputUpdateEvent}); Ctrl + wheel = traverse speed.
+ * Not {@code CannonScopeClientController}'s camera entity. Sight state (optics, manual) is dropped when the sight closes, the
+ * seat is left, the ship changes or the player logs out. Client only. Top-level.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
 public final class CrewGunView {
@@ -46,6 +65,24 @@ public final class CrewGunView {
     static final double[] ZOOMS = {3.0, 8.0};
     static final long STATUS_FRESH = 20;
 
+    // ---- CREW-P3S
+    /** The gun's optics from the server and for which ship (null = none yet / dropped). */
+    @Nullable
+    private static volatile CrewGunOptics optics;
+    private static long opticsShip = Long.MIN_VALUE;
+    /** Scope magnification (with a scope), within MAG_MIN..magMax. */
+    private static double mag = CrewGunOptics.MAG_MIN;
+    private static float[] milTable = new float[0];
+    private static float milCharge = Float.NaN, milGravity = Float.NaN, milDrag = Float.NaN;
+    private static boolean milQuadratic;
+    /** Manual traverse: on, the wanted direction in the mount's own angles (deg; yaw MC convention, pitch up positive). */
+    private static volatile boolean manual;
+    private static double wantYaw, wantPitch;
+    /** Traverse speed (deg / tick): the player's setting, kept across sights (as the scope's own). */
+    private static double sens = CrewGunRules.SENS_DEFAULT;
+    /** The vertical FOV the sight set this frame (deg; the HUD's mil scale). */
+    private static double fovDeg = 70;
+
     /** This frame the gun sight owns the camera. */
     public static boolean active() {
         return active && !broken;
@@ -56,8 +93,34 @@ public final class CrewGunView {
         return last;
     }
 
+    /** The sight's magnification now (the scope's when one hangs on the gun, else P3's 3x / 8x). */
     public static double zoom() {
-        return ZOOMS[zoom];
+        return scope() != null ? mag : ZOOMS[zoom];
+    }
+
+    /** CREW-P3S: the T0 scope on the gun this sight looks through, null = none (the P3 sight). */
+    @Nullable
+    public static CrewGunOptics scope() {
+        CrewGunOptics o = optics;
+        CrewGunStatusPacket s = last;
+        return o != null && o.present() && s != null && s.shipId == opticsShip ? o : null;
+    }
+
+    /** CREW-P3S: traversing by hand (WASD) now. */
+    public static boolean manual() {
+        return manual && active();
+    }
+
+    public static double sensitivity() {
+        return sens;
+    }
+
+    public static float[] milTable() {
+        return milTable;
+    }
+
+    public static double fovDeg() {
+        return fovDeg;
     }
 
     /** From the status packet (main thread). */
@@ -68,18 +131,48 @@ public final class CrewGunView {
         if (active && p.state != CrewGunRules.GUN && p.state != CrewGunRules.IDLE) close(mc, "crew.radaraddon.gun_state." + p.state);
     }
 
+    /** CREW-P3S: the gun's optics (main thread): a new / changed scope starts at its default magnification. */
+    public static void onOptics(CrewGunOpticsPacket p) {
+        CrewGunOptics o = p.optics, was = optics;
+        boolean sameShip = was != null && opticsShip == p.shipId;
+        if (o.present() && (!sameShip || !was.present() || was.magDefault() != o.magDefault() || was.magMax() != o.magMax())) {
+            mag = o.magDefault();
+        }
+        mag = Math.max(CrewGunOptics.MAG_MIN, Math.min(o.magMax(), mag));
+        if (o.charge() != milCharge || o.gravity() != milGravity || o.drag() != milDrag || o.quadratic() != milQuadratic || milTable.length == 0) {
+            milCharge = o.charge();
+            milGravity = o.gravity();
+            milDrag = o.drag();
+            milQuadratic = o.quadratic();
+            milTable = CannonScopeBallistics.buildMilTable(milCharge, milGravity, milDrag, milQuadratic);
+        }
+        if (!sameShip || was.present() != o.present() || !was.reticle().equals(o.reticle()) || was.rangeZero() != o.rangeZero() || was.magMax() != o.magMax()) {
+            RadarAddonMod.LOGGER.info("[CREW] gun sight optics (ship {}): {}", p.shipId, o.present()
+                    ? String.format(java.util.Locale.ROOT, "T0 scope reticle %s, x%.1f (x%.1f..x%.1f), zero %d, side %d, gun entity %d",
+                    o.reticle(), mag, CrewGunOptics.MAG_MIN, o.magMax(), o.rangeZero(), o.side(), o.poceId())
+                    : "no scope (P3 sight)");
+        }
+        optics = o;
+        opticsShip = p.shipId;
+    }
+
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
             active = false;
+            manual = false;
             return;
         }
         boolean seated = mc.player.getVehicle() instanceof CrewSeatEntity;
         if (!seated) {
             if (active) close(mc, null);
             held = 0;
+            optics = null;                                       // CREW-P3S: off the seat - the sight state goes
+            manual = false;
+            while (CrewGunKeys.AIM_MODE.consumeClick()) {
+            }
             return;
         }
         boolean down = (mc.options.keyShift.isDown() || CrewGunKeys.VIEW.isDown()) && mc.screen == null;
@@ -90,6 +183,8 @@ public final class CrewGunView {
             held = 0;
         }
         while (CrewGunKeys.AMMO.consumeClick()) if (active) ammoSeq++;
+        while (CrewGunKeys.AIM_MODE.consumeClick()) if (active()) setManual(mc, !manual);
+        if (active() && manual) steer(mc);
         if (active) send(mc, true);
     }
 
@@ -109,25 +204,192 @@ public final class CrewGunView {
             return;
         }
         active = true;
-        RadarAddonMod.LOGGER.info("[CREW] gun sight open (ship {})", s.shipId);
+        manual = false;
+        CrewGunOptics o = scope();
+        if (o != null) mag = o.magDefault();
+        RadarAddonMod.LOGGER.info("[CREW] gun sight open (ship {}{})", s.shipId, o == null ? "" : ", T0 scope " + o.reticle());
     }
 
     static void close(Minecraft mc, @Nullable String key) {
         if (!active) return;
         active = false;
         send(mc, false);
+        manual = false;                                          // CREW-P3S: closing the sight ends manual traverse
         if (key != null && mc.player != null) mc.player.displayClientMessage(Component.translatable(key), true);
         RadarAddonMod.LOGGER.info("[CREW] gun sight closed{}", key == null ? "" : " (" + key + ")");
     }
 
     private static void send(Minecraft mc, boolean view) {
         if (mc.player == null) return;
-        CrewNetwork.sendToServer(new CrewGunPacket(++seq, view, mc.player.getViewYRot(1.0F), mc.player.getViewXRot(1.0F), fireSeq, ammoSeq));
+        float yaw = mc.player.getViewYRot(1.0F), pitch = mc.player.getViewXRot(1.0F);
+        boolean byHand = view && manual;
+        if (byHand) {
+            double[] w = wantedWorld(mc);
+            if (w != null) {
+                yaw = (float) w[0];
+                pitch = (float) w[1];
+            } else {
+                byHand = false;                                  // no ship attitude this tick: the plain view (P3)
+            }
+        }
+        CrewNetwork.sendToServer(new CrewGunPacket(++seq, view, yaw, pitch, fireSeq, ammoSeq, byHand));
     }
 
-    /** The sight's world point this frame: the status's ship-local point through the client ship's render transform. */
+    /** CREW-P3S: mouse aim ⇄ manual traverse; manual starts from the barrel's direction, mouse resumes where the sight was. */
+    static void setManual(Minecraft mc, boolean on) {
+        if (on == manual || mc.player == null) return;
+        if (on) {
+            double[] start = barrelLocal(mc, 1f);
+            if (start == null) {
+                Object ship = ship(mc);
+                double[] b = ship == null ? null : basis(ship);
+                start = b == null ? null : CrewGunRules.worldToLocal(mc.player.getViewYRot(1f), mc.player.getViewXRot(1f), b);
+            }
+            if (start == null) {
+                mc.player.displayClientMessage(Component.translatable("crew.radaraddon.scope_mode_unavailable"), true);
+                return;
+            }
+            CrewGunOptics o = optics;
+            double[] s = CrewGunRules.steer(start[0], start[1], 0, sens, o == null ? Double.NaN : o.pitchMin(), o == null ? Double.NaN : o.pitchMax());
+            wantYaw = s[0];
+            wantPitch = s[1];
+            manual = true;
+        } else {
+            double[] w = wantedWorld(mc);
+            manual = false;
+            if (w != null) {                                     // the mouse picks up where the sight looked (review 4.2 S2)
+                mc.player.setYRot((float) w[0]);
+                mc.player.setXRot((float) w[1]);
+                mc.player.yRotO = mc.player.getYRot();
+                mc.player.xRotO = mc.player.getXRot();
+            }
+        }
+        mc.player.displayClientMessage(Component.translatable(manual ? "crew.radaraddon.scope_mode_manual" : "crew.radaraddon.scope_mode_mouse"), true);
+        RadarAddonMod.LOGGER.info("[CREW] gun sight: {} (local yaw {} pitch {}, {} deg/tick)", manual ? "manual traverse" : "mouse aim",
+                String.format(java.util.Locale.ROOT, "%.1f", wantYaw), String.format(java.util.Locale.ROOT, "%.1f", wantPitch), sens);
+    }
+
+    /** One tick of manual traverse from the movement keys (review M2': mount-local angles, pitch within the mount's range). */
+    private static void steer(Minecraft mc) {
+        if (mc.screen != null) return;
+        int keys = (mc.options.keyUp.isDown() ? CrewGunRules.K_UP : 0) | (mc.options.keyDown.isDown() ? CrewGunRules.K_DOWN : 0)
+                | (mc.options.keyLeft.isDown() ? CrewGunRules.K_LEFT : 0) | (mc.options.keyRight.isDown() ? CrewGunRules.K_RIGHT : 0);
+        CrewGunOptics o = optics;
+        double[] s = CrewGunRules.steer(wantYaw, wantPitch, keys, sens, o == null ? Double.NaN : o.pitchMin(), o == null ? Double.NaN : o.pitchMax());
+        if (s == null) return;
+        wantYaw = s[0];
+        wantPitch = s[1];
+    }
+
+    /** The wanted direction as world MC angles {yaw, pitch down} through the ship's render attitude now; null if unknown. */
+    @Nullable
+    static double[] wantedWorld(Minecraft mc) {
+        Object ship = ship(mc);
+        double[] b = ship == null ? null : basis(ship);
+        return b == null ? null : CrewGunRules.localToWorld(wantYaw, wantPitch, b);
+    }
+
+    /** The client ship of the player's seat, when it is the status's ship. */
+    @Nullable
+    static Object ship(Minecraft mc) {
+        CrewGunStatusPacket s = last;
+        if (s == null || mc.player == null || mc.level == null || !(mc.player.getVehicle() instanceof CrewSeatEntity se)) return null;
+        Object ship = VsPhysics.shipAt(mc.level, se.blockPosition());
+        if (ship == null) ship = VsPhysics.entityShip(se);
+        return ship == null || VsPhysics.shipId(ship) != s.shipId ? null : ship;
+    }
+
+    /** The ship's local x, y, z axes in the world through its render transform (CrewGunRules.localToWorld's basis); null if unknown. */
+    @Nullable
+    static double[] basis(Object ship) {
+        double[] b = new double[9];
+        Vec3[] axes = {new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1)};
+        for (int a = 0; a < 3; a++) {
+            Vec3 w = VsPhysics.directionToWorld(ship, axes[a], true);
+            if (w == null) return null;
+            b[a * 3] = w.x;
+            b[a * 3 + 1] = w.y;
+            b[a * 3 + 2] = w.z;
+        }
+        return b;
+    }
+
+    /** CREW-P3S: this client's copy of the gun entity (optics' poceId), alive; null if unknown. */
+    @Nullable
+    static PitchOrientedContraptionEntity gunEntity(Minecraft mc) {
+        CrewGunOptics o = optics;
+        if (o == null || o.poceId() < 0 || mc.level == null) return null;
+        Entity e = mc.level.getEntity(o.poceId());
+        return e instanceof PitchOrientedContraptionEntity poce && poce.isAlive() ? poce : null;
+    }
+
+    /** The bore direction of the client gun entity in its own frame (shipyard = the ship's frame when it lives there). */
+    @Nullable
+    static Vec3 bore(PitchOrientedContraptionEntity poce, float pt) {
+        Direction fire = poce.getInitialOrientation();
+        if (fire == null) return null;
+        Vec3 fwd = new Vec3(fire.getStepX(), fire.getStepY(), fire.getStepZ());
+        Vec3 look = poce.applyRotation(fwd, pt);
+        return look == null || look.lengthSqr() < 1e-8 ? fwd : look.normalize();
+    }
+
+    static boolean inShipyard(PitchOrientedContraptionEntity poce) {
+        return CannonScopeAttachments.looksShipyard(poce.getX(), poce.getZ());
+    }
+
+    /** The barrel's direction now in the mount's own angles {yaw, pitch up}; null without the gun entity / ship. */
+    @Nullable
+    static double[] barrelLocal(Minecraft mc, float pt) {
+        PitchOrientedContraptionEntity poce = gunEntity(mc);
+        Vec3 d = poce == null ? null : bore(poce, pt);
+        if (d == null) return null;
+        if (inShipyard(poce)) return CrewGunRules.localAngles(new double[]{d.x, d.y, d.z});
+        Object ship = ship(mc);
+        double[] b = ship == null ? null : basis(ship);
+        double[] w = CrewGunRules.worldAngles(new double[]{d.x, d.y, d.z});
+        return b == null || w == null ? null : CrewGunRules.worldToLocal(w[0], w[1], b);
+    }
+
+    /** The barrel's direction now in the world (unit; the HUD's marker in manual traverse); null if unknown. */
+    @Nullable
+    public static Vec3 barrelWorld(Minecraft mc, float pt) {
+        PitchOrientedContraptionEntity poce = gunEntity(mc);
+        Vec3 d = poce == null ? null : bore(poce, pt);
+        if (d == null) return null;
+        if (!inShipyard(poce)) return d;
+        Object ship = ship(mc);
+        Vec3 w = ship == null ? null : VsPhysics.directionToWorld(ship, d, true);
+        return w == null || w.lengthSqr() < 1e-8 ? null : w.normalize();
+    }
+
+    /**
+     * CREW-P3S (review M3' / N2): the scope's eyepiece this frame - {@link CannonScopeAttachments#eyeWorldOnPoce}'s formula
+     * (mount point on the gun + bore × EYE_FORWARD) on this client's gun entity, in shipyard coordinates, then through the ship's
+     * render transform (as the P3 sight point). Null without a scope / the gun entity.
+     */
+    @Nullable
+    static Vec3 eyepiece(Minecraft mc, float pt) {
+        CrewGunOptics o = scope();
+        PitchOrientedContraptionEntity poce = o == null ? null : gunEntity(mc);
+        Vec3 look = poce == null ? null : bore(poce, pt);
+        if (look == null) return null;
+        Vec3 attach = poce.toGlobalVector(CannonScopeAttachments.localAttachOnPoce(poce.getInitialOrientation(), o.side()), pt);
+        Vec3 eye = attach.add(look.scale(CannonScopeAttachments.EYE_FORWARD));
+        if (!CannonScopeAttachments.looksShipyard(eye)) return eye;
+        Object ship = ship(mc);
+        return ship == null ? null : VsPhysics.pointToWorld(ship, eye, true);
+    }
+
+    /** The sight's world point this frame: the scope's eyepiece, else the status's ship-local point through the client ship's render transform. */
     @Nullable
     public static Vec3 sightWorld(Minecraft mc) {
+        return sightWorld(mc, 1f);
+    }
+
+    @Nullable
+    public static Vec3 sightWorld(Minecraft mc, float pt) {
+        Vec3 eye = eyepiece(mc, pt);
+        if (eye != null) return eye;
         CrewGunStatusPacket s = last;
         if (s == null || mc.player == null || mc.level == null || !(mc.player.getVehicle() instanceof CrewSeatEntity se)) return null;
         Object ship = VsPhysics.shipAt(mc.level, se.blockPosition());
@@ -137,13 +399,25 @@ public final class CrewGunView {
         return VsPhysics.pointToWorld(ship, Vec3.atLowerCornerOf(se.blockPosition()).add(s.sx, s.sy, s.sz), true);
     }
 
+    /** The sight's line of view this frame (unit, world): the wanted direction by hand, else where the player looks. */
+    @Nullable
+    public static Vec3 lookWorld(Minecraft mc, float pt) {
+        if (mc.player == null) return null;
+        if (manual()) {
+            double[] w = wantedWorld(mc);
+            double[] d = w == null ? null : CrewGunRules.dir(w[0], w[1]);
+            if (d != null) return new Vec3(d[0], d[1], d[2]);
+        }
+        return mc.player.getViewVector(pt);
+    }
+
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void camera(ViewportEvent.ComputeCameraAngles e) {
         if (!active()) return;
         Minecraft mc = Minecraft.getInstance();
-        Vec3 at = sightWorld(mc);
-        if (at == null || mc.player == null) return;
         float pt = (float) e.getPartialTick();
+        Vec3 at = sightWorld(mc, pt);
+        if (at == null || mc.player == null) return;
         try {
             CameraPositions.set(e.getCamera(), at);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
@@ -152,21 +426,56 @@ public final class CrewGunView {
             RadarAddonMod.LOGGER.warn("[CREW] gun sight camera disabled", ex);
             return;
         }
-        e.setYaw(mc.player.getViewYRot(pt));
-        e.setPitch(mc.player.getViewXRot(pt));
+        double[] w = manual ? wantedWorld(mc) : null;            // review M2': the camera = the wanted direction by hand
+        if (w != null) {
+            e.setYaw((float) w[0]);
+            e.setPitch((float) w[1]);
+        } else {
+            e.setYaw(mc.player.getViewYRot(pt));
+            e.setPitch(mc.player.getViewXRot(pt));
+        }
         e.setRoll(0);
     }
 
     @SubscribeEvent
     public static void fov(ViewportEvent.ComputeFov e) {
-        if (active()) e.setFOV(e.getFOV() / zoom());
+        if (!active()) return;
+        double f = e.getFOV() / zoom();
+        fovDeg = f;
+        e.setFOV(f);
     }
 
     @SubscribeEvent
     public static void scroll(InputEvent.MouseScrollingEvent e) {
         if (!active()) return;
-        zoom = e.getScrollDelta() > 0 ? 1 : e.getScrollDelta() < 0 ? 0 : zoom;
+        int dir = e.getScrollDelta() > 0 ? 1 : e.getScrollDelta() < 0 ? -1 : 0;
+        CrewGunOptics o = scope();
+        if (manual && Screen.hasControlDown()) {                 // Ctrl + wheel: traverse speed (by hand)
+            if (dir != 0) {
+                sens = CrewGunRules.sens(sens, dir);
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.player != null) mc.player.displayClientMessage(Component.translatable("crew.radaraddon.scope_sens",
+                        String.format(java.util.Locale.ROOT, "%.2f", sens)), true);
+            }
+        } else if (o != null) {                                  // the scope's own magnification range
+            mag = CrewGunRules.mag(mag, dir, CrewGunOptics.MAG_MIN, o.magMax());
+        } else {
+            zoom = dir > 0 ? 1 : dir < 0 ? 0 : zoom;
+        }
         e.setCanceled(true);
+    }
+
+    /** CREW-P3S (card 3.0 S2): by hand WASD traverse the gun, they do not drive (P2 reads no keys: the vehicle coasts). */
+    @SubscribeEvent
+    public static void movement(MovementInputUpdateEvent e) {
+        if (!manual()) return;
+        Input in = e.getInput();
+        in.forwardImpulse = 0;
+        in.leftImpulse = 0;
+        in.up = false;
+        in.down = false;
+        in.left = false;
+        in.right = false;
     }
 
     @SubscribeEvent
@@ -188,5 +497,7 @@ public final class CrewGunView {
         last = null;
         held = 0;
         seq = 0;                                                // the server forgets the old sequence too (8.3 M3)
+        optics = null;                                          // CREW-P3S
+        manual = false;
     }
 }

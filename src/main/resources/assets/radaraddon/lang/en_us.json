@@ -2912,5 +2912,14 @@
   "message.radaraddon.turret_ring.scrapping": "Taking the turret wreck apart: %s%% (hold use with the wrench)",
   "message.radaraddon.turret_ring.scrapped": "Turret wreck taken apart into items: %s blocks",
   "message.radaraddon.turret_ring.wreck_flying": "The turret has not come down yet",
-  "message.radaraddon.turret_ring.unjammed": "The jammed turret is taken over by the new ring"
+  "message.radaraddon.turret_ring.unjammed": "The jammed turret is taken over by the new ring",
+  "crew.radaraddon.scope_crew_only": "The gun scope works only from a crew seat: sit in the vehicle and tap Shift",
+  "key.radaraddon.crew_gun_aim_mode": "Gunner: mouse aim / manual traverse",
+  "crew.radaraddon.scope_mode_mouse": "Mouse aim: the gunner lays the gun where you look",
+  "crew.radaraddon.scope_mode_manual": "Manual traverse: W / S raise / lower the gun, A / D traverse; WASD no longer drives (Ctrl + scroll: speed)",
+  "crew.radaraddon.scope_mode_unavailable": "Manual traverse unavailable: the gun's direction is not known yet",
+  "crew.radaraddon.scope_hud_mouse": "Mouse aim (V) | range marks for reference only",
+  "crew.radaraddon.scope_hud_manual": "Manual traverse (V) | %s deg/tick | WASD does not drive",
+  "crew.radaraddon.scope_hud_zero": "Zero %s m | %sx",
+  "crew.radaraddon.scope_sens": "Traverse speed %s deg/tick"
 }

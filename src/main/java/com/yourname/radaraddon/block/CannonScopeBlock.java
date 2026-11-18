@@ -2,8 +2,7 @@ package com.yourname.radaraddon.block;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.block.entity.CannonScopeBlockEntity;
-import com.yourname.radaraddon.cannon.CannonScopeAim;
-import com.yourname.radaraddon.network.EnterCannonScopePacket;
+import com.yourname.radaraddon.cannon.CannonScopeInteract;
 import com.yourname.radaraddon.network.ExitCannonScopePacket;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
 import net.minecraft.core.BlockPos;
@@ -30,6 +29,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * T0 光学炮镜：潜行右键绑最近炮架；右键进镜锁炮轴。
+ * CREW-P3S S1：单独进镜已关闭（炮镜只给车组乘员座用），右键只提示；绑定照旧。
  */
 public class CannonScopeBlock extends BaseEntityBlock {
 
@@ -87,38 +87,17 @@ public class CannonScopeBlock extends BaseEntityBlock {
             return InteractionResult.SUCCESS;
         }
 
-        if (scope.getUser() != null) {
-            if (scope.getUser().equals(player.getUUID())) {
-                scope.setUser(null);
-                RadarAddonNetwork.sendToClient(serverPlayer, new ExitCannonScopePacket());
-                return InteractionResult.SUCCESS;
-            }
-            player.displayClientMessage(Component.literal("§c炮镜正在被其他玩家使用"), true);
-            return InteractionResult.FAIL;
+        if (scope.getUser() != null && scope.getUser().equals(player.getUUID())) {
+            // a user saved from before CREW-P3S still gets out the old way
+            scope.setUser(null);
+            RadarAddonNetwork.sendToClient(serverPlayer, new ExitCannonScopePacket());
+            return InteractionResult.SUCCESS;
         }
 
-        if (scope.getMountPos() == null && !scope.tryAutoBind()) {
-            player.displayClientMessage(Component.literal("§c未找到炮架，请靠近炮架后潜行右键绑定"), true);
-            return InteractionResult.FAIL;
-        }
-
-        BlockPos mount = scope.getMountPos();
-        BlockEntity mountBe = mount == null ? null : level.getBlockEntity(mount);
-        if (!CannonScopeAim.isMount(mountBe)) {
-            scope.setMountPos(null);
-            player.displayClientMessage(Component.literal("§c绑定的炮架已消失，请重新绑定"), true);
-            return InteractionResult.FAIL;
-        }
-        if (!CannonScopeAim.isAssembled(mountBe)) {
-            player.displayClientMessage(Component.literal("§e炮架未组装，仍可进镜但朝向可能不准"), true);
-        }
-
-        if (!scope.setUser(player.getUUID())) return InteractionResult.FAIL;
-
-        RadarAddonNetwork.sendToClient(serverPlayer,
-                EnterCannonScopePacket.fromLegacyFov(pos, mount, scope.getZoomLevel()));
-        player.displayClientMessage(scope.mountStatus(), true);
-        return InteractionResult.SUCCESS;
+        // CREW-P3S S1 (user 11-18): the T0 optical scope is the crew's only - entering it from the placed block is refused
+        // (binding above unchanged; the block is not migrated to a mount attachment, card 3.3)
+        CannonScopeInteract.refuseAlone(serverPlayer, level, pos, "placed scope block");
+        return InteractionResult.FAIL;
     }
 
     @Override

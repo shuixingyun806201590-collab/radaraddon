@@ -21,9 +21,19 @@ public interface CrewGunBackend {
      */
     int owner(ServerLevel level, Object ship);
 
-    /** The gun sight (trunnion, a little above) in ship-local coordinates; null if unknown. */
+    /** The gun sight (trunnion, a little above; CREW-P3S: the T0 scope's eyepiece when one hangs on the gun) in ship-local coordinates; null if unknown. */
     @Nullable
     Vec3 sightLocal(ServerLevel level, Object ship);
+
+    /**
+     * CREW-P3S (card 3.1): the T0 gun scope on this gun as the sight shows it ({@link CrewGunOptics#present} false = none; the
+     * mount's pitch range / gun entity may still be filled), null = this back end knows no optics (the P3 sight). Read-only
+     * like {@link #present} (no hold of the gun, never the scope's occupancy: the crew does not occupy it, review B1 (b')).
+     */
+    @Nullable
+    default CrewGunOptics optics(ServerLevel level, Object ship) {
+        return null;
+    }
 
     /** Lay on a world point this tick (rate-limited by the mount's own law; the fire control sets the range). */
     void aim(ServerLevel level, Object ship, Vec3 worldPoint, long tick);
@@ -92,6 +102,10 @@ public interface CrewGunBackend {
         }
 
         public void release(ServerLevel level, Object ship, long tick, boolean stopMount) {
+        }
+
+        public CrewGunOptics optics(ServerLevel level, Object ship) {
+            return CrewGunOptics.NONE;
         }
     };
 }

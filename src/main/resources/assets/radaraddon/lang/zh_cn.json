@@ -2974,5 +2974,14 @@
   "message.radaraddon.turret_ring.scrapping": "正在拆解炮塔残骸：%s%%（按住扳手右键）",
   "message.radaraddon.turret_ring.scrapped": "炮塔残骸已拆成物品：%s 个方块",
   "message.radaraddon.turret_ring.wreck_flying": "炮塔还没落地",
-  "message.radaraddon.turret_ring.unjammed": "卡死的炮塔已由新座圈接管"
+  "message.radaraddon.turret_ring.unjammed": "卡死的炮塔已由新座圈接管",
+  "crew.radaraddon.scope_crew_only": "炮镜只能在车组乘员座上用（坐上车，轻按 Shift）",
+  "key.radaraddon.crew_gun_aim_mode": "炮手：鼠标瞄准 / 手动转炮",
+  "crew.radaraddon.scope_mode_mouse": "鼠标瞄准：看哪里，炮手就把炮转过去",
+  "crew.radaraddon.scope_mode_manual": "手动转炮：W / S 抬、压炮管，A / D 转塔；WASD 不再开车（Ctrl + 滚轮调速度）",
+  "crew.radaraddon.scope_mode_unavailable": "暂时不能手动转炮：还读不到炮管指向",
+  "crew.radaraddon.scope_hud_mouse": "鼠标瞄准（V）｜距离刻线仅作参考",
+  "crew.radaraddon.scope_hud_manual": "手动转炮（V）｜%s°/刻｜WASD 不开车",
+  "crew.radaraddon.scope_hud_zero": "归零 %s 格｜×%s",
+  "crew.radaraddon.scope_sens": "转炮速度 %s°/刻"
 }

@@ -252,7 +252,19 @@ public final class CannonScopeInteract {
         tryEnter(player, level, mountPos);
     }
 
+    /**
+     * CREW-P3S S1 (user 11-18): the T0 optical scope is the crew's only - used from a crew seat (a Shift tap opens the gunner's
+     * sight through it, {@code crew/}); entering it alone is refused here, where every way in passes (the client's request, the
+     * gun entity, the cannon parts). Hanging it on, taking it off and flipping it stay as they were. The request packet and the
+     * enter packet are unchanged; the old entry below is kept for reference only.
+     */
+    static final boolean ALONE_ENTRY = false;
+
     public static void tryEnter(ServerPlayer player, ServerLevel level, BlockPos mount) {
+        if (!ALONE_ENTRY) {
+            refuseAlone(player, level, mount, "mount");
+            return;
+        }
         BlockEntity be = level.getBlockEntity(mount);
         if (!CannonScopeAim.isMount(be)) {
             player.displayClientMessage(Component.literal("§c炮架已失效，卸下重装"), true);
@@ -282,6 +294,13 @@ public final class CannonScopeInteract {
                 new EnterCannonScopePacket(mount, mount, settings.defaultMag(), settings.maxMag(),
                         settings.reticle(), rangeZero, taovSteer));
         CannonScopeOccupancy.sendLoadout(player, level, mount);
+    }
+
+    /** CREW-P3S S1: the refusal - a hint to the player and one log line (acceptance 4.2 S1: no EnterCannonScopePacket goes out). */
+    public static void refuseAlone(ServerPlayer player, Level level, BlockPos at, String what) {
+        player.displayClientMessage(Component.translatable("crew.radaraddon.scope_crew_only"), true);
+        RadarAddonMod.LOGGER.info("[CREW] T0 scope entry refused: {} at {} {} in {} (crew seats only, Shift tap)",
+                player.getGameProfile().getName(), what, at.toShortString(), CannonScopeAttachments.dimKey(level));
     }
 
     @SubscribeEvent
