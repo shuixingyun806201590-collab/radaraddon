@@ -88,6 +88,93 @@ public final class HitVfxMath {
 				axis[2] * c + b[0][2] * x + b[1][2] * y);
 	}
 
+	// ---- VFX-HIT-2 -------------------------------------------------------------------------------------------------
+
+	/** Exit walk (card 3.2): step, longest walk, how far to look for the first solid cell, exit when the hit block is gone. */
+	public static final double EXIT_STEP = 0.25, EXIT_MAX = 8.0, EXIT_LOOK = 1.5, EXIT_GONE = 0.5;
+	public static final int FACE_UNKNOWN = -1;
+
+	/**
+	 * Back face of the armour a round went through, as a distance along its direction from the hit point (blocks), or -1
+	 * when there is none: no direction, still solid after {@link #EXIT_MAX}, or an unloaded cell on the way. When no solid
+	 * cell is met within {@link #EXIT_LOOK} (the plate it went through is already gone) the exit is {@link #EXIT_GONE}.
+	 */
+	public static double exitDistance(double px, double py, double pz, double[] dir, HitVfxCells cells) {
+		double[] d = unit(dir[0], dir[1], dir[2]);
+		if (!known(d) || cells == null) return -1;
+		boolean inside = false;
+		for (double t = 0.05; t <= EXIT_MAX; t += EXIT_STEP) {
+			int c = cells.at((int) Math.floor(px + d[0] * t), (int) Math.floor(py + d[1] * t), (int) Math.floor(pz + d[2] * t));
+			if (c == HitVfxCells.UNLOADED) return -1;
+			if (!inside) {
+				if (c == HitVfxCells.SOLID) inside = true;
+				else if (t > EXIT_LOOK) return EXIT_GONE;
+			} else if (c != HitVfxCells.SOLID) {
+				return t;
+			}
+		}
+		return -1;
+	}
+
+	/** Exit on the wire: 1/16 block, 0..254; 255 = none. */
+	public static int qExit(double t) {
+		if (!(t >= 0) || !Double.isFinite(t)) return 255;
+		return (int) Math.min(254, Math.round(t * 16.0));
+	}
+
+	public static double dqExit(int b) {
+		int v = b & 255;
+		return v == 255 ? -1 : v / 16.0;
+	}
+
+	/**
+	 * Block face (vanilla Direction 3D data value: down 0, up 1, north 2, south 3, west 4, east 5) of a normal that is
+	 * axis-aligned (one component at least 0.99), else {@link #FACE_UNKNOWN}.
+	 */
+	public static int face(double[] n) {
+		if (n == null) return FACE_UNKNOWN;
+		if (Math.abs(n[1]) >= 0.99) return n[1] > 0 ? 1 : 0;
+		if (Math.abs(n[2]) >= 0.99) return n[2] > 0 ? 3 : 2;
+		if (Math.abs(n[0]) >= 0.99) return n[0] > 0 ? 5 : 4;
+		return FACE_UNKNOWN;
+	}
+
+	/** Unit normal of a face (see {@link #face}); null when unknown. */
+	public static double[] faceNormal(int face) {
+		switch (face) {
+			case 0: return new double[]{0, -1, 0};
+			case 1: return new double[]{0, 1, 0};
+			case 2: return new double[]{0, 0, -1};
+			case 3: return new double[]{0, 0, 1};
+			case 4: return new double[]{-1, 0, 0};
+			case 5: return new double[]{1, 0, 0};
+			default: return null;
+		}
+	}
+
+	/** Face tangents (u, v) with u x v = the face normal, so a quad a-b-c-d over +u, +v winds towards the outside. */
+	public static double[][] faceAxes(int face) {
+		double[] x = {1, 0, 0}, y = {0, 1, 0}, z = {0, 0, 1};
+		switch (face) {
+			case 5: return new double[][]{y, z};   // +X = Y x Z
+			case 4: return new double[][]{z, y};   // -X = Z x Y
+			case 1: return new double[][]{z, x};   // +Y = Z x X
+			case 0: return new double[][]{x, z};   // -Y = X x Z
+			case 3: return new double[][]{x, y};   // +Z = X x Y
+			case 2: return new double[][]{y, x};   // -Z = Y x X
+			default: return null;
+		}
+	}
+
+	/**
+	 * Decal centre along one face tangent: the hit point's coordinate, kept inside [cell, cell + 1] (the hit block's cell on
+	 * that axis) by the half size, so a decal never hangs over the face's edge. Half sizes above 0.48 count as 0.48.
+	 */
+	public static double clampOnFace(double coord, double half, int cell) {
+		double h = Math.min(0.48, Math.max(0.0, half));
+		return Math.max(cell + h, Math.min(cell + 1 - h, coord));
+	}
+
 	/** a + (b - a) t, normalised (t in [0, 1]). */
 	public static double[] blend(double[] a, double[] b, double t) {
 		return unit(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);

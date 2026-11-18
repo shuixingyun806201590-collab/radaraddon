@@ -70,12 +70,30 @@ public final class HitSfxService {
 			if (tip != null) n = HitVfxMath.unit(tip.x - world.x, tip.y - world.y, tip.z - world.z);
 		}
 		double[] d = dir == null ? new double[]{0, 0, 0} : HitVfxMath.unit(dir.x, dir.y, dir.z);
+		// VFX-HIT-2: the struck face in the hit's own frame (axis-aligned there), and for a kinetic penetration the back of
+		// the armour, walked in that frame along the shot (loaded chunks only)
+		int face = storageNormal == null ? HitVfxMath.FACE_UNKNOWN
+				: HitVfxMath.face(HitVfxMath.unit(storageNormal.x, storageNormal.y, storageNormal.z));
+		double exit = -1;
+		if (kind == HitSfxKind.PENETRATE && dir != null && dir.lengthSqr() > 1.0e-9) {
+			Vec3 local = com.yourname.radaraddon.vs2.ShipAnchor.directionToLocal(level, at, dir);
+			if (local != null) exit = HitVfxMath.exitDistance(at.x, at.y, at.z, new double[]{local.x, local.y, local.z}, (x, y, z) -> cell(level, x, y, z));
+		}
 		THROTTLES.computeIfAbsent(dim(level), k -> new HitSfxThrottle())
 				.add(new HitSfxEvent(kind, material, caliber, origin, 1, world.x, world.y, world.z, (float) speed,
 						onShip ? anchor.shipId : 0L, onShip ? anchor.lx : 0, onShip ? anchor.ly : 0, onShip ? anchor.lz : 0,
-						(float) d[0], (float) d[1], (float) d[2], (float) n[0], (float) n[1], (float) n[2]));
-		if (LOG) LOGGER.info("[HITSFX] report {} {} {} origin={} at={},{},{} speed={}", kind, material, caliber, origin,
-				String.format("%.1f", world.x), String.format("%.1f", world.y), String.format("%.1f", world.z), String.format("%.2f", speed));
+						(float) d[0], (float) d[1], (float) d[2], (float) n[0], (float) n[1], (float) n[2], face, (float) exit));
+		if (LOG) LOGGER.info("[HITSFX] report {} {} {} origin={} at={},{},{} speed={} face={} exit={}", kind, material, caliber, origin,
+				String.format("%.1f", world.x), String.format("%.1f", world.y), String.format("%.1f", world.z), String.format("%.2f", speed),
+				face, String.format("%.2f", exit));
+	}
+
+	/** {@link HitVfxCells} over the server level: unloaded chunks are never read (AGENTS: scans read loaded chunks only). */
+	static int cell(ServerLevel level, int x, int y, int z) {
+		net.minecraft.core.BlockPos p = new net.minecraft.core.BlockPos(x, y, z);
+		if (!level.isLoaded(p)) return HitVfxCells.UNLOADED;
+		net.minecraft.world.level.block.state.BlockState s = level.getBlockState(p);
+		return s.getCollisionShape(level, p).isEmpty() ? HitVfxCells.OPEN : HitVfxCells.SOLID;
 	}
 
 	@SubscribeEvent

@@ -11,6 +11,7 @@ import net.minecraftforge.network.NetworkEvent;
 /**
  * SFX-HIT-1: a batch of hit events for one player (radaraddon:hitsfx; at most {@link #MAX} per packet). Protocol 2 (VFX-HIT-1):
  * each event carries a TK-015 ship anchor ({@link ShipAnchorCodec}) and the quantised direction / normal ({@link HitVfxMath#q}).
+ * Protocol 3 (VFX-HIT-2): then the struck face (255 = unknown) and the back face distance ({@link HitVfxMath#qExit}).
  */
 public final class HitSfxBatchPacket {
 	public static final int MAX = 24;
@@ -37,6 +38,8 @@ public final class HitSfxBatchPacket {
 			buf.writeByte(HitVfxMath.q(e.nx));
 			buf.writeByte(HitVfxMath.q(e.ny));
 			buf.writeByte(HitVfxMath.q(e.nz));
+			buf.writeByte(e.face >= 0 ? e.face : 255);
+			buf.writeByte(HitVfxMath.qExit(e.exit));
 		}
 	}
 
@@ -54,8 +57,11 @@ public final class HitSfxBatchPacket {
 			float speed = buf.readFloat();
 			float dx = HitVfxMath.dq(buf.readByte()), dy = HitVfxMath.dq(buf.readByte()), dz = HitVfxMath.dq(buf.readByte());
 			float nx = HitVfxMath.dq(buf.readByte()), ny = HitVfxMath.dq(buf.readByte()), nz = HitVfxMath.dq(buf.readByte());
+			int face = buf.readUnsignedByte();
+			double exit = HitVfxMath.dqExit(buf.readUnsignedByte());
 			if (k != null && m != null && c != null && a.sane()) {
-				list.add(new HitSfxEvent(k, m, c, origin, count, a.wx, a.wy, a.wz, speed, a.shipId, a.lx, a.ly, a.lz, dx, dy, dz, nx, ny, nz));
+				list.add(new HitSfxEvent(k, m, c, origin, count, a.wx, a.wy, a.wz, speed, a.shipId, a.lx, a.ly, a.lz, dx, dy, dz, nx, ny, nz,
+						face == 255 ? -1 : face, (float) exit));
 			}
 		}
 		return new HitSfxBatchPacket(list);

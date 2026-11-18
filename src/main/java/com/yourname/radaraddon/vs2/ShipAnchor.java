@@ -41,6 +41,18 @@ public final class ShipAnchor {
         };
     }
 
+    /**
+     * 服务端：世界方向 → 命中点所在坐标系的方向（在船上就是船坞坐标系；不在船上原样返回；船无变换时 null）。
+     * VFX-HIT-2 用它在船坞坐标里沿弹道找装甲背面。
+     */
+    @Nullable
+    public static Vec3 directionToLocal(Level level, Vec3 storagePoint, Vec3 worldDir) {
+        if (storagePoint == null || worldDir == null) return null;
+        Object ship = VsPhysics.shipAt(level, BlockPos.containing(storagePoint));
+        if (ship == null) return worldDir;
+        return VsPhysics.directionToLocal(ship, worldDir, false);
+    }
+
     /** 客户端：锚点本帧世界位置。 */
     public static Vec3 resolve(Level level, ShipAnchorPoint p) {
         double[] r = p.resolve(p.onShip() ? renderTransform(level, p.shipId) : null);

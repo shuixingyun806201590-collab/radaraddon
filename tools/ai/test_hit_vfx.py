@@ -1,4 +1,5 @@
-"""VFX-HIT-1 (docs/ai/tasks/2026-11-18-vfx-hit1-impact-visuals.md, acceptance 4a-4c): offline tests.
+"""VFX-HIT-1 / VFX-HIT-2 (docs/ai/tasks/2026-11-18-vfx-hit1-impact-visuals.md 4a-4c, 2026-11-18-vfx-hit2-decals-spall-shaders.md
+4a-4c): offline tests.
 
 Compiles the REAL pure classes from src/main/java/com/yourname/radaraddon/sfx/hit/ (HitVfxPlan, HitVfxMath, HitSfxEvent and
 the enums they use; no Minecraft types) with a Java test main and runs it.
@@ -17,7 +18,8 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, "src", "main", "java", "com", "yourname", "radaraddon")
-PURE = ["HitSfxKind.java", "HitSfxMaterial.java", "HitSfxCaliber.java", "HitSfxEvent.java", "HitVfxMath.java", "HitVfxPlan.java"]
+PURE = ["HitSfxKind.java", "HitSfxMaterial.java", "HitSfxCaliber.java", "HitSfxEvent.java", "HitVfxMath.java", "HitVfxPlan.java",
+        "HitVfxCells.java", "HitVfxMarks.java"]
 
 HARNESS = r'''
 import com.yourname.radaraddon.sfx.hit.*;
@@ -146,6 +148,71 @@ public class HitVfxChecks {
     ok(ev.shipId == 77L && ev.lx == 10 && ev.lz == 30 && ev.dx == 0.5f && ev.dy == 0f && ev.ny == 1f, "4a event keeps the geometry, NaN -> 0");
     HitSfxEvent old = new HitSfxEvent(HitSfxKind.NONPEN, HitSfxMaterial.STEEL, HitSfxCaliber.SMALL, 0, 1, 1, 2, 3, 4f);
     ok(old.shipId == 0L && old.dx == 0f && old.nx == 0f, "4a old constructor = no geometry");
+
+    // ---- VFX-HIT-2 4a: exit walk -----------------------------------------------------------------------------------
+    // a plate of `t` blocks along +x starting at x = 10 (cells 10 .. 10+t-1), hit on its face at x = 10.0
+    for (int t : new int[]{1, 2, 4}) {
+      final int th = t;
+      double ex = HitVfxMath.exitDistance(10.0, 64.5, 0.5, v(1, 0, 0), (x, y, z) -> x >= 10 && x < 10 + th ? HitVfxCells.SOLID : HitVfxCells.OPEN);
+      ok(ex >= th && ex <= th + 0.26, "2-4a exit through " + t + " block(s) = " + ex);
+    }
+    for (int t : new int[]{1, 3}) {   // hit point 0.2 in front of the plate: the walk resolves the exit to one 0.25 step
+      final int th = t;
+      double ex = HitVfxMath.exitDistance(9.8, 64.5, 0.5, v(1, 0, 0), (x, y, z) -> x >= 10 && x < 10 + th ? HitVfxCells.SOLID : HitVfxCells.OPEN);
+      ok(ex >= th + 0.2 && ex <= th + 0.2 + 0.26, "2-4a exit resolution, " + t + " block(s): " + ex);
+    }
+    ok(HitVfxMath.exitDistance(10.0, 64.5, 0.5, v(1, 0, 0), (x, y, z) -> HitVfxCells.OPEN) == HitVfxMath.EXIT_GONE, "2-4a plate gone = 0.5");
+    ok(HitVfxMath.exitDistance(10.0, 64.5, 0.5, v(1, 0, 0), (x, y, z) -> x >= 10 ? HitVfxCells.SOLID : HitVfxCells.OPEN) == -1, "2-4a still solid after 8 = none");
+    ok(HitVfxMath.exitDistance(10.0, 64.5, 0.5, v(1, 0, 0), (x, y, z) -> x >= 12 ? HitVfxCells.UNLOADED : x >= 10 ? HitVfxCells.SOLID : HitVfxCells.OPEN) == -1, "2-4a unloaded = none");
+    ok(HitVfxMath.exitDistance(10.0, 64.5, 0.5, v(0, 0, 0), (x, y, z) -> HitVfxCells.SOLID) == -1, "2-4a no direction = none");
+    double diag = HitVfxMath.exitDistance(10.0, 64.0, 0.5, v(1, -1, 0), (x, y, z) -> x == 10 && y == 63 ? HitVfxCells.SOLID : HitVfxCells.OPEN);
+    ok(diag > 0.05 && diag < 1.6, "2-4a diagonal exit " + diag);
+    ok(HitVfxMath.exitDistance(10.0, 64.5, 0.5, v(1, 0, 0), (x, y, z) -> x == 11 ? HitVfxCells.SOLID : HitVfxCells.OPEN) >= 2.0, "2-4a gap then plate: exit after the plate");
+    // faces
+    ok(HitVfxMath.face(v(0, 1, 0)) == 1 && HitVfxMath.face(v(0, -1, 0)) == 0 && HitVfxMath.face(v(0, 0, -1)) == 2 && HitVfxMath.face(v(0, 0, 1)) == 3
+       && HitVfxMath.face(v(-1, 0, 0)) == 4 && HitVfxMath.face(v(1, 0, 0)) == 5, "2-4a faces");
+    ok(HitVfxMath.face(HitVfxMath.unit(1, 1, 0)) == -1 && HitVfxMath.face(null) == -1 && HitVfxMath.face(v(0.98, 0.2, 0)) == -1, "2-4a off-axis normal = unknown");
+    boolean axesOk = true;
+    for (int f = 0; f < 6; f++) {
+      double[][] ax = HitVfxMath.faceAxes(f); double[] nf = HitVfxMath.faceNormal(f);
+      double[] c = {ax[0][1] * ax[1][2] - ax[0][2] * ax[1][1], ax[0][2] * ax[1][0] - ax[0][0] * ax[1][2], ax[0][0] * ax[1][1] - ax[0][1] * ax[1][0]};
+      if (!(near(c[0], nf[0], 1e-9) && near(c[1], nf[1], 1e-9) && near(c[2], nf[2], 1e-9)) || HitVfxMath.face(nf) != f) axesOk = false;
+    }
+    ok(axesOk, "2-4a face axes u x v = normal (quads wind outwards)");
+    ok(HitVfxMath.faceNormal(-1) == null && HitVfxMath.faceAxes(9) == null, "2-4a unknown face");
+    ok(near(HitVfxMath.clampOnFace(40.02, 0.25, 40), 40.25, 1e-9) && near(HitVfxMath.clampOnFace(40.99, 0.25, 40), 40.75, 1e-9)
+       && near(HitVfxMath.clampOnFace(40.5, 0.25, 40), 40.5, 1e-9) && near(HitVfxMath.clampOnFace(40.5, 0.9, 40), 40.5, 1e-9), "2-4a decal kept on its face");
+    // wire
+    ok(HitVfxMath.qExit(-1) == 255 && HitVfxMath.qExit(Double.NaN) == 255 && HitVfxMath.dqExit(255) == -1 && HitVfxMath.qExit(99) == 254, "2-4a exit none / clamp");
+    ok(near(HitVfxMath.dqExit(HitVfxMath.qExit(2.5)), 2.5, 1.0 / 32) && near(HitVfxMath.dqExit(HitVfxMath.qExit(0.5)), 0.5, 1.0 / 32), "2-4a exit round trip");
+    HitSfxEvent ef = new HitSfxEvent(HitSfxKind.PENETRATE, HitSfxMaterial.STEEL, HitSfxCaliber.LARGE, 0, 1, 1, 2, 3, 4f, 0L, 0, 0, 0, 1f, 0f, 0f, -1f, 0f, 0f, 4, 2.5f);
+    ok(ef.face == 4 && ef.exit == 2.5f, "2-4a event keeps face / exit");
+    HitSfxEvent eb = new HitSfxEvent(HitSfxKind.PENETRATE, HitSfxMaterial.STEEL, HitSfxCaliber.LARGE, 0, 1, 1, 2, 3, 4f, 0L, 0, 0, 0, 1f, 0f, 0f, -1f, 0f, 0f, 7, Float.NaN);
+    ok(eb.face == -1 && eb.exit == -1f && ev.face == -1 && ev.exit == -1f, "2-4a bad face / exit = unknown");
+    // marks
+    HitVfxMarks sc = HitVfxMarks.of(HitSfxKind.RICOCHET, HitSfxMaterial.STEEL, HitSfxCaliber.LARGE, 1, -1, 10, 0, 1);
+    ok(sc.decal == HitVfxMarks.DECAL_SCRAPE && sc.halfU > sc.halfV && sc.hot == 15 && !sc.spall(), "2-4a ricochet = scrape, no spall");
+    HitVfxMarks dn = HitVfxMarks.of(HitSfxKind.NONPEN, HitSfxMaterial.STEEL, HitSfxCaliber.MEDIUM, 1, -1, 10, 0, 1);
+    ok(dn.decal == HitVfxMarks.DECAL_DENT && dn.halfU == dn.halfV && dn.hot == 25, "2-4a non-pen = dent");
+    HitVfxMarks hl = HitVfxMarks.of(HitSfxKind.PENETRATE, HitSfxMaterial.STEEL, HitSfxCaliber.LARGE, 1, 1.0, 10, 0, 1);
+    ok(hl.decal == HitVfxMarks.DECAL_HOLE && hl.hot == 40 && hl.spall() && hl.spallSparks == 55 && hl.spallChips == 12 && hl.spallEmbers == 16, "2-4a penetration = hole + spall");
+    ok(!HitVfxMarks.of(HitSfxKind.PENETRATE, HitSfxMaterial.STEEL, HitSfxCaliber.LARGE, 1, -1, 10, 0, 1).spall(), "2-4a no exit = no spall");
+    HitVfxMarks hm = HitVfxMarks.of(HitSfxKind.PENETRATE, HitSfxMaterial.STEEL, HitSfxCaliber.LARGE, 1, 1.0, 10, HitVfxPlan.SETTING_MINIMAL, 1);
+    ok(hm.spall() && hm.spallSparks + hm.spallChips + hm.spallEmbers + hm.spallSmoke == 0 && hm.decal == HitVfxMarks.DECAL_HOLE, "2-4a minimal: spall flash only, mark kept");
+    ok(HitVfxMarks.of(HitSfxKind.PENETRATE, HitSfxMaterial.STEEL, HitSfxCaliber.LARGE, 1, 1.0, 60, 0, 1).spallSparks == Math.round(55 * 0.6), "2-4a spall follows distance");
+    ok(HitVfxMarks.of(HitSfxKind.SURFACE, HitSfxMaterial.CONCRETE, HitSfxCaliber.MEDIUM, 1, -1, 10, 0, 1).decal == HitVfxMarks.DECAL_CHIP
+       && HitVfxMarks.of(HitSfxKind.SURFACE, HitSfxMaterial.WOOD, HitSfxCaliber.MEDIUM, 1, -1, 10, 0, 1).decal == HitVfxMarks.DECAL_SPLINTER, "2-4a stone chip / wood splinter");
+    ok(HitVfxMarks.of(HitSfxKind.SURFACE, HitSfxMaterial.EARTH, HitSfxCaliber.LARGE, 1, -1, 10, 0, 1) == HitVfxMarks.NONE
+       && HitVfxMarks.of(HitSfxKind.SURFACE, HitSfxMaterial.WATER, HitSfxCaliber.LARGE, 1, -1, 10, 0, 1) == HitVfxMarks.NONE, "2-4a earth / water leave nothing");
+    ok(HitVfxMarks.of(HitSfxKind.PENETRATE, HitSfxMaterial.STEEL, HitSfxCaliber.LARGE, 1, 1.0, 192.5, 0, 1) == HitVfxMarks.NONE, "2-4a beyond 192 nothing stays");
+    ok(HitVfxMarks.of(HitSfxKind.FLYBY_SUPER, HitSfxMaterial.STEEL, HitSfxCaliber.SMALL, 1, -1, 5, 0, 1) == HitVfxMarks.NONE, "2-4a flyby none");
+    ok(HitVfxMarks.of(HitSfxKind.SURFACE, HitSfxMaterial.STEEL, HitSfxCaliber.MEDIUM, 1, -1, 10, 0, 1).halfU < dn.halfU, "2-4a deck landing dent is smaller");
+    for (HitSfxKind k : new HitSfxKind[]{HitSfxKind.RICOCHET, HitSfxKind.NONPEN, HitSfxKind.PENETRATE}) {
+      HitVfxMarks s1 = HitVfxMarks.of(k, HitSfxMaterial.STEEL, HitSfxCaliber.SMALL, 1, 1, 10, 0, 1), m1 = HitVfxMarks.of(k, HitSfxMaterial.STEEL, HitSfxCaliber.MEDIUM, 1, 1, 10, 0, 1),
+                  l1 = HitVfxMarks.of(k, HitSfxMaterial.STEEL, HitSfxCaliber.LARGE, 1, 1, 10, 0, 1);
+      ok(s1.halfU <= m1.halfU && m1.halfU <= l1.halfU && s1.halfV <= m1.halfV && m1.halfV <= l1.halfV && s1.total() <= m1.total() && m1.total() <= l1.total(), "2-4a mark calibre order " + k);
+    }
+    ok(hl.total() == 2 + 1 + 55 + 12 + 16 + 2, "2-4a marks total " + hl.total());
     System.out.println("CHECKS pass=" + pass + " fail=" + fail);
     System.exit(fail == 0 ? 0 : 1);
   }
@@ -175,6 +242,21 @@ MUTATIONS = [
     ("intensity-unclamped", "HitVfxPlan.java", "Math.max(0.25, Math.min(2.0,", "Math.max(0.0, Math.min(9.0,"),
     ("event-nan-kept", "HitSfxEvent.java", "return Float.isFinite(v) ? v : 0f;", "return v;"),
     ("steel-landing-full", "HitVfxPlan.java", "double weak = steel && kind == HitSfxKind.SURFACE ? 0.6 : 1.0;", "double weak = 1.0;"),
+    ("exit-step-0.5", "HitVfxMath.java", "EXIT_STEP = 0.25,", "EXIT_STEP = 0.5,"),
+    ("exit-gone-is-none", "HitVfxMath.java", "else if (t > EXIT_LOOK) return EXIT_GONE;", "else if (t > EXIT_LOOK) return -1;"),
+    ("exit-unloaded-passes", "HitVfxMath.java", "if (c == HitVfxCells.UNLOADED) return -1;", ""),
+    ("exit-at-entry", "HitVfxMath.java", "if (c == HitVfxCells.SOLID) inside = true;", "if (c == HitVfxCells.SOLID) return t;"),
+    ("face-loose", "HitVfxMath.java", "if (Math.abs(n[1]) >= 0.99) return n[1] > 0 ? 1 : 0;", "if (Math.abs(n[1]) >= 0.5) return n[1] > 0 ? 1 : 0;"),
+    ("face-axes-wound-in", "HitVfxMath.java", "case 5: return new double[][]{y, z};", "case 5: return new double[][]{z, y};"),
+    ("clamp-off", "HitVfxMath.java", "return Math.max(cell + h, Math.min(cell + 1 - h, coord));", "return coord;"),
+    ("qexit-scale-10", "HitVfxMath.java", "Math.round(t * 16.0)", "Math.round(t * 10.0)"),
+    ("event-face-unchecked", "HitSfxEvent.java", "this.face = face >= 0 && face <= 5 ? face : -1;", "this.face = face;"),
+    ("ricochet-dent", "HitVfxMarks.java", "decal = DECAL_SCRAPE;", "decal = DECAL_DENT;"),
+    ("spall-without-exit", "HitVfxMarks.java", "kind == HitSfxKind.PENETRATE && exit >= 0 && Double.isFinite(exit)", "kind == HitSfxKind.PENETRATE"),
+    ("spall-ignores-setting", "HitVfxMarks.java", "HitVfxPlan.lod(distance, caliber) * HitVfxPlan.settingFactor(setting) * inten", "HitVfxPlan.lod(distance, caliber) * inten"),
+    ("marks-far", "HitVfxMarks.java", "distance > HitVfxPlan.FAR) return NONE;", "distance > 999) return NONE;"),
+    ("earth-marks", "HitVfxMarks.java", "decal = DECAL_NONE;\n\t\t\tu = v = 0f;", "decal = DECAL_CHIP;\n\t\t\tu = v = 0.1f;"),
+    ("deck-dent-full", "HitVfxMarks.java", "(kind == HitSfxKind.SURFACE ? 0.7f : 1f)", "(kind == HitSfxKind.SURFACE ? 1f : 1f)"),
 ]
 
 
@@ -223,8 +305,8 @@ def source_contract():
     """Acceptance 4b (supplementary to the tests above)."""
     out = []
     net = read("sfx/hit/HitSfxNetwork.java")
-    if 'PROTOCOL = "2"' not in net:
-        out.append("hitsfx protocol is not 2")
+    if 'PROTOCOL = "3"' not in net:
+        out.append("hitsfx protocol is not 3")
     main = read("network/RadarAddonNetwork.java")
     if not re.search(r'PROTOCOL(?:_VERSION)?\s*=\s*"377"', main):
         out.append("main protocol changed")
@@ -238,6 +320,13 @@ def source_contract():
     pkt = read("sfx/hit/HitSfxBatchPacket.java")
     if "ShipAnchorCodec.write" not in pkt or "ShipAnchorCodec.read" not in pkt or pkt.count("HitVfxMath.q(") != 6 or pkt.count("HitVfxMath.dq(") != 6:
         out.append("packet does not carry anchor + 6 quantised components both ways")
+    if "HitVfxMath.qExit(e.exit)" not in pkt or "HitVfxMath.dqExit(buf.readUnsignedByte())" not in pkt or "e.face >= 0 ? e.face : 255" not in pkt:
+        out.append("packet does not carry face + exit both ways (VFX-HIT-2)")
+    r = subprocess.run(["git", "-C", ROOT, "diff", "--quiet", "ee661765d", "--", "src/main/java/com/yourname/radaraddon/destruction",
+                        "src/main/java/com/yourname/radaraddon/client/fx/BackfaceFx.java", "src/main/java/com/yourname/radaraddon/client/fx/BackfaceBurst.java",
+                        "src/main/java/com/yourname/radaraddon/client/particle/BackfaceChipParticle.java"], capture_output=True)
+    if r.returncode not in (0, 128):
+        out.append("OP-01 files changed (VFX-HIT-2 must not touch them)")
     for f in ["client/HitVfxClient.java", "client/HitVfxRenderType.java", "client/particle/HitSparkParticle.java",
               "client/particle/HitGlowParticle.java", "client/particle/HitSparkParticleProvider.java", "client/particle/HitGlowParticleProvider.java"]:
         try:
