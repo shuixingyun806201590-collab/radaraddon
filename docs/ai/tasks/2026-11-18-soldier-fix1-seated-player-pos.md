@@ -200,7 +200,7 @@
   - 合同：4 个文件里没有读原始坐标，白名单除外。
 - **回归**（4.2）：复制当前树，把 `SiegeInfantry`、`SiegeGroup`、`SoldierHearing`、`SoldierPlayers` 用 `git show bcb6d0b52:` 还原，跑 soldierfix1 段：18 项通过、6 项失败，退出码 1。失败的是 3 个文件的"读原始坐标"检查，以及缓存清理、声音换算、扇区口径三条合同。符合"在旧代码上失败"。
 - **编译**：未编译，容器里没有 Gradle。
-- **完整变异与 SIEGE 测试**：结果见下一行。
+- **完整变异与 SIEGE 测试**：`test_soldier_rules.py` 带变异体完整跑，44 个变异体全部被杀，其中新增 4 个；S8 之前的旧代码上合同检查照常失败。SIEGE 的 `air_entry` / `air_trace` / `glue` / `hud_cache` / `rules` 全过，`tanks --no-mutants` 4503 项 0 失败，跑完已还原预览图。
 
 ## 8 风险与未知
 - 修后坐车进城会明显变难（第 5 段），需要用户实跑确认能不能接受。
