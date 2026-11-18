@@ -1125,7 +1125,8 @@ def trace(javac, java, gunnery_src):
 
 
 def unheld_identity_row(javac, java, gunnery_src=None):
-    base = "origin/integrate-20261014"
+    # pinned to the last integrate before CREW-P3 (its GroundGunnery has no Q9 gate); origin/integrate now holds P3 itself
+    base = "46177db41"
     old = subprocess.run(["git", "show", base + ":src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunnery.java"],
                          cwd=REPO, capture_output=True, text=True)
     name = "static:q9-unheld-ai-bitwise-identical"
