@@ -154,6 +154,69 @@ public final class CrewTestClient {
         }
     }
 
+    // ---- PA-2 probe (acceptance 3 / 6): each trooper on a carrier, drawn position in cabin coordinates: frames outside the
+    //      cabin (box plus the tail door's outside cell) and the drawn position's lag behind his server position in the cabin
+    private static int p2Frames, p2Out, p2Skipped, p2Lagged, p2Stale;
+    private static double p2Worst, p2MaxLag;
+
+    public static synchronized String p2Summary() {
+        return String.format(java.util.Locale.ROOT, "PA2-PROBE carrier frames %d, drawn outside the cabin %d (worst %.2f), lag max %.2f (frames over 0.65: %d), not drawn (inconsistent) %d, not drawn (carrier still at its world point) %d",
+                p2Frames, p2Out, p2Worst, p2MaxLag, p2Lagged, p2Skipped, p2Stale);
+    }
+
+    @SubscribeEvent
+    public static void onRenderP2(net.minecraftforge.client.event.RenderLevelStageEvent e) {
+        if (!ParaP2Jump.on() || e.getStage() != net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.core.BlockPos so = ParaP2Jump.yardO;
+        if (mc.level == null || so == null || ParaP2Jump.shipId < 0) return;
+        org.valkyrienskies.core.api.ships.ClientShip ship = null;
+        for (var s : org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(mc.level).getLoadedShips())
+            if (s.getId() == ParaP2Jump.shipId) ship = s;
+        if (ship == null) return;
+        synchronized (CrewTestClient.class) {
+            for (net.minecraft.world.entity.Entity en : mc.level.entitiesForRendering()) {
+                if (!(en instanceof com.yourname.radaraddon.para.ParatrooperEntity pt) || !(en.getVehicle() instanceof com.yourname.radaraddon.para.ParaCarrierEntity)) continue;
+                if (com.yourname.radaraddon.para.client.ParatrooperRenderer.inconsistent(pt)) {
+                    p2Skipped++;
+                    continue;
+                }
+                if (com.yourname.radaraddon.para.client.ParatrooperRenderer.staleCarrier(pt)) {
+                    p2Stale++;
+                    continue;
+                }
+                net.minecraft.world.phys.Vec3 p = en.getPosition(e.getPartialTick());
+                org.joml.Vector3d l = org.valkyrienskies.mod.common.VSGameUtilsKt.isBlockInShipyard(mc.level, p)
+                        ? new org.joml.Vector3d(p.x, p.y, p.z)
+                        : ship.getRenderTransform().getWorldToShip().transformPosition(new org.joml.Vector3d(p.x, p.y, p.z));
+                l.sub(so.getX(), so.getY(), so.getZ());
+                p2Frames++;
+                double ox = Math.max(0, Math.max(-0.1 - l.x, l.x - 19.1)), oz = Math.max(0, Math.max(-0.1 - l.z, l.z - 7.1));
+                double oy = Math.max(0, Math.max(-0.5 - l.y, l.y - 6.5));
+                double out = Math.max(ox, Math.max(oy, oz));
+                if (out > 0) {
+                    p2Out++;
+                    p2Worst = Math.max(p2Worst, out);
+                    com.yourname.radaraddon.RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT, "PA2-PROBE out frame: %s cabin (%.2f, %.2f, %.2f)",
+                            en.getStringUUID().substring(0, 4), l.x, l.y, l.z));
+                }
+                net.minecraft.world.phys.Vec3 sv = ParaP2Jump.serverLocal.get(en.getUUID());
+                if (sv != null) {
+                    double lag = Math.hypot(l.x - sv.x, l.z - sv.z);           // drawn rider vs his carrier's server cabin point
+                    p2MaxLag = Math.max(p2MaxLag, lag);
+                    if (lag > 0.65) {
+                        p2Lagged++;
+                        com.yourname.radaraddon.RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT,
+                                "PA2-PROBE lag frame: %s lag %.2f drawn (%.2f, %.2f, %.2f) server carrier (%.2f, %.2f, %.2f) client carrier age %d tick %d pt %.2f | rider pos (%.2f, %.2f, %.2f) o (%.2f, %.2f, %.2f) carrier pos (%.2f, %.2f, %.2f) o (%.2f, %.2f, %.2f) rider age %d",
+                                en.getStringUUID().substring(0, 4), lag, l.x, l.y, l.z, sv.x, sv.y, sv.z, en.getVehicle().tickCount, mc.level.getGameTime(), e.getPartialTick(),
+                                en.getX(), en.getY(), en.getZ(), en.xo, en.yo, en.zo, en.getVehicle().getX(), en.getVehicle().getY(), en.getVehicle().getZ(),
+                                en.getVehicle().xo, en.getVehicle().yo, en.getVehicle().zo, en.tickCount));
+                    }
+                }
+            }
+        }
+    }
+
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
@@ -186,6 +249,14 @@ public final class CrewTestClient {
             String name = ParaP1Board.shot;
             ParaP1Board.shot = null;
             Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> { });
+        }
+        if (ParaP2Jump.on()) {
+            mc.options.hideGui = true;
+            if (mc.level != null && mc.level.getGameTime() % 200 == 0) com.yourname.radaraddon.RadarAddonMod.LOGGER.info(p2Summary());
+            if (ParaP2Jump.stopped) {
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.info(p2Summary());
+                mc.stop();
+            }
         }
         if (ParaP1Spike.on() || ParaP1Board.on() || CrewP1bTest.on() && !"wheel".equals(System.getProperty("crew.p1b"))) mc.options.hideGui = true;
         if (CrewP1bTest.stopped || ParaP1Spike.stopped || ParaP1Board.stopped || CrewVsTest.stopped || CrewP1Test.stopped || CrewDemoTest.stopped || CrewReviewTest.stopped || ParaSpikeTest.stopped) mc.stop();

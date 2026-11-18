@@ -1,0 +1,25 @@
+#!/bin/bash
+# PA-2 bench jar: the crew test mod (less its T5PackHumanoidLayer stand-in) + resources with the parachute assets, compiled
+# with the real crew / hullwalk / para / parachute (+ parachute client) sources of the pa2wt checkout (pa2files.sh).
+set -e
+W=/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/realgame
+P=/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/pa2wt
+M=$W/build/pa2mod
+rm -rf $M && mkdir -p $M/java
+cp -r $W/testmods/crew/java/. $M/java/ && find $M/java -name T5PackHumanoidLayer.java -delete
+cp -r $W/testmods/crew/resources $M/resources
+python3 $W/pa2assets.py $P/src/main/resources/assets/radaraddon $M/resources/assets/radaraddon
+python3 - "$P" "$M" <<'PY'
+import json, sys
+P, M = sys.argv[1], sys.argv[2]
+for f in ("zh_cn", "en_us"):
+    real = json.load(open(f"{P}/src/main/resources/assets/radaraddon/lang/{f}.json", encoding="utf-8"))
+    p = f"{M}/resources/assets/radaraddon/lang/{f}.json"
+    d = json.load(open(p, encoding="utf-8"))
+    for k, v in real.items():
+        if k.startswith("para.radaraddon") or "parachute" in k or "static_line" in k or "jump_light" in k: d[k] = v
+    json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+PY
+cd $W && rm -f testmods/pa2.jar && MIXIN_CONFIGS=mixins.crewtest.json bash build_mod.sh $M testmods/pa2.jar $($W/pa2files.sh) 2>&1 | grep -E "error|COMPILE|warning: \[" -A3 | head -30
+zip -q -d testmods/pa2.jar 'com/verr1/*' || true
+ls -la testmods/pa2.jar

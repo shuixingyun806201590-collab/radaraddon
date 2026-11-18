@@ -1,0 +1,37 @@
+package com.yourname.radaraddon;
+
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+
+/**
+ * CREW-P1 spike stand-in for the real mod class: the logger; PA-2 bench: when parachute/* is compiled in, its registries and
+ * channels (as the real mod and the PC-7 bench do) - looked up by name so the builds without it still load.
+ */
+@Mod(RadarAddonMod.MOD_ID)
+public class RadarAddonMod {
+    public static final String MOD_ID = "radaraddon";
+    public static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
+
+    public RadarAddonMod() {
+        LOGGER.info("[CREW self-test] mod constructed");
+        var bus = FMLJavaModLoadingContext.get().getModEventBus();
+        try {
+            Class.forName("com.yourname.radaraddon.parachute.ParachuteRegistry").getMethod("register", net.minecraftforge.eventbus.api.IEventBus.class).invoke(null, bus);
+            LOGGER.info("[CREW self-test] parachute registries registered");
+            bus.addListener((FMLCommonSetupEvent e) -> e.enqueueWork(() -> {
+                for (String c : new String[]{"com.yourname.radaraddon.parachute.DragChuteNetwork", "com.yourname.radaraddon.parachute.ParachuteNetwork"}) {
+                    try {
+                        Class.forName(c).getMethod("register").invoke(null);
+                    } catch (ReflectiveOperationException ex) {
+                        LOGGER.warn("[CREW self-test] {} not registered: {}", c, ex.toString());
+                    }
+                }
+            }));
+        } catch (ClassNotFoundException ex) {
+            LOGGER.info("[CREW self-test] no parachute package in this build");
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("parachute registries", ex);
+        }
+    }
+}
