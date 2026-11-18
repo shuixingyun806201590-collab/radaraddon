@@ -2234,6 +2234,11 @@ public final class SoldierChecks {
 
     static void peekTempo() {
         Random rng = new Random(47);
+        // integration 11-18: no hand sign while peeking or coming back (the call-out still sounds); elsewhere as before
+        check(SoldierBrain.shownPose(SoldierPose.AIM, SoldierBrain.PEEK, true) == SoldierPose.AIM && SoldierBrain.shownPose(SoldierPose.CROUCH, SoldierBrain.RETURN, true) == SoldierPose.CROUCH
+                && SoldierBrain.shownPose(SoldierPose.AIM, SoldierBrain.RETURN, true) == SoldierPose.AIM, "peek: no SIGNAL pose in PEEK / RETURN");
+        check(SoldierBrain.shownPose(SoldierPose.AIM, SoldierBrain.ENGAGE, true) == SoldierPose.SIGNAL && SoldierBrain.shownPose(SoldierPose.AIM, SoldierBrain.ENGAGE, false) == SoldierPose.AIM
+                && SoldierBrain.shownPose(SoldierPose.CROUCH, SoldierBrain.COVER, true) == SoldierPose.CROUCH, "peek: SIGNAL over AIM elsewhere as before");
         {   // full review: the peek's first round starts the peek's own burst - one round left over from an earlier fight does
             // not end the burst after one round (and its pause would outlast the peek)
             SoldierSense c = new SoldierSense();

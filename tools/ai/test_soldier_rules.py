@@ -170,6 +170,7 @@ MUTANTS = [
     ('soldier/SoldierSlide.java', 'double s = Math.min(speed, d);', 'double s = speed;', "peek"),
     ('soldier/SoldierDuel.java', '            if (side != 0) return new int[]{WIDE, side};\n            type = SHOULDER;', '            return new int[]{WIDE, side == 0 ? 1 : side};', "peek"),
     ('soldier/SoldierBrain.java', 'if (s.newHit || waitT >= SoldierDuel.WAIT_MAX) cycle = false;', 'if (s.newHit) cycle = false;', "peek"),
+    ('soldier/SoldierBrain.java', 'pose == SoldierPose.AIM && state != PEEK && state != RETURN ?', 'pose == SoldierPose.AIM ?', "peek"),
     ('soldier/SoldierBrain.java', '        if (cycle && (s.fallback || s.retreating)) {', '        if (false) {', "peek"),
     ('soldier/SoldierBrain.java', '                else if (s.peekBlocked && lost < SoldierDuel.PEEK_WINDOW) return WAIT;', '', "peek"),
     ('soldier/SoldierBrain.java', '            if (dryPeeks >= 3) { cycle = false; dryPeeks = 0; }', '', "peek"),

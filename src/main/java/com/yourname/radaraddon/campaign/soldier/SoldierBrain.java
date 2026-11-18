@@ -224,6 +224,14 @@ public final class SoldierBrain {
         if (state == RETURN) returnT = 0;
     }
 
+    /**
+     * The pose written to the entity: the brain's, or SIGNAL over an AIM while a contact call-out's hand sign runs. SOLDIER-ANIM-P
+     * (integration 11-18): not while peeking or on the way back - the peek fires as it shows itself (the call-out still sounds).
+     */
+    public static int shownPose(int pose, int state, boolean signalling) {
+        return signalling && pose == SoldierPose.AIM && state != PEEK && state != RETURN ? SoldierPose.SIGNAL : pose;
+    }
+
     private int choose(SoldierSense s) {
         if (s.yieldTank) return YIELD;
         // SOLDIER-4A: a squad duck (aircraft / blast) - only while nothing is in sight: a soldier who sees a target fights on

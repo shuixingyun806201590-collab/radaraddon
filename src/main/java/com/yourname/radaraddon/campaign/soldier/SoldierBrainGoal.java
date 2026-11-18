@@ -293,7 +293,7 @@ public final class SoldierBrainGoal extends Goal {
         unstick(l, now);
 
         // SOLDIER-4A-S: a walk is not stopped before it has lasted SoldierPose.DWELL ticks (no walk-stop-walk flicker)
-        int want = now < signalUntil && brain.pose == SoldierPose.AIM ? SoldierPose.SIGNAL : brain.pose;
+        int want = SoldierBrain.shownPose(brain.pose, brain.state, now < signalUntil);
         int next = SoldierPose.settle(poseNow, want, poseHeld);
         if (next == poseNow) poseHeld++;
         else { poseNow = next; poseHeld = 0; }
