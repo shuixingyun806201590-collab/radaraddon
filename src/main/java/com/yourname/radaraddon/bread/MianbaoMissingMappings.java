@@ -13,6 +13,7 @@ import net.minecraftforge.registries.MissingMappingsEvent;
 /**
  * 旧包 {@code mianbaos_modernwarfare:*} → {@code radaraddon:*}。
  * 同 path 优先；烟雾发射器高度/左右/装填变体折叠到三个本体。
+ * 方块实体类型不进存档快照，这里收不到它们的缺失事件；其别名见 {@link BreadLegacyAliases}。
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class MianbaoMissingMappings {
@@ -28,6 +29,8 @@ public final class MianbaoMissingMappings {
 		remap(event, ForgeRegistries.Keys.BLOCK_ENTITY_TYPES, ForgeRegistries.BLOCK_ENTITY_TYPES);
 		remap(event, ForgeRegistries.Keys.SOUND_EVENTS, ForgeRegistries.SOUND_EVENTS);
 		remap(event, ForgeRegistries.Keys.PARTICLE_TYPES, ForgeRegistries.PARTICLE_TYPES);
+		// BREAD-B1: potion effects are in the world snapshot too (11 ported, same path)
+		remap(event, ForgeRegistries.Keys.MOB_EFFECTS, ForgeRegistries.MOB_EFFECTS);
 	}
 
 	private static <T> void remap(MissingMappingsEvent event, ResourceKey<? extends Registry<T>> key,
@@ -55,9 +58,8 @@ public final class MianbaoMissingMappings {
 
 	private static String aliasPath(IForgeRegistry<?> registry, String path) {
 		boolean be = registry == ForgeRegistries.BLOCK_ENTITY_TYPES;
-		if ("radio".equals(path)) {
-			return "company_hall";
-		}
+		// "radio" is not aliased any more: radaraddon:radio (the decorative radio) has the same path and wins above
+		// (BREAD-FULL M1, user 11-18). It used to fall back to company_hall.
 		if ("seatblock_2".equals(path)) {
 			return "seatblock";
 		}

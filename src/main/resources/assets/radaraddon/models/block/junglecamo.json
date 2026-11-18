@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/san_se_shan_qu_mi_cai_pian_",
+  "textures": {
+    "all": "radaraddon:block/san_se_shan_qu_mi_cai_",
+    "particle": "radaraddon:block/san_se_shan_qu_mi_cai_",
+    "0": "radaraddon:block/san_se_shan_qu_mi_cai_"
+  },
+  "render_type": "cutout_mipped"
+}

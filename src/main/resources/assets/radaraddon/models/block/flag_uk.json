@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/ying_guo_guo_qi_",
+  "textures": {
+    "all": "radaraddon:block/ying_guo_guo_qi_",
+    "particle": "radaraddon:block/ying_guo_guo_qi_",
+    "0": "radaraddon:block/ying_guo_guo_qi_"
+  },
+  "render_type": "cutout_mipped"
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/xiao_xing_pao_shou_jing_lu_se_",
+  "textures": {
+    "all": "radaraddon:block/xiao_xing_pao_shou_jing_lu_se_",
+    "particle": "radaraddon:block/xiao_xing_pao_shou_jing_lu_se_",
+    "1": "radaraddon:block/xiao_xing_pao_shou_jing_lu_se_"
+  },
+  "render_type": "solid"
+}

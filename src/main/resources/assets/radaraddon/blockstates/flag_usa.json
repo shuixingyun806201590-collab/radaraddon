@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/flag_usa"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/flag_usa",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/flag_usa",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/flag_usa",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "radaraddon:block/flag_usa",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "radaraddon:block/flag_usa",
+      "x": 90
+    }
+  }
+}

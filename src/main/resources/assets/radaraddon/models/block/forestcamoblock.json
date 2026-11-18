@@ -1,0 +1,8 @@
+{
+  "parent": "block/cube_all",
+  "textures": {
+    "all": "radaraddon:block/cong_lin_mi_cai_",
+    "particle": "radaraddon:block/cong_lin_mi_cai_"
+  },
+  "render_type": "cutout_mipped"
+}
