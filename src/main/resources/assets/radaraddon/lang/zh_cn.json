@@ -2861,5 +2861,16 @@
   "subtitles.radaraddon.hit_penetrate": "装甲被击穿",
   "subtitles.radaraddon.hit_nonpen": "炮弹撞击装甲",
   "subtitles.radaraddon.hit_surface": "弹着",
-  "subtitles.radaraddon.hit_flyby": "弹丸掠过"
+  "subtitles.radaraddon.hit_flyby": "弹丸掠过",
+  "radaraddon.soldier.friendly_tag": "友",
+  "radaraddon.soldier.squad.no_level": "[友军] 这里不能刷兵",
+  "radaraddon.soldier.squad.no_entity": "[友军] 友方士兵实体未注册",
+  "radaraddon.soldier.squad.seated": "[友军] 坐在载具上时不能下这个命令，下车后再试",
+  "radaraddon.soldier.squad.full": "[友军] 已到上限（每人 %s 个，全服 %s 个）",
+  "radaraddon.soldier.squad.spawned": "[友军] 刷出 %s 个（想要 %s 个）",
+  "radaraddon.soldier.squad.no_point": "[友军] 准星没有指到已加载的地面",
+  "radaraddon.soldier.squad.attack": "[友军] %s 个兵向 %s %s %s 推进",
+  "radaraddon.soldier.squad.hold": "[友军] %s 个兵原地守",
+  "radaraddon.soldier.squad.follow": "[友军] %s 个兵跟随",
+  "radaraddon.soldier.squad.dismiss": "[友军] 遣散 %s 个兵"
 }

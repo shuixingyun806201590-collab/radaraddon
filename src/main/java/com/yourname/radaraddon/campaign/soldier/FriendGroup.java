@@ -1,0 +1,356 @@
+package com.yourname.radaraddon.campaign.soldier;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.campaign.CampaignIntel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * SOLDIER-4D2a: the player's soldiers as a soldier group - per level and owner, the loaded, living ones (joined / left as they
+ * are added to / removed from a level; cleared on level unload and server stop, PL-022 #10), cut into squads of four (the MG
+ * gunner at member 0), and once a second their points: behind the owner (following - only when the owner stands in the world,
+ * not seated: TK-004, else where each stands), a held spot, or a point to move on. No town memory and no shared vision (PL-022
+ * #4: sighted does nothing); the line of fire is blocked by any of the owner's soldiers and by any player (PL-022 #2). A soldier
+ * joining past the owner's 8 or the server's 32 is idle (does not think). The pure rules are FriendRules (tested offline). Server thread only. Top-level class.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class FriendGroup implements SoldierGroup {
+    public static final FriendGroup INSTANCE = new FriendGroup();
+    public static final int PER_OWNER = FriendRules.PER_OWNER, ALL = FriendRules.ALL, SQUAD = FriendRules.SQUAD;
+
+    private static final Map<ServerLevel, Map<UUID, List<FriendlySoldier>>> REG = new IdentityHashMap<>();
+    /** Per owner: its squads, each four slots (null = free). */
+    private static final Map<UUID, List<FriendlySoldier[]>> SLOTS = new LinkedHashMap<>();
+    private static final Map<FriendlySoldier[], SoldierSquad> SQUADS = new IdentityHashMap<>();
+
+    private FriendGroup() {}
+
+    // ---------------- register ----------------
+
+    /** The player's soldiers loaded in this level (read only). */
+    static List<FriendlySoldier> all(ServerLevel l) {
+        Map<UUID, List<FriendlySoldier>> m = REG.get(l);
+        if (m == null) return Collections.emptyList();
+        List<FriendlySoldier> out = new ArrayList<>();
+        for (List<FriendlySoldier> v : m.values()) out.addAll(v);
+        return out;
+    }
+
+    /** An owner's loaded soldiers in this level (never null). */
+    static List<FriendlySoldier> of(ServerLevel l, UUID owner) {
+        Map<UUID, List<FriendlySoldier>> m = REG.get(l);
+        List<FriendlySoldier> v = m == null || owner == null ? null : m.get(owner);
+        return v == null ? Collections.emptyList() : Collections.unmodifiableList(v);
+    }
+
+    static int countAll() {
+        int n = 0;
+        for (Map<UUID, List<FriendlySoldier>> m : REG.values()) for (List<FriendlySoldier> v : m.values()) n += v.size();
+        return n;
+    }
+
+    static int countOwner(UUID owner) {
+        int n = 0;
+        for (Map<UUID, List<FriendlySoldier>> m : REG.values()) { List<FriendlySoldier> v = m.get(owner); if (v != null) n += v.size(); }
+        return n;
+    }
+
+    /** A soldier added to a live level: registered; over the limits it stays idle, else it takes a squad slot. */
+    static void join(FriendlySoldier s) {
+        if (s.owner == null || !(s.level() instanceof ServerLevel l)) return;
+        int own = countOwner(s.owner), all = countAll();
+        REG.computeIfAbsent(l, k -> new LinkedHashMap<>()).computeIfAbsent(s.owner, k -> new ArrayList<>()).add(s);
+        if (own >= PER_OWNER || all >= ALL) {
+            s.idle = true;
+            RadarAddonMod.LOGGER.info("[Soldier] friendly soldier {} of {} idle: over the limit ({} of {}, {} of {} in all)", s.getId(), s.owner, own, PER_OWNER, all, ALL);
+            return;
+        }
+        s.idle = false;
+        List<FriendlySoldier[]> squads = SLOTS.computeIfAbsent(s.owner, k -> new ArrayList<>());
+        boolean mg = s.kind() == SoldierKind.LMG;
+        for (FriendlySoldier[] q : squads) {
+            int m = FriendRules.slot(taken(q), mg);
+            if (m >= 0) { place(s, q, m); return; }
+        }
+        FriendlySoldier[] q = new FriendlySoldier[SQUAD];
+        squads.add(q);
+        SQUADS.put(q, new SoldierSquad(FriendRules.nextSquadId(), -1, -1, s.getX(), s.getZ()));
+        place(s, q, FriendRules.slot(taken(q), mg));
+    }
+
+    private static boolean[] taken(FriendlySoldier[] q) {
+        boolean[] t = new boolean[q.length];
+        for (int i = 0; i < q.length; i++) t[i] = q[i] != null;
+        return t;
+    }
+
+    private static void place(FriendlySoldier s, FriendlySoldier[] q, int m) {
+        q[m] = s;
+        SoldierSquad data = SQUADS.get(q);
+        s.squadData = data;
+        s.squad = data.id;
+        s.member = m;
+    }
+
+    static void leave(FriendlySoldier s) {
+        if (s.owner == null) return;
+        for (Map<UUID, List<FriendlySoldier>> m : REG.values()) { List<FriendlySoldier> v = m.get(s.owner); if (v != null) v.remove(s); }
+        List<FriendlySoldier[]> squads = SLOTS.get(s.owner);
+        if (squads != null) {
+            for (FriendlySoldier[] q : squads) for (int i = 0; i < q.length; i++) if (q[i] == s) q[i] = null;
+            squads.removeIf(q -> { boolean empty = true; for (FriendlySoldier o : q) if (o != null) empty = false; if (empty) SQUADS.remove(q); return empty; });
+        }
+        s.squadData = null;
+        s.squad = -1;
+    }
+
+    @SubscribeEvent
+    public static void unload(LevelEvent.Unload e) {
+        if (e.getLevel() instanceof ServerLevel l) {
+            Map<UUID, List<FriendlySoldier>> m = REG.remove(l);
+            if (m != null) for (List<FriendlySoldier> v : m.values()) for (FriendlySoldier s : new ArrayList<>(v)) leave(s);
+        }
+    }
+
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent e) {
+        REG.clear();
+        SLOTS.clear();
+        SQUADS.clear();
+        FriendRules.resetSquadIds();
+    }
+
+    // ---------------- once a second: points ----------------
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ServerTickEvent e) {
+        if (e.phase != TickEvent.Phase.END || REG.isEmpty()) return;
+        var server = e.getServer();
+        if (server == null || server.getTickCount() % 20 != 0) return;
+        for (Map.Entry<ServerLevel, Map<UUID, List<FriendlySoldier>>> lv : REG.entrySet()) {
+            ServerLevel l = lv.getKey();
+            for (Map.Entry<UUID, List<FriendlySoldier>> ow : lv.getValue().entrySet()) refresh(l, ow.getKey(), ow.getValue());
+        }
+    }
+
+    private static void refresh(ServerLevel l, UUID ownerId, List<FriendlySoldier> list) {
+        ServerPlayer owner = l.getServer().getPlayerList().getPlayer(ownerId);
+        // TK-004: the owner's world position only when standing in this level's world (never a seat's shipyard position)
+        Vec3 at = owner != null && owner.level() == l && !owner.isPassenger() && CampaignIntel.playerShip(owner) == 0 ? SoldierPlayers.at(l, owner) : null;
+        boolean ok = at != null && SoldierWhere.inWorld(at.x, at.z);
+        // a squad's point to move on, reached by most of it: hold there from now on
+        List<FriendlySoldier[]> squads = SLOTS.getOrDefault(ownerId, Collections.emptyList());
+        for (FriendlySoldier[] q : squads) {
+            Vec3 a = null;
+            List<double[]> pos = new ArrayList<>();
+            for (FriendlySoldier s : q) if (s != null && s.isAlive()) { if (s.attack != null) a = s.attack; pos.add(new double[]{s.getX(), s.getZ()}); }
+            if (a == null || pos.isEmpty()) continue;
+            double[] xs = new double[pos.size()], zs = new double[pos.size()];
+            for (int i = 0; i < xs.length; i++) { xs[i] = pos.get(i)[0]; zs[i] = pos.get(i)[1]; }
+            if (SoldierPatrol.arrived(a.x, a.z, xs, zs)) for (FriendlySoldier s : q) if (s != null && s.attack != null) { s.hold = BlockPos.containing(s.attack); s.attack = null; }
+        }
+        for (FriendlySoldier s : list) {
+            if (s.idle || !s.isAlive()) continue;
+            int n = 0;
+            for (FriendlySoldier[] q : squads) for (FriendlySoldier o : q) if (o == s) for (FriendlySoldier p : q) if (p != null) n++;
+            double[] g = FriendRules.goal(s.attack == null ? null : new double[]{s.attack.x, s.attack.z}, s.hold == null ? null : new double[]{s.hold.getX() + .5, s.hold.getZ() + .5},
+                    ok, ok ? at.x : 0, ok ? at.z : 0, owner == null ? 0 : owner.getYRot(), s.getX(), s.getZ(), s.member, n);
+            s.goalX = g[0];
+            s.goalZ = g[1];
+            s.hasGoal = true;
+            s.catchingUp = s.attack == null && s.hold == null && ok && Math.hypot(at.x - s.getX(), at.z - s.getZ()) > FriendRules.CATCH_UP;
+            if (s.squadData != null) { s.squadData.goalX = g[0]; s.squadData.goalZ = g[1]; }
+        }
+    }
+
+    // ---------------- orders (SoldierCommands, OP 2) ----------------
+
+    /** Seated (a vehicle, a hull): the player's position may be the shipyard's (TK-004) - no orders that need it. */
+    static boolean seated(ServerPlayer p) {
+        return p.isPassenger() || CampaignIntel.playerShip(p) != 0;
+    }
+
+    /** n of the player's soldiers 6-10 blocks ahead (an MG gunner first in every four), within the owner's and the server's room. */
+    static FriendReply spawn(ServerPlayer p, int want) {
+        if (!(p.level() instanceof ServerLevel l) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(l)) return new FriendReply("radaraddon.soldier.squad.no_level");
+        if (SoldierContent.FRIENDLY == null) return new FriendReply("radaraddon.soldier.squad.no_entity");
+        if (seated(p)) return new FriendReply("radaraddon.soldier.squad.seated");
+        int n = FriendRules.room(countOwner(p.getUUID()), countAll(), want);
+        if (n <= 0) return new FriendReply("radaraddon.soldier.squad.full", PER_OWNER, ALL);
+        SoldierWorld w = new SoldierWorld(l);
+        Vec3 look = p.getLookAngle();
+        double hx = look.x, hz = look.z, len = Math.hypot(hx, hz);
+        if (len < 1e-3) { hx = 0; hz = 1; } else { hx /= len; hz /= len; }
+        int made = 0;
+        for (int i = 0; i < n; i++) {
+            double d = 6 + (i / 3) * 2, side = (i % 3 - 1) * 1.5;
+            double x = p.getX() + hx * d - hz * side, z = p.getZ() + hz * d + hx * side;
+            int bx = net.minecraft.util.Mth.floor(x), bz = net.minecraft.util.Mth.floor(z), by = p.getBlockY();
+            int found = Integer.MIN_VALUE;
+            for (int dy = 3; dy >= -4 && found == Integer.MIN_VALUE; dy--) if (w.standable(bx, by + dy, bz)) found = by + dy;
+            if (found == Integer.MIN_VALUE) continue;
+            FriendlySoldier s = SoldierContent.FRIENDLY.create(l);
+            if (s == null) continue;
+            s.owner = p.getUUID();
+            s.setKind(i % SQUAD == 0 ? SoldierKind.LMG : SoldierKind.RIFLE);
+            float yaw = p.getYRot();
+            s.moveTo(bx + .5, found, bz + .5, yaw, 0f);
+            s.yBodyRot = yaw;
+            s.yHeadRot = yaw;
+            if (l.addFreshEntity(s)) made++;
+        }
+        return new FriendReply("radaraddon.soldier.squad.spawned", made, n);
+    }
+
+    /** hold / follow / dismiss for all the owner's loaded soldiers; returns how many. */
+    static int order(ServerPlayer p, String what) {
+        if (!(p.level() instanceof ServerLevel l)) return 0;
+        int n = 0;
+        for (FriendlySoldier s : new ArrayList<>(of(l, p.getUUID()))) {
+            switch (what) {
+                case "hold" -> { s.hold = s.blockPosition(); s.attack = null; }
+                case "follow" -> { s.hold = null; s.attack = null; }
+                case "dismiss" -> s.discard();
+                default -> { continue; }
+            }
+            n++;
+        }
+        return n;
+    }
+
+    /**
+     * Move on the point the player looks at: not seated (the eyes are then in the world, TK-004); a march along the look from
+     * loaded chunks only (SoldierShot.march: the last free cell before the first solid one, 64 blocks); the point in the world.
+     */
+    static FriendReply attack(ServerPlayer p) {
+        if (!(p.level() instanceof ServerLevel l)) return new FriendReply("radaraddon.soldier.squad.no_level");
+        if (seated(p)) return new FriendReply("radaraddon.soldier.squad.seated");
+        SoldierWorld w = new SoldierWorld(l);
+        Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+        int[] c = SoldierShot.march(eye.x, eye.y, eye.z, new double[]{look.x, look.y, look.z}, 0.5, 64, (x, y, z) ->
+                l.getChunkSource().getChunkNow(x >> 4, z >> 4) == null ? SoldierShot.CELL_UNLOADED : w.solid(x, y, z) ? SoldierShot.CELL_SOLID : SoldierShot.CELL_FREE);
+        if (c == null || !SoldierWhere.inWorld(c[0] + .5, c[2] + .5)) return new FriendReply("radaraddon.soldier.squad.no_point");
+        Vec3 at = new Vec3(c[0] + .5, c[1], c[2] + .5);
+        int n = 0;
+        for (FriendlySoldier s : of(l, p.getUUID())) { s.attack = at; s.hold = null; n++; }
+        return new FriendReply("radaraddon.soldier.squad.attack", n, c[0], c[1], c[2]);
+    }
+
+    // ---------------- deaths ----------------
+
+    /** A fallen soldier: only another side's soldier's spot is a trade (never a player's: no turning on the owner), "man down". */
+    static void down(FriendlySoldier s, Entity killer, long now) {
+        SoldierSquad q = s.squadData;
+        if (q == null) return;
+        if (killer instanceof SoldierMob k && SoldierSide.hostile(k.side(), s.side())) {
+            q.tradeX = k.getX();
+            q.tradeY = k.getY();
+            q.tradeZ = k.getZ();
+            q.tradeAt = now;
+        }
+        if (!(s.level() instanceof ServerLevel l)) return;
+        List<FriendlySoldier> mates = new ArrayList<>();
+        for (FriendlySoldier o : of(l, s.owner)) if (o != s && o.isAlive() && o.squad == s.squad) mates.add(o);
+        double[] dist = new double[mates.size()];
+        for (int i = 0; i < dist.length; i++) dist[i] = mates.get(i).distanceTo(s);
+        int i = SoldierShout.nearestWithin(dist, SoldierShout.MAN_DOWN_RANGE);
+        if (i >= 0 && q.shout(SoldierShout.MAN_DOWN, now)) mates.get(i).shout(SoldierShout.MAN_DOWN, now);
+    }
+
+    // ---------------- SoldierGroup ----------------
+
+    private static FriendlySoldier f(SoldierBody b) {
+        return (FriendlySoldier) b;
+    }
+
+    @Override
+    public SoldierSquad squad(SoldierBody b) {
+        FriendlySoldier s = f(b);
+        return s.idle ? null : s.squadData;
+    }
+
+    @Override
+    public Collection<? extends SoldierBody> mates(SoldierBody b) {
+        FriendlySoldier s = f(b);
+        return s.level() instanceof ServerLevel l ? of(l, s.owner) : Collections.emptyList();
+    }
+
+    @Override
+    public double[] aside(SoldierBody b) {
+        return null;
+    }
+
+    @Override
+    public Vec3 searchSpot(SoldierBody b, long now) {
+        return null;
+    }
+
+    @Override
+    public void visited(SoldierBody b) {
+    }
+
+    @Override
+    public SoldierSearch searchOf(SoldierBody b) {
+        return null;
+    }
+
+    @Override
+    public boolean relocate(ServerLevel l, SoldierBody b) {
+        return false;
+    }
+
+    /** PL-022 #4: no town memory, no GV-21 shared vision. */
+    @Override
+    public void sighted(SoldierBody b, Vec3 aim, UUID person, long ship, ServerLevel l, long now) {
+    }
+
+    /** PL-022 #2: any of the owner's soldiers or any player (the owner too) within a metre of the line of fire. */
+    @Override
+    public boolean friendInLine(SoldierBody b, Vec3 eye, Vec3 aim) {
+        FriendlySoldier s = f(b);
+        if (!(s.level() instanceof ServerLevel l)) return false;
+        List<double[]> pts = new ArrayList<>();
+        for (FriendlySoldier o : of(l, s.owner)) if (o != s && o.isAlive()) pts.add(new double[]{o.getX(), o.getY() + 1, o.getZ()});
+        for (ServerPlayer p : SoldierPlayers.of(l)) {
+            if (p.isSpectator()) continue;
+            Vec3 w = SoldierPlayers.at(l, p);
+            if (w != null) pts.add(new double[]{w.x, w.y + 1, w.z});
+        }
+        return SoldierShot.nearLine(new double[]{eye.x, eye.y, eye.z}, new double[]{aim.x, aim.y, aim.z}, pts, 1.0);
+    }
+
+    /** Nearest player's horizontal distance (world positions, as SiegeGroup). */
+    @Override
+    public double referenceDistance(SoldierBody b, ServerLevel l) {
+        var s = b.mob();
+        double best = Double.MAX_VALUE;
+        for (ServerPlayer p : SoldierPlayers.of(l)) {
+            if (p.isSpectator()) continue;
+            Vec3 w = SoldierPlayers.at(l, p);
+            if (w != null) best = Math.min(best, Math.hypot(w.x - s.getX(), w.z - s.getZ()));
+        }
+        return best;
+    }
+
+    @Override
+    public boolean mayThink(SoldierBody b) {
+        return !f(b).idle;
+    }
+}

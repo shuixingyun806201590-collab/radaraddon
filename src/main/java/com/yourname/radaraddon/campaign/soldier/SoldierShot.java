@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.campaign.soldier;
 
+import java.util.List;
 import java.util.Random;
 
 /**
@@ -14,6 +15,44 @@ public final class SoldierShot {
     private SoldierShot() {}
 
     /** Unit aim direction from muzzle to target point, scattered by sigma degrees (Gaussian, each axis across the line). */
+    /**
+     * SOLDIER-4D2a: is any of pts (x, y, z) within radius of the segment eye -> aim, between half a block past the eye and the aim
+     * (the line-of-fire check: a friend in the way).
+     */
+    public static boolean nearLine(double[] eye, double[] aim, List<double[]> pts, double radius) {
+        double dx = aim[0] - eye[0], dy = aim[1] - eye[1], dz = aim[2] - eye[2], len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (len < 1) return false;
+        double ux = dx / len, uy = dy / len, uz = dz / len;
+        for (double[] p : pts) {
+            double rx = p[0] - eye[0], ry = p[1] - eye[1], rz = p[2] - eye[2];
+            double along = rx * ux + ry * uy + rz * uz;
+            if (along < 0.5 || along > len) continue;
+            double ox = rx - ux * along, oy = ry - uy * along, oz = rz - uz * along;
+            if (ox * ox + oy * oy + oz * oz < radius * radius) return true;
+        }
+        return false;
+    }
+
+    /** SOLDIER-4D2a: a cell's state for {@link #march}: not loaded (stop), solid, or free. */
+    public static final int CELL_UNLOADED = -1, CELL_FREE = 0, CELL_SOLID = 1;
+
+    /**
+     * SOLDIER-4D2a: walks from (x, y, z) along unit dir in steps of {@code step} up to {@code max} blocks; returns the last free
+     * cell {x, y, z} before the first solid one (so a wall's side never puts the point inside the wall), or null when an unloaded
+     * cell comes first or nothing solid is met. cell(x, y, z) answers from loaded chunks only.
+     */
+    public static int[] march(double x, double y, double z, double[] dir, double step, double max, SoldierCells cell) {
+        int[] last = null;
+        for (double t = 0; t <= max; t += step) {
+            int cx = (int) Math.floor(x + dir[0] * t), cy = (int) Math.floor(y + dir[1] * t), cz = (int) Math.floor(z + dir[2] * t);
+            int c = cell.at(cx, cy, cz);
+            if (c == CELL_UNLOADED) return null;
+            if (c == CELL_SOLID) return last;
+            last = new int[]{cx, cy, cz};
+        }
+        return null;
+    }
+
     public static double[] scatter(double[] muzzle, double[] target, double sigmaDeg, Random rng) {
         double[] d = unit(sub(target, muzzle));
         if (sigmaDeg <= 0) return d;

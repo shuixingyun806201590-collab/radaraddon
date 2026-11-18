@@ -55,6 +55,8 @@ public final class SoldierBrainGoal extends Goal {
     private int lastGo = -1;
     // target as of the last look
     private UUID person;
+    /** SOLDIER-4D2a: the target is another side's soldier (its UUID; never the town's memory). */
+    private UUID npc;
     private long ship;
     private Vec3 aim, lastSeen, shipRef;
     /** SOLDIER-2: a spot to move up to under fire, the current patrol spot, a detour around a jam (until detourUntil). */
@@ -284,8 +286,14 @@ public final class SoldierBrainGoal extends Goal {
 
     // ---------------- looking ----------------
 
-    /** Target pick (SoldierTargets), friendly-in-line and cover, on the look cadence. */
+    /** Target pick (SoldierTargets), friendly-in-line and cover, on the look cadence. SOLDIER-4D2a: by side. */
     private void look(ServerLevel l, SoldierSquad squad, long tickNow) {
+        if (body.side() == SoldierSide.FRIENDLY) lookFriendly(l, squad, tickNow);
+        else lookEnemy(l, squad, tickNow);
+    }
+
+    /** The campaign's soldier: players, their vehicles and aircraft (as before) and the nearest of the player's soldiers. */
+    private void lookEnemy(ServerLevel l, SoldierSquad squad, long tickNow) {
         int kind = brain.kind;
         double range = SoldierKind.RANGE[kind];
         Vec3 eye = s.getEyePosition();
@@ -293,7 +301,7 @@ public final class SoldierBrainGoal extends Goal {
         List<SoldierContact> contacts = new ArrayList<>();
         List<Object> refs = new ArrayList<>();
         List<Vec3> points = new ArrayList<>();
-        long keep = person != null ? bits(person) : ship;
+        long keep = SoldierTargets.keepId(person != null ? bits(person) : 0, npc != null ? bits(npc) : 0, ship);
         if (SoldierKind.antiArmor(kind)) {
             // SOLDIER-3: the RPG soldier only looks for players' ground / surface VS vehicles, at its full range
             CiwsVsTargeting.Aim a = CampaignCiws.pickGround(l, eye, ship, range);
@@ -312,9 +320,11 @@ public final class SoldierBrainGoal extends Goal {
             }
             CiwsVsTargeting.Aim a = CampaignCiws.pickGround(l, eye, ship, range * SoldierTargets.VEHICLE_SHARE);
             if (a != null) add(contacts, refs, points, new SoldierContact(SoldierContact.GROUND, a.shipId(), a.dist(), clear(l, eye, a.pos(), a.shipId()), false), a.shipId(), a.pos());
+            addSoldiers(l, eye, range, contacts, refs, points);   // SOLDIER-4D2a: the nearest of the player's soldiers
         }
         int pick = SoldierTargets.pick(kind, contacts, keep);
         person = null;
+        npc = null;
         ship = 0;
         aim = null;
         if (pick >= 0) {
@@ -326,7 +336,8 @@ public final class SoldierBrainGoal extends Goal {
             seenOwn = true;
             // SOLDIER-4A #5: the squad's first sighting after a quiet spell - "contact!" with a hand sign
             if (squad != null && squad.freshContact(tickNow) && say(squad, SoldierShout.CONTACT, tickNow)) signalUntil = tickNow + (long) SoldierPose.SIGNAL_LEN;
-            if (ref instanceof UUID u) person = u;
+            if (ref instanceof SoldierMob m) npc = m.getUUID();   // SOLDIER-4D2a: another side's soldier (not a person: no town memory)
+            else if (ref instanceof UUID u) person = u;
             else {
                 ship = (Long) ref;
                 var c = VsShipCache.get(l, ship);
@@ -344,6 +355,54 @@ public final class SoldierBrainGoal extends Goal {
         needCover |= threat != null && !SoldierKind.antiAir(kind) && brain.state == SoldierBrain.ENGAGE && brain.engageT >= brain.repositionAt - 20;
         cover = needCover && SoldierPathBudget.cover(now) ? SoldierCover.find(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), threat.x, threat.z, body.hasGoal(), body.goalX(), body.goalZ()) : needCover ? cover : null;
         tactic = aim != null && kind != SoldierKind.LMG && !SoldierKind.launcher(kind) ? tacticSpot(l, aim) : null;
+    }
+
+    /**
+     * SOLDIER-4D2a: the player's soldier sees the campaign's soldiers only (the nearest NPC_CANDIDATES within range) - no players,
+     * no vehicles, no aircraft; then the same pick, call-out, line-of-fire, cover and move-up as the campaign's.
+     */
+    private void lookFriendly(ServerLevel l, SoldierSquad squad, long tickNow) {
+        int kind = brain.kind;
+        double range = SoldierKind.RANGE[kind];
+        Vec3 eye = s.getEyePosition();
+        List<SoldierContact> contacts = new ArrayList<>();
+        List<Object> refs = new ArrayList<>();
+        List<Vec3> points = new ArrayList<>();
+        long keep = SoldierTargets.keepId(0, npc != null ? bits(npc) : 0, 0);
+        if (!SoldierKind.launcher(kind)) addSoldiers(l, eye, range, contacts, refs, points);
+        int pick = SoldierTargets.pick(kind, contacts, keep);
+        person = null;
+        npc = null;
+        ship = 0;
+        aim = null;
+        if (pick >= 0) {
+            aim = points.get(pick);
+            if (lastSeen != null) { seenPrev = lastSeen; seenPrevAt = seenAt; }
+            lastSeen = aim;
+            seenAt = l.getGameTime();
+            seenOwn = true;
+            if (squad != null && squad.freshContact(tickNow) && say(squad, SoldierShout.CONTACT, tickNow)) signalUntil = tickNow + (long) SoldierPose.SIGNAL_LEN;
+            if (refs.get(pick) instanceof SoldierMob m) npc = m.getUUID();
+        }
+        sense.friendlyInLine = aim != null && body.group().friendInLine(body, eye, aim);
+        if (aim != null) body.group().sighted(body, aim, null, 0L, l, l.getGameTime());
+        body.group().visited(body);
+        Vec3 threat = aim != null ? aim : lastSeen;
+        boolean needCover = threat != null && (body.recentlyHurt() || brain.gun.reloading());
+        long now = l.getGameTime();
+        needCover |= threat != null && brain.state == SoldierBrain.ENGAGE && brain.engageT >= brain.repositionAt - 20;
+        cover = needCover && SoldierPathBudget.cover(now) ? SoldierCover.find(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), threat.x, threat.z, body.hasGoal(), body.goalX(), body.goalZ()) : needCover ? cover : null;
+        tactic = aim != null && kind != SoldierKind.LMG && !SoldierKind.launcher(kind) ? tacticSpot(l, aim) : null;
+    }
+
+    /** SOLDIER-4D2a: the other side's nearest soldiers (SoldierBodies) as contacts; the ref is the entity, the point its chest. */
+    private void addSoldiers(ServerLevel l, Vec3 eye, double range, List<SoldierContact> contacts, List<Object> refs, List<Vec3> points) {
+        for (SoldierMob o : SoldierBodies.hostiles(l, body, range, SoldierPathBudget.NPC_CANDIDATES)) {
+            Vec3 chest = o.position().add(0, o.getBbHeight() * 0.62, 0);
+            double dist = eye.distanceTo(chest);
+            if (dist > range) continue;
+            add(contacts, refs, points, new SoldierContact(SoldierContact.SOLDIER, bits(o.getUUID()), dist, clear(l, eye, chest, 0L), false), o, chest);
+        }
     }
 
     /**
@@ -435,6 +494,14 @@ public final class SoldierBrainGoal extends Goal {
             lastSeen = aim;
             return;
         }
+        if (npc != null) {
+            // SOLDIER-4D2a: another side's soldier - followed by its UUID in this level; gone, dead or elsewhere drops it
+            net.minecraft.world.entity.Entity e = l.getEntity(npc);
+            if (!(e instanceof SoldierMob m) || !m.isAlive() || m.level() != l) { npc = null; aim = null; return; }
+            aim = m.position().add(0, m.getBbHeight() * 0.62, 0);
+            lastSeen = aim;
+            return;
+        }
         if (person == null) return;
         ServerPlayer p = l.getServer().getPlayerList().getPlayer(person);
         if (p == null || !p.isAlive() || p.level() != l || CampaignIntel.playerShip(p) != 0) { person = null; aim = null; return; }
@@ -451,8 +518,9 @@ public final class SoldierBrainGoal extends Goal {
         if (SoldierKind.launcher(brain.kind)) return 2;
         double r = SoldierKind.RANGE[brain.kind];
         int n = 0;
-        for (ServerPlayer p : SoldierPlayers.of(l)) if (p.distanceToSqr(s) <= r * r) n++;
-        return Math.min(n + 2, SoldierPathBudget.RAYS_PER_TICK);
+        // SOLDIER-4D2a: the player's soldiers look at NPCs only; the campaign's at players and the nearest NPCs
+        if (body.side() != SoldierSide.FRIENDLY) for (ServerPlayer p : SoldierPlayers.of(l)) if (p.distanceToSqr(s) <= r * r) n++;
+        return Math.min(n + SoldierPathBudget.NPC_CANDIDATES + 2, SoldierPathBudget.RAYS_PER_TICK);
     }
 
     /** SOLDIER-4A: the squad calls a line through this soldier (rate-checked by the squad). */
@@ -578,7 +646,8 @@ public final class SoldierBrainGoal extends Goal {
         }
         boolean fresh = go != lastGo;
         if (!fresh && now < nextPath && !s.getNavigation().isDone()) return;
-        if (!SoldierPathBudget.take(now)) return;
+        // SOLDIER-4D2a (PL-022: follow first): a player's soldier catching up with its owner takes the tick's follow slot first
+        if (!(body.followPriority() && brain.go == SoldierBrain.GO_GOAL ? SoldierPathBudget.takeFollow(now) : SoldierPathBudget.take(now))) return;
         double tx, ty, tz, speed;
         switch (go) {
             case SoldierBrain.GO_ASIDE:

@@ -956,7 +956,8 @@ public final class SoldierChecks {
 
     static void contract() {
         String soldier = src("campaign/soldier/SiegeSoldier.java");
-        check(soldier.contains("extends PathfinderMob"), "contract: soldier is its own PathfinderMob");
+        // SOLDIER-4D2a (card 4.7, authorised rewrite, same meaning): the soldier is its own PathfinderMob through SoldierMob
+        check(soldier.contains("extends SoldierMob") && src("campaign/soldier/SoldierMob.java").contains("extends PathfinderMob implements SoldierBody"), "contract: soldier is its own PathfinderMob");
         for (String bad : new String[]{"Raider", "AbstractIllager", "Pillager", "PatrollingMonster", "Monster", "Enemy", "AbstractVillager"})
             check(!java.util.regex.Pattern.compile("\\b(extends|implements)\\s+[^{]*\\b" + bad + "\\b").matcher(soldier).find(), "contract: not a " + bad);
         check(!soldier.contains("import net.minecraft.world.entity.raid") && !soldier.contains("import net.minecraft.world.entity.monster"), "contract: no raid / monster imports");
@@ -1327,7 +1328,9 @@ public final class SoldierChecks {
         check(!goal.contains("SiegeSoldier") && !goal.contains("SiegeInfantry") && !goal.contains("SiegeSightings"), "4d1: the brain goal knows only SoldierBody / SoldierGroup");
         check(!code(src("campaign/soldier/SoldierThreatEvents.java")).contains("SiegeSightings") && !code(src("campaign/soldier/SoldierThreatEvents.java")).contains("instanceof SiegeSoldier"), "4d1: threat events go by side");
         String ss = src("campaign/soldier/SiegeSoldier.java");
-        check(ss.contains("extends PathfinderMob implements SoldierBody"), "4d1: SiegeSoldier is a SoldierBody");
+        // SOLDIER-4D2a (card 4.7, authorised rewrite): SiegeSoldier extends SoldierMob, which is the PathfinderMob and the SoldierBody
+        String sm = src("campaign/soldier/SoldierMob.java");
+        check(ss.contains("extends SoldierMob") && sm.contains("public abstract class SoldierMob extends PathfinderMob implements SoldierBody"), "4d1: SiegeSoldier is a SoldierBody");
         String ssc = code(ss).replaceAll("\\s+", " ");
         for (String g : new String[]{"public PathfinderMob mob() { return this; }", "public int side() { return SoldierSide.ENEMY; }", "public int squad() { return squad; }", "public int member() { return member; }",
                 "public boolean hasGoal() { return hasGoal; }", "public double goalX() { return goalX; }", "public double goalZ() { return goalZ; }",
@@ -1337,7 +1340,9 @@ public final class SoldierChecks {
         String te = code(src("campaign/soldier/SoldierThreatEvents.java")).replaceAll("\\s+", " ");
         check(te.contains("return e != null && SoldierSide.own(SoldierSide.ENEMY, e instanceof SoldierBody b ? b.side() : SoldierSide.NONE, e.getPersistentData().contains(\"CampaignSource\"));"), "4d1: own() pinned");
         String dm = code(src("campaign/soldier/SoldierDamage.java")).replaceAll("\\s+", " ");
-        check(dm.contains("if (isShot(d) || !(d.getEntity() instanceof SoldierBody s) || s.side() != SoldierSide.ENEMY || FarCoordEntityGuard.isForgeFakePlayer(p)) return;"), "4d1: Musket attack filter pinned");
+        // SOLDIER-4D2a (card 4.7, authorised rewrite): the Musket rule is SoldierSide.musket (its table tested in soldier4d2a)
+        check(dm.contains("if (isShot(d) || !(d.getEntity() instanceof SoldierBody s)) return;") && dm.contains("switch (SoldierSide.musket(s.side(), kind, side))")
+                && dm.contains("FarCoordEntityGuard.isForgeFakePlayer(p) ? SoldierSide.T_FAKE : SoldierSide.T_PLAYER"), "4d1: Musket attack filter pinned");
         String gi = code(src("campaign/soldier/SoldierGroup.java")).replaceAll("\\s+", " ");
         check(gi.contains("default boolean mayThink(SoldierBody b) { return true; }") && !src("campaign/soldier/SiegeGroup.java").contains("mayThink"), "4d1: mayThink default true, not overridden for the town");
         String gc = code(src("campaign/soldier/SiegeGroup.java"));
@@ -1347,7 +1352,7 @@ public final class SoldierChecks {
                 && code(ss).contains("int from = source.getEntity() instanceof SoldierBody b ? b.side() : direct instanceof SoldierBody d ? d.side() : SoldierSide.NONE;"),
                 "4d1: friendly() is only the adapter onto SoldierSide.immune (side of the source, stamp)");
         for (String m : new String[]{"public void setSoldierPose(int pose)", "public void shout(int line, long now)", "public boolean hitDirectlySince(int ticks)", "public boolean recentlyHurt()"})
-            check(ss.contains(m), "4d1: public " + m);
+            check(src("campaign/soldier/SoldierMob.java").contains(m), "4d1: public " + m);   // SOLDIER-4D2a (card 4.7): moved to SoldierMob
         String fire = src("campaign/soldier/SoldierFire.java"), mus = src("campaign/soldier/SoldierMusket.java"), dmg = src("campaign/soldier/SoldierDamage.java");
         check(fire.contains("shoot(ServerLevel l, SoldierBody soldier,") && fire.contains("rocket(ServerLevel l, SoldierBody soldier,") && fire.contains("launch(ServerLevel l, SoldierBody soldier,")
                 && mus.contains("fire(ServerLevel l, SoldierBody soldier,") && dmg.contains("source(ServerLevel l, SoldierBody soldier)"), "4d1: fire / musket / damage take a SoldierBody");

@@ -11,7 +11,7 @@ PURE = ["SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierConta
         "SoldierGround", "SoldierCover", "SoldierYield", "SoldierPathBudget", "SoldierSquads", "SoldierRoster",
         "SoldierReach", "SoldierObjective", "SoldierSquad", "SoldierStuck", "SoldierSearch", "SoldierPatrol", "SoldierDuel", "SoldierRocket",
         "SoldierShout", "SoldierThreats", "SoldierDuck", "SoldierRoof", "SoldierSide",
-        "SoldierWhere", "SoldierWhereCache", "SoldierBlend"]
+        "SoldierWhere", "SoldierWhereCache", "SoldierBlend", "SoldierCells", "FriendRules"]
 
 # (file under campaign/, old text, new text, section that must fail)
 MUTANTS = [
@@ -34,7 +34,7 @@ MUTANTS = [
     ("soldier/SoldierKind.java", "DAMAGE = {3.0f, 2.5f, 9.0f, 0f, 0f}", "DAMAGE = {4.5f, 2.5f, 9.0f, 0f, 0f}", "gun"),
     ("soldier/SoldierContent.java", "CampaignCitySiege.infantry = new SoldierSource();", "", "contract"),
     ("soldier/SiegeInfantry.java", "if (!BY_TOWN.isEmpty()) clearAll();", "", "contract"),
-    ("soldier/SiegeSoldier.java", "extends PathfinderMob", "extends net.minecraft.world.entity.monster.Pillager", "contract"),
+    ("soldier/SoldierMob.java", "extends PathfinderMob", "extends net.minecraft.world.entity.monster.Pillager", "contract"),   # SOLDIER-4D2a: anchor moved (card 4.7)
     ("soldier/SiegeSoldier.java", "public boolean shouldBeSaved() {\n        return false;", "public boolean shouldBeSaved() {\n        return true;", "contract"),
     # SOLDIER-4A
     ("soldier/SoldierPose.java", "return pose >= HOLD && pose <= LAST ? pose : HOLD;", "return pose >= HOLD && pose <= RELOAD ? pose : HOLD;", "soldier4a"),

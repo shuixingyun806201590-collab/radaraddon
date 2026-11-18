@@ -2799,5 +2799,16 @@
   "subtitles.radaraddon.hit_penetrate": "Armour penetrated",
   "subtitles.radaraddon.hit_nonpen": "Round strikes armour",
   "subtitles.radaraddon.hit_surface": "Round impacts",
-  "subtitles.radaraddon.hit_flyby": "Round flies past"
+  "subtitles.radaraddon.hit_flyby": "Round flies past",
+  "radaraddon.soldier.friendly_tag": "Friend",
+  "radaraddon.soldier.squad.no_level": "[Squad] No soldiers here",
+  "radaraddon.soldier.squad.no_entity": "[Squad] Friendly soldier entity not registered",
+  "radaraddon.soldier.squad.seated": "[Squad] Not while seated in a vehicle - get out first",
+  "radaraddon.soldier.squad.full": "[Squad] At the limit (%s each, %s on the server)",
+  "radaraddon.soldier.squad.spawned": "[Squad] Spawned %s (asked %s)",
+  "radaraddon.soldier.squad.no_point": "[Squad] Not looking at loaded ground",
+  "radaraddon.soldier.squad.attack": "[Squad] %s soldiers move on %s %s %s",
+  "radaraddon.soldier.squad.hold": "[Squad] %s soldiers hold",
+  "radaraddon.soldier.squad.follow": "[Squad] %s soldiers follow",
+  "radaraddon.soldier.squad.dismiss": "[Squad] Dismissed %s soldiers"
 }
