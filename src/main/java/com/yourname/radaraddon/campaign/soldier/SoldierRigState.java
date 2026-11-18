@@ -37,6 +37,18 @@ public final class SoldierRigState {
     public float[] lowerPrev, upperPrev;
     /** SOLDIER-ANIM2: blends ended by the time limit (harness read-back; card r8: 0 expected); the twist drawn (review r8 S3). */
     public int slewTimeouts;
+    /**
+     * SOLDIER-ANIM2 (r8, battle2: a stop / switch at running speed slid the planted foot by the body's travel over the blend): the
+     * lower blend's source clip kept playing (-1: the source is the frozen frame - not a loop, or a blend begun inside another) and
+     * its phase, advanced by the body's own movement as the target's is.
+     */
+    public int lowerFromClip = -1;
+    public double lowerFromPhase;
+    /** r8: the live source as sampled the frame before; the slew's reference pair (both clips at this frame's weight). */
+    public float[] lowerFromPrev, refNow, refPrev;
+    /** Harness read-back: the live source drawn this frame (-1 none), its tick, the lower layer's weight. */
+    public int lastFromClip = -1;
+    public float lastFromTick, lastLowerW = 1;
     public float twist = Float.NaN;
     public float[] rests;
     public int carried = SoldierPose.HOLD;

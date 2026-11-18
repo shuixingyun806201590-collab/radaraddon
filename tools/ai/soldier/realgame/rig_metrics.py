@@ -5,7 +5,7 @@ python3 rig_metrics.py <soldier-frames.log> [--test soldier-test.log] [--latest 
 Frame lines (SoldierTestClient): "<ms> F <tick> <pt> <fps> [C <ns> <calls>] [L <lod>...] | <id> x y z bodyYaw headYaw want clip
 clipTick walkSpeed drawnYaw flat crouch kick dt shotAt rot pos drawn | R<id> ... | O<id> kind side death | V<id> n (p r)*n".
 R: lowerClip upperClip upperW lean peek side count lowerTick pelvisYaw lowerBlending legOffset kind side flat death upperTick
-lowerT upperT twist kick upperBlending lowerAt upperAt - the rig drew this frame (path 1). O: the old path drew it. V: the nodes
+lowerT upperT twist kick upperBlending lowerAt upperAt timeouts fromClip fromTick lowerW - the rig drew this frame (path 1). O: the old path drew it. V: the nodes
 drawn (6 of 9 values each; scale never animated).
 
 World points: the rig - T(feet) * Ry(180 - pelvisYaw) * [lying: T(0, 0.4f, 0.95f) Rx(-90 f)] * the kind's hold model (rests,
@@ -28,7 +28,7 @@ dying, before its kind's rig is ready (rig runs only).
    over the last full stride cycle of the lower clip) and the muzzle's angle to the target (the anim scene's target).
 3. Switch jumps: in a layer blend (its flag on) and the 4 ticks after a server pose change, per node the added angular speed
    max(0, w_drawn - w_reference); the reference rebuilt from the clips at the logged ticks with the same twist, lean, kick and leg
-   turn. Raw angular speed recorded; pelvis yaw speed; |twist|.
+   turn (r8: a lower blend whose source plays on - both lower clips at this frame's weight, from R's fromClip / fromTick / lowerW). Raw angular speed recorded; pelvis yaw speed; |twist|.
 4. Render cost: the C field per frame (ns), median and p99; the L field: LOD levels.
 """
 import collections
@@ -57,14 +57,20 @@ ARRIVE = 0.05
 RUN_TURN = 10.0      # card r8: deg / tick of the legs' world yaw on a loop clip
 
 
+def kind_of(frm, to):
+    return ('start' if to in LOOP else 'other') if frm in STATIC else ('stop' if to in STATIC else 'switch')
+
+
 def close_event(events, e):
     """An event closed: its group by the first source and the last target (start / stop / switch / other, start also by the
-    legs' turn and kind), its slip (the larger foot's sum, T1) and its limit (card r8: start min(0.9, 0.6 + 0.35 rad(turn - 55)))."""
+    legs' turn and kind), its slip (the larger foot's sum, T1) and its limit (card r8: start min(0.9, 0.6 + 0.35 rad(turn - 55)));
+    a chain (r8 request): the sum of its blends' own limits (each by its own source -> target, a start with the event's turn)."""
     frm, to = e['frm'], e['to']
-    kind_ev = ('start' if to in LOOP else 'other') if frm in STATIC else ('stop' if to in STATIC else 'switch')
-    lim = sim.start_limit(e['turn']) if kind_ev == 'start' else sim.EVENT_LIMIT[kind_ev]
+    kind_ev = kind_of(frm, to)
+    one = lambda k: sim.start_limit(e['turn']) if k == 'start' else sim.EVENT_LIMIT[k]
+    lim = one(kind_ev) if not e['chain'] else sum(one(k) for k in e['parts'])
     group = kind_ev + (' (legs turn > 55)' if kind_ev == 'start' and e['turn'] > 55 else '')
-    what = f"{CLIPS[frm]}->{CLIPS[to]} {ART[e['kindId']]} turn {e['turn']:.0f}" + (f" chain {e['chain']}" if e['chain'] else '') + f" @{e['t0']}"
+    what = f"{CLIPS[frm]}->{CLIPS[to]} {ART[e['kindId']]} turn {e['turn']:.0f}" + (f" chain {e['chain']} ({'+'.join(e['parts'])})" if e['chain'] else '') + f" @{e['t0']} #{e['sid']}"
     events[group].append((max(e['acc']), what, lim))
     events[f'{group} [{ART[e["kindId"]]}]'].append((max(e['acc']), what, lim))
 
@@ -165,8 +171,10 @@ def wrap(a):
     return (a + 180.0) % 360.0 - 180.0
 
 
-def reference(tree_l, tree_u, r, kind, rests):
-    """The frame the rig would draw at weight 1 (card 3.7, Q1): lower / upper clips at their ticks, then lean, twist, kick, legs."""
+def reference(tree_l, tree_u, r, kind, rests, w=None):
+    """The frame the rig would draw at weight 1 (card 3.7, Q1): lower / upper clips at their ticks, then lean, twist, kick, legs.
+    r8: a lower blend whose source plays on (fromClip >= 0) - both lower clips mixed at the weight (w, else the frame's own), as
+    the renderer's slew reference (SoldierRig.liveRef)."""
     low = sim.values(tree_l.raw, r['lowerTick'])
     up = sim.values(tree_u.raw, r['upperTick'])
     hold = Tree.of(f'soldier_{ART[kind]}_rigs_hold')
@@ -179,6 +187,9 @@ def reference(tree_l, tree_u, r, kind, rests):
             mark(c, inside)
     for n in hold.raw:
         mark(n, False)
+    if r.get('fromClip', -1) >= 0:
+        src = Tree.of(f'soldier_{ART[kind]}_rigs_{CLIPS[int(r["fromClip"])]}')
+        low = sim.mix(sim.values(src.raw, r['fromTick']), low, r['lowerW'] if w is None else w, [not u for u in upper])
     v = np.array([up[i] if upper[i] else low[i] for i in range(len(upper))])
     sp, to, pe = hold.idx['spine'], hold.idx['torso'], hold.idx['pelvis']
     v[sp, 5] += -r['lean']
@@ -217,7 +228,7 @@ def parse(path):
                 sid = int(tag[1:])
                 f = [float(x) for x in w[1:]]
                 keys = ['lowerClip', 'upperClip', 'w', 'lean', 'peek', 'side', 'count', 'lowerTick', 'pelvisYaw', 'lowerBlend', 'legOffset', 'kind',
-                        'team', 'flat', 'death', 'upperTick', 'lowerT', 'upperT', 'twist', 'kick', 'upperBlend', 'lowerAt', 'upperAt', 'timeouts']
+                        'team', 'flat', 'death', 'upperTick', 'lowerT', 'upperT', 'twist', 'kick', 'upperBlend', 'lowerAt', 'upperAt', 'timeouts', 'fromClip', 'fromTick', 'lowerW']
                 fr['sold'].setdefault(sid, {})['R'] = dict(zip(keys, f))
             elif tag[0] == 'O':
                 sid = int(tag[1:])
@@ -333,8 +344,10 @@ def main():
                             # card r8: a blend started inside another is one event, the first source to the last target
                             open_events[key] = open_events.pop(chained[0])
                             open_events[key]['chain'] += 1
+                            open_events[key]['parts'].append(kind_of(frm, lc))
                         else:
-                            open_events[key] = {'frm': frm, 'acc': [0.0, 0.0], 't0': round(fr['t'], 1), 'turn': 0.0, 'chain': 0, 'kindId': kind}
+                            open_events[key] = {'frm': frm, 'acc': [0.0, 0.0], 't0': round(fr['t'], 1), 'turn': 0.0, 'chain': 0, 'kindId': kind, 'sid': sid,
+                                                 'parts': [kind_of(frm, lc)]}
                     open_events[key]['to'] = lc
                     if d is not None:
                         open_events[key]['acc'][low] += d
@@ -432,7 +445,8 @@ def main():
                     tu = Tree.of(f'soldier_{ART[kind]}_rigs_{CLIPS[int(r["upperClip"])]}')
                     ptl = Tree.of(f'soldier_{ART[kind]}_rigs_{CLIPS[int(p["r"]["lowerClip"])]}')
                     ptu = Tree.of(f'soldier_{ART[kind]}_rigs_{CLIPS[int(p["r"]["upperClip"])]}')
-                    ref, pref = reference(tl, tu, r, kind, rests), reference(ptl, ptu, p['r'], kind, rests)
+                    same = r.get('fromClip', -1) >= 0 and p['r'].get('fromClip', -1) == r['fromClip'] and p['r']['lowerAt'] == r['lowerAt']
+                    ref, pref = reference(tl, tu, r, kind, rests), reference(ptl, ptu, p['r'], kind, rests, r['lowerW'] if same else None)
                     for i in range(len(rests)):
                         wd = sim.angle(sim.rot(rests[i], p['vals'][i][3:6]), sim.rot(rests[i], vals[i][3:6])) / dt
                         wr = sim.angle(sim.rot(rests[i], pref[i][3:6]), sim.rot(rests[i], ref[i][3:6])) / dt

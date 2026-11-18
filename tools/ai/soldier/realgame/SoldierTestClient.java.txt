@@ -123,6 +123,7 @@ public final class SoldierTestClient {
                 b.append(String.format(Locale.ROOT, " %d %d %.3f %d %.3f %d %d %.2f %.3f %d %.3f %.3f", s.kind(), s.side(), s.rig.flat, s.deathTime, s.rig.lastUpperTick,
                         s.rig.lowerT, s.rig.upperT, s.rig.lastTwist, s.rig.lastKick, s.rig.upperFrom == null ? 0 : 1, s.rig.lowerAt, s.rig.upperAt));
                 b.append(' ').append(s.rig.slewTimeouts);
+                b.append(String.format(Locale.ROOT, " %d %.3f %.4f", s.rig.lastFromClip, s.rig.lastFromTick, s.rig.lastLowerW));
                 nodesOut(b, "V", s.getId(), s.rig.frame);
             } else if (drawn && nodes != null) {
                 b.append(String.format(Locale.ROOT, " | O%d %d %d %d", s.getId(), s.kind(), s.side(), s.deathTime));

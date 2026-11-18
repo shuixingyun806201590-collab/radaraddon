@@ -2277,11 +2277,26 @@ public final class SoldierChecks {
         check(Math.abs(l0 - 30) < 1e-3 && Math.abs(l20 - 30) < 1e-3, "anim2: the same movement, the pelvis turned 20: the legs' world yaw stays (" + l0 + ", " + l20 + ")");
         check(SoldierGait.legOffsetOf(100, 0) == (float) SoldierGait.LEG_MAX && SoldierGait.legOffsetOf(-30, 10) == -40 && SoldierGait.legOffsetOf(350, 0) == -10,
                 "anim2: the legs' turn from the pelvis, within +-55, wrapped");
+        // r8 (battle2): the legs follow the drawn clip's axis - a run drawn while the movement's kind is still the strafe's turns them
+        // toward the motion (53 degrees left: -53), not 90 degrees off it (+37)
+        check(SoldierRigPlan.legKind(SoldierRigPlan.RUN) == SoldierGait.FORWARD && SoldierRigPlan.legKind(SoldierRigPlan.WALK_LOW) == SoldierGait.FORWARD
+                && SoldierRigPlan.legKind(SoldierRigPlan.STRAFE_L) == SoldierGait.STRAFE && SoldierRigPlan.legKind(SoldierRigPlan.STRAFE_R) == SoldierGait.STRAFE
+                && SoldierRigPlan.legKind(SoldierRigPlan.STAND) == SoldierGait.FORWARD, "anim2: the legs' kind is the drawn lower clip's");
+        double fwd53 = Math.cos(Math.toRadians(53)), left53 = -Math.sin(Math.toRadians(53));
+        float runLegs = SoldierGait.legTarget(0, -82, true, true, 0, SoldierRigPlan.legKind(SoldierRigPlan.RUN), fwd53, left53);
+        check(Math.abs(runLegs - (-82 - 53)) < 1e-3, "anim2: a run 53 degrees left of the pelvis turns the legs to it (" + runLegs + ")");
         check(SoldierRigPlan.startPhase(SoldierRigPlan.STAND, SoldierRigPlan.RUN, 0.6) == 0 && SoldierRigPlan.startPhase(SoldierRigPlan.NONE, SoldierRigPlan.WALK_LOW, 0.3) == 0
                 && Math.abs(SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.STRAFE_L, 0.6) - 0.225) < 1e-9 && SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.STAND, 0.6) == 0.6
-                && Math.abs(SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.WALK_LOW, 0.6) - 0.35) < 1e-9 && SoldierRigPlan.startPhase(SoldierRigPlan.STRAFE_L, SoldierRigPlan.STRAFE_R, 0.6) == 0.6
+                && SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.WALK_LOW, 0.6) == 0.6
+                && Math.abs(SoldierRigPlan.startPhase(SoldierRigPlan.STRAFE_L, SoldierRigPlan.STRAFE_R, 0.6) - 0.9125) < 1e-9
+                && Math.abs(SoldierRigPlan.startPhase(SoldierRigPlan.STRAFE_R, SoldierRigPlan.STRAFE_L, 0.8) - 0.1125) < 1e-9
                 && SoldierRigPlan.startPhase(SoldierRigPlan.RUN, SoldierRigPlan.RUN, 0.6) == 0.6,
-                "anim2: a loop from standing starts at phase 0; between loops the phase carries on, shifted (forward / sideways)");
+                "anim2: a loop from standing starts at phase 0; between loops the phase carries on, shifted (sideways / left-right)");
+        // r8: a loop source not itself in a blend keeps playing under the lower blend; frozen otherwise
+        check(SoldierRigPlan.liveSource(false, false, SoldierRigPlan.RUN) == SoldierRigPlan.RUN && SoldierRigPlan.liveSource(false, false, SoldierRigPlan.STRAFE_L) == SoldierRigPlan.STRAFE_L
+                && SoldierRigPlan.liveSource(true, false, SoldierRigPlan.RUN) == -1 && SoldierRigPlan.liveSource(false, true, SoldierRigPlan.RUN) == -1
+                && SoldierRigPlan.liveSource(false, false, SoldierRigPlan.STAND) == -1 && SoldierRigPlan.liveSource(false, false, SoldierRigPlan.CROUCH) == -1,
+                "anim2: the lower blend's source plays on - a loop, not mid-blend, not the first frame");
         // blend length from the turn: 60 -> 4, 90 -> 5, 105 -> 6, huge -> 8; none from nothing
         check(blendFor(60) == 4 && blendFor(90) == 5 && blendFor(105) == 6 && blendFor(175) == 8 && SoldierRig.blendTicks(null, new float[9], new boolean[]{true}, true, new float[3]) == 4,
                 "anim2: blendTicks by the largest turn (" + blendFor(60) + " " + blendFor(90) + " " + blendFor(105) + " " + blendFor(175) + ")");
@@ -2303,6 +2318,17 @@ public final class SoldierChecks {
             float[] o4 = node9(80), l4 = node9(0);
             SoldierRig.slew(l4, o4, node9(80), node9(80), new boolean[]{false}, true, rest, 1f, SoldierRig.SLEW_LIMIT);
             check(o4[4] == 80, "anim2: the other layer's nodes untouched");
+            // r8: a live source turning 80 a tick at weight 0.5 (target still): the reference is both clips at that weight (40 a tick),
+            // so the drawn mix is not cut; against the target alone it would be cut to 30
+            float[] nowR = new float[9], prevR = new float[9], o5 = new float[9];
+            SoldierRig.liveRef(node9(80), node9(0), node9(0), node9(0), 0.5f, up, true, nowR, prevR);
+            SoldierRig.blend(node9(80), node9(0), 0.5f, up, true, o5);
+            SoldierRig.slew(node9(0), o5, nowR, prevR, up, true, rest, 1f, SoldierRig.SLEW_LIMIT);
+            float[] o6 = o5.clone();
+            o6[4] = 40;
+            SoldierRig.slew(node9(0), o6, node9(0), node9(0), up, true, rest, 1f, SoldierRig.SLEW_LIMIT);
+            check(Math.abs(nowR[4] - 40) < 1e-3 && Math.abs(prevR[4]) < 1e-3 && Math.abs(o5[4] - 40) < 1e-3 && Math.abs(o6[4] - 30) < 0.05,
+                    "anim2: a live source's own turn passes the slew (" + o5[4] + "), the target's alone would cut it (" + o6[4] + ")");
             // a chain: the drawn pose mid-blend, the target running away fast on three axes - every frame within the target's own
             // turn + 30, and the drawn pose catches up (left shrinking)
             float[] lastC = {0, 0, 0, 10, -20, 5, 1, 1, 1};

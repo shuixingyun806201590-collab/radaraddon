@@ -162,14 +162,16 @@ public final class SoldierRigRenderer {
         boolean steps = dt > 0 && Math.hypot(fs[0], fs[1]) / dt > SoldierPeekView.SIDE_MOVE;
         // SOLDIER-ANIM2: the legs' yaw is kept in the world (a body turning on the run does not swing the planted foot round)
         if (fresh || Float.isNaN(r.legYaw)) r.legYaw = r.pelvisYaw + r.legOffset;
-        float legTarget = SoldierGait.legTarget(r.legYaw, r.pelvisYaw, steps, SoldierRigPlan.loops(lowerClip), r.flat, r.gaitKind, fs[0], fs[1]);
+        int legKind = SoldierRigPlan.legKind(lowerClip);   // r8: the drawn clip's axis, not the movement kind's hysteresis
+        float legTarget = SoldierGait.legTarget(r.legYaw, r.pelvisYaw, steps, SoldierRigPlan.loops(lowerClip), r.flat, legKind, fs[0], fs[1]);
         r.legYaw = fresh ? legTarget : SoldierBlend.approachYaw(r.legYaw, legTarget, dt, SoldierBlend.YAW_MAX, SoldierBlend.YAW_TAU);
         r.legOffset = SoldierGait.legOffsetOf(r.legYaw, r.pelvisYaw);
         r.legYaw = r.pelvisYaw + r.legOffset;   // dragged along past +-55
         // SOLDIER-ANIM2: a loop started from standing starts with the left foot down (the transition simulation's start)
+        double phaseBefore = r.phase;   // the source loop's phase when the lower clip changes (r8: its blend source keeps playing)
         r.phase = SoldierRigPlan.startPhase(r.lowerClip, SoldierRigPlan.clipFor(kind, lowerClip), r.phase);
         double[] fl = SoldierGait.local(dx, dz, r.pelvisYaw + r.legOffset);
-        if (SoldierRigPlan.loops(lowerClip)) r.phase = SoldierGait.advance(r.phase, r.gaitKind, fl[0], fl[1], SoldierRigPlan.STRIDE[lowerClip]);
+        if (SoldierRigPlan.loops(lowerClip)) r.phase = SoldierGait.advance(r.phase, legKind, fl[0], fl[1], SoldierRigPlan.STRIDE[lowerClip]);
         float lowerTick = SoldierRigPlan.loops(lowerClip) ? (float) (r.phase * SoldierRigPlan.CYCLE_TICKS) : 0;
         r.lastLowerTick = lowerTick;
         r.lastUpperTick = upperTick;
@@ -180,6 +182,9 @@ public final class SoldierRigRenderer {
         // each layer blends from what was last drawn when its clip changes, over its own length (SOLDIER-ANIM2)
         if (lowerDrawn != r.lowerClip) {
             if (r.lowerPrev != null) System.arraycopy(r.lower, 0, r.lowerPrev, 0, r.lower.length);   // the new target's motion starts here
+            // r8: a loop not itself mid-blend keeps playing under the blend (SoldierRigPlan.liveSource); else the frame drawn last
+            r.lowerFromClip = SoldierRigPlan.liveSource(first, r.lowerFrom != null, r.lowerClip);
+            r.lowerFromPhase = phaseBefore;
             r.lowerFrom = first ? null : r.last.clone();
             r.lowerAt = age;
             r.lowerT = Math.min(SoldierRig.BLEND_CAP, Math.max(SoldierRig.blendTicks(r.lowerFrom, r.lower, r.isUpper, false, r.rests),
@@ -198,6 +203,16 @@ public final class SoldierRigRenderer {
             r.upperT = upperDrawn == SoldierRigPlan.SIGNAL ? Math.min(t, SoldierRigPlan.SIGNAL_BLEND_MAX) : t;   // the hand sign holds >= 4 ticks
             r.upperClip = upperDrawn;
         }
+        if (r.lowerFrom != null && r.lowerFromClip >= 0) {
+            int src = r.lowerFromClip;
+            if (r.lowerFromPrev == null || r.lowerFromPrev.length != r.lowerFrom.length) r.lowerFromPrev = new float[r.lowerFrom.length];
+            System.arraycopy(r.lowerFrom, 0, r.lowerFromPrev, 0, r.lowerFrom.length);
+            r.lowerFromPhase = SoldierGait.advance(r.lowerFromPhase, SoldierRigPlan.legKind(src), fl[0], fl[1], SoldierRigPlan.STRIDE[src]);
+            if (!SamModels.sampleSoldier(SoldierRigPlan.model(kind, src), (float) (r.lowerFromPhase * SoldierRigPlan.CYCLE_TICKS), r.lowerFrom)) {
+                System.arraycopy(r.lowerFromPrev, 0, r.lowerFrom, 0, r.lowerFrom.length);   // frozen where it was
+                r.lowerFromClip = -1;
+            }
+        }
         float wl = r.lowerFrom == null ? 1f : SoldierRig.weight(age - r.lowerAt, r.lowerT);
         float tu = age - r.upperAt;
         float wu = r.upperFrom == null ? 1f : r.upperCurve == SoldierRig.MOUNT ? SoldierRig.ease(SoldierRig.MOUNT, tu)
@@ -209,8 +224,18 @@ public final class SoldierRigRenderer {
         // SOLDIER-ANIM2 (card r8): a blend's nodes turn at most the target's own turn + 30 (32 on the MOUNT / OUT_QUAD curves) a
         // tick beyond it; the blend ends at full weight once the drawn pose is on the target (or SLEW_TICKS past its length)
         if (dt < 0) { r.lowerFrom = null; r.upperFrom = null; }   // review r8 S4: a gap - drawn as it is, no blend carried over
+        r.lastFromClip = r.lowerFrom != null ? r.lowerFromClip : -1;   // harness read-back (r8: the reference rebuilt)
+        r.lastFromTick = (float) (r.lowerFromPhase * SoldierRigPlan.CYCLE_TICKS);
+        r.lastLowerW = r.lowerFrom == null ? 1f : wl;
         if (r.lowerFrom != null) {
-            float left = SoldierRig.slew(r.last, r.frame, r.lower, r.lowerPrev == null ? r.lower : r.lowerPrev, r.isUpper, false, r.rests, dt, SoldierRig.SLEW_LIMIT);
+            float[] refNow = r.lower, refPrev = r.lowerPrev == null ? r.lower : r.lowerPrev;
+            if (r.lowerFromClip >= 0) {   // r8: a live source - the reference is both clips at this weight
+                if (r.refNow == null || r.refNow.length != r.frame.length) { r.refNow = new float[r.frame.length]; r.refPrev = new float[r.frame.length]; }
+                SoldierRig.liveRef(r.lowerFrom, r.lowerFromPrev, r.lower, refPrev, wl, r.isUpper, false, r.refNow, r.refPrev);
+                refNow = r.refNow;
+                refPrev = r.refPrev;
+            }
+            float left = SoldierRig.slew(r.last, r.frame, refNow, refPrev, r.isUpper, false, r.rests, dt, SoldierRig.SLEW_LIMIT);
             if (wl >= 1f && left <= SoldierRig.SLEW_DONE) r.lowerFrom = null;
             else if (age - r.lowerAt > r.lowerT + SoldierRig.SLEW_TICKS) { r.lowerFrom = null; r.slewTimeouts++; }
         }

@@ -178,6 +178,17 @@ public final class SoldierRig {
         return left;
     }
 
+    /**
+     * SOLDIER-ANIM2 (r8): the slew's reference for a blend whose source plays on (SoldierRigPlan.liveSource) - both clips mixed at
+     * this frame's weight, now and the frame before; the turn the two clips make by themselves is not added, only the weight's
+     * change is. outNow / outPrev get the layer's nodes.
+     */
+    public static void liveRef(float[] from, float[] fromPrev, float[] cur, float[] curPrev, float w, boolean[] isUpper, boolean upper,
+                               float[] outNow, float[] outPrev) {
+        blend(from, cur, w, isUpper, upper, outNow);
+        blend(fromPrev, curPrev, w, isUpper, upper, outPrev);
+    }
+
     /** Unit quaternion (w, x, y, z) of node n's rotation Rz * Ry * Rx (rest + values at v[o + 3..5]). */
     static double[] quat(float[] rests, int q, float[] v, int o) {
         double x = Math.toRadians(rests[q] + v[o + 3]) / 2, y = Math.toRadians(rests[q + 1] + v[o + 4]) / 2, z = Math.toRadians(rests[q + 2] + v[o + 5]) / 2;

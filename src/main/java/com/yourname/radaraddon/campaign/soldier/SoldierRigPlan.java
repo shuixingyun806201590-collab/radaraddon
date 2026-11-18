@@ -150,6 +150,25 @@ public final class SoldierRigPlan {
                 : pose == SoldierPose.THROW ? THROW : LOW_READY;
     }
 
+    /**
+     * SOLDIER-ANIM2 (r8, battle2: a stop or a gait switch at running speed slid the planted foot by the body's whole travel over
+     * the blend - the source frame stood frozen while the body moved on): the lower blend's source keeps playing when it is a loop
+     * not itself in a blend; -1 (the frame drawn last, frozen) for the first frame, a static source, or a blend begun inside
+     * another (two clips under it).
+     */
+    public static int liveSource(boolean first, boolean blending, int fromLower) {
+        return !first && !blending && loops(fromLower) ? fromLower : -1;
+    }
+
+    /**
+     * SOLDIER-ANIM2 (r8, battle2): the gait kind the lower clip steps along - sideways for the strafes, forward for the rest. The
+     * legs' turn and the phase follow the clip drawn, not the movement's kind: a run (WALK / RUSH) or walk-low (HOLD) is drawn
+     * while that kind's hysteresis still says strafe, and its legs turned for a strafe stood 90 degrees off the motion.
+     */
+    public static int legKind(int lower) {
+        return lower == STRAFE_L || lower == STRAFE_R ? SoldierGait.STRAFE : SoldierGait.FORWARD;
+    }
+
     /** The upper layer aims (or reloads, signs, throws - SOLDIER-ANIM2): the pelvis faces the aim. The clip before clipFor. */
     public static boolean aims(int upper) {
         return upper == AIM || upper == RELOAD || upper == SIGNAL || upper == THROW;
@@ -158,20 +177,20 @@ public final class SoldierRigPlan {
     /**
      * SOLDIER-ANIM2: the gait's phase when the lower clip changes - a loop started from standing (or nothing) starts with the
      * left foot down (phase 0, as the transition simulation assumes); from one loop to another the phase carries on, shifted by
-     * SWITCH_FORWARD (run <-> walk low) or SWITCH_SIDE (forward <-> sideways) - the shifts the simulation found with the least
-     * planted-foot slip (review r8 S2: run -> walk low 0.85 -> 0.43, forward <-> sideways 0.76 -> 0.60); left <-> right as is.
+     * SWITCH_SIDE (forward <-> sideways) or SWITCH_REVERSE (left <-> right); run <-> walk low as is (SWITCH_FORWARD) - the
+     * shifts the simulation finds with the least planted-foot slip, the source playing on under the blend (r8: liveSource).
      */
     public static double startPhase(int prevLower, int lower, double phase) {
         if (!loops(lower)) return phase;
         if (!loops(prevLower)) return 0;
         if (prevLower == lower) return phase;
         boolean sideA = prevLower == STRAFE_L || prevLower == STRAFE_R, sideB = lower == STRAFE_L || lower == STRAFE_R;
-        double shift = sideA != sideB ? SWITCH_SIDE : sideA ? 0 : SWITCH_FORWARD;
+        double shift = sideA != sideB ? SWITCH_SIDE : sideA ? SWITCH_REVERSE : SWITCH_FORWARD;
         return (phase + shift) % 1.0;
     }
 
     /** rig_sim.py's SWITCH_PHASE (the builder's search). */
-    public static final double SWITCH_FORWARD = 0.75, SWITCH_SIDE = 0.625;
+    public static final double SWITCH_FORWARD = 0.0, SWITCH_SIDE = 0.625, SWITCH_REVERSE = 0.3125;
 
     public static boolean loops(int lower) {
         return lower == RUN || lower == WALK_LOW || lower == STRAFE_L || lower == STRAFE_R;
