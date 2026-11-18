@@ -2814,6 +2814,7 @@
   "block.radaraddon.grapple_hook": "钩锁炮钩弹",
   "entity.radaraddon.grapple_hook": "钩锁钩头",
   "message.radaraddon.grapple.power": "拉力档位 %s：%s kN",
+  "message.radaraddon.grapple.hook_only": "钩锁炮只能装钩弹",
   "message.radaraddon.grapple.not_grapple": "只有钩锁炮能打钩弹，钩头丢失",
   "message.radaraddon.grapple.limit": "全服钩锁绳已达上限（64 根），钩头丢失",
   "message.radaraddon.grapple.refused": "绳没挂上：%s"

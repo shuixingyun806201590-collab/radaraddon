@@ -557,6 +557,9 @@ def ba_checks(g):
         (order_in(method_body(can, "public static void bind("), "GrappleTethers.releaseCannon(cannonId", "SHOTS.values().removeIf(s -> s.cannon().equals(cannonId));",
                   "GrappleTethers.count() + SHOTS.size() >= TetherMath.MAX_TETHERS"),
          "a cannon's own old rope and shot go before the limit check (B-a review r1 low 1)"),
+        (order_in(method_body(br, "public boolean onInteractWhileAssembled("), "held instanceof BigCannonMunitionBlock && !GrappleCannons.isHook(held)",
+                  "return false;", "return super.onInteractWhileAssembled("),
+         "by hand through the breech only the hook goes in - CBC takes the item even when the barrel refuses it (B-a review r1 medium 3)"),
         ("public void onRemovedFromWorld() {" in hook and "super.onRemovedFromWorld();" in method_body(hook, "public void onRemovedFromWorld(")
          and "GrappleCannons.hookGone(this, why == null ? Entity.RemovalReason.UNLOADED_TO_CHUNK : why);" in method_body(hook, "public void onRemovedFromWorld("),
          "every way out of the world clears the hook's shot - a chunk unload never calls remove() (B-a review r1 medium 1)"),
@@ -567,6 +570,7 @@ def ba_checks(g):
 
 
 BA_MUTANTS = [
+    ("Breech", "the breech lets any munition be taken by hand", "if (held instanceof BigCannonMunitionBlock && !GrappleCannons.isHook(held)) {", "if (false) {"),
     ("Hook", "an unloaded hook keeps its shot", "GrappleCannons.hookGone(this, why == null ? Entity.RemovalReason.UNLOADED_TO_CHUNK : why);", ""),
     ("Cannons", "the limit checked before the cannon's own rope goes", '\t\t\tUUID cannonId = poce.getUUID();\n\t\t\tGrappleTethers.releaseCannon(cannonId, "the cannon fired again");\n\t\t\tSHOTS.values().removeIf(s -> s.cannon().equals(cannonId));\n\t\t\tif (GrappleTethers.count() + SHOTS.size() >= TetherMath.MAX_TETHERS) {\n\t\t\t\trefuse(level, hook, poce, "message.radaraddon.grapple.limit");\n\t\t\t\treturn;\n\t\t\t}\n', '\t\t\tif (GrappleTethers.count() + SHOTS.size() >= TetherMath.MAX_TETHERS) {\n\t\t\t\trefuse(level, hook, poce, "message.radaraddon.grapple.limit");\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tUUID cannonId = poce.getUUID();\n\t\t\tGrappleTethers.releaseCannon(cannonId, "the cannon fired again");\n\t\t\tSHOTS.values().removeIf(s -> s.cannon().equals(cannonId));\n'),
     ("Bridge", "a naval tube takes the hook", "&& !com.yourname.radaraddon.grapple.GrappleCannons.isGrappleBlock(host);",

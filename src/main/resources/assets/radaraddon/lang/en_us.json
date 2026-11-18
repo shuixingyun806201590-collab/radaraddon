@@ -2752,6 +2752,7 @@
   "block.radaraddon.grapple_hook": "Grapple Hook Shell",
   "entity.radaraddon.grapple_hook": "Grapple Hook",
   "message.radaraddon.grapple.power": "Pull level %s: %s kN",
+  "message.radaraddon.grapple.hook_only": "A grapple cannon takes only grapple hooks",
   "message.radaraddon.grapple.not_grapple": "Only a grapple cannon can fire a grapple hook - the hook is lost",
   "message.radaraddon.grapple.limit": "Too many grapple ropes on this server (64) - the hook is lost",
   "message.radaraddon.grapple.refused": "The rope did not hold: %s"

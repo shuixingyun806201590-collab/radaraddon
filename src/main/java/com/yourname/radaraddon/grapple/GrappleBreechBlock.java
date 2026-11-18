@@ -1,22 +1,29 @@
 package com.yourname.radaraddon.grapple;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.simibubi.create.content.contraptions.Contraption;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.BlockHitResult;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
 import rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlock;
 import rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity;
+import rbasamoyai.createbigcannons.munitions.big_cannon.BigCannonMunitionBlock;
 
 /**
  * GRP-1 winch breech: a CBC quick-firing breech (loads while assembled) of material {@link GrappleMaterial}, plus the
@@ -51,6 +58,24 @@ public class GrappleBreechBlock extends QuickfiringBreechBlock {
 	@Override
 	public InteractionResult onSneakWrenched(BlockState state, UseOnContext context) {
 		return InteractionResult.PASS;
+	}
+
+	/**
+	 * Loading by hand while assembled: only the hook goes in. CBC's quick-firing breech hands the munition in hand to the
+	 * next barrel with tryLoadingBlock and takes one from the stack whatever that answers, so a solid shot or a powder
+	 * charge the grapple barrel refused was still lost from the player's hand (B-a review r1 medium 3, B1 round 11). Any
+	 * other munition stays in hand and nothing happens; an empty hand, the hook and CBC's tools go to CBC as before.
+	 */
+	@Override
+	public boolean onInteractWhileAssembled(Player player, BlockPos localPos, Direction side, InteractionHand hand, Level level,
+			Contraption contraption, BlockEntity be, StructureTemplate.StructureBlockInfo info, PitchOrientedContraptionEntity entity) {
+		ItemStack stack = player.getItemInHand(hand);
+		Block held = stack.isEmpty() ? null : Block.byItem(stack.getItem());
+		if (held instanceof BigCannonMunitionBlock && !GrappleCannons.isHook(held)) {
+			if (!level.isClientSide()) player.displayClientMessage(Component.translatable("message.radaraddon.grapple.hook_only"), true);
+			return false;
+		}
+		return super.onInteractWhileAssembled(player, localPos, side, hand, level, contraption, be, info, entity);
 	}
 
 	@SuppressWarnings("deprecation")
