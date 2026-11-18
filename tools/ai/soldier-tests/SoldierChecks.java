@@ -1986,7 +1986,7 @@ public final class SoldierChecks {
         check(SoldierFirePos.is(gz, 6, 1, -1, 20, 20), "4b3: at the z-wall's end: a firing position (lean out to x = 7)");
         Set<String> blocked = new HashSet<>(zset);
         blocked.add("8,2,1");
-        check(!SoldierFirePos.is(grid(blocked), 6, 1, -1, 20, 20), "4b3: the lean-out's chest line blocked further on: none");
+        check(!SoldierFirePos.is(grid(blocked), 6, 1, -1, 20, 20), "4b3: a block on the lean-out's chest line further on (the wall's next row): none");
         Set<String> diag = wall2(new int[][]{{4, 1}});   // only the diagonal block toward a threat at 45 degrees
         check(!SoldierFirePos.is(grid(diag), 3, 1, 0, 40, 36.5), "4b3: covered only by a diagonal block: none");
         // clear line: the first half block counts; unloaded blocks
@@ -2097,6 +2097,58 @@ public final class SoldierChecks {
         SoldierBrain cwb = new SoldierBrain(SoldierKind.RIFLE);
         cwb.step(cw, rng);
         check(cwb.state == SoldierBrain.HOLD && cwb.pose == SoldierPose.CROUCH, "4b3: waiting behind cover: crouched (pose only)");
+        // claim(): taken only when elsewhere (an unchanged claim keeps its arrival)
+        SoldierClaims cc = new SoldierClaims();
+        cc.claim(4.5, 4.5, 1, 0);
+        cc.refresh(1, 4.5, 4.5, 10);
+        cc.claim(4.5, 4.5, 1, 20);
+        cc.refresh(1, 4.5, 8.0, 30);
+        check(cc.of(1) == null, "4b3: claim() of the same cell keeps the arrival (left 3.5 after arriving: released)");
+        cc.claim(9.5, 9.5, 1, 40);
+        check(cc.of(1) != null && cc.of(1)[0] == 9.5, "4b3: claim() of another cell replaces the claim");
+        // 8 the lost-soldier track (review M1 / M6)
+        SoldierChaseTrack<String> tr = new SoldierChaseTrack<>();
+        tr.aim();
+        tr.noAim(true, true);
+        check(tr.pending(), "4b3: track: a soldier lost - one search pending");
+        tr.found(null);
+        tr.noAim(true, true);
+        check(!tr.pending() && tr.hunt() == null, "4b3: track: searched once at the loss, not again while it stays lost");
+        check(!tr.forget(100, false) && tr.forget(SoldierDuel.PEEK_WINDOW, false), "4b3: track: the spot kept until PEEK_WINDOW after the sighting");
+        check(tr.forget(10, true), "4b3: track: back to holding with no firing position: back to the old hunt");
+        SoldierChaseTrack<String> tp = new SoldierChaseTrack<>();
+        tp.aim();
+        tp.noAim(false, true);
+        check(!tp.pending(), "4b3: track: a player lost - no firing-position search (the old hunt)");
+        SoldierChaseTrack<String> tt = new SoldierChaseTrack<>();
+        tt.trade(true);
+        check(tt.pending() && !tt.forget(0, true), "4b3: track: a trade long after the last fight (brain.lost large) still hunts - judged by the kill's age");
+        tt.found("fp");
+        check("fp".equals(tt.hunt()) && !tt.forget(30, true), "4b3: track: a trade's firing position is kept while holding");
+        tt.aim();
+        check(tt.hunt() == null && !tt.pending(), "4b3: track: a target in sight ends the hunt");
+        check(SoldierChase.noPatrol(true, true) && !SoldierChase.noPatrol(true, false) && !SoldierChase.noPatrol(false, true), "4b3: no patrol only watching after a soldier contact");
+        // 6 a watch look does not restart the hold clock (review M4): looks as often as PEEK_REST allows (a player contact, patrol
+        // allowed) - every one of 20 soldiers patrols within 300 ticks (restarting the clock each look: about half would not)
+        int patrols = 0;
+        for (int b2 = 0; b2 < 20; b2++) {
+            Random wr2 = new Random(1000 + b2);
+            SoldierSense wl = new SoldierSense();
+            wl.goal = true; wl.atGoal = true;
+            SoldierBrain wlb = new SoldierBrain(SoldierKind.RIFLE);
+            for (int k = 0; k < 300; k++) {
+                wl.watchPeek = wlb.state == SoldierBrain.HOLD;
+                wl.atPeek = wlb.state == SoldierBrain.PEEK;
+                wl.atOrigin = wlb.state == SoldierBrain.RETURN;
+                wlb.step(wl, wr2);
+                if (wlb.state == SoldierBrain.PATROL) { patrols++; break; }
+            }
+        }
+        check(patrols == 20, "4b3: watch looks as often as allowed (a player contact): every soldier still patrols (" + patrols + "/20)");
+        // claims taken on commitment only (review M2, contract)
+        String gl = code(src("campaign/soldier/SoldierBrainGoal.java"));
+        check(gl.split("claims\\.take\\(", -1).length == 1 && gl.contains("brain.state == SoldierBrain.ADVANCE && tactic != null) squad.claims.claim(")
+                && gl.contains("brain.go == SoldierBrain.GO_COVER && cover != null) squad.claims.claim("), "4b3: contract: claims only when committing (a bound, a cover run, the hunt)");
         // claims view: a mate's claimed cell is not standable for the cover search; own claim is
         SoldierClaims vc = new SoldierClaims();
         SoldierGround open = grid(Set.of());
@@ -2116,7 +2168,7 @@ public final class SoldierChecks {
                 && body(code(src("campaign/soldier/FriendlySoldier.java")), "public void die(DamageSource source)").replaceAll("\\s+", " ").contains("{ SoldierFire.flush(this); super.die(source);"), "4b3: contract: a dying shooter's burst lands first");
         String goal = code(src("campaign/soldier/SoldierBrainGoal.java"));
         check(goal.indexOf("SoldierFire.settle(l, m, burstOver())") >= 0 && goal.indexOf("SoldierFire.settle(l, m, burstOver())") < goal.indexOf("SoldierPathBudget.asleep(near)"), "4b3: contract: a due sum settles before the sleep check");
-        check(goal.contains("if (squad != null && squad.tradeSoldier && now - squad.tradeAt <= 60 && seenAt == squad.tradeAt)"), "4b3: contract: trade offsets only on a soldier's kill");
+        check(goal.contains("if (squad != null && squad.tradeSoldier && seenAt == squad.tradeAt)"), "4b3: contract: trade offsets only on a soldier's kill");
         String fsl = code(src("campaign/soldier/FriendlySoldier.java"));
         check(body(fsl, "public void readAdditionalSaveData(CompoundTag tag)").contains("holdYaw = tag.contains(HOLD_YAW) ? tag.getFloat(HOLD_YAW) : yBodyRot;"), "4b3: contract: FsHoldYaw read, an older save takes the body's way");
         String fg = code(src("campaign/soldier/FriendGroup.java"));

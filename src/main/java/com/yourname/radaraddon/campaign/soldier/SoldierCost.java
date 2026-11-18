@@ -21,6 +21,7 @@ public final class SoldierCost {
     }
 
     public static void cells(long now, int n) {
+        if (!SoldierMob.DEBUG) return;   // counted only with the debug switch on (review S8)
         roll(now);
         cells += n;
     }

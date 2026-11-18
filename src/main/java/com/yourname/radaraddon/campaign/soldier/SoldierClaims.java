@@ -29,6 +29,12 @@ public final class SoldierClaims {
         claims.put(member, new double[]{x, z, now, 0});
     }
 
+    /** take() only when the member's claim is elsewhere (or none): a claim kept as it is keeps its arrival and renewal. */
+    public void claim(double x, double z, int member, long now) {
+        double[] c = claims.get(member);
+        if (c == null || c[0] != x || c[1] != z) take(x, z, member, now);
+    }
+
     public void refresh(int member, double px, double pz, long now) {
         double[] c = claims.get(member);
         if (c == null) return;

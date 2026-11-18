@@ -118,6 +118,9 @@ def walls_battle2():
     """The battle2 wall cells (x, z): the two lines z = +-15 (x -12..12, gaps at x = 0 mod 3), the setup wall z = -9 (x -6..6, cut at +-5)."""
     w = {(x, z) for x in range(-12, 13) if x % 3 != 0 for z in (15, -15)}
     w |= {(x, -9) for x in range(-6, 7) if abs(x) != 5}
+    # setup(): the three huts' corner posts (huts at (-6, 12), (0, 13), (6, 12), posts at +-2) and the tree's trunk (13, 4)
+    w |= {(cx + dx, cz + dz) for cx, cz in ((-6, 12), (0, 13), (6, 12)) for dx in (-2, 2) for dz in (-2, 2)}
+    w.add((13, 4))
     return w
 
 
@@ -170,13 +173,15 @@ def metrics4b3(test, events):
     out['fight_s'] = len(fight)
     out['cover_share'] = sum(u['cov'] for u in fight) / len(fight) if fight else None
     # 5 spacing (closest pair a second, each side) and the time from the first aim to one side's end (censored: None)
-    pair = []
+    pair, own = [], []
     for s, us in alive:
         for side in 'EF':
             pts = [(u['x'], u['z']) for u in us if u['side'] == side]
             if len(pts) >= 2:
                 pair.append(min(math.dist(a, b) for i, a in enumerate(pts) for b in pts[i + 1:]))
-    out['pair_median'] = statistics.median(pair) if pair else None
+                own += [min(math.dist(a, b) for j, b in enumerate(pts) if j != i) for i, a in enumerate(pts)]
+    out['pair_median'] = statistics.median(pair) if pair else None   # the closest pair a second
+    out['own_median'] = statistics.median(own) if own else None     # each soldier to its nearest mate
     last = {side: max((gone[k] for k in gone if k[0] == side), default=None) for side in 'EF'}
     wiped = [last[side] for side in 'EF' if last[side] is not None and last[side] < end]
     out['wipe_s'] = min(wiped) - t0 if wiped else None

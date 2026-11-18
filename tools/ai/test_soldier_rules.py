@@ -11,7 +11,7 @@ PURE = ["SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierConta
         "SoldierGround", "SoldierCover", "SoldierYield", "SoldierPathBudget", "SoldierSquads", "SoldierRoster",
         "SoldierReach", "SoldierObjective", "SoldierSquad", "SoldierStuck", "SoldierSearch", "SoldierPatrol", "SoldierDuel", "SoldierRocket",
         "SoldierShout", "SoldierThreats", "SoldierDuck", "SoldierRoof", "SoldierSide",
-        "SoldierWhere", "SoldierWhereCache", "SoldierBlend", "SoldierCells", "FriendRules", "SoldierSmoke", "SoldierRetreat", "SoldierBurst", "SoldierClaims", "SoldierFirePos", "SoldierChase", "SoldierClaimView"]
+        "SoldierWhere", "SoldierWhereCache", "SoldierBlend", "SoldierCells", "FriendRules", "SoldierSmoke", "SoldierRetreat", "SoldierBurst", "SoldierClaims", "SoldierFirePos", "SoldierChase", "SoldierClaimView", "SoldierChaseTrack"]
 
 # (file under campaign/, old text, new text, section that must fail)
 MUTANTS = [
@@ -139,7 +139,14 @@ MUTANTS = [
     ('soldier/SoldierBrain.java', '            if (s.firePosNear && !s.inCover', '            if (false && s.firePosNear && !s.inCover', "soldier4b3"),
     ('soldier/SoldierBrain.java', 'peekT >= Math.max(SoldierDuel.SHOULDER_LOOK, s.peekLook)', 'peekT >= SoldierDuel.SHOULDER_LOOK', "soldier4b3"),
     ('soldier/SoldierBrain.java', '(s.searchPoint || s.lastKnown) && s.inCover', 's.searchPoint && s.inCover', "soldier4b3"),
-    ('soldier/SoldierBrain.java', '        if (s.watchPeek && !launcher && state == HOLD && peekRest == 0) { peekType = SoldierDuel.SHOULDER; return PEEK; }\n', '', "soldier4b3"),
+    ('soldier/SoldierBrain.java', '        if (s.searchPoint && !s.atSearch && huntT < HUNT_MAX) return HUNT;\n        if (s.goal && !s.atGoal) return MOVE;\n        // SOLDIER-4B3: a watch from cover - a shoulder look out to the lean-out cell now and then (after move, before patrol)\n        if (s.watchPeek && !launcher && state == HOLD && peekRest == 0) { peekType = SoldierDuel.SHOULDER; watchCycle = true; return PEEK; }\n', '        if (s.watchPeek && !launcher && state == HOLD && peekRest == 0) { peekType = SoldierDuel.SHOULDER; watchCycle = true; return PEEK; }\n        if (s.searchPoint && !s.atSearch && huntT < HUNT_MAX) return HUNT;\n        if (s.goal && !s.atGoal) return MOVE;\n', "soldier4b3"),
+    ('soldier/SoldierBurst.java', '        if (burstOver && !projectile) return true;\n', '', "soldier4b3"),
+    ('soldier/SoldierClaims.java', '            if (Math.hypot(c[0] - x, c[1] - z) < SPACING) return false;\n', '', "soldier4b3"),
+    ('soldier/SoldierBrain.java', 'if (state == HOLD && !(from == RETURN && watchCycle))', 'if (state == HOLD)', "soldier4b3"),
+    ('soldier/SoldierChaseTrack.java', 'return sinceSeen >= SoldierDuel.PEEK_WINDOW || idle', 'return sinceSeen >= SoldierDuel.PEEK_WINDOW || true', "soldier4b3"),
+    ('soldier/SoldierChaseTrack.java', '        if (seenSoldier && hasLastSeen) { pending = true; hunt = null; }', '        if (hasLastSeen) { pending = true; hunt = null; }', "soldier4b3"),
+    ('soldier/SoldierChaseTrack.java', '        if (!hadAim) return;\n', '', "soldier4b3"),
+    ('soldier/SoldierClaims.java', 'if (c == null || c[0] != x || c[1] != z) take(x, z, member, now);', 'take(x, z, member, now);', "soldier4b3"),
     ('soldier/SoldierBrain.java', 's.goal && !s.noPatrol) return PATROL;', 's.goal) return PATROL;', "soldier4b3"),
     ('soldier/SoldierBrain.java', 'pose = s.crouchWait ? SoldierPose.CROUCH : SoldierPose.HOLD;', 'pose = SoldierPose.HOLD;', "soldier4b3"),
 ]

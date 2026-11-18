@@ -64,6 +64,7 @@ public final class SoldierFire {
         if (b.stale(now)) b.clear();
         if (b.add(target.getId(), dmg, now, ball)) {
             deal(l, shooter, b.take());
+            if (!shooter.isAlive()) return;   // killed back by that sum (review S4): nothing more into a dead shooter's burst
             b.add(target.getId(), dmg, now, ball);
         }
     }

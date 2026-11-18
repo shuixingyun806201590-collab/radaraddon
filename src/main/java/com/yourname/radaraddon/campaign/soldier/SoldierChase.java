@@ -27,6 +27,11 @@ public final class SoldierChase {
         return seenSoldier && hasLastSeen;
     }
 
+    /** A watch after a soldier contact holds (no patrol); after a player contact it patrols as before (card r2 R5). */
+    public static boolean noPatrol(boolean watch, boolean lastContactSoldier) {
+        return watch && lastContactSoldier;
+    }
+
     /** A trade (the killer a soldier): this member's offset across the line to the killer's spot, 2 blocks per rank from the middle. */
     public static double offset(int rank, int alive) {
         return (rank - (alive - 1) / 2.0) * 2;

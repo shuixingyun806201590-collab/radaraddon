@@ -59,6 +59,8 @@ public final class SoldierBrain {
     /** SOLDIER-3: reaction ticks for the current target, holding-an-angle / peek / back timers, rest between peeks. */
     int react = SoldierDuel.REACT, angleT, peekT, peekRest, returnT;
     public int peekType;
+    /** SOLDIER-4B3: the running peek is a watch look (from HOLD); its RETURN goes back to the same hold. */
+    boolean watchCycle;
 
     public SoldierBrain(int kind) {
         this.kind = SoldierKind.clamp(kind);
@@ -151,7 +153,9 @@ public final class SoldierBrain {
         if (state == ENGAGE && from == ADVANCE) engageT = 0;
         if (state == ADVANCE) advanceT = 0;
         if (from == ADVANCE) advanceRest = ADVANCE_REST;
-        if (state == HOLD) { holdT = 0; patrolAt = between(rng, PATROL_AFTER); }
+        // SOLDIER-4B3 (review M4): back from a watch look the hold clock runs on (the patrol is not put off by every look)
+        if (state == HOLD && !(from == RETURN && watchCycle)) { holdT = 0; patrolAt = between(rng, PATROL_AFTER); }
+        if (state != PEEK && state != RETURN) watchCycle = false;
         if (state == PATROL) patrolT = 0;
         if (state == HUNT && from != HUNT) huntT = 0;
         if (state == ANGLE) angleT = 0;
@@ -202,7 +206,7 @@ public final class SoldierBrain {
         if (s.searchPoint && !s.atSearch && huntT < HUNT_MAX) return HUNT;
         if (s.goal && !s.atGoal) return MOVE;
         // SOLDIER-4B3: a watch from cover - a shoulder look out to the lean-out cell now and then (after move, before patrol)
-        if (s.watchPeek && !launcher && state == HOLD && peekRest == 0) { peekType = SoldierDuel.SHOULDER; return PEEK; }
+        if (s.watchPeek && !launcher && state == HOLD && peekRest == 0) { peekType = SoldierDuel.SHOULDER; watchCycle = true; return PEEK; }
         if (state == PATROL && patrolT < PATROL_RUN && !s.atPatrol) return PATROL;
         if (state == HOLD && holdT >= patrolAt && s.goal && !s.noPatrol) return PATROL;
         return HOLD;
