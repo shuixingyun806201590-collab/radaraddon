@@ -516,3 +516,17 @@
 - 旧放置方块的拒绝提示；
 - 专用服启动不加载客户端类；
 - 夜视 / 热像不涉及（只做 T0）。
+
+### 8.9 归零增量复审（11-18，Opus 5.5 审卡会话；差异 `b5b8e16ba..a99376b60`）
+- 本审查环境复跑：`test_crew_rules.py` 308/308，`--mutate` 147/147，层契约通过；`git merge-tree` 对当前整合线无冲突。
+- **主通道没动**（核对 diff 属实）：`CannonScopeSettingsPacket`、`RadarAddonNetwork`、主协议都没改。设置界面只有归零这一行改走 crew 通道。
+- 新包 `CrewGunZeroPacket`：crew 通道 id 4，C2S。P3S 还没合线，所以协议仍是 3，这样处理可以接受。在 `enqueueWork` 里处理。
+- **GUN 路径（Z1）**，以下各项都已做到：
+  - 每人每刻最多 4 个包，数值夹在 0–500；
+  - `zeroGun` 要求发包者坐在本船的乘员座上、本船有会话、状态为 GUN、而且他就是在瞄准的那个人；
+  - 后端 `setZero` 先确认 `peek` 到 T0 炮镜，再调 `updateRangeZero`，并让 optics 缓存失效；
+  - 同一刻 `pushOptics` 推给本船乘员。
+- **HAND 路径（Z2）**：以收包时那只手里的物品为准。只认 `instanceof CannonScopeItem`；现代炮镜的物品类 `ModernCannonScopeItem extends BlockItem`，不是它的子类，所以会被拒。手里换成别的东西也拒绝。**已做到。**
+- 日志：每次修改都记；拒绝按人节流，并带上被略过的条数。L1（删掉旧进镜死代码）、L2（`refuseAlone` 日志节流）：**已修。**
+- **低（不挡合线）**：`CannonScopeInteract.REFUSE_LOGGED` 的注释写“登出时丢弃”，但代码里没有任何地方移除它的条目，也没在停服时清。每个玩家只占一条，影响很小。可以在 `ServerEvents` 的登出处理里顺手 `remove`，或者把注释改掉。
+- **结论：通过，可以合线**（连同 §8.8）。运行待验同执行者所列：现代炮镜物品的拒绝（台上没有这个物品，目前靠 `instanceof`）、专用服、改归零后真 TAOV 炮的抬高角。
