@@ -518,3 +518,15 @@ NPC 炮手自主交战、车长指示目标、开火权限（P4）；并列机�
 
 **低**
 - **R3-L1** 车组自己装进膛的弹丸，如果中途交出炮（关视角或离座，`release` 会丢掉 `Gun`）后再接回来，新建的 `CrewLoadStep` 里 `ownShot` 为假，打出这发时会多扣一次 AI 弹匣（玩家不吃亏，只是 AI 少一发）。可以把 `ownShot` 按船号挂在后端，跟着 `forget` 一起清；或者在 §7 写明这是已知行为。
+
+### 8.10 复审 r4（11-18，Opus 5.5 审卡会话；`feat/crew-p3-gunner@b78e9a3e4`）
+- **R3-M1 已修。**
+  - 新门 `static:q9-unheld-ai-bitwise-identical`：用 `git show` 取出整合线上的 `GroundGunnery`，和本分支版本分别编译，跑同一条确定的轨迹，逐行比对命令、装填、开火和原因。
+  - 本审查环境复跑 `test_ground_gunnery.py`：ALL PASSED（118 门），变异 36/36。`q9-unheld-resync-every-tick`、`q9-unheld-why-changed` 两条都被这门杀掉。
+  - 整合会话认可 R2-H1 时附的条件已经满足。
+- **R3-L1**：写进 §7，作为已知行为。执行者的理由成立：交出期间 AI 可能已经换过膛里的弹，跨接管保留“自己装的”标记，反而会让 AI 的弹被白打。多扣 AI 一发属于安全方向。
+- `git merge-tree` 与整合线无冲突。
+- **结论：通过，可以合线。** 合线后仍须做的事：
+  - Grok 整模组编译 `crew/backend`、`ai/ground` 和 `ScopeTaovBridgeInner`；
+  - §6.4 的游戏内必查项，其中“正常装填同刻判膛”属于经济类，必须查；
+  - 建议（低，不阻塞）：新门比对的基线是 `origin/integrate-20261014`，合线后它就变成和自己比较，失去意义。合线时把基线钉在 `46177db41`（P3 合入前的整合线头）。
