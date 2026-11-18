@@ -112,8 +112,7 @@
 
 #### 3.1.4 车组入口找炮镜
 - `CrewScopeRead`（CREW 抽出的炮镜读取，§3.7.1）多认现代炮镜：在本船**已有方块实体**（`ExistingBlockEntities`，TK-018 #12）里找 `ModernCannonScopeBlockEntity`，其 `MountX/Y/Z` = 车组那门炮的炮座（船坞坐标比船坞坐标）→ `kind = ScopeKind`。按船缓存 20 刻，回池 / 删船清（TK-018 #1）。
-- 同一门炮既挂 T0 又有现代炮镜绑定：用现代炮镜（一个炮手一具炮镜，S4）。
-- 眼点：用 BE 的 `CamFwd / CamSide` 按炮实体合成（同 `CannonScopeAim.sampleModernSight` 的算式），客户端按客户端炮实体逐帧算（P3S N2）。
+- 选择与视点规则见 §3.7 第 9 条（CREW 11-18 对齐后写死）。
 
 #### 3.1.5 单独使用的 M1 化（客户端）
 - `CannonScopeClientController` 的 modern 分支：HUD 换成 §3.4 的 `CrewM1Hud`（同一绘制类，传入读数）；按键换成 §3.5 的 KeyMapping（替换裸 GLFW N / R）；去掉 `VIEW_NV`（`ModernCannonScopeNvEffects` 类保留不删，无入口）。
@@ -195,7 +194,17 @@
 6. 视点：M1 日间 / 热像沿用 `CrewGunView` 的 `eyeWorldOnPoce` + 船渲染变换（P3S N2），不回退服务端坐标。
 7. P3S 已在 `CannonScopeInteract` / `CannonScopeBlock` 加单人进镜拒绝（`ALONE_ENTRY=false`）；本卡改现代炮镜入口时保留它。
 
-8. （用户 11-18 Q1 新增）互斥需要 CREW 侧只读查询 `CrewGun.crewHolds(level, mountPos)`：该炮座此刻是否被车组 GUN 会话持有（船坞坐标比船坞坐标）。本卡加、CREW 审；只读，不改会话状态。
+8. （用户 11-18 Q1 新增）互斥需要 CREW 侧只读查询 `CrewGun.crewHolds(level, mountPos)`。CREW 11-18 第二次回复定的实现要求（本卡加、CREW 审）：
+   a. 只读、只在服务端线程；`SESSIONS.get(shipId)`，**不用 `computeIfAbsent`**（查询不得建会话）；`shipId` 由 `mountPos` 经 `VsPhysics` 查管理它的船；
+   b. 条件 = 会话状态 GUN、本刻已 `take`、且“持有的炮座”== `mountPos`（都是船坞坐标）；
+   c. “持有的炮座”问当前后端：`CrewGunBackend` 加默认方法 `@Nullable BlockPos heldMount(ServerLevel, Object ship)`（默认 null → `crewHolds` 判 false）；`GroundGunBackend` 返回其 `gun()` 的炮座；`TurretGunBackend` 由 CREW 在 P3T B 段补；
+   d. 对称：车组持有 → 单独进现代炮镜被拒；单独在用 → 车组看到 HAND。核实（本会话 11-18，`a03253a59`）：现代炮镜单独进镜**本来就走 T0 同一张占用表** `CannonScopeOccupancy.tryOccupy(level, mount, uuid)`（`ModernCannonScopeOps.java:144`），所以 P3 的 `scopeHeld` 已能看到，后一半不需新代码；实现时用测试 / 日志再确认一次；
+   e. 时序测试：同一刻“先单独进镜、后车组 take”和“先 take、后单独进镜”各一例，结果都只有一方持炮，游戏内日志为证（§4.2 第 2d 条）。
+9. `CrewScopeRead` 认现代炮镜（CREW 11-18 要求）：
+   a. 只用本船已有方块实体 / 已加载区块（`ExistingBlockEntities`），不 `getBlockEntity` 现场建、不每帧扫整船；结果并入 `GroundGunBackend` 的 20 刻 optics 缓存，键 = 船 + 炮座；炮座变了、方块实体被拆 → 缓存失效；
+   b. 同一门炮既挂 T0 又有现代炮镜指向它：**写死为现代炮镜优先**（玩家专门放、专门绑定到这门炮，意图明确；CREW 建议 T0 优先，以卡为准），不靠扫描顺序；同一门炮有多具现代炮镜指向它：取方块坐标字典序最小者。纯测试覆盖（§4.1 第 9 条）；
+   c. 视点：CREW 担心现代炮镜固定在车体上不随炮转。核实（`a03253a59`）：旧现代炮镜的视点**不在方块上**，而是炮座 / 炮实体中心 + `CamSide / CamFwd` 偏移（`CannonScopeAim.sampleModern` :81-90 用 `poce.toGlobalVector`，`sampleModernSight` :154 用 `scopeWorldLoose(mount)`），方块只是“绑定 + 外观”。车组入口照此：视点 = 炮实体上的 `CamSide / CamFwd` 偏移点，客户端按客户端炮实体逐帧算、再经船渲染变换（P3S N2）；炮实体缺失时退到炮座点。静止 / 转动误差另列验收（§4.2 第 2e 条）；
+   d. `crew/backend` 只读方块实体字段 / 公开方法，不引用客户端类；分层契约加进 `test_crew_rules`。
 
 ### 3.8 明确不做
 - 车长独立热像观察镜（CITV）、车长超越；
@@ -214,11 +223,14 @@
 5. `ScopeKindTest`：`cannon_scope` → T0，`cannonscope_1` → M1_DAY，`cannonscope_2` → M1_TIS，其他 → NONE。
 6. 变异：去掉提前量（`leadVel` 置 0）→ 测 2 失败；`INVALID` 时覆盖已存距离 → 测 1 的配套断言失败。
 7. `ScopeAloneGuardTest`（用户 11-18 Q1 附加的伪造包反例）：未占用者 → 拒；占用者距炮座 25 格（世界坐标）→ 拒；占用者 10 格 → 过；船上炮座以船坞坐标传入时按世界坐标判；炮座被车组持有 → 拒；开火第 2 包在 3 刻内 → 拒、第 4 刻 → 过。变异：去掉距离判 → 本测失败。
+9. `CrewScopePickTest`：同炮 T0 挂件 + 现代炮镜 → 现代；两具现代炮镜指向同炮（扫描顺序正反两种）→ 都选坐标最小者；`heldMount` 为 null → `crewHolds` false；`crewHolds` 不建会话（调用前后会话表大小不变）。
 8. `ScopeKeySwallowTest`（纯判定）：镜开 + 无界面 + 测距键 = E + 背包键 = E → 吞背包；测距键改成 G → 不吞背包；镜关 → 不吞；有界面（`screen != null`）→ 不吞；Esc / F3 永不在吞的集合里。
 ### 4.2 容器真客户端（TK-017；CBC 在台，无 TAOV）
 1. 两条入口：放现代炮镜方块并绑定炮座 → (a) 点方块单独进镜成功，画面是 M1；(b) 同炮在船上、坐乘员座轻按 Shift → 车组 M1 主瞄。拆掉方块后 ≤ 20 刻车组回到 P3 通用视角（日志 + 截图）。
 2. 互斥：车组在镜中时另一玩家点方块 → 被拒、提示；单独使用中时车组轻按 Shift → 视角打开但显示“有人在手动操炮”、不转炮（日志）。
 2b. 伪造包（用户 11-18 Q1）：测试驱动直接发 `CannonScopeFirePacket` / `CannonScopeRangeZeroPacket`：(a) 未占用玩家；(b) 占用后走到 30 格外；(c) 每刻 1 包连发 20 刻 → (a)(b) 0 发、归零不变；(c) 最多 5 发；日志各有 `[ScopeGuard] drop`。正常占用者在炮旁开火仍成功（正例）。
+2d. 抢炮时序（CREW 11-18）：同一刻先单独进镜后车组 take、以及先 take 后单独进镜，各一例 → 只有一方持炮（日志打印 owner 与占用者）。
+2e. 车组入口视点：炮静止时视点与 `CamSide/CamFwd` 偏移点距离 ≤ 0.05 格；炮塔以最大转速转动时每帧误差 ≤ 0.15 格（日志逐帧打印）。
 2c. 吞键：M1 镜中按 E → 发出测距、`mc.screen` 仍为 null（不开背包）；按 T → 切热像、不开聊天；按 Esc → 暂停菜单照常打开；按 F3 → 调试屏照常；退出镜后按 E → 背包打开、按 T → 聊天打开（日志打印 `mc.screen` 类名 + 截图）。
 3. 测距精度：在 150 / 600 / 1850 m（DH 不在台，用强加载区块的墙）各测 3 次 → 150 m 闪 `0000` 且已存距离不变；600 / 1850 的读数与真实距离差 ≤ 5 m（日志打印真实距离与读数）。
 4. 多回波：镜线上 300 m 处放一排单格栅栏、600 m 处墙 → `multi = true`，首回波 ≈ 300、末回波 ≈ 600。
