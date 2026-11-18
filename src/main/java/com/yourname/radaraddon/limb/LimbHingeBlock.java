@@ -6,6 +6,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -22,6 +24,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -82,6 +85,14 @@ public abstract class LimbHingeBlock extends Block {
 
 	/** {size, ik, ia, ib, wide (R3e: 1 / 0; R3h: LimbKinematics#WIDE_DOWN 1 / #WIDE_UP 2 / 0)} of a hinge cell, null for anything else. */
 	@Nullable
+	/** LIMB-8: a wrench on the hinge of a segment out being edited puts that segment back on (LimbSegmentEdit). */
+	@Override
+	@SuppressWarnings("deprecation")
+	public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+		InteractionResult r = LimbSegmentEdit.fromJoint(level, pos, state, player, hand);
+		return r != InteractionResult.PASS ? r : super.use(state, level, pos, player, hand, hit);
+	}
+
 	public static int[] hingeOf(BlockState state) {
 		if (!(state.getBlock() instanceof LimbHingeBlock h)) {
 			return null;

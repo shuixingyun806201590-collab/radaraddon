@@ -2803,5 +2803,10 @@
   "message.radaraddon.limb_drive.stop": "步行机：停下",
   "message.radaraddon.limb_drive.jump": "步行机：起跳",
   "message.radaraddon.limb_drive.lie": "步行机：趴下（W / A / D 站起）",
-  "message.radaraddon.limb_drive.refused": "步行机：%s"
+  "message.radaraddon.limb_drive.refused": "步行机：%s",
+  "message.radaraddon.limb_base.segment_out": "第 %s 节已变回方块：改好后用扳手点这节的关节（或点基座）装回",
+  "message.radaraddon.limb_base.segment_in": "第 %s 节已装回",
+  "message.radaraddon.limb_base.segment_walking": "先停下再单独修改一节",
+  "message.radaraddon.limb_base.segment_refused": "第 %s 节现在变不回方块",
+  "message.radaraddon.limb_base.segment_gap": "这一节没有连到下一个关节（%s 处断开）"
 }

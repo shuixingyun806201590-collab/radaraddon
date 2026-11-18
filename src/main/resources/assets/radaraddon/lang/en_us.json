@@ -2741,5 +2741,10 @@
   "message.radaraddon.limb_drive.stop": "Walker: stopping",
   "message.radaraddon.limb_drive.jump": "Walker: jump",
   "message.radaraddon.limb_drive.lie": "Walker: lying down (W / A / D stand it up)",
-  "message.radaraddon.limb_drive.refused": "Walker: %s"
+  "message.radaraddon.limb_drive.refused": "Walker: %s",
+  "message.radaraddon.limb_base.segment_out": "Segment %s is blocks again: edit it, then use the wrench on its joint (or click the base) to put it back on",
+  "message.radaraddon.limb_base.segment_in": "Segment %s is back on",
+  "message.radaraddon.limb_base.segment_walking": "Stop walking before editing one segment",
+  "message.radaraddon.limb_base.segment_refused": "Segment %s cannot go back into blocks now",
+  "message.radaraddon.limb_base.segment_gap": "This segment no longer reaches the next joint (gap at %s)"
 }

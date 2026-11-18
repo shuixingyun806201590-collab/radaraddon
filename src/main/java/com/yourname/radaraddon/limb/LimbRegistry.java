@@ -52,5 +52,6 @@ public final class LimbRegistry {
 		ITEMS.register(bus);
 		BES.register(bus);
 		ENTITIES.register(bus);   // LIMB-4
+		bus.addListener(LimbSegmentEdit::commonSetup);   // LIMB-8: a wrench on a joint of the moving leg
 	}
 }
