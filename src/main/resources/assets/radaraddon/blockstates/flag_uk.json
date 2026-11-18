@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/flag_uk"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/flag_uk",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/flag_uk",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/flag_uk",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "radaraddon:block/flag_uk",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "radaraddon:block/flag_uk",
+      "x": 90
+    }
+  }
+}

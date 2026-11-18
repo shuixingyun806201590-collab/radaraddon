@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/highhardnessarmourgray"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/highhardnessarmourgray",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/highhardnessarmourgray",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/highhardnessarmourgray",
+      "y": 270
+    }
+  }
+}

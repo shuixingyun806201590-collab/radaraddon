@@ -1,0 +1,503 @@
+package com.yourname.radaraddon.selftest;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+
+import com.yourname.radaraddon.bread.block.BreadStaticBlock;
+import com.yourname.radaraddon.bread.block.BreadStaticFacing;
+import com.yourname.radaraddon.bread.init.BreadStaticBlocks;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModMobEffects;
+import com.yourname.radaraddon.bread.network.MianbaosModernwarfareModVariables;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.GenericDirtMessageScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+/**
+ * BREAD-B1 card §4 items 5-8 in a real 1.20.1 client. -Db1.phase=build: registry check, three grids (north / east /
+ * west), shape + light checks against the bundled expectations, mining test, synthetic-save material, expectation
+ * file, save and quit. -Db1.phase=verify: compare the loaded world with the expectation file, back to title, load the
+ * second copy (-Db1.second=<world>) and compare again. Log lines start with [B1T].
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+public final class B1TestClient {
+	private static final String PHASE = System.getProperty("b1.phase", "");
+	private static final Path EXPECT = Path.of(System.getProperty("b1.expect", "b1-world-expect.txt"));
+	private static final String SECOND = System.getProperty("b1.second", "");
+	private static int ticks = -1;
+	private static int pass = 1;
+	private static boolean busy;
+	private static final List<Object[]> LATER = new ArrayList<>();
+
+	private B1TestClient() {}
+
+	static void log(String s) {
+		System.out.println("[B1T] " + s);
+	}
+
+	private static void later(int inTicks, Runnable r) {
+		LATER.add(new Object[]{ticks + inTicks, r});
+	}
+
+	@SubscribeEvent
+	public static void onClientTick(TickEvent.ClientTickEvent e) {
+		if (PHASE.isEmpty() || e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null || mc.level == null || mc.getSingleplayerServer() == null) {
+			return;
+		}
+		ticks++;
+		if (ticks == 60) {
+			try {
+				if ("build".equals(PHASE)) build(mc);
+				else verifyAndContinue(mc);
+			} catch (Throwable t) {
+				log("ERROR " + t);
+				t.printStackTrace();
+			}
+		}
+		List<Runnable> due = new ArrayList<>();
+		for (Iterator<Object[]> it = LATER.iterator(); it.hasNext(); ) {
+			Object[] x = it.next();
+			if ((int) x[0] <= ticks) { it.remove(); due.add((Runnable) x[1]); }
+		}
+		for (Runnable r : due) {
+			try { r.run(); } catch (Throwable t) { log("ERROR " + t); t.printStackTrace(); }
+		}
+	}
+
+	private static <T> T onServer(Minecraft mc, Supplier<T> s) {
+		return mc.getSingleplayerServer().submit(s).join();
+	}
+
+	// ---------------------------------------------------------------- build
+
+	static final int Y = -60;
+
+	static BlockPos gridPos(int grid, int i) {
+		return new BlockPos(grid * 40 + (i % 15) * 2, Y, (i / 15) * 2);
+	}
+
+	static BlockState oriented(BreadStaticBlock b, Direction d) {
+		BlockState s = b.defaultBlockState();
+		BreadStaticFacing f = b.spec().facing();
+		if (f == BreadStaticFacing.HORIZONTAL || f == BreadStaticFacing.FACE_ATTACHED) return s.setValue(BlockStateProperties.HORIZONTAL_FACING, d);
+		if (f == BreadStaticFacing.DIRECTIONAL) return s.setValue(BlockStateProperties.FACING, d);
+		return s;
+	}
+
+	private static void build(Minecraft mc) throws Exception {
+		List<BreadStaticBlock> blocks = new ArrayList<>();
+		int registered = 0;
+		for (RegistryObject<Block> ro : BreadStaticBlocks.BLOCKS) {
+			if (ro.isPresent() && ro.get() instanceof BreadStaticBlock b) { blocks.add(b); registered++; }
+		}
+		int items = 0;
+		for (RegistryObject<?> ro : BreadStaticBlocks.ITEMS) if (ro.isPresent()) items++;
+		log("5 registered blocks=" + registered + "/" + BreadStaticBlocks.BLOCKS.size() + " items=" + items);
+		StringBuilder expect = new StringBuilder();
+		String placed = onServer(mc, () -> {
+			ServerLevel lvl = mc.getSingleplayerServer().overworld();
+			int n = 0, ew = 0, none = 0;
+			for (int i = 0; i < blocks.size(); i++) {
+				BreadStaticBlock b = blocks.get(i);
+				BlockState north = oriented(b, Direction.NORTH);
+				lvl.setBlock(gridPos(0, i), north, 3);
+				expect.append("block ").append(fmt(gridPos(0, i))).append(' ').append(north).append('\n');
+				n++;
+				if (b.spec().facing() == BreadStaticFacing.NONE) {
+					none++;
+					log("6 " + ForgeRegistries.BLOCKS.getKey(b) + " 无朝向: placed once");
+					continue;
+				}
+				for (int g = 1; g <= 2; g++) {
+					BlockState st = oriented(b, g == 1 ? Direction.EAST : Direction.WEST);
+					lvl.setBlock(gridPos(g, i), st, 3);
+					expect.append("block ").append(fmt(gridPos(g, i))).append(' ').append(st).append('\n');
+					ew++;
+				}
+			}
+			return "north=" + n + " east+west=" + ew + " noFacing=" + none;
+		});
+		log("6 placed " + placed);
+		// camera above the north grid, looking down at it
+		onServer(mc, () -> {
+			ServerPlayer sp = mc.getSingleplayerServer().getPlayerList().getPlayers().get(0);
+			sp.getAbilities().flying = true;
+			sp.onUpdateAbilities();
+			sp.teleportTo(mc.getSingleplayerServer().overworld(), 14, Y + 16, 38, 180f, 52f);
+			return null;
+		});
+		later(140, () -> shot(mc, "b1-grid-north"));
+		later(150, () -> {
+			onServer(mc, () -> {
+				ServerPlayer sp = mc.getSingleplayerServer().getPlayerList().getPlayers().get(0);
+				sp.teleportTo(mc.getSingleplayerServer().overworld(), 54, Y + 16, 38, 180f, 52f);
+				return null;
+			});
+		});
+		later(260, () -> shot(mc, "b1-grid-east"));
+		later(280, () -> {
+			try {
+				checkShapes(mc, blocks);
+				mining(mc, blocks);
+				legacyMaterial(mc, expect);
+				Files.writeString(mc.gameDirectory.toPath().resolve(EXPECT), expect.toString(), StandardCharsets.UTF_8);
+				log("7 expectations written lines=" + expect.toString().split("\n").length);
+			} catch (Throwable t) {
+				log("ERROR " + t);
+				t.printStackTrace();
+			}
+			later(40, () -> quit(mc, true));
+		});
+	}
+
+	static String fmt(BlockPos p) {
+		return p.getX() + " " + p.getY() + " " + p.getZ();
+	}
+
+	/** expected-states.tsv (from check_b1.py): id facing state collision lightBlock skylight. */
+	private static Map<String, String[]> expectedStates() throws Exception {
+		Map<String, String[]> m = new LinkedHashMap<>();
+		try (BufferedReader r = new BufferedReader(new InputStreamReader(B1TestClient.class.getResourceAsStream("/b1_expected_states.tsv"), StandardCharsets.UTF_8))) {
+			r.readLine();
+			for (String line; (line = r.readLine()) != null; ) {
+				String[] f = line.split("\t", -1);
+				m.put(f[0] + "|" + f[2], f);
+			}
+		}
+		return m;
+	}
+
+	static String key(BreadStaticBlock b, BlockState s) {
+		return ForgeRegistries.BLOCKS.getKey(b).getPath() + "|" + b.shapeKey(s);
+	}
+
+	static VoxelShape parse(String coll) {
+		if (coll.equals("empty")) return Shapes.empty();
+		if (coll.equals("full")) return Shapes.block();
+		VoxelShape s = Shapes.empty();
+		for (String box : coll.split(";")) {
+			String[] n = box.split(",");
+			double[] d = new double[6];
+			for (int i = 0; i < 6; i++) d[i] = Double.parseDouble(n[i].trim());
+			s = Shapes.or(s, Block.box(d[0], d[1], d[2], d[3], d[4], d[5]));
+		}
+		return s;
+	}
+
+	private static void checkShapes(Minecraft mc, List<BreadStaticBlock> blocks) throws Exception {
+		Map<String, String[]> exp = expectedStates();
+		String r = onServer(mc, () -> {
+			ServerLevel lvl = mc.getSingleplayerServer().overworld();
+			int placedChecked = 0, allChecked = 0, bad = 0, lightChecked = 0, skyChecked = 0;
+			StringBuilder detail = new StringBuilder();
+			for (int i = 0; i < blocks.size(); i++) {
+				BreadStaticBlock b = blocks.get(i);
+				for (int g = 0; g < 3; g++) {
+					BlockPos pos = gridPos(g, i);
+					BlockState st = lvl.getBlockState(pos);
+					if (st.getBlock() != b) {
+						if (g == 0 || b.spec().facing() != BreadStaticFacing.NONE) { bad++; detail.append(" missing ").append(key(b, b.defaultBlockState())); }
+						continue;
+					}
+					String[] e = exp.get(key(b, st));
+					VoxelShape coll = st.getCollisionShape(lvl, pos);
+					int light = st.getLightBlock(lvl, pos);
+					boolean sky = st.propagatesSkylightDown(lvl, pos);
+					String line = key(b, st) + " coll=" + coll.toAabbs().size() + "box light=" + light + " sky=" + sky;
+					if (e == null) { bad++; detail.append(" noexp ").append(key(b, st)); continue; }
+					boolean ok = !Shapes.joinIsNotEmpty(coll, parse(e[3]), BooleanOp.NOT_SAME);
+					if (!e[4].equals("-")) { lightChecked++; ok &= Integer.parseInt(e[4]) == light; }
+					if (!e[5].equals("-")) { skyChecked++; ok &= Boolean.parseBoolean(e[5]) == sky; }
+					placedChecked++;
+					if (!ok) { bad++; detail.append(" BAD ").append(line).append(" exp=").append(String.join("/", e[3], e[4], e[5])); }
+					if (g == 0 && i < 400) log("6 state " + line + (ok ? " ok" : " MISMATCH"));
+				}
+				for (BlockState st : b.getStateDefinition().getPossibleStates()) {
+					String[] e = exp.get(key(b, st));
+					BlockPos pos = new BlockPos(0, Y + 30, 0);
+					boolean ok = e != null && !Shapes.joinIsNotEmpty(st.getCollisionShape(lvl, pos), parse(e[3]), BooleanOp.NOT_SAME)
+							&& (e[4].equals("-") || Integer.parseInt(e[4]) == st.getLightBlock(lvl, pos))
+							&& (e[5].equals("-") || Boolean.parseBoolean(e[5]) == st.propagatesSkylightDown(lvl, pos));
+					allChecked++;
+					if (!ok) { bad++; detail.append(" BADSTATE ").append(key(b, st)); }
+				}
+			}
+			return "placedChecked=" + placedChecked + " allStatesChecked=" + allChecked + " lightOverrides=" + lightChecked
+					+ " skylightOverrides=" + skyChecked + " expectations=" + exp.size() + " mismatches=" + bad + detail;
+		});
+		log("6 shapes " + r);
+	}
+
+	private static void mining(Minecraft mc, List<BreadStaticBlock> blocks) {
+		String r = onServer(mc, () -> {
+			MinecraftServer srv = mc.getSingleplayerServer();
+			ServerLevel lvl = srv.overworld();
+			ServerPlayer sp = srv.getPlayerList().getPlayers().get(0);
+			sp.setGameMode(GameType.SURVIVAL);
+			int iron = 0, ironDropOk = 0, handNoDropOk = 0, pick = 0, pickFaster = 0, notPick = 0;
+			StringBuilder bad = new StringBuilder();
+			for (int i = 0; i < blocks.size(); i++) {
+				BreadStaticBlock b = blocks.get(i);
+				BlockState st = b.defaultBlockState();
+				String id = ForgeRegistries.BLOCKS.getKey(b).getPath();
+				BlockPos p = new BlockPos(-105 - (i % 15) * 3, Y, (i / 15) * 3); // inside the spawn chunks (always loaded)
+				sp.teleportTo(lvl, p.getX() + 0.5, Y + 1, p.getZ() + 2.5, 180f, 30f);
+				sp.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+				float hand = st.getDestroyProgress(sp, lvl, p);
+				sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
+				float withPick = st.getDestroyProgress(sp, lvl, p);
+				boolean isPick = st.is(BlockTags.MINEABLE_WITH_PICKAXE);
+				if (isPick) {
+					pick++;
+					if (withPick > hand) pickFaster++; else bad.append(" notFaster:").append(id);
+					log("6b " + id + " ticks hand=" + ticksOf(hand) + " ironPickaxe=" + ticksOf(withPick));
+				} else notPick++;
+				if (st.is(BlockTags.NEEDS_IRON_TOOL)) {
+					iron++;
+					int handDrops = breakAndCount(lvl, sp, p, st, ItemStack.EMPTY);
+					int pickDrops = breakAndCount(lvl, sp, p, st, new ItemStack(Items.IRON_PICKAXE));
+					if (pickDrops > 0) ironDropOk++; else bad.append(" noDropWithIron:").append(id);
+					if (handDrops == 0) handNoDropOk++; else bad.append(" dropByHand:").append(id);
+					log("6b " + id + " needs_iron_tool drops hand=" + handDrops + " ironPickaxe=" + pickDrops);
+				}
+			}
+			sp.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			sp.setGameMode(GameType.CREATIVE);
+			return "needs_iron_tool=" + iron + " ironDrops=" + ironDropOk + " handNoDrop=" + handNoDropOk
+					+ " mineable/pickaxe=" + pick + " pickaxeFaster=" + pickFaster + " notPickaxeTag=" + notPick + bad;
+		});
+		log("6b mining " + r);
+	}
+
+	static String ticksOf(float progress) {
+		return progress <= 0 ? "never" : String.valueOf((int) Math.ceil(1f / progress));
+	}
+
+	static int breakAndCount(ServerLevel lvl, ServerPlayer sp, BlockPos p, BlockState st, ItemStack tool) {
+		lvl.setBlock(p, st, 3);
+		sp.setItemInHand(InteractionHand.MAIN_HAND, tool);
+		AABB box = new AABB(p).inflate(2);
+		lvl.getEntitiesOfClass(ItemEntity.class, box).forEach(ItemEntity::discard);
+		sp.gameMode.destroyBlock(p);
+		int n = 0;
+		for (ItemEntity ie : lvl.getEntitiesOfClass(ItemEntity.class, box)) {
+			n += ie.getItem().getCount();
+			ie.discard();
+		}
+		return n;
+	}
+
+	// ---------------------------------------------------------------- synthetic-save material
+
+	static final BlockPos RACK_POS = new BlockPos(0, Y, -6);
+	static final BlockPos TRACKER_POS = new BlockPos(2, Y, -6);
+	static final BlockPos CHEST_POS = new BlockPos(4, Y, -6);
+	static final BlockPos DROP_POS = new BlockPos(6, Y, -6);
+
+	static ItemStack stack(String path, int n) {
+		return new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation("radaraddon", path)), n);
+	}
+
+	private static void legacyMaterial(Minecraft mc, StringBuilder expect) {
+		String r = onServer(mc, () -> {
+			MinecraftServer srv = mc.getSingleplayerServer();
+			ServerLevel lvl = srv.overworld();
+			ServerPlayer sp = srv.getPlayerList().getPlayers().get(0);
+			lvl.setBlock(RACK_POS, MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState(), 3);
+			lvl.setBlock(TRACKER_POS, MianbaosModernwarfareModBlocks.MOVEMENTTRACKER.get().defaultBlockState(), 3);
+			int k = 0;
+			for (BlockPos p : new BlockPos[]{RACK_POS, TRACKER_POS}) {
+				B1ProbeBlockEntity be = (B1ProbeBlockEntity) lvl.getBlockEntity(p);
+				be.probe = "b1-probe-" + k;
+				be.probeN = 1000 + k * 7;
+				be.setChanged();
+				expect.append("be ").append(fmt(p)).append(' ').append(be.probe).append(' ').append(be.probeN).append('\n');
+				k++;
+			}
+			int amp = 0;
+			for (String path : MianbaosModernwarfareModMobEffects.PATHS) {
+				MobEffect eff = ForgeRegistries.MOB_EFFECTS.getValue(new ResourceLocation("radaraddon", path));
+				sp.addEffect(new MobEffectInstance(eff, 20 * 60 * 60, amp % 3, false, false));
+				expect.append("effect radaraddon:").append(path).append(' ').append(amp % 3).append('\n');
+				amp++;
+			}
+			MianbaosModernwarfareModVariables.PlayerVariables v = sp.getCapability(MianbaosModernwarfareModVariables.PLAYER_VARIABLES_CAPABILITY).orElseThrow(IllegalStateException::new);
+			v.UCAVtime = 42.5;
+			v.flashed = true;
+			v.nuke_fog_time = 7;
+			v.UCAVcoorX = -123.25;
+			expect.append("vars ").append(v.writeNBT()).append('\n');
+			String[][] inv = {{"0", "ceramicarmourblack", "13"}, {"1", "flag_usa", "1"}, {"2", "electronic_jaming_pod", "1"},
+					{"3", "junglecamo", "7"}, {"4", "highhardnessarmourblue", "64"}, {"9", "commanders_scope_type_1_green", "2"}};
+			sp.getInventory().clearContent();
+			for (String[] s : inv) {
+				sp.getInventory().setItem(Integer.parseInt(s[0]), stack(s[1], Integer.parseInt(s[2])));
+				expect.append("inv ").append(s[0]).append(" radaraddon:").append(s[1]).append(' ').append(s[2]).append('\n');
+			}
+			sp.getEnderChestInventory().setItem(0, stack("nerablack", 11));
+			expect.append("ender 0 radaraddon:nerablack 11\n");
+			lvl.setBlock(CHEST_POS, Blocks.CHEST.defaultBlockState(), 3);
+			ChestBlockEntity chest = (ChestBlockEntity) lvl.getBlockEntity(CHEST_POS);
+			String[][] ch = {{"0", "sandcamoblock", "9"}, {"5", "flag_germany", "3"}, {"26", "rack", "1"}};
+			for (String[] s : ch) {
+				chest.setItem(Integer.parseInt(s[0]), stack(s[1], Integer.parseInt(s[2])));
+				expect.append("chest ").append(fmt(CHEST_POS)).append(' ').append(s[0]).append(" radaraddon:").append(s[1]).append(' ').append(s[2]).append('\n');
+			}
+			ItemEntity drop = new ItemEntity(lvl, DROP_POS.getX() + 0.5, DROP_POS.getY() + 0.2, DROP_POS.getZ() + 0.5, stack("spacedarmourgray", 5));
+			drop.setNeverPickUp();
+			drop.setUnlimitedLifetime();
+			drop.setDeltaMovement(0, 0, 0);
+			lvl.addFreshEntity(drop);
+			expect.append("drop ").append(fmt(DROP_POS)).append(" radaraddon:spacedarmourgray 5\n");
+			sp.teleportTo(lvl, 3, Y + 3, -2, 180f, 40f);
+			return "be=2 effects=" + MianbaosModernwarfareModMobEffects.PATHS.length + " inv=" + inv.length + " ender=1 chest=" + ch.length + " drop=1";
+		});
+		log("7 material " + r);
+	}
+
+	// ---------------------------------------------------------------- verify
+
+	private static void verifyAndContinue(Minecraft mc) throws Exception {
+		List<String> lines = Files.readAllLines(mc.gameDirectory.toPath().resolve(EXPECT), StandardCharsets.UTF_8);
+		String r = onServer(mc, () -> verify(mc, lines));
+		log("7 verify pass" + pass + " world=" + mc.getSingleplayerServer().getWorldData().getLevelName() + " " + r);
+		shot(mc, "b1-legacy-pass" + pass);
+		later(40, () -> {
+			if (pass == 1 && !SECOND.isEmpty()) {
+				pass = 2;
+				quit(mc, false);
+				ticks = -1;
+				mc.createWorldOpenFlows().loadLevel(new TitleScreen(), SECOND);
+			} else {
+				quit(mc, true);
+			}
+		});
+	}
+
+	private static String verify(Minecraft mc, List<String> lines) {
+		MinecraftServer srv = mc.getSingleplayerServer();
+		ServerLevel lvl = srv.overworld();
+		ServerPlayer sp = srv.getPlayerList().getPlayers().get(0);
+		Map<String, Integer> ok = new LinkedHashMap<>(), bad = new LinkedHashMap<>();
+		StringBuilder why = new StringBuilder();
+		Map<String, Integer> effects = new HashMap<>();
+		for (MobEffectInstance mi : sp.getActiveEffects()) {
+			effects.put(String.valueOf(ForgeRegistries.MOB_EFFECTS.getKey(mi.getEffect())), mi.getAmplifier());
+		}
+		for (String line : lines) {
+			String[] f = line.split(" ");
+			String kind = f[0];
+			boolean good;
+			String got;
+			switch (kind) {
+				case "block" -> {
+					BlockPos p = new BlockPos(Integer.parseInt(f[1]), Integer.parseInt(f[2]), Integer.parseInt(f[3]));
+					got = lvl.getBlockState(p).toString();
+					good = got.equals(line.substring(line.indexOf(f[4])));
+				}
+				case "be" -> {
+					BlockPos p = new BlockPos(Integer.parseInt(f[1]), Integer.parseInt(f[2]), Integer.parseInt(f[3]));
+					BlockEntity be = lvl.getBlockEntity(p);
+					got = be instanceof B1ProbeBlockEntity pb ? pb.probe + " " + pb.probeN : String.valueOf(be);
+					good = got.equals(f[4] + " " + f[5]);
+				}
+				case "effect" -> {
+					Integer a = effects.get(f[1]);
+					got = String.valueOf(a);
+					good = a != null && a == Integer.parseInt(f[2]);
+				}
+				case "vars" -> {
+					got = sp.getCapability(MianbaosModernwarfareModVariables.PLAYER_VARIABLES_CAPABILITY).map(v -> v.writeNBT().toString()).orElse("none");
+					good = got.equals(line.substring(5));
+				}
+				case "inv" -> {
+					ItemStack s = sp.getInventory().getItem(Integer.parseInt(f[1]));
+					got = ForgeRegistries.ITEMS.getKey(s.getItem()) + " " + s.getCount();
+					good = got.equals(f[2] + " " + f[3]);
+				}
+				case "ender" -> {
+					ItemStack s = sp.getEnderChestInventory().getItem(Integer.parseInt(f[1]));
+					got = ForgeRegistries.ITEMS.getKey(s.getItem()) + " " + s.getCount();
+					good = got.equals(f[2] + " " + f[3]);
+				}
+				case "chest" -> {
+					BlockPos p = new BlockPos(Integer.parseInt(f[1]), Integer.parseInt(f[2]), Integer.parseInt(f[3]));
+					BlockEntity be = lvl.getBlockEntity(p);
+					ItemStack s = be instanceof ChestBlockEntity c ? c.getItem(Integer.parseInt(f[4])) : ItemStack.EMPTY;
+					got = ForgeRegistries.ITEMS.getKey(s.getItem()) + " " + s.getCount();
+					good = got.equals(f[5] + " " + f[6]);
+				}
+				case "drop" -> {
+					BlockPos p = new BlockPos(Integer.parseInt(f[1]), Integer.parseInt(f[2]), Integer.parseInt(f[3]));
+					List<ItemEntity> l = lvl.getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(3));
+					got = l.isEmpty() ? "none" : ForgeRegistries.ITEMS.getKey(l.get(0).getItem().getItem()) + " " + l.get(0).getItem().getCount();
+					good = got.equals(f[4] + " " + f[5]);
+				}
+				default -> { continue; }
+			}
+			(good ? ok : bad).merge(kind, 1, Integer::sum);
+			if (!good && why.length() < 1500) why.append(" | ").append(line, 0, Math.min(line.length(), 90)).append(" -> ").append(got);
+		}
+		return "ok=" + ok + " bad=" + bad + why;
+	}
+
+	// ---------------------------------------------------------------- helpers
+
+	private static void shot(Minecraft mc, String name) {
+		Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), m -> log("screenshot " + name));
+	}
+
+	private static void quit(Minecraft mc, boolean stop) {
+		log("quit (stop=" + stop + ")");
+		mc.level.disconnect();
+		mc.clearLevel(new GenericDirtMessageScreen(Component.literal("B1 saving")));
+		mc.setScreen(new TitleScreen());
+		if (stop) mc.stop();
+	}
+}

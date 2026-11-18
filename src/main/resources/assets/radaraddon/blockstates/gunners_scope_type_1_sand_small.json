@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/gunners_scope_type_1_sand_small"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/gunners_scope_type_1_sand_small",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/gunners_scope_type_1_sand_small",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/gunners_scope_type_1_sand_small",
+      "y": 270
+    }
+  }
+}

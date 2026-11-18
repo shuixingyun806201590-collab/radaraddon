@@ -58,7 +58,7 @@ public final class CreativeSubTabRules {
 				"naval_powder_charge", "warium_frag", "caisson", "cluster_munition", "cannon_missile", "medium_ai_mmissile_2",
 				"smokelauncherammo");
 		explicit(CreativeSubTab.VEHICLES, "jumppad");
-		explicit(CreativeSubTab.INFANTRY, "weaponbox", "c_4cutter", "dianzuan");
+		explicit(CreativeSubTab.INFANTRY, "weaponbox", "weaponboxlong", "c_4cutter", "dianzuan");
 		explicit(CreativeSubTab.DECOR, "ds_figurine", "redstoneair", "victory_day_mark");
 
 		// Priority words (part of the explicit table, checked before the category rules below).
@@ -76,7 +76,7 @@ public final class CreativeSubTabRules {
 		rule(CreativeSubTab.ARMOR, "armour", "armor", "^nera", "sandbag", "hatch", "^aps", "#aps", "second_ap_s", "third_ap_s", "ap_sammo", "spaced",
 				"reactive", "heavy_er", "heavey_er", "medium_er", "#era", "laserpressing");
 		rule(CreativeSubTab.GUNS, "cannon", "barrel", "breech", "rcws", "ciws", "turret", "scope", "autoloader",
-				"#gun", "machinegun", "lance");
+				"#gun", "machinegun", "lance", "weapon_station");
 		rule(CreativeSubTab.SENSORS, "radar", "antenna", "sonar", "#esm", "warning", "#ew", "electrooptical",
 				"targeting", "designator", "console", "display", "#hud", "radio", "#ai", "brain", "terminal", "#iff",
 				"pointer", "rangefinder", "sensor", "jammer", "^aesa", "#fcr", "ircm", "fire_computer", "ballistic",
@@ -92,7 +92,7 @@ public final class CreativeSubTabRules {
 				"shell", "ammo", "warhead", "$mine", "#mine", "airmine", "#round", "^patriot", "^s400", "^sm6",
 				"^spike", "ordinance", "_update", "munition");
 		rule(CreativeSubTab.DECOR, "scorched", "lightbelt", "#light", "frontlight", "backlight", "$sign", "#sign", "crosssign", "$star",
-				"camo", "#deco", "flag", "air_force", "^white_", "poisoned", "figurine");
+				"camo", "#deco", "flag", "air_force", "^white_", "poisoned", "figurine", "^symbol_");
 
 		// Sections (second level). First match wins; anything else in the category is MISC.
 		section(CreativeSubTab.SENSORS, "radar", "radar", "antenna", "radar_feed", "sonar", "#fcr", "^aesa");
@@ -136,7 +136,7 @@ public final class CreativeSubTabRules {
 		section(CreativeSubTab.INFANTRY, "weapon", "portable", "grenade", "cutter", "weaponbox");
 		section(CreativeSubTab.INFANTRY, "gear", "helmet", "nightvision", "night_vision", "paraglider", "grapple", "chestplate");
 		section(CreativeSubTab.DECOR, "light", "lightbelt", "#light", "frontlight", "backlight", "lamp");
-		section(CreativeSubTab.DECOR, "sign", "$sign", "#sign", "crosssign", "$star", "flag", "air_force", "^white_", "mark");
+		section(CreativeSubTab.DECOR, "sign", "$sign", "#sign", "crosssign", "$star", "flag", "air_force", "^white_", "mark", "^symbol_");
 		section(CreativeSubTab.DECOR, "ground", "scorched", "poisoned", "camo", "sandbag");
 
 		// Display order of the sections (matching order above is chosen for correctness, this one for reading).

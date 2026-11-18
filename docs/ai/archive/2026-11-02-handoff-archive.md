@@ -33,3 +33,7 @@
 
 ## 11-18 从交接移出（城市）
 - 城市（CITY-33–46，规划 v40–v51）已合 integrate，实机待验：[地形台](工作经验/lessons/terrain-bench-1112.md)、[CITY-34](docs/ai/tasks/2026-11-12-city34-town-edge.md)、[CITY-35](docs/ai/tasks/2026-11-13-city35-town-edges.md)、[CITY-36](docs/ai/tasks/2026-11-14-city36-nature.md)、[CITY-37](docs/ai/tasks/2026-11-14-city37-sites.md)、[CITY-38](docs/ai/tasks/2026-11-14-city38-towers.md)、[CITY-39](docs/ai/tasks/2026-11-15-city39-gap-streets.md)、[CITY-40](docs/ai/tasks/2026-11-15-city40-capital-blocks.md)、[CITY-41](docs/ai/tasks/2026-11-16-city41-yards.md)、[CITY-42](docs/ai/tasks/2026-11-16-city42-grand.md)、[CITY-43](docs/ai/tasks/2026-11-17-city43-old-templates-light.md)、[CITY-44](docs/ai/tasks/2026-11-17-city44-showpieces.md)、[CITY-45](docs/ai/tasks/2026-11-17-city45-ruins-squares.md)、[CITY-46 宽街](docs/ai/tasks/2026-11-17-city46-wide-streets.md)（地面 AI 参考场景 [TK-020](工作经验/tech/TK-020-town-nav-refs.md)）、[JRN-1 存档按名字](docs/ai/tasks/2026-11-17-jrn1-state-names.md)；旧城 undo 重刷。
+
+
+## 11-18 从交接移出（早期已合待验）
+- 已合待验：[IFF-1](docs/ai/tasks/2026-11-04-iff1-intercept-friendly.md)、[BAL-2](docs/ai/tasks/2026-11-04-bal2-small-ad-damage.md)、ART-INT[1](docs/ai/tasks/2026-11-04-art-int1.md)[2](docs/ai/tasks/2026-11-05-art-int2.md)、[RAM-1](docs/ai/tasks/2026-11-05-ram1.md)、[WCAM-3](docs/ai/tasks/2026-11-05-wcam3-wt-chase.md)、AAM、[LANCE-1](docs/ai/tasks/2026-11-06-lance1-light-lance.md)、[LZ-1](docs/ai/tasks/2026-11-06-lz1-beam-pd.md)

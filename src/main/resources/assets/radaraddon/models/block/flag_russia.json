@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/e_luo_si_guo_qi_",
+  "textures": {
+    "all": "radaraddon:block/e_luo_si_guo_qi_",
+    "particle": "radaraddon:block/e_luo_si_guo_qi_",
+    "0": "radaraddon:block/e_luo_si_guo_qi_"
+  },
+  "render_type": "cutout_mipped"
+}

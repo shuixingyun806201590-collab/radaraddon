@@ -47,6 +47,8 @@ public class MianbaosModernwarfareMod {
 			return;
 		}
 		hooked = true;
+		// BREAD-B1: the generated shape-only blocks go into the same bread registers, before they are hooked up
+		com.yourname.radaraddon.bread.init.BreadStaticBlocks.init();
 		MianbaosModernwarfareModSounds.REGISTRY.register(modBus);
 		MianbaosModernwarfareModBlocks.REGISTRY.register(modBus);
 		MianbaosModernwarfareModBlockEntities.REGISTRY.register(modBus);
