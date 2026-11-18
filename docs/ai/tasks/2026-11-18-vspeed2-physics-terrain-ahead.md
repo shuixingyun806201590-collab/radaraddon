@@ -40,20 +40,20 @@
 - 不加载、不生成任何区块，不挂票，不对船施力。
 
 ### 3.2 第二部分：被高速带着的实体不等区块（`world/RiderChunkGate` + 5 个织进原版的 Mixin）
-- 判“快”：玩家按两次 tick 之间的位移 ÷ **墙钟**时间（≥ `riderSpeed`，之后保持 1.5 s）；其他实体按上一 tick 位移（之后保持 1.5 s）；骑乘者随载具。
+- 判“快”：玩家看最近两段、各不少于 0.2 s（墙钟）的净位移：两段都达到 `riderSpeed` 的 0.8 倍且方向一致才算（`world/RiderTrack`，无游戏类型，`tools/ai/test_vspeed2_rider.py`），之后保持 1.5 s；其他实体按上一 tick 位移（之后保持 1.5 s）；骑乘者随载具。
 - 门开的条件（只在服务器线程）：正在 tick / 移动一个“快”的实体（`ServerLevel.tickNonPassenger / tickPassenger`、`ServerPlayer.doTick`、`handleMovePlayer / handleMoveVehicle` 首尾成对），或被问的区块在某个“快”玩家 12 区块内、某条快船 14 区块内。
 - 门开时 `ServerChunkCache.getChunk(x, z, status, create)`：区块已加载照常；没加载：`create=false` 立刻返回 null，`create=true` 返回一个 `EmptyLevelChunk`（空气，和客户端读没收到的区块一样），都不加载、不等。`Entity.setPosRaw` 里 Forge 那次加载同理跳过。
 - 区块照旧由玩家视野的票异步加载，本部分不改任何票。
 
 ### 3.3 第三部分：快到做不完的视野，不再新生成（`world/ChunkDemand` + 2 个织进原版的 Mixin）
 - 规则一句话：**高速时只加载盘上已有的，不生成新的；慢下来立刻按原版补。**
-- “高速”：玩家按墙钟连续 3 tick 达到 `noNewChunksSpeed`（默认 100 m/s），之后保持 2 s；船按 VS 速度（`VsTerrainAhead.carries`）。
+- “高速”：玩家用同一测法（`RiderTrack`）达到 `noNewChunksSpeed`（默认 100 m/s），之后保持 2 s；船按 VS 速度（`VsTerrainAhead.carries`）。
 - 玩家视野：`MixinPlayerTicketTrackerNoNewWhileFast` 在原版 `DistanceManager$PlayerTicketTracker.onLevelChange(JIZZ)` 头部问 `ChunkDemand.intercept`。要给票时，若这个世界有高速玩家、没有任何不高速的玩家把这块放在自己视野里（按原版记的视野中心 `getLastSectionPos`，范围取跟踪器自己的 `viewDistance`），且“这块及其周围 4 格内不是全部已存盘完整”，就先不给、记下来；要撤票时，没给过的直接作废。每 2 tick 复查记下来的：理由没了（慢下来了 / 有慢玩家在看 / 查盘结果回来是完整的）就用原版自己的方法（反射调同一个 `onLevelChange`）交还，从此走原版节流、原版撤票。
 - “已存盘完整”：原版存储线程的 `ChunkScanAccess.scanChunk` 只读区块 NBT 的 `Status` 字段（含未落盘的待写），每块查一次，“不是”600 tick 后可再查；区域文件不存在的直接算“不是”，不向存储线程发请求（否则每飞过一个区域留下一个空 `.mca`）。每 tick 至多 96 次、同时至多 512 次查询，查不过来的当“不是”。
 - 别的模组自己的视野票（用户整合包有 C2ME：模拟距离以外的视野由它的 `c2me_no_tick_vd` 票加载，每块一张、同时若干张、离开视野就撤，留下的积压与原版票一样）：`MixinDistanceManagerDemandScope` 在 `DistanceManager.addTicket / removeTicket(long, Ticket)` 头部问 `ChunkDemand.interceptView`，票类型名含 `no_tick` / `notick`（与 `ChunkTicketCensus.playerDriven` 同一判据）的按同一规则先不挂、记下这张票；理由没了就由近到远、每 2 tick 至多 48 张用同一个 `addTicket` 挂回去。读过 c2meF 0.2.0-alpha.12 的字节码（`PlayerNoTickDistanceMap`）：票没挂上时没有 holder，它自己等区块的 future 立刻完成、并发名额立刻释放；它撤票时本来就没有票。
 - 周围 4 格的理由：玩家票等级 31，要求 2 格内完整、3 格有地物、4 格有地形；4 格内都已完整，这张票就什么也不生成。
 - 本模组 AI 机（`AiFarKeep.pulse / lead / terrain`）：`VsPhysics.tooFastForChunks(level, shipId)` 为真时，三种票都只挂在 `ChunkDemand.saved(…, 半径 + 2)` 为真的位置；没生成过的地方一张不挂，但 `TICKETS / DIM` 照记（`holdsChunksFor` 仍为真，驾驶员的视野票不会回来）。低于阈值与以前完全一样。
-- 第二部分随之改两处：判“快”要连续 3 tick（一次长位移是传送 / 末影珍珠 / 指令，不是速度；飞行途中的传送不另判——试过按步长区分，服务器上玩家位置在“自己的移动包”和“带着它的东西”之间来回跳，稳定 250 m/s 时每隔一两秒误判一次，门一关积压又回来，已撤）；玩家停下后门一直开到脚下区块加载完（上限 30 s），不再是固定 1.5 s——否则停在没生成的地方时，玩家自己的下一 tick 就排在所有待生成区块后面等。
+- 第二部分随之改两处：（一）判“快”不再看单 tick 位移。服务器上玩家位置在“自己的移动包”和“带着它的东西”之间来回跳：容器里 20 m/s 的船回程时玩家被判成快（门回答了 2 542 次读），稳定 250 m/s 时又会连着几 tick 位移为 0。改成两段净位移 + 同向后，来回跳相互抵消、一次传送只落在一段里（不算快，落点照原版等区块）、补 tick 不影响（看墙钟）。试过又撤掉的：连续 3 tick 计数（来回跳时清零）、按步长识别“飞行途中的传送”（稳定 250 m/s 时每隔一两秒误判，门一关积压就回来）。（二）玩家停下后门一直开到脚下区块加载完（上限 30 s），不再是固定 1.5 s——否则停在没生成的地方时，玩家自己的下一 tick 就排在所有待生成区块后面等。
 - 不做：别的票源（僚机、制导武器、航母、弹药租约、别的模组）各自的收敛；它们仍可能在高速时制造同样的积压，见第 7 段。
 
 ### 3.4 配置 / 命令 / 存档
@@ -89,7 +89,7 @@
 ## 5 自检
 - [x] 已推送：分支 `feat/vspeed2-terrain-ahead`，提交号见卡尾“提交”一行（每次推送后更新）
 - [x] 整模组编译：容器无 `libs/`，不能。测试模组编入全部新类与 7 个 Mixin（`tools/ai/vspeed2/realvs/build.sh.txt` 的 `REAL` 列表），编译通过并在真游戏里跑过；`AiFarKeep` 与 `VsPhysics` 的改动不在测试模组里：`AiFarKeep` 对替身编译通过并由 `test_ai_terrain_tickets.py` 运行，`VsPhysics.tooFastForChunks` 一行转调，**只读过未编译**
-- [x] 离线测试：`test_vspeed2_ahead.py` 17 过（含“中线一列”反例）；`test_vspeed2_demand.py` 22 过（11 条行为 + 10 个变异全部被发现）；`test_ai_terrain_tickets.py` 27 过（新增 5 条；`--old` 仍按设计失败）
+- [x] 离线测试：`test_vspeed2_ahead.py` 17 过（含“中线一列”反例）；`test_vspeed2_demand.py` 22 过（11 条行为 + 10 个变异全部被发现）；`test_vspeed2_rider.py` 16 过（9 条行为 + 6 个变异）；`test_ai_terrain_tickets.py` 27 过（新增 5 条；`--old` 仍按设计失败）
 - [x] 新增静态状态在停服 / 卸载世界时清理：`VsTerrainAhead.WORLDS` 与线程池、`RiderChunkGate` 各表、`ChunkDemand.BY_MANAGER / BY_TRACKER / VIEW_TYPES` 与反射缓存
 - [x] 与整合线：`git merge-tree --write-tree origin/integrate-20261014(7fbac5b7d) HEAD` 无文字冲突；共享文件 `RadarAddonMod`（配置注册一段）、`mixins.radaraddon.json`（+7 项）、`vs2/VsPhysics`（+1 方法）、`ai/AiFarKeep`（3 处判断）、`工作经验/INDEX.md`（+1 条）、`AGENTS_HANDOFF.md`（本会话两行）
 - [x] 无吞异常：反射找不到方法 → 记一次日志并关掉对应功能；查盘失败 → 计数 + 记一次日志，当“未存盘”；生成器代理失败 → `VsTerrainAhead.complain`
