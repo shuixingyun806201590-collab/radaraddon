@@ -59,7 +59,10 @@ public final class HitSfxBridge {
 			}
 			HitSfxKind kind = HitSfxCallTag.take(o, material);
 			if (kind == null) return;
-			HitSfxService.report(level, hit.getLocation(), kind, material, caliber(e), HitSfxEvent.ORIGIN_GENERIC, e.getDeltaMovement().length(), e);
+			// VFX-HIT-1: still the incoming velocity here (CBC applies the bounce after this call, :315-322); the face normal is
+			// in the hit's own frame (shipyard on a ship) and the service turns it into a world vector
+			HitSfxService.report(level, hit.getLocation(), kind, material, caliber(e), HitSfxEvent.ORIGIN_GENERIC, e.getDeltaMovement().length(), e,
+					e.getDeltaMovement(), Vec3.atLowerCornerOf(hit.getDirection().getNormal()));
 		} catch (RuntimeException ex) {
 			fail(ex);
 		}
@@ -73,7 +76,7 @@ public final class HitSfxBridge {
 			if (!(projectile instanceof Entity e) || !(e.level() instanceof ServerLevel level) || !(at instanceof Vec3 p)) return;
 			if (!(fluidState instanceof FluidState f) || !f.is(FluidTags.WATER)) return;
 			HitSfxService.report(level, p, HitSfxKind.SURFACE, HitSfxMaterial.WATER, caliber(e), HitSfxEvent.ORIGIN_GENERIC,
-					e.getDeltaMovement().length(), e);
+					e.getDeltaMovement().length(), e, e.getDeltaMovement(), new Vec3(0, 1, 0));
 		} catch (RuntimeException ex) {
 			fail(ex);
 		}

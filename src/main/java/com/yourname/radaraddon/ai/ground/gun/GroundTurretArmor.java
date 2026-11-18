@@ -85,11 +85,12 @@ public final class GroundTurretArmor {
 		if (bestE == null) return false;
 		Vec3 hit = a.add(b.subtract(a).scale(bestT));
 		double cosIn = incidence(bestS, bestI, hit, b.subtract(a));
-		struck(sl, bestE, projectile, hit, b.subtract(a), bestGun, cosIn, now);
+		struck(sl, bestE, projectile, hit, b.subtract(a), bestGun, cosIn, now, new Vec3(bestS.x[bestI], bestS.y[bestI], bestS.z[bestI]));
 		return true;
 	}
 
-	private static void struck(ServerLevel sl, GroundGunEntry e, Entity projectile, Vec3 hit, Vec3 dir, boolean gun, double cosIn, long now) {
+	private static void struck(ServerLevel sl, GroundGunEntry e, Entity projectile, Vec3 hit, Vec3 dir, boolean gun, double cosIn, long now,
+	                           Vec3 centre) {
 		long shipId = e.shipId();
 		String kind = projectile.getClass().getSimpleName();
 		boolean big = projectile instanceof rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile;
@@ -101,10 +102,11 @@ public final class GroundTurretArmor {
 			sl.sendParticles(ParticleTypes.CRIT, hit.x, hit.y, hit.z, 16, 0.2, 0.2, 0.2, 0.9);
 			sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, hit.x, hit.y, hit.z, 10, 0.2, 0.2, 0.2, 0.3);
 			// SFX-HIT-1 card 3.2-6: ricochet event (client plays ours, or ANVIL_LAND 3.0/1.7 as fallback when switched off)
-			com.yourname.radaraddon.sfx.hit.HitSfxService.report(sl, hit, com.yourname.radaraddon.sfx.hit.HitSfxKind.RICOCHET,
+			com.yourname.radaraddon.sfx.hit.HitSfxService.report(sl, com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(sl, shipId, hit),
+					com.yourname.radaraddon.sfx.hit.HitSfxKind.RICOCHET,
 					com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL, big ? com.yourname.radaraddon.sfx.hit.HitSfxCaliber.LARGE
 							: com.yourname.radaraddon.sfx.hit.HitSfxCaliber.MEDIUM, com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_TURRET,
-					projectile.getDeltaMovement().length(), projectile);
+					projectile.getDeltaMovement().length(), projectile, dir, null);   // VFX-HIT-1: direction for the visuals
 			RadarAddonMod.LOGGER.info("[GV-11] tank ship {}: round {} glanced off the {} at {}° from the face normal", shipId, kind, gun ? "gun" : "turret",
 					Math.round(Math.toDegrees(Math.acos(Math.min(1.0, cosIn)))));
 			return;
@@ -131,11 +133,16 @@ public final class GroundTurretArmor {
 		if (he) {
 			sl.playSound(null, BlockPos.containing(hit), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 4.0F, 0.55F);   // HE: unchanged (its burst is the sound)
 		} else {
-			// SFX-HIT-1 card 3.2-6 (M7): kinetic big = penetration, small = non-penetration; fallback ANVIL_LAND 4.0/0.55
-			com.yourname.radaraddon.sfx.hit.HitSfxService.report(sl, hit, big ? com.yourname.radaraddon.sfx.hit.HitSfxKind.PENETRATE
+			// SFX-HIT-1 card 3.2-6 (M7): kinetic big = penetration, small = non-penetration; fallback ANVIL_LAND 4.0/0.55.
+			// VFX-HIT-2 review 8.1-1: the turret blocks live in the contraption, not in any level the exit walk could read, so the
+			// spall starts at the back of the struck block's armour sphere (no mark either: the client finds no block there)
+			double exit = big ? com.yourname.radaraddon.sfx.hit.HitVfxMath.sphereExit(new double[]{hit.x, hit.y, hit.z},
+					new double[]{centre.x, centre.y, centre.z}, new double[]{dir.x, dir.y, dir.z}, BLOCK_R) : -1;
+			com.yourname.radaraddon.sfx.hit.HitSfxService.report(sl, com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(sl, shipId, hit),
+					big ? com.yourname.radaraddon.sfx.hit.HitSfxKind.PENETRATE
 							: com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN, com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL,
 					big ? com.yourname.radaraddon.sfx.hit.HitSfxCaliber.LARGE : com.yourname.radaraddon.sfx.hit.HitSfxCaliber.MEDIUM,
-					com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_TURRET, projectile.getDeltaMovement().length(), projectile);
+					com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_TURRET, projectile.getDeltaMovement().length(), projectile, dir, null, exit);
 		}
 		RadarAddonMod.LOGGER.info("[GV-11] tank ship {}: turret hit ({}) by {} at ({}, {}, {}), TAOV bar -{}%{}", shipId, gun ? "gun" : "turret", kind,
 				Math.round(hit.x), Math.round(hit.y), Math.round(hit.z), Math.round(fraction * 100.0), module);

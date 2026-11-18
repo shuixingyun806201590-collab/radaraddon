@@ -57,4 +57,12 @@ public class ModParticles {
     /** OP-01 backface chips: cone of hot fragments behind a stopped hit. */
     public static final RegistryObject<SimpleParticleType> BACKFACE_CHIP =
         PARTICLE_TYPES.register("backface_chip", () -> new SimpleParticleType(true));
+    /** VFX-HIT-1: streak (sparks, embers, chips, deflected tracer) and soft billboard (flash, glow, hot spot, fire, dust). */
+    public static final RegistryObject<SimpleParticleType> HIT_SPARK =
+        PARTICLE_TYPES.register("hit_spark", () -> new SimpleParticleType(true));
+    public static final RegistryObject<SimpleParticleType> HIT_GLOW =
+        PARTICLE_TYPES.register("hit_glow", () -> new SimpleParticleType(true));
+    /** VFX-HIT-2: mark lying on a struck block face (scrape, dent, hole, chip, splinter; hot layer). */
+    public static final RegistryObject<SimpleParticleType> HIT_DECAL =
+        PARTICLE_TYPES.register("hit_decal", () -> new SimpleParticleType(true));
 }

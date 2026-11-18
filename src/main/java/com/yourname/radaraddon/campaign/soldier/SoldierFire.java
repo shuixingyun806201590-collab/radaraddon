@@ -102,7 +102,7 @@ public final class SoldierFire {
                 at = end;
         }
         if (musket) return met;   // its smoke, shot sound, fly-by and hit effects
-        if (met == SoldierShot.HULL || met == SoldierShot.BLOCK) hitSfx(l, hit, at);   // SFX-HIT-1 card 3.2-9 (only without Musket Mod, L2)
+        if (met == SoldierShot.HULL || met == SoldierShot.BLOCK) hitSfx(l, hit, at, dir);   // SFX-HIT-1 card 3.2-9 (only without Musket Mod, L2)
         SoldierFx.shot(l, from, dir, at, met != SoldierShot.MISS);
         l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.MUSKET_FIRE.get(), SoundSource.HOSTILE, volume, pitch);
         if (met != SoldierShot.BODY) flyby(l, from, dir, at);
@@ -110,14 +110,17 @@ public final class SoldierFire {
     }
 
     /** SFX-HIT-1: a soldier's round on a hull / block (steel = NONPEN, else SURFACE; SMALL); unloaded / no block = nothing. */
-    private static void hitSfx(ServerLevel l, WorldShipRayHit hit, Vec3 at) {
+    private static void hitSfx(ServerLevel l, WorldShipRayHit hit, Vec3 at, Vec3 dir) {
         if (hit == null || at == null) return;
         com.yourname.radaraddon.sfx.hit.HitSfxMaterial m = com.yourname.radaraddon.sfx.hit.HitSfxProbe.material(l, hit.blockPos(), null);
         if (m == null) return;
-        com.yourname.radaraddon.sfx.hit.HitSfxService.report(l, at,
+        // VFX-HIT-1 review 8.1-1: world point -> shipyard point on a ship (ship anchor)
+        Vec3 yard = com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(l, hit.shipId(), at);
+        com.yourname.radaraddon.sfx.hit.HitSfxService.report(l, yard,
                 m == com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL ? com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN
                         : com.yourname.radaraddon.sfx.hit.HitSfxKind.SURFACE, m, com.yourname.radaraddon.sfx.hit.HitSfxCaliber.SMALL,
-                com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, 40.0, null);
+                com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, 40.0, null, dir,
+                com.yourname.radaraddon.sfx.hit.HitSfxService.faceNormal(l, yard, hit.blockPos(), dir));   // VFX-HIT-2 review 8.1-2: the struck face
     }
 
     /** The existing fly-by crack where a missed round passes within 3 blocks of a player. */

@@ -32,7 +32,7 @@
 
 - 机械肢 / Claude 履带会话：[LIMB-1](docs/ai/tasks/2026-11-16-limb1-finger.md)+[LIMB-2](docs/ai/tasks/2026-11-16-limb2-hinges.md)+[LIMB-3](docs/ai/tasks/2026-11-17-limb3-walker.md) R3a–R3h 已合 integrate（实机待验；R3h 宽角单向130°，拱腿崎岖受限）；外观/损毁 [LIMB-4](docs/ai/tasks/2026-11-17-limb4-walker-art-damage.md) `feat/mech-limb-art`。
 - CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1→P2、UI1、PA-1、CAM-1、[PA-2 跳伞](docs/ai/tasks/2026-11-17-para-p2-jump.md) 已合，实机待验（owner `para/*`，只调 `NpcParachutes` 公开接口）；下一张 CREW-P3 炮手、PA-3 全流程。
-- SFX-HIT/Opus：[SFX-HIT-1](docs/ai/tasks/2026-11-17-sfx-hit1-impact-audio.md)已合；通道 hitsfx=1；部署前按卡§7 javap+5 行`[HITSFX] active`。
+- SFX-HIT/Opus：[SFX-HIT-1](docs/ai/tasks/2026-11-17-sfx-hit1-impact-audio.md)+[VFX-HIT-1](docs/ai/tasks/2026-11-18-vfx-hit1-impact-visuals.md)+[VFX-HIT-2](docs/ai/tasks/2026-11-18-vfx-hit2-decals-spall-shaders.md)已合；hitsfx=3；部署前按 SFX 卡§7 javap+`[HITSFX] active`。
 - soldier/Opus：[PL-022](docs/ai/plans/PL-022-infantry-drama-friendly-20261117.md) 4A/4D1/FIX1 已合（未编译、实机待验）；owner campaign/soldier/*；共享 CbcExplosionHooks 1 行、lang。
 - GRP-1 钩锁炮 / Claude（session_01AcTM7PBK7ujiyuffYrC6zX）：[卡](docs/ai/tasks/2026-11-17-grp1-grapple-cannon.md) A、B-a 已合（Opus r2 过；整包编译待验）；共享 RadarAddonMod、NavalCbcBridge、VsPhysics、WeaponFlightChunkSupport、MixinBigCannonNavalMunition、chunkload_weapons.json、lang；遗留 A_MAX 待 B 期真船体。
 

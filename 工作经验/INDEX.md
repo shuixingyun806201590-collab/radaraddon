@@ -54,3 +54,4 @@
 - `断腿 翻车 剩腿撑不住 按高度放平 趴平后脚离地 残段跟着回0 修好后起身 stand 拒绝`→[步行机断腿](lessons/walker-leg-loss.md)；离线已验，实机趴平已过
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md)/[快照](lessons/vs-krunch-voxel-remove.md)/[互卡](lessons/vs-collision-budget.md)；待验
 - `静力绳 俯冲出门 不解锁 VS拖带20tick 甲板没记下`→[静力绳俯冲](lessons/static-line-dive-exit.md)；真 VS 已验
+- `粒子 公告板 quadSize 半宽 硬边矩形 加色 白天看不见 火花太细`→[公告板与混合](lessons/particle-billboard-blend.md)；容器真游戏已验
