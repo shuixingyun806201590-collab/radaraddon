@@ -19,4 +19,6 @@ public final class SoldierRigState {
     public int upperCurve = -1;
     /** SOLDIER-ANIM-P harness read-back: the upper layer's weight and the spine's lean drawn last (degrees, signed). */
     public float lastUpperW = 1, lastLean;
+    /** The last frame's own step in a peek (a same-frame second pass keeps it). */
+    public boolean stepping;
 }

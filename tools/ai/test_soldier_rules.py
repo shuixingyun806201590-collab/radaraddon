@@ -169,6 +169,7 @@ MUTANTS = [
     ('soldier/SoldierPeekView.java', 'if (pose == SoldierPose.AIM && !peek && Math.abs(lateral) > SIDE_MOVE) {', 'if (pose == SoldierPose.AIM && !peek) {', "animp"),
     ('soldier/SoldierRigPlan.java', 'return sameSideCount % 2 == 0 ? CROUCH : STAND;', 'return STAND;', "animp"),
     ('soldier/SoldierRig.java', '        if (torso >= 0) out[torso * STRIDE + 2] += kick * KICK_BACK;', '', "anim"),
+    ('soldier/SoldierPeekView.java', 'boolean fresh = age - aimAge <= WINDOW, sustained = dir != 0 && age - stepAge >= SUSTAIN;', 'boolean fresh = true, sustained = true;', "animp"),
 ]
 
 

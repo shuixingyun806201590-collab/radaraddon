@@ -10,13 +10,19 @@ package com.yourname.radaraddon.campaign.soldier;
  */
 public final class SoldierPeekView {
     public static final float WINDOW = 4, LEAN_IN = 3, LEAN_MAX = 12, LEAN_AT = 4;
+    /**
+     * Review S1: a step long after the aim began (a peek from holding an angle) counts only after SUSTAIN ticks of it (a knock-back
+     * in a fire fight is not a peek); the same-side count starts again after FORGET ticks without a peek.
+     */
+    public static final float SUSTAIN = 2, FORGET = 200;
     /** Sideways motion counted as stepping (blocks a tick, pelvis frame). */
     public static final double SIDE_MOVE = 0.02;
     public boolean peek;
     public int side, count;
     public float startAge = Float.NaN, stopAge = Float.NaN, returnAge = Float.NaN, leanFrom;
     private int lastPose = -1;
-    private float aimAge = Float.NaN;
+    private float aimAge = Float.NaN, stepAge = Float.NaN;
+    private int stepSide;
 
     /** One frame: the server pose, the clock (ticks), the sideways motion this frame (blocks a tick, + right). */
     public void frame(int pose, float age, double lateral) {
@@ -25,8 +31,12 @@ public final class SoldierPeekView {
             if (peek && pose != SoldierPose.AIM) { leanFrom = lean(age); peek = false; returnAge = age; }
             lastPose = pose;
         }
-        if (pose == SoldierPose.AIM && !peek && Math.abs(lateral) > SIDE_MOVE) {
-            int s = lateral > 0 ? 1 : -1;
+        int dir = Math.abs(lateral) > SIDE_MOVE ? (lateral > 0 ? 1 : -1) : 0;
+        if (dir == 0 || dir != stepSide) { stepSide = dir; stepAge = age; }
+        boolean fresh = age - aimAge <= WINDOW, sustained = dir != 0 && age - stepAge >= SUSTAIN;
+        if (pose == SoldierPose.AIM && !peek && dir != 0 && (fresh || sustained)) {
+            int s = dir;
+            if (!Float.isNaN(returnAge) && age - returnAge > FORGET) count = 0;
             count = s == side && count > 0 ? count + 1 : 1;
             side = s;
             peek = true;

@@ -2314,7 +2314,10 @@ public final class SoldierChecks {
         SoldierPeekView g = new SoldierPeekView();
         g.frame(SoldierPose.AIM, 0, 0);
         g.frame(SoldierPose.AIM, 30, 0.2);
-        check(g.peek && !g.raisedForIt(), "animp: a step while already aiming (from holding an angle): a peek, no new raise");
+        check(!g.peek, "animp: one tick of sideways motion long after the aim began (a knock-back): not a peek");
+        g.frame(SoldierPose.AIM, 31, 0.2);
+        g.frame(SoldierPose.AIM, 32, 0.2);
+        check(g.peek && !g.raisedForIt(), "animp: a sustained step while already aiming (from holding an angle): a peek, no new raise");
         // kneel turns: settled at the spot, the even-numbered peek to a side kneels; moving: the strafe step; not peeking: as before
         check(SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, false, 0, true, 1) == SoldierRigPlan.STAND
                 && SoldierRigPlan.lowerPeek(SoldierPose.AIM, SoldierPose.CROUCH, false, 0, true, 2) == SoldierRigPlan.CROUCH
