@@ -8,8 +8,8 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** SFX-HIT-1: own channel radaraddon:hitsfx (main channel and ext untouched). Both sides need the same jar. */
 public final class HitSfxNetwork {
-	/** 1: HitSfxBatchPacket (SFX-HIT-1). */
-	private static final String PROTOCOL = "1";
+	/** 1: HitSfxBatchPacket (SFX-HIT-1). 2: each event + ship anchor, direction, normal (VFX-HIT-1). 3: + face, exit (VFX-HIT-2). */
+	private static final String PROTOCOL = "3";
 	public static String protocol() { return PROTOCOL; }
 	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
 			new ResourceLocation("radaraddon", "hitsfx"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);

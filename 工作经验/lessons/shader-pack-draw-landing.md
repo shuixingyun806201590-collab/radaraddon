@@ -25,6 +25,7 @@
 1. 新增世界内绘制先对任务卡第 2 段的落点表，确认透明度阈值和是否受光。
 2. 跑 `tools/ai/test_bsl_world_normal.py`、`test_bsl_light_layers.py`、`test_bsl_emissive.py` 和上轮五项（都要 `--oculus`、`--bsl` 指向安装文件）。
 3. 实机：BSL 开，平视与俯视同一标记亮度应一致；照明弹、CIWS 曳光不在地面投影；BSL 关画面不变。以上实机步骤尚未执行。
+4. 容器里也能跑 Oculus + BSL 录像（[TK-017](../tech/TK-017-real-game-test-in-container.md) 光影一节），但要用真 `ShaderPipelineCompat`，替身测不到光影分支。
 
 ## 定位入口
 `client/WorldColorBuffer`、`WorldUpNormal`、`LightOnlyLayer`、`PackEmissive`、`ScreenGlow`、`ShaderPipelineCompat`、`ImmediateMeshGuard.worldColor`。

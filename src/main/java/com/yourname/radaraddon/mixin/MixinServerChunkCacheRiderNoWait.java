@@ -1,0 +1,48 @@
+package com.yourname.radaraddon.mixin;
+
+import com.yourname.radaraddon.world.RiderChunkGate;
+import net.minecraft.server.level.ServerChunkCache;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkStatus;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/**
+ * VSPEED-2 (see RiderChunkGate): while something carried fast is being ticked or moved, a full chunk asked of the chunk
+ * source on the server's thread is the loaded one if there is one; if there is none it is not loaded or made and
+ * waited for. Asked for "make it if need be", at whatever stage (the structures of a place are asked for at an early one):
+ * an empty chunk. Asked for "only if it is there" (collisions, biomes):
+ * none, at once (vanilla waits here too when the chunk is on its way). Woven into vanilla: may name this mod's classes.
+ */
+@Mixin(value = ServerChunkCache.class, priority = 2090)
+public abstract class MixinServerChunkCacheRiderNoWait {
+	@Inject(method = {"getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
+			"m_7587_(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;"}, at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+	private void radaraddon$riderNoWait(int x, int z, ChunkStatus status, boolean create, CallbackInfoReturnable<ChunkAccess> cir) {
+		if (!RiderChunkGate.onServerThread()) {
+			RiderChunkGate.offThread(1);
+			return;
+		}
+		ServerChunkCache self = (ServerChunkCache) (Object) this;
+		if (self.getChunkNow(x, z) != null) return;
+		if (!(self.getLevel() instanceof ServerLevel here) || !RiderChunkGate.open(here, x, z)) {
+			RiderChunkGate.noteWait(x, z);
+			return;
+		}
+		RiderChunkGate.sawHook(8);
+		// (asked only if it is there, at whatever stage: none. The biome of a place is asked this way, and falls back on the generator's.)
+		if (!create) {
+			RiderChunkGate.countAnswered();
+			cir.setReturnValue(null);
+		} else cir.setReturnValue(RiderChunkGate.empty(here, x, z));
+	}
+
+	@Inject(method = {"getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
+			"m_7587_(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;"}, at = @At("RETURN"), remap = false, require = 0)
+	private void radaraddon$riderOffThreadDone(int x, int z, ChunkStatus status, boolean create, CallbackInfoReturnable<ChunkAccess> cir) {
+		if (!RiderChunkGate.onServerThread()) RiderChunkGate.offThread(-1);
+	}
+}

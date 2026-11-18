@@ -20,6 +20,9 @@ public final class SoldierPathBudget {
     public static final int NPC_CANDIDATES = 4;
     private static long tick = Long.MIN_VALUE;
     private static int used, floodUsed, coverUsed, raysUsed;
+    /** SOLDIER-4D2a: path searches set aside each tick for a player's soldiers catching up with their owner (PL-022: follow first). */
+    public static final int FOLLOW_PER_TICK = 1;
+    private static int followUsed;
     /** Debug: most rays used in one tick since the last {@link #peakRays} read. */
     private static int raysPeak;
 
@@ -33,8 +36,18 @@ public final class SoldierPathBudget {
         return true;
     }
 
+    /**
+     * SOLDIER-4D2a: a path search for a player's soldier walking after its owner (more than 12 blocks off): first from the tick's
+     * own follow slot, then from the shared budget (take). A follower going first never takes the enemy's 4 away.
+     */
+    public static boolean takeFollow(long now) {
+        roll(now);
+        if (followUsed < FOLLOW_PER_TICK) { followUsed++; return true; }
+        return take(now);
+    }
+
     private static void roll(long now) {
-        if (now != tick) { tick = now; used = 0; floodUsed = 0; coverUsed = 0; raysUsed = 0; }
+        if (now != tick) { tick = now; used = 0; floodUsed = 0; coverUsed = 0; raysUsed = 0; followUsed = 0; }
     }
 
     /** Cells a reach flood may visit now (0: the tick's flood budget is spent); the caller reports what it used with {@link #usedFlood}. */
@@ -93,6 +106,7 @@ public final class SoldierPathBudget {
         used = 0;
         floodUsed = 0;
         coverUsed = 0;
+        followUsed = 0;
         raysUsed = 0;
         raysPeak = 0;
     }

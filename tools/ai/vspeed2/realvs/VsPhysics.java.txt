@@ -1,0 +1,13 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.world.level.Level;
+
+/** Bench stand-in: the one method VSPEED-2 uses of the real VsPhysics. */
+public final class VsPhysics {
+	private VsPhysics() {
+	}
+
+	public static boolean isLiveLevel(Level level) {
+		return level != null && level.getClass().getName().startsWith("net.minecraft.");
+	}
+}

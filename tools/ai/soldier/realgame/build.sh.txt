@@ -1,6 +1,8 @@
 #!/bin/bash
 # SOLDIER-4A real-game harness: real campaign/soldier (incl. client), siege / city / rail pure classes, the soldier part of
 # fleet/client SamModels (its fleet-catalogue methods cut out here) + stubs/ + driver -> test mod jar (official names, renamed to SRG).
+# SOLDIER-4B1: + the real eo smoke field (eo/Optical{Obscurants,SmokeField,SmokeVolume,Channel,TargetRef,TargetKind}); the smoke round
+# is a stand-in (stubs/bread/entity: the real one needs the item, particle, sound, VS-safety and fire classes).
 # Usage: RG=/path/to/harness bash tools/ai/soldier/realgame/build.sh.txt   (RG built as in README.md: Forge only, cp.txt, compile.sh,
 # official2srg.tsrg, mc-official.jar)
 set -e
@@ -38,7 +40,8 @@ mkdir -p $W/res/data/radaraddon/damage_type $W/res/data/minecraft/tags/damage_ty
 cp $R/data/radaraddon/damage_type/soldier_shot.json $W/res/data/radaraddon/damage_type/
 cp $R/data/minecraft/tags/damage_type/bypasses_armor.json $R/data/minecraft/tags/damage_type/bypasses_enchantments.json $W/res/data/minecraft/tags/damage_type/
 $RG/compile.sh $W/classes $(find $J/campaign/soldier -name '*.java') $(find $J/campaign/siege $J/campaign/city $J/campaign/rail -name '*.java') \
-  $J/campaign/CampaignSiegeInfantryOrder.java $J/campaign/contest/ContestGroundPlan.java $J/fleet/client/SamNode.java $J/fleet/client/SamTrack.java \
+  $J/campaign/CampaignSiegeInfantryOrder.java $J/campaign/contest/ContestGroundPlan.java \
+  $J/eo/OpticalObscurants.java $J/eo/OpticalSmokeField.java $J/eo/OpticalSmokeVolume.java $J/eo/OpticalChannel.java $J/eo/OpticalTargetRef.java $J/eo/OpticalTargetKind.java $J/fleet/client/SamNode.java $J/fleet/client/SamTrack.java \
   $(find $W/src -name '*.java')
 mkdir -p $W/jar && cp -r $W/classes/* $W/jar/ && cp -r $W/res/* $W/jar/
 (cd $W/jar && jar cf ../soldier-official.jar .)

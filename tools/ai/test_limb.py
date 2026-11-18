@@ -892,6 +892,26 @@ def main():
           < lost2.find("stub.relax(LimbGait.LIE_SPEED);") and "stub.relax();" in rlx2 and "stubs(level, pos)" in rlx2,
           "R3g-fix: lying down (a leg lost, or /radar_limb relax) every lost leg's stub folds back to 0 with the rest - repaired, the leg "
           "comes back as the others are")
+    # ---- R3i (user 11-18 「尽量站着 如果不能保持平衡就趴下」): down to three, the body moves over the feet left and stands ----
+    lost3, gt4 = body(lwk, "public static String legLost(ServerLevel level, BlockPos pos)"), body(bee, "private void gaitTargets(")
+    check(0 <= lost3.find("from[i] = b.heightNow();") < lost3.find("double[] shift = tilt(level, pos) < LimbWalkPlan.HOLD_TILT_MAX ? standShift(level, legs) : null;")
+          < lost3.find("b.holdOver(at, o[0], o[1]);") < lost3.find("legs.get(i).lieDown(now, from[i], to[i], ticks);")
+          and "LimbWalkPlan.holdOffset(b.facing().get2DDataValue(), shift)" in lost3
+          and "VsPhysics.directionToLocal(ship, vw, false)" in body(lwk, "static double[] standShift(ServerLevel level, List<LimbBaseBlockEntity> legs)"),
+          "R3i: a leg lost, too few left to stand where they are: first the body moves over the feet left (LimbWalkPlan#standShift: "
+          "its mass, its velocity) and they stand - unless it leans already; none: they lie it down (R3g)")
+    check(0 <= gt4.find("lieDone(down);") < gt4.find("LimbWalk.tilt(held, worldPosition) > LimbWalkPlan.HOLD_TILT_MAX")
+          < gt4.find("LimbWalk.legLost(held, worldPosition);") < gt4.find("LimbGaitParams g = params(pattern);")
+          < gt4.find("double share = LimbPose.holdShare(now - holdStart);") < gt4.find("LimbGait.targets(g, ticks, stopTicks, l, hinges.length)")
+          and "holdStart >= 0L && now - holdStart < LimbPose.HOLD_TICKS" in gt4,
+          "R3i: standing on the feet left that leans past HOLD_TILT_MAX lies down (legLost again) before this tick's targets; the "
+          "holds eased in; the servos a jump's while the body moves")
+    check({"HA", "HS", "HT"} <= set(gkeys) and len(gkeys) == len(set(gkeys)) and 'g.contains("HT", Tag.TAG_LONG) ? g.getLong("HT") : -1L' in bee
+          and all("holdStart = -1L;" in body(bee, fn) for fn in ("public boolean relax(double speed)", "private void endGait()",
+                                                                 "public boolean beginGait(int mode, long start, LimbGaitParams g)"))
+          and "c.holdAlong = holdAlong;" in rd("limb/LimbGaitParams.java") and "c.holdSide = holdSide;" in rd("limb/LimbGaitParams.java"),
+          f"R3i: holding over the feet left saved under new gait keys (HA / HS / HT, none reused; absent: not holding), ended by a new "
+          f"gait / relax / manual joint; the gait's copy carries the holds - {gkeys}")
     # ---- R3h (user 11-18 「我要求改成130度 无非就是让玩家自己正放反放铰链」): the wide joint bends one way, 0..130 ----
     lbend = rd("limb/LimbBend.java")
     check('DOWN("down"), UP("up")' in lbend and "implements StringRepresentable" in lbend and 'EnumProperty.create("bend", LimbBend.class)' in wjb

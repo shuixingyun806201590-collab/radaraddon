@@ -48,4 +48,11 @@ public final class SoldierSense {
      * (SoldierPathBudget.ray); false - no shot this tick, no round spent. Nothing is taken for a shot that is not fired.
      */
     public java.util.function.BooleanSupplier shotRay = () -> true;
+    /**
+     * SOLDIER-4B1: the squad falls back or holds its fall-back point (SoldierSquad.skipPick): with nothing in sight no hunt,
+     * angle, peek or patrol - only the walk to the point. retreating: on the way back only - every kind may bound (away).
+     */
+    public boolean fallback, retreating;
+    /** SOLDIER-4B1: throwing the squad's smoke this tick - no shot (nothing taken: no round, no ray). */
+    public boolean throwing;
 }

@@ -6,6 +6,8 @@ package com.yourname.radaraddon.campaign.soldier;
 public final class SoldierContact {
     /** A player on foot (not aboard a VS vehicle), a player's ground / surface VS vehicle, a player's aircraft (VS). */
     public static final int PERSON = 0, GROUND = 1, AIR = 2;
+    /** SOLDIER-4D2a: another side's soldier (id: its UUID's bits). Gunners only; counts as a person for target choice. */
+    public static final int SOLDIER = 3;
 
     public final int type;
     /** Player UUID's bits (PERSON) or the VS ship id (GROUND / AIR). */

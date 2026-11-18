@@ -3290,7 +3290,10 @@ public final class FighterAirPilot {
 		int gz = Mth.floor(z);
 		var chunk = sl.getChunkSource().getChunkNow(gx >> 4, gz >> 4);
 		if (chunk == null) {
-			return BvrAirSteer.SEA;
+			// VSPEED-2: a hull too fast for chunks asks for none over land never saved, yet its physics has the generator's
+			// ground there: read that where it is known (NaN otherwise: not greater than anything)
+			double known = com.yourname.radaraddon.vs2.VsPhysics.groundAhead(sl, x, z);
+			return known > BvrAirSteer.SEA ? known : BvrAirSteer.SEA;
 		}
 		int h = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, gx & 15, gz & 15);
 		if (h < (int) BvrAirSteer.SEA) {

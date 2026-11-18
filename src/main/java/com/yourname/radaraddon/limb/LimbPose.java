@@ -84,6 +84,21 @@ public final class LimbPose {
 		return from + (to - from) * (1.0 - (1.0 - s) * (1.0 - s));
 	}
 
+	/**
+	 * R3i (user 11-18 「尽量站着 如果不能保持平衡就趴下」): ticks the body takes to move over the feet a lost leg left
+	 * (LimbWalkPlan#standShift), fast at first and at rest at the end (1 − (1 − s)², the servos as a jump's meanwhile). Offline
+	 * (a quadruped down to three, its mass 5 up): the far leg's spring, no longer matched by the lost one, lifts its foot off in
+	 * 0.2 s and the body tips toward the lost corner from then - eased in (cosine, 0.6-2 s) the move came too late and it
+	 * rolled over every time; at once and slowing, 0.6 s: 5° at most, standing on three.
+	 */
+	public static final double HOLD_TICKS = 12.0;
+
+	/** R3i: how far (0..1) into its move over the feet left the body is, {@code t} ticks after it began (negative: 1). */
+	public static double holdShare(double t) {
+		double s = t < 0.0 ? 1.0 : Math.min(1.0, t / HOLD_TICKS);
+		return 1.0 - (1.0 - s) * (1.0 - s);
+	}
+
 	public static double standServo(boolean jumping, boolean moving, double gap) {
 		return jumping ? LimbJoints.SERVO_SPRINT : moving && gap < SETTLED_GAP ? PITCH_SERVO : LimbGait.STAND_SPEED;
 	}

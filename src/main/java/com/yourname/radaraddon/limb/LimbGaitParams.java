@@ -63,6 +63,12 @@ public final class LimbGaitParams {
 	 * their hips' centroid carried the mass round a 2.5-block circle).
 	 */
 	public double spinAlong, spinSide;
+	/**
+	 * R3i (user 11-18 「尽量站着 如果不能保持平衡就趴下」): standing, the foot held off its stand point (blocks, in its own
+	 * frame: along its facing, to its right - the hip's yaw) - the body moved over the feet a lost leg left
+	 * (LimbWalkPlan#standShift). 0 / 0: where the stand puts it.
+	 */
+	public double holdAlong, holdSide;
 
 	public LimbGaitParams copy() {
 		LimbGaitParams c = new LimbGaitParams();
@@ -97,6 +103,8 @@ public final class LimbGaitParams {
 		c.spinOut = spinOut;
 		c.spinAlong = spinAlong;
 		c.spinSide = spinSide;
+		c.holdAlong = holdAlong;
+		c.holdSide = holdSide;
 		return c;
 	}
 }

@@ -70,6 +70,15 @@ public final class CannonScopeOccupancy {
         return user.equals(map.get(mount.asLong()));
     }
 
+    /** CREW-P3 (code review r1 M5): who has this mount's scope (an online player in this level), null if nobody. Read-only. */
+    @Nullable
+    public static UUID occupant(ServerLevel level, BlockPos mount) {
+        if (level == null || mount == null) return null;
+        Map<Long, UUID> map = OCCUPIED.get(CannonScopeAttachments.dimKey(level));
+        UUID u = map == null ? null : map.get(mount.asLong());
+        return u != null && level.getPlayerByUUID(u) != null ? u : null;
+    }
+
     @Nullable
     public static BlockPos mountHeldBy(ServerLevel level, UUID user) {
         if (level == null || user == null) return null;

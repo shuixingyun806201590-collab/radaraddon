@@ -1,0 +1,969 @@
+package com.yourname.radaraddon.turret;
+
+import com.simibubi.create.content.contraptions.Contraption;
+import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import com.yourname.radaraddon.crane.rig.CranePartEntity;
+import com.yourname.radaraddon.crane.rig.CranePartOwner;
+import com.yourname.radaraddon.crane.rig.CraneRigFollow;
+import com.yourname.radaraddon.crane.rig.CraneRigLayout;
+import com.yourname.radaraddon.crane.rig.CraneRigMath;
+import com.yourname.radaraddon.crane.rig.CraneRigServo;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+
+/**
+ * PL-023 P1 turret ring: the only tick source of its turret (TK-005 / TK-013). Active, the glued structure on top of it is
+ * one {@link CranePartEntity} this block entity poses every tick on both sides, after the entities ticked: anchor = the
+ * pivot cell (the block on the ring), rotation = the yaw servo's value about the vertical axis. The server's servo is the
+ * authority; the client follows the server's progress ({@link CraneRigFollow}, RIG-S2 - it never runs at 20 Hz on its
+ * own). Everything goes over this block entity's own update packet (no channel, no new packet): on a command, every
+ * {@link #SYNC_TICKS} while turning, once when it stops.
+ * <p>
+ * Yaw is in degrees, Minecraft's convention, relative to the turret as built (0 = as built; positive turns south toward
+ * west, i.e. clockwise seen from above). Stowing turns the turret back to 0 first and only then puts the blocks back.
+ * <p>
+ * Saved here (new keys only, nothing keyed by a ship id): {@code TurretActive}, {@code TurretPart}, {@code TurretYaw},
+ * {@code TurretGlue}, {@code TurretStow}, {@code TurretLost}, {@code TurretDmg}, {@code TurretLiveCells}. Top-level class.
+ */
+public class TurretRingBlockEntity extends SmartBlockEntity implements CranePartOwner {
+	private static final Logger LOG = com.mojang.logging.LogUtils.getLogger();
+	static final String NBT_ACTIVE = "TurretActive", NBT_PART = "TurretPart", NBT_YAW = "TurretYaw", NBT_GLUE = "TurretGlue",
+			NBT_STOW = "TurretStow", NBT_LOST = "TurretLost", NBT_DMG = "TurretDmg", NBT_TIME = "TurretTime", NBT_LIVE = "TurretLiveCells";
+	/** Default traverse (deg/s) and the fastest a command may ask for. */
+	public static final double SLEW_DEFAULT = 24.0, SLEW_MAX = 90.0;
+	static final int SYNC_TICKS = 10, REBIND_TICKS = 10;
+	static final double REBIND_REACH = 2.0;
+	static final int PARTIAL_HEAL_TICKS = 20, PARTIAL_HEAL = 3;
+
+	private boolean active;
+	@Nullable
+	private UUID partId;
+	@Nullable
+	private CraneRigServo servo;
+	@Nullable
+	private CraneRigFollow follow;
+	private WeakReference<CranePartEntity> bound = new WeakReference<>(null);
+	private List<AABB> glue = List.of();
+	/** P1b: the turret's live blocks (TurretFrames): real blocks left in the world, by position. Saved and synced. */
+	private List<BlockPos> live = List.of();
+	private boolean toggleNextTick;
+	private boolean assembleNextTick;
+	@Nullable
+	private UUID toggleBy;
+	/** Server: turning back to 0 to be put back as blocks. */
+	private boolean stowing;
+	/** Blocks shot off the turret since it was activated. */
+	private int lost;
+	/** Server: accumulated autocannon damage per local cell (CBC's partial damage, kept here for turret blocks). */
+	private final Map<Long, Integer> partial = new HashMap<>();
+	private final TurretLease lease = new TurretLease();
+	private int syncAge;
+	private boolean wasMoving;
+	/** Server: game time since which the active turret's part could not be found (-1: found); logged once past a while. */
+	/** §10: game time this ring was last struck by a round or an explosion (its removal right after = destroyed by fire). */
+	private long hitTick = Long.MIN_VALUE;
+	/** §10: an ammunition store of the turret was shot through - the ammunition goes off from the next tick. */
+	private boolean cookoffNextTick;
+	/** The store whose piercing set the cook-off going, and where it was hit (its other content drops there after the blast). */
+	@Nullable
+	private BlockPos storeCell;
+	@Nullable
+	private Vec3 storeAt;
+	/** §10.1: clicks of a wrench held on the ring toward putting the blown-off turret back, and when the last one came. */
+	private int reattach;
+	private long reattachAt = Long.MIN_VALUE;
+	private long missingSince = -1L;
+	private boolean missingLogged, mixedLogged;
+
+	public TurretRingBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+		super(type, pos, state);
+	}
+
+	@Override
+	public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
+	}
+
+	// ---- state ----------------------------------------------------------------------------------------------------------
+
+	public boolean active() {
+		return active;
+	}
+
+	public boolean stowing() {
+		return stowing;
+	}
+
+	public int lostBlocks() {
+		return lost;
+	}
+
+	public TurretLease lease() {
+		return lease;
+	}
+
+	/** P1b: the live blocks' positions (never modified in place). */
+	public List<BlockPos> liveCells() {
+		return live;
+	}
+
+	public boolean isLive(BlockPos pos) {
+		return active && live.contains(pos);
+	}
+
+	/** Centre of the pivot cell: what the turret turns about (this block's coordinates: world or shipyard). */
+	public Vec3 pivotCentre() {
+		return Vec3.atCenterOf(TurretAssembler.pivot(worldPosition));
+	}
+
+	/** Yaw between the last two ticks (rendering). */
+	public double yaw(float partialTicks) {
+		CraneRigServo s = servo;
+		return s == null ? 0.0 : s.value(0, partialTicks);
+	}
+
+	/** Current yaw (deg, see the class comment); 0 when not active. */
+	public double yaw() {
+		CraneRigServo s = servo;
+		return s == null ? 0.0 : s.value(0);
+	}
+
+	public double yawTarget() {
+		CraneRigServo s = servo;
+		return s == null ? 0.0 : CraneRigMath.wrap(s.target(0));
+	}
+
+	public boolean turning() {
+		CraneRigServo s = servo;
+		return s != null && s.moving();
+	}
+
+	/** The turret's part entity (bound from its tick; the server also finds it by id); null when not active or not loaded. */
+	@Nullable
+	public CranePartEntity part() {
+		CranePartEntity e = bound.get();
+		if (e != null && e.isAlive()) {
+			return e;
+		}
+		if (active && partId != null && level instanceof ServerLevel sl && sl.getEntity(partId) instanceof CranePartEntity p && p.isAlive() && mine(p)) {
+			bound = new WeakReference<>(p);
+			return p;
+		}
+		return null;
+	}
+
+	/** P2: the gun trunnions among this turret's live blocks (loaded ones). */
+	public List<TurretTrunnionBlockEntity> trunnions() {
+		List<TurretTrunnionBlockEntity> out = new ArrayList<>();
+		if (level != null) {
+			for (BlockPos p : live) {
+				if (level.isLoaded(p) && level.getBlockEntity(p) instanceof TurretTrunnionBlockEntity t) {
+					out.add(t);
+				}
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Review M1: a part is this ring's only when it names this ring its owner - a copied ring (same saved part id: /clone,
+	 * a creative pick with NBT, a blueprint copy) must not take the original's turret.
+	 */
+	private boolean mine(CranePartEntity p) {
+		return worldPosition.equals(p.owner());
+	}
+
+	// ---- for the ship store / blueprint code (review B1) --------------------------------------------------------------------
+	// BlueprintContraptionPrep finds these by name (isAssembled / disassemble / assemble), as on Create's bearings: an
+	// active turret is stowed before its ship is captured (its part is an entity; a captured and re-spawned entity gets a
+	// new id and its owner position does not move with the ship - the ring would never find it again) and activated again
+	// after the ship is put back.
+
+	public boolean isAssembled() {
+		return active;
+	}
+
+	/** Stowed at once, as built: no turning back first (the caller is about to capture the ship's blocks). */
+	public void disassemble() {
+		if (level instanceof ServerLevel sl && active && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			if (part() == null) {
+				// re-review low item: the part entity has not come in with its chunk yet - stowing now would clear the
+				// table and leave the turret's blocks in an entity nobody owns. Said, nothing changed.
+				LOG.warn("[turret] ring {}: asked to stow for a ship capture but its part {} is not loaded yet - left active", worldPosition.toShortString(), partId);
+				return;
+			}
+			putBack(sl, true, null);
+		}
+	}
+
+	/** Activated from this block entity's next tick (nothing when already active). */
+	public void assemble() {
+		// review M5: "activate unless active", decided when it runs - never a toggle that could stow what something else activated
+		assembleNextTick = true;
+	}
+
+	/** Local → world (shipyard) rotation of the turret at {@code yawDeg}: about +Y by −yaw (Minecraft's yaw turns the other way). */
+	public static double[] rotation(double yawDeg) {
+		return CraneRigMath.axisAngle(0.0, 1.0, 0.0, -yawDeg);
+	}
+
+	static CraneRigServo freshServo() {
+		CraneRigServo s = new CraneRigServo(new int[] {CraneRigLayout.ROOT}, new int[0]);
+		s.setSpeed(0, SLEW_DEFAULT);
+		return s;
+	}
+
+	// ---- commands (server) ----------------------------------------------------------------------------------------------
+
+	/**
+	 * Lay the turret to {@code yawDeg} at {@code slewDps} (NaN: keep the speed) for writer {@code who}
+	 * ({@link TurretLease}). False: not active, stowing, not finite, or a higher writer holds the turret. The turret takes
+	 * the shorter way round.
+	 */
+	public boolean command(int who, double yawDeg, double slewDps) {
+		CraneRigServo s = servo;
+		if (!active || stowing || s == null || level == null || level.isClientSide() || !Double.isFinite(yawDeg)) {
+			return false;
+		}
+		if (!lease.claim(who, level.getGameTime())) {
+			return false;
+		}
+		double before = s.target(0), speedBefore = s.speed(0);
+		if (Double.isFinite(slewDps)) {
+			s.setSpeed(0, Math.max(0.5, Math.min(SLEW_MAX, slewDps)));
+		}
+		s.setTarget(0, s.value(0) + CraneRigMath.wrap(yawDeg - s.value(0)));
+		if (Math.abs(s.target(0) - before) > 1.0e-6 || Math.abs(s.speed(0) - speedBefore) > 1.0e-6) {
+			commanded();
+		}
+		return true;
+	}
+
+	/** Stop where it is (the explicit stop a writer owes on letting go, TK-018 #7) and release {@code who}'s lease. */
+	public void halt(int who) {
+		CraneRigServo s = servo;
+		if (active && !stowing && s != null && level != null && !level.isClientSide() && lease.holder(level.getGameTime()) <= who) {
+			if (s.moving()) {
+				s.setTarget(0, s.value(0));
+				commanded();
+			}
+		}
+		lease.release(who);
+	}
+
+	private void commanded() {
+		syncAge = 0;
+		setChanged();
+		sendData();
+	}
+
+	/** A player's click: activated / stowed from this block entity's next tick (as Create's bearing). */
+	public void requestToggle(@Nullable ServerPlayer player) {
+		toggleNextTick = true;
+		toggleBy = player == null ? null : player.getUUID();
+	}
+
+	private void toggle(@Nullable ServerPlayer player) {
+		if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			return;
+		}
+		if (active) {
+			// turned back as built first; the blocks go back when it gets there (tick)
+			CraneRigServo s = servo;
+			if (s != null && !stowing) {
+				stowing = true;
+				s.setSpeed(0, Math.max(s.speed(0), 45.0));
+				s.setTarget(0, s.value(0) + CraneRigMath.wrap(0.0 - s.value(0)));
+				for (TurretTrunnionBlockEntity t : trunnions()) {
+					t.command(0.0, Double.NaN);   // P2: the guns come level while the turret turns back
+				}
+				if (player != null) {
+					player.displayClientMessage(TurretAssembler.msg("stowing"), true);
+				}
+				commanded();
+			}
+			return;
+		}
+		if (adoptJammed(sl, player)) {
+			return;
+		}
+		TurretAssembly o;
+		try {
+			o = TurretAssembler.assemble(sl, worldPosition);
+		} catch (RuntimeException e) {
+			// a throw here must not take the server down with the click; logged in full
+			LOG.error("[turret] activating at {} failed", worldPosition.toShortString(), e);
+			o = TurretAssembly.failed(TurretAssembler.msg("internal_error"));
+		}
+		if (o.ok()) {
+			active = true;
+			partId = o.part();
+			glue = o.glue();
+			live = o.live();
+			servo = freshServo();
+			follow = null;
+			bound = new WeakReference<>(null);
+			stowing = false;
+			lost = 0;
+			partial.clear();
+			// P2: every trunnion in the turret puts its cannon together (CBC's own assembly); a miss is told, the turret stays
+			for (TurretTrunnionBlockEntity t : trunnions()) {
+				net.minecraft.network.chat.Component said = t.assembleGun();
+				if (!t.running() && player != null) {
+					player.sendSystemMessage(said);
+				}
+			}
+			// review L14: cannon blocks glued into the turret that no trunnion took stay where they were built
+			int loose = 0;
+			for (BlockPos c : o.cannons()) {
+				if (sl.isLoaded(c) && sl.getBlockState(c).getBlock() instanceof rbasamoyai.createbigcannons.cannons.CannonContraptionProviderBlock) {
+					loose++;
+				}
+			}
+			if (loose > 0) {
+				LOG.warn("[turret] ring {}: {} cannon block(s) of the turret are on no trunnion - they stay where they were built", worldPosition.toShortString(), loose);
+				if (player != null) {
+					player.sendSystemMessage(TurretAssembler.msg("loose_cannon", loose));
+				}
+			}
+		}
+		if (player != null) {
+			player.displayClientMessage(o.message(), true);
+		}
+		commanded();
+	}
+
+	private void putBack(ServerLevel sl, boolean force, @Nullable ServerPlayer player) {
+		TurretAssembly o;
+		try {
+			for (TurretTrunnionBlockEntity t : trunnions()) {
+				t.disassembleGun();   // P2: the guns first, as built
+			}
+			o = TurretAssembler.disassemble(sl, worldPosition, part(), glue, live, force);
+		} catch (RuntimeException e) {
+			LOG.error("[turret] stowing at {} failed", worldPosition.toShortString(), e);
+			o = TurretAssembly.failed(TurretAssembler.msg("internal_error"));
+		}
+		if (o.ok()) {
+			clearTable();
+		} else {
+			stowing = false;
+		}
+		if (player != null) {
+			player.displayClientMessage(o.message(), true);
+		}
+		commanded();
+	}
+
+	private void clearTable() {
+		active = false;
+		partId = null;
+		servo = null;
+		follow = null;
+		bound = new WeakReference<>(null);
+		glue = List.of();
+		live = List.of();
+		stowing = false;
+		partial.clear();
+		TurretHits.forget(this);
+		TurretFrames.forget(this);
+	}
+
+	/** Broken (Create calls this only when not unloading the chunk): the turret goes back into the world as built. */
+	@Override
+	public void remove() {
+		super.remove();
+		if (level instanceof ServerLevel sl && active && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			if (TurretCookoff.byFire(hitTick, sl.getGameTime())) {
+				// §10 (user 11-18): the ring was shot away - with ammunition in the turret it goes off and the turret is
+				// blown off; without, the turret jams where it stands
+				try {
+					cookoff(sl, true);
+				} catch (RuntimeException e) {
+					LOG.error("[turret] cook-off at {} failed", worldPosition.toShortString(), e);
+				}
+				clearTable();
+				return;
+			}
+			try {
+				for (TurretTrunnionBlockEntity t : trunnions()) {
+					t.disassembleGun();
+				}
+				TurretAssembler.disassemble(sl, worldPosition, part(), glue, live, true);
+			} catch (RuntimeException e) {
+				LOG.error("[turret] putting back (ring broken) at {} failed", worldPosition.toShortString(), e);
+			}
+			clearTable();
+		}
+	}
+
+	// ---- hits (server) --------------------------------------------------------------------------------------------------
+
+	/**
+	 * A block of the active turret is destroyed (local cell of the part): it becomes air in the part, on every client
+	 * through Create's own block-change packet; the part's collision is rebuilt. False when there was nothing there.
+	 */
+	public boolean breakBlock(BlockPos local) {
+		return breakBlock(local, null);
+	}
+
+	/**
+	 * As {@link #breakBlock(BlockPos)}; what the block held (Create's mounted storage: a chest, a barrel) drops at
+	 * {@code dropAt} (world; null: the turret's pivot) as it does when the same block is shot off a hull, and whoever sat
+	 * on a seat there is put down (review H1).
+	 */
+	public boolean breakBlock(BlockPos local, @Nullable Vec3 dropAt) {
+		return breakBlock(local, dropAt, true, 0.0);
+	}
+
+	/**
+	 * As above, for a round: {@code bigRound} false = an autocannon broke the block. An ammunition store then goes off
+	 * only with {@link TurretCookoff#storeChance} against {@code roll} (uniform in [0, 1)); otherwise it spills.
+	 */
+	public boolean breakBlock(BlockPos local, @Nullable Vec3 dropAt, boolean bigRound, double roll) {
+		CranePartEntity p = part();
+		if (p == null || level == null || level.isClientSide()) {
+			return false;
+		}
+		Contraption c = p.getContraption();
+		StructureBlockInfo info = c == null ? null : c.getBlocks().get(local);
+		if (info == null || info.state().isAir()) {
+			return false;
+		}
+		if (TurretCookoff.storeCooksOff(bigRound, TurretAmmo.units(p, local), roll)) {
+			// §10 (user 11-18 "2 也要能殉爆", option "乙"): an ammunition store shot through - nothing spills, the turret's
+			// ammunition goes off. A big round: always; an autocannon: by chance, else the ammunition spills below
+			cookoffNextTick = true;
+			storeCell = local.immutable();
+			storeAt = dropAt;
+		} else {
+			TurretStorageDrops.spill((ServerLevel) level, p, local, dropAt != null ? dropAt : dropPoint());
+		}
+		p.setBlock(local.immutable(), new StructureBlockInfo(info.pos(), Blocks.AIR.defaultBlockState(), null));
+		c.invalidateColliders();
+		// P1b: a live block's stand-in was shot away - the real block goes with it
+		BlockPos real = TurretAssembler.pivot(worldPosition).offset(local);
+		if (live.contains(real)) {
+			dropLive(real);
+			if (level.getBlockState(real).is(TurretRegistry.LIVE)) {
+				level.destroyBlock(real, false);
+			}
+			sendData();
+		}
+		partial.remove(local.asLong());
+		lost++;
+		setChanged();
+		return true;
+	}
+
+	// ---- §10 cook-off, §10.1 putting a blown-off turret back ------------------------------------------------------------------
+
+	/**
+	 * The ring block was struck by a cannon round, caught in an explosion or is being broken by the destruction service
+	 * (from the block, {@link TurretHits}, DestructionBreaker; see {@link #remove()}): good for this tick only.
+	 */
+	public void markHit() {
+		if (level != null) {
+			hitTick = level.getGameTime();
+		}
+	}
+
+	/**
+	 * The turret's ammunition is asked: none - with the ring gone the turret jams where it stands (a new ring takes it
+	 * over); some - it goes off (one blast of the destruction service at the pivot, power by {@link TurretCookoff}) and the
+	 * turret is blown off ({@link TurretWrecks}). Guns go back as blocks first; live blocks stay on the hull, their
+	 * stand-ins leave the part.
+	 */
+	private boolean cookoff(ServerLevel sl, boolean ringGone) {
+		CranePartEntity p = part();
+		if (p == null) {
+			return false;
+		}
+		double units = TurretAmmo.units(p);
+		double power = TurretCookoff.power(units);
+		if (power <= 0.0 && !ringGone) {
+			return false;
+		}
+		for (TurretTrunnionBlockEntity t : trunnions()) {
+			t.disassembleGun();
+		}
+		BlockPos pivot = TurretAssembler.pivot(worldPosition);
+		for (BlockPos real : live) {
+			BlockPos local = real.subtract(pivot);
+			StructureBlockInfo info = p.getContraption().getBlocks().get(local);
+			if (info != null && !info.state().isAir()) {
+				p.setBlock(local, new StructureBlockInfo(info.pos(), Blocks.AIR.defaultBlockState(), null));
+			}
+			BlockState st = sl.isLoaded(real) ? sl.getBlockState(real) : null;
+			if (st != null && st.hasProperty(TurretRegistry.CARRIED) && st.getValue(TurretRegistry.CARRIED)) {
+				sl.setBlock(real, st.setValue(TurretRegistry.CARRIED, false), 2 | 16);
+			}
+		}
+		p.getContraption().invalidateColliders();
+		double yaw = yaw();
+		if (power <= 0.0) {
+			TurretWrecks.jam(sl, worldPosition, p, yaw, glue);
+			return true;
+		}
+		Vec3 centre = dropPoint();
+		TurretAmmo.consume(p);
+		TurretWrecks.blowOff(sl, worldPosition, p, yaw, glue, sl.getGameTime() ^ worldPosition.asLong());
+		LOG.info("[turret] ring {}: {} units of ammunition went off, power {} at {}", worldPosition.toShortString(), units, power, centre);
+		TurretBlast.at(sl, centre, power);
+		return true;
+	}
+
+	/**
+	 * §10.1: a wrench held on this (stowed) ring while its blown-off turret lies within reach - one call per click (a held
+	 * use repeats every 4 ticks). False: nothing of this ring's to put back (the click is an ordinary one).
+	 */
+	public boolean repairClick(ServerPlayer player) {
+		if (active || !(level instanceof ServerLevel sl)) {
+			return false;
+		}
+		CranePartEntity wreck = TurretWrecks.find(sl, worldPosition, TurretWrecks.BLOWN);
+		if (wreck == null) {
+			return false;
+		}
+		if (TurretWrecks.flying(wreck)) {
+			player.displayClientMessage(TurretAssembler.msg("wreck_flying"), true);
+			return true;
+		}
+		reattach = TurretCookoff.reattachStep(reattach, reattachAt, sl.getGameTime());
+		reattachAt = sl.getGameTime();
+		if (reattach < TurretCookoff.REATTACH_CLICKS) {
+			player.displayClientMessage(TurretAssembler.msg("reattaching", reattach * 100 / TurretCookoff.REATTACH_CLICKS), true);
+			return true;
+		}
+		reattach = 0;
+		List<AABB> wreckGlue = TurretWrecks.glue(wreck);
+		TurretWrecks.clear(wreck);
+		TurretAssembly o;
+		try {
+			// back on the ring as built, as blocks (a stow); the player activates it as usual afterwards
+			o = TurretAssembler.disassemble(sl, worldPosition, wreck, wreckGlue, List.of(), true);
+		} catch (RuntimeException e) {
+			LOG.error("[turret] putting the blown-off turret back at {} failed", worldPosition.toShortString(), e);
+			o = TurretAssembly.failed(TurretAssembler.msg("internal_error"));
+		}
+		player.displayClientMessage(o.ok() ? TurretAssembler.msg("reattached", o.blocks()) : o.message(), true);
+		return true;
+	}
+
+	/** §10: a turret that jammed when its ring was shot away (no ammunition) is taken over by this new ring, turned as it is. */
+	private boolean adoptJammed(ServerLevel sl, @Nullable ServerPlayer player) {
+		CranePartEntity wreck = TurretWrecks.find(sl, worldPosition, TurretWrecks.JAM);
+		if (wreck == null) {
+			return false;
+		}
+		double yaw = TurretWrecks.yaw(wreck);
+		glue = List.copyOf(TurretWrecks.glue(wreck));
+		TurretWrecks.clear(wreck);
+		wreck.setOwner(worldPosition);
+		active = true;
+		partId = wreck.getUUID();
+		live = List.of();
+		servo = freshServo();
+		servo.load(0, yaw, yaw, Double.NaN, Double.NaN, Double.NaN);
+		follow = null;
+		bound = new WeakReference<>(wreck);
+		stowing = false;
+		lost = 0;
+		partial.clear();
+		if (player != null) {
+			player.displayClientMessage(TurretAssembler.msg("unjammed"), true);
+		}
+		LOG.info("[turret] ring {} took over its jammed turret (part {}) at yaw {}", worldPosition.toShortString(), partId, yaw);
+		commanded();
+		return true;
+	}
+
+	/** The pivot centre in the world (through the ship when the ring stands on one). */
+	private Vec3 dropPoint() {
+		Vec3 c = pivotCentre();
+		Object ship = com.yourname.radaraddon.vs2.VsPhysics.shipAt(level, worldPosition);
+		Vec3 w = ship == null ? null : com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship, c, false);
+		return w == null ? c : w;
+	}
+
+	private void dropLive(BlockPos real) {
+		List<BlockPos> left = new ArrayList<>(live);
+		left.remove(real);
+		live = List.copyOf(left);
+		TurretFrames.forget(this);
+	}
+
+	/**
+	 * P1b, server, every {@link #REBIND_TICKS}: a live block that is no longer there (broken, replaced) loses its stand-in
+	 * in the part.
+	 */
+	private void checkLive() {
+		if (live.isEmpty() || level == null || level.getGameTime() % REBIND_TICKS != 0L) {
+			return;
+		}
+		for (BlockPos real : live) {
+			if (level.isLoaded(real) && !level.getBlockState(real).is(TurretRegistry.LIVE)) {
+				dropLive(real);
+				CranePartEntity p = part();
+				BlockPos local = real.subtract(TurretAssembler.pivot(worldPosition));
+				if (p != null && p.getContraption().getBlocks().containsKey(local)) {
+					StructureBlockInfo info = p.getContraption().getBlocks().get(local);
+					p.setBlock(local, new StructureBlockInfo(info.pos(), Blocks.AIR.defaultBlockState(), null));
+					p.getContraption().invalidateColliders();
+				}
+				setChanged();
+				sendData();
+				return;   // the list changed; the rest next time
+			}
+		}
+	}
+
+	/** Adds autocannon damage to a turret block; the new total. */
+	public int addPartial(BlockPos local, int damage) {
+		int total = partial.merge(local.asLong(), Math.max(0, damage), Integer::sum);
+		setChanged();
+		return total;
+	}
+
+	/**
+	 * CBC's partial damage wears off: every {@link #PARTIAL_HEAL_TICKS} game ticks each damaged block loses
+	 * {@link #PARTIAL_HEAL} (CBC 5.8.2 PartialBlockDamageManager.tick: 3 every 20 ticks) - the same here, or a turret block
+	 * would fall to fewer autocannon rounds than the same block on the hull.
+	 */
+	private void healPartial(long gameTime) {
+		if (partial.isEmpty() || gameTime % PARTIAL_HEAL_TICKS != 0L) {
+			return;
+		}
+		partial.replaceAll((cell, damage) -> damage - PARTIAL_HEAL);
+		partial.values().removeIf(damage -> damage <= 0);
+		setChanged();
+	}
+
+	// ---- parts ----------------------------------------------------------------------------------------------------------
+
+	@Override
+	public boolean bindPart(CranePartEntity part) {
+		if (active && partId != null && partId.equals(part.getUUID()) && mine(part)) {
+			bound = new WeakReference<>(part);
+			missingSince = -1L;
+			return true;
+		}
+		// Review M2 (TK-016 pit 14): entities and chunks are saved in separate files. After a crash the chunk can be the
+		// older one: the turret's blocks are in the world again AND its part entity exists. Saying "not mine" makes the
+		// part put itself back over those blocks (Create drops what is in the way: everything twice). Decide by the cells:
+		// all still hold the part's blocks -> the part is the duplicate, discarded; none do -> not ours, it puts itself
+		// back (false); mixed -> kept where it is, never posed, and logged - nothing is written either way.
+		if (!active && level instanceof ServerLevel && mine(part) && part.getContraption() != null) {
+			int same = 0, other = 0;
+			BlockPos pivot = TurretAssembler.pivot(worldPosition);
+			for (Map.Entry<BlockPos, StructureBlockInfo> en : part.getContraption().getBlocks().entrySet()) {
+				if (en.getValue().state().isAir()) {
+					continue;
+				}
+				BlockPos at = pivot.offset(en.getKey());
+				if (!level.isLoaded(at)) {
+					return true;   // cannot tell yet: held, asked again next tick
+				}
+				if (level.getBlockState(at).getBlock() == en.getValue().state().getBlock()) {
+					same++;
+				} else {
+					other++;
+				}
+			}
+			if (same > 0 && other == 0) {
+				LOG.warn("[turret] ring {}: a part entity of this stowed ring found with all {} of its blocks still in the world (a crash between saves?): the duplicate entity is removed, the blocks stay",
+						worldPosition.toShortString(), same);
+				part.setOwner(null);
+				part.discard();
+				return true;
+			}
+			if (same > 0) {
+				if (!mixedLogged) {
+					mixedLogged = true;
+					LOG.warn("[turret] ring {}: a part entity of this stowed ring overlaps blocks in the world ({} cells the same, {} different): left as it is, nothing put back - remove it by hand",
+							worldPosition.toShortString(), same, other);
+				}
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** RIG-S1 (as the crane / limb base): a part in a chunk this side has not loaded does not tick, so it never claims us. */
+	private void rebind() {
+		if (level == null || partId == null || level.getGameTime() % REBIND_TICKS != 0L) {
+			return;
+		}
+		CranePartEntity have = bound.get();
+		if (have != null && have.isAlive()) {
+			return;
+		}
+		if (level instanceof ServerLevel sl) {
+			if (sl.getEntity(partId) instanceof CranePartEntity e && e.isAlive() && mine(e)) {
+				bound = new WeakReference<>(e);
+				missingSince = -1L;
+			} else if (level.isLoaded(TurretAssembler.pivot(worldPosition))) {
+				// review M2: active, the pivot chunk loaded, no part - said once (not put right by itself: no second copy)
+				if (missingSince < 0L) {
+					missingSince = level.getGameTime();
+				} else if (!missingLogged && level.getGameTime() - missingSince > 200L) {
+					missingLogged = true;
+					LOG.warn("[turret] ring {} is active but its part {} has not been found for 10 s (lost in a crash between saves, or removed): stowing will only put the glue back",
+							worldPosition.toShortString(), partId);
+				}
+			}
+			return;
+		}
+		BlockPos pivot = TurretAssembler.pivot(worldPosition);
+		UUID id = partId;
+		for (CranePartEntity e : level.getEntitiesOfClass(CranePartEntity.class, new AABB(pivot).inflate(REBIND_REACH), c -> c.isAlive() && id.equals(c.getUUID()) && mine(c))) {
+			bound = new WeakReference<>(e);
+			break;
+		}
+	}
+
+	// ---- tick -----------------------------------------------------------------------------------------------------------
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			return;
+		}
+		if (toggleNextTick && level instanceof ServerLevel sl) {
+			toggleNextTick = false;
+			toggle(toggleBy == null ? null : sl.getServer().getPlayerList().getPlayer(toggleBy));
+			toggleBy = null;
+		}
+		if (assembleNextTick && level instanceof ServerLevel) {
+			assembleNextTick = false;
+			if (!active) {
+				toggle(null);
+			}
+		}
+		if (cookoffNextTick && level instanceof ServerLevel sl) {
+			cookoffNextTick = false;
+			BlockPos spillCell = storeCell;
+			Vec3 spillAt = storeAt;
+			storeCell = null;
+			storeAt = null;
+			if (active) {
+				boolean went = false;
+				CranePartEntity p = part();
+				try {
+					went = cookoff(sl, false);
+					// what else the pierced store held (the ammunition is gone with the blast) drops where it was hit
+					if (p != null && spillCell != null) {
+						TurretStorageDrops.spill(sl, p, spillCell, spillAt != null ? spillAt : dropPoint());
+					}
+				} catch (RuntimeException e) {
+					LOG.error("[turret] cook-off at {} failed", worldPosition.toShortString(), e);
+				}
+				if (!went) {
+					// pre-review low item: nothing went off (the part is not loaded, the ammunition is gone) - the turret stays this ring's
+					return;
+				}
+				clearTable();
+				commanded();
+				return;
+			}
+		}
+		CraneRigServo s = servo;
+		if (!active || s == null) {
+			return;
+		}
+		boolean client = level.isClientSide();
+		CraneRigFollow f = follow;
+		if (client && f != null) {
+			f.tick(s);
+		} else {
+			s.step();
+		}
+		rebind();
+		CranePartEntity e = bound.get();
+		if (e != null && e.isAlive()) {
+			e.beforePose();
+			e.setPose(Vec3.atLowerCornerOf(TurretAssembler.pivot(worldPosition)), rotation(s.value(0)));
+		}
+		if (!live.isEmpty()) {
+			TurretFrames.track(this);
+		}
+		if (client) {
+			return;
+		}
+		ServerLevel sl = (ServerLevel) level;
+		TurretHits.track(this);
+		checkLive();
+		healPartial(sl.getGameTime());
+		boolean moving = s.moving();
+		if (stowing && !moving && Math.abs(CraneRigMath.wrap(s.value(0))) < 1.0e-6 && gunsLevel()) {
+			putBack(sl, false, null);
+			return;
+		}
+		if (moving && ++syncAge >= SYNC_TICKS || !moving && wasMoving) {
+			// turning: the client's follower is told at least every SYNC_TICKS; stopped: saved where it stopped, told once
+			syncAge = 0;
+			setChanged();
+			sendData();
+		}
+		wasMoving = moving;
+	}
+
+	/** P2: every gun of the turret is level and at rest (the turret is only put back then). */
+	private boolean gunsLevel() {
+		for (TurretTrunnionBlockEntity t : trunnions()) {
+			if (t.running() && (t.elevating() || Math.abs(t.pitch()) > 1.0e-6)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	// ---- save / sync ----------------------------------------------------------------------------------------------------
+
+	@Override
+	protected void write(CompoundTag compound, boolean clientPacket) {
+		super.write(compound, clientPacket);
+		if (clientPacket && level != null) {
+			compound.putLong(NBT_TIME, level.getGameTime());
+		}
+		compound.putBoolean(NBT_ACTIVE, active);
+		if (!active) {
+			return;
+		}
+		if (partId != null) {
+			compound.putUUID(NBT_PART, partId);
+		}
+		CraneRigServo s = servo;
+		if (s != null) {
+			CompoundTag t = new CompoundTag();
+			t.putDouble("V", s.value(0));
+			t.putDouble("T", s.target(0));
+			t.putDouble("S", s.speed(0));
+			compound.put(NBT_YAW, t);
+		}
+		compound.putBoolean(NBT_STOW, stowing);
+		compound.putInt(NBT_LOST, lost);
+		if (!live.isEmpty()) {
+			long[] cells = new long[live.size()];
+			for (int i = 0; i < cells.length; i++) {
+				cells[i] = live.get(i).subtract(worldPosition).asLong();   // relative: survives a ship's shipyard moving
+			}
+			compound.putLongArray(NBT_LIVE, cells);
+		}
+		if (clientPacket) {
+			return;
+		}
+		ListTag g = new ListTag();
+		for (AABB b : glue) {
+			CompoundTag t = new CompoundTag();
+			t.putDouble("x0", b.minX);
+			t.putDouble("y0", b.minY);
+			t.putDouble("z0", b.minZ);
+			t.putDouble("x1", b.maxX);
+			t.putDouble("y1", b.maxY);
+			t.putDouble("z1", b.maxZ);
+			g.add(t);
+		}
+		compound.put(NBT_GLUE, g);
+		if (!partial.isEmpty()) {
+			ListTag d = new ListTag();
+			for (Map.Entry<Long, Integer> en : partial.entrySet()) {
+				CompoundTag t = new CompoundTag();
+				t.putLong("P", en.getKey());
+				t.putInt("D", en.getValue());
+				d.add(t);
+			}
+			compound.put(NBT_DMG, d);
+		}
+	}
+
+	@Override
+	protected void read(CompoundTag compound, boolean clientPacket) {
+		super.read(compound, clientPacket);
+		UUID before = partId;
+		partId = compound.hasUUID(NBT_PART) ? compound.getUUID(NBT_PART) : null;
+		active = compound.getBoolean(NBT_ACTIVE) && partId != null;
+		stowing = active && compound.getBoolean(NBT_STOW);
+		lost = active ? compound.getInt(NBT_LOST) : 0;
+		List<BlockPos> cells = new ArrayList<>();
+		if (active) {
+			for (long c : compound.getLongArray(NBT_LIVE)) {
+				cells.add(worldPosition.offset(BlockPos.of(c)));
+			}
+		}
+		if (!cells.equals(live)) {
+			live = List.copyOf(cells);
+			TurretFrames.forget(this);
+		}
+		if (!clientPacket) {
+			List<AABB> boxes = new ArrayList<>();
+			ListTag g = compound.contains(NBT_GLUE, Tag.TAG_LIST) ? compound.getList(NBT_GLUE, Tag.TAG_COMPOUND) : new ListTag();
+			for (int i = 0; i < g.size(); i++) {
+				CompoundTag t = g.getCompound(i);
+				AABB b = new AABB(t.getDouble("x0"), t.getDouble("y0"), t.getDouble("z0"), t.getDouble("x1"), t.getDouble("y1"), t.getDouble("z1"));
+				if (Double.isFinite(b.minX + b.minY + b.minZ + b.maxX + b.maxY + b.maxZ)) {
+					boxes.add(b);
+				}
+			}
+			glue = active ? List.copyOf(boxes) : List.of();
+			partial.clear();
+			ListTag d = compound.contains(NBT_DMG, Tag.TAG_LIST) ? compound.getList(NBT_DMG, Tag.TAG_COMPOUND) : new ListTag();
+			for (int i = 0; active && i < d.size(); i++) {
+				partial.put(d.getCompound(i).getLong("P"), d.getCompound(i).getInt("D"));
+			}
+		}
+		if (before == null || !before.equals(partId)) {
+			bound = new WeakReference<>(null);
+		}
+		if (!active) {
+			servo = null;
+			follow = null;
+			return;
+		}
+		CraneRigServo got = freshServo();
+		CompoundTag y = compound.contains(NBT_YAW, Tag.TAG_COMPOUND) ? compound.getCompound(NBT_YAW) : new CompoundTag();
+		got.load(0, num(y, "V"), num(y, "T"), num(y, "S"), Double.NaN, Double.NaN);
+		long serverTime = compound.contains(NBT_TIME, Tag.TAG_LONG) ? compound.getLong(NBT_TIME) : CraneRigFollow.NO_TIME;
+		CraneRigServo mine = servo;
+		boolean first = mine == null || before == null || !before.equals(partId);
+		if (clientPacket && !first) {
+			// client (RIG-S2): target / speed from the server, the value only past the threshold; the packet as sent
+			// becomes the prediction the shown yaw follows
+			mine.resync(got, false);
+			if (follow == null) {
+				follow = new CraneRigFollow();
+			}
+			follow.onPacket(got, serverTime, System.nanoTime());
+		} else {
+			servo = got;
+			if (clientPacket) {
+				follow = new CraneRigFollow();
+				follow.onPacket(got.copy(), serverTime, System.nanoTime());
+			}
+		}
+	}
+
+	private static double num(CompoundTag t, String key) {
+		return t.contains(key, Tag.TAG_DOUBLE) ? t.getDouble(key) : Double.NaN;
+	}
+}

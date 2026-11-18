@@ -1,0 +1,151 @@
+package com.yourname.radaraddon.selftest;
+
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import com.mojang.authlib.GameProfile;
+import com.yourname.radaraddon.ai.AiTerrainChunks;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraftforge.common.util.FakePlayerFactory;
+
+/**
+ * What keeps the extra ships of the bench loaded. "vd": one region ticket of the view distance (the VSPEED-1 driver; no real source
+ * looks like this). "ai": the tickets of this mod's AI aircraft, same numbers as ai/AiFarKeep (follow radius 3, lead radius 3 at
+ * 40 ticks ahead up to 256 blocks, one radius-1 ticket per chunk of the real AiTerrainChunks.select, pulsed every 5 ticks).
+ * "player": a player of the vanilla kind (Forge fake player added to the level, moved through ServerChunkCache.move), so its view
+ * goes through the vanilla player ticket throttle.
+ */
+public final class VSpeedSources {
+	static final String KIND = System.getProperty("vspeed.src", "vd");
+	private static final TicketType<ChunkPos> FOLLOW = TicketType.create("vspeed_ai_air", Comparator.comparingLong(ChunkPos::toLong), 80);
+	private static final TicketType<ChunkPos> LEAD = TicketType.create("vspeed_ai_air_lead", Comparator.comparingLong(ChunkPos::toLong), 80);
+	private static final TicketType<ChunkPos> TERRAIN = TicketType.create("vspeed_ai_air_terrain", Comparator.comparingLong(ChunkPos::toLong), 60);
+	private static final int RADIUS = 3, SLACK = 1, TERRAIN_R = 1, TERRAIN_BUDGET = 256;
+	private static final double LEAD_TICKS = 40, LEAD_MAX = 256;
+	private static final Map<Integer, ChunkPos> follows = new HashMap<>(), leads = new HashMap<>();
+	private static final Map<Integer, double[]> last = new HashMap<>(), vel = new HashMap<>();
+	private static final Map<Integer, Set<Long>> held = new HashMap<>();
+	private static final Map<Integer, ServerPlayer> fakes = new HashMap<>();
+	private static long budgetTick;
+	private static int budgetUsed;
+	static int terrainAdds, skipped;
+	static final boolean OLD = Boolean.getBoolean("vspeed.aiOld");
+
+	private VSpeedSources() {
+	}
+
+	private static boolean near(ChunkPos a, ChunkPos b, int d) {
+		return Math.abs(a.x - b.x) <= d && Math.abs(a.z - b.z) <= d;
+	}
+
+	static void ai(ServerLevel sl, int id, double x, double z) {
+		long now = sl.getGameTime();
+		if (now % 5 != id % 5) return;
+		ChunkPos here = new ChunkPos(((int) Math.floor(x)) >> 4, ((int) Math.floor(z)) >> 4), next = here, old = follows.get(id);
+		if (old != null && near(old, here, SLACK)) next = old;
+		// (the same as AiFarKeep.pulse after VSPEED-2; -Dvspeed.aiOld=true: as before it)
+		boolean carried = !OLD && com.yourname.radaraddon.vs2.VsTerrainAhead.carries(sl, VSpeedShip.id(id));
+		boolean ask = !carried || com.yourname.radaraddon.world.ChunkDemand.saved(sl, next.x, next.z, RADIUS + 2);
+		if (old != null && (!ask || !old.equals(next))) sl.getChunkSource().removeRegionTicket(FOLLOW, old, RADIUS, old, true);
+		if (ask) sl.getChunkSource().addRegionTicket(FOLLOW, next, RADIUS, next, true);
+		if (!ask) skipped++;
+		follows.put(id, next);
+		// lead
+		double[] l = last.put(id, new double[]{x, z, now});
+		if (l == null || now - l[2] > 40) {
+			vel.remove(id);
+		} else {
+			double dt = now - l[2], dx = x - l[0], dz = z - l[1];
+			vel.put(id, new double[]{dx / dt * 20.0, dz / dt * 20.0, now});
+			double ax = dx / dt * LEAD_TICKS, az = dz / dt * LEAD_TICKS, len = Math.hypot(ax, az);
+			if (len > LEAD_MAX) {
+				ax *= LEAD_MAX / len;
+				az *= LEAD_MAX / len;
+			}
+			ChunkPos lead = new ChunkPos(((int) Math.floor(x + ax)) >> 4, ((int) Math.floor(z + az)) >> 4), had = leads.get(id);
+			if (Math.max(Math.abs(lead.x - here.x), Math.abs(lead.z - here.z)) <= 2) {
+				if (had != null) sl.getChunkSource().removeRegionTicket(LEAD, had, RADIUS, had, true);
+				leads.remove(id);
+			} else {
+				if (had != null && near(had, lead, SLACK)) lead = had;
+				if (carried && !com.yourname.radaraddon.world.ChunkDemand.saved(sl, lead.x, lead.z, RADIUS + 2)) {
+					if (had != null) sl.getChunkSource().removeRegionTicket(LEAD, had, RADIUS, had, true);
+					leads.remove(id);
+					lead = null;
+				}
+				if (lead != null) {
+				if (had != null && !lead.equals(had)) sl.getChunkSource().removeRegionTicket(LEAD, had, RADIUS, had, true);
+					sl.getChunkSource().addRegionTicket(LEAD, lead, RADIUS, lead, true);
+					leads.put(id, lead);
+				}
+			}
+		}
+		// terrain
+		if (now != budgetTick) {
+			budgetTick = now;
+			budgetUsed = 0;
+		}
+		double[] v = vel.get(id);
+		long[] want = AiTerrainChunks.select(x, z, v == null ? 0 : v[0], v == null ? 0 : v[1], AiTerrainChunks.MAX);
+		Set<Long> had = held.getOrDefault(id, Set.of()), now2 = new HashSet<>();
+		for (long p : want) {
+			if (carried && !com.yourname.radaraddon.world.ChunkDemand.saved(sl, AiTerrainChunks.x(p), AiTerrainChunks.z(p), TERRAIN_R + 2)) continue;
+			if (!had.contains(p)) {
+				if (budgetUsed >= TERRAIN_BUDGET) continue;
+				budgetUsed++;
+				terrainAdds++;
+			}
+			ChunkPos c = new ChunkPos(p);
+			sl.getChunkSource().addRegionTicket(TERRAIN, c, TERRAIN_R, c, true);
+			now2.add(p);
+		}
+		held.put(id, now2);
+	}
+
+	/**
+	 * A player aboard ship `id`. VS keeps a ship loaded only within shipUnloadDistance (196 blocks) of a player of the server's
+	 * player list (MixinMinecraftServer: PlayerList.getPlayers), so every extra ship of the bench gets one there: without it VS
+	 * unloads the ship some hundred blocks out, whatever chunks are kept about it. `view`: also a player of the world, with a view
+	 * of the vanilla kind (its tickets through the vanilla throttle), as a real player aboard has; without, in no chunk map at all,
+	 * as this mod's own AI hulls have theirs (MixinChunkMapSkipAiPilot) while AiFarKeep keeps their chunks.
+	 */
+	static void aboard(ServerLevel sl, int id, double x, double y, double z, boolean view) {
+		ServerPlayer fp = fakes.get(id);
+		if (fp == null) {
+			fp = FakePlayerFactory.get(sl, new GameProfile(UUID.nameUUIDFromBytes(("vspeed" + id).getBytes()), "vspeed" + id));
+			fp.setPos(x, y, z);
+			list(sl).add(fp);
+			if (view) sl.addNewPlayer(fp);
+			fakes.put(id, fp);
+		}
+		fp.setPos(x, y, z);
+		if (view) sl.getChunkSource().move(fp);
+	}
+
+	/** The player list's own list (what getPlayers hands out cannot be added to). */
+	@SuppressWarnings("unchecked")
+	private static java.util.List<ServerPlayer> list(ServerLevel sl) {
+		for (String name : new String[]{"f_11196_", "players"}) {
+			try {
+				java.lang.reflect.Field f = net.minecraft.server.players.PlayerList.class.getDeclaredField(name);
+				f.setAccessible(true);
+				return (java.util.List<ServerPlayer>) f.get(sl.getServer().getPlayerList());
+			} catch (ReflectiveOperationException e) {
+				// the other name
+			}
+		}
+		throw new IllegalStateException("PlayerList.players not found");
+	}
+
+	static void end(ServerLevel sl) {
+		for (ServerPlayer fp : fakes.values()) list(sl).remove(fp);
+		fakes.clear();
+	}
+}

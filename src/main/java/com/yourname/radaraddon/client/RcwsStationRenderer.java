@@ -40,6 +40,13 @@ public class RcwsStationRenderer implements BlockEntityRenderer<RcwsStationBlock
         float faceY = com.yourname.radaraddon.rcws.RcwsMountPose.faceYaw(facing);
         float rest = com.yourname.radaraddon.rcws.RcwsMountPose.restYaw(facing);
         pose.pushPose();
+        // PL-023 P1b: a station on an active turret is drawn where the turret carries it
+        double[] turn = com.yourname.radaraddon.turret.TurretFrames.renderTurn(be.getLevel(), be.getBlockPos(), partial);
+        if (turn != null) {
+            pose.translate(turn[0], turn[1], turn[2]);
+            pose.mulPose(Axis.YP.rotationDegrees((float) -turn[3]));
+            pose.translate(-turn[0], -turn[1], -turn[2]);
+        }
         pose.translate(0.5, 0.5, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(-faceY));
         pose.translate(-0.5, -0.5, -0.5);

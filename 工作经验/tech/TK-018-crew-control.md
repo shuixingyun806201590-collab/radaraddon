@@ -37,7 +37,7 @@
 
 **单写者**
 5. 每条船的动力命令只有一个写者：车组驾驶员、`GroundPilots`（AI 核心）、Create/红石三者按明确优先级仲裁，同一 tick 不得两方都 `setGroundDrive`（GV-12 反例：两个 AI 开一辆车）。
-6. 每门炮的方位/俯仰/开火只有一个写者：车组炮手、`GroundTurretMount` AI、`ScopeTaovBridge` 玩家炮镜、TAOV 控制器之间仲裁；玩家亲手操作永远优先于 NPC 自动交战。
+6. 每门炮的方位/俯仰/开火只有一个写者：车组炮手、`GroundTurretMount` AI、`ScopeTaovBridge` 玩家炮镜、TAOV 控制器之间仲裁；玩家亲手操作永远优先于 NPC 自动交战。（CREW-P3，用户 11-18：玩家坐炮手座可从**玩家放的 AI 核心车**的 AI 手里接管炮，AI 经 `GroundGunHold` 租约停写；战役单位一律不接管；TAOV 炮控器不接管；驾驶位仍让位 AI 核心。）
 7. 动力命令每拍写（`FRESH_TICKS=2`）；输入中断（掉包、玩家离座、驾驶员死）时**显式驻车/松油门**，不能靠过期回落到 Create/红石让车继续跑。
 8. 玩家经驾驶员 NPC 开车的命令**不带** `AI_DRIVE`（吃 RB-1，同玩家自己的车；P2 按 PL-020 Q4b 建议定，`GroundDriveOverride.manual()`；GV 台架 `crewManualRb1` + 2 条变异守住）。
 

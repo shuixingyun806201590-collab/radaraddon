@@ -61,6 +61,8 @@ public final class GroundTacGun implements GroundGunPort {
 
 	@Override
 	public boolean coax(double[] worldPos, double[] velMps, double radius, double sigmaDeg, float damage, double range) {
+		// CREW-P3 (user 11-18 Q9): the coax is the gun's - quiet while a player gunner holds it
+		if (com.yourname.radaraddon.ai.ground.gun.GroundGunHold.held(shipId, level == null ? Long.MIN_VALUE : level.getGameTime())) return false;
 		return gunnery != null && GroundCoaxFire.fire(level, gunnery.muzzle(), worldPos, sigmaDeg, damage, range, shipId, rng);
 	}
 

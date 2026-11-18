@@ -1,0 +1,97 @@
+package com.yourname.radaraddon.crew;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * CREW-P3 (card 3.1, TK-018 4b): what the gunner function needs from a gun, whatever moves it. The crew layer sends a world
+ * point to lay on, a trigger, the next round's kind and an explicit release; the back end ({@code crew/backend}, the only
+ * crew package that may import the ground-AI gun classes) turns them into the mount's own law. Card review 8.1 B1:
+ * {@link #present} and {@link #owner} never touch the mount (no side effect: the AI / a player may be laying it); the others
+ * are called only while the gun is the crew's ({@link CrewGunRules#holdsMount}). Server thread. Top-level.
+ */
+public interface CrewGunBackend {
+    /** The vehicle has a gun this back end can lay (assembled). Read-only. */
+    boolean present(ServerLevel level, Object ship);
+
+    /**
+     * Who else holds the gun: CrewGunRules.OWNER_FREE / OWNER_AI (our AI - a player gunner may take it, user 11-18 Q9) /
+     * OWNER_HAND (a player's own hands) / OWNER_TAOV (a TAOV cannon controller - never taken over). Read-only.
+     */
+    int owner(ServerLevel level, Object ship);
+
+    /** The gun sight (trunnion, a little above) in ship-local coordinates; null if unknown. */
+    @Nullable
+    Vec3 sightLocal(ServerLevel level, Object ship);
+
+    /** Lay on a world point this tick (rate-limited by the mount's own law; the fire control sets the range). */
+    void aim(ServerLevel level, Object ship, Vec3 worldPoint, long tick);
+
+    /** Fire if laid, loaded and steady; true = a round left the barrel. */
+    boolean fire(ServerLevel level, Object ship, long tick);
+
+    /** The next round loaded is HE (true) or AP. */
+    void he(ServerLevel level, Object ship, boolean he);
+
+    /** State for the sight's display. */
+    CrewGunReadout readout(ServerLevel level, Object ship);
+
+    /**
+     * Nobody of the crew lays the gun any more. {@code stopMount}: the gun stays the crew's (gunner dead, sight closed) - hold
+     * and stop the mount (no last speed left running); false: the AI / a player's own hands took it - drop the crew's fire
+     * control and write nothing (the new writer writes; TK-018 #6, card review 8.1 B1).
+     */
+    void release(ServerLevel level, Object ship, long tick, boolean stopMount);
+
+    /**
+     * User 11-18 Q9: the gun is the crew's this tick (called every tick of {@link CrewGunRules#holdsMount}): any AI writer of
+     * this gun must stay quiet (single writer). The first call of a hold also stops what the previous writer left running.
+     */
+    default void take(ServerLevel level, Object ship, long tick) {
+    }
+
+    /** The crew stopped holding the gun (after {@link #take} ticks): the AI writer, where there is one, lays it again. */
+    default void letGo(ServerLevel level, Object ship, long tick) {
+    }
+
+    /** The ship is gone or pooled: drop anything kept for it. */
+    default void forget(long shipId) {
+    }
+
+    /** Server stopping: drop everything (card review 8.3 M7). */
+    default void clear() {
+    }
+
+    CrewGunBackend NONE = new CrewGunBackend() {
+        public boolean present(ServerLevel level, Object ship) {
+            return false;
+        }
+
+        public int owner(ServerLevel level, Object ship) {
+            return CrewGunRules.OWNER_FREE;
+        }
+
+        @Nullable
+        public Vec3 sightLocal(ServerLevel level, Object ship) {
+            return null;
+        }
+
+        public void aim(ServerLevel level, Object ship, Vec3 worldPoint, long tick) {
+        }
+
+        public boolean fire(ServerLevel level, Object ship, long tick) {
+            return false;
+        }
+
+        public void he(ServerLevel level, Object ship, boolean he) {
+        }
+
+        public CrewGunReadout readout(ServerLevel level, Object ship) {
+            return CrewGunReadout.NONE;
+        }
+
+        public void release(ServerLevel level, Object ship, long tick, boolean stopMount) {
+        }
+    };
+}

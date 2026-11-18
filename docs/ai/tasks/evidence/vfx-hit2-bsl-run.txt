@@ -1,0 +1,40 @@
+VFX-HIT-2 acceptance 4f (and 4e lanes A, K, L): container runs with a shader pack, 11-18, same scripted lanes as runs 4/5.
+
+Downloads (separate dir, nothing executed outside the game; sha512 checked against Modrinth's listing):
+  oculus-mc1.20.1-1.8.0.jar      cdn.modrinth.com/data/GchcoXML/versions/iQ1SwGc3   sha512 1bb4ac77400d6684...
+  embeddium-0.3.31+mc1.20.1.jar  cdn.modrinth.com/data/sk9rgfiA/versions/UTbfe5d1   sha512 ffbf2da468526...
+  BSL_v8.4.zip                   cdn.modrinth.com/data/Q1vvjJYV/versions/53F1SOEu   sha512 f7e9c8af14f674d2...
+  For each run they are put in mods/ and shaderpacks/ with config/oculus.properties (enableShaders=true,
+  shaderPack=BSL_v8.4.zip) and removed afterwards.
+
+Three runs:
+  BSL-1 (03:27)  test stand-in ShaderPipelineCompat (always "no pack"): only the vanilla / lit path under BSL. Lane A lost to
+                 "Loading terrain...".
+  BSL-2 (03:36)  the REAL ShaderPipelineCompat (reflection on Oculus' IrisApi / Iris.getCurrentPackName) + -Dsfx.lead=400.
+  BSL-3 (03:40)  as BSL-2 plus the new lane L (machine gun on a stone wall).
+
+Log (BSL-3 run.out; BSL-2 the same apart from lane L):
+  :11  GL info: llvmpipe (LLVM 20.1.2, 256 bits) GL version 4.5 (Core Profile) Mesa 25.2.8
+  :67  [Oculus/]: Using shaderpack: BSL_v8.4.zip
+  no "[Shaders] Cannot read the shader pack name" warning: the real class read the pack name, so emissivePack() was true (BSL)
+  [HITSFX] vfx lines: 135 (SURFACE EARTH 76, NONPEN STEEL 23, SURFACE CONCRETE 18, SURFACE WOOD 10, PENETRATE STEEL 7,
+                            RICOCHET STEEL 1)
+  [HITSFX] decal lines: 55, all made=true; lane L: 16 chip marks (decal 4) on blocks 40,-59,100 (12) and 40,-59,101 (4)
+  server reports, face/exit: face=4 exit=-1 73x, face=1 exit=-1 68x, face=4 exit=0.50 3x (1-block plates, block gone),
+                             face=4 exit=4.05 2x, 3.05 1x, 2.05 1x (4-block wall)
+  radaraddon WARN/ERROR lines: 0 in BSL-2 and BSL-3. The 5 "Exception" lines per run are other mods' optional mixin targets
+  (fabric, framedblocks, mekanism classes not installed); Embeddium also prints its "mod mixin into Embeddium internals"
+  taint notice. None involve this card.
+  Shadow pass: not distinguishable in the recordings -> "particles draw nothing in the shadow pass" stays 运行待验.
+
+Frames (scratchpad boards sent to the user; times after the hit):
+  A (BSL-2)  +0.2..+0.5 s: dark hole mark with a red-hot centre and orange sparks on the plate face; at +0.6 s CBC has broken
+             the plate (and the ground behind) and the mark goes with the block.
+  B          orange hot glow, sparks and smoke at the wall base.
+  C          ricochet sparks fanning over the iron floor at +0.8..+1.1 s; no distinct flash at this distance.
+  J (BSL-2)  spall cone behind the 1-block plate: bright self-lit spark streaks, clearly brighter than BSL-1, plus lit chips.
+             The orange-brown rectangle on the ground behind the plate is dirt CBC uncovered (static, not a particle).
+  K          MG dents on the iron wall, self-lit sparks; marks stay to the end of the lane. The hot layer reads pinkish-white
+             under BSL (BSL-1 had none of it self-lit).
+  L (BSL-3)  MG on stone: one block breaks (its marks go with it); the round chip marks on the neighbouring block stay,
+             visible from +1.6 s to the end of the lane (+4 s), lit by BSL.
