@@ -568,6 +568,28 @@ def main():
           and "if (nx != was[0] || ny != was[1] || nz != was[2])" in fit
           and "volume.bind();" in flw and "volume.unbind();" in flw and "GlTextureUnit.fromGlEnum(was[3]).makeActive();" in flw,
           "light texture re-allocated only when the size changed, in Flywheel's own format (RG8 / RG / unsigned byte); texture unit restored")
+    # SH-1 (user 11-18 「你没看出来有阴影bug吗」): on a VS ship the shader reads the volume through the world AABB of its box
+    # (right only while the ship is not turned) - a part on a ship keeps its volume one light all through after every fill
+    flat = rd("client/FlwLightVolumeFlat.java")
+    ctor = lit[lit.index("public CranePartLighter(CranePartContraption contraption) {"):]
+    ctor = ctor[:ctor.index("\n\t}\n")]
+    on_ship = lit[lit.index("private static boolean onShip("):]
+    on_ship = on_ship[:on_ship.index("\n\t}\n")]
+    hooks = [lit[lit.index(sig):] for sig in ("public void onLightUpdate(", "public void onLightPacket(")]
+    hooks = [h[:h.index("\n\t}\n")] for h in hooks]
+    check(ctor.index("super(contraption);") < ctor.index("flat = onShip(contraption);") < ctor.index("FlwLightVolumeFlat.flatten(lightVolume);")
+          and "VS2ReflectionHelper.isOfficialShipyardChunk(lv, p.getX() >> 4, p.getZ() >> 4)" in on_ship
+          and all(h.index("super.") < h.index("if (flat)") < h.index("FlwLightVolumeFlat.flatten(lightVolume);") for h in hooks)
+          and tl.index("FlwLightVolumeMove.unbind(lightVolume, was)") < tl.index("if (flat) {") < tl.index("FlwLightVolumeFlat.flatten(lightVolume);")
+          < tl.index("return true;"),
+          "part lighter on a ship: the volume evened out after the first fill, each move and each light update (SH-1)")
+    fl = flat[flat.index("public static void flatten("):]
+    fl = fl[:fl.index("\n\t}\n")]
+    check('LightVolume.class.getDeclaredField("lightData")' in fl and 'LightVolume.class.getDeclaredMethod("markDirty")' in fl
+          and "volume.getVolume().forEachContained(" in fl and "buf.order() == ByteOrder.LITTLE_ENDIAN" in fl
+          and "for (int i = 0; i + 1 < buf.capacity(); i += 2)" in fl and "dirty.invoke(volume);" in fl
+          and "broken = true;" in fl and "if (broken || volume == null)" in fl,
+          "even light: brightest sampled cell (block, sky) over the whole buffer, marked for upload; a reflection failure logged once, then left alone")
     # ---- LIMB-3 test walker (user 11-17) wiring; the walk itself: tools/ai/test_limb_walk.py ----
     tk3 = base[base.index("public void tick() {"):]
     tk3 = tk3[:tk3.index("\n\t}\n")]
