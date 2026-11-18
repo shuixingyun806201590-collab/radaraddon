@@ -33,6 +33,14 @@ public interface SoldierBody {
 
     void setSoldierPose(int pose);
 
+    /**
+     * SOLDIER-4D2a (PL-022: follow first): a player's soldier catching up with its owner (following, over 12 blocks off) - its
+     * path searches go first (SoldierPathBudget.takeFollow). False by default.
+     */
+    default boolean followPriority() {
+        return false;
+    }
+
     /** SOLDIER-4A-S: a round, rocket or missile left the weapon (clients draw the recoil); nothing by default. */
     default void fired() {
     }

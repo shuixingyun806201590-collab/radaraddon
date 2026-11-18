@@ -44,6 +44,7 @@ public final class SoldierChecks {
         if (only.isEmpty() || only.contains("soldier4d1")) soldier4d1();
         if (only.isEmpty() || only.contains("soldierfix1")) soldierfix1();
         if (only.isEmpty() || only.contains("soldier4as")) soldier4as();
+        if (only.isEmpty() || only.contains("soldier4d2a")) soldier4d2a();
         System.out.println("soldier checks: " + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
     }
@@ -956,7 +957,8 @@ public final class SoldierChecks {
 
     static void contract() {
         String soldier = src("campaign/soldier/SiegeSoldier.java");
-        check(soldier.contains("extends PathfinderMob"), "contract: soldier is its own PathfinderMob");
+        // SOLDIER-4D2a (card 4.7, authorised rewrite, same meaning): the soldier is its own PathfinderMob through SoldierMob
+        check(soldier.contains("extends SoldierMob") && src("campaign/soldier/SoldierMob.java").contains("extends PathfinderMob implements SoldierBody"), "contract: soldier is its own PathfinderMob");
         for (String bad : new String[]{"Raider", "AbstractIllager", "Pillager", "PatrollingMonster", "Monster", "Enemy", "AbstractVillager"})
             check(!java.util.regex.Pattern.compile("\\b(extends|implements)\\s+[^{]*\\b" + bad + "\\b").matcher(soldier).find(), "contract: not a " + bad);
         check(!soldier.contains("import net.minecraft.world.entity.raid") && !soldier.contains("import net.minecraft.world.entity.monster"), "contract: no raid / monster imports");
@@ -1327,7 +1329,9 @@ public final class SoldierChecks {
         check(!goal.contains("SiegeSoldier") && !goal.contains("SiegeInfantry") && !goal.contains("SiegeSightings"), "4d1: the brain goal knows only SoldierBody / SoldierGroup");
         check(!code(src("campaign/soldier/SoldierThreatEvents.java")).contains("SiegeSightings") && !code(src("campaign/soldier/SoldierThreatEvents.java")).contains("instanceof SiegeSoldier"), "4d1: threat events go by side");
         String ss = src("campaign/soldier/SiegeSoldier.java");
-        check(ss.contains("extends PathfinderMob implements SoldierBody"), "4d1: SiegeSoldier is a SoldierBody");
+        // SOLDIER-4D2a (card 4.7, authorised rewrite): SiegeSoldier extends SoldierMob, which is the PathfinderMob and the SoldierBody
+        String sm = src("campaign/soldier/SoldierMob.java");
+        check(ss.contains("extends SoldierMob") && sm.contains("public abstract class SoldierMob extends PathfinderMob implements SoldierBody"), "4d1: SiegeSoldier is a SoldierBody");
         String ssc = code(ss).replaceAll("\\s+", " ");
         for (String g : new String[]{"public PathfinderMob mob() { return this; }", "public int side() { return SoldierSide.ENEMY; }", "public int squad() { return squad; }", "public int member() { return member; }",
                 "public boolean hasGoal() { return hasGoal; }", "public double goalX() { return goalX; }", "public double goalZ() { return goalZ; }",
@@ -1337,7 +1341,9 @@ public final class SoldierChecks {
         String te = code(src("campaign/soldier/SoldierThreatEvents.java")).replaceAll("\\s+", " ");
         check(te.contains("return e != null && SoldierSide.own(SoldierSide.ENEMY, e instanceof SoldierBody b ? b.side() : SoldierSide.NONE, e.getPersistentData().contains(\"CampaignSource\"));"), "4d1: own() pinned");
         String dm = code(src("campaign/soldier/SoldierDamage.java")).replaceAll("\\s+", " ");
-        check(dm.contains("if (isShot(d) || !(d.getEntity() instanceof SoldierBody s) || s.side() != SoldierSide.ENEMY || FarCoordEntityGuard.isForgeFakePlayer(p)) return;"), "4d1: Musket attack filter pinned");
+        // SOLDIER-4D2a (card 4.7, authorised rewrite): the Musket rule is SoldierSide.musket (its table tested in soldier4d2a)
+        check(dm.contains("if (isShot(d) || !(d.getEntity() instanceof SoldierBody s)) return;") && dm.contains("switch (SoldierSide.musket(s.side(), kind, side))")
+                && dm.contains("FarCoordEntityGuard.isForgeFakePlayer(p) ? SoldierSide.T_FAKE : SoldierSide.T_PLAYER"), "4d1: Musket attack filter pinned");
         String gi = code(src("campaign/soldier/SoldierGroup.java")).replaceAll("\\s+", " ");
         check(gi.contains("default boolean mayThink(SoldierBody b) { return true; }") && !src("campaign/soldier/SiegeGroup.java").contains("mayThink"), "4d1: mayThink default true, not overridden for the town");
         String gc = code(src("campaign/soldier/SiegeGroup.java"));
@@ -1347,7 +1353,7 @@ public final class SoldierChecks {
                 && code(ss).contains("int from = source.getEntity() instanceof SoldierBody b ? b.side() : direct instanceof SoldierBody d ? d.side() : SoldierSide.NONE;"),
                 "4d1: friendly() is only the adapter onto SoldierSide.immune (side of the source, stamp)");
         for (String m : new String[]{"public void setSoldierPose(int pose)", "public void shout(int line, long now)", "public boolean hitDirectlySince(int ticks)", "public boolean recentlyHurt()"})
-            check(ss.contains(m), "4d1: public " + m);
+            check(src("campaign/soldier/SoldierMob.java").contains(m), "4d1: public " + m);   // SOLDIER-4D2a (card 4.7): moved to SoldierMob
         String fire = src("campaign/soldier/SoldierFire.java"), mus = src("campaign/soldier/SoldierMusket.java"), dmg = src("campaign/soldier/SoldierDamage.java");
         check(fire.contains("shoot(ServerLevel l, SoldierBody soldier,") && fire.contains("rocket(ServerLevel l, SoldierBody soldier,") && fire.contains("launch(ServerLevel l, SoldierBody soldier,")
                 && mus.contains("fire(ServerLevel l, SoldierBody soldier,") && dmg.contains("source(ServerLevel l, SoldierBody soldier)"), "4d1: fire / musket / damage take a SoldierBody");
@@ -1466,6 +1472,135 @@ public final class SoldierChecks {
             if (r < 0) r += 360f;
             check(SoldierBlend.wrap(v) == r - 180f, "4as: SamNode.wrapDeg formula == SoldierBlend.wrap at " + v);
         }
+    }
+
+    // ---------------- SOLDIER-4D2a: the player's soldiers, both sides fighting ----------------
+
+    static String body(String src, String head) {
+        int i = src.indexOf(head);
+        if (i < 0) return "";
+        int depth = 0, j = src.indexOf('{', i);
+        for (int k = j; k < src.length(); k++) {
+            char c = src.charAt(k);
+            if (c == '{') depth++;
+            else if (c == '}' && --depth == 0) return src.substring(i, k + 1);
+        }
+        return "";
+    }
+
+    static void soldier4d2a() {
+        int E = SoldierSide.ENEMY, F = SoldierSide.FRIENDLY, N = SoldierSide.NONE;
+        // 1 sides
+        check(!SoldierSide.immune(F, E, false) && !SoldierSide.immune(F, N, false) && !SoldierSide.immune(F, N, true) && !SoldierSide.immune(F, E, true)
+                && SoldierSide.immune(F, F, false), "4d2a: a friendly soldier is spared only by its own side (players, the campaign hurt it)");
+        check(!SoldierSide.immune(E, F, false) && SoldierSide.stamp(F, 7) == 0, "4d2a: the player's soldiers hurt the campaign's; their rounds carry no stamp");
+        check(SoldierSide.hittable(E, true, N) && SoldierSide.hittable(E, false, F) && !SoldierSide.hittable(E, false, E), "4d2a: the campaign hits players and the player's soldiers, not its own");
+        check(!SoldierSide.hittable(F, true, N) && SoldierSide.hittable(F, false, E) && !SoldierSide.hittable(F, false, F), "4d2a: the player's soldiers hit the campaign's only (never players)");
+        check(!SoldierSide.hittable(E, false, N) && !SoldierSide.hittable(F, false, N), "4d2a: nobody hits a pet / crewman / paratrooper");
+        check(SoldierSide.musket(E, SoldierSide.T_FAKE, N) == SoldierSide.M_PASS && SoldierSide.musket(F, SoldierSide.T_FAKE, N) == SoldierSide.M_PASS, "4d2a: musket: an AI seat (fake player) as before");
+        check(SoldierSide.musket(E, SoldierSide.T_PLAYER, N) == SoldierSide.M_PLAYER, "4d2a: musket: the campaign's bullet on a player -> player table");
+        check(SoldierSide.musket(F, SoldierSide.T_PLAYER, N) == SoldierSide.M_CANCEL, "4d2a: musket: the player's soldier's bullet on a player -> cancelled");
+        check(SoldierSide.musket(F, SoldierSide.T_SOLDIER, E) == SoldierSide.M_NPC && SoldierSide.musket(E, SoldierSide.T_SOLDIER, F) == SoldierSide.M_NPC, "4d2a: musket: on the other side's soldier -> NPC table");
+        check(SoldierSide.musket(E, SoldierSide.T_SOLDIER, E) == SoldierSide.M_CANCEL && SoldierSide.musket(E, SoldierSide.T_OTHER, N) == SoldierSide.M_CANCEL
+                && SoldierSide.musket(F, SoldierSide.T_OTHER, N) == SoldierSide.M_CANCEL, "4d2a: musket: own side / other things -> cancelled");
+        // 2 targets
+        SoldierContact soldier = new SoldierContact(SoldierContact.SOLDIER, 11, 30, true, false);
+        for (int k : new int[]{SoldierKind.RIFLE, SoldierKind.LMG, SoldierKind.SNIPER}) check(SoldierTargets.allowed(k, soldier, SoldierKind.RANGE[k]), "4d2a: gunner " + k + " may shoot a soldier");
+        for (int k : new int[]{SoldierKind.VERBA, SoldierKind.RPG}) check(!SoldierTargets.allowed(k, soldier, SoldierKind.RANGE[k]), "4d2a: launcher " + k + " never shoots a soldier");
+        List<SoldierContact> tie = List.of(new SoldierContact(SoldierContact.PERSON, 1, 30, true, false), new SoldierContact(SoldierContact.SOLDIER, 2, 30, true, false));
+        List<SoldierContact> tie2 = List.of(tie.get(1), tie.get(0));
+        check(SoldierTargets.pick(SoldierKind.RIFLE, tie, 0) == 0 && SoldierTargets.pick(SoldierKind.RIFLE, tie2, 0) == 0, "4d2a: a soldier scores as a person (a tie keeps the first)");
+        List<SoldierContact> sw = List.of(new SoldierContact(SoldierContact.GROUND, 50, 40, true, false), new SoldierContact(SoldierContact.SOLDIER, 3, 15, true, false));
+        check(SoldierTargets.pick(SoldierKind.RIFLE, sw, 50) == 1, "4d2a: a soldier under half the kept vehicle's distance takes over");
+        check(SoldierTargets.keepId(5, 6, 7) == 5 && SoldierTargets.keepId(0, 6, 7) == 6 && SoldierTargets.keepId(0, 0, 7) == 7 && SoldierTargets.keepId(0, 0, 0) == 0, "4d2a: keep the person, else the soldier, else the hull");
+        // 3 nearest
+        double[] d = {40, 5, 60, 12, 51, 3, 49, 20, 8, 70};
+        int[] nn = SoldierTargets.nearest(d, 50, 4);
+        check(nn.length == 4 && nn[0] == 5 && nn[1] == 1 && nn[2] == 8 && nn[3] == 3, "4d2a: nearest 4 within 50, nearest first (" + Arrays.toString(nn) + ")");
+        check(SoldierTargets.nearest(new double[]{60, 70}, 50, 4).length == 0, "4d2a: none within range");
+        // 4 friendly rules
+        int R = SoldierKind.RIFLE, L = SoldierKind.LMG;
+        int[][] as = FriendRules.assign(new int[]{R, R, L, R, R, R, R, L});
+        int[] per = new int[2];
+        for (int[] x : as) per[x[0]]++;
+        check(per[0] == 4 && per[1] == 4, "4d2a: 8 soldiers -> 2 squads of 4");
+        check(as[2][0] == 0 && as[2][1] == 0 && as[7][1] == 0, "4d2a: the MG gunner takes member 0");
+        double[] be = FriendRules.behind(10, 20, 0);   // facing +z
+        check(near(be[0], 10, 1e-9) && near(be[1], 16, 1e-9), "4d2a: 4 blocks behind someone facing +z");
+        double[] g0 = FriendRules.goal(null, null, true, 10, 20, 0, 50, 50, 0, 4);
+        check(Math.hypot(g0[0] - 10, g0[1] - 16) <= 0.5, "4d2a: following: member 0's point is behind the owner");
+        double[] g1 = FriendRules.goal(null, null, false, 10, 20, 0, 50, 51, 2, 4);
+        check(g1[0] == 50 && g1[1] == 51, "4d2a: owner not in the world (seated / offline / unknown): stay where it stands");
+        double[] ga = FriendRules.goal(new double[]{100, 100}, new double[]{0, 0}, true, 10, 20, 0, 50, 50, 0, 4);
+        double[] gh = FriendRules.goal(null, new double[]{0, 0}, true, 10, 20, 0, 50, 50, 0, 4);
+        check(ga[0] == 100 && ga[1] == 100 && gh[0] == 0 && gh[1] == 0, "4d2a: attack before hold before follow");
+        FriendRules.resetSquadIds();
+        int id1 = FriendRules.nextSquadId(), id2 = FriendRules.nextSquadId();
+        check(id1 == 1_000_000 && id2 == 1_000_001, "4d2a: squad ids from 1 000 000, never repeated");
+        check(SoldierKind.friendly(L) == L && SoldierKind.friendly(R) == R && SoldierKind.friendly(SoldierKind.SNIPER) == R && SoldierKind.friendly(SoldierKind.VERBA) == R
+                && SoldierKind.friendly(SoldierKind.RPG) == R && SoldierKind.friendly(99) == R && SoldierKind.friendly(-3) == R, "4d2a: a player's soldier is an MG gunner or a rifleman");
+        double[] eye = {0, 1.6, 0}, aim = {0, 1.6, 20};
+        check(SoldierShot.nearLine(eye, aim, List.of(new double[]{0.5, 1.6, 10}), 1.0), "4d2a: someone half a block off the line at 10 blocks blocks it");
+        check(!SoldierShot.nearLine(eye, aim, List.of(new double[]{0, 1.6, -3}), 1.0) && !SoldierShot.nearLine(eye, aim, List.of(new double[]{0, 1.6, 25}), 1.0)
+                && !SoldierShot.nearLine(eye, aim, List.of(new double[]{1.5, 1.6, 10}), 1.0), "4d2a: behind the eye, past the aim, 1.5 off: not in the way");
+        SoldierCells wall = (x, y, z) -> z >= 10 ? SoldierShot.CELL_SOLID : SoldierShot.CELL_FREE;
+        int[] m = SoldierShot.march(0.5, 1.5, 0.5, new double[]{0, 0, 1}, 0.5, 64, wall);
+        check(m != null && m[2] == 9, "4d2a: march stops on the last free cell before the wall");
+        SoldierCells hole = (x, y, z) -> z >= 5 ? SoldierShot.CELL_UNLOADED : SoldierShot.CELL_FREE;
+        check(SoldierShot.march(0.5, 1.5, 0.5, new double[]{0, 0, 1}, 0.5, 64, hole) == null, "4d2a: an unloaded chunk first: no point");
+        check(SoldierShot.march(0.5, 1.5, 0.5, new double[]{0, 0, 1}, 0.5, 64, (x, y, z) -> SoldierShot.CELL_FREE) == null, "4d2a: nothing within 64: no point");
+        // 5 room and path budget
+        check(FriendRules.room(0, 0, 4) == 4 && FriendRules.room(6, 0, 4) == 2 && FriendRules.room(0, 30, 4) == 2 && FriendRules.room(8, 0, 1) == 0 && FriendRules.room(0, 0, 12) == 8,
+                "4d2a: room - 8 each, 32 in all, at most 8 at once");
+        SoldierPathBudget.clear();
+        long t = 777;
+        int got = 0;
+        for (int i = 0; i < 6; i++) if (SoldierPathBudget.takeFollow(t)) got++;
+        check(got == 5, "4d2a: a follower gets its own slot plus the shared 4 (5), not a 6th");
+        t++;
+        boolean f1 = SoldierPathBudget.takeFollow(t);
+        int shared = 0;
+        for (int i = 0; i < 5; i++) if (SoldierPathBudget.take(t)) shared++;
+        check(f1 && shared == 4, "4d2a: a follower first does not take the enemy's 4");
+        t++;
+        int plain = 0;
+        for (int i = 0; i < 5; i++) if (SoldierPathBudget.take(t)) plain++;
+        check(plain == 4, "4d2a: take alone: 4 a tick (unchanged)");
+        SoldierPathBudget.clear();
+        check(SoldierKind.NPC_DAMAGE.length == SoldierKind.COUNT && SoldierKind.NPC_DAMAGE[SoldierKind.RIFLE] == 4.5f && SoldierKind.NPC_DAMAGE[SoldierKind.LMG] == 3.4f,
+                "4d2a: the NPC table (4-5 rounds a 20-health soldier)");
+        // 6 contracts (structure only)
+        String fs = code(src("campaign/soldier/FriendlySoldier.java"));
+        String save = body(fs, "public void addAdditionalSaveData(CompoundTag tag)");
+        check(save.contains("super.addAdditionalSaveData(tag);") && save.split("tag\\.put", -1).length - 1 == 3 && save.contains("OWNER") && save.contains("KIND") && save.contains("HOLD"),
+                "4d2a: contract: saves super, then only FsOwner / FsKind / FsHold");
+        check(fs.contains("OWNER = \"FsOwner\", KIND = \"FsKind\", HOLD = \"FsHold\""), "4d2a: contract: the three keys' names");
+        check(body(fs, "public boolean removeWhenFarAway(double distance)").contains("return false;") && fs.contains("public void checkDespawn()")
+                && body(fs, "public boolean canBeLeashed(").contains("return false;") && body(fs, "public boolean canChangeDimensions()").contains("return false;"),
+                "4d2a: contract: never despawns, no leash, no portal");
+        check(body(fs, "public void tick()").contains("owner == null) discard();"), "4d2a: contract: nobody's soldier leaves at once");
+        check(body(fs, "public void onAddedToWorld()").contains("VS2ReflectionHelper.isLiveMinecraftLevel(l)) FriendGroup.join(this);"), "4d2a: contract: joins live levels only");
+        check(fs.contains("extends SoldierMob"), "4d2a: contract: FriendlySoldier extends SoldierMob");
+        // the same checks as the campaign soldier's contract (no raider / illager / pillager / monster / enemy / villager, no raid or monster imports)
+        for (String file : new String[]{"campaign/soldier/FriendlySoldier.java", "campaign/soldier/SoldierMob.java"}) {
+            String text = src(file);
+            for (String bad : new String[]{"Raider", "AbstractIllager", "Pillager", "PatrollingMonster", "Monster", "Enemy", "AbstractVillager"})
+                check(!java.util.regex.Pattern.compile("\\b(extends|implements)\\s+[^{]*\\b" + bad + "\\b").matcher(text).find(), "4d2a: contract: " + file + " not a " + bad);
+            check(!text.contains("import net.minecraft.world.entity.raid") && !text.contains("import net.minecraft.world.entity.monster"), "4d2a: contract: " + file + " no raid / monster imports");
+        }
+        String goal = code(src("campaign/soldier/SoldierBrainGoal.java"));
+        String lf = body(goal, "private void lookFriendly(");
+        check(!lf.isEmpty() && !lf.contains("SoldierPlayers") && !lf.contains("pickGround") && !lf.contains("pickAir") && !lf.contains("CampaignIntel"), "4d2a: contract: the player's soldier looks at NPCs only");
+        String fire = code(src("campaign/soldier/SoldierFire.java"));
+        check(fire.contains("if (soldier.side() == SoldierSide.ENEMY && rng.nextDouble() < SoldierKind.VEHICLE_CHIP[kind]) RcwsGuns.chipSoft(l, from, hit);"), "4d2a: contract: only the campaign's rounds chip a hull");
+        check(fire.contains("if (SoldierSide.hittable(soldier.side(), true, SoldierSide.NONE)) for (ServerPlayer p : SoldierPlayers.of(l)) {"), "4d2a: contract: players in the round's way only where hittable");
+        String fg = code(src("campaign/soldier/FriendGroup.java"));
+        check(body(fg, "public void sighted(").replaceAll("\\s+", "").endsWith("{}"), "4d2a: contract: no town memory, no shared vision");
+        check(body(fg, "public static void unload(").contains("REG.remove(l)") && body(fg, "public static void stopped(").contains("REG.clear();"), "4d2a: contract: registers cleared on unload / stop");
+        check(body(fg, "static void down(").contains("if (killer instanceof SoldierMob k && SoldierSide.hostile(k.side(), s.side())) {"), "4d2a: contract: a trade only from another side's soldier");
+        check(code(src("campaign/soldier/SoldierBodies.java")).contains("if (o.level() == l) pool.add(o);"), "4d2a: contract: targets in this level only");
+        check(body(fg, "public boolean friendInLine(").contains("SoldierPlayers.of(l)") && body(fg, "public boolean friendInLine(").contains("SoldierPlayers.at(l, p)"), "4d2a: contract: every player (world position) blocks the line");
+        check(code(src("campaign/soldier/SiegeSoldier.java")).matches("(?s).*boolean shouldBeSaved\\(\\)\\s*\\{\\s*return false;.*"), "4d2a: contract: the campaign's soldier still never saved");
     }
 
     static void soldierfix1() {

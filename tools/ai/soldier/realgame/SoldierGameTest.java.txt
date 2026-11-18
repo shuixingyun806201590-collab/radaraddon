@@ -44,6 +44,9 @@ import java.util.Set;
 @Mod.EventBusSubscriber(modid = "radaraddon")
 public final class SoldierGameTest {
     public static final boolean ON = Boolean.getBoolean("soldier.test");
+    /** SOLDIER-4D2a: -Dsoldier.scene=battle - a campaign squad and the player's squad fight across two cover lines (nothing else). */
+    static final boolean BATTLE = "battle".equals(System.getProperty("soldier.scene"));
+    private static int battleEnd = -1;
     /** Stub hooks: the player is not a target (CampaignIntel.exempt); the stand-in aircraft's box (CampaignCiws.pickAir). */
     public static volatile boolean hidden;
     public static volatile AABB airBox;
@@ -84,6 +87,7 @@ public final class SoldierGameTest {
         if (l.getGameTime() - seen < 200) return;   // the client settles in
         if (start < 0) { setup(l, p); start = l.getGameTime(); return; }
         long t = l.getGameTime() - start;
+        if (BATTLE) { battle(l, p, t); return; }
         // a fresh squad: the old one goes and the player steps to the origin one tick before the spawn (SoldierPlayers caches
         // the player's spot per tick, so a spawn in the teleport's own tick would use the old spot)
         if (t == 19 || t == 30 * 20 - 1 || t == 85 * 20 - 1) prep(l, p, 0.5);
@@ -99,6 +103,79 @@ public final class SoldierGameTest {
         if (t == 87 * 20) { hidden = true; side(l, p, 13, 2); log("S4 player hides again (last seen spot fresh); camera to the side"); }
         if (t >= 87 * 20 && t < 113 * 20) bound(l);
         if (t == 116 * 20) { log("DONE"); done = true; }   // the client closes the game (SoldierTestClient)
+    }
+
+    // ---------------- SOLDIER-4D2a: squad against squad ----------------
+
+    /**
+     * Two cover lines 30 blocks apart (stone brick, two high, gaps every few blocks): the campaign's 4-man squad spawned north of
+     * the north line, the player's 4-man squad (FriendGroup.spawn, then hold) south of the south line; the player is hidden
+     * (exempt) and only the camera. Wide view from the west, then behind each line; a P line a second with both sides; done 5 s
+     * after one side is gone, or at 125 s.
+     */
+    private static void battle(ServerLevel l, ServerPlayer p, long t) {
+        if (t == 19) {
+            hidden = true;
+            for (int x = -12; x <= 12; x++) {
+                if (Math.floorMod(x, 5) == 0) continue;   // gaps
+                for (int dy = 0; dy < 2; dy++) {
+                    set(l, x, y + dy, 15, Blocks.STONE_BRICKS.defaultBlockState());
+                    set(l, x, y + dy, -15, Blocks.STONE_BRICKS.defaultBlockState());
+                }
+            }
+            p.teleportTo(l, 0.5, y, 10.5, 0f, 0f);   // the campaign's squad spawns 6-10 ahead (north, past the north line)
+            log("B setup: two cover lines at z +-15; player hidden");
+        }
+        if (t == 20) {
+            String r = SiegeInfantry.testSquad(p, 4);
+            log("B enemy squad: " + r.replaceAll("§.", ""));
+            p.teleportTo(l, 0.5, y, -10.5, 180f, 0f);
+        }
+        if (t == 22) {
+            FriendReply r = FriendGroup.spawn(p, 4);
+            int held = FriendGroup.order(p, "hold");
+            log("B friendly squad: " + r.key() + " " + java.util.Arrays.toString(r.args()) + ", holding " + held);
+            cam(l, p, -17.5, 7, 0.5, -90f, 18f);
+            log("B camera wide from the west");
+        }
+        if (t == 40 * 20) { cam(l, p, -3.5, 3, -24.5, 0f, 8f); log("B camera behind the player's squad"); }
+        if (t == 60 * 20) {
+            // in front of one of the player's soldiers, in its line of fire, in survival: its rounds must pass through (log: PH lines)
+            FriendlySoldier f = null;
+            for (FriendlySoldier s : FriendGroup.all(l)) if (s.isAlive()) { f = s; break; }
+            if (f != null) {
+                p.setGameMode(GameType.SURVIVAL);
+                p.getAbilities().flying = false;
+                p.onUpdateAbilities();
+                p.teleportTo(l, f.getX(), f.getY(), f.getZ() + 2, 180f, 25f);
+                log("B player (survival, hidden) stands 2 blocks in front of friendly " + f.getId() + " health " + p.getHealth());
+            }
+        }
+        if (t == 80 * 20) { p.setGameMode(GameType.CREATIVE); cam(l, p, 3.5, 3, 25.5, 180f, 8f); log("B camera behind the campaign's squad; player health " + p.getHealth()); }
+        if (t % 20 == 0 && t > 22) {
+            StringBuilder b = new StringBuilder("P " + t / 20 + "s");
+            int enemies = 0, friends = 0;
+            for (SiegeSoldier s : SiegeInfantry.of(0)) { if (s.isAlive()) enemies++; b.append(String.format(java.util.Locale.ROOT, " | E%d k%d p%d %.1f,%.1f h%.0f", s.getId(), s.kind(), s.pose(), s.getX(), s.getZ(), s.getHealth())); }
+            for (FriendlySoldier s : FriendGroup.all(l)) { if (s.isAlive()) friends++; b.append(String.format(java.util.Locale.ROOT, " | F%d k%d p%d %.1f,%.1f h%.0f", s.getId(), s.kind(), s.pose(), s.getX(), s.getZ(), s.getHealth())); }
+            b.append(" | alive E").append(enemies).append(" F").append(friends).append(" | player h").append((int) p.getHealth());
+            log(b.toString());
+            if (battleEnd < 0 && t > 200 && (enemies == 0 || friends == 0)) { battleEnd = (int) t + 100; log("B one side is gone: E" + enemies + " F" + friends); }
+        }
+        if (t == 125 * 20 || battleEnd >= 0 && t >= battleEnd) { log("DONE"); done = true; }
+    }
+
+    /** Battle: every hurt the test player takes, with the attacker's side (a player's soldier must never be one). */
+    @SubscribeEvent
+    public static void playerHurt(net.minecraftforge.event.entity.living.LivingHurtEvent e) {
+        if (!ON || !BATTLE || !(e.getEntity() instanceof ServerPlayer)) return;
+        var src = e.getSource().getEntity();
+        log("PH player hurt " + e.getAmount() + " by " + (src == null ? "none" : src.getClass().getSimpleName()) + " side " + (src instanceof SoldierBody b ? b.side() : SoldierSide.NONE));
+    }
+
+    private static void cam(ServerLevel l, ServerPlayer p, double x, double h, double z, float yaw, float pitch) {
+        p.getAbilities().flying = true;
+        p.onUpdateAbilities();
+        p.teleportTo(l, x, y + h, z, yaw, pitch);
     }
 
     // ---------------- scenes ----------------

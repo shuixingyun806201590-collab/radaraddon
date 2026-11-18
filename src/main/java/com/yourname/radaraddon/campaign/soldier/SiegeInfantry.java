@@ -99,6 +99,13 @@ public final class SiegeInfantry {
         return set == null ? Collections.emptySet() : Collections.unmodifiableSet(set);
     }
 
+    /** SOLDIER-4D2a: every campaign soldier of every town (read only; the player's soldiers look for targets here). */
+    static List<SiegeSoldier> everyone() {
+        List<SiegeSoldier> out = new ArrayList<>();
+        for (Set<SiegeSoldier> set : BY_TOWN.values()) out.addAll(set);
+        return out;
+    }
+
     public static int alive(int town) {
         int n = 0;
         for (SiegeSoldier s : of(town)) if (s.isAlive()) n++;

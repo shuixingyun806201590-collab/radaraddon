@@ -11,7 +11,7 @@ PURE = ["SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierConta
         "SoldierGround", "SoldierCover", "SoldierYield", "SoldierPathBudget", "SoldierSquads", "SoldierRoster",
         "SoldierReach", "SoldierObjective", "SoldierSquad", "SoldierStuck", "SoldierSearch", "SoldierPatrol", "SoldierDuel", "SoldierRocket",
         "SoldierShout", "SoldierThreats", "SoldierDuck", "SoldierRoof", "SoldierSide",
-        "SoldierWhere", "SoldierWhereCache", "SoldierBlend"]
+        "SoldierWhere", "SoldierWhereCache", "SoldierBlend", "SoldierCells", "FriendRules"]
 
 # (file under campaign/, old text, new text, section that must fail)
 MUTANTS = [
@@ -34,7 +34,7 @@ MUTANTS = [
     ("soldier/SoldierKind.java", "DAMAGE = {3.0f, 2.5f, 9.0f, 0f, 0f}", "DAMAGE = {4.5f, 2.5f, 9.0f, 0f, 0f}", "gun"),
     ("soldier/SoldierContent.java", "CampaignCitySiege.infantry = new SoldierSource();", "", "contract"),
     ("soldier/SiegeInfantry.java", "if (!BY_TOWN.isEmpty()) clearAll();", "", "contract"),
-    ("soldier/SiegeSoldier.java", "extends PathfinderMob", "extends net.minecraft.world.entity.monster.Pillager", "contract"),
+    ("soldier/SoldierMob.java", "extends PathfinderMob", "extends net.minecraft.world.entity.monster.Pillager", "contract"),   # SOLDIER-4D2a: anchor moved (card 4.7)
     ("soldier/SiegeSoldier.java", "public boolean shouldBeSaved() {\n        return false;", "public boolean shouldBeSaved() {\n        return true;", "contract"),
     # SOLDIER-4A
     ("soldier/SoldierPose.java", "return pose >= HOLD && pose <= LAST ? pose : HOLD;", "return pose >= HOLD && pose <= RELOAD ? pose : HOLD;", "soldier4a"),
@@ -75,6 +75,17 @@ MUTANTS = [
     ("soldier/SoldierBlend.java", "if (dt < 0 || dt > MAX_DT) return -1;", "if (dt > MAX_DT) return -1;", "soldier4as"),
     ("soldier/SoldierBlend.java", "if (Float.isNaN(lastAge)) return -1;", "", "soldier4as"),
     ("soldier/SoldierBrainGoal.java", "body.setSoldierPose(next);", "body.setSoldierPose(want);", "soldier4as"),
+    # SOLDIER-4D2a
+    ("soldier/SoldierSide.java", "        if (targetSide == FRIENDLY) return sourceSide == FRIENDLY;", "        if (targetSide == FRIENDLY) return sourceSide != ENEMY;", "soldier4d2a"),
+    ("soldier/SoldierSide.java", "        if (targetIsPlayer) return shooterSide == ENEMY;", "        if (targetIsPlayer) return true;", "soldier4d2a"),
+    ("soldier/SoldierSide.java", "        return hostile(shooterSide, targetSide);\n    }", "        return soldier(targetSide);\n    }", "soldier4d2a"),
+    ("soldier/SoldierSide.java", "        if (!hittable(shooterSide, player, targetKind == T_SOLDIER ? targetSide : NONE)) return M_CANCEL;", "", "soldier4d2a"),
+    ("soldier/SoldierTargets.java", "        return c.type == SoldierContact.PERSON || c.type == SoldierContact.SOLDIER;", "        return c.type == SoldierContact.PERSON;", "soldier4d2a"),
+    ("soldier/SoldierTargets.java", "        return personBits != 0 ? personBits : npcBits != 0 ? npcBits : ship;", "        return personBits != 0 ? personBits : ship;", "soldier4d2a"),
+    ("soldier/SoldierPathBudget.java", "        if (followUsed < FOLLOW_PER_TICK) { followUsed++; return true; }", "        if (used < FOLLOW_PER_TICK) { used++; return true; }", "soldier4d2a"),
+    ("soldier/FriendlySoldier.java", "    public boolean removeWhenFarAway(double distance) {\n        return false;", "    public boolean removeWhenFarAway(double distance) {\n        return true;", "soldier4d2a"),
+    ("soldier/SoldierBodies.java", "if (o.level() == l) pool.add(o);", "pool.add(o);", "soldier4d2a"),
+    ("soldier/FriendRules.java", "        if (mg && !taken[0]) return 0;", "", "soldier4d2a"),
 ]
 
 
