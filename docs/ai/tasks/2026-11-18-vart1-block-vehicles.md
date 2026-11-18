@@ -58,8 +58,9 @@
   - 主炮改装饰炮：`create:shaft`（4 px 细杆）+ copycat 细梁抽烟器 / 防盾；**不再有耳轴与 CBC 炮（推翻题 5 的“能打”）**，座圈仍可转；BMPT 双 30 mm = 两根 4 px copycat 细条；
   - 细节用 copycat 薄板 / 细条 / 斜面在格内拼；挡泥板储物箱、侧裙 6 px 条、发动机格栅（铁活板门）、浅色楔块、8 px 瞄准镜箱；
   - 胶框按炮塔件外包盒自动算（不再强制以座圈对称）。
+- v5 用户“还是不够”→ 选“堆细节”。v5.1：侧裙爆反块高低错落分块、车尾附加油桶 + 自救木、尾舱储物筐 + 伪装网、炮塔两侧烟幕弹、炮长舱盖、BMPT 舱盖 + 前视观瞄。硬约束：0.85 m/格下整车外表约 250–300 格，单格只能放一块，细节密度到此为止的大头靠格内 copycat 形状。
 - 预览：copycat 按 `copycat_shapes` 真斜面画（OBJ）；履带 = 方块静态模型 + `geo/track_heavy.geo.json` 的负重轮 / 诱导轮 / 主动轮 / 履带板静止姿态。
-- 文件：`structures/vehicle_art/mbt_t72b3.nbt`（153 块，7×5×12）、`bmpt_terminator.nbt`（158 块）；预览 `docs/ai/previews/vart1/*-{iso,side}.png`。
+- 文件：`structures/vehicle_art/mbt_t72b3.nbt`（159 块，7×5×12）、`bmpt_terminator.nbt`（160 块）；预览 `docs/ai/previews/vart1/*-{iso,side}.png`。
 - 离线已验：`vehicle_art.py check` 10 项 PASS。未编译 / 未部署；运行待验同上（放置、座圈激活、耳轴组炮）。
 
 ## 7 风险与未知

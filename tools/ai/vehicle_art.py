@@ -42,6 +42,8 @@ BOX = "minecraft:green_concrete"
 RIV = "minecraft:gray_concrete"
 GUN = "minecraft:gray_concrete"
 GRATE = "minecraft:iron_trapdoor"
+LOG = "minecraft:spruce_log"
+SMOKE3 = M + "smokelaunchersanxing"
 PLAIN = {RHA, LIGHT, BOX, RIV}
 NERA = M + "neralightgreen"
 ERA_LIGHT = M + "neralightgray"
@@ -139,7 +141,7 @@ def hull(m: Model, bmpt=False):
                 mat = NERA if f >= F_FRONT - 1 else RHA
             else:
                 mat = ERA_LIGHT if f >= -2 else RHA
-            m.cc(3 * side, 0, f, "copycat_slice", mat, facing=hug, half="top", layers=3)
+            m.cc(3 * side, 0, f, "copycat_slice", mat, facing=hug, half="top", layers=3 if f % 2 == 0 or mat == RHA else 2)
         # 前挡泥板（斜伸）
         m.cc(r, 1, F_FRONT + 1, "copycat_slope_layer", RHA, facing="north", layers=2)
     for r in (-1, 0, 1):
@@ -150,15 +152,18 @@ def hull(m: Model, bmpt=False):
         m.cc(r, 0, F_FRONT, "copycat_slope", RHA, facing="north", half="top")
         m.cc(r, 1, F_FRONT, "copycat_slope_layer", NERA, facing="north", layers=6)
         m.cc(r, 0, F_FRONT + 1, "copycat_slice", RIV, facing="north", half="bottom", layers=3)
-        # 车尾竖板
-        m.cc(r, 1, F_REAR - 1, "copycat_layer", RHA, facing="south", layers=1)
+        # 车尾竖板；上层两侧各挂一个附加油桶（横放细梁）
+        if r == 0:
+            m.cc(r, 1, F_REAR - 1, "copycat_layer", RHA, facing="south", layers=1)
+        else:
+            m.cc(r, 1, F_REAR - 1, "copycat_beam", BOX, axis="x")
         m.cc(r, 0, F_REAR - 1, "copycat_layer", RHA, facing="south", layers=1)
     # 发动机舱格栅（铁活板门平铺在车体顶上）+ 车尾伪装网
     for r in (-1, 0, 1):
         for f in (F_REAR + 1, F_REAR + 2):
             m.put(r, 2, f, GRATE, {"facing": "north", "half": "bottom", "open": "false", "powered": "false",
                                    "waterlogged": "false"})
-        m.put(r, 2, F_REAR, NET, {"face": "floor", "facing": "south"})
+        m.cc(r, 2, F_REAR, "copycat_beam", LOG, axis="x")                     # 车尾自救木
     m.put(0, 1, 0, RING)
 
 
@@ -181,8 +186,11 @@ def build_mbt():
         m.tput(0, 2, f, RHA)
         m.tc(1, 2, f, "copycat_slope_layer", RHA, facing="east", layers=6)
         m.tc(-1, 2, f, "copycat_slope_layer", RHA, facing="west", layers=6)
-    for r in (-1, 0, 1):
-        m.tc(r, 2, -2, "copycat_slope_layer", RHA, facing="north", layers=5)
+    for r in (-1, 0, 1):                                                       # 尾舱储物筐 + 卷起的伪装网
+        m.tc(r, 2, -2, "copycat_layer", BOX, facing="up", layers=8)
+        m.tput(r, 3, -2, NET, {"face": "floor", "facing": "south"})
+    for side in (1, -1):                                                       # 炮塔两侧烟幕弹发射器
+        m.tface(2 * side, 2, 0, SMOKE3)
     # 前缘楔块（Kontakt-5 式，浅橄榄）：从炮塔顶向前下斜，伸过座圈一格，炮从两块之间伸出
     for side in (1, -1):
         m.tc(side, 2, 1, "copycat_slope_layer", LIGHT, facing="north", layers=6)
@@ -193,6 +201,7 @@ def build_mbt():
     # 炮塔顶：车长机枪（左后）、炮长瞄准镜箱（右前，8 px 方箱）、天线
     m.tface(-1, 3, -1, MG)
     m.tc(1, 3, 0, "copycat_slice", BOX, facing="south", half="bottom", layers=4)
+    m.tc(1, 3, -1, "copycat_layer", BOX, facing="up", layers=1)                # 炮长舱盖
     m.tput(-1, 3, 0, CHAIN, {"axis": "y"})
     m.tput(-1, 4, 0, CHAIN, {"axis": "y"})
     return m
@@ -219,6 +228,8 @@ def build_bmpt():
     for side in (1, -1):
         m.tface(2 * side, 2, -1, ATGM)
         m.tface(2 * side, 3, -1, ATGM)
+    m.tc(1, 3, -2, "copycat_layer", BOX, facing="up", layers=1)               # 舱盖
+    m.tc(0, 3, 0, "copycat_slice", BOX, facing="south", half="bottom", layers=3)  # 炮手前视观瞄
     # 车长瞄准镜（高杆）
     m.tput(-1, 3, -2, CHAIN, {"axis": "y"})
     m.tc(-1, 4, -2, "copycat_slice", BOX, facing="south", half="bottom", layers=4)
