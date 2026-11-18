@@ -28,7 +28,7 @@ turret_ring（方块 + 方块实体，唯一 tick 源，存档只追加 Turret* 
 - 单写者：`TurretLease`（手 > 车组炮手 > AI，40 刻不写即释放）；`halt` 显式停转。
 
 ## 留位功能方块（P1b）
-我们自己的功能方块（武器站）按"方块位置"被界面、遥控、AI、网络包寻址，搬进构件就全断。做法：标签 `radaraddon:turret_live` 的方块激活时留在原位当真方块，`TurretFrames`（两端各一张弱引用表，座圈每刻登记）给出炮塔转角，方块自己的代码在出世界坐标前过它；构件里放同状态占位格管碰撞 / 点击 / 受击。接一种方块要做四件事：进标签；位置 / 方向出口过 `TurretFrames.point / direction / directionToBuilt`；渲染器用 `renderTurn`；形状在 `TurretFrames.live` 时返回空并给方块属性加 `dynamicShape()`。
+我们自己的功能方块（武器站）按"方块位置"被界面、遥控、AI、网络包寻址，搬进构件就全断。做法：标签 `radaraddon:turret_live` 的方块激活时留在原位当真方块，`TurretFrames`（两端各一张弱引用表，座圈每刻登记）给出炮塔转角，方块自己的代码在出世界坐标前过它；构件里放同状态占位格管碰撞 / 点击 / 受击。接一种方块要做四件事：进标签；位置 / 方向出口过 `TurretFrames.point / direction / directionToBuilt`；渲染器用 `renderTurn`；形状在 `TurretFrames.live` 时返回空并给方块属性加 `dynamicShape()`。 标签 `turret_live` / `turret_live_use` 里本模组自己的方块可以必填；**第三方模组的方块一律写 `{"id": …, "required": false}`**，否则玩家没装那个模组时整个标签加载失败。
 
 ## 炮耳轴（P2）
 `turret_trunnion` = 我们自己的矮炮座：方块实体实现 CBC `ControlPitchContraption.Block`，炮实体（CBC 的 `PitchOrientedContraptionEntity`）按 `controllerPos` 找它，不用混入。装炮照抄 `CannonMountBlockEntity.assemble`（取上方那格的 `CannonContraptionProviderBlock`），所以附属模组的炮自动兼容。每刻两端写炮实体的 `yaw / pitch / 位置`（CBC 炮座也是这样写）：yaw = 搭建朝向 + 炮塔转角，pitch = 仰角 × CBC 的符号（朝向为 +X 或 −Y/−Z 时为 +），位置 = `TurretFrames.point(耳轴上方那格底面中心)`。事实：CBC 铸铁炮尾 `facing` 朝炮口反方向才组装；CBC 对未知控制器的俯仰限位取不到数据包值（返回默认），限位由耳轴自己管；带方块模型的留位方块要有 `carried` 状态，否则原位还画一个不转的。
