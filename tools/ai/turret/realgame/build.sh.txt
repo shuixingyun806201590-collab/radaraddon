@@ -33,6 +33,24 @@ s = s[:i] + """
 open(p, "w", encoding="utf-8").write(s)
 PY
 cp $HERE/VsPhysics.java.txt $P/vs2/VsPhysics.java
+# LIMB-4 (integration line): CranePartRenderer draws a leg's hinges through limb/art/LimbHingeRender - the limb packages
+# are not in this test mod, so a stand-in that draws nothing (a turret part has no hinges)
+mkdir -p $P/limb/art && cat > $P/limb/art/LimbHingeRender.java <<'JAVA'
+package com.yourname.radaraddon.limb.art;
+
+/** Turret self-test stand-in: no limb hinges here. */
+public final class LimbHingeRender {
+	private LimbHingeRender() {}
+
+	public static void render(com.yourname.radaraddon.crane.rig.CranePartEntity part, float pt, com.mojang.blaze3d.vertex.PoseStack ms,
+			net.minecraft.client.renderer.MultiBufferSource buffers, int light) {
+	}
+
+	public static net.minecraft.world.phys.AABB cullBox(com.yourname.radaraddon.crane.rig.CranePartEntity part) {
+		return null;
+	}
+}
+JAVA
 mkdir -p $P/destruction && cp $HERE/WeaponDestruction.java.txt $P/destruction/WeaponDestruction.java
 cp $LIMB/CraneRigRenderer.java.txt $P/client/CraneRigRenderer.java
 for n in TurretClientSetup TurretGameTest TurretBallastGameTest TurretBallastScenes TurretSupportScenes TestLiveBlock TestLiveBlockEntity TestOwnRound; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
