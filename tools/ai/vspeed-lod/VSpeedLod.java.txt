@@ -1,0 +1,110 @@
+package com.yourname.radaraddon.selftest;
+
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.levelgen.DensityFunction;
+import org.valkyrienskies.core.apigame.VSCore;
+import org.valkyrienskies.core.apigame.world.chunks.TerrainUpdate;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * Prototype (AIRC session, 11-18): the physics is told what lies ahead of a fast ship without waiting for the chunks.
+ * VS holds every terrain section it has not been given for solid; a chunk is given only once it ticks. Here, for every
+ * column of a lane ahead of the ship that VS does not know yet, the world generator's own density is asked, on a
+ * thread of its own, how high the ground can stand there (no chunk is made), and every section above that is given to
+ * VS as empty. The generator makes its terrain by interpolating that density between corners 4 apart and 8 high: a
+ * cell whose corners are all not above nought holds no ground, so the highest corner above nought, plus a cell, bounds it.
+ */
+final class VSpeedLod {
+	static final LongOpenHashSet ASKED = new LongOpenHashSet();
+	static final ConcurrentLinkedQueue<int[]> READY = new ConcurrentLinkedQueue<>();
+	static final ExecutorService POOL = Executors.newSingleThreadExecutor(r -> {
+		Thread t = new Thread(r, "vspeed-lod");
+		t.setDaemon(true);
+		t.setPriority(Thread.NORM_PRIORITY - 1);
+		return t;
+	});
+	static final AtomicLong heightNs = new AtomicLong();
+	static final AtomicInteger heightCalls = new AtomicInteger(), waiting = new AtomicInteger();
+	static int columns, sections;
+	static volatile int lastTop;
+
+	private VSpeedLod() {
+	}
+
+	static void feed(ServerLevel level, List<double[]> sources, double sign, double speed, double seconds, int halfWidth, int margin) {
+		DensityFunction density = level.getChunkSource().randomState().router().finalDensity();
+		int minY = level.getMinBuildHeight(), maxY = level.getMaxBuildHeight(), sea = level.getChunkSource().getGenerator().getSeaLevel();
+		for (double[] s : sources) {
+			double hx = s[2] * sign, hz = s[3] * sign;
+			int n = (int) Math.ceil(Math.max(speed, 20) * seconds / 16.0) + 1;
+			for (int k = -1; k <= n; k++) {
+				for (int l = -halfWidth; l <= halfWidth; l++) {
+					double x = s[0] + hx * 16 * k - hz * 16 * l, z = s[1] + hz * 16 * k + hx * 16 * l;
+					int cx = ((int) Math.floor(x)) >> 4, cz = ((int) Math.floor(z)) >> 4;
+					long key = ChunkPos.asLong(cx, cz);
+					// (a column VS has taken for real is forgotten here: when VS lets it go again, with all its sections, it is asked anew)
+					if (VSpeedVs.known(level, cx, cz)) {
+						ASKED.remove(key);
+						continue;
+					}
+					if (ASKED.contains(key)) continue;
+					ASKED.add(key);
+					waiting.incrementAndGet();
+					POOL.execute(() -> {
+						long a = System.nanoTime();
+						// nine corners of the generator's cells; each from near what its neighbours gave, up or down to where
+						// the ground ends (a few askings a corner, not a whole column's)
+						int top = sea, hint = Math.min(maxY - 8, Math.max(lastTop, sea) + 16) & ~7;
+						for (int i = 0; i <= 2; i++) for (int j = 0; j <= 2; j++) {
+							int bx = (cx << 4) + 8 * i, bz = (cz << 4) + 8 * j, y = hint;
+							if (density.compute(new DensityFunction.SinglePointContext(bx, y, bz)) > 0) {
+								while (y < maxY - 8 && density.compute(new DensityFunction.SinglePointContext(bx, y + 8, bz)) > 0) y += 8;
+								top = Math.max(top, y + 8);
+							} else {
+								while (y - 8 > top - 8 && y - 8 >= minY && !(density.compute(new DensityFunction.SinglePointContext(bx, y - 8, bz)) > 0)) y -= 8;
+								if (y - 8 > top - 8) top = Math.max(top, y);
+							}
+						}
+						lastTop = top;
+						heightNs.addAndGet(System.nanoTime() - a);
+						heightCalls.incrementAndGet();
+						READY.add(new int[]{cx, cz, top});
+					});
+				}
+			}
+		}
+		// what the thread has worked out goes to VS here, on the server's thread
+		VSCore core = VSGameUtilsKt.getVsCore();
+		List<TerrainUpdate> ups = new ArrayList<>();
+		int topSection = (maxY - 1) >> 4;
+		for (int[] r; (r = READY.poll()) != null; ) {
+			waiting.decrementAndGet();
+			if (VSpeedVs.known(level, r[0], r[1])) continue;
+			for (int sy = ((r[2] + margin) >> 4) + 1; sy <= topSection; sy++) {
+				ups.add(core.newEmptyVoxelShapeUpdate(r[0], sy, r[1], true));
+				sections++;
+			}
+			columns++;
+		}
+		if (!ups.isEmpty()) VSGameUtilsKt.getShipObjectWorld(level).addTerrainUpdates(VSGameUtilsKt.getDimensionId(level), ups);
+	}
+
+	static String line() {
+		int calls = heightCalls.getAndSet(0);
+		long ns = heightNs.getAndSet(0);
+		String s = String.format(java.util.Locale.ROOT, "lod cols %d sections %d height %.0f us/col waiting %d", columns, sections, calls == 0 ? 0 : ns / 1e3 / calls, waiting.get());
+		columns = 0;
+		sections = 0;
+		return s;
+	}
+}
