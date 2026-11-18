@@ -3,6 +3,10 @@ package com.yourname.radaraddon.vs2;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 public final class VsPhysics {
+    // SOLDIER-4B1: what the real eo smoke field asks (a plain world: live, no ships)
+    public static boolean isLiveLevel(net.minecraft.world.level.Level level) { return level != null && !level.isClientSide; }
+    public static Object shipAt(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) { return null; }
+    public static Vec3 pointToWorld(Object ship, Vec3 p, boolean render) { return p; }
     public static Vec3 directionToWorld(Object ship, Vec3 v, boolean render) { return v; }
     public static AABB worldBounds(Object ship) { return null; }
 }

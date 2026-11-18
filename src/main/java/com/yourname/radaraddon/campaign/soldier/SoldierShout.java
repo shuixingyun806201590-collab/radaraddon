@@ -59,7 +59,7 @@ public final class SoldierShout {
     }
 
     public static boolean urgent(int line) {
-        return line == MAN_DOWN || line == DRONE || line == ARTY;
+        return line == MAN_DOWN || line == DRONE || line == ARTY || line == FALL_BACK;   // SOLDIER-4B1: "fall back"
     }
 
     /**
@@ -87,6 +87,12 @@ public final class SoldierShout {
      * "moving"; a reload with a squad mate within 8 blocks. NONE otherwise.
      */
     public static int forState(int before, int after, int member, boolean mateWithin8) {
+        return forState(before, after, member, mateWithin8, false);
+    }
+
+    /** SOLDIER-4B1: smoke - this bound is covered by a squad mate's smoke: the thrower calls SMOKE, the bounder calls nothing. */
+    public static int forState(int before, int after, int member, boolean mateWithin8, boolean smoke) {
+        if (smoke && after == SoldierBrain.ADVANCE && before != SoldierBrain.ADVANCE && member % 2 == 0) return NONE;
         if (after == SoldierBrain.ADVANCE && before != SoldierBrain.ADVANCE) return member % 2 == 1 ? FLANK : MOVING;
         if (after == SoldierBrain.RELOAD && before != SoldierBrain.RELOAD && mateWithin8) return RELOAD;
         return NONE;

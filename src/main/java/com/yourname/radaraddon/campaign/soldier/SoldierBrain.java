@@ -105,7 +105,7 @@ public final class SoldierBrain {
                 go = GO_NONE;
                 angleT++;
                 // SOLDIER-4A #3: holding the angle while a squad mate bounds - suppress from it (the stance the player reads stays)
-                if (sup && supLeft > 0 && !s.friendlyInLine && gun.ready() && s.shotRay.getAsBoolean()) {
+                if (sup && supLeft > 0 && !s.friendlyInLine && !s.throwing && gun.ready() && s.shotRay.getAsBoolean()) {
                     suppress = true;
                     gun.fire(rng);
                     fire = true;
@@ -126,7 +126,7 @@ public final class SoldierBrain {
                 boolean sight = s.target || suppressing() || rifle && supLeft > 0;
                 // SOLDIER-3: no round before the reaction time on a fresh target, and none while still moving (counter-strafe)
                 boolean reacted = !s.target || onTarget >= react;
-                if (sight && seekerOk && reacted && SoldierDuel.mayFire(s.stoppedTicks) && !s.friendlyInLine && gun.ready() && s.shotRay.getAsBoolean()) {
+                if (sight && seekerOk && reacted && SoldierDuel.mayFire(s.stoppedTicks) && !s.friendlyInLine && !s.throwing && gun.ready() && s.shotRay.getAsBoolean()) {
                     suppress = !s.target;
                     gun.fire(rng);
                     fire = true;
@@ -138,6 +138,8 @@ public final class SoldierBrain {
             default: pose = SoldierPose.HOLD; go = GO_NONE; holdT++;
         }
         if (state != COVER && coverT > 0) { coverT = 0; coverRest = COVER_REST; }
+        // SOLDIER-4B1: throwing the squad's smoke - stands, the throw pose (no shot above)
+        if (s.throwing) { pose = SoldierPose.THROW; go = GO_NONE; }
         return this;
     }
 
@@ -168,12 +170,19 @@ public final class SoldierBrain {
             if (s.hurt && !s.inCover && s.coverNear && coverRest == 0 && !anti && state != COVER) return COVER;
             // the squad's turn to move up: to a cover spot ahead or round the target's flank (never the MG, never the SAM)
             if (state == ADVANCE && advanceT < ADVANCE_RUN && s.tacticPoint && s.mayMove) return ADVANCE;
-            if (!launcher && kind != SoldierKind.LMG && s.mayMove && s.tacticPoint && state == ENGAGE && engageT >= ENGAGE_MIN && advanceRest == 0) return ADVANCE;
+            // SOLDIER-4B1: falling back, every kind bounds (away from the threat) on its team's turn
+            boolean bounder = s.retreating || !launcher && kind != SoldierKind.LMG;
+            if (bounder && s.mayMove && s.tacticPoint && state == ENGAGE && engageT >= ENGAGE_MIN && advanceRest == 0) return ADVANCE;
             // a fire fight from one spot for a while: change cover (a peek from somewhere else)
             if (!anti && state == ENGAGE && engageT >= repositionAt && s.coverNear && coverRest == 0) return COVER;
             return ENGAGE;
         }
         if (suppressing() || (state == ENGAGE || state == ADVANCE) && lost < AIM_HOLD) return ENGAGE;
+        // SOLDIER-4B1: falling back / holding the fall-back point: no hunt, angle, peek or patrol - the walk to the point only
+        if (s.fallback) {
+            if (gun.low()) { gun.reload(); return RELOAD; }
+            return s.goal && !s.atGoal ? MOVE : HOLD;
+        }
         // SOLDIER-3 (CS2): hold the angle from cover for a moment; then peek - a shoulder look or a wide swing - and come back
         if (state == PEEK && peekT < SoldierDuel.PEEK_RUN && !(s.atPeek && peekType == SoldierDuel.SHOULDER && peekT >= SoldierDuel.SHOULDER_LOOK)) return PEEK;
         if (state == PEEK && peekType == SoldierDuel.SHOULDER) return RETURN;

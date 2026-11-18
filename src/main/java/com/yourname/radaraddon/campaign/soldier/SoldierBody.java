@@ -45,6 +45,22 @@ public interface SoldierBody {
     default void fired() {
     }
 
+    /**
+     * SOLDIER-4B1: this soldier saw an enemy with its own eyes (not a trade's killer spot) at this point, at this tick - the
+     * squad's fall-back direction comes from it. Kept by the campaign's soldier; nothing by default.
+     */
+    default void ownSighting(net.minecraft.world.phys.Vec3 at, long tick) {
+    }
+
+    /** SOLDIER-4B1: the last own sighting (ownSighting) and its tick; null / Long.MIN_VALUE / 2 by default. */
+    default net.minecraft.world.phys.Vec3 threat() {
+        return null;
+    }
+
+    default long threatAt() {
+        return Long.MIN_VALUE / 2;
+    }
+
     /** CampaignSource value its rounds carry; 0 = none (SoldierSide.stamp). */
     long stamp();
 
