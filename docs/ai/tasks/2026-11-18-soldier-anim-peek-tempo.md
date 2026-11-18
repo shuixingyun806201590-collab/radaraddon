@@ -176,17 +176,25 @@
 
 ## 5 自检（交付前逐条勾）
 - [x] 已推送，提交号：
-  - `feat/soldier-peek` 最新 `4ea51628c`；
-  - `feat/soldier-anim` 最新 `08ad9ceaf`。
+  - `feat/soldier-peek` 最新 `b78b5db94`；
+  - `feat/soldier-anim` 最新 `c5c045281`。
   - 代码审查 r1 后新增：
     - peek `85ab324ee`（样片与证据）、`9ef4ba2c5`（变异体全量）、`4ea51628c`（PEEK/RETURN 不切 SIGNAL）；
     - anim `d4491a7df`（腿转修脚滑）、`08ad9ceaf`。
 - [x] 编译：soldier 包单独编译 0 错误（离线测试即编译全部源码）。台架用合并构建编译通过：`feat/soldier-peek` + `feat/soldier-anim`，三个文件取并集；工作树不提交。
 - [x] 测试和变异体：
-  - peek 分支：`soldier checks: 16178 passed, 0 failed`；变异体全量 151 个全杀（`9ef4ba2c5`），之后新增的 shownPose 变异体单独跑过，已杀；
-  - anim 分支：`16203 passed`；变异体全量 151 个全杀。
+  - peek 分支：`soldier checks: 16180 passed, 0 failed`；变异体全量 151 个全杀（`9ef4ba2c5`），之后新增的 3 个（shownPose 1 个、撤退 RETURN 超时 2 个）单独跑过，都已杀；
+  - anim 分支：`16205 passed`；变异体全量 151 个全杀。
   - 全量里发现的过期锚（SoldierFirePos 3 个、PeekView 1 个）和存活的变异体（"首发不重设 burstLeft"、"WAIT 中挨过打后看见目标仍在等"）都已修好：测试补了"残留连发"一条，"探身中被打"那条改为真的走到 WAIT。
 - [x] 新测试在修改前失败：把 peek 分支的测试拷到 `604155763`（4B3 最终版）运行，编译失败。
+  - **4.1 的行为对照**（代码审查 r2 N2）：用旧大脑跑新测试的两个序列（驱动 `tools/ai/soldier/realgame/PeekBefore.java.txt`，peek 分支）。首发时刻如下，之后都转 ENGAGE：
+
+    | 序列 | 目标在第 2 tick 出现 | 目标在第 6 tick 出现 |
+    |---|---|---|
+    | HOLD-守望 → PEEK | 23 | 23 |
+    | COVER → PEEK | 22 | 22 |
+
+    卡里预估的是 ≥ 24。实测 22–23，因为进入 PEEK 时举枪已经开始计数。修改后同样的序列，首发分别 ≤ 7 和 ≤ 11（`max(MOUNT, k + REACT_PREAIM) + 1`）。
   - 不拷新纯类时：`error: file not found: …/SoldierSlide.java`；
   - 拷入 SoldierSlide、SoldierMoveControl 后：60 处 `cannot find symbol`，例如 `SoldierBrain.WAIT`、`SoldierDuel.MOUNT`、`peekReady`。
 - [x] 无吞异常；没有新的 NBT、协议、注册 ID、DATA_*。
@@ -250,6 +258,9 @@
   - 探身、等待次数按每秒一次的采样计，短探身会少计。
   - `peekLookDenied` 在所有 cost 行里都是 0。
   - ADVANCE 变少，印证了第 7 段"小队机动可能变少"。4B3 的"长期对峙"没有因此改善，留给手雷卡和 4B2。
+
+**与卡的偏离（代码审查 r2 S3，登记）**
+- 3.2-5 写的 `walking` 判据是"水平速度 > 0.05"。实现改为 `sense.moving || brain.tempo && slideActive()`：平移每 tick 至少 0.25 格，到点（≤ 0.05 格）就停，所以真正在平移的帧都满足速度 > 0.05。去掉的只是到点后仍在漂移的那几帧，这正是 M1 的病根（每发都被算成"移动中"，散布加倍）。
 
 **修改前后已知差异**
 - 等待中换弹：同上，等待最大值里含 64 tick 换弹。
@@ -319,3 +330,13 @@
     - 全量变异体修补（peek `9ef4ba2c5`、anim `08ad9ceaf`）；
     - PEEK/RETURN 不切 SIGNAL（peek `4ea51628c`，整合会话同意）。
   - 待同一审查者复审。
+- **代码审查 r2（同一子会话）：不通过，剩 2 项小必改**。M1、M3–M7 已修好；turnLegs 的数学、legOffset、shownPose 都正确。
+  - N1：撤退时的 RETURN 没有超时（原位被占时永远不撤）。已在 peek `b78b5db94` 修复：加 `returnT < COVER_RUN`，补"到原位后撤退""一直没到原位、超时退出"两条测试和 2 个变异体。
+  - N2：补 4.1 的行为对照，见第 5 段。
+  - 建议：
+    - S1 把 turnLegs 的精确前提写进 `--check`，加万向锁测试，改注释（anim `c5c045281`）；
+    - S2 停步时保留腿转，下次起步再变（同上）；
+    - S3 登记 `walking` 的偏离，见第 6 段；
+    - S4 连续空探身后又回到循环、ADVANCE 变少，已在第 6 段和给整合会话的报告里写明；
+    - S5 合并时勾选。
+  - 待核对 N1、N2。
