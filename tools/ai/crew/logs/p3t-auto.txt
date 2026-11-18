@@ -1,0 +1,113 @@
+13:08:43 [CREW] gun back end: TurretGunBackend (priority 1, 1 registered)
+13:08:59 [P3T] ship 3 built: 19 x 7 iron deck, two turret rings (x 2, 16), commander seats near each, gunner seat between, deck chest
+13:09:00 [P3T] yard: ring A BlockPos{x=-28669951, y=-59, z=12290061} B BlockPos{x=-28669937, y=-59, z=12290061}, trunnions BlockPos{x=-28669951, y=-57, z=12290061} BlockPos{x=-28669937, y=-57, z=12290061}, seats C1 BlockPos{x=-28669949, y=-59, z=12290059} C2 BlockPos{x=-28669939, y=-59, z=12290059} gunner BlockPos{x=-28669944, y=-59, z=12290059}, chests A BlockPos{x=-28669950, y=-58, z=12290061} B
+13:09:00 [P3T] stores: turret A ap 3 he 0 carts 1, turret B ap 2 he 0 carts 2, deck ap 3 he 2 carts 4
+13:09:01 [turret] activated at -28669951, -59, 12290061: 2 blocks, 1 live blocks left in place, 1 glue boxes, part af865f98-8187-4d42-bb3e-5350ceb2757a
+13:09:01 [turret] trunnion -28669951, -57, 12290061: cannon assembled (MountedAutocannonContraption, along south)
+13:09:01 [turret] activated at -28669937, -59, 12290061: 2 blocks, 1 live blocks left in place, 1 glue boxes, part ec1fb872-18e4-4db0-88f2-d318addca6d2
+13:09:01 [turret] trunnion -28669937, -57, 12290061: cannon assembled (MountedBigCannonContraption, along south)
+13:09:03 [P3T] CHECK PASS set-up: both turrets active with a gun on the ship [A MountedAutocannonContraption, B MountedBigCannonContraption; all() 2]
+13:09:03 [P3T] CHECK PASS set-up: TURRET's nearest() from seat C1 is A, from C2 is B (the seat rule the crew uses, user 11-18 Q-T2)
+13:09:03 [P3T] turret A's own store (mounted) ap 3 he 0 carts 1, deck chest ap 3 he 2 carts 4
+13:09:03 [P3T] gunner seated: true
+13:09:03 [P3T] player seated in commander seat C1 (near turret A): true
+13:09:03 [CREW] gun ship 3: turret -28669951, -59, 12290061 (of 2 with a gun; seat -)
+13:09:03 [CREW] gun ship 3: crew gun on the turret at -28669951, -59, 12290061, trunnion -28669951, -57, 12290061 (autocannon: laid by bearing, trigger held)
+13:09:03 [P3T] r=0 lease A 0 B 0
+13:09:03 [CREW] gun ship 3: gun chosen from the seat at -28669949, -59, 12290059
+13:09:03 [CREW] gun ship 3: turret owner 0 (lease 0)
+13:09:03 [CREW] gun ship 3: optics no scope (gun entity 8, pitch -10..85)
+13:09:03 [CREW] gun ship 3: state 5 (gun true, owner 0, gunner 1, sight -)
+13:09:03 [CREW] gun ship 3: crew holds the turret at -28669951, -59, 12290061 (let go -) t=141
+13:09:03 [CREW] gun ship 3: crew takes the turret at t=141 (lease only this tick)
+13:09:03 [CREW] gun ship 3: crew takes the gun (owner 0)
+13:09:03 [P3T] r=1 lease A 2 B 0
+13:09:04 [CREW] gun sight optics (ship 3): no scope (P3 sight)
+13:09:04 [P3T] client <- tap
+13:09:04 [CREW] gun sight open (ship 3)
+13:09:04 [CREW] gun ship 3: state 0 (gun true, owner 0, gunner 1, sight Tester)
+13:09:04 [CREW] gun ship 3: Tester at the sight (seat role 2)
+13:09:05 [CREW] gun ship 3: laying (sight 17.5 -54.8 13.5)
+13:09:06 [P3T] CHECK PASS 4.7 autocannon on turret A: MountedAutocannonContraption, sight open true, state 0, lease A 2
+13:09:06 [P3T] client <- aim+
+13:09:09 [P3T] autocannon before: magazine 32, shots 0
+13:09:09 [P3T] client <- fire+
+13:09:09 [P3T] CLIENT attack held down
+13:09:09 [CREW] gun ship 3: trigger
+13:09:09 [CREW] gun ship 3: autocannon trigger down (shots 0, magazine 32)
+13:09:09 [CREW] gun ship 3: fired (AP)
+13:09:09 [CREW] gun ship 3: trigger
+13:09:09 [CREW] gun ship 3: fired (AP)
+13:09:09 [CREW] gun ship 3: trigger
+13:09:09 [CREW] gun ship 3: fired (AP)
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:10 [P3T] round 23 gone at (47.8, -54.9, 74.2), 7.9 from the aim point
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:10 [CREW] gun ship 3: trigger
+13:09:10 [CREW] gun ship 3: fired (AP)
+13:09:11 [CREW] gun ship 3: trigger
+13:09:11 [CREW] gun ship 3: fired (AP)
+13:09:11 [CREW] gun ship 3: trigger
+13:09:11 [CREW] gun ship 3: fired (AP)
+13:09:11 [CREW] gun ship 3: trigger
+13:09:11 [CREW] gun ship 3: fired (AP)
+13:09:11 [CREW] gun ship 3: trigger
+13:09:11 [CREW] gun ship 3: fired (AP)
+13:09:11 [CREW] gun ship 3: trigger
+13:09:11 [CREW] gun ship 3: fired (AP)
+13:09:11 [CREW] gun ship 3: trigger
+13:09:11 [CREW] gun ship 3: fired (AP)
+13:09:11 [CREW] gun ship 3: trigger
+13:09:11 [CREW] gun ship 3: fired (AP)
+13:09:11 [CREW] gun ship 3: trigger
+13:09:11 [CREW] gun ship 3: fired (AP)
+13:09:11 [CREW] gun ship 3: trigger
+13:09:11 [CREW] gun ship 3: fired (AP)
+13:09:11 [P3T] round 26 gone at (48.2, -55.6, 74.0), 8.1 from the aim point
+13:09:11 [CREW] gun ship 3: trigger
+13:09:11 [CREW] gun ship 3: fired (AP)
+13:09:11 [P3T] client <- fire-
+13:09:11 [CREW] gun ship 3: trigger
+13:09:11 [CREW] gun ship 3: fired (AP)
+13:09:11 [CREW] gun ship 3: trigger
+13:09:11 [CREW] gun ship 3: fired (AP)
+13:09:11 [P3T] CLIENT attack released
+13:09:11 [P3T] CLIENT screenshot 已将截图保存为p3t-sight-turret.png
+13:09:12 [CREW] gun ship 3: autocannon burst over - 3 round(s) left the barrel (shots 0 -> 3, magazine 29)
+13:09:12 [P3T] round 30 gone at (47.9, -55.3, 74.6), 8.4 from the aim point
+13:09:13 [P3T] CHECK PASS 4.7 the button held 2 s: shots() +3 = the magazine's decrease 32 -> 29 (3), > 0
+13:09:15 [P3T] CHECK PASS 4.7 after letting go the trigger is let go (no more rounds in 40 t): shots() +0
+13:09:15 [P3T] RESULT mode auto: PASS 5 checks, 0 failed
+13:09:15 [P3T] END

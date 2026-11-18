@@ -2995,7 +2995,6 @@
   "message.radaraddon.limb_drive.lie": "步行机：趴下（W / A / D 站起）",
   "message.radaraddon.limb_drive.refused": "步行机：%s",
   "crew.radaraddon.gun_why.10": "这种炮闩不支持车组装填（只有闭合的速射炮闩可以）",
-  "crew.radaraddon.gun_auto_no_he": "机关炮不能换弹种",
   "crew.radaraddon.gun_why.11": "弹匣空（机关炮不会自动换弹匣）",
   "crew.radaraddon.scope_zero_set": "炮镜归零 %s 格",
   "crew.radaraddon.scope_zero_item": "炮镜物品归零预设 %s 格（挂上炮座后生效）",

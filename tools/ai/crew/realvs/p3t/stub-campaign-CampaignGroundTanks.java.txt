@@ -1,0 +1,10 @@
+package com.yourname.radaraddon.campaign;
+
+/** CREW-P3T bench stand-in (not the mod's): no campaign on the bench - no ship is a campaign tank. */
+public final class CampaignGroundTanks {
+    private CampaignGroundTanks() {}
+
+    public static Object byShip(long shipId) {
+        return null;
+    }
+}

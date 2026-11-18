@@ -1,0 +1,14 @@
+p3t-final.log:[18Nov2026 12:58all 200 blocks off at (169.2, -52.8, 132.7)
+p3t-final.log:[18Nov2026 12:58 crossed the target's plane at (166.51, -57.67, 135.94): 6.51 blocks from the aim point
+p3t-final.log:[18Nov2026 12:58IL 4.6 fired: shots() +1, the round crossed the target wall's face at (166.5, -57.7, 135.9), 6.5 blocks from the aim point (<= 5); wall stone 81 of 81 left
+p3t-acc1.log:[18Nov2026 13:24:ll 200 blocks off at (159.2, -52.8, 147.7)
+p3t-acc1.log:[18Nov2026 13:24:in flight at (13.77, -54.65, 26.14): speed 7.842 blocks/tick, climb 4.39 deg (the fire control assumes 8.0 b/t)
+p3t-acc1.log:[18Nov2026 13:24:crossed the target's plane at (152.59, -57.85, 155.61): 11.56 blocks from the aim point
+p3t-acc1.log:[18Nov2026 13:24:L 4.6 fired: shots() +1, the round crossed the target wall's face at (152.6, -57.9, 155.6), 11.6 blocks from the aim point (<= 5); wall stone 81 of 81 left
+p3t-acc2.log:[18Nov2026 13:31:ll 200 blocks off at (154.2, -52.8, 147.7)
+p3t-acc2.log:[18Nov2026 13:31:in flight at (8.99, -53.78, 25.70): speed 7.836 blocks/tick, climb 10.79 deg (the fire control assumes 8.0 b/t)
+p3t-acc2.log:[18Nov2026 13:31:crossed the target's plane at (155.38, -36.00, 146.32): 16.84 blocks from the aim point
+p3t-acc2.log:[18Nov2026 13:31:L 4.6 fired: shots() +1, the round crossed the target wall's face at (155.4, -36.0, 146.3), 16.8 blocks from the aim point (<= 5); wall stone 81 of 81 left
+p3t-run5.log:[18Nov2026 12:45:ll 200 blocks off at (169.2, -52.8, 139.7)
+p3t-run5.log:[18Nov2026 12:45:crossed the target's plane at (169.53, -56.75, 139.34): 4.02 blocks from the aim point
+p3t-run5.log:[18Nov2026 12:45:S 4.6 fired: shots() +1, the round crossed the target wall's face at (169.5, -56.7, 139.3), 4.0 blocks from the aim point (<= 5); wall stone 73 of 81 left
