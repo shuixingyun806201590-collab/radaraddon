@@ -2101,6 +2101,13 @@ public final class SoldierChecks {
         SoldierBrain ab2 = fought(SoldierKind.RIFLE, an2, rng);
         an2.target = false; an2.seen = false; an2.inCover = true; an2.goal = true;
         check(!ever(ab2, an2, rng, 40, SoldierBrain.ANGLE), "4b3: (control) nothing known: no angle");
+        // review M7: a wide swing with the peek still offered and nothing seen leaves PEEK by PEEK_RUN, then rests
+        SoldierSense ws7 = new SoldierSense();
+        SoldierBrain wb7 = fought(SoldierKind.LMG, ws7, rng);
+        ws7.target = false; ws7.seen = false; ws7.peek = SoldierDuel.WIDE; ws7.atPeek = true;
+        int inPeek = 0;
+        for (int k = 0; k < 200; k++) { wb7.step(ws7, rng); if (wb7.state == SoldierBrain.PEEK) inPeek++; else if (inPeek > 0) break; }
+        check(inPeek > 0 && inPeek <= SoldierDuel.PEEK_RUN + 1, "4b3: a wide swing does not stay out past PEEK_RUN (" + inPeek + " ticks)");
         // crouched wait
         SoldierSense cw = new SoldierSense();
         cw.crouchWait = true;

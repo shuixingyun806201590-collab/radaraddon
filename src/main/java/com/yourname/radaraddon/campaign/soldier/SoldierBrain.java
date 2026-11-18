@@ -199,7 +199,8 @@ public final class SoldierBrain {
         if (angleOk && (state == ENGAGE || state == ANGLE && angleT < SoldierDuel.ANGLE_MAX || state == RETURN)) return ANGLE;
         if (rifleSup && state == ANGLE) return ANGLE;
         if (rifleSup) return ENGAGE;
-        if (!launcher && s.peek != SoldierDuel.NONE && peekRest == 0 && lost < SoldierDuel.PEEK_WINDOW) { peekType = s.peek; return PEEK; }
+        // (SOLDIER-4B3 review M7: not again from PEEK itself - a wide swing past PEEK_RUN re-picked PEEK with no entered(), up to 12 s out)
+        if (!launcher && s.peek != SoldierDuel.NONE && peekRest == 0 && lost < SoldierDuel.PEEK_WINDOW && state != PEEK) { peekType = s.peek; return PEEK; }
         if (gun.low()) { gun.reload(); return RELOAD; }
         // lost the target: go and look where it was last seen, then get on with the objective
         // lost the target: look where it was last seen, or the town's search cell for this soldier (SOLDIER-2b), then the objective

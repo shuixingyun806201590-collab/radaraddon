@@ -151,6 +151,7 @@ MUTANTS = [
     ('soldier/SoldierClaims.java', 'if (c == null || c[0] != x || c[1] != z) take(x, z, member, now);', 'take(x, z, member, now);', "soldier4b3"),
     ('soldier/SoldierBrain.java', 's.goal && !s.noPatrol) return PATROL;', 's.goal) return PATROL;', "soldier4b3"),
     ('soldier/SoldierBrain.java', 'pose = s.crouchWait ? SoldierPose.CROUCH : SoldierPose.HOLD;', 'pose = SoldierPose.HOLD;', "soldier4b3"),
+    ('soldier/SoldierBrain.java', 'lost < SoldierDuel.PEEK_WINDOW && state != PEEK) { peekType = s.peek; return PEEK; }', 'lost < SoldierDuel.PEEK_WINDOW) { peekType = s.peek; return PEEK; }', "soldier4b3"),
 ]
 
 
