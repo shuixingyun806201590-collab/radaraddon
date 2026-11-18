@@ -13,6 +13,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.util.Mth;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -47,6 +48,12 @@ public final class SoldierGameTest {
     /** SOLDIER-4D2a: -Dsoldier.scene=battle - a campaign squad and the player's squad fight across two cover lines (nothing else). */
     static final boolean BATTLE2 = "battle2".equals(System.getProperty("soldier.scene"));
     static final boolean BATTLE = BATTLE2 || "battle".equals(System.getProperty("soldier.scene"));
+    static final boolean BATTLE = "battle".equals(System.getProperty("soldier.scene"));
+    /** SOLDIER-ANIM: -Dsoldier.scene=anim - one scripted rifleman: run, crouch behind a wall, side-step out aiming, fire, back, crouched reload. */
+    static final boolean ANIM = "anim".equals(System.getProperty("soldier.scene"));
+    private static SiegeSoldier animS;
+    private static int strafeSign = 1;
+    private static double animZ0;
     private static int battleEnd = -1;
     /** SOLDIER-4B1: -Dsoldier.scene=smoke - a smoked bound, the player's own smoke, a squad falling back (smokeScene). */
     static final boolean SMOKE = "smoke".equals(System.getProperty("soldier.scene"));
@@ -92,6 +99,7 @@ public final class SoldierGameTest {
         long t = l.getGameTime() - start;
         com.yourname.radaraddon.bread.entity.SmokelauncherammogoEntity.tickClouds(l);   // SOLDIER-4B1: the stand-in clouds' particles
         if (BATTLE) { battle(l, p, t); return; }
+        if (ANIM) { anim(l, p, t); return; }
         if (SMOKE) { smokeScene(l, p, t); return; }
         // a fresh squad: the old one goes and the player steps to the origin one tick before the spawn (SoldierPlayers caches
         // the player's spot per tick, so a spawn in the teleport's own tick would use the old spot)
@@ -306,6 +314,66 @@ public final class SoldierGameTest {
             return new String[]{"?" + ex.getClass().getSimpleName(), ""};
         }
         return new String[]{"-", ""};
+    }
+
+    // ---------------- SOLDIER-ANIM: the sample's scripted soldier ----------------
+
+    static final double TX = 20.5, TZ = 7.5;   // the target point it aims at, past the wall's end
+
+    /**
+     * One rifleman, its brain goal removed: the driver moves it (navigation, MoveControl strafe), sets its pose and its look at the
+     * END of each server tick (after the entity's own tick, so the move control does not overwrite it) and fires it (DATA_FIRE).
+     * The wall: x = 3, z 0..5, 2 high. Sequence (ticks from 20): run to (1.5, 2.5); crouch; aim and side-step +z past the wall's
+     * end (z 6.5); three shots; back; crouch; crouched reload; hold. The camera (the player, hidden) south of it, side on.
+     */
+    private static void anim(ServerLevel l, ServerPlayer p, long t) {
+        if (t == 1) {
+            hidden = true;
+            for (int z = 0; z <= 5; z++) for (int dy = 0; dy < 2; dy++) set(l, 3, y + dy, z, Blocks.STONE_BRICKS.defaultBlockState());
+            p.teleportTo(l, -8.5, y, 2.5, -90f, 0f);   // the spawn goes 6-10 blocks ahead of the player's look (+x)
+            log("A setup: wall x 3, z 0..5; target " + TX + " " + TZ);
+        }
+        if (t == 2) {
+            String r = SiegeInfantry.testSquad(p, 1);
+            for (SiegeSoldier s : SiegeInfantry.of(0)) animS = s;
+            if (animS != null) {
+                animS.setKind(SoldierKind.RIFLE);
+                try {
+                    var gs = net.minecraftforge.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.world.entity.Mob.class, "f_21345_");
+                    var sel = (net.minecraft.world.entity.ai.goal.GoalSelector) gs.get(animS);
+                    sel.getAvailableGoals().removeIf(w -> { if (w.isRunning()) w.stop(); return w.getGoal() instanceof SoldierBrainGoal; });
+                } catch (Throwable ex) { log("A goal not removed: " + ex); }
+                animS.moveTo(-6.5, y, 2.5, -90f, 0f);
+            }
+            cam(l, p, -1.5, 0.9, -3.5, 0f, 4f);
+            log("A soldier: " + r.replaceAll("§.", "") + " id " + (animS == null ? -1 : animS.getId()));
+        }
+        SiegeSoldier s = animS;
+        if (s == null || !s.isAlive() || t < 20) return;
+        long k = t - 20;
+        var nav = s.getNavigation();
+        if (k == 0) { s.setSoldierPose(SoldierPose.WALK); nav.moveTo(1.5, y, 2.5, 1.25); log("A run"); }
+        if (k == 50) { nav.stop(); s.setSoldierPose(SoldierPose.CROUCH); log("A crouch behind the wall"); }
+        if (k == 70) { s.setSoldierPose(SoldierPose.AIM); animZ0 = s.getZ(); log("A aim, side-step out"); }
+        if (k >= 74 && k < 125) {
+            if (k == 77 && s.getZ() < animZ0 - 0.05) strafeSign = -strafeSign;   // the sign that moves it +z
+            s.getMoveControl().strafe(0f, s.getZ() < 6.4 ? 1.0f * strafeSign : 0f);
+        }
+        if (k == 125) s.getMoveControl().strafe(0f, 0f);
+        if (k == 130 || k == 138 || k == 146) { s.fired(); log("A shot"); }
+        if (k >= 155 && k < 195) s.getMoveControl().strafe(0f, s.getZ() > 2.6 ? -1.0f * strafeSign : 0f);
+        if (k == 195) { s.getMoveControl().strafe(0f, 0f); s.setSoldierPose(SoldierPose.CROUCH); log("A back behind the wall"); }
+        if (k == 205) { s.setSoldierPose(SoldierPose.RELOAD); log("A crouched reload"); }
+        if (k == 273) { s.setSoldierPose(SoldierPose.HOLD); log("A hold"); }
+        if (k >= 50) {
+            // the look: at the target (END of the tick: after the soldier's own move control)
+            float yaw = (float) (Mth.atan2(TZ - s.getZ(), TX - s.getX()) * Mth.RAD_TO_DEG) - 90f;
+            s.setYRot(yaw);
+            s.yBodyRot = yaw;
+            s.yHeadRot = yaw;
+        }
+        if (t % 5 == 0) log(String.format(java.util.Locale.ROOT, "A t%d p%d %.2f,%.2f yaw %.0f", k, s.pose(), s.getX(), s.getZ(), s.getYRot()));
+        if (k == 300) { log("DONE"); done = true; }
     }
 
     /** Battle: every hurt the test player takes, with the attacker's side (a player's soldier must never be one). */
