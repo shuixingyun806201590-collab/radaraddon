@@ -18,9 +18,9 @@ package com.yourname.radaraddon.para;
 public final class ParaJumpPoses {
     private ParaJumpPoses() {}
 
-    /** Up from the seat: knees and hips from bent to straight; then the carrier's own walk / climb takes over. */
+    /** Up from the seat: knees and hips from bent to straight; then the carrier's own walk / climb takes over (all joints). */
     public static final int STAND_UP_TICKS = 10;
-    /** Right hand up to the static line and the hook clipped on; then held there. */
+    /** Right hand up to the static line and the hook clipped on; then held there. The legs stay the carrier's walk. */
     public static final int HOOK_UP_TICKS = 15;
     /** Out of the door: arms forward and back in, leaning out up to 35 degrees and back. */
     public static final int EXIT_TICKS = 6;
@@ -124,8 +124,17 @@ public final class ParaJumpPoses {
         float[] p = blank();
         float t = Math.max(0.0F, ticksIn);
         switch (pose) {
-            case STAND_UP -> lerp(p, sit(), standing(), ease(t / STAND_UP_TICKS));
-            case HOOK_UP -> lerp(p, standing(), hook(), ease(t / HOOK_UP_TICKS));
+            case STAND_UP -> {
+                // user 11-18 ("伞兵在飞机上没有脚步动画"): the server keeps STAND_UP until HOOK_UP (card M3) - once up, the
+                // carrier's own walk / climb is the model's again
+                if (t <= STAND_UP_TICKS) {
+                    lerp(p, sit(), standing(), ease(t / STAND_UP_TICKS));
+                }
+            }
+            case HOOK_UP -> {
+                lerp(p, standing(), hook(), ease(t / HOOK_UP_TICKS));
+                legsToModel(p);                          // shuffling up the queue: the carrier's walk moves the legs
+            }
             case IN_DOOR -> lerp(p, hook(), door(), ease(t / IN_DOOR_TICKS));
             case EXIT -> exit(p, t);
             case FREEFALL -> copy(p, count());
@@ -165,6 +174,13 @@ public final class ParaJumpPoses {
         java.util.Arrays.fill(p, 0, PIVOT, Float.NaN);
         p[PIVOT] = (float) ROLL_PIVOT;
         return p;
+    }
+
+    /** The legs left to the model (its walk). */
+    static void legsToModel(float[] p) {
+        for (int i = RL_X; i <= LL_Z; i++) {
+            p[i] = Float.NaN;
+        }
     }
 
     static float limit(int i) {

@@ -57,6 +57,12 @@ public class PoseHarness {
     return g;
   }
   static float[] standing() { float[] p = blank(); java.util.Arrays.fill(p, 0, PIVOT, 0F); return p; }
+  /** A pose's model-left legs (NaN) as the model has them ({@code model}: standing on a carrier stopped at the door). */
+  static float[] withLegs(float[] p, float[] model) {
+    float[] q = p.clone();
+    for (int i = RL_X; i <= LL_Z; i++) if (Float.isNaN(q[i])) q[i] = model[i];
+    return q;
+  }
   static float[] vanillaSit() {
     float[] p = standing();
     p[RA_X] = p[LA_X] = (float) (-Math.PI / 5.0);
@@ -95,8 +101,8 @@ public class PoseHarness {
     double[] g = {
       gap(at(STAND_UP, 0), vanillaSit(), 0, N),
       gap(at(STAND_UP, STAND_UP_TICKS), standing(), 0, N),
-      gap(at(HOOK_UP, 0), standing(), 0, N),
-      gap(at(HOOK_UP, HOOK_UP_TICKS), at(IN_DOOR, 0), 0, N),
+      gap(withLegs(at(HOOK_UP, 0), standing()), standing(), 0, N),
+      gap(withLegs(at(HOOK_UP, HOOK_UP_TICKS), standing()), at(IN_DOOR, 0), 0, N),
       gap(at(IN_DOOR, IN_DOOR_TICKS), at(EXIT, 0), 0, N),
       gap(at(EXIT, EXIT_TICKS), at(FREEFALL, 0), 0, N),
       gap(at(FREEFALL, 50), chuteCount(), 0, N),
@@ -107,7 +113,7 @@ public class PoseHarness {
       gap(at(GATHER, 0), standing(), 0, N),
       gap(at(GATHER, GATHER_TICKS), standing(), 0, N),
     };
-    String[] gn = {"vanilla sitting -> STAND_UP", "STAND_UP -> standing", "standing -> HOOK_UP", "HOOK_UP -> IN_DOOR",
+    String[] gn = {"vanilla sitting -> STAND_UP", "STAND_UP -> standing", "standing -> HOOK_UP", "HOOK_UP (legs: the carrier standing at the door) -> IN_DOOR",
       "IN_DOOR -> EXIT", "EXIT -> FREEFALL", "FREEFALL = PC-7's count", "FREEFALL -> CANOPY (body)", "the sway dies out",
       "PC-7's grip -> LAND_ROLL", "LAND_ROLL -> GATHER", "GATHER starts standing", "GATHER ends standing"};
     double worst = 0; String where = "";
@@ -163,6 +169,14 @@ public class PoseHarness {
     float[] s3 = blank(); float[] m3 = standing(); m3[RA_X] = -0.5F;
     step(s3, at(HOOK_UP, 0), m3);
     ok(Math.abs(s3[RA_X] - (-0.5F + 0.35F)) < 1e-5, "3 a joint taken from the model starts at its value");
+    // user 11-18 ("伞兵在飞机上没有脚步动画"): STAND_UP is kept by the server until HOOK_UP; HOOK_UP while shuffling up
+    float[] su = at(STAND_UP, STAND_UP_TICKS + 1), hu = at(HOOK_UP, 40);
+    boolean suFree = true, huLegs = true;
+    for (int i = 0; i < PIVOT; i++) suFree &= Float.isNaN(su[i]);
+    for (int i = RL_X; i <= LL_Z; i++) huLegs &= Float.isNaN(hu[i]);
+    ok(suFree, "3 STAND_UP held past STAND_UP_TICKS: every joint and the body back to the model (the carrier's walk)");
+    ok(huLegs && !Float.isNaN(hu[RA_X]) && !Float.isNaN(hu[LA_X]) && !Float.isNaN(hu[HEAD_X]),
+       "3 HOOK_UP: the arms and head held, the legs the model's (walking up the queue)");
     // which()
     int[] w = new int[12];
     w[0] = which(NONE, true, false, false, 0, -1);              // on the carrier
@@ -296,6 +310,8 @@ MUTANTS = [
     ("never let go", "shown[i] = Math.abs(n - m) <= RELEASE ? Float.NaN : n;", "shown[i] = n;"),
     ("faster than 0.35", "MAX_STEP = 0.35F", "MAX_STEP = 0.6F"),
     ("the pulls do not come back to the kneel", "PULL_TICKS = 12.0F", "PULL_TICKS = 10.0F"),
+    ("STAND_UP holds the legs while the carrier walks", "                if (t <= STAND_UP_TICKS) {\n", "                if (true) {\n"),
+    ("HOOK_UP locks the legs", "                legsToModel(p);                          // shuffling", "                // shuffling"),
 ]
 
 
