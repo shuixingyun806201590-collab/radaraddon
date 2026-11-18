@@ -867,6 +867,11 @@ def layer_contract():
             for m in re.finditer(r"com\.yourname\.radaraddon\.((?:cannon|client)\.\w*(?:Scope|Optics)\w*)", txt):
                 if sub != "client" or m.group(1) not in SCOPE_ALLOWED_CLIENT:
                     bad.append(os.path.join(sub, name) + " -> " + m.group(1))
+    # CREW-P3S: the scope reads shared by every CBC-mount back end (and the container bench) stay ground-AI / TAOV free
+    with open(os.path.join(PKG, "backend", "CrewScopeRead.java"), encoding="utf-8") as f:
+        txt = code_only(f.read())
+    if re.search(r"com\.yourname\.radaraddon\.(vehicle\.wheel|ai\.ground)\b|\bcom\.verr1\.", txt):
+        bad.append("backend/CrewScopeRead.java -> ground AI / TAOV")
     for root, _, files in os.walk(PKG):
         for name in files:
             if name.endswith(".java"):

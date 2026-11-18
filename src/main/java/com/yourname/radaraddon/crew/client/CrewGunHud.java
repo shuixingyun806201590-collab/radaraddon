@@ -71,27 +71,31 @@ public final class CrewGunHud {
         if (manual) barrel(g, mc, (float) e.getPartialTick(), w, h);
         Font f = mc.font;
         int y = h - 70;
+        int left = o == null ? -1 : 4;                                     // with a scope: the left margin, off its range marks
         String kind = (s.flags & CrewGunStatusPacket.F_HE) != 0 ? "HE" : "AP";
         String sens = String.format(java.util.Locale.ROOT, "%.2f", CrewGunView.sensitivity());
         line(g, f, manual ? Component.translatable("crew.radaraddon.scope_hud_manual", sens) : Component.translatable("crew.radaraddon.scope_hud_mouse"),
-                cx, y - 11, manual ? AMBER : WHITE);
+                cx, left, y - 11, manual ? AMBER : WHITE);
         if (o != null) {
             line(g, f, Component.translatable("crew.radaraddon.scope_hud_zero", zero, String.format(java.util.Locale.ROOT, "%.1f", CrewGunView.zoom())),
-                    cx, y - 22, WHITE);
+                    cx, left, y - 22, WHITE);
         }
-        line(g, f, Component.translatable("crew.radaraddon.gun_hud_rounds", kind, s.ap, s.he, s.carts), cx, y, WHITE);
+        line(g, f, Component.translatable("crew.radaraddon.gun_hud_rounds", kind, s.ap, s.he, s.carts), cx, left, y, WHITE);
         line(g, f, Component.translatable((s.flags & CrewGunStatusPacket.F_LOADED) != 0 ? "crew.radaraddon.gun_hud_loaded" : "crew.radaraddon.gun_hud_loading"),
-                cx, y + 11, (s.flags & CrewGunStatusPacket.F_LOADED) != 0 ? GREEN : WHITE);
+                cx, left, y + 11, (s.flags & CrewGunStatusPacket.F_LOADED) != 0 ? GREEN : WHITE);
         double r = range(mc);
         line(g, f, Component.translatable("crew.radaraddon.gun_hud_range", Double.isNaN(r) ? "---" : String.valueOf(Math.round(r)),
-                String.format(java.util.Locale.ROOT, o == null ? "%.0f" : "%.1f", CrewGunView.zoom())), cx, y + 22, WHITE);
+                String.format(java.util.Locale.ROOT, o == null ? "%.0f" : "%.1f", CrewGunView.zoom())), cx, left, y + 22, WHITE);
         if (s.state == CrewGunRules.IDLE || s.reason != CrewGunRules.R_NONE && !ready)
-            line(g, f, Component.translatable("crew.radaraddon.gun_why." + s.reason), cx, y + 33, AMBER);
+            line(g, f, Component.translatable("crew.radaraddon.gun_why." + s.reason), cx, left, y + 33, AMBER);
     }
 
     /**
      * The T0 scope's reticle about the line of sight: each range's mil less the zero range's (the aim mark at the centre). Mouse
-     * aim: drawn dimmed - the scope's opaque surround first, then its reticle batched and flushed at {@link #DIM} alpha.
+     * aim: drawn dimmed - the vignette and the opaque surround first, then the reticle with the shader colour at {@link #DIM}
+     * for every batch it flushes (container run 11-18: drawing it inside renderBattery left the marks opaque - its vignette
+     * resets the shader colour and each fill / text switch flushes the batch before - (6, 6, 6) black on the sky in mouse aim
+     * as by hand).
      */
     private static void scope(GuiGraphics g, Minecraft mc, CrewGunOptics o, int zero, boolean manual) {
         float[] table = CrewGunView.milTable();
@@ -103,12 +107,16 @@ public final class CrewGunHud {
             CannonScopeOptics.renderBattery(g, mc, o.reticle(), rel, 0f, fov, zero);
             return;
         }
+        CannonScopeOptics.renderVignette(g, mc);
         surround(g);
-        g.drawManaged(() -> {
-            CannonScopeOptics.renderBattery(g, mc, o.reticle(), rel, 0f, fov, zero);
-            RenderSystem.setShaderColor(1f, 1f, 1f, DIM);             // applies to what the batch flushes next
-        });
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        g.flush();
+        RenderSystem.setShaderColor(1f, 1f, 1f, DIM);
+        try {
+            CannonScopeOptics.renderBatteryReticle(g, mc, o.reticle(), rel, 0f, fov, zero);
+            g.flush();
+        } finally {
+            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        }
     }
 
     /** Black outside the scope's vignette square (the same geometry as CannonScopeOptics' vignette), drawn opaque. */
@@ -144,10 +152,11 @@ public final class CrewGunHud {
         g.fill(x + 4, y - 4, x + 5, y + 5, BARREL);
     }
 
-    private static void line(GuiGraphics g, Font f, Component c, int cx, int y, int col) {
-        int tw = f.width(c);
-        g.fill(cx - tw / 2 - 2, y - 1, cx + tw / 2 + 2, y + 9, SHADE);
-        g.drawString(f, c, cx - tw / 2, y, col, false);
+    /** One HUD line: centred on {@code cx}, or from {@code left} when that is >= 0. */
+    private static void line(GuiGraphics g, Font f, Component c, int cx, int left, int y, int col) {
+        int tw = f.width(c), x = left >= 0 ? left : cx - tw / 2;
+        g.fill(x - 2, y - 1, x + tw + 2, y + 9, SHADE);
+        g.drawString(f, c, x, y, col, false);
     }
 
     /** Distance to whatever is under the cross (blocks and other ships; the own hull skipped); NaN = nothing within reach. */

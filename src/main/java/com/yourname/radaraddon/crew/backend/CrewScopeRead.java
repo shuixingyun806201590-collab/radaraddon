@@ -1,0 +1,157 @@
+package com.yourname.radaraddon.crew.backend;
+
+import com.yourname.radaraddon.cannon.CannonScopeAim;
+import com.yourname.radaraddon.cannon.CannonScopeAttachments;
+import com.yourname.radaraddon.cannon.CannonScopeOccupancy;
+import com.yourname.radaraddon.cannon.CannonScopeSettings;
+import com.yourname.radaraddon.cannon.ScopeTaovBridge;
+import com.yourname.radaraddon.crew.CrewGunOptics;
+import com.yourname.radaraddon.crew.CrewGunOpticsCache;
+import com.yourname.radaraddon.crew.CrewRules;
+import com.yourname.radaraddon.crew.CrewSeats;
+import com.yourname.radaraddon.firecontrol.MunitionLoadout;
+import com.yourname.radaraddon.firecontrol.MunitionProbe;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+
+import java.util.HashSet;
+import java.util.Set;
+
+/**
+ * CREW-P3S: the T0 gun scope reads of a crew gun on a CBC cannon mount, for any back end that lays one (GroundGunBackend; the
+ * container bench's recording back end, card 4.2: "real CannonScopeAttachments / CannonScopeOccupancy, the gun still the
+ * recording one") - the optics (item settings, side, gun entity, pitch range, breech ballistics), the eyepiece (the sight point)
+ * and whether a player holds the scope by hand. Imports neither the ground AI nor TAOV (cannon.* / firecontrol.* / CBC only;
+ * {@code test_crew_rules.py} layer contract). Read-only: the crew never occupies the scope (review B1 (b')). One per back end:
+ * the per-ship cache and the once-logged sets go in {@link #forget} / {@link #clear} (TK-018 #1). Server thread. Top-level.
+ */
+public final class CrewScopeRead {
+    /** CREW-P3S: the T0 scope / gun data per ship (card 3.1 back end: 20 ticks). */
+    private final CrewGunOpticsCache optics = new CrewGunOpticsCache();
+    /** Ships whose scope eyepiece could not be read (logged once: the back end's own sight point is used). */
+    private final Set<Long> eyeMissLogged = new HashSet<>();
+    /** Ships whose breech round could not be read (logged once). */
+    private final Set<Long> loadMissLogged = new HashSet<>();
+
+    /**
+     * The T0 scope hung on the mount at {@code at} (shipyard) - its item's {@code CannonScope{DefaultMag, MaxMag, Reticle,
+     * RangeZero}} and side (clamped by {@link CrewGunOptics}), the gun entity's id and pitch range and the breech round's
+     * ballistics (the last round seen while the breech is empty). Cached 20 ticks: a scope taken off / flipped shows within that
+     * (review L2'). Null = no mount ({@code at} null), the cache for the ship dropped.
+     */
+    @Nullable
+    public CrewGunOptics optics(ServerLevel level, Object ship, @Nullable BlockPos at) {
+        long id = VsPhysics.shipId(ship), now = level.getGameTime();
+        CrewGunOptics o = optics.fresh(id, now);
+        if (o != null) return o;
+        Level yl = VsPhysics.shipLevel(level, ship);
+        if (at == null || !(yl instanceof ServerLevel yard)) {
+            optics.forget(id);
+            return null;
+        }
+        PitchOrientedContraptionEntity poce = CannonScopeAim.contraptionOf(ExistingBlockEntities.get(yard, at));
+        boolean alive = poce != null && poce.isAlive();
+        int poceId = alive ? poce.getId() : -1;
+        float pMin = alive ? -poce.maximumDepression() : Float.NaN, pMax = alive ? poce.maximumElevation() : Float.NaN;
+        CrewGunOptics last = optics.last(id);
+        float charge = last == null ? CrewGunOptics.CHARGE_DEFAULT : last.charge(), gravity = last == null ? CrewGunOptics.GRAVITY_DEFAULT : last.gravity(),
+                drag = last == null ? CrewGunOptics.DRAG_DEFAULT : last.drag();
+        boolean quadratic = last != null && last.quadratic();
+        if (alive) {
+            try {
+                MunitionLoadout load = MunitionProbe.probeFromPoce(at, poce);
+                if (load != null && (!MunitionProbe.isVacant(load) || last == null)) {
+                    charge = (float) load.charge();
+                    gravity = (float) load.gravity();
+                    drag = (float) load.cd();
+                    quadratic = load.quadraticDrag();
+                }
+            } catch (RuntimeException | LinkageError ex) {
+                if (loadMissLogged.add(id)) CrewSeats.log("gun ship %d: breech round unreadable for the mil table (%s) - default ballistics", id, ex);
+            }
+        }
+        CannonScopeAttachments.Attachment att = CannonScopeAttachments.peek(yard, at);
+        if (att == null || att.isEmpty()) {
+            o = new CrewGunOptics(false, "", CrewGunOptics.MAG_MIN, CrewGunOptics.MAG_MIN, 0, poceId, 1, pMin, pMax, charge, gravity, drag, quadratic);
+        } else {
+            CannonScopeSettings.Data d = CannonScopeSettings.read(att.stack());
+            o = new CrewGunOptics(true, d.reticle(), d.maxMag(), d.defaultMag(), CannonScopeSettings.readRangeZero(att.stack()), poceId, att.side(),
+                    pMin, pMax, charge, gravity, drag, quadratic);
+        }
+        optics.put(id, o, now);
+        return o;
+    }
+
+    /**
+     * CREW-P3S card 3.1: the sight point when a T0 scope hangs on the mount ({@code o} present) - its eyepiece in shipyard
+     * coordinates. Null without a scope, or when the eyepiece cannot be read (logged once per ship; the back end then uses its
+     * own sight point).
+     */
+    @Nullable
+    public Vec3 eyepiece(ServerLevel level, Object ship, BlockPos mountYard, @Nullable CrewGunOptics o) {
+        if (o == null || !o.present()) return null;
+        long id = VsPhysics.shipId(ship);
+        Vec3 eye = eyepieceLocal(level, ship, mountYard);
+        if (eye != null) {
+            eyeMissLogged.remove(id);
+            return eye;
+        }
+        if (eyeMissLogged.add(id)) CrewSeats.log("gun ship %d: scope eyepiece unreadable - the sight falls back to the back end's own point", id);
+        return null;
+    }
+
+    /**
+     * The T0 scope's eyepiece in ship-local (shipyard) coordinates - {@link CannonScopeAttachments#eyeWorldOnPoce} on the mount's
+     * gun entity along its world bore (as {@link CannonScopeAim#sample}), back through the ship. Null if unreadable.
+     */
+    @Nullable
+    public static Vec3 eyepieceLocal(ServerLevel level, Object ship, BlockPos mountYard) {
+        Level yl = VsPhysics.shipLevel(level, ship);
+        if (!(yl instanceof ServerLevel yard)) return null;
+        CannonScopeAttachments.Attachment att = CannonScopeAttachments.peek(yard, mountYard);
+        PitchOrientedContraptionEntity poce = CannonScopeAim.contraptionOf(ExistingBlockEntities.get(yard, mountYard));
+        if (att == null || poce == null || !poce.isAlive()) return null;
+        Vec3 look = CannonScopeAim.worldLookFromPoce(poce, 1f, ship);
+        Vec3 eye = CannonScopeAttachments.eyeWorldOnPoce(poce, att.side(), 1f, look);
+        if (eye == null || !Double.isFinite(eye.x + eye.y + eye.z) || !CrewRules.inWorld(eye.x, eye.z)) return null;   // TK-018 #10
+        Vec3 local = VsPhysics.pointToLocal(ship, eye, false);
+        return local == null || !Double.isFinite(local.x + local.y + local.z) ? null : local;
+    }
+
+    /**
+     * A player lays this very mount by his own hands (they beat the crew): a TAOV-bridged scope claim, or (code review r1 M5) the
+     * gun scope occupied - by anyone: the crew itself never occupies it (review B1 (b')), so this is never the crew.
+     */
+    public static boolean handHeld(ServerLevel level, Object ship, BlockPos mountYard) {
+        Level yl = VsPhysics.shipLevel(level, ship);
+        if (CannonScopeOccupancy.occupant(level, mountYard) != null) return true;
+        if (yl instanceof ServerLevel yard && yard != level && CannonScopeOccupancy.occupant(yard, mountYard) != null) return true;
+        String dim = CannonScopeAttachments.dimKey(yl == null ? level : yl);
+        for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
+            ScopeTaovBridge.Claim c = ScopeTaovBridge.claimForPlayer(p.getUUID());
+            if (c != null && mountYard.equals(c.mount()) && dim.equals(c.dimKey())) return true;
+        }
+        return false;
+    }
+
+    /** Ship deleted / back to the pool (TK-018 #1). */
+    public void forget(long shipId) {
+        optics.forget(shipId);
+        eyeMissLogged.remove(shipId);
+        loadMissLogged.remove(shipId);
+    }
+
+    /** Server stopping. */
+    public void clear() {
+        optics.clear();
+        eyeMissLogged.clear();
+        loadMissLogged.clear();
+    }
+}

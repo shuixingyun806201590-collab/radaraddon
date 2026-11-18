@@ -1,0 +1,314 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.cannon.CannonScopeAim;
+import com.yourname.radaraddon.cannon.CannonScopeAttachments;
+import com.yourname.radaraddon.cannon.CannonScopeOccupancy;
+import com.yourname.radaraddon.cannon.CannonScopeSettings;
+import com.yourname.radaraddon.crew.CrewAmmoStore;
+import com.yourname.radaraddon.crew.CrewContent;
+import com.yourname.radaraddon.crew.CrewDrive;
+import com.yourname.radaraddon.crew.CrewDriveIntent;
+import com.yourname.radaraddon.crew.CrewGun;
+import com.yourname.radaraddon.crew.CrewGunOptics;
+import com.yourname.radaraddon.crew.CrewGunRules;
+import com.yourname.radaraddon.crew.CrewMember;
+import com.yourname.radaraddon.crew.CrewSeatEntity;
+import com.yourname.radaraddon.crew.CrewSeats;
+import com.yourname.radaraddon.network.CannonScopeFirePacket;
+import com.yourname.radaraddon.network.CannonScopeRangeZeroPacket;
+import com.yourname.radaraddon.network.RadarAddonNetwork;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.impl.game.ShipTeleportDataImpl;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * CREW-P3S container scenario, part 2 (-Dcrew.p3s=gun, new code only), after CrewP3SScope's S1 on the same tank and gun: driver
+ * and gunner crew seated, the player in the commander's seat; the client (CrewP3SGunClient) presses the real keys. Card 4.2:
+ * view (optics, eyepiece at rest / while the gun turns 30 deg/s, reticle, wheel range), S2 (mouse range follows the cross: walls
+ * at 100 / 400; V manual: lay point = sight + dir x zero range for both walls, W 20 t = 20 x sensitivity, no drive input; V back:
+ * aim on the line of sight), occupancy (crew never in CannonScopeOccupancy; someone occupying -> HAND), forged main-channel
+ * packets (fire / range zero), hull tilted 12 deg nose down: S held -> the mount's own lower limit, exits clear the sight state.
+ * The gun is the recording back end (BenchGunBackend) with the production scope reads. Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class CrewP3SGun {
+    private CrewP3SGun() {}
+
+    static BenchGunBackend rec;
+    static CrewMember gunnerMan, driverMan;
+    public static volatile long seatedAt = -1;
+    /** Server eye (world) per game tick, for the client's frame comparison. */
+    public static final Map<Long, Vec3> EYE = new ConcurrentHashMap<>();
+    static Vec3 firstTraverseEye;
+    static double traverseMove;
+    static double pitchBefore = Double.NaN, maxThrottleMouse, maxThrottleManual;
+    static Vec3 manualDir;
+    /** The walls in place: {from, dir, dist} each, null = none. */
+    static Vec3[] wall1, wall2;
+    static int firesBefore, rzBefore;
+    static int[] roundsBefore;
+    static float pitchMin = Float.NaN;
+
+    public static boolean on() {
+        return "gun".equals(CrewP3SScope.mode());
+    }
+
+    static void say(String s) {
+        CrewP3SScope.say(s);
+    }
+
+    static void check(String name, boolean ok) {
+        CrewP3SScope.check(name, ok);
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (!on() || CrewP3SScope.stopped || e.phase != TickEvent.Phase.END || CrewP3SScope.t0 < 0) return;
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.getPlayerList().getPlayers().isEmpty()) return;
+        ServerLevel level = server.overworld();
+        ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+        long t = level.getGameTime() - CrewP3SScope.t0;
+        if (t <= CrewP3SScope.S1_END) return;
+        try {
+            step(server, level, player, t);
+        } catch (Throwable ex) {
+            say("EXCEPTION t=" + t + ": " + ex);
+            for (StackTraceElement s : ex.getStackTrace()) say("   at " + s);
+            CrewP3SScope.stopped = true;
+            server.halt(false);
+        }
+    }
+
+    static Object ship(ServerLevel level) {
+        return CrewP3SScope.ship(level);
+    }
+
+    static double[] localAngles(Object ship, Vec3 v) {
+        Vec3 l = VsPhysics.directionToLocal(ship, v.normalize(), false);
+        return new double[]{Math.toDegrees(Math.atan2(-l.x, l.z)), Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, l.y))))};
+    }
+
+    static double deg(Vec3 a, Vec3 b) {
+        return Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, a.normalize().dot(b.normalize())))));
+    }
+
+    /** A 7 x 7 stone wall square to {@code dir} at {@code dist} from {@code from}; returns {from, dir, (dist, 0, 0)}. */
+    static Vec3[] wall(ServerLevel level, Vec3 from, Vec3 dir, double dist) {
+        wall(level, from, dir, dist, true);
+        return new Vec3[]{from, dir, new Vec3(dist, 0, 0)};
+    }
+
+    static void unwall(ServerLevel level, Vec3[] w) {
+        if (w != null) wall(level, w[0], w[1], w[2].x, false);
+    }
+
+    /** Places (or clears) the wall, its chunk loaded first; returns its centre. */
+    static Vec3 wall(ServerLevel level, Vec3 from, Vec3 dir, double dist, boolean place) {
+        Vec3 c = from.add(dir.normalize().scale(dist));
+        level.getChunk(((int) Math.floor(c.x)) >> 4, ((int) Math.floor(c.z)) >> 4);
+        Vec3 side = new Vec3(-dir.z, 0, dir.x).normalize();
+        for (int a = -3; a <= 3; a++) for (int h = -3; h <= 3; h++) {
+            BlockPos p = BlockPos.containing(c.add(side.scale(a)).add(0, h, 0));
+            level.setBlock(p, place ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+        }
+        say(String.format(Locale.ROOT, "wall %s at %.0f blocks: centre (%.1f, %.1f, %.1f)", place ? "placed" : "removed", dist, c.x, c.y, c.z));
+        return c;
+    }
+
+    static double aimRange() {
+        return rec.lastAim == null || rec.lastSight == null ? Double.NaN : rec.lastAim.distanceTo(rec.lastSight);
+    }
+
+    static void step(MinecraftServer server, ServerLevel level, ServerPlayer player, long t) throws Exception {
+        Object ship = ship(level);
+        BlockPos mount = CrewP3SScope.mountYard;
+        if (t == CrewP3SScope.S1_END + 5) {
+            rec = new BenchGunBackend();
+            rec.mountYard = mount;
+            CrewGun.setBackend(rec);
+            CrewP3Gun.chestYard = CrewP3SScope.chestYard;
+            CrewP3Gun.fillChest(level);
+            driverMan = CrewP3Gun.crew(level, player, 10.5);
+            gunnerMan = CrewP3Gun.crew(level, player, 11.5);
+            Vec3 at = VsPhysics.pointToWorld(ship, Vec3.atCenterOf(CrewP3SScope.cmdYard).add(0, 1, -3), false);
+            player.teleportTo(level, at.x, at.y, at.z, player.getYRot(), player.getXRot());
+        }
+        if (t == CrewP3SScope.S1_END + 10) {
+            say("driver seated: " + CrewSeats.sit(level, CrewP3SScope.driverYard, driverMan) + ", gunner seated: " + CrewSeats.sit(level, CrewP3SScope.gunnerYard, gunnerMan));
+        }
+        if (t == CrewP3SScope.S1_END + 20) {
+            say("player seated in the commander seat: " + CrewSeats.sit(level, CrewP3SScope.cmdYard, player));
+            seatedAt = t;
+            CrewP1bTest.cap("玩家坐车长座 → 轻按 Shift：炮手视角就是这具 T0 炮镜（目镜眼点、苏式分划、倍率 1–8）");
+        }
+        if (seatedAt < 0) return;
+        long r = t - seatedAt;
+        // the server's eye every tick (client frames compare against the same tick)
+        Vec3 sl = rec.sightLocal(level, ship);
+        if (sl != null) {
+            Vec3 w = VsPhysics.pointToWorld(ship, sl, false);
+            EYE.put(level.getGameTime(), w);
+            EYE.remove(level.getGameTime() - 200);
+        }
+        CrewDriveIntent di = CrewDrive.intent(CrewP3SScope.shipId);
+        double thr = di == null ? 0 : Math.abs(di.throttle()) + Math.abs(di.steerRight());
+        if (r >= 243 && r <= 251) maxThrottleMouse = Math.max(maxThrottleMouse, thr);
+        if (r >= 311 && r <= 330) maxThrottleManual = Math.max(maxThrottleManual, thr);
+        if (r == 35) {
+            CrewGunOptics o = rec.optics(level, ship);
+            CannonScopeAttachments.Attachment a = CannonScopeAttachments.peek(level, mount);
+            PitchOrientedContraptionEntity poce = CannonScopeAim.contraptionOf(level.getBlockEntity(mount));
+            say("optics " + o);
+            pitchMin = o == null ? Float.NaN : o.pitchMin();
+            check("optics from the hung scope: present, reticle su_tsh, mag 4 / 8, zero 250, gun entity " + (poce == null ? -1 : poce.getId()) + ", side " + (a == null ? 0 : a.side()),
+                    o != null && o.present() && CannonScopeSettings.RETICLE_SU_TSH.equals(o.reticle()) && o.magDefault() == 4f && o.magMax() == 8f && o.rangeZero() == 250
+                            && poce != null && o.poceId() == poce.getId() && a != null && o.side() == a.side());
+            check("sight open: nobody in CannonScopeOccupancy for this mount (occupant " + CannonScopeOccupancy.occupant(level, mount) + ", the player " + CannonScopeOccupancy.isOccupiedBy(level, mount, player.getUUID()) + ")",
+                    CannonScopeOccupancy.occupant(level, mount) == null && !CannonScopeOccupancy.isHeldBy(player.getUUID()));
+            check("crew state GUN with the sight open (" + CrewGun.state(CrewP3SScope.shipId) + ")", CrewGun.state(CrewP3SScope.shipId) == CrewGunRules.GUN);
+        }
+        // view: the gun turns 30 deg/s (1.5 deg/tick) one way for 40 t and back
+        if (r >= 62 && r < 142) {
+            turn(level, mount, r < 102 ? 1.5f : -1.5f);
+            Vec3 w = EYE.get(level.getGameTime());
+            if (firstTraverseEye == null) firstTraverseEye = w;
+            else if (w != null) traverseMove = Math.max(traverseMove, w.distanceTo(firstTraverseEye));
+        }
+        if (r == 145) say(String.format(Locale.ROOT, "the eyepiece moved up to %.2f blocks while the gun turned", traverseMove));
+        // S2 mouse aim: the range follows the cross (walls at 100 / 400 along the player's line of sight)
+        if (r == 262) {
+            Vec3 look = Vec3.directionFromRotation(player.getXRot(), player.getYRot());
+            Vec3 eye = EYE.get(level.getGameTime());
+            say(String.format(Locale.ROOT, "S2 mouse: the player looks (%.3f, %.3f, %.3f)", look.x, look.y, look.z));
+            wall1 = wall(level, eye, look, 100);
+        }
+        if (r == 272) {
+            double d = aimRange();
+            say(String.format(Locale.ROOT, "S2 mouse, wall at 100: lay point %.2f from the sight", d));
+            check(String.format(Locale.ROOT, "S2 mouse aim: the lay point follows the range under the cross - wall at 100 -> %.1f", d), Math.abs(d - 100) < 2.5);
+            unwall(level, wall1);
+            wall1 = null;
+            wall2 = wall(level, EYE.get(level.getGameTime()), Vec3.directionFromRotation(player.getXRot(), player.getYRot()), 400);
+        }
+        if (r == 282) {
+            double d = aimRange();
+            check(String.format(Locale.ROOT, "S2 mouse aim: wall at 400 -> lay point %.1f (the elevation follows the range, P3)", d), Math.abs(d - 400) < 2.5);
+        }
+        // V -> manual (client r 288): lay point = sight + dir x RangeZero (250), whatever the target
+        if (r == 296) {
+            double d = aimRange();
+            check(String.format(Locale.ROOT, "S2 manual, wall at 400: lay point %.3f from the sight (zero range 250 +-0.01)", d), Math.abs(d - 250) <= 0.01);
+            unwall(level, wall2);
+            wall2 = null;
+            wall1 = wall(level, EYE.get(level.getGameTime()), rec.lastAim.subtract(rec.lastSight), 100);
+        }
+        if (r == 304) {
+            double d = aimRange();
+            check(String.format(Locale.ROOT, "S2 manual, wall at 100 in the line: lay point %.3f (still 250 +-0.01: no range correction by hand)", d), Math.abs(d - 250) <= 0.01);
+        }
+        if (r == 306) {
+            pitchBefore = localAngles(ship, rec.lastAim.subtract(rec.lastSight))[1];
+            say(String.format(Locale.ROOT, "S2 manual: local pitch before W %.3f", pitchBefore));
+        }
+        if (r == 336) {
+            double after = localAngles(ship, rec.lastAim.subtract(rec.lastSight))[1];
+            double want = 20 * CrewP3SGunClient.sens;
+            check(String.format(Locale.ROOT, "S2 manual: W held 20 t -> local pitch %+.3f deg (20 x %.2f = %.2f, +-0.1)", after - pitchBefore, CrewP3SGunClient.sens, want),
+                    Math.abs(after - pitchBefore - want) <= 0.1);
+            check(String.format(Locale.ROOT, "S2 manual: no drive input while W traverses (max |throttle|+|steer| %.2f; mouse-mode W before: %.2f)", maxThrottleManual, maxThrottleMouse),
+                    maxThrottleManual == 0);
+            manualDir = rec.lastAim.subtract(rec.lastSight).normalize();
+        }
+        // V -> mouse (client r 345): aim on the line of sight, picking up where the sight was
+        if (r == 352) {
+            Vec3 look = Vec3.directionFromRotation(player.getXRot(), player.getYRot()), dir = rec.lastAim.subtract(rec.lastSight);
+            check(String.format(Locale.ROOT, "S2 back to mouse: lay point vs line of sight %.3f deg (<= 0.5), vs the last manual direction %.3f deg", deg(dir, look), deg(dir, manualDir)),
+                    deg(dir, look) <= 0.5 && deg(dir, manualDir) <= 0.5);
+            unwall(level, wall1);
+            wall1 = null;
+        }
+        // occupancy: someone occupying the scope (the modern scope's way in) -> the crew yields (HAND)
+        if (r == 360) {
+            check("occupancy: sight open, crew gunner not in CannonScopeOccupancy (" + CannonScopeOccupancy.occupant(level, mount) + ")",
+                    CannonScopeOccupancy.occupant(level, mount) == null && !CannonScopeOccupancy.isOccupiedBy(level, mount, player.getUUID()));
+            CannonScopeOccupancy.tryOccupy(level, mount, player.getUUID());
+            say("OCCUPY: the scope occupied through CannonScopeOccupancy.tryOccupy (stand-in for the modern scope's entry; the only online player)");
+        }
+        if (r == 368) {
+            check("someone holds the scope -> owner HAND, state HAND_OWNED (" + rec.owner(level, ship) + ", " + CrewGun.state(CrewP3SScope.shipId) + ")",
+                    rec.owner(level, ship) == CrewGunRules.OWNER_HAND && CrewGun.state(CrewP3SScope.shipId) == CrewGunRules.HAND_OWNED);
+            CannonScopeOccupancy.release(level, mount, null);
+        }
+        if (r == 378) check("released -> the crew lays again (state " + CrewGun.state(CrewP3SScope.shipId) + ")", CrewGun.state(CrewP3SScope.shipId) != CrewGunRules.HAND_OWNED);
+        // forged main-channel packets from the crew gunner (client r 395)
+        if (r == 392) {
+            firesBefore = rec.fires;
+            roundsBefore = CrewAmmoStore.counts(level, ship, level.getGameTime(), true);
+            rzBefore = CannonScopeSettings.readRangeZero(CannonScopeAttachments.peek(level, mount).stack());
+        }
+        if (r == 405) {
+            int[] n = CrewAmmoStore.counts(level, ship, level.getGameTime(), true);
+            int rz = CannonScopeSettings.readRangeZero(CannonScopeAttachments.peek(level, mount).stack());
+            int gotFire = RadarAddonNetwork.serverGot(CannonScopeFirePacket.class), gotRz = RadarAddonNetwork.serverGot(CannonScopeRangeZeroPacket.class);
+            check(String.format(Locale.ROOT, "forged CannonScopeFirePacket / CannonScopeRangeZeroPacket (received %d / %d): no shot (%d -> %d), rounds %d/%d/%d -> %d/%d/%d, zero %d -> %d, crew gunner not the scope's occupant",
+                            gotFire, gotRz, firesBefore, rec.fires, roundsBefore[0], roundsBefore[1], roundsBefore[2], n[0], n[1], n[2], rzBefore, rz),
+                    gotFire == 1 && gotRz == 1 && rec.fires == firesBefore && n[0] == roundsBefore[0] && n[1] == roundsBefore[1] && n[2] == roundsBefore[2]
+                            && rz == rzBefore && !CannonScopeOccupancy.isOccupiedBy(level, mount, player.getUUID()));
+        }
+        // hull 12 deg nose down (static): manual, S held -> the mount's own lower limit
+        if (r == 410) {
+            ServerShip s = (ServerShip) ship;
+            s.setStatic(true);
+            Quaterniond rot = new Quaterniond().rotateZ(Math.toRadians(-12)).mul(s.getTransform().getShipToWorldRotation());
+            VSGameUtilsKt.getShipObjectWorld(level).teleportShip(s, new ShipTeleportDataImpl(s.getTransform().getPositionInWorld(), rot,
+                    new Vector3d(), new Vector3d(), VSGameUtilsKt.getDimensionId(level), 1.0));
+        }
+        if (r == 418) {
+            Vec3 fwd = VsPhysics.directionToWorld(ship, new Vec3(1, 0, 0), false);
+            say(String.format(Locale.ROOT, "TILT: hull forward now (%.3f, %.3f, %.3f) = %.1f deg nose down", fwd.x, fwd.y, fwd.z, -Math.toDegrees(Math.asin(fwd.y))));
+            CrewP1bTest.cap("车体前倾 12°：手动转炮按住 S 压到底 → 停在炮座本地下限（不是世界角）");
+        }
+        if (r == 530) {
+            Vec3 dir = rec.lastAim.subtract(rec.lastSight);
+            double[] la = localAngles(ship, dir);
+            double world = Math.toDegrees(Math.asin(dir.normalize().y));
+            Vec3 fwd = VsPhysics.directionToWorld(ship, new Vec3(1, 0, 0), false);
+            double tilt = -Math.toDegrees(Math.asin(fwd.y));
+            check(String.format(Locale.ROOT, "hull %.1f deg nose down, S held: local pitch %.2f vs the mount's lower limit %.2f (+-0.5); world pitch %.2f", tilt, la[1], pitchMin, world),
+                    tilt >= 10 && Math.abs(la[1] - pitchMin) <= 0.5);
+        }
+        if (r == 540) {
+            server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "radar_crew leave");
+            say("leave command; riding " + player.getVehicle());
+        }
+        if (r == 552) check("got off (" + !(player.getVehicle() instanceof CrewSeatEntity) + ")", !(player.getVehicle() instanceof CrewSeatEntity));
+        if (r == 560) CrewP3SScope.finish(server);
+    }
+
+    /** The CBC mount turned by the bench (the gun itself is the recording back end: nothing else turns it). */
+    static void turn(ServerLevel level, BlockPos mount, float step) {
+        if (level.getBlockEntity(mount) instanceof CannonMountBlockEntity cm) {
+            cm.setYaw(cm.getYawOffset(1f) + step);
+            cm.sendData();
+        }
+    }
+}

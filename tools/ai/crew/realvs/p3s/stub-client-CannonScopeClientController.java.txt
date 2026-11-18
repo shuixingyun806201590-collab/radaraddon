@@ -1,0 +1,28 @@
+package com.yourname.radaraddon.client;
+
+/**
+ * CREW-P3S bench stand-in for the scope's own (stand-alone) client controller: never active - S1 closed stand-alone entry, the
+ * crew sight does not use it (layer contract). CannonScopeOptics.render (not used by the crew HUD, which calls renderBattery)
+ * and CannonScopeEnterClient read these.
+ */
+public final class CannonScopeClientController {
+    private CannonScopeClientController() {}
+
+    public static boolean isActive = false;
+
+    public static float effectiveFovDeg() {
+        return 70f;
+    }
+
+    public static int rangeZero() {
+        return 0;
+    }
+
+    public static float[] milTable() {
+        return new float[0];
+    }
+
+    public static float zeroMil() {
+        return 0f;
+    }
+}
