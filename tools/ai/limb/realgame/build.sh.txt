@@ -91,7 +91,14 @@ REAL="$J/limb/*.java $J/vs2/VsFootInducer.java $J/vs2/ReflectCache.java $J/vehic
  $J/crane/rig/CraneRigMath.java $J/crane/rig/CraneRigLayout.java $J/crane/CraneHoistMath.java $J/crane/TelescopicBoomMath.java
  $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java"
 export JAVA_TOOL_OPTIONS=
-javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$(cat $CP)" -d $T/out $(find $T/src -name '*.java') $REAL 2>&1 | grep -v '^Note:' || true
+# LIMB-4 (11-18): javac's own exit status - an error in any source fails the build (it used to pass with a part of the classes
+# missing when LimbGameTest itself compiled: a stand-in without a method R3i's LimbWalk calls)
+if ! javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$(cat $CP)" -d $T/out $(find $T/src -name '*.java') $REAL > $T/javac.log 2>&1; then
+	grep -v '^Note:' $T/javac.log
+	echo "COMPILE FAILED"
+	exit 1
+fi
+grep -v '^Note:' $T/javac.log || true
 [ -f $T/out/com/yourname/radaraddon/selftest/LimbGameTest.class ] || { echo "COMPILE FAILED"; exit 1; }
 cp -r $T/out/* $T/jar/
 R=$SRC/src/main/resources
