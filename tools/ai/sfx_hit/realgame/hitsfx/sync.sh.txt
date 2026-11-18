@@ -15,7 +15,9 @@ cp $J/mixin/cbc/MixinCannonProjectileHitSfx.java $J/mixin/cbc/MixinCannonProject
 cp $H/RadarAddonMod.java.txt $D/RadarAddonMod.java
 cp $H/ModParticles.java.txt $D/init/ModParticles.java
 cp $H/ShipAnchor.java.txt $D/vs2/ShipAnchor.java
-cp $H/ShaderPipelineCompat.java.txt $D/client/ShaderPipelineCompat.java
+# the real ShaderPipelineCompat (MC / Forge / reflection only): no Oculus -> no pack; Oculus + BSL -> the real eyes route.
+# SFX_FAKEPACK=1 takes the stand-in instead (-Dsfx.fakepack=true pretends BSL is on without Oculus).
+if [ "$SFX_FAKEPACK" = 1 ]; then cp $H/ShaderPipelineCompat.java.txt $D/client/ShaderPipelineCompat.java; else cp $J/client/ShaderPipelineCompat.java $D/client/; fi
 cp $H/HitSfxVideoDriver.java.txt $D/selftest/HitSfxTestDriver.java
 A=$R/src/main/resources/assets/radaraddon; mkdir -p $T/res/assets/radaraddon/particles $T/res/assets/radaraddon/textures/particle
 cp $A/particles/hit_spark.json $A/particles/hit_glow.json $A/particles/hit_decal.json $T/res/assets/radaraddon/particles/

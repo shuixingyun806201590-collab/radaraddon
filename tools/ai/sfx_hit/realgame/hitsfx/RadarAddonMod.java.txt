@@ -7,6 +7,7 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
  */
 @Mod("radaraddon")
 public class RadarAddonMod {
+  public static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();   // the real ShaderPipelineCompat logs here
   public RadarAddonMod() {
     var bus = FMLJavaModLoadingContext.get().getModEventBus();
     com.yourname.radaraddon.sfx.hit.HitSfxSounds.SOUND_EVENTS.register(bus);

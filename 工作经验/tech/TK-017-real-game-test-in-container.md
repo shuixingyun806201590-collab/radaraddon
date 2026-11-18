@@ -35,6 +35,11 @@
 - 读：`python3 tools/ai/spark_report.py <那个文件> "<词>" "Render thread,Server thread,Physics"`（文件格式与网页版相同）。
 - 数字怎么用：Linux 下 spark 走 async-profiler，记的是 CPU 时间；软件渲染下渲染线程的绝对值没有意义。可用的是**同一线程里各部分的比例**和**改动前后的对比**；服务端线程、物理线程的占比可参考。
 
+## 容器里跑光影（VFX-HIT-2，11-18 跑通）
+- Oculus 1.8.0 + Embeddium 0.3.31 + BSL v8.4 在 llvmpipe（GL 4.5）上能进世界，日志有 `Using shaderpack: BSL_v8.4.zip`。只在这一轮放进 `mods/`、`shaderpacks/` 并写 `config/oculus.properties`，跑完删掉；下载放单独目录、核对 sha512。
+- 光影下首次建地形很慢：驱动要整体推迟（`-Dsfx.lead=400`），否则第一道还在“Loading terrain”。
+- 测光影分支必须用**真** `ShaderPipelineCompat`（只靠反射找 Oculus），替身恒为“无光影”，跑出来的只是原版路径在光影下的样子。细节见 `tools/ai/sfx_hit/realgame/README.md`。
+
 ## 玩家实机怎么查（用户整合包）
 - `/radar_airc`：每条船的舱数、水量、求解耗时、钩子是否生效。
 - `/radar_airc here`：脚下、眼睛、准星所指方块前后各一点算什么（船壳 / 舱外 / 第几舱、容积、水量、水面高度、开口数），以及所指方块的全名、状态、是否算水密。**画面不对先要这几行，再改代码。**

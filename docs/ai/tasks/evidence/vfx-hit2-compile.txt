@@ -1,0 +1,24 @@
+VFX-HIT-2 acceptance 4d (and VFX-HIT-1 review fixes 8.2): compile check in the container at 43459b3a3.
+Classpath: TK-017 kit (MC 1.20.1 official names + Forge 47.2.0 with its AT applied by the kit's ApplyAt only for the test mod,
+CBC 5.8.2, Create 0.5.1.j; no VS / TAOV / JSR305 / other mod jars).
+
+1) Test mod (real sfx/hit/*, client HitSfx*/HitVfx*, client/particle/Hit*, vs2 ShipAnchorCodec/Point/Transform, 5 CBC mixins,
+   stand-ins for RadarAddonMod / ModParticles / ShipAnchor / ShaderPipelineCompat): 0 errors; ART -> SRG jar loads in Forge
+   (container runs 4, 5 and the BSL run).
+
+2) Whole changed set: javac -proc:none -sourcepath src/main/java over the 26 .java files added or changed since 39f892206:
+   12964 errors in total (missing VS / TAOV / other mod jars, pre-existing; more files pull in more of the mod than in VFX-HIT-1)
+   errors inside the 26 changed files: 72; on added lines: 4
+   init/ModParticles.java:62,64,67  SimpleParticleType(boolean) has protected access
+       - no Forge access transformer on the container classpath; the 22 existing registrations in the same file give the
+         same error (e.g. backface_chip). Not a real error.
+   vs2/ShipAnchor.java:48           cannot find symbol @Nullable
+       - javax.annotation (JSR305) is not on the container classpath; the same import and annotation were already at :22 and
+         :33 before this branch. Not a real error.
+   Nothing else on added lines.
+
+3) Offline tests on 43459b3a3:
+   tools/ai/test_hit_vfx.py           CHECKS pass=99 fail=0, SOURCE contract (4b) ok; --mutate 39/39 killed
+   tools/ai/test_hit_vfx_wire.py      WIRE pass=16 fail=0 (real FriendlyByteBuf, --cp=<kit cp.txt>)
+   tools/ai/test_hit_sfx.py           CHECKS pass=188 fail=0, SOURCE contract ok; --mutate 22/22 killed
+   tools/ai/sfx_hit/vfx_textures.py --check   ok
