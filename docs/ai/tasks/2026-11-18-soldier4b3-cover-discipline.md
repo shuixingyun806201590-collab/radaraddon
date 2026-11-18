@@ -232,9 +232,9 @@
   - spark：同场景 ≤ 4B1 基线 × 1.10。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送，提交号：`feat/soldier-3` 上 2a14186a7（代码 + 离线测试）、acaa34067（台架）、2627a503b（代码审查 r1 M1–M6、S1–S10）、1f167d3d5（r2 N1、S11、S12）、80e941d28（到位/回原位按格判）、8f078ae8d（批量 r1：同一目标两次结算隔 GAP）、937bbc813（批量 r2：按目标记结算时刻）；录像与结果见本段之后的提交。
+- [x] 已推送，提交号：`feat/soldier-3` 上 2a14186a7（代码 + 离线测试）、acaa34067（台架）、2627a503b（代码审查 r1 M1–M6、S1–S10）、1f167d3d5（r2 N1、S11、S12）、80e941d28（到位/回原位按格判）、8f078ae8d（批量 r1：同一目标两次结算隔 GAP）、937bbc813（批量 r2：按目标记结算时刻）、ecca54a8f（审查 r3 V1：探身/缩回路径精度 0）；录像与结果见本段之后的提交。
 - [x] 编译：soldier 包随台架单独编译 0 错误（`build.sh.txt`）；整包编译由整合会话做
-- [x] 测试和变异体：`soldier checks: 16121 passed, 0 failed`；变异体 130 个全杀；pre-S8 基线合同照旧失败（24 条）
+- [x] 测试和变异体：`soldier checks: 16122 passed, 0 failed`（V1 后）；变异体 130 个全杀（`937bbc813` 上全集；V1 只加合同测试）；pre-S8 基线合同照旧失败（24 条）
 - [x] 新测试在基线上失败：把当前测试拷进基线 `7ce7bfbe2` 运行，编译即失败（`error: file not found: …/SoldierBurst.java`：新纯类不存在）
 - [x] 无吞异常；`SoldierBurst` 随射手实体（死亡时结算 `flush`，过期 STALE 丢弃），`SoldierClaims` 随小队（死亡 `release`，200 tick 过期）
 - [x] 协议、注册 ID：未改；NBT 只加 `FsHoldYaw`（只在 `FsHold` 存在时写；台架存读档往返 true，旧档取身体朝向 true）
