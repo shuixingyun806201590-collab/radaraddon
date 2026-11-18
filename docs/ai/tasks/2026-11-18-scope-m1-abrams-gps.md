@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿，待审卡（整合会话开 Opus 审卡）；§7 Q1–Q9 待用户拍板，Q1、Q2、Q4 挡开工，其余按建议先做
+- 状态：草稿，审卡中（Opus 审卡会话 session_01AcTM7NgFsqhDjPcHCzwJK5）；§7 Q1–Q9 用户 11-18 已拍板，卡已按拍板改（Q1 保留方块 + 车组入口，Q2 GHPC 键）
 - 来源：[PL-025](../plans/PL-025-scope-m1-abrams-gps-20261118.md)。用户 11-18 原话：“那就是类似于GHPC的艾布拉姆斯的就行 需要你在网上查找资料”；P3S 拍板 S3：“现代炮镜估计完全重置，专门补设定的时候给你”；S1：“炮镜就专门给车组使用了”；S4：“一个炮手只能用一个炮镜，并且也只能操纵一门炮和并列机枪”。参考截图 [`assets/scope-m1/`](../assets/scope-m1/README.md)（只作内部参考，**不进模组资源**）。
 - 执行：SCOPE-M1 会话（Claude Opus 5.5 / 高，整合会话 11-18 派发）；允许替代：无
 - 准入：能推送 GitHub、能在 TK-017 容器真客户端跑（台上装 CBC，没有 TAOV；光影轮放 Oculus + BSL）
@@ -19,19 +19,26 @@
   - P3S / P3T 进行中的文件：改之前先与 CREW（session_01AcTM7PVjPjDZbNL42FkLrE）/ TURRET（session_01AcTM7NnnYVpQoXMGdj6qam）对齐，见 §3.7。
 
 ## 1 玩家可见结果
-1. **挂法（方案 A）**：拿现代炮镜（I 型 / II 型）点 CBC 炮座（P3T 合后也可点新炮塔耳轴）→ 挂上，同 T0 炮镜的挂、取、左右翻转。一门炮只能挂一具（T0 或现代二选一）。
-2. **车组专用**：坐任一乘员座轻按 Shift → 打开的炮手视角就是 M1 主瞄。没有其他入口：放置旧方块、手持绑定物品、坐炮长椅（`Seat2Entity`）一律不进镜，提示“现代炮镜只能挂在炮上、在乘员座轻按 Shift 使用”。
+> **用户 11-18 拍板**（整合会话转达）：Q1 **保留放置方块**，旧用法不变，另加车组入口，两条路并存；Q2 **照 GHPC 键**（E 测距、T 热像、LCtrl+T 极性），炮镜打开时吞背包 / 聊天键；Q3 I 型 = 日间 + 测距 + 火控，II 型加热像与极性，去掉微光；Q4 战斗距离 500 m；Q5–Q9 按建议。原方案 A（挂件化）作废，§3.1 已按此重写。
+
+1. **放置与绑定（旧用法不变）**：现代炮镜（I 型 / II 型）照旧放置方块、拿物品绑定到炮座（`ModernCannonScopeBind`）；P3T 合后可绑定新炮塔耳轴（随 P3T 的 `isMount`）。
+2. **两条入口并存**：
+   - **单独使用**（旧入口：点方块、坐 `Seat2Entity` 手持绑定物品）照旧可进镜，画面、按键换成 M1；开火、归零、测距包在服务端补齐校验（§3.1.2，关掉 P3S 抽查 B1 的同类漏洞）。
+   - **车组入口**：车上有现代炮镜绑定到车组那门炮，坐任一乘员座轻按 Shift → 打开的炮手视角就是 M1 主瞄。
+   - 互斥：同一门炮同一时刻只有一条路在用（§3.1.3）；被挡的一方提示“车组正在使用这具炮镜” / “有人在单独使用这具炮镜”。
 3. **画面**（照参考图）：
    - 圆形视场，外圈全黑；
    - 中心小方框 + 方框中心十字点；方框上下左右各一短线；左右两侧各上下两条水平刻线；视场左右边缘各一小段水平标记；
    - 视场下方黑底绿色**七段数码** 4 位测距值（如 `1850`）；数码左上一个小方块 = “已装填可射击”；数码上方一道横杠 = 多回波；右侧 `F` = 故障（热像未就绪 / 测距失败），左侧一个字母 = 当前弹种（Q5）。
 4. **倍率**：滚轮在 3× / 10× 两档间切（宽 / 窄视场）。热像宽视场下中央画四个角框，框出窄视场范围（GHPC 做法）。
-5. **激光测距**（默认右键，Q2）：
+5. **激光测距**（E，用户 11-18 Q2）：
    - 读数 = 镜线方向第一个（或末一个，Q6）回波距离，四舍五入到 5 m；有效 200–4000 m 自动送火控；
    - < 200 m 或没打到：闪 `0000`，**保留上一次距离**；4005–7990 m：读数闪烁，不送火控（实车规则）；
    - 测距一下 → 火控立即：按这个距离和当前弹种给**超高**；按测距前 1 秒你的跟踪角速度 × 距离 × 飞行时间给**提前量**。炮管和炮塔偏到目标前方，**分划不动**（分划 = 你的镜线），炮管实际指向另画一个小点（Q8）。
-   - 清提前量：Ctrl + 右键（GHPC 有 Ctrl+E）。换弹种后下一发装入时自动按新弹种重算超高，提前量保留。
-6. **日间 / 热像**（只 II 型，Q3）：N 键切换；Ctrl + N 切白热 / 黑热。热像是绿色单色、低分辨率感、轻微扫描线和噪点；发热的车辆、生物、开火的炮明显更亮（白热）或更暗（黑热）。热像开机有 3 秒“冷却中”（屏上 `F` 闪，Q7）。
+   - 清提前量：LCtrl + E（GHPC 同键）。换弹种后下一发装入时自动按新弹种重算超高，提前量保留。
+   - 提前量与自动超高只在**车组入口**有（要经 `GroundGunnery`）；单独使用时测距结果自动设为归零距离（旧弹道表），没有提前量。
+6. **日间 / 热像**（只 II 型，用户 Q3）：T 切换；LCtrl + T 切白热 / 黑热（用户 Q2）。
+   - 炮镜打开时 E 不开背包、T 不开聊天；退出炮镜后恢复。Esc、F1–F12 不受影响；退出照旧（车组：轻按 Shift；单独：原退出方式）。热像是绿色单色、低分辨率感、轻微扫描线和噪点；发热的车辆、生物、开火的炮明显更亮（白热）或更暗（黑热）。热像开机有 3 秒“冷却中”（屏上 `F` 闪，Q7）。
 7. 开火 = 左键，换弹 = R（同 P3 不变）。手动转炮（P3S 的 V 键）在 M1 镜里同样可用。
 8. 光影：装 Oculus + BSL 时，热像照样是绿色热像，HUD（分划、数码）不被光影染色。
 
@@ -78,17 +85,39 @@
 
 ## 3 设计（定死；带 Q 号处按 §7 建议先做，用户改了再改卡）
 ### 3.0 分段
-- **M1a**（服务端 + 协议）：挂件化、车组专用、测距、火控（超高 / 提前量 / 弹种）。
+- **M1a**（服务端 + 协议）：两条入口与互斥、单独入口服务端校验、测距、火控（超高 / 提前量 / 弹种）、吞键。
 - **M1b**（客户端 HUD）：M1 分划、圆形视场、七段数码、符号、3× / 10×、四角框、炮管指向点。
 - **M1c**（客户端热像）：绿色热像、极性、冷却、扫描线 / 低分辨率、Oculus/BSL 验证。
 - 每段单独推送、单独报审；M1b、M1c 依赖 M1a 的状态位，可并行写。
 
-### 3.1 挂件化与车组专用（M1a，方案 A）
-- `item/ModernCannonScopeItem.useOn`：点到 `CannonScopeAim.isMount`（P3T 合后加 `turret_trunnion`，由 P3T 的同一判定提供）→ 走 `CannonScopeAttachments.install(sl, mount, one, side)`，与 `CannonScopeItem.useOn` 同逻辑；点其他方块 → 照旧放置方块（`super.useOn`，方块只作装饰，Q1）。
-- 挂件取 / 翻转：沿用 T0 的空手 Shift 取下、扳手翻转（`CannonScopeInteract`，P3S 只在 `tryEnter` 前加拒绝，不影响取 / 翻）。
-- 入口拒绝（服务端，主通道包不改）：`ModernCannonScopeOps.tryEnter / enterAt / enterFromBlock` 开头 → 发提示、return；`GunnerSeatOps.onMount` 的进镜分支删（离座 `forceRelease` 保留，用于清旧占用）；`CannonScope1Block.use` 进镜分支改提示。
-- 新顶层类 `cannon/ScopeKind`（纯函数）：`kind(ItemStack)` → `T0 / M1_DAY（cannonscope_1）/ M1_TIS（cannonscope_2）/ NONE`（Q3）。
-- 渲染：`CannonScopeWorldRenderer` / `CannonScopeContraptionRenderer` 按 `ScopeKind` 选模型（现代炮镜用自己方块模型的缩小版），只加分支。
+### 3.1 放置方块 + 两条入口（M1a；用户 11-18 Q1，取代原方案 A 挂件化）
+#### 3.1.1 保留不变
+- 方块 `CannonScope1Block`、BE 键 `MountX/Y/Z, CamFwd, CamSide, Rcws`、物品绑定 NBT、`ModernCannonScopeOps` 的绑定 / 进镜流程、`GunnerSeatOps.onMount` 自动进镜，全部保留。
+- 新顶层类 `cannon/ScopeKind`（纯函数）：`kind(Block / ItemStack)` → `M1_DAY（cannonscope_1）/ M1_TIS（cannonscope_2）/ T0 / NONE`。
+
+#### 3.1.2 单独使用的服务端校验（关 P3S 抽查 B1 的同类漏洞；主通道包字段不改、不升协议）
+现状：`CannonScopeFirePacket` → `ScopeTaovBridge.tryFire`、`CannonScopeRangeZeroPacket` 只查 `CannonScopeOccupancy.isOccupiedBy`，不查座位、距离、速率。新增顶层类 `cannon/ScopeAloneGuard`（纯判定 + 胶水），以上两个包和 `ModernCannonScopeActionPacket`（测距）的服务端处理在原检查**之后**都过它：
+1. 占用：`isOccupiedBy(player, mount)`（原有）；
+2. 距离：玩家世界位置（`CampaignIntel.playerPos` 换算、过 `inWorld`）到炮座世界位置 ≤ `ModernCannonScopeOps.ENTER_RANGE`（24 格），船上炮座经 `VsPhysics.pointToWorld`（TK-018 #10）；
+3. 存活与不在车组：玩家活着；该炮座没有被车组持有（§3.1.3 `crewHolds`）；
+4. 速率：开火每 4 刻最多 1 次、归零每 2 刻最多 1 次、测距每 10 刻最多 1 次，按玩家 UUID 计，登出 / 停服清；
+5. 不过 → 丢包，记一行 `[ScopeGuard] drop <包> <原因> <玩家>`（每玩家每 5 秒限 1 行）。
+- 不过 `GroundGunnery`：单独使用是玩家亲手装填、亲手开 CBC 炮（旧行为），弹药是玩家自己塞进炮闩的，不经车组弹药记账；校验保证“只有站在炮旁、正占着这具炮镜的人才能开这门炮”。
+- 也作用于 T0 的同一个包（T0 单独入口 P3S 已关，校验只会更严）。
+
+#### 3.1.3 互斥（按炮座，服务端判）
+- 车组 → 单独：车组那门炮被车组持有（`CrewGun` 会话 GUN 状态）时，单独进镜请求在 `ModernCannonScopeOps.enterAt` 开头拒绝（“车组正在使用这具炮镜”）。需要 CREW 侧只读查询 `CrewGun.crewHolds(level, mountPos)`（§3.7）。
+- 单独 → 车组：有人单独占着这具炮镜时，P3 已有的 `scopeHeld`（`CannonScopeOccupancy.occupant` 每刻现查）判 HAND，车组让位、屏上“有人在手动操炮”（不改）。
+- 同一刻双方都请求：服务端单线程，先到先得；后到者按上两条被拒。
+
+#### 3.1.4 车组入口找炮镜
+- `CrewScopeRead`（CREW 抽出的炮镜读取，§3.7.1）多认现代炮镜：在本船**已有方块实体**（`ExistingBlockEntities`，TK-018 #12）里找 `ModernCannonScopeBlockEntity`，其 `MountX/Y/Z` = 车组那门炮的炮座（船坞坐标比船坞坐标）→ `kind = ScopeKind`。按船缓存 20 刻，回池 / 删船清（TK-018 #1）。
+- 同一门炮既挂 T0 又有现代炮镜绑定：用现代炮镜（一个炮手一具炮镜，S4）。
+- 眼点：用 BE 的 `CamFwd / CamSide` 按炮实体合成（同 `CannonScopeAim.sampleModernSight` 的算式），客户端按客户端炮实体逐帧算（P3S N2）。
+
+#### 3.1.5 单独使用的 M1 化（客户端）
+- `CannonScopeClientController` 的 modern 分支：HUD 换成 §3.4 的 `CrewM1Hud`（同一绘制类，传入读数）；按键换成 §3.5 的 KeyMapping（替换裸 GLFW N / R）；去掉 `VIEW_NV`（`ModernCannonScopeNvEffects` 类保留不删，无入口）。
+- 测距：沿用 `ModernCannonScopeActionPacket.lase` → `laseOccupied`；服务端把 `LASE_MAX` 改用 §3.3 的回波规则（共用 `CrewLaser`），`OK` 时直接把该炮座归零距离设为读数（服务端改，不经客户端归零包），回包沿用 `ModernCannonScopeRangePacket`（字段不变：`hit` = OK，`range`）。多回波 / FAR 在单独使用里不显示（主通道包不加字段）。
 
 ### 3.2 optics 扩展（M1a；与 P3S 对齐后落）
 - `CrewGunOptics` 加 `byte kind`（0 = 通用，1 = T0，2 = M1 日间，3 = M1 热像），P3S 的 S2C `CrewGunOpticsPacket` 带上（P3S 未合则在 P3S 合并后的协议上 +1，见 §3.5）。
@@ -119,8 +148,14 @@
 
 ### 3.5 网络 / 存档
 - `radaraddon:crew`：在 P3S 合并后的版本上 +1（预计 `"3"` → `"4"`；若 P3T 也升，按合线顺序顺延，合并时由后合者改号）。改动：`CrewGunPacket.flags` 新位；`CrewGunStatusPacket` 加 `gunYaw/gunPitch`；`CrewGunOpticsPacket` 加 `kind`；新增 `CrewLaseResultPacket`。两端 `PROTOCOL::equals`，混版本登录即拒。
-- 主通道不动；无新 Registry ID / NBT / SavedData；挂件表沿用（`Item` 键本来存物品 ID）。语言键只加（`crew.radaraddon.m1_*`、按键名）。
-- 新按键（`CrewGunKeys`，可改键）：测距（默认鼠标右键，Q2）、热像（N）、极性（无独立键：Ctrl + 热像键）、清提前量（无独立键：Ctrl + 测距键）、首 / 末回波（默认不绑定，Q6）。
+- 主通道不动；无新 Registry ID / NBT / SavedData；现代炮镜方块 BE 键、物品绑定键照旧读写。语言键只加（`crew.radaraddon.m1_*`、按键名）。
+- 新按键（`CrewGunKeys`，可改键；用户 11-18 Q2 照 GHPC）：测距 E、热像 T、极性 = LCtrl + 热像键、清提前量 = LCtrl + 测距键、首 / 末回波（默认不绑定，Q6）。车组入口与单独使用共用这组 KeyMapping。
+- 吞键（新顶层类 `crew/client/ScopeKeySwallow`，`ClientTickEvent` START，早于 `Minecraft.handleKeybinds`）：
+  - 只在“M1 镜打开”（`CrewGunView` M1 激活或 `CannonScopeClientController` modern 激活）且 `mc.screen == null` 时生效；
+  - 对 `options.keyInventory`、`options.keyChat`、`options.keyCommand` 做 `while (consumeClick())` —— **只吞与测距键 / 热像键当前绑定相同按键的那几个**（玩家改了键就不吞）；
+  - 不碰 Esc（不是 KeyMapping，由 `KeyboardHandler` 处理）、F1–F12、Shift、数字键；
+  - 镜关闭的同一刻停止吞键；
+  - 控制设置界面里会显示键冲突（红字），属预期，语言键加一行说明。
 
 ### 3.6 热像（M1c）
 - 不新写热像，**复用 `LaserPodFlirEffects` 整条链**：
@@ -156,9 +191,11 @@
    e. `test_crew_rules` 分层契约 + 变异覆盖：速度 0 时与旧 `aim` 等价；手动模式不带提前量。
 3. 协议：P3S 升 3，本卡 4；P3T B 段不加包、版本随 P3S，无冲突。
 4. 位与 id：`CrewGunPacket.flags` bit0 view、bit1 manual 已占，本卡 bit2 lase / bit3 dump / bit4 lastReturn；`CrewGunStatusPacket.flags` 已占 1/2/4/8，本卡新位从 16 起，`gunYaw/gunPitch` 追加在包尾；`CrewNetwork` id 0–3 已占，`CrewLaseResultPacket` = **4**。
-5. 键与滚轮（本卡写死）：M1 下**保留** V 切鼠标 / 手动、手动时 WASD 转炮且车辆收不到 WASD、手动时 Ctrl + 滚轮调转速；普通滚轮在 M1 下改为 3× / 10× 两档（不连续）。Ctrl + 右键（清提前量）与 Ctrl + 滚轮不冲突。
+5. 键与滚轮（本卡写死）：M1 下**保留** V 切鼠标 / 手动、手动时 WASD 转炮且车辆收不到 WASD、手动时 Ctrl + 滚轮调转速；普通滚轮在 M1 下改为 3× / 10× 两档（不连续）。LCtrl + E（清提前量）、LCtrl + T（极性）与 Ctrl + 滚轮不冲突。
 6. 视点：M1 日间 / 热像沿用 `CrewGunView` 的 `eyeWorldOnPoce` + 船渲染变换（P3S N2），不回退服务端坐标。
 7. P3S 已在 `CannonScopeInteract` / `CannonScopeBlock` 加单人进镜拒绝（`ALONE_ENTRY=false`）；本卡改现代炮镜入口时保留它。
+
+8. （用户 11-18 Q1 新增）互斥需要 CREW 侧只读查询 `CrewGun.crewHolds(level, mountPos)`：该炮座此刻是否被车组 GUN 会话持有（船坞坐标比船坞坐标）。本卡加、CREW 审；只读，不改会话状态。
 
 ### 3.8 明确不做
 - 车长独立热像观察镜（CITV）、车长超越；
@@ -166,7 +203,7 @@
 - 并列机枪（CREW-P3C）；
 - 手动调距离（GHPC 的 Ctrl + 滚轮），以及战斗距离之外的“应急火控模式”；
 - 实车的 TIS standby 档、对比度 / 灵敏度旋钮；
-- 旧方块 / 旧绑定物品自动迁移成挂件。
+- 现代炮镜改挂件（用户 11-18 Q1 否决）。
 
 ## 4 验收（不许删改；要改先在卡上申请）
 ### 4.1 纯测试（离线，调真生产类）
@@ -176,9 +213,13 @@
 4. `CrewM1ReticleTest`：1280×720、直径 = 662 px → 方框边长 36 ± 1 px、中心与屏中心偏差 ≤ 0.5 px；两侧刻线左右对称（误差 ≤ 1 px）。
 5. `ScopeKindTest`：`cannon_scope` → T0，`cannonscope_1` → M1_DAY，`cannonscope_2` → M1_TIS，其他 → NONE。
 6. 变异：去掉提前量（`leadVel` 置 0）→ 测 2 失败；`INVALID` 时覆盖已存距离 → 测 1 的配套断言失败。
+7. `ScopeAloneGuardTest`（用户 11-18 Q1 附加的伪造包反例）：未占用者 → 拒；占用者距炮座 25 格（世界坐标）→ 拒；占用者 10 格 → 过；船上炮座以船坞坐标传入时按世界坐标判；炮座被车组持有 → 拒；开火第 2 包在 3 刻内 → 拒、第 4 刻 → 过。变异：去掉距离判 → 本测失败。
+8. `ScopeKeySwallowTest`（纯判定）：镜开 + 无界面 + 测距键 = E + 背包键 = E → 吞背包；测距键改成 G → 不吞背包；镜关 → 不吞；有界面（`screen != null`）→ 不吞；Esc / F3 永不在吞的集合里。
 ### 4.2 容器真客户端（TK-017；CBC 在台，无 TAOV）
-1. 车组专用：手持绑定现代炮镜坐 `Seat2Entity` → 不进镜、有提示；点旧方块 → 不进镜、有提示（日志 + 截图）。
-2. 挂件：现代炮镜挂到炮座 → 乘员座轻按 Shift 进 M1 主瞄；取下后 ≤ 20 刻回到 P3 通用视角（日志）。
+1. 两条入口：放现代炮镜方块并绑定炮座 → (a) 点方块单独进镜成功，画面是 M1；(b) 同炮在船上、坐乘员座轻按 Shift → 车组 M1 主瞄。拆掉方块后 ≤ 20 刻车组回到 P3 通用视角（日志 + 截图）。
+2. 互斥：车组在镜中时另一玩家点方块 → 被拒、提示；单独使用中时车组轻按 Shift → 视角打开但显示“有人在手动操炮”、不转炮（日志）。
+2b. 伪造包（用户 11-18 Q1）：测试驱动直接发 `CannonScopeFirePacket` / `CannonScopeRangeZeroPacket`：(a) 未占用玩家；(b) 占用后走到 30 格外；(c) 每刻 1 包连发 20 刻 → (a)(b) 0 发、归零不变；(c) 最多 5 发；日志各有 `[ScopeGuard] drop`。正常占用者在炮旁开火仍成功（正例）。
+2c. 吞键：M1 镜中按 E → 发出测距、`mc.screen` 仍为 null（不开背包）；按 T → 切热像、不开聊天；按 Esc → 暂停菜单照常打开；按 F3 → 调试屏照常；退出镜后按 E → 背包打开、按 T → 聊天打开（日志打印 `mc.screen` 类名 + 截图）。
 3. 测距精度：在 150 / 600 / 1850 m（DH 不在台，用强加载区块的墙）各测 3 次 → 150 m 闪 `0000` 且已存距离不变；600 / 1850 的读数与真实距离差 ≤ 5 m（日志打印真实距离与读数）。
 4. 多回波：镜线上 300 m 处放一排单格栅栏、600 m 处墙 → `multi = true`，首回波 ≈ 300、末回波 ≈ 600。
 5. 提前量：600 m 处目标（脚本以 8 m/s 横向匀速移动的盔甲架 / 矿车）跟踪 1 s 后测距开火 10 发 → ≥ 7 发弹着点离目标中心水平误差 ≤ 2 m；同场景 dump 后 10 发 → ≤ 2 发命中。日志打印每发落点。
@@ -207,6 +248,7 @@
 - 已知限制（预写，CREW 11-18 §3.7.1 第 2d 条）：新炮塔（P3T `TurretGunBackend`）挂 M1 时只有超高、没有提前量，待 TURRET 回复后另开小卡。
 
 ## 7 待用户拍板（每题附建议；Q1、Q2、Q4 挡开工）
+> **用户 11-18 已拍板**（整合会话转达）：Q1 保留放置方块 + 加车组入口（不挂件化），单独入口须补服务端校验并加伪造包反例、写清互斥；Q2 照 GHPC：E 测距、T 热像、LCtrl+T 极性，镜开时吞背包 / 聊天键，关后恢复，不碍 Esc / F 系列、能退出；Q3 按建议；Q4 500 m；Q5–Q9 按建议。下面保留原题与建议作记录。
 - **Q1 挂法**：现代炮镜改成像 T0 一样挂在炮上（推荐，方案 A），还是保留放置方块再绑定？挂件化后，旧存档里已放下的现代炮镜方块只当装饰，不能再进镜。
   建议：挂件化。
 - **Q2 测距键**：GHPC 是 E，但 E 在 MC 里是背包、T 是聊天，坐车时会冲突。
@@ -224,6 +266,7 @@
 - **Q8 炮管指向点**：GHPC 是测距后分划“滑回”显示落点，我们分划固定在镜线上。
   建议：测距后画一个小绿点表示炮管实际指向，2 s 后淡出；不想要就不画。
 - **Q9 GHPC 的“按住右键 = 掌压开关、松开清提前量”要不要做**：
-  建议：不做，因为右键已用于测距；用 Ctrl + 右键清提前量。
+  建议：不做，用 Ctrl + 右键清提前量。
+  （用户 11-18 定 Q2 照 GHPC 后：不做掌压开关；清提前量 = LCtrl + E，右键不占用。）
 
 ## 8 审查（审查者填）
