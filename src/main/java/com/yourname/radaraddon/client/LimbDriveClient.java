@@ -37,6 +37,10 @@ public final class LimbDriveClient {
 		LocalPlayer p = mc.player;
 		int keys = p != null && mc.screen == null && p.getVehicle() instanceof SeatEntity seat && onShip(seat) ? keys(p.input, mc) : 0;
 		since++;
+		if (mc.getConnection() == null) {
+			last = 0;   // not connected (kicked, left): nothing to send to; the server lets the keys go after its lease
+			return;
+		}
 		if (keys != last || keys != 0 && since >= RESEND) {
 			LimbDriveNetwork.send(keys, ++seq);
 			last = keys;

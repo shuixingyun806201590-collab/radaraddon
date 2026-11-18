@@ -2576,6 +2576,34 @@ public final class LimbGameTest {
 				check(moved < 0.3 && st == LimbDriveLogic.STANDING, String.format(Locale.ROOT, "K W packets from a player not on a seat: the walker stays (moved %.2f, "
 						+ "state %d, %s)", moved, st, kDriver(server)));
 			}
+			case 26 -> {
+				if (!wait(t, 0.5)) return true;
+				server.execute(() -> com.simibubi.create.content.contraptions.actors.seat.SeatBlock.sitDown(level, kSeat, player(server)));
+			}
+			case 27 -> {
+				if (!wait(t, 1.0)) return true;
+				key("w", true);   // driving again
+			}
+			case 28 -> {
+				if (!wait(t, 5.0)) return true;
+				double v = kSpeed(t, 1.0);
+				// review 11-18: as after a server restart (or the chunks unloaded and back) mid-walk - no driver, the walk as saved:
+				// the player off the seat, the drivers' table empty
+				server.execute(() -> {
+					player(server).stopRiding();
+					LimbDrive.clear();
+				});
+				key("w", false);
+				say(String.format(Locale.ROOT, "K driving again: %.2f m/s, then no driver (as after a restart)", v));
+				kMark = t;
+			}
+			case 29 -> {
+				if (!wait(t, 3.5)) return true;
+				double v = kSpeed(t, 0.5);
+				int st = kState(server);
+				check(v < 0.2 && st == LimbDriveLogic.STANDING, String.format(Locale.ROOT, "K a driver's walk with no driver (as after a restart) stops "
+						+ "itself: %.2f m/s, state %d (under 0.2 %.2f s after)", v, st, kUnder(kMark, t, 0.2)));
+			}
 			default -> {
 				for (String k : K_KEYS) key(k, false);
 				nWalker = null;

@@ -620,6 +620,22 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		return true;
 	}
 
+	/**
+	 * LIMB-5, server: this walk (or turn on the spot) is a driver's - its throttle recorded at full when none yet (TA..TR, so it
+	 * is saved): without a driver for its ship later (the server restarted, the chunks unloaded and came back) it stops itself
+	 * ({@link #gaitTargets}); a walk asked by command (none recorded) walks on as ever.
+	 */
+	public void driven(long now) {
+		if (!walking() || thrAt >= 0L) {
+			return;
+		}
+		thrAt = now;
+		thrFrom = 1.0;
+		thrTo = 1.0;
+		thrRate = LimbDriveMath.rate(gaitSpeed);
+		commanded();
+	}
+
 	/** R3i: standing over the feet a lost leg left (LimbWalk#legLost). */
 	public boolean holding() {
 		return holdStart >= 0L;
@@ -765,6 +781,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		int pattern = gait;
 		boolean walk = pattern == LimbGait.TROT || pattern == LimbGait.CRAWL;
+		// LIMB-5: a driver's walk (#driven) whose ship has no driver - the server restarted, the chunks unloaded and came back,
+		// the driver let go long ago (LimbDrive#ORPHAN_TICKS) - stops as /radar_limb stop does: no one else would ever stop it
+		if (server && walk && thrAt >= 0L && gaitStop < 0L && now >= gaitStart && level instanceof ServerLevel own
+				&& !LimbDrive.drives(VsPhysics.shipId(VsPhysics.shipAt(own, worldPosition)))) {
+			stopGait(now);
+		}
 		double ticks = now - gaitStart, stopTicks = gaitStop >= 0L ? now - gaitStop : -1.0;
 		// LIMB-5: a walk at no throttle steps in place (no stride, LimbLegControl#steer); stopped so, it ends at once - no stride
 		// to ramp down (the stop's ramp would step on in place for a cycle)
