@@ -312,17 +312,18 @@ public final class TurretGunBackend implements CrewGunBackend {
     /**
      * Card 3.3: the T0 scope hung on the turret's trunnion ({@link CrewScopeRead#optics}, read-only), with the elevation range the
      * trunnion's own ({@code pitchRange()}, card 3.3: manual traverse stops there) - the gun entity on a trunnion reports no
-     * limits of its own (container run 2: 0..0, manual traverse could not raise the gun). Null = no turret.
+     * limits of its own (container run 2: 0..0, manual traverse could not raise the gun). Null = no turret. The trunnion is read
+     * with {@code ExistingBlockEntities.get} (code review M2: called every tick; never creates or loads a block entity).
      */
     @Nullable
     @Override
     public CrewGunOptics optics(ServerLevel level, Object ship) {
         BlockPos at = pickedTrunnion(level, ship);
         CrewGunOptics o = scope.optics(level, ship, at);
-        TurretTrunnionBlockEntity t = o == null || at == null ? null : (level.getBlockEntity(at) instanceof TurretTrunnionBlockEntity x ? x : null);
+        TurretTrunnionBlockEntity t = o == null || at == null ? null : (com.yourname.radaraddon.world.ExistingBlockEntities.get(level, at) instanceof TurretTrunnionBlockEntity x ? x : null);
         if (t == null) {
             Level yl = VsPhysics.shipLevel(level, ship);
-            t = o == null || at == null || !(yl instanceof ServerLevel yard) ? null : (yard.getBlockEntity(at) instanceof TurretTrunnionBlockEntity x ? x : null);
+            t = o == null || at == null || !(yl instanceof ServerLevel yard) ? null : (com.yourname.radaraddon.world.ExistingBlockEntities.get(yard, at) instanceof TurretTrunnionBlockEntity x ? x : null);
         }
         if (t == null) return o;
         double[] pr = t.pitchRange();
