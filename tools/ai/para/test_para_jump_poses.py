@@ -14,6 +14,8 @@
        cabin never on a carrier -> FREEFALL; the door states kept while on the carrier and dropped once out; standing
        up in the seat; LAND_ROLL / GATHER / CLIMB always win;
      - review 8.8 A1: target into one reused buffer = a fresh target, every pose and tick; the shared key poses unchanged;
+     - out of the seat onto the carrier the tick STAND_UP comes: drawn from the seat's height straight up (the bench saw a
+       pop up and a 0.6 dip); the body drop is on top of the renderer's seat drop, not as well as it;
   4  the shared numbers on the source: the count and the round canopy's grip are client.ParachutePose's, CLIMB is
      ParatrooperModel's ladder pose, the sitting pose vanilla's;
   5  mutants (card 3.7: the inference taken out, a duration 0, the blend taken out; and more), each must fail a check;
@@ -21,7 +23,8 @@
      ParatrooperRenderer (staleCarrier) none; the new client classes are top-level, Dist.CLIENT, no packet / NBT, used
      only from para/client (a dedicated server never loads them); every ParaJumpAct number maps to the same-named pose;
      the body pose pushes nothing - the frame changed in place, put back by the same trooper's Post (review 8.8 A2);
-     body() and the tick's target reuse the track's buffers (A1); mutants on these too.
+     body() and the tick's target reuse the track's buffers (A1); in a troop seat he is aboard (sitting down is no EXIT),
+     the drop on top of the seat's and taken from where he was drawn; mutants on these too.
 Run: python tools/ai/para/test_para_jump_poses.py
 """
 import re
@@ -217,6 +220,29 @@ public class PoseHarness {
     for (int i = 0; i < want.length; i++) ok(w[i] == want[i], "3 which " + wn[i] + " (" + w[i] + ")");
     // the key poses are built once and shared: none written by all of the above
     ok(java.util.Arrays.deepEquals(every(), fresh), "3 the shared key poses unchanged by use");
+    // 11-18 bench probe (STAND_UP's drop peaked at 0.600): out of the seat (the renderer's own drop 0.85) onto the carrier
+    // (own 0) the tick STAND_UP comes - drawn from the seat's height and straight up, never a pop or a dip
+    final float SEAT = 0.85F;                                // ParatrooperRenderer.SEATED_DROP (= SIT_DROP, check 4)
+    float[] st = blank(), sm = standing(), tg = new float[N];
+    sm[DROP] = SEAT;
+    step(st, target(NONE, 0, 0F, tg), sm, Float.NaN);        // seated, nothing taken
+    float last = SEAT, own = SEAT, first = Float.NaN, worstUp = 0F, worstJump = 0F;
+    sm[DROP] = 0F;
+    for (int t = 0; t <= STAND_UP_TICKS + 10; t++) {
+      step(st, target(STAND_UP, t, t, tg), sm, own);
+      own = sm[DROP];
+      float drawn = own + bodyDrop(st[DROP], own);
+      if (t == 0) first = drawn;
+      worstUp = Math.max(worstUp, drawn - last);
+      worstJump = Math.max(worstJump, Math.abs(drawn - last));
+      last = drawn;
+    }
+    ok(Math.abs(first - SEAT) <= 0.05F && worstUp <= 1e-4F && worstJump <= MAX_DROP_STEP + 1e-4F && last == 0F,
+       String.format("3 STAND_UP out of the seat: from the seat's height straight up (first %.3f, worst dip %.3f, worst step %.3f, end %.3f)",
+         first, worstUp, worstJump, last));
+    // the body pose's drop is on top of the renderer's own (the seat's): drawn in all = the shown drop, or the own one
+    ok(SEAT + bodyDrop(0.3F, SEAT) == 0.3F && 0F + bodyDrop(0.3F, 0F) == 0.3F && bodyDrop(Float.NaN, SEAT) == 0F,
+       "3 the body drop on top of the seat's: drawn = the shown drop (not the seat's as well)");
   }
 }
 '''
@@ -334,6 +360,8 @@ MUTANTS = [
     ("HOOK_UP locks the legs", "                legsToModel(p);                          // shuffling", "                // shuffling"),
     ("review 8.8 A1: the buffer not cleared", "        clear(p);\n        float t", "        float t"),
     ("review 8.8 A1: a shared key pose written", "case FREEFALL -> copy(p, COUNT);", "case FREEFALL -> { copy(p, COUNT); COUNT[RA_X] += 0.01F; }"),
+    ("the stand-up drop starts at this tick's (pop up, dip)", "            model[DROP] = drawnDrop;\n", ""),
+    ("the seat's drop twice", "return Float.isNaN(shownDrop) ? 0.0F : shownDrop - own;", "return Float.isNaN(shownDrop) ? 0.0F : shownDrop;"),
 ]
 
 
@@ -406,6 +434,14 @@ def client_checks(F, poses_src):
     pz = code(F[CLIENT[0]])
     pz = pz[pz.find("public static float[] body("):]
     pz = pz[:pz.find("\n    }\n")]
+    adv = code(F[CLIENT[0]])
+    adv = adv[adv.find("static void advance("):]
+    adv = adv[:adv.find("\n    }\n")]
+    res["6 in a troop seat he is aboard (sitting down is no EXIT); the drop on top of the seat's, from where he was drawn"] = (
+        "boolean aboard = t.getVehicle() instanceof ParaCarrierEntity || t.getVehicle() instanceof CrewSeatEntity;" in adv
+        and "ParaJumpPoses.which(fromAct(t.jumpAct()), aboard," in adv and "aboard ? -1 : off);" in adv
+        and "k.model, k.lastOwnDrop);" in adv and "k.lastOwnDrop = k.model[DROP];" in adv and "k.lastOwnDrop = Float.NaN;" in adv
+        and "b[2] = ParaJumpPoses.bodyDrop(drop, ownDrop(t));" in pz and "out[DROP] = ownDrop(t);" in code(F[CLIENT[0]]))
     res["6 review 8.8 A1: body() and the tick's target reuse the track's buffers"] = (
         "new float" not in pz and "float[] b = k.body;" in pz
         and "ParaJumpPoses.target(pose, k.tick - k.since, k.tick, k.target)" in code(F[CLIENT[0]]))
@@ -421,6 +457,10 @@ CLIENT_MUTANTS = [
     ("put back on another trooper's Post", CLIENT[2], "if (k == null || !DRAWN.contains(k)) {", "if (k == null || DRAWN.isEmpty()) {"),
     ("not put back", CLIENT[2], "            k.drawnOn.pose().set(k.drawnPose);\n", ""),
     ("a new body array a frame", CLIENT[0], "        float[] b = k.body;\n", "        float[] b = new float[4];\n"),
+    ("sitting down is going out of the door", CLIENT[0],
+     "boolean aboard = t.getVehicle() instanceof ParaCarrierEntity || t.getVehicle() instanceof CrewSeatEntity;",
+     "boolean aboard = t.getVehicle() instanceof ParaCarrierEntity;"),
+    ("the seat's drop as well (client)", CLIENT[0], "b[2] = ParaJumpPoses.bodyDrop(drop, ownDrop(t));", "b[2] = nz(drop);"),
     ("no cabin line", CLIENT[0], "            com.yourname.radaraddon.client.StaticLineCabinHooks.show(t.level(), t, c.blockPosition());\n", ""),
 ]
 

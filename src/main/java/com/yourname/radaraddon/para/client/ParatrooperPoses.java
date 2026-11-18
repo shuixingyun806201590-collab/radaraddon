@@ -67,7 +67,7 @@ public final class ParatrooperPoses {
         float[] b = k.body;
         b[0] = nz(lean);
         b[1] = nz(roll);
-        b[2] = nz(drop);
+        b[2] = ParaJumpPoses.bodyDrop(drop, ownDrop(t));        // on top of the seat's drop, not as well as it
         b[3] = Float.isNaN(pivot) ? 0.75F : pivot;
         return b;
     }
@@ -103,23 +103,31 @@ public final class ParatrooperPoses {
     static void advance(ParatrooperEntity t, ParatrooperPoseTrack k, long now) {
         if (k.tick < 0 || now - k.tick > MAX_CATCH_UP || now < k.tick) {
             k.tick = now - 1;
+            k.lastOwnDrop = Float.NaN;                      // where he was drawn before is not known
         }
         while (k.tick < now) {
             k.tick++;
-            boolean onCarrier = t.getVehicle() instanceof ParaCarrierEntity;
-            if (onCarrier) {
+            // in his troop seat he is aboard too: sitting down off his carrier is not going out of the door (EXIT)
+            boolean aboard = t.getVehicle() instanceof ParaCarrierEntity || t.getVehicle() instanceof CrewSeatEntity;
+            if (aboard) {
                 k.onCarrierAt = k.tick;
             }
             int off = k.onCarrierAt < 0 ? -1 : (int) Math.min(Integer.MAX_VALUE, k.tick - k.onCarrierAt - 1);
-            int pose = ParaJumpPoses.which(fromAct(t.jumpAct()), onCarrier, t.getVehicle() instanceof ParachuteEntity,
-                    t.onGround(), t.getY() - t.yo, onCarrier ? -1 : off);
+            int pose = ParaJumpPoses.which(fromAct(t.jumpAct()), aboard, t.getVehicle() instanceof ParachuteEntity,
+                    t.onGround(), t.getY() - t.yo, aboard ? -1 : off);
             if (pose != k.pose) {
                 k.pose = pose;
                 k.since = pose == EXIT ? k.onCarrierAt + 1 : k.tick;
             }
             System.arraycopy(k.shown, 0, k.prev, 0, N);
-            ParaJumpPoses.step(k.shown, ParaJumpPoses.target(pose, k.tick - k.since, k.tick, k.target), k.model);
+            ParaJumpPoses.step(k.shown, ParaJumpPoses.target(pose, k.tick - k.since, k.tick, k.target), k.model, k.lastOwnDrop);
+            k.lastOwnDrop = k.model[DROP];
         }
+    }
+
+    /** His renderer's own drop: ParatrooperRenderer lets him down SEATED_DROP in a troop seat. */
+    static float ownDrop(ParatrooperEntity t) {
+        return t.getVehicle() instanceof CrewSeatEntity ? ParatrooperRenderer.SEATED_DROP : 0.0F;
     }
 
     /** Slot {@code i} drawn {@code pt} into the tick: between the last two ticks; NaN - the model's. */
@@ -148,7 +156,7 @@ public final class ParatrooperPoses {
         out[HEAD_X] = m.head.xRot;
         out[LEAN] = 0.0F;
         out[ROLL] = 0.0F;
-        out[DROP] = t.getVehicle() instanceof CrewSeatEntity ? ParatrooperRenderer.SEATED_DROP : 0.0F;
+        out[DROP] = ownDrop(t);
         out[PIVOT] = Float.NaN;
     }
 

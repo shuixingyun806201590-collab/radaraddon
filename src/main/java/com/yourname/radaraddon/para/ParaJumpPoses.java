@@ -180,6 +180,28 @@ public final class ParaJumpPoses {
         }
     }
 
+    /**
+     * {@link #step(float[], float[], float[])} for a trooper his renderer drew {@code drawnDrop} down last tick (the troop
+     * seat's drop; NaN: not known): a drop taken from him now starts there, not at this tick's - out of the seat onto his
+     * carrier the tick STAND_UP comes, he rises from the seat's height (no pop up, no dip). {@code model} is left as it was.
+     */
+    public static void step(float[] shown, float[] target, float[] model, float drawnDrop) {
+        float m = model[DROP];
+        if (Float.isNaN(shown[DROP]) && !Float.isNaN(drawnDrop)) {
+            model[DROP] = drawnDrop;
+        }
+        step(shown, target, model);
+        model[DROP] = m;
+    }
+
+    /**
+     * What the body pose lets him down on top of his renderer's own drop {@code own} (the troop seat's, else 0) so that he
+     * is drawn {@code shownDrop} down in all; 0 when the drop is the renderer's (NaN).
+     */
+    public static float bodyDrop(float shownDrop, float own) {
+        return Float.isNaN(shownDrop) ? 0.0F : shownDrop - own;
+    }
+
     /** Everything left to the model (NONE). */
     public static float[] blank() {
         return clear(new float[N]);
