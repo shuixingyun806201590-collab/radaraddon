@@ -638,10 +638,13 @@ public final class ParaP2Jump {
     static void descend(ServerLevel level, Object s, long t, int state) {
         // 10 t after the 2nd is out (he is armed on his 9th tick): down 25 - the sill 45 -> 20, under MIN_ALT within a few ticks,
         // before the 3rd is due (JUMP_GAP 20). Diving on the very tick he leaves keeps him above the deck and unarmed (run 11-18)
-        if (actAt < 0 && outAt.size() >= 2 && t - new ArrayList<>(outAt.values()).get(1) >= 10) {
-            fly.holdY -= 25;
+        // -Dpara.diveOnExit=true: the 11-18 run before the PC-7 fix - down 50 on the very tick the 2nd leaves (rerun on the
+        // integrate line with feat/pc7-dive-exit: his static line must arm all the same, landing unhurt)
+        boolean onExit = Boolean.getBoolean("para.diveOnExit");
+        if (actAt < 0 && outAt.size() >= 2 && t - new ArrayList<>(outAt.values()).get(1) >= (onExit ? 0 : 10)) {
+            fly.holdY -= onExit ? 50 : 25;
             actAt = t;
-            say("2 out: the plane goes down 25 at t=" + t);
+            say("2 out: the plane goes down " + (onExit ? 50 : 25) + " at t=" + t + (onExit ? " (dive on his exit tick)" : ""));
         }
         if (holdAt >= 0 && standIns.isEmpty()) {
             lightInHold = StaticLineHooks.light(level, yard(CABLE_X1, CABLE_Y, CABLE_Z));
