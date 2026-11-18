@@ -1338,7 +1338,8 @@ public final class SoldierChecks {
         String gi = code(src("campaign/soldier/SoldierGroup.java")).replaceAll("\\s+", " ");
         check(gi.contains("default boolean mayThink(SoldierBody b) { return true; }") && !src("campaign/soldier/SiegeGroup.java").contains("mayThink"), "4d1: mayThink default true, not overridden for the town");
         String gc = code(src("campaign/soldier/SiegeGroup.java"));
-        check(gc.contains("for (SiegeSoldier o : SiegeInfantry.of(s.town()))") && gc.contains("along < 0.5 || along > len") && gc.contains("lengthSqr() < 1.0"), "4d1: friendInLine keeps the town-wide line check (code)");
+        check(gc.contains("for (SiegeSoldier o : SiegeInfantry.of(s.town())) {") && gc.contains("if (o == s || !o.isAlive()) continue;")
+                && gc.contains("if (along < 0.5 || along > len) continue;") && gc.contains("if (r.subtract(u.scale(along)).lengthSqr() < 1.0) return true;"), "4d1: friendInLine keeps the town-wide line check (code, whole statements)");
         check(code(ss).contains("return SoldierSide.immune(SoldierSide.ENEMY, from, stamped);")
                 && code(ss).contains("int from = source.getEntity() instanceof SoldierBody b ? b.side() : direct instanceof SoldierBody d ? d.side() : SoldierSide.NONE;"),
                 "4d1: friendly() is only the adapter onto SoldierSide.immune (side of the source, stamp)");

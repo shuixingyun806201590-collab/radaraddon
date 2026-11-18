@@ -302,7 +302,8 @@
     用审查者的脚本复跑，23 个全部抓到。
   - 问题 2（中）：第 5 段自检已逐条勾选并附证据；GV-21 和 SIEGE 的通知已发。
   - 问题 3（低）：合同检查钉住 `SiegeSoldier` 的 9 个 getter 和 `stamped` 那一行、`own()`、`attack` 的过滤条件、`mayThink`；新增变异体：`stamp()` 返回 0、`own` 不看戳、`friendInLine` 提前返回。
-  - 问题 4（低）：`friendInLine` 的合同改为检查去掉注释后的代码（三处关键写法）。
+  - 问题 4（低）：`friendInLine` 的合同改为检查去掉注释后的代码，钉住 4 条整句。只匹配半句时，变异体 39（`continue` 改成 `return false`）第一次跑存活。
+  - r2 测试：`test_soldier_rules.py` 15698 项通过；40 个变异体里 39 个在完整测试中被杀，39 号修合同后单跑确认被杀（36–39 都重跑过）。`equiv_4d1.py` 输出 EQUIVALENT。
   - 问题 5（低）：第 3 段恢复原句，加注"r1 更正"；第 6 段补上第 4 处偏差（形参叫 `soldier`）。
   - 问题 6（低）：
     - 删掉死代码 `SoldierThreats.ownSource` 和 `SoldierFire.SOURCE`，4A 的那条测试改用 `SoldierSide.own`；
