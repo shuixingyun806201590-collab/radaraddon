@@ -175,6 +175,12 @@ public class CoreSim {
 				int lag = lagJit > 0 ? rnd.nextInt(lagJit + 1) : 0;
 				CoreState seen = hist[Math.min(hist.length - 1, lag)];
 				tg = plan.tick(t, seen, cmd, ground, hull);
+				if (System.getenv("CORE_LEG") != null) {
+					int li = Integer.parseInt(System.getenv("CORE_LEG"));
+					if (plan.poses[li] != null && t >= Double.parseDouble(System.getenv().getOrDefault("CORE_LEG_T", "0"))) System.out.printf(java.util.Locale.ROOT, "L t %.2f mode %d foot %s yaw %.1f miss %.2f hipB %s neutral %s%n", t, plan.mode[li],
+							java.util.Arrays.toString(java.util.Arrays.stream(plan.poses[li].foot).map(x -> Math.round(x * 100) / 100.0).toArray()), plan.poses[li].yaw, plan.poses[li].miss,
+							java.util.Arrays.toString(legs[li].hip), java.util.Arrays.toString(java.util.Arrays.stream(legs[li].neutral()).map(x -> Math.round(x * 100) / 100.0).toArray()));
+				}
 				// clipping volume of every leg (bench check)
 				double[][][] wps = new double[n][][];
 				for (int i = 0; i < n; i++) {
@@ -222,10 +228,10 @@ public class CoreSim {
 				s.v[0] += rw[0] * kickV;
 				s.v[2] += rw[2] * kickV;
 			}
-			hull.step(s, tg, forces);
+			hull.step(t, s, tg, forces);
 			double[] F = {0, -mass * G, 0}, tau = {0, 0, 0};
 			for (int i = 0; i < n; i++) {
-				double[] at = tg.foot[i] == CoreTargets.FOOT_PLANTED ? tg.anchor[i] : hull.landedAt(i);
+				double[] at = hull.lastAt[i];
 				if (at == null || forces[i][1] == 0 && forces[i][0] == 0 && forces[i][2] == 0) continue;
 				double[] r = {at[0] - s.p[0], at[1] - s.p[1], at[2] - s.p[2]};
 				F[0] += forces[i][0]; F[1] += forces[i][1]; F[2] += forces[i][2];

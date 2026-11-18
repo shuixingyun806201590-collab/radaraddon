@@ -7,7 +7,10 @@ package com.yourname.radaraddon.limb.core;
  * that on the feet on the ground ({@link CoreForces}). A foot pushes only while planted and its hip still reaches it.
  * Jump (U3, one press = a full jump): PUSH drives up at {@link #JUMP_PEAK} times the weight until the take-off speed,
  * then nothing (ballistic); AIR nothing; feet READY in the air plant themselves where they touch their ground; LAND
- * brakes the fall within the stroke the legs have left, at most {@link #JUMP_PEAK}. One per walker (physics thread).
+ * brakes the fall within the stroke the legs have left, at most {@link #JUMP_PEAK}. Steps keep the gait clock to the
+ * physics step (CoreTargets#footAt): a foot stops pushing when its lift time passes and reaches for its ground when its
+ * swing time is up, whatever tick the planner is on (MIT Cheetah: the contact schedule runs in the fast loop, footholds in
+ * the slow one). One per walker (physics thread).
  * Pure. Top-level class.
  */
 public final class CoreHull {
@@ -20,6 +23,8 @@ public final class CoreHull {
 	public static final double PEAK = 3.0, JUMP_PEAK = 6.0;
 	/** A planted foot further than its reach plus this from its hip pushes nothing (blocks). */
 	public static final double REACH_SLACK = 0.1;
+	/** How far outside the pushing feet the zero-moment point may go (blocks: a foot's contact patch). */
+	public static final double ZMP_PAD = 0.25;
 
 	private boolean launched;
 	private final boolean[] landed;
@@ -27,12 +32,15 @@ public final class CoreHull {
 	/** Last step's totals and per-foot forces (logs, tests). */
 	public final double[] lastF = new double[3], lastTau = new double[3];
 	public final double[][] lastFeet;
+	/** Where each foot pushed from last step (null: it did not). */
+	public final double[][] lastAt;
 	public int lastUsed;
 
 	public CoreHull(int feet) {
 		landed = new boolean[feet];
 		landAnchor = new double[feet][];
 		lastFeet = new double[feet][3];
+		lastAt = new double[feet][];
 	}
 
 	/** Physics-thread contact of a READY foot (null: none yet) - the planner takes it over as planted. */
@@ -48,7 +56,7 @@ public final class CoreHull {
 	 * One physics step: each foot's force (world) into {@code out[i]} (zero for a foot that gives none); returns how many
 	 * feet push.
 	 */
-	public int step(CoreState s, CoreTargets t, double[][] out) {
+	public int step(double now, CoreState s, CoreTargets t, double[][] out) {
 		int n = t.foot.length;
 		for (double[] o : out) {
 			o[0] = o[1] = o[2] = 0.0;
@@ -56,10 +64,13 @@ public final class CoreHull {
 		if (t.mode != CoreTargets.PUSH && t.mode != CoreTargets.AIR) {
 			launched = false;
 		}
+		int[] st = new int[n];
 		for (int i = 0; i < n; i++) {
-			if (t.foot[i] != CoreTargets.FOOT_READY) {
+			st[i] = t.footAt(i, now);
+			if (st[i] != CoreTargets.FOOT_READY) {
 				landed[i] = false;   // a foot keeps the place it first touched while it is READY
 			}
+			lastAt[i] = null;
 		}
 		double m = s.mass, mg = m * G;
 		// feet that push this step
@@ -68,14 +79,23 @@ public final class CoreHull {
 		int k = 0;
 		for (int i = 0; i < n; i++) {
 			double[] at = null;
-			if (t.foot[i] == CoreTargets.FOOT_PLANTED) {
+			if (st[i] == CoreTargets.FOOT_PLANTED) {
 				at = t.anchor[i];
-			} else if (t.foot[i] == CoreTargets.FOOT_READY) {
-				if (!landed[i]) {
+			} else if (st[i] == CoreTargets.FOOT_READY && t.readyB[i] != null) {
+				if (!landed[i] && Double.isFinite(t.ground[i])) {
+					// touches where it reaches its ground: at the place it aimed for, or (late contact: MIT Cheetah, Bledt et
+					// al.) lower, the leg reaching on down while its hip still gets there - stepping down onto ground lower than
+					// planned instead of hanging over it
 					double[] fw = s.toWorld(t.readyB[i]);
-					if (Double.isFinite(t.ground[i]) && fw[1] - LimbFootR() <= t.ground[i] + t.readyTol[i]) {
+					double[] gp = {fw[0], t.ground[i] + LimbFootR(), fw[2]};
+					double[] hw = s.toWorld(t.hipB[i]);
+					boolean aimed = fw[1] - LimbFootR() <= t.ground[i] + t.readyTol[i];
+					// (walking only: a jump's landing feet touch where they reach, all together)
+					boolean walking = t.mode == CoreTargets.NORMAL || t.mode == CoreTargets.LIE;
+					boolean down = walking && fw[1] > gp[1] && Math.sqrt(sq(hw[0] - gp[0]) + sq(hw[1] - gp[1]) + sq(hw[2] - gp[2])) <= t.reach[i];
+					if (aimed || down) {
 						landed[i] = true;
-						landAnchor[i] = new double[] {fw[0], t.ground[i] + LimbFootR(), fw[2]};
+						landAnchor[i] = gp;
 					}
 				}
 				at = landed[i] ? landAnchor[i] : null;
@@ -89,6 +109,7 @@ public final class CoreHull {
 				continue;   // the leg cannot reach it: it holds nothing
 			}
 			idx[k] = i;
+			lastAt[i] = at;
 			r[k] = new double[] {at[0] - s.p[0], at[1] - s.p[1], at[2] - s.p[2]};
 			k++;
 		}
@@ -122,6 +143,32 @@ public final class CoreHull {
 			ax *= V_ACC / ah;
 			az *= V_ACC / ah;
 		}
+		// zero-moment point (Vukobratovic; Kajita): the ground force passes through com - h a / (g + ay); ask no more
+		// acceleration than keeps it inside the feet that push. A trot's diagonal pair then speeds up along its line only -
+		// across it the load moving back would roll the hull (the quadruped's 6 deg at 8 m/s). Not in a jump's push.
+		if (t.mode != CoreTargets.PUSH && (ax != 0.0 || az != 0.0)) {
+			double[][] pts = new double[k][];
+			double fy = 0.0;
+			for (int j = 0; j < k; j++) {
+				pts[j] = new double[] {s.p[0] + r[j][0], s.p[2] + r[j][2]};
+				fy += r[j][1];
+			}
+			double over = Math.max(0.5, LimbFootR() - fy / k) / Math.max(1.0, G + ay);
+			if (CorePlanner.margin(pts, k, s.p[0], s.p[2]) + ZMP_PAD >= 0.0
+					&& CorePlanner.margin(pts, k, s.p[0] - over * ax, s.p[2] - over * az) + ZMP_PAD < 0.0) {
+				double lo = 0.0, hi = 1.0;
+				for (int it = 0; it < 12; it++) {
+					double u = 0.5 * (lo + hi);
+					if (CorePlanner.margin(pts, k, s.p[0] - over * ax * u, s.p[2] - over * az * u) + ZMP_PAD >= 0.0) {
+						lo = u;
+					} else {
+						hi = u;
+					}
+				}
+				ax *= lo;
+				az *= lo;
+			}
+		}
 		double[] F = {m * ax, m * (G + ay), m * az};
 		// attitude: the up toward its target, the tilt rate damped, the yaw rate to its target
 		double[] u = s.up(), ut = t.upT;
@@ -132,10 +179,16 @@ public final class CoreHull {
 		double[] alpha = {kp * e[0] - kd * wt[0] + yaw * u[0], kp * e[1] - kd * wt[1] + yaw * u[1], kp * e[2] - kd * wt[2] + yaw * u[2]};
 		double[] tau = CoreState.mul(s.inertia, alpha);
 		double peak = t.mode == CoreTargets.PUSH || t.mode == CoreTargets.LAND ? JUMP_PEAK : PEAK;
+		int alive = 0;
+		for (int i = 0; i < n; i++) {
+			alive += t.foot[i] != CoreTargets.FOOT_LOST ? 1 : 0;
+		}
 		double[] nMax = new double[k];
 		double lever = 0.0;
 		for (int j = 0; j < k; j++) {
-			nMax[j] = peak * mg / k * (k > 1 ? 1.5 : 1.0);
+			// walking: a foot may carry half again its share among the feet down (the split evens out tilt); a jump's push /
+			// landing: the peak times its share of the weight among all the legs, no more (U3 / 7a gate 7)
+			nMax[j] = peak == PEAK ? peak * mg / k * (k > 1 ? 1.5 : 1.0) : peak * mg / Math.max(1, alive);
 			lever = Math.max(lever, Math.hypot(r[j][0], r[j][2]));
 		}
 		double[][] f = new double[k][3];

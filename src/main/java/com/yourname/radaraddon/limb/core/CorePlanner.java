@@ -5,15 +5,22 @@ import com.yourname.radaraddon.crane.rig.CraneRigMath;
 /**
  * LIMB-7a (PL-026): where the feet go. Every server tick, from the body a tick old, the driver's command and the ground:
  * <ul>
- *   <li>A planted foot stays on its world point. A foot steps when its group's turn comes (two groups by place - a
- *       quadruped's diagonals, a hexapod's tripods, an octopod's alternates; neighbours never together) and the feet
- *       left hold the centre of mass, or at once when the leg is about to lose it.</li>
- *   <li>Timing from the speed: a stance as long as the stride allows ({@link #strideMax}: what every leg reaches along
- *       the walk direction), duty from {@link #DUTY_SLOW} to {@link #DUTY_FAST}.</li>
+ *   <li>A planted foot stays on its world point. A gait clock (MIT Cheetah's gait scheduler) runs the two groups by
+ *       place - a quadruped's diagonals, a hexapod's tripods, an octopod's alternates; neighbours never together - half
+ *       a cycle apart. A group lifts at its exact phase crossing, planned up to a tick ahead; the physics step keeps that
+ *       time (CoreTargets#footAt), so a stance lasts what the stride allows and no foot runs past the end of its stroke
+ *       into its neighbour's (Walknet's posterior extreme position). A group lifts only if two feet of the others hold;
+ *       a leg about to lose its foot pulls its group's lift forward.</li>
+ *   <li>Each leg's stroke runs between its anterior and posterior extreme positions (Walknet's AEP / PEP): how far its
+ *       foot goes forward and back along the walk with the leg clear of the hull and in reach. A stance is centred
+ *       between them ({@link #home}); the stride ({@link #strideMax}) is what the tightest leg allows. Timing from the
+ *       speed: a stance as long as the stride allows, duty from {@link #DUTY_SLOW} to {@link #DUTY_FAST}.</li>
  *   <li>Where it lands (Raibert): the hip's neutral point at touchdown, plus half the stance's travel, plus a correction
  *       for the velocity error; pulled in until the leg reaches it with no segment in the hull, the ground or a
  *       neighbour; on a column's top, off its edges.</li>
- *   <li>The swing rises before it moves, high enough over what lies between, and comes down onto the landing.</li>
+ *   <li>The swing rises before it moves, high enough over what lies between, and comes down onto the landing. When its
+ *       time is up the foot reaches for its ground and the physics plants it where it touches (no touch: it keeps
+ *       reaching; its group's next lift takes it on from there).</li>
  *   <li>The hull's targets: height over the plane of the planted feet, the up tilted part way to that plane
  *       ({@link #TILT_FOLLOW}), velocity along the walk direction (the driver seat's, not the legs': PL-026), yaw rate.</li>
  *   <li>Jump (U3: a full jump each press): crouch, push to the take-off speed for {@link #JUMP_RISE}, legs reach down in
@@ -28,10 +35,10 @@ public final class CorePlanner {
 	public static final double TS_MIN = 0.12, TS_MAX = 0.9, TW_MIN = 0.1, TW_MAX = 0.3;
 	/** Duty slow and at {@link #FAST} m/s and over. */
 	public static final double DUTY_SLOW = 0.65, DUTY_FAST = 0.55, FAST = 3.0;
-	/** Raibert velocity-error gain (s). */
-	public static final double K_RAIBERT = 0.08;
-	/** Command ramps: speed up / down (m/s²); turn (rad/s²); most sideways acceleration of a walking turn (m/s²); spin (rad/s). */
-	public static final double ACCEL = 3.0, BRAKE = 3.0, TURN_ACC = Math.toRadians(60.0), LAT_MAX = 3.0, SPIN_MAX = Math.toRadians(24.0);
+	/** Raibert velocity-error gain (s): a share of the capture point's sqrt(h / g) (MIT Cheetah's foothold rule). */
+	public static final double K_RAIBERT = 0.6;
+	/** Command ramps: speed up / down (m/s²; U9: braking ~4, 20 m/s stops in ~5 s); turn (rad/s²); most sideways acceleration of a walking turn (m/s²); spin (rad/s). */
+	public static final double ACCEL = 3.0, BRAKE = 4.0, TURN_ACC = Math.toRadians(60.0), LAT_MAX = 3.0, SPIN_MAX = Math.toRadians(24.0);
 	/** Back up at most (m/s). */
 	public static final double BACK_MAX = 5.0;
 	/** The hull's up turns this share of the way to the plane of the planted feet. */
@@ -44,10 +51,15 @@ public final class CorePlanner {
 	public static final double SUPPORT_SLOW = 0.2, SUPPORT_TROT = -0.6;
 	/** Clear space between two neighbours' legs at the closest (blocks). */
 	public static final double NEIGHBOUR_GAP = 0.4;
+	/** A stroke's ends (AEP / PEP) hold with the foot this far off the line up, down or across (blocks): the hull's height,
+	 *  tilt and sway while walking. */
+	public static final double WORK_TOL = 0.15;
 	/** Clipping a landing pose may have (blocks deep). */
 	public static final double CLIP_OK = 0.02;
 	/** Jump: rise of the centre of mass above its stand (blocks, U3 ≥ 10), crouch (share of the stand height), crouch time (s). */
 	public static final double JUMP_RISE = 10.5, CROUCH_SHARE = 0.3, CROUCH_SECS = 0.35;
+	/** A crouch waits at most this long past {@link #CROUCH_SECS} for the hull to come down to it (s). */
+	public static final double CROUCH_WAIT = 0.6;
 	public static final int JUMP_NONE = 0, JUMP_CROUCH = 1, JUMP_PUSH = 2, JUMP_AIR = 3, JUMP_LAND = 4;
 
 	public final CoreLeg[] legs;
@@ -62,8 +74,16 @@ public final class CorePlanner {
 	/** A swing's ends in the body frame: where it lifted off, where it lands relative to the hull at touchdown. */
 	private final double[][] fromB, toB;
 	public final double[] t0, t1, lift, ground;
-	private final double[] landedAt;
-	private int lastGroup = 1;
+	/** A planted foot whose lift is planned (at {@link #t0}); the stance each swing was planned for (s). */
+	private final boolean[] pending;
+	private final double[] tsOf;
+	/** Gait clock: the time {@link #phase} (cycles) was read at, its period (s; +inf: stopped); each group's last lift-off. */
+	private double phaseT = Double.NaN, period = Double.POSITIVE_INFINITY;
+	private final double[] lastCross = {Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY};
+	/** A group whose lift came while the others were not yet down: it goes the tick they are. */
+	private final boolean[] owed = new boolean[2];
+	/** A standing re-settle step's swing (s). */
+	public static final double SETTLE_SWING = 0.3;
 	/** Heading hold (1/s): a straight walk keeps the heading it was given. */
 	public static final double K_HEAD = 1.0;
 	private double headRef = Double.NaN;
@@ -75,7 +95,11 @@ public final class CorePlanner {
 	private double[] dirB = {0.0, 0.0, -1.0};
 	private double headErr;
 	private double last = Double.NaN, rFar, crouchDepth, legRise;
+	/** The height target handed to the hull last tick (world y). */
+	private double lastYRef = Double.NaN;
 	public CorePose[] poses;
+	/** Each leg's stance centre along the walk from its neutral point (blocks): midway between its AEP and PEP. */
+	private final double[] mid;
 
 	public CorePlanner(CoreLeg[] legs, double[] comB, double[][] hullBoxes) {
 		this.legs = legs;
@@ -94,8 +118,10 @@ public final class CorePlanner {
 		t1 = new double[n];
 		lift = new double[n];
 		ground = new double[n];
-		landedAt = new double[n];
+		pending = new boolean[n];
+		tsOf = new double[n];
 		poses = new CorePose[n];
+		mid = new double[n];
 		double h = 0.0, stand = Double.POSITIVE_INFINITY, rise = Double.POSITIVE_INFINITY;
 		for (CoreLeg l : legs) {
 			double[] nb = l.neutral();
@@ -143,30 +169,33 @@ public final class CorePlanner {
 				}
 			}
 		}
-		// neutral points and stride: each leg's neutral point out along its facing where it reaches furthest either way
-		// along the walk (ties: further out, a wider stance); the stride is what the tightest leg reaches
+		// each leg: out along its facing where its stroke along the walk (AEP to PEP) is longest (ties: further out, a
+		// wider stance); its stance centred between the two; the stride is what the tightest leg allows
 		double least = Double.POSITIVE_INFINITY;
 		double rise = Double.POSITIVE_INFINITY;
-		for (CoreLeg l : legs) {
+		for (int i = 0; i < n; i++) {
+			CoreLeg l = legs[i];
 			double flat = Math.sqrt(Math.max(0.0, l.reachMax * l.reachMax - l.standH * l.standH));
 			double bestOut = l.standOut, best = Double.NEGATIVE_INFINITY;
 			for (int k = 1; k <= 9; k++) {
 				l.standOut = flat * k / 10.0;
-				double score = reachAlong(l) + 0.02 * l.standOut;
+				double score = Math.min(reachAlong(l, 1.0), reachAlong(l, -1.0)) + 0.02 * l.standOut;
 				if (score > best) {
 					best = score;
 					bestOut = l.standOut;
 				}
 			}
 			l.standOut = bestOut;
-			least = Math.min(least, reachAlong(l));
+			double aep = reachAlong(l, 1.0), pep = reachAlong(l, -1.0);
+			mid[i] = aep >= 0.0 && pep >= 0.0 ? 0.5 * (aep - pep) : 0.0;
+			least = Math.min(least, aep >= 0.0 && pep >= 0.0 ? 0.5 * (aep + pep) : 0.0);
 			rise = Math.min(rise, Math.sqrt(Math.max(0.0, 0.97 * l.reachMax * 0.97 * l.reachMax - l.standOut * l.standOut)) - l.standH);
 		}
 		legRise = Math.max(0.0, rise);
 		// two legs on one side whose feet run in one line pass each other's feet no closer than their spacing less the stride
 		for (int i = 0; i < n; i++) {
 			for (int j = i + 1; j < n; j++) {
-				double[] a = legs[i].neutral(), b = legs[j].neutral();
+				double[] a = home(i), b = home(j);
 				double dAl = Math.abs((a[0] - b[0]) * dirB[0] + (a[2] - b[2]) * dirB[2]);
 				double dLat = Math.abs((a[0] - b[0]) * rt[0] + (a[2] - b[2]) * rt[2]);
 				double gap = legs[i].radius + legs[j].radius + NEIGHBOUR_GAP;
@@ -179,26 +208,50 @@ public final class CorePlanner {
 		vMax = strideMax / TS_MIN;
 	}
 
-	/** How far leg {@code l} reaches either way of its neutral point along the walk (blocks). */
-	private double reachAlong(CoreLeg l) {
+	/**
+	 * How far leg {@code l}'s foot goes from its neutral point along the walk ({@code sign} +1: forward, to its AEP; -1:
+	 * back, to its PEP) with the leg in reach and clear of the hull (blocks; -1: not even at the neutral point).
+	 */
+	private double reachAlong(CoreLeg l, double sign) {
 		double[] nb = l.neutral();
+		if (!reachClear(l, nb)) {
+			return -1.0;
+		}
 		double lo = 0.0, hi = 4.0;
 		for (int it = 0; it < 24; it++) {
 			double t = 0.5 * (lo + hi);
-			boolean ok = reachClear(l, new double[] {nb[0] + dirB[0] * t, nb[1], nb[2] + dirB[2] * t})
-					&& reachClear(l, new double[] {nb[0] - dirB[0] * t, nb[1], nb[2] - dirB[2] * t});
+			// every point on the way is clear (the stroke passes through them all)
+			boolean ok = true;
+			for (int k = 1; k <= 4 && ok; k++) {
+				double u = sign * t * k / 4.0;
+				ok = reachClear(l, new double[] {nb[0] + dirB[0] * u, nb[1], nb[2] + dirB[2] * u});
+			}
 			if (ok) {
 				lo = t;
 			} else {
 				hi = t;
 			}
 		}
-		return reachClear(l, nb) ? lo : -1.0;
+		return lo;
 	}
 
+	/** Leg {@code i}'s stance centre (body frame): its neutral point moved along the walk midway between AEP and PEP. */
+	public double[] home(int i) {
+		double[] nb = legs[i].neutral();
+		return new double[] {nb[0] + dirB[0] * mid[i], nb[1], nb[2] + dirB[2] * mid[i]};
+	}
+
+	/** Leg {@code l} reaches body-frame point {@code tb} clear of the hull, and so it does with the foot {@link #WORK_TOL} off it up, down or across. */
 	private boolean reachClear(CoreLeg l, double[] tb) {
-		CorePose p = l.solve(tb);
-		return p.miss <= 2.0 * CoreLeg.REACH_TOL && CoreClip.hull(p.points, l.radius, hullBoxes, l.hip, 0.9) <= CLIP_OK;
+		double ax = -dirB[2], az = dirB[0];
+		double[][] at = {{0, 0, 0}, {0, WORK_TOL, 0}, {0, -WORK_TOL, 0}, {ax * WORK_TOL, 0, az * WORK_TOL}, {-ax * WORK_TOL, 0, -az * WORK_TOL}};
+		for (double[] d : at) {
+			CorePose p = l.solve(new double[] {tb[0] + d[0], tb[1] + d[1], tb[2] + d[2]});
+			if (p.miss > 2.0 * CoreLeg.REACH_TOL || CoreClip.hull(p.points, l.radius, hullBoxes, l.hip, 0.9) > CLIP_OK) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	public double[] direction() {
@@ -211,7 +264,7 @@ public final class CorePlanner {
 			if (mode[i] == CoreTargets.FOOT_LOST) {
 				continue;
 			}
-			double[] w = s.toWorld(legs[i].neutral());
+			double[] w = s.toWorld(home(i));
 			anchor[i] = snap(w[0], w[2], g, legs[i].footR);
 			mode[i] = CoreTargets.FOOT_PLANTED;
 		}
@@ -225,6 +278,7 @@ public final class CorePlanner {
 	/** Leg {@code i} is lost: it holds nothing from now on; the walker lies down unless the rest hold the mass. */
 	public void lose(int i, CoreState s) {
 		mode[i] = CoreTargets.FOOT_LOST;
+		pending[i] = false;
 		if (supportMargin(s, -1, -1) < SUPPORT_SLOW) {
 			lying = true;
 		}
@@ -247,15 +301,27 @@ public final class CorePlanner {
 		if (c.dir != null && (Math.abs(c.dir[0] - dirB[0]) > 1.0e-6 || Math.abs(c.dir[2] - dirB[2]) > 1.0e-6)) {
 			setDirection(s.comB, c.dir);
 		}
-		// feet the physics planted in the air
+		// feet the physics planted (READY ones, and swings whose time is up: the physics step is ahead of this tick)
 		for (int i = 0; i < n; i++) {
-			if (mode[i] == CoreTargets.FOOT_READY && hull != null) {
+			boolean due = mode[i] == CoreTargets.FOOT_READY || mode[i] == CoreTargets.FOOT_SWING && now >= t1[i] - 1.0e-9
+					|| mode[i] == CoreTargets.FOOT_PLANTED && pending[i] && now >= t1[i] - 1.0e-9;
+			if (due && hull != null) {
 				double[] at = hull.landedAt(i);
 				if (at != null) {
 					anchor[i] = at;
 					mode[i] = CoreTargets.FOOT_PLANTED;
+					pending[i] = false;
 				}
 			}
+		}
+		// the gait clock runs on in real time; it stops in a jump or lying
+		if (Double.isFinite(phaseT) && Double.isFinite(period)) {
+			phase += (now - phaseT) / period;
+			phase -= Math.floor(phase);
+		}
+		phaseT = now;
+		if (jump != JUMP_NONE || lying) {
+			period = Double.POSITIVE_INFINITY;
 		}
 		ramp(c, dt);
 		double head = s.yawOf(dirB);
@@ -307,93 +373,103 @@ public final class CorePlanner {
 		double a = Math.max(0.0, Math.min(1.0, vEff / FAST));
 		double duty = DUTY_SLOW + (DUTY_FAST - DUTY_SLOW) * a;
 		double tw = Math.min(ts, Math.max(TW_MIN, Math.min(TW_MAX, ts * (1.0 - duty) / duty)));
-		// land the swings that are due; steer the ones still early
-		boolean swinging = false;
+		// planned lifts that are due; swings that are up reach for their ground (the physics plants them where they touch:
+		// CoreHull, READY); the ones in their first half are steered
+		boolean busy = false;
 		for (int i = 0; i < n; i++) {
-			if (mode[i] != CoreTargets.FOOT_SWING) {
-				continue;
+			if (mode[i] == CoreTargets.FOOT_PLANTED && pending[i] && now >= t0[i] - 1.0e-9) {
+				mode[i] = CoreTargets.FOOT_SWING;
+				pending[i] = false;
 			}
-			if (now >= t1[i] - 1.0e-9) {
-				// touchdown: the landing relative to the hull (the server's view of the hull is up to a few physics steps old -
-				// at 12 m/s 0.6 m); the physics plants it where that is with the hull as it is (CoreHull, READY)
-				readyB[i] = toB[i].clone();
-				ground[i] = to[i][1] - legs[i].footR;
-				readyTol[i] = TOUCH_TOL;
-				mode[i] = CoreTargets.FOOT_READY;
-				landedAt[i] = now;
-			} else {
-				swinging = true;
-				if ((now - t0[i]) / (t1[i] - t0[i]) < 0.5) {
-					to[i] = landing(i, s, t1[i] - now, ts, g);
-					lift[i] = liftFor(i, from[i], to[i], g);
+			if (mode[i] == CoreTargets.FOOT_SWING) {
+				if (now >= t1[i] - 1.0e-9) {
+					mode[i] = CoreTargets.FOOT_READY;
+				} else if ((now - t0[i]) / (t1[i] - t0[i]) < 0.5) {
+					aim(i, s, t1[i] - now, tsOf[i], g);
 				}
 			}
+			busy |= pending[i] || mode[i] == CoreTargets.FOOT_SWING;
 		}
-		if (swinging) {
-			return;   // one group in the air at a time
-		}
+		// a leg about to lose its foot, or (standing) a foot far off its neutral point
+		boolean settle = false;
+		int urgent = -1;
 		for (int i = 0; i < n; i++) {
-			if (mode[i] == CoreTargets.FOOT_READY) {
-				if (now - landedAt[i] >= DT - 1.0e-9) {
-					double[] w = s.toWorld(readyB[i]);
-					anchor[i] = snap(w[0], w[2], g, legs[i].footR);
-					mode[i] = CoreTargets.FOOT_PLANTED;
-					continue;
-				}
-				return;   // touching down this tick
-			}
-		}
-		// a leg about to lose its foot, or (standing) a foot far off its neutral point, makes its group step
-		boolean urgent = false, settle = false;
-		for (int i = 0; i < n; i++) {
-			if (mode[i] != CoreTargets.FOOT_PLANTED) {
+			if (mode[i] != CoreTargets.FOOT_PLANTED || pending[i]) {
 				continue;
 			}
-			urgent |= legs[i].solve(s.toBody(anchor[i])).miss > 2.0 * CoreLeg.REACH_TOL;
+			if (legs[i].solve(s.toBody(anchor[i])).miss > 2.0 * CoreLeg.REACH_TOL) {
+				urgent = group[i];
+			}
 			settle |= offNeutral(i, s) > SETTLE;
 		}
-		if (!moving && !urgent && !settle) {
+		boolean ready = false;
+		for (int i = 0; i < n; i++) {
+			ready |= mode[i] == CoreTargets.FOOT_READY;
+		}
+		if (!moving && urgent < 0 && !settle && !busy && !ready) {
+			period = Double.POSITIVE_INFINITY;   // standing: the clock stops
 			return;
 		}
-		// the other group from the last to step; it goes once its feet have stood their stance less the swing (the
-		// double support), or at once if a leg is about to lose its foot
-		int gi = 1 - lastGroup;
-		double stood = Double.POSITIVE_INFINITY;
-		for (int i = 0; i < n; i++) {
-			if (group[i] == gi && mode[i] == CoreTargets.FOOT_PLANTED) {
-				stood = Math.min(stood, now - landedAt[i]);
+		double sw = moving ? tw : SETTLE_SWING;
+		double T = moving ? ts + tw : SETTLE_SWING / (1.0 - DUTY_SLOW);
+		period = T;
+		// the leg about to lose its foot: its group lifts now if the others stand (Walknet: a leg at its posterior extreme
+		// position lifts)
+		if (urgent >= 0) {
+			boolean othersDown = true;
+			for (int j = 0; j < n; j++) {
+				if (group[j] != urgent && mode[j] != CoreTargets.FOOT_LOST) {
+					othersDown &= mode[j] == CoreTargets.FOOT_PLANTED && !pending[j];
+				}
+			}
+			double off = 0.5 * urgent;
+			double d = off - phase - Math.floor(off - phase);
+			if (othersDown && d * T >= DT && now - lastCross[urgent] > sw) {
+				phase = off;
 			}
 		}
-		double otherDown = Double.POSITIVE_INFINITY;
-		for (int i = 0; i < n; i++) {
-			if (group[i] != gi && mode[i] == CoreTargets.FOOT_PLANTED) {
-				otherDown = Math.min(otherDown, now - landedAt[i]);
+		for (int gi = 0; gi < 2; gi++) {
+			double off = 0.5 * gi;
+			double d = off - phase - Math.floor(off - phase);
+			if (d > 1.0 - 1.0e-9) {
+				d = 0.0;
 			}
-		}
-		boolean due = moving ? otherDown >= Math.max(0.0, ts - tw) - 0.5 * DT && stood >= ts - 0.5 * DT : true;
-		if (!(due || urgent)) {
-			return;
-		}
-		// walking, a group goes whatever its support (a trot rides its diagonals: the hull controller holds it) as long as two
-		// feet stay down; standing (settling), only if the feet left hold the mass
-		int left = 0;
-		for (int i = 0; i < n; i++) {
-			left += group[i] != gi && mode[i] == CoreTargets.FOOT_PLANTED ? 1 : 0;
-		}
-		if (left < 2 || !moving && supportMargin(s, -1, gi) < SUPPORT_TROT) {
-			lastGroup = gi;   // this group cannot go: the other's turn next tick
-			return;
-		}
-		boolean any = false;
-		for (int i = 0; i < n; i++) {
-			if (group[i] == gi && mode[i] == CoreTargets.FOOT_PLANTED && (moving || urgent || offNeutral(i, s) > 0.15)) {
-				lift(i, now, s, moving ? tw : Math.max(TW_MIN, 0.3), moving ? ts : 0.0, g);
-				any = true;
+			double tc = now + d * T;
+			if (owed[gi]) {
+				tc = now;   // its turn came while the others were not down
+			} else if (tc >= now + DT - 1.0e-9 || tc - lastCross[gi] < 0.5 * T) {
+				continue;   // after the next tick (planned then), or planned already
 			}
-		}
-		lastGroup = gi;
-		if (!any && !moving) {
-			lastGroup = gi;
+			// the others hold at lift-off - all of a pair, all but one of three or more: planted and not lifting by then, or
+			// landing by then on the clock (MIT: the schedule's touchdown); a foot still reaching for its ground a tick after
+			// its swing ended is late, and the lift waits for it (Walknet's first rule: no lift until the neighbours stand)
+			int hold = 0, others = 0;
+			for (int j = 0; j < n; j++) {
+				if (group[j] == gi || mode[j] == CoreTargets.FOOT_LOST) {
+					continue;
+				}
+				others++;
+				boolean down = mode[j] == CoreTargets.FOOT_PLANTED && !(pending[j] && t0[j] <= tc)
+						|| (mode[j] == CoreTargets.FOOT_SWING || pending[j]) && t1[j] <= tc
+						|| mode[j] == CoreTargets.FOOT_READY && now - t1[j] < DT;
+				hold += down ? 1 : 0;
+			}
+			if (hold < Math.max(2, others - 1) || !moving && supportMargin(s, -1, gi) < SUPPORT_TROT) {
+				owed[gi] = moving || urgent == gi;   // walking: it goes when they are down
+				lastCross[gi] = tc;
+				continue;
+			}
+			if (owed[gi]) {
+				phase = off;   // the clock moves on from this late lift: the other group stays half a cycle off
+				owed[gi] = false;
+			}
+			lastCross[gi] = tc;
+			for (int i = 0; i < n; i++) {
+				boolean free = mode[i] == CoreTargets.FOOT_PLANTED && !pending[i] || mode[i] == CoreTargets.FOOT_READY;
+				if (group[i] == gi && free && (moving || urgent == gi || offNeutral(i, s) > 0.15)) {
+					lift(i, now, tc, s, sw, moving ? ts : 0.0, g);
+				}
+			}
 		}
 	}
 
@@ -406,19 +482,37 @@ public final class CorePlanner {
 		return d < len;
 	}
 
-	private void lift(int i, double now, CoreState s, double tw, double ts, CoreGround g) {
-		from[i] = anchor[i].clone();
-		fromB[i] = s.toBody(from[i]);
-		t0[i] = now;
-		t1[i] = now + tw;
-		to[i] = landing(i, s, tw, ts, g);
+	/** Plans foot {@code i}'s step: it lifts at {@code tc} (now or before the next tick), swings {@code tw}, stands {@code ts}. */
+	private void lift(int i, double now, double tc, CoreState s, double tw, double ts, CoreGround g) {
+		CoreState at = s.copy();
+		for (int c = 0; c < 3; c++) {
+			at.p[c] += s.v[c] * (tc - now);
+		}
+		from[i] = mode[i] == CoreTargets.FOOT_READY ? s.toWorld(readyB[i]) : anchor[i].clone();
+		fromB[i] = at.toBody(from[i]);
+		t0[i] = tc;
+		t1[i] = tc + tw;
+		tsOf[i] = ts;
+		aim(i, s, t1[i] - now, ts, g);
+		if (mode[i] == CoreTargets.FOOT_READY) {
+			mode[i] = CoreTargets.FOOT_SWING;
+		} else {
+			pending[i] = true;
+		}
+	}
+
+	/** Foot {@code i}'s landing {@code tr} seconds from now, and what the physics reaches for when its swing is up. */
+	private void aim(int i, CoreState s, double tr, double ts, CoreGround g) {
+		to[i] = landing(i, s, tr, ts, g);
 		lift[i] = liftFor(i, from[i], to[i], g);
-		mode[i] = CoreTargets.FOOT_SWING;
+		readyB[i] = toB[i].clone();
+		ground[i] = to[i][1] - legs[i].footR;
+		readyTol[i] = TOUCH_TOL;
 	}
 
 	/** How far foot {@code i} stands off its neutral point (horizontal, blocks). */
 	private double offNeutral(int i, CoreState s) {
-		double[] w = s.toWorld(legs[i].neutral());
+		double[] w = s.toWorld(home(i));
 		return Math.hypot(anchor[i][0] - w[0], anchor[i][2] - w[2]);
 	}
 
@@ -430,13 +524,14 @@ public final class CorePlanner {
 		double vtx = dl > 0 ? dw[0] / dl * vCmd : 0.0, vtz = dl > 0 ? dw[2] / dl * vCmd : 0.0;
 		double wy = -wCmd;
 		double px = s.p[0] + 0.5 * (s.v[0] + vtx) * tr, pz = s.p[2] + 0.5 * (s.v[2] + vtz) * tr;
-		double[] nb = l.neutral();
+		double[] nb = home(i);
 		double[] r = s.dirToWorld(new double[] {nb[0] - s.comB[0], 0.0, nb[2] - s.comB[2]});
 		double ang = s.w[1] * tr, ca = Math.cos(ang), sa = Math.sin(ang);
 		double rx = r[0] * ca + r[2] * sa, rz = -r[0] * sa + r[2] * ca;
 		double nx = px + rx, nz = pz + rz;
-		double tx = nx + vtx * ts * 0.5 + K_RAIBERT * (s.v[0] - vtx) + wy * rz * ts * 0.5;
-		double tz = nz + vtz * ts * 0.5 + K_RAIBERT * (s.v[2] - vtz) - wy * rx * ts * 0.5;
+		double kr = K_RAIBERT * Math.sqrt(h0 / CoreHull.G);
+		double tx = nx + vtx * ts * 0.5 + kr * (s.v[0] - vtx) + wy * rz * ts * 0.5;
+		double tz = nz + vtz * ts * 0.5 + kr * (s.v[2] - vtz) - wy * rx * ts * 0.5;
 		// pull in toward the neutral point until the leg reaches it clear of the hull and its neighbours
 		CoreState at = s.copy();
 		at.p[0] = px;
@@ -444,7 +539,7 @@ public final class CorePlanner {
 		// no further from the neutral point than half a stride along the walk (a neighbour's foot is a stride's gap away) and
 		// a block across
 		{
-			double[] tb = at.toBody(new double[] {tx, 0.0, tz}), nbb = l.neutral();
+			double[] tb = at.toBody(new double[] {tx, 0.0, tz}), nbb = home(i);
 			double dx = tb[0] - nbb[0], dz = tb[2] - nbb[2];
 			double al = dx * dirB[0] + dz * dirB[2], lt = -dx * dirB[2] + dz * dirB[0];
 			double half = 0.5 * 0.85 * strideMax;
@@ -649,7 +744,7 @@ public final class CorePlanner {
 			case JUMP_NONE -> {
 				boolean all = true;
 				for (int i = 0; i < n; i++) {
-					all &= mode[i] == CoreTargets.FOOT_PLANTED || mode[i] == CoreTargets.FOOT_LOST;
+					all &= mode[i] == CoreTargets.FOOT_PLANTED && !pending[i] || mode[i] == CoreTargets.FOOT_LOST;
 				}
 				if (c.jump && all && !lying && Math.abs(vCmd) < 1.0) {
 					jump = JUMP_CROUCH;
@@ -661,7 +756,10 @@ public final class CorePlanner {
 			case JUMP_CROUCH -> {
 				double u = Math.min(1.0, (now - jumpT) / CROUCH_SECS);
 				crouch = -crouchDepth * 0.5 * (1.0 - Math.cos(Math.PI * u));
-				if (u >= 1.0) {
+				// push from the bottom of the crouch (the whole stroke: crouch plus the legs' rise), not where the hull got to
+				// in the crouch time (it lags the height target: 0.3 of 1.35 blocks down)
+				boolean down = Double.isFinite(lastYRef) && s.p[1] <= lastYRef + 0.15 && Math.abs(s.v[1]) < 0.5;
+				if (u >= 1.0 && (down || now - jumpT > CROUCH_SECS + CROUCH_WAIT)) {
 					jump = JUMP_PUSH;
 					jumpT = now;
 				}
@@ -676,26 +774,18 @@ public final class CorePlanner {
 							mode[i] = CoreTargets.FOOT_READY;
 						}
 					}
+					reachDown(s, g);
 				}
 			}
 			case JUMP_AIR, JUMP_LAND -> {
 				crouch = 0.0;
-				// legs reach down under their neutral points; their ground where the body will come down
-				double fall = fallTime(s, g);
+				reachDown(s, g);
 				boolean any = false, all = true;
 				for (int i = 0; i < n; i++) {
-					if (mode[i] == CoreTargets.FOOT_LOST) {
-						continue;
+					if (mode[i] != CoreTargets.FOOT_LOST) {
+						any |= mode[i] == CoreTargets.FOOT_PLANTED;
+						all &= mode[i] == CoreTargets.FOOT_PLANTED;
 					}
-					CoreLeg l = legs[i];
-					double down = Math.sqrt(Math.max(0.0, sq(0.9 * l.reachMax) - sq(l.standOut)));
-					readyB[i] = new double[] {l.hip[0] + l.fwd[0] * l.standOut, l.hip[1] - down, l.hip[2] + l.fwd[2] * l.standOut};
-					readyTol[i] = LAND_TOL;
-					double[] w = s.toWorld(readyB[i]);
-					double gx = w[0] + s.v[0] * fall, gz = w[2] + s.v[2] * fall;
-					ground[i] = g.top((int) Math.floor(gx), (int) Math.floor(gz));
-					any |= mode[i] == CoreTargets.FOOT_PLANTED;
-					all &= mode[i] == CoreTargets.FOOT_PLANTED;
 				}
 				if (jump == JUMP_AIR && any) {
 					jump = JUMP_LAND;
@@ -714,6 +804,23 @@ public final class CorePlanner {
 			}
 			default -> {
 			}
+		}
+	}
+
+	/** In the air: the legs reach down under their neutral points; each one's ground where the body will come down. */
+	private void reachDown(CoreState s, CoreGround g) {
+		double fall = fallTime(s, g);
+		for (int i = 0; i < n; i++) {
+			if (mode[i] == CoreTargets.FOOT_LOST) {
+				continue;
+			}
+			CoreLeg l = legs[i];
+			double down = Math.sqrt(Math.max(0.0, sq(0.9 * l.reachMax) - sq(l.standOut)));
+			readyB[i] = new double[] {l.hip[0] + l.fwd[0] * l.standOut, l.hip[1] - down, l.hip[2] + l.fwd[2] * l.standOut};
+			readyTol[i] = LAND_TOL;
+			double[] w = s.toWorld(readyB[i]);
+			double gx = w[0] + s.v[0] * fall, gz = w[2] + s.v[2] * fall;
+			ground[i] = g.top((int) Math.floor(gx), (int) Math.floor(gz));
 		}
 	}
 
@@ -768,6 +875,7 @@ public final class CorePlanner {
 		if (lying) {
 			yRef = c0 + bellyHeight(s);
 		}
+		lastYRef = yRef;
 		double fa = Math.max(-0.5, Math.min(0.5, a)) * TILT_FOLLOW, fb = Math.max(-0.5, Math.min(0.5, b)) * TILT_FOLLOW;
 		double nl = Math.sqrt(fa * fa + 1.0 + fb * fb);
 		double[] up = {-fa / nl, 1.0 / nl, -fb / nl};
@@ -781,7 +889,7 @@ public final class CorePlanner {
 			default -> lying ? CoreTargets.LIE : CoreTargets.NORMAL;
 		};
 		double[][] anc = new double[n][], hips = new double[n][], ready = new double[n][];
-		double[] reach = new double[n], gr = new double[n], tol = readyTol.clone();
+		double[] reach = new double[n], gr = new double[n], tol = readyTol.clone(), liftAt = new double[n], readyAt = new double[n];
 		int[] foot = new int[n];
 		for (int i = 0; i < n; i++) {
 			foot[i] = mode[i];
@@ -790,9 +898,12 @@ public final class CorePlanner {
 			ready[i] = readyB[i] == null ? null : readyB[i].clone();
 			reach[i] = legs[i].reachMax;
 			gr[i] = ground[i];
+			boolean step = mode[i] == CoreTargets.FOOT_SWING || mode[i] == CoreTargets.FOOT_PLANTED && pending[i];
+			liftAt[i] = step ? t0[i] : Double.POSITIVE_INFINITY;
+			readyAt[i] = step ? t1[i] : Double.POSITIVE_INFINITY;
 		}
 		double landMin = c0 + h0 - 1.5 * crouchDepth;
-		return new CoreTargets(m, yRef, up, vT, -wCmd + K_HEAD * headErr, vTakeoff, landMin, foot, anc, hips, reach, ready, gr, tol);
+		return new CoreTargets(m, yRef, up, vT, -wCmd + K_HEAD * headErr, vTakeoff, landMin, foot, anc, hips, reach, ready, gr, tol, liftAt, readyAt);
 	}
 
 	/** The centre of mass over the ground with the hull's bottom on it. */

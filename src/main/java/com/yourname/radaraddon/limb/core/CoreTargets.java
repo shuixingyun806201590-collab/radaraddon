@@ -5,7 +5,9 @@ package com.yourname.radaraddon.limb.core;
  * mass's height target (world y), the body's up target (world unit), velocity (world x / z) and yaw rate (rad/s about
  * world up) targets, a jump's take-off speed and the lowest a landing may fold to; per foot: planted (a world anchor it
  * pushes from), ready (in the air, legs reaching down - plants itself where it touches its ground), its hip (body frame)
- * and reach (a planted foot the hip has left behind pushes nothing). Immutable once built. Top-level class.
+ * and reach (a planted foot the hip has left behind pushes nothing); and when a planted foot lifts and when its swing
+ * ends ({@link #liftAt}, {@link #readyAt}: the gait clock's times, which the physics step keeps to the step - the planner
+ * runs at 20 Hz, a swing at 20 m/s lasts 0.1 s). Immutable once built. Top-level class.
  */
 public final class CoreTargets {
 	public static final int NORMAL = 0, PUSH = 1, AIR = 2, LAND = 3, LIE = 4;
@@ -19,9 +21,12 @@ public final class CoreTargets {
 	public final double[] reach, ground;
 	/** How far above its ground a READY foot may be and still count as touching (walking touchdown: generous; a jump's landing: none). */
 	public final double[] readyTol;
+	/** A foot planted now stops pushing at {@code liftAt} and reaches for its ground from {@code readyAt} (+inf: no step planned). */
+	public final double[] liftAt, readyAt;
 
 	public CoreTargets(int mode, double yRef, double[] upT, double[] vT, double wyT, double vTakeoff, double yLandMin, int[] foot,
-			double[][] anchor, double[][] hipB, double[] reach, double[][] readyB, double[] ground, double[] readyTol) {
+			double[][] anchor, double[][] hipB, double[] reach, double[][] readyB, double[] ground, double[] readyTol,
+			double[] liftAt, double[] readyAt) {
 		this.mode = mode;
 		this.yRef = yRef;
 		this.upT = upT;
@@ -36,5 +41,19 @@ public final class CoreTargets {
 		this.readyB = readyB;
 		this.ground = ground;
 		this.readyTol = readyTol;
+		this.liftAt = liftAt;
+		this.readyAt = readyAt;
+	}
+
+	/** Foot {@code i}'s state at physics time {@code now}: the planner's, moved on along the step it planned. */
+	public int footAt(int i, double now) {
+		int f = foot[i];
+		if (f != FOOT_PLANTED && f != FOOT_SWING) {
+			return f;
+		}
+		if (f == FOOT_PLANTED && now < liftAt[i]) {
+			return FOOT_PLANTED;
+		}
+		return now < readyAt[i] ? FOOT_SWING : FOOT_READY;
 	}
 }
