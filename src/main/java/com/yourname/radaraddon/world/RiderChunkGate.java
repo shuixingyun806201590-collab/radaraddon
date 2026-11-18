@@ -31,8 +31,9 @@ import java.util.Map;
  * been sent: air, no fluid, nothing to stand on; nothing is loaded for the asking and nothing is waited for. The
  * chunk still comes the usual way, by the player's own view.
  * <p>
- * "Carried fast": a player that has moved faster than the config's riderSpeed between two ticks, by the clock (and for a
- * second and a half after), anything else that has, since its last tick, and whatever rides on either. The mixins bracket the entity's
+ * "Carried fast": a player that has gone faster than the config's riderSpeed over the last half second, by the clock
+ * and all one way (see RiderTrack; and for a second and a half after), anything else that has moved that fast since its
+ * last tick, and whatever rides on either. The mixins bracket the entity's
  * tick and the player's movement packets with {@link #enter} / {@link #leave}; {@link #open} is asked by the chunk
  * source. Server thread only: asked from any other thread, it is shut.
  */
@@ -42,7 +43,6 @@ public final class RiderChunkGate {
 	private static final long LINGER = 1_500_000_000L;
 	/** See the player loop: how long after it was last fast a player whose own chunk is not there keeps the gate open; and how long "too fast for new chunks" lasts. */
 	private static final long LONG = 30_000_000_000L, TOO_FAST_LINGER = 2_000_000_000L;
-	private static final int SUSTAINED = 3;
 	private static final Map<Entity, long[]> OTHERS = new IdentityHashMap<>();
 	private static final int NEAR = 12, NEAR_SHIP = 14;
 	/** Where the fast ships are: dimension (its key's hash), chunk x, chunk z, three numbers a ship. Replaced whole every tick by whoever knows the ships. */
@@ -68,7 +68,7 @@ public final class RiderChunkGate {
 		}
 		HOT = now;
 	}
-	private static final Map<ServerPlayer, double[]> PLAYERS = new IdentityHashMap<>();
+	private static final Map<ServerPlayer, RiderTrack> PLAYERS = new IdentityHashMap<>();
 	private static final boolean[] STACK = new boolean[64];
 	private static final EmptyLevelChunk[] EMPTY = new EmptyLevelChunk[8];
 	private static volatile Thread server;
@@ -96,60 +96,40 @@ public final class RiderChunkGate {
 			fastNow = 0;
 			return;
 		}
-		// By the clock, not by the tick: a server that has fallen behind runs its ticks one upon the other to catch up, a
-		// ship moves by the clock all the same, and what it carries then moves next to nothing from one tick to the next
-		// though it is as fast as ever. (Reckoned by the tick, the gate shut in just those ticks, the server waited for
-		// chunks again, fell further behind, and so on: seconds-long halts in the container.)
 		double speed = VsAheadConfig.riderSpeed(), tooFast = VsAheadConfig.noNewSpeed();
 		long now = System.nanoTime();
 		int fast = 0;
 		// (every world's own players, not the server's list: whoever holds a view in a world is in that world's list)
 		for (ServerLevel l : s.getAllLevels()) {
 			for (ServerPlayer p : l.players()) {
-				double[] was = PLAYERS.get(p);
+				RiderTrack was = PLAYERS.get(p);
 				int dim = l.dimension().hashCode();
-				if (was == null) {
-					PLAYERS.put(p, new double[]{p.getX(), p.getZ(), Double.NEGATIVE_INFINITY, dim, now, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, p.getLastSectionPos().x(), p.getLastSectionPos().z(), 0, 0, 0});
-					continue;
+				if (was == null) PLAYERS.put(p, was = new RiderTrack());
+				// (another world: a journey, not a speed, and the end of whatever speed there was)
+				if (was.dimension != dim) was.forget();
+				was.dimension = dim;
+				// By the clock and over a stretch of time, not by one tick's step: see RiderTrack. (A server that has fallen
+				// behind runs its ticks one upon the other to catch up, a ship moves by the clock all the same, and what it
+				// carries then moves next to nothing from one tick to the next though it is as fast as ever. Reckoned by the
+				// tick, the gate shut in just those ticks, the server waited for chunks again, fell further behind, and so on:
+				// seconds-long halts in the container.)
+				was.add(now, p.getX(), p.getZ());
+				if (was.faster(speed)) {
+					was.gate = was.fast = now;
+					was.waitsForGround = true;
 				}
-				double dx = p.getX() - was[0], dz = p.getZ() - was[1], d2 = dx * dx + dz * dz, dt = (now - was[4]) / 1.0e9;
-				// (another world: a journey, not a speed, and the end of whatever speed there was; a step of a kilometre: a
-				// teleport, or a place gone astray for a tick, which says nothing either way: the counts stand)
-				boolean same = was[3] == dim, counts = d2 < 1.0e6;
-				// SUSTAINED ticks running: one long step is a teleport, a pearl, a command, not speed, and whoever arrives that
-				// way finds its chunks asked for and waited for as vanilla has it. (A tick run right upon the last one, catching
-				// up, proves nothing either way if it is not fast: the count stands.)
-				// Not tried again: telling a teleport made in flight from the flight by the length of the step. A player's place
-				// on the server goes back and forth between its own packets and whatever carries it (seen in the container: the
-				// gate shut every other second at a steady 250 m/s, and the work piled up again). It would buy little: a player
-				// is moved by its client, which holds still where it has no chunk, so air under it for a second and a half after
-				// a teleport does not make it fall.
-				if (!same) {
-					was[9] = was[10] = was[11] = 0;
-				} else if (counts) {
-					was[9] = faster(d2, dt, speed) ? was[9] + 1 : dt > 0.02 ? 0 : was[9];
-					was[10] = faster(d2, dt, tooFast) ? was[10] + 1 : dt > 0.02 ? 0 : was[10];
-				}
-				if (was[9] >= SUSTAINED) {
-					was[2] = was[5] = now;
-					was[11] = 1;
-				}
-				if (was[10] >= SUSTAINED) was[6] = now;
-				was[0] = p.getX();
-				was[1] = p.getZ();
-				was[3] = dim;
-				was[4] = now;
+				if (was.faster(tooFast)) was.tooFast = now;
 				// (where vanilla has this player's view centred: it follows the player's own packets, and can be chunks behind)
-				was[7] = p.getLastSectionPos().x();
-				was[8] = p.getLastSectionPos().z();
+				was.viewX = p.getLastSectionPos().x();
+				was.viewZ = p.getLastSectionPos().z();
 				// Stopped where nothing is loaded yet: shut then, the gate would have the player's own next tick wait for the
 				// chunk under it, behind everything else that is being made. It stays open until that chunk is there, once (and
 				// no longer than LONG after the player was last fast).
-				if (was[11] != 0 && now - was[2] > LINGER / 2) {
-					if (now - was[5] > LONG || l.getChunkSource().getChunkNow(p.getBlockX() >> 4, p.getBlockZ() >> 4) != null) was[11] = 0;
-					else was[2] = now - LINGER / 2;
+				if (was.waitsForGround && now - was.gate > LINGER / 2) {
+					if (now - was.fast > LONG || l.getChunkSource().getChunkNow(p.getBlockX() >> 4, p.getBlockZ() >> 4) != null) was.waitsForGround = false;
+					else was.gate = now - LINGER / 2;
 				}
-				if (now - was[2] <= LINGER) fast++;
+				if (now - was.gate <= LINGER) fast++;
 			}
 		}
 		fastNow = fast;
@@ -175,11 +155,6 @@ public final class RiderChunkGate {
 		top = depth = fastNow = 0;
 	}
 
-	/** Moved d2 (blocks, squared) in dt seconds, one tick: at least `speed` m/s? By the tick's own length too, for a server that keeps its pace. */
-	private static boolean faster(double d2, double dt, double speed) {
-		return d2 >= speed * speed / 400.0 || dt > 1.0e-3 && d2 >= 0.5 && d2 >= speed * speed * dt * dt;
-	}
-
 	/**
 	 * For a chunk (cx, cz) that vanilla wants in some player's view. Bit 1: the world has a player too fast for chunks to be
 	 * made about it (the config's noNewChunksSpeed, and TOO_FAST_LINGER after). Bit 2: a player that is not has the chunk
@@ -190,11 +165,11 @@ public final class RiderChunkGate {
 	public static int viewers(int dimension, int cx, int cz, int range) {
 		int bits = 0, least = 255;
 		long now = System.nanoTime();
-		for (double[] p : PLAYERS.values()) {
-			if (p[3] != dimension) continue;
-			int d = Math.max(Math.abs(cx - (int) p[7]), Math.abs(cz - (int) p[8]));
+		for (RiderTrack p : PLAYERS.values()) {
+			if (p.dimension != dimension) continue;
+			int d = Math.max(Math.abs(cx - p.viewX), Math.abs(cz - p.viewZ));
 			if (d < least) least = d;
-			if (now - p[6] <= TOO_FAST_LINGER) bits |= 1;
+			if (now - p.tooFast <= TOO_FAST_LINGER) bits |= 1;
 			else if (d <= range) bits |= 2;
 		}
 		return bits | least << 2;
@@ -208,8 +183,8 @@ public final class RiderChunkGate {
 	public static boolean fast(Entity e) {
 		if (e == null || !VsAheadConfig.riders()) return false;
 		if (e instanceof ServerPlayer p) {
-			double[] was = PLAYERS.get(p);
-			if (was != null && System.nanoTime() - was[2] <= LINGER) return true;
+			RiderTrack was = PLAYERS.get(p);
+			if (was != null && System.nanoTime() - was.gate <= LINGER) return true;
 		} else {
 			double dx = e.getX() - e.xo, dz = e.getZ() - e.zo, per = VsAheadConfig.riderSpeed() / 20.0, d2 = dx * dx + dz * dz;
 			if (d2 >= per * per && d2 < 1.0e6) {
@@ -265,9 +240,9 @@ public final class RiderChunkGate {
 		for (int i = 0; i + 2 < hot.length; i += 3) if (hot[i] == dim && Math.abs(cx - hot[i + 1]) <= NEAR_SHIP && Math.abs(cz - hot[i + 2]) <= NEAR_SHIP) return true;
 		if (fastNow == 0) return false;
 		long now = System.nanoTime();
-		for (double[] p : PLAYERS.values()) {
-			if (now - p[2] > LINGER || p[3] != dim) continue;
-			int px = (int) Math.floor(p[0]) >> 4, pz = (int) Math.floor(p[1]) >> 4;
+		for (RiderTrack p : PLAYERS.values()) {
+			if (now - p.gate > LINGER || p.dimension != dim) continue;
+			int px = (int) Math.floor(p.x) >> 4, pz = (int) Math.floor(p.z) >> 4;
 			if (Math.abs(cx - px) <= NEAR && Math.abs(cz - pz) <= NEAR) return true;
 		}
 		return false;
