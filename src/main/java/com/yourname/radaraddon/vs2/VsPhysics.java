@@ -639,6 +639,16 @@ public final class VsPhysics {
       return true;
    }
 
+   /**
+    * VSPEED-1 (code review C1): the ship's centre of mass in the world from its tick transform (positionInWorld), the same point
+    * the physics thread reads as PhysShip.getTransform().getPositionInWorld(); null when unknown. Not {@link #worldPos}, which is
+    * the shipyard box centre carried to the world.
+    */
+   @Nullable
+   public static Vec3 tickPositionInWorld(@Nullable Object ship) {
+      return ship == null ? null : VS2ReflectionHelper.getTickPositionInWorld(ship);
+   }
+
    /** VSPEED-1: lifts the limit of {@link #speedLimit} (the inducer stays attached, idle). */
    public static void clearSpeedLimit(@Nullable Object ship) {
       VsOverspeedInducer o = VsOverspeedInducer.peek(ship);

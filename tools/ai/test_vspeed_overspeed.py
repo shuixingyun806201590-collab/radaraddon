@@ -113,6 +113,15 @@ public class Harness {
         long own = OverspeedMath.pack(104 >> 4, -2);
         check(OverspeedMath.room(minX, minZ, maxX, maxZ, 1, 0, OverspeedMath.sorted(Arrays.stream(lane).filter(p -> p != own).toArray()), 500) == 0, "footprint on a column not ready: room 0");
 
+        // code review C1: the footprint moves with the reference point; a centre of mass 20 m off the box centre changes nothing
+        double cx0 = (minX + maxX) / 2, cz0 = (minZ + maxZ) / 2;
+        for (double d : new double[]{0, 37, 150}) {
+            double atCentre = OverspeedMath.roomMoved(minX, minZ, maxX, maxZ, cx0, cz0, cx0 + d, cz0, 1, 0, OverspeedMath.sorted(holed), 1000);
+            double offCentre = OverspeedMath.roomMoved(minX, minZ, maxX, maxZ, cx0 + 20, cz0 - 7, cx0 + 20 + d, cz0 - 7, 1, 0, OverspeedMath.sorted(holed), 1000);
+            double moved = OverspeedMath.room(minX + d, minZ, maxX + d, maxZ, 1, 0, OverspeedMath.sorted(holed), 1000);
+            check(atCentre == offCentre && atCentre == moved, "roomMoved: same room with the reference point 20 m off the box centre, moved " + d + " m");
+        }
+
         // allowed
         check(OverspeedMath.allowed(0, 50) == 0 && OverspeedMath.allowed(-5, 50) == 0, "no room: 0");
         check(Math.abs(OverspeedMath.allowed(625, 50) - 250) < 1e-9, "625 m at 50 m/s^2: 250 m/s");
@@ -178,6 +187,13 @@ def contracts():
     check("VSCompat" not in guard, "OverspeedGuard never calls VSCompat (M5)")
     check("VsPhysics.speedLimit(" in guard and "VsPhysics.clearSpeedLimit(" in guard, "the limit goes through VsPhysics.speedLimit / clearSpeedLimit")
     check("getPositionInWorld()" in ind and "getPositionInShip" not in ind, "the inducer uses the world position, never the shipyard one (M5)")
+    check("VsPhysics.tickPositionInWorld(ship)" in guard and "box.getCenter()" not in guard, "the snapshot's reference point is the transform's positionInWorld, not the box centre (C1)")
+    check("roomMoved(" in ind and "s.refX" in ind, "the inducer moves the footprint by its reference point (C1)")
+    check(re.search(r"boolean rides\(", guard) is not None and "getVehicle()" in guard and "VsPhysics.entityShip(p)" in guard and "VsPhysics.shipAt(p.level(), p.blockPosition())" in guard,
+          "crew: feet, seat chain, VS mount, then the grown box (C2)")
+    check(re.search(r"for \(Long p : s\.held\.keySet\(\)\)[^}]*inflight\+\+", guard, re.S) is not None, "in flight counts our tickets on old lanes too (C3)")
+    check(re.search(r"if \(wall\) walls\.incrementAndGet\(\);\s*//[^\n]*\n\s*else if \(prevBrake > 0\) maxNetDecel", ind) is not None, "a wall step is kept out of the largest net deceleration (C4)")
+    check("never ignored for being old" not in ind, "the class comment matches the 10 s fail-safe (C5)")
     check("applyInvariantForce" in ind and "applyInvariantTorque" not in ind, "the inducer pushes along -v only (no torque)")
     check("isStatic()" in ind, "static ships are skipped")
     m = re.search(r'TicketType\.create\(\s*"radaraddon_vs_lane"[^;]*?,\s*(\d+)\s*\)', guard, re.S)

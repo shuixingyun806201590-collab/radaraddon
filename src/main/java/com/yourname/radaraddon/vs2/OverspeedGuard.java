@@ -175,7 +175,7 @@ public final class OverspeedGuard {
 			AABB box = VsPhysics.worldBounds(ship);
 			// N1 (review 8.2): at 250 m/s the player's and the ship's server poses differ by metres; the box is grown with the speed
 			// and a ship stays crewed for CREW_HOLD ticks after the last tick it was seen crewed
-			boolean crewedNow = box != null && hasCrew(crew, box, vh);
+			boolean crewedNow = box != null && hasCrew(crew, id, box, vh);
 			if (crewedNow && s != null) s.lastCrew = now;
 			boolean crewed = box != null && !AiFarKeep.holdsChunksFor(level, id) && (crewedNow || s != null && now - s.lastCrew <= CREW_HOLD);
 			if (!crewed) {
@@ -223,11 +223,17 @@ public final class OverspeedGuard {
 		LongArrayList ready = new LongArrayList();
 		boolean[] ticking = new boolean[lane.length];
 		int inflight = 0;
+		java.util.HashSet<Long> inLane = new java.util.HashSet<>();
 		for (int i = 0; i < lane.length; i++) {
 			long p = lane[i];
+			inLane.add(p);
 			ticking[i] = tickingWithTicket(level, p);
 			if (readyAged(first, p, ticking[i], now, bake)) ready.add(p);
 			if (!ticking[i] && s.held.containsKey(p)) inflight++;
+		}
+		// code review C3: our tickets on an old lane (after a turn) are still being loaded until they run out: they count too
+		for (Long p : s.held.keySet()) {
+			if (!inLane.contains(p) && !tickingWithTicket(level, p)) inflight++;
 		}
 		// lane tickets: refresh ours in the lane, add new ones near first within the in-flight caps
 		if (OverspeedConfig.lane()) {
@@ -274,8 +280,10 @@ public final class OverspeedGuard {
 			return inflight;
 		}
 		if (OverspeedConfig.limit()) {
-			Vec3 c = box.getCenter();
-			VsPhysics.speedLimit(ship, new OverspeedSnapshot(OverspeedMath.sorted(dedupe(ready)), box.minX, box.minZ, box.maxX, box.maxZ, c.x, c.z,
+			// code review C1: the reference point is the transform's positionInWorld (centre of mass), what the physics thread reads
+			Vec3 c = VsPhysics.tickPositionInWorld(ship);
+			if (c == null) VsPhysics.clearSpeedLimit(ship);
+			else VsPhysics.speedLimit(ship, new OverspeedSnapshot(OverspeedMath.sorted(dedupe(ready)), box.minX, box.minZ, box.maxX, box.maxZ, c.x, c.z,
 					OverspeedConfig.decel(), OverspeedConfig.aMax(), OverspeedConfig.margin(), now));
 		} else VsPhysics.clearSpeedLimit(ship);
 		if (now - s.lastSecond >= 20) second(ship, s, now, crew, box);
@@ -301,19 +309,33 @@ public final class OverspeedGuard {
 			double h = Math.max(2, s.speed * 0.1);
 			AABB near = box.inflate(h, 3, h);
 			for (ServerPlayer p : crew) {
-				if (p.getBoundingBox().intersects(near)) p.displayClientMessage(msg, true);
+				if (rides(p, s.id) || p.getBoundingBox().intersects(near)) p.displayClientMessage(msg, true);
 			}
 			s.notices++;
 		}
 	}
 
-	private static boolean hasCrew(List<ServerPlayer> crew, AABB box, double speed) {
+	/**
+	 * A real player of this world aboard the ship (code review C2, in the order of campaign/CampaignPlayerShip): the ship under the
+	 * player's feet; the ship a seat the player rides stands on (Create / TAOV seats stay in the shipyard while VS shows the rider
+	 * in the world); the ship VS mounts the player to (VsPhysics.entityShip); else the player's box meets the ship's world box
+	 * grown by max(2, speed * 0.1 s) (at 250 m/s the server poses of player and ship differ by metres).
+	 */
+	private static boolean hasCrew(List<ServerPlayer> crew, long id, AABB box, double speed) {
 		double h = Math.max(2, speed * 0.1);
 		AABB near = box.inflate(h, 3, h);
 		for (ServerPlayer p : crew) {
-			if (p.getBoundingBox().intersects(near)) return true;
+			if (rides(p, id) || p.getBoundingBox().intersects(near)) return true;
 		}
 		return false;
+	}
+
+	private static boolean rides(ServerPlayer p, long id) {
+		if (VsPhysics.shipId(VsPhysics.shipAt(p.level(), p.blockPosition())) == id) return true;
+		for (net.minecraft.world.entity.Entity v = p.getVehicle(); v != null; v = v.getVehicle()) {
+			if (VsPhysics.shipId(VsPhysics.shipAt(v.level(), v.blockPosition())) == id) return true;
+		}
+		return VsPhysics.shipId(VsPhysics.entityShip(p)) == id;
 	}
 
 	private static void drop(Object ship, Map<Long, OverspeedShipState> states, OverspeedShipState s) {

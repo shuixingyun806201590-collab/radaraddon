@@ -17,7 +17,9 @@ import org.valkyrienskies.core.api.ships.properties.ShipTransform;
  * ship's horizontal velocity of this very step ({@link OverspeedMath#room}), and the speed from which the ship still stops before
  * the first column that is not ready, sqrt(2 * decel * room), is the limit. Above it the ship is slowed along -v by at most decel
  * plus what its own thrust adds (measured from the last step), aMax in all; aMax at once when the footprint already touches such a
- * column (a teleport, a server that stalled: the next snapshot puts it right). A snapshot is never ignored for being old.
+ * column (a teleport, a server that stalled: the next snapshot puts it right). An old snapshot is kept (a lagging server renews it
+ * every tick it completes); only one not renewed for STALE_NS (10 s of wall clock: the guard stopped looking after this ship, or
+ * the server did not finish a tick for 10 s) is dropped and the limit lifted, logged (code review C5).
  * <p>
  * Pushes the PhysShip directly on the physics thread, as {@link VsFloodInducer} does; the business side only reaches it through
  * {@link VsPhysics#speedLimit} / {@link VsPhysics#clearSpeedLimit}. Attached with setAttachment (kept in memory, not saved).
@@ -131,14 +133,15 @@ public final class VsOverspeedInducer implements ShipForcesInducer {
 				int n = Math.min(aCount, aRing.length);
 				for (int i = 0; i < n; i++) sum += aRing[i];
 				aOther = sum / n;
-				if (-change - prevBrake * dt > WALL_DROP) walls.incrementAndGet();
-				if (prevBrake > 0) maxNetDecel = Math.max(maxNetDecel, -change / dt);
+				boolean wall = -change - prevBrake * dt > WALL_DROP;
+				if (wall) walls.incrementAndGet();
+				// code review C4: a wall step is not braking; keep it out of the largest net deceleration
+				else if (prevBrake > 0) maxNetDecel = Math.max(maxNetDecel, -change / dt);
 			}
 			double brake = 0;
 			if (vh > 0.5) {
 				double need = vh * vh / (2 * s.decel) + s.margin + 32;
-				double ox = pos.x() - s.centreX, oz = pos.z() - s.centreZ;
-				double room = OverspeedMath.room(s.minX + ox, s.minZ + oz, s.maxX + ox, s.maxZ + oz, vx, vz, s.ready, need);
+				double room = OverspeedMath.roomMoved(s.minX, s.minZ, s.maxX, s.maxZ, s.refX, s.refZ, pos.x(), pos.z(), vx, vz, s.ready, need);
 				double allowed = OverspeedMath.allowed(room - s.margin, s.decel);
 				lastRoom = room;
 				lastAllowed = allowed;

@@ -72,6 +72,17 @@ public final class OverspeedMath {
 		return need;
 	}
 
+	/**
+	 * {@link #room} for a footprint seen when the ship's reference point stood at (refX, refZ), the ship's reference point now
+	 * being at (posX, posZ): the footprint moves with it. Both points must be the same point of the ship (code review C1: the
+	 * centre of mass, from the transform, on both threads).
+	 */
+	public static double roomMoved(double minX, double minZ, double maxX, double maxZ, double refX, double refZ, double posX, double posZ,
+			double dx, double dz, long[] ready, double need) {
+		double ox = posX - refX, oz = posZ - refZ;
+		return room(minX + ox, minZ + oz, maxX + ox, maxZ + oz, dx, dz, ready, need);
+	}
+
 	/** sqrt(2 * decel * room): the speed from which the ship still stops within `room`; 0 when there is no room. */
 	public static double allowed(double room, double decel) {
 		if (!(room > 0) || !(decel > 0)) return 0;

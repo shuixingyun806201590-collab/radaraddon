@@ -53,6 +53,16 @@ public final class VsPhysics {
 		return level instanceof ServerLevel sl ? VSGameUtilsKt.getShipObjectWorld(sl).getLoadedShips().getById(id) : null;
 	}
 
+	@Nullable
+	public static Object shipAt(Level level, net.minecraft.core.BlockPos pos) {
+		return VSGameUtilsKt.getShipManagingPos(level, pos);
+	}
+
+	@Nullable
+	public static Object entityShip(net.minecraft.world.entity.Entity entity) {
+		return VSGameUtilsKt.getShipMountedTo(entity);
+	}
+
 	public static void onShipDeleting(java.util.function.Consumer<Object> listener) {
 		if (listener != null) DELETING.add(listener);
 	}

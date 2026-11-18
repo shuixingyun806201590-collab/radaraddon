@@ -157,6 +157,18 @@ final class VSpeedShip {
 		return true;
 	}
 
+	/** Code review C2: a VS ShipMountingEntity on top of ship 0 (shipyard), the player riding it. */
+	static boolean seat(ServerLevel level, net.minecraft.server.level.ServerPlayer player) {
+		if (made.isEmpty()) return false;
+		org.joml.primitives.AABBic b = made.get(0).getShipAABB();
+		if (b == null) return false;
+		org.valkyrienskies.mod.common.entity.ShipMountingEntity e = org.valkyrienskies.mod.common.ValkyrienSkiesMod.SHIP_MOUNTING_ENTITY_TYPE.create(level);
+		if (e == null) return false;
+		e.moveTo((b.minX() + b.maxX()) / 2.0 + 0.5, b.maxY() + 0.5, (b.minZ() + b.maxZ()) / 2.0 + 0.5, 0f, 0f);
+		level.addFreshEntity(e);
+		return player.startRiding(e, true);
+	}
+
 	static void target(double signedSpeed) {
 		for (Hold h : holds) h.speed = signedSpeed;
 	}

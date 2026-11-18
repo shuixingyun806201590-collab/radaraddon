@@ -66,6 +66,9 @@ public final class VSpeedTest {
 	static final double RADIUS = Double.parseDouble(System.getProperty("vspeed.radius", "400"));
 	/** 4.18: after the run the client leaves the world and enters it again; the second session checks nothing is left over. */
 	static final boolean RELOG = Boolean.getBoolean("vspeed.relog");
+	/** Code review C2: the player sits on a VS ShipMountingEntity on ship 0 (VS carries the rider) instead of being moved by the bench. */
+	static final boolean SEATED = Boolean.getBoolean("vspeed.seated");
+	private static boolean seatedDone;
 	static volatile boolean session2;
 	private static MinecraftServer lastServer;
 	static final int SETTLE = 15;
@@ -196,8 +199,12 @@ public final class VSpeedTest {
 					player.teleportTo(level, pos0[0], ALT + 3, pos0[1], -90f, 10f);
 				}
 				boolean held = pos0 != null && ("tp".equals(MODE) || VSpeedShip.ready());
-				if (pos0 != null) player.teleportTo(level, pos0[0], ALT + 3, pos0[1], -90f, 10f);
+				if (pos0 != null && !seatedDone) player.teleportTo(level, pos0[0], ALT + 3, pos0[1], -90f, 10f);
 				// start once the spawn area has settled: 3 s in a row with nothing waiting to become FULL and ~20 TPS
+				if (held && SEATED && !seatedDone) {
+					seatedDone = VSpeedShip.seat(level, player);
+					say("seated on ship 0: " + seatedDone + " vehicle " + player.getVehicle());
+				}
 				if (held && wall >= SETTLE && (stableSecs >= 3 || wall >= 90)) {
 					say(String.format(Locale.ROOT, "settled after %.1f s (stable %d s)", wall, stableSecs));
 					begin(server, 1, wall, "out over fresh terrain (+heading)");
@@ -276,7 +283,7 @@ public final class VSpeedTest {
 			double[] ns = new double[]{x, z, s[2], s[3], wall};
 			sources.set(i, ns);
 			if (i == 0) {
-				player.teleportTo(level, x, ALT + 3, z + CREW_OFFSET, sign >= 0 ? -90f : 90f, 10f);
+				if (!SEATED) player.teleportTo(level, x, ALT + 3, z + CREW_OFFSET, sign >= 0 ? -90f : 90f, 10f);
 			} else {
 				ChunkPos cp = new ChunkPos(BlockPos.containing(x, ALT, z));
 				ChunkPos old = ticketAt.get(i);

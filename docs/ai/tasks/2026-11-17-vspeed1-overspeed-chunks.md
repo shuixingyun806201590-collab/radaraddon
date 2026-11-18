@@ -83,6 +83,9 @@
   - 每步：`pos = physShip.getTransform().getPositionInWorld()`（**世界坐标**，M5；不是船坞坐标）；把快照里的包围盒按 `pos − 发布时船心` 平移；沿**当步水平速度方向**用 `OverspeedMath.room` 采样，`need = v²/(2·decel) + 32`。
   - `allowed = OverspeedMath.allowed(room − margin, decel)`；`v_h > allowed + 0.5` 时沿 `−v_h` 方向施加 `m·a`：`a = min((v_h − allowed)/dt, decel + max(0, aOther))`，其中 `aOther` 是上一步扣掉本类施力后测得的沿向加速度（推进器），总和 ≤ `aMax`；`room ≤ 0`（已压到未就绪列）时上限直接 `aMax`。玩家感到的净减速度 ≤ `decel`（H4），推进器弱于 `aMax − decel` 时压得住。
   - **不靠 room 判过期（M1）**：传送后船在快照外 → 按“未就绪”刹车，服务端下一 tick 重发新快照（≤ 1 tick）。
+  - **保底（8.3 C5）**：快照 10 s 墙钟没被续期（守护不再管这条船，或服务端 10 s 没跑完一个 tick）→ 撤限速并记日志；正常卡顿每完成一个 tick 都会续期。
+  - **参照点（8.3 C1）**：快照带服务端 tick 变换的 `positionInWorld`（`VsPhysics.tickPositionInWorld`，即质心），物理线程用同一个点（`getPositionInWorld`）算位移；不用包围盒中心（不对称船体会有恒定偏差）。
+  - **乘员（8.3 C2）**：按 `CampaignPlayerShip` 的顺序：脚下的船 → 骑乘链上座椅所在的船（座椅留在船坞）→ `VsPhysics.entityShip`（VS 骑乘）→ 包围盒外扩 `max(2, v·0.1)`；“有人”保持 40 tick（8.2 N1）。
   - `physShip.isStatic()` 跳过；速度 / 质量 / 步长用 `VsWheelInducer.kinematics / massOf / physicsDt`（只调用，不改那个类）；异常记一次日志后本步跳过（不吞成静默）；NaN 防护：任何非有限数本步不施力（TK-019：NaN 力会崩 VS 物理线程）。
 - `OverspeedConfig`（`config/radaraddon-overspeed.toml`，COMMON）及默认值：**`enabled=false`（总开关，用户 11-18 选“默认关闭”，选项原文“代码装上但不生效…默认行为和现在一样”，未选“只开走廊票不限速”，故 A、E 都默认关）**、`lane=true`、`limit=true`（两个子开关只在 `enabled=true` 时生效；8.1 补记把 E 叫 `limit`，此处统一。是否单独让 A 默认开，交付报告里请用户确认）、`onSpeed=40`（**待用户定**）、`offSpeed=15`、`offTicks=60`、`laneSeconds=3.0`、`laneMaxAhead=1024`、`lanePerShipMax=320`、`inflightPerShip=12`、`inflightGlobal=0`（0 = 2×worker）、`msptSoft=40`、`msptHard=55`、`decel=50`、`aMax=80`、`margin=4`、`bakeTicks=10`、`notice=true`。
   - 参数依据：原型 A+E（decel 30、走廊 2 s）回程 144 m/s，因为 `sqrt(2·30·500 m) = 173`；250 m/s 需要 `v²/(2·decel)` = 625 m 就绪距离（decel 50），走廊 3 s = 750 m。是否达到 4.2 的 180 m/s 由 6.3 的 m3 原型先验（M3），未达标则在第 4 段追加申请。

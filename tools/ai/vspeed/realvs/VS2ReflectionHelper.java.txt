@@ -19,6 +19,12 @@ public final class VS2ReflectionHelper {
 		return null;
 	}
 
+	public static net.minecraft.world.phys.Vec3 getTickPositionInWorld(Object ship) {
+		if (!(ship instanceof org.valkyrienskies.core.api.ships.Ship s)) return null;
+		org.joml.Vector3dc p = s.getTransform().getPositionInWorld();
+		return new net.minecraft.world.phys.Vec3(p.x(), p.y(), p.z());
+	}
+
 	public static boolean chunkRegionTouchesShipyard(Level level, int cx, int cz, int radius) {
 		for (int dx = -radius; dx <= radius; dx++) {
 			for (int dz = -radius; dz <= radius; dz++) {
