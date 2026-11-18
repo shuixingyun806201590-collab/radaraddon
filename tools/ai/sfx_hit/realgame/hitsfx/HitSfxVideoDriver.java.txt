@@ -88,18 +88,21 @@ public final class HitSfxTestDriver {
       fill(lv, 40, Y, 58, 41, Y + 4, 62, Blocks.OAK_PLANKS.defaultBlockState());       // G planks
       fill(lv, 40, Y, 68, 42, Y + 4, 72, Blocks.STONE.defaultBlockState());            // H stone
     }
-    if (t >= 40 && t < 700) pl.teleportTo(lv, 22.5, Y + 3, -9.5, -28f, 14f);          // hold the camera still
+    if (t >= 40 && t < 1240) pl.teleportTo(lv, 22.5, Y + 3, -9.5, -28f, 14f);          // hold the camera still
     if (t == 120) mark("CAMERA READY");
+    // 6 s between tests: 0.5 s before each new lane, remove the previous lane's rounds still skipping around (test scene only)
+    if (t >= 150 && (t - 150) % 120 == 0) for (Entity en : lv.getEntitiesOfClass(Entity.class, pl.getBoundingBox().inflate(600)))
+      if (en instanceof rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile) en.discard();
     if (t == 160) { mark("A  AP shot -> 1-block iron wall (penetration) / passes the camera"); shoot(lv, "createbigcannons:ap_shot", new Vec3(5, eye, 0.5), dir(8, 0)); }
-    if (t == 220) { mark("B  AP shot -> 4-block iron (non-pen / pen)"); shoot(lv, "createbigcannons:ap_shot", new Vec3(20, eye, 10.5), dir(4, 0)); }
-    if (t >= 280 && t < 290 && t % 2 == 0) { if (t == 280) mark("C  AP shots grazing an iron floor (ricochet)"); shoot(lv, "createbigcannons:ap_shot", new Vec3(20, Y + 2.0, 20.5), dir(8, 8)); }
-    if (t == 340) { mark("D  AP shot -> dirt"); shoot(lv, "createbigcannons:ap_shot", new Vec3(25, eye, 30.5), dir(6, 0)); }
-    if (t >= 390 && t < 396 && t % 2 == 0) { if (t == 390) mark("E  AP shots skipping on water"); shoot(lv, "createbigcannons:ap_shot", new Vec3(15, Y + 1.0, 40.5), dir(8, 6)); }
-    if (t >= 450 && t < 470) { if (t == 450) mark("F  autocannon burst -> iron"); for (int i = 0; i < 3; i++) shoot(lv, "createbigcannons:ap_autocannon", new Vec3(30, eye + (i - 1) * 0.3, 50.5 + (i - 1) * 0.3), dir(6, 0)); }
-    if (t >= 520 && t < 530) { if (t == 520) mark("G  machine gun -> planks"); shoot(lv, "createbigcannons:machine_gun_bullet", new Vec3(30, eye, 60.5), dir(6, 0)); }
-    if (t == 580) { mark("H  AP shot -> stone"); shoot(lv, "createbigcannons:ap_shot", new Vec3(20, eye, 70.5), dir(8, 0)); }
-    if (t == 630) { mark("I  autocannon round passing 2.5 blocks from the camera (supersonic crack)"); shoot(lv, "createbigcannons:ap_autocannon", new Vec3(5, Y + 4.6, -6.5), dir(6, 0)); }
-    if (t == 700) { mark("END"); LOG.info("[SFXTEST] END"); done = true; }
+    if (t == 280) { mark("B  AP shot -> 4-block iron (non-pen / pen)"); shoot(lv, "createbigcannons:ap_shot", new Vec3(20, eye, 10.5), dir(4, 0)); }
+    if (t >= 400 && t < 410 && t % 2 == 0) { if (t == 400) mark("C  AP shots grazing an iron floor (ricochet)"); shoot(lv, "createbigcannons:ap_shot", new Vec3(20, Y + 2.0, 20.5), dir(8, 8)); }
+    if (t == 520) { mark("D  AP shot -> dirt"); shoot(lv, "createbigcannons:ap_shot", new Vec3(25, eye, 30.5), dir(6, 0)); }
+    if (t >= 640 && t < 646 && t % 2 == 0) { if (t == 640) mark("E  AP shots skipping on water"); shoot(lv, "createbigcannons:ap_shot", new Vec3(15, Y + 1.0, 40.5), dir(8, 6)); }
+    if (t >= 760 && t < 780) { if (t == 760) mark("F  autocannon burst -> iron"); for (int i = 0; i < 3; i++) shoot(lv, "createbigcannons:ap_autocannon", new Vec3(30, eye + (i - 1) * 0.3, 50.5 + (i - 1) * 0.3), dir(6, 0)); }
+    if (t >= 880 && t < 890) { if (t == 880) mark("G  machine gun -> planks"); shoot(lv, "createbigcannons:machine_gun_bullet", new Vec3(30, eye, 60.5), dir(6, 0)); }
+    if (t == 1000) { mark("H  AP shot -> stone"); shoot(lv, "createbigcannons:ap_shot", new Vec3(20, eye, 70.5), dir(8, 0)); }
+    if (t == 1120) { mark("I  autocannon round passing 2.5 blocks from the camera (supersonic crack)"); shoot(lv, "createbigcannons:ap_autocannon", new Vec3(5, Y + 4.6, -6.5), dir(6, 0)); }
+    if (t == 1240) { mark("END"); LOG.info("[SFXTEST] END"); done = true; }
   }
 
   /** Client side: counts every sound the client plays (ours and CBC's) per client tick. */
