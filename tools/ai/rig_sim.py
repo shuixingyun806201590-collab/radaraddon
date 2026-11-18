@@ -18,9 +18,9 @@ import math
 
 import numpy as np
 
-# SOLDIER-ANIM2 (card r8, review M4): measured in battle2 with the rig - run steady p99 0.23 (median 0.19), strafe p95 0.32,
-# walk low 0.15; the rated speed of each loop is the last of its list
-SPEED = {'run': [0.19, 0.23], 'walklow': [0.15], 'strafel': [0.16, 0.32], 'strafer': [0.16, 0.32]}
+# SOLDIER-ANIM2 (card r8, review M4; r8-2 review: battle2w steady run median 0.193, p95 0.258, p99 0.26, max 0.307): run the
+# median and p99, strafe p95 0.32, walk low 0.15; the rated speed of each loop is the last of its list
+SPEED = {'run': [0.19, 0.26], 'walklow': [0.15], 'strafel': [0.16, 0.32], 'strafer': [0.16, 0.32]}
 SLEW_LIMIT, CURVE_LIMIT, SLEW_DONE, SLEW_TICKS = 30.0, 32.0, 0.5, 10.0
 # SoldierRigPlan.SWITCH_PHASE: the phase added when the gait switches between forward and sideways loops (review r8 S2)
 SWITCH_PHASE = {'side': 0.625, 'forward': 0.0, 'reverse': 0.3125}   # SoldierRigPlan.SWITCH_SIDE / SWITCH_FORWARD / SWITCH_REVERSE
