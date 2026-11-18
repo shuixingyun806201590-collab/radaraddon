@@ -939,6 +939,11 @@ MUTATIONS = [
     ("q9-ai-round-fired-free", "GroundGunnery.java", "public void chargeRound() {\n\t\tif (ammo > 0) ammo--;", "public void chargeRound() {\n\t\tif (false) ammo--;",
      ["C:q9-ai-rounds-charged"]),
     ("load-every-shot-own", "CrewLoadStep.java", "        boolean own = ownShot;", "        boolean own = true;", ["C:q9-ai-rounds-charged"]),
+    ("q9-unheld-resync-every-tick", "GroundGunnery.java", "if (crewHeld) {\n\t\t\tcrewHeld = false;", "if (true) {\n\t\t\tcrewHeld = false;",
+     ["static:q9-unheld-ai-bitwise-identical"]),
+    ("q9-unheld-why-changed", "GroundGunnery.java", "if (!crew && GroundGunHold.held(tankId, port.gameTime())) {\n\t\t\treturn \"crew has the gun\";",
+     "if (!crew && !GroundGunHold.held(tankId, port.gameTime()) && port.gameTime() % 97 == 0) {\n\t\t\treturn \"crew has the gun\";",
+     ["static:q9-unheld-ai-bitwise-identical"]),
     ("q9-lease-never-expires", "GroundGunHold.java", "return age >= 0 && age <= LEASE_TICKS;", "return age >= 0;", ["C:q9-lease-expires"]),
     ("q9-future-stamp-held", "GroundGunHold.java", "return age >= 0 && age <= LEASE_TICKS;", "return age <= LEASE_TICKS;", ["C:q9-future-stamp-not-held"]),
     ("crew-port-makes-up-cartridges", "CrewAmmoRules.java", "if (cartridge) return carts > 0 ? CARTRIDGE : NONE;", "if (cartridge) return CARTRIDGE;",
@@ -1036,6 +1041,105 @@ def run(javac, java, overrides=None, n=60, extra=()):
         r = subprocess.run([java, f"-Dn={n}", *extra, "-cp", str(out), "com.yourname.radaraddon.ai.ground.gun.GroundGunSimProbe"],
                            capture_output=True, text=True)
         return r.stdout, r.stderr, nested
+
+
+# CREW-P3 (integration's condition for the R2-H1 GroundGunnery change): never held, the AI's fire control must behave
+# bit for bit as before. One deterministic trajectory (yawing hull, moving target, a target jump, a spell without target,
+# reloads and shots) is traced through the GroundGunnery of origin/integrate-20261014 and through this tree's; every command,
+# insert, shot and the block reason every 25 ticks must be the same text. The trace main uses only the old API.
+TRACE_SOURCE = r'''package com.yourname.radaraddon.ai.ground.gun;
+public final class GroundGunTrace implements GroundTurretPort {
+ long tick; double yaw, yawTarget, slew = 24, pitch; int bore = BORE_EMPTY, cooldown;
+ final StringBuilder out = new StringBuilder();
+ static final double W = Math.toRadians(4.0);
+ double a() { return W * tick / 20.0; }
+ public boolean alive() { return true; }
+ public long gameTime() { return tick; }
+ public double[] shipRotation() { double h = a() / 2; return new double[] {0, Math.sin(h), 0, Math.cos(h)}; }
+ public double[] shipOmega() { return new double[] {0, W, 0}; }
+ public double[] shipWorld() { return new double[] {0, 0, 0}; }
+ public double[] pointVelocity(double[] p) { return new double[] {W * p[2], 0, -W * p[0]}; }
+ public double[] trunnionWorld() { return GroundGunFrame.rotate(shipRotation(), new double[] {0, 2.0, 0}); }
+ public double gunYawLocal() { return yaw; }
+ public double gunPitchLocal() { return pitch; }
+ public void command(double y, double p, double s, boolean u) { yawTarget = y; pitch = p; slew = s; out.append("C ").append(tick).append(' ').append(y).append(' ').append(p).append(' ').append(s).append(' ').append(u).append('\n'); }
+ public int bore() { return bore; }
+ public boolean insert(boolean cartridge) {
+  out.append("I ").append(tick).append(' ').append(cartridge).append('\n');
+  if (cooldown > 0) return false;
+  if (!cartridge && bore == BORE_EMPTY) { bore = BORE_SHOT; cooldown = 40; return true; }
+  if (cartridge && bore == BORE_SHOT) { bore = BORE_READY; cooldown = 40; return true; }
+  return false;
+ }
+ public boolean fire() { boolean ok = bore == BORE_READY; if (ok) bore = BORE_EMPTY; out.append("F ").append(tick).append(' ').append(ok).append('\n'); return ok; }
+ public static void main(String[] args) {
+  GroundGunTrace port = new GroundGunTrace();
+  GroundGunSpec spec = GroundGunSpec.t72(null);
+  GroundGunnery g = new GroundGunnery(port, spec, 911, 6);
+  for (int k = 0; k < 2400; k++) {
+   port.tick = k;
+   double d = GroundGunFrame.wrap(port.yawTarget - port.yaw), st = port.slew / 20.0;
+   port.yaw = GroundGunFrame.wrap(port.yaw + Math.max(-st, Math.min(st, d)));
+   if (port.cooldown > 0) port.cooldown--;
+   double t = k / 20.0, r = k < 900 ? 280 : 420, w = k < 900 ? 0.05 : -0.08;
+   if (k >= 1500 && k < 1650) g.hold();
+   else g.aimAt(new double[] {r * Math.sin(w * t + 0.4), 1.25, r * Math.cos(w * t + 0.4)}, new double[] {r * w * Math.cos(w * t + 0.4), 0, -r * w * Math.sin(w * t + 0.4)}, 1.5);
+   if (k == 1200) g.loadHe(true);
+   g.tick();
+   if (g.ready()) g.fire();
+   if (k % 25 == 0) port.out.append("R ").append(k).append(' ').append(g.blockReason()).append(' ').append(g.aimError()).append(' ').append(g.ammo()).append('\n');
+  }
+  System.out.print(port.out);
+  System.out.println("DONE");
+ }
+}
+'''
+
+
+def trace(javac, java, gunnery_src):
+    """Runs the trace main against the given GroundGunnery source (the rest of PURE / FC from this tree); returns its text."""
+    with tempfile.TemporaryDirectory(prefix="radar-gv3-trace-") as folder:
+        src = Path(folder) / "src"
+        files = []
+        for name in PURE:
+            p = src / "com/yourname/radaraddon/ai/ground/gun" / f"{name}.java"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(gunnery_src if name == "GroundGunnery" else (GUN / f"{name}.java").read_text(encoding="utf-8"), encoding="utf-8")
+            files.append(p)
+        for name in FC_FILES:
+            p = src / "com/yourname/radaraddon/firecontrol" / f"{name}.java"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text((FC / f"{name}.java").read_text(encoding="utf-8"), encoding="utf-8")
+            files.append(p)
+        v = src / "net/minecraft/world/phys/Vec3.java"
+        v.parent.mkdir(parents=True, exist_ok=True)
+        v.write_text(VEC3, encoding="utf-8")
+        h = src / "com/yourname/radaraddon/ai/ground/gun/GroundGunTrace.java"
+        h.write_text(TRACE_SOURCE, encoding="utf-8")
+        out = Path(folder) / "out"
+        cp = subprocess.run([javac, "-encoding", "UTF-8", "-d", str(out), str(v), *map(str, files), str(h)], capture_output=True, text=True)
+        if cp.returncode != 0:
+            return None
+        r = subprocess.run([java, "-cp", str(out), "com.yourname.radaraddon.ai.ground.gun.GroundGunTrace"], capture_output=True, text=True)
+        return r.stdout if "DONE" in r.stdout else None
+
+
+def unheld_identity_row(javac, java, gunnery_src=None):
+    base = "origin/integrate-20261014"
+    old = subprocess.run(["git", "show", base + ":src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunnery.java"],
+                         cwd=REPO, capture_output=True, text=True)
+    name = "static:q9-unheld-ai-bitwise-identical"
+    if old.returncode != 0:
+        return (False, name, "no " + base + " to compare with: " + old.stderr.strip())
+    a = trace(javac, java, old.stdout)
+    b = trace(javac, java, gunnery_src if gunnery_src is not None else (GUN / "GroundGunnery.java").read_text(encoding="utf-8"))
+    if a is None or b is None:
+        return (False, name, "trace did not compile / run")
+    la, lb = a.splitlines(), b.splitlines()
+    first = next((i for i in range(min(len(la), len(lb))) if la[i] != lb[i]), None if len(la) == len(lb) else min(len(la), len(lb)))
+    kinds = {k: sum(1 for l in la if l.startswith(k + " ")) for k in "CIFR"}
+    return (a == b, name, f"never held: {len(la)} trace lines vs {base} (commands {kinds['C']}, inserts {kinds['I']}, shots {kinds['F']}, reasons {kinds['R']})"
+            + ("" if a == b else f"; first difference at line {first}: {la[first] if first is not None and first < len(la) else '-'} | {lb[first] if first is not None and first < len(lb) else '-'}"))
 
 
 def parse(out):
@@ -1140,6 +1244,7 @@ def main():
     rows = evaluate(metrics, checks)
     rows.append((not nested, "static:no-nested-classes", " ".join(nested)))
     rows += static_checks()
+    rows.append(unheld_identity_row(javac, java))
     fails = [r for r in rows if not r[0]]
     for ok, name, info in rows:
         if a.verbose or not ok:
@@ -1165,6 +1270,9 @@ def main():
             continue
         mm, mc = parse(mout)
         mrows = {r[1]: r for r in evaluate(mm, mc)}
+        if fname == "GroundGunnery.java" and any(m.startswith("static:q9-unheld") for m in must):
+            r = unheld_identity_row(javac, java, src.replace(old, new, 1))
+            mrows[r[1]] = r
         broke = [m for m in must if m in mrows and not mrows[m][0]]
         print(f"MUTATION {name}: " + ("killed by " + ", ".join(broke) if broke else "SURVIVED " + str({m: mrows.get(m) for m in must})))
         killed += 1 if broke else 0
