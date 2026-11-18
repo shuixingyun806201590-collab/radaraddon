@@ -3248,5 +3248,9 @@
   "message.radaraddon.limb_base.segment_in": "Segment %s is back on",
   "message.radaraddon.limb_base.segment_walking": "Stop walking before editing one segment",
   "message.radaraddon.limb_base.segment_refused": "Segment %s cannot go back into blocks now",
-  "message.radaraddon.limb_base.segment_gap": "This segment no longer reaches the next joint (gap at %s)"
+  "message.radaraddon.limb_base.segment_gap": "This segment no longer reaches the next joint (gap at %s)",
+  "block.radaraddon.crew_autoloader": "Carousel Autoloader",
+  "crew.radaraddon.gun_why.12": "Autoloading (carousel, about 7 s; the gun goes to the loading angle)",
+  "crew.radaraddon.autoloader_full": "No free cell in the carousel for that (projectiles and full cartridges only)",
+  "crew.radaraddon.autoloader_no_room": "Not enough room: the carousel autoloader needs a free 3 × 3 area (1 high) centred on that block"
 }

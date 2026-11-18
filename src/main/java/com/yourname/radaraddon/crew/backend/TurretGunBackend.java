@@ -194,7 +194,7 @@ public final class TurretGunBackend implements CrewGunBackend {
         GroundGunnery gunnery = null;
         CrewAmmoPort port = null;
         if (gp instanceof TurretGroundPort tp) {
-            port = new CrewAmmoPort(level, gp, breech(tp, ship, id), stores(ring));
+            port = new CrewAmmoPort(level, gp, breech(tp, ship, id), stores(ring), () -> CrewAutoloaderBlockEntity.of(ring) != null);
             gunnery = new GroundGunnery(port, spec(t, id), id, Integer.MAX_VALUE).crewOwned();
         }
         g = new Gun(ring, t, gunnery, port);
@@ -358,6 +358,9 @@ public final class TurretGunBackend implements CrewGunBackend {
         if (!g.auto()) {
             g.gunnery.aimAt(new double[]{worldPoint.x, worldPoint.y, worldPoint.z}, new double[3], 1.5);
             g.gunnery.tick();
+            // CREW-L1: through the carousel's loading the elevation is the autoloader's (the ring still follows the target)
+            CrewAutoloaderBlockEntity al = CrewAutoloaderBlockEntity.of(g.ring);
+            if (al != null && al.holdsPitch()) g.trunnion.command(TurretLease.CREW, al.loadAngle(), TurretTrunnionBlockEntity.RATE_MAX);
             return;
         }
         // an autocannon: straight at the point (A review ①: no ground port, no ballistic correction)
@@ -415,6 +418,7 @@ public final class TurretGunBackend implements CrewGunBackend {
         }
         g.he = he;
         g.gunnery.loadHe(he);
+        CrewAutoloaderBlockEntity.wantHe(g.ring, he);                     // CREW-L1: the next cycle turns to this kind
     }
 
     @Override
@@ -432,6 +436,8 @@ public final class TurretGunBackend implements CrewGunBackend {
         boolean laid = g.gunnery.aimError() <= g.gunnery.errLimit();
         // A review ⑥: only a closed quick-firing breech can be loaded by the crew - any other reads "unknown", never "loading"
         if (!loaded && g.port.bore() == GroundTurretPort.BORE_UNKNOWN) return new CrewGunReadout(laid, false, false, CrewGunRules.R_BREECH);
+        CrewAutoloaderBlockEntity al = CrewAutoloaderBlockEntity.of(g.ring);
+        if (!loaded && al != null && al.busy()) return new CrewGunReadout(laid, false, false, CrewGunRules.R_AUTOLOAD);   // CREW-L1
         int[] n = rounds(level, ship, now);
         if (n == null) n = new int[3];
         return new CrewGunReadout(laid, loaded, g.port.lastShotKind() == CrewAmmoRules.HE,

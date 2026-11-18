@@ -8,6 +8,7 @@
     "radaraddon:crew_seat_commander",
     "radaraddon:cannonscope_1",
     "radaraddon:cannonscope_2",
-    "radaraddon:ammo_magazine"
+    "radaraddon:ammo_magazine",
+    "radaraddon:crew_autoloader"
   ]
 }

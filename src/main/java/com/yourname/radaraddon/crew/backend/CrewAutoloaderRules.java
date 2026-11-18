@@ -1,0 +1,176 @@
+package com.yourname.radaraddon.crew.backend;
+
+/**
+ * CREW-L1 (PL-027, user 11-18 1–4): the T-72-style carousel autoloader's load cycle, pure (no Minecraft types; tested in
+ * tools/ai/test_crew_rules.py on this class). One cycle ≈ 7 s: SELECT (the carousel turns the next round of the chosen kind
+ * under the lift) → TO_ANGLE (the gun goes to the fixed loading angle) → LIFT → RAM_SHOT (projectile into the breech) →
+ * RAM_CHARGE (cartridge) → RETURN (the gun is the gunner's again) → IDLE. Nothing leaves the carousel before its ram
+ * succeeds, so an abort at any point loses or duplicates nothing; a bore with only the projectile in (a charge refused)
+ * starts a charge-only cycle. Top-level.
+ */
+public final class CrewAutoloaderRules {
+    private CrewAutoloaderRules() {}
+
+    public static final int IDLE = 0, SELECT = 1, TO_ANGLE = 2, LIFT = 3, RAM_SHOT = 4, RAM_CHARGE = 5, RETURN = 6;
+    /** Rounds the carousel holds: 22 projectile cells over 22 charge cells (T-72 AZ). */
+    public static final int SLOTS = 22;
+    /** Carousel turn per cell, lift, each ram, the hand-back (ticks); waiting for the loading angle gives up after ANGLE_MAX. */
+    public static final int TICKS_PER_CELL = 2, LIFT_TICKS = 35, RAM_TICKS = 25, RETURN_TICKS = 20, ANGLE_MAX = 80;
+    /**
+     * Demo run 11-18: right after the projectile the QF breech refuses the cartridge for ~15 ticks (its cooldown) - a ram the
+     * breech refuses is tried again every {@code RAM_RETRY} ticks in the same phase, and only after {@code RAM_WAIT} ticks
+     * without success does the cycle give up (before: abort + restart every tick).
+     */
+    public static final int RAM_RETRY = 4, RAM_WAIT = 40;
+    /** The loading angle (deg, the trunnion's own elevation), clamped into the gun's range; arrival tolerance (deg). */
+    public static final double LOAD_ANGLE = 0.0, ANGLE_TOL = 0.5;
+
+    /** Bore as the gun's port reads it (GroundTurretPort.BORE_*: empty / projectile only / ready / unknown breech). */
+    public static final int BORE_EMPTY = 0, BORE_SHOT = 1, BORE_READY = 2, BORE_UNKNOWN = -1;
+
+    /** What the block entity does this tick (besides moving the parts). */
+    public static final int A_NONE = 0, A_RAM_SHOT = 1, A_RAM_CHARGE = 2, A_ABORT = 3, A_DONE = 4;
+
+    /** The gun's elevation is the autoloader's (the gunner's pitch suppressed) in these phases; RETURN hands it back. */
+    public static boolean holdsPitch(int phase) {
+        return phase == TO_ANGLE || phase == LIFT || phase == RAM_SHOT || phase == RAM_CHARGE;
+    }
+
+    /** A cycle is running (the gunner's HUD: "autoloading"). */
+    public static boolean busy(int phase) {
+        return phase != IDLE;
+    }
+
+    /** The loading angle inside the gun's range [lo, hi] (non-finite limits ignored). */
+    public static double loadAngle(double lo, double hi) {
+        double a = LOAD_ANGLE;
+        if (Double.isFinite(lo) && a < lo) a = lo;
+        if (Double.isFinite(hi) && a > hi) a = hi;
+        return a;
+    }
+
+    public static boolean atAngle(double pitch, double want, boolean elevating) {
+        return !elevating && Double.isFinite(pitch) && Math.abs(pitch - want) <= ANGLE_TOL;
+    }
+
+    /** Cells the carousel turns (one way only) from {@code from} to {@code to}. */
+    public static int cellsBetween(int from, int to) {
+        return Math.floorMod(to - from, SLOTS);
+    }
+
+    /** The next cell at or after {@code from} (turning one way) whose round is wanted; -1: none. */
+    public static int nextCell(boolean[] wanted, int from) {
+        if (wanted == null) return -1;
+        int n = Math.min(SLOTS, wanted.length);
+        for (int k = 0; k < n; k++) {
+            int c = Math.floorMod(from + k, n);
+            if (wanted[c]) return c;
+        }
+        return -1;
+    }
+
+    /** Ticks SELECT takes to bring {@code cell} under the lift from {@code under}. */
+    public static int selectTicks(int under, int cell) {
+        return Math.max(1, cellsBetween(under, cell) * TICKS_PER_CELL);
+    }
+
+    /**
+     * Whether a cycle may start now: the turret is up and the crew's (ok), the bore wants a projectile (empty, with a round
+     * of the chosen kind and a charge aboard) or only the charge (projectile in, charge aboard). An unknown breech never.
+     */
+    public static boolean mayStart(boolean ok, int bore, boolean haveRound, boolean haveCharge) {
+        if (!ok || !haveCharge) return false;
+        if (bore == BORE_EMPTY) return haveRound;
+        return bore == BORE_SHOT;
+    }
+
+    /** The first phase of a cycle for this bore: a full cycle starts by turning the carousel, a charge-only one goes to the angle. */
+    public static int firstPhase(int bore) {
+        return bore == BORE_SHOT ? TO_ANGLE : SELECT;
+    }
+
+    /**
+     * Demo run 11-18 (a round both in the bore and still in its cell): did the breech take what was rammed? Decided by the bore
+     * moving to the next state ({@link com.yourname.radaraddon.crew.CrewAmmoRules#accepted}, the crew loader's rule), never by
+     * the stack handed back: CBC returns the very same stack when it refuses, but when it accepts it may hand back the spent
+     * cartridge it pulled out to make room - a non-empty stack that still means "taken".
+     */
+    public static boolean taken(int boreBefore, int boreAfter, boolean charge) {
+        return com.yourname.radaraddon.crew.CrewAmmoRules.accepted(boreBefore, boreAfter, charge);
+    }
+
+    /**
+     * A stack the breech handed back that is not the one passed in (identity) and not empty: keep it aboard (a spent cartridge
+     * is real), unless the round was refused and the stack is our own round returned (the cell still holds it).
+     */
+    public static boolean keepBack(boolean taken, boolean backIsOther, boolean backSameKind) {
+        return backIsOther && (taken || !backSameKind);
+    }
+
+    /**
+     * One tick of a running cycle: {next phase, action}. {@code ticks} = ticks already spent in {@code phase};
+     * {@code selectTicks} = how long SELECT takes this cycle; {@code ok} = turret up, crew's lease, not stowing; {@code atAngle} =
+     * the gun is at the loading angle; {@code bore} = the bore now; {@code ramAge} = in a ram phase, ticks since the breech
+     * took the round ({@link #taken}), -1 while not yet (the ram is tried again every {@link #RAM_RETRY} ticks until
+     * {@link #RAM_WAIT}). Abort leaves every round in its cell.
+     */
+    public static int[] step(int phase, int ticks, int selectTicks, boolean ok, boolean atAngle, int bore, int ramAge) {
+        if (phase == IDLE) return new int[]{IDLE, A_NONE};
+        if (!ok) return new int[]{IDLE, A_ABORT};
+        switch (phase) {
+            case SELECT:
+                if (bore != BORE_EMPTY) return new int[]{IDLE, A_ABORT};          // someone loaded by hand meanwhile
+                return ticks + 1 >= selectTicks ? new int[]{TO_ANGLE, A_NONE} : new int[]{SELECT, A_NONE};
+            case TO_ANGLE:
+                if (atAngle) return bore == BORE_SHOT ? new int[]{RAM_CHARGE, A_RAM_CHARGE} : new int[]{LIFT, A_NONE};
+                return ticks + 1 >= ANGLE_MAX ? new int[]{IDLE, A_ABORT} : new int[]{TO_ANGLE, A_NONE};
+            case LIFT:
+                if (bore != BORE_EMPTY) return new int[]{IDLE, A_ABORT};
+                return ticks + 1 >= LIFT_TICKS ? new int[]{RAM_SHOT, A_RAM_SHOT} : new int[]{LIFT, A_NONE};
+            case RAM_SHOT:
+            case RAM_CHARGE: {
+                int act = phase == RAM_SHOT ? A_RAM_SHOT : A_RAM_CHARGE;
+                if (ramAge < 0) {                                                   // not taken yet: wait out the breech
+                    if (bore != (phase == RAM_SHOT ? BORE_EMPTY : BORE_SHOT)) return new int[]{IDLE, A_ABORT};   // loaded by someone else
+                    if (ticks + 1 >= RAM_WAIT) return new int[]{IDLE, A_ABORT};    // refused too long: rounds stay in their cells
+                    return (ticks + 1) % RAM_RETRY == 0 ? new int[]{phase, act} : new int[]{phase, A_NONE};
+                }
+                if (ramAge + 1 < RAM_TICKS) return new int[]{phase, A_NONE};
+                return phase == RAM_SHOT ? new int[]{RAM_CHARGE, A_RAM_CHARGE} : new int[]{RETURN, A_NONE};
+            }
+            case RETURN:
+                return ticks + 1 >= RETURN_TICKS ? new int[]{IDLE, A_DONE} : new int[]{RETURN, A_NONE};
+            default:
+                return new int[]{IDLE, A_ABORT};
+        }
+    }
+
+    // ---- the 3 x 3 x 1 footprint (user 11-18: "这种起码都有3x3x1那么大") -----------------------------------------------
+
+    /** Cells of the footprint (one block, a part state each); the centre one is the controller (storage, cycle, drawing). */
+    public static final int PARTS = 9, CENTER = 4;
+
+    /** {dx, dz} of {@code part} from the centre, world axes (a square, so the gun's facing does not move it). */
+    public static int[] partOffset(int part) {
+        return new int[]{part % 3 - 1, part / 3 - 1};
+    }
+
+    /** The part at {dx, dz} from the centre; -1 outside the 3 x 3. */
+    public static int partAt(int dx, int dz) {
+        return dx < -1 || dx > 1 || dz < -1 || dz > 1 ? -1 : (dz + 1) * 3 + dx + 1;
+    }
+
+    /** Placing it needs all nine cells free / replaceable ({@code free} by part index); else refused with a hint. */
+    public static boolean footprintFree(boolean[] free) {
+        if (free == null || free.length != PARTS) return false;
+        for (boolean f : free) if (!f) return false;
+        return true;
+    }
+
+    /** Slow auto refill: one item every {@code REFILL_TICKS} while a cell of that ring is free. */
+    public static final int REFILL_TICKS = 20;
+
+    public static boolean refillNow(long gameTime, int freeCells) {
+        return freeCells > 0 && gameTime % REFILL_TICKS == 0;
+    }
+}

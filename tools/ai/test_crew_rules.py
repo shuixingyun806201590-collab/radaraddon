@@ -29,13 +29,16 @@ REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoard
         # CREW-P3T part B: the turret gunner's pure rules / hold (crew/backend) and TURRET's lease they run over (pure)
         "backend/TurretCrewRules.java", "backend/TurretCrewHold.java", "../turret/TurretLease.java", "../turret/TurretLeaseRules.java",
         # user 11-18: the crew's eye on a turret - where the barrel leaves it
-        "backend/TurretEyeRules.java"]
+        "backend/TurretEyeRules.java",
+        # CREW-L1 (PL-027): the carousel autoloader's load cycle
+        "backend/CrewAutoloaderRules.java"]
 
 HARNESS = r'''
 import com.yourname.radaraddon.crew.*;
 import com.yourname.radaraddon.crew.backend.TurretCrewHold;
 import com.yourname.radaraddon.crew.backend.TurretCrewRules;
 import com.yourname.radaraddon.crew.backend.TurretEyeRules;
+import com.yourname.radaraddon.crew.backend.CrewAutoloaderRules;
 import com.yourname.radaraddon.turret.TurretLease;
 import com.yourname.radaraddon.turret.TurretLeaseRules;
 import java.util.*;
@@ -773,6 +776,103 @@ public class CrewChecks {
     ok(CrewGunRules.wheel(false, true, false, false) == CrewGunRules.W_ZOOM && CrewGunRules.wheel(false, false, false, true) == CrewGunRules.W_MAG
             && CrewGunRules.wheel(true, false, false, true) == CrewGunRules.W_MAG, "P3S wheel: no scope -> P3 zoom (X ignored); scope -> magnification; Ctrl in mouse aim -> magnification");
 
+
+    // ---- CREW-L1 (PL-027): carousel autoloader cycle ----
+    {
+        int alI = CrewAutoloaderRules.IDLE, alSEL = CrewAutoloaderRules.SELECT, alTA = CrewAutoloaderRules.TO_ANGLE, alLI = CrewAutoloaderRules.LIFT,
+            alRS = CrewAutoloaderRules.RAM_SHOT, alRC = CrewAutoloaderRules.RAM_CHARGE, alRE = CrewAutoloaderRules.RETURN;
+        int alE = CrewAutoloaderRules.BORE_EMPTY, alSH = CrewAutoloaderRules.BORE_SHOT, alRD = CrewAutoloaderRules.BORE_READY, alUN = CrewAutoloaderRules.BORE_UNKNOWN;
+        ok(CrewAutoloaderRules.mayStart(true, alE, true, true) && !CrewAutoloaderRules.mayStart(true, alE, false, true)
+                && !CrewAutoloaderRules.mayStart(true, alE, true, false) && !CrewAutoloaderRules.mayStart(false, alE, true, true), "L1 start: empty albore + round + charge + crew's turret");
+        ok(CrewAutoloaderRules.mayStart(true, alSH, false, true) && CrewAutoloaderRules.firstPhase(alSH) == alTA && CrewAutoloaderRules.firstPhase(alE) == alSEL,
+                "L1 start: projectile already in -> charge-only cycle straight to the angle");
+        ok(!CrewAutoloaderRules.mayStart(true, alRD, true, true) && !CrewAutoloaderRules.mayStart(true, alUN, true, true), "L1 start: never on a loaded albore or an unknown breech");
+        ok(CrewAutoloaderRules.nextCell(new boolean[]{false, false, true, false, true}, 3) == 4 && CrewAutoloaderRules.nextCell(new boolean[]{false, true, false}, 2) == 1
+                && CrewAutoloaderRules.nextCell(new boolean[3], 0) == -1, "L1 carousel: next wanted cell turning one way (wraps)");
+        ok(CrewAutoloaderRules.cellsBetween(20, 2) == 4 && CrewAutoloaderRules.selectTicks(5, 5) == 1 && CrewAutoloaderRules.selectTicks(0, 3) == 3 * CrewAutoloaderRules.TICKS_PER_CELL,
+                "L1 carousel: cells and ticks to turn");
+        ok(CrewAutoloaderRules.loadAngle(-10, 60) == 0.0 && CrewAutoloaderRules.loadAngle(5, 60) == 5.0 && CrewAutoloaderRules.loadAngle(-20, -3) == -3.0,
+                "L1 loading angle clamped into the gun's range");
+        ok(CrewAutoloaderRules.atAngle(0.2, 0, false) && !CrewAutoloaderRules.atAngle(0.2, 0, true) && !CrewAutoloaderRules.atAngle(3, 0, false), "L1 alat the loading angle only when still");
+        // a full cycle, every tick ok, counting ticks and actions
+        int alph = alSEL, alt = 0, alsel = CrewAutoloaderRules.selectTicks(0, 11), altotal = 0, alshotRams = 0, alchargeRams = 0, aldone = 0, albore = alE;
+        // the block entity's loop: phase change -> ticks 0, ramAt -1; else ticks++; then a ram action; taken -> ramAt = ticks.
+        // cycool: the breech refuses the cartridge this many ticks after the projectile (demo run 11-18 saw it refused at once)
+        for (int cycool : new int[]{0, 45}) {                                     // 45: still refused 20 ticks into RAM_CHARGE
+            int cyph = alSEL, cyt = 0, cysel = CrewAutoloaderRules.selectTicks(0, 11), cytotal = 0, cyshotRams = 0, cychargeRams = 0, cydone = 0, cybore = alE;
+            int cyramAt = -1, cyaborts = 0, cyshotAt = -1;
+            while (cyph != alI && cytotal < 1000) {
+                boolean cyat = cyph == alTA && cyt >= 10;                            // the gun arrives after 10 ticks
+                int[] cyr = CrewAutoloaderRules.step(cyph, cyt, cysel, true, cyat, cybore, cyramAt < 0 ? -1 : cyt - cyramAt);
+                if (cyr[1] == CrewAutoloaderRules.A_ABORT) { cyaborts++; break; }
+                if (cyr[0] != cyph) { cyph = cyr[0]; cyt = 0; cyramAt = -1; } else cyt++;
+                if (cyr[1] == CrewAutoloaderRules.A_RAM_SHOT) { cyshotRams++; int b0 = cybore; cybore = alSH; cyshotAt = cytotal;
+                    if (CrewAutoloaderRules.taken(b0, cybore, false)) cyramAt = cyt; }
+                else if (cyr[1] == CrewAutoloaderRules.A_RAM_CHARGE) { cychargeRams++; int b0 = cybore;
+                    if (cytotal - cyshotAt >= cycool) cybore = alRD;
+                    if (CrewAutoloaderRules.taken(b0, cybore, true)) cyramAt = cyt; }
+                else if (cyr[1] == CrewAutoloaderRules.A_DONE) cydone++;
+                cytotal++;
+            }
+            ok(cyaborts == 0 && cyshotRams == 1 && cydone == 1 && cybore == alRD && (cycool == 0 ? cychargeRams == 1 : cychargeRams > 1),
+                    "L1 cycle (charge cooldown " + cycool + "): one projectile, the charge retried in place until taken, done (" + cychargeRams + " charge rams)");
+            ok(cytotal >= 120 && cytotal <= 160 + cycool, "L1 cycle about 7 s (" + cytotal + " ticks, cooldown " + cycool + ")");
+        }
+        // demo run 11-18: CBC accepts the shell and hands back the spent cartridge it pushed out - taken, keep the cartridge
+        ok(CrewAutoloaderRules.taken(alE, alSH, false) && !CrewAutoloaderRules.taken(alE, alE, false) && CrewAutoloaderRules.taken(alSH, alRD, true)
+                && !CrewAutoloaderRules.taken(alSH, alSH, true) && !CrewAutoloaderRules.taken(alSH, alRD, false), "L1 a ram is taken iff the bore moved on");
+        // integration 11-18 (the dupe that got L1 reverted): whenever the bore ends up a state further on - the breech loaded what
+        // was rammed - the carousel MUST take that round out of its cell, whatever stack CBC handed back; and never otherwise
+        {
+            boolean dupeFree = true;
+            int[] bores = {alE, alSH, alRD, alUN};
+            for (int b0 : bores) for (int b1 : bores) for (boolean ch : new boolean[]{false, true}) {
+                boolean loaded = ch ? (b0 == alSH && b1 == alRD) : (b0 == alE && b1 == alSH);
+                if (CrewAutoloaderRules.taken(b0, b1, ch) != loaded) dupeFree = false;
+            }
+            ok(dupeFree, "L1 dupe guard: bore moved to loaded <=> the round leaves its cell (all bore before/after x shot/charge)");
+        }
+        {   // user 11-18 "起码 3x3x1": the footprint
+            boolean fpOk = CrewAutoloaderRules.PARTS == 9 && CrewAutoloaderRules.partAt(0, 0) == CrewAutoloaderRules.CENTER
+                    && CrewAutoloaderRules.partAt(2, 0) == -1 && CrewAutoloaderRules.partAt(0, -2) == -1;
+            java.util.Set<String> fpseen = new java.util.HashSet<>();
+            for (int fpp = 0; fpp < 9; fpp++) {
+                int[] fpo = CrewAutoloaderRules.partOffset(fpp);
+                fpOk &= Math.abs(fpo[0]) <= 1 && Math.abs(fpo[1]) <= 1 && CrewAutoloaderRules.partAt(fpo[0], fpo[1]) == fpp && fpseen.add(fpo[0] + "," + fpo[1]);
+            }
+            boolean[] fpall = new boolean[9];
+            java.util.Arrays.fill(fpall, true);
+            boolean[] fpone = fpall.clone();
+            fpone[7] = false;
+            ok(fpOk && fpseen.size() == 9 && CrewAutoloaderRules.footprintFree(fpall) && !CrewAutoloaderRules.footprintFree(fpone)
+                    && !CrewAutoloaderRules.footprintFree(new boolean[8]), "L1 3x3x1 footprint: nine distinct cells round the centre, placing needs all nine free");
+        }
+        ok(CrewAutoloaderRules.keepBack(true, true, false) && CrewAutoloaderRules.keepBack(true, true, true) && !CrewAutoloaderRules.keepBack(false, true, true)
+                && CrewAutoloaderRules.keepBack(false, true, false) && !CrewAutoloaderRules.keepBack(true, false, false),
+                "L1 a stack handed back: kept unless it is our refused round (the cell still holds it)");
+        ok(CrewAutoloaderRules.holdsPitch(alTA) && CrewAutoloaderRules.holdsPitch(alRC) && !CrewAutoloaderRules.holdsPitch(alSEL) && !CrewAutoloaderRules.holdsPitch(alRE)
+                && !CrewAutoloaderRules.holdsPitch(alI), "L1 the gunner's pitch suppressed TO_ANGLE..RAM_CHARGE only");
+        int[] alab = CrewAutoloaderRules.step(alLI, 5, 1, false, true, alE, -1);
+        ok(alab[0] == alI && alab[1] == CrewAutoloaderRules.A_ABORT, "L1 abort when the turret is no longer the crew's / stowing");
+        int[] alrf = CrewAutoloaderRules.step(alRS, 0, 1, true, true, alE, -1);
+        int[] alrf2 = CrewAutoloaderRules.step(alRS, CrewAutoloaderRules.RAM_RETRY - 1, 1, true, true, alE, -1);
+        int[] alrf3 = CrewAutoloaderRules.step(alRS, CrewAutoloaderRules.RAM_WAIT - 1, 1, true, true, alE, -1);
+        ok(alrf[0] == alRS && alrf[1] == CrewAutoloaderRules.A_NONE && alrf2[0] == alRS && alrf2[1] == CrewAutoloaderRules.A_RAM_SHOT
+                && alrf3[0] == alI && alrf3[1] == CrewAutoloaderRules.A_ABORT, "L1 projectile refused: wait, retry every RAM_RETRY, give up after RAM_WAIT");
+        int[] alrc = CrewAutoloaderRules.step(alRC, 0, 1, true, true, alSH, -1);
+        int[] alrc3 = CrewAutoloaderRules.step(alRC, CrewAutoloaderRules.RAM_WAIT - 1, 1, true, true, alSH, -1);
+        ok(alrc[0] == alRC && alrc[1] == CrewAutoloaderRules.A_NONE && alrc3[0] == alI && alrc3[1] == CrewAutoloaderRules.A_ABORT,
+                "L1 charge refused (breech cooldown): stays in RAM_CHARGE, aborts only after RAM_WAIT (projectile in -> next cycle charge-only)");
+        int[] alrx = CrewAutoloaderRules.step(alRC, 3, 1, true, true, alRD, -1);
+        ok(alrx[0] == alI && alrx[1] == CrewAutoloaderRules.A_ABORT, "L1 waiting on the charge but the bore was loaded by someone else: abort");
+        int[] alta = CrewAutoloaderRules.step(alTA, CrewAutoloaderRules.ANGLE_MAX - 1, 1, true, false, alE, -1);
+        ok(alta[0] == alI && alta[1] == CrewAutoloaderRules.A_ABORT, "L1 gives up when the gun never reaches the loading angle");
+        int[] alco = CrewAutoloaderRules.step(alTA, 3, 1, true, true, alSH, -1);
+        ok(alco[0] == alRC && alco[1] == CrewAutoloaderRules.A_RAM_CHARGE, "L1 charge-only cycle rams the charge on reaching the angle");
+        int[] alhand = CrewAutoloaderRules.step(alSEL, 0, 5, true, false, alSH, -1);
+        ok(alhand[0] == alI && alhand[1] == CrewAutoloaderRules.A_ABORT, "L1 someone loaded by alhand during SELECT: abort");
+        ok(CrewAutoloaderRules.refillNow(40, 3) && !CrewAutoloaderRules.refillNow(41, 3) && !CrewAutoloaderRules.refillNow(40, 0), "L1 slow refill only with a free cell");
+    }
     System.out.println("RESULT pass=" + pass + " fail=" + fail);
     System.exit(fail == 0 ? 0 : 1);
   }
@@ -1044,7 +1144,7 @@ def layer_contract():
         bad.append("backend/CrewScopeRead.java -> ground AI / TAOV")
     # CREW-P3T: the turret gunner's rules / hold are pure (the turret's lease only); its back end never reaches TAOV or the
     # CBC-mount AI's lease (review H1: GroundGunHold is not the turret's)
-    for name in ("TurretCrewRules.java", "TurretCrewHold.java", "TurretEyeRules.java"):
+    for name in ("TurretCrewRules.java", "TurretCrewHold.java", "TurretEyeRules.java", "CrewAutoloaderRules.java"):
         with open(os.path.join(PKG, "backend", name), encoding="utf-8") as f:
             txt = code_only(f.read())
         for m in re.finditer(r"^\s*import\s+([\w.]+);", txt, re.M):
