@@ -25,9 +25,6 @@ public final class CrewContent {
     public static EntityType<CrewSeatEntity> SEAT_ENTITY;
     public static EntityType<CrewMember> CREW_MEMBER;
     public static CrewRosterItem ROSTER;
-    /** CREW-L1 (PL-027): the carousel autoloader (block / item / block entity {@code crew_autoloader}, additions only). */
-    public static com.yourname.radaraddon.crew.backend.CrewAutoloaderBlock AUTOLOADER;
-    public static BlockEntityType<com.yourname.radaraddon.crew.backend.CrewAutoloaderBlockEntity> AUTOLOADER_BE;
 
     private CrewContent() {}
 
@@ -61,8 +58,6 @@ public final class CrewContent {
             h.register(id("crew_seat_driver"), SEAT_DRIVER);
             h.register(id("crew_seat_gunner"), SEAT_GUNNER);
             h.register(id("crew_seat_commander"), SEAT_COMMANDER);
-            AUTOLOADER = new com.yourname.radaraddon.crew.backend.CrewAutoloaderBlock();
-            h.register(id("crew_autoloader"), AUTOLOADER);
         });
         e.register(Registries.ITEM, h -> {
             h.register(id("crew_seat_driver"), new BlockItem(SEAT_DRIVER, new Item.Properties()));
@@ -70,15 +65,12 @@ public final class CrewContent {
             h.register(id("crew_seat_commander"), new BlockItem(SEAT_COMMANDER, new Item.Properties()));
             ROSTER = new CrewRosterItem(new Item.Properties().stacksTo(1));
             h.register(id("crew_roster"), ROSTER);
-            h.register(id("crew_autoloader"), new BlockItem(AUTOLOADER, new Item.Properties()));
         });
         e.register(Registries.BLOCK_ENTITY_TYPE, h -> {
             // PA-1 (card 3.1, the one allowed change to crew/*): the troop seat shares this block entity type (same id)
             SEAT_BE = BlockEntityType.Builder.of(CrewSeatBlockEntity::new, SEAT_DRIVER, SEAT_GUNNER, SEAT_COMMANDER,
                     com.yourname.radaraddon.para.ParaContent.TROOP_SEAT).build(null);
             h.register(id("crew_seat"), SEAT_BE);
-            AUTOLOADER_BE = BlockEntityType.Builder.of(com.yourname.radaraddon.crew.backend.CrewAutoloaderBlockEntity::new, AUTOLOADER).build(null);
-            h.register(id("crew_autoloader"), AUTOLOADER_BE);
         });
         e.register(Registries.ENTITY_TYPE, h -> {
             SEAT_ENTITY = EntityType.Builder.<CrewSeatEntity>of(CrewSeatEntity::new, MobCategory.MISC)

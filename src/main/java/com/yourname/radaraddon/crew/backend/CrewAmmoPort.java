@@ -33,8 +33,6 @@ public final class CrewAmmoPort implements GroundTurretPort, CrewLoadOps<ItemSta
     @Nullable
     private final CrewOwnStores own;
     private final CrewLoadStep<ItemStack> step = new CrewLoadStep<>();
-    /** CREW-L1: a carousel autoloader serves this gun - the crew's own fixed-time loading is off (never takes a round). */
-    private final java.util.function.BooleanSupplier autoloaded;
     /** The ship / its shipyard level for the load going on (set by insert). */
     private Object ship;
     private ServerLevel yard;
@@ -58,12 +56,6 @@ public final class CrewAmmoPort implements GroundTurretPort, CrewLoadOps<ItemSta
 
     /** CREW-P3T: any gun's port, its breech and (a turret's) own stores. */
     CrewAmmoPort(ServerLevel level, GroundTurretPort gun, CrewBreech breech, @Nullable CrewOwnStores own) {
-        this(level, gun, breech, own, () -> false);
-    }
-
-    /** CREW-L1: as above; {@code autoloaded} true = an autoloader loads this gun (the crew's own loading step is off). */
-    CrewAmmoPort(ServerLevel level, GroundTurretPort gun, CrewBreech breech, @Nullable CrewOwnStores own, java.util.function.BooleanSupplier autoloaded) {
-        this.autoloaded = autoloaded;
         this.level = level;
         this.gun = gun;
         this.breech = breech;
@@ -87,7 +79,6 @@ public final class CrewAmmoPort implements GroundTurretPort, CrewLoadOps<ItemSta
 
     @Override
     public boolean insert(boolean cartridge, boolean he) {
-        if (autoloaded.getAsBoolean()) return false;                     // CREW-L1: the carousel loads, the crew does not
         Object s = breech.ship();
         if (s == null) return false;
         Level yl = VsPhysics.shipLevel(level, s);
