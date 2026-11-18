@@ -435,10 +435,15 @@ public class CrewChecks {
     ok(CrewGunRules.shift(0, true) == CrewGunRules.SHIFT_NONE && CrewGunRules.shift(5, false) == CrewGunRules.SHIFT_NONE, "P3 Shift: nothing while still held short / without a press");
     ok(!CrewGunRules.shiftMayDismount(1) && !CrewGunRules.shiftMayDismount(11) && CrewGunRules.shiftMayDismount(12) && CrewGunRules.shiftMayDismount(40), "P3 vanilla Shift gets off a crew seat only once held 12 t (0.6 s)");
     ok(CrewGunRules.SHIFT_HOLD_TICKS == 12, "P3 hold = 0.6 s");
-    ok(CrewGunRules.decide(false, CrewGunRules.OWNER_FREE, true, true) == CrewGunRules.NO_GUN, "P3 decide: no gun");
-    ok(CrewGunRules.decide(true, CrewGunRules.OWNER_AI, true, true) == CrewGunRules.AI_OWNED && CrewGunRules.decide(true, CrewGunRules.OWNER_HAND, true, true) == CrewGunRules.HAND_OWNED, "P3 decide: AI / a player's own hands on the gun win");
-    ok(CrewGunRules.decide(true, CrewGunRules.OWNER_FREE, false, true) == CrewGunRules.NO_GUNNER && CrewGunRules.decide(true, CrewGunRules.OWNER_AI, false, true) == CrewGunRules.AI_OWNED, "P3 decide: no live gunner -> nothing (after the owners)");
-    ok(CrewGunRules.decide(true, CrewGunRules.OWNER_FREE, true, true) == CrewGunRules.GUN && CrewGunRules.decide(true, CrewGunRules.OWNER_FREE, true, false) == CrewGunRules.IDLE, "P3 decide: gun / idle without anybody at the sight");
+    ok(CrewGunRules.decide(false, CrewGunRules.OWNER_FREE, true, true, true) == CrewGunRules.NO_GUN, "P3 decide: no gun");
+    ok(CrewGunRules.decide(true, CrewGunRules.OWNER_AI, true, true, false) == CrewGunRules.AI_OWNED && CrewGunRules.decide(true, CrewGunRules.OWNER_HAND, true, true, true) == CrewGunRules.HAND_OWNED, "P3 decide: AI (NPC gunner) / a player's own hands on the gun win");
+    ok(CrewGunRules.decide(true, CrewGunRules.OWNER_FREE, false, true, false) == CrewGunRules.NO_GUNNER && CrewGunRules.decide(true, CrewGunRules.OWNER_AI, false, true, false) == CrewGunRules.AI_OWNED, "P3 decide: no live gunner -> nothing (after the owners)");
+    ok(CrewGunRules.decide(true, CrewGunRules.OWNER_FREE, true, true, false) == CrewGunRules.GUN && CrewGunRules.decide(true, CrewGunRules.OWNER_FREE, true, false, false) == CrewGunRules.IDLE, "P3 decide: gun / idle without anybody at the sight");
+    // user 11-18 Q9: a player in the gunner's seat takes the gun from our AI; never from a player's hands or a TAOV controller
+    ok(CrewGunRules.decide(true, CrewGunRules.OWNER_AI, true, true, true) == CrewGunRules.GUN && CrewGunRules.decide(true, CrewGunRules.OWNER_AI, true, false, true) == CrewGunRules.IDLE, "P3 Q9: player gunner takes the AI's gun (sight open -> GUN, closed -> IDLE: held, AI quiet)");
+    ok(CrewGunRules.decide(true, CrewGunRules.OWNER_AI, true, true, false) == CrewGunRules.AI_OWNED, "P3 Q9: an NPC gunner with a player at the commander's sight -> the AI keeps the gun");
+    ok(CrewGunRules.decide(true, CrewGunRules.OWNER_TAOV, true, true, true) == CrewGunRules.TAOV_OWNED && CrewGunRules.decide(true, CrewGunRules.OWNER_HAND, true, true, true) == CrewGunRules.HAND_OWNED, "P3 Q9: TAOV controller / a player's hands never taken over, even by a player gunner");
+    ok(CrewGunRules.holdsMount(CrewGunRules.decide(true, CrewGunRules.OWNER_AI, true, false, true)) && !CrewGunRules.holdsMount(CrewGunRules.decide(true, CrewGunRules.OWNER_AI, true, true, false)) && !CrewGunRules.holdsMount(CrewGunRules.TAOV_OWNED) && !CrewGunRules.stopOnRelease(CrewGunRules.TAOV_OWNED), "P3 Q9: held (take) only with the player gunner; TAOV-owned: not held, no stop written");
     ok(CrewGunRules.pick(new int[]{CrewGunRules.controlRank(CrewSeatAssign.ROLE_COMMANDER), CrewGunRules.controlRank(CrewSeatAssign.ROLE_GUNNER)}, new long[]{1, 50}) == 1, "P3 a player in the gunner's seat aims before the commander");
     ok(CrewGunRules.pick(new int[]{CrewGunRules.controlRank(CrewSeatAssign.ROLE_DRIVER), CrewGunRules.controlRank(CrewSeatAssign.ROLE_COMMANDER)}, new long[]{1, 50}) == 1, "P3 commander before driver");
     ok(CrewGunRules.pick(new int[]{2, 2}, new long[]{30, 10}) == 1 && CrewGunRules.pick(new int[0], new long[0]) == -1 && CrewGunRules.controlRank(CrewSeatAssign.ROLE_OTHER) == 3, "P3 equal rank: first seated; nobody: -1; other seats last");
@@ -526,7 +531,10 @@ MUTATIONS = [
     OLD_SHIFT,
     ("p3-shift-tap-boundary", "CrewGunRules.java", "heldTicks < SHIFT_HOLD_TICKS ? SHIFT_TAP", "heldTicks <= SHIFT_HOLD_TICKS ? SHIFT_TAP"),
     ("p3-shift-hold-repeats", "CrewGunRules.java", "return heldTicks == SHIFT_HOLD_TICKS ? SHIFT_HOLD : SHIFT_NONE;", "return heldTicks >= SHIFT_HOLD_TICKS ? SHIFT_HOLD : SHIFT_NONE;"),
-    ("p3-crew-over-ai", "CrewGunRules.java", "if (owner == OWNER_AI) return AI_OWNED;", ""),
+    ("p3-crew-over-ai", "CrewGunRules.java", "if (owner == OWNER_AI && !playerGunner) return AI_OWNED;", ""),
+    ("p3-q9-no-takeover", "CrewGunRules.java", "if (owner == OWNER_AI && !playerGunner) return AI_OWNED;", "if (owner == OWNER_AI) return AI_OWNED;"),
+    ("p3-q9-taov-taken-over", "CrewGunRules.java", "if (owner == OWNER_TAOV) return TAOV_OWNED;", ""),
+    ("p3-q9-player-gunner-beats-hand", "CrewGunRules.java", "if (owner == OWNER_HAND) return HAND_OWNED;", "if (owner == OWNER_HAND && !playerGunner) return HAND_OWNED;"),
     ("p3-crew-over-hand", "CrewGunRules.java", "if (owner == OWNER_HAND) return HAND_OWNED;", ""),
     ("p3-gun-without-gunner", "CrewGunRules.java", "if (!gunnerAlive) return NO_GUNNER;", ""),
     ("p3-commander-before-gunner", "CrewGunRules.java", "return role == CrewSeatAssign.ROLE_GUNNER ? 0 : role == CrewSeatAssign.ROLE_COMMANDER ? 1", "return role == CrewSeatAssign.ROLE_GUNNER ? 1 : role == CrewSeatAssign.ROLE_COMMANDER ? 0"),

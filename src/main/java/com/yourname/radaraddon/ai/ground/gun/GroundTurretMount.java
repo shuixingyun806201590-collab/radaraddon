@@ -59,12 +59,21 @@ public final class GroundTurretMount implements GroundTurretPort {
 	private MountedBigCannonContraption cannon;
 	private double sentYaw = Double.NaN, sentPitch = Double.NaN;
 	private long resolvedAt = Long.MIN_VALUE;
+	/** CREW-P3 Q9: this port is the crew's (it keeps driving while {@link GroundGunHold} holds the ship); the AI's are not. */
+	private boolean crew;
+	private boolean heldSeen;
 
 	public GroundTurretMount(ServerLevel level, long shipId, BlockPos telYard, double yawSlewDps) {
 		this.level = level;
 		this.shipId = shipId;
 		this.telYard = telYard.immutable();
 		this.yawSlew = (float) yawSlewDps;
+	}
+
+	/** CREW-P3 Q9: marks the crew back end's own port - the one writer while a player gunner holds the gun. */
+	public GroundTurretMount crewOwned() {
+		crew = true;
+		return this;
 	}
 
 	public long shipId() {
@@ -107,6 +116,17 @@ public final class GroundTurretMount implements GroundTurretPort {
 			return;
 		}
 		resolvedAt = now;
+		// CREW-P3 (user 11-18 Q9): the AI's port of a gun a player gunner holds drives nothing; when he lets go, its stale
+		// commands are dropped (the mount writes 0 until the AI's gunnery commands it again from the gun's own pose)
+		boolean quiet = !crew && GroundGunHold.held(shipId, now);
+		if (quiet) {
+			heldSeen = true;
+		} else if (heldSeen) {
+			heldSeen = false;
+			servo.cmdYaw = Double.NaN;
+			servo.cmdPitch = Double.NaN;
+			sentYaw = Double.NaN;
+		}
 		ship = VsPhysics.loadedShipById(level, shipId);
 		tel = null;
 		mount = null;
@@ -128,7 +148,7 @@ public final class GroundTurretMount implements GroundTurretPort {
 			mount = acc;
 			poce = p;
 			cannon = (MountedBigCannonContraption) p.getContraption();
-			layMount();
+			if (!quiet) layMount();
 			return;
 		}
 		if (!(be instanceof OrdinanceTelBlockEntity t) || !t.taov$isAssembled()) {
@@ -143,7 +163,7 @@ public final class GroundTurretMount implements GroundTurretPort {
 				break;
 			}
 		}
-		if (cannon != null && Math.abs(t.slewDegPerSec() - yawSlew) > 0.01F) {
+		if (!quiet && cannon != null && Math.abs(t.slewDegPerSec() - yawSlew) > 0.01F) {
 			t.setServo(t.targetAngle(), yawSlew, -180.0F, 180.0F);
 		}
 	}

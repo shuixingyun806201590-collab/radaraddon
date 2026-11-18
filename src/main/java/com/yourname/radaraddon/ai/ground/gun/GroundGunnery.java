@@ -43,6 +43,12 @@ public final class GroundGunnery {
 	private final GroundTurretPort port;
 	private final GroundGunSpec spec;
 	private final long bank;
+	/**
+	 * CREW-P3 Q9: the ship id {@link GroundGunHold} is keyed by; {@code crewHeld} = it was held last tick; {@code crew} = this is
+	 * the crew back end's own fire control (the one writer while held), not the AI's.
+	 */
+	private final long tankId;
+	private boolean crewHeld, crew;
 	private String limit;
 	private boolean badFrame;
 	private boolean loadedCached;
@@ -89,7 +95,14 @@ public final class GroundGunnery {
 		this.port = port;
 		this.spec = spec;
 		this.bank = BANK_SALT ^ tankId;
+		this.tankId = tankId;
 		this.ammo = Math.max(0, ammo);
+	}
+
+	/** CREW-P3 Q9: marks the crew back end's own fire control (not quieted by {@link GroundGunHold}). */
+	public GroundGunnery crewOwned() {
+		crew = true;
+		return this;
 	}
 
 	// ---------------- GV-4 interface ----------------
@@ -235,6 +248,20 @@ public final class GroundGunnery {
 	// ---------------- tick ----------------
 
 	public void tick() {
+		// CREW-P3 (user 11-18 Q9): a player gunner has this gun - lay, reload, fire nothing; the wanted target keeps being taken
+		// (aimAt / hold), so the gun is laid on it again from its own pose once he leaves
+		if (!crew && GroundGunHold.held(tankId, port.gameTime())) {
+			crewHeld = true;
+			stable = 0;
+			return;
+		}
+		if (crewHeld) {
+			crewHeld = false;
+			cmdInit = false;
+			sentYaw = Double.NaN;
+			sentPitch = Double.NaN;
+			nextSolve = Long.MIN_VALUE;
+		}
 		if (!port.alive()) {
 			barrelHeading = Double.NaN;
 			aimErr = 180.0;
@@ -366,6 +393,9 @@ public final class GroundGunnery {
 	}
 
 	private String why() {
+		if (!crew && GroundGunHold.held(tankId, port.gameTime())) {
+			return "crew has the gun";
+		}
 		if (!port.alive()) {
 			return "no turret";
 		}

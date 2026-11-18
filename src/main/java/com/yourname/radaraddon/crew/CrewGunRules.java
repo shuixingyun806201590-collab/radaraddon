@@ -35,10 +35,10 @@ public final class CrewGunRules {
     public static final int SHIFT_NONE = 0, SHIFT_TAP = 1, SHIFT_HOLD = 2;
 
     /** Gun states (also the status packet's {@code state} byte; append only). */
-    public static final int GUN = 0, NO_GUN = 1, AI_OWNED = 2, HAND_OWNED = 3, NO_GUNNER = 4, IDLE = 5;
+    public static final int GUN = 0, NO_GUN = 1, AI_OWNED = 2, HAND_OWNED = 3, NO_GUNNER = 4, IDLE = 5, TAOV_OWNED = 6;
 
     /** Who holds the gun besides the crew (CrewGunBackend.owner). */
-    public static final int OWNER_FREE = 0, OWNER_AI = 1, OWNER_HAND = 2;
+    public static final int OWNER_FREE = 0, OWNER_AI = 1, OWNER_HAND = 2, OWNER_TAOV = 3;
 
     /** Who aims: by the seat role of the player (CrewSeatAssign.ROLE_*: 0 driver, 1 gunner, 2 commander). */
     public static int controlRank(int role) {
@@ -68,10 +68,16 @@ public final class CrewGunRules {
         return heldTicks >= SHIFT_HOLD_TICKS;
     }
 
-    public static int decide(boolean gunPresent, int owner, boolean gunnerAlive, boolean controllerPresent) {
+    /**
+     * The gun's state for the crew. {@code playerGunner}: a player sits in the vehicle's gunner seat. User 11-18 Q9: he takes
+     * the gun from our AI (OWNER_AI: AI core / GV fire control / campaign, quieted through the back end's take); a player's own
+     * hands (scope) and a TAOV cannon controller are never taken over; with only NPCs in the gunner seat the AI keeps it.
+     */
+    public static int decide(boolean gunPresent, int owner, boolean gunnerAlive, boolean controllerPresent, boolean playerGunner) {
         if (!gunPresent) return NO_GUN;
-        if (owner == OWNER_AI) return AI_OWNED;
         if (owner == OWNER_HAND) return HAND_OWNED;
+        if (owner == OWNER_TAOV) return TAOV_OWNED;
+        if (owner == OWNER_AI && !playerGunner) return AI_OWNED;
         if (!gunnerAlive) return NO_GUNNER;
         return controllerPresent ? GUN : IDLE;
     }

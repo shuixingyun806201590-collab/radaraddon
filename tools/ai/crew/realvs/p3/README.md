@@ -8,7 +8,7 @@
   - 测试台替身：CAM-1 的 `camstub`（`TrackDriveFx`、`ObserverController`、车轮基类）和 `CamTestWheel`（让仿真车算地面车辆，CAM-1 跟车镜头才会工作）；`CameraOwnership-benchstub.java.txt`，保留 CAM-1 与 P3 两行真逻辑；`ParaP2Jump.java.txt`，整合线还没有 PA-2，探针钩子看到的是空壳。
   - 测试台的 mixin 配置加 `MixinPlayerCrewShift` 和 VS 镜头 mixin。
 - 驱动（`-Dcrew.p3=gun`）：
-  - `CrewP3Gun.java.txt`（服务端）：建 P1c 仿真坦克，内放箱子，装真实 CBC 物品——3 发穿甲、2 发高爆、4 个满药筒（根标签 `Power=4`）；驾驶员、炮手乘员入座，玩家坐车长座。之后杀炮手、发 `/radar_crew leave`，逐项 `CHECK`，末行 `RESULT`。
+  - `CrewP3Gun.java.txt`（服务端）：建 P1c 仿真坦克，内放箱子，装真实 CBC 物品——3 发穿甲、2 发高爆（1 发有引信、1 发没有：用户 11-18 Q8b 都算）、4 个满药筒（根标签 `Power=4`）；驾驶员、炮手乘员入座，玩家坐车长座。之后杀炮手、发 `/radar_crew leave`；最后一段是用户 11-18 Q9：记录用后端把 owner 设成 AI，玩家先坐车长座，再坐炮手座（接管），中途换成 TAOV 炮控器（不接管），最后离座（AI 收回）。逐项 `CHECK`，末行 `RESULT`。
   - `CrewP3GunClient.java.txt`（客户端）：按真键位。
     - 轻按 = 原版 Shift 加视角键按下 3 刻；按住 = 25 刻；
     - 转视线；左键 = 原版攻击键 click；R = 弹种键 click；

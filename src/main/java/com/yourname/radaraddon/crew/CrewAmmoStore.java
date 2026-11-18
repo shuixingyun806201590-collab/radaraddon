@@ -51,10 +51,7 @@ public final class CrewAmmoStore {
         if (s == null || s.isEmpty()) return CrewAmmoRules.NONE;
         ResourceLocation id = ForgeRegistries.ITEMS.getKey(s.getItem());
         if (AP_SHOT.equals(id)) return CrewAmmoRules.AP;
-        if (HE_SHELL.equals(id)) {
-            CompoundTag bet = s.getTagElement("BlockEntityTag");
-            return bet != null && bet.contains("Fuze", net.minecraft.nbt.Tag.TAG_COMPOUND) && !bet.getCompound("Fuze").isEmpty() ? CrewAmmoRules.HE : CrewAmmoRules.NONE;
-        }
+        if (HE_SHELL.equals(id)) return CrewAmmoRules.HE;           // user 11-18 Q8b: with or without a fuze, an HE shell is a round
         if (CARTRIDGE.equals(id)) {
             CompoundTag t = s.getTag();
             return t != null && t.getInt("Power") == FULL_POWER ? CrewAmmoRules.CARTRIDGE : CrewAmmoRules.NONE;

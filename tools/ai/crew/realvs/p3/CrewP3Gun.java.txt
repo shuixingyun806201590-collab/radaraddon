@@ -53,7 +53,7 @@ public final class CrewP3Gun {
     static final List<String> results = new ArrayList<>();
     static boolean failed;
     public static volatile long seatedAt = -1;
-    static int firesAtKill = -1, aimsAt60 = -1, shiftRun, shiftRunMax;
+    static int firesAtKill = -1, aimsAt60 = -1, shiftRun, shiftRunMax, takesAt, letGosAt;
     static net.minecraft.world.entity.vehicle.Boat boat;
 
     public static boolean on() {
@@ -201,8 +201,49 @@ public final class CrewP3Gun {
             level.addFreshEntity(boat);
             say("player in a boat: " + player.startRiding(boat, true));
         }
-        if (seatedAt >= 0 && t == seatedAt + 420) check("8.5-B Shift in a boat (not a crew seat) gets off at once", player.getVehicle() == null);
+        if (seatedAt >= 0 && t == seatedAt + 420) {
+            check("8.5-B Shift in a boat (not a crew seat) gets off at once", player.getVehicle() == null);
+            letGosAt = rec.letGos;
+        }
+        // user 11-18 Q9: our AI on the gun - an NPC gunner / a player at the commander's seat leave it to the AI; a player in the
+        // gunner's seat takes it (take every tick, nothing laid without his sight) and gives it back when he leaves (let go,
+        // no stop written); a TAOV controller is never taken over
         if (seatedAt >= 0 && t == seatedAt + 430) {
+            if (player.getVehicle() != null) player.stopRiding();
+            rec.ownerOverride = CrewGunRules.OWNER_AI;
+            say("Q9: the AI owns the gun; player seated in the commander seat: " + CrewSeats.sit(level, cmdYard, player));
+        }
+        if (seatedAt >= 0 && t == seatedAt + 440) {
+            takesAt = rec.takes;
+            check("Q9 AI gun, player at the commander's seat -> AI_OWNED, not taken (" + CrewGun.state(shipId) + ", takes " + rec.takes + ")",
+                    CrewGun.state(shipId) == CrewGunRules.AI_OWNED);
+            player.stopRiding();
+            say("Q9: player seated in the gunner seat: " + CrewSeats.sit(level, gunnerYard, player));
+        }
+        if (seatedAt >= 0 && t == seatedAt + 455) {
+            check("Q9 player in the gunner's seat takes the AI's gun -> IDLE held, take every tick, nothing laid (" + CrewGun.state(shipId)
+                    + ", takes +" + (rec.takes - takesAt) + ", aims " + rec.aims + ", stops " + rec.stops + ")",
+                    CrewGun.state(shipId) == CrewGunRules.IDLE && rec.takes - takesAt >= 10 && rec.letGos == letGosAt && rec.stops == 1);
+            rec.ownerOverride = CrewGunRules.OWNER_TAOV;
+            say("Q9: a TAOV controller has the gun at t=" + t);
+        }
+        if (seatedAt >= 0 && t == seatedAt + 461) {
+            check("Q9 TAOV controller never taken over -> TAOV_OWNED, let go, nothing stopped (" + CrewGun.state(shipId) + ", let go " + rec.letGos + ", stops " + rec.stops + ")",
+                    CrewGun.state(shipId) == CrewGunRules.TAOV_OWNED && rec.letGos == letGosAt + 1 && rec.stops == 1);
+            rec.ownerOverride = CrewGunRules.OWNER_AI;
+            takesAt = rec.takes;
+        }
+        if (seatedAt >= 0 && t == seatedAt + 468) {
+            check("Q9 back to our AI with the player still in the gunner's seat -> taken again (" + CrewGun.state(shipId) + ", takes +" + (rec.takes - takesAt) + ")",
+                    CrewGun.state(shipId) == CrewGunRules.IDLE && rec.takes > takesAt);
+            server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "radar_crew leave");
+        }
+        if (seatedAt >= 0 && t == seatedAt + 478) {
+            check("Q9 player left the gunner's seat -> AI_OWNED or crew session over (state -1: no player left in a crew seat), let go (the AI lays again), no stop written (" + CrewGun.state(shipId)
+                    + ", let go " + rec.letGos + ", stops " + rec.stops + ", riding " + player.getVehicle() + ")",
+                    !(player.getVehicle() instanceof CrewSeatEntity) && rec.letGos == letGosAt + 2 && rec.stops == 1);
+        }
+        if (seatedAt >= 0 && t == seatedAt + 490) {
             say("RESULT mode gun: " + (failed ? "FAIL" : "PASS") + " " + results);
             say("END");
             stopped = true;
@@ -246,7 +287,7 @@ public final class CrewP3Gun {
                 for (int k = 0; k < (int) it[1]; k++) {
                     ItemStack s = new ItemStack(item);
                     if ((int) it[2] > 0) s.getOrCreateTag().putInt("Power", (int) it[2]);
-                    if ("he_shell".equals(it[0])) {                       // a fuzed HE shell (an unfuzed one is a dud: not counted)
+                    if ("he_shell".equals(it[0]) && k == 0) {             // one fuzed HE shell, one without (user 11-18 Q8b: both count)
                         Item fuze = ForgeRegistries.ITEMS.getValue(new ResourceLocation("createbigcannons", "impact_fuze"));
                         if (fuze != null) s.getOrCreateTagElement("BlockEntityTag").put("Fuze", new ItemStack(fuze).save(new net.minecraft.nbt.CompoundTag()));
                     }

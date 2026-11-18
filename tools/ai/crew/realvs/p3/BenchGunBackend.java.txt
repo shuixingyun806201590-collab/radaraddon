@@ -19,7 +19,7 @@ import java.util.Locale;
  * taken out of the vehicle's containers through the real CrewAmmoStore (nothing aboard: it stays empty). Top-level.
  */
 public final class BenchGunBackend implements CrewGunBackend {
-    public int aims, releases, stops, fires, heCalls;
+    public int aims, releases, stops, fires, heCalls, takes, letGos;
     public volatile Vec3 lastAim;
     public long aimSince = -1, reloadAt = -1;
     public boolean loaded = true, he;
@@ -87,6 +87,18 @@ public final class BenchGunBackend implements CrewGunBackend {
         boolean laid = aimSince >= 0 && now - aimSince >= 10;
         int reason = !laid ? CrewGunRules.R_LAYING : loaded ? CrewGunRules.R_NONE : CrewGunRules.R_RELOADING;
         return new CrewGunReadout(laid, loaded, he, reason);
+    }
+
+    /** User 11-18 Q9: the crew holds the gun this tick (the real back end quiets the AI through GroundGunHold). */
+    @Override
+    public void take(ServerLevel level, Object ship, long tick) {
+        if (takes++ == 0 || takes % 40 == 0) CrewP3Gun.say("BACKEND take #" + takes + " at t=" + tick);
+    }
+
+    @Override
+    public void letGo(ServerLevel level, Object ship, long tick) {
+        letGos++;
+        CrewP3Gun.say("BACKEND let go #" + letGos + " at t=" + tick + " (the AI writes again)");
     }
 
     @Override

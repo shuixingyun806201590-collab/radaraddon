@@ -15,7 +15,10 @@ public interface CrewGunBackend {
     /** The vehicle has a gun this back end can lay (assembled). Read-only. */
     boolean present(ServerLevel level, Object ship);
 
-    /** Who else holds the gun: CrewGunRules.OWNER_FREE / OWNER_AI / OWNER_HAND. Read-only. */
+    /**
+     * Who else holds the gun: CrewGunRules.OWNER_FREE / OWNER_AI (our AI - a player gunner may take it, user 11-18 Q9) /
+     * OWNER_HAND (a player's own hands) / OWNER_TAOV (a TAOV cannon controller - never taken over). Read-only.
+     */
     int owner(ServerLevel level, Object ship);
 
     /** The gun sight (trunnion, a little above) in ship-local coordinates; null if unknown. */
@@ -40,6 +43,17 @@ public interface CrewGunBackend {
      * control and write nothing (the new writer writes; TK-018 #6, card review 8.1 B1).
      */
     void release(ServerLevel level, Object ship, long tick, boolean stopMount);
+
+    /**
+     * User 11-18 Q9: the gun is the crew's this tick (called every tick of {@link CrewGunRules#holdsMount}): any AI writer of
+     * this gun must stay quiet (single writer). The first call of a hold also stops what the previous writer left running.
+     */
+    default void take(ServerLevel level, Object ship, long tick) {
+    }
+
+    /** The crew stopped holding the gun (after {@link #take} ticks): the AI writer, where there is one, lays it again. */
+    default void letGo(ServerLevel level, Object ship, long tick) {
+    }
 
     /** The ship is gone or pooled: drop anything kept for it. */
     default void forget(long shipId) {

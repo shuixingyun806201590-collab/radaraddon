@@ -4,6 +4,7 @@ import com.simibubi.create.content.contraptions.Contraption;
 import com.yourname.radaraddon.ai.ground.GroundPilots;
 import com.yourname.radaraddon.ai.ground.body.GroundTankBuild;
 import com.yourname.radaraddon.ai.ground.body.GroundTaovTurret;
+import com.yourname.radaraddon.ai.ground.gun.GroundGunHold;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunRegistry;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunSpec;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunnery;
@@ -67,6 +68,9 @@ public final class GroundGunBackend implements CrewGunBackend {
         }
     }
 
+    /** Registration order among gun back ends (CrewGun.register): the generic CBC / TAOV mount one, after any specific one. */
+    public static final int PRIORITY = 0;
+
     /** Owner reads (TAOV controllers scan nearby chunks) are kept this many ticks. */
     static final long OWNER_TICKS = 20;
 
@@ -78,7 +82,7 @@ public final class GroundGunBackend implements CrewGunBackend {
 
     @SubscribeEvent
     public static void setup(FMLCommonSetupEvent e) {
-        e.enqueueWork(() -> CrewGun.setBackend(new GroundGunBackend()));
+        e.enqueueWork(() -> CrewGun.register(new GroundGunBackend(), PRIORITY));
     }
 
     /** The mount's shipyard position, found read-only (no GroundTurretMount); null = none (looked at again after MISS_RETRY). */
@@ -114,9 +118,10 @@ public final class GroundGunBackend implements CrewGunBackend {
             return null;
         }
         if (g != null && g.mountYard.equals(at)) return g;
-        GroundTurretMount mount = new GroundTurretMount(level, id, at, 24.0);
+        // user 11-18 Q9: the crew's own port / fire control keep driving while GroundGunHold quiets the AI's
+        GroundTurretMount mount = new GroundTurretMount(level, id, at, 24.0).crewOwned();
         CrewAmmoPort port = new CrewAmmoPort(level, mount);
-        GroundGunnery gunnery = new GroundGunnery(port, spec(mount, id), id, Integer.MAX_VALUE);
+        GroundGunnery gunnery = new GroundGunnery(port, spec(mount, id), id, Integer.MAX_VALUE).crewOwned();
         g = new Gun(mount, port, gunnery, at);
         guns.put(id, g);
         CrewSeats.log("gun ship %d: crew gun on the mount at %s", id, at.toShortString());
@@ -156,6 +161,7 @@ public final class GroundGunBackend implements CrewGunBackend {
     @Override
     public int owner(ServerLevel level, Object ship) {
         long id = VsPhysics.shipId(ship);
+        // our AI (AI core / GV fire control / campaign): a player in the gunner's seat may take it (user 11-18 Q9, GroundGunHold)
         if (GroundPilots.pilot(id) != null || GroundGunRegistry.get(id) != null) return CrewGunRules.OWNER_AI;
         BlockPos at = mountAt(level, ship);
         if (at == null) return CrewGunRules.OWNER_FREE;
@@ -167,7 +173,8 @@ public final class GroundGunBackend implements CrewGunBackend {
         if (scopeHeld(level, ship, at)) who = CrewGunRules.OWNER_HAND;
         else if (yl instanceof ServerLevel yard) {
             int t = ScopeTaovBridge.taovHold(yard, at);
-            who = t == ScopeTaovBridge.TAOV_AI ? CrewGunRules.OWNER_AI : t == ScopeTaovBridge.TAOV_HELD ? CrewGunRules.OWNER_HAND : CrewGunRules.OWNER_FREE;
+            // TAOV's own AI / auto controller cannot be quieted from here: never taken over (OWNER_TAOV, unlike our AI)
+            who = t == ScopeTaovBridge.TAOV_AI ? CrewGunRules.OWNER_TAOV : t == ScopeTaovBridge.TAOV_HELD ? CrewGunRules.OWNER_HAND : CrewGunRules.OWNER_FREE;
         }
         if (o == null || o[1] != who) CrewSeats.log("gun ship %d: owner %d", id, who);
         owners.put(id, new long[]{now, who});
@@ -229,6 +236,31 @@ public final class GroundGunBackend implements CrewGunBackend {
                 CrewGunRules.reason(g.gunnery.ready() ? "" : g.gunnery.blockReason(), loaded, g.he, n[0], n[1], n[2]));
     }
 
+    /**
+     * User 11-18 Q9: the crew holds this gun this tick - the AI's side stays quiet (GroundGunHold lease, renewed every tick).
+     * The first tick of a hold also stops the mount: the AI's last interface speeds would otherwise keep running, its port no
+     * longer rewrites them.
+     */
+    @Override
+    public void take(ServerLevel level, Object ship, long tick) {
+        long id = VsPhysics.shipId(ship);
+        boolean first = !GroundGunHold.held(id, tick - 1);
+        GroundGunHold.hold(id, tick);
+        if (!first) return;
+        Gun g = gun(level, ship);
+        if (g != null) {
+            g.gunnery.hold();
+            g.mount.idle();
+            CrewSeats.log("gun ship %d: crew holds the gun (AI quiet, mount stopped)", id);
+        }
+    }
+
+    /** The crew no longer holds the gun: the AI (where there is one) lays it again from the next tick. */
+    @Override
+    public void letGo(ServerLevel level, Object ship, long tick) {
+        GroundGunHold.release(VsPhysics.shipId(ship));
+    }
+
     @Override
     public void release(ServerLevel level, Object ship, long tick, boolean stopMount) {
         Gun g = guns.remove(VsPhysics.shipId(ship));
@@ -239,6 +271,7 @@ public final class GroundGunBackend implements CrewGunBackend {
 
     @Override
     public void forget(long shipId) {
+        GroundGunHold.release(shipId);
         guns.remove(shipId);
         missedAt.remove(shipId);
         mounts.remove(shipId);
@@ -247,6 +280,7 @@ public final class GroundGunBackend implements CrewGunBackend {
 
     @Override
     public void clear() {
+        GroundGunHold.clear();
         guns.clear();
         missedAt.clear();
         mounts.clear();

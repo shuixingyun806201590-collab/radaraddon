@@ -32,7 +32,7 @@ FC = REPO / "src/main/java/com/yourname/radaraddon/firecontrol"
 # CREW-P3 (card 4-2): the crew port's ammo choice is the real pure class; the harness port counts a vehicle's containers with it
 CREW = REPO / "src/main/java/com/yourname/radaraddon/crew"
 CREW_FILES = ["CrewAmmoRules"]
-PURE = ["GroundGunFrame", "GroundGunSpec", "GroundTurretPort", "GroundGunnery", "GroundMountServo"]
+PURE = ["GroundGunFrame", "GroundGunSpec", "GroundTurretPort", "GroundGunnery", "GroundMountServo", "GroundGunHold"]
 FC_FILES = ["FireControlSolver", "FireControlSolution", "FireControlPitchResult", "FireControlSimHit",
             "FireControlWarmStart", "FireControlWarmEntry"]
 
@@ -668,9 +668,73 @@ public class GroundGunSimProbe {
   check("crew-released-mount-zero-speed", zero && Double.isNaN(idle.cmdYaw) && Double.isNaN(idle.cmdPitch), "");
  }
 
+ // CREW-P3 (user 11-18 Q9): a player gunner holds the AI's gun - the AI's fire control writes nothing; let go, it lays again
+ static double FAR = 250;
+ static double[] aimPointAt(Sim s, int k, double azDeg) {
+  double[] o = s.hull.origin(k * DT);
+  return new double[] {o[0] + FAR * Math.sin(Math.toRadians(-azDeg)), 1.25, o[2] + FAR * Math.cos(Math.toRadians(azDeg))};
+ }
+
+ static void aiHold() {
+  GroundGunSpec spec = GroundGunSpec.t72(null);
+  long id = 901;
+  GroundGunHold.clear();
+  // a far target (3 km): turning the gun 20 deg off moves its line of sight from the muzzle by less than SEND_STEP_DEG, so only
+  // the resync on let-go makes the AI command again (else the TEL would stay where the crew left it)
+  FAR = 3000;
+  Sim s = new Sim(new Hull("static", 26, 901, 0), 901); s.spec = spec; s.bore = Sim.BORE_EMPTY;
+  GroundGunnery g = new GroundGunnery(s, spec, id, 10);
+  int k = 0;
+  for (; k < 200; k++) { s.tick = k; s.beTick(); g.aimAt(aimPointAt(s, k, 0), new double[3]); g.tick(); if (g.ready()) g.fire(); }
+  // held 300 ticks: the AI keeps getting its target (az 0) while the crew turns the same TEL to az 20 through its own port
+  // (front arc: no sweep lift, so the AI's own angles are unchanged - only the resync makes it command again)
+  s.bore = Sim.BORE_EMPTY;                       // the crew fired: an empty breech the AI must not reload while held
+  int cmd0 = s.commands, shots0 = s.shots.size(), bore0 = s.bore; boolean readyHeld = false; String why = "";
+  for (; k < 500; k++) {
+   s.tick = k; s.beTick();
+   GroundGunHold.hold(id, k);
+   s.yawTarget = 20;
+   g.aimAt(aimPointAt(s, k, 0), new double[3]); g.tick();
+   if (g.ready()) readyHeld = true;
+   g.fire();
+   why = g.blockReason();
+  }
+  check("q9-ai-quiet-while-held", s.commands == cmd0 && s.shots.size() == shots0 && s.bore == bore0 && !readyHeld && "crew has the gun".equals(why),
+    "commands +" + (s.commands - cmd0) + ", shots +" + (s.shots.size() - shots0) + ", bore " + bore0 + "->" + s.bore + ", ready " + readyHeld + ", reason " + why);
+  // let go: the AI commands at once from the gun's own pose (az 20 now) and is laid on its target (az 0) again
+  GroundGunHold.release(id);
+  int firstCmd = -1, laidAt = -1, cmd1 = s.commands;
+  for (; k < 900; k++) {
+   s.tick = k; s.beTick(); g.aimAt(aimPointAt(s, k, 0), new double[3]); g.tick();
+   if (firstCmd < 0 && s.commands > cmd1) firstCmd = k;
+   if (laidAt < 0 && g.aimError() <= g.errLimit() && Math.abs(GroundGunFrame.wrap(s.yaw - 20)) > 10) laidAt = k;
+  }
+  check("q9-ai-resumes-after-release", firstCmd == 500 && laidAt > 500 && laidAt < 900, "first AI command at " + firstCmd + ", laid again at " + laidAt);
+  // a lease not renewed lapses after LEASE_TICKS: held once at 1000 -> quiet to 1040, the AI writes again at 1041
+  k = 1000; s.tick = k; s.beTick(); GroundGunHold.hold(id, k); g.aimAt(aimPointAt(s, k, 0), new double[3]); g.tick();
+  int cmd2 = s.commands, backAt = -1;
+  for (k = 1001; k < 1100; k++) {
+   s.tick = k; s.beTick(); s.yawTarget = -20;
+   g.aimAt(aimPointAt(s, k, 0), new double[3]); g.tick();
+   if (backAt < 0 && s.commands > cmd2) backAt = k;
+  }
+  check("q9-lease-expires", backAt == 1000 + GroundGunHold.LEASE_TICKS + 1, "AI writes again at " + backAt);
+  FAR = 250;
+  // the crew's own fire control (crewOwned) keeps laying while held
+  Sim c = new Sim(new Hull("static", 26, 902, 0), 902); c.spec = spec; c.bore = Sim.BORE_READY;
+  GroundGunnery gc = new GroundGunnery(c, spec, id, 10).crewOwned();
+  for (k = 0; k < 100; k++) { c.tick = k; c.beTick(); GroundGunHold.hold(id, k); gc.aimAt(aimPointAt(c, k, 90), new double[3]); gc.tick(); }
+  check("q9-crew-gunnery-not-quieted", c.commands > 0 && gc.aimError() < 5, "crew commands " + c.commands + ", aim error " + gc.aimError());
+  // a stamp from the future (another world's clock) does not hold
+  GroundGunHold.hold(id, 5000);
+  check("q9-future-stamp-not-held", !GroundGunHold.held(id, 4000) && GroundGunHold.held(id, 5040) && !GroundGunHold.held(id, 5041), "");
+  GroundGunHold.clear();
+ }
+
  public static void main(String[] a) {
   if (Boolean.getBoolean("debug")) { debug(); return; }
   crewAmmo();
+  aiHold();
   frames();
   reload();
   swing();
@@ -763,6 +827,16 @@ GATES = [
 
 # 变异：(名, 文件, 原文, 替换, 必须失败的门（场景:指标）中至少一个)
 MUTATIONS = [
+    ("q9-hold-ignored-in-tick", "GroundGunnery.java", "if (!crew && GroundGunHold.held(tankId, port.gameTime())) {\n\t\t\tcrewHeld = true;",
+     "if (false) {\n\t\t\tcrewHeld = true;", ["C:q9-ai-quiet-while-held"]),
+    ("q9-hold-ignored-in-fire", "GroundGunnery.java", "if (!crew && GroundGunHold.held(tankId, port.gameTime())) {\n\t\t\treturn \"crew has the gun\";",
+     "if (false) {\n\t\t\treturn \"crew has the gun\";", ["C:q9-ai-quiet-while-held"]),
+    ("q9-no-resync-on-resume", "GroundGunnery.java", "\t\t\tsentYaw = Double.NaN;\n\t\t\tsentPitch = Double.NaN;\n\t\t\tnextSolve", "\t\t\tnextSolve",
+     ["C:q9-ai-resumes-after-release", "C:q9-lease-expires"]),
+    ("q9-crew-quieted-too", "GroundGunnery.java", "if (!crew && GroundGunHold.held(tankId, port.gameTime())) {\n\t\t\tcrewHeld",
+     "if (GroundGunHold.held(tankId, port.gameTime())) {\n\t\t\tcrewHeld", ["C:q9-crew-gunnery-not-quieted"]),
+    ("q9-lease-never-expires", "GroundGunHold.java", "return age >= 0 && age <= LEASE_TICKS;", "return age >= 0;", ["C:q9-lease-expires"]),
+    ("q9-future-stamp-held", "GroundGunHold.java", "return age >= 0 && age <= LEASE_TICKS;", "return age <= LEASE_TICKS;", ["C:q9-future-stamp-not-held"]),
     ("crew-port-makes-up-cartridges", "CrewAmmoRules.java", "if (cartridge) return carts > 0 ? CARTRIDGE : NONE;", "if (cartridge) return CARTRIDGE;",
      ["C:crew-real-ammo-two-rounds", "C:crew-real-cartridges-run-out", "C:crew-seated-shot-waits-for-cartridge"]),
     ("crew-port-makes-up-he", "CrewAmmoRules.java", "if (he) return heCount > 0 ? HE : NONE;", "if (he) return HE;", ["C:crew-he-none-loads-nothing"]),
