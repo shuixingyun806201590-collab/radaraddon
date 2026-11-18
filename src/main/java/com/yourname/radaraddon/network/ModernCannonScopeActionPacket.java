@@ -75,7 +75,11 @@ public class ModernCannonScopeActionPacket {
             }
             if (pkt.op == OP_LASE) {
                 net.minecraft.core.BlockPos held = com.yourname.radaraddon.cannon.CannonScopeOccupancy.mountHeldBy(sl, sp.getUUID());
-                if (held == null || !com.yourname.radaraddon.cannon.ScopeAloneGuard.allow(sp, sl, held, com.yourname.radaraddon.cannon.ScopeAloneRules.LASE)) return;   // SCOPE-M1 3.1.2
+                if (held == null) {
+                    com.yourname.radaraddon.cannon.ScopeAloneGuard.dropUnoccupied(sp, sl, null, com.yourname.radaraddon.cannon.ScopeAloneRules.LASE);
+                    return;
+                }
+                if (!com.yourname.radaraddon.cannon.ScopeAloneGuard.allow(sp, sl, held, com.yourname.radaraddon.cannon.ScopeAloneRules.LASE)) return;   // SCOPE-M1 3.1.2
                 ModernCannonScopeOps.laseOccupied(sp, sl, pkt.camFwd, pkt.camSide);
             }
         });

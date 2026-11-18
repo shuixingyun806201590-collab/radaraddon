@@ -71,8 +71,8 @@ public final class CannonScopeHudRenderer {
         int value = miss ? 0 : CannonScopeClientController.modernLastGood();
         boolean show = !miss || (now / 5) % 2 == 0;
         g.drawManaged(() -> com.yourname.radaraddon.crew.client.CrewM1Hud.digits(g, mc, value, show, CannonScopeClientController.modernReady(), false, miss, null));
-        String line = "[左键开火 · 滚轮变焦 · E 测距 · T 热像 · Ctrl+T 黑/白热 · 右键退出]";
-        g.drawString(mc.font, line, 8, mc.getWindow().getGuiScaledHeight() - 14, 0xFFB0B0B0, true);
+        com.yourname.radaraddon.crew.client.CrewM1Hud.corner(g, mc.font,
+                net.minecraft.network.chat.Component.literal("[左键开火 · 滚轮变焦 · E 测距 · T 热像 · Ctrl+T 黑/白热 · 右键退出]"));
     }
 
     @SuppressWarnings("unused")

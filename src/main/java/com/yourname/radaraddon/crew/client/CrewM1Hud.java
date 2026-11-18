@@ -27,7 +27,7 @@ public final class CrewM1Hud {
             DIM_TEXT = 0xFFB0B0B0;
     static final long INVALID_TICKS = 40, BARREL_TICKS = 40;
     /** Thermal cooling after the channel first opens in a sight (card 7 Q7, client only). */
-    static final long COOL_TICKS = 60;
+    public static final long COOL_TICKS = 60;            // read by client.LaserPodFlirEffects (bench compile 11-18)
 
     static void render(GuiGraphics g, Minecraft mc, CrewGunStatusPacket s, CrewGunOptics o, float pt) {
         int w = g.guiWidth(), h = g.guiHeight();
@@ -146,11 +146,24 @@ public final class CrewM1Hud {
                 CrewGunView.manual() ? Component.translatable("crew.radaraddon.scope_hud_manual", String.format(java.util.Locale.ROOT, "%.2f", CrewGunView.sensitivity()))
                         : Component.translatable("crew.radaraddon.scope_hud_mouse"),
                 s.state == CrewGunRules.IDLE || s.reason != CrewGunRules.R_NONE ? Component.translatable("crew.radaraddon.gun_why." + s.reason) : null};
-        int y = h - 4 - 10 * lines.length;
+        corner(g, f, lines);
+    }
+
+    /**
+     * Container run 11-18: full-size lines at the bottom right crossed the field and the readout - drawn small (0.6) in the
+     * top-left black margin instead, outside the round field. Shared with the lone scope's key hint.
+     */
+    public static void corner(GuiGraphics g, Font f, Component... lines) {
+        g.pose().pushPose();
+        g.pose().translate(4, 4, 0);
+        g.pose().scale(0.6f, 0.6f, 1f);
+        int y = 0;
         for (Component c : lines) {
-            if (c != null) g.drawString(f, c, w - f.width(c) - 4, y, DIM_TEXT, false);
+            if (c == null) continue;
+            g.drawString(f, c, 0, y, DIM_TEXT, false);
             y += 10;
         }
+        g.pose().popPose();
     }
 
     /** Card 7 Q8: where the barrel points (the fire control laid it off the line of sight), for a moment after a lase. */

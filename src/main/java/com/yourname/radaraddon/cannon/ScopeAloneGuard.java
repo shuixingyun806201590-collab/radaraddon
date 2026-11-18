@@ -75,6 +75,25 @@ public final class ScopeAloneGuard {
         return false;
     }
 
+    /**
+     * Container run 11-18: a lone packet refused by its own occupancy check before reaching {@link #allow} (zero / lase from a
+     * player who occupies nothing there) still logs its {@code [ScopeGuard] drop} line (acceptance 4.2 #2b).
+     */
+    public static void dropUnoccupied(ServerPlayer p, ServerLevel level, @Nullable BlockPos mount, int kind) {
+        if (p == null || level == null) return;
+        UUID u = p.getUUID();
+        long now = level.getGameTime();
+        long[] lg = LOGGED.computeIfAbsent(u, k -> new long[]{Long.MIN_VALUE / 2, 0});
+        if (now - lg[0] >= LOG_TICKS || now < lg[0]) {
+            RadarAddonMod.LOGGER.info("[ScopeGuard] drop {} why {} player {} mount {}{}", ScopeAloneRules.name(kind), ScopeAloneRules.NOT_OCCUPIED,
+                    p.getGameProfile().getName(), mount == null ? "-" : mount.toShortString(), lg[1] > 0 ? " (" + lg[1] + " more dropped since)" : "");
+            lg[0] = now;
+            lg[1] = 0;
+        } else {
+            lg[1]++;
+        }
+    }
+
     /** Release / logout: the player's anchor and rates go. */
     public static void forget(@Nullable UUID player) {
         if (player == null) return;
