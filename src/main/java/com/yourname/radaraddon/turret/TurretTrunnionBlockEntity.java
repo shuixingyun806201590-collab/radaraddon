@@ -71,6 +71,11 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 	@Nullable
 	private CraneRigFollow follow;
 	private boolean toggleNextTick;
+	/** CREW-P3T: a lone gun's own lease (in a turret the ring's is used), the rounds that left, the autocannon's ammunition last tick, whose trigger. */
+	private final TurretLease ownLease = new TurretLease();
+	private long shots;
+	private int lastAmmo = -1;
+	private int triggerWho = TurretLease.HAND;
 	private boolean assembleNextTick;
 	/** Autocannon: the breech's fire rate as built (given back when the gun is put back; the rate it fires at). */
 	private int builtRate = RATE_FALLBACK;
@@ -166,8 +171,43 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 
 	// ---- commands (server) ----------------------------------------------------------------------------------------------
 
-	/** Elevate to {@code deg} at {@code rateDps} (NaN: keep the speed); clamped to the limits. False: no gun, or not finite. */
+	/** This gun's lease: its turret's (one writer per turret) while an active turret carries it, else its own (CREW-P3T). */
+	public TurretLease lease() {
+		TurretRingBlockEntity ring = level == null ? null : TurretFrames.ringAt(level, worldPosition);
+		return ring != null ? ring.lease() : ownLease;
+	}
+
+	/** The turret carrying this gun is off or stowing: {active, stowing} as the lease rules want them (a lone gun: {true, false}). */
+	private boolean[] turretState() {
+		TurretRingBlockEntity ring = level == null ? null : TurretFrames.ringAt(level, worldPosition);
+		return ring == null ? new boolean[] {true, false} : new boolean[] {ring.active(), ring.stowing()};
+	}
+
+	/** As a hand ({@code /radar_turret}): {@link #command(int, double, double)} with {@link TurretLease#HAND}. */
 	public boolean command(double deg, double rateDps) {
+		return command(TurretLease.HAND, deg, rateDps);
+	}
+
+	/**
+	 * {@code who} elevates the gun to {@code deg} at {@code rateDps} (NaN: keep the speed). False: no gun, a higher writer
+	 * holds the turret, or its turret is off / stowing (CREW-P3T H2).
+	 */
+	public boolean command(int who, double deg, double rateDps) {
+		if (!running || level == null || level.isClientSide() || !Double.isFinite(deg)) {
+			return false;
+		}
+		boolean[] st = turretState();
+		if (!TurretLeaseRules.write(lease(), who, level.getGameTime(), st[0], st[1])) {
+			return false;
+		}
+		return lay(deg, rateDps);
+	}
+
+	/**
+	 * The elevation itself, without a lease: what the turret does to its own gun (level while it stows). Clamped to the
+	 * limits. False: no gun, or not finite.
+	 */
+	boolean lay(double deg, double rateDps) {
 		if (!running || level == null || level.isClientSide() || !Double.isFinite(deg)) {
 			return false;
 		}
@@ -182,12 +222,32 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 		return true;
 	}
 
-	/** Stop elevating where it is. */
+	/** Stop elevating where it is (the turret's own; no lease). */
 	public void halt() {
 		if (running && level != null && !level.isClientSide() && servo.moving()) {
 			servo.setTarget(0, servo.value(0));
 			commanded();
 		}
+	}
+
+	/** {@code who} stops elevating and lets the lease go - also while the turret stows (CREW-P3T: only command / fire are refused then). */
+	public void halt(int who) {
+		if (level == null || level.isClientSide()) {
+			return;
+		}
+		TurretLease l = lease();
+		if (TurretLeaseRules.mayStop(l, who, level.getGameTime())) {
+			boolean[] st = turretState();
+			if (!st[1]) {
+				halt();   // while it stows the gun is coming level by the turret's own order: left alone
+			}
+		}
+		l.release(who);
+	}
+
+	/** Rounds that left this gun since the block entity was loaded (monotonic; CREW-P3T). */
+	public long shots() {
+		return shots;
 	}
 
 	/**
@@ -196,25 +256,68 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 	 * whether a round leaves is CBC's business (load, squib, failure).
 	 */
 	public boolean fire() {
+		return fire(TurretLease.HAND);
+	}
+
+	/**
+	 * {@code who} fires (CREW-P3T). Refused while a higher writer holds the turret or the turret is off / stowing. A big
+	 * cannon: true only when a round left the barrel in this call (a new CBC round near the gun; counted in
+	 * {@link #shots()}). An autocannon: the trigger held for {@link #TRIGGER_TICKS} ticks from now - true when the
+	 * trigger was taken and the magazine is not empty; the rounds that leave are counted in {@link #shots()} tick by tick.
+	 */
+	public boolean fire(int who) {
 		PitchOrientedContraptionEntity g = gun();
 		if (g == null || !(level instanceof ServerLevel sl) || !(g.getContraption() instanceof AbstractMountedCannonContraption cannon)) {
+			return false;
+		}
+		boolean[] st = turretState();
+		if (!TurretLeaseRules.write(lease(), who, sl.getGameTime(), st[0], st[1])) {
 			return false;
 		}
 		try {
 			if (cannon instanceof MountedAutocannonContraption) {
 				triggerUntil = sl.getGameTime() + TRIGGER_TICKS;
+				triggerWho = who;
 				trigger(sl, g, cannon);
-			} else {
-				cannon.onRedstoneUpdate(sl, g, true, 15, this);
+				return autoAmmo(cannon) > 0;
 			}
-			return true;
+			int before = roundsNear(sl, g);
+			cannon.onRedstoneUpdate(sl, g, true, 15, this);
+			int left = roundsNear(sl, g) - before;
+			if (left > 0) {
+				shots += left;
+				return true;
+			}
+			return false;
 		} catch (RuntimeException e) {
 			LOG.warn("[turret] trunnion {}: firing failed", worldPosition.toShortString(), e);
 			return false;
 		}
 	}
 
-	/** Cease fire now (an autocannon's trigger let go). */
+	/** CBC rounds within a few blocks of the gun (a big cannon's shot is spawned in the firing call itself). */
+	private static int roundsNear(ServerLevel sl, PitchOrientedContraptionEntity g) {
+		return sl.getEntitiesOfClass(rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile.class, g.getBoundingBox().inflate(24.0)).size();
+	}
+
+	/** Rounds an autocannon holds: its magazine and what is queued in the breech; −1: not an autocannon. */
+	private static int autoAmmo(AbstractMountedCannonContraption cannon) {
+		AbstractAutocannonBreechBlockEntity b = breech(cannon);
+		if (b == null) {
+			return -1;
+		}
+		return rbasamoyai.createbigcannons.munitions.autocannon.ammo_container.AutocannonAmmoContainerItem.getTotalAmmoCount(b.getMagazine())
+				+ b.getInputBuffer().size();
+	}
+
+	/** {@code who} lets the trigger go (also while the turret stows); a higher writer's trigger is left alone. */
+	public void ceaseFire(int who) {
+		if (level != null && !level.isClientSide() && (triggerWho <= who || triggerUntil == Long.MIN_VALUE)) {
+			ceaseFire();
+		}
+	}
+
+	/** Cease fire now (an autocannon's trigger let go; the turret's own, no lease). */
 	public void ceaseFire() {
 		triggerUntil = Long.MIN_VALUE;
 		PitchOrientedContraptionEntity g = gun();
@@ -303,6 +406,7 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 			builtRateRaw = b == null ? RATE_FALLBACK : b.getFireRate();
 			builtRate = builtRateRaw > 0 ? builtRateRaw : RATE_FALLBACK;
 			triggerUntil = Long.MIN_VALUE;
+			lastAmmo = -1;
 			if (b != null) {
 				cannon.onRedstoneUpdate(sl, e, true, 0, this);
 			}
@@ -374,6 +478,7 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 		servo = freshServo(ELEVATE);
 		follow = null;
 		triggerUntil = Long.MIN_VALUE;
+		lastAmmo = -1;
 		LOG.info("[turret] trunnion {}: cannon put back", worldPosition.toShortString());
 		commanded();
 	}
@@ -524,7 +629,21 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 			return;
 		}
 		if (g != null && level instanceof ServerLevel sl && g.getContraption() instanceof AbstractMountedCannonContraption cannon) {
+			// P3T L3: a held trigger whose writer lost the turret (a higher writer took it, it stows) is let go at once
+			if (triggerUntil != Long.MIN_VALUE) {
+				boolean[] st = turretState();
+				if (TurretLeaseRules.triggerLost(lease(), triggerWho, sl.getGameTime(), st[0], st[1])) {
+					triggerUntil = Long.MIN_VALUE;
+				}
+			}
 			trigger(sl, g, cannon);   // H2: the trigger let go when its hold runs out; also after a reload
+			int ammo = autoAmmo(cannon);
+			if (ammo >= 0) {
+				if (lastAmmo >= 0 && ammo < lastAmmo) {
+					shots += lastAmmo - ammo;
+				}
+				lastAmmo = ammo;
+			}
 		}
 		boolean moving = servo.moving();
 		if (moving && ++syncAge >= SYNC_TICKS || !moving && wasMoving) {
