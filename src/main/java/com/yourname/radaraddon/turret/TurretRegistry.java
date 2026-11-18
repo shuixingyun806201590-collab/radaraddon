@@ -39,6 +39,8 @@ public final class TurretRegistry {
 	 * code maps through TurretFrames belong here.
 	 */
 	public static final TagKey<Block> LIVE = BlockTags.create(new ResourceLocation("radaraddon", "turret_live"));
+	/** Items whose {@code useOn} is passed on to a live block of an active turret (gun sights that attach to a trunnion); nothing else is. */
+	public static final TagKey<net.minecraft.world.item.Item> LIVE_USE = net.minecraft.tags.ItemTags.create(new ResourceLocation("radaraddon", "turret_live_use"));
 
 	/**
 	 * P2: a live block with a block model sets this while a turret carries it, so its model is not drawn at the built

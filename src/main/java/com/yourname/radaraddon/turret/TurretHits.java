@@ -82,6 +82,13 @@ public final class TurretHits {
 		ACTIVE.put(ring, Boolean.TRUE);
 	}
 
+	/** CREW-P3T: the rings tracked as active now (a copy; the caller filters by level, ship and state). */
+	static java.util.List<TurretRingBlockEntity> activeRings() {
+		synchronized (ACTIVE) {
+			return new ArrayList<>(ACTIVE.keySet());
+		}
+	}
+
 	static void forget(TurretRingBlockEntity ring) {
 		ACTIVE.remove(ring);
 	}

@@ -8,14 +8,14 @@ export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
 run() { # $1 = dir with the three sources
   local out; out=$(mktemp -d)
   cp "$HERE/TurretPureTest.java.txt" "$out/TurretPureTest.java"
-  javac -nowarn -d "$out" "$1/TurretRay.java" "$1/TurretPen.java" "$1/TurretPenResult.java" "$1/TurretLease.java" "$1/TurretCookoff.java" "$out/TurretPureTest.java" 2>&1 | grep -v 'Picked up' || true
+  javac -nowarn -d "$out" "$1/TurretRay.java" "$1/TurretPen.java" "$1/TurretPenResult.java" "$1/TurretLease.java" "$1/TurretCookoff.java" "$1/TurretLeaseRules.java" "$1/TurretBearing.java" "$out/TurretPureTest.java" 2>&1 | grep -v 'Picked up' || true
   java -cp "$out" TurretPureTest
 }
 run "$SRC"
 if [ "$1" = "--mutate" ]; then
   n=0
   mutate() { # $1 file, $2 from, $3 to, $4 name
-    local d; d=$(mktemp -d); cp "$SRC"/Turret{Ray,Pen,PenResult,Lease,Cookoff}.java "$d/"
+    local d; d=$(mktemp -d); cp "$SRC"/Turret{Ray,Pen,PenResult,Lease,Cookoff,LeaseRules,Bearing}.java "$d/"
     python3 - "$d/$1" "$2" "$3" <<'PY'
 import sys
 p, a, b = sys.argv[1:4]
@@ -48,5 +48,17 @@ PY
   mutate TurretCookoff.java 'return hitTick != Long.MIN_VALUE && hitTick == now;' 'return hitTick != Long.MIN_VALUE && now - hitTick <= 2L && now >= hitTick;' 'M7: a ring dug out a tick after a hit cooks off'
   mutate TurretCookoff.java 'return hitTick != Long.MIN_VALUE && hitTick == now;' 'return hitTick == now;' 'M7: a never-marked ring counts as hit'
   mutate TurretCookoff.java 'now - lastClick > REATTACH_KEEP' 'now - lastClick > REATTACH_KEEP * 100' 'reattach: progress never lapses'
-  echo "mutants caught: $n of 22"
+  # CREW-P3T part A
+  mutate TurretLeaseRules.java 'if (!active || stowing) {' 'if (!active) {' 'P3T: a writer gets in while the turret stows'
+  mutate TurretLeaseRules.java 'return !active || stowing || lease.holder(now) != triggerWho;' 'return !active || stowing;' 'P3T: a trigger survives losing the lease'
+  mutate TurretLeaseRules.java 'return lease.holder(now) <= who;' 'return lease.holder(now) < who;' 'P3T: the holder itself may not stop'
+  mutate TurretBearing.java 'return wrap(yawLocalDeg - builtYawDeg);' 'return wrap(yawLocalDeg + builtYawDeg);' 'P3T bearing: built yaw added instead of taken off'
+  mutate TurretBearing.java 'double x = -q[0], y = -q[1], z = -q[2], w = q[3];' 'double x = q[0], y = q[1], z = q[2], w = q[3];' 'P3T bearing: the ship rotation applied the wrong way round'
+  mutate TurretBearing.java 'return Math.toDegrees(Math.atan2(-x, z));' 'return Math.toDegrees(Math.atan2(x, z));' 'P3T bearing: yaw counted anticlockwise'
+  mutate TurretBearing.java 'return Math.toDegrees(Math.atan2(y, Math.sqrt(x * x + z * z)));' 'return Math.toDegrees(Math.atan2(y, Math.abs(z)));' 'P3T bearing: elevation ignores the sideways part'
+  # CREW-P3T part A code review (AM1, AM2)
+  mutate TurretLeaseRules.java 'return newProjectiles > 0 ? 1 : 0;' 'return Math.max(0, newProjectiles);' 'AM1: grapeshot counted as many shots'
+  mutate TurretLeaseRules.java '&& ammo < lastAmmo && now <= countUntil ? lastAmmo - ammo : 0;' '&& ammo < lastAmmo ? lastAmmo - ammo : 0;' 'AM2: a magazine taken off by hand counted as fire'
+  mutate TurretLeaseRules.java 'return lastAmmo >= 0 && ammo >= 0 && ammo < lastAmmo' 'return ammo < lastAmmo' 'AM2: the first reading counted as shots'
+  echo "mutants caught: $n of 32"
 fi
