@@ -342,3 +342,10 @@
 - 快进合入 f2e5ab3ad，版本改为 0.1.6.6。构建提交 629a0f0ac6337eb32a7a187022dc0f85af7eebdf。首轮 Gradle 768MiB 堆触发 GC thrashing，单次命令覆盖堆为 2GiB 后 reobfJar 含 sealCores 通过，2m31s。项目内存配置保持原值。
 - crew_rules、ctab1、limb 全部通过。日志 D:/5-package-20261119-v0166-build.log、D:/5-package-20261119-v0166-retry-build.log、D:/5-package-20261119-v0166-tests.json。实际游戏和专服运行待验。
 - 产物 build/release-candidates/0.1.6.6-629a0f0ac/early-warning-0.1.6.6.jar，SHA256 B92B6708D315123DE8A7798D940CC24F29B0C89C551E5242E7BA23C1D14AC72D。版本、提交、CRC、封存及安装哈希通过。旧 0.1.6.5 备份 radaraddon-backups/20261119-170922，海猴仅保留新版。专服未同步，各端同包重启。
+
+
+## 11-19 整合 2c05311b5，海猴 0.1.6.6
+
+- 构建提交 e73bbdd0025761fe074acaea1697059bf98e3925。本轮用临时2GiB构建堆，离线 reobfJar 与 sealCores 通过，2m31s。版本、提交、CRC、封存及安装哈希通过。
+- crew_rules、scope_m1_fc、limb 三项通过。证据 D:/5-package-20261119-v0166-r2-build.log 和 D:/5-package-20261119-v0166-r2-tests.json。实际游戏、渲染和专服运行待验。
+- 产物 build/release-candidates/0.1.6.6-e73bbdd00/early-warning-0.1.6.6.jar，SHA256 2BD4750E3B49EA0C8E850C579D84D2053991DA4766F6243DB6F9FFB8C84CD2C9。已原子覆盖海猴，旧包备份 radaraddon-backups/20261119-222524。乘员协议5，联机各端同包重启，专服未同步。
