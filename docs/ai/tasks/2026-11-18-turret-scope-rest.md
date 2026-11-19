@@ -71,6 +71,7 @@
   1. **支撑臂侧面发黑**。原因：上一版把耳轴方块状态文件改成 multipart，第一段是空的 `carried` 模型；multipart 的平滑光照取自第一段，于是平滑光照被重新打开，伸出本格的部件全部发黑——TURRET-L1 修过的毛病回来了，**而且已经随上一版进了整合线**。改：multipart 第一段改成炮架（`ambientocclusion: false`），`turret_trunnion_carried.json` 也加上 `ambientocclusion: false`。
   2. **夹持臂的形状**。第一版是"横轨 + 前后两只夹爪"，乘员高度没问题，但坐着的玩家头在炮镜格上方，夹爪像项圈一样围着脖子。改成只留**靠炮口那一面的一只夹爪**（炮手的镜子目镜朝座位，镜体就在这一面），高度抬到 y 27.5..30.5（轴承座顶上）。头的侧面和后面都没有部件。
 - **结果**（[总览](evidence/turret-scope-rest/paota-seated-overview.png)，上排乘员高度：侧面 / 侧后 / 俯视；下排玩家高度：侧面 / 侧后；单张 `paota-*.png` 同目录）：两种高度下都没有部件穿过坐着的人，也没有部件围住头颈。
+- **改完后复跑（运行已验·容器）**：支撑臂检查 13 过 0 败（[日志](evidence/turret-scope-rest/support-run7-final-log.txt)）；原有全套 162 过 0 败（[日志](evidence/turret-scope-rest/turret-test-run44-main-suite-final-log.txt)）；纯测试 94 过。
 - **仍然不是真的**：人形是替身，不是真的乘员实体和真的座位实体；炮和炮塔没有搭（只搭了耳轴、炮镜、座位三格）。真布局请 CREW 的测试台或游戏里再看一眼。
 
 ## 审查结论（审查者填）
