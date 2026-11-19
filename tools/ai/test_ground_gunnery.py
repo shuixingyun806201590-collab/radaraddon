@@ -972,7 +972,7 @@ MUTATIONS = [
     ("ignore-own-velocity", "GroundGunnery.java",
      "new Vec3(u[0] / 20.0, u[1] / 20.0, u[2] / 20.0)", "Vec3.ZERO", ["cruise_300:firstHit"]),
     ("ignore-target-velocity", "GroundGunnery.java",
-     "new Vec3(tVel[0], tVel[1], tVel[2]), spec.muzzleBpt", "Vec3.ZERO, spec.muzzleBpt", ["cross_250_10:firstHit", "cross_350_8:firstHit"]),
+     "new Vec3(tVel[0], tVel[1], tVel[2]), Double.isNaN(balMuzzle)", "Vec3.ZERO, Double.isNaN(balMuzzle)", ["cross_250_10:firstHit", "cross_350_8:firstHit"]),
     ("constant-drag-model", "GroundGunSpec.java",
      "8.0, -0.05, 0.01, true, 200", "8.0, -0.05, 0.01, false, 200", ["ss_350_tank:firstHit", "salvo_350:hitRate"]),
     ("no-tk001-guard", "GroundGunFrame.java",
