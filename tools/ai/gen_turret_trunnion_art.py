@@ -427,22 +427,23 @@ def arm_elements(side, along):
     return e
 
 
-CREW_TOP = 24.0     # a seated crewman under the sight: the seat's cell and the lower half of the sight's (y < 24) are his
+CREW_TOP = 26.4     # a seated crewman under the sight: the seat's cell and the sight's up to a seated player's shoulders are his
 
 
 def grip_elements(side, along):
     """The arm for a sight with a seat under it (user 11-19: the tray "cut the gunner in two" - his body is in the seat's
-    cell, his head in the lower half of the sight's). A clamp round the sight's upper half instead: a rail along the
-    gun's side of the sight's cell, level with the bearing housing it is bolted to, and two jaws across the cell's front
-    and back faces. Everything is at y 25..27 (0.56..0.69 up the sight's cell): nothing of it is in the seat's column
-    below the sight's upper half (checked in grip_clear)."""
+    cell, his head in the lower half of the sight's). A clamp at the top of the sight's cell instead: a rail from
+    the bearing housing it is bolted to as far as the front face of the sight's cell (the face toward the muzzle, where a
+    gunner's sight stands with its eyepiece toward the seat), and one jaw across that face with a hook at its end.
+    Nothing beside or behind the gunner's head: an earlier version with a second jaw behind the head framed a seated
+    player's neck (seen in the test client, 11-19). Everything is at y 27.5..30.5 (0.72..0.91 up the sight's cell), on top of the bearing housing:
+    nothing of it is in the seat's column below the sight's upper half (checked in grip_clear), and it is above the
+    shoulders of a seated player too (feet 0.15 above the seat's floor, shoulders at 0.65 of the sight's cell = 26.4)."""
     c0 = -16 * along
     e = [
-        el("grip_rail", (16.9, 25, min(4.9, c0)), (19.1, 27, max(11.1, c0 + 16))),
-        el("grip_jaw_a", (19.1, 25, c0), (31, 27, c0 + 1.5), faces=("north", "south", "east", "up", "down")),
-        el("grip_jaw_b", (19.1, 25, c0 + 14.5), (31, 27, c0 + 16), faces=("north", "south", "east", "up", "down")),
-        el("grip_pad_a", (30, 24.5, c0 + 1.5), (31, 27.5, c0 + 3), faces=("north", "south", "east", "west", "up", "down")),
-        el("grip_pad_b", (30, 24.5, c0 + 13), (31, 27.5, c0 + 14.5), faces=("north", "south", "east", "west", "up", "down")),
+        el("grip_rail", (16.9, 28, min(4.9, c0)), (19.1, 30, max(11.1, c0 + 1.5))),
+        el("grip_jaw", (19.1, 28, c0), (31, 30, c0 + 1.5), faces=("north", "south", "east", "up", "down")),
+        el("grip_hook", (30, 27.5, c0 + 1.5), (31, 30.5, c0 + 3), faces=("north", "south", "east", "west", "up", "down")),
     ]
     grip_clear(e, along)
     if side < 0:
@@ -491,7 +492,10 @@ def blockstate():
     """facing x carried x paint x support as a multipart: the carriage (nothing while a turret carries the block - its
     stand-in in the turret's part is drawn instead), plus the arm for the sight's place."""
     rot = {"north": 0, "east": 90, "south": 180, "west": 270}
-    parts = [{"when": {"carried": "true"}, "apply": {"model": f"radaraddon:block/{NAME}_carried"}}]
+    # The first part decides smooth lighting for the whole multipart (MultiPartBakedModel takes it from its first
+    # selector): it must be a model with "ambientocclusion": false - the carriage (TURRET-L1). With the empty "carried"
+    # model first, smooth lighting came back on and every part outside the block's cell went dark (seen 11-19).
+    parts = []
     for facing, y in rot.items():
         for paint in PAINTS:
             ap = {"model": f"radaraddon:block/{fixed_name(paint, True)}"}
@@ -505,6 +509,7 @@ def blockstate():
                         ap["y"] = y
                     parts.append({"when": {"carried": "false", "facing": facing, "paint": paint, "support": key,
                                            "support_side": "true" if grip else "false"}, "apply": ap})
+    parts.append({"when": {"carried": "true"}, "apply": {"model": f"radaraddon:block/{NAME}_carried"}})
     return {"multipart": parts}
 
 

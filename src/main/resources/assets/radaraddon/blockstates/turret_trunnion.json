@@ -2,14 +2,6 @@
   "multipart": [
     {
       "when": {
-        "carried": "true"
-      },
-      "apply": {
-        "model": "radaraddon:block/turret_trunnion_carried"
-      }
-    },
-    {
-      "when": {
         "carried": "false",
         "facing": "north",
         "paint": "tan"
@@ -1316,6 +1308,14 @@
       "apply": {
         "model": "radaraddon:block/turret_trunnion_grip_left_front_green",
         "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_carried"
       }
     }
   ]

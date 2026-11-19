@@ -38,6 +38,10 @@ public class RadarAddonMod {
 			TEST_BES.register("test_live", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
 					.of(com.yourname.radaraddon.selftest.TestLiveBlockEntity::new, TEST_LIVE.get()).build(null));
 
+	/** Stand-ins with the real ids and the real models: the modern gun sight and the gunner's seat (to look at, TurretPaotaScene). */
+	public static final RegistryObject<net.minecraft.world.level.block.Block> TEST_SIGHT = TEST_BLOCKS.register("cannonscope_2", com.yourname.radaraddon.selftest.TestDecorBlock::new);
+	public static final RegistryObject<net.minecraft.world.level.block.Block> TEST_SEAT = TEST_BLOCKS.register("crew_seat_gunner", com.yourname.radaraddon.selftest.TestDecorBlock::new);
+
 	public RadarAddonMod() {
 		IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
 		ENTITIES.register(bus);

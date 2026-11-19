@@ -1,5 +1,6 @@
 {
   "textures": {
     "particle": "create:block/andesite_casing"
-  }
+  },
+  "ambientocclusion": false
 }
