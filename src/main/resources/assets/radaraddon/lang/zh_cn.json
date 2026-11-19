@@ -3311,7 +3311,13 @@
   "message.radaraddon.limb_base.segment_refused": "第 %s 节现在变不回方块",
   "message.radaraddon.limb_base.segment_gap": "这一节没有连到下一个关节（%s 处断开）",
   "block.radaraddon.crew_autoloader": "转盘自动装弹机",
+  "block.radaraddon.crew_autoloader_large": "大型自动装弹机",
+  "crew.radaraddon.autoloader_no_room_large": "放不下：大型自动装弹机是 4×4 一圈（中间 2×2 空着给炮塔中柱），一圈 12 格都要空着",
   "crew.radaraddon.gun_why.12": "自动装填中（转盘约 7 秒一发，炮管回到装填角）",
-  "crew.radaraddon.autoloader_full": "转盘里没有空位放这个（只收弹丸和满装药筒）",
-  "crew.radaraddon.autoloader_no_room": "放不下：转盘自动装弹机要以这一格为中心、3×3（1 格高）都空着"
+  "crew.radaraddon.autoloader_full": "转盘放不下这一发：转盘共 16 个单位，大弹（CBC 炮弹）占 2 个、小弹占 1 个；只收弹丸和满装药筒",
+  "crew.radaraddon.autoloader_no_room": "放不下：转盘自动装弹机是 3×3 一圈（中间一格空着给炮塔中柱），一圈 8 格都要空着",
+  "crew.radaraddon.autoloader_low_roof": "转盘上方一层有方块：卡盒会伸进上一层约 0.6 格，转盘一圈正上方要空着",
+  "crew.radaraddon.autoloader_tight": "转盘四周紧挨着有方块：转盘画得比占地大一圈（3×3 画成约 3.5 宽），卡盒两端会和它穿模，一圈外要空一格",
+  "crew.radaraddon.autoloader_low_gun": "炮离转盘太近：卡盒有 1.6 格高，炮要比转盘高两层（在转盘中心垫一块方块，把耳轴抬高一格）",
+  "crew.radaraddon.autoloader_no_turret": "需要装在炮塔结构上：附近没找到炮塔耳轴或座圈（放下了，但不会工作）"
 }

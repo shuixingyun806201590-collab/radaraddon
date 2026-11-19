@@ -2,20 +2,35 @@ package com.yourname.radaraddon.crew.backend;
 
 /**
  * CREW-L1 (PL-027, user 11-18 1–4): the T-72-style carousel autoloader's load cycle, pure (no Minecraft types; tested in
- * tools/ai/test_crew_rules.py on this class). One cycle ≈ 7 s: SELECT (the carousel turns the next round of the chosen kind
- * under the lift) → TO_ANGLE (the gun goes to the fixed loading angle) → LIFT → RAM_SHOT (projectile into the breech) →
- * RAM_CHARGE (cartridge) → RETURN (the gun is the gunner's again) → IDLE. Nothing leaves the carousel before its ram
- * succeeds, so an abort at any point loses or duplicates nothing; a bore with only the projectile in (a charge refused)
- * starts a charge-only cycle. Top-level.
+ * tools/ai/test_crew_rules.py on this class). User 11-18 "完全参考 t90 的自动装弹机": every carousel position is a two-tier
+ * CASSETTE (projectile lying in the lower tier, its charge in the upper); the carousel turns cassettes; an elevator carriage
+ * lifts the whole cassette to the breech line; a chain rammer rams the projectile, the carriage steps the cassette one tier
+ * (down: the charge rides above the projectile) to bring the charge to the line, the chain rams the charge, the empty cassette
+ * goes back down into the carousel. v3: the carousel sits in the hull under the ring; a load takes ~6.5 s next door, longer
+ * the farther the carousel turns (up to ~15 s): SELECT → TO_ANGLE → LIFT_CASSETTE → RAM_PROJECTILE → STEP_TIER →
+ * RAM_CHARGE → LOWER_CASSETTE → RETURN → IDLE. Nothing leaves a cassette before its ram is taken (the bore moved on), so an
+ * abort loses or duplicates nothing; an abort with the cassette up lowers it first (rounds stay in it). A bore with only the
+ * projectile in starts a charge-only cycle (its cassette: SELECT → TO_ANGLE → LIFT → STEP → RAM_CHARGE → LOWER → RETURN).
+ * Top-level.
  */
 public final class CrewAutoloaderRules {
     private CrewAutoloaderRules() {}
 
-    public static final int IDLE = 0, SELECT = 1, TO_ANGLE = 2, LIFT = 3, RAM_SHOT = 4, RAM_CHARGE = 5, RETURN = 6;
-    /** Rounds the carousel holds: 22 projectile cells over 22 charge cells (T-72 AZ). */
-    public static final int SLOTS = 22;
-    /** Carousel turn per cell, lift, each ram, the hand-back (ticks); waiting for the loading angle gives up after ANGLE_MAX. */
-    public static final int TICKS_PER_CELL = 2, LIFT_TICKS = 35, RAM_TICKS = 25, RETURN_TICKS = 20, ANGLE_MAX = 80;
+    public static final int IDLE = 0, SELECT = 1, TO_ANGLE = 2, LIFT_CASSETTE = 3, RAM_PROJECTILE = 4, STEP_TIER = 5, RAM_CHARGE = 6,
+            LOWER_CASSETTE = 7, RETURN = 8;
+    /** The names before the T-90 rework (same phases). */
+    public static final int LIFT = LIFT_CASSETTE, RAM_SHOT = RAM_PROJECTILE;
+    /** Slot UNITS (user 11-18: 16 units; a big round takes 2, a standard 1); a cassette per round. */
+    public static final int SLOTS = 16;
+    /**
+     * v3 (reference: a T-72 loads in ~6 s, up to ~15 s when the carousel must turn far): the carousel turns the shortest way,
+     * {@code SELECT_BASE} + {@code TICKS_PER_DEG} per degree (a cassette next door ~1.4 s, half a turn ~9 s); the hoist's
+     * lift (~1.3 s); each chain ram out and back (0.8 s); the one-tray step; the lowering (~1.1 s); the hand-back (ticks).
+     * Waiting for the loading angle gives up after ANGLE_MAX.
+     */
+    public static final int SELECT_BASE = 6, LIFT_TICKS = 26, RAM_TICKS = 16, STEP_TICKS = 8, LOWER_TICKS = 22, RETURN_TICKS = 6,
+            ANGLE_MAX = 80;
+    public static final double TICKS_PER_DEG = 1.0;
     /**
      * Demo run 11-18: right after the projectile the QF breech refuses the cartridge for ~15 ticks (its cooldown) - a ram the
      * breech refuses is tried again every {@code RAM_RETRY} ticks in the same phase, and only after {@code RAM_WAIT} ticks
@@ -31,9 +46,14 @@ public final class CrewAutoloaderRules {
     /** What the block entity does this tick (besides moving the parts). */
     public static final int A_NONE = 0, A_RAM_SHOT = 1, A_RAM_CHARGE = 2, A_ABORT = 3, A_DONE = 4;
 
-    /** The gun's elevation is the autoloader's (the gunner's pitch suppressed) in these phases; RETURN hands it back. */
+    /** The gun's elevation is the autoloader's (the gunner's pitch suppressed) from TO_ANGLE until the charge is in. */
     public static boolean holdsPitch(int phase) {
-        return phase == TO_ANGLE || phase == LIFT || phase == RAM_SHOT || phase == RAM_CHARGE;
+        return phase == TO_ANGLE || raised(phase);
+    }
+
+    /** The cassette is up on the elevator (an abort lowers it before the cycle ends). */
+    public static boolean raised(int phase) {
+        return phase == LIFT_CASSETTE || phase == RAM_PROJECTILE || phase == STEP_TIER || phase == RAM_CHARGE;
     }
 
     /** A cycle is running (the gunner's HUD: "autoloading"). */
@@ -53,11 +73,6 @@ public final class CrewAutoloaderRules {
         return !elevating && Double.isFinite(pitch) && Math.abs(pitch - want) <= ANGLE_TOL;
     }
 
-    /** Cells the carousel turns (one way only) from {@code from} to {@code to}. */
-    public static int cellsBetween(int from, int to) {
-        return Math.floorMod(to - from, SLOTS);
-    }
-
     /** The next cell at or after {@code from} (turning one way) whose round is wanted; -1: none. */
     public static int nextCell(boolean[] wanted, int from) {
         if (wanted == null) return -1;
@@ -69,9 +84,17 @@ public final class CrewAutoloaderRules {
         return -1;
     }
 
-    /** Ticks SELECT takes to bring {@code cell} under the lift from {@code under}. */
-    public static int selectTicks(int under, int cell) {
-        return Math.max(1, cellsBetween(under, cell) * TICKS_PER_CELL);
+    /** Ticks SELECT takes to turn the carousel from {@code fromDeg} to {@code toDeg} the shortest way (v3). */
+    public static int selectTicks(double fromDeg, double toDeg) {
+        return SELECT_BASE + (int) Math.round(Math.abs(CrewAutoloaderGeom.shortest(fromDeg, toDeg)) * TICKS_PER_DEG);
+    }
+
+    /**
+     * The carousel's angle (deg) {@code t} ticks into SELECT, turning from {@code from} by {@code delta} (signed, the shortest
+     * way): accelerates and brakes ({@link CrewAutoloaderGeom#ease}).
+     */
+    public static double carouselAt(double from, double delta, double t, int selectTicks) {
+        return from + delta * CrewAutoloaderGeom.ease(t / Math.max(1, selectTicks));
     }
 
     /**
@@ -84,9 +107,9 @@ public final class CrewAutoloaderRules {
         return bore == BORE_SHOT;
     }
 
-    /** The first phase of a cycle for this bore: a full cycle starts by turning the carousel, a charge-only one goes to the angle. */
+    /** Every cycle starts by turning the carousel to its cassette (a charge-only cycle too: the charge rides in its cassette). */
     public static int firstPhase(int bore) {
-        return bore == BORE_SHOT ? TO_ANGLE : SELECT;
+        return SELECT;
     }
 
     /**
@@ -112,32 +135,41 @@ public final class CrewAutoloaderRules {
      * {@code selectTicks} = how long SELECT takes this cycle; {@code ok} = turret up, crew's lease, not stowing; {@code atAngle} =
      * the gun is at the loading angle; {@code bore} = the bore now; {@code ramAge} = in a ram phase, ticks since the breech
      * took the round ({@link #taken}), -1 while not yet (the ram is tried again every {@link #RAM_RETRY} ticks until
-     * {@link #RAM_WAIT}). Abort leaves every round in its cell.
+     * {@link #RAM_WAIT}). An abort leaves every round in its cassette; with the cassette up it goes to LOWER_CASSETTE first.
      */
     public static int[] step(int phase, int ticks, int selectTicks, boolean ok, boolean atAngle, int bore, int ramAge) {
         if (phase == IDLE) return new int[]{IDLE, A_NONE};
-        if (!ok) return new int[]{IDLE, A_ABORT};
+        if (!ok && phase != LOWER_CASSETTE && phase != RETURN) return abort(phase);
         switch (phase) {
             case SELECT:
-                if (bore != BORE_EMPTY) return new int[]{IDLE, A_ABORT};          // someone loaded by hand meanwhile
+                if (bore != BORE_EMPTY && bore != BORE_SHOT) return abort(phase);          // loaded meanwhile / unknown breech
                 return ticks + 1 >= selectTicks ? new int[]{TO_ANGLE, A_NONE} : new int[]{SELECT, A_NONE};
             case TO_ANGLE:
-                if (atAngle) return bore == BORE_SHOT ? new int[]{RAM_CHARGE, A_RAM_CHARGE} : new int[]{LIFT, A_NONE};
-                return ticks + 1 >= ANGLE_MAX ? new int[]{IDLE, A_ABORT} : new int[]{TO_ANGLE, A_NONE};
-            case LIFT:
-                if (bore != BORE_EMPTY) return new int[]{IDLE, A_ABORT};
-                return ticks + 1 >= LIFT_TICKS ? new int[]{RAM_SHOT, A_RAM_SHOT} : new int[]{LIFT, A_NONE};
-            case RAM_SHOT:
+                if (bore != BORE_EMPTY && bore != BORE_SHOT) return abort(phase);
+                if (atAngle) return new int[]{LIFT_CASSETTE, A_NONE};
+                return ticks + 1 >= ANGLE_MAX ? abort(phase) : new int[]{TO_ANGLE, A_NONE};
+            case LIFT_CASSETTE:
+                if (ticks + 1 < LIFT_TICKS) return new int[]{LIFT_CASSETTE, A_NONE};
+                if (bore == BORE_EMPTY) return new int[]{RAM_PROJECTILE, A_RAM_SHOT};
+                if (bore == BORE_SHOT) return new int[]{STEP_TIER, A_NONE};                 // charge-only (or a shell loaded by hand meanwhile)
+                return abort(phase);
+            case RAM_PROJECTILE:
             case RAM_CHARGE: {
-                int act = phase == RAM_SHOT ? A_RAM_SHOT : A_RAM_CHARGE;
+                boolean shot = phase == RAM_PROJECTILE;
+                int act = shot ? A_RAM_SHOT : A_RAM_CHARGE;
                 if (ramAge < 0) {                                                   // not taken yet: wait out the breech
-                    if (bore != (phase == RAM_SHOT ? BORE_EMPTY : BORE_SHOT)) return new int[]{IDLE, A_ABORT};   // loaded by someone else
-                    if (ticks + 1 >= RAM_WAIT) return new int[]{IDLE, A_ABORT};    // refused too long: rounds stay in their cells
+                    if (bore != (shot ? BORE_EMPTY : BORE_SHOT)) return abort(phase);   // loaded by someone else
+                    if (ticks + 1 >= RAM_WAIT) return abort(phase);                 // refused too long: rounds stay in the cassette
                     return (ticks + 1) % RAM_RETRY == 0 ? new int[]{phase, act} : new int[]{phase, A_NONE};
                 }
-                if (ramAge + 1 < RAM_TICKS) return new int[]{phase, A_NONE};
-                return phase == RAM_SHOT ? new int[]{RAM_CHARGE, A_RAM_CHARGE} : new int[]{RETURN, A_NONE};
+                if (ramAge + 1 < RAM_TICKS) return new int[]{phase, A_NONE};          // the chain goes out and back
+                return shot ? new int[]{STEP_TIER, A_NONE} : new int[]{LOWER_CASSETTE, A_NONE};
             }
+            case STEP_TIER:
+                if (bore != BORE_SHOT) return abort(phase);
+                return ticks + 1 >= STEP_TICKS ? new int[]{RAM_CHARGE, A_RAM_CHARGE} : new int[]{STEP_TIER, A_NONE};
+            case LOWER_CASSETTE:
+                return ticks + 1 >= LOWER_TICKS ? new int[]{RETURN, A_NONE} : new int[]{LOWER_CASSETTE, A_NONE};
             case RETURN:
                 return ticks + 1 >= RETURN_TICKS ? new int[]{IDLE, A_DONE} : new int[]{RETURN, A_NONE};
             default:
@@ -145,26 +177,136 @@ public final class CrewAutoloaderRules {
         }
     }
 
-    // ---- the 3 x 3 x 1 footprint (user 11-18: "这种起码都有3x3x1那么大") -----------------------------------------------
-
-    /** Cells of the footprint (one block, a part state each); the centre one is the controller (storage, cycle, drawing). */
-    public static final int PARTS = 9, CENTER = 4;
-
-    /** {dx, dz} of {@code part} from the centre, world axes (a square, so the gun's facing does not move it). */
-    public static int[] partOffset(int part) {
-        return new int[]{part % 3 - 1, part / 3 - 1};
+    /** Abort from {@code phase}: the cassette up -> lower it first (the cycle then ends through RETURN), else straight to IDLE. */
+    static int[] abort(int phase) {
+        return new int[]{raised(phase) ? LOWER_CASSETTE : IDLE, A_ABORT};
     }
 
-    /** The part at {dx, dz} from the centre; -1 outside the 3 x 3. */
-    public static int partAt(int dx, int dz) {
-        return dx < -1 || dx > 1 || dz < -1 || dz > 1 ? -1 : (dz + 1) * 3 + dx + 1;
+    // ---- the footprint (user 11-18: "这种起码都有3x3x1那么大"; then "3.5x3.5 之类的 然后再做一个 4x4 的"; v4: "车体层不行 因为炮塔结构的问题
+    // 必须加在上面 … 得加到组成炮塔结构的方块的上面一层")
+
+    /** The two sizes: 3 x 3 x 1 ({@code crew_autoloader}) and 4 x 4 x 1 ({@code crew_autoloader_large}). */
+    public static final int SMALL = 3, LARGE = 4;
+    /** Part indices of the 3 x 3 (one block, a part state each; the hollow centre's index is never placed). */
+    public static final int PARTS = 9;
+    /** v4: the controller (storage, cycle, drawing) is the ring cell at (0, -1) from the hollow's first cell, both sizes. */
+    public static final int CTRL_DX = 0, CTRL_DZ = -1;
+
+    /** Part indices of a {@code size} x {@code size} footprint (hollow ones included: index space of the part state). */
+    public static int parts(int size) {
+        return size * size;
     }
 
-    /** Placing it needs all nine cells free / replaceable ({@code free} by part index); else refused with a hint. */
-    public static boolean footprintFree(boolean[] free) {
-        if (free == null || free.length != PARTS) return false;
-        for (boolean f : free) if (!f) return false;
+    /** Cells before the hollow's first cell C on each axis: 1 for both sizes (3: -1..1; 4: -1..2). */
+    static int lo(int size) {
+        return (size - 1) / 2;
+    }
+
+    /** {dx, dz} of {@code part} from the hollow's first cell C (world axes; a square, the gun's facing does not move it). */
+    public static int[] partOffset(int size, int part) {
+        return new int[]{part % size - lo(size), part / size - lo(size)};
+    }
+
+    /** The part at {dx, dz} from C; -1 outside the footprint. */
+    public static int partAt(int size, int dx, int dz) {
+        int x = dx + lo(size), z = dz + lo(size);
+        return x < 0 || x >= size || z < 0 || z >= size ? -1 : z * size + x;
+    }
+
+    /**
+     * v4: the footprint is a RING round a hollow centre the turret's central column passes through (the trunnion's stand /
+     * pillar, as on the user's turret): the 3 x 3's centre cell, the 4 x 4's inner 2 x 2. A hollow cell is never placed and
+     * may hold any block.
+     */
+    public static boolean hollow(int size, int dx, int dz) {
+        if (size == LARGE) return dx >= 0 && dx <= 1 && dz >= 0 && dz <= 1;
+        return dx == 0 && dz == 0;
+    }
+
+    public static boolean hollowPart(int size, int part) {
+        int[] o = partOffset(size, part);
+        return hollow(size, o[0], o[1]);
+    }
+
+    /** The cells actually placed: 8 for the 3 x 3, 12 for the 4 x 4. */
+    public static int ringCells(int size) {
+        int n = 0;
+        for (int p = 0; p < parts(size); p++) if (!hollowPart(size, p)) n++;
+        return n;
+    }
+
+    /** The controller's part index (a ring cell, (0, -1) from C): 1 in the 3 x 3, 1 in the 4 x 4. */
+    public static int controller(int size) {
+        return partAt(size, CTRL_DX, CTRL_DZ);
+    }
+
+    /**
+     * The carousel's axis (x, z) from the controller cell's corner, when the turret's column is not known: the hollow's middle
+     * - the 3 x 3's centre cell's centre (0.5, 1.5), the 4 x 4's inner corner (1.0, 2.0). With the column known it is that
+     * column's centre ({@link #axisOn}).
+     */
+    public static double[] axisFromController(int size) {
+        double h = size == LARGE ? 1.0 : 0.5;
+        return new double[]{h - CTRL_DX, h - CTRL_DZ};
+    }
+
+    /**
+     * v4: the carousel turns round the turret's column when that column (the trunnion's) stands in the hollow: {dx, dz} of the
+     * column from C; else the hollow's middle. From the controller cell's corner.
+     */
+    public static double[] axisOn(int size, int colDx, int colDz, boolean colKnown) {
+        if (colKnown && hollow(size, colDx, colDz)) return new double[]{colDx + 0.5 - CTRL_DX, colDz + 0.5 - CTRL_DZ};
+        return axisFromController(size);
+    }
+
+    /**
+     * Placing it: C from the spot the player points at ({@code px, pz}) and the turret column found near it ({@code cx, cz},
+     * {@code found}): the column goes into the hollow - the 3 x 3's centre is the column; the 4 x 4 takes the column into the
+     * inner 2 x 2 on the side the player stands (so the spot stays inside the footprint). No column: C is the spot. {C.x, C.z}.
+     */
+    public static int[] centreFor(int size, int px, int pz, int cx, int cz, boolean found) {
+        if (!found) return new int[]{px, pz};
+        if (size != LARGE) return new int[]{cx, cz};
+        return new int[]{cx - (px < cx ? 1 : 0), cz - (pz < cz ? 1 : 0)};
+    }
+
+    /**
+     * Height a two-tier cassette reaches above the carousel's layer (its floor 2.5 px up + the cassette); the layer above must
+     * leave that free inside the ring and the gun must sit at least two layers up ({@link #gunClear}).
+     */
+    public static final double TOP = 2.5 / 16.0 + 23 / 16.0;
+
+    /** The gun's lowest cell {@code gunY} clears the cassettes on a carousel in layer {@code y}. */
+    public static boolean gunClear(int y, int gunY) {
+        return gunY >= y + (int) Math.ceil(TOP);
+    }
+
+    /** Placing needs every RING cell free / replaceable ({@code free} by part index; hollow ones are not looked at). */
+    public static boolean footprintFree(int size, boolean[] free) {
+        if (free == null || free.length != parts(size)) return false;
+        for (int p = 0; p < free.length; p++) if (!hollowPart(size, p) && !free[p]) return false;
         return true;
+    }
+
+    /** The 3 x 3 forms (kept for the callers / tests written before the 4 x 4). */
+    public static int[] partOffset(int part) {
+        return partOffset(SMALL, part);
+    }
+
+    public static int partAt(int dx, int dz) {
+        return partAt(SMALL, dx, dz);
+    }
+
+    public static boolean footprintFree(boolean[] free) {
+        return footprintFree(SMALL, free);
+    }
+
+    /**
+     * The ring's drawn outer edge (blocks from its axis; user 11-18 "3.5x3.5 之类的"): 1.78 for the 3 x 3 (its cassettes' inner
+     * ends then clear the hollow centre's block, corners 0.707 out), 2.25 for the 4 x 4 (drawn to 4.5).
+     */
+    public static double ringEdge(int size) {
+        return size == LARGE ? 2.25 : 1.78;
     }
 
     /** Slow auto refill: one item every {@code REFILL_TICKS} while a cell of that ring is free. */
@@ -172,5 +314,107 @@ public final class CrewAutoloaderRules {
 
     public static boolean refillNow(long gameTime, int freeCells) {
         return freeCells > 0 && gameTime % REFILL_TICKS == 0;
+    }
+
+    /**
+     * User 11-18 ("把炮弹推入炮后炮弹怎么还在弹药架上"; v4 log: {@code rammed ap_shot from cell 0} then {@code refilled he_shell
+     * into cell 0} while that cassette was still on the hoist): the turret stores refill the carousel only while it is IDLE and
+     * not starting a cycle this tick ({@code starting}); never during a cycle.
+     */
+    public static boolean mayRefill(int phase, boolean starting, long gameTime, int freeCells) {
+        return phase == IDLE && !starting && refillNow(gameTime, freeCells);
+    }
+
+    /**
+     * The units of the cassette that is away from the ring (on the hoist, from LIFT_CASSETTE until it is back down): {@code tray}
+     * its start unit ({@code -1} none), {@code trayUnits} the units it took when the cycle picked it (a big round's cassette keeps
+     * both units after its projectile left). Nothing may be put into these units until the cassette is back.
+     */
+    public static boolean[] away(int tray, int trayUnits) {
+        boolean[] a = new boolean[SLOTS];
+        if (tray < 0 || tray >= SLOTS) return a;
+        for (int k = 0; k < Math.max(1, trayUnits) && tray + k < SLOTS; k++) a[tray + k] = true;
+        return a;
+    }
+
+    // ------------------------------------------------------------ slot units (user 11-18, overrides PL-027's "22")
+
+    /**
+     * User 11-18: rounds are drawn at their REAL model size, so the ring holds 16 slot units; a big round (cross-section at
+     * least {@link #BIG_MIN_PX} px, e.g. every CBC big-cannon projectile: ProjectileBlock's shape is 10 x 16 x 10 px) takes 2
+     * units, a standard one (smaller add-on shells, non-block items) 1 -> 8 big or 16 standard, mixed while the units last.
+     * Each slot is a projectile + its charge (T-72): projectile cell u over charge cell u.
+     */
+    public static final int BIG_UNITS = 2, STD_UNITS = 1;
+    /** Cross-section (px of 16) from which a round is big. CBC's own shells are exactly 10 px (not 12), so the bound is >= 10. */
+    public static final double BIG_MIN_PX = 10.0;
+
+    public static boolean big(double crossPx) {
+        return crossPx >= BIG_MIN_PX - 1e-6;
+    }
+
+    /** A projectile block's cross-section in px: the middle of its shape's three sizes (the longest is its length). */
+    public static double crossPx(double dx, double dy, double dz) {
+        double[] d = {dx * 16, dy * 16, dz * 16};
+        java.util.Arrays.sort(d);
+        return d[1];
+    }
+
+    public static int units(boolean big) {
+        return big ? BIG_UNITS : STD_UNITS;
+    }
+
+    /**
+     * Units taken: {@code sizes[u]} = the projectile starting at unit u (0 none, 1 standard, 2 big - a big one also takes u + 1),
+     * {@code charge[u]} = charge cell u filled (a charge alone keeps its unit for the projectile that pairs with it).
+     */
+    public static boolean[] occupied(int[] sizes, boolean[] charge) {
+        boolean[] o = new boolean[SLOTS];
+        for (int u = 0; u < SLOTS; u++) {
+            if (sizes[u] > 0 || charge[u]) o[u] = true;
+            if (sizes[u] >= BIG_UNITS && u + 1 < SLOTS) o[u + 1] = true;
+        }
+        return o;
+    }
+
+    public static int usedUnits(int[] sizes, boolean[] charge) {
+        int n = 0;
+        for (boolean b : occupied(sizes, charge)) if (b) n++;
+        return n;
+    }
+
+    /**
+     * Where a projectile goes: first a unit whose charge waits alone, then a free unit; a big round only on an even unit with the
+     * next unit free too (8 big fill the ring exactly). -1 = no room (refused, with a hint).
+     */
+    public static int placeShot(int[] sizes, boolean[] charge, boolean big) {
+        return placeShot(sizes, charge, big, null);
+    }
+
+    /** {@link #placeShot(int[], boolean[], boolean)} with the units of a cassette away on the hoist ({@link #away}) skipped. */
+    public static int placeShot(int[] sizes, boolean[] charge, boolean big, boolean[] blocked) {
+        boolean[] o = occupied(sizes, charge);
+        for (int pass = 0; pass < 2; pass++) {
+            for (int u = 0; u < SLOTS; u++) {
+                if (blocked != null && (blocked[u] || big && u + 1 < SLOTS && blocked[u + 1])) continue;
+                if (big && (u % 2 != 0 || u + 1 >= SLOTS || o[u + 1])) continue;
+                boolean lone = sizes[u] == 0 && charge[u];
+                if (pass == 0 ? lone : !o[u]) return u;
+            }
+        }
+        return -1;
+    }
+
+    /** Where a charge goes: the first projectile without its charge, else a free unit (kept for its projectile); -1 none. */
+    public static int placeCharge(int[] sizes, boolean[] charge) {
+        return placeCharge(sizes, charge, null);
+    }
+
+    /** {@link #placeCharge(int[], boolean[])} with the units of a cassette away on the hoist ({@link #away}) skipped. */
+    public static int placeCharge(int[] sizes, boolean[] charge, boolean[] blocked) {
+        for (int u = 0; u < SLOTS; u++) if (sizes[u] > 0 && !charge[u] && (blocked == null || !blocked[u])) return u;
+        boolean[] o = occupied(sizes, charge);
+        for (int u = 0; u < SLOTS; u++) if (!o[u] && (blocked == null || !blocked[u])) return u;
+        return -1;
     }
 }

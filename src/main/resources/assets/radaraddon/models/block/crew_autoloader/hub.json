@@ -1,0 +1,224 @@
+{
+ "credit": "radaraddon CREW-L1 v3 (tools/ai/crew/art/build_autoloader_art.py)",
+ "textures": {
+  "panel_green": "radaraddon:block/crew_autoloader/panel_green",
+  "steel": "radaraddon:block/crew_autoloader/steel",
+  "gunmetal": "radaraddon:block/crew_autoloader/gunmetal",
+  "particle": "radaraddon:block/crew_autoloader/panel_green"
+ },
+ "elements": [
+  {
+   "from": [
+    3.5,
+    0,
+    3.5
+   ],
+   "to": [
+    12.5,
+    15,
+    12.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      3.5,
+      1,
+      12.5,
+      16
+     ],
+     "texture": "#panel_green"
+    },
+    "south": {
+     "uv": [
+      3.5,
+      1,
+      12.5,
+      16
+     ],
+     "texture": "#panel_green"
+    },
+    "east": {
+     "uv": [
+      3.5,
+      1,
+      12.5,
+      16
+     ],
+     "texture": "#panel_green"
+    },
+    "west": {
+     "uv": [
+      3.5,
+      1,
+      12.5,
+      16
+     ],
+     "texture": "#panel_green"
+    },
+    "up": {
+     "uv": [
+      3.5,
+      3.5,
+      12.5,
+      12.5
+     ],
+     "texture": "#steel"
+    },
+    "down": {
+     "uv": [
+      3.5,
+      3.5,
+      12.5,
+      12.5
+     ],
+     "texture": "#gunmetal"
+    }
+   }
+  },
+  {
+   "from": [
+    3.5,
+    -0.05,
+    3.5
+   ],
+   "to": [
+    12.5,
+    14.9,
+    12.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      3.5,
+      1.1,
+      12.5,
+      16.0
+     ],
+     "texture": "#panel_green"
+    },
+    "south": {
+     "uv": [
+      3.5,
+      1.1,
+      12.5,
+      16.0
+     ],
+     "texture": "#panel_green"
+    },
+    "east": {
+     "uv": [
+      3.5,
+      1.1,
+      12.5,
+      16.0
+     ],
+     "texture": "#panel_green"
+    },
+    "west": {
+     "uv": [
+      3.5,
+      1.1,
+      12.5,
+      16.0
+     ],
+     "texture": "#panel_green"
+    },
+    "up": {
+     "uv": [
+      3.5,
+      3.5,
+      12.5,
+      12.5
+     ],
+     "texture": "#steel"
+    },
+    "down": {
+     "uv": [
+      3.5,
+      3.5,
+      12.5,
+      12.5
+     ],
+     "texture": "#gunmetal"
+    }
+   },
+   "rotation": {
+    "angle": 45,
+    "axis": "y",
+    "origin": [
+     8,
+     0,
+     8
+    ]
+   }
+  },
+  {
+   "from": [
+    5,
+    15,
+    5
+   ],
+   "to": [
+    11,
+    16,
+    11
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      5,
+      0,
+      11,
+      1
+     ],
+     "texture": "#steel"
+    },
+    "south": {
+     "uv": [
+      5,
+      0,
+      11,
+      1
+     ],
+     "texture": "#steel"
+    },
+    "east": {
+     "uv": [
+      5,
+      0,
+      11,
+      1
+     ],
+     "texture": "#steel"
+    },
+    "west": {
+     "uv": [
+      5,
+      0,
+      11,
+      1
+     ],
+     "texture": "#steel"
+    },
+    "up": {
+     "uv": [
+      5,
+      5,
+      11,
+      11
+     ],
+     "texture": "#steel"
+    },
+    "down": {
+     "uv": [
+      5,
+      5,
+      11,
+      11
+     ],
+     "texture": "#steel"
+    }
+   }
+  }
+ ]
+}
