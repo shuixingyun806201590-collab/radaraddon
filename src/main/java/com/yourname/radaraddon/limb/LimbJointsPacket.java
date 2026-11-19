@@ -22,20 +22,23 @@ public final class LimbJointsPacket {
 	public final float[][] rows;
 	/** LIMB-10 (protocol 3): each limb's claw, where it goes (0 closed .. 1 open); NaN: none / not told. */
 	public final float[] claws;
+	/** LIMB-10 (protocol 3): what each limb's claw holds (LimbTentacleWheel HOLD_*: the driver's wheel offers by it). */
+	public final byte[] held;
 
-	public LimbJointsPacket(long[] bases, float[][] rows, float[] claws) {
+	public LimbJointsPacket(long[] bases, float[][] rows, float[] claws, byte[] held) {
 		this.bases = bases;
 		this.rows = rows;
 		this.claws = claws;
+		this.held = held;
 	}
 
 	/** Server: the angles of the legs at {@code bases} to whoever tracks the chunk of {@code at}. */
 	static void send(ServerLevel level, BlockPos at, long[] bases, double[][] angles) {
-		send(level, at, bases, angles, null);
+		send(level, at, bases, angles, null, null);
 	}
 
-	/** Server: as {@link #send(ServerLevel, BlockPos, long[], double[][])}, with each limb's claw (null: none). */
-	static void send(ServerLevel level, BlockPos at, long[] bases, double[][] angles, float[] claws) {
+	/** Server: as {@link #send(ServerLevel, BlockPos, long[], double[][])}, with each limb's claw and what it holds (null: none). */
+	static void send(ServerLevel level, BlockPos at, long[] bases, double[][] angles, float[] claws, byte[] held) {
 		int n = Math.min(MAX_LEGS, bases.length);
 		float[][] rows = new float[n][];
 		for (int i = 0; i < n; i++) {
@@ -47,10 +50,12 @@ public final class LimbJointsPacket {
 		}
 		long[] b = java.util.Arrays.copyOf(bases, n);
 		float[] c = new float[n];
+		byte[] hd = new byte[n];
 		for (int i = 0; i < n; i++) {
 			c[i] = claws != null && i < claws.length ? claws[i] : Float.NaN;
+			hd[i] = held != null && i < held.length ? held[i] : 0;
 		}
-		LimbDriveNetwork.CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> level.getChunkAt(at)), new LimbJointsPacket(b, rows, c));
+		LimbDriveNetwork.CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> level.getChunkAt(at)), new LimbJointsPacket(b, rows, c, hd));
 	}
 
 	public static void encode(LimbJointsPacket m, FriendlyByteBuf buf) {
@@ -62,6 +67,7 @@ public final class LimbJointsPacket {
 				buf.writeFloat(f);
 			}
 			buf.writeFloat(m.claws[i]);
+			buf.writeByte(m.held[i]);
 		}
 	}
 
@@ -73,6 +79,7 @@ public final class LimbJointsPacket {
 		long[] bases = new long[n];
 		float[][] rows = new float[n][];
 		float[] claws = new float[n];
+		byte[] held = new byte[n];
 		for (int i = 0; i < n; i++) {
 			bases[i] = buf.readLong();
 			int m = buf.readVarInt();
@@ -84,8 +91,9 @@ public final class LimbJointsPacket {
 				rows[i][j] = buf.readFloat();
 			}
 			claws[i] = buf.readFloat();
+			held[i] = buf.readByte();
 		}
-		return new LimbJointsPacket(bases, rows, claws);
+		return new LimbJointsPacket(bases, rows, claws, held);
 	}
 
 	public static void handle(LimbJointsPacket m, Supplier<NetworkEvent.Context> ctx) {

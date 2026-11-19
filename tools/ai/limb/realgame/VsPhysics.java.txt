@@ -13,6 +13,7 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
  * (same meaning: the loaded ship first, the simulation transform, the shipyard box). No QoS in the test world: wake does
  * nothing. R2: directionToWorld / linearVelocity (the walker's heading and ground sampling). footController / footControllerIfPresent are the real ones' one-liners.
  * R3d: centerOfMassInShip (the gait's support around the mass). LIMB-7b: angularVelocity, onShipPooled.
+ * LIMB-10 D: shipById (VS's own ship list), mass (the inertia data's, as VSCompat#getShipMass reads it).
  */
 public final class VsPhysics {
 	private VsPhysics() {}
@@ -131,5 +132,23 @@ public final class VsPhysics {
 	@Nullable
 	public static VsFootInducer footControllerIfPresent(@Nullable Object ship) {
 		return VsFootInducer.peek(ship);
+	}
+	/** LIMB-10 D: the ship with this id (VS's list of every ship of the level), null none. */
+	@Nullable
+	public static Object shipById(Level level, long id) {
+		return level == null || id <= 0L ? null : VSGameUtilsKt.getAllShips(level).getById(id);
+	}
+
+	/** LIMB-10 D: the ship's mass (VS units: kg), 0 unknown. */
+	public static double mass(@Nullable Object ship) {
+		if (ship == null) {
+			return 0.0;
+		}
+		try {
+			Object in = ship.getClass().getMethod("getInertiaData").invoke(ship);
+			return ((Number) in.getClass().getMethod("getMass").invoke(in)).doubleValue();
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			throw new IllegalStateException("mass of " + ship, e);
+		}
 	}
 }

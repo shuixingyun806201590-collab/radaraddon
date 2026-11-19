@@ -1,0 +1,147 @@
+package com.yourname.radaraddon.client;
+
+import com.simibubi.create.content.contraptions.actors.seat.SeatEntity;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.limb.LimbBaseBlockEntity;
+import com.yourname.radaraddon.limb.LimbTentacleWheel;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.valkyrienskies.mod.common.world.RaycastUtilsKt;
+
+/**
+ * LIMB-10 (client; user 11-18 「你可以长按鼠标右键 此时能唤出准信和菜单轮盘」): a player on a Create seat of a ship with
+ * tentacles holds the right mouse button {@link #HOLD_TICKS} ticks (the radio wheel's RadioRoseModel#TAP_TICKS) - the
+ * tentacle wheel opens (LimbTentacleOverlay, the radio's commo-rose system) on what the crosshair is on then: {@link #RANGE}
+ * blocks along the look, ships' blocks too (VS clipIncludeShips; past the driver's own ship) and living things. The
+ * wheel's options: LimbTentacleWheel (what the tentacles hold: their claws' state from the server). Top-level class.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+public final class LimbTentacleClient {
+	/** Ticks the right button is held before the wheel opens (the radio wheel's). */
+	public static final int HOLD_TICKS = RadioRoseModel.TAP_TICKS;
+	/** How far the crosshair looks (blocks; the server's range). */
+	public static final double RANGE = LimbTentacleWheel.RANGE;
+	/** Tentacles are looked for this far round the seat (blocks, in the ship's yard). */
+	static final int AROUND = 48;
+	private static int held;
+	/** The ship the seat is on (its own blocks are not targets: the crosshair looks past them). */
+	private static long seatShip = -1L;
+
+	/**
+	 * A seated driver's right button is the wheel's on a ship with tentacles: no use of the block or thing looked at (LIMB-10
+	 * real client: holding it while seated put the tentacle's own base back - the empty-hand use - and dropped what it held).
+	 */
+	@SubscribeEvent
+	public static void onUse(net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered e) {
+		Minecraft mc = Minecraft.getInstance();
+		if (e.isUseItem() && mc.player != null && mc.level != null && mc.player.getVehicle() instanceof SeatEntity seat
+				&& !tentacles(mc.level, seat.blockPosition()).isEmpty()) {
+			e.setCanceled(true);
+			e.setSwingHand(false);
+		}
+	}
+
+	private LimbTentacleClient() {}
+
+	@SubscribeEvent
+	public static void onClientTick(TickEvent.ClientTickEvent e) {
+		if (e.phase != TickEvent.Phase.END) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		LocalPlayer p = mc.player;
+		if (p == null || mc.level == null || mc.screen != null || !(p.getVehicle() instanceof SeatEntity seat) || !mc.options.keyUse.isDown()) {
+			held = 0;
+			return;
+		}
+		if (++held != HOLD_TICKS || LimbTentacleOverlay.isOpen()) {
+			return;
+		}
+		seatShip = com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.shipAt(mc.level, seat.blockPosition()));
+		List<LimbBaseBlockEntity> ts = tentacles(mc.level, seat.blockPosition());
+		if (ts.isEmpty()) {
+			return;
+		}
+		int hold = LimbTentacleWheel.HOLD_NONE;
+		for (LimbBaseBlockEntity b : ts) {
+			hold = Math.max(hold, b.clawHeld());
+		}
+		open(mc, p, hold);
+	}
+
+	/** The player sits on a Create seat (the wheel shuts when they get up). */
+	static boolean seated(Minecraft mc) {
+		return mc.player != null && mc.player.getVehicle() instanceof SeatEntity;
+	}
+
+	/** The wheel on what the crosshair is on now. */
+	static void open(Minecraft mc, LocalPlayer p, int hold) {
+		Vec3 eye = p.getEyePosition(1.0F), look = p.getViewVector(1.0F), end = eye.add(look.scale(RANGE));
+		BlockHitResult bh = RaycastUtilsKt.clipIncludeShips(mc.level, new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p), true,
+				seatShip >= 0L ? seatShip : null);   // past the driver's own ship
+		Vec3 blockAt = bh == null || bh.getType() == HitResult.Type.MISS ? null : bh.getLocation();
+		Vec3 reach = blockAt != null ? blockAt : end;
+		EntityHitResult eh = ProjectileUtil.getEntityHitResult(mc.level, p, eye, reach, new AABB(eye, reach).inflate(1.0),
+				x -> x instanceof LivingEntity && x.isAlive() && !x.isSpectator() && x != p && x.getVehicle() != p.getVehicle());
+		int aim;
+		Vec3 hit;
+		long block = 0L;
+		int face = -1, entity = -1;
+		if (eh != null) {
+			Entity x = eh.getEntity();
+			aim = LimbTentacleWheel.AIM_MOB;
+			hit = eh.getLocation();
+			entity = x.getId();
+		} else if (blockAt != null) {
+			BlockPos bp = bh.getBlockPos();
+			face = bh.getDirection().get3DDataValue();
+			boolean onShip = com.yourname.radaraddon.vs2.VS2ReflectionHelper.isOfficialShipyardChunk(mc.level, bp.getX() >> 4, bp.getZ() >> 4);
+			aim = LimbTentacleWheel.aimOf(true, bh.getDirection().getStepY(), onShip, false);
+			hit = blockAt;
+			block = bp.asLong();
+		} else {
+			aim = LimbTentacleWheel.AIM_NONE;
+			hit = end;
+		}
+		LimbTentacleOverlay.open(mc, LimbTentacleWheel.options(aim, hold), aim, hit, block, face, entity);
+	}
+
+	/** The tentacles (client block entities: assembled, a claw on the tip) round {@code seat} in its ship's yard. */
+	static List<LimbBaseBlockEntity> tentacles(ClientLevel level, BlockPos seat) {
+		List<LimbBaseBlockEntity> out = new ArrayList<>();
+		int cx0 = (seat.getX() - AROUND) >> 4, cx1 = (seat.getX() + AROUND) >> 4, cz0 = (seat.getZ() - AROUND) >> 4, cz1 = (seat.getZ() + AROUND) >> 4;
+		for (int cx = cx0; cx <= cx1; cx++) {
+			for (int cz = cz0; cz <= cz1; cz++) {
+				LevelChunk c = level.getChunkSource().getChunk(cx, cz, false);
+				if (c == null) {
+					continue;
+				}
+				for (BlockEntity be : c.getBlockEntities().values()) {
+					if (be instanceof LimbBaseBlockEntity b && b.tentacle() && b.getBlockPos().distManhattan(seat) <= 3 * AROUND) {
+						out.add(b);
+					}
+				}
+			}
+		}
+		return out;
+	}
+}

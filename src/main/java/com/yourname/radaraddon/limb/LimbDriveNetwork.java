@@ -11,7 +11,8 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * channel is full; new features take their own channel - 工作经验/lessons/network-capacity.md). Protocol 1: id 0
  * {@link LimbDrivePacket} (C2S: byte key bits W 1 / S 2 / A 4 / D 8 / jump 16 / sprint 32, var-int sequence). Protocol 2
  * (LIMB-7b): id 1 {@link LimbJointsPacket} (S2C: a walker on the new core's joint angles each tick). Protocol 3 (LIMB-10):
- * each limb's row in id 1 ends with its claw (float, 0 closed .. 1 open, NaN none). Changing a
+ * each limb's row in id 1 ends with its claw (float, 0 closed .. 1 open, NaN none) and what it holds (byte); id 2
+ * {@link LimbTentaclePacket} (C2S: the driver's tentacle order). Changing a
  * packet's fields, ids or meaning bumps the protocol. Registered from RadarAddonMod's common setup. Top-level class.
  */
 public final class LimbDriveNetwork {
@@ -35,6 +36,9 @@ public final class LimbDriveNetwork {
 				Optional.of(NetworkDirection.PLAY_TO_SERVER));
 		CHANNEL.registerMessage(1, LimbJointsPacket.class, LimbJointsPacket::encode, LimbJointsPacket::decode, LimbJointsPacket::handle,
 				Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+		// LIMB-10 (protocol 3): the driver's tentacle order from the wheel
+		CHANNEL.registerMessage(2, LimbTentaclePacket.class, LimbTentaclePacket::encode, LimbTentaclePacket::decode, LimbTentaclePacket::handle,
+				Optional.of(NetworkDirection.PLAY_TO_SERVER));
 	}
 
 	/** Client: the driver's keys now (the server checks everything again). */

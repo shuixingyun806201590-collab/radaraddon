@@ -1,0 +1,349 @@
+package com.yourname.radaraddon.limb;
+
+import com.simibubi.create.content.contraptions.actors.seat.SeatEntity;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.world.LoadedBlocks;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.Tags;
+
+/**
+ * LIMB-10 (user 11-18 「玩家在驾驶座或者有驾驶员时可以操纵这个机械触手」): the driver's tentacle orders (LimbTentaclePacket), on
+ * the server's main thread. The sender must sit on a Create seat on a ship with tentacles; what the crosshair was on is
+ * checked again here (the living thing exists, is near and may be grabbed; the block is solid; a ship's block is another
+ * ship's) and the order must be one the wheel offers for it (LimbTentacleWheel#offered). The tentacle that does it: for a
+ * grab, the nearest free one that reaches the target ("有一定的智能"); for what is held, the ones holding; draw back: all.
+ * Top-level class.
+ */
+public final class LimbTentacleOps {
+	/** The furthest an order's target may be from the driver (blocks). */
+	public static final double RANGE = LimbTentacleWheel.RANGE;
+	/** A grab's target must be this much within a tentacle's reach of its base (blocks). */
+	public static final double REACH_SLACK = 1.5;
+
+	private LimbTentacleOps() {}
+
+	static void receive(@Nullable ServerPlayer p, LimbTentaclePacket m) {
+		if (p == null || !p.isAlive() || p.isSpectator()) {
+			return;
+		}
+		if (!(p.getVehicle() instanceof SeatEntity seat)) {
+			say(p, LimbTentacleWheel.refusal(false, 0.0, false, false, false, false, false));
+			return;
+		}
+		ServerLevel level = p.serverLevel();
+		BlockPos at = seat.blockPosition();
+		Object ship = VsPhysics.shipAt(level, at);
+		if (ship == null) {
+			return;
+		}
+		List<LimbBaseBlockEntity> ts = tentacles(level, at);
+		if (ts.isEmpty()) {
+			say(p, "no_tentacle");
+			return;
+		}
+		Vec3 hit = new Vec3(m.x, m.y, m.z);
+		String far = LimbTentacleWheel.refusal(true, Double.isFinite(m.x + m.y + m.z) ? hit.distanceTo(p.getEyePosition()) : Double.NaN, false, false, false, false, false);
+		if (far != null) {
+			say(p, far);
+			return;
+		}
+		// what the crosshair is on, as the server sees it
+		Entity e = m.entity >= 0 ? level.getEntity(m.entity) : null;
+		LivingEntity mob = e instanceof LivingEntity le && le.isAlive() && le != p && le.distanceTo(p) <= RANGE ? le : null;
+		BlockPos block = BlockPos.of(m.block);
+		boolean solid = mob == null && level.isLoaded(block) && !level.getBlockState(block).getCollisionShape(level, block).isEmpty();
+		Object other = solid ? VsPhysics.shipAt(level, block) : null;
+		boolean onShip = other != null && VsPhysics.shipId(other) != VsPhysics.shipId(ship);
+		net.minecraft.core.Direction face = m.face >= 0 && m.face < 6 ? net.minecraft.core.Direction.from3DDataValue(m.face) : net.minecraft.core.Direction.UP;
+		int aim = LimbTentacleWheel.aimOf(solid, face.getStepY(), onShip, mob != null);
+		int hold = LimbTentacleWheel.HOLD_NONE;
+		for (LimbBaseBlockEntity b : ts) {
+			LimbTentacle c = b.tentacleControl();
+			hold = Math.max(hold, c == null ? 0 : c.holding());
+		}
+		if (!LimbTentacleWheel.offered(m.order, aim, hold)) {
+			say(p, "not_offered");
+			return;
+		}
+		switch (m.order) {
+			case LimbTentacleWheel.GRAB -> grab(p, ts, mob);
+			case LimbTentacleWheel.SLAM -> eachHolding(ts, c -> {
+				if (c.holding() == LimbTentacleWheel.HOLD_SHIP) {
+					c.slamShip(p);   // LIMB-10 D: again and again, each landing damaging the ship
+				} else {
+					c.slam(aim == LimbTentacleWheel.AIM_GROUND ? top(block) : null, p);
+				}
+			});
+			case LimbTentacleWheel.FLING -> eachHolding(ts, c -> c.fling(p));
+			case LimbTentacleWheel.PLACE -> eachHolding(ts, c -> {
+				if (c.holding() == LimbTentacleWheel.HOLD_SHIP) {
+					c.placeShip(top(block), p);
+				} else {
+					c.place(top(block), p);
+				}
+			});
+			case LimbTentacleWheel.RELEASE -> eachHolding(ts, LimbTentacle::release);
+			case LimbTentacleWheel.RETRACT -> {
+				for (LimbBaseBlockEntity b : ts) {
+					LimbTentacle c = b.tentacleControl();
+					if (c != null) {
+						c.rest();
+					}
+				}
+				say(p, "retract");
+			}
+			case LimbTentacleWheel.BRACE, LimbTentacleWheel.HANG -> {
+				// LIMB-10 C: the nearest free tentacle reaching the face's point holds the hull up from it / hangs it there
+				Vec3 n = Vec3.atLowerCornerOf(face.getNormal());
+				Vec3 on = new Vec3(block.getX() + 0.5, block.getY() + 0.5, block.getZ() + 0.5).add(n.scale(0.5));
+				LimbTentacle t = nearestFree(p, ts, on);
+				if (t == null) {
+					t = nearestAnchoring(p, ts, on);   // none free: a bracing / hanging one moves its hold here
+				}
+				if (t == null) {
+					say(p, "out_of_reach");
+				} else if (m.order == LimbTentacleWheel.BRACE) {
+					t.brace(on, n, p);
+					say(p, "brace");
+				} else {
+					t.hang(on, n, block, p);
+					say(p, "hang");
+				}
+			}
+			case LimbTentacleWheel.LIFT_SHIP, LimbTentacleWheel.STING, LimbTentacleWheel.SWARM -> ship(p, ship, ts, other, hit, face, m.order);
+			default -> say(p, "not_offered");
+		}
+	}
+
+	/** The nearest free tentacle (nothing held, no task) whose reach takes in {@code at}; null: none. */
+	@Nullable
+	static LimbTentacle nearestFree(ServerPlayer p, List<LimbBaseBlockEntity> ts, Vec3 at) {
+		LimbTentacle best = null;
+		double bestD = Double.POSITIVE_INFINITY;
+		for (LimbBaseBlockEntity b : ts) {
+			LimbTentacle t = b.tentacleControl();
+			Vec3 base = t == null ? null : LimbTentacle.toWorld(VsPhysics.shipAt(p.serverLevel(), b.getBlockPos()), b.getBlockPos(), new double[] {0.5, 0.5, 0.5});
+			if (t == null || base == null || t.busy() || t.holding() != LimbTentacleWheel.HOLD_NONE) {
+				continue;
+			}
+			double d = base.distanceTo(at);
+			if (d < bestD && (!Double.isFinite(t.reach()) || d <= t.reach() + REACH_SLACK)) {
+				best = t;
+				bestD = d;
+			}
+		}
+		return best;
+	}
+
+	/** The nearest tentacle holding the hull up or hanging it whose reach takes in {@code at}; null: none. */
+	@Nullable
+	static LimbTentacle nearestAnchoring(ServerPlayer p, List<LimbBaseBlockEntity> ts, Vec3 at) {
+		LimbTentacle best = null;
+		double bestD = Double.POSITIVE_INFINITY;
+		for (LimbBaseBlockEntity b : ts) {
+			LimbTentacle t = b.tentacleControl();
+			Vec3 base = t == null ? null : LimbTentacle.toWorld(VsPhysics.shipAt(p.serverLevel(), b.getBlockPos()), b.getBlockPos(), new double[] {0.5, 0.5, 0.5});
+			if (t == null || base == null || !t.anchoring()) {
+				continue;
+			}
+			double d = base.distanceTo(at);
+			if (d < bestD && (!Double.isFinite(t.reach()) || d <= t.reach() + REACH_SLACK)) {
+				best = t;
+				bestD = d;
+			}
+		}
+		return best;
+	}
+
+	/**
+	 * LIMB-10 D (user 11-18): an order on another ship {@code other} at world point {@code hit}. Lift it: the nearest free
+	 * tentacle grabs it and carries it up - only while it weighs less than this ship times the tentacles holding it (at most
+	 * {@link #MAX_HOLDERS}; several may hold one ship). Sting it: the nearest free tentacle stings there, straight into the
+	 * face that was hit ({@code face}: the crosshair's, in the ship's own frame). Swarm it (a formation): the nearest free
+	 * tentacle holds it where it is, every other free one stings the same block side by side ({@link #SWARM_SPREAD} apart),
+	 * pulling out and slamming whoever the breach shows. (Real client 11-18: stingers a whole block apart on a 3-wide cabin
+	 * hit its corners and dug along the side walls, never into it.)
+	 */
+	static void ship(ServerPlayer p, Object own, List<LimbBaseBlockEntity> ts, @Nullable Object other, Vec3 hit, net.minecraft.core.Direction face, int order) {
+		if (other == null) {
+			return;
+		}
+		ServerLevel level = p.serverLevel();
+		Vec3 local = VsPhysics.pointToLocal(other, hit, false);
+		if (local == null) {
+			return;
+		}
+		long otherId = VsPhysics.shipId(other);
+		if (order == LimbTentacleWheel.LIFT_SHIP) {
+			int holders = 0;
+			for (LimbBaseBlockEntity b : ts) {
+				LimbTentacle c = b.tentacleControl();
+				holders += c != null && c.holding() == LimbTentacleWheel.HOLD_SHIP && c.targetShip() == otherId ? 1 : 0;
+			}
+			double mine = VsPhysics.mass(own), theirs = VsPhysics.mass(other);
+			if (!(theirs < mine * Math.min(holders + 1, MAX_HOLDERS))) {
+				say(p, "too_heavy");
+				return;
+			}
+			LimbTentacle t = nearestFree(p, ts, hit);
+			if (t == null) {
+				say(p, "out_of_reach");
+				return;
+			}
+			t.grabShip(other, local, true, p);
+			say(p, "lift_ship");
+			return;
+		}
+		List<LimbTentacle> free = new ArrayList<>();
+		for (LimbBaseBlockEntity b : ts) {
+			LimbTentacle c = b.tentacleControl();
+			Vec3 base = c == null ? null : LimbTentacle.toWorld(VsPhysics.shipAt(level, b.getBlockPos()), b.getBlockPos(), new double[] {0.5, 0.5, 0.5});
+			if (c != null && base != null && !c.busy() && c.holding() == LimbTentacleWheel.HOLD_NONE
+					&& (!Double.isFinite(c.reach()) || base.distanceTo(hit) <= c.reach() + REACH_SLACK)) {
+				free.add(c);
+			}
+		}
+		if (free.isEmpty()) {
+			say(p, "out_of_reach");
+			return;
+		}
+		// into the face: its inward normal in the ship's frame, turned into the world (the look's way when unknown)
+		Vec3 inLocal = Vec3.atLowerCornerOf(face.getNormal()).scale(-1.0);
+		Vec3 dir = VsPhysics.directionToWorld(other, inLocal, false);
+		if (dir == null || dir.lengthSqr() < 1.0e-9) {
+			dir = hit.subtract(p.getEyePosition()).normalize();
+		}
+		if (order == LimbTentacleWheel.STING) {
+			LimbTentacle t = nearestFree(p, ts, hit);
+			if (t != null) {
+				t.sting(other, local, dir, false, p);
+				say(p, "sting");
+			}
+			return;
+		}
+		// the formation: one holds (when there are two or more), the rest sting round the point, a block apart
+		LimbTentacle holder = free.size() >= 2 ? nearestFree(p, ts, hit) : null;
+		if (holder != null) {
+			holder.grabShip(other, local, false, p);
+			free.remove(holder);
+		}
+		// side by side along the face (the ship's frame): a horizontal axis of it (a top / bottom face: x)
+		Vec3 sideLocal = face.getAxis() == net.minecraft.core.Direction.Axis.X ? new Vec3(0, 0, 1) : new Vec3(1, 0, 0);
+		for (int i = 0; i < free.size(); i++) {
+			double off = i == 0 ? 0.0 : (i % 2 == 1 ? 1 : -1) * SWARM_SPREAD * ((i + 1) / 2);
+			free.get(i).sting(other, local.add(sideLocal.scale(off)), dir, true, p);
+		}
+		say(p, "swarm");
+	}
+
+	/** A formation's stingers this far apart along the face (blocks: the same block for the first three). */
+	public static final double SWARM_SPREAD = 0.3;
+
+	/** At most this many tentacles count toward lifting one ship (LIMB-10 D: its mass under this ship's times them). */
+	public static final int MAX_HOLDERS = 4;
+
+	/** A grab: the nearest free tentacle that reaches the living thing. */
+	private static void grab(ServerPlayer p, List<LimbBaseBlockEntity> ts, @Nullable LivingEntity mob) {
+		if (mob == null) {
+			return;
+		}
+		String why = cannotGrab(p, mob);
+		if (why != null) {
+			say(p, why);
+			return;
+		}
+		Vec3 c = mob.getBoundingBox().getCenter();
+		LimbTentacle best = null;
+		double bestD = Double.POSITIVE_INFINITY;
+		for (LimbBaseBlockEntity b : ts) {
+			LimbTentacle t = b.tentacleControl();
+			Vec3 base = t == null ? null : LimbTentacle.toWorld(VsPhysics.shipAt(p.serverLevel(), b.getBlockPos()), b.getBlockPos(), new double[] {0.5, 0.5, 0.5});
+			if (t == null || base == null || t.busy() || t.holding() != LimbTentacleWheel.HOLD_NONE) {
+				continue;
+			}
+			double d = base.distanceTo(c);
+			if (d < bestD && (!Double.isFinite(t.reach()) || d <= t.reach() + REACH_SLACK)) {
+				best = t;
+				bestD = d;
+			}
+		}
+		if (best == null) {
+			say(p, "out_of_reach");
+			return;
+		}
+		best.grab(mob, p);
+		say(p, "grab");
+	}
+
+	/** Why {@code p}'s tentacle may not grab {@code mob} (a lang key), or null: a boss, a player without PvP / in creative. */
+	@Nullable
+	static String cannotGrab(ServerPlayer p, LivingEntity mob) {
+		ServerPlayer other = mob instanceof ServerPlayer o ? o : null;
+		return LimbTentacleWheel.refusal(true, 0.0, true, mob.getType().is(Tags.EntityTypes.BOSSES), other != null,
+				other != null && p.getServer().isPvpAllowed() && p.canHarmPlayer(other), other != null && (other.isCreative() || other.isSpectator()));
+	}
+
+	private static void eachHolding(List<LimbBaseBlockEntity> ts, java.util.function.Consumer<LimbTentacle> f) {
+		for (LimbBaseBlockEntity b : ts) {
+			LimbTentacle c = b.tentacleControl();
+			if (c != null && c.holding() != LimbTentacleWheel.HOLD_NONE) {
+				f.accept(c);
+			}
+		}
+	}
+
+	/** The middle of a block's top face (world). */
+	static Vec3 top(BlockPos b) {
+		return new Vec3(b.getX() + 0.5, b.getY() + 1.0, b.getZ() + 0.5);
+	}
+
+	/** The tentacles on the ship of {@code pos} (assembled, a claw on the tip), sorted by position. */
+	public static List<LimbBaseBlockEntity> tentacles(ServerLevel level, BlockPos pos) {
+		List<LimbBaseBlockEntity> out = new ArrayList<>();
+		Object ship = VsPhysics.shipAt(level, pos);
+		AABB box = ship == null ? null : VsPhysics.localBounds(ship);
+		if (box == null) {
+			return out;
+		}
+		box = box.inflate(1.0);
+		int x0 = (int) Math.floor(box.minX) >> 4, x1 = (int) Math.floor(box.maxX) >> 4;
+		int z0 = (int) Math.floor(box.minZ) >> 4, z1 = (int) Math.floor(box.maxZ) >> 4;
+		if (x1 - x0 >= 16 || z1 - z0 >= 16) {
+			return out;
+		}
+		long id = VsPhysics.shipId(ship);
+		for (int cx = x0; cx <= x1; cx++) {
+			for (int cz = z0; cz <= z1; cz++) {
+				LevelChunk chunk = LoadedBlocks.chunk(level, cx, cz);
+				if (chunk == null) {
+					continue;
+				}
+				for (BlockEntity be : chunk.getBlockEntities().values()) {
+					if (be instanceof LimbBaseBlockEntity b && b.tentacle() && box.contains(b.getBlockPos().getCenter())
+							&& VsPhysics.shipId(VsPhysics.shipAt(level, b.getBlockPos())) == id) {
+						out.add(b);
+					}
+				}
+			}
+		}
+		out.sort(Comparator.comparingLong(b -> b.getBlockPos().asLong()));
+		return out;
+	}
+
+	static void say(ServerPlayer p, String key) {
+		p.displayClientMessage(Component.translatable("message.radaraddon.limb_tentacle.say." + key), true);
+	}
+}

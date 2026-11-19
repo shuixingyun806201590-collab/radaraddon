@@ -1,0 +1,103 @@
+import com.yourname.radaraddon.limb.LimbTentacleWheel;
+import java.util.Arrays;
+
+/**
+ * LIMB-10 offline check of the tentacle wheel's rules (card 2026-11-18-limb10-tentacle-claw.md §4 item 2): what the
+ * crosshair is on, the orders offered for it and for what is held, which order a mouse direction picks, and that an
+ * order not offered is refused (LimbTentacleWheel#offered: the server checks every order with it). Run: javac -d out
+ * -sourcepath src/main/java TentacleWheelTest.java; java -cp out TentacleWheelTest. Exit status 1 on any failure.
+ */
+public final class TentacleWheelTest {
+	static int pass, fail;
+
+	static void check(boolean ok, String what) {
+		if (ok) {
+			pass++;
+		} else {
+			fail++;
+			System.out.println("FAIL " + what);
+		}
+	}
+
+	static boolean has(int[] a, int v) {
+		return Arrays.stream(a).anyMatch(x -> x == v);
+	}
+
+	public static void main(String[] args) {
+		// aim kinds
+		check(LimbTentacleWheel.aimOf(true, 1, false, false) == LimbTentacleWheel.AIM_GROUND, "a block's top face: ground");
+		check(LimbTentacleWheel.aimOf(true, -1, false, false) == LimbTentacleWheel.AIM_CEILING, "a block's bottom face: ceiling");
+		check(LimbTentacleWheel.aimOf(true, 0, false, false) == LimbTentacleWheel.AIM_WALL, "a block's side: wall");
+		check(LimbTentacleWheel.aimOf(true, 1, true, false) == LimbTentacleWheel.AIM_SHIP, "a ship's block (any face): a ship");
+		check(LimbTentacleWheel.aimOf(true, 1, false, true) == LimbTentacleWheel.AIM_MOB, "a living thing in front of a block: the living thing");
+		check(LimbTentacleWheel.aimOf(false, 0, false, false) == LimbTentacleWheel.AIM_NONE, "nothing hit: none");
+		// free tentacles
+		int N = LimbTentacleWheel.HOLD_NONE, M = LimbTentacleWheel.HOLD_MOB, S = LimbTentacleWheel.HOLD_SHIP;
+		check(has(LimbTentacleWheel.options(LimbTentacleWheel.AIM_GROUND, N), LimbTentacleWheel.BRACE), "ground: brace on it");
+		check(has(LimbTentacleWheel.options(LimbTentacleWheel.AIM_CEILING, N), LimbTentacleWheel.HANG), "ceiling: hang from it");
+		check(has(LimbTentacleWheel.options(LimbTentacleWheel.AIM_MOB, N), LimbTentacleWheel.GRAB), "a living thing: grab");
+		int[] ship = LimbTentacleWheel.options(LimbTentacleWheel.AIM_SHIP, N);
+		check(has(ship, LimbTentacleWheel.LIFT_SHIP) && has(ship, LimbTentacleWheel.STING) && has(ship, LimbTentacleWheel.SWARM),
+				"a ship: lift it, sting it, swarm it (formation) - " + Arrays.toString(ship));
+		for (int aim = 0; aim <= 5; aim++) {
+			check(has(LimbTentacleWheel.options(aim, N), LimbTentacleWheel.RETRACT), "free, aim " + aim + ": draw back offered");
+			check(!has(LimbTentacleWheel.options(aim, N), LimbTentacleWheel.SLAM), "free, aim " + aim + ": nothing to slam");
+		}
+		// holding a living thing
+		int[] hm = LimbTentacleWheel.options(LimbTentacleWheel.AIM_GROUND, M);
+		check(has(hm, LimbTentacleWheel.SLAM) && has(hm, LimbTentacleWheel.FLING) && has(hm, LimbTentacleWheel.PLACE) && has(hm, LimbTentacleWheel.RELEASE),
+				"holding a living thing, on the ground: slam, fling, put it here, let go - " + Arrays.toString(hm));
+		check(!has(LimbTentacleWheel.options(LimbTentacleWheel.AIM_NONE, M), LimbTentacleWheel.PLACE), "holding, looking at the sky: nowhere to put it");
+		check(!has(hm, LimbTentacleWheel.GRAB), "holding: no second grab from the wheel");
+		// holding a ship
+		int[] hs = LimbTentacleWheel.options(LimbTentacleWheel.AIM_GROUND, S);
+		check(has(hs, LimbTentacleWheel.SLAM) && has(hs, LimbTentacleWheel.PLACE) && has(hs, LimbTentacleWheel.RELEASE) && !has(hs, LimbTentacleWheel.FLING),
+				"holding a ship: slam, put down, let go (no fling) - " + Arrays.toString(hs));
+		// the server's check
+		check(!LimbTentacleWheel.offered(LimbTentacleWheel.GRAB, LimbTentacleWheel.AIM_GROUND, N), "refused: grab the ground");
+		check(!LimbTentacleWheel.offered(LimbTentacleWheel.SLAM, LimbTentacleWheel.AIM_MOB, N), "refused: slam with nothing held");
+		check(!LimbTentacleWheel.offered(99, LimbTentacleWheel.AIM_MOB, N), "refused: an order that does not exist");
+		check(LimbTentacleWheel.offered(LimbTentacleWheel.GRAB, LimbTentacleWheel.AIM_MOB, N), "offered: grab a living thing");
+		// the server's refusals (card §4 item 2): not seated, too far, a boss, a player with PvP off / who cannot be hurt
+		check("not_seated".equals(LimbTentacleWheel.refusal(false, 3, true, false, false, true, false)), "refused: not on a seat");
+		check("too_far".equals(LimbTentacleWheel.refusal(true, LimbTentacleWheel.RANGE + 0.5, false, false, false, true, false)), "refused: past the range");
+		check("too_far".equals(LimbTentacleWheel.refusal(true, Double.NaN, false, false, false, true, false)), "refused: a target that is not a number");
+		check(LimbTentacleWheel.refusal(true, LimbTentacleWheel.RANGE - 0.5, false, true, true, false, true) == null, "an order that is not a grab: only the seat and range count");
+		check("cannot_grab".equals(LimbTentacleWheel.refusal(true, 5, true, true, false, true, false)), "refused: grab a boss");
+		check("pvp_off".equals(LimbTentacleWheel.refusal(true, 5, true, false, true, false, false)), "refused: grab a player with PvP off");
+		check("cannot_grab".equals(LimbTentacleWheel.refusal(true, 5, true, false, true, true, true)), "refused: grab a creative player");
+		check(LimbTentacleWheel.refusal(true, 5, true, false, true, true, false) == null, "allowed: grab a player with PvP on");
+		check(LimbTentacleWheel.refusal(true, 5, true, false, false, false, false) == null, "allowed: grab a sheep (PvP is about players)");
+		check(LimbTentacleWheel.KEYS.length == LimbTentacleWheel.SWARM + 1, "every order has a lang key");
+		// LIMB-10 C: a tentacle's hold (LimbTentacleAnchor#force), ship mass 1000, g 9.81: weight 9810
+		double m = 1000, g = 9.81, max = com.yourname.radaraddon.limb.LimbTentacleAnchor.MAX_WEIGHTS * m * g;
+		com.yourname.radaraddon.limb.LimbTentacleAnchor br = new com.yourname.radaraddon.limb.LimbTentacleAnchor(
+				com.yourname.radaraddon.limb.LimbTentacleAnchor.BRACE, 0, 0, 0, 0, 64, 0, 0, 1, 0, 0, 0);
+		double[] f = br.force(0, 64.3, 0, 0, 0, 0, m, g);
+		check(f[0] == 0 && f[1] == 0 && f[2] == 0, "brace: the claw above the ground pushes nothing (never pulls) - " + Arrays.toString(f));
+		f = br.force(0, 63.8, 0, 0, 0, 0, m, g);
+		check(f[1] > 0 && f[0] == 0 && f[2] == 0, "brace: the claw 0.2 into the ground pushes up - " + Arrays.toString(f));
+		f = br.force(0, 60.0, 0, 0, 0, 0, m, g);
+		check(Math.abs(f[1] - max) < 1e-6, "brace: capped at " + com.yourname.radaraddon.limb.LimbTentacleAnchor.MAX_WEIGHTS + " weights - " + f[1]);
+		f = br.force(0, 63.8, 0, 5, 0, 0, m, g);
+		check(f[0] < 0 && -f[0] <= com.yourname.radaraddon.limb.LimbTentacleAnchor.FRICTION * f[1] + 1e-6,
+				"brace: sliding held back, at most FRICTION of the push - " + Arrays.toString(f));
+		f = br.force(0, 63.9, 0, 0, 5, 0, m, g);
+		check(f[1] >= 0, "brace: rising fast, the damper never turns the push into a pull - " + Arrays.toString(f));
+		com.yourname.radaraddon.limb.LimbTentacleAnchor hg = new com.yourname.radaraddon.limb.LimbTentacleAnchor(
+				com.yourname.radaraddon.limb.LimbTentacleAnchor.HANG, 0, 0, 0, 0, 80, 0, 0, -1, 0, 0.3, 0);
+		f = hg.force(0, 79.8, 0, 0, 0, 0, m, g);
+		check(f[0] == 0 && f[1] == 0 && f[2] == 0, "hang: within the slack nothing (a rope never pushes) - " + Arrays.toString(f));
+		f = hg.force(0, 79.0, 0, 0, 0, 0, m, g);
+		check(f[1] > 0, "hang: 1 below the hold pulls up - " + Arrays.toString(f));
+		double sag = 0.3 + m * g / (m * com.yourname.radaraddon.limb.LimbTentacleAnchor.OMEGA * com.yourname.radaraddon.limb.LimbTentacleAnchor.OMEGA);
+		f = hg.force(0, 80 - sag, 0, 0, 0, 0, m, g);
+		check(Math.abs(f[1] - m * g) < 1e-6, String.format("hang: holds the ship's weight %.2f below the hold (sag) - %.1f N", sag, f[1]));
+		f = hg.force(0, 70, 0, 0, 0, 0, m, g);
+		check(Math.abs(f[1] - max) < 1e-6, "hang: capped - " + f[1]);
+		f = hg.force(0, 79.0, 0, 0, 20, 0, m, g);
+		check(f[1] >= 0, "hang: swinging up fast, never pushing - " + Arrays.toString(f));
+		System.out.println("tentacle wheel: " + pass + "/" + (pass + fail) + " checks passed");
+		System.exit(fail == 0 ? 0 : 1);
+	}
+}

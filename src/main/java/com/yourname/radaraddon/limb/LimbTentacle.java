@@ -2,52 +2,127 @@ package com.yourname.radaraddon.limb;
 
 import com.yourname.radaraddon.crane.rig.CraneRigServo;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import java.util.UUID;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * LIMB-10 (user 11-18 「装上了机械爪 此时自动识别成非移动模块也就是机械触手」): one tentacle's controller (server, on its base
- * block entity, not saved: a restarted server finds the tentacle as it was left, holding its angles). Orders: aim the claw's
- * grip point at a world point (optionally pointing along a direction), go back to the pose it was built in, open or close
- * the claw. Every server tick while it has an order: the target into the limb's own frame (a ship's: its shipyard, the
- * ship's pose now), {@link LimbTentacleIK} from the last solution, the joints driven there (LimbBaseBlockEntity#coreDrive,
- * at the order's speed) and the angles with the claw sent to the clients (LimbJointsPacket). Top-level class.
+ * block entity, made when it is assembled; not saved - a restarted server finds it standing by again). Every server tick it
+ * puts a target to the joints (LimbBaseBlockEntity#coreDrive, at the order's speed) and sends the angles, the claw and what
+ * it holds to the clients (LimbJointsPacket):
+ * <ul>
+ *   <li>Standing by ({@link #REST}; user 11-18 「记得做待机的动画或者说动作」): a scorpion's-tail pose - the first third of the
+ *       joints rising, the last third curling over - with a slow wave running out along it (pitch and yaw, larger toward the
+ *       tip, each tentacle at its own phase) and the claw breathing a little open.</li>
+ *   <li>{@link #AIM}: the claw's grip point at a world point ({@link LimbTentacleIK}, from the last solution; the target into
+ *       the limb's own frame each tick - a ship's: its shipyard, its pose now).</li>
+ *   <li>Tasks on a living thing (LimbTentacleOps, from the driver's wheel): grab it (the open claw follows it, closes within
+ *       reach), carry it (it hangs in the claw: put at the grip point every tick), slam it (raise, strike down, hurt it and
+ *       let go), fling it (swing low, whip up, let go with the swing's speed), put it where the crosshair was, let go.</li>
+ * </ul>
+ * Top-level class.
  */
 public final class LimbTentacle {
 	/** The claw opens / closes this much a tick (0..1: about 0.4 s). */
 	public static final float CLAW_STEP = 0.125F;
-	/** Joint speeds (deg/s): moving to a point; a strike (LIMB-10 B: slam, fling, sting). */
+	/** Joint speeds (deg/s): moving to a point; a strike (slam, fling). */
 	public static final double SPEED = 150.0, SPEED_FAST = 540.0;
 	/** Orders. */
-	public static final int NONE = 0, AIM = 1, REST = 2;
+	public static final int REST = 0, AIM = 1;
+	/** Tasks (on top of an order: what the tentacle is doing with a target). */
+	public static final int TASK_NONE = 0, TASK_GRAB = 1, TASK_HOLD = 2, TASK_SLAM = 3, TASK_FLING = 4, TASK_PLACE = 5, TASK_BRACE = 6, TASK_HANG = 7;
+	/**
+	 * LIMB-10 C: once the claw is on the ground a brace presses it this far past where it touched, fixed in the ship's own
+	 * frame (blocks: the hull rises about this much there, then rests on it - LimbTentacleAnchor); a hang's rope slack.
+	 * (Real client 11-18: aimed at a world point past the ground the joints re-solved after the rising hull every tick and
+	 * pushed at the force cap until the walker rolled over.)
+	 */
+	public static final double BRACE_PRESS = 2.0, HANG_SLACK = 0.15;
+	/** A brace's contact: the claw this near the ground's point (blocks). */
+	public static final double BRACE_TOUCH = 0.5;
+	/** LIMB-10 D: ships - grab, carry, slam, sting. */
+	public static final int TASK_SHIPGRAB = 8, TASK_SHIPHOLD = 9, TASK_SHIPSLAM = 10, TASK_STING = 11;
+	/** A sting's / a slam's damage to each block it hits (WeaponDestructionService dose); blocks a slam damages at most. */
+	public static final double STING_DOSE = 60.0, SLAM_DOSE = 40.0;
+	public static final int SLAM_CELLS = 6;
+	/** A sting pulls back this far (blocks) and thrusts this far past the point; looks this far round the tip for who is inside. */
+	public static final double STING_BACK = 2.5, STING_IN = 0.6, PULL_OUT = 3.0;
+	/** Standing by: the rise and the curl over (degrees over the whole tentacle), the wave (degrees at the tip, Hz, radians a joint). */
+	public static final double STANDBY_RISE = 75.0, STANDBY_CURL = -85.0, WAVE_PITCH = 4.0, WAVE_YAW = 7.0, WAVE_HZ = 0.17, WAVE_STEP = 0.35;
+	/** A grab closes within this of the target's middle (plus half its width); gives up after this many ticks. */
+	public static final double GRAB_REACH = 0.9;
+	public static final int GRAB_TICKS = 200;
+	/** Slam: the raise above the grip (blocks), its damage (half hearts), most ticks a stage; fling: the let-go speed (blocks/tick). */
+	public static final double SLAM_RAISE = 5.0, SLAM_DAMAGE = 12.0, FLING_UP = 1.8, FLING_OUT = 0.7;
+	public static final int STRIKE_TICKS = 14;
 
-	private int mode = NONE;
+	private int mode = REST;
 	@Nullable
 	private Vec3 target, approach;
+	/** A target fixed in the ship's own frame (shipyard; null: {@link #target}, a world point). */
+	@Nullable
+	private Vec3 targetLocal;
 	private double speed = SPEED;
 	private float clawWant, claw;
 	@Nullable
 	private double[] values;
 	private double residual = Double.NaN;
 	@Nullable
-	private Vec3 grip;
+	private Vec3 grip, gripPrev;
+	// the task
+	private int task = TASK_NONE, stage, stageTicks;
+	@Nullable
+	private UUID heldId, driverId;
+	@Nullable
+	private Vec3 point, top;
+	private double reach = Double.NaN;
+	// LIMB-10 C: a brace / hang - the surface's outward normal, the block held, what goes to the physics this tick
+	@Nullable
+	private Vec3 normal;
+	@Nullable
+	private BlockPos holdBlock;
+	private int anchorKind;
+	/** This tick the joints stay as they are (a hang's grip: the hull hangs from a rigid arm, not one stretching after it). */
+	private boolean freeze;
+	private boolean anchored;
+	@Nullable
+	private double[] gripLocal;
+	// LIMB-10 D: the target ship (its id), the claw's point on it (its shipyard), the sting's way in (world), the formation flag
+	private long shipId = -1L;
+	@Nullable
+	private Vec3 shipLocal, stingDir;
+	private boolean lift, swarm, autoSlam;
+	private int slams, stings;
 
 	/** Aim the grip point at world point {@code at}; with {@code dir} (world, any length; null: any) the claw pointing that way. */
 	public void aim(Vec3 at, @Nullable Vec3 dir, double degPerSec) {
 		mode = AIM;
 		target = at;
+		targetLocal = null;
 		approach = dir == null || dir.lengthSqr() < 1.0e-9 ? null : dir.normalize();
 		speed = degPerSec;
 	}
 
-	/** Back to the pose it was built in (every joint at 0). */
+	/** Back to standing by (a held thing stays held: carried). */
 	public void rest() {
 		mode = REST;
 		target = null;
+		targetLocal = null;
 		approach = null;
 		speed = SPEED;
+		if (task != TASK_HOLD) {
+			task = heldId != null ? TASK_HOLD : TASK_NONE;
+		}
 	}
 
 	/** Open ({@code true}) or close the claw. */
@@ -55,8 +130,145 @@ public final class LimbTentacle {
 		clawWant = open ? 1.0F : 0.0F;
 	}
 
+	/** Grab living thing {@code e} for driver {@code driver} (LimbTentacleOps checked it may). */
+	public void grab(LivingEntity e, @Nullable ServerPlayer driver) {
+		start(TASK_GRAB, driver);
+		heldId = null;
+		point = null;
+		claw(true);
+		target = e.getBoundingBox().getCenter();
+		this.grabId = e.getUUID();
+	}
+
+	/** Slam what it holds down onto {@code ground} (world; null: straight below). */
+	public void slam(@Nullable Vec3 ground, @Nullable ServerPlayer driver) {
+		start(TASK_SLAM, driver);
+		point = ground;
+		top = null;
+	}
+
+	/** Fling what it holds up and away. */
+	public void fling(@Nullable ServerPlayer driver) {
+		start(TASK_FLING, driver);
+		top = null;
+	}
+
+	/** Put what it holds on top of block {@code at} (world: the top face's middle). */
+	public void place(Vec3 at, @Nullable ServerPlayer driver) {
+		start(TASK_PLACE, driver);
+		point = at;
+	}
+
+	/** LIMB-10 C: hold the hull up from the ground at {@code on} (its outward normal {@code n}): the claw pressed on it. */
+	public void brace(Vec3 on, Vec3 n, @Nullable ServerPlayer driver) {
+		start(TASK_BRACE, driver);
+		point = on;
+		normal = n.normalize();
+		claw(false);
+	}
+
+	/** LIMB-10 C: hang the hull from block {@code block} (the claw shuts on its face at {@code on}, outward normal {@code n}). */
+	public void hang(Vec3 on, Vec3 n, BlockPos block, @Nullable ServerPlayer driver) {
+		start(TASK_HANG, driver);
+		point = on;
+		normal = n.normalize();
+		holdBlock = block.immutable();
+		claw(true);
+	}
+
+	/** LIMB-10 D: grab ship {@code ship} at its shipyard point {@code local}; {@code lifted}: carried up, else held where it is. */
+	public void grabShip(Object ship, Vec3 local, boolean lifted, @Nullable ServerPlayer driver) {
+		start(TASK_SHIPGRAB, driver);
+		point = null;
+		shipId = VsPhysics.shipId(ship);
+		shipLocal = local;
+		lift = lifted;
+		claw(true);
+	}
+
+	/** LIMB-10 D: put the ship it holds down on top of block face {@code at} (world), then let go. */
+	public void placeShip(Vec3 at, @Nullable ServerPlayer driver) {
+		driverId = driver == null ? driverId : driver.getUUID();
+		task = TASK_SHIPHOLD;
+		point = at;
+		stageTicks = 0;
+	}
+
+	/** LIMB-10 D: slam the ship it holds onto the ground, again and again (until let go). */
+	public void slamShip(@Nullable ServerPlayer driver) {
+		start(TASK_SHIPSLAM, driver);
+		slams = 0;
+	}
+
+	/**
+	 * LIMB-10 D: sting ship {@code ship} at its shipyard point {@code local}, along world direction {@code dir} (user 11-18
+	 * 「蝎子一样的突刺攻击」): pull back, thrust, the blocks there damaged; deeper as they break; whoever the breach shows (a
+	 * player or a living thing on that ship within PULL_OUT of the tip, in clear sight) is pulled out and held - in a
+	 * formation ({@code inSwarm}) slammed at once.
+	 */
+	public void sting(Object ship, Vec3 local, Vec3 dir, boolean inSwarm, @Nullable ServerPlayer driver) {
+		start(TASK_STING, driver);
+		shipId = VsPhysics.shipId(ship);
+		shipLocal = local;
+		stingDir = dir.normalize();
+		swarm = inSwarm;
+		stings = 0;
+		claw(false);
+	}
+
+	/** LIMB-10 D: the ship it holds or stings (-1: none). */
+	public long targetShip() {
+		return shipId;
+	}
+
+	/** LIMB-10 D: stings / slams done in this task (tests, logs). */
+	public int strikes() {
+		return task == TASK_STING ? stings : slams;
+	}
+
+	/** LIMB-10 C: holding the hull up / hanging it now (the physics has its hold). */
+	public boolean anchored() {
+		return anchored;
+	}
+
+	/** Let go of what it holds (it falls; a ship too). */
+	public void release() {
+		letGo(Vec3.ZERO);
+		task = TASK_NONE;
+		shipId = -1L;
+		claw(true);
+		rest();
+	}
+
 	public int mode() {
 		return mode;
+	}
+
+	public int task() {
+		return task;
+	}
+
+	/** Holding the hull up from the ground or hanging it (a brace / hang order may move it elsewhere). */
+	public boolean anchoring() {
+		return task == TASK_BRACE || task == TASK_HANG;
+	}
+
+	/** Busy with a target (grabbing, striking, putting down, holding a ship) - not free for a new one. */
+	public boolean busy() {
+		return task != TASK_NONE && task != TASK_HOLD || heldId != null;
+	}
+
+	/** What it holds: LimbTentacleWheel HOLD_NONE / HOLD_MOB / HOLD_SHIP. */
+	public int holding() {
+		if (task == TASK_SHIPHOLD || task == TASK_SHIPSLAM) {
+			return LimbTentacleWheel.HOLD_SHIP;
+		}
+		return heldId != null ? LimbTentacleWheel.HOLD_MOB : LimbTentacleWheel.HOLD_NONE;
+	}
+
+	@Nullable
+	public UUID heldId() {
+		return heldId;
 	}
 
 	/** How far the claw is open now (0 closed .. 1 open). */
@@ -81,41 +293,630 @@ public final class LimbTentacle {
 		return target;
 	}
 
-	/** One server tick (LimbBaseBlockEntity#tick, before the joints follow): solve, drive, tell the clients. */
+	/** How far the grip point reaches from the first hinge (blocks, the joints straight). */
+	public double reach() {
+		return reach;
+	}
+
+	@Nullable
+	private UUID grabId;
+
+	private void start(int t, @Nullable ServerPlayer driver) {
+		task = t;
+		stage = 0;
+		stageTicks = 0;
+		driverId = driver == null ? driverId : driver.getUUID();
+	}
+
+	/** One server tick (LimbBaseBlockEntity#tick, before the joints follow): the task, solve, drive, tell the clients. */
 	void tick(ServerLevel level, LimbBaseBlockEntity be, CraneRigServo s) {
 		int[][] h = be.hinges();
 		int[] cell = be.footCell();
 		if (h.length == 0 || cell == null) {
 			return;
 		}
+		lastLevel = level;
 		BlockPos pos = be.getBlockPos();
 		int f2 = be.facing().get2DDataValue();
 		double[] gripRest = LimbTentacleIK.gripRest(f2, cell);
-		Object ship = VsPhysics.shipAt(level, pos);
-		claw += Math.max(-CLAW_STEP, Math.min(CLAW_STEP, clawWant - claw));
-		grip = toWorld(ship, pos, LimbTentacleIK.forward(f2, h, s.values(), gripRest, null, null));
-		if (mode == NONE) {
-			return;
+		if (!Double.isFinite(reach)) {
+			reach = reachOf(f2, h, gripRest);
 		}
+		Object ship = VsPhysics.shipAt(level, pos);
+		long now = level.getGameTime();
+		claw += Math.max(-CLAW_STEP, Math.min(CLAW_STEP, clawWant - claw));
+		gripPrev = grip;
+		gripLocal = LimbTentacleIK.forward(f2, h, s.values(), gripRest, null, null);
+		grip = toWorld(ship, pos, gripLocal);
+		anchorKind = 0;
+		freeze = false;
 		if (values == null || values.length != 2 * h.length) {
 			values = s.values().clone();
 		}
-		if (mode == AIM && target != null) {
-			Vec3 local = ship == null ? target : VsPhysics.pointToLocal(ship, target, false);
+		runTask(level, be, ship, pos, f2);
+		if (freeze) {
+			residual = Double.NaN;   // gripping: the joints held as they were (LIMB-10 real client: re-solving stretched the arm after the falling hull - 5.7 down)
+		} else if (mode == AIM && (target != null || targetLocal != null)) {
+			Vec3 local = targetLocal != null ? targetLocal : ship == null ? target : VsPhysics.pointToLocal(ship, target, false);
 			Vec3 dir = approach == null ? null : ship == null ? approach : VsPhysics.directionToLocal(ship, approach, false);
-			if (local == null) {
-				return;   // the ship's pose not readable this tick: hold
+			if (local != null) {
+				double[] t = {local.x - pos.getX(), local.y - pos.getY(), local.z - pos.getZ()};
+				double[] a = dir == null || dir.lengthSqr() < 1.0e-9 ? null : new double[] {dir.normalize().x, dir.normalize().y, dir.normalize().z};
+				residual = LimbTentacleIK.solveTick(f2, h, gripRest, values, t, a);
 			}
-			double[] t = {local.x - pos.getX(), local.y - pos.getY(), local.z - pos.getZ()};
-			double[] a = dir == null || dir.lengthSqr() < 1.0e-9 ? null : new double[] {dir.normalize().x, dir.normalize().y, dir.normalize().z};
-			residual = LimbTentacleIK.solve(f2, h, gripRest, values, t, a);
-		} else if (mode == REST) {
-			java.util.Arrays.fill(values, 0.0);
+		} else {
+			standby(h, values, now / 20.0 + phaseOf(pos));
 			residual = Double.NaN;
+			if (heldId == null && task == TASK_NONE) {
+				clawWant = (float) (0.12 + 0.1 * Math.sin(2.0 * Math.PI * 0.23 * (now / 20.0 + phaseOf(pos))));   // the claw breathing
+			}
 		}
+		publishAnchor(ship, pos);
+		publishShipHold(level, pos);
 		be.coreSpeed(speed);
-		be.coreDrive(values, level.getGameTime() + LimbCoreWalker.HOLD_TICKS);
-		LimbJointsPacket.send(level, pos, new long[] {pos.asLong()}, new double[][] {values}, new float[] {clawWant});
+		be.coreDrive(values, now + LimbCoreWalker.HOLD_TICKS);
+		LimbJointsPacket.send(level, pos, new long[] {pos.asLong()}, new double[][] {values}, new float[] {clawWant}, new byte[] {(byte) holding()});
+		follow(level);
+	}
+
+	/** The task's stage for this tick: what to aim at, the claw, letting go. */
+	private void runTask(ServerLevel level, LimbBaseBlockEntity be, @Nullable Object ship, BlockPos pos, int f2) {
+		stageTicks++;
+		Entity held = heldId == null ? null : level.getEntity(heldId);
+		Vec3 putAt = gripPrev != null ? gripPrev : grip;   // follow() put it at last tick's grip; a strike moves the tip several blocks a tick
+		if (heldId != null && (held == null || !held.isAlive() || putAt != null && held.distanceToSqr(putAt) > 64.0)) {
+			heldId = null;   // gone, dead or torn away: nothing held
+			held = null;
+			if (task != TASK_GRAB) {
+				task = TASK_NONE;
+				rest();
+			}
+		}
+		switch (task) {
+			case TASK_GRAB -> {
+				Entity e = grabId == null ? null : level.getEntity(grabId);
+				if (e == null || !e.isAlive() || stageTicks > GRAB_TICKS) {
+					say(level, "grab_failed");
+					claw(false);
+					task = TASK_NONE;
+					rest();
+					return;
+				}
+				Vec3 c = e.getBoundingBox().getCenter();
+				aim(c, null, SPEED);
+				claw(true);
+				if (grip != null && grip.distanceTo(c) < GRAB_REACH + e.getBbWidth() / 2.0) {
+					heldId = e.getUUID();
+					grabId = null;
+					claw(false);
+					task = TASK_HOLD;
+					level.playSound(null, BlockPos.containing(c), SoundEvents.CHAIN_PLACE, SoundSource.NEUTRAL, 1.0F, 0.6F);
+					say(level, "grabbed");
+				}
+			}
+			case TASK_HOLD -> {
+				if (heldId == null) {
+					task = TASK_NONE;
+					return;
+				}
+				if (autoSlam) {
+					autoSlam = false;   // pulled out by a formation: straight into a slam (user 11-18 「抓取然后攻击」)
+					slam(null, driverId == null ? null : level.getServer().getPlayerList().getPlayer(driverId));
+					return;
+				}
+				// carried up and ahead of the base, swaying with the stand-by wave
+				Vec3 carry = carryPoint(level, ship, pos, f2);
+				if (carry != null) {
+					aim(carry, null, SPEED);
+				}
+				claw(false);
+			}
+			case TASK_SLAM -> {
+				if (heldId == null || grip == null) {
+					task = TASK_NONE;
+					rest();
+					return;
+				}
+				if (stage == 0) {
+					if (top == null) {
+						top = grip.add(0.0, SLAM_RAISE, 0.0);
+					}
+					aim(top, null, SPEED_FAST);
+					if (grip.distanceTo(top) < 1.0 || stageTicks > 12) {
+						stage = 1;
+						stageTicks = 0;
+						if (point == null) {
+							point = groundBelow(level, top);
+						}
+					}
+				} else {
+					Vec3 g = point != null ? point : groundBelow(level, grip);
+					Vec3 strike = g.add(0.0, held == null ? 0.5 : held.getBbHeight() / 2.0, 0.0);
+					aim(strike, null, SPEED_FAST);
+					if (grip.distanceTo(strike) < 1.0 || stageTicks > STRIKE_TICKS) {
+						double v = gripPrev == null ? 0.0 : grip.distanceTo(gripPrev) * 20.0;
+						if (held instanceof LivingEntity le) {
+							le.hurt(source(level), (float) (SLAM_DAMAGE + Math.min(8.0, v * 0.5)));
+						}
+						level.sendParticles(ParticleTypes.EXPLOSION, grip.x, grip.y, grip.z, 2, 0.4, 0.2, 0.4, 0.0);
+						level.playSound(null, BlockPos.containing(grip), SoundEvents.IRON_GOLEM_ATTACK, SoundSource.NEUTRAL, 1.4F, 0.7F);
+						letGo(new Vec3(0.0, -0.4, 0.0));
+						say(level, "slammed");
+						task = TASK_NONE;
+						rest();
+					}
+				}
+			}
+			case TASK_FLING -> {
+				if (heldId == null || grip == null) {
+					task = TASK_NONE;
+					rest();
+					return;
+				}
+				Vec3 base = toWorld(ship, pos, new double[] {0.5, 0.5, 0.5});
+				Vec3 fwd = dirToWorld(ship, f2);
+				if (base == null || fwd == null) {
+					return;
+				}
+				if (stage == 0) {
+					// swing low and in toward the base
+					aim(base.add(fwd.scale(reach * 0.3)).add(0.0, reach * 0.05, 0.0), null, SPEED_FAST);
+					if (stageTicks > 10) {
+						stage = 1;
+						stageTicks = 0;
+					}
+				} else {
+					top = base.add(fwd.scale(reach * 0.35)).add(0.0, reach * 0.7, 0.0);
+					aim(top, null, SPEED_FAST);
+					if (stageTicks >= 7 || grip.distanceTo(top) < 2.0) {
+						Vec3 out = new Vec3(fwd.x, 0.0, fwd.z);
+						out = out.lengthSqr() < 1.0e-6 ? Vec3.ZERO : out.normalize().scale(FLING_OUT);
+						letGo(new Vec3(out.x, FLING_UP, out.z));
+						level.playSound(null, BlockPos.containing(grip), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.NEUTRAL, 1.4F, 0.6F);
+						say(level, "flung");
+						task = TASK_NONE;
+						rest();
+					}
+				}
+			}
+			case TASK_BRACE -> {
+				if (point == null || normal == null) {
+					task = TASK_NONE;
+					return;
+				}
+				// the claw (shut, a fist) pointing into the ground: onto it, then pressed BRACE_PRESS past where it touched in
+				// the ship's own frame - the hull rises that much there and rests on it (LimbTentacleAnchor), never more
+				claw(false);
+				anchorKind = LimbTentacleAnchor.BRACE;
+				if (stage == 0) {
+					aim(point, normal.scale(-1.0), SPEED);
+					if (grip != null && grip.distanceTo(point) < BRACE_TOUCH) {
+						Vec3 press = point.subtract(normal.scale(BRACE_PRESS));
+						Vec3 local = ship == null ? press : VsPhysics.pointToLocal(ship, press, false);
+						if (local != null) {
+							stage = 1;
+							stageTicks = 0;
+							aim(press, normal.scale(-1.0), SPEED * 0.3);
+							targetLocal = local;
+							say(level, "braced");
+						}
+					} else if (stageTicks > GRAB_TICKS) {
+						say(level, "grab_failed");
+						task = TASK_NONE;
+						rest();
+					}
+				}
+			}
+			case TASK_HANG -> {
+				if (point == null || normal == null || holdBlock == null || level.getBlockState(holdBlock).getCollisionShape(level, holdBlock).isEmpty()) {
+					say(level, "hang_lost");   // the block is gone: the hull falls
+					task = TASK_NONE;
+					rest();
+					return;
+				}
+				aim(point, normal.scale(-1.0), SPEED);
+				if (stage == 0) {
+					claw(true);
+					if (grip != null && grip.distanceTo(point) < 0.7) {
+						stage = 1;
+						stageTicks = 0;
+						say(level, "hung");
+					} else if (stageTicks > GRAB_TICKS) {
+						say(level, "grab_failed");
+						task = TASK_NONE;
+						rest();
+					}
+				} else {
+					claw(false);
+					anchorKind = LimbTentacleAnchor.HANG;
+					freeze = true;
+				}
+			}
+			case TASK_SHIPGRAB, TASK_SHIPHOLD, TASK_SHIPSLAM -> shipTask(level, ship, pos, f2);
+			case TASK_STING -> stingTask(level);
+			case TASK_PLACE -> {
+				if (heldId == null || point == null || grip == null) {
+					task = TASK_NONE;
+					rest();
+					return;
+				}
+				Vec3 at = point.add(0.0, (held == null ? 0.5 : held.getBbHeight() / 2.0) + 0.1, 0.0);
+				aim(at, null, SPEED);
+				if (grip.distanceTo(at) < 0.5 || stageTicks > GRAB_TICKS) {
+					letGo(Vec3.ZERO);
+					claw(true);
+					say(level, "placed");
+					task = TASK_NONE;
+					rest();
+				}
+			}
+			default -> {
+			}
+		}
+	}
+
+	/** LIMB-10 D: the target ship now (null: gone, or none). */
+	@Nullable
+	private Object targetShipNow(ServerLevel level) {
+		return shipId < 0L ? null : VsPhysics.shipById(level, shipId);
+	}
+
+	/** LIMB-10 D: grabbing, holding, slamming a ship. */
+	private void shipTask(ServerLevel level, @Nullable Object ship, BlockPos pos, int f2) {
+		Object target = targetShipNow(level);
+		Vec3 at = target == null || shipLocal == null ? null : VsPhysics.pointToWorld(target, shipLocal, false);
+		if (at == null || grip == null) {
+			task = TASK_NONE;
+			shipId = -1L;
+			rest();
+			return;
+		}
+		if (task == TASK_SHIPGRAB) {
+			aim(at, null, SPEED);
+			claw(true);
+			if (grip.distanceTo(at) < 0.9) {
+				task = TASK_SHIPHOLD;
+				stage = 0;
+				stageTicks = 0;
+				claw(false);
+				level.playSound(null, BlockPos.containing(at), SoundEvents.ANVIL_PLACE, SoundSource.NEUTRAL, 0.8F, 0.6F);
+				say(level, "ship_grabbed");
+			} else if (stageTicks > GRAB_TICKS) {
+				say(level, "grab_failed");
+				release();
+			}
+			return;
+		}
+		claw(false);
+		Vec3 carry = carryPoint(level, ship, pos, f2);
+		if (task == TASK_SHIPHOLD) {
+			if (point != null) {
+				// putting it down: the claw over the place, a little above; let go once there
+				Vec3 down = point.add(0.0, 1.5, 0.0);
+				aim(down, null, SPEED * 0.4);
+				if (grip.distanceTo(down) < 1.5 || stageTicks > GRAB_TICKS) {
+					point = null;
+					say(level, "placed");
+					release();
+				}
+				return;
+			}
+			aim(lift && carry != null ? carry : at, null, lift ? SPEED * 0.4 : SPEED);   // lifted slowly, or pinned where it was
+			return;
+		}
+		// slamming: up, then down onto the ground below; each landing damages the target's blocks there
+		Vec3 base = toWorld(ship, pos, new double[] {0.5, 0.5, 0.5});
+		Vec3 fwd = dirToWorld(ship, f2);
+		if (base == null || fwd == null) {
+			return;
+		}
+		Vec3 high = base.add(fwd.scale(reach * 0.4)).add(0.0, reach * 0.55, 0.0);
+		if (stage == 0) {
+			aim(high, null, SPEED);
+			if (stageTicks > 24 || grip.distanceTo(high) < 1.5) {
+				stage = 1;
+				stageTicks = 0;
+				point = groundBelow(level, high);
+			}
+		} else {
+			Vec3 low = point == null ? groundBelow(level, grip) : point;
+			aim(low.add(0.0, 1.0, 0.0), null, SPEED_FAST);
+			if (stageTicks > 22 || grip.distanceTo(low) < 2.5) {
+				slams++;
+				int hit = damageNear(level, VsPhysics.shipById(level, shipId), low, SLAM_DOSE, SLAM_CELLS);
+				level.sendParticles(ParticleTypes.EXPLOSION, low.x, low.y, low.z, 3, 0.8, 0.3, 0.8, 0.0);
+				level.playSound(null, BlockPos.containing(low), SoundEvents.GENERIC_EXPLODE, SoundSource.NEUTRAL, 1.0F, 0.8F);
+				say(level, hit > 0 ? "ship_slammed" : "ship_slam_missed");
+				stage = 0;
+				stageTicks = 0;
+			}
+		}
+	}
+
+	/** LIMB-10 D: one sting cycle (pull back, thrust, damage, look inside). */
+	private void stingTask(ServerLevel level) {
+		Object target = targetShipNow(level);
+		Vec3 at = target == null || shipLocal == null ? null : VsPhysics.pointToWorld(target, shipLocal, false);
+		if (at == null || grip == null || stingDir == null) {
+			task = TASK_NONE;
+			shipId = -1L;
+			rest();
+			return;
+		}
+		claw(false);   // the four blades shut: a spike
+		if (stage == 0) {
+			aim(at.subtract(stingDir.scale(STING_BACK)), stingDir, SPEED);
+			if (stageTicks > 10) {
+				stage = 1;
+				stageTicks = 0;
+			}
+			return;
+		}
+		aim(at.add(stingDir.scale(STING_IN)), stingDir, SPEED_FAST);
+		if (stageTicks < 6) {
+			return;
+		}
+		stings++;
+		stage = 0;
+		stageTicks = 0;
+		// the cells on the way in: damaged; past the broken ones the next sting goes deeper
+		Vec3 dirLocal = VsPhysics.directionToLocal(target, stingDir, false);
+		boolean struck = false;
+		for (int k = 0; k < 3 && dirLocal != null; k++) {
+			Vec3 c = shipLocal.add(dirLocal.normalize().scale(0.3 + k));
+			BlockPos cell = BlockPos.containing(c);
+			if (level.getBlockState(cell).isAir()) {
+				shipLocal = c;   // open here: in deeper
+				continue;
+			}
+			com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(level, cell, STING_DOSE, true);
+			struck = true;
+			break;
+		}
+		level.playSound(null, BlockPos.containing(at), SoundEvents.TRIDENT_HIT, SoundSource.NEUTRAL, 1.2F, 0.7F);
+		level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 8, 0.3, 0.3, 0.3, 0.2);
+		if (!struck) {
+			say(level, "breach");
+		}
+		LivingEntity who = inside(level, target, at);
+		if (who != null) {
+			if (who.isPassenger()) {
+				who.stopRiding();   // out of the seat
+			}
+			shipId = -1L;
+			autoSlam = swarm;
+			grab(who, driverId == null ? null : level.getServer().getPlayerList().getPlayer(driverId));
+			say(level, "pulled_out");
+		}
+	}
+
+	/**
+	 * LIMB-10 D: who the breach shows - a living thing on ship {@code ship} (its middle within the ship's box, in its own
+	 * frame) within PULL_OUT of the tip, in clear sight of it (no block of any ship or the world between the tip and its
+	 * middle or its eyes), that may be grabbed; a seated player first.
+	 */
+	@Nullable
+	private LivingEntity inside(ServerLevel level, Object ship, Vec3 tip) {
+		ServerPlayer d = driverId == null ? null : level.getServer().getPlayerList().getPlayer(driverId);
+		net.minecraft.world.phys.AABB box = VsPhysics.localBounds(ship);
+		LivingEntity best = null;
+		double bestD = Double.POSITIVE_INFINITY;
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(tip, tip).inflate(PULL_OUT))) {
+			if (!e.isAlive() || e == d || d != null && e.getVehicle() != null && e.getVehicle() == d.getVehicle()) {
+				continue;
+			}
+			if (d != null && LimbTentacleOps.cannotGrab(d, e) != null) {
+				continue;
+			}
+			Vec3 c = e.getBoundingBox().getCenter();
+			Vec3 local = VsPhysics.pointToLocal(ship, c, false);
+			if (box == null || local == null || !box.inflate(0.5).contains(local)) {
+				continue;   // not on that ship
+			}
+			if (!clear(level, tip, c, e) && !clear(level, tip, e.getEyePosition(), e)) {
+				continue;   // a wall between
+			}
+			double dd = c.distanceTo(tip) - (e instanceof ServerPlayer && e.isPassenger() ? 10.0 : 0.0);
+			if (dd < bestD) {
+				best = e;
+				bestD = dd;
+			}
+		}
+		return best;
+	}
+
+	/** No block of any ship or the world between {@code from} and {@code to} (within 0.6 of it). */
+	private static boolean clear(ServerLevel level, Vec3 from, Vec3 to, Entity e) {
+		net.minecraft.world.phys.BlockHitResult hit = org.valkyrienskies.mod.common.world.RaycastUtilsKt.clipIncludeShips(level,
+				new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, e),
+				true, null);
+		return hit == null || hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getLocation().distanceTo(to) <= 0.6;
+	}
+
+	/**
+	 * LIMB-10 D: up to {@code max} of ship {@code ship}'s blocks nearest world point {@code at} (within 2.5) damaged by
+	 * {@code dose} each (WeaponDestructionService: the server's protections apply); how many were struck.
+	 */
+	static int damageNear(ServerLevel level, @Nullable Object ship, Vec3 at, double dose, int max) {
+		if (ship == null) {
+			return 0;
+		}
+		Vec3 local = VsPhysics.pointToLocal(ship, at, false);
+		if (local == null) {
+			return 0;
+		}
+		BlockPos c = BlockPos.containing(local);
+		java.util.List<BlockPos> cells = new java.util.ArrayList<>();
+		for (BlockPos p : BlockPos.betweenClosed(c.offset(-3, -3, -3), c.offset(3, 3, 3))) {
+			if (!level.getBlockState(p).isAir() && Vec3.atCenterOf(p).distanceTo(local) <= 3.5) {
+				cells.add(p.immutable());
+			}
+		}
+		cells.sort(java.util.Comparator.comparingDouble(p -> Vec3.atCenterOf(p).distanceTo(local)));
+		int n = 0;
+		for (BlockPos p : cells) {
+			if (n >= max) {
+				break;
+			}
+			if (com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(level, p, dose, false)) {
+				n++;
+			}
+		}
+		return n;
+	}
+
+	/** LIMB-10 D: the ship it holds pulled toward the claw (a rope on that ship's physics: LimbTentacleAnchor HANG), or let go. */
+	private void publishShipHold(ServerLevel level, BlockPos pos) {
+		boolean holds = (task == TASK_SHIPHOLD || task == TASK_SHIPSLAM) && grip != null && shipLocal != null;
+		Object target = shipId < 0L ? null : VsPhysics.shipById(level, shipId);
+		if (holds && target != null) {
+			com.yourname.radaraddon.vs2.VsFootInducer ind = VsPhysics.footController(target);
+			if (ind != null) {
+				ind.putAnchor(pos.asLong(), new LimbTentacleAnchor(LimbTentacleAnchor.HANG, shipLocal.x, shipLocal.y, shipLocal.z, grip.x, grip.y, grip.z, 0, 1, 0,
+						0.2, System.nanoTime()));
+				heldShip = shipId;
+				return;
+			}
+		}
+		if (heldShip >= 0L) {
+			com.yourname.radaraddon.vs2.VsFootInducer ind = VsPhysics.footControllerIfPresent(VsPhysics.shipById(level, heldShip));
+			if (ind != null) {
+				ind.putAnchor(pos.asLong(), null);
+			}
+			heldShip = -1L;
+		}
+	}
+
+	private long heldShip = -1L;
+
+	/** LIMB-10 C: the brace / hang to the ship's physics this tick (the claw's point in the shipyard), or taken back. */
+	private void publishAnchor(@Nullable Object ship, BlockPos pos) {
+		if (anchorKind != 0 && ship != null && gripLocal != null && point != null && normal != null) {
+			com.yourname.radaraddon.vs2.VsFootInducer ind = VsPhysics.footController(ship);
+			if (ind != null) {
+				ind.putAnchor(pos.asLong(), new LimbTentacleAnchor(anchorKind, pos.getX() + gripLocal[0], pos.getY() + gripLocal[1], pos.getZ() + gripLocal[2],
+						point.x, point.y, point.z, normal.x, normal.y, normal.z, HANG_SLACK, System.nanoTime()));
+				anchored = true;
+				return;
+			}
+		}
+		if (anchored) {
+			com.yourname.radaraddon.vs2.VsFootInducer ind = VsPhysics.footControllerIfPresent(ship);
+			if (ind != null) {
+				ind.putAnchor(pos.asLong(), null);
+			}
+			anchored = false;
+		}
+	}
+
+	/** The held thing at the grip point (its middle), still; called after the joints were driven. */
+	private void follow(ServerLevel level) {
+		Entity e = heldId == null ? null : level.getEntity(heldId);
+		if (e == null || grip == null) {
+			return;
+		}
+		double y = grip.y - e.getBbHeight() / 2.0;
+		if (e instanceof ServerPlayer p) {
+			p.connection.teleport(grip.x, y, grip.z, p.getYRot(), p.getXRot());
+		} else {
+			e.teleportTo(grip.x, y, grip.z);
+		}
+		e.setDeltaMovement(Vec3.ZERO);
+		e.fallDistance = 0.0F;
+	}
+
+	/** Lets go of the held thing with velocity {@code v} (blocks/tick). */
+	private void letGo(Vec3 v) {
+		UUID id = heldId;
+		heldId = null;
+		if (id == null || lastLevel == null) {
+			return;
+		}
+		Entity e = lastLevel.getEntity(id);
+		if (e != null) {
+			e.setDeltaMovement(v);
+			e.hurtMarked = true;   // a player's client gets the push
+		}
+	}
+
+	@Nullable
+	private ServerLevel lastLevel;
+
+	/** The damage a strike does: the driver's attack when known, else plain. */
+	private DamageSource source(ServerLevel level) {
+		ServerPlayer d = driverId == null ? null : level.getServer().getPlayerList().getPlayer(driverId);
+		return d != null ? level.damageSources().playerAttack(d) : level.damageSources().generic();
+	}
+
+	private void say(ServerLevel level, String key) {
+		ServerPlayer d = driverId == null ? null : level.getServer().getPlayerList().getPlayer(driverId);
+		if (d != null) {
+			d.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.radaraddon.limb_tentacle.did." + key), true);
+		}
+	}
+
+	/** Where a carried thing is held: ahead of and above the base, a third of the reach each way (world). */
+	@Nullable
+	private Vec3 carryPoint(ServerLevel level, @Nullable Object ship, BlockPos pos, int f2) {
+		double[] f = LimbKinematics.forward(f2);
+		double k = reach * 0.3, u = reach * 0.35;
+		return toWorld(ship, pos, new double[] {0.5 + f[0] * k, 0.5 + u, 0.5 + f[2] * k});
+	}
+
+	/** The top of the ground under {@code p} (world; at most 48 blocks down, else 48 down). */
+	static Vec3 groundBelow(ServerLevel level, Vec3 p) {
+		BlockPos.MutableBlockPos m = BlockPos.containing(p).mutable();
+		for (int i = 0; i < 48; i++) {
+			if (!level.getBlockState(m).getCollisionShape(level, m).isEmpty()) {
+				return new Vec3(p.x, m.getY() + 1.0, p.z);
+			}
+			m.move(0, -1, 0);
+		}
+		return p.add(0.0, -48.0, 0.0);
+	}
+
+	/**
+	 * Standing by: the scorpion's-tail pose (the first third rising {@link #STANDBY_RISE} in all, the last curling
+	 * {@link #STANDBY_CURL}) with a wave running out along it at time {@code t} (s): pitch {@link #WAVE_PITCH} and yaw
+	 * {@link #WAVE_YAW} at the tip, a third of that at the base. In place; each joint within its limits.
+	 */
+	public static void standby(int[][] hinges, double[] values, double t) {
+		int n = hinges.length;
+		int third = Math.max(1, (int) Math.round(n * 0.35));
+		double w = 2.0 * Math.PI * WAVE_HZ;
+		for (int j = 0; j < n; j++) {
+			double frac = n == 1 ? 1.0 : j / (double) (n - 1);
+			double pose = j < third ? STANDBY_RISE / third : j >= n - third ? STANDBY_CURL / third : 0.0;
+			double amp = 0.33 + 0.67 * frac;
+			double pitch = pose + WAVE_PITCH * amp * Math.sin(w * t - WAVE_STEP * j);
+			double yaw = WAVE_YAW * amp * Math.sin(0.7 * w * t - WAVE_STEP * j + 1.3);
+			values[2 * j] = LimbKinematics.clamp(pitch, LimbKinematics.pitchMin(hinges[j]), LimbKinematics.pitchMax(hinges[j]));
+			values[2 * j + 1] = LimbKinematics.clamp(yaw, -LimbKinematics.YAW_MAX, LimbKinematics.YAW_MAX);
+		}
+	}
+
+	/** Each tentacle's own wave phase (s), from where its base is: tentacles side by side do not sway in step. */
+	static double phaseOf(BlockPos p) {
+		return Math.floorMod(p.asLong() * 2654435761L, 1000L) / 1000.0 / WAVE_HZ;
+	}
+
+	/** The grip point's distance from the first pivot with every joint straight, plus the pivots' spacing (blocks). */
+	static double reachOf(int f2, int[][] h, double[] gripRest) {
+		double r = 0.0;
+		for (int j = 0; j + 1 < h.length; j++) {
+			double[] a = LimbKinematics.pivot(f2, h[j]), b = LimbKinematics.pivot(f2, h[j + 1]);
+			r += Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+		}
+		double[] l = LimbKinematics.pivot(f2, h[h.length - 1]);
+		return r + Math.sqrt((l[0] - gripRest[0]) * (l[0] - gripRest[0]) + (l[1] - gripRest[1]) * (l[1] - gripRest[1]) + (l[2] - gripRest[2]) * (l[2] - gripRest[2]));
+	}
+
+	/** The limb's forward in the world (its ship's turn). */
+	@Nullable
+	static Vec3 dirToWorld(@Nullable Object ship, int f2) {
+		double[] f = LimbKinematics.forward(f2);
+		Vec3 v = new Vec3(f[0], f[1], f[2]);
+		return ship == null ? v : VsPhysics.directionToWorld(ship, v, false);
 	}
 
 	/** A point of the limb's frame (relative to the base block's corner) in the world. */
@@ -123,5 +924,10 @@ public final class LimbTentacle {
 	static Vec3 toWorld(@Nullable Object ship, BlockPos base, double[] p) {
 		Vec3 local = new Vec3(base.getX() + p[0], base.getY() + p[1], base.getZ() + p[2]);
 		return ship == null ? local : VsPhysics.pointToWorld(ship, local, false);
+	}
+
+	/** The level it last ticked in (letting go outside a tick: release from an order). */
+	void level(ServerLevel l) {
+		lastLevel = l;
 	}
 }

@@ -1047,10 +1047,13 @@ def main():
           and "CHANNEL.registerMessage(0, LimbDrivePacket.class, LimbDrivePacket::encode, LimbDrivePacket::decode, LimbDrivePacket::handle," in dnet
           and "Optional.of(NetworkDirection.PLAY_TO_SERVER)" in dnet and mod.count("LimbDriveNetwork.register();") == 1
           and "CHANNEL.registerMessage(1, LimbJointsPacket.class, LimbJointsPacket::encode, LimbJointsPacket::decode, LimbJointsPacket::handle," in dnet
-          and "Optional.of(NetworkDirection.PLAY_TO_CLIENT)" in dnet and dnet.count("CHANNEL.registerMessage(") == 2
-          and "LimbDrive" not in rd("network/RadarAddonNetwork.java") and "LimbJoints" not in rd("network/RadarAddonNetwork.java"),
-          "LIMB-5 / 7b / 10: its own channel radaraddon:limb_drive, protocol 3 (7b: 2; LIMB-10: the claw in id 1), id 0 client to "
-          "server, id 1 the joints server to client, registered once from the mod (main channel untouched)")
+          and "Optional.of(NetworkDirection.PLAY_TO_CLIENT)" in dnet and dnet.count("CHANNEL.registerMessage(") == 3
+          and "CHANNEL.registerMessage(2, LimbTentaclePacket.class, LimbTentaclePacket::encode, LimbTentaclePacket::decode, LimbTentaclePacket::handle," in dnet
+          and dnet.count("Optional.of(NetworkDirection.PLAY_TO_SERVER)") == 2
+          and "LimbDrive" not in rd("network/RadarAddonNetwork.java") and "LimbJoints" not in rd("network/RadarAddonNetwork.java")
+          and "LimbTentacle" not in rd("network/RadarAddonNetwork.java"),
+          "LIMB-5 / 7b / 10: its own channel radaraddon:limb_drive, protocol 3 (7b: 2; LIMB-10: the claw in id 1, the tentacle "
+          "orders id 2), id 0 / 2 client to server, id 1 the joints server to client, registered once from the mod (main channel untouched)")
     check("buf.writeByte(m.keys);" in dpk and "buf.writeVarInt(m.seq);" in dpk and "new LimbDrivePacket(buf.readUnsignedByte(), buf.readVarInt())" in dpk
           and "this.keys = keys & LimbDriveLogic.ALL;" in dpk and "c.enqueueWork(() -> LimbDrive.receive(c.getSender(), m.keys, m.seq));" in dpk
           and "c.setPacketHandled(true);" in dpk,
@@ -1091,6 +1094,17 @@ def main():
           and base10.index("tentacleCtl.tick((ServerLevel) level, this, s);") < base10.index("boolean core = coreDriven();"),
           "LIMB-10: the joints packet carries each limb's claw after its row (protocol 3); the tentacle's controller drives it "
           "before the joints follow (coreDrive, as the new core)")
+    tov, tcl, eom = rd("client/LimbTentacleOverlay.java"), rd("client/LimbTentacleClient.java"), rd("client/eo/EoMouseInput.java")
+    check("LimbTentacleOverlay.captureMouse(yaw * 0.15, pitch * 0.15)" in eom
+          and eom.index("RadioWheelOverlay.captureMouse(") < eom.index("LimbTentacleOverlay.captureMouse(")
+          and "RadioRoseModel.sector(stickX, stickY, options.length, wheelInner(w, h))" in tov and "RadioRoseModel.cursor(" in tov
+          and "RadioWheelChrome.annulus(" in tov and "RadioWheelChrome.wedge(" in tov
+          and ".grabMouse()" not in tov and ".releaseMouse()" not in tov
+          and " record " not in tov and "HOLD_TICKS = RadioRoseModel.TAP_TICKS;" in tcl and "LimbTentacleOverlay.open(" in tcl
+          and "setScreen(" not in tcl and not (J / "client/LimbTentacleScreen.java").exists(),
+          "LIMB-10 (user 11-18 「我们有现成的轮盘系统 直接移植就行」): the tentacle wheel is the radio's commo rose - long-press on the "
+          "seat, the mouse eaten through the EoMouseInput chain (after the radio's), RadioRoseModel's cursor and sectors, RadioWheelChrome; "
+          "no screen, no grabMouse / releaseMouse, no record")
     rcv = body(drv, "public static void receive(ServerPlayer p, int keys, int seq)")
     check("!(p.getVehicle() instanceof SeatEntity seat)" in rcv and "if (ship == null) {" in rcv and "LimbWalk.legs(level, at).isEmpty()" in rcv
           and "LimbDriveLogic.fresh(now, d.lastTick)" in rcv and "return;   // someone else drives it" in rcv

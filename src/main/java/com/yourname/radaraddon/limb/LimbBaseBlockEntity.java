@@ -134,6 +134,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private LimbTentacle tentacleCtl;
 	/** LIMB-10 (client): how far the claw is open (0 closed .. 1 open), a tick ago, and where it goes (LimbJointsPacket). */
 	private float clawOpen, clawOpenO, clawWant;
+	private int clawHeld;
 	@Nullable
 	private LimbLeg leg;
 	private int gait = LimbGait.OFF;
@@ -421,6 +422,16 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	/** LIMB-10 (client): where the claw goes (0 closed .. 1 open; LimbJointsClient). */
 	public void clawTo(float open) {
 		clawWant = Math.max(0.0F, Math.min(1.0F, open));
+	}
+
+	/** LIMB-10 (client): what the claw holds (LimbTentacleWheel HOLD_*; LimbJointsClient). */
+	public void heldTo(int kind) {
+		clawHeld = kind;
+	}
+
+	/** LIMB-10 (client): what the claw holds (LimbTentacleWheel HOLD_*). */
+	public int clawHeld() {
+		return clawHeld;
 	}
 
 	/** LIMB-10 (client): how far the claw is open at {@code pt}. */
@@ -1360,8 +1371,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			// LIMB-10: the claw toward where the server says, at its own speed (drawn interpolated: LimbClawRender)
 			clawOpenO = clawOpen;
 			clawOpen += Math.max(-LimbTentacle.CLAW_STEP, Math.min(LimbTentacle.CLAW_STEP, clawWant - clawOpen));
-		} else if (tentacleCtl != null && claw) {
-			tentacleCtl.tick((ServerLevel) level, this, s);   // LIMB-10: the tentacle's controller drives it (coreDrive)
+		} else if (claw) {
+			// LIMB-10: a tentacle's controller drives it (coreDrive) from its assembly on: standing by, or its order
+			if (tentacleCtl == null) {
+				tentacleCtl = new LimbTentacle();
+			}
+			tentacleCtl.tick((ServerLevel) level, this, s);
 		}
 		// LIMB-7b: driven by the new core (LimbCoreWalker), the joints follow its angles - its own gait not run
 		boolean core = coreDriven();

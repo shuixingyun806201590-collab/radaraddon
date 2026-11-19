@@ -65,6 +65,28 @@ public final class LimbTentacleIK {
 		return new double[] {at[0] + g[0], at[1] + g[1], at[2] + g[2], d[0], d[1], d[2]};
 	}
 
+	/** A warm solve this far off (blocks) is tried again from the straight limb; that is kept when better by RESTART_GAIN. */
+	public static final double RESTART_ERR = 1.0, RESTART_GAIN = 0.5;
+
+	/**
+	 * One tick's solve (LimbTentacle): {@link #solve} from the joints as they are; when that stays more than
+	 * {@link #RESTART_ERR} off, once more from the straight limb, kept when nearer by {@link #RESTART_GAIN} (real client 11-18:
+	 * from a folded pose the warm start sat in a local minimum 6.93 short of a nearly straight reach, tick after tick). In place.
+	 */
+	public static double solveTick(int facing2d, int[][] hinges, double[] gripRest, double[] values, double[] target, double[] approach) {
+		double r = solve(facing2d, hinges, gripRest, values, target, approach);
+		if (!(r > RESTART_ERR)) {
+			return r;
+		}
+		double[] fresh = new double[values.length];
+		double rf = solve(facing2d, hinges, gripRest, fresh, target, approach);
+		if (rf + RESTART_GAIN < r) {
+			System.arraycopy(fresh, 0, values, 0, values.length);
+			return rf;
+		}
+		return r;
+	}
+
 	/**
 	 * Turns {@code values} (pitch, yaw per hinge, degrees; in place) so the grip point comes toward {@code target}; with
 	 * {@code approach} (unit, or null) the claw pointing that way: {@link #ROUNDS} damped least-squares steps, each at most

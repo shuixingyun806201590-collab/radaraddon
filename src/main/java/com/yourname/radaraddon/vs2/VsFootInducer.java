@@ -3,6 +3,7 @@ package com.yourname.radaraddon.vs2;
 import com.yourname.radaraddon.limb.LimbCoreSnapshot;
 import com.yourname.radaraddon.limb.LimbFootContact;
 import com.yourname.radaraddon.limb.LimbFootSpec;
+import com.yourname.radaraddon.limb.LimbTentacleAnchor;
 import com.yourname.radaraddon.limb.core.CoreHull;
 import com.yourname.radaraddon.limb.core.CoreState;
 import java.util.Arrays;
@@ -52,6 +53,9 @@ public final class VsFootInducer implements ShipForcesInducer {
 	private final transient HashMap<Long, double[]> anchors = new HashMap<>();
 	/** Physics thread writes, main thread reads: foot → {normal force N, slip m/s, System.nanoTime}. */
 	private final transient ConcurrentHashMap<Long, double[]> loads = new ConcurrentHashMap<>();
+
+	/** LIMB-10 C: each tentacle's hold (brace / hang) by its base (main thread writes each tick; stale ones are dropped here). */
+	private final transient ConcurrentHashMap<Long, LimbTentacleAnchor> holds = new ConcurrentHashMap<>();
 
 	/** LIMB-7b: the new core's last targets (main thread writes) and its hull controller (made on the main thread, stepped here). */
 	private final AtomicReference<LimbCoreSnapshot> core = new AtomicReference<>();
@@ -113,6 +117,20 @@ public final class VsFootInducer implements ShipForcesInducer {
 		return feet.size();
 	}
 
+	/** LIMB-10 C (main thread): tentacle {@code base}'s hold this tick (null: none). */
+	public void putAnchor(long base, @Nullable LimbTentacleAnchor a) {
+		if (a == null) {
+			holds.remove(base);
+		} else {
+			holds.put(base, a);
+		}
+	}
+
+	/** LIMB-10 C: tentacles holding the ship up / hanging it now (tests, logs). */
+	public int anchorCount() {
+		return holds.size();
+	}
+
 	/** LIMB-7b (main thread): the new core's targets for this tick. */
 	public void putCore(LimbCoreSnapshot snap) {
 		if (snap != null) {
@@ -167,15 +185,21 @@ public final class VsFootInducer implements ShipForcesInducer {
 	public void applyForces(PhysShip physShip) {
 		LimbCoreSnapshot cs = core.get();
 		boolean coreOn = cs != null && System.nanoTime() - cs.nanos <= LimbFootSpec.STALE_NANOS;
-		if (physShip == null || feet.isEmpty() && !coreOn) {
+		if (physShip == null || feet.isEmpty() && !coreOn && holds.isEmpty()) {
 			return;
 		}
 		try {
 			if (physShip.isStatic()) {
 				return;
 			}
+			if (!holds.isEmpty()) {
+				stepAnchors(physShip);   // LIMB-10 C: tentacles bracing / hanging, beside either core's feet
+			}
 			if (coreOn) {
 				stepCore(physShip, cs);
+				return;
+			}
+			if (feet.isEmpty()) {
 				return;
 			}
 			step(physShip);
@@ -257,6 +281,44 @@ public final class VsFootInducer implements ShipForcesInducer {
 			physShip.applyInvariantForce(new Vector3d(fx, fy, fz));
 		}
 		if (tx != 0 || ty != 0 || tz != 0) {
+			physShip.applyInvariantTorque(new Vector3d(tx, ty, tz));
+		}
+	}
+
+	/** LIMB-10 C: each fresh tentacle hold's force at its claw (LimbTentacleAnchor#force), with its turn about the centre of mass. */
+	private void stepAnchors(PhysShip physShip) {
+		ShipTransform tf = physShip.getTransform();
+		Vector3dc[] vw = VsWheelInducer.kinematics(physShip);
+		double mass = VsWheelInducer.massOf(physShip, 0.0);
+		if (tf == null || vw == null || !(mass > 0.0)) {
+			return;
+		}
+		long now = System.nanoTime();
+		Vector3dc com = tf.getPositionInWorld();
+		double fx = 0, fy = 0, fz = 0, tx = 0, ty = 0, tz = 0;
+		for (Map.Entry<Long, LimbTentacleAnchor> e : holds.entrySet()) {
+			LimbTentacleAnchor a = e.getValue();
+			if (now - a.nanos > LimbFootSpec.STALE_NANOS) {
+				holds.remove(e.getKey(), a);   // the main thread stopped telling: let go
+				continue;
+			}
+			Vector3d p = tf.getShipToWorld().transformPosition(new Vector3d(a.sx, a.sy, a.sz));
+			double rx = p.x - com.x(), ry = p.y - com.y(), rz = p.z - com.z();
+			Vector3dc v = vw[0], w = vw[1];
+			double vx = v.x() + w.y() * rz - w.z() * ry, vy = v.y() + w.z() * rx - w.x() * rz, vz = v.z() + w.x() * ry - w.y() * rx;
+			double[] f = a.force(p.x, p.y, p.z, vx, vy, vz, mass, 9.81);
+			if (!(Double.isFinite(f[0]) && Double.isFinite(f[1]) && Double.isFinite(f[2]))) {
+				continue;
+			}
+			fx += f[0];
+			fy += f[1];
+			fz += f[2];
+			tx += ry * f[2] - rz * f[1];
+			ty += rz * f[0] - rx * f[2];
+			tz += rx * f[1] - ry * f[0];
+		}
+		if (fx != 0 || fy != 0 || fz != 0) {
+			physShip.applyInvariantForce(new Vector3d(fx, fy, fz));
 			physShip.applyInvariantTorque(new Vector3d(tx, ty, tz));
 		}
 	}

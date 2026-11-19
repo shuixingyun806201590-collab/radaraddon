@@ -22,6 +22,9 @@ public final class TentacleIkTest {
 		}
 	}
 
+	/** The tick's solve (LimbTentacleIK#solveTick); -Dplain=1: the bare warm solve (shows the old failure). */
+	static final boolean TICK = System.getProperty("plain") == null;
+
 	public static void main(String[] a) {
 		int n = 20;
 		int[][] hinges = new int[n][];
@@ -88,6 +91,29 @@ public final class TentacleIkTest {
 			double[] tip = LimbTentacleIK.forward(f2, hinges, v, grip, null, null);
 			double ang = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, -tip[4]))));
 			check(r < 0.3 && ang < 25.0, String.format("facing %d: from above to a ground point 18 ahead, 6 down: residual %.3f, claw %.1f deg off down", f2, r, ang));
+		}
+		// real client 11-18 (scene T after K): the five aims one after another, each from the last solution - the fifth
+		// (+0 +2 +36: the arm nearly straight) stayed 6.93 off from the fourth's folded pose (warm start in a local minimum)
+		double[][] seq = {{0, -1, 22}, {9, 4, 26}, {-11, 1, 16}, {4, 9, 12}, {0, 2, 36}};
+		for (int f2 = 0; f2 < 4; f2++) {
+			double[] grip = LimbTentacleIK.gripRest(f2, claw);
+			// from the stand-by pose (LimbTentacle#standby without its wave: the first third rising 75, the last curling -85)
+			double[] v = new double[2 * n];
+			int third = (int) Math.round(n * 0.35);
+			for (int j = 0; j < n; j++) {
+				v[2 * j] = j < third ? 75.0 / third : j >= n - third ? -85.0 / third : 0.0;
+			}
+			double[] fw = LimbKinematics.forward(f2), side = {-fw[2], 0, fw[0]};
+			double worst = 0;
+			for (double[] o : seq) {
+				double[] target = {0.5 + fw[0] * o[2] + side[0] * o[0], 0.5 + o[1], 0.5 + fw[2] * o[2] + side[2] * o[0]};
+				double r = Double.NaN;
+				for (int call = 0; call < 40; call++) {
+					r = TICK ? LimbTentacleIK.solveTick(f2, hinges, grip, v, target, null) : LimbTentacleIK.solve(f2, hinges, grip, v, target, null);
+				}
+				worst = Math.max(worst, r);
+			}
+			check(worst < 0.5, String.format("facing %d: scene T's five aims in turn (each from the last), worst %.3f after 40 calls (< 0.5)", f2, worst));
 		}
 		System.out.println("tentacle ik: " + pass + "/" + (pass + fail) + " checks passed");
 		System.exit(fail == 0 ? 0 : 1);

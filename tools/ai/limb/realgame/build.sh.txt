@@ -16,6 +16,7 @@ cp $HERE/RadarAddonContraptionTypes.java.txt $P/bread/cannon/RadarAddonContrapti
 for n in CraneBaseBlockEntity CraneRigProbeLog; do cp $HERE/$n.java.txt $P/crane/rig/$n.java; done
 cp $HERE/VS2ReflectionHelper.java.txt $P/vs2/VS2ReflectionHelper.java
 cp $HERE/VsPhysics.java.txt $P/vs2/VsPhysics.java
+mkdir -p $P/destruction && cp $HERE/WeaponDestructionService.java.txt $P/destruction/WeaponDestructionService.java   # LIMB-10 D
 # VsWheelInducer: only the real class's static helpers the walker's feet use (copied out of the source, nothing else)
 python3 - "$J/vs2/VsWheelInducer.java" "$P/vs2/VsWheelInducer.java" <<'PY'
 import re, sys
@@ -111,7 +112,7 @@ REAL="$J/limb/*.java $J/limb/core/*.java $J/vs2/VsFootInducer.java $J/vs2/Reflec
  $J/vehicle/wheel/WheelHeightProbe.java $J/world/LoadedBlocks.java $J/crane/rig/CranePartEntity.java $J/crane/rig/CranePartOwner.java $J/crane/rig/CranePartContraption.java
  $J/crane/rig/CranePartLighter.java $J/crane/rig/CraneRigLightMath.java $J/crane/rig/CraneRigServo.java $J/crane/rig/CraneRigFollow.java
  $J/crane/rig/CraneRigMath.java $J/crane/rig/CraneRigLayout.java $J/crane/CraneHoistMath.java $J/crane/TelescopicBoomMath.java
- $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java $J/client/FlwLightVolumeFlat.java $J/client/LimbDriveClient.java
+ $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java $J/client/FlwLightVolumeFlat.java $J/client/LimbDriveClient.java $J/client/LimbTentacleClient.java $J/client/LimbTentacleOverlay.java $J/client/RadioRoseModel.java $J/client/RadioWheelChrome.java $J/client/GuiShaderSafeMesh.java $J/radionet/RadioMarkSnap.java
  $J/limb/damage/*.java $J/limb/art/*.java $J/block/SensorDisplayWrench.java $J/mixin/cbc/MixinAbstractCannonProjectileLimbArmor.java"   # LIMB-4 (CBC on CP)
 export JAVA_TOOL_OPTIONS=
 # LIMB-4 (11-18): javac's own exit status - an error in any source fails the build (it used to pass with a part of the classes
