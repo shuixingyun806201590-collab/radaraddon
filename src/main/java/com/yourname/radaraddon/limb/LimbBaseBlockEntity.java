@@ -509,6 +509,15 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 
 	// ---- parts ----------------------------------------------------------------------------------------------------------
 
+	/**
+	 * LIMB-11: a tentacle's segments shove nothing (real client 11-19: swung at 540 deg/s they threw a sheep 28 blocks up
+	 * and pushed a villager 8 blocks before the claw closed on it); a leg's still push what it steps into.
+	 */
+	@Override
+	public boolean partsPush(net.minecraft.world.entity.Entity e) {
+		return !tentacle();
+	}
+
 	@Override
 	public boolean bindPart(CranePartEntity part) {
 		if (!assembled || !parts.contains(part.getUUID())) {

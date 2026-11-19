@@ -8,4 +8,12 @@ package com.yourname.radaraddon.crane.rig;
 public interface CranePartOwner {
 	/** True: {@code part} is one of this owner's (bound for posing); false: not ours - the part puts itself back. */
 	boolean bindPart(CranePartEntity part);
+
+	/**
+	 * LIMB-11: whether this owner's parts shove entity {@code e} as a Create contraption does (true, the default). Any
+	 * thread that runs the contraption collider (both sides); keep it cheap and free of side effects.
+	 */
+	default boolean partsPush(net.minecraft.world.entity.Entity e) {
+		return true;
+	}
 }

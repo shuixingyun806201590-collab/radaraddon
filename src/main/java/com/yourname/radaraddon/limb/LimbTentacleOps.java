@@ -21,7 +21,8 @@ import net.minecraftforge.common.Tags;
 
 /**
  * LIMB-10 (user 11-18 「玩家在驾驶座或者有驾驶员时可以操纵这个机械触手」): the driver's tentacle orders (LimbTentaclePacket), on
- * the server's main thread. The sender must sit on a Create seat on a ship with tentacles; what the crosshair was on is
+ * the server's main thread. The sender must sit on a Create seat on a ship with tentacles, or (LIMB-11) wear the control
+ * helmet of that ship's station (#controlAt); what the crosshair was on is
  * checked again here (the living thing exists, is near and may be grabbed; the block is solid; a ship's block is another
  * ship's) and the order must be one the wheel offers for it (LimbTentacleWheel#offered). The tentacle that does it: for a
  * grab, the nearest free one that reaches the target ("有一定的智能"); for what is held, the ones holding; draw back: all.
@@ -39,12 +40,12 @@ public final class LimbTentacleOps {
 		if (p == null || !p.isAlive() || p.isSpectator()) {
 			return;
 		}
-		if (!(p.getVehicle() instanceof SeatEntity seat)) {
+		ServerLevel level = p.serverLevel();
+		BlockPos at = controlAt(p);
+		if (at == null) {
 			say(p, LimbTentacleWheel.refusal(false, 0.0, false, false, false, false, false));
 			return;
 		}
-		ServerLevel level = p.serverLevel();
-		BlockPos at = seat.blockPosition();
 		Object ship = VsPhysics.shipAt(level, at);
 		if (ship == null) {
 			return;
@@ -126,6 +127,20 @@ public final class LimbTentacleOps {
 			case LimbTentacleWheel.LIFT_SHIP, LimbTentacleWheel.STING, LimbTentacleWheel.SWARM -> ship(p, ship, ts, other, hit, face, m.order);
 			default -> say(p, "not_offered");
 		}
+	}
+
+	/**
+	 * Where {@code p} commands tentacles from: the Create seat they sit on, on a ship with tentacles; else the station their
+	 * control helmet commands (LIMB-11 LimbStation#link); null: neither.
+	 */
+	@Nullable
+	static BlockPos controlAt(ServerPlayer p) {
+		if (p.getVehicle() instanceof SeatEntity seat && VsPhysics.shipAt(p.serverLevel(), seat.blockPosition()) != null
+				&& !tentacles(p.serverLevel(), seat.blockPosition()).isEmpty()) {
+			return seat.blockPosition();
+		}
+		LimbStationBlockEntity st = LimbStation.link(p);
+		return st == null ? null : st.getBlockPos();
 	}
 
 	/** The nearest free tentacle (nothing held, no task) whose reach takes in {@code at}; null: none. */

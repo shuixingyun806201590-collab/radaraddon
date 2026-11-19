@@ -95,34 +95,32 @@ public final class LimbTentacleClient {
 
 	/** The wheel on what the crosshair is on now. */
 	static void open(Minecraft mc, LocalPlayer p, int hold) {
+		LimbAimHit a = aim(mc, p, seatShip);
+		LimbTentacleOverlay.open(mc, LimbTentacleWheel.options(a.aim, hold), a.aim, a.hit, a.block, a.face, a.entity);
+	}
+
+	/**
+	 * What the crosshair is on (the wheel; LIMB-11 the control helmet): {@link #RANGE} blocks along the look, ships' blocks
+	 * too (VS clipIncludeShips) past ship {@code skipShip} (the driver's own; 0 none), and living things before the block -
+	 * not the player, nor one riding the same seat.
+	 */
+	static LimbAimHit aim(Minecraft mc, LocalPlayer p, long skipShip) {
 		Vec3 eye = p.getEyePosition(1.0F), look = p.getViewVector(1.0F), end = eye.add(look.scale(RANGE));
 		BlockHitResult bh = RaycastUtilsKt.clipIncludeShips(mc.level, new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p), true,
-				seatShip >= 0L ? seatShip : null);   // past the driver's own ship
+				skipShip > 0L ? skipShip : null);
 		Vec3 blockAt = bh == null || bh.getType() == HitResult.Type.MISS ? null : bh.getLocation();
 		Vec3 reach = blockAt != null ? blockAt : end;
 		EntityHitResult eh = ProjectileUtil.getEntityHitResult(mc.level, p, eye, reach, new AABB(eye, reach).inflate(1.0),
-				x -> x instanceof LivingEntity && x.isAlive() && !x.isSpectator() && x != p && x.getVehicle() != p.getVehicle());
-		int aim;
-		Vec3 hit;
-		long block = 0L;
-		int face = -1, entity = -1;
+				x -> x instanceof LivingEntity && x.isAlive() && !x.isSpectator() && x != p && (p.getVehicle() == null || x.getVehicle() != p.getVehicle()));
 		if (eh != null) {
-			Entity x = eh.getEntity();
-			aim = LimbTentacleWheel.AIM_MOB;
-			hit = eh.getLocation();
-			entity = x.getId();
-		} else if (blockAt != null) {
-			BlockPos bp = bh.getBlockPos();
-			face = bh.getDirection().get3DDataValue();
-			boolean onShip = com.yourname.radaraddon.vs2.VS2ReflectionHelper.isOfficialShipyardChunk(mc.level, bp.getX() >> 4, bp.getZ() >> 4);
-			aim = LimbTentacleWheel.aimOf(true, bh.getDirection().getStepY(), onShip, false);
-			hit = blockAt;
-			block = bp.asLong();
-		} else {
-			aim = LimbTentacleWheel.AIM_NONE;
-			hit = end;
+			return new LimbAimHit(LimbTentacleWheel.AIM_MOB, eh.getLocation(), 0L, -1, eh.getEntity().getId());
 		}
-		LimbTentacleOverlay.open(mc, LimbTentacleWheel.options(aim, hold), aim, hit, block, face, entity);
+		if (blockAt != null) {
+			BlockPos bp = bh.getBlockPos();
+			boolean onShip = com.yourname.radaraddon.vs2.VS2ReflectionHelper.isOfficialShipyardChunk(mc.level, bp.getX() >> 4, bp.getZ() >> 4);
+			return new LimbAimHit(LimbTentacleWheel.aimOf(true, bh.getDirection().getStepY(), onShip, false), blockAt, bp.asLong(), bh.getDirection().get3DDataValue(), -1);
+		}
+		return new LimbAimHit(LimbTentacleWheel.AIM_NONE, end, 0L, -1, -1);
 	}
 
 	/** The tentacles (client block entities: assembled, a claw on the tip) round {@code seat} in its ship's yard. */

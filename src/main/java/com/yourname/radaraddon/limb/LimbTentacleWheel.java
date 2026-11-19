@@ -69,6 +69,30 @@ public final class LimbTentacleWheel {
 	}
 
 	/**
+	 * LIMB-11 (user 11-18 「可以使用快捷键操控而不是轮盘了」): the control helmet's keys (Alt + 1 … 8 by default), each one kind
+	 * of order: grab (a living thing; a ship: lift it), strike (holding: slam; a ship: sting it), fling, put here, let go,
+	 * hold on (the ground: brace; a ceiling / wall: hang), swarm, draw back. Their lang suffixes (key.radaraddon.limb_*).
+	 */
+	public static final int K_GRAB = 0, K_STRIKE = 1, K_FLING = 2, K_PLACE = 3, K_RELEASE = 4, K_ANCHOR = 5, K_SWARM = 6, K_RETRACT = 7, KEY_COUNT = 8;
+	public static final String[] KEY_NAMES = {"grab", "strike", "fling", "place", "release", "anchor", "swarm", "retract"};
+
+	/** The order key {@code key} gives for this aim and hold: one the wheel would offer (-1: none - the key does nothing there). */
+	public static int keyOrder(int key, int aim, int hold) {
+		int o = switch (key) {
+			case K_GRAB -> aim == AIM_SHIP ? LIFT_SHIP : GRAB;
+			case K_STRIKE -> hold != HOLD_NONE ? SLAM : STING;
+			case K_FLING -> FLING;
+			case K_PLACE -> PLACE;
+			case K_RELEASE -> RELEASE;
+			case K_ANCHOR -> aim == AIM_GROUND ? BRACE : HANG;
+			case K_SWARM -> SWARM;
+			case K_RETRACT -> RETRACT;
+			default -> -1;
+		};
+		return o >= 0 && offered(o, aim, hold) ? o : -1;
+	}
+
+	/**
 	 * Why the server refuses an order (a lang key suffix, message.radaraddon.limb_tentacle.say.*), or null: the sender not on
 	 * a seat ({@code seated}), the target {@code distance} from their eye past {@link #RANGE} (or not a number); for a grab
 	 * also a boss, a player while PvP is off ({@code pvp}: the server allows it and the driver may harm them), a player who

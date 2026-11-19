@@ -42,6 +42,15 @@ public final class LimbRegistry {
 	public static final RegistryObject<BlockEntityType<LimbBaseBlockEntity>> BASE_BE = BES.register("limb_base",
 			() -> BlockEntityType.Builder.of((pos, state) -> new LimbBaseBlockEntity(LimbRegistry.BASE_BE.get(), pos, state), BASE.get())
 					.build(null));
+	// LIMB-11: the limb control station (block, item, block entity, menu) and its control helmet (new ids only)
+	public static final RegistryObject<Block> STATION = BLOCKS.register("limb_station", LimbStationBlock::new);
+	public static final RegistryObject<Item> STATION_ITEM = ITEMS.register("limb_station", () -> new BlockItem(STATION.get(), new Item.Properties()));
+	public static final RegistryObject<Item> HELMET = ITEMS.register("limb_helmet", LimbHelmetItem::new);
+	public static final RegistryObject<BlockEntityType<LimbStationBlockEntity>> STATION_BE = BES.register("limb_station",
+			() -> BlockEntityType.Builder.of(LimbStationBlockEntity::new, STATION.get()).build(null));
+	public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS = DeferredRegister.create(ForgeRegistries.MENU_TYPES, "radaraddon");
+	public static final RegistryObject<net.minecraft.world.inventory.MenuType<LimbStationMenu>> STATION_MENU = MENUS.register("limb_station",
+			() -> net.minecraftforge.common.extensions.IForgeMenuType.create((id, inv, buf) -> new LimbStationMenu(id, inv, buf.readBlockPos())));
 	// LIMB-4: broken-off leg parts falling to the ground (new id; not saved, no drops)
 	public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, "radaraddon");
 	public static final RegistryObject<EntityType<LimbDebrisEntity>> DEBRIS = ENTITIES.register("limb_debris",
@@ -55,6 +64,7 @@ public final class LimbRegistry {
 		ITEMS.register(bus);
 		BES.register(bus);
 		ENTITIES.register(bus);   // LIMB-4
+		MENUS.register(bus);   // LIMB-11
 		bus.addListener(LimbSegmentEdit::commonSetup);   // LIMB-8: a wrench on a joint of the moving leg
 	}
 }

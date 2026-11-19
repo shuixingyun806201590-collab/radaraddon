@@ -59,12 +59,30 @@ public final class LimbTentacle {
 	public static final double STING_BACK = 2.5, STING_IN = 0.6, PULL_OUT = 3.0;
 	/** Standing by: the rise and the curl over (degrees over the whole tentacle), the wave (degrees at the tip, Hz, radians a joint). */
 	public static final double STANDBY_RISE = 75.0, STANDBY_CURL = -85.0, WAVE_PITCH = 4.0, WAVE_YAW = 7.0, WAVE_HZ = 0.17, WAVE_STEP = 0.35;
-	/** A grab closes within this of the target's middle (plus half its width); gives up after this many ticks. */
-	public static final double GRAB_REACH = 0.9;
+	/**
+	 * A grab closes with the grip point this near the target's box (blocks); gives up after GRAB_TICKS. (Real client 11-19:
+	 * measured from the target's middle - 0.9 plus half its width - the jaws touched it first and pushed a villager 8
+	 * blocks along the ground before closing.)
+	 */
+	public static final double GRAB_REACH = 1.5;
 	public static final int GRAB_TICKS = 200;
+	/**
+	 * A grab slows from {@link #SPEED} to this share of it within {@link #GRAB_SLOW} blocks of the target: the moving
+	 * segments are Create contraptions and shove what they touch (real client 11-19: at full speed the claw swatted the
+	 * villager 20 blocks aside and 40 up before closing on it in the air).
+	 */
+	public static final double GRAB_SLOW = 5.0, GRAB_SLOW_MIN = 0.25;
 	/** Slam: the raise above the grip (blocks), its damage (half hearts), most ticks a stage; fling: the let-go speed (blocks/tick). */
 	public static final double SLAM_RAISE = 5.0, SLAM_DAMAGE = 12.0, FLING_UP = 1.8, FLING_OUT = 0.7;
-	public static final int STRIKE_TICKS = 14;
+	/**
+	 * A slam's strike lands when the held thing's feet are this near the ground under it (blocks), or the claw is on the
+	 * strike point; it gives up after STRIKE_TICKS without landing - nothing hurt, still held (real client 11-19: the hit
+	 * came on a 14-tick time-out 15 blocks up, the mob was dropped and the fall killed it, whatever the attack setting).
+	 */
+	public static final double STRIKE_LAND = 0.35;
+	public static final int STRIKE_TICKS = 40;
+	/** A held thing is lifted at most this far (blocks) out of the ground the claw goes through; deeper, it stays put. */
+	public static final double FREE_LIFT = 3.0;
 
 	private int mode = REST;
 	@Nullable
@@ -99,6 +117,8 @@ public final class LimbTentacle {
 	private double[] gripLocal;
 	// LIMB-10 D: the target ship (its id), the claw's point on it (its shipyard), the sting's way in (world), the formation flag
 	private long shipId = -1L;
+	/** LIMB-11: the ship's station settings this tick (no station: LimbStationSettings#DEFAULT). */
+	private LimbStationSettings set = LimbStationSettings.DEFAULT;
 	@Nullable
 	private Vec3 shipLocal, stingDir;
 	private boolean lift, swarm, autoSlam;
@@ -216,6 +236,23 @@ public final class LimbTentacle {
 		claw(false);
 	}
 
+	/** A strike's joint speed (deg/s): SPEED_FAST times the station's swing. */
+	private double fast() {
+		return SPEED_FAST * set.swingK();
+	}
+
+	/** LIMB-11: the living thing it is reaching for (null: none). */
+	@Nullable
+	public UUID grabTarget() {
+		return task == TASK_GRAB ? grabId : null;
+	}
+
+	/** LIMB-11 (the station's automatic grab): grab {@code e} and slam it once held. */
+	public void grabAndStrike(LivingEntity e) {
+		grab(e, null);
+		autoSlam = true;
+	}
+
 	/** LIMB-10 D: the ship it holds or stings (-1: none). */
 	public long targetShip() {
 		return shipId;
@@ -324,6 +361,7 @@ public final class LimbTentacle {
 		}
 		Object ship = VsPhysics.shipAt(level, pos);
 		long now = level.getGameTime();
+		set = LimbStation.settings(VsPhysics.shipId(ship), now);   // LIMB-11: the ship's station (swing, attack, stand-by pose)
 		claw += Math.max(-CLAW_STEP, Math.min(CLAW_STEP, clawWant - claw));
 		gripPrev = grip;
 		gripLocal = LimbTentacleIK.forward(f2, h, s.values(), gripRest, null, null);
@@ -345,7 +383,7 @@ public final class LimbTentacle {
 				residual = LimbTentacleIK.solveTick(f2, h, gripRest, values, t, a);
 			}
 		} else {
-			standby(h, values, now / 20.0 + phaseOf(pos));
+			standby(h, values, now / 20.0 + phaseOf(pos), set.standby);
 			residual = Double.NaN;
 			if (heldId == null && task == TASK_NONE) {
 				clawWant = (float) (0.12 + 0.1 * Math.sin(2.0 * Math.PI * 0.23 * (now / 20.0 + phaseOf(pos))));   // the claw breathing
@@ -383,9 +421,9 @@ public final class LimbTentacle {
 					return;
 				}
 				Vec3 c = e.getBoundingBox().getCenter();
-				aim(c, null, SPEED);
+				aim(c, null, grabSpeed(grip == null ? Double.POSITIVE_INFINITY : grip.distanceTo(c)));
 				claw(true);
-				if (grip != null && grip.distanceTo(c) < GRAB_REACH + e.getBbWidth() / 2.0) {
+				if (grip != null && boxDistance(e.getBoundingBox(), grip) < GRAB_REACH) {
 					heldId = e.getUUID();
 					grabId = null;
 					claw(false);
@@ -421,7 +459,7 @@ public final class LimbTentacle {
 					if (top == null) {
 						top = grip.add(0.0, SLAM_RAISE, 0.0);
 					}
-					aim(top, null, SPEED_FAST);
+					aim(top, null, fast());
 					if (grip.distanceTo(top) < 1.0 || stageTicks > 12) {
 						stage = 1;
 						stageTicks = 0;
@@ -432,11 +470,22 @@ public final class LimbTentacle {
 				} else {
 					Vec3 g = point != null ? point : groundBelow(level, grip);
 					Vec3 strike = g.add(0.0, held == null ? 0.5 : held.getBbHeight() / 2.0, 0.0);
-					aim(strike, null, SPEED_FAST);
-					if (grip.distanceTo(strike) < 1.0 || stageTicks > STRIKE_TICKS) {
+					aim(strike, null, fast());
+					boolean landed = grip.distanceTo(strike) < 1.0
+							|| held != null && held.getY() - groundBelow(level, held.position().add(0.0, 0.1, 0.0)).y < STRIKE_LAND;
+					if (!landed && stageTicks > STRIKE_TICKS) {
+						say(level, "slam_missed");   // could not bring it down: still held, never dropped from the air
+						task = TASK_HOLD;
+						stage = 0;
+						top = null;
+						point = null;
+						return;
+					}
+					if (landed) {
+						follow(level);   // to the claw now (a strike can cover 19 blocks in a tick: it was still up where the claw was)
 						double v = gripPrev == null ? 0.0 : grip.distanceTo(gripPrev) * 20.0;
 						if (held instanceof LivingEntity le) {
-							le.hurt(source(level), (float) (SLAM_DAMAGE + Math.min(8.0, v * 0.5)));
+							le.hurt(source(level), (float) ((SLAM_DAMAGE + Math.min(8.0, v * 0.5)) * set.attackK()));
 						}
 						level.sendParticles(ParticleTypes.EXPLOSION, grip.x, grip.y, grip.z, 2, 0.4, 0.2, 0.4, 0.0);
 						level.playSound(null, BlockPos.containing(grip), SoundEvents.IRON_GOLEM_ATTACK, SoundSource.NEUTRAL, 1.4F, 0.7F);
@@ -460,18 +509,18 @@ public final class LimbTentacle {
 				}
 				if (stage == 0) {
 					// swing low and in toward the base
-					aim(base.add(fwd.scale(reach * 0.3)).add(0.0, reach * 0.05, 0.0), null, SPEED_FAST);
+					aim(base.add(fwd.scale(reach * 0.3)).add(0.0, reach * 0.05, 0.0), null, fast());
 					if (stageTicks > 10) {
 						stage = 1;
 						stageTicks = 0;
 					}
 				} else {
 					top = base.add(fwd.scale(reach * 0.35)).add(0.0, reach * 0.7, 0.0);
-					aim(top, null, SPEED_FAST);
+					aim(top, null, fast());
 					if (stageTicks >= 7 || grip.distanceTo(top) < 2.0) {
 						Vec3 out = new Vec3(fwd.x, 0.0, fwd.z);
-						out = out.lengthSqr() < 1.0e-6 ? Vec3.ZERO : out.normalize().scale(FLING_OUT);
-						letGo(new Vec3(out.x, FLING_UP, out.z));
+						out = out.lengthSqr() < 1.0e-6 ? Vec3.ZERO : out.normalize().scale(FLING_OUT * set.swingK());
+						letGo(new Vec3(out.x, FLING_UP * set.swingK(), out.z));
 						level.playSound(null, BlockPos.containing(grip), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.NEUTRAL, 1.4F, 0.6F);
 						say(level, "flung");
 						task = TASK_NONE;
@@ -542,7 +591,16 @@ public final class LimbTentacle {
 				}
 				Vec3 at = point.add(0.0, (held == null ? 0.5 : held.getBbHeight() / 2.0) + 0.1, 0.0);
 				aim(at, null, SPEED);
-				if (grip.distanceTo(at) < 0.5 || stageTicks > GRAB_TICKS) {
+				boolean down = grip.distanceTo(at) < 0.5
+						|| held != null && held.getY() - groundBelow(level, held.position().add(0.0, 0.1, 0.0)).y < STRIKE_LAND;
+				if (!down && stageTicks > GRAB_TICKS) {
+					say(level, "place_missed");   // the point out of reach: still held, not dropped from the air (as the slam)
+					task = TASK_HOLD;
+					point = null;
+					return;
+				}
+				if (down) {
+					follow(level);   // to the claw now, then let go there
 					letGo(Vec3.ZERO);
 					claw(true);
 					say(level, "placed");
@@ -594,10 +652,13 @@ public final class LimbTentacle {
 				// putting it down: the claw over the place, a little above; let go once there
 				Vec3 down = point.add(0.0, 1.5, 0.0);
 				aim(down, null, SPEED * 0.4);
-				if (grip.distanceTo(down) < 1.5 || stageTicks > GRAB_TICKS) {
+				if (grip.distanceTo(down) < 1.5) {
 					point = null;
 					say(level, "placed");
 					release();
+				} else if (stageTicks > GRAB_TICKS) {
+					point = null;
+					say(level, "place_missed");   // out of reach: still held (not let go in the air)
 				}
 				return;
 			}
@@ -620,10 +681,10 @@ public final class LimbTentacle {
 			}
 		} else {
 			Vec3 low = point == null ? groundBelow(level, grip) : point;
-			aim(low.add(0.0, 1.0, 0.0), null, SPEED_FAST);
+			aim(low.add(0.0, 1.0, 0.0), null, fast());
 			if (stageTicks > 22 || grip.distanceTo(low) < 2.5) {
 				slams++;
-				int hit = damageNear(level, VsPhysics.shipById(level, shipId), low, SLAM_DOSE, SLAM_CELLS);
+				int hit = damageNear(level, VsPhysics.shipById(level, shipId), low, SLAM_DOSE * set.attackK(), SLAM_CELLS);
 				level.sendParticles(ParticleTypes.EXPLOSION, low.x, low.y, low.z, 3, 0.8, 0.3, 0.8, 0.0);
 				level.playSound(null, BlockPos.containing(low), SoundEvents.GENERIC_EXPLODE, SoundSource.NEUTRAL, 1.0F, 0.8F);
 				say(level, hit > 0 ? "ship_slammed" : "ship_slam_missed");
@@ -652,7 +713,7 @@ public final class LimbTentacle {
 			}
 			return;
 		}
-		aim(at.add(stingDir.scale(STING_IN)), stingDir, SPEED_FAST);
+		aim(at.add(stingDir.scale(STING_IN)), stingDir, fast());
 		if (stageTicks < 6) {
 			return;
 		}
@@ -669,7 +730,7 @@ public final class LimbTentacle {
 				shipLocal = c;   // open here: in deeper
 				continue;
 			}
-			com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(level, cell, STING_DOSE, true);
+			com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(level, cell, STING_DOSE * set.attackK(), true);
 			struck = true;
 			break;
 		}
@@ -815,14 +876,57 @@ public final class LimbTentacle {
 		if (e == null || grip == null) {
 			return;
 		}
-		double y = grip.y - e.getBbHeight() / 2.0;
-		if (e instanceof ServerPlayer p) {
-			p.connection.teleport(grip.x, y, grip.z, p.getYRot(), p.getXRot());
-		} else {
-			e.teleportTo(grip.x, y, grip.z);
+		Vec3 at = free(level, e, new Vec3(grip.x, grip.y - e.getBbHeight() / 2.0, grip.z));
+		if (at != null) {   // null: the claw deep in the ground - it stays where it was (real client 11-19: held 5 under, suffocating)
+			if (e instanceof ServerPlayer p) {
+				p.connection.teleport(at.x, at.y, at.z, p.getYRot(), p.getXRot());
+			} else {
+				e.teleportTo(at.x, at.y, at.z);
+			}
 		}
 		e.setDeltaMovement(Vec3.ZERO);
 		e.fallDistance = 0.0F;
+	}
+
+	/**
+	 * Where {@code e} (feet at {@code at}) fits clear of the world's blocks: there, or lifted up to {@link #FREE_LIFT} out
+	 * of the ground; null when not even that (the arm's way runs through the ground: blocks, not the arm, would crush it).
+	 */
+	@Nullable
+	static Vec3 free(ServerLevel level, Entity e, Vec3 at) {
+		net.minecraft.world.phys.AABB box = e.getBoundingBox().move(at.subtract(e.position()));
+		for (double up = 0.0; up <= FREE_LIFT; up += 0.25) {
+			if (clearOfBlocks(level, e, box.move(0.0, up, 0.0))) {
+				return at.add(0.0, up, 0.0);
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * No world block in {@code box}. Blocks only: Level#noCollision also counts collidable entities (real client 11-19, the
+	 * full run: something collidable at the claw - every lift refused, the villager left on the ground and let go as torn
+	 * away).
+	 */
+	static boolean clearOfBlocks(ServerLevel level, Entity e, net.minecraft.world.phys.AABB box) {
+		for (net.minecraft.world.phys.shapes.VoxelShape s : level.getBlockCollisions(e, box)) {
+			if (!s.isEmpty()) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** How far point {@code p} is from box {@code b} (0 inside). */
+	static double boxDistance(net.minecraft.world.phys.AABB b, Vec3 p) {
+		double dx = Math.max(Math.max(b.minX - p.x, 0.0), p.x - b.maxX), dy = Math.max(Math.max(b.minY - p.y, 0.0), p.y - b.maxY);
+		double dz = Math.max(Math.max(b.minZ - p.z, 0.0), p.z - b.maxZ);
+		return Math.sqrt(dx * dx + dy * dy + dz * dz);
+	}
+
+	/** A grab's joint speed with the claw {@code d} blocks from the target (deg/s): slower near it (#GRAB_SLOW). */
+	static double grabSpeed(double d) {
+		return SPEED * Math.max(GRAB_SLOW_MIN, Math.min(1.0, d / GRAB_SLOW));
 	}
 
 	/** Lets go of the held thing with velocity {@code v} (blocks/tick). */
@@ -881,12 +985,23 @@ public final class LimbTentacle {
 	 * {@link #WAVE_YAW} at the tip, a third of that at the base. In place; each joint within its limits.
 	 */
 	public static void standby(int[][] hinges, double[] values, double t) {
+		standby(hinges, values, t, LimbStationRules.STANDBY_SCORPION);
+	}
+
+	/**
+	 * LIMB-11: the stand-by pose by the station's choice (LimbStationRules): the scorpion's tail; coiled (each joint bent the
+	 * same way, a loose spiral by the base); ready (the first joints rising a little, the rest reaching ahead and dipping).
+	 * The same wave on each. In place; each joint within its limits.
+	 */
+	public static void standby(int[][] hinges, double[] values, double t, int style) {
 		int n = hinges.length;
 		int third = Math.max(1, (int) Math.round(n * 0.35));
 		double w = 2.0 * Math.PI * WAVE_HZ;
 		for (int j = 0; j < n; j++) {
 			double frac = n == 1 ? 1.0 : j / (double) (n - 1);
-			double pose = j < third ? STANDBY_RISE / third : j >= n - third ? STANDBY_CURL / third : 0.0;
+			double pose = style == LimbStationRules.STANDBY_COIL ? 300.0 / Math.max(1, n)
+					: style == LimbStationRules.STANDBY_READY ? (j < third ? 30.0 / third : -12.0 / Math.max(1, n - third))
+					: j < third ? STANDBY_RISE / third : j >= n - third ? STANDBY_CURL / third : 0.0;
 			double amp = 0.33 + 0.67 * frac;
 			double pitch = pose + WAVE_PITCH * amp * Math.sin(w * t - WAVE_STEP * j);
 			double yaw = WAVE_YAW * amp * Math.sin(0.7 * w * t - WAVE_STEP * j + 1.3);

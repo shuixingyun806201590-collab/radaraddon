@@ -1665,6 +1665,11 @@ public final class LimbGameTest {
 				set.add(p.getX(), p.getY(), p.getZ());
 			}
 		}
+		if (sStationOn) {   // LIMB-11 scene S: a limb control station on the body's back, behind the tentacle
+			sStationBuilt = o.offset(1, 2, len / 2 + 1);
+			level.setBlock(sStationBuilt, LimbRegistry.STATION.get().defaultBlockState().setValue(com.yourname.radaraddon.limb.LimbStationBlock.FACING, Direction.SOUTH), 3);
+			set.add(sStationBuilt.getX(), sStationBuilt.getY(), sStationBuilt.getZ());
+		}
 		int pairs = n / 2;
 		for (int k = 0; k < pairs; k++) {
 			// hips along the side: 1, 5, (9), len - 2; the outer pairs at the body's side, the inner ones a block out
@@ -3276,6 +3281,286 @@ public final class LimbGameTest {
 		return true;
 	}
 
+	// Scene S (LIMB-11): the limb control station and its helmet. The plain quadruped with a 12-joint tentacle and a station
+	// on its back (no seat: every order comes through the helmet), a second station on the ground. The player (camera, not
+	// seated) opens the ship's station (its screen), takes a helmet, sets attack 50 %, the coiled stand-by, swing 150 %; the
+	// ground station refuses (not on a ship). Helmet on: linked, the HUD (shot); Alt+1 on a villager - grabbed; Alt+2 on the
+	// ground - slammed at half strength. A second helmet taken: the worn one stops working (server and HUD). The new one on;
+	// the automatic grab on (hostile mobs): a husk in reach is grabbed and slammed; off: another is left alone.
+	private static boolean sStationOn;
+	private static BlockPos sStationBuilt, sStation, sGround;
+	private static final java.util.UUID[] S_MOB = new java.util.UUID[3];
+	private static float sHp;
+
+	private static com.yourname.radaraddon.limb.LimbStationBlockEntity sBe(ServerLevel level, BlockPos p) {
+		return p != null && level.getBlockEntity(p) instanceof com.yourname.radaraddon.limb.LimbStationBlockEntity b ? b : null;
+	}
+
+	private static void sSend(int op, BlockPos at, int v) {
+		com.yourname.radaraddon.limb.LimbDriveNetwork.CHANNEL.sendToServer(new com.yourname.radaraddon.limb.LimbStationPacket(op, at, v));
+	}
+
+	private static int sHelmets(ServerPlayer p) {
+		int n = 0;
+		for (net.minecraft.world.item.ItemStack st : p.getInventory().items) {
+			n += st.getItem() instanceof com.yourname.radaraddon.limb.LimbHelmetItem ? 1 : 0;
+		}
+		return n + (p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).getItem() instanceof com.yourname.radaraddon.limb.LimbHelmetItem ? 1 : 0);
+	}
+
+	/** Scene S: the newest helmet in the inventory onto the head (the old one, if any, into the inventory). */
+	private static void sWear(ServerPlayer p) {
+		java.util.List<net.minecraft.world.item.ItemStack> inv = p.getInventory().items;
+		for (int i = inv.size() - 1; i >= 0; i--) {
+			if (inv.get(i).getItem() instanceof com.yourname.radaraddon.limb.LimbHelmetItem) {
+				net.minecraft.world.item.ItemStack h = inv.get(i);
+				inv.set(i, p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD));
+				p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, h);
+				return;
+			}
+		}
+	}
+
+	private static java.util.UUID sSpawn(ServerLevel level, net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.Mob> type, double x, double y, double z) {
+		net.minecraft.world.entity.Mob m = type.create(level);
+		m.moveTo(x, y, z, 0, 0);
+		m.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 20 * 900, 10, false, false));
+		m.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE, 20 * 900, 0, false, false));
+		level.addFreshEntity(m);
+		return m.getUUID();
+	}
+
+	/** Scene S: a mob's health (dead: 0; not there - despawned, never spawned: NaN). */
+	private static float sHealth(ServerLevel level, java.util.UUID id) {
+		if (id == null || !(level.getEntity(id) instanceof net.minecraft.world.entity.LivingEntity le)) return Float.NaN;
+		return le.isAlive() ? le.getHealth() : 0F;
+	}
+
+	private static net.minecraft.world.Difficulty sDifficulty;
+	private static boolean sTraceOn;
+	/** Scene S: suffocation hurts of the scene's mobs (run 7: the husk left 2 blocks in the ground after the slam); the
+	 * villager's highest above the ground before it is held (run 7: swatted 40 up by the claw coming at full speed). */
+	private static int sInWall;
+	/** Scene S: the scene's mobs that died (the automatic grab keeps at a hostile one: it may kill it). */
+	private static final boolean[] S_DEAD = new boolean[3];
+	private static double sLift;
+
+	/** Scene S: every hurt / death of the scene's mobs, with its cause (run 4: the villager and the husk gone after the slam). */
+	private static void sTrace() {
+		if (sTraceOn) return;
+		sTraceOn = true;
+		net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.entity.living.LivingHurtEvent ev) -> {
+			int i = java.util.Arrays.asList(S_MOB).indexOf(ev.getEntity().getUUID());
+			if (i >= 0 && "inWall".equals(ev.getSource().getMsgId())) sInWall++;
+			if (i >= 0) say(String.format(Locale.ROOT, "S trace mob %d hurt %.1f by %s (%s) at %.1f %.1f %.1f, health %.1f, in wall %s",
+					i, ev.getAmount(), ev.getSource().getMsgId(), ev.getSource().getEntity(), ev.getEntity().getX(), ev.getEntity().getY(), ev.getEntity().getZ(),
+					ev.getEntity().getHealth(), ev.getEntity().isInWall()));
+		});
+		net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.entity.living.LivingDeathEvent ev) -> {
+			int i = java.util.Arrays.asList(S_MOB).indexOf(ev.getEntity().getUUID());
+			if (i >= 0) S_DEAD[i] = true;
+			if (i >= 0) say(String.format(Locale.ROOT, "S trace mob %d died by %s at %.1f %.1f %.1f", i, ev.getSource().getMsgId(), ev.getEntity().getX(), ev.getEntity().getY(), ev.getEntity().getZ()));
+		});
+	}
+
+	private static boolean stationScene(IntegratedServer server, double t, int s) {
+		ServerLevel level = server.overworld();
+		Minecraft mc = Minecraft.getInstance();
+		int x0 = 310, z0 = 120;
+		int ISSUE = com.yourname.radaraddon.limb.LimbStationPacket.ISSUE;
+		switch (s) {
+			case 0 -> {
+				// built before the camera moves (11-18 run 1: the camera used the last scene's ground height, 63 above here: every
+				// "near the station" check failed); hostile mobs need a difficulty above peaceful (the husks)
+				server.submit(() -> {
+					sTrace();
+					sDifficulty = level.getDifficulty();
+					server.setDifficulty(net.minecraft.world.Difficulty.EASY, true);
+					if (player(server).isPassenger()) player(server).stopRiding();
+					// run 2: the chunk not loaded yet (the player not there) -> getHeight gave the world's floor, -64, and the clearing
+					// dug through the bedrock: the ship fell into the void. Load the chunk first; a floor below the world's is refused.
+					level.getChunk(x0 >> 4, z0 >> 4);
+					nGround = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0);
+					if (nGround <= level.getMinBuildHeight() + 1) throw new IllegalStateException("scene S: no ground at " + x0 + "," + z0 + " (" + nGround + ")");
+					for (BlockPos p : BlockPos.betweenClosed(new BlockPos(x0 - 16, nGround, z0 - 34), new BlockPos(x0 + 16, nGround + 20, z0 + 16))) {
+						level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+					}
+					for (BlockPos p : BlockPos.betweenClosed(new BlockPos(x0 - 16, nGround - 1, z0 - 34), new BlockPos(x0 + 16, nGround - 1, z0 + 16))) {
+						level.setBlock(p, Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+					}
+					uTentacleOn = true;
+					sStationOn = true;
+					// a 12-long body (runs 5 and 8: on an 8-long one the 24-block tentacle sticking out ahead, not yet assembled,
+					// tipped the ship onto its nose within 3 s - about as much turn about the front legs as the body's own)
+					nBuild(level, new BlockPos(x0, nGround, z0), 4, 12, false);
+					uTentacleOn = false;
+					sStationOn = false;
+					sGround = new BlockPos(x0 + 8, nGround, z0 + 6);
+					level.setBlock(sGround, LimbRegistry.STATION.get().defaultBlockState(), 3);
+				}).join();
+				camera(x0 + 6, nGround + 3.5, z0 + 11, x0 + 1.5, nGround + 2.5, z0 + 7.5);
+			}
+			case 1 -> {
+				if (!wait(t, 3.0)) return true;
+				server.execute(() -> {
+					ServerShip sh = nWalker;
+					org.joml.primitives.AABBic box = sh == null ? null : sh.getShipAABB();
+					// the base nearest where the tentacle was built (run 5: the walker stands up in these 3 s - its body rose past
+					// the old 0.6-block match and no base was found); the legs' bases are 2+ blocks further
+					double best = 2.5;
+					for (int x = box == null ? 1 : box.minX(); box != null && x <= box.maxX(); x++) for (int y = box.minY(); y <= box.maxY(); y++) for (int z = box.minZ(); z <= box.maxZ(); z++) {
+						BlockPos p = new BlockPos(x, y, z);
+						double d = level.getBlockEntity(p) instanceof LimbBaseBlockEntity ? shipToWorld(sh, Vec3.atCenterOf(p)).distanceTo(Vec3.atCenterOf(uBuilt)) : 99;
+						if (d < best) {
+							best = d;
+							uBase = p;
+						}
+						if (sBe(level, p) != null) sStation = p;
+					}
+					say(String.format(Locale.ROOT, "S tentacle base %s, %.2f from where it was built", uBase, best));
+					LimbBaseBlockEntity b = uBase == null ? null : be(level, uBase);
+					if (b != null) b.requestToggle(player(server));
+				});
+			}
+			case 2 -> {
+				if (!wait(t, 3.0)) return true;
+				boolean ok = server.submit(() -> {
+					LimbBaseBlockEntity b = uBase == null ? null : be(level, uBase);
+					com.yourname.radaraddon.limb.LimbStationBlockEntity st = sBe(level, sStation), gr = sBe(level, sGround);
+					check(b != null && b.tentacle(), "S the tentacle assembled; the station found on the ship (" + sStation + ")");
+					check(st != null && st.onShip() && gr != null && !gr.onShip(), "S the ship's station is on a ship, the ground one is not");
+					if (st != null) net.minecraftforge.network.NetworkHooks.openScreen(player(server), st, sStation);
+					return st != null;
+				}).join();
+				mc.options.hideGui = false;
+				if (!ok) return true;
+			}
+			case 3 -> {
+				if (!wait(t, 1.5)) return true;
+				check(mc.screen instanceof com.yourname.radaraddon.client.LimbStationScreen, "S the station's screen opened (" + mc.screen + ")");
+				shot("S-01-gui");
+				sSend(ISSUE, sStation, 0);
+				sSend(ISSUE, sGround, 0);
+			}
+			case 4 -> {
+				if (!wait(t, 1.0)) return true;
+				String st = server.submit(() -> {
+					ServerPlayer p = player(server);
+					net.minecraft.world.item.ItemStack h = net.minecraft.world.item.ItemStack.EMPTY;
+					for (net.minecraft.world.item.ItemStack i : p.getInventory().items) if (i.getItem() instanceof com.yourname.radaraddon.limb.LimbHelmetItem) h = i;
+					BlockPos bound = com.yourname.radaraddon.limb.LimbHelmetItem.station(h);
+					return sHelmets(p) + " " + sStation.equals(bound) + " " + sBe(level, sGround).holder().isEmpty();
+				}).join();
+				check("1 true true".equals(st), "S one helmet taken, bound to the ship's station; the ground station gave none (helmets, bound, ground empty: " + st + ")");
+				sSend(com.yourname.radaraddon.limb.LimbStationPacket.ATTACK, sStation, 50);
+				sSend(com.yourname.radaraddon.limb.LimbStationPacket.STANDBY, sStation, com.yourname.radaraddon.limb.LimbStationRules.STANDBY_COIL);
+				sSend(com.yourname.radaraddon.limb.LimbStationPacket.SWING, sStation, 150);
+			}
+			case 5 -> {
+				if (!wait(t, 1.0)) return true;
+				String srv = server.submit(() -> { var b = sBe(level, sStation); return b.attack() + " " + b.standby() + " " + b.swing(); }).join();
+				var cb = mc.level.getBlockEntity(sStation) instanceof com.yourname.radaraddon.limb.LimbStationBlockEntity c ? c : null;
+				String cli = cb == null ? "-" : cb.attack() + " " + cb.standby() + " " + cb.swing();
+				check("50 1 150".equals(srv) && srv.equals(cli), "S settings set (attack, stand-by, swing): server " + srv + ", the screen " + cli);
+				shot("S-02-gui-set");
+				// as Esc does (run 3: mc.setScreen(null) sent no close: the server kept the slot-less station menu open and never
+				// sent the player's armour slot, so the client never saw the helmet on its head)
+				mc.player.closeContainer();
+				server.execute(() -> sWear(player(server)));
+			}
+			case 6 -> {
+				if (!wait(t, 2.0)) return true;
+				int srv = server.submit(() -> com.yourname.radaraddon.limb.LimbStation.status(player(server))).join();
+				check(srv == com.yourname.radaraddon.limb.LimbStationRules.OK && com.yourname.radaraddon.client.LimbStationClient.linked(),
+						"S helmet on: linked (server status " + srv + ", HUD " + com.yourname.radaraddon.client.LimbStationClient.status() + ")");
+				S_MOB[0] = server.submit(() -> sSpawn(level, net.minecraft.world.entity.EntityType.VILLAGER, x0 + 2.5, nGround, z0 - 6.5)).join();
+				camera(x0 + 6, nGround + 3.5, z0 + 9, x0 + 2.5, nGround + 1.0, z0 - 6.5);
+			}
+			case 7 -> {
+				if (!wait(t, 1.5)) return true;
+				shot("S-03-hud");
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_GRAB);
+			}
+			case 8 -> {
+				server.execute(() -> {
+					var c = uCtl(level);
+					var e = S_MOB[0] == null ? null : level.getEntity(S_MOB[0]);
+					if (e != null && c != null && !S_MOB[0].equals(c.heldId())) sLift = Math.max(sLift, e.getY() - nGround);
+				});
+				if (mc.level != null && mc.level.getGameTime() % 4 == 0) server.execute(() -> {   // run 6: the villager held 5 blocks under the ground
+					var c = uCtl(level);
+					var e = S_MOB[0] == null ? null : level.getEntity(S_MOB[0]);
+					if (c != null && c.grip() != null) say(String.format(Locale.ROOT, "S trace grab task %d grip %.1f %.1f %.1f miss %.2f mob %s",
+							c.task(), c.grip().x, c.grip().y, c.grip().z, c.residual(), e == null ? "-" : String.format(Locale.ROOT, "%.1f %.1f %.1f", e.getX(), e.getY(), e.getZ())));
+				});
+				if (!wait(t, 7.0)) return true;
+				boolean held = server.submit(() -> uCtl(level) != null && S_MOB[0].equals(uCtl(level).heldId())).join();
+				check(held, "S Alt+1 (grab) on the villager: the tentacle holds it");
+				check(sLift < 2.0, String.format(Locale.ROOT, "S the claw closing on the villager did not swat it: at most %.1f above the ground before held", sLift));
+				sHp = server.submit(() -> sHealth(level, S_MOB[0])).join();
+				camera(x0 + 6, nGround + 3.5, z0 + 9, x0 - 4.5, nGround, z0 + 2.5);
+			}
+			case 9 -> {
+				if (!wait(t, 1.0)) return true;
+				shot("S-04-hud-holding");
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_STRIKE);
+			}
+			case 10 -> {
+				// run 6: the slam's hit came on the stage's time-out 15 blocks up, the villager dropped and the fall killed it -
+				// the claw, its target and the miss each tick
+				server.execute(() -> {
+					var c = uCtl(level);
+					if (c != null && c.grip() != null) say(String.format(Locale.ROOT, "S trace slam task %d grip %.1f %.1f %.1f target %s miss %.2f",
+							c.task(), c.grip().x, c.grip().y, c.grip().z, c.target() == null ? "-" : String.format(Locale.ROOT, "%.1f %.1f %.1f", c.target().x, c.target().y, c.target().z), c.residual()));
+				});
+				if (!wait(t, 4.0)) return true;
+				float hp = server.submit(() -> sHealth(level, S_MOB[0])).join();
+				check(hp > 0F && sHp - hp > 0.5F && sHp - hp <= 10.5F, String.format(Locale.ROOT,
+						"S Alt+2 (strike) holding it: slammed at the station's attack 50 %% (health %.1f -> %.1f; full strength takes 12-20)", sHp, hp));
+				sSend(ISSUE, sStation, 0);   // a second helmet: the worn one stops working
+			}
+			case 11 -> {
+				if (!wait(t, 1.5)) return true;
+				int srv = server.submit(() -> com.yourname.radaraddon.limb.LimbStation.status(player(server))).join();
+				int hud = com.yourname.radaraddon.client.LimbStationClient.status();
+				check(srv == com.yourname.radaraddon.limb.LimbStationRules.STALE && hud == srv, "S a newer helmet taken: the worn one stops working (server " + srv + ", HUD " + hud + ")");
+				shot("S-05-hud-stale");
+				server.execute(() -> sWear(player(server)));
+			}
+			case 12 -> {
+				if (!wait(t, 1.5)) return true;
+				int srv = server.submit(() -> com.yourname.radaraddon.limb.LimbStation.status(player(server))).join();
+				check(srv == com.yourname.radaraddon.limb.LimbStationRules.OK, "S the newest helmet on: linked again (" + srv + ")");
+				sSend(com.yourname.radaraddon.limb.LimbStationPacket.AUTO, sStation, com.yourname.radaraddon.limb.LimbStationRules.AUTO_MOBS);
+				S_MOB[1] = server.submit(() -> sSpawn(level, net.minecraft.world.entity.EntityType.HUSK, x0 + 4.5, nGround, z0 - 8.5)).join();
+			}
+			case 13 -> {
+				if (!wait(t, 10.0)) return true;
+				float hp = server.submit(() -> sHealth(level, S_MOB[1])).join();
+				check(Float.isFinite(hp) && hp < 20F || S_DEAD[1], String.format(Locale.ROOT, "S automatic grab on (hostile mobs): the husk in reach grabbed and slammed (health %.1f < 20, or killed: %s)", hp, S_DEAD[1]));
+				sSend(com.yourname.radaraddon.limb.LimbStationPacket.AUTO, sStation, 0);
+			}
+			case 14 -> {
+				if (!wait(t, 2.0)) return true;
+				S_MOB[2] = server.submit(() -> sSpawn(level, net.minecraft.world.entity.EntityType.HUSK, x0 - 1.5, nGround, z0 - 8.5)).join();
+			}
+			case 15 -> {
+				if (!wait(t, 8.0)) return true;
+				float hp = server.submit(() -> sHealth(level, S_MOB[2])).join();
+				boolean touched = server.submit(() -> uCtl(level) != null && (S_MOB[2].equals(uCtl(level).heldId()) || S_MOB[2].equals(uCtl(level).grabTarget()))).join();
+				check(Float.isFinite(hp) && hp >= 20F && !touched, String.format(Locale.ROOT, "S automatic grab off: the second husk left alone (health %.1f, taken %s)", hp, touched));
+				check(sInWall == 0, "S no mob held, slammed or let go inside the ground (suffocation hurts: " + sInWall + ")");
+			}
+			default -> {
+				mc.options.hideGui = true;
+				if (sDifficulty != null) server.execute(() -> server.setDifficulty(sDifficulty, true));
+				nWalker = null;
+				return false;
+			}
+		}
+		return true;
+	}
+
 	private static boolean driveScene(IntegratedServer server, double t, int s) {
 		ServerLevel level = server.overworld();
 		Minecraft mc = Minecraft.getInstance();
@@ -4072,6 +4357,15 @@ public final class LimbGameTest {
 				case 20 -> {
 					// LIMB-10 B: the driver's tentacle wheel (scene U; LIMB_SCENES=U - not in the default set)
 					if (!SCENES.contains("U") || !tentacleDriveScene(server, t, sub)) {
+						sub = 0;
+						step++;
+					} else if (nextAt < 0) {
+						sub++;
+					}
+				}
+				case 22 -> {
+					// LIMB-11: the limb control station and its helmet (scene S; LIMB_SCENES=S - not in the default set)
+					if (!SCENES.contains("S") || !stationScene(server, t, sub)) {
 						sub = 0;
 						step++;
 					} else if (nextAt < 0) {

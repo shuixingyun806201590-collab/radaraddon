@@ -1043,17 +1043,18 @@ def main():
     dnet, dpk, drv, dev, dcl = (rd(x) for x in ("limb/LimbDriveNetwork.java", "limb/LimbDrivePacket.java", "limb/LimbDrive.java",
                                                 "limb/LimbDriveEvents.java", "client/LimbDriveClient.java"))
     mod = rd("RadarAddonMod.java")
-    check('new ResourceLocation("radaraddon", "limb_drive")' in dnet and 'PROTOCOL = "3";' in dnet and "() -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals" in dnet
+    check('new ResourceLocation("radaraddon", "limb_drive")' in dnet and 'PROTOCOL = "4";' in dnet and "() -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals" in dnet
           and "CHANNEL.registerMessage(0, LimbDrivePacket.class, LimbDrivePacket::encode, LimbDrivePacket::decode, LimbDrivePacket::handle," in dnet
           and "Optional.of(NetworkDirection.PLAY_TO_SERVER)" in dnet and mod.count("LimbDriveNetwork.register();") == 1
           and "CHANNEL.registerMessage(1, LimbJointsPacket.class, LimbJointsPacket::encode, LimbJointsPacket::decode, LimbJointsPacket::handle," in dnet
-          and "Optional.of(NetworkDirection.PLAY_TO_CLIENT)" in dnet and dnet.count("CHANNEL.registerMessage(") == 3
+          and "Optional.of(NetworkDirection.PLAY_TO_CLIENT)" in dnet and dnet.count("CHANNEL.registerMessage(") == 5
           and "CHANNEL.registerMessage(2, LimbTentaclePacket.class, LimbTentaclePacket::encode, LimbTentaclePacket::decode, LimbTentaclePacket::handle," in dnet
-          and dnet.count("Optional.of(NetworkDirection.PLAY_TO_SERVER)") == 2
+          and dnet.count("Optional.of(NetworkDirection.PLAY_TO_SERVER)") == 3 and dnet.count("Optional.of(NetworkDirection.PLAY_TO_CLIENT)") == 2
+          and "CHANNEL.registerMessage(3, LimbStationPacket.class," in dnet and "CHANNEL.registerMessage(4, LimbStationStatePacket.class," in dnet
           and "LimbDrive" not in rd("network/RadarAddonNetwork.java") and "LimbJoints" not in rd("network/RadarAddonNetwork.java")
           and "LimbTentacle" not in rd("network/RadarAddonNetwork.java"),
-          "LIMB-5 / 7b / 10: its own channel radaraddon:limb_drive, protocol 3 (7b: 2; LIMB-10: the claw in id 1, the tentacle "
-          "orders id 2), id 0 / 2 client to server, id 1 the joints server to client, registered once from the mod (main channel untouched)")
+          "LIMB-5 / 7b / 10 / 11: its own channel radaraddon:limb_drive, protocol 4 (7b: 2; LIMB-10: 3 - the claw in id 1, the tentacle "
+          "orders id 2; LIMB-11: the station's screen id 3, the helmet's HUD id 4), registered once from the mod (main channel untouched)")
     check("buf.writeByte(m.keys);" in dpk and "buf.writeVarInt(m.seq);" in dpk and "new LimbDrivePacket(buf.readUnsignedByte(), buf.readVarInt())" in dpk
           and "this.keys = keys & LimbDriveLogic.ALL;" in dpk and "c.enqueueWork(() -> LimbDrive.receive(c.getSender(), m.keys, m.seq));" in dpk
           and "c.setPacketHandled(true);" in dpk,
@@ -1105,6 +1106,55 @@ def main():
           "LIMB-10 (user 11-18 「我们有现成的轮盘系统 直接移植就行」): the tentacle wheel is the radio's commo rose - long-press on the "
           "seat, the mouse eaten through the EoMouseInput chain (after the radio's), RadioRoseModel's cursor and sectors, RadioWheelChrome; "
           "no screen, no grabMouse / releaseMouse, no record")
+    # ---- LIMB-11 (user 11-18 「控制站 …… 头盔 …… 快捷键 …… hud」): the limb control station and its helmet ----
+    reg11, stb, sbe, sta, hel, ops11 = (rd(x) for x in ("limb/LimbRegistry.java", "limb/LimbStationBlock.java", "limb/LimbStationBlockEntity.java",
+                                                        "limb/LimbStation.java", "limb/LimbHelmetItem.java", "limb/LimbTentacleOps.java"))
+    keys11, hud11, scr11, tcl11 = (rd(x) for x in ("client/LimbHelmetKeys.java", "client/LimbHelmetHud.java", "client/LimbStationScreen.java", "client/LimbTentacleClient.java"))
+    blockstate = (RES / "assets/radaraddon/blockstates/limb_station.json").read_text(encoding="utf-8")
+    model = (RES / "assets/radaraddon/models/block/limb_station.json").read_text(encoding="utf-8")
+    check('BLOCKS.register("limb_station", LimbStationBlock::new)' in reg11 and 'ITEMS.register("limb_station"' in reg11
+          and 'ITEMS.register("limb_helmet", LimbHelmetItem::new)' in reg11 and 'BES.register("limb_station"' in reg11
+          and 'MENUS.register("limb_station"' in reg11 and "MENUS.register(bus);" in reg11
+          and '"radaraddon:block/search_radar"' in model and "radaraddon:block/limb_station" in blockstate
+          and not (RES / "data/radaraddon/recipes/limb_helmet.json").exists(),
+          "LIMB-11: new ids only (limb_station block / item / block entity / menu, limb_helmet item); the station wears the search "
+          "radar's model; the helmet has no recipe (only a station gives it out)")
+    check("if (!be.onShip()) {" in sta and 'say(p, "off_ship");' in sta and "ShipBlockAccess.isPlayerNear(p, p.level(), pos, LimbStationRules.ISSUE_RANGE)" in sta
+          and "token = UUID.randomUUID();" in sbe and "NBT_TOKEN" not in body(sbe, "public CompoundTag getUpdateTag()")
+          and "be.accepts(token)" in sta and 'p.level().dimension().location().toString().equals(LimbHelmetItem.dimension(h))' in sta,
+          "LIMB-11: a helmet is given out only at the station (in reach) and only on a ship; each one a new token (the older stop "
+          "working); the token is never sent to clients; the link checks the dimension, the token, the ship and the range")
+    check("LimbStationRules.clampSwing(value)" in sbe and "LimbStationRules.clampAttack(value)" in sbe and "LimbStationRules.clampAuto(value)" in sbe
+          and "BY_SHIP.clear();" in sta and "LimbStation.clear();" in rd("limb/LimbStationEvents.java")
+          and "set = LimbStation.settings(VsPhysics.shipId(ship), now);" in rd("limb/LimbTentacle.java")
+          and "IffRegistry.isFriend(level, ownId, oid)" in sta and "c.grabAndStrike(mob);" in sta,
+          "LIMB-11: settings clamped on the server; the per-ship table emptied when the server stops; the tentacles read their "
+          "ship's settings every tick; the automatic grab skips IFF friends and slams what it grabs")
+    check("LimbStationBlockEntity st = LimbStation.link(p);" in body(ops11, "static BlockPos controlAt(ServerPlayer p)")
+          and "BlockPos at = controlAt(p);" in ops11 and "KeyModifier.ALT" in keys11 and "LimbTentacleWheel.keyOrder(i, aim, LimbStationClient.hold())" in keys11
+          and "HmdSymbology.applyHudPalette();" in hud11 and "HmdSymbology.restoreHudPalette();" in hud11
+          and "RadarWorkstationUi.drawMilFrame(" in scr11 and "new KeyBindsScreen(this, minecraft.options)" in scr11
+          and "(p.getVehicle() == null || x.getVehicle() != p.getVehicle())" in tcl11,
+          "LIMB-11: orders from the seat or from the station a linked helmet commands (the server's check); Alt + 1..8 through "
+          "the wheel's rules; the HUD in the HMD's palette (restored after), the screen in the workstation frame with a rebind button; "
+          "the crosshair finds living things for a player not on a seat too")
+    # LIMB-11 real client 11-19 (lessons/tentacle-strike-in-game.md): what the runs found, kept fixed
+    ten11 = rd("limb/LimbTentacle.java")
+    check("boolean landed = grip.distanceTo(strike) < 1.0" in ten11 and 'say(level, "slam_missed");' in ten11 and 'say(level, "place_missed");' in ten11
+          and "static boolean clearOfBlocks(" in ten11 and "level.noCollision(" not in ten11
+          and "boxDistance(e.getBoundingBox(), grip) < GRAB_REACH" in ten11 and "grabSpeed(" in ten11
+          and "return !tentacle();" in rd("limb/LimbBaseBlockEntity.java") and "w.partsPush(e)" in rd("crane/rig/CranePartEntity.java")
+          and "VsPhysics.shipId(VsPhysics.entityShip(e)) == ownId" in sta and "worldBounds(ship)" not in sta,
+          "LIMB-11 real client: a slam hurts only on landing and a put only lets go there (else still held); a held thing is kept "
+          "out of blocks (not of entities); a grab closes on the target's box, slowing near it; tentacle segments shove nothing "
+          "(legs and cranes as before); the station's crew by VsPhysics#entityShip, not its box")
+    en11 = json.loads((RES / "assets/radaraddon/lang/en_us.json").read_text(encoding="utf-8"))
+    zh11 = json.loads((RES / "assets/radaraddon/lang/zh_cn.json").read_text(encoding="utf-8"))
+    names11 = re.findall(r'"(\w+)"', re.search(r"KEY_NAMES = \{([^}]*)\}", rd("limb/LimbTentacleWheel.java")).group(1))
+    need11 = ["message.radaraddon.limb_station.key." + n for n in names11] + ["message.radaraddon.limb_tentacle.did.slam_missed",
+              "message.radaraddon.limb_tentacle.did.place_missed", "message.radaraddon.limb_helmet.hud.hull"]
+    check(len(names11) == 8 and all(k in en11 and k in zh11 for k in need11),
+          "LIMB-11: every helmet key's short name, the missed slam / put and the HUD's hull needle in both languages")
     rcv = body(drv, "public static void receive(ServerPlayer p, int keys, int seq)")
     check("!(p.getVehicle() instanceof SeatEntity seat)" in rcv and "if (ship == null) {" in rcv and "LimbWalk.legs(level, at).isEmpty()" in rcv
           and "LimbDriveLogic.fresh(now, d.lastTick)" in rcv and "return;   // someone else drives it" in rcv

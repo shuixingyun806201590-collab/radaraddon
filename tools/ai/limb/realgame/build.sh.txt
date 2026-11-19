@@ -17,6 +17,7 @@ for n in CraneBaseBlockEntity CraneRigProbeLog; do cp $HERE/$n.java.txt $P/crane
 cp $HERE/VS2ReflectionHelper.java.txt $P/vs2/VS2ReflectionHelper.java
 cp $HERE/VsPhysics.java.txt $P/vs2/VsPhysics.java
 mkdir -p $P/destruction && cp $HERE/WeaponDestructionService.java.txt $P/destruction/WeaponDestructionService.java   # LIMB-10 D
+cp $HERE/ShipBlockAccess.java.txt $P/vs2/ShipBlockAccess.java; cp $HERE/IffRegistry.java.txt $P/IffRegistry.java   # LIMB-11
 # VsWheelInducer: only the real class's static helpers the walker's feet use (copied out of the source, nothing else)
 python3 - "$J/vs2/VsWheelInducer.java" "$P/vs2/VsWheelInducer.java" <<'PY'
 import re, sys
@@ -113,6 +114,9 @@ REAL="$J/limb/*.java $J/limb/core/*.java $J/vs2/VsFootInducer.java $J/vs2/Reflec
  $J/crane/rig/CranePartLighter.java $J/crane/rig/CraneRigLightMath.java $J/crane/rig/CraneRigServo.java $J/crane/rig/CraneRigFollow.java
  $J/crane/rig/CraneRigMath.java $J/crane/rig/CraneRigLayout.java $J/crane/CraneHoistMath.java $J/crane/TelescopicBoomMath.java
  $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java $J/client/FlwLightVolumeFlat.java $J/client/LimbDriveClient.java $J/client/LimbTentacleClient.java $J/client/LimbTentacleOverlay.java $J/client/RadioRoseModel.java $J/client/RadioWheelChrome.java $J/client/GuiShaderSafeMesh.java $J/radionet/RadioMarkSnap.java
+ $J/client/LimbAimHit.java $J/client/LimbHelmetHud.java $J/client/LimbHelmetKeys.java $J/client/LimbStationClient.java $J/client/LimbStationClientSetup.java
+ $J/client/LimbStationScreen.java $J/client/screen/RadarGuiTheme.java $J/client/screen/RadarWorkstationUi.java $J/client/hmd/HmdSymbology.java
+ $J/client/hmd/HudLayoutPrefs.java $J/gal/GalPortraits.java $J/client/display/FcrStrikeTrack.java $J/network/FcrSaContact.java $J/vs2/ShipScanResult.java
  $J/limb/damage/*.java $J/limb/art/*.java $J/block/SensorDisplayWrench.java $J/mixin/cbc/MixinAbstractCannonProjectileLimbArmor.java"   # LIMB-4 (CBC on CP)
 export JAVA_TOOL_OPTIONS=
 # LIMB-4 (11-18): javac's own exit status - an error in any source fails the build (it used to pass with a part of the classes
@@ -137,6 +141,13 @@ mkdir -p $T/jar/assets/radaraddon/textures/block
 cp -r $R/assets/radaraddon/textures/block/limb $T/jar/assets/radaraddon/textures/block/
 cp -r $R/assets/radaraddon/limb $T/jar/assets/radaraddon/
 cp $R/assets/radaraddon/lang/en_us.json $R/assets/radaraddon/lang/zh_cn.json $T/jar/assets/radaraddon/lang/
+# LIMB-11: the control station looks like the search radar (its model chain and texture); the helmet's item and armour textures
+mkdir -p $T/jar/assets/radaraddon/models/custom $T/jar/assets/radaraddon/textures/item $T/jar/assets/radaraddon/textures/models/armor
+cp $R/assets/radaraddon/models/block/search_radar.json $R/assets/radaraddon/models/block/rackcontrolterminal.json $T/jar/assets/radaraddon/models/block/
+cp $R/assets/radaraddon/models/custom/gua_jia_kong_zhi_zhong_duan_.json $T/jar/assets/radaraddon/models/custom/
+cp $R/assets/radaraddon/textures/block/gua_jia_kong_zhi_zhong_duan_.png $T/jar/assets/radaraddon/textures/block/
+cp $R/assets/radaraddon/textures/item/limb_helmet.png $T/jar/assets/radaraddon/textures/item/
+cp $R/assets/radaraddon/textures/models/armor/limb_helmet_layer_1.png $T/jar/assets/radaraddon/textures/models/armor/
 cp $HERE/mods.toml.txt $T/jar/META-INF/mods.toml
 # LIMB-4: the CBC leg armour hook (not required: without CBC in mods/ it is skipped, scene X needs CBC 5.8.x there)
 printf '{"required":false,"minVersion":"0.8","package":"com.yourname.radaraddon.mixin","compatibilityLevel":"JAVA_17","mixins":["cbc.MixinAbstractCannonProjectileLimbArmor"],"injectors":{"defaultRequire":1}}\n' > $T/jar/limbtest.mixins.json

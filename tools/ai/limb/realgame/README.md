@@ -15,6 +15,7 @@
 | `VS2ReflectionHelper.java.txt` | `isLiveMinecraftLevel`（照抄真类）；步行机脚掌用的 `asLoadedServerShip`（VS 自己的 API） |
 | `VsPhysics.java.txt` | LIMB-3：肢体用到的几个方法（`shipAt`、`pointToWorld` 模拟变换、`localBounds`、`shipId`、`footController`），用 VS 自己的 API；测试世界无 QoS，`wake` 空操作 |
 | `WeaponDestructionService.java.txt` | LIMB-10 D：真破坏服务是整条管线（CBC 方块血量、保护、Forge 爆炸事件、VS 船域），测试模组里没有。替身同契约（仅服务端线程；剂量 < 1、空气、不可破坏 → false），剂量在格子上累加，到 10 × 爆炸抗性（至少 10）就破坏；计数 `calls` / `breaks` 给场景 V 读。**V 的“方块受损”只证明调用与累计，不证明真服务的阈值** |
+| `ShipBlockAccess.java.txt` / `IffRegistry.java.txt` | LIMB-11：控制站用到的两个调用。真类连着整套船坞 / 敌我注册，测试模组里没有。`isPlayerNear` 与真类同义：船上的方块换算到它现在的世界位置再量距离；`isFriend` 查一张场景可填的友军表（默认为空，即 false）。**S 不验证真敌我判定** |
 | `CraneRigRenderer.java.txt` | 真类对“没有吊机底座列着的部件”就是什么都不画；替身同 |
 | `LimbClientSetup.java.txt` | 照真 `ClientSetup` 给 `crane_part` 注册 `CranePartRenderer` |
 | `LimbGameTest.java.txt` | 驱动（`-Dlimb.test=1`），见下 |
@@ -52,6 +53,7 @@ RG=... bash tools/ai/limb/realgame/run.sh.txt
 
 - U（LIMB-10 B / C，11-18）：触手轮盘（对讲机那套 commo rose：`LimbTentacleOverlay`）。四足（腿不组装，趴着）背上座椅与一条 12 关节触手；玩家坐下、看准羊按住右键（`KeyMapping.set`）→ 轮盘打开 → `pointAt` 把光标放到扇区 → 松开右键由覆盖层下个 tick 发包。抓羊 → 砸地（受伤）；抓羊 → 甩飞（上升 > 5）；抓羊 → 放到金块（< 1.5）；正前方撑地（前端抬高 > 0.5，船不翻）；天花板悬吊，挖掉地面后 10 s 质心变化 < 0.5。看点在轮盘打开前每 tick 重设（11-18 四轮里两轮视角被转开），转开会打印一行。`LIMB_SCENES=U`。
 - V（LIMB-10 D，11-18）：船。同一台四足背上三条触手；靶船：重（6×5×6 铁，比本机重）、轻（3×2×3 石头）、两个船舱（3×5×3 橡木板，内有座椅坐着村民）。抓重船被拒；抓轻船（上升 > 1.5）→ 重摔（破坏替身有调用、有破坏）→ 松开；突刺船舱一 → 破墙、村民拉出并抓住 → 砸地；编队围攻船舱二 → 一条抓船、其余突刺 → 村民拉出并被砸。`LIMB_SCENES=V`（约 3 分钟）。
+- S（LIMB-11，11-19）：肢体控制站与控制头盔。12 格长的四足船身（腿不组装；8 格长时未组装的 24 格触手会把船压得向前栽倒）背上一条触手和一个控制站，地面再放一个。打开控制站界面（截图）→ 领头盔（地面那个不发）→ 改参数（攻击 50%、盘卷、挥摆 150%），服务端与界面一致 → 关界面用 `closeContainer`（等同 Esc；`setScreen(null)` 不发关闭包，盔甲槽不同步）→ 戴上：已连接、HUD（截图）→ Alt+1 抓村民（抓之前村民离地 < 2）→ Alt+2 砸地，扣 0.5–10.5 → 再领一顶，旧的失效（服务端与 HUD 都是 4）→ 换新的 → 近防开：尸壳被抓砸（会一直砸到死）；关：另一只不碰 → 整场没有窒息伤害。有逐 tick 的 `S trace` 行（抓、砸时爪子位置，生物受伤 / 死亡原因）。地面高度要先 `getChunk` 再取（未加载区块会返回世界底 -64，清场会挖穿基岩）。`LIMB_SCENES=S`（约 5 分钟）。
 - X（LIMB-4，11-17）：受伤损毁。新的测试步行机（x 300）站起 → 经 CBC 自己的飞行（腿甲钩子）打：大炮穿甲穿过 RF 脚掌（臂段方块）、机枪打 RF 踝关节、爆炸在 RF 膝关节（不破坏方块）都不伤；机炮穿甲打 RH 踝关节扣 38、腿仍可用；大炮穿甲打 LF 膝关节 → 断在 1、膝 / 踝两段变残骸掉落、行走只剩 3 条腿、断腿不再发脚、客户端一致、三条腿不翻倒（站平 < 10° 归控制的 `legLost`）→ 拿机械动力扳手对 LF 底座按住修好（两段放回、4 条腿站起并小跑）→ 破甲射流（`LimbArmor.heat`）打 RF 踝关节断在 2 → 30 s 后先掉的残骸消失。**需要 `$RG/game/mods/` 里放 CBC 5.8.x**（Modrinth `createbigcannons-5.8.2-mc.1.20.1-forge.jar`；`build.sh` 把腿甲 Mixin 用 `MixinConfigs` 打进测试模组，非必需：没装 CBC 时跳过）。`LIMB_SCENES=X` 只跑这一段（进世界后约 50 s）。
 
 每一步：伺服到位；每个动块用 Create 自己的变换（`toGlobalVector`）求出的位置，与独立写的正运动学逐块比较（静止点 x → W_j + R_j (x − P_j)，P_j = 铰链立方体中心，旋转矩阵按“+俯仰抬起、+偏航向右”，容差 0.02 格）；客户端部件与服务端逐个比位置和转角；放回后每格方块与搭建时相同、无残留部件。
