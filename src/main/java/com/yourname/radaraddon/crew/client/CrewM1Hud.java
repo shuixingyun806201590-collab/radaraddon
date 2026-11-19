@@ -123,7 +123,10 @@ public final class CrewM1Hud {
         int w = g.guiWidth(), h = g.guiHeight();
         int dh = Math.max(7, (int) Math.round(h * 0.045));
         int adv = CrewSevenSeg.advance(dh), total = adv * CrewSevenSeg.DIGITS_SHOWN - (adv - Math.max(3, dh / 2));
-        int x0 = w / 2 - total / 2, y0 = h - dh - Math.max(3, dh / 3);
+        // user 11-19: the box sits inside the lower field, its corners clear of the field's edge (it overlapped the rim)
+        int sq = Math.max(2, dh / 4);                                       // the S / H letter and F sit inside the box's margins
+        int y0 = CrewM1Reticle.readoutBottom(w, h, total / 2 + dh) - (dh + dh / 3);
+        int x0 = w / 2 - total / 2;
         g.fill(x0 - dh, y0 - dh / 2, x0 + total + dh, y0 + dh + dh / 3, BLACK);
         int[] m = CrewSevenSeg.masks(value);
         for (int i = 0; i < m.length; i++) {
@@ -131,7 +134,6 @@ public final class CrewM1Hud {
             for (int[] b : CrewSevenSeg.bars(0x7F, x, y0, dh)) g.fill(b[0], b[1], b[2], b[3], SEG_OFF);   // unlit segments
             if (show) for (int[] b : CrewSevenSeg.bars(m[i], x, y0, dh)) g.fill(b[0], b[1], b[2], b[3], SEG);
         }
-        int sq = Math.max(2, dh / 4);
         if (ready) g.fill(x0 - sq - 2, y0 - sq - 1, x0 - 2, y0 - 1, SEG);                  // ready to fire
         if (multi) g.fill(x0, y0 - Math.max(2, dh / 6) - 2, x0 + total, y0 - 2, SEG);      // multiple return
         Font f = mc.font;
@@ -145,7 +147,7 @@ public final class CrewM1Hud {
         String kind = (s.flags & CrewGunStatusPacket.F_HE) != 0 ? "HE" : "AP";
         Component[] lines = {
                 Component.translatable("crew.radaraddon.gun_hud_rounds", kind, s.ap, s.he, s.carts),
-                Component.translatable((s.flags & CrewGunStatusPacket.F_LOADED) != 0 ? "crew.radaraddon.gun_hud_loaded" : "crew.radaraddon.gun_hud_loading"),
+                Component.translatable(com.yourname.radaraddon.crew.CrewSightRules.loadKey(com.yourname.radaraddon.crew.CrewSightRules.loadLine((s.flags & CrewGunStatusPacket.F_LOADED) != 0, s.reason))),
                 CrewGunView.manual() ? Component.translatable("crew.radaraddon.scope_hud_manual", String.format(java.util.Locale.ROOT, "%.2f", CrewGunView.sensitivity()))
                         : Component.translatable("crew.radaraddon.scope_hud_mouse"),
                 s.state == CrewGunRules.IDLE || s.reason != CrewGunRules.R_NONE ? Component.translatable("crew.radaraddon.gun_why." + s.reason) : null};

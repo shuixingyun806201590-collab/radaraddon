@@ -3020,6 +3020,7 @@
   "crew.radaraddon.gun_hud_rounds": "Next %s | AP %s | HE %s | cartridges %s",
   "crew.radaraddon.gun_hud_loaded": "Loaded",
   "crew.radaraddon.gun_hud_loading": "Loading",
+  "crew.radaraddon.gun_hud_unloaded": "Not loaded",
   "crew.radaraddon.gun_hud_range": "Range %s | %sx",
   "crew.radaraddon.leave_not_seated": "You are not in a crew seat",
   "crew.radaraddon.drive_ai_core": "An AI core drives this vehicle - the crew does not take over",

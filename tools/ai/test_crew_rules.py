@@ -815,6 +815,16 @@ public class CrewChecks {
             "bore mark: a 'laid' status right after a mouse move (stale, 5-tick status) does not reset the offset");
     double[] lt = CrewSightRules.markAngles(new double[]{189, -6.2}, lof);
     ok(near(lt[0] - lm[0], 10) && near(lt[1], -1), "bore mark: the gun 10 deg off while it turns - the mark 10 deg off the reticle");
+    // user 11-19: the sight's rounds count the carousel's cassettes (projectiles by kind + charges) with the other stores
+    int[] tl = CrewAmmoRules.tally(new int[]{CrewAmmoRules.AP, CrewAmmoRules.HE, CrewAmmoRules.CARTRIDGE, CrewAmmoRules.AP, CrewAmmoRules.NONE, CrewAmmoRules.CARTRIDGE},
+            new int[]{4, 4, 8, 3, 9, 2});
+    ok(tl[0] == 7 && tl[1] == 4 && tl[2] == 10 && CrewAmmoRules.tally(null, null)[0] == 0, "sight rounds: carousel AP 4 / HE 4 / charges 8 + chest AP 3 / charges 2 = AP 7, HE 4, charges 10 (spent / other items not counted)");
+    ok(CrewSightRules.loadLine(true, CrewGunRules.R_AUTOLOAD) == CrewSightRules.LOAD_LOADED && CrewSightRules.loadLine(false, CrewGunRules.R_AUTOLOAD) == CrewSightRules.LOAD_LOADING
+            && CrewSightRules.loadLine(false, CrewGunRules.R_RELOADING) == CrewSightRules.LOAD_LOADING && CrewSightRules.loadLine(false, CrewGunRules.R_NO_AMMO) == CrewSightRules.LOAD_EMPTY
+            && CrewSightRules.loadLine(false, CrewGunRules.R_NONE) == CrewSightRules.LOAD_EMPTY && CrewSightRules.loadKey(CrewSightRules.LOAD_EMPTY).endsWith("unloaded"),
+            "sight: 'loading' only while a load really runs (carousel cycle / crew loader), else 'not loaded'");
+    ok(CrewSightRules.markScale(2) == 1 && CrewSightRules.markScale(8) == 2 && CrewSightRules.markScale(40) == 2.5 && CrewSightRules.markScale(Double.NaN) == 1,
+            "third person: the marks grow with the camera's distance (1x at 4 blocks, at most 2.5x)");
     ok(near(CrewSightRules.angleDeg(new double[]{1, 0, 0}, new double[]{0, 1, 0}), 90) && Double.isNaN(CrewSightRules.angleDeg(new double[]{0, 0, 0}, sx)), "angle between directions");
     double soft = 1.5 / 510;
     boolean maskUp = true;

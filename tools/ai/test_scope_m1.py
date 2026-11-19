@@ -112,6 +112,11 @@ public class ScopeM1Checks {
 
     // ---- 4.1 #4 CrewM1ReticleTest (1280 x 720 -> D = 662)
     ok(CrewM1Reticle.diameter(720) == 662, "4: D = 662 at 720 high");
+    { // user 11-19: the range box inside the lower field, clear of its edge
+      int rb = CrewM1Reticle.readoutBottom(640, 360, 48);
+      double rr = CrewM1Reticle.diameter(360) / 2.0, dx = 48, dy = rb - 180;
+      ok(rb < 180 + rr && Math.sqrt(dx * dx + dy * dy) <= rr - CrewM1Reticle.READOUT_MARGIN + 1e-9 && rb > 180 + rr - 20 && rb < 360,
+         "user 11-19: the range box's bottom corners inside the field, " + CrewM1Reticle.READOUT_MARGIN + " clear of the edge, on screen (bottom " + rb + ")"); }
     List<int[]> L = CrewM1Reticle.lines(1280, 720);
     int[] top = L.get(0), left = L.get(2);
     int side = top[2] - top[0];

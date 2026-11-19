@@ -224,9 +224,21 @@ public final class TurretGunBackend implements CrewGunBackend {
     static CrewOwnStores stores(TurretRingBlockEntity ring) {
         return new CrewOwnStores() {
             public int[] counts() {
-                int[] n = new int[4];
-                for (ItemStack s : TurretGunPort.ammoStacks(ring)) n[CrewAmmoStore.kind(s)] += s.getCount();
-                return new int[]{n[CrewAmmoRules.AP], n[CrewAmmoRules.HE], n[CrewAmmoRules.CARTRIDGE]};
+                // user 11-19: every store of the turret - the carousel's cassettes too (a live block's store), read through the
+                // handlers themselves (ammoStacks skips the live stores while the turret's part is not bound)
+                java.util.List<int[]> kc = new java.util.ArrayList<>();
+                for (net.minecraftforge.items.IItemHandler h : TurretGunPort.stores(ring)) {
+                    for (int i = 0; i < h.getSlots(); i++) {
+                        ItemStack s = h.getStackInSlot(i);
+                        if (!s.isEmpty()) kc.add(new int[]{CrewAmmoStore.kind(s), s.getCount()});
+                    }
+                }
+                int[] k = new int[kc.size()], c = new int[kc.size()];
+                for (int i = 0; i < k.length; i++) {
+                    k[i] = kc.get(i)[0];
+                    c[i] = kc.get(i)[1];
+                }
+                return CrewAmmoRules.tally(k, c);
             }
 
             public ItemStack peek(int kind) {

@@ -106,7 +106,7 @@ public final class CrewGunHud {
                     cx, left, y - 22, WHITE);
         }
         line(g, f, Component.translatable("crew.radaraddon.gun_hud_rounds", kind, s.ap, s.he, s.carts), cx, left, y, WHITE);
-        line(g, f, Component.translatable((s.flags & CrewGunStatusPacket.F_LOADED) != 0 ? "crew.radaraddon.gun_hud_loaded" : "crew.radaraddon.gun_hud_loading"),
+        line(g, f, Component.translatable(com.yourname.radaraddon.crew.CrewSightRules.loadKey(com.yourname.radaraddon.crew.CrewSightRules.loadLine((s.flags & CrewGunStatusPacket.F_LOADED) != 0, s.reason))),
                 cx, left, y + 11, (s.flags & CrewGunStatusPacket.F_LOADED) != 0 ? GREEN : WHITE);
         double r = range(mc);
         line(g, f, Component.translatable("crew.radaraddon.gun_hud_range", Double.isNaN(r) ? "---" : String.valueOf(Math.round(r)),
@@ -189,11 +189,19 @@ public final class CrewGunHud {
         int w = g.guiWidth(), h = g.guiHeight(), cx = w / 2, cy = h / 2;
         boolean ready = (s.flags & CrewGunStatusPacket.F_LAID) != 0 && (s.flags & CrewGunStatusPacket.F_LOADED) != 0;
         int col = ready ? GREEN : WHITE;
-        for (int i = 0; i < 24; i++) {                                      // the aim circle (radius 6)
-            double a = i * Math.PI / 12;
-            int x = cx + (int) Math.round(6 * Math.cos(a)), y = cy + (int) Math.round(6 * Math.sin(a));
-            g.fill(x, y, x + 1, y + 1, col);
+        net.minecraft.client.Camera cam0 = mc.gameRenderer.getMainCamera();
+        double k = com.yourname.radaraddon.crew.CrewSightRules.markScale(cam0.getPosition().distanceTo(mc.player.getEyePosition(pt)));
+        int rad = (int) Math.round(7 * k);
+        for (int pass = 0; pass < 2; pass++) {                              // the aim circle: a dark outline, then the ring
+            int c = pass == 0 ? 0xA0000000 : col, t = pass == 0 ? 2 : 1;
+            int n = Math.max(24, rad * 6);
+            for (int i = 0; i < n; i++) {
+                double a = i * 2 * Math.PI / n;
+                int x = cx + (int) Math.round(rad * Math.cos(a)), y = cy + (int) Math.round(rad * Math.sin(a));
+                g.fill(x - t / 2, y - t / 2, x - t / 2 + t, y - t / 2 + t, c);
+            }
         }
+        g.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xA0000000);
         g.fill(cx, cy, cx + 1, cy + 1, col);
         rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity poce = CrewGunView.gunEntity(mc);
         Vec3 b = CrewGunView.barrelWorld(mc, pt);
@@ -205,12 +213,14 @@ public final class CrewGunHud {
             org.joml.Vector3f lv = cam.getLookVector();
             double[] p = CrewBoreMark.screen(cam.getPosition(), new Vec3(lv.x(), lv.y(), lv.z()), c.add(b.scale(d)), mc.options.fov().get(), w, h);
             if (p != null && com.yourname.radaraddon.crew.CrewSightRules.onScreen(p[2], p[0], p[1], w, h)) {
-                CrewBoreMark.diamond(g, (int) Math.round(p[0]), (int) Math.round(p[1]), 4, ready ? GREEN : BARREL);
+                int bx = (int) Math.round(p[0]), by = (int) Math.round(p[1]), br = (int) Math.round(5 * k);
+                CrewBoreMark.diamond(g, bx + 1, by + 1, br, 0xA0000000);        // a dark shadow, then the mark
+                CrewBoreMark.diamond(g, bx, by, br, ready ? GREEN : BARREL);
             }
         }
         Font f = mc.font;
         String kind = (s.flags & CrewGunStatusPacket.F_HE) != 0 ? "HE" : "AP";
-        Component line = Component.translatable((s.flags & CrewGunStatusPacket.F_LOADED) != 0 ? "crew.radaraddon.gun_hud_loaded" : "crew.radaraddon.gun_hud_loading")
+        Component line = Component.translatable(com.yourname.radaraddon.crew.CrewSightRules.loadKey(com.yourname.radaraddon.crew.CrewSightRules.loadLine((s.flags & CrewGunStatusPacket.F_LOADED) != 0, s.reason)))
                 .append(" | " + kind + " " + ((s.flags & CrewGunStatusPacket.F_HE) != 0 ? s.he : s.ap));
         if (s.reason != CrewGunRules.R_NONE && !ready) line = line.copy().append(" | ").append(Component.translatable("crew.radaraddon.gun_why." + s.reason));
         g.pose().pushPose();

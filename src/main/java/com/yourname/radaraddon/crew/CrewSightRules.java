@@ -61,6 +61,32 @@ public final class CrewSightRules {
         return ba == null || off == null ? null : new double[]{ba[0] - off[0], ba[1] - off[1]};
     }
 
+    /** The sight's load line: loaded, loading (a real cycle / the crew loader at work), or not loaded. */
+    public static final int LOAD_LOADED = 0, LOAD_LOADING = 1, LOAD_EMPTY = 2;
+
+    /**
+     * User 11-19 ("装填中" with nothing being loaded): "loading" only while a load really runs - the carousel's cycle
+     * ({@link CrewGunRules#R_AUTOLOAD}) or the crew loader ({@link CrewGunRules#R_RELOADING}); otherwise "not loaded".
+     */
+    public static int loadLine(boolean loaded, int reason) {
+        if (loaded) return LOAD_LOADED;
+        return reason == CrewGunRules.R_AUTOLOAD || reason == CrewGunRules.R_RELOADING ? LOAD_LOADING : LOAD_EMPTY;
+    }
+
+    /** The lang key of {@link #loadLine}. */
+    public static String loadKey(int line) {
+        return line == LOAD_LOADED ? "crew.radaraddon.gun_hud_loaded" : line == LOAD_LOADING ? "crew.radaraddon.gun_hud_loading" : "crew.radaraddon.gun_hud_unloaded";
+    }
+
+    /**
+     * Third person (user 11-19 "标记看不清"): the aim circle / bore marker grow with the camera's distance from the gunner
+     * (GUI scale: 1 at 4 blocks, up to 2.5), so they stay clear however far the vehicle camera sits.
+     */
+    public static double markScale(double camDist) {
+        if (!Double.isFinite(camDist)) return 1;
+        return Math.max(1, Math.min(2.5, camDist / 4.0));
+    }
+
     /** Angle between two directions (deg, 0..180); NaN for a zero vector. */
     public static double angleDeg(double[] a, double[] b) {
         double la = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]), lb = Math.sqrt(b[0] * b[0] + b[1] * b[1] + b[2] * b[2]);

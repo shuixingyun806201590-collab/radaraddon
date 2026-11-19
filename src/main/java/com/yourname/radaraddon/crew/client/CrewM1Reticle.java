@@ -77,6 +77,18 @@ public final class CrewM1Reticle {
     }
 
     /** Half-chord of the field circle at row {@code y} (0 outside it): the black surround leaves |x - cx| <= this. */
+    /** The readout box's margin inside the field's edge (GUI units). */
+    public static final int READOUT_MARGIN = 3;
+
+    /**
+     * User 11-19 (the range box overlapped the field's rim): the lowest y the seven-segment box may reach so a box of half
+     * width {@code halfW} lies wholly inside the round field, {@link #READOUT_MARGIN} clear of its edge.
+     */
+    public static int readoutBottom(int w, int h, int halfW) {
+        double r = diameter(h) / 2.0 - READOUT_MARGIN, hw = Math.min(Math.max(0, halfW), r - 1);
+        return (int) Math.floor(h / 2.0 + Math.sqrt(r * r - hw * hw));
+    }
+
     public static int halfChord(int w, int h, int y) {
         double r = diameter(h) / 2.0, dy = y + 0.5 - h / 2.0;
         return dy * dy >= r * r ? 0 : (int) Math.floor(Math.sqrt(r * r - dy * dy));
