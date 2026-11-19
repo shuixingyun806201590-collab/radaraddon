@@ -357,7 +357,20 @@ public final class CrewGunView {
         net.minecraft.world.phys.EntityHitResult eh = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(mc.player, from, hit,
                 new net.minecraft.world.phys.AABB(from, hit).inflate(1), e -> e.isPickable() && !e.isSpectator() && !ownVehicle(mc, e, s.shipId),
                 from.distanceToSqr(hit));
-        return eh != null ? eh.getLocation() : hit;
+        Vec3 at = eh != null ? eh.getLocation() : hit;
+        // user 11-19 ("超出俯仰限位"): a point next to the gun or below its depression is not a target - the camera's line far out
+        PitchOrientedContraptionEntity poce = gunEntity(mc);
+        Vec3 gun = poce == null ? null : gunFrameToWorld(mc, poce.toGlobalVector(new Vec3(0.5, 0.5, 0.5), 1f));
+        Object ship = ship(mc);
+        double[] b = ship == null ? null : basis(ship);
+        if (gun != null && b != null) {
+            Vec3 d = at.subtract(gun);
+            double[] w = CrewGunRules.worldAngles(new double[]{d.x, d.y, d.z});
+            double[] l = w == null ? null : CrewGunRules.worldToLocal(w[0], w[1], b);
+            CrewGunOptics o = opticsAny();
+            if (CrewSightRules.thirdAimFar(d.length(), l == null ? 0 : l[1], o == null ? Double.NaN : o.pitchMin())) return to;
+        }
+        return at;
     }
 
     /** An entity riding one of the own vehicle's crew seats (the gunner included): not a target. */

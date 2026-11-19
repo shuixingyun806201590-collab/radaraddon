@@ -875,6 +875,20 @@ public class CrewChecks {
             "ballistics: the breech round, else the last one read, else the spec");
     ok(CrewSightRules.ballisticsChanged(prb, null) && !CrewSightRules.ballisticsChanged(prb, prb.clone()) && !CrewSightRules.ballisticsChanged(null, null)
             && CrewSightRules.ballisticsChanged(spec, new double[]{8, -0.05, 0.01, 1}) && CrewSightRules.ballisticsChanged(spec, prb), "ballistics: changed");
+    ok(near(CrewSightRules.gunnerCamDistance(3), 5) && near(CrewSightRules.gunnerCamDistance(1), 5) && near(CrewSightRules.gunnerCamDistance(8), 7)
+            && near(CrewSightRules.gunnerCamDistance(40), 9) && near(CrewSightRules.gunnerCamDistance(Double.NaN), 5), "gunner cam: ~5 blocks, gently longer for a bigger turret, at most 9");
+    ok(near(CrewSightRules.gunnerPitch(-80), -35) && near(CrewSightRules.gunnerPitch(60), 20) && near(CrewSightRules.gunnerPitch(10), 10)
+            && near(CrewSightRules.gunnerPitch(Double.NaN), 0), "gunner cam: pitch 35 up .. 20 down (no bird's-eye)");
+    double[] gcz = CrewSightRules.gunnerCam(new double[]{0, 0, 0}, new double[]{0, 0, 1}, 5);
+    double gs = Math.sin(Math.toRadians(20)), gk = Math.cos(Math.toRadians(20));
+    double[] gcd = CrewSightRules.gunnerCam(new double[]{10, 70, 10}, new double[]{0, -gs, gk}, 5);
+    ok(near(gcz[0], 0) && near(gcz[1], 1.3) && near(gcz[2], -5) && near(gcd[1], 70 + 5 * gs + 1.3) && near(gcd[2], 10 - 5 * gk),
+            "gunner cam: behind the pivot along the look, 1.3 above");
+    ok(near(CrewSightRules.follow(Double.NaN, 5, 0.1, 0.12), 5) && near(CrewSightRules.follow(0, 10, 0.12, 0.12), 10 * (1 - Math.exp(-1)))
+            && near(CrewSightRules.follow(3, 10, 0, 0.12), 3) && CrewSightRules.follow(0, 10, 5, 0.12) <= 10, "gunner cam: the pivot spring (no overshoot)");
+    ok(CrewSightRules.thirdAimFar(3, 0, -10) && !CrewSightRules.thirdAimFar(50, -5, -10) && CrewSightRules.thirdAimFar(50, -12, -10)
+            && !CrewSightRules.thirdAimFar(50, -10.2, -10) && !CrewSightRules.thirdAimFar(50, -20, Double.NaN) && CrewSightRules.thirdAimFar(Double.NaN, 0, -10),
+            "third person: next to the gun or below its depression - aim along the camera line instead");
     TurretEyeRules.Solid roof = (x, y, z) -> box.at(x, y, z) || (x >= 2 && x < 3.5 && y >= 0.6 && y < 1.2 && Math.abs(z) < 1);   // a roof over the barrel
     double[] er = TurretEyeRules.eye(e0, ex, ey, 5, roof);
     ok(TurretEyeRules.clear(er, roof) && er[0] >= 3.5 + TurretEyeRules.CLEAR - 1e-9, "turret eye: walks on until clear of a roof over the barrel");
