@@ -1,5 +1,8 @@
 package com.yourname.radaraddon.crew.backend;
 
+import com.yourname.radaraddon.crew.CrewSightRules;
+import com.yourname.radaraddon.firecontrol.MunitionProbe;
+import com.yourname.radaraddon.firecontrol.MunitionLoadout;
 import com.simibubi.create.content.contraptions.Contraption;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunSpec;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunnery;
@@ -71,6 +74,9 @@ public final class TurretGunBackend implements CrewGunBackend {
         @Nullable final GroundGunnery gunnery;
         @Nullable final CrewAmmoPort port;
         boolean he;
+        /** User 11-19: the ballistics the fire control lays with ({muzzle, gravity, drag, quadratic}) and when last read. */
+        double[] bal;
+        long balAt = Long.MIN_VALUE / 2;
 
         Gun(TurretRingBlockEntity ring, TurretTrunnionBlockEntity trunnion, @Nullable GroundGunnery gunnery, @Nullable CrewAmmoPort port) {
             this.ring = ring;
@@ -275,7 +281,49 @@ public final class TurretGunBackend implements CrewGunBackend {
         double[] pr = t.pitchRange();
         double lo = Double.isFinite(pr[0]) ? pr[0] : -10.0, hi = Double.isFinite(pr[1]) ? pr[1] : 60.0;
         CrewSeats.log("gun ship %d: turret gun spawn offset %.1f, elevation %.0f..%.0f", shipId, spawn, lo, hi);
-        return new GroundGunSpec(24.0, 6.0, lo, hi, new double[]{lo}, 5, 0.0, 150, 8.0, -0.05, 0.01, true, 200, spawn, Integer.MAX_VALUE);
+        return new GroundGunSpec(24.0, 6.0, lo, hi, new double[]{lo}, 5, 0.0, 150, SPEC_BAL[0], SPEC_BAL[1], SPEC_BAL[2], SPEC_BAL[3] != 0, 200,
+                spawn, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Until a round's ballistics are read: a full CBC cartridge (strength 2 x power 4 = 8 b/t) and CBC's shell defaults - gravity
+     * -0.05, LINEAR drag 0.01 (every CBC big-cannon shell's munition_properties: quadratic_drag false). The spec had quadratic
+     * drag (P3's T-72 numbers): the solver then over-elevated, rounds high by +4..+6 at 200 m and +5..+13 at 300 m (bench 11-19).
+     */
+    static final double[] SPEC_BAL = {8.0, -0.05, 0.01, 0};
+    /** How often the breech round is read for the fire control (ticks). */
+    static final int BAL_EVERY = 10;
+    private boolean probeWarned;
+
+    /**
+     * User 11-19 ("炮弹没有命中黄色的圈，打高了"): the fire control lays with the round actually in the breech - CBC fires it at
+     * the charges' power ({@code MountedBigCannonContraption.fireShot} -> {@code AbstractBigCannonProjectile.shoot(dir,
+     * chargesUsed, spread)}) with the shell's own gravity / drag ({@link MunitionProbe#probeFromPoce}, the scope's mil table's
+     * source); read only when the bore is ready (shell + charge), the last read kept meanwhile, the spec before any.
+     */
+    void ballistics(Gun g, long tick, long id) {
+        if (g.gunnery == null || tick - g.balAt < BAL_EVERY) return;
+        g.balAt = tick;
+        double[] probe = null;
+        try {
+            PitchOrientedContraptionEntity poce = g.trunnion.gun();
+            if (poce != null && g.port != null && g.port.bore() == GroundTurretPort.BORE_READY) {
+                MunitionLoadout l = MunitionProbe.probeFromPoce(g.trunnion.getBlockPos(), poce);
+                if (l != null && !MunitionProbe.isVacant(l)) probe = new double[]{l.charge(), l.gravity(), l.cd(), l.quadraticDrag() ? 1 : 0};
+            }
+        } catch (RuntimeException | LinkageError ex) {
+            if (!probeWarned) {
+                probeWarned = true;
+                CrewSeats.log("gun ship %d: the breech round's ballistics unreadable (%s) - the spec's kept", id, ex);
+            }
+        }
+        double[] use = CrewSightRules.ballistics(probe, g.bal, SPEC_BAL);
+        if (CrewSightRules.ballisticsChanged(use, g.bal)) {
+            CrewSeats.log("gun ship %d: fire control ballistics %s - muzzle %.2f b/t, gravity %.3f, drag %.4f %s", id,
+                    probe != null ? "from the breech round" : "(spec)", use[0], use[1], use[2], use[3] != 0 ? "quadratic" : "linear");
+            g.gunnery.ballistics(use[0], use[1], use[2], use[3] != 0);
+            g.bal = use;
+        }
     }
 
     private TurretCrewHold<TurretRingBlockEntity> hold(long id) {
@@ -374,6 +422,7 @@ public final class TurretGunBackend implements CrewGunBackend {
         Gun g = gun(level, ship);
         if (g == null) return;
         if (!g.auto()) {
+            ballistics(g, tick, VsPhysics.shipId(ship));
             g.gunnery.aimAt(new double[]{worldPoint.x, worldPoint.y, worldPoint.z}, new double[3], 1.5);
             g.gunnery.tick();
             // CREW-L1: through the carousel's loading the elevation is the autoloader's (the ring still follows the target)

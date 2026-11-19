@@ -128,4 +128,26 @@ public final class CrewSightRules {
     public static boolean onScreen(double depth, double x, double y, int w, int h) {
         return depth > 1e-3 && Double.isFinite(x) && Double.isFinite(y) && x >= 0 && y >= 0 && x <= w && y <= h;
     }
+
+    // ------------------------------------------------------------------ user 11-19: the breech round's real ballistics
+
+    /**
+     * User 11-19 ("炮弹没有命中黄色的圈，打高了"): the fire control's ballistics {muzzle b/t, gravity, drag, quadratic 0/1} -
+     * the round in the breech when the probe read one ({@code probe} non-null), else the last read, else the gun's fixed spec.
+     */
+    public static double[] ballistics(double[] probe, double[] last, double[] spec) {
+        if (valid(probe)) return probe;
+        if (valid(last)) return last;
+        return spec;
+    }
+
+    static boolean valid(double[] b) {
+        return b != null && b.length == 4 && b[0] > 0.25 && Double.isFinite(b[0]) && Double.isFinite(b[1]) && Double.isFinite(b[2]) && b[2] >= 0;
+    }
+
+    /** Two ballistics differ enough to tell the fire control (and log) again. */
+    public static boolean ballisticsChanged(double[] a, double[] b) {
+        if (a == null || b == null) return a != b;
+        return Math.abs(a[0] - b[0]) > 1e-3 || Math.abs(a[1] - b[1]) > 1e-5 || Math.abs(a[2] - b[2]) > 1e-6 || a[3] != b[3];
+    }
 }

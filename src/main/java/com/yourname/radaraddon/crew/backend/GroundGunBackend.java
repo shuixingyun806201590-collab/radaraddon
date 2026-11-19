@@ -20,6 +20,10 @@ import com.yourname.radaraddon.crew.CrewGunOptics;
 import com.yourname.radaraddon.crew.CrewGunReadout;
 import com.yourname.radaraddon.crew.CrewGunRules;
 import com.yourname.radaraddon.crew.CrewSeats;
+import com.yourname.radaraddon.crew.CrewSightRules;
+import com.yourname.radaraddon.firecontrol.MunitionLoadout;
+import com.yourname.radaraddon.firecontrol.MunitionProbe;
+import com.yourname.radaraddon.ai.ground.gun.GroundTurretPort;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -63,6 +67,8 @@ public final class GroundGunBackend implements CrewGunBackend {
         final GroundGunnery gunnery;
         final BlockPos mountYard;
         boolean he;
+        double[] bal;
+        long balAt = Long.MIN_VALUE / 2;
 
         Gun(GroundTurretMount mount, CrewAmmoPort port, GroundGunnery gunnery, BlockPos mountYard) {
             this.mount = mount;
@@ -258,8 +264,41 @@ public final class GroundGunBackend implements CrewGunBackend {
         Gun g = gun(level, ship);
         if (g == null) return;
         double[] v = velMps == null || velMps.length < 3 ? new double[3] : new double[]{velMps[0], velMps[1], velMps[2]};
+        ballistics(g, tick, VsPhysics.shipId(ship));
         g.gunnery.aimAt(new double[]{worldPoint.x, worldPoint.y, worldPoint.z}, v, 1.5);
         g.gunnery.tick();
+    }
+
+    private boolean probeWarned;
+
+    /**
+     * CREW 11-19 ("rounds go high"): lay with the breech round's own ballistics - CBC fires at chargesUsed b/t with the
+     * shell's gravity / drag ({@link MunitionProbe#probeFromPoce}, as TurretGunBackend). Nothing readable yet: the mount's
+     * own registry spec stays (no override), the last read round is kept while the bore is between rounds.
+     */
+    void ballistics(Gun g, long tick, long id) {
+        if (tick - g.balAt < TurretGunBackend.BAL_EVERY) return;
+        g.balAt = tick;
+        double[] probe = null;
+        try {
+            PitchOrientedContraptionEntity poce = g.mount.gun();
+            if (poce != null && g.mount.bore() == GroundTurretPort.BORE_READY) {
+                MunitionLoadout l = MunitionProbe.probeFromPoce(g.mountYard, poce);
+                if (l != null && !MunitionProbe.isVacant(l)) probe = new double[]{l.charge(), l.gravity(), l.cd(), l.quadraticDrag() ? 1 : 0};
+            }
+        } catch (RuntimeException | LinkageError ex) {
+            if (!probeWarned) {
+                probeWarned = true;
+                CrewSeats.log("gun ship %d: the breech round's ballistics unreadable (%s) - the mount's spec kept", id, ex);
+            }
+        }
+        double[] use = CrewSightRules.ballistics(probe, g.bal, null);
+        if (use != null && CrewSightRules.ballisticsChanged(use, g.bal)) {
+            CrewSeats.log("gun ship %d: fire control ballistics from the breech round - muzzle %.2f b/t, gravity %.3f, drag %.4f %s", id,
+                    use[0], use[1], use[2], use[3] != 0 ? "quadratic" : "linear");
+            g.gunnery.ballistics(use[0], use[1], use[2], use[3] != 0);
+            g.bal = use;
+        }
     }
 
     /** SCOPE-M1 (3.7 #8c): the mount the crew lays - this ship's mount while the crew's fire control is on it. */

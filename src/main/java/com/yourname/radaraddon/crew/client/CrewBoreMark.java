@@ -14,8 +14,9 @@ import org.jetbrains.annotations.Nullable;
  * barrel's direction less the offset it had from the line of sight when the server last reported it laid at this range
  * (superelevation, the eye's parallax at that range, lead: {@link CrewSightRules#laidOffset}); laid, the mark sits on the
  * reticle; while the gun still turns after the mouse it shows where the gun is. Before any lay at the range: the breech
- * round's superelevation. Drawn when off by more than {@link CrewSightRules#BORE_MARK_DEG} or laid. Also third person's
- * barrel marker ({@link #screen}). Client only. Top-level.
+ * round's superelevation. User 11-19 ("没有命中黄色的圈"): with a predicted impact ({@link CrewImpactMark}) the mark is that
+ * point. Drawn when off by more than {@link CrewSightRules#BORE_MARK_DEG} or laid. Also third person's marker ({@link #screen}).
+ * Client only. Top-level.
  */
 public final class CrewBoreMark {
     private CrewBoreMark() {}
@@ -52,6 +53,8 @@ public final class CrewBoreMark {
      */
     @Nullable
     static Vec3 aim(Minecraft mc, float pt, double range, boolean laid, long shipId) {
+        Vec3 imp = CrewImpactMark.lastImpact(), eye = CrewGunView.sightWorld(mc, pt);
+        if (imp != null && eye != null && imp.distanceToSqr(eye) > 1) return imp.subtract(eye).normalize();   // user 11-19: the predicted impact
         Vec3 b = CrewGunView.barrelWorld(mc, pt), f = CrewGunView.lookWorld(mc, pt);
         if (b == null || f == null) return null;
         double[] ba = CrewGunRules.worldAngles(new double[]{b.x, b.y, b.z}), fa = CrewGunRules.worldAngles(new double[]{f.x, f.y, f.z});
@@ -87,7 +90,19 @@ public final class CrewBoreMark {
         double[] s = screen(eye, f, eye.add(a.scale(1000)), CrewGunView.fovDeg(), w, h);
         if (s == null) return;
         int x = (int) Math.round(Math.max(6, Math.min(w - 7, s[0]))), y = (int) Math.round(Math.max(6, Math.min(h - 7, s[1])));
-        diamond(g, x, y, 5, col);
+        impact(g, x + 1, y + 1, 3, 0xA0000000);
+        impact(g, x, y, 3, col);
+    }
+
+    /** User 11-19: the predicted-impact mark - a small ring of radius {@code r} and a dot at x, y. */
+    static void impact(GuiGraphics g, int x, int y, int r, int col) {
+        int n = Math.max(16, r * 6);
+        for (int i = 0; i < n; i++) {
+            double a = i * 2 * Math.PI / n;
+            int px = x + (int) Math.round(r * Math.cos(a)), py = y + (int) Math.round(r * Math.sin(a));
+            g.fill(px, py, px + 1, py + 1, col);
+        }
+        g.fill(x, y, x + 1, y + 1, col);
     }
 
     /** A small open diamond (the bore mark) of half-size {@code r} at x, y. */
