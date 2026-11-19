@@ -15,6 +15,9 @@ public final class CrewSightRules {
     public static final double RIM = 0.07;
     /** Darkest the rim gets just inside the edge (alpha 0..1). */
     public static final double RIM_DARK = 0.55;
+    /** Third person: the screen centre's ray reaches this far (blocks); nothing hit = the point at this distance. */
+    public static final double THIRD_RAY = 512;
+
     /**
      * Item 2: in an open sight this client does not draw its own gun, its own turret's turning part or the turret's live
      * blocks (they would fill the optics). Nothing is hidden with the sight closed.
@@ -84,5 +87,19 @@ public final class CrewSightRules {
         double e = (r - (1 - s / 2)) / s;                             // the edge: RIM_DARK -> 1 across one pixel
         if (e > 0) a = a + (1 - a) * Math.min(1, e);
         return Math.max(0, Math.min(1, a));
+    }
+
+    /**
+     * "第三人称也支持开炮": the seated gunner lays and fires from a third-person view (sight closed) - in a crew seat, the sight
+     * closed, no screen open, a detached (third-person) camera, and the gun ours to lay (GUN or IDLE with the sight flag, as
+     * the sight's own opening rule). Leaving the seat or opening any screen stops it.
+     */
+    public static boolean thirdPerson(boolean seated, boolean sightOpen, boolean screenOpen, boolean detached, int state, boolean sightFlag) {
+        return seated && !sightOpen && !screenOpen && detached && sightFlag && (state == CrewGunRules.GUN || state == CrewGunRules.IDLE);
+    }
+
+    /** Third person: the bore marker is drawn when the barrel's line falls on the screen (in front of the camera). */
+    public static boolean onScreen(double depth, double x, double y, int w, int h) {
+        return depth > 1e-3 && Double.isFinite(x) && Double.isFinite(y) && x >= 0 && y >= 0 && x <= w && y <= h;
     }
 }

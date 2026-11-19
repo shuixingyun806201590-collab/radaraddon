@@ -823,6 +823,12 @@ public class CrewChecks {
             && CrewSightRules.maskAlpha(0.995, soft) > 0.3 && CrewSightRules.maskAlpha(0.995, soft) < 0.6, "round field: clear inside, a smooth dark rim, black outside, rising");
     double e0a = CrewSightRules.maskAlpha(1 - soft / 2, soft), e1a = CrewSightRules.maskAlpha(1 + soft / 2, soft);
     ok(e0a < 0.6 && e1a > 1 - 1e-9 && CrewSightRules.maskAlpha(1, soft) > e0a && CrewSightRules.maskAlpha(1, soft) < 1, "round field: the edge blends over one pixel (no stair steps)");
+    ok(CrewSightRules.thirdPerson(true, false, false, true, CrewGunRules.GUN, true) && CrewSightRules.thirdPerson(true, false, false, true, CrewGunRules.IDLE, true)
+            && !CrewSightRules.thirdPerson(true, true, false, true, CrewGunRules.GUN, true) && !CrewSightRules.thirdPerson(true, false, true, true, CrewGunRules.GUN, true)
+            && !CrewSightRules.thirdPerson(false, false, false, true, CrewGunRules.GUN, true) && !CrewSightRules.thirdPerson(true, false, false, false, CrewGunRules.GUN, true)
+            && !CrewSightRules.thirdPerson(true, false, false, true, CrewGunRules.AI_OWNED, true) && !CrewSightRules.thirdPerson(true, false, false, true, CrewGunRules.GUN, false),
+            "third person: seated, sight closed, no screen, detached camera, the gun ours (GUN / IDLE with a sight)");
+    ok(CrewSightRules.onScreen(5, 10, 10, 100, 100) && !CrewSightRules.onScreen(-1, 10, 10, 100, 100) && !CrewSightRules.onScreen(5, 120, 10, 100, 100), "third person: the bore marker only when in front and on the screen");
     TurretEyeRules.Solid roof = (x, y, z) -> box.at(x, y, z) || (x >= 2 && x < 3.5 && y >= 0.6 && y < 1.2 && Math.abs(z) < 1);   // a roof over the barrel
     double[] er = TurretEyeRules.eye(e0, ex, ey, 5, roof);
     ok(TurretEyeRules.clear(er, roof) && er[0] >= 3.5 + TurretEyeRules.CLEAR - 1e-9, "turret eye: walks on until clear of a roof over the barrel");

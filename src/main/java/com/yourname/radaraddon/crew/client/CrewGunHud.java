@@ -52,7 +52,13 @@ public final class CrewGunHud {
 
     @SubscribeEvent
     public static void pre(RenderGuiOverlayEvent.Pre e) {
-        if (!CrewGunView.active()) return;
+        if (!CrewGunView.active()) {                                       // user 11-19: third person - our marks in the crosshair's place
+            if (CrewGunView.thirdPerson() && e.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())) {
+                third(e.getGuiGraphics(), (float) e.getPartialTick());
+                e.setCanceled(true);
+            }
+            return;
+        }
         net.minecraft.resources.ResourceLocation id = e.getOverlay().id();
         if (id.equals(VanillaGuiOverlay.HOTBAR.id())) draw(e.getGuiGraphics(), (float) e.getPartialTick());
         if (HIDDEN.contains(id)) e.setCanceled(true);
@@ -169,6 +175,51 @@ public final class CrewGunHud {
         g.fill(x - 4, y + 4, x + 5, y + 5, BARREL);
         g.fill(x - 4, y - 4, x - 3, y + 5, BARREL);
         g.fill(x + 4, y - 4, x + 5, y + 5, BARREL);
+    }
+
+    /**
+     * User 11-19 ("第三人称也支持开炮", kept small): the aim circle at the screen centre (what the gun lays on), the bore marker -
+     * where the barrel points now, along it as far as the aimed point, projected with the third-person camera (on the circle
+     * when laid) - and one line: the next round, loaded / loading, why it would not fire.
+     */
+    static void third(GuiGraphics g, float pt) {
+        Minecraft mc = Minecraft.getInstance();
+        CrewGunStatusPacket s = CrewGunView.status();
+        if (s == null || mc.player == null) return;
+        int w = g.guiWidth(), h = g.guiHeight(), cx = w / 2, cy = h / 2;
+        boolean ready = (s.flags & CrewGunStatusPacket.F_LAID) != 0 && (s.flags & CrewGunStatusPacket.F_LOADED) != 0;
+        int col = ready ? GREEN : WHITE;
+        for (int i = 0; i < 24; i++) {                                      // the aim circle (radius 6)
+            double a = i * Math.PI / 12;
+            int x = cx + (int) Math.round(6 * Math.cos(a)), y = cy + (int) Math.round(6 * Math.sin(a));
+            g.fill(x, y, x + 1, y + 1, col);
+        }
+        g.fill(cx, cy, cx + 1, cy + 1, col);
+        rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity poce = CrewGunView.gunEntity(mc);
+        Vec3 b = CrewGunView.barrelWorld(mc, pt);
+        Vec3 c = poce == null ? null : CrewGunView.gunFrameToWorld(mc, poce.toGlobalVector(new Vec3(0.5, 0.5, 0.5), pt));
+        if (b != null && c != null) {
+            Vec3 at = CrewGunView.thirdAim();
+            double d = at == null ? 200 : Math.max(8, c.distanceTo(at));
+            net.minecraft.client.Camera cam = mc.gameRenderer.getMainCamera();
+            org.joml.Vector3f lv = cam.getLookVector();
+            double[] p = CrewBoreMark.screen(cam.getPosition(), new Vec3(lv.x(), lv.y(), lv.z()), c.add(b.scale(d)), mc.options.fov().get(), w, h);
+            if (p != null && com.yourname.radaraddon.crew.CrewSightRules.onScreen(p[2], p[0], p[1], w, h)) {
+                CrewBoreMark.diamond(g, (int) Math.round(p[0]), (int) Math.round(p[1]), 4, ready ? GREEN : BARREL);
+            }
+        }
+        Font f = mc.font;
+        String kind = (s.flags & CrewGunStatusPacket.F_HE) != 0 ? "HE" : "AP";
+        Component line = Component.translatable((s.flags & CrewGunStatusPacket.F_LOADED) != 0 ? "crew.radaraddon.gun_hud_loaded" : "crew.radaraddon.gun_hud_loading")
+                .append(" | " + kind + " " + ((s.flags & CrewGunStatusPacket.F_HE) != 0 ? s.he : s.ap));
+        if (s.reason != CrewGunRules.R_NONE && !ready) line = line.copy().append(" | ").append(Component.translatable("crew.radaraddon.gun_why." + s.reason));
+        g.pose().pushPose();
+        g.pose().translate(cx, h - 62, 0);
+        g.pose().scale(0.75f, 0.75f, 1f);
+        int tw = f.width(line);
+        g.fill(-tw / 2 - 2, -1, tw / 2 + 2, 9, SHADE);
+        g.drawString(f, line, -tw / 2, 0, (s.flags & CrewGunStatusPacket.F_LOADED) != 0 ? GREEN : WHITE, false);
+        g.pose().popPose();
     }
 
     /** One HUD line: centred on {@code cx}, or from {@code left} when that is >= 0. */

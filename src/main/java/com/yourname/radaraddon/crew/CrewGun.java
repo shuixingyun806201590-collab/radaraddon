@@ -373,7 +373,8 @@ public final class CrewGun {
         double[] dir = CrewGunRules.dir(in.yawDeg(), in.pitchDeg());
         if (origin == null || dir == null || !CrewRules.inWorld(origin.x, origin.z)) return CrewGunRules.R_NO_GUN;
         CrewGunOptics o = s.optics == null ? CrewGunOptics.NONE : s.optics;
-        if (o.m1()) return layM1(shipId, s, ctl, in, origin, dir, rounds, now);
+        // user 11-19: third person lays for the range under the screen centre's line, as the P3 mouse aim (not the M1's stored range)
+        if (o.m1() && !in.third()) return layM1(shipId, s, ctl, in, origin, dir, rounds, now);
         LASE_PRESS.remove(ctl.player().getUUID());                                // not an M1 sight: presses mean nothing
         DUMP_PRESS.remove(ctl.player().getUUID());
         double hitDist = Double.NaN;
