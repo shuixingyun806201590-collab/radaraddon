@@ -15,11 +15,12 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * {@link LimbTentaclePacket} (C2S: the driver's tentacle order); LIMB-11 protocol 4: {@link LimbStationPacket} (C2S: a
  * station's screen), {@link LimbStationStatePacket} (S2C: the control helmet's HUD). LIMB-12 protocol 5: the order MOVE
  * (11) in id 2; id 4 ends with the crawl (grips, metres left, why it waits). LIMB-13 protocol 6: id 5
- * {@link LimbStationViewPacket} (S2C: a station screen's tactical page). Changing a
+ * {@link LimbStationViewPacket} (S2C: a station screen's tactical page). LIMB-14 protocol 7: each limb's row in id 1
+ * ends with its joint speed (float deg/s, NaN: the walker's default) and flags (byte: 1 a strike / press, no clearance). Changing a
  * packet's fields, ids or meaning bumps the protocol. Registered from RadarAddonMod's common setup. Top-level class.
  */
 public final class LimbDriveNetwork {
-	private static final String PROTOCOL = "6";
+	private static final String PROTOCOL = "7";
 	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
 			new ResourceLocation("radaraddon", "limb_drive"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 	private static boolean ready;

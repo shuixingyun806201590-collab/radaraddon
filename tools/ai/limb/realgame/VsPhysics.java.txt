@@ -152,6 +152,26 @@ public final class VsPhysics {
 			throw new IllegalStateException("mass of " + ship, e);
 		}
 	}
+	/** LIMB-14: as the mod's VsPhysics#inertiaMassOrNaN - the real mass (kg), NaN unreadable. */
+	public static double inertiaMassOrNaN(@Nullable Object ship) {
+		if (ship == null) {
+			return Double.NaN;
+		}
+		try {
+			Object in = ship.getClass().getMethod("getInertiaData").invoke(ship);
+			java.lang.reflect.Method gm;
+			try {
+				gm = in.getClass().getMethod("getMass");
+			} catch (NoSuchMethodException e) {
+				gm = in.getClass().getMethod("getShipMass");
+			}
+			Object m = gm.invoke(in);
+			return m instanceof Number n && n.doubleValue() > 0 && Double.isFinite(n.doubleValue()) ? n.doubleValue() : Double.NaN;
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			return Double.NaN;
+		}
+	}
+
 	/** LIMB-11: every ship of the level (VS's own list). */
 	public static java.util.List<Object> allShips(Level level) {
 		java.util.List<Object> out = new java.util.ArrayList<>();

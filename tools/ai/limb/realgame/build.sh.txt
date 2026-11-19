@@ -18,6 +18,8 @@ cp $HERE/VS2ReflectionHelper.java.txt $P/vs2/VS2ReflectionHelper.java
 cp $HERE/VsPhysics.java.txt $P/vs2/VsPhysics.java
 mkdir -p $P/destruction && cp $HERE/WeaponDestructionService.java.txt $P/destruction/WeaponDestructionService.java   # LIMB-10 D
 cp $HERE/ShipBlockAccess.java.txt $P/vs2/ShipBlockAccess.java; cp $HERE/IffRegistry.java.txt $P/IffRegistry.java   # LIMB-11
+mkdir -p $P/turret $P/crew/client && cp $HERE/TurretWrecks.java.txt $P/turret/TurretWrecks.java \
+ && cp $HERE/CrewMember.java.txt $P/crew/CrewMember.java && cp $HERE/CrewWheel.java.txt $P/crew/client/CrewWheel.java   # LIMB-14 (after the integrate merge)
 # VsWheelInducer: only the real class's static helpers the walker's feet use (copied out of the source, nothing else)
 python3 - "$J/vs2/VsWheelInducer.java" "$P/vs2/VsWheelInducer.java" <<'PY'
 import re, sys

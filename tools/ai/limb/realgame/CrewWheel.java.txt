@@ -1,0 +1,14 @@
+package com.yourname.radaraddon.crew.client;
+
+/** Harness stand-in (LIMB-14 build after the integrate merge): the crew command wheel - never up here. */
+public final class CrewWheel {
+	private CrewWheel() {}
+
+	public static boolean isOpen() {
+		return false;
+	}
+
+	public static boolean isArmed() {
+		return false;
+	}
+}
