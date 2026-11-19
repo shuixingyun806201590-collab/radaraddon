@@ -77,7 +77,7 @@
 ## 已激活的炮塔自动换臂（11-19，分支 `fix/turret-support-refresh`，基于整合线 `2c05311b5`）
 - **起因**：用户 11-19 又发截图"怎么还是这个吊样"，随后自己说明"没事了，我没更新状态"——炮塔是更新前激活的，要收起再激活才换臂。CREW 建议顺手让旧方块自己刷新。
 - **改法**：耳轴每 10 刻的支撑臂检查不再跳过"被炮塔载着"的情况。炮镜和座位都是留位方块，激活后仍在搭建位，所以读的还是同样的格子；状态变了就同时改船体上的真方块（保持 `carried`）和部件里的占位格（`TurretRingBlockEntity.refreshStandIn`，走 Create 的方块变更包通知客户端）。读档后第一个检查周期（≤ 10 刻）也会刷新。
-- **验证（运行已验·容器，[日志](evidence/turret-scope-rest/support-run8-active-refresh-log.txt)，14 过 0 败）**：炮塔激活后才在炮镜下放"座位" → 不收起，船体真方块和部件占位格都变成 `support_side=true`；[截图](evidence/turret-scope-rest/support-active-turret-refreshed.png)里激活并转到 60° 的炮塔画的是侧夹。原有全套见提交说明。
+- **验证（运行已验·容器，[日志](evidence/turret-scope-rest/support-run8-active-refresh-log.txt)，14 过 0 败）**：炮塔激活后才在炮镜下放"座位" → 不收起，船体真方块和部件占位格都变成 `support_side=true`；[截图](evidence/turret-scope-rest/support-active-turret-refreshed.png)里激活并转到 60° 的炮塔画的是侧夹。原有容器全套第 45 轮 162 过 0 败（[日志](evidence/turret-scope-rest/turret-test-run45-main-suite-refresh-log.txt)）。
 - CREW 第一条消息里的"放宽判定范围""客户端按包围盒兜底"两项，用户更正后已撤回，没有做。
 - 顺带：整合线的 `CranePartRenderer` 又多引用了 `limb/art/LimbPartRender`，炮塔测试台补了第三个空替身。
 
