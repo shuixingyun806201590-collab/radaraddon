@@ -3487,9 +3487,6 @@
   "message.radaraddon.limb_base.segment_walking": "先停下再单独修改一节",
   "message.radaraddon.limb_base.segment_refused": "第 %s 节现在变不回方块",
   "message.radaraddon.limb_base.segment_gap": "这一节没有连到下一个关节（%s 处断开）",
-  "message.radaraddon.limb_core.on": "这台步行机已切到新核心（重启服务端前有效；/radar_limb core old 切回）",
-  "message.radaraddon.limb_core.off": "这台步行机已切回旧核心",
-  "message.radaraddon.limb_core.no_walker": "不是步行机：这条船上没有可用的腿",
   "block.radaraddon.crew_autoloader": "转盘自动装弹机",
   "block.radaraddon.crew_autoloader_large": "大型自动装弹机",
   "crew.radaraddon.autoloader_no_room_large": "放不下：大型自动装弹机是 4×4 一圈（中间 2×2 空着给炮塔中柱），一圈 12 格都要空着",
@@ -3499,5 +3496,8 @@
   "crew.radaraddon.autoloader_low_roof": "转盘上方一层有方块：卡盒会伸进上一层约 0.6 格，转盘一圈正上方要空着",
   "crew.radaraddon.autoloader_tight": "转盘四周紧挨着有方块：转盘画得比占地大一圈（3×3 画成约 3.5 宽），卡盒两端会和它穿模，一圈外要空一格",
   "crew.radaraddon.autoloader_low_gun": "炮离转盘太近：卡盒有 1.6 格高，炮要比转盘高两层（在转盘中心垫一块方块，把耳轴抬高一格）",
-  "crew.radaraddon.autoloader_no_turret": "需要装在炮塔结构上：附近没找到炮塔耳轴或座圈（放下了，但不会工作）"
+  "crew.radaraddon.autoloader_no_turret": "需要装在炮塔结构上：附近没找到炮塔耳轴或座圈（放下了，但不会工作）",
+  "message.radaraddon.limb_core.on": "这台步行机已切到新核心（重启服务端前有效；/radar_limb core old 切回）",
+  "message.radaraddon.limb_core.off": "这台步行机已切回旧核心",
+  "message.radaraddon.limb_core.no_walker": "不是步行机：这条船上没有可用的腿"
 }

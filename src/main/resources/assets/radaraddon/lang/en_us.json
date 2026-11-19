@@ -3426,9 +3426,6 @@
   "message.radaraddon.limb_base.segment_walking": "Stop walking before editing one segment",
   "message.radaraddon.limb_base.segment_refused": "Segment %s cannot go back into blocks now",
   "message.radaraddon.limb_base.segment_gap": "This segment no longer reaches the next joint (gap at %s)",
-  "message.radaraddon.limb_core.on": "This walker now runs on the new core (until the server restarts; /radar_limb core old to go back)",
-  "message.radaraddon.limb_core.off": "This walker is back on the old core",
-  "message.radaraddon.limb_core.no_walker": "Not a walker: no usable legs on this ship",
   "block.radaraddon.crew_autoloader": "Carousel Autoloader",
   "block.radaraddon.crew_autoloader_large": "Large Carousel Autoloader",
   "crew.radaraddon.autoloader_no_room_large": "No room: the large autoloader is a 4x4 ring (its middle 2x2 left for the turret column); all 12 ring cells must be free",
@@ -3438,5 +3435,8 @@
   "crew.radaraddon.autoloader_low_roof": "A block above the carousel: the cassettes reach about 0.6 into the layer above, keep it free over the ring",
   "crew.radaraddon.autoloader_tight": "A block right round the carousel: it is drawn a little larger than its footprint (3x3 drawn ~3.5 wide), the cassettes' ends would cut it; keep the ring of cells round it free",
   "crew.radaraddon.autoloader_low_gun": "Gun too low over the carousel: the cassettes stand 1.6 high, the gun must sit two layers above the carousel (put a block in the middle under the trunnion)",
-  "crew.radaraddon.autoloader_no_turret": "Needs to sit on a turret structure: no turret trunnion or ring nearby (placed, but it will stay idle)"
+  "crew.radaraddon.autoloader_no_turret": "Needs to sit on a turret structure: no turret trunnion or ring nearby (placed, but it will stay idle)",
+  "message.radaraddon.limb_core.on": "This walker now runs on the new core (until the server restarts; /radar_limb core old to go back)",
+  "message.radaraddon.limb_core.off": "This walker is back on the old core",
+  "message.radaraddon.limb_core.no_walker": "Not a walker: no usable legs on this ship"
 }
