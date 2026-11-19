@@ -3082,6 +3082,7 @@
   "crew.radaraddon.gun_hud_rounds": "下一发 %s ｜ 穿甲 %s ｜ 高爆 %s ｜ 药筒 %s",
   "crew.radaraddon.gun_hud_loaded": "已装填",
   "crew.radaraddon.gun_hud_loading": "装填中",
+  "crew.radaraddon.gun_hud_unloaded": "未装填",
   "crew.radaraddon.gun_hud_range": "距离 %s 格 ｜ %s 倍",
   "crew.radaraddon.leave_not_seated": "你没有坐在乘员座上",
   "crew.radaraddon.drive_ai_core": "这辆车由 AI 核心驾驶，车组不接手",

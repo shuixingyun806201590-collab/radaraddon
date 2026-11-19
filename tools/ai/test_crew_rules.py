@@ -30,6 +30,8 @@ REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoard
         "backend/TurretCrewRules.java", "backend/TurretCrewHold.java", "../turret/TurretLease.java", "../turret/TurretLeaseRules.java",
         # user 11-18: the crew's eye on a turret - where the barrel leaves it
         "backend/TurretEyeRules.java",
+        # user 11-19: the crew sight's look (what it hides, the bore mark, the round field's edge) and third-person control
+        "CrewSightRules.java",
         # CREW-L1 (PL-027): the carousel autoloader's load cycle
         "backend/CrewAutoloaderRules.java",
         # CREW-L1 v3 (user 11-18, T-72 / T-90 reference): where every part is, and the clipping self-check's sample points
@@ -753,6 +755,90 @@ public class CrewChecks {
     ok(es[0] >= 2.0 && TurretEyeRules.clear(es, shell), "turret eye: the air pocket around the breech is still inside the turret");
     double[] eo = TurretEyeRules.eye(e0, ex, ey, 5, (x, y, z) -> false);
     ok(near(eo[0], TurretEyeRules.AHEAD) && near(eo[1], TurretEyeRules.LIFT), "turret eye: an open turret - above the breech");
+    // user 11-19 ("送药包的时候就没有播放动画"; "没有和 CBC 的这个炮闩联动"): the QF breech driven - open, both rams in one cycle, close
+    ok(CrewAutoloaderRules.breechSpeed(5) == 1 && CrewAutoloaderRules.breechSpeed(4) == 1 && CrewAutoloaderRules.breechSpeed(6) == 2 && CrewAutoloaderRules.breechSpeed(20) == 4,
+            "breech: CBC's default opening (5 ticks) untouched; a slower server config run faster, to about 5 ticks");
+    ok(CrewAutoloaderRules.breechState(0, 5, 0) == CrewAutoloaderRules.BREECH_CLOSED && CrewAutoloaderRules.breechState(0, 5, 1) == CrewAutoloaderRules.BREECH_MOVING
+            && CrewAutoloaderRules.breechState(3, 5, 1) == CrewAutoloaderRules.BREECH_MOVING && CrewAutoloaderRules.breechState(5, 5, 0) == CrewAutoloaderRules.BREECH_OPEN
+            && CrewAutoloaderRules.breechState(5, 5, -1) == CrewAutoloaderRules.BREECH_MOVING && CrewAutoloaderRules.breechState(0, 5, -1) == CrewAutoloaderRules.BREECH_CLOSED
+            && CrewAutoloaderRules.breechState(1, 0, 0) == CrewAutoloaderRules.BREECH_OPEN, "breech: closed / moving / open as CBC's progress and direction say (closing never reads open)");
+    int Q_OPEN = CrewAutoloaderRules.BREECH_OPEN, Q_MOV = CrewAutoloaderRules.BREECH_MOVING;
+    int[] qb1 = CrewAutoloaderRules.step(CrewAutoloaderRules.LIFT_CASSETTE, CrewAutoloaderRules.LIFT_TICKS - 1, 30, true, true, CrewAutoloaderRules.BORE_EMPTY, -1, Q_MOV);
+    ok(qb1[0] == CrewAutoloaderRules.RAM_PROJECTILE && qb1[1] == CrewAutoloaderRules.A_NONE, "breech: the chain never strokes into a breech still opening");
+    int[] qb2 = CrewAutoloaderRules.step(CrewAutoloaderRules.RAM_PROJECTILE, 2, 30, true, true, CrewAutoloaderRules.BORE_EMPTY, -1, Q_OPEN);
+    ok(qb2[0] == CrewAutoloaderRules.RAM_PROJECTILE && qb2[1] == CrewAutoloaderRules.A_RAM_SHOT, "breech: open - the projectile at once (no retry cadence)");
+    int[] qb3 = CrewAutoloaderRules.step(CrewAutoloaderRules.STEP_TIER, CrewAutoloaderRules.STEP_TICKS - 1, 30, true, true, CrewAutoloaderRules.BORE_SHOT, -1, Q_OPEN);
+    ok(qb3[0] == CrewAutoloaderRules.RAM_CHARGE && qb3[1] == CrewAutoloaderRules.A_RAM_CHARGE, "breech: the charge right after the step, the same cycle (no 40-tick loading cooldown)");
+    int[] qb4 = CrewAutoloaderRules.step(CrewAutoloaderRules.RAM_CHARGE, 20, 30, true, true, CrewAutoloaderRules.BORE_READY, CrewAutoloaderRules.RAM_TICKS - 1, Q_OPEN);
+    ok(qb4[0] == CrewAutoloaderRules.LOWER_CASSETTE && qb4[1] == CrewAutoloaderRules.A_CLOSE_BREECH, "breech: closed once the chain is back from the charge");
+    int[] qb5 = CrewAutoloaderRules.step(CrewAutoloaderRules.RAM_CHARGE, CrewAutoloaderRules.BREECH_WAIT - 1, 30, true, true, CrewAutoloaderRules.BORE_SHOT, -1, Q_MOV);
+    int[] qb6 = CrewAutoloaderRules.step(CrewAutoloaderRules.RAM_CHARGE, CrewAutoloaderRules.BREECH_WAIT - 2, 30, true, true, CrewAutoloaderRules.BORE_SHOT, -1, Q_MOV);
+    ok(qb5[1] == CrewAutoloaderRules.A_ABORT && qb5[0] == CrewAutoloaderRules.LOWER_CASSETTE && qb6[1] == CrewAutoloaderRules.A_NONE && CrewAutoloaderRules.BREECH_WAIT > CrewAutoloaderRules.RAM_WAIT,
+            "breech: a stuck breech is waited out up to 200 ticks (not the old 40), then the cassette goes down with its rounds");
+    int[] qb7 = CrewAutoloaderRules.step(CrewAutoloaderRules.RAM_CHARGE, 20, 30, true, true, CrewAutoloaderRules.BORE_READY, CrewAutoloaderRules.RAM_TICKS - 1, CrewAutoloaderRules.BREECH_NONE);
+    ok(qb7[1] == CrewAutoloaderRules.A_NONE && CrewAutoloaderRules.step(CrewAutoloaderRules.RAM_CHARGE, 3, 30, true, true, CrewAutoloaderRules.BORE_SHOT, -1, CrewAutoloaderRules.BREECH_NONE)[1] == CrewAutoloaderRules.A_RAM_CHARGE,
+            "breech: no QF breech - the closed-breech insert as before (retry cadence, no close)");
+    // a full adjacent-cassette cycle with the QF breech (opened during SELECT): projectile and charge in the same cycle, ~7 s
+    int qph = CrewAutoloaderRules.SELECT, qt = 0, qticks = 0, qram = -1, qbore = CrewAutoloaderRules.BORE_EMPTY, qshot = -1, qchg = -1, qclose = -1, qsel = CrewAutoloaderRules.selectTicks(0, 22.5);
+    for (int k = 0; k < 400 && qph != CrewAutoloaderRules.IDLE; k++, qt++) {
+        int[] rr = CrewAutoloaderRules.step(qph, qticks, qsel, true, true, qbore, qram, qt >= 5 ? Q_OPEN : Q_MOV);
+        if (rr[1] == CrewAutoloaderRules.A_RAM_SHOT) { qbore = CrewAutoloaderRules.BORE_SHOT; qshot = qt; }
+        if (rr[1] == CrewAutoloaderRules.A_RAM_CHARGE) { qbore = CrewAutoloaderRules.BORE_READY; qchg = qt; }
+        if (rr[1] == CrewAutoloaderRules.A_CLOSE_BREECH) qclose = qt;
+        boolean took = rr[1] == CrewAutoloaderRules.A_RAM_SHOT || rr[1] == CrewAutoloaderRules.A_RAM_CHARGE;
+        if (rr[0] != qph) { qph = rr[0]; qticks = 0; qram = took ? 0 : -1; } else { qticks++; qram = took ? 0 : qram >= 0 ? qram + 1 : -1; }
+    }
+    ok(qph == CrewAutoloaderRules.IDLE && qshot > 0 && qchg > qshot && qchg - qshot <= CrewAutoloaderRules.RAM_TICKS + CrewAutoloaderRules.STEP_TICKS + 2 && qclose > qchg && qt >= 115 && qt <= 145,
+            "breech: adjacent cassette - projectile, charge (same cycle), close; the whole cycle ~6-7 s (" + qt + " ticks; shot " + qshot + ", charge " + qchg + ", close " + qclose + ")");
+    // user 11-19: a scope's eye - from the scope itself, pushed forward along the bore only past the turret's cells
+    double[] sc0 = {-1, 1.12, -1}, sx = {1, 0, 0};
+    TurretEyeRules.Solid scopeCell = (x, y, z) -> x >= -1.5 && x < -0.5 && y >= 0.5 && y < 1.5 && z >= -1.5 && z < -0.5;
+    double[] sa = TurretEyeRules.ahead(sc0, sx, 8, scopeCell);
+    ok(sa != null && sa[0] > -0.5 && sa[0] < -0.5 + TurretEyeRules.CLEAR + TurretEyeRules.STEP + 1e-9 && near(sa[1], 1.12) && near(sa[2], -1) && TurretEyeRules.clear(sa, scopeCell),
+            "scope eye: just past its own cell, the scope's height and side kept (not over the barrel)");
+    double[] sf = TurretEyeRules.ahead(new double[]{3, 1.12, -1}, sx, 8, scopeCell);
+    ok(sf != null && near(sf[0], 3) && near(sf[1], 1.12), "scope eye: already clear - stays at the scope");
+    TurretEyeRules.Solid plate = (x, y, z) -> scopeCell.at(x, y, z) || (x >= 1 && x < 2 && Math.abs(z) < 2 && y >= 0 && y < 2);   // a front plate ahead
+    double[] sp = TurretEyeRules.ahead(sc0, sx, 8, plate);
+    ok(sp != null && sp[0] >= 2.0 && TurretEyeRules.clear(sp, plate), "scope eye: past the last turret cell on the line (a front plate), not in the air pocket before it");
+    ok(TurretEyeRules.ahead(sc0, sx, 8, (x, y, z) -> true) == null, "scope eye: never clear within reach - null (the caller falls back)");
+    // user 11-19: what an open crew sight hides, the bore mark, the round field's edge, third-person control
+    ok(CrewSightRules.hides(true, true, false, false) && CrewSightRules.hides(true, false, true, false) && CrewSightRules.hides(true, false, false, true)
+            && !CrewSightRules.hides(false, true, true, true) && !CrewSightRules.hides(true, false, false, false), "sight hides only its own gun / turret part / live blocks, and only while open");
+    ok(!CrewSightRules.boreMark(0.2, false) && CrewSightRules.boreMark(0.31, false) && CrewSightRules.boreMark(0.0, true) && !CrewSightRules.boreMark(Double.NaN, false),
+            "bore mark: off the reticle by > 0.3 deg, or laid (it then sits on the reticle)");
+    double[] lof = CrewSightRules.laidOffset(new double[]{179, -6.2}, new double[]{-179, -1});
+    ok(lof != null && near(lof[0], -2) && near(lof[1], -5.2), "bore mark: the laid offset (yaw wrapped across 180, superelevation in pitch)");
+    double[] lm = CrewSightRules.markAngles(new double[]{179, -6.2}, lof);
+    ok(lm != null && near(((lm[0] + 540) % 360) - 180, -179) && near(lm[1], -1), "bore mark: laid, the mark is the line of sight (on the reticle)");
+    ok(!CrewSightRules.takeLaidOffset(true, CrewSightRules.LAID_STEADY - 1) && CrewSightRules.takeLaidOffset(true, CrewSightRules.LAID_STEADY) && !CrewSightRules.takeLaidOffset(false, 100),
+            "bore mark: a 'laid' status right after a mouse move (stale, 5-tick status) does not reset the offset");
+    double[] lt = CrewSightRules.markAngles(new double[]{189, -6.2}, lof);
+    ok(near(lt[0] - lm[0], 10) && near(lt[1], -1), "bore mark: the gun 10 deg off while it turns - the mark 10 deg off the reticle");
+    // user 11-19: the sight's rounds count the carousel's cassettes (projectiles by kind + charges) with the other stores
+    int[] tl = CrewAmmoRules.tally(new int[]{CrewAmmoRules.AP, CrewAmmoRules.HE, CrewAmmoRules.CARTRIDGE, CrewAmmoRules.AP, CrewAmmoRules.NONE, CrewAmmoRules.CARTRIDGE},
+            new int[]{4, 4, 8, 3, 9, 2});
+    ok(tl[0] == 7 && tl[1] == 4 && tl[2] == 10 && CrewAmmoRules.tally(null, null)[0] == 0, "sight rounds: carousel AP 4 / HE 4 / charges 8 + chest AP 3 / charges 2 = AP 7, HE 4, charges 10 (spent / other items not counted)");
+    ok(CrewSightRules.loadLine(true, CrewGunRules.R_AUTOLOAD) == CrewSightRules.LOAD_LOADED && CrewSightRules.loadLine(false, CrewGunRules.R_AUTOLOAD) == CrewSightRules.LOAD_LOADING
+            && CrewSightRules.loadLine(false, CrewGunRules.R_RELOADING) == CrewSightRules.LOAD_LOADING && CrewSightRules.loadLine(false, CrewGunRules.R_NO_AMMO) == CrewSightRules.LOAD_EMPTY
+            && CrewSightRules.loadLine(false, CrewGunRules.R_NONE) == CrewSightRules.LOAD_EMPTY && CrewSightRules.loadKey(CrewSightRules.LOAD_EMPTY).endsWith("unloaded"),
+            "sight: 'loading' only while a load really runs (carousel cycle / crew loader), else 'not loaded'");
+    ok(CrewSightRules.markScale(2) == 1 && CrewSightRules.markScale(8) == 2 && CrewSightRules.markScale(40) == 2.5 && CrewSightRules.markScale(Double.NaN) == 1,
+            "third person: the marks grow with the camera's distance (1x at 4 blocks, at most 2.5x)");
+    ok(near(CrewSightRules.angleDeg(new double[]{1, 0, 0}, new double[]{0, 1, 0}), 90) && Double.isNaN(CrewSightRules.angleDeg(new double[]{0, 0, 0}, sx)), "angle between directions");
+    double soft = 1.5 / 510;
+    boolean maskUp = true;
+    for (double mr = 0; mr < 1.2; mr += 0.001) maskUp &= CrewSightRules.maskAlpha(mr + 0.001, soft) >= CrewSightRules.maskAlpha(mr, soft) - 1e-12;
+    ok(maskUp && CrewSightRules.maskAlpha(0, soft) == 0 && CrewSightRules.maskAlpha(0.9, soft) == 0 && CrewSightRules.maskAlpha(1.01, soft) > 1 - 1e-9
+            && CrewSightRules.maskAlpha(0.995, soft) > 0.3 && CrewSightRules.maskAlpha(0.995, soft) < 0.6, "round field: clear inside, a smooth dark rim, black outside, rising");
+    double e0a = CrewSightRules.maskAlpha(1 - soft / 2, soft), e1a = CrewSightRules.maskAlpha(1 + soft / 2, soft);
+    ok(e0a < 0.6 && e1a > 1 - 1e-9 && CrewSightRules.maskAlpha(1, soft) > e0a && CrewSightRules.maskAlpha(1, soft) < 1, "round field: the edge blends over one pixel (no stair steps)");
+    ok(CrewSightRules.thirdPerson(true, false, false, true, CrewGunRules.GUN, true) && CrewSightRules.thirdPerson(true, false, false, true, CrewGunRules.IDLE, true)
+            && !CrewSightRules.thirdPerson(true, true, false, true, CrewGunRules.GUN, true) && !CrewSightRules.thirdPerson(true, false, true, true, CrewGunRules.GUN, true)
+            && !CrewSightRules.thirdPerson(false, false, false, true, CrewGunRules.GUN, true) && !CrewSightRules.thirdPerson(true, false, false, false, CrewGunRules.GUN, true)
+            && !CrewSightRules.thirdPerson(true, false, false, true, CrewGunRules.AI_OWNED, true) && !CrewSightRules.thirdPerson(true, false, false, true, CrewGunRules.GUN, false),
+            "third person: seated, sight closed, no screen, detached camera, the gun ours (GUN / IDLE with a sight)");
+    ok(CrewSightRules.onScreen(5, 10, 10, 100, 100) && !CrewSightRules.onScreen(-1, 10, 10, 100, 100) && !CrewSightRules.onScreen(5, 120, 10, 100, 100), "third person: the bore marker only when in front and on the screen");
     TurretEyeRules.Solid roof = (x, y, z) -> box.at(x, y, z) || (x >= 2 && x < 3.5 && y >= 0.6 && y < 1.2 && Math.abs(z) < 1);   // a roof over the barrel
     double[] er = TurretEyeRules.eye(e0, ex, ey, 5, roof);
     ok(TurretEyeRules.clear(er, roof) && er[0] >= 3.5 + TurretEyeRules.CLEAR - 1e-9, "turret eye: walks on until clear of a roof over the barrel");

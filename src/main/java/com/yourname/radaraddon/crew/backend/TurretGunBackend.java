@@ -224,9 +224,21 @@ public final class TurretGunBackend implements CrewGunBackend {
     static CrewOwnStores stores(TurretRingBlockEntity ring) {
         return new CrewOwnStores() {
             public int[] counts() {
-                int[] n = new int[4];
-                for (ItemStack s : TurretGunPort.ammoStacks(ring)) n[CrewAmmoStore.kind(s)] += s.getCount();
-                return new int[]{n[CrewAmmoRules.AP], n[CrewAmmoRules.HE], n[CrewAmmoRules.CARTRIDGE]};
+                // user 11-19: every store of the turret - the carousel's cassettes too (a live block's store), read through the
+                // handlers themselves (ammoStacks skips the live stores while the turret's part is not bound)
+                java.util.List<int[]> kc = new java.util.ArrayList<>();
+                for (net.minecraftforge.items.IItemHandler h : TurretGunPort.stores(ring)) {
+                    for (int i = 0; i < h.getSlots(); i++) {
+                        ItemStack s = h.getStackInSlot(i);
+                        if (!s.isEmpty()) kc.add(new int[]{CrewAmmoStore.kind(s), s.getCount()});
+                    }
+                }
+                int[] k = new int[kc.size()], c = new int[kc.size()];
+                for (int i = 0; i < k.length; i++) {
+                    k[i] = kc.get(i)[0];
+                    c[i] = kc.get(i)[1];
+                }
+                return CrewAmmoRules.tally(k, c);
             }
 
             public ItemStack peek(int kind) {
@@ -307,10 +319,16 @@ public final class TurretGunBackend implements CrewGunBackend {
         // card 3.3: a T0 scope on the trunnion - its eyepiece (unreadable: logged once, the gun's own sight point)
         CrewGunOptics o = optics(level, ship);
         Vec3 eye = scope.eyepiece(level, ship, g.trunnion.getBlockPos(), o);
-        // user 11-18: a T0 eyepiece is kept while it is clear of the turret's cells; otherwise (and for a modern scope or no
-        // scope at all) the eye is where the barrel leaves the turret (TurretEye) - the client's camera walks the same way
-        boolean t0 = o != null && o.present() && !o.m1();
-        if (t0 && eye != null && TurretEye.clear(g.ring, eye, 1f)) return eye;
+        // user 11-19 ("为什么非得在炮管上方，而不是炮镜的实际位置然后再伸长"): a scope's view starts at the scope itself - a modern
+        // scope block on the turret at its own cell, else its / a T0 scope's eyepiece - and is pushed forward along the bore only
+        // past the turret's cells (TurretEye.scopeEye; the client's camera the same way). Where the barrel leaves the turret
+        // (TurretEye.eye, user 11-18) is only the plain sight's (no scope) and the fallback
+        if (o != null && o.present()) {
+            BlockPos cell = o.m1() ? TurretEye.modernScopeCell(g.ring, g.trunnion.getBlockPos()) : null;
+            Vec3 base = cell != null ? TurretEye.scopeCellEye(g.ring, cell, 1f) : eye;
+            Vec3 own = TurretEye.scopeEye(g.ring, g.trunnion.gun(), base, 1f);
+            if (own != null) return own;
+        }
         Vec3 auto = TurretEye.eye(g.ring, g.trunnion.gun(), 1f);
         if (auto != null) return auto;
         return eye != null ? eye : TurretGunPort.sightLocal(g.ring, g.trunnion);
@@ -434,10 +452,13 @@ public final class TurretGunBackend implements CrewGunBackend {
         }
         boolean loaded = g.gunnery.loaded();
         boolean laid = g.gunnery.aimError() <= g.gunnery.errLimit();
-        // A review ⑥: only a closed quick-firing breech can be loaded by the crew - any other reads "unknown", never "loading"
-        if (!loaded && g.port.bore() == GroundTurretPort.BORE_UNKNOWN) return new CrewGunReadout(laid, false, false, CrewGunRules.R_BREECH);
+        // A review ⑥: only a closed quick-firing breech can be loaded by the crew - any other reads "unknown", never "loading";
+        // user 11-19: the carousel opens the QF breech itself (after the shot, through its cycle) - that is loading, not "unknown"
         CrewAutoloaderBlockEntity al = CrewAutoloaderBlockEntity.of(g.ring);
         if (!loaded && al != null && al.busy()) return new CrewGunReadout(laid, false, false, CrewGunRules.R_AUTOLOAD);   // CREW-L1
+        if (!loaded && !(al != null && al.breechOpen()) && g.port.bore() == GroundTurretPort.BORE_UNKNOWN) {
+            return new CrewGunReadout(laid, false, false, CrewGunRules.R_BREECH);
+        }
         int[] n = rounds(level, ship, now);
         if (n == null) n = new int[3];
         return new CrewGunReadout(laid, loaded, g.port.lastShotKind() == CrewAmmoRules.HE,

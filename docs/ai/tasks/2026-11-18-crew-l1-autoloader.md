@@ -230,3 +230,46 @@ owner 划分：
     - 循环内补弹 0 次，6 次补弹全在 `cycle done` 之后；
     - 船上加炮膛的总弹数 32 → 30 → 28，中间开了 2 炮，没有多弹或少弹。
   - 帧表 `scratchpad/l1demo/v4b/sheet-ram.png`：推完弹头后提升机上的卡盒只剩药筒，推完药筒后空卡盒降回，没有弹再出现。侧面机位看不到提升机正下方那一格，这一点靠日志确认。
+
+### 3.8 v5：低矮化 + 驱动 CBC 速射炮闩（用户 11-19）
+- 低矮化（`983b2c282`，用户：“装弹机这些多余的突起杆子模型需要改掉”）：
+  - 炮塔一侧的部件都不高过炮闩顶 + 0.1，也不进入炮手视线；
+  - 提升导轨止于托架最高位，去掉抛壳道立柱，接壳器低于炮闩线；
+  - 卡盒改成弹头在上层、药筒在下层（和真 T-72 的顺序相反，换来高度）；
+  - 自检新增“高度检查”和“视线检查”（眼点沿炮管向前 8 格，仰角 0..20°），台架日志两项都是 CLEAR。
+- 现象（用户：“送弹的时候第一波送了 AP，但是到了送药包的时候就没有播放动画……第二波的时候才送的药包”）：
+  - 根因，从 CBC 5.8.2 字节码读出：
+    - 闭闩自动装填 `CannonMountPoint.bigCannonInsert` 只在炮闩关着、且 `loadingCooldown` 走完时才收弹；
+    - 收下弹头后它会设冷却 `quickfiringBreechLoadingCooldown`，默认 40 刻；
+    - 我们的重试窗口也是 40 刻，所以药筒永远被拒，循环中止，下一轮只装药筒。
+  - 用户也指出“没有和 CBC 的这个炮闩联动，一直都是关着炮闩装填，抛壳也是”。
+- 修法：新类 `crew/backend/CrewQfBreech`，按 CBC 自己的手动交互（`QuickfiringBreechBlock.onInteractWhileAssembled`）驱动炮闩，只用 CBC 公开接口，不用反射：
+  - 开闩、关闭：`toggleOpening`，再用 `BigCannonBlock.writeAndSyncMultipleBlockData` 同步，CBC 自己的闩体动画在客户端播放；
+  - 抛壳：开闩时只取出发射过的药筒（`getExtractedItem`），交给接壳器，照旧从顶部抛出。实物在抛壳动画落地后放下，存档新增键 `AlCase`（只是新增）；
+  - 装填：闩开着时走 CBC 的手装填（`getHandloadingInfo`，膛里已有的弹先推深一格）。这条路没有装填冷却，所以弹头、药筒在同一循环里装完；
+  - 炮膛状态在 `CrewQfBreech.bore` 里读，开闩时也能读。`GroundGunLoader.bore` 把开着的炮闩读作“未知”，是给闭闩装填者用的，所以不改它；
+  - 炮手提示：装弹机开着炮闩时显示“装填中”，不显示“无法装填此炮闩”。
+- 时序（纯规则 `CrewAutoloaderRules.step(..., breech)`，`test_crew_rules` 436/436）：
+  - 射击后马上开闩并抛壳；循环开始时如果闩还关着，也会开；
+  - 推弹要等炮闩全开，最多等 `BREECH_WAIT` = 200 刻，超时就中止：卡盒降回，弹留在卡盒里，并关闩；
+  - 推药筒的链条收回后关闩（`A_CLOSE_BREECH`），之后才降卡盒；
+  - 加速只作用于我们驱动的炮闩：服务器配置的开闩时间超过 5 刻时，每刻多跑 CBC 的 `tickAnimation`（`breechSpeed`）。默认 5 刻就不变。
+- 台架（v4 布置，默认 CBC 穿甲弹 / 高爆弹 + 大药筒，连续 3 个循环，日志 `scratchpad/l1demo/v5/breech-3cycles.log`）：
+  - 每个循环的弹头、药筒都在同一循环里收下，第 0 刻接受，等待 0 刻；
+  - 炮闩在 SELECT 阶段用 5 刻开完；药筒比弹头晚 24 刻（推弹 16 + 移层 8）；
+  - 客户端炮闩开度 0→5、5→0 和服务端同步（`breech-client-progress.log`）。
+- 相邻卡盒一个循环 115 刻（5.75 秒）：
+
+  | 阶段 | 刻数 | 说明 |
+  |---|---|---|
+  | SELECT | 17 | 开闩 5 刻在这一段里完成 |
+  | TO_ANGLE | 4 | |
+  | LIFT | 26 | |
+  | RAM_PROJECTILE | 16 | |
+  | STEP | 8 | |
+  | RAM_CHARGE | 16 | |
+  | LOWER | 22 | 关闩 4 刻在这一段里完成 |
+  | RETURN | 6 | |
+
+  - 不转盘时 103 刻；转 90° 时 193 刻。
+- 帧表与短片：`scratchpad/l1demo/v5/breech-{side,rear}-{sheet.png,cycle.mp4}`。

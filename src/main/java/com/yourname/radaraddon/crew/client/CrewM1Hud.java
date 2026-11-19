@@ -9,12 +9,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * SCOPE-M1 (card 1.3 / 3.4, M1b): the M1 gunner's primary sight drawn by {@link CrewGunHud} when the crew sight is an M1 sight -
  * a round field (black outside, a darkening rim), the reticle ({@link CrewM1Reticle}; white by day, light green in thermal),
- * the wide thermal view's corner brackets, the barrel mark for {@link #BARREL_TICKS} after a lase (card 7 Q8), and under the
+ * the wide thermal view's corner brackets, the gun-bore mark (user 11-19, {@link CrewBoreMark}; was card 7 Q8's after-lase dot), and under the
  * field the green seven-segment range ({@link CrewSevenSeg}) with the ready square (top left), the multiple-return bar (above),
  * {@code F} (right; thermal cooling / a failed lase) and the breech round's letter (left, S / H, card 7 Q5). An INVALID lase
  * blinks {@code 0000} for {@link #INVALID_TICKS} then shows the stored range again; FAR blinks the reading (not used). The P3
@@ -25,7 +24,7 @@ public final class CrewM1Hud {
 
     static final int BLACK = 0xFF000000, SEG = 0xFF7CFF3A, SEG_OFF = 0xFF0F2A08, DAY = 0xFFF2F2F2, TIS = 0xFFB6FF9A, BARREL = 0xFF7CFF3A,
             DIM_TEXT = 0xFFB0B0B0;
-    static final long INVALID_TICKS = 40, BARREL_TICKS = 40;
+    static final long INVALID_TICKS = 40;
     /** Thermal cooling after the channel first opens in a sight (card 7 Q7, client only). */
     public static final long COOL_TICKS = 60;            // read by client.LaserPodFlirEffects (bench compile 11-18)
 
@@ -38,7 +37,11 @@ public final class CrewM1Hud {
             if (thermal && CrewGunView.m1ThermalAge() < COOL_TICKS) cooling(g, mc);
         });
         long now = mc.level == null ? 0 : mc.level.getGameTime();
-        if (now - CrewGunView.m1LaseAt() <= BARREL_TICKS && CrewGunView.m1Lase() != null && CrewGunView.m1Lase().fresh) barrel(g, mc, pt, w, h);
+        // user 11-19: the gun-bore mark - where the round comes down at the stored range (laid: on the reticle; while the gun
+        // still turns after the mouse: where it is), drawn whenever off the reticle (replaces the after-lase barrel dot, Q8)
+        CrewLaseResultPacket lr = CrewGunView.m1Lase();
+        boolean laid = (s.flags & CrewGunStatusPacket.F_LAID) != 0;
+        g.drawManaged(() -> CrewBoreMark.draw(g, mc, pt, lr == null ? CrewLaser.BATTLESIGHT : lr.stored, laid, BARREL));
         readout(g, mc, s, now, thermal);
         info(g, mc, s, w, h);
     }
@@ -46,7 +49,7 @@ public final class CrewM1Hud {
     /** The field, its rim, the reticle and (wide thermal) the narrow field's corners - shared with the lone modern scope. */
     public static void sight(GuiGraphics g, boolean thermal, boolean corners, double fovDeg) {
         int w = g.guiWidth(), h = g.guiHeight();
-        surround(g, w, h);
+        if (!CrewSightMask.draw(g, CrewM1Reticle.diameter(h))) surround(g, w, h);   // user 11-19: a smooth round field
         int col = thermal ? TIS : DAY;
         for (int[] r : CrewM1Reticle.lines(w, h)) g.fill(r[0], r[1], r[2], r[3], col);
         if (corners) {
@@ -55,7 +58,7 @@ public final class CrewM1Hud {
         }
     }
 
-    /** Black outside the round field, a darkening rim inside its edge (row by row: one fill per side per row). */
+    /** The plain field edge (row fills, stair-stepped) - only if the smooth mask ({@link CrewSightMask}) cannot be made. */
     static void surround(GuiGraphics g, int w, int h) {
         int cx = w / 2;
         double r = CrewM1Reticle.diameter(h) / 2.0, rim = r * 0.06;
@@ -120,7 +123,10 @@ public final class CrewM1Hud {
         int w = g.guiWidth(), h = g.guiHeight();
         int dh = Math.max(7, (int) Math.round(h * 0.045));
         int adv = CrewSevenSeg.advance(dh), total = adv * CrewSevenSeg.DIGITS_SHOWN - (adv - Math.max(3, dh / 2));
-        int x0 = w / 2 - total / 2, y0 = h - dh - Math.max(3, dh / 3);
+        // user 11-19: the box sits inside the lower field, its corners clear of the field's edge (it overlapped the rim)
+        int sq = Math.max(2, dh / 4);                                       // the S / H letter and F sit inside the box's margins
+        int y0 = CrewM1Reticle.readoutBottom(w, h, total / 2 + dh) - (dh + dh / 3);
+        int x0 = w / 2 - total / 2;
         g.fill(x0 - dh, y0 - dh / 2, x0 + total + dh, y0 + dh + dh / 3, BLACK);
         int[] m = CrewSevenSeg.masks(value);
         for (int i = 0; i < m.length; i++) {
@@ -128,7 +134,6 @@ public final class CrewM1Hud {
             for (int[] b : CrewSevenSeg.bars(0x7F, x, y0, dh)) g.fill(b[0], b[1], b[2], b[3], SEG_OFF);   // unlit segments
             if (show) for (int[] b : CrewSevenSeg.bars(m[i], x, y0, dh)) g.fill(b[0], b[1], b[2], b[3], SEG);
         }
-        int sq = Math.max(2, dh / 4);
         if (ready) g.fill(x0 - sq - 2, y0 - sq - 1, x0 - 2, y0 - 1, SEG);                  // ready to fire
         if (multi) g.fill(x0, y0 - Math.max(2, dh / 6) - 2, x0 + total, y0 - 2, SEG);      // multiple return
         Font f = mc.font;
@@ -142,7 +147,7 @@ public final class CrewM1Hud {
         String kind = (s.flags & CrewGunStatusPacket.F_HE) != 0 ? "HE" : "AP";
         Component[] lines = {
                 Component.translatable("crew.radaraddon.gun_hud_rounds", kind, s.ap, s.he, s.carts),
-                Component.translatable((s.flags & CrewGunStatusPacket.F_LOADED) != 0 ? "crew.radaraddon.gun_hud_loaded" : "crew.radaraddon.gun_hud_loading"),
+                Component.translatable(com.yourname.radaraddon.crew.CrewSightRules.loadKey(com.yourname.radaraddon.crew.CrewSightRules.loadLine((s.flags & CrewGunStatusPacket.F_LOADED) != 0, s.reason))),
                 CrewGunView.manual() ? Component.translatable("crew.radaraddon.scope_hud_manual", String.format(java.util.Locale.ROOT, "%.2f", CrewGunView.sensitivity()))
                         : Component.translatable("crew.radaraddon.scope_hud_mouse"),
                 s.state == CrewGunRules.IDLE || s.reason != CrewGunRules.R_NONE ? Component.translatable("crew.radaraddon.gun_why." + s.reason) : null};
@@ -166,19 +171,4 @@ public final class CrewM1Hud {
         g.pose().popPose();
     }
 
-    /** Card 7 Q8: where the barrel points (the fire control laid it off the line of sight), for a moment after a lase. */
-    static void barrel(GuiGraphics g, Minecraft mc, float pt, int w, int h) {
-        Vec3 b = CrewGunView.barrelWorld(mc, pt), f = CrewGunView.lookWorld(mc, pt);
-        if (b == null || f == null) return;
-        double[] cam = CrewGunRules.worldAngles(new double[]{f.x, f.y, f.z});
-        double[] r = cam == null ? null : CrewGunRules.dir(cam[0] + 90, 0);
-        if (r == null) return;
-        Vec3 right = new Vec3(r[0], r[1], r[2]), up = right.cross(f);
-        double depth = b.dot(f);
-        if (!(depth > 1e-3)) return;
-        double k = (h / 2.0) / Math.tan(Math.toRadians(CrewGunView.fovDeg()) / 2.0);
-        int x = (int) Math.round(w / 2.0 + b.dot(right) / depth * k), y = (int) Math.round(h / 2.0 - b.dot(up) / depth * k);
-        if (x < 2 || y < 2 || x > w - 3 || y > h - 3) return;
-        g.fill(x - 1, y - 1, x + 2, y + 2, BARREL);
-    }
 }
