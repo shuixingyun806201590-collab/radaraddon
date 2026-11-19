@@ -88,6 +88,7 @@ public final class VehicleChaseCam {
         if (mc.getCameraEntity() != mc.player) return null;
         if (ObserverController.active() || CameraOwnership.observerBlocked() || CameraOwnership.feedCapturing()) return null;
         if (com.yourname.radaraddon.crew.client.CrewGunView.active()) return null;          // CREW-P3: the gun sight has the view
+        if (com.yourname.radaraddon.crew.client.CrewGunnerCam.wants(mc)) return null;       // CREW 11-19: the gunner's own third person
         Entity v = mc.player.getVehicle();
         if (v == null) return null;
         Object s = VsPhysics.shipAt(mc.level, v.blockPosition());

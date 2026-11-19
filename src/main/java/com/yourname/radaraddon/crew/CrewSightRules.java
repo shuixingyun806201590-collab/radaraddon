@@ -128,4 +128,75 @@ public final class CrewSightRules {
     public static boolean onScreen(double depth, double x, double y, int w, int h) {
         return depth > 1e-3 && Double.isFinite(x) && Double.isFinite(y) && x >= 0 && y >= 0 && x <= w && y <= h;
     }
+
+    // ------------------------------------------------------------------ user 11-19: the gunner's third-person camera ("像战雷")
+
+    /** Gunner camera: how far the camera sits behind the pivot for a turret {@code size} blocks across (5 small .. 9 big). */
+    public static double gunnerCamDistance(double size) {
+        double s = Double.isFinite(size) ? size : 3;
+        return Math.max(GUNNER_CAM_MIN, Math.min(GUNNER_CAM_MAX, GUNNER_CAM_MIN + 0.4 * (s - 3)));
+    }
+
+    public static final double GUNNER_CAM_MIN = 5, GUNNER_CAM_MAX = 9;
+    /** Above the pivot the camera sits (blocks, world up) and the pivot above the turret's gun line (blocks). */
+    public static final double GUNNER_CAM_UP = 1.3, GUNNER_PIVOT_UP = 1.2;
+    /** Gunner camera pitch limits (Minecraft sign, positive = looking down): up to 35 deg up, down to 20 deg - no bird's-eye view. */
+    public static final double GUNNER_PITCH_UP = -35, GUNNER_PITCH_DOWN = 20;
+    /** Nearest the pull-in brings the camera to the pivot (blocks). */
+    public static final double GUNNER_CAM_NEAREST = 1.0;
+    /** Pivot spring time constant (s): hull bumps are smoothed out of the view, the mouse direction is not. */
+    public static final double GUNNER_PIVOT_TAU = 0.12;
+
+    /** The gunner camera's look pitch: the mouse's, clamped (NaN -> level). */
+    public static double gunnerPitch(double pitch) {
+        if (!Double.isFinite(pitch)) return 0;
+        return Math.max(GUNNER_PITCH_UP, Math.min(GUNNER_PITCH_DOWN, pitch));
+    }
+
+    /**
+     * The gunner camera's position: {@code pivot} - look * {@code dist} + world up * {@link #GUNNER_CAM_UP}; the camera looks
+     * along {@code look} (unit), past the vehicle - the vehicle sits in the lower part of the screen, not under the cross.
+     */
+    public static double[] gunnerCam(double[] pivot, double[] look, double dist) {
+        return new double[]{pivot[0] - look[0] * dist, pivot[1] - look[1] * dist + GUNNER_CAM_UP, pivot[2] - look[2] * dist};
+    }
+
+    /** One spring step of the pivot towards where it should be (no overshoot); NaN start = jump there. */
+    public static double follow(double prev, double target, double dt, double tau) {
+        if (!Double.isFinite(prev) || !(tau > 0)) return target;
+        if (!(dt > 0)) return prev;
+        return prev + (target - prev) * (1 - Math.exp(-dt / tau));
+    }
+
+    /**
+     * Third person (user 11-19 "超出俯仰限位，打不到" while looking slightly down): what is under the screen centre is not the
+     * gun's target when it lies within {@link #NEAR_AIM} blocks of the gun or below the gun's depression limit (+0.5 deg) - the
+     * gun then lays along the camera's line at full range instead.
+     */
+    public static boolean thirdAimFar(double distToGun, double elevDeg, double pitchMinDeg) {
+        if (!(distToGun >= NEAR_AIM)) return true;
+        return Double.isFinite(pitchMinDeg) && Double.isFinite(elevDeg) && elevDeg < pitchMinDeg - 0.5;
+    }
+
+    public static final double NEAR_AIM = 6;
+
+    /**
+     * User 11-19 ("炮弹没有命中黄色的圈，打高了"): the fire control's ballistics {muzzle b/t, gravity, drag, quadratic 0/1} -
+     * the round in the breech when the probe read one ({@code probe} non-null), else the last read, else the gun's fixed spec.
+     */
+    public static double[] ballistics(double[] probe, double[] last, double[] spec) {
+        if (valid(probe)) return probe;
+        if (valid(last)) return last;
+        return spec;
+    }
+
+    static boolean valid(double[] b) {
+        return b != null && b.length == 4 && b[0] > 0.25 && Double.isFinite(b[0]) && Double.isFinite(b[1]) && Double.isFinite(b[2]) && b[2] >= 0;
+    }
+
+    /** Two ballistics differ enough to tell the fire control (and log) again. */
+    public static boolean ballisticsChanged(double[] a, double[] b) {
+        if (a == null || b == null) return a != b;
+        return Math.abs(a[0] - b[0]) > 1e-3 || Math.abs(a[1] - b[1]) > 1e-5 || Math.abs(a[2] - b[2]) > 1e-6 || a[3] != b[3];
+    }
 }

@@ -32,6 +32,8 @@ REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoard
         "backend/TurretEyeRules.java",
         # user 11-19: the crew sight's look (what it hides, the bore mark, the round field's edge) and third-person control
         "CrewSightRules.java",
+        # user 11-19: the predicted impact - the round's flight stepped as the fire control's solver
+        "CrewTrajectory.java",
         # CREW-L1 (PL-027): the carousel autoloader's load cycle
         "backend/CrewAutoloaderRules.java",
         # CREW-L1 v3 (user 11-18, T-72 / T-90 reference): where every part is, and the clipping self-check's sample points
@@ -839,6 +841,54 @@ public class CrewChecks {
             && !CrewSightRules.thirdPerson(true, false, false, true, CrewGunRules.AI_OWNED, true) && !CrewSightRules.thirdPerson(true, false, false, true, CrewGunRules.GUN, false),
             "third person: seated, sight closed, no screen, detached camera, the gun ours (GUN / IDLE with a sight)");
     ok(CrewSightRules.onScreen(5, 10, 10, 100, 100) && !CrewSightRules.onScreen(-1, 10, 10, 100, 100) && !CrewSightRules.onScreen(5, 120, 10, 100, 100), "third person: the bore marker only when in front and on the screen");
+    // ---------------- user 11-19: the round's flight (CrewTrajectory), real ballistics, the gunner's camera, the far aim
+    ok(near(CrewTrajectory.gravity(0), -0.05) && near(CrewTrajectory.gravity(0.07), -0.07) && near(CrewTrajectory.gravity(-0.03), -0.03)
+            && near(CrewTrajectory.gravity(Double.NaN), -0.05), "trajectory: CBC gravity sign (positive pulls down, 0 = -0.05)");
+    double[] trl = {0, 0, 0, 8, 0, 0}, trq = {0, 0, 0, 8, 0, 0};
+    CrewTrajectory.step(trl, -0.05, 0.01, false);
+    CrewTrajectory.step(trq, -0.05, 0.01, true);
+    ok(near(trl[0], 7.995) && near(trl[3], 7.99) && near(trl[1], -0.025) && near(trl[4], -0.05), "trajectory: a linear-drag tick (pos += v + F/2, v += F)");
+    ok(near(trq[0], 7.96) && near(trq[3], 7.92), "trajectory: a quadratic-drag tick (drag x speed)");
+    double[] tc = {0, 0, 0, 0.5, 0, 0};
+    CrewTrajectory.step(tc, 0, 2, false);
+    ok(near(tc[3], 0) && near(tc[0], 0.25), "trajectory: drag never more than the speed");
+    double tv = 2 / Math.sqrt(2);
+    double[] par = CrewTrajectory.impact(new double[]{0, 0, 0}, new double[]{1, 1, 0}, 2, 0.05, 0, false, 0, null);
+    ok(par != null && Math.abs(par[0] - 80) < 0.1 && par[3] == 57 && near(par[1], 0), "trajectory: no drag = the parabola (range v^2 sin 2a / g = 80, lands in tick 57)");
+    double[] lin = CrewTrajectory.impact(new double[]{0, 0, 0}, CrewGunRules.dir(0, -5), 8, -0.05, 0.01, false, -60, null);
+    double[] quad = CrewTrajectory.impact(new double[]{0, 0, 0}, CrewGunRules.dir(0, -5), 8, -0.05, 0.01, true, -60, null);
+    ok(lin != null && quad != null && Math.hypot(lin[0], lin[2]) > Math.hypot(quad[0], quad[2]) + 50, "trajectory: CBC's linear drag carries much farther than a quadratic one");
+    CrewTrajectory.Hit wall = (ax, ay, az, bx, by, bz) -> ax < 100 && bx >= 100 ? (100 - ax) / (bx - ax) : Double.NaN;
+    double[] hw = CrewTrajectory.impact(new double[]{0, 10, 0}, new double[]{1, 0, 0}, 8, -0.05, 0.01, false, -64, wall);
+    ok(hw != null && near(hw[0], 100) && hw[1] < 10 && hw[1] > 5 && hw[3] == 13, "trajectory: stops where the segment meets the wall, at that fraction");
+    double[] hf = CrewTrajectory.impact(new double[]{0, 10, 0}, new double[]{1, 0, 0}, 8, -0.05, 0.01, false, 0, null);
+    ok(hf != null && near(hf[1], 0) && hf[0] > 50 && hf[3] > 0, "trajectory: stops at the floor");
+    double[] hm = CrewTrajectory.impact(new double[]{0, 0, 0}, new double[]{0, 1, 0}, 20, -0.05, 0, false, Double.NEGATIVE_INFINITY, null);
+    ok(hm != null && hm[3] == -1, "trajectory: MAX_TICKS without a hit - the last point, ticks -1");
+    ok(CrewTrajectory.impact(null, new double[]{1, 0, 0}, 8, -0.05, 0, false, 0, null) == null
+            && CrewTrajectory.impact(new double[]{0, 0, 0}, new double[]{0, 0, 0}, 8, -0.05, 0, false, 0, null) == null
+            && CrewTrajectory.impact(new double[]{0, 0, 0}, new double[]{1, 0, 0}, 0, -0.05, 0, false, 0, null) == null, "trajectory: a bad start is null");
+    double[] spec = {8, -0.05, 0.01, 0}, prb = {7.5, -0.05, 0.01, 0}, lst = {6, -0.04, 0.02, 1};
+    ok(CrewSightRules.ballistics(prb, lst, spec) == prb && CrewSightRules.ballistics(null, lst, spec) == lst
+            && CrewSightRules.ballistics(null, null, spec) == spec && CrewSightRules.ballistics(new double[]{0.1, -0.05, 0.01, 0}, lst, spec) == lst
+            && CrewSightRules.ballistics(new double[]{8, Double.NaN, 0.01, 0}, null, spec) == spec && CrewSightRules.ballistics(null, null, null) == null,
+            "ballistics: the breech round, else the last one read, else the spec");
+    ok(CrewSightRules.ballisticsChanged(prb, null) && !CrewSightRules.ballisticsChanged(prb, prb.clone()) && !CrewSightRules.ballisticsChanged(null, null)
+            && CrewSightRules.ballisticsChanged(spec, new double[]{8, -0.05, 0.01, 1}) && CrewSightRules.ballisticsChanged(spec, prb), "ballistics: changed");
+    ok(near(CrewSightRules.gunnerCamDistance(3), 5) && near(CrewSightRules.gunnerCamDistance(1), 5) && near(CrewSightRules.gunnerCamDistance(8), 7)
+            && near(CrewSightRules.gunnerCamDistance(40), 9) && near(CrewSightRules.gunnerCamDistance(Double.NaN), 5), "gunner cam: ~5 blocks, gently longer for a bigger turret, at most 9");
+    ok(near(CrewSightRules.gunnerPitch(-80), -35) && near(CrewSightRules.gunnerPitch(60), 20) && near(CrewSightRules.gunnerPitch(10), 10)
+            && near(CrewSightRules.gunnerPitch(Double.NaN), 0), "gunner cam: pitch 35 up .. 20 down (no bird's-eye)");
+    double[] gcz = CrewSightRules.gunnerCam(new double[]{0, 0, 0}, new double[]{0, 0, 1}, 5);
+    double gs = Math.sin(Math.toRadians(20)), gk = Math.cos(Math.toRadians(20));
+    double[] gcd = CrewSightRules.gunnerCam(new double[]{10, 70, 10}, new double[]{0, -gs, gk}, 5);
+    ok(near(gcz[0], 0) && near(gcz[1], 1.3) && near(gcz[2], -5) && near(gcd[1], 70 + 5 * gs + 1.3) && near(gcd[2], 10 - 5 * gk),
+            "gunner cam: behind the pivot along the look, 1.3 above");
+    ok(near(CrewSightRules.follow(Double.NaN, 5, 0.1, 0.12), 5) && near(CrewSightRules.follow(0, 10, 0.12, 0.12), 10 * (1 - Math.exp(-1)))
+            && near(CrewSightRules.follow(3, 10, 0, 0.12), 3) && CrewSightRules.follow(0, 10, 5, 0.12) <= 10, "gunner cam: the pivot spring (no overshoot)");
+    ok(CrewSightRules.thirdAimFar(3, 0, -10) && !CrewSightRules.thirdAimFar(50, -5, -10) && CrewSightRules.thirdAimFar(50, -12, -10)
+            && !CrewSightRules.thirdAimFar(50, -10.2, -10) && !CrewSightRules.thirdAimFar(50, -20, Double.NaN) && CrewSightRules.thirdAimFar(Double.NaN, 0, -10),
+            "third person: next to the gun or below its depression - aim along the camera line instead");
     TurretEyeRules.Solid roof = (x, y, z) -> box.at(x, y, z) || (x >= 2 && x < 3.5 && y >= 0.6 && y < 1.2 && Math.abs(z) < 1);   // a roof over the barrel
     double[] er = TurretEyeRules.eye(e0, ex, ey, 5, roof);
     ok(TurretEyeRules.clear(er, roof) && er[0] >= 3.5 + TurretEyeRules.CLEAR - 1e-9, "turret eye: walks on until clear of a roof over the barrel");

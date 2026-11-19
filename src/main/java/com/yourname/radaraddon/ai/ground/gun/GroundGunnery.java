@@ -113,6 +113,22 @@ public final class GroundGunnery {
 		return this;
 	}
 
+	/**
+	 * CREW (user 11-19 "打高了"): the round actually in the breech - muzzle speed (b/t), gravity, drag, quadratic - instead of the
+	 * spec's fixed numbers (a CBC AP shot has LINEAR drag; the spec's quadratic drag made the solver over-elevate: +5..+13 blocks
+	 * high at 200..300 m on the bench). NaN muzzle = the spec's. Only the crew back ends set it.
+	 */
+	public GroundGunnery ballistics(double muzzleBpt, double gravity, double drag, boolean quadratic) {
+		balMuzzle = muzzleBpt;
+		balGravity = gravity;
+		balDrag = drag;
+		balQuadratic = quadratic;
+		return this;
+	}
+
+	private double balMuzzle = Double.NaN, balGravity, balDrag;
+	private boolean balQuadratic;
+
 	// ---------------- GV-4 interface ----------------
 
 	/** Track a world point; {@code velMps} = its world velocity in m/s (null = still). */
@@ -372,8 +388,9 @@ public final class GroundGunnery {
 		// blocks/second (the solver leads with it × time of flight in seconds).
 		FireControlSolution s = FireControlSolver.solveCbcOrMaxWarm(bank, new Vec3(spawn[0], spawn[1], spawn[2]),
 				new Vec3(u[0] / 20.0, u[1] / 20.0, u[2] / 20.0), new Vec3(target[0], target[1], target[2]),
-				new Vec3(tVel[0], tVel[1], tVel[2]), spec.muzzleBpt, spec.gravity, spec.drag, spec.solverQuadratic,
-				spec.maxFlightTicks, false);
+				new Vec3(tVel[0], tVel[1], tVel[2]), Double.isNaN(balMuzzle) ? spec.muzzleBpt : balMuzzle,
+				Double.isNaN(balMuzzle) ? spec.gravity : balGravity, Double.isNaN(balMuzzle) ? spec.drag : balDrag,
+				Double.isNaN(balMuzzle) ? spec.solverQuadratic : balQuadratic, spec.maxFlightTicks, false);
 		if (s == null || !s.ok() || FireControlSolver.MAX_RANGE_HINT.equals(s.failReason())) {
 			solOk = false;
 			offYaw = 0.0;

@@ -178,9 +178,8 @@ public final class CrewGunHud {
     }
 
     /**
-     * User 11-19 ("第三人称也支持开炮", kept small): the aim circle at the screen centre (what the gun lays on), the bore marker -
-     * where the barrel points now, along it as far as the aimed point, projected with the third-person camera (on the circle
-     * when laid) - and one line: the next round, loaded / loading, why it would not fire.
+     * User 11-19 ("第三人称也支持开炮", kept small): the aim circle at the screen centre (what the gun lays on), the gun marker -
+     * the predicted impact ({@link CrewImpactMark}), projected with the third-person camera (in the circle when laid) - and one line: the next round, loaded / loading, why it would not fire.
      */
     static void third(GuiGraphics g, float pt) {
         Minecraft mc = Minecraft.getInstance();
@@ -203,19 +202,24 @@ public final class CrewGunHud {
         }
         g.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xA0000000);
         g.fill(cx, cy, cx + 1, cy + 1, col);
-        rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity poce = CrewGunView.gunEntity(mc);
-        Vec3 b = CrewGunView.barrelWorld(mc, pt);
-        Vec3 c = poce == null ? null : CrewGunView.gunFrameToWorld(mc, poce.toGlobalVector(new Vec3(0.5, 0.5, 0.5), pt));
-        if (b != null && c != null) {
+        // user 11-19 ("没有命中黄色的圈"): the gun marker is the predicted impact (CrewImpactMark) - a small ring and dot, inside the
+        // circle when laid; before it is known, along the barrel as far as the aimed point
+        Vec3 mark = CrewImpactMark.lastImpact();
+        if (mark == null) {
+            rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity poce = CrewGunView.gunEntity(mc);
+            Vec3 b = CrewGunView.barrelWorld(mc, pt);
+            Vec3 c = poce == null ? null : CrewGunView.gunFrameToWorld(mc, poce.toGlobalVector(new Vec3(0.5, 0.5, 0.5), pt));
             Vec3 at = CrewGunView.thirdAim();
-            double d = at == null ? 200 : Math.max(8, c.distanceTo(at));
+            if (b != null && c != null) mark = c.add(b.scale(at == null ? 200 : Math.max(8, c.distanceTo(at))));
+        }
+        if (mark != null) {
             net.minecraft.client.Camera cam = mc.gameRenderer.getMainCamera();
             org.joml.Vector3f lv = cam.getLookVector();
-            double[] p = CrewBoreMark.screen(cam.getPosition(), new Vec3(lv.x(), lv.y(), lv.z()), c.add(b.scale(d)), mc.options.fov().get(), w, h);
+            double[] p = CrewBoreMark.screen(cam.getPosition(), new Vec3(lv.x(), lv.y(), lv.z()), mark, CrewImpactMark.fovDeg(mc), w, h);
             if (p != null && com.yourname.radaraddon.crew.CrewSightRules.onScreen(p[2], p[0], p[1], w, h)) {
-                int bx = (int) Math.round(p[0]), by = (int) Math.round(p[1]), br = (int) Math.round(5 * k);
-                CrewBoreMark.diamond(g, bx + 1, by + 1, br, 0xA0000000);        // a dark shadow, then the mark
-                CrewBoreMark.diamond(g, bx, by, br, ready ? GREEN : BARREL);
+                int bx = (int) Math.round(p[0]), by = (int) Math.round(p[1]), br = Math.max(2, (int) Math.round(3 * k));
+                CrewBoreMark.impact(g, bx + 1, by + 1, br, 0xA0000000);         // a dark shadow, then the mark
+                CrewBoreMark.impact(g, bx, by, br, ready ? GREEN : BARREL);
             }
         }
         Font f = mc.font;
