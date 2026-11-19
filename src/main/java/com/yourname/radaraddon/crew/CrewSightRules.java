@@ -129,23 +129,26 @@ public final class CrewSightRules {
         return depth > 1e-3 && Double.isFinite(x) && Double.isFinite(y) && x >= 0 && y >= 0 && x <= w && y <= h;
     }
 
-    // ------------------------------------------------------------------ user 11-19: the gunner's third-person camera ("像战雷")
+    // ------------------------------------------------------------------ user 11-19: the gunner's third person, a mainstream
+    // arcade tank camera ("至少你得给我整成主流的坦克游戏的第三人称": War Thunder / World of Tanks) - orbiting the whole vehicle
 
-    /** Gunner camera: how far the camera sits behind the pivot for a turret {@code size} blocks across (5 small .. 9 big). */
-    public static double gunnerCamDistance(double size) {
-        double s = Double.isFinite(size) ? size : 3;
-        return Math.max(GUNNER_CAM_MIN, Math.min(GUNNER_CAM_MAX, GUNNER_CAM_MIN + 0.4 * (s - 3)));
+    /** Gunner camera: its default distance for a hull {@code longest} blocks across (horizontally): 1.8 x + 4, 6..30. */
+    public static double gunnerCamBase(double longest) {
+        double l = Double.isFinite(longest) && longest > 0 ? longest : 5;
+        return Math.max(GUNNER_CAM_MIN, Math.min(GUNNER_CAM_MAX, 1.8 * l + 4));
     }
 
-    public static final double GUNNER_CAM_MIN = 5, GUNNER_CAM_MAX = 9;
-    /** Above the pivot the camera sits (blocks, world up) and the pivot above the turret's gun line (blocks). */
-    public static final double GUNNER_CAM_UP = 1.3, GUNNER_PIVOT_UP = 1.2;
-    /** Gunner camera pitch limits (Minecraft sign, positive = looking down): up to 35 deg up, down to 20 deg - no bird's-eye view. */
-    public static final double GUNNER_PITCH_UP = -35, GUNNER_PITCH_DOWN = 20;
-    /** Nearest the pull-in brings the camera to the pivot (blocks). */
-    public static final double GUNNER_CAM_NEAREST = 1.0;
-    /** Pivot spring time constant (s): hull bumps are smoothed out of the view, the mouse direction is not. */
-    public static final double GUNNER_PIVOT_TAU = 0.12;
+    public static final double GUNNER_CAM_MIN = 6, GUNNER_CAM_MAX = 30;
+    /** The pivot above the turret roof (the hull's top without a turret), blocks. */
+    public static final double GUNNER_PIVOT_UP = 1.0;
+    /** Gunner camera pitch limits (Minecraft sign, positive = looking down): 25 deg up .. 40 deg down. */
+    public static final double GUNNER_PITCH_UP = -25, GUNNER_PITCH_DOWN = 40;
+    /** The wheel's zoom: a factor on the default distance, 0.6 .. 1.8 in steps of 0.1 (1 = default). */
+    public static final double GUNNER_ZOOM_MIN = 0.6, GUNNER_ZOOM_MAX = 1.8, GUNNER_ZOOM_STEP = 0.1;
+    /** Pull-in: stop this short of a hit, never nearer the pivot than {@link #GUNNER_CAM_NEAREST}. */
+    public static final double GUNNER_CAM_NEAREST = 3.0, GUNNER_CAM_CLIP = 0.3;
+    /** Springs (s): the pivot's sideways / vertical follow, the distance after a wheel step. */
+    public static final double GUNNER_PIVOT_TAU = 0.08, GUNNER_PIVOT_TAU_Y = 0.15, GUNNER_ZOOM_TAU = 0.15;
 
     /** The gunner camera's look pitch: the mouse's, clamped (NaN -> level). */
     public static double gunnerPitch(double pitch) {
@@ -153,19 +156,56 @@ public final class CrewSightRules {
         return Math.max(GUNNER_PITCH_UP, Math.min(GUNNER_PITCH_DOWN, pitch));
     }
 
-    /**
-     * The gunner camera's position: {@code pivot} - look * {@code dist} + world up * {@link #GUNNER_CAM_UP}; the camera looks
-     * along {@code look} (unit), past the vehicle - the vehicle sits in the lower part of the screen, not under the cross.
-     */
-    public static double[] gunnerCam(double[] pivot, double[] look, double dist) {
-        return new double[]{pivot[0] - look[0] * dist, pivot[1] - look[1] * dist + GUNNER_CAM_UP, pivot[2] - look[2] * dist};
+    /** The wheel moved {@code notches} (up = positive = closer): the new zoom factor, on the 0.1 grid, clamped. */
+    public static double gunnerZoom(double zoom, int notches) {
+        double z = Double.isFinite(zoom) ? zoom : 1;
+        z = Math.round((z - notches * GUNNER_ZOOM_STEP) * 10) / 10.0;
+        return Math.max(GUNNER_ZOOM_MIN, Math.min(GUNNER_ZOOM_MAX, z));
     }
 
-    /** One spring step of the pivot towards where it should be (no overshoot); NaN start = jump there. */
+    /**
+     * The gunner camera's position: {@code pivot} - look * {@code dist} + up * {@link #GUNNER_CAM_RISE} * {@code dist} - it orbits
+     * the pivot looking along {@code look} (unit) from a little above that line, so the vehicle sits in the lower middle of the
+     * screen and the screen centre (the aim) passes over it to the horizon.
+     */
+    public static double[] gunnerCam(double[] pivot, double[] look, double dist) {
+        return new double[]{pivot[0] - look[0] * dist, pivot[1] - look[1] * dist + GUNNER_CAM_RISE * dist, pivot[2] - look[2] * dist};
+    }
+
+    /** The camera's rise over the orbit line, as a share of the distance (the tank drawn ~1/5 of the height below the centre). */
+    public static final double GUNNER_CAM_RISE = 0.2;
+
+    /** How far from the pivot the camera stays (along the line to it, {@code dist} long) when that line meets something {@code hit} out (NaN: clear). */
+    public static double gunnerPullIn(double dist, double hit) {
+        double d = Double.isNaN(hit) ? dist : Math.min(dist, hit - GUNNER_CAM_CLIP);
+        return Math.max(Math.min(dist, GUNNER_CAM_NEAREST), d);
+    }
+
+    /** One spring step towards {@code target} (no overshoot); NaN start = jump there. */
     public static double follow(double prev, double target, double dt, double tau) {
         if (!Double.isFinite(prev) || !(tau > 0)) return target;
         if (!(dt > 0)) return prev;
         return prev + (target - prev) * (1 - Math.exp(-dt / tau));
+    }
+
+    /** Reload arc default: one load cycle (ticks) before one was seen - the CREW-L1 autoloader's ~7 s. */
+    public static final double RELOAD_DEFAULT = 140;
+
+    /**
+     * The reload arc around the third-person reticle, 0..1: full when loaded; empty with nothing to load ({@code reason} no
+     * ammo / no HE / magazine empty); else the time since the gun was emptied over one load cycle, short of full until loaded.
+     */
+    public static double reloadArc(boolean loaded, int reason, double sinceTicks, double cycleTicks) {
+        if (loaded) return 1;
+        if (reason == CrewGunRules.R_NO_AMMO || reason == CrewGunRules.R_NO_HE || reason == CrewGunRules.R_MAG_EMPTY) return 0;
+        double c = Double.isFinite(cycleTicks) && cycleTicks > 0 ? cycleTicks : RELOAD_DEFAULT;
+        if (!(sinceTicks > 0)) return 0;
+        return Math.min(0.97, sinceTicks / c);
+    }
+
+    /** A load cycle seen to take {@code observed} ticks (fired -> loaded): the next arc's cycle; out of 20..1200 keeps {@code prev}. */
+    public static double learnReload(double prev, double observed) {
+        return observed >= 20 && observed <= 1200 ? observed : prev;
     }
 
     /**
