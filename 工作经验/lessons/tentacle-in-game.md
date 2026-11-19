@@ -2,7 +2,7 @@
 
 - 状态：容器真客户端复现并修复，场景 U / V 已验，见 [LIMB-10](../../docs/ai/tasks/2026-11-18-limb10-tentacle-claw.md) §6
 - 适用范围：触手（`limb/LimbTentacle*`）以及任何“关节跟着一个世界点逆解、物理按爪子位置出力”的东西；座椅上用右键做别的事；从座椅发射线找目标
-- 检索词：触手、机械爪、撑起、悬吊、BRACE、HANG、翻车、侧翻、甩飞、FLING、撕脱、torn away、右键拆、InteractionKeyMappingTriggered、clipIncludeShips、skipShip、准星打到自己船
+- 检索词：触手、机械爪、撑起、悬吊、BRACE、HANG、翻车、侧翻、甩飞、FLING、撕脱、torn away、右键拆、InteractionKeyMappingTriggered、clipIncludeShips、skipShip、准星打到自己船、逆解局部解、伸直够不到
 - 来源：[LIMB-10](../../docs/ai/tasks/2026-11-18-limb10-tentacle-claw.md)
 
 ## 事实与根因
@@ -11,6 +11,7 @@
 3. **右键把触手拆了**（第 1 轮 U）：坐着按住右键时，原版“空手使用”点到触手底座，触发了组装 / 拆解。
 4. **准星打到自己船**（第 1 轮 U）：`clipIncludeShips` 不跳过自己船，近处总是打到自己的船体。
 5. **悬吊时手臂被拉长**（第 2 轮 U）：悬吊阶段还在逆解，船往下掉，关节就跟着伸长，船掉了 5.7 格。
+6. **伸直够远处卡住**（回归第 4 轮 T）：从折叠姿态热启动，阻尼最小二乘停在局部解，离目标 6.93 格且每 tick 都不动。
 
 ## 修复
 1. 撑地分两段：先把爪子放到接触点（`BRACE_TOUCH` 0.5 格内），再朝里压 `BRACE_PRESS`（2 格）。压的目标点在接触那一刻换成**船自己坐标系里的定点**（`targetLocal`），船升起来时爪子跟着升，所以顶起高度有上限，到位后船就压在爪子上。另外，撑地 / 悬吊命令在没有空闲触手时，会把正在撑或吊的那条挪过去用（`nearestAnchoring`）。
@@ -18,6 +19,7 @@
 3. 坐在有触手的船的座椅上时，取消 `InteractionKeyMappingTriggered` 的使用。
 4. 射线用 `clipIncludeShips(..., skipShipId = 座椅所在船)`。
 5. 悬吊抓牢后关节冻结（`freeze`），不再逆解。
+6. `LimbTentacleIK.solveTick`：热启动残差 > 1 格时，再从伸直姿态解一次，好 0.5 格以上就采用。
 
 ## 下次如何验证
 - 实机：`LIMB_SCENES=U`（生物与撑 / 吊）、`LIMB_SCENES=V`（船：抓起、重摔、突刺拉人、编队）；截图里看船有没有侧翻。
