@@ -42,6 +42,15 @@ public enum TurretSupport implements StringRepresentable {
 	}
 
 	/**
+	 * Whether this arm must hold its sight from the side: a seat (block tag {@code radaraddon:turret_crew_space}) stands in
+	 * the cell under the sight - whoever sits there has the body in that cell and the head in the lower half of the
+	 * sight's (user 11-19), so nothing of the arm may pass through that column below the sight's upper half.
+	 */
+	public boolean overSeat(BlockGetter level, BlockPos trunnion, Direction facing) {
+		return this != NONE && level.getBlockState(cell(trunnion, facing).below()).is(TurretRegistry.CREW_SPACE);
+	}
+
+	/**
 	 * The arm a trunnion at {@code trunnion} facing {@code facing} needs: the first of the six cells (in the order of this
 	 * enum: right before left, level before back before front) that holds a block of the {@code radaraddon:turret_scope_rest}
 	 * tag; {@link #NONE} when none does. Only loaded cells are read.
