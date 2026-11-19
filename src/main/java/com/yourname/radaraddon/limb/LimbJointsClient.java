@@ -1,0 +1,40 @@
+package com.yourname.radaraddon.limb;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+
+/**
+ * LIMB-7b, client only: a walker's joint angles from the server ({@link LimbJointsPacket}) into its bases here - they
+ * hold them {@link #HOLD_TICKS} (the next packet comes the next tick), then are their own again. Loaded only on the client
+ * (DistExecutor). Top-level class.
+ */
+public final class LimbJointsClient {
+	static final long HOLD_TICKS = 4;
+
+	private LimbJointsClient() {}
+
+	static void apply(LimbJointsPacket m) {
+		ClientLevel level = Minecraft.getInstance().level;
+		if (level == null) {
+			return;
+		}
+		long until = level.getGameTime() + HOLD_TICKS;
+		for (int i = 0; i < m.bases.length; i++) {
+			BlockEntity be = level.getBlockEntity(BlockPos.of(m.bases[i]));
+			if (be instanceof LimbBaseBlockEntity base) {
+				float[] r = m.rows[i];
+				double[] t = new double[r.length];
+				for (int j = 0; j < r.length; j++) {
+					t[j] = r[j];
+				}
+				base.coreDrive(t, until);
+				if (Float.isFinite(m.claws[i])) {
+					base.clawTo(m.claws[i]);   // LIMB-10
+					base.heldTo(m.held[i]);
+				}
+			}
+		}
+	}
+}

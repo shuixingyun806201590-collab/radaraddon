@@ -12,7 +12,9 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
  * Self-test stand-in: the VsPhysics methods the limb uses, on VS's own API instead of the real class's reflection
  * (same meaning: the loaded ship first, the simulation transform, the shipyard box). No QoS in the test world: wake does
  * nothing. R2: directionToWorld / linearVelocity (the walker's heading and ground sampling). footController / footControllerIfPresent are the real ones' one-liners.
- * R3d: centerOfMassInShip (the gait's support around the mass).
+ * R3d: centerOfMassInShip (the gait's support around the mass). LIMB-7b: angularVelocity, onShipPooled.
+ * LIMB-10 D: shipById (VS's own ship list), mass (the inertia data's, as VSCompat#getShipMass reads it). LIMB-11: allShips, worldBounds, entityShip (the real one's
+ * meaning on VS's own API: the seat chain, then standing on a ship this tick).
  */
 public final class VsPhysics {
 	private VsPhysics() {}
@@ -110,6 +112,19 @@ public final class VsPhysics {
 		return ship != null;
 	}
 
+	/** LIMB-7b: angular velocity (world, rad/s); ZERO when unknown (as the real one). */
+	public static Vec3 angularVelocity(@Nullable Object ship) {
+		if (!(ship instanceof Ship s)) {
+			return Vec3.ZERO;
+		}
+		org.joml.Vector3dc w = s.getOmega();
+		return w == null ? Vec3.ZERO : new Vec3(w.x(), w.y(), w.z());
+	}
+
+	/** LIMB-7b: the test world never pools a ship: the listener is kept and never called. */
+	public static void onShipPooled(java.util.function.LongConsumer listener) {
+	}
+
 	@Nullable
 	public static VsFootInducer footController(@Nullable Object ship) {
 		return VsFootInducer.getOrCreate(ship);
@@ -118,5 +133,63 @@ public final class VsPhysics {
 	@Nullable
 	public static VsFootInducer footControllerIfPresent(@Nullable Object ship) {
 		return VsFootInducer.peek(ship);
+	}
+	/** LIMB-10 D: the ship with this id (VS's list of every ship of the level), null none. */
+	@Nullable
+	public static Object shipById(Level level, long id) {
+		return level == null || id <= 0L ? null : VSGameUtilsKt.getAllShips(level).getById(id);
+	}
+
+	/** LIMB-10 D: the ship's mass (VS units: kg), 0 unknown. */
+	public static double mass(@Nullable Object ship) {
+		if (ship == null) {
+			return 0.0;
+		}
+		try {
+			Object in = ship.getClass().getMethod("getInertiaData").invoke(ship);
+			return ((Number) in.getClass().getMethod("getMass").invoke(in)).doubleValue();
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			throw new IllegalStateException("mass of " + ship, e);
+		}
+	}
+	/** LIMB-11: every ship of the level (VS's own list). */
+	public static java.util.List<Object> allShips(Level level) {
+		java.util.List<Object> out = new java.util.ArrayList<>();
+		if (level != null) {
+			for (Object s : VSGameUtilsKt.getAllShips(level)) {
+				out.add(s);
+			}
+		}
+		return out;
+	}
+
+	/** LIMB-11: the ship's box in the world, null unknown. */
+	@Nullable
+	public static AABB worldBounds(@Nullable Object ship) {
+		if (!(ship instanceof Ship s) || s.getWorldAABB() == null) {
+			return null;
+		}
+		org.joml.primitives.AABBdc b = s.getWorldAABB();
+		return new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+	}
+
+	/** LIMB-11: the ship an entity is aboard now - seated on it (the seat chain), or standing on its deck this tick. */
+	@Nullable
+	public static Object entityShip(net.minecraft.world.entity.Entity entity) {
+		if (entity == null) {
+			return null;
+		}
+		for (net.minecraft.world.entity.Entity at = entity; at != null; at = at.getVehicle()) {
+			Object ship = shipAt(entity.level(), at.blockPosition());
+			if (ship != null) {
+				return ship;
+			}
+		}
+		if (!entity.onGround() || !(entity instanceof org.valkyrienskies.mod.common.util.IEntityDraggingInformationProvider p)) {
+			return null;
+		}
+		var d = p.getDraggingInformation();
+		Long id = d.getLastShipStoodOn();
+		return d.getTicksSinceStoodOnShip() == 0 && id != null ? shipById(entity.level(), id) : null;
 	}
 }

@@ -410,6 +410,19 @@ public class CranePartEntity extends AbstractContraptionEntity {
 		super.tick();
 	}
 
+	/**
+	 * Create's contraption collider shoves (and carries) what this answers true for; LIMB-11: a {@link CranePartOwner}
+	 * may keep its parts off entities (CranePartOwner#partsPush). The crane base is no such owner: unchanged for it.
+	 */
+	@Override
+	public boolean canCollideWith(Entity e) {
+		if (!super.canCollideWith(e)) {
+			return false;
+		}
+		BlockPos o = owner;
+		return o == null || !level().isLoaded(o) || !(level().getBlockEntity(o) instanceof CranePartOwner w) || w.partsPush(e);
+	}
+
 	// ---- helpers ----------------------------------------------------------------------------------------------------------
 
 	/** Angle (degrees) of the rotation taking a to b. */

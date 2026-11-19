@@ -39,5 +39,6 @@ public class CranePartRenderer extends ContraptionEntityRenderer<CranePartEntity
 		super.render(entity, yaw, partialTicks, ms, buffers, overlay);
 		CraneRigRenderer.render(entity, partialTicks, ms, buffers);
 		com.yourname.radaraddon.limb.art.LimbHingeRender.render(entity, partialTicks, ms, buffers, overlay);   // LIMB-4: hinges per joint angle
+		com.yourname.radaraddon.limb.art.LimbClawRender.render(entity, partialTicks, ms, buffers, overlay);   // LIMB-10: a tentacle's claw per its opening
 	}
 }

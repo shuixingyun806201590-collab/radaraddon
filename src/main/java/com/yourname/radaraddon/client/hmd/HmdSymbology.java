@@ -423,6 +423,12 @@ public final class HmdSymbology {
      */
     public static void drawHeadingTape(GuiGraphics g, Font font, int cx, int y, int width,
                                        float helmetHdg, float acHdg, int color) {
+        drawHeadingTape(g, font, cx, y, width, helmetHdg, acHdg, color, "AC");
+    }
+
+    /** LIMB-11: the same tape with the amber needle's own label (the limb helmet: the hull, not an aircraft). */
+    public static void drawHeadingTape(GuiGraphics g, Font font, int cx, int y, int width,
+                                       float helmetHdg, float acHdg, int color, String needle) {
         int x0 = cx - width / 2;
         int x1 = cx + width / 2;
         g.fill(x0, y, x1, y + 16, 0x99020406);
@@ -451,9 +457,9 @@ public final class HmdSymbology {
         if (Math.abs(dAc) <= vis / 2f) {
             int ax = cx + (int) (dAc * pxPerDeg);
             vLine(g, ax, y + 17, y + 22, acCol);
-            text(g, font, "AC", ax - 6, y + 32, acCol);
+            text(g, font, needle, "AC".equals(needle) ? ax - 6 : ax - font.width(needle) / 2, y + 32, acCol);
         } else {
-            textCentered(g, font, String.format("AC %03.0f", (double) Math.round(wrap360(acHdg))),
+            textCentered(g, font, needle + String.format(" %03.0f", (double) Math.round(wrap360(acHdg))),
                     cx, y + 32, acCol);
         }
     }

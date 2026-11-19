@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/limb_station"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/limb_station",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/limb_station",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/limb_station",
+      "y": 270
+    }
+  }
+}

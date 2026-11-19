@@ -67,6 +67,16 @@ public final class LimbCommands {
 				.then(Commands.literal("stop").executes(c -> walker(c, "stop")))
 				.then(Commands.literal("relax").executes(c -> walker(c, "relax")))
 				.then(Commands.literal("legs").executes(c -> walker(c, "legs")))
+				.then(Commands.literal("core")
+						.then(Commands.literal("new").executes(c -> core(c, true)))
+						.then(Commands.literal("old").executes(c -> core(c, false))))
+				// LIMB-10: a tentacle (the looked-at base): aim its claw at a point, back to its built pose, open / close the claw
+				.then(Commands.literal("tentacle")
+						.then(Commands.literal("aim").then(Commands.argument("at", net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3())
+								.executes(c -> tentacle(c, "aim"))))
+						.then(Commands.literal("rest").executes(c -> tentacle(c, "rest")))
+						.then(Commands.literal("open").executes(c -> tentacle(c, "open")))
+						.then(Commands.literal("close").executes(c -> tentacle(c, "close"))))
 				.then(Commands.literal("pitch")
 						.then(Commands.argument("deg", DoubleArgumentType.doubleArg(-90.0, 90.0)).executes(c -> walker(c, "pitch"))))
 				.then(Commands.literal("rock")
@@ -90,6 +100,37 @@ public final class LimbCommands {
 	}
 
 	@Nullable
+	/** LIMB-7b: the looked-at base's walker on the new core ({@code on}) or back on the old one (LimbCoreWalkers#set). */
+	/** LIMB-10: an order to the looked-at tentacle. */
+	private static int tentacle(CommandContext<CommandSourceStack> c, String what) throws CommandSyntaxException {
+		LimbBaseBlockEntity b = lookedAt(c);
+		LimbTentacle t = b == null ? null : b.tentacleControl();
+		if (t == null) {
+			if (b != null) {
+				c.getSource().sendFailure(Component.translatable("message.radaraddon.limb_tentacle.not_tentacle"));
+			}
+			return 0;
+		}
+		switch (what) {
+			case "aim" -> t.aim(net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(c, "at"), null, LimbTentacle.SPEED);
+			case "rest" -> t.rest();
+			case "open" -> t.claw(true);
+			default -> t.claw(false);
+		}
+		c.getSource().sendSuccess(() -> Component.translatable("message.radaraddon.limb_tentacle." + what), false);
+		return 1;
+	}
+
+	private static int core(CommandContext<CommandSourceStack> c, boolean on) throws CommandSyntaxException {
+		LimbBaseBlockEntity b = lookedAt(c);
+		if (b == null || !(b.getLevel() instanceof net.minecraft.server.level.ServerLevel sl)) {
+			return 0;
+		}
+		Component said = LimbCoreWalkers.set(sl, b.getBlockPos(), on);
+		c.getSource().sendSuccess(() -> said, false);
+		return 1;
+	}
+
 	static LimbBaseBlockEntity lookedAt(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
 		ServerPlayer player = c.getSource().getPlayerOrException();
 		HitResult hit = player.pick(8.0, 1.0F, false);

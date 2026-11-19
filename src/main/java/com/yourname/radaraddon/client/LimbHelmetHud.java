@@ -1,0 +1,147 @@
+package com.yourname.radaraddon.client;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.client.hmd.HmdSymbology;
+import com.yourname.radaraddon.limb.LimbStationRules;
+import com.yourname.radaraddon.limb.LimbStationStatePacket;
+import com.yourname.radaraddon.limb.LimbTentacle;
+import com.yourname.radaraddon.limb.LimbTentacleWheel;
+import java.util.Locale;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * LIMB-11 (user 11-18 「戴上后会有对应的hud …… 风格和我们mod的其他gui一个风格 hud也是」): the control helmet's HUD in the
+ * airborne HMD's style (HmdSymbology: phosphor lines, the user's HUD colours, unshadowed text). Linked: the walker's
+ * heading tape on top; a panel top left - legs (count, gait), speed, each tentacle's task / hold; the reticle in the middle
+ * (its colour by what the crosshair is on: ground green, a living thing amber, a ship red) with what and how far; beside
+ * it the keys that do something on that target now (LimbTentacleWheel#keyOrder) and what they do. Not linked: why (the
+ * link's status). The vanilla crosshair is hidden while linked. Top-level class.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+public final class LimbHelmetHud {
+	private LimbHelmetHud() {}
+
+	@SubscribeEvent
+	public static void onCrosshair(RenderGuiOverlayEvent.Pre e) {
+		if (e.getOverlay() == VanillaGuiOverlay.CROSSHAIR.type() && LimbStationClient.linked() && !LimbTentacleOverlay.isOpen()) {
+			e.setCanceled(true);
+		}
+	}
+
+	@SubscribeEvent
+	public static void onHud(RenderGuiOverlayEvent.Post e) {
+		if (e.getOverlay() != VanillaGuiOverlay.HOTBAR.type() || !LimbStationClient.wearing()) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null || LimbTentacleOverlay.isOpen()) {
+			return;
+		}
+		HmdSymbology.applyHudPalette();
+		try {
+			render(e.getGuiGraphics(), mc, mc.font, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+		} finally {
+			HmdSymbology.restoreHudPalette();
+		}
+	}
+
+	private static void render(GuiGraphics g, Minecraft mc, Font font, int w, int h) {
+		int cx = w / 2, cy = h / 2;
+		int st = LimbStationClient.status();
+		LimbStationStatePacket s = LimbStationClient.state();
+		if (st != LimbStationRules.OK || s == null) {
+			String head = Component.translatable("message.radaraddon.limb_station.hud.title").getString();
+			String why = Component.translatable("message.radaraddon.limb_station.status." + LimbStationRules.KEYS[st]).getString();
+			int bw = Math.max(font.width(head), font.width(why)) + 16;
+			g.fill(cx - bw / 2, 6, cx + bw / 2, 30, 0x99020406);
+			HmdSymbology.corners(g, cx - bw / 2, 6, bw, 24, 4, HmdSymbology.AMBER);
+			g.drawString(font, head, cx - font.width(head) / 2, 9, HmdSymbology.DIM, false);
+			g.drawString(font, why, cx - font.width(why) / 2, 19, HmdSymbology.AMBER, false);
+			return;
+		}
+		HmdSymbology.drawHeadingTape(g, font, cx, 4, Math.min(220, w - 40), mc.player.getYRot(), s.heading, HmdSymbology.PHOS,
+				Component.translatable("message.radaraddon.limb_helmet.hud.hull").getString());
+		panel(g, font, s, 8, 28);
+		reticle(g, mc, font, cx, cy);
+	}
+
+	/** The walker and its tentacles, top left. */
+	private static void panel(GuiGraphics g, Font font, LimbStationStatePacket s, int x, int y) {
+		int lines = 4 + s.tasks.length;
+		int pw = 132, ph = 10 * lines + 8;
+		g.fill(x - 4, y - 4, x + pw, y + ph - 4, 0x66020406);
+		HmdSymbology.corners(g, x - 4, y - 4, pw + 4, ph, 4, HmdSymbology.DIM);
+		g.drawString(font, Component.translatable("message.radaraddon.limb_station.hud.title").getString(), x, y, HmdSymbology.PHOS, false);
+		y += 12;
+		String legs = s.legs <= 0 ? Component.translatable("message.radaraddon.limb_station.hud.no_legs").getString()
+				: Component.translatable("message.radaraddon.limb_station.hud.legs", s.legs,
+						Component.translatable("message.radaraddon.limb_station.walk." + Math.max(0, Math.min(4, s.walk)))).getString();
+		int legsCol = s.legs > 0 ? HmdSymbology.PHOS : HmdSymbology.DIM;
+		if (s.crawlGrips >= 0) {   // LIMB-12: crawling on its tentacles - grips and the way left, or why it waits
+			String why = LimbStationStatePacket.WHY[Math.max(0, Math.min(LimbStationStatePacket.WHY.length - 1, s.crawlWhy))];
+			legs = !why.isEmpty() ? Component.translatable("message.radaraddon.limb_crawl.hud." + why, s.crawlGrips).getString()
+					: Float.isFinite(s.crawlLeft) && s.crawlLeft > 0.05F
+							? Component.translatable("message.radaraddon.limb_crawl.hud.going", s.crawlGrips, String.format(Locale.ROOT, "%.0f", s.crawlLeft)).getString()
+							: Component.translatable("message.radaraddon.limb_crawl.hud.holding", s.crawlGrips).getString();
+			legsCol = why.isEmpty() ? HmdSymbology.PHOS : HmdSymbology.AMBER;
+		}
+		g.drawString(font, legs, x, y, legsCol, false);
+		y += 10;
+		g.drawString(font, String.format(Locale.ROOT, "%s %.1f m/s", Component.translatable("message.radaraddon.limb_station.hud.speed").getString(), s.speed),
+				x, y, HmdSymbology.PHOS, false);
+		y += 10;
+		g.drawString(font, Component.translatable("message.radaraddon.limb_station.hud.tentacles", s.tasks.length).getString(), x, y,
+				s.tasks.length > 0 ? HmdSymbology.PHOS : HmdSymbology.DIM, false);
+		y += 10;
+		for (int i = 0; i < s.tasks.length; i++) {
+			int task = Math.max(0, Math.min(LimbTentacle.TASK_GRIP, s.tasks[i]));
+			boolean idle = task == 0 && s.holds[i] == LimbTentacleWheel.HOLD_NONE;
+			String line = String.format(Locale.ROOT, " T%d %s", i + 1, Component.translatable("message.radaraddon.limb_station.task." + task).getString());
+			if (s.holds[i] != LimbTentacleWheel.HOLD_NONE) {
+				line += " · " + Component.translatable("message.radaraddon.limb_station.hold." + s.holds[i]).getString();
+			}
+			boolean strike = s.holds[i] != LimbTentacleWheel.HOLD_NONE || task >= 3 && task != LimbTentacle.TASK_GRIP;
+			g.drawString(font, line, x, y, idle ? HmdSymbology.DIM : strike ? HmdSymbology.AMBER : HmdSymbology.PHOS, false);
+			y += 10;
+		}
+	}
+
+	/** The reticle, what it is on and the keys that act on it. */
+	private static void reticle(GuiGraphics g, Minecraft mc, Font font, int cx, int cy) {
+		LimbAimHit a = LimbStationClient.aim();
+		int aim = a == null ? LimbTentacleWheel.AIM_NONE : a.aim;
+		int col = aim == LimbTentacleWheel.AIM_MOB ? HmdSymbology.AMBER : aim == LimbTentacleWheel.AIM_SHIP ? HmdSymbology.MISSILE
+				: aim == LimbTentacleWheel.AIM_NONE ? HmdSymbology.DIM : HmdSymbology.PHOS;
+		HmdSymbology.drawCircle(g, cx, cy, 7, col, 15);
+		HmdSymbology.line(g, cx - 14, cy, cx - 9, cy, col);
+		HmdSymbology.line(g, cx + 9, cy, cx + 14, cy, col);
+		HmdSymbology.line(g, cx, cy - 14, cx, cy - 9, col);
+		HmdSymbology.line(g, cx, cy + 9, cx, cy + 14, col);
+		String what = Component.translatable("message.radaraddon.limb_tentacle.aim." + aim).getString();
+		if (a != null && aim != LimbTentacleWheel.AIM_NONE) {
+			what += String.format(Locale.ROOT, " %dm", Math.round(mc.player.getEyePosition().distanceTo(a.hit)));
+		}
+		g.drawString(font, what, cx - font.width(what) / 2, cy + 18, col, false);
+		int hold = LimbStationClient.hold();
+		int x = cx + 26, y = cy - 22;
+		for (int i = 0; i < LimbTentacleWheel.KEY_COUNT; i++) {
+			int order = LimbTentacleWheel.keyOrder(i, aim, hold);
+			if (order < 0) {
+				continue;
+			}
+			String key = LimbHelmetKeys.KEYS[i].getTranslatedKeyMessage().getString();
+			String act = Component.translatable("message.radaraddon.limb_tentacle.act." + LimbTentacleWheel.KEYS[order]).getString();
+			g.drawString(font, "[" + key + "]", x, y, HmdSymbology.DIM, false);
+			g.drawString(font, act, x + font.width("[" + key + "] "), y, HmdSymbology.PHOS, false);
+			y += 10;
+		}
+	}
+}

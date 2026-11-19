@@ -1,0 +1,24 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Self-test stand-in (LIMB-11): the real class reaches VS through reflection; same meaning here on VsPhysics - the player
+ * within {@code range} of the block's middle, a ship's block where its ship is now.
+ */
+public final class ShipBlockAccess {
+	private ShipBlockAccess() {}
+
+	public static boolean isPlayerNear(Player player, Level level, BlockPos pos, double range) {
+		if (player == null || level == null || pos == null) {
+			return false;
+		}
+		Vec3 c = Vec3.atCenterOf(pos);
+		Object ship = VsPhysics.shipAt(level, pos);
+		Vec3 w = ship == null ? c : VsPhysics.pointToWorld(ship, c, false);
+		return w != null && player.position().add(0, player.getBbHeight() / 2, 0).distanceTo(w) <= range;
+	}
+}

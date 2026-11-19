@@ -1,0 +1,22 @@
+package com.yourname.radaraddon;
+
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.server.level.ServerLevel;
+
+/**
+ * Self-test stand-in (LIMB-11): the real IFF table lives in saved data with TAOV allies; here a set of friendly pairs the
+ * test fills (FRIENDS: "a:b" with a < b). Same contract: one's own ship or an unknown id is not a friend.
+ */
+public final class IffRegistry {
+	public static final Set<String> FRIENDS = ConcurrentHashMap.newKeySet();
+
+	private IffRegistry() {}
+
+	public static boolean isFriend(ServerLevel level, long ownShipId, long otherShipId) {
+		if (ownShipId == 0L || otherShipId == 0L || ownShipId == otherShipId) {
+			return false;
+		}
+		return FRIENDS.contains(Math.min(ownShipId, otherShipId) + ":" + Math.max(ownShipId, otherShipId));
+	}
+}

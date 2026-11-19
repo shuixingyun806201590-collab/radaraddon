@@ -1650,6 +1650,26 @@ public final class LimbGameTest {
 			level.setBlock(kSeatBuilt, com.simibubi.create.AllBlocks.SEATS.get(net.minecraft.world.item.DyeColor.RED).getDefaultState(), 3);
 			set.add(kSeatBuilt.getX(), kSeatBuilt.getY(), kSeatBuilt.getZ());
 		}
+		// LIMB-10 scene U: a 12-joint tentacle on the body's back at its front, pointing ahead (north); scene V: three (x 0, 2, 4)
+		for (int ti = 0; uTentacleOn && ti < (vTentacles ? 3 : 1); ti++) {
+			BlockPos tb = o.offset(vTentacles ? 2 * ti : 2, 2, 1);
+			if (vTentacles) V_BUILT[ti] = tb;
+			else uBuilt = tb;
+			level.setBlock(tb, LimbRegistry.BASE.get().defaultBlockState().setValue(LimbBaseBlock.FACING, Direction.NORTH), 3);
+			set.add(tb.getX(), tb.getY(), tb.getZ());
+			for (int k = 1; k <= 2 * U_JOINTS; k++) {
+				BlockPos p = tb.relative(Direction.NORTH, k);
+				BlockState st = k == 2 * U_JOINTS ? LimbRegistry.CLAW.get().defaultBlockState().setValue(com.yourname.radaraddon.limb.LimbClawBlock.FACING, Direction.NORTH)
+						: k % 2 == 1 ? LimbRegistry.JOINT.get().defaultBlockState().setValue(LimbHingeBlock.FACING, Direction.NORTH) : Blocks.IRON_BLOCK.defaultBlockState();
+				level.setBlock(p, st, 3);
+				set.add(p.getX(), p.getY(), p.getZ());
+			}
+		}
+		if (sStationOn) {   // LIMB-11 scene S: a limb control station on the body's back, behind the tentacle
+			sStationBuilt = o.offset(1, 2, len / 2 + 1);
+			level.setBlock(sStationBuilt, LimbRegistry.STATION.get().defaultBlockState().setValue(com.yourname.radaraddon.limb.LimbStationBlock.FACING, Direction.SOUTH), 3);
+			set.add(sStationBuilt.getX(), sStationBuilt.getY(), sStationBuilt.getZ());
+		}
 		int pairs = n / 2;
 		for (int k = 0; k < pairs; k++) {
 			// hips along the side: 1, 5, (9), len - 2; the outer pairs at the body's side, the inner ones a block out
@@ -2298,9 +2318,29 @@ public final class LimbGameTest {
 		return false;
 	}
 
-	/** The walker's state as the driver code sees it (LimbDrive#walkerState: LimbDriveLogic LYING / STANDING / ...), -1: no legs. */
+	/** LIMB-7b: LIMB_CORE=new runs scene K on the new core (/radar_limb core new once the legs are assembled). */
+	private static final boolean K_NEW = "new".equals(System.getenv("LIMB_CORE"));
+
+	/**
+	 * The walker's state as the driver code sees it (LimbDrive#walkerState: LimbDriveLogic LYING / STANDING / ...), -1: no legs.
+	 * LIMB-7b, on the new core: its planner's (lying; jumping or falling: busy; asked to walk / turn; else standing).
+	 */
 	private static int kState(IntegratedServer server) {
 		return server.submit(() -> {
+			if (K_NEW) {
+				com.yourname.radaraddon.limb.LimbCoreWalker w = nWalker == null ? null : com.yourname.radaraddon.limb.LimbCoreWalkers.walker(nWalker.getId());
+				com.yourname.radaraddon.limb.core.CorePlanner pl = w == null ? null : w.planner();
+				if (pl == null) {
+					return -1;
+				}
+				if (pl.lying()) {
+					return LimbDriveLogic.LYING;
+				}
+				if (pl.jump != com.yourname.radaraddon.limb.core.CorePlanner.JUMP_NONE || pl.falling) {
+					return LimbDriveLogic.BUSY;
+				}
+				return Math.abs(pl.vCmd) > 0.05 ? LimbDriveLogic.WALKING : Math.abs(pl.wCmd) > 1.0e-3 ? LimbDriveLogic.SPINNING : LimbDriveLogic.STANDING;
+			}
 			List<LimbBaseBlockEntity> legs = LimbWalk.legs(server.overworld(), NBASE[0]);
 			return legs.isEmpty() ? -1 : LimbDrive.walkerState(legs);
 		}).join();
@@ -2310,10 +2350,36 @@ public final class LimbGameTest {
 	private static final boolean K_SPLIT = "1".equals(System.getenv("LIMB_K_SPLIT")), K_TOPONLY = "1".equals(System.getenv("LIMB_K_TOPONLY"));
 	private static boolean kSplit;
 	private static int kWatchState = -9;
+	private static double kNewLog = -9.0;
+	private static boolean kGeomSaid;
 	private static long kWatchHold = Long.MIN_VALUE;
 
 	/** R1 diagnosis: the walker's state (LimbDrive#walkerState) and the driver's refusals (holdUntil), logged as they change. */
 	private static void kWatch(IntegratedServer server, double t) {
+		if (K_NEW && t - kNewLog >= 1.0) {
+			// LIMB-7b: the new core's planner each second (lying / jump / falling, asked speed and turn, each foot's mode)
+			kNewLog = t;
+			com.yourname.radaraddon.limb.LimbCoreWalker w = nWalker == null ? null : com.yourname.radaraddon.limb.LimbCoreWalkers.walker(nWalker.getId());
+			com.yourname.radaraddon.limb.core.CorePlanner pl = w == null ? null : w.planner();
+			say(pl == null ? "K core: no planner" : String.format(Locale.ROOT, "K core t %.1f lying %s jump %d falling %s v %.2f w %.1f cmd %.1f/%.0f modes %s",
+					t, pl.lying(), pl.jump, pl.falling, pl.vCmd, Math.toDegrees(pl.wCmd), w.cmd.speed, w.cmd.turn, java.util.Arrays.toString(pl.mode)));
+			if (pl != null && !kGeomSaid) {
+				// once: what the planner was built from (to replay it offline) and the stride / top speed it found
+				kGeomSaid = true;
+				StringBuilder b = new StringBuilder("K core geometry: aabb " + com.yourname.radaraddon.vs2.VsPhysics.localBounds(nWalker) + " com "
+						+ com.yourname.radaraddon.vs2.VsPhysics.centerOfMassInShip(nWalker) + String.format(Locale.ROOT, " stride %.3f vMax %.3f h0 %.3f", pl.strideMax, pl.vMax, pl.h0));
+				for (LimbBaseBlockEntity lb : LimbWalk.legs(server.overworld(), NBASE[0])) {
+					b.append(" | base ").append(lb.getBlockPos().toShortString()).append(" f ").append(lb.facing().get2DDataValue()).append(" hinges ")
+							.append(java.util.Arrays.deepToString(lb.hinges())).append(" foot ").append(java.util.Arrays.toString(lb.footCell()));
+				}
+				for (int i = 0; i < pl.n; i++) {
+					com.yourname.radaraddon.limb.core.CoreLeg l = pl.legs[i];
+					b.append(String.format(Locale.ROOT, " | leg %d hip %s reach %.3f standH %.3f out %.3f r %.3f", i, java.util.Arrays.toString(l.hip), l.reachMax,
+							l.standH, l.standOut, l.radius));
+				}
+				say(b.toString());
+			}
+		}
 		List<LimbBaseBlockEntity> legs = LimbWalk.legs(server.overworld(), NBASE[0]);
 		int st = legs.isEmpty() ? -1 : LimbDrive.walkerState(legs);
 		com.yourname.radaraddon.limb.LimbDriver d = nWalker == null ? null : LimbDrive.driverOf(nWalker.getId());
@@ -2350,6 +2416,36 @@ public final class LimbGameTest {
 		return b.toString();
 	}
 
+	/**
+	 * LIMB-7b: the joints' targets on the client (LimbJointsPacket) against the server's, the most off over the 4 legs (deg;
+	 * NaN: a leg or its servo missing on a side). Client thread.
+	 */
+	private static double kJointsOff(IntegratedServer server) {
+		double[][][] srv = server.submit(() -> {
+			double[][][] out = new double[4][][];
+			for (int i = 0; i < 4; i++) {
+				LimbBaseBlockEntity b = NBASE[i] == null ? null : be(server.overworld(), NBASE[i]);
+				CraneRigServo sv = b == null ? null : b.servo();
+				if (sv != null) {
+					out[i] = new double[][] {new double[sv.size()]};
+					for (int j = 0; j < sv.size(); j++) out[i][0][j] = sv.target(j);
+				}
+			}
+			return out;
+		}).join();
+		Minecraft mc = Minecraft.getInstance();
+		double worst = 0.0;
+		for (int i = 0; i < 4; i++) {
+			net.minecraft.world.level.block.entity.BlockEntity e = mc.level == null || NBASE[i] == null ? null : mc.level.getBlockEntity(NBASE[i]);
+			CraneRigServo cv = e instanceof LimbBaseBlockEntity b ? b.servo() : null;
+			if (cv == null || srv[i] == null || cv.size() != srv[i][0].length) {
+				return Double.NaN;
+			}
+			for (int j = 0; j < cv.size(); j++) worst = Math.max(worst, Math.abs(cv.target(j) - srv[i][0][j]));
+		}
+		return worst;
+	}
+
 	private static double[] kLast() {
 		synchronized (NS) {
 			return NS.isEmpty() ? null : NS.get(NS.size() - 1);
@@ -2382,6 +2478,1541 @@ public final class LimbGameTest {
 			com.yourname.radaraddon.limb.LimbDriver d = nWalker == null ? null : LimbDrive.driverOf(nWalker.getId());
 			return d == null ? "no driver" : String.format(Locale.ROOT, "driver keys %d look %s seat %s", d.keys, d.look, d.seat.toShortString());
 		}).join();
+	}
+
+	// Scene T (LIMB-10): a tentacle on the ground - a base facing south on a pillar, 20 1x1 hinges (every other cell, iron
+	// between) and the claw on cell 40; assembled it is a tentacle (no leg). Its controller (as /radar_limb tentacle) aims the
+	// claw's grip point at five points in turn (each within 0.5 after 4 s), opens and closes the claw (the client draws it:
+	// LimbBaseBlockEntity#clawOpen), and the client's joint targets are the server's.
+	private static BlockPos tBase;
+	private static double[] tStandby;
+
+	/** Scene T: the tentacle's joint values now (server). */
+	private static double[] tPose(IntegratedServer server) {
+		return server.submit(() -> {
+			LimbBaseBlockEntity b = be(server.overworld(), tBase);
+			return b == null || b.servo() == null ? null : b.servo().values().clone();
+		}).join();
+	}
+	private static final int T_JOINTS = 20;
+	private static final double[][] T_AIMS = {{0, -1, 22}, {9, 4, 26}, {-11, 1, 16}, {4, 9, 12}, {0, 2, 36}};
+
+	private static boolean tentacleScene(IntegratedServer server, double t, int s) {
+		ServerLevel level = server.overworld();
+		Minecraft mc = Minecraft.getInstance();
+		int aims = T_AIMS.length;
+		if (s == 0) {
+			int x0 = 160, z0 = 160;
+			camera(x0 + 28, -40, z0 + 8, x0, -50, z0 + 22);   // the chunks round the site load before the assembly (step 1)
+			server.execute(() -> {
+				// off K's seat (K runs first: step 18) and over here now, not with the assembly: from K's walker far away the chunk
+				// with the tentacle's far end (z 192+) was not loaded yet and the assembler (loaded blocks only) read 16 of 20 joints
+				if (player(server).isPassenger()) player(server).stopRiding();
+				int g = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0);
+				tBase = new BlockPos(x0, g + 6, z0);
+				for (BlockPos p : BlockPos.betweenClosed(tBase.offset(-14, -8, -2), tBase.offset(14, 14, 46))) {
+					level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+				}
+				for (int y = g - 2; y < tBase.getY(); y++) {
+					level.setBlock(new BlockPos(x0, y, z0), Blocks.STONE.defaultBlockState(), 2);
+				}
+				level.setBlock(tBase, LimbRegistry.BASE.get().defaultBlockState().setValue(LimbBaseBlock.FACING, Direction.SOUTH), 3);
+				for (int k = 1; k <= 2 * T_JOINTS; k++) {
+					BlockPos p = tBase.relative(Direction.SOUTH, k);
+					BlockState st = k == 2 * T_JOINTS ? LimbRegistry.CLAW.get().defaultBlockState().setValue(com.yourname.radaraddon.limb.LimbClawBlock.FACING, Direction.SOUTH)
+							: k % 2 == 1 ? LimbRegistry.JOINT.get().defaultBlockState().setValue(LimbHingeBlock.FACING, Direction.SOUTH) : Blocks.IRON_BLOCK.defaultBlockState();
+					level.setBlock(p, st, 3);
+				}
+			});
+			return true;   // the camera when the base is known (next step)
+		}
+		if (s == 1) {
+			if (!wait(t, 2.0)) return true;
+			camera(tBase.getX() + 28, tBase.getY() + 10, tBase.getZ() + 8, tBase.getX(), tBase.getY(), tBase.getZ() + 22);
+			shot("T-01-built");
+			server.execute(() -> {
+				LimbBaseBlockEntity b = be(level, tBase);
+				if (b != null) b.requestToggle(player(server));
+			});
+			return true;
+		}
+		if (s == 2) {
+			if (!wait(t, 3.0)) return true;
+			server.execute(() -> {
+				LimbBaseBlockEntity b = be(level, tBase);
+				boolean ok = b != null && b.assembled();
+				check(ok && b.tentacle() && b.leg() == null && b.hinges().length == T_JOINTS, "T 20-joint limb with a claw assembled as a tentacle (assembled "
+						+ ok + ", tentacle " + (ok && b.tentacle()) + ", leg " + (ok ? b.leg() : null) + ", joints " + (ok ? b.hinges().length : -1) + ")");
+			});
+			shot("T-02-assembled");
+			return true;
+		}
+		int a = s - 3;
+		if (a < aims) {
+			// aim at point a; next step looks 4 s later
+			if (a > 0 && !wait(t, 4.0)) return true;
+			if (a > 0) tCheckAim(server, a - 1);
+			double[] d = T_AIMS[a];
+			Vec3 at = new Vec3(tBase.getX() + 0.5 + d[0], tBase.getY() + 0.5 + d[1], tBase.getZ() + 0.5 + d[2]);
+			server.execute(() -> {
+				LimbBaseBlockEntity b = be(level, tBase);
+				com.yourname.radaraddon.limb.LimbTentacle c = b == null ? null : b.tentacleControl();
+				if (c != null) {
+					c.aim(at, null, com.yourname.radaraddon.limb.LimbTentacle.SPEED);
+					if (a == 1) c.claw(true);
+				}
+				level.setBlock(BlockPos.containing(at).below(2), Blocks.GOLD_BLOCK.defaultBlockState(), 2);   // a marker under the point
+			});
+			return true;
+		}
+		if (a == aims) {
+			if (!wait(t, 4.0)) return true;
+			tCheckAim(server, aims - 1);
+			double off = tJointsOff(server);
+			check(off < 1.0, String.format(Locale.ROOT, "T the client's joint targets the server's (most off %.3f deg, < 1)", off));
+			server.execute(() -> {
+				LimbBaseBlockEntity b = be(level, tBase);
+				if (b != null && b.tentacleControl() != null) b.tentacleControl().claw(true);
+			});
+			return true;
+		}
+		if (a == aims + 1) {
+			if (!wait(t, 1.5)) return true;
+			LimbBaseBlockEntity cb = mc.level != null && mc.level.getBlockEntity(tBase) instanceof LimbBaseBlockEntity x ? x : null;
+			float open = cb == null ? -1 : cb.clawOpen(1.0F);
+			shot("T-08-claw-open");
+			check(open > 0.95F, String.format(Locale.ROOT, "T claw opened: the client draws it %.2f open (> 0.95)", open));
+			server.execute(() -> {
+				LimbBaseBlockEntity b = be(level, tBase);
+				if (b != null && b.tentacleControl() != null) b.tentacleControl().claw(false);
+			});
+			return true;
+		}
+		if (a == aims + 2) {
+			if (!wait(t, 1.5)) return true;
+			LimbBaseBlockEntity cb = mc.level != null && mc.level.getBlockEntity(tBase) instanceof LimbBaseBlockEntity x ? x : null;
+			float open = cb == null ? -1 : cb.clawOpen(1.0F);
+			shot("T-09-claw-closed");
+			check(open >= 0.0F && open < 0.05F, String.format(Locale.ROOT, "T claw closed: the client draws it %.2f open (< 0.05)", open));
+			server.execute(() -> {
+				LimbBaseBlockEntity b = be(level, tBase);
+				if (b != null && b.tentacleControl() != null) b.tentacleControl().rest();
+			});
+			return true;
+		}
+		if (a == aims + 3) {
+			if (!wait(t, 5.0)) return true;
+			shot("T-10-standby");
+			tStandby = tPose(server);
+			return true;
+		}
+		if (a == aims + 4) {
+			if (!wait(t, 1.0)) return true;
+			double[] v0 = tStandby, v1 = tPose(server);
+			int n = T_JOINTS, third = (int) Math.round(n * 0.35);
+			double rise = 0, curl = 0, moved = 0;
+			for (int j = 0; v0 != null && v1 != null && j < n; j++) {
+				if (j < third) rise += v1[2 * j];
+				if (j >= n - third) curl += v1[2 * j];
+				moved = Math.max(moved, Math.max(Math.abs(v1[2 * j] - v0[2 * j]), Math.abs(v1[2 * j + 1] - v0[2 * j + 1])));
+			}
+			check(rise > 40 && curl < -40 && moved > 0.5, String.format(Locale.ROOT, "T standing by (user 11-18 「记得做待机的动画」): the first third "
+					+ "rises %.0f deg, the last curls %.0f deg (scorpion's tail), and it sways (a joint moved %.1f deg in 1 s)", rise, curl, moved));
+			return true;
+		}
+		return false;
+	}
+
+	/** Scene T: the claw's grip point (server, the joints as they are) within 0.5 of aim {@code i}. */
+	private static void tCheckAim(IntegratedServer server, int i) {
+		double[] d = T_AIMS[i];
+		Vec3 at = new Vec3(tBase.getX() + 0.5 + d[0], tBase.getY() + 0.5 + d[1], tBase.getZ() + 0.5 + d[2]);
+		double[] r = server.submit(() -> {
+			LimbBaseBlockEntity b = be(server.overworld(), tBase);
+			com.yourname.radaraddon.limb.LimbTentacle c = b == null ? null : b.tentacleControl();
+			Vec3 g = c == null ? null : c.grip();
+			return g == null ? new double[] {999, Double.NaN} : new double[] {g.distanceTo(at), c.residual()};
+		}).join();
+		shot(String.format(Locale.ROOT, "T-%02d-aim%d", 3 + i, i + 1));
+		check(r[0] < 0.5, String.format(Locale.ROOT, "T aim %d (%+.0f %+.0f %+.0f from the base): the grip point %.2f from it (< 0.5; solver %.2f)", i + 1, d[0], d[1], d[2], r[0], r[1]));
+	}
+
+	/** Scene T: the client's joint targets against the server's (deg). */
+	private static double tJointsOff(IntegratedServer server) {
+		double[] srv = server.submit(() -> {
+			LimbBaseBlockEntity b = be(server.overworld(), tBase);
+			CraneRigServo sv = b == null ? null : b.servo();
+			if (sv == null) return null;
+			double[] o = new double[sv.size()];
+			for (int j = 0; j < o.length; j++) o[j] = sv.target(j);
+			return o;
+		}).join();
+		Minecraft mc = Minecraft.getInstance();
+		CraneRigServo cv = mc.level != null && mc.level.getBlockEntity(tBase) instanceof LimbBaseBlockEntity x ? x.servo() : null;
+		if (srv == null || cv == null || cv.size() != srv.length) return Double.NaN;
+		double w = 0;
+		for (int j = 0; j < srv.length; j++) w = Math.max(w, Math.abs(cv.target(j) - srv[j]));
+		return w;
+	}
+
+	// Scene U (LIMB-10 B): the driver's tentacle wheel. The plain quadruped (legs not assembled: it lies on its body) with a
+	// seat and a 12-joint tentacle on its back pointing ahead; three sheep ahead (no AI). The player sits; aims at a sheep
+	// and holds the right button (as the mouse: KeyMapping) - the wheel opens with Grab; picks it (the cursor onto the
+	// sector, the button let go: LimbTentacleOverlay) - the tentacle grabs the sheep; aims at the ground, wheel, Slam - the sheep is hurt.
+	// The second sheep: Fling (it goes up over 5); the third: Put it here on a marked block (within 1.5 of it).
+	private static boolean uTentacleOn;
+	private static BlockPos uBuilt, uBase, uMark, uCeil;
+	private static double uFront0, uHangY0;
+
+	/** Scene U: the walker's centre of mass height now (world). */
+	private static double uComY(IntegratedServer server) {
+		return server.submit(() -> nWalker == null ? Double.NaN : nWalker.getTransform().getPositionInWorld().y()).join();
+	}
+
+	/** Scene U: the tentacle base's world height now (the walker's front). */
+	private static double uFrontY(IntegratedServer server) {
+		return server.submit(() -> nWalker == null || uBase == null ? Double.NaN : shipToWorld(nWalker, Vec3.atCenterOf(uBase)).y).join();
+	}
+	private static final int U_JOINTS = 12;
+	private static final java.util.UUID[] U_SHEEP = new java.util.UUID[3];
+	private static double uY0, uYMax;
+	private static float uHealth;
+
+	/** Scene U / V: the point looked at until the wheel opens (set again every tick: 11-18 runs 2 of 4 had the view turned away). */
+	private static Vec3 uAim;
+	private static float uAimYaw;
+
+	/** Scene U: the player's look at world point {@code w} (client: the wheel's raycast uses it). */
+	private static void uLookAt(Vec3 w) {
+		uAim = w;
+		uLook(w);
+		if (Minecraft.getInstance().player != null) uAimYaw = Minecraft.getInstance().player.getYRot();
+	}
+
+	private static void uLook(Vec3 w) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) return;
+		Vec3 eye = mc.player.getEyePosition(1.0F), d = w.subtract(eye);
+		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z)), pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)));
+		mc.player.setYRot(yaw);
+		mc.player.setXRot(pitch);
+		mc.player.yRotO = yaw;
+		mc.player.xRotO = pitch;
+	}
+
+	/** Scene U: the right mouse button down / up, as the mouse presses it (the HUD shown while it is held: the wheel in the shots). */
+	private static void uRight(boolean down) {
+		Minecraft.getInstance().options.hideGui = !down;
+		net.minecraft.client.KeyMapping.set(com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT), down);
+	}
+
+	private static Entity uSheep(ServerLevel level, int i) {
+		return U_SHEEP[i] == null ? null : level.getEntity(U_SHEEP[i]);
+	}
+
+	private static com.yourname.radaraddon.limb.LimbTentacle uCtl(ServerLevel level) {
+		LimbBaseBlockEntity b = uBase == null ? null : be(level, uBase);
+		return b == null ? null : b.tentacleControl();
+	}
+
+	/**
+	 * Scene U: the wheel open now (LimbTentacleOverlay, the radio's commo rose) with {@code order} offered: the cursor onto
+	 * its sector (as the mouse would), then the right button let go - the overlay sends it on the next client tick.
+	 */
+	private static boolean uPick(int order, String what) {
+		Minecraft mc0 = Minecraft.getInstance();
+		if (mc0.player != null && Math.abs(net.minecraft.util.Mth.wrapDegrees(mc0.player.getYRot() - uAimYaw)) > 1.0F) {
+			say(String.format(Locale.ROOT, "U %s: the view turned %.1f deg from the look set", what, net.minecraft.util.Mth.wrapDegrees(mc0.player.getYRot() - uAimYaw)));
+		}
+		uAim = null;
+		if (!com.yourname.radaraddon.client.LimbTentacleOverlay.isOpen()) {
+			uRight(false);
+			check(false, "U " + what + ": the wheel opened on the right button held");
+			return false;
+		}
+		boolean on = com.yourname.radaraddon.client.LimbTentacleOverlay.pointAt(order);
+		check(on, "U " + what + ": the wheel offers it (aim " + com.yourname.radaraddon.client.LimbTentacleOverlay.aim() + ", options "
+				+ java.util.Arrays.toString(com.yourname.radaraddon.client.LimbTentacleOverlay.options()) + ")");
+		shot("U-wheel-" + what.replace(' ', '-'));
+		uRight(false);
+		return on;
+	}
+
+	private static Vec3 uSheep2Seen;
+	private static double uSheep2At;
+
+	private static boolean tentacleDriveScene(IntegratedServer server, double t, int s) {
+		ServerLevel level = server.overworld();
+		Minecraft mc = Minecraft.getInstance();
+		int x0 = 190, z0 = 120;
+		if (uAim != null && !com.yourname.radaraddon.client.LimbTentacleOverlay.isOpen()) {
+			if (mc.player != null && Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - uAimYaw)) > 1.0F) {
+				say(String.format(Locale.ROOT, "U the view turned %.1f deg from the look set before the wheel opened (step %d) - set again",
+						net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - uAimYaw), s));
+			}
+			uLook(uAim);
+		}
+		if (s >= 1 && s <= 8) {   // where sheep 2 was last seen (11-18 run: gone before its grab)
+			Vec3 at = server.submit(() -> uSheep(level, 1) == null ? null : uSheep(level, 1).position()).join();
+			if (at != null) {
+				uSheep2Seen = at;
+				uSheep2At = t;
+			}
+		}
+		switch (s) {
+			case 0 -> {
+				server.execute(() -> {
+					nGround = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0);
+					for (BlockPos p : BlockPos.betweenClosed(new BlockPos(x0 - 16, nGround, z0 - 34), new BlockPos(x0 + 16, nGround + 20, z0 + 12))) {
+						level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+					}
+					for (BlockPos p : BlockPos.betweenClosed(new BlockPos(x0 - 16, nGround - 1, z0 - 34), new BlockPos(x0 + 16, nGround - 1, z0 + 12))) {
+						level.setBlock(p, Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+					}
+					nSeatOn = true;
+					uTentacleOn = true;
+					nBuild(level, new BlockPos(x0, nGround, z0), 4, 8, false);
+					nSeatOn = false;
+					uTentacleOn = false;
+					uMark = new BlockPos(x0 - 6, nGround - 1, z0 - 12);
+					level.setBlock(uMark, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+					uCeil = new BlockPos(x0 + 2, nGround + 12, z0 - 3);   // LIMB-10 C: a ceiling to hang from - made before the hang (not in the fling's way)
+					for (int i = 0; i < 3; i++) {
+						net.minecraft.world.entity.animal.Sheep sh = net.minecraft.world.entity.EntityType.SHEEP.create(level);
+						sh.moveTo(x0 + 2 + (i - 1) * 7 + 0.5, nGround, z0 - 14 + 0.5, 0, 0);   // 7 apart: out of the next one's strikes
+						// slowed, not without AI: a mob without AI has no physics either (11-18 run: flung and let-go sheep hung in the air)
+						sh.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 20 * 900, 10, false, false));
+						level.addFreshEntity(sh);
+						U_SHEEP[i] = sh.getUUID();
+					}
+				});
+				camera(x0 + 16, nGround + 9, z0 + 6, x0 + 2, nGround + 2, z0 - 8);
+			}
+			case 1 -> {
+				if (!wait(t, 3.0)) return true;
+				server.execute(() -> {
+					ServerShip sh = nWalker;
+					org.joml.primitives.AABBic box = sh == null ? null : sh.getShipAABB();
+					for (int x = box == null ? 1 : box.minX(); box != null && x <= box.maxX(); x++) for (int y = box.minY(); y <= box.maxY(); y++) for (int z = box.minZ(); z <= box.maxZ(); z++) {
+						BlockPos p = new BlockPos(x, y, z);
+						if (level.getBlockEntity(p) instanceof LimbBaseBlockEntity && shipToWorld(sh, Vec3.atCenterOf(p)).distanceTo(Vec3.atCenterOf(uBuilt)) < 0.6) {
+							uBase = p;
+						}
+					}
+					LimbBaseBlockEntity b = uBase == null ? null : be(level, uBase);
+					if (b != null) b.requestToggle(player(server));
+					kFindSeat(level);
+				});
+			}
+			case 2 -> {
+				if (!wait(t, 3.0)) return true;
+				server.execute(() -> {
+					LimbBaseBlockEntity b = uBase == null ? null : be(level, uBase);
+					check(b != null && b.tentacle() && b.hinges().length == U_JOINTS, "U the tentacle on the walker's back assembled (" + uBase + ", tentacle "
+							+ (b != null && b.tentacle()) + ")");
+					com.simibubi.create.content.contraptions.actors.seat.SeatBlock.sitDown(level, kSeat, player(server));
+				});
+				eye = null;   // seated from here: no camera moves
+			}
+			case 3 -> {
+				if (!wait(t, 2.0)) return true;
+				mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+				Entity sh = server.submit(() -> uSheep(level, 0)).join();
+				if (sh != null) uLookAt(sh.getBoundingBox().getCenter());
+				uRight(true);
+			}
+			case 4 -> {
+				if (!wait(t, 0.6)) return true;
+				uPick(com.yourname.radaraddon.limb.LimbTentacleWheel.GRAB, "grab sheep 1");
+			}
+			case 5 -> {
+				if (!wait(t, 7.0)) return true;
+				boolean held = server.submit(() -> {
+					com.yourname.radaraddon.limb.LimbTentacle c = uCtl(level);
+					return c != null && U_SHEEP[0].equals(c.heldId());
+				}).join();
+				shot("U-01-grabbed");
+				check(held, "U grab: the tentacle holds sheep 1");
+				uLookAt(Vec3.atCenterOf(uMark).add(4, 0.5, 2));   // the ground ahead
+				uHealth = server.submit(() -> uSheep(level, 0) instanceof net.minecraft.world.entity.LivingEntity le ? le.getHealth() : -1F).join();
+				uRight(true);
+			}
+			case 6 -> {
+				if (!wait(t, 0.6)) return true;
+				uPick(com.yourname.radaraddon.limb.LimbTentacleWheel.SLAM, "slam");
+			}
+			case 7 -> {
+				if (!wait(t, 4.0)) return true;
+				float hp = server.submit(() -> uSheep(level, 0) instanceof net.minecraft.world.entity.LivingEntity le && le.isAlive() ? le.getHealth() : 0F).join();
+				shot("U-02-slammed");
+				check(hp < uHealth, String.format(Locale.ROOT, "U slam: sheep 1 hurt (health %.1f -> %.1f)", uHealth, hp));
+				Entity sh = server.submit(() -> uSheep(level, 1)).join();
+				if (sh != null) uLookAt(sh.getBoundingBox().getCenter());
+				else say("U sheep 2 gone; last seen at " + uSheep2Seen + " (t " + uSheep2At + ", now " + t + ")");
+				Entity csh = sh == null ? null : mc.level.getEntity(sh.getId());
+				say("U sheep 2: server " + (sh == null ? "-" : sh.position() + " alive " + sh.isAlive()) + ", client " + (csh == null ? "-" : csh.position())
+						+ ", eye " + mc.player.getEyePosition() + ", walker front " + uFrontY(server));
+				uRight(true);
+			}
+			case 8 -> {
+				if (!wait(t, 0.6)) return true;
+				uPick(com.yourname.radaraddon.limb.LimbTentacleWheel.GRAB, "grab sheep 2");
+			}
+			case 9 -> {
+				if (!wait(t, 7.0)) return true;
+				uLookAt(Vec3.atCenterOf(uMark).add(4, 0.5, 2));
+				uRight(true);
+			}
+			case 10 -> {
+				if (!wait(t, 0.6)) return true;
+				uY0 = server.submit(() -> uSheep(level, 1) == null ? Double.NaN : uSheep(level, 1).getY()).join();
+				uYMax = uY0;
+				uPick(com.yourname.radaraddon.limb.LimbTentacleWheel.FLING, "fling");
+			}
+			case 11 -> {
+				double yNow = server.submit(() -> uSheep(level, 1) == null ? Double.NaN : uSheep(level, 1).getY()).join();
+				if (Double.isFinite(yNow)) uYMax = Math.max(uYMax, yNow);
+				if (!wait(t, 4.0)) return true;
+				shot("U-03-flung");
+				check(uYMax > uY0 + 5.0, String.format(Locale.ROOT, "U fling: sheep 2 went up %.1f (> 5; from %.1f)", uYMax - uY0, uY0));
+				Entity sh = server.submit(() -> uSheep(level, 2)).join();
+				if (sh != null) uLookAt(sh.getBoundingBox().getCenter());
+				uRight(true);
+			}
+			case 12 -> {
+				if (!wait(t, 0.6)) return true;
+				uPick(com.yourname.radaraddon.limb.LimbTentacleWheel.GRAB, "grab sheep 3");
+			}
+			case 13 -> {
+				if (!wait(t, 7.0)) return true;
+				uLookAt(Vec3.atCenterOf(uMark).add(0, 0.5, 0));
+				uRight(true);
+			}
+			case 14 -> {
+				if (!wait(t, 0.6)) return true;
+				uPick(com.yourname.radaraddon.limb.LimbTentacleWheel.PLACE, "place");
+			}
+			case 15 -> {
+				if (!wait(t, 8.0)) return true;
+				double d = server.submit(() -> uSheep(level, 2) == null ? 999.0 : uSheep(level, 2).position().distanceTo(Vec3.atCenterOf(uMark).add(0, 0.5, 0))).join();
+				shot("U-04-placed");
+				check(d < 1.5, String.format(Locale.ROOT, "U place: sheep 3 put on the marked block (%.2f from its top, < 1.5)", d));
+				// LIMB-10 C: brace on clear ground straight ahead of the walker's front (it rises, its rear edge the pivot)
+				uFront0 = uFrontY(server);
+				uLookAt(new Vec3(x0 + 2.5, nGround, z0 - 4.5));
+				uRight(true);
+			}
+			case 16 -> {
+				if (!wait(t, 0.6)) return true;
+				uPick(com.yourname.radaraddon.limb.LimbTentacleWheel.BRACE, "brace");
+			}
+			case 17 -> {
+				if (!wait(t, 6.0)) return true;
+				double up = uFrontY(server) - uFront0;
+				boolean held = server.submit(() -> uCtl(level) != null && uCtl(level).anchored()).join();
+				shot("U-05-braced");
+				check(held && up > 0.5, String.format(Locale.ROOT, "U brace: the tentacle holds the hull up from the ground (anchored %s), its front up %.2f (> 0.5)", held, up));
+				server.execute(() -> {
+					for (BlockPos p : BlockPos.betweenClosed(uCeil.offset(-3, 0, -3), uCeil.offset(3, 0, 3))) {
+						level.setBlock(p, Blocks.STONE.defaultBlockState(), 2);
+					}
+				});
+			}
+			case 18 -> {
+				if (!wait(t, 1.0)) return true;
+				uLookAt(Vec3.atCenterOf(uCeil).add(0, -0.5, 0));
+				uRight(true);
+			}
+			case 19 -> {
+				if (!wait(t, 0.6)) return true;
+				uPick(com.yourname.radaraddon.limb.LimbTentacleWheel.HANG, "hang");
+			}
+			case 20 -> {
+				if (!wait(t, 8.0)) return true;
+				boolean held = server.submit(() -> uCtl(level) != null && uCtl(level).anchored()).join();
+				check(held, "U hang: the claw shut on the ceiling, the hull hangs from it (anchored " + held + ")");
+				// the ground out from under the walker: it hangs or it falls
+				server.execute(() -> {
+					for (BlockPos p : BlockPos.betweenClosed(new BlockPos(x0 - 4, nGround - 8, z0 - 6), new BlockPos(x0 + 9, nGround - 1, z0 + 10))) {
+						level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+					}
+				});
+				shot("U-06-hung");
+			}
+			case 21 -> {
+				if (!wait(t, 2.0)) return true;   // the hull settles onto the rope
+				uHangY0 = uComY(server);
+			}
+			case 22 -> {
+				if (!wait(t, 10.0)) return true;
+				double drop = uHangY0 - uComY(server);
+				shot("U-07-hanging");
+				check(Math.abs(drop) < 0.5, String.format(Locale.ROOT, "U hang: the ground gone, the walker hangs from the ceiling (its centre of mass moved %.2f in "
+						+ "10 s, < 0.5)", -drop));
+			}
+			default -> {
+				uRight(false);
+				for (String k : K_KEYS) key(k, false);
+				nWalker = null;
+				return false;
+			}
+		}
+		return true;
+	}
+
+	// Scene V (LIMB-10 D): ships. The plain quadruped (legs not assembled) with a seat and three 12-joint tentacles on its
+	// back (x 0, 2, 4 of the body, pointing ahead). Made as ships once the tentacles are assembled: a heavy target (6x5x6
+	// iron: more than the walker), a light one (3x2x3 stone), two crew boxes (3x5x3 oak planks, a Create seat inside with a
+	// villager on it). Lift the heavy one: refused (no tentacle takes it). Lift the light one: up > 1.5. Slam it: the
+	// destruction service struck its blocks (the harness's stand-in counts; blocks broke). Let it go. Sting the first box: the
+	// wall broken, the villager pulled out of its seat and held; slam it. Swarm the second (a formation): one tentacle holds
+	// the box, another stings it; the villager pulled out and slammed.
+	private static boolean vTentacles;
+	private static int vTraceS = -1;
+	private static final BlockPos[] V_BUILT = new BlockPos[3];
+	private static final BlockPos[] V_BASE = new BlockPos[3];
+	private static ServerShip vHeavy, vLight, vCrew1, vCrew2;
+	private static final java.util.UUID[] V_CREW = new java.util.UUID[2];
+	private static double vLightY0, vLightYMax;
+	private static int vCalls0, vBreaks0;
+
+	private static com.yourname.radaraddon.limb.LimbTentacle vCtl(ServerLevel level, int i) {
+		LimbBaseBlockEntity b = V_BASE[i] == null ? null : be(level, V_BASE[i]);
+		return b == null ? null : b.tentacleControl();
+	}
+
+	/** Scene V: a box of {@code block} (x, y, z sizes) at {@code o} made a ship; a seat inside (crew boxes: hollow). */
+	private static ServerShip vShip(ServerLevel level, BlockPos o, int sx, int sy, int sz, BlockState block, boolean crew) {
+		DenseBlockPosSet set = new DenseBlockPosSet();
+		for (int x = 0; x < sx; x++) for (int y = 0; y < sy; y++) for (int z = 0; z < sz; z++) {
+			boolean shell = x == 0 || y == 0 || z == 0 || x == sx - 1 || y == sy - 1 || z == sz - 1;
+			if (crew && !shell) continue;
+			BlockPos p = o.offset(x, y, z);
+			level.setBlock(p, block, 3);
+			set.add(p.getX(), p.getY(), p.getZ());
+		}
+		if (crew) {
+			BlockPos seat = o.offset(sx / 2, 1, sz / 2);
+			level.setBlock(seat, com.simibubi.create.AllBlocks.SEATS.get(net.minecraft.world.item.DyeColor.BLUE).getDefaultState(), 3);
+			set.add(seat.getX(), seat.getY(), seat.getZ());
+		}
+		return ShipAssemblyKt.createNewShipWithBlocks(o.offset(sx / 2, 0, sz / 2), set, level);
+	}
+
+	/** Scene V: the seat on ship {@code s} (shipyard), null none. */
+	private static BlockPos vSeat(ServerLevel level, ServerShip s) {
+		org.joml.primitives.AABBic box = s == null ? null : s.getShipAABB();
+		for (int x = box == null ? 1 : box.minX(); box != null && x <= box.maxX(); x++) for (int y = box.minY(); y <= box.maxY(); y++) for (int z = box.minZ(); z <= box.maxZ(); z++) {
+			BlockPos p = new BlockPos(x, y, z);
+			if (level.getBlockState(p).getBlock() instanceof com.simibubi.create.content.contraptions.actors.seat.SeatBlock) return p;
+		}
+		return null;
+	}
+
+	private static double vY(ServerShip s) {
+		return s == null ? Double.NaN : s.getTransform().getPositionInWorld().y();
+	}
+
+	private static long vId(ServerShip s) {
+		return s == null ? -2L : s.getId();
+	}
+
+	/** Scene V: what each tentacle does - task, target ship, held - for the check texts. */
+	private static String vState(ServerLevel level) {
+		StringBuilder b = new StringBuilder();
+		for (int i = 0; i < 3; i++) {
+			com.yourname.radaraddon.limb.LimbTentacle c = vCtl(level, i);
+			b.append(i).append(c == null ? ":-" : ":task " + c.task() + " ship " + c.targetShip() + " held " + (c.heldId() != null)).append(i < 2 ? ", " : "");
+		}
+		return b.toString();
+	}
+
+	private static boolean tentacleShipScene(IntegratedServer server, double t, int s) {
+		ServerLevel level = server.overworld();
+		Minecraft mc = Minecraft.getInstance();
+		int x0 = 250, z0 = 120;
+		if (uAim != null && !com.yourname.radaraddon.client.LimbTentacleOverlay.isOpen()) {
+			if (mc.player != null && Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - uAimYaw)) > 1.0F) {
+				say(String.format(Locale.ROOT, "U the view turned %.1f deg from the look set before the wheel opened (step %d) - set again",
+						net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - uAimYaw), s));
+			}
+			uLook(uAim);
+		}
+		switch (s) {
+			case 0 -> {
+				server.execute(() -> {
+					nGround = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0);
+					for (BlockPos p : BlockPos.betweenClosed(new BlockPos(x0 - 16, nGround, z0 - 34), new BlockPos(x0 + 16, nGround + 20, z0 + 12))) {
+						level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+					}
+					for (BlockPos p : BlockPos.betweenClosed(new BlockPos(x0 - 16, nGround - 1, z0 - 34), new BlockPos(x0 + 16, nGround - 1, z0 + 12))) {
+						level.setBlock(p, Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+					}
+					nSeatOn = true;
+					uTentacleOn = true;
+					vTentacles = true;
+					nBuild(level, new BlockPos(x0, nGround, z0), 4, 8, false);
+					nSeatOn = false;
+					uTentacleOn = false;
+					vTentacles = false;
+				});
+				camera(x0 + 16, nGround + 9, z0 + 8, x0 + 2, nGround + 2, z0 - 6);
+			}
+			case 1 -> {
+				if (!wait(t, 3.0)) return true;
+				server.execute(() -> {
+					ServerShip sh = nWalker;
+					org.joml.primitives.AABBic box = sh == null ? null : sh.getShipAABB();
+					for (int x = box == null ? 1 : box.minX(); box != null && x <= box.maxX(); x++) for (int y = box.minY(); y <= box.maxY(); y++) for (int z = box.minZ(); z <= box.maxZ(); z++) {
+						BlockPos p = new BlockPos(x, y, z);
+						for (int i = 0; i < 3; i++) {
+							if (level.getBlockEntity(p) instanceof LimbBaseBlockEntity && shipToWorld(sh, Vec3.atCenterOf(p)).distanceTo(Vec3.atCenterOf(V_BUILT[i])) < 0.6) {
+								V_BASE[i] = p;
+							}
+						}
+					}
+					for (int i = 0; i < 3; i++) {
+						LimbBaseBlockEntity b = V_BASE[i] == null ? null : be(level, V_BASE[i]);
+						if (b != null) b.requestToggle(player(server));
+					}
+					kFindSeat(level);
+				});
+			}
+			case 2 -> {
+				if (!wait(t, 3.0)) return true;
+				server.execute(() -> {
+					int n = 0;
+					for (int i = 0; i < 3; i++) {
+						LimbBaseBlockEntity b = V_BASE[i] == null ? null : be(level, V_BASE[i]);
+						n += b != null && b.tentacle() && b.hinges().length == U_JOINTS ? 1 : 0;
+					}
+					check(n == 3, "V three tentacles on the walker's back assembled (" + n + ")");
+					com.simibubi.create.content.contraptions.actors.seat.SeatBlock.sitDown(level, kSeat, player(server));
+				});
+				eye = null;
+			}
+			case 3 -> {
+				if (!wait(t, 2.0)) return true;
+				mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+				server.execute(() -> {
+					int g = nGround;
+					vHeavy = vShip(level, new BlockPos(x0 - 12, g, z0 - 10), 6, 5, 6, Blocks.IRON_BLOCK.defaultBlockState(), false);
+					vLight = vShip(level, new BlockPos(x0 + 1, g, z0 - 9), 3, 2, 3, Blocks.STONE.defaultBlockState(), false);
+					vCrew1 = vShip(level, new BlockPos(x0 + 8, g, z0 - 6), 3, 5, 3, Blocks.OAK_PLANKS.defaultBlockState(), true);
+					vCrew2 = vShip(level, new BlockPos(x0 + 8, g, z0 + 3), 3, 5, 3, Blocks.OAK_PLANKS.defaultBlockState(), true);
+					ServerShip[] boxes = {vCrew1, vCrew2};
+					for (int i = 0; i < 2; i++) {
+						BlockPos seat = vSeat(level, boxes[i]);
+						net.minecraft.world.entity.npc.Villager v = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+						Vec3 w = seat == null ? Vec3.ZERO : shipToWorld(boxes[i], Vec3.atCenterOf(seat));
+						v.moveTo(w.x, w.y, w.z, 0, 0);
+						v.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 20 * 900, 10, false, false));
+						level.addFreshEntity(v);
+						V_CREW[i] = v.getUUID();
+						if (seat != null) com.simibubi.create.content.contraptions.actors.seat.SeatBlock.sitDown(level, seat, v);
+					}
+				});
+			}
+			case 4 -> {
+				if (!wait(t, 3.0)) return true;
+				String[] info = server.submit(() -> {
+					int seated = 0;
+					for (java.util.UUID u : V_CREW) {
+						Entity v = u == null ? null : level.getEntity(u);
+						seated += v != null && v.isPassenger() ? 1 : 0;
+					}
+					return new String[] {String.valueOf(seated), String.format(Locale.ROOT, "walker %.0f, heavy %.0f, light %.0f",
+							com.yourname.radaraddon.vs2.VsPhysics.mass(nWalker), com.yourname.radaraddon.vs2.VsPhysics.mass(vHeavy), com.yourname.radaraddon.vs2.VsPhysics.mass(vLight))};
+				}).join();
+				check("2".equals(info[0]), "V both villagers sit in their boxes (" + info[0] + ")");
+				say("V masses: " + info[1]);
+				shot("V-00-targets");
+				uLookAt(new Vec3(x0 - 6, nGround + 2.5, z0 - 7.5));   // the heavy one's east face
+				uRight(true);
+			}
+			case 5 -> {
+				if (!wait(t, 0.6)) return true;
+				uPick(com.yourname.radaraddon.limb.LimbTentacleWheel.LIFT_SHIP, "lift heavy");
+			}
+			case 6 -> {
+				if (!wait(t, 2.0)) return true;
+				String st = server.submit(() -> {
+					for (int i = 0; i < 3; i++) {
+						com.yourname.radaraddon.limb.LimbTentacle c = vCtl(level, i);
+						if (c != null && c.targetShip() == vId(vHeavy)) return "taken by " + i + " (" + vState(level) + ")";
+					}
+					return null;
+				}).join();
+				check(st == null, "V lift the heavy ship: refused, no tentacle takes it" + (st == null ? "" : " - " + st));
+				uLookAt(new Vec3(x0 + 2.5, nGround + 2.0, z0 - 7.5));   // the light one's top
+				uRight(true);
+			}
+			case 7 -> {
+				if (!wait(t, 0.6)) return true;
+				vLightY0 = server.submit(() -> vY(vLight)).join();
+				vLightYMax = vLightY0;
+				uPick(com.yourname.radaraddon.limb.LimbTentacleWheel.LIFT_SHIP, "lift light");
+			}
+			case 8 -> {
+				double y = server.submit(() -> vY(vLight)).join();
+				if (Double.isFinite(y)) vLightYMax = Math.max(vLightYMax, y);
+				if (!wait(t, 10.0)) return true;
+				String st = server.submit(() -> {
+					for (int i = 0; i < 3; i++) {
+						com.yourname.radaraddon.limb.LimbTentacle c = vCtl(level, i);
+						if (c != null && c.holding() == com.yourname.radaraddon.limb.LimbTentacleWheel.HOLD_SHIP && c.targetShip() == vId(vLight)) return null;
+					}
+					return vState(level);
+				}).join();
+				shot("V-01-lifted");
+				check(st == null && vLightYMax - vLightY0 > 1.5, String.format(Locale.ROOT, "V lift the light ship: a tentacle holds it (%s), it went up %.2f (> 1.5)",
+						st == null ? "yes" : st, vLightYMax - vLightY0));
+				uLookAt(new Vec3(x0 + 2.5, nGround, z0 - 12.5));   // the ground ahead
+				uRight(true);
+			}
+			case 9 -> {
+				if (!wait(t, 0.6)) return true;
+				vCalls0 = com.yourname.radaraddon.destruction.WeaponDestructionService.calls;
+				vBreaks0 = com.yourname.radaraddon.destruction.WeaponDestructionService.breaks;
+				uPick(com.yourname.radaraddon.limb.LimbTentacleWheel.SLAM, "slam ship");
+			}
+			case 10 -> {
+				if (!wait(t, 7.0)) return true;   // two or three slams: the stand-in breaks stone in two hits, the whole ship in 14 s
+				int calls = com.yourname.radaraddon.destruction.WeaponDestructionService.calls - vCalls0;
+				int breaks = com.yourname.radaraddon.destruction.WeaponDestructionService.breaks - vBreaks0;
+				String st = server.submit(() -> vState(level)).join();
+				shot("V-02-ship-slammed");
+				check(calls > 0 && breaks > 0, "V slam the held ship: its blocks struck " + calls + " times, " + breaks + " broke (" + st + ")");
+				uLookAt(new Vec3(x0 + 2.5, nGround, z0 - 12.5));
+				uRight(true);
+			}
+			case 11 -> {
+				if (!wait(t, 0.6)) return true;
+				uPick(com.yourname.radaraddon.limb.LimbTentacleWheel.RELEASE, "let the ship go");
+			}
+			case 12 -> {
+				if (!wait(t, 3.0)) return true;
+				String st = server.submit(() -> {
+					for (int i = 0; i < 3; i++) {
+						com.yourname.radaraddon.limb.LimbTentacle c = vCtl(level, i);
+						if (c != null && c.holding() != com.yourname.radaraddon.limb.LimbTentacleWheel.HOLD_NONE) return vState(level);
+					}
+					return null;
+				}).join();
+				check(st == null, "V let go: no tentacle holds anything" + (st == null ? "" : " - " + st));
+				uLookAt(new Vec3(x0 + 8, nGround + 2.5, z0 - 4.5));   // the first crew box's west wall, the villager's height
+				uRight(true);
+			}
+			case 13 -> {
+				if (!wait(t, 0.6)) return true;
+				uPick(com.yourname.radaraddon.limb.LimbTentacleWheel.STING, "sting");
+			}
+			case 14 -> {
+				if ((int) (t * 1000) / 1000 != vTraceS) {   // once a second: the villager and the tentacles (11-18 run 4: pulled out, not held)
+					vTraceS = (int) (t * 1000) / 1000;
+					say("V sting trace " + server.submit(() -> {
+						Entity v = V_CREW[0] == null ? null : level.getEntity(V_CREW[0]);
+						return "villager " + (v == null ? "gone" : v.position() + (v.isPassenger() ? " seated" : " out")) + " | " + vState(level);
+					}).join());
+				}
+				if (!wait(t, 12.0)) return true;
+				String st = server.submit(() -> {
+					Entity v = V_CREW[0] == null ? null : level.getEntity(V_CREW[0]);
+					boolean held = false;
+					for (int i = 0; i < 3; i++) {
+						com.yourname.radaraddon.limb.LimbTentacle c = vCtl(level, i);
+						held |= c != null && V_CREW[0].equals(c.heldId());
+					}
+					return v != null && !v.isPassenger() && held ? null : "villager " + (v == null ? "gone" : v.isPassenger() ? "still seated" : "out") + ", held " + held + " (" + vState(level) + ")";
+				}).join();
+				shot("V-03-stung");
+				check(st == null, "V sting the crew box: the wall broken, the villager pulled out of its seat and held" + (st == null ? "" : " - " + st));
+				uHealth = server.submit(() -> level.getEntity(V_CREW[0]) instanceof net.minecraft.world.entity.LivingEntity le ? le.getHealth() : -1F).join();
+				// clear ground at the walker's left (11-18 run 4: ahead lay the light ship let go there - the wheel saw a ship)
+				uLookAt(new Vec3(x0 - 4.5, nGround, z0 + 2.5));
+				uRight(true);
+			}
+			case 15 -> {
+				if (!wait(t, 0.6)) return true;
+				uPick(com.yourname.radaraddon.limb.LimbTentacleWheel.SLAM, "slam the crewman");
+			}
+			case 16 -> {
+				if (!wait(t, 5.0)) return true;
+				float hp = server.submit(() -> level.getEntity(V_CREW[0]) instanceof net.minecraft.world.entity.LivingEntity le && le.isAlive() ? le.getHealth() : 0F).join();
+				check(hp < uHealth, String.format(Locale.ROOT, "V slam the pulled-out villager: hurt (health %.1f -> %.1f)", uHealth, hp));
+				uLookAt(new Vec3(x0 + 8, nGround + 2.5, z0 + 4.5));   // the second crew box's west wall
+				uRight(true);
+			}
+			case 17 -> {
+				if (!wait(t, 0.6)) return true;
+				uPick(com.yourname.radaraddon.limb.LimbTentacleWheel.SWARM, "swarm");
+			}
+			case 18 -> {
+				if (!wait(t, 0.5)) return true;
+				String st = server.submit(() -> {
+					int holders = 0, stingers = 0;
+					for (int i = 0; i < 3; i++) {
+						com.yourname.radaraddon.limb.LimbTentacle c = vCtl(level, i);
+						if (c == null || c.targetShip() != vId(vCrew2)) continue;
+						holders += c.task() == com.yourname.radaraddon.limb.LimbTentacle.TASK_SHIPGRAB || c.task() == com.yourname.radaraddon.limb.LimbTentacle.TASK_SHIPHOLD ? 1 : 0;
+						stingers += c.task() == com.yourname.radaraddon.limb.LimbTentacle.TASK_STING ? 1 : 0;
+					}
+					return holders + " " + stingers + " (" + vState(level) + ")";
+				}).join();
+				check(st.startsWith("1 ") && !st.startsWith("1 0"), "V swarm (formation): one tentacle holds the box, the others sting it - holders, stingers " + st);
+			}
+			case 19 -> {
+				if (!wait(t, 14.0)) return true;
+				String st = server.submit(() -> {
+					Entity v = V_CREW[1] == null ? null : level.getEntity(V_CREW[1]);
+					if (v == null || !v.isAlive()) return null;   // pulled out and slammed to death
+					float hp = v instanceof net.minecraft.world.entity.LivingEntity le ? le.getHealth() : 99F;
+					return !v.isPassenger() && hp < 20F ? null : "villager " + (v.isPassenger() ? "still seated" : "out") + ", health " + hp + " (" + vState(level) + ")";
+				}).join();
+				shot("V-04-swarmed");
+				check(st == null, "V swarm: the villager in the held box pulled out and slammed" + (st == null ? "" : " - " + st));
+			}
+			default -> {
+				uRight(false);
+				nWalker = null;
+				return false;
+			}
+		}
+		return true;
+	}
+
+	// Scene L (LIMB-12, user 11-19: a hull with only tentacles goes where the helmet's crosshair is, gripping the ground in
+	// turn, at least three holds at a time; a spare arm takes other orders). A 3x3x3 iron cube, a tentacle on each face (4
+	// joints, a claw: 8 long; the base and hinge blocks face sideways only, so the top one lies along the top toward north and
+	// the bottom one along the ground toward south), a station on top. Made a ship held still (static) until its arms are
+	// assembled and three have gripped (a cube on its bottom base alone tips over: what a player sees is the hull righting as
+	// it grips, not tested here). Helmet on, Alt+9 at the ground 12 east: every tick at least 3 grips, tilt at most 20; there
+	// within 2 (horizontal) in 45 s. On the way a villager beside it: Alt+1 - a spare arm (not one gripping) holds it, the
+	// grips never below 3. There: held still. Alt+8: every arm lets go. A leg put on the hull and assembled: Alt+9 refused
+	// (move_has_legs).
+	private static final Direction[] L_FACE = {Direction.EAST, Direction.WEST, Direction.NORTH, Direction.SOUTH, Direction.NORTH, Direction.SOUTH};
+	private static final int[][] L_AT = {{3, 1, 1}, {-1, 1, 1}, {1, 1, -1}, {1, 1, 3}, {1, 3, 1}, {1, -1, 1}};
+	private static final String[] L_NAME = {"east", "west", "north", "south", "top", "bottom"};
+	private static final int L_JOINTS = 4;
+	private static final BlockPos[] L_BUILT = new BlockPos[6];
+	private static final BlockPos[] L_BASE = new BlockPos[6];
+	private static ServerShip lShip;
+	private static BlockPos lStationBuilt, lStation, lCube;
+	private static Vec3 lTo;
+	private static double lT0 = -1, lArrived = -1, lMaxTilt, lFar;
+	private static int lMinGrips = 99, lSamples, lMinGripsGrab = 99;
+	private static boolean lHad3, lListen, lGrabOn, lHeld;
+	private static final boolean[] L_FREE_AT_GRAB = new boolean[6];
+	private static java.util.UUID lMob;
+	private static final List<String> L_SAID = new ArrayList<>();
+	private static Vec3 lHere, lBack;
+	private static double lWait = -1;
+
+	/** Scene L: what the action bar said (the orders' answers: message.radaraddon.limb_tentacle.say.*), client thread. */
+	private static void lListen() {
+		if (lListen) return;
+		lListen = true;
+		net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.ClientChatReceivedEvent.System ev) -> {
+			if (ev.isOverlay() && ev.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc) {
+				synchronized (L_SAID) {
+					L_SAID.add(tc.getKey());
+				}
+				say("L said " + tc.getKey());
+			}
+		});
+	}
+
+	private static boolean lSaid(String key) {
+		synchronized (L_SAID) {
+			return L_SAID.contains("message.radaraddon.limb_tentacle.say." + key);
+		}
+	}
+
+	private static com.yourname.radaraddon.limb.LimbTentacle lCtl(ServerLevel level, int i) {
+		LimbBaseBlockEntity b = L_BASE[i] == null ? null : be(level, L_BASE[i]);
+		return b == null ? null : b.tentacleControl();
+	}
+
+	/** Scene L, server thread: the hull's centre of mass (world). */
+	private static Vec3 lCom() {
+		ServerShip s = lShip;
+		if (s == null) return null;
+		org.joml.Vector3dc c = s.getTransform().getPositionInWorld();
+		return new Vec3(c.x(), c.y(), c.z());
+	}
+
+	/** Scene L, server thread: the hull's tilt (degrees, its up from the world's). */
+	private static double lTilt() {
+		ServerShip s = lShip;
+		if (s == null) return Double.NaN;
+		org.joml.Vector3d up = s.getTransform().getShipToWorldRotation().transform(new org.joml.Vector3d(0, 1, 0));
+		return Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, up.y))));
+	}
+
+	/** Scene L, server thread: one sample (grips, tilt, how far) - every client tick while it crawls; a trace line each 0.5 s. */
+	private static long lPlanTrace;
+
+	private static void lSample(ServerLevel level, double t, boolean trace) {
+		com.yourname.radaraddon.limb.LimbCrawl c = L_BASE[0] == null ? null : com.yourname.radaraddon.limb.LimbCrawl.of(level, L_BASE[0]);
+		Vec3 cm = lCom();
+		if (cm == null) return;
+		int g = c == null ? 0 : c.grips();
+		double tilt = lTilt();
+		double far = Math.hypot(cm.x - lTo.x, cm.z - lTo.z);
+		// to the goal the latest Alt+9 set (run 8: the second Alt+9, aimed at the same point, hit 2.6 from it - the hull went
+		// there and stood, "2.6 short" of the first point)
+		double[] goal = c == null ? null : c.goal();
+		double farGoal = goal == null ? far : Math.hypot(cm.x - goal[0], cm.z - goal[2]);
+		lFar = farGoal;
+		if (lT0 >= 0) {
+			lSamples++;
+			lMinGrips = Math.min(lMinGrips, g);
+			lMaxTilt = Math.max(lMaxTilt, tilt);
+			if (lGrabOn) lMinGripsGrab = Math.min(lMinGripsGrab, g);
+			// only once the goal is the one the latest Alt+9 set (run 9: the second leg's first samples still had the first goal -
+			// "there" at once, 8.6 from the new point)
+			boolean current = goal != null && Math.hypot(goal[0] - lTo.x, goal[2] - lTo.z) < 3.0;
+			if (lArrived < 0 && current && farGoal <= 2.0) lArrived = t;
+		}
+		if (trace) {
+			StringBuilder b = new StringBuilder();
+			for (int i = 0; i < 6; i++) {
+				com.yourname.radaraddon.limb.LimbTentacle k = lCtl(level, i);
+				b.append(' ').append(L_NAME[i]).append(':').append(k == null ? "-" : k.task() + (k.crawlShut() ? "S" : "") + (k.heldId() != null ? "H" : ""));
+			}
+			say(String.format(Locale.ROOT, "L trace t %.1f com %.2f %.2f %.2f grips %d tilt %.1f far %.2f left %.2f why '%s'%s", t - Math.max(lT0, 0),
+					cm.x, cm.y, cm.z, g, tilt, far, c == null ? Double.NaN : c.left(), c == null ? "-" : c.why(), b));
+			if (c != null && ++lPlanTrace % 4 == 0) say("L plan " + c.describe());   // runs 4, 6: stood 2.5 / 3.5 short, five arms gripping
+			for (int i = 0; i < 6; i++) {   // run 2: north, south, bottom reached for 25 s and never shut - where they aim, where the claw is
+				com.yourname.radaraddon.limb.LimbTentacle k = lCtl(level, i);
+				if (k == null || k.task() != com.yourname.radaraddon.limb.LimbTentacle.TASK_GRIP || k.crawlShut()) continue;
+				Vec3 a = k.target(), p = k.grip(), bw = shipToWorld(lShip, Vec3.atCenterOf(L_BASE[i]));
+				say(String.format(Locale.ROOT, "L arm %s base %.1f %.1f %.1f aim %s claw %s miss %.2f", L_NAME[i], bw.x, bw.y, bw.z,
+						a == null ? "-" : String.format(Locale.ROOT, "%.1f %.1f %.1f (%.1f from base)", a.x, a.y, a.z, a.distanceTo(bw)),
+						p == null ? "-" : String.format(Locale.ROOT, "%.1f %.1f %.1f", p.x, p.y, p.z), k.residual()));
+			}
+		}
+	}
+
+	private static boolean crawlScene(IntegratedServer server, double t, int s) {
+		ServerLevel level = server.overworld();
+		Minecraft mc = Minecraft.getInstance();
+		int x0 = 370, z0 = 120;
+		int ISSUE = com.yourname.radaraddon.limb.LimbStationPacket.ISSUE;
+		boolean crawling = lT0 >= 0 && (s >= 7 && s <= 14 || s >= 19 && s <= 20);
+		if (crawling && mc.level != null) {
+			boolean trace = mc.level.getGameTime() % 10 == 0;
+			server.execute(() -> lSample(level, t, trace));
+		}
+		switch (s) {
+			case 0 -> {
+				lListen();
+				mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);   // its toast covered the station screen's tabs
+				server.submit(() -> {
+					if (player(server).isPassenger()) player(server).stopRiding();
+					for (int cx = (x0 - 16) >> 4; cx <= (x0 + 32) >> 4; cx++) for (int cz = (z0 - 16) >> 4; cz <= (z0 + 16) >> 4; cz++) level.getChunk(cx, cz);
+					nGround = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0);
+					if (nGround <= level.getMinBuildHeight() + 1) throw new IllegalStateException("scene L: no ground at " + x0 + "," + z0 + " (" + nGround + ")");
+					for (BlockPos p : BlockPos.betweenClosed(new BlockPos(x0 - 16, nGround, z0 - 16), new BlockPos(x0 + 32, nGround + 24, z0 + 16))) {
+						level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+					}
+					for (BlockPos p : BlockPos.betweenClosed(new BlockPos(x0 - 16, nGround - 2, z0 - 16), new BlockPos(x0 + 32, nGround - 1, z0 + 16))) {
+						level.setBlock(p, p.getY() == nGround - 1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2);
+					}
+					DenseBlockPosSet set = new DenseBlockPosSet();
+					lCube = new BlockPos(x0, nGround + 1, z0);
+					for (int x = 0; x < 3; x++) for (int y = 0; y < 3; y++) for (int z = 0; z < 3; z++) {
+						BlockPos p = lCube.offset(x, y, z);
+						level.setBlock(p, Blocks.IRON_BLOCK.defaultBlockState(), 3);
+						set.add(p.getX(), p.getY(), p.getZ());
+					}
+					for (int i = 0; i < 6; i++) {
+						BlockPos tb = lCube.offset(L_AT[i][0], L_AT[i][1], L_AT[i][2]);
+						Direction f = L_FACE[i];
+						L_BUILT[i] = tb;
+						level.setBlock(tb, LimbRegistry.BASE.get().defaultBlockState().setValue(LimbBaseBlock.FACING, f), 3);
+						set.add(tb.getX(), tb.getY(), tb.getZ());
+						for (int k = 1; k <= 2 * L_JOINTS; k++) {
+							BlockPos p = tb.relative(f, k);
+							BlockState st = k == 2 * L_JOINTS ? LimbRegistry.CLAW.get().defaultBlockState().setValue(com.yourname.radaraddon.limb.LimbClawBlock.FACING, f)
+									: k % 2 == 1 ? LimbRegistry.JOINT.get().defaultBlockState().setValue(LimbHingeBlock.FACING, f) : Blocks.IRON_BLOCK.defaultBlockState();
+							level.setBlock(p, st, 3);
+							set.add(p.getX(), p.getY(), p.getZ());
+						}
+					}
+					lStationBuilt = lCube.offset(0, 3, 2);
+					level.setBlock(lStationBuilt, LimbRegistry.STATION.get().defaultBlockState().setValue(com.yourname.radaraddon.limb.LimbStationBlock.FACING, Direction.SOUTH), 3);
+					set.add(lStationBuilt.getX(), lStationBuilt.getY(), lStationBuilt.getZ());
+					lShip = ShipAssemblyKt.createNewShipWithBlocks(lCube.offset(1, 0, 1), set, level);
+					lShip.setStatic(true);
+					say("L cube ship " + lShip.getId() + " made at " + lCube.toShortString() + ", six " + (2 * L_JOINTS) + "-long tentacles, held still");
+				}).join();
+				// near the station: a helmet is handed out within 8 of it (run 1: from 15 away none came)
+				camera(x0 + 4, nGround + 6, z0 + 7, x0 + 1.5, nGround + 2, z0 + 1.5);
+			}
+			case 1 -> {
+				if (!wait(t, 3.0)) return true;
+				server.execute(() -> {
+					ServerShip sh = lShip;
+					org.joml.primitives.AABBic box = sh.getShipAABB();
+					for (int x = box.minX(); x <= box.maxX(); x++) for (int y = box.minY(); y <= box.maxY(); y++) for (int z = box.minZ(); z <= box.maxZ(); z++) {
+						BlockPos p = new BlockPos(x, y, z);
+						for (int i = 0; i < 6; i++) {
+							if (level.getBlockEntity(p) instanceof LimbBaseBlockEntity && shipToWorld(sh, Vec3.atCenterOf(p)).distanceTo(Vec3.atCenterOf(L_BUILT[i])) < 0.6) L_BASE[i] = p;
+						}
+						if (sBe(level, p) != null) lStation = p;
+					}
+					for (int i = 0; i < 6; i++) {
+						LimbBaseBlockEntity b = L_BASE[i] == null ? null : be(level, L_BASE[i]);
+						if (b != null) b.requestToggle(player(server));
+					}
+				});
+			}
+			case 2 -> {
+				if (!wait(t, 1.0)) return true;
+				if (lWait < 0) lWait = t;
+				// a fresh ship's block entities may start ticking seconds late (11-18): look again until all six are tentacles, 10 s
+				int done = server.submit(() -> {
+					int k = 0;
+					for (BlockPos p : L_BASE) k += p != null && be(level, p) != null && be(level, p).tentacle() ? 1 : 0;
+					return k;
+				}).join();
+				if (done < 6 && t - lWait < 10.0) {
+					nextAt = t + 0.25;
+					return true;
+				}
+				say(String.format(Locale.ROOT, "L tentacles assembled %.2f s after the first look (%d/6)", t - lWait, done));
+				lWait = -1;
+				boolean ok = server.submit(() -> {
+					int n = 0;
+					StringBuilder r = new StringBuilder();
+					for (int i = 0; i < 6; i++) {
+						LimbBaseBlockEntity b = L_BASE[i] == null ? null : be(level, L_BASE[i]);
+						boolean on = b != null && b.tentacle() && b.hinges().length == L_JOINTS;
+						n += on ? 1 : 0;
+						com.yourname.radaraddon.limb.LimbTentacle c = lCtl(level, i);
+						r.append(' ').append(L_NAME[i]).append(c == null ? " -" : String.format(Locale.ROOT, " %.1f", c.reach()));
+					}
+					com.yourname.radaraddon.limb.LimbStationBlockEntity st = sBe(level, lStation);
+					check(n == 6 && st != null && st.onShip(), "L six tentacles on the cube assembled (" + n + "), the station on the ship (" + lStation + "); reach" + r);
+					if (st != null) net.minecraftforge.network.NetworkHooks.openScreen(player(server), st, lStation);
+					return st != null;
+				}).join();
+				mc.options.hideGui = false;
+				if (!ok) return true;
+			}
+			case 3 -> {
+				if (!wait(t, 1.5)) return true;
+				sSend(ISSUE, lStation, 0);
+			}
+			case 4 -> {
+				if (!wait(t, 1.0)) return true;
+				mc.player.closeContainer();
+				server.execute(() -> sWear(player(server)));
+			}
+			case 5 -> {
+				if (!wait(t, 2.0)) return true;
+				int srv = server.submit(() -> com.yourname.radaraddon.limb.LimbStation.status(player(server))).join();
+				check(srv == com.yourname.radaraddon.limb.LimbStationRules.OK && com.yourname.radaraddon.client.LimbStationClient.linked(), "L helmet on: linked (" + srv + ")");
+				// the crosshair on the ground 12 east of the cube's middle
+				lTo = new Vec3(x0 + 13.5, nGround, z0 + 1.5);
+				camera(x0 + 7, nGround + 9, z0 + 15, lTo.x, lTo.y, lTo.z);
+			}
+			case 6 -> {
+				if (!wait(t, 1.5)) return true;
+				shot("L-01-hud");
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_MOVE);
+				lHere = null;
+				lWait = t;
+			}
+			case 7 -> {
+				// still held: let go of it once three arms grip (15 s at most)
+				if (!wait(t, 0.5)) return true;
+				boolean tr = mc.level != null && mc.level.getGameTime() % 10 == 0;
+				int g = server.submit(() -> {
+					com.yourname.radaraddon.limb.LimbCrawl c = com.yourname.radaraddon.limb.LimbCrawl.of(level, L_BASE[0]);
+					if (tr) lSample(level, t, true);
+					return c == null ? -1 : c.grips();
+				}).join();
+				if (g < 3 && t - lWait < 15.0) {
+					nextAt = t + 0.05;
+					return true;
+				}
+				check(lSaid("move"), "L Alt+9 at the ground: the crawl took the order (said " + L_SAID + ")");
+				check(g >= 3, "L three arms gripped while it was held still (" + g + ")");
+				lHad3 = g >= 3;
+				server.submit(() -> lShip.setStatic(false)).join();
+				lT0 = t;
+				say("L let go (not static) at grips " + g);
+				double[] goal = server.submit(() -> com.yourname.radaraddon.limb.LimbCrawl.of(level, L_BASE[0]) == null ? null
+						: com.yourname.radaraddon.limb.LimbCrawl.of(level, L_BASE[0]).goal()).join();
+				check(goal != null && Math.hypot(goal[0] - lTo.x, goal[2] - lTo.z) < 0.75, "L the goal over the crosshair's point (goal "
+						+ (goal == null ? "none" : String.format(Locale.ROOT, "%.2f %.2f %.2f", goal[0], goal[1], goal[2])) + ", crosshair " + lTo + ")");
+			}
+			case 8 -> {
+				// crawling: a villager beside its way 6 s on
+				if (!wait(t, 6.0)) return true;
+				lMob = server.submit(() -> {
+					Vec3 c = lCom();
+					return sSpawn(level, net.minecraft.world.entity.EntityType.VILLAGER, c.x + 2.0, nGround, c.z + 4.5);
+				}).join();
+				shot("L-02-crawling");
+			}
+			case 9 -> {
+				if (!wait(t, 1.0)) return true;
+				Vec3 m = server.submit(() -> level.getEntity(lMob) == null ? null : level.getEntity(lMob).position()).join();
+				if (m != null) camera(x0 + 7, nGround + 9, z0 + 15, m.x, m.y + 0.9, m.z);
+			}
+			case 10 -> {
+				if (!wait(t, 0.5)) return true;
+				server.submit(() -> {
+					StringBuilder b = new StringBuilder();
+					for (int i = 0; i < 6; i++) {
+						com.yourname.radaraddon.limb.LimbTentacle c = lCtl(level, i);
+						L_FREE_AT_GRAB[i] = c != null && c.task() == com.yourname.radaraddon.limb.LimbTentacle.TASK_NONE;
+						b.append(L_FREE_AT_GRAB[i] ? " " + L_NAME[i] : "");
+					}
+					say("L free arms at Alt+1:" + b);
+				}).join();
+				lGrabOn = true;
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_GRAB);
+				camera(x0 + 7, nGround + 9, z0 + 15, lTo.x - 4, nGround + 2, lTo.z);
+			}
+			case 11 -> {
+				if (!wait(t, 7.0)) return true;
+				String r = server.submit(() -> {
+					for (int i = 0; i < 6; i++) {
+						com.yourname.radaraddon.limb.LimbTentacle c = lCtl(level, i);
+						if (c != null && lMob.equals(c.heldId())) return L_NAME[i] + " " + L_FREE_AT_GRAB[i];
+					}
+					return "none";
+				}).join();
+				lHeld = r.endsWith(" true");
+				check(lHeld, "L Alt+1 on the villager while crawling: a spare arm holds it (the holder, free at the order: " + r + ")");
+				check(lMinGripsGrab >= 3, "L the grab took no gripping arm below three (fewest grips since Alt+1: " + lMinGripsGrab + ")");
+				lGrabOn = false;
+				shot("L-03-held");
+				// holding it, the crawl's order again (run 5: while an arm held something the key gave nothing - key_none)
+				synchronized (L_SAID) {
+					L_SAID.clear();
+				}
+				camera(x0 + 7, nGround + 9, z0 + 15, lTo.x, lTo.y, lTo.z);
+			}
+			case 12 -> {
+				if (!wait(t, 0.5)) return true;
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_MOVE);
+			}
+			case 13 -> {
+				if (!wait(t, 1.0)) return true;
+				check(lSaid("move"), "L holding the villager, Alt+9 again: the crawl takes it (said " + L_SAID + ")");
+			}
+			case 14 -> {
+				if (!wait(t, 0.05)) return true;   // run 4: without it the checks below ran every tick once the 45 s were up
+				if (lArrived < 0 && t - lT0 < 45.0) {
+					nextAt = t + 0.05;
+					return true;
+				}
+				check(lArrived >= 0, String.format(Locale.ROOT, "L there: within 2 (horizontal) of where the crosshair was in %.1f s (45 s at most; %.2f left)",
+						(lArrived < 0 ? t : lArrived) - lT0, lFar));
+				check(lHad3 && lMinGrips >= 3, "L at least 3 grips every tick on the way (fewest " + lMinGrips + " in " + lSamples + " samples)");
+				check(lMaxTilt <= 20.0, String.format(Locale.ROOT, "L no roll over 20 deg on the way (most %.1f)", lMaxTilt));
+				lHere = server.submit(() -> lCom()).join();
+				shot("L-04-there");
+			}
+			case 15 -> {
+				if (!wait(t, 3.0)) return true;
+				Vec3 now = server.submit(() -> {
+					lSample(level, t, true);
+					return lCom();
+				}).join();
+				double moved = lHere == null || now == null ? Double.NaN : now.distanceTo(lHere);
+				check(moved < 0.5, String.format(Locale.ROOT, "L there it stays held: moved %.2f in 3 s (< 0.5)", moved));
+				// LIMB-13: the station's screen, its tactical page - near the station (a screen stays open within 8 of it)
+				Vec3 st = server.submit(() -> shipToWorld(lShip, Vec3.atCenterOf(lStation))).join();
+				camera(st.x + 3.5, st.y + 3.0, st.z + 4.5, st.x, st.y, st.z);
+			}
+			case 16 -> {
+				if (!wait(t, 1.0)) return true;
+				server.execute(() -> {
+					com.yourname.radaraddon.limb.LimbStationBlockEntity b = sBe(level, lStation);
+					if (b != null) net.minecraftforge.network.NetworkHooks.openScreen(player(server), b, lStation);
+				});
+			}
+			case 17 -> {
+				if (!wait(t, 1.0)) return true;
+				if (mc.screen instanceof com.yourname.radaraddon.client.LimbStationScreen ls) ls.showTactical(true);
+				mc.options.hideGui = false;
+			}
+			case 18 -> {
+				if (!wait(t, 1.5)) return true;
+				var v = com.yourname.radaraddon.client.LimbStationClient.view(lStation);
+				int gripping = 0;
+				for (int i = 0; v != null && i < v.armCount(); i++) gripping += v.crawl[i] == com.yourname.radaraddon.limb.LimbCrawlPlan.GRIPPING ? 1 : 0;
+				int heldBlips = 0;
+				for (int i = 0; v != null && i < v.targetCount(); i++) heldBlips += v.kinds[i] == com.yourname.radaraddon.limb.LimbStationViewPacket.HELD ? 1 : 0;
+				check(mc.screen instanceof com.yourname.radaraddon.client.LimbStationScreen && v != null && v.onShip && v.armCount() == 6 && v.grips >= 3
+						&& gripping == v.grips && heldBlips == 1 && Float.isFinite(v.margin) && Float.isFinite(v.goalF),
+						"L the station's tactical page: its view came (" + (v == null ? "none" : v.armCount() + " arms, grips " + v.grips + ", gripping arms "
+								+ gripping + ", held blips " + heldBlips + ", margin " + v.margin + ", goal " + v.goalF + " " + v.goalR) + ")");
+				shot("L-04b-tactical");
+				mc.player.closeContainer();
+				// back: the ground near where it started (a second crawl, the villager still held)
+				lBack = new Vec3(x0 + 3.5, nGround, z0 + 1.5);
+				camera(x0 + 7, nGround + 9, z0 + 15, lBack.x, lBack.y, lBack.z);
+			}
+			case 19 -> {
+				if (!wait(t, 1.5)) return true;
+				lTo = lBack;
+				lArrived = -1;
+				lT0 = t;
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_MOVE);
+			}
+			case 20 -> {
+				if (!wait(t, 0.05)) return true;
+				if (lArrived < 0 && t - lT0 < 45.0) {
+					nextAt = t + 0.05;
+					return true;
+				}
+				check(lArrived >= 0, String.format(Locale.ROOT, "L back: within 2 (horizontal) of the second point in %.1f s (45 s at most; %.2f left)",
+						(lArrived < 0 ? t : lArrived) - lT0, lFar));
+				check(lMinGrips >= 3 && lMaxTilt <= 20.0, String.format(Locale.ROOT, "L both ways: at least 3 grips every tick, no roll over 20 (fewest %d in %d samples, most %.1f deg)",
+						lMinGrips, lSamples, lMaxTilt));
+				shot("L-04c-back");
+			}
+			case 21 -> {
+				if (!wait(t, 1.0)) return true;
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_RELEASE);   // the villager first
+			}
+			case 22 -> {
+				if (!wait(t, 1.5)) return true;
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_RETRACT);
+			}
+			case 23 -> {
+				if (!wait(t, 2.0)) return true;
+				String r = server.submit(() -> {
+					int grip = 0;
+					for (int i = 0; i < 6; i++) {
+						com.yourname.radaraddon.limb.LimbTentacle c = lCtl(level, i);
+						grip += c != null && c.task() == com.yourname.radaraddon.limb.LimbTentacle.TASK_GRIP ? 1 : 0;
+					}
+					return (com.yourname.radaraddon.limb.LimbCrawl.of(level, L_BASE[0]) == null) + " " + grip;
+				}).join();
+				check("true 0".equals(r), "L Alt+8 (retract): the crawl ends, every arm lets go (crawl gone, arms gripping: " + r + ")");
+				// a leg on the hull (shipyard: on top of the cube, toward east), assembled
+				server.submit(() -> {
+					BlockPos o = L_BASE[0].offset(-3, -1, -1);   // the cube's corner, shipyard (the east base is at 3 1 1)
+					BlockPos lb = o.offset(2, 3, 0);
+					build(level, lb, Direction.EAST, new int[] {1, 1, 1}, new int[] {1, 1, 2}, 0);
+					say("L a leg put on the hull at " + lb.toShortString() + " (shipyard)");
+					LimbBaseBlockEntity b = be(level, lb);
+					if (b != null) b.requestToggle(player(server));
+				}).join();
+			}
+			case 24 -> {
+				if (!wait(t, 3.0)) return true;
+				int legs = server.submit(() -> LimbWalk.legs(level, L_BASE[0]).size()).join();
+				say("L legs on the hull: " + legs);
+				synchronized (L_SAID) {
+					L_SAID.clear();
+				}
+				camera(x0 + 7, nGround + 9, z0 + 15, lTo.x + 4, nGround, lTo.z);
+			}
+			case 25 -> {
+				if (!wait(t, 1.0)) return true;
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_MOVE);
+			}
+			case 26 -> {
+				if (!wait(t, 1.5)) return true;
+				boolean none = server.submit(() -> com.yourname.radaraddon.limb.LimbCrawl.of(level, L_BASE[0]) == null).join();
+				check(lSaid("move_has_legs") && none, "L a hull with a leg: Alt+9 refused (said " + L_SAID + ", no crawl " + none + ")");
+				shot("L-05-has-legs");
+			}
+			default -> {
+				mc.options.hideGui = true;
+				return false;
+			}
+		}
+		return true;
+	}
+
+	// Scene S (LIMB-11): the limb control station and its helmet. The plain quadruped with a 12-joint tentacle and a station
+	// on its back (no seat: every order comes through the helmet), a second station on the ground. The player (camera, not
+	// seated) opens the ship's station (its screen), takes a helmet, sets attack 50 %, the coiled stand-by, swing 150 %; the
+	// ground station refuses (not on a ship). Helmet on: linked, the HUD (shot); Alt+1 on a villager - grabbed; Alt+2 on the
+	// ground - slammed at half strength. A second helmet taken: the worn one stops working (server and HUD). The new one on;
+	// the automatic grab on (hostile mobs): a husk in reach is grabbed and slammed; off: another is left alone.
+	private static boolean sStationOn;
+	private static BlockPos sStationBuilt, sStation, sGround;
+	private static final java.util.UUID[] S_MOB = new java.util.UUID[3];
+	private static float sHp;
+
+	private static com.yourname.radaraddon.limb.LimbStationBlockEntity sBe(ServerLevel level, BlockPos p) {
+		return p != null && level.getBlockEntity(p) instanceof com.yourname.radaraddon.limb.LimbStationBlockEntity b ? b : null;
+	}
+
+	private static void sSend(int op, BlockPos at, int v) {
+		com.yourname.radaraddon.limb.LimbDriveNetwork.CHANNEL.sendToServer(new com.yourname.radaraddon.limb.LimbStationPacket(op, at, v));
+	}
+
+	private static int sHelmets(ServerPlayer p) {
+		int n = 0;
+		for (net.minecraft.world.item.ItemStack st : p.getInventory().items) {
+			n += st.getItem() instanceof com.yourname.radaraddon.limb.LimbHelmetItem ? 1 : 0;
+		}
+		return n + (p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).getItem() instanceof com.yourname.radaraddon.limb.LimbHelmetItem ? 1 : 0);
+	}
+
+	/** Scene S: the newest helmet in the inventory onto the head (the old one, if any, into the inventory). */
+	private static void sWear(ServerPlayer p) {
+		java.util.List<net.minecraft.world.item.ItemStack> inv = p.getInventory().items;
+		for (int i = inv.size() - 1; i >= 0; i--) {
+			if (inv.get(i).getItem() instanceof com.yourname.radaraddon.limb.LimbHelmetItem) {
+				net.minecraft.world.item.ItemStack h = inv.get(i);
+				inv.set(i, p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD));
+				p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, h);
+				return;
+			}
+		}
+	}
+
+	private static java.util.UUID sSpawn(ServerLevel level, net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.Mob> type, double x, double y, double z) {
+		net.minecraft.world.entity.Mob m = type.create(level);
+		m.moveTo(x, y, z, 0, 0);
+		m.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 20 * 900, 10, false, false));
+		m.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE, 20 * 900, 0, false, false));
+		level.addFreshEntity(m);
+		return m.getUUID();
+	}
+
+	/** Scene S: a mob's health (dead: 0; not there - despawned, never spawned: NaN). */
+	private static float sHealth(ServerLevel level, java.util.UUID id) {
+		if (id == null || !(level.getEntity(id) instanceof net.minecraft.world.entity.LivingEntity le)) return Float.NaN;
+		return le.isAlive() ? le.getHealth() : 0F;
+	}
+
+	private static net.minecraft.world.Difficulty sDifficulty;
+	private static boolean sTraceOn;
+	/** Scene S: suffocation hurts of the scene's mobs (run 7: the husk left 2 blocks in the ground after the slam); the
+	 * villager's highest above the ground before it is held (run 7: swatted 40 up by the claw coming at full speed). */
+	private static int sInWall;
+	/** Scene S: the scene's mobs that died (the automatic grab keeps at a hostile one: it may kill it). */
+	private static final boolean[] S_DEAD = new boolean[3];
+	private static double sLift;
+
+	/** Scene S: every hurt / death of the scene's mobs, with its cause (run 4: the villager and the husk gone after the slam). */
+	private static void sTrace() {
+		if (sTraceOn) return;
+		sTraceOn = true;
+		net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.entity.living.LivingHurtEvent ev) -> {
+			int i = java.util.Arrays.asList(S_MOB).indexOf(ev.getEntity().getUUID());
+			if (i >= 0 && "inWall".equals(ev.getSource().getMsgId())) sInWall++;
+			if (i >= 0) say(String.format(Locale.ROOT, "S trace mob %d hurt %.1f by %s (%s) at %.1f %.1f %.1f, health %.1f, in wall %s",
+					i, ev.getAmount(), ev.getSource().getMsgId(), ev.getSource().getEntity(), ev.getEntity().getX(), ev.getEntity().getY(), ev.getEntity().getZ(),
+					ev.getEntity().getHealth(), ev.getEntity().isInWall()));
+		});
+		net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.entity.living.LivingDeathEvent ev) -> {
+			int i = java.util.Arrays.asList(S_MOB).indexOf(ev.getEntity().getUUID());
+			if (i >= 0) S_DEAD[i] = true;
+			if (i >= 0) say(String.format(Locale.ROOT, "S trace mob %d died by %s at %.1f %.1f %.1f", i, ev.getSource().getMsgId(), ev.getEntity().getX(), ev.getEntity().getY(), ev.getEntity().getZ()));
+		});
+	}
+
+	private static boolean stationScene(IntegratedServer server, double t, int s) {
+		ServerLevel level = server.overworld();
+		Minecraft mc = Minecraft.getInstance();
+		int x0 = 310, z0 = 120;
+		int ISSUE = com.yourname.radaraddon.limb.LimbStationPacket.ISSUE;
+		switch (s) {
+			case 0 -> {
+				// built before the camera moves (11-18 run 1: the camera used the last scene's ground height, 63 above here: every
+				// "near the station" check failed); hostile mobs need a difficulty above peaceful (the husks)
+				server.submit(() -> {
+					sTrace();
+					sDifficulty = level.getDifficulty();
+					server.setDifficulty(net.minecraft.world.Difficulty.EASY, true);
+					if (player(server).isPassenger()) player(server).stopRiding();
+					// run 2: the chunk not loaded yet (the player not there) -> getHeight gave the world's floor, -64, and the clearing
+					// dug through the bedrock: the ship fell into the void. Load the chunk first; a floor below the world's is refused.
+					level.getChunk(x0 >> 4, z0 >> 4);
+					nGround = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0);
+					if (nGround <= level.getMinBuildHeight() + 1) throw new IllegalStateException("scene S: no ground at " + x0 + "," + z0 + " (" + nGround + ")");
+					for (BlockPos p : BlockPos.betweenClosed(new BlockPos(x0 - 16, nGround, z0 - 34), new BlockPos(x0 + 16, nGround + 20, z0 + 16))) {
+						level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+					}
+					for (BlockPos p : BlockPos.betweenClosed(new BlockPos(x0 - 16, nGround - 1, z0 - 34), new BlockPos(x0 + 16, nGround - 1, z0 + 16))) {
+						level.setBlock(p, Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+					}
+					uTentacleOn = true;
+					sStationOn = true;
+					// a 12-long body (runs 5 and 8: on an 8-long one the 24-block tentacle sticking out ahead, not yet assembled,
+					// tipped the ship onto its nose within 3 s - about as much turn about the front legs as the body's own)
+					nBuild(level, new BlockPos(x0, nGround, z0), 4, 12, false);
+					uTentacleOn = false;
+					sStationOn = false;
+					sGround = new BlockPos(x0 + 8, nGround, z0 + 6);
+					level.setBlock(sGround, LimbRegistry.STATION.get().defaultBlockState(), 3);
+				}).join();
+				camera(x0 + 6, nGround + 3.5, z0 + 11, x0 + 1.5, nGround + 2.5, z0 + 7.5);
+			}
+			case 1 -> {
+				if (!wait(t, 3.0)) return true;
+				server.execute(() -> {
+					ServerShip sh = nWalker;
+					org.joml.primitives.AABBic box = sh == null ? null : sh.getShipAABB();
+					// the base nearest where the tentacle was built (run 5: the walker stands up in these 3 s - its body rose past
+					// the old 0.6-block match and no base was found); the legs' bases are 2+ blocks further
+					double best = 2.5;
+					for (int x = box == null ? 1 : box.minX(); box != null && x <= box.maxX(); x++) for (int y = box.minY(); y <= box.maxY(); y++) for (int z = box.minZ(); z <= box.maxZ(); z++) {
+						BlockPos p = new BlockPos(x, y, z);
+						double d = level.getBlockEntity(p) instanceof LimbBaseBlockEntity ? shipToWorld(sh, Vec3.atCenterOf(p)).distanceTo(Vec3.atCenterOf(uBuilt)) : 99;
+						if (d < best) {
+							best = d;
+							uBase = p;
+						}
+						if (sBe(level, p) != null) sStation = p;
+					}
+					say(String.format(Locale.ROOT, "S tentacle base %s, %.2f from where it was built", uBase, best));
+					LimbBaseBlockEntity b = uBase == null ? null : be(level, uBase);
+					if (b != null) b.requestToggle(player(server));
+				});
+			}
+			case 2 -> {
+				if (!wait(t, 3.0)) return true;
+				boolean ok = server.submit(() -> {
+					LimbBaseBlockEntity b = uBase == null ? null : be(level, uBase);
+					com.yourname.radaraddon.limb.LimbStationBlockEntity st = sBe(level, sStation), gr = sBe(level, sGround);
+					check(b != null && b.tentacle(), "S the tentacle assembled; the station found on the ship (" + sStation + ")");
+					check(st != null && st.onShip() && gr != null && !gr.onShip(), "S the ship's station is on a ship, the ground one is not");
+					if (st != null) net.minecraftforge.network.NetworkHooks.openScreen(player(server), st, sStation);
+					return st != null;
+				}).join();
+				mc.options.hideGui = false;
+				if (!ok) return true;
+			}
+			case 3 -> {
+				if (!wait(t, 1.5)) return true;
+				check(mc.screen instanceof com.yourname.radaraddon.client.LimbStationScreen, "S the station's screen opened (" + mc.screen + ")");
+				shot("S-01-gui");
+				sSend(ISSUE, sStation, 0);
+				sSend(ISSUE, sGround, 0);
+			}
+			case 4 -> {
+				if (!wait(t, 1.0)) return true;
+				String st = server.submit(() -> {
+					ServerPlayer p = player(server);
+					net.minecraft.world.item.ItemStack h = net.minecraft.world.item.ItemStack.EMPTY;
+					for (net.minecraft.world.item.ItemStack i : p.getInventory().items) if (i.getItem() instanceof com.yourname.radaraddon.limb.LimbHelmetItem) h = i;
+					BlockPos bound = com.yourname.radaraddon.limb.LimbHelmetItem.station(h);
+					return sHelmets(p) + " " + sStation.equals(bound) + " " + sBe(level, sGround).holder().isEmpty();
+				}).join();
+				check("1 true true".equals(st), "S one helmet taken, bound to the ship's station; the ground station gave none (helmets, bound, ground empty: " + st + ")");
+				sSend(com.yourname.radaraddon.limb.LimbStationPacket.ATTACK, sStation, 50);
+				sSend(com.yourname.radaraddon.limb.LimbStationPacket.STANDBY, sStation, com.yourname.radaraddon.limb.LimbStationRules.STANDBY_COIL);
+				sSend(com.yourname.radaraddon.limb.LimbStationPacket.SWING, sStation, 150);
+			}
+			case 5 -> {
+				if (!wait(t, 1.0)) return true;
+				String srv = server.submit(() -> { var b = sBe(level, sStation); return b.attack() + " " + b.standby() + " " + b.swing(); }).join();
+				var cb = mc.level.getBlockEntity(sStation) instanceof com.yourname.radaraddon.limb.LimbStationBlockEntity c ? c : null;
+				String cli = cb == null ? "-" : cb.attack() + " " + cb.standby() + " " + cb.swing();
+				check("50 1 150".equals(srv) && srv.equals(cli), "S settings set (attack, stand-by, swing): server " + srv + ", the screen " + cli);
+				shot("S-02-gui-set");
+				// as Esc does (run 3: mc.setScreen(null) sent no close: the server kept the slot-less station menu open and never
+				// sent the player's armour slot, so the client never saw the helmet on its head)
+				mc.player.closeContainer();
+				server.execute(() -> sWear(player(server)));
+			}
+			case 6 -> {
+				if (!wait(t, 2.0)) return true;
+				int srv = server.submit(() -> com.yourname.radaraddon.limb.LimbStation.status(player(server))).join();
+				check(srv == com.yourname.radaraddon.limb.LimbStationRules.OK && com.yourname.radaraddon.client.LimbStationClient.linked(),
+						"S helmet on: linked (server status " + srv + ", HUD " + com.yourname.radaraddon.client.LimbStationClient.status() + ")");
+				S_MOB[0] = server.submit(() -> sSpawn(level, net.minecraft.world.entity.EntityType.VILLAGER, x0 + 2.5, nGround, z0 - 6.5)).join();
+				camera(x0 + 6, nGround + 3.5, z0 + 9, x0 + 2.5, nGround + 1.0, z0 - 6.5);
+			}
+			case 7 -> {
+				if (!wait(t, 1.5)) return true;
+				shot("S-03-hud");
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_GRAB);
+			}
+			case 8 -> {
+				server.execute(() -> {
+					var c = uCtl(level);
+					var e = S_MOB[0] == null ? null : level.getEntity(S_MOB[0]);
+					if (e != null && c != null && !S_MOB[0].equals(c.heldId())) sLift = Math.max(sLift, e.getY() - nGround);
+				});
+				if (mc.level != null && mc.level.getGameTime() % 4 == 0) server.execute(() -> {   // run 6: the villager held 5 blocks under the ground
+					var c = uCtl(level);
+					var e = S_MOB[0] == null ? null : level.getEntity(S_MOB[0]);
+					if (c != null && c.grip() != null) say(String.format(Locale.ROOT, "S trace grab task %d grip %.1f %.1f %.1f miss %.2f mob %s",
+							c.task(), c.grip().x, c.grip().y, c.grip().z, c.residual(), e == null ? "-" : String.format(Locale.ROOT, "%.1f %.1f %.1f", e.getX(), e.getY(), e.getZ())));
+				});
+				if (!wait(t, 7.0)) return true;
+				boolean held = server.submit(() -> uCtl(level) != null && S_MOB[0].equals(uCtl(level).heldId())).join();
+				check(held, "S Alt+1 (grab) on the villager: the tentacle holds it");
+				check(sLift < 2.0, String.format(Locale.ROOT, "S the claw closing on the villager did not swat it: at most %.1f above the ground before held", sLift));
+				sHp = server.submit(() -> sHealth(level, S_MOB[0])).join();
+				camera(x0 + 6, nGround + 3.5, z0 + 9, x0 - 4.5, nGround, z0 + 2.5);
+			}
+			case 9 -> {
+				if (!wait(t, 1.0)) return true;
+				shot("S-04-hud-holding");
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_STRIKE);
+			}
+			case 10 -> {
+				// run 6: the slam's hit came on the stage's time-out 15 blocks up, the villager dropped and the fall killed it -
+				// the claw, its target and the miss each tick
+				server.execute(() -> {
+					var c = uCtl(level);
+					if (c != null && c.grip() != null) say(String.format(Locale.ROOT, "S trace slam task %d grip %.1f %.1f %.1f target %s miss %.2f",
+							c.task(), c.grip().x, c.grip().y, c.grip().z, c.target() == null ? "-" : String.format(Locale.ROOT, "%.1f %.1f %.1f", c.target().x, c.target().y, c.target().z), c.residual()));
+				});
+				if (!wait(t, 4.0)) return true;
+				float hp = server.submit(() -> sHealth(level, S_MOB[0])).join();
+				check(hp > 0F && sHp - hp > 0.5F && sHp - hp <= 10.5F, String.format(Locale.ROOT,
+						"S Alt+2 (strike) holding it: slammed at the station's attack 50 %% (health %.1f -> %.1f; full strength takes 12-20)", sHp, hp));
+				sSend(ISSUE, sStation, 0);   // a second helmet: the worn one stops working
+			}
+			case 11 -> {
+				if (!wait(t, 1.5)) return true;
+				int srv = server.submit(() -> com.yourname.radaraddon.limb.LimbStation.status(player(server))).join();
+				int hud = com.yourname.radaraddon.client.LimbStationClient.status();
+				check(srv == com.yourname.radaraddon.limb.LimbStationRules.STALE && hud == srv, "S a newer helmet taken: the worn one stops working (server " + srv + ", HUD " + hud + ")");
+				shot("S-05-hud-stale");
+				server.execute(() -> sWear(player(server)));
+			}
+			case 12 -> {
+				if (!wait(t, 1.5)) return true;
+				int srv = server.submit(() -> com.yourname.radaraddon.limb.LimbStation.status(player(server))).join();
+				check(srv == com.yourname.radaraddon.limb.LimbStationRules.OK, "S the newest helmet on: linked again (" + srv + ")");
+				sSend(com.yourname.radaraddon.limb.LimbStationPacket.AUTO, sStation, com.yourname.radaraddon.limb.LimbStationRules.AUTO_MOBS);
+				S_MOB[1] = server.submit(() -> sSpawn(level, net.minecraft.world.entity.EntityType.HUSK, x0 + 4.5, nGround, z0 - 8.5)).join();
+			}
+			case 13 -> {
+				if (!wait(t, 10.0)) return true;
+				float hp = server.submit(() -> sHealth(level, S_MOB[1])).join();
+				check(Float.isFinite(hp) && hp < 20F || S_DEAD[1], String.format(Locale.ROOT, "S automatic grab on (hostile mobs): the husk in reach grabbed and slammed (health %.1f < 20, or killed: %s)", hp, S_DEAD[1]));
+				sSend(com.yourname.radaraddon.limb.LimbStationPacket.AUTO, sStation, 0);
+			}
+			case 14 -> {
+				if (!wait(t, 2.0)) return true;
+				S_MOB[2] = server.submit(() -> sSpawn(level, net.minecraft.world.entity.EntityType.HUSK, x0 - 1.5, nGround, z0 - 8.5)).join();
+			}
+			case 15 -> {
+				if (!wait(t, 8.0)) return true;
+				float hp = server.submit(() -> sHealth(level, S_MOB[2])).join();
+				boolean touched = server.submit(() -> uCtl(level) != null && (S_MOB[2].equals(uCtl(level).heldId()) || S_MOB[2].equals(uCtl(level).grabTarget()))).join();
+				check(Float.isFinite(hp) && hp >= 20F && !touched, String.format(Locale.ROOT, "S automatic grab off: the second husk left alone (health %.1f, taken %s)", hp, touched));
+				check(sInWall == 0, "S no mob held, slammed or let go inside the ground (suffocation hurts: " + sInWall + ")");
+			}
+			default -> {
+				mc.options.hideGui = true;
+				if (sDifficulty != null) server.execute(() -> server.setDifficulty(sDifficulty, true));
+				nWalker = null;
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private static boolean driveScene(IntegratedServer server, double t, int s) {
@@ -2423,6 +4054,12 @@ public final class LimbGameTest {
 					check(legs == 4, "K 4 legs assembled on the ship (" + legs + ")");
 					LimbBaseBlockEntity b0 = be(level, NBASE[0]);
 					nHeight = b0 != null && b0.leg() != null ? b0.leg().standHeight() : 5.0;
+					if (K_NEW) {
+						// LIMB-7b: the walker onto the new core (as /radar_limb core new looking at a base)
+						String said = com.yourname.radaraddon.limb.LimbCoreWalkers.set(level, NBASE[0], true).getString();
+						boolean on = nWalker != null && com.yourname.radaraddon.limb.LimbCoreWalkers.enabled(nWalker.getId());
+						check(on, "K new core switched on (" + said + ")");
+					}
 				});
 				eye = null;   // from here the player sits: no camera moves (place() would teleport them off the seat)
 			}
@@ -2457,6 +4094,10 @@ public final class LimbGameTest {
 						"K lying, W stood it up: state %d (standing %d), centre of mass %.2f above ground (%.2f), tilt %.1f", st, LimbDriveLogic.STANDING,
 						sp == null ? -1 : sp[1][2] - nGround, nHeight, sp == null ? -1 : sp[2][0]));
 				shot("K-01-standing");
+				if (K_NEW) {
+					double off = kJointsOff(server);
+					check(off < 1.0, String.format(Locale.ROOT, "K new core standing: the client's joint targets the server's (most off %.3f deg, < 1)", off));
+				}
 				kLook = kCamLook();
 				kAt = kLast();
 				// R1 (user 11-18 「最高挡位至少20m/s」, then 18 of the options - card section 8): sprint + W from standing, the top gear, north along x 130
@@ -2549,6 +4190,10 @@ public final class LimbGameTest {
 				int st = kState(server);
 				check(v < 0.2 && st == LimbDriveLogic.STANDING, String.format(Locale.ROOT, "K W let go: within 3 s stopped (%.2f m/s over the last 0.5 s; under 0.2 "
 						+ "%.2f s after) and standing (state %d)", v, under, st));
+				if (K_NEW) {
+					double off = kJointsOff(server);
+					check(off < 1.0, String.format(Locale.ROOT, "K new core stopped: the client's joint targets the server's (most off %.3f deg, < 1)", off));
+				}
 				kHead = kLast()[5];
 				kAt = kLast();
 				key("a", true);   // A held, standing: turns left on the spot
@@ -3157,6 +4802,51 @@ public final class LimbGameTest {
 				case 18 -> {
 					// LIMB-5: driving from a Create seat with the keys (scene K); after X's 17 (merge 11-18: both had taken 17)
 					if (!SCENES.contains("K") || !driveScene(server, t, sub)) {
+						sub = 0;
+						step++;
+					} else if (nextAt < 0) {
+						sub++;
+					}
+				}
+				case 20 -> {
+					// LIMB-10 B: the driver's tentacle wheel (scene U; LIMB_SCENES=U - not in the default set)
+					if (!SCENES.contains("U") || !tentacleDriveScene(server, t, sub)) {
+						sub = 0;
+						step++;
+					} else if (nextAt < 0) {
+						sub++;
+					}
+				}
+				case 22 -> {
+					// LIMB-11: the limb control station and its helmet (scene S; LIMB_SCENES=S - not in the default set)
+					if (!SCENES.contains("S") || !stationScene(server, t, sub)) {
+						sub = 0;
+						step++;
+					} else if (nextAt < 0) {
+						sub++;
+					}
+				}
+				case 21 -> {
+					// LIMB-10 D: ships - lift, slam, sting, swarm (scene V; LIMB_SCENES=V - not in the default set)
+					if (!SCENES.contains("V") || !tentacleShipScene(server, t, sub)) {
+						sub = 0;
+						step++;
+					} else if (nextAt < 0) {
+						sub++;
+					}
+				}
+				case 23 -> {
+					// LIMB-12: a cube with six tentacles crawls to the helmet's crosshair (scene L; LIMB_SCENES=L - not in the default set)
+					if (!SCENES.contains("L") || !crawlScene(server, t, sub)) {
+						sub = 0;
+						step++;
+					} else if (nextAt < 0) {
+						sub++;
+					}
+				}
+				case 19 -> {
+					// LIMB-10: a 20-joint tentacle with a claw (scene T; LIMB_SCENES=T - not in the default set)
+					if (!SCENES.contains("T") || !tentacleScene(server, t, sub)) {
 						sub = 0;
 						step++;
 					} else if (nextAt < 0) {

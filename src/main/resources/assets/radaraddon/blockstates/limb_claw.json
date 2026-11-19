@@ -1,0 +1,30 @@
+{
+ "variants": {
+  "facing=up": {
+   "model": "radaraddon:block/limb_claw"
+  },
+  "facing=down": {
+   "model": "radaraddon:block/limb_claw",
+   "x": 180
+  },
+  "facing=north": {
+   "model": "radaraddon:block/limb_claw",
+   "x": 90
+  },
+  "facing=south": {
+   "model": "radaraddon:block/limb_claw",
+   "x": 90,
+   "y": 180
+  },
+  "facing=east": {
+   "model": "radaraddon:block/limb_claw",
+   "x": 90,
+   "y": 90
+  },
+  "facing=west": {
+   "model": "radaraddon:block/limb_claw",
+   "x": 90,
+   "y": 270
+  }
+ }
+}

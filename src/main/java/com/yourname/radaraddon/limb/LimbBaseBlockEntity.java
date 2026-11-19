@@ -64,6 +64,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			NBT_REDSTONE = "LimbRedstone", NBT_FOOT = "LimbFoot", NBT_GAIT = "LimbGait", NBT_CTL = "LimbCtl";
 	/** LIMB-8 (add-only): the segments in the world being edited (part indices); LIMB-8b: the glue taken off with the parts. */
 	static final String NBT_OUT = "LimbOut", NBT_GLUE = "LimbGlue";
+	/** LIMB-10 (add-only): a claw on the tip - the limb is a tentacle. */
+	static final String NBT_CLAW = "Claw";
 	/** R2: the control's results go to the client at most this often (ticks) while they change by more than {@link #CTL_EPS}. */
 	static final int CTL_SYNC_TICKS = 2;
 	static final double CTL_EPS = 0.02;
@@ -121,6 +123,18 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	// ---- LIMB-3 leg / gait (saved, in the client packet) ----
 	@Nullable
 	private int[] foot;
+	/** LIMB-7b: the new core's joint targets and the game time they hold until (#coreDrive; not saved). */
+	private double[] coreT;
+	private long coreUntil = Long.MIN_VALUE;
+	/** LIMB-10: the joints' speed while driven (deg/s; NaN: the sprint's, LimbJoints#servoSpeed). */
+	private double coreSpeed = Double.NaN;
+	/** LIMB-10: a claw on the tip (saved: {@link #NBT_CLAW}); the tentacle's controller (server, made on the first order; not saved). */
+	private boolean claw;
+	@Nullable
+	private LimbTentacle tentacleCtl;
+	/** LIMB-10 (client): how far the claw is open (0 closed .. 1 open), a tick ago, and where it goes (LimbJointsPacket). */
+	private float clawOpen, clawOpenO, clawWant;
+	private int clawHeld;
 	@Nullable
 	private LimbLeg leg;
 	private int gait = LimbGait.OFF;
@@ -343,6 +357,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		if (next < 0 && o.foot != null) {
 			foot = o.foot.clone();
 		}
+		if (next < 0) {
+			claw = o.claw;   // LIMB-10: the last segment put back on: its tip is a claw or not
+		}
 		leg = null;
 		say(player, LimbAssembler.msg("segment_in", String.valueOf(j + 1)));
 		syncAge = 0;
@@ -355,10 +372,92 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		return hinges.length;
 	}
 
+	/** LIMB-7b: the hinges as assembled (LimbChain#hinges rows; a copy). */
+	public int[][] hinges() {
+		int[][] h = new int[hinges.length][];
+		for (int i = 0; i < h.length; i++) {
+			h[i] = hinges[i].clone();
+		}
+		return h;
+	}
+
+	/** LIMB-7b: the foot cell found at assembly (null: none - not a leg). */
+	@Nullable
+	public int[] footCell() {
+		return foot == null ? null : foot.clone();
+	}
+
+	/**
+	 * LIMB-7b: the new core drives this leg until game time {@code until}: its joints go to {@code targets} (the servo's rows:
+	 * pitch, yaw per joint) at the sprint's servo speed, its own gait and foot are not run. The server's LimbCoreWalker every
+	 * tick; the client from LimbJointsPacket. Not saved: when it stops coming the leg is its own again.
+	 */
+	public void coreDrive(double[] targets, long until) {
+		coreT = targets == null ? null : targets.clone();
+		coreUntil = until;
+	}
+
+	/** LIMB-10: the joints' speed while driven (deg/s; NaN: the sprint's). */
+	public void coreSpeed(double degPerSec) {
+		coreSpeed = degPerSec;
+	}
+
+	/** LIMB-10: a claw on this limb's tip - a tentacle, not a leg (assembled). */
+	public boolean tentacle() {
+		return assembled && claw;
+	}
+
+	/** LIMB-10 (server): this tentacle's controller, made on the first order; null when not a tentacle. */
+	@Nullable
+	public LimbTentacle tentacleControl() {
+		if (!tentacle() || level == null || level.isClientSide()) {
+			return null;
+		}
+		if (tentacleCtl == null) {
+			tentacleCtl = new LimbTentacle();
+		}
+		return tentacleCtl;
+	}
+
+	/** LIMB-10 (client): where the claw goes (0 closed .. 1 open; LimbJointsClient). */
+	public void clawTo(float open) {
+		clawWant = Math.max(0.0F, Math.min(1.0F, open));
+	}
+
+	/** LIMB-10 (client): what the claw holds (LimbTentacleWheel HOLD_*; LimbJointsClient). */
+	public void heldTo(int kind) {
+		clawHeld = kind;
+	}
+
+	/** LIMB-10 (client): what the claw holds (LimbTentacleWheel HOLD_*). */
+	public int clawHeld() {
+		return clawHeld;
+	}
+
+	/** LIMB-10 (client): how far the claw is open at {@code pt}. */
+	public float clawOpen(float pt) {
+		return clawOpenO + (clawOpen - clawOpenO) * pt;
+	}
+
+	/** LIMB-7b: the new core drives this leg now. */
+	public boolean coreDriven() {
+		return level != null && coreT != null && level.getGameTime() <= coreUntil;
+	}
+
+	/** LIMB-7b: the new core's joint angles into the servo. */
+	private void coreTargets(CraneRigServo s) {
+		double[] t = coreT;
+		double v = Double.isFinite(coreSpeed) ? coreSpeed : LimbJoints.servoSpeed(1.0);
+		for (int i = 0; i < s.size(); i++) {
+			s.setSpeed(i, v);
+			s.setTarget(i, t != null && i < t.length && Double.isFinite(t[i]) ? t[i] : s.value(i));
+		}
+	}
+
 	/** LIMB-3: this limb as a leg; null = not one (under two hinges, or assembled before LIMB-3: put back and assemble again). */
 	@Nullable
 	public LimbLeg leg() {
-		if (leg == null && assembled && foot != null) {
+		if (leg == null && assembled && foot != null && !claw) {   // LIMB-10: a tentacle is no leg
 			leg = LimbLeg.of(facing().get2DDataValue(), hinges, foot);
 		}
 		return leg;
@@ -409,6 +508,15 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	}
 
 	// ---- parts ----------------------------------------------------------------------------------------------------------
+
+	/**
+	 * LIMB-11: a tentacle's segments shove nothing (real client 11-19: swung at 540 deg/s they threw a sheep 28 blocks up
+	 * and pushed a villager 8 blocks before the claw closed on it); a leg's still push what it steps into.
+	 */
+	@Override
+	public boolean partsPush(net.minecraft.world.entity.Entity e) {
+		return !tentacle();
+	}
 
 	@Override
 	public boolean bindPart(CranePartEntity part) {
@@ -495,6 +603,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 				parts.addAll(o.parts);
 				hinges = o.hinges.clone();
 				foot = o.foot == null ? null : o.foot.clone();
+				claw = o.claw;   // LIMB-10
+				tentacleCtl = null;
 				leg = null;
 				assembled = !parts.isEmpty();
 				servo = LimbJoints.fresh(hinges);
@@ -520,6 +630,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		follow = null;
 		bound.clear();
 		foot = null;
+		claw = false;   // LIMB-10
+		tentacleCtl = null;
 		leg = null;
 		gait = LimbGait.OFF;
 		feet = relaxing = false;
@@ -1264,8 +1376,25 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		// after the entities ticked (both sides): servo, then the kinematics, then every claimed part
 		boolean client = level.isClientSide();
 		CraneRigFollow f = follow;
-		gaitTargets(s, level.getGameTime(), !client);
-		if (client && f != null && gait == LimbGait.OFF) {
+		if (client) {
+			// LIMB-10: the claw toward where the server says, at its own speed (drawn interpolated: LimbClawRender)
+			clawOpenO = clawOpen;
+			clawOpen += Math.max(-LimbTentacle.CLAW_STEP, Math.min(LimbTentacle.CLAW_STEP, clawWant - clawOpen));
+		} else if (claw) {
+			// LIMB-10: a tentacle's controller drives it (coreDrive) from its assembly on: standing by, or its order
+			if (tentacleCtl == null) {
+				tentacleCtl = new LimbTentacle();
+			}
+			tentacleCtl.tick((ServerLevel) level, this, s);
+		}
+		// LIMB-7b: driven by the new core (LimbCoreWalker), the joints follow its angles - its own gait not run
+		boolean core = coreDriven();
+		if (core) {
+			coreTargets(s);
+		} else {
+			gaitTargets(s, level.getGameTime(), !client);
+		}
+		if (client && f != null && gait == LimbGait.OFF && !core) {
 			f.tick(s);
 		} else {
 			// the server, or a client running the same gait from the same game time
@@ -1295,7 +1424,11 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		if (!client) {
 			ServerLevel sl = (ServerLevel) level;
-			publishFoot(sl, s);
+			if (core) {
+				dropFoot(sl);   // LIMB-7b: the new core puts the force on the planted feet itself (VsFootInducer)
+			} else {
+				publishFoot(sl, s);
+			}
 			if (relaxing && !s.moving()) {
 				relaxing = feet = false;
 				dropFoot(sl);
@@ -1431,6 +1564,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		if (assembled && foot != null) {
 			compound.putIntArray(NBT_FOOT, foot);
 		}
+		if (assembled && claw) {
+			compound.putBoolean(NBT_CLAW, true);   // LIMB-10 (add-only; the client's packet too: it draws the claw)
+		}
 		if (assembled && (gait != LimbGait.OFF || feet)) {
 			CompoundTag g = new CompoundTag();
 			g.putInt("M", gait);
@@ -1556,6 +1692,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		int[] ft = compound.contains(NBT_FOOT, Tag.TAG_INT_ARRAY) ? compound.getIntArray(NBT_FOOT) : null;
 		foot = assembled && ft != null && ft.length == 3 ? ft : null;
+		claw = assembled && compound.getBoolean(NBT_CLAW);   // LIMB-10
 		leg = null;
 		CompoundTag g = compound.contains(NBT_GAIT, Tag.TAG_COMPOUND) ? compound.getCompound(NBT_GAIT) : null;
 		int gaitWas = gait;

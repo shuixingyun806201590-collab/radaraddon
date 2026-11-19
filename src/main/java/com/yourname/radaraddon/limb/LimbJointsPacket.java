@@ -1,0 +1,104 @@
+package com.yourname.radaraddon.limb;
+
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.network.NetworkEvent;
+import net.minecraftforge.network.PacketDistributor;
+
+/**
+ * LIMB-7b: a walker on the new core's joint angles this tick (S2C, LimbDriveNetwork id 1): per leg its base position
+ * and its servo rows (pitch, yaw per joint, degrees, as floats). Sent every server tick to the players tracking the
+ * chunk of its first base (LimbCoreWalker); the client's bases follow them (LimbBaseBlockEntity#coreDrive through
+ * LimbJointsClient). At most {@link #MAX_LEGS} legs of {@link #MAX_ROWS} rows (more: the packet is refused). Top-level class.
+ */
+public final class LimbJointsPacket {
+	public static final int MAX_LEGS = 64, MAX_ROWS = 64;
+
+	public final long[] bases;
+	public final float[][] rows;
+	/** LIMB-10 (protocol 3): each limb's claw, where it goes (0 closed .. 1 open); NaN: none / not told. */
+	public final float[] claws;
+	/** LIMB-10 (protocol 3): what each limb's claw holds (LimbTentacleWheel HOLD_*: the driver's wheel offers by it). */
+	public final byte[] held;
+
+	public LimbJointsPacket(long[] bases, float[][] rows, float[] claws, byte[] held) {
+		this.bases = bases;
+		this.rows = rows;
+		this.claws = claws;
+		this.held = held;
+	}
+
+	/** Server: the angles of the legs at {@code bases} to whoever tracks the chunk of {@code at}. */
+	static void send(ServerLevel level, BlockPos at, long[] bases, double[][] angles) {
+		send(level, at, bases, angles, null, null);
+	}
+
+	/** Server: as {@link #send(ServerLevel, BlockPos, long[], double[][])}, with each limb's claw and what it holds (null: none). */
+	static void send(ServerLevel level, BlockPos at, long[] bases, double[][] angles, float[] claws, byte[] held) {
+		int n = Math.min(MAX_LEGS, bases.length);
+		float[][] rows = new float[n][];
+		for (int i = 0; i < n; i++) {
+			int m = Math.min(MAX_ROWS, angles[i].length);
+			rows[i] = new float[m];
+			for (int j = 0; j < m; j++) {
+				rows[i][j] = (float) angles[i][j];
+			}
+		}
+		long[] b = java.util.Arrays.copyOf(bases, n);
+		float[] c = new float[n];
+		byte[] hd = new byte[n];
+		for (int i = 0; i < n; i++) {
+			c[i] = claws != null && i < claws.length ? claws[i] : Float.NaN;
+			hd[i] = held != null && i < held.length ? held[i] : 0;
+		}
+		LimbDriveNetwork.CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> level.getChunkAt(at)), new LimbJointsPacket(b, rows, c, hd));
+	}
+
+	public static void encode(LimbJointsPacket m, FriendlyByteBuf buf) {
+		buf.writeVarInt(m.bases.length);
+		for (int i = 0; i < m.bases.length; i++) {
+			buf.writeLong(m.bases[i]);
+			buf.writeVarInt(m.rows[i].length);
+			for (float f : m.rows[i]) {
+				buf.writeFloat(f);
+			}
+			buf.writeFloat(m.claws[i]);
+			buf.writeByte(m.held[i]);
+		}
+	}
+
+	public static LimbJointsPacket decode(FriendlyByteBuf buf) {
+		int n = buf.readVarInt();
+		if (n < 0 || n > MAX_LEGS) {
+			throw new IllegalArgumentException("limb joints: " + n + " legs");
+		}
+		long[] bases = new long[n];
+		float[][] rows = new float[n][];
+		float[] claws = new float[n];
+		byte[] held = new byte[n];
+		for (int i = 0; i < n; i++) {
+			bases[i] = buf.readLong();
+			int m = buf.readVarInt();
+			if (m < 0 || m > MAX_ROWS) {
+				throw new IllegalArgumentException("limb joints: " + m + " rows");
+			}
+			rows[i] = new float[m];
+			for (int j = 0; j < m; j++) {
+				rows[i][j] = buf.readFloat();
+			}
+			claws[i] = buf.readFloat();
+			held[i] = buf.readByte();
+		}
+		return new LimbJointsPacket(bases, rows, claws, held);
+	}
+
+	public static void handle(LimbJointsPacket m, Supplier<NetworkEvent.Context> ctx) {
+		NetworkEvent.Context c = ctx.get();
+		c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> LimbJointsClient.apply(m)));
+		c.setPacketHandled(true);
+	}
+}

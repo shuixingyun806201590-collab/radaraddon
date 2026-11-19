@@ -193,6 +193,10 @@ public final class LimbAssembler {
 			cons.add(c);
 			anchors.add(anchor);
 		}
+		// LIMB-10: a claw on the tip cell (read before the blocks leave the world): the limb is a tentacle
+		int last = chain.cells.size() - 1;
+		int[] foot = last < 0 ? null : LimbLeg.footCell(chain.cells.get(last), chain.hinges[last]);
+		boolean claw = clawAt(level, base, facing, foot);
 		for (CranePartContraption c : cons) {
 			c.removeBlocksFromWorld(level, BlockPos.ZERO);
 		}
@@ -212,9 +216,12 @@ public final class LimbAssembler {
 		}
 		LOG.info("[limb] assembled at {} facing {}: {} hinges (slice/size {}), fixed cells {}", base.toShortString(), facing.getName(),
 				parts.size(), sizes, chain.fixed.length);
-		int last = chain.cells.size() - 1;
-		int[] foot = last < 0 ? null : LimbLeg.footCell(chain.cells.get(last), chain.hinges[last]);
-		return new LimbAssembly(parts, chain.hinges, foot, msg("assembled", parts.size()), glueBoxes);
+		return new LimbAssembly(parts, chain.hinges, foot, msg(claw ? "assembled_tentacle" : "assembled", parts.size()), glueBoxes, claw);
+	}
+
+	/** LIMB-10: the block on the limb's tip cell {@code foot} ({k, a, b}) is a claw (LimbClawBlock). */
+	static boolean clawAt(ServerLevel level, BlockPos base, Direction facing, @javax.annotation.Nullable int[] foot) {
+		return foot != null && LimbClawBlock.is(level.getBlockState(at(base, facing, foot[0], foot[1], foot[2])));
 	}
 
 	/**
@@ -253,6 +260,8 @@ public final class LimbAssembler {
 		if (!c.fillFromWorld(level, anchor, ps)) {
 			return LimbAssembly.failed(msg("capture_failed", anchor.toShortString()));
 		}
+		int[] foot = next < 0 ? LimbLeg.footCell(chain.cells.get(0), hinge) : null;
+		boolean claw = clawAt(level, base, facing, foot);   // LIMB-10: read before the blocks leave the world
 		c.removeBlocksFromWorld(level, BlockPos.ZERO);
 		List<double[]> glueBoxes = takeGlue(base, glue);
 		Vec3 av = Vec3.atLowerCornerOf(anchor);
@@ -260,9 +269,8 @@ public final class LimbAssembler {
 		e.setOwner(base);
 		e.setPose(av, CraneRigMath.IDENTITY);
 		level.addFreshEntity(e);
-		int[] foot = next < 0 ? LimbLeg.footCell(chain.cells.get(0), hinge) : null;
 		LOG.info("[limb] segment at {} of base {} put back on ({} blocks)", anchor.toShortString(), base.toShortString(), ps.size());
-		return new LimbAssembly(List.of(e.getUUID()), chain.hinges, foot, msg("assembled", 1), glueBoxes);
+		return new LimbAssembly(List.of(e.getUUID()), chain.hinges, foot, msg("assembled", 1), glueBoxes, claw);
 	}
 
 	/**

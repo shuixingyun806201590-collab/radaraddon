@@ -1,0 +1,211 @@
+package com.yourname.radaraddon.limb;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.limb.core.CorePlanner;
+import com.yourname.radaraddon.vs2.VsFootInducer;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * LIMB-7b (PL-026 H4): which walkers run on the new core, and their {@link LimbCoreWalker}s. A switch per ship
+ * ({@code /radar_limb core new|old}), the old core by default; runtime only (not saved: a server restart is back on the
+ * old core). Every server tick each switched walker plans (LimbDriveEvents); a seated driver's keys become its command
+ * ({@link #drive}, from LimbDrive). Gone with the ship's pooling (VsPhysics#onShipPooled, TK-018), the server stopping
+ * or its last leg. Server main thread (the pool listener only queues). Top-level class.
+ */
+public final class LimbCoreWalkers {
+	/**
+	 * Cruise / top gear (m/s) and the turn on the spot (deg/s), as the old core's driver (LimbDriveLogic); walking, the turn
+	 * is its LimbDriveLogic#turnRate for the gear (5 m/s 15 deg/s, 18 m/s 4.2: LAT_MAX).
+	 */
+	public static final double CRUISE = LimbDriveLogic.CRUISE, TOP = LimbDriveLogic.TOP, TURN_SPIN = LimbDriveLogic.SPIN_RATE;
+	/** Below this (m/s) the walker counts as stopped: a new walk takes the driver's look as its direction. */
+	public static final double STILL = 0.5;
+	/** Ticks a walker getting up is left to rise before the keys walk it (as the old core: up first, then the walk held). */
+	public static final long RISE_TICKS = 20;
+
+	private static final Map<Long, LimbCoreWalker> BY_SHIP = new HashMap<>();
+	private static final Set<Long> POOLED = ConcurrentHashMap.newKeySet();
+	private static boolean listening;
+
+	private LimbCoreWalkers() {}
+
+	/** Whether ship {@code ship} runs on the new core. */
+	public static boolean enabled(long ship) {
+		return BY_SHIP.containsKey(ship);
+	}
+
+	@Nullable
+	public static LimbCoreWalker walker(long ship) {
+		return BY_SHIP.get(ship);
+	}
+
+	/** Switches the walker of the base at {@code base} to the new core ({@code on}) or back; what to tell the player. */
+	public static Component set(ServerLevel level, BlockPos base, boolean on) {
+		Object ship = VsPhysics.shipAt(level, base);
+		long id = VsPhysics.shipId(ship);
+		if (ship == null || id < 0L || LimbWalk.legs(level, base).isEmpty()) {
+			return Component.translatable("message.radaraddon.limb_core.no_walker");
+		}
+		if (!listening) {
+			listening = true;
+			VsPhysics.onShipPooled(POOLED::add);
+		}
+		if (on) {
+			BY_SHIP.computeIfAbsent(id, k -> new LimbCoreWalker(k, level.dimension(), base));
+			return Component.translatable("message.radaraddon.limb_core.on");
+		}
+		remove(level, id);
+		return Component.translatable("message.radaraddon.limb_core.off");
+	}
+
+	/** The walker of ship {@code id} back on the old core: the physics drops the new core's targets at once. */
+	private static void remove(@Nullable ServerLevel level, long id) {
+		LimbCoreWalker w = BY_SHIP.remove(id);
+		if (w != null && level != null) {
+			VsFootInducer ind = VsPhysics.footControllerIfPresent(VsPhysics.shipAt(level, w.anchor()));
+			if (ind != null) {
+				ind.dropCore();
+			}
+		}
+	}
+
+	/** Server stopping / a new world: none. */
+	public static void clear() {
+		BY_SHIP.clear();
+		POOLED.clear();
+	}
+
+	/** Every server tick: each walker on the new core plans; a walker without a driver lately stands. */
+	public static void tick(MinecraftServer server) {
+		for (Long id : POOLED) {
+			BY_SHIP.remove(id);
+		}
+		POOLED.clear();
+		Iterator<LimbCoreWalker> it = BY_SHIP.values().iterator();
+		while (it.hasNext()) {
+			LimbCoreWalker w = it.next();
+			ServerLevel level = server.getLevel(w.dim);
+			try {
+				if (level == null) {
+					it.remove();
+					continue;
+				}
+				if (level.getGameTime() - w.cmdTick > LimbDriveLogic.LEASE_TICKS) {
+					w.cmd.speed = 0.0;   // nobody drives it: it stops and stands
+					w.cmd.turn = 0.0;
+				}
+				if (!w.tick(level)) {
+					it.remove();
+				}
+			} catch (RuntimeException e) {
+				// this walker failed: back on the old core (its legs are their own again in two ticks), the rest plan on
+				RadarAddonMod.LOGGER.error("[limb_core] walker of ship {} dropped", w.ship, e);
+				it.remove();
+				remove(level, w.ship);
+			}
+		}
+	}
+
+	/**
+	 * A seated driver's keys ({@link LimbDriveLogic} bits) on a walker on the new core (LimbDrive#tick): W the cruise, with
+	 * sprint at the start the top gear, S brakes (held standing {@link LimbDriveLogic#PARK_TICKS}: lies down), A / D turn (on the spot
+	 * when standing), space jumps on the press; lying, W / A / D / space get it up. The walk's direction: the ship's
+	 * horizontal axis nearest the driver's look when it sets off (as the old core's driver: LimbDrive#front). True while the
+	 * driver holds it (keys fresh), or it still moves.
+	 */
+	static boolean drive(ServerLevel level, LimbDriver d, int keys, boolean fresh, @Nullable ServerPlayer p) {
+		LimbCoreWalker w = BY_SHIP.get(d.ship);
+		if (w == null) {
+			return false;
+		}
+		long now = level.getGameTime();
+		CorePlanner plan = w.planner();
+		boolean fwd = (keys & LimbDriveLogic.W) != 0, brake = (keys & LimbDriveLogic.S) != 0 && !fwd;
+		boolean jump = (keys & LimbDriveLogic.JUMP) != 0, sprint = (keys & LimbDriveLogic.SPRINT) != 0;
+		int turn = ((keys & LimbDriveLogic.D) != 0 ? 1 : 0) - ((keys & LimbDriveLogic.A) != 0 ? 1 : 0);
+		boolean press = jump && !d.state.jumpWas;
+		d.state.jumpWas = jump;
+		Object ship = VsPhysics.shipAt(level, w.anchor());
+		Vec3 v = VsPhysics.linearVelocity(ship);
+		double speedNow = Math.hypot(v.x, v.z);
+		String said = null;
+		if (plan != null && plan.lying()) {
+			com.yourname.radaraddon.limb.core.CoreState s = (fwd || turn != 0 || press) && ship != null ? LimbCoreWalker.state(ship) : null;
+			if (s != null) {
+				plan.standUp(s, new LimbCoreGround(level, s.p[1]));
+				w.riseUntil = now + RISE_TICKS;
+				said = "stand";
+			}
+			w.cmd.speed = 0.0;
+			w.cmd.turn = 0.0;
+		} else if (now < w.riseUntil) {
+			w.cmd.speed = 0.0;   // getting up: the keys walk it once it has risen
+			w.cmd.turn = 0.0;
+		} else {
+			if (fwd && w.cmd.speed == 0.0 && speedNow < STILL) {
+				// setting off: the gear is the start's (as the old core: sprint let go, it runs on; a late key packet mid-walk
+				// does not choose it again), the walk toward the ship's axis nearest the look
+				w.gear = sprint ? TOP : CRUISE;
+				double[] dir = axisNearest(ship, d.look);
+				if (dir != null) {
+					w.cmd.dir = dir;
+				}
+			}
+			double speed = fwd ? w.gear : 0.0;
+			if (speed != w.cmd.speed) {
+				said = speed > 0.0 ? (speed >= TOP ? "walk_fast" : "walk") : "stop";
+			}
+			w.cmd.speed = speed;
+			w.cmd.turn = turn * (fwd ? LimbDriveLogic.turnRate(w.gear) : TURN_SPIN);
+			if (press) {
+				w.cmd.jump = true;
+				said = "jump";
+			}
+			if (brake && speedNow < STILL && turn == 0) {
+				if (d.state.parkHeld++ >= LimbDriveLogic.PARK_TICKS) {
+					w.cmd.lie = true;
+					d.state.parkHeld = 0;
+					said = "lie";
+				}
+			} else {
+				d.state.parkHeld = 0;
+			}
+		}
+		w.cmdTick = now;
+		if (p != null && said != null) {
+			p.displayClientMessage(said.startsWith("walk") ? Component.translatable("message.radaraddon.limb_drive." + said,
+					String.format(java.util.Locale.ROOT, "%.1f", w.cmd.speed)) : Component.translatable("message.radaraddon.limb_drive." + said), true);
+		}
+		return fresh || speedNow > STILL;
+	}
+
+	/** The ship's horizontal axis (shipyard frame, unit) nearest the driver's look (shipyard, horizontal); null when not known. */
+	@Nullable
+	static double[] axisNearest(@Nullable Object ship, @Nullable Vec3 look) {
+		if (ship == null || look == null) {
+			return null;
+		}
+		if (Math.abs(look.x) >= Math.abs(look.z)) {
+			return new double[] {Math.signum(look.x), 0.0, 0.0};
+		}
+		return new double[] {0.0, 0.0, Math.signum(look.z)};
+	}
+
+	/** Test hook: the legs on the ship of {@code base}. */
+	static List<LimbBaseBlockEntity> legs(ServerLevel level, BlockPos base) {
+		return LimbWalk.legs(level, base);
+	}
+}

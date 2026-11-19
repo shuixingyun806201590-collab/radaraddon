@@ -1,0 +1,39 @@
+package com.yourname.radaraddon.destruction;
+
+import java.util.HashMap;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * Self-test stand-in (LIMB-10 D): the real service is the whole destruction pipeline (CBC block health, protections, the
+ * Forge explosion event, VS ship domains) - not in the test mod. Same contract for the tentacle: server thread only, a dose
+ * under 1 or air / an unbreakable block does nothing (false), else the dose adds up on the cell and it breaks once it
+ * reaches 10 x its explosion resistance (at least 10; BlastDestroyPass destroys outright at 10 x toughness), true. The
+ * count of calls and breaks is kept for the test to read.
+ */
+public final class WeaponDestructionService {
+	private static final Map<Long, Double> DOSE = new HashMap<>();
+	public static int calls, breaks;
+
+	private WeaponDestructionService() {}
+
+	public static boolean damageCell(ServerLevel level, BlockPos pos, double amount, boolean immediate) {
+		if (!level.getServer().isSameThread()) {
+			throw new IllegalStateException("Contact damage requires server thread");
+		}
+		BlockState st = level.getBlockState(pos);
+		if (amount < 1 || !Double.isFinite(amount) || st.isAir() || st.getDestroySpeed(level, pos) < 0) {
+			return false;
+		}
+		calls++;
+		double d = DOSE.merge(pos.asLong(), amount, Double::sum);
+		if (d >= Math.max(10.0, 10.0 * st.getBlock().getExplosionResistance())) {
+			DOSE.remove(pos.asLong());
+			level.destroyBlock(pos, false);
+			breaks++;
+		}
+		return true;
+	}
+}
