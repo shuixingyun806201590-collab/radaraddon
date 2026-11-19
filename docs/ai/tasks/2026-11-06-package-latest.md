@@ -335,3 +335,10 @@
 - 构建提交 ea5a43e0407217b82e7dda29d9fbafd842c0096b。离线 reobfJar 和 sealCores 通过，2m23s。包版本、提交、CRC、封存及安装哈希通过。
 - 乘员规则、机械腿受损专项通过。limb_walk 达 180 秒上限。日志 D:/5-package-20261119-build.log 与 D:/5-package-20261119-tests.json。游戏待验，专服未同步。
 - 产物 build/release-candidates/0.1.6.5-ea5a43e04/early-warning-0.1.6.5.jar，SHA256 7512113C9BAB226022FB9EBC14C77C02E358EB6AD335AF671893EA1F5AF6A77C。已覆盖海猴，旧包备份 radaraddon-backups/20261119-000602。
+
+
+## 11-19 整合 f2e5ab3ad，海猴 0.1.6.6
+
+- 快进合入 f2e5ab3ad，版本改为 0.1.6.6。构建提交 629a0f0ac6337eb32a7a187022dc0f85af7eebdf。首轮 Gradle 768MiB 堆触发 GC thrashing，单次命令覆盖堆为 2GiB 后 reobfJar 含 sealCores 通过，2m31s。项目内存配置保持原值。
+- crew_rules、ctab1、limb 全部通过。日志 D:/5-package-20261119-v0166-build.log、D:/5-package-20261119-v0166-retry-build.log、D:/5-package-20261119-v0166-tests.json。实际游戏和专服运行待验。
+- 产物 build/release-candidates/0.1.6.6-629a0f0ac/early-warning-0.1.6.6.jar，SHA256 B92B6708D315123DE8A7798D940CC24F29B0C89C551E5242E7BA23C1D14AC72D。版本、提交、CRC、封存及安装哈希通过。旧 0.1.6.5 备份 radaraddon-backups/20261119-170922，海猴仅保留新版。专服未同步，各端同包重启。
