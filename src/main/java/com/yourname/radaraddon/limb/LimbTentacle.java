@@ -81,8 +81,15 @@ public final class LimbTentacle {
 	 * villager 20 blocks aside and 40 up before closing on it in the air).
 	 */
 	public static final double GRAB_SLOW = 5.0, GRAB_SLOW_MIN = 0.25;
-	/** Slam: the raise above the grip (blocks), its damage (half hearts), most ticks a stage; fling: the let-go speed (blocks/tick). */
-	public static final double SLAM_RAISE = 5.0, SLAM_DAMAGE = 12.0, FLING_UP = 1.8, FLING_OUT = 0.7;
+	/**
+	 * Slam: the raise above the grip (blocks), its damage (half hearts) and the most the strike's speed adds (half a point a
+	 * block/s); fling: the let-go speed (blocks/tick). LIMB-14c (user 11-19 「攻击实体时向下砸只能砸一次 而且伤害太低了 我估计会
+	 * 砸一次会有50伤害」): 40 + up to 10 a strike (12 + 8 before), and it slams again and again while it holds the thing - until
+	 * it is dead, let go (an order), or another order comes.
+	 */
+	public static final double SLAM_RAISE = 5.0, SLAM_DAMAGE = 40.0, SLAM_SPEED_MAX = 10.0, FLING_UP = 1.8, FLING_OUT = 0.7;
+	/** LIMB-14c: a slam's raise lasts this many ticks at least. */
+	public static final int SLAM_UP_TICKS = 8;
 	/**
 	 * A slam's strike lands when the held thing's feet are this near the ground under it (blocks), or the claw is on the
 	 * strike point; it gives up after STRIKE_TICKS without landing - nothing hurt, still held (real client 11-19: the hit
@@ -136,6 +143,20 @@ public final class LimbTentacle {
 	private Vec3 crawlBase;
 	private int crawlShare = 1;
 	private int slams, stings;
+	/** LIMB-14c: mob slams landed since the server started (tests / traces). */
+	private int mobSlams;
+	/**
+	 * LIMB-14c: how the ship held is lifted - {@link #HOLD_ALONE} the held ship alone pulled (this hull held on the world by
+	 * another tentacle, or a mass unknown), {@link #HOLD_ROPE} a rope pulling both (the held ship the lighter, or slammed /
+	 * pinned), {@link #HOLD_LIFTED} the held ship heavier: this hull is the one lifted, its base raised over the hold.
+	 */
+	public static final int HOLD_ALONE = 0, HOLD_ROPE = 1, HOLD_LIFTED = 2;
+	private int holdMode = HOLD_ALONE;
+	/** LIMB-14c: a lifted hull's base goal in the held ship's own frame (its shipyard), set when the lift starts. */
+	@Nullable
+	private Vec3 liftLocal;
+	/** LIMB-14c: a hull lifted by the heavier ship it holds goes up this far over where its base was (blocks). */
+	public static final double LIFT_UP = 2.5;
 
 	/** Aim the grip point at world point {@code at}; with {@code dir} (world, any length; null: any) the claw pointing that way. */
 	public void aim(Vec3 at, @Nullable Vec3 dir, double degPerSec) {
@@ -317,6 +338,7 @@ public final class LimbTentacle {
 		letGo(Vec3.ZERO);
 		task = TASK_NONE;
 		shipId = -1L;
+		liftLocal = null;
 		claw(true);
 		rest();
 	}
@@ -364,7 +386,8 @@ public final class LimbTentacle {
 
 	/**
 	 * LIMB-14: a task meant to strike, press or hold on blocks - slam, fling, sting, a ship slam, brace, hang, a crawl's grip:
-	 * the segments are not held off blocks then (LimbTentacleClearance); standing by, aiming, reaching, carrying: they are.
+	 * it goes where it is aimed (no way round over a block). LIMB-14c: its segments are held off blocks all the same
+	 * (LimbTentacleClearance) - only the claw block touches.
 	 */
 	public boolean contact() {
 		return task == TASK_SLAM || task == TASK_FLING || task == TASK_STING || task == TASK_SHIPSLAM || task == TASK_BRACE || task == TASK_HANG
@@ -377,17 +400,24 @@ public final class LimbTentacle {
 		return values == null ? null : values.clone();
 	}
 
-	/** LIMB-14 (tests / traces): the way-round state - ticks held back lately, over the block, held in all, let through. */
+	/** LIMB-14 (tests / traces): the way-round state - ticks held back lately, over the block. */
 	public String wayRound() {
-		return "stage " + stage + " blocked " + blocked + " detour " + detour + " stuck " + stuck + " pass " + pass;
+		return "stage " + stage + " blocked " + blocked + " detour " + detour + " back " + back + " tries " + tries + " kept " + way.size() + (extracting ? " pulling out" : "")
+				+ (Double.isFinite(overY) ? String.format(java.util.Locale.ROOT, " over %.1f", overY) : "");
 	}
 
-	/**
-	 * LIMB-14: the segments not held off blocks this tick - a contact task, or this task's arm held back PASS_AFTER ticks
-	 * already (let through). Sent to the clients with the joints (both sides alike).
-	 */
-	public boolean clearanceOff() {
-		return contact() || pass;
+	/** LIMB-14c (tests / traces): standing by, being pulled out of the blocks it is in. */
+	public boolean extracting() {
+		return extracting;
+	}
+
+	/** LIMB-14c (tests / traces): mob slams landed; how the held ship is lifted (HOLD_*). */
+	public int mobSlams() {
+		return mobSlams;
+	}
+
+	public int holdMode() {
+		return holdMode;
 	}
 
 	/** The claw's grip point now (world; the joints as they are), null before the first tick. */
@@ -414,10 +444,15 @@ public final class LimbTentacle {
 		task = t;
 		stage = 0;
 		stageTicks = 0;
-		stuck = 0;
-		pass = false;
 		blocked = 0;   // a new task: no way round carried over (real client V: a lift's detour raised the next slam 3 blocks)
 		detour = false;
+		way.clear();
+		back = false;
+		sighted = false;
+		tries = 0;
+		overY = Double.NEGATIVE_INFINITY;
+		liftLocal = null;
+		holdMode = HOLD_ALONE;
 		driverId = driver == null ? driverId : driver.getUUID();
 	}
 
@@ -458,36 +493,125 @@ public final class LimbTentacle {
 				// LIMB-14: held back by a block (LimbTentacleClearance) for DETOUR_AFTER ticks - over it: aim DETOUR_UP above the
 				// point until the claw is within DETOUR_NEAR of it across, then down (real client V: the straight way ran through
 				// the hull's own leg and the arm pushed on it)
-				boolean held = !clearanceOff() && LimbTentacleClearance.heldLast(pos) > 0;
+				double[] goal = t.clone();
+				boolean held = LimbTentacleClearance.heldLast(pos) > 0;
 				blocked = held ? blocked + 1 : Math.max(0, blocked - 1);
 				if (blocked >= DETOUR_AFTER) {
 					detour = true;
 				}
-				if (clearanceOff()) {
-					detour = false;   // a strike / press goes where it is aimed; an arm let through needs no way round
-				}
-				// no way round found (no path planning: the IK goes straight, e.g. a top arm reaching down past its own hull's
-				// edge - real client L / S froze there): held back PASS_AFTER ticks in all during this task - through, as before
-				stuck += held ? 1 : 0;
-				pass |= stuck >= PASS_AFTER;
-				if (detour && gripLocal != null) {
-					if (Math.hypot(t[0] - gripLocal[0], t[2] - gripLocal[2]) < DETOUR_NEAR) {
-						detour = false;
-						blocked = 0;
-					} else {
-						t[1] += DETOUR_UP;
+				// LIMB-14c: the segments steered out of the world's and the own hull's blocks on the way (the IK's avoidance)
+				double[][][] cells = LimbTentacleClearance.restCells(f2, h, be.boundParts());
+				LimbTentacleSolid solid = cells == null ? null : LimbTentacleClearance.solidFor(level, ship, pos);
+				// LIMB-14c: a reach for a mob (nothing held yet) finds its way round - over a block in the straight way from the
+				// start; stuck: back the way it came, then over (real client L: the top arm went down the cube's north face for a
+				// villager south of it and stuck under the hull, 3.8 short). Not a ship grab: with it the walker of real client V
+				// that took the heavier ship was pulled 21 blocks along and the heavier one rose 0.75 (without: 3-6 and 0.00,
+				// three runs each) - why is open (card LIMB-14c)
+				boolean reaching = heldId == null && task == TASK_GRAB && gripLocal != null;
+				if (!reaching) {
+					way.clear();
+					back = false;
+					sighted = false;
+					tries = 0;
+					overY = Double.NEGATIVE_INFINITY;
+				} else if (!sighted && solid != null) {
+					sighted = true;
+					if (LimbTentacleWay.blocked(solid, gripLocal, goal)) {
+						detour = true;
+						overY = LimbTentacleWay.overY(goal, gripLocal, reach, DETOUR_UP);
 					}
 				}
-				double[] a = dir == null || dir.lengthSqr() < 1.0e-9 ? null : new double[] {dir.normalize().x, dir.normalize().y, dir.normalize().z};
-				residual = LimbTentacleIK.solveTick(f2, h, gripRest, values, t, a);
+				if (contact()) {
+					detour = false;   // a strike / press goes where it is aimed
+				}
+				if (back) {
+					double[] p = way.back(LimbTentacleWay.BACK_STEP);
+					if (p != null && p.length == values.length) {
+						System.arraycopy(p, 0, values, 0, values.length);
+					}
+					if (way.size() == 0) {
+						back = false;
+						detour = true;
+						blocked = 0;
+						overY = LimbTentacleWay.overY(goal, gripLocal, reach, DETOUR_UP * tries);
+						way.forget();
+					}
+					residual = Math.sqrt(sq(goal[0] - gripLocal[0]) + sq(goal[1] - gripLocal[1]) + sq(goal[2] - gripLocal[2]));
+				} else {
+					// LIMB-14c: no let-through any more (user 11-19 「这穿墙是无法解决了吗」) - the IK steers the segments round the blocks
+					if (detour && gripLocal != null) {
+						if (Math.hypot(t[0] - gripLocal[0], t[2] - gripLocal[2]) < DETOUR_NEAR) {
+							detour = false;
+							blocked = 0;
+							way.forget();
+						} else {
+							t[1] = Math.max(t[1] + DETOUR_UP, overY);
+						}
+					}
+					double[] a = dir == null || dir.lengthSqr() < 1.0e-9 ? null : new double[] {dir.normalize().x, dir.normalize().y, dir.normalize().z};
+					// held back by one last tick, from where the joints really are, a few steps (the asked pose kept near the
+					// real one: the way out is found there, not a pose far off the servo cannot reach through the block)
+					// a reach, or following something held (a carried mob, a held ship - the hull lifted by the heavier one moves under
+					// the claw): from the real joints too, a few more steps, no restart (LimbTentacleWay#ROUNDS; real client Q: a
+					// restart while the hull hung on the heavier ship swung the arm through its own hull, 13 blocks in)
+					boolean follow = !contact() && (reaching || heldId != null || task == TASK_SHIPHOLD || task == TASK_PLACE);
+					if ((held || follow) && values.length == s.size()) {
+						for (int i = 0; i < values.length; i++) {
+							values[i] = s.value(i);
+						}
+						residual = held ? LimbTentacleIK.solveNear(f2, h, gripRest, values, t, a, cells, solid)
+								: LimbTentacleIK.solve(f2, h, gripRest, values, t, a, cells, solid, LimbTentacleWay.ROUNDS);
+					} else {
+						residual = LimbTentacleIK.solveTick(f2, h, gripRest, values, t, a, cells, solid);
+					}
+					if (reaching) {
+						double miss = Math.sqrt(sq(t[0] - gripLocal[0]) + sq(t[1] - gripLocal[1]) + sq(t[2] - gripLocal[2]));
+						if (way.stuck(t, miss, reach) && tries < LimbTentacleWay.TRIES) {
+							tries++;
+							way.forget();
+							if (way.size() > 0) {
+								back = true;
+							} else {
+								detour = true;
+								overY = LimbTentacleWay.overY(goal, gripLocal, reach, DETOUR_UP * tries);
+							}
+						}
+						way.push(s.values());
+					}
+				}
 			}
 		} else {
 			detour = false;
 			blocked = 0;
-			stuck = 0;
-			pass = false;
-			standby(h, values, now / 20.0 + phaseOf(pos), set.standby);
-			residual = Double.NaN;
+			way.clear();
+			back = false;
+			sighted = false;
+			tries = 0;
+			overY = Double.NEGATIVE_INFINITY;
+			// LIMB-14c: a block centre of the arm in a solid block (real client Q: the hull let go of the heavier ship it hung on
+			// fell onto its own arm, and the stand-by pose drove the arm on into the ground, 17 down) - out first: the IK from
+			// the real joints toward EXTRACT_UP over the claw (the world's up), steered out of the blocks; then the stand-by
+			if ((extracting || Math.floorMod(now + pos.asLong(), BURIED_EVERY) == 0) && values.length == s.size()) {
+				extracting = LimbTentacleClearance.buried(level, ship, pos, f2, h, s.values(), be.boundParts());
+			}
+			Vec3 up = !extracting || gripLocal == null ? null : ship == null ? new Vec3(0.0, 1.0, 0.0) : VsPhysics.directionToLocal(ship, new Vec3(0.0, 1.0, 0.0), false);
+			double[][][] cells = up == null || up.lengthSqr() < 1.0e-9 ? null : LimbTentacleClearance.restCells(f2, h, be.boundParts());
+			if (cells != null) {
+				// the claw out of the blocks: it stays where it is, only the segments in are pushed out (real client Q: pulled 2 up,
+				// the claw under the hull's floor edge was held back by it every tick, 16 joints put back, the arm half in the
+				// grass for good); the claw in too: it goes up
+				LimbTentacleSolid solid = LimbTentacleClearance.solidFor(level, ship, pos);
+				double lift = solid.out(gripLocal[0], gripLocal[1], gripLocal[2]) != null ? EXTRACT_UP : 0.0;
+				up = up.normalize();
+				double[] t = {gripLocal[0] + up.x * lift, gripLocal[1] + up.y * lift, gripLocal[2] + up.z * lift};
+				for (int i = 0; i < values.length; i++) {
+					values[i] = s.value(i);
+				}
+				residual = LimbTentacleIK.solve(f2, h, gripRest, values, t, null, cells, solid, LimbTentacleWay.ROUNDS);
+			} else {
+				standby(h, values, now / 20.0 + phaseOf(pos), set.standby);
+				residual = Double.NaN;
+			}
 			if (heldId == null && task == TASK_NONE) {
 				clawWant = (float) (0.12 + 0.1 * Math.sin(2.0 * Math.PI * 0.23 * (now / 20.0 + phaseOf(pos))));   // the claw breathing
 			}
@@ -496,9 +620,9 @@ public final class LimbTentacle {
 		publishShipHold(level, pos);
 		be.coreSpeed(speed);
 		be.coreDrive(values, now + LimbCoreWalker.HOLD_TICKS);
-		be.coreContact(clearanceOff());
+		// LIMB-14c: never sent with LimbJointsPacket#CONTACT now - both sides hold the segments off blocks in every task
 		LimbJointsPacket.send(level, pos, new long[] {pos.asLong()}, new double[][] {values}, new float[] {clawWant}, new byte[] {(byte) holding()},
-				new float[] {(float) speed}, new byte[] {(byte) (clearanceOff() ? LimbJointsPacket.CONTACT : 0)});
+				new float[] {(float) speed}, new byte[] {0});
 		follow(level);
 	}
 
@@ -565,7 +689,8 @@ public final class LimbTentacle {
 						top = grip.add(0.0, SLAM_RAISE, 0.0);
 					}
 					aim(top, null, fast());
-					if (grip.distanceTo(top) < 1.0 || stageTicks > 12) {
+					// LIMB-14c: up for SLAM_UP_TICKS at least - a slam again after one is a swing, not a twitch
+					if (grip.distanceTo(top) < 1.0 && stageTicks >= SLAM_UP_TICKS || stageTicks > 12) {
 						stage = 1;
 						stageTicks = 0;
 						if (point == null) {
@@ -590,14 +715,18 @@ public final class LimbTentacle {
 						follow(level);   // to the claw now (a strike can cover 19 blocks in a tick: it was still up where the claw was)
 						double v = gripPrev == null ? 0.0 : grip.distanceTo(gripPrev) * 20.0;
 						if (held instanceof LivingEntity le) {
-							le.hurt(source(level), (float) ((SLAM_DAMAGE + Math.min(8.0, v * 0.5)) * set.attackK()));
+							le.invulnerableTime = 0;   // LIMB-14c: each strike counts (one a second at most comes round anyway)
+							le.hurt(source(level), (float) ((SLAM_DAMAGE + Math.min(SLAM_SPEED_MAX, v * 0.5)) * set.attackK()));
 						}
+						mobSlams++;
 						level.sendParticles(ParticleTypes.EXPLOSION, grip.x, grip.y, grip.z, 2, 0.4, 0.2, 0.4, 0.0);
 						level.playSound(null, BlockPos.containing(grip), SoundEvents.IRON_GOLEM_ATTACK, SoundSource.NEUTRAL, 1.4F, 0.7F);
-						letGo(new Vec3(0.0, -0.4, 0.0));
 						say(level, "slammed");
-						task = TASK_NONE;
-						rest();
+						// LIMB-14c (user 11-19 「只能砸一次」): still held - up and down again onto the same ground; it ends when the thing
+						// dies or is torn away (runTask's top), on a let-go order or any other order
+						stage = 0;
+						stageTicks = 0;
+						top = null;
 					}
 				}
 			}
@@ -794,7 +923,10 @@ public final class LimbTentacle {
 				}
 				return;
 			}
-			aim(lift && carry != null ? carry : at, null, lift ? SPEED * 0.4 : SPEED);   // lifted slowly, or pinned where it was
+			// lifted slowly, or pinned where it was; LIMB-14c: the held ship heavier - the claw stays on it and the hull is the one
+			// lifted (publishShipHold)
+			holdMode = holdMode(level, ship, target, pos);
+			aim(lift && carry != null && holdMode != HOLD_LIFTED ? carry : at, null, lift ? SPEED * 0.4 : SPEED);
 			return;
 		}
 		// slamming: up, then down onto the ground below; each landing damages the target's blocks there
@@ -962,8 +1094,13 @@ public final class LimbTentacle {
 	 * LIMB-10 D: the ship it holds pulled toward the claw (a rope on that ship's physics: LimbTentacleAnchor HANG), or let go.
 	 * LIMB-14 (user 11-19 「取消抓取vs目标对重力的限制 只不过如果目标重力比本体vs大的话被举起的反而是vs本体」): the rope pulls both ways -
 	 * the held ship toward the claw, this hull's claw point toward where it holds the other (key {@link #reactionKey}) - each
-	 * with the pair's reduced mass, so the lighter of the two is the one that moves: a heavier ship stays and the hull is
-	 * pulled to it / hangs from it. Off a ship (a tentacle on the ground) only the held ship is pulled, as before.
+	 * with the pair's reduced mass. LIMB-14c (user 11-19: a heavier ship grabbed - 「抓住了目标船」 - and neither moved): the
+	 * lighter one is always the one that moves - held the lighter, the rope pulls up to LIFT_LIGHTER of its weight (the 0.4 of
+	 * the heavier one held both still within 2.5 times of each other); held the heavier and lifting ({@link #HOLD_LIFTED}),
+	 * the claw stays on it and this hull's base is raised LIFT_UP over where it was, held there both ways
+	 * (LimbTentacleAnchor#pairLift); slammed or pinned, a heavier one is pulled at PAIR_HEAVIER of its weight, as before.
+	 * Each end is told the other end's speed (LimbTentacleAnchor#tvx: user 11-19 「目标VS实体在移动的话 本体VS会鬼畜」). Off a
+	 * ship (a tentacle on the ground), or this hull held on the world by another tentacle, the held ship alone is pulled.
 	 */
 	private void publishShipHold(ServerLevel level, BlockPos pos) {
 		boolean holds = (task == TASK_SHIPHOLD || task == TASK_SHIPSLAM) && grip != null && shipLocal != null;
@@ -972,22 +1109,29 @@ public final class LimbTentacle {
 		if (holds && target != null) {
 			com.yourname.radaraddon.vs2.VsFootInducer ind = VsPhysics.footController(target);
 			if (ind != null) {
+				if (task != TASK_SHIPHOLD) {
+					holdMode = holdMode(level, own, target, pos);   // a hold's mode: shipTask, this tick
+				}
 				double mt = VsPhysics.inertiaMassOrNaN(target), mo = own == null ? Double.NaN : VsPhysics.inertiaMassOrNaN(own);
-				// LIMB-14: another tentacle of this hull holding it on the world (brace, hang, crawl grip) carries the pull to the
-				// ground - the hull is not the lighter body then: the held ship alone is pulled, at its own weight's cap
-				com.yourname.radaraddon.vs2.VsFootInducer here = own == null ? null : VsPhysics.footControllerIfPresent(own);
-				boolean steady = here != null && here.worldHolds(pos.asLong()) > 0;
-				boolean pair = own != null && !steady && Double.isFinite(mt) && Double.isFinite(mo) && VsPhysics.shipId(own) != shipId;
-				double cap = pair ? LimbTentacleAnchor.PAIR_HEAVIER * Math.max(mt, mo) : Double.NaN;
-				ind.putAnchor(pos.asLong(), LimbTentacleAnchor.pairHang(shipLocal.x, shipLocal.y, shipLocal.z, grip.x, grip.y, grip.z, 0.2, System.nanoTime(),
-						pair ? mo / (mt + mo) : 1.0, cap));
+				long now = System.nanoTime();
 				heldShip = shipId;
-				Vec3 held = pair ? VsPhysics.pointToWorld(target, shipLocal, false) : null;
-				Vec3 clawHere = pair ? VsPhysics.pointToLocal(own, grip, false) : null;
+				Vec3 held = VsPhysics.pointToWorld(target, shipLocal, false);
+				if (holdMode == HOLD_LIFTED && held != null && liftHull(level, ind, own, target, pos, held, mt, mo, now)) {
+					return;
+				}
+				boolean pair = holdMode != HOLD_ALONE && own != null && Double.isFinite(mt) && Double.isFinite(mo);
+				double cap = !pair ? Double.NaN : mt <= mo ? LimbTentacleAnchor.LIFT_LIGHTER * mt : LimbTentacleAnchor.PAIR_HEAVIER * mt;
+				Vec3 clawV = vel(own, grip);
+				Vec3 clawHere = own == null ? null : VsPhysics.pointToLocal(own, grip, false);
+				LimbTentacleAnchor rope = LimbTentacleAnchor.pairHang(shipLocal.x, shipLocal.y, shipLocal.z, grip.x, grip.y, grip.z, 0.2, now,
+						pair ? mo / (mt + mo) : 1.0, cap, clawV.x, clawV.y, clawV.z);
+				// LIMB-14c: the claw's end read from this hull's own physics step (LimbTentacleAnchor#other)
+				ind.putAnchor(pos.asLong(), clawHere == null ? rope : rope.on(VsPhysics.shipId(own), clawHere.x, clawHere.y, clawHere.z, 0, 0, 0));
 				com.yourname.radaraddon.vs2.VsFootInducer mine = pair && held != null && clawHere != null ? VsPhysics.footController(own) : null;
 				if (mine != null) {
-					mine.putAnchor(reactionKey(pos), LimbTentacleAnchor.pairHang(clawHere.x, clawHere.y, clawHere.z, held.x, held.y, held.z, 0.2, System.nanoTime(),
-							mt / (mt + mo), cap));
+					Vec3 heldV = vel(target, held);
+					mine.putAnchor(reactionKey(pos), LimbTentacleAnchor.pairHang(clawHere.x, clawHere.y, clawHere.z, held.x, held.y, held.z, 0.2, now,
+							mt / (mt + mo), cap, heldV.x, heldV.y, heldV.z).on(shipId, shipLocal.x, shipLocal.y, shipLocal.z, 0, 0, 0));
 					reactionOn = VsPhysics.shipId(own);
 				} else {
 					dropReaction(level, pos);
@@ -1003,6 +1147,71 @@ public final class LimbTentacle {
 			heldShip = -1L;
 		}
 		dropReaction(level, pos);
+	}
+
+	/**
+	 * LIMB-14c: how the ship held is lifted now (HOLD_*): this hull held on the world by another tentacle (a brace, a hang,
+	 * a crawl grip - user 11-19 「如果有其他机械触手是稳定的就不会出现本体vs因为自身过轻而被反作用力了」), off a ship, the ship
+	 * its own, or a mass unknown - the held ship alone; lifting a heavier one - this hull lifted; else a rope between both.
+	 */
+	private int holdMode(ServerLevel level, @Nullable Object own, @Nullable Object target, BlockPos pos) {
+		if (own == null || target == null || VsPhysics.shipId(own) == shipId) {
+			return HOLD_ALONE;
+		}
+		com.yourname.radaraddon.vs2.VsFootInducer here = VsPhysics.footControllerIfPresent(own);
+		if (here != null && here.worldHolds(pos.asLong()) > 0) {
+			return HOLD_ALONE;
+		}
+		double mt = VsPhysics.inertiaMassOrNaN(target), mo = VsPhysics.inertiaMassOrNaN(own);
+		if (!(mt > 0.0) || !(mo > 0.0)) {
+			return HOLD_ALONE;
+		}
+		return task == TASK_SHIPHOLD && lift && point == null && mt > mo ? HOLD_LIFTED : HOLD_ROPE;
+	}
+
+	/**
+	 * LIMB-14c: this hull lifted by the heavier ship it holds - its base held (both ways) LIFT_UP over where it was when the
+	 * lift began (no further than 0.85 of the reach from the hold), that point moving with the held ship; the held ship's
+	 * hold pushed back the same way. False when a frame is missing (then the rope, as before).
+	 */
+	private boolean liftHull(ServerLevel level, com.yourname.radaraddon.vs2.VsFootInducer ind, @Nullable Object own, Object target, BlockPos pos, Vec3 held,
+			double mt, double mo, long now) {
+		Vec3 base = own == null ? null : toWorld(own, pos, new double[] {0.5, 0.5, 0.5});
+		com.yourname.radaraddon.vs2.VsFootInducer mine = own == null ? null : VsPhysics.footController(own);
+		if (base == null || mine == null || !(mt > 0.0) || !(mo > 0.0)) {
+			return false;
+		}
+		if (liftLocal == null) {
+			Vec3 goal = base.add(0.0, LIFT_UP, 0.0);
+			Vec3 off = goal.subtract(held);
+			double most = 0.85 * reach;
+			if (Double.isFinite(most) && off.length() > most) {
+				goal = held.add(off.normalize().scale(most));
+			}
+			liftLocal = VsPhysics.pointToLocal(target, goal, false);
+		}
+		Vec3 goal = liftLocal == null ? null : VsPhysics.pointToWorld(target, liftLocal, false);
+		if (goal == null) {
+			return false;
+		}
+		double cap = LimbTentacleAnchor.LIFT_LIGHTER * Math.min(mt, mo);
+		Vec3 goalV = vel(target, goal), baseV = vel(own, base);
+		mine.putAnchor(reactionKey(pos), LimbTentacleAnchor.pairLift(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, goal.x, goal.y, goal.z, now,
+				mt / (mt + mo), cap, goalV.x, goalV.y, goalV.z).on(shipId, liftLocal.x, liftLocal.y, liftLocal.z, 0, 0, 0));
+		reactionOn = VsPhysics.shipId(own);
+		// where the hold would be with the base at its goal: the base (from the hull's physics step) plus hold - goal, a fixed
+		// offset in the held ship's frame
+		Vec3 want = held.add(base.subtract(goal));
+		ind.putAnchor(pos.asLong(), LimbTentacleAnchor.pairLift(shipLocal.x, shipLocal.y, shipLocal.z, want.x, want.y, want.z, now, mo / (mt + mo), cap,
+				baseV.x, baseV.y, baseV.z).on(VsPhysics.shipId(own), pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, shipLocal.x - liftLocal.x,
+						shipLocal.y - liftLocal.y, shipLocal.z - liftLocal.z));
+		return true;
+	}
+
+	/** World velocity of {@code ship}'s point {@code p} (ZERO: no ship, or unknown). */
+	private static Vec3 vel(@Nullable Object ship, @Nullable Vec3 p) {
+		Vec3 v = ship == null || p == null ? null : VsPhysics.pointVelocity(ship, p);
+		return v == null || !Double.isFinite(v.x) || !Double.isFinite(v.y) || !Double.isFinite(v.z) ? Vec3.ZERO : v;
 	}
 
 	/** LIMB-14: the hull's side of a held ship's rope, taken back. */
@@ -1026,13 +1235,24 @@ public final class LimbTentacle {
 	/** LIMB-14: ticks held back by a block lately (down one a free tick); going over it now. */
 	private int blocked;
 	private boolean detour;
-	/** LIMB-14: ticks held back in all during this task; over PASS_AFTER: let through (no stuck arm). */
-	private int stuck;
-	private boolean pass;
-	public static final int PASS_AFTER = 30;
 	/** LIMB-14: held back this many ticks → over the block: aim this far (blocks) above the point until the claw is this near across. */
 	public static final int DETOUR_AFTER = 10;
 	public static final double DETOUR_UP = 3.0, DETOUR_NEAR = 2.0;
+	/** LIMB-14c: a reach's way round (LimbTentacleWay) - the joints so far, going back now, the straight way tested, ways tried. */
+	private final LimbTentacleWay way = new LimbTentacleWay();
+	private boolean back, sighted;
+	private int tries;
+	/** LIMB-14c: standing by with a block centre in a solid block: pulled out first (checked every BURIED_EVERY ticks, each tick while out of it). */
+	private boolean extracting;
+	public static final int BURIED_EVERY = 4;
+	/** LIMB-14c: a claw in a block is pulled out toward this far over it (blocks, the world's up). */
+	public static final double EXTRACT_UP = 2.0;
+	/** LIMB-14c: over a block on a reach's way: at least this high (the limb's frame; -inf: {@link #DETOUR_UP} over the point). */
+	private double overY = Double.NEGATIVE_INFINITY;
+
+	private static double sq(double v) {
+		return v * v;
+	}
 
 	/** LIMB-10 C: the brace / hang to the ship's physics this tick (the claw's point in the shipyard), or taken back. */
 	private void publishAnchor(@Nullable Object ship, BlockPos pos) {

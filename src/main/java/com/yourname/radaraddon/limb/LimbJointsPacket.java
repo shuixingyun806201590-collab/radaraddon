@@ -30,7 +30,10 @@ public final class LimbJointsPacket {
 	 * target in a tick while the server's turned at the order's speed.
 	 */
 	public final float[] speeds;
-	/** LIMB-14 (protocol 7): each limb's flags - {@link #CONTACT}: segments not held off blocks (a contact task, or a stuck arm let through). */
+	/**
+	 * LIMB-14 (protocol 7): each limb's flags - {@link #CONTACT}: segments not held off blocks this tick. LIMB-14c: this server
+	 * never sets it (every task is held off blocks, no arm let through); a client still honours it.
+	 */
 	public final byte[] flags;
 	public static final int CONTACT = 1;
 

@@ -3048,6 +3048,18 @@ public final class LimbGameTest {
 		vInsideMost = Math.max(vInsideMost, in);
 		if (vWalker0 != null && r[3] != null && !(vSteady && vTouchAt >= 0)) vWalkerMoved = Math.max(vWalkerMoved, ((Vec3) r[3]).distanceTo(vWalker0));
 		if (vWalker0 != null) vRope = Math.max(vRope, (Integer) r[5]);
+		if (vWalker0 != null && mc.level != null && mc.level.getGameTime() % 10 == 0) {   // LIMB-14c: the heavy lift's traces
+			ServerLevel lv = server.overworld();
+			say(server.submit(() -> {
+				StringBuilder b = new StringBuilder("V heavy trace " + vPose() + " heavy y " + String.format(Locale.ROOT, "%.2f", vY(vHeavy)));
+				for (int i = 0; i < 3; i++) {
+					com.yourname.radaraddon.limb.LimbTentacle c = vCtl(lv, i);
+					if (c != null && c.task() != 0) b.append(" | ").append(i).append(": task ").append(c.task()).append(" mode ").append(c.holdMode()).append(' ')
+							.append(c.wayRound()).append(" claw ").append(c.grip()).append(" aim ").append(c.target()).append(String.format(Locale.ROOT, " miss %.2f", c.residual()));
+				}
+				return b.toString();
+			}).join());
+		}
 		if (vSteady && vTouchAt < 0 && Boolean.TRUE.equals(r[4])) {
 			vTouchAt = vSteadyT;   // the held ship swung into the walker: a knock, not the rope's reaction - moved counted up to here
 		}
@@ -3736,11 +3748,11 @@ public final class LimbGameTest {
 			for (int i = 0; i < 6; i++) {   // run 2: north, south, bottom reached for 25 s and never shut - where they aim, where the claw is
 				com.yourname.radaraddon.limb.LimbTentacle k = lCtl(level, i);
 				if (k != null && k.task() != com.yourname.radaraddon.limb.LimbTentacle.TASK_GRIP && k.task() != com.yourname.radaraddon.limb.LimbTentacle.TASK_NONE) {
-					Vec3 a = k.target(), p = k.grip();   // LIMB-14: a spare arm on an order - held back by blocks, let through
-					say(String.format(Locale.ROOT, "L order %s task %d %s aim %s claw %s miss %.2f held %d off %s hit '%s'", L_NAME[i], k.task(), k.wayRound(),
+					Vec3 a = k.target(), p = k.grip();   // LIMB-14: a spare arm on an order - held back by blocks
+					say(String.format(Locale.ROOT, "L order %s task %d %s aim %s claw %s miss %.2f held %d hit '%s'", L_NAME[i], k.task(), k.wayRound(),
 							a == null ? "-" : String.format(Locale.ROOT, "%.1f %.1f %.1f", a.x, a.y, a.z),
 							p == null ? "-" : String.format(Locale.ROOT, "%.1f %.1f %.1f", p.x, p.y, p.z), k.residual(),
-							com.yourname.radaraddon.limb.LimbTentacleClearance.heldLast(L_BASE[i]), k.clearanceOff(),
+							com.yourname.radaraddon.limb.LimbTentacleClearance.heldLast(L_BASE[i]),
 							com.yourname.radaraddon.limb.LimbTentacleClearance.lastHit(L_BASE[i])));
 					LimbBaseBlockEntity tb = be(level, L_BASE[i]);
 					double[] sv = tb == null || tb.servo() == null ? null : tb.servo().values(), av = k.asked();
@@ -3919,11 +3931,13 @@ public final class LimbGameTest {
 						+ (goal == null ? "none" : String.format(Locale.ROOT, "%.2f %.2f %.2f", goal[0], goal[1], goal[2])) + ", crosshair " + lTo + ")");
 			}
 			case 8 -> {
-				// crawling: a villager beside its way 6 s on
+				// crawling: a villager beside its way 6 s on - LIMB-14c: on the north side, the free top arm's side (it lies on the
+				// cube's top pointing north, four hinges: a villager 4.5 south, as before, it reaches only round the north face and
+				// under the hull - 2.78 short even with no block in the way, offline - and got there before by passing through the hull)
 				if (!wait(t, 6.0)) return true;
 				lMob = server.submit(() -> {
 					Vec3 c = lCom();
-					return sSpawn(level, net.minecraft.world.entity.EntityType.VILLAGER, c.x + 2.0, nGround, c.z + 4.5);
+					return sSpawn(level, net.minecraft.world.entity.EntityType.VILLAGER, c.x + 2.0, nGround, c.z - 4.5);
 				}).join();
 				shot("L-02-crawling");
 			}
@@ -4114,6 +4128,11 @@ public final class LimbGameTest {
 	private static BlockPos sStationBuilt, sStation, sGround;
 	private static final java.util.UUID[] S_MOB = new java.util.UUID[3];
 	private static float sHp;
+	/** LIMB-14c: the villager's health (a slam at full strength 40-50 kills it, at the station's 50 % it lives). */
+	private static final float S_HP = 30F;
+	/** LIMB-14c: the held villager's slams before Alt+2, and its health right after the first slam (NaN: none yet). */
+	private static int sSlams0;
+	private static float sFirstHp = Float.NaN;
 
 	private static com.yourname.radaraddon.limb.LimbStationBlockEntity sBe(ServerLevel level, BlockPos p) {
 		return p != null && level.getBlockEntity(p) instanceof com.yourname.radaraddon.limb.LimbStationBlockEntity b ? b : null;
@@ -4296,7 +4315,15 @@ public final class LimbGameTest {
 				int srv = server.submit(() -> com.yourname.radaraddon.limb.LimbStation.status(player(server))).join();
 				check(srv == com.yourname.radaraddon.limb.LimbStationRules.OK && com.yourname.radaraddon.client.LimbStationClient.linked(),
 						"S helmet on: linked (server status " + srv + ", HUD " + com.yourname.radaraddon.client.LimbStationClient.status() + ")");
-				S_MOB[0] = server.submit(() -> sSpawn(level, net.minecraft.world.entity.EntityType.VILLAGER, x0 + 2.5, nGround, z0 - 6.5)).join();
+				S_MOB[0] = server.submit(() -> {
+					java.util.UUID id = sSpawn(level, net.minecraft.world.entity.EntityType.VILLAGER, x0 + 2.5, nGround, z0 - 6.5);
+					// LIMB-14c: a slam takes 40-50 at full strength - 30 health: half strength (20-25) leaves it alive, full kills
+					if (level.getEntity(id) instanceof net.minecraft.world.entity.LivingEntity le) {
+						le.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(S_HP);
+						le.setHealth(S_HP);
+					}
+					return id;
+				}).join();
 				camera(x0 + 6, nGround + 3.5, z0 + 9, x0 + 2.5, nGround + 1.0, z0 - 6.5);
 			}
 			case 7 -> {
@@ -4326,6 +4353,8 @@ public final class LimbGameTest {
 			case 9 -> {
 				if (!wait(t, 1.0)) return true;
 				shot("S-04-hud-holding");
+				sSlams0 = server.submit(() -> uCtl(level) == null ? 0 : uCtl(level).mobSlams()).join();
+				sFirstHp = Float.NaN;
 				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_STRIKE);
 			}
 			case 10 -> {
@@ -4335,11 +4364,13 @@ public final class LimbGameTest {
 					var c = uCtl(level);
 					if (c != null && c.grip() != null) say(String.format(Locale.ROOT, "S trace slam task %d grip %.1f %.1f %.1f target %s miss %.2f",
 							c.task(), c.grip().x, c.grip().y, c.grip().z, c.target() == null ? "-" : String.format(Locale.ROOT, "%.1f %.1f %.1f", c.target().x, c.target().y, c.target().z), c.residual()));
+					// LIMB-14c: slams repeat while held - the first one's damage, read the tick it lands (the next is >= 8 ticks on)
+					if (c != null && Float.isNaN(sFirstHp) && c.mobSlams() > sSlams0) sFirstHp = sHealth(level, S_MOB[0]);
 				});
 				if (!wait(t, 4.0)) return true;
-				float hp = server.submit(() -> sHealth(level, S_MOB[0])).join();
-				check(hp > 0F && sHp - hp > 0.5F && sHp - hp <= 10.5F, String.format(Locale.ROOT,
-						"S Alt+2 (strike) holding it: slammed at the station's attack 50 %% (health %.1f -> %.1f; full strength takes 12-20)", sHp, hp));
+				float hp = sFirstHp;
+				check(hp > 0F && sHp - hp >= 19.5F && sHp - hp <= 25.5F, String.format(Locale.ROOT,
+						"S Alt+2 (strike) holding it: slammed at the station's attack 50 %% (first slam: health %.1f -> %.1f; full strength takes 40-50)", sHp, hp));
 				sSend(ISSUE, sStation, 0);   // a second helmet: the worn one stops working
 			}
 			case 11 -> {
@@ -5243,6 +5274,15 @@ public final class LimbGameTest {
 						sub++;
 					}
 				}
+				case 25 -> {
+					// LIMB-14c: a plank hull with a long tentacle - brace far out, lift a heavier / a lighter ship, a dragged one held, slams
+					if (!SCENES.contains("Q") || !qScene(server, t, sub)) {
+						sub = 0;
+						step++;
+					} else if (nextAt < 0) {
+						sub++;
+					}
+				}
 				default -> {
 					if (!wait(t, 1.0)) return;
 					say(String.format(Locale.ROOT, "LIMB_TEST done: %d pass, %d fail", pass, fail));
@@ -5552,6 +5592,506 @@ public final class LimbGameTest {
 			check(srv >= J_PUT.size() - 2, "J the planks put out from the wall are on the server (" + srv + " of " + J_PUT.size() + ")");
 			check(cli == srv, "J every plank on the server reaches the client (LIMB-14b #5: " + cli + " of " + srv + ")");
 		}
+	}
+
+	// ---- Q (LIMB-14c, user 11-19 「这穿墙是无法解决了吗」「抓取VS的时候根本就没有抓取到 VS实体没有被抓起来 反而还在原地」(the held ship the
+	// heavier, 「抓住了目标船」) 「攻击实体时向下砸只能砸一次 而且伤害太低了 我估计会砸一次会有50伤害」「目标VS实体在移动的话 本体VS会鬼畜」) -------
+	// A plank hull (9 x 9 floor, a 9 x 5 wall) on the ground with a 10-hinge plank tentacle on the wall facing south (the user's
+	// build). Every client tick: the tentacle's blocks (all but the claw's own block) with their centre in a solid block. Brace on
+	// the grass 16 out (the screenshot); a heavier plank box lifted (the hull is the one raised), then dragged away at 3
+	// blocks/s with the hull on it; a lighter one past 0.4 of the hull's weight lifted (the old dead zone), then dragged off
+	// (both: the hold's force on the hull a physics step - VsFootInducer#takeHoldJump); a 300-health husk 6 ahead of the base
+	// grabbed and slammed (again and again, each about 50).
+
+	private static ServerShip qShip, qHeavy, qLight;
+	private static BlockPos qBase;
+	private static int qX0 = 600, qZ0 = 260, qG;
+	private static boolean qProbeOn;
+	private static int qSamples, qInside, qInsideMost;
+	private static String qInsideWhere = "";
+	/** The probe's ticks with a block inside, by the scene's step (which part of the run). */
+	private static final int[] Q_INSIDE_AT = new int[48];
+	private static int qStepNow, qInsideSaid;
+	private static double qY0, qT0, qOwn0;
+	private static double qDragFrom = -1;
+	/** LIMB-14c: the base before the heavier box. */
+	private static Vec3 qBaseInit;
+	/** LIMB-14c: let go of the heavier ship - when that started, the last time a block was in, the most at once, pulled out seen. */
+	private static double qRecoverFrom, qRecoverLast;
+	private static int qRecoverMost;
+	private static String qRecoverWhere = "";
+	private static boolean qPulled;
+	private static long qToggleAt = Long.MIN_VALUE / 2;
+	private static float qHp0, qHpPrev, qBigHit;
+	private static UUID qHusk;
+	private static final long Q_DRAG_KEY = Long.MIN_VALUE + 7;
+
+	private static com.yourname.radaraddon.limb.LimbTentacle qCtl(ServerLevel level) {
+		LimbBaseBlockEntity b = qBase == null ? null : be(level, qBase);
+		return b == null ? null : b.tentacleControl();
+	}
+
+	/** World point of shipyard point {@code p} on the Q hull. */
+	private static Vec3 qWorld(Vec3 p) {
+		return shipToWorld(qShip, p);
+	}
+
+	/** Server: the base's world point (y: how high the hull's wall is held there). */
+	private static Vec3 qBaseWorld() {
+		return qShip == null || qBase == null ? null : com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(qShip, Vec3.atCenterOf(qBase), false);
+	}
+
+	/** One client tick of the probe: the tentacle's blocks (but the claw block) with their centre in the ground or the hull. */
+	private static void qProbe(IntegratedServer server) {
+		Object[] r = qInsideNow(server);
+		int in = (Integer) r[0];
+		qSamples++;
+		qInside += in > 0 ? 1 : 0;
+		if (in > 0 && qStepNow >= 0 && qStepNow < Q_INSIDE_AT.length) Q_INSIDE_AT[qStepNow]++;
+		if (in > 0 && qInsideSaid < 30) {
+			qInsideSaid++;
+			say("Q in " + in + ": " + r[1]);
+		}
+		if (in > qInsideMost) {
+			qInsideMost = in;
+			qInsideWhere = (String) r[1];
+		}
+	}
+
+	/** The tentacle's blocks (but the claw block) with their centre in the ground or the hull now: {count, the first's where}. */
+	private static Object[] qInsideNow(IntegratedServer server) {
+		ServerLevel level = server.overworld();
+		return server.submit(() -> {
+			LimbBaseBlockEntity b = qBase == null ? null : be(level, qBase);
+			if (b == null) return new Object[] {0, ""};
+			com.yourname.radaraddon.limb.LimbTentacle qc = b.tentacleControl();
+			Vec3 qbw = qBaseWorld();
+			Vec3 qup = com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(qShip, new Vec3(0, 1, 0), false);
+			String tag = "step " + qStepNow + (qc == null ? "" : " task " + qc.task() + " " + qc.wayRound() + " miss " + String.format(Locale.ROOT, "%.2f", qc.residual())
+					+ " held " + com.yourname.radaraddon.limb.LimbTentacleClearance.heldLast(qBase) + " hit '" + com.yourname.radaraddon.limb.LimbTentacleClearance.lastHit(qBase) + "'")
+					+ (qbw == null ? "" : String.format(Locale.ROOT, " base %.2f %.2f %.2f", qbw.x, qbw.y, qbw.z)) + (qup == null ? "" : String.format(Locale.ROOT, " up %.2f %.2f %.2f", qup.x, qup.y, qup.z))
+					+ " ";
+			int in = 0;
+			String where = "";
+			java.util.List<com.yourname.radaraddon.crane.rig.CranePartEntity> bp = b.boundParts();
+			for (int pi = 0; pi < bp.size(); pi++) {
+				com.yourname.radaraddon.crane.rig.CranePartEntity e = bp.get(pi);
+				if (e == null || e.getContraption() == null) continue;
+				double[] q = e.rotation();
+				for (var en : e.getContraption().getBlocks().entrySet()) {
+					if (en.getValue().state().getBlock() instanceof com.yourname.radaraddon.limb.LimbClawBlock) continue;
+					double[] v = com.yourname.radaraddon.crane.rig.CraneRigMath.rotate(q, en.getKey().getX(), en.getKey().getY(), en.getKey().getZ());
+					Vec3 p = new Vec3(e.getX() + 0.5 + v[0], e.getY() + 0.5 + v[1], e.getZ() + 0.5 + v[2]);
+					Vec3 w = com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(qShip, p, false);
+					boolean hit = com.yourname.radaraddon.limb.LimbTentacleClearance.solid(level, p.x, p.y, p.z)
+							|| w != null && com.yourname.radaraddon.limb.LimbTentacleClearance.solid(level, w.x, w.y, w.z);
+					if (hit) {
+						in++;
+						if (where.isEmpty()) where = tag + "part " + pi + " " + en.getValue().state().getBlock() + " at " + (w == null ? p : w);
+					}
+				}
+			}
+			return new Object[] {in, where};
+		}).join();
+	}
+
+	/** The probe's inside ticks by step, the steps with any ("step:ticks ..."). */
+	private static String qByStep() {
+		StringBuilder b = new StringBuilder();
+		for (int i = 0; i < Q_INSIDE_AT.length; i++) {
+			if (Q_INSIDE_AT[i] > 0) b.append(b.length() == 0 ? "" : " ").append(i).append(':').append(Q_INSIDE_AT[i]);
+		}
+		return b.length() == 0 ? "none" : b.toString();
+	}
+
+	private static double qJump, qRise;
+	/** The most the hold's force on the hull may change a physics step while the held ship is dragged (its weights). */
+	private static final double Q_JUMP_MAX = 0.12;
+
+	/**
+	 * One tick of a drag: ship {@code s}'s centre pulled toward a point going east at 3 blocks/s (a spring both ways, its goal's
+	 * speed told: as a ship driving off) for 4 s from qDragFrom; the hull's holds' biggest force change a physics step kept in qJump. False when done
+	 * (the drag taken off).
+	 */
+	private static boolean qDrag(IntegratedServer server, double t, ServerShip s) {
+		double dt = t - qDragFrom;
+		boolean on = dt < 4.0;
+		// LIMB-14c: 2 s east, 2 s back west (the hull that hangs on it or pulls it comes back near where it was - the next
+		// steps' boxes and husk are set against it; real client Q: dragged off 12 east it ended 10 east, 14 south)
+		double off = dt < 2.0 ? 3.0 * dt : 6.0 - 3.0 * (dt - 2.0), v = dt < 2.0 ? 3.0 : -3.0;
+		double j = server.submit(() -> {
+			com.yourname.radaraddon.vs2.VsFootInducer ind = com.yourname.radaraddon.vs2.VsPhysics.footController(s);
+			com.yourname.radaraddon.vs2.VsFootInducer own = com.yourname.radaraddon.vs2.VsPhysics.footControllerIfPresent(qShip);
+			if (ind != null) {
+				if (on) {
+					org.joml.Vector3dc cm = s.getTransform().getPositionInShip();
+					Vec3 at = shipToWorld(s, new Vec3(cm.x(), cm.y(), cm.z()));
+					if (Double.isNaN(qOwn0)) qOwn0 = at.x;
+					// a smooth drag: the goal's own speed told (a world grip's goal stepping 0.15 a tick jerked the box itself 20 times a
+					// second, and that was measured as the hull's shake)
+					double kg = com.yourname.radaraddon.vs2.VsPhysics.inertiaMassOrNaN(s);
+					ind.putAnchor(Q_DRAG_KEY, com.yourname.radaraddon.limb.LimbTentacleAnchor.pairLift(cm.x(), cm.y(), cm.z(), qOwn0 + off, at.y, at.z,
+							System.nanoTime(), 1.0, 1.5 * (kg > 0 ? kg : 1.0e5), v, 0.0, 0.0));
+				} else {
+					ind.putAnchor(Q_DRAG_KEY, null);
+				}
+			}
+			return own == null ? Double.NaN : own.takeHoldJump();
+		}).join();
+		if (dt > 0.5 && on) qJump = Math.max(qJump, Double.isNaN(j) ? 99 : j);
+		nextAt = on ? t + 1000.0 : -1;
+		if (!on) qDragFrom = -1;   // the next timed step starts its own clock
+		return on;
+	}
+
+	/** Traces: the Q tentacle's task, way round, claw and aim, miss, joints held back, last block hit, the light box's height. */
+	private static String qTrace(IntegratedServer server) {
+		ServerLevel level = server.overworld();
+		return server.submit(() -> {
+			com.yourname.radaraddon.limb.LimbTentacle c = qCtl(level);
+			return c == null ? "-" : String.format(Locale.ROOT, "task %d mode %d %s claw %s aim %s miss %.2f held %d hit '%s' light y %.2f", c.task(), c.holdMode(),
+					c.wayRound(), c.grip(), c.target(), c.residual(), com.yourname.radaraddon.limb.LimbTentacleClearance.heldLast(qBase),
+					com.yourname.radaraddon.limb.LimbTentacleClearance.lastHit(qBase), vY(qLight));
+		}).join();
+	}
+
+	private static ServerShip qBox(ServerLevel level, BlockPos o, int sx, int sy, int sz) {
+		return vShip(level, o, sx, sy, sz, Blocks.OAK_PLANKS.defaultBlockState(), false);
+	}
+
+	private static boolean qScene(IntegratedServer server, double t, int s) {
+		ServerLevel level = server.overworld();
+		Minecraft mc = Minecraft.getInstance();
+		int x0 = qX0, z0 = qZ0;
+		qStepNow = s;
+		if (qProbeOn) qProbe(server);
+		switch (s) {
+			case 0 -> {
+				camera(x0 + 14, 0, z0 + 14, x0, -50, z0);
+				server.execute(() -> {
+					if (player(server).isPassenger()) player(server).stopRiding();
+					player(server).setGameMode(GameType.CREATIVE);
+					level.getChunk(x0 >> 4, z0 >> 4);
+					qG = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0);
+					int g = qG;
+					for (BlockPos p : BlockPos.betweenClosed(new BlockPos(x0 - 20, g, z0 - 12), new BlockPos(x0 + 20, g + 30, z0 + 28))) {
+						level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+					}
+					DenseBlockPosSet set = new DenseBlockPosSet();
+					java.util.function.BiConsumer<BlockPos, BlockState> put = (p, st) -> {
+						level.setBlock(p, st, 3);
+						set.add(p.getX(), p.getY(), p.getZ());
+					};
+					for (int x = -4; x <= 4; x++) {
+						for (int z = -8; z <= 0; z++) put.accept(new BlockPos(x0 + x, g, z0 + z), Blocks.OAK_PLANKS.defaultBlockState());
+						for (int y = 1; y <= 5; y++) put.accept(new BlockPos(x0 + x, g + y, z0), Blocks.OAK_PLANKS.defaultBlockState());
+					}
+					BlockPos b = new BlockPos(x0, g + 3, z0);
+					put.accept(b, LimbRegistry.BASE.get().defaultBlockState().setValue(LimbBaseBlock.FACING, Direction.SOUTH));
+					for (int k = 1; k <= 20; k++) {
+						BlockState st = k == 20 ? LimbRegistry.CLAW.get().defaultBlockState().setValue(com.yourname.radaraddon.limb.LimbClawBlock.FACING, Direction.SOUTH)
+								: k % 2 == 1 ? LimbRegistry.JOINT.get().defaultBlockState().setValue(LimbHingeBlock.FACING, Direction.SOUTH) : Blocks.OAK_PLANKS.defaultBlockState();
+						put.accept(b.relative(Direction.SOUTH, k), st);
+					}
+					qShip = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(x0, g, z0 - 4), set, level);
+					// held still until the tentacle is assembled (its 20 blocks out front tipped the hull over before; the base's
+					// shipyard cell, read 3 s on, then still where it was made - read at once, VS's transform is not set yet: air)
+					qShip.setStatic(true);
+					qBase = null;
+				});
+			}
+			case 1 -> {
+				// the base's block entity on the new ship: asked to assemble once a second until it has (10 s at most; a run found
+				// none 3 s after the ship was made)
+				if (qDragFrom < 0) qDragFrom = t;
+				if (t - qDragFrom < 3.0) {
+					nextAt = t + 1000.0;   // held here (wait() keeps its own due time in nextAt)
+					return true;
+				}
+				boolean done = server.submit(() -> {
+					if (qBase == null) {
+						qBase = BlockPos.containing(com.yourname.radaraddon.vs2.VsPhysics.pointToLocal(qShip, Vec3.atCenterOf(new BlockPos(x0, qG + 3, z0)), false));
+					}
+					LimbBaseBlockEntity b = qBase == null ? null : be(level, qBase);
+					if (b != null && b.tentacle()) return true;
+					long gt = level.getGameTime();
+					if (gt - qToggleAt >= 20) {
+						qToggleAt = gt;
+						say("Q assembling: base " + (qBase == null ? "-" : qBase.toShortString()) + " holds " + (qBase == null ? "-" : level.getBlockState(qBase).getBlock())
+								+ ", block entity " + (b != null));
+						if (b != null) b.requestToggle(player(server));
+					}
+					return false;
+				}).join();
+				nextAt = done || t - qDragFrom > 13.0 ? -1 : t + 1000.0;
+				if (nextAt < 0) {
+					qDragFrom = -1;
+					server.execute(() -> qShip.setStatic(false));   // assembled: free (the hull settles on the ground)
+				}
+			}
+			case 2 -> {
+				if (!wait(t, 3.0)) return true;
+				int n = server.submit(() -> {
+					LimbBaseBlockEntity b = qBase == null ? null : be(level, qBase);
+					return b != null && b.tentacle() ? b.hinges().length : -1;
+				}).join();
+				check(n == 10, "Q the 10-hinge tentacle on the plank hull assembled (" + n + ")");
+				camera(x0 + 9, qG + 4, z0 + 20, x0, qG + 1, z0 + 10);
+				qSamples = qInside = qInsideMost = 0;
+				qInsideWhere = "";
+				qProbeOn = true;
+			}
+			case 3 -> {
+				if (!wait(t, 2.0)) return true;
+				// the screenshot: a brace on the grass far out (16 ahead of the wall, of a reach of about 20)
+				server.execute(() -> {
+					Vec3 w = qBaseWorld();
+					qY0 = w == null ? Double.NaN : w.y;
+					com.yourname.radaraddon.limb.LimbTentacle c = qCtl(level);
+					if (c != null) c.brace(new Vec3(x0 + 0.5, qG, z0 + 16.5), new Vec3(0, 1, 0), player(server));
+				});
+			}
+			case 4 -> {
+				if (!wait(t, 8.0)) return true;
+				Object[] r = server.submit(() -> {
+					com.yourname.radaraddon.limb.LimbTentacle c = qCtl(level);
+					Vec3 w = qBaseWorld();
+					return new Object[] {c != null && c.anchored(), w == null ? Double.NaN : w.y - qY0};
+				}).join();
+				shot("Q-01-brace-far");
+				check(qSamples > 100 && qInside <= qSamples / 50, String.format(Locale.ROOT, "Q a brace far out on the grass (the user's screenshot): no tentacle block in "
+						+ "the ground (some in %d of %d ticks, most at once %d%s)", qInside, qSamples, qInsideMost, qInsideWhere.isEmpty() ? "" : ": " + qInsideWhere));
+				check((Boolean) r[0] && (Double) r[1] > 0.3, String.format(Locale.ROOT, "Q the brace still holds the hull up (anchored %s, the wall at the base rose %.2f > 0.3)",
+						r[0], r[1]));
+				server.execute(() -> {
+					com.yourname.radaraddon.limb.LimbTentacle c = qCtl(level);
+					if (c != null) c.release();
+				});
+			}
+			case 5 -> {
+				if (!wait(t, 4.0)) return true;
+				// a heavier plank box (9 x 5 x 4 = 180 against the hull's 126) to the south-east, on the ground
+				server.execute(() -> {
+					qBaseInit = qBaseWorld();
+					qHeavy = qBox(level, new BlockPos(x0 + 2, qG, z0 + 7), 9, 5, 4);
+				});
+			}
+			case 6 -> {
+				if (!wait(t, 3.0)) return true;
+				server.execute(() -> {
+					Vec3 w = qBaseWorld();
+					qY0 = w == null ? Double.NaN : w.y;
+					qT0 = vY(qHeavy);
+					com.yourname.radaraddon.limb.LimbTentacle c = qCtl(level);
+					Vec3 face = new Vec3(x0 + 4.5, qG + 3.5, z0 + 7.0);   // the heavy box's north face
+					Vec3 local = com.yourname.radaraddon.vs2.VsPhysics.pointToLocal(qHeavy, face, false);
+					say(String.format(Locale.ROOT, "Q masses: hull %.0f, heavy box %.0f", com.yourname.radaraddon.vs2.VsPhysics.inertiaMassOrNaN(qShip),
+							com.yourname.radaraddon.vs2.VsPhysics.inertiaMassOrNaN(qHeavy)));
+					if (c != null && local != null) c.grabShip(qHeavy, local, true, player(server));
+				});
+				camera(x0 + 14, qG + 6, z0 + 12, x0 + 4, qG + 2, z0 + 5);
+			}
+			case 7 -> {
+				if (!wait(t, 10.0)) return true;
+				Object[] r = server.submit(() -> {
+					com.yourname.radaraddon.limb.LimbTentacle c = qCtl(level);
+					Vec3 w = qBaseWorld();
+					return new Object[] {c == null ? -1 : c.holdMode(), c == null ? -1 : c.task(), w == null ? Double.NaN : w.y - qY0, vY(qHeavy) - qT0};
+				}).join();
+				shot("Q-02-hull-lifted-by-the-heavier");
+				check((Integer) r[0] == com.yourname.radaraddon.limb.LimbTentacle.HOLD_LIFTED && (Double) r[2] > 1.0 && (Double) r[3] < 0.5, String.format(Locale.ROOT,
+						"Q a heavier ship lifted: the hull is the one raised (mode %s, task %s; the base rose %.2f > 1.0, the box %.2f < 0.5)", r[0], r[1], r[2], r[3]));
+				qDragFrom = t;
+				qOwn0 = Double.NaN;
+				qJump = 0;
+			}
+			case 8 -> {
+				// held up by it, the heavier ship dragged away east at 3 blocks/s for 4 s (a ship driving off with the hull on it)
+				if (qDrag(server, t, qHeavy)) return true;
+				check(qJump < Q_JUMP_MAX, String.format(Locale.ROOT, "Q the heavier ship the hull hangs on dragged away at 3 blocks/s: the hold's force on the hull "
+						+ "changes at most %.3f of its weight a physics step (< %.2f; user 「目标VS实体在移动的话 本体VS会鬼畜」)", qJump, Q_JUMP_MAX));
+				qProbeOn = false;   // the fall onto its own arm has its own check (next step); the probe goes on after it
+				server.execute(() -> {
+					com.yourname.radaraddon.limb.LimbTentacle c = qCtl(level);
+					if (c != null) c.release();
+				});
+				qRecoverFrom = t;
+				qRecoverLast = -1;
+				qRecoverMost = 0;
+				qRecoverWhere = "";
+				qPulled = false;
+			}
+			case 9 -> {
+				// let go of the heavier ship it hung on, the hull falls - onto its own arm if it lands that way: the arm is out of
+				// the ground and the hull in 4 s (LIMB-14c real client Q: the stand-by pose drove it 17 into the ground)
+				double dt = t - qRecoverFrom;
+				if (dt < 6.0) {
+					nextAt = t + 1000.0;
+					Object[] r = qInsideNow(server);
+					if ((Integer) r[0] > 0) {
+						qRecoverLast = dt;
+						if ((Integer) r[0] > qRecoverMost) {
+							qRecoverMost = (Integer) r[0];
+							qRecoverWhere = (String) r[1];
+						}
+					}
+					qPulled |= server.submit(() -> qCtl(level) != null && qCtl(level).extracting()).join();
+					if ((int) (dt * 20) % 20 == 0) {
+						say(server.submit(() -> {
+							com.yourname.radaraddon.limb.LimbTentacle c = qCtl(level);
+							Vec3 up = com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(qShip, new Vec3(0, 1, 0), false);
+							return String.format(Locale.ROOT, "Q let-go trace %.1f s: base %s up %s in %s; %s", dt, qBaseWorld(), up, r[0] + " " + r[1], c == null ? "-"
+									: "task " + c.task() + " " + c.wayRound() + " claw " + c.grip() + " miss " + c.residual() + " held "
+									+ com.yourname.radaraddon.limb.LimbTentacleClearance.heldLast(qBase) + " hit '" + com.yourname.radaraddon.limb.LimbTentacleClearance.lastHit(qBase) + "'");
+						}).join());
+					}
+					return true;
+				}
+				nextAt = -1;
+				shot("Q-06-let-go");
+				check(qRecoverLast < 4.0, String.format(Locale.ROOT, "Q let go of the heavier ship, the hull fell: no tentacle block in the ground or the hull after 4 s "
+						+ "(last in at %.2f s, most at once %d%s; pulled out: %s)", qRecoverLast, qRecoverMost, qRecoverWhere.isEmpty() ? "" : ": " + qRecoverWhere, qPulled));
+				qProbeOn = true;
+			}
+
+			case 10 -> {
+				if (!wait(t, 1.0)) return true;
+				// a lighter one past 0.4 of the hull's weight (5 x 3 x 4 = 60 against 126) to the south-west
+				server.execute(() -> qLight = qBox(level, new BlockPos(x0 - 6, qG, z0 + 7), 5, 3, 4));
+			}
+			case 11 -> {
+				if (!wait(t, 3.0)) return true;
+				server.execute(() -> {
+					qT0 = vY(qLight);
+					com.yourname.radaraddon.limb.LimbTentacle c = qCtl(level);
+					Vec3 face = new Vec3(x0 - 3.5, qG + 2.5, z0 + 7.0);
+					Vec3 local = com.yourname.radaraddon.vs2.VsPhysics.pointToLocal(qLight, face, false);
+					say(String.format(Locale.ROOT, "Q masses: hull %.0f, light box %.0f", com.yourname.radaraddon.vs2.VsPhysics.inertiaMassOrNaN(qShip),
+							com.yourname.radaraddon.vs2.VsPhysics.inertiaMassOrNaN(qLight)));
+					if (c != null && local != null) c.grabShip(qLight, local, true, player(server));
+				});
+				camera(x0 - 14, qG + 6, z0 + 12, x0 - 4, qG + 3, z0 + 5);
+			}
+			case 12 -> {
+				if (qDragFrom < 0) qDragFrom = t;
+				if ((int) ((t - qDragFrom) * 20) % 40 == 0) say("Q lift trace " + String.format(Locale.ROOT, "%.1f s ", t - qDragFrom) + qTrace(server));
+				qRise = Math.max(qRise, server.submit(() -> vY(qLight)).join() - qT0);
+				if (t - qDragFrom < 10.0) {
+					nextAt = t + 1000.0;
+					return true;
+				}
+				nextAt = -1;
+				qDragFrom = -1;
+				Object[] r = server.submit(() -> {
+					com.yourname.radaraddon.limb.LimbTentacle c = qCtl(level);
+					return new Object[] {c == null ? -1 : c.holdMode(), c == null ? -1 : c.task(), vY(qLight) - qT0};
+				}).join();
+				shot("Q-03-lighter-lifted");
+				// lifted at all is the point (the 0.4-of-the-heavier cap held it on the ground); the hull it pulls on may tip after
+				check((Integer) r[0] == com.yourname.radaraddon.limb.LimbTentacle.HOLD_ROPE && qRise > 1.0, String.format(Locale.ROOT,
+						"Q a lighter ship past 0.4 of the hull's weight is lifted (mode %s, task %s; it rose %.2f at most > 1.0, %.2f at 10 s)", r[0], r[1], qRise, r[2]));
+				qRise = 0;
+				qDragFrom = t;
+				qOwn0 = Double.NaN;
+				qJump = 0;
+			}
+			case 13 -> {
+				// held up, the lighter ship dragged away east at 3 blocks/s for 4 s
+				if (qDrag(server, t, qLight)) return true;
+				shot("Q-04-held-ship-dragged");
+				check(qJump < Q_JUMP_MAX, String.format(Locale.ROOT, "Q the lighter ship held up dragged away at 3 blocks/s: the rope's force on the hull changes at "
+						+ "most %.3f of its weight a physics step (< %.2f)", qJump, Q_JUMP_MAX));
+				server.execute(() -> {
+					com.yourname.radaraddon.limb.LimbTentacle c = qCtl(level);
+					if (c != null) c.release();
+				});
+			}
+			case 14 -> {
+				if (!wait(t, 5.0)) return true;
+				// a 300-health husk on the ground ahead, standing still: grabbed
+				server.execute(() -> {
+					net.minecraft.world.entity.monster.Husk h = net.minecraft.world.entity.EntityType.HUSK.create(level);
+					if (h == null) return;
+					// 6 ahead of the base where the hull is now (the lifts and drags move it), on the ground, a little west (away from
+					// where the boxes were dragged off east)
+					Vec3 bw = qBaseWorld();
+					Vec3 fw = com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(qShip, new Vec3(0, 0, 1), false);
+					Vec3 fh = fw == null || bw == null ? null : new Vec3(fw.x, 0, fw.z);
+					Vec3 at = fh == null || fh.lengthSqr() < 1.0e-6 ? new Vec3(x0 - 7.5, qG, z0 + 3.5) : bw.add(fh.normalize().scale(6.0)).add(-1.5, 0, 0);
+					int gy = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, BlockPos.containing(at).getX(), BlockPos.containing(at).getZ());
+					h.moveTo(at.x, gy, at.z, 0, 0);
+					say(String.format(Locale.ROOT, "Q husk at %.1f %d %.1f (base %s)", at.x, gy, at.z, bw));
+					h.setNoAi(true);
+					h.setPersistenceRequired();
+					h.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(300.0);
+					h.setHealth(300.0F);
+					level.addFreshEntity(h);
+					qHusk = h.getUUID();
+					com.yourname.radaraddon.limb.LimbTentacle c = qCtl(level);
+					if (c != null) c.grab(h, player(server));
+				});
+				camera(x0 - 2, qG + 6, z0 + 14, x0 - 7, qG + 3, z0 + 3);
+			}
+			case 15 -> {
+				if (!wait(t, 6.0)) return true;
+				Object[] r = server.submit(() -> {
+					com.yourname.radaraddon.limb.LimbTentacle c = qCtl(level);
+					Entity h = qHusk == null ? null : level.getEntity(qHusk);
+					boolean held = c != null && h != null && h.getUUID().equals(c.heldId());
+					if (held) c.slam(null, player(server));
+					return new Object[] {held, h instanceof net.minecraft.world.entity.LivingEntity le ? le.getHealth() : -1F, c == null ? 0 : c.mobSlams()};
+				}).join();
+				check((Boolean) r[0], "Q the husk is held (health " + r[1] + ")");
+				say(server.submit(() -> {
+					com.yourname.radaraddon.limb.LimbTentacle c = qCtl(level);
+					return "Q grab trace: task " + (c == null ? "-" : c.task() + " " + c.wayRound() + " claw " + c.grip() + " aim " + c.target() + " miss "
+							+ c.residual()) + " held " + com.yourname.radaraddon.limb.LimbTentacleClearance.heldLast(qBase) + " hit '"
+							+ com.yourname.radaraddon.limb.LimbTentacleClearance.lastHit(qBase) + "'";
+				}).join());
+				qHp0 = qHpPrev = (Float) r[1];
+				qBigHit = 0;
+				qT0 = (Integer) r[2];
+				qDragFrom = t;
+			}
+			case 16 -> {
+				// slamming for 10 s: each strike's damage
+				if (t - qDragFrom < 10.0) {
+					nextAt = t + 1000.0;
+					float hp = server.submit(() -> qHusk != null && level.getEntity(qHusk) instanceof net.minecraft.world.entity.LivingEntity le && le.isAlive() ? le.getHealth() : 0F).join();
+					qBigHit = Math.max(qBigHit, qHpPrev - hp);
+					qHpPrev = hp;
+					if ((int) ((t - qDragFrom) * 20) % 40 == 0) {
+						say(server.submit(() -> {
+							com.yourname.radaraddon.limb.LimbTentacle c = qCtl(level);
+							Entity h = qHusk == null ? null : level.getEntity(qHusk);
+							return String.format(Locale.ROOT, "Q slam trace %.1f s: task %s %s, husk %s health %.1f, claw %s miss %.2f held %d hit '%s'", t - qDragFrom,
+									c == null ? "-" : c.task(), c == null ? "" : c.wayRound(), h == null ? "-" : h.position(), hp, c == null ? "-" : c.grip(),
+									c == null ? Double.NaN : c.residual(), com.yourname.radaraddon.limb.LimbTentacleClearance.heldLast(qBase),
+									com.yourname.radaraddon.limb.LimbTentacleClearance.lastHit(qBase));
+						}).join());
+					}
+					if (t - qDragFrom > 2.0 && t - qDragFrom < 2.06) shot("Q-05-slam");
+					return true;
+				}
+				nextAt = -1;
+				int slams = server.submit(() -> qCtl(level) == null ? 0 : qCtl(level).mobSlams()).join() - (int) qT0;
+				check(slams >= 3 && qBigHit >= 40F, String.format(Locale.ROOT, "Q held, the husk is slammed again and again (%d slams in 10 s, >= 3), about 50 a strike "
+						+ "(the biggest %.1f >= 40; health %.1f -> %.1f)", slams, qBigHit, qHp0, qHpPrev));
+				qProbeOn = false;
+				check(qSamples > 500 && qInside <= qSamples / 50, String.format(Locale.ROOT, "Q all through (brace, lifts, drag, slams): no tentacle block in the ground or "
+						+ "the hull (some in %d of %d ticks, most at once %d%s; by step %s)", qInside, qSamples, qInsideMost, qInsideWhere.isEmpty() ? "" : ": " + qInsideWhere,
+						qByStep()));
+				server.execute(() -> {
+					com.yourname.radaraddon.limb.LimbTentacle c = qCtl(level);
+					if (c != null) c.release();
+				});
+				return false;
+			}
+			default -> {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	// ---- X (LIMB-4, user 11-17 「先做受伤损毁」「沿用 TR-4」「看关节 命中关节才会扣血 打在臂上基本上是没伤害的」) -------------------

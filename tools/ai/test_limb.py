@@ -1161,7 +1161,7 @@ def main():
     whl12, sev12, pkt12, hud12 = (rd(x) for x in ("limb/LimbTentacleWheel.java", "limb/LimbStationEvents.java",
                                                   "limb/LimbStationStatePacket.java", "client/LimbHelmetHud.java"))
     check("import net.minecraft" not in cpl and "import net.minecraft" not in rd("limb/LimbCrawlArm.java")
-          and "if (kind == GRIP) {" in anc and "return grip(px, py, pz, vx, vy, vz, wx, wy, wz, m, g, share);" in anc
+          and "if (kind == GRIP) {" in anc and "return grip(px, py, pz, vx, vy, vz, hx, hy, hz, m, g, share);" in anc
           and "LimbTentacleAnchor.gripAnchor(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5," in ten12
           and "case TASK_GRIP -> {" in ten12 and "grip.distanceTo(at) > GRIP_SLIP" in ten12
           and "Vec3 at = point.add(normal.scale(GRIP_OFF));" in ten12 and "aim(at, null, SPEED);" in ten12,
@@ -1205,15 +1205,50 @@ def main():
           "LIMB-14: the joints packet carries each limb's speed and contact flag (protocol 7) - the client turns at the server's speed")
     check("double[] out = smooth.step(t, coreSpeed);" in lbe and "if (claw && core && !coreContact && !anyOut()) {" in lbe
           and "LimbTentacleClearance.keep(level, worldPosition, facing().get2DDataValue(), hinges, s, boundParts(), smooth);" in lbe
-          and "cells.size() - 1" in lcl and "s.revert(" in lcl and "public void revert(int i, double v)" in rd("crane/rig/CraneRigServo.java"),
-          "LIMB-14: a tentacle's joints follow through the damped spring (both sides); its segments (not the claw's) stop against "
-          "solid blocks unless the task strikes / presses; the servo's revert keeps the previous tick")
-    check("pass |= stuck >= PASS_AFTER;" in ltn and "be.coreContact(clearanceOff());" in ltn and "clearanceOff() ? LimbJointsPacket.CONTACT : 0" in ltn
-          and "return contact() || pass;" in ltn and "LimbTentacleClearance.idle(worldPosition);" in lbe
+          and "int m = Math.min(cells.size(), before.length);" in lcl and "List<List<double[]>> cells = cells(parts, CENTRE);" in lcl and "s.revert(" in lcl and "public void revert(int i, double v)" in rd("crane/rig/CraneRigServo.java")
+          and "if (dp.of(pose[q], cells.get(q)) > was[q] + DEEPER) {" in lcl and "LimbClawBlock ? CENTRE : off" in lcl,
+          "LIMB-14 / 14c: a tentacle's joints follow through the damped spring (both sides); every segment stops against solid "
+          "blocks in every task (the claw block at its centre; one already in may not go deeper); the servo's revert keeps the previous tick")
+    check("PASS_AFTER" not in ltn and "clearanceOff" not in ltn and "new float[] {(float) speed}, new byte[] {0});" in ltn
+          and "boolean held = LimbTentacleClearance.heldLast(pos) > 0;" in ltn and "LimbTentacleClearance.idle(worldPosition);" in lbe
           and "held += fix >= 0 ? slid + pin(" in lcl and "slid = moved2;" in lcl
           and "detour = false;   // a strike / press goes where it is aimed" in ltn and "blocked = 0;   // a new task" in ltn,
-          "LIMB-14: an arm held back PASS_AFTER ticks in one task is let through (both sides told) - never left stuck; a tick not "
-          "tried leaves no stale count for the detour")
+          "LIMB-14c: no arm let through any more, no task unheld (the contact flag never sent); a tick not tried leaves no stale count for the detour")
+    ik14 = rd("limb/LimbTentacleIK.java")
+    check("int nh = avoid ? inside(cells, solid, w, post, restPivot, n, hit) : 0;" in ik14 and "if (m0 == 6) {" in ik14
+          and "e[mt + i] = W_AVOID * Math.min(AVOID_STEP, h[7] + AVOID_GAP);" in ik14 and "for (int r = 0; r < rounds + (avoid ? CLEAN_ROUNDS : 0); r++) {" in ik14
+          and "residual = LimbTentacleIK.solveTick(f2, h, gripRest, values, t, a, cells, solid);" in ltn
+          and "residual = held ? LimbTentacleIK.solveNear(f2, h, gripRest, values, t, a, cells, solid)" in ltn and "values[i] = s.value(i);" in ltn
+          and ": LimbTentacleIK.solve(f2, h, gripRest, values, t, a, cells, solid, LimbTentacleWay.ROUNDS);" in ltn
+          and "public interface LimbTentacleSolid" in rd("limb/LimbTentacleSolid.java") and "double[] m = ship == null ? null : frame(ship, base);" in lcl,
+          "LIMB-14c: the IK pushes the segments' points found in solid blocks out through the nearest open face (the world, the own "
+          "hull; the ship's frame read once a call); an arm held back last tick is solved a few steps from its real joints")
+    lway = rd("limb/LimbTentacleWay.java")
+    check("boolean reaching = heldId == null && task == TASK_GRAB && gripLocal != null;" in ltn
+          and "if (LimbTentacleWay.blocked(solid, gripLocal, goal)) {" in ltn and "double[] p = way.back(LimbTentacleWay.BACK_STEP);" in ltn
+          and "if (way.stuck(t, miss, reach) && tries < LimbTentacleWay.TRIES) {" in ltn and "way.push(s.values());" in ltn
+          and "t[1] = Math.max(t[1] + DETOUR_UP, overY);" in ltn and "way.clear();" in ltn
+          and "boolean follow = !contact() && (reaching || heldId != null || task == TASK_SHIPHOLD || task == TASK_PLACE);" in ltn
+          and "return still >= STUCK_TICKS && miss > MISS" in lway and "if (o != null && o[3] > SIGHT_DEPTH) {" in lway
+          and "return Math.max(t[1] + up, Math.min(y, cap));" in lway,
+          "LIMB-14c: a reach finds its way round - over a block in the straight way, back the way it came when no nearer for a "
+          "second (real client L: the top arm stuck under the hull), then over; cleared with every new task; reaches and holds "
+          "solved from the real joints (no restart)")
+    check("extracting = LimbTentacleClearance.buried(level, ship, pos, f2, h, s.values(), be.boundParts());" in ltn
+          and "double lift = solid.out(gripLocal[0], gripLocal[1], gripLocal[2]) != null ? EXTRACT_UP : 0.0;" in ltn
+          and "double[] t = {gripLocal[0] + up.x * lift, gripLocal[1] + up.y * lift, gripLocal[2] + up.z * lift};" in ltn
+          and "if (dp.of(pose[k], cells.get(k)) > BURIED) {" in lcl and "return new double[] {0, 1, 0, in.maxY - ly + 1.0};   // buried: up" in lcl,
+          "LIMB-14c: standing by with a block centre in a solid block (the hull fell on its arm) - pulled up and out by the "
+          "steered IK before the stand-by pose")
+    check("SLAM_DAMAGE = 40.0" in ltn and "Math.min(SLAM_SPEED_MAX, v * 0.5)" in ltn and "mobSlams++;" in ltn
+          and "letGo(new Vec3(0.0, -0.4, 0.0));" not in ltn and "&& stageTicks >= SLAM_UP_TICKS || stageTicks > 12" in ltn,
+          "LIMB-14c: a mob slam strikes 40 + up to 10 and slams again while it holds the thing (not let go after one)")
+    check("return forceAt(px, py, pz, vx, vy, vz, m, g, wx + tvx * a, wy + tvy * a, wz + tvz * a, tvx, tvy, tvz);" in lanc and "vx -= hvx;" in lanc
+          and "(now - a.nanos) * 1.0e-9" in ind14 and "Vec3 clawV = vel(own, grip);" in ltn and "Vec3 heldV = vel(target, held);" in ltn
+          and "double[] h = a.other >= 0L ? liveHold(a, tf, now) : null;" in ind14 and "publishLive(physShip, tf, vw, now);" in ind14
+          and ".on(shipId, shipLocal.x, shipLocal.y, shipLocal.z, 0, 0, 0)" in ltn and ".on(shipId, liftLocal.x, liftLocal.y, liftLocal.z, 0, 0, 0)" in ltn,
+          "LIMB-14c: a hold on another ship reads that ship's last physics step (else the told point carried on at its told speed); the "
+          "damper on the speed between the two")
     check("ContraptionRenderDispatcher.renderFromEntity(part, c, buffers);" in lpr and "RenderLevelStageEvent.Stage.AFTER_ENTITIES" in lpr
           and "LimbHingeRender.render(part, pt, ms, buffers, light);" in lpr and "LimbPartRender.rendered(entity);" in crr,
           "LIMB-14: a part whose renderer never ran gets Create's render info made; a first part not drawn: its hinges / claw drawn for it")
@@ -1221,9 +1256,13 @@ def main():
           and "getNearestLookingDirection().getOpposite()" in rd("limb/LimbClawBlock.java"),
           "LIMB-14: the limb base and the claw are placed facing the player (turned 180 from before)")
     check('say(p, "too_heavy")' not in lops and "VsPhysics.mass(" not in lops and "inertiaMassOrNaN(target)" in ltn
-          and "LimbTentacleAnchor.pairHang(" in ltn and "here.worldHolds(pos.asLong()) > 0" in ltn and "PAIR_HEAVIER * Math.max(mt, mo)" in ltn
-          and "max = Math.min(max, capKg * g);" in lanc and "public int worldHolds(long except)" in ind14,
-          "LIMB-14: no weight rule on lifting a ship - one rope pulls both (reduced mass, at most 0.4 of the heavier's weight); "
+          and "LimbTentacleAnchor.pairHang(" in ltn and "here.worldHolds(pos.asLong()) > 0" in ltn
+          and "mt <= mo ? LimbTentacleAnchor.LIFT_LIGHTER * mt : LimbTentacleAnchor.PAIR_HEAVIER * mt" in ltn
+          and "max = capKg * g;" in lanc and "public int worldHolds(long except)" in ind14
+          and "return task == TASK_SHIPHOLD && lift && point == null && mt > mo ? HOLD_LIFTED : HOLD_ROPE;" in ltn
+          and "liftHull(level, ind, own, target, pos, held, mt, mo, now)" in ltn and "LimbTentacleAnchor.pairLift(" in ltn,
+          "LIMB-14 / 14c: no weight rule on lifting a ship - the lighter one moves: a lighter one held is pulled up to 1.5 of its "
+          "weight, a heavier one lifting raises the hull over it (pair lift), a heavier one slammed / pinned at 0.4 of its weight; "
           "a hull another tentacle holds on the world is not pulled")
     # ---- LIMB-14b (user 11-19 #4 a joint / base by blocks going black, #5 blocks put out from a ship not drawn) ----
     hm, hb = rd("limb/art/LimbHingeModel.java"), rd("limb/LimbHingeBlock.java")

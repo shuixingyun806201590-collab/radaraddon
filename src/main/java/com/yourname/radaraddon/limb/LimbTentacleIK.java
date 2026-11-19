@@ -11,6 +11,10 @@ import com.yourname.radaraddon.crane.rig.CraneRigMath;
  * the angles now: the arm moves smoothly between ticks. With an approach direction (the claw pointing that way: from above
  * for a grab, into a wall for a hold) the claw's pointing is part of the error. Out of reach: the nearest it gets (stretched
  * toward it), never diverging. Frame: blocks relative to the base block's corner, the base's own (a ship's: its shipyard).
+ * LIMB-14c (user 11-19 「这穿墙是无法解决了吗」): with the segments' sample points and a {@link LimbTentacleSolid}, each step
+ * also pushes every point found inside a solid block out through the block's nearest open face (up to {@link #AVOID_ROWS}
+ * of the deepest, weighted {@link #W_AVOID} over the grip point): the arm bends round the ground, walls and its own hull on
+ * its way instead of being driven through them and held back after (LimbTentacleClearance still holds any new entry).
  * Pure (no game classes): the offline test (tools/ai/limb/TentacleIkTest.java) runs exactly this. Top-level class.
  */
 public final class LimbTentacleIK {
@@ -65,6 +69,18 @@ public final class LimbTentacleIK {
 		return new double[] {at[0] + g[0], at[1] + g[1], at[2] + g[2], d[0], d[1], d[2]};
 	}
 
+	/** LIMB-14c: points inside blocks pushed out a step (most), their weight over the grip point's, how far out each step aims past the face, the most a step. */
+	public static final int AVOID_ROWS = 8;
+	/**
+	 * LIMB-14c: steps of a call made from where the joints are while the arm is held back by a block - the asked pose stays
+	 * near the real one, so the way out is found from there (real client Q: seeded with its own last answer, the IK had
+	 * "reached" a husk 23 blocks away while the real joints lay on the grass, every one put back each tick).
+	 */
+	public static final int ROUNDS_NEAR = 3;
+	/** LIMB-14c: rounds after the solve with only the points still in blocks pushed out. */
+	public static final int CLEAN_ROUNDS = 2;
+	public static final double W_AVOID = 2.0, AVOID_GAP = 0.05, AVOID_STEP = 0.6;
+
 	/** A warm solve this far off (blocks) is tried again from the straight limb; that is kept when better by RESTART_GAIN. */
 	public static final double RESTART_ERR = 1.0, RESTART_GAIN = 0.5;
 
@@ -74,12 +90,18 @@ public final class LimbTentacleIK {
 	 * from a folded pose the warm start sat in a local minimum 6.93 short of a nearly straight reach, tick after tick). In place.
 	 */
 	public static double solveTick(int facing2d, int[][] hinges, double[] gripRest, double[] values, double[] target, double[] approach) {
-		double r = solve(facing2d, hinges, gripRest, values, target, approach);
+		return solveTick(facing2d, hinges, gripRest, values, target, approach, null, null);
+	}
+
+	/** LIMB-14c: {@link #solveTick} steering part k's rest-frame points {@code cells[k]} out of {@code solid} (either null: none). */
+	public static double solveTick(int facing2d, int[][] hinges, double[] gripRest, double[] values, double[] target, double[] approach, double[][][] cells,
+			LimbTentacleSolid solid) {
+		double r = solve(facing2d, hinges, gripRest, values, target, approach, cells, solid, ROUNDS);
 		if (!(r > RESTART_ERR)) {
 			return r;
 		}
 		double[] fresh = new double[values.length];
-		double rf = solve(facing2d, hinges, gripRest, fresh, target, approach);
+		double rf = solve(facing2d, hinges, gripRest, fresh, target, approach, cells, solid, ROUNDS);
 		if (rf + RESTART_GAIN < r) {
 			System.arraycopy(fresh, 0, values, 0, values.length);
 			return rf;
@@ -94,16 +116,51 @@ public final class LimbTentacleIK {
 	 * far the grip point is from the target after.
 	 */
 	public static double solve(int facing2d, int[][] hinges, double[] gripRest, double[] values, double[] target, double[] approach) {
+		return solve(facing2d, hinges, gripRest, values, target, approach, null, null, ROUNDS);
+	}
+
+	/**
+	 * LIMB-14c: the held arm's call - {@link #ROUNDS_NEAR} steps from {@code values} (the joints as they are), no restart from
+	 * the straight limb.
+	 */
+	public static double solveNear(int facing2d, int[][] hinges, double[] gripRest, double[] values, double[] target, double[] approach, double[][][] cells,
+			LimbTentacleSolid solid) {
+		return solve(facing2d, hinges, gripRest, values, target, approach, cells, solid, ROUNDS_NEAR);
+	}
+
+	/**
+	 * LIMB-14c: {@link #solve} with part k's sample points {@code cells[k]} (rest frame, relative to the base block's corner;
+	 * null or empty: none) steered out of {@code solid} (null: nothing solid).
+	 */
+	public static double solve(int facing2d, int[][] hinges, double[] gripRest, double[] values, double[] target, double[] approach, double[][][] cells,
+			LimbTentacleSolid solid, int rounds) {
 		int n = hinges.length;
 		if (n == 0 || values.length < 2 * n || !finite(target)) {
 			return Double.POSITIVE_INFINITY;
 		}
-		int m = approach != null ? 6 : 3;
-		double[][] w = new double[n][], up = new double[n][], right = new double[n][];
-		double[][] jac = new double[m][2 * n];
-		double[] e = new double[m];
-		for (int r = 0; r < ROUNDS; r++) {
-			double[] tip = axes(facing2d, hinges, values, gripRest, w, up, right);
+		int m0 = approach != null ? 6 : 3;
+		boolean avoid = solid != null && cells != null;
+		double[][] w = new double[n][], up = new double[n][], right = new double[n][], post = avoid ? new double[n][] : null;
+		double[][] restPivot = new double[n][];
+		for (int j = 0; j < n; j++) {
+			restPivot[j] = LimbKinematics.pivot(facing2d, hinges[j]);
+		}
+		double[] e = new double[m0 + AVOID_ROWS];
+		double[][] hit = new double[AVOID_ROWS][];
+		// LIMB-14c: after the rounds, up to CLEAN_ROUNDS more with the points still in blocks only (no pull to the target): the
+		// pose asked is out of the blocks where it can be (real client Q: the arm the lifted hull hung by kept a joint 0.12 in
+		// the grass - the pull to the claw's hold and the push out stood even)
+		for (int r = 0; r < rounds + (avoid ? CLEAN_ROUNDS : 0); r++) {
+			boolean clean = r >= rounds;
+			double[] tip = axes(facing2d, hinges, values, gripRest, w, up, right, post);
+			// LIMB-14c: the deepest sample points inside solid blocks now - {part, x, y, z, nx, ny, nz, depth}
+			int nh = avoid ? inside(cells, solid, w, post, restPivot, n, hit) : 0;
+			if (clean && nh == 0) {
+				break;
+			}
+			int mt = clean ? 0 : m0;
+			int m = mt + nh;
+			double[][] jac = new double[m][2 * n];
 			e[0] = target[0] - tip[0];
 			e[1] = target[1] - tip[1];
 			e[2] = target[2] - tip[2];
@@ -114,7 +171,7 @@ public final class LimbTentacleIK {
 				e[2] *= ERR_MAX / el;
 			}
 			double eo = 0.0;
-			if (m == 6) {
+			if (m0 == 6) {
 				// the turn taking the claw's pointing to the approach (small angles: d x a), weighted
 				double[] d = {tip[3], tip[4], tip[5]};
 				double[] c = {d[1] * approach[2] - d[2] * approach[1], d[2] * approach[0] - d[0] * approach[2], d[0] * approach[1] - d[1] * approach[0]};
@@ -127,14 +184,25 @@ public final class LimbTentacleIK {
 				e[5] = W_TURN * c[2];
 				eo = Math.sqrt(dot(c, c));
 			}
-			if (el < 1.0e-3 && eo < 1.0e-3) {
+			if (el < 1.0e-3 && eo < 1.0e-3 && nh == 0) {
 				break;
 			}
-			for (int j = 0; j < n; j++) {
+			for (int j = 0; j < n && !clean; j++) {
 				double[] rp = {tip[0] - w[j][0], tip[1] - w[j][1], tip[2] - w[j][2]};
 				// pitch: +d turns the subtree about right; yaw: +d turns it about -up (Q = pre · R(up, -yaw) · R(right, pitch))
-				column(jac, 2 * j, right[j], rp, m);
-				column(jac, 2 * j + 1, new double[] {-up[j][0], -up[j][1], -up[j][2]}, rp, m);
+				column(jac, 2 * j, right[j], rp, m0);
+				column(jac, 2 * j + 1, new double[] {-up[j][0], -up[j][1], -up[j][2]}, rp, m0);
+			}
+			for (int i = 0; i < nh; i++) {
+				// a point of part k moves with hinges 0..k only: along its way out, weighted
+				double[] h = hit[i];
+				int k = (int) h[0];
+				for (int j = 0; j <= k && j < n; j++) {
+					double[] rp = {h[1] - w[j][0], h[2] - w[j][1], h[3] - w[j][2]};
+					jac[mt + i][2 * j] = W_AVOID * dot(h, 4, cross(right[j], rp));
+					jac[mt + i][2 * j + 1] = W_AVOID * dot(h, 4, cross(new double[] {-up[j][0], -up[j][1], -up[j][2]}, rp));
+				}
+				e[mt + i] = W_AVOID * Math.min(AVOID_STEP, h[7] + AVOID_GAP);
 			}
 			double[] y = dampedSolve(jac, e, m, 2 * n, DAMP);
 			if (y == null) {
@@ -209,8 +277,11 @@ public final class LimbTentacleIK {
 		return y;
 	}
 
-	/** {@link #forward} plus each hinge's pivot, frame up (before its yaw) and right (after its yaw), all in the limb's frame. */
-	static double[] axes(int facing2d, int[][] hinges, double[] values, double[] gripRest, double[][] w, double[][] up, double[][] right) {
+	/**
+	 * {@link #forward} plus each hinge's pivot, frame up (before its yaw) and right (after its yaw), all in the limb's frame;
+	 * {@code post} (or null): each hinge's frame after its turn (its part's turn).
+	 */
+	static double[] axes(int facing2d, int[][] hinges, double[] values, double[] gripRest, double[][] w, double[][] up, double[][] right, double[][] post) {
 		double[][] pre = new double[hinges.length][];
 		double[] tip = forward(facing2d, hinges, values, gripRest, w, pre);
 		double[] s = LimbKinematics.right(facing2d);
@@ -218,8 +289,61 @@ public final class LimbTentacleIK {
 			up[j] = CraneRigMath.rotate(pre[j], 0.0, 1.0, 0.0);
 			double[] qy = CraneRigMath.mul(pre[j], CraneRigMath.axisAngle(0.0, 1.0, 0.0, -yaw(values, j, hinges[j])));
 			right[j] = CraneRigMath.rotate(qy, s[0], s[1], s[2]);
+			if (post != null) {
+				post[j] = CraneRigMath.normalize(CraneRigMath.mul(qy, CraneRigMath.axisAngle(s[0], s[1], s[2], pitch(values, j, hinges[j]))));
+			}
 		}
 		return tip;
+	}
+
+	/** LIMB-14c: where rest-frame point {@code r} of part {@code k} is now (its hinge's pivot {@code w}, turn {@code post}). */
+	public static double[] partPoint(double[] w, double[] post, double[] restPivot, double[] r) {
+		double[] d = CraneRigMath.rotate(post, r[0] - restPivot[0], r[1] - restPivot[1], r[2] - restPivot[2]);
+		return new double[] {w[0] + d[0], w[1] + d[1], w[2] + d[2]};
+	}
+
+	/**
+	 * LIMB-14c: the sample points inside solid blocks now, the deepest {@code hit.length} of them into {@code hit} as {part,
+	 * x, y, z, nx, ny, nz, depth}; returns how many.
+	 */
+	private static int inside(double[][][] cells, LimbTentacleSolid solid, double[][] w, double[][] post, double[][] restPivot, int n, double[][] hit) {
+		int c = 0;
+		for (int k = 0; k < n && k < cells.length; k++) {
+			if (cells[k] == null) {
+				continue;
+			}
+			for (double[] r : cells[k]) {
+				double[] p = partPoint(w[k], post[k], restPivot[k], r);
+				double[] o = solid.out(p[0], p[1], p[2]);
+				if (o == null || !(o[3] > 0.0)) {
+					continue;
+				}
+				double[] h = {k, p[0], p[1], p[2], o[0], o[1], o[2], o[3]};
+				if (c < hit.length) {
+					hit[c++] = h;
+					continue;
+				}
+				int least = 0;
+				for (int i = 1; i < c; i++) {
+					if (hit[i][7] < hit[least][7]) {
+						least = i;
+					}
+				}
+				if (h[7] > hit[least][7]) {
+					hit[least] = h;
+				}
+			}
+		}
+		return c;
+	}
+
+	private static double[] cross(double[] a, double[] b) {
+		return new double[] {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+	}
+
+	/** {@code h[from..from+2]} · {@code v}. */
+	private static double dot(double[] h, int from, double[] v) {
+		return h[from] * v[0] + h[from + 1] * v[1] + h[from + 2] * v[2];
 	}
 
 	static double pitch(double[] values, int j, int[] hinge) {

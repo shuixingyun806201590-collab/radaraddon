@@ -64,6 +64,19 @@ public final class VsPhysics {
 		return new Vec3(s.getVelocity().x(), s.getVelocity().y(), s.getVelocity().z());
 	}
 
+	/** LIMB-14c: as the mod's VsPhysics#pointVelocity - a world point's velocity on the ship (v + w x r; world, blocks/s). */
+	public static Vec3 pointVelocity(Object ship, Vec3 p) {
+		if (!(ship instanceof Ship s) || s.getVelocity() == null || p == null) {
+			return Vec3.ZERO;
+		}
+		org.joml.Vector3dc v = s.getVelocity(), w = s.getOmega(), c = s.getTransform().getPositionInWorld();
+		if (w == null) {
+			return new Vec3(v.x(), v.y(), v.z());
+		}
+		double rx = p.x - c.x(), ry = p.y - c.y(), rz = p.z - c.z();
+		return new Vec3(v.x() + w.y() * rz - w.z() * ry, v.y() + w.z() * rx - w.x() * rz, v.z() + w.x() * ry - w.y() * rx);
+	}
+
 	@Nullable
 	public static AABB localBounds(Object ship) {
 		if (!(ship instanceof Ship s) || s.getShipAABB() == null) {

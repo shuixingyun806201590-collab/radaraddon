@@ -312,6 +312,7 @@ public final class VsFootInducer implements ShipForcesInducer {
 		}
 		long now = System.nanoTime();
 		Vector3dc com = tf.getPositionInWorld();
+		publishLive(physShip, tf, vw, now);
 		double fx = 0, fy = 0, fz = 0, tx = 0, ty = 0, tz = 0;
 		for (Map.Entry<Long, LimbTentacleAnchor> e : holds.entrySet()) {
 			LimbTentacleAnchor a = e.getValue();
@@ -323,7 +324,13 @@ public final class VsFootInducer implements ShipForcesInducer {
 			double rx = p.x - com.x(), ry = p.y - com.y(), rz = p.z - com.z();
 			Vector3dc v = vw[0], w = vw[1];
 			double vx = v.x() + w.y() * rz - w.z() * ry, vy = v.y() + w.z() * rx - w.x() * rz, vz = v.z() + w.x() * ry - w.y() * rx;
-			double[] f = a.force(p.x, p.y, p.z, vx, vy, vz, mass, 9.81);
+			double[] h = a.other >= 0L ? liveHold(a, tf, now) : null;
+			// LIMB-14c: a hold on another ship from that ship's last physics step; else the main thread's point carried on
+			double[] f = h != null ? a.forceAt(p.x, p.y, p.z, vx, vy, vz, mass, 9.81, h[0], h[1], h[2], h[3], h[4], h[5])
+					: a.force(p.x, p.y, p.z, vx, vy, vz, mass, 9.81, (now - a.nanos) * 1.0e-9);
+			if (a.pair()) {
+				f = slew(e.getKey(), f, LimbTentacleAnchor.PAIR_SLEW * mass * 9.81);
+			}
 			if (!(Double.isFinite(f[0]) && Double.isFinite(f[1]) && Double.isFinite(f[2]))) {
 				continue;
 			}
@@ -338,6 +345,93 @@ public final class VsFootInducer implements ShipForcesInducer {
 			physShip.applyInvariantForce(new Vector3d(fx, fy, fz));
 			physShip.applyInvariantTorque(new Vector3d(tx, ty, tz));
 		}
+		pairLast.keySet().retainAll(holds.keySet());
+		// LIMB-14c (tests / traces): the holds' force from one physics step to the next, in this ship's weights
+		if (holds.isEmpty()) {
+			lastHoldForce = null;
+		} else {
+			double[] last = lastHoldForce;
+			if (last != null) {
+				double jump = Math.sqrt((fx - last[0]) * (fx - last[0]) + (fy - last[1]) * (fy - last[1]) + (fz - last[2]) * (fz - last[2])) / (mass * 9.81);
+				holdJump = Math.max(holdJump, jump);
+			}
+			lastHoldForce = new double[] {fx, fy, fz};
+		}
+	}
+
+	/**
+	 * LIMB-14c: each ship with tentacle holds, as of its last physics step - {com world x y z, com shipyard x y z, rotation w x
+	 * y z, velocity x y z, spin x y z, nanos} by ship id (physics thread; another ship's hold reads it: LimbTentacleAnchor#other).
+	 */
+	private static final ConcurrentHashMap<Long, double[]> LIVE = new ConcurrentHashMap<>();
+	/** A ship's step older than this is not read (ns): the main thread's point then. */
+	static final long LIVE_NANOS = 100_000_000L;
+
+	private static void publishLive(PhysShip ship, ShipTransform tf, Vector3dc[] vw, long now) {
+		Vector3dc cw = tf.getPositionInWorld(), cs = tf.getPositionInShip();
+		Quaterniondc q = tf.getShipToWorldRotation();
+		if (cw == null || cs == null || q == null) {
+			return;
+		}
+		LIVE.put(ship.getId(), new double[] {cw.x(), cw.y(), cw.z(), cs.x(), cs.y(), cs.z(), q.w(), q.x(), q.y(), q.z(), vw[0].x(), vw[0].y(), vw[0].z(), vw[1].x(),
+				vw[1].y(), vw[1].z(), now});
+		if (LIVE.size() > 64) {
+			LIVE.values().removeIf(l -> now - (long) l[16] > 10L * LIVE_NANOS);
+		}
+	}
+
+	/**
+	 * LIMB-14c: anchor {@code a}'s hold on its other ship now - {x, y, z, vx, vy, vz} (world): that ship's point {@code a.o}
+	 * from its last physics step, plus {@code a.f} turned as this ship ({@code self}) is; null when that ship has no fresh step.
+	 */
+	@Nullable
+	private static double[] liveHold(LimbTentacleAnchor a, ShipTransform self, long now) {
+		double[] l = LIVE.get(a.other);
+		if (l == null || now - (long) l[16] > LIVE_NANOS) {
+			return null;
+		}
+		org.joml.Quaterniond q = new org.joml.Quaterniond(l[7], l[8], l[9], l[6]);
+		Vector3d r = q.transform(new Vector3d(a.ox - l[3], a.oy - l[4], a.oz - l[5]));
+		double hx = l[0] + r.x, hy = l[1] + r.y, hz = l[2] + r.z;
+		double vx = l[10] + l[14] * r.z - l[15] * r.y, vy = l[11] + l[15] * r.x - l[13] * r.z, vz = l[12] + l[13] * r.y - l[14] * r.x;
+		if (a.fx != 0 || a.fy != 0 || a.fz != 0) {
+			Vector3d f = self.getShipToWorldRotation().transform(new Vector3d(a.fx, a.fy, a.fz));
+			hx += f.x;
+			hy += f.y;
+			hz += f.z;
+		}
+		return new double[] {hx, hy, hz, vx, vy, vz};
+	}
+
+	/** Physics thread: each two-ship hold's force last step, by key. */
+	private final transient HashMap<Long, double[]> pairLast = new HashMap<>();
+
+	/** LIMB-14c: hold {@code key}'s force {@code f} moved at most {@code most} (N) from its last step's (LimbTentacleAnchor#PAIR_SLEW). */
+	private double[] slew(long key, double[] f, double most) {
+		double[] last = pairLast.get(key);
+		if (last != null) {
+			double dx = f[0] - last[0], dy = f[1] - last[1], dz = f[2] - last[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+			if (d > most && d > 0.0) {
+				f = new double[] {last[0] + dx * most / d, last[1] + dy * most / d, last[2] + dz * most / d};
+			}
+		}
+		pairLast.put(key, f);
+		return f;
+	}
+
+	/** Physics thread: the tentacle holds' force last step (null: none). */
+	private transient double[] lastHoldForce;
+	private transient volatile double holdJump;
+
+	/**
+	 * LIMB-14c (tests / traces): the biggest change of the tentacle holds' force on this ship from one physics step to the
+	 * next since the last call (ship weights); read and reset (user 11-19 「目标VS实体在移动的话 本体VS会鬼畜」: the other ship's
+	 * point jumped once a game tick).
+	 */
+	public double takeHoldJump() {
+		double j = holdJump;
+		holdJump = 0;
+		return j;
 	}
 
 	/** LIMB-7b: one physics step of the new core's hull controller on snapshot {@code cs}. */

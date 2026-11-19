@@ -132,7 +132,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	@Nullable
 	private LimbJointSmooth smooth;
 	private long smoothTick = Long.MIN_VALUE;
-	/** LIMB-14: the tentacle's task strikes / presses into blocks now (no clearance; LimbTentacle#contact, both sides). */
+	/** LIMB-14: no clearance this tick (LimbJointsPacket#CONTACT; LIMB-14c: the server never asks it now - always false there). */
 	private boolean coreContact;
 	/** LIMB-10: a claw on the tip (saved: {@link #NBT_CLAW}); the tentacle's controller (server, made on the first order; not saved). */
 	private boolean claw;
@@ -403,7 +403,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		coreUntil = until;
 	}
 
-	/** LIMB-14: the tentacle's task strikes / presses into blocks now (LimbTentacle#contact; the client from LimbJointsPacket). */
+	/** LIMB-14: no clearance this tick (the client from LimbJointsPacket#CONTACT; LIMB-14c: never sent now). */
 	public void coreContact(boolean contact) {
 		coreContact = contact;
 	}
