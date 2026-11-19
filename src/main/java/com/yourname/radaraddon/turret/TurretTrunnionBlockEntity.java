@@ -687,14 +687,22 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 				assembleGun();
 			}
 		}
-		if (!level.isClientSide() && (level.getGameTime() + worldPosition.asLong()) % SUPPORT_TICKS == 0L && getBlockState().hasProperty(TurretRegistry.SUPPORT)
-				&& !getBlockState().getValue(TurretRegistry.CARRIED)) {
+		if (!level.isClientSide() && (level.getGameTime() + worldPosition.asLong()) % SUPPORT_TICKS == 0L && getBlockState().hasProperty(TurretRegistry.SUPPORT)) {
 			// the support arm follows the sight beside the gun (a sight stands diagonally of this block: no neighbour update
-			// reaches it, so it is looked for). Not while a turret carries the block: its stand-in in the part was taken as it was.
+			// reaches it, so it is looked for) - also while a turret carries the block (user 11-19: a turret activated before an
+			// update kept its old arm until it was stowed): the sight and the seat are live blocks at their built places, so
+			// the same cells are read, and the stand-in the turret's part draws is given the new state as well.
 			TurretSupport want = TurretSupport.detect(level, worldPosition, facing());
 			boolean side = want.overSeat(level, worldPosition, facing());
-			if (want != getBlockState().getValue(TurretRegistry.SUPPORT) || side != getBlockState().getValue(TurretRegistry.SUPPORT_SIDE)) {
-				level.setBlock(worldPosition, getBlockState().setValue(TurretRegistry.SUPPORT, want).setValue(TurretRegistry.SUPPORT_SIDE, side), 3);
+			BlockState now = getBlockState();
+			if (want != now.getValue(TurretRegistry.SUPPORT) || side != now.getValue(TurretRegistry.SUPPORT_SIDE)) {
+				BlockState next = now.setValue(TurretRegistry.SUPPORT, want).setValue(TurretRegistry.SUPPORT_SIDE, side);
+				boolean carried = now.getValue(TurretRegistry.CARRIED);
+				level.setBlock(worldPosition, next, carried ? 2 | 16 : 3);
+				TurretRingBlockEntity ring = carried ? TurretFrames.ringAt(level, worldPosition) : null;
+				if (ring != null) {
+					ring.refreshStandIn(worldPosition, next.setValue(TurretRegistry.CARRIED, false));
+				}
 			}
 		}
 		if (!level.isClientSide() && level.getGameTime() % 100L == 0L && getBlockState().hasProperty(TurretRegistry.CARRIED)
