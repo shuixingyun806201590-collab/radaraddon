@@ -33,8 +33,10 @@ public final class ParaP3BodyProbe {
     static final boolean STATS = Boolean.getBoolean("para.bodyprobe"), CANCEL = Boolean.getBoolean("para.cancelpre");
     static boolean added, printed;
     static int seenPre, cancelled;
-    /** pose name -> {ticks, ticks with body, max |lean|, max |roll|, max drop} */
+    /** pose name -> {ticks, ticks with body, max |lean|, max |roll|, max drop, max drop increase tick to tick (same pose)} */
     static final Map<String, double[]> BY = new TreeMap<>();
+    /** per trooper: {pose, drop} last tick (NaN drop: no body) */
+    static final Map<java.util.UUID, double[]> LAST = new java.util.HashMap<>();
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent e) {
@@ -51,7 +53,10 @@ public final class ParaP3BodyProbe {
                 int p = com.yourname.radaraddon.para.client.ParatrooperPoses.pose(t);
                 if (p < 0) continue;
                 float[] b = com.yourname.radaraddon.para.client.ParatrooperPoses.body(t, 1.0F);
-                double[] s = BY.computeIfAbsent(ParaP3Client.poseName(p), k -> new double[5]);
+                double[] s = BY.computeIfAbsent(ParaP3Client.poseName(p), k -> new double[6]);
+                double drop = b == null ? Double.NaN : b[2];
+                double[] was = LAST.put(t.getUUID(), new double[]{p, drop});
+                if (was != null && was[0] == p && !Double.isNaN(was[1]) && !Double.isNaN(drop)) s[5] = Math.max(s[5], drop - was[1]);
                 s[0]++;
                 if (b != null) {
                     s[1]++;
@@ -63,10 +68,10 @@ public final class ParaP3BodyProbe {
         }
         if (ParaP3Flow.stopped && !printed) {
             printed = true;
-            StringBuilder sb = new StringBuilder("P3-BODY per pose {ticks, with body, max|lean|, max|roll|, max drop}:");
+            StringBuilder sb = new StringBuilder("P3-BODY per pose {ticks, with body, max|lean|, max|roll|, max drop, max drop rise a tick}:");
             for (Map.Entry<String, double[]> en : BY.entrySet()) {
                 double[] s = en.getValue();
-                sb.append(String.format(Locale.ROOT, " %s {%d, %d, %.3f, %.3f, %.3f}", en.getKey(), (int) s[0], (int) s[1], s[2], s[3], s[4]));
+                sb.append(String.format(Locale.ROOT, " %s {%d, %d, %.3f, %.3f, %.3f, %.3f}", en.getKey(), (int) s[0], (int) s[1], s[2], s[3], s[4], s[5]));
             }
             com.yourname.radaraddon.RadarAddonMod.LOGGER.info(sb.toString());
             com.yourname.radaraddon.RadarAddonMod.LOGGER.info(String.format(Locale.ROOT, "P3-CANCEL Pre of paratroopers with a body pose seen %d, cancelled %d", seenPre, cancelled));
