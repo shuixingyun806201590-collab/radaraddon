@@ -53,9 +53,9 @@ public final class CrewGunHud {
     @SubscribeEvent
     public static void pre(RenderGuiOverlayEvent.Pre e) {
         if (!CrewGunView.active()) {                                       // user 11-19: third person - our marks in the crosshair's place
-            if (CrewGunView.thirdPerson() && e.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())) {
-                third(e.getGuiGraphics(), (float) e.getPartialTick());
-                e.setCanceled(true);
+            if (CrewGunView.thirdPerson()) {                               // and, as an arcade tank view, no hotbar / bars
+                if (e.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())) third(e.getGuiGraphics(), (float) e.getPartialTick());
+                if (HIDDEN.contains(e.getOverlay().id())) e.setCanceled(true);
             }
             return;
         }
@@ -178,32 +178,32 @@ public final class CrewGunHud {
     }
 
     /**
-     * User 11-19 ("第三人称也支持开炮", kept small): the aim circle at the screen centre (what the gun lays on), the gun marker -
-     * the predicted impact ({@link CrewImpactMark}), projected with the third-person camera (in the circle when laid) - and one line: the next round, loaded / loading, why it would not fire.
+     * User 11-19 ("至少你得给我整成主流的坦克游戏的第三人称"): third person as an arcade tank game - a thin reticle with four ticks at
+     * the screen centre (what the gun lays on; green when laid and loaded), the reload arc around it (fills over the load cycle,
+     * {@link CrewReloadClock}; full = loaded), the predicted impact ({@link CrewImpactMark}: a small ring and dot, inside the
+     * reticle when laid), the round type and count small under it, and why it would not fire when that is not the reload.
      */
     static void third(GuiGraphics g, float pt) {
         Minecraft mc = Minecraft.getInstance();
         CrewGunStatusPacket s = CrewGunView.status();
         if (s == null || mc.player == null) return;
         int w = g.guiWidth(), h = g.guiHeight(), cx = w / 2, cy = h / 2;
-        boolean ready = (s.flags & CrewGunStatusPacket.F_LAID) != 0 && (s.flags & CrewGunStatusPacket.F_LOADED) != 0;
+        boolean loaded = (s.flags & CrewGunStatusPacket.F_LOADED) != 0;
+        boolean ready = (s.flags & CrewGunStatusPacket.F_LAID) != 0 && loaded;
         int col = ready ? GREEN : WHITE;
-        net.minecraft.client.Camera cam0 = mc.gameRenderer.getMainCamera();
-        double k = com.yourname.radaraddon.crew.CrewSightRules.markScale(cam0.getPosition().distanceTo(mc.player.getEyePosition(pt)));
-        int rad = (int) Math.round(7 * k);
-        for (int pass = 0; pass < 2; pass++) {                              // the aim circle: a dark outline, then the ring
-            int c = pass == 0 ? 0xA0000000 : col, t = pass == 0 ? 2 : 1;
-            int n = Math.max(24, rad * 6);
-            for (int i = 0; i < n; i++) {
-                double a = i * 2 * Math.PI / n;
-                int x = cx + (int) Math.round(rad * Math.cos(a)), y = cy + (int) Math.round(rad * Math.sin(a));
-                g.fill(x - t / 2, y - t / 2, x - t / 2 + t, y - t / 2 + t, c);
-            }
+        for (int pass = 0; pass < 2; pass++) {                              // the reticle: a dark outline, then the ring and ticks
+            int c = pass == 0 ? 0x90000000 : col, o = pass == 0 ? 1 : 0;
+            ring(g, cx + o, cy + o, RETICLE, 1, c);
+            g.fill(cx + o, cy - RETICLE - 6 + o, cx + 1 + o, cy - RETICLE - 2 + o, c);
+            g.fill(cx + o, cy + RETICLE + 3 + o, cx + 1 + o, cy + RETICLE + 7 + o, c);
+            g.fill(cx - RETICLE - 6 + o, cy + o, cx - RETICLE - 2 + o, cy + 1 + o, c);
+            g.fill(cx + RETICLE + 3 + o, cy + o, cx + RETICLE + 7 + o, cy + 1 + o, c);
         }
-        g.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xA0000000);
-        g.fill(cx, cy, cx + 1, cy + 1, col);
+        double arc = CrewReloadClock.arc(mc, pt);                           // the reload arc, clockwise from the top
+        ring(g, cx, cy, ARC, 1, 0x50000000);
+        if (arc > 0) ring(g, cx, cy, ARC, arc, arc >= 1 ? GREEN : AMBER);
         // user 11-19 ("没有命中黄色的圈"): the gun marker is the predicted impact (CrewImpactMark) - a small ring and dot, inside the
-        // circle when laid; before it is known, along the barrel as far as the aimed point
+        // reticle when laid; before it is known, along the barrel as far as the aimed point
         Vec3 mark = CrewImpactMark.lastImpact();
         if (mark == null) {
             rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity poce = CrewGunView.gunEntity(mc);
@@ -217,22 +217,39 @@ public final class CrewGunHud {
             org.joml.Vector3f lv = cam.getLookVector();
             double[] p = CrewBoreMark.screen(cam.getPosition(), new Vec3(lv.x(), lv.y(), lv.z()), mark, CrewImpactMark.fovDeg(mc), w, h);
             if (p != null && com.yourname.radaraddon.crew.CrewSightRules.onScreen(p[2], p[0], p[1], w, h)) {
-                int bx = (int) Math.round(p[0]), by = (int) Math.round(p[1]), br = Math.max(2, (int) Math.round(3 * k));
-                CrewBoreMark.impact(g, bx + 1, by + 1, br, 0xA0000000);         // a dark shadow, then the mark
-                CrewBoreMark.impact(g, bx, by, br, ready ? GREEN : BARREL);
+                int bx = (int) Math.round(p[0]), by = (int) Math.round(p[1]);
+                CrewBoreMark.impact(g, bx + 1, by + 1, 3, 0xA0000000);          // a dark shadow, then the mark
+                CrewBoreMark.impact(g, bx, by, 3, ready ? GREEN : BARREL);
             }
         }
         Font f = mc.font;
-        String kind = (s.flags & CrewGunStatusPacket.F_HE) != 0 ? "HE" : "AP";
-        Component line = Component.translatable(com.yourname.radaraddon.crew.CrewSightRules.loadKey(com.yourname.radaraddon.crew.CrewSightRules.loadLine((s.flags & CrewGunStatusPacket.F_LOADED) != 0, s.reason)))
-                .append(" | " + kind + " " + ((s.flags & CrewGunStatusPacket.F_HE) != 0 ? s.he : s.ap));
-        if (s.reason != CrewGunRules.R_NONE && !ready) line = line.copy().append(" | ").append(Component.translatable("crew.radaraddon.gun_why." + s.reason));
+        boolean he = (s.flags & CrewGunStatusPacket.F_HE) != 0;
+        small(g, f, Component.literal((he ? "HE " : "AP ") + (he ? s.he : s.ap)), cx, cy + ARC + 6, loaded ? GREEN : WHITE);
+        if (s.reason != CrewGunRules.R_NONE && s.reason != CrewGunRules.R_RELOADING && s.reason != CrewGunRules.R_AUTOLOAD && !ready)
+            small(g, f, Component.translatable("crew.radaraddon.gun_why." + s.reason), cx, cy + ARC + 14, AMBER);
+    }
+
+    /** Third person: the reticle's radius and the reload arc's (GUI px). */
+    static final int RETICLE = 7, ARC = 11;
+
+    /** A thin ring of radius {@code r} at x, y - the first {@code frac} of it, clockwise from the top. */
+    static void ring(GuiGraphics g, int x, int y, int r, double frac, int col) {
+        int n = Math.max(24, r * 8), m = (int) Math.round(n * Math.max(0, Math.min(1, frac)));
+        for (int i = 0; i < m; i++) {
+            double a = i * 2 * Math.PI / n;
+            int px = x + (int) Math.round(r * Math.sin(a)), py = y - (int) Math.round(r * Math.cos(a));
+            g.fill(px, py, px + 1, py + 1, col);
+        }
+    }
+
+    /** A small (0.75) centred line with a shade behind it, its top at {@code y}. */
+    static void small(GuiGraphics g, Font f, Component c, int cx, int y, int col) {
         g.pose().pushPose();
-        g.pose().translate(cx, h - 62, 0);
+        g.pose().translate(cx, y, 0);
         g.pose().scale(0.75f, 0.75f, 1f);
-        int tw = f.width(line);
+        int tw = f.width(c);
         g.fill(-tw / 2 - 2, -1, tw / 2 + 2, 9, SHADE);
-        g.drawString(f, line, -tw / 2, 0, (s.flags & CrewGunStatusPacket.F_LOADED) != 0 ? GREEN : WHITE, false);
+        g.drawString(f, c, -tw / 2, 0, col, false);
         g.pose().popPose();
     }
 

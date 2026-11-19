@@ -373,9 +373,15 @@ public final class CrewGunView {
         return at;
     }
 
-    /** An entity riding one of the own vehicle's crew seats (the gunner included): not a target. */
+    /**
+     * An entity of the own vehicle - riding one of its crew seats (the gunner included), or living on / carried by its ship
+     * (the gun, the turret's parts, a contraption on it; user 11-19 "主流坦克游戏的第三人称": the aim ignores the own vehicle): not a target.
+     */
     static boolean ownVehicle(Minecraft mc, Entity e, long shipId) {
         if (e == mc.player) return true;
+        Object on = VsPhysics.shipAt(mc.level, e.blockPosition());
+        if (on == null) on = VsPhysics.entityShip(e);
+        if (on != null && VsPhysics.shipId(on) == shipId) return true;
         if (!(e.getVehicle() instanceof CrewSeatEntity se)) return false;
         Object ship = VsPhysics.shipAt(mc.level, se.blockPosition());
         if (ship == null) ship = VsPhysics.entityShip(se);

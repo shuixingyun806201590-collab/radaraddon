@@ -875,17 +875,28 @@ public class CrewChecks {
             "ballistics: the breech round, else the last one read, else the spec");
     ok(CrewSightRules.ballisticsChanged(prb, null) && !CrewSightRules.ballisticsChanged(prb, prb.clone()) && !CrewSightRules.ballisticsChanged(null, null)
             && CrewSightRules.ballisticsChanged(spec, new double[]{8, -0.05, 0.01, 1}) && CrewSightRules.ballisticsChanged(spec, prb), "ballistics: changed");
-    ok(near(CrewSightRules.gunnerCamDistance(3), 5) && near(CrewSightRules.gunnerCamDistance(1), 5) && near(CrewSightRules.gunnerCamDistance(8), 7)
-            && near(CrewSightRules.gunnerCamDistance(40), 9) && near(CrewSightRules.gunnerCamDistance(Double.NaN), 5), "gunner cam: ~5 blocks, gently longer for a bigger turret, at most 9");
-    ok(near(CrewSightRules.gunnerPitch(-80), -35) && near(CrewSightRules.gunnerPitch(60), 20) && near(CrewSightRules.gunnerPitch(10), 10)
-            && near(CrewSightRules.gunnerPitch(Double.NaN), 0), "gunner cam: pitch 35 up .. 20 down (no bird's-eye)");
-    double[] gcz = CrewSightRules.gunnerCam(new double[]{0, 0, 0}, new double[]{0, 0, 1}, 5);
+    ok(near(CrewSightRules.gunnerCamBase(5), 13) && near(CrewSightRules.gunnerCamBase(7), 16.6) && near(CrewSightRules.gunnerCamBase(1), 6)
+            && near(CrewSightRules.gunnerCamBase(40), 30) && near(CrewSightRules.gunnerCamBase(Double.NaN), 13), "gunner cam: 1.8 x the hull's longest side + 4, 6..30");
+    ok(near(CrewSightRules.gunnerZoom(1, 1), 0.9) && near(CrewSightRules.gunnerZoom(1, -1), 1.1) && near(CrewSightRules.gunnerZoom(1, -20), 1.8)
+            && near(CrewSightRules.gunnerZoom(1.8, 20), 0.6) && near(CrewSightRules.gunnerZoom(0.6, -4), 1.0) && near(CrewSightRules.gunnerZoom(Double.NaN, 0), 1),
+            "gunner cam: the wheel zooms 0.6 .. 1.8 in 0.1 steps, up = closer, back to 1 exactly");
+    ok(near(CrewSightRules.gunnerPitch(-80), -25) && near(CrewSightRules.gunnerPitch(60), 40) && near(CrewSightRules.gunnerPitch(10), 10)
+            && near(CrewSightRules.gunnerPitch(Double.NaN), 0), "gunner cam: pitch 25 up .. 40 down");
+    double[] gcz = CrewSightRules.gunnerCam(new double[]{0, 0, 0}, new double[]{0, 0, 1}, 13);
     double gs = Math.sin(Math.toRadians(20)), gk = Math.cos(Math.toRadians(20));
-    double[] gcd = CrewSightRules.gunnerCam(new double[]{10, 70, 10}, new double[]{0, -gs, gk}, 5);
-    ok(near(gcz[0], 0) && near(gcz[1], 1.3) && near(gcz[2], -5) && near(gcd[1], 70 + 5 * gs + 1.3) && near(gcd[2], 10 - 5 * gk),
-            "gunner cam: behind the pivot along the look, 1.3 above");
+    double[] gcd = CrewSightRules.gunnerCam(new double[]{10, 70, 10}, new double[]{0, -gs, gk}, 13);
+    ok(near(gcz[0], 0) && near(gcz[1], 13 * CrewSightRules.GUNNER_CAM_RISE) && near(gcz[2], -13) && near(gcd[1], 70 + 13 * gs + 13 * CrewSightRules.GUNNER_CAM_RISE)
+            && near(gcd[2], 10 - 13 * gk), "gunner cam: orbits the pivot - behind it along the look, raised a fifth of the distance");
+    ok(near(CrewSightRules.gunnerPullIn(13, Double.NaN), 13) && near(CrewSightRules.gunnerPullIn(13, 8), 7.7) && near(CrewSightRules.gunnerPullIn(13, 1), 3)
+            && near(CrewSightRules.gunnerPullIn(13, 20), 13) && near(CrewSightRules.gunnerPullIn(2, 1), 2), "gunner cam: pulled in 0.3 short of a hit, never nearer than 3");
     ok(near(CrewSightRules.follow(Double.NaN, 5, 0.1, 0.12), 5) && near(CrewSightRules.follow(0, 10, 0.12, 0.12), 10 * (1 - Math.exp(-1)))
-            && near(CrewSightRules.follow(3, 10, 0, 0.12), 3) && CrewSightRules.follow(0, 10, 5, 0.12) <= 10, "gunner cam: the pivot spring (no overshoot)");
+            && near(CrewSightRules.follow(3, 10, 0, 0.12), 3) && CrewSightRules.follow(0, 10, 5, 0.12) <= 10, "gunner cam: the springs (no overshoot)");
+    ok(near(CrewSightRules.reloadArc(true, CrewGunRules.R_NONE, 0, 140), 1) && near(CrewSightRules.reloadArc(false, CrewGunRules.R_RELOADING, 70, 140), 0.5)
+            && near(CrewSightRules.reloadArc(false, CrewGunRules.R_AUTOLOAD, 500, 140), 0.97) && near(CrewSightRules.reloadArc(false, CrewGunRules.R_NO_AMMO, 70, 140), 0)
+            && near(CrewSightRules.reloadArc(false, CrewGunRules.R_NO_HE, 70, 140), 0) && near(CrewSightRules.reloadArc(false, CrewGunRules.R_RELOADING, 70, Double.NaN), 0.5)
+            && near(CrewSightRules.reloadArc(false, CrewGunRules.R_RELOADING, -5, 140), 0), "reload arc: full when loaded, empty with nothing to load, else time over the cycle (short of full)");
+    ok(near(CrewSightRules.learnReload(140, 100), 100) && near(CrewSightRules.learnReload(140, 5), 140) && near(CrewSightRules.learnReload(140, 5000), 140),
+            "reload arc: learns a seen cycle, ignores nonsense");
     ok(CrewSightRules.thirdAimFar(3, 0, -10) && !CrewSightRules.thirdAimFar(50, -5, -10) && CrewSightRules.thirdAimFar(50, -12, -10)
             && !CrewSightRules.thirdAimFar(50, -10.2, -10) && !CrewSightRules.thirdAimFar(50, -20, Double.NaN) && CrewSightRules.thirdAimFar(Double.NaN, 0, -10),
             "third person: next to the gun or below its depression - aim along the camera line instead");
