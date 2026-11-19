@@ -53,4 +53,14 @@
 - 整合线的 `CranePartRenderer` 新引用了 `limb/art/LimbHingeRender`，炮塔容器测试台因此编不过；在 `tools/ai/turret/realgame/build.sh.txt` 里加了空替身（只动测试台）。
 - 合并后复跑（运行已验·容器）：支撑臂 + 弹药架 10 过 0 败（[日志](evidence/turret-scope-rest/support-rack-run4-merged-log.txt)）；原有全套 162 过 0 败（[日志](evidence/turret-scope-rest/turret-test-run42-main-suite-merged-log.txt)）；纯测试 94 过 0 败。
 
+## 返修：支撑臂穿过炮手（用户 11-19 截图，CREW 转达；分支 `fix/turret-scope-rest-seat`，基于整合线 `f2e5ab3ad`）
+- **问题**：炮镜正下方是炮手座时，底托的托盘和横梁（炮镜格底面附近）正好穿过坐着的炮手的上半身。
+- **改法**：耳轴新增方块状态 `support_side`（布尔，默认 false，只追加）。炮镜正下方那格是方块标签 `radaraddon:turret_crew_space`（三种乘员座、`crew_seat_loader`、`#create:seats`，都写可选）时置 true，支撑臂换成**侧面夹持**：沿炮镜格靠炮一侧的一根横轨（栓在轴承座上）+ 跨炮镜格前后两面的两只夹爪，全部在 y 25..27（炮镜格内 0.56–0.69 高）。没有座位时仍是底托。检测和底托共用同一个每 10 刻的检查。
+- **乘员空间**：座位那一格 + 炮镜格下半格（y < 24）这一列。生成器里有 `grip_clear` 检查：夹持模型任何部件落进这一列就中止生成。
+- **验证（运行已验·容器，[日志](evidence/turret-scope-rest/support-run6-seat-grip-log.txt)，13 过 0 败）**：标签方块（橡木楼梯代替座位）放在炮镜下 → `support=right_back, support_side=true`；拿走 → `support_side=false`；其余六个位置无座位时都是底托。[截图](evidence/turret-scope-rest/support-seat-grip.png)：夹持臂在"座位"上方的炮镜格上半部，座位那一列里没有部件。原有容器全套第 43 轮 162 过 0 败（[日志](evidence/turret-scope-rest/turret-test-run43-main-suite-seat-fix-log.txt)）。
+- **没验 / 运行待验**：
+  - 容器测试模组里没有乘员座和现代炮镜，**"坐上炮手座、第三人称和侧面截图确认不穿人"做不了**，要在游戏里用 paota 原布局看。
+  - 轴承座本体（原有固定炮架）在炮正右 / 正左那一格里伸进 3 px（x 17..19，y 19..29）。炮镜和座位在炮的**正侧面**（不是斜后）时，这 3 px 仍在座位那一列里——这是耳轴本体，不是支撑臂，本次没动。paota 布局是斜后，不受影响。
+  - **已激活的炮塔要收起再激活一次**才换成夹持臂（激活期间画的是占位格，带着激活那一刻的状态）。
+
 ## 审查结论（审查者填）

@@ -1,0 +1,339 @@
+{
+  "credit": "PL-023 turret trunnion sight grip left, green (tools/ai/gen_turret_trunnion_art.py)",
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "radaraddon:block/turret_trunnion_grip_left_green",
+    "tex": "radaraddon:block/turret_trunnion_grip_left_green"
+  },
+  "elements": [
+    {
+      "name": "grip_rail",
+      "from": [
+        -3.1000000000000014,
+        25,
+        0
+      ],
+      "to": [
+        -0.8999999999999986,
+        27,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.5,
+            13.5,
+            1.6,
+            14.5
+          ],
+          "texture": "#tex"
+        },
+        "south": {
+          "uv": [
+            0.5,
+            13.5,
+            1.6,
+            14.5
+          ],
+          "texture": "#tex"
+        },
+        "west": {
+          "uv": [
+            0.5,
+            9.5,
+            8.5,
+            10.5
+          ],
+          "texture": "#tex"
+        },
+        "east": {
+          "uv": [
+            0.5,
+            9.5,
+            8.5,
+            10.5
+          ],
+          "texture": "#tex"
+        },
+        "up": {
+          "uv": [
+            0.5,
+            0.5,
+            1.6,
+            8.5
+          ],
+          "texture": "#tex"
+        },
+        "down": {
+          "uv": [
+            3.0,
+            0.5,
+            4.1,
+            8.5
+          ],
+          "texture": "#tex"
+        }
+      }
+    },
+    {
+      "name": "grip_jaw_a",
+      "from": [
+        -15,
+        25,
+        0
+      ],
+      "to": [
+        -3.1000000000000014,
+        27,
+        1.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9.5,
+            9.5,
+            15.45,
+            10.5
+          ],
+          "texture": "#tex"
+        },
+        "south": {
+          "uv": [
+            9.5,
+            9.5,
+            15.45,
+            10.5
+          ],
+          "texture": "#tex"
+        },
+        "west": {
+          "uv": [
+            3.0,
+            13.5,
+            3.75,
+            14.5
+          ],
+          "texture": "#tex"
+        },
+        "up": {
+          "uv": [
+            0.5,
+            11.5,
+            6.45,
+            12.25
+          ],
+          "texture": "#tex"
+        },
+        "down": {
+          "uv": [
+            7.5,
+            11.5,
+            13.45,
+            12.25
+          ],
+          "texture": "#tex"
+        }
+      }
+    },
+    {
+      "name": "grip_jaw_b",
+      "from": [
+        -15,
+        25,
+        14.5
+      ],
+      "to": [
+        -3.1000000000000014,
+        27,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9.5,
+            9.5,
+            15.45,
+            10.5
+          ],
+          "texture": "#tex"
+        },
+        "south": {
+          "uv": [
+            9.5,
+            9.5,
+            15.45,
+            10.5
+          ],
+          "texture": "#tex"
+        },
+        "west": {
+          "uv": [
+            3.0,
+            13.5,
+            3.75,
+            14.5
+          ],
+          "texture": "#tex"
+        },
+        "up": {
+          "uv": [
+            0.5,
+            11.5,
+            6.45,
+            12.25
+          ],
+          "texture": "#tex"
+        },
+        "down": {
+          "uv": [
+            7.5,
+            11.5,
+            13.45,
+            12.25
+          ],
+          "texture": "#tex"
+        }
+      }
+    },
+    {
+      "name": "grip_pad_a",
+      "from": [
+        -15,
+        24.5,
+        1.5
+      ],
+      "to": [
+        -14,
+        27.5,
+        3
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.5,
+            0.5,
+            8.0,
+            2.0
+          ],
+          "texture": "#tex"
+        },
+        "south": {
+          "uv": [
+            7.5,
+            0.5,
+            8.0,
+            2.0
+          ],
+          "texture": "#tex"
+        },
+        "west": {
+          "uv": [
+            5.5,
+            0.5,
+            6.25,
+            2.0
+          ],
+          "texture": "#tex"
+        },
+        "east": {
+          "uv": [
+            5.5,
+            0.5,
+            6.25,
+            2.0
+          ],
+          "texture": "#tex"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            13.5,
+            5.5,
+            14.25
+          ],
+          "texture": "#tex"
+        },
+        "down": {
+          "uv": [
+            6.5,
+            13.5,
+            7.0,
+            14.25
+          ],
+          "texture": "#tex"
+        }
+      }
+    },
+    {
+      "name": "grip_pad_b",
+      "from": [
+        -15,
+        24.5,
+        13
+      ],
+      "to": [
+        -14,
+        27.5,
+        14.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.5,
+            0.5,
+            8.0,
+            2.0
+          ],
+          "texture": "#tex"
+        },
+        "south": {
+          "uv": [
+            7.5,
+            0.5,
+            8.0,
+            2.0
+          ],
+          "texture": "#tex"
+        },
+        "west": {
+          "uv": [
+            5.5,
+            0.5,
+            6.25,
+            2.0
+          ],
+          "texture": "#tex"
+        },
+        "east": {
+          "uv": [
+            5.5,
+            0.5,
+            6.25,
+            2.0
+          ],
+          "texture": "#tex"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            13.5,
+            5.5,
+            14.25
+          ],
+          "texture": "#tex"
+        },
+        "down": {
+          "uv": [
+            6.5,
+            13.5,
+            7.0,
+            14.25
+          ],
+          "texture": "#tex"
+        }
+      }
+    }
+  ],
+  "ambientocclusion": false
+}

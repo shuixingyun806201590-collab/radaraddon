@@ -53,6 +53,14 @@ public final class TurretRegistry {
 	/** A gun trunnion's support arm for a sight block beside its gun (default none; appended, old saves read none). */
 	public static final net.minecraft.world.level.block.state.properties.EnumProperty<TurretSupport> SUPPORT =
 			net.minecraft.world.level.block.state.properties.EnumProperty.create("support", TurretSupport.class);
+	/**
+	 * The support arm holds the sight from the side (user 11-19: the tray under the sight cut through the gunner sitting
+	 * below it): set when a seat stands under the sight. Default false; appended, old saves read false.
+	 */
+	public static final net.minecraft.world.level.block.state.properties.BooleanProperty SUPPORT_SIDE =
+			net.minecraft.world.level.block.state.properties.BooleanProperty.create("support_side");
+	/** Blocks someone sits in: under a sight, the trunnion's support arm keeps out of the space above them. */
+	public static final TagKey<Block> CREW_SPACE = BlockTags.create(new ResourceLocation("radaraddon", "turret_crew_space"));
 	/** Blocks a trunnion holds up with its support arm when they stand beside its gun (the modern gun sight). */
 	public static final TagKey<Block> SCOPE_REST = BlockTags.create(new ResourceLocation("radaraddon", "turret_scope_rest"));
 	public static final net.minecraft.world.level.block.state.properties.BooleanProperty CARRIED =

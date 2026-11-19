@@ -23,7 +23,8 @@
         "carried": "false",
         "facing": "north",
         "paint": "tan",
-        "support": "right"
+        "support": "right",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right"
@@ -34,7 +35,20 @@
         "carried": "false",
         "facing": "north",
         "paint": "tan",
-        "support": "right_back"
+        "support": "right",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "tan",
+        "support": "right_back",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_back"
@@ -45,7 +59,20 @@
         "carried": "false",
         "facing": "north",
         "paint": "tan",
-        "support": "right_front"
+        "support": "right_back",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_back"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "tan",
+        "support": "right_front",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_front"
@@ -56,7 +83,20 @@
         "carried": "false",
         "facing": "north",
         "paint": "tan",
-        "support": "left"
+        "support": "right_front",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_front"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "tan",
+        "support": "left",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left"
@@ -67,7 +107,20 @@
         "carried": "false",
         "facing": "north",
         "paint": "tan",
-        "support": "left_back"
+        "support": "left",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "tan",
+        "support": "left_back",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_back"
@@ -78,10 +131,35 @@
         "carried": "false",
         "facing": "north",
         "paint": "tan",
-        "support": "left_front"
+        "support": "left_back",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_back"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "tan",
+        "support": "left_front",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_front"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "tan",
+        "support": "left_front",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_front"
       }
     },
     {
@@ -99,7 +177,8 @@
         "carried": "false",
         "facing": "north",
         "paint": "green",
-        "support": "right"
+        "support": "right",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_green"
@@ -110,7 +189,20 @@
         "carried": "false",
         "facing": "north",
         "paint": "green",
-        "support": "right_back"
+        "support": "right",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_green"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "green",
+        "support": "right_back",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_back_green"
@@ -121,7 +213,20 @@
         "carried": "false",
         "facing": "north",
         "paint": "green",
-        "support": "right_front"
+        "support": "right_back",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_back_green"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "green",
+        "support": "right_front",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_front_green"
@@ -132,7 +237,20 @@
         "carried": "false",
         "facing": "north",
         "paint": "green",
-        "support": "left"
+        "support": "right_front",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_front_green"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "green",
+        "support": "left",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_green"
@@ -143,7 +261,20 @@
         "carried": "false",
         "facing": "north",
         "paint": "green",
-        "support": "left_back"
+        "support": "left",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_green"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "green",
+        "support": "left_back",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_back_green"
@@ -154,7 +285,20 @@
         "carried": "false",
         "facing": "north",
         "paint": "green",
-        "support": "left_front"
+        "support": "left_back",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_back_green"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "green",
+        "support": "left_front",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_front_green"
@@ -163,6 +307,18 @@
     {
       "when": {
         "carried": "false",
+        "facing": "north",
+        "paint": "green",
+        "support": "left_front",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_front_green"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
         "facing": "east",
         "paint": "tan"
       },
@@ -176,7 +332,8 @@
         "carried": "false",
         "facing": "east",
         "paint": "tan",
-        "support": "right"
+        "support": "right",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right",
@@ -188,7 +345,21 @@
         "carried": "false",
         "facing": "east",
         "paint": "tan",
-        "support": "right_back"
+        "support": "right",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "tan",
+        "support": "right_back",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_back",
@@ -200,7 +371,21 @@
         "carried": "false",
         "facing": "east",
         "paint": "tan",
-        "support": "right_front"
+        "support": "right_back",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_back",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "tan",
+        "support": "right_front",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_front",
@@ -212,7 +397,21 @@
         "carried": "false",
         "facing": "east",
         "paint": "tan",
-        "support": "left"
+        "support": "right_front",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_front",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "tan",
+        "support": "left",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left",
@@ -224,7 +423,21 @@
         "carried": "false",
         "facing": "east",
         "paint": "tan",
-        "support": "left_back"
+        "support": "left",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "tan",
+        "support": "left_back",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_back",
@@ -236,10 +449,37 @@
         "carried": "false",
         "facing": "east",
         "paint": "tan",
-        "support": "left_front"
+        "support": "left_back",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_back",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "tan",
+        "support": "left_front",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_front",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "tan",
+        "support": "left_front",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_front",
         "y": 90
       }
     },
@@ -259,7 +499,8 @@
         "carried": "false",
         "facing": "east",
         "paint": "green",
-        "support": "right"
+        "support": "right",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_green",
@@ -271,7 +512,21 @@
         "carried": "false",
         "facing": "east",
         "paint": "green",
-        "support": "right_back"
+        "support": "right",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_green",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "green",
+        "support": "right_back",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_back_green",
@@ -283,7 +538,21 @@
         "carried": "false",
         "facing": "east",
         "paint": "green",
-        "support": "right_front"
+        "support": "right_back",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_back_green",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "green",
+        "support": "right_front",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_front_green",
@@ -295,7 +564,21 @@
         "carried": "false",
         "facing": "east",
         "paint": "green",
-        "support": "left"
+        "support": "right_front",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_front_green",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "green",
+        "support": "left",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_green",
@@ -307,7 +590,21 @@
         "carried": "false",
         "facing": "east",
         "paint": "green",
-        "support": "left_back"
+        "support": "left",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_green",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "green",
+        "support": "left_back",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_back_green",
@@ -319,10 +616,37 @@
         "carried": "false",
         "facing": "east",
         "paint": "green",
-        "support": "left_front"
+        "support": "left_back",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_back_green",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "green",
+        "support": "left_front",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_front_green",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "green",
+        "support": "left_front",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_front_green",
         "y": 90
       }
     },
@@ -342,7 +666,8 @@
         "carried": "false",
         "facing": "south",
         "paint": "tan",
-        "support": "right"
+        "support": "right",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right",
@@ -354,7 +679,21 @@
         "carried": "false",
         "facing": "south",
         "paint": "tan",
-        "support": "right_back"
+        "support": "right",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "tan",
+        "support": "right_back",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_back",
@@ -366,7 +705,21 @@
         "carried": "false",
         "facing": "south",
         "paint": "tan",
-        "support": "right_front"
+        "support": "right_back",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_back",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "tan",
+        "support": "right_front",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_front",
@@ -378,7 +731,21 @@
         "carried": "false",
         "facing": "south",
         "paint": "tan",
-        "support": "left"
+        "support": "right_front",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_front",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "tan",
+        "support": "left",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left",
@@ -390,7 +757,21 @@
         "carried": "false",
         "facing": "south",
         "paint": "tan",
-        "support": "left_back"
+        "support": "left",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "tan",
+        "support": "left_back",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_back",
@@ -402,10 +783,37 @@
         "carried": "false",
         "facing": "south",
         "paint": "tan",
-        "support": "left_front"
+        "support": "left_back",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_back",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "tan",
+        "support": "left_front",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_front",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "tan",
+        "support": "left_front",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_front",
         "y": 180
       }
     },
@@ -425,7 +833,8 @@
         "carried": "false",
         "facing": "south",
         "paint": "green",
-        "support": "right"
+        "support": "right",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_green",
@@ -437,7 +846,21 @@
         "carried": "false",
         "facing": "south",
         "paint": "green",
-        "support": "right_back"
+        "support": "right",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_green",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "green",
+        "support": "right_back",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_back_green",
@@ -449,7 +872,21 @@
         "carried": "false",
         "facing": "south",
         "paint": "green",
-        "support": "right_front"
+        "support": "right_back",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_back_green",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "green",
+        "support": "right_front",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_front_green",
@@ -461,7 +898,21 @@
         "carried": "false",
         "facing": "south",
         "paint": "green",
-        "support": "left"
+        "support": "right_front",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_front_green",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "green",
+        "support": "left",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_green",
@@ -473,7 +924,21 @@
         "carried": "false",
         "facing": "south",
         "paint": "green",
-        "support": "left_back"
+        "support": "left",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_green",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "green",
+        "support": "left_back",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_back_green",
@@ -485,10 +950,37 @@
         "carried": "false",
         "facing": "south",
         "paint": "green",
-        "support": "left_front"
+        "support": "left_back",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_back_green",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "green",
+        "support": "left_front",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_front_green",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "green",
+        "support": "left_front",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_front_green",
         "y": 180
       }
     },
@@ -508,7 +1000,8 @@
         "carried": "false",
         "facing": "west",
         "paint": "tan",
-        "support": "right"
+        "support": "right",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right",
@@ -520,7 +1013,21 @@
         "carried": "false",
         "facing": "west",
         "paint": "tan",
-        "support": "right_back"
+        "support": "right",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "tan",
+        "support": "right_back",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_back",
@@ -532,7 +1039,21 @@
         "carried": "false",
         "facing": "west",
         "paint": "tan",
-        "support": "right_front"
+        "support": "right_back",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_back",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "tan",
+        "support": "right_front",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_front",
@@ -544,7 +1065,21 @@
         "carried": "false",
         "facing": "west",
         "paint": "tan",
-        "support": "left"
+        "support": "right_front",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_front",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "tan",
+        "support": "left",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left",
@@ -556,7 +1091,21 @@
         "carried": "false",
         "facing": "west",
         "paint": "tan",
-        "support": "left_back"
+        "support": "left",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "tan",
+        "support": "left_back",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_back",
@@ -568,10 +1117,37 @@
         "carried": "false",
         "facing": "west",
         "paint": "tan",
-        "support": "left_front"
+        "support": "left_back",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_back",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "tan",
+        "support": "left_front",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_front",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "tan",
+        "support": "left_front",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_front",
         "y": 270
       }
     },
@@ -591,7 +1167,8 @@
         "carried": "false",
         "facing": "west",
         "paint": "green",
-        "support": "right"
+        "support": "right",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_green",
@@ -603,7 +1180,21 @@
         "carried": "false",
         "facing": "west",
         "paint": "green",
-        "support": "right_back"
+        "support": "right",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_green",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "green",
+        "support": "right_back",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_back_green",
@@ -615,7 +1206,21 @@
         "carried": "false",
         "facing": "west",
         "paint": "green",
-        "support": "right_front"
+        "support": "right_back",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_back_green",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "green",
+        "support": "right_front",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_right_front_green",
@@ -627,7 +1232,21 @@
         "carried": "false",
         "facing": "west",
         "paint": "green",
-        "support": "left"
+        "support": "right_front",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_right_front_green",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "green",
+        "support": "left",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_green",
@@ -639,7 +1258,21 @@
         "carried": "false",
         "facing": "west",
         "paint": "green",
-        "support": "left_back"
+        "support": "left",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_green",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "green",
+        "support": "left_back",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_back_green",
@@ -651,10 +1284,37 @@
         "carried": "false",
         "facing": "west",
         "paint": "green",
-        "support": "left_front"
+        "support": "left_back",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_back_green",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "green",
+        "support": "left_front",
+        "support_side": "false"
       },
       "apply": {
         "model": "radaraddon:block/turret_trunnion_arm_left_front_green",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "green",
+        "support": "left_front",
+        "support_side": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_grip_left_front_green",
         "y": 270
       }
     }

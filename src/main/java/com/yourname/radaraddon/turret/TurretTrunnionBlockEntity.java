@@ -692,8 +692,9 @@ public class TurretTrunnionBlockEntity extends SmartBlockEntity implements Contr
 			// the support arm follows the sight beside the gun (a sight stands diagonally of this block: no neighbour update
 			// reaches it, so it is looked for). Not while a turret carries the block: its stand-in in the part was taken as it was.
 			TurretSupport want = TurretSupport.detect(level, worldPosition, facing());
-			if (want != getBlockState().getValue(TurretRegistry.SUPPORT)) {
-				level.setBlock(worldPosition, getBlockState().setValue(TurretRegistry.SUPPORT, want), 3);
+			boolean side = want.overSeat(level, worldPosition, facing());
+			if (want != getBlockState().getValue(TurretRegistry.SUPPORT) || side != getBlockState().getValue(TurretRegistry.SUPPORT_SIDE)) {
+				level.setBlock(worldPosition, getBlockState().setValue(TurretRegistry.SUPPORT, want).setValue(TurretRegistry.SUPPORT_SIDE, side), 3);
 			}
 		}
 		if (!level.isClientSide() && level.getGameTime() % 100L == 0L && getBlockState().hasProperty(TurretRegistry.CARRIED)

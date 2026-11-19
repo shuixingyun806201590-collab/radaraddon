@@ -1,0 +1,25 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "radaraddon:crew_seat_driver",
+      "required": false
+    },
+    {
+      "id": "radaraddon:crew_seat_gunner",
+      "required": false
+    },
+    {
+      "id": "radaraddon:crew_seat_commander",
+      "required": false
+    },
+    {
+      "id": "radaraddon:crew_seat_loader",
+      "required": false
+    },
+    {
+      "id": "#create:seats",
+      "required": false
+    }
+  ]
+}

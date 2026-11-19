@@ -427,8 +427,46 @@ def arm_elements(side, along):
     return e
 
 
-def arm_name(key, paint):
-    return f"{NAME}_arm_{key}" + ("" if paint == "tan" else f"_{paint}")
+CREW_TOP = 24.0     # a seated crewman under the sight: the seat's cell and the lower half of the sight's (y < 24) are his
+
+
+def grip_elements(side, along):
+    """The arm for a sight with a seat under it (user 11-19: the tray "cut the gunner in two" - his body is in the seat's
+    cell, his head in the lower half of the sight's). A clamp round the sight's upper half instead: a rail along the
+    gun's side of the sight's cell, level with the bearing housing it is bolted to, and two jaws across the cell's front
+    and back faces. Everything is at y 25..27 (0.56..0.69 up the sight's cell): nothing of it is in the seat's column
+    below the sight's upper half (checked in grip_clear)."""
+    c0 = -16 * along
+    e = [
+        el("grip_rail", (16.9, 25, min(4.9, c0)), (19.1, 27, max(11.1, c0 + 16))),
+        el("grip_jaw_a", (19.1, 25, c0), (31, 27, c0 + 1.5), faces=("north", "south", "east", "up", "down")),
+        el("grip_jaw_b", (19.1, 25, c0 + 14.5), (31, 27, c0 + 16), faces=("north", "south", "east", "up", "down")),
+        el("grip_pad_a", (30, 24.5, c0 + 1.5), (31, 27.5, c0 + 3), faces=("north", "south", "east", "west", "up", "down")),
+        el("grip_pad_b", (30, 24.5, c0 + 13), (31, 27.5, c0 + 14.5), faces=("north", "south", "east", "west", "up", "down")),
+    ]
+    grip_clear(e, along)
+    if side < 0:
+        for q in e:
+            (x0, y0, z0), (x1, y1, z1) = q["from"], q["to"]
+            m = el(q["name"], (16 - x1, y0, z0), (16 - x0, y1, z1), faces=tuple({"east": "west", "west": "east"}.get(d, d) for d in q["faces"]))
+            q.clear()
+            q.update(m)
+    return e
+
+
+def grip_clear(elems, along):
+    """No part of the grip (right-hand frame) in the crewman's space: the column of the sight's cell (x 16..32, the cell's
+    z range) below CREW_TOP. Fails the build otherwise."""
+    c0 = -16 * along
+    for q in elems:
+        (x0, y0, z0), (x1, y1, z1) = q["from"], q["to"]
+        in_column = x1 > 16 and x0 < 32 and z1 > c0 and z0 < c0 + 16
+        if in_column and y0 < CREW_TOP:
+            sys.exit(f"grip part {q['name']} reaches into the crew space (y {y0} < {CREW_TOP})")
+
+
+def arm_name(key, paint, grip=False):
+    return f"{NAME}_{'grip' if grip else 'arm'}_{key}" + ("" if paint == "tan" else f"_{paint}")
 
 
 def build_arms(paint):
@@ -440,6 +478,12 @@ def build_arms(paint):
         m = model(ae, name, f"PL-023 turret trunnion support arm {key}, {paint} (tools/ai/gen_turret_trunnion_art.py)", False)
         m["ambientocclusion"] = False                   # as the fixed carriage (TURRET-L1): it reaches outside its cell
         out.append((name, m, sheet))
+        ge = grip_elements(side, along)
+        gsheet = atlas(ge, fixed_colour, PAINTS[paint])
+        gname = arm_name(key, paint, True)
+        gm = model(ge, gname, f"PL-023 turret trunnion sight grip {key}, {paint} (tools/ai/gen_turret_trunnion_art.py)", False)
+        gm["ambientocclusion"] = False
+        out.append((gname, gm, gsheet))
     return out
 
 
@@ -455,10 +499,12 @@ def blockstate():
                 ap["y"] = y
             parts.append({"when": {"carried": "false", "facing": facing, "paint": paint}, "apply": ap})
             for key in SUPPORTS:
-                ap = {"model": f"radaraddon:block/{arm_name(key, paint)}"}
-                if y:
-                    ap["y"] = y
-                parts.append({"when": {"carried": "false", "facing": facing, "paint": paint, "support": key}, "apply": ap})
+                for grip in (False, True):
+                    ap = {"model": f"radaraddon:block/{arm_name(key, paint, grip)}"}
+                    if y:
+                        ap["y"] = y
+                    parts.append({"when": {"carried": "false", "facing": facing, "paint": paint, "support": key,
+                                           "support_side": "true" if grip else "false"}, "apply": ap})
     return {"multipart": parts}
 
 
