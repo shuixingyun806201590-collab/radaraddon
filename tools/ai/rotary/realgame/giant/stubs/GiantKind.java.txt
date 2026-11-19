@@ -1,0 +1,13 @@
+package com.yourname.radaraddon.giantshow;
+
+import net.minecraft.util.StringRepresentable;
+
+/** What a plain kit block is (its model in blockstates/giant_part.json). */
+public enum GiantKind implements StringRepresentable {
+	SPINE, CLAMP, CLAMP_FRONT, FEEDER, TRUNNION_W, TRUNNION_E, BARREL;
+
+	@Override
+	public String getSerializedName() {
+		return name().toLowerCase(java.util.Locale.ROOT);
+	}
+}

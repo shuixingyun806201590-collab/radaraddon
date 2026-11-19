@@ -1,0 +1,50 @@
+{
+ "variants": {
+  "axis=x,facing=up": {
+   "model": "radaraddon:block/rotary_giant/feeder_top",
+   "y": 90
+  },
+  "axis=x,facing=down": {
+   "model": "radaraddon:block/rotary_giant/feeder_top",
+   "x": 180,
+   "y": 90
+  },
+  "axis=x,facing=east": {
+   "model": "radaraddon:block/rotary_giant/feeder_side"
+  },
+  "axis=x,facing=south": {
+   "model": "radaraddon:block/rotary_giant/feeder_side",
+   "y": 90
+  },
+  "axis=x,facing=west": {
+   "model": "radaraddon:block/rotary_giant/feeder_side",
+   "y": 180
+  },
+  "axis=x,facing=north": {
+   "model": "radaraddon:block/rotary_giant/feeder_side",
+   "y": 270
+  },
+  "axis=z,facing=up": {
+   "model": "radaraddon:block/rotary_giant/feeder_top"
+  },
+  "axis=z,facing=down": {
+   "model": "radaraddon:block/rotary_giant/feeder_top",
+   "x": 180
+  },
+  "axis=z,facing=east": {
+   "model": "radaraddon:block/rotary_giant/feeder_side"
+  },
+  "axis=z,facing=south": {
+   "model": "radaraddon:block/rotary_giant/feeder_side",
+   "y": 90
+  },
+  "axis=z,facing=west": {
+   "model": "radaraddon:block/rotary_giant/feeder_side",
+   "y": 180
+  },
+  "axis=z,facing=north": {
+   "model": "radaraddon:block/rotary_giant/feeder_side",
+   "y": 270
+  }
+ }
+}

@@ -1,0 +1,43 @@
+#!/bin/bash
+# Builds the giant rotary cannon (ROT-2a) art showcase test mod for the TK-017 container real game: stubs/*.java.txt + resources
+# from art/cbc_rotary_cannon_20261117/build_giant_kit.py (assets.py.txt) + the ROT-1 ammo box block JSON + ROT-1 FX textures.
+# Env: RG (TK-017 workdir), REPO, CBCMS_JAR / CBC_JAR / CREATE_JAR (as for the art generator).
+set -e
+export JAVA_TOOL_OPTIONS=
+RG=${RG:?}
+REPO=${REPO:-$(cd "$(dirname "$0")/../../../../.." && pwd)}
+HERE=$REPO/tools/ai/rotary/realgame/giant
+J=/usr/lib/jvm/java-17-openjdk-amd64/bin
+T=$RG/giantmod
+rm -rf $T && mkdir -p $T/src $T/out $T/jar/META-INF
+for f in $HERE/stubs/*.java.txt; do b=$(basename $f .txt); cp $f $T/src/$b; done
+FML=$(find $RG/client/libraries -name "fmlcore-*.jar" -o -name "javafmllanguage-*.jar" -o -name "jsr305-*.jar" | tr '\n' ':')
+CP="$RG/mcdev/mc-forge-open.jar:$(cat $RG/cp.txt | tr ':' '\n' | grep -v mc-forge-official | tr '\n' ':')$FML$(cat $RG/modcp.txt)"
+$J/javac --release 17 -nowarn -encoding UTF-8 -proc:none -cp "$CP" -d $T/out $T/src/*.java 2>&1 | grep -v "^Note:" || true
+test -f $T/out/com/yourname/radaraddon/giantshow/GiantRenderer.class
+cp -r $T/out/* $T/jar/
+A=$T/jar/assets/radaraddon
+mkdir -p $A
+(cd $T && python3 -X utf8 $HERE/assets.py.txt $A $REPO)
+GJ=$REPO/docs/ai/assets/cbc_rotary_cannon_20261117/game_json
+mkdir -p $A/blockstates $A/models/block $A/textures/block
+cp $GJ/blockstates/rotary_ammo_box.json $A/blockstates/
+cp -r $GJ/models/block/rotary_ammo_box $A/models/block/
+cp -r $GJ/textures/block/rotary_ammo_box $A/textures/block/
+python3 $REPO/tools/ai/rotary/realgame/fx_textures.py.txt $A/textures/fx $REPO && rm -f $A/textures/fx/_fx_sheet.png
+cat > $T/jar/META-INF/mods.toml <<'TOML'
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="radaraddon"
+version="0.0.0-giant-showcase"
+displayName="ROT-2a giant art showcase"
+description="Container-only showcase of the giant rotary cannon art (not the weapon)"
+TOML
+printf '{"pack":{"description":"giant showcase","pack_format":15}}' > $T/jar/pack.mcmeta
+(cd $T/jar && $J/jar cf ../giantshow-official.jar .)
+LIBS=""; for m in $RG/game/mods/*.jar; do case $m in *lancetest*|*rotaryshow*|*giantshow*) ;; *) LIBS="$LIBS --lib $m";; esac; done
+$J/java -jar $RG/server/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar \
+  --input $T/giantshow-official.jar --output $T/giantshow.jar --names $RG/official2srg.tsrg --lib $RG/mcdev/mc-forge-official.jar $LIBS 2>&1 | tail -1
+ls -la $T/giantshow.jar

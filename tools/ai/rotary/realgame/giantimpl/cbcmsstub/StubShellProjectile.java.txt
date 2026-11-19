@@ -1,0 +1,11 @@
+package com.cainiao1053.cbcmoreshells.munitions.dual_cannon;
+
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Level;
+
+/** Container stand-in for a CBCMS standard HE shell in flight. */
+public class StubShellProjectile extends AbstractDualCannonProjectile {
+    public StubShellProjectile(EntityType<? extends StubShellProjectile> type, Level level) {
+        super(type, level);
+    }
+}

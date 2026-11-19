@@ -1,0 +1,17 @@
+{
+ "variants": {
+  "axis=z,formed=false": {
+   "model": "radaraddon:block/rotary_giant/spine"
+  },
+  "axis=x,formed=false": {
+   "model": "radaraddon:block/rotary_giant/spine",
+   "y": 90
+  },
+  "axis=z,formed=true": {
+   "model": "radaraddon:block/rotary_giant/empty"
+  },
+  "axis=x,formed=true": {
+   "model": "radaraddon:block/rotary_giant/empty"
+  }
+ }
+}

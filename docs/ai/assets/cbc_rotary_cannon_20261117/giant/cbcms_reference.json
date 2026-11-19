@@ -1,0 +1,19 @@
+{
+  "cbcms_jar": "cbcms-3.0.7.jar",
+  "note": "barrel / standard shell models and preview textures read from this jar; the textures are blanked in every exported atlas / bbmodel (in game the CBCMS blocks render themselves)",
+  "files_sha256": {
+    "assets/cbcmoreshells/models/block/dual_cannon_projectile_block.json": "3073fbd2a14db6ba5b92603317ef53070217e57da47880c703daaf5cc31a0201",
+    "assets/cbcmoreshells/models/block/large_single_cannon_barrel.json": "4d6101004d70f882cd2f9ac31667ff9bdfdd3f595455b7051bde3d84ac9d4bf7",
+    "assets/cbcmoreshells/models/block/large_steel_single_cannon_barrel.json": "d56f15fd0da420972db80517c4026129db401aaf63cdb12ff4f452e22860b578",
+    "assets/cbcmoreshells/models/block/normal_he_shell.json": "678bdc7eac44c88e5d182bb82c4aa840b72d4850a1168dd17a1c3d4c203d968a",
+    "assets/cbcmoreshells/models/block/single_cannon_barrel.json": "7654ea2a9ec49149fedd0c9b381e0e9cddf43f0001ae75d397029d4ffb5b76e1",
+    "assets/cbcmoreshells/models/block/steel_single_cannon_barrel.json": "7283909b2f6fbfc64747612b9f109532a5bd8c63c43090e36c9febae7082a313",
+    "assets/cbcmoreshells/models/block/wide_single_cannon_barrel.json": "deeabdc8da6d47eac078c17e28505fb0b964266f284dd3da3303e63994317013",
+    "assets/cbcmoreshells/models/block/wide_steel_single_cannon_barrel.json": "dfccb1cb93af5eda4a9740de7ba5621dc6cd689f4557627f5e5c4521c9d3002e",
+    "assets/cbcmoreshells/textures/block/dual_cannon/steel_dual_cannon_barrel_side.png": "c03f0dda05cbd87732bc97315db51ff4e357147d71f783fd9b2772e27c2cbf02",
+    "assets/cbcmoreshells/textures/block/dual_cannon/steel_dual_cannon_front.png": "005eda2aed173278158762e05940b7995ef76041d4dd5e81483b844a30dd5e00",
+    "assets/cbcmoreshells/textures/block/projectile/shelless_he_shell.png": "03730068053be476901045fa1af2127502079ffd5097584d61bb7ddc1c66a4ec",
+    "assets/cbcmoreshells/textures/block/projectile/shelless_he_shell_bottom.png": "1c2fb67e7fa65fc18d0444db708f2961736444b06677ea158c9ef70d082e4343",
+    "assets/cbcmoreshells/textures/block/projectile/shelless_he_shell_top.png": "40e80f38ba21ff68afdfd95e4087b33ecf53cfcab8034d5c3cc6f5f52bb2e9a2"
+  }
+}

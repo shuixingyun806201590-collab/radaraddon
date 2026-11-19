@@ -1,0 +1,31 @@
+{
+ "parts": {
+  "frame": "formed_frame",
+  "rear_port": "formed_rear_port",
+  "rear_plain": "formed_rear_plain",
+  "drive_fixed": "formed_drive_fixed",
+  "drive_pinion": "formed_drive_pinion",
+  "cage": "formed_cage",
+  "column": "formed_column",
+  "bolt": "formed_bolt",
+  "spine_mid": "formed_spine_mid",
+  "spine_front": "formed_spine_front",
+  "clamp_disc": "formed_clamp_disc"
+ },
+ "numbers": {
+  "bolt_head_front_z_exported": 1.0,
+  "BOLT_C": 1.0,
+  "A": 0.5,
+  "RB": 1.12,
+  "GZ": 2.86,
+  "CD": 1.4142,
+  "PIN_ratio": 4.0,
+  "frame_feed_deg": 90,
+  "rear_corner_deg": 45,
+  "drive_corner": [
+   1,
+   1
+  ],
+  "spine_cells": "mid/front at cell z 0, clamp disc at cell z 0"
+ }
+}

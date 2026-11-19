@@ -154,7 +154,8 @@ public abstract class MixinCannonMountRackControl {
 					"com.yourname.radaraddon.bread.cannon.MountedFlameLauncherContraption",
 					"com.yourname.radaraddon.bread.cannon.MountedFarRocketContraption",
 					"com.yourname.radaraddon.bread.cannon.MountedOrdinanceContraption",
-					"com.yourname.radaraddon.bread.cannon.MountedTargetPointerContraption"
+					"com.yourname.radaraddon.bread.cannon.MountedTargetPointerContraption",
+					"com.yourname.radaraddon.cannon.giant.MountedGiantContraption"
 			};
 			radar$ourKinds = new Class<?>[names.length];
 			for (int i = 0; i < names.length; i++) {

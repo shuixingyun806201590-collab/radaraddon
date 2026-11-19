@@ -1,0 +1,106 @@
+{
+  "contacts_checked": 42,
+  "weapon_half_width_blocks": 0.499,
+  "elevation_clear_up_to_deg": 60,
+  "depression_clear_down_to_deg": -30,
+  "first_contacts_above": [],
+  "barrel_seam_max_offset_blocks": 0.0,
+  "belt_visible_rounds_per_frame": 5.11,
+  "weapon_bounds_mounted": [
+    [
+      -0.499,
+      1.98,
+      -3.5
+    ],
+    [
+      0.49,
+      3.405,
+      1.4
+    ]
+  ],
+  "weapon_size_blocks": [
+    0.989,
+    1.425,
+    4.9
+  ],
+  "parts": {
+    "weapon": 87,
+    "cbc_reference": 15
+  },
+  "clips": [
+    "aim",
+    "fire",
+    "spin_up",
+    "jam_clear",
+    "demonstration"
+  ],
+  "belt": {
+    "crate_group_mounted": [
+      [
+        -3,
+        0,
+        1
+      ],
+      [
+        -2,
+        0,
+        1
+      ],
+      [
+        -3,
+        0,
+        2
+      ],
+      [
+        -2,
+        0,
+        2
+      ],
+      [
+        -3,
+        1,
+        2
+      ]
+    ],
+    "port_box": [
+      -2,
+      0,
+      1
+    ],
+    "belt_length_blocks": [
+      1.75,
+      5.14
+    ],
+    "rounds_on_belt": [
+      13,
+      39
+    ],
+    "yaws_without_any_pass_through_deg": [
+      -180,
+      -165,
+      -150,
+      -135,
+      -120,
+      -105,
+      -90,
+      -75,
+      -60,
+      -45,
+      -30,
+      -15,
+      0,
+      15,
+      30,
+      45,
+      60,
+      75,
+      90,
+      105,
+      120,
+      150,
+      165
+    ],
+    "pass_through_poses": 1,
+    "poses_checked": 96
+  }
+}

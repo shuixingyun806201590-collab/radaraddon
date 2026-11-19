@@ -1,0 +1,158 @@
+package com.yourname.radaraddon.giantshow;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** Places build B of the art (8 large CBCMS barrels x 5 layers, 4 power inputs, top feeder, 2-layer magazine) block by block
+ * like a player would, forms it (kit blocks -> showcase renderer), and flies the camera.  Grid: cell (cx, cy, z) = world
+ * origin + (cx, cy, z), forward = north (-Z), origin = loader front-centre cell. */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class GiantShowDriver {
+	static final int G = -19;                                   // first air above the flat world's grass
+	static final BlockPos O = new BlockPos(0, G + 2, 0);        // loader rests on a 1-block stand
+	static final int[][] SLOTS = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
+	static final List<double[]> STEPS = new ArrayList<>();      // {time, cx, cy, z, what, arg}
+	static final List<BlockPos> GUN = new ArrayList<>();        // kit blocks removed when the gun forms
+	static int serverTicks, next;
+	static boolean formed;
+
+	private GiantShowDriver() {}
+
+	static {
+		double t = 1.0;
+		for (int z = 0; z < 4; z++)                              // 36 casings, layer by layer; rear corners = power inputs
+			for (int y = -1; y <= 1; y++)
+				for (int x = -1; x <= 1; x++) {
+					STEPS.add(new double[]{t, x, y, z, 0, (z == 3 && x != 0 && y != 0) ? 1 : 0});
+					t += 0.13;
+				}
+		t = 6.0;
+		for (int i = 1; i <= 5; i++) {                           // spine + 8 barrels per layer
+			GiantKind k = i == 5 ? GiantKind.CLAMP_FRONT : (i == 2 || i == 4) ? GiantKind.CLAMP : GiantKind.SPINE;
+			STEPS.add(new double[]{t, 0, 0, -i, 1, k.ordinal()});
+			t += 0.11;
+			for (int[] s : SLOTS) {
+				STEPS.add(new double[]{t, s[0], s[1], -i, 1, GiantKind.BARREL.ordinal()});
+				t += 0.11;
+			}
+		}
+		STEPS.add(new double[]{11.2, -2, 0, 2, 1, GiantKind.TRUNNION_W.ordinal()});
+		STEPS.add(new double[]{11.4, 2, 0, 2, 1, GiantKind.TRUNNION_E.ordinal()});
+		STEPS.add(new double[]{11.8, 0, 2, 1, 1, GiantKind.FEEDER.ordinal()});
+		t = 12.2;
+		for (int y = 2; y <= 3; y++)                             // magazine: top layer around the feeder, then a second layer
+			for (int z = 0; z < 4; z++)
+				for (int x = -1; x <= 1; x++) {
+					if (y == 2 && x == 0 && z == 1) continue;
+					STEPS.add(new double[]{t, x, y, z, 2, 0});
+					t += 0.09;
+				}
+	}
+
+	@SubscribeEvent
+	public static void server(TickEvent.ServerTickEvent e) {
+		if (e.phase != TickEvent.Phase.END) return;
+		MinecraftServer srv = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+		ServerLevel sl = srv.overworld();
+		if (GiantShowState.start < 0) {
+			sl.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, srv);
+			if (sl.players().isEmpty()) return;
+			ServerPlayer p = sl.players().get(0);
+			if (p.gameMode.getGameModeForPlayer() != GameType.SPECTATOR) p.setGameMode(GameType.SPECTATOR);
+			if (++serverTicks < 200) return;                                     // let the client mesh the chunks first
+			for (net.minecraft.world.entity.Entity en : sl.getAllEntities()) if (!(en instanceof ServerPlayer)) en.discard();
+			sl.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, srv);
+			sl.setDayTime(5000);
+			sl.setWeatherParameters(6000, 0, false, false);
+			for (int x = -1; x <= 1; x++) for (int z = 0; z < 4; z++) sl.setBlock(new BlockPos(x, G, z), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+			GiantShowState.origin = O;
+			GiantShowState.start = sl.getGameTime() + 10;
+			com.mojang.logging.LogUtils.getLogger().info("[GIANT-show] scene built at tick {}", GiantShowState.start);
+			return;
+		}
+		double t = (sl.getGameTime() - GiantShowState.start) / 20.0;
+		while (next < STEPS.size() && STEPS.get(next)[0] <= t) place(sl, STEPS.get(next++));
+		if (!formed && t >= GiantShowTimeline.FORM) {
+			formed = true;
+			for (BlockPos p : GUN) sl.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+			sl.setBlock(O, GiantShowMod.SHOWCASE.get().defaultBlockState(), 3);
+			com.mojang.logging.LogUtils.getLogger().info("[GIANT-show] formed at t={}", t);
+		}
+	}
+
+	static void place(ServerLevel sl, double[] s) {
+		BlockPos p = O.offset((int) s[1], (int) s[2], (int) s[3]);
+		int what = (int) s[4];
+		if (what == 0) {
+			CasingBlock c = (CasingBlock) GiantShowMod.CASING.get();
+			sl.setBlock(p, c.connect(sl, p, c.defaultBlockState()).setValue(CasingBlock.PORT, s[5] > 0), 3);
+			GUN.add(p);
+		} else if (what == 1) {
+			sl.setBlock(p, GiantShowMod.PART.get().defaultBlockState().setValue(PartBlock.KIND, GiantKind.values()[(int) s[5]]), 3);
+			GUN.add(p);
+		} else {
+			AmmoBoxBlock box = (AmmoBoxBlock) GiantShowMod.AMMO_BOX.get();
+			sl.setBlock(p, box.connect(sl, p, box.defaultBlockState()), 3);
+		}
+	}
+
+	// ------------------------------------------------------------------ camera (client, every rendered frame)
+	/** Shots: t0, t1, target xyz (relative to the origin cell's min corner; gun axis at x = y = 0.5), radius, height above the
+	 * target, angle0, angle1 (deg; eye = target + (R sin a, h, R cos a); a = 180 is in front of the muzzle). */
+	static final double[][] SHOTS = {
+			{0, 14.6, 0.5, 0.8, -0.8, 8.0, 3.6, 140, 215},          // the kit going up block by block
+			{14.6, 17.6, 0.5, 0.6, -1.2, 7.5, 2.2, 215, 200},       // formed; spin-up
+			{17.6, 23.0, -0.4, 0.4, 1.4, 4.4, 0.7, 290, 258},       // left window: bolts ramming standard shells
+			{23.0, 28.6, 0.5, -0.2, -4.0, 6.5, 1.0, 120, 145},      // front-right 3/4: 8 barrels firing in turn at the bottom
+			{28.6, 33.6, 0.5, 1.8, 2.0, 6.5, 3.8, 35, -5},          // rear top: magazine, flush rear plate, spin-down
+			{33.6, 38.0, 0.5, 0.8, -1.5, 11.0, 4.5, 120, 70}};      // wide
+
+	@SubscribeEvent
+	public static void frame(TickEvent.RenderTickEvent e) {
+		if (e.phase != TickEvent.Phase.START) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null || mc.level == null) return;
+		double t = GiantShowState.start < 0 ? 0 : (mc.level.getGameTime() - GiantShowState.start + e.renderTickTime) / 20.0;
+		if (t > GiantShowTimeline.LENGTH + 1) {
+			mc.stop();
+			return;
+		}
+		mc.options.hideGui = true;
+		double[] k = SHOTS[SHOTS.length - 1];
+		for (double[] c : SHOTS) if (t < c[1]) { k = c; break; }
+		double u = Math.max(0, Math.min(1, (t - k[0]) / (k[1] - k[0])));
+		u = u * u * (3 - 2 * u);
+		double ang = Math.toRadians(k[7] + (k[8] - k[7]) * u);
+		Vec3 tgt = new Vec3(O.getX() + k[2], O.getY() + k[3], O.getZ() + k[4]);
+		Vec3 eye = tgt.add(k[5] * Math.sin(ang), k[6], k[5] * Math.cos(ang));
+		Vec3 d = tgt.subtract(eye);
+		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+		float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+		var p = mc.player;
+		double fy = eye.y - p.getEyeHeight();
+		p.setPos(eye.x, fy, eye.z);
+		p.xo = p.xOld = eye.x;
+		p.yo = p.yOld = fy;
+		p.zo = p.zOld = eye.z;
+		p.setYRot(yaw);
+		p.setXRot(pitch);
+		p.yRotO = yaw;
+		p.xRotO = pitch;
+		p.setYHeadRot(yaw);
+		p.yHeadRotO = yaw;
+		p.setDeltaMovement(Vec3.ZERO);
+	}
+}

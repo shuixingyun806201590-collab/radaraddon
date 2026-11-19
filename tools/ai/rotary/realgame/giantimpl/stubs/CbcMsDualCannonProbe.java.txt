@@ -1,0 +1,16 @@
+package com.yourname.radaraddon.compat.cbcms;
+
+import com.cainiao1053.cbcmoreshells.munitions.dual_cannon.DualCannonProjectileBlock;
+
+/** Container stand-in: the real probe reads CBCMS's munition properties; here every shell uses the defaults. */
+public final class CbcMsDualCannonProbe {
+    public static final double DEFAULT_INIT_VEL = 8.0;
+    public static final double DEFAULT_GRAVITY = -0.04;
+    public static final double DEFAULT_DRAG = 0.011;
+
+    private CbcMsDualCannonProbe() {}
+
+    static CbcMsDualProps propsOf(DualCannonProjectileBlock<?> pb) {
+        return null;
+    }
+}

@@ -1,0 +1,81 @@
+package com.yourname.radaraddon.giantshow;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import rbasamoyai.createbigcannons.effects.particles.explosions.CannonBlastWaveEffectParticleData;
+import rbasamoyai.createbigcannons.effects.particles.smoke.CannonSmokeParticleData;
+import rbasamoyai.createbigcannons.effects.particles.smoke.DebrisSmokeParticleData;
+import rbasamoyai.createbigcannons.effects.particles.smoke.TrailSmokeParticleData;
+import rbasamoyai.createbigcannons.index.CBCSoundEvents;
+
+/** CBC's own cannon effects for every round, and only CBC particle types (no vanilla particles: CBC's BigCannonPlumeParticle
+ * and QuickFiringBreechSmokeParticle also spawn vanilla FLAME / CLOUD / smoke, so they are not used; the user asked for no
+ * vanilla particles).  Per round: the blast wave (CannonBlastWaveEffectParticleData: screen shake + firing sound), a muzzle
+ * plume of CBC cannon smoke emitted over 0.3 s the way BigCannonPlumeParticle emits its CannonSmokeParticleData (speed along
+ * the bore 0.8-1.35 blocks/tick, sideways jitter, life 30-50 ticks, friction 0.95), CBC debris smoke kicked off the ground
+ * under the muzzle, a CBC smoke puff out of the loader's bottom window (the breech), and CBC trail smoke behind each flying
+ * standard shell.  Fire itself is drawn by GiantShowFx with our own sprites. */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class GiantShowParticles {
+	static double last = -1;
+	static final double PLUME = 0.3;
+
+	private GiantShowParticles() {}
+
+	@SubscribeEvent
+	public static void tick(TickEvent.ClientTickEvent e) {
+		if (e.phase != TickEvent.Phase.END) return;
+		ClientLevel lvl = Minecraft.getInstance().level;
+		BlockPos o = GiantShowState.origin;
+		if (lvl == null || o == null || GiantShowState.start < 0) return;
+		double t = (lvl.getGameTime() - GiantShowState.start) / 20.0;
+		if (last < 0 || t < last) last = t;
+		Vec3 base = new Vec3(o.getX(), o.getY(), o.getZ());
+		Vec3 muzzle = base.add(GiantShowFx.MUZZLE.x, GiantShowFx.MUZZLE.y, GiantShowFx.MUZZLE.z);
+		long n0 = (long) Math.floor(GiantShowTimeline.angle(last) / 45.0), n1 = (long) Math.floor(GiantShowTimeline.angle(t) / 45.0);
+		for (long n = n0 + 1; n <= n1; n++) {                                     // rounds fired since the last tick
+			double ts = GiantShowTimeline.shotTime(n);
+			if (!GiantShowTimeline.firing(ts)) continue;
+			lvl.addParticle(new CannonBlastWaveEffectParticleData(10.0, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(CBCSoundEvents.FIRE_BIG_CANNON.getMainEvent()),
+					SoundSource.BLOCKS, 12f, 1f, 2f, 5f), true, muzzle.x, muzzle.y, muzzle.z, 0, 0, 0);
+			for (int i = 0; i < 3; i++) {                                         // ground blown up under the muzzle
+				double h1 = GiantShowFx.hash(n * 31 + i), h2 = GiantShowFx.hash(n * 31 + i + 7);
+				lvl.addParticle(new DebrisSmokeParticleData(1.6f), true, muzzle.x + (h1 - .5) * 2.0, base.y - 1.9, muzzle.z - 0.8 - h2 * 2.5,
+						(h1 - .5) * .08, .06 + .05 * h2, -.06 * h2);
+			}
+			if (n % 2 == 0)                                                       // breech smoke out of the loader's bottom window
+				lvl.addParticle(new CannonSmokeParticleData(1.0f, 0.35f, 30, 0.9f), true, base.x + 0.5, base.y - 1.2, base.z + 0.6,
+						(GiantShowFx.hash(n) - .5) * .06, -.04, .03);
+		}
+		for (long n = n1; n > n1 - 10; n--) {
+			double ts = GiantShowTimeline.shotTime(n);
+			if (!GiantShowTimeline.firing(ts) || ts > t) continue;
+			double age = t - ts;
+			if (age < PLUME) {                                                     // muzzle plume: CBC cannon smoke along the bore
+				double prog = age / PLUME;
+				for (int i = 0; i < 3; i++) {
+					long k = n * 101 + Math.round(age * 20) * 7 + i;
+					double sp = 0.8 + 0.3 * prog + 0.25 * GiantShowFx.hash(k), side = 0.16;
+					double dx = (GiantShowFx.hash(k + 1) - GiantShowFx.hash(k + 2)) * side, dy = (GiantShowFx.hash(k + 3) - GiantShowFx.hash(k + 4)) * side;
+					int life = 30 + (int) (GiantShowFx.hash(k + 5) * 10) + (int) Math.ceil(10 * prog);
+					lvl.addParticle(new CannonSmokeParticleData(3.5f, 0.55f, life, 0.95f), true, muzzle.x, muzzle.y, muzzle.z - 0.3, dx, dy, -sp);
+				}
+			}
+			for (int k = 0; k < 3; k++) {                                          // trail smoke behind the shell in flight
+				double a = age - k * 0.0167;
+				if (a < 0.02 || a > GiantShowFx.SHELL_LIFE) continue;
+				Vec3 p = base.add(GiantShowFx.shellAt(a));
+				lvl.addParticle(new TrailSmokeParticleData(24), true, p.x, p.y, p.z, 0, 0, 0);
+			}
+		}
+		last = t;
+	}
+}

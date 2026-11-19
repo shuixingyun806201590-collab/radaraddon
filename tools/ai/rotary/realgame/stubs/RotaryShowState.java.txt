@@ -1,0 +1,14 @@
+package com.yourname.radaraddon.rotaryshow;
+
+import net.minecraft.core.BlockPos;
+
+/** Shared between the integrated server (driver) and the client (renderer/camera) in the same JVM. */
+public final class RotaryShowState {
+	public static volatile long start = -1;
+	public static volatile BlockPos mount;
+	public static volatile BlockPos port;          // the ammo box that feeds the belt
+	public static final int SEGMENTS = 2;
+	public static final double LENGTH = 44.0;      // seconds of recording
+
+	private RotaryShowState() {}
+}

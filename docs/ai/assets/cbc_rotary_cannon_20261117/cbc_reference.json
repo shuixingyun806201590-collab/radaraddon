@@ -1,0 +1,22 @@
+{
+  "cbc_jar": "createbigcannons-5.8.2-mc.1.20.1-forge.jar",
+  "create_jar": "create-1.20.1-0.5.1.j.jar",
+  "files": {
+    "assets/createbigcannons/models/block/cannon_mount/cannon_mount.json": "0ec59bba52f3ba5b46cc841344805b5770017aa25bd4f8b104e13ad8a2af8b07",
+    "assets/createbigcannons/textures/block/pole_contraption_nook.png": "99ad3edc94248f7c520dbce565f75dbe509e32a47d1c30778fe78b82e27ac756",
+    "assets/createbigcannons/textures/block/cannon_mount/cannon_mount_side_shaft.png": "42eb682b272741c7a03272c23b1ec55789f609eb40b06e6aa11162628ea556f6",
+    "assets/createbigcannons/textures/block/cannon_mount/cannon_mount_firing.png": "0014189895693300d1b1c8e7a319cc04847b7ced67dc4425a10429720e8420f9",
+    "assets/createbigcannons/textures/block/cannon_mount/cannon_mount_toggle.png": "9956e2104fc70d9fc960537c60b54899a5da183d0e7926a25ecacf60b69c7d25",
+    "assets/createbigcannons/textures/block/cannon_mount/cannon_mount_top.png": "e496228c61baaba0c18896d860f5a0a4c00f6b965a77247798d40bbe9027c228",
+    "assets/createbigcannons/models/block/cannon_mount/rotating_mount.json": "5e2a770ccdf37bfc353d03ff300992e0f6af35e22c68a355fa1120f8bc31f886",
+    "assets/createbigcannons/textures/block/cannon_mount/rotating_mount_side.png": "de132d246f1f792b9299c8d1cae9ad424885a446cb672a4a57de1bdc0cc1998f",
+    "assets/createbigcannons/textures/block/cannon_mount/rotating_mount_plate.png": "e1ba9108b54c8cb3c034ee8807ed9e5512c8640882ccc0d0d21c2e4233c71610",
+    "assets/createbigcannons/textures/block/cannon_mount/rotating_mount_side_top.png": "30a0ea517e9eb67e196b54f0af9ac8f6d4eafdc471058b0c89bbafe93810738f",
+    "assets/createbigcannons/textures/block/cannon_mount/rotating_mount_side1.png": "22eacb70c06b9f3c9b95103d5bcd22f796b9fda78db292fa7e8059c0f9182020",
+    "assets/createbigcannons/models/block/cannon_carriage/carriage_axle.json": "1f2c997910e205742061dcb2e41f8e74fe1a33aaf1edd2252b0ffd40e52402ed",
+    "assets/createbigcannons/models/block/cannon_carriage/textures.json": "3c4bcbedcf7594fc9c949a56cda4bac362bc5db0061f236111712fc9dcb049eb",
+    "assets/create/textures/block/axis.png": "0ae58aa6fcc369fee5a49270827bfa572631078f57163b8344f97ea5fcde2441",
+    "assets/create/textures/block/axis_top.png": "d96400565f72e7270eeb9daaab2b1cf2a450e9491bbd488d217ed5f7e49c4bc3"
+  },
+  "note": "CBC mount/turntable/axle are reference only; the game keeps drawing them with CBC."
+}

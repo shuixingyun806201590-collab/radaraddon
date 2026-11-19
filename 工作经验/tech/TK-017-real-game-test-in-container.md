@@ -48,11 +48,17 @@
 - spark 报告自己能读：`curl -sSL -o r.bin https://spark-usercontent.lucko.me/<链接末尾的码>`，再 `python3 tools/ai/spark_report.py r.bin "radaraddon.airc,Airc,airc" "Render thread,Server thread,Physics"`，按线程给出本模组占比和最热的自身耗时（网页的 `?raw=1` 只有元数据）。要全线程数据，用户须用 `--thread *` 采样。
 - 对照开关（`config/radaraddon-airc.toml`）：`waterWeight = 0`、`chamberBuoyancy = false`、`leakEffects = false`、`drawWater = false`，逐个关来定位是哪一部分。
 
+## 录像展示的坑（11-17 ROT 展示，`tools/ai/rotary/realgame/`）
+- 没组装的 CBC 炮座，转台和支臂一直朝正北。展示渲染器在它上面画炮时，要每帧把客户端炮座方块实体的 `cannonYaw/prevYaw/cannonPitch/prevPitch` 设成与炮一致（CBC 画 `YP(-yaw)`、`XP(-pitch)`，取负），否则炮一偏航就穿过支臂。
+- 镜头在开拍那一刻才瞬移过去，远处区块会缺半秒（地平线锯齿）：等待期间就把镜头放在第一个机位。超平坦世界会刷史莱姆：关 `doMobSpawning` 并清掉实体。
+- 炮口焰、烟这类贴片是平面四边形，会切进炮身，留下一道直线：把中心往镜头方向挪半个尺寸。
+
 ## 不变量
 - 报告里“运行已验”必须写明是**容器**还是**用户实机**；容器场景没覆盖到的改动仍写“运行待验”。
 - 测试模组只进游戏目录，不进仓库的 `src/`；替身与驱动以 `.txt` 后缀存 `tools/ai/airc/realvs/`，不被别的脚本当源码扫。
 - 每轮重拷存档；判据先写后跑；对照实验一次只改一个量。
 - 用到别的模组父类时，该模组 jar 同时加进编译类路径和改名工具的 `--lib`。
+- 快炮弹的替身别用原版 `Projectile` 的同步：原版生成 / 速度包每轴把速度截到 3.9 格/刻，8 格/刻、仰 30° 的弹在客户端被画成 45°，航迹忽前忽后（ROT-2b 11-17，用户看录像发现）。照 CBC `AbstractCannonProjectile` 那样在生成数据里发精确速度、实体类型不收速度更新；查角度用 `tools/ai/rotary/realgame/giantimpl` 的 `GIANT_PROBE=1`。
 
 ## 无效试法
 - 用替身服务端（不装 VS）代替：VS 的混入不在，测不出与 VS 抢同一个钩子的问题。

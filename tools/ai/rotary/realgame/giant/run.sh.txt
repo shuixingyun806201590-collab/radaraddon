@@ -1,0 +1,44 @@
+#!/bin/bash
+# Records the giant rotary cannon art showcase in the real client (TK-017): fresh flat world, Xvfb :97, software GL,
+# ffmpeg x11grab 20 fps; trims to the timeline and burns Chinese captions per shot -> $RG/giant_showcase.mp4
+RG=${RG:?}
+cd $RG/game
+rm -rf saves/lance screenshots logs/latest.log
+mkdir -p saves && cp -r $RG/server/world saves/lance && rm -f saves/lance/session.lock
+rm -f mods/lancetest*.jar mods/rotaryshow*.jar mods/giantshow*.jar && cp $RG/giantmod/giantshow.jar mods/
+cat > options.txt <<'OPT'
+version:3465
+onboardAccessibility:false
+tutorialStep:none
+skipMultiplayerWarning:true
+joinedFirstServer:true
+renderDistance:8
+simulationDistance:6
+maxFps:60
+graphicsMode:1
+ao:true
+renderClouds:"false"
+pauseOnLostFocus:false
+narrator:0
+soundCategory_master:0.0
+fov:0.0
+guiScale:2
+OPT
+export JAVA_TOOL_OPTIONS=
+Xvfb :97 -screen 0 1280x720x24 -nolisten tcp > $RG/xvfb.log 2>&1 &
+XPID=$!
+sleep 2
+ffmpeg -y -loglevel error -f x11grab -video_size 1280x720 -framerate 20 -i :97 -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p $RG/giant_raw.mp4 > $RG/ffmpeg.log 2>&1 &
+FPID=$!
+date +%s.%N > $RG/giant_rec_start
+DISPLAY=:97 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${GIANT_TIMEOUT:-480} bash $RG/launch.sh > $RG/run.out 2>&1
+echo "exit $?"
+kill -INT $FPID; sleep 3; kill $XPID 2>/dev/null
+grep -E "GIANT-show|Exception|ERROR" $RG/game/logs/latest.log | grep -v -i "texture\|sound" | head -20
+RS=$(cat $RG/giant_rec_start)
+SB=$(grep -o "^\[[^]]*\].*GIANT-show\] scene built" $RG/game/logs/latest.log | head -1 | sed -E 's/^\[([0-9]{2})([A-Za-z]{3})([0-9]{4}) ([0-9:.]+)\].*/\1 \2 \3 \4/')
+OFF=$(python3 -c "import datetime as d;print(round(d.datetime.strptime('$SB','%d %b %Y %H:%M:%S.%f').timestamp()-$RS+0.5,2))")   # t=0 is 10 ticks after the scene is built
+FONT=/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc
+cap() { echo "drawtext=fontfile=$FONT:text='$3':x=24:y=20:fontsize=28:fontcolor=white:box=1:boxcolor=0x00000088:boxborderw=10:enable='between(t,$1,$2)'"; }
+VF="$(cap 0 6 '巨型转管机炮 · 玩家一块块搭：先放满 3x3x4 机匣外壳（后层四角是动力输入）'),$(cap 6 11.2 '中心主轴 + 周围 8 格 CBCMS 超宽钢单管炮管，5 节'),$(cap 11.2 14.6 '耳轴座、顶面供弹器，上面拼 2 层弹药库（同款弹药箱，92 发）'),$(cap 14.6 17.6 '成型：炮管排到圆上、四角转 45 度；预转（每秒 6 发）'),$(cap 17.6 23 '左侧窗口：闭锁机把 CBCMS 标准炮弹从顶部推进炮腔'),$(cap 23 28.6 '射击：CBC 火炮烟 + 冲击波（震屏）+ 地面碎屑烟，飞出去的是标准炮弹，拖 CBC 尾烟'),$(cap 28.6 33.6 '后上方：弹药库包住供弹器，后板齐平，减速停转'),$(cap 33.6 38 '全景（美术展示模组，不是武器实现）')"
+ffmpeg -y -v error -ss $OFF -t 38 -i $RG/giant_raw.mp4 -vf "$VF" -c:v libx264 -preset veryfast -crf 24 -pix_fmt yuv420p $RG/giant_showcase.mp4 && ls -la $RG/giant_showcase.mp4

@@ -1,0 +1,44 @@
+package com.yourname.radaraddon.giantshow;
+
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+/** ROT-2a giant rotary cannon art showcase (container real game only, not the weapon): the kit blocks a player places
+ * (loader casing with ammo-box style joins, power input = casing with a shaft port, spine / clamp / CBCMS barrel / feeder /
+ * trunnion as plain model blocks, the ammo-box magazine), and an invisible showcase block whose renderer draws the formed
+ * gun (fixed loader, rotor, bolts, shells being rammed, pinions) once the driver "forms" it. */
+@Mod("radaraddon")
+public final class GiantShowMod {
+	public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, "radaraddon");
+	public static final DeferredRegister<BlockEntityType<?>> BES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, "radaraddon");
+	public static final RegistryObject<Block> AMMO_BOX = BLOCKS.register("rotary_ammo_box",
+			() -> new AmmoBoxBlock(BlockBehaviour.Properties.of().strength(1.5f).sound(SoundType.METAL)));
+	public static final RegistryObject<Block> CASING = BLOCKS.register("giant_casing",
+			() -> new CasingBlock(BlockBehaviour.Properties.of().strength(2f).sound(SoundType.METAL)));
+	public static final RegistryObject<Block> PART = BLOCKS.register("giant_part",
+			() -> new PartBlock(BlockBehaviour.Properties.of().strength(2f).sound(SoundType.METAL).noOcclusion()));
+	public static final RegistryObject<Block> SHOWCASE = BLOCKS.register("giant_showcase",
+			() -> new ShowcaseBlock(BlockBehaviour.Properties.of().noCollission().noOcclusion().strength(-1f)));
+	public static final RegistryObject<BlockEntityType<ShowcaseBlockEntity>> SHOWCASE_BE = BES.register("giant_showcase",
+			() -> BlockEntityType.Builder.of(ShowcaseBlockEntity::new, SHOWCASE.get()).build(null));
+
+	public GiantShowMod() {
+		IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+		BLOCKS.register(bus);
+		BES.register(bus);
+		if (FMLEnvironment.dist == Dist.CLIENT) {
+			bus.addListener(GiantShowClient::models);
+			bus.addListener(GiantShowClient::renderers);
+		}
+	}
+}

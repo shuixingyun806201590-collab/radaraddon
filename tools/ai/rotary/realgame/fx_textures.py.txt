@@ -1,0 +1,85 @@
+"""Pixel-art FX textures for the ROT-1 showcase (additive: transparent pixels are black so they add nothing).
+Usage: python3 fx_textures.py.txt <out_dir> <repo>   (smoke frames are copied from the project's bread whitetrailsmoke_1)."""
+import math, random, shutil, sys
+from pathlib import Path
+from PIL import Image
+
+out = Path(sys.argv[1]); repo = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
+WHITE, YEL, ORA, RED = (255, 250, 228), (255, 214, 110), (255, 146, 46), (214, 80, 28)
+
+def flash(k):
+    rnd = random.Random(1000 + k)
+    im = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
+    lens = [rnd.uniform(9, 15) if i % 2 == 0 else rnd.uniform(5, 9) for i in range(8)]
+    rot = rnd.uniform(0, math.pi / 4)
+    for y in range(32):
+        for x in range(32):
+            dx, dy = x - 15.5, y - 15.5
+            r = math.hypot(dx, dy); th = math.atan2(dy, dx) - rot
+            i = int(((th % (2 * math.pi)) / (2 * math.pi)) * 8 + .5) % 8
+            centre = 2 * math.pi * i / 8
+            d = abs(((th - centre + math.pi) % (2 * math.pi)) - math.pi)
+            reach = lens[i] * max(0.0, 1 - d / 0.42) if r > 3 else 99
+            if r < 2.6: c = WHITE
+            elif r <= reach * 0.45 or r < 4.2: c = YEL
+            elif r <= reach * 0.8: c = ORA
+            elif r <= reach: c = RED
+            else: continue
+            im.putpixel((x, y), c + (255,))
+    return im
+
+def tongue():
+    im = Image.new('RGBA', (16, 32), (0, 0, 0, 0))
+    for y in range(32):                     # v=0 at the muzzle, v=1 at the tip
+        f = y / 31
+        half = 7.5 * (1 - f) ** 0.7 * (0.55 + 0.45 * math.sin(math.pi * min(1, f * 1.6)))
+        for x in range(16):
+            dx = abs(x - 7.5)
+            if dx > half: continue
+            core = dx < half * 0.35
+            c = WHITE if (core and f < .35) else YEL if (core or f < .25) else ORA if f < .7 else RED
+            im.putpixel((x, y), c + (255,))
+    return im
+
+def glow():
+    im = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
+    for y in range(32):
+        for x in range(32):
+            r = math.hypot(x - 15.5, y - 15.5)
+            step = int(r / 3)                    # stepped rings, no smooth blur (pixel style)
+            if step > 5: continue
+            v = [150, 115, 85, 60, 38, 20][step]
+            im.putpixel((x, y), (v, int(v * .72), int(v * .38), 255))
+    return im
+
+def tracer():
+    im = Image.new('RGBA', (8, 32), (0, 0, 0, 0))
+    for y in range(32):                     # v=0 head, v=1 tail
+        f = 1 - y / 31
+        for x in range(8):
+            dx = abs(x - 3.5)
+            if dx > 3: continue
+            c = WHITE if dx < 1 else YEL if dx < 2 else ORA
+            s = f ** 1.3                            # alpha-faded tail (drawn with alpha blending, not additive)
+            if s < 0.04: continue
+            im.putpixel((x, y), c + (int(255 * s),))
+    return im
+
+def casing():
+    im = Image.new('RGBA', (8, 8), (176, 141, 69, 255))
+    for x in range(8):
+        im.putpixel((x, 0), (217, 184, 100, 255)); im.putpixel((x, 1), (198, 162, 82, 255))
+        im.putpixel((x, 6), (140, 108, 48, 255)); im.putpixel((x, 7), (112, 86, 38, 255))
+    for y in range(8):
+        im.putpixel((7, y), (96, 74, 34, 255))
+    return im
+
+for k in range(4): flash(k).save(out / f'flash_{k}.png')
+tongue().save(out / 'tongue.png'); glow().save(out / 'glow.png'); tracer().save(out / 'tracer.png'); casing().save(out / 'casing.png')
+src = repo / 'src/main/resources/assets/radaraddon/textures/particle'
+for i in range(1, 31): shutil.copy(src / f'whitetrailsmoke_1_{i}.png', out / f'smoke_{i}.png')
+sheet = Image.new('RGBA', (32 * 8, 32), (40, 44, 50, 255))
+for k in range(4): sheet.paste(flash(k), (32 * k, 0), flash(k))
+for i, im in enumerate([tongue(), glow(), tracer(), casing()]): sheet.paste(im, (128 + 32 * i, 0), im)
+sheet.resize((32 * 8 * 4, 128), Image.NEAREST).save(out / '_fx_sheet.png')
+print('fx textures ok')

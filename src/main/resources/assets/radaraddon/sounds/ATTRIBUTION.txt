@@ -85,3 +85,17 @@ track_hit_small_1-4 / track_ricochet_1-4 / track_hit_big_1-4 / track_snap_1-7 / 
 - Musket Mod's own credits: musket_fire.ogg based on (CC0) https://freesound.org/people/straget/sounds/410552/ with a crack bit
   from https://www.youtube.com/watch?v=yS1NDMN9Gnw; bullet_fly_by[1,2,3].ogg based on (CC0)
   https://freesound.org/people/haydensayshi123/sounds/138680/
+
+## rotary_cannon/burst_start.ogg, rotary_cannon/burst_loop.ogg, rotary_cannon/burst_stop.ogg
+- Source: the game Forts (EA Originals / Earthwork Games), FMOD bank FSB5_1890b2958c0.fsb subsound 85 "mini_gun_fire_01"
+  (sha256 eeff9dd3b9db1912374592cb74208fdea64d7bbd4f1ca5cf4aa146c97e297baa); split into start / sustain loop / stop by
+  docs/ai/assets/forts_minigun_audio_20261117/split_minigun.py, mono-mixed by tools/ai/rotary/install_forts_minigun_sounds.py
+- Not original and not openly licensed: bundled on the pack owner's decision (11-17) for the ROT-1 small rotary cannon.
+  Remove or replace before any public release unless permission is obtained.
+
+## rotary_giant/spin.ogg, spin_start_1-2.ogg, spin_stop_1-2.ogg, fire_start_1-3.ogg, fire_loop.ogg, fire_end_1-3.ogg
+- Source: the game War Thunder (Gaijin Entertainment), sound/aircraft_guns.assets.bank, samples named gau8a_* (GAU-8);
+  extracted and recorded in docs/ai/assets/warthunder_gau8_audio_20261117 (source.json has per-file SHA256), mono-mixed by
+  tools/ai/rotary/install_gau8_sounds.py
+- Not original and not openly licensed: bundled on the pack owner's decision (11-17) for the ROT-2b giant rotary cannon.
+  Remove or replace before any public release unless permission is obtained.

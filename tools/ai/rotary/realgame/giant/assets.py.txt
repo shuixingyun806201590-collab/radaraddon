@@ -1,0 +1,106 @@
+"""Resources for the giant rotary cannon showcase test mod (TK-017 container real game; container-only, never shipped).
+
+Builds example B of art/cbc_rotary_cannon_20261117/build_giant_kit.py and writes into <assets/radaraddon>:
+  models/giant/*.obj + *.json   formed parts in the showcase block's frame (block = loader front-centre cell (0,0,0)):
+                                fixed, rotor_body, bolt (column (1,0) at mid stroke), shell (same column), pinion (corner (1,1))
+                                and the unformed block models in their own cell (spine, clamp, clamp_front, feeder,
+                                trunnion_w, trunnion_e, barrel = CBCMS large barrel at the cell centre)
+  textures/block/giant/kit.png  the full atlas (CBCMS tiles included: test jar only)
+  textures/block/giant/casing/  the 16 casing faces + 4 power-input rear faces
+  blockstates/giant_casing.json multipart: 6 connections + port (power input), one face model per face x exposed-edge mask
+  blockstates/giant_part.json   variants by kind
+Usage: CBCMS_JAR=... CBC_JAR=... CREATE_JAR=... python3 -X utf8 assets.py.txt <assets/radaraddon> <repo>
+"""
+import sys, json, copy, shutil
+from pathlib import Path
+
+out, repo = Path(sys.argv[1]), Path(sys.argv[2])
+sys.path.insert(0, str(repo / 'art/cbc_rotary_cannon_20261117'))
+import build_giant_kit as K          # noqa: E402
+
+R, s, AXG = K.R, K.s, K.AXG
+b = K.BUILDS[1]
+if not any(t == 'trunnion' for t, *_ in b['blocks']):
+    sys.exit('this showcase was recorded at ROT-2a round 8 (trunnion bosses at (+-2,0,2)); round 9 replaced them with the mount '
+             'adapter.  Re-record with build_giant_kit.py from commit 925208dd1, or port TRUNNION_W/E to the adapter first (README).')
+m, meta = K.add_build(b)
+ug = m.group('unformed', origin=(0, 0, 0))
+K.cbcms_barrel(m, 'unf_barrel', 'barrel_large', 0, 0, 0, 0, ug)     # CBCMS block as placed: cell centre, not turned
+K.casing_scene(m, [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in range(K.RL)], K.motor_cells(b))
+full = copy.deepcopy(m.data('giant_show'))
+d = R.only(full, ('gun',))
+groups = {g['name']: g for g in s.rig.groups(d['outliner'])}
+ids = lambda g: {c for x in s.rig.groups([g]) for c in x['children'] if isinstance(c, str)}
+rot = ids(groups['rotor'])
+spin = set().union(*[ids(groups[p]) for p in meta['pinions']])
+
+mdir, tdir = out / 'models/giant', out / 'textures/block/giant'
+for p in (mdir, tdir / 'casing', out / 'blockstates'):
+    p.mkdir(parents=True, exist_ok=True)
+R.OUT = mdir
+(mdir / 'giant.mtl').write_text('newmtl surface\nKd 1 1 1\nd 1\nmap_Kd #tex\n')
+BE = [.5, .5 - AXG, .5]                       # art frame -> showcase block frame
+
+
+def emit(name, part, delta):
+    part = copy.deepcopy(part)
+    part['animations'] = []
+    R.obj(R.translated(part, delta), name, 'kit')
+    src = (mdir / f'{name}.obj').read_text()
+    (mdir / f'{name}.obj').write_text(src.replace(f'mtllib {name}.mtl', 'mtllib radaraddon:models/giant/giant.mtl', 1))
+    (mdir / f'{name}.mtl').unlink()
+    (mdir / f'{name}.json').write_text(json.dumps({
+        'parent': 'minecraft:block/block', 'loader': 'forge:obj', 'model': f'radaraddon:models/giant/{name}.obj', 'automatic_culling': False,
+        'flip_v': True, 'shade_quads': True, 'render_type': 'minecraft:cutout',
+        'textures': {'tex': 'radaraddon:block/giant/kit', 'particle': 'radaraddon:block/giant/kit'}}, indent=1))
+
+
+emit('fixed', R.subset(d, lambda e: e['uuid'] not in rot and e['uuid'] not in spin and e['name'] != 'lamp_lit'), BE)
+emit('rotor_body', R.subset(d, lambda e: e['uuid'] in rot and not e['name'].startswith(('bolt@', 'shell@'))), BE)
+emit('bolt', R.subset(d, lambda e: e['name'].startswith('bolt@1,0:')), BE)
+emit('shell', R.subset(d, lambda e: e['name'].startswith('shell@1,0:')), BE)
+emit('pinion', R.subset(d, lambda e: e['uuid'] in ids(groups['pinion_1_1'])), BE)
+at = {(cx, cy, z): t for t, cx, cy, z in b['blocks']}
+for name, (cx, cy, z) in {'spine': (0, 0, -1), 'clamp': (0, 0, -2), 'clamp_front': (0, 0, -5), 'feeder': (0, 2, 1),
+                          'trunnion_w': (-2, 0, 2), 'trunnion_e': (2, 0, 2)}.items():
+    pre = K.bid(at[(cx, cy, z)], cx, cy, z) + ':'
+    emit(f'unf_{name}', R.subset(d, lambda e, p=pre: e['name'].startswith(p)), [-(cx - .5), -(AXG + cy - .5), -(z - .5)])
+emit('unf_barrel', R.only(full, ('unformed',)), [.5, .5 - AXG, .5])
+m.atlas.image.save(tdir / 'kit.png')
+
+# ---- unformed casing: multipart by exposed edges (same rule as casing_scene / the ammo box)
+cas = repo / 'docs/ai/assets/cbc_rotary_cannon_20261117/giant/game_json/textures/block/rotary_giant_casing'
+for f in cas.glob('*.png'):
+    shutil.copy(f, tdir / 'casing' / f.name)
+ports = {f.stem[5:] for f in cas.glob('port_*.png')}
+parts = []
+for face in ('north', 'south', 'east', 'west', 'up', 'down'):
+    edges = R.FACE_SIDE[face]                  # neighbour direction -> top/bottom/left/right of this face
+    letter = {'top': 'T', 'bottom': 'B', 'left': 'L', 'right': 'R'}
+    for mask in range(16):
+        exposed = {e for i, e in enumerate(sorted(edges)) if mask >> i & 1}
+        sides = (''.join(sorted(letter[edges[e]] for e in exposed)) or '0').lower()
+        when = {face: 'false', **{e: 'false' if e in exposed else 'true' for e in edges}}
+        for port in ((False, True) if face == 'south' else (None,)):
+            tex = f'port_{sides}' if port and sides in ports else f'case_{sides}'
+            mname = f'casing/{face}_{tex}'
+            (mdir / 'casing').mkdir(exist_ok=True)
+            (mdir / f'{mname}.json').write_text(json.dumps({
+                'parent': 'minecraft:block/block', 'textures': {'t': f'radaraddon:block/giant/casing/{tex}', 'particle': 'radaraddon:block/giant/casing/case_blrt'},
+                'elements': [{'from': [0, 0, 0], 'to': [16, 16, 16], 'faces': {face: {'uv': [0, 0, 16, 16], 'texture': '#t', 'cullface': face}}}]}))
+            w = dict(when) if port is None else {**when, 'port': 'true' if port else 'false'}
+            parts.append({'when': w, 'apply': {'model': f'radaraddon:giant/{mname}'}})
+(out / 'blockstates/giant_casing.json').write_text(json.dumps({'multipart': parts}, indent=1))
+(out / 'blockstates/giant_part.json').write_text(json.dumps({'variants': {
+    f'kind={k}': {'model': f'radaraddon:giant/unf_{k}'} for k in ('spine', 'clamp', 'clamp_front', 'feeder', 'trunnion_w', 'trunnion_e', 'barrel')}}, indent=1))
+(out / 'blockstates/giant_showcase.json').write_text('{"variants":{"":{"model":"minecraft:block/air"}}}')
+from PIL import Image                       # shock ring (blast front) for the showcase FX
+(out / 'textures/fx').mkdir(parents=True, exist_ok=True)
+ring = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
+for y in range(64):
+    for x in range(64):
+        r = ((x - 31.5) ** 2 + (y - 31.5) ** 2) ** .5 / 31.5
+        a_ = max(0.0, 1 - abs(r - .82) / .16) ** 1.5 if r < 1 else 0
+        ring.putpixel((x, y), (255, 236, 200, int(255 * a_)))
+ring.save(out / 'textures/fx/ring.png')
+print('giant show assets ok', len(parts), 'casing parts; atlas', m.atlas.image.size)

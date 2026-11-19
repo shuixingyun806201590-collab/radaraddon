@@ -1,0 +1,22 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+/** Container stand-in: the three calls the mounted giant cannon makes (no VS ship in the test world). */
+public final class VsPhysics {
+    private VsPhysics() {}
+
+    public static Object shipAt(Level level, BlockPos pos) {
+        return null;
+    }
+
+    public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render) {
+        return local;
+    }
+
+    public static Vec3 directionToWorld(Object ship, Vec3 local, boolean render) {
+        return local;
+    }
+}

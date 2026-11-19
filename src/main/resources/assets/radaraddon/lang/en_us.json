@@ -2658,6 +2658,11 @@
   "block.radaraddon.light_lance_radiator": "Light Lance Radiator Section",
   "block.radaraddon.light_lance_guide": "Light Lance Guide Tube",
   "block.radaraddon.light_lance_muzzle": "Light Lance Muzzle",
+  "subtitles.radaraddon.rotary_giant_spin": "Giant rotary cannon whirs",
+  "subtitles.radaraddon.rotary_cannon_burst": "Rotary cannon fires",
+  "subtitles.radaraddon.rotary_cannon_burst_stop": "Rotary cannon stops firing",
+  "subtitles.radaraddon.rotary_giant_fire": "Giant rotary cannon fires",
+  "subtitles.radaraddon.rotary_giant_fire_end": "Giant rotary cannon stops firing",
   "subtitles.radaraddon.light_lance_charge": "Light lance charging",
   "subtitles.radaraddon.light_lance_fire_start": "Light lance fires",
   "subtitles.radaraddon.light_lance_fire_loop": "Light lance beam hums",
@@ -3441,5 +3446,13 @@
   "message.radaraddon.limb_core.off": "This walker is back on the old core",
   "message.radaraddon.limb_core.no_walker": "Not a walker: no usable legs on this ship",
   "message.radaraddon.modern_scope.autobound": "Modern scope bound to the gun mount at %s, %s, %s",
-  "message.radaraddon.modern_scope.unbound": "No gun mount or turret trunnion nearby; once a gun is built, the gunner seat (Shift) finds this scope"
+  "message.radaraddon.modern_scope.unbound": "No gun mount or turret trunnion nearby; once a gun is built, the gunner seat (Shift) finds this scope",
+  "block.radaraddon.rotary_giant_casing": "Giant Rotary Cannon Casing",
+  "block.radaraddon.rotary_giant_drive": "Giant Rotary Cannon Power Input",
+  "block.radaraddon.rotary_giant_spine": "Giant Rotary Cannon Spine",
+  "block.radaraddon.rotary_giant_clamp_spine": "Giant Rotary Cannon Clamp Spine",
+  "block.radaraddon.rotary_giant_feeder": "Giant Rotary Cannon Feeder",
+  "block.radaraddon.rotary_giant_mount_adapter": "Giant Rotary Cannon Mount Adapter",
+  "block.radaraddon.rotary_ammo_box": "Rotary Cannon Ammo Box",
+  "block.radaraddon.rotary_giant_barrel_slot": "Giant Rotary Cannon Barrel (formed)"
 }

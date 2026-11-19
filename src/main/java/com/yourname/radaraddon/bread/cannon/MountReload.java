@@ -85,6 +85,10 @@ public final class MountReload {
 		}
 		PitchOrientedContraptionEntity poce = CannonScopeAim.contraptionOf(mountBe);
 		if (poce != null && poce.isAlive()) {
+			// ROT-2b: a giant rotary cannon on the mount takes CBCMS standard shells into its own magazine
+			if (poce.getContraption() instanceof com.yourname.radaraddon.cannon.giant.MountedGiantContraption giant) {
+				return giant.insertShells(poce, stack, simulate);
+			}
 			ItemStack near = ContraptionRackAccess.tryInsertNear(poce, mountBe.getBlockPos(), stack, simulate);
 			if (near != null && near.getCount() < stack.getCount()) {
 				return near;

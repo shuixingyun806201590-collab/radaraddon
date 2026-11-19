@@ -1,0 +1,32 @@
+{
+ "textures": {
+  "particle": "radaraddon:block/rotary_ammo_box/side",
+  "bracket": "radaraddon:block/rotary_ammo_box/bracket"
+ },
+ "elements": [
+  {
+   "from": [
+    0.0,
+    12.0,
+    16.032
+   ],
+   "to": [
+    4.0,
+    16.0,
+    16.064
+   ],
+   "faces": {
+    "south": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#bracket",
+     "cullface": "south"
+    }
+   }
+  }
+ ]
+}

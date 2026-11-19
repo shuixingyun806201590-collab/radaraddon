@@ -1,0 +1,102 @@
+{
+  "source": "D:/SteamLibrary/steamapps/common/War Thunder/sound/aircraft_guns.assets.bank",
+  "selection": "Exact embedded sample names starting gau8a_; generic gau, GAU-12 and GAU-13 excluded",
+  "files": [
+    {
+      "file": "gau8a_end_shot-001.wav",
+      "seconds": 1.0042630385487528,
+      "rate": 44100,
+      "channels": 2,
+      "peak": 0.999969482421875,
+      "sha256": "f65d1a3ea47b6edd34d781d22ece8ec95f571d8e10e6f146296cddaa96005c3a"
+    },
+    {
+      "file": "gau8a_end_shot-002.wav",
+      "seconds": 1.0042630385487528,
+      "rate": 44100,
+      "channels": 2,
+      "peak": 1.0,
+      "sha256": "c8f9729f291c3988b8ea5b3951089b02359998a522a7bf58d9e59d985cc06d93"
+    },
+    {
+      "file": "gau8a_end_shot-003.wav",
+      "seconds": 1.0042630385487528,
+      "rate": 44100,
+      "channels": 2,
+      "peak": 1.0,
+      "sha256": "b6aab566ddb2a2676c51ffc1a776ea97a7daadc368233bae13743f353e4365f4"
+    },
+    {
+      "file": "gau8a_loop_shot.wav",
+      "seconds": 2.403265306122449,
+      "rate": 44100,
+      "channels": 2,
+      "peak": 1.0,
+      "sha256": "5c5eda8eaa3da2f292cede05d89fa3426e4e752acf13dbbb50568ed8d8ed5267"
+    },
+    {
+      "file": "gau8a_rotor_loop.wav",
+      "seconds": 1.5,
+      "rate": 48000,
+      "channels": 2,
+      "peak": 0.723236083984375,
+      "sha256": "5d060b390c15b193ed1975be2eb2e81a79b6d6ed93e32a21d3504bc3ee936cfb"
+    },
+    {
+      "file": "gau8a_rotor_start-001.wav",
+      "seconds": 0.301859410430839,
+      "rate": 44100,
+      "channels": 2,
+      "peak": 0.7369384765625,
+      "sha256": "70e5670c2dbc213161cce907522872eaf424d7978aa8918a3303e9fa06883004"
+    },
+    {
+      "file": "gau8a_rotor_start-002.wav",
+      "seconds": 0.301859410430839,
+      "rate": 44100,
+      "channels": 2,
+      "peak": 0.51922607421875,
+      "sha256": "f9106fbb10a9311d1bcbb45e4bd364e72bc22e3dca38186615da5e5759722a04"
+    },
+    {
+      "file": "gau8a_rotor_stop-001.wav",
+      "seconds": 0.301859410430839,
+      "rate": 44100,
+      "channels": 2,
+      "peak": 0.80853271484375,
+      "sha256": "d59f81109c6e50d33a255b82ba7822cfad1bab42dc91aa8c2c7edf6a7d11840b"
+    },
+    {
+      "file": "gau8a_rotor_stop-002.wav",
+      "seconds": 0.301859410430839,
+      "rate": 44100,
+      "channels": 2,
+      "peak": 0.650390625,
+      "sha256": "d9c549a2bd5ce04986685d67848ccf710303f6de828ce5c0b95106e8cc88408e"
+    },
+    {
+      "file": "gau8a_start_shot-001.wav",
+      "seconds": 0.23800453514739228,
+      "rate": 44100,
+      "channels": 2,
+      "peak": 1.0,
+      "sha256": "e6715166ac26a3f65ef94c5c3faf37d056e2b92e2f7f563259aa818c3a889cac"
+    },
+    {
+      "file": "gau8a_start_shot-002.wav",
+      "seconds": 0.23800453514739228,
+      "rate": 44100,
+      "channels": 2,
+      "peak": 1.0,
+      "sha256": "8fb40153bfa9eb453361582f8a85e6f14170e41f02c8462ba23e21cec7e00633"
+    },
+    {
+      "file": "gau8a_start_shot-003.wav",
+      "seconds": 0.23800453514739228,
+      "rate": 44100,
+      "channels": 2,
+      "peak": 0.999969482421875,
+      "sha256": "b65fe82b582e9b1ab3ff967564657c484571f06544d7092722044a9d4655e813"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+ "textures": {
+  "particle": "radaraddon:block/rotary_ammo_box/side",
+  "skid": "radaraddon:block/rotary_ammo_box/skid"
+ },
+ "elements": [
+  {
+   "from": [
+    0.0,
+    2.0,
+    16.0
+   ],
+   "to": [
+    16.0,
+    5.0,
+    16.016
+   ],
+   "faces": {
+    "south": {
+     "uv": [
+      0,
+      0,
+      16,
+      3
+     ],
+     "texture": "#skid",
+     "cullface": "south"
+    }
+   }
+  }
+ ]
+}

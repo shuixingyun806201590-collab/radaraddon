@@ -1,0 +1,408 @@
+[
+  {
+    "build": "A",
+    "blocks": 66,
+    "feed_angle_deg": 90,
+    "fire_angle_deg": 270,
+    "mode": "standalone",
+    "rule_errors": [],
+    "rule_warnings": [],
+    "rotor_to_fixed_min_gap_blocks": [
+      0.034,
+      "receiver@frame:cam_front_8",
+      "receiver@cage:tie_rod_1"
+    ],
+    "envelope": {
+      "max_abs_x_y_blocks": 1.5,
+      "rear_z": 3.506,
+      "loader_rear_face_z": 3.5,
+      "rotor_sweep_radius": 1.48
+    },
+    "barrels_min_gap_blocks": 0.188,
+    "chambers_min_gap_blocks": 0.038,
+    "bolt_heads_min_gap_blocks": 0.164,
+    "column_axis_offset_max_blocks": 0.0,
+    "gear_mesh": {
+      "ring_gear_teeth": 32,
+      "pinion_teeth": 8,
+      "centre_distance": 1.414,
+      "tip_root_clearance": [
+        0.034,
+        0.024
+      ]
+    },
+    "shell_z_at_feed": [
+      0.499,
+      1.499
+    ],
+    "shell_z_at_fire": [
+      -0.5,
+      0.5
+    ],
+    "bolt_rear_z_max": 2.5,
+    "roller_off_groove_centre_max_blocks": 0.001,
+    "pinion_tooth_inside_ring_tooth": 0,
+    "pinion_to_ring_tooth_centroid_min": 0.116,
+    "magazine": {
+      "blocks": 11,
+      "shells": 44,
+      "nearest_to_axis_blocks": 1.5
+    },
+    "size_blocks": [
+      3.0,
+      3.97,
+      6.01
+    ],
+    "parts": 310,
+    "drive": {
+      "shafts": [
+        [
+          1,
+          1,
+          4
+        ]
+      ],
+      "shaft_to_rotor": "4:1",
+      "rotor_cap_rpm": 30,
+      "shaft_rpm_at_cap": 120,
+      "rounds_per_s_at_cap": 4.0,
+      "power_inputs": 1
+    }
+  },
+  {
+    "build": "B",
+    "blocks": 106,
+    "feed_angle_deg": 90,
+    "fire_angle_deg": 270,
+    "mode": "mount",
+    "rule_errors": [],
+    "rule_warnings": [],
+    "rotor_to_fixed_min_gap_blocks": [
+      0.034,
+      "receiver@frame:cam_front_8",
+      "receiver@cage:tie_rod_1"
+    ],
+    "envelope": {
+      "max_abs_x_y_blocks": 1.5,
+      "rear_z": 3.506,
+      "loader_rear_face_z": 3.5,
+      "rotor_sweep_radius": 1.48
+    },
+    "barrels_min_gap_blocks": 0.038,
+    "chambers_min_gap_blocks": 0.038,
+    "bolt_heads_min_gap_blocks": 0.164,
+    "column_axis_offset_max_blocks": 0.0,
+    "gear_mesh": {
+      "ring_gear_teeth": 32,
+      "pinion_teeth": 8,
+      "centre_distance": 1.414,
+      "tip_root_clearance": [
+        0.034,
+        0.024
+      ]
+    },
+    "shell_z_at_feed": [
+      0.499,
+      1.499
+    ],
+    "shell_z_at_fire": [
+      -0.5,
+      0.5
+    ],
+    "bolt_rear_z_max": 2.5,
+    "roller_off_groove_centre_max_blocks": 0.001,
+    "pinion_tooth_inside_ring_tooth": 0,
+    "pinion_to_ring_tooth_centroid_min": 0.116,
+    "magazine": {
+      "blocks": 23,
+      "shells": 92,
+      "nearest_to_axis_blocks": 1.5
+    },
+    "size_blocks": [
+      3.0,
+      4.85,
+      9.01
+    ],
+    "parts": 401,
+    "mount": {
+      "adapter_cell": [
+        0,
+        -2,
+        2
+      ],
+      "cbc_mount_cell": [
+        0,
+        -4,
+        2
+      ],
+      "empty_cell_for_cbc_yoke": [
+        0,
+        -3,
+        2
+      ],
+      "pivot_below_bore_axis_blocks": 2,
+      "gun_bottom_above_pivot_blocks": 0.5,
+      "adapter_half_width": 0.5,
+      "cbc_yoke_arm_inner_x": 0.5,
+      "cbc_yoke_min_gap_over_pitch_-85_85": [
+        0.058,
+        -45
+      ],
+      "gun_half_width_x": 1.5,
+      "pitch_over_flat_deck_at_mount_top": {
+        "elevation_deg": 89,
+        "depression_deg": 15
+      }
+    }
+  },
+  {
+    "build": "C",
+    "blocks": 72,
+    "feed_angle_deg": 90,
+    "fire_angle_deg": 270,
+    "mode": "standalone",
+    "rule_errors": [],
+    "rule_warnings": [],
+    "rotor_to_fixed_min_gap_blocks": [
+      0.034,
+      "receiver@frame:cam_front_8",
+      "receiver@cage:tie_rod_1"
+    ],
+    "envelope": {
+      "max_abs_x_y_blocks": 1.5,
+      "rear_z": 3.506,
+      "loader_rear_face_z": 3.5,
+      "rotor_sweep_radius": 1.48
+    },
+    "barrels_min_gap_blocks": 0.745,
+    "chambers_min_gap_blocks": 0.495,
+    "bolt_heads_min_gap_blocks": 0.6,
+    "column_axis_offset_max_blocks": 0.0,
+    "gear_mesh": {
+      "ring_gear_teeth": 32,
+      "pinion_teeth": 8,
+      "centre_distance": 1.414,
+      "tip_root_clearance": [
+        0.034,
+        0.024
+      ]
+    },
+    "shell_z_at_feed": [
+      0.499,
+      1.499
+    ],
+    "shell_z_at_fire": [
+      -0.5,
+      0.5
+    ],
+    "bolt_rear_z_max": 2.499,
+    "roller_off_groove_centre_max_blocks": 0.001,
+    "pinion_tooth_inside_ring_tooth": 0,
+    "pinion_to_ring_tooth_centroid_min": 0.116,
+    "magazine": {
+      "blocks": 5,
+      "shells": 20,
+      "nearest_to_axis_blocks": 1.581
+    },
+    "size_blocks": [
+      3.0,
+      3.97,
+      10.01
+    ],
+    "parts": 315,
+    "drive": {
+      "shafts": [
+        [
+          1,
+          1,
+          4
+        ],
+        [
+          -1,
+          -1,
+          4
+        ]
+      ],
+      "shaft_to_rotor": "4:1",
+      "rotor_cap_rpm": 30,
+      "shaft_rpm_at_cap": 120,
+      "rounds_per_s_at_cap": 2.0,
+      "power_inputs": 2
+    }
+  },
+  {
+    "build": "B_alone",
+    "blocks": 105,
+    "feed_angle_deg": 90,
+    "fire_angle_deg": 270,
+    "mode": "standalone",
+    "rule_errors": [],
+    "rule_warnings": [],
+    "rotor_to_fixed_min_gap_blocks": [
+      0.034,
+      "receiver@frame:cam_front_8",
+      "receiver@cage:tie_rod_1"
+    ],
+    "envelope": {
+      "max_abs_x_y_blocks": 1.5,
+      "rear_z": 3.506,
+      "loader_rear_face_z": 3.5,
+      "rotor_sweep_radius": 1.48
+    },
+    "barrels_min_gap_blocks": 0.038,
+    "chambers_min_gap_blocks": 0.038,
+    "bolt_heads_min_gap_blocks": 0.164,
+    "column_axis_offset_max_blocks": 0.0,
+    "gear_mesh": {
+      "ring_gear_teeth": 32,
+      "pinion_teeth": 8,
+      "centre_distance": 1.414,
+      "tip_root_clearance": [
+        0.034,
+        0.024
+      ]
+    },
+    "shell_z_at_feed": [
+      0.499,
+      1.499
+    ],
+    "shell_z_at_fire": [
+      -0.5,
+      0.5
+    ],
+    "bolt_rear_z_max": 2.5,
+    "roller_off_groove_centre_max_blocks": 0.001,
+    "pinion_tooth_inside_ring_tooth": 0,
+    "pinion_to_ring_tooth_centroid_min": 0.116,
+    "magazine": {
+      "blocks": 23,
+      "shells": 92,
+      "nearest_to_axis_blocks": 1.5
+    },
+    "size_blocks": [
+      3.0,
+      3.97,
+      9.01
+    ],
+    "parts": 396,
+    "drive": {
+      "shafts": [
+        [
+          1,
+          1,
+          4
+        ],
+        [
+          -1,
+          1,
+          4
+        ],
+        [
+          -1,
+          -1,
+          4
+        ],
+        [
+          1,
+          -1,
+          4
+        ]
+      ],
+      "shaft_to_rotor": "4:1",
+      "rotor_cap_rpm": 30,
+      "shaft_rpm_at_cap": 120,
+      "rounds_per_s_at_cap": 4.0,
+      "power_inputs": 4
+    }
+  },
+  {
+    "build": "B_taov",
+    "blocks": 106,
+    "feed_angle_deg": 90,
+    "fire_angle_deg": 270,
+    "mode": "mount",
+    "rule_errors": [],
+    "rule_warnings": [],
+    "rotor_to_fixed_min_gap_blocks": [
+      0.034,
+      "receiver@frame:cam_front_8",
+      "receiver@cage:tie_rod_1"
+    ],
+    "envelope": {
+      "max_abs_x_y_blocks": 1.5,
+      "rear_z": 3.506,
+      "loader_rear_face_z": 3.5,
+      "rotor_sweep_radius": 1.48
+    },
+    "barrels_min_gap_blocks": 0.038,
+    "chambers_min_gap_blocks": 0.038,
+    "bolt_heads_min_gap_blocks": 0.164,
+    "column_axis_offset_max_blocks": 0.0,
+    "gear_mesh": {
+      "ring_gear_teeth": 32,
+      "pinion_teeth": 8,
+      "centre_distance": 1.414,
+      "tip_root_clearance": [
+        0.034,
+        0.024
+      ]
+    },
+    "shell_z_at_feed": [
+      0.499,
+      1.499
+    ],
+    "shell_z_at_fire": [
+      -0.5,
+      0.5
+    ],
+    "bolt_rear_z_max": 2.5,
+    "roller_off_groove_centre_max_blocks": 0.001,
+    "pinion_tooth_inside_ring_tooth": 0,
+    "pinion_to_ring_tooth_centroid_min": 0.116,
+    "magazine": {
+      "blocks": 23,
+      "shells": 92,
+      "nearest_to_axis_blocks": 1.5
+    },
+    "size_blocks": [
+      3.0,
+      4.85,
+      9.01
+    ],
+    "parts": 401,
+    "mount": {
+      "adapter_cell": [
+        0,
+        -2,
+        2
+      ],
+      "cbc_mount_cell": [
+        0,
+        -4,
+        2
+      ],
+      "empty_cell_for_cbc_yoke": [
+        0,
+        -3,
+        2
+      ],
+      "pivot_below_bore_axis_blocks": 2,
+      "gun_bottom_above_pivot_blocks": 0.5,
+      "adapter_half_width": 0.5,
+      "cbc_yoke_arm_inner_x": 0.5,
+      "cbc_yoke_min_gap_over_pitch_-85_85": [
+        0.058,
+        -45
+      ],
+      "taov_anchor_min_gap_over_pitch_-85_85": [
+        0.045,
+        -85
+      ],
+      "gun_half_width_x": 1.5,
+      "pitch_over_flat_deck_at_mount_top": {
+        "elevation_deg": 89,
+        "depression_deg": 15
+      }
+    }
+  }
+]

@@ -1,0 +1,21 @@
+package com.yourname.radaraddon.giantshow;
+
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+
+/** Spine, clamp spine, CBCMS barrel stand-in, feeder, trunnion: one block with a kind (unformed look = the kit OBJ). */
+public class PartBlock extends Block {
+	public static final EnumProperty<GiantKind> KIND = EnumProperty.create("kind", GiantKind.class);
+
+	public PartBlock(Properties p) {
+		super(p);
+		registerDefaultState(stateDefinition.any().setValue(KIND, GiantKind.SPINE));
+	}
+
+	@Override
+	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
+		b.add(KIND);
+	}
+}

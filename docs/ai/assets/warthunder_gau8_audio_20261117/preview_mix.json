@@ -1,0 +1,43 @@
+{
+  "description": "Editorial preview combining native GAU8 samples, not a reconstruction of the game FMOD event",
+  "seconds": 8,
+  "sample_rate": 48000,
+  "master_gain": 0.8310172688002594,
+  "peak": 0.92,
+  "events": [
+    {
+      "sample": "gau8a_rotor_start-001",
+      "time": 0.15,
+      "gain": 0.55
+    },
+    {
+      "sample": "gau8a_rotor_loop",
+      "start": 0.4,
+      "end": 6.5,
+      "gain": 0.4,
+      "crossfade_seconds": 0.035
+    },
+    {
+      "sample": "gau8a_start_shot-001",
+      "time": 0.5,
+      "gain": 0.85
+    },
+    {
+      "sample": "gau8a_loop_shot",
+      "start": 0.7,
+      "end": 6.5,
+      "gain": 0.85,
+      "crossfade_seconds": 0.035
+    },
+    {
+      "sample": "gau8a_end_shot-001",
+      "time": 6.5,
+      "gain": 0.85
+    },
+    {
+      "sample": "gau8a_rotor_stop-001",
+      "time": 6.5,
+      "gain": 0.55
+    }
+  ]
+}

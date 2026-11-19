@@ -1,0 +1,89 @@
+package com.yourname.radaraddon.giantshow;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.client.model.data.ModelData;
+
+/** The formed gun, in the showcase block's frame (block = loader front-centre cell; gun axis at x = y = 0.5):
+ * fixed loader (frame, cam drum, motors, feeder, trunnions); rotor (cage, chambers, trays, spine, clamps, CBCMS barrels) turned
+ * by the timeline angle; per column (8, slot k at 45k deg) the bolt at A cos(angle - feed) along the axis and the CBCMS
+ * standard shell in front of it on the half of the turn from the feeder (top) to the firing position (bottom); 4 corner
+ * pinions turning 4x the other way.  Meshes are the art OBJs (giant_show assets), so pivots match the art validation. */
+public class GiantRenderer implements BlockEntityRenderer<ShowcaseBlockEntity> {
+	static final double A = 0.5;
+
+	@Override
+	public void render(ShowcaseBlockEntity be, float partial, PoseStack ps, MultiBufferSource buf, int light, int overlay) {
+		Level lvl = be.getLevel();
+		if (lvl == null || GiantShowState.start < 0) return;
+		double t = (lvl.getGameTime() - GiantShowState.start + partial) / 20.0;
+		if (t < GiantShowTimeline.FORM) return;
+		double phi = GiantShowTimeline.angle(t);
+		BlockState st = be.getBlockState();
+		BlockPos pos = be.getBlockPos();
+		int lt = LevelRenderer.getLightColor(lvl, pos);
+		VertexConsumer cut = buf.getBuffer(Sheets.cutoutBlockSheet());
+		model(ps, cut, st, "fixed", lt);
+		double since = GiantShowTimeline.sinceShot(t);              // each round kicks the rotor back a little (recoil buffer)
+		float kick = since < 1 ? (float) (0.06 * Math.exp(-since / 0.045)) : 0f;
+		ps.pushPose();
+		ps.translate(0, 0, kick);
+		turn(ps, 0.5, 0.5, phi);
+		model(ps, cut, st, "rotor_body", lt);
+		ps.popPose();
+		for (int k = 0; k < 8; k++) {
+			double a = 45 * k + phi;
+			ps.pushPose();
+			ps.translate(0, 0, kick);
+			turn(ps, 0.5, 0.5, a);                              // column k = column (1,0) turned to its current angle
+			ps.translate(0, 0, A * Math.cos(Math.toRadians(a - GiantShowTimeline.FEED)));
+			model(ps, cut, st, "bolt", lt);
+			double prog = ((a - GiantShowTimeline.FEED) % 360 + 360) % 360;
+			if (prog < 180) model(ps, cut, st, "shell", lt);      // loaded half: feeder (top) -> firing position (bottom)
+			ps.popPose();
+		}
+		for (int k = 0; k < 4; k++) {
+			ps.pushPose();
+			turn(ps, 0.5, 0.5, 90 * k);                          // corner (1,1) -> the other corners
+			turn(ps, 1.5, 1.5, -4 * phi);                        // 8-tooth pinion on the 32-tooth ring
+			model(ps, cut, st, "pinion", lt);
+			ps.popPose();
+		}
+		var cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+		GiantShowFx.draw(ps, buf, st, t, lvl.getGameTime(), cam.subtract(pos.getX(), pos.getY(), pos.getZ()), lt);
+	}
+
+	static void turn(PoseStack ps, double cx, double cy, double deg) {
+		ps.translate(cx, cy, 0);
+		ps.mulPose(Axis.ZP.rotationDegrees((float) deg));
+		ps.translate(-cx, -cy, 0);
+	}
+
+	static void model(PoseStack ps, VertexConsumer vc, BlockState st, String part, int light) {
+		Minecraft mc = Minecraft.getInstance();
+		BakedModel m = mc.getModelManager().getModel(GiantShowClient.id(part));
+		if (m == null || m == mc.getModelManager().getMissingModel()) return;
+		mc.getBlockRenderer().getModelRenderer().renderModel(ps.last(), vc, st, m, 1f, 1f, 1f, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
+	}
+
+	@Override
+	public boolean shouldRenderOffScreen(ShowcaseBlockEntity be) {
+		return true;
+	}
+
+	@Override
+	public int getViewDistance() {
+		return 256;
+	}
+}

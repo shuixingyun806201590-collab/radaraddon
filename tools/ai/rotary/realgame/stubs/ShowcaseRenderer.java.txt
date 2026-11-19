@@ -1,0 +1,159 @@
+package com.yourname.radaraddon.rotaryshow;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.client.model.data.ModelData;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+/** Draws the ROT-1 art on the CBC mount as the real weapon renderer will: module meshes in block-local frames under the CBC
+ * pivot (mount + 2.5), rotor parts about the bore axis, wrapped feed belt, lever, lamp, heat atlases, flash and tracers at
+ * the bottom (firing) barrel, and the ground belt from the ammo box port to the drum inlet. */
+public class ShowcaseRenderer implements BlockEntityRenderer<ShowcaseBlockEntity> {
+	static final int FULL = 0xF000F0;
+	static final float[] FIRE = {0.5f, 0.23f, 0f};           // muzzle block local front: the bottom barrel
+	static final float[] INLET = {0.0975f, 0.025f, 0.315f};   // drum block local: belt inlet mouth
+
+	@Override
+	public void render(ShowcaseBlockEntity be, float partial, PoseStack ps, MultiBufferSource buf, int light, int overlay) {
+		Level lvl = be.getLevel();
+		if (lvl == null || RotaryShowState.start < 0) return;
+		double t = (lvl.getGameTime() - RotaryShowState.start + partial) / 20.0;
+		RotaryShowTimeline s = RotaryShowTimeline.at(t);
+		BlockState st = be.getBlockState();
+		int lt = LevelRenderer.getLightColor(lvl, be.getBlockPos().above());
+		VertexConsumer cut = buf.getBuffer(Sheets.cutoutBlockSheet());
+		int n = RotaryShowState.SEGMENTS;
+		ps.pushPose();
+		Matrix4f gm = gunAt(t);
+		ps.last().pose().mul(gm);
+		ps.last().normal().mul(new Matrix3f(gm));
+		model(ps, cut, st, "receiver_static", lt);
+		rotor(ps, cut, st, "receiver_rotor_receiver", s.rotor, lt);
+		ps.pushPose();
+		ps.translate(0, 0, -(s.belt % 0.13));
+		model(ps, cut, st, "receiver_feed_belt", lt);
+		ps.popPose();
+		ps.pushPose();
+		ps.translate(0.5, 1.07, 0.84);
+		ps.mulPose(Axis.XP.rotationDegrees((float) s.lever));
+		ps.translate(-0.5, -1.07, -0.84);
+		model(ps, cut, st, "receiver_clear_lever", lt);
+		ps.popPose();
+		if (s.lamp) model(ps, cut, st, "receiver_lamp_glow", FULL);
+		ps.pushPose();
+		ps.translate(0, 0, 1);
+		model(ps, cut, st, "drum_static", lt);
+		model(ps, cut, st, "drum_gauge_needle", lt);
+		ps.popPose();
+		// Barrels: base atlas always; warm and hot atlases as translucent overlays whose strength grows towards the
+		// muzzle (per module) and whose light rises with heat, so the red reads as glowing metal, not paint.
+		VertexConsumer glow = buf.getBuffer(Sheets.translucentCullBlockSheet());
+		for (int k = 0; k <= n; k++) {
+			String part = k < n ? "barrel_rotor_segment_0" : "muzzle_rotor_muzzle";
+			ps.pushPose();
+			ps.translate(0, 0, -1 - k);
+			rotor(ps, cut, st, part, s.rotor, lt);
+			double h = s.heat * Math.pow((k + 1) / (double) (n + 1), 1.6);      // heat concentrates towards the muzzle
+			float warm = (float) (0.6 * Math.min(1, h * 1.5)), hot = (float) Math.max(0, Math.min(1, (h - 0.35) * 1.7));
+			if (warm > 0.02) rotor(ps, new AlphaConsumer(glow, warm), st, part + "_warm", s.rotor, lift(lt, 0.5 * h));
+			if (hot > 0.02) rotor(ps, new AlphaConsumer(glow, hot), st, part + "_hot", s.rotor, 0xF000F0);   // glowing, not painted
+			ps.popPose();
+		}
+		ps.popPose();
+		belt(ps, cut, st, be.getBlockPos(), gm, s.belt, lt);
+		var cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+		BlockPos bp = be.getBlockPos();
+		RotaryShowFx.draw(ps, buf, t, lvl.getGameTime(), cam.subtract(bp.getX(), bp.getY(), bp.getZ()), lt, n);
+	}
+
+	/** Receiver block frame in this BE's frame at time t: CBC pitch pivot = mount + 2.5 (this block is mount + 1). */
+	static Matrix4f gunAt(double t) {
+		RotaryShowTimeline s = RotaryShowTimeline.at(t);
+		return new Matrix4f().translate(0.5f, 1.5f, 0.5f).rotate(Axis.YP.rotationDegrees((float) s.yaw))
+				.rotate(Axis.XP.rotationDegrees((float) s.pitch)).translate(-0.5f, -0.5f, -0.5f);
+	}
+
+	static int lift(int light, double f) {
+		int b = net.minecraft.client.renderer.LightTexture.block(light), sky = net.minecraft.client.renderer.LightTexture.sky(light);
+		return net.minecraft.client.renderer.LightTexture.pack(Math.max(b, (int) Math.round(15 * Math.min(1, f))), sky);
+	}
+
+	void rotor(PoseStack ps, VertexConsumer vc, BlockState st, String part, double deg, int light) {
+		ps.pushPose();
+		ps.translate(0.5, 0.5, 0.5);
+		ps.mulPose(Axis.ZP.rotationDegrees((float) deg));
+		ps.translate(-0.5, -0.5, -0.5);
+		model(ps, vc, st, part, light);
+		ps.popPose();
+	}
+
+	static void model(PoseStack ps, VertexConsumer vc, BlockState st, String part, int light) {
+		Minecraft mc = Minecraft.getInstance();
+		BakedModel m = mc.getModelManager().getModel(RotaryShowClient.id(part));
+		if (m == null || m == mc.getModelManager().getMissingModel()) return;
+		mc.getBlockRenderer().getModelRenderer().renderModel(ps.last(), vc, st, m, 1f, 1f, 1f, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
+	}
+
+	/** Ground belt: leaves the port straight up, sags, enters the drum inlet against its mouth direction; one link per 0.13. */
+	void belt(PoseStack ps, VertexConsumer vc, BlockState st, BlockPos self, Matrix4f gun, double advance, int light) {
+		BlockPos port = RotaryShowState.port;
+		if (port == null) return;
+		Matrix4f gunLocal = gun;                                       // receiver frame in this BE's frame
+		Vector3f p3 = gunLocal.transformPosition(new Vector3f(INLET[0], INLET[1], INLET[2] + 1f));
+		Vector3f out = gunLocal.transformDirection(new Vector3f(-0.45f, -1f, 0f)).normalize();
+		Vector3f p0 = new Vector3f(port.getX() - self.getX() + 0.5f, port.getY() - self.getY() + 1.03f, port.getZ() - self.getZ() + 0.5f);
+		float span = p0.distance(p3);
+		Vector3f c1 = new Vector3f(p0).add(0, 0.45f + 0.25f * span, 0);
+		Vector3f c2 = new Vector3f(out).mul(0.35f + 0.25f * span).add(p3);
+		int samples = 120;
+		Vector3f[] pts = new Vector3f[samples + 1];
+		float[] arc = new float[samples + 1];
+		for (int i = 0; i <= samples; i++) {
+			float u = i / (float) samples, a = 1 - u;
+			pts[i] = new Vector3f(p0).mul(a * a * a).add(new Vector3f(c1).mul(3 * a * a * u)).add(new Vector3f(c2).mul(3 * a * u * u)).add(new Vector3f(p3).mul(u * u * u));
+			arc[i] = i == 0 ? 0 : arc[i - 1] + pts[i].distance(pts[i - 1]);
+		}
+		Vector3f plane = new Vector3f(p3).sub(p0).cross(0, 1, 0);
+		if (plane.length() < 1e-4) plane.set(1, 0, 0);
+		plane.normalize();
+		int j = 0;
+		for (double sk = advance % 0.13; sk < arc[samples]; sk += 0.13) {
+			while (j < samples - 1 && arc[j + 1] < sk) j++;
+			float f = (float) ((sk - arc[j]) / Math.max(1e-6, arc[j + 1] - arc[j]));
+			Vector3f p = new Vector3f(pts[j]).lerp(pts[j + 1], f);
+			Vector3f tng = new Vector3f(pts[j + 1]).sub(pts[j]).normalize();
+			Vector3f b = new Vector3f(tng).cross(plane).normalize();
+			Vector3f a = new Vector3f(b).cross(tng);
+			Matrix4f mat = new Matrix4f(a.x, a.y, a.z, 0, b.x, b.y, b.z, 0, tng.x, tng.y, tng.z, 0, p.x, p.y, p.z, 1);
+			ps.pushPose();
+			ps.last().pose().mul(mat);
+			ps.last().normal().mul(new Matrix3f(mat));
+			model(ps, vc, st, "belt_link", light);
+			ps.popPose();
+		}
+	}
+
+	@Override
+	public boolean shouldRenderOffScreen(ShowcaseBlockEntity be) {
+		return true;
+	}
+
+	@Override
+	public int getViewDistance() {
+		return 256;
+	}
+}

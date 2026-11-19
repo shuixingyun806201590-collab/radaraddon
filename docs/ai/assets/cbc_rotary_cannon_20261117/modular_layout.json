@@ -1,0 +1,196 @@
+{
+  "status": "ART ONLY (ROT-1a). Game registration, CBC assembly, feed, firing and heat are NOT implemented by these files.",
+  "axis": "forward -Z; bore axis = carriage axle height (mounted y 2.5); one module = one CBC block",
+  "chain_rear_to_front": [
+    "drum (closed end)",
+    "receiver (trunnion block, at mount + 2)",
+    "barrel segment x N (repeatable)",
+    "muzzle (open end)"
+  ],
+  "module_local": "each OBJ is in its own block-local frame (0..1), pivot (0.5,0.5,0.5) = bore axis; parts larger than one voxel are not collision boxes",
+  "rotor": "all rotor_* parts turn together about the bore axis (local Z through (0.5,0.5)); six barrels -> visually periodic every 60 deg",
+  "feed_belt": "10 rounds, pitch 0.13; each round advances -Z and wraps from z=-0.3 (inside feeder housing) back by 1.3 (inside drum conveyor housing)",
+  "fire_point": {
+    "what": "muzzle flash and round origin = the bottom barrel position (rotor turns past it), not the bore centre",
+    "offset_from_bore_axis_blocks": [
+      0.0,
+      -0.27
+    ],
+    "muzzle_block_local_front": [
+      0.5,
+      0.22999999999999998,
+      0.0
+    ]
+  },
+  "ground_belt": {
+    "ammo_box": "rotary_ammo_box: full block, multipart (north/south/east/west/up/down connected + port), 54 parts; game_json/ holds blockstate, models, 16x16 textures",
+    "ammo_box_rules": "touching boxes form one crate (seamless faces, frame only on exposed edges); one box per group shows the port and feeds the belt; port exit box-local [0.5, 1.03, 0.5]",
+    "drum_inlet_mouth_drum_local": [
+      0.0975,
+      0.025,
+      0.315
+    ],
+    "link_mesh": "belt_link.obj (round axis = local X = belt width, travel = local Z, centred)",
+    "curve": "cubic: exit + up*(.45+.25*span) ... inlet + mouth_out*(.35+.25*span); one link every 0.13 block along the arc, advanced toward the gun while firing",
+    "link_rule_proposal": "box links to the nearest assembled rotary cannon whose mount is within 3 blocks; one box per gun"
+  },
+  "modules": {
+    "receiver": {
+      "moving": {
+        "rotor_receiver": {
+          "obj": "receiver_rotor_receiver.obj",
+          "pivot_block_local": [
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "feed_belt": {
+          "obj": "receiver_feed_belt.obj",
+          "pivot_block_local": [
+            0.5,
+            1.1,
+            0.5
+          ]
+        },
+        "clear_lever": {
+          "obj": "receiver_clear_lever.obj",
+          "pivot_block_local": [
+            0.5,
+            1.07,
+            0.84
+          ]
+        },
+        "lamp_glow": {
+          "obj": "receiver_lamp_glow.obj",
+          "pivot_block_local": [
+            0.75,
+            1.37,
+            0.7
+          ]
+        }
+      },
+      "static": "receiver_static.obj",
+      "full": "receiver_full.obj",
+      "translation_blocks": [
+        0.5,
+        -2,
+        0.5
+      ],
+      "bounds_block_local": [
+        [
+          0.01,
+          -0.02,
+          -0.04
+        ],
+        [
+          0.99,
+          1.4,
+          1.5
+        ]
+      ],
+      "parts": 51
+    },
+    "drum": {
+      "moving": {
+        "gauge_needle": {
+          "obj": "drum_gauge_needle.obj",
+          "pivot_block_local": [
+            0.003,
+            0.5,
+            0.315
+          ]
+        }
+      },
+      "static": "drum_static.obj",
+      "full": "drum_full.obj",
+      "translation_blocks": [
+        0.5,
+        -2,
+        -0.5
+      ],
+      "bounds_block_local": [
+        [
+          0.001,
+          0.0,
+          0.0
+        ],
+        [
+          0.98,
+          1.21,
+          0.9
+        ]
+      ],
+      "parts": 14
+    },
+    "barrel": {
+      "moving": {
+        "rotor_segment_0": {
+          "obj": "barrel_rotor_segment_0.obj",
+          "pivot_block_local": [
+            0.5,
+            0.5,
+            1.5
+          ]
+        }
+      },
+      "full": "barrel_full.obj",
+      "translation_blocks": [
+        0.5,
+        -2,
+        1.5
+      ],
+      "bounds_block_local": [
+        [
+          0.05,
+          0.11,
+          0.0
+        ],
+        [
+          0.95,
+          0.89,
+          1.0
+        ]
+      ],
+      "parts": 7
+    },
+    "muzzle": {
+      "moving": {
+        "rotor_muzzle": {
+          "obj": "muzzle_rotor_muzzle.obj",
+          "pivot_block_local": [
+            0.5,
+            0.5,
+            3.5
+          ]
+        }
+      },
+      "full": "muzzle_full.obj",
+      "translation_blocks": [
+        0.5,
+        -2,
+        3.5
+      ],
+      "bounds_block_local": [
+        [
+          0.03,
+          0.093,
+          0.0
+        ],
+        [
+          0.97,
+          0.907,
+          1.0
+        ]
+      ],
+      "parts": 7
+    }
+  },
+  "textures": {
+    "base": "rotary_cannon.png",
+    "heat_warm": "rotary_cannon_heat_warm.png",
+    "heat_hot": "rotary_cannon_heat_hot.png",
+    "emissive": "rotary_cannon_emissive.png (lamp only)"
+  },
+  "ammo_item": "ammo_belt_item.obj (item-local 0..1, three linked rounds)"
+}

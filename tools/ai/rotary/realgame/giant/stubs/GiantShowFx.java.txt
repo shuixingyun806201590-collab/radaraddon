@@ -1,0 +1,128 @@
+package com.yourname.radaraddon.giantshow;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+/** Our own firing effects at the bottom barrel's muzzle, on top of CBC's plume / blast wave / trail smoke
+ * (GiantShowParticles): a big pixel star flash with a flame tongue and glow for each round (fading over 0.1 s), a shock ring
+ * expanding across the bore, and the CBCMS standard shell itself flying out (45 blocks/s, slight drop) instead of
+ * machine-gun tracers.  No spent cases: standard shells leave nothing to eject.  Deterministic from the timeline. */
+final class GiantShowFx {
+	static final ResourceLocation[] FLASH = new ResourceLocation[4];
+	static final ResourceLocation TONGUE = tex("tongue"), GLOW = tex("glow"), RING = tex("ring");
+	static final Vector3f MUZZLE = new Vector3f(0.5f, 0.5f - 1.12f, -5.0f);   // bottom column, front of the 5th barrel layer
+	static final Vector3f DIR = new Vector3f(0, 0, -1);
+	static final Vector3f SHELL_REST = new Vector3f(0.5f + 1.12f, 0.5f, 0.5f); // centre of the exported shell (column (1,0), mid stroke)
+	static final double SHELL_LIFE = 1.0, SPEED = 45, DROP = 4;
+	static {
+		for (int i = 0; i < 4; i++) FLASH[i] = tex("flash_" + i);
+	}
+
+	private GiantShowFx() {}
+
+	static ResourceLocation tex(String n) {
+		return new ResourceLocation("radaraddon", "textures/fx/" + n + ".png");
+	}
+
+	static double hash(long k) {
+		long x = k * 0x9E3779B97F4A7C15L;
+		x ^= x >>> 31;
+		x *= 0xBF58476D1CE4E5B9L;
+		x ^= x >>> 29;
+		return (x >>> 11) * 0x1.0p-53;
+	}
+
+	/** Shell centre (showcase block frame) age seconds after it left the muzzle. */
+	static Vec3 shellAt(double age) {
+		return new Vec3(MUZZLE.x, MUZZLE.y - 0.5 * DROP * age * age, MUZZLE.z - 0.5 - SPEED * age);
+	}
+
+	static void draw(PoseStack ps, MultiBufferSource buf, BlockState st, double t, long tick, Vec3 camRel, int light) {
+		Quaternionf cam = Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation();
+		Vector3f cp = new Vector3f((float) camRel.x, (float) camRel.y, (float) camRel.z);
+		double since = GiantShowTimeline.sinceShot(t);
+		if (since < 0.12) {
+			float k = (float) (1 - since / 0.12);                     // each round: full flash, fading before the next one
+			double h = hash(Math.round(t / 0.05));
+			float s = (2.6f + 0.8f * (float) h) * (0.6f + 0.4f * k);
+			Vector3f star = soft(new Vector3f(DIR).mul(0.3f + 0.45f * s).add(MUZZLE), cp, 0.25f * s);
+			billboard(ps, buf.getBuffer(RenderType.entityTranslucentEmissive(FLASH[(int) (tick % 4)])), star, s, (float) (h * 6.28), cam, 1f, 1f, 1f, k, 0xF000F0);
+			float gs = 6f + 1.5f * (float) h;
+			billboard(ps, buf.getBuffer(RenderType.eyes(GLOW)), soft(new Vector3f(DIR).mul(1.6f).add(MUZZLE), cp, 0.45f * gs), gs, 0, cam, .8f * k, .55f * k, .28f * k, 1f, 0xF000F0);
+			float len = (2.8f + 1.2f * (float) hash(tick + 7)) * (0.5f + 0.5f * k);
+			ribbon(ps, buf.getBuffer(RenderType.entityTranslucentEmissive(TONGUE)), new Vector3f(MUZZLE), new Vector3f(DIR).mul(len).add(MUZZLE), 1.3f, cp, k);
+			float rr = (float) (0.6 + 2.4 * (since / 0.12));            // shock ring across the bore, expanding and fading
+			ring(ps, buf.getBuffer(RenderType.entityTranslucentEmissive(RING)), new Vector3f(DIR).mul(0.25f + 0.8f * (float) (since / 0.12)).add(MUZZLE), rr, k * 0.85f);
+		}
+		VertexConsumer cut = buf.getBuffer(Sheets.cutoutBlockSheet());
+		long n1 = (long) Math.floor(GiantShowTimeline.angle(t) / 45.0);
+		for (long n = n1; n > n1 - 10; n--) {                          // the standard shells in flight
+			double ts = GiantShowTimeline.shotTime(n), age = t - ts;
+			if (!GiantShowTimeline.firing(ts) || age < 0 || age > SHELL_LIFE) continue;
+			Vec3 p = shellAt(age);
+			if (p.distanceTo(new Vec3(cp)) < 2.0) continue;
+			ps.pushPose();
+			ps.translate(p.x - SHELL_REST.x, p.y - SHELL_REST.y, p.z - SHELL_REST.z);
+			GiantRenderer.model(ps, cut, st, "shell", light);
+			ps.popPose();
+		}
+	}
+
+	static void billboard(PoseStack ps, VertexConsumer vc, Vector3f c, float size, float roll, Quaternionf cam, float r, float g, float b, float a, int light) {
+		Matrix4f m = ps.last().pose();
+		Matrix3f n = ps.last().normal();
+		Quaternionf q = new Quaternionf(cam).rotateZ(roll);
+		float h = size / 2;
+		float[][] corner = {{-h, -h, 0, 1}, {h, -h, 1, 1}, {h, h, 1, 0}, {-h, h, 0, 0}};
+		for (float[] e : corner) {
+			Vector3f v = q.transform(new Vector3f(e[0], e[1], 0)).add(c);
+			vc.vertex(m, v.x, v.y, v.z).color(r, g, b, a).uv(e[2], e[3]).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(n, 0, 1, 0).endVertex();
+		}
+	}
+
+	/** Flat ring in the plane across the bore (x-y), both sides. */
+	static void ring(PoseStack ps, VertexConsumer vc, Vector3f c, float r, float a) {
+		Matrix4f m = ps.last().pose();
+		Matrix3f n = ps.last().normal();
+		float[][] q = {{-r, -r, 0, 1}, {r, -r, 1, 1}, {r, r, 1, 0}, {-r, r, 0, 0}};
+		for (int pass = 0; pass < 2; pass++)
+			for (int i = 0; i < 4; i++) {
+				float[] e = q[pass == 0 ? i : 3 - i];
+				vc.vertex(m, c.x + e[0], c.y + e[1], c.z).color(1f, 1f, 1f, a).uv(e[2], e[3]).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0xF000F0).normal(n, 0, 0, pass == 0 ? -1 : 1).endVertex();
+			}
+	}
+
+	static Vector3f soft(Vector3f c, Vector3f cam, float d) {
+		Vector3f to = new Vector3f(cam).sub(c);
+		float len = to.length();
+		if (len < 1e-4f) return c;
+		return to.mul(Math.min(d, Math.max(0, len - 0.3f)) / len).add(c);
+	}
+
+	static void ribbon(PoseStack ps, VertexConsumer vc, Vector3f a, Vector3f b, float w, Vector3f cam, float alpha) {
+		Vector3f ax = new Vector3f(b).sub(a);
+		Vector3f side = new Vector3f(ax).cross(new Vector3f(cam).sub(a));
+		if (side.lengthSquared() < 1e-8) return;
+		side.normalize().mul(w / 2);
+		Matrix4f m = ps.last().pose();
+		Matrix3f n = ps.last().normal();
+		Vector3f[] v = {new Vector3f(a).sub(side), new Vector3f(a).add(side), new Vector3f(b).add(side), new Vector3f(b).sub(side)};
+		float[][] uv = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+		for (int i = 0; i < 4; i++)
+			vc.vertex(m, v[i].x, v[i].y, v[i].z).color(1f, 1f, 1f, alpha).uv(uv[i][0], uv[i][1]).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0xF000F0).normal(n, 0, 1, 0).endVertex();
+		for (int i = 3; i >= 0; i--)
+			vc.vertex(m, v[i].x, v[i].y, v[i].z).color(1f, 1f, 1f, alpha).uv(uv[i][0], uv[i][1]).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0xF000F0).normal(n, 0, 1, 0).endVertex();
+	}
+}

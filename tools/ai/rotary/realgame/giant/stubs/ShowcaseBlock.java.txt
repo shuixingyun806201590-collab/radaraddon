@@ -1,0 +1,23 @@
+package com.yourname.radaraddon.giantshow;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+public class ShowcaseBlock extends BaseEntityBlock {
+	public ShowcaseBlock(Properties p) {
+		super(p);
+	}
+
+	@Override
+	public RenderShape getRenderShape(BlockState s) {
+		return RenderShape.INVISIBLE;
+	}
+
+	@Override
+	public BlockEntity newBlockEntity(BlockPos pos, BlockState s) {
+		return new ShowcaseBlockEntity(pos, s);
+	}
+}

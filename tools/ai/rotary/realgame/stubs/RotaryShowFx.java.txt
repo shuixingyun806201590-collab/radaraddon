@@ -1,0 +1,248 @@
+package com.yourname.radaraddon.rotaryshow;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+/** Showcase effects in the showcase BE's frame, all derived from the timeline (deterministic, no particle state):
+ * pixel flash (star billboard + side tongue) and tracers from the bottom barrel drawn self-lit with alpha blending (so they stay
+ * orange against a bright sky), a faint additive glow (RenderType.eyes), muzzle smoke, spent cases thrown forward-down past the
+ * turntable onto the ground in front of the mount, cooling smoke off the barrels.  Sprites are pulled toward the camera (soft())
+ * so their flat quads do not slice through the gun. */
+final class RotaryShowFx {
+	static final ResourceLocation[] FLASH = new ResourceLocation[4];
+	static final ResourceLocation[] SMOKE = new ResourceLocation[30];
+	static final ResourceLocation TONGUE = tex("tongue"), GLOW = tex("glow"), TRACER = tex("tracer"), CASING = tex("casing");
+	static final float[] FIRE = {0.5f, 0.23f, 0f};        // muzzle block local: bottom (firing) barrel front
+	static final float[] EJECT = {0.5f, -0.02f, 0.27f};   // receiver block local: spent-case chute mouth
+	static final double ROUND_DT = 60.0 / RotaryShowTimeline.W;   // one round per barrel passing the firing position
+	static {
+		for (int i = 0; i < 4; i++) FLASH[i] = tex("flash_" + i);
+		for (int i = 0; i < 30; i++) SMOKE[i] = tex("smoke_" + (i + 1));
+	}
+
+	private RotaryShowFx() {}
+
+	static ResourceLocation tex(String n) {
+		return new ResourceLocation("radaraddon", "textures/fx/" + n + ".png");
+	}
+
+	static double hash(long k) {
+		long x = k * 0x9E3779B97F4A7C15L;
+		x ^= x >>> 31;
+		x *= 0xBF58476D1CE4E5B9L;
+		x ^= x >>> 29;
+		return (x >>> 11) * 0x1.0p-53;
+	}
+
+	static boolean firingAt(double t) {
+		double p = ((t % 12) + 12) % 12;
+		return p >= 3 && p < 7;
+	}
+
+	static void draw(PoseStack ps, MultiBufferSource buf, double t, long tick, Vec3 camRel, int light, int segments) {
+		Quaternionf cam = Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation();
+		Matrix4f g = ShowcaseRenderer.gunAt(t);
+		Matrix4f muzzle = new Matrix4f(g).translate(0, 0, -1 - segments);
+		Vector3f fp = muzzle.transformPosition(new Vector3f(FIRE[0], FIRE[1], FIRE[2]));
+		Vector3f dir = muzzle.transformDirection(new Vector3f(0, 0, -1)).normalize();
+		Vector3f cp = new Vector3f((float) camRel.x, (float) camRel.y, (float) camRel.z);
+		if (firingAt(t)) {
+			double h = hash(tick);
+			float s = 0.8f + 0.35f * (float) h;                      // star flash ~1 block, new frame + roll every tick
+			// Sprites are flat quads: centre them ahead of the muzzle and nudge them toward the camera so the quad never slices
+			// through the barrels (a hard straight cut-off line on the flash).
+			Vector3f star = soft(new Vector3f(dir).mul(0.12f + 0.42f * s).add(fp), cp, 0.25f * s);
+			billboard(ps, buf.getBuffer(RenderType.entityTranslucentEmissive(FLASH[(int) (tick % 4)])), star, s, (float) (h * 6.28), cam, 1f, 1f, 1f, 1f);
+			float gs = 2.2f + 0.4f * (float) h;
+			billboard(ps, buf.getBuffer(RenderType.eyes(GLOW)), soft(new Vector3f(dir).mul(0.7f).add(fp), cp, 0.45f * gs), gs, 0, cam, .75f, .5f, .25f, 1f);
+			float len = 1.0f + 0.45f * (float) hash(tick + 7);       // side flame tongue along the bore
+			ribbon(ps, buf.getBuffer(RenderType.entityTranslucentEmissive(TONGUE)), fp, new Vector3f(dir).mul(len).add(fp), 0.46f, cp, 1f, 1f, 1f);
+		}
+		VertexConsumer tr = buf.getBuffer(RenderType.entityTranslucentEmissive(TRACER));
+		for (double ts = Math.floor(t / 0.12) * 0.12; ts > t - 1.0; ts -= 0.12) {      // a tracer every 0.12 s, 70 blocks/s
+			if (!firingAt(ts)) continue;
+			Matrix4f gs = new Matrix4f(ShowcaseRenderer.gunAt(ts)).translate(0, 0, -1 - segments);
+			Vector3f p0 = gs.transformPosition(new Vector3f(FIRE[0], FIRE[1], FIRE[2]));
+			Vector3f d0 = gs.transformDirection(new Vector3f(0, 0, -1)).normalize();
+			float head = (float) ((t - ts) * 70.0 + 0.6);
+			if (head > 64) continue;
+			Vector3f a = new Vector3f(d0).mul(head).add(p0), b = new Vector3f(d0).mul(Math.max(0.6f, head - 2.4f)).add(p0);
+			if (segDist(cp, a, b) < 2.5f) continue;               // a tracer passing the camera would fill the screen
+			ribbon(ps, tr, a, b, 0.16f, cp, 1f, 1f, 1f);
+		}
+		double heat = RotaryShowTimeline.at(t).heat;
+		if (heat > 0.45) {                                           // glowing muzzle ring when the barrels are hot
+			Vector3f mc = muzzle.transformPosition(new Vector3f(0.5f, 0.5f, -0.05f));   // just ahead of the muzzle face
+			float k = (float) ((heat - 0.45) / 0.55);
+			billboard(ps, buf.getBuffer(RenderType.eyes(GLOW)), soft(mc, cp, 0.6f), 1.4f, 0, cam, .55f * k, .22f * k, .06f * k, 1f);
+		}
+		smoke(ps, buf, t, light, segments, cam, cp);
+		casings(ps, buf, t, light);
+	}
+
+	/** Muzzle smoke during fire (bursts forward, rises, grows, fades) and grey cooling wisps off hot barrels. */
+	static void smoke(PoseStack ps, MultiBufferSource buf, double t, int light, int segments, Quaternionf cam, Vector3f cp) {
+		final double life = 2.2;
+		for (double ts = Math.floor(t / 0.09) * 0.09; ts > t - life; ts -= 0.09) {
+			if (!firingAt(ts)) continue;
+			long k = Math.round(ts / 0.09);
+			double age = t - ts, f = age / life;
+			Matrix4f gs = new Matrix4f(ShowcaseRenderer.gunAt(ts)).translate(0, 0, -1 - segments);
+			Vector3f p = gs.transformPosition(new Vector3f(FIRE[0], FIRE[1], FIRE[2]));
+			Vector3f d = gs.transformDirection(new Vector3f(0, 0, -1)).normalize();
+			float fwd = (float) (1.1 * (1 - Math.exp(-age * 5)));
+			p.add(new Vector3f(d).mul(fwd)).add((float) (hash(k) - .5) * .5f * (float) f, (float) (0.55 * Math.pow(age, 1.25)), (float) (hash(k + 3) - .5) * .5f * (float) f);
+			float size = (float) (0.35 + 0.95 * f);
+			float a = (float) (0.55 * Math.pow(1 - f, 1.4));
+			billboard(ps, buf.getBuffer(RenderType.entityTranslucent(SMOKE[Math.min(29, (int) (f * 30))])), soft(p, cp, 0.5f * size), size, (float) (hash(k + 5) * 6.28), cam, .86f, .86f, .84f, a * .8f, light);
+		}
+		double p = ((t % 12) + 12) % 12;
+		for (double ts = Math.floor(t / 0.16) * 0.16; ts > t - 2.6; ts -= 0.16) {     // cooling wisps, 7-11 s of the loop
+			double ps_ = ((ts % 12) + 12) % 12;
+			if (ps_ < 7 || ps_ > 11) continue;
+			long k = Math.round(ts / 0.16) + 99991;
+			double age = t - ts, f = age / 2.6, heat = Math.max(0, 1 - (ps_ - 7) / 4);
+			int seg = (int) (hash(k) * (segments + 1));
+			Matrix4f gs = new Matrix4f(ShowcaseRenderer.gunAt(ts)).translate(0, 0, -1 - seg);
+			float size = (float) (0.25 + 0.6 * f);
+			Vector3f q = gs.transformPosition(new Vector3f(0.5f, 1.0f, (float) hash(k + 1)));   // barrel tops are at ~0.95
+			q.add(0, (float) (0.15 + 0.8 * age), 0);
+			float a = (float) (0.4 * heat * Math.pow(1 - f, 1.2));
+			billboard(ps, buf.getBuffer(RenderType.entityTranslucent(SMOKE[Math.min(29, (int) (f * 30))])), soft(q, cp, 0.5f * size), size, (float) (hash(k + 2) * 6.28), cam, .78f, .8f, .82f, a, light);
+		}
+	}
+
+	static final double CASE_LIFE = 4.5;
+	static final float CASE_R = 0.05f, CASE_L = 0.13f;        // matches the enlarged round: case 0.10 thick, 0.26 long
+	static final double GROUND = -1.0 + CASE_R;                // grass top in this frame (showcase block = mount + 1), case lying flat
+	static final java.util.Map<Long, float[]> REST = new java.util.HashMap<>();
+
+	/** One case per round from the chute under the receiver.  The yoke walls are left and right of the receiver and the
+	 * turntable deck is under it, so the case is thrown forward-down along the bore, clears the front edge of the deck before
+	 * it drops to deck height, and lands in front of the mount (checked offline against the CBC mount, yoke and gun hulls).
+	 * Tumbles in flight; on landing it lies flat, hops once, slides a little and stacks on cases already lying there. */
+	static void casings(PoseStack ps, MultiBufferSource buf, double t, int light) {
+		VertexConsumer vc = buf.getBuffer(RenderType.entityCutout(CASING));
+		final double gy = 9.8;
+		for (double ts = Math.floor(t / ROUND_DT) * ROUND_DT; ts > t - CASE_LIFE; ts -= ROUND_DT) {
+			if (!firingAt(ts)) continue;
+			long k = Math.round(ts / ROUND_DT);
+			double age = t - ts;
+			Matrix4f gs = ShowcaseRenderer.gunAt(ts);
+			Vector3f p0 = gs.transformPosition(new Vector3f(EJECT[0], EJECT[1], EJECT[2]));
+			Vector3f v0 = gs.transformDirection(new Vector3f((float) (hash(k) - .5) * .5f, -.8f - .4f * (float) hash(k + 1), -1.5f - .6f * (float) hash(k + 5)));
+			double tHit = (v0.y + Math.sqrt(v0.y * v0.y + 2 * gy * Math.max(0, p0.y - GROUND))) / gy;
+			ps.pushPose();
+			if (age < tHit) {
+				Vector3f p = new Vector3f(p0).add(new Vector3f(v0).mul((float) age)).add(0, (float) (-0.5 * gy * age * age), 0);
+				ps.translate(p.x, p.y, p.z);
+				ps.mulPose(Axis.of(new Vector3f((float) hash(k + 3) - .5f, 1f, (float) hash(k + 4) - .5f).normalize()).rotationDegrees((float) (age * 900 + hash(k + 2) * 360)));
+			} else {
+				float[] rest = rest(k, p0, v0, tHit);
+				double a2 = age - tHit, vy = 0.25 * (gy * tHit - v0.y), hop = 2 * vy / gy;
+				float up = a2 < hop ? (float) (vy * a2 - 0.5 * gy * a2 * a2) : 0f;     // one small hop
+				float u = (float) Math.min(1, a2 / 0.45);
+				u = 1 - (1 - u) * (1 - u);                               // ease into the resting spot
+				ps.translate(rest[3] + (rest[0] - rest[3]) * u, rest[4] + (rest[1] - rest[4]) * u + up, rest[5] + (rest[2] - rest[5]) * u);
+				ps.mulPose(Axis.YP.rotationDegrees(rest[6]));         // lying flat, long axis horizontal
+			}
+			box(ps, vc, CASE_R, CASE_R, CASE_L, light);
+			ps.popPose();
+		}
+		if (REST.size() > 400) REST.clear();
+	}
+
+	/** Resting place of case k: first touch point, slid along its horizontal velocity, lifted onto earlier cases it overlaps.
+	 * Returns {x, y, z, touchX, touchZ (as [3],[5]), yaw}.  Memoised, so a case never jumps once it lies there. */
+	static float[] rest(long k, Vector3f p0, Vector3f v0, double tHit) {
+		return REST.computeIfAbsent(k, key -> {
+			float hx = p0.x + v0.x * (float) tHit, hz = p0.z + v0.z * (float) tHit;
+			float slide = 0.15f + 0.35f * (float) hash(k + 6);
+			float hl = (float) Math.max(1e-4, Math.hypot(v0.x, v0.z));
+			float x = hx + v0.x / hl * slide, z = hz + v0.z / hl * slide;
+			float y = (float) GROUND;
+			for (long j = k - 1; j > k - 60; j--) {                 // stack on earlier cases of the same burst
+				float[] o = REST.get(j);
+				if (o != null && Math.hypot(o[0] - x, o[2] - z) < 2.2f * CASE_R && o[1] + 2 * CASE_R > y) y = o[1] + 1.8f * CASE_R;
+			}
+			return new float[]{x, y, z, hx, (float) GROUND, hz, (float) (hash(k + 7) * 360)};
+		});
+	}
+
+	static void box(PoseStack ps, VertexConsumer vc, float hx, float hy, float hz, int light) {
+		Matrix4f m = ps.last().pose();
+		Matrix3f n = ps.last().normal();
+		float[][] f = {{0, 0, 1}, {0, 0, -1}, {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
+		for (float[] d : f) {
+			Vector3f nn = new Vector3f(d[0], d[1], d[2]);
+			Vector3f u = Math.abs(d[1]) > .5 ? new Vector3f(1, 0, 0) : new Vector3f(0, 1, 0);
+			Vector3f w = new Vector3f(nn).cross(u);
+			Vector3f c = new Vector3f(d[0] * hx, d[1] * hy, d[2] * hz);
+			float su = Math.abs(u.x) * hx + Math.abs(u.y) * hy + Math.abs(u.z) * hz, sw = Math.abs(w.x) * hx + Math.abs(w.y) * hy + Math.abs(w.z) * hz;
+			float[][] q = {{-1, -1, 0, 1}, {1, -1, 1, 1}, {1, 1, 1, 0}, {-1, 1, 0, 0}};
+			for (float[] e : q) {
+				Vector3f v = new Vector3f(c).add(new Vector3f(u).mul(e[0] * su)).add(new Vector3f(w).mul(e[1] * sw));
+				vc.vertex(m, v.x, v.y, v.z).color(1f, 1f, 1f, 1f).uv(e[2], e[3]).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(n, nn.x, nn.y, nn.z).endVertex();
+			}
+		}
+	}
+
+	static void billboard(PoseStack ps, VertexConsumer vc, Vector3f c, float size, float roll, Quaternionf cam, float r, float g, float b, float a) {
+		billboard(ps, vc, c, size, roll, cam, r, g, b, a, 0xF000F0);
+	}
+
+	static void billboard(PoseStack ps, VertexConsumer vc, Vector3f c, float size, float roll, Quaternionf cam, float r, float g, float b, float a, int light) {
+		Matrix4f m = ps.last().pose();
+		Matrix3f n = ps.last().normal();
+		Quaternionf q = new Quaternionf(cam).rotateZ(roll);
+		float h = size / 2;
+		float[][] corner = {{-h, -h, 0, 1}, {h, -h, 1, 1}, {h, h, 1, 0}, {-h, h, 0, 0}};
+		for (float[] e : corner) {
+			Vector3f v = q.transform(new Vector3f(e[0], e[1], 0)).add(c);
+			vc.vertex(m, v.x, v.y, v.z).color(r, g, b, a).uv(e[2], e[3]).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(n, 0, 1, 0).endVertex();
+		}
+	}
+
+	/** Moves a sprite centre toward the camera by up to d (never past it), so a flat quad does not cut into nearby geometry. */
+	static Vector3f soft(Vector3f c, Vector3f cam, float d) {
+		Vector3f to = new Vector3f(cam).sub(c);
+		float len = to.length();
+		if (len < 1e-4f) return c;
+		return to.mul(Math.min(d, Math.max(0, len - 0.3f)) / len).add(c);
+	}
+
+	static float segDist(Vector3f p, Vector3f a, Vector3f b) {
+		Vector3f ab = new Vector3f(b).sub(a);
+		float u = Math.max(0, Math.min(1, new Vector3f(p).sub(a).dot(ab) / Math.max(1e-6f, ab.lengthSquared())));
+		return new Vector3f(ab).mul(u).add(a).distance(p);
+	}
+
+	/** A quad from a (v=0) to b (v=1), width w, turned about its axis to face the camera (additive colour r,g,b). */
+	static void ribbon(PoseStack ps, VertexConsumer vc, Vector3f a, Vector3f b, float w, Vector3f cam, float r, float g, float bl) {
+		Vector3f ax = new Vector3f(b).sub(a);
+		Vector3f side = new Vector3f(ax).cross(new Vector3f(cam).sub(a));
+		if (side.lengthSquared() < 1e-8) return;
+		side.normalize().mul(w / 2);
+		Matrix4f m = ps.last().pose();
+		Matrix3f n = ps.last().normal();
+		Vector3f[] v = {new Vector3f(a).sub(side), new Vector3f(a).add(side), new Vector3f(b).add(side), new Vector3f(b).sub(side)};
+		float[][] uv = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+		for (int i = 0; i < 4; i++) {
+			vc.vertex(m, v[i].x, v[i].y, v[i].z).color(r, g, bl, 1f).uv(uv[i][0], uv[i][1]).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0xF000F0).normal(n, 0, 1, 0).endVertex();
+		}
+		for (int i = 3; i >= 0; i--) {
+			vc.vertex(m, v[i].x, v[i].y, v[i].z).color(r, g, bl, 1f).uv(uv[i][0], uv[i][1]).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0xF000F0).normal(n, 0, 1, 0).endVertex();
+		}
+	}
+}

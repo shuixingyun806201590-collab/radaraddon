@@ -1,0 +1,80 @@
+package com.cainiao1053.cbcmoreshells.munitions.dual_cannon;
+
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.entity.IEntityAdditionalSpawnData;
+import net.minecraftforge.network.NetworkHooks;
+
+/**
+ * Container stand-in for CBCMS's standard-shell entity (same name / methods the giant cannon calls: shoot, setLifetime,
+ * getLifetime). Flies with gravity 0.04 and drag 1% per tick; logs where it was fired and where it hit to giant-cbcms.log.
+ * Velocity reaches the client exactly, as CBC's AbstractCannonProjectile sends it (spawn data; no motion packets after, the
+ * entity type does not take velocity updates): the vanilla spawn / motion packets clip each axis to 3.9 blocks/tick, which
+ * drew a 30 deg shot at 8 blocks/tick nose-up at 45 deg and made its track jump (11-17).
+ */
+public abstract class AbstractDualCannonProjectile extends Projectile implements IEntityAdditionalSpawnData {
+    int lifetime = 40, age;
+    boolean logged;
+
+    protected AbstractDualCannonProjectile(EntityType<? extends AbstractDualCannonProjectile> type, Level level) {
+        super(type, level);
+    }
+
+    public void setLifetime(int t) {
+        lifetime = t;
+    }
+
+    public int getLifetime() {
+        return lifetime;
+    }
+
+    @Override
+    protected void defineSynchedData() {
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getAddEntityPacket() {
+        return NetworkHooks.getEntitySpawningPacket(this);
+    }
+
+    @Override
+    public void writeSpawnData(FriendlyByteBuf buf) {
+        Vec3 v = getDeltaMovement();
+        buf.writeDouble(v.x).writeDouble(v.y).writeDouble(v.z);
+    }
+
+    @Override
+    public void readSpawnData(FriendlyByteBuf buf) {
+        setDeltaMovement(buf.readDouble(), buf.readDouble(), buf.readDouble());
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!level().isClientSide && !logged) {
+            logged = true;
+            StubLog.say("spawn " + getType().toShortString() + " at " + fmt(position()) + " v " + fmt(getDeltaMovement()) + " life " + lifetime);
+        }
+        HitResult hit = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
+        if (hit.getType() != HitResult.Type.MISS) {
+            if (!level().isClientSide) StubLog.say("hit " + hit.getType() + " at " + fmt(hit.getLocation()) + " age " + age);
+            discard();
+            return;
+        }
+        Vec3 v = getDeltaMovement();
+        setPos(getX() + v.x, getY() + v.y, getZ() + v.z);
+        setDeltaMovement(v.scale(0.99).add(0, -0.04, 0));
+        if (++age > lifetime) discard();
+    }
+
+    static String fmt(Vec3 v) {
+        return String.format("(%.2f, %.2f, %.2f)", v.x, v.y, v.z);
+    }
+}

@@ -27,7 +27,7 @@
 - 物理气室 / Fable（AIRC，session_01AcTM7RwTmU4xiUJQxVQZV1）：`feat/airc-p1`，用户 11-16 免复审、本会话自己合线。状态与运行待验见 [AIRC-3 卡](docs/ai/tasks/2026-11-16-airc3a-dry-cabins.md)；容器真 VS 见 [TK-017](工作经验/tech/TK-017-real-game-test-in-container.md)。
 - VS 高速 / Fable：[2](docs/ai/tasks/2026-11-18-vspeed2-physics-terrain-ahead.md)、[2b](docs/ai/tasks/2026-11-18-vspeed2b-many-fast-ships.md) 容器已验，待实测；DH：[A](docs/ai/tasks/2026-11-18-dh-a-server-companion.md)、[B](docs/ai/tasks/2026-11-18-dh-b-rough-ground.md)（新通道，两端同换；服务端放 DH）已并，待实测。
 
-- 机械肢 / Claude 履带会话：LIMB-1/2/3+[LIMB-5](docs/ai/tasks/2026-11-18-limb5-walker-driver.md)已推（R1 待审）；外观 [LIMB-4](docs/ai/tasks/2026-11-17-limb4-walker-art-damage.md)。控制核心重做 [PL-026](docs/ai/plans/PL-026-walker-core-rewrite-20261118.md) `feat/mech-limb-core`：owner 本会话，范围 limb/* 与 `vs2/VsFootInducer`，保留 LIMB-4 接口；LIMB-11 控制站→[LIMB-12](docs/ai/tasks/2026-11-19-limb12-tentacle-crawl.md) 爬行+[LIMB-13](docs/ai/tasks/2026-11-19-limb13-station-tactical-view.md) 态势页已推 `feat/mech-limb-crawl`@54892bd06；11-19 用户“limb都合”：core→crawl（LIMB-7b/9/10/11/12/13）已合，未审，实机待验。[LIMB-14](docs/ai/tasks/2026-11-19-limb14-tentacle-feel-fixes.md) 触手实机修复（含 14b）已推同分支（协议 7；共享只加：`CranePartRenderer` 一行、`CraneRigServo.revert`、`VsFootInducer.worldHolds`、新类 `vsr/ShipChunkGrowthResend`）。
+- 机械肢 / Claude 履带会话（session_01VW7xkLwPrwWmSVYrcC7vs3）：LIMB-1–14（含新核心 PL-026、触手、控制站/头盔、爬行、14b）已合 integrate，未审，实机待验；limb_drive 协议 7；owner limb/* 与 `vs2/VsFootInducer`；共享只加 `CranePartRenderer`（改时顺手给炮塔测试台补替身）、`CraneRigServo.revert`、`vsr/ShipChunkGrowthResend`。
 - CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1–P3、P3S、P3T A+B、座椅/下车/攀爬修复、炮塔视点、[PL-027](docs/ai/plans/PL-027-crew-autoloader-loader-20261118.md) L1 自动装弹机已合（实机待验）；L2 装填手取消（用户 11-19）；改 crew/* 须 CREW 同意；端口与殉爆统计归 TURRET，转盘归 CREW。
 - PA-3 交接（session_01AcTM7NZdmi9ipR4GN4CqEQ，owner para/*）：[PA-3](docs/ai/tasks/2026-11-18-para-p3-flow.md) 已合 integrate@87248eb8（实机待验：专用服、玩家自驾、多人、光影、偶发卡死）。
 - SFX-HIT/Opus：[SFX-HIT-1](docs/ai/tasks/2026-11-17-sfx-hit1-impact-audio.md)+[VFX-HIT-1](docs/ai/tasks/2026-11-18-vfx-hit1-impact-visuals.md)+[VFX-HIT-2](docs/ai/tasks/2026-11-18-vfx-hit2-decals-spall-shaders.md)已合；hitsfx=3；部署前按 SFX 卡§7 javap+`[HITSFX] active`。
@@ -36,6 +36,8 @@
 - TURRET/Fable（session_01AcTM7NnnYVpQoXMGdj6qam）：[PL-023](docs/ai/plans/PL-023-turret-loader-20261118.md) P1–P5、P3T A、支撑臂+弹药架已合（实机待验；MagazineBlock 未经编译）；owner turret/*；共享 rcws 4 文件、Blueprint*、DestructionBreaker、CranePartEntity、MagazineBlock、ammo_magazine 状态/模型、tags turret_live/turret_scope_rest；vs2 代管 VsPhysics.turretLoad、VsTurretLoadInducer。
 - SCOPE-M1/Opus（session_01AcTM7QjqkGdeo5E2wEzNoT）：现代炮镜 GHPC M1 主瞄 M1a/b/c 已合（卡在 `card/scope-m1` §8.10；crew 协议 4、主通道未动；单独使用键位 E/T/Ctrl+T，去微光档；实机待验：TAOV 命中/提前量/弹种、BSL、吊舱热像帧时；整包编译待 Grok，GroundGunBackend 未上台）；owner cannon/ModernCannonScope*；共享 flir.fsh、LaserPodFlirEffects、4 个主通道炮镜包 handler 各 1 行。
 - CTAB/BREAD/Opus（session_01AcTM7SJaWMzLVzCG6nTwts）：[CTAB-1](docs/ai/tasks/2026-11-18-ctab1-creative-subtabs.md)已合（编译待 Grok，libs 需 JEI；`/radar_ctab dump` 后重跑验收1/6，实机13/14）；[BREAD-B1](docs/ai/tasks/2026-11-18-bread-full-b1-static-blocks.md)完成待合（`feat/bread-full-b1`），B2+暂停。
+
+- ROT-1/2b 转管炮 / Claude（session_01AcTM7RjSDSZTMqMEwsj7fz）：[ROT-2b](docs/ai/tasks/2026-11-17-rot2b-giant-rotary-impl.md) 巨型转管炮与 ROT-1 模型 11-19 已合（用户“现在就合线”，未审、未 Gradle；音效取自他游戏，用户自担风险）；共享只追加 RadarAddonMod 一行、lang、pickaxe、mixins 一项、MountReload 4 行、TAOV 名单一项、sounds.json。
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。

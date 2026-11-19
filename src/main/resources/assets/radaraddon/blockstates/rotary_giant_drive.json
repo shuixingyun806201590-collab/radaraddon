@@ -1,0 +1,2212 @@
+{
+ "multipart": [
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "true",
+    "down": "true",
+    "east": "true",
+    "west": "true",
+    "facing": "south|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_case_0"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "true",
+    "down": "true",
+    "east": "true",
+    "west": "true",
+    "facing": "north"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_port_0"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "true",
+    "down": "false",
+    "east": "true",
+    "west": "true",
+    "facing": "south|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_case_b"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "true",
+    "down": "false",
+    "east": "true",
+    "west": "true",
+    "facing": "north"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_port_b"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "true",
+    "down": "true",
+    "east": "false",
+    "west": "true",
+    "facing": "south|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_case_l"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "true",
+    "down": "true",
+    "east": "false",
+    "west": "true",
+    "facing": "north"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_port_l"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "true",
+    "down": "false",
+    "east": "false",
+    "west": "true",
+    "facing": "south|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_case_bl"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "true",
+    "down": "false",
+    "east": "false",
+    "west": "true",
+    "facing": "north"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_port_bl"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "false",
+    "down": "true",
+    "east": "true",
+    "west": "true",
+    "facing": "south|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_case_t"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "false",
+    "down": "true",
+    "east": "true",
+    "west": "true",
+    "facing": "north"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_port_t"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "false",
+    "down": "false",
+    "east": "true",
+    "west": "true",
+    "facing": "south|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_case_bt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "false",
+    "down": "false",
+    "east": "true",
+    "west": "true",
+    "facing": "north"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_port_bt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "false",
+    "down": "true",
+    "east": "false",
+    "west": "true",
+    "facing": "south|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_case_lt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "false",
+    "down": "true",
+    "east": "false",
+    "west": "true",
+    "facing": "north"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_port_lt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "false",
+    "down": "false",
+    "east": "false",
+    "west": "true",
+    "facing": "south|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_case_blt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "false",
+    "down": "false",
+    "east": "false",
+    "west": "true",
+    "facing": "north"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_port_blt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "true",
+    "down": "true",
+    "east": "true",
+    "west": "false",
+    "facing": "south|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_case_r"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "true",
+    "down": "true",
+    "east": "true",
+    "west": "false",
+    "facing": "north"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_port_r"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "true",
+    "down": "false",
+    "east": "true",
+    "west": "false",
+    "facing": "south|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_case_br"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "true",
+    "down": "false",
+    "east": "true",
+    "west": "false",
+    "facing": "north"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_port_br"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "true",
+    "down": "true",
+    "east": "false",
+    "west": "false",
+    "facing": "south|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_case_lr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "true",
+    "down": "true",
+    "east": "false",
+    "west": "false",
+    "facing": "north"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_port_lr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "true",
+    "down": "false",
+    "east": "false",
+    "west": "false",
+    "facing": "south|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_case_blr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "true",
+    "down": "false",
+    "east": "false",
+    "west": "false",
+    "facing": "north"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_port_blr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "false",
+    "down": "true",
+    "east": "true",
+    "west": "false",
+    "facing": "south|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_case_rt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "false",
+    "down": "true",
+    "east": "true",
+    "west": "false",
+    "facing": "north"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_port_rt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "false",
+    "down": "false",
+    "east": "true",
+    "west": "false",
+    "facing": "south|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_case_brt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "false",
+    "down": "false",
+    "east": "true",
+    "west": "false",
+    "facing": "north"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_port_brt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "false",
+    "down": "true",
+    "east": "false",
+    "west": "false",
+    "facing": "south|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_case_lrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "false",
+    "down": "true",
+    "east": "false",
+    "west": "false",
+    "facing": "north"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_port_lrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "false",
+    "down": "false",
+    "east": "false",
+    "west": "false",
+    "facing": "south|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_case_blrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "north": "false",
+    "up": "false",
+    "down": "false",
+    "east": "false",
+    "west": "false",
+    "facing": "north"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/north_port_blrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "true",
+    "down": "true",
+    "west": "true",
+    "east": "true",
+    "facing": "north|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_case_0"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "true",
+    "down": "true",
+    "west": "true",
+    "east": "true",
+    "facing": "south"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_port_0"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "true",
+    "down": "false",
+    "west": "true",
+    "east": "true",
+    "facing": "north|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_case_b"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "true",
+    "down": "false",
+    "west": "true",
+    "east": "true",
+    "facing": "south"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_port_b"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "true",
+    "down": "true",
+    "west": "true",
+    "east": "false",
+    "facing": "north|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_case_r"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "true",
+    "down": "true",
+    "west": "true",
+    "east": "false",
+    "facing": "south"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_port_r"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "true",
+    "down": "false",
+    "west": "true",
+    "east": "false",
+    "facing": "north|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_case_br"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "true",
+    "down": "false",
+    "west": "true",
+    "east": "false",
+    "facing": "south"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_port_br"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "false",
+    "down": "true",
+    "west": "true",
+    "east": "true",
+    "facing": "north|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_case_t"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "false",
+    "down": "true",
+    "west": "true",
+    "east": "true",
+    "facing": "south"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_port_t"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "false",
+    "down": "false",
+    "west": "true",
+    "east": "true",
+    "facing": "north|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_case_bt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "false",
+    "down": "false",
+    "west": "true",
+    "east": "true",
+    "facing": "south"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_port_bt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "false",
+    "down": "true",
+    "west": "true",
+    "east": "false",
+    "facing": "north|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_case_rt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "false",
+    "down": "true",
+    "west": "true",
+    "east": "false",
+    "facing": "south"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_port_rt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "false",
+    "down": "false",
+    "west": "true",
+    "east": "false",
+    "facing": "north|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_case_brt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "false",
+    "down": "false",
+    "west": "true",
+    "east": "false",
+    "facing": "south"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_port_brt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "true",
+    "down": "true",
+    "west": "false",
+    "east": "true",
+    "facing": "north|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_case_l"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "true",
+    "down": "true",
+    "west": "false",
+    "east": "true",
+    "facing": "south"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_port_l"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "true",
+    "down": "false",
+    "west": "false",
+    "east": "true",
+    "facing": "north|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_case_bl"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "true",
+    "down": "false",
+    "west": "false",
+    "east": "true",
+    "facing": "south"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_port_bl"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "true",
+    "down": "true",
+    "west": "false",
+    "east": "false",
+    "facing": "north|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_case_lr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "true",
+    "down": "true",
+    "west": "false",
+    "east": "false",
+    "facing": "south"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_port_lr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "true",
+    "down": "false",
+    "west": "false",
+    "east": "false",
+    "facing": "north|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_case_blr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "true",
+    "down": "false",
+    "west": "false",
+    "east": "false",
+    "facing": "south"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_port_blr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "false",
+    "down": "true",
+    "west": "false",
+    "east": "true",
+    "facing": "north|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_case_lt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "false",
+    "down": "true",
+    "west": "false",
+    "east": "true",
+    "facing": "south"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_port_lt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "false",
+    "down": "false",
+    "west": "false",
+    "east": "true",
+    "facing": "north|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_case_blt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "false",
+    "down": "false",
+    "west": "false",
+    "east": "true",
+    "facing": "south"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_port_blt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "false",
+    "down": "true",
+    "west": "false",
+    "east": "false",
+    "facing": "north|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_case_lrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "false",
+    "down": "true",
+    "west": "false",
+    "east": "false",
+    "facing": "south"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_port_lrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "false",
+    "down": "false",
+    "west": "false",
+    "east": "false",
+    "facing": "north|east|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_case_blrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "south": "false",
+    "up": "false",
+    "down": "false",
+    "west": "false",
+    "east": "false",
+    "facing": "south"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/south_port_blrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "true",
+    "down": "true",
+    "south": "true",
+    "north": "true",
+    "facing": "north|south|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_case_0"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "true",
+    "down": "true",
+    "south": "true",
+    "north": "true",
+    "facing": "east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_port_0"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "true",
+    "down": "false",
+    "south": "true",
+    "north": "true",
+    "facing": "north|south|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_case_b"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "true",
+    "down": "false",
+    "south": "true",
+    "north": "true",
+    "facing": "east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_port_b"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "true",
+    "down": "true",
+    "south": "true",
+    "north": "false",
+    "facing": "north|south|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_case_r"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "true",
+    "down": "true",
+    "south": "true",
+    "north": "false",
+    "facing": "east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_port_r"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "true",
+    "down": "false",
+    "south": "true",
+    "north": "false",
+    "facing": "north|south|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_case_br"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "true",
+    "down": "false",
+    "south": "true",
+    "north": "false",
+    "facing": "east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_port_br"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "true",
+    "down": "true",
+    "south": "false",
+    "north": "true",
+    "facing": "north|south|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_case_l"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "true",
+    "down": "true",
+    "south": "false",
+    "north": "true",
+    "facing": "east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_port_l"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "true",
+    "down": "false",
+    "south": "false",
+    "north": "true",
+    "facing": "north|south|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_case_bl"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "true",
+    "down": "false",
+    "south": "false",
+    "north": "true",
+    "facing": "east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_port_bl"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "true",
+    "down": "true",
+    "south": "false",
+    "north": "false",
+    "facing": "north|south|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_case_lr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "true",
+    "down": "true",
+    "south": "false",
+    "north": "false",
+    "facing": "east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_port_lr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "true",
+    "down": "false",
+    "south": "false",
+    "north": "false",
+    "facing": "north|south|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_case_blr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "true",
+    "down": "false",
+    "south": "false",
+    "north": "false",
+    "facing": "east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_port_blr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "false",
+    "down": "true",
+    "south": "true",
+    "north": "true",
+    "facing": "north|south|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_case_t"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "false",
+    "down": "true",
+    "south": "true",
+    "north": "true",
+    "facing": "east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_port_t"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "false",
+    "down": "false",
+    "south": "true",
+    "north": "true",
+    "facing": "north|south|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_case_bt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "false",
+    "down": "false",
+    "south": "true",
+    "north": "true",
+    "facing": "east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_port_bt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "false",
+    "down": "true",
+    "south": "true",
+    "north": "false",
+    "facing": "north|south|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_case_rt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "false",
+    "down": "true",
+    "south": "true",
+    "north": "false",
+    "facing": "east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_port_rt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "false",
+    "down": "false",
+    "south": "true",
+    "north": "false",
+    "facing": "north|south|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_case_brt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "false",
+    "down": "false",
+    "south": "true",
+    "north": "false",
+    "facing": "east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_port_brt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "false",
+    "down": "true",
+    "south": "false",
+    "north": "true",
+    "facing": "north|south|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_case_lt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "false",
+    "down": "true",
+    "south": "false",
+    "north": "true",
+    "facing": "east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_port_lt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "false",
+    "down": "false",
+    "south": "false",
+    "north": "true",
+    "facing": "north|south|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_case_blt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "false",
+    "down": "false",
+    "south": "false",
+    "north": "true",
+    "facing": "east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_port_blt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "false",
+    "down": "true",
+    "south": "false",
+    "north": "false",
+    "facing": "north|south|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_case_lrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "false",
+    "down": "true",
+    "south": "false",
+    "north": "false",
+    "facing": "east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_port_lrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "false",
+    "down": "false",
+    "south": "false",
+    "north": "false",
+    "facing": "north|south|west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_case_blrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "east": "false",
+    "up": "false",
+    "down": "false",
+    "south": "false",
+    "north": "false",
+    "facing": "east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/east_port_blrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "true",
+    "down": "true",
+    "north": "true",
+    "south": "true",
+    "facing": "north|south|east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_case_0"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "true",
+    "down": "true",
+    "north": "true",
+    "south": "true",
+    "facing": "west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_port_0"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "true",
+    "down": "false",
+    "north": "true",
+    "south": "true",
+    "facing": "north|south|east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_case_b"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "true",
+    "down": "false",
+    "north": "true",
+    "south": "true",
+    "facing": "west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_port_b"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "true",
+    "down": "true",
+    "north": "false",
+    "south": "true",
+    "facing": "north|south|east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_case_l"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "true",
+    "down": "true",
+    "north": "false",
+    "south": "true",
+    "facing": "west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_port_l"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "true",
+    "down": "false",
+    "north": "false",
+    "south": "true",
+    "facing": "north|south|east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_case_bl"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "true",
+    "down": "false",
+    "north": "false",
+    "south": "true",
+    "facing": "west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_port_bl"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "true",
+    "down": "true",
+    "north": "true",
+    "south": "false",
+    "facing": "north|south|east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_case_r"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "true",
+    "down": "true",
+    "north": "true",
+    "south": "false",
+    "facing": "west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_port_r"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "true",
+    "down": "false",
+    "north": "true",
+    "south": "false",
+    "facing": "north|south|east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_case_br"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "true",
+    "down": "false",
+    "north": "true",
+    "south": "false",
+    "facing": "west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_port_br"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "true",
+    "down": "true",
+    "north": "false",
+    "south": "false",
+    "facing": "north|south|east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_case_lr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "true",
+    "down": "true",
+    "north": "false",
+    "south": "false",
+    "facing": "west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_port_lr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "true",
+    "down": "false",
+    "north": "false",
+    "south": "false",
+    "facing": "north|south|east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_case_blr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "true",
+    "down": "false",
+    "north": "false",
+    "south": "false",
+    "facing": "west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_port_blr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "false",
+    "down": "true",
+    "north": "true",
+    "south": "true",
+    "facing": "north|south|east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_case_t"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "false",
+    "down": "true",
+    "north": "true",
+    "south": "true",
+    "facing": "west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_port_t"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "false",
+    "down": "false",
+    "north": "true",
+    "south": "true",
+    "facing": "north|south|east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_case_bt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "false",
+    "down": "false",
+    "north": "true",
+    "south": "true",
+    "facing": "west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_port_bt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "false",
+    "down": "true",
+    "north": "false",
+    "south": "true",
+    "facing": "north|south|east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_case_lt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "false",
+    "down": "true",
+    "north": "false",
+    "south": "true",
+    "facing": "west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_port_lt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "false",
+    "down": "false",
+    "north": "false",
+    "south": "true",
+    "facing": "north|south|east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_case_blt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "false",
+    "down": "false",
+    "north": "false",
+    "south": "true",
+    "facing": "west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_port_blt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "false",
+    "down": "true",
+    "north": "true",
+    "south": "false",
+    "facing": "north|south|east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_case_rt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "false",
+    "down": "true",
+    "north": "true",
+    "south": "false",
+    "facing": "west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_port_rt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "false",
+    "down": "false",
+    "north": "true",
+    "south": "false",
+    "facing": "north|south|east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_case_brt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "false",
+    "down": "false",
+    "north": "true",
+    "south": "false",
+    "facing": "west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_port_brt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "false",
+    "down": "true",
+    "north": "false",
+    "south": "false",
+    "facing": "north|south|east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_case_lrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "false",
+    "down": "true",
+    "north": "false",
+    "south": "false",
+    "facing": "west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_port_lrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "false",
+    "down": "false",
+    "north": "false",
+    "south": "false",
+    "facing": "north|south|east"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_case_blrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "west": "false",
+    "up": "false",
+    "down": "false",
+    "north": "false",
+    "south": "false",
+    "facing": "west"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/west_port_blrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "up": "false",
+    "north": "true",
+    "south": "true",
+    "west": "true",
+    "east": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/up_case_0"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "up": "false",
+    "north": "true",
+    "south": "true",
+    "west": "true",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/up_case_r"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "up": "false",
+    "north": "false",
+    "south": "true",
+    "west": "true",
+    "east": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/up_case_t"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "up": "false",
+    "north": "false",
+    "south": "true",
+    "west": "true",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/up_case_rt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "up": "false",
+    "north": "true",
+    "south": "false",
+    "west": "true",
+    "east": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/up_case_b"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "up": "false",
+    "north": "true",
+    "south": "false",
+    "west": "true",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/up_case_br"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "up": "false",
+    "north": "false",
+    "south": "false",
+    "west": "true",
+    "east": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/up_case_bt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "up": "false",
+    "north": "false",
+    "south": "false",
+    "west": "true",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/up_case_brt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "up": "false",
+    "north": "true",
+    "south": "true",
+    "west": "false",
+    "east": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/up_case_l"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "up": "false",
+    "north": "true",
+    "south": "true",
+    "west": "false",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/up_case_lr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "up": "false",
+    "north": "false",
+    "south": "true",
+    "west": "false",
+    "east": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/up_case_lt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "up": "false",
+    "north": "false",
+    "south": "true",
+    "west": "false",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/up_case_lrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "up": "false",
+    "north": "true",
+    "south": "false",
+    "west": "false",
+    "east": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/up_case_bl"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "up": "false",
+    "north": "true",
+    "south": "false",
+    "west": "false",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/up_case_blr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "up": "false",
+    "north": "false",
+    "south": "false",
+    "west": "false",
+    "east": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/up_case_blt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "up": "false",
+    "north": "false",
+    "south": "false",
+    "west": "false",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/up_case_blrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "down": "false",
+    "north": "true",
+    "south": "true",
+    "west": "true",
+    "east": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/down_case_0"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "down": "false",
+    "north": "true",
+    "south": "true",
+    "west": "true",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/down_case_r"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "down": "false",
+    "north": "false",
+    "south": "true",
+    "west": "true",
+    "east": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/down_case_t"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "down": "false",
+    "north": "false",
+    "south": "true",
+    "west": "true",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/down_case_rt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "down": "false",
+    "north": "true",
+    "south": "false",
+    "west": "true",
+    "east": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/down_case_b"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "down": "false",
+    "north": "true",
+    "south": "false",
+    "west": "true",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/down_case_br"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "down": "false",
+    "north": "false",
+    "south": "false",
+    "west": "true",
+    "east": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/down_case_bt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "down": "false",
+    "north": "false",
+    "south": "false",
+    "west": "true",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/down_case_brt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "down": "false",
+    "north": "true",
+    "south": "true",
+    "west": "false",
+    "east": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/down_case_l"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "down": "false",
+    "north": "true",
+    "south": "true",
+    "west": "false",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/down_case_lr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "down": "false",
+    "north": "false",
+    "south": "true",
+    "west": "false",
+    "east": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/down_case_lt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "down": "false",
+    "north": "false",
+    "south": "true",
+    "west": "false",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/down_case_lrt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "down": "false",
+    "north": "true",
+    "south": "false",
+    "west": "false",
+    "east": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/down_case_bl"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "down": "false",
+    "north": "true",
+    "south": "false",
+    "west": "false",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/down_case_blr"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "down": "false",
+    "north": "false",
+    "south": "false",
+    "west": "false",
+    "east": "true"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/down_case_blt"
+   }
+  },
+  {
+   "when": {
+    "formed": "false",
+    "down": "false",
+    "north": "false",
+    "south": "false",
+    "west": "false",
+    "east": "false"
+   },
+   "apply": {
+    "model": "radaraddon:block/rotary_giant/casing/down_case_blrt"
+   }
+  }
+ ]
+}

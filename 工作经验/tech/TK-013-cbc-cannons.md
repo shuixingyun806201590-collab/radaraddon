@@ -110,3 +110,7 @@
 - 机关炮默认射速 7；炮座上的真实红石会覆盖代码设的射速。
 - 区块重载后 `getContraption()` 为空，要等实体 tick 后重新挂上，或者自己搜实体。
 - 项目包是 5.8.3edited：动手前先用包里的 jar 核对这些方法还在不在。
+- 自己的炮座装配体（ROT-2b `MountedGiantContraption`，5.8.2 反编译 + 容器实测）：
+  - 拆炮前 `resetContraptionToOffset` 把俯仰归 0、偏航归装配时的朝向，方块原样放回、`StructureTransform` 是单位变换；别的 Create 装置（轴承）转着放下时才需要 `ITransformableBlockEntity` 转方块实体里存的偏移和朝向。
+  - 装配体的 `tick(Level, POCE)` 两端都跑；方块实体放进 `presentBlockEntities`，改了用 `BigCannonBlock.writeAndSyncSingleBlockData` 写回 `blocks` 并发给客户端（客户端 `be.load`，此时 `level` 已设）。
+  - TAOV 火控器开火是同一刻 `onRedstoneUpdate(…, 15)` 再 `(…, 0)`：只跟着信号电平开关的连射炮会一发不打，要认上升沿给一段点射。
