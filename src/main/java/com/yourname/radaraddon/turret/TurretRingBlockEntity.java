@@ -136,6 +136,22 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		return lease;
 	}
 
+	/**
+	 * A live block of the active turret changed its state (a trunnion's support arm): its stand-in in the turning part,
+	 * which is what is drawn, becomes {@code state} too (Create tells the clients). Nothing for a cell that is not live.
+	 */
+	public void refreshStandIn(BlockPos real, BlockState state) {
+		CranePartEntity p = part();
+		if (p == null || !active || !live.contains(real) || p.getContraption() == null) {
+			return;
+		}
+		BlockPos local = real.subtract(TurretAssembler.pivot(worldPosition));
+		StructureBlockInfo info = p.getContraption().getBlocks().get(local);
+		if (info != null && !info.state().isAir() && info.state().getBlock() == state.getBlock() && info.state() != state) {
+			p.setBlock(local.immutable(), new StructureBlockInfo(info.pos(), state, info.nbt()));
+		}
+	}
+
 	/** P1b: the live blocks' positions (never modified in place). */
 	public List<BlockPos> liveCells() {
 		return live;

@@ -64,6 +64,18 @@ public final class LimbClawRender {
 	}
 }
 JAVA2
+# LIMB-14 (integration line): and the note of which parts this renderer drew
+cat > $P/limb/art/LimbPartRender.java <<'JAVA3'
+package com.yourname.radaraddon.limb.art;
+
+/** Turret self-test stand-in: no limb parts here. */
+public final class LimbPartRender {
+	private LimbPartRender() {}
+
+	public static void rendered(com.yourname.radaraddon.crane.rig.CranePartEntity part) {
+	}
+}
+JAVA3
 mkdir -p $P/destruction && cp $HERE/WeaponDestruction.java.txt $P/destruction/WeaponDestruction.java
 cp $LIMB/CraneRigRenderer.java.txt $P/client/CraneRigRenderer.java
 for n in TurretClientSetup TurretGameTest TurretBallastGameTest TurretBallastScenes TurretSupportScenes TurretPaotaScene TestDecorBlock TestLiveBlock TestLiveBlockEntity TestOwnRound; do cp $HERE/$n.java.txt $P/selftest/$n.java; done

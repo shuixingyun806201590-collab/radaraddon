@@ -35,7 +35,7 @@ turret_ring（方块 + 方块实体，唯一 tick 源，存档只追加 Turret* 
 耳轴返修（11-18）：拆炮前先 `saveWithoutId`（CBC 只在存实体时把活方块实体写回方块表，漏了就按装炮时的数据放回 = 刷弹）；CBC 机关炮只要炮闩射速 > 0 就每刻自己开火，耳轴必须把射速压在 0，开火 / 停火都走 `onRedstoneUpdate`（机关炮 `fire()` = 按住 10 刻）；炮塔上的炮归座圈管，耳轴 `isAssembled()` 在炮塔里为 false；握把式机关炮拒装。待办：大半径炮塔在加载边缘被 CBC 自拆（审查 L13）。
 耳轴 v3 美术（P2b，11-18）：方块模型只画固定炮架（`paint` 状态分沙色 / 绿色，染料换色，激活炮塔上不让换）；摇架是额外登记的模型，由 `client/TurretTrunnionRenderer` 按仰角绕炮轴画，叠 `TurretFrames.renderTurn`，用实体的 cutout 层才有分面明暗；只装炮口朝耳轴朝向的炮（反向 / 竖直拒装）。占位格没有方块实体，不会多画一份摇架。坑：伸出本格的非整块模型放进构件，按平滑光照烘焙会发黑（船上炮塔里的固定炮架）；世界光照读数正常，模型加 `ambientocclusion: false` 解决（TURRET-L1），与 `CranePartLighter` 无关。
 
-耳轴支撑臂（TURRET-SR，11-18）：状态 `support`（7 值，默认 none）；炮层左右一格、前后可差一格内有 `turret_scope_rest` 标签方块就伸臂托住。炮镜在斜上方收不到邻格更新，由方块实体每 10 刻查；被炮塔载着时不查（画的是占位格）。模型由美术生成器出，方块状态是 multipart。 炮镜正下方是座位（标签 `turret_crew_space`）时 `support_side=true`，改用侧面夹持（全部在炮镜格上半部）——底托会穿过坐着的炮手（用户 11-19）。 坑：multipart 方块状态的平滑光照取自**第一段**的模型，第一段必须是 `ambientocclusion: false` 的炮架，否则伸出本格的部件全黑（L1 回归，11-19 自己搭出来才看到）。
+耳轴支撑臂（TURRET-SR，11-18）：状态 `support`（7 值，默认 none）；炮层左右一格、前后可差一格内有 `turret_scope_rest` 标签方块就伸臂托住。炮镜在斜上方收不到邻格更新，由方块实体每 10 刻查；被炮塔载着时也查，变了就连部件里的占位格一起改（`refreshStandIn`），不用收起再激活。模型由美术生成器出，方块状态是 multipart。 炮镜正下方是座位（标签 `turret_crew_space`）时 `support_side=true`，改用侧面夹持（全部在炮镜格上半部）——底托会穿过坐着的炮手（用户 11-19）。 坑：multipart 方块状态的平滑光照取自**第一段**的模型，第一段必须是 `ambientocclusion: false` 的炮架，否则伸出本格的部件全黑（L1 回归，11-19 自己搭出来才看到）。
 
 弹药架（11-18）：`ammo_magazine` 是留位方块（+`carried` 状态）。留位方块对 side=null 暴露的 `ITEM_HANDLER` 就是炮塔的弹药：`TurretGunPort.stores / liveStores / takeAmmo` 读写它，殉爆计入并清掉，占位格被打穿按 `storeCooksOff` 引爆。不认方块种类，新的供弹方块照此接。
 

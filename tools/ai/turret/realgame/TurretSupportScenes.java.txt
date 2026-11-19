@@ -174,6 +174,8 @@ final class TurretSupportScenes {
 					TurretBallastGameTest.checkP(blown3 && !((TurretRingBlockEntity) level.getBlockEntity(RACK3)).active() && level.getBlockState(RACK3.above(2)).isAir(),
 							"rack: a tick later the turret has gone off (blown off, the ring stowed) and the store that was shot through is gone from the hull [blown " + blown3 + ", cell " + level.getBlockState(RACK3.above(2)) + "]");
 					level.setBlock(TurretSupport.RIGHT_BACK.cell(SEAT, Direction.SOUTH).below(), Blocks.AIR.defaultBlockState(), 3);
+					// a seat put under the sight while the turret is active: the stand-in the part draws must change with it
+					level.setBlock(RING.above(3).west().below(), Blocks.OAK_STAIRS.defaultBlockState(), 3);
 					// the sights taken away from the lone trunnions
 					for (int i = 0; i < ARMS.length; i++) {
 						level.setBlock(ARMS[i].cell(lone(i), Direction.SOUTH), Blocks.AIR.defaultBlockState(), 3);
@@ -189,6 +191,12 @@ final class TurretSupportScenes {
 					boolean none = true;
 					for (int i = 0; i < ARMS.length; i++) none &= arm(lone(i)) == TurretSupport.NONE;
 					TurretBallastGameTest.checkP(none, "support: the sights removed - every arm is gone again");
+					TurretRingBlockEntity live = (TurretRingBlockEntity) level.getBlockEntity(RING);
+					BlockState worldNow = level.getBlockState(RING.above(2));
+					StructureBlockInfo inNow = live.part() == null ? null : live.part().getContraption().getBlocks().get(new BlockPos(0, 1, 0));
+					TurretBallastGameTest.checkP(live.active() && worldNow.getValue(TurretRegistry.CARRIED) && worldNow.getValue(TurretRegistry.SUPPORT_SIDE)
+							&& inNow != null && inNow.state().getValue(TurretRegistry.SUPPORT_SIDE) && !inNow.state().getValue(TurretRegistry.CARRIED) && inNow.state().getValue(TurretRegistry.SUPPORT) == TurretSupport.RIGHT,
+							"support (user 11-19): a seat put under the sight while the turret is active - without stowing, the block on the hull and the stand-in the part draws both hold the sight from the side [hull " + worldNow + ", part " + (inNow == null ? null : inNow.state()) + "]");
 					BlockState seat = level.getBlockState(SEAT);
 					TurretBallastGameTest.checkP(seat.getValue(TurretRegistry.SUPPORT) == TurretSupport.RIGHT_BACK && !seat.getValue(TurretRegistry.SUPPORT_SIDE), "support: the seat taken away - the tray is back under the sight [" + seat + "]");
 				});
