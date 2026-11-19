@@ -1,0 +1,18 @@
+package com.yourname.radaraddon;
+
+import net.minecraftforge.fml.common.Mod;
+
+/** Bench stand-in for the real mod class: a name, a logger, and the config of what is under test. */
+@Mod(RadarAddonMod.MOD_ID)
+public class RadarAddonMod {
+	public static final String MOD_ID = "radaraddon";
+	public static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
+
+	public RadarAddonMod() {
+		net.minecraftforge.fml.ModLoadingContext.get().registerConfig(net.minecraftforge.fml.config.ModConfig.Type.COMMON, com.yourname.radaraddon.vs2.VsAheadConfig.SPEC, com.yourname.radaraddon.vs2.VsAheadConfig.FILE);
+		net.minecraftforge.fml.ModLoadingContext.get().registerConfig(net.minecraftforge.fml.config.ModConfig.Type.COMMON, com.yourname.radaraddon.dhground.DhGroundConfig.SPEC, com.yourname.radaraddon.dhground.DhGroundConfig.FILE);
+		net.minecraftforge.fml.ModLoadingContext.get().registerConfig(net.minecraftforge.fml.config.ModConfig.Type.COMMON, com.yourname.radaraddon.dh.DhConfig.SPEC, com.yourname.radaraddon.dh.DhConfig.FILE);
+		com.yourname.radaraddon.dhground.DhGroundNetwork.init();
+		LOGGER.info("[VSPEED bench] mod constructed");
+	}
+}

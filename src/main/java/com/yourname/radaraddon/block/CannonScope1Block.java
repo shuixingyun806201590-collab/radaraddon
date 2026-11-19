@@ -52,12 +52,15 @@ public class CannonScope1Block extends BaseEntityBlock implements IWrenchable {
     public CannonScope1Block(BlockBehaviour.Properties properties, int kind) {
         super(properties.dynamicShape());
         this.kind = kind == 2 ? 2 : 1;
-        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH)
+                .setValue(com.yourname.radaraddon.turret.TurretRegistry.CARRIED, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        // CARRIED (added 11-18, default false): on an active turret the scope stays a real block (turret_live, TK-022) so its
+        // block entity and binding live on; the turret's stand-in draws it then
+        builder.add(FACING, com.yourname.radaraddon.turret.TurretRegistry.CARRIED);
     }
 
     @Override
@@ -88,11 +91,13 @@ public class CannonScope1Block extends BaseEntityBlock implements IWrenchable {
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        if (com.yourname.radaraddon.turret.TurretFrames.live(world, pos)) return net.minecraft.world.phys.shapes.Shapes.empty();   // the stand-in has it
         return CannonScopeShapes.at(this.kind, state.getValue(FACING), world, pos);
     }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        if (com.yourname.radaraddon.turret.TurretFrames.live(world, pos)) return net.minecraft.world.phys.shapes.Shapes.empty();
         return CannonScopeShapes.at(this.kind, state.getValue(FACING), world, pos);
     }
 

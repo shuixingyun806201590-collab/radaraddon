@@ -85,6 +85,10 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 	@Nullable
 	private java.util.UUID lastRider;
 	private int lastRiderTick;
+	/** PC-7, client: the last rider was a player (only a player rolls on landing: LandingRoll is cleared by drawing him). */
+	private boolean lastRiderPlayer;
+	/** PC-7, server: the jump's ParachuteLandEvent is posted (at most once a canopy). */
+	private boolean ended;
 	private double sink0, sink1, sink2, moveSink;
 	private int stillMoves;
 	/** How far under the parachute the server probes for ground. */
@@ -112,15 +116,15 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 	 * Server: the jumper pulls the canopy - spawned on them with their heading, and ridden. The rider's client moves it
 	 * from where the jumper really is, at their real speed ({@link #fly}).
 	 */
-	public static ParachuteEntity deploy(Level level, Player player, int color, byte kind) {
+	public static ParachuteEntity deploy(Level level, LivingEntity jumper, int color, byte kind) {
 		ParachuteEntity e = new ParachuteEntity(ParachuteRegistry.PARACHUTE.get(), level);
-		e.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0.0F);
-		e.setDeltaMovement(player.getDeltaMovement());
+		e.moveTo(jumper.getX(), jumper.getY(), jumper.getZ(), jumper.getYRot(), 0.0F);
+		e.setDeltaMovement(jumper.getDeltaMovement());
 		e.entityData.set(COLOR, color & 0xFFFFFF);
 		e.entityData.set(KIND, kind == ROUND ? ROUND : GLIDER);
 		level.addFreshEntity(e);
-		player.startRiding(e, true);
-		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ARMOR_EQUIP_LEATHER, SoundSource.PLAYERS, 1.0F, 0.8F);
+		jumper.startRiding(e, true);
+		level.playSound(null, jumper.getX(), jumper.getY(), jumper.getZ(), SoundEvents.ARMOR_EQUIP_LEATHER, SoundSource.PLAYERS, 1.0F, 0.8F);
 		return e;
 	}
 
@@ -137,8 +141,8 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 		if (STATE.equals(key)) {
 			stateAge = 0;
 			// PC-6: a paratrooper's touchdown (not a cut-away, not into water): his landing roll, seen by every client
-			if (level().isClientSide() && state() == LANDED && kind() == ROUND && lastRider != null && tickCount - lastRiderTick <= 5
-					&& !isInWater()) {
+			if (level().isClientSide() && state() == LANDED && kind() == ROUND && lastRider != null && lastRiderPlayer
+					&& tickCount - lastRiderTick <= 5 && !isInWater()) {
 				java.util.UUID who = lastRider;
 				long now = level().getGameTime();
 				DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> com.yourname.radaraddon.client.LandingRoll.start(who, now));
@@ -179,6 +183,8 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 		if (st == FLYING) {
 			if (isControlledByLocalInstance() && getControllingPassenger() != null) {
 				fly();
+			} else if (!level().isClientSide() && mobRider() != null) {
+				fly();                                   // PC-7: an NPC does not steer - the server flies his canopy
 			} else if (level().isClientSide()) {
 				lerp();
 				// others see the bank from the heading's change
@@ -206,6 +212,7 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 			if (rider != null) {
 				lastRider = rider.getUUID();
 				lastRiderTick = tickCount;
+				lastRiderPlayer = rider instanceof Player;
 			}
 		}
 	}
@@ -263,11 +270,16 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 		sink0 = moveSink;
 		moveSink = 0.0;
 		if (!(rider instanceof Player)) {
+			if (rider instanceof LivingEntity mob) {
+				mobFlying(mob);
+				return;
+			}
 			if (rider != null) {
 				ejectPassengers();
 			}
 			setState(CUT);
 			coolCutPack();
+			postEnd(CUT, 0.0F);
 			return;
 		}
 		serverRider = rider.getUUID();
@@ -297,7 +309,7 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 	/** Server: the rider's client moves the parachute here (MoverType.PLAYER); the largest drop of a move since the last tick. */
 	@Override
 	public void move(MoverType type, Vec3 delta) {
-		if (type == MoverType.PLAYER && !level().isClientSide()) {
+		if (type == MoverType.PLAYER && !level().isClientSide() || mobFlown(type)) {
 			moveSink = Math.max(moveSink, -delta.y);
 			stillMoves = delta.lengthSqr() < 1.0E-6 ? stillMoves + 1 : 0;
 		}
@@ -314,6 +326,74 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 			rider.hurt(level().damageSources().fall(), dmg);
 		}
 		level().playSound(null, getX(), getY(), getZ(), SoundEvents.WOOL_BREAK, SoundSource.PLAYERS, 1.0F, 0.7F);
+		postEnd(LANDED, dmg);
+	}
+
+	// ---- PC-7: an NPC under the canopy (the server flies it; he lands as a player does) ------------------------------
+
+	/** The rider if he is an NPC (a living non-player), else null. */
+	@Nullable
+	public LivingEntity mobRider() {
+		return getFirstPassenger() instanceof LivingEntity l && !(l instanceof Player) ? l : null;
+	}
+
+	/** The server's own move of an NPC's flying canopy: its sink counts, as a player's client moves do. */
+	private boolean mobFlown(MoverType type) {
+		return type == MoverType.SELF && !level().isClientSide() && state() == FLYING && mobRider() != null;
+	}
+
+	/**
+	 * Server, flying, an NPC rider: dead or gone - cut away (no landing for him); on the ground, a ship's deck (the probe
+	 * cannot see ships: deckBelow), stopped, in water or lava - landed.
+	 */
+	private void mobFlying(LivingEntity mob) {
+		serverRider = mob.getUUID();
+		if (!mob.isAlive() || mob.isRemoved()) {
+			ejectPassengers();
+			setState(CUT);
+			postEnd(CUT, 0.0F);
+			return;
+		}
+		if (age > 2 && (onGroundProbe() || deckBelow() || stillMoves >= STILL_LANDED || isInWater() || isInLava())) {
+			land(mob);
+		}
+	}
+
+	/**
+	 * Server: ground or a VS ship's deck within the probe under the canopy, or within this tick's sink (a fast early drop
+	 * must not pass through a thin deck in one move, Fable code r1 #6) - a ray: ships' blocks are not in the level's.
+	 */
+	private boolean deckBelow() {
+		double reach = 0.5 + GROUND_PROBE + Math.max(0.0, sink0);
+		return level() instanceof net.minecraft.server.level.ServerLevel sl
+				&& StaticLineHooks.groundBelow(sl, position().add(0.0, 0.5, 0.0), reach + 0.1) <= reach;
+	}
+
+	/** An NPC touches down: as {@link #land(Player)} - landed before the eject, his fall reset, a hard landing hurts. */
+	private void land(LivingEntity rider) {
+		double sink = Math.max(sink0, Math.max(sink1, sink2));
+		setState(LANDED);
+		ejectPassengers();
+		rider.resetFallDistance();
+		float dmg = ParachuteMath.landingDamage(sink);
+		if (dmg > 0.0F) {
+			rider.hurt(level().damageSources().fall(), dmg);
+		}
+		level().playSound(null, getX(), getY(), getZ(), SoundEvents.WOOL_BREAK, SoundSource.NEUTRAL, 1.0F, 0.7F);
+		postEnd(LANDED, dmg);
+	}
+
+	/** Server: the jump is over - ParachuteLandEvent, at most once a canopy, never for a canopy that had no rider. */
+	private void postEnd(byte outcome, float damage) {
+		if (ended || serverRider == null || level().isClientSide()) {
+			return;
+		}
+		ended = true;
+		LivingEntity jumper = level().getPlayerByUUID(serverRider);
+		if (jumper == null && level() instanceof net.minecraft.server.level.ServerLevel sl && sl.getEntity(serverRider) instanceof LivingEntity l) {
+			jumper = l;
+		}
+		net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new ParachuteLandEvent(jumper, serverRider, this, outcome, damage, position()));
 	}
 
 	/** Landed: stays where it is; cut away: drifts up and back as it collapses. */
@@ -436,6 +516,10 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 	@Override
 	protected void positionRider(Entity passenger, Entity.MoveFunction move) {
 		super.positionRider(passenger, move);
+		if (hasPassenger(passenger) && !(passenger instanceof Player)) {
+			// PC-7: an NPC's riding offset is his own (a player's -0.35 puts his feet here): his feet at the canopy's position
+			move.accept(passenger, getX(), getY(), getZ());
+		}
 		// turned with the canopy, the body under it; the head looks about freely within 120 deg
 		float turn = Mth.wrapDegrees(getYRot() - yRotO);
 		passenger.setYRot(passenger.getYRot() + turn);

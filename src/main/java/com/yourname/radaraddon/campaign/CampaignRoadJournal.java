@@ -24,7 +24,8 @@ import java.util.zip.GZIPOutputStream;
  * Undo restores prior only where the block is still what the road placed: anything a player changed since stays theirs.
  */
 final class CampaignRoadJournal {
-    private static final int MAGIC = 0x52445231, VERSION = 1, CAP = 2_000_000;
+    /** VERSION 2 (JRN-1): the states by name (CampaignStateNames); 1, their run-time numbers, still read. */
+    private static final int MAGIC = 0x52445231, VERSION = 2, CAP = 2_000_000;
     final int zone;
     final Long2IntOpenHashMap prior = new Long2IntOpenHashMap(), placed = new Long2IntOpenHashMap();
     boolean dirty, loaded;
@@ -175,10 +176,18 @@ final class CampaignRoadJournal {
         Path f = file(l.getServer());
         if (!Files.isRegularFile(f)) return;
         try (DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(new GZIPInputStream(Files.newInputStream(f), 1 << 16), 1 << 16))) {
-            if (in.readInt() != MAGIC || in.readInt() != VERSION) throw new IOException("bad road journal header");
+            int version;
+            if (in.readInt() != MAGIC || (version = in.readInt()) < 1 || version > VERSION) throw new IOException("bad road journal header");
+            int[] names = version >= 2 ? CampaignStateNames.read(in) : null;
             int n = in.readInt();
             if (n < 0 || n > CAP) throw new IOException("road journal size " + n);
-            for (int i = 0; i < n; i++) { long k = in.readLong(); prior.put(k, in.readInt()); placed.put(k, in.readInt()); }
+            for (int i = 0; i < n; i++) {
+                long k = in.readLong();
+                int a = in.readInt(), b = in.readInt();
+                prior.put(k, names == null ? a : CampaignStateNames.at(names, a));
+                placed.put(k, names == null ? b : CampaignStateNames.at(names, b));
+            }
+            if (names == null) dirty = true;                       // JRN-1: an old file written anew by name at the next save
         } catch (IOException ex) {
             RadarAddonMod.LOGGER.warn("Campaign road journal of zone {} not read: {}", zone, ex.toString());
         }
@@ -192,8 +201,11 @@ final class CampaignRoadJournal {
             try (DataOutputStream out = new DataOutputStream(new java.io.BufferedOutputStream(new GZIPOutputStream(Files.newOutputStream(file(server)), 1 << 16), 1 << 16))) {
                 out.writeInt(MAGIC);
                 out.writeInt(VERSION);
+                CampaignStateNames.Out names = new CampaignStateNames.Out();
+                for (Long2IntMap.Entry e : placed.long2IntEntrySet()) { names.index(prior.get(e.getLongKey())); names.index(e.getIntValue()); }
+                names.write(out);
                 out.writeInt(placed.size());
-                for (Long2IntMap.Entry e : placed.long2IntEntrySet()) { out.writeLong(e.getLongKey()); out.writeInt(prior.get(e.getLongKey())); out.writeInt(e.getIntValue()); }
+                for (Long2IntMap.Entry e : placed.long2IntEntrySet()) { out.writeLong(e.getLongKey()); out.writeInt(names.index(prior.get(e.getLongKey()))); out.writeInt(names.index(e.getIntValue())); }
             }
             dirty = false;
         } catch (IOException ex) {

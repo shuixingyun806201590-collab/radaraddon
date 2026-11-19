@@ -42,6 +42,11 @@ public abstract class MixinDistanceManagerNullPlayerSet {
             return;
         }
         if (map.get(pos.chunk().toLong()) == null) {
+            // VSPEED-2b：太快的玩家被登记在别的区块（world/FastPlayerPlace），原版拿来的是它“以为”的区块，那里本来就没人。
+            // 这次调用要留给 FastPlayerPlace 的钩子改成真正登记的区块；在这里取消，它就永远留在管理器里了。
+            if (com.yourname.radaraddon.world.FastPlayerPlace.placed(this, player)) {
+                return;
+            }
             ci.cancel();
         }
     }

@@ -35,7 +35,8 @@ public final class CityGrand {
 
     public static final String UNIVERMAG = "univermag", DEPT = "dept", BLOCK = "block", MILL = "mill";
     public static final String[] KINDS = {UNIVERMAG, DEPT, BLOCK, MILL};
-    static final String AIR = "minecraft:air", PANE = "minecraft:glass_pane", HANG = "minecraft:lantern[hanging=true,waterlogged=false]";
+    static final String AIR = "minecraft:air", PANE = "minecraft:glass_pane", HANG = "minecraft:lantern[hanging=true,waterlogged=false]",
+            LAMP = "minecraft:lantern[hanging=false,waterlogged=false]";
     /** The department store: its lot, the front wing's depth, the side wing's width, the corner's radius, the storey. */
     public static final int U_W = 32, U_D = 24, U_FRONT = 14, U_SIDE = 14, U_R = 7, U_H = 5;
     /** The rotunda's columns' distance from the round corner's centre (clear of the pavilions at the round's ends). */
@@ -58,7 +59,8 @@ public final class CityGrand {
         final CityTowers.Cells c = new CityTowers.Cells();
         final Set<Long> keep = new HashSet<>();
         final int w, d;
-        int doorX;
+        /** The street door (its lower half at y = 0): across the front, and back from it (CITY-44: a door behind a portico). */
+        int doorX, doorZ;
 
         Design(int w, int d) {
             this.w = w;
@@ -116,6 +118,7 @@ public final class CityGrand {
                 m.set(w - 1 - u, y, v, mirrorState(e.getValue()));
             }
             m.doorX = w - 1 - doorX - 1;                              // the left leaf of the double door, in the other hand
+            m.doorZ = doorZ;
             return m;
         }
 
@@ -128,7 +131,7 @@ public final class CityGrand {
                 cells[i++] = (short) (k >> 32); cells[i++] = (short) (k >> 16); cells[i++] = (short) k;
                 cells[i++] = (short) palette.applyAsInt(c.at.get(k));
             }
-            CityTemplates.Template t = new CityTemplates.Template(index, name, kind, false, w, d, c.top + 1, doorX, 0, 0, cells);
+            CityTemplates.Template t = new CityTemplates.Template(index, name, kind, false, w, d, c.top + 1, doorX, 0, doorZ, cells);
             t.core = d;
             return t;
         }
@@ -311,6 +314,7 @@ public final class CityGrand {
             }
         for (int y = roof + 7; y <= roof + 12; y++) g.set(R, y, R, "minecraft:iron_bars");
         for (int y = roof + 10; y <= roof + 12; y++) for (int s = 1; s <= 3; s++) g.set(R + s, y, R, "minecraft:red_wool");
+        g.set(R, roof + 5, R, pil);                                     // a whole block over the lamp: a top slab does not hold one up
         g.set(R, roof + 4, R, HANG);
         // the two pavilions where the round corner meets the straight fronts
         for (int[] p : new int[][]{{R, 0}, {0, R}})
@@ -477,6 +481,8 @@ public final class CityGrand {
                 int y = roof + 1 + ring / 2;
                 g.set(u, y, v, "minecraft:deepslate_tile_slab[type=" + (ring % 2 == 0 ? "bottom" : "top") + ",waterlogged=false]");
             }
+        // the loft under it lit along the ridge (closed and dark, zombies spawned in it: TK-017 run 11-17)
+        for (int u = 4; u < W - 2; u += 8) g.set(u, roof + 1, D / 2, LAMP);
         g.doorX = 3;
         for (int i = 0; i < sections; i++) {
             int o = i * S;
@@ -550,6 +556,7 @@ public final class CityGrand {
             }
         // the gable roof (CityYards': the town's tiles, the ridge along the front, the gables walled), the name across the gables
         CityYards.roofAlongU(g::set, W, DM, roof, "north", "south");
+        for (int u = 4; u < W - 2; u += 8) g.set(u, roof + 1, DM / 2, LAMP);   // the loft lit along the ridge (as the block's)
         for (int v = 4; v <= DM - 5; v++) { g.set(0, roof + 3, v, white); g.set(W - 1, roof + 3, v, white); }
         // the doors: the loading door of two leaves in the middle of the front, the yard's behind
         int dx = W / 2 - 1;

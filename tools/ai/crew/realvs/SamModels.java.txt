@@ -1,0 +1,22 @@
+package com.yourname.radaraddon.fleet.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.resources.ResourceLocation;
+
+/** CREW-P1 spike stand-in: the three SamModels calls the crew renderer makes; draws nothing (no soldier art in the test jar). */
+public final class SamModels {
+    private SamModels() {}
+
+    public static boolean rawSoldier(String id, float tick, int level, float[] edges, PoseStack p, MultiBufferSource b, int light, int overlay) {
+        return true;
+    }
+
+    public static ResourceLocation texture(String id) {
+        return new ResourceLocation("radaraddon", "textures/sam/" + id + ".png");
+    }
+
+    public static boolean ready(String id) {
+        return false;
+    }
+}

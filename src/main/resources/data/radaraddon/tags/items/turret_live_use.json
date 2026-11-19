@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "radaraddon:cannon_scope",
+      "required": false
+    },
+    "radaraddon:cannonscope_1",
+    "radaraddon:cannonscope_2"
+  ]
+}

@@ -1,0 +1,20 @@
+package com.yourname.radaraddon.campaign;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.saveddata.SavedData;
+
+/** CREW-P3T bench stand-in (not the mod's): the campaign's saved data as CrewCampaignUnits reads it - never bound to a ship. */
+public final class CampaignSavedData extends SavedData {
+    public static CampaignSavedData load(CompoundTag t) {
+        return new CampaignSavedData();
+    }
+
+    public Object byShip(long ship) {
+        return null;
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag t) {
+        return t;
+    }
+}

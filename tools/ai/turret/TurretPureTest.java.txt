@@ -1,0 +1,284 @@
+import com.yourname.radaraddon.turret.TurretBallast;
+import com.yourname.radaraddon.turret.TurretBearing;
+import com.yourname.radaraddon.turret.TurretLease;
+import com.yourname.radaraddon.turret.TurretLeaseRules;
+import com.yourname.radaraddon.turret.TurretPen;
+import com.yourname.radaraddon.turret.TurretRay;
+import java.util.List;
+
+/** PL-023 P1: offline checks of the turret's pure classes (run by test_turret_pure.sh; no Minecraft needed). */
+public final class TurretPureTest {
+	static int pass, fail;
+
+	/** q * v * q^-1 (ship -> world), {x, y, z, w}. */
+	static double[] rot(double[] q, double[] v) {
+		double x = q[0], y = q[1], z = q[2], w = q[3];
+		double tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
+		return new double[] {v[0] + w * tx + (y * tz - z * ty), v[1] + w * ty + (z * tx - x * tz), v[2] + w * tz + (x * ty - y * tx)};
+	}
+
+	static double[] mul(double[] a, double[] b) {
+		return new double[] {a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+				a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]};
+	}
+
+	static double[] add(double[] a, double[] b) {
+		return new double[] {a[0] + b[0], a[1] + b[1], a[2] + b[2]};
+	}
+
+	static double dist(double[] a, double[] b) {
+		return Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+	}
+
+	static void check(boolean ok, String what) {
+		if (ok) pass++; else { fail++; System.out.println("FAIL " + what); }
+	}
+
+	public static void main(String[] a) {
+		// ---- ray: cells in order, start and end included, entry parameters rising
+		List<double[]> c = TurretRay.cells(0.5, 0.5, 0.5, 3.5, 0.5, 0.5, 64);
+		check(c.size() == 4 && c.get(0)[0] == 0 && c.get(3)[0] == 3, "ray: straight along +x visits 4 cells");
+		check(Math.abs(c.get(1)[3] - 1.0 / 6.0) < 1e-9 && Math.abs(c.get(3)[3] - 5.0 / 6.0) < 1e-9, "ray: entry parameters along +x");
+		c = TurretRay.cells(3.5, 0.5, 0.5, 0.5, 0.5, 0.5, 64);
+		check(c.size() == 4 && c.get(0)[0] == 3 && c.get(3)[0] == 0, "ray: straight along -x");
+		c = TurretRay.cells(-0.5, -0.5, -0.5, -2.5, -0.5, -0.5, 64);
+		check(c.size() == 3 && c.get(0)[0] == -1 && c.get(2)[0] == -3, "ray: negative cells floor, not truncate");
+		c = TurretRay.cells(0.2, 0.2, 0.2, 0.8, 0.8, 0.8, 64);
+		check(c.size() == 1, "ray: a segment inside one cell is that cell");
+		c = TurretRay.cells(0.5, 0.1, 0.5, 2.5, 1.9, 0.5, 64);
+		boolean mono = true, adjacent = true;
+		for (int i = 1; i < c.size(); i++) {
+			mono &= c.get(i)[3] >= c.get(i - 1)[3];
+			adjacent &= Math.abs(c.get(i)[0] - c.get(i - 1)[0]) + Math.abs(c.get(i)[1] - c.get(i - 1)[1]) + Math.abs(c.get(i)[2] - c.get(i - 1)[2]) == 1;
+		}
+		check(mono && adjacent && c.get(0)[0] == 0 && c.get(0)[1] == 0 && c.get(c.size() - 1)[0] == 2 && c.get(c.size() - 1)[1] == 1,
+				"ray: a slanted segment steps one face at a time from the start cell to the end cell");
+		// every cell reported really is crossed, and none crossed is skipped (sampled)
+		java.util.Random rnd = new java.util.Random(7);
+		boolean sampled = true;
+		for (int k = 0; k < 300 && sampled; k++) {
+			double[] p = new double[6];
+			for (int i = 0; i < 6; i++) p[i] = rnd.nextDouble() * 12 - 6;
+			List<double[]> cells = TurretRay.cells(p[0], p[1], p[2], p[3], p[4], p[5], 256);
+			java.util.Set<String> got = new java.util.HashSet<>();
+			for (double[] r : cells) got.add((int) r[0] + "," + (int) r[1] + "," + (int) r[2]);
+			for (int i = 0; i <= 2000; i++) {
+				double t = i / 2000.0;
+				String s = (int) Math.floor(p[0] + (p[3] - p[0]) * t) + "," + (int) Math.floor(p[1] + (p[4] - p[1]) * t) + "," + (int) Math.floor(p[2] + (p[5] - p[2]) * t);
+				if (!got.contains(s)) { sampled = false; break; }
+			}
+		}
+		check(sampled, "ray: 300 random segments - every cell a fine sampling finds is in the walk");
+		check(TurretRay.cells(Double.NaN, 0, 0, 1, 1, 1, 64).isEmpty() && TurretRay.cells(0, 0, 0, 100, 0, 0, 5).size() == 5, "ray: not finite gives nothing; the cap holds");
+
+		// ---- big cannon rounds (numbers by hand from CBC's formula)
+		com.yourname.radaraddon.turret.TurretPenResult r = TurretPen.big(10, 4, 1, 100, 0.1, 5, 1, 1, 1, 0.5, 0.05, true, true, false, 0.5);
+		check(r.outcome == TurretPen.PENETRATE && r.blockBroken && Math.abs(r.mass - (10 - 1 * 5 / 4.0)) < 1e-5 && !r.shatter, "big: momentum 40 over toughness 5 pierces, mass 10 - 5/4");
+		r = TurretPen.big(10, 4, 1, 100, 0.1, 41, 1, 1, 1, 0.5, 0.05, true, true, false, 0.5);
+		check(r.outcome == TurretPen.STOP && !r.blockBroken && r.mass == 0, "big: momentum 40 under toughness 41 stops, mass 0");
+		r = TurretPen.big(10, 4, 1, 100, 0.1, 40.005, 1, 1, 1, 0.5, 0.05, true, true, false, 0.5);
+		check(r.outcome == TurretPen.PENETRATE, "big: CBC's 0.01 margin (toughness - momentum < 0.01 breaks)");
+		r = TurretPen.big(10, 4, 1, 100, 0.1, 5, 1, 1, 1, 0.5, 0.05, true, true, true, 0.5);
+		check(r.outcome == TurretPen.STOP && !r.blockBroken, "big: an unbreakable block stops the round");
+		r = TurretPen.big(10, 4, 1, 2, 0.5, 79, 1, 1, 1, 0.5, 0.05, true, true, false, 0.5);
+		check(r.outcome == TurretPen.PENETRATE, "big: the velocity bonus (1 + (4-2)*0.5 = 2) doubles the momentum");
+		r = TurretPen.big(10, 4, 0.3, 100, 0.1, 500, 1, 1, 1, 0.5, 0.05, true, true, false, 0.39);
+		check(r.outcome == TurretPen.BOUNCE, "big: a glancing hit (incidence 0.3 under deflection 0.5) bounces on a roll under 0.4");
+		r = TurretPen.big(10, 4, 0.3, 100, 0.1, 500, 1, 1, 1, 0.5, 0.05, true, true, false, 0.41);
+		check(r.outcome == TurretPen.STOP, "big: the same hit on a roll over 0.4 does not bounce");
+		r = TurretPen.big(10, 4, 0.3, 100, 0.1, 500, 1, 1, 1, 0.5, 0.05, false, true, false, 0.0);
+		check(r.outcome == TurretPen.STOP, "big: no bounce inside armour (not a surface impact)");
+		r = TurretPen.big(10, 4, 0.3, 100, 0.1, 500, 1, 1, 1, 0.5, 0.05, true, false, false, 0.0);
+		check(r.outcome == TurretPen.STOP, "big: no bounce when CBC's config forbids it");
+		r = TurretPen.big(10, 4, 1, 100, 0.1, 5, 6, 1, 2, 0.5, 0.05, true, true, false, 0.5);
+		check(r.shatter && Math.abs(r.mass - (10 - 6 * 5 / 4.0)) < 1e-5, "big: hardness 6 against penetration 1, round toughness 2: shatters, mass 10 - 6*5/4");
+
+		// review M3 (R2): oblique - the mass a piercing round loses is by its speed along the normal, not its whole speed
+		r = TurretPen.big(10, 4, 0.5, 100, 0.1, 5, 1, 1, 1, 0.2, 0.05, true, true, false, 0.5);
+		check(r.outcome == TurretPen.PENETRATE && Math.abs(r.mass - (10 - 1 * 5 / 2.0)) < 1e-5, "big: 60 deg off the normal (incidence 0.5) - momentum 20 pierces 5, mass 10 - 5/(4*0.5)");
+		r = TurretPen.big(10, 4, Math.cos(Math.toRadians(30)), 100, 0.1, 5, 1, 1, 1, 0.2, 0.05, true, true, false, 0.5);
+		check(Math.abs(r.mass - (10 - 5 / (4 * Math.cos(Math.toRadians(30))))) < 1e-4, "big: 30 deg off the normal - mass 10 - 5/(4 cos 30)");
+		// (R3) hardness over penetration lowers the bounce chance: hardness 1.5, penetration 1 -> bonus 0.5 -> chance 0.4 * 0.5 = 0.2
+		r = TurretPen.big(10, 4, 0.3, 100, 0.1, 500, 1.5, 1, 1, 0.5, 0.05, true, true, false, 0.25);
+		check(r.outcome == TurretPen.STOP, "big: hardness over penetration halves the bounce chance (roll 0.25 no longer bounces)");
+		r = TurretPen.big(10, 4, 0.3, 100, 0.1, 500, 1.5, 1, 1, 0.5, 0.05, true, true, false, 0.15);
+		check(r.outcome == TurretPen.BOUNCE, "big: ... and a roll of 0.15 still does");
+		// (R5) a round shatters only on a surface impact
+		r = TurretPen.big(10, 4, 1, 100, 0.1, 5, 6, 1, 2, 0.5, 0.05, false, true, false, 0.5);
+		check(!r.shatter, "big: no shatter inside armour (not a surface impact)");
+
+		// ---- autocannon rounds
+		r = TurretPen.auto(2, 3, 1, 100, 0.1, 1, 1, 1, 0.5, 0.05, true, true, false, 0.5);
+		check(r.outcome == TurretPen.STOP && r.partialDamage == 6 && !r.blockBroken, "auto: stops, damage ceil(2*3) = 6");
+		r = TurretPen.auto(2, 3, 1, 100, 0.1, 3, 1, 4, 0.5, 0.05, true, true, false, 0.5);
+		check(r.partialDamage == 3, "auto: hardness 3 over penetration 1 with round toughness 4 halves the damage");
+		r = TurretPen.auto(2, 3, 1, 100, 0.1, 1, 1, 1, 0.5, 0.05, true, true, true, 0.5);
+		check(r.partialDamage == 0, "auto: no damage to an unbreakable block");
+		// review M3 (R4): the 0.25 floor on the damage a hard block lets through (hardness 9 over penetration 1, round toughness 4)
+		r = TurretPen.auto(2, 3, 1, 100, 0.1, 9, 1, 4, 0.5, 0.05, true, true, false, 0.5);
+		check(r.partialDamage == 2, "auto: a very hard block still takes a quarter of the damage (ceil(6 * 0.25) = 2)");
+		// (R6) the angle counts for an autocannon round too
+		r = TurretPen.auto(2, 3, 0.5, 100, 0.1, 1, 1, 1, 0.2, 0.05, true, true, false, 0.5);
+		check(r.partialDamage == 3, "auto: at incidence 0.5 the damage halves (ceil(2*3*0.5) = 3)");
+		// (R7) an autocannon round's bounce chance has no hardness bonus: 0.4 whatever the hardness
+		r = TurretPen.auto(2, 3, 0.3, 100, 0.1, 5, 1, 1, 0.5, 0.05, true, true, false, 0.39);
+		check(r.outcome == TurretPen.BOUNCE, "auto: a glancing hit bounces on a roll under 0.4 however hard the block");
+		// (R5) and shatters only on the surface
+		r = TurretPen.auto(2, 3, 1, 100, 0.1, 9, 1, 4, 0.5, 0.05, false, true, false, 0.5);
+		check(!r.shatter && TurretPen.auto(2, 3, 1, 100, 0.1, 9, 1, 4, 0.5, 0.05, true, true, false, 0.5).shatter, "auto: shatters on a surface impact only");
+		// CBC divides by the toughness: a block of toughness 0 (slime, honey, TNT) goes at any damage
+		check(TurretPen.partialDestroys(1, 0) && !TurretPen.partialDestroys(0, 0), "partial: toughness 0 falls to any damage, as in CBC");
+		check(!TurretPen.partialDestroys(29, 3) && TurretPen.partialDestroys(30, 3), "partial: destroyed at 10 toughnesses");
+
+		// ---- lease
+		TurretLease l = new TurretLease();
+		check(l.claim(TurretLease.AI, 0) && l.holder(1) == TurretLease.AI, "lease: free → AI");
+		check(l.claim(TurretLease.CREW, 2) && !l.claim(TurretLease.AI, 3), "lease: the crew gunner takes it from the AI and keeps it");
+		check(l.claim(TurretLease.HAND, 4) && !l.claim(TurretLease.CREW, 5), "lease: a hand takes it from the crew gunner");
+		check(l.holder(44) == TurretLease.HAND && l.holder(45) == TurretLease.FREE && l.claim(TurretLease.AI, 46), "lease: quiet for more than 40 ticks frees it");
+		// review M3 (R1): the holder keeps writing - every later claim of its own is granted
+		TurretLease k = new TurretLease();
+		check(k.claim(TurretLease.AI, 0) && k.claim(TurretLease.AI, 1) && k.claim(TurretLease.AI, 30) && k.holder(31) == TurretLease.AI, "lease: the same writer renews its own lease");
+		l.release(TurretLease.CREW);
+		check(l.holder(47) == TurretLease.AI, "lease: only the holder can release");
+		l.release(TurretLease.AI);
+		check(l.holder(47) == TurretLease.FREE && !l.claim(0, 48) && !l.claim(9, 48), "lease: released; nonsense writers refused");
+		// ---- §10 cook-off power and putting the turret back
+		{
+			double c1 = com.yourname.radaraddon.turret.TurretCookoff.storeChance(false, 1), c4 = com.yourname.radaraddon.turret.TurretCookoff.storeChance(false, 4);
+			check(Math.abs(c1 - 0.25) < 1e-9 && Math.abs(c4 - 0.40) < 1e-9
+					&& Math.abs(com.yourname.radaraddon.turret.TurretCookoff.storeChance(false, 0.1) - 0.205) < 1e-9, "store: autocannon 20 % + 5 % per unit");
+			check(com.yourname.radaraddon.turret.TurretCookoff.storeChance(false, 12) == 0.80 && com.yourname.radaraddon.turret.TurretCookoff.storeChance(false, 128) == 0.80
+					&& Math.abs(com.yourname.radaraddon.turret.TurretCookoff.storeChance(false, 11) - 0.75) < 1e-9, "store: autocannon capped at 80 %");
+			check(com.yourname.radaraddon.turret.TurretCookoff.storeChance(true, 0.1) == 1.0 && com.yourname.radaraddon.turret.TurretCookoff.storeChance(true, 128) == 1.0,
+					"store: a big round always sets it off");
+			check(com.yourname.radaraddon.turret.TurretCookoff.storeChance(true, 0) == 0 && com.yourname.radaraddon.turret.TurretCookoff.storeChance(false, 0) == 0
+					&& com.yourname.radaraddon.turret.TurretCookoff.storeChance(false, Double.NaN) == 0
+					&& !com.yourname.radaraddon.turret.TurretCookoff.storeCooksOff(true, 0, 0.0), "store: no ammunition never goes off");
+			check(com.yourname.radaraddon.turret.TurretCookoff.storeCooksOff(false, 128, 0.7999) && !com.yourname.radaraddon.turret.TurretCookoff.storeCooksOff(false, 128, 0.80)
+					&& com.yourname.radaraddon.turret.TurretCookoff.storeCooksOff(true, 1, 0.9999) && !com.yourname.radaraddon.turret.TurretCookoff.storeCooksOff(false, 1, 0.25)
+					&& com.yourname.radaraddon.turret.TurretCookoff.storeCooksOff(false, 1, 0.2499), "store: goes off below the chance, spills at or above it");
+		}
+		check(com.yourname.radaraddon.turret.TurretCookoff.byFire(100, 100) && !com.yourname.radaraddon.turret.TurretCookoff.byFire(99, 100)
+				&& !com.yourname.radaraddon.turret.TurretCookoff.byFire(98, 100) && !com.yourname.radaraddon.turret.TurretCookoff.byFire(101, 100)
+				&& !com.yourname.radaraddon.turret.TurretCookoff.byFire(Long.MIN_VALUE, Long.MIN_VALUE), "ring: destroyed by fire only in the tick it was marked (review M7)");
+		check(com.yourname.radaraddon.turret.TurretCookoff.power(0) == 0 && com.yourname.radaraddon.turret.TurretCookoff.power(-3) == 0
+				&& com.yourname.radaraddon.turret.TurretCookoff.power(Double.NaN) == 0, "cook-off: no ammunition, no blast");
+		check(com.yourname.radaraddon.turret.TurretCookoff.power(1) == 3.0 && com.yourname.radaraddon.turret.TurretCookoff.power(12) == 8.5
+				&& com.yourname.radaraddon.turret.TurretCookoff.power(0.1) == 3.0, "cook-off: 3 with the first unit, half a point for each further one");
+		check(com.yourname.radaraddon.turret.TurretCookoff.power(43) == 24.0 && com.yourname.radaraddon.turret.TurretCookoff.power(128) == 24.0
+				&& com.yourname.radaraddon.turret.TurretCookoff.power(42) == 23.5, "cook-off: capped at 24 (three CBC HE shells)");
+		int pr = 0;
+		for (int i = 0; i < 39; i++) pr = com.yourname.radaraddon.turret.TurretCookoff.reattachStep(pr, i * 4L, i * 4L + 4);
+		check(pr == 39 && com.yourname.radaraddon.turret.TurretCookoff.reattachStep(pr, 156, 160) == 40
+				&& com.yourname.radaraddon.turret.TurretCookoff.reattachStep(40, 160, 164) == 40, "reattach: 40 clicks, never past");
+		check(com.yourname.radaraddon.turret.TurretCookoff.reattachStep(20, 100, 700) == 21 && com.yourname.radaraddon.turret.TurretCookoff.reattachStep(20, 100, 701) == 1,
+				"reattach: progress kept for 600 ticks, then it starts over");
+		// ---- CREW-P3T part A: one lease per turret (ring yaw + trunnion elevation / trigger), the bearing arithmetic -------------
+		{
+			TurretLease t = new TurretLease();
+			int AI = TurretLease.AI, CREW = TurretLease.CREW, HAND = TurretLease.HAND;
+			check(TurretLeaseRules.write(t, CREW, 100, true, false) && !TurretLeaseRules.write(t, AI, 101, true, false) && t.holder(101) == CREW,
+					"P3T lease: the crew writes (ring or gun - the same lease), the AI cannot");
+			check(TurretLeaseRules.write(t, HAND, 102, true, false) && !TurretLeaseRules.write(t, CREW, 103, true, false) && t.holder(103) == HAND,
+					"P3T lease: a hand takes it over, the crew is refused");
+			check(t.holder(102 + TurretLease.TIMEOUT) == HAND && t.holder(103 + TurretLease.TIMEOUT) == TurretLease.FREE
+					&& TurretLeaseRules.write(t, CREW, 104 + TurretLease.TIMEOUT, true, false), "P3T lease: given up 40 ticks after the last write");
+			TurretLease h = new TurretLease();
+			boolean kept = TurretLeaseRules.write(h, CREW, 0, true, false);
+			for (long now = 1; now <= 60; now++) kept &= TurretLeaseRules.hold(h, CREW, now, true, false);
+			check(kept && h.holder(60) == CREW && !TurretLeaseRules.write(h, AI, 60, true, false), "P3T hold (card review H1): 60 ticks of hold alone, no command - the lease is still the crew's");
+			TurretLease n = new TurretLease();
+			TurretLeaseRules.write(n, CREW, 0, true, false);
+			check(n.holder(41) == TurretLease.FREE, "P3T hold: without it the lease is gone after 40 ticks (what hold is for)");
+			TurretLease s = new TurretLease();
+			TurretLeaseRules.write(s, CREW, 10, true, false);
+			check(!TurretLeaseRules.write(s, CREW, 11, true, true) && !TurretLeaseRules.write(s, HAND, 11, true, true) && s.holder(11) == CREW,
+					"P3T stowing (card review H2): a gun command while the turret stows is refused and the lease does not become a hand's");
+			check(!TurretLeaseRules.write(s, CREW, 12, false, false) && !TurretLeaseRules.hold(s, CREW, 12, true, true), "P3T: nothing is written or held on a turret that is off or stowing");
+			check(TurretLeaseRules.mayStop(s, CREW, 12) && TurretLeaseRules.mayStop(s, HAND, 12) && !TurretLeaseRules.mayStop(s, AI, 12),
+					"P3T stowing: the holder (and anyone higher) may still stop and let go; a lower writer may not");
+			check(TurretLeaseRules.triggerLost(s, CREW, 12, true, true) && TurretLeaseRules.triggerLost(s, CREW, 12, false, false)
+					&& !TurretLeaseRules.triggerLost(s, CREW, 12, true, false) && TurretLeaseRules.triggerLost(s, AI, 12, true, false)
+					&& TurretLeaseRules.triggerLost(s, CREW, 12 + 41, true, false), "P3T trigger (L3): let go when the turret stows, is off, or the lease is no longer the trigger's writer's");
+			// review AM1 / AM2: what counts as a shot
+			check(TurretLeaseRules.bigShots(0) == 0 && TurretLeaseRules.bigShots(1) == 1 && TurretLeaseRules.bigShots(9) == 1, "P3T shots (AM1): a big cannon's firing call is one shot however many projectiles it makes, none when nothing left");
+			check(TurretLeaseRules.autoShots(10, 7, 100, 100) == 3 && TurretLeaseRules.autoShots(10, 7, 100 + TurretLeaseRules.COUNT_GRACE, 100 + TurretLeaseRules.COUNT_GRACE) == 3
+					&& TurretLeaseRules.autoShots(10, 0, 101, 100) == 0 && TurretLeaseRules.autoShots(10, 0, 50, Long.MIN_VALUE) == 0,
+					"P3T shots (AM2): an autocannon's magazine drop counts while the trigger is or just was held; a magazine taken off with no trigger is not a shot");
+			check(TurretLeaseRules.autoShots(-1, 5, 1, 9) == 0 && TurretLeaseRules.autoShots(5, 8, 1, 9) == 0 && TurretLeaseRules.autoShots(5, -1, 1, 9) == 0, "P3T shots: a first reading, a reload and a gun that is no autocannon count nothing");
+		}
+		{
+			// ship rotations about +Y by a (JOML: q = (0, sin(a/2), 0, cos(a/2)) turns +Z toward +X)
+			double[] I = {0, 0, 0, 1};
+			double[] south = {0, 0, 1}, west = {-1, 0, 0}, north = {0, 0, -1};
+			double[] b0 = TurretBearing.bearing(I, south, 0.0);
+			check(Math.abs(b0[0]) < 1e-9 && Math.abs(b0[1]) < 1e-9, "P3T bearing: ship as built, gun built facing south, target south -> yaw 0, level");
+			double[] b1 = TurretBearing.bearing(I, west, 0.0);
+			check(Math.abs(b1[0] - 90.0) < 1e-9, "P3T bearing: target to the west of a south-facing gun -> yaw +90 (clockwise from above)");
+			check(Math.abs(TurretBearing.bearing(I, west, 90.0)[0]) < 1e-9 && Math.abs(Math.abs(TurretBearing.bearing(I, north, 0.0)[0]) - 180.0) < 1e-9,
+					"P3T bearing: the gun's built facing is taken off; straight behind is 180");
+			double[] want30 = {-Math.sin(Math.toRadians(30)), 0, Math.cos(Math.toRadians(30))};   // MC yaw 30 in the ship frame
+			for (int deg : new int[] {0, 90, 180}) {
+				double ang = Math.toRadians(deg);
+				double[] q = {0, Math.sin(ang / 2), 0, Math.cos(ang / 2)};
+				// the world direction that is ship-frame yaw 30: the ship-frame vector turned by q
+				double[] w = rot(q, want30);
+				double[] b = TurretBearing.bearing(q, w, 0.0);
+				check(Math.abs(b[0] - 30.0) < 1e-9 && Math.abs(b[1]) < 1e-9, "P3T bearing: ship turned " + deg + ", target at ship-frame yaw 30 -> ring yaw 30 (got " + b[0] + ")");
+			}
+			// the hull pitched 10 (about +X) and rolled 10 (about +Z), the turret asked for ship-frame yaw 30, 5 up
+			double[] qx = {Math.sin(Math.toRadians(5)), 0, 0, Math.cos(Math.toRadians(5))}, qz = {0, 0, Math.sin(Math.toRadians(5)), Math.cos(Math.toRadians(5))};
+			double[] q = mul(qx, qz);
+			double e = Math.toRadians(5), y = Math.toRadians(30);
+			double[] local = {-Math.sin(y) * Math.cos(e), Math.sin(e), Math.cos(y) * Math.cos(e)};
+			double[] b = TurretBearing.bearing(q, rot(q, local), 0.0);
+			check(Math.abs(b[0] - 30.0) < 1e-9 && Math.abs(b[1] - 5.0) < 1e-9, "P3T bearing (card review L1): hull pitched 10 and rolled 10 - yaw and elevation are in the hull's own frame (" + b[0] + ", " + b[1] + ")");
+			double[] flat = TurretBearing.bearing(q, new double[] {-Math.sin(y), 0, Math.cos(y)}, 0.0);
+			check(Math.abs(flat[1]) > 1.0, "P3T bearing: on that tilted hull a level world direction is not level for the gun (" + flat[1] + ")");
+			check(TurretBearing.bearing(I, new double[3], 0.0) == null, "P3T bearing: no direction, no answer");
+			check(Math.abs(TurretBearing.localYaw(TurretBearing.ringYaw(-170.0, 90.0), 90.0) + 170.0) < 1e-9 && TurretBearing.wrap(540.0) == 180.0 && TurretBearing.wrap(-180.0) == 180.0,
+					"P3T bearing: ring yaw and ship-frame yaw are each other's inverse; wrap is (-180, 180]");
+		}
+		{
+			// TURRET-P5: a hull of 9000 kg at (2, 0, 1) from the pivot and a turret of 3000 kg at (0.5, 2, -1.5) from it
+			for (double[] pivot : new double[][] {{10.5, 64.5, -7.5}, {-2.8e7 + 0.5, 128.5, 1.2e7 + 0.5}}) {
+				double tol = Math.abs(pivot[0]) > 1e6 ? 1e-6 : 1e-9;
+				double mh = 9000, mt = 3000;
+				double[] rh = {2, 0, 1}, rt = {0.5, 2, -1.5};
+				double[] c1 = add(pivot, rh), ct = add(pivot, rt);
+				double m0 = mh + mt;
+				double[] c0 = new double[3];
+				for (int i = 0; i < 3; i++) c0[i] = pivot[i] + (mh * rh[i] + mt * rt[i]) / m0;
+				double[] rm = TurretBallast.removed(m0, c0, mh, c1, pivot);
+				check(rm != null && Math.abs(rm[0] - mt) < 1e-9 && dist(new double[] {rm[1], rm[2], rm[3]}, rt) < tol,
+						"P5 removed: what left the ship is found from the two readings - its mass and its centre from the pivot (pivot x " + pivot[0] + ")");
+				double[] rel = {rm[1], rm[2], rm[3]};
+				double[] p0 = TurretBallast.point(rel, pivot, 0.0);
+				check(dist(p0, ct) < tol, "P5 point: at yaw 0 the load stands where the turret's centre was built (pivot x " + pivot[0] + ", off by " + dist(p0, ct) + ")");
+				check(dist(TurretBallast.effectiveCom(mh, c1, rm[0], p0), c0) < tol, "P5: with the load at yaw 0 the ship's centre of mass is in effect where it was before the turret was activated (pivot x " + pivot[0] + ")");
+				for (double yaw : new double[] {0, 90, 180, -90, 37}) {
+					double[] q = com.yourname.radaraddon.crane.rig.CraneRigMath.axisAngle(0.0, 1.0, 0.0, -yaw);   // TurretRingBlockEntity.rotation
+					double[] w = com.yourname.radaraddon.crane.rig.CraneRigMath.rotate(q, rt[0], rt[1], rt[2]);
+					check(dist(TurretBallast.point(rel, pivot, yaw), add(pivot, w)) < tol, "P5 point: at yaw " + yaw + " the load is where the ring's own rotation puts the turret's centre (pivot x " + pivot[0] + ")");
+				}
+			}
+			double[] o = {0.5, 0.5, 0.5};
+			double[] q90 = TurretBallast.point(new double[] {0, 0, 1}, o, 90.0);
+			check(Math.abs(q90[0] - (0.5 - 1)) < 1e-12 && Math.abs(q90[2] - 0.5) < 1e-12, "P5 point: yaw 90 takes a centre south of the pivot to its west (Minecraft's yaw)");
+			check(TurretBallast.removed(100, o, 99.6, o, o) == null && TurretBallast.removed(100, o, 99.4, o, o) != null && TurretBallast.removed(100, o, 120, o, o) == null
+					&& TurretBallast.removed(Double.NaN, o, 50, o, o) == null && TurretBallast.removed(100, new double[] {Double.NaN, 0, 0}, 50, o, o) == null && TurretBallast.removed(100, o, 50, o, null) == null,
+					"P5 removed: no load for less than half a kilogram, a ship that got heavier, or a reading that is not a number");
+			check(TurretBallast.weight(3000, 10, 10) == TurretBallast.GRAVITY * 3000 && TurretBallast.weight(3000, 5, 10) == TurretBallast.GRAVITY * 1500 && TurretBallast.weight(3000, 0, 10) == 0.0
+					&& TurretBallast.weight(3000, 14, 10) == TurretBallast.GRAVITY * 3000 && TurretBallast.weight(Double.NaN, 5, 10) == 0.0 && TurretBallast.weight(3000, 5, 0) == 0.0,
+					"P5 weight: gravity x mass by the share of blocks still there - whole, half, none; never more than whole");
+			check(TurretBallast.GRAVITY == 10.0, "P5 gravity: the value measured in the real client");
+			check(TurretBallast.applies(false, false) && !TurretBallast.applies(true, false) && !TurretBallast.applies(false, true) && !TurretBallast.applies(true, true),
+					"P5 applies: only a ship without wheels, tracks or legs gets the load");
+			check(TurretBallast.say(true, 0) && TurretBallast.say(true, 5000) && TurretBallast.say(false, 199) && !TurretBallast.say(false, 200),
+					"P5 say: while the part is bound, or missing for less than 200 ticks");
+		}
+		System.out.println("turret pure: " + pass + " pass, " + fail + " fail");
+		System.exit(fail == 0 ? 0 : 1);
+	}
+}

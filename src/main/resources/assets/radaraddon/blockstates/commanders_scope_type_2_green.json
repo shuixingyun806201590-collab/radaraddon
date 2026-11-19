@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/commanders_scope_type_2_green"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/commanders_scope_type_2_green",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/commanders_scope_type_2_green",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/commanders_scope_type_2_green",
+      "y": 270
+    }
+  }
+}

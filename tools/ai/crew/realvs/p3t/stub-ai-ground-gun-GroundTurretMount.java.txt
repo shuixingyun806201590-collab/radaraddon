@@ -1,0 +1,15 @@
+package com.yourname.radaraddon.ai.ground.gun;
+
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * CREW-P3T bench stand-in (not the mod's): the CBC-mount AI port only as CrewAmmoPort's P3 constructor names it (the real one
+ * pulls in TAOV). Never made on the bench: the turret path is CrewAmmoPort(level, port, breech, stores).
+ */
+public abstract class GroundTurretMount implements GroundTurretPort {
+    public abstract Object ship();
+
+    public abstract long shipId();
+
+    public abstract ItemStack insertItem(ItemStack stack, boolean simulate);
+}

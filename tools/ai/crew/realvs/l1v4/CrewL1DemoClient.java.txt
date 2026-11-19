@@ -1,0 +1,46 @@
+package com.yourname.radaraddon.selftest;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** CREW-L1 v4 demo, client side: HUD hidden; a still per camera (and turret yaw) at SELECT, LIFT and RAM_PROJECTILE. */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class CrewL1DemoClient {
+    private CrewL1DemoClient() {}
+
+    static int quit, lastPh = -99, wait = -1;
+    static String pending;
+    static final java.util.Set<String> taken = new java.util.HashSet<>();
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent e) {
+        if (e.phase != TickEvent.Phase.END || !CrewL1Demo.on()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (CrewL1Demo.stopped && ++quit == 60) mc.stop();
+        if (mc.player == null) return;
+        if (CrewL1Demo.hideGui) mc.options.hideGui = true;
+        int ph = CrewL1Demo.lastPhase;
+        if (ph != lastPh) {
+            lastPh = ph;
+            String n = switch (ph) {
+                case com.yourname.radaraddon.crew.backend.CrewAutoloaderRules.SELECT -> "select";
+                case com.yourname.radaraddon.crew.backend.CrewAutoloaderRules.LIFT_CASSETTE -> "lift";
+                case com.yourname.radaraddon.crew.backend.CrewAutoloaderRules.RAM_PROJECTILE -> "ram";
+                default -> null;
+            };
+            String key = n == null ? null : "l1v4-" + CrewL1Demo.cam.replace("@", "-y") + "-" + n + ".png";
+            if (key != null && taken.add(key)) {
+                pending = key;
+                wait = n.equals("lift") ? 14 : 6;
+            }
+        }
+        if (pending != null && --wait <= 0) {
+            Screenshot.grab(mc.gameDirectory, pending, mc.getMainRenderTarget(), m -> {});
+            pending = null;
+        }
+    }
+}

@@ -151,6 +151,8 @@ public class GroundBench {
 		/** 方块"加速度"设定：履带 = 功率重量比 ÷ 10 hp/t（默认 2 = 20 hp/t）。 */
 		double accel = 2.0;
 		GroundDriveOverride ovr, ovrNext;
+		/** CREW-P2: a crew driver writes manual overrides (no AI_DRIVE: RB-1 applies). */
+		boolean manual;
 		WheelStepResult last;
 		int[] dmg;
 		double climbF, climbR;
@@ -362,6 +364,7 @@ public class GroundBench {
 			// GV-10 汽车：写汽车覆盖（同 GroundPilots：两侧均值 + 转向）；开环控制给 3 个数 = 直行
 			ovrNext = car ? GroundDriveOverride.driveCar(c[0], c[1], c.length > 3 ? c[3] : 0.0, c[2], fwdShip, comShip, gameTime)
 					: GroundDriveOverride.drive(c[0], c[1], c[2], fwdShip, comShip, gameTime);
+			if (manual) ovrNext = ovrNext.manual();
 		}
 
 		public void tick() {
@@ -501,6 +504,67 @@ public class GroundBench {
 
 	static void idOut(StringBuilder sb, String key, double v) {
 		sb.append("I ").append(key).append(' ').append(String.format(Locale.ROOT, "%.6g", v)).append('\n');
+	}
+
+	// ================= CREW-P2: a crew driver's keys on the real solver =================
+	/**
+	 * Keys (forward, strafe with + = A, jump) → {@link com.yourname.radaraddon.crew.CrewDriveRules#next} ramp →
+	 * {@link com.yourname.radaraddon.crew.backend.CrewWheelMapping} (the game back end's own mapping) → manual override, 20 Hz.
+	 * Script: settle, W 6 s, W+D 4 s, release 4 s, space 3 s, D on the spot 3 s, S 5 s, space 3 s.
+	 */
+	static String crewRun(boolean car) {
+		StringBuilder sb = new StringBuilder();
+		String g = car ? "crew_car" : "crew_tank";
+		Tank t = new Tank(flat(), 0, 0, 0, 0.0, 0.0, car);
+		t.manual = true;
+		final float[] keys = new float[3];
+		final com.yourname.radaraddon.crew.CrewDriveIntent[] in = {com.yourname.radaraddon.crew.CrewDriveIntent.ZERO};
+		t.ctl = tk -> {
+			in[0] = com.yourname.radaraddon.crew.CrewDriveRules.next(in[0], keys[0], keys[1], keys[2] > 0, 0.05);
+			return car ? com.yourname.radaraddon.crew.backend.CrewWheelMapping.car(in[0], GroundModel.IFV_W)
+					: com.yourname.radaraddon.crew.backend.CrewWheelMapping.tracks(in[0], GroundModel.T72, tk.gs().speed());
+		};
+		t.run(2.0);
+		keys[0] = 1;
+		t.run(6.0);
+		out(sb, g, "vW", t.gs().speed());
+		GroundState a = t.gs();
+		keys[1] = -1;                                          // D = strafe right = xxa -1
+		double turned = 0;                                     // integrated (a car can turn past 180° in 4 s)
+		for (int i = 0; i < 60 * 4; i++) {
+			t.tick();
+			turned += t.gs().yawRate() / 60.0;
+		}
+		GroundState b = t.gs();
+		out(sb, g, "turnDeg", Math.toDegrees(turned));
+		double lat = (b.x() - a.x()) * Math.cos(a.yaw()) + (b.z() - a.z()) * Math.sin(a.yaw());   // + = to the right of the start heading
+		out(sb, g, "turnRightM", lat);
+		keys[0] = 0;
+		keys[1] = 0;
+		t.run(4.0);
+		out(sb, g, "coastV", t.gs().speed());
+		keys[2] = 1;
+		t.run(3.0);
+		out(sb, g, "stopV", Math.abs(t.gs().speed()));
+		keys[2] = 0;
+		GroundState c = t.gs();
+		keys[1] = -1;
+		t.run(3.0);
+		GroundState d = t.gs();
+		out(sb, g, "pivotDeg", Math.toDegrees(GroundState.wrap(d.yaw() - c.yaw())));
+		out(sb, g, "pivotMoveM", Math.hypot(d.x() - c.x(), d.z() - c.z()));
+		keys[1] = 0;
+		t.run(1.0);
+		keys[0] = -1;
+		t.run(5.0);
+		out(sb, g, "vS", t.gs().speed());
+		keys[0] = 0;
+		keys[2] = 1;
+		t.run(3.0);
+		out(sb, g, "stopV2", Math.abs(t.gs().speed()));
+		out(sb, g, "maxRollDeg", t.maxRoll);
+		out(sb, g, "flip", Math.max(t.maxRoll, t.maxPitch) > 60 ? 1 : 0);
+		return sb.toString();
 	}
 
 	static Ctl fixed(double l, double r, double brake) {
@@ -1223,6 +1287,26 @@ public class GroundBench {
 		WheelCommand pc = GroundDriveOverride.command(GroundDriveOverride.park(fwd, 0), 99999, WheelKind.TRACK_HEAVY, new WheelVec(1, 64, 1), fwd,
 				0, 0, 1, 0, 2, 0, Double.NaN, 0);
 		out(sb, "baseline", "parkBrakes", pc.brake() == 1.0 && !pc.driving() ? 1 : 0);
+		// CREW-P2: crew driving (manual) keeps RB-1 - no AI_DRIVE on tracks and tyres; the default (AI) override still sets it
+		WheelVec cAnchor = new WheelVec(1, 64, 1), cCom = new WheelVec(0, 64, 0);
+		GroundDriveOverride aiT = GroundDriveOverride.drive(3, 3, 0, fwd, cCom, 99999), manT = aiT.manual();
+		GroundDriveOverride aiC = GroundDriveOverride.driveCar(3, 3, 0.2, 0, fwd, cCom, 99999), manC = aiC.manual();
+		WheelCommand tA = GroundDriveOverride.command(aiT, 99999, WheelKind.TRACK_HEAVY, cAnchor, fwd, 0, 0, 1, 0, 2, 0, Double.NaN, 0);
+		WheelCommand tM = GroundDriveOverride.command(manT, 99999, WheelKind.TRACK_HEAVY, cAnchor, fwd, 0, 0, 1, 0, 2, 0, Double.NaN, 0);
+		WheelCommand cA = GroundDriveOverride.command(aiC, 99999, WheelKind.TIRE_MEDIUM, cAnchor, fwd, 0, 0, 1, 0, 2, 0, Double.NaN, 0);
+		WheelCommand cM = GroundDriveOverride.command(manC, 99999, WheelKind.TIRE_MEDIUM, cAnchor, fwd, 0, 0, 1, 0, 2, 0, Double.NaN, 0);
+		boolean manualOk = (tA.track() & WheelCommand.AI_DRIVE) != 0 && (tM.track() & WheelCommand.AI_DRIVE) == 0
+				&& (cA.track() & WheelCommand.AI_DRIVE) != 0 && (cM.track() & WheelCommand.AI_DRIVE) == 0
+				&& tM.driveSpeed() == tA.driveSpeed() && cM.driveSpeed() == cA.driveSpeed() && cM.steer() == cA.steer();
+		out(sb, "baseline", "crewManualRb1", manualOk ? 1 : 0);
+		// CREW-P2 (user 11-17 "all our tracks and tyres"): standard wheels follow a crew car override; an AI one leaves them alone
+		WheelCommand sBase = GroundDriveOverride.command(null, 99999, WheelKind.STANDARD, cAnchor, fwd, 0, 0, 1, 0, 2, 0, Double.NaN, 0);
+		WheelCommand sAi = GroundDriveOverride.command(aiC, 99999, WheelKind.STANDARD, cAnchor, fwd, 0, 0, 1, 0, 2, 0, Double.NaN, 0);
+		WheelCommand sMan = GroundDriveOverride.command(manC, 99999, WheelKind.STANDARD, cAnchor, fwd, 0, 0, 1, 0, 2, 0, Double.NaN, 0);
+		WheelCommand gMan = GroundDriveOverride.command(manC, 99999, WheelKind.MAIN_GEAR, cAnchor, fwd, 0, 0, 1, 0, 2, 0, Double.NaN, 0);
+		WheelCommand gBase = GroundDriveOverride.command(null, 99999, WheelKind.MAIN_GEAR, cAnchor, fwd, 0, 0, 1, 0, 2, 0, Double.NaN, 0);
+		out(sb, "baseline", "crewStdWheel", sAi.equals(sBase) && Double.isFinite(sMan.driveSpeed()) && sMan.steer() != 0
+				&& (sMan.track() & WheelCommand.AI_DRIVE) == 0 && gMan.equals(gBase) ? 1 : 0);
 		return sb.toString();
 	}
 
@@ -1295,6 +1379,10 @@ public class GroundBench {
 			for (Scen sc : scenarios()) if (only == null || ("," + only + ",").contains("," + sc.name + ",")) jobs.add(() -> runScen(sc));
 		}
 		if (mode.equals("baseline") || mode.equals("all")) jobs.add(GroundBench::baseline);
+		if (mode.equals("crew") || mode.equals("all")) {
+			jobs.add(() -> crewRun(false));
+			jobs.add(() -> crewRun(true));
+		}
 		// GV-10 汽车台（轮式步战车）：辨识 + 场景 + 汽车覆盖基线；辨识键与履带台同名，Python 分开解析
 		if (mode.equals("car")) {
 			if (only == null) {

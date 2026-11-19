@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Cut a PC-7 mode recording: cut_pc7mode.py <tag> <title> -> vid/pc7-<tag>.mp4 (0.5x, Chinese captions). From 2 s before the
+ship is deleted / the cable taken away to 1.5 s after the result; captions at the log's events (A / C armed, canopy, landed,
+dead)."""
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+C = Path(__file__).resolve().parent
+FONT = "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"
+tag, title = sys.argv[1], sys.argv[2]
+rec0 = int((C / f"rec-start-{tag}.txt").read_text().strip())
+log = (C / f"vid/pc7mode-{tag}.log").read_text().splitlines()
+
+
+def ms(pred):
+    for l in log:
+        if pred(l):
+            m = re.search(r" ms=(\d+) ", l)
+            if m:
+                return int(m.group(1))
+    return None
+
+
+start = ms(lambda l: "ship deleted" in l or "cable block taken away" in l)
+end = ms(lambda l: " RESULT " in l)
+ev = [(start, "机舱的船被删除（飞行中 K4）" if any("ship deleted" in l for l in log) else "钢索方块被拆掉（C 站在舱内地板上）")]
+for who, name in (("A", "A（已出门）"), ("C", "C（舱内）")):
+    ev += [(ms(lambda l, w=who: f" {w} pos" in l and "hooked=false" in l), f"{name} 离开静力绳"),
+           (ms(lambda l, w=who: f" {w} pos" in l and "armed=true" in l), f"{name} 上保险"),
+           (ms(lambda l, w=who: f" {w} pos" in l and "vehicle=chute" in l), f"{name} 开伞"),
+           (ms(lambda l, w=who: f" {w} pos" in l and " hp=0.0" in l), f"{name} 摔死")]
+ev += [(ms(lambda l: "EVENT outcome=LANDED" in l), "落地")]
+ev = sorted((e, s) for e, s in ev if e is not None and e >= start)
+t0 = (start - rec0) / 1000.0 - 2.0
+t1 = (end - rec0) / 1000.0 + 1.5
+result = next(l for l in log if " RESULT " in l).split("RESULT ", 1)[1]
+
+
+def esc(s):
+    return s.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'").replace(",", "\\,").replace("%", "\\%")
+
+
+f = ["setpts=2.0*PTS",
+     f"drawtext=fontfile={FONT}:text='{esc(title)}':x=20:y=20:fontsize=28:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=8"]
+lines = []
+for e, s in ev:
+    a = 2.0 * ((e - rec0) / 1000.0 - t0)
+    lines.append((a, s))
+for i, (a, s) in enumerate(lines):
+    b = lines[i + 1][0] if i + 1 < len(lines) else 2.0 * (t1 - t0)
+    b = max(b, a + 1.6)
+    f.append(f"drawtext=fontfile={FONT}:text='{esc(s)}':x=(w-tw)/2:y=h-90-{(i % 2) * 46}:fontsize=32:fontcolor=yellow:box=1:boxcolor=black@0.55:boxborderw=10:enable='between(t,{a:.2f},{b:.2f})'")
+f.append(f"drawtext=fontfile={FONT}:text='{esc(result[:150])}':x=20:y=h-30:fontsize=15:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=5:enable='gte(t,{2.0 * ((end - rec0) / 1000.0 - t0):.2f})'")
+dst = C / f"vid/pc7-{tag}.mp4"
+subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{t0:.2f}", "-t", f"{t1 - t0:.2f}", "-i", str(C / f"pc7mode-{tag}.mp4"),
+                "-vf", ",".join(f), "-c:v", "libx264", "-crf", "27", "-preset", "medium", "-pix_fmt", "yuv420p", "-an", str(dst)], check=True)
+print(dst, f"{2 * (t1 - t0):.1f}s", [s for _, s in ev])

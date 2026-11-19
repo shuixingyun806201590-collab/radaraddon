@@ -132,6 +132,29 @@ final class CityHouses {
         return t.h;
     }
 
+    /**
+     * CITY-43 (v50): the template's patch (CityLights: lamps where it is dark inside, what would fall turned, chained or taken away)
+     * stamped over a house {@link #build} has just stamped, the same way (turned with the lot, recoloured, cut back with it, never
+     * over a carriageway); returns the cells written.
+     */
+    static int patch(CityPlan plan, String type, int[] rect, int floor, int facing, boolean noTurn, java.util.function.UnaryOperator<String> colour) {
+        CityTemplates.Template t = template(type);
+        CityLights.Patch p = CityLights.patch(t);
+        Local l = new Local(rect, facing, floor);
+        int n = 0;
+        for (int i = 0; i < p.at.size(); i++) {
+            int[] c = p.at.get(i);
+            if (c[2] >= l.d) continue;
+            int x = l.x(c[0], c[2]), z = l.z(c[0], c[2]);
+            Integer kind = plan.streetKind.get(CityPlan.cell(x, z));
+            if (kind != null && kind != 1 && kind != 3) continue;
+            String st = CityTemplates.turn(p.states.get(i), noTurn ? 0 : facing);
+            l.set(plan, c[0], c[1], c[2], colour == null ? st : colour.apply(st));
+            n++;
+        }
+        return n;
+    }
+
     /** A lot's local frame. */
     static final class Local {
         final int[] r;

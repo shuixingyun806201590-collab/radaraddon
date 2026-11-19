@@ -1,0 +1,45 @@
+# TK-023 与 Distant Horizons 对接（远景、高速地面、服务端限流）
+
+- 状态：已缓解（容器已验，用户整合包待验）｜首次：2026-11-18｜最近复发：—｜耗时：约 6 轮
+- 关键词：DH Distant Horizons 2.4.5 远景 LOD 高速没有地面 飞行 地平线 服务器装DH卡 pregen 预生成 playerBandwidthLimit setApiValue overwriteChunkDataAsync registerWorldGeneratorOverride N-sized 低精度 customRenderObjectFactory DhApiRenderableBox getColumnDataAtBlockPos setPosRaw 同步加载
+- 牵涉模块：`dh/`（DH-A）、`dhground/`（DH-B）、`vs2/` 的高速保护（VSPEED-2 / 2b）
+- 相关任务卡 / 经验：策划卡 PL-024（分支 `plan/pl024-dh-ground-at-speed`，`docs/ai/tasks/2026-11-18-pl024-dh-ground-at-speed.md`）；[DH-B](../../docs/ai/tasks/2026-11-18-dh-b-rough-ground.md)；DH-A（`docs/ai/tasks/2026-11-18-dh-a-server-companion.md`，分支 `feat/dh-companion`）；[多船高速](../lessons/vs-many-fast-players.md)；[TK-017 台架](TK-017-real-game-test-in-container.md)
+
+## 症状
+- 飞得快时前方和脚下没有地面：DH 开着，只在去过的地方有远景。
+- 服务器装了 DH 之后每个玩家都卡（用户原话“炸 tps 还是炸网”）。
+- 单人“有时一下子渲染很大范围、有时只渲染走过的”，服务器“从来没有很大范围”。
+
+## 根因（读 DH 2.4.5 的字节码或容器实测确认过）
+- DH 只画它数据库里有的；没有的由它自己的生成器从玩家脚下往外做，容器里每秒 12–37 个区块（2 条线程）。飞得比这快，新做出来的永远在身后。
+- 服务端的 DH 默认：每人 500 KB/s、全服不限、每人每秒 20 个生成请求、最远 4096 区块。这些项在它内部的配置类里，公开接口里只有客户端的项。
+- `/dh pregen` 只在专用服上注册；单人里是“未知命令”。
+
+## 不变量（以后改代码不能破坏）
+1. 本模组**不依赖 DH 编译**，对 DH 的一切访问按名字反射，找不到就整块停用并说明；没装 DH 时两端都不能报错。
+2. 改 DH 的设置只用 `setApiValue`（“别的模组的值”，DH 不写进文件）；DH 不允许这样设的项不碰；停服时收回。**不调 `set` / `setWithoutSaving`，不写 DH 的配置文件和数据库**。
+3. 高速时要让玩家看见地面，走“让 DH 画方块”（`customRenderObjectFactory` + `getRenderRegister`），不走 DH 的数据通道。
+4. 读 DH 数据库的调用（`terrainRepo.get…`）不上客户端主线程，也**不放在要抢时间的路上等它**：DH 忙的时候它要等几秒。
+5. 地面高度由服务端算（客户端没有生成器），颜色由客户端定（专用服没有草色表）；服务端只调生成器的函数，不生成、不加载区块。
+6. 服务端替客户端做的事都要有额度、范围和总量上限；新包走独立通道，不占主通道。
+7. 从生成器直接找地面的二分只在“下面实、上面空”的列上成立；列底不实心（末地、浮岛世界）= 没有地面，不画。
+8. 对 DH 的阻塞调用要有看门狗：`terrainRepo` 的查询在 2.4.5 上抓到过永远不返回（栈在 `DhApiTerrainDataRepo.java:241`，等它的 `getAsync`）。
+9. 换世界 / 关功能时，正在做的方块组要用做它时那个世界的句柄撤掉。
+10. 用 DH 的客户端世界句柄：在已加载的句柄里找包着 `Minecraft.level` 的那个，找不到再用 `getSinglePlayerLevel()`（单人里列表中只有服务端世界）。
+
+## 无效试法
+- 把粗糙区块塞给 DH（`overwriteChunkDataAsync`）→ 接口都返回成功，3 万个区块 250 m/s 时画面里一个没有 → 这条通道离玩家近的先处理、每个重算光照，每秒一两百个，其余丢弃。（区块还必须 `setStatus(FULL)`，否则“Asking for biomes before we have biomes”。）
+- 充当 DH 的生成器（`registerWorldGeneratorOverride`，要在第一个服务器 tick 就登记，晚 10 秒不生效）→ 每秒 140–320 个粗糙区块，是它自己的十倍，但 DH 按“近的先要”，250 m/s 时仍在身后。只适合没人飞时灌数据。
+- 低精度生成（DH 的实验开关，`API_DATA_SOURCES`）→ DH 每秒只来要 7–20 片且多数是最细一档；生成器声明“只会粗的”则被拒（`does not meet requiredDataDetail level`）。数据点三处易错：高度不能为 0、Y 从世界最低处算、每个点的精度填 0。
+- 8 格一格的方块、更宽更远的航道 → 一片 57–83 ms，算不过来。16 格、前 14 左右 6 是量出来能跟上的。
+- 每片先问 DH 再向服务端要，画着的片定时全部重问 → 问询线程堵死 / DH 忙时一等 5 秒，前方不出地面。
+- 测试服里每 tick 把玩家传送 12.5 格来模拟飞行 → Forge 的 `Entity.setPosRaw` 会同步生成玩家落进去的区块，服务器只剩 3–5 TPS，和 DH、和被测代码都无关。联机测高速只移动客户端镜头。
+- 航道按“沿航向的行列取整到片”来列 → 斜着飞时有的片列两次、有的漏掉（地面上一个 128 格的洞）。要按“片中心是否落在航道矩形里”来取。
+
+## 回归保护
+- `tools/ai/test_dh_settings.py`（17 项）：设值只走 `setApiValue`、不允许的项不碰、停服收回、数值夹在上下限内。
+- `tools/ai/test_dh_ground.py`（26 项）：航道 52 个方向不漏不重、速度估计、额度、片的几何、没有地面的格。
+- 容器台架：`tools/ai/vspeed2/dhground/README.md`。日志行：`[DhCompanion] looking after…`、`[DhGround] Distant Horizons found…`；命令 `/radar_dh`、`/radar_dhground`、`/radar_dhground_client`。
+
+## 复发记录
+（无）

@@ -1,0 +1,25 @@
+#!/bin/bash
+# CTAB-1 self-test mod: real ctab / client.ctab / mixin / compat.jei sources + stub RadarAddonMod + driver.
+# Compiled with official names, renamed to SRG for the game.
+set -e
+S=$(cd "$(dirname "$0")/.." && pwd)
+T=$S/ctab
+REPO=/home/user/radaraddon
+J=$REPO/src/main/java/com/yourname/radaraddon
+JEI=$S/../jei/jei-1.20.1-forge-15.3.0.4.jar
+rm -rf $T/out $T/jar && mkdir -p $T/out $T/jar
+export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
+javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$(cat $S/cp.txt):$JEI" -d $T/out \
+  $T/stubs/com/yourname/radaraddon/RadarAddonMod.java $T/stubs/com/yourname/radaraddon/bread/deco/BreadDecoBlocks.java $(find $T/src -name "*.java") \
+  $J/ctab/*.java $J/client/ctab/*.java $J/mixin/client/MixinCreativeModeInventoryScreenSubTab.java $J/compat/jei/*.java 2>&1 | grep -v "^Note:" || true
+echo "javac exit ${PIPESTATUS[0]}"
+cp -r $T/out/* $T/jar/
+cp -r $T/res/* $T/jar/
+ls $REPO/src/main/resources/assets/radaraddon/models/item | grep '\.json$' | sed 's/\.json$//' > $T/jar/ctab1_items.txt
+python3 -I -c "import re,sys;s=open(sys.argv[1]).read();b=s[s.index('private static void boot()'):];print('\\n'.join(sorted(set(re.findall(r'^\\s+[a-z]+\\(\"([a-z0-9_]+)\"',b,flags=re.M)))))" $J/bread/deco/BreadDecoBlocks.java > $T/jar/ctab1_deco.txt
+mkdir -p $T/jar/assets && (cd $REPO/src/main/resources/assets && tar cf - --exclude=radaraddon/sounds --exclude=radaraddon/sounds.json radaraddon) | (cd $T/jar/assets && tar xf -)
+printf 'Manifest-Version: 1.0\nMixinConfigs: mixins.radaraddon.json\n' > $T/manifest.txt
+(cd $T/jar && jar cfm ../ctab1-official.jar ../manifest.txt . )
+java -jar $S/client/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input $T/ctab1-official.jar --output $T/ctab1.jar --names $S/official2srg.tsrg --lib $S/mc-forge-official.jar 2>&1 | tail -2
+mkdir -p $S/client/game/mods && cp $T/ctab1.jar $S/client/game/mods/
+ls -la $T/ctab1.jar

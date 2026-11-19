@@ -1,0 +1,37 @@
+import java.io.*;
+import java.util.zip.*;
+import org.objectweb.asm.*;
+
+/**
+ * Compile-only helper: copies a jar with every net/minecraft class, inner class, field and constructor made public (methods keep their access so overrides still compile).
+ * Forge widens a few vanilla members with its access transformer at runtime (e.g. BlockEntityType.BlockEntitySupplier,
+ * SimpleParticleType(boolean)); the merged official jar from TK-017 does not carry that, so javac refuses the real sources.
+ * Never put the output on the game's runtime classpath.  Usage: java -cp asm.jar OpenAll.java in.jar out.jar
+ */
+public class OpenAll {
+	static int open(int acc) {
+		return (acc & ~(Opcodes.ACC_PRIVATE | Opcodes.ACC_PROTECTED)) | Opcodes.ACC_PUBLIC;
+	}
+
+	public static void main(String[] a) throws Exception {
+		try (ZipInputStream in = new ZipInputStream(new FileInputStream(a[0])); ZipOutputStream out = new ZipOutputStream(new FileOutputStream(a[1]))) {
+			for (ZipEntry e; (e = in.getNextEntry()) != null; ) {
+				byte[] b = in.readAllBytes();
+				if (e.getName().startsWith("net/minecraft/") && e.getName().endsWith(".class")) {
+					ClassReader r = new ClassReader(b);
+					ClassWriter w = new ClassWriter(0);
+					r.accept(new ClassVisitor(Opcodes.ASM9, w) {
+						public void visit(int v, int acc, String n, String s, String sup, String[] i) { super.visit(v, open(acc), n, s, sup, i); }
+						public void visitInnerClass(String n, String o, String in2, int acc) { super.visitInnerClass(n, o, in2, open(acc)); }
+						public FieldVisitor visitField(int acc, String n, String d, String s, Object v) { return super.visitField(open(acc), n, d, s, v); }
+						public MethodVisitor visitMethod(int acc, String n, String d, String s, String[] x) { return super.visitMethod(n.equals("<init>") ? open(acc) : acc, n, d, s, x); }
+					}, 0);
+					b = w.toByteArray();
+				}
+				out.putNextEntry(new ZipEntry(e.getName()));
+				out.write(b);
+				out.closeEntry();
+			}
+		}
+	}
+}

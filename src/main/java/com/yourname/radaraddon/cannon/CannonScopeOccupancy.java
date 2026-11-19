@@ -39,11 +39,15 @@ public final class CannonScopeOccupancy {
         long key = mount.asLong();
         UUID cur = map.get(key);
         if (cur == null) return;
-        if (user == null || user.equals(cur)) map.remove(key);
+        if (user == null || user.equals(cur)) {
+            map.remove(key);
+            ScopeAloneGuard.release(cur, mount);                    // SCOPE-M1 review 8.6 C1 / L4: that gun's anchor goes too
+        }
     }
 
     public static void releasePlayer(UUID user) {
         if (user == null) return;
+        ScopeAloneGuard.forget(user);                                  // SCOPE-M1: the lone entry's anchor and rates go too
         for (Map<Long, UUID> map : OCCUPIED.values()) {
             map.entrySet().removeIf(e -> user.equals(e.getValue()));
         }
@@ -68,6 +72,15 @@ public final class CannonScopeOccupancy {
         Map<Long, UUID> map = OCCUPIED.get(CannonScopeAttachments.dimKey(level));
         if (map == null) return false;
         return user.equals(map.get(mount.asLong()));
+    }
+
+    /** CREW-P3 (code review r1 M5): who has this mount's scope (an online player in this level), null if nobody. Read-only. */
+    @Nullable
+    public static UUID occupant(ServerLevel level, BlockPos mount) {
+        if (level == null || mount == null) return null;
+        Map<Long, UUID> map = OCCUPIED.get(CannonScopeAttachments.dimKey(level));
+        UUID u = map == null ? null : map.get(mount.asLong());
+        return u != null && level.getPlayerByUUID(u) != null ? u : null;
     }
 
     @Nullable

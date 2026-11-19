@@ -112,8 +112,19 @@ public class StaticLineCableBlockEntity extends BlockEntity {
 	}
 
 	void addHook(UUID id) {
+		addHook(id, -1);
+	}
+
+	/** PC-7: the hook {@code id} would get on this cable's run now, without hooking him (a jumper read back measured against it). */
+	StaticLineHook runFor(UUID id) {
 		int[] r = run();
-		hooks.put(id, new StaticLineHook(id, r[0], r[1]));
+		return new StaticLineHook(id, r[0], r[1]);
+	}
+
+	/** PC-7: hook {@code id} on; {@code entity}: a non-player jumper's entity id for clients to draw his line to (-1: a player). */
+	void addHook(UUID id, int entity) {
+		int[] r = run();
+		hooks.put(id, new StaticLineHook(id, r[0], r[1], entity));
 		sync();
 	}
 
@@ -129,8 +140,25 @@ public class StaticLineCableBlockEntity extends BlockEntity {
 	 */
 	void hookToTrail(UUID id, double snap, Vec3 sill, long now, boolean cover) {
 		hooks.remove(id);
-		trails.add(new StaticLineTrail(now, snap, sill, cover));
+		trails.add(new StaticLineTrail(now, snap, sill, cover, id));
 		sync();
+	}
+
+	/** User 11-18: each used line not yet reeling starts once its jumper is under his canopy (or long after the jump). */
+	private boolean startReeling(Level level, long now) {
+		boolean any = false;
+		for (StaticLineTrail t : trails) {
+			if (t.reelFrom != Long.MIN_VALUE) {
+				continue;
+			}
+			net.minecraft.world.entity.Entity e = t.who != null && level instanceof net.minecraft.server.level.ServerLevel sl ? sl.getEntity(t.who) : null;
+			boolean under = e != null && e.getVehicle() instanceof ParachuteEntity;
+			if (StaticLineMath.reelNow(t.start, now, under)) {
+				t.reelFrom = now;
+				any = true;
+			}
+		}
+		return any;
 	}
 
 	/** Reel in every used line hanging from this block. */
@@ -148,7 +176,9 @@ public class StaticLineCableBlockEntity extends BlockEntity {
 			return;
 		}
 		long now = level.getGameTime();
-		boolean changed = be.trails.removeIf(t -> now - t.start > StaticLineMath.TRAIL_TICKS);
+		boolean changed = be.trails.removeIf(t -> now - t.start > StaticLineMath.TRAIL_TICKS
+				|| t.reelFrom != Long.MIN_VALUE && now - t.reelFrom >= StaticLineMath.REEL_TICKS);
+		changed |= be.startReeling(level, now);
 		// a hook the server no longer holds (its jumper let go while this chunk was not loaded): drop it (Fable code r1 #5)
 		if (now % 20 == 0) {
 			changed |= be.hooks.keySet().removeIf(id -> !StaticLineHooks.hookedTo(id, level.dimension(), pos));
@@ -176,6 +206,9 @@ public class StaticLineCableBlockEntity extends BlockEntity {
 			t.putUUID("Id", h.player);
 			t.putInt("Lo", h.lo);
 			t.putInt("Hi", h.hi);
+			if (h.entity >= 0) {
+				t.putInt("E", h.entity);
+			}
 			hl.add(t);
 		}
 		n.put("Hooks", hl);
@@ -188,6 +221,9 @@ public class StaticLineCableBlockEntity extends BlockEntity {
 			t.putDouble("Y", tr.sill.y);
 			t.putDouble("Z", tr.sill.z);
 			t.putBoolean("C", tr.cover);
+			if (tr.reelFrom != Long.MIN_VALUE) {
+				t.putLong("R", tr.reelFrom);
+			}
 			tl.add(t);
 		}
 		n.put("Trails", tl);
@@ -201,14 +237,18 @@ public class StaticLineCableBlockEntity extends BlockEntity {
 			CompoundTag t = (CompoundTag) e;
 			if (t.hasUUID("Id")) {
 				UUID id = t.getUUID("Id");
-				hooks.put(id, new StaticLineHook(id, t.getInt("Lo"), t.getInt("Hi")));
+				hooks.put(id, new StaticLineHook(id, t.getInt("Lo"), t.getInt("Hi"), t.contains("E") ? t.getInt("E") : -1));
 			}
 		}
 		trails.clear();
 		for (Tag e : n.getList("Trails", Tag.TAG_COMPOUND)) {
 			CompoundTag t = (CompoundTag) e;
-			trails.add(new StaticLineTrail(t.getLong("T"), t.getDouble("S"), new Vec3(t.getDouble("X"), t.getDouble("Y"), t.getDouble("Z")),
-					!t.contains("C") || t.getBoolean("C")));
+			StaticLineTrail tr = new StaticLineTrail(t.getLong("T"), t.getDouble("S"), new Vec3(t.getDouble("X"), t.getDouble("Y"), t.getDouble("Z")),
+					!t.contains("C") || t.getBoolean("C"));
+			if (t.contains("R")) {
+				tr.reelFrom = t.getLong("R");
+			}
+			trails.add(tr);
 		}
 		if (level != null && level.isClientSide()) {
 			List<UUID> ids = new ArrayList<>(hooks.keySet());

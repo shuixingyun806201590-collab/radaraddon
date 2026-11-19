@@ -358,8 +358,8 @@ public final class VsPhysics {
       return ids;
    }
 
-   /** VS 侧当前是否 static（读不到按 false）。 */
-   static boolean isStaticNow(@Nullable Object ship) {
+   /** VS 侧当前是否 static（读不到按 false）。GRP-1 钩锁绳用它判"固定端"，故公开。 */
+   public static boolean isStaticNow(@Nullable Object ship) {
       if (ship == null) return false;
       Method m = ReflectCache.publicMethod(ship.getClass(), "isStatic");
       if (m == null) return false;
@@ -488,6 +488,56 @@ public final class VsPhysics {
 
    private static final java.util.List<java.util.function.LongConsumer> POOLED = new java.util.concurrent.CopyOnWriteArrayList<>();
 
+   private static final java.util.List<java.util.function.Consumer<Object>> DELETING = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+   /**
+    * CREW-P1 (card 3.3b): told of every server ship VS is about to delete, while it still exists (transform and claim usable).
+    * Called by MixinVsServerDeleteShip at the HEAD of VS's ShipObjectServerWorld.deleteShip, on whatever thread called it.
+    */
+   public static void onShipDeleting(java.util.function.Consumer<Object> listener) {
+      if (listener != null) DELETING.add(listener);
+   }
+
+   private static volatile Boolean deleteHookInstalled;
+
+   /**
+    * CREW-P1 code review 4: true when MixinVsServerDeleteShip's handler was merged into VS's ship world (Mixin keeps the handler
+    * name as a suffix). Looked up once by reflection; false when VS is absent or the class differs - callers then keep polling.
+    */
+   public static boolean deleteHookInstalled() {
+      Boolean b = deleteHookInstalled;
+      if (b != null) return b;
+      boolean found = false;
+      try {
+         Class<?> c = Class.forName("org.valkyrienskies.core.impl.game.ships.ShipObjectServerWorld", false, VsPhysics.class.getClassLoader());
+         for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+            if (m.getName().endsWith("radar$beforeDelete")) {
+               found = true;
+               break;
+            }
+         }
+      } catch (ClassNotFoundException e) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[VsPhysics] VS ship world class not present: no ship-delete hook");
+      } catch (ReflectiveOperationException | LinkageError e) {
+         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VsPhysics] cannot look for the ship-delete hook", e);
+      }
+      com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[VsPhysics] ship-delete hook installed: {}", found);
+      deleteHookInstalled = found;
+      return found;
+   }
+
+   /** CREW-P1: the hook's entry. Listener failures are logged with their stack and never stop VS deleting the ship. */
+   public static void shipDeleting(@Nullable Object ship) {
+      if (ship == null) return;
+      for (java.util.function.Consumer<Object> l : DELETING) {
+         try {
+            l.accept(ship);
+         } catch (RuntimeException e) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VsPhysics] a listener of ship {} being deleted failed", shipId(ship), e);
+         }
+      }
+   }
+
    /**
     * AIRC: told of every hull that goes back to TAOV's AI pool (its id is handed to the next AI spawned, so whatever is kept under
     * the id must go: here the water in its chambers). Called where {@link #releaseHoldOnPool} is, on that thread.
@@ -506,6 +556,46 @@ public final class VsPhysics {
       if (f == null) return false;
       f.load(weightNewtons, x, y, z);
       return true;
+   }
+
+   /**
+    * TURRET-P5: the share of an active turret's weight said under `key` (a ring's or a trunnion's position as a long) weighs
+    * `weightNewtons` and its centre lies at (x, y, z) of the shipyard; said once a tick while it holds, and with no weight the
+    * moment it does not. Put on the ship every physics step by VsTurretLoadInducer (many keys on one ship; a static ship is
+    * never woken). False: nothing was written or taken back - the ship is not loaded, or a share was taken back from a ship
+    * that never had one said on it (not an error).
+    */
+   public static boolean turretLoad(@Nullable Object ship, long key, double weightNewtons, double x, double y, double z) {
+      VsTurretLoadInducer f = weightNewtons > 0 ? VsTurretLoadInducer.getOrCreate(ship) : VsTurretLoadInducer.peek(ship);
+      if (f == null) return false;
+      f.load(key, weightNewtons, x, y, z);
+      return true;
+   }
+
+   /**
+    * VSPEED-2: is this ship, right now, too fast for chunks to be made about it, its physics ground given ahead of it by
+    * VsTerrainAhead instead (config noNewChunksSpeed, and two seconds after)? Whoever keeps world chunks about a ship for its
+    * physics' sake asks only for saved ones then (world/ChunkDemand.saved). Server thread.
+    */
+   public static boolean tooFastForChunks(@Nullable net.minecraft.server.level.ServerLevel level, long shipId) {
+      return VsTerrainAhead.carries(level, shipId);
+   }
+
+   /**
+    * VSPEED-2b: the square of the speed over the ground (m/s) of the ship that carries this entity right now (it stands on
+    * it, or sits in a seat of it), or -1 when none does. Server thread.
+    */
+   public static double carrierSpeed2(net.minecraft.world.entity.Entity entity) {
+      return entity == null ? -1 : VsCarried.speed2(entity);
+   }
+
+   /**
+    * VSPEED-2: the ground at (x, z) as the physics of a fast ship was given it ahead of the chunks (VsTerrainAhead.groundKnown):
+    * the first free y over the generator's bare ground, or NaN where nothing is known. For AI ground readings where no chunk
+    * is loaded. Server thread.
+    */
+   public static double groundAhead(@Nullable net.minecraft.server.level.ServerLevel level, double x, double z) {
+      return VsTerrainAhead.groundKnown(level, x, z);
    }
 
    /**
@@ -563,6 +653,12 @@ public final class VsPhysics {
    @Nullable
    public static VsDeckInducer deckController(@Nullable Object ship) {
       return VsDeckInducer.getOrCreate(ship);
+   }
+
+   /** GRP-1：钩锁绳两端的船挂这个（发布带逆惯量的快照、收反作用力、算分给本船的绳）；业务代码只经此取得。 */
+   @Nullable
+   public static VsTetherInducer tetherController(@Nullable Object ship) {
+      return VsTetherInducer.getOrCreate(ship);
    }
 
    /** SH-2：舰船 AI 一体核心的舵机物理（VsHelmInducer，物理线程）；舰船 AI 只经此取得。 */

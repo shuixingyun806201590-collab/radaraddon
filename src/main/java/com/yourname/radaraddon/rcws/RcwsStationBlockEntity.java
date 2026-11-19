@@ -646,7 +646,9 @@ public class RcwsStationBlockEntity extends BlockEntity {
     /** Ground stations get the identity frame; a ship station whose ship cannot be found stays in yard space. */
     RcwsAimFrame stationFrame(ServerLevel level) {
         Object ship = stationShip(level);
-        return ship == null ? RcwsGroundFrame.INSTANCE : new RcwsShipFrame(ship);
+        RcwsAimFrame carrier = ship == null ? RcwsGroundFrame.INSTANCE : new RcwsShipFrame(ship);
+        // PL-023 P1b: on an active turret the station turns with it first (identity otherwise)
+        return RcwsTurretFrame.wrap(carrier, level, worldPosition);
     }
 
     private Object stationShip(ServerLevel level) {

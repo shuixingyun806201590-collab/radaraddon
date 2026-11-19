@@ -1,0 +1,223 @@
+# excerpt: [PA2] driver lines (state lines every 20 t, 1 in 5 kept), [jump] production lines, client probe; cut at 240
+03:08:04.281 Error loading class: dan200/computercraft/client/render/CustomLecternRenderer (java.lang.ClassNotFoundException: dan200.computercraft.client.render.CustomLecternRenderer)
+03:08:04.282 Error loading class: dan200/computercraft/shared/peripheral/speaker/SpeakerPosition (java.lang.ClassNotFoundException: dan200.computercraft.shared.peripheral.speaker.SpeakerPosition)
+03:08:04.284 Error loading class: dan200/computercraft/shared/turtle/core/TurtleBrain (java.lang.ClassNotFoundException: dan200.computercraft.shared.turtle.core.TurtleBrain)
+03:08:04.287 Error loading class: dan200/computercraft/shared/turtle/core/TurtleMoveCommand (java.lang.ClassNotFoundException: dan200.computercraft.shared.turtle.core.TurtleMoveCommand)
+03:08:04.287 Error loading class: dan200/computercraft/shared/peripheral/modem/wireless/WirelessNetwork (java.lang.ClassNotFoundException: dan200.computercraft.shared.peripheral.modem.wireless.WirelessNetwork)
+03:08:04.350 Error loading class: rbasamoyai/createbigcannons/munitions/AbstractCannonProjectile (java.lang.ClassNotFoundException: rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile)
+03:08:04.351 Error loading class: rbasamoyai/createbigcannons/utils/CBCUtils (java.lang.ClassNotFoundException: rbasamoyai.createbigcannons.utils.CBCUtils)
+03:08:04.352 Error loading class: rbasamoyai/createbigcannons/cannon_control/fixed_cannon_mount/FixedCannonMountBlockEntity$FixedCannonMountScrollValueBehaviour (java.lang.ClassNotFoundException: rbasamoyai.createbigcannons.cannon_contro...
+03:08:04.354 Error loading class: rbasamoyai/createbigcannons/cannon_control/contraption/PitchOrientedContraptionEntity (java.lang.ClassNotFoundException: rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEnt...
+03:08:04.355 Error loading class: rbasamoyai/createbigcannons/network/ServerboundSetFixedCannonMountValuePacket (java.lang.ClassNotFoundException: rbasamoyai.createbigcannons.network.ServerboundSetFixedCannonMountValuePacket)
+03:08:04.356 Error loading class: dev/ftb/mods/ftbchunks/data/ClaimedChunkManagerImpl (java.lang.ClassNotFoundException: dev.ftb.mods.ftbchunks.data.ClaimedChunkManagerImpl)
+03:08:04.357 Error loading class: com/jamieswhiteshirt/reachentityattributes/ReachEntityAttributes (java.lang.ClassNotFoundException: com.jamieswhiteshirt.reachentityattributes.ReachEntityAttributes)
+03:08:04.358 Error loading class: li/cil/tis3d/common/entity/InfraredPacketEntity (java.lang.ClassNotFoundException: li.cil.tis3d.common.entity.InfraredPacketEntity)
+03:08:04.500 Error loading class: com/sonicether/soundphysics/SoundPhysics (java.lang.ClassNotFoundException: com.sonicether.soundphysics.SoundPhysics)
+03:08:04.502 Error loading class: li/cil/tis3d/client/renderer/block/entity/CasingBlockEntityRenderer (java.lang.ClassNotFoundException: li.cil.tis3d.client.renderer.block.entity.CasingBlockEntityRenderer)
+03:08:04.502 Error loading class: li/cil/tis3d/client/renderer/RenderContextImpl (java.lang.ClassNotFoundException: li.cil.tis3d.client.renderer.RenderContextImpl)
+03:08:04.516 Error loading class: blusunrize/immersiveengineering/common/gui/BlockEntityInventory (java.lang.ClassNotFoundException: blusunrize.immersiveengineering.common.gui.BlockEntityInventory)
+03:08:04.518 Error loading class: net/dries007/tfc/world/TFCChunkGenerator (java.lang.ClassNotFoundException: net.dries007.tfc.world.TFCChunkGenerator)
+03:08:04.518 Error loading class: cofh/core/block/entity/TileCoFH (java.lang.ClassNotFoundException: cofh.core.block.entity.TileCoFH)
+03:08:04.520 Error loading class: dev/su5ed/mffs/util/FrequencyGrid (java.lang.ClassNotFoundException: dev.su5ed.mffs.util.FrequencyGrid)
+03:08:04.521 Error loading class: dev/su5ed/mffs/network/ClientPacketHandler (java.lang.ClassNotFoundException: dev.su5ed.mffs.network.ClientPacketHandler)
+03:08:04.521 Error loading class: me/desht/modularrouters/container/RouterMenu (java.lang.ClassNotFoundException: me.desht.modularrouters.container.RouterMenu)
+03:08:04.533 Error loading class: me/jellysquid/mods/sodium/client/render/chunk/RenderSectionManager (java.lang.ClassNotFoundException: me.jellysquid.mods.sodium.client.render.chunk.RenderSectionManager)
+03:08:16.756 Unable to load model: 'minecraft:valkyrienskies' referenced from: valkyrienskies:test_flap#facing=north: java.io.FileNotFoundException: minecraft:models/valkyrienskies.json
+03:08:16.757 Exception loading blockstate definition: 'radaraddon:blockstates/retro_chute.json' missing model for variant: 'radaraddon:retro_chute#packed=true,powered=false'
+03:08:16.758 Exception loading blockstate definition: 'radaraddon:blockstates/retro_chute.json' missing model for variant: 'radaraddon:retro_chute#packed=false,powered=false'
+03:08:16.758 Exception loading blockstate definition: 'radaraddon:blockstates/retro_chute.json' missing model for variant: 'radaraddon:retro_chute#packed=true,powered=true'
+03:08:16.758 Exception loading blockstate definition: 'radaraddon:blockstates/retro_chute.json' missing model for variant: 'radaraddon:retro_chute#packed=false,powered=true'
+03:08:16.758 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=west,packed=false,powered=false'
+03:08:16.758 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=east,packed=false,powered=false'
+03:08:16.758 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=west,packed=true,powered=true'
+03:08:16.758 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=north,packed=false,powered=false'
+03:08:16.758 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=west,packed=false,powered=false'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=west,packed=true,powered=false'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=south,packed=true,powered=true'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=south,packed=false,powered=false'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=south,packed=true,powered=true'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=south,packed=true,powered=false'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=south,packed=true,powered=false'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=north,packed=true,powered=false'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=north,packed=true,powered=false'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=south,packed=false,powered=true'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=east,packed=false,powered=false'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=west,packed=false,powered=true'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=south,packed=false,powered=true'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=east,packed=true,powered=false'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=west,packed=true,powered=false'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=east,packed=false,powered=true'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=east,packed=true,powered=true'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=north,packed=false,powered=true'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=north,packed=false,powered=false'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=north,packed=true,powered=true'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=north,packed=true,powered=true'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=north,packed=false,powered=true'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=east,packed=true,powered=true'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=west,packed=true,powered=true'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=west,packed=false,powered=true'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=east,packed=true,powered=false'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=east,packed=false,powered=true'
+03:08:16.759 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=south,packed=false,powered=false'
+03:08:16.760 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=east,packed=true,powered=true'
+03:08:16.760 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=east,packed=false,powered=true'
+03:08:16.760 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=east,packed=false,powered=true'
+03:08:16.760 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=east,packed=true,powered=false'
+03:08:16.760 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=west,packed=false,powered=true'
+03:08:16.760 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=north,packed=true,powered=true'
+03:08:16.760 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=south,packed=false,powered=true'
+03:08:16.760 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=north,packed=true,powered=false'
+03:08:16.760 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=east,packed=false,powered=false'
+03:08:16.760 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=north,packed=false,powered=true'
+03:08:16.760 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=west,packed=true,powered=true'
+03:08:16.760 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=west,packed=false,powered=false'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=west,packed=false,powered=false'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=south,packed=true,powered=true'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=north,packed=false,powered=false'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=north,packed=true,powered=false'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=south,packed=true,powered=true'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=south,packed=false,powered=false'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=south,packed=true,powered=false'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=east,packed=true,powered=false'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=west,packed=true,powered=false'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=west,packed=true,powered=false'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=south,packed=false,powered=false'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=north,packed=false,powered=false'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=west,packed=true,powered=true'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=south,packed=false,powered=true'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=east,packed=true,powered=true'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=south,packed=true,powered=false'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=west,packed=false,powered=true'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=east,packed=false,powered=false'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=north,packed=true,powered=true'
+03:08:16.764 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=north,packed=false,powered=true'
+03:08:16.783 Unable to load model: 'valkyrienskies:test_sphere#inventory' referenced from: valkyrienskies:test_sphere#inventory: java.io.FileNotFoundException: valkyrienskies:models/item/test_sphere.json
+03:08:16.783 Unable to load model: 'valkyrienskies:ship_assembler#inventory' referenced from: valkyrienskies:ship_assembler#inventory: java.io.FileNotFoundException: valkyrienskies:models/item/ship_assembler.json
+03:08:16.783 Unable to load model: 'radaraddon:paraglider#inventory' referenced from: radaraddon:paraglider#inventory: java.io.FileNotFoundException: radaraddon:models/item/paraglider.json
+03:08:16.784 Unable to load model: 'radaraddon:cargo_chute#inventory' referenced from: radaraddon:cargo_chute#inventory: java.io.FileNotFoundException: radaraddon:models/item/cargo_chute.json
+03:08:16.784 Unable to load model: 'radaraddon:heavy_cargo_chute#inventory' referenced from: radaraddon:heavy_cargo_chute#inventory: java.io.FileNotFoundException: radaraddon:models/item/heavy_cargo_chute.json
+03:08:16.784 Unable to load model: 'radaraddon:airdrop_crate#inventory' referenced from: radaraddon:airdrop_crate#inventory: java.io.FileNotFoundException: radaraddon:models/item/airdrop_crate.json
+03:08:16.784 Unable to load model: 'radaraddon:retro_chute#inventory' referenced from: radaraddon:retro_chute#inventory: java.io.FileNotFoundException: radaraddon:models/item/retro_chute.json
+03:08:16.784 Unable to load model: 'radaraddon:drag_chute#inventory' referenced from: radaraddon:drag_chute#inventory: java.io.FileNotFoundException: radaraddon:models/item/drag_chute.json
+03:08:16.784 Unable to load model: 'radaraddon:twin_drag_chute#inventory' referenced from: radaraddon:twin_drag_chute#inventory: java.io.FileNotFoundException: radaraddon:models/item/twin_drag_chute.json
+03:08:32.269 [PA2] mode hooknoseat speed 20: built the transport at 4, -1, 14 (ground feet -60), ship 3
+03:08:32.273 [PA2] CAP 1794971312270 PA-2：玻璃运输机（VS 船）离地 60 格悬停；尾门、机舱顶一段静力绳钢索、墙上跳伞灯；6 个运兵座
+03:08:32.637 [PA2] shipyard corner -28669948, -1, 12290046, snapshot origin -28669948, -1, 12290046, inducer holds y 2.298978236946445
+03:08:33.204 [PA2] zone set at (-427.0, 17.5) r 48 -> 1; distance from the plane 440
+03:08:33.274 [PA2] spawn 6 -> 6
+03:08:33.384 [PA2] 06cf T-5 true seated in -28669943, 0, 12290047: true
+03:08:33.384 [PA2] 9545 T-5 true seated in -28669942, 0, 12290047: true
+03:08:33.385 [PA2] 5449 T-5 true seated in -28669941, 0, 12290047: true
+03:08:33.386 [PA2] d09f T-5 true seated in -28669940, 0, 12290047: true
+03:08:33.386 [PA2] 6f49 T-5 true seated in -28669939, 0, 12290047: true
+03:08:33.387 [PA2] 1b5a T-5 true seated in -28669938, 0, 12290047: true
+03:08:33.387 [PA2] CAP 1794971313387 6 名伞兵（背 T-5 伞包）坐好；空投区 /radar_para zone set 48 设在航线前方 440 格
+03:08:34.495 [PA2] flying: target 20.0 m/s along -x
+03:08:34.495 [PA2] CAP 1794971314495 起飞：平飞 20 m/s（视角在机头过道，朝机尾看）
+03:08:35.665 [PARA] [jump] ship 3 plan: door entry(17,1,3 out 1,0) cable -28669932, 3, 12290049 (2.7) stick 6 (unreachable 0) last walk 4.7 s, zone (-427, 17) r 48 eta 25.0 s aft 1,0
+03:08:35.666 [PA2] plan state IDLE at t=104
+03:08:39.438 [PA2] t=180 plan IDLE eta 15.6 speed 20.0 bottom 58.8 over ground, centre (-67, 18) | 06cf SEAT5 | 9545 SEAT6 | 5449 SEAT7 | d09f SEAT8 | 6f49 SEAT9 | 1b5a SEAT10
+03:08:40.627 [PA2] plan state none at t=204
+03:08:41.136 [PARA] [jump] ship 3 plan: door entry(17,1,3 out 1,0) cable -28669932, 3, 12290049 (2.7) stick 6 (unreachable 0) last walk 4.7 s, zone (-427, 17) r 48 eta 14.0 s aft 1,0
+03:08:41.137 [PA2] plan state IDLE at t=214
+03:08:43.577 [PARA] [jump] ship 3 tells para.radaraddon.jump.red [6, 12]
+03:08:43.577 [PARA] [jump] ship 3 tells para.radaraddon.jump.only_k [5, 6]
+03:08:43.582 [PARA] [jump] ship 3 RED: eta 11.6 s lead 11.7 s sill 59.6 over ground, 5 of 6 inside the zone, speed 20.0 m/s
+03:08:43.582 [PA2] plan state RED at t=263
+03:08:43.582 [PA2] CAP 1794971323582 红灯：离空投区约 12 秒，伞兵依次起身，载体带到尾门排队
+03:08:43.639 [PARA] [jump] 1b5a1eae-11a5-401f-aaaa-383737501814 up for the door (1/6): out phase 2 step 0/9 -> (10,1,2) along 0.00 q0
+03:08:43.640 [PARA] [jump] ship 3 conserve RED: jumped 0 + seated 5 + carrier 1 + dead 0 = 6 of 6
+03:08:44.135 [PARA] [jump] 6f4918a5-18f5-4d6a-8fca-58d2486c9738 up for the door (2/6): out phase 2 step 0/10 -> (9,1,2) along 0.00 q0
+03:08:44.135 [PARA] [jump] ship 3 conserve RED: jumped 0 + seated 4 + carrier 2 + dead 0 = 6 of 6
+03:08:44.427 [PA2] t=280 plan RED eta 10.8 speed 20.0 bottom 58.6 over ground, centre (-163, 18) | 06cf SEAT5 | 9545 SEAT6 | 5449 SEAT7 | d09f SEAT8 | 6f49 CARRIER(9.5,1.0,2.4) | 1b5a CARRIER(11.8,1.0,2.5)
+03:08:44.634 [PARA] [jump] d09f465f-566c-4ba0-a73a-09e8ecc6194c up for the door (3/6): out phase 2 step 0/11 -> (8,1,2) along 0.00 q0
+03:08:44.634 [PARA] [jump] ship 3 conserve RED: jumped 0 + seated 3 + carrier 3 + dead 0 = 6 of 6
+03:08:45.129 [PARA] [jump] 54494871-dd8f-4c0a-8ac8-670ee712c258 up for the door (4/6): out phase 2 step 0/12 -> (7,1,2) along 0.00 q0
+03:08:45.129 [PARA] [jump] ship 3 conserve RED: jumped 0 + seated 2 + carrier 4 + dead 0 = 6 of 6
+03:08:45.657 [PARA] [jump] 9545e140-7806-4284-9e07-13545c02f70c up for the door (5/6): out phase 2 step 0/13 -> (6,1,2) along 0.00 q0
+03:08:45.660 [PARA] [jump] ship 3 conserve RED: jumped 0 + seated 1 + carrier 5 + dead 0 = 6 of 6
+03:08:46.142 [PARA] [jump] 06cf6bab-b398-4e69-a197-002d3a53641d up for the door (6/6): out phase 2 step 0/14 -> (5,1,2) along 0.00 q0
+03:08:46.142 [PARA] [jump] ship 3 conserve RED: jumped 0 + seated 0 + carrier 6 + dead 0 = 6 of 6
+03:08:46.693 [PA2] hook-up will be refused for 1b5a (T-5 worn true) standing in the door at t=325
+03:08:46.867 [PA2] stand-in (crew) in seat -28669943, 0, 12290047: true
+03:08:46.870 [PA2] stand-in (crew) in seat -28669942, 0, 12290047: true
+03:08:46.872 [PA2] stand-in (crew) in seat -28669941, 0, 12290047: true
+03:08:46.874 [PA2] stand-in (crew) in seat -28669940, 0, 12290047: true
+03:08:46.875 [PA2] stand-in (crew) in seat -28669939, 0, 12290047: true
+03:08:46.876 [PA2] stand-in (crew) in seat -28669938, 0, 12290047: true
+03:08:46.927 PA2-PROBE lag frame: 5449 lag 0.70 drawn (9.25, 1.00, 3.50) server carrier (9.95, 1.00, 3.50) client carrier age 36 tick 353 pt 0.34 | rider pos (-210.20, -0.39, 17.50) o (-210.20, -0.39, 17.50) carrier pos (-28669938.75, 0....
+03:08:46.927 PA2-PROBE lag frame: d09f lag 0.75 drawn (11.65, 1.00, 3.50) server carrier (12.40, 1.00, 3.50) client carrier age 45 tick 353 pt 0.34 | rider pos (-207.80, -0.39, 17.50) o (-207.80, -0.39, 17.50) carrier pos (-28669936.35, ...
+03:08:46.927 PA2-PROBE lag frame: 6f49 lag 0.70 drawn (14.10, 1.00, 3.50) server carrier (14.80, 1.00, 3.50) client carrier age 56 tick 353 pt 0.34 | rider pos (-205.35, -0.39, 17.50) o (-205.35, -0.39, 17.50) carrier pos (-28669933.90, ...
+03:08:49.439 [PA2] t=380 plan RED eta 6.0 speed 20.0 bottom 58.6 over ground, centre (-259, 18) | 06cf CARRIER(7.5,1.0,3.5) | 9545 CARRIER(9.5,1.0,3.5) | 5449 CARRIER(11.5,1.0,3.5) | d09f CARRIER(13.5,1.0,3.5) | 6f49 CARRIER(15.5,1.0,3.5...
+03:08:54.426 [PA2] t=480 plan RED eta 1.2 speed 20.0 bottom 58.6 over ground, centre (-356, 18) | 06cf CARRIER(7.5,1.0,3.5) | 9545 CARRIER(9.5,1.0,3.5) | 5449 CARRIER(11.5,1.0,3.5) | d09f CARRIER(13.5,1.0,3.5) | 6f49 CARRIER(15.5,1.0,3.5...
+03:08:55.696 [PARA] [jump] ship 3 tells para.radaraddon.jump.green []
+03:08:55.701 [PARA] [jump] ship 3 GREEN: GREEN ship 3 stick 6 up 6 jumped 0 back 0 lost 0 wait 0
+03:08:55.701 [PA2] plan state GREEN at t=505
+03:08:55.701 [PA2] CAP 1794971335701 进区、离地 ≥ 40 格 → 绿灯：门口那人挂钩（门槛记为甲板）出门，每秒一人，静力绳拉开伞
+03:08:55.701 [PA2] 06cf in place at t=354 (4.6 s after red), 7.3 s before the zone
+03:08:55.701 [PA2] 9545 in place at t=347 (4.2 s after red), 7.6 s before the zone
+03:08:55.701 [PA2] 5449 in place at t=340 (3.9 s after red), 7.9 s before the zone
+03:08:55.701 [PA2] d09f in place at t=337 (3.7 s after red), 8.1 s before the zone
+03:08:55.701 [PA2] 6f49 in place at t=334 (3.6 s after red), 8.2 s before the zone
+03:08:55.701 [PA2] 1b5a in place at t=327 (3.2 s after red), 8.4 s before the zone
+03:08:55.702 [PA2] CHECK PASS acc3 in place before the zone (6 of 6 queued at green)
+03:08:55.730 [PARA] [jump] 1b5a1eae-11a5-401f-aaaa-383737501814 refused at the door (para.radaraddon.jump.hook_failed) 1/3, riding his carrier
+03:08:56.733 [PARA] [jump] 1b5a1eae-11a5-401f-aaaa-383737501814 refused at the door (para.radaraddon.jump.hook_failed) 2/3, riding his carrier
+03:08:57.726 [PARA] [jump] 1b5a1eae-11a5-401f-aaaa-383737501814 refused at the door (para.radaraddon.jump.hook_failed) 3/3, riding his carrier
+03:08:57.727 [PARA] [jump] 1b5a1eae-11a5-401f-aaaa-383737501814: no free seat - stays on his carrier in the door until the plane is down
+03:08:58.730 [PARA] [jump] 6f4918a5-18f5-4d6a-8fca-58d2486c9738 out of the door (1/6): hooked at sill (-28669930.50, 0.00, 12290049.50), put at (-429.03, -0.40, 17.50), sill 59.6 over ground, plane 20.0 m/s
+03:08:58.730 [PA2] 6f49 out at t=566 (1/6), eta 0.0, world (-429.0, -0.4, 17.5)
+03:08:59.127 [PARA] [jump] ship 3 conserve GREEN: jumped 1 + seated 0 + carrier 5 + dead 0 = 6 of 6
+03:08:59.432 [PA2] t=580 plan GREEN eta 0.0 speed 20.0 bottom 58.6 over ground, centre (-452, 18) | 06cf CARRIER(10.3,1.0,3.5) | 9545 CARRIER(12.6,1.0,3.5) | 5449 CARRIER(15.1,1.0,3.5) | d09f CARRIER(17.5,1.0,3.5) | 6f49 air y53 hp20 | 1...
+03:08:59.731 [PARA] [jump] d09f465f-566c-4ba0-a73a-09e8ecc6194c out of the door (2/6): hooked at sill (-28669930.50, 0.00, 12290049.50), put at (-448.36, -0.40, 17.50), sill 59.6 over ground, plane 20.0 m/s
+03:08:59.731 [PA2] d09f out at t=586 (2/6), eta 0.0, world (-448.4, -0.4, 17.5)
+03:09:00.130 [PARA] [jump] ship 3 conserve GREEN: jumped 2 + seated 0 + carrier 4 + dead 0 = 6 of 6
+03:09:00.295 [PA2] 6f49 canopy open at t=597 (1.55 s out), 29.3 over the ground
+03:09:00.730 [PARA] [jump] 54494871-dd8f-4c0a-8ac8-670ee712c258 out of the door (3/6): hooked at sill (-28669930.50, 0.00, 12290049.50), put at (-467.70, -0.40, 17.50), sill 59.6 over ground, plane 20.0 m/s
+03:09:00.731 [PA2] 5449 out at t=606 (3/6), eta Infinity, world (-467.7, -0.4, 17.5)
+03:09:01.136 [PARA] [jump] ship 3 conserve GREEN: jumped 3 + seated 0 + carrier 3 + dead 0 = 6 of 6
+03:09:01.282 [PA2] d09f canopy open at t=617 (1.55 s out), 29.3 over the ground
+03:09:01.725 [PARA] [jump] 9545e140-7806-4284-9e07-13545c02f70c out of the door (4/6): hooked at sill (-28669930.50, 0.00, 12290049.50), put at (-487.03, -0.40, 17.50), sill 59.6 over ground, plane 20.0 m/s
+03:09:01.725 [PA2] 9545 out at t=626 (4/6), eta Infinity, world (-487.0, -0.4, 17.5)
+03:09:02.131 [PARA] [jump] ship 3 conserve GREEN: jumped 4 + seated 0 + carrier 2 + dead 0 = 6 of 6
+03:09:02.288 [PA2] 5449 canopy open at t=637 (1.55 s out), 29.3 over the ground
+03:09:02.726 [PARA] [jump] 06cf6bab-b398-4e69-a197-002d3a53641d out of the door (5/6): hooked at sill (-28669930.50, 0.00, 12290049.50), put at (-506.70, -0.40, 17.50), sill 59.6 over ground, plane 20.0 m/s
+03:09:02.728 [PA2] 06cf out at t=646 (5/6), eta Infinity, world (-506.7, -0.4, 17.5)
+03:09:02.730 [PA2] all 5 out at t=646: the plane slows down; watching the canopies
+03:09:02.730 [PA2] CAP 1794971342730 全部跳出：飞机减速；视角移到伞兵上空看开伞、落地
+03:09:02.776 [PARA] [jump] ship 3 tells para.radaraddon.jump.done [5, 6]
+03:09:02.776 [PARA] [jump] ship 3 conserve GREEN: jumped 5 + seated 0 + carrier 1 + dead 0 = 6 of 6
+03:09:02.776 [PARA] [jump] ship 3 DONE (all out): GREEN ship 3 stick 6 up 6 jumped 5 back 1 lost 0 wait 0
+03:09:02.776 [PA2] plan state none at t=647
+03:09:03.279 [PA2] 9545 canopy open at t=657 (1.55 s out), 29.3 over the ground
+03:09:03.431 [PA2] 6f49 LANDED event t=660 outcome 1 hurt 0.0 at (-436.5, -59.7, 17.5) alive true
+03:09:03.431 [PARA] [jump] 6f4918a5-18f5-4d6a-8fca-58d2486c9738 landed at (-436.5, -59.7, 17.5), hurt 0.0, 20 hp
+03:09:04.321 [PA2] 06cf canopy open at t=677 (1.55 s out), 29.3 over the ground
+03:09:04.424 [PA2] d09f LANDED event t=680 outcome 1 hurt 0.0 at (-455.8, -59.7, 17.5) alive true
+03:09:04.424 [PARA] [jump] d09f465f-566c-4ba0-a73a-09e8ecc6194c landed at (-455.8, -59.7, 17.5), hurt 0.0, 20 hp
+03:09:04.426 [PA2] t=680 plan - eta Infinity speed 1.6 bottom 58.6 over ground, centre (-532, 18) | 06cf CANOPY y24 hp20 | 9545 CANOPY y11 hp20 | 5449 CANOPY y5 hp20 | d09f air y0 hp20 | 6f49 air y0 hp20 | 1b5a CARRIER(17.5,1.0,3.5)
+03:09:05.431 [PA2] 5449 LANDED event t=700 outcome 1 hurt 0.0 at (-475.2, -59.7, 17.5) alive true
+03:09:05.432 [PARA] [jump] 54494871-dd8f-4c0a-8ac8-670ee712c258 landed at (-475.2, -59.7, 17.5), hurt 0.0, 20 hp
+03:09:06.432 [PA2] 9545 LANDED event t=720 outcome 1 hurt 0.0 at (-494.5, -59.7, 17.5) alive true
+03:09:06.432 [PARA] [jump] 9545e140-7806-4284-9e07-13545c02f70c landed at (-494.5, -59.7, 17.5), hurt 0.0, 20 hp
+03:09:07.427 [PA2] 06cf LANDED event t=740 outcome 1 hurt 0.0 at (-514.2, -59.7, 17.5) alive true
+03:09:07.437 [PARA] [jump] 06cf6bab-b398-4e69-a197-002d3a53641d landed at (-514.2, -59.7, 17.5), hurt 0.0, 20 hp
+03:09:07.439 [PA2] CAP 1794971347439 落地 5 / 5（LANDED 事件），全活
+03:09:09.425 [PA2] t=780 plan - eta Infinity speed 0.0 bottom 58.6 over ground, centre (-532, 18) | 06cf air y0 hp20 | 9545 air y0 hp20 | 5449 air y0 hp20 | d09f air y0 hp20 | 6f49 air y0 hp20 | 1b5a CARRIER(17.5,1.0,3.5)
+03:09:10.378 [PA2] CHECK PASS acc7 the one without a pack: every tick on his carrier (or seated), never on foot
+03:09:10.379 [PA2] CHECK PASS L2 no seat: after the refusals on his carrier in the cabin on a stay order (out phase 2 step 9/9 along 0.00 q0)
+03:09:10.379 [PA2] CHECK PASS acc7 the other 5 jumped (5)
+03:09:10.428 [PA2] CHECK PASS never on foot in shipyard coordinates / past the border
+03:09:10.428 [PA2] CHECK PASS head count every 10 t: out + seated + carrier + dead = n, nobody else (0 bad)
+03:09:10.429 [PA2] CHECK PASS no hurt aboard ({})
+03:09:10.429 [PA2] CHECK PASS every jumper that landed is alive (0 dead; landing hurt {})
+03:09:10.429 [PA2] CHECK PASS acc3 out of the door 5/5
+03:09:10.429 [PA2] CHECK PASS acc3 canopies open 5/5
+03:09:10.429 [PA2] CHECK PASS acc3 LANDED events 5/5
+03:09:10.429 [PA2] CHECK PASS acc3 alive after landing 5/5
+03:09:10.429 [PA2] CHECK PASS acc8 hull contacts from the door to the canopy: 0 ticks
+03:09:10.429 [PA2] CHECK PASS acc8 no hurt out of the door before the canopy ({})
+03:09:10.429 [PA2] CHECK PASS acc3 jump light green while jumping (light 2)
+03:09:10.429 [PA2] RESULT mode hooknoseat: PASS [PASS acc3 in place before the zone (6 of 6 queued at green), PASS acc7 the one without a pack: every tick on his carrier (or seated), never on foot, PASS L2 no seat: after the refusals on ...
+03:09:10.430 [PA2] END
+03:09:10.439 PA2-PROBE carrier frames 1870, drawn outside the cabin 0 (worst 0.00), lag max 0.75 (frames over 0.65: 3), not drawn (inconsistent) 0, not drawn (carrier still at its world point) 2

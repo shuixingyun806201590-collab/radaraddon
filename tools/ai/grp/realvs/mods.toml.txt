@@ -1,0 +1,14 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="radaraddon"
+version="0.0.0-grp-selftest"
+displayName="GRP-1 rope self-test"
+description="The grapple rope classes of radaraddon on real Valkyrien Skies"
+[[dependencies.radaraddon]]
+modId="valkyrienskies"
+mandatory=true
+versionRange="[2.3.0-beta.10,)"
+ordering="AFTER"
+side="BOTH"

@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.vs2;
+
+public enum WorldShipRayKind { MISS, BLOCK, SHIP }

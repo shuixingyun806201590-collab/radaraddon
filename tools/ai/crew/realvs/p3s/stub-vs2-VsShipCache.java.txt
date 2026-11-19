@@ -1,0 +1,19 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+
+/** CREW-P3S bench stand-in: the one call the scope attachments make (the real cache pulls in the radar sensors). Same answer. */
+public final class VsShipCache {
+    private VsShipCache() {}
+
+    public static Vec3 getBlockWorldPos(ServerLevel level, BlockPos pos) {
+        Object ship = VS2ReflectionHelper.getShipManagingPos(level, pos);
+        if (ship != null) {
+            Vec3 w = VS2ReflectionHelper.shipyardPosToWorld(ship, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+            if (w != null) return w;
+        }
+        return Vec3.atCenterOf(pos);
+    }
+}

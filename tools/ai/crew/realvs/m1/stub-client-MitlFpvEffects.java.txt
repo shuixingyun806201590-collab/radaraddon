@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.client;
+/** scope-m1 bench stand-in (thermal resource reload resets it). */
+public final class MitlFpvEffects { private MitlFpvEffects() {} public static void onSessionChanged(boolean enabled) {} public static void render(float pt) {} }

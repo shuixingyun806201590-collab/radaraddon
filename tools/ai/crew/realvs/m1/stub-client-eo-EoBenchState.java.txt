@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.client.eo;
+/** scope-m1 bench stand-in for EoStatePacket: only the aim field ThermalSurfaceCache reads. */
+public final class EoBenchState { public net.minecraft.world.phys.Vec3 aim; }

@@ -1,0 +1,6 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.world.entity.Entity;
+public final class FarCoordEntityGuard {
+    public static boolean isForgeFakePlayer(Entity e) { return e instanceof net.minecraftforge.common.util.FakePlayer; }
+}

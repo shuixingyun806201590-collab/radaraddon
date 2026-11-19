@@ -1,0 +1,13 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+
+/** CREW-P1 spike stand-in: only the live-level check (no fake levels in this test). */
+public final class VS2ReflectionHelper {
+    private VS2ReflectionHelper() {}
+
+    public static boolean isLiveMinecraftLevel(Level level) {
+        return level instanceof ServerLevel || (level != null && level.isClientSide);
+    }
+}

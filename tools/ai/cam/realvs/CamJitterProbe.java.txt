@@ -1,0 +1,99 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.client.vehcam.VehicleChaseCam;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.ViewportEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Vector3d;
+
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.Locale;
+
+/**
+ * CAM-1b bench probe: one CSV line a rendered frame (game dir {@code cam-jitter.csv}) in the jitter phases - camera position and
+ * angles as rendered, the chase camera's pivot, the hull centre and yaw as VS renders them, the partial tick, how many times
+ * ComputeCameraAngles ran this frame and the angles it ended with (after every listener), the player's yaw. Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class CamJitterProbe {
+    private CamJitterProbe() {}
+
+    static int calls;
+    static float firstYaw = Float.NaN, firstPitch = Float.NaN, lastYaw, lastPitch, lastRoll;
+    static FileWriter out;
+
+    @SubscribeEvent
+    public static void renderTick(TickEvent.RenderTickEvent e) {
+        long st = CamTest.stallMs;
+        if (e.phase == TickEvent.Phase.END && st > 0) {
+            // CAM-1b review 8.4: an injected stall on the render thread (the chase camera reads the clock at the next START)
+            CamTest.stallMs = 0;
+            try { Thread.sleep(st); } catch (InterruptedException ignored) { }
+            CamTest.say("client stalled " + st + " ms");
+        }
+        if (e.phase == TickEvent.Phase.START) {
+            calls = 0;
+            firstYaw = firstPitch = Float.NaN;
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void anglesFirst(ViewportEvent.ComputeCameraAngles e) {
+        if (Float.isNaN(firstYaw)) {
+            firstYaw = e.getYaw();
+            firstPitch = e.getPitch();
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void anglesLast(ViewportEvent.ComputeCameraAngles e) {
+        calls++;
+        lastYaw = e.getYaw();
+        lastPitch = e.getPitch();
+        lastRoll = e.getRoll();
+    }
+
+    @SubscribeEvent
+    public static void frame(RenderLevelStageEvent e) {
+        int ph = CamTest.phase;
+        if (!CamTest.on() || e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || ph < 11 || ph > 21) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+        org.valkyrienskies.core.api.ships.ClientShip cs = null;
+        for (var sh : org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(mc.level).getLoadedShips())
+            if (sh.getId() == CamTest.shipId) cs = sh;
+        if (cs == null) return;
+        AABB lb = VsPhysics.localBounds(cs);
+        Vec3 hc = lb == null ? null : VsPhysics.pointToWorld(cs, lb.getCenter(), true);
+        Vector3d hf = cs.getRenderTransform().getShipToWorldRotation().transform(new Vector3d(0, 0, 1));
+        double hullYaw = Math.toDegrees(Math.atan2(-hf.x, hf.z));
+        var cam = e.getCamera();
+        Vec3 cp = cam.getPosition(), pv = VehicleChaseCam.lastPivot;
+        float pt = e.getPartialTick();
+        try {
+            if (out == null) {
+                out = new FileWriter("cam-jitter.csv");
+                out.write("phase,nanos,gametime,pt,calls,active,camx,camy,camz,camyaw,campitch,finalyaw,finalpitch,finalroll,firstyaw,firstpitch,"
+                        + "pivx,pivy,pivz,hullx,hully,hullz,hullyaw,playeryaw,playerpitch,lbx,lby,lbz\n");
+            }
+            out.write(String.format(Locale.ROOT, "%d,%d,%d,%.4f,%d,%d,%.5f,%.5f,%.5f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f\n",
+                    ph, System.nanoTime(), mc.level.getGameTime(), pt, calls, VehicleChaseCam.active() ? 1 : 0, cp.x, cp.y, cp.z, cam.getYRot(), cam.getXRot(),
+                    lastYaw, lastPitch, lastRoll, firstYaw, firstPitch,
+                    pv == null ? Double.NaN : pv.x, pv == null ? Double.NaN : pv.y, pv == null ? Double.NaN : pv.z,
+                    hc == null ? Double.NaN : hc.x, hc == null ? Double.NaN : hc.y, hc == null ? Double.NaN : hc.z, hullYaw,
+                    mc.player.getViewYRot(pt), mc.player.getViewXRot(pt), lb == null ? 0 : lb.getXsize(), lb == null ? 0 : lb.getYsize(), lb == null ? 0 : lb.getZsize()));
+            out.flush();
+        } catch (IOException ex) {
+            CamTest.say("probe write failed: " + ex);
+        }
+    }
+}

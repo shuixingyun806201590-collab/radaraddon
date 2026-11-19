@@ -74,7 +74,8 @@ final class CityYardChecks {
             boolean touch = false, inWater = false;
             for (int x = y.rect[0]; x <= y.rect[2]; x++)
                 for (int z = y.rect[1]; z <= y.rect[3]; z++) {
-                    if (s.water(x, z) > s.ground(x, z)) inWater = true;
+                    // a puddle the grade filled is ground (CITY-8's houses too; CITY-46: mc-river-hills' yard over one)
+                    if (s.water(x, z) > s.ground(x, z) && !plan.ponds.contains(CityPlan.cell(x, z))) inWater = true;
                     for (int[] d : new int[][]{{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (houses.contains(CityPlan.cell(x + d[0], z + d[1]))) touch = true;
                 }
             if (touch) { touching++; if (where.size() < 6) where.add(CityYards.KINDS[y.kind] + " against a house at " + y.rect[0] + "," + y.rect[1]); }

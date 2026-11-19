@@ -1,0 +1,33 @@
+package gvreal;
+
+import net.minecraft.commands.CommandSource;
+import net.minecraft.network.chat.Component;
+
+/** Catches what a scenario command says (success and failure) into gvreal.log. */
+public final class GvRealOutput implements CommandSource {
+    private final String tag;
+
+    public GvRealOutput(String tag) {
+        this.tag = tag;
+    }
+
+    @Override
+    public void sendSystemMessage(Component c) {
+        GvRealLog.say("  " + tag + " > " + c.getString());
+    }
+
+    @Override
+    public boolean acceptsSuccess() {
+        return true;
+    }
+
+    @Override
+    public boolean acceptsFailure() {
+        return true;
+    }
+
+    @Override
+    public boolean shouldInformAdmins() {
+        return false;
+    }
+}

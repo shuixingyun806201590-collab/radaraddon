@@ -18,8 +18,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * One creative tab. Contents stay grouped (sensors → hull → racks → ammo)
- * so other mods cannot split our pages apart.
+ * One creative tab. Contents stay grouped (sensors → hull → racks → ammo → bread deco → leftovers)
+ * so other mods cannot split our pages apart. CTAB-1: the client filters it by sub-category
+ * ({@code ctab.CreativeSubTabRules}); bread_deco / fleet_missiles / heavy_bombs tabs were folded in here.
  * Intermediate {@code rocketpod_1..} fill states stay hidden (same as before).
  */
 public final class RadarAddonCreativeTabs {
@@ -41,6 +42,8 @@ public final class RadarAddonCreativeTabs {
 		fillShip(out, seen);
 		fillRacks(out, seen);
 		fillAmmo(out, seen);
+		fillBreadDeco(out, seen);
+		fillBreadStatic(out, seen);
 		appendLeftovers(out, seen);
 	}
 
@@ -71,6 +74,7 @@ public final class RadarAddonCreativeTabs {
 	private static void fillShip(CreativeModeTab.Output out, Set<Item> seen) {
 		add(out, seen,
 				RadarAddonMod.NAVAL_CANNON_BARREL_ITEM, RadarAddonMod.NAVAL_BUILT_UP_BARREL_ITEM,
+				RadarAddonMod.GRAPPLE_BARREL_ITEM, RadarAddonMod.GRAPPLE_BREECH_ITEM,
 				RadarAddonMod.NAVAL_BUILT_UP_CHAMBER_ITEM, RadarAddonMod.NAVAL_SCREW_BREECH_ITEM,
 				RadarAddonMod.LOYAL_WINGMAN_RACK_ITEM, RadarAddonMod.DRONE_STATION_ITEM,
 				RadarAddonMod.BALLISTIC_ASSIST_ITEM, RadarAddonMod.NAVAL_FIRE_COMPUTER_ITEM,
@@ -186,7 +190,7 @@ public final class RadarAddonCreativeTabs {
 		add(out, seen,
 				RadarAddonMod.NAVAL_AP_SHELL_ITEM, RadarAddonMod.NAVAL_HE_SHELL_ITEM,
 				RadarAddonMod.NAVAL_NUKE_SHELL_ITEM, RadarAddonMod.NAVAL_LANDING_POD_ITEM,
-				RadarAddonMod.NAVAL_AP_SHOT_ITEM, RadarAddonMod.NAVAL_POWDER_CHARGE_ITEM,
+				RadarAddonMod.NAVAL_AP_SHOT_ITEM, RadarAddonMod.NAVAL_POWDER_CHARGE_ITEM, RadarAddonMod.GRAPPLE_HOOK_ITEM,
 				RadarAddonMod.GUIDED_SHELL_ITEM, RadarAddonMod.CANNON_MISSILE_ITEM,
 				RadarAddonMod.CLUSTER_MUNITION_ITEM, RadarAddonMod.EMP_ITEM, RadarAddonMod.GAS_SHELL_ITEM,
 				RadarAddonMod.ILLUMINATION_SHELL_ITEM, RadarAddonMod.RAP_ITEM,
@@ -253,6 +257,20 @@ public final class RadarAddonCreativeTabs {
 				MianbaosModernwarfareModItems.HIGHEXPLOSIVEGUIDEDTORPEDOBLOCK);
 	}
 
+	/** CTAB-1: the former bread_deco tab, in its own order, before the leftovers (DECOR sub-tab). */
+	private static void fillBreadDeco(CreativeModeTab.Output out, Set<Item> seen) {
+		for (RegistryObject<Item> item : com.yourname.radaraddon.bread.deco.BreadDecoBlocks.tabItems()) {
+			add(out, seen, item);
+		}
+	}
+
+	/** BREAD-B1: the generated shape-only bread blocks, in the jar's order (colour families stay together). */
+	private static void fillBreadStatic(CreativeModeTab.Output out, Set<Item> seen) {
+		for (RegistryObject<Item> item : com.yourname.radaraddon.bread.init.BreadStaticBlocks.ITEMS) {
+			add(out, seen, item);
+		}
+	}
+
 	/** New {@code radaraddon:*} items land at the end instead of vanishing. */
 	private static void appendLeftovers(CreativeModeTab.Output out, Set<Item> seen) {
 		for (Item item : ForgeRegistries.ITEMS) {
@@ -295,8 +313,7 @@ public final class RadarAddonCreativeTabs {
 				|| "rocket_warhead".equals(path)
 				|| "rocket_fuel_tank".equals(path)
 				|| "rocket_thruster".equals(path)
-				|| "laser_targeting_pod".equals(path)
-				|| com.yourname.radaraddon.bread.deco.BreadDecoBlocks.isDeco(path);
+				|| "laser_targeting_pod".equals(path);
 	}
 
 	@SafeVarargs

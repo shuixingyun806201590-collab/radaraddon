@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/dian_zi_gan_rao_diao_cang_",
+  "textures": {
+    "all": "radaraddon:block/dian_zi_gan_rao_diao_cang_",
+    "particle": "radaraddon:block/dian_zi_gan_rao_diao_cang_",
+    "0": "radaraddon:block/dian_zi_gan_rao_diao_cang_"
+  },
+  "render_type": "solid"
+}

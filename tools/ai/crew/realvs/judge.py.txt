@@ -1,0 +1,21 @@
+import re,sys
+log=open(sys.argv[1]).read().splitlines(); lat=open(sys.argv[2],errors='replace').read().splitlines()
+def row(t):
+    for l in log:
+        if l.startswith(f"CREWVS t={t} "): return l
+    return ""
+def parse(l):
+    out={}
+    for part in l.split(" | ")[1:]:
+        m=re.match(r"(\w+) alive=(\w+) hp=([\d.]+) seat=(.*?) world=(.*)",part.strip())
+        if m: out[m.group(1)]=dict(alive=m.group(2)=="true",seat=m.group(4),world=m.group(5))
+    return out
+b=parse(row(300)); d=parse(row(600))
+bok=len(b)==4 and all(v["alive"] and v["world"]!="null" and not v["seat"].startswith("-28") for v in b.values())
+dok=all(d[k]["alive"] and d[k]["world"]!="null" and d[k]["seat"]=="none" for k in ("gunner","commander","player")) if d else False
+print("B(disassemble)", "PASS" if bok else "FAIL", {k:(v["alive"],v["seat"],v["world"]) for k,v in b.items()})
+print("D(delete)", "PASS" if dok else "FAIL", {k:(v["alive"],v["seat"],v["world"]) for k,v in d.items()})
+for l in log:
+    if l.startswith(("CREWVS B)","CREWVS D)","CREWVS COST","CREWVS 8d","CREWVS EXC")): print(" ",l[:200])
+for l in lat:
+    if "[CREW]" in l and ("deleted" in l or "WARN" in l or "alive at" in l or "left in" in l or "polling" in l): print(" ",l[l.find("[CREW]"):][:200])

@@ -1,0 +1,8 @@
+# CAM-1 video run -Dcam.test=size (11-18): driver lines (CAMT) only
+01:43:26.876 CAMT mode size: built hull(s) at -4, -58, 6, ship 3, big ship 4
+01:43:28.031 CAMT seated, riding crew_seat
+01:43:28.670 CAMT CAP 1794966208669 ① 战雷式第三人称，小车 5×2×9：镜头距车 11.6 格（0.9×长 + 0.5×高 + 2.5）
+01:43:40.839 CAMT CAP 1794966220838 ② 换坐大车 11×5×23：镜头自动拉远到 25.7 格
+01:43:40.892 CAMT PHASE 1 frames 216 chaseActive 216 | camera roll mean 0.00 max 0.00 deg | hull roll mean 1.02 max 2.49 deg | camera y std 0.028 m, hull centre y std 0.075 m | pivot distance 11.60..11.60 (rule 25.70) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 13.38 | pitch std camera 0.000 deg, hull 0.850 deg
+01:43:53.832 CAMT END size
+01:43:53.835 CAMT PHASE 7 frames 254 chaseActive 254 | camera roll mean 0.00 max 0.00 deg | hull roll mean 0.75 max 1.88 deg | camera y std 0.102 m, hull centre y std 0.058 m | pivot distance 25.70..25.70 (rule 25.70) | frames behind the wall 0 | frames with the camera in a block 0 | camera-to-player 28.51 | pitch std camera 0.000 deg, hull 0.310 deg

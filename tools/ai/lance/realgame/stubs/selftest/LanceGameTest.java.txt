@@ -1,0 +1,534 @@
+package com.yourname.radaraddon.cannon.lance;
+
+import com.yourname.radaraddon.destruction.WeaponDestruction;
+import com.yourname.radaraddon.destruction.WeaponDestructionService;
+import com.yourname.radaraddon.selftest.TestBattery;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.vs2.WorldShipRayHit;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.impl.game.ShipTeleportDataImpl;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+import rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlock;
+import rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity;
+import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+import rbasamoyai.createbigcannons.index.CBCBlocks;
+
+/**
+ * LANCE real-game self-test driver (-Dlance.test=true), server side. Lives in the lance package so it can read the real
+ * runtime state (LanceServer.RUN, LanceRuntime, LanceCore) without widening production visibility.
+ * <pre>
+ * G1 (x=0)   no FE: charge must not complete; FE given at 5 s -> charge 3.5 s -> red/yellow/white; released in white -> cooling,
+ *            re-pulled during cooling (ignored) -> ready. Burns the stone wall at z=-40.
+ * G2 (x=6)   held: red -> yellow -> white -> pale-blue overload; redstone removed in overload (cannot stop) -> self-destruct.
+ * G3 (x=-8)  reach: fires north across unloaded chunks (render distance 5); target ship T moved to z=-170 at 9 s.
+ * S  (x=24)  lance on a VS ship, firing; the ship is teleported along a circle at 3 blocks/tick (60 m/s) with yaw from 10 s.
+ * </pre>
+ * Writes one line a second to lance-test.log in the game dir; PASS/FAIL lines at the end. Client checks: LanceClientProbe.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class LanceGameTest {
+	static final boolean ON = Boolean.getBoolean("lance.test");
+	static final int G = -19;           // first air above the flat world's grass
+	static int tick = -1;
+	static PrintWriter out;
+	static final Map<String, Object> GUNS = new LinkedHashMap<>();
+	static final Map<String, BlockPos> MOUNT = new LinkedHashMap<>();
+	static final Map<String, BlockPos> BATT = new LinkedHashMap<>();
+	static final Map<String, List<String>> TRACE = new LinkedHashMap<>();
+	static ServerShip shipS, shipT;
+	static BlockPos yardMountS, yardBattS;
+	static int wall0 = -1;
+	static int t0Blocks;
+	static long g3Leases = -1;
+	static String g3EndFirst = "", g3EndLast = "", g3BeamFirst = "";
+	static boolean g3StoppedEarly, g3HitShip;
+	static double g3LoadedAtCharge = -1;
+	static int tBlocks0 = -1, tBlocksNow = -1;
+	static double g1FeBefore = -1, g1FeAfter = -1;
+	static int g1FireTickAt = -1, g1CoolAt = -1, g1ReadyAt = -1, g1RetriedDuringCool = 0;
+	static boolean g1NoPowerCharged, g1NoPowerAborted;
+	static int g2OverloadAt = -1, g2ExplodedAt = -1, g2FireAt = -1;
+	static boolean g2BeamAfterRelease;
+	static final List<String> PASSFAIL = new ArrayList<>();
+	public static volatile String camera = "";
+	static final Map<String, double[]> CAMS = Map.of(
+			"G1charge", new double[]{5, G + 3, 7, 0, G + 2, -2},
+			"ship", new double[]{24, G + 22, 22, 24, G + 4, -6},
+			"far", new double[]{-3, G + 6, 6, -8, G + 2, -170},
+			"G1beam", new double[]{-5, G + 4, 6, 2, G + 2, -40},
+			"G1white", new double[]{-5, G + 4, 6, 2, G + 2, -40},
+			"cool", new double[]{5, G + 3, 7, 0, G + 2, -2},
+			"G2", new double[]{11, G + 4, 6, 6, G + 2, -3},
+			"boom", new double[]{16, G + 7, 12, 6, G + 2, 0});      // read by the client probe for screenshots
+	public static volatile String shot = "";
+	public static volatile boolean finished;
+
+	private LanceGameTest() {}
+
+	static void say(String s) {
+		try {
+			if (out == null) out = new PrintWriter(new FileWriter("lance-test.log", false), true);
+			out.println(String.format("%6.2f %s", tick / 20.0, s));
+		} catch (IOException ignored) {
+		}
+	}
+
+	static void check(boolean ok, String what) {
+		String l = (ok ? "PASS " : "FAIL ") + what;
+		PASSFAIL.add(l);
+		say(l);
+	}
+
+	@SubscribeEvent
+	public static void serverTick(TickEvent.ServerTickEvent e) {
+		if (!ON || e.phase != TickEvent.Phase.END || finished) return;
+		MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+		if (server == null) return;
+		ServerLevel sl = server.overworld();
+		if (sl.players().isEmpty()) return;
+		ServerPlayer p = sl.players().get(0);
+		tick++;
+		try {
+			step(sl, p);
+		} catch (Throwable ex) {
+			say("FAIL exception " + ex);
+			com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[LANCE test]", ex);
+			finished = true;
+		}
+	}
+
+	@SubscribeEvent
+	public static void joined(net.minecraftforge.event.entity.EntityJoinLevelEvent e) {
+		if (ON && !e.getLevel().isClientSide && e.getEntity() instanceof PitchOrientedContraptionEntity pe) say("join " + pe.getId() + " at " + pe.position());
+	}
+
+	@SubscribeEvent
+	public static void left(net.minecraftforge.event.entity.EntityLeaveLevelEvent e) {
+		if (ON && !e.getLevel().isClientSide && e.getEntity() instanceof PitchOrientedContraptionEntity pe)
+			say("leave " + pe.getId() + " at " + pe.position() + " reason " + pe.getRemovalReason());
+	}
+
+	static boolean at(double s) {
+		return tick == (int) Math.round(s * 20);
+	}
+
+	static void step(ServerLevel sl, ServerPlayer p) {
+		if (tick == 0) {
+			p.setGameMode(GameType.CREATIVE);
+			p.getAbilities().flying = true;
+			p.onUpdateAbilities();
+			sl.setDayTime(6000);
+			sl.setWeatherParameters(6000, 0, false, false);
+			look(p, new Vec3(14, G + 6, 14), new Vec3(2, G + 2, -6));
+			say("start; flat world surface y=" + (G - 1));
+		}
+		if (at(1)) build(sl);
+		if (at(1.9) && yardMountS != null) for (int i = 0; i < 4; i++) {
+			BlockPos y = yardMountS.above(2).relative(Direction.NORTH, i), g = MOUNT.get("G1").above(2).relative(Direction.NORTH, i);
+			say("pre chain " + i + " yard " + sl.getBlockState(y) + " " + (sl.getBlockEntity(y) == null ? "no BE" : sl.getBlockEntity(y).saveWithoutMetadata())
+					+ " | ground " + (sl.getBlockEntity(g) == null ? "no BE" : sl.getBlockEntity(g).saveWithoutMetadata()));
+		}
+		if (at(2)) {
+			for (String n : List.of("G1", "G2", "G3")) sl.setBlock(MOUNT.get(n).relative(Direction.SOUTH), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+			sl.setBlock(yardMountS.relative(yardFacing(Direction.SOUTH)), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+		}
+		if (at(3)) {
+			for (String n : List.of("G1", "G2", "G3")) say(n + " assembled=" + (contraption(sl, MOUNT.get(n)) != null));
+			say("S assembled=" + (contraption(sl, yardMountS) != null) + " yard mount " + (yardMountS == null ? "none" : yardMountS.toShortString()
+					+ " " + sl.getBlockState(yardMountS) + " / above2 " + sl.getBlockState(yardMountS.above(2)) + " / south " + sl.getBlockState(yardMountS.south())
+					+ " / last assembly exception " + (sl.getBlockEntity(yardMountS) instanceof CannonMountBlockEntity mb && mb.getLastAssemblyException() != null ? mb.getLastAssemblyException().component.getString() : "none")
+					+ " / be " + sl.getBlockEntity(yardMountS) + " ticking " + sl.shouldTickBlocksAt(yardMountS)));
+			for (String n : List.of("G1", "G2", "G3")) sl.setBlock(MOUNT.get(n).relative(Direction.NORTH), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+			sl.setBlock(yardMountS.relative(yardFacing(Direction.NORTH)), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+			battery(sl, yardBattS, 50_000_000);
+			for (net.minecraft.world.entity.Entity en : sl.getAllEntities()) if (en instanceof PitchOrientedContraptionEntity pe)
+				say("contraption entity " + pe.getId() + " at " + pe.position() + " controller " + pe.getController() + " alive " + pe.isAlive());
+			if (yardMountS != null) for (int i = 0; i < 4; i++) {
+				BlockPos y = yardMountS.above(2).relative(Direction.NORTH, i), g = MOUNT.get("G1").above(2).relative(Direction.NORTH, i);
+				say("chain " + i + " yard " + (sl.getBlockEntity(y) == null ? "no BE" : sl.getBlockEntity(y).saveWithoutMetadata()) + " | ground "
+						+ (sl.getBlockEntity(g) == null ? "no BE (assembled)" : sl.getBlockEntity(g).saveWithoutMetadata()));
+			}
+			say("fire signals on (G1 without FE)");
+			cam(p, "G1charge");
+		}
+		if (at(5)) {
+			battery(sl, BATT.get("G1"), 50_000_000);
+			g1FeBefore = 50_000_000;
+			say("G1 battery filled");
+		}
+		if (at(9)) {
+			// target ship T to z=-170 in front of G3 (beyond the loaded terrain, inside VS's ship unload distance 196)
+			teleport(sl, shipT, new Vector3d(-8.5, G + 2.5, -170.5), new Quaterniond());
+			say("T moved to z=-170");
+		}
+		// shooter ship S: circle radius 18 around (24, G+3, -6) at 3 blocks/tick, yaw = heading (beam sweeps)
+		if (tick >= 10 * 20 && tick < 22 * 20 && shipS != null) {
+			double w = 3.0 / 18.0;
+			double a = (tick - 200) * w;
+			Vector3d c = new Vector3d(24 + 18 * Math.cos(a), G + 4, -6 + 18 * Math.sin(a));
+			Quaterniond q = new Quaterniond().rotateY(-a);
+			teleport(sl, shipS, c, q);
+		}
+		if (at(10)) cam(p, "ship");
+		if (at(12)) cam(p, "far");
+		if (at(13.5)) cam(p, "G1beam");
+		if (at(17)) cam(p, "G1white");
+		if (at(20.5)) cam(p, "G2");
+		if (at(19)) {
+			sl.setBlock(MOUNT.get("G2").relative(Direction.NORTH), Blocks.AIR.defaultBlockState(), 3);   // release in overload
+			say("G2 fire signal removed (in overload)");
+		}
+		if (at(23.4)) cam(p, "boom");
+		if (at(18)) {     // G1: release in white (beam ~8.5 s, white 16.5 s, overload would be 20.5 s)
+			sl.setBlock(MOUNT.get("G1").relative(Direction.NORTH), Blocks.AIR.defaultBlockState(), 3);
+			say("G1 fire signal removed");
+		}
+		if (at(19)) cam(p, "cool");
+		if (at(22)) {
+			sl.setBlock(MOUNT.get("G1").relative(Direction.NORTH), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+			say("G1 fire signal on again during cooling");
+		}
+		if (at(23)) sl.setBlock(MOUNT.get("G1").relative(Direction.NORTH), Blocks.AIR.defaultBlockState(), 3);
+		if (tick <= 20) return;     // nothing built yet
+		record(sl);
+		if (tick % 20 == 0) second(sl);
+		if (at(Double.parseDouble(System.getProperty("lance.end", "32")))) {
+			verdicts(sl);
+			finished = true;
+		}
+	}
+
+	// ---- building ----------------------------------------------------------------------------------------------------------
+
+	static void build(ServerLevel sl) {
+		gun(sl, "G1", new BlockPos(0, G, 0), 1);
+		battery(sl, BATT.get("G1"), 0);                // G1 starts with no FE (before assembly, so the mount buffer stays empty)
+		gun(sl, "G2", new BlockPos(6, G, 0), 1);
+		gun(sl, "G3", new BlockPos(-8, G, 0), 1);
+		for (int x = -2; x <= 8; x++) {
+			for (int y = G; y <= G + 5; y++) {
+				for (int z = -42; z <= -40; z++) sl.setBlock(new BlockPos(x, y, z), Blocks.STONE.defaultBlockState(), 3);
+			}
+		}
+		wall0 = countWall(sl);
+		// target ship T: 3x5x3 iron/stone block near the player, moved away at 9 s
+		DenseBlockPosSet tset = new DenseBlockPosSet();
+		for (int x = -10; x <= -8; x++) {
+			for (int y = G + 1; y <= G + 5; y++) {
+				for (int z = 14; z <= 16; z++) {
+					sl.setBlock(new BlockPos(x, y, z), Blocks.STONE.defaultBlockState(), 3);
+					tset.add(x, y, z);
+				}
+			}
+		}
+		shipT = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(-9, G + 3, 15), tset, sl);
+		shipT.setStatic(true);
+		tBlocks0 = 45;
+		// shooter ship S: deck + CBC mount + lance + battery
+		DenseBlockPosSet set = new DenseBlockPosSet();
+		for (int x = 22; x <= 26; x++) {
+			for (int z = -5; z <= 2; z++) {
+				BlockPos d = new BlockPos(x, G + 1, z);
+				sl.setBlock(d, Blocks.SPRUCE_PLANKS.defaultBlockState(), 3);
+				set.add(d.getX(), d.getY(), d.getZ());
+			}
+		}
+		BlockPos m = new BlockPos(24, G + 2, 0);
+		BlockState ms = CBCBlocks.CANNON_MOUNT.getDefaultState().setValue(CannonMountBlock.HORIZONTAL_FACING, Direction.NORTH)
+				.setValue(CannonMountBlock.VERTICAL_DIRECTION, Direction.DOWN);
+		sl.setBlock(m, ms, 3);
+		sl.setBlock(m.east(), TestBattery.BLOCK.get().defaultBlockState(), 3);
+		set.add(m.getX(), m.getY(), m.getZ());
+		set.add(m.getX() + 1, m.getY(), m.getZ());
+		shipS = ShipAssemblyKt.createNewShipWithBlocks(m, set, sl);
+		shipS.setStatic(true);
+		yardMountS = findInYard(sl, shipS, CBCBlocks.CANNON_MOUNT.get());
+		yardBattS = yardMountS == null ? null : yardMountS.east();   // ship creation copies blocks without rotation
+		if (yardMountS != null) {   // the player builds the lance on the ship: blocks placed in the shipyard one by one
+			gun(sl, "S", yardMountS, 1);
+			MOUNT.remove("S");
+		}
+		// V (diagnostic): a plain CBC cannon (cast-iron barrels) built on the ground, then copied into a ship by VS
+		DenseBlockPosSet vset = new DenseBlockPosSet();
+		Block barrel = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(new net.minecraft.resources.ResourceLocation("createbigcannons", "cast_iron_cannon_barrel"));
+		for (int i = 0; i < 3; i++) {
+			BlockPos b = new BlockPos(-20, G + 1, 10 - i);
+			sl.setBlock(b, barrel.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.NORTH), 3);
+			vset.add(b.getX(), b.getY(), b.getZ());
+		}
+		say("V ground barrel connections " + conns(sl, new BlockPos(-20, G + 1, 10), Direction.NORTH, 3));
+		ServerShip shipV = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(-20, G + 1, 9), vset, sl);
+		shipV.setStatic(true);
+		BlockPos vy = findInYard(sl, shipV, barrel);
+		BlockPos v0 = vy;
+		while (v0 != null && sl.getBlockState(v0.south()).is(barrel)) v0 = v0.south();
+		say("V after the VS copy (plain CBC barrels): " + conns(sl, v0, Direction.NORTH, 3));
+		BlockPos s0 = yardMountS == null ? null : yardMountS.above(2);
+		say("S lance placed in the yard: " + conns(sl, s0, Direction.NORTH, 4));
+		say("built G1 G2 G3 (mount, receiver, radiator, guide, muzzle, battery), wall " + wall0 + " stone, ship T " + shipT.getId()
+				+ ", ship S " + shipS.getId() + " (mount at yard " + yardMountS.toShortString() + ")");
+	}
+
+	/** Mount at pos facing north (upright), lance 2 above along -Z, battery east of the mount. Returns all placed blocks. */
+	static List<BlockPos> gun(ServerLevel sl, String name, BlockPos mount, int radiators) {
+		List<BlockPos> placed = new ArrayList<>();
+		BlockState ms = CBCBlocks.CANNON_MOUNT.getDefaultState()
+				.setValue(CannonMountBlock.HORIZONTAL_FACING, Direction.NORTH)
+				.setValue(CannonMountBlock.VERTICAL_DIRECTION, Direction.DOWN);
+		sl.setBlock(mount, ms, 3);
+		placed.add(mount);
+		BlockPos r = mount.above(2);
+		List<Block> chain = new ArrayList<>();
+		chain.add(LanceRegistry.RECEIVER.get());
+		for (int i = 0; i < radiators; i++) chain.add(LanceRegistry.RADIATOR.get());
+		chain.add(LanceRegistry.GUIDE.get());
+		chain.add(LanceRegistry.MUZZLE.get());
+		for (int i = 0; i < chain.size(); i++) {
+			BlockPos b = r.relative(Direction.NORTH, i);
+			sl.setBlock(b, chain.get(i).defaultBlockState().setValue(BlockStateProperties.FACING, Direction.NORTH), 3);
+			placed.add(b);
+		}
+		BlockPos bat = mount.east();
+		sl.setBlock(bat, TestBattery.BLOCK.get().defaultBlockState(), 3);
+		battery(sl, bat, 50_000_000);
+		placed.add(bat);
+		MOUNT.put(name, mount);
+		BATT.put(name, bat);
+		return placed;
+	}
+
+	static String conns(ServerLevel sl, BlockPos start, Direction d, int n) {
+		if (start == null) return "none";
+		StringBuilder o = new StringBuilder();
+		for (int i = 0; i < n; i++) {
+			var be = sl.getBlockEntity(start.relative(d, i));
+			o.append(i).append('=').append(be == null ? "noBE" : be.saveWithoutMetadata().get("Connections")).append(' ');
+		}
+		return o.toString();
+	}
+
+	static BlockPos findInYard(ServerLevel sl, ServerShip s, Block block) {
+		var b = s.getShipAABB();
+		if (b == null) return null;
+		for (int x = b.minX(); x <= b.maxX(); x++) for (int y = b.minY(); y <= b.maxY(); y++) for (int z = b.minZ(); z <= b.maxZ(); z++) {
+			BlockPos q = new BlockPos(x, y, z);
+			if (sl.getBlockState(q).is(block)) return q;
+		}
+		return null;
+	}
+
+	static BlockPos yard(ServerShip s, BlockPos world) {
+		Vector3d l = s.getTransform().getWorldToShip().transformPosition(new Vector3d(world.getX() + 0.5, world.getY() + 0.5, world.getZ() + 0.5));
+		return BlockPos.containing(l.x, l.y, l.z);
+	}
+
+	/** The ship was made from world blocks facing north; in the shipyard the same directions hold (no rotation at creation). */
+	static Direction yardFacing(Direction d) {
+		return d;
+	}
+
+	static void battery(ServerLevel sl, BlockPos pos, int fe) {
+		if (pos != null && sl.getBlockEntity(pos) instanceof TestBattery.BatteryBE b) b.store.set(fe);
+	}
+
+	@SuppressWarnings("unchecked")
+	static int buffer(ServerLevel sl, BlockPos mount) {
+		if (mount == null) return -1;
+		try {
+			Field f = LanceEnergyAttach.class.getDeclaredField("BUFFERS");
+			f.setAccessible(true);
+			LanceEnergyStorage b = ((Map<Object, LanceEnergyStorage>) f.get(null)).get(sl.getBlockEntity(mount));
+			return b == null ? 0 : b.getEnergyStored();
+		} catch (ReflectiveOperationException ex) {
+			return -1;
+		}
+	}
+
+	static int energy(ServerLevel sl, BlockPos pos) {
+		return pos != null && sl.getBlockEntity(pos) instanceof TestBattery.BatteryBE b ? b.store.getEnergyStored() : -1;
+	}
+
+	static void teleport(ServerLevel sl, ServerShip s, Vector3dc pos, Quaterniond rot) {
+		VSGameUtilsKt.getShipObjectWorld(sl).teleportShip(s, new ShipTeleportDataImpl(pos, rot, new Vector3d(), new Vector3d(),
+				VSGameUtilsKt.getDimensionId(sl), null));
+	}
+
+	static void cam(ServerPlayer p, String name) {
+		double[] c = CAMS.get(name);
+		if (c != null) look(p, new Vec3(c[0], c[1], c[2]), new Vec3(c[3], c[4], c[5]));
+		camera = name;
+	}
+
+	static void look(ServerPlayer p, Vec3 eye, Vec3 target) {
+		Vec3 d = target.subtract(eye);
+		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+		float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+		p.teleportTo(p.serverLevel(), eye.x, eye.y - 1.62, eye.z, yaw, pitch);
+	}
+
+	// ---- reading the real runtime ---------------------------------------------------------------------------------------
+
+	static PitchOrientedContraptionEntity contraption(ServerLevel sl, BlockPos mount) {
+		return mount != null && sl.getBlockEntity(mount) instanceof CannonMountBlockEntity m ? m.getContraption() : null;
+	}
+
+	@SuppressWarnings("unchecked")
+	static LanceRuntime runtime(PitchOrientedContraptionEntity poce) {
+		if (poce == null || !(poce.getContraption() instanceof MountedBigCannonContraption c)) return null;
+		try {
+			Field f = LanceServer.class.getDeclaredField("RUN");
+			f.setAccessible(true);
+			return ((Map<Object, LanceRuntime>) f.get(null)).get(c);
+		} catch (ReflectiveOperationException ex) {
+			return null;
+		}
+	}
+
+	static int countWall(ServerLevel sl) {
+		int n = 0;
+		for (int x = -2; x <= 8; x++) for (int y = G; y <= G + 5; y++) for (int z = -42; z <= -40; z++) if (sl.getBlockState(new BlockPos(x, y, z)).is(Blocks.STONE)) n++;
+		return n;
+	}
+
+	static int countShip(ServerLevel sl, ServerShip s) {
+		var b = s.getShipAABB();
+		if (b == null) return 0;
+		int n = 0;
+		for (int x = b.minX(); x <= b.maxX(); x++) for (int y = b.minY(); y <= b.maxY(); y++) for (int z = b.minZ(); z <= b.maxZ(); z++)
+			if (!sl.getBlockState(new BlockPos(x, y, z)).isAir()) n++;
+		return n;
+	}
+
+	static void record(ServerLevel sl) {
+		for (String n : List.of("G1", "G2", "G3", "S")) {
+			BlockPos m = n.equals("S") ? yardMountS : MOUNT.get(n);
+			PitchOrientedContraptionEntity poce = contraption(sl, m);
+			LanceRuntime r = runtime(poce);
+			String st = r == null ? (poce == null ? "gone" : "no-runtime") : r.core.phase() + "/" + r.core.stage();
+			List<String> tr = TRACE.computeIfAbsent(n, k -> new ArrayList<>());
+			if (tr.isEmpty() || !tr.get(tr.size() - 1).endsWith(" " + st)) tr.add(String.format("%.2f %s", tick / 20.0, st));
+			if (r == null) continue;
+			LancePhase ph = r.core.phase();
+			if (n.equals("G1")) {
+				if (tick < 5 * 20 && ph == LancePhase.CHARGING && r.core.chargeTicks() > 0) g1NoPowerCharged = true;
+				if (tick > 3 * 20 && tick < 5 * 20 && ph == LancePhase.IDLE) g1NoPowerAborted = true;
+				if (ph.beam() && g1FireTickAt < 0) g1FireTickAt = tick;
+				if (ph == LancePhase.COOLING && g1CoolAt < 0) {
+					g1CoolAt = tick;
+					g1FeAfter = energy(sl, BATT.get("G1")) + buffer(sl, MOUNT.get("G1"));
+				}
+				if (g1CoolAt > 0 && ph == LancePhase.IDLE && g1ReadyAt < 0) g1ReadyAt = tick;
+				if (tick > 22 * 20 && tick < 23 * 20 && ph != LancePhase.COOLING) g1RetriedDuringCool++;
+			}
+			if (n.equals("G2")) {
+				if (ph.beam() && g2FireAt < 0) g2FireAt = tick;
+				if (ph == LancePhase.OVERLOAD && g2OverloadAt < 0) g2OverloadAt = tick;
+				if (tick > 19 * 20 + 2 && ph == LancePhase.OVERLOAD) g2BeamAfterRelease = true;
+			}
+			if (n.equals("G3") && ph == LancePhase.CHARGING && g3LoadedAtCharge < 0) {
+				LanceServer.Pose pose = LanceServer.pose(sl, (MountedBigCannonContraption) poce.getContraption(), poce, r);
+				if (pose != null) {
+					g3LoadedAtCharge = LanceRayMath.loadedLength(pose.muzzle.x, pose.muzzle.z, pose.dir.x, pose.dir.z, LanceTuning.MAX_RANGE,
+							(cx, cz) -> sl.getChunkSource().getChunkNow(cx, cz) != null);
+					WorldShipRayHit h = LanceServer.ray(sl, pose);
+					g3EndFirst = h.kind() + String.format("@%.0f", h.location().distanceTo(pose.muzzle));
+					g3StoppedEarly = h.miss() && Math.abs(h.location().distanceTo(pose.muzzle) - g3LoadedAtCharge) < 1.0;
+					say("G3 charge start: loaded terrain along the beam " + String.format("%.0f", g3LoadedAtCharge) + " of " + LanceTuning.MAX_RANGE
+							+ ", ray would end " + g3EndFirst);
+				}
+			}
+			if (n.equals("G3") && ph.beam()) {
+				LanceServer.Pose pose = LanceServer.pose(sl, (MountedBigCannonContraption) poce.getContraption(), poce, r);
+				if (pose != null) {
+					WorldShipRayHit h = LanceServer.ray(sl, pose);
+					double d = h.location().distanceTo(pose.muzzle);
+					String k = h.kind() + String.format("@%.0f", d);
+					if (g3BeamFirst.isEmpty()) g3BeamFirst = k;
+					g3EndLast = k;
+					if (h.kind() == com.yourname.radaraddon.vs2.WorldShipRayKind.SHIP) g3HitShip = true;
+					g3Leases = Math.max(g3Leases, r.leased.size());
+				}
+			}
+		}
+		if (g2ExplodedAt < 0 && WeaponDestruction.explosions > 0) g2ExplodedAt = tick;
+	}
+
+	static void second(ServerLevel sl) {
+		StringBuilder b = new StringBuilder("t=").append(tick / 20);
+		for (String n : List.of("G1", "G2", "G3", "S")) {
+			BlockPos m = n.equals("S") ? yardMountS : MOUNT.get(n);
+			LanceRuntime r = runtime(contraption(sl, m));
+			b.append(" | ").append(n).append(' ');
+			if (r == null) {
+				b.append(contraption(sl, m) == null ? "gone" : "?");
+				continue;
+			}
+			b.append(r.core.phase()).append('/').append(r.core.stage()).append(String.format(" heat %.2f fire %d cool %d", r.core.heat(),
+					r.core.fireTicks(), r.core.coolLeft()));
+			if (n.equals("G3")) b.append(" end ").append(g3EndLast).append(" leases ").append(r.leased.size());
+		}
+		b.append(" | FE G1 bat ").append(energy(sl, BATT.get("G1"))).append(" buf ").append(buffer(sl, MOUNT.get("G1"))).append(" | wall ").append(countWall(sl)).append('/').append(wall0)
+				.append(" | dmg calls ").append(WeaponDestructionService.calls).append(" broken ").append(WeaponDestructionService.broken)
+				.append(" | T blocks ").append(shipT == null ? -1 : (tBlocksNow = countShip(sl, shipT)));
+		say(b.toString());
+	}
+
+	static void verdicts(ServerLevel sl) {
+		for (Map.Entry<String, List<String>> e : TRACE.entrySet()) say("trace " + e.getKey() + ": " + String.join(" -> ", e.getValue()));
+		check(contraption(sl, MOUNT.get("G1")) != null || g1FireTickAt > 0, "G1 assembled on a CBC mount");
+		check(!g1NoPowerCharged || g1NoPowerAborted, "G1 without FE: no charge progress / charge aborted (charged=" + g1NoPowerCharged + " aborted=" + g1NoPowerAborted + ")");
+		check(g1FireTickAt > 0 && Math.abs(g1FireTickAt - (5 * 20 + 70)) <= 4, "G1 beam 3.5 s after FE arrived (t=" + g1FireTickAt / 20.0 + ")");
+		List<String> g1 = TRACE.getOrDefault("G1", List.of());
+		String g1s = String.join(" ", g1);
+		check(g1s.contains("FIRING/RED") && g1s.contains("FIRING/YELLOW") && g1s.contains("FIRING/WHITE"), "G1 red -> yellow -> white");
+		double used = g1FeBefore - g1FeAfter;
+		check(g1FeAfter >= 0 && Math.abs(used - (35_000 + 500 * (g1CoolAt - g1FireTickAt))) <= 2_000, "G1 FE used " + (long) used + " (35k charge + 500/t)");
+		check(g1CoolAt > 0 && g1s.contains("COOLING"), "G1 released in white -> cooling (t=" + g1CoolAt / 20.0 + ")");
+		check(g1RetriedDuringCool == 0, "G1 trigger during cooling ignored");
+		check(g1ReadyAt > 0, "G1 ready after cooling (t=" + g1ReadyAt / 20.0 + ")");
+		String g2s = String.join(" ", TRACE.getOrDefault("G2", List.of()));
+		check(g2OverloadAt > 0 && g2FireAt > 0 && Math.abs(g2OverloadAt - g2FireAt - 240) <= 3, "G2 overload 12 s after beam (" + (g2OverloadAt - g2FireAt) + " ticks)");
+		check(g2BeamAfterRelease, "G2 keeps firing after the fire signal is removed in overload");
+		check(g2ExplodedAt > 0 && Math.abs(g2ExplodedAt - g2OverloadAt - 100) <= 3 && contraption(sl, MOUNT.get("G2")) == null,
+				"G2 self-destructs 5 s after overload (" + (g2ExplodedAt - g2OverloadAt) + " ticks), cannon gone");
+		check(countWall(sl) < wall0, "wall burnt: " + countWall(sl) + "/" + wall0 + " stone left");
+		check(g3LoadedAtCharge > 0 && g3LoadedAtCharge < LanceTuning.MAX_RANGE && g3StoppedEarly,
+				"G3 before the leases: loaded terrain " + String.format("%.0f", g3LoadedAtCharge) + " < " + LanceTuning.MAX_RANGE + ", ray stops there (" + g3EndFirst + ")");
+		check(g3BeamFirst.startsWith("MISS@384") || g3BeamFirst.startsWith("TERRAIN") || g3BeamFirst.startsWith("SHIP"),
+				"G3 first beam after 3.5 s of leases reaches past the old edge (" + g3BeamFirst + ")");
+		check(g3Leases > 0 && g3Leases <= LanceReach.LEASE_CAP, "G3 leased " + g3Leases + " columns (cap " + LanceReach.LEASE_CAP + ")");
+		check(g3HitShip, "G3 hits ship T at z=-170 (SHIP at ~166 m; last " + g3EndLast + ")");
+		check(tBlocksNow >= 0 && tBlocksNow < tBlocks0, "T damaged: " + tBlocksNow + "/" + tBlocks0 + " blocks");
+		long fails = PASSFAIL.stream().filter(s -> s.startsWith("FAIL")).count();
+		say("LANCE_TEST server done: " + (PASSFAIL.size() - fails) + " pass, " + fails + " fail");
+	}
+}

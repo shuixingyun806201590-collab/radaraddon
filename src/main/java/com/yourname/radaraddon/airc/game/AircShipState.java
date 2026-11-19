@@ -35,6 +35,8 @@ final class AircShipState {
 	final AircFlowReport report = new AircFlowReport();
 	final AircForce force = new AircForce();
 	double[] guess = new double[0], weightLevel = new double[0];
+	/** Every pool's own water as the last weighing left it (volume and first moments, four slots a pool): for the lift. */
+	double[] weightEach = new double[0];
 	double seaY = Double.NaN;
 	/** (Long ago, but not so far back that a difference of ticks overflows.) */
 	long seaTick = -1_000_000_000L, sentTick = -1_000_000_000L, heardTick = -1_000_000_000L, savedTick;

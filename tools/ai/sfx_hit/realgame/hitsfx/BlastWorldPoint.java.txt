@@ -1,0 +1,5 @@
+package com.yourname.radaraddon.destruction;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+/** TEST STAND-IN: no VS ships, a point is already a world point. */
+public final class BlastWorldPoint { private BlastWorldPoint() {} public static Vec3 worldOrNull(Level level, Vec3 local) { return local; } }

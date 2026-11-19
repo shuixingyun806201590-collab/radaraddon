@@ -1,0 +1,37 @@
+"""CREW-L1 v4: frame sheets from a recorded bench run (run_rec.sh): one sheet per CAM segment (every 0.25 s, 6 per row).
+usage: l1v4sheets.py <video.mp4 (raw)> <run.log> <out dir> [seconds per sheet, default 9] [width per frame, default 320] [zoom]
+zoom: crop each camera kind to the turret (1280x720 bench frames) before tiling; the sheets are named zsheet-*.
+The CAM lines carry System.currentTimeMillis(); <video>.t0 (written by run_rec.sh) holds the recording's start in ms."""
+import os
+import re
+import subprocess
+import sys
+
+video, log, out = sys.argv[1], sys.argv[2], sys.argv[3]
+span = float(sys.argv[4]) if len(sys.argv) > 4 else 9.0
+w = int(sys.argv[5]) if len(sys.argv) > 5 else 320
+zoom = len(sys.argv) > 6 and sys.argv[6] == 'zoom'
+CROP = {'side': (700, 500, 200, 60), 'rear': (440, 440, 440, 100), 'top': (480, 440, 400, 120), 'fixed': (540, 500, 360, 120)}
+t0 = int(open(video.replace('.raw.mp4', '') + '.t0').read().strip())
+os.makedirs(out, exist_ok=True)
+cams = []
+for line in open(log, encoding='utf-8', errors='replace'):
+    m = re.search(r'\[L1D\] CAM (\d+) (\S+)', line)
+    if m:
+        cams.append(((int(m.group(1)) - t0) / 1000.0, m.group(2)))
+seen = {}
+for i, (start, name) in enumerate(cams):
+    end = cams[i + 1][0] if i + 1 < len(cams) else start + span
+    length = min(span, max(0.5, end - start))
+    n = seen.get(name, 0)
+    seen[name] = n + 1
+    tag = name.replace('@', '-y') + ('' if n == 0 else f'-{n}')
+    frames = int(length / 0.25)
+    rows = (frames + 5) // 6
+    dst = os.path.join(out, ('zsheet-' if zoom else 'sheet-') + f'{tag}.png')
+    cw, ch, cx, cy = CROP.get(name.split('@')[0], (1280, 720, 0, 0))
+    crop = f'crop={cw}:{ch}:{cx}:{cy},' if zoom else ''
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-ss', f'{start:.2f}', '-t', f'{length:.2f}', '-i', video,
+                    '-vf', f"fps=4,{crop}scale={w}:-1,drawtext=text='{tag} %{{pts\\:hms}}':x=4:y=4:fontcolor=yellow:fontsize=12:box=1:boxcolor=black@0.6,tile=6x{rows}",
+                    '-frames:v', '1', dst], check=True)
+    print(dst, f'{start:.1f}s +{length:.1f}s', frames, 'frames')

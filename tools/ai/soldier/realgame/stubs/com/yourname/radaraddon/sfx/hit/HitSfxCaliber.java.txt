@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.sfx.hit;
+
+public enum HitSfxCaliber { SMALL, MEDIUM, LARGE; }

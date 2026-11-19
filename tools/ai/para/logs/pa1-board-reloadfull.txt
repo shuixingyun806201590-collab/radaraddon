@@ -1,0 +1,40 @@
+# excerpt (code review 8.7 R4): conclusion / event lines kept, per-second state lines 1 in 5, station probes dropped, long lines cut at 240
+PARAB AFTER LOAD t=2 troopers 6 (seated 2, on carriers 3, on foot 1, on foot in shipyard 0, duplicate UUIDs 0), carriers 3, orders 0
+PARAB   8e61749b at (17.4, -60.0, 4.5) vehicle none world (17.4, -60.0, 4.5)
+PARAB   c18d81af at (17.5, -59.0, 0.4) vehicle para_carrier world (17.5, -59.0, 0.4)
+PARAB   c926ecd6 at (17.5, -59.0, 2.9) vehicle para_carrier world (17.5, -59.0, 2.9)
+PARAB   4cd7a8f2 at (17.5, -59.0, 4.5) vehicle para_carrier world (17.5, -59.0, 4.5)
+PARAB   3ab10463 at (-28669938.5, -58.5, 12290046.5) vehicle crew_seat world (13.5, -58.5, -1.5)
+PARAB   97a731c0 at (-28669936.5, -59.0, 12290046.5) vehicle crew_seat world (15.5, -59.0, -1.5)
+PARAB reloadfull: stand-ins took 4 free troop seats
+PARAB AFTER LOAD t=10 troopers 6 (seated 2, on carriers 3, on foot 1, on foot in shipyard 0, duplicate UUIDs 0), carriers 3, orders 0
+PARAB   8e61749b at (17.4, -60.0, 6.0) vehicle none world (17.4, -60.0, 6.0)
+PARAB   c18d81af at (17.5, -59.0, 0.4) vehicle para_carrier world (17.5, -59.0, 0.4)
+PARAB   c926ecd6 at (17.5, -59.0, 2.9) vehicle para_carrier world (17.5, -59.0, 2.9)
+PARAB   4cd7a8f2 at (17.5, -59.0, 4.5) vehicle para_carrier world (17.5, -59.0, 4.5)
+PARAB   3ab10463 at (13.5, -58.5, -1.5) vehicle crew_seat world (13.5, -58.5, -1.5)
+PARAB   97a731c0 at (15.5, -58.5, -1.5) vehicle crew_seat world (15.5, -58.5, -1.5)
+PARAB AFTER LOAD t=30 troopers 6 (seated 2, on carriers 3, on foot 1, on foot in shipyard 0, duplicate UUIDs 0), carriers 3, orders 0
+PARAB   8e61749b at (15.5, -60.0, 9.7) vehicle none world (15.5, -60.0, 9.7)
+PARAB   c18d81af at (17.5, -59.0, 0.4) vehicle para_carrier world (17.5, -59.0, 0.4)
+PARAB   c926ecd6 at (17.5, -59.0, 2.9) vehicle para_carrier world (17.5, -59.0, 2.9)
+PARAB   4cd7a8f2 at (17.5, -59.0, 4.5) vehicle para_carrier world (17.5, -59.0, 4.5)
+PARAB   3ab10463 at (13.5, -58.5, -1.5) vehicle crew_seat world (13.5, -58.5, -1.5)
+PARAB   97a731c0 at (15.5, -58.5, -1.5) vehicle crew_seat world (15.5, -58.5, -1.5)
+PARAB AFTER LOAD t=60 troopers 6 (seated 2, on carriers 0, on foot 4, on foot in shipyard 0, duplicate UUIDs 0), carriers 0, orders 0
+PARAB   8e61749b at (14.4, -60.0, 11.6) vehicle none world (14.4, -60.0, 11.6)
+PARAB   c18d81af at (22.0, -60.0, 0.5) vehicle none world (22.0, -60.0, 0.5)
+PARAB   c926ecd6 at (17.8, -60.0, 4.7) vehicle none world (17.8, -60.0, 4.7)
+PARAB   4cd7a8f2 at (17.4, -60.0, 5.0) vehicle none world (17.4, -60.0, 5.0)
+PARAB   3ab10463 at (13.5, -58.5, -1.5) vehicle crew_seat world (13.5, -58.5, -1.5)
+PARAB   97a731c0 at (15.5, -58.5, -1.5) vehicle crew_seat world (15.5, -58.5, -1.5)
+PARAB AFTER LOAD t=100 troopers 6 (seated 2, on carriers 0, on foot 4, on foot in shipyard 0, duplicate UUIDs 0), carriers 0, orders 0
+PARAB   8e61749b at (13.9, -60.0, 12.0) vehicle none world (13.9, -60.0, 12.0)
+PARAB   c18d81af at (21.5, -60.0, 3.6) vehicle none world (21.5, -60.0, 3.6)
+PARAB   c926ecd6 at (15.0, -60.0, 11.1) vehicle none world (15.0, -60.0, 11.1)
+PARAB   4cd7a8f2 at (14.4, -60.0, 11.7) vehicle none world (14.4, -60.0, 11.7)
+PARAB   3ab10463 at (13.5, -58.5, -1.5) vehicle crew_seat world (13.5, -58.5, -1.5)
+PARAB   97a731c0 at (15.5, -58.5, -1.5) vehicle crew_seat world (15.5, -58.5, -1.5)
+PARAB CAP 1794936196034 读档后 100 刻：troopers 6 (seated 2, on carriers 0, on foot 4, on foot in shipyard 0, duplicate UUIDs 0), carriers 0, orders 0
+PARAB END reload
+PARAB AFTER STOP orders 0 carriers 0

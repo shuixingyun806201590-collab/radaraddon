@@ -1,0 +1,24 @@
+SOLDIER-ANIM-P card 4.4: battle2, 10 valid runs each (before = feat/soldier-3 final 4B3 jar; after = feat/soldier-peek + feat/soldier-anim merge build). tools/ai/soldier/beh_batch.py:
+before: 10 valid runs, void 0 []
+after: 10 valid runs, void 0 []
+same-shooter cooldown loss (mean of runs)    before 0.7%  after 0.4%
+other-shooter cooldown loss                  before 10.1%  after 5.2%
+enemy soldier-seconds in the open (mean)     before 24.7  after 20.9
+fighting under cover share                   before 0.0%  after 0.0%
+fighting beside cover (1.5) share            before 55.4%  after 64.0%
+closest pair a second, median of runs        before 3.2  after 3.4
+each to its nearest mate, median of runs     before 3.9  after 4.1
+dealt by the campaign (E)                    before 57.5  after 47.6
+dealt by the player's (F)                    before 57.4  after 56.8
+goal ns mean                                 before 94617.9  after 89825.2
+goal ns max                                  before 65821906.7  after 58126800.6
+cover cells / s                              before 343.0  after 321.0
+wipe time from the first aim before: censored, censored, censored, censored, censored, censored, censored, censored, censored, censored
+exchange (dealt E / F) before: 54/58, 29/60, 76/64, 54/78, 57/40, 20/60, 76/54, 73/58, 77/60, 60/42
+wipe time from the first aim after: censored, 73, censored, censored, censored, censored, censored, censored, censored, censored
+exchange (dealt E / F) after: 29/47, 80/20, 55/69, 52/71, 67/43, 69/64, 13/69, 27/60, 33/64, 51/60
+
+
+ADVANCE entries per run (P lines, one sample a second): before [1, 1, 2, 1, 1, 2, 0, 0, 1, 1] median 1; after [0, 1, 0, 0, 3, 0, 0, 2, 0, 1] median 0
+PEEK entries per run, median (1 s samples undercount short peeks): before 5, after 11.5; WAIT entries median: after 13
+peekLookDenied: 0 in every cost line of the after runs

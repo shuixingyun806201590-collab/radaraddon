@@ -1,0 +1,30 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.ItemStackHandler;
+
+/**
+ * PL-023 P1b self-test: the test live block's block entity (its identity matters: it must never be recreated). It has a
+ * small item store behind the item capability, as our ammunition rack has (the rack itself is not in the test mod).
+ */
+public class TestLiveBlockEntity extends BlockEntity {
+	public final ItemStackHandler items = new ItemStackHandler(4);
+	private final LazyOptional<IItemHandler> cap = LazyOptional.of(() -> items);
+
+	public TestLiveBlockEntity(BlockPos pos, BlockState state) {
+		super(RadarAddonMod.TEST_LIVE_BE.get(), pos, state);
+	}
+
+	@Override
+	public <T> LazyOptional<T> getCapability(Capability<T> c, Direction side) {
+		return c == ForgeCapabilities.ITEM_HANDLER ? cap.cast() : super.getCapability(c, side);
+	}
+}

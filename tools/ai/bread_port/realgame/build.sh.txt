@@ -1,0 +1,31 @@
+#!/bin/bash
+# BREAD-B1 self-test mod. VARIANT=normal | noalias (without BreadLegacyAliases) | noeffect (MOB_EFFECTS remap line removed)
+set -e
+S=$(cd "$(dirname "$0")/.." && pwd)
+T=$S/b1
+REPO=/home/user/radaraddon
+J=$REPO/src/main/java/com/yourname/radaraddon
+R=$REPO/src/main/resources
+VARIANT=${VARIANT:-normal}
+rm -rf $T/out $T/jar $T/variant && mkdir -p $T/out $T/jar $T/variant
+export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
+REAL="$J/bread/block/BreadStaticBlock.java $J/bread/block/BreadStaticSpec.java $J/bread/block/BreadStaticFacing.java
+ $J/bread/init/BreadStaticBlocks.java $J/bread/init/BreadLegacyBlockEntityIds.java
+ $J/bread/network/BreadLegacyPlayerVariables.java $J/bread/network/MianbaosModernwarfareModVariables.java
+ $J/network/SafeClientDispatch.java"
+MM=$J/bread/MianbaoMissingMappings.java
+ALIAS=$J/bread/BreadLegacyAliases.java
+if [ "$VARIANT" = noeffect ]; then
+  grep -v 'Keys.MOB_EFFECTS' $MM > $T/variant/MianbaoMissingMappings.java; MM=$T/variant/MianbaoMissingMappings.java
+fi
+if [ "$VARIANT" = noalias ]; then ALIAS=; fi
+javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$(cat $S/cp.txt)" -d $T/out \
+  $(find $T/stubs $T/src -name "*.java") $REAL $MM $ALIAS 2>&1 | grep -v "^Note:" || true
+echo "javac exit ${PIPESTATUS[0]} variant=$VARIANT"
+cp -r $T/out/* $T/jar/
+cp -r $T/res/* $T/jar/
+cp $REPO/docs/ai/evidence/bread-full/b1/expected-states.tsv $T/jar/b1_expected_states.tsv
+python3 -I $T/stage_res.py $REPO $T/jar
+(cd $T/jar && jar cf ../b1-official.jar . )
+java -jar $S/client/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input $T/b1-official.jar --output $T/b1.jar --names $S/official2srg.tsrg --lib $S/mc-forge-official.jar 2>&1 | tail -1
+ls -la $T/b1.jar

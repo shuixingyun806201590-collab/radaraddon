@@ -1,0 +1,185 @@
+package com.yourname.radaraddon.selftest;
+
+import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
+import com.yourname.radaraddon.turret.TurretRegistry;
+import com.yourname.radaraddon.turret.TurretRingBlockEntity;
+import com.yourname.radaraddon.turret.TurretSupport;
+import com.yourname.radaraddon.turret.TurretTrunnionBlock;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The trunnion's support arm for a sight block beside its gun (TURRET_P5=support): six lone trunnions facing south, a
+ * tagged block (iron bars stand in for the sight; the test jar's tag) in each of the six places; one with the block too
+ * far, one with a block on both sides; a turret whose trunnion has the arm when it is activated. Test-only file.
+ */
+final class TurretSupportScenes {
+	private TurretSupportScenes() {}
+
+	private static final int Y = -60;
+	private static final TurretSupport[] ARMS = {TurretSupport.RIGHT, TurretSupport.RIGHT_BACK, TurretSupport.RIGHT_FRONT, TurretSupport.LEFT, TurretSupport.LEFT_BACK, TurretSupport.LEFT_FRONT};
+	private static final BlockPos FAR = new BlockPos(150, Y, 170), BOTH = new BlockPos(158, Y, 170), RING = new BlockPos(170, Y, 170);
+	private static final BlockPos RACK = new BlockPos(180, Y, 170), RACK2 = new BlockPos(190, Y, 170), RACK3 = new BlockPos(200, Y, 170);
+	private static final BlockPos PIV = new BlockPos(210, Y, 170);
+	private static int step;
+
+	private static BlockPos lone(int i) {
+		return new BlockPos(150 + 6 * i, Y, 150);
+	}
+
+	private static BlockState trunnion() {
+		return TurretRegistry.TRUNNION.get().defaultBlockState().setValue(TurretTrunnionBlock.FACING, Direction.SOUTH);
+	}
+
+	private static TurretSupport arm(BlockPos p) {
+		BlockState s = TurretBallastGameTest.levelP().getBlockState(p);
+		return s.hasProperty(TurretRegistry.SUPPORT) ? s.getValue(TurretRegistry.SUPPORT) : null;
+	}
+
+	static void tick(double t) {
+		ServerLevel level = TurretBallastGameTest.levelP();
+		switch (step) {
+			case 0 -> {
+				TurretBallastGameTest.cameraP(new Vec3(166.5, Y + 9, 141), new Vec3(165.5, Y + 1.5, 150.5));
+				TurretBallastGameTest.srvP(() -> {
+					for (int i = 0; i < ARMS.length; i++) {
+						level.setBlock(lone(i), trunnion(), 3);
+						level.setBlock(ARMS[i].cell(lone(i), Direction.SOUTH), Blocks.IRON_BARS.defaultBlockState(), 3);
+					}
+					// the gun's layer two cells to the side, and the trunnion's own layer beside it: not a place the arm reaches
+					level.setBlock(FAR, trunnion(), 3);
+					level.setBlock(FAR.above().west(2), Blocks.IRON_BARS.defaultBlockState(), 3);
+					level.setBlock(FAR.east(), Blocks.IRON_BARS.defaultBlockState(), 3);
+					level.setBlock(FAR.above(2).west(), Blocks.IRON_BARS.defaultBlockState(), 3);
+					level.setBlock(BOTH, trunnion(), 3);
+					level.setBlock(BOTH.above().west(), Blocks.IRON_BARS.defaultBlockState(), 3);
+					level.setBlock(BOTH.above().east().north(), Blocks.IRON_BARS.defaultBlockState(), 3);
+					// a turret: ring, pivot plank, a plank, the trunnion; the sight stand-in beside the gun's cell, outside the glue
+					level.setBlock(RING, TurretRegistry.RING.get().defaultBlockState(), 3);
+					level.setBlock(RING.above(), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+					level.setBlock(RING.above(2), trunnion(), 3);
+					level.setBlock(RING.above(3).west(), Blocks.IRON_BARS.defaultBlockState(), 3);
+					level.addFreshEntity(new SuperGlueEntity(level, new AABB(RING.getX(), RING.getY() + 1, RING.getZ(), RING.getX() + 1, RING.getY() + 3, RING.getZ() + 1)));
+					// PIV: the live block on the pivot cell itself (right on the ring), an ordinary block above it
+					level.setBlock(PIV, TurretRegistry.RING.get().defaultBlockState(), 3);
+					level.setBlock(PIV.above(), com.yourname.radaraddon.RadarAddonMod.TEST_LIVE.get().defaultBlockState(), 3);
+					level.setBlock(PIV.above(2), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+					level.addFreshEntity(new SuperGlueEntity(level, new AABB(PIV.getX(), PIV.getY() + 1, PIV.getZ(), PIV.getX() + 1, PIV.getY() + 3, PIV.getZ() + 1)));
+					((TurretRingBlockEntity) level.getBlockEntity(PIV)).requestToggle(null);
+					// RACK: a turret with a live block that has an item store (stands in for the ammunition rack): 5 solid shot, 3 iron ingots
+					for (BlockPos r : new BlockPos[] {RACK, RACK2, RACK3}) {
+						level.setBlock(r, TurretRegistry.RING.get().defaultBlockState(), 3);
+						level.setBlock(r.above(), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+						level.setBlock(r.above(2), com.yourname.radaraddon.RadarAddonMod.TEST_LIVE.get().defaultBlockState(), 3);
+						TestLiveBlockEntity be = (TestLiveBlockEntity) level.getBlockEntity(r.above(2));
+						be.items.setStackInSlot(0, new net.minecraft.world.item.ItemStack(rbasamoyai.createbigcannons.index.CBCBlocks.SOLID_SHOT.get(), 5));
+						be.items.setStackInSlot(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 3));
+						level.addFreshEntity(new SuperGlueEntity(level, new AABB(r.getX(), r.getY() + 1, r.getZ(), r.getX() + 1, r.getY() + 3, r.getZ() + 1)));
+						((TurretRingBlockEntity) level.getBlockEntity(r)).requestToggle(null);
+					}
+				});
+				step = 1;
+			}
+			case 1 -> {
+				if (!TurretBallastGameTest.waitP(t, 2.0)) return;
+				TurretBallastGameTest.srvP(() -> {
+					StringBuilder got = new StringBuilder();
+					boolean ok = true;
+					for (int i = 0; i < ARMS.length; i++) {
+						ok &= arm(lone(i)) == ARMS[i];
+						got.append(ARMS[i].getSerializedName()).append("->").append(arm(lone(i))).append(' ');
+					}
+					TurretBallastGameTest.checkP(ok, "support: a tagged block in each of the six places beside the gun (trunnion facing south; right = west, front = south) gives that arm [" + got.toString().trim() + "]");
+					TurretBallastGameTest.checkP(arm(FAR) == TurretSupport.NONE, "support: a tagged block two cells to the side, one beside the trunnion itself and one a layer above the gun's give no arm [" + arm(FAR) + "]");
+					TurretBallastGameTest.checkP(arm(BOTH) == TurretSupport.RIGHT, "support: sights on both sides - the right one (level) is held [" + arm(BOTH) + "]");
+					TurretBallastGameTest.checkP(arm(RING.above(2)) == TurretSupport.RIGHT, "support: the turret's trunnion has its arm before activation [" + arm(RING.above(2)) + "]");
+				});
+				TurretBallastGameTest.srvP(() -> {
+					TurretRingBlockEntity ring = (TurretRingBlockEntity) level.getBlockEntity(RACK);
+					TestLiveBlockEntity be = (TestLiveBlockEntity) level.getBlockEntity(RACK.above(2));
+					net.minecraft.world.item.Item shot = rbasamoyai.createbigcannons.index.CBCBlocks.SOLID_SHOT.get().asItem();
+					double units = com.yourname.radaraddon.turret.TurretGunPort.ammoUnits(ring);
+					int stacks = com.yourname.radaraddon.turret.TurretGunPort.ammoStacks(ring).size();
+					net.minecraft.world.item.ItemStack got = com.yourname.radaraddon.turret.TurretGunPort.takeAmmo(ring, st -> st.is(shot), 2);
+					TurretBallastGameTest.checkP(ring.active() && ring.liveCells().contains(RACK.above(2)) && units == 5.0 && stacks == 1 && got.is(shot) && got.getCount() == 2
+							&& be.items.getStackInSlot(0).getCount() == 3 && be.items.getStackInSlot(1).getCount() == 3 && com.yourname.radaraddon.turret.TurretGunPort.ammoUnits(ring) == 3.0,
+							"rack: a live block's item store on an active turret counts as the turret's ammunition (5 shot = 5 units, the ingots not), two rounds taken leave 3 in the block's own store [units " + units + ", stacks " + stacks
+									+ ", got " + got + ", left " + be.items.getStackInSlot(0) + "]");
+					// the other turret's ring shot away: its rack's ammunition makes it a cook-off, and is used up by it
+					TurretRingBlockEntity r2 = (TurretRingBlockEntity) level.getBlockEntity(RACK2);
+					com.yourname.radaraddon.crane.rig.CranePartEntity p2 = r2.part();
+					r2.markHit();
+					level.destroyBlock(RACK2, false);
+					TestLiveBlockEntity be2 = level.getBlockEntity(RACK2.above(2)) instanceof TestLiveBlockEntity t2 ? t2 : null;
+					boolean blown = p2 != null && com.yourname.radaraddon.turret.TurretWrecks.marker(p2) != null && com.yourname.radaraddon.turret.TurretWrecks.marker(p2).getInt("Kind") == com.yourname.radaraddon.turret.TurretWrecks.BLOWN;
+					TurretBallastGameTest.checkP(blown && (be2 == null || be2.items.getStackInSlot(0).isEmpty() && be2.items.getStackInSlot(1).getCount() == 3),
+							"rack: the ring shot away with ammunition only in the live block's store - the turret is blown off (not jammed), the rounds are used up, the ingots stay [blown " + blown + ", block entity " + (be2 == null ? "gone with the blast" : "left " + be2.items.getStackInSlot(0) + " / " + be2.items.getStackInSlot(1)) + "]");
+				});
+				TurretBallastGameTest.srvP(() -> {
+					TurretRingBlockEntity pv = (TurretRingBlockEntity) level.getBlockEntity(PIV);
+					TurretBallastGameTest.checkP(pv.active() && pv.liveCells().contains(PIV.above()) && pv.part() != null && pv.part().getContraption().getBlocks().size() == 2,
+							"pivot: a live block on the pivot cell (right on the ring) with an ordinary block above it - the turret activates, the live block stays [active " + pv.active() + ", live " + pv.liveCells() + ", part "
+									+ (pv.part() == null ? null : pv.part().getContraption().getBlocks().keySet()) + "]");
+					// the third: the live block's stand-in shot through by a big round - its store sets the turret's cook-off going
+					TurretRingBlockEntity r3 = (TurretRingBlockEntity) level.getBlockEntity(RACK3);
+					TestLiveBlockEntity be3 = (TestLiveBlockEntity) level.getBlockEntity(RACK3.above(2));
+					boolean listed = com.yourname.radaraddon.turret.TurretGunPort.stores(r3).contains(be3.items) && com.yourname.radaraddon.turret.TurretGunPort.liveStores(r3).size() == 1;
+					TurretBallastGameTest.memoP().put("p3", r3.part());
+					boolean broke = r3.breakBlock(new BlockPos(0, 1, 0), null, true, 0.0);
+					TurretBallastGameTest.checkP(listed && broke && level.getBlockEntity(RACK3.above(2)) == be3 && be3.items.getStackInSlot(0).getCount() == 5,
+							"rack: stores(ring) lists the live block's own handler; its stand-in shot through - the real block and its rounds are still there in that call (the cook-off comes next tick) [listed " + listed + ", broke " + broke + "]");
+				});
+				Minecraft mc = Minecraft.getInstance();
+				Screenshot.grab(mc.gameDirectory, "support-arms.png", mc.getMainRenderTarget(), c -> {});
+				TurretBallastGameTest.srvP(() -> ((TurretRingBlockEntity) level.getBlockEntity(RING)).requestToggle(null));
+				step = 2;
+			}
+			case 2 -> {
+				if (!TurretBallastGameTest.waitP(t, 1.5)) return;
+				TurretBallastGameTest.srvP(() -> {
+					TurretRingBlockEntity ring = (TurretRingBlockEntity) level.getBlockEntity(RING);
+					BlockState world = level.getBlockState(RING.above(2));
+					StructureBlockInfo in = ring.part() == null ? null : ring.part().getContraption().getBlocks().get(new BlockPos(0, 1, 0));
+					TurretBallastGameTest.checkP(ring.active() && world.getValue(TurretRegistry.CARRIED) && world.getValue(TurretRegistry.SUPPORT) == TurretSupport.RIGHT
+							&& in != null && in.state().hasProperty(TurretRegistry.SUPPORT) && in.state().getValue(TurretRegistry.SUPPORT) == TurretSupport.RIGHT && !in.state().getValue(TurretRegistry.CARRIED),
+							"support: activated - the trunnion's stand-in in the turret's part carries the arm (it turns with the turret), the block on the hull is hidden and keeps its state [part " + (in == null ? null : in.state()) + "]");
+					com.yourname.radaraddon.crane.rig.CranePartEntity p3 = (com.yourname.radaraddon.crane.rig.CranePartEntity) TurretBallastGameTest.memoP().get("p3");
+					boolean blown3 = p3 != null && com.yourname.radaraddon.turret.TurretWrecks.marker(p3) != null && com.yourname.radaraddon.turret.TurretWrecks.marker(p3).getInt("Kind") == com.yourname.radaraddon.turret.TurretWrecks.BLOWN;
+					TurretBallastGameTest.checkP(blown3 && !((TurretRingBlockEntity) level.getBlockEntity(RACK3)).active() && level.getBlockState(RACK3.above(2)).isAir(),
+							"rack: a tick later the turret has gone off (blown off, the ring stowed) and the store that was shot through is gone from the hull [blown " + blown3 + ", cell " + level.getBlockState(RACK3.above(2)) + "]");
+					// the sights taken away from the lone trunnions
+					for (int i = 0; i < ARMS.length; i++) {
+						level.setBlock(ARMS[i].cell(lone(i), Direction.SOUTH), Blocks.AIR.defaultBlockState(), 3);
+					}
+					ring.command(com.yourname.radaraddon.turret.TurretLease.HAND, 60.0, 45.0);
+				});
+				TurretBallastGameTest.cameraP(new Vec3(173.5, Y + 6, 163), new Vec3(170.5, Y + 2.5, 170.5));
+				step = 3;
+			}
+			case 3 -> {
+				if (!TurretBallastGameTest.waitP(t, 2.5)) return;
+				TurretBallastGameTest.srvP(() -> {
+					boolean none = true;
+					for (int i = 0; i < ARMS.length; i++) none &= arm(lone(i)) == TurretSupport.NONE;
+					TurretBallastGameTest.checkP(none, "support: the sights removed - every arm is gone again");
+				});
+				Minecraft mc = Minecraft.getInstance();
+				Screenshot.grab(mc.gameDirectory, "support-turret-yaw60.png", mc.getMainRenderTarget(), c -> {});
+				step = 4;
+			}
+			case 4 -> {
+				if (!TurretBallastGameTest.waitP(t, 0.5)) return;
+				TurretBallastGameTest.finish();
+			}
+			default -> TurretBallastGameTest.finish();
+		}
+	}
+}

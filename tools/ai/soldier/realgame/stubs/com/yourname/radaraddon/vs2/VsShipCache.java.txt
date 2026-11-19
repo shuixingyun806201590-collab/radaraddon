@@ -1,0 +1,9 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import java.util.Optional;
+public final class VsShipCache {
+    public record CachedShip(long id, Vec3 pos, Vec3 vel, double dx, double dy, double dz, long updateTick) {}
+    public static Optional<CachedShip> get(ServerLevel l, long id) { return Optional.empty(); }
+}

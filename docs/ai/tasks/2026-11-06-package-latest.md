@@ -265,3 +265,73 @@
 - 快进到 fe87d7b0de0060c2eec8ae83844fc992fb9abb2f。离线 reobfJar 和 sealCores 通过，耗时 3m13s。包版本、提交、CRC 和安装哈希一致。
 - 滑轨、静态绳、跳伞灯及巨型履带专项通过。碾压原测试夹具漏列 TrackCrushTier，临时补齐编译清单后 156/156 通过。保留原失败。证据 D:/5-package-20261115-r2-build.log、D:/5-package-20261115-r2-tests.json、D:/5-package-20261115-r2-track_crush-audit.log。
 - 产物 build/release-candidates/0.1.6.3-fe87d7b0d/early-warning-0.1.6.3.jar，SHA256 BD9130110C812026BC66B773B29261C7A4E1558A922F7C4917C95259B03FDA4D。原子覆盖海猴，旧包备份 radaraddon-backups/20261115-175424。游戏待验，专服未同步。
+
+
+## 11-16 整合 1acd7cd62，海猴 0.1.6.4
+
+- 合入截图对应的最新整合线 1acd7cd62，版本提交 df78046badb5714254462d906169a4c95fcefa66。离线 reobfJar 和 sealCores 通过，3m10s。包版本、提交、CRC 和安装哈希均通过。
+- 地面争夺、巨型履带与履带地形三组通过，airc_core 达 150 秒上限。日志 D:/5-package-20261116-build.log 和 D:/5-package-20261116-tests.json。游戏待验，专服未同步。
+- 产物 build/release-candidates/0.1.6.4-df78046ba/early-warning-0.1.6.4.jar，SHA256 0FEAE6372FC963324151C192C40FBEF392AC9947F753C6BC2E875DC35154F106。海猴旧 0.1.6.3 核验备份于 radaraddon-backups/20261116-162857，原子替换后以新版文件名安装。联机各端同包重启。
+
+
+## 11-16 整合 fe003024f，海猴 0.1.6.4
+
+- 合入 fe003024f，构建提交 ebf2d8cb4da6a7fad66f123b84c393f9082c8372。离线 reobfJar 和 sealCores 通过，2m26s。版本、CRC 与安装哈希核对通过。
+- 气舱核心以 --no-mutations 运行并通过，核心 Java 201 项通过。变异和游戏实测待验。日志 D:/5-package-20261116-r2-build.log 与 D:/5-package-20261116-r2-airc.log。
+- 产物 build/release-candidates/0.1.6.4-ebf2d8cb4/early-warning-0.1.6.4.jar，SHA256 1794816192DC62C39A7706399BBD72985221F32F63A18C0B7975931DBAE4C2F9。原子覆盖海猴，旧包备份 radaraddon-backups/20261116-171452。专服未同步。
+
+
+## 11-16 整合 86cc3d632，海猴 0.1.6.4
+
+- 构建提交 6d643e50fd16679c2cecdce5f8e7d75a54ab1da0。离线 reobfJar 和 sealCores 通过，5m17s。版本、提交、CRC、封存及安装哈希核对通过。
+- 气舱核心 --no-mutations 通过，Java 核心 201 项通过。边界表现、舱门水面和性能待游戏验证。日志 D:/5-package-20261116-r3-build.log 与 D:/5-package-20261116-r3-airc.log。
+- 产物 build/release-candidates/0.1.6.4-6d643e50/early-warning-0.1.6.4.jar，SHA256 F3B01974572608FBD2AB45A62332F8C73DBCB970B5F1977748E58ED029B30FC2。原子覆盖海猴，旧包备份 radaraddon-backups/20261116-183214。专服未同步。
+
+
+## 11-16 重建 0.1.6.4
+
+- 拉取确认整合线仍为 86cc3d632。构建提交 2c4a108c0a0ebffc5659a18e82ed46e8d96201f4，与前轮发行源码一致，沿用气舱核心检查。离线 reobfJar 和 sealCores 通过，2m22s。见 D:/5-package-20261116-r4-build.log。
+- 产物 build/release-candidates/0.1.6.4-2c4a108c0/early-warning-0.1.6.4.jar，SHA256 CB3332C58D536A8DD3E9C61624CE91A0BDB62C924F6A3FD4E407BC356177F73A。版本、提交、CRC、封存和安装哈希通过。已原子覆盖海猴，备份 radaraddon-backups/20261116-204124。游戏待验，专服未同步。
+
+
+## 11-16 整合 bec0f75f2，海猴 0.1.6.4
+
+- 远程整合线与截图一致，构建提交 22a795a7f75c791d8e2134ef0553cae4082d9e4a。离线 reobfJar 和 sealCores 通过，2m26s，日志 D:/5-package-20261116-r5-build.log。版本、提交、CRC、封存和安装哈希通过。
+- 楼梯井水幕截断、门口换向平滑需游戏场景验证。本轮验证部署包，专服未同步。
+- 产物 build/release-candidates/0.1.6.4-22a795a7f/early-warning-0.1.6.4.jar，SHA256 8292C4C546154061C098FE08FC0B5AC023FCC6981570A6383E6E863116AC38CA。已原子覆盖海猴，旧包备份 radaraddon-backups/20261116-214621。
+
+
+## 11-16 整合 284fa8514，海猴 0.1.6.4
+
+- 构建提交 33df12c41acc500d49dc1f55de7e68c673fa952a。离线 reobfJar 和 sealCores 通过，2m26s，日志 D:/5-package-20261116-r6-build.log。版本、提交、CRC、封存和安装哈希通过。
+- 增量为底舱盖排水和船外水流绘制。气舱纯核心与测试脚本无变动，本轮验证构建和安装，游戏接线和画面待实测，专服未同步。
+- 产物 build/release-candidates/0.1.6.4-33df12c41/early-warning-0.1.6.4.jar，SHA256 78D706F3EBE2F834DE7DFC2E26338771A01ED3018484C1F261CFA59903A4BA34。已原子覆盖海猴，旧包备份 radaraddon-backups/20261116-220735。
+
+
+## 11-17 整合 b76003c7d，海猴 0.1.6.4
+
+- 构建提交 f1277f9a01910bfa69bbf9e4bb79c693d3731a3b。离线 reobfJar 和 sealCores 通过，2m57s。包版本、提交、CRC、封存及安装哈希通过。
+- 乘员规则和机械腿基础专项通过，limb_walk 达 150 秒上限。日志 D:/5-package-20261117-build.log 和 D:/5-package-20261117-tests.json。游戏待验，专服未同步。
+- 产物 build/release-candidates/0.1.6.4-f1277f9a0/early-warning-0.1.6.4.jar，SHA256 10E31C8B44CDF0AD75AA0755710FDE1A4B5ACE62B032B67E166B21071592D2A0。已原子覆盖海猴，旧包备份 radaraddon-backups/20261117-230005。
+
+
+## 11-18 整合 a27233256，海猴 0.1.6.5
+
+- 版本升为 0.1.6.5。首轮缺 JOML AABBdc，第二轮缺 Create 内嵌 Registrate 和 VS 编译接口船速方法。复用 VS 边界盒和船速接口，并引入仅编译的内嵌 Registrate。日志 D:/5-package-20261118-build.log 与 D:/5-package-20261118-fixed-build.log。
+- 构建提交 6fc67c9ba0696c38682da8824837850718c5f795。离线 reobfJar 与 sealCores 通过，2m40s。版本、CRC、封存、Registrate 未随包打入及安装哈希验证通过。日志 D:/5-package-20261118-final-build.log。
+- crew_rules、grapple、vspeed2_ahead 通过。pc7_npc_parachute 达 150 秒上限。VS 接线、NPC 降落伞等游戏待验，专服未同步。
+- 产物 build/release-candidates/0.1.6.5-6fc67c9ba/early-warning-0.1.6.5.jar，SHA256 B911D8ECD774C8428BADA2B3FF1D58553F55B0870DACFB4CBAF850983BAC9BCF。海猴仅保留新版，旧 0.1.6.4 备份 radaraddon-backups/20261118-193523。
+
+
+## 11-18 整合 081c296e1，海猴 0.1.6.5
+
+- 构建提交 a183b5eeb7e8154b463d23bfed5b02287843418c。打包工作树缺 JEI 15.3.0.4，首轮编译失败。按 CTAB-1 卡校验 SHA-256 后，从海猴复制同版依赖到被 Git 忽略的 libs。只用于编译，检查确认 JEI 类未入包。
+- 重试离线 reobfJar 与 sealCores 通过，2m33s。包版本、提交、CRC、封存和安装哈希通过。瞄具火控、瞄具显示、乘员动作与远景地形四专项通过。证据 D:/5-package-20261118-r2-build.log、D:/5-package-20261118-r2-final-build.log、D:/5-package-20261118-r2-tests.json。
+- 产物 build/release-candidates/0.1.6.5-a183b5eeb/early-warning-0.1.6.5.jar，SHA256 2CC66496912A6587285295D2376DAAB00AB0A45BA4C7D8C7F53C95C94A7E86F0。已覆盖海猴，旧包备份 radaraddon-backups/20261118-231538。乘员协议升至 4，各端同包重启。游戏待验，专服未同步。
+
+
+## 11-19 整合 72f79bf77，海猴 0.1.6.5
+
+- 构建提交 ea5a43e0407217b82e7dda29d9fbafd842c0096b。离线 reobfJar 和 sealCores 通过，2m23s。包版本、提交、CRC、封存及安装哈希通过。
+- 乘员规则、机械腿受损专项通过。limb_walk 达 180 秒上限。日志 D:/5-package-20261119-build.log 与 D:/5-package-20261119-tests.json。游戏待验，专服未同步。
+- 产物 build/release-candidates/0.1.6.5-ea5a43e04/early-warning-0.1.6.5.jar，SHA256 7512113C9BAB226022FB9EBC14C77C02E358EB6AD335AF671893EA1F5AF6A77C。已覆盖海猴，旧包备份 radaraddon-backups/20261119-000602。

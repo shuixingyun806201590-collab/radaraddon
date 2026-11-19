@@ -37,7 +37,7 @@ public class CannonScopeItem extends BlockItem {
         Player player = ctx.getPlayer();
         BlockEntity be = level.getBlockEntity(pos);
 
-        if (!com.yourname.radaraddon.cannon.CannonScopeAim.isMount(be)) {
+        if (!com.yourname.radaraddon.cannon.CannonScopeAim.isScopeMount(be)) {   // CREW-P3T card 3.3: also a turret trunnion
             return InteractionResult.PASS;
         }
         BlockPos mount = pos.immutable();

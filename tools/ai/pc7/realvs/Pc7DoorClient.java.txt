@@ -1,0 +1,87 @@
+package com.yourname.radaraddon.selftest;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** PC-7 A11b: screenshots the driver asks for; quits when it is done. */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class Pc7DoorClient {
+	static int quitIn = -1;
+
+	/**
+	 * The canopy probe (-Dpc7.skip): every frame, each ParachuteEntity the dispatcher wants drawn is counted as drawn by
+	 * vanilla (its section compiled, or outside the build height) or skipped by vanilla (its section not compiled) - the
+	 * frames the fix (client.ParachuteSkippedDraw, if this build has it) draws instead.
+	 */
+	public static volatile int inView, skipped;
+	/** Times the client showed the cabin hook (-1: no StaticLineCabinHooks in this build). */
+	public static volatile int cabinShows;
+
+	@SubscribeEvent
+	public static void probe(net.minecraftforge.client.event.RenderLevelStageEvent e) {
+		if (!(Pc7DoorTest.SKIP || Pc7DoorTest.SKIP2) || e.getStage() != net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null) {
+			return;
+		}
+		net.minecraft.world.phys.Vec3 cam = e.getCamera().getPosition();
+		for (net.minecraft.world.entity.Entity en : mc.level.entitiesForRendering()) {
+			if (en instanceof com.yourname.radaraddon.parachute.ParachuteEntity
+					&& mc.getEntityRenderDispatcher().shouldRender(en, e.getFrustum(), cam.x, cam.y, cam.z)) {
+				inView++;
+				net.minecraft.core.BlockPos at = en.blockPosition();
+				if (!mc.level.isOutsideBuildHeight(at.getY()) && !mc.levelRenderer.isChunkCompiled(at)) {
+					skipped++;
+				}
+			}
+		}
+	}
+
+	/** The fix's own count, by reflection (-1: this build has no client.ParachuteSkippedDraw). */
+	public static int fixDraws() {
+		try {
+			return (int) Class.forName("com.yourname.radaraddon.client.ParachuteSkippedDraw").getMethod("extraDraws").invoke(null);
+		} catch (ReflectiveOperationException x) {
+			return -1;
+		}
+	}
+
+	@SubscribeEvent
+	public static void onClientTick(TickEvent.ClientTickEvent e) {
+		if (!Pc7DoorTest.ON || e.phase != TickEvent.Phase.END) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.hideGui = true;
+		if (Pc7DoorTest.PLAYER && mc.options.getCameraType() != net.minecraft.client.CameraType.THIRD_PERSON_BACK) {
+			mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+		}
+		if (Pc7DoorTest.CABIN && Pc7DoorTest.cabinZombie >= 0 && mc.level != null
+				&& mc.level.getEntity(Pc7DoorTest.cabinZombie) instanceof net.minecraft.world.entity.LivingEntity z) {
+			try {
+				Class.forName("com.yourname.radaraddon.client.StaticLineCabinHooks").getMethod("show", net.minecraft.world.level.Level.class,
+						net.minecraft.world.entity.LivingEntity.class, net.minecraft.core.BlockPos.class).invoke(null, mc.level, z, Pc7DoorTest.cabinNear);
+				if (cabinShows >= 0) cabinShows++;
+			} catch (ReflectiveOperationException x) {
+				cabinShows = -1;                       // this build has no StaticLineCabinHooks
+			}
+		}
+		String s = Pc7DoorTest.shot;
+		if (s != null && mc.level != null) {
+			Pc7DoorTest.shot = null;
+			Screenshot.grab(mc.gameDirectory, s + ".png", mc.getMainRenderTarget(), m -> System.out.println("[PC7DOOR] screenshot " + m.getString()));
+		}
+		if (Pc7DoorTest.done && quitIn < 0) {
+			quitIn = 40;
+		}
+		if (quitIn > 0 && --quitIn == 0) {
+			mc.stop();
+		}
+	}
+}

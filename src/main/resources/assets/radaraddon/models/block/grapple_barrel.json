@@ -1,0 +1,474 @@
+{
+  "credit": "GRP-1 grapple cannon barrel (tools/ai/gen_grapple_art.py)",
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "radaraddon:block/grapple_barrel_side",
+    "side": "radaraddon:block/grapple_barrel_side",
+    "top": "radaraddon:block/grapple_barrel_top",
+    "bottom": "radaraddon:block/grapple_bottom",
+    "bore": "radaraddon:block/grapple_bore",
+    "hi": "radaraddon:block/grapple_bevel_hi",
+    "lo": "radaraddon:block/grapple_bevel_lo",
+    "wire": "radaraddon:block/grapple_wire",
+    "wire_top": "radaraddon:block/grapple_wire_top"
+  },
+  "elements": [
+    {
+      "name": "tube_x",
+      "from": [
+        4,
+        0,
+        5
+      ],
+      "to": [
+        12,
+        16,
+        11
+      ],
+      "faces": {
+        "east": {
+          "texture": "#side",
+          "uv": [
+            5,
+            0,
+            11,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            11,
+            0,
+            5,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#bore",
+          "uv": [
+            4,
+            5,
+            12,
+            11
+          ]
+        },
+        "up": {
+          "texture": "#bore",
+          "uv": [
+            4,
+            5,
+            12,
+            11
+          ]
+        }
+      }
+    },
+    {
+      "name": "tube_z",
+      "from": [
+        5,
+        -0.05,
+        4
+      ],
+      "to": [
+        11,
+        16.05,
+        12
+      ],
+      "faces": {
+        "south": {
+          "texture": "#top",
+          "uv": [
+            5,
+            0,
+            11,
+            16
+          ]
+        },
+        "north": {
+          "texture": "#bottom",
+          "uv": [
+            5,
+            0,
+            11,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#bore",
+          "uv": [
+            5,
+            4,
+            11,
+            12
+          ]
+        },
+        "up": {
+          "texture": "#bore",
+          "uv": [
+            5,
+            4,
+            11,
+            12
+          ]
+        }
+      }
+    },
+    {
+      "name": "tube_bevel_ne",
+      "from": [
+        10.5429,
+        -0.1,
+        10.8964
+      ],
+      "to": [
+        11.9571,
+        16.1,
+        11.6036
+      ],
+      "faces": {
+        "north": {
+          "texture": "#hi",
+          "uv": [
+            4.0428999999999995,
+            0,
+            5.4571000000000005,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#hi",
+          "uv": [
+            10.5429,
+            0,
+            11.9571,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#hi",
+          "uv": [
+            4.3964,
+            0,
+            5.1036,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#hi",
+          "uv": [
+            10.8964,
+            0,
+            11.6036,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#hi",
+          "uv": [
+            10.5429,
+            10.8964,
+            11.9571,
+            11.6036
+          ]
+        },
+        "down": {
+          "texture": "#hi",
+          "uv": [
+            10.5429,
+            4.3964,
+            11.9571,
+            5.1036
+          ]
+        }
+      },
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          11.25,
+          8.0,
+          11.25
+        ]
+      }
+    },
+    {
+      "name": "tube_bevel_nw",
+      "from": [
+        4.0429,
+        -0.1,
+        10.8964
+      ],
+      "to": [
+        5.4571,
+        16.1,
+        11.6036
+      ],
+      "faces": {
+        "north": {
+          "texture": "#hi",
+          "uv": [
+            10.5429,
+            0,
+            11.9571,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#hi",
+          "uv": [
+            4.0429,
+            0,
+            5.4571,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#hi",
+          "uv": [
+            4.3964,
+            0,
+            5.1036,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#hi",
+          "uv": [
+            10.8964,
+            0,
+            11.6036,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#hi",
+          "uv": [
+            4.0429,
+            10.8964,
+            5.4571,
+            11.6036
+          ]
+        },
+        "down": {
+          "texture": "#hi",
+          "uv": [
+            4.0429,
+            4.3964,
+            5.4571,
+            5.1036
+          ]
+        }
+      },
+      "rotation": {
+        "angle": -45,
+        "axis": "y",
+        "origin": [
+          4.75,
+          8.0,
+          11.25
+        ]
+      }
+    },
+    {
+      "name": "tube_bevel_se",
+      "from": [
+        10.5429,
+        -0.1,
+        4.3964
+      ],
+      "to": [
+        11.9571,
+        16.1,
+        5.1036
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lo",
+          "uv": [
+            4.0428999999999995,
+            0,
+            5.4571000000000005,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#lo",
+          "uv": [
+            10.5429,
+            0,
+            11.9571,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#lo",
+          "uv": [
+            10.8964,
+            0,
+            11.6036,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#lo",
+          "uv": [
+            4.3964,
+            0,
+            5.1036,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#lo",
+          "uv": [
+            10.5429,
+            4.3964,
+            11.9571,
+            5.1036
+          ]
+        },
+        "down": {
+          "texture": "#lo",
+          "uv": [
+            10.5429,
+            10.8964,
+            11.9571,
+            11.6036
+          ]
+        }
+      },
+      "rotation": {
+        "angle": -45,
+        "axis": "y",
+        "origin": [
+          11.25,
+          8.0,
+          4.75
+        ]
+      }
+    },
+    {
+      "name": "tube_bevel_sw",
+      "from": [
+        4.0429,
+        -0.1,
+        4.3964
+      ],
+      "to": [
+        5.4571,
+        16.1,
+        5.1036
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lo",
+          "uv": [
+            10.5429,
+            0,
+            11.9571,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#lo",
+          "uv": [
+            4.0429,
+            0,
+            5.4571,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#lo",
+          "uv": [
+            10.8964,
+            0,
+            11.6036,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#lo",
+          "uv": [
+            4.3964,
+            0,
+            5.1036,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#lo",
+          "uv": [
+            4.0429,
+            4.3964,
+            5.4571,
+            5.1036
+          ]
+        },
+        "down": {
+          "texture": "#lo",
+          "uv": [
+            4.0429,
+            10.8964,
+            5.4571,
+            11.6036
+          ]
+        }
+      },
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          4.75,
+          8.0,
+          4.75
+        ]
+      }
+    },
+    {
+      "name": "wire",
+      "from": [
+        7.25,
+        0,
+        11.5
+      ],
+      "to": [
+        8.75,
+        16,
+        12.75
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wire",
+          "uv": [
+            3.25,
+            0,
+            4.5,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#wire",
+          "uv": [
+            4.5,
+            0,
+            3.25,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#wire_top",
+          "uv": [
+            7.25,
+            0,
+            8.75,
+            16
+          ]
+        }
+      }
+    }
+  ]
+}

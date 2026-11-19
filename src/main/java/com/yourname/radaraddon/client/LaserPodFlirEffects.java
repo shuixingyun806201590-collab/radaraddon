@@ -32,6 +32,12 @@ public final class LaserPodFlirEffects {
     private static final Minecraft MC=Minecraft.getInstance();
     private static final ResourceLocation POST=new ResourceLocation("radaraddon","shaders/post/flir.json");
     private static final ResourceLocation POST_BHOT=new ResourceLocation("radaraddon","shaders/post/flir_bhot.json");
+    /** SCOPE-M1 (card 3.6): the M1 sight's green, scan-lined, coarse look (same program, other uniform values). */
+    private static final ResourceLocation POST_M1=new ResourceLocation("radaraddon","shaders/post/flir_m1.json");
+    private static final ResourceLocation POST_M1_BHOT=new ResourceLocation("radaraddon","shaders/post/flir_m1_bhot.json");
+    /** SCOPE-M1 (review L4): one chain per look {pod white, pod black, M1 white, M1 black}, kept; {@link #chain} is the one in use. */
+    private static final PostChain[] CHAINS=new PostChain[4];
+    private static int chainKey=-1;
     /** Display polarity only (white-hot / black-hot); the server's IR channel is unchanged. */
     private static boolean blackHot;
     private static final ThermalSurfaceCache SURFACES=new ThermalSurfaceCache();
@@ -51,30 +57,53 @@ public final class LaserPodFlirEffects {
         if(MissileChaseFeedCapture.isCapturing())return false;
         if(MissileChaseCamController.isActive())return MissileChaseCamController.isThermalSeeker();
         return LaserPodClientController.isActive()&&LaserPodClientController.isFlirMode()
-                ||CannonScopeClientController.isModernThermal()||RcwsFeedCapture.thermalActive()
+                ||m1Active()||RcwsFeedCapture.thermalActive()
                 ||WingmanEoFeedCapture.isCapturing()&&DroneStationTgpKeys.flirWanted();
+    }
+    /**
+     * SCOPE-M1 (card 3.6, 7 Q7): an M1 sight shows its thermal channel - the crew's (after its cooling) or a lone modern scope's.
+     */
+    public static boolean m1Active(){
+        return com.yourname.radaraddon.crew.client.CrewGunView.m1Thermal()&&com.yourname.radaraddon.crew.client.CrewGunView.m1ThermalAge()>=com.yourname.radaraddon.crew.client.CrewM1Hud.COOL_TICKS
+                ||CannonScopeClientController.isModernThermal();
+    }
+    /** SCOPE-M1: black hot for the M1 look comes from the sight itself; the pod's own choice stays its own. */
+    private static int wantKey(){
+        if(m1Active()){
+            boolean bh=com.yourname.radaraddon.crew.client.CrewGunView.m1Thermal()?com.yourname.radaraddon.crew.client.CrewGunView.m1BlackHot():CannonScopeClientController.loneBlackHot();
+            return bh?3:2;
+        }
+        return blackHot?1:0;
     }
     public static boolean drawingMask(){return drawing;}
     public static boolean isBlackHot(){return blackHot;}
     public static void setBlackHot(boolean value){
         // Rebuild only the post chain; the surface heat cache is built over many frames and stays valid.
-        if(blackHot!=value){blackHot=value;if(chain!=null)chain.close();chain=null;owner=null;maskReady=false;}
+        if(blackHot!=value){blackHot=value;maskReady=false;}   // SCOPE-M1 L4: the other chain is picked (kept), not rebuilt
     }
     public static void onFlirChanged(boolean enabled){if(!enabled)destroy();}
     public static void resetChainFailure(){failed=false;FAILED_RENDERERS.clear();ThermalRenderTypes.reset();destroy();}
-    private static void destroy(){if(chain!=null)chain.close();chain=null;owner=null;maskReady=false;SURFACES.reset();}
+    private static void destroy(){for(int i=0;i<CHAINS.length;i++){if(CHAINS[i]!=null)CHAINS[i].close();CHAINS[i]=null;}chain=null;chainKey=-1;owner=null;maskReady=false;SURFACES.reset();}
     private static boolean ensure(){
         if(resources!=MC.getResourceManager()||world!=MC.level){resources=MC.getResourceManager();world=MC.level;failed=false;destroy();}
         RenderTarget main=MC.getMainRenderTarget();
         if(chain!=null&&owner!=main)destroy();
         if(failed)return false;
         try{
-            if(chain==null){
-                chain=new PostChain(MC.getTextureManager(),MC.getResourceManager(),main,blackHot?POST_BHOT:POST);owner=main;width=height=0;
-                PostChain built=chain;
+            int key=wantKey();
+            if(CHAINS[key]==null){
+                ResourceLocation res=key==0?POST:key==1?POST_BHOT:key==2?POST_M1:POST_M1_BHOT;
+                PostChain built=new PostChain(MC.getTextureManager(),MC.getResourceManager(),main,res);
+                built.resize(main.width,main.height);
                 ThermalDhDepth.attach(built,()->built.getTempTarget("scene").getDepthTextureId(),main.width,main.height);
+                CHAINS[key]=built;
             }
-            if(width!=main.width||height!=main.height){width=main.width;height=main.height;chain.resize(width,height);}
+            owner=main;
+            if(key!=chainKey){chain=CHAINS[key];chainKey=key;maskReady=false;width=main.width;height=main.height;}
+            if(width!=main.width||height!=main.height){
+                width=main.width;height=main.height;
+                for(PostChain c:CHAINS)if(c!=null)c.resize(width,height);
+            }
             return true;
         }catch(Exception e){fail("initialize",e);return false;}
     }

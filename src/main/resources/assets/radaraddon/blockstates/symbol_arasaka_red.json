@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/symbol_arasaka_red"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/symbol_arasaka_red",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/symbol_arasaka_red",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/symbol_arasaka_red",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "radaraddon:block/symbol_arasaka_red",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "radaraddon:block/symbol_arasaka_red",
+      "x": 90
+    }
+  }
+}

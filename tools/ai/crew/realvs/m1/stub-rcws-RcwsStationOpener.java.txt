@@ -1,0 +1,10 @@
+package com.yourname.radaraddon.rcws;
+/** scope-m1 bench stand-in: the station UI is not on the bench; logs the call (4.2#13 would see it). */
+public final class RcwsStationOpener {
+    private RcwsStationOpener() {}
+    public static volatile int opened;
+    public static void openFromBlock(net.minecraft.server.level.ServerPlayer player, net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos scopePos, net.minecraft.core.BlockPos stationPos) {
+        opened++;
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[M1-BENCH] RcwsStationOpener.openFromBlock {} -> {}", scopePos, stationPos);
+    }
+}

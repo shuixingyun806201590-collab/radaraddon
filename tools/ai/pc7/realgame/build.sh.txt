@@ -1,0 +1,22 @@
+#!/bin/bash
+# PC-7 A11b: the self-test mod - the real parachute sources (+ the client classes they use), stubs for the rest of the mod,
+# the runtime main class and the driver; compiled with official names, renamed to SRG for the game.
+set -e
+S=$(cd "$(dirname "$0")/.." && pwd)
+R=/home/user/radaraddon/src/main/java
+J=$R/com/yourname/radaraddon
+T=$S/rt
+rm -rf $T/out $T/jar && mkdir -p $T/out $T/jar
+export JAVA_TOOL_OPTIONS=
+javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$(cat $S/cp.txt)" -sourcepath "$T/src:$S/stubs:$R" -d $T/out \
+  $(find $T/src -name "*.java") $J/parachute/*.java $J/client/StaticLineCableRenderer.java $J/client/T5PackLayer.java $J/client/T5PackHumanoidLayer.java \
+  $J/client/ParachutePose.java $J/client/ParachuteRenderer.java $J/client/ParachuteClientSetup.java $J/client/ParachuteClientEvents.java \
+  $J/client/LandingRollRender.java $J/mixin/client/MixinHumanoidModelParachute.java 2>&1 | grep -v "^Note:" || true
+cp -r $T/out/* $T/jar/
+cp -r $T/res/* $T/jar/
+mkdir -p $T/jar/assets && (cd /home/user/radaraddon/src/main/resources/assets && tar cf - --exclude=radaraddon/sounds radaraddon) | (cd $T/jar/assets && tar xf -)
+printf 'Manifest-Version: 1.0\nMixinConfigs: mixins.radaraddon.json\n' > $T/manifest.txt
+(cd $T/jar && jar cfm ../pc7-official.jar ../manifest.txt . )
+java -jar $S/client/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input $T/pc7-official.jar --output $T/pc7.jar --names $S/official2srg.tsrg --lib $S/mc-forge-official.jar 2>&1 | tail -2
+mkdir -p $S/client/game/mods && cp $T/pc7.jar $S/client/game/mods/
+ls -la $T/pc7.jar

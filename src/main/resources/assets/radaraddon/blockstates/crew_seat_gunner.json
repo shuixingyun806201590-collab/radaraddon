@@ -1,0 +1,31 @@
+{
+  "variants": {
+    "carried=false,facing=north": {
+      "model": "radaraddon:block/crew_seat_gunner"
+    },
+    "carried=true,facing=north": {
+      "model": "radaraddon:block/crew_seat_carried"
+    },
+    "carried=false,facing=east": {
+      "model": "radaraddon:block/crew_seat_gunner",
+      "y": 90
+    },
+    "carried=true,facing=east": {
+      "model": "radaraddon:block/crew_seat_carried"
+    },
+    "carried=false,facing=south": {
+      "model": "radaraddon:block/crew_seat_gunner",
+      "y": 180
+    },
+    "carried=true,facing=south": {
+      "model": "radaraddon:block/crew_seat_carried"
+    },
+    "carried=false,facing=west": {
+      "model": "radaraddon:block/crew_seat_gunner",
+      "y": 270
+    },
+    "carried=true,facing=west": {
+      "model": "radaraddon:block/crew_seat_carried"
+    }
+  }
+}

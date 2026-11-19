@@ -1,0 +1,6 @@
+package com.yourname.radaraddon.world;
+import net.minecraft.core.BlockPos; import net.minecraft.world.level.block.entity.BlockEntity; import javax.annotation.Nullable;
+public class ExistingBlockEntities {
+	public static BlockEntity radarAction(@Nullable net.minecraft.server.level.ServerPlayer player, @Nullable BlockPos asked) { return null; }
+	public static boolean radarActionNear(@Nullable net.minecraft.server.level.ServerPlayer player, @Nullable BlockPos asked, @Nullable BlockEntity be) { return false; }
+}

@@ -1,0 +1,43 @@
+package com.yourname.radaraddon.selftest;
+
+import org.joml.Matrix3d;
+import org.joml.Quaterniond;
+import org.joml.Quaterniondc;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import org.valkyrienskies.core.api.ships.PhysShip;
+import org.valkyrienskies.core.api.ships.ShipForcesInducer;
+import org.valkyrienskies.core.impl.game.ships.PhysShipImpl;
+
+/**
+ * PA-1 acceptance 8 test-only: taxi the parked cabin along -x (nose) at {@link #speed} m/s, held level and just clear of the
+ * ground (holds its starting height), on the VS physics thread. Top-level (ship attachment).
+ */
+public final class ParaTaxiInducer implements ShipForcesInducer {
+    public volatile double holdY = Double.NaN, speed;
+    public volatile double lastSpeed;
+
+    @Override
+    public void applyForces(PhysShip ps) {
+        if (!(ps instanceof PhysShipImpl p)) return;
+        double m = p.getInertia().getShipMass();
+        Vector3dc pos = p.getPoseVel().getPos(), v = p.getPoseVel().getVel(), w = p.getPoseVel().getOmega();
+        Quaterniondc rot = p.getPoseVel().getRot();
+        if (Double.isNaN(holdY)) holdY = pos.y() + 0.15;
+        double ax = (-speed - v.x()) * 3, az = -v.z() * 3;
+        double ay = 10.0 + (holdY - pos.y()) * 60 - v.y() * 15;
+        Vector3d f = new Vector3d(ax * m, ay * m, az * m);
+        if (f.isFinite()) p.applyInvariantForce(f);
+        Quaterniond err = new Quaterniond().mul(new Quaterniond(rot).conjugate());
+        if (err.w() < 0) err.scale(-1);
+        err.normalize();
+        double half = Math.acos(Math.max(-1.0, Math.min(1.0, err.w()))), sh = Math.sin(half);
+        Vector3d e = sh < 1e-9 ? new Vector3d() : new Vector3d(err.x() / sh, err.y() / sh, err.z() / sh).mul(2 * half);
+        Vector3d alpha = e.mul(60.0).sub(new Vector3d(w).mul(15.0));
+        Matrix3d r = new Matrix3d().set(rot);
+        Matrix3d iw = new Matrix3d(r).mul(new Matrix3d(p.getInertia().getMomentOfInertiaTensor())).mul(new Matrix3d(r).transpose());
+        Vector3d torque = iw.transform(alpha);
+        if (torque.isFinite()) p.applyInvariantTorque(torque);
+        lastSpeed = Math.sqrt(v.x() * v.x() + v.z() * v.z());
+    }
+}

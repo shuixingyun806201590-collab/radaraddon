@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.shipyard;
+/** Self-test stand-in. */
+public final class InsuranceHooks { public static void onModDeleted(net.minecraft.server.MinecraftServer server, long shipId) {} }

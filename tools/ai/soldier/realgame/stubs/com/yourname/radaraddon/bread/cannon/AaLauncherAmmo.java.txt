@@ -1,0 +1,4 @@
+package com.yourname.radaraddon.bread.cannon;
+
+import net.minecraft.world.entity.Entity;
+public final class AaLauncherAmmo { public static void tagMissile(Entity e, int v) {} }

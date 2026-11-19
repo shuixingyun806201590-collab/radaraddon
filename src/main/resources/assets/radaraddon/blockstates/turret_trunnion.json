@@ -1,0 +1,662 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "carried": "true"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_carried"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "tan"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "tan",
+        "support": "right"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "tan",
+        "support": "right_back"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_back"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "tan",
+        "support": "right_front"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_front"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "tan",
+        "support": "left"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "tan",
+        "support": "left_back"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_back"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "tan",
+        "support": "left_front"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_front"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "green"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_green"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "green",
+        "support": "right"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_green"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "green",
+        "support": "right_back"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_back_green"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "green",
+        "support": "right_front"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_front_green"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "green",
+        "support": "left"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_green"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "green",
+        "support": "left_back"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_back_green"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "north",
+        "paint": "green",
+        "support": "left_front"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_front_green"
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "tan"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "tan",
+        "support": "right"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "tan",
+        "support": "right_back"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_back",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "tan",
+        "support": "right_front"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_front",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "tan",
+        "support": "left"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "tan",
+        "support": "left_back"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_back",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "tan",
+        "support": "left_front"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_front",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "green"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_green",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "green",
+        "support": "right"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_green",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "green",
+        "support": "right_back"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_back_green",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "green",
+        "support": "right_front"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_front_green",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "green",
+        "support": "left"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_green",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "green",
+        "support": "left_back"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_back_green",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "east",
+        "paint": "green",
+        "support": "left_front"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_front_green",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "tan"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "tan",
+        "support": "right"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "tan",
+        "support": "right_back"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_back",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "tan",
+        "support": "right_front"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_front",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "tan",
+        "support": "left"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "tan",
+        "support": "left_back"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_back",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "tan",
+        "support": "left_front"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_front",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "green"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_green",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "green",
+        "support": "right"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_green",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "green",
+        "support": "right_back"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_back_green",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "green",
+        "support": "right_front"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_front_green",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "green",
+        "support": "left"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_green",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "green",
+        "support": "left_back"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_back_green",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "south",
+        "paint": "green",
+        "support": "left_front"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_front_green",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "tan"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "tan",
+        "support": "right"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "tan",
+        "support": "right_back"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_back",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "tan",
+        "support": "right_front"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_front",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "tan",
+        "support": "left"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "tan",
+        "support": "left_back"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_back",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "tan",
+        "support": "left_front"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_front",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "green"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_green",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "green",
+        "support": "right"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_green",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "green",
+        "support": "right_back"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_back_green",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "green",
+        "support": "right_front"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_right_front_green",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "green",
+        "support": "left"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_green",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "green",
+        "support": "left_back"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_back_green",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "carried": "false",
+        "facing": "west",
+        "paint": "green",
+        "support": "left_front"
+      },
+      "apply": {
+        "model": "radaraddon:block/turret_trunnion_arm_left_front_green",
+        "y": 270
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+#!/bin/bash
+# PA-3 bench jar (P = source checkout, OUT = jar): the crew test mod + the real crew / hullwalk / para / parachute sources of P.
+# with the real crew / hullwalk / para / parachute (+ parachute client) sources of the pa2wt checkout (pa2files.sh).
+set -e
+W=/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/realgame
+P=${P:-/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/pa3wt}
+M=${MDIR:-$W/build/pa3mod}
+rm -rf $M && mkdir -p $M/java
+cp -r $W/testmods/crew/java/. $M/java/ && find $M/java -name T5PackHumanoidLayer.java -delete
+cp -r $W/testmods/crew/resources $M/resources
+python3 $W/pa2assets.py $P/src/main/resources/assets/radaraddon $M/resources/assets/radaraddon
+python3 - "$P" "$M" <<'PY'
+import json, sys
+P, M = sys.argv[1], sys.argv[2]
+for f in ("zh_cn", "en_us"):
+    real = json.load(open(f"{P}/src/main/resources/assets/radaraddon/lang/{f}.json", encoding="utf-8"))
+    p = f"{M}/resources/assets/radaraddon/lang/{f}.json"
+    d = json.load(open(p, encoding="utf-8"))
+    for k, v in real.items():
+        if k.startswith("para.radaraddon") or "parachute" in k or "static_line" in k or "jump_light" in k: d[k] = v
+    json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+PY
+cd $W && rm -f ${OUT:-testmods/pa3.jar} && MIXIN_CONFIGS=mixins.crewtest.json bash build_mod.sh $M ${OUT:-testmods/pa3.jar} $(PA2SRC=$P/src/main/java/com/yourname/radaraddon $W/pa2files.sh) 2>&1 | grep -E "error|COMPILE|warning: \[" -A3 | head -30
+zip -q -d ${OUT:-testmods/pa3.jar} 'com/verr1/*' || true
+ls -la ${OUT:-testmods/pa3.jar}

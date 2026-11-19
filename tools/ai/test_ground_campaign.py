@@ -150,6 +150,12 @@ def sources(overrides=None):
     overrides = overrides or {}
     files = [overrides.get(str(p), p) for p in tac.sources()]
     files += [overrides.get(str(p), p) for p in sorted(CAMP.glob("*.java"))]
+    # CREW-P2: the shared GroundBench drives a crew run through these pure classes (as test_ground_ai compiles them)
+    have = {Path(str(f)).resolve() for f in files}
+    for n in ("CrewDriveIntent", "CrewDriveRules", "CrewSeatAssign", "CrewAssignSeat", "CrewAssignCrew", "CrewAssignPick", "CrewRules", "backend/CrewWheelMapping"):
+        p = SRC / "crew" / f"{n}.java"
+        if p.resolve() not in have:
+            files.append(overrides.get(str(p), p))
     files.append(overrides.get(str(BENCH), BENCH))
     return files
 

@@ -1,0 +1,22 @@
+package com.yourname.radaraddon.selftest;
+
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.PhysShip;
+import org.valkyrienskies.core.api.ships.ShipForcesInducer;
+
+/** GRP-1 A3 driver: a constant world force on a hull every physics step while set (the "engine" of the test cases). */
+public final class GrappleVsPush implements ShipForcesInducer {
+	private volatile double fx, fy, fz;
+
+	public void set(double x, double y, double z) {
+		fx = x;
+		fy = y;
+		fz = z;
+	}
+
+	@Override
+	public void applyForces(PhysShip physShip) {
+		double x = fx, y = fy, z = fz;
+		if (x != 0 || y != 0 || z != 0) physShip.applyInvariantForce(new Vector3d(x, y, z));
+	}
+}

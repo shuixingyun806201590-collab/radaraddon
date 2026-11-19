@@ -1,0 +1,503 @@
+package com.yourname.radaraddon.selftest;
+
+import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.crew.CrewAmmoStore;
+import com.yourname.radaraddon.crew.CrewContent;
+import com.yourname.radaraddon.crew.backend.CrewAutoloaderBlock;
+import com.yourname.radaraddon.crew.backend.CrewAutoloaderBlockEntity;
+import com.yourname.radaraddon.crew.backend.CrewAutoloaderRules;
+import com.yourname.radaraddon.turret.TurretAssembler;
+import com.yourname.radaraddon.turret.TurretGunPort;
+import com.yourname.radaraddon.turret.TurretLease;
+import com.yourname.radaraddon.turret.TurretRegistry;
+import com.yourname.radaraddon.turret.TurretRingBlockEntity;
+import com.yourname.radaraddon.turret.TurretTrunnionBlockEntity;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.registries.ForgeRegistries;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+/**
+ * CREW-L1 v4 demo / verification (-Dcrew.l1demo; -Dcrew.l1cam=side|tour; -Dcrew.l1edge=edge|save|reload; -Dcrew.l1size=3|4).
+ * The user's turret (scratchpad/nbtin/paota.nbt, structure coordinates S): ring (4,0,1), a 3 x 3 plank floor (4..6, 1, 0..2);
+ * v4 (user 11-18 "必须加在上面 … 你的视频向上移动两格"): the carousel stands ON that floor (layer 2), centred on the turret's column
+ * - placed with the real item ({@link com.yourname.radaraddon.crew.backend.CrewAutoloaderItem}, clicked on the floor's corner,
+ * it centres itself on the trunnion's column) - a plank stand in its hollow centre carries the trunnion (5,3,1) facing west,
+ * so the gun (breech (5,4,1), two chambers, three built-up barrels west) sits two layers over the carousel; the gunner's seat
+ * moved off the carousel's ring to (5,2,-2) (one cell clear of it: the carousel is drawn 0.28 past its footprint), a chest of
+ * spare rounds at (6,2,-2) (the carousel refills from the turret's stores).
+ * The modern scope is not on this bench (its block is not registered here). Modes:
+ * <ul>
+ *   <li>side: one camera low from the side, cycles at turret yaw 0 (the 30 s clip);</li>
+ *   <li>tour: at turret yaw 0 / 90 / 180 / 270 a cycle seen from the side-low, the rear-high and the top camera (the cameras
+ *   turn with the turret), and one traverse 0 -> 90 seen from a fixed camera high over the hull;</li>
+ *   <li>edge: stow in the middle of a cycle (clean abort, nothing lost / gained), activate again (a full cycle), an all-live
+ *   turret (TURRET's live_only refusal), then the cook-off (the carousel counted and emptied);</li>
+ *   <li>save / reload: a save in the middle of a cycle, then the next run loads it (KEEP save): contents kept, the cycle
+ *   restarts cleanly and loads.</li>
+ * </ul>
+ * Captions as CAP lines, cameras as CAM lines (frame sheets are cut from them), counts as COUNT lines. Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class CrewL1Demo {
+    private CrewL1Demo() {}
+
+    static final String P = "[L1D] ";
+    static long t0 = -1, shipId = -1;
+    static BlockPos o, S, ring, trun, al, chest;
+    static int lastPhase = -1, loads, shots;
+    static long loadedAt = -1;
+    static volatile boolean stopped;
+    public static volatile boolean hideGui;
+    public static volatile String cam = "";
+    public static volatile int camYaw;
+    static final int SIZE = Integer.getInteger("crew.l1size", 3);
+    static final String MODE = System.getProperty("crew.l1cam", "side");
+    static final String EDGE = System.getProperty("crew.l1edge", "");
+    static final int LOADS = Integer.getInteger("crew.l1loads", 3);
+    static final double[] YAWS = {0, 90, 180, 270};
+    static final String[] VIEWS = {"side", "rear", "top"};
+    /** tour: index of the cycle (0..11 -> yaw i / 3, view i % 3); -1 before the first. */
+    static int tourStep = -1;
+    static double yawWant = 0;
+    static boolean traversing;
+    static long traverseAt = -1, fireAt = -1;
+    /** edge: what has been done. */
+    static int edgeStep;
+    static long edgeAt;
+    static int countBefore = -1;
+
+    static CrewAutoloaderBlock BLOCK() {
+        return SIZE == 4 ? CrewContent.AUTOLOADER_LARGE : CrewContent.AUTOLOADER;
+    }
+
+    public static boolean on() {
+        return System.getProperty("crew.l1demo") != null;
+    }
+
+    static void say(String s) {
+        RadarAddonMod.LOGGER.info(P + s);
+    }
+
+    static void cap(String s) {
+        say("CAP " + System.currentTimeMillis() + " " + s);
+    }
+
+    static void camLine(String s) {
+        cam = s;
+        say("CAM " + System.currentTimeMillis() + " " + s);
+    }
+
+    static Object ship(ServerLevel level) {
+        for (var s : org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) if (s.getId() == shipId) return s;
+        return null;
+    }
+
+    static void put(ServerLevel level, DenseBlockPosSet set, BlockPos p, BlockState s) {
+        level.setBlock(p, s, 3);
+        set.add(p.getX(), p.getY(), p.getZ());
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (!on() || stopped || e.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.getPlayerList().getPlayers().isEmpty()) return;
+        ServerLevel level = server.overworld();
+        ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+        if (t0 < 0) t0 = level.getGameTime();
+        long t = level.getGameTime() - t0;
+        try {
+            if (EDGE.equals("reload")) reload(server, level, player, t);
+            else step(server, level, player, t);
+        } catch (Throwable ex) {
+            say("EXCEPTION t=" + t + ": " + ex);
+            for (StackTraceElement s : ex.getStackTrace()) say("   at " + s);
+            stop(server);
+        }
+        if (t > 9000 && !stopped) {
+            say("TIMEOUT");
+            stop(server);
+        }
+    }
+
+    static void stop(MinecraftServer server) {
+        say("END loads " + loads + " shots " + shots);
+        stopped = true;
+        server.halt(false);
+    }
+
+    /** Teleport the spectator to a point of the turret frame (as built, turned with the turret to {@code yaw}) looking at another. */
+    static void look(ServerLevel level, ServerPlayer player, Object ship, TurretRingBlockEntity r, Vec3 from, Vec3 at, double yaw) {
+        Vec3 f = CrewAutoloaderBlockEntity.turnedAt(r, new double[]{from.x, from.y, from.z}, yaw);
+        Vec3 a = CrewAutoloaderBlockEntity.turnedAt(r, new double[]{at.x, at.y, at.z}, yaw);
+        Vec3 c = VsPhysics.pointToWorld(ship, a, false), e = VsPhysics.pointToWorld(ship, f, false);
+        Vec3 d = c.subtract(e).normalize();
+        player.teleportTo(level, e.x, e.y - player.getEyeHeight(), e.z, (float) Math.toDegrees(Math.atan2(-d.x, d.z)), (float) -Math.toDegrees(Math.asin(d.y)));
+    }
+
+    /** The carousel's axis (as built) - the camera aims round it. */
+    static Vec3 axis() {
+        return Vec3.atCenterOf(S.offset(5, 2, 1)).add(0, -0.5, 0);
+    }
+
+    static void view(ServerLevel level, ServerPlayer player, Object ship, TurretRingBlockEntity r, String v, double yaw) {
+        Vec3 a = axis();
+        switch (v) {
+            case "side" -> look(level, player, ship, r, a.add(1.0, 2.0, 5.2), a.add(1.0, 1.5, 0), yaw);
+            case "rear" -> look(level, player, ship, r, a.add(6.6, 5.4, 2.6), a.add(1.0, 1.4, 0), yaw);
+            case "top" -> look(level, player, ship, r, a.add(0.9, 9.5, 0.4), a.add(0.9, 0.6, 0), yaw);
+            default -> look(level, player, ship, r, a.add(2.0, 11.0, 6.0), a.add(0, 0.5, 0), 0);     // fixed over the hull
+        }
+        camYaw = (int) Math.round(yaw);
+        camLine(v + "@" + Math.round(yaw));
+    }
+
+    static void build(ServerLevel level, ServerPlayer player) {
+        level.setDayTime(5000);
+        level.setWeatherParameters(6000, 0, false, false);
+        int x = (int) Math.floor(player.getX()) + 6, z = (int) Math.floor(player.getZ()) + 6;
+        o = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+        S = o.offset(0, 1, 2);
+        DenseBlockPosSet set = new DenseBlockPosSet();
+        for (int i = -3; i <= 10; i++) for (int k = -3; k <= 9; k++) put(level, set, o.offset(i, 0, k), Blocks.IRON_BLOCK.defaultBlockState());
+        put(level, set, S.offset(4, 0, 1), TurretRegistry.RING.get().defaultBlockState());
+        for (int i = 4; i <= 6; i++) for (int k = 0; k <= 2; k++) put(level, set, S.offset(i, 1, k), Blocks.OAK_PLANKS.defaultBlockState());   // paota's floor
+        for (int i = 5; i <= 6; i++) for (int k = -2; k <= -1; k++) put(level, set, S.offset(i, 1, k), Blocks.OAK_PLANKS.defaultBlockState());
+        put(level, set, S.offset(5, 2, 1), Blocks.OAK_PLANKS.defaultBlockState());   // the stand in the carousel's hollow
+        put(level, set, S.offset(5, 3, 1), TurretRegistry.TRUNNION.get().defaultBlockState().setValue(com.yourname.radaraddon.turret.TurretTrunnionBlock.FACING, Direction.WEST));
+        put(level, set, S.offset(5, 2, -2), CrewContent.SEAT_GUNNER.defaultBlockState().setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, Direction.WEST));
+        put(level, set, S.offset(6, 2, -2), Blocks.CHEST.defaultBlockState());
+        if (EDGE.equals("edge")) {                                        // a second ring: only live blocks on it (live_only)
+            BlockPos r2 = o.offset(-1, 1, 7);
+            put(level, set, r2, TurretRegistry.RING.get().defaultBlockState());
+            put(level, set, r2.above(), TurretRegistry.TRUNNION.get().defaultBlockState().setValue(com.yourname.radaraddon.turret.TurretTrunnionBlock.FACING, Direction.WEST));
+        }
+        shipId = ShipAssemblyKt.createNewShipWithBlocks(o.offset(3, 0, 3), set, level).getId();
+        say("ship " + shipId + " built (v4: the user's turret, the carousel on its floor)");
+    }
+
+    /** Ship-side setup (shipyard positions): the gun, the carousel by the real item, rounds, glue. */
+    static void fit(ServerLevel level, ServerPlayer player) {
+        Object ship = ship(level);
+        var box = ((org.valkyrienskies.core.api.ships.Ship) ship).getShipAABB();
+        BlockPos ring2 = null;
+        for (BlockPos p : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+            BlockState st = level.getBlockState(p);
+            if (st.is(TurretRegistry.RING.get())) {
+                if (level.getBlockState(p.above()).is(TurretRegistry.TRUNNION.get())) ring2 = p.immutable();
+                else ring = p.immutable();
+            }
+        }
+        S = ring.offset(-4, 0, -1);
+        trun = S.offset(5, 3, 1);
+        chest = S.offset(6, 2, -2);
+        var F = BlockStateProperties.FACING;
+        BlockPos c = trun.above();
+        BlockPos[] cells = {c, c.west(), c.west(2), c.west(3), c.west(4), c.west(5)};
+        level.setBlock(cells[0], rbasamoyai.createbigcannons.index.CBCBlocks.STEEL_QUICKFIRING_BREECH.getDefaultState().setValue(F, Direction.EAST), 3);
+        level.setBlock(cells[1], rbasamoyai.createbigcannons.index.CBCBlocks.STEEL_CANNON_CHAMBER.getDefaultState().setValue(F, Direction.WEST), 3);
+        level.setBlock(cells[2], rbasamoyai.createbigcannons.index.CBCBlocks.STEEL_CANNON_CHAMBER.getDefaultState().setValue(F, Direction.WEST), 3);
+        for (int k = 3; k < cells.length; k++) level.setBlock(cells[k], rbasamoyai.createbigcannons.index.CBCBlocks.BUILT_UP_STEEL_CANNON_BARREL.getDefaultState().setValue(F, Direction.WEST), 3);
+        for (BlockPos p : cells) rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlock.onPlace(level, p);
+        // the carousel: the real item clicked on the top of the floor's corner plank (4, 1, 0): it centres on the trunnion's column
+        ItemStack it = new ItemStack(BLOCK().asItem());
+        player.setItemInHand(InteractionHand.MAIN_HAND, it);
+        BlockPos floor = S.offset(4, 1, 0);
+        var res = it.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(floor).add(0, 0.5, 0), Direction.UP, floor, false)));
+        al = null;
+        for (BlockPos p : BlockPos.betweenClosed(S.offset(2, 2, -2), S.offset(8, 2, 4))) {
+            BlockState st = level.getBlockState(p);
+            if (st.getBlock() instanceof CrewAutoloaderBlock ab && st.getValue(ab.partProp()) == ab.ctrl()) al = p.immutable();
+        }
+        int cells8 = 0;
+        for (BlockPos p : BlockPos.betweenClosed(S.offset(2, 2, -2), S.offset(8, 2, 4))) if (level.getBlockState(p).getBlock() instanceof CrewAutoloaderBlock) cells8++;
+        say("item placement: " + res + ", controller " + al + " (" + (al == null ? "-" : rel(al)) + "), " + cells8 + " carousel cells, stand still a plank: "
+                + level.getBlockState(S.offset(5, 2, 1)).is(Blocks.OAK_PLANKS));
+        level.addFreshEntity(new SuperGlueEntity(level, new AABB(S.getX(), S.getY() + 1, S.getZ() - 2, S.getX() + 8, S.getY() + 5, S.getZ() + 3)));
+        IItemHandler h = handler(level, al);
+        int in = 0;
+        if (h != null) {
+            for (int i = 0; i < 8; i++) in += ins(h, new ItemStack(item(i % 2 == 0 ? "ap_shot" : "he_shell"), 1));
+            for (int i = 0; i < 8; i++) in += ins(h, rbasamoyai.createbigcannons.munitions.big_cannon.propellant.BigCartridgeBlockItem.getWithPower(CrewAmmoStore.FULL_POWER));
+        }
+        IItemHandler ch = handler(level, chest);
+        int spare = 0;
+        if (ch != null) {
+            for (int i = 0; i < 8; i++) spare += ins(ch, new ItemStack(item(i % 2 == 0 ? "he_shell" : "ap_shot"), 1));
+            for (int i = 0; i < 8; i++) spare += ins(ch, rbasamoyai.createbigcannons.munitions.big_cannon.propellant.BigCartridgeBlockItem.getWithPower(CrewAmmoStore.FULL_POWER));
+        }
+        say("yard: ring " + ring + " trunnion " + trun + " autoloader " + al + ", rounds in " + in + ", spare in the chest " + spare);
+        if (ring2 != null) {                                              // edge: the all-live turret
+            var asm = TurretAssembler.assemble(level, ring2);
+            say("EDGE all-live turret (ring + trunnion only): assembled " + asm.ok() + ", message " + (asm.message() == null ? "-" : asm.message().getString()));
+        }
+    }
+
+    static String rel(BlockPos p) {
+        BlockPos d = p.subtract(S);
+        return d.getX() + "," + d.getY() + "," + d.getZ();
+    }
+
+    static IItemHandler handler(ServerLevel level, BlockPos p) {
+        var be = p == null ? null : level.getBlockEntity(p);
+        return be == null ? null : be.getCapability(ForgeCapabilities.ITEM_HANDLER, null).orElse(null);
+    }
+
+    /** Live (unfired) rounds and charges lying about as items: none may appear from a stow or a cook-off. */
+    static int loose(ServerLevel level) {
+        int n = 0;
+        for (net.minecraft.world.entity.Entity e : level.getAllEntities())
+            if (e instanceof net.minecraft.world.entity.item.ItemEntity ie && com.yourname.radaraddon.turret.TurretAmmo.units(ie.getItem()) > 0) n += ie.getItem().getCount();
+        return n;
+    }
+
+    static int count(IItemHandler h) {
+        int n = 0;
+        if (h != null) for (int i = 0; i < h.getSlots(); i++) n += h.getStackInSlot(i).getCount();
+        return n;
+    }
+
+    /** Rounds + charges aboard (carousel + the turret's stores) and in the bore (a loaded QF breech: 1 per part in). */
+    static int total(ServerLevel level, TurretRingBlockEntity r) {
+        // the carousel and the chest's cell directly (a stowed turret lists no stores; active, the chest is carried and its
+        // cell is empty), plus the active turret's other stores
+        IItemHandler ca = handler(level, al), ch = handler(level, chest);
+        int n = count(ca) + count(ch);
+        for (IItemHandler h : TurretGunPort.stores(r)) if (h != ca && h != ch) n += count(h);
+        TurretTrunnionBlockEntity g = TurretGunPort.gun(r);
+        var port = g == null ? null : TurretGunPort.groundPort(level, ship(level), r, g);
+        int bore = port == null ? -1 : port.bore();
+        return n + Math.max(0, bore);
+    }
+
+    static void step(MinecraftServer server, ServerLevel level, ServerPlayer player, long t) {
+        if (t == 20) build(level, player);
+        if (t == 40) fit(level, player);
+        if (t == 50) ((TurretRingBlockEntity) level.getBlockEntity(ring)).requestToggle(null);
+        if (t < 100) return;
+        Object ship = ship(level);
+        TurretRingBlockEntity r = (TurretRingBlockEntity) level.getBlockEntity(ring);
+        TurretTrunnionBlockEntity g = TurretGunPort.gun(r);
+        CrewAutoloaderBlockEntity a = CrewAutoloaderBlockEntity.of(r);
+        if (t == 100) {
+            player.setGameMode(GameType.SPECTATOR);
+            hideGui = true;
+            say("active " + r.active() + ", gun " + (g != null) + ", autoloader of(ring) " + (a != null) + ", live " + r.isLive(al));
+            if (MODE.equals("tour")) {
+                tourStep = 0;
+                view(level, player, ship, r, VIEWS[0], 0);
+            } else view(level, player, ship, r, "side", 0);
+            cap("CREW-L1 自动装弹机 v4 · 转盘装在炮塔结构上 · 随炮塔转动 · 仿 T-72/T-90");
+        }
+        if (t == 140 && g != null) g.command(TurretLease.CREW, 8, TurretTrunnionBlockEntity.RATE_MAX);
+        if (t < 140) return;
+        long now = level.getGameTime();
+        TurretGunPort.hold(r, TurretLease.CREW, now);
+        if (traversing) {
+            r.command(TurretLease.CREW, yawWant, 30);
+            if (Math.abs(com.yourname.radaraddon.crew.backend.CrewAutoloaderGeom.shortest(r.yaw(), yawWant)) < 0.3 && now - traverseAt > 10) {
+                traversing = false;
+                say("turret at yaw " + Math.round(r.yaw()));
+                view(level, player, ship, r, VIEWS[tourStep % 3], yawWant);
+                fireAt = t + 15;
+            } else return;
+        }
+        // stowed (edge): of(ring) only knows a live carousel; the block entity is still there
+        if (a == null && !EDGE.isEmpty() && level.getBlockEntity(al) instanceof CrewAutoloaderBlockEntity x) a = x;
+        if (EDGE.equals("edge") || EDGE.equals("save")) {                  // also with the carousel gone (after the cook-off)
+            edge(server, level, player, r, g, a, t, a == null ? -9 : a.phase());
+            if (stopped) return;
+        }
+        if (a == null) return;
+        int ph = a.phase();
+        if (ph != lastPhase) {
+            say("phase " + lastPhase + " -> " + ph + " (t " + t + ")");
+            switch (ph) {
+                case CrewAutoloaderRules.SELECT -> cap("① 转盘转到所选弹种的卡盒（就近方向，先加速后减速）");
+                case CrewAutoloaderRules.TO_ANGLE -> cap("② 火炮回到装填角");
+                case CrewAutoloaderRules.LIFT_CASSETTE -> cap("③ 提升机托起整个卡盒，竖直升到炮闩后方");
+                case CrewAutoloaderRules.RAM_PROJECTILE -> cap("④ 链式推弹机推弹头入膛");
+                case CrewAutoloaderRules.STEP_TIER -> cap("⑤ 卡盒移一层，药筒对准炮闩");
+                case CrewAutoloaderRules.RAM_CHARGE -> cap("⑥ 推药筒");
+                case CrewAutoloaderRules.LOWER_CASSETTE -> cap("⑦ 空卡盒降回转盘");
+                case CrewAutoloaderRules.RETURN -> cap("⑧ 交还炮手");
+                default -> {
+                    if (lastPhase == CrewAutoloaderRules.RETURN) {
+                        loads++;
+                        loadedAt = t;
+                        cap("装填完成（第 " + loads + " 发）");
+                        say("COUNT after load " + loads + ": aboard+bore " + total(level, r) + ", carousel used units " + a.usedUnits());
+                    }
+                }
+            }
+            lastPhase = ph;
+        }
+        int want = MODE.equals("tour") ? YAWS.length * VIEWS.length : LOADS;
+        if (loadedAt > 0 && t == loadedAt + 30 && g != null) {
+            if (loads >= want) {
+                stop(server);
+                return;
+            }
+            g.command(TurretLease.CREW, 6, TurretTrunnionBlockEntity.RATE_MAX);
+            if (!MODE.equals("tour")) fireAt = loadedAt + 55;
+        }
+        if (MODE.equals("tour") && loadedAt > 0 && t == loadedAt + 40 && loads < want) {
+            tourStep = loads;                                               // the next cycle's camera (and yaw) before the shot
+            int yi = tourStep / VIEWS.length;
+            if (YAWS[yi] != yawWant) {
+                yawWant = YAWS[yi];
+                traversing = true;
+                traverseAt = now;
+                if (yi == 1) view(level, player, ship, r, "fixed", 0);       // the traverse 0 -> 90 seen from over the hull
+                say("traverse to " + yawWant);
+                cap("炮塔转到 " + Math.round(yawWant) + "°（自动装弹机随炮塔一起转）");
+            } else {
+                view(level, player, ship, r, VIEWS[tourStep % 3], yawWant);
+                fireAt = t + 15;
+            }
+        }
+        if (fireAt > 0 && t >= fireAt && !traversing && g != null && loads < want) {
+            fireAt = -1;
+            CrewAutoloaderBlockEntity.wantHe(r, loads % 2 == 1);
+            boolean f = g.fire(TurretLease.CREW);
+            shots++;
+            cap(a.roof() ? "开火 → 药筒底落进收集箱、顺抛壳道上升、顶部舱盖打开抛出" : "开火 → 药筒底落进收集箱、顺抛壳道上升、从敞开的炮塔顶抛出");
+            say("fire " + f + " (yaw " + Math.round(r.yaw()) + ")");
+        }
+    }
+
+    /** edge / save: stow in a cycle, activate again, cook-off; or save in a cycle and stop. */
+    static void edge(MinecraftServer server, ServerLevel level, ServerPlayer player, TurretRingBlockEntity r, TurretTrunnionBlockEntity g,
+                     CrewAutoloaderBlockEntity a, long t, int ph) {
+        if (edgeStep == 0 && ph == CrewAutoloaderRules.SELECT) {
+            countBefore = total(level, r);
+            say("COUNT at cycle start: aboard+bore " + countBefore + ", carousel " + count(handler(level, al)));
+            edgeStep = 1;
+        }
+        if (edgeStep == 1 && a != null && ph == CrewAutoloaderRules.LIFT_CASSETTE && a.phaseTicks() >= 8) {
+            if (EDGE.equals("save")) {
+                say("SAVE in the middle of a cycle: phase " + ph + ", carousel " + count(handler(level, al)) + ", aboard+bore " + total(level, r)
+                        + ", ring " + ring.toShortString() + ", autoloader " + al.toShortString() + ", ship " + shipId);
+                try {
+                    java.nio.file.Files.writeString(server.getServerDirectory().toPath().resolve("l1edge.txt"),
+                            ring.getX() + " " + ring.getY() + " " + ring.getZ() + " " + al.getX() + " " + al.getY() + " " + al.getZ() + " " + shipId + " " + total(level, r));
+                } catch (java.io.IOException e) {
+                    throw new RuntimeException(e);
+                }
+                server.saveEverything(true, true, true);
+                stopped = true;
+                server.halt(false);
+                return;
+            }
+            say("EDGE stow in the middle of a cycle (phase " + ph + ", cassette up)");
+            r.requestToggle(null);
+            edgeStep = 2;
+            edgeAt = t;
+        }
+        if (edgeStep == 2 && t - edgeAt == 60) {
+            int after = total(level, r);
+            say("COUNT after the stow: aboard+bore " + after + " (before " + countBefore + ") -> " + (after == countBefore ? "nothing lost or gained" : "MISMATCH")
+                    + "; phase " + ph + ", turret active " + r.active() + ", stowing " + r.stowing() + ", carousel " + count(handler(level, al))
+                    + ", chest " + count(handler(level, chest)) + ", loose live rounds " + loose(level));
+            edgeStep = 3;
+        }
+        if (edgeStep == 3 && t - edgeAt == 100) {
+            say("EDGE activate again");
+            r.requestToggle(null);
+            edgeStep = 4;
+        }
+        if (edgeStep == 4 && loads >= 1 && t == loadedAt + 20) {
+            BlockPos pivot = TurretAssembler.pivot(ring);
+            int units = count(handler(level, al));
+            say("EDGE cook-off: the carousel's stand-in pierced by a big round (carousel holds " + units + " items, chest " + count(handler(level, chest))
+                    + ", loose live rounds " + loose(level) + ")");
+            boolean b = r.breakBlock(al.subtract(pivot), null, true, 0.0);
+            say("breakBlock " + b);
+            edgeStep = 5;
+            edgeAt = t;
+        }
+        if (edgeStep == 5 && t - edgeAt == 40) {
+            IItemHandler h = handler(level, al);
+            say("COUNT after the cook-off: carousel " + count(h) + " items (block there: " + (level.getBlockState(al).getBlock() instanceof CrewAutoloaderBlock)
+                    + "), turret active " + (r != null && r.active()) + ", loose live rounds " + loose(level) + " -> "
+                    + (count(h) == 0 && loose(level) == 0 ? "the rounds went off (none left, none dropped)" : "ROUNDS LEFT"));
+            stop(server);
+        }
+    }
+
+    /** reload: the save of an "edge save" run loaded; contents kept, the cycle restarts and loads. */
+    static void reload(MinecraftServer server, ServerLevel level, ServerPlayer player, long t) {
+        if (t == 20) {
+            try {
+                String[] f = java.nio.file.Files.readString(server.getServerDirectory().toPath().resolve("l1edge.txt")).trim().split(" ");
+                ring = new BlockPos(Integer.parseInt(f[0]), Integer.parseInt(f[1]), Integer.parseInt(f[2]));
+                al = new BlockPos(Integer.parseInt(f[3]), Integer.parseInt(f[4]), Integer.parseInt(f[5]));
+                shipId = Long.parseLong(f[6]);
+                countBefore = Integer.parseInt(f[7]);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+            say("RELOAD: ring " + ring.toShortString() + ", autoloader " + al.toShortString() + ", saved aboard+bore " + countBefore);
+        }
+        if (t < 60 || ring == null) return;
+        if (!(level.getBlockEntity(ring) instanceof TurretRingBlockEntity r)) {
+            if (t % 40 == 0) say("waiting for the ring to load");
+            return;
+        }
+        CrewAutoloaderBlockEntity a = level.getBlockEntity(al) instanceof CrewAutoloaderBlockEntity x ? x : null;
+        if (t == 60 || t == 61) say("RELOAD t" + t + ": turret active " + r.active() + ", phase " + (a == null ? -9 : a.phase()) + ", carousel " + count(handler(level, al))
+                + ", aboard+bore " + total(level, r));
+        TurretGunPort.hold(r, TurretLease.CREW, level.getGameTime());
+        if (a == null) return;
+        int ph = a.phase();
+        if (ph != lastPhase) {
+            say("phase " + lastPhase + " -> " + ph + " (t " + t + ")");
+            if (lastPhase == CrewAutoloaderRules.RETURN && ph == CrewAutoloaderRules.IDLE) {
+                loads++;
+                say("COUNT after the reloaded cycle: aboard+bore " + total(level, r) + " (saved " + countBefore + ") -> " + (total(level, r) == countBefore ? "kept" : "MISMATCH"));
+                stop(server);
+            }
+            lastPhase = ph;
+        }
+        if (t > 1200) {
+            say("RELOAD no cycle finished");
+            stop(server);
+        }
+    }
+
+    static int ins(IItemHandler h, ItemStack s) {
+        for (int i = 0; i < h.getSlots(); i++) {
+            ItemStack rest = h.insertItem(i, s.copy(), false);
+            if (rest.isEmpty()) return 1;
+        }
+        return 0;
+    }
+
+    static net.minecraft.world.item.Item item(String id) {
+        return ForgeRegistries.ITEMS.getValue(new ResourceLocation("createbigcannons", id));
+    }
+}

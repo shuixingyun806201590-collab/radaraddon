@@ -1,0 +1,760 @@
+package com.yourname.radaraddon.selftest;
+
+import com.simibubi.create.AllBlocks;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.transition.ShipToCarriage;
+import com.yourname.radaraddon.transition.TransitionOutcome;
+import com.yourname.radaraddon.transition.rail.RailCarriageEntity;
+import com.yourname.radaraddon.transition.rail.RailCarriageState;
+import com.yourname.radaraddon.transition.rail.RailPath;
+import com.yourname.radaraddon.transition.rail.RailPose;
+import com.yourname.radaraddon.transition.rail.RailSelection;
+import com.yourname.radaraddon.transition.rail.RampShape;
+import com.yourname.radaraddon.transition.rail.SlideRailBlock;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+/**
+ * RAIL-1 / RAIL-2 real-game self-test (-Drail.test=1): Forge 47.2.0 client + integrated server, Create 0.5.1.j, Valkyrien
+ * Skies 2.3.0-beta.10, the real transition / rail sources.
+ * <ul>
+ *   <li>R: four staircases (a step every 1 / 2 / 4 / 8 rails) laid rail by rail; every rail's SLOPE = RampShape of its
+ *       line; a rail taken out and put back; a drive rail on a ramp; a buffer on a wedge.</li>
+ *   <li>C: an 8-long ship with a chest (a keel of slide rails) made a VS ship, selected, installed onto a 1:2 line, driven up
+ *       by a creative motor (0 RPM brake first), stopped by the buffer at the top, driven back down off the open low end
+ *       and turned back into a VS ship: blocks and chest items counted before / after; every second: no cell of the
+ *       structure inside a solid block, the pose's pitch and lift.</li>
+ *   <li>W: the player walks up the 1:1 ramp holding forward only (no jump).</li>
+ * </ul>
+ * Log: rail-test.log in the game directory; screenshots/.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class RailGameTest {
+	private static final boolean ON = System.getProperty("rail.test") != null;
+	private static final int X0 = 8;
+	private static final int[] LANE_N = {1, 2, 4, 8};
+	private static final int[] LANE_Z = {0, 12, 24, 36};
+	private static final int BUF_Z = 48, CAR_Z = 60;
+	private static PrintWriter log;
+	private static int pass, fail;
+	private static long start = -1, stepAt;
+	private static int step, sub;
+	private static boolean finished;
+	private static long due;
+	private static Vec3 eye, look;
+	private static int G;
+	private static int[][] laneH = new int[4][];
+	private static int[] carH, bufH;
+	private static int laid;
+	private static ServerShip ship;
+	private static int shipBlocks, shipItems;
+	private static RailCarriageEntity car;
+	private static BlockPos motor;
+	private static int motorRpm;
+	private static double uStart, uMax;
+	private static int inside, samples;
+	private static double maxLift, maxPitch;
+	private static long released;
+	private static int shots;
+	private static final List<String> hits = new ArrayList<>();
+
+	private RailGameTest() {}
+
+	// ---- logging ------------------------------------------------------------------------------------------------------------
+
+	private static void say(String s) {
+		try {
+			if (log == null) {
+				log = new PrintWriter(Files.newBufferedWriter(Minecraft.getInstance().gameDirectory.toPath().resolve("rail-test.log")), true);
+			}
+			String line = String.format(Locale.ROOT, "[%7.1f] %s", start < 0 ? 0.0 : (System.currentTimeMillis() - start) / 1000.0, s);
+			log.println(line);
+			RadarAddonMod.LOGGER.info("[RAIL test] {}", line);
+		} catch (Exception e) {
+			RadarAddonMod.LOGGER.error("[RAIL test] log", e);
+		}
+	}
+
+	private static void check(boolean ok, String what) {
+		if (ok) {
+			pass++;
+		} else {
+			fail++;
+		}
+		say((ok ? "PASS " : "FAIL ") + what);
+	}
+
+	/** A caption for the video: wall-clock time and text (the recorder lines it up). */
+	private static void caption(String text) {
+		say("CAPTION|" + System.currentTimeMillis() + "|" + text);
+	}
+
+	private static void shot(String name) {
+		Minecraft mc = Minecraft.getInstance();
+		say("shot " + name);
+		Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
+	}
+
+	private static void camera(double ex, double ey, double ez, double lx, double ly, double lz) {
+		eye = new Vec3(ex, ey, ez);
+		look = new Vec3(lx, ly, lz);
+	}
+
+	private static void place(IntegratedServer server) {
+		if (eye == null) {
+			return;
+		}
+		double dx = look.x - eye.x, dy = look.y - eye.y, dz = look.z - eye.z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+		float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			p.getAbilities().flying = true;
+			p.teleportTo(server.overworld(), eye.x, eye.y - 1.62, eye.z, yaw, pitch);
+		}
+	}
+
+	private static void run(IntegratedServer server, String c) {
+		server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), c));
+	}
+
+	private static boolean wait(double t, double seconds) {
+		if (stepAt < 0) {
+			stepAt = System.currentTimeMillis();
+		}
+		if (System.currentTimeMillis() - stepAt < seconds * 1000) {
+			return false;
+		}
+		stepAt = -1;
+		return true;
+	}
+
+	// ---- layouts ------------------------------------------------------------------------------------------------------------
+
+	private static int[] runs(int... hl) {
+		List<Integer> out = new ArrayList<>();
+		for (int i = 0; i < hl.length; i += 2) {
+			for (int k = 0; k < hl[i + 1]; k++) {
+				out.add(hl[i]);
+			}
+		}
+		return out.stream().mapToInt(Integer::intValue).toArray();
+	}
+
+	private static BlockPos rail(int i, int z, int[] h) {
+		return new BlockPos(X0 + i, G + h[i], z);
+	}
+
+	/** The staircase under a line: stone up to each rail's height - 1, three wide. */
+	private static void ground(ServerLevel level, int z, int[] h) {
+		for (int i = 0; i < h.length; i++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				for (int y = 0; y < h[i]; y++) {
+					level.setBlock(new BlockPos(X0 + i, G + y, z + dz), Blocks.STONE.defaultBlockState(), 3);
+				}
+			}
+		}
+	}
+
+	private static BlockState railState(Block b) {
+		return b.defaultBlockState().setValue(SlideRailBlock.AXIS, Direction.Axis.X);
+	}
+
+	/** Every rail of the line has its whole line's shape. */
+	private static String shapeErrors(ServerLevel level, int z, int[] h, int from, int to) {
+		int[] want = RampShape.shape(Arrays.copyOfRange(h, from, to));
+		StringBuilder bad = new StringBuilder();
+		for (int i = from; i < to; i++) {
+			BlockState s = level.getBlockState(rail(i, z, h));
+			if (!(s.getBlock() instanceof SlideRailBlock) || s.getValue(SlideRailBlock.SLOPE) != want[i - from]) {
+				bad.append(" ").append(i).append(":").append(s.getBlock() instanceof SlideRailBlock ? (int) s.getValue(SlideRailBlock.SLOPE) : -1)
+						.append("/").append(want[i - from]);
+			}
+		}
+		return bad.toString();
+	}
+
+	// ---- the ship -----------------------------------------------------------------------------------------------------------
+
+	private static void buildShip(ServerLevel level) {
+		DenseBlockPosSet set = new DenseBlockPosSet();
+		List<BlockPos> blocks = new ArrayList<>();
+		for (int x = 3; x <= 10; x++) {
+			BlockPos k = new BlockPos(X0 + x, G + 1, CAR_Z);
+			level.setBlock(k, railState(RadarAddonMod.SLIDE_RAIL.get()), 3);
+			blocks.add(k);
+			for (int dz = -1; dz <= 1; dz++) {
+				BlockPos d = new BlockPos(X0 + x, G + 2, CAR_Z + dz);
+				level.setBlock(d, Blocks.SPRUCE_PLANKS.defaultBlockState(), 3);
+				blocks.add(d);
+			}
+		}
+		for (int x = 6; x <= 7; x++) {
+			for (int y = 3; y <= 4; y++) {
+				BlockPos c = new BlockPos(X0 + x, G + y, CAR_Z);
+				level.setBlock(c, (y == 4 ? Blocks.WHITE_CONCRETE : Blocks.GLASS).defaultBlockState(), 3);
+				blocks.add(c);
+			}
+		}
+		BlockPos chest = new BlockPos(X0 + 4, G + 3, CAR_Z);
+		level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3);
+		blocks.add(chest);
+		if (level.getBlockEntity(chest) instanceof ChestBlockEntity c) {
+			c.setItem(0, new ItemStack(Items.IRON_INGOT, 32));
+			c.setItem(1, new ItemStack(Items.OAK_LOG, 16));
+			c.setItem(5, new ItemStack(Items.REDSTONE, 9));
+		}
+		for (BlockPos p : blocks) {
+			set.add(p.getX(), p.getY(), p.getZ());
+		}
+		shipBlocks = blocks.size();
+		shipItems = 32 + 16 + 9;
+		ship = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(X0 + 6, G + 2, CAR_Z), set, level);
+		say("ship " + ship.getId() + " made of " + shipBlocks + " blocks (keel of 8 slide rails, 8x3 deck, cabin, chest with " + shipItems + " items)");
+	}
+
+	/** Blocks and chest items of a ship, from its shipyard box. */
+	private static int[] count(ServerLevel level, Ship s) {
+		var b = s.getShipAABB();
+		int n = 0, items = 0;
+		if (b == null) {
+			return new int[] {0, 0};
+		}
+		for (int x = b.minX() - 1; x <= b.maxX() + 1; x++) {
+			for (int y = b.minY() - 1; y <= b.maxY() + 1; y++) {
+				for (int z = b.minZ() - 1; z <= b.maxZ() + 1; z++) {
+					BlockPos p = new BlockPos(x, y, z);
+					if (!level.getBlockState(p).isAir()) {
+						n++;
+					}
+					if (level.getBlockEntity(p) instanceof Container c) {
+						for (int i = 0; i < c.getContainerSize(); i++) {
+							items += c.getItem(i).getCount();
+						}
+					}
+				}
+			}
+		}
+		return new int[] {n, items};
+	}
+
+	private static BlockPos shipRail(ServerLevel level, Ship s) {
+		var b = s.getShipAABB();
+		List<BlockPos> rails = new ArrayList<>();
+		for (int x = b.minX(); x <= b.maxX(); x++) {
+			for (int y = b.minY(); y <= b.maxY(); y++) {
+				for (int z = b.minZ(); z <= b.maxZ(); z++) {
+					BlockPos p = new BlockPos(x, y, z);
+					if (level.getBlockState(p).getBlock() instanceof SlideRailBlock) {
+						rails.add(p);
+					}
+				}
+			}
+		}
+		rails.sort(Comparator.comparingInt(BlockPos::getX));
+		say("ship rails in the shipyard: " + rails.size());
+		return rails.size() > 3 ? rails.get(3) : null;
+	}
+
+	private static void setMotor(ServerLevel level, int rpm) {
+		BlockEntity be = level.getBlockEntity(motor);
+		ScrollValueBehaviour sv = be == null ? null : BlockEntityBehaviour.get(be, ScrollValueBehaviour.TYPE);
+		if (sv != null) {
+			sv.setValue(rpm);
+			motorRpm = rpm;
+			say("creative motor set to " + rpm + " RPM");
+		} else {
+			say("FAIL no creative motor behaviour at " + motor);
+			fail++;
+		}
+	}
+
+	@javax.annotation.Nullable
+	private static RailCarriageEntity findCar(ServerLevel level) {
+		List<RailCarriageEntity> l = level.getEntitiesOfClass(RailCarriageEntity.class, new AABB(X0 - 20, G - 10, CAR_Z - 20, X0 + 80, G + 30, CAR_Z + 20));
+		return l.isEmpty() ? null : l.get(0);
+	}
+
+	/** One sample of the carriage on the rail: cells inside solid blocks, pitch, lift above the rail top. */
+	private static String sample(ServerLevel level, RailCarriageEntity c) {
+		RailCarriageState st = c.state();
+		if (st.path == null || st.mode != RailCarriageState.ON_RAIL || c.getContraption() == null) {
+			return "not on the rail";
+		}
+		double[] q = c.rotation();
+		Vec3 e = c.position();
+		int bad = 0;
+		for (BlockPos l : c.getContraption().getBlocks().keySet()) {
+			double[] w = RailPose.carriageWorld(new double[] {e.x, e.y, e.z}, q, l.getX(), l.getY(), l.getZ());
+			for (double[] o : new double[][] {{0, -0.45, 0}, {0.45, -0.45, 0}, {-0.45, -0.45, 0}, {0, 0, 0}}) {
+				double[] pt = RailPose.carriageWorld(new double[] {e.x, e.y, e.z}, q, l.getX() + o[0], l.getY() + o[1], l.getZ() + o[2]);
+				BlockPos bp = BlockPos.containing(pt[0], pt[1], pt[2]);
+				BlockState bs = level.getBlockState(bp);
+				if (bs.getBlock() instanceof SlideRailBlock) {
+					continue;                  // the rails it rides on: their stepped boxes stand up to 1/4 above the rail top
+				}
+				VoxelShape s = bs.getCollisionShape(level, bp);
+				for (AABB box : s.toAabbs()) {
+					AABB a = box.move(bp).deflate(1.0e-3);
+					if (a.contains(pt[0], pt[1], pt[2])) {
+						bad++;
+						if (hits.size() < 10) {
+							hits.add(String.format(Locale.ROOT, "cell %s point (%.2f %.2f %.2f) in %s at %s", l.toShortString(), pt[0], pt[1], pt[2],
+									bs.getBlock(), bp.toShortString()));
+						}
+						break;
+					}
+				}
+			}
+		}
+		samples++;
+		inside += bad;
+		RailPath p = st.path;
+		double pitch = c.railPitch();
+		double lift = c.position().y + 0.5 - 0.5 - p.top(st.u);
+		maxPitch = Math.max(maxPitch, Math.abs(pitch));
+		return String.format(Locale.ROOT, "u %.2f v %.2f pitch %.3f (%.1f deg) rail top %.2f entity y %.2f (anchor lifted %.2f), points inside terrain %d", st.u, st.v,
+				pitch, Math.toDegrees(Math.atan(pitch)), p.top(st.u), e.y, e.y - p.top(st.u), bad);
+	}
+
+	// ---- the run ------------------------------------------------------------------------------------------------------------
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		if (!ON || finished || e.phase != TickEvent.Phase.END) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		try {
+			if (start < 0) {
+				if (mc.screen != null && mc.level == null) {
+					for (GuiEventListener l : mc.screen.children()) {
+						if (l instanceof Button b) {
+							String t = b.getMessage().getString();
+							if (t.contains("Know What") || t.contains("Proceed") || t.equals("Yes")) {
+								b.onPress();
+								return;
+							}
+						}
+					}
+				}
+				if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) {
+					return;
+				}
+				IntegratedServer server = mc.getSingleplayerServer();
+				start = System.currentTimeMillis();
+				say("in the world; Create " + net.minecraftforge.fml.ModList.get().getModContainerById("create").map(c -> c.getModInfo().getVersion().toString()).orElse("MISSING")
+						+ ", Valkyrien Skies " + net.minecraftforge.fml.ModList.get().getModContainerById("valkyrienskies").map(c -> c.getModInfo().getVersion().toString()).orElse("MISSING"));
+				run(server, "gamemode creative @p");
+				run(server, "time set noon");
+				run(server, "gamerule doDaylightCycle false");
+				run(server, "gamerule doMobSpawning false");
+				run(server, "weather clear");
+				mc.options.hideGui = true;
+				mc.getEntityRenderDispatcher().setRenderHitBoxes(true);       // F3+B: entity hitboxes (user 11-17)
+				say("F3+B on: entity hitboxes shown " + mc.getEntityRenderDispatcher().shouldRenderHitBoxes());
+				G = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, X0, 0);
+				say("ground (first air) y " + G + ", wall clock at start " + start);
+				caption("真实游戏（Forge 1.20.1 + Create 0.5.1.j + Valkyrien Skies 2.3）· RAIL-2 斜面滑轨实测");
+				camera(X0 + 10, G + 16, -20, X0 + 20, G, 26);
+				step = 0;
+				stepAt = System.currentTimeMillis() + 4000;
+				return;
+			}
+			IntegratedServer server = mc.getSingleplayerServer();
+			ServerLevel level = server.overworld();
+			double t = (System.currentTimeMillis() - start) / 1000.0;
+			if (stepAt > System.currentTimeMillis()) {
+				server.execute(() -> place(server));
+				return;
+			}
+			server.execute(() -> place(server));
+			switch (step) {
+				case 0 -> {
+					// R: the staircases' ground first
+					for (int k = 0; k < 4; k++) {
+						int n = LANE_N[k];
+						laneH[k] = runs(0, 6, 1, n, 2, n, 3, n, 4, 10);
+					}
+					bufH = runs(0, 6, 1, 1);
+					carH = runs(0, 14, 1, 2, 2, 2, 3, 2, 4, 16);
+					server.execute(() -> {
+						for (int k = 0; k < 4; k++) {
+							ground(level, LANE_Z[k], laneH[k]);
+						}
+						ground(level, BUF_Z, bufH);
+						ground(level, CAR_Z, carH);
+					});
+					say("R: staircases built (a step every 1 / 2 / 4 / 8 rails at z 0 / 12 / 24 / 36), rails go on one per tick");
+					caption("四条台阶：每 1 / 2 / 4 / 8 格升一格。逐格铺普通滑轨，滑轨自动连成斜坡");
+					laid = 0;
+					stepAt = -1;
+					step++;
+				}
+				case 1 -> {
+					// lay one rail per tick on every lane, like a player walking up
+					int i = laid++;
+					server.execute(() -> {
+						for (int k = 0; k < 4; k++) {
+							if (i < laneH[k].length) {
+								level.setBlock(rail(i, LANE_Z[k], laneH[k]), railState(RadarAddonMod.SLIDE_RAIL.get()), 3);
+							}
+						}
+						if (i < bufH.length) {
+							level.setBlock(rail(i, BUF_Z, bufH), railState(RadarAddonMod.SLIDE_RAIL.get()), 3);
+						}
+						if (i < carH.length) {
+							level.setBlock(rail(i, CAR_Z, carH), railState(RadarAddonMod.SLIDE_RAIL.get()), 3);
+						}
+					});
+					if (laid >= 40) {
+						step++;
+					}
+				}
+				case 2 -> {
+					if (!wait(t, 2.0)) return;
+					server.execute(() -> {
+						for (int k = 0; k < 4; k++) {
+							String err = shapeErrors(level, LANE_Z[k], laneH[k], 0, laneH[k].length);
+							check(err.isEmpty(), "R 1:" + LANE_N[k] + " laid rail by rail: every rail has its line's shape" + err);
+						}
+						String err = shapeErrors(level, CAR_Z, carH, 0, carH.length);
+						check(err.isEmpty(), "R carriage line (1:2) shaped" + err);
+					});
+					shot("R-01-overview");
+					step++;
+				}
+				case 3 -> {
+					if (!wait(t, 0.5)) return;
+					camera(X0 + 13, G + 3.5, LANE_Z[2] - 9, X0 + 13, G + 2.5, LANE_Z[2]);
+					caption("1:4 侧面：轨面一条直线，坡顶平台前 4 格接着上坡");
+					step++;
+				}
+				case 4 -> {
+					if (!wait(t, 2.5)) return;
+					shot("R-02-side-1-4");
+					camera(X0 + 9, G + 3.5, LANE_Z[0] - 8, X0 + 9, G + 2.5, LANE_Z[0]);
+					caption("1:1（45°）侧面");
+					step++;
+				}
+				case 5 -> {
+					if (!wait(t, 2.5)) return;
+					shot("R-03-side-1-1");
+					camera(X0 + 22, G + 4.5, LANE_Z[3] - 10, X0 + 22, G + 2.5, LANE_Z[3]);
+					caption("1:8（约 7°）侧面");
+					step++;
+				}
+				case 6 -> {
+					if (!wait(t, 2.5)) return;
+					shot("R-04-side-1-8");
+					camera(X0 + 3, G + 7, LANE_Z[1] - 7, X0 + 12, G + 2, LANE_Z[1] + 2);
+					caption("1:2 斜视：楔形滑轨（OBJ 模型）");
+					step++;
+				}
+				case 7 -> {
+					if (!wait(t, 2.5)) return;
+					shot("R-05-angle-1-2");
+					// take a rail out of the 1:4 ramp, then put it back
+					int[] h = laneH[2];
+					int i = 6 + 4 + 1;
+					server.execute(() -> {
+						level.setBlock(rail(i, LANE_Z[2], h), Blocks.AIR.defaultBlockState(), 3);
+						String a = shapeErrors(level, LANE_Z[2], h, 0, i), b = shapeErrors(level, LANE_Z[2], h, i + 1, h.length);
+						check(a.isEmpty() && b.isEmpty(), "R 1:4 rail " + i + " taken out: both halves re-shape as lines of their own" + a + b);
+					});
+					camera(X0 + 13, G + 3.5, LANE_Z[2] - 9, X0 + 13, G + 2.5, LANE_Z[2]);
+					caption("拆掉 1:4 坡中一格：两段各自重新成形");
+					step++;
+				}
+				case 8 -> {
+					if (!wait(t, 2.5)) return;
+					shot("R-06-1-4-gap");
+					caption("补回这一格：整条线恢复成一条坡；坡上换一格驱动座也成楔；端头楔上加挡车器");
+					int[] h = laneH[2];
+					int i = 6 + 4 + 1;
+					server.execute(() -> {
+						level.setBlock(rail(i, LANE_Z[2], h), railState(RadarAddonMod.SLIDE_RAIL.get()), 3);
+						String a = shapeErrors(level, LANE_Z[2], h, 0, h.length);
+						check(a.isEmpty(), "R 1:4 rail put back: the whole line has its shape again" + a);
+						// a drive rail on the 1:2 ramp, a buffer on a wedge
+						int[] h2 = laneH[1];
+						int j = 6 + 2 + 1;
+						level.setBlock(rail(j, LANE_Z[1], h2), railState(RadarAddonMod.SLIDE_RAIL_DRIVE.get()), 3);
+						String d = shapeErrors(level, LANE_Z[1], h2, 0, h2.length);
+						BlockState ds = level.getBlockState(rail(j, LANE_Z[1], h2));
+						check(d.isEmpty() && ds.getBlock() == RadarAddonMod.SLIDE_RAIL_DRIVE.get() && ds.getValue(SlideRailBlock.SLOPE) != 0,
+								"R a drive rail on the 1:2 ramp takes the wedge (slope " + ds.getValue(SlideRailBlock.SLOPE) + ")" + d);
+						BlockPos last = rail(bufH.length - 1, BUF_Z, bufH);
+						BlockState ls = level.getBlockState(last);
+						level.setBlock(last, ls.setValue(SlideRailBlock.END_STOP, true), 3);
+						BlockState after = level.getBlockState(last);
+						check(after.getValue(SlideRailBlock.END_STOP) && after.getValue(SlideRailBlock.SLOPE) == ls.getValue(SlideRailBlock.SLOPE)
+								&& RampShape.w(after.getValue(SlideRailBlock.SLOPE)) == 1, "R buffer on the 45 deg wedge at a line's end: the wedge stays (slope "
+								+ after.getValue(SlideRailBlock.SLOPE) + ")");
+					});
+					step++;
+				}
+				case 9 -> {
+					if (!wait(t, 2.5)) return;
+					shot("R-07-1-4-back");
+					camera(X0 + 9, G + 3, LANE_Z[1] - 6, X0 + 9, G + 2, LANE_Z[1]);
+					caption("1:2 坡上的驱动座（底座换安山机壳纹理）");
+					step++;
+				}
+				case 10 -> {
+					if (!wait(t, 2.5)) return;
+					shot("R-08-drive-on-ramp");
+					camera(X0 + 5, G + 3, BUF_Z - 5, X0 + 6, G + 1.5, BUF_Z);
+					caption("单独一级台阶 = 一格 45° 短坡，楔顶叠挡车器");
+					step++;
+				}
+				case 11 -> {
+					if (!wait(t, 2.5)) return;
+					shot("R-09-buffer-on-wedge");
+					// C: the carriage line - drive rail with a creative motor, buffer at the top end, the ship
+					motor = new BlockPos(X0 + 1, G - 1, CAR_Z);
+					server.execute(() -> {
+						level.setBlock(rail(1, CAR_Z, carH), railState(RadarAddonMod.SLIDE_RAIL_DRIVE.get()), 3);
+						level.setBlock(motor, AllBlocks.CREATIVE_MOTOR.getDefaultState().setValue(BlockStateProperties.FACING, Direction.UP), 3);
+						BlockPos top = rail(carH.length - 1, CAR_Z, carH);
+						level.setBlock(top, level.getBlockState(top).setValue(SlideRailBlock.END_STOP, true), 3);
+						buildShip(level);
+					});
+					camera(X0 + 10, G + 6, CAR_Z - 14, X0 + 12, G + 2, CAR_Z);
+					caption("一条 8 格长的 VS 船（龙骨是滑轨，带一箱 57 个物品）。1:2 坡，坡底驱动座下接创造马达");
+					step++;
+				}
+				case 12 -> {
+					if (!wait(t, 3.0)) return;
+					server.execute(() -> setMotor(level, 0));
+					shot("C-01-ship");
+					step++;
+				}
+				case 13 -> {
+					if (!wait(t, 1.0)) return;
+					server.execute(() -> {
+						ServerPlayer sp = server.getPlayerList().getPlayers().get(0);
+						Ship s = VSGameUtilsKt.getShipObjectWorld(level).getAllShips().getById(ship.getId());
+						int[] before = count(level, s);
+						say("ship before install: " + before[0] + " blocks, " + before[1] + " items in containers");
+						check(before[0] == shipBlocks && before[1] == shipItems, "C the VS ship holds the " + shipBlocks + " blocks and " + shipItems + " items");
+						BlockPos sr = shipRail(level, s);
+						RailSelection.select(sp, s.getId(), sr);
+						TransitionOutcome o = ShipToCarriage.install(sp, level, rail(6, CAR_Z, carH));
+						check(o.isOk(), "C install onto the ground rail: " + o);
+						car = findCar(level);
+						check(car != null, "C a rail carriage exists after the install");
+					});
+					step++;
+				}
+				case 14 -> {
+					if (!wait(t, 2.0)) return;
+					server.execute(() -> {
+						car = findCar(level);
+						if (car != null) {
+							uStart = car.state().u;
+							say("C settled: " + sample(level, car));
+						}
+						check(car != null && car.state().mode == RailCarriageState.ON_RAIL, "C the carriage settled onto the rail");
+						check(VSGameUtilsKt.getShipObjectWorld(level).getAllShips().getById(ship.getId()) == null, "C the VS ship is gone (one copy only)");
+						setMotor(level, 64);
+					});
+					caption("选中船上滑轨 → 装到地面滑轨：VS 船变成机械动力结构。马达 64 RPM，开始上坡");
+					shot("C-02-installed");
+					step++;
+					sub = 0;
+				}
+				case 15 -> {
+					// drive up; flip the motor once if it runs the wrong way; follow from the side
+					if (!wait(t, 0.5)) return;
+					sub++;
+					server.execute(() -> {
+						car = findCar(level);
+						if (car == null) {
+							return;
+						}
+						RailCarriageState st = car.state();
+						uMax = Math.max(uMax, st.u);
+						if (sub == 4 && st.u < uStart - 0.2) {
+							say("C running toward the low end: motor reversed");
+							setMotor(level, -motorRpm);
+						}
+						if (sub % 2 == 0) {
+							say("C up: " + sample(level, car));
+						}
+					});
+					if (car != null) {
+						double u = car.state().u;
+						camera(u, G + 5, CAR_Z - 13, u + 1, G + 3, CAR_Z);
+						if ((shots & 1) == 0 && u > X0 + 11) { shots |= 1; shot("C-03-foot"); caption("坡脚：按整条船身支撑，船头不扎地"); }
+						if ((shots & 2) == 0 && u > X0 + 17) { shots |= 2; shot("C-04-ramp"); caption("坡上：俯仰跟坡度（1:2 ≈ 26.6°）"); }
+						if ((shots & 4) == 0 && u > X0 + 22) { shots |= 4; shot("C-05-top"); caption("坡顶过渡，然后在岸端挡车器停住"); }
+					}
+					if (sub >= 34) {
+						step++;
+					}
+				}
+				case 16 -> {
+					server.execute(() -> {
+						car = findCar(level);
+						RailCarriageState st = car == null ? null : car.state();
+						double top = X0 + carH.length + RailPath.END_MARGIN;
+						check(st != null && st.u > X0 + 14 + 6 + 2 && Math.abs(st.v) < 0.05, String.format(Locale.ROOT,
+								"C climbed the 1:2 ramp and the buffer stopped it (u %.2f, v %.3f; line end %.1f)", st == null ? Double.NaN : st.u,
+								st == null ? Double.NaN : st.v, top));
+						check(samples > 0 && inside == 0, "C no point of the structure inside the terrain while running (" + samples + " samples, "
+								+ inside + " points inside" + (hits.isEmpty() ? "" : ": " + hits) + ")");
+						check(maxPitch > 0.4 && maxPitch < 0.6, String.format(Locale.ROOT, "C the pitch on the 1:2 ramp reached %.3f (0.5 = 26.6 deg)", maxPitch));
+						setMotor(level, -motorRpm);
+					});
+					caption("马达反转：开下坡，从敞开的低端滑出");
+					step++;
+					sub = 0;
+				}
+				case 17 -> {
+					// down and off the open low end
+					if (!wait(t, 0.5)) return;
+					sub++;
+					server.execute(() -> {
+						car = findCar(level);
+						if (car == null) {
+							if (released == 0) {
+								released = System.currentTimeMillis();
+								say("C the carriage left the rail at the open end");
+							}
+							return;
+						}
+						if (sub % 2 == 0) {
+							say("C down: " + sample(level, car));
+						}
+					});
+					if (car != null && released == 0) {
+						double u = car.state().u;
+						camera(u, G + 5, CAR_Z - 13, u - 1, G + 3, CAR_Z);
+						if ((shots & 8) == 0 && u < X0 + 24) { shots |= 8; shot("C-06-down"); }
+					}
+					if (released > 0 && System.currentTimeMillis() - released > 3000 || sub > 60) {
+						step++;
+					}
+				}
+				case 18 -> {
+					server.execute(() -> {
+						Ship found = null;
+						for (Ship s : VSGameUtilsKt.getAllShips(level)) {
+							var w = s.getWorldAABB();
+							if (w != null && w.maxX() > X0 - 15 && w.minX() < X0 + 10 && w.maxZ() > CAR_Z - 5 && w.minZ() < CAR_Z + 5) {
+								found = s;
+							}
+						}
+						check(released > 0 && found != null, "C turned back into a VS ship at the open end (ship " + (found == null ? "none" : found.getId()) + ")");
+						if (found != null) {
+							int[] after = count(level, found);
+							check(after[0] == shipBlocks && after[1] == shipItems, "C round trip conserved: " + after[0] + "/" + shipBlocks + " blocks, "
+									+ after[1] + "/" + shipItems + " items");
+						}
+					});
+					camera(X0 - 4, G + 6, CAR_Z - 12, X0 - 2, G + 1, CAR_Z);
+					caption("滑出低端 → 变回 VS 船：37 个方块、57 个物品一个不少");
+					step++;
+				}
+				case 19 -> {
+					if (!wait(t, 3.0)) return;
+					shot("C-07-ship-again");
+					// W: walk up the 1:1 ramp, forward only
+					eye = null;
+					caption("玩家只按前进、不跳，走上 1:1（45°）坡");
+					run(server, "gamemode survival @p");
+					server.execute(() -> {
+						ServerPlayer sp = server.getPlayerList().getPlayers().get(0);
+						sp.getAbilities().flying = false;
+						sp.onUpdateAbilities();
+						sp.teleportTo(level, X0 + 1.5, G + 1.05, LANE_Z[0] + 0.5, -90f, 15f);
+					});
+					step++;
+				}
+				case 20 -> {
+					if (!wait(t, 1.5)) return;
+					say(String.format(Locale.ROOT, "W start: player at %.2f %.2f %.2f", mc.player.getX(), mc.player.getY(), mc.player.getZ()));
+					sub = 0;
+					step++;
+				}
+				case 21 -> {
+					sub++;
+					mc.player.setYRot(-90f);
+					mc.player.setXRot(12f);
+					mc.options.keyUp.setDown(true);
+					mc.options.keyJump.setDown(false);
+					if (sub % 10 == 0) {
+						say(String.format(Locale.ROOT, "W walking: %.2f %.2f %.2f on ground %s", mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+								mc.player.onGround()));
+					}
+					if (sub == 30) shot("W-01-walking");
+					if (sub >= 120 || mc.player.getX() > X0 + 6 + 3 + 6) {
+						mc.options.keyUp.setDown(false);
+						double topY = G + 4 + 1;
+						check(mc.player.getY() >= topY - 0.01, String.format(Locale.ROOT,
+								"W the player walked up the 1:1 ramp without jumping (y %.2f, top %.1f, x %.2f)", mc.player.getY(), topY, mc.player.getX()));
+						shot("W-02-top");
+						step++;
+					}
+				}
+				default -> {
+					if (!wait(t, 2.0)) return;
+					say(String.format(Locale.ROOT, "RAIL_TEST done: %d pass, %d fail", pass, fail));
+					caption(String.format(Locale.ROOT, "自动判定：%d 项通过，%d 项失败", pass, fail));
+					finished = true;
+					due = System.currentTimeMillis() + 2000;
+				}
+			}
+		} catch (Throwable ex) {
+			say("FAIL exception " + ex);
+			RadarAddonMod.LOGGER.error("[RAIL test]", ex);
+			finished = true;
+			due = System.currentTimeMillis() + 1000;
+		}
+	}
+
+	@SubscribeEvent
+	public static void onEnd(TickEvent.ClientTickEvent e) {
+		if (ON && finished && due > 0 && e.phase == TickEvent.Phase.END && System.currentTimeMillis() > due) {
+			due = 0;
+			Minecraft.getInstance().stop();
+		}
+	}
+}

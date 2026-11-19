@@ -1,0 +1,51 @@
+package com.yourname.radaraddon;
+
+import com.yourname.radaraddon.transition.rail.RailCarriageEntity;
+import com.yourname.radaraddon.transition.rail.SlideRailBlock;
+import com.yourname.radaraddon.transition.rail.SlideRailDriveBlock;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+/** RAIL real-game self-test stand-in for the mod class: the slide rails and the rail carriage, registered as the real one does. */
+@Mod(RadarAddonMod.MOD_ID)
+public class RadarAddonMod {
+	public static final String MOD_ID = "radaraddon";
+	public static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
+	public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, MOD_ID);
+	public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MOD_ID);
+	public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, MOD_ID);
+	public static final RegistryObject<Block> SLIDE_RAIL = BLOCKS.register("slide_rail", SlideRailBlock::new);
+	public static final RegistryObject<Item> SLIDE_RAIL_ITEM = ITEMS.register("slide_rail", () -> new BlockItem(SLIDE_RAIL.get(), new Item.Properties()));
+	public static final RegistryObject<Block> SLIDE_RAIL_DRIVE = BLOCKS.register("slide_rail_drive", SlideRailDriveBlock::new);
+	public static final RegistryObject<Item> SLIDE_RAIL_DRIVE_ITEM = ITEMS.register("slide_rail_drive", () -> new BlockItem(SLIDE_RAIL_DRIVE.get(), new Item.Properties()));
+	public static final RegistryObject<EntityType<RailCarriageEntity>> RAIL_CARRIAGE = ENTITIES.register(
+			"rail_carriage",
+			() -> EntityType.Builder.<RailCarriageEntity>of(RailCarriageEntity::new, MobCategory.MISC)
+					.sized(1.0F, 1.0F)
+					.fireImmune()
+					.setShouldReceiveVelocityUpdates(false)
+					.setTrackingRange(160)
+					.setUpdateInterval(1)
+					.setCustomClientFactory((pkt, level) -> new RailCarriageEntity(pkt, level))
+					.clientTrackingRange(160)
+					.updateInterval(1)
+					.build("rail_carriage"));
+
+	public RadarAddonMod() {
+		IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+		BLOCKS.register(bus);
+		ITEMS.register(bus);
+		ENTITIES.register(bus);
+		com.yourname.radaraddon.bread.cannon.RadarAddonContraptionTypes.prepare();
+		LOGGER.info("[RAIL self-test] mod constructed, contraption type {}", com.yourname.radaraddon.bread.cannon.RadarAddonContraptionTypes.RAIL_CARRIAGE);
+	}
+}

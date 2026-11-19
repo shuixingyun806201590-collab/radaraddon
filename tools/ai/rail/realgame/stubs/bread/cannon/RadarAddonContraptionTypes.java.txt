@@ -1,0 +1,15 @@
+package com.yourname.radaraddon.bread.cannon;
+
+import com.simibubi.create.content.contraptions.ContraptionType;
+import net.minecraft.resources.ResourceLocation;
+
+/** Self-test stand-in: only the rail carriage's contraption type (as the real class registers it). */
+public final class RadarAddonContraptionTypes {
+	public static final ContraptionType RAIL_CARRIAGE = ContraptionType.register(
+			new ResourceLocation("radaraddon", "rail_carriage").toString(),
+			com.yourname.radaraddon.transition.rail.RailCarriageContraption::new);
+
+	private RadarAddonContraptionTypes() {}
+
+	public static void prepare() {}
+}

@@ -1,110 +1,182 @@
 {
   "variants": {
-    "face=floor,facing=north,large=false": {
+    "face=floor,facing=north,large=false,carried=false": {
       "model": "radaraddon:block/h_eshellrack"
     },
-    "face=floor,facing=east,large=false": {
+    "face=floor,facing=north,large=false,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=floor,facing=east,large=false,carried=false": {
       "model": "radaraddon:block/h_eshellrack",
       "y": 90
     },
-    "face=floor,facing=south,large=false": {
+    "face=floor,facing=east,large=false,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=floor,facing=south,large=false,carried=false": {
       "model": "radaraddon:block/h_eshellrack",
       "y": 180
     },
-    "face=floor,facing=west,large=false": {
+    "face=floor,facing=south,large=false,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=floor,facing=west,large=false,carried=false": {
       "model": "radaraddon:block/h_eshellrack",
       "y": 270
     },
-    "face=wall,facing=north,large=false": {
+    "face=floor,facing=west,large=false,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=wall,facing=north,large=false,carried=false": {
       "model": "radaraddon:block/h_eshellrack",
       "x": 90
     },
-    "face=wall,facing=east,large=false": {
+    "face=wall,facing=north,large=false,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=wall,facing=east,large=false,carried=false": {
       "model": "radaraddon:block/h_eshellrack",
       "x": 90,
       "y": 90
     },
-    "face=wall,facing=south,large=false": {
+    "face=wall,facing=east,large=false,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=wall,facing=south,large=false,carried=false": {
       "model": "radaraddon:block/h_eshellrack",
       "x": 90,
       "y": 180
     },
-    "face=wall,facing=west,large=false": {
+    "face=wall,facing=south,large=false,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=wall,facing=west,large=false,carried=false": {
       "model": "radaraddon:block/h_eshellrack",
       "x": 90,
       "y": 270
     },
-    "face=ceiling,facing=north,large=false": {
+    "face=wall,facing=west,large=false,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=ceiling,facing=north,large=false,carried=false": {
       "model": "radaraddon:block/h_eshellrack",
       "x": 180,
       "y": 180
     },
-    "face=ceiling,facing=east,large=false": {
+    "face=ceiling,facing=north,large=false,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=ceiling,facing=east,large=false,carried=false": {
       "model": "radaraddon:block/h_eshellrack",
       "x": 180,
       "y": 270
     },
-    "face=ceiling,facing=south,large=false": {
+    "face=ceiling,facing=east,large=false,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=ceiling,facing=south,large=false,carried=false": {
       "model": "radaraddon:block/h_eshellrack",
       "x": 180
     },
-    "face=ceiling,facing=west,large=false": {
+    "face=ceiling,facing=south,large=false,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=ceiling,facing=west,large=false,carried=false": {
       "model": "radaraddon:block/h_eshellrack",
       "x": 180,
       "y": 90
     },
-    "face=floor,facing=north,large=true": {
+    "face=ceiling,facing=west,large=false,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=floor,facing=north,large=true,carried=false": {
       "model": "radaraddon:block/h_eshellrackbig"
     },
-    "face=floor,facing=east,large=true": {
+    "face=floor,facing=north,large=true,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=floor,facing=east,large=true,carried=false": {
       "model": "radaraddon:block/h_eshellrackbig",
       "y": 90
     },
-    "face=floor,facing=south,large=true": {
+    "face=floor,facing=east,large=true,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=floor,facing=south,large=true,carried=false": {
       "model": "radaraddon:block/h_eshellrackbig",
       "y": 180
     },
-    "face=floor,facing=west,large=true": {
+    "face=floor,facing=south,large=true,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=floor,facing=west,large=true,carried=false": {
       "model": "radaraddon:block/h_eshellrackbig",
       "y": 270
     },
-    "face=wall,facing=north,large=true": {
+    "face=floor,facing=west,large=true,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=wall,facing=north,large=true,carried=false": {
       "model": "radaraddon:block/h_eshellrackbig",
       "x": 90
     },
-    "face=wall,facing=east,large=true": {
+    "face=wall,facing=north,large=true,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=wall,facing=east,large=true,carried=false": {
       "model": "radaraddon:block/h_eshellrackbig",
       "x": 90,
       "y": 90
     },
-    "face=wall,facing=south,large=true": {
+    "face=wall,facing=east,large=true,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=wall,facing=south,large=true,carried=false": {
       "model": "radaraddon:block/h_eshellrackbig",
       "x": 90,
       "y": 180
     },
-    "face=wall,facing=west,large=true": {
+    "face=wall,facing=south,large=true,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=wall,facing=west,large=true,carried=false": {
       "model": "radaraddon:block/h_eshellrackbig",
       "x": 90,
       "y": 270
     },
-    "face=ceiling,facing=north,large=true": {
+    "face=wall,facing=west,large=true,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=ceiling,facing=north,large=true,carried=false": {
       "model": "radaraddon:block/h_eshellrackbig",
       "x": 180,
       "y": 180
     },
-    "face=ceiling,facing=east,large=true": {
+    "face=ceiling,facing=north,large=true,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=ceiling,facing=east,large=true,carried=false": {
       "model": "radaraddon:block/h_eshellrackbig",
       "x": 180,
       "y": 270
     },
-    "face=ceiling,facing=south,large=true": {
+    "face=ceiling,facing=east,large=true,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=ceiling,facing=south,large=true,carried=false": {
       "model": "radaraddon:block/h_eshellrackbig",
       "x": 180
     },
-    "face=ceiling,facing=west,large=true": {
+    "face=ceiling,facing=south,large=true,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
+    },
+    "face=ceiling,facing=west,large=true,carried=false": {
       "model": "radaraddon:block/h_eshellrackbig",
       "x": 180,
       "y": 90
+    },
+    "face=ceiling,facing=west,large=true,carried=true": {
+      "model": "radaraddon:block/ammo_magazine_carried"
     }
   }
 }

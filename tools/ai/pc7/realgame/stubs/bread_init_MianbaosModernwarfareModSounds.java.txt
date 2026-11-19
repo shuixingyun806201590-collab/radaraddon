@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.bread.init;
+import net.minecraft.sounds.SoundEvent; import net.minecraftforge.registries.RegistryObject;
+public class MianbaosModernwarfareModSounds { public static final RegistryObject<SoundEvent> MISSILELAUNCH = null; }

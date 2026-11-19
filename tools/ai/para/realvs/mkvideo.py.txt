@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""mkvideo.py raw.mp4 t0file log out.mp4 title [lead_s] [tail_s]
+Captions: log lines 'CAP <epoch ms> <text>' (from the test drivers). Each caption shows until the next one (max 8 s).
+The video is cut from (first caption - lead) to (last caption + tail); the title stays in the top-left corner."""
+import subprocess, sys, re
+
+raw, t0f, log, out, title = sys.argv[1:6]
+lead = float(sys.argv[6]) if len(sys.argv) > 6 else 4
+tail = float(sys.argv[7]) if len(sys.argv) > 7 else 5
+t0 = int(open(t0f).read().strip()) / 1000.0
+caps = []
+for line in open(log, encoding='utf-8'):
+    m = re.search(r'CAP (\d{13}) (.*)$', line)
+    if m:
+        caps.append((int(m.group(1)) / 1000.0 - t0, m.group(2).strip()))
+if not caps:
+    sys.exit('no captions in ' + log)
+dur = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', raw]).decode())
+start = max(0.0, caps[0][0] - lead)
+end = min(dur, caps[-1][0] + tail)
+
+
+def ts(x):
+    x = max(0.0, x)
+    h = int(x // 3600); m = int(x % 3600 // 60); s = x % 60
+    return '%d:%02d:%05.2f' % (h, m, s)
+
+
+ass = ['[Script Info]', 'ScriptType: v4.00+', 'PlayResX: 1280', 'PlayResY: 720', '',
+       '[V4+ Styles]',
+       'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+       'Style: Cap,WenQuanYi Zen Hei,34,&H00FFFFFF,&H00FFFFFF,&H00000000,&H90000000,0,0,0,0,100,100,0,0,3,10,0,2,40,40,36,1',
+       'Style: Title,WenQuanYi Zen Hei,24,&H0000E5FF,&H0000E5FF,&H00000000,&H90000000,0,0,0,0,100,100,0,0,3,8,0,7,24,24,20,1',
+       '', '[Events]', 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text']
+ass.append('Dialogue: 0,%s,%s,Title,,0,0,0,,%s' % (ts(0), ts(end - start), title))
+for i, (t, text) in enumerate(caps):
+    nxt = caps[i + 1][0] if i + 1 < len(caps) else end
+    a, b = t - start, min(nxt, t + float(__import__("os").environ.get("CAPMAX", "8"))) - start
+    ass.append('Dialogue: 0,%s,%s,Cap,,0,0,0,,%s' % (ts(a), ts(b), text))
+assf = out + '.ass'
+open(assf, 'w', encoding='utf-8').write('\n'.join(ass) + '\n')
+subprocess.check_call(['ffmpeg', '-y', '-loglevel', 'error', '-ss', '%.2f' % start, '-to', '%.2f' % end, '-i', raw,
+                       '-vf', 'setpts=PTS-STARTPTS,ass=' + assf, '-c:v', 'libx264', '-preset', 'slow', '-crf', '23',
+                       '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', out])
+print('%s: %.1f s (raw %.1f..%.1f), %d captions' % (out, end - start, start, end, len(caps)))

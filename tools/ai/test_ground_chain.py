@@ -186,6 +186,7 @@ def compile_and_run(javac, java, folder, mode, only=None, bridge_src=None, overr
     files = [gv1.WHEEL / f"{n}.java" for n in gv1.PURE_WHEEL] + [gv1.GROUND / f"{n}.java" for n in gv1.PURE_GROUND]
     files += sorted(NAV.glob("*.java")) + [bridge_src or BRIDGE, gv1.HULL, gv1.CAR_HULL, gv1.BENCH] + sorted(HARNESS.glob("*.java")) + [CHAIN]
     files += SIEGE
+    files += [gv1.CREW / f"{n}.java" for n in gv1.PURE_CREW]   # CREW-P2: the shared GroundBench drives a crew run through these
     if overrides:   # GV-10 变异：换掉导航 / 驾驶员里的一个文件
         files = [overrides.get(f, f) for f in files]
     out_dir = Path(folder) / "classes"

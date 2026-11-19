@@ -1,0 +1,7 @@
+package com.yourname.radaraddon.client.display;
+/** scope-m1 bench stand-in (thermal chain): this view is never active on the bench. */
+public final class RcwsFeedCapture {
+    private RcwsFeedCapture() {}
+    public static boolean thermalActive() { return false; }
+    public static boolean isCapturing() { return false; }
+}

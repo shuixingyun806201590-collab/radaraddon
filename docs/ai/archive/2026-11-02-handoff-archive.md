@@ -17,3 +17,23 @@
 - （最近结果，11-05 AGGR-1 移出）11-04 Claude：CITY-15–[23](../tasks/2026-11-04-city22-airport-facilities.md)+RAIL-1/KD-1/GV-16–18/PERF-2b/ONX-1已合，待验
 - 11-06 PERF-PHYS 为腾预算移出原文：扫射FX / GPT：[自有网格](../tasks/2026-10-29-strafe-impact-fx.md)已合78748922，实机待验。
 - 11-06 OBS-07 为腾预算移出原文：策划 / Claude Fable（**只写策划卡、审查任务卡**，用户 10-15 定）：PL-001/002/003/005 已拍板、PL-004 已拆卡（详见各卡第 7 段与 `docs/ai/reviews/2026-10-15-*-fable.md`）；10-15 裁决：R3 Grok 代 Opus 用户接受，K1 L 波段 5500/重录 S1，K2 2b 选①改山厚度，EW-03/04/06/07/08/09/10/11/12/14 可开工或可合、EW-05 修后开工。
+
+## 2026-11-17 自交接移出（整合会话，预算）
+- ACM 训练 / 本会话：[mix/coop/hall](docs/ai/tasks/2026-10-18-acm-train-mix-coop-hall.md) 海猴 `CA6D00D0…`。须新开 start。
+- ACM 机动牌 / 本会话：三九1+3 + [夹击](docs/ai/tasks/2026-10-18-acm-pair-pincer.md)+[夹心](docs/ai/tasks/2026-10-18-acm-pair-sandwich.md)。角色协调已实现；飞控/武器/实战待验。
+- G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
+- C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
+
+## 11-18 整合会话移入（预算）
+- ACM-R2/3：D:/5-acm-r2-mounted。
+- Opus 10-22：[CS-01](docs/ai/tasks/2026-10-22-campaign-shell-verify.md)静态壳、[KH-01](docs/ai/tasks/2026-10-22-campaign-kill-notice.md)击杀提示(通道8)、[WC-01](docs/ai/tasks/2026-10-22-weapon-cam.md)武器视角，待测。
+- 本会话：[滑翔重弹](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)已合374/7ce03856；[节点建筑](docs/ai/tasks/2026-10-31-campaign-node-villages.md)R4@f85fc67f已推；实机待验。
+- PL-008 操作台：[TK-007](工作经验/tech/TK-007-radar-console.md)；D1–D6、[A3](docs/ai/tasks/2026-10-29-pl008-a3-aplus-3d.md) 3D 部件、[FC-1](docs/ai/tasks/2026-10-30-pl008-fc1-fire-control.md)/[2](docs/ai/tasks/2026-10-30-pl008-fc2-manual-track.md)/[3](docs/ai/tasks/2026-10-30-pl008-fc3-iff-wave.md)/[4](docs/ai/tasks/2026-10-30-pl008-fc4-ant.md)/[5核心即火控](docs/ai/tasks/2026-10-30-pl008-fc5-core-fcr.md) 已合（console 9），实机待验。
+
+
+## 11-18 从交接移出（城市）
+- 城市（CITY-33–46，规划 v40–v51）已合 integrate，实机待验：[地形台](工作经验/lessons/terrain-bench-1112.md)、[CITY-34](docs/ai/tasks/2026-11-12-city34-town-edge.md)、[CITY-35](docs/ai/tasks/2026-11-13-city35-town-edges.md)、[CITY-36](docs/ai/tasks/2026-11-14-city36-nature.md)、[CITY-37](docs/ai/tasks/2026-11-14-city37-sites.md)、[CITY-38](docs/ai/tasks/2026-11-14-city38-towers.md)、[CITY-39](docs/ai/tasks/2026-11-15-city39-gap-streets.md)、[CITY-40](docs/ai/tasks/2026-11-15-city40-capital-blocks.md)、[CITY-41](docs/ai/tasks/2026-11-16-city41-yards.md)、[CITY-42](docs/ai/tasks/2026-11-16-city42-grand.md)、[CITY-43](docs/ai/tasks/2026-11-17-city43-old-templates-light.md)、[CITY-44](docs/ai/tasks/2026-11-17-city44-showpieces.md)、[CITY-45](docs/ai/tasks/2026-11-17-city45-ruins-squares.md)、[CITY-46 宽街](docs/ai/tasks/2026-11-17-city46-wide-streets.md)（地面 AI 参考场景 [TK-020](工作经验/tech/TK-020-town-nav-refs.md)）、[JRN-1 存档按名字](docs/ai/tasks/2026-11-17-jrn1-state-names.md)；旧城 undo 重刷。
+
+
+## 11-18 从交接移出（早期已合待验）
+- 已合待验：[IFF-1](docs/ai/tasks/2026-11-04-iff1-intercept-friendly.md)、[BAL-2](docs/ai/tasks/2026-11-04-bal2-small-ad-damage.md)、ART-INT[1](docs/ai/tasks/2026-11-04-art-int1.md)[2](docs/ai/tasks/2026-11-05-art-int2.md)、[RAM-1](docs/ai/tasks/2026-11-05-ram1.md)、[WCAM-3](docs/ai/tasks/2026-11-05-wcam3-wt-chase.md)、AAM、[LANCE-1](docs/ai/tasks/2026-11-06-lance1-light-lance.md)、[LZ-1](docs/ai/tasks/2026-11-06-lz1-beam-pd.md)

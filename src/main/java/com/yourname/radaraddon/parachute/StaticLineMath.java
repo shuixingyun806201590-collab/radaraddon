@@ -44,12 +44,36 @@ public final class StaticLineMath {
 	public static final int LIGHT_RESCAN = 100;
 	/** How long a used static line and its pack cover trail from the door (ticks). */
 	public static final int TRAIL_TICKS = 600;
+	/**
+	 * User 11-18 ("那个线缆都被他们拉扯到飞机外了"): a used line is reeled back to the cable once its jumper is under his canopy
+	 * - over REEL_TICKS, its end (and the cover) sliding back along it - or REEL_AFTER after the jump if he never is.
+	 */
+	public static final int REEL_TICKS = 40, REEL_AFTER = 200;
+
+	/** When a used line pulled at {@code start} starts reeling in: {@code underCanopy} now, else REEL_AFTER after the jump. */
+	public static boolean reelNow(long start, long now, boolean underCanopy) {
+		return underCanopy || now - start >= REEL_AFTER;
+	}
+
+	/** How much of a used line is left (1 all of it, 0 none) at {@code time}, reeling since {@code reelFrom} (or never: 1). */
+	public static double lineLeft(double time, long reelFrom) {
+		if (reelFrom == Long.MIN_VALUE) {
+			return 1.0;
+		}
+		double q = Math.min(1.0, Math.max(0.0, (time - reelFrom) / REEL_TICKS));
+		return 1.0 - q * q * (3.0 - 2.0 * q);
+	}
 	/** Ticks between the jumpmaster's commands once hooked up. */
 	public static final int CMD_STEP = 40;
 	/** The jumpmaster's commands: check equipment, sound off, stand in the door; then the light's red (ready) or green (go). */
 	public static final int CHECK = 0, SOUND_OFF = 1, STAND_DOOR = 2, RED = 3, GO = 4, NONE = -1;
 	/** What a jump light near the cable shows: none, red, green. */
 	public static final int LIGHT_NONE = 0, LIGHT_RED = 1, LIGHT_GREEN = 2;
+
+	/** PC-7: the lights round a cable, one more read: any green - green; else any light - red; none - none. */
+	public static int lightWith(int sofar, boolean green) {
+		return green || sofar == LIGHT_GREEN ? LIGHT_GREEN : LIGHT_RED;
+	}
 
 	/** Where the snap rides on the cable: the jumper's coordinate along it, kept between its ends {@code lo}..{@code hi}. */
 	public static double snap(double lo, double hi, double x) {

@@ -1,0 +1,226 @@
+id,super,methods
+ceramicarmourblack,Block,shape/facing only
+ceramicarmourblue,Block,shape/facing only
+ceramicarmourbrown,Block,shape/facing only
+ceramicarmourchartreuse,Block,shape/facing only
+ceramicarmourdarkchartreuse,Block,shape/facing only
+ceramicarmourdarksand,Block,shape/facing only
+ceramicarmourdirt,Block,shape/facing only
+ceramicarmourgray,Block,shape/facing only
+ceramicarmourgraygreen,Block,shape/facing only
+ceramicarmourgreen,Block,shape/facing only
+ceramicarmourlightblue,Block,shape/facing only
+ceramicarmourlightgray,Block,shape/facing only
+ceramicarmourlightgreen,Block,shape/facing only
+ceramicarmoursand,Block,shape/facing only
+ceramicarmourwhite,Block,shape/facing only
+commanders_scope_type_1_green,Block,makeShapes
+commanders_scope_type_1_green_small,Block,makeShapes
+commanders_scope_type_1_sand,Block,makeShapes
+commanders_scope_type_1_sand_small,Block,makeShapes
+commanders_scope_type_2_green,Block,makeShapes
+commanders_scope_type_2_sand,Block,makeShapes
+compositearmourblack,Block,shape/facing only
+compositearmourblue,Block,shape/facing only
+compositearmourbrown,Block,shape/facing only
+compositearmourchartreuse,Block,shape/facing only
+compositearmourdarkchartreuse,Block,shape/facing only
+compositearmourdarksand,Block,shape/facing only
+compositearmourdirt,Block,shape/facing only
+compositearmourgray,Block,shape/facing only
+compositearmourgraygreen,Block,shape/facing only
+compositearmourgreen,Block,shape/facing only
+compositearmourlightblue,Block,shape/facing only
+compositearmourlightgray,Block,shape/facing only
+compositearmourlightgreen,Block,shape/facing only
+compositearmoursand,Block,shape/facing only
+compositearmourwhite,Block,shape/facing only
+electronic_jaming_pod,Block,makeShapes
+electroopticalpod,Block,shape/facing only
+fencearmourblack,Block,shape/facing only
+fencearmourblue,Block,shape/facing only
+fencearmourbrown,Block,shape/facing only
+fencearmourchartreuse,Block,shape/facing only
+fencearmourdarkchartreuse,Block,shape/facing only
+fencearmourdarksand,Block,shape/facing only
+fencearmourdirt,Block,shape/facing only
+fencearmourgray,Block,shape/facing only
+fencearmourgraygreen,Block,shape/facing only
+fencearmourgreen,Block,shape/facing only
+fencearmourlightblue,Block,shape/facing only
+fencearmourlightgray,Block,shape/facing only
+fencearmourlightgreen,Block,shape/facing only
+fencearmoursand,Block,shape/facing only
+fencearmourtopblack,Block,shape/facing only
+fencearmourtopblue,Block,shape/facing only
+fencearmourtopbrown,Block,shape/facing only
+fencearmourtopchartreuse,Block,shape/facing only
+fencearmourtopdarkchartreuse,Block,shape/facing only
+fencearmourtopdarksand,Block,shape/facing only
+fencearmourtopdirt,Block,shape/facing only
+fencearmourtopgray,Block,shape/facing only
+fencearmourtopgraygreen,Block,shape/facing only
+fencearmourtopgreen,Block,shape/facing only
+fencearmourtoplightblue,Block,shape/facing only
+fencearmourtoplightgray,Block,shape/facing only
+fencearmourtoplightgreen,Block,shape/facing only
+fencearmourtopsand,Block,shape/facing only
+fencearmourtopwhite,Block,shape/facing only
+fencearmourwhite,Block,shape/facing only
+fenceglassarmourblack,Block,shape/facing only
+fenceglassarmourblue,Block,shape/facing only
+fenceglassarmourbrown,Block,shape/facing only
+fenceglassarmourchartreuse,Block,shape/facing only
+fenceglassarmourdarkchartreuse,Block,shape/facing only
+fenceglassarmourdarksand,Block,shape/facing only
+fenceglassarmourdirt,Block,shape/facing only
+fenceglassarmourgray,Block,shape/facing only
+fenceglassarmourgraygreen,Block,shape/facing only
+fenceglassarmourgreen,Block,shape/facing only
+fenceglassarmourlightblue,Block,shape/facing only
+fenceglassarmourlightgray,Block,shape/facing only
+fenceglassarmourlightgreen,Block,shape/facing only
+fenceglassarmoursand,Block,shape/facing only
+fenceglassarmourwhite,Block,shape/facing only
+fightercockpit_1,Block,shape/facing only
+fightercockpit_2,Block,shape/facing only
+fightercockpitsecond,Block,shape/facing only
+fightercockpitsecond_2,Block,shape/facing only
+flag_france,Block,makeShapes
+flag_germany,Block,makeShapes
+flag_russia,Block,makeShapes
+flag_uk,Block,makeShapes
+flag_usa,Block,makeShapes
+forestcamoblock,Block,shape/facing only
+glassarmourblack,Block,shape/facing only
+glassarmourblue,Block,shape/facing only
+glassarmourbrown,Block,shape/facing only
+glassarmourchartreuse,Block,shape/facing only
+glassarmourdarkchartreuse,Block,shape/facing only
+glassarmourdarksand,Block,shape/facing only
+glassarmourdirt,Block,shape/facing only
+glassarmourgray,Block,shape/facing only
+glassarmourgraygreen,Block,shape/facing only
+glassarmourgreen,Block,shape/facing only
+glassarmourlightblue,Block,shape/facing only
+glassarmourlightgray,Block,shape/facing only
+glassarmourlightgreen,Block,shape/facing only
+glassarmoursand,Block,shape/facing only
+glassarmourwhite,Block,shape/facing only
+gunners_scope_type_1_green,Block,makeShapes
+gunners_scope_type_1_green_small,Block,makeShapes
+gunners_scope_type_1_sand,Block,makeShapes
+gunners_scope_type_1_sand_small,Block,makeShapes
+gunners_scope_type_2_green,Block,makeShapes
+gunners_scope_type_2_sand,Block,makeShapes
+heavymachinegun_2standhigh,Block,makeShapes
+heavymachinegun_2standlow,Block,makeShapes
+heavymachinegun_3standhigh,Block,makeShapes
+heavymachinegun_3standlow,Block,makeShapes
+heavymachinegunstandhigh,Block,makeShapes
+heavymachinegunstandlow,Block,makeShapes
+highhardnessarmourblack,Block,shape/facing only
+highhardnessarmourblue,Block,shape/facing only
+highhardnessarmourbrown,Block,shape/facing only
+highhardnessarmourchartreuse,Block,shape/facing only
+highhardnessarmourdarkchartreuse,Block,shape/facing only
+highhardnessarmourdarksand,Block,shape/facing only
+highhardnessarmourdirt,Block,shape/facing only
+highhardnessarmourgray,Block,shape/facing only
+highhardnessarmourgraygreen,Block,shape/facing only
+highhardnessarmourgreen,Block,shape/facing only
+highhardnessarmourlightblue,Block,shape/facing only
+highhardnessarmourlightgray,Block,shape/facing only
+highhardnessarmourlightgreen,Block,shape/facing only
+highhardnessarmoursand,Block,shape/facing only
+highhardnessarmourwhite,Block,shape/facing only
+junglecamo,Block,makeShapes
+junglecamoblock,Block,shape/facing only
+nerablack,Block,shape/facing only
+nerablue,Block,shape/facing only
+nerabrown,Block,shape/facing only
+nerachartreuse,Block,shape/facing only
+neradirt,Block,shape/facing only
+neragray,Block,shape/facing only
+neragraygreen,Block,shape/facing only
+neragreen,Block,shape/facing only
+neralightblue,Block,shape/facing only
+neralightgray,Block,shape/facing only
+neralightgreen,Block,shape/facing only
+nerasand,Block,shape/facing only
+nerawhite,Block,shape/facing only
+nonhomogeneousarmourblack,Block,shape/facing only
+nonhomogeneousarmourblue,Block,shape/facing only
+nonhomogeneousarmourbrown,Block,shape/facing only
+nonhomogeneousarmourchartreuse,Block,shape/facing only
+nonhomogeneousarmourdarkchartreuse,Block,shape/facing only
+nonhomogeneousarmourdarksand,Block,shape/facing only
+nonhomogeneousarmourdirt,Block,shape/facing only
+nonhomogeneousarmourgray,Block,shape/facing only
+nonhomogeneousarmourgraygreen,Block,shape/facing only
+nonhomogeneousarmourgreen,Block,shape/facing only
+nonhomogeneousarmourlightblue,Block,shape/facing only
+nonhomogeneousarmourlightgray,Block,shape/facing only
+nonhomogeneousarmourlightgreen,Block,shape/facing only
+nonhomogeneousarmoursand,Block,shape/facing only
+nonhomogeneousarmourwhite,Block,shape/facing only
+rivetedrolledhomogeneousarmourblack,Block,shape/facing only
+rivetedrolledhomogeneousarmourblue,Block,shape/facing only
+rivetedrolledhomogeneousarmourbrown,Block,shape/facing only
+rivetedrolledhomogeneousarmourchartreuse,Block,shape/facing only
+rivetedrolledhomogeneousarmourdarkchartreuse,Block,shape/facing only
+rivetedrolledhomogeneousarmourdarksand,Block,shape/facing only
+rivetedrolledhomogeneousarmourdirt,Block,shape/facing only
+rivetedrolledhomogeneousarmourgray,Block,shape/facing only
+rivetedrolledhomogeneousarmourgraygreen,Block,shape/facing only
+rivetedrolledhomogeneousarmourgreen,Block,shape/facing only
+rivetedrolledhomogeneousarmourlightblue,Block,shape/facing only
+rivetedrolledhomogeneousarmourlightgray,Block,shape/facing only
+rivetedrolledhomogeneousarmourlightgreen,Block,shape/facing only
+rivetedrolledhomogeneousarmoursand,Block,shape/facing only
+rivetedrolledhomogeneousarmourwhite,Block,shape/facing only
+rolledhomogeneousarmourblack,Block,shape/facing only
+rolledhomogeneousarmourblue,Block,shape/facing only
+rolledhomogeneousarmourbrown,Block,shape/facing only
+rolledhomogeneousarmourchartreuse,Block,shape/facing only
+rolledhomogeneousarmourdarkchartreuse,Block,shape/facing only
+rolledhomogeneousarmourdarksand,Block,shape/facing only
+rolledhomogeneousarmourdirt,Block,shape/facing only
+rolledhomogeneousarmourgray,Block,shape/facing only
+rolledhomogeneousarmourgraygreen,Block,shape/facing only
+rolledhomogeneousarmourgreen,Block,shape/facing only
+rolledhomogeneousarmourlightblue,Block,shape/facing only
+rolledhomogeneousarmourlightgray,Block,shape/facing only
+rolledhomogeneousarmourlightgreen,Block,shape/facing only
+rolledhomogeneousarmoursand,Block,shape/facing only
+rolledhomogeneousarmourwhite,Block,shape/facing only
+rotarycannonbarrel,Block,makeShapes
+rotarygunbarrel,Block,makeShapes
+sandcamoblock,Block,shape/facing only
+snowcamoblock,Block,shape/facing only
+spacedarmourblack,Block,shape/facing only
+spacedarmourblue,Block,shape/facing only
+spacedarmourbrown,Block,shape/facing only
+spacedarmourchartreuse,Block,shape/facing only
+spacedarmourdarkchartreuse,Block,shape/facing only
+spacedarmourdarksand,Block,shape/facing only
+spacedarmourdirt,Block,shape/facing only
+spacedarmourgray,Block,shape/facing only
+spacedarmourgraygreen,Block,shape/facing only
+spacedarmourgreen,Block,shape/facing only
+spacedarmourlightblue,Block,shape/facing only
+spacedarmourlightgray,Block,shape/facing only
+spacedarmourlightgreen,Block,shape/facing only
+spacedarmoursand,Block,shape/facing only
+spacedarmourwhite,Block,shape/facing only
+symbol_arasaka_red,Block,makeShapes
+symbol_arasaka_white,Block,makeShapes
+symbol_militech,Block,makeShapes
+tankperiscope_1,Block,makeShapes
+tankperiscope_2,Block,makeShapes
+tankperiscope_3,Block,makeShapes
+weapon_station_type_1_green,Block,makeShapes
+weapon_station_type_1_sand,Block,makeShapes
+weapon_station_type_2_green,Block,makeShapes
+weapon_station_type_2_sand,Block,makeShapes
+weaponboxlong,Block,makeShapes

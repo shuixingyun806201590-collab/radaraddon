@@ -1,0 +1,5 @@
+# run.sh <outfile> [extra -D flags]
+G=$GAME/client; cd $G; export JAVA_TOOL_OPTIONS=
+rm -rf game/saves/sfx && cp -r ../server/world game/saves/sfx && rm -f game/saves/sfx/session.lock
+sed "s#-Dsfx.test=true#-Dsfx.test=true $2#" launch-hit.sh > launch-run.sh
+ALSOFT_DRIVERS=null LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout 560 xvfb-run -a -s "-screen 0 1280x720x24" bash launch-run.sh > $1 2>&1; echo rc=$?

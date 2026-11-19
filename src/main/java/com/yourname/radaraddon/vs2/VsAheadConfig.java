@@ -1,0 +1,142 @@
+package com.yourname.radaraddon.vs2;
+
+import net.minecraftforge.common.ForgeConfigSpec;
+
+/** VSPEED-2: the switches of "terrain ahead of a fast ship" and of "no waiting for chunks that are not there" (config/radaraddon-vsahead.toml). */
+public final class VsAheadConfig {
+	public static final String FILE = "radaraddon-vsahead.toml";
+	public static final ForgeConfigSpec SPEC;
+	private static final ForgeConfigSpec.BooleanValue TERRAIN, RIDERS, NO_NEW, COARSE;
+	private static final ForgeConfigSpec.DoubleValue ON_SPEED, SECONDS, MAX_AHEAD, RIDER_SPEED, NO_NEW_SPEED;
+	private static final ForgeConfigSpec.IntValue PER_TICK, THREADS, KEEP_TICKS, MARGIN;
+
+	static {
+		ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+		b.push("vsahead");
+		TERRAIN = b.comment("A fast ship's physics is given the ground ahead of it without waiting for the chunks: asked of the world's generator, no chunk is made or loaded. (Valkyrien Skies takes every part of the world it has not been given for solid, and is given a chunk only once that chunk ticks: a ship faster than chunks load runs into that.)").define("terrainAhead", true);
+		ON_SPEED = b.comment("Ships at least this fast over the ground (m/s) get terrain ahead.").defineInRange("onSpeed", 24.0, 1.0, 1000.0);
+		SECONDS = b.comment("How far ahead, in seconds of the ship's flight.").defineInRange("aheadSeconds", 4.0, 0.5, 30.0);
+		MAX_AHEAD = b.comment("How far ahead at the most, in metres.").defineInRange("aheadMost", 1600.0, 64.0, 8000.0);
+		MARGIN = b.comment("Blocks left over the generator's own ground before the air above it is taken for empty (trees and buildings stand on the ground).").defineInRange("groundMargin", 16, 0, 128);
+		PER_TICK = b.comment("At most this many columns are asked for in a tick, all ships together.").defineInRange("columnsPerTick", 96, 1, 4096);
+		THREADS = b.comment("Threads that work the ground out (they never touch the world). 0: by the machine, a third of its cores, at least 2 and at most 6.").defineInRange("threads", 0, 0, 16);
+		KEEP_TICKS = b.comment("Ticks a column that no fast ship needs any more is kept before it is taken out of the physics again.").defineInRange("keepTicks", 200, 20, 6000);
+		RIDERS = b.comment("Whatever is carried fast (a player on a ship, in a plane) does not make the server's thread load or generate the chunk it is in and wait for it: until that chunk is there it reads as air, as it does on a client.").define("ridersDoNotWait", true);
+		RIDER_SPEED = b.comment("Carried about this fast over the ground (m/s) counts for the above: a player from four fifths of it on (its speed is measured over two fifths of a second, and wavers about the true one), a ship from it on. A player that a ship in motion carries does not wait for chunks in its own reads at any speed.").defineInRange("riderSpeed", 30.0, 5.0, 1000.0);
+		NO_NEW = b.comment("A player carried too fast for the world to be made about it does not have new chunks generated for its view: only chunks that are already saved are loaded while it is that fast; what was left out is asked for as soon as it slows down. (At 200 m/s a view is left behind before one chunk of it is made, yet every chunk once asked for is made to the end all the same: the work piles up for as long as the flight lasts.) Needs terrainAhead and ridersDoNotWait.").define("noNewChunksWhileFast", true);
+		NO_NEW_SPEED = b.comment("Carried about this fast over the ground (m/s) counts for the above (a player from four fifths of it on: see riderSpeed); AI aircraft of this mod at least this fast ask for no new chunks either.").defineInRange("noNewChunksSpeed", 100.0, 30.0, 1000.0);
+		COARSE = b.comment("A player that fast is told to the game's chunk bookkeeping every few chunks instead of at every chunk border (the game works its player distances out anew over 65 x 65 chunks each time; with a dozen such players that alone took most of a tick). Its view is centred up to 2 chunks before or behind it meanwhile. Needs noNewChunksWhileFast.").define("fastPlayersPlacedCoarsely", true);
+		b.pop();
+		SPEC = b.build();
+	}
+
+	private VsAheadConfig() {
+	}
+
+	public static boolean noNewChunks() {
+		try {
+			// (without the ground ahead, a ship whose chunks are held back would have nothing under it but "solid"; without the
+			// gate, what it carries would wait for those chunks)
+			return NO_NEW.get() && RIDERS.get() && TERRAIN.get();
+		} catch (IllegalStateException e) {
+			return true;
+		}
+	}
+
+	public static boolean coarsePlace() {
+		try {
+			return COARSE.get() && noNewChunks();
+		} catch (IllegalStateException e) {
+			return true;
+		}
+	}
+
+	public static double noNewSpeed() {
+		try {
+			return NO_NEW_SPEED.get();
+		} catch (IllegalStateException e) {
+			return 100.0;
+		}
+	}
+
+	public static boolean terrain() {
+		try {
+			return TERRAIN.get();
+		} catch (IllegalStateException e) {
+			return true;
+		}
+	}
+
+	public static boolean riders() {
+		try {
+			return RIDERS.get();
+		} catch (IllegalStateException e) {
+			return true;
+		}
+	}
+
+	public static double onSpeed() {
+		try {
+			return ON_SPEED.get();
+		} catch (IllegalStateException e) {
+			return 24.0;
+		}
+	}
+
+	public static double seconds() {
+		try {
+			return SECONDS.get();
+		} catch (IllegalStateException e) {
+			return 4.0;
+		}
+	}
+
+	public static double maxAhead() {
+		try {
+			return MAX_AHEAD.get();
+		} catch (IllegalStateException e) {
+			return 1600.0;
+		}
+	}
+
+	public static int margin() {
+		try {
+			return MARGIN.get();
+		} catch (IllegalStateException e) {
+			return 16;
+		}
+	}
+
+	public static int perTick() {
+		try {
+			return PER_TICK.get();
+		} catch (IllegalStateException e) {
+			return 96;
+		}
+	}
+
+	public static int threads() {
+		try {
+			int n = THREADS.get();
+			return n > 0 ? n : Math.max(2, Math.min(6, Runtime.getRuntime().availableProcessors() / 3));
+		} catch (IllegalStateException e) {
+			return 2;
+		}
+	}
+
+	public static int keepTicks() {
+		try {
+			return KEEP_TICKS.get();
+		} catch (IllegalStateException e) {
+			return 200;
+		}
+	}
+
+	public static double riderSpeed() {
+		try {
+			return RIDER_SPEED.get();
+		} catch (IllegalStateException e) {
+			return 30.0;
+		}
+	}
+}

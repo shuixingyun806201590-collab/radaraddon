@@ -69,7 +69,8 @@ public final class LimbTentacleClient {
 		}
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer p = mc.player;
-		if (p == null || mc.level == null || mc.screen != null || !(p.getVehicle() instanceof SeatEntity seat) || !mc.options.keyUse.isDown()) {
+		if (p == null || mc.level == null || mc.screen != null || !(p.getVehicle() instanceof SeatEntity seat) || !mc.options.keyUse.isDown()
+				|| crewWheelsTurn(mc, p)) {
 			held = 0;
 			return;
 		}
@@ -86,6 +87,18 @@ public final class LimbTentacleClient {
 			hold = Math.max(hold, b.clawHeld());
 		}
 		open(mc, p, hold);
+	}
+
+	/**
+	 * The same held right click belongs to the crew command wheel (CREW-UI1: held on one of the player's own crew members, or
+	 * that wheel already up / waiting for a point): the tentacle wheel stays shut so the two never open together.
+	 */
+	static boolean crewWheelsTurn(Minecraft mc, LocalPlayer p) {
+		if (com.yourname.radaraddon.crew.client.CrewWheel.isOpen() || com.yourname.radaraddon.crew.client.CrewWheel.isArmed()) {
+			return true;
+		}
+		return mc.hitResult instanceof EntityHitResult eh && eh.getEntity() instanceof com.yourname.radaraddon.crew.CrewMember m
+				&& m.isAlive() && p.getUUID().equals(m.syncedOwner());
 	}
 
 	/** The player sits on a Create seat (the wheel shuts when they get up). */

@@ -32,6 +32,7 @@ STUB={
 'com.yourname.radaraddon.fleet.FleetPartBlock':'''public class FleetPartBlock extends net.minecraft.world.level.block.Block{}''',
 'com.yourname.radaraddon.fleet.FleetLauncherBlock':'''public class FleetLauncherBlock extends net.minecraft.world.level.block.Block{}''',
 }
+STUB['com.yourname.radaraddon.campaign.CampaignStateNames']='''final class CampaignStateNames{static final class Out{private final java.util.Map<Integer,Integer> m=new java.util.HashMap<>();private final java.util.List<Integer> ids=new java.util.ArrayList<>();int index(int id){if(id<0)return -1;return m.computeIfAbsent(id,k->{ids.add(k);return ids.size()-1;});}void write(java.io.DataOutputStream o)throws java.io.IOException{o.writeInt(ids.size());for(int i:ids)o.writeUTF("#"+i);}}static int[] read(java.io.DataInputStream in)throws java.io.IOException{int n=in.readInt();int[] r=new int[n];for(int i=0;i<n;i++)r[i]=Integer.parseInt(in.readUTF().substring(1));return r;}static int at(int[] p,int i)throws java.io.IOException{return i<0?-1:p[i];}}'''   # JRN-1 stand-in (test_campaign_state_names.py tests the real one)
 HARNESS='''package com.yourname.radaraddon.campaign;
 import net.minecraft.core.BlockPos;import net.minecraft.server.level.ServerLevel;import net.minecraft.world.level.block.state.BlockState;import net.minecraftforge.event.TickEvent;
 public class ScarHarness {

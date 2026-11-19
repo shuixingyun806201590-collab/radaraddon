@@ -1,0 +1,694 @@
+package com.yourname.radaraddon.selftest;
+
+import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.cannon.CannonScopeAttachments;
+import com.yourname.radaraddon.cannon.CannonScopeSettings;
+import com.yourname.radaraddon.crew.CrewAmmoStore;
+import com.yourname.radaraddon.crew.CrewContent;
+import com.yourname.radaraddon.crew.CrewGun;
+import com.yourname.radaraddon.crew.CrewGunBackend;
+import com.yourname.radaraddon.crew.CrewGunOptics;
+import com.yourname.radaraddon.crew.CrewGunRules;
+import com.yourname.radaraddon.crew.CrewMember;
+import com.yourname.radaraddon.crew.CrewSeatBlock;
+import com.yourname.radaraddon.crew.CrewSeats;
+import com.yourname.radaraddon.turret.TurretGunPort;
+import com.yourname.radaraddon.turret.TurretLease;
+import com.yourname.radaraddon.turret.TurretRegistry;
+import com.yourname.radaraddon.turret.TurretRingBlockEntity;
+import com.yourname.radaraddon.turret.TurretTrunnionBlockEntity;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.registries.ForgeRegistries;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+import rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption;
+import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
+import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * CREW-P3T part B container scenario (-Dcrew.p3t=turret | auto | reload | old): a VS ship with two of our turrets (ring + plank +
+ * trunnion + a CBC steel quick-firing cannon; a chest of rounds in each turret), crew seats (two commander seats, one near each
+ * turret, a gunner seat between them with a crew member), a chest of rounds on the deck. The player rides the commander seat
+ * near turret A; the client (CrewP3TTurretClient) taps Shift, aims by turning the view, clicks the real attack key. Everything
+ * on the turret side is the real turret / TURRET's port; the crew side is the real CrewGun with the real TurretGunBackend.
+ * Card 4.6 (selected; laid 200 blocks off; hit; rounds from the turret then the deck; /radar_turret's own HAND call -> yield,
+ * back after 40 t), 4.8 (T0 scope hung on the active turret's trunnion through its live-block click, eye at rest, manual pitch to
+ * the trunnion's limit, kept through stow / activate), 4.5 in the game (seat change: old let go first; stowing -> the other
+ * turret), review AM3 (rounds taken out of the turret's store: the chest after stowing and after save + reload). Mode auto:
+ * an autocannon turret, the button held 2 s (card 4.7). Mode old: the same without TurretGunBackend (card 4.9). Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class CrewP3TTurret {
+    private CrewP3TTurret() {}
+
+    static final String P = "[P3T] ";
+    /** Turret A's barrel length (blocks; -Dcrew.p3t.barrels, default 6). */
+    static final int BARRELS = Integer.getInteger("crew.p3t.barrels", 6);
+    static volatile boolean stopped;
+    static long t0 = -1;
+    static final List<String> results = new ArrayList<>();
+    static volatile boolean failed;
+
+    // ---- shared with the client (same JVM: the integrated server)
+    public static volatile Vec3 target;
+    public static volatile String cmd = "";
+    public static volatile int cmdSeq;
+    public static volatile long seatedAt = -1;
+    /** The server's sight point (world) per game tick (the client's eye check). */
+    public static final Map<Long, Vec3> EYE = new ConcurrentHashMap<>();
+    /** Client results handed back. */
+    public static volatile double eyeMax = Double.NaN;
+    public static volatile int eyeFrames;
+    public static volatile boolean clientSightOpen, clientScope;
+    /** The client's manual traverse angle (CrewGunView's wanted pitch, mount-local) when S was let go. */
+    public static volatile double clientWantPitch = Double.NaN;
+
+    static BlockPos o, ringA, ringB, trunA, trunB, chestA, chestB, chestDeck, seatC1, seatC2, seatGunner;
+    static long shipId = -1;
+    static CrewMember gunnerMan;
+    static final Map<Integer, Vec3> lastPos = new HashMap<>();
+    static final List<Vec3> impacts = new ArrayList<>();
+    /** Where rounds crossed the target's plane (the wall face, square to the sight line): an AP shot goes on through stone. */
+    static final List<Vec3> crossings = new ArrayList<>();
+    static Vec3 targetDir;
+    static long shots0 = -1;
+    static int[] aStore0, deck0;
+    static double bestYawErr = Double.MAX_VALUE;
+    static long handFrom = -1;
+    static int doubleCrew, handTicks;
+    static long switchTick = -1;
+    static int[] keptBeforeStow;
+    static int autoMag0 = -1;
+    static long autoShots0 = -1;
+    static int lastHolderA = -9, lastHolderB = -9;
+    static final List<String> leaseLog = new ArrayList<>();
+
+    public static String mode() {
+        return System.getProperty("crew.p3t");
+    }
+
+    public static boolean on() {
+        return mode() != null;
+    }
+
+    static boolean auto() {
+        return "auto".equals(mode());
+    }
+
+    public static void say(String s) {
+        RadarAddonMod.LOGGER.info(P + s);
+    }
+
+    public static synchronized void check(String name, boolean ok) {
+        say("CHECK " + (ok ? "PASS " : "FAIL ") + name);
+        results.add((ok ? "PASS " : "FAIL ") + name);
+        if (!ok) failed = true;
+    }
+
+    static void finish(MinecraftServer server) {
+        say("RESULT mode " + mode() + ": " + (failed ? "FAIL" : "PASS") + " " + results.size() + " checks, " + results.stream().filter(r -> r.startsWith("FAIL")).count() + " failed");
+        say("END");
+        stopped = true;
+        server.halt(false);
+    }
+
+    static void client(String c) {
+        cmd = c;
+        cmdSeq++;
+        say("client <- " + c);
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (!on() || stopped || e.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.getPlayerList().getPlayers().isEmpty()) return;
+        ServerLevel level = server.overworld();
+        ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+        if (t0 < 0) t0 = level.getGameTime();
+        long t = level.getGameTime() - t0;
+        try {
+            if ("reload".equals(mode())) reload(server, level, player, t);
+            else step(server, level, player, t);
+        } catch (Throwable ex) {
+            say("EXCEPTION t=" + t + ": " + ex);
+            for (StackTraceElement s : ex.getStackTrace()) say("   at " + s);
+            failed = true;
+            finish(server);
+        }
+        if (t > 4000 && !stopped) {
+            say("TIMEOUT");
+            failed = true;
+            finish(server);
+        }
+    }
+
+    static Object ship(ServerLevel level) {
+        for (var s : org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) if (s.getId() == shipId) return s;
+        return null;
+    }
+
+    static Item item(String ns, String id) {
+        return ForgeRegistries.ITEMS.getValue(new ResourceLocation(ns, id));
+    }
+
+    static ItemStack cart(int n) {
+        ItemStack c = rbasamoyai.createbigcannons.munitions.big_cannon.propellant.BigCartridgeBlockItem.getWithPower(CrewAmmoStore.FULL_POWER);
+        c.setCount(n);
+        return c;
+    }
+
+    static void fill(ServerLevel level, BlockPos chest, int ap, int he, int carts) {
+        BlockEntity be = level.getBlockEntity(chest);
+        IItemHandler h = be == null ? null : be.getCapability(ForgeCapabilities.ITEM_HANDLER, null).orElse(null);
+        if (h == null) {
+            say("no chest at " + chest);
+            return;
+        }
+        int slot = 0;
+        if (ap > 0) h.insertItem(slot++, new ItemStack(item("createbigcannons", "ap_shot"), ap), false);
+        if (he > 0) h.insertItem(slot++, new ItemStack(item("createbigcannons", "he_shell"), he), false);
+        if (carts > 0) h.insertItem(slot, cart(carts), false);
+    }
+
+    /** {ap, he, carts} in a chest block (world / shipyard). */
+    static int[] chestCounts(ServerLevel level, BlockPos chest) {
+        int[] n = new int[4];
+        BlockEntity be = level.getBlockEntity(chest);
+        IItemHandler h = be == null ? null : be.getCapability(ForgeCapabilities.ITEM_HANDLER, null).orElse(null);
+        if (h == null) return new int[]{-1, -1, -1};
+        for (int i = 0; i < h.getSlots(); i++) {
+            ItemStack s = h.getStackInSlot(i);
+            n[CrewAmmoStore.kind(s)] += s.getCount();
+        }
+        return new int[]{n[1], n[2], n[3]};
+    }
+
+    /** {ap, he, carts} in a turret's own (mounted) stores. */
+    static int[] storeCounts(TurretRingBlockEntity ring) {
+        int[] n = new int[4];
+        for (ItemStack s : TurretGunPort.ammoStacks(ring)) n[CrewAmmoStore.kind(s)] += s.getCount();
+        return new int[]{n[1], n[2], n[3]};
+    }
+
+    static String s(int[] c) {
+        return c == null ? "-" : "ap " + c[0] + " he " + c[1] + " carts " + c[2];
+    }
+
+    static TurretRingBlockEntity ring(ServerLevel level, BlockPos p) {
+        return p != null && level.getBlockEntity(p) instanceof TurretRingBlockEntity r ? r : null;
+    }
+
+    static TurretTrunnionBlockEntity trunnion(ServerLevel level, BlockPos p) {
+        return p != null && level.getBlockEntity(p) instanceof TurretTrunnionBlockEntity r ? r : null;
+    }
+
+    static CrewGunBackend turretBackend() {
+        for (CrewGunBackend b : CrewGun.backends()) if (b.getClass().getSimpleName().equals("TurretGunBackend")) return b;
+        return null;
+    }
+
+    static int holder(ServerLevel level, BlockPos ring) {
+        TurretRingBlockEntity r = ring(level, ring);
+        return r == null ? -1 : r.lease().holder(level.getGameTime());
+    }
+
+    // ---- building ------------------------------------------------------------------------------------------------------
+
+    static void put(ServerLevel level, DenseBlockPosSet set, int x, int y, int z, BlockState s) {
+        BlockPos p = o.offset(x, y, z);
+        level.setBlock(p, s, 3);
+        set.add(p.getX(), p.getY(), p.getZ());
+    }
+
+    static void build(ServerLevel level, ServerPlayer player) {
+        level.setDayTime(5000);
+        level.setWeatherParameters(6000, 0, false, false);
+        player.setGameMode(GameType.CREATIVE);
+        int x = (int) Math.floor(player.getX()) + 6, z = (int) Math.floor(player.getZ()) + 6;
+        o = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+        DenseBlockPosSet set = new DenseBlockPosSet();
+        for (int i = 0; i <= 18; i++) for (int k = 0; k <= 6; k++) put(level, set, i, 0, k, Blocks.IRON_BLOCK.defaultBlockState());
+        for (int rx : new int[]{2, 16}) {
+            put(level, set, rx, 1, 3, TurretRegistry.RING.get().defaultBlockState());
+            put(level, set, rx, 2, 3, Blocks.OAK_PLANKS.defaultBlockState());
+            put(level, set, rx + 1, 2, 3, Blocks.CHEST.defaultBlockState());
+            put(level, set, rx, 3, 3, TurretRegistry.TRUNNION.get().defaultBlockState().setValue(com.yourname.radaraddon.turret.TurretTrunnionBlock.FACING, Direction.SOUTH));
+        }
+        put(level, set, 4, 1, 1, CrewContent.SEAT_COMMANDER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+        put(level, set, 14, 1, 1, CrewContent.SEAT_COMMANDER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+        put(level, set, 9, 1, 1, CrewContent.SEAT_GUNNER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+        put(level, set, 9, 1, 5, Blocks.CHEST.defaultBlockState());
+        shipId = ShipAssemblyKt.createNewShipWithBlocks(o.offset(9, 0, 3), set, level).getId();
+        say("ship " + shipId + " built: 19 x 7 iron deck, two turret rings (x 2, 16), commander seats near each, gunner seat between, deck chest");
+    }
+
+    /** The shipyard cells, the guns (CBC steel quick-firing, firing south; or an autocannon on A in mode auto), glue, stores. */
+    static void yard(ServerLevel level) {
+        Object ship = ship(level);
+        var box = ((org.valkyrienskies.core.api.ships.Ship) ship).getShipAABB();
+        List<BlockPos> rings = new ArrayList<>(), chests = new ArrayList<>(), cmds = new ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+            BlockState st = level.getBlockState(p);
+            if (st.is(TurretRegistry.RING.get())) rings.add(p.immutable());
+            if (st.is(Blocks.CHEST)) chests.add(p.immutable());
+            if (st.getBlock() instanceof CrewSeatBlock b) {
+                if (b.role() == 2) cmds.add(p.immutable());
+                if (b.role() == 1) seatGunner = p.immutable();
+            }
+        }
+        rings.sort((a, b) -> Integer.compare(a.getX(), b.getX()));
+        cmds.sort((a, b) -> Integer.compare(a.getX(), b.getX()));
+        ringA = rings.get(0);
+        ringB = rings.get(1);
+        seatC1 = cmds.get(0);
+        seatC2 = cmds.get(1);
+        trunA = ringA.above(2);
+        trunB = ringB.above(2);
+        chestA = ringA.above().east();
+        chestB = ringB.above().east();
+        for (BlockPos c : chests) if (!c.equals(chestA) && !c.equals(chestB)) chestDeck = c;
+        say("yard: ring A " + ringA + " B " + ringB + ", trunnions " + trunA + " " + trunB + ", seats C1 " + seatC1 + " C2 " + seatC2 + " gunner " + seatGunner
+                + ", chests A " + chestA + " B " + chestB + " deck " + chestDeck);
+        net.minecraft.world.level.block.state.properties.DirectionProperty F = BlockStateProperties.FACING;
+        for (BlockPos t : new BlockPos[]{trunA, trunB}) {
+            BlockPos c = t.above();
+            if (auto() && t == trunA) {
+                level.setBlock(c, rbasamoyai.createbigcannons.index.CBCBlocks.CAST_IRON_AUTOCANNON_BREECH.getDefaultState().setValue(F, Direction.SOUTH), 3);
+                level.setBlock(c.south(), rbasamoyai.createbigcannons.index.CBCBlocks.CAST_IRON_AUTOCANNON_BARREL.getDefaultState().setValue(F, Direction.SOUTH), 3);
+                rbasamoyai.createbigcannons.cannons.autocannon.AutocannonBlock.onPlace(level, c);
+                rbasamoyai.createbigcannons.cannons.autocannon.AutocannonBlock.onPlace(level, c.south());
+                ItemStack cartridge = new ItemStack(rbasamoyai.createbigcannons.index.CBCItems.AUTOCANNON_CARTRIDGE.get(), 32);
+                rbasamoyai.createbigcannons.munitions.autocannon.AutocannonCartridgeItem.writeProjectile(
+                        new ItemStack(rbasamoyai.createbigcannons.index.CBCItems.AP_AUTOCANNON_ROUND.get()), cartridge);
+                ItemStack mag = new ItemStack(rbasamoyai.createbigcannons.index.CBCBlocks.AUTOCANNON_AMMO_CONTAINER.get().asItem());
+                mag.getOrCreateTag().put("Ammo", cartridge.save(new net.minecraft.nbt.CompoundTag()));
+                ((rbasamoyai.createbigcannons.cannons.autocannon.breech.AbstractAutocannonBreechBlockEntity) level.getBlockEntity(c)).setMagazine(mag);
+                continue;
+            }
+            BlockPos[] cells = {c.north(), c, c.south(), c.south(2)};
+            if (t == trunB) {                    // B: a cast-iron cannon (its end is no quick-firing breech: card 4.12)
+                level.setBlock(cells[0], rbasamoyai.createbigcannons.index.CBCBlocks.CAST_IRON_CANNON_END.getDefaultState().setValue(F, Direction.NORTH), 3);
+                level.setBlock(cells[1], rbasamoyai.createbigcannons.index.CBCBlocks.CAST_IRON_CANNON_CHAMBER.getDefaultState().setValue(F, Direction.SOUTH), 3);
+                level.setBlock(cells[2], rbasamoyai.createbigcannons.index.CBCBlocks.CAST_IRON_CANNON_BARREL.getDefaultState().setValue(F, Direction.SOUTH), 3);
+                level.setBlock(cells[3], rbasamoyai.createbigcannons.index.CBCBlocks.CAST_IRON_CANNON_BARREL.getDefaultState().setValue(F, Direction.SOUTH), 3);
+            } else {
+                // A: steel quick-firing breech + chamber + BARRELS steel barrels (a short barrel throws the round slow and wide:
+                // container run acc1 with 2 barrels - 7.84 b/t, launched 1.9 deg under the bore, 10 blocks wide at 200)
+                cells = new BlockPos[2 + BARRELS];
+                cells[0] = c.north();
+                cells[1] = c;
+                for (int k = 1; k <= BARRELS; k++) cells[1 + k] = c.south(k);
+                level.setBlock(cells[0], rbasamoyai.createbigcannons.index.CBCBlocks.STEEL_QUICKFIRING_BREECH.getDefaultState().setValue(F, Direction.NORTH), 3);
+                level.setBlock(cells[1], rbasamoyai.createbigcannons.index.CBCBlocks.STEEL_CANNON_CHAMBER.getDefaultState().setValue(F, Direction.SOUTH), 3);
+                for (int k = 2; k < cells.length; k++) level.setBlock(cells[k], rbasamoyai.createbigcannons.index.CBCBlocks.STEEL_CANNON_BARREL.getDefaultState().setValue(F, Direction.SOUTH), 3);
+            }
+            for (BlockPos p : cells) rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlock.onPlace(level, p);
+        }
+        for (BlockPos r : new BlockPos[]{ringA, ringB}) {
+            level.addFreshEntity(new SuperGlueEntity(level, new AABB(r.getX(), r.getY() + 1, r.getZ(), r.getX() + 2, r.getY() + 3, r.getZ() + 1)));
+        }
+        fill(level, chestA, 3, 0, 1);       // turret A's own store: 3 AP, 1 cartridge (the 2nd cartridge must come from the deck)
+        fill(level, chestB, 2, 0, 2);
+        fill(level, chestDeck, 3, 2, 4);
+        say("stores: turret A " + s(chestCounts(level, chestA)) + ", turret B " + s(chestCounts(level, chestB)) + ", deck " + s(chestCounts(level, chestDeck)));
+    }
+
+    // ---- the run ---------------------------------------------------------------------------------------------------------
+
+    static void step(MinecraftServer server, ServerLevel level, ServerPlayer player, long t) throws Exception {
+        if (t == 20) build(level, player);
+        if (t == 40) yard(level);
+        if (t == 50) {
+            ring(level, ringA).requestToggle(null);
+            ring(level, ringB).requestToggle(null);
+        }
+        if (t == 100) {
+            Object ship = ship(level);
+            TurretRingBlockEntity a = ring(level, ringA), b = ring(level, ringB);
+            TurretTrunnionBlockEntity ga = TurretGunPort.gun(a), gb = TurretGunPort.gun(b);
+            String ka = ga == null || ga.gun() == null ? "none" : ga.gun().getContraption().getClass().getSimpleName();
+            String kb = gb == null || gb.gun() == null ? "none" : gb.gun().getContraption().getClass().getSimpleName();
+            check("set-up: both turrets active with a gun on the ship [A " + ka + ", B " + kb + "; all() " + TurretGunPort.all(level, ship).size() + "]",
+                    a.active() && b.active() && ga != null && gb != null && TurretGunPort.all(level, ship).size() == 2);
+            check("set-up: TURRET's nearest() from seat C1 is A, from C2 is B (the seat rule the crew uses, user 11-18 Q-T2)",
+                    TurretGunPort.nearest(level, ship, seatC1) == a && TurretGunPort.nearest(level, ship, seatC2) == b);
+            gunnerMan = CrewContent.CREW_MEMBER.create(level);
+            gunnerMan.setOwner(player.getUUID());
+            Vec3 near = VsPhysics.pointToWorld(ship, Vec3.atCenterOf(seatGunner).add(0, 1, -2), false);
+            gunnerMan.moveTo(near.x, near.y, near.z, 0, 0);
+            level.addFreshEntity(gunnerMan);
+            aStore0 = storeCounts(a);
+            deck0 = chestCounts(level, chestDeck);
+            say("turret A's own store (mounted) " + s(aStore0) + ", deck chest " + s(deck0));
+        }
+        if (t == 105) say("gunner seated: " + CrewSeats.sit(level, seatGunner, gunnerMan));
+        if (t == 110) {
+            Object ship = ship(level);
+            Vec3 at = VsPhysics.pointToWorld(ship, Vec3.atCenterOf(seatC1).add(0, 1, -2), false);
+            player.teleportTo(level, at.x, at.y, at.z, player.getYRot(), player.getXRot());
+        }
+        if (t == 115) {
+            say("player seated in commander seat C1 (near turret A): " + CrewSeats.sit(level, seatC1, player));
+            seatedAt = t;
+        }
+        if (seatedAt >= 0 && t == seatedAt + 20) client("tap");     // after the first status packets (the sight needs a fresh one)
+        if (seatedAt < 0) return;
+        long r = t - seatedAt;
+        Object ship = ship(level);
+        TurretRingBlockEntity a = ring(level, ringA), b = ring(level, ringB);
+        CrewGunBackend tb = turretBackend();
+        // every tick: the sight point, the crew's leases (never both turrets), rounds in flight / landed
+        if (tb != null && ship != null) {
+            Vec3 sl = tb.sightLocal(level, ship);
+            if (sl != null) {
+                EYE.put(level.getGameTime(), VsPhysics.pointToWorld(ship, sl, false));
+                EYE.remove(level.getGameTime() - 200);
+            }
+        }
+        int ha = holder(level, ringA), hb = holder(level, ringB);
+        if (ha == TurretLease.CREW && hb == TurretLease.CREW) doubleCrew++;
+        if (ha != lastHolderA || hb != lastHolderB) {
+            String line = String.format(Locale.ROOT, "r=%d lease A %d B %d", r, ha, hb);
+            leaseLog.add(line);
+            say(line);
+            lastHolderA = ha;
+            lastHolderB = hb;
+        }
+        trackRounds(level);
+        if ("old".equals(mode())) {
+            if (r == 60) {
+                check("old code (no TurretGunBackend registered): the sight lays turret A - state " + CrewGun.state(shipId) + ", lease A " + ha,
+                        CrewGun.state(shipId) == CrewGunRules.GUN && ha == TurretLease.CREW);
+                finish(server);
+            }
+            return;
+        }
+        if (auto()) {
+            autoSteps(server, level, player, ship, a, r);
+            return;
+        }
+        if (r == 50) {
+            check("4.6 Shift tap in the commander seat: sight open (client " + clientSightOpen + "), state " + CrewGun.state(shipId) + " (GUN " + CrewGunRules.GUN + ")",
+                    clientSightOpen && CrewGun.state(shipId) == CrewGunRules.GUN);
+            check("4.6 TurretGunBackend is the gun's back end: registered first " + (CrewGun.backends().isEmpty() ? "-" : CrewGun.backends().get(0).getClass().getSimpleName())
+                    + ", held mount " + (tb == null ? "-" : tb.heldMount(level, ship)) + " = trunnion A " + trunA, tb != null && CrewGun.backends().get(0) == tb && trunA.equals(tb.heldMount(level, ship)));
+            check("4.6 / Q-T2 the gunner lays the turret nearest his seat: lease A " + ha + " (CREW " + TurretLease.CREW + "), B " + hb, ha == TurretLease.CREW && hb != TurretLease.CREW);
+            // a stone target 200 blocks off the sight, 50 deg to the right of the guns' south-facing rest (the turret must turn)
+            Vec3 eye = EYE.get(level.getGameTime());
+            if (eye == null) {
+                check("4.6 a sight point to aim from (the turret back end's sightLocal)", false);
+                finish(server);
+                return;
+            }
+            Vec3 dir = new Vec3(-Math.sin(Math.toRadians(-50)), 0, Math.cos(Math.toRadians(-50)));
+            Vec3 c = eye.add(dir.scale(200)).add(0, 2, 0);
+            level.getChunk(((int) Math.floor(c.x)) >> 4, ((int) Math.floor(c.z)) >> 4);
+            Vec3 side = new Vec3(-dir.z, 0, dir.x);
+            for (int s1 = -4; s1 <= 4; s1++) for (int h = -4; h <= 4; h++) {
+                level.setBlock(BlockPos.containing(c.add(side.scale(s1)).add(0, h, 0)), Blocks.STONE.defaultBlockState(), 3);
+            }
+            target = c.subtract(dir.scale(0.6));      // the wall's face
+            targetDir = dir;
+            say(String.format(Locale.ROOT, "target wall 200 blocks off at (%.1f, %.1f, %.1f)", target.x, target.y, target.z));
+            client("aim+");
+        }
+        if (r > 60 && r < 400 && target != null && tb != null) {
+            Vec3 eye = EYE.get(level.getGameTime());
+            com.yourname.radaraddon.ai.ground.gun.GroundTurretPort port = TurretGunPort.groundPort(level, ship, a, TurretGunPort.gun(a));
+            if (eye != null && port != null) {
+                Vec3 los = VsPhysics.directionToLocal(ship, target.subtract(eye).normalize(), false);
+                double losYaw = Math.toDegrees(Math.atan2(-los.x, los.z));
+                double err = Math.abs(com.yourname.radaraddon.turret.TurretBearing.wrap(port.gunYawLocal() - losYaw));
+                if (r > 200) bestYawErr = Math.min(bestYawErr, err);
+                if (r % 40 == 0) say(String.format(Locale.ROOT, "r=%d bore yaw %.2f, sight line yaw %.2f (diff %.2f), pitch %.2f, bore %d, A store %s, deck %s", r,
+                        port.gunYawLocal(), losYaw, err, port.gunPitchLocal(), port.bore(), s(storeCounts(a)), s(chestCounts(level, chestDeck))));
+                if (shots0 < 0 && r > 200 && port.bore() == com.yourname.radaraddon.ai.ground.gun.GroundTurretPort.BORE_READY && err < 1.0) {
+                    shots0 = TurretGunPort.gun(a).shots();
+                    int[] st = storeCounts(a), dk = chestCounts(level, chestDeck);
+                    check("4.6 laid on the target 200 blocks off: bore yaw vs the sight line " + String.format(Locale.ROOT, "%.2f", err) + " deg (<= 1)", err <= 1.0);
+                    check("4.6 / 3.2 first load from turret A's own store: " + s(aStore0) + " -> " + s(st) + ", deck unchanged " + s(deck0) + " -> " + s(dk),
+                            st[0] == aStore0[0] - 1 && st[2] == aStore0[2] - 1 && dk[0] == deck0[0] && dk[2] == deck0[2]);
+                    check("AM3 one round taken out of the turret's store: AP " + aStore0[0] + " -> " + st[0] + " (N-1), cartridges " + aStore0[2] + " -> " + st[2], st[0] == aStore0[0] - 1);
+                    client("click");
+                }
+            }
+        }
+        if (shots0 >= 0 && r < 900 && r % 20 == 0 && (!crossings.isEmpty() || !impacts.isEmpty()) && handFrom < 0) {
+            Vec3 hit = crossings.isEmpty() ? impacts.get(0) : crossings.get(0);
+            double d = hit.distanceTo(target);
+            long fired = TurretGunPort.gun(a).shots() - shots0;
+            int stone = 0;
+            Vec3 side = new Vec3(-targetDir.z, 0, targetDir.x);
+            Vec3 c = target.add(targetDir.scale(0.6));
+            for (int s1 = -4; s1 <= 4; s1++) for (int h = -4; h <= 4; h++) if (level.getBlockState(BlockPos.containing(c.add(side.scale(s1)).add(0, h, 0))).is(Blocks.STONE)) stone++;
+            check(String.format(Locale.ROOT, "4.6 fired: shots() +%d, the round crossed the target wall's face at (%.1f, %.1f, %.1f), %.1f blocks from the aim point (<= 5); wall stone %d of 81 left",
+                    fired, hit.x, hit.y, hit.z, d, stone), fired == 1 && !crossings.isEmpty() && d <= 5.0);
+            handFrom = r + 150;                                   // the reload from the deck (store has no cartridge) then a hand
+        }
+        if (handFrom > 0 && r == handFrom - 10) {
+            int[] st = storeCounts(a), dk = chestCounts(level, chestDeck);
+            com.yourname.radaraddon.ai.ground.gun.GroundTurretPort port = TurretGunPort.groundPort(level, ship, a, TurretGunPort.gun(a));
+            check("4.6 reload: the shot again from turret A's store, the cartridge (store empty) from the deck: store " + s(st) + ", deck " + s(dk) + ", bore " + (port == null ? -9 : port.bore()),
+                    st[0] == aStore0[0] - 2 && st[2] == 0 && dk[2] == deck0[2] - 1 && dk[0] == deck0[0]);
+        }
+        // /radar_turret's own call (TurretCommands.yaw -> ring.command(HAND, ...); the player's look-at raycast skipped)
+        if (handFrom > 0 && r >= handFrom && r < handFrom + 20) {
+            a.command(TurretLease.HAND, com.yourname.radaraddon.turret.TurretBearing.wrap(a.yaw() + 2.0), 20.0);
+            handTicks++;
+        }
+        if (handFrom > 0 && r == handFrom + 15) {
+            check("4.6 a hand on the turret (/radar_turret): the crew yields - state " + CrewGun.state(shipId) + " (HAND_OWNED " + CrewGunRules.HAND_OWNED + "), lease A " + holder(level, ringA)
+                    + ", the sight closed on the client " + !clientSightOpen, CrewGun.state(shipId) == CrewGunRules.HAND_OWNED && holder(level, ringA) == TurretLease.HAND && !clientSightOpen);
+        }
+        if (handFrom > 0 && r == handFrom + 20 + 35) {
+            check("4.6 35 t after the hand's last write the turret is still the hand's (" + holder(level, ringA) + "), the crew stays off: state " + CrewGun.state(shipId),
+                    holder(level, ringA) == TurretLease.HAND && CrewGun.state(shipId) == CrewGunRules.HAND_OWNED);
+        }
+        if (handFrom > 0 && r == handFrom + 20 + 43) {
+            check("4.6 40 t after the hand let go the crew holds the turret again (gunner seated, sight closed: IDLE holds, review H1): lease " + holder(level, ringA)
+                    + ", state " + CrewGun.state(shipId), holder(level, ringA) == TurretLease.CREW && CrewGun.state(shipId) == CrewGunRules.IDLE);
+            client("tap");
+        }
+        if (handFrom > 0 && r == handFrom + 20 + 81) {
+            check("4.6 the crew takes the turret again: state " + CrewGun.state(shipId) + ", lease A " + holder(level, ringA),
+                    CrewGun.state(shipId) == CrewGunRules.GUN && holder(level, ringA) == TurretLease.CREW);
+            // 4.8: the T0 scope on the ACTIVE turret's trunnion through its live-block click (Create's interaction -> TurretLiveInteraction)
+            ItemStack scope = new ItemStack(RadarAddonMod.CANNON_SCOPE_ITEM.get());
+            CannonScopeSettings.write(scope, new CannonScopeSettings.Data(4.0f, 8.0f, CannonScopeSettings.RETICLE_SU_TSH));
+            CannonScopeSettings.writeRangeZero(scope, 200);
+            player.setItemInHand(InteractionHand.MAIN_HAND, scope);
+            var part = a.part();
+            BlockPos local = trunA.subtract(ringA.above());
+            boolean took = part != null && com.yourname.radaraddon.turret.TurretLiveInteraction.INSTANCE.handlePlayerInteraction(player, InteractionHand.MAIN_HAND, local, part);
+            check("4.8 a T0 scope item used on the active turret's trunnion (live-block click, tag turret_live_use) hangs it: handled " + took
+                    + ", attached " + CannonScopeAttachments.has(level, trunA), took && CannonScopeAttachments.has(level, trunA));
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        }
+        long sc = handFrom + 20 + 81;                               // scope phase base
+        if (handFrom > 0 && r == sc + 40) {
+            CrewGunOptics op = tb.optics(level, ship);
+            check("4.8 the crew's optics read the scope on the trunnion: present " + (op != null && op.present()) + ", reticle " + (op == null ? "-" : op.reticle())
+                    + ", zero " + (op == null ? -1 : op.rangeZero()) + ", gun entity " + (op == null ? -1 : op.poceId()) + ", client scope " + clientScope,
+                    op != null && op.present() && op.poceId() >= 0 && clientScope);
+            client("eye+");
+        }
+        if (handFrom > 0 && r == sc + 60) client("eye-");
+        if (handFrom > 0 && r == sc + 64) {
+            check(String.format(Locale.ROOT, "4.8 the camera vs the scope's eyepiece (server, the gun at rest): max %.4f blocks over %d frames (<= 0.05)", eyeMax, eyeFrames),
+                    eyeFrames > 5 && eyeMax <= 0.05);
+            client("v");                                            // manual traverse
+        }
+        if (handFrom > 0 && r == sc + 70) client("s+");
+        if (handFrom > 0 && r == sc + 200) client("s-");
+        if (handFrom > 0 && r == sc + 205) {
+            TurretTrunnionBlockEntity g = TurretGunPort.gun(a);
+            double[] pr = g.pitchRange();
+            check(String.format(Locale.ROOT, "4.8 by hand, S held to the stop: the sight line stops at %.2f = the trunnion's lower limit %.1f (+-0.5; pitchRange %.0f..%.0f); the gun %.2f lies above it by the zero range's elevation",
+                    clientWantPitch, pr[0], pr[0], pr[1], g.pitch()), Math.abs(clientWantPitch - pr[0]) <= 0.5 && g.pitch() > clientWantPitch && g.pitch() - clientWantPitch < 10);
+            client("v");
+        }
+        // seat change: the player to commander seat C2 (near B) -> in one tick A let go, then B held
+        if (handFrom > 0 && r == sc + 220) {
+            client("aim-");
+            player.stopRiding();
+        }
+        if (handFrom > 0 && r == sc + 225) {
+            say("player seated in commander seat C2 (near turret B): " + CrewSeats.sit(level, seatC2, player));
+            doubleCrew = 0;
+        }
+        if (handFrom > 0 && r == sc + 240) {
+            check("4.5 / M4 the gunner moved to the seat near B: lease A " + holder(level, ringA) + ", B " + holder(level, ringB) + "; ticks with both the crew's: " + doubleCrew,
+                    holder(level, ringA) != TurretLease.CREW && holder(level, ringB) == TurretLease.CREW && doubleCrew == 0);
+            say("lease changes: " + leaseLog);
+            com.yourname.radaraddon.crew.CrewGunReadout rb = tb.readout(level, ship);
+            int[] bs = chestCounts(level, chestB), bst = storeCounts(b);
+            check("4.12 turret B's cast-iron cannon (no quick-firing breech): the sight's reason " + rb.reason() + " (R_BREECH " + CrewGunRules.R_BREECH + "), loaded " + rb.loaded()
+                    + ", B's store untouched " + s(bst), rb.reason() == CrewGunRules.R_BREECH && !rb.loaded() && bst[0] == 2 && bst[2] == 2);
+            // stow B while the crew holds it: B let go (in its stow), A (the only one left) taken
+            b.requestToggle(null);
+        }
+        if (handFrom > 0 && r == sc + 250) {
+            check("lifecycle: B stowing -> the crew turns to A (the only active turret): lease B " + holder(level, ringB) + ", A " + holder(level, ringA) + ", both the crew's in " + doubleCrew + " ticks",
+                    holder(level, ringB) != TurretLease.CREW && holder(level, ringA) == TurretLease.CREW && doubleCrew == 0);
+            keptBeforeStow = storeCounts(a);
+            say("turret A's store before stowing: " + s(keptBeforeStow));
+            a.requestToggle(null);                                  // AM3: stow A - its store goes back to the chest block
+        }
+        if (handFrom > 0 && r == sc + 330) {
+            int[] w = chestCounts(level, chestA);
+            check("AM3 after stowing, turret A's chest block holds what its store held: " + s(keptBeforeStow) + " -> " + s(w) + " (N-2 AP after the crew's two loads)",
+                    !a.active() && w[0] == keptBeforeStow[0] && w[2] == keptBeforeStow[2] && w[0] == aStore0[0] - 2);
+            check("4.8 the scope is still hung on the stowed turret's trunnion: " + CannonScopeAttachments.has(level, trunA), CannonScopeAttachments.has(level, trunA));
+            a.requestToggle(null);                                  // activate again
+        }
+        if (handFrom > 0 && r == sc + 400) {
+            CrewGunOptics op = tb.optics(level, ship);
+            int[] st = storeCounts(a);
+            check("4.8 activated again: the scope still hung and read (" + CannonScopeAttachments.has(level, trunA) + ", optics present " + (op != null && op.present()) + ")",
+                    a.active() && CannonScopeAttachments.has(level, trunA) && op != null && op.present());
+            check("AM3 activated again: the turret's store " + s(st) + " = the chest's before " + s(keptBeforeStow), st[0] == keptBeforeStow[0] && st[2] == keptBeforeStow[2]);
+            Files.writeString(server.getServerDirectory().toPath().resolve("p3t-reload.txt"),
+                    shipId + " " + ringA.getX() + " " + ringA.getY() + " " + ringA.getZ() + " " + chestA.getX() + " " + chestA.getY() + " " + chestA.getZ() + " " + st[0] + " " + st[2] + "\n");
+            server.saveEverything(true, true, true);
+            say("saved with turret A active (store " + s(st) + "); reload mode checks it after a restart");
+            finish(server);
+        }
+    }
+
+    static void autoSteps(MinecraftServer server, ServerLevel level, ServerPlayer player, Object ship, TurretRingBlockEntity a, long r) {
+        TurretTrunnionBlockEntity g = TurretGunPort.gun(a);
+        if (r == 50) {
+            check("4.7 autocannon on turret A: " + (g == null || g.gun() == null ? "none" : g.gun().getContraption().getClass().getSimpleName()) + ", sight open " + clientSightOpen
+                    + ", state " + CrewGun.state(shipId) + ", lease A " + holder(level, ringA),
+                    g != null && g.gun() != null && g.gun().getContraption() instanceof MountedAutocannonContraption && clientSightOpen && CrewGun.state(shipId) == CrewGunRules.GUN
+                            && holder(level, ringA) == TurretLease.CREW);
+            Vec3 eye = EYE.get(level.getGameTime());
+            if (eye == null) {
+                finish(server);
+                return;
+            }
+            target = eye.add(new Vec3(0.5, 0, 1).normalize().scale(60)).add(0, 1, 0);
+            client("aim+");
+        }
+        if (r == 120) {
+            autoMag0 = magazine(g);
+            autoShots0 = g.shots();
+            say("autocannon before: magazine " + autoMag0 + ", shots " + autoShots0);
+            client("fire+");
+        }
+        if (r == 160) client("fire-");                               // held 40 ticks = 2 s
+        if (r == 190) {
+            int mag = magazine(g);
+            long shots = g.shots() - autoShots0;
+            check("4.7 the button held 2 s: shots() +" + shots + " = the magazine's decrease " + autoMag0 + " -> " + mag + " (" + (autoMag0 - mag) + "), > 0",
+                    shots > 0 && shots == autoMag0 - mag);
+            autoShots0 = g.shots();
+        }
+        if (r == 230) {
+            check("4.7 after letting go the trigger is let go (no more rounds in 40 t): shots() +" + (g.shots() - autoShots0), g.shots() == autoShots0);
+            finish(server);
+        }
+    }
+
+    static int magazine(TurretTrunnionBlockEntity t) {
+        if (t == null || t.gun() == null || !(t.gun().getContraption() instanceof MountedAutocannonContraption c) || c.getStartPos() == null) return -1;
+        return c.presentBlockEntities.get(c.getStartPos()) instanceof rbasamoyai.createbigcannons.cannons.autocannon.breech.AbstractAutocannonBreechBlockEntity b
+                ? rbasamoyai.createbigcannons.munitions.autocannon.ammo_container.AutocannonAmmoContainerItem.getTotalAmmoCount(b.getMagazine()) + b.getInputBuffer().size() : -1;
+    }
+
+    static void trackRounds(ServerLevel level) {
+        if (o == null) return;
+        Map<Integer, Vec3> now = new HashMap<>();
+        for (AbstractCannonProjectile p : level.getEntitiesOfClass(AbstractCannonProjectile.class, new AABB(o).inflate(250))) {
+            now.put(p.getId(), p.position());
+            if (!lastPos.containsKey(p.getId())) {
+                Vec3 v = p.getDeltaMovement();
+                say(String.format(Locale.ROOT, "round %d in flight at (%.2f, %.2f, %.2f): speed %.3f blocks/tick, climb %.2f deg (the fire control assumes 8.0 b/t)", p.getId(),
+                        p.getX(), p.getY(), p.getZ(), v.length(), Math.toDegrees(Math.asin(v.y / Math.max(1e-9, v.length())))));
+            }
+        }
+        if (target != null && targetDir != null) {
+            for (Map.Entry<Integer, Vec3> e : now.entrySet()) {
+                Vec3 was = lastPos.get(e.getKey());
+                if (was == null) continue;
+                double a0 = was.subtract(target).dot(targetDir), a1 = e.getValue().subtract(target).dot(targetDir);
+                if (a0 < 0 && a1 >= 0) {
+                    Vec3 x = was.add(e.getValue().subtract(was).scale(a0 / (a0 - a1)));
+                    crossings.add(x);
+                    say(String.format(Locale.ROOT, "round %d crossed the target's plane at (%.2f, %.2f, %.2f): %.2f blocks from the aim point", e.getKey(), x.x, x.y, x.z, x.distanceTo(target)));
+                }
+            }
+        }
+        for (Map.Entry<Integer, Vec3> e : lastPos.entrySet()) {
+            if (!now.containsKey(e.getKey())) {
+                impacts.add(e.getValue());
+                say(String.format(Locale.ROOT, "round %d gone at (%.1f, %.1f, %.1f)%s", e.getKey(), e.getValue().x, e.getValue().y, e.getValue().z,
+                        target == null ? "" : String.format(Locale.ROOT, ", %.1f from the aim point", e.getValue().distanceTo(target))));
+            }
+        }
+        lastPos.clear();
+        lastPos.putAll(now);
+    }
+
+    /** Mode reload (after a save with turret A active): the store and, stowed, the chest still hold what was saved. */
+    static void reload(MinecraftServer server, ServerLevel level, ServerPlayer player, long t) throws Exception {
+        if (t == 60) {
+            String[] v = Files.readString(server.getServerDirectory().toPath().resolve("p3t-reload.txt")).trim().split(" ");
+            shipId = Long.parseLong(v[0]);
+            ringA = new BlockPos(Integer.parseInt(v[1]), Integer.parseInt(v[2]), Integer.parseInt(v[3]));
+            chestA = new BlockPos(Integer.parseInt(v[4]), Integer.parseInt(v[5]), Integer.parseInt(v[6]));
+            int ap = Integer.parseInt(v[7]), carts = Integer.parseInt(v[8]);
+            Object ship = ship(level);
+            if (ship != null) player.teleportTo(level, VsPhysics.pointToWorld(ship, Vec3.atCenterOf(ringA), false).x, VsPhysics.pointToWorld(ship, Vec3.atCenterOf(ringA), false).y + 3,
+                    VsPhysics.pointToWorld(ship, Vec3.atCenterOf(ringA), false).z, 0, 0);
+            keptBeforeStow = new int[]{ap, 0, carts};
+            say("reload: ship " + shipId + " loaded " + (ship != null) + ", ring A " + ringA + ", saved store " + s(keptBeforeStow));
+        }
+        if (t == 140) {
+            TurretRingBlockEntity a = ring(level, ringA);
+            int[] st = a == null ? null : storeCounts(a);
+            check("AM3 after save + restart the active turret A's store still holds " + s(keptBeforeStow) + ": " + s(st),
+                    a != null && a.active() && st != null && st[0] == keptBeforeStow[0] && st[2] == keptBeforeStow[2]);
+            if (a != null) a.requestToggle(null);
+        }
+        if (t == 240) {
+            int[] w = chestCounts(level, chestA);
+            check("AM3 stowed after the restart: the chest block holds " + s(w) + " (saved " + s(keptBeforeStow) + ") - nothing duplicated, nothing lost",
+                    w[0] == keptBeforeStow[0] && w[2] == keptBeforeStow[2]);
+            finish(server);
+        }
+    }
+}

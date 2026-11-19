@@ -1,0 +1,103 @@
+package com.yourname.radaraddon.selftest;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.yourname.radaraddon.client.vehcam.VehicleChaseCam;
+import com.yourname.radaraddon.crew.CrewGunStatusPacket;
+import com.yourname.radaraddon.crew.client.CrewGunKeys;
+import com.yourname.radaraddon.crew.client.CrewGunView;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.Locale;
+
+/**
+ * CREW-P3 container driver, client side: real key mappings while the player rides a crew seat (per ride, from 0 - the second
+ * ride, after the Shift-held dismount, only waits for the leave command). Tap = vanilla Shift + the sight key down 3 ticks;
+ * turn = player yaw; trigger = vanilla attack click; R = the ammo key click; hold = Shift 25 ticks. Logs the sight state, the
+ * camera vs the sight point, the chase camera, the status rounds; one screenshot of the sight. Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class CrewP3GunClient {
+    private CrewP3GunClient() {}
+
+    static int ride = -1, rides, boatRide = -1;
+    static volatile Vec3 camAt;
+    static volatile boolean shot;
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent e) {
+        if (e.phase != TickEvent.Phase.START || !CrewP3Gun.on()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (CrewP3Gun.stopped) {
+            mc.stop();
+            return;
+        }
+        if (mc.player == null) return;
+        boolean inBoat = mc.player.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat;
+        boatRide = inBoat ? boatRide + 1 : -1;
+        if (inBoat) {                                       // card review 8.5-B: a 3-tick Shift tap in a boat
+            mc.options.keyShift.setDown(boatRide >= 10 && boatRide < 13);
+            if (boatRide == 10) say("Shift tap in a boat");
+            return;
+        }
+        boolean riding = mc.player.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity;
+        if (riding && ride < 0) rides++;
+        ride = riding ? ride + 1 : -1;
+        int r = ride;
+        if (rides != 1) {                               // second ride: hands off (the server sends the leave command)
+            mc.options.keyShift.setDown(false);
+            CrewGunKeys.VIEW.setDown(false);
+            return;
+        }
+        if (r == 10) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        if (r == 30) say("before the sight: chase camera active " + VehicleChaseCam.active() + ", sight " + CrewGunView.active());
+        boolean tap = r >= 40 && r < 43 || r >= 260 && r < 270, hold = r >= 300 && r < 325;     // 8.5-D: the second tap is 10 t
+        mc.options.keyShift.setDown(riding && (tap || hold));
+        CrewGunKeys.VIEW.setDown(riding && (tap || hold));
+        if (r == 50) {
+            Vec3 s = CrewGunView.sightWorld(mc), c = camAt;
+            say(String.format(Locale.ROOT, "after a Shift tap: sight open %b, still riding %b, chase camera active %b, camera %s vs sight %s (%.3f)",
+                    CrewGunView.active(), riding, VehicleChaseCam.active(), c, s, c == null || s == null ? Double.NaN : c.distanceTo(s)));
+        }
+        if (r >= 60 && r < 100) mc.player.setYRot(mc.player.getYRot() + 0.75F);
+        if (r == 110) {
+            KeyMapping.click(mc.options.keyAttack.getKey());
+            say("left click (trigger)");
+        }
+        if (r == 140) {
+            KeyMapping.click(CrewGunKeys.AMMO.getKey());
+            say("R (ammo)");
+        }
+        if (r == 170 && !shot) {
+            shot = true;
+            Screenshot.grab(mc.gameDirectory, "p3-sight.png", mc.getMainRenderTarget(), m -> say("screenshot " + m.getString()));
+        }
+        if (r == 30 || r == 50 || r == 120 || r == 180 || r == 230) {
+            CrewGunStatusPacket s = CrewGunView.status();
+            if (s != null) say(String.format(Locale.ROOT, "status r=%d: state %d flags %d ap %d he %d carts %d reason %d", r, s.state, s.flags, s.ap, s.he, s.carts, s.reason));
+        }
+        if (r == 230) say("after the gunner died: sight open " + CrewGunView.active() + ", chase camera active " + VehicleChaseCam.active());
+        if (r == 275) say("8.5-D after a 10-tick Shift press: client still riding " + riding + ", sight open " + CrewGunView.active());
+        if (r == 250) {
+            KeyMapping.click(mc.options.keyAttack.getKey());
+            say("left click with the gunner dead");
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRender(RenderLevelStageEvent e) {
+        if (CrewP3Gun.on() && e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) camAt = e.getCamera().getPosition();
+    }
+
+    static void say(String s) {
+        CrewP1bTest.say("[P3] CLIENT " + s);
+    }
+}

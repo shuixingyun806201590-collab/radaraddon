@@ -4,7 +4,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
-version = '0.1.6.3'
+version = '0.1.6.5'
 group = 'com.yourname.radaraddon'
 
 base {
@@ -329,6 +329,10 @@ dependencies {
     implementation fg.deobf(files('libs/createbigcannons-5.8.3edited.jar'))
     // Module coordinates let ForgeGradle remap inherited Create methods; file dependencies stay SRG.
     implementation fg.deobf('local.create:create:1.20.1-0.5.1.j')
+    // Create supplies Registrate at runtime through Jar-in-Jar.
+    compileOnly files(zipTree('libs/create-1.20.1-0.5.1.j.jar').matching {
+        include 'META-INF/jarjar/Registrate-MC1.20-1.3.3.jar'
+    }.singleFile)
     // Flywheel（Create jarjar 内嵌；Mixin 签名需要 VirtualRenderWorld）
     compileOnly fg.deobf(files('libs/flywheel-forge-1.20.1-0.6.11-13.jar'))
     // cbcmoreshells 已经是 deobfuscated 的，直接引用
@@ -358,6 +362,9 @@ dependencies {
 
     // Embeddium：船坞面剔除修补（compileOnly，运行时由整合包提供）
     compileOnly files('libs/embeddium-0.3.31+mc1.20.1.jar')
+
+    // JEI：创造页子分类按钮让位（CTAB-1，compileOnly，不打包，mods.toml 不声明依赖）
+    compileOnly fg.deobf(files('libs/jei-1.20.1-forge-15.3.0.4.jar'))
 
     // 如果需要通过 Maven 自动拉取 CBC / RPL，取消下面注释：
     // compileOnly fg.deobf("curse.maven:createbigcannons-646668:6064368")

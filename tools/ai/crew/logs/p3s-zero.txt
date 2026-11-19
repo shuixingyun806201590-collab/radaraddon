@@ -1,0 +1,316 @@
+# CREW-P3S zero range increment (user 11-18) + review L1/L2: -Dcrew.p3s=gun, run_xkey.sh (real X key via XTest): [P3S] driver / client, [P3S-MAIN] bench main channel, [CREW] gun / sight / scope lines; cut at 240
+12:10:45.080 Error loading class: xfacthd/framedblocks/common/blockentity/doubled/FramedAdjustableDoubleBlockEntity (java.lang.ClassNotFoundException: xfacthd.framedblocks.common.blockentity.doubled.FramedAdjustableDoubleBlockEntity)
+12:10:45.660 Error loading class: dan200/computercraft/client/render/CustomLecternRenderer (java.lang.ClassNotFoundException: dan200.computercraft.client.render.CustomLecternRenderer)
+12:10:45.661 Error loading class: dan200/computercraft/shared/peripheral/speaker/SpeakerPosition (java.lang.ClassNotFoundException: dan200.computercraft.shared.peripheral.speaker.SpeakerPosition)
+12:10:45.662 Error loading class: dan200/computercraft/shared/turtle/core/TurtleBrain (java.lang.ClassNotFoundException: dan200.computercraft.shared.turtle.core.TurtleBrain)
+12:10:45.663 Error loading class: dan200/computercraft/shared/turtle/core/TurtleMoveCommand (java.lang.ClassNotFoundException: dan200.computercraft.shared.turtle.core.TurtleMoveCommand)
+12:10:45.665 Error loading class: dan200/computercraft/shared/peripheral/modem/wireless/WirelessNetwork (java.lang.ClassNotFoundException: dan200.computercraft.shared.peripheral.modem.wireless.WirelessNetwork)
+12:10:45.724 Error loading class: dev/ftb/mods/ftbchunks/data/ClaimedChunkManagerImpl (java.lang.ClassNotFoundException: dev.ftb.mods.ftbchunks.data.ClaimedChunkManagerImpl)
+12:10:45.725 Error loading class: com/jamieswhiteshirt/reachentityattributes/ReachEntityAttributes (java.lang.ClassNotFoundException: com.jamieswhiteshirt.reachentityattributes.ReachEntityAttributes)
+12:10:45.727 Error loading class: li/cil/tis3d/common/entity/InfraredPacketEntity (java.lang.ClassNotFoundException: li.cil.tis3d.common.entity.InfraredPacketEntity)
+12:10:45.853 Error loading class: com/sonicether/soundphysics/SoundPhysics (java.lang.ClassNotFoundException: com.sonicether.soundphysics.SoundPhysics)
+12:10:45.854 Error loading class: li/cil/tis3d/client/renderer/block/entity/CasingBlockEntityRenderer (java.lang.ClassNotFoundException: li.cil.tis3d.client.renderer.block.entity.CasingBlockEntityRenderer)
+12:10:45.856 Error loading class: li/cil/tis3d/client/renderer/RenderContextImpl (java.lang.ClassNotFoundException: li.cil.tis3d.client.renderer.RenderContextImpl)
+12:10:45.872 Error loading class: blusunrize/immersiveengineering/common/gui/BlockEntityInventory (java.lang.ClassNotFoundException: blusunrize.immersiveengineering.common.gui.BlockEntityInventory)
+12:10:45.873 Error loading class: net/dries007/tfc/world/TFCChunkGenerator (java.lang.ClassNotFoundException: net.dries007.tfc.world.TFCChunkGenerator)
+12:10:45.873 Error loading class: cofh/core/block/entity/TileCoFH (java.lang.ClassNotFoundException: cofh.core.block.entity.TileCoFH)
+12:10:45.874 Error loading class: dev/su5ed/mffs/util/FrequencyGrid (java.lang.ClassNotFoundException: dev.su5ed.mffs.util.FrequencyGrid)
+12:10:45.874 Error loading class: dev/su5ed/mffs/network/ClientPacketHandler (java.lang.ClassNotFoundException: dev.su5ed.mffs.network.ClientPacketHandler)
+12:10:45.875 Error loading class: me/desht/modularrouters/container/RouterMenu (java.lang.ClassNotFoundException: me.desht.modularrouters.container.RouterMenu)
+12:10:45.886 Error loading class: me/jellysquid/mods/sodium/client/render/chunk/RenderSectionManager (java.lang.ClassNotFoundException: me.jellysquid.mods.sodium.client.render.chunk.RenderSectionManager)
+12:10:58.330 [P3S-MAIN] bench main channel: 8 scope packets
+12:10:59.338 Unable to load model: 'minecraft:valkyrienskies' referenced from: valkyrienskies:test_flap#facing=north: java.io.FileNotFoundException: minecraft:models/valkyrienskies.json
+12:10:59.340 Exception loading blockstate definition: 'radaraddon:blockstates/cannon_scope.json' missing model for variant: 'radaraddon:cannon_scope#'
+12:10:59.340 Exception loading blockstate definition: 'radaraddon:blockstates/retro_chute.json' missing model for variant: 'radaraddon:retro_chute#packed=true,powered=false'
+12:10:59.340 Exception loading blockstate definition: 'radaraddon:blockstates/retro_chute.json' missing model for variant: 'radaraddon:retro_chute#packed=false,powered=false'
+12:10:59.340 Exception loading blockstate definition: 'radaraddon:blockstates/retro_chute.json' missing model for variant: 'radaraddon:retro_chute#packed=true,powered=true'
+12:10:59.340 Exception loading blockstate definition: 'radaraddon:blockstates/retro_chute.json' missing model for variant: 'radaraddon:retro_chute#packed=false,powered=true'
+12:10:59.340 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=west,packed=false,powered=false'
+12:10:59.341 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=east,packed=false,powered=false'
+12:10:59.341 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=west,packed=true,powered=true'
+12:10:59.341 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=north,packed=false,powered=false'
+12:10:59.341 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=west,packed=false,powered=false'
+12:10:59.341 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=west,packed=true,powered=false'
+12:10:59.341 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=south,packed=true,powered=true'
+12:10:59.342 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=south,packed=false,powered=false'
+12:10:59.342 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=south,packed=true,powered=true'
+12:10:59.342 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=south,packed=true,powered=false'
+12:10:59.342 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=south,packed=true,powered=false'
+12:10:59.342 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=north,packed=true,powered=false'
+12:10:59.342 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=north,packed=true,powered=false'
+12:10:59.342 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=south,packed=false,powered=true'
+12:10:59.342 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=east,packed=false,powered=false'
+12:10:59.342 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=west,packed=false,powered=true'
+12:10:59.342 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=south,packed=false,powered=true'
+12:10:59.342 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=east,packed=true,powered=false'
+12:10:59.342 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=west,packed=true,powered=false'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=east,packed=false,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=east,packed=true,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=north,packed=false,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=north,packed=false,powered=false'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=north,packed=true,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=north,packed=true,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=north,packed=false,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=east,packed=true,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=west,packed=true,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=west,packed=false,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=east,packed=true,powered=false'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=true,facing=east,packed=false,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/drag_chute.json' missing model for variant: 'radaraddon:drag_chute#armed=false,facing=south,packed=false,powered=false'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=east,packed=true,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=east,packed=false,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=east,packed=false,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=east,packed=true,powered=false'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=west,packed=false,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=north,packed=true,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=south,packed=false,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=north,packed=true,powered=false'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=east,packed=false,powered=false'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=north,packed=false,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=west,packed=true,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=west,packed=false,powered=false'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=west,packed=false,powered=false'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=south,packed=true,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=north,packed=false,powered=false'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=north,packed=true,powered=false'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=south,packed=true,powered=true'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=south,packed=false,powered=false'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=south,packed=true,powered=false'
+12:10:59.343 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=east,packed=true,powered=false'
+12:10:59.344 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=west,packed=true,powered=false'
+12:10:59.344 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=west,packed=true,powered=false'
+12:10:59.344 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=south,packed=false,powered=false'
+12:10:59.344 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=north,packed=false,powered=false'
+12:10:59.344 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=west,packed=true,powered=true'
+12:10:59.344 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=south,packed=false,powered=true'
+12:10:59.344 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=east,packed=true,powered=true'
+12:10:59.344 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=south,packed=true,powered=false'
+12:10:59.344 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=west,packed=false,powered=true'
+12:10:59.344 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=east,packed=false,powered=false'
+12:10:59.344 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=true,facing=north,packed=true,powered=true'
+12:10:59.344 Exception loading blockstate definition: 'radaraddon:blockstates/twin_drag_chute.json' missing model for variant: 'radaraddon:twin_drag_chute#armed=false,facing=north,packed=false,powered=true'
+12:10:59.353 Unable to load model: 'valkyrienskies:test_sphere#inventory' referenced from: valkyrienskies:test_sphere#inventory: java.io.FileNotFoundException: valkyrienskies:models/item/test_sphere.json
+12:10:59.353 Unable to load model: 'valkyrienskies:ship_assembler#inventory' referenced from: valkyrienskies:ship_assembler#inventory: java.io.FileNotFoundException: valkyrienskies:models/item/ship_assembler.json
+12:10:59.353 Unable to load model: 'radaraddon:cannon_scope#inventory' referenced from: radaraddon:cannon_scope#inventory: java.io.FileNotFoundException: radaraddon:models/item/cannon_scope.json
+12:10:59.353 Unable to load model: 'radaraddon:paraglider#inventory' referenced from: radaraddon:paraglider#inventory: java.io.FileNotFoundException: radaraddon:models/item/paraglider.json
+12:10:59.353 Unable to load model: 'radaraddon:cargo_chute#inventory' referenced from: radaraddon:cargo_chute#inventory: java.io.FileNotFoundException: radaraddon:models/item/cargo_chute.json
+12:10:59.353 Unable to load model: 'radaraddon:heavy_cargo_chute#inventory' referenced from: radaraddon:heavy_cargo_chute#inventory: java.io.FileNotFoundException: radaraddon:models/item/heavy_cargo_chute.json
+12:10:59.353 Unable to load model: 'radaraddon:airdrop_crate#inventory' referenced from: radaraddon:airdrop_crate#inventory: java.io.FileNotFoundException: radaraddon:models/item/airdrop_crate.json
+12:10:59.353 Unable to load model: 'radaraddon:retro_chute#inventory' referenced from: radaraddon:retro_chute#inventory: java.io.FileNotFoundException: radaraddon:models/item/retro_chute.json
+12:10:59.353 Unable to load model: 'radaraddon:drag_chute#inventory' referenced from: radaraddon:drag_chute#inventory: java.io.FileNotFoundException: radaraddon:models/item/drag_chute.json
+12:10:59.353 Unable to load model: 'radaraddon:twin_drag_chute#inventory' referenced from: radaraddon:twin_drag_chute#inventory: java.io.FileNotFoundException: radaraddon:models/item/twin_drag_chute.json
+12:11:14.104 [P3S] built tank with a CBC mount, ship 3
+12:11:15.012 [P3S] mount (shipyard) BlockPos{x=-28669952, y=-56, z=12290049}, seats BlockPos{x=-28669948, y=-59, z=12290049} BlockPos{x=-28669951, y=-59, z=12290050} BlockPos{x=-28669952, y=-59, z=12290049}
+12:11:15.012 [P3S] cannon block faces joined: 8
+12:11:15.065 [P3S] mount assembled: gun entity 3 at (-28669951.5, -54.0, 12290049.5) fire east, elevation 60.0 depression 30.0
+12:11:15.065 [P3S] CHECK PASS the CBC mount assembled in the shipyard (gun entity 3)
+12:11:15.412 [P3S] scope item 1 cannon_scope tag {CannonScope:{DefaultMag:4.0f,MaxMag:8.0f,RangeZero:250,Reticle:"su_tsh"}}
+12:11:15.419 [P3S] use-on cannon_scope -> CONSUME
+12:11:15.420 [P3S] CHECK PASS hang the T0 scope on the mount (use-on): attached true, side -1, reticle su_tsh
+12:11:15.623 [P3S] use-on wrench -> CONSUME
+12:11:15.623 [P3S] CHECK PASS flip the scope with a wrench: side -1 -> 1
+12:11:15.752 [P3S] use-on empty hand (Shift) -> CONSUME
+12:11:15.752 [P3S] CHECK PASS take the scope off (Shift + empty hand): attached false, back in the inventory true
+12:11:15.895 [P3S] use-on cannon_scope -> CONSUME
+12:11:15.899 [P3S] CHECK PASS hang it again: attached true
+12:11:16.284 [P3S] S1: player on the deck at (2.5, -56.0, 16.5), hands empty
+12:11:16.790 [P3S] CLIENT S1 looking at the scope model (0.50, -53.38, 16.78) from (2.50, -54.38, 16.50), 2.25 away
+12:11:17.033 [P3S] CLIENT the client raycast finds the scope on mount BlockPos{x=-28669952, y=-56, z=12290049} (expected BlockPos{x=-28669952, y=-56, z=12290049}), main hand empty true
+12:11:17.033 [P3S] CLIENT S1 right click (use key)
+12:11:17.037 [P3S-MAIN] server received RequestEnterCannonScopePacket #1 from Tester
+12:11:17.046 [CREW] T0 scope entry refused: Tester at mount -28669952, -56, 12290049 in minecraft:overworld (crew seats only, Shift tap)
+12:11:17.646 [P3S] CLIENT screenshot 已将截图保存为p3s-s1-refused.png
+12:11:18.755 [P3S] S1 client: the client raycast finds the scope on mount BlockPos{x=-28669952, y=-56, z=12290049} (expected BlockPos{x=-28669952, y=-56, z=12290049}), main hand empty true
+12:11:18.755 [P3S] CHECK PASS S1 the client's right click reached the server as a request to enter (1)
+12:11:18.756 [P3S] CHECK PASS S1 entry refused: EnterCannonScopePacket sent 0, received on the client 0, scope occupant null
+12:11:18.756 [P3S] CHECK PASS S1 the scope is still hung after the refusal
+12:11:19.900 [P3S] L2: 5 more alone entries refused within 100 t of S1's (expect no log line now; the next logged line counts them)
+12:11:20.007 [CREW] gun back end: BenchGunBackend (priority 0, 1 registered)
+12:11:20.010 [P3] chest at BlockPos{x=-28669953, y=-59, z=12290050} filled
+12:11:20.275 [P3S] driver seated: true, gunner seated: true
+12:11:20.755 [P3S] player seated in the commander seat: true
+12:11:20.762 [CREW] gun ship 3: optics T0 scope su_tsh x4.0-8.0 zero 250 side -1 (gun entity 3, pitch -30..60)
+12:11:20.765 [CREW] gun ship 3: state 5 (gun true, owner 0, gunner 1, sight -)
+12:11:20.767 [P3] BACKEND take #1 at t=194
+12:11:20.767 [CREW] gun ship 3: crew takes the gun (owner 0)
+12:11:20.880 [CREW] gun sight optics (ship 3): T0 scope reticle su_tsh, x4.0 (x1.0..x8.0), zero 250, side -1, gun entity 3
+12:11:21.949 [CREW] gun sight open (ship 3, T0 scope su_tsh)
+12:11:22.008 [CREW] gun ship 3: state 0 (gun true, owner 0, gunner 1, sight Tester)
+12:11:22.008 [CREW] gun ship 3: Tester at the sight (seat role 2)
+12:11:22.293 [P3S] CLIENT sight open true, scope CrewGunOptics[present=true, reticle=su_tsh, magMax=8.0, magDefault=4.0, rangeZero=250, poceId=3, side=-1, pitchMin=-30.0, pitchMax=60.0, charge=4.0, gravity=-0.05, drag=0.01, quadratic=fal...
+12:11:22.294 [P3S] CHECK PASS client sight = the T0 scope: reticle su_tsh (the HUD draws scope().reticle()), zoom 4.0 = default 4
+12:11:22.388 [P3] BACKEND aim #1 at (-265.4, 79.7, 54.1)
+12:11:22.389 [CREW] gun ship 3: laying (sight 0.9 -53.4 16.8)
+12:11:22.394 [CREW] gun: 1 sight packets dropped (more than 3 a tick from one player)
+12:11:22.507 [P3S] optics CrewGunOptics[present=true, reticle=su_tsh, magMax=8.0, magDefault=4.0, rangeZero=250, poceId=3, side=-1, pitchMin=-30.0, pitchMax=60.0, charge=4.0, gravity=-0.05, drag=0.01, quadratic=false]
+12:11:22.507 [P3S] CHECK PASS optics from the hung scope: present, reticle su_tsh, mag 4 / 8, zero 250, gun entity 3, side -1
+12:11:22.507 [P3S] CHECK PASS sight open: nobody in CannonScopeOccupancy for this mount (occupant null, the player false)
+12:11:22.507 [P3S] CHECK PASS crew state GUN with the sight open (0)
+12:11:22.706 [P3] BACKEND take #40 at t=233
+12:11:23.016 [P3] BACKEND aim #21 at (-265.4, 79.7, 54.1)
+12:11:23.612 [P3S] CHECK PASS gun at rest: camera vs the server's eyepiece 0.0000, vs eyeWorldOnPoce on the client gun 0.0000 (<= 0.05; 18 frames)
+12:11:23.994 [P3S] CLIENT turning r=64: camera (0.912, -53.380, 16.792) server eye (0.928, -53.380, 16.802) 0.0178
+12:11:24.004 [P3] BACKEND aim #41 at (-265.3, 79.7, 54.1)
+12:11:24.703 [P3] BACKEND take #80 at t=273
+12:11:25.016 [P3] BACKEND aim #61 at (-265.0, 79.7, 54.4)
+12:11:26.008 [P3] BACKEND aim #81 at (-264.9, 79.7, 54.7)
+12:11:26.700 [P3] BACKEND take #120 at t=313
+12:11:27.002 [P3] BACKEND aim #101 at (-265.1, 79.7, 54.3)
+12:11:27.100 [P3S] CLIENT turning r=126: camera (1.159, -53.380, 17.014) server eye (1.136, -53.380, 16.984) 0.0374
+12:11:28.000 [P3S] the eyepiece moved up to 0.82 blocks while the gun turned
+12:11:28.002 [P3] BACKEND aim #121 at (-265.4, 79.7, 54.1)
+12:11:28.082 [P3S] CHECK PASS gun turning 30 deg/s: camera vs the same tick's server eyepiece max 0.0387 (<= 0.3; 49 frames)
+12:11:28.397 [P3S] CLIENT screenshot 已将截图保存为p3s-sight-mouse.png
+12:11:28.705 [P3] BACKEND take #160 at t=353
+12:11:29.000 [P3] BACKEND aim #141 at (-265.4, 79.7, 54.1)
+12:11:30.002 [P3] BACKEND aim #161 at (-265.4, 79.7, 54.1)
+12:11:30.082 [P3S] CHECK PASS wheel up x15: zoom max 8.00 = magMax 8, never above (false)
+12:11:30.702 [P3] BACKEND take #200 at t=393
+12:11:30.749 [CREW] T0 scope entry refused: Tester at mount -28669952, -56, 12290049 in minecraft:overworld (crew seats only, Shift tap) - 5 more refused since the last line
+12:11:30.749 [P3S] L2: one more alone entry refused >= 100 t later (expect one line: '5 more refused since the last line')
+12:11:30.999 [P3] BACKEND aim #181 at (-265.4, 79.7, 54.1)
+12:11:31.884 [P3S] CHECK PASS wheel down x15: zoom min 1.00 = magMin 1, never below (false)
+12:11:32.000 [P3] BACKEND aim #201 at (-265.4, 79.7, 54.1)
+12:11:32.701 [P3] BACKEND take #240 at t=433
+12:11:33.003 [P3] BACKEND aim #221 at (-265.4, 79.7, 54.1)
+12:11:33.523 [P3S] CLIENT looking along the hull: (0.9999999999967856, -1.0871213621003046E-8, -2.535516302044502E-6)
+12:11:33.999 [CREW] gun: 6 sight packets dropped (more than 3 a tick from one player)
+12:11:34.077 [P3S] S2 mouse: the player looks (1.000, 0.000, -0.000)
+12:11:34.080 [P3S] wall placed at 100 blocks: centre (100.9, -53.4, 16.8)
+12:11:34.101 [P3] BACKEND aim #241 at (100.0, -53.4, 16.8)
+12:11:34.398 [P3S] S2 mouse, wall at 100: lay point 99.11 from the sight
+12:11:34.398 [P3S] CHECK PASS S2 mouse aim: the lay point follows the range under the cross - wall at 100 -> 99.1
+12:11:34.401 [P3S] wall removed at 100 blocks: centre (100.9, -53.4, 16.8)
+12:11:34.415 [P3S] wall placed at 400 blocks: centre (400.9, -53.4, 16.8)
+12:11:34.746 [P3] BACKEND take #280 at t=473
+12:11:34.850 [P3S] CHECK PASS S2 mouse aim: wall at 400 -> lay point 399.1 (the elevation follows the range, P3)
+12:11:35.002 [P3] BACKEND aim #261 at (400.0, -53.4, 16.8)
+12:11:35.204 [P3S] CLIENT V (aim mode) at r=288
+12:11:35.208 [CREW] gun sight: manual traverse (local yaw -90.0 pitch 0.0, 0.4 deg/tick)
+12:11:35.208 [CREW] gun ship 3: Tester traverses by hand (zero range along the sight line)
+12:11:35.554 [P3S] CHECK PASS S2 manual, wall at 400: lay point 250.000 from the sight (zero range 250 +-0.01)
+12:11:35.556 [P3S] wall removed at 400 blocks: centre (400.9, -53.4, 16.8)
+12:11:35.558 [P3S] wall placed at 100 blocks: centre (100.9, -53.4, 16.8)
+12:11:35.788 [P3S] CLIENT manual true, traverse 0.4 deg/tick
+12:11:35.951 [P3S] CHECK PASS S2 manual, wall at 100 in the line: lay point 250.000 (still 250 +-0.01: no range correction by hand)
+12:11:36.007 [P3] BACKEND aim #281 at (250.9, -53.4, 16.8)
+12:11:36.064 [P3S] S2 manual: local pitch before W 0.000
+12:11:36.709 [P3] BACKEND take #320 at t=513
+12:11:37.011 [P3] BACKEND aim #301 at (249.7, -29.0, 16.8)
+12:11:37.556 [P3S] CHECK PASS S2 manual: W held 20 t -> local pitch +8.000 deg (20 x 0.40 = 8.00, +-0.1)
+12:11:37.557 [P3S] CHECK PASS S2 manual: no drive input while W traverses (max |throttle|+|steer| 0.00; mouse-mode W before: 0.63)
+12:11:37.899 [P3S] CLIENT screenshot 已将截图保存为p3s-sight-manual.png
+12:11:38.001 [P3] BACKEND aim #321 at (248.5, -18.6, 16.8)
+12:11:38.040 [P3S] CLIENT V (aim mode) at r=345
+12:11:38.042 [CREW] gun sight: mouse aim (local yaw -90.0 pitch 8.0, 0.4 deg/tick)
+12:11:38.052 [CREW] gun ship 3: Tester aims by the mouse
+12:11:38.364 [P3S] CHECK PASS S2 back to mouse: lay point vs line of sight 0.002 deg (<= 0.5), vs the last manual direction 0.000 deg
+12:11:38.366 [P3S] wall removed at 100 blocks: centre (100.9, -53.4, 16.8)
+12:11:38.710 [P3] BACKEND take #360 at t=553
+12:11:38.763 [P3S] CHECK PASS occupancy: sight open, crew gunner not in CannonScopeOccupancy (null)
+12:11:38.765 [P3S] OCCUPY: the scope occupied through CannonScopeOccupancy.tryOccupy (stand-in for the modern scope's entry; the only online player)
+12:11:38.767 [CREW] gun ship 3: state 3 (gun true, owner 2, gunner 1, sight Tester)
+12:11:38.778 [P3] BACKEND released #1 at t=554 (taken over: nothing written)
+12:11:38.778 [CREW] gun ship 3: released (state 3, taken over: nothing written)
+12:11:38.778 [P3] BACKEND let go #1 at t=554 (the AI writes again)
+12:11:38.778 [CREW] gun ship 3: crew lets the gun go
+12:11:38.833 [CREW] gun sight closed (crew.radaraddon.gun_state.3)
+12:11:39.153 [P3S] CHECK PASS someone holds the scope -> owner HAND, state HAND_OWNED (2, 3)
+12:11:39.154 [CREW] gun ship 3: state 5 (gun true, owner 0, gunner 1, sight -)
+12:11:39.154 [CREW] gun ship 3: crew takes the gun (owner 0)
+12:11:39.657 [P3S] CHECK PASS released -> the crew lays again (state 5)
+12:11:40.186 [CREW] gun sight open (ship 3, T0 scope su_tsh)
+12:11:40.207 [CREW] gun ship 3: state 0 (gun true, owner 0, gunner 1, sight Tester)
+12:11:40.207 [CREW] gun ship 3: Tester at the sight (seat role 2)
+12:11:40.334 [CREW] gun ship 3: laying (sight 0.9 -53.4 16.8)
+12:11:40.451 [P3] BACKEND aim #341 at (298.0, -11.6, 16.8)
+12:11:40.541 [P3S-MAIN] server received CannonScopeFirePacket #1 from Tester
+12:11:40.545 [P3S] CLIENT forged CannonScopeFirePacket + CannonScopeRangeZeroPacket(450) sent as the crew gunner (sight open true)
+12:11:40.546 [P3S-MAIN] server received CannonScopeRangeZeroPacket #1 from Tester
+12:11:41.002 [P3S] CHECK PASS forged CannonScopeFirePacket / CannonScopeRangeZeroPacket (received 1 / 1): no shot (0 -> 0), rounds 3/2/4 -> 3/2/4, zero 250 -> 250, crew gunner not the scope's occupant
+12:11:41.106 [P3] BACKEND take #400 at t=601
+12:11:41.452 [P3] BACKEND aim #361 at (299.0, -11.6, 16.8)
+12:11:41.650 [P3S] TILT: hull forward now (0.978, -0.208, -0.000) = 12.0 deg nose down
+12:11:41.787 [P3S] CLIENT V (aim mode) at r=420
+12:11:41.792 [CREW] gun sight: manual traverse (local yaw -90.0 pitch 0.0, 0.4 deg/tick)
+12:11:41.801 [CREW] gun ship 3: Tester traverses by hand (zero range along the sight line)
+12:11:42.458 [P3] BACKEND aim #381 at (242.8, -120.6, 16.8)
+12:11:43.100 [P3] BACKEND take #440 at t=641
+12:11:43.451 [P3] BACKEND aim #401 at (231.8, -151.9, 16.8)
+12:11:44.452 [P3] BACKEND aim #421 at (214.9, -184.4, 16.8)
+12:11:45.099 [P3] BACKEND take #480 at t=681
+12:11:45.451 [P3] BACKEND aim #441 at (194.6, -212.7, 16.8)
+12:11:46.450 [P3] BACKEND aim #461 at (187.8, -220.7, 16.8)
+12:11:47.100 [P3] BACKEND take #520 at t=721
+12:11:47.210 [P3S] CLIENT screenshot 已将截图保存为p3s-tilt-manual.png
+12:11:47.252 [P3S] CHECK PASS hull 12.0 deg nose down, S held: local pitch -30.00 vs the mount's lower limit -30.00 (+-0.5); world pitch -42.00
+12:11:47.494 [P3] BACKEND aim #481 at (187.8, -220.7, 16.8)
+12:11:47.753 [P3S] Z1: attachment zero 250, optics zero 250, lay point 250.000 from the sight (manual since r 420)
+12:11:48.058 [P3S] CLIENT X key down requested (seq 1)
+12:11:48.180 [P3S] CLIENT Z1 before: optics zero 250, X held true, manual true
+12:11:48.183 [CREW] gun ship 3: zero 250 -> 300 (Tester at the sight, asked 300)
+12:11:48.183 [CREW] gun ship 3: optics T0 scope su_tsh x4.0-8.0 zero 300 side -1 (gun entity 3, pitch -30..60)
+12:11:48.230 [CREW] gun sight optics (ship 3): T0 scope reticle su_tsh, x4.0 (x1.0..x8.0), zero 300, side -1, gun entity 3
+12:11:48.326 [P3S] CLIENT X key up requested (seq 2)
+12:11:48.465 [P3] BACKEND aim #501 at (224.9, -254.1, 16.8)
+12:11:48.551 [P3S] CHECK PASS Z1 X + wheel one notch: attachment RangeZero 300 (250 -> 300), optics 300, manual lay point 300.000 (300 +-0.01), back end writes 1
+12:11:49.103 [P3] BACKEND take #560 at t=761
+12:11:49.395 [P3S] CHECK PASS Z1 client: optics zero 300 (300) 1 ticks after the notch (<= 20; the HUD's zero line reads it), X was down true
+12:11:49.451 [P3] BACKEND aim #521 at (224.9, -254.1, 16.8)
+12:11:49.577 [P3S] CLIENT screenshot 已将截图保存为p3s-zero-300.png
+12:11:49.789 [P3S] CLIENT Z1 wheel down without X: zoom 4.00 -> 3.50, X held false
+12:11:50.076 [P3S] CHECK PASS Z1 wheel without X: the zoom moved (4.00 -> 3.50), zero kept 300
+12:11:50.154 [P3S] CHECK PASS Z1 wheel without X: zoom only, attachment zero still 300
+12:11:50.393 [P3S] CLIENT Z1 forged CrewGunZeroPacket(GUN, 9999) sent
+12:11:50.402 [CREW] gun ship 3: zero 300 -> 500 (Tester at the sight, asked 9999)
+12:11:50.402 [CREW] gun ship 3: optics T0 scope su_tsh x4.0-8.0 zero 500 side -1 (gun entity 3, pitch -30..60)
+12:11:50.425 [CREW] gun sight optics (ship 3): T0 scope reticle su_tsh, x3.5 (x1.0..x8.0), zero 500, side -1, gun entity 3
+12:11:50.452 [P3] BACKEND aim #541 at (373.5, -387.9, 16.8)
+12:11:50.659 [P3S] CHECK PASS Z1 forged CrewGunZeroPacket(GUN, 9999) from the gunner at the sight: clamped -> attachment 500, optics 500
+12:11:51.042 [CREW] gun sight closed
+12:11:51.051 [CREW] gun ship 3: Tester aims by the mouse
+12:11:51.113 [CREW] gun ship 3: state 5 (gun true, owner 0, gunner 1, sight -)
+12:11:51.113 [P3] BACKEND released #2 at t=801 (mount stopped)
+12:11:51.113 [CREW] gun ship 3: released (state 5, mount stopped)
+12:11:51.114 [P3] BACKEND take #600 at t=801
+12:11:51.376 [P3S] CLIENT Z1 sight closed (true): CrewGunZeroPacket(GUN, 100) sent
+12:11:51.377 [CREW] gun scope zero refused: Tester, target 0, value 100 (why 3)
+12:11:51.657 [P3S] CHECK PASS Z1 sight closed (state 5): CrewGunZeroPacket(GUN, 100) refused - attachment 500 (500), back end calls 2 -> 2
+12:11:51.756 [P3S] Z2: a fresh T0 scope item in the main hand, zero 0
+12:11:52.113 [P3S] CLIENT T0 item screen open (427x240), zero button + clicked 7 times at (263.5, 198.0)
+12:11:52.193 [P3S-MAIN] server received CannonScopeSettingsPacket #1 from Tester
+12:11:52.199 [CREW] gun scope item: Tester set the zero of the T0 scope in his main hand to 350 (asked 350)
+12:11:52.755 [P3S] CHECK PASS Z2 item screen (+ x7): main-hand T0 scope RangeZero 350 (350), accepted 1
+12:11:52.756 [P3S] CHECK PASS Z2 that item hung on the mount: installed true, attachment RangeZero 350 (350; the old scope off: zero 500)
+12:11:53.103 [P3] BACKEND take #640 at t=841
+12:11:53.117 [P3S] CLIENT T0 item screen open (427x240), zero button - clicked 1 times at (163.5, 198.0)
+12:11:53.148 [P3S] Z2 swap: the client opened the screen (r 648) - the T0 scope moved to slot 8, dirt in the main hand before the screen sends
+12:11:53.233 [P3S-MAIN] server received CannonScopeSettingsPacket #2 from Tester
+12:11:53.236 [CREW] gun scope zero refused: Tester, target 1, value 300 (why 7)
+12:11:53.399 [CREW] gun ship 3: optics T0 scope de_tzf x2.5-5.0 zero 350 side 1 (gun entity 3, pitch -30..60)
+12:11:53.426 [CREW] gun sight optics (ship 3): T0 scope reticle de_tzf, x2.5 (x1.0..x5.0), zero 350, side 1, gun entity 3
+12:11:53.851 [P3S] CHECK PASS Z2 hand item swapped to dirt after the screen opened: refused (refusals 1), dirt NBT null, the T0 scope (slot 8) still 350; crew optics now 350 (350, cache 20 t)
+12:11:54.115 [P3S] CLIENT Z2 empty off hand: CrewScopeZero.sendHand(OFF_HAND, 200)
+12:11:54.351 [P3S] CHECK PASS Z2 empty off hand: CrewGunZeroPacket(HAND, off, 200) refused (refusals 2), off hand 0 air
+12:11:54.554 [P3S] Z2 rate: the T0 scope back in the main hand (zero 350)
+12:11:54.899 [P3S] CLIENT Z2 rate: 50 CrewScopeZero.sendHand(MAIN_HAND, 100 / 150) in one client tick
+12:11:54.900 [CREW] gun scope item: Tester set the zero of the T0 scope in his main hand to 100 (asked 100)
+12:11:54.900 [CREW] gun scope item: Tester set the zero of the T0 scope in his main hand to 150 (asked 150)
+12:11:54.900 [CREW] gun scope item: Tester set the zero of the T0 scope in his main hand to 100 (asked 100)
+12:11:54.900 [CREW] gun scope item: Tester set the zero of the T0 scope in his main hand to 150 (asked 150)
+12:11:54.900 [CREW] gun scope zero refused: Tester, target 1, value 100 (why 5) - 1 more refused since the last line
+12:11:55.100 [P3] BACKEND take #680 at t=881
+12:11:55.353 [P3S] CHECK PASS Z2 50 HAND packets in one client tick: 4 accepted (limit 4 a tick), item zero 150
+12:11:55.754 [CREW] Tester left a crew seat by command
+12:11:55.754 [P3S] leave command; riding null
+12:11:55.755 [P3] BACKEND released #3 at t=894 (mount stopped)
+12:11:55.755 [CREW] gun ship 3: released (no player in a crew seat, mount stopped)
+12:11:55.755 [P3] BACKEND let go #2 at t=894 (the AI writes again)
+12:11:55.755 [CREW] gun ship 3: crew lets the gun go
+12:11:55.984 [P3S] CHECK PASS off the seat: sight closed true, manual false, optics state null (L4' exit clears it)
+12:11:56.127 [P3S] CLIENT off the seat: CrewGunZeroPacket(GUN, 450) sent
+12:11:56.128 [CREW] gun scope zero refused: Tester, target 0, value 450 (why 1) - 45 more refused since the last line
+12:11:56.352 [P3S] CHECK PASS got off (true)
+12:11:57.003 [P3S] CHECK PASS Z1 off the seat: a CrewGunZeroPacket(GUN, 450) refused - attachment 350 (350), back end calls 2 -> 2
+12:11:57.751 [P3S] RESULT mode gun: PASS [PASS the CBC mount assembled in the shipyard (gun entity 3), PASS hang the T0 scope on the mount (use-on): attached true, side -1, reticle su_tsh, PASS flip the scope with a wrench: side -1 -> 1,...
+12:11:57.751 [P3S] END

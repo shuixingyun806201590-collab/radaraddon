@@ -1,0 +1,106 @@
+package com.yourname.radaraddon.network;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.cannon.CannonScopeAttachments;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.simple.SimpleChannel;
+
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+
+/**
+ * CREW-P3S bench stand-in for the main channel {@code radaraddon:main} (the real one registers ~300 packets): only the T0 scope
+ * packets, encoded / decoded by the real classes. Client to server: the real handlers (request to enter, flip, fire, range
+ * zero). Server to client: the attachment sync applied as the real client hook does ({@code clientApply}); the enter / loadout
+ * packets are only counted and logged on the client (card 4.2 S1: "the bench counts EnterCannonScopePacket received on the main
+ * channel on the client"). Top-level.
+ */
+public final class RadarAddonNetwork {
+    private RadarAddonNetwork() {}
+
+    private static final String PROTOCOL = "p3s-bench";
+    public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(new ResourceLocation("radaraddon", "main"),
+            () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
+    /** Main-channel packets the client received, by class (render / client thread). */
+    public static final Map<String, AtomicInteger> CLIENT_GOT = new ConcurrentHashMap<>();
+    /** Main-channel packets the server received (before the real handler runs), by class. */
+    public static final Map<String, AtomicInteger> SERVER_GOT = new ConcurrentHashMap<>();
+    /** Main-channel packets the server handed to sendToClient, by class. */
+    public static final Map<String, AtomicInteger> SERVER_SENT = new ConcurrentHashMap<>();
+
+    public static int clientGot(Class<?> c) {
+        AtomicInteger n = CLIENT_GOT.get(c.getSimpleName());
+        return n == null ? 0 : n.get();
+    }
+
+    public static int serverGot(Class<?> c) {
+        AtomicInteger n = SERVER_GOT.get(c.getSimpleName());
+        return n == null ? 0 : n.get();
+    }
+
+    /** A client-to-server packet: counted, then the real handler. */
+    static <T> java.util.function.BiConsumer<T, Supplier<NetworkEvent.Context>> real(java.util.function.BiConsumer<T, Supplier<NetworkEvent.Context>> h) {
+        return (p, ctx) -> {
+            String k = p.getClass().getSimpleName();
+            int n = SERVER_GOT.computeIfAbsent(k, x -> new AtomicInteger()).incrementAndGet();
+            RadarAddonMod.LOGGER.info("[P3S-MAIN] server received {} #{} from {}", k, n, ctx.get().getSender() == null ? "?" : ctx.get().getSender().getGameProfile().getName());
+            h.accept(p, ctx);
+        };
+    }
+
+    public static int serverSent(Class<?> c) {
+        AtomicInteger n = SERVER_SENT.get(c.getSimpleName());
+        return n == null ? 0 : n.get();
+    }
+
+    static void got(Object pkt, Supplier<NetworkEvent.Context> ctx) {
+        String k = pkt.getClass().getSimpleName();
+        int n = CLIENT_GOT.computeIfAbsent(k, x -> new AtomicInteger()).incrementAndGet();
+        RadarAddonMod.LOGGER.info("[P3S-MAIN] client received {} #{}", k, n);
+        ctx.get().setPacketHandled(true);
+    }
+
+    public static void register() {
+        int id = 0;
+        INSTANCE.registerMessage(id++, CannonScopeSyncPacket.class, CannonScopeSyncPacket::encode, CannonScopeSyncPacket::decode, (p, ctx) -> {
+            ctx.get().enqueueWork(() -> CannonScopeAttachments.clientApply(p.dimKey, p.posKey, p.stack, p.side));   // = ClientPacketHooks.cannonScopeSync
+            CLIENT_GOT.computeIfAbsent("CannonScopeSyncPacket", x -> new AtomicInteger()).incrementAndGet();
+            ctx.get().setPacketHandled(true);
+        }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        INSTANCE.registerMessage(id++, EnterCannonScopePacket.class, EnterCannonScopePacket::encode, EnterCannonScopePacket::decode, RadarAddonNetwork::got,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        INSTANCE.registerMessage(id++, CannonScopeLoadoutPacket.class, CannonScopeLoadoutPacket::encode, CannonScopeLoadoutPacket::decode, RadarAddonNetwork::got,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        INSTANCE.registerMessage(id++, RequestEnterCannonScopePacket.class, RequestEnterCannonScopePacket::encode, RequestEnterCannonScopePacket::decode,
+                real(RequestEnterCannonScopePacket::handle), Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        INSTANCE.registerMessage(id++, FlipCannonScopeSidePacket.class, FlipCannonScopeSidePacket::encode, FlipCannonScopeSidePacket::decode,
+                real(FlipCannonScopeSidePacket::handle), Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        INSTANCE.registerMessage(id++, CannonScopeFirePacket.class, CannonScopeFirePacket::encode, CannonScopeFirePacket::decode,
+                real(CannonScopeFirePacket::handle), Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        INSTANCE.registerMessage(id++, CannonScopeRangeZeroPacket.class, CannonScopeRangeZeroPacket::encode, CannonScopeRangeZeroPacket::decode,
+                real(CannonScopeRangeZeroPacket::handle), Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        // CREW-P3S zero (card 3.6): the T0 item screen still sends its mag / reticle here (unchanged real packet and handler)
+        INSTANCE.registerMessage(id++, CannonScopeSettingsPacket.class, CannonScopeSettingsPacket::encode, CannonScopeSettingsPacket::decode,
+                real(CannonScopeSettingsPacket::handle), Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        RadarAddonMod.LOGGER.info("[P3S-MAIN] bench main channel: {} scope packets", id);
+    }
+
+    public static <T> void sendToClient(ServerPlayer player, T packet) {
+        SERVER_SENT.computeIfAbsent(packet.getClass().getSimpleName(), x -> new AtomicInteger()).incrementAndGet();
+        INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), packet);
+    }
+
+    public static <T> void sendToServer(T packet) {
+        if (FMLEnvironment.dist == Dist.CLIENT) INSTANCE.sendToServer(packet);
+    }
+}

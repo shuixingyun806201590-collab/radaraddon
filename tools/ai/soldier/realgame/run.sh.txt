@@ -1,0 +1,31 @@
+#!/bin/bash
+# SOLDIER-4A 真机一轮：新拷超平坦世界、Xvfb :99 + llvmpipe 软件渲染、ffmpeg 全程录屏（$RG/soldier-run.mp4）、客户端 -Dsoldier.test=true。
+# 结果：$RG/game/soldier-test.log（每行墙钟毫秒 + 场景事件）、$RG/rec.txt（录像起点毫秒）、$RG/run.out。env：TIMEOUT（秒，默认 600）
+RG=${RG:?set RG}
+rm -rf $RG/game/saves/soldier $RG/game/soldier-test.log
+mkdir -p $RG/game/saves
+cp -r $RG/world-pristine $RG/game/saves/soldier && rm -f $RG/game/saves/soldier/session.lock
+# 无焦点时不暂停（Xvfb 里窗口没有焦点，集成服务端会停 tick）、不弹教程、视距 8
+printf 'pauseOnLostFocus:false\ntutorialStep:none\nonboardAccessibility:false\nskipMultiplayerWarning:true\nrenderDistance:8\nsimulationDistance:8\nfov:0.0\nlang:zh_cn\n' > $RG/game/options.txt
+unset JAVA_TOOL_OPTIONS
+Xvfb ${XD:-:99} -screen 0 1280x720x24 >/dev/null 2>&1 &
+XPID=$!
+sleep 2
+export DISPLAY=${XD:-:99}
+REC0=$(date +%s%3N)
+if [ -z "$NOREC" ]; then   # SOLDIER-4B3: NOREC=1 - no recording (batch runs)
+  ffmpeg -loglevel error -y -f x11grab -framerate 30 -video_size 1280x720 -i ${XD:-:99} -c:v libx264 -preset ultrafast -pix_fmt yuv420p $RG/soldier-run.mp4 &
+  FPID=$!
+fi
+echo "rec_start $REC0" > $RG/rec.txt
+# SOLDIER-ANIM2: RIG=0 - the old drawing (-Dradaraddon.soldier.rig=false; the rig is on by default); KIND=<0..4> the anim scene's
+# kind; LITE=1 - the frame log keeps only the soldier render cost and LOD levels (rigperf); RELOAD_AT=N - a resource reload N
+# client ticks in
+RIGF=$([ "$RIG" = 0 ] && echo "-Dradaraddon.soldier.rig=false")
+export JVM_EXTRA="-Dradaraddon.soldier.debug=true ${SCENE:+-Dsoldier.scene=$SCENE} $RIGF ${KIND:+-Dsoldier.kind=$KIND} ${LITE:+-Dsoldier.frames.lite=true} ${RELOAD_AT:+-Dsoldier.reloadAt=$RELOAD_AT}"   # SCENE=battle: SOLDIER-4D2a squad fight
+START=$(date +%s)
+(cd $RG/game && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${TIMEOUT:-600} bash $RG/launch.sh > $RG/run.out 2>&1)
+rc=$?
+[ -n "$FPID" ] && { kill -INT $FPID; wait $FPID 2>/dev/null; }
+kill $XPID
+echo "exit $rc after $(( $(date +%s) - START )) s"

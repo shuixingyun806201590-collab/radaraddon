@@ -1,3 +1,4 @@
+import com.yourname.radaraddon.campaign.city.CityNature;
 import com.yourname.radaraddon.campaign.city.CityParams;
 import com.yourname.radaraddon.campaign.city.CityPlan;
 import com.yourname.radaraddon.campaign.city.CityPlanner;
@@ -29,6 +30,7 @@ final class CityWorld {
 			sp.radius = CityParams.CAPITAL_RADIUS;
 			sp.capital = true;
 		}
+		sp.climate = CityNature.climate(s.name);   // TK-020: the town the city checks plan (its biome's nature too)
 		params = sp;
 		plan = CityPlanner.plan(s, sp, s.cx, s.cz, s.entry, CityChecks.seedOf(s.name));
 		final CityChecks.Scene g = s;

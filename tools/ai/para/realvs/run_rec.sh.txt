@@ -1,0 +1,26 @@
+#!/bin/bash
+# run_rec.sh <out.mp4> [test mod jar...]: like run.sh (fresh world copy) but records the whole screen with ffmpeg x11grab.
+# env: SAVE, JVM_EXTRA, TIMEOUT (default 480), FPS (default 20), KEEP=1 (keep the save from the last run)
+W=$(cd "$(dirname "$0")" && pwd)
+OUT=$1; shift
+SAVE=${SAVE:-smoke}; export SAVE JVM_EXTRA
+rm -rf $W/game/mods && mkdir -p $W/game/mods $W/game/saves
+cp $W/dl/mods/valkyrienskies-120-2.3.0-beta.10.jar $W/dl/mods/kotlinforforge-4.11.0-all.jar $W/dl/mods/create-1.20.1-0.5.1.j.jar $W/game/mods/
+for j in "$@"; do cp "$j" $W/game/mods/; done
+rm -rf $W/game/screenshots
+if [ -z "$KEEP" ]; then rm -rf $W/game/saves/$SAVE; cp -r $W/worlds/flat $W/game/saves/$SAVE; fi
+rm -f $W/game/saves/$SAVE/session.lock
+D=:77
+Xvfb $D -screen 0 1280x720x24 -nolisten tcp > $W/xvfb.out 2>&1 &
+XP=$!
+sleep 2
+ffmpeg -y -loglevel error -f x11grab -draw_mouse 0 -video_size 1280x720 -framerate ${FPS:-20} -i $D \
+  -c:v libx264 -preset ultrafast -qp 18 -pix_fmt yuv420p "$OUT.raw.mp4" > $W/ffmpeg.out 2>&1 &
+FP=$!
+date +%s%3N > "$OUT.t0"
+start=$(date +%s)
+DISPLAY=$D LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${TIMEOUT:-480} bash $W/launch.sh > $W/run.out 2>&1
+rc=$?
+kill -INT $FP; wait $FP
+kill $XP; wait $XP 2>/dev/null
+echo "exit $rc after $(( $(date +%s) - start )) s; raw video $OUT.raw.mp4"

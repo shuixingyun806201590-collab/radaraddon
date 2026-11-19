@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.shipyard;
+/** Self-test stand-in: no bound ships. */
+public final class PlayerYardProfile { public boolean isBound(long shipId) { return false; } }

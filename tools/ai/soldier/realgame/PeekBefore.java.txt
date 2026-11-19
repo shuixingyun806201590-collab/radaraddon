@@ -1,0 +1,41 @@
+// SOLDIER-ANIM-P card 4.1 contrast (review r2 N2). Run against the 4B3 final tree (feat/soldier-3@722d227fa): compile with test_soldier_rules.py's PURE sources + this file (as PeekBefore.java), java PeekBefore.
+// Output 11-18: HOLD-watch -> peek, target at 2 / 6: first round 23 / 23; COVER -> peek, target at 2 / 6: first round 22 / 22 (then ENGAGE).
+import com.yourname.radaraddon.campaign.soldier.*;
+import java.util.Random;
+
+/** SOLDIER-ANIM-P card 4.1 contrast: the old brain (4B3 final) on the new tests' two sequences, the first round's tick. */
+public class PeekBefore {
+    static int firstShot(SoldierBrain b, SoldierSense sn, Random rng, int k) {
+        for (int t = 1; t <= 60; t++) {
+            sn.target = t >= k; sn.seen = sn.target;
+            sn.atPeek = true;
+            b.step(sn, rng);
+            if (b.fire) return t;
+        }
+        return -1;
+    }
+
+    public static void main(String[] a) {
+        Random rng = new Random(47);
+        for (int k : new int[]{2, 6}) {
+            SoldierSense s = new SoldierSense();
+            s.goal = true; s.atGoal = true; s.watchPeek = true; s.stoppedTicks = 10;
+            SoldierBrain b = new SoldierBrain(SoldierKind.RIFLE);
+            b.step(s, rng);
+            s.watchPeek = false;
+            String st = b.stateName();
+            System.out.println("HOLD-watch -> " + st + ", target at " + k + ": first round " + firstShot(b, s, rng, k) + " (state then " + b.stateName() + ")");
+            SoldierSense c = new SoldierSense();
+            c.stoppedTicks = 10;
+            SoldierBrain cb = new SoldierBrain(SoldierKind.RIFLE);
+            c.target = true; c.seen = true;
+            cb.step(c, rng);
+            c.target = false; c.seen = false;
+            cb.state = SoldierBrain.COVER;
+            c.peek = SoldierDuel.SHOULDER;
+            cb.step(c, rng);
+            String cs = cb.stateName();
+            System.out.println("COVER -> " + cs + ", target at " + k + ": first round " + firstShot(cb, c, rng, k) + " (state then " + cb.stateName() + ")");
+        }
+    }
+}

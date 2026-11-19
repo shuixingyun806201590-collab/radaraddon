@@ -1,0 +1,151 @@
+# review run1 (-Dcrew.review=run1): driver log + [CREW] lines
+CREWREV hook installed=true
+CREWREV setup: sat A=true B=true C1=true D1=true E1=true villager=true; roster 5
+CREWREV D) deck assembled into a ship
+CREWREV A) floating platform assembled; new seat pos -28665845, -51, 12290051; sit another mob there same tick=false; seat entities with this id=1; rider alive seat 11, -51, 3 (11.5,-50.5,3.5) inWorld=true
+CREWREV C) board from the water (C2 at (60.5,-60.0,5.5)): sent 1
+CREWREV G) board with owner offline: sent 1
+CREWREV A) t=62 rider alive seat 11, -51, 3 (11.5,-50.5,3.5) inWorld=true seat entities=1 y=-50.5
+CREWREV A) t=70 rider alive seat -28665845, -51, 12290051 (11.5,-51.3,3.5) inWorld=true seat entities=1 y=-51.3
+CREWREV 8j-dbg shipD1=-28669949, -59, 12290051 found=28 removed=false pass=1 mD.vehicle=28 removed=false null seatPos=BlockPos{x=-28669949, y=-59, z=12290051} mD.removed=false null player.vehicle=null
+CREWREV 8j) player used seat 1 held by someone else's crew: player seated=false, occupant alive seat -28669949, -59, 12290051 (83.5,-58.5,3.5) inWorld=true
+CREWREV 8j) player used free seat 2: player seated=true
+CREWREV 8h) our crew (at (76.0,-60.0,3.0)) to seat 3: sent 1
+CREWREV 8c) Create bearing assembled: seat block now Block{minecraft:air}; rider alive free (34.5,-58.5,2.5) inWorld=true
+CREWREV 8e) seated crew E1 killed: alive=false
+CREWREV A) t=80 rider alive seat -28665845, -51, 12290051 (11.5,-54.4,3.5) inWorld=true seat entities=1 y=-54.4
+CREWREV C) t=80 C2 alive free (60.5,-59.2,5.5) inWorld=true order=st3
+CREWREV 8h) t=80 H alive free (77.1,-60.0,4.1) inWorld=true order=st2 approach=(85.5,-60.0,7.0) navTarget=85, -60, 7
+CREWREV 8c) after the contraption: B alive free (34.5,-59.0,2.5) inWorld=true; G order=false state=1
+CREWREV 8e) seat E1 after its rider died: another crew sits=true
+CREWREV 8e) vanilla villager stopRiding() -> still seated=false
+CREWREV A) t=100 rider alive seat -28665845, -51, 12290051 (11.5,-58.1,3.5) inWorld=true seat entities=1 y=-58.1
+CREWREV C) t=100 C2 alive seat 58, -59, 5 (58.5,-58.5,5.5) inWorld=true order=none
+CREWREV 8h) t=100 H alive free (80.1,-60.0,5.9) inWorld=true order=st2 approach=(85.5,-60.0,7.0) navTarget=85, -60, 7
+CREWREV C) t=120 C2 alive seat 58, -59, 5 (58.5,-58.5,5.5) inWorld=true order=none
+CREWREV 8h) t=120 H alive free (83.2,-60.0,7.5) inWorld=true order=st2 approach=(85.5,-60.0,7.0) navTarget=85, -60, 7
+CREWREV A) t=140 rider alive seat -28665845, -51, 12290051 (11.5,-58.5,3.5) inWorld=true seat entities=1 y=-58.5
+CREWREV C) t=140 C2 alive seat 58, -59, 5 (58.5,-58.5,5.5) inWorld=true order=none
+CREWREV 8h) t=140 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+CREWREV C) t=160 C2 alive seat 58, -59, 5 (58.5,-58.5,5.5) inWorld=true order=none
+CREWREV 8h) t=160 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+CREWREV 8h) t=180 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+CREWREV A) t=200 rider alive seat -28665845, -51, 12290051 (11.5,-58.5,3.5) inWorld=true seat entities=1 y=-58.5
+CREWREV 8h) t=200 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+CREWREV C) after 7 s: C2 alive seat 58, -59, 5 (58.5,-58.5,5.5) inWorld=true; C1 alive seat 58, -59, 2 (58.5,-58.5,2.5) inWorld=true
+CREWREV 8i) all off on the pool seats: got off=0; C1 alive seat 58, -59, 2 (58.5,-58.5,2.5) inWorld=true; C2 alive seat 58, -59, 5 (58.5,-58.5,5.5) inWorld=true
+CREWREV 8h) t=220 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+CREWREV 8h) t=240 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+CREWREV 8h) t=260 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+CREWREV 8h) t=280 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+CREWREV 8h) t=300 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+CREWREV 8j) seat 2 under the player set to air (player (84.5,-58.9,3.5))
+CREWREV 8j) after 4 s: player alive=true seated=false at (84.5,-59.0,3.5) inWorld=true; H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true
+CREWREV 4) ticker 6 seat entities, 62.1 us/call average; hook installed=true
+CREWREV 2) R a5f582dd-fc33-47c9-b1dc-c1c407305e02 taken off the roster (roster lost it); X fe62971d-3cb4-4ed6-96db-c6a763e6626e marked dismissed; both stay in the world; roster 3
+CREWREV END
+
+[17Nov2026 05:43:58.280] [main/WARN] [mixin/]: Error loading class: rbasamoyai/createbigcannons/munitions/AbstractCannonProjectile (java.lang.ClassNotFoundException: rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile)
+[17Nov2026 05:43:58.281] [main/WARN] [mixin/]: Error loading class: rbasamoyai/createbigcannons/utils/CBCUtils (java.lang.ClassNotFoundException: rbasamoyai.createbigcannons.utils.CBCUtils)
+[17Nov2026 05:43:58.282] [main/WARN] [mixin/]: Error loading class: rbasamoyai/createbigcannons/cannon_control/fixed_cannon_mount/FixedCannonMountBlockEntity$FixedCannonMountScrollValueBehaviour (java.lang.ClassNotFoundException: rbasamoyai.createbigcannons.cannon_control.fixed_cannon_mount.FixedCannonMountBlockEntity$FixedCannonMountScrollValueBehaviour)
+[17Nov2026 05:43:58.283] [main/WARN] [mixin/]: Error loading class: rbasamoyai/createbigcannons/cannon_control/contraption/PitchOrientedContraptionEntity (java.lang.ClassNotFoundException: rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity)
+[17Nov2026 05:43:58.283] [main/WARN] [mixin/]: Error loading class: rbasamoyai/createbigcannons/network/ServerboundSetFixedCannonMountValuePacket (java.lang.ClassNotFoundException: rbasamoyai.createbigcannons.network.ServerboundSetFixedCannonMountValuePacket)
+[17Nov2026 05:43:58.284] [main/WARN] [mixin/]: Error loading class: dev/ftb/mods/ftbchunks/data/ClaimedChunkManagerImpl (java.lang.ClassNotFoundException: dev.ftb.mods.ftbchunks.data.ClaimedChunkManagerImpl)
+[17Nov2026 05:43:58.285] [main/WARN] [mixin/]: Error loading class: com/jamieswhiteshirt/reachentityattributes/ReachEntityAttributes (java.lang.ClassNotFoundException: com.jamieswhiteshirt.reachentityattributes.ReachEntityAttributes)
+[17Nov2026 05:43:58.285] [main/WARN] [mixin/]: Error loading class: li/cil/tis3d/common/entity/InfraredPacketEntity (java.lang.ClassNotFoundException: li.cil.tis3d.common.entity.InfraredPacketEntity)
+[17Nov2026 05:43:58.371] [main/WARN] [mixin/]: Error loading class: com/sonicether/soundphysics/SoundPhysics (java.lang.ClassNotFoundException: com.sonicether.soundphysics.SoundPhysics)
+[17Nov2026 05:43:58.372] [main/WARN] [mixin/]: Error loading class: li/cil/tis3d/client/renderer/block/entity/CasingBlockEntityRenderer (java.lang.ClassNotFoundException: li.cil.tis3d.client.renderer.block.entity.CasingBlockEntityRenderer)
+[17Nov2026 05:43:58.373] [main/WARN] [mixin/]: Error loading class: li/cil/tis3d/client/renderer/RenderContextImpl (java.lang.ClassNotFoundException: li.cil.tis3d.client.renderer.RenderContextImpl)
+[17Nov2026 05:43:58.382] [main/WARN] [mixin/]: Error loading class: blusunrize/immersiveengineering/common/gui/BlockEntityInventory (java.lang.ClassNotFoundException: blusunrize.immersiveengineering.common.gui.BlockEntityInventory)
+[17Nov2026 05:43:58.383] [main/WARN] [mixin/]: Error loading class: net/dries007/tfc/world/TFCChunkGenerator (java.lang.ClassNotFoundException: net.dries007.tfc.world.TFCChunkGenerator)
+[17Nov2026 05:43:58.384] [main/WARN] [mixin/]: Error loading class: cofh/core/block/entity/TileCoFH (java.lang.ClassNotFoundException: cofh.core.block.entity.TileCoFH)
+[17Nov2026 05:43:58.385] [main/WARN] [mixin/]: Error loading class: dev/su5ed/mffs/util/FrequencyGrid (java.lang.ClassNotFoundException: dev.su5ed.mffs.util.FrequencyGrid)
+[17Nov2026 05:43:58.386] [main/WARN] [mixin/]: Error loading class: dev/su5ed/mffs/network/ClientPacketHandler (java.lang.ClassNotFoundException: dev.su5ed.mffs.network.ClientPacketHandler)
+[17Nov2026 05:43:58.386] [main/WARN] [mixin/]: Error loading class: me/desht/modularrouters/container/RouterMenu (java.lang.ClassNotFoundException: me.desht.modularrouters.container.RouterMenu)
+[17Nov2026 05:43:58.395] [main/WARN] [mixin/]: Error loading class: me/jellysquid/mods/sodium/client/render/chunk/RenderSectionManager (java.lang.ClassNotFoundException: me.jellysquid.mods.sodium.client.render.chunk.RenderSectionManager)
+[17Nov2026 05:44:10.516] [Render thread/INFO] [radaraddon/]: [CREW] TAOV not loaded: crew bridge not installed
+java.lang.IllegalStateException: Failed to open OpenAL device
+[17Nov2026 05:44:26.171] [Server thread/INFO] [radaraddon/]: [VsPhysics] ship-delete hook installed: true
+[17Nov2026 05:44:26.172] [Server thread/INFO] [radaraddon/]: CREWREV hook installed=true
+[17Nov2026 05:44:26.690] [Server thread/INFO] [radaraddon/]: [CREW] crew dfec06be-7fdf-4e81-9230-4df331f21cce was missing from its owner's roster: put back
+[17Nov2026 05:44:26.692] [Server thread/INFO] [radaraddon/]: [CREW] crew 91550cd3-165a-4e2b-b913-a1c8ee46f287 was missing from its owner's roster: put back
+[17Nov2026 05:44:26.693] [Server thread/INFO] [radaraddon/]: [CREW] crew 375257ff-5e74-4ec9-9567-2ec34c60e6c8 was missing from its owner's roster: put back
+[17Nov2026 05:44:26.697] [Server thread/INFO] [radaraddon/]: [CREW] recruited ef615e09-e0df-498c-ac0d-6777810858d7 for Tester
+[17Nov2026 05:44:26.702] [Server thread/INFO] [radaraddon/]: [CREW] recruited 8c642c26-aa62-411c-957a-9150958e5350 for Tester
+[17Nov2026 05:44:26.702] [Server thread/INFO] [radaraddon/]: [CREW] crew cae2d872-949f-4871-b5c2-b5759b74c80e was missing from its owner's roster: put back
+[17Nov2026 05:44:26.703] [Server thread/INFO] [radaraddon/]: [CREW] recruited 107d98bf-9978-4c95-a656-a17e04301665 for Tester
+[17Nov2026 05:44:26.703] [Server thread/INFO] [radaraddon/]: [CREW] crew 4c32db56-fa7f-4304-9ab3-f3bfd95512e1 was missing from its owner's roster: put back
+[17Nov2026 05:44:26.704] [Server thread/INFO] [radaraddon/]: [CREW] crew aa94dd76-7d8b-42e9-973c-0167ee75c037 was missing from its owner's roster: put back
+[17Nov2026 05:44:26.857] [Server thread/INFO] [radaraddon/]: [CREW] crew a1298efc-749d-4738-a1a7-7dbac7466c66 was missing from its owner's roster: put back
+[17Nov2026 05:44:26.858] [Server thread/INFO] [radaraddon/]: [CREW] recruited a5f582dd-fc33-47c9-b1dc-c1c407305e02 for Tester
+[17Nov2026 05:44:26.858] [Server thread/INFO] [radaraddon/]: [CREW] recruited fe62971d-3cb4-4ed6-96db-c6a763e6626e for Tester
+[17Nov2026 05:44:26.871] [Server thread/INFO] [radaraddon/]: [CREW] sat dfec06be-7fdf-4e81-9230-4df331f21cce on seat dd7f9858-cb1b-48f9-87d7-daad038c641b at 11, -51, 3
+[17Nov2026 05:44:26.872] [Server thread/INFO] [radaraddon/]: [CREW] sat 375257ff-5e74-4ec9-9567-2ec34c60e6c8 on seat 647e5f23-7a09-410b-94c2-5ccb1cc29fd4 at 34, -59, 2
+[17Nov2026 05:44:26.873] [Server thread/INFO] [radaraddon/]: [CREW] sat ef615e09-e0df-498c-ac0d-6777810858d7 on seat cdaeab39-d299-4ff8-bca7-0c6106a00529 at 58, -59, 2
+[17Nov2026 05:44:26.875] [Server thread/INFO] [radaraddon/]: [CREW] sat cae2d872-949f-4871-b5c2-b5759b74c80e on seat 925b39f7-6b20-4600-ba75-2dd9ca8444a0 at 83, -59, 3
+[17Nov2026 05:44:26.876] [Server thread/INFO] [radaraddon/]: [CREW] sat 4c32db56-fa7f-4304-9ab3-f3bfd95512e1 on seat c5f69980-be5a-4631-8dfd-8d4dc259749f at 106, -60, 2
+[17Nov2026 05:44:26.876] [Server thread/INFO] [radaraddon/]: [CREW] sat 540521b3-6604-4c1d-9804-eb4c45a90279 on seat 26790ead-3e9e-45d6-a15f-f6fdd0f82010 at 109, -60, 2
+[17Nov2026 05:44:26.879] [Server thread/INFO] [radaraddon/]: CREWREV setup: sat A=true B=true C1=true D1=true E1=true villager=true; roster 5
+[17Nov2026 05:44:27.596] [Server thread/INFO] [radaraddon/]: [CREW] seat 925b39f7-6b20-4600-ba75-2dd9ca8444a0 left 83, -59, 3 (not moving): probing
+[17Nov2026 05:44:27.617] [Server thread/INFO] [radaraddon/]: CREWREV D) deck assembled into a ship
+[17Nov2026 05:44:27.828] [Server thread/INFO] [radaraddon/]: [CREW] seat 925b39f7-6b20-4600-ba75-2dd9ca8444a0 moved 83, -59, 3 -> -28669949, -59, 12290051, riders follow (1)
+[17Nov2026 05:44:28.710] [Server thread/INFO] [radaraddon/]: [CREW] seat dd7f9858-cb1b-48f9-87d7-daad038c641b left 11, -51, 3 (not moving): probing
+[17Nov2026 05:44:28.712] [Server thread/INFO] [radaraddon/]: [CREW] seat dd7f9858-cb1b-48f9-87d7-daad038c641b at -28665845, -51, 12290051 not offered: its riders' seat entity is still relocating (now at 11, -51, 3)
+[17Nov2026 05:44:28.719] [Server thread/INFO] [radaraddon/]: CREWREV A) floating platform assembled; new seat pos -28665845, -51, 12290051; sit another mob there same tick=false; seat entities with this id=1; rider alive seat 11, -51, 3 (11.5,-50.5,3.5) inWorld=true
+[17Nov2026 05:44:28.725] [Server thread/INFO] [radaraddon/]: [CREW] board: 2 seat(s) on the vehicle, 1 crew called, 1 sent
+[17Nov2026 05:44:28.725] [Server thread/INFO] [radaraddon/]: CREWREV C) board from the water (C2 at (60.5,-60.0,5.5)): sent 1
+[17Nov2026 05:44:28.725] [Server thread/INFO] [radaraddon/]: [CREW] board: 1 seat(s) on the vehicle, 1 crew called, 1 sent
+[17Nov2026 05:44:28.725] [Server thread/INFO] [radaraddon/]: CREWREV G) board with owner offline: sent 1
+[17Nov2026 05:44:28.850] [Server thread/INFO] [radaraddon/]: CREWREV A) t=62 rider alive seat 11, -51, 3 (11.5,-50.5,3.5) inWorld=true seat entities=1 y=-50.5
+[17Nov2026 05:44:28.851] [Server thread/INFO] [radaraddon/]: [CREW] seat dd7f9858-cb1b-48f9-87d7-daad038c641b moved 11, -51, 3 -> -28665845, -51, 12290051, riders follow (1)
+[17Nov2026 05:44:29.202] [Server thread/INFO] [radaraddon/]: CREWREV A) t=70 rider alive seat -28665845, -51, 12290051 (11.5,-51.3,3.5) inWorld=true seat entities=1 y=-51.3
+[17Nov2026 05:44:29.207] [Server thread/INFO] [radaraddon/]: CREWREV 8j-dbg shipD1=-28669949, -59, 12290051 found=28 removed=false pass=1 mD.vehicle=28 removed=false null seatPos=BlockPos{x=-28669949, y=-59, z=12290051} mD.removed=false null player.vehicle=null
+[17Nov2026 05:44:29.208] [Server thread/INFO] [radaraddon/]: CREWREV 8j) player used seat 1 held by someone else's crew: player seated=false, occupant alive seat -28669949, -59, 12290051 (83.5,-58.5,3.5) inWorld=true
+[17Nov2026 05:44:29.209] [Server thread/INFO] [radaraddon/]: [CREW] sat 00000000-0000-0000-0000-000000000001 on seat 5109b6f1-94f9-43a6-b0b8-df23d7939c70 at -28669948, -59, 12290051
+[17Nov2026 05:44:29.209] [Server thread/INFO] [radaraddon/]: CREWREV 8j) player used free seat 2: player seated=true
+[17Nov2026 05:44:29.210] [Server thread/INFO] [radaraddon/]: [CREW] board: 3 seat(s) on the vehicle, 1 crew called, 1 sent
+[17Nov2026 05:44:29.210] [Server thread/INFO] [radaraddon/]: CREWREV 8h) our crew (at (76.0,-60.0,3.0)) to seat 3: sent 1
+[17Nov2026 05:44:29.254] [Server thread/INFO] [radaraddon/]: [CREW] seat at 34, -59, 2 carried away by a contraption: riders get off
+[17Nov2026 05:44:29.311] [Server thread/INFO] [radaraddon/]: CREWREV 8c) Create bearing assembled: seat block now Block{minecraft:air}; rider alive free (34.5,-58.5,2.5) inWorld=true
+[17Nov2026 05:44:29.311] [Server thread/INFO] [radaraddon/]: [CREW] crew 4c32db56-fa7f-4304-9ab3-f3bfd95512e1 died (genericKill)
+[17Nov2026 05:44:29.318] [Server thread/INFO] [radaraddon/]: CREWREV 8e) seated crew E1 killed: alive=false
+[17Nov2026 05:44:29.438] [Server thread/INFO] [radaraddon/]: [CREW] 8c642c26-aa62-411c-957a-9150958e5350 at the vehicle side for seat 58, -59, 5: boarding directly (no footing beside the vehicle, seat within reach)
+[17Nov2026 05:44:29.700] [Server thread/INFO] [radaraddon/]: CREWREV A) t=80 rider alive seat -28665845, -51, 12290051 (11.5,-54.4,3.5) inWorld=true seat entities=1 y=-54.4
+[17Nov2026 05:44:29.702] [Server thread/INFO] [radaraddon/]: CREWREV C) t=80 C2 alive free (60.5,-59.2,5.5) inWorld=true order=st3
+[17Nov2026 05:44:29.703] [Server thread/INFO] [radaraddon/]: CREWREV 8h) t=80 H alive free (77.1,-60.0,4.1) inWorld=true order=st2 approach=(85.5,-60.0,7.0) navTarget=85, -60, 7
+[17Nov2026 05:44:29.801] [Server thread/INFO] [radaraddon/]: [CREW] sat 8c642c26-aa62-411c-957a-9150958e5350 on seat 5a9933d3-b687-458b-8bcf-ce1c83249b35 at 58, -59, 5
+[17Nov2026 05:44:29.978] [Server thread/INFO] [radaraddon/]: CREWREV 8c) after the contraption: B alive free (34.5,-59.0,2.5) inWorld=true; G order=false state=1
+[17Nov2026 05:44:29.979] [Server thread/INFO] [radaraddon/]: [CREW] sat aa94dd76-7d8b-42e9-973c-0167ee75c037 on seat c5f69980-be5a-4631-8dfd-8d4dc259749f at 106, -60, 2
+[17Nov2026 05:44:29.979] [Server thread/INFO] [radaraddon/]: CREWREV 8e) seat E1 after its rider died: another crew sits=true
+[17Nov2026 05:44:29.986] [Server thread/INFO] [radaraddon/]: CREWREV 8e) vanilla villager stopRiding() -> still seated=false
+[17Nov2026 05:44:30.329] [Server thread/INFO] [radaraddon/]: CREWREV A) t=100 rider alive seat -28665845, -51, 12290051 (11.5,-58.1,3.5) inWorld=true seat entities=1 y=-58.1
+[17Nov2026 05:44:30.330] [Server thread/INFO] [radaraddon/]: CREWREV C) t=100 C2 alive seat 58, -59, 5 (58.5,-58.5,5.5) inWorld=true order=none
+[17Nov2026 05:44:30.330] [Server thread/INFO] [radaraddon/]: CREWREV 8h) t=100 H alive free (80.1,-60.0,5.9) inWorld=true order=st2 approach=(85.5,-60.0,7.0) navTarget=85, -60, 7
+[17Nov2026 05:44:30.687] [Server thread/INFO] [radaraddon/]: CREWREV C) t=120 C2 alive seat 58, -59, 5 (58.5,-58.5,5.5) inWorld=true order=none
+[17Nov2026 05:44:30.688] [Server thread/INFO] [radaraddon/]: CREWREV 8h) t=120 H alive free (83.2,-60.0,7.5) inWorld=true order=st2 approach=(85.5,-60.0,7.0) navTarget=85, -60, 7
+[17Nov2026 05:44:30.954] [Server thread/INFO] [radaraddon/]: [CREW] 107d98bf-9978-4c95-a656-a17e04301665 at the vehicle side for seat -28669947, -59, 12290051: walked there
+[17Nov2026 05:44:31.450] [Server thread/INFO] [radaraddon/]: [CREW] sat 107d98bf-9978-4c95-a656-a17e04301665 on seat a1bee7d9-bfe3-4416-892a-5d7756099b49 at -28669947, -59, 12290051
+[17Nov2026 05:44:31.658] [Server thread/INFO] [radaraddon/]: CREWREV A) t=140 rider alive seat -28665845, -51, 12290051 (11.5,-58.5,3.5) inWorld=true seat entities=1 y=-58.5
+[17Nov2026 05:44:31.658] [Server thread/INFO] [radaraddon/]: CREWREV C) t=140 C2 alive seat 58, -59, 5 (58.5,-58.5,5.5) inWorld=true order=none
+[17Nov2026 05:44:31.658] [Server thread/INFO] [radaraddon/]: CREWREV 8h) t=140 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+[17Nov2026 05:44:32.650] [Server thread/INFO] [radaraddon/]: CREWREV C) t=160 C2 alive seat 58, -59, 5 (58.5,-58.5,5.5) inWorld=true order=none
+[17Nov2026 05:44:32.651] [Server thread/INFO] [radaraddon/]: CREWREV 8h) t=160 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+[17Nov2026 05:44:33.642] [Server thread/INFO] [radaraddon/]: CREWREV 8h) t=180 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+[17Nov2026 05:44:34.646] [Server thread/INFO] [radaraddon/]: CREWREV A) t=200 rider alive seat -28665845, -51, 12290051 (11.5,-58.5,3.5) inWorld=true seat entities=1 y=-58.5
+[17Nov2026 05:44:34.647] [Server thread/INFO] [radaraddon/]: CREWREV 8h) t=200 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+[17Nov2026 05:44:34.648] [Server thread/INFO] [radaraddon/]: CREWREV C) after 7 s: C2 alive seat 58, -59, 5 (58.5,-58.5,5.5) inWorld=true; C1 alive seat 58, -59, 2 (58.5,-58.5,2.5) inWorld=true
+[17Nov2026 05:44:34.653] [Server thread/INFO] [radaraddon/]: CREWREV 8i) all off on the pool seats: got off=0; C1 alive seat 58, -59, 2 (58.5,-58.5,2.5) inWorld=true; C2 alive seat 58, -59, 5 (58.5,-58.5,5.5) inWorld=true
+[17Nov2026 05:44:34.679] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] Crew 1 cannot get off (no footing)
+[17Nov2026 05:44:34.688] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] Crew 2 cannot get off (no footing)
+[17Nov2026 05:44:35.638] [Server thread/INFO] [radaraddon/]: CREWREV 8h) t=220 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+[17Nov2026 05:44:36.646] [Server thread/INFO] [radaraddon/]: CREWREV 8h) t=240 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+[17Nov2026 05:44:37.650] [Server thread/INFO] [radaraddon/]: CREWREV 8h) t=260 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+[17Nov2026 05:44:38.640] [Server thread/INFO] [radaraddon/]: CREWREV 8h) t=280 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+[17Nov2026 05:44:39.644] [Server thread/INFO] [radaraddon/]: CREWREV 8h) t=300 H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true order=none approach=- navTarget=85, -60, 7
+[17Nov2026 05:44:40.638] [Server thread/INFO] [radaraddon/]: CREWREV 8j) seat 2 under the player set to air (player (84.5,-58.9,3.5))
+[17Nov2026 05:44:40.639] [Server thread/INFO] [radaraddon/]: [CREW] seat 5109b6f1-94f9-43a6-b0b8-df23d7939c70 left -28669948, -59, 12290051 (not moving): probing
+[17Nov2026 05:44:41.888] [Server thread/INFO] [radaraddon/]: [CREW] seat 5109b6f1-94f9-43a6-b0b8-df23d7939c70 missing at -28669948, -59, 12290051 (miss 1)
+[17Nov2026 05:44:44.648] [Server thread/INFO] [radaraddon/]: CREWREV 8j) after 4 s: player alive=true seated=false at (84.5,-59.0,3.5) inWorld=true; H alive seat -28669947, -59, 12290051 (85.5,-58.5,3.5) inWorld=true
+[17Nov2026 05:44:44.649] [Server thread/INFO] [radaraddon/]: CREWREV 4) ticker 6 seat entities, 62.1 us/call average; hook installed=true
+[17Nov2026 05:44:44.650] [Server thread/INFO] [radaraddon/]: CREWREV 2) R a5f582dd-fc33-47c9-b1dc-c1c407305e02 taken off the roster (roster lost it); X fe62971d-3cb4-4ed6-96db-c6a763e6626e marked dismissed; both stay in the world; roster 3
+[17Nov2026 05:44:46.635] [Server thread/INFO] [radaraddon/]: CREWREV END

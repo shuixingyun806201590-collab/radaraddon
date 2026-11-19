@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.munitions;
+/** Self-test stand-in: no TAOV AI. */
+public final class AiCombatMass { public static boolean isTaovAi(long shipId) { return false; } }

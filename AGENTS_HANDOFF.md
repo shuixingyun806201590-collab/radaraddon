@@ -7,33 +7,35 @@
 - [GPT/BSL](docs/ai/tasks/bsl84.md)
 - 回放 / GPT：[OBS-09](docs/ai/tasks/2026-11-07-replay-battle-view.md) 战地录像库补绘/种子采样，20km粗图，实机待验。
 - GPT：[吊舱](docs/ai/tasks/2026-11-05-heli-ircm-int.md)/[六发舱](docs/ai/tasks/2026-11-05-model-fit.md)/[特殊弹+FOX2](docs/ai/tasks/2026-11-05-special-bombs-ir.md)/[航弹](docs/ai/tasks/2026-11-05-bomb-fx.md)已合
-- 本会话：[滑翔重弹](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)已合374/7ce03856；[节点建筑](docs/ai/tasks/2026-10-31-campaign-node-villages.md)R4@f85fc67f已推；实机待验。
-- ACM-R2/3：D:/5-acm-r2-mounted。
 - ACM / GPT：[红方不开火/配对选拔](docs/ai/tasks/2026-10-19-acm-training-fairness.md)，aba1e49e已推；31/83/159项等回归通过；只推GitHub，未部署，实机待验。
-- ACM 训练 / 本会话：[mix/coop/hall](docs/ai/tasks/2026-10-18-acm-train-mix-coop-hall.md) 海猴 `CA6D00D0…`。须新开 start。
-- ACM 机动牌 / 本会话：三九1+3 + [夹击](docs/ai/tasks/2026-10-18-acm-pair-pincer.md)+[夹心](docs/ai/tasks/2026-10-18-acm-pair-sandwich.md)。角色协调已实现；飞控/武器/实战待验。
 - 整合包 / 本会话：三包 SHA `6BA05597…` 59645231 @`9867662c`。合入 Claude ACM `9e499e21`（`/radar_acm` 默认关）、GPT 尾烟 `860fe238`、GPT Oniks VLS `c6478765`；保留 FOX/地形/转弯掉速。seal 过。须双端全退再进。运行待验。专用服未同步。
 - OBS-07 / Claude：[管理员服务器录制](docs/ai/tasks/2026-11-06-obs07-admin-record.md) `feat/obs07-admin-record` 已推【未编译】，观战通道3→4；离线+变异过，待整合编译、实机。10-15 策划条目移[归档](docs/ai/archive/2026-11-02-handoff-archive.md)。
-- PL-008 操作台：[TK-007](工作经验/tech/TK-007-radar-console.md)；D1–D6、[A3](docs/ai/tasks/2026-10-29-pl008-a3-aplus-3d.md) 3D 部件、[FC-1](docs/ai/tasks/2026-10-30-pl008-fc1-fire-control.md)/[2](docs/ai/tasks/2026-10-30-pl008-fc2-manual-track.md)/[3](docs/ai/tasks/2026-10-30-pl008-fc3-iff-wave.md)/[4](docs/ai/tasks/2026-10-30-pl008-fc4-ant.md)/[5核心即火控](docs/ai/tasks/2026-10-30-pl008-fc5-core-fcr.md) 已合（console 9），实机待验。
-- Opus 10-22：[CS-01](docs/ai/tasks/2026-10-22-campaign-shell-verify.md)静态壳、[KH-01](docs/ai/tasks/2026-10-22-campaign-kill-notice.md)击杀提示(通道8)、[WC-01](docs/ai/tasks/2026-10-22-weapon-cam.md)武器视角，待测。
 - 红外/光电 / Opus：[IR-R1](docs/ai/tasks/2026-10-19-ir-seeker-reset.md)+[R2](docs/ai/tasks/2026-10-19-ir-seeker-r2.md)+[EO-R1](docs/ai/tasks/2026-10-19-eo-reset.md) 待审；旧码 `archive/pre-ir-eo-reset-20261019`。
-- 整合 / Claude（integrate-20261014）：待修[CITY-4](docs/ai/tasks/2026-11-02-city4-dense-harbour.md)M1/M2；[归档](docs/ai/archive/2026-11-02-handoff-archive.md)。
-- 已合待验：[IFF-1](docs/ai/tasks/2026-11-04-iff1-intercept-friendly.md)、[BAL-2](docs/ai/tasks/2026-11-04-bal2-small-ad-damage.md)、ART-INT[1](docs/ai/tasks/2026-11-04-art-int1.md)[2](docs/ai/tasks/2026-11-05-art-int2.md)、[RAM-1](docs/ai/tasks/2026-11-05-ram1.md)、[WCAM-3](docs/ai/tasks/2026-11-05-wcam3-wt-chase.md)、AAM、[LANCE-1](docs/ai/tasks/2026-11-06-lance1-light-lance.md)、[LZ-1](docs/ai/tasks/2026-11-06-lz1-beam-pd.md)
+- 整合 / Claude：待修[CITY-4](docs/ai/tasks/2026-11-02-city4-dense-harbour.md)M1/M2；[归档](docs/ai/archive/2026-11-02-handoff-archive.md)。
+- 已合待验（IFF-1、BAL-2 等早期项）：明细见[交接归档](docs/ai/archive/2026-11-02-handoff-archive.md)（11-18 移出）。
 - 本会话 / Grok C：EW-02 第 7 步日志+崩溃已填第 6 段（`build=d79d78ddb019`）。下一步 R0 四格对照，用三包现 jar、不改代码。不覆盖三包。
 - 本会话 / Grok 4.6：R6 已推 `origin/r6-rcws-naming` `28dc557`，已合 integrate `25854d8`，**未部署三包**。隔离 `r6-rcws-test` 用基线 jar 建档再换 R6 jar 读入，无 `laser_targeting_pod` 缺块；6a/b/d/e/f 与 VS 组装仍运行待验。EW-12 复核仍无新类加载崩溃（仅 EW-02 F3+C）。
-- G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
-- C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
-- 已合待验：履带[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)；`feat/track-bigend` 待合：应力减半/刹车/VVSS/大端轮/交错、[巨型模块+损伤](docs/ai/tasks/2026-11-12-track-giant.md)；GV-8–[20](docs/ai/tasks/2026-11-05-gv20-road-city-driving.md)。
-- 地面 AI / Claude（session_01AcTM7NdPzJfnZQHKZMHdDT）：S5 + [GV-21](docs/ai/tasks/2026-11-12-gv21-wot-ai.md)（含 P4 城市机动、遥测 `gv_tank`、AI 车不走 RB-1）11-14 已合，未部署，实机待验；待查 CITY-38 后 `wenc_capital` 卡 10 次。[CZ-G](docs/ai/tasks/2026-11-15-czg-contest-ground.md) 据点争夺地面反攻（T-72 + 步兵班从据点节点的公路上来）`feat/czg-contest-ground` 已推待合，离线已验，实机待验。
+- TC-1碾树/Claude：[卡](docs/ai/tasks/2026-11-17-tc1-track-tree-crush.md)已合，新 ID falling_tree；实机待验
+- 已合待验：履带[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)；`feat/track-bigend` 待合：应力减半、反转刹车、VVSS、大端轮、大号 VVSS / 交错、[巨型模块+损伤](docs/ai/tasks/2026-11-12-track-giant.md)（细节见各卡）；GV-8–[20](docs/ai/tasks/2026-11-05-gv20-road-city-driving.md)。
+- 地面 AI / Claude（session_01AcTM7NdPzJfnZQHKZMHdDT）：GV-21、[CZ-G](docs/ai/tasks/2026-11-15-czg-contest-ground.md) 已合，实机待验。[GV-RG](docs/ai/tasks/2026-11-17-gvrg-real-game-tanks.md) 容器真游戏测 AI 坦克 `feat/gvrg-real-game`：S0 已验；等用户 libs / TAOV 链 jar 与建城会话测试图。
 - 已合待验：[EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机BOOM-1–3/KD-1/[LIFT](docs/ai/tasks/2026-11-03-crane-lift.md)、CITY-6–15+RD-7（ext13、event1）；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md) RIG-0–9+P、[PL-015](docs/ai/plans/PL-015-gantry-crane-20261105.md)龙门吊GAN-1/2/4
 - RADIO/Claude：R6/RW/BP-1已合(radionet4)；CBU-AT/[GA-8b](docs/ai/tasks/2026-11-06-ga8b-cbu-release-lag.md)/[CL-OWN](docs/ai/tasks/2026-11-06-cl-own-cluster-carrier.md)已合
 - [PL-016](docs/ai/plans/PL-016-city-siege-20261106.md)S2-5(S5坦克接线)/[S8](docs/ai/tasks/2026-11-06-soldier1-siege-infantry.md)、[PERF-PHYS](docs/ai/tasks/2026-11-06-perf-ship-phys.md)已合;城防视线射线只读已加载区块(spark qShWKCxNww)
-- 伞降 / 吊机会话：PC-1–3b 降落伞/空投、[PC-4](docs/ai/tasks/2026-11-12-pc4-retro-chute.md) 火箭反推伞包 r5、[PC-5](docs/ai/tasks/2026-11-12-pc5-drag-chute.md) 战斗机减速伞 r5（HUD Backspace，通道 drag_chute v1）、RP-1 绳降 r2、RIG-S1/S2、[BOOM-LEN](docs/ai/tasks/2026-11-12-boom-len.md) 伸缩臂节互相附着/超 16 节报错 已合 integrate；离线测试通过，编译/实机待验（Grok 4.7）。
-- CVBG / Opus（session_01AcTM7N5CF8tNpLYrLo5bzp）：RAIL-1 滑轨三道闸门已过、已合 integrate（`c9114d89`），游戏内验收 11–16 待验；[RAIL-2 斜面滑轨](docs/ai/tasks/2026-11-15-cvbg-rail2-slope.md)（用户 11-15：自动成形、1:1–1:8）分支 `feat/cvbg-p1-rail2`，两步代码均过Fable审（`37c76bbe`），已交整合会话待合；游戏内验收11–15待验。**知会船坞负责人**：`shipyard/ShipYardCaptureGuard`、`ShipYardCaptureDropEvents` 加了"被取消掉落"计数（纯新增，行为不变）。P3-1 停在待排期。
+- 伞降 / 吊机会话（session_01AcTM7PBK7ujiyuffYrC6zX，owner：parachute/*、rappel/*、client/Parachute*·StaticLine*·T5Pack*）：PC-1–7（[PC-5](docs/ai/tasks/2026-11-12-pc5-drag-chute.md) 减速伞 r7、PC-6 T-5、[PC-7 NPC 伞降](docs/ai/tasks/2026-11-17-pc7-npc-parachute.md)）、RP-1 绳降 r3、[BOOM-LEN](docs/ai/tasks/2026-11-12-boom-len.md) 已合；PC-7 VS 机身上待验。
+- CVBG / Opus（session_01AcTM7N5CF8tNpLYrLo5bzp）：[RAIL-1](docs/ai/tasks/2026-11-12-cvbg-rail1-slide-rail.md)已合，实机验收11–16待验；[RAIL-2](docs/ai/tasks/2026-11-15-cvbg-rail2-slope.md)（`feat/cvbg-p1-rail2`）过审待合，容器真游戏20/20，实机11–15余项见卡§6.3。P3-1待排期。
 - 光影 / Fable（SHD-2）：[BSL 精进](docs/ai/tasks/2026-11-14-shd2-bsl-polish.md) `feat/shd2-bsl-polish`：第一批已合 integrate；第二批（标记与屏幕 BSL 下自发光）、第三批（全亮烟吃环境光）、第四批（墙屏嵌套渲染诊断日志 `[SHD2-NESTED]`，修复方案在卡 5.6）已推待审。离线替身+变异过，未编译，实机待验。
-- 物理气室 / Fable（AIRC，session_01AcTM7RwTmU4xiUJQxVQZV1）：[PL-019](docs/ai/plans/PL-019-airc-physical-air-chambers-20261115.md)，分支 `feat/airc-p1`，**用户 11-16 免复审、授权本会话自己合线（“改完了就推上去自己合线”）**。[AIRC-1](docs/ai/tasks/2026-11-15-airc1-core-hydrostatics.md) r6 复审“修后合”，4 条中等未修（8.8）；[AIRC-2a](docs/ai/tasks/2026-11-15-airc2a-flooding-network.md) r5 振荡已修、未复审（8.8）；[AIRC-3 / 4](docs/ai/tasks/2026-11-16-airc3a-dry-cabins.md) r3：r2 审查意见已处置，**容器内真 Forge + 真 VS 2.3.0-beta.10 跑过真船**（[经验](工作经验/lessons/airc-real-vs-run.md)），整合包**运行待验**、整模组未编译。共享文件：`RadarAddonMod`（配置一段、通道一行）、mixins json 三项、`VsPhysics`（`floodLoad`、`onShipPooled`，`releaseHoldOnPool` 开头通知）；新增 `vs2/VsFloodInducer`、通道 `radaraddon:airc` 协议 1、存档 `radaraddon_airc`。
+- 物理气室 / Fable（AIRC，session_01AcTM7RwTmU4xiUJQxVQZV1）：`feat/airc-p1`，用户 11-16 免复审、本会话自己合线。状态与运行待验见 [AIRC-3 卡](docs/ai/tasks/2026-11-16-airc3a-dry-cabins.md)；容器真 VS 见 [TK-017](工作经验/tech/TK-017-real-game-test-in-container.md)。
+- VS 高速 / Fable：[2](docs/ai/tasks/2026-11-18-vspeed2-physics-terrain-ahead.md)、[2b](docs/ai/tasks/2026-11-18-vspeed2b-many-fast-ships.md) 容器已验，待实测；DH：[A](docs/ai/tasks/2026-11-18-dh-a-server-companion.md)、[B](docs/ai/tasks/2026-11-18-dh-b-rough-ground.md)（新通道，两端同换；服务端放 DH）已并，待实测。
 
-- 机械肢 / Claude 履带会话：LIMB-1/2/3+[LIMB-5](docs/ai/tasks/2026-11-18-limb5-walker-driver.md)已推（R1 待审）；外观 [LIMB-4](docs/ai/tasks/2026-11-17-limb4-walker-art-damage.md)。控制核心重做 [PL-026](docs/ai/plans/PL-026-walker-core-rewrite-20261118.md) `feat/mech-limb-core`：owner 本会话，范围 limb/* 与 `vs2/VsFootInducer`，保留 LIMB-4 接口；LIMB-11 控制站→[LIMB-12](docs/ai/tasks/2026-11-19-limb12-tentacle-crawl.md) 爬行+[LIMB-13](docs/ai/tasks/2026-11-19-limb13-station-tactical-view.md) 态势页已推 `feat/mech-limb-crawl`@54892bd06（协议 6；共享只加 `CranePartEntity`、`HmdSymbology`）。
+- 机械肢 / Claude 履带会话（session_01VW7xkLwPrwWmSVYrcC7vs3）：LIMB-1/2/3、SH-1、LIMB-4/5 已合（实机待验）。待合一串 `feat/mech-limb-core`→`-tentacle`→`-station`→`-crawl`，合 `feat/mech-limb-crawl` 头即全含：[PL-026](docs/ai/plans/PL-026-walker-core-rewrite-20261118.md) 新核心+LIMB-7b 座椅、LIMB-9（扶正/爬墙；翻上墙顶未做）、LIMB-10 触手、LIMB-11 控制站、[LIMB-12](docs/ai/tasks/2026-11-19-limb12-tentacle-crawl.md) 爬行、[LIMB-13](docs/ai/tasks/2026-11-19-limb13-station-tactical-view.md) 态势页（limb_drive 协议 6）。
+- CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1–P3、P3S、P3T A+B、座椅/下车/攀爬修复、炮塔视点、[PL-027](docs/ai/plans/PL-027-crew-autoloader-loader-20261118.md) L1 自动装弹机已合（实机待验）；L2 装填手取消（用户 11-19）；改 crew/* 须 CREW 同意；端口与殉爆统计归 TURRET，转盘归 CREW。
+- PA-3 交接（session_01AcTM7NZdmi9ipR4GN4CqEQ，owner para/*）：[PA-3](docs/ai/tasks/2026-11-18-para-p3-flow.md) 已合 integrate@87248eb8（实机待验：专用服、玩家自驾、多人、光影、偶发卡死）。
+- SFX-HIT/Opus：[SFX-HIT-1](docs/ai/tasks/2026-11-17-sfx-hit1-impact-audio.md)+[VFX-HIT-1](docs/ai/tasks/2026-11-18-vfx-hit1-impact-visuals.md)+[VFX-HIT-2](docs/ai/tasks/2026-11-18-vfx-hit2-decals-spall-shaders.md)已合；hitsfx=3；部署前按 SFX 卡§7 javap+`[HITSFX] active`。
+- soldier/Opus：[PL-022](docs/ai/plans/PL-022-infantry-drama-friendly-20261117.md) 4A/4A-S/4D1/FIX1/4D2a(friendly_soldier) 已合（未编译、实机待验）；owner campaign/soldier/*；共享 CbcExplosionHooks 1 行、lang。
+- GRP-1 钩锁炮 / Claude（session_01AcTM7PBK7ujiyuffYrC6zX）：[卡](docs/ai/tasks/2026-11-17-grp1-grapple-cannon.md) A、B-a 已合（Opus r2 过；整包编译待验）；共享 RadarAddonMod、NavalCbcBridge、VsPhysics、WeaponFlightChunkSupport、MixinBigCannonNavalMunition、chunkload_weapons.json、lang；遗留 A_MAX 待 B 期真船体。
+- TURRET/Fable（session_01AcTM7NnnYVpQoXMGdj6qam）：[PL-023](docs/ai/plans/PL-023-turret-loader-20261118.md) P1–P5、P3T A、支撑臂+弹药架已合（实机待验；MagazineBlock 未经编译）；owner turret/*；共享 rcws 4 文件、Blueprint*、DestructionBreaker、CranePartEntity、MagazineBlock、ammo_magazine 状态/模型、tags turret_live/turret_scope_rest；vs2 代管 VsPhysics.turretLoad、VsTurretLoadInducer。
+- SCOPE-M1/Opus（session_01AcTM7QjqkGdeo5E2wEzNoT）：现代炮镜 GHPC M1 主瞄 M1a/b/c 已合（卡在 `card/scope-m1` §8.10；crew 协议 4、主通道未动；单独使用键位 E/T/Ctrl+T，去微光档；实机待验：TAOV 命中/提前量/弹种、BSL、吊舱热像帧时；整包编译待 Grok，GroundGunBackend 未上台）；owner cannon/ModernCannonScope*；共享 flir.fsh、LaserPodFlirEffects、4 个主通道炮镜包 handler 各 1 行。
+- CTAB/BREAD/Opus（session_01AcTM7SJaWMzLVzCG6nTwts）：[CTAB-1](docs/ai/tasks/2026-11-18-ctab1-creative-subtabs.md)已合（编译待 Grok，libs 需 JEI；`/radar_ctab dump` 后重跑验收1/6，实机13/14）；[BREAD-B1](docs/ai/tasks/2026-11-18-bread-full-b1-static-blocks.md)完成待合（`feat/bread-full-b1`），B2+暂停。
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
@@ -44,7 +46,7 @@
 `RadarAddonNetwork`、`SearchRadarBlockEntity`/`AntennaBindOps`/`AntennaIndex`(PL-008)、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
 
 ## 最近结果（最多 3 条）
-- 城市（CITY-33–42，规划 v40–v48）已合 integrate，实机待验：[真实地形台](工作经验/lessons/terrain-bench-1112.md)、[CITY-34](docs/ai/tasks/2026-11-12-city34-town-edge.md)、[CITY-35](docs/ai/tasks/2026-11-13-city35-town-edges.md)、[CITY-36](docs/ai/tasks/2026-11-14-city36-nature.md)、[CITY-37](docs/ai/tasks/2026-11-14-city37-sites.md)、[CITY-38](docs/ai/tasks/2026-11-14-city38-towers.md)、[CITY-39](docs/ai/tasks/2026-11-15-city39-gap-streets.md)、[CITY-40](docs/ai/tasks/2026-11-15-city40-capital-blocks.md)、[CITY-41](docs/ai/tasks/2026-11-16-city41-yards.md)、[CITY-42](docs/ai/tasks/2026-11-16-city42-grand.md)；旧首都须 undo 重刷才用新布局。
+- 城市（CITY-33–46，规划 v40–v51）已合 integrate，实机待验；明细见[交接归档](docs/ai/archive/2026-11-02-handoff-archive.md)（11-18 移出）。
 
 ## 索引
 - [经验](工作经验/INDEX.md) · [旧交接](docs/ai/ARCHIVE.md)。

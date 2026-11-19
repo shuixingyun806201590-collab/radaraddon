@@ -1,0 +1,15 @@
+#!/bin/bash
+# CREW-P3T: one bench run, after any other game run here has ended. run_p3t.sh <mode> <log name> [keep] [jar]
+W=/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/realgame
+cd $W
+while pgrep -f "realgame/launch.sh" > /dev/null; do sleep 15; done
+MODE=$1; NAME=$2; KEEP=$3; JAR=${4:-testmods/p3t.jar}
+printf 'lang:zh_cn\ntutorialStep:none\njoinedFirstServer:true\n' > game/options.txt
+if [ "$KEEP" = keep ]; then
+  SAVE=p3tkeep JVM_EXTRA="-Dcrew.p3t=$MODE" TIMEOUT=${TIMEOUT:-420} bash run_keep.sh $JAR dl/cbc/createbigcannons-5.8.2-mc.1.20.1-forge.jar > build/$NAME.out 2>&1
+else
+  SAVE=${SAVE:-p3tkeep} JVM_EXTRA="-Dcrew.p3t=$MODE" TIMEOUT=${TIMEOUT:-420} bash run.sh $JAR dl/cbc/createbigcannons-5.8.2-mc.1.20.1-forge.jar > build/$NAME.out 2>&1
+fi
+cp game/logs/latest.log build/$NAME.log
+mkdir -p build/p3t-shots && for f in game/screenshots/p3t-*.png; do [ -f "$f" ] && cp "$f" build/p3t-shots/$NAME-$(basename $f); done
+echo "$NAME: $(grep -a 'RESULT mode' build/$NAME.log | tail -1) | $(tail -1 build/$NAME.out)"

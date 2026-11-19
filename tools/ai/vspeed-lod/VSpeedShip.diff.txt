@@ -1,0 +1,124 @@
+--- /dev/fd/63	2026-11-18 01:25:33.979854203 +0000
++++ src/VSpeedShip.java	2026-11-18 01:11:20.187052078 +0000
+@@ -27,8 +27,6 @@
+  */
+ final class VSpeedShip {
+ 	static final double THRUST = Double.parseDouble(System.getProperty("vspeed.thrust", "30"));
+-	/** Option E prototype braking deceleration (m/s^2). */
+-	static final double DECEL = Double.parseDouble(System.getProperty("vspeed.decel", "30"));
+ 
+ 	static final class Hold implements ShipForcesInducer {
+ 		final double dx, dz;
+@@ -36,10 +34,7 @@
+ 		volatile int steps;
+ 		volatile long lastNs, maxGapNs;
+ 		volatile double vx, vy, vz;
+-		double prevAlong, prevH, prevUx, prevUz;
+-		/** Circle path (4.17): centre, radius; the heading follows the tangent, with a pull back onto the circle. */
+-		volatile boolean circle;
+-		volatile double ccx, ccz, radius;
++		double prevAlong;
+ 		/** Option E prototype: heading (ux, uz) and the coordinate along it of the first chunk edge that is not ready. */
+ 		volatile double ux, uz, sEnd = Double.POSITIVE_INFINITY;
+ 		volatile int limitedSteps;
+@@ -60,15 +55,11 @@
+ 			steps++;
+ 			if (!(ps instanceof PhysShipImpl p) || ps.isStatic()) return;
+ 			Vector3dc v = p.getPoseVel().getVel();
+-			// a wall hit: the speed along the last step's direction falls by more than 20 m/s in one step
+-			double along = prevH > 0.5 ? (v.x() * prevUx + v.z() * prevUz) : Math.hypot(v.x(), v.z());
+-			if (prevH - along > 20 && Math.abs(speed) > 1) {
++			double along = (v.x() * dx + v.z() * dz) * Math.signum(speed);
++			if (prevAlong - along > 20 && Math.abs(speed) > 1) {
+ 				Vector3dc at = ps.getTransform().getPositionInWorld();
+-				if (events.size() < 200) events.add(String.format(Locale.ROOT, "drop %.1f -> %.1f m/s at %.1f %.1f %.1f (step %d)", prevH, along, at.x(), at.y(), at.z(), steps));
++				if (events.size() < 200) events.add(String.format(Locale.ROOT, "drop %.1f -> %.1f m/s at %.1f %.1f %.1f (step %d)", prevAlong, along, at.x(), at.y(), at.z(), steps));
+ 			}
+-			prevH = Math.hypot(v.x(), v.z());
+-			prevUx = prevH > 0.5 ? v.x() / prevH : 0;
+-			prevUz = prevH > 0.5 ? v.z() / prevH : 0;
+ 			prevAlong = along;
+ 			Vector3dc w = p.getPoseVel().getOmega();
+ 			vx = v.x();
+@@ -80,7 +71,7 @@
+ 				Vector3dc at = ps.getTransform().getPositionInWorld();
+ 				double front = at.x() * ux + at.z() * uz + halfLen;
+ 				double room = sEnd - front - 4.0;
+-				double allow = Math.sqrt(2 * DECEL * Math.max(0, room));
++				double allow = Math.sqrt(2 * 30.0 * Math.max(0, room));
+ 				if (allow < Math.abs(speed)) {
+ 					want = Math.signum(speed) * allow;
+ 					limitedSteps++;
+@@ -88,19 +79,7 @@
+ 			}
+ 			double k = 0.3 * 60.0;
+ 			// a pilot's throttle: horizontal acceleration at most THRUST (m/s^2, section 4 of the card: 30); height is held hard
+-			double hx = dx, hz = dz;
+-			if (circle) {
+-				Vector3dc at = ps.getTransform().getPositionInWorld();
+-				double rx = at.x() - ccx, rz = at.z() - ccz, r = Math.max(1, Math.hypot(rx, rz));
+-				// counter-clockwise tangent (+x at the start, the centre lies +z of it) and a gentle pull to the radius
+-				double tx = -rz / r, tz = rx / r, pull = Math.max(-0.3, Math.min(0.3, (radius - r) / radius * 4));
+-				hx = tx - rx / r * pull;
+-				hz = tz - rz / r * pull;
+-				double hn = Math.hypot(hx, hz);
+-				hx /= hn;
+-				hz /= hn;
+-			}
+-			double ax = (hx * want - v.x()) * k, az = (hz * want - v.z()) * k, ah = Math.hypot(ax, az);
++			double ax = (dx * want - v.x()) * k, az = (dz * want - v.z()) * k, ah = Math.hypot(ax, az);
+ 			if (ah > THRUST) {
+ 				ax *= THRUST / ah;
+ 				az *= THRUST / ah;
+@@ -134,14 +113,7 @@
+ 			}
+ 			ServerShip ship = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(x0 + d[0] / 2, y0 + d[1] / 2, z0 + d[2] / 2), set, level);
+ 			made.add(ship);
+-			Hold h = new Hold(s[2], s[3], d[0] / 2.0);
+-			if (i == 0 && VSpeedTest.CIRCLE) {
+-				h.circle = true;
+-				h.radius = VSpeedTest.RADIUS;
+-				h.ccx = x0 + d[0] / 2.0;
+-				h.ccz = z0 + d[2] / 2.0 + VSpeedTest.RADIUS;
+-			}
+-			holds.add(h);
++			holds.add(new Hold(s[2], s[3], d[0] / 2.0));
+ 			VSpeedTest.say(String.format(Locale.ROOT, "ship %d: VS id %d at %d %d %d heading %.2f %.2f", i, ship.getId(), x0, y0, z0, s[2], s[3]));
+ 		}
+ 	}
+@@ -157,18 +129,6 @@
+ 		return true;
+ 	}
+ 
+-	/** Code review C2: a VS ShipMountingEntity on top of ship 0 (shipyard), the player riding it. */
+-	static boolean seat(ServerLevel level, net.minecraft.server.level.ServerPlayer player) {
+-		if (made.isEmpty()) return false;
+-		org.joml.primitives.AABBic b = made.get(0).getShipAABB();
+-		if (b == null) return false;
+-		org.valkyrienskies.mod.common.entity.ShipMountingEntity e = org.valkyrienskies.mod.common.ValkyrienSkiesMod.SHIP_MOUNTING_ENTITY_TYPE.create(level);
+-		if (e == null) return false;
+-		e.moveTo((b.minX() + b.maxX()) / 2.0 + 0.5, b.maxY() + 0.5, (b.minZ() + b.maxZ()) / 2.0 + 0.5, 0f, 0f);
+-		level.addFreshEntity(e);
+-		return player.startRiding(e, true);
+-	}
+-
+ 	static void target(double signedSpeed) {
+ 		for (Hold h : holds) h.speed = signedSpeed;
+ 	}
+@@ -204,7 +164,15 @@
+ 		int others = 0;
+ 		for (int i = 1; i < holds.size(); i++) others += holds.get(i).steps;
+ 		for (int i = 1; i < holds.size(); i++) holds.get(i).steps = 0;
++		// (every ship's speed along its heading, and how often each of the others was stopped dead this second)
++		StringBuilder all = new StringBuilder(" all");
++		for (int i = 0; i < holds.size(); i++) {
++			Hold o = holds.get(i);
++			int stops = 0;
++			if (i > 0) for (String ev; (ev = o.events.poll()) != null; ) stops++;
++			all.append(String.format(Locale.ROOT, " %.0f", Math.hypot(o.vx, o.vz))).append(stops > 0 ? "!" + stops : "");
++		}
+ 		return String.format(Locale.ROOT, "ship x %.0f y %.1f z %.0f v %.1f %.1f %.1f physSteps %d limited %d maxGap %.0f ms others %d ground %s", p.x(), p.y(), p.z(), h.vx, h.vy, h.vz, steps, limited,
+-				gap / 1e6, others, ground);
++				gap / 1e6, others, ground) + all;
+ 	}
+ }

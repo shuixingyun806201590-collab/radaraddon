@@ -1,0 +1,15 @@
+package com.yourname.radaraddon.vs2;
+
+/** Server test stand-in (no Valkyrien Skies on this server): nobody is carried by a ship. */
+public final class VsPhysics {
+	private VsPhysics() {
+	}
+
+	public static Object entityShip(net.minecraft.world.entity.Entity entity) {
+		return null;
+	}
+
+	public static net.minecraft.world.phys.Vec3 worldPos(Object ship) {
+		return null;
+	}
+}

@@ -1,0 +1,22 @@
+# final tree bf07f0c1 (integrate a2723325 + anim 259a2a2e + static-line-cabin 8c129fb6), full 30 m/s, legs probe
+[PA3] RESULT mode full: PASS [PASS acc3 all 6 boarded and seated in 9.7 s (<= 60), PASS acc3 red: up and queued before the zone (6 of 6 in place with eta > 0), PASS never on foot in shipyard coordinates / past the border, PASS user 11-18 boarding in single file: walkers who had both walked >= 2 blocks kept >= 1.2 apart (closest 1.70, t=156 0902 / 2ab3), PASS head count every tick: 7 exclusive grou
+P3-LEGS walk 91f1 NONE 57 1.66 {NONE=34}
+P3-LEGS walk 9a17 NONE 43 1.54 {NONE=27}
+P3-LEGS walk 5d2a NONE 99 1.78 {NONE=54}
+P3-LEGS walk 2ab3 NONE 30 1.62 {NONE=19}
+P3-LEGS walk bb86 NONE 91 1.66 {NONE=55}
+P3-LEGS walk 2ab3 NONE 34 1.70 {NONE=25}
+P3-LEGS walk 0902 NONE 53 1.50 {NONE=32}
+P3-LEGS walk 9a17 ? 27 -198.00 {}
+P3-LEGS walk 0902 STAND_UP 63 1.58 {HOOK_UP=4, STAND_UP=37}
+P3-LEGS walk 2ab3 HOOK_UP 42 1.61 {HOOK_UP=20}
+P3-LEGS walk 9a17 HOOK_UP 21 0.39 {HOOK_UP=5}
+P3-LEGS walk 91f1 ? 42 -198.00 {}
+P3-LEGS walk bb86 ? 35 -198.00 {}
+P3-LEGS walk 5d2a ? 27 -198.00 {}
+P3-LEGS walk 9a17 HOOK_UP 30 1.56 {HOOK_UP=30, IN_DOOR=6}
+P3-LEGS walk 91f1 HOOK_UP 48 1.65 {HOOK_UP=42, IN_DOOR=5}
+P3-LEGS walk bb86 HOOK_UP 65 1.57 {HOOK_UP=44, IN_DOOR=4}
+P3-LEGS walk 5d2a HOOK_UP 81 1.61 {HOOK_UP=42, IN_DOOR=6}
+P3-LEGS summary: walks (>= 20 t on a moving carrier) by jump act, swinging (leg range >= 0.6 rad) / all: ? 0/4 HOOK_UP 5/6 NONE 7/7 STAND_UP 1/1; standing >= 10 t on a carrier: 543 frames, legs off rest (> 0.15 rad) 3
+P3-CABLE summary: in the cabin with HOOK_UP / IN_DOOR on a carrier 1543 frames, a hook for him on the cable 0, of those skipped as a rider 0; a cabin line drawn for him (StaticLineCabinHooks present) 795; out of the door on the line 40 frames, skipped as a rider 0

@@ -1,0 +1,616 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.parachute.*;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import java.io.File;
+import java.io.FileWriter;
+import java.io.PrintWriter;
+import java.util.Locale;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+/**
+ * PC-7 hookAtDoor in real VS (-Dpc7.door=true): a plank cabin made a VS ship and held still 70 blocks over a stone pad,
+ * a static line cable under its roof, a door gap in one side. A zombie wearing the T-5 is set on the door sill (as CREW's
+ * carrier leaves him), hooked with NpcParachutes.hookAtDoor, and put one block out of the door: the line should pull his
+ * canopy open and he lands. Control: the same with the plain hook - his deck is never known, so no canopy.
+ * Logs every tick to pc7-door.log with wall-clock ms (to cut the recording); Pc7DoorClient quits at the end.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class Pc7DoorTest {
+	static final boolean ON = Boolean.getBoolean("pc7.door");
+	/** PA-2 dive run (11-18): two ticks after A is out (its level speed taken), the cabin dives at 30 m/s; no control. */
+	static final boolean DIVE = Boolean.getBoolean("pc7.dive");
+	/** PC-6 dive (11-18): the test account itself jumps (survival, the T-5 worn, StaticLineHooks.hook), with the dive. */
+	public static final boolean PLAYER = Boolean.getBoolean("pc7.player");
+	/**
+	 * Ticks he stands hooked on the sill before he steps out: 10 - the server has seen him on the deck, so it knows his
+	 * deck (StaticLineRef.deck); 0 - hooked and out in the same tick, his deck never known (the first 11-18 runs).
+	 */
+	static final int PLAYER_WAIT = Integer.getInteger("pc7.playerWait", 10);
+	/**
+	 * PC-6 dive, the cabin check: instead of the door he goes two blocks in (the cabin floor under him) and jumps as the
+	 * cabin dives (and again 12 and 24 ticks later) - his exit height must never be taken in the cabin (the floor is
+	 * within NpcJumpRules.EXIT_CLEAR: VS's clip_replace makes Level.clip see ship blocks), nor the line arm.
+	 */
+	static final boolean HOP = Boolean.getBoolean("pc7.playerHop");
+	static boolean hopExitTaken;
+	static double hopMaxAbove = Double.NEGATIVE_INFINITY;
+	/**
+	 * PC-7 line lost (CREW 11-18, TK-019 7c): A out of the door (hookAtDoor) and C hooked standing two blocks inside; three
+	 * ticks after A is out the cabin's ship is deleted. Both must come down under a canopy.
+	 */
+	static final boolean LOST = Boolean.getBoolean("pc7.lost");
+	/** The control: C hooked standing inside, the cable block taken away 10 ticks later - he just comes off it, nothing armed. */
+	static final boolean CUT = Boolean.getBoolean("pc7.cut");
+	/**
+	 * User 11-18 (the used static line reeled back once the canopy is open): A out of the door with hookAtDoor; the camera
+	 * stays on the door; the cable's lines logged every tick - when A's canopy opens, when his line starts reeling, when it is gone.
+	 */
+	static final boolean REEL = Boolean.getBoolean("pc7.reel");
+	/**
+	 * The canopy redraw (CREW's probe 11-18: 31 of 775 canopy frames skipped by vanilla, the section not compiled): A out of
+	 * the door; the camera looks up and away (east, at the sky) from his jump on, so the sky he falls through is never in
+	 * view; 8 ticks after his canopy opens it turns onto him from 14 blocks; 60 ticks of it. Pc7DoorClient counts the canopy
+	 * frames vanilla skips; the fix's own count by reflection.
+	 */
+	public static final boolean SKIP = Boolean.getBoolean("pc7.skip");
+	/**
+	 * The canopy redraw, take 2: a zombie under a round canopy spawned 60 blocks east, 40 over the cabin - sky the camera
+	 * (looking west since the start) has never had in view, so its sections are not compiled; 20 ticks later the camera
+	 * turns onto it from 14 blocks; 60 ticks of it. Counted as in SKIP.
+	 */
+	public static final boolean SKIP2 = Boolean.getBoolean("pc7.skip2");
+	static UUID skipId;
+	/**
+	 * User 11-18 (PA-3: the cable drew no line to a jumper hooked up in the cabin - NPCs hook on only at the door): a zombie
+	 * standing two blocks inside, not hooked on the server; the client shows him as hooked up in the cabin every tick
+	 * (client.StaticLineCabinHooks, by reflection - absent before the fix); the camera inside the cabin on him; a screenshot.
+	 */
+	public static final boolean CABIN = Boolean.getBoolean("pc7.cabin");
+	public static volatile int cabinZombie = -1;
+	public static volatile BlockPos cabinNear;
+	static int skipChuteAt = -1, skipView0, skipSkipped0, skipFix0;
+	static int chuteAt = -1, reelAt = -1, goneAt = -1, trailAt = -1;
+	static UUID cId;
+	static boolean armedC, chuteC, landedC, aDone, cDone;
+	static int playerStep = -1;
+	static final int START = 300;                 // VS bakes terrain and water late: build 15 s after the player is in
+	static PrintWriter out;
+	static int t = -1, top, y0, phase, phaseAt;
+	static ServerShip ship;
+	static BlockPos sillYard, cableYard;
+	static UUID aId, bId;
+	static boolean landedA, armedA, chuteA, armedB, chuteB, landedB;
+	static double lowestB = Double.NaN;
+	public static volatile String shot;
+	public static volatile boolean done;
+
+	static void log(String s) {
+		String line = String.format(Locale.ROOT, "t=%d ms=%d %s", t, System.currentTimeMillis(), s);
+		System.out.println("[PC7DOOR] " + line);
+		if (out != null) {
+			out.println(line);
+			out.flush();
+		}
+	}
+
+	@SubscribeEvent
+	public static void onLand(ParachuteLandEvent e) {
+		if (!ON) return;
+		log(String.format(Locale.ROOT, "EVENT outcome=%s damage=%.2f at=(%.1f,%.2f,%.1f) jumper=%s alive=%s",
+				e.outcome == ParachuteEntity.LANDED ? "LANDED" : "CUT", e.damage, e.at.x, e.at.y, e.at.z, e.jumperId, e.jumper != null && e.jumper.isAlive()));
+		if (e.jumperId.equals(aId)) landedA = e.outcome == ParachuteEntity.LANDED;
+		if (e.jumperId.equals(bId)) landedB = e.outcome == ParachuteEntity.LANDED;
+		if (e.jumperId.equals(cId)) landedC = e.outcome == ParachuteEntity.LANDED;
+	}
+
+	@SubscribeEvent
+	public static void onServerTick(TickEvent.ServerTickEvent e) {
+		if (!ON || e.phase != TickEvent.Phase.END || done) return;
+		MinecraftServer s = e.getServer();
+		if (s.getPlayerList().getPlayers().isEmpty()) return;
+		t++;
+		try {
+			step(s, s.overworld(), s.getPlayerList().getPlayers().get(0));
+		} catch (Throwable x) {
+			log("EXCEPTION " + x);
+			x.printStackTrace();
+			done = true;
+		}
+	}
+
+	static Zombie zombie(ServerLevel l, Vec3 at) {
+		Zombie z = EntityType.ZOMBIE.create(l);
+		z.moveTo(at.x, at.y, at.z, 0, 0);
+		z.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ParachuteRegistry.PACK.get()));
+		z.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+		z.setPersistenceRequired();
+		l.addFreshEntity(z);
+		return z;
+	}
+
+	static String state(ServerLevel l, UUID id) {
+		Entity e = l.getEntity(id);
+		if (!(e instanceof LivingEntity m)) return "gone";
+		String v = m.getVehicle() instanceof ParachuteEntity c ? String.format(Locale.ROOT, "chute(state=%d)", c.state()) : "none";
+		Vec3 local = VsPhysics.pointToLocal(ship, m.position(), false);
+		Vec3 sillNow = world(new Vec3(sillYard.getX() + 0.5, sillYard.getY() + 1.0, sillYard.getZ() + 0.5));
+		return String.format(Locale.ROOT, "pos=(%.2f,%.2f,%.2f) sill_y=%.2f below_sill=%.2f vy=%.3f ground=%s hooked=%s armed=%s vehicle=%s hp=%.1f",
+				m.getX(), m.getY(), m.getZ(), sillNow == null ? Double.NaN : sillNow.y, local == null ? Double.NaN : sillYard.getY() + 1.0 - local.y,
+				m.getDeltaMovement().y, m.onGround(),
+				NpcParachutes.hooked(m), NpcParachutes.armed(m), v, m.getHealth());
+	}
+
+	/** Spectator camera: from {@code eye} looking at {@code at}. */
+	static void look(ServerPlayer p, ServerLevel l, Vec3 eye, Vec3 at) {
+		Vec3 d = at.subtract(eye);
+		float yaw = (float) (Math.toDegrees(Math.atan2(-d.x, d.z)));
+		float pitch = (float) (-Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
+		p.teleportTo(l, eye.x, eye.y - p.getEyeHeight(), eye.z, yaw, pitch);
+	}
+
+	/** Beside the door, the cabin and the drop under it in view: the jumper's way out and the line. */
+	static void doorCamera(ServerPlayer p, ServerLevel l) {
+		if (REEL && phase == 1) {
+			look(p, l, new Vec3(3.0, y0 + 0.5, 9.0), new Vec3(0.5, y0 - 0.5, 5.0));   // close on the door and its used line
+			return;
+		}
+		look(p, l, new Vec3(6.5, y0 + 2.2, 12.5), new Vec3(0.5, y0 - 1.5, 5.0));
+	}
+
+	static Vec3 world(Vec3 yard) {
+		return VsPhysics.pointToWorld(ship, yard, false);
+	}
+
+	static void step(MinecraftServer s, ServerLevel l, ServerPlayer p) throws Exception {
+		if (t == 20) {
+			out = new PrintWriter(new FileWriter(new File(s.getServerDirectory(), "pc7-door.log")));
+			p.setGameMode(GameType.SPECTATOR);
+			l.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, s);
+			l.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, s);
+			l.setDayTime(6000);
+			top = 200;
+			while (top > l.getMinBuildHeight() && !l.getFluidState(new BlockPos(0, top, 0)).is(FluidTags.WATER)) top--;
+			y0 = top + 70;
+			log("sea surface y " + top + ", cabin floor y " + y0);
+			look(p, l, new Vec3(14, y0 - 4, 18), new Vec3(0, y0 - 12, 5));
+		}
+		if (t == START) build(l);
+		if (t > START && t <= START + 60 && t % 10 == 1) doorCamera(p, l);
+		if (t == START + 40) fitOut(l);
+		if (t == START + 60 && SKIP2) {
+			Zombie z = zombie(l, new Vec3(60.5, y0 + 40, 5.5));
+			ParachuteEntity c = ParachuteEntity.deploy(l, z, 0x556b2f, ParachuteEntity.ROUND);
+			skipId = c.getUUID();
+			phase = 6;
+			phaseAt = t;
+			log("SKIP2 canopy spawned at " + fmt(c.position()) + " (east, never in view)");
+		}
+		if (SKIP2 && phase == 6) { skip2Follow(l, p); return; }
+		if (t == START + 60 && CABIN) {
+			Vec3 in = world(new Vec3(sillYard.getX() + 0.5, sillYard.getY() + 1.0, sillYard.getZ() - 1.5));
+			Zombie z = zombie(l, in);
+			z.setNoAi(true);
+			cabinNear = sillYard.above();
+			cabinZombie = z.getId();
+			phase = 7;
+			phaseAt = t;
+			look(p, l, world(new Vec3(sillYard.getX() - 3.0, sillYard.getY() + 2.6, sillYard.getZ() - 3.2)), in.add(0, 1.2, 0));
+			log("CABIN zombie " + z.getId() + " standing inside at " + fmt(in) + ", not hooked on the server: " + NpcParachutes.hooked(z));
+		}
+		if (CABIN && phase == 7) {
+			if (t - phaseAt == 30) shot = "pc7-cabin";
+			if (t - phaseAt == 40) {
+				log("RESULT cabin line: client shows the hook " + Pc7DoorClient.cabinShows + " times, the class there " + (Pc7DoorClient.cabinShows >= 0));
+				phase = 4;
+				phaseAt = t;
+			}
+			return;
+		}
+		if (t == START + 60) {
+			if (PLAYER) playerOnSill(l, p);
+			else if (CUT) { inside(l); phase = 5; phaseAt = t; }
+			else { jump(l, p, true); if (LOST) inside(l); }
+		}
+		if (LOST && phase == 1) { lostFollow(l, p); return; }
+		if (CUT && phase == 5) { cutFollow(l, p); return; }
+		if (PLAYER && phase == 0 && playerStep == 0 && t - phaseAt == 20) playerHook(l, p);
+		if (PLAYER && phase == 0 && playerStep == 1 && t - phaseAt == PLAYER_WAIT) playerOut(l, p);
+		if (PLAYER && phase == 1) { playerFollow(l, p); return; }
+		if (DIVE && phase == 1 && t - phaseAt == 2) dive(l);
+		if (phase == 1) follow(l, p, aId, true);
+		if (REEL && phase == 1 && t - phaseAt == 1) doorCamera(p, l);
+		if (SKIP && phase == 1) { skipFollow(l, p); return; }
+		if (REEL && phase == 1) reelLog(l);
+		if (REEL && phase == 1 && (goneAt >= 0 && landedA || chuteAt >= 0 && t - phaseAt > chuteAt + 300 || t - phaseAt > 700)) {
+			log(String.format(Locale.ROOT, "RESULT reel: line hanging from t+%d, canopy at t+%d, reeling from t+%d, gone at t+%d (%d ticks after the canopy) | landed %b",
+					trailAt, chuteAt, reelAt, goneAt, goneAt - chuteAt, landedA));
+			shot = "pc7-reel";
+			phase = 4;
+			phaseAt = t;
+		}
+		if (phase == 1 && !REEL && (landedA || t - phaseAt > 700)) {
+			log("A done: armed " + armedA + ", canopy " + chuteA + ", landed event " + landedA + " | " + state(l, aId));
+			shot = "pc7door-a-landed";
+			phase = 2;
+			phaseAt = t;
+		}
+		if (phase == 2 && DIVE && t - phaseAt == 40) {
+			log(String.format(Locale.ROOT, "RESULT dive: A armed %b, canopy %b, landed %b", armedA, chuteA, landedA));
+			done = true;
+		}
+		if (phase == 2 && !DIVE && t - phaseAt == 60) jump(l, p, false);
+		if (phase == 3) follow(l, p, bId, false);
+		if (phase == 3) {
+			Entity b = l.getEntity(bId);
+			boolean down = !(b instanceof LivingEntity m) || !m.isAlive() || (m.onGround() && t - phaseAt > 20);
+			if (down || t - phaseAt > 400) {
+				log("B done: canopy ever " + chuteB + ", armed ever " + armedB + ", landed event " + landedB + " | " + state(l, bId));
+				shot = "pc7door-b-down";
+				log(String.format(Locale.ROOT, "RESULT A hookAtDoor: armed %b, canopy %b, landed %b  |  B plain hook: armed %b, canopy %b  -> %s",
+						armedA, chuteA, landedA, armedB, chuteB, armedA && chuteA && landedA && !armedB && !chuteB ? "PASS" : "FAIL"));
+				phase = 4;
+				phaseAt = t;
+			}
+		}
+		if (phase == 4 && t - phaseAt == 60) done = true;
+	}
+
+	/** A plank cabin 9 x 5 x 5 (hollow, floor and roof), a door gap 1 wide and 2 high in its south wall at x 0; a VS ship, held still. */
+	static void build(ServerLevel l) {
+		for (int x = -12; x <= 12; x++) for (int z = -6; z <= 20; z++) l.setBlock(new BlockPos(x, top, z), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+		DenseBlockPosSet set = new DenseBlockPosSet();
+		for (int x = -4; x <= 4; x++) for (int y = 0; y <= 4; y++) for (int z = 0; z <= 4; z++) {
+			boolean shell = y == 0 || y == 4 || x == -4 || x == 4 || z == 0 || z == 4;
+			boolean door = x == 0 && z == 4 && (y == 1 || y == 2);
+			if (!shell || door) continue;
+			BlockPos q = new BlockPos(x, y0 + y, z);
+			l.setBlock(q, (y == 0 ? Blocks.SPRUCE_PLANKS : Blocks.OAK_PLANKS).defaultBlockState(), 3);
+			set.add(q.getX(), q.getY(), q.getZ());
+		}
+		ship = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(0, y0, 2), set, l);
+		VsPhysics.setStatic(ship, true);
+		log("cabin is VS ship " + ship.getId() + ", static " + ship.isStatic());
+	}
+
+	/** The test account on the sill, standing on the cabin's floor: survival, the T-5 worn. */
+	static void playerOnSill(ServerLevel l, ServerPlayer p) {
+		Vec3 sillLocal = new Vec3(sillYard.getX() + 0.5, sillYard.getY() + 1.0, sillYard.getZ() + 0.5);
+		Vec3 onSill = world(sillLocal);
+		p.setGameMode(GameType.SURVIVAL);
+		p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ParachuteRegistry.PACK.get()));
+		p.teleportTo(l, onSill.x, onSill.y, onSill.z, 180, 20);
+		playerStep = 0;
+		phaseAt = t;
+		log("player on the sill " + fmt(onSill) + ", survival, T-5 worn " + ParachutePacks.worn(p));
+	}
+
+	/** Hooked standing on the sill (the player's own StaticLineHooks.hook), as a player hooks up in the cabin. */
+	static void playerHook(ServerLevel l, ServerPlayer p) {
+		if (!(l.getBlockEntity(cableYard) instanceof StaticLineCableBlockEntity cable)) {
+			log("no cable block entity at " + cableYard);
+			done = true;
+			return;
+		}
+		log("player before the hook: onGround " + p.onGround() + ", stood on ship " + VsPhysics.shipId(VsPhysics.entityShip(p)) + " (cabin " + ship.getId() + ")");
+		StaticLineHooks.hook(p, cable);
+		playerStep = 1;
+		phaseAt = t;
+		log("player hooked on the sill " + (StaticLineHooks.of(p) != null) + ", out after " + PLAYER_WAIT + " ticks" + refState(p));
+		if (PLAYER_WAIT == 0) playerOut(l, p);
+	}
+
+	/** PLAYER_WAIT ticks later, one block out of the door (a world point, air under him); the dive two ticks later. */
+	static void playerOut(ServerLevel l, ServerPlayer p) {
+		log("player before the step out" + refState(p));
+		Vec3 outside = world(new Vec3(sillYard.getX() + 0.5, sillYard.getY() + 1.0, sillYard.getZ() + (HOP ? -1.5 : 1.5)));
+		p.teleportTo(l, outside.x, outside.y, outside.z, 180, 20);
+		p.setDeltaMovement(Vec3.ZERO);
+		phase = 1;
+		phaseAt = t;
+		aId = p.getUUID();
+		log("player hooked " + (StaticLineHooks.of(p) != null) + (HOP ? ", two blocks into the cabin at " : ", put out at ") + fmt(outside) + " | " + pstate(p));
+	}
+
+	static boolean armedP, chuteP;
+
+	static String pstate(ServerPlayer m) {
+		String v = m.getVehicle() instanceof ParachuteEntity c ? String.format(Locale.ROOT, "chute(state=%d)", c.state()) : "none";
+		Vec3 local = VsPhysics.pointToLocal(ship, m.position(), false);
+		Vec3 sillNow = world(new Vec3(sillYard.getX() + 0.5, sillYard.getY() + 1.0, sillYard.getZ() + 0.5));
+		return String.format(Locale.ROOT, "pos=(%.2f,%.2f,%.2f) sill_y=%.2f below_sill=%.2f vy=%.3f ground=%s hooked=%s armed=%s vehicle=%s hp=%.1f",
+				m.getX(), m.getY(), m.getZ(), sillNow == null ? Double.NaN : sillNow.y, local == null ? Double.NaN : sillYard.getY() + 1.0 - local.y,
+				m.getDeltaMovement().y, m.onGround(), StaticLineHooks.of(m) != null, StaticLineHooks.armed(m), v, m.getHealth()) + refState(m);
+	}
+
+	/** The static line's own note of him: the deck it measures from (in the cable's frame, as below_sill), airborne ticks. */
+	static String refState(ServerPlayer m) {
+		StaticLineRef r = StaticLineHooks.of(m);
+		if (r == null) return "";
+		return String.format(Locale.ROOT, " | ref deck_below_sill=%.2f airborne=%d exitY=%.2f", r.deck == null ? Double.NaN : sillYard.getY() + 1.0 - r.deck.y, r.airborne, r.exitY);
+	}
+
+	static void playerFollow(ServerLevel l, ServerPlayer p) {
+		if (DIVE && t - phaseAt == 2) dive(l);
+		if (HOP) {
+			playerHop(p);
+			return;
+		}
+		if (StaticLineHooks.armed(p)) armedP = true;
+		if (p.getVehicle() instanceof ParachuteEntity) chuteP = true;
+		if ((t - phaseAt) % 3 == 0 || t - phaseAt < 30) log("P " + pstate(p));
+		boolean down = !p.isAlive() || p.isDeadOrDying() || (p.onGround() && t - phaseAt > 20 && !(p.getVehicle() instanceof ParachuteEntity));
+		if (down || t - phaseAt > 500) {
+			log("P done | " + pstate(p));
+			log(String.format(Locale.ROOT, "RESULT player%s: armed %b, canopy %b, alive %b, hp %.1f", DIVE ? " dive" : "", armedP, chuteP, p.isAlive() && !p.isDeadOrDying(), p.getHealth()));
+			shot = "pc6-player-down";
+			phase = 4;
+			phaseAt = t;
+		}
+	}
+
+	/** The cabin check: jumps at the dive and 12, 24 ticks on; 40 ticks of the dive, then the result. */
+	static void playerHop(ServerPlayer p) {
+		int k = t - phaseAt;
+		if (k == 2 || k == 14 || k == 26) {
+			p.setDeltaMovement(p.getDeltaMovement().x, 0.42, p.getDeltaMovement().z);
+			p.hurtMarked = true;
+			log("P jumps in the cabin" + refState(p));
+		}
+		StaticLineRef r = StaticLineHooks.of(p);
+		if (r != null && !Double.isNaN(r.exitY)) hopExitTaken = true;
+		if (StaticLineHooks.armed(p)) armedP = true;
+		double above = -below(p);
+		if (k > 2 && Double.isFinite(above)) hopMaxAbove = Math.max(hopMaxAbove, above);
+		log("P " + pstate(p));
+		if (k >= 42 || !p.isAlive()) {
+			log(String.format(Locale.ROOT, "RESULT player cabin hop in a dive: exit height taken %b, armed %b, still hooked %b, highest above the floor %.2f, alive %b",
+					hopExitTaken, armedP, StaticLineHooks.of(p) != null, hopMaxAbove, p.isAlive()));
+			shot = "pc6-player-hop";
+			phase = 4;
+			phaseAt = t;
+		}
+	}
+
+	/** His feet under the sill's top in the cabin's frame (negative: above the floor). */
+	static double below(ServerPlayer m) {
+		Vec3 local = VsPhysics.pointToLocal(ship, m.position(), false);
+		return local == null ? Double.NaN : sillYard.getY() + 1.0 - local.y;
+	}
+
+	/** The cabin starts falling and is thrown down at 30 m/s (VS teleport keeps its pose, sets its velocity). */
+	static void dive(ServerLevel l) {
+		VsPhysics.setStatic(ship, false);
+		org.valkyrienskies.mod.common.VSGameUtilsKt.getVsCore().teleportShip(org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(l), ship,
+				new org.valkyrienskies.core.impl.game.ShipTeleportDataImpl(ship.getTransform().getPositionInWorld(), ship.getTransform().getShipToWorldRotation(),
+						new org.joml.Vector3d(0, -30, 0), new org.joml.Vector3d(), null, null));
+		log("the cabin dives: static " + ship.isStatic() + ", velocity (0, -30, 0) m/s");
+	}
+
+	/** Shipyard cells by the world cells they were built from (the ship has not moved: it is static). */
+	static BlockPos yard(BlockPos worldCell) {
+		Vec3 v = VsPhysics.pointToLocal(ship, Vec3.atCenterOf(worldCell), false);
+		return BlockPos.containing(v);
+	}
+
+	static void fitOut(ServerLevel l) {
+		sillYard = yard(new BlockPos(0, y0, 4));
+		log("sill: world (0," + y0 + ",4) -> yard " + sillYard + " = " + l.getBlockState(sillYard));
+		for (int x = -2; x <= 2; x++) {
+			BlockPos c = yard(new BlockPos(x, y0 + 3, 3));
+			l.setBlockAndUpdate(c, ParachuteRegistry.STATIC_LINE_CABLE.get().defaultBlockState().setValue(StaticLineCableBlock.AXIS, Direction.Axis.X));
+			if (x == 0) cableYard = c;
+		}
+		log("cable under the roof by the door: yard " + cableYard + " = " + l.getBlockEntity(cableYard));
+	}
+
+	/** On the sill, hooked (at the door, or plainly for the control), then one block out of the door, air under him. */
+	static void jump(ServerLevel l, ServerPlayer p, boolean atDoor) {
+		Vec3 sillLocal = new Vec3(sillYard.getX() + 0.5, sillYard.getY() + 1.0, sillYard.getZ() + 0.5);
+		Vec3 onSill = world(sillLocal), outside = world(sillLocal.add(0, 0, 1));
+		Zombie z = zombie(l, onSill);
+		if (!(l.getBlockEntity(cableYard) instanceof StaticLineCableBlockEntity cable)) {
+			log("no cable block entity at " + cableYard);
+			done = true;
+			return;
+		}
+		boolean hooked = atDoor ? NpcParachutes.hookAtDoor(z, cable, sillLocal) : NpcParachutes.hook(z, cable);
+		z.teleportTo(outside.x, outside.y, outside.z);
+		z.setDeltaMovement(Vec3.ZERO);
+		if (atDoor) aId = z.getUUID(); else bId = z.getUUID();
+		log((atDoor ? "A hookAtDoor" : "B plain hook (control)") + " -> " + hooked + "; sill world " + fmt(onSill) + ", put out at " + fmt(outside)
+				+ " | " + state(l, z.getUUID()));
+		phase = atDoor ? 1 : 3;
+		phaseAt = t;
+		doorCamera(p, l);
+		shot = atDoor ? "pc7door-a-door" : "pc7door-b-door";
+	}
+
+	/** C: hooked with the plain hook, standing on the floor two blocks in from the door. */
+	static void inside(ServerLevel l) {
+		Vec3 in = world(new Vec3(sillYard.getX() + 0.5, sillYard.getY() + 1.0, sillYard.getZ() - 1.5));
+		Zombie z = zombie(l, in);
+		boolean hooked = l.getBlockEntity(cableYard) instanceof StaticLineCableBlockEntity cable && NpcParachutes.hook(z, cable);
+		cId = z.getUUID();
+		log("C plain hook, standing inside at " + fmt(in) + " -> " + hooked + " | " + state(l, cId));
+	}
+
+	/** Three ticks after A is out the ship is deleted; A and C followed to the ground (or 700 ticks). */
+	static void lostFollow(ServerLevel l, ServerPlayer p) {
+		if (t - phaseAt == 3) {
+			org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(l).deleteShip(ship);
+			log("the cabin's ship deleted (in flight: K4) | A " + state(l, aId) + " | C " + state(l, cId));
+		}
+		if (!aDone) follow(l, p, aId, true);
+		Entity c = l.getEntity(cId);
+		if (c instanceof LivingEntity m) {
+			if (NpcParachutes.armed(m)) armedC = true;
+			if (m.getVehicle() instanceof ParachuteEntity) chuteC = true;
+		}
+		if ((t - phaseAt) % 5 == 0 || t - phaseAt < 30) log("C " + state(l, cId));
+		aDone |= landedA || down(l, aId);
+		cDone |= landedC || down(l, cId);
+		if (aDone && cDone || t - phaseAt > 700) {
+			log(String.format(Locale.ROOT, "RESULT lost line: A (out of the door) armed %b, canopy %b, landed %b, alive %b  |  C (inside) armed %b, canopy %b, landed %b, alive %b",
+					armedA, chuteA, landedA, alive(l, aId), armedC, chuteC, landedC, alive(l, cId)));
+			shot = "pc7-lost";
+			phase = 4;
+			phaseAt = t;
+		}
+	}
+
+	/** The control: 10 ticks in, the cable block is taken away under C standing inside; 40 ticks of him. */
+	static void cutFollow(ServerLevel l, ServerPlayer p) {
+		if (t - phaseAt == 10) {
+			l.setBlock(cableYard, Blocks.AIR.defaultBlockState(), 3);
+			log("the cable block taken away | C " + state(l, cId));
+		}
+		Entity c = l.getEntity(cId);
+		if (c instanceof LivingEntity m) {
+			if (NpcParachutes.armed(m)) armedC = true;
+			if (m.getVehicle() instanceof ParachuteEntity) chuteC = true;
+		}
+		log("C " + state(l, cId));
+		if (t - phaseAt == 50) {
+			Entity e = l.getEntity(cId);
+			boolean hooked = e instanceof LivingEntity m && NpcParachutes.hooked(m), ground = e != null && e.onGround();
+			log(String.format(Locale.ROOT, "RESULT cut on the floor: C hooked %b, armed ever %b, canopy ever %b, on the floor %b, alive %b",
+					hooked, armedC, chuteC, ground, alive(l, cId)));
+			phase = 4;
+			phaseAt = t;
+		}
+	}
+
+	static void skip2Follow(ServerLevel l, ServerPlayer p) {
+		int k = t - phaseAt;
+		Entity c = l.getEntity(skipId);
+		if (k == 20 && c != null) {
+			skipView0 = Pc7DoorClient.inView;
+			skipSkipped0 = Pc7DoorClient.skipped;
+			skipFix0 = Pc7DoorClient.fixDraws();
+			log(String.format(Locale.ROOT, "SKIP2 camera onto the canopy at %s | before: in view %d, vanilla skipped %d, fix drew %d",
+					fmt(c.position()), skipView0, skipSkipped0, skipFix0));
+		}
+		if (k >= 20 && c != null) {
+			Vec3 at = c.position();
+			look(p, l, at.add(10, 1, 10), at.add(0, 1.5, 0));
+		}
+		if (k == 80 || c == null && k > 20) {
+			int fix = Pc7DoorClient.fixDraws();
+			log(String.format(Locale.ROOT, "RESULT canopy redraw: after the turn - canopy frames in view %d, vanilla skipped %d (section uncompiled), the fix drew %s",
+					Pc7DoorClient.inView - skipView0, Pc7DoorClient.skipped - skipSkipped0, fix < 0 ? "- (not in this build)" : String.valueOf(fix - skipFix0)));
+			shot = "pc7-skip2";
+			phase = 4;
+			phaseAt = t;
+		}
+	}
+
+	static void skipFollow(ServerLevel l, ServerPlayer p) {
+		int k = t - phaseAt;
+		Entity a = l.getEntity(aId);
+		if (k <= 2) look(p, l, new Vec3(0.5, y0 + 3, 5.0), new Vec3(60.5, y0 + 40, 5.0));   // up and away, east, at the sky
+		if (skipChuteAt < 0 && a != null && a.getVehicle() instanceof ParachuteEntity) {
+			skipChuteAt = k;
+			log("SKIP canopy open at t+" + k + " " + fmt(a.position()));
+		}
+		if (skipChuteAt >= 0 && k == skipChuteAt + 8 && a != null) {
+			skipView0 = Pc7DoorClient.inView;
+			skipSkipped0 = Pc7DoorClient.skipped;
+			skipFix0 = Pc7DoorClient.fixDraws();
+			Vec3 c = a.position();
+			look(p, l, c.add(10, 2, 10), c.add(0, 2, 0));
+			log(String.format(Locale.ROOT, "SKIP camera onto the canopy | before: in view %d, vanilla skipped %d, fix drew %d", skipView0, skipSkipped0, skipFix0));
+		}
+		if (skipChuteAt >= 0 && k > skipChuteAt + 8 && a != null && a.getVehicle() instanceof ParachuteEntity) {
+			Vec3 c = a.position();
+			look(p, l, c.add(10, 2, 10), c.add(0, 2, 0));
+		}
+		if (skipChuteAt >= 0 && k == skipChuteAt + 68 || k > 700) {
+			int fix = Pc7DoorClient.fixDraws();
+			log(String.format(Locale.ROOT, "RESULT canopy redraw: after the turn - canopy frames in view %d, vanilla skipped %d (section uncompiled), the fix drew %s",
+					Pc7DoorClient.inView - skipView0, Pc7DoorClient.skipped - skipSkipped0, fix < 0 ? "- (not in this build)" : String.valueOf(fix - skipFix0)));
+			shot = "pc7-skip";
+			phase = 4;
+			phaseAt = t;
+		}
+	}
+
+	/** StaticLineTrail.reelFrom by reflection: the field is not there before the reel change (then: never reeling). */
+	static long reelFrom(Object trail) {
+		try {
+			return trail.getClass().getField("reelFrom").getLong(trail);
+		} catch (ReflectiveOperationException x) {
+			return Long.MIN_VALUE;
+		}
+	}
+
+	/** The cable's used lines this tick (server side), and the moments asked for. */
+	static void reelLog(ServerLevel l) {
+		int k = t - phaseAt;
+		Entity a = l.getEntity(aId);
+		if (chuteAt < 0 && a != null && a.getVehicle() instanceof ParachuteEntity) chuteAt = k;
+		if (!(l.getBlockEntity(cableYard) instanceof StaticLineCableBlockEntity cable)) {
+			log("LINE no cable");
+			return;
+		}
+		int n = cable.trails().size();
+		long rf = n == 0 ? Long.MIN_VALUE : reelFrom(cable.trails().get(0));
+		if (trailAt < 0 && n > 0) trailAt = k;
+		if (reelAt < 0 && rf != Long.MIN_VALUE) reelAt = k;
+		if (goneAt < 0 && trailAt >= 0 && n == 0) goneAt = k;
+		log(String.format(Locale.ROOT, "LINE trails=%d reeling=%s (since %s) | A vehicle=%s", n, rf != Long.MIN_VALUE,
+				rf == Long.MIN_VALUE ? "-" : String.valueOf(l.getGameTime() - rf), a == null ? "gone" : a.getVehicle() instanceof ParachuteEntity ? "chute" : "none"));
+	}
+
+	static boolean down(ServerLevel l, UUID id) {
+		Entity e = l.getEntity(id);
+		return !(e instanceof LivingEntity m) || !m.isAlive() || m.onGround() && t - phaseAt > 20 && !(m.getVehicle() instanceof ParachuteEntity);
+	}
+
+	static boolean alive(ServerLevel l, UUID id) {
+		return l.getEntity(id) instanceof LivingEntity m && m.isAlive();
+	}
+
+	static void follow(ServerLevel l, ServerPlayer p, UUID id, boolean a) {
+		Entity e = l.getEntity(id);
+		if (e instanceof LivingEntity m) {
+			if (NpcParachutes.armed(m)) { if (a) armedA = true; else armedB = true; }
+			if (m.getVehicle() instanceof ParachuteEntity) { if (a) chuteA = true; else chuteB = true; }
+			if (t - phaseAt >= 14 && !REEL) {
+				// the client draws the jumper 2-3 ticks behind the server: aim where it is drawn, not where it is
+				Vec3 v = m.getDeltaMovement();
+				boolean chute = m.getVehicle() instanceof ParachuteEntity;
+				Vec3 aim = m.position().add(0, chute ? 2.2 : 0.9, 0).subtract(v.scale(2.5));
+				look(p, l, aim.add(chute ? 8 : 7, 0.8, chute ? 8 : 7), aim);
+			}
+		}
+		if ((t - phaseAt) % 5 == 0 || (t - phaseAt) < 30) log((a ? "A " : "B ") + state(l, id));
+	}
+
+	static String fmt(Vec3 v) {
+		return v == null ? "null" : String.format(Locale.ROOT, "(%.2f,%.2f,%.2f)", v.x, v.y, v.z);
+	}
+}

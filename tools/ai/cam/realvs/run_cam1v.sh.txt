@@ -1,0 +1,9 @@
+#!/bin/bash
+W=/tmp/claude-0/-home-user-radaraddon/98683cb5-a104-5fe3-bc48-a40250506a74/scratchpad/realgame
+cd $W
+for m in "$@"; do
+  rm -f game/cam-test.log
+  JVM_EXTRA="-Dcam.test=$m" TIMEOUT=400 bash run_rec.sh videos/cam1v/$m testmods/cam2.jar > build/cam1v-$m.out 2>&1
+  cp game/logs/latest.log build/cam1v-$m.log
+  echo "$m: $(grep -c 'CAMT CAP' build/cam1v-$m.log) caps, $(grep -c 'CAMT END' build/cam1v-$m.log) end, $(grep -ci 'CAMT EXCEPTION' build/cam1v-$m.log) exc; $(tail -1 build/cam1v-$m.out)"
+done

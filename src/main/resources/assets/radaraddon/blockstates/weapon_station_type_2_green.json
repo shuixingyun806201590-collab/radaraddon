@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/weapon_station_type_2_green"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/weapon_station_type_2_green",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/weapon_station_type_2_green",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/weapon_station_type_2_green",
+      "y": 270
+    }
+  }
+}

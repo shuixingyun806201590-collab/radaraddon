@@ -1,0 +1,17 @@
+# SOLDIER-4A real-game scenario (paste line by line; see README.md). JVM: -Dradaraddon.soldier.debug=true
+# 1. setup (creative, standing in a besieged town's street)
+/gamemode creative
+/campaign siege soldiers 6
+/campaign siege soldiers 6
+/campaign siege soldiers 6
+/campaign siege soldiers 6
+# 2. call-outs: walk into view for 10 s
+/gamemode survival
+# 3. blast: hide behind a wall first, then 12-20 blocks from the nearest soldier
+/gamemode creative
+/summon minecraft:tnt ~ ~ ~ {Fuse:1}
+# 4. spark baseline (after step 1, fixed spot, 60 s; 3 runs before + 3 after)
+/spark profiler start --thread *
+# ... wait 60 s ...
+/spark profiler stop --save-to-file
+# logs to grep: "[Soldier] shout", "[Soldier] blast", "[Soldier] rays peak/tick"

@@ -1,0 +1,14 @@
+#!/bin/bash
+# one real-game run: fresh copy of the generated flat world, xvfb + software GL, then the verdict. Env: RG (work dir).
+RG=${RG:?set RG to the work dir}
+rm -rf $RG/game/saves/turret $RG/game/screenshots $RG/game/turret-test.log $RG/game/turret-p5-test.log
+mkdir -p $RG/game/saves
+cp -r $RG/server/world $RG/game/saves/turret && rm -f $RG/game/saves/turret/session.lock
+cp $RG/turretmod/turrettest.jar $RG/game/mods/
+cd $RG/game
+export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
+LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${TURRET_TIMEOUT:-600} xvfb-run -a -s "-screen 0 1280x720x24" bash $RG/launch.sh > $RG/run.out 2>&1
+echo "exit $?"
+grep -E "^FAIL|TURRET_TEST done|TURRET_P5_TEST done" $RG/game/turret-test.log $RG/game/turret-p5-test.log 2>/dev/null
+echo "GL errors: $(grep -c 'GL_INVALID' $RG/game/logs/latest.log)"
+echo "turret warnings: $(grep -c '\[turret\].*failed' $RG/game/logs/latest.log)"

@@ -1,0 +1,8 @@
+[17Nov2026 11:04:09.247] [Render thread/INFO] [radaraddon/]: [CREW] TAOV not loaded: crew bridge not installed
+[17Nov2026 11:04:27.205] [Server thread/INFO] [radaraddon/]: [CREW] crew ba830353-d6e0-4acf-8a38-06418eaeab75 was missing from its owner's roster: put back
+[17Nov2026 11:04:28.235] [Server thread/INFO] [radaraddon/]: [CREW] board: 1 seat(s) on the vehicle, 1 crew called, 1 sent
+[17Nov2026 11:04:28.336] [Server thread/INFO] [radaraddon/]: [CREW] ba830353-d6e0-4acf-8a38-06418eaeab75 seat -28669948, -59, 12290051: no hull route (no way in on the hull), the P1 way
+[17Nov2026 11:04:30.209] [Server thread/INFO] [radaraddon/]: [CREW] ba830353-d6e0-4acf-8a38-06418eaeab75 at the vehicle side for seat -28669948, -59, 12290051: walked there
+[17Nov2026 11:04:30.724] [Server thread/INFO] [radaraddon/]: [CREW] sat ba830353-d6e0-4acf-8a38-06418eaeab75 on seat 3fd7f710-a99a-44f0-a286-5316eeaba684 at -28669948, -59, 12290051
+[17Nov2026 11:04:33.712] [Server thread/INFO] [radaraddon/]: [CREW] ba830353-d6e0-4acf-8a38-06418eaeab75 leaving seat -28669948, -59, 12290051: no hull route (no way in on the hull), the P1 way
+[17Nov2026 11:04:33.713] [Server thread/INFO] [radaraddon/]: [CREW] ba830353-d6e0-4acf-8a38-06418eaeab75 got off seat 3fd7f710-a99a-44f0-a286-5316eeaba684 at (1.0, -60.0, 3.5)

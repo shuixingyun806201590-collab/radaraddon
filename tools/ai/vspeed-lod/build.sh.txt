@@ -1,0 +1,19 @@
+#!/bin/bash
+# builds the speed bench (the other session's driver + this session's prototypes) with this session's TK-017 set-up
+set -e
+export JAVA_TOOL_OPTIONS=
+S=/tmp/claude-0/-home-user-radaraddon/d6e13dd8-bfaf-5a21-9cac-06bb916f78e6/scratchpad
+T=$S/vspeed
+rm -rf $T/pkg $T/out $T/jar && mkdir -p $T/pkg/com/yourname/radaraddon/selftest $T/jar/META-INF
+cd /home/user/radaraddon && git show origin/perf/vs-overspeed:tools/ai/vspeed/realvs/RadarAddonMod.java.txt > $T/pkg/com/yourname/radaraddon/RadarAddonMod.java
+cp $T/src/VSpeed*.java $T/pkg/com/yourname/radaraddon/selftest/
+mkdir -p $T/pkg/com/yourname/radaraddon/mixin && cp $T/mix/Mixin*.java $T/pkg/com/yourname/radaraddon/mixin/
+EXTRA_CP="$S/probe/mods/create-1.20.1-0.5.1.j.jar:$S/vsjar/x:$(ls $S/vsjar/cp/*.jar | tr '\n' ':')$S/vsjar/kff" $S/mcdev/compile.sh $T/out $(find $T/pkg -name "*.java") $EXTRA_SRC 2>&1 | grep -v "^Note:" || true
+[ -f $T/out/com/yourname/radaraddon/selftest/VSpeedTest.class ] || { echo "BUILD FAILED"; exit 1; }
+cp -r $T/out/* $T/jar/ && cp $T/src/mods.toml $T/jar/META-INF/mods.toml
+cp $T/mix/mixins.radaraddon.json $T/jar/mixins.radaraddon.json
+printf '{"pack":{"description":"vspeed bench","pack_format":15}}' > $T/jar/pack.mcmeta
+if [ -f $T/jar/mixins.radaraddon.json ]; then printf 'Manifest-Version: 1.0\nMixinConfigs: mixins.radaraddon.json\n' > $T/manifest.txt; else printf 'Manifest-Version: 1.0\n' > $T/manifest.txt; fi
+(cd $T/jar && jar cfm ../vspeed-official.jar ../manifest.txt .)
+java -jar $S/run/server/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input $T/vspeed-official.jar --output $T/vspeed.jar --names $S/run/official2srg.tsrg --lib $S/mcdev/mc-forge-official.jar --lib $S/probe/mods/create-1.20.1-0.5.1.j.jar 2>&1 | tail -1
+ls -la $T/vspeed.jar

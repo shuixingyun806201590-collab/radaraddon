@@ -1,0 +1,79 @@
+in the world; Create 0.5.1.j, Create Big Cannons 5.8.2, Valkyrien Skies 2.3.0-beta.10
+T: CBC did not assemble with the cannon end facing south; trying north
+PASS T assemble: CBC's own assembly put the cannon on the lone trunnion (end facing north, cells left 0)
+PASS T pitch: command 30 deg accepted
+PASS T pitch: elevation 30.00, the bore points south and 30 up (0.000 0.500 0.866)
+PASS T pitch: a command past the limit is clamped (target 60.0)
+shot turret-0-ground-gun
+PASS T fire: CBC's fireShot launched one round from the elevated gun (rounds 1, velocity -0.00 1.00 1.73, 30.0 deg up)
+PASS T put back: the cannon is blocks again where it was built (4 of 4)
+ship 3 made: 11x11 iron deck, ring, 65 turret blocks (lever, trapdoor, iron block, two holes), 4 control blocks
+PASS S build: the ship's shipyard holds the turret as built (65 of 65 cells), ring at -28669947, -59, 12290053
+ship lifted: ring centre in the world 5.69 -52.52 5.85, ship rotation ( 6.738E-2  2.582E-1 -1.805E-2  9.636E-1)
+PASS S activate: active, the part holds 68 blocks (built 65 + 3 stand-ins)
+PASS L activate: both live blocks are still real blocks in the shipyard, listed by the ring, with stand-ins in the part
+PASS P activate: the turret's trunnion is a live block and CBC assembled its cannon (cannon cells left 0)
+PASS P activate: the real trunnion is marked carried (not drawn at its built cell); its stand-in in the part is the visible one
+PASS S activate: every turret cell in the shipyard is empty (0 left)
+PASS S activate: ring, deck and control blocks untouched
+PASS S activate: the glue entity left the world (kept by the ring), found 0
+shot turret-1-active
+PASS S yaw: command 37 deg at 45 deg/s accepted
+PASS S yaw: server yaw 37.000 (want 37), stopped
+PASS S yaw: Create's transform puts the south point where yaw 37 says (off by 0.00000)
+PASS L frame: TurretFrames.point = Create's transform of the stand-in (off by 0.0000000; moved 0.91 from the built cell)
+PASS L frame: directions turn with the part and come back
+PASS L frame: a live block has no collision at its built cell; any other block is untouched
+PASS S lease: an AI write is refused while a hand holds the turret
+PASS S yaw: the client's part is turned as the server's (off by 0.0000 deg)
+PASS P yaw: the gun turned with the turret - bore -0.602 0.000 0.799 (want -0.602 0 0.799), pivot where the turret carries it
+PASS P pitch: command 20 deg accepted
+PASS L frame: the client knows the live block and its turret's yaw (37.00)
+shot turret-2-yaw37
+PASS P pitch: elevation 20.00; bore -0.565 0.342 0.750 = yaw 37 and 20 up (off by 0.00010)
+PASS P pitch: the client's gun entity is posed as the server's (yaw, pitch, position)
+shot turret-2b-gun-elevated
+PASS P fire: one CBC round left the turret gun along the bore (rounds 1, 0.7 deg off the bore in the world)
+PASS S interact: the use key on the lever flipped it on the server (was false)
+PASS S interact: the client's turret shows the same lever state
+shot turret-3-lever
+PASS S interact: the use key on the trapdoor toggled it on the server (was open=false)
+PASS S interact: the client's turret shows the same trapdoor state
+shot turret-4-trapdoor
+PASS L interact: the use key on the stand-in is one click on the real block at its built position (1)
+shot turret-4b-live-click
+CBC numbers: solid shot mass 3.00; toughness planks 3.00, iron 9.00; fast shot 4.0, slow shot 0.400 blocks/tick
+control (deck, CBC's own path): planks fast shot gone=true, iron fast shot gone=true, planks slow shot gone=false
+PASS S hit: planks, fast shot - turret block gone=true, deck block gone=true
+PASS S hit: iron, fast shot - turret block gone=true, deck block gone=true
+PASS S hit: planks, slow shot - turret block gone=false, deck block gone=false
+PASS S hit: the blocks next to the planks target are still there (3 of 3)
+PASS S hit: at least one turret block was shot away (else nothing was tested)
+PASS L hit: the stand-in shot away took the real block with it (shipyard cell Block{minecraft:air}, live left 2)
+PASS L hit: the other live block is untouched
+PASS S hit: the stopped round is gone (removed=true)
+PASS S hit: the client's turret agrees about the planks target (client Block{minecraft:air})
+shot turret-5-hit
+PASS S gap: a shot through the two holes took no turret block
+PASS S gap: the world block beyond the turret took the shot (now Block{minecraft:air})
+PASS S autocannon: rounds to destroy planks - turret 5 (gone=true), deck 5 (gone=true)
+shot turret-6-after-fire
+PASS S stow: the ring counted the blocks shot away (6: part shows 5 + 1 live)
+PASS S stow: the ring is stowed
+PASS S stow: every cell is back as built, less the 5 shot away, lever / trapdoor as left (0 differ)
+PASS S stow: the lever and the trapdoor kept the state they were clicked to
+PASS S stow: the glue is back (1)
+PASS S stow: no part entity left (0)
+PASS P stow: the gun came level and is blocks again where it was built (4 of 4, gun entities left 0)
+PASS L stow: the live block is the same block entity, solid again; the destroyed one's cell is empty
+shot turret-7-stowed
+PASS S again: activated again with 62 blocks (2 stand-ins), the gun assembled again
+PASS S again: yaw -90.00 (want -90)
+PASS S again: stowed from -90, every cell as before (0 differ)
+PASS G: a ring on the ground activated its 3-block column
+shot turret-8-ground
+PASS G hit: the top plank of the ground turret gone=true (deck control gone=true)
+PASS G stow: the column is back (top Block{minecraft:air})
+PASS X: a ring with nothing on it stays stowed
+PASS X: a ring with another ring in its turret refuses, the world untouched
+TURRET_TEST done: 61 pass, 0 fail

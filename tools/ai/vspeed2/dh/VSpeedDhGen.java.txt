@@ -1,0 +1,36 @@
+package com.yourname.radaraddon.selftest;
+
+import com.seibel.distanthorizons.api.enums.worldGeneration.EDhApiDistantGeneratorMode;
+import com.seibel.distanthorizons.api.interfaces.override.worldGenerator.AbstractDhApiChunkWorldGenerator;
+import com.seibel.distanthorizons.api.objects.data.DhApiChunk;
+import net.minecraft.server.level.ServerLevel;
+
+/** PL-024 card 1 (bench): DH's far terrain generator for a world, answered with the rough chunks of VSpeedDhCoarse. */
+final class VSpeedDhGen extends AbstractDhApiChunkWorldGenerator {
+	private final ServerLevel level;
+
+	VSpeedDhGen(ServerLevel level) {
+		this.level = level;
+	}
+
+	@Override
+	public Object[] generateChunk(int chunkPosX, int chunkPosZ, EDhApiDistantGeneratorMode mode) {
+		long t0 = System.nanoTime();
+		Object[] out = new Object[]{VSpeedDhCoarse.build(level, chunkPosX, chunkPosZ), level};
+		VSpeedDhCoarse.count(System.nanoTime() - t0);
+		return out;
+	}
+
+	@Override
+	public DhApiChunk generateApiChunk(int chunkPosX, int chunkPosZ, EDhApiDistantGeneratorMode mode) {
+		throw new UnsupportedOperationException();
+	}
+
+	@Override
+	public void preGeneratorTaskStart() {
+	}
+
+	@Override
+	public void close() {
+	}
+}

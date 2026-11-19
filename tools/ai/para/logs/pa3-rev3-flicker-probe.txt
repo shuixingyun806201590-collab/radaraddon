@@ -1,0 +1,75 @@
+== BEFORE the fix (b0f4 code without ParatrooperShipDraw, frame lines on): build/pa3-flicker-before.log
+P3-FRAME summary: trooper frames 3276, drawn outside the cabin 462 (worst 30.66), hidden by the renderer 13, jumps > 1 block frame to frame 142 (worst 3.32), in view but not drawn 468, culled (dispatcher said no) 4
+boarding: walkers' closest pair once both moved >= 1 block: 0.22 at (70, '2979', '586d'); pair-ticks under 1.5: 94
+boarding: on the carrier in order: 025d@t104, 9a03@t116, 0ab1@t132, 2979@t149, f177@t166, 586d@t183  gaps: [12, 16, 17, 17, 17]
+frames ('-', 'frames') 439
+frames ('-', 'in view') 423
+frames ('-', 'in view NOT DRAWN') 35
+frames ('car', 'frames') 2305
+frames ('car', 'in view') 980
+frames ('car', 'in view NOT DRAWN') 433
+frames ('car', 'in view dispatcher NO') 4
+frames ('seat', 'frames') 532
+frames ('seat', 'in view') 216
+   P3-FRAME gt=129 pt=0.08 cam=(29.48,1.62,3.50) camW=(35.5,-58 | 025d car3 NONE drawn=(18.50,1.00,3.50) v1 d0 w0
+   P3-FRAME gt=155 pt=0.76 cam=(29.48,1.62,3.50) camW=(35.5,-58 | 0ab1 car1 NONE drawn=(18.59,0.76,3.50) v1 d0 w0
+   P3-FRAME gt=172 pt=0.92 cam=(29.48,1.62,3.50) camW=(35.5,-58 | 2979 car2 NONE drawn=(18.50,1.00,3.50) v1 d0 w0
+   P3-FRAME gt=208 pt=0.32 cam=(29.48,1.62,3.50) camW=(35.5,-58 | 586d car2 NONE drawn=(18.50,1.00,3.50) v1 d0 w0
+   P3-FRAME gt=734 pt=0.14 cam=(13.50,2.62,5.50) camW=(-446.7,- | 586d car43 STAND_UP drawn=(14.40,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=734 pt=0.82 cam=(13.50,2.62,5.50) camW=(-447.5,- | 586d car43 STAND_UP drawn=(14.48,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=735 pt=0.60 cam=(13.50,2.62,5.50) camW=(-448.8,- | 586d car44 STAND_UP drawn=(14.65,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=736 pt=0.26 cam=(13.50,2.62,5.50) camW=(-449.9,- | 586d car45 STAND_UP drawn=(14.65,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=737 pt=0.08 cam=(13.50,2.62,5.50) camW=(-450.9,- | 586d car46 STAND_UP drawn=(14.80,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=738 pt=0.30 cam=(13.50,2.62,5.50) camW=(-452.4,- | 586d car47 STAND_UP drawn=(14.95,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=739 pt=0.24 cam=(13.50,2.62,5.50) camW=(-454.0,- | 586d car48 STAND_UP drawn=(15.10,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=740 pt=0.12 cam=(13.50,2.62,5.50) camW=(-455.7,- | 586d car49 STAND_UP drawn=(15.25,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=740 pt=0.88 cam=(13.50,2.62,5.50) camW=(-456.6,- | 586d car49 STAND_UP drawn=(15.38,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=741 pt=0.60 cam=(13.50,2.62,5.50) camW=(-457.8,- | 586d car50 STAND_UP drawn=(15.50,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=742 pt=0.38 cam=(13.50,2.62,5.50) camW=(-459.0,- | 586d car51 STAND_UP drawn=(15.50,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=743 pt=0.20 cam=(13.50,2.62,5.50) camW=(-460.0,- | 586d car52 STAND_UP drawn=(15.65,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=743 pt=0.88 cam=(13.50,2.62,5.50) camW=(-460.7,- | 586d car52 STAND_UP drawn=(15.78,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=744 pt=0.64 cam=(13.50,2.62,5.50) camW=(-462.0,- | 586d car53 STAND_UP drawn=(15.95,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=745 pt=0.38 cam=(13.50,2.62,5.50) camW=(-463.3,- | 586d car54 STAND_UP drawn=(15.95,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=746 pt=0.18 cam=(13.50,2.62,5.50) camW=(-464.7,- | 586d car55 STAND_UP drawn=(16.10,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=746 pt=0.94 cam=(13.50,2.62,5.50) camW=(-465.7,- | 586d car55 STAND_UP drawn=(16.24,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=747 pt=0.86 cam=(13.50,2.62,5.50) camW=(-467.3,- | 586d car56 STAND_UP drawn=(16.40,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=748 pt=0.72 cam=(13.50,2.62,5.50) camW=(-468.4,- | 586d car57 STAND_UP drawn=(16.50,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=749 pt=0.42 cam=(13.50,2.62,5.50) camW=(-469.2,- | 586d car58 STAND_UP drawn=(16.50,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=750 pt=0.18 cam=(13.50,2.62,5.50) camW=(-470.2,- | 586d car59 STAND_UP drawn=(16.65,1.00,3.50) v1 d0 w1
+-- before: first 20 frames with a trooper in view, not drawn (v1 d0), with the section state c (1 = compiled)
+P3-FRAME gt=129 pt=0.08 cam=(29.48,1.62,3.50) camW=(35.5,-58.4,15.5) player=35, -60, 15 c1 || 025d car3 NONE drawn=(18.50,1.00,3.50) v1 d0 w0 c1 raw=(24.5,-59.0,15.5) bp=24,-60,15 HID=stale OUT=0.40 JUMP=2.01
+P3-FRAME gt=155 pt=0.76 cam=(29.48,1.62,3.50) camW=(35.5,-58.4,15.5) player=35, -60, 15 c1 || 0ab1 car1 NONE drawn=(18.59,0.76,3.50) v1 d0 w0 c1 raw=(24.6,-59.2,15.5) bp=24,-60,15 HID=stale OUT=0.49
+P3-FRAME gt=172 pt=0.92 cam=(29.48,1.62,3.50) camW=(35.5,-58.4,15.5) player=35, -60, 15 c1 || 2979 car2 NONE drawn=(18.50,1.00,3.50) v1 d0 w0 c1 raw=(24.5,-59.0,15.5) bp=24,-60,15 HID=stale OUT=0.40 JUMP=1.02
+P3-FRAME gt=208 pt=0.32 cam=(29.48,1.62,3.50) camW=(35.5,-58.4,15.5) player=35, -60, 15 c1 || 586d car2 NONE drawn=(18.50,1.00,3.50) v1 d0 w0 c1 raw=(24.5,-59.0,15.5) bp=24,-60,15 HID=stale OUT=0.40 JUMP=1.03
+P3-FRAME gt=734 pt=0.14 cam=(13.50,2.62,5.50) camW=(-446.7,-8.4,17.5) player=-448, -10, 17 c1 || 586d car43 STAND_UP drawn=(14.40,1.00,3.50) v1 d0 w1 c0 raw=(-445.8,-10.0,15.5) bp=-446,-11,15
+P3-FRAME gt=734 pt=0.82 cam=(13.50,2.62,5.50) camW=(-447.5,-8.3,17.5) player=-448, -10, 17 c1 || 586d car43 STAND_UP drawn=(14.48,1.00,3.50) v1 d0 w1 c0 raw=(-446.6,-9.9,15.5) bp=-447,-10,15
+P3-FRAME gt=735 pt=0.60 cam=(13.50,2.62,5.50) camW=(-448.8,-8.2,17.5) player=-450, -10, 17 c0 || 586d car44 STAND_UP drawn=(14.65,1.00,3.50) v1 d0 w1 c0 raw=(-447.7,-9.8,15.5) bp=-448,-10,15
+P3-FRAME gt=736 pt=0.26 cam=(13.50,2.62,5.50) camW=(-449.9,-8.1,17.5) player=-451, -10, 17 c0 || 586d car45 STAND_UP drawn=(14.65,1.00,3.50) v1 d0 w1 c0 raw=(-448.7,-9.7,15.5) bp=-449,-10,15
+P3-FRAME gt=737 pt=0.08 cam=(13.50,2.62,5.50) camW=(-450.9,-8.0,17.5) player=-452, -10, 17 c0 || 586d car46 STAND_UP drawn=(14.80,1.00,3.50) v1 d0 w1 c0 raw=(-449.6,-9.6,15.5) bp=-450,-10,15
+P3-FRAME gt=738 pt=0.30 cam=(13.50,2.62,5.50) camW=(-452.4,-7.8,17.5) player=-454, -10, 17 c1 || 586d car47 STAND_UP drawn=(14.95,1.00,3.50) v1 d0 w1 c0 raw=(-450.9,-9.4,15.5) bp=-451,-10,15
+P3-FRAME gt=739 pt=0.24 cam=(13.50,2.62,5.50) camW=(-454.0,-7.6,17.5) player=-456, -10, 17 c1 || 586d car48 STAND_UP drawn=(15.10,1.00,3.50) v1 d0 w1 c0 raw=(-452.4,-9.3,15.5) bp=-453,-10,15
+P3-FRAME gt=740 pt=0.12 cam=(13.50,2.62,5.50) camW=(-455.7,-7.5,17.5) player=-457, -9, 17 c1 || 586d car49 STAND_UP drawn=(15.25,1.00,3.50) v1 d0 w1 c0 raw=(-453.9,-9.1,15.5) bp=-454,-10,15
+P3-FRAME gt=740 pt=0.88 cam=(13.50,2.62,5.50) camW=(-456.6,-7.4,17.5) player=-457, -9, 17 c1 || 586d car49 STAND_UP drawn=(15.38,1.00,3.50) v1 d0 w1 c0 raw=(-454.7,-9.0,15.5) bp=-455,-9,15
+P3-FRAME gt=741 pt=0.60 cam=(13.50,2.62,5.50) camW=(-457.8,-7.3,17.5) player=-459, -9, 17 c1 || 586d car50 STAND_UP drawn=(15.50,1.00,3.50) v1 d0 w1 c0 raw=(-455.8,-8.9,15.5) bp=-456,-9,15
+P3-FRAME gt=742 pt=0.38 cam=(13.50,2.62,5.50) camW=(-459.0,-7.1,17.5) player=-460, -9, 17 c1 || 586d car51 STAND_UP drawn=(15.50,1.00,3.50) v1 d0 w1 c0 raw=(-457.0,-8.8,15.5) bp=-458,-9,15
+P3-FRAME gt=743 pt=0.20 cam=(13.50,2.62,5.50) camW=(-460.0,-7.0,17.5) player=-461, -9, 17 c1 || 586d car52 STAND_UP drawn=(15.65,1.00,3.50) v1 d0 w1 c0 raw=(-457.9,-8.7,15.5) bp=-458,-9,15
+P3-FRAME gt=743 pt=0.88 cam=(13.50,2.62,5.50) camW=(-460.7,-7.0,17.5) player=-461, -9, 17 c1 || 586d car52 STAND_UP drawn=(15.78,1.00,3.50) v1 d0 w1 c0 raw=(-458.5,-8.6,15.5) bp=-459,-9,15
+P3-FRAME gt=744 pt=0.64 cam=(13.50,2.62,5.50) camW=(-462.0,-6.8,17.5) player=-463, -9, 17 c1 || 586d car53 STAND_UP drawn=(15.95,1.00,3.50) v1 d0 w1 c0 raw=(-459.5,-8.4,15.5) bp=-460,-9,15
+P3-FRAME gt=745 pt=0.38 cam=(13.50,2.62,5.50) camW=(-463.3,-6.7,17.5) player=-465, -9, 17 c0 || 586d car54 STAND_UP drawn=(15.95,1.00,3.50) v1 d0 w1 c0 raw=(-460.9,-8.3,15.5) bp=-461,-9,15
+P3-FRAME gt=746 pt=0.18 cam=(13.50,2.62,5.50) camW=(-464.7,-6.5,17.5) player=-466, -9, 17 c0 || 586d car55 STAND_UP drawn=(16.10,1.00,3.50) v1 d0 w1 c0 raw=(-462.1,-8.2,15.5) bp=-463,-9,15
+== AFTER (final code 7bc98dd21 + B9/B10, -Dpara.probe=frames): build/pa3-r4probe-full-30.log
+P3-FRAME summary: trooper frames 2745, drawn outside the cabin 356 (worst 30.58), hidden by the renderer 7, jumps > 1 block frame to frame 138 (worst 4.73), in view but not drawn 4, culled (dispatcher said no) 2, extra draws (ParatrooperShipDraw) 283
+boarding: walkers' closest pair once both moved >= 1 block: 1.75 at (104, 'a323', '0acb'); pair-ticks under 1.5: 0
+boarding: on the carrier in order: f026@t95, ded1@t106, 0f26@t123, fcd9@t140, 0acb@t157, a323@t174  gaps: [11, 17, 17, 17, 17]
+frames ('-', 'frames') 334
+frames ('-', 'in view') 313
+frames ('car', 'frames') 1975
+frames ('car', 'in view') 860
+frames ('car', 'in view NOT DRAWN') 4
+frames ('car', 'in view dispatcher NO') 2
+frames ('seat', 'frames') 436
+frames ('seat', 'in view') 198
+   P3-FRAME gt=112 pt=0.50 cam=(29.19,1.62,3.50) camW=(29.2,-58 | f026 car2 NONE drawn=(18.50,1.00,3.50) v1 d0 w0
+   P3-FRAME gt=199 pt=0.68 cam=(29.03,1.62,3.50) camW=(29.0,-58 | a323 car2 NONE drawn=(18.56,0.68,3.50) v1 d0 w0
+   P3-FRAME gt=793 pt=0.00 cam=(13.50,2.62,5.50) camW=(-548.9,1 | a323 car111 HOOK_UP drawn=(17.50,1.00,3.50) v1 d0 w1
+   P3-FRAME gt=793 pt=0.00 cam=(13.50,2.62,5.50) camW=(-548.9,1 | 0acb car100 HOOK_UP drawn=(15.50,1.00,3.50) v1 d0 w1

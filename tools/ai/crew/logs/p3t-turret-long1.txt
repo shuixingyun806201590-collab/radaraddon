@@ -1,0 +1,176 @@
+13:38:01 [CREW] gun back end: TurretGunBackend (priority 1, 1 registered)
+13:38:15 [P3T] ship 3 built: 19 x 7 iron deck, two turret rings (x 2, 16), commander seats near each, gunner seat between, deck chest
+13:38:16 [P3T] yard: ring A BlockPos{x=-28669949, y=-59, z=12290053} B BlockPos{x=-28669935, y=-59, z=12290053}, trunnions BlockPos{x=-28669949, y=-57, z=12290053} BlockPos{x=-28669935, y=-57, z=12290053}, seats C1 BlockPos{x=-28669947, y=-59, z=12290051} C2 BlockPos{x=-28669937, y=-59, z=12290051} gunner BlockPos{x=-28669942, y=-59, z=12290051}, chests A BlockPos{x=-28669948, y=-58, z=12290053} B
+13:38:16 [P3T] stores: turret A ap 3 he 0 carts 1, turret B ap 2 he 0 carts 2, deck ap 3 he 2 carts 4
+13:38:17 [turret] activated at -28669935, -59, 12290053: 2 blocks, 1 live blocks left in place, 1 glue boxes, part 82c64b89-f6e9-4210-a22f-f0f18ce13634
+13:38:17 [turret] trunnion -28669935, -57, 12290053: cannon assembled (MountedBigCannonContraption, along south)
+13:38:17 [turret] activated at -28669949, -59, 12290053: 2 blocks, 1 live blocks left in place, 1 glue boxes, part 8c905adf-19d0-4a6e-9423-1abab1121a22
+13:38:17 [turret] trunnion -28669949, -57, 12290053: cannon assembled (MountedBigCannonContraption, along south)
+13:38:19 [P3T] CHECK PASS set-up: both turrets active with a gun on the ship [A MountedBigCannonContraption, B MountedBigCannonContraption; all() 2]
+13:38:19 [P3T] CHECK PASS set-up: TURRET's nearest() from seat C1 is A, from C2 is B (the seat rule the crew uses, user 11-18 Q-T2)
+13:38:19 [P3T] turret A's own store (mounted) ap 3 he 0 carts 1, deck chest ap 3 he 2 carts 4
+13:38:19 [P3T] gunner seated: true
+13:38:20 [P3T] player seated in commander seat C1 (near turret A): true
+13:38:20 [CREW] gun ship 3: turret -28669949, -59, 12290053 (of 2 with a gun; seat -)
+13:38:20 [CREW] gun ship 3: turret gun spawn offset 5.0, elevation -10..60
+13:38:20 [CREW] gun ship 3: crew gun on the turret at -28669949, -59, 12290053, trunnion -28669949, -57, 12290053 (big cannon: P3 fire control)
+13:38:20 [P3T] r=0 lease A 0 B 0
+13:38:20 [CREW] gun ship 3: gun chosen from the seat at -28669947, -59, 12290051
+13:38:20 [CREW] gun ship 3: turret owner 0 (lease 0)
+13:38:20 [CREW] gun ship 3: optics no scope (gun entity 10, pitch -10..60)
+13:38:20 [CREW] gun ship 3: state 5 (gun true, owner 0, gunner 1, sight -)
+13:38:20 [CREW] gun ship 3: crew holds the turret at -28669949, -59, 12290053 (let go -) t=141
+13:38:20 [CREW] gun ship 3: crew takes the turret at t=141 (lease only this tick)
+13:38:20 [CREW] gun ship 3: crew takes the gun (owner 0)
+13:38:20 [CREW] gun sight optics (ship 3): no scope (P3 sight)
+13:38:20 [P3T] r=1 lease A 2 B 0
+13:38:21 [P3T] client <- tap
+13:38:21 [CREW] gun sight open (ship 3)
+13:38:21 [CREW] gun ship 3: state 0 (gun true, owner 0, gunner 1, sight Tester)
+13:38:21 [CREW] gun ship 3: Tester at the sight (seat role 2)
+13:38:21 [CREW] gun ship 3: kind 1 taken from the gun's own stores
+13:38:21 [CREW] gun ship 3: loaded an AP shot (left aboard ap 3 he 2 carts 4)
+13:38:21 [CREW] gun ship 3: laying (sight 3.5 -54.8 5.5)
+13:38:22 [P3T] CHECK PASS 4.6 Shift tap in the commander seat: sight open (client true), state 0 (GUN 0)
+13:38:22 [P3T] CHECK PASS 4.6 TurretGunBackend is the gun's back end: registered first TurretGunBackend, held mount BlockPos{x=-28669949, y=-57, z=12290053} = trunnion A BlockPos{x=-28669949, y=-57, z=12290053}
+13:38:22 [P3T] CHECK PASS 4.6 / Q-T2 the gunner lays the turret nearest his seat: lease A 2 (CREW 2), B 0
+13:38:22 [P3T] target wall 200 blocks off at (156.2, -52.8, 133.7)
+13:38:22 [P3T] client <- aim+
+13:38:23 [CREW] gun ship 3: kind 3 taken from the gun's own stores
+13:38:23 [CREW] gun ship 3: loaded a cartridge (left aboard ap 3 he 2 carts 4)
+13:38:24 [P3T] r=80 bore yaw -34.80, sight line yaw -50.00 (diff 15.20), pitch 5.91, bore 2, A store ap 2 he 0 carts 0, deck ap 3 he 2 carts 4
+13:38:26 [P3T] r=120 bore yaw -50.05, sight line yaw -50.00 (diff 0.05), pitch 5.91, bore 2, A store ap 2 he 0 carts 0, deck ap 3 he 2 carts 4
+13:38:28 [P3T] r=160 bore yaw -50.05, sight line yaw -50.00 (diff 0.05), pitch 5.91, bore 2, A store ap 2 he 0 carts 0, deck ap 3 he 2 carts 4
+13:38:28 [P3T] CLIENT screenshot 已将截图保存为p3t-sight-turret.png
+13:38:30 [P3T] r=200 bore yaw -50.05, sight line yaw -50.00 (diff 0.05), pitch 5.91, bore 2, A store ap 2 he 0 carts 0, deck ap 3 he 2 carts 4
+13:38:30 [P3T] CHECK PASS 4.6 laid on the target 200 blocks off: bore yaw vs the sight line 0.05 deg (<= 1)
+13:38:30 [P3T] CHECK PASS 4.6 / 3.2 first load from turret A's own store: ap 3 he 0 carts 1 -> ap 2 he 0 carts 0, deck unchanged ap 3 he 2 carts 4 -> ap 3 he 2 carts 4
+13:38:30 [P3T] CHECK PASS AM3 one round taken out of the turret's store: AP 3 -> 2 (N-1), cartridges 1 -> 0
+13:38:30 [P3T] client <- click
+13:38:30 [P3T] CLIENT attack clicked
+13:38:30 [CREW] gun ship 3: trigger
+13:38:30 [CREW] gun ship 3: fired (AP)
+13:38:30 [P3T] round 21 in flight at (14.15, -54.09, 14.42): speed 7.917 blocks/tick, climb 5.56 deg (the fire control assumes 8.0 b/t)
+13:38:31 [CREW] gun ship 3: kind 1 taken from the gun's own stores
+13:38:31 [CREW] gun ship 3: loaded an AP shot (left aboard ap 3 he 2 carts 4)
+13:38:31 [P3T] round 21 crossed the target's plane at (156.33, -52.66, 133.57): 0.16 blocks from the aim point
+13:38:32 [P3T] r=240 bore yaw -50.00, sight line yaw -50.00 (diff 0.00), pitch 8.61, bore 1, A store ap 1 he 0 carts 0, deck ap 3 he 2 carts 4
+13:38:32 [P3T] CHECK PASS 4.6 fired: shots() +1, the round crossed the target wall's face at (156.3, -52.7, 133.6), 0.2 blocks from the aim point (<= 5); wall stone 66 of 81 left
+13:38:32 [P3T] round 21 gone at (251.3, -55.3, 78.6), 109.9 from the aim point
+13:38:33 [CREW] gun ship 3: loaded a cartridge (left aboard ap 3 he 2 carts 3)
+13:38:34 [P3T] r=280 bore yaw -50.00, sight line yaw -50.00 (diff 0.00), pitch 9.81, bore 2, A store ap 1 he 0 carts 0, deck ap 3 he 2 carts 3
+13:38:36 [P3T] r=320 bore yaw -50.00, sight line yaw -50.00 (diff 0.00), pitch 9.81, bore 2, A store ap 1 he 0 carts 0, deck ap 3 he 2 carts 3
+13:38:38 [P3T] r=360 bore yaw -50.00, sight line yaw -50.00 (diff 0.00), pitch 9.81, bore 2, A store ap 1 he 0 carts 0, deck ap 3 he 2 carts 3
+13:38:39 [P3T] CHECK PASS 4.6 reload: the shot again from turret A's store, the cartridge (store empty) from the deck: store ap 1 he 0 carts 0, deck ap 3 he 2 carts 3, bore 2
+13:38:39 [CREW] gun ship 3: turret owner 2 (lease 3)
+13:38:39 [CREW] gun ship 3: state 3 (gun true, owner 2, gunner 1, sight Tester)
+13:38:39 [CREW] gun ship 3: released (state 3, taken over: nothing written)
+13:38:39 [CREW] gun ship 3: crew lets the gun go
+13:38:39 [CREW] gun sight closed (crew.radaraddon.gun_state.3)
+13:38:39 [CREW] gun ship 3: turret gun spawn offset 5.0, elevation -10..60
+13:38:39 [CREW] gun ship 3: crew gun on the turret at -28669949, -59, 12290053, trunnion -28669949, -57, 12290053 (big cannon: P3 fire control)
+13:38:39 [P3T] r=391 lease A 3 B 0
+13:38:40 [P3T] CHECK PASS 4.6 a hand on the turret (/radar_turret): the crew yields - state 3 (HAND_OWNED 3), lease A 3, the sight closed on the client true
+13:38:42 [P3T] CHECK PASS 4.6 35 t after the hand's last write the turret is still the hand's (3), the crew stays off: state 3
+13:38:42 [P3T] r=450 lease A 0 B 0
+13:38:42 [CREW] gun ship 3: turret owner 0 (lease 0)
+13:38:42 [CREW] gun ship 3: state 5 (gun true, owner 0, gunner 1, sight -)
+13:38:42 [CREW] gun ship 3: crew holds the turret at -28669949, -59, 12290053 (let go -) t=591
+13:38:42 [CREW] gun ship 3: crew takes the turret at t=591 (lease only this tick)
+13:38:42 [CREW] gun ship 3: crew takes the gun (owner 0)
+13:38:42 [P3T] r=451 lease A 2 B 0
+13:38:42 [P3T] CHECK PASS 4.6 40 t after the hand let go the crew holds the turret again (gunner seated, sight closed: IDLE holds, review H1): lease 2, state 5
+13:38:42 [P3T] client <- tap
+13:38:42 [CREW] gun sight open (ship 3)
+13:38:42 [CREW] gun ship 3: state 0 (gun true, owner 0, gunner 1, sight Tester)
+13:38:42 [CREW] gun ship 3: Tester at the sight (seat role 2)
+13:38:43 [CREW] gun ship 3: laying (sight 3.5 -54.8 5.5)
+13:38:44 [P3T] CHECK PASS 4.6 the crew takes the turret again: state 0, lease A 2
+13:38:44 [P3T] CHECK PASS 4.8 a T0 scope item used on the active turret's trunnion (live-block click, tag turret_live_use) hangs it: handled true, attached true
+13:38:45 [CREW] gun ship 3: optics T0 scope su_tsh x4.0-8.0 zero 200 side -1 (gun entity 10, pitch -10..60)
+13:38:45 [CREW] gun sight optics (ship 3): T0 scope reticle su_tsh, x4.0 (x1.0..x8.0), zero 200, side -1, gun entity 10
+13:38:46 [P3T] CHECK PASS 4.8 the crew's optics read the scope on the trunnion: present true, reticle su_tsh, zero 200, gun entity 10, client scope true
+13:38:46 [P3T] client <- eye+
+13:38:46 [P3T] CLIENT screenshot 已将截图保存为p3t-scope-trunnion.png
+13:38:47 [P3T] client <- eye-
+13:38:47 [P3T] CLIENT eye window: 23 frames, max 0.0000
+13:38:47 [P3T] CHECK PASS 4.8 the camera vs the scope's eyepiece (server, the gun at rest): max 0.0000 blocks over 23 frames (<= 0.05)
+13:38:47 [P3T] client <- v
+13:38:47 [P3T] CLIENT V clicked
+13:38:47 [CREW] gun sight: manual traverse (local yaw -49.9 pitch 9.9, 0.4 deg/tick)
+13:38:47 [CREW] gun ship 3: Tester traverses by hand (zero range along the sight line)
+13:38:48 [P3T] client <- s+
+13:38:54 [P3T] client <- s-
+13:38:54 [P3T] CLIENT S released, manual pitch -10.0
+13:38:54 [P3T] CHECK PASS 4.8 by hand, S held to the stop: the sight line stops at -10.00 = the trunnion's lower limit -10.0 (+-0.5; pitchRange -10..60); the gun -4.72 lies above it by the zero range's elevation
+13:38:54 [P3T] client <- v
+13:38:54 [P3T] CLIENT V clicked
+13:38:54 [CREW] gun sight: mouse aim (local yaw -49.9 pitch -10.0, 0.4 deg/tick)
+13:38:54 [CREW] gun ship 3: Tester aims by the mouse
+13:38:55 [P3T] client <- aim-
+13:38:55 [CREW] gun ship 3: released (no player in a crew seat, mount stopped)
+13:38:55 [CREW] gun ship 3: crew lets the gun go
+13:38:55 [CREW] gun ship 3: turret gun spawn offset 5.0, elevation -10..60
+13:38:55 [CREW] gun ship 3: crew gun on the turret at -28669949, -59, 12290053, trunnion -28669949, -57, 12290053 (big cannon: P3 fire control)
+13:38:55 [P3T] r=712 lease A 0 B 0
+13:38:55 [CREW] gun sight closed
+13:38:55 [P3T] player seated in commander seat C2 (near turret B): true
+13:38:55 [CREW] gun ship 3: gun chosen from the seat at -28669937, -59, 12290051
+13:38:55 [CREW] gun ship 3: optics T0 scope su_tsh x4.0-8.0 zero 200 side -1 (gun entity 10, pitch -10..60)
+13:38:55 [CREW] gun ship 3: state 5 (gun true, owner 0, gunner 1, sight -)
+13:38:55 [CREW] gun ship 3: crew holds the turret at -28669949, -59, 12290053 (let go -) t=857
+13:38:55 [CREW] gun ship 3: crew takes the turret at t=857 (lease only this tick)
+13:38:55 [CREW] gun ship 3: crew takes the gun (owner 0)
+13:38:55 [CREW] gun sight optics (ship 3): T0 scope reticle su_tsh, x4.0 (x1.0..x8.0), zero 200, side -1, gun entity 10
+13:38:55 [CREW] gun ship 3: turret -28669935, -59, 12290053 (of 2 with a gun; seat -28669937, -59, 12290051)
+13:38:55 [CREW] gun ship 3: turret gun spawn offset 1.0, elevation -10..60
+13:38:55 [CREW] gun ship 3: crew gun on the turret at -28669935, -59, 12290053, trunnion -28669935, -57, 12290053 (big cannon: P3 fire control)
+13:38:55 [CREW] gun ship 3: scope eyepiece unreadable - the sight falls back to the back end's own point
+13:38:55 [P3T] r=717 lease A 2 B 0
+13:38:55 [CREW] gun ship 3: crew holds the turret at -28669935, -59, 12290053 (let go -28669949, -59, 12290053) t=858
+13:38:56 [P3T] r=718 lease A 0 B 2
+13:38:56 [CREW] gun ship 3: optics no scope (gun entity 8, pitch -10..60)
+13:38:56 [CREW] gun sight optics (ship 3): no scope (P3 sight)
+13:38:56 [P3T] CHECK PASS 4.5 / M4 the gunner moved to the seat near B: lease A 0, B 2; ticks with both the crew's: 0
+13:38:56 [P3T] lease changes: [r=0 lease A 0 B 0, r=1 lease A 2 B 0, r=391 lease A 3 B 0, r=450 lease A 0 B 0, r=451 lease A 2 B 0, r=712 lease A 0 B 0, r=717 lease A 2 B 0, r=718 lease A 0 B 2]
+13:38:56 [P3T] CHECK PASS 4.12 turret B's cast-iron cannon (no quick-firing breech): the sight's reason 10 (R_BREECH 10), loaded false, B's store untouched ap 2 he 0 carts 2
+13:38:56 [turret] stowed at -28669935, -59, 12290053: 2 blocks put back, 1 glue boxes
+13:38:56 [CREW] gun ship 3: turret -28669949, -59, 12290053 (of 1 with a gun; seat -28669937, -59, 12290051)
+13:38:56 [CREW] gun ship 3: turret gun spawn offset 5.0, elevation -10..60
+13:38:56 [CREW] gun ship 3: crew gun on the turret at -28669949, -59, 12290053, trunnion -28669949, -57, 12290053 (big cannon: P3 fire control)
+13:38:56 [CREW] gun ship 3: crew holds the turret at -28669949, -59, 12290053 (let go -28669935, -59, 12290053) t=873
+13:38:56 [P3T] r=733 lease A 2 B 0
+13:38:57 [CREW] gun ship 3: optics T0 scope su_tsh x4.0-8.0 zero 200 side -1 (gun entity 10, pitch -10..60)
+13:38:57 [CREW] gun sight optics (ship 3): T0 scope reticle su_tsh, x4.0 (x1.0..x8.0), zero 200, side -1, gun entity 10
+13:38:57 [P3T] CHECK PASS lifecycle: B stowing -> the crew turns to A (the only active turret): lease B 0, A 2, both the crew's in 0 ticks
+13:38:57 [P3T] turret A's store before stowing: ap 1 he 0 carts 0
+13:38:57 [CREW] gun ship 3: turret none (of 0 with a gun; seat -28669937, -59, 12290051)
+13:38:57 [CREW] gun ship 3: released (gun back end changed, mount stopped)
+13:38:57 [CREW] gun ship 3: crew lets the gun go
+13:38:57 [CREW] gun ship 3: gun back end changed - sight state of 1 player(s) and the optics dropped
+13:38:57 [CREW] gun ship 3: optics no scope (gun entity -1, pitch NaN..NaN)
+13:38:57 [CREW] gun ship 3: state 1 (gun false, owner 0, gunner 1, sight -)
+13:38:57 [CREW] gun sight optics (ship 3): no scope (P3 sight)
+13:38:57 [CREW] gun ship 3: turret none (of 0 with a gun; seat -28669937, -59, 12290051)
+13:38:57 [P3T] r=743 lease A 0 B 0
+13:38:58 [turret] stowed at -28669949, -59, 12290053: 2 blocks put back, 1 glue boxes
+13:39:01 [P3T] CHECK PASS AM3 after stowing, turret A's chest block holds what its store held: ap 1 he 0 carts 0 -> ap 1 he 0 carts 0 (N-2 AP after the crew's two loads)
+13:39:01 [P3T] CHECK PASS 4.8 the scope is still hung on the stowed turret's trunnion: true
+13:39:01 [turret] activated at -28669949, -59, 12290053: 2 blocks, 1 live blocks left in place, 1 glue boxes, part e98af62d-06af-43da-9848-8b32b199f2bb
+13:39:01 [turret] trunnion -28669949, -57, 12290053: cannon assembled (MountedBigCannonContraption, along south)
+13:39:01 [CREW] gun ship 3: turret -28669949, -59, 12290053 (of 1 with a gun; seat -28669937, -59, 12290051)
+13:39:01 [CREW] gun ship 3: turret gun spawn offset 5.0, elevation -10..60
+13:39:01 [CREW] gun ship 3: crew gun on the turret at -28669949, -59, 12290053, trunnion -28669949, -57, 12290053 (big cannon: P3 fire control)
+13:39:01 [CREW] gun ship 3: turret owner 0 (lease 0)
+13:39:01 [CREW] gun ship 3: optics T0 scope su_tsh x4.0-8.0 zero 200 side -1 (gun entity 54, pitch -10..60)
+13:39:01 [CREW] gun ship 3: state 5 (gun true, owner 0, gunner 1, sight -)
+13:39:01 [CREW] gun ship 3: crew holds the turret at -28669949, -59, 12290053 (let go -) t=963
+13:39:01 [CREW] gun ship 3: crew takes the turret at t=963 (lease only this tick)
+13:39:01 [CREW] gun ship 3: crew takes the gun (owner 0)
+13:39:01 [P3T] r=823 lease A 2 B 0
+13:39:01 [CREW] gun sight optics (ship 3): T0 scope reticle su_tsh, x4.0 (x1.0..x8.0), zero 200, side -1, gun entity 54
+13:39:04 [P3T] CHECK PASS 4.8 activated again: the scope still hung and read (true, optics present true)
+13:39:04 [P3T] CHECK PASS AM3 activated again: the turret's store ap 1 he 0 carts 0 = the chest's before ap 1 he 0 carts 0
+13:39:04 [P3T] saved with turret A active (store ap 1 he 0 carts 0); reload mode checks it after a restart
+13:39:04 [P3T] RESULT mode turret: PASS 25 checks, 0 failed
+13:39:04 [P3T] END

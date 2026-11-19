@@ -1,0 +1,6 @@
+package com.yourname.radaraddon.rcws;
+
+import com.yourname.radaraddon.vs2.WorldShipRayHit;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+public final class RcwsGuns { public static void chipSoft(ServerLevel l, Vec3 from, WorldShipRayHit hit) {} }

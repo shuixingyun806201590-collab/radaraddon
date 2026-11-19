@@ -1,0 +1,53 @@
+in the world; mode 1
+F: hull + stowed turret 252520 kg, centre of mass (-2.866994236250596E7, -57.89299857437051, 1.2290057548154596E7); ring at -28669942, -57, 12290057; into the pool, let go
+A (turret stowed): height -54.9407 (sd 0.0045), lean +x 2.127 deg (sd 0.153), lean +z 0.745 deg (sd 0.054), 200 samples
+PASS F wrong version (turretLoad not called): the turret is active with its gun, nothing is said on the ship
+B0 (active, the load switched off): height -54.6902 (sd 0.0017), lean +x 0.104 deg (sd 0.024), lean +z -0.000 deg (sd 0.011), 200 samples
+PASS P5 regression (card 4.3): without the load the active turret's ship rides differently by more than 3 x (0.05 block / 0.5 deg) - B0 - A: height +0.2505, lean +x -2.024 deg, lean +z -0.746 deg
+tolerances from here on (the larger of absolute and 0.2 x that change): height 0.0501, lean +x 0.500 deg, lean +z 0.500 deg
+PASS F: stowed again (the load switched back on)
+B activation: ship 252520.0 kg -> 219800.0 kg; ring's share 24720.0 kg at 0.000 / 0.976 / -0.317 from the pivot (5 blocks); gun's share 8000.0 kg at -0.000 / 3.000 / 2.500
+PASS B: two loads said on the ship - the ring's (key: ring cell) and the gun's (key: trunnion cell) [2]
+B said this tick: ring 247200.0 N at -28669941.500 / -54.524 / 12290057.183; gun 80000.0 N at -28669941.500 / -52.500 / 12290060.000 (shipyard)
+PASS P5 deterministic (card 4.2): with both loads the ship's mass and centre of mass are in effect what they were stowed - off by 0.000000 block, mass 252520.000 of 252520.000 kg
+PASS P5 (card 4.2): the force put on the ship in the last physics step = the weights said (327200.000 N of 327200.000 N)
+PASS F: the gun is 24.4 % of what left the ship (the jam scene wants at least 10 %)
+B (active, yaw 0): height -54.9407 (sd 0.0015), lean +x 2.134 deg (sd 0.069), lean +z 0.748 deg (sd 0.024), 200 samples
+PASS P5 (card 4.2): active at yaw 0 the ship rides as it did stowed - B - A: height -0.0000, lean +x +0.007 deg, lean +z +0.002 deg
+C (active, yaw 90): height -54.9520 (sd 0.0001), lean +x 1.343 deg (sd 0.006), lean +z 0.000 deg (sd 0.014), 200 samples
+PASS P5 (card 4.2): turned to yaw 90 the two loads' common centre moved -0.37 toward +x and -0.37 toward +z; the hull leaned -0.792 deg toward +x and -0.748 deg toward +z - the same way
+PASS P5 withdraw (card 4.4): stowed - the first look after the turret is blocks again finds no load on the ship [0]
+D (stowed again): height -54.9407 (sd 0.0002), lean +x 2.135 deg (sd 0.007), lean +z 0.749 deg (sd 0.017), 200 samples
+PASS P5 (card 4.2): stowed again the ship rides as at the start - D - A: height -0.0000, lean +x +0.007 deg, lean +z +0.003 deg
+PASS F: active again, two loads
+PASS P5 withdraw (card 4.4): the gun put back by its trunnion's own switch - the gun's load is gone, the ring's stays
+PASS P5: the gun put together again inside the active turret - its load is back
+PASS P5 jam (card 4.4): the ring shot away, no ammunition - in that very call the gun's load is gone (its blocks are in the shipyard again) and the turret's load is still said, by the wreck [1]
+J (jammed wreck, ring gone): height -54.9326 (sd 0.0001), lean +x 2.068 deg (sd 0.003), lean +z 0.746 deg (sd 0.001), 200 samples
+PASS P5 jam (card 4.4): the turret's load was there at the end of every server tick from the hit on [500 ticks, missing in 0]
+PASS P5 jam (card 4.4): jammed, the ship rides as it did active - J - B: height +0.0082, lean +x -0.066 deg, lean +z -0.002 deg
+J' (the wrong version: the gun's share said as well): height -54.9925 (sd 0.0003), lean +x 2.678 deg (sd 0.025), lean +z 2.044 deg (sd 0.052), 200 samples
+PASS P5 jam, the wrong version (card 4.4): with the gun's weight counted twice the ship does not ride as it did active - J' - B: height -0.0518, lean +x +0.544 deg, lean +z +1.296 deg
+PASS P5 save (card 4.7, by the handlers a reload runs - not a real exit and re-entry): the wreck table emptied as on server stop - the load ran out; the wreck entity joining the level again says it again [gone true, loads 1]
+PASS P5 jam (card 4.4): a new ring took the jammed turret over - one load under the same key, now the ring's own, never missing [1 loads, 23 ticks watched, missing in 0]
+PASS P5 withdraw (card 4.4): settleForCapture put the jammed turret back as blocks - in that call its load is gone [said before true, put back 1, loads 0]
+PASS F: the turret put back by the capture step activates again with its load [2 loads]
+PASS P5 withdraw (card 4.4): the jammed wreck taken apart with the wrench (scrap) - in that call its load is gone [5 blocks, loads 0]
+PASS G: the held deck
+PASS P5 two turrets (card 4.5): both active on one ship - each ring's load is there, and the first one's gun's [3 loads]
+PASS P5 (card 8.4-2): a gun put together before its turret was activated gets no load (it was off the ship's mass before, as on CBC's own mount)
+PASS P5 held ship (card 4.6): the ship is still static with its loads said, no force was put on it [lastApplied NaN]
+PASS P5 save (card 4.7, the block entities' tags written and read back - not a real exit and re-entry): the ring's and the gun's loads are said as before, off by at most 0.00e+00
+PASS P5 ground (card 4.8, the test's stand-in for a wheel controller): the ship said to carry wheels - no load is said any more, the turrets stay active
+PASS P5 ground (card 4.8): a turret activated on a ship with wheels - nothing weighed, nothing said
+PASS P5 ground (card 4.8): the same on a ship with legs
+PASS G: no wheels, no legs - the loads are back after stowing and activating [3]
+PASS P5 two turrets (card 4.5): one stowed - only its load is gone [2 left]
+P5 lost gun: 142 ticks after its entity was killed - trunnion running true, gun's load said true
+PASS P5 lost gun (card 8.4-1): the gun's load is said exactly while the trunnion still counts a gun on it (once it has found the gun gone, the load goes with it)
+PASS P5 lost gun (card 8.4-1): 203 ticks after the kill the gun's load is gone, the ring's stays
+PASS P5 lost part (card 4.4): the part entity killed, the ring still "active" - its load was still said at 150 ticks (true) and is gone 203 ticks after the kill
+PASS P5 expiry (card 4.4): a load said once is still there after 1 s
+PASS P5 expiry (card 4.4): 3 s after it was last said the load is gone (dropped on the physics thread)
+PASS G: nothing is left said on the ship [0]
+TURRET_P5_TEST done: 39 pass, 0 fail

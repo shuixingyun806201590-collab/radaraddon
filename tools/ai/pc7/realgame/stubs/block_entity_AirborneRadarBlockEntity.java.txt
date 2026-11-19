@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.block.entity;
+import net.minecraft.world.level.block.entity.BlockEntity; import java.util.UUID;
+public class AirborneRadarBlockEntity extends BlockEntity { public AirborneRadarBlockEntity() { super(null, null, null); } public static AirborneRadarBlockEntity heldFor(UUID id) { return null; } }

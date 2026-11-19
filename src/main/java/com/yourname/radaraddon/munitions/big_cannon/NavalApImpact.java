@@ -96,6 +96,12 @@ public final class NavalApImpact {
 
 		NavalArmorHitKind kind = classify(layers, incidence, surfaceImpact, canBounce, forcePen, unbreakable,
 				remaining, cost, hardness - ballistics.penetration(), ballistics.toughness(), level);
+		if (!level.isClientSide()) {
+			// SFX-HIT-1 card 3.2-1: only tag this hit; the clipAndDamage call-site redirect reports it once (no packet here)
+			com.yourname.radaraddon.sfx.hit.HitSfxCallTag.force(kind == NavalArmorHitKind.PLUG ? com.yourname.radaraddon.sfx.hit.HitSfxKind.PENETRATE
+					: kind == NavalArmorHitKind.RICOCHET ? com.yourname.radaraddon.sfx.hit.HitSfxKind.RICOCHET
+					: com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN);
+		}
 		state.onProjectileHit(level, state, hit, (Projectile) self);
 
 		if (!level.isClientSide()) {

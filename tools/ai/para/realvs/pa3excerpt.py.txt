@@ -1,0 +1,32 @@
+"""pa3excerpt.py <latest.log> <out.txt>: PA-3 run log excerpt - driver [PA3] lines (status lines 1 in 8, exit traces of the first two), production [jump]
+lines (gather, climb, lost, wake, follow, head count), exceptions; timestamps cut to the time, long lines to 260."""
+import re, sys
+src, out = sys.argv[1], sys.argv[2]
+keep, k = [], 0
+for line in open(src, encoding="utf-8", errors="replace"):
+    m = re.match(r"\[\d+\w+\d+ (\d\d:\d\d:\d\d\.\d+)\] \[[^\]]+\] \[[^\]]*\]: (.*)$", line.rstrip("\n"))
+    if not m:
+        if ("Exception" in line or "\tat " in line[:6]) and "ModelBakery" not in line and "blockstate" not in line:
+            keep.append(line.rstrip("\n")[:260])
+        continue
+    ts, msg = m.group(1), m.group(2)
+    if msg.startswith("[PA3] t=") and " plan " in msg:
+        k += 1
+        if k % 8:
+            continue
+    elif msg.startswith("[PA3] EXIT+") and not re.search(r"#[12] |DRAGGED|ground true", msg):
+        continue
+    elif msg.startswith("[PA3] conserve t="):
+        t = int(re.match(r"\[PA3\] conserve t=(\d+)", msg).group(1))
+        if t % 1000:
+            continue
+    elif "ModelBakery" in line or "blockstate" in msg or "Error loading" in msg or "missing model" in msg:
+        continue
+    elif not (msg.startswith("[PA3]") or "[jump]" in msg or "Exception" in msg or "ERROR" in msg):
+        continue
+    s = ts + " " + msg
+    keep.append(s if len(s) <= 260 else s[:257] + "...")
+with open(out, "w", encoding="utf-8") as f:
+    f.write("# excerpt: [PA3] driver lines (state lines every 40 t, 1 in 8 kept; EXIT+k traces of #1/#2 and any on a deck or dragged), [jump] production lines, exceptions; cut at 260\n")
+    f.write("\n".join(keep) + "\n")
+print(out, len(keep), "lines")

@@ -1,0 +1,23 @@
+[05:06:43] [Server thread/INFO] [radaraddon/]: [SoldierTest] K setup: low wall z -2 (x -10..10, 2 high, gaps); camera / target at -8.5 -14.5 up 5.0
+[05:06:44] [Server thread/INFO] [radaraddon/]: [SoldierTest] K1 SMOKED BOUND squad: [??] ? 0 ??? 0, -60, 8 ?? 4/4 ??? [1, 0, 0, 0]?0 ?? 1 ?? 2 ???? 3 ???? 4 ???????? 4?
+[05:06:46] [Server thread/INFO] [radaraddon/]: [Soldier] smoke planned by 388 for 389: 9 open cells, spot -2.484555753427335 -0.5892851798007133
+[05:06:46] [Server thread/INFO] [radaraddon/]: [Soldier] smoke thrown by 388 to -2.484555753427335 -60.0 -0.5892851798007133 (speed 0.6158123680111025, 19.542453996363363 ticks)
+[05:06:47] [Server thread/INFO] [radaraddon/]: [Soldier] smoke registered at -3 -60 -1 (hit block -3, -61, -1)
+[05:07:23] [Server thread/INFO] [radaraddon/]: [SoldierTest] K2 PLAYER SMOKE squad: [??] ? 0 ??? 0, -60, 8 ?? 4/4 ??? [1, 0, 0, 0]?0 ?? 1 ?? 2 ???? 3 ???? 4 ???????? 4?
+[05:07:25] [Server thread/INFO] [radaraddon/]: [Soldier] smoke planned by 455 for 456: 9 open cells, spot -2.484555753427335 -0.5892851798007133
+[05:07:25] [Server thread/INFO] [radaraddon/]: [Soldier] smoke thrown by 455 to -2.484555753427335 -60.0 -0.5892851798007133 (speed 0.6158123680111025, 19.542453996363363 ticks)
+[05:07:26] [Server thread/INFO] [radaraddon/]: [Soldier] smoke registered at -3 -60 -1 (hit block -3, -61, -1)
+[05:07:29] [Server thread/INFO] [radaraddon/]: [SoldierTest] K2 the player's smoke bursts half way at -5 -60 -5
+[05:07:29] [Server thread/INFO] [radaraddon/]: [Soldier] smoke registered at -6 -60 -6 (fuse 4)
+[05:07:53] [Server thread/INFO] [radaraddon/]: [SoldierTest] K3 FALL BACK squad: [??] ? 0 ??? 0, -60, 8 ?? 6/6 ??? [1, 2, 0, 0, 0, 0]?0 ?? 1 ?? 2 ???? 3 ???? 4 ???????? 6?
+[05:07:55] [Server thread/INFO] [radaraddon/]: [Soldier] smoke planned by 471 for 472: 9 open cells, spot -2.484555753427335 -0.5892851798007133
+[05:07:55] [Server thread/INFO] [radaraddon/]: [Soldier] smoke thrown by 471 to -2.484555753427335 -60.0 -0.5892851798007133 (speed 0.610105055207387, 19.441820272236967 ticks)
+[05:07:56] [Server thread/INFO] [radaraddon/]: [Soldier] smoke registered at -3 -60 -1 (hit block -3, -61, -1)
+[05:08:01] [Server thread/INFO] [radaraddon/]: [SoldierTest] K3 the player kills 4 of the squad (members 2..5): 2 left of 6
+[05:08:01] [Server thread/INFO] [radaraddon/]: [Soldier] shout fall_back by 471 side 0 squad 3
+[05:08:01] [Server thread/INFO] [radaraddon/]: [Soldier] squad 3 falls back to 0 23 (alive 2/6, threat -8 -14, smoke by 1)
+[05:08:02] [Server thread/INFO] [radaraddon/]: [Soldier] smoke thrown by 471 to -6.613115253635409 -60.0 -5.784648649305045 (speed 0.41906590964645163, 16.1841272280997 ticks)
+[05:08:02] [Server thread/INFO] [radaraddon/]: [Soldier] smoke registered at -7 -60 -6 (hit block -7, -61, -6)
+[05:08:03] [Server thread/INFO] [radaraddon/]: [SoldierTest] K3 camera to the side (player hidden: the squad runs and holds with no target)
+[05:08:07] [Server thread/INFO] [radaraddon/]: [Soldier] squad 3 holds its fall-back point until 2503
+[05:08:37] [Server thread/INFO] [radaraddon/]: [Soldier] squad 3 leaves its fall-back point

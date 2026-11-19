@@ -22,6 +22,8 @@
 
 - [TK-008](TK-008-game-scale-speeds.md)：游戏尺度速度口径（用户 10-30）：喷气战斗机约 100 m/s、螺旋桨飞机约 60 m/s、音速 100 m/s、音爆只在 100 m/s 响一声；只记数据，AI 速度未按此改。
 
+- [TK-023](TK-023-distant-horizons.md)：与 Distant Horizons 对接（DH 2.4.5）：高速飞行前方没有地面、服务器装 DH 卡、预生成；不依赖 DH 编译、设值只走 `setApiValue`、高速地面走“让 DH 画方块”而不是它的数据通道、读它的数据库不能挡路且要有看门狗、底下不实心的世界（末地）不画；七种无效试法；容器已验，用户整合包待验。
+
 ## 美术参考
 
 - [TK-ART-001：MC 像素材质与配色](TK-ART-001-minecraft-pixel-materials.md)：Create Palettes、四阶外壳、像素色阶、UV、登机梯不贴合 MC；用户参考已记录，模型视觉仍待确认。
@@ -54,3 +56,13 @@
 - [TK-015](TK-015-ship-anchored-effects.md)：船上效果跟船——shipId + 船坞坐标、客户端每帧按渲染变换解析（光束跟不上高速飞机）；远射只测已加载船与地形、异步租约不同步加载；光矛首用，其余效果待迁移。
 
 - [TK-016](TK-016-vs-contraption-transition.md)：VS 船 ↔ Create 结构切换、船上的结构/船上的船、挂接脱离、AI 航母（吊机/起落架/AI 坦克/AI 船经验汇总：原子事务、守恒清单、船号身份、父先子后、交接幽灵、钉哈希 5 类）；先验卡，P1-0 待取证。
+
+- [TK-017](TK-017-real-game-test-in-container.md)：容器里跑真游戏做回归（Forge 47.2.0 + VS 2.3 + Create，xvfb 软件渲染，测试模组 = 真源码 + 替身，脚本化场景出日志和截图），以及玩家实机怎么查（`/radar_airc`、`here`、对照开关）；脚本在 `tools/ai/airc/realvs/`。
+
+- [TK-018](TK-018-crew-control.md)：车组控制（陆战，GHPC 式选座 + NPC 补位 + 经乘员操作驾驶/炮手/车长）先验卡：玩家无键盘驾驶入口、只能写 `GroundDriveOverride`、炮塔无租约、单写者、状态不挂船号、独立通道；[PL-020](../../docs/ai/plans/PL-020-crew-control-20261117.md) D1–D7 已定；P1 乘员 NPC 复查通过可合（`feat/crew-p1-npc`），P2–P4 未开工。
+- [TK-019](TK-019-npc-walk-on-vs-hull.md)：NPC 在 VS 机身上走（伞兵 PA-0 小样）：飞行中自己的船上路线 + 船本地转向 16 格全过；原版寻路在地面机身上不可用；船上门按船坞坐标开、梯子可爬；出舱清拖拽 + 继承机速由 PC-7 做；真走客户端每帧跳 ∝ 速度、隐形载体平滑；NaN 力会崩 VS 物理线程；地面停放船体会挡住原版寻路的直线（P1 录屏 11-17）。PA-1 卡可开工（`feat/para-p1-board`）。PA-3 容器 11-18：出舱放点离机身两刻机程（贴门放会被尾门接回）、K4 挂绳未 ARM 者要拉伞（不变量 8）。
+- [TK-020](TK-020-town-nav-refs.md)：城镇寻路参考场景（地面 AI 训练用）：12 个城 `ground_worlds.py --refs` 导出、坦克尺 `CityTankChecks`（站得下 4.25 / 原地转 4.8 / 连到广场）、v50 与 v51 对照、难点（街口、桥、两层码头、首都环街）。
+
+- [TK-021](TK-021-vs-ship-tether.md)：VS 船与船（或船与地）之间的绳——自有物理线程 inducer 每子步算单向弹簧阻尼、两端各发带逆惯量快照、超拉放绳防回弹、收绳渐减、多绳分摊、静止端当固定点；钩锁炮 GRP-1 首用；A 期代码、离线测试、容器真 VS 对拉已完成（`feat/grapple-cannon`，审查 r2 通过），B 期炮与钩弹在审。
+
+- [TK-022](TK-022-turret-ring.md)：炮塔座圈（PL-023：不用 CBC 炮座、不做 VS 子船；座圈上的胶粘结构 = 吊机式部件实体；Create 自带拉杆 / 门 / 活板门交互；CBC `onClip` 钩子逐格按 CBC 算式判穿并掉块；机炮累积伤害要照 CBC 每 20 刻回落；VS 建船不带走胶实体）；P1b 留位功能方块（武器站留在原位当真方块，`TurretFrames` 换算）；P2 炮耳轴（自有矮炮座，CBC 自己的组装，附属模组炮兼容）；容器真客户端 61 项过，整模组编译与实机待验。

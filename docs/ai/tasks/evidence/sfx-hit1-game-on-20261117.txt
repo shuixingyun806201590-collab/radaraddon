@@ -1,0 +1,71 @@
+# SFX-HIT-1 real game, hitSfx.enabled=on — analyze.py summary, then [SFXTEST]/[HITSFX] lines (first 150 non-play)
+server reports by kind: {'PENETRATE': 147, 'SURFACE(EARTH)': 611, 'NONPEN': 553, 'RICOCHET': 37, 'SURFACE(CONCRETE)': 10, 'SURFACE(WATER)': 5, 'SURFACE(WOOD)': 10}
+gated by shot gate: 104 | muted CBC hit sounds (client): 805 | fallbacks: {}
+server: ticks with events 208 max merged events/tick 18 max entries sent/tick 18
+client: plays 390 kinds 21 max started/tick (14, 153)
+CBC/vanilla sounds heard: {'createbigcannons:autocannon_round_flyby': 1, 'createbigcannons:shell_flying': 18, 'minecraft:block.grass.break': 106, 'minecraft:block.gravel.break': 1, 'minecraft:block.metal.break': 10, 'minecraft:block.stone.break': 10}
+ours heard: 390 ['flyby_large_sub_far', 'flyby_large_sub_mid', 'flyby_large_super_far', 'flyby_large_super_near', 'flyby_medium_super_near', 'hit_nonpen_large_near', 'hit_nonpen_medium_mid', 'hit_nonpen_medium_near', 'hit_penetrate_large_near', 'hit_penetrate_medium_mid', 'hit_ricochet_large_near', 'hit_ricochet_medium_mid', 'hit_surface_large_concrete_mid', 'hit_surface_large_concrete_near', 'hit_surface_large_earth_far', 'hit_surface_large_earth_mid', 'hit_surface_large_earth_near', 'hit_surface_large_water_near', 'hit_surface_medium_earth_far', 'hit_surface_medium_earth_mid', 'hit_surface_small_wood_far']
+---
+[SFXTEST] SETUP observer at 25.5,-60,-4.5
+[SFXTEST] SHOT A ap_shot thin iron v=8 (passes the observer 5 blocks off)
+[SFXTEST] SHOT B ap_shot thick iron v=4
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT C ap_shot grazing 8deg iron floor
+[SFXTEST] SHOT D ap_shot dirt v=6
+[SFXTEST] SHOT E ap_shot grazing 6deg water
+[HITSFX] fluid entry APShotProjectile['Armor Piercing (AP) Shot'/219, l='ServerLevel[world]', x=22.92, y=-59.86, z=40.50] fluid=net.minecraft.world.level.material.WaterFluid$Source@59f02abe[falling=false] bounced=true
+[HITSFX] report SURFACE WATER LARGE origin=0 at=25.1,-60.1,40.5 speed=2.17
+[SFXTEST] SHOT E ap_shot grazing 6deg water
+[HITSFX] fluid entry APShotProjectile['Armor Piercing (AP) Shot'/221, l='ServerLevel[world]', x=22.92, y=-59.86, z=40.50] fluid=net.minecraft.world.level.material.WaterFluid$Source@59f02abe[falling=false] bounced=true
+[HITSFX] report SURFACE WATER LARGE origin=0 at=25.1,-60.1,40.5 speed=2.17
+[SFXTEST] SHOT E ap_shot grazing 6deg water
+[HITSFX] fluid entry APShotProjectile['Armor Piercing (AP) Shot'/223, l='ServerLevel[world]', x=22.92, y=-59.86, z=40.50] fluid=net.minecraft.world.level.material.WaterFluid$Source@59f02abe[falling=false] bounced=true
+[HITSFX] report SURFACE WATER LARGE origin=0 at=25.1,-60.1,40.5 speed=2.17
+[SFXTEST] SHOT E ap_shot grazing 6deg water
+[HITSFX] fluid entry APShotProjectile['Armor Piercing (AP) Shot'/225, l='ServerLevel[world]', x=22.92, y=-59.86, z=40.50] fluid=net.minecraft.world.level.material.WaterFluid$Source@59f02abe[falling=false] bounced=false
+[HITSFX] report SURFACE WATER LARGE origin=0 at=25.1,-60.1,40.5 speed=7.93
+[SFXTEST] SHOT E ap_shot grazing 6deg water
+[HITSFX] fluid entry APShotProjectile['Armor Piercing (AP) Shot'/227, l='ServerLevel[world]', x=22.92, y=-59.86, z=40.50] fluid=net.minecraft.world.level.material.WaterFluid$Source@59f02abe[falling=false] bounced=true
+[HITSFX] report SURFACE WATER LARGE origin=0 at=25.1,-60.1,40.5 speed=2.17
+[SFXTEST] SHOT F autocannon 5/tick x20 iron
+[SFXTEST] SHOT G machine gun x10 planks
+[SFXTEST] SHOT H ap_shot stone v=8
+[SFXTEST] SHOT I autocannon passes the observer 3 blocks off v=6
+[SFXTEST] SHOT J heavy burst autocannon 20/tick x40 iron
+[SFXTEST] END
+[SFXTEST] COUNT createbigcannons:autocannon_round_flyby = 1
+[SFXTEST] COUNT createbigcannons:shell_flying = 18
+[SFXTEST] COUNT minecraft:block.grass.break = 106
+[SFXTEST] COUNT minecraft:block.gravel.break = 1
+[SFXTEST] COUNT minecraft:block.metal.break = 10
+[SFXTEST] COUNT minecraft:block.stone.break = 10
+[SFXTEST] COUNT radaraddon:flyby_large_sub_far = 3
+[SFXTEST] COUNT radaraddon:flyby_large_sub_mid = 1
+[SFXTEST] COUNT radaraddon:flyby_large_super_far = 2
+[SFXTEST] COUNT radaraddon:flyby_large_super_near = 1
+[SFXTEST] COUNT radaraddon:flyby_medium_super_near = 1
+[SFXTEST] COUNT radaraddon:hit_nonpen_large_near = 2
+[SFXTEST] COUNT radaraddon:hit_nonpen_medium_mid = 69
+[SFXTEST] COUNT radaraddon:hit_nonpen_medium_near = 1
+[SFXTEST] COUNT radaraddon:hit_penetrate_large_near = 6
+[SFXTEST] COUNT radaraddon:hit_penetrate_medium_mid = 43
+[SFXTEST] COUNT radaraddon:hit_ricochet_large_near = 1
+[SFXTEST] COUNT radaraddon:hit_ricochet_medium_mid = 12
+[SFXTEST] COUNT radaraddon:hit_surface_large_concrete_mid = 2
+[SFXTEST] COUNT radaraddon:hit_surface_large_concrete_near = 5
+[SFXTEST] COUNT radaraddon:hit_surface_large_earth_far = 7
+[SFXTEST] COUNT radaraddon:hit_surface_large_earth_mid = 28
+[SFXTEST] COUNT radaraddon:hit_surface_large_earth_near = 5
+[SFXTEST] COUNT radaraddon:hit_surface_large_water_near = 3
+[SFXTEST] COUNT radaraddon:hit_surface_medium_earth_far = 107
+[SFXTEST] COUNT radaraddon:hit_surface_medium_earth_mid = 88
+[SFXTEST] COUNT radaraddon:hit_surface_small_wood_far = 3
+[SFXTEST] CLIENT max new sounds started per tick = 14 over 153 ticks

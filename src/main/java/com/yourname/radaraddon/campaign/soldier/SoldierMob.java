@@ -1,0 +1,244 @@
+package com.yourname.radaraddon.campaign.soldier;
+
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.pathfinder.BlockPathTypes;
+
+/**
+ * SOLDIER-4D2a: what every soldier entity shares, moved verbatim out of SiegeSoldier - kind / pose / call-out / shots on vanilla
+ * entity data (same four, same order: no packet of this mod's), the client pose clock and SOLDIER-4A-S draw state, hurt
+ * bookkeeping (who it is immune to is the subclass's: {@link #immuneTo}), street pathing and the attributes. The campaign's
+ * soldier (SiegeSoldier, ENEMY) and the player's (FriendlySoldier, FRIENDLY) extend it; everything the 4D1 contracts pin about
+ * the campaign's soldier stays in SiegeSoldier. Top-level class (project rule).
+ */
+public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
+    static final EntityDataAccessor<Byte> DATA_KIND = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BYTE);
+    static final EntityDataAccessor<Byte> DATA_POSE = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BYTE);
+    /** SOLDIER-4A: the last call-out (SoldierShout.encode: line << 24 | tick); appended after the others, 0 = none. */
+    static final EntityDataAccessor<Integer> DATA_SHOUT = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.INT);
+    /** SOLDIER-4A-S: shots fired (wraps; vanilla entity data, defined after the others): the client kicks the model back on a change. */
+    static final EntityDataAccessor<Byte> DATA_FIRE = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BYTE);
+    /** Ticks after a hit that the brain counts as "under fire". */
+    static final int HURT_MEMORY = 40;
+
+    int lastHurt = -1000;
+    /** SOLDIER-4B3: hits on another soldier added up (made on first use: registerGoals runs before field initialisers). Not saved. */
+    private SoldierBurst burst;
+    /** SOLDIER-4B1 (moved here by 4B3 for the player's soldiers too): the last own sighting of an enemy and when. Not saved. */
+    net.minecraft.world.phys.Vec3 seen;
+    long seenAt = Long.MIN_VALUE / 2;
+    /** SOLDIER-4A: last hit that was not a blast (a soldier hit directly leaves a duck and fights). */
+    int lastDirectHit = -1000;
+    /** Client: pose clock for the renderer (SoldierPose.frame). */
+    int clientPose, clientBefore;
+    int clientChanged;
+    /**
+     * SOLDIER-4A-S client draw state (the renderer's, render thread; plain fields so a soldier tracked again starts clean): node
+     * transforms last drawn and the blend's start snapshot (9 floats a node), the model last drawn, the pose change it saw, when
+     * the blend started; drawn yaw, prone and crouch amounts, the last frame's age and gap; the last shot (entity tick) and the
+     * kick it started from.
+     */
+    public float[] blendLast, blendFrom;
+    public String blendModel;
+    public int blendChanged = Integer.MIN_VALUE;
+    public float blendAt, drawYaw, drawFlat, drawCrouch, drawKick, lastAge = Float.NaN, lastDt = -1;
+    public int clientShotAt = -1000;
+    public float clientKickFrom;
+    /** SOLDIER-ANIM: the layered rig's client state (null until the sample draws this soldier). */
+    public SoldierRigState rig;
+
+    protected SoldierMob(EntityType<? extends SoldierMob> type, Level level) {
+        super(type, level);
+        moveControl = new SoldierMoveControl(this);   // SOLDIER-ANIM-P: vanilla plus a peek's straight slide
+        if (getNavigation() instanceof GroundPathNavigation g) {
+            g.setCanOpenDoors(true);
+            g.setCanPassDoors(true);
+            g.setCanFloat(true);
+        }
+        // streets, doors, stairs and steps; keep out of water and fire, never off a drop (vanilla max fall 3 at full health)
+        setPathfindingMalus(BlockPathTypes.WATER, 8.0f);
+        setPathfindingMalus(BlockPathTypes.WATER_BORDER, 4.0f);
+        setPathfindingMalus(BlockPathTypes.DANGER_FIRE, 16.0f);
+        setPathfindingMalus(BlockPathTypes.DAMAGE_FIRE, -1.0f);
+        setPathfindingMalus(BlockPathTypes.LAVA, -1.0f);
+        setPathfindingMalus(BlockPathTypes.POWDER_SNOW, -1.0f);
+    }
+
+    public static AttributeSupplier.Builder attributes() {
+        return Mob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, 20.0)
+                .add(Attributes.MOVEMENT_SPEED, 0.30)
+                .add(Attributes.FOLLOW_RANGE, 64.0)
+                .add(Attributes.ARMOR, 2.0);
+    }
+
+    @Override
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(DATA_KIND, (byte) SoldierKind.RIFLE);
+        entityData.define(DATA_POSE, (byte) SoldierPose.HOLD);
+        entityData.define(DATA_SHOUT, 0);
+        entityData.define(DATA_FIRE, (byte) 0);
+    }
+
+    @Override
+    public int kind() {
+        return SoldierKind.clamp(entityData.get(DATA_KIND));
+    }
+
+    void setKind(int kind) {
+        entityData.set(DATA_KIND, (byte) SoldierKind.clamp(kind));
+    }
+
+    public int pose() {
+        return SoldierPose.clamp(entityData.get(DATA_POSE));
+    }
+
+    @Override
+    public void setSoldierPose(int pose) {
+        byte b = (byte) SoldierPose.clamp(pose);
+        if (entityData.get(DATA_POSE) != b) entityData.set(DATA_POSE, b);
+    }
+
+    /** SOLDIER-4A: says a line (server; the squad's rate is checked by the caller). Debug log behind -Dradaraddon.soldier.debug=true. */
+    @Override
+    public void shout(int line, long now) {
+        entityData.set(DATA_SHOUT, SoldierShout.encode(line, now));
+        if (DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] shout {} by {} side {} squad {}", SoldierShout.KEYS[SoldierShout.clamp(line)], getId(), side(), squad());
+        net.minecraft.sounds.SoundEvent sound = line == SoldierShout.CONTACT || line == SoldierShout.SUPPRESS || line == SoldierShout.FLANK
+                ? net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_GENERIC
+                : line == SoldierShout.DRONE || line == SoldierShout.ARTY ? net.minecraft.sounds.SoundEvents.NOTE_BLOCK_HAT.value() : null;
+        if (sound != null) level().playSound(null, getX(), getEyeY(), getZ(), sound, net.minecraft.sounds.SoundSource.HOSTILE, 0.6f, 1.0f);
+    }
+
+    static final boolean DEBUG = Boolean.getBoolean("radaraddon.soldier.debug");
+
+    /** SOLDIER-4A-S: a round, rocket or missile left this soldier's weapon (server): the clients see the model kick. */
+    @Override
+    public void fired() {
+        entityData.set(DATA_FIRE, (byte) (entityData.get(DATA_FIRE) + 1));
+    }
+
+    /** Client: the current call-out code (renderer). */
+    public int shoutCode() {
+        return entityData.get(DATA_SHOUT);
+    }
+
+    @Override
+    public boolean hitDirectlySince(int ticks) {
+        return tickCount - lastDirectHit < ticks;
+    }
+
+    /** SOLDIER-4A-S (harness, read only): what the renderer drew this frame. */
+    public float[] drawnNodes() {
+        return blendLast;
+    }
+
+    public float drawnYaw() {
+        return drawYaw;
+    }
+
+    public float drawnFlat() {
+        return drawFlat;
+    }
+
+    public float drawnCrouch() {
+        return drawCrouch;
+    }
+
+    public float drawnKick() {
+        return drawKick;
+    }
+
+    public float drawnDt() {
+        return lastDt;
+    }
+
+    public int shotAt() {
+        return clientShotAt;
+    }
+
+    /** Client pose clock (renderer): pose now, pose before the last change, entity tick of that change. */
+    public int clientPose() {
+        return clientPose;
+    }
+
+    public int clientBefore() {
+        return clientBefore;
+    }
+
+    public int clientChanged() {
+        return clientChanged;
+    }
+
+    public SoldierBurst burst() {
+        if (burst == null) burst = new SoldierBurst();
+        return burst;
+    }
+
+    /** SOLDIER-4B3: a sum is pending (no burst made just to ask). */
+    public boolean burstPending() {
+        return burst != null && burst.pending();
+    }
+
+    @Override
+    public void ownSighting(net.minecraft.world.phys.Vec3 at, long tick) {
+        seen = at;
+        seenAt = tick;
+    }
+
+    @Override
+    public net.minecraft.world.phys.Vec3 threat() {
+        return seen;
+    }
+
+    @Override
+    public long threatAt() {
+        return seenAt;
+    }
+
+    @Override
+    public boolean recentlyHurt() {
+        return tickCount - lastHurt < HURT_MEMORY;
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        // SOLDIER-4A-S: a shot (not the value that came with the spawn): kick from wherever the last kick is now
+        if (key == DATA_FIRE && level().isClientSide && SoldierBlend.shot(tickCount)) {
+            clientKickFrom = SoldierBlend.kick(tickCount - clientShotAt, clientKickFrom);
+            clientShotAt = tickCount;
+        }
+        if (key == DATA_POSE && level().isClientSide) {
+            int now = pose();
+            if (now != clientPose) {
+                clientBefore = clientPose;
+                clientPose = now;
+                clientChanged = tickCount;
+            }
+        }
+    }
+
+    /** SOLDIER-4D2a: hits from these sources do nothing (the side's friendly-fire rule, SoldierSide.immune). */
+    protected abstract boolean immuneTo(DamageSource source);
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (immuneTo(source)) return false;
+        boolean hit = super.hurt(source, amount);
+        if (hit) lastHurt = tickCount;
+        // SOLDIER-4A: "hit directly" = by someone (a shot, a blade), not a blast, a fall, fire or a cactus
+        if (hit && !source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION) && (source.getEntity() != null || source.getDirectEntity() != null)) lastDirectHit = tickCount;
+        return hit;
+    }
+}

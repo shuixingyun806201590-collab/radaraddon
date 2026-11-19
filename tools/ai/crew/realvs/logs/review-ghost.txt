@@ -1,0 +1,13 @@
+CREWREV ghost1) player to x+800
+CREWREV ghost1) seat 804, -60, 3, crew e04f5566-4480-4b51-8f21-9225119996ae sat=true, on roster=true
+CREWREV ghost1) player back at spawn (800 blocks from the seat)
+CREWREV ghost1) crew loaded=false -> marked dismissed while unloaded; roster 0
+CREWREV END
+CREWREV ghost2) player back beside seat 804, -60, 3
+CREWREV ghost2) no seat entity; crew entity in level=false; on roster=false; dismissed mark=false
+CREWREV ghost2) another mob tries the seat: sat=true
+CREWREV END
+CREWREV ghost3) player back beside seat 804, -60, 3
+CREWREV ghost3) no seat entity; crew entity in level=false; on roster=false; dismissed mark=false
+CREWREV ghost3) another mob tries the seat: sat=true
+CREWREV END

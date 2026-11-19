@@ -1,0 +1,8 @@
+package com.yourname.radaraddon.destruction;
+
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+/** Harness stand-in: no shipyards - a point is a world point. */
+public final class BlastWorldPoint {
+    public static Vec3 worldOrNull(Level level, Vec3 v) { return v; }
+}

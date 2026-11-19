@@ -1,20 +1,12 @@
 package com.yourname.radaraddon.campaign.soldier;
 
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
 
 /**
  * PL-016 S8 (D7): a campaign soldier (radaraddon:siege_soldier). Its own PathfinderMob with only its own goal (SoldierBrainGoal):
@@ -22,55 +14,20 @@ import net.minecraft.world.level.pathfinder.BlockPathTypes;
  * interface: iron golems and vanilla AI leave it alone). Spawned only by SiegeInfantry for a running siege; never saved to the
  * chunk (it vanishes on unload, no NBT of its own), and it discards itself as soon as its town's siege is no longer running.
  * Ignores damage from other soldiers and campaign-sourced rounds (friendly fire). Pose and kind ride vanilla entity data, so
- * no packet of this mod's is involved. Top-level class.
+ * no packet of this mod's is involved. SOLDIER-4D2a: the parts every soldier shares (entity data, pose clock, draw state, hurt
+ * bookkeeping, pathing, attributes) moved verbatim to SoldierMob. Top-level class.
  */
-public final class SiegeSoldier extends PathfinderMob {
-    static final EntityDataAccessor<Byte> DATA_KIND = SynchedEntityData.defineId(SiegeSoldier.class, EntityDataSerializers.BYTE);
-    static final EntityDataAccessor<Byte> DATA_POSE = SynchedEntityData.defineId(SiegeSoldier.class, EntityDataSerializers.BYTE);
-    /** Ticks after a hit that the brain counts as "under fire". */
-    static final int HURT_MEMORY = 40;
-
+public final class SiegeSoldier extends SoldierMob {
     /** Server: the town slot (CampaignCitySiege slot; zone = slot % 4), squad and the squad member's point (target sector's seed, spread). */
     int town = -1, squad;
     /** SOLDIER-2: index in the squad (fireteam = member % 2; 0 is the MG). Server only, not saved. */
     int member;
     double goalX, goalZ;
     boolean hasGoal;
-    int lastHurt = -1000;
-    /** Client: pose clock for the renderer (SoldierPose.frame). */
-    int clientPose, clientBefore;
-    int clientChanged;
 
     public SiegeSoldier(EntityType<? extends SiegeSoldier> type, Level level) {
         super(type, level);
         xpReward = 5;
-        if (getNavigation() instanceof GroundPathNavigation g) {
-            g.setCanOpenDoors(true);
-            g.setCanPassDoors(true);
-            g.setCanFloat(true);
-        }
-        // streets, doors, stairs and steps; keep out of water and fire, never off a drop (vanilla max fall 3 at full health)
-        setPathfindingMalus(BlockPathTypes.WATER, 8.0f);
-        setPathfindingMalus(BlockPathTypes.WATER_BORDER, 4.0f);
-        setPathfindingMalus(BlockPathTypes.DANGER_FIRE, 16.0f);
-        setPathfindingMalus(BlockPathTypes.DAMAGE_FIRE, -1.0f);
-        setPathfindingMalus(BlockPathTypes.LAVA, -1.0f);
-        setPathfindingMalus(BlockPathTypes.POWDER_SNOW, -1.0f);
-    }
-
-    public static AttributeSupplier.Builder attributes() {
-        return Mob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH, 20.0)
-                .add(Attributes.MOVEMENT_SPEED, 0.30)
-                .add(Attributes.FOLLOW_RANGE, 64.0)
-                .add(Attributes.ARMOR, 2.0);
-    }
-
-    @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(DATA_KIND, (byte) SoldierKind.RIFLE);
-        entityData.define(DATA_POSE, (byte) SoldierPose.HOLD);
     }
 
     @Override
@@ -79,78 +36,79 @@ public final class SiegeSoldier extends PathfinderMob {
         goalSelector.addGoal(1, new SoldierBrainGoal(this));
     }
 
-    public int kind() {
-        return SoldierKind.clamp(entityData.get(DATA_KIND));
+    // ---- SOLDIER-4D1: SoldierBody (the campaign's side; its group is the town) ----
+
+    @Override
+    public PathfinderMob mob() {
+        return this;
     }
 
-    void setKind(int kind) {
-        entityData.set(DATA_KIND, (byte) SoldierKind.clamp(kind));
+    @Override
+    public int side() {
+        return SoldierSide.ENEMY;
     }
 
-    public int pose() {
-        return SoldierPose.clamp(entityData.get(DATA_POSE));
+    @Override
+    public int squad() {
+        return squad;
     }
 
-    void setSoldierPose(int pose) {
-        byte b = (byte) SoldierPose.clamp(pose);
-        if (entityData.get(DATA_POSE) != b) entityData.set(DATA_POSE, b);
+    @Override
+    public int member() {
+        return member;
+    }
+
+    @Override
+    public boolean hasGoal() {
+        return hasGoal;
+    }
+
+    @Override
+    public double goalX() {
+        return goalX;
+    }
+
+    @Override
+    public double goalZ() {
+        return goalZ;
+    }
+
+    @Override
+    public long stamp() {
+        return SoldierSide.stamp(SoldierSide.ENEMY, town);
+    }
+
+    @Override
+    public SoldierGroup group() {
+        return SiegeGroup.INSTANCE;
     }
 
     public int town() {
         return town;
     }
 
-    /** Client pose clock (renderer): pose now, pose before the last change, entity tick of that change. */
-    public int clientPose() {
-        return clientPose;
-    }
-
-    public int clientBefore() {
-        return clientBefore;
-    }
-
-    public int clientChanged() {
-        return clientChanged;
-    }
-
-    boolean recentlyHurt() {
-        return tickCount - lastHurt < HURT_MEMORY;
-    }
-
-    @Override
-    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
-        super.onSyncedDataUpdated(key);
-        if (key == DATA_POSE && level().isClientSide) {
-            int now = pose();
-            if (now != clientPose) {
-                clientBefore = clientPose;
-                clientPose = now;
-                clientChanged = tickCount;
-            }
-        }
-    }
-
     /** SOLDIER-3: a fallen soldier tells its squad where its killer was (squad mates nearby trade it). */
     @Override
     public void die(DamageSource source) {
+        SoldierFire.flush(this);   // SOLDIER-4B3: its pending burst lands first
         super.die(source);
         if (level() instanceof ServerLevel l) SiegeInfantry.down(this, source == null ? null : source.getEntity(), l.getGameTime());
     }
 
+    /** SOLDIER-4D2a: the hurt rule SoldierMob applies - the campaign's friendly fire, as before. */
     @Override
-    public boolean hurt(DamageSource source, float amount) {
-        if (friendly(source)) return false;
-        boolean hit = super.hurt(source, amount);
-        if (hit) lastHurt = tickCount;
-        return hit;
+    protected boolean immuneTo(DamageSource source) {
+        return friendly(source);
     }
 
     /** Fire from the campaign's own side: another soldier (its rounds or its missile), or a round stamped CampaignSource. */
     static boolean friendly(DamageSource source) {
         if (source == null) return false;
-        if (source.getEntity() instanceof SiegeSoldier) return true;
+        // SOLDIER-4D1: the rule is SoldierSide.immune (for this ENEMY target: a soldier of ours, or a stamped round - as before)
         Entity direct = source.getDirectEntity();
-        return direct != null && (direct instanceof SiegeSoldier || direct.getPersistentData().contains("CampaignSource"));
+        int from = source.getEntity() instanceof SoldierBody b ? b.side() : direct instanceof SoldierBody d ? d.side() : SoldierSide.NONE;
+        boolean stamped = direct != null && direct.getPersistentData().contains("CampaignSource");
+        return SoldierSide.immune(SoldierSide.ENEMY, from, stamped);
     }
 
     @Override

@@ -38,30 +38,93 @@ import java.util.Random;
  * on the chosen aircraft. Top-level class; server thread.
  */
 public final class SoldierFire {
-    /** Campaign-side stamp on the soldier's missile (CampaignCombat / CampaignBases never intercept a stamped round; resolves to no unit). */
-    static final long SOURCE = -870000L;
     private static final long SEEKER_RACK = 0x534f4c4449455200L;   // "SOLDIER"
     static final float[] PITCH = {1.25f, 1.0f, 0.7f, 1.0f, 1.0f}, VOLUME = {1.6f, 2.0f, 2.6f, 2.0f, 2.0f};
 
     private SoldierFire() {}
 
     /** Muzzle point: eye height less a little, a little ahead along the aim. */
-    static Vec3 muzzle(SiegeSoldier s, Vec3 aim) {
+    static Vec3 muzzle(SoldierBody soldier, Vec3 aim) {
+        var s = soldier.mob();
         Vec3 eye = s.getEyePosition().subtract(0, 0.25, 0);
         Vec3 d = aim.subtract(eye);
         return d.lengthSqr() < 1e-6 ? eye : eye.add(d.normalize().scale(0.7));
     }
 
+    /** SOLDIER-4D2a: NPC bodies a round is tested against at most (the shooter's other side, nearest). */
+    static final int NPC_BODIES = 8;
+
+    /**
+     * SOLDIER-4B3: a hit on another side's soldier goes into the shooter's burst (SoldierBurst); a sum on another target pending is
+     * dealt first. ball: a Musket Mod bullet (its sum ignores the burst's end).
+     */
+    static void addHit(ServerLevel l, SoldierMob shooter, net.minecraft.world.entity.LivingEntity target, float dmg, boolean ball) {
+        long now = l.getGameTime();
+        SoldierBurst b = shooter.burst();
+        if (b.stale(now)) b.clear();
+        if (b.add(target.getId(), dmg, now, ball)) {
+            deal(l, shooter, b.take(now));
+            if (!shooter.isAlive()) return;   // killed back by that sum (review S4): nothing more into a dead shooter's burst
+            b.add(target.getId(), dmg, now, ball);
+        }
+    }
+
+    /**
+     * SOLDIER-4B3: the shooter's burst when due (burstOver: its burst ended) - dealt as one hit; stale: dropped. False when the
+     * shooter died meanwhile (a kill that killed it back): no shot this tick.
+     */
+    static boolean settle(ServerLevel l, SoldierMob shooter, boolean burstOver) {
+        if (!shooter.burstPending()) return true;
+        long now = l.getGameTime();
+        SoldierBurst b = shooter.burst();
+        if (b.stale(now)) {
+            if (SoldierMob.DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] burst of {} dropped (stale)", shooter.getId());
+            b.clear();
+            return true;
+        }
+        if (b.due(now, burstOver)) deal(l, shooter, b.take(now));
+        return shooter.isAlive();
+    }
+
+    /** SOLDIER-4B3: a dying shooter's pending sum lands (not when stale). */
+    static void flush(SoldierMob shooter) {
+        if (!shooter.burstPending() || !(shooter.level() instanceof ServerLevel l)) return;
+        SoldierBurst b = shooter.burst();
+        if (b.stale(l.getGameTime())) { b.clear(); return; }
+        deal(l, shooter, b.take(l.getGameTime()));
+    }
+
+    /** One sum {target id, total, hits}: a mob attack of the total on the target if it is still alive here; else dropped. */
+    private static void deal(ServerLevel l, SoldierMob shooter, float[] t) {
+        if (t == null) return;
+        net.minecraft.world.entity.Entity e = l.getEntity((int) t[0]);
+        if (!(e instanceof net.minecraft.world.entity.LivingEntity target) || !target.isAlive()) return;
+        float before = target.getHealth();
+        boolean hurt = target.hurt(l.damageSources().mobAttack(shooter), t[1]);
+        if (SoldierMob.DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] npc hit {} side {} -> {} side {} dmg {} hits {} dealt {} hurt {} health {}",
+                shooter.getId(), shooter.side(), target.getId(), target instanceof SoldierBody b ? b.side() : SoldierSide.NONE, t[1], (int) t[2],
+                before - target.getHealth(), hurt, target.getHealth());
+    }
+
+    /** Debug (harness, -Dradaraddon.soldier.debug=true): a round on another side's soldier. */
+    static void npcHit(SoldierBody shooter, net.minecraft.world.entity.LivingEntity target, int kind, boolean hurt) {
+        if (SoldierMob.DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] npc hit {} side {} -> {} side {} dmg {} hurt {} health {}",
+                shooter.mob().getId(), shooter.side(), target.getId(), target instanceof SoldierBody b ? b.side() : SoldierSide.NONE, SoldierKind.NPC_DAMAGE[kind], hurt, target.getHealth());
+    }
+
     /** One round from a gunner at the aim point. Returns what it met (SoldierShot.MISS/BODY/BLOCK/HULL). */
-    static int shoot(ServerLevel l, SiegeSoldier s, Vec3 aim, boolean walking, Random rng) {
-        return shoot(l, s, aim, walking, Integer.MAX_VALUE, rng);
+    static int shoot(ServerLevel l, SoldierBody soldier, Vec3 aim, boolean walking, Random rng) {
+        return shoot(l, soldier, aim, walking, Integer.MAX_VALUE, rng);
     }
 
     /** onTarget: ticks since this target was first seen (SOLDIER-2: the first second is looser, no instant lock). */
-    static int shoot(ServerLevel l, SiegeSoldier s, Vec3 aim, boolean walking, int onTarget, Random rng) {
-        int kind = s.kind();
+    static int shoot(ServerLevel l, SoldierBody soldier, Vec3 aim, boolean walking, int onTarget, Random rng) {
+        var s = soldier.mob();
+        int kind = soldier.kind();
         if (SoldierKind.launcher(kind) || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return SoldierShot.MISS;
-        Vec3 from = muzzle(s, aim);
+        soldier.fired();   // SOLDIER-4A-S: a round leaves the barrel (hit or miss): the clients draw the kick
+        if (SoldierMob.DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] shot {} kind {}", s.getId(), kind);   // SOLDIER-4B3
+        Vec3 from = muzzle(soldier, aim);
         double range = SoldierKind.RANGE[kind];
         double[] d = SoldierShot.scatter(new double[]{from.x, from.y, from.z}, new double[]{aim.x, aim.y, aim.z}, SoldierShot.sigma(kind, walking, from.distanceTo(aim), onTarget), rng);
         Vec3 dir = new Vec3(d[0], d[1], d[2]);
@@ -69,30 +132,42 @@ public final class SoldierFire {
         WorldShipRayHit hit = WorldShipRayClip.clip(l, from, end, 0L);
         boolean struck = hit != null && hit.kind() != WorldShipRayKind.MISS && hit.location() != null;
         double blockAt = struck ? from.distanceTo(hit.location()) : -1;
-        ServerPlayer body = null;
+        net.minecraft.world.entity.LivingEntity body = null;
         double bodyAt = -1;
         double[] o = {from.x, from.y, from.z};
-        for (ServerPlayer p : SoldierPlayers.of(l)) {
+        // SOLDIER-4D2a: players only where this side may hit them (the player's soldiers' rounds pass through players)
+        if (SoldierSide.hittable(soldier.side(), true, SoldierSide.NONE)) for (ServerPlayer p : SoldierPlayers.of(l)) {
             if (!p.isAlive() || p.isSpectator()) continue;
             var b = p.getBoundingBox().inflate(0.1);
             double t = SoldierShot.enter(o, d, new double[]{b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ}, range);
             if (t >= 0 && (bodyAt < 0 || t < bodyAt)) { bodyAt = t; body = p; }
         }
+        // SOLDIER-4D2a: the other side's nearest soldiers (at most NPC_BODIES boxes a round)
+        for (SoldierMob n : SoldierBodies.hostiles(l, soldier, range, NPC_BODIES)) {
+            var b = n.getBoundingBox().inflate(0.1);
+            double t = SoldierShot.enter(o, d, new double[]{b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ}, range);
+            if (t >= 0 && (bodyAt < 0 || t < bodyAt)) { bodyAt = t; body = n; }
+        }
         int met = SoldierShot.judge(bodyAt, blockAt, struck && hit.kind() == WorldShipRayKind.SHIP);
         float volume = VOLUME[kind], pitch = PITCH[kind] * (0.95f + rng.nextFloat() * 0.1f);
         // user 11-06: Musket Mod installed -> its bullet carries the round (bodies, blocks, fly-by and hit sounds); a VS hull's chip
         // stays ours (its bullet does not touch ship blocks the way RcwsGuns.chipSoft does)
-        boolean musket = SoldierMusket.fire(l, s, from, dir, SoldierKind.DAMAGE[kind], volume, pitch);
+        boolean musket = SoldierMusket.fire(l, soldier, from, dir, SoldierKind.DAMAGE[kind], volume, pitch);
         Vec3 at;
         switch (met) {
             case SoldierShot.BODY:
                 at = from.add(dir.scale(bodyAt));
                 // SOLDIER-2: players take the armour-ignoring player table (SoldierDamage); a Musket Mod bullet is turned into it there
-                if (!musket) body.hurt(SoldierDamage.source(l, s), SoldierKind.PLAYER_DAMAGE[kind]);
+                // SOLDIER-4D2a: another side's soldier takes the NPC table as a mob attack (armour counts)
+                if (!musket && body instanceof ServerPlayer) body.hurt(SoldierDamage.source(l, soldier), SoldierKind.PLAYER_DAMAGE[kind]);
+                // SOLDIER-4B3: summed per burst (the vanilla hurt cooldown no longer eats the rest of it)
+                else if (!musket && s instanceof SoldierMob shooter) addHit(l, shooter, body, SoldierKind.NPC_DAMAGE[kind], false);
+                else if (!musket) { boolean hurt = body.hurt(l.damageSources().mobAttack(s), SoldierKind.NPC_DAMAGE[kind]); npcHit(soldier, body, kind, hurt); }
                 break;
             case SoldierShot.HULL:
                 at = hit.location();
-                if (rng.nextDouble() < SoldierKind.VEHICLE_CHIP[kind]) RcwsGuns.chipSoft(l, from, hit);
+                // SOLDIER-4D2a: only the campaign's rounds chip a hull (the player's soldiers never hurt players' vehicles)
+                if (soldier.side() == SoldierSide.ENEMY && rng.nextDouble() < SoldierKind.VEHICLE_CHIP[kind]) RcwsGuns.chipSoft(l, from, hit);
                 break;
             case SoldierShot.BLOCK:
                 at = hit.location();
@@ -101,15 +176,29 @@ public final class SoldierFire {
                 at = end;
         }
         if (musket) return met;   // its smoke, shot sound, fly-by and hit effects
+        if (met == SoldierShot.HULL || met == SoldierShot.BLOCK) hitSfx(l, hit, at, dir);   // SFX-HIT-1 card 3.2-9 (only without Musket Mod, L2)
         SoldierFx.shot(l, from, dir, at, met != SoldierShot.MISS);
         l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.MUSKET_FIRE.get(), SoundSource.HOSTILE, volume, pitch);
         if (met != SoldierShot.BODY) flyby(l, from, dir, at);
         return met;
     }
 
+    /** SFX-HIT-1: a soldier's round on a hull / block (steel = NONPEN, else SURFACE; SMALL); unloaded / no block = nothing. */
+    private static void hitSfx(ServerLevel l, WorldShipRayHit hit, Vec3 at, Vec3 dir) {
+        if (hit == null || at == null) return;
+        com.yourname.radaraddon.sfx.hit.HitSfxMaterial m = com.yourname.radaraddon.sfx.hit.HitSfxProbe.material(l, hit.blockPos(), null);
+        if (m == null) return;
+        // VFX-HIT-1 review 8.1-1: world point -> shipyard point on a ship (ship anchor)
+        Vec3 yard = com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(l, hit.shipId(), at);
+        com.yourname.radaraddon.sfx.hit.HitSfxService.report(l, yard,
+                m == com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL ? com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN
+                        : com.yourname.radaraddon.sfx.hit.HitSfxKind.SURFACE, m, com.yourname.radaraddon.sfx.hit.HitSfxCaliber.SMALL,
+                com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, 40.0, null, dir,
+                com.yourname.radaraddon.sfx.hit.HitSfxService.faceNormal(l, yard, hit.blockPos(), dir));   // VFX-HIT-2 review 8.1-2: the struck face
+    }
+
     /** The existing fly-by crack where a missed round passes within 3 blocks of a player. */
     private static void flyby(ServerLevel l, Vec3 from, Vec3 dir, Vec3 at) {
-        SoundEvent crack = MianbaosModernwarfareModSounds.MUSKET_FLY_BY.get();   // user 11-06: Musket Mod's fly-by, shipped with us
         double len = from.distanceTo(at);
         for (ServerPlayer p : SoldierPlayers.of(l)) {
             Vec3 r = p.getEyePosition().subtract(from);
@@ -117,12 +206,16 @@ public final class SoldierFire {
             if (along < 4 || along > len + 2) continue;
             if (r.subtract(dir.scale(along)).lengthSqr() > 9) continue;
             Vec3 c = from.add(dir.scale(along));
-            l.playSound(null, c.x, c.y, c.z, crack, SoundSource.HOSTILE, 1.0f, 0.9f + l.random.nextFloat() * 0.2f);
+            // SFX-HIT-1 card 3.2-9: a supersonic small-calibre pass event; the client plays our crack, or this musket fly-by as fallback
+            com.yourname.radaraddon.sfx.hit.HitSfxService.report(l, c, com.yourname.radaraddon.sfx.hit.HitSfxKind.FLYBY_SUPER,
+                    com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL, com.yourname.radaraddon.sfx.hit.HitSfxCaliber.SMALL,
+                    com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_SOLDIER, 40.0, null);
         }
     }
 
     /** The shoulder SAM's seeker looking at the aircraft: true when it holds that hull (IR capture of the same ship, fresh). */
-    static IrCue seek(ServerLevel l, SiegeSoldier s, Vec3 aim, long ship) {
+    static IrCue seek(ServerLevel l, SoldierBody soldier, Vec3 aim, long ship) {
+        var s = soldier.mob();
         Vec3 eye = s.getEyePosition();
         Vec3 bore = aim.subtract(eye);
         if (bore.lengthSqr() < 1e-6 || ship <= 0) return null;
@@ -134,7 +227,8 @@ public final class SoldierFire {
     }
 
     /** Launches one man-portable IR missile at the cued aircraft (as ManpadsLauncherOps.tryFire does for a player). */
-    static boolean launch(ServerLevel l, SiegeSoldier s, Vec3 aim, IrCue cue) {
+    static boolean launch(ServerLevel l, SoldierBody soldier, Vec3 aim, IrCue cue) {
+        var s = soldier.mob();
         if (cue == null || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return false;
         Vec3 eye = s.getEyePosition();
         Vec3 look = aim.subtract(eye);
@@ -150,9 +244,10 @@ public final class SoldierFire {
         arrow.shoot(look.x, look.y, look.z, 2.0F, 0.0F);
         AaLauncherAmmo.tagMissile(arrow, 1);
         arrow.getPersistentData().putBoolean(ManpadsLauncherOps.NBT_MANPADS, true);
-        arrow.getPersistentData().putLong("CampaignSource", SOURCE - Math.max(0, s.town()));
+        if (soldier.stamp() != 0) arrow.getPersistentData().putLong("CampaignSource", soldier.stamp());
         IrSeekerFlight.cue(arrow, cue);
         if (!l.addFreshEntity(arrow)) return false;
+        soldier.fired();   // SOLDIER-4A-S: recoil on the clients
         l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.ROCKET_LAUNCHER.get(), SoundSource.HOSTILE, 2.0F, 0.6F);
         RcwsFireFx.cannonMuzzle(l, eye.add(look.scale(-0.8)), look.scale(-1));
         return true;
@@ -163,7 +258,8 @@ public final class SoldierFire {
      * block damage), led and lifted by SoldierRocket, scattered SoldierRocket.SPREAD_DEG, stamped CampaignSource (soldiers and
      * the campaign's interceptors leave it alone). velTick: the vehicle's velocity, blocks a tick.
      */
-    static boolean rocket(ServerLevel l, SiegeSoldier s, Vec3 aim, Vec3 velTick, Random rng) {
+    static boolean rocket(ServerLevel l, SoldierBody soldier, Vec3 aim, Vec3 velTick, Random rng) {
+        var s = soldier.mob();
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(l)) return false;
         Vec3 eye = s.getEyePosition();
         Vec3 look = aim.subtract(eye);
@@ -179,8 +275,9 @@ public final class SoldierFire {
         r.setPos(from.x, from.y, from.z);
         r.shoot(d[0], d[1], d[2], (float) SoldierRocket.SPEED, 0f);
         r.setSilent(true);
-        r.getPersistentData().putLong("CampaignSource", SOURCE - Math.max(0, s.town()));
+        if (soldier.stamp() != 0) r.getPersistentData().putLong("CampaignSource", soldier.stamp());
         if (!l.addFreshEntity(r)) return false;
+        soldier.fired();   // SOLDIER-4A-S: recoil on the clients
         l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.ROCKET_LAUNCHER.get(), SoundSource.HOSTILE, 2.5F, 0.8F);
         Vec3 dir = new Vec3(d[0], d[1], d[2]);
         RcwsFireFx.cannonMuzzle(l, eye.subtract(dir.scale(0.9)), dir.scale(-1));   // backblast

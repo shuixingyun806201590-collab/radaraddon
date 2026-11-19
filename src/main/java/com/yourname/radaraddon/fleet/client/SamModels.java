@@ -43,6 +43,77 @@ public final class SamModels {
   for(SamNode n:model)n.drawSoldier(p,out,light,overlay,t,level,s);
   return true;
  }
+ /**
+  * SOLDIER-4A-S: nodes of a parsed soldier model (numbering them for blends on first use), or -1 while it is not parsed yet
+  * (starts its parse, as rawSoldier does).
+  */
+ public static int soldierNodes(String id){
+  List<SamNode> model=MODELS.get(id);
+  if(model==null){ready(id);return -1;}
+  if(model.isEmpty())return 0;
+  if(model.get(0).soldierIndex<0){int next=0;for(SamNode n:model)next=n.indexSoldier(next);}
+  int n=0;for(SamNode node:model)n+=node.soldierCount();
+  return n;
+ }
+ /**
+  * SOLDIER-4A-S: rawSoldier with a blend - each node w of the way from the snapshot from (9 floats a node; null or w >= 1: the
+  * clip as it is); the transforms drawn go into last (sized soldierNodes(id) * 9). False while the model is still parsing.
+  * The model's LOD lists and node numbers are built on first use whichever soldier path comes first.
+  */
+ public static boolean rawSoldierBlend(String id,float tick,float[] from,float w,float[] last,int level,float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay){
+  List<SamNode> model=MODELS.get(id);
+  if(model==null){ready(id);return false;}
+  if(SOLDIER_LOD.add(id))for(SamNode n:model)n.soldierLod(edges);
+  if(!model.isEmpty()&&model.get(0).soldierIndex<0){int next=0;for(SamNode n:model)next=n.indexSoldier(next);}
+  var out=b.getBuffer(RenderType.entityCutoutNoCull(texture(id)));
+  float t=Math.max(0,tick)/20;float[] s=new float[3];
+  for(SamNode n:model)n.drawSoldierBlend(p,out,light,overlay,t,level,s,from,w,last,true);
+  return true;
+ }
+ /** SOLDIER-ANIM: the parsed model's launch tracks at clip tick `tick` into out (soldierNodes(id) * 9); false while parsing. */
+ public static boolean sampleSoldier(String id,float tick,float[] out){
+  List<SamNode> model=MODELS.get(id);
+  if(model==null){ready(id);return false;}
+  if(soldierNodes(id)*9>out.length)return false;
+  float t=Math.max(0,tick)/20;float[] s=new float[3];
+  for(SamNode n:model)n.sampleSoldier(t,s,out);
+  return true;
+ }
+ /** SOLDIER-ANIM: draws the model with the given track values (soldierNodes(id) * 9); false while parsing. */
+ public static boolean drawSoldierRig(String id,float[] values,int level,float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay){
+  List<SamNode> model=MODELS.get(id);
+  if(model==null){ready(id);return false;}
+  if(SOLDIER_LOD.add(id))for(SamNode n:model)n.soldierLod(edges);
+  if(soldierNodes(id)*9>values.length)return false;
+  var out=b.getBuffer(RenderType.entityCutoutNoCull(texture(id)));
+  for(SamNode n:model)n.drawSoldierArray(p,out,light,overlay,level,values);
+  return true;
+ }
+ /** SOLDIER-ANIM: per node, whether it is under the named node (the upper layer: "spine"); null while parsing. */
+ public static boolean[] soldierLayer(String id,String top){
+  List<SamNode> model=MODELS.get(id);
+  int n=soldierNodes(id);
+  if(model==null||n<=0)return null;
+  boolean[] upper=new boolean[n];
+  for(SamNode node:model)node.markSoldier(top,false,upper);
+  return upper;
+ }
+ /** SOLDIER-ANIM2: each node's rest rotation (3 floats a node, by soldierIndex); null while parsing. */
+ public static float[] soldierRests(String id){
+  List<SamNode> model=MODELS.get(id);
+  int n=soldierNodes(id);
+  if(model==null||n<=0)return null;
+  float[] out=new float[n*3];
+  for(SamNode node:model)node.restSoldier(out);
+  return out;
+ }
+ /** SOLDIER-ANIM: soldierIndex of a named node, or -1 (also while parsing). */
+ public static int soldierNode(String id,String name){
+  List<SamNode> model=MODELS.get(id);
+  if(model==null||soldierNodes(id)<=0)return -1;
+  for(SamNode node:model){int f=node.findSoldier(name);if(f>=0)return f;}
+  return -1;
+ }
  public static ResourceLocation texture(String id){return new ResourceLocation("radaraddon","textures/sam/"+id+".png");}
  private static List<SamNode> load(String id){
   var location=new ResourceLocation("radaraddon","sam_models/"+id+".json");

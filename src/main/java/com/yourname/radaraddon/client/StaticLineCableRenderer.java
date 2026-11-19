@@ -15,7 +15,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
@@ -45,10 +45,14 @@ public final class StaticLineCableRenderer implements BlockEntityRenderer<Static
 	@Override
 	public void render(StaticLineCableBlockEntity be, float pt, PoseStack ms, MultiBufferSource buffers, int light, int overlay) {
 		Level level = be.getLevel();
-		if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level) || be.hooks().isEmpty() && be.trails().isEmpty()) {
+		if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return;
 		}
 		BlockPos pos = be.getBlockPos();
+		java.util.List<Integer> cabin = StaticLineCabinHooks.on(pos, level.getGameTime());
+		if (be.hooks().isEmpty() && be.trails().isEmpty() && cabin.isEmpty()) {
+			return;
+		}
 		Object ship = VsPhysics.shipAt(level, pos);
 		Vec3 origin = Vec3.atLowerCornerOf(pos);
 		Vec3 down = new Vec3(0.0, -1.0, 0.0);
@@ -62,7 +66,7 @@ public final class StaticLineCableRenderer implements BlockEntityRenderer<Static
 		Matrix4f m = ms.last().pose();
 		Matrix3f nm = ms.last().normal();
 		for (StaticLineHook h : be.hooks()) {
-			Player p = level.getPlayerByUUID(h.player);
+			LivingEntity p = jumper(level, h);
 			if (p == null || p.isPassenger()) {
 				continue;
 			}
@@ -83,10 +87,38 @@ public final class StaticLineCableRenderer implements BlockEntityRenderer<Static
 				prev = q;
 			}
 		}
+		// user 11-18: the jumpers hooked up in the cabin (StaticLineCabinHooks) - this cable block's span, its line to the pack
+		for (int id : cabin) {
+			if (!(level.getEntity(id) instanceof LivingEntity p)) {
+				continue;
+			}
+			Vec3 packW = packTop(p, pt), pack = ship == null ? packW : VsPhysics.pointToLocal(ship, packW, true);
+			if (pack == null) {
+				continue;
+			}
+			int self = be.axis() == net.minecraft.core.Direction.Axis.X ? pos.getX() : pos.getZ();
+			Vec3 snap = be.at(StaticLineMath.snap(self + 0.1, self + 0.9, be.along(pack)));
+			if (snap.distanceTo(pack) > StaticLineMath.FAR) {
+				continue;
+			}
+			line(vc, m, nm, snap, pack, down, origin, light);
+		}
 		double time = level.getGameTime() + pt;
 		int i = 0;
 		for (StaticLineTrail t : be.trails()) {
 			trail(vc, m, nm, be, t, ship, down, origin, light, time, i++);
+		}
+	}
+
+	/** A hooked line: snap -> pack, sagging by the slack left of StaticLineMath.LINE. */
+	static void line(VertexConsumer vc, Matrix4f m, Matrix3f nm, Vec3 snap, Vec3 pack, Vec3 down, Vec3 origin, int light) {
+		double sag = StaticLineMath.sag(StaticLineMath.LINE - snap.distanceTo(pack));
+		Vec3 mid = snap.add(pack).scale(0.5).add(down.scale(sag)), prev = snap;
+		for (int k = 1; k <= SEGMENTS; k++) {
+			double s = (double) k / SEGMENTS, a = (1 - s) * (1 - s), b = 2 * s * (1 - s), c = s * s;
+			Vec3 q = snap.scale(a).add(mid.scale(b)).add(pack.scale(c));
+			ribbon(vc, m, nm, prev, q, origin, light, T5PackModel.WHITE_U, T5PackModel.WHITE_V);
+			prev = q;
 		}
 	}
 
@@ -113,13 +145,29 @@ public final class StaticLineCableRenderer implements BlockEntityRenderer<Static
 		double rest = Math.max(1.0, StaticLineMath.LINE - snap.distanceTo(door));
 		Vec3 p1 = Math.abs(wind.y) < 0.9 ? new Vec3(0.0, 1.0, 0.0) : new Vec3(1.0, 0.0, 0.0);
 		Vec3 side = wind.cross(p1).normalize(), up = side.cross(wind).normalize();
-		ribbon(vc, m, nm, snap, door, origin, light, T5PackModel.WHITE_U, T5PackModel.WHITE_V);
-		Vec3 prev = door, last = door;
+		Vec3[] pts = new Vec3[SEGMENTS + 2];
+		pts[0] = snap;
+		pts[1] = door;
 		double ph = index * 1.7;
 		for (int k = 1; k <= SEGMENTS; k++) {
 			double s = (double) k / SEGMENTS;
-			Vec3 q = door.add(wind.scale(rest * s)).add(side.scale(Math.sin(time * 0.9 + s * 5.0 + ph) * flutter * s))
+			pts[k + 1] = door.add(wind.scale(rest * s)).add(side.scale(Math.sin(time * 0.9 + s * 5.0 + ph) * flutter * s))
 					.add(up.scale(Math.cos(time * 0.7 + s * 4.0 + ph) * flutter * 1.2 * s));
+		}
+		// user 11-18: reeling back to the cable - only the first part of the line is left, the end (and cover) sliding back
+		double total = 0.0;
+		for (int k = 1; k < pts.length; k++) {
+			total += pts[k].distanceTo(pts[k - 1]);
+		}
+		double keep = StaticLineMath.lineLeft(time, t.reelFrom) * total;
+		if (keep <= 1.0E-3) {
+			return;
+		}
+		Vec3 prev = pts[0], last = pts[0];
+		for (int k = 1; k < pts.length && keep > 1.0E-6; k++) {
+			double len = pts[k].distanceTo(prev);
+			Vec3 q = len <= keep ? pts[k] : prev.add(pts[k].subtract(prev).scale(keep / len));
+			keep -= Math.min(len, keep);
 			ribbon(vc, m, nm, prev, q, origin, light, T5PackModel.WHITE_U, T5PackModel.WHITE_V);
 			last = prev;
 			prev = q;
@@ -133,7 +181,18 @@ public final class StaticLineCableRenderer implements BlockEntityRenderer<Static
 	}
 
 	/** The top of a player's pack, behind the left shoulder (world, this frame). */
-	static Vec3 packTop(Player p, float pt) {
+	/**
+	 * PC-7: the hooked jumper - a player by UUID; an NPC by the entity id the cable synced, checked against the UUID (an id
+	 * is not his after a reload).
+	 */
+	static LivingEntity jumper(Level level, StaticLineHook h) {
+		if (h.entity < 0) {
+			return level.getPlayerByUUID(h.player);
+		}
+		return level.getEntity(h.entity) instanceof LivingEntity l && h.player.equals(l.getUUID()) ? l : null;
+	}
+
+	static Vec3 packTop(LivingEntity p, float pt) {
 		double b = Math.toRadians(Mth.rotLerp(pt, p.yBodyRotO, p.yBodyRot));
 		Vec3 feet = p.getPosition(pt);
 		double fx = -Math.sin(b), fz = Math.cos(b), lx = Math.cos(b), lz = Math.sin(b);

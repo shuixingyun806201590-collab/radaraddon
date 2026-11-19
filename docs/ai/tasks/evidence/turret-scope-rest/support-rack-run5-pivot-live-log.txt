@@ -1,0 +1,13 @@
+in the world; mode support
+PASS support: a tagged block in each of the six places beside the gun (trunnion facing south; right = west, front = south) gives that arm [right->RIGHT right_back->RIGHT_BACK right_front->RIGHT_FRONT left->LEFT left_back->LEFT_BACK left_front->LEFT_FRONT]
+PASS support: a tagged block two cells to the side, one beside the trunnion itself and one a layer above the gun's give no arm [NONE]
+PASS support: sights on both sides - the right one (level) is held [RIGHT]
+PASS support: the turret's trunnion has its arm before activation [RIGHT]
+PASS rack: a live block's item store on an active turret counts as the turret's ammunition (5 shot = 5 units, the ingots not), two rounds taken leave 3 in the block's own store [units 5.0, stacks 1, got 2 solid_shot, left 3 solid_shot]
+PASS rack: the ring shot away with ammunition only in the live block's store - the turret is blown off (not jammed), the rounds are used up, the ingots stay [blown true, block entity left 0 air / 3 iron_ingot]
+PASS pivot: a live block on the pivot cell (right on the ring) with an ordinary block above it - the turret activates, the live block stays [active true, live [BlockPos{x=210, y=-59, z=170}], part [BlockPos{x=0, y=0, z=0}, BlockPos{x=0, y=1, z=0}]]
+PASS rack: stores(ring) lists the live block's own handler; its stand-in shot through - the real block and its rounds are still there in that call (the cook-off comes next tick) [listed true, broke true]
+PASS support: activated - the trunnion's stand-in in the turret's part carries the arm (it turns with the turret), the block on the hull is hidden and keeps its state [part Block{radaraddon:turret_trunnion}[carried=false,facing=south,paint=tan,support=right]]
+PASS rack: a tick later the turret has gone off (blown off, the ring stowed) and the store that was shot through is gone from the hull [blown true, cell Block{minecraft:air}]
+PASS support: the sights removed - every arm is gone again
+TURRET_P5_TEST done: 11 pass, 0 fail

@@ -53,16 +53,37 @@ public class MagazineBlock extends BaseEntityBlock {
         super(BlockBehaviour.Properties.of()
                 .strength(3.5f, 3.0f)
                 .requiresCorrectToolForDrops()
+                .dynamicShape()   // TURRET: no shape while an active turret carries the rack (TK-022 live blocks)
                 .noOcclusion());
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
                 .setValue(FACE, AttachFace.FLOOR)
-                .setValue(LARGE, false));
+                .setValue(LARGE, false)
+                .setValue(com.yourname.radaraddon.turret.TurretRegistry.CARRIED, false));
+    }
+
+    // TURRET (user 11-18: the rack feeds a turret's guns): on an active turret the rack stays this real block where it was
+    // built - its store, its screen and its own cook-off go on as they are - while the turret's part shows and collides
+    // its stand-in. So here: nothing drawn (state carried, set by the turret) and no shape.
+    @Override
+    @SuppressWarnings("deprecation")
+    public @NotNull net.minecraft.world.phys.shapes.VoxelShape getShape(@NotNull BlockState state, @NotNull net.minecraft.world.level.BlockGetter level,
+            @NotNull BlockPos pos, @NotNull net.minecraft.world.phys.shapes.CollisionContext context) {
+        if (level instanceof Level l && com.yourname.radaraddon.turret.TurretFrames.live(l, pos)) return net.minecraft.world.phys.shapes.Shapes.empty();
+        return super.getShape(state, level, pos, context);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public @NotNull net.minecraft.world.phys.shapes.VoxelShape getCollisionShape(@NotNull BlockState state, @NotNull net.minecraft.world.level.BlockGetter level,
+            @NotNull BlockPos pos, @NotNull net.minecraft.world.phys.shapes.CollisionContext context) {
+        if (level instanceof Level l && com.yourname.radaraddon.turret.TurretFrames.live(l, pos)) return net.minecraft.world.phys.shapes.Shapes.empty();
+        return super.getCollisionShape(state, level, pos, context);
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, FACE, LARGE);
+        builder.add(FACING, FACE, LARGE, com.yourname.radaraddon.turret.TurretRegistry.CARRIED);
     }
 
     @Override

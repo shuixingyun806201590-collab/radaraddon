@@ -41,7 +41,8 @@ import java.util.zip.GZIPOutputStream;
 @Mod.EventBusSubscriber(modid = "radaraddon")
 public final class CampaignScars {
     static final int AREA = 32, CAP = 400_000, BUDGET = 3000, HEAL_RADIUS = 14;
-    private static final int MAGIC = 0x52435343, VERSION = 1;
+    /** VERSION 2 (JRN-1): the states by name (CampaignStateNames); 1, their run-time numbers, still read (and written anew). */
+    private static final int MAGIC = 0x52435343, VERSION = 2;
     private static final Map<Integer, CampaignScar> SCARS = new HashMap<>();
     private static final Long2ObjectOpenHashMap<CampaignScarBatch> QUEUE = new Long2ObjectOpenHashMap<>();
     /** node, x, z of every standing (or not yet replaced) fixed component of a placed node. */
@@ -197,23 +198,28 @@ public final class CampaignScars {
     private static void ensureLoaded(ServerLevel l) {
         if (loaded) return;
         loaded = true;
+        boolean oldQueue = false;
         Path dir = dir(l.getServer());
         if (!Files.isDirectory(dir)) return;
         try (var files = Files.list(dir)) {
             for (Path f : (Iterable<Path>) files::iterator) {
                 String name = f.getFileName().toString();
                 try (DataInputStream in = new DataInputStream(new GZIPInputStream(Files.newInputStream(f)))) {
-                    if (in.readInt() != MAGIC || in.readInt() != VERSION) continue;
+                    int version;
+                    if (in.readInt() != MAGIC || (version = in.readInt()) < 1 || version > VERSION) continue;
+                    int[] names = version >= 2 ? CampaignStateNames.read(in) : null;
                     if (name.equals("queue.bin")) {
                         int count = in.readInt();
-                        for (int i = 0; i < count; i++) enqueue(in.readLong(), in.readInt(), in.readInt());
+                        for (int i = 0; i < count; i++) { long k = in.readLong(); int a = in.readInt(), b = in.readInt(); enqueue(k, state(names, a), state(names, b)); }
+                        if (names == null) oldQueue = true;                // JRN-1: written anew by name at the next save
                     } else if (name.startsWith("node-")) {
                         CampaignScar s = new CampaignScar(in.readInt());
                         s.capped = in.readBoolean();
                         int a = in.readInt();
-                        for (int i = 0; i < a; i++) s.prior.put(in.readLong(), in.readInt());
+                        for (int i = 0; i < a; i++) { long k = in.readLong(); s.prior.put(k, state(names, in.readInt())); }
                         int b = in.readInt();
-                        for (int i = 0; i < b; i++) s.placed.put(in.readLong(), in.readInt());
+                        for (int i = 0; i < b; i++) { long k = in.readLong(); s.placed.put(k, state(names, in.readInt())); }
+                        if (names == null) s.dirty = true;
                         SCARS.put(s.node, s);
                     }
                 } catch (IOException ex) {
@@ -223,7 +229,7 @@ public final class CampaignScars {
         } catch (IOException ex) {
             com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign scars not loaded: {}", ex.toString());
         }
-        queueDirty = false;
+        queueDirty = oldQueue;
     }
 
     @SubscribeEvent
@@ -235,12 +241,16 @@ public final class CampaignScars {
             for (CampaignScar s : SCARS.values()) {
                 if (!s.dirty) continue;
                 try (DataOutputStream out = open(dir.resolve("node-" + s.node + ".bin"))) {
+                    CampaignStateNames.Out names = new CampaignStateNames.Out();
+                    for (Long2IntMap.Entry en : s.prior.long2IntEntrySet()) names.index(en.getIntValue());
+                    for (Long2IntMap.Entry en : s.placed.long2IntEntrySet()) names.index(en.getIntValue());
+                    names.write(out);
                     out.writeInt(s.node);
                     out.writeBoolean(s.capped);
                     out.writeInt(s.prior.size());
-                    for (Long2IntMap.Entry en : s.prior.long2IntEntrySet()) { out.writeLong(en.getLongKey()); out.writeInt(en.getIntValue()); }
+                    for (Long2IntMap.Entry en : s.prior.long2IntEntrySet()) { out.writeLong(en.getLongKey()); out.writeInt(names.index(en.getIntValue())); }
                     out.writeInt(s.placed.size());
-                    for (Long2IntMap.Entry en : s.placed.long2IntEntrySet()) { out.writeLong(en.getLongKey()); out.writeInt(en.getIntValue()); }
+                    for (Long2IntMap.Entry en : s.placed.long2IntEntrySet()) { out.writeLong(en.getLongKey()); out.writeInt(names.index(en.getIntValue())); }
                 }
                 s.dirty = false;
             }
@@ -248,15 +258,24 @@ public final class CampaignScars {
                 int count = 0;
                 for (CampaignScarBatch b : QUEUE.values()) count += b.pos.size();
                 try (DataOutputStream out = open(dir.resolve("queue.bin"))) {
+                    CampaignStateNames.Out names = new CampaignStateNames.Out();
+                    for (CampaignScarBatch b : QUEUE.values())
+                        for (int i = 0; i < b.pos.size(); i++) { names.index(b.prior.getInt(i)); names.index(b.placed.getInt(i)); }
+                    names.write(out);
                     out.writeInt(count);
                     for (CampaignScarBatch b : QUEUE.values())
-                        for (int i = 0; i < b.pos.size(); i++) { out.writeLong(b.pos.getLong(i)); out.writeInt(b.prior.getInt(i)); out.writeInt(b.placed.getInt(i)); }
+                        for (int i = 0; i < b.pos.size(); i++) { out.writeLong(b.pos.getLong(i)); out.writeInt(names.index(b.prior.getInt(i))); out.writeInt(names.index(b.placed.getInt(i))); }
                 }
                 queueDirty = false;
             }
         } catch (IOException ex) {
             com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign scars not saved: {}", ex.toString());
         }
+    }
+
+    /** A state as a file of {@code names} holds it (null: an old file, the run-time number itself). */
+    private static int state(int[] names, int v) throws IOException {
+        return names == null ? v : CampaignStateNames.at(names, v);
     }
 
     private static DataOutputStream open(Path f) throws IOException {

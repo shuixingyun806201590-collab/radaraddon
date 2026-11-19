@@ -1,0 +1,2 @@
+package com.yourname.radaraddon;
+public class RadarAddonMod { public static final String MOD_ID = "radaraddon"; }

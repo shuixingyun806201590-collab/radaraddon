@@ -1,0 +1,4 @@
+package com.yourname.radaraddon.guidance.ir;
+
+import net.minecraft.world.entity.Entity;
+public final class IrSeekerFlight { public static void cue(Entity e, IrCue c) {} }

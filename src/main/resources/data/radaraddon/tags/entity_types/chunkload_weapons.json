@@ -78,6 +78,7 @@
     "radaraddon:naval_ap_shell",
     "radaraddon:naval_he_shell",
     "radaraddon:naval_nuke_shell",
-    "radaraddon:naval_ap_shot"
+    "radaraddon:naval_ap_shot",
+    "radaraddon:grapple_hook"
   ]
 }

@@ -4,16 +4,19 @@ package com.yourname.radaraddon.campaign.city;
 public final class CityParams {
     /** City radius round its centre. CITY-16 (user 11-03 "城市还可以再大一点 反正一个世界就4个城市 一个城市就只花费了1分钟不到就生成完毕了"): 120, was 90. */
     public int radius = 120;
-    /** Carriageway half width (2 * 4 + 1 = 9) and pavement width each side, for main and side streets. */
-    public int streetHalf = 4, pavement = 1;
-    /** CITY-32 (user 11-09 "需要扩宽主街道 目前的主街道太窄了"): the main street's carriageway half width (2 * 6 + 1 = 13; with its pavements 15). */
-    public int mainHalf = 6;
+    /**
+     * Carriageway half width and pavement width each side, for main and side streets. CITY-46 (user 11-17 "扩大街道 还是感觉街道不够宽
+     * 导致ai坦克之类的寻路困难"): 2 * 5 + 1 = 11 and 2 (15 wall to wall; was 9 and 1, 11: a tank's centre had a band of 3 to keep to).
+     */
+    public int streetHalf = 5, pavement = 2;
+    /** CITY-32 (user 11-09 "需要扩宽主街道 目前的主街道太窄了"): the main street's carriageway half width (CITY-46: 2 * 7 + 1 = 15, with its pavements 19; was 13, 15). */
+    public int mainHalf = 7;
     /** Longest climb a street may make: one block in four (tanks, as on the roads). */
     public double maxGrade = 0.25;
     /** A street stops where it would stand more than this above or below the ground. */
     public int streetCut = 11;   // CITY-8: real hills (was 8)
     /** Side streets grow from the main street every this many blocks, up to branchSteps steps of 3 blocks. */
-    public int branchEvery = 40, branchSteps = 18;
+    public int branchEvery = 44, branchSteps = 18;   // CITY-46: 44 (was 40): the side streets 4 wider, the blocks between them as deep
     /** Central square half size. */
     public int plaza = 7;
     /** A lot is used only where its ground lies within these of the floor. */
@@ -131,7 +134,15 @@ public final class CityParams {
             /** CITY-42: no big buildings (department stores, blocks of flats, mill). */
             MUT_NO_GRAND = 61,
             /** CITY-42: the department store not kept to a corner (no crossing looked for, its round always at u = 0). */
-            MUT_GRAND_NO_CORNER = 62;
+            MUT_GRAND_NO_CORNER = 62,
+            /** CITY-44: no showpieces (CityArt: the Gothic store, the theatre, the House of Specialists, the elevator, the cathedral). */
+            MUT_NO_ART = 63,
+            /** CITY-43: the templates' patches not stamped (old templates dark inside, banners on air, lanterns hung from nothing). */
+            MUT_NO_LIGHTS = 64,
+            /** CITY-45: the capital's ruins built whole (its mill and a block of flats as any town's), its theatre and cathedral without their squares. */
+            MUT_NO_RUINS = 65,
+            /** CITY-46: the streets as narrow as before (carriageways 9 and 13, pavements 1: 11 and 15 wall to wall). */
+            MUT_NARROW_STREETS = 66;
     /**
      * The planner version the town is planned as (CityPlanner.forVersion sets an older town's): CITY-34 (v40, user 11-12 "城市边缘的
      * 过渡问题 ... 首都最明显"): the ground nothing is built on given back as it lay (the grade follows the town, not its radius), the

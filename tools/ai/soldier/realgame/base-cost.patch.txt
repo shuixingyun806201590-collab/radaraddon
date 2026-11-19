@@ -1,0 +1,108 @@
+diff --git a/src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierBrainGoal.java b/src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierBrainGoal.java
+index f7647ef38..1a83cd4c1 100644
+--- a/src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierBrainGoal.java
++++ b/src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierBrainGoal.java
+@@ -116,6 +116,13 @@ public final class SoldierBrainGoal extends Goal {
+ 
+     @Override
+     public void tick() {
++        if (!SoldierMob.DEBUG) { run(); return; }
++        long t0 = System.nanoTime();
++        run();
++        SoldierCost.goal(s.level().getGameTime(), System.nanoTime() - t0);
++    }
++
++    private void run() {
+         if (!(s.level() instanceof ServerLevel l)) return;
+         if (brain == null) {
+             brain = new SoldierBrain(body.kind());
+@@ -368,7 +375,9 @@ public final class SoldierBrainGoal extends Goal {
+         long now = l.getGameTime();
+         // SOLDIER-2: a fire fight from one spot also looks for the next cover (repositioning); searches share a per-tick budget
+         needCover |= threat != null && !SoldierKind.antiAir(kind) && brain.state == SoldierBrain.ENGAGE && brain.engageT >= brain.repositionAt - 20;
+-        cover = needCover && SoldierPathBudget.cover(now) ? SoldierCover.find(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), threat.x, threat.z, body.hasGoal(), body.goalX(), body.goalZ()) : needCover ? cover : null;
++        boolean srch = needCover && SoldierPathBudget.cover(now);   // harness cost line only: same budget call as before
++        if (srch) SoldierCost.cells(now, SoldierCover.MAX_CELLS);
++        cover = srch ? SoldierCover.find(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), threat.x, threat.z, body.hasGoal(), body.goalX(), body.goalZ()) : needCover ? cover : null;
+         tactic = nextTactic(l, squad, tickNow, kind);
+     }
+ 
+@@ -406,7 +415,9 @@ public final class SoldierBrainGoal extends Goal {
+         boolean needCover = threat != null && (body.recentlyHurt() || brain.gun.reloading());
+         long now = l.getGameTime();
+         needCover |= threat != null && brain.state == SoldierBrain.ENGAGE && brain.engageT >= brain.repositionAt - 20;
+-        cover = needCover && SoldierPathBudget.cover(now) ? SoldierCover.find(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), threat.x, threat.z, body.hasGoal(), body.goalX(), body.goalZ()) : needCover ? cover : null;
++        boolean srch = needCover && SoldierPathBudget.cover(now);   // harness cost line only: same budget call as before
++        if (srch) SoldierCost.cells(now, SoldierCover.MAX_CELLS);
++        cover = srch ? SoldierCover.find(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), threat.x, threat.z, body.hasGoal(), body.goalX(), body.goalZ()) : needCover ? cover : null;
+         tactic = nextTactic(l, squad, tickNow, kind);
+     }
+ 
+@@ -437,8 +448,10 @@ public final class SoldierBrainGoal extends Goal {
+         }
+         if (d < AHEAD + 4 || !SoldierPathBudget.cover(l.getGameTime())) return null;
+         int ax = Mth.floor(s.getX() + ux * AHEAD), az = Mth.floor(s.getZ() + uz * AHEAD);
++        int[] used = new int[1];
+         // SOLDIER-4B1 (PL-022 #4): the best cover 8..min(12, d - 4) blocks out within 45 degrees of the target; else as before
+-        int[] c = SoldierCover.ahead(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), ux, uz, FAN_MIN, Math.min(FAN_MAX, d - 4), target.x, target.z, ax, az, new int[1]);
++        int[] c = SoldierCover.ahead(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), ux, uz, FAN_MIN, Math.min(FAN_MAX, d - 4), target.x, target.z, ax, az, used);
++        SoldierCost.cells(l.getGameTime(), used[0]);
+         return c == null ? null : new Vec3(c[0] + .5, c[1], c[2] + .5);
+     }
+ 
+@@ -467,7 +480,9 @@ public final class SoldierBrainGoal extends Goal {
+         double ux = dx / d, uz = dz / d;
+         if (SoldierPathBudget.cover(l.getGameTime())) {
+             int ax = Mth.floor(s.getX() + ux * AHEAD), az = Mth.floor(s.getZ() + uz * AHEAD);
+-            int[] c = SoldierCover.ahead(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), ux, uz, FAN_MIN, FAN_MAX, threat.x, threat.z, ax, az, new int[1]);
++            int[] used = new int[1];
++            int[] c = SoldierCover.ahead(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), ux, uz, FAN_MIN, FAN_MAX, threat.x, threat.z, ax, az, used);
++            SoldierCost.cells(l.getGameTime(), used[0]);
+             if (c != null) return new Vec3(c[0] + .5, c[1], c[2] + .5);
+         }
+         double rx = squad.retreatX - s.getX(), rz = squad.retreatZ - s.getZ(), rd = Math.hypot(rx, rz);
+diff --git a/src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierCost.java b/src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierCost.java
+new file mode 100644
+index 000000000..8ee15b13f
+--- /dev/null
++++ b/src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierCost.java
+@@ -0,0 +1,39 @@
++package com.yourname.radaraddon.campaign.soldier;
++
++import com.yourname.radaraddon.RadarAddonMod;
++
++/**
++ * SOLDIER-4B3 (card 3.7): the debug cost line - every second (harness, -Dradaraddon.soldier.debug=true) the soldier goals' mean
++ * and longest tick (ns) and the cover / firing-position cells looked at: "[Soldier] cost goalNs <mean>/<max> coverCells <n>".
++ * Counted only with the debug switch on. Server thread only. Top-level class (tick path).
++ */
++public final class SoldierCost {
++    private static long second = Long.MIN_VALUE, total, max;
++    private static int ticks, cells;
++
++    private SoldierCost() {}
++
++    public static void goal(long now, long ns) {
++        roll(now);
++        total += ns;
++        ticks++;
++        if (ns > max) max = ns;
++    }
++
++    public static void cells(long now, int n) {
++        roll(now);
++        cells += n;
++    }
++
++    private static void roll(long now) {
++        long sec = now / 20;
++        if (sec == second) return;
++        if (second != Long.MIN_VALUE && ticks > 0)
++            RadarAddonMod.LOGGER.info("[Soldier] cost goalNs {}/{} coverCells {}", total / ticks, max, cells);
++        second = sec;
++        total = 0;
++        max = 0;
++        ticks = 0;
++        cells = 0;
++    }
++}

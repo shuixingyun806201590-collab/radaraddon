@@ -1,0 +1,20 @@
+package sfxprobe.mixin;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
+import rbasamoyai.createbigcannons.munitions.ProjectileContext;
+import rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile;
+@Mixin(value = AbstractAutocannonProjectile.class, remap = false)
+public abstract class ProbeAuto {
+  @Inject(method = "calculateBlockPenetration", at = @At("HEAD"), remap = false)
+  private void sfxprobe$head(ProjectileContext c, BlockState s, BlockHitResult h, CallbackInfoReturnable<AbstractCannonProjectile.ImpactResult> cir) {
+    sfxprobe.ProbeLog.before((AbstractCannonProjectile)(Object)this, s, h);
+  }
+  @Inject(method = "calculateBlockPenetration", at = @At("RETURN"), remap = false)
+  private void sfxprobe$ret(ProjectileContext c, BlockState s, BlockHitResult h, CallbackInfoReturnable<AbstractCannonProjectile.ImpactResult> cir) {
+    sfxprobe.ProbeLog.block("AUTO", (AbstractCannonProjectile)(Object)this, s, h, cir.getReturnValue());
+  }
+}

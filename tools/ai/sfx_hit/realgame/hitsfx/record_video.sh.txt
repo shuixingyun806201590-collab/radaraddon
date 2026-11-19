@@ -1,0 +1,18 @@
+#!/bin/bash
+# record.sh: Xvfb :77 + x11grab video (wall-clock pts) + OpenAL wave writer audio; logs start times in ms
+G=$GAME; V=$G/video; cd $G/client
+export JAVA_TOOL_OPTIONS=
+rm -rf game/saves/sfx && cp -r ../server/world game/saves/sfx && rm -f game/saves/sfx/session.lock
+rm -f $V/game.wav $V/screen.mkv $V/times.txt
+Xvfb :77 -screen 0 1280x720x24 -nolisten tcp > $V/xvfb.log 2>&1 &
+XP=$!; sleep 2
+export DISPLAY=:77
+ffmpeg -hide_banner -loglevel warning -f x11grab -framerate 20 -video_size 1280x720 -i :77 -copyts -c:v libx264 -preset ultrafast -crf 20 $V/screen.mkv > $V/ffmpeg.log 2>&1 &
+FP=$!
+echo "ffmpeg_launch_ms $(date +%s%3N)" >> $V/times.txt
+( while [ ! -s $V/game.wav ]; do sleep 0.02; done; echo "wav_first_bytes_ms $(date +%s%3N)" >> $V/times.txt ) &
+WP=$!
+sed "s#-Dsfx.test=true#-Dsfx.test=true -Dsfx.video=true#" launch-hit.sh > launch-video.sh
+ALSOFT_CONF=$V/alsoft.conf ALSOFT_DRIVERS=wave LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout 600 bash launch-video.sh > $V/run.out 2>&1
+echo "game_rc $?" >> $V/times.txt
+kill -INT $FP; sleep 3; kill $WP 2>/dev/null; kill $XP

@@ -1,0 +1,12 @@
+#!/bin/bash
+# PC-7 A11a: compile the parachute package and the touched client classes against MC 1.20.1 (official names) + Forge 47.2.0, stubs for the rest of the mod
+S=$(cd "$(dirname "$0")" && pwd)
+R=${1:-/home/user/radaraddon}/src/main/java
+J=$R/com/yourname/radaraddon
+OUT=${2:-$S/out}
+rm -rf $OUT && mkdir -p $OUT
+export JAVA_TOOL_OPTIONS=
+nice -n 19 javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$(cat $S/cp.txt)" -sourcepath "$S/stubs:$R" -d $OUT \
+  $J/parachute/*.java $J/client/StaticLineCableRenderer.java $J/client/T5PackLayer.java $( [ -f $J/client/T5PackHumanoidLayer.java ] && echo $J/client/T5PackHumanoidLayer.java ) \
+  $J/client/ParachutePose.java $J/client/ParachuteRenderer.java $J/client/ParachuteClientSetup.java $J/mixin/client/MixinHumanoidModelParachute.java 2>&1 | grep -v "^Note:"
+echo "javac exit ${PIPESTATUS[0]}"
