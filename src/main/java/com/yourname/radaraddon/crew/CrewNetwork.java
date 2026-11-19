@@ -17,11 +17,13 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Protocol 4 (SCOPE-M1): {@link CrewGunPacket}'s flags gain bit 2 lase / bit 3 lead dump / bit 4 last return;
  * {@link CrewGunOpticsPacket} gains kind and the modern scope's eyepiece offsets; {@link CrewGunStatusPacket} flags gain
  * 16 / 32 / 64 (shot known / shot HE / lead on); 5 = {@link CrewLaseResultPacket} (S2C, the M1 rangefinder's reading).
+ * Protocol 5 (user 11-19, "第三人称也支持开炮"): {@link CrewGunPacket}'s flags gain bit 5 = third-person laying (the server lays
+ * for the range along the line, as P3's mouse aim, even with an M1 sight).
  * Next free message id: 6.
  * Changing a packet's fields / ids / meaning on either side raises the protocol. Top-level.
  */
 public final class CrewNetwork {
-    private static final String PROTOCOL = "4";
+    private static final String PROTOCOL = "5";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "crew"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private static boolean ready;

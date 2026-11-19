@@ -1,0 +1,26 @@
+package com.yourname.radaraddon.selftest;
+
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.material.MapColor;
+
+/**
+ * Self-test stand-in for a block of the mod that is not in the test mod (the modern gun sight, the gunner's seat): the
+ * real block's id, block state file, model and textures - facing and carried, nothing else. For looking at, not for use.
+ */
+public class TestDecorBlock extends HorizontalDirectionalBlock {
+	public TestDecorBlock() {
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0F).sound(SoundType.METAL).noOcclusion().noCollission());
+		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(com.yourname.radaraddon.turret.TurretRegistry.CARRIED, false));
+	}
+
+	@Override
+	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+		builder.add(FACING, com.yourname.radaraddon.turret.TurretRegistry.CARRIED);
+	}
+}

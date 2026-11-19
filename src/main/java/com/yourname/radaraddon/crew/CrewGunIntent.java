@@ -8,7 +8,7 @@ package com.yourname.radaraddon.crew;
  * range under the cross (card 3.1, review M4'). Top-level.
  */
 public record CrewGunIntent(boolean view, double yawDeg, double pitchDeg, int fireSeq, int ammoSeq, int seq, boolean manual,
-                            boolean lase, boolean dump, boolean lastReturn) {
+                            boolean lase, boolean dump, boolean lastReturn, boolean third) {
     public static final CrewGunIntent NONE = new CrewGunIntent(false, 0, 0, 0, 0, Integer.MIN_VALUE);
 
     /**
@@ -18,6 +18,16 @@ public record CrewGunIntent(boolean view, double yawDeg, double pitchDeg, int fi
      */
     public CrewGunIntent(boolean view, double yawDeg, double pitchDeg, int fireSeq, int ammoSeq, int seq, boolean manual) {
         this(view, yawDeg, pitchDeg, fireSeq, ammoSeq, seq, manual, false, false, false);
+    }
+
+    /**
+     * SCOPE-M1's shape. User 11-19 ("第三人称也支持开炮", protocol 5): {@code third} = the gunner lays from a third-person view,
+     * the sight closed - the line runs from the sight point to what is under the screen centre, and the gun lays for the range
+     * along it (the M1 sight's stored range does not apply).
+     */
+    public CrewGunIntent(boolean view, double yawDeg, double pitchDeg, int fireSeq, int ammoSeq, int seq, boolean manual,
+                         boolean lase, boolean dump, boolean lastReturn) {
+        this(view, yawDeg, pitchDeg, fireSeq, ammoSeq, seq, manual, lase, dump, lastReturn, false);
     }
 
     /** Mouse aim (P3). */

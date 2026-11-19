@@ -1,0 +1,125 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.turret.TurretRegistry;
+import com.yourname.radaraddon.turret.TurretSupport;
+import com.yourname.radaraddon.turret.TurretTrunnionBlock;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The user's turret layout around the gun (paota.nbt, 11-19), looked at with someone seated (TURRET_P5=paota): trunnion
+ * facing west, the modern sight (the real block state file, model and texture) one cell back and to the right of the
+ * gun's cell, facing east, the gunner's seat (real model) under the sight, facing west. A zombified piglin (a humanoid of a crew member's height that stands out against the tan paint) rides a marker so that it
+ * is drawn where the mod draws its rider: once as a crew member (CrewSeats.SEAT_ENTITY_Y 0.35 + CrewSeatEntity.RIDE_OFFSET
+ * 0.15, drawn CrewMemberRenderer.SEATED_DROP 0.85 lower: model feet 0.35 under the seat's floor), once as a player
+ * (riding offset -0.35, not lowered: feet 0.15 above the seat's floor). Screenshots only. Test-only file.
+ */
+final class TurretPaotaScene {
+	private TurretPaotaScene() {}
+
+	private static final int Y = -60;
+	private static final BlockPos T = new BlockPos(165, Y, 201);          // the trunnion ([5,2,1] of the structure)
+	private static final BlockPos SIGHT = T.offset(1, 1, -1), SEAT = T.offset(1, 0, -1);
+	private static int step;
+	private static volatile net.minecraft.world.entity.Entity stand, rider;
+
+	private static void sit(ServerLevel level, double feetAboveSeatFloor) {
+		if (rider != null) rider.discard();
+		if (stand != null) stand.discard();
+		ArmorStand s = EntityType.ARMOR_STAND.create(level);
+		CompoundTag t = new CompoundTag();
+		t.putBoolean("Marker", true);
+		t.putBoolean("Invisible", true);
+		t.putBoolean("NoGravity", true);
+		s.readAdditionalSaveData(t);
+		// a monster's own riding offset is -0.45; a marker stand's is 0
+		s.moveTo(SEAT.getX() + 0.5, SEAT.getY() + feetAboveSeatFloor + 0.45, SEAT.getZ() + 0.5, 90.0F, 0.0F);
+		level.addFreshEntity(s);
+		Mob h = EntityType.ZOMBIFIED_PIGLIN.create(level);
+		h.setNoAi(true);
+		h.setSilent(true);
+		h.setPersistenceRequired();
+		h.moveTo(s.getX(), s.getY(), s.getZ(), 90.0F, 0.0F);   // facing west, as the seat
+		h.setYBodyRot(90.0F);
+		h.setYHeadRot(90.0F);
+		level.addFreshEntity(h);
+		h.startRiding(s, true);
+		stand = s;
+		rider = h;
+	}
+
+	private static void shot(String name) {
+		Minecraft mc = Minecraft.getInstance();
+		Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
+		TurretBallastGameTest.sayP("shot " + name);
+	}
+
+	static void tick(double t) {
+		ServerLevel level = TurretBallastGameTest.levelP();
+		Vec3 mid = new Vec3(SIGHT.getX() + 0.5, Y + 1.3, SIGHT.getZ() + 0.5);
+		switch (step) {
+			case 0 -> {
+				TurretBallastGameTest.srvP(() -> {
+					level.setBlock(T, TurretRegistry.TRUNNION.get().defaultBlockState().setValue(TurretTrunnionBlock.FACING, Direction.WEST), 3);
+					level.setBlock(SIGHT, RadarAddonMod.TEST_SIGHT.get().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.EAST), 3);
+					level.setBlock(SEAT, RadarAddonMod.TEST_SEAT.get().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.WEST), 3);
+					sit(level, -0.35);
+				});
+				// from the side (north of the seat, looking south) - the gunner seen side on
+				TurretBallastGameTest.cameraP(mid.add(0.0, 0.3, -2.4), mid);
+				step = 1;
+			}
+			case 1 -> {
+				if (!TurretBallastGameTest.waitP(t, 2.0)) return;
+				TurretBallastGameTest.srvP(() -> {
+					BlockState s = level.getBlockState(T);
+					TurretBallastGameTest.checkP(s.getValue(TurretRegistry.SUPPORT) == TurretSupport.RIGHT_BACK && s.getValue(TurretRegistry.SUPPORT_SIDE),
+							"paota: trunnion facing west, the real sight block one back and right of the gun, the real gunner's seat under it - support right_back, held from the side [" + s + "]");
+				});
+				shot("paota-crew-side");
+				TurretBallastGameTest.cameraP(mid.add(2.2, 1.0, -1.6), mid);   // from behind and to the side, a little above
+				step = 2;
+			}
+			case 2 -> {
+				if (!TurretBallastGameTest.waitP(t, 1.0)) return;
+				shot("paota-crew-rear");
+				TurretBallastGameTest.cameraP(mid.add(0.0, 3.2, 0.01), mid);    // straight down
+				step = 3;
+			}
+			case 3 -> {
+				if (!TurretBallastGameTest.waitP(t, 1.0)) return;
+				shot("paota-crew-top");
+				TurretBallastGameTest.srvP(() -> sit(level, 0.15));           // as a seated player is drawn
+				TurretBallastGameTest.cameraP(mid.add(0.0, 0.5, -2.4), mid);
+				step = 4;
+			}
+			case 4 -> {
+				if (!TurretBallastGameTest.waitP(t, 1.5)) return;
+				shot("paota-player-side");
+				TurretBallastGameTest.cameraP(mid.add(2.2, 1.2, -1.6), mid);
+				step = 5;
+			}
+			case 5 -> {
+				if (!TurretBallastGameTest.waitP(t, 1.0)) return;
+				shot("paota-player-rear");
+				step = 6;
+			}
+			case 6 -> {
+				if (!TurretBallastGameTest.waitP(t, 0.5)) return;
+				TurretBallastGameTest.finish();
+			}
+			default -> TurretBallastGameTest.finish();
+		}
+	}
+}

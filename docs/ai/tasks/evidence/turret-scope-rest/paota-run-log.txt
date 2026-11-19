@@ -1,0 +1,8 @@
+in the world; mode paota
+PASS paota: trunnion facing west, the real sight block one back and right of the gun, the real gunner's seat under it - support right_back, held from the side [Block{radaraddon:turret_trunnion}[carried=false,facing=west,paint=tan,support=right_back,support_side=true]]
+shot paota-crew-side
+shot paota-crew-rear
+shot paota-crew-top
+shot paota-player-side
+shot paota-player-rear
+TURRET_P5_TEST done: 1 pass, 0 fail

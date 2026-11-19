@@ -18,6 +18,9 @@ cp $HERE/VS2ReflectionHelper.java.txt $P/vs2/VS2ReflectionHelper.java
 cp $HERE/VsPhysics.java.txt $P/vs2/VsPhysics.java
 mkdir -p $P/destruction && cp $HERE/WeaponDestructionService.java.txt $P/destruction/WeaponDestructionService.java   # LIMB-10 D
 cp $HERE/ShipBlockAccess.java.txt $P/vs2/ShipBlockAccess.java; cp $HERE/IffRegistry.java.txt $P/IffRegistry.java   # LIMB-11
+mkdir -p $P/server/vsr && cp $HERE/ShipChunkResendServer.java.txt $P/server/vsr/ShipChunkResendServer.java && cp $HERE/RadarAddonLog.java.txt $P/RadarAddonLog.java   # LIMB-14b
+mkdir -p $P/turret $P/crew/client && cp $HERE/TurretWrecks.java.txt $P/turret/TurretWrecks.java \
+ && cp $HERE/CrewMember.java.txt $P/crew/CrewMember.java && cp $HERE/CrewWheel.java.txt $P/crew/client/CrewWheel.java   # LIMB-14 (after the integrate merge)
 # VsWheelInducer: only the real class's static helpers the walker's feet use (copied out of the source, nothing else)
 python3 - "$J/vs2/VsWheelInducer.java" "$P/vs2/VsWheelInducer.java" <<'PY'
 import re, sys
@@ -117,7 +120,8 @@ REAL="$J/limb/*.java $J/limb/core/*.java $J/vs2/VsFootInducer.java $J/vs2/Reflec
  $J/client/LimbAimHit.java $J/client/LimbHelmetHud.java $J/client/LimbHelmetKeys.java $J/client/LimbStationClient.java $J/client/LimbStationClientSetup.java
  $J/client/LimbStationScreen.java $J/client/LimbStationScope.java $J/client/screen/RadarGuiTheme.java $J/client/screen/RadarWorkstationUi.java $J/client/hmd/HmdSymbology.java
  $J/client/hmd/HudLayoutPrefs.java $J/gal/GalPortraits.java $J/client/display/FcrStrikeTrack.java $J/network/FcrSaContact.java $J/vs2/ShipScanResult.java
- $J/limb/damage/*.java $J/limb/art/*.java $J/block/SensorDisplayWrench.java $J/mixin/cbc/MixinAbstractCannonProjectileLimbArmor.java"   # LIMB-4 (CBC on CP)
+ $J/limb/damage/*.java $J/limb/art/*.java $J/block/SensorDisplayWrench.java $J/mixin/cbc/MixinAbstractCannonProjectileLimbArmor.java
+ $J/vs2/ShipActiveChunksReader.java $J/server/vsr/ShipChunkGrowthResend.java"   # LIMB-4 (CBC on CP); LIMB-14b (grown ship chunks re-sent)
 export JAVA_TOOL_OPTIONS=
 # LIMB-4 (11-18): javac's own exit status - an error in any source fails the build (it used to pass with a part of the classes
 # missing when LimbGameTest itself compiled: a stand-in without a method R3i's LimbWalk calls)

@@ -1,0 +1,210 @@
+{
+  "credit": "PL-023 turret trunnion sight grip left_back, tan (tools/ai/gen_turret_trunnion_art.py)",
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "radaraddon:block/turret_trunnion_grip_left_back",
+    "tex": "radaraddon:block/turret_trunnion_grip_left_back"
+  },
+  "elements": [
+    {
+      "name": "grip_rail",
+      "from": [
+        -3.1000000000000014,
+        28,
+        4.9
+      ],
+      "to": [
+        -0.8999999999999986,
+        30,
+        17.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.5,
+            10.0,
+            8.6,
+            11.0
+          ],
+          "texture": "#tex"
+        },
+        "south": {
+          "uv": [
+            7.5,
+            10.0,
+            8.6,
+            11.0
+          ],
+          "texture": "#tex"
+        },
+        "west": {
+          "uv": [
+            9.0,
+            0.5,
+            15.3,
+            1.5
+          ],
+          "texture": "#tex"
+        },
+        "east": {
+          "uv": [
+            9.0,
+            0.5,
+            15.3,
+            1.5
+          ],
+          "texture": "#tex"
+        },
+        "up": {
+          "uv": [
+            0.5,
+            0.5,
+            1.6,
+            6.8
+          ],
+          "texture": "#tex"
+        },
+        "down": {
+          "uv": [
+            3.0,
+            0.5,
+            4.1,
+            6.8
+          ],
+          "texture": "#tex"
+        }
+      }
+    },
+    {
+      "name": "grip_jaw",
+      "from": [
+        -15,
+        28,
+        16
+      ],
+      "to": [
+        -3.1000000000000014,
+        30,
+        17.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.5,
+            8.0,
+            6.45,
+            9.0
+          ],
+          "texture": "#tex"
+        },
+        "south": {
+          "uv": [
+            0.5,
+            8.0,
+            6.45,
+            9.0
+          ],
+          "texture": "#tex"
+        },
+        "west": {
+          "uv": [
+            10.0,
+            10.0,
+            10.75,
+            11.0
+          ],
+          "texture": "#tex"
+        },
+        "up": {
+          "uv": [
+            7.5,
+            8.0,
+            13.45,
+            8.75
+          ],
+          "texture": "#tex"
+        },
+        "down": {
+          "uv": [
+            0.5,
+            10.0,
+            6.45,
+            10.75
+          ],
+          "texture": "#tex"
+        }
+      }
+    },
+    {
+      "name": "grip_hook",
+      "from": [
+        -15,
+        27.5,
+        17.5
+      ],
+      "to": [
+        -14,
+        30.5,
+        19
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.5,
+            0.5,
+            8.0,
+            2.0
+          ],
+          "texture": "#tex"
+        },
+        "south": {
+          "uv": [
+            7.5,
+            0.5,
+            8.0,
+            2.0
+          ],
+          "texture": "#tex"
+        },
+        "west": {
+          "uv": [
+            5.5,
+            0.5,
+            6.25,
+            2.0
+          ],
+          "texture": "#tex"
+        },
+        "east": {
+          "uv": [
+            5.5,
+            0.5,
+            6.25,
+            2.0
+          ],
+          "texture": "#tex"
+        },
+        "up": {
+          "uv": [
+            12.0,
+            10.0,
+            12.5,
+            10.75
+          ],
+          "texture": "#tex"
+        },
+        "down": {
+          "uv": [
+            13.5,
+            10.0,
+            14.0,
+            10.75
+          ],
+          "texture": "#tex"
+        }
+      }
+    }
+  ],
+  "ambientocclusion": false
+}

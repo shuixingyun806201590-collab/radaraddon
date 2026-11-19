@@ -32,18 +32,42 @@ public final class LimbTentacleAnchor {
 	public final long nanos;
 	/** LIMB-12: GRIP - how many grips share the hull (each a 1/share part of its mass). */
 	public final int share;
+	/**
+	 * LIMB-14 (user 11-19 「取消抓取vs目标对重力的限制 只不过如果目标重力比本体vs大的话被举起的反而是vs本体」): a hang between two
+	 * ships - one held, one holding - is one rope pulling both ways; each side's spring, damper and cap use this share of
+	 * its own mass, the other ship's over both (so each sees the pair's reduced mass): the lighter one moves. 1: alone.
+	 */
+	public final double scale;
+	/**
+	 * LIMB-14: a rope between two ships pulls at most this much (kg of weight; NaN: no such cap) - {@link #PAIR_HEAVIER} of the
+	 * heavier ship's weight, so the lighter one is the one that moves: the heavier one is neither lifted nor tipped (real
+	 * client: with only the reduced mass's cap a 1411 t box held by a 685 t walker was tipped up 1.2 and the walker overturned).
+	 */
+	public final double capKg;
+	/** LIMB-14: a two-ship rope's most pull, as a share of the heavier ship's weight. */
+	public static final double PAIR_HEAVIER = 0.4;
 
 	public LimbTentacleAnchor(int kind, double sx, double sy, double sz, double wx, double wy, double wz, double nx, double ny, double nz, double slack, long nanos) {
-		this(kind, sx, sy, sz, wx, wy, wz, nx, ny, nz, slack, nanos, 1);
+		this(kind, sx, sy, sz, wx, wy, wz, nx, ny, nz, slack, nanos, 1, 1.0, Double.NaN);
+	}
+
+	/** LIMB-14: a hang at {@code s} (shipyard) toward {@code w} (world) on a rope between two ships ({@link #scale}). */
+	public static LimbTentacleAnchor pairHang(double sx, double sy, double sz, double wx, double wy, double wz, double slack, long nanos, double scale,
+			double capKg) {
+		double sc = Double.isFinite(scale) ? Math.max(1.0e-3, Math.min(1.0, scale)) : 1.0;
+		return new LimbTentacleAnchor(HANG, sx, sy, sz, wx, wy, wz, 0, 1, 0, slack, nanos, 1, sc, capKg > 0.0 ? capKg : Double.NaN);
 	}
 
 	/** LIMB-12: a crawling grip of the base at {@code s} (shipyard) toward {@code w} (world), one of {@code share}. */
 	public static LimbTentacleAnchor gripAnchor(double sx, double sy, double sz, double wx, double wy, double wz, int share, long nanos) {
-		return new LimbTentacleAnchor(GRIP, sx, sy, sz, wx, wy, wz, 0, 1, 0, 0, nanos, Math.max(1, share));
+		return new LimbTentacleAnchor(GRIP, sx, sy, sz, wx, wy, wz, 0, 1, 0, 0, nanos, Math.max(1, share), 1.0, Double.NaN);
 	}
 
-	private LimbTentacleAnchor(int kind, double sx, double sy, double sz, double wx, double wy, double wz, double nx, double ny, double nz, double slack, long nanos, int share) {
+	private LimbTentacleAnchor(int kind, double sx, double sy, double sz, double wx, double wy, double wz, double nx, double ny, double nz, double slack, long nanos, int share,
+			double scale, double capKg) {
 		this.share = share;
+		this.scale = scale;
+		this.capKg = capKg;
 		this.kind = kind;
 		this.sx = sx;
 		this.sy = sy;
@@ -68,7 +92,11 @@ public final class LimbTentacleAnchor {
 		if (kind == GRIP) {
 			return grip(px, py, pz, vx, vy, vz, wx, wy, wz, m, g, share);
 		}
-		double k = m * OMEGA * OMEGA, c = 2.0 * ZETA * m * OMEGA, max = MAX_WEIGHTS * m * g;
+		double ms = m * scale;   // LIMB-14: a rope between two ships: the pair's reduced mass
+		double k = ms * OMEGA * OMEGA, c = 2.0 * ZETA * ms * OMEGA, max = MAX_WEIGHTS * ms * g;
+		if (Double.isFinite(capKg)) {
+			max = Math.min(max, capKg * g);   // LIMB-14: never lifts or tips the heavier of two ships
+		}
 		double dx = wx - px, dy = wy - py, dz = wz - pz;
 		if (kind == BRACE) {
 			double pen = dx * nx + dy * ny + dz * nz;   // how far the claw is behind the surface (into the ground)

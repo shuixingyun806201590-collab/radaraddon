@@ -43,8 +43,37 @@ public final class CrewAutoloaderRules {
     /** Bore as the gun's port reads it (GroundTurretPort.BORE_*: empty / projectile only / ready / unknown breech). */
     public static final int BORE_EMPTY = 0, BORE_SHOT = 1, BORE_READY = 2, BORE_UNKNOWN = -1;
 
-    /** What the block entity does this tick (besides moving the parts). */
-    public static final int A_NONE = 0, A_RAM_SHOT = 1, A_RAM_CHARGE = 2, A_ABORT = 3, A_DONE = 4;
+    /** What the block entity does this tick (besides moving the parts). User 11-19: + close the QF breech. */
+    public static final int A_NONE = 0, A_RAM_SHOT = 1, A_RAM_CHARGE = 2, A_ABORT = 3, A_DONE = 4, A_CLOSE_BREECH = 5;
+
+    /**
+     * User 11-19 ("送药包的时候就没有播放动画 ... 第二波的时候才送的药包"; "没有和 CBC 的这个炮闩联动，一直都是关着炮闩装填，抛壳也是"):
+     * the CBC quick-firing breech is driven, not rammed through. Its state for the cycle: {@link #BREECH_NONE} = not a QF
+     * breech (or unreadable: the closed-breech insert, retried, as before), else closed / moving (CBC's own open-close
+     * animation) / open (fully, past its interaction cooldown: CBC hand-loads only then). Root cause of the user's report,
+     * read from CBC 5.8.2: the closed-breech insert (CannonMountPoint.bigCannonInsert) accepts a round only with the breech
+     * closed and its loading cooldown run out, and sets that cooldown (config quickfiringBreechLoadingCooldown, default 40
+     * ticks) after the projectile - longer than {@link #RAM_WAIT}: the charge was always refused, the cycle aborted, and the
+     * next one loaded "charge only". With the breech open the hand-loading path has no loading cooldown: the charge goes in
+     * right after the projectile, in the same cycle.
+     */
+    public static final int BREECH_NONE = -1, BREECH_CLOSED = 0, BREECH_MOVING = 1, BREECH_OPEN = 2;
+    /** A ram waits for the breech to open at most this long (ticks), then the cycle aborts (truly stuck). */
+    public static final int BREECH_WAIT = 200;
+    /** The breech's open / close is driven to take about this long (ticks): CBC's own opening time, run faster when the server's config is slower. */
+    public static final int BREECH_TICKS = 5;
+
+    /** CBC animation ticks per game tick so a breech whose opening takes {@code openingTime} ticks opens in about {@link #BREECH_TICKS}. */
+    public static int breechSpeed(int openingTime) {
+        return openingTime <= BREECH_TICKS ? 1 : (openingTime + BREECH_TICKS - 1) / BREECH_TICKS;
+    }
+
+    /** CBC's QF breech as read: open (and past its interaction cooldown), moving, or closed. */
+    public static int breechState(int openProgress, int openingTime, int openDirection) {
+        if (openDirection < 0) return openProgress <= 0 ? BREECH_CLOSED : BREECH_MOVING;   // closing (the chain must be out)
+        if (openProgress >= Math.max(1, openingTime)) return BREECH_OPEN;                  // CBC's isOpen, past its cooldown
+        return openProgress <= 0 && openDirection == 0 ? BREECH_CLOSED : BREECH_MOVING;
+    }
 
     /** The gun's elevation is the autoloader's (the gunner's pitch suppressed) from TO_ANGLE until the charge is in. */
     public static boolean holdsPitch(int phase) {
@@ -138,7 +167,18 @@ public final class CrewAutoloaderRules {
      * {@link #RAM_WAIT}). An abort leaves every round in its cassette; with the cassette up it goes to LOWER_CASSETTE first.
      */
     public static int[] step(int phase, int ticks, int selectTicks, boolean ok, boolean atAngle, int bore, int ramAge) {
+        return step(phase, ticks, selectTicks, ok, atAngle, bore, ramAge, BREECH_NONE);
+    }
+
+    /**
+     * {@link #step} with the gun's QF breech ({@code breech}: {@link #BREECH_NONE} = the closed-breech insert as before). A QF
+     * breech: each ram waits for the breech to be fully open (the chain never strokes into a closed breech; given up after
+     * {@link #BREECH_WAIT}), then rams at once (hand-loading has no cooldown: projectile and charge in the same cycle); the
+     * breech is closed once the chain is back from the charge ({@link #A_CLOSE_BREECH} on the way to LOWER_CASSETTE).
+     */
+    public static int[] step(int phase, int ticks, int selectTicks, boolean ok, boolean atAngle, int bore, int ramAge, int breech) {
         if (phase == IDLE) return new int[]{IDLE, A_NONE};
+        boolean qf = breech != BREECH_NONE;
         if (!ok && phase != LOWER_CASSETTE && phase != RETURN) return abort(phase);
         switch (phase) {
             case SELECT:
@@ -150,7 +190,7 @@ public final class CrewAutoloaderRules {
                 return ticks + 1 >= ANGLE_MAX ? abort(phase) : new int[]{TO_ANGLE, A_NONE};
             case LIFT_CASSETTE:
                 if (ticks + 1 < LIFT_TICKS) return new int[]{LIFT_CASSETTE, A_NONE};
-                if (bore == BORE_EMPTY) return new int[]{RAM_PROJECTILE, A_RAM_SHOT};
+                if (bore == BORE_EMPTY) return new int[]{RAM_PROJECTILE, !qf || breech == BREECH_OPEN ? A_RAM_SHOT : A_NONE};
                 if (bore == BORE_SHOT) return new int[]{STEP_TIER, A_NONE};                 // charge-only (or a shell loaded by hand meanwhile)
                 return abort(phase);
             case RAM_PROJECTILE:
@@ -159,15 +199,19 @@ public final class CrewAutoloaderRules {
                 int act = shot ? A_RAM_SHOT : A_RAM_CHARGE;
                 if (ramAge < 0) {                                                   // not taken yet: wait out the breech
                     if (bore != (shot ? BORE_EMPTY : BORE_SHOT)) return abort(phase);   // loaded by someone else
+                    if (qf) {                                                       // user 11-19: the QF breech open, then at once
+                        if (ticks + 1 >= BREECH_WAIT) return abort(phase);
+                        return new int[]{phase, breech == BREECH_OPEN ? act : A_NONE};
+                    }
                     if (ticks + 1 >= RAM_WAIT) return abort(phase);                 // refused too long: rounds stay in the cassette
                     return (ticks + 1) % RAM_RETRY == 0 ? new int[]{phase, act} : new int[]{phase, A_NONE};
                 }
                 if (ramAge + 1 < RAM_TICKS) return new int[]{phase, A_NONE};          // the chain goes out and back
-                return shot ? new int[]{STEP_TIER, A_NONE} : new int[]{LOWER_CASSETTE, A_NONE};
+                return shot ? new int[]{STEP_TIER, A_NONE} : new int[]{LOWER_CASSETTE, qf ? A_CLOSE_BREECH : A_NONE};
             }
             case STEP_TIER:
                 if (bore != BORE_SHOT) return abort(phase);
-                return ticks + 1 >= STEP_TICKS ? new int[]{RAM_CHARGE, A_RAM_CHARGE} : new int[]{STEP_TIER, A_NONE};
+                return ticks + 1 >= STEP_TICKS ? new int[]{RAM_CHARGE, !qf || breech == BREECH_OPEN ? A_RAM_CHARGE : A_NONE} : new int[]{STEP_TIER, A_NONE};
             case LOWER_CASSETTE:
                 return ticks + 1 >= LOWER_TICKS ? new int[]{RETURN, A_NONE} : new int[]{LOWER_CASSETTE, A_NONE};
             case RETURN:

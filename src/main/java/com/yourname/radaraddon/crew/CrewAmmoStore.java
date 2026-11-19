@@ -118,10 +118,7 @@ public final class CrewAmmoStore {
 
     private static List<IItemHandler> handlers(ServerLevel yard, Object ship) {
         List<IItemHandler> out = new ArrayList<>();
-        AABB b = VsPhysics.localBounds(ship);
-        if (b == null) return out;
-        ExistingBlockEntities.forEachBox(yard, (int) Math.floor(b.minX), (int) Math.floor(b.minY), (int) Math.floor(b.minZ),
-                (int) Math.floor(b.maxX), (int) Math.floor(b.maxY), (int) Math.floor(b.maxZ), be -> handler(be, out));
+        CrewShipScan.forEach(yard, ship, be -> handler(be, out));   // user 11-19: + a live turret's cells
         return out;
     }
 

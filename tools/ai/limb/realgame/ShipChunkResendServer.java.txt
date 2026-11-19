@@ -1,0 +1,19 @@
+package com.yourname.radaraddon.server.vsr;
+
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+
+/** Self-test stand-in: the real VSR-1 class's runtime switch and isEmpty (copied), not its new-ship resend. */
+public final class ShipChunkResendServer {
+	static volatile boolean autoEnabled = true;
+
+	private ShipChunkResendServer() {}
+
+	/** True when every section of the chunk is air. */
+	static boolean isEmpty(LevelChunk chunk) {
+		for (LevelChunkSection section : chunk.getSections()) {
+			if (section != null && !section.hasOnlyAir()) return false;
+		}
+		return true;
+	}
+}

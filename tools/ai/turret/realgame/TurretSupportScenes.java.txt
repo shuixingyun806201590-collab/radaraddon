@@ -29,6 +29,8 @@ final class TurretSupportScenes {
 	private static final BlockPos FAR = new BlockPos(150, Y, 170), BOTH = new BlockPos(158, Y, 170), RING = new BlockPos(170, Y, 170);
 	private static final BlockPos RACK = new BlockPos(180, Y, 170), RACK2 = new BlockPos(190, Y, 170), RACK3 = new BlockPos(200, Y, 170);
 	private static final BlockPos PIV = new BlockPos(210, Y, 170);
+	/** The user's layout (11-19): the sight right-back of the gun, the gunner's seat under the sight. */
+	private static final BlockPos SEAT = new BlockPos(165, Y, 160);
 	private static int step;
 
 	private static BlockPos lone(int i) {
@@ -54,6 +56,9 @@ final class TurretSupportScenes {
 						level.setBlock(lone(i), trunnion(), 3);
 						level.setBlock(ARMS[i].cell(lone(i), Direction.SOUTH), Blocks.IRON_BARS.defaultBlockState(), 3);
 					}
+					level.setBlock(SEAT, trunnion(), 3);
+					level.setBlock(TurretSupport.RIGHT_BACK.cell(SEAT, Direction.SOUTH), Blocks.IRON_BARS.defaultBlockState(), 3);
+					level.setBlock(TurretSupport.RIGHT_BACK.cell(SEAT, Direction.SOUTH).below(), Blocks.OAK_STAIRS.defaultBlockState(), 3);
 					// the gun's layer two cells to the side, and the trunnion's own layer beside it: not a place the arm reaches
 					level.setBlock(FAR, trunnion(), 3);
 					level.setBlock(FAR.above().west(2), Blocks.IRON_BARS.defaultBlockState(), 3);
@@ -99,6 +104,11 @@ final class TurretSupportScenes {
 					}
 					TurretBallastGameTest.checkP(ok, "support: a tagged block in each of the six places beside the gun (trunnion facing south; right = west, front = south) gives that arm [" + got.toString().trim() + "]");
 					TurretBallastGameTest.checkP(arm(FAR) == TurretSupport.NONE, "support: a tagged block two cells to the side, one beside the trunnion itself and one a layer above the gun's give no arm [" + arm(FAR) + "]");
+					BlockState seat = level.getBlockState(SEAT);
+					boolean plain = true;
+					for (int i = 0; i < ARMS.length; i++) plain &= !level.getBlockState(lone(i)).getValue(TurretRegistry.SUPPORT_SIDE);
+					TurretBallastGameTest.checkP(seat.getValue(TurretRegistry.SUPPORT) == TurretSupport.RIGHT_BACK && seat.getValue(TurretRegistry.SUPPORT_SIDE) && plain,
+							"support: a seat (tagged block) under the sight - the arm holds the sight from the side; without a seat it is the tray [" + seat + "]");
 					TurretBallastGameTest.checkP(arm(BOTH) == TurretSupport.RIGHT, "support: sights on both sides - the right one (level) is held [" + arm(BOTH) + "]");
 					TurretBallastGameTest.checkP(arm(RING.above(2)) == TurretSupport.RIGHT, "support: the turret's trunnion has its arm before activation [" + arm(RING.above(2)) + "]");
 				});
@@ -139,6 +149,14 @@ final class TurretSupportScenes {
 				});
 				Minecraft mc = Minecraft.getInstance();
 				Screenshot.grab(mc.gameDirectory, "support-arms.png", mc.getMainRenderTarget(), c -> {});
+				TurretBallastGameTest.cameraP(new Vec3(160.5, Y + 3.2, 165.5), new Vec3(164.5, Y + 1.4, 160.5));
+				step = 10;
+				return;
+			}
+			case 10 -> {
+				if (!TurretBallastGameTest.waitP(t, 1.0)) return;
+				Minecraft mc = Minecraft.getInstance();
+				Screenshot.grab(mc.gameDirectory, "support-seat-grip.png", mc.getMainRenderTarget(), c -> {});
 				TurretBallastGameTest.srvP(() -> ((TurretRingBlockEntity) level.getBlockEntity(RING)).requestToggle(null));
 				step = 2;
 			}
@@ -155,6 +173,7 @@ final class TurretSupportScenes {
 					boolean blown3 = p3 != null && com.yourname.radaraddon.turret.TurretWrecks.marker(p3) != null && com.yourname.radaraddon.turret.TurretWrecks.marker(p3).getInt("Kind") == com.yourname.radaraddon.turret.TurretWrecks.BLOWN;
 					TurretBallastGameTest.checkP(blown3 && !((TurretRingBlockEntity) level.getBlockEntity(RACK3)).active() && level.getBlockState(RACK3.above(2)).isAir(),
 							"rack: a tick later the turret has gone off (blown off, the ring stowed) and the store that was shot through is gone from the hull [blown " + blown3 + ", cell " + level.getBlockState(RACK3.above(2)) + "]");
+					level.setBlock(TurretSupport.RIGHT_BACK.cell(SEAT, Direction.SOUTH).below(), Blocks.AIR.defaultBlockState(), 3);
 					// the sights taken away from the lone trunnions
 					for (int i = 0; i < ARMS.length; i++) {
 						level.setBlock(ARMS[i].cell(lone(i), Direction.SOUTH), Blocks.AIR.defaultBlockState(), 3);
@@ -170,6 +189,8 @@ final class TurretSupportScenes {
 					boolean none = true;
 					for (int i = 0; i < ARMS.length; i++) none &= arm(lone(i)) == TurretSupport.NONE;
 					TurretBallastGameTest.checkP(none, "support: the sights removed - every arm is gone again");
+					BlockState seat = level.getBlockState(SEAT);
+					TurretBallastGameTest.checkP(seat.getValue(TurretRegistry.SUPPORT) == TurretSupport.RIGHT_BACK && !seat.getValue(TurretRegistry.SUPPORT_SIDE), "support: the seat taken away - the tray is back under the sight [" + seat + "]");
 				});
 				Minecraft mc = Minecraft.getInstance();
 				Screenshot.grab(mc.gameDirectory, "support-turret-yaw60.png", mc.getMainRenderTarget(), c -> {});

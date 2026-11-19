@@ -3020,6 +3020,7 @@
   "crew.radaraddon.gun_hud_rounds": "Next %s | AP %s | HE %s | cartridges %s",
   "crew.radaraddon.gun_hud_loaded": "Loaded",
   "crew.radaraddon.gun_hud_loading": "Loading",
+  "crew.radaraddon.gun_hud_unloaded": "Not loaded",
   "crew.radaraddon.gun_hud_range": "Range %s | %sx",
   "crew.radaraddon.leave_not_seated": "You are not in a crew seat",
   "crew.radaraddon.drive_ai_core": "An AI core drives this vehicle - the crew does not take over",
@@ -3438,5 +3439,7 @@
   "crew.radaraddon.autoloader_no_turret": "Needs to sit on a turret structure: no turret trunnion or ring nearby (placed, but it will stay idle)",
   "message.radaraddon.limb_core.on": "This walker now runs on the new core (until the server restarts; /radar_limb core old to go back)",
   "message.radaraddon.limb_core.off": "This walker is back on the old core",
-  "message.radaraddon.limb_core.no_walker": "Not a walker: no usable legs on this ship"
+  "message.radaraddon.limb_core.no_walker": "Not a walker: no usable legs on this ship",
+  "message.radaraddon.modern_scope.autobound": "Modern scope bound to the gun mount at %s, %s, %s",
+  "message.radaraddon.modern_scope.unbound": "No gun mount or turret trunnion nearby; once a gun is built, the gunner seat (Shift) finds this scope"
 }

@@ -1043,7 +1043,7 @@ def main():
     dnet, dpk, drv, dev, dcl = (rd(x) for x in ("limb/LimbDriveNetwork.java", "limb/LimbDrivePacket.java", "limb/LimbDrive.java",
                                                 "limb/LimbDriveEvents.java", "client/LimbDriveClient.java"))
     mod = rd("RadarAddonMod.java")
-    check('new ResourceLocation("radaraddon", "limb_drive")' in dnet and 'PROTOCOL = "6";' in dnet and "() -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals" in dnet
+    check('new ResourceLocation("radaraddon", "limb_drive")' in dnet and 'PROTOCOL = "7";' in dnet and "() -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals" in dnet
           and "CHANNEL.registerMessage(0, LimbDrivePacket.class, LimbDrivePacket::encode, LimbDrivePacket::decode, LimbDrivePacket::handle," in dnet
           and "Optional.of(NetworkDirection.PLAY_TO_SERVER)" in dnet and mod.count("LimbDriveNetwork.register();") == 1
           and "CHANNEL.registerMessage(1, LimbJointsPacket.class, LimbJointsPacket::encode, LimbJointsPacket::decode, LimbJointsPacket::handle," in dnet
@@ -1053,7 +1053,7 @@ def main():
           and "CHANNEL.registerMessage(3, LimbStationPacket.class," in dnet and "CHANNEL.registerMessage(4, LimbStationStatePacket.class," in dnet
           and "LimbDrive" not in rd("network/RadarAddonNetwork.java") and "LimbJoints" not in rd("network/RadarAddonNetwork.java")
           and "LimbTentacle" not in rd("network/RadarAddonNetwork.java"),
-          "LIMB-5 / 7b / 10 / 11 / 12 / 13: its own channel radaraddon:limb_drive, protocol 6 (7b: 2; LIMB-10: 3 - the claw in id 1, the tentacle "
+          "LIMB-5 / 7b / 10 / 11 / 12 / 13: its own channel radaraddon:limb_drive, protocol 7 (7b: 2; LIMB-10: 3 - the claw in id 1, the tentacle "
           "orders id 2; LIMB-11: the station's screen id 3, the helmet's HUD id 4), registered once from the mod (main channel untouched)")
     check("buf.writeByte(m.keys);" in dpk and "buf.writeVarInt(m.seq);" in dpk and "new LimbDrivePacket(buf.readUnsignedByte(), buf.readVarInt())" in dpk
           and "this.keys = keys & LimbDriveLogic.ALL;" in dpk and "c.enqueueWork(() -> LimbDrive.receive(c.getSender(), m.keys, m.seq));" in dpk
@@ -1183,7 +1183,7 @@ def main():
     # ---- LIMB-13 (user 11-19 「gui还需要一点可视化 …… 反导系统站的gui …… 在此基础上需要创新」): the station's tactical page ----
     vpk, vsv, vsc, vscr, vcl = (rd(x) for x in ("limb/LimbStationViewPacket.java", "limb/LimbStationView.java", "client/LimbStationScope.java",
                                                 "client/LimbStationScreen.java", "client/LimbStationClient.java"))
-    check("CHANNEL.registerMessage(5, LimbStationViewPacket.class," in dnet and 'PROTOCOL = "6";' in dnet
+    check("CHANNEL.registerMessage(5, LimbStationViewPacket.class," in dnet and 'PROTOCOL = "7";' in dnet
           and "if (n > MAX_ARMS) {" in vpk and "if (t > MAX_TARGETS) {" in vpk and "throw new IllegalArgumentException(" in vpk
           and "LimbStationView.tick(e.getServer());" in sev12 and "p.containerMenu instanceof LimbStationMenu menu" in vsv
           and "lc.supportMargin(com)" in vsv and "public double supportMargin(double[] com)" in cpl
@@ -1195,6 +1195,52 @@ def main():
           "LIMB-13: the station's tactical page - id 5 server to an open station screen (protocol 6), a bad count refused, not read on; "
           "built from the crawl's plan (support margin) every few ticks; drawn with fills only (no EcsUi / ecs2: the test harness "
           "builds it); the controls hidden on it; a view only for its own station while fresh; its words in both languages")
+    # ---- LIMB-14 (user 11-19: parts invisible but solid, joints jumping, clipping, "too heavy", base / claw placed backwards) ----
+    jpk, jcl, ltn, lbe, lcl, lpr, crr, lops, lanc, ind14 = (rd(x) for x in ("limb/LimbJointsPacket.java", "limb/LimbJointsClient.java",
+        "limb/LimbTentacle.java", "limb/LimbBaseBlockEntity.java", "limb/LimbTentacleClearance.java", "limb/art/LimbPartRender.java",
+        "client/CranePartRenderer.java", "limb/LimbTentacleOps.java", "limb/LimbTentacleAnchor.java", "vs2/VsFootInducer.java"))
+    check("buf.writeFloat(m.speeds[i]);" in jpk and "buf.writeByte(m.flags[i]);" in jpk and "speeds[i] = buf.readFloat();" in jpk
+          and "flags[i] = buf.readByte();" in jpk and "base.coreSpeed(Float.isFinite(m.speeds[i]) ? m.speeds[i] : Double.NaN);" in jcl
+          and "base.coreContact((m.flags[i] & LimbJointsPacket.CONTACT) != 0);" in jcl and "new float[] {(float) speed}" in ltn,
+          "LIMB-14: the joints packet carries each limb's speed and contact flag (protocol 7) - the client turns at the server's speed")
+    check("double[] out = smooth.step(t, coreSpeed);" in lbe and "if (claw && core && !coreContact && !anyOut()) {" in lbe
+          and "LimbTentacleClearance.keep(level, worldPosition, facing().get2DDataValue(), hinges, s, boundParts(), smooth);" in lbe
+          and "cells.size() - 1" in lcl and "s.revert(" in lcl and "public void revert(int i, double v)" in rd("crane/rig/CraneRigServo.java"),
+          "LIMB-14: a tentacle's joints follow through the damped spring (both sides); its segments (not the claw's) stop against "
+          "solid blocks unless the task strikes / presses; the servo's revert keeps the previous tick")
+    check("pass |= stuck >= PASS_AFTER;" in ltn and "be.coreContact(clearanceOff());" in ltn and "clearanceOff() ? LimbJointsPacket.CONTACT : 0" in ltn
+          and "return contact() || pass;" in ltn and "LimbTentacleClearance.idle(worldPosition);" in lbe
+          and "held += fix >= 0 ? slid + pin(" in lcl and "slid = moved2;" in lcl
+          and "detour = false;   // a strike / press goes where it is aimed" in ltn and "blocked = 0;   // a new task" in ltn,
+          "LIMB-14: an arm held back PASS_AFTER ticks in one task is let through (both sides told) - never left stuck; a tick not "
+          "tried leaves no stale count for the detour")
+    check("ContraptionRenderDispatcher.renderFromEntity(part, c, buffers);" in lpr and "RenderLevelStageEvent.Stage.AFTER_ENTITIES" in lpr
+          and "LimbHingeRender.render(part, pt, ms, buffers, light);" in lpr and "LimbPartRender.rendered(entity);" in crr,
+          "LIMB-14: a part whose renderer never ran gets Create's render info made; a first part not drawn: its hinges / claw drawn for it")
+    check("getHorizontalDirection().getOpposite()" in rd("limb/LimbBaseBlock.java")
+          and "getNearestLookingDirection().getOpposite()" in rd("limb/LimbClawBlock.java"),
+          "LIMB-14: the limb base and the claw are placed facing the player (turned 180 from before)")
+    check('say(p, "too_heavy")' not in lops and "VsPhysics.mass(" not in lops and "inertiaMassOrNaN(target)" in ltn
+          and "LimbTentacleAnchor.pairHang(" in ltn and "here.worldHolds(pos.asLong()) > 0" in ltn and "PAIR_HEAVIER * Math.max(mt, mo)" in ltn
+          and "max = Math.min(max, capKg * g);" in lanc and "public int worldHolds(long except)" in ind14,
+          "LIMB-14: no weight rule on lifting a ship - one rope pulls both (reduced mass, at most 0.4 of the heavier's weight); "
+          "a hull another tentacle holds on the world is not pulled")
+    # ---- LIMB-14b (user 11-19 #4 a joint / base by blocks going black, #5 blocks put out from a ship not drawn) ----
+    hm, hb = rd("limb/art/LimbHingeModel.java"), rd("limb/LimbHingeBlock.java")
+    gr = rd("server/vsr/ShipChunkGrowthResend.java")
+    check("int solid = solidSides(level, pos);" in hm and "relit.computeIfAbsent(solid, this::relight)" in hm
+          and "if ((solid & 1 << d.get3DDataValue()) != 0 && onFace(q, d)) {" in hm and "new BakedQuad(q.getVertices(), q.getTintIndex(), to," in hm
+          and "isSolidRender(level, n)" in hm,
+          "LIMB-14b: a limb base / hinge model quad facing a solid neighbour reads its light from an open side; one flat on that face is not drawn")
+    check("return d.isEmpty() ? Shapes.empty() : Shapes.create(d.bounds());" in hb
+          and "public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {" in hb
+          and "return voxels(size(), facing(state).get2DDataValue(), cell(state));" in hb,
+          "LIMB-14b: a hinge's outline is one box (its cell's bounds); its collision keeps the 2 px voxels")
+    check("@Mod.EventBusSubscriber(modid = \"radaraddon\")" in gr and "static final int[] AFTER_TICKS = {20, 60, 200};" in gr
+          and "new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null)" in gr
+          and "} else if (filled.add(c) && !fresh && !first) {" in gr and "ShipChunkResendServer.autoEnabled" in gr
+          and "chunk = level.getChunk(cx, cz);" in gr,
+          "LIMB-14b: a ship grown into a new shipyard chunk has it re-sent (vanilla packet, 1 / 3 / 10 s; VSR-1's auto switch)")
     rcv = body(drv, "public static void receive(ServerPlayer p, int keys, int seq)")
     check("!(p.getVehicle() instanceof SeatEntity seat)" in rcv and "if (ship == null) {" in rcv and "LimbWalk.legs(level, at).isEmpty()" in rcv
           and "LimbDriveLogic.fresh(now, d.lastTick)" in rcv and "return;   // someone else drives it" in rcv

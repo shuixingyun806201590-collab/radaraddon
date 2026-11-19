@@ -112,6 +112,11 @@ public class ScopeM1Checks {
 
     // ---- 4.1 #4 CrewM1ReticleTest (1280 x 720 -> D = 662)
     ok(CrewM1Reticle.diameter(720) == 662, "4: D = 662 at 720 high");
+    { // user 11-19: the range box inside the lower field, clear of its edge
+      int rb = CrewM1Reticle.readoutBottom(640, 360, 48);
+      double rr = CrewM1Reticle.diameter(360) / 2.0, dx = 48, dy = rb - 180;
+      ok(rb < 180 + rr && Math.sqrt(dx * dx + dy * dy) <= rr - CrewM1Reticle.READOUT_MARGIN + 1e-9 && rb > 180 + rr - 20 && rb < 360,
+         "user 11-19: the range box's bottom corners inside the field, " + CrewM1Reticle.READOUT_MARGIN + " clear of the edge, on screen (bottom " + rb + ")"); }
     List<int[]> L = CrewM1Reticle.lines(1280, 720);
     int[] top = L.get(0), left = L.get(2);
     int side = top[2] - top[0];
@@ -191,6 +196,20 @@ public class ScopeM1Checks {
     int[][] rev = {{3, 70, 1}, {5, 64, 9}};
     ok(two[CrewScopePick.lowest(two)][0] == 3 && rev[CrewScopePick.lowest(rev)][0] == 3, "8b: two modern scopes -> the lowest position, either scan order");
     ok(!CrewScopePick.counts(true, true) && CrewScopePick.counts(true, false) && !CrewScopePick.counts(false, false), "8b/L3: a weapon-station (rcws) scope never counts");
+
+    // ---- user 11-19 ("自动识别炮镜位置"): an unbound scope belongs to the mount it would auto-bind to
+    // paota.nbt: scope (6,3,0), trunnion (5,2,1); a second gun's mount further off; radius 12 as the block's BIND_RADIUS
+    int[] sc = {6, 3, 0};
+    int[][] mm = {{12, 2, 0}, {5, 2, 1}, {6, 3, 30}};
+    ok(CrewScopePick.bindTarget(sc, mm, 12) == 1, "autobind: the nearest scope mount in reach (paota's trunnion, not the farther gun)");
+    ok(CrewScopePick.bindTarget(sc, new int[][]{{6, 3, 30}, {6, 3, -13}}, 12) == -1 && CrewScopePick.bindTarget(sc, new int[0][], 12) == -1
+        && CrewScopePick.bindTarget(sc, new int[][]{null, {7, 3, 0}}, 12) == 1, "autobind: none in the radius cube -> -1 (nulls skipped)");
+    ok(CrewScopePick.bindTarget(sc, new int[][]{{7, 3, 0}, {5, 3, 0}}, 12) == 1 && CrewScopePick.bindTarget(sc, new int[][]{{5, 3, 0}, {7, 3, 0}}, 12) == 0,
+        "autobind: a tie -> the lowest position, either scan order");
+    ok(CrewScopePick.bindTarget(sc, new int[][]{{14, 11, 8}}, 12) == -1 && CrewScopePick.bindTarget(sc, new int[][]{{14, 3, 0}}, 12) == 0,
+        "autobind: inside the cube but beyond radius^2 + 1 -> none (as the block's own findNearestMount)");
+    ok(CrewScopePick.countsUnbound(false, false, true) && !CrewScopePick.countsUnbound(true, false, true) && !CrewScopePick.countsUnbound(false, true, true)
+        && !CrewScopePick.countsUnbound(false, false, false), "autobind: only an unbound, non-weapon-station scope that binds to THIS mount");
 
     // ---- 4.1 #8c CrewZeroRouteTest
     int[] m1 = CrewLaser.routeZero(true, 350, 200, 120, 510);

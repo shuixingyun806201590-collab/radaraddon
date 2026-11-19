@@ -52,6 +52,32 @@ public final class TurretEyeRules {
         return offset(start, bore, up, len);                  // never clear: at the muzzle
     }
 
+    /**
+     * User 11-19 ("炮镜和炮不像是同轴的; 为什么非得在炮管上方，而不是炮镜的实际位置然后再伸长"): a scope's eye - from the scope
+     * itself ({@code start}) pushed forward along {@code dir} (the bore, unit) only as far as needed: past the LAST turret cell
+     * on that line within {@code max} blocks (the scope's own cell, a front plate; an air pocket inside a closed turret is
+     * not outside), then the first point whose surroundings ({@link #CLEAR}) are free. The lateral / vertical offset of the
+     * scope from the bore is kept. Null when no such point within {@code max} (the caller falls back).
+     */
+    public static double[] ahead(double[] start, double[] dir, double max, Solid solid) {
+        double m = Double.isFinite(max) ? Math.max(0, max) : 0;
+        int n = (int) Math.ceil(m / STEP);
+        int from = 0;
+        for (int i = n; i >= 0; i--) {
+            double t = Math.min(m, i * STEP);
+            if (solid.at(start[0] + dir[0] * t, start[1] + dir[1] * t, start[2] + dir[2] * t)) {
+                from = i + 1;
+                break;
+            }
+        }
+        for (int i = from; i <= n; i++) {
+            double t = Math.min(m, i * STEP);
+            double[] e = {start[0] + dir[0] * t, start[1] + dir[1] * t, start[2] + dir[2] * t};
+            if (clear(e, solid)) return e;
+        }
+        return null;
+    }
+
     /** The bore point at {@code t}, {@link #AHEAD} on and {@link #LIFT} up. */
     public static double[] offset(double[] start, double[] bore, double[] up, double t) {
         double a = t + AHEAD;

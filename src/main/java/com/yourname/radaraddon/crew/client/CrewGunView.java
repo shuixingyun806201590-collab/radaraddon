@@ -13,6 +13,7 @@ import com.yourname.radaraddon.crew.CrewGunStatusPacket;
 import com.yourname.radaraddon.crew.CrewLaseResultPacket;
 import com.yourname.radaraddon.crew.CrewNetwork;
 import com.yourname.radaraddon.crew.CrewSeatEntity;
+import com.yourname.radaraddon.crew.CrewSightRules;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -102,6 +103,27 @@ public final class CrewGunView {
     private static volatile CrewLaseResultPacket lase;
     private static long laseAt = Long.MIN_VALUE;
 
+    // ---- user 11-19: "第三人称也支持开炮"
+    /** The seated gunner lays and fires from third person (the sight closed; {@link CrewSightRules#thirdPerson}). */
+    private static volatile boolean third;
+    /** Third person: the world point under the screen centre (last tick; the line's far end when nothing is hit). */
+    @Nullable
+    private static volatile Vec3 thirdAim;
+    /** The camera type before the sight opened from third person (restored when it closes); null = none to restore. */
+    @Nullable
+    private static net.minecraft.client.CameraType camBefore;
+
+    /** Third person lays the gun now (the sight closed). */
+    public static boolean thirdPerson() {
+        return third && !broken;
+    }
+
+    /** Third person: the world point under the screen centre the gun lays on; null if none. */
+    @Nullable
+    public static Vec3 thirdAim() {
+        return thirdAim;
+    }
+
     /** This frame the gun sight owns the camera. */
     public static boolean active() {
         return active && !broken;
@@ -182,9 +204,17 @@ public final class CrewGunView {
         return o != null && o.present() && s != null && s.shipId == opticsShip ? o : null;
     }
 
+    /** The gun's optics for the status's ship whether or not a scope hangs on it (the breech round's ballistics, the gun entity); null if none. */
+    @Nullable
+    static CrewGunOptics opticsAny() {
+        CrewGunOptics o = optics;
+        CrewGunStatusPacket s = last;
+        return o != null && s != null && s.shipId == opticsShip ? o : null;
+    }
+
     /** CREW-P3S: traversing by hand (WASD) now. */
     public static boolean manual() {
-        return manual && active();
+        return manual && (active() || thirdPerson());
     }
 
     public static double sensitivity() {
@@ -244,6 +274,7 @@ public final class CrewGunView {
         boolean seated = mc.player.getVehicle() instanceof CrewSeatEntity;
         if (!seated) {
             if (active) close(mc, null);
+            if (third) setThird(mc, false);
             held = 0;
             optics = null;                                       // CREW-P3S: off the seat - the sight state goes
             manual = false;
@@ -258,13 +289,21 @@ public final class CrewGunView {
             if (CrewGunRules.shift(held, true) == CrewGunRules.SHIFT_TAP) toggle(mc);
             held = 0;
         }
-        while (CrewGunKeys.AMMO.consumeClick()) if (active) ammoSeq++;
+        // user 11-19: third person (the sight closed, a detached camera, the gun ours) lays and fires like the sight
+        CrewGunStatusPacket st = last;
+        boolean fresh = st != null && mc.level.getGameTime() - lastAt <= STATUS_FRESH;
+        boolean want = CrewSightRules.thirdPerson(true, active, mc.screen != null, !mc.options.getCameraType().isFirstPerson(),
+                fresh ? st.state : -1, fresh && (st.flags & CrewGunStatusPacket.F_SIGHT) != 0);
+        if (want != third) setThird(mc, want);
+        if (third) thirdAim = aimUnderCentre(mc);
+        boolean control = active() || thirdPerson();
+        while (CrewGunKeys.AMMO.consumeClick()) if (control) ammoSeq++;
         m1Keys(mc);
-        while (CrewGunKeys.AIM_MODE.consumeClick()) if (active()) setManual(mc, !manual);
-        if (active() && manual) steer(mc);
+        while (CrewGunKeys.AIM_MODE.consumeClick()) if (control) setManual(mc, !manual);
+        if (control && manual) steer(mc);
         // CREW-P3T: an autocannon fires while the button is held - the press repeats every tick (the server renews its trigger)
-        if (active() && mc.screen == null && mc.options.keyAttack.isDown() && autoGun(mc)) fireSeq++;
-        if (active) send(mc, true);
+        if (control && mc.screen == null && mc.options.keyAttack.isDown() && autoGun(mc)) fireSeq++;
+        if (active || third) send(mc, true);
     }
 
     /**
@@ -277,6 +316,57 @@ public final class CrewGunView {
         if (o == null || o.poceId() < 0 || s == null || s.shipId != opticsShip || mc.level == null) return false;
         return mc.level.getEntity(o.poceId()) instanceof PitchOrientedContraptionEntity p
                 && p.getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption;
+    }
+
+    /** Third-person control on / off (off: the server is told once that nobody lays, as when the sight closes). */
+    static void setThird(Minecraft mc, boolean on) {
+        third = on;
+        if (!on) {
+            thirdAim = null;
+            if (!active) {
+                send(mc, false);
+                manual = false;
+            }
+        }
+        RadarAddonMod.LOGGER.info("[CREW] third-person gun control {}", on ? "on" : "off");
+    }
+
+    /**
+     * Third person: what is under the screen centre - the camera's line, {@link CrewSightRules#THIRD_RAY} long, against blocks
+     * and other ships (the own vehicle skipped) and entities not riding the own vehicle; the line's far end when nothing is hit.
+     */
+    @Nullable
+    static Vec3 aimUnderCentre(Minecraft mc) {
+        CrewGunStatusPacket s = last;
+        if (s == null || mc.level == null || mc.player == null) return null;
+        net.minecraft.client.Camera cam = mc.gameRenderer.getMainCamera();
+        Vec3 from = cam.getPosition();
+        org.joml.Vector3f lv = cam.getLookVector();
+        Vec3 look = new Vec3(lv.x(), lv.y(), lv.z());
+        if (look.lengthSqr() < 1e-8) return null;
+        Vec3 to = from.add(look.normalize().scale(CrewSightRules.THIRD_RAY));
+        Vec3 hit = to;
+        try {
+            net.minecraft.world.phys.BlockHitResult b = org.valkyrienskies.mod.common.world.RaycastUtilsKt.clipIncludeShips(mc.level,
+                    new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                            net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player), true, s.shipId);
+            if (b != null && b.getType() != net.minecraft.world.phys.HitResult.Type.MISS) hit = b.getLocation();
+        } catch (RuntimeException | LinkageError ex) {
+            // VS's ship-aware clip unavailable: the line's far end (blocks only would hit the own hull)
+        }
+        net.minecraft.world.phys.EntityHitResult eh = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(mc.player, from, hit,
+                new net.minecraft.world.phys.AABB(from, hit).inflate(1), e -> e.isPickable() && !e.isSpectator() && !ownVehicle(mc, e, s.shipId),
+                from.distanceToSqr(hit));
+        return eh != null ? eh.getLocation() : hit;
+    }
+
+    /** An entity riding one of the own vehicle's crew seats (the gunner included): not a target. */
+    static boolean ownVehicle(Minecraft mc, Entity e, long shipId) {
+        if (e == mc.player) return true;
+        if (!(e.getVehicle() instanceof CrewSeatEntity se)) return false;
+        Object ship = VsPhysics.shipAt(mc.level, se.blockPosition());
+        if (ship == null) ship = VsPhysics.entityShip(se);
+        return ship != null && VsPhysics.shipId(ship) == shipId;
     }
 
     static void toggle(Minecraft mc) {
@@ -296,6 +386,12 @@ public final class CrewGunView {
         }
         active = true;
         manual = false;
+        third = false;                                           // the sight takes over from third person (user 11-19)
+        thirdAim = null;
+        if (!mc.options.getCameraType().isFirstPerson()) {       // the sight looks from the eye: first person while it is open
+            camBefore = mc.options.getCameraType();
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+        }
         CrewGunOptics o = scope();
         if (o != null) mag = o.magDefault();
         RadarAddonMod.LOGGER.info("[CREW] gun sight open (ship {}{})", s.shipId, o == null ? "" : ", T0 scope " + o.reticle());
@@ -312,6 +408,10 @@ public final class CrewGunView {
         sendDump = false;
         m1Zoom = 0;
         CrewScopeZero.reset();                                   // user 11-18: no zero request pending
+        if (camBefore != null) {                                 // back to the third-person view the sight was opened from
+            mc.options.setCameraType(camBefore);
+            camBefore = null;
+        }
         if (key != null && mc.player != null) mc.player.displayClientMessage(Component.translatable(key), true);
         RadarAddonMod.LOGGER.info("[CREW] gun sight closed{}", key == null ? "" : " (" + key + ")");
     }
@@ -329,9 +429,18 @@ public final class CrewGunView {
                 byHand = false;                                  // no ship attitude this tick: the plain view (P3)
             }
         }
+        boolean thirdNow = view && !active && third;
+        if (thirdNow && !byHand) {                               // user 11-19: the line from the sight point to what is under the screen centre
+            Vec3 eye = sightWorld(mc), at = thirdAim;
+            double[] a = eye == null || at == null ? null : CrewGunRules.worldAngles(new double[]{at.x - eye.x, at.y - eye.y, at.z - eye.z});
+            if (a != null) {
+                yaw = (float) a[0];
+                pitch = (float) a[1];
+            }
+        }
         boolean m1 = view && m1Open();
         CrewNetwork.sendToServer(new CrewGunPacket(++seq, view, yaw, pitch, fireSeq, ammoSeq, byHand, m1 && sendLase, m1 && sendDump,
-                m1 && lastReturn));
+                m1 && lastReturn, thirdNow));
         sendLase = false;
         sendDump = false;
     }
@@ -512,12 +621,16 @@ public final class CrewGunView {
             Vec3 attach = poce.toGlobalVector(CannonScopeAttachments.localAttachOnPoce(poce.getInitialOrientation(), o.side()), pt);
             eye = attach.add(look.scale(CannonScopeAttachments.EYE_FORWARD));
         }
-        // user 11-18: on a turret the modern scope's offsets do not apply (they sat inside the turret) and a T0 eyepiece is
-        // kept only while clear of the turret's cells - else where the barrel leaves the turret (the server's sight point too)
+        // user 11-19 ("炮镜的实际位置然后再伸长"): on a turret the view starts at the scope itself - a modern scope block at its
+        // own cell, a T0 scope at its eyepiece - pushed forward along the bore only past the turret's cells, the scope's offset
+        // from the bore kept (TurretGunBackend.sightLocal: the same walk); the barrel exit only when that cannot be read
         com.yourname.radaraddon.turret.TurretRingBlockEntity ring = TurretEye.ringOf(poce);
-        if (ring != null && (o.m1() || eye == null || !TurretEye.clear(ring, eye, pt))) {
-            Vec3 auto = TurretEye.eye(ring, poce, pt);
-            if (auto != null) eye = auto;
+        if (ring != null) {
+            com.yourname.radaraddon.turret.TurretTrunnionBlockEntity tr = TurretEye.trunnionOf(poce);
+            net.minecraft.core.BlockPos cell = o.m1() && tr != null ? TurretEye.modernScopeCell(ring, tr.getBlockPos()) : null;
+            Vec3 base = cell != null ? TurretEye.scopeCellEye(ring, cell, pt) : eye;
+            Vec3 own = TurretEye.scopeEye(ring, poce, base, pt);
+            eye = own != null ? own : TurretEye.eye(ring, poce, pt);
         }
         return gunFrameToWorld(mc, eye);
     }
@@ -651,7 +764,7 @@ public final class CrewGunView {
 
     @SubscribeEvent
     public static void interact(InputEvent.InteractionKeyMappingTriggered e) {
-        if (!active()) return;
+        if (!active() && !thirdPerson()) return;                 // user 11-19: third person fires too
         if (e.isAttack()) fireSeq++;
         e.setSwingHand(false);
         e.setCanceled(true);
@@ -665,6 +778,9 @@ public final class CrewGunView {
     @SubscribeEvent
     public static void loggingOut(ClientPlayerNetworkEvent.LoggingOut e) {
         active = false;
+        third = false;
+        thirdAim = null;
+        camBefore = null;
         last = null;
         held = 0;
         seq = 0;                                                // the server forgets the old sequence too (8.3 M3)

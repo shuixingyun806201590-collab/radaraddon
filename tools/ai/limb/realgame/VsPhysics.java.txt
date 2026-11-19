@@ -1,6 +1,11 @@
 package com.yourname.radaraddon.vs2;
 
 import javax.annotation.Nullable;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -152,6 +157,26 @@ public final class VsPhysics {
 			throw new IllegalStateException("mass of " + ship, e);
 		}
 	}
+	/** LIMB-14: as the mod's VsPhysics#inertiaMassOrNaN - the real mass (kg), NaN unreadable. */
+	public static double inertiaMassOrNaN(@Nullable Object ship) {
+		if (ship == null) {
+			return Double.NaN;
+		}
+		try {
+			Object in = ship.getClass().getMethod("getInertiaData").invoke(ship);
+			java.lang.reflect.Method gm;
+			try {
+				gm = in.getClass().getMethod("getMass");
+			} catch (NoSuchMethodException e) {
+				gm = in.getClass().getMethod("getShipMass");
+			}
+			Object m = gm.invoke(in);
+			return m instanceof Number n && n.doubleValue() > 0 && Double.isFinite(n.doubleValue()) ? n.doubleValue() : Double.NaN;
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			return Double.NaN;
+		}
+	}
+
 	/** LIMB-11: every ship of the level (VS's own list). */
 	public static java.util.List<Object> allShips(Level level) {
 		java.util.List<Object> out = new java.util.ArrayList<>();
@@ -192,4 +217,70 @@ public final class VsPhysics {
 		Long id = d.getLastShipStoodOn();
 		return d.getTicksSinceStoodOnShip() == 0 && id != null ? shipById(entity.level(), id) : null;
 	}
+	// ---- LIMB-14b: the real methods, copied as they are (ShipChunkGrowthResend) ----
+
+   public static boolean isLiveLevel(Level level) {
+      return level != null && VS2ReflectionHelper.isLiveMinecraftLevel(level);
+   }
+
+   /** ShipWorld spans dimensions. Destructive queries and observer access require a known matching identity. */
+   public static boolean isShipInDimension(Level level, @Nullable Object ship) {
+      if (!isLiveLevel(level) || ship == null) return false;
+      try {
+         Method claim = ReflectCache.publicMethod(ship.getClass(), "getChunkClaimDimension");
+         Method current = ReflectCache.publicMethod(level.getClass(), "getDimensionId");
+         if (claim == null || current == null) return false;
+         Object a = claim.invoke(ship), b = current.invoke(level);
+         return a instanceof String && b instanceof String && a.equals(b);
+      } catch (ReflectiveOperationException | RuntimeException unavailable) { return false; }
+   }
+
+   /** VS dimension id of this level, else its registry key, or null. */
+   @Nullable
+   public static String levelDimension(@Nullable Level level) {
+      if (level == null) return null;
+      try {
+         Method current = ReflectCache.publicMethod(level.getClass(), "getDimensionId");
+         Object b = current == null ? null : current.invoke(level);
+         if (b instanceof String s && !s.isEmpty()) return s;
+      } catch (ReflectiveOperationException | RuntimeException unavailable) { }
+      return level.dimension() == null ? null : level.dimension().location().toString();
+   }
+
+   /**
+    * VSR-1: shipyard chunks VS keeps active for this ship, as {@code ChunkPos.asLong}; client or server. Read through
+    * {@code IShipActiveChunksSet.forEach(IntBinaryConsumer)} so VS's own key packing is not assumed. Empty when unknown.
+    * Unlike {@link #localBounds} this stays current on the client: VS 2.3 core keeps the client ship AABB at its
+    * creation value (the delta handler restores the old one) while the active set follows the server.
+    */
+   public static long[] activeChunks(@Nullable Object ship) {
+      return ShipActiveChunksReader.read(ship);
+   }
+
+   /** VSR-1: players VS core counts as watching this shipyard chunk (server only); empty when unknown. */
+   public static List<net.minecraft.server.level.ServerPlayer> playersWatchingShipChunk(ServerLevel level, int chunkX,
+                                                                                        int chunkZ) {
+      if (!isLiveLevel(level)) return Collections.emptyList();
+      try {
+         Method world = ReflectCache.publicMethod(level.getClass(), "getShipObjectWorld");
+         Object shipWorld = world == null ? null : world.invoke(level);
+         String dim = levelDimension(level);
+         Method watching = shipWorld == null ? null : ReflectCache.publicMethod(shipWorld.getClass(),
+            "getIPlayersWatchingShipChunk", int.class, int.class, String.class);
+         Object it = watching == null || dim == null ? null : watching.invoke(shipWorld, chunkX, chunkZ, dim);
+         if (!(it instanceof java.util.Iterator<?> iter)) return Collections.emptyList();
+         List<net.minecraft.server.level.ServerPlayer> out = new ArrayList<>();
+         while (iter.hasNext()) {
+            Object player = iter.next();
+            Method ref = player == null ? null : ReflectCache.publicMethod(player.getClass(), "getPlayerEntityReference");
+            Object r = ref == null ? null : ref.invoke(player);
+            Object entity = r instanceof java.lang.ref.Reference<?> weak ? weak.get() : null;
+            if (entity instanceof net.minecraft.server.level.ServerPlayer sp) out.add(sp);
+         }
+         return out;
+      } catch (ReflectiveOperationException | RuntimeException unavailable) {
+         return Collections.emptyList();
+      }
+   }
+
 }

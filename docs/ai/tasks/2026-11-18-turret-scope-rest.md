@@ -53,4 +53,25 @@
 - 整合线的 `CranePartRenderer` 新引用了 `limb/art/LimbHingeRender`，炮塔容器测试台因此编不过；在 `tools/ai/turret/realgame/build.sh.txt` 里加了空替身（只动测试台）。
 - 合并后复跑（运行已验·容器）：支撑臂 + 弹药架 10 过 0 败（[日志](evidence/turret-scope-rest/support-rack-run4-merged-log.txt)）；原有全套 162 过 0 败（[日志](evidence/turret-scope-rest/turret-test-run42-main-suite-merged-log.txt)）；纯测试 94 过 0 败。
 
+## 返修：支撑臂穿过炮手（用户 11-19 截图，CREW 转达；分支 `fix/turret-scope-rest-seat`，基于整合线 `f2e5ab3ad`）
+- **问题**：炮镜正下方是炮手座时，底托的托盘和横梁（炮镜格底面附近）正好穿过坐着的炮手的上半身。
+- **改法**：耳轴新增方块状态 `support_side`（布尔，默认 false，只追加）。炮镜正下方那格是方块标签 `radaraddon:turret_crew_space`（三种乘员座、`crew_seat_loader`、`#create:seats`，都写可选）时置 true，支撑臂换成**侧面夹持**：沿炮镜格靠炮一侧的一根横轨（栓在轴承座上）+ 跨炮镜格前后两面的两只夹爪，全部在 y 25..27（炮镜格内 0.56–0.69 高）。没有座位时仍是底托。检测和底托共用同一个每 10 刻的检查。
+- **乘员空间**：座位那一格 + 炮镜格下半格（y < 24）这一列。生成器里有 `grip_clear` 检查：夹持模型任何部件落进这一列就中止生成。
+- **验证（运行已验·容器，[日志](evidence/turret-scope-rest/support-run6-seat-grip-log.txt)，13 过 0 败）**：标签方块（橡木楼梯代替座位）放在炮镜下 → `support=right_back, support_side=true`；拿走 → `support_side=false`；其余六个位置无座位时都是底托。[截图](evidence/turret-scope-rest/support-seat-grip.png)：夹持臂在"座位"上方的炮镜格上半部，座位那一列里没有部件。原有容器全套第 43 轮 162 过 0 败（[日志](evidence/turret-scope-rest/turret-test-run43-main-suite-seat-fix-log.txt)）。
+- **没验 / 运行待验**：
+  - 容器测试模组里没有乘员座和现代炮镜，**"坐上炮手座、第三人称和侧面截图确认不穿人"做不了**，要在游戏里用 paota 原布局看。
+  - 轴承座本体（原有固定炮架）在炮正右 / 正左那一格里伸进 3 px（x 17..19，y 19..29）。炮镜和座位在炮的**正侧面**（不是斜后）时，这 3 px 仍在座位那一列里——这是耳轴本体，不是支撑臂，本次没动。paota 布局是斜后，不受影响。
+  - **已激活的炮塔要收起再激活一次**才换成夹持臂（激活期间画的是占位格，带着激活那一刻的状态）。
+
+## 自己按用户布局搭出来看（用户 11-19："你自己组装看看呢"）
+- **怎么搭的**：测试模组里加了两个只管外观的替身方块，用**真的** ID、方块状态文件、模型和贴图：`radaraddon:cannonscope_2`、`radaraddon:crew_seat_gunner`。按 paota 的相对位置摆：耳轴朝西，炮镜在炮格的右后（朝东），炮手座在炮镜正下方（朝西）。坐着的人用僵尸猪灵（人形、身高与乘员相同、颜色与沙色涂装区分得开）骑一个隐形标记，摆到模组实际画人的高度：
+  - 乘员：座位实体 +0.35、骑乘偏移 +0.15、渲染下移 0.85 → 脚在座位格底面下 0.35；
+  - 玩家：骑乘偏移 −0.35、不下移 → 脚在座位格底面上 0.15。
+- **看到并改掉的两个问题**：
+  1. **支撑臂侧面发黑**。原因：上一版把耳轴方块状态文件改成 multipart，第一段是空的 `carried` 模型；multipart 的平滑光照取自第一段，于是平滑光照被重新打开，伸出本格的部件全部发黑——TURRET-L1 修过的毛病回来了，**而且已经随上一版进了整合线**。改：multipart 第一段改成炮架（`ambientocclusion: false`），`turret_trunnion_carried.json` 也加上 `ambientocclusion: false`。
+  2. **夹持臂的形状**。第一版是"横轨 + 前后两只夹爪"，乘员高度没问题，但坐着的玩家头在炮镜格上方，夹爪像项圈一样围着脖子。改成只留**靠炮口那一面的一只夹爪**（炮手的镜子目镜朝座位，镜体就在这一面），高度抬到 y 27.5..30.5（轴承座顶上）。头的侧面和后面都没有部件。
+- **结果**（[总览](evidence/turret-scope-rest/paota-seated-overview.png)，上排乘员高度：侧面 / 侧后 / 俯视；下排玩家高度：侧面 / 侧后；单张 `paota-*.png` 同目录）：两种高度下都没有部件穿过坐着的人，也没有部件围住头颈。
+- **改完后复跑（运行已验·容器）**：支撑臂检查 13 过 0 败（[日志](evidence/turret-scope-rest/support-run7-final-log.txt)）；原有全套 162 过 0 败（[日志](evidence/turret-scope-rest/turret-test-run44-main-suite-final-log.txt)）；纯测试 94 过。
+- **仍然不是真的**：人形是替身，不是真的乘员实体和真的座位实体；炮和炮塔没有搭（只搭了耳轴、炮镜、座位三格）。真布局请 CREW 的测试台或游戏里再看一眼。
+
 ## 审查结论（审查者填）

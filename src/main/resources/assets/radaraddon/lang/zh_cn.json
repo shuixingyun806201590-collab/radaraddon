@@ -3082,6 +3082,7 @@
   "crew.radaraddon.gun_hud_rounds": "下一发 %s ｜ 穿甲 %s ｜ 高爆 %s ｜ 药筒 %s",
   "crew.radaraddon.gun_hud_loaded": "已装填",
   "crew.radaraddon.gun_hud_loading": "装填中",
+  "crew.radaraddon.gun_hud_unloaded": "未装填",
   "crew.radaraddon.gun_hud_range": "距离 %s 格 ｜ %s 倍",
   "crew.radaraddon.leave_not_seated": "你没有坐在乘员座上",
   "crew.radaraddon.drive_ai_core": "这辆车由 AI 核心驾驶，车组不接手",
@@ -3499,5 +3500,7 @@
   "crew.radaraddon.autoloader_no_turret": "需要装在炮塔结构上：附近没找到炮塔耳轴或座圈（放下了，但不会工作）",
   "message.radaraddon.limb_core.on": "这台步行机已切到新核心（重启服务端前有效；/radar_limb core old 切回）",
   "message.radaraddon.limb_core.off": "这台步行机已切回旧核心",
-  "message.radaraddon.limb_core.no_walker": "不是步行机：这条船上没有可用的腿"
+  "message.radaraddon.limb_core.no_walker": "不是步行机：这条船上没有可用的腿",
+  "message.radaraddon.modern_scope.autobound": "现代炮镜已自动绑定到 %s, %s, %s 的炮座",
+  "message.radaraddon.modern_scope.unbound": "附近没有炮座或炮塔耳轴；装好炮后，炮手座按 Shift 会自动识别这具炮镜"
 }

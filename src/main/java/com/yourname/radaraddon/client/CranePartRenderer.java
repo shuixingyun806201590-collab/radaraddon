@@ -37,6 +37,7 @@ public class CranePartRenderer extends ContraptionEntityRenderer<CranePartEntity
 	public void render(CranePartEntity entity, float yaw, float partialTicks, PoseStack ms, MultiBufferSource buffers,
 			int overlay) {
 		super.render(entity, yaw, partialTicks, ms, buffers, overlay);
+		com.yourname.radaraddon.limb.art.LimbPartRender.rendered(entity);   // LIMB-14: parts this renderer never reaches are drawn there
 		CraneRigRenderer.render(entity, partialTicks, ms, buffers);
 		com.yourname.radaraddon.limb.art.LimbHingeRender.render(entity, partialTicks, ms, buffers, overlay);   // LIMB-4: hinges per joint angle
 		com.yourname.radaraddon.limb.art.LimbClawRender.render(entity, partialTicks, ms, buffers, overlay);   // LIMB-10: a tentacle's claw per its opening

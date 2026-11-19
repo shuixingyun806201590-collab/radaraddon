@@ -46,4 +46,21 @@ public final class CrewAmmoRules {
     public static int chambered(boolean loaded, int lastShotKind) {
         return loaded && (lastShotKind == AP || lastShotKind == HE) ? lastShotKind : NONE;
     }
+
+    /**
+     * User 11-19 (the sight said "AP 0 / HE 0 / charges 0, loading, no ammunition" with a full carousel): rounds by kind over
+     * every store of the gun's turret - the carousel's cassettes (projectiles AP / HE, charges), racks and chests in it - as
+     * {ap, he, carts}; {@code kinds[i]} the kind of stack i ({@link #AP} / {@link #HE} / {@link #CARTRIDGE}, anything else not
+     * counted), {@code counts[i]} its size.
+     */
+    public static int[] tally(int[] kinds, int[] counts) {
+        int[] n = new int[3];
+        for (int i = 0; kinds != null && counts != null && i < Math.min(kinds.length, counts.length); i++) {
+            int c = Math.max(0, counts[i]);
+            if (kinds[i] == AP) n[0] += c;
+            else if (kinds[i] == HE) n[1] += c;
+            else if (kinds[i] == CARTRIDGE) n[2] += c;
+        }
+        return n;
+    }
 }

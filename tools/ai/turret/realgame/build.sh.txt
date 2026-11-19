@@ -51,9 +51,22 @@ public final class LimbHingeRender {
 	}
 }
 JAVA
+# LIMB-10 (integration line): the same for a tentacle's claw
+cat > $P/limb/art/LimbClawRender.java <<'JAVA2'
+package com.yourname.radaraddon.limb.art;
+
+/** Turret self-test stand-in: no limb claws here. */
+public final class LimbClawRender {
+	private LimbClawRender() {}
+
+	public static void render(com.yourname.radaraddon.crane.rig.CranePartEntity part, float pt, com.mojang.blaze3d.vertex.PoseStack ms,
+			net.minecraft.client.renderer.MultiBufferSource buffers, int light) {
+	}
+}
+JAVA2
 mkdir -p $P/destruction && cp $HERE/WeaponDestruction.java.txt $P/destruction/WeaponDestruction.java
 cp $LIMB/CraneRigRenderer.java.txt $P/client/CraneRigRenderer.java
-for n in TurretClientSetup TurretGameTest TurretBallastGameTest TurretBallastScenes TurretSupportScenes TestLiveBlock TestLiveBlockEntity TestOwnRound; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
+for n in TurretClientSetup TurretGameTest TurretBallastGameTest TurretBallastScenes TurretSupportScenes TurretPaotaScene TestDecorBlock TestLiveBlock TestLiveBlockEntity TestOwnRound; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
 # CraneRigSpike: the real Params class and warnOnce, without its command / ticking (as the limb self-test)
 python3 - "$J/crane/rig/CraneRigSpike.java" "$P/crane/rig/CraneRigSpike.java" <<'PY'
 import sys
@@ -106,6 +119,11 @@ for d in blockstates models/block models/item; do
   cp $R/assets/radaraddon/$d/turret_trunnion*.json $T/jar/assets/radaraddon/$d/
 done
 mkdir -p $T/jar/assets/radaraddon/textures/block && cp $R/assets/radaraddon/textures/block/turret_trunnion*.png $T/jar/assets/radaraddon/textures/block/
+# the real look of the modern sight and the gunner's seat for the stand-in blocks (TurretPaotaScene)
+cp $R/assets/radaraddon/blockstates/cannonscope_2.json $R/assets/radaraddon/blockstates/crew_seat_gunner.json $T/jar/assets/radaraddon/blockstates/
+cp $R/assets/radaraddon/models/block/cannonscope_2.json $R/assets/radaraddon/models/block/cannonscope_carried.json $R/assets/radaraddon/models/block/crew_seat*.json $T/jar/assets/radaraddon/models/block/
+mkdir -p $T/jar/assets/radaraddon/models/custom && cp $R/assets/radaraddon/models/custom/xin_pao_jing_.json $T/jar/assets/radaraddon/models/custom/
+cp $R/assets/radaraddon/textures/block/xin_pao_jing_.png $R/assets/radaraddon/textures/block/crew_seat_*.png $T/jar/assets/radaraddon/textures/block/
 cp $R/data/radaraddon/loot_tables/blocks/turret_ring.json $T/jar/data/radaraddon/loot_tables/blocks/
 cp $R/assets/radaraddon/lang/en_us.json $R/assets/radaraddon/lang/zh_cn.json $T/jar/assets/radaraddon/lang/
 # the live tag as shipped plus the test block
@@ -113,6 +131,8 @@ mkdir -p $T/jar/data/radaraddon/tags/blocks
 printf '{"replace": false, "values": [{"id": "radaraddon:weaponcontrolsystem_2", "required": false}, "radaraddon:turret_trunnion", "radaraddon:test_live"]}\n' > $T/jar/data/radaraddon/tags/blocks/turret_live.json
 # the sight-rest tag as shipped plus a vanilla stand-in for the sight block (not in the test mod)
 printf '{"replace": false, "values": [{"id": "radaraddon:cannonscope_2", "required": false}, "minecraft:iron_bars"]}\n' > $T/jar/data/radaraddon/tags/blocks/turret_scope_rest.json
+# the crew-space tag as shipped plus a vanilla stand-in for a seat (the crew seats are not in the test mod)
+printf '{"replace": false, "values": [{"id": "radaraddon:crew_seat_gunner", "required": false}, "minecraft:oak_stairs"]}\n' > $T/jar/data/radaraddon/tags/blocks/turret_crew_space.json
 cp $HERE/mods.toml.txt $T/jar/META-INF/mods.toml
 cp $HERE/mixins.turrettest.json.txt $T/jar/mixins.turrettest.json
 printf '{"pack":{"description":"turret self-test","pack_format":15}}\n' > $T/jar/pack.mcmeta

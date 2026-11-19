@@ -1,0 +1,275 @@
+package com.yourname.radaraddon.server.vsr;
+
+import com.yourname.radaraddon.RadarAddonLog;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import javax.annotation.Nullable;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.server.ServerLifecycleHooks;
+
+/**
+ * LIMB-14b (user 11-19 「我无法继续向外面搭建方块 只能重新复制这个vs实体才行」「有时候会出这个bug」「放上后看不见」): a ship
+ * shipyard chunk that gets its first blocks (a block put out past the ship's old chunks) is re-sent 1 s, 3 s and 10 s later
+ * with the vanilla {@link ClientboundLevelChunkWithLightPacket}. VSR-1 (ShipChunkResendServer) covers a ship's first chunks only;
+ * VS 2.3 marks a chunk's watch task done before its deferred send runs, so a send that falls through (the chunk holder not
+ * ready yet) is never retried - the client has no chunk there: the block is not drawn, has no outline to build on, and only a
+ * new ship (re-copied) or rejoining brings it. The packet goes to the players VS counts as watching that chunk and to those
+ * watching the ship's other chunks; a client that has the chunk already just replaces it. Ships present when a level is first
+ * polled, and new ships, are taken as they are (no resend for their first chunks). Runtime switch: ShipChunkResendServer's
+ * auto. Vanilla packet only: no channel, protocol, registry or save data. Top-level class (server tick).
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class ShipChunkGrowthResend {
+	static final int POLL_TICKS = 10;
+	/** Re-sends of a new chunk, ticks after it was first seen in the ship's active set. */
+	static final int[] AFTER_TICKS = {20, 60, 200};
+	/** At most this many re-sends a tick (a large build all at once spreads out). */
+	static final int MAX_PER_TICK = 8;
+	/** Players asked of the ship's other chunks when VS names none for the new one. */
+	static final int PEERS = 4;
+	static final int LOG_PER_MINUTE = 20;
+
+	/** Per level: ship id -> its active chunk keys last seen. */
+	private static final Map<ResourceKey<Level>, Map<Long, Set<Long>>> KNOWN = new HashMap<>();
+	private static final ArrayDeque<Due> QUEUE = new ArrayDeque<>();
+	private static long tick;
+	private static long logWindowStart;
+	private static int logInWindow;
+	private static boolean warned;
+	/** Tests / traces: chunks re-sent and packets sent since the server started. */
+	private static long chunksSent, packetsSent;
+
+	private ShipChunkGrowthResend() {}
+
+	private record Due(ResourceKey<Level> level, long ship, long chunk, long at, int pass) {}
+
+	public static long chunksSent() {
+		return chunksSent;
+	}
+
+	public static long packetsSent() {
+		return packetsSent;
+	}
+
+	/** Tests / traces: the last re-sends tried, oldest first ("" none). */
+	public static String lastTry() {
+		synchronized (TRIES) {
+			return String.join(" | ", TRIES);
+		}
+	}
+
+	private static final ArrayDeque<String> TRIES = new ArrayDeque<>();
+
+	private static void tried(String what) {
+		synchronized (TRIES) {
+			TRIES.addLast(what);
+			while (TRIES.size() > 16) {
+				TRIES.pollFirst();
+			}
+		}
+	}
+	private static long grown, polls;
+
+	/** Tests / traces: polls run, grown chunks found, re-sends waiting, the tick. */
+	public static String state() {
+		return "polls " + polls + ", grown " + grown + ", queued " + QUEUE.size() + ", tick " + tick;
+	}
+
+	@SubscribeEvent
+	public static void onServerTick(TickEvent.ServerTickEvent event) {
+		if (event.phase != TickEvent.Phase.END) {
+			return;
+		}
+		try {
+			tickInner(ServerLifecycleHooks.getCurrentServer());
+		} catch (Throwable t) {
+			if (!warned) {
+				warned = true;
+				RadarAddonLog.warn("[VSR] ship chunk growth resend tick failed (logged once)", t);
+			}
+		}
+	}
+
+	@SubscribeEvent
+	public static void onStopped(ServerStoppedEvent event) {
+		KNOWN.clear();
+		QUEUE.clear();
+		synchronized (TRIES) {
+			TRIES.clear();
+		}
+		tick = 0;
+		warned = false;
+		chunksSent = packetsSent = 0;
+	}
+
+	private static void tickInner(@Nullable MinecraftServer server) {
+		if (server == null) {
+			return;
+		}
+		tick++;
+		if (!ShipChunkResendServer.autoEnabled) {
+			QUEUE.clear();
+			return;
+		}
+		if (tick % POLL_TICKS == 0) {
+			for (ServerLevel level : server.getAllLevels()) {
+				if (VsPhysics.isLiveLevel(level)) {
+					poll(level);
+				}
+			}
+		}
+		int sent = 0;
+		while (!QUEUE.isEmpty() && QUEUE.peekFirst().at() <= tick && sent < MAX_PER_TICK) {
+			Due d = QUEUE.pollFirst();
+			ServerLevel level = server.getLevel(d.level());
+			if (level != null && resend(level, d)) {
+				sent++;
+			}
+		}
+	}
+
+	/**
+	 * Active chunks of every ship in {@code level} that have blocks now and had none (or were not seen) at the last poll: queued
+	 * for their re-sends. VS's active set holds the empty chunks round a ship's blocks too (real client J: a block put two chunks
+	 * out landed in a chunk already in the set, empty, and was never "new"), so it is the emptiness that is watched, of loaded
+	 * chunks only (an unloaded one is left as it was).
+	 */
+	private static void poll(ServerLevel level) {
+		polls++;
+		ResourceKey<Level> key = level.dimension();
+		boolean first = !KNOWN.containsKey(key);
+		Map<Long, Set<Long>> ships = KNOWN.computeIfAbsent(key, k -> new HashMap<>());
+		Set<Long> seen = new HashSet<>();
+		for (Object ship : VsPhysics.allShips(level)) {
+			if (!VsPhysics.isShipInDimension(level, ship)) {
+				continue;
+			}
+			long id = VsPhysics.shipId(ship);
+			if (id == 0L) {
+				continue;
+			}
+			seen.add(id);
+			Set<Long> filled = ships.get(id);
+			boolean fresh = filled == null;
+			if (fresh) {
+				filled = new HashSet<>();
+				ships.put(id, filled);   // a ship seen for the first time: as it is (VSR-1 re-sends a new ship's chunks)
+			}
+			for (long c : VsPhysics.activeChunks(ship)) {
+				LevelChunk ch = level.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c));
+				if (ch == null) {
+					continue;
+				}
+				if (ShipChunkResendServer.isEmpty(ch)) {
+					filled.remove(c);
+				} else if (filled.add(c) && !fresh && !first) {
+					grown++;
+					for (int i = 0; i < AFTER_TICKS.length; i++) {
+						enqueue(new Due(key, id, c, tick + AFTER_TICKS[i], i + 1));
+					}
+				}
+			}
+		}
+		ships.keySet().retainAll(seen);
+	}
+
+	/** In time order (the queue is short: the passes of the chunks grown in the last 10 s). */
+	private static void enqueue(Due d) {
+		if (QUEUE.isEmpty() || QUEUE.peekLast().at() <= d.at()) {
+			QUEUE.addLast(d);
+			return;
+		}
+		List<Due> tail = new ArrayList<>();
+		while (!QUEUE.isEmpty() && QUEUE.peekLast().at() > d.at()) {
+			tail.add(QUEUE.pollLast());
+		}
+		QUEUE.addLast(d);
+		for (int i = tail.size() - 1; i >= 0; i--) {
+			QUEUE.addLast(tail.get(i));
+		}
+	}
+
+	/** One re-send of a grown chunk; false when there was nothing to send (gone, empty, or no one to send to). */
+	private static boolean resend(ServerLevel level, Due d) {
+		int cx = ChunkPos.getX(d.chunk()), cz = ChunkPos.getZ(d.chunk());
+		LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+		boolean loaded = chunk == null;
+		if (chunk == null) {
+			// not held loaded any more (nothing keeps a freshly grown shipyard chunk: real client J - every pass found it gone and
+			// VS's own send would have too): read it back to send it; it unloads again as it would
+			chunk = level.getChunk(cx, cz);
+		}
+		if (chunk == null || ShipChunkResendServer.isEmpty(chunk)) {
+			tried(cx + "," + cz + " pass " + d.pass() + ": " + (chunk == null ? "no chunk" : "empty") + (loaded ? " (read back)" : ""));
+			return false;
+		}
+		Set<ServerPlayer> to = new LinkedHashSet<>(VsPhysics.playersWatchingShipChunk(level, cx, cz));
+		int watching = to.size();
+		Object ship = VsPhysics.shipById(level, d.ship());
+		if (ship != null) {
+			int asked = 0;
+			for (long c : VsPhysics.activeChunks(ship)) {
+				if (asked >= PEERS) {
+					break;
+				}
+				if (c != d.chunk()) {
+					to.addAll(VsPhysics.playersWatchingShipChunk(level, ChunkPos.getX(c), ChunkPos.getZ(c)));
+					asked++;
+				}
+			}
+		}
+		ClientboundLevelChunkWithLightPacket packet = null;
+		int packets = 0;
+		for (Iterator<ServerPlayer> it = to.iterator(); it.hasNext(); ) {
+			ServerPlayer p = it.next();
+			if (p.serverLevel() != level || p.connection == null) {
+				continue;
+			}
+			if (packet == null) {
+				packet = new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null);
+			}
+			p.connection.send(packet);
+			packets++;
+		}
+		tried(cx + "," + cz + " pass " + d.pass() + (loaded ? " (read back)" : "") + ": watching " + watching + ", with the ship's others " + to.size()
+				+ ", ship " + (ship != null) + ", sent " + packets);
+		if (packets == 0) {
+			return false;
+		}
+		chunksSent++;
+		packetsSent += packets;
+		log(d, cx, cz, packets);
+		return true;
+	}
+
+	private static void log(Due d, int cx, int cz, int packets) {
+		if (tick - logWindowStart >= 1200 || tick < logWindowStart) {
+			logWindowStart = tick;
+			logInWindow = 0;
+		}
+		if (logInWindow >= LOG_PER_MINUTE) {
+			return;
+		}
+		logInWindow++;
+		RadarAddonLog.info("[VSR] resend grown chunk of ship " + d.ship() + " at " + cx + "," + cz + " packets=" + packets + " pass=" + d.pass());
+	}
+}

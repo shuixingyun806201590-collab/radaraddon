@@ -427,8 +427,47 @@ def arm_elements(side, along):
     return e
 
 
-def arm_name(key, paint):
-    return f"{NAME}_arm_{key}" + ("" if paint == "tan" else f"_{paint}")
+CREW_TOP = 26.4     # a seated crewman under the sight: the seat's cell and the sight's up to a seated player's shoulders are his
+
+
+def grip_elements(side, along):
+    """The arm for a sight with a seat under it (user 11-19: the tray "cut the gunner in two" - his body is in the seat's
+    cell, his head in the lower half of the sight's). A clamp at the top of the sight's cell instead: a rail from
+    the bearing housing it is bolted to as far as the front face of the sight's cell (the face toward the muzzle, where a
+    gunner's sight stands with its eyepiece toward the seat), and one jaw across that face with a hook at its end.
+    Nothing beside or behind the gunner's head: an earlier version with a second jaw behind the head framed a seated
+    player's neck (seen in the test client, 11-19). Everything is at y 27.5..30.5 (0.72..0.91 up the sight's cell), on top of the bearing housing:
+    nothing of it is in the seat's column below the sight's upper half (checked in grip_clear), and it is above the
+    shoulders of a seated player too (feet 0.15 above the seat's floor, shoulders at 0.65 of the sight's cell = 26.4)."""
+    c0 = -16 * along
+    e = [
+        el("grip_rail", (16.9, 28, min(4.9, c0)), (19.1, 30, max(11.1, c0 + 1.5))),
+        el("grip_jaw", (19.1, 28, c0), (31, 30, c0 + 1.5), faces=("north", "south", "east", "up", "down")),
+        el("grip_hook", (30, 27.5, c0 + 1.5), (31, 30.5, c0 + 3), faces=("north", "south", "east", "west", "up", "down")),
+    ]
+    grip_clear(e, along)
+    if side < 0:
+        for q in e:
+            (x0, y0, z0), (x1, y1, z1) = q["from"], q["to"]
+            m = el(q["name"], (16 - x1, y0, z0), (16 - x0, y1, z1), faces=tuple({"east": "west", "west": "east"}.get(d, d) for d in q["faces"]))
+            q.clear()
+            q.update(m)
+    return e
+
+
+def grip_clear(elems, along):
+    """No part of the grip (right-hand frame) in the crewman's space: the column of the sight's cell (x 16..32, the cell's
+    z range) below CREW_TOP. Fails the build otherwise."""
+    c0 = -16 * along
+    for q in elems:
+        (x0, y0, z0), (x1, y1, z1) = q["from"], q["to"]
+        in_column = x1 > 16 and x0 < 32 and z1 > c0 and z0 < c0 + 16
+        if in_column and y0 < CREW_TOP:
+            sys.exit(f"grip part {q['name']} reaches into the crew space (y {y0} < {CREW_TOP})")
+
+
+def arm_name(key, paint, grip=False):
+    return f"{NAME}_{'grip' if grip else 'arm'}_{key}" + ("" if paint == "tan" else f"_{paint}")
 
 
 def build_arms(paint):
@@ -440,6 +479,12 @@ def build_arms(paint):
         m = model(ae, name, f"PL-023 turret trunnion support arm {key}, {paint} (tools/ai/gen_turret_trunnion_art.py)", False)
         m["ambientocclusion"] = False                   # as the fixed carriage (TURRET-L1): it reaches outside its cell
         out.append((name, m, sheet))
+        ge = grip_elements(side, along)
+        gsheet = atlas(ge, fixed_colour, PAINTS[paint])
+        gname = arm_name(key, paint, True)
+        gm = model(ge, gname, f"PL-023 turret trunnion sight grip {key}, {paint} (tools/ai/gen_turret_trunnion_art.py)", False)
+        gm["ambientocclusion"] = False
+        out.append((gname, gm, gsheet))
     return out
 
 
@@ -447,7 +492,10 @@ def blockstate():
     """facing x carried x paint x support as a multipart: the carriage (nothing while a turret carries the block - its
     stand-in in the turret's part is drawn instead), plus the arm for the sight's place."""
     rot = {"north": 0, "east": 90, "south": 180, "west": 270}
-    parts = [{"when": {"carried": "true"}, "apply": {"model": f"radaraddon:block/{NAME}_carried"}}]
+    # The first part decides smooth lighting for the whole multipart (MultiPartBakedModel takes it from its first
+    # selector): it must be a model with "ambientocclusion": false - the carriage (TURRET-L1). With the empty "carried"
+    # model first, smooth lighting came back on and every part outside the block's cell went dark (seen 11-19).
+    parts = []
     for facing, y in rot.items():
         for paint in PAINTS:
             ap = {"model": f"radaraddon:block/{fixed_name(paint, True)}"}
@@ -455,10 +503,13 @@ def blockstate():
                 ap["y"] = y
             parts.append({"when": {"carried": "false", "facing": facing, "paint": paint}, "apply": ap})
             for key in SUPPORTS:
-                ap = {"model": f"radaraddon:block/{arm_name(key, paint)}"}
-                if y:
-                    ap["y"] = y
-                parts.append({"when": {"carried": "false", "facing": facing, "paint": paint, "support": key}, "apply": ap})
+                for grip in (False, True):
+                    ap = {"model": f"radaraddon:block/{arm_name(key, paint, grip)}"}
+                    if y:
+                        ap["y"] = y
+                    parts.append({"when": {"carried": "false", "facing": facing, "paint": paint, "support": key,
+                                           "support_side": "true" if grip else "false"}, "apply": ap})
+    parts.append({"when": {"carried": "true"}, "apply": {"model": f"radaraddon:block/{NAME}_carried"}})
     return {"multipart": parts}
 
 
