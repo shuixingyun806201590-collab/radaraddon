@@ -558,6 +558,7 @@ public class CrewChecks {
 
     ok(CrewRules.crewSeatBlock("radaraddon:crew_seat_driver") && CrewRules.crewSeatBlock("radaraddon:crew_seat_gunner") && CrewRules.crewSeatBlock("radaraddon:crew_seat_commander"), "P1b: the three crew seats count (R15)");
     ok(!CrewRules.crewSeatBlock("radaraddon:troop_seat") && !CrewRules.crewSeatBlock("radaraddon:console_seat") && !CrewRules.crewSeatBlock(null), "P1b: troop seats / others do not count (K3 / R15)");
+    ok(CrewRules.inBox(0, -58, 5, 0, -60, 0, 9, -58, 9) && !CrewRules.inBox(0, -57, 5, 0, -60, 0, 9, -58, 9) && !CrewRules.inBox(-1, -59, 5, 0, -60, 0, 9, -58, 9), "user 11-19: a live turret cell above the ship box (-57 over -60..-58) is read on its own, one inside is not read twice");
     ok(!CrewRules.renewDue(1199, 1000) && CrewRules.renewDue(1200, 1000), "P1b: reservation renewed every 200 t (R6)");
     // code review C1: a queue counts as progress for 200 t at most, then it is being stuck
     ok(CrewRules.queueHolds(1199, 1000) && !CrewRules.queueHolds(1200, 1000) && !CrewRules.queueHolds(1000, -1) && CrewRules.queueHolds(0, 0), "C1: a wait in a queue holds 200 t (from tick 0 too), not when not queued");

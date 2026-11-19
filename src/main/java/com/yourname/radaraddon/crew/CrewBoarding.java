@@ -38,12 +38,10 @@ public final class CrewBoarding {
         List<BlockPos> out = new ArrayList<>();
         Object ship = VsPhysics.shipAt(level, pos);
         if (ship != null) {
-            AABB b = VsPhysics.localBounds(ship);
-            if (b == null) return out;
-            ExistingBlockEntities.forEachBox(level, (int) Math.floor(b.minX), (int) Math.floor(b.minY), (int) Math.floor(b.minZ),
-                    (int) Math.floor(b.maxX), (int) Math.floor(b.maxY), (int) Math.floor(b.maxZ), be -> {
-                        if (be instanceof CrewSeatBlockEntity && crewSeat(level, be.getBlockPos())) out.add(be.getBlockPos().immutable());
-                    });
+            // user 11-19: the ship box and a live turret's cells (a turret's gunner seat stands outside VS's box once it is up)
+            CrewShipScan.forEach(level, ship, be -> {
+                if (be instanceof CrewSeatBlockEntity && crewSeat(level, be.getBlockPos())) out.add(be.getBlockPos().immutable());
+            });
         } else {
             ExistingBlockEntities.forEachBox(level, pos.getX() - GROUND_BOX, pos.getY() - GROUND_BOX, pos.getZ() - GROUND_BOX,
                     pos.getX() + GROUND_BOX, pos.getY() + GROUND_BOX, pos.getZ() + GROUND_BOX, be -> {

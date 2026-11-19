@@ -117,13 +117,12 @@ public final class CrewScopeRead {
      */
     @Nullable
     static ModernCannonScopeBlockEntity modernFor(ServerLevel yard, Object ship, BlockPos at) {
-        net.minecraft.world.phys.AABB b = VsPhysics.localBounds(ship);
-        if (b == null || at == null) return null;
+        if (at == null) return null;
         ModernCannonScopeBlockEntity[] best = new ModernCannonScopeBlockEntity[1];
         java.util.List<ModernCannonScopeBlockEntity> loose = new java.util.ArrayList<>();
         java.util.List<BlockPos> mounts = new java.util.ArrayList<>();
-        ExistingBlockEntities.forEachBox(yard, (int) Math.floor(b.minX), (int) Math.floor(b.minY), (int) Math.floor(b.minZ),
-                (int) Math.floor(b.maxX), (int) Math.floor(b.maxY), (int) Math.floor(b.maxZ), be -> {
+        // user 11-19: the ship box and a live turret's cells (a turret's scope stands outside VS's box once the turret is up)
+        com.yourname.radaraddon.crew.CrewShipScan.forEach(yard, ship, be -> {
                     if (CannonScopeAim.isScopeMount(be)) mounts.add(be.getBlockPos().immutable());
                     if (!(be instanceof ModernCannonScopeBlockEntity m) || m.isRemoved()) return;
                     if (m.mountPos() == null && !m.rcws()) {
