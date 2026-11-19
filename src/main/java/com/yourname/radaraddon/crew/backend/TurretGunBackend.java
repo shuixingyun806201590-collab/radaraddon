@@ -434,10 +434,13 @@ public final class TurretGunBackend implements CrewGunBackend {
         }
         boolean loaded = g.gunnery.loaded();
         boolean laid = g.gunnery.aimError() <= g.gunnery.errLimit();
-        // A review ⑥: only a closed quick-firing breech can be loaded by the crew - any other reads "unknown", never "loading"
-        if (!loaded && g.port.bore() == GroundTurretPort.BORE_UNKNOWN) return new CrewGunReadout(laid, false, false, CrewGunRules.R_BREECH);
+        // A review ⑥: only a closed quick-firing breech can be loaded by the crew - any other reads "unknown", never "loading";
+        // user 11-19: the carousel opens the QF breech itself (after the shot, through its cycle) - that is loading, not "unknown"
         CrewAutoloaderBlockEntity al = CrewAutoloaderBlockEntity.of(g.ring);
         if (!loaded && al != null && al.busy()) return new CrewGunReadout(laid, false, false, CrewGunRules.R_AUTOLOAD);   // CREW-L1
+        if (!loaded && !(al != null && al.breechOpen()) && g.port.bore() == GroundTurretPort.BORE_UNKNOWN) {
+            return new CrewGunReadout(laid, false, false, CrewGunRules.R_BREECH);
+        }
         int[] n = rounds(level, ship, now);
         if (n == null) n = new int[3];
         return new CrewGunReadout(laid, loaded, g.port.lastShotKind() == CrewAmmoRules.HE,

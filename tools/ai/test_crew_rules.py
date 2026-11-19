@@ -753,6 +753,41 @@ public class CrewChecks {
     ok(es[0] >= 2.0 && TurretEyeRules.clear(es, shell), "turret eye: the air pocket around the breech is still inside the turret");
     double[] eo = TurretEyeRules.eye(e0, ex, ey, 5, (x, y, z) -> false);
     ok(near(eo[0], TurretEyeRules.AHEAD) && near(eo[1], TurretEyeRules.LIFT), "turret eye: an open turret - above the breech");
+    // user 11-19 ("送药包的时候就没有播放动画"; "没有和 CBC 的这个炮闩联动"): the QF breech driven - open, both rams in one cycle, close
+    ok(CrewAutoloaderRules.breechSpeed(5) == 1 && CrewAutoloaderRules.breechSpeed(4) == 1 && CrewAutoloaderRules.breechSpeed(6) == 2 && CrewAutoloaderRules.breechSpeed(20) == 4,
+            "breech: CBC's default opening (5 ticks) untouched; a slower server config run faster, to about 5 ticks");
+    ok(CrewAutoloaderRules.breechState(0, 5, 0) == CrewAutoloaderRules.BREECH_CLOSED && CrewAutoloaderRules.breechState(0, 5, 1) == CrewAutoloaderRules.BREECH_MOVING
+            && CrewAutoloaderRules.breechState(3, 5, 1) == CrewAutoloaderRules.BREECH_MOVING && CrewAutoloaderRules.breechState(5, 5, 0) == CrewAutoloaderRules.BREECH_OPEN
+            && CrewAutoloaderRules.breechState(5, 5, -1) == CrewAutoloaderRules.BREECH_MOVING && CrewAutoloaderRules.breechState(0, 5, -1) == CrewAutoloaderRules.BREECH_CLOSED
+            && CrewAutoloaderRules.breechState(1, 0, 0) == CrewAutoloaderRules.BREECH_OPEN, "breech: closed / moving / open as CBC's progress and direction say (closing never reads open)");
+    int Q_OPEN = CrewAutoloaderRules.BREECH_OPEN, Q_MOV = CrewAutoloaderRules.BREECH_MOVING;
+    int[] qb1 = CrewAutoloaderRules.step(CrewAutoloaderRules.LIFT_CASSETTE, CrewAutoloaderRules.LIFT_TICKS - 1, 30, true, true, CrewAutoloaderRules.BORE_EMPTY, -1, Q_MOV);
+    ok(qb1[0] == CrewAutoloaderRules.RAM_PROJECTILE && qb1[1] == CrewAutoloaderRules.A_NONE, "breech: the chain never strokes into a breech still opening");
+    int[] qb2 = CrewAutoloaderRules.step(CrewAutoloaderRules.RAM_PROJECTILE, 2, 30, true, true, CrewAutoloaderRules.BORE_EMPTY, -1, Q_OPEN);
+    ok(qb2[0] == CrewAutoloaderRules.RAM_PROJECTILE && qb2[1] == CrewAutoloaderRules.A_RAM_SHOT, "breech: open - the projectile at once (no retry cadence)");
+    int[] qb3 = CrewAutoloaderRules.step(CrewAutoloaderRules.STEP_TIER, CrewAutoloaderRules.STEP_TICKS - 1, 30, true, true, CrewAutoloaderRules.BORE_SHOT, -1, Q_OPEN);
+    ok(qb3[0] == CrewAutoloaderRules.RAM_CHARGE && qb3[1] == CrewAutoloaderRules.A_RAM_CHARGE, "breech: the charge right after the step, the same cycle (no 40-tick loading cooldown)");
+    int[] qb4 = CrewAutoloaderRules.step(CrewAutoloaderRules.RAM_CHARGE, 20, 30, true, true, CrewAutoloaderRules.BORE_READY, CrewAutoloaderRules.RAM_TICKS - 1, Q_OPEN);
+    ok(qb4[0] == CrewAutoloaderRules.LOWER_CASSETTE && qb4[1] == CrewAutoloaderRules.A_CLOSE_BREECH, "breech: closed once the chain is back from the charge");
+    int[] qb5 = CrewAutoloaderRules.step(CrewAutoloaderRules.RAM_CHARGE, CrewAutoloaderRules.BREECH_WAIT - 1, 30, true, true, CrewAutoloaderRules.BORE_SHOT, -1, Q_MOV);
+    int[] qb6 = CrewAutoloaderRules.step(CrewAutoloaderRules.RAM_CHARGE, CrewAutoloaderRules.BREECH_WAIT - 2, 30, true, true, CrewAutoloaderRules.BORE_SHOT, -1, Q_MOV);
+    ok(qb5[1] == CrewAutoloaderRules.A_ABORT && qb5[0] == CrewAutoloaderRules.LOWER_CASSETTE && qb6[1] == CrewAutoloaderRules.A_NONE && CrewAutoloaderRules.BREECH_WAIT > CrewAutoloaderRules.RAM_WAIT,
+            "breech: a stuck breech is waited out up to 200 ticks (not the old 40), then the cassette goes down with its rounds");
+    int[] qb7 = CrewAutoloaderRules.step(CrewAutoloaderRules.RAM_CHARGE, 20, 30, true, true, CrewAutoloaderRules.BORE_READY, CrewAutoloaderRules.RAM_TICKS - 1, CrewAutoloaderRules.BREECH_NONE);
+    ok(qb7[1] == CrewAutoloaderRules.A_NONE && CrewAutoloaderRules.step(CrewAutoloaderRules.RAM_CHARGE, 3, 30, true, true, CrewAutoloaderRules.BORE_SHOT, -1, CrewAutoloaderRules.BREECH_NONE)[1] == CrewAutoloaderRules.A_RAM_CHARGE,
+            "breech: no QF breech - the closed-breech insert as before (retry cadence, no close)");
+    // a full adjacent-cassette cycle with the QF breech (opened during SELECT): projectile and charge in the same cycle, ~7 s
+    int qph = CrewAutoloaderRules.SELECT, qt = 0, qticks = 0, qram = -1, qbore = CrewAutoloaderRules.BORE_EMPTY, qshot = -1, qchg = -1, qclose = -1, qsel = CrewAutoloaderRules.selectTicks(0, 22.5);
+    for (int k = 0; k < 400 && qph != CrewAutoloaderRules.IDLE; k++, qt++) {
+        int[] rr = CrewAutoloaderRules.step(qph, qticks, qsel, true, true, qbore, qram, qt >= 5 ? Q_OPEN : Q_MOV);
+        if (rr[1] == CrewAutoloaderRules.A_RAM_SHOT) { qbore = CrewAutoloaderRules.BORE_SHOT; qshot = qt; }
+        if (rr[1] == CrewAutoloaderRules.A_RAM_CHARGE) { qbore = CrewAutoloaderRules.BORE_READY; qchg = qt; }
+        if (rr[1] == CrewAutoloaderRules.A_CLOSE_BREECH) qclose = qt;
+        boolean took = rr[1] == CrewAutoloaderRules.A_RAM_SHOT || rr[1] == CrewAutoloaderRules.A_RAM_CHARGE;
+        if (rr[0] != qph) { qph = rr[0]; qticks = 0; qram = took ? 0 : -1; } else { qticks++; qram = took ? 0 : qram >= 0 ? qram + 1 : -1; }
+    }
+    ok(qph == CrewAutoloaderRules.IDLE && qshot > 0 && qchg > qshot && qchg - qshot <= CrewAutoloaderRules.RAM_TICKS + CrewAutoloaderRules.STEP_TICKS + 2 && qclose > qchg && qt >= 115 && qt <= 145,
+            "breech: adjacent cassette - projectile, charge (same cycle), close; the whole cycle ~6-7 s (" + qt + " ticks; shot " + qshot + ", charge " + qchg + ", close " + qclose + ")");
     TurretEyeRules.Solid roof = (x, y, z) -> box.at(x, y, z) || (x >= 2 && x < 3.5 && y >= 0.6 && y < 1.2 && Math.abs(z) < 1);   // a roof over the barrel
     double[] er = TurretEyeRules.eye(e0, ex, ey, 5, roof);
     ok(TurretEyeRules.clear(er, roof) && er[0] >= 3.5 + TurretEyeRules.CLEAR - 1e-9, "turret eye: walks on until clear of a roof over the barrel");

@@ -124,6 +124,15 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
     private boolean resumed;
     /** v4: the game time of the last self-check look (every 10 ticks; it only runs when the layout or the 30 deg yaw changed). */
     private long lastCheck = Long.MIN_VALUE / 2;
+    /** User 11-19: the gun's QF breech as last read ({@link CrewAutoloaderRules#BREECH_NONE}: not one - the closed-breech insert). */
+    private int breech = CrewAutoloaderRules.BREECH_NONE;
+    /** User 11-19: a shot was seen - the QF breech opens (and ejects the spent case) as soon as it can. */
+    private boolean openPending;
+    /** User 11-19: the spent case the breech ejected, put down where the stub's throw lands once it has landed (saved). */
+    private ItemStack caseHeld = ItemStack.EMPTY;
+    private long caseDropAt = Long.MIN_VALUE / 2;
+    /** The stub's throw from the breech to where it lands (ticks): catch, lift, flight and a margin. */
+    static final int CASE_DROP_TICKS = CrewAutoloaderGeom.EJ_CATCH + CrewAutoloaderGeom.EJ_LIFT + CrewAutoloaderGeom.EJ_FLY + 4;
 
     public CrewAutoloaderBlockEntity(BlockPos pos, BlockState state) {
         super(CrewContent.AUTOLOADER_BE, pos, state);
@@ -155,6 +164,11 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
 
     public boolean busy() {
         return CrewAutoloaderRules.busy(phase);
+    }
+
+    /** User 11-19: the carousel has the gun's QF breech open (or moving) now - the gunner reads "loading", not "cannot load". */
+    public boolean breechOpen() {
+        return breech != CrewAutoloaderRules.BREECH_NONE && breech != CrewAutoloaderRules.BREECH_CLOSED;
     }
 
     /** The gun's elevation is the autoloader's now (the gunner's pitch suppressed). */
@@ -190,11 +204,24 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             gunFacing = gun.facing();
             sync();
         }
+        CrewQfBreech.Breech qb = CrewQfBreech.of(gun);                      // user 11-19: the CBC QF breech is driven, not rammed through
+        breech = CrewQfBreech.state(qb);
+        if (qb != null) CrewQfBreech.speed(qb);
+        if (!caseHeld.isEmpty() && now >= caseDropAt) {                     // the stub has landed: the real case lies there now
+            ItemStack c = caseHeld;
+            caseHeld = ItemStack.EMPTY;
+            keep(c, ring, port);
+            setChanged();
+        }
         if (gun != null) {
             long sh = gun.shots();                                          // T-90: a shot -> the stub goes out through the hatch
             if (shotsSeen >= 0 && sh > shotsSeen) {
-                firedAt = now;
-                sync();
+                if (qb != null) {
+                    openPending = true;                                     // the breech opens and throws the case (below)
+                } else {
+                    firedAt = now;
+                    sync();
+                }
             }
             shotsSeen = sh;
             BlockPos g = gun.getBlockPos();
@@ -210,7 +237,12 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             selfCheck(sl, ring, gun);
         }
         boolean ok = port != null && ring.active() && !ring.stowing() && ring.lease().holder(now) == TurretLease.CREW;
-        int bore = port == null ? CrewAutoloaderRules.BORE_UNKNOWN : port.bore();
+        // user 11-19: with a QF breech the bore is read open or closed (the port reads an open breech as unknown)
+        int bore = qb != null ? CrewQfBreech.bore(qb) : port == null ? CrewAutoloaderRules.BORE_UNKNOWN : port.bore();
+        if (qb != null && ok && (openPending || phase != CrewAutoloaderRules.IDLE && phase != CrewAutoloaderRules.LOWER_CASSETTE
+                && phase != CrewAutoloaderRules.RETURN) && breech == CrewAutoloaderRules.BREECH_CLOSED) {
+            openBreech(qb, now, openPending ? "after the shot" : "for the cycle");
+        }
         if (phase == CrewAutoloaderRules.IDLE) {
             boolean chargeOnly = bore == CrewAutoloaderRules.BORE_SHOT;
             // T-90 cassettes: a full cycle takes a cassette holding the chosen kind AND its charge; a charge-only one any cassette with a charge
@@ -230,6 +262,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             selectTicks = CrewAutoloaderRules.selectTicks(carDeg, to);
             aborted = false;
             this.chargeOnly = chargeOnly;
+            if (qb != null && breech == CrewAutoloaderRules.BREECH_CLOSED) openBreech(qb, now, "for the cycle");
             enter(CrewAutoloaderRules.firstPhase(bore));
             CrewSeats.log("autoloader %s: cycle starts (%s, bore %d, cell %d, loading angle %.1f)", worldPosition.toShortString(),
                     bore == CrewAutoloaderRules.BORE_SHOT ? "charge only" : he ? "HE" : "AP", bore, cell, angle);
@@ -239,9 +272,11 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         if (ok && gun != null && CrewAutoloaderRules.holdsPitch(phase)) gun.command(TurretLease.CREW, angle, TurretTrunnionBlockEntity.RATE_MAX);
         boolean at = gun != null && CrewAutoloaderRules.atAngle(gun.pitch(), angle, gun.elevating());
         int ramAge = ramAt < 0 ? -1 : ticks - ramAt;
-        int[] r = CrewAutoloaderRules.step(phase, ticks, selectTicks, ok, at, bore, ramAge);
+        int[] r = CrewAutoloaderRules.step(phase, ticks, selectTicks, ok, at, bore, ramAge, breech);
         if (r[1] == CrewAutoloaderRules.A_ABORT) {
-            String why = !ok ? "the turret is not the crew's / stowing" : "phase " + phase + " gave up (bore " + bore + ", " + tries + " ram tries)";
+            String why = !ok ? "the turret is not the crew's / stowing" : "phase " + phase + " gave up (bore " + bore + ", " + tries + " ram tries"
+                    + (qb == null ? "" : ", breech " + breechName(breech) + " after " + ticks + " ticks") + ")";
+            if (qb != null && CrewQfBreech.close(qb)) CrewSeats.log("autoloader %s: breech closed (abort)", worldPosition.toShortString());
             if (r[0] == CrewAutoloaderRules.IDLE) {
                 end(why, true);
                 return;
@@ -262,9 +297,13 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         } else {
             ticks++;
         }
+        if (r[1] == CrewAutoloaderRules.A_CLOSE_BREECH && qb != null) {     // user 11-19: the chain is back - the breech closes
+            boolean c = CrewQfBreech.close(qb);
+            CrewSeats.log("autoloader %s: breech %s at the end of the cycle (bore %d)", worldPosition.toShortString(), c ? "closing" : "could not close (" + breechName(breech) + ")", bore);
+        }
         if (r[1] == CrewAutoloaderRules.A_RAM_SHOT || r[1] == CrewAutoloaderRules.A_RAM_CHARGE) {
             boolean charge = r[1] == CrewAutoloaderRules.A_RAM_CHARGE;
-            if (ram(port, ring, charge ? chargeCell() : cell, charge)) {
+            if (qb != null ? ramOpen(qb, port, ring, charge ? chargeCell() : cell, charge) : ram(port, ring, charge ? chargeCell() : cell, charge)) {
                 ramAt = ticks;
                 sync();                                                     // the client's chain strokes from here
             }
@@ -334,12 +373,69 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
     }
 
     /**
+     * User 11-19: one round into the open QF breech (CBC's hand-loading, {@link CrewQfBreech#load}) - no loading cooldown, so the
+     * charge goes in right after the projectile. Taken = the bore moved on, as {@link #ram}.
+     */
+    private boolean ramOpen(CrewQfBreech.Breech qb, @Nullable TurretGroundPort port, TurretRingBlockEntity ring, int slot, boolean charge) {
+        if (slot < 0) return false;
+        ItemStack s = inv.getStackInSlot(slot);
+        if (s.isEmpty()) return false;
+        int before = CrewQfBreech.bore(qb);
+        boolean in = CrewQfBreech.load(qb, s.copy());
+        int after = CrewQfBreech.bore(qb);
+        tries++;
+        if (!in || !CrewAutoloaderRules.taken(before, after, charge)) {
+            if (tries == 1) CrewSeats.log("autoloader %s: the open breech refused %s from cell %d (bore %d -> %d, breech %s)", worldPosition.toShortString(),
+                    s.getItem(), slot, before, after, breechName(breech));
+            return false;
+        }
+        fly = s.copy();
+        inv.setStackInSlot(slot, ItemStack.EMPTY);
+        CrewSeats.log("autoloader %s: rammed %s from cell %d into the open breech (bore %d -> %d) at phase tick %d (waited %d ticks for the breech)",
+                worldPosition.toShortString(), s.getItem(), slot, before, after, ticks, ticks);
+        return true;
+    }
+
+    /** User 11-19: open the QF breech (CBC's toggle) and take out a spent case - the stub's throw starts now, the real case lies down where it lands. */
+    private void openBreech(CrewQfBreech.Breech qb, long now, String why) {
+        if (!CrewQfBreech.open(qb)) return;
+        openPending = false;
+        ItemStack spent = CrewQfBreech.ejectSpent(qb);
+        if (!spent.isEmpty()) {
+            firedAt = now;                                                  // the client throws the stub from here
+            caseHeld = spent;
+            caseDropAt = now + CASE_DROP_TICKS;
+        }
+        breech = CrewQfBreech.state(qb);
+        setChanged();
+        sync();
+        CrewSeats.log("autoloader %s: breech opening %s%s (CBC opening time %d ticks, x%d)", worldPosition.toShortString(), why,
+                spent.isEmpty() ? "" : ", spent case " + spent.getItem() + " ejected", rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech
+                        .QuickfiringBreechBlockEntity.getOpeningTime(), CrewAutoloaderRules.breechSpeed(rbasamoyai.createbigcannons.cannons.big_cannons.breeches
+                        .quickfiring_breech.QuickfiringBreechBlockEntity.getOpeningTime()));
+    }
+
+    static String breechName(int b) {
+        return switch (b) {
+            case CrewAutoloaderRules.BREECH_CLOSED -> "closed";
+            case CrewAutoloaderRules.BREECH_MOVING -> "moving";
+            case CrewAutoloaderRules.BREECH_OPEN -> "open";
+            default -> "none";
+        };
+    }
+
+    /** The QF breech state as last read (bench / HUD). */
+    public int breechState() {
+        return breech;
+    }
+
+    /**
      * A stack the breech pushed out (CBC hands the spent cartridge back when the next round goes in). v3 (T-90): the stub was
      * shown thrown out through the roof hatch right after the shot ({@link CrewAutoloaderGeom#stub}); the real item is put
      * down where that throw lands, behind the turret on the hull (not into the stores). No world point: into the turret's
      * stores, else dropped at the trunnion.
      */
-    private void keep(ItemStack back, TurretRingBlockEntity ring, TurretGroundPort port) {
+    private void keep(ItemStack back, TurretRingBlockEntity ring, @Nullable TurretGroundPort port) {
         Vec3 land = landingWorld(ring);
         if (land != null && level != null) {
             net.minecraft.world.entity.item.ItemEntity it = new net.minecraft.world.entity.item.ItemEntity(level, land.x, land.y + 0.1, land.z, back);
@@ -355,7 +451,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             for (int i = 0; i < h.getSlots() && !left.isEmpty(); i++) left = h.insertItem(i, left, false);
             if (left.isEmpty()) return;
         }
-        double[] t = port.trunnionWorld();
+        double[] t = port == null ? null : port.trunnionWorld();
         if (t == null || level == null) {
             CrewSeats.log("autoloader %s: no room for %s and no world point to drop it - lost", worldPosition.toShortString(), left);
             return;
@@ -921,6 +1017,11 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         tag.putLong("AlDroppedAt", droppedAt);
         tag.putInt("AlCatchSide", catchSide);
         tag.putBoolean("AlRoof", roof);
+        if (!caseHeld.isEmpty()) {                                          // user 11-19: an ejected case not yet put down (additive key)
+            tag.put("AlCase", caseHeld.save(new CompoundTag()));
+            tag.putLong("AlCaseAt", caseDropAt);
+        }
+        tag.putBoolean("AlOpenPending", openPending);
     }
 
     @Override
@@ -956,6 +1057,9 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         carDelta = tag.getDouble("AlCarDelta");
         firedAt = tag.contains("AlFiredAt") ? tag.getLong("AlFiredAt") : Long.MIN_VALUE / 2;
         droppedAt = tag.contains("AlDroppedAt") ? tag.getLong("AlDroppedAt") : Long.MIN_VALUE / 2;
+        caseHeld = tag.contains("AlCase") ? ItemStack.of(tag.getCompound("AlCase")) : ItemStack.EMPTY;
+        caseDropAt = tag.contains("AlCaseAt") ? tag.getLong("AlCaseAt") : Long.MIN_VALUE / 2;
+        openPending = tag.getBoolean("AlOpenPending");
         catchSide = tag.getInt("AlCatchSide") < 0 ? -1 : 1;
         roof = tag.getBoolean("AlRoof");
         if (phase != CrewAutoloaderRules.IDLE && (level == null || !level.isClientSide())) resumed = true;   // the server's own load
