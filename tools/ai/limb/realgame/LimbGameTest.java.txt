@@ -5234,6 +5234,15 @@ public final class LimbGameTest {
 						sub++;
 					}
 				}
+				case 24 -> {
+					// LIMB-14b: a plank wall ship with two tentacles - the joints up close; blocks put out from the wall (scene J)
+					if (!SCENES.contains("J") || !jointScene(server, t, sub)) {
+						sub = 0;
+						step++;
+					} else if (nextAt < 0) {
+						sub++;
+					}
+				}
 				default -> {
 					if (!wait(t, 1.0)) return;
 					say(String.format(Locale.ROOT, "LIMB_TEST done: %d pass, %d fail", pass, fail));
@@ -5254,6 +5263,294 @@ public final class LimbGameTest {
 		if (ON && finished && due > 0 && e.phase == TickEvent.Phase.END && System.currentTimeMillis() > due) {
 			due = 0;
 			Minecraft.getInstance().stop();
+		}
+	}
+
+	// ---- J (LIMB-14b, user 11-19 #4 「方块在这个关节这里会导致关节的部分贴图变坏或者有黑色」「肯定是贴在关节上的」, #5 「我无法继续向外面搭建方块
+	// 只能重新复制这个vs实体」「放上后看不见」) -------------------------------------------------------------------------------------
+	// A static ship: an oak plank floor and wall; on the wall two tentacles facing south - A with oak plank links (the user's),
+	// B with iron links. Assembled: what light each leg's first part draws its hinges with, and close shots of both. Then the
+	// player puts oak planks out from the wall the way a player does (MultiPlayerGameMode#useItemOn on the face of the last
+	// one): 24 east, 24 west, 20 up - across shipyard chunk edges; every one is checked on the client 3 s and 12 s later.
+
+	private static ServerShip jShip;
+	private static final BlockPos[] J_BASE = new BlockPos[2];
+	private static final java.util.List<BlockPos> J_PUT = new java.util.ArrayList<>();
+	private static BlockPos jFrom;
+	private static Direction jDir;
+	private static int jLine, jK;
+	private static int jX0 = 440, jZ0 = 200, jG;
+	private static double jDoneAt = -1;
+	private static long jPutAt, jSent0;
+	private static BlockPos jFar;
+	private static boolean jFarGone;
+	private static int jMovedFor = -1;
+
+	/** Shipyard cell of world cell {@code w} on the J ship. */
+	private static BlockPos jYard(BlockPos w) {
+		Vec3 l = com.yourname.radaraddon.vs2.VsPhysics.pointToLocal(jShip, Vec3.atCenterOf(w), false);
+		return BlockPos.containing(l);
+	}
+
+	private static boolean jointScene(IntegratedServer server, double t, int s) {
+		ServerLevel level = server.overworld();
+		Minecraft mc = Minecraft.getInstance();
+		int x0 = jX0, z0 = jZ0;
+		switch (s) {
+			case 0 -> {
+				camera(x0 + 10, 0, z0 + 12, x0, -50, z0);
+				server.execute(() -> {
+					if (player(server).isPassenger()) player(server).stopRiding();
+					player(server).setGameMode(GameType.CREATIVE);
+					level.getChunk(x0 >> 4, z0 >> 4);
+					jG = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0);
+					int g = jG;
+					for (BlockPos p : BlockPos.betweenClosed(new BlockPos(x0 - 30, g, z0 - 8), new BlockPos(x0 + 30, g + 26, z0 + 12))) {
+						level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+					}
+					DenseBlockPosSet set = new DenseBlockPosSet();
+					java.util.function.BiConsumer<BlockPos, BlockState> put = (p, st) -> {
+						level.setBlock(p, st, 3);
+						set.add(p.getX(), p.getY(), p.getZ());
+					};
+					for (int x = -3; x <= 3; x++) {
+						for (int z = -4; z <= 0; z++) put.accept(new BlockPos(x0 + x, g, z0 + z), Blocks.OAK_PLANKS.defaultBlockState());
+						for (int y = 1; y <= 5; y++) put.accept(new BlockPos(x0 + x, g + y, z0), Blocks.OAK_PLANKS.defaultBlockState());
+					}
+					for (int i = 0; i < 2; i++) {
+						BlockPos b = new BlockPos(x0 + (i == 0 ? -2 : 2), g + 3, z0);
+						BlockState link = i == 0 ? Blocks.OAK_PLANKS.defaultBlockState() : Blocks.IRON_BLOCK.defaultBlockState();
+						put.accept(b, LimbRegistry.BASE.get().defaultBlockState().setValue(LimbBaseBlock.FACING, Direction.SOUTH));
+						for (int k = 1; k <= 8; k++) {
+							BlockState st = k == 8 ? LimbRegistry.CLAW.get().defaultBlockState().setValue(com.yourname.radaraddon.limb.LimbClawBlock.FACING, Direction.SOUTH)
+									: k % 2 == 1 ? LimbRegistry.JOINT.get().defaultBlockState().setValue(LimbHingeBlock.FACING, Direction.SOUTH) : link;
+							put.accept(b.relative(Direction.SOUTH, k), st);
+						}
+					}
+					jShip = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(x0, g, z0 - 2), set, level);
+					jShip.setStatic(true);
+				});
+			}
+			case 1 -> {
+				if (!wait(t, 3.0)) return true;
+				server.execute(() -> {
+					for (int i = 0; i < 2; i++) {
+						J_BASE[i] = jYard(new BlockPos(x0 + (i == 0 ? -2 : 2), jG + 3, z0));
+						LimbBaseBlockEntity b = be(level, J_BASE[i]);
+						if (b != null) b.requestToggle(player(server));
+					}
+				});
+				camera(x0 + 6, jG + 6, z0 + 9, x0, jG + 3, z0 + 3);
+			}
+			case 2 -> {
+				if (!wait(t, 3.0)) return true;
+				int n = server.submit(() -> {
+					int c = 0;
+					for (int i = 0; i < 2; i++) {
+						LimbBaseBlockEntity b = J_BASE[i] == null ? null : be(level, J_BASE[i]);
+						c += b != null && b.tentacle() && b.hinges().length == 4 ? 1 : 0;
+					}
+					return c;
+				}).join();
+				check(n == 2, "J both tentacles on the plank wall assembled (" + n + ")");
+				shot("J-01-wall");
+			}
+			case 3 -> {
+				if (!wait(t, 1.0)) return true;
+				// the light each leg's first part draws its hinges with (client), and what is in the cell that light is read in
+				for (int i = 0; i < 2; i++) {
+					LimbBaseBlockEntity b = J_BASE[i] == null || mc.level == null ? null : mc.level.getBlockEntity(J_BASE[i]) instanceof LimbBaseBlockEntity e ? e : null;
+					java.util.List<com.yourname.radaraddon.crane.rig.CranePartEntity> parts = b == null ? java.util.List.of() : b.boundParts();
+					StringBuilder d = new StringBuilder();
+					for (int k = 0; k < parts.size(); k++) {
+						var p = parts.get(k);
+						if (p == null) continue;
+						int light = mc.getEntityRenderDispatcher().getPackedLightCoords(p, 1.0F);
+						BlockPos at = BlockPos.containing(p.getLightProbePosition(1.0F));
+						d.append(String.format(Locale.ROOT, " | part %d light block %d sky %d at %s (%s)", k, net.minecraft.client.renderer.LightTexture.block(light),
+								net.minecraft.client.renderer.LightTexture.sky(light), at.toShortString(), mc.level.getBlockState(at).getBlock()));
+					}
+					say("J light " + (i == 0 ? "A (plank links)" : "B (iron links)") + d);
+				}
+				Vec3 a = jWorld(-2, 3, 1.5);
+				camera(a.x + 2.2, a.y + 1.0, a.z + 1.2, a.x, a.y, a.z);
+			}
+			case 4 -> {
+				if (!wait(t, 1.5)) return true;
+				shot("J-02-A-close-east");
+				Vec3 a = jWorld(-2, 3, 1.5);
+				camera(a.x - 2.2, a.y - 0.6, a.z + 1.6, a.x, a.y, a.z);
+			}
+			case 5 -> {
+				if (!wait(t, 1.5)) return true;
+				shot("J-03-A-close-west-low");
+				Vec3 a = jWorld(2, 3, 1.5);
+				camera(a.x + 2.2, a.y + 1.0, a.z + 1.2, a.x, a.y, a.z);
+			}
+			case 6 -> {
+				if (!wait(t, 1.5)) return true;
+				shot("J-04-B-close-east");
+				Vec3 a = jWorld(-2, 3, 3.5);
+				camera(a.x + 0.4, a.y + 2.4, a.z + 0.9, a.x, a.y, a.z);
+			}
+			case 7 -> {
+				if (!wait(t, 1.5)) return true;
+				shot("J-05-A-above");
+				// diagnostic: the low view again with smooth lighting off (the chunks rebuilt)
+				Vec3 a = jWorld(-2, 3, 1.5);
+				camera(a.x - 2.2, a.y - 0.6, a.z + 1.6, a.x, a.y, a.z);
+				mc.options.ambientOcclusion().set(false);
+				mc.levelRenderer.allChanged();
+			}
+			case 8 -> {
+				if (!wait(t, 3.0)) return true;
+				shot("J-07-A-low-no-smooth-light");
+				mc.options.ambientOcclusion().set(true);
+				mc.levelRenderer.allChanged();
+				// LIMB-14b #5: the build-out lines
+				server.execute(() -> player(server).setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Blocks.OAK_PLANKS)));
+				J_PUT.clear();
+				jLine = 0;
+				jK = 0;
+				jMovedFor = -1;
+			}
+			case 9 -> {
+				// one plank every 3 ticks: on the face of the line's last block, the player 2.5 south of it (the step held meanwhile:
+				// a step whose nextAt is unset moves on after its tick)
+				if (jLine >= 3) {
+					if (jDoneAt < 0) jDoneAt = t;
+					if (t < jDoneAt + 3.0) {
+						nextAt = t + 1000.0;
+						return true;
+					}
+					nextAt = -1;
+					jDoneAt = -1;
+					jCheck(server, "3 s");
+					return true;
+				}
+				nextAt = t + 1000.0;
+				if (jK == 0) {
+					jFrom = jLine == 0 ? jYard(new BlockPos(x0 + 3, jG + 3, z0)) : jLine == 1 ? jYard(new BlockPos(x0 - 3, jG + 3, z0)) : jYard(new BlockPos(x0, jG + 5, z0));
+					jDir = jLine == 0 ? Direction.EAST : jLine == 1 ? Direction.WEST : Direction.UP;
+				}
+				int count = jLine == 2 ? 20 : 24;
+				// the player is moved once, then left alone (a server waiting for a teleport's confirmation turns every use away -
+				// the harness's every-tick camera teleport did: 68 of 68 refused), then four planks within reach, then on
+				long gt = mc.level == null ? 0L : mc.level.getGameTime();
+				if (mc.player == null || mc.gameMode == null) return true;
+				if (jK % 4 == 0 && jMovedFor != jLine * 100 + jK) {
+					jMovedFor = jLine * 100 + jK;
+					BlockPos mid = jFrom.relative(jDir, Math.min(jK + 2, count));
+					Vec3 w = shipToWorld(jShip, Vec3.atCenterOf(mid));
+					eye = null;
+					server.execute(() -> {
+						ServerPlayer pl = player(server);
+						pl.getAbilities().flying = true;   // creative, held in the air beside the line
+						pl.onUpdateAbilities();
+						pl.teleportTo(level, w.x, w.y - 1.0, w.z + 2.5, 180.0F, 20.0F);
+					});
+					jPutAt = gt + 8;
+					return true;
+				}
+				if (gt >= jPutAt && gt % 2 == 0) {
+					BlockPos on = jFrom.relative(jDir, jK);
+					Vec3 hitAt = Vec3.atCenterOf(on).add(jDir.getStepX() * 0.5, jDir.getStepY() * 0.5, jDir.getStepZ() * 0.5);
+					var r = mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(hitAt, jDir, on, false));
+					if (J_PUT.size() < 2 || J_PUT.size() % 12 == 0) {
+						say(String.format(Locale.ROOT, "J put %d on %s %s: %s, client there %s, player at %s", J_PUT.size(), on.toShortString(), jDir, r,
+								mc.level.getBlockState(on.relative(jDir)).getBlock(), mc.player.position()));
+					}
+					J_PUT.add(on.relative(jDir));
+					jK++;
+					jPutAt = gt + 2;
+					if (jK >= count) {
+						jK = 0;
+						jLine++;
+					}
+				}
+				return true;
+			}
+			case 10 -> {
+				if (!wait(t, 9.0)) return true;
+				jCheck(server, "12 s");
+				Vec3 a = jWorld(0, 3, 0);
+				camera(a.x, a.y + 8, a.z + 26, a.x, a.y + 4, a.z);
+			}
+			case 11 -> {
+				if (!wait(t, 2.0)) return true;
+				shot("J-06-built-out");
+				// a chunk the client lost (as when VS's deferred send falls through): a plank two chunks past the east line
+				jFar = jYard(new BlockPos(x0 + 3, jG + 3, z0)).east(44);
+				server.execute(() -> level.setBlock(jFar, Blocks.OAK_PLANKS.defaultBlockState(), 3));
+				jSent0 = com.yourname.radaraddon.server.vsr.ShipChunkGrowthResend.chunksSent();
+			}
+			case 12 -> {
+				if (!wait(t, 0.5)) return true;
+				boolean had = mc.level != null && mc.level.getBlockState(jFar).is(Blocks.OAK_PLANKS);
+				mc.level.getChunkSource().drop(jFar.getX() >> 4, jFar.getZ() >> 4);
+				say("J far plank on the client before the drop " + had + ", chunk after it " + (mc.level.getChunkSource().getChunkNow(jFar.getX() >> 4, jFar.getZ() >> 4) != null));
+			}
+			case 13 -> {
+				if (!wait(t, 0.2)) return true;
+				jFarGone = mc.level != null && !mc.level.getBlockState(jFar).is(Blocks.OAK_PLANKS);
+			}
+			case 14 -> {
+				if ((int) (t * 1000) / 1000 != vTraceS) {
+					vTraceS = (int) (t * 1000) / 1000;
+					long fk = net.minecraft.world.level.ChunkPos.asLong(jFar.getX() >> 4, jFar.getZ() >> 4);
+					String act = server.submit(() -> {
+						long[] a = com.yourname.radaraddon.vs2.VsPhysics.activeChunks(jShip);
+						boolean in = false;
+						for (long c : a) in |= c == fk;
+						return a.length + " active, far " + (jFar.getX() >> 4) + "," + (jFar.getZ() >> 4) + " in " + in;
+					}).join();
+					say("J resend trace: " + com.yourname.radaraddon.server.vsr.ShipChunkGrowthResend.state() + "; far"  + "; far plank on the client "
+							+ (mc.level != null && mc.level.getBlockState(jFar).is(Blocks.OAK_PLANKS)) + "; ship " + act);
+				}
+				if (!wait(t, 11.0)) return true;
+				boolean srv = server.submit(() -> level.getBlockState(jFar).is(Blocks.OAK_PLANKS)).join();
+				boolean back = mc.level != null && mc.level.getBlockState(jFar).is(Blocks.OAK_PLANKS);
+				long sent = com.yourname.radaraddon.server.vsr.ShipChunkGrowthResend.chunksSent() - jSent0;
+				say("J resend tries: " + com.yourname.radaraddon.server.vsr.ShipChunkGrowthResend.lastTry());
+				check(srv && jFarGone && back, "J a grown ship chunk the client lost comes back (LIMB-14b #5: on the server " + srv + ", gone after the drop "
+						+ jFarGone + ", back " + back + "; grown chunks re-sent " + sent + ")");
+				return false;
+			}
+			default -> {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** World point of (dx, dy, dz) from the wall's middle at the tentacles' height (the static ship's frame). */
+	private static Vec3 jWorld(double dx, double dy, double dz) {
+		BlockPos y = jYard(new BlockPos(jX0, jG, jZ0));
+		return shipToWorld(jShip, new Vec3(y.getX() + 0.5 + dx, y.getY() + 0.5 + dy, y.getZ() + 0.5 + dz));
+	}
+
+	/** Every plank put: on the server, on the client, the client's chunk there. */
+	private static void jCheck(IntegratedServer server, String when) {
+		Minecraft mc = Minecraft.getInstance();
+		ServerLevel level = server.overworld();
+		int srv = 0, cli = 0, noChunk = 0;
+		StringBuilder miss = new StringBuilder();
+		java.util.Set<Long> chunks = new java.util.TreeSet<>();
+		for (BlockPos p : J_PUT) {
+			boolean s = server.submit(() -> level.getBlockState(p).is(Blocks.OAK_PLANKS)).join();
+			boolean c = mc.level != null && mc.level.getBlockState(p).is(Blocks.OAK_PLANKS);
+			boolean ch = mc.level != null && mc.level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) != null;
+			srv += s ? 1 : 0;
+			cli += c ? 1 : 0;
+			noChunk += ch ? 0 : 1;
+			chunks.add(net.minecraft.world.level.ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4));
+			if (s && !c && miss.length() < 300) miss.append(' ').append(p.toShortString()).append(ch ? "" : "(no chunk)");
+		}
+		say(String.format(Locale.ROOT, "J build-out at %s: %d put, %d on the server, %d on the client, %d with no client chunk, %d chunks;%s", when,
+				J_PUT.size(), srv, cli, noChunk, chunks.size(), miss.length() == 0 ? " none missing" : " missing" + miss));
+		if (when.startsWith("12")) {
+			check(srv >= J_PUT.size() - 2, "J the planks put out from the wall are on the server (" + srv + " of " + J_PUT.size() + ")");
+			check(cli == srv, "J every plank on the server reaches the client (LIMB-14b #5: " + cli + " of " + srv + ")");
 		}
 	}
 

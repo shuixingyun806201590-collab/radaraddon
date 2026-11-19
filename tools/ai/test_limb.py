@@ -1225,6 +1225,22 @@ def main():
           and "max = Math.min(max, capKg * g);" in lanc and "public int worldHolds(long except)" in ind14,
           "LIMB-14: no weight rule on lifting a ship - one rope pulls both (reduced mass, at most 0.4 of the heavier's weight); "
           "a hull another tentacle holds on the world is not pulled")
+    # ---- LIMB-14b (user 11-19 #4 a joint / base by blocks going black, #5 blocks put out from a ship not drawn) ----
+    hm, hb = rd("limb/art/LimbHingeModel.java"), rd("limb/LimbHingeBlock.java")
+    gr = rd("server/vsr/ShipChunkGrowthResend.java")
+    check("int solid = solidSides(level, pos);" in hm and "relit.computeIfAbsent(solid, this::relight)" in hm
+          and "if ((solid & 1 << d.get3DDataValue()) != 0 && onFace(q, d)) {" in hm and "new BakedQuad(q.getVertices(), q.getTintIndex(), to," in hm
+          and "isSolidRender(level, n)" in hm,
+          "LIMB-14b: a limb base / hinge model quad facing a solid neighbour reads its light from an open side; one flat on that face is not drawn")
+    check("return d.isEmpty() ? Shapes.empty() : Shapes.create(d.bounds());" in hb
+          and "public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {" in hb
+          and "return voxels(size(), facing(state).get2DDataValue(), cell(state));" in hb,
+          "LIMB-14b: a hinge's outline is one box (its cell's bounds); its collision keeps the 2 px voxels")
+    check("@Mod.EventBusSubscriber(modid = \"radaraddon\")" in gr and "static final int[] AFTER_TICKS = {20, 60, 200};" in gr
+          and "new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null)" in gr
+          and "} else if (filled.add(c) && !fresh && !first) {" in gr and "ShipChunkResendServer.autoEnabled" in gr
+          and "chunk = level.getChunk(cx, cz);" in gr,
+          "LIMB-14b: a ship grown into a new shipyard chunk has it re-sent (vanilla packet, 1 / 3 / 10 s; VSR-1's auto switch)")
     rcv = body(drv, "public static void receive(ServerPlayer p, int keys, int seq)")
     check("!(p.getVehicle() instanceof SeatEntity seat)" in rcv and "if (ship == null) {" in rcv and "LimbWalk.legs(level, at).isEmpty()" in rcv
           and "LimbDriveLogic.fresh(now, d.lastTick)" in rcv and "return;   // someone else drives it" in rcv
