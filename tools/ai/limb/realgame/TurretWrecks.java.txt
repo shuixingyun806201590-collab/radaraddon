@@ -1,0 +1,11 @@
+package com.yourname.radaraddon.turret;
+
+/** Harness stand-in (LIMB-14 build after the integrate merge): the turret's wreck wrench - none here. */
+public final class TurretWrecks {
+	private TurretWrecks() {}
+
+	public static boolean wrenchOnWreck(com.yourname.radaraddon.crane.rig.CranePartEntity part, net.minecraft.world.entity.player.Player player,
+			net.minecraft.world.InteractionHand hand) {
+		return false;
+	}
+}

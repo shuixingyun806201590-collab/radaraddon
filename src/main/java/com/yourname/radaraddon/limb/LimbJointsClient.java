@@ -29,6 +29,8 @@ public final class LimbJointsClient {
 				for (int j = 0; j < r.length; j++) {
 					t[j] = r[j];
 				}
+				base.coreSpeed(Float.isFinite(m.speeds[i]) ? m.speeds[i] : Double.NaN);   // LIMB-14: the server's joint speed
+				base.coreContact((m.flags[i] & LimbJointsPacket.CONTACT) != 0);   // LIMB-14: a strike / press - no clearance
 				base.coreDrive(t, until);
 				if (Float.isFinite(m.claws[i])) {
 					base.clawTo(m.claws[i]);   // LIMB-10

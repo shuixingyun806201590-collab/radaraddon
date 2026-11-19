@@ -49,7 +49,8 @@ public class LimbClawBlock extends DirectionalBlock {
 	/** Points where the player looks (the way the limb runs when put on its end). */
 	@Override
 	public BlockState getStateForPlacement(BlockPlaceContext ctx) {
-		return defaultBlockState().setValue(FACING, ctx.getNearestLookingDirection());
+		// LIMB-14 (user 11-19 「需要水平旋转180度」): the jaws face the player who places it (out from the limb they cap)
+		return defaultBlockState().setValue(FACING, ctx.getNearestLookingDirection().getOpposite());
 	}
 
 	@Override

@@ -30,7 +30,7 @@ import net.minecraft.world.phys.BlockHitResult;
 
 /**
  * LIMB-1 limb base (user 11-16: a finger, 3 joints / 4 segments, bends up and down and a little sideways). The limb is
- * built in front of it along {@link #FACING} (placed pointing away from the player): blocks, a {@link LimbJointBlock},
+ * built in front of it along {@link #FACING} (placed pointing toward the player - LIMB-14; it was away from them): blocks, a {@link LimbJointBlock},
  * blocks, a joint, ... Right-click with an empty hand assembles it (every joint and what follows it becomes a moving
  * segment) or puts it back (straightened). Redstone (prototype controls, {@link LimbJoints}): top face bends the joints
  * up, back / bottom down; left / right faces turn them that way. Top-level class.
@@ -52,7 +52,8 @@ public class LimbBaseBlock extends Block implements IBE<LimbBaseBlockEntity> {
 
 	@Override
 	public BlockState getStateForPlacement(BlockPlaceContext context) {
-		return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
+		// LIMB-14 (user 11-19 「放置方向有问题 很难放置 需要水平旋转180度」): the limb grows toward the player who places it
+		return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
 	}
 
 	@Override

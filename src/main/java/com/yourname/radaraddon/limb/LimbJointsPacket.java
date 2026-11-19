@@ -24,12 +24,23 @@ public final class LimbJointsPacket {
 	public final float[] claws;
 	/** LIMB-10 (protocol 3): what each limb's claw holds (LimbTentacleWheel HOLD_*: the driver's wheel offers by it). */
 	public final byte[] held;
+	/**
+	 * LIMB-14 (protocol 7; user 11-19 「全都是直接瞬移的 不像是每个关节在运动」): each limb's joint speed (deg/s; NaN: the
+	 * walker's default). The client used the sprint speed for every limb, so a tentacle's joints jumped onto each new
+	 * target in a tick while the server's turned at the order's speed.
+	 */
+	public final float[] speeds;
+	/** LIMB-14 (protocol 7): each limb's flags - {@link #CONTACT}: segments not held off blocks (a contact task, or a stuck arm let through). */
+	public final byte[] flags;
+	public static final int CONTACT = 1;
 
-	public LimbJointsPacket(long[] bases, float[][] rows, float[] claws, byte[] held) {
+	public LimbJointsPacket(long[] bases, float[][] rows, float[] claws, byte[] held, float[] speeds, byte[] flags) {
 		this.bases = bases;
 		this.rows = rows;
 		this.claws = claws;
 		this.held = held;
+		this.speeds = speeds;
+		this.flags = flags;
 	}
 
 	/** Server: the angles of the legs at {@code bases} to whoever tracks the chunk of {@code at}. */
@@ -39,6 +50,11 @@ public final class LimbJointsPacket {
 
 	/** Server: as {@link #send(ServerLevel, BlockPos, long[], double[][])}, with each limb's claw and what it holds (null: none). */
 	static void send(ServerLevel level, BlockPos at, long[] bases, double[][] angles, float[] claws, byte[] held) {
+		send(level, at, bases, angles, claws, held, null, null);
+	}
+
+	/** Server: as above, with each limb's joint speed (deg/s; null / NaN: the walker's default). */
+	static void send(ServerLevel level, BlockPos at, long[] bases, double[][] angles, float[] claws, byte[] held, float[] speeds, byte[] flags) {
 		int n = Math.min(MAX_LEGS, bases.length);
 		float[][] rows = new float[n][];
 		for (int i = 0; i < n; i++) {
@@ -51,11 +67,15 @@ public final class LimbJointsPacket {
 		long[] b = java.util.Arrays.copyOf(bases, n);
 		float[] c = new float[n];
 		byte[] hd = new byte[n];
+		float[] sp = new float[n];
+		byte[] fl = new byte[n];
 		for (int i = 0; i < n; i++) {
 			c[i] = claws != null && i < claws.length ? claws[i] : Float.NaN;
 			hd[i] = held != null && i < held.length ? held[i] : 0;
+			sp[i] = speeds != null && i < speeds.length ? speeds[i] : Float.NaN;
+			fl[i] = flags != null && i < flags.length ? flags[i] : 0;
 		}
-		LimbDriveNetwork.CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> level.getChunkAt(at)), new LimbJointsPacket(b, rows, c, hd));
+		LimbDriveNetwork.CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> level.getChunkAt(at)), new LimbJointsPacket(b, rows, c, hd, sp, fl));
 	}
 
 	public static void encode(LimbJointsPacket m, FriendlyByteBuf buf) {
@@ -68,6 +88,8 @@ public final class LimbJointsPacket {
 			}
 			buf.writeFloat(m.claws[i]);
 			buf.writeByte(m.held[i]);
+			buf.writeFloat(m.speeds[i]);
+			buf.writeByte(m.flags[i]);
 		}
 	}
 
@@ -80,6 +102,8 @@ public final class LimbJointsPacket {
 		float[][] rows = new float[n][];
 		float[] claws = new float[n];
 		byte[] held = new byte[n];
+		float[] speeds = new float[n];
+		byte[] flags = new byte[n];
 		for (int i = 0; i < n; i++) {
 			bases[i] = buf.readLong();
 			int m = buf.readVarInt();
@@ -92,8 +116,10 @@ public final class LimbJointsPacket {
 			}
 			claws[i] = buf.readFloat();
 			held[i] = buf.readByte();
+			speeds[i] = buf.readFloat();
+			flags[i] = buf.readByte();
 		}
-		return new LimbJointsPacket(bases, rows, claws, held);
+		return new LimbJointsPacket(bases, rows, claws, held, speeds, flags);
 	}
 
 	public static void handle(LimbJointsPacket m, Supplier<NetworkEvent.Context> ctx) {

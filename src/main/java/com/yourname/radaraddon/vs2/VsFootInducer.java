@@ -131,6 +131,23 @@ public final class VsFootInducer implements ShipForcesInducer {
 		return holds.size();
 	}
 
+	/**
+	 * LIMB-14 (user 11-19 「如果有其他机械触手是稳定的就不会出现本体vs因为自身过轻而被反作用力了」): tentacles holding this hull on
+	 * the world now - a brace, a hang from a world block, a crawling grip - but the one keyed {@code except}; another ship's
+	 * rope (LimbTentacleAnchor#pairHang: a share of the mass or a cap) is not one. Fresh holds only.
+	 */
+	public int worldHolds(long except) {
+		long now = System.nanoTime();
+		int n = 0;
+		for (Map.Entry<Long, LimbTentacleAnchor> e : holds.entrySet()) {
+			LimbTentacleAnchor a = e.getValue();
+			if (e.getKey() != except && a != null && now - a.nanos <= LimbFootSpec.STALE_NANOS && a.scale >= 1.0 && !Double.isFinite(a.capKg)) {
+				n++;
+			}
+		}
+		return n;
+	}
+
 	/** LIMB-7b (main thread): the new core's targets for this tick. */
 	public void putCore(LimbCoreSnapshot snap) {
 		if (snap != null) {

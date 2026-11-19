@@ -357,6 +357,18 @@ public final class CraneRigServo {
 	}
 
 	/** Disassembly / reset: every joint at {@code v} (clamped), not moving. */
+	/**
+	 * LIMB-14 (additive): joint {@code i} back to {@code v} this tick - value and target, inside its limits - keeping the
+	 * previous tick's value (drawn moving from there, not jumping), unlike {@link #snapTo}.
+	 */
+	public void revert(int i, double v) {
+		double x = wraps(i) ? v : clamp(v, min[i], max[i]);
+		value[i] = target[i] = x;
+		if (wraps(i)) {
+			rewrap(i);
+		}
+	}
+
 	public void snapTo(int i, double v) {
 		clearStall(i);
 		double x = wraps(i) ? v : clamp(v, min[i], max[i]);

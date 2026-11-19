@@ -197,8 +197,8 @@ public final class LimbTentacleOps {
 
 	/**
 	 * LIMB-10 D (user 11-18): an order on another ship {@code other} at world point {@code hit}. Lift it: the nearest free
-	 * tentacle grabs it and carries it up - only while it weighs less than this ship times the tentacles holding it (at most
-	 * {@link #MAX_HOLDERS}; several may hold one ship). Sting it: the nearest free tentacle stings there, straight into the
+	 * tentacle grabs it and carries it up - whatever it weighs (LIMB-14: the rope pulls both ships, the lighter one moves;
+	 * several may hold one ship). Sting it: the nearest free tentacle stings there, straight into the
 	 * face that was hit ({@code face}: the crosshair's, in the ship's own frame). Swarm it (a formation): the nearest free
 	 * tentacle holds it where it is, every other free one stings the same block side by side ({@link #SWARM_SPREAD} apart),
 	 * pulling out and slamming whoever the breach shows. (Real client 11-18: stingers a whole block apart on a 3-wide cabin
@@ -213,18 +213,10 @@ public final class LimbTentacleOps {
 		if (local == null) {
 			return;
 		}
-		long otherId = VsPhysics.shipId(other);
 		if (order == LimbTentacleWheel.LIFT_SHIP) {
-			int holders = 0;
-			for (LimbBaseBlockEntity b : ts) {
-				LimbTentacle c = b.tentacleControl();
-				holders += c != null && c.holding() == LimbTentacleWheel.HOLD_SHIP && c.targetShip() == otherId ? 1 : 0;
-			}
-			double mine = VsPhysics.mass(own), theirs = VsPhysics.mass(other);
-			if (!(theirs < mine * Math.min(holders + 1, MAX_HOLDERS))) {
-				say(p, "too_heavy");
-				return;
-			}
+			// LIMB-14 (user 11-19 「取消抓取vs目标对重力的限制」): no weight rule - the rope pulls both ships, the lighter one moves
+			// (LimbTentacle#publishShipHold). (VsPhysics.mass read Ship#getMass, which VS 2.3's Ship has not: every ship weighed its
+			// fallback 100 t, so a first holder was always refused - 「太重？ 就这一个木头方块能重到哪里去？」.)
 			LimbTentacle t = nearestFree(p, ts, hit);
 			if (t == null) {
 				say(p, "out_of_reach");

@@ -1,0 +1,12 @@
+package com.yourname.radaraddon.crew;
+
+/** Harness stand-in (LIMB-14 build after the integrate merge): a crew member - none spawn here. */
+public abstract class CrewMember extends net.minecraft.world.entity.Mob {
+	protected CrewMember(net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.Mob> type, net.minecraft.world.level.Level level) {
+		super(type, level);
+	}
+
+	public java.util.UUID syncedOwner() {
+		return null;
+	}
+}
