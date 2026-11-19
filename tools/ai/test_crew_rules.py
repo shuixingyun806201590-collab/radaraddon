@@ -1111,6 +1111,29 @@ public class CrewChecks {
             ok(lowered && done && rams == 0 && ph == alI, "L1 T-90 abort: the cassette goes down with its rounds, no ram after");
         }
         ok(CrewAutoloaderRules.refillNow(40, 3) && !CrewAutoloaderRules.refillNow(41, 3) && !CrewAutoloaderRules.refillNow(40, 0), "L1 slow refill only with a free cell");
+        {   // user 11-18 "把炮弹推入炮后炮弹怎么还在弹药架上" (v4 log: refilled he_shell into cell 0 while its cassette was up)
+            boolean idleOk = CrewAutoloaderRules.mayRefill(CrewAutoloaderRules.IDLE, false, 40, 3);
+            boolean anyInCycle = false;
+            for (int ph = CrewAutoloaderRules.SELECT; ph <= CrewAutoloaderRules.RETURN; ph++) anyInCycle |= CrewAutoloaderRules.mayRefill(ph, false, 40, 3);
+            ok(idleOk && !anyInCycle && !CrewAutoloaderRules.mayRefill(CrewAutoloaderRules.IDLE, true, 40, 3),
+                    "L1 refill: only an idle carousel, never in a cycle nor the tick a cycle starts");
+            boolean[] aw = CrewAutoloaderRules.away(0, 2);
+            ok(aw[0] && aw[1] && !aw[2] && !CrewAutoloaderRules.away(-1, 2)[0] && CrewAutoloaderRules.away(15, 2)[15],
+                    "L1 away: the hoisted cassette's units (a big one keeps both)");
+            // the v4 case: big AP rammed out of unit 0, its charge still in the cassette (a lone charge) - refill must not pick 0
+            int[] vz = new int[CrewAutoloaderRules.SLOTS];
+            boolean[] vc = new boolean[CrewAutoloaderRules.SLOTS];
+            vc[0] = true;
+            for (int u = 2; u < 8; u += 2) { vz[u] = 2; vc[u] = true; }
+            ok(CrewAutoloaderRules.placeShot(vz, vc, true) == 0, "L1 away: without the mask a lone charge's unit takes the next round (the v4 bug)");
+            int sAway = CrewAutoloaderRules.placeShot(vz, vc, true, aw), sStd = CrewAutoloaderRules.placeShot(vz, vc, false, aw);
+            ok(sAway == 8 && sStd == 8, "L1 away: a new projectile goes elsewhere while the cassette is up (got " + sAway + "/" + sStd + ")");
+            int[] cz = new int[CrewAutoloaderRules.SLOTS];
+            cz[0] = 2;
+            ok(CrewAutoloaderRules.placeCharge(cz, new boolean[CrewAutoloaderRules.SLOTS], aw) == 2
+                    && CrewAutoloaderRules.placeCharge(cz, new boolean[CrewAutoloaderRules.SLOTS]) == 0,
+                    "L1 away: a charge does not go into the hoisted cassette");
+        }
     }
     System.out.println("RESULT pass=" + pass + " fail=" + fail);
     System.exit(fail == 0 ? 0 : 1);

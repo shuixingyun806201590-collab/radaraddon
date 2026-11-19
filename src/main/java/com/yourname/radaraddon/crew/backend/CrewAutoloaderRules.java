@@ -316,6 +316,27 @@ public final class CrewAutoloaderRules {
         return freeCells > 0 && gameTime % REFILL_TICKS == 0;
     }
 
+    /**
+     * User 11-18 ("把炮弹推入炮后炮弹怎么还在弹药架上"; v4 log: {@code rammed ap_shot from cell 0} then {@code refilled he_shell
+     * into cell 0} while that cassette was still on the hoist): the turret stores refill the carousel only while it is IDLE and
+     * not starting a cycle this tick ({@code starting}); never during a cycle.
+     */
+    public static boolean mayRefill(int phase, boolean starting, long gameTime, int freeCells) {
+        return phase == IDLE && !starting && refillNow(gameTime, freeCells);
+    }
+
+    /**
+     * The units of the cassette that is away from the ring (on the hoist, from LIFT_CASSETTE until it is back down): {@code tray}
+     * its start unit ({@code -1} none), {@code trayUnits} the units it took when the cycle picked it (a big round's cassette keeps
+     * both units after its projectile left). Nothing may be put into these units until the cassette is back.
+     */
+    public static boolean[] away(int tray, int trayUnits) {
+        boolean[] a = new boolean[SLOTS];
+        if (tray < 0 || tray >= SLOTS) return a;
+        for (int k = 0; k < Math.max(1, trayUnits) && tray + k < SLOTS; k++) a[tray + k] = true;
+        return a;
+    }
+
     // ------------------------------------------------------------ slot units (user 11-18, overrides PL-027's "22")
 
     /**
@@ -367,9 +388,15 @@ public final class CrewAutoloaderRules {
      * next unit free too (8 big fill the ring exactly). -1 = no room (refused, with a hint).
      */
     public static int placeShot(int[] sizes, boolean[] charge, boolean big) {
+        return placeShot(sizes, charge, big, null);
+    }
+
+    /** {@link #placeShot(int[], boolean[], boolean)} with the units of a cassette away on the hoist ({@link #away}) skipped. */
+    public static int placeShot(int[] sizes, boolean[] charge, boolean big, boolean[] blocked) {
         boolean[] o = occupied(sizes, charge);
         for (int pass = 0; pass < 2; pass++) {
             for (int u = 0; u < SLOTS; u++) {
+                if (blocked != null && (blocked[u] || big && u + 1 < SLOTS && blocked[u + 1])) continue;
                 if (big && (u % 2 != 0 || u + 1 >= SLOTS || o[u + 1])) continue;
                 boolean lone = sizes[u] == 0 && charge[u];
                 if (pass == 0 ? lone : !o[u]) return u;
@@ -380,9 +407,14 @@ public final class CrewAutoloaderRules {
 
     /** Where a charge goes: the first projectile without its charge, else a free unit (kept for its projectile); -1 none. */
     public static int placeCharge(int[] sizes, boolean[] charge) {
-        for (int u = 0; u < SLOTS; u++) if (sizes[u] > 0 && !charge[u]) return u;
+        return placeCharge(sizes, charge, null);
+    }
+
+    /** {@link #placeCharge(int[], boolean[])} with the units of a cassette away on the hoist ({@link #away}) skipped. */
+    public static int placeCharge(int[] sizes, boolean[] charge, boolean[] blocked) {
+        for (int u = 0; u < SLOTS; u++) if (sizes[u] > 0 && !charge[u] && (blocked == null || !blocked[u])) return u;
         boolean[] o = occupied(sizes, charge);
-        for (int u = 0; u < SLOTS; u++) if (!o[u]) return u;
+        for (int u = 0; u < SLOTS; u++) if (!o[u] && (blocked == null || !blocked[u])) return u;
         return -1;
     }
 }

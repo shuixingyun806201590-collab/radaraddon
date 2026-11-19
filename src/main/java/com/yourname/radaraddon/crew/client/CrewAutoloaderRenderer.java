@@ -115,6 +115,7 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
         double car = be.carousel(t);
         int lifted = be.trayCell();
         boolean up = lifted >= 0 && (CrewAutoloaderRules.raised(phase) || phase == CrewAutoloaderRules.LOWER_CASSETTE);
+        int liftedUnits = Math.max(1, be.trayUnits());                     // its size when picked (kept after the projectile left)
         double edge = CrewAutoloaderGeom.edge(size), rc = CrewAutoloaderGeom.pickRadius(size);
         String sfx = size == CrewAutoloaderRules.LARGE ? "_l" : "_s";
         for (int k = 0; k < CrewAutoloaderRules.SLOTS; k++) {
@@ -125,7 +126,7 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
         }
         for (int u = 0; u < CrewAutoloaderRules.SLOTS; u++) {
             if (u > 0 && be.unitsAt(u - 1) >= CrewAutoloaderRules.BIG_UNITS) continue;   // the second unit of a big round
-            if (up && u == lifted) continue;                                            // on the hoist
+            if (up && u >= lifted && u < lifted + liftedUnits) continue;              // on the hoist (user 11-18: drawn once, there)
             int units = Math.max(1, be.unitsAt(u));
             double a = load + CrewAutoloaderGeom.cassetteDeg(u, units) - car;
             double[] where = c.polar(axis, floor, a, rc);
@@ -152,7 +153,7 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
                 int tier = phase == CrewAutoloaderRules.RAM_CHARGE ? 1 : 0;
                 double travel = CrewAutoloaderGeom.roundTravelAt(age);              // in with the chain, stays in
                 double[] fl = fly.isEmpty() || !CrewAutoloaderGeom.roundVisible(travel) ? null : new double[]{tier, travel};
-                c.at(pose, bottom, yawF, tilt, () -> c.cassette(pose, lifted, Math.max(1, be.unitsAt(lifted)), bottom, fl == null ? null : fly, fl == null ? 0 : fl[1]));
+                c.at(pose, bottom, yawF, tilt, () -> c.cassette(pose, lifted, liftedUnits, bottom, fl == null ? null : fly, fl == null ? 0 : fl[1]));
             }
             // ---- the chain rammer: housing, chain from its mouth, head at the tip
             double[] hc = CrewAutoloaderGeom.housing(anchor, fx, fz, deg);
