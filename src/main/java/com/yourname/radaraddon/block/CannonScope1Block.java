@@ -5,6 +5,7 @@ import com.yourname.radaraddon.block.entity.ModernCannonScopeBlockEntity;
 import com.yourname.radaraddon.cannon.ModernCannonScopeBind;
 import com.yourname.radaraddon.cannon.ModernCannonScopeOps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -125,7 +126,15 @@ public class CannonScope1Block extends BaseEntityBlock implements IWrenchable {
             be.setMount(ModernCannonScopeBind.mountOf(stack));
             be.setCam(ModernCannonScopeBind.camFwd(stack), ModernCannonScopeBind.camSide(stack));
         } else {
-            be.tryAutoBind();
+            boolean bound = be.tryAutoBind();
+            // user 11-19 ("自动识别炮镜位置"): say what the scope found - the nearest CBC mount / turret trunnion in reach, or none yet
+            // (a gun built later is still found: the crew sight binds an unbound scope to the gun it would bind to)
+            if (placer instanceof Player p) {
+                BlockPos m = be.mountPos();
+                p.displayClientMessage(bound && m != null
+                        ? Component.translatable("message.radaraddon.modern_scope.autobound", m.getX(), m.getY(), m.getZ())
+                        : Component.translatable("message.radaraddon.modern_scope.unbound"), true);
+            }
         }
     }
 

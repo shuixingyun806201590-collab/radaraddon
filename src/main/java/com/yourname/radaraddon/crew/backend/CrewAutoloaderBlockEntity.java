@@ -433,9 +433,11 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         double[] a = anchor();
         if (ring == null || a == null || level == null) return y;
         double fx = gunFacing.getStepX(), fz = gunFacing.getStepZ();
-        int top = net.minecraft.util.Mth.floor(CrewAutoloaderGeom.hatch(a, fx, fz, catchSide)[1]);
+        // the throw's top: its launch + the rise (up^2 / 2g)
+        int top = net.minecraft.util.Mth.floor(CrewAutoloaderGeom.launch(a, fx, fz, catchSide, roof)[1]
+                + CrewAutoloaderGeom.THROW_UP * CrewAutoloaderGeom.THROW_UP / (2 * CrewAutoloaderGeom.G));
         for (int i = 0; i < 2; i++) {                                       // the throw's reach depends on the drop: settle it
-            Vec3 p = turned(ring, CrewAutoloaderGeom.landing(a, fx, fz, catchSide, y + CrewAutoloaderGeom.STUB_HALF), pt);
+            Vec3 p = turned(ring, CrewAutoloaderGeom.landing(a, fx, fz, catchSide, y + CrewAutoloaderGeom.STUB_HALF, roof), pt);
             y = surfaceUnder(p.x, p.z, top);
         }
         return y;
@@ -466,7 +468,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         if (a == null || level == null) return null;
         double[] f = {gunFacing.getStepX(), gunFacing.getStepZ()};
         double y = landY(ring, 1f);
-        double[] l = CrewAutoloaderGeom.landing(a, f[0], f[1], catchSide, y + CrewAutoloaderGeom.STUB_HALF);
+        double[] l = CrewAutoloaderGeom.landing(a, f[0], f[1], catchSide, y + CrewAutoloaderGeom.STUB_HALF, roof);
         Vec3 yard = turned(ring, new double[]{l[0], y, l[2]}, 1f);
         Object ship = VsPhysics.shipAt(level, worldPosition);
         return ship == null ? yard : VsPhysics.pointToWorld(ship, yard, false);
@@ -529,19 +531,28 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
                 }
                 bad += logCells(e.getKey(), by, "built frame");
             }
-            java.util.List<double[]> car = parts.get("carousel (all round)");
             double[] pr = gun.pitchRange();
-            java.util.Map<String, java.util.Set<BlockPos>> sweep = new java.util.TreeMap<>();
-            if (car != null && Double.isFinite(pr[0]) && Double.isFinite(pr[1])) {
-                for (double pitch = pr[0]; pitch <= pr[1] + 1e-6; pitch += 2.5) {
-                    for (double[] q : car) {
-                        double[] g = CrewAutoloaderGeom.unpitch(q, a, fx, fz, pitch);
-                        BlockPos c = BlockPos.containing(g[0], g[1], g[2]);
-                        if (gunCells.contains(c)) sweep.computeIfAbsent(String.format(java.util.Locale.ROOT, "gun at %.1f deg", pitch), k -> new java.util.TreeSet<>()).add(c);
+            // the parts that stay put while the gunner lays the gun (user 11-19: the hoist / rammer / catcher too, not only the
+            // carousel) against the gun swept over its whole elevation range
+            for (String still : new String[]{"carousel (all round)", "hoist rails", "rammer housing", "stub catcher", "catcher stay"}) {
+                java.util.List<double[]> pts = parts.get(still);
+                java.util.Map<String, java.util.Set<BlockPos>> sweep = new java.util.TreeMap<>();
+                if (pts != null && Double.isFinite(pr[0]) && Double.isFinite(pr[1])) {
+                    for (double pitch = pr[0]; pitch <= pr[1] + 1e-6; pitch += 2.5) {
+                        for (double[] q : pts) {
+                            double[] g = CrewAutoloaderGeom.unpitch(q, a, fx, fz, pitch);
+                            BlockPos c = BlockPos.containing(g[0], g[1], g[2]);
+                            if (gunCells.contains(c)) sweep.computeIfAbsent(String.format(java.util.Locale.ROOT, "gun at %.1f deg", pitch), k -> new java.util.TreeSet<>()).add(c);
+                        }
                     }
                 }
+                bad += logCells(still + " vs the gun's elevation range", sweep, "gun frame");
             }
-            bad += logCells("carousel vs the gun's elevation range", sweep, "gun frame");
+            // user 11-19: nothing over the breech's top, nothing in the gunner's line of sight
+            java.util.List<String> over = CrewAutoloaderCheck.overBreech(parts, a), sight = CrewAutoloaderCheck.sightBlockers(parts, a, fx, fz);
+            bad += over.size() + sight.size();
+            CrewSeats.log("autoloader %s: height check (nothing over the breech's top + %.1f) %s; sight-line check %s", worldPosition.toShortString(),
+                    CrewAutoloaderCheck.OVER_BREECH, over.isEmpty() ? "CLEAR" : "over: " + over, sight.isEmpty() ? "CLEAR" : "blocked by " + sight);
             CrewSeats.log("autoloader %s: clip check (built frame + gun sweep %.0f..%.0f deg) %s (%d parts, catcher side %d, roof %s)", worldPosition.toShortString(),
                     pr[0], pr[1], bad == 0 ? "CLEAR" : bad + " finding(s)", parts.size(), catchSide, roof ? "yes: hatch" : "no: open top");
         }

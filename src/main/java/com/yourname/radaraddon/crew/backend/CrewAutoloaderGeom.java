@@ -10,6 +10,13 @@ package com.yourname.radaraddon.crew.backend;
  * the charge tray to the line, the chain rams the charge; the empty cassette goes back down. T-90: after the shot the stub is
  * caught and thrown out through a hatch in the turret's rear roof.
  * <p>
+ * User 11-19 ("装弹机这些多余的突起杆子模型需要改掉": tall hoist rails and the ejection chute stood above the gun in the gunner's
+ * view): nothing of it rises over the breech's top (+0.1) - the trays swapped (PROJECTILE IN THE UPPER TRAY, rammed first with
+ * the cassette low; the hoist then steps it UP so the lower charge tray reaches the line, the emptied upper tray staying
+ * under the breech's top), the cassette's frame ends at the upper tray's lips (no top rail), the rails end at the carriage's
+ * highest place, no chute (the stub is thrown from the catcher; a hatch only in a roof). {@link CrewAutoloaderCheck#overBreech}
+ * and {@link CrewAutoloaderCheck#sightBlockers} prove it. The tray order differs from the real T-72 (charge above) for this.
+ * <p>
  * Frame: the turret's frame AS BUILT (the ship's block coordinates; v4, user 11-18: the whole autoloader stands ON the turret
  * structure and turns with it - the carousel round the turret's column, the hoist / rammer / catcher at the gun). Inputs: the ring's axis (x, z), the carousel's floor (y), the gun's anchor centre
  * (the cell above the trunnion), its firing direction F (horizontal, unit), the loading elevation. Lengths in blocks.
@@ -21,8 +28,13 @@ public final class CrewAutoloaderGeom {
     // ---- the cassette (sized for real CBC rounds: 10 px across, 16 px long - user 11-18 "按真实大小")
     /** Tray floor thickness; one tray's pitch (floor + a 10 px round + clearance); the round's radius. */
     public static final double FLOOR = 1 / 16.0, TIER = 11 / 16.0, ROUND_R = 5 / 16.0;
-    /** Radial length (a 16 px round + its nose stop + the open end frame); height (two trays + the top rail). */
-    public static final double LEN = 17 / 16.0, HEIGHT = 23 / 16.0;
+    /**
+     * Radial length (a 16 px round + its nose stop + the open end frame); the frame's height (user 11-19: two trays, the upper
+     * tray's lips, no top rail - also the carriage's height); the height with a round in the upper tray (its top).
+     */
+    public static final double LEN = 17 / 16.0, FRAME_H = 14.5 / 16.0, FULL_H = 22 / 16.0;
+    /** The tray holding the projectile (upper, rammed first) and the charge (lower) - user 11-19, see the class comment. */
+    public static final int TRAY_SHOT = 1, TRAY_CHARGE = 0;
     /** Width of a big (2-unit) and a standard (1-unit) cassette. */
     public static final double BIG_W = 11 / 16.0, STD_W = 7 / 16.0;
     /** A real round's length (CBC shells are 16 px). */
@@ -34,8 +46,11 @@ public final class CrewAutoloaderGeom {
     public static final double HOUSING_LEN = 0.80, HOUSING_W = 0.50, HOUSING_H = 0.56, HOUSING_GAP = 0.08;
     /** Stub catcher (beside and below the breech): size, its centre out to the side and back from the anchor. */
     public static final double CATCH_W = 0.56, CATCH_D = 0.68, CATCH_H = 0.42, CATCH_SIDE = 0.92, CATCH_BACK = 0.30;
-    /** The ejection chute (a square duct from the catcher up) and the hatch on its top (above the breech line). */
-    public static final double CHUTE_W = 0.46, HATCH_UP = 1.10, HATCH_W = 0.62;
+    /**
+     * The roof hatch (only in a roof: over the catcher, at the roof's underside height used before) - no chute any more (user
+     * 11-19); the open-top kick: the stub pops this far over the catcher's top before it is thrown.
+     */
+    public static final double HATCH_UP = 1.10, HATCH_W = 0.62, KICK = 0.30;
 
     /** The ring's drawn outer edge (3 x 3 drawn to ~3.5, 4 x 4 to 4.5; user 11-18): {@link CrewAutoloaderRules#ringEdge}. */
     public static double edge(int size) {
@@ -91,7 +106,8 @@ public final class CrewAutoloaderGeom {
     }
 
     /**
-     * The lifted cassette's bottom centre with tray {@code tier} (0 projectile, 1 charge) on the bore line, its nose end
+     * The lifted cassette's bottom centre with tray {@code tier} (0 the lower tray: the charge, 1 the upper: the projectile -
+     * {@link #TRAY_CHARGE} / {@link #TRAY_SHOT}) on the bore line, its nose end
      * {@link #GAP} behind the breech face, tilted with the bore (its own "up" = {@link #up}).
      */
     public static double[] ram(double[] anchor, double fx, double fz, double deg, int tier) {
@@ -160,13 +176,13 @@ public final class CrewAutoloaderGeom {
 
     /**
      * The hoist's carriage (= the lifted cassette's bottom centre) and its tilt (deg) in {@code phase} at {@code t} ticks:
-     * LIFT from the carousel to tray 0 on the line ({@link #liftPathFor}; charge-only: tray 1), RAM_PROJECTILE there,
-     * STEP_TIER down one tray (the charge tray, above the projectile's, comes to the line), RAM_CHARGE, LOWER back along the
-     * same path. {x, y, z, tilt}. Anything else: on the carousel, flat. The tilt follows the bore only near the line.
+     * LIFT from the carousel to the projectile's (upper) tray on the line ({@link #liftPathFor}; charge-only: the lower tray),
+     * RAM_PROJECTILE there, STEP_TIER UP one tray (the charge's lower tray comes to the line; the emptied upper tray stays
+     * under the breech's top - user 11-19), RAM_CHARGE, LOWER back along the same path. {x, y, z, tilt}. Anything else: on the carousel, flat. The tilt follows the bore only near the line.
      */
     public static double[] carriage(int phase, double t, double[] pick, double[] axisXZ, double[] anchor, double fx, double fz, double deg, boolean chargeOnly) {
-        double[] r0 = ram(anchor, fx, fz, deg, 0), r1 = ram(anchor, fx, fz, deg, 1);
-        double[] top = chargeOnly ? r1 : r0;
+        double[] rs = ram(anchor, fx, fz, deg, TRAY_SHOT), rc = ram(anchor, fx, fz, deg, TRAY_CHARGE);
+        double[] top = chargeOnly ? rc : rs;
         double[] p;
         double tilt;
         switch (phase) {
@@ -177,20 +193,20 @@ public final class CrewAutoloaderGeom {
                 break;
             }
             case CrewAutoloaderRules.RAM_PROJECTILE:
-                p = r0;
+                p = rs;
                 tilt = deg;
                 break;
             case CrewAutoloaderRules.STEP_TIER:
-                p = chargeOnly ? r1 : lerp(r0, r1, ease(t / CrewAutoloaderRules.STEP_TICKS));
+                p = chargeOnly ? rc : lerp(rs, rc, ease(t / CrewAutoloaderRules.STEP_TICKS));
                 tilt = deg;
                 break;
             case CrewAutoloaderRules.RAM_CHARGE:
-                p = r1;
+                p = rc;
                 tilt = deg;
                 break;
             case CrewAutoloaderRules.LOWER_CASSETTE: {
                 double f = t / CrewAutoloaderRules.LOWER_TICKS;
-                p = alongPath(liftPathFor(axisXZ, pick, r1), 1 - f);
+                p = alongPath(liftPathFor(axisXZ, pick, rc), 1 - f);
                 tilt = deg * ease((0.25 - f) * 4);
                 break;
             }
@@ -207,20 +223,21 @@ public final class CrewAutoloaderGeom {
     }
 
     /**
-     * The rails' foot (at the carousel) and head (above the lifted cassette): vertical, at the grip point of the path's
-     * vertical leg (behind the breech, outside the turning carousel).
+     * The rails' foot (at the carousel) and head: vertical, at the grip point of the path's vertical leg (behind the breech,
+     * outside the turning carousel), ending at the carriage's top in its highest place - the charge tray on the line (user
+     * 11-19: no rail above the breech's top).
      */
     public static double[][] rails(double[] pick, double[] axisXZ, double[] anchor, double fx, double fz, double deg) {
-        double[] r0 = ram(anchor, fx, fz, deg, 0);
-        double[][] w = liftPathFor(axisXZ, pick, r0);
+        double[] rc = ram(anchor, fx, fz, deg, TRAY_CHARGE);
+        double[][] w = liftPathFor(axisXZ, pick, rc);
         double[] foot = gripPoint(w[1], fx, fz, 0);
         double[] head = gripPoint(w[2], fx, fz, 0);
-        return new double[][]{foot, new double[]{head[0], head[1] + HEIGHT + 0.18, head[2]}};
+        return new double[][]{foot, new double[]{head[0], head[1] + FRAME_H, head[2]}};
     }
 
     /** Where the carriage is: on the rails (the vertical leg's grip line), at the cassette's height (clamped to the rails). */
     public static double[] carriageOnRails(double[] cassetteBottom, double[][] rails) {
-        double y = Math.max(rails[0][1], Math.min(rails[1][1] - HEIGHT - 0.18, cassetteBottom[1]));
+        double y = Math.max(rails[0][1], Math.min(rails[1][1] - FRAME_H, cassetteBottom[1]));
         return new double[]{rails[0][0], y, rails[0][2]};
     }
 
@@ -305,7 +322,7 @@ public final class CrewAutoloaderGeom {
         return new double[][][]{{p1, p2}, {p2, post}};
     }
 
-    /** The hatch's centre (the chute's top), above the catcher. */
+    /** The roof hatch's centre, above the catcher (drawn only in a roof). */
     public static double[] hatch(double[] anchor, double fx, double fz, int sideSign) {
         double[] c = catcher(anchor, fx, fz, sideSign);
         return new double[]{c[0], anchor[1] + HATCH_UP, c[2]};
@@ -332,15 +349,28 @@ public final class CrewAutoloaderGeom {
     public static final double THROW_BACK = 0.15, THROW_UP = 0.30, THROW_SIDE = 0.03, G = 0.04;
 
     /**
-     * The stub {@code t} ticks after the shot: {x, y, z, spinDeg, phase} - phase 0 sliding out of the breech's rear and down
-     * into the catcher, 1 pushed up the chute, 2 flying (spinning end over end), 3 landed (lying at {@code landY}).
+     * Where the thrown stub leaves from: under a roof the hatch (it is pushed straight up to it), with an open top just over
+     * the catcher (user 11-19: no chute standing over the gun - it is kicked out of the catcher).
      */
-    public static double[] stub(double t, double[] anchor, double fx, double fz, int sideSign, double landY) {
+    public static double[] launch(double[] anchor, double fx, double fz, int sideSign, boolean roof) {
+        if (roof) {
+            double[] h = hatch(anchor, fx, fz, sideSign);
+            return new double[]{h[0], h[1] + 0.05, h[2]};
+        }
+        double[] c = catcher(anchor, fx, fz, sideSign);
+        return new double[]{c[0], c[1] + CATCH_H + KICK, c[2]};
+    }
+
+    /**
+     * The stub {@code t} ticks after the shot: {x, y, z, spinDeg, phase} - phase 0 sliding out of the breech's rear and down
+     * into the catcher, 1 pushed up out of it ({@link #launch}), 2 flying (spinning end over end), 3 landed (at {@code landY}).
+     */
+    public static double[] stub(double t, double[] anchor, double fx, double fz, int sideSign, double landY, boolean roof) {
         double[] f = {fx, 0, fz};
         double[] face = add(anchor, f, -0.5);
         double[] c = catcher(anchor, fx, fz, sideSign);
         double[] inC = {c[0], c[1] + 0.12, c[2]};
-        double[] h = hatch(anchor, fx, fz, sideSign);
+        double[] h = launch(anchor, fx, fz, sideSign, roof);
         if (t < EJ_CATCH) {
             double k = ease(t / EJ_CATCH);
             double[] back = add(face, f, -0.45);
@@ -349,13 +379,13 @@ public final class CrewAutoloaderGeom {
         }
         if (t < EJ_CATCH + EJ_LIFT) {
             double k = ease((t - EJ_CATCH) / EJ_LIFT);
-            double[] p = lerp(inC, new double[]{h[0], h[1] + 0.05, h[2]}, k);
+            double[] p = lerp(inC, h, k);
             return new double[]{p[0], p[1], p[2], 90 * k, 1};
         }
         double ft = t - EJ_CATCH - EJ_LIFT;
         double[] s = side(fx, fz);
         double vx = -fx * THROW_BACK + s[0] * THROW_SIDE * sideSign, vz = -fz * THROW_BACK + s[2] * THROW_SIDE * sideSign;
-        double y0 = h[1] + 0.05;
+        double y0 = h[1];
         double tl = landTime(y0, landY);
         if (ft < tl) {
             return new double[]{h[0] + vx * ft, y0 + THROW_UP * ft - G / 2 * ft * ft, h[2] + vz * ft, 90 + 28 * ft, 2};
@@ -371,8 +401,8 @@ public final class CrewAutoloaderGeom {
     }
 
     /** Where the real spent cartridge is put down (the same throw's landing point). */
-    public static double[] landing(double[] anchor, double fx, double fz, int sideSign, double landY) {
-        double[] s = stub(1e6, anchor, fx, fz, sideSign, landY);
+    public static double[] landing(double[] anchor, double fx, double fz, int sideSign, double landY, boolean roof) {
+        double[] s = stub(1e6, anchor, fx, fz, sideSign, landY, roof);
         return new double[]{s[0], s[1], s[2]};
     }
 

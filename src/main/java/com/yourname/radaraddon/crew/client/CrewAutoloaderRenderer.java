@@ -35,9 +35,9 @@ import org.joml.Quaternionf;
  *   loading position behind the gun; the hoist: two rails from the carousel to above the breech line and the carriage
  *   gripping the cassette's end, lifting it, stepping it a tray, lowering it; the chain rammer: housing behind the hoist,
  *   articulated links running out of its mouth along the bore with the head pushing the round's base until the round is in
- *   (it is no longer drawn once its base passes the breech face); the stub catcher beside the breech, the chute and - only
+ *   (it is no longer drawn once its base passes the breech face); the stub catcher beside the breech (no chute: user 11-19) and - only
  *   where the turret has a roof over it - the roof hatch: after a shot the stub drops out of the breech into the catcher,
- *   rides up the chute, (the hatch opens and) the stub is thrown out end over end and lies where it lands until the real
+ *   is pushed up out of it, (the hatch opens and) the stub is thrown out end over end and lies where it lands until the real
  *   spent cartridge is put there.</li>
  * </ul>
  * Smooth: every motion is timed from the synced phase start ({@code gameTime - phaseAt + partialTick}) and eased. Light: each
@@ -48,7 +48,7 @@ import org.joml.Quaternionf;
 public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAutoloaderBlockEntity> {
     /** Our part models (registered by CrewClient). */
     static final String[] PARTS = {"base_tile", "hub", "arm_s", "arm_l", "rim_s", "rim_l", "cassette_big", "cassette_std", "rail",
-            "carriage", "housing", "link", "head", "catcher", "chute", "hatch_frame", "hatch_lid"};
+            "carriage", "housing", "link", "head", "catcher", "hatch_frame", "hatch_lid"};
     /** Chain link pitch (blocks). */
     static final double LINK = 0.17;
     /** How long a landed stub is drawn lying (ticks) when no real cartridge comes (no next load). */
@@ -150,7 +150,7 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
             double reach = ramming ? CrewAutoloaderGeom.chainReach(age, CrewAutoloaderGeom.stroke(), CrewAutoloaderGeom.baseStart()) : 0;
             if (up) {
                 ItemStack fly = ramming && age >= 0 ? be.flying() : ItemStack.EMPTY;
-                int tier = phase == CrewAutoloaderRules.RAM_CHARGE ? 1 : 0;
+                int tier = phase == CrewAutoloaderRules.RAM_CHARGE ? CrewAutoloaderGeom.TRAY_CHARGE : CrewAutoloaderGeom.TRAY_SHOT;
                 double travel = CrewAutoloaderGeom.roundTravelAt(age);              // in with the chain, stays in
                 double[] fl = fly.isEmpty() || !CrewAutoloaderGeom.roundVisible(travel) ? null : new double[]{tier, travel};
                 c.at(pose, bottom, yawF, tilt, () -> c.cassette(pose, lifted, liftedUnits, bottom, fl == null ? null : fly, fl == null ? 0 : fl[1]));
@@ -167,18 +167,13 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
                 if (i == 0) c.at(pose, p, yawF, deg, () -> c.modelMid(pose, "head", p));
                 else c.atRoll(pose, p, yawF, deg, roll, () -> c.modelMid(pose, "link", p));
             }
-            // ---- stub: catcher, chute, hatch, and the stub itself after a shot
+            // ---- stub: catcher, (in a roof) the hatch, and the stub itself after a shot - no chute (user 11-19)
             int side = be.catchSide();
             double[] cat = CrewAutoloaderGeom.catcher(anchor, fx, fz, side);
             c.at(pose, cat, yawF, 0, () -> c.model(pose, "catcher", CrewAutoloaderGeom.add(cat, new double[]{0, 1, 0}, 0.3), true));
             for (double[][] g : CrewAutoloaderGeom.stay(pick, axis, anchor, fx, fz, deg, side)) c.rail(pose, g[0], g[1]);   // held off the hoist
             double[] h = CrewAutoloaderGeom.hatch(anchor, fx, fz, side);
-            double y0 = cat[1] + CrewAutoloaderGeom.CATCH_H;
-            for (double y = y0; y < h[1] - 1e-3; y += 1.0) {
-                final double yy = y, segH = Math.min(1.0, h[1] - y);
-                double[] q = {cat[0], yy, cat[2]};
-                c.atScaled(pose, q, yawF, segH, () -> c.model(pose, "chute", new double[]{q[0], q[1] + segH / 2, q[2]}, true));
-            }
+            double[] launch = CrewAutoloaderGeom.launch(anchor, fx, fz, side, be.roof());
             double tf = (now - be.firedAt()) + pt;
             double lid = tf >= 0 && tf < 200 ? CrewAutoloaderGeom.hatchDeg(tf) : 0;
             if (be.roof()) {                                                    // v4: a hatch only in a roof; else the open top
@@ -188,9 +183,9 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
             boolean real = be.droppedAt() >= be.firedAt();
             if (tf >= 0 && tf < LIE_MAX) {
                 double rest = be.landY(c.ring, pt) + c.stubHalf();                 // centre at rest: standing on what is there
-                double landed = CrewAutoloaderGeom.EJ_CATCH + CrewAutoloaderGeom.EJ_LIFT + CrewAutoloaderGeom.landTime(h[1] + 0.05, rest);
+                double landed = CrewAutoloaderGeom.EJ_CATCH + CrewAutoloaderGeom.EJ_LIFT + CrewAutoloaderGeom.landTime(launch[1], rest);
                 double k = real ? (tf - Math.max(be.droppedAt() - be.firedAt(), landed)) / STUB_SHRINK : 0;   // gives way to the real item
-                if (k < 1) c.stub(pose, CrewAutoloaderGeom.stub(tf, anchor, fx, fz, side, rest), yawF, k <= 0 ? 1 : 1 - 0.65 * CrewAutoloaderGeom.ease(k));
+                if (k < 1) c.stub(pose, CrewAutoloaderGeom.stub(tf, anchor, fx, fz, side, rest, be.roof()), yawF, k <= 0 ? 1 : 1 - 0.65 * CrewAutoloaderGeom.ease(k));
             }
         }
         pose.popPose();
@@ -316,7 +311,7 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
 
         /**
          * A cassette in a frame whose -z is its nose (toward the carousel's centre / the breech), origin its bottom centre:
-         * our model, the projectile on the lower tray, the charge on the upper; {@code fly} (the round being rammed, tray 0 or
+         * our model, the projectile on the upper tray, the charge on the lower (user 11-19); {@code fly} (the round being rammed, tray 0 or
          * 1 by the phase) drawn moved {@code travel} toward the nose instead.
          */
         void cassette(PoseStack pose, int u, int units, double[] where, ItemStack fly, double travel) {
@@ -328,10 +323,11 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
                 render(pose, m, li);
                 pose.popPose();
             }
-            round(pose, be.stack(u), CrewAutoloaderGeom.FLOOR, 0, li);
-            round(pose, be.stack(CrewAutoloaderRules.SLOTS + u), CrewAutoloaderGeom.FLOOR + CrewAutoloaderGeom.TIER, 0, li);
+            // user 11-19: the projectile in the upper tray (rammed first, the cassette low), the charge in the lower
+            round(pose, be.stack(u), CrewAutoloaderGeom.FLOOR + CrewAutoloaderGeom.TRAY_SHOT * CrewAutoloaderGeom.TIER, 0, li);
+            round(pose, be.stack(CrewAutoloaderRules.SLOTS + u), CrewAutoloaderGeom.FLOOR + CrewAutoloaderGeom.TRAY_CHARGE * CrewAutoloaderGeom.TIER, 0, li);
             if (fly != null && !fly.isEmpty()) {
-                int tier = be.phase() == CrewAutoloaderRules.RAM_CHARGE ? 1 : 0;
+                int tier = be.phase() == CrewAutoloaderRules.RAM_CHARGE ? CrewAutoloaderGeom.TRAY_CHARGE : CrewAutoloaderGeom.TRAY_SHOT;
                 round(pose, fly, CrewAutoloaderGeom.FLOOR + tier * CrewAutoloaderGeom.TIER, travel, li);
             }
         }
@@ -365,7 +361,7 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
             }
         }
 
-        /** The stub {x, y, z, spin, phase}: a spent CBC cartridge, lying along F, rising upright in the chute, tumbling in the air. */
+        /** The stub {x, y, z, spin, phase}: a spent CBC cartridge, lying along F, rising upright out of the catcher, tumbling in the air. */
         /** The stub's half length (it lands standing); the Geom default without CBC's cartridge. */
         double stubHalf() {
             stubStack();

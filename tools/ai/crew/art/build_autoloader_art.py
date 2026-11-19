@@ -273,7 +273,8 @@ def m_rim(width_px):
 
 def m_cassette(w):
     """A two-tray cassette, origin = its bottom centre (8, 0, 8); nose end toward -z (z = -0.5), open end frame at +z (16.5).
-    Lower tray: projectile (y 1..11), upper tray floor at y 11 (charge y 12..22), top bar at 22..23."""
+    Lower tray: the charge (y 1..11), upper tray floor at y 11 (the projectile y 12..22). User 11-19: the frame ends at the
+    upper tray's lips (y 14.5) - no top bar, so the emptied cassette stays under the breech's top."""
     h = w / 2
     x0, x1 = 8 - h, 8 + h
     els = []
@@ -282,9 +283,9 @@ def m_cassette(w):
         els += long_box([x0, fy + 1, -0.5], [x0 + 1, fy + 2.5, 15.5], "olive")          # side lips
         els += long_box([x1 - 1, fy + 1, -0.5], [x1, fy + 2.5, 15.5], "olive")
         els.append(box([x0 + 1, fy + 1, -0.5], [x1 - 1, fy + 3, 0.5], "steel"))          # nose stop
-    els += long_box([x0, 0, 15], [x0 + 1.5, 23, 16.5], "gunmetal", axis=1, step=11.5)   # open end frame: posts
-    els += long_box([x1 - 1.5, 0, 15], [x1, 23, 16.5], "gunmetal", axis=1, step=11.5)
-    els.append(box([x0 + 1.5, 21.5, 15], [x1 - 1.5, 23, 16.5], "gunmetal"))            # top bar
+    els += long_box([x0, 0, 15], [x0 + 1.5, 14.5, 16.5], "gunmetal", axis=1, step=11.5)   # open end frame: posts (to the lips)
+    els += long_box([x1 - 1.5, 0, 15], [x1, 14.5, 16.5], "gunmetal", axis=1, step=11.5)
+    els.append(box([x0 + 1.5, 13, 15], [x1 - 1.5, 14.5, 16.5], "gunmetal"))             # end bar at the upper lips
     els.append(box([x0, 9, 16.5], [x0 + 1.5, 13, 17.5], "steel"))                      # grip lugs (the hoist holds these)
     els.append(box([x1 - 1.5, 9, 16.5], [x1, 13, 17.5], "steel"))
     return model(els, ["olive", "steel", "gunmetal"])
@@ -303,10 +304,10 @@ def m_carriage(rail_half_px):
     els = []
     for sx in (-1, 1):
         cx = 8 + sx * r
-        els += long_box([cx - 1.5, 0, 6.5], [cx + 1.5, 23, 9.5], "gunmetal", axis=1, step=11.5)   # slider
+        els += long_box([cx - 1.5, 0, 6.5], [cx + 1.5, 14.5, 9.5], "gunmetal", axis=1, step=11.5)   # slider (frame height)
         els.append(box([cx - 1.0 * sx - 0.75, 9, 6.0], [cx - 1.0 * sx + 0.75, 13, 8.0], "steel"))   # claw
     els.append(box([8 - r + 1.5, 0, 7.25], [8 + r - 1.5, 1.5, 8.75], "steel"))           # bottom beam
-    els.append(box([8 - r + 1.5, 21.5, 7.25], [8 + r - 1.5, 23, 8.75], "steel"))         # top beam
+    els.append(box([8 - r + 1.5, 13, 7.25], [8 + r - 1.5, 14.5, 8.75], "steel"))         # top beam
     return model(els, ["gunmetal", "steel"])
 
 
@@ -393,7 +394,7 @@ def main():
         "rim_s": m_rim(2 * edge_s * math.sin(math.pi / 16) * 16 + 0.6), "rim_l": m_rim(2 * edge_l * math.sin(math.pi / 16) * 16 + 0.6),
         "cassette_big": m_cassette(11), "cassette_std": m_cassette(7),
         "rail": m_rail(), "carriage": m_carriage(0.30 * 16), "housing": m_housing(), "link": m_link(), "head": m_head(),
-        "catcher": m_catcher(), "chute": m_chute(), "hatch_frame": m_hatch_frame(), "hatch_lid": m_hatch_lid(),
+        "catcher": m_catcher(), "hatch_frame": m_hatch_frame(), "hatch_lid": m_hatch_lid(),
     }
     for k, d in models.items():
         zfight_lib.fix_data(d)

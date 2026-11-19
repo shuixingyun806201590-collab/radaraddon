@@ -1017,8 +1017,9 @@ public class CrewChecks {
             double[] gface = CrewAutoloaderGeom.breechFace(ga, CrewAutoloaderGeom.bore(gfx, gfz, gdeg));
             double frontX = gr0[0] + CrewAutoloaderGeom.LEN / 2 * gfx;                 // the lifted cassette's nose end (x)
             ok(near(gface[0], 6.0) && near(frontX, 6.0 + CrewAutoloaderGeom.GAP) && near(gr0[1] + CrewAutoloaderGeom.FLOOR + CrewAutoloaderGeom.ROUND_R, 3.5)
-                    && near(gr1[1], gr0[1] - CrewAutoloaderGeom.TIER) && near(gpick[0], 4.5 + CrewAutoloaderGeom.pickRadius(3)) && near(gpick[1], -0.84),
-                    "L1 v3 hoist: picks behind the axis (-F) on the carousel; the lifted cassette's nose GAP behind the breech gface, tray 0 on the bore line, the charge tray one TIER above it");
+                    && near(gr1[1], gr0[1] - CrewAutoloaderGeom.TIER) && near(gpick[0], 4.5 + CrewAutoloaderGeom.pickRadius(3)) && near(gpick[1], -0.84)
+                    && CrewAutoloaderGeom.TRAY_SHOT == 1 && CrewAutoloaderGeom.TRAY_CHARGE == 0,
+                    "L1 v3 hoist: picks behind the axis (-F) on the carousel; the lifted cassette's nose GAP behind the breech gface; tray 0 (the charge, user 11-19) on the line one TIER above tray 1 (the shot)");
             double[] gcL = CrewAutoloaderGeom.carriage(alLI, CrewAutoloaderRules.LIFT_TICKS, gpick, new double[]{4.5, 1.5}, ga, gfx, gfz, gdeg, false);
             double[] gcLo = CrewAutoloaderGeom.carriage(alLI, CrewAutoloaderRules.LIFT_TICKS, gpick, new double[]{4.5, 1.5}, ga, gfx, gfz, gdeg, true);
             double[] gcS = CrewAutoloaderGeom.carriage(alST, CrewAutoloaderRules.STEP_TICKS, gpick, new double[]{4.5, 1.5}, ga, gfx, gfz, gdeg, false);
@@ -1034,9 +1035,9 @@ public class CrewChecks {
                 prevY = q[1];
                 outside &= q[0] >= gpick[0] - 1e-9 && q[0] <= gr0[0] + 1e-9;
             }
-            ok(near(gcL[1], gr0[1]) && near(gcL[0], gr0[0]) && near(gcLo[1], gr1[1]) && near(gcS[1], gr1[1]) && near(gcD[1], gpick[1]) && near(gc0[1], gpick[1])
+            ok(near(gcL[1], gr1[1]) && near(gcL[0], gr1[0]) && near(gcLo[1], gr0[1]) && near(gcS[1], gr0[1]) && near(gcD[1], gpick[1]) && near(gc0[1], gpick[1])
                     && near(gcE[1], gpick[1]) && gcE[0] > gpick[0] && mono && outside,
-                    "L1 v3 carriage: slides out along its spoke first (the line is farther out), then straight up behind the breech to tray 0 on the line; charge-only to tray 1; STEP down a tray; lowered back");
+                    "L1 v3 carriage: slides out along its spoke first, then straight up behind the breech to the shot's upper tray on the line; charge-only to the lower tray; STEP UP a tray (user 11-19); lowered back");
             double gst = CrewAutoloaderGeom.stroke(), gbs = CrewAutoloaderGeom.baseStart();
             double gout = CrewAutoloaderRules.RAM_TICKS * 0.45;
             ok(near(CrewAutoloaderGeom.chainReach(0, gst, gbs), 0) && near(CrewAutoloaderGeom.chainReach(gout, gst, gbs), gst)
@@ -1058,14 +1059,23 @@ public class CrewChecks {
             ok(near(gmo[0] - gst * gfx * -1, gface[0]) || near(gmo[0] + gst * gfx, gface[0]), "L1 v3 chain: mouth to breech gface = stroke");
             // the stub (T-90): gout of the breech into the catcher, up the chute to the hatch, thrown back over the turret's rear, lands
             double gland = 2.0;
-            double[] s0 = CrewAutoloaderGeom.stub(0, ga, gfx, gfz, 1, gland), sC = CrewAutoloaderGeom.stub(CrewAutoloaderGeom.EJ_CATCH, ga, gfx, gfz, 1, gland);
+            double[] s0 = CrewAutoloaderGeom.stub(0, ga, gfx, gfz, 1, gland, true), sC = CrewAutoloaderGeom.stub(CrewAutoloaderGeom.EJ_CATCH, ga, gfx, gfz, 1, gland, true);
             double[] gh = CrewAutoloaderGeom.hatch(ga, gfx, gfz, 1), gcc = CrewAutoloaderGeom.catcher(ga, gfx, gfz, 1);
-            double[] sH = CrewAutoloaderGeom.stub(CrewAutoloaderGeom.EJ_CATCH + CrewAutoloaderGeom.EJ_LIFT - 1e-6, ga, gfx, gfz, 1, gland);
-            double[] sF = CrewAutoloaderGeom.stub(CrewAutoloaderGeom.EJ_CATCH + CrewAutoloaderGeom.EJ_LIFT + 6, ga, gfx, gfz, 1, gland);
-            double[] sL = CrewAutoloaderGeom.stub(1e6, ga, gfx, gfz, 1, gland), glp = CrewAutoloaderGeom.landing(ga, gfx, gfz, 1, gland);
+            double[] sH = CrewAutoloaderGeom.stub(CrewAutoloaderGeom.EJ_CATCH + CrewAutoloaderGeom.EJ_LIFT - 1e-6, ga, gfx, gfz, 1, gland, true);
+            double[] sF = CrewAutoloaderGeom.stub(CrewAutoloaderGeom.EJ_CATCH + CrewAutoloaderGeom.EJ_LIFT + 6, ga, gfx, gfz, 1, gland, true);
+            double[] sL = CrewAutoloaderGeom.stub(1e6, ga, gfx, gfz, 1, gland, true), glp = CrewAutoloaderGeom.landing(ga, gfx, gfz, 1, gland, true);
             ok(near(s0[0], gface[0]) && near(sC[0], gcc[0]) && near(sC[2], gcc[2]) && sC[4] == 1 && near(sH[1], gh[1] + 0.05) && sF[4] == 2
                     && sF[1] > gh[1] && sF[0] > gh[0] && sL[4] == 3 && near(sL[1], gland) && near(glp[0], sL[0]) && glp[0] > ga[0] + 1,
-                    "L1 v3 stub: breech gface -> catcher -> chute -> thrown back (-F) and up -> lands behind the turret where the real cartridge is put");
+                    "L1 v3 stub (roof): breech gface -> catcher -> up to the hatch -> thrown back (-F) and up -> lands behind the turret where the real cartridge is put");
+            {   // user 11-19: open top - no chute: kicked out of the catcher (launch just over it, under the breech line), then thrown
+                double[] lo = CrewAutoloaderGeom.launch(ga, gfx, gfz, 1, false), lr = CrewAutoloaderGeom.launch(ga, gfx, gfz, 1, true);
+                double[] oH = CrewAutoloaderGeom.stub(CrewAutoloaderGeom.EJ_CATCH + CrewAutoloaderGeom.EJ_LIFT - 1e-6, ga, gfx, gfz, 1, gland, false);
+                double[] oF = CrewAutoloaderGeom.stub(CrewAutoloaderGeom.EJ_CATCH + CrewAutoloaderGeom.EJ_LIFT + 6, ga, gfx, gfz, 1, gland, false);
+                double[] oL = CrewAutoloaderGeom.stub(1e6, ga, gfx, gfz, 1, gland, false);
+                ok(near(lo[0], gcc[0]) && near(lo[1], gcc[1] + CrewAutoloaderGeom.CATCH_H + CrewAutoloaderGeom.KICK) && lo[1] < ga[1] + 0.5 && lr[1] > lo[1]
+                        && near(oH[1], lo[1]) && oF[4] == 2 && oF[1] > lo[1] && oL[4] == 3 && near(oL[1], gland),
+                        "L1 v5 stub (open top, user 11-19): no chute - kicked out of the catcher (launch under the breech's top), thrown, lands");
+            }
             double hO = CrewAutoloaderGeom.EJ_CATCH + CrewAutoloaderGeom.EJ_LIFT - CrewAutoloaderGeom.EJ_HATCH_OPEN;
             ok(CrewAutoloaderGeom.hatchDeg(0) == 0 && CrewAutoloaderGeom.hatchDeg(hO + CrewAutoloaderGeom.EJ_HATCH_OPEN) == 105
                     && CrewAutoloaderGeom.hatchDeg(CrewAutoloaderGeom.EJ_CATCH + CrewAutoloaderGeom.EJ_LIFT + 2) == 105 && CrewAutoloaderGeom.hatchDeg(200) == 0,
@@ -1089,14 +1099,31 @@ public class CrewChecks {
                     && near(gstay[0][0][1], gcat[1] + CrewAutoloaderGeom.CATCH_H / 2) && gpost[1] <= gstay[1][1][1] && grl[1][1] >= gstay[1][1][1];
             double[] gtop = CrewAutoloaderGeom.carriage(CrewAutoloaderRules.RAM_PROJECTILE, 0, gpk, new double[]{4.5, 1.5}, ga, gfx, gfz, gdeg, false);
             double[] gtd = CrewAutoloaderGeom.bore(gfx, gfz, gtop[3]), gtu = CrewAutoloaderGeom.up(gfx, gfz, gtop[3]), gts = CrewAutoloaderGeom.side(gfx, gfz);
-            double[] gtm = CrewAutoloaderGeom.add(new double[]{gtop[0], gtop[1], gtop[2]}, gtu, CrewAutoloaderGeom.HEIGHT / 2);
+            double[] gtm = CrewAutoloaderGeom.add(new double[]{gtop[0], gtop[1], gtop[2]}, gtu, CrewAutoloaderGeom.FULL_H / 2);
             for (double[] q : gparts.get("catcher stay")) {
                 if (Math.floor(q[0]) == 5 && Math.floor(q[1]) == 3 && Math.floor(q[2]) == 1) stayOk = false;
                 double[] gq = {q[0] - gtm[0], q[1] - gtm[1], q[2] - gtm[2]};
                 double pd = gq[0] * gtd[0] + gq[1] * gtd[1] + gq[2] * gtd[2], pu = gq[0] * gtu[0] + gq[1] * gtu[1] + gq[2] * gtu[2], ps = gq[0] * gts[0] + gq[2] * gts[2];
-                if (Math.abs(pd) < CrewAutoloaderGeom.LEN / 2 && Math.abs(pu) < CrewAutoloaderGeom.HEIGHT / 2 && Math.abs(ps) < CrewAutoloaderGeom.BIG_W / 2) stayOk = false;
+                if (Math.abs(pd) < CrewAutoloaderGeom.LEN / 2 && Math.abs(pu) < CrewAutoloaderGeom.FULL_H / 2 && Math.abs(ps) < CrewAutoloaderGeom.BIG_W / 2) stayOk = false;
             }
             ok(stayOk, "L1 v3 catcher stay: catcher's rear face -> rails' plane -> near rail (on it), clear of the breech's cell and the cassette up top");
+            {   // user 11-19 ("装弹机这些多余的突起杆子"): nothing over the breech's top, nothing in the gunner's line of sight
+                var hparts = CrewAutoloaderCheck.parts(new double[]{4.5, 1.5}, -0.84, ga, gfx, gfz, gdeg, 3, 1);
+                java.util.List<String> over = CrewAutoloaderCheck.overBreech(hparts, ga), sight = CrewAutoloaderCheck.sightBlockers(hparts, ga, gfx, gfz);
+                double railTop = CrewAutoloaderGeom.rails(gpk, new double[]{4.5, 1.5}, ga, gfx, gfz, gdeg)[1][1];
+                ok(over.isEmpty() && sight.isEmpty() && railTop <= ga[1] + 0.5 + CrewAutoloaderCheck.OVER_BREECH && !hparts.containsKey("ejection chute"),
+                        "L1 v5 low profile: rails end at " + railTop + " (breech top " + (ga[1] + 0.5) + "), over the top " + over + ", sight blocked by " + sight + ", no chute");
+                // the old layout (projectile in the lower tray, rammed first) put the full cassette 0.5 over the breech's top
+                java.util.Map<String, java.util.List<double[]>> fake = new java.util.LinkedHashMap<>();
+                double[] r0 = CrewAutoloaderGeom.ram(ga, gfx, gfz, gdeg, 0);
+                fake.put("cassette (lift / ram / lower)", java.util.List.of(new double[]{r0[0], r0[1] + CrewAutoloaderGeom.FULL_H, r0[2]}));
+                fake.put("carousel (all round)", java.util.List.of(new double[]{4.5, 9, 1.5}));
+                java.util.Map<String, java.util.List<double[]>> ahead = new java.util.LinkedHashMap<>();
+                ahead.put("hoist rails", java.util.List.of(new double[]{ga[0] + 3 * gfx, ga[1] + 0.75, ga[2]}));
+                ok(CrewAutoloaderCheck.overBreech(fake, ga).equals(java.util.List.of("cassette (lift / ram / lower)")) && CrewAutoloaderCheck.sightBlockers(ahead, ga, gfx, gfz).equals(java.util.List.of("hoist rails"))
+                        && CrewAutoloaderCheck.sightBlockers(fake, ga, gfx, gfz).isEmpty(),
+                        "L1 v5 checks catch it: a full cassette with its lower tray on the line is over the breech; a rail 3 ahead at the eye blocks the sight (the carousel is never 'over')");
+            }
             // abort with the cassette up: down, then RETURN ends it - no ram after the abort
             int ph = alRS, tk = 0, rams = 0, guard = 0;
             int[] ar = CrewAutoloaderRules.step(ph, CrewAutoloaderRules.RAM_WAIT - 1, 1, true, true, alE, -1);
