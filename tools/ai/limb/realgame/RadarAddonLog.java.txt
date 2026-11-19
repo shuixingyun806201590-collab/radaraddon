@@ -1,0 +1,20 @@
+package com.yourname.radaraddon;
+
+import org.slf4j.Logger;
+
+/** Self-test stand-in: the real RadarAddonLog's info / warn to the same slf4j logger (no agent debug log). */
+public class RadarAddonLog {
+	private static final Logger LOG = com.mojang.logging.LogUtils.getLogger();
+
+	public static void info(String msg) {
+		LOG.info(msg);
+	}
+
+	public static void warn(String msg) {
+		LOG.warn(msg);
+	}
+
+	public static void warn(String msg, Throwable t) {
+		LOG.warn(msg, t);
+	}
+}

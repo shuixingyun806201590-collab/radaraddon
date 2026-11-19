@@ -44,6 +44,7 @@ public abstract class LimbHingeBlock extends Block {
 	public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 	/** Outline / collision shapes by (size, facing, cell), from the same geometry as the models (2 px voxels). */
 	private static final Map<Integer, VoxelShape> SHAPES = new ConcurrentHashMap<>();
+	private static final Map<Integer, VoxelShape> OUTLINES = new ConcurrentHashMap<>();
 	private static final int SHAPE_RES = 8;
 	/** A cube being taken apart (server thread): its cells' own removals do not start another. */
 	private static boolean removing;
@@ -232,10 +233,28 @@ public abstract class LimbHingeBlock extends Block {
 		return state.setValue(FACING, rotation.rotate(facing(state)));
 	}
 
+	/**
+	 * LIMB-14b (user 11-19 #4, a joint looked at: a heap of black boxes): the outline / pick shape is one clean box, the
+	 * bounds of this cell's part of the hinge - the 2 px voxel shape drew every step of it. Collision keeps the voxels.
+	 */
 	@Override
 	@SuppressWarnings("deprecation")
 	public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
 		int n = size(), f = facing(state).get2DDataValue(), cell = cell(state);
+		return OUTLINES.computeIfAbsent((n * 4 + f) * 125 + cell, key -> {
+			VoxelShape d = voxels(n, f, cell);
+			return d.isEmpty() ? Shapes.empty() : Shapes.create(d.bounds());
+		});
+	}
+
+	@Override
+	@SuppressWarnings("deprecation")
+	public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+		return voxels(size(), facing(state).get2DDataValue(), cell(state));
+	}
+
+	/** This cell's part of the hinge in 2 px voxels (collision; LimbHingeShape). */
+	private static VoxelShape voxels(int n, int f, int cell) {
 		return SHAPES.computeIfAbsent((n * 4 + f) * 125 + cell, key -> build(n, f, cell));
 	}
 
