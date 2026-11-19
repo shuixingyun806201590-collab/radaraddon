@@ -183,6 +183,11 @@ public final class CrewRules {
                 || "radaraddon:crew_seat_commander".equals(blockId);
     }
 
+    /** User 11-19 (CrewShipScan): a block cell inside an inclusive block box (a live turret cell there is not read twice). */
+    public static boolean inBox(int x, int y, int z, int x0, int y0, int z0, int x1, int y1, int z1) {
+        return x >= x0 && x <= x1 && y >= y0 && y <= y1 && z >= z0 && z <= z1;
+    }
+
     /** R6: renew the seat reservation now. */
     public static boolean renewDue(long now, long lastRenew) {
         return now - lastRenew >= RESERVE_RENEW_TICKS;

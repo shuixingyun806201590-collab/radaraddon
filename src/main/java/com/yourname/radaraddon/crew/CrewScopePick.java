@@ -40,6 +40,35 @@ public final class CrewScopePick {
         return best;
     }
 
+    /**
+     * User 11-19 ("自动识别炮镜位置": a saved turret's modern scope had no binding, the crew got the plain sight): the mount an
+     * UNBOUND modern scope at {@code scope} belongs to - the one it would auto-bind to on placement: the nearest scope mount
+     * (CBC mount or turret trunnion) within the block's bind radius (a cube of {@code radius}, squared distance below
+     * {@code radius}² + 1, as ModernCannonScopeBlockEntity.findNearestMount), ties to the lowest position. {@code mounts}:
+     * {x, y, z} each (null entries skipped). Index into {@code mounts}, -1 if none in reach.
+     */
+    public static int bindTarget(int[] scope, int[][] mounts, int radius) {
+        int best = -1;
+        long bestD = (long) radius * radius + 1;
+        for (int i = 0; scope != null && mounts != null && i < mounts.length; i++) {
+            int[] m = mounts[i];
+            if (m == null || m.length < 3) continue;
+            long dx = m[0] - scope[0], dy = m[1] - scope[1], dz = m[2] - scope[2];
+            if (Math.abs(dx) > radius || Math.abs(dy) > radius || Math.abs(dz) > radius) continue;
+            long d = dx * dx + dy * dy + dz * dz;
+            if (d > bestD || d == bestD && best < 0) continue;
+            if (d == bestD && !before(m[0], m[1], m[2], mounts[best][0], mounts[best][1], mounts[best][2])) continue;
+            bestD = d;
+            best = i;
+        }
+        return best;
+    }
+
+    /** User 11-19: an unbound modern scope (no mount, not a weapon station's) is the crew's for the mount it would bind to. */
+    public static boolean countsUnbound(boolean bound, boolean rcws, boolean bindsHere) {
+        return !bound && !rcws && bindsHere;
+    }
+
     /** The sight kind: a modern one wins over T0; none of either → the P3 sight. */
     public static int choose(int modernKind, boolean t0Hung) {
         if (modernKind == CrewGunOptics.KIND_M1_DAY || modernKind == CrewGunOptics.KIND_M1_TIS) return modernKind;

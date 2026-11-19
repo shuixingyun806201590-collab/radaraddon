@@ -117,17 +117,41 @@ public final class CrewScopeRead {
      */
     @Nullable
     static ModernCannonScopeBlockEntity modernFor(ServerLevel yard, Object ship, BlockPos at) {
-        net.minecraft.world.phys.AABB b = VsPhysics.localBounds(ship);
-        if (b == null || at == null) return null;
+        if (at == null) return null;
         ModernCannonScopeBlockEntity[] best = new ModernCannonScopeBlockEntity[1];
-        ExistingBlockEntities.forEachBox(yard, (int) Math.floor(b.minX), (int) Math.floor(b.minY), (int) Math.floor(b.minZ),
-                (int) Math.floor(b.maxX), (int) Math.floor(b.maxY), (int) Math.floor(b.maxZ), be -> {
+        java.util.List<ModernCannonScopeBlockEntity> loose = new java.util.ArrayList<>();
+        java.util.List<BlockPos> mounts = new java.util.ArrayList<>();
+        // user 11-19: the ship box and a live turret's cells (a turret's scope stands outside VS's box once the turret is up)
+        com.yourname.radaraddon.crew.CrewShipScan.forEach(yard, ship, be -> {
+                    if (CannonScopeAim.isScopeMount(be)) mounts.add(be.getBlockPos().immutable());
                     if (!(be instanceof ModernCannonScopeBlockEntity m) || m.isRemoved()) return;
+                    if (m.mountPos() == null && !m.rcws()) {
+                        loose.add(m);
+                        return;
+                    }
                     if (!CrewScopePick.counts(at.equals(m.mountPos()), m.rcws())) return;
                     BlockPos p = m.getBlockPos(), q = best[0] == null ? null : best[0].getBlockPos();
                     if (q == null || CrewScopePick.before(p.getX(), p.getY(), p.getZ(), q.getX(), q.getY(), q.getZ())) best[0] = m;
                 });
-        return best[0];
+        if (best[0] != null || loose.isEmpty()) return best[0];
+        // user 11-19 ("自动识别炮镜位置"): an unbound scope (a saved build; or placed before its gun / before trunnions could be
+        // bound) is the crew's for the mount it would auto-bind to - and is bound to it now (the scope's own Mount keys)
+        int[][] mm = new int[mounts.size()][];
+        for (int i = 0; i < mm.length; i++) mm[i] = new int[]{mounts.get(i).getX(), mounts.get(i).getY(), mounts.get(i).getZ()};
+        ModernCannonScopeBlockEntity pick = null;
+        for (ModernCannonScopeBlockEntity m : loose) {
+            BlockPos p = m.getBlockPos();
+            int i = CrewScopePick.bindTarget(new int[]{p.getX(), p.getY(), p.getZ()}, mm, ModernCannonScopeBlockEntity.BIND_RADIUS);
+            if (!CrewScopePick.countsUnbound(false, false, i >= 0 && mounts.get(i).equals(at))) continue;
+            BlockPos q = pick == null ? null : pick.getBlockPos();
+            if (q == null || CrewScopePick.before(p.getX(), p.getY(), p.getZ(), q.getX(), q.getY(), q.getZ())) pick = m;
+        }
+        if (pick != null) {
+            pick.setMount(at);
+            CrewSeats.log("modern scope %s had no gun bound - bound to the gun at %s (the nearest in reach; crew sight, user 11-19)",
+                    pick.getBlockPos().toShortString(), at.toShortString());
+        }
+        return pick;
     }
 
     static int modernKind(ModernCannonScopeBlockEntity m) {
