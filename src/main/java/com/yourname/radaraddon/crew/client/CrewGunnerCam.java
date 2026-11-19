@@ -8,15 +8,17 @@ import com.yourname.radaraddon.crew.CrewGunStatusPacket;
 import com.yourname.radaraddon.crew.CrewSightRules;
 import com.yourname.radaraddon.crew.backend.TurretEye;
 import com.yourname.radaraddon.turret.TurretRingBlockEntity;
-import com.yourname.radaraddon.turret.TurretTrunnionBlockEntity;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -26,14 +28,16 @@ import org.jetbrains.annotations.Nullable;
 import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
 
 /**
- * User 11-19 ("这个视角怎么那么远" / "不像是战雷那种"): the seated gunner's third person, War Thunder style. The camera looks along
- * the mouse (world yaw / pitch, pitch held to {@link CrewSightRules#GUNNER_PITCH_UP}..{@link CrewSightRules#GUNNER_PITCH_DOWN},
- * no bird's-eye) from {@code pivot - look * D + up * H} ({@link CrewSightRules#gunnerCam}): pivot = the turret's centre at the gun's
- * axis + {@link CrewSightRules#GUNNER_PIVOT_UP} (a gun on a plain mount: its anchor), D from the turret's size
- * ({@link CrewSightRules#gunnerCamDistance}). The hull sits in the lower part of the screen, the screen centre - the aim circle -
- * on what the gun lays on. The pivot follows on a short spring (the direction never lags); blocks and other ships between the
- * pivot and the camera pull it in (own hull ignored). Other seats / views keep CAM-1 ({@code VehicleChaseCam} yields only to
- * this). While active, {@link CameraOwnership#detachedWorldCamera()} is true. Client only. Top-level.
+ * User 11-19 ("至少你得给我整成主流的坦克游戏的第三人称"): the seated gunner's third person as a mainstream arcade tank camera
+ * (War Thunder / World of Tanks). It orbits the whole vehicle: pivot = the ship's centre raised to the turret roof (the hull's
+ * top without a turret) + {@link CrewSightRules#GUNNER_PIVOT_UP}; camera = pivot - look * D (raised by
+ * {@link CrewSightRules#GUNNER_CAM_RISE} * D), looking along the mouse (world yaw /
+ * pitch, held to {@link CrewSightRules#GUNNER_PITCH_UP}..{@link CrewSightRules#GUNNER_PITCH_DOWN}) - the tank in the lower middle
+ * of the screen, the reticle above it on the horizon. D = {@link CrewSightRules#gunnerCamBase} of the hull's longest side times
+ * the wheel's zoom (kept for the session; in the sight the wheel stays magnification). The pivot follows the ship's render
+ * transform on a light spring, the distance eases after a wheel step; terrain / other ships between the pivot and the camera
+ * pull it in ({@link CrewSightRules#gunnerPullIn}; own hull ignored). Other seats / views keep CAM-1 ({@code VehicleChaseCam}
+ * yields only to this). While active, {@link CameraOwnership#detachedWorldCamera()} is true. Client only. Top-level.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
 public final class CrewGunnerCam {
@@ -44,13 +48,13 @@ public final class CrewGunnerCam {
     private static long lastNanos, shipFor = Long.MIN_VALUE;
     private static double dt;
     private static boolean stepped;
-    private static double px = Double.NaN, py = Double.NaN, pz = Double.NaN;
-    /** Turret size (blocks across its live cells) by gun entity id, read once. */
-    private static int sizeFor = Integer.MIN_VALUE;
-    private static double size = 3;
+    private static double px = Double.NaN, py = Double.NaN, pz = Double.NaN, dist = Double.NaN;
+    /** The wheel's zoom factor, kept for the session (memory only). */
+    private static double zoom = 1;
     /** Last pose (bench / debug). */
     @Nullable
     public static volatile Vec3 last, lastPivot;
+    public static volatile double lastDist = Double.NaN;
 
     /** This frame the gunner's third-person camera owns the view. */
     public static boolean active() {
@@ -62,7 +66,24 @@ public final class CrewGunnerCam {
         if (broken || mc.player == null || mc.level == null || !CrewGunView.thirdPerson() || CrewGunView.active()) return false;
         if (mc.options.getCameraType() != CameraType.THIRD_PERSON_BACK || mc.getCameraEntity() != mc.player) return false;
         if (ObserverController.active() || CameraOwnership.observerBlocked() || CameraOwnership.feedCapturing()) return false;
-        return CrewGunView.gunEntity(mc) != null && CrewGunView.ship(mc) != null;
+        return CrewGunView.ship(mc) != null;
+    }
+
+    /** The wheel moved {@code notches} (up = positive = closer). */
+    public static void wheel(int notches) {
+        zoom = CrewSightRules.gunnerZoom(zoom, notches);
+    }
+
+    public static double zoom() {
+        return zoom;
+    }
+
+    @SubscribeEvent
+    public static void scroll(InputEvent.MouseScrollingEvent e) {
+        if (!active() || Minecraft.getInstance().screen != null) return;
+        int n = e.getScrollDelta() > 0 ? 1 : e.getScrollDelta() < 0 ? -1 : 0;
+        if (n != 0) wheel(n);
+        e.setCanceled(true);                                     // not the hotbar
     }
 
     @SubscribeEvent
@@ -76,7 +97,7 @@ public final class CrewGunnerCam {
         boolean on = wants(mc);
         CrewGunStatusPacket s = CrewGunView.status();
         long id = s == null ? Long.MIN_VALUE : s.shipId;
-        if (!on || id != shipFor) px = py = pz = Double.NaN;
+        if (!on || id != shipFor) px = py = pz = dist = Double.NaN;
         shipFor = id;
         active = on;
         if (on) {                                                // the mouse pitch held to the camera's (no dead travel past it)
@@ -92,24 +113,29 @@ public final class CrewGunnerCam {
     public static void camera(ViewportEvent.ComputeCameraAngles e) {
         if (!active()) return;
         Minecraft mc = Minecraft.getInstance();
-        float pt = (float) e.getPartialTick();
-        Vec3 target = pivot(mc, pt);
-        if (target == null || mc.player == null) return;
+        Object ship = CrewGunView.ship(mc);
+        AABB lb = ship == null ? null : VsPhysics.localBounds(ship);
+        if (lb == null || mc.player == null) return;
+        Vec3 target = VsPhysics.pointToWorld(ship, new Vec3(lb.getCenter().x, roof(mc, lb) + CrewSightRules.GUNNER_PIVOT_UP, lb.getCenter().z), true);
+        if (target == null) return;
         double d = stepped ? 0 : dt;
         stepped = true;
         px = CrewSightRules.follow(px, target.x, d, CrewSightRules.GUNNER_PIVOT_TAU);
-        py = CrewSightRules.follow(py, target.y, d, CrewSightRules.GUNNER_PIVOT_TAU);
+        py = CrewSightRules.follow(py, target.y, d, CrewSightRules.GUNNER_PIVOT_TAU_Y);
         pz = CrewSightRules.follow(pz, target.z, d, CrewSightRules.GUNNER_PIVOT_TAU);
+        dist = CrewSightRules.follow(dist, CrewSightRules.gunnerCamBase(Math.max(lb.getXsize(), lb.getZsize())) * zoom, d, CrewSightRules.GUNNER_ZOOM_TAU);
         Vec3 pivot = new Vec3(px, py, pz);
+        float pt = (float) e.getPartialTick();
         float yaw = mc.player.getViewYRot(pt);
         float pitch = (float) CrewSightRules.gunnerPitch(mc.player.getViewXRot(pt));
         Vec3 look = Vec3.directionFromRotation(pitch, yaw);
-        double[] c = CrewSightRules.gunnerCam(new double[]{pivot.x, pivot.y, pivot.z}, new double[]{look.x, look.y, look.z},
-                CrewSightRules.gunnerCamDistance(size));
-        Vec3 want = new Vec3(c[0], c[1], c[2]);
         try {
-            want = pullIn(mc, pivot, want);
-            CameraPositions.set(e.getCamera(), want);
+            double[] c = CrewSightRules.gunnerCam(new double[]{pivot.x, pivot.y, pivot.z}, new double[]{look.x, look.y, look.z}, dist);
+            Vec3 ray = new Vec3(c[0], c[1], c[2]).subtract(pivot);
+            double len = ray.length();
+            Vec3 at = len < 1e-6 ? pivot : pivot.add(ray.scale(CrewSightRules.gunnerPullIn(len, nearestHit(mc, pivot, pivot.add(ray))) / len));
+            CameraPositions.set(e.getCamera(), at);
+            last = at;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
             broken = true;
             active = false;
@@ -119,60 +145,25 @@ public final class CrewGunnerCam {
         e.setYaw(yaw);
         e.setPitch(pitch);
         e.setRoll(0);
-        last = want;
         lastPivot = pivot;
+        lastDist = dist;
     }
 
-    /**
-     * The pivot this frame (world, the ship's render transform): a turret's pivot cell centre (x, z) at the gun's axis + up; a
-     * plain mount's anchor + up. Also refreshes the turret's size once per gun entity.
-     */
-    @Nullable
-    static Vec3 pivot(Minecraft mc, float pt) {
+    /** The turret roof (top face of its highest live cell, ship frame); the hull's top without a turret. */
+    static double roof(Minecraft mc, AABB lb) {
         PitchOrientedContraptionEntity poce = CrewGunView.gunEntity(mc);
-        if (poce == null) return null;
-        TurretRingBlockEntity ring = TurretEye.ringOf(poce);
-        TurretTrunnionBlockEntity tr = ring == null ? null : TurretEye.trunnionOf(poce);
-        Vec3 local;
-        if (ring != null && tr != null) {
-            Vec3 c = ring.pivotCentre();
-            local = new Vec3(c.x, tr.getBlockPos().getY() + 0.5 + CrewSightRules.GUNNER_PIVOT_UP, c.z);
-            if (sizeFor != poce.getId()) {
-                sizeFor = poce.getId();
-                size = across(ring);
-            }
-        } else {
-            local = poce.toGlobalVector(new Vec3(0.5, 0.5, 0.5), pt).add(0, CrewSightRules.GUNNER_PIVOT_UP, 0);
-            if (sizeFor != poce.getId()) {
-                sizeFor = poce.getId();
-                size = 3;
-            }
-        }
-        return CrewGunView.gunFrameToWorld(mc, local);
+        TurretRingBlockEntity ring = poce == null ? null : TurretEye.ringOf(poce);
+        int top = Integer.MIN_VALUE;
+        if (ring != null) for (BlockPos p : ring.liveCells()) top = Math.max(top, p.getY());
+        return top == Integer.MIN_VALUE ? lb.maxY : top + 1;
     }
 
-    /** The turret's width: the larger horizontal extent of its live cells (blocks); 3 if none. */
-    static double across(TurretRingBlockEntity ring) {
-        int x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z0 = Integer.MAX_VALUE, z1 = Integer.MIN_VALUE;
-        for (BlockPos p : ring.liveCells()) {
-            x0 = Math.min(x0, p.getX());
-            x1 = Math.max(x1, p.getX());
-            z0 = Math.min(z0, p.getZ());
-            z1 = Math.max(z1, p.getZ());
-        }
-        return x0 > x1 ? 3 : Math.max(x1 - x0, z1 - z0) + 1;
-    }
-
-    /** The camera pulled in toward the pivot in front of blocks / other ships (own hull ignored), never nearer than the minimum. */
-    static Vec3 pullIn(Minecraft mc, Vec3 pivot, Vec3 want) {
+    /** Distance from the pivot to blocks / another ship on the line to the camera {@code to} (own hull ignored); NaN: clear. */
+    static double nearestHit(Minecraft mc, Vec3 pivot, Vec3 to) {
         CrewGunStatusPacket s = CrewGunView.status();
-        Vec3 ray = want.subtract(pivot);
-        double len = ray.length();
-        if (s == null || mc.level == null || !(len > 1e-3)) return want;
+        if (s == null || mc.level == null || pivot.distanceToSqr(to) < 1e-6) return Double.NaN;
         BlockHitResult hit = org.valkyrienskies.mod.common.world.RaycastUtilsKt.clipIncludeShips(mc.level,
-                new ClipContext(pivot, want, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player), true, s.shipId);
-        if (hit == null || hit.getType() == HitResult.Type.MISS) return want;
-        double d = Math.max(CrewSightRules.GUNNER_CAM_NEAREST, pivot.distanceTo(hit.getLocation()) - 0.3);
-        return pivot.add(ray.scale(Math.min(len, d) / len));
+                new ClipContext(pivot, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player), true, s.shipId);
+        return hit == null || hit.getType() == HitResult.Type.MISS ? Double.NaN : pivot.distanceTo(hit.getLocation());
     }
 }
