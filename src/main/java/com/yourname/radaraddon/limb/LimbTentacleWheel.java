@@ -12,9 +12,9 @@ public final class LimbTentacleWheel {
 	/** What the ship's tentacles hold. */
 	public static final int HOLD_NONE = 0, HOLD_MOB = 1, HOLD_SHIP = 2;
 	/** Orders (packet ids: never renumber - limb_drive protocol). */
-	public static final int RETRACT = 0, BRACE = 1, HANG = 2, GRAB = 3, PLACE = 4, SLAM = 5, FLING = 6, RELEASE = 7, LIFT_SHIP = 8, STING = 9, SWARM = 10;
+	public static final int RETRACT = 0, BRACE = 1, HANG = 2, GRAB = 3, PLACE = 4, SLAM = 5, FLING = 6, RELEASE = 7, LIFT_SHIP = 8, STING = 9, SWARM = 10, MOVE = 11;
 	/** Each order's lang key suffix (message.radaraddon.limb_tentacle.act.*). */
-	public static final String[] KEYS = {"retract", "brace", "hang", "grab", "place", "slam", "fling", "release", "lift_ship", "sting", "swarm"};
+	public static final String[] KEYS = {"retract", "brace", "hang", "grab", "place", "slam", "fling", "release", "lift_ship", "sting", "swarm", "move"};
 	/** The furthest an order's target may be from the driver's eye (blocks). */
 	public static final double RANGE = 64.0;
 
@@ -43,15 +43,18 @@ public final class LimbTentacleWheel {
 	 */
 	public static int[] options(int aim, int hold) {
 		boolean onBlock = aim == AIM_GROUND || aim == AIM_WALL || aim == AIM_CEILING;
+		// LIMB-12: holding something, the hull still crawls (real client scene L: a spare arm held a villager and the MOVE
+		// key did nothing - "key_none")
 		if (hold == HOLD_MOB) {
-			return aim == AIM_GROUND ? new int[] {SLAM, FLING, PLACE, RELEASE} : new int[] {SLAM, FLING, RELEASE};
+			return aim == AIM_GROUND ? new int[] {SLAM, FLING, PLACE, RELEASE, MOVE} : onBlock ? new int[] {SLAM, FLING, RELEASE, MOVE}
+					: new int[] {SLAM, FLING, RELEASE};
 		}
 		if (hold == HOLD_SHIP) {
-			return aim == AIM_GROUND ? new int[] {SLAM, PLACE, RELEASE} : new int[] {SLAM, RELEASE};
+			return aim == AIM_GROUND ? new int[] {SLAM, PLACE, RELEASE, MOVE} : onBlock ? new int[] {SLAM, RELEASE, MOVE} : new int[] {SLAM, RELEASE};
 		}
 		return switch (aim) {
-			case AIM_GROUND -> new int[] {BRACE, RETRACT};
-			case AIM_CEILING, AIM_WALL -> onBlock ? new int[] {HANG, RETRACT} : new int[] {RETRACT};
+			case AIM_GROUND -> new int[] {MOVE, BRACE, RETRACT};   // LIMB-12: MOVE - a hull with only tentacles crawls there
+			case AIM_CEILING, AIM_WALL -> onBlock ? new int[] {MOVE, HANG, RETRACT} : new int[] {RETRACT};
 			case AIM_MOB -> new int[] {GRAB, RETRACT};
 			case AIM_SHIP -> new int[] {LIFT_SHIP, STING, SWARM, RETRACT};
 			default -> new int[] {RETRACT};
@@ -73,8 +76,8 @@ public final class LimbTentacleWheel {
 	 * of order: grab (a living thing; a ship: lift it), strike (holding: slam; a ship: sting it), fling, put here, let go,
 	 * hold on (the ground: brace; a ceiling / wall: hang), swarm, draw back. Their lang suffixes (key.radaraddon.limb_*).
 	 */
-	public static final int K_GRAB = 0, K_STRIKE = 1, K_FLING = 2, K_PLACE = 3, K_RELEASE = 4, K_ANCHOR = 5, K_SWARM = 6, K_RETRACT = 7, KEY_COUNT = 8;
-	public static final String[] KEY_NAMES = {"grab", "strike", "fling", "place", "release", "anchor", "swarm", "retract"};
+	public static final int K_GRAB = 0, K_STRIKE = 1, K_FLING = 2, K_PLACE = 3, K_RELEASE = 4, K_ANCHOR = 5, K_SWARM = 6, K_RETRACT = 7, K_MOVE = 8, KEY_COUNT = 9;
+	public static final String[] KEY_NAMES = {"grab", "strike", "fling", "place", "release", "anchor", "swarm", "retract", "move"};
 
 	/** The order key {@code key} gives for this aim and hold: one the wheel would offer (-1: none - the key does nothing there). */
 	public static int keyOrder(int key, int aim, int hold) {
@@ -87,6 +90,7 @@ public final class LimbTentacleWheel {
 			case K_ANCHOR -> aim == AIM_GROUND ? BRACE : HANG;
 			case K_SWARM -> SWARM;
 			case K_RETRACT -> RETRACT;
+			case K_MOVE -> MOVE;
 			default -> -1;
 		};
 		return o >= 0 && offered(o, aim, hold) ? o : -1;

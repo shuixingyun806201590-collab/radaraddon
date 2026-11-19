@@ -3281,6 +3281,460 @@ public final class LimbGameTest {
 		return true;
 	}
 
+	// Scene L (LIMB-12, user 11-19: a hull with only tentacles goes where the helmet's crosshair is, gripping the ground in
+	// turn, at least three holds at a time; a spare arm takes other orders). A 3x3x3 iron cube, a tentacle on each face (4
+	// joints, a claw: 8 long; the base and hinge blocks face sideways only, so the top one lies along the top toward north and
+	// the bottom one along the ground toward south), a station on top. Made a ship held still (static) until its arms are
+	// assembled and three have gripped (a cube on its bottom base alone tips over: what a player sees is the hull righting as
+	// it grips, not tested here). Helmet on, Alt+9 at the ground 12 east: every tick at least 3 grips, tilt at most 20; there
+	// within 2 (horizontal) in 45 s. On the way a villager beside it: Alt+1 - a spare arm (not one gripping) holds it, the
+	// grips never below 3. There: held still. Alt+8: every arm lets go. A leg put on the hull and assembled: Alt+9 refused
+	// (move_has_legs).
+	private static final Direction[] L_FACE = {Direction.EAST, Direction.WEST, Direction.NORTH, Direction.SOUTH, Direction.NORTH, Direction.SOUTH};
+	private static final int[][] L_AT = {{3, 1, 1}, {-1, 1, 1}, {1, 1, -1}, {1, 1, 3}, {1, 3, 1}, {1, -1, 1}};
+	private static final String[] L_NAME = {"east", "west", "north", "south", "top", "bottom"};
+	private static final int L_JOINTS = 4;
+	private static final BlockPos[] L_BUILT = new BlockPos[6];
+	private static final BlockPos[] L_BASE = new BlockPos[6];
+	private static ServerShip lShip;
+	private static BlockPos lStationBuilt, lStation, lCube;
+	private static Vec3 lTo;
+	private static double lT0 = -1, lArrived = -1, lMaxTilt, lFar;
+	private static int lMinGrips = 99, lSamples, lMinGripsGrab = 99;
+	private static boolean lHad3, lListen, lGrabOn, lHeld;
+	private static final boolean[] L_FREE_AT_GRAB = new boolean[6];
+	private static java.util.UUID lMob;
+	private static final List<String> L_SAID = new ArrayList<>();
+	private static Vec3 lHere, lBack;
+	private static double lWait = -1;
+
+	/** Scene L: what the action bar said (the orders' answers: message.radaraddon.limb_tentacle.say.*), client thread. */
+	private static void lListen() {
+		if (lListen) return;
+		lListen = true;
+		net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.ClientChatReceivedEvent.System ev) -> {
+			if (ev.isOverlay() && ev.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc) {
+				synchronized (L_SAID) {
+					L_SAID.add(tc.getKey());
+				}
+				say("L said " + tc.getKey());
+			}
+		});
+	}
+
+	private static boolean lSaid(String key) {
+		synchronized (L_SAID) {
+			return L_SAID.contains("message.radaraddon.limb_tentacle.say." + key);
+		}
+	}
+
+	private static com.yourname.radaraddon.limb.LimbTentacle lCtl(ServerLevel level, int i) {
+		LimbBaseBlockEntity b = L_BASE[i] == null ? null : be(level, L_BASE[i]);
+		return b == null ? null : b.tentacleControl();
+	}
+
+	/** Scene L, server thread: the hull's centre of mass (world). */
+	private static Vec3 lCom() {
+		ServerShip s = lShip;
+		if (s == null) return null;
+		org.joml.Vector3dc c = s.getTransform().getPositionInWorld();
+		return new Vec3(c.x(), c.y(), c.z());
+	}
+
+	/** Scene L, server thread: the hull's tilt (degrees, its up from the world's). */
+	private static double lTilt() {
+		ServerShip s = lShip;
+		if (s == null) return Double.NaN;
+		org.joml.Vector3d up = s.getTransform().getShipToWorldRotation().transform(new org.joml.Vector3d(0, 1, 0));
+		return Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, up.y))));
+	}
+
+	/** Scene L, server thread: one sample (grips, tilt, how far) - every client tick while it crawls; a trace line each 0.5 s. */
+	private static long lPlanTrace;
+
+	private static void lSample(ServerLevel level, double t, boolean trace) {
+		com.yourname.radaraddon.limb.LimbCrawl c = L_BASE[0] == null ? null : com.yourname.radaraddon.limb.LimbCrawl.of(level, L_BASE[0]);
+		Vec3 cm = lCom();
+		if (cm == null) return;
+		int g = c == null ? 0 : c.grips();
+		double tilt = lTilt();
+		double far = Math.hypot(cm.x - lTo.x, cm.z - lTo.z);
+		// to the goal the latest Alt+9 set (run 8: the second Alt+9, aimed at the same point, hit 2.6 from it - the hull went
+		// there and stood, "2.6 short" of the first point)
+		double[] goal = c == null ? null : c.goal();
+		double farGoal = goal == null ? far : Math.hypot(cm.x - goal[0], cm.z - goal[2]);
+		lFar = farGoal;
+		if (lT0 >= 0) {
+			lSamples++;
+			lMinGrips = Math.min(lMinGrips, g);
+			lMaxTilt = Math.max(lMaxTilt, tilt);
+			if (lGrabOn) lMinGripsGrab = Math.min(lMinGripsGrab, g);
+			// only once the goal is the one the latest Alt+9 set (run 9: the second leg's first samples still had the first goal -
+			// "there" at once, 8.6 from the new point)
+			boolean current = goal != null && Math.hypot(goal[0] - lTo.x, goal[2] - lTo.z) < 3.0;
+			if (lArrived < 0 && current && farGoal <= 2.0) lArrived = t;
+		}
+		if (trace) {
+			StringBuilder b = new StringBuilder();
+			for (int i = 0; i < 6; i++) {
+				com.yourname.radaraddon.limb.LimbTentacle k = lCtl(level, i);
+				b.append(' ').append(L_NAME[i]).append(':').append(k == null ? "-" : k.task() + (k.crawlShut() ? "S" : "") + (k.heldId() != null ? "H" : ""));
+			}
+			say(String.format(Locale.ROOT, "L trace t %.1f com %.2f %.2f %.2f grips %d tilt %.1f far %.2f left %.2f why '%s'%s", t - Math.max(lT0, 0),
+					cm.x, cm.y, cm.z, g, tilt, far, c == null ? Double.NaN : c.left(), c == null ? "-" : c.why(), b));
+			if (c != null && ++lPlanTrace % 4 == 0) say("L plan " + c.describe());   // runs 4, 6: stood 2.5 / 3.5 short, five arms gripping
+			for (int i = 0; i < 6; i++) {   // run 2: north, south, bottom reached for 25 s and never shut - where they aim, where the claw is
+				com.yourname.radaraddon.limb.LimbTentacle k = lCtl(level, i);
+				if (k == null || k.task() != com.yourname.radaraddon.limb.LimbTentacle.TASK_GRIP || k.crawlShut()) continue;
+				Vec3 a = k.target(), p = k.grip(), bw = shipToWorld(lShip, Vec3.atCenterOf(L_BASE[i]));
+				say(String.format(Locale.ROOT, "L arm %s base %.1f %.1f %.1f aim %s claw %s miss %.2f", L_NAME[i], bw.x, bw.y, bw.z,
+						a == null ? "-" : String.format(Locale.ROOT, "%.1f %.1f %.1f (%.1f from base)", a.x, a.y, a.z, a.distanceTo(bw)),
+						p == null ? "-" : String.format(Locale.ROOT, "%.1f %.1f %.1f", p.x, p.y, p.z), k.residual()));
+			}
+		}
+	}
+
+	private static boolean crawlScene(IntegratedServer server, double t, int s) {
+		ServerLevel level = server.overworld();
+		Minecraft mc = Minecraft.getInstance();
+		int x0 = 370, z0 = 120;
+		int ISSUE = com.yourname.radaraddon.limb.LimbStationPacket.ISSUE;
+		boolean crawling = lT0 >= 0 && (s >= 7 && s <= 14 || s >= 19 && s <= 20);
+		if (crawling && mc.level != null) {
+			boolean trace = mc.level.getGameTime() % 10 == 0;
+			server.execute(() -> lSample(level, t, trace));
+		}
+		switch (s) {
+			case 0 -> {
+				lListen();
+				mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);   // its toast covered the station screen's tabs
+				server.submit(() -> {
+					if (player(server).isPassenger()) player(server).stopRiding();
+					for (int cx = (x0 - 16) >> 4; cx <= (x0 + 32) >> 4; cx++) for (int cz = (z0 - 16) >> 4; cz <= (z0 + 16) >> 4; cz++) level.getChunk(cx, cz);
+					nGround = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0);
+					if (nGround <= level.getMinBuildHeight() + 1) throw new IllegalStateException("scene L: no ground at " + x0 + "," + z0 + " (" + nGround + ")");
+					for (BlockPos p : BlockPos.betweenClosed(new BlockPos(x0 - 16, nGround, z0 - 16), new BlockPos(x0 + 32, nGround + 24, z0 + 16))) {
+						level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+					}
+					for (BlockPos p : BlockPos.betweenClosed(new BlockPos(x0 - 16, nGround - 2, z0 - 16), new BlockPos(x0 + 32, nGround - 1, z0 + 16))) {
+						level.setBlock(p, p.getY() == nGround - 1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2);
+					}
+					DenseBlockPosSet set = new DenseBlockPosSet();
+					lCube = new BlockPos(x0, nGround + 1, z0);
+					for (int x = 0; x < 3; x++) for (int y = 0; y < 3; y++) for (int z = 0; z < 3; z++) {
+						BlockPos p = lCube.offset(x, y, z);
+						level.setBlock(p, Blocks.IRON_BLOCK.defaultBlockState(), 3);
+						set.add(p.getX(), p.getY(), p.getZ());
+					}
+					for (int i = 0; i < 6; i++) {
+						BlockPos tb = lCube.offset(L_AT[i][0], L_AT[i][1], L_AT[i][2]);
+						Direction f = L_FACE[i];
+						L_BUILT[i] = tb;
+						level.setBlock(tb, LimbRegistry.BASE.get().defaultBlockState().setValue(LimbBaseBlock.FACING, f), 3);
+						set.add(tb.getX(), tb.getY(), tb.getZ());
+						for (int k = 1; k <= 2 * L_JOINTS; k++) {
+							BlockPos p = tb.relative(f, k);
+							BlockState st = k == 2 * L_JOINTS ? LimbRegistry.CLAW.get().defaultBlockState().setValue(com.yourname.radaraddon.limb.LimbClawBlock.FACING, f)
+									: k % 2 == 1 ? LimbRegistry.JOINT.get().defaultBlockState().setValue(LimbHingeBlock.FACING, f) : Blocks.IRON_BLOCK.defaultBlockState();
+							level.setBlock(p, st, 3);
+							set.add(p.getX(), p.getY(), p.getZ());
+						}
+					}
+					lStationBuilt = lCube.offset(0, 3, 2);
+					level.setBlock(lStationBuilt, LimbRegistry.STATION.get().defaultBlockState().setValue(com.yourname.radaraddon.limb.LimbStationBlock.FACING, Direction.SOUTH), 3);
+					set.add(lStationBuilt.getX(), lStationBuilt.getY(), lStationBuilt.getZ());
+					lShip = ShipAssemblyKt.createNewShipWithBlocks(lCube.offset(1, 0, 1), set, level);
+					lShip.setStatic(true);
+					say("L cube ship " + lShip.getId() + " made at " + lCube.toShortString() + ", six " + (2 * L_JOINTS) + "-long tentacles, held still");
+				}).join();
+				// near the station: a helmet is handed out within 8 of it (run 1: from 15 away none came)
+				camera(x0 + 4, nGround + 6, z0 + 7, x0 + 1.5, nGround + 2, z0 + 1.5);
+			}
+			case 1 -> {
+				if (!wait(t, 3.0)) return true;
+				server.execute(() -> {
+					ServerShip sh = lShip;
+					org.joml.primitives.AABBic box = sh.getShipAABB();
+					for (int x = box.minX(); x <= box.maxX(); x++) for (int y = box.minY(); y <= box.maxY(); y++) for (int z = box.minZ(); z <= box.maxZ(); z++) {
+						BlockPos p = new BlockPos(x, y, z);
+						for (int i = 0; i < 6; i++) {
+							if (level.getBlockEntity(p) instanceof LimbBaseBlockEntity && shipToWorld(sh, Vec3.atCenterOf(p)).distanceTo(Vec3.atCenterOf(L_BUILT[i])) < 0.6) L_BASE[i] = p;
+						}
+						if (sBe(level, p) != null) lStation = p;
+					}
+					for (int i = 0; i < 6; i++) {
+						LimbBaseBlockEntity b = L_BASE[i] == null ? null : be(level, L_BASE[i]);
+						if (b != null) b.requestToggle(player(server));
+					}
+				});
+			}
+			case 2 -> {
+				if (!wait(t, 1.0)) return true;
+				if (lWait < 0) lWait = t;
+				// a fresh ship's block entities may start ticking seconds late (11-18): look again until all six are tentacles, 10 s
+				int done = server.submit(() -> {
+					int k = 0;
+					for (BlockPos p : L_BASE) k += p != null && be(level, p) != null && be(level, p).tentacle() ? 1 : 0;
+					return k;
+				}).join();
+				if (done < 6 && t - lWait < 10.0) {
+					nextAt = t + 0.25;
+					return true;
+				}
+				say(String.format(Locale.ROOT, "L tentacles assembled %.2f s after the first look (%d/6)", t - lWait, done));
+				lWait = -1;
+				boolean ok = server.submit(() -> {
+					int n = 0;
+					StringBuilder r = new StringBuilder();
+					for (int i = 0; i < 6; i++) {
+						LimbBaseBlockEntity b = L_BASE[i] == null ? null : be(level, L_BASE[i]);
+						boolean on = b != null && b.tentacle() && b.hinges().length == L_JOINTS;
+						n += on ? 1 : 0;
+						com.yourname.radaraddon.limb.LimbTentacle c = lCtl(level, i);
+						r.append(' ').append(L_NAME[i]).append(c == null ? " -" : String.format(Locale.ROOT, " %.1f", c.reach()));
+					}
+					com.yourname.radaraddon.limb.LimbStationBlockEntity st = sBe(level, lStation);
+					check(n == 6 && st != null && st.onShip(), "L six tentacles on the cube assembled (" + n + "), the station on the ship (" + lStation + "); reach" + r);
+					if (st != null) net.minecraftforge.network.NetworkHooks.openScreen(player(server), st, lStation);
+					return st != null;
+				}).join();
+				mc.options.hideGui = false;
+				if (!ok) return true;
+			}
+			case 3 -> {
+				if (!wait(t, 1.5)) return true;
+				sSend(ISSUE, lStation, 0);
+			}
+			case 4 -> {
+				if (!wait(t, 1.0)) return true;
+				mc.player.closeContainer();
+				server.execute(() -> sWear(player(server)));
+			}
+			case 5 -> {
+				if (!wait(t, 2.0)) return true;
+				int srv = server.submit(() -> com.yourname.radaraddon.limb.LimbStation.status(player(server))).join();
+				check(srv == com.yourname.radaraddon.limb.LimbStationRules.OK && com.yourname.radaraddon.client.LimbStationClient.linked(), "L helmet on: linked (" + srv + ")");
+				// the crosshair on the ground 12 east of the cube's middle
+				lTo = new Vec3(x0 + 13.5, nGround, z0 + 1.5);
+				camera(x0 + 7, nGround + 9, z0 + 15, lTo.x, lTo.y, lTo.z);
+			}
+			case 6 -> {
+				if (!wait(t, 1.5)) return true;
+				shot("L-01-hud");
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_MOVE);
+				lHere = null;
+				lWait = t;
+			}
+			case 7 -> {
+				// still held: let go of it once three arms grip (15 s at most)
+				if (!wait(t, 0.5)) return true;
+				boolean tr = mc.level != null && mc.level.getGameTime() % 10 == 0;
+				int g = server.submit(() -> {
+					com.yourname.radaraddon.limb.LimbCrawl c = com.yourname.radaraddon.limb.LimbCrawl.of(level, L_BASE[0]);
+					if (tr) lSample(level, t, true);
+					return c == null ? -1 : c.grips();
+				}).join();
+				if (g < 3 && t - lWait < 15.0) {
+					nextAt = t + 0.05;
+					return true;
+				}
+				check(lSaid("move"), "L Alt+9 at the ground: the crawl took the order (said " + L_SAID + ")");
+				check(g >= 3, "L three arms gripped while it was held still (" + g + ")");
+				lHad3 = g >= 3;
+				server.submit(() -> lShip.setStatic(false)).join();
+				lT0 = t;
+				say("L let go (not static) at grips " + g);
+				double[] goal = server.submit(() -> com.yourname.radaraddon.limb.LimbCrawl.of(level, L_BASE[0]) == null ? null
+						: com.yourname.radaraddon.limb.LimbCrawl.of(level, L_BASE[0]).goal()).join();
+				check(goal != null && Math.hypot(goal[0] - lTo.x, goal[2] - lTo.z) < 0.75, "L the goal over the crosshair's point (goal "
+						+ (goal == null ? "none" : String.format(Locale.ROOT, "%.2f %.2f %.2f", goal[0], goal[1], goal[2])) + ", crosshair " + lTo + ")");
+			}
+			case 8 -> {
+				// crawling: a villager beside its way 6 s on
+				if (!wait(t, 6.0)) return true;
+				lMob = server.submit(() -> {
+					Vec3 c = lCom();
+					return sSpawn(level, net.minecraft.world.entity.EntityType.VILLAGER, c.x + 2.0, nGround, c.z + 4.5);
+				}).join();
+				shot("L-02-crawling");
+			}
+			case 9 -> {
+				if (!wait(t, 1.0)) return true;
+				Vec3 m = server.submit(() -> level.getEntity(lMob) == null ? null : level.getEntity(lMob).position()).join();
+				if (m != null) camera(x0 + 7, nGround + 9, z0 + 15, m.x, m.y + 0.9, m.z);
+			}
+			case 10 -> {
+				if (!wait(t, 0.5)) return true;
+				server.submit(() -> {
+					StringBuilder b = new StringBuilder();
+					for (int i = 0; i < 6; i++) {
+						com.yourname.radaraddon.limb.LimbTentacle c = lCtl(level, i);
+						L_FREE_AT_GRAB[i] = c != null && c.task() == com.yourname.radaraddon.limb.LimbTentacle.TASK_NONE;
+						b.append(L_FREE_AT_GRAB[i] ? " " + L_NAME[i] : "");
+					}
+					say("L free arms at Alt+1:" + b);
+				}).join();
+				lGrabOn = true;
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_GRAB);
+				camera(x0 + 7, nGround + 9, z0 + 15, lTo.x - 4, nGround + 2, lTo.z);
+			}
+			case 11 -> {
+				if (!wait(t, 7.0)) return true;
+				String r = server.submit(() -> {
+					for (int i = 0; i < 6; i++) {
+						com.yourname.radaraddon.limb.LimbTentacle c = lCtl(level, i);
+						if (c != null && lMob.equals(c.heldId())) return L_NAME[i] + " " + L_FREE_AT_GRAB[i];
+					}
+					return "none";
+				}).join();
+				lHeld = r.endsWith(" true");
+				check(lHeld, "L Alt+1 on the villager while crawling: a spare arm holds it (the holder, free at the order: " + r + ")");
+				check(lMinGripsGrab >= 3, "L the grab took no gripping arm below three (fewest grips since Alt+1: " + lMinGripsGrab + ")");
+				lGrabOn = false;
+				shot("L-03-held");
+				// holding it, the crawl's order again (run 5: while an arm held something the key gave nothing - key_none)
+				synchronized (L_SAID) {
+					L_SAID.clear();
+				}
+				camera(x0 + 7, nGround + 9, z0 + 15, lTo.x, lTo.y, lTo.z);
+			}
+			case 12 -> {
+				if (!wait(t, 0.5)) return true;
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_MOVE);
+			}
+			case 13 -> {
+				if (!wait(t, 1.0)) return true;
+				check(lSaid("move"), "L holding the villager, Alt+9 again: the crawl takes it (said " + L_SAID + ")");
+			}
+			case 14 -> {
+				if (!wait(t, 0.05)) return true;   // run 4: without it the checks below ran every tick once the 45 s were up
+				if (lArrived < 0 && t - lT0 < 45.0) {
+					nextAt = t + 0.05;
+					return true;
+				}
+				check(lArrived >= 0, String.format(Locale.ROOT, "L there: within 2 (horizontal) of where the crosshair was in %.1f s (45 s at most; %.2f left)",
+						(lArrived < 0 ? t : lArrived) - lT0, lFar));
+				check(lHad3 && lMinGrips >= 3, "L at least 3 grips every tick on the way (fewest " + lMinGrips + " in " + lSamples + " samples)");
+				check(lMaxTilt <= 20.0, String.format(Locale.ROOT, "L no roll over 20 deg on the way (most %.1f)", lMaxTilt));
+				lHere = server.submit(() -> lCom()).join();
+				shot("L-04-there");
+			}
+			case 15 -> {
+				if (!wait(t, 3.0)) return true;
+				Vec3 now = server.submit(() -> {
+					lSample(level, t, true);
+					return lCom();
+				}).join();
+				double moved = lHere == null || now == null ? Double.NaN : now.distanceTo(lHere);
+				check(moved < 0.5, String.format(Locale.ROOT, "L there it stays held: moved %.2f in 3 s (< 0.5)", moved));
+				// LIMB-13: the station's screen, its tactical page - near the station (a screen stays open within 8 of it)
+				Vec3 st = server.submit(() -> shipToWorld(lShip, Vec3.atCenterOf(lStation))).join();
+				camera(st.x + 3.5, st.y + 3.0, st.z + 4.5, st.x, st.y, st.z);
+			}
+			case 16 -> {
+				if (!wait(t, 1.0)) return true;
+				server.execute(() -> {
+					com.yourname.radaraddon.limb.LimbStationBlockEntity b = sBe(level, lStation);
+					if (b != null) net.minecraftforge.network.NetworkHooks.openScreen(player(server), b, lStation);
+				});
+			}
+			case 17 -> {
+				if (!wait(t, 1.0)) return true;
+				if (mc.screen instanceof com.yourname.radaraddon.client.LimbStationScreen ls) ls.showTactical(true);
+				mc.options.hideGui = false;
+			}
+			case 18 -> {
+				if (!wait(t, 1.5)) return true;
+				var v = com.yourname.radaraddon.client.LimbStationClient.view(lStation);
+				int gripping = 0;
+				for (int i = 0; v != null && i < v.armCount(); i++) gripping += v.crawl[i] == com.yourname.radaraddon.limb.LimbCrawlPlan.GRIPPING ? 1 : 0;
+				int heldBlips = 0;
+				for (int i = 0; v != null && i < v.targetCount(); i++) heldBlips += v.kinds[i] == com.yourname.radaraddon.limb.LimbStationViewPacket.HELD ? 1 : 0;
+				check(mc.screen instanceof com.yourname.radaraddon.client.LimbStationScreen && v != null && v.onShip && v.armCount() == 6 && v.grips >= 3
+						&& gripping == v.grips && heldBlips == 1 && Float.isFinite(v.margin) && Float.isFinite(v.goalF),
+						"L the station's tactical page: its view came (" + (v == null ? "none" : v.armCount() + " arms, grips " + v.grips + ", gripping arms "
+								+ gripping + ", held blips " + heldBlips + ", margin " + v.margin + ", goal " + v.goalF + " " + v.goalR) + ")");
+				shot("L-04b-tactical");
+				mc.player.closeContainer();
+				// back: the ground near where it started (a second crawl, the villager still held)
+				lBack = new Vec3(x0 + 3.5, nGround, z0 + 1.5);
+				camera(x0 + 7, nGround + 9, z0 + 15, lBack.x, lBack.y, lBack.z);
+			}
+			case 19 -> {
+				if (!wait(t, 1.5)) return true;
+				lTo = lBack;
+				lArrived = -1;
+				lT0 = t;
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_MOVE);
+			}
+			case 20 -> {
+				if (!wait(t, 0.05)) return true;
+				if (lArrived < 0 && t - lT0 < 45.0) {
+					nextAt = t + 0.05;
+					return true;
+				}
+				check(lArrived >= 0, String.format(Locale.ROOT, "L back: within 2 (horizontal) of the second point in %.1f s (45 s at most; %.2f left)",
+						(lArrived < 0 ? t : lArrived) - lT0, lFar));
+				check(lMinGrips >= 3 && lMaxTilt <= 20.0, String.format(Locale.ROOT, "L both ways: at least 3 grips every tick, no roll over 20 (fewest %d in %d samples, most %.1f deg)",
+						lMinGrips, lSamples, lMaxTilt));
+				shot("L-04c-back");
+			}
+			case 21 -> {
+				if (!wait(t, 1.0)) return true;
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_RELEASE);   // the villager first
+			}
+			case 22 -> {
+				if (!wait(t, 1.5)) return true;
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_RETRACT);
+			}
+			case 23 -> {
+				if (!wait(t, 2.0)) return true;
+				String r = server.submit(() -> {
+					int grip = 0;
+					for (int i = 0; i < 6; i++) {
+						com.yourname.radaraddon.limb.LimbTentacle c = lCtl(level, i);
+						grip += c != null && c.task() == com.yourname.radaraddon.limb.LimbTentacle.TASK_GRIP ? 1 : 0;
+					}
+					return (com.yourname.radaraddon.limb.LimbCrawl.of(level, L_BASE[0]) == null) + " " + grip;
+				}).join();
+				check("true 0".equals(r), "L Alt+8 (retract): the crawl ends, every arm lets go (crawl gone, arms gripping: " + r + ")");
+				// a leg on the hull (shipyard: on top of the cube, toward east), assembled
+				server.submit(() -> {
+					BlockPos o = L_BASE[0].offset(-3, -1, -1);   // the cube's corner, shipyard (the east base is at 3 1 1)
+					BlockPos lb = o.offset(2, 3, 0);
+					build(level, lb, Direction.EAST, new int[] {1, 1, 1}, new int[] {1, 1, 2}, 0);
+					say("L a leg put on the hull at " + lb.toShortString() + " (shipyard)");
+					LimbBaseBlockEntity b = be(level, lb);
+					if (b != null) b.requestToggle(player(server));
+				}).join();
+			}
+			case 24 -> {
+				if (!wait(t, 3.0)) return true;
+				int legs = server.submit(() -> LimbWalk.legs(level, L_BASE[0]).size()).join();
+				say("L legs on the hull: " + legs);
+				synchronized (L_SAID) {
+					L_SAID.clear();
+				}
+				camera(x0 + 7, nGround + 9, z0 + 15, lTo.x + 4, nGround, lTo.z);
+			}
+			case 25 -> {
+				if (!wait(t, 1.0)) return true;
+				com.yourname.radaraddon.client.LimbHelmetKeys.press(com.yourname.radaraddon.limb.LimbTentacleWheel.K_MOVE);
+			}
+			case 26 -> {
+				if (!wait(t, 1.5)) return true;
+				boolean none = server.submit(() -> com.yourname.radaraddon.limb.LimbCrawl.of(level, L_BASE[0]) == null).join();
+				check(lSaid("move_has_legs") && none, "L a hull with a leg: Alt+9 refused (said " + L_SAID + ", no crawl " + none + ")");
+				shot("L-05-has-legs");
+			}
+			default -> {
+				mc.options.hideGui = true;
+				return false;
+			}
+		}
+		return true;
+	}
+
 	// Scene S (LIMB-11): the limb control station and its helmet. The plain quadruped with a 12-joint tentacle and a station
 	// on its back (no seat: every order comes through the helmet), a second station on the ground. The player (camera, not
 	// seated) opens the ship's station (its screen), takes a helmet, sets attack 50 %, the coiled stand-by, swing 150 %; the
@@ -4375,6 +4829,15 @@ public final class LimbGameTest {
 				case 21 -> {
 					// LIMB-10 D: ships - lift, slam, sting, swarm (scene V; LIMB_SCENES=V - not in the default set)
 					if (!SCENES.contains("V") || !tentacleShipScene(server, t, sub)) {
+						sub = 0;
+						step++;
+					} else if (nextAt < 0) {
+						sub++;
+					}
+				}
+				case 23 -> {
+					// LIMB-12: a cube with six tentacles crawls to the helmet's crosshair (scene L; LIMB_SCENES=L - not in the default set)
+					if (!SCENES.contains("L") || !crawlScene(server, t, sub)) {
 						sub = 0;
 						step++;
 					} else if (nextAt < 0) {

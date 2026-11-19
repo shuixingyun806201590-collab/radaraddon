@@ -51,9 +51,9 @@
 - `多足 六足 八足 任意搭建 支撑余量 质心 三脚架 停下滑行 转向率爬升`→[任意搭建多足](lessons/walker-any-build.md)；离线+实机已验
 - `步行机 腿损毁 CBC打不中部件实体 onClip 炮口 残骸漂浮 move不保留速度 底座露黑noOcclusion`→[腿损毁](lessons/walker-leg-damage.md)；真机已验
 - `拱腿 大角度关节 蜘蛛腿 逆解连续 膝反弯 高度带 转弯绕脚 脚站在髋外 坡上余量 跳跃推程`→[拱腿步行](lessons/walker-arch-leg.md)；离线已验
-- `宽角关节 单向130 放置定弯向 扳手翻转 装反检测 踝余量 膝髋补位 落脚跳变 单例混沌`→[宽角单向](lessons/walker-wide-joint-one-way.md)；离线已验
-- `原地转向 绕质心圆弧 偏航跟脚 摆动腿插值 脚外伸 转速上限 跨弧落脚点 停转坡道 站立慢偏`→[原地转向](lessons/walker-spin-in-place.md)；离线已验
+- `宽角关节 单向130 放置定弯向 扳手翻转 装反检测 踝余量 膝髋补位`→[宽角单向](lessons/walker-wide-joint-one-way.md)；离线已验
+- `原地转向 绕质心圆弧 偏航跟脚 摆动腿插值 脚外伸 转速上限 跨弧落脚点 停转坡道`→[原地转向](lessons/walker-spin-in-place.md)；离线已验
 - `断腿 翻车 尽量站着 挪车身 捕获点 剩腿撑不住 按高度放平 趴平后脚离地`→[步行机断腿](lessons/walker-leg-loss.md)；离线已验，实机趴平已过
 - `新核心 能转不能走 vMax0 包围盒当船体`→[新核心](lessons/walker-core-in-game.md)；实机已验
-- `触手 撑地翻车 甩飞丢手 右键拆触手 准星打自己船 悬吊拉长`→[触手](lessons/tentacle-in-game.md)；`砸地摔死 扇飞 船员`→[砸抓](lessons/tentacle-strike-in-game.md)
+- `触手 撑地翻车 甩飞 拆触手 打自己船 悬吊`→[触手](lessons/tentacle-in-game.md)；`砸地摔死 船员`→[砸抓](lessons/tentacle-strike-in-game.md)；`爬行卡死 抓点`→[爬行](lessons/tentacle-crawl-in-game.md)
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md)/[快照](lessons/vs-krunch-voxel-remove.md)/[互卡](lessons/vs-collision-budget.md)；待验

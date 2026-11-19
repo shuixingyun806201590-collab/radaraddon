@@ -97,7 +97,13 @@ public final class LimbTentacleOps {
 				}
 			});
 			case LimbTentacleWheel.RELEASE -> eachHolding(ts, LimbTentacle::release);
+			case LimbTentacleWheel.MOVE -> {
+				// LIMB-12: the hull crawls to the crosshair on its tentacles (only a hull without legs)
+				String why = solid && !onShip ? LimbCrawl.go(level, ts.get(0).getBlockPos(), hit, Vec3.atLowerCornerOf(face.getNormal())) : "no_ground";
+				say(p, why == null ? "move" : "move_" + why);
+			}
 			case LimbTentacleWheel.RETRACT -> {
+				LimbCrawl.stop(level, ts.get(0).getBlockPos());   // LIMB-12: a crawling hull lets go too
 				for (LimbBaseBlockEntity b : ts) {
 					LimbTentacle c = b.tentacleControl();
 					if (c != null) {
@@ -151,10 +157,16 @@ public final class LimbTentacleOps {
 		for (LimbBaseBlockEntity b : ts) {
 			LimbTentacle t = b.tentacleControl();
 			Vec3 base = t == null ? null : LimbTentacle.toWorld(VsPhysics.shipAt(p.serverLevel(), b.getBlockPos()), b.getBlockPos(), new double[] {0.5, 0.5, 0.5});
-			if (t == null || base == null || t.busy() || t.holding() != LimbTentacleWheel.HOLD_NONE) {
+			// LIMB-12: an arm crawling may be taken when its hull stays held without it - after every free one (+1000)
+			boolean crawling = t != null && t.task() == LimbTentacle.TASK_GRIP;
+			if (t == null || base == null || (crawling ? !LimbCrawl.mayBorrow(p.serverLevel(), b.getBlockPos()) : t.busy())
+					|| t.holding() != LimbTentacleWheel.HOLD_NONE) {
 				continue;
 			}
 			double d = base.distanceTo(at);
+			if (crawling && !(Double.isFinite(t.reach()) && d > t.reach() + REACH_SLACK)) {
+				d += 1000.0;
+			}
 			if (d < bestD && (!Double.isFinite(t.reach()) || d <= t.reach() + REACH_SLACK)) {
 				best = t;
 				bestD = d;

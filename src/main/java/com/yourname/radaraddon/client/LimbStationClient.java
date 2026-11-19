@@ -36,6 +36,23 @@ public final class LimbStationClient {
 		stateAt = Util.getMillis();
 	}
 
+	/** LIMB-13: the station's tactical view the server sent while its screen is open (LimbStationViewPacket), and when. */
+	@Nullable
+	private static com.yourname.radaraddon.limb.LimbStationViewPacket view;
+	private static long viewAt;
+
+	public static void acceptView(com.yourname.radaraddon.limb.LimbStationViewPacket m) {
+		view = m;
+		viewAt = Util.getMillis();
+	}
+
+	/** The last view of station {@code pos} while fresh (null: none yet, another station's, or stale). */
+	@Nullable
+	public static com.yourname.radaraddon.limb.LimbStationViewPacket view(net.minecraft.core.BlockPos pos) {
+		com.yourname.radaraddon.limb.LimbStationViewPacket v = view;
+		return v != null && v.station == pos.asLong() && Util.getMillis() - viewAt <= LimbStationRules.FRESH_MS ? v : null;
+	}
+
 	/** The player wears a control helmet. */
 	public static boolean wearing() {
 		Minecraft mc = Minecraft.getInstance();

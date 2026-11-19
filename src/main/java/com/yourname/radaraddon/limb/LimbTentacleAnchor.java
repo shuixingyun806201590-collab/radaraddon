@@ -10,6 +10,13 @@ package com.yourname.radaraddon.limb;
  */
 public final class LimbTentacleAnchor {
 	public static final int BRACE = 1, HANG = 2;
+	/**
+	 * LIMB-12: a crawling arm's grip - its base (the ship point) pulled toward where the hull's target pose puts it (the
+	 * world point), both ways, the claw shut on a hold (LimbCrawlPlan keeps that hold within reach). {@link #grip}.
+	 */
+	public static final int GRIP = 3;
+	/** LIMB-12: a grip's most force (ship weights; each grip). */
+	public static final double GRIP_WEIGHTS = 1.5;
 	/** The most sideways push a brace holds, as a share of its push. */
 	public static final double FRICTION = 0.8;
 	/** Spring rate as an angular frequency of the ship's own mass (rad/s), its damping ratio, the most force (ship weights). */
@@ -23,8 +30,20 @@ public final class LimbTentacleAnchor {
 	/** A hang's free length (blocks). */
 	public final double slack;
 	public final long nanos;
+	/** LIMB-12: GRIP - how many grips share the hull (each a 1/share part of its mass). */
+	public final int share;
 
 	public LimbTentacleAnchor(int kind, double sx, double sy, double sz, double wx, double wy, double wz, double nx, double ny, double nz, double slack, long nanos) {
+		this(kind, sx, sy, sz, wx, wy, wz, nx, ny, nz, slack, nanos, 1);
+	}
+
+	/** LIMB-12: a crawling grip of the base at {@code s} (shipyard) toward {@code w} (world), one of {@code share}. */
+	public static LimbTentacleAnchor gripAnchor(double sx, double sy, double sz, double wx, double wy, double wz, int share, long nanos) {
+		return new LimbTentacleAnchor(GRIP, sx, sy, sz, wx, wy, wz, 0, 1, 0, 0, nanos, Math.max(1, share));
+	}
+
+	private LimbTentacleAnchor(int kind, double sx, double sy, double sz, double wx, double wy, double wz, double nx, double ny, double nz, double slack, long nanos, int share) {
+		this.share = share;
 		this.kind = kind;
 		this.sx = sx;
 		this.sy = sy;
@@ -46,6 +65,9 @@ public final class LimbTentacleAnchor {
 	 * far past its slack (never pushing). Capped at MAX_WEIGHTS of the ship's weight. Pure: the offline test runs it.
 	 */
 	public double[] force(double px, double py, double pz, double vx, double vy, double vz, double m, double g) {
+		if (kind == GRIP) {
+			return grip(px, py, pz, vx, vy, vz, wx, wy, wz, m, g, share);
+		}
 		double k = m * OMEGA * OMEGA, c = 2.0 * ZETA * m * OMEGA, max = MAX_WEIGHTS * m * g;
 		double dx = wx - px, dy = wy - py, dz = wz - pz;
 		if (kind == BRACE) {
@@ -68,5 +90,23 @@ public final class LimbTentacleAnchor {
 		double vr = vx * ux + vy * uy + vz * uz;   // + moving toward the hold (the damper eases the pull then)
 		double f = Math.min(max, Math.max(0.0, k * (d - slack) - c * vr));
 		return new double[] {f * ux, f * uy, f * uz};
+	}
+
+	/**
+	 * LIMB-12: a crawling grip's pull on the hull at the arm's base (world point b moving at v) toward where the hull's
+	 * target pose puts the base (t): a spring and damper both ways (the claw shut on its hold), each of {@code n} grips
+	 * holding a 1/n share of the hull's mass at OMEGA, ZETA (as a hang's), at most GRIP_WEIGHTS of the hull's weight. Pure.
+	 */
+	public static double[] grip(double bx, double by, double bz, double vx, double vy, double vz, double tx, double ty, double tz, double m, double g, int n) {
+		double share = m / Math.max(1, n);
+		double k = share * OMEGA * OMEGA, c = 2.0 * ZETA * share * OMEGA, max = GRIP_WEIGHTS * m * g;
+		double fx = k * (tx - bx) - c * vx, fy = k * (ty - by) - c * vy, fz = k * (tz - bz) - c * vz;
+		double f = Math.sqrt(fx * fx + fy * fy + fz * fz);
+		if (f > max) {
+			fx *= max / f;
+			fy *= max / f;
+			fz *= max / f;
+		}
+		return new double[] {fx, fy, fz};
 	}
 }

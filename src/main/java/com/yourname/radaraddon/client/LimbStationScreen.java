@@ -33,12 +33,15 @@ import net.minecraft.world.level.chunk.LevelChunk;
  * class.
  */
 public final class LimbStationScreen extends AbstractContainerScreen<LimbStationMenu> {
-	private static final int W = 400, H = 232;   // fits 240 (720 p at GUI scale 3; 252 was cut off top and bottom)
+	private static final int W = 400, H = 238;   // fits 240 (720 p at GUI scale 3; 252 was cut off top and bottom)
 	@Nullable
 	private Button issue;
 	private int legs, tentacles;
 	private boolean onShip;
 	private long countedAt;
+	/** LIMB-13: the tactical page shown (LimbStationScope), not the controls; the controls' widgets (hidden on it). */
+	private boolean tactical;
+	private final java.util.List<net.minecraft.client.gui.components.AbstractWidget> controls = new java.util.ArrayList<>();
 
 	public LimbStationScreen(LimbStationMenu menu, Inventory inv, Component title) {
 		super(menu, inv, title);
@@ -87,6 +90,27 @@ public final class LimbStationScreen extends AbstractContainerScreen<LimbStation
 		// the keys
 		addRenderableWidget(new RadarGuiTheme.StyledButton(x + imageWidth - 92, y + imageHeight - 24, 80, 16,
 				Component.translatable("message.radaraddon.limb_station.gui.rebind"), b -> minecraft.setScreen(new KeyBindsScreen(this, minecraft.options))));
+		controls.clear();
+		for (net.minecraft.client.gui.components.events.GuiEventListener l : children()) {
+			if (l instanceof net.minecraft.client.gui.components.AbstractWidget w) {
+				controls.add(w);
+			}
+		}
+		// LIMB-13: the pages - the controls, the tactical view
+		addRenderableWidget(new RadarGuiTheme.SelectableButton(x + imageWidth - 128, y + 2, 58, 12, Component.translatable("message.radaraddon.limb_station.view.tab_controls"),
+				b -> tactical = false, () -> !tactical));
+		addRenderableWidget(new RadarGuiTheme.SelectableButton(x + imageWidth - 66, y + 2, 58, 12, Component.translatable("message.radaraddon.limb_station.view.tab_tactical"),
+				b -> tactical = true, () -> tactical));
+	}
+
+	/** LIMB-13: open on the tactical page (the real-client scene's shot; a player clicks its tab). */
+	public void showTactical(boolean on) {
+		tactical = on;
+	}
+
+	/** The tactical page's area. */
+	private int[] page() {
+		return new int[] {leftPos + 6, topPos + 20, imageWidth - 12, imageHeight - 26};
 	}
 
 	private void send(int op, int value) {
@@ -135,6 +159,18 @@ public final class LimbStationScreen extends AbstractContainerScreen<LimbStation
 		int x = leftPos, y = topPos, half = imageWidth / 2;
 		RadarWorkstationUi.drawMilFrame(g, x, y, imageWidth, imageHeight);
 		g.drawString(font, title, x + 8, y + 4, RadarWorkstationUi.MIL_PHOS, false);
+		for (net.minecraft.client.gui.components.AbstractWidget w : controls) {
+			w.visible = !tactical;
+		}
+		if (tactical) {
+			int[] p = page();
+			com.yourname.radaraddon.limb.LimbStationViewPacket v = LimbStationClient.view(menu.pos());
+			int hover = LimbStationScope.armAt(v, p[0], p[1], p[2], p[3], mx, my);
+			LimbStationScope.draw(g, font, v, p[0], p[1], p[2], p[3], hover, net.minecraft.Util.getMillis() / 1000.0);
+			super.render(g, mx, my, pt);
+			renderTooltip(g, mx, my);
+			return;
+		}
 		LimbStationBlockEntity be = be();
 		// the ship
 		RadarWorkstationUi.drawGroupBox(g, font, x + 6, y + 20, half - 12, 58, tr("gui.ship"));
@@ -161,7 +197,7 @@ public final class LimbStationScreen extends AbstractContainerScreen<LimbStation
 		g.drawString(font, tr("gui.standby"), rx + 4, y + 65, RadarWorkstationUi.MIL_TEXT, false);
 		RadarWorkstationUi.drawGroupBox(g, font, rx - 2, y + 84, rw + 4, 60, tr("gui.auto"));
 		// the keys
-		RadarWorkstationUi.drawGroupBox(g, font, x + 6, y + 150, imageWidth - 12, 50, tr("gui.keys"));
+		RadarWorkstationUi.drawGroupBox(g, font, x + 6, y + 150, imageWidth - 12, 10 * ((LimbTentacleWheel.KEY_COUNT + 1) / 2) + 8, tr("gui.keys"));
 		int col = (imageWidth - 24) / 2;
 		for (int i = 0; i < LimbTentacleWheel.KEY_COUNT; i++) {
 			// the short names (the Controls screen's own carry "Tentacles: ..." and ran past the column)

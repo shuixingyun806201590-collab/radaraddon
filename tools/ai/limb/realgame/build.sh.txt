@@ -115,7 +115,7 @@ REAL="$J/limb/*.java $J/limb/core/*.java $J/vs2/VsFootInducer.java $J/vs2/Reflec
  $J/crane/rig/CraneRigMath.java $J/crane/rig/CraneRigLayout.java $J/crane/CraneHoistMath.java $J/crane/TelescopicBoomMath.java
  $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java $J/client/FlwLightVolumeFlat.java $J/client/LimbDriveClient.java $J/client/LimbTentacleClient.java $J/client/LimbTentacleOverlay.java $J/client/RadioRoseModel.java $J/client/RadioWheelChrome.java $J/client/GuiShaderSafeMesh.java $J/radionet/RadioMarkSnap.java
  $J/client/LimbAimHit.java $J/client/LimbHelmetHud.java $J/client/LimbHelmetKeys.java $J/client/LimbStationClient.java $J/client/LimbStationClientSetup.java
- $J/client/LimbStationScreen.java $J/client/screen/RadarGuiTheme.java $J/client/screen/RadarWorkstationUi.java $J/client/hmd/HmdSymbology.java
+ $J/client/LimbStationScreen.java $J/client/LimbStationScope.java $J/client/screen/RadarGuiTheme.java $J/client/screen/RadarWorkstationUi.java $J/client/hmd/HmdSymbology.java
  $J/client/hmd/HudLayoutPrefs.java $J/gal/GalPortraits.java $J/client/display/FcrStrikeTrack.java $J/network/FcrSaContact.java $J/vs2/ShipScanResult.java
  $J/limb/damage/*.java $J/limb/art/*.java $J/block/SensorDisplayWrench.java $J/mixin/cbc/MixinAbstractCannonProjectileLimbArmor.java"   # LIMB-4 (CBC on CP)
 export JAVA_TOOL_OPTIONS=

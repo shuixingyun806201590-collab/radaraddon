@@ -222,8 +222,11 @@ public final class LimbStation {
 		net.minecraft.core.Direction f = be.getBlockState().getValue(LimbStationBlock.FACING);
 		Vec3 fwd = VsPhysics.directionToWorld(ship, new Vec3(f.getStepX(), 0, f.getStepZ()), false);
 		float heading = fwd == null ? 0F : (float) Math.toDegrees(Math.atan2(-fwd.x, fwd.z));
+		LimbCrawl crawl = LimbCrawl.of(level, at);   // LIMB-12: a hull crawling on its tentacles
 		return new LimbStationStatePacket(at.asLong(), (byte) LimbStationRules.OK, (byte) Math.min(127, legs.size()),
-				(byte) (legs.isEmpty() ? LimbDriveLogic.LYING : LimbDrive.walkerState(legs)), (float) v.length(), heading, tasks, holds);
+				(byte) (legs.isEmpty() ? LimbDriveLogic.LYING : LimbDrive.walkerState(legs)), (float) v.length(), heading, tasks, holds,
+				(byte) (crawl == null ? -1 : Math.min(127, crawl.grips())), crawl == null ? Float.NaN : (float) crawl.left(),
+				crawl == null ? 0 : LimbStationStatePacket.why(crawl.why()));
 	}
 
 	static void say(ServerPlayer p, String key) {

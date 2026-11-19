@@ -4,6 +4,7 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.client.hmd.HmdSymbology;
 import com.yourname.radaraddon.limb.LimbStationRules;
 import com.yourname.radaraddon.limb.LimbStationStatePacket;
+import com.yourname.radaraddon.limb.LimbTentacle;
 import com.yourname.radaraddon.limb.LimbTentacleWheel;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
@@ -83,7 +84,16 @@ public final class LimbHelmetHud {
 		String legs = s.legs <= 0 ? Component.translatable("message.radaraddon.limb_station.hud.no_legs").getString()
 				: Component.translatable("message.radaraddon.limb_station.hud.legs", s.legs,
 						Component.translatable("message.radaraddon.limb_station.walk." + Math.max(0, Math.min(4, s.walk)))).getString();
-		g.drawString(font, legs, x, y, s.legs > 0 ? HmdSymbology.PHOS : HmdSymbology.DIM, false);
+		int legsCol = s.legs > 0 ? HmdSymbology.PHOS : HmdSymbology.DIM;
+		if (s.crawlGrips >= 0) {   // LIMB-12: crawling on its tentacles - grips and the way left, or why it waits
+			String why = LimbStationStatePacket.WHY[Math.max(0, Math.min(LimbStationStatePacket.WHY.length - 1, s.crawlWhy))];
+			legs = !why.isEmpty() ? Component.translatable("message.radaraddon.limb_crawl.hud." + why, s.crawlGrips).getString()
+					: Float.isFinite(s.crawlLeft) && s.crawlLeft > 0.05F
+							? Component.translatable("message.radaraddon.limb_crawl.hud.going", s.crawlGrips, String.format(Locale.ROOT, "%.0f", s.crawlLeft)).getString()
+							: Component.translatable("message.radaraddon.limb_crawl.hud.holding", s.crawlGrips).getString();
+			legsCol = why.isEmpty() ? HmdSymbology.PHOS : HmdSymbology.AMBER;
+		}
+		g.drawString(font, legs, x, y, legsCol, false);
 		y += 10;
 		g.drawString(font, String.format(Locale.ROOT, "%s %.1f m/s", Component.translatable("message.radaraddon.limb_station.hud.speed").getString(), s.speed),
 				x, y, HmdSymbology.PHOS, false);
@@ -92,13 +102,14 @@ public final class LimbHelmetHud {
 				s.tasks.length > 0 ? HmdSymbology.PHOS : HmdSymbology.DIM, false);
 		y += 10;
 		for (int i = 0; i < s.tasks.length; i++) {
-			int task = Math.max(0, Math.min(11, s.tasks[i]));
+			int task = Math.max(0, Math.min(LimbTentacle.TASK_GRIP, s.tasks[i]));
 			boolean idle = task == 0 && s.holds[i] == LimbTentacleWheel.HOLD_NONE;
 			String line = String.format(Locale.ROOT, " T%d %s", i + 1, Component.translatable("message.radaraddon.limb_station.task." + task).getString());
 			if (s.holds[i] != LimbTentacleWheel.HOLD_NONE) {
 				line += " · " + Component.translatable("message.radaraddon.limb_station.hold." + s.holds[i]).getString();
 			}
-			g.drawString(font, line, x, y, idle ? HmdSymbology.DIM : s.holds[i] != LimbTentacleWheel.HOLD_NONE || task >= 3 ? HmdSymbology.AMBER : HmdSymbology.PHOS, false);
+			boolean strike = s.holds[i] != LimbTentacleWheel.HOLD_NONE || task >= 3 && task != LimbTentacle.TASK_GRIP;
+			g.drawString(font, line, x, y, idle ? HmdSymbology.DIM : strike ? HmdSymbology.AMBER : HmdSymbology.PHOS, false);
 			y += 10;
 		}
 	}

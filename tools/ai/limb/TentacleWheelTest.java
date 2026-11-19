@@ -49,6 +49,12 @@ public final class TentacleWheelTest {
 				"holding a living thing, on the ground: slam, fling, put it here, let go - " + Arrays.toString(hm));
 		check(!has(LimbTentacleWheel.options(LimbTentacleWheel.AIM_NONE, M), LimbTentacleWheel.PLACE), "holding, looking at the sky: nowhere to put it");
 		check(!has(hm, LimbTentacleWheel.GRAB), "holding: no second grab from the wheel");
+		// LIMB-12: holding something, the hull still crawls (real client scene L: Alt+9 did nothing while a spare arm held a villager)
+		check(has(hm, LimbTentacleWheel.MOVE) && LimbTentacleWheel.keyOrder(LimbTentacleWheel.K_MOVE, LimbTentacleWheel.AIM_GROUND, M) == LimbTentacleWheel.MOVE
+				&& has(LimbTentacleWheel.options(LimbTentacleWheel.AIM_WALL, M), LimbTentacleWheel.MOVE)
+				&& has(LimbTentacleWheel.options(LimbTentacleWheel.AIM_GROUND, S), LimbTentacleWheel.MOVE)
+				&& !has(LimbTentacleWheel.options(LimbTentacleWheel.AIM_NONE, M), LimbTentacleWheel.MOVE),
+				"holding: move (the crawl) still offered on the ground / a wall, not at the sky");
 		// holding a ship
 		int[] hs = LimbTentacleWheel.options(LimbTentacleWheel.AIM_GROUND, S);
 		check(has(hs, LimbTentacleWheel.SLAM) && has(hs, LimbTentacleWheel.PLACE) && has(hs, LimbTentacleWheel.RELEASE) && !has(hs, LimbTentacleWheel.FLING),
@@ -68,7 +74,7 @@ public final class TentacleWheelTest {
 		check("cannot_grab".equals(LimbTentacleWheel.refusal(true, 5, true, false, true, true, true)), "refused: grab a creative player");
 		check(LimbTentacleWheel.refusal(true, 5, true, false, true, true, false) == null, "allowed: grab a player with PvP on");
 		check(LimbTentacleWheel.refusal(true, 5, true, false, false, false, false) == null, "allowed: grab a sheep (PvP is about players)");
-		check(LimbTentacleWheel.KEYS.length == LimbTentacleWheel.SWARM + 1, "every order has a lang key");
+		check(LimbTentacleWheel.KEYS.length == LimbTentacleWheel.MOVE + 1, "every order has a lang key (LIMB-12: the last, MOVE)");
 		// LIMB-10 C: a tentacle's hold (LimbTentacleAnchor#force), ship mass 1000, g 9.81: weight 9810
 		double m = 1000, g = 9.81, max = com.yourname.radaraddon.limb.LimbTentacleAnchor.MAX_WEIGHTS * m * g;
 		com.yourname.radaraddon.limb.LimbTentacleAnchor br = new com.yourname.radaraddon.limb.LimbTentacleAnchor(

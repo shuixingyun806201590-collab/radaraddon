@@ -1043,17 +1043,17 @@ def main():
     dnet, dpk, drv, dev, dcl = (rd(x) for x in ("limb/LimbDriveNetwork.java", "limb/LimbDrivePacket.java", "limb/LimbDrive.java",
                                                 "limb/LimbDriveEvents.java", "client/LimbDriveClient.java"))
     mod = rd("RadarAddonMod.java")
-    check('new ResourceLocation("radaraddon", "limb_drive")' in dnet and 'PROTOCOL = "4";' in dnet and "() -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals" in dnet
+    check('new ResourceLocation("radaraddon", "limb_drive")' in dnet and 'PROTOCOL = "6";' in dnet and "() -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals" in dnet
           and "CHANNEL.registerMessage(0, LimbDrivePacket.class, LimbDrivePacket::encode, LimbDrivePacket::decode, LimbDrivePacket::handle," in dnet
           and "Optional.of(NetworkDirection.PLAY_TO_SERVER)" in dnet and mod.count("LimbDriveNetwork.register();") == 1
           and "CHANNEL.registerMessage(1, LimbJointsPacket.class, LimbJointsPacket::encode, LimbJointsPacket::decode, LimbJointsPacket::handle," in dnet
-          and "Optional.of(NetworkDirection.PLAY_TO_CLIENT)" in dnet and dnet.count("CHANNEL.registerMessage(") == 5
+          and "Optional.of(NetworkDirection.PLAY_TO_CLIENT)" in dnet and dnet.count("CHANNEL.registerMessage(") == 6
           and "CHANNEL.registerMessage(2, LimbTentaclePacket.class, LimbTentaclePacket::encode, LimbTentaclePacket::decode, LimbTentaclePacket::handle," in dnet
-          and dnet.count("Optional.of(NetworkDirection.PLAY_TO_SERVER)") == 3 and dnet.count("Optional.of(NetworkDirection.PLAY_TO_CLIENT)") == 2
+          and dnet.count("Optional.of(NetworkDirection.PLAY_TO_SERVER)") == 3 and dnet.count("Optional.of(NetworkDirection.PLAY_TO_CLIENT)") == 3
           and "CHANNEL.registerMessage(3, LimbStationPacket.class," in dnet and "CHANNEL.registerMessage(4, LimbStationStatePacket.class," in dnet
           and "LimbDrive" not in rd("network/RadarAddonNetwork.java") and "LimbJoints" not in rd("network/RadarAddonNetwork.java")
           and "LimbTentacle" not in rd("network/RadarAddonNetwork.java"),
-          "LIMB-5 / 7b / 10 / 11: its own channel radaraddon:limb_drive, protocol 4 (7b: 2; LIMB-10: 3 - the claw in id 1, the tentacle "
+          "LIMB-5 / 7b / 10 / 11 / 12 / 13: its own channel radaraddon:limb_drive, protocol 6 (7b: 2; LIMB-10: 3 - the claw in id 1, the tentacle "
           "orders id 2; LIMB-11: the station's screen id 3, the helmet's HUD id 4), registered once from the mod (main channel untouched)")
     check("buf.writeByte(m.keys);" in dpk and "buf.writeVarInt(m.seq);" in dpk and "new LimbDrivePacket(buf.readUnsignedByte(), buf.readVarInt())" in dpk
           and "this.keys = keys & LimbDriveLogic.ALL;" in dpk and "c.enqueueWork(() -> LimbDrive.receive(c.getSender(), m.keys, m.seq));" in dpk
@@ -1153,8 +1153,48 @@ def main():
     names11 = re.findall(r'"(\w+)"', re.search(r"KEY_NAMES = \{([^}]*)\}", rd("limb/LimbTentacleWheel.java")).group(1))
     need11 = ["message.radaraddon.limb_station.key." + n for n in names11] + ["message.radaraddon.limb_tentacle.did.slam_missed",
               "message.radaraddon.limb_tentacle.did.place_missed", "message.radaraddon.limb_helmet.hud.hull"]
-    check(len(names11) == 8 and all(k in en11 and k in zh11 for k in need11),
+    check(len(names11) == 9 and all(k in en11 and k in zh11 for k in need11),
           "LIMB-11: every helmet key's short name, the missed slam / put and the HUD's hull needle in both languages")
+    # ---- LIMB-12 (user 11-19 「vs实体上只有很多个这个机械触手 …… 抓地 …… 天花板 …… 让他去准星处」): crawling on tentacles ----
+    crw, cpl, anc, ten12, ops12 = (rd(x) for x in ("limb/LimbCrawl.java", "limb/LimbCrawlPlan.java", "limb/LimbTentacleAnchor.java",
+                                                   "limb/LimbTentacle.java", "limb/LimbTentacleOps.java"))
+    whl12, sev12, pkt12, hud12 = (rd(x) for x in ("limb/LimbTentacleWheel.java", "limb/LimbStationEvents.java",
+                                                  "limb/LimbStationStatePacket.java", "client/LimbHelmetHud.java"))
+    check("import net.minecraft" not in cpl and "import net.minecraft" not in rd("limb/LimbCrawlArm.java")
+          and "if (kind == GRIP) {" in anc and "return grip(px, py, pz, vx, vy, vz, wx, wy, wz, m, g, share);" in anc
+          and "LimbTentacleAnchor.gripAnchor(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5," in ten12
+          and "case TASK_GRIP -> {" in ten12 and "grip.distanceTo(at) > GRIP_SLIP" in ten12
+          and "Vec3 at = point.add(normal.scale(GRIP_OFF));" in ten12 and "aim(at, null, SPEED);" in ten12,
+          "LIMB-12: the plan is pure (the offline simulation runs it); a grip pulls the arm's base toward the target pose "
+          "(LimbTentacleAnchor GRIP, through the existing anchor path); the claw shuts on its hold, re-reaches when it slips; "
+          "it aims just off the face, not made to point into it (real client run 3: a 4-joint arm stopped 1.6 short)")
+    check("LimbCrawl.tickAll(e.getServer());" in sev12 and "LimbCrawl.clear();" in sev12
+          and 'return "has_legs";' in crw and "plan.busy(i, true, c);" in crw and "plan.lost(i);" in crw
+          and "RaycastUtilsKt.clipIncludeShips(level," in crw and "other ? 1 : 0" in crw,
+          "LIMB-12: each crawl ticks with the server and is dropped when it stops; a hull with legs does not crawl; an arm "
+          "taken by an order leaves the plan, a slipped one reaches anew; the probe skips the hull's own ship and marks other "
+          "ships (never a hold)")
+    check("MOVE = 11" in whl12 and "case AIM_GROUND -> new int[] {MOVE, BRACE, RETRACT};" in whl12 and "K_MOVE = 8, KEY_COUNT = 9" in whl12
+          and "case LimbTentacleWheel.MOVE -> {" in ops12 and "LimbCrawl.stop(level, ts.get(0).getBlockPos());" in ops12
+          and "LimbCrawl.mayBorrow(p.serverLevel(), b.getBlockPos())" in ops12
+          and "buf.writeByte(m.crawlGrips);" in pkt12 and "byte cg = buf.readByte();" in pkt12 and "s.crawlGrips >= 0" in hud12,
+          "LIMB-12: MOVE on the wheel (ground, wall, ceiling) and Alt+9; draw back lets every grip go; an order takes a free "
+          "arm first, a crawling one only when its hull stays held; the HUD state carries the crawl (protocol 5)")
+    # ---- LIMB-13 (user 11-19 「gui还需要一点可视化 …… 反导系统站的gui …… 在此基础上需要创新」): the station's tactical page ----
+    vpk, vsv, vsc, vscr, vcl = (rd(x) for x in ("limb/LimbStationViewPacket.java", "limb/LimbStationView.java", "client/LimbStationScope.java",
+                                                "client/LimbStationScreen.java", "client/LimbStationClient.java"))
+    check("CHANNEL.registerMessage(5, LimbStationViewPacket.class," in dnet and 'PROTOCOL = "6";' in dnet
+          and "if (n > MAX_ARMS) {" in vpk and "if (t > MAX_TARGETS) {" in vpk and "throw new IllegalArgumentException(" in vpk
+          and "LimbStationView.tick(e.getServer());" in sev12 and "p.containerMenu instanceof LimbStationMenu menu" in vsv
+          and "lc.supportMargin(com)" in vsv and "public double supportMargin(double[] com)" in cpl
+          and "EcsUi" not in vsc and "import com.yourname.radaraddon.ecs2" not in vsc
+          and "LimbStationScope.draw(g, font, v, p[0], p[1], p[2], p[3], hover," in vscr and "w.visible = !tactical;" in vscr
+          and "v.station == pos.asLong() && Util.getMillis() - viewAt <= LimbStationRules.FRESH_MS" in vcl
+          and all(f"message.radaraddon.limb_station.view.{k}" in en11 and f"message.radaraddon.limb_station.view.{k}" in zh11
+                  for k in ("tab_controls", "tab_tactical", "side", "arms", "crawl_line", "crawl.1", "crawl.2", "crawl.4", "side.up", "side.down")),
+          "LIMB-13: the station's tactical page - id 5 server to an open station screen (protocol 6), a bad count refused, not read on; "
+          "built from the crawl's plan (support margin) every few ticks; drawn with fills only (no EcsUi / ecs2: the test harness "
+          "builds it); the controls hidden on it; a view only for its own station while fresh; its words in both languages")
     rcv = body(drv, "public static void receive(ServerPlayer p, int keys, int seq)")
     check("!(p.getVehicle() instanceof SeatEntity seat)" in rcv and "if (ship == null) {" in rcv and "LimbWalk.legs(level, at).isEmpty()" in rcv
           and "LimbDriveLogic.fresh(now, d.lastTick)" in rcv and "return;   // someone else drives it" in rcv

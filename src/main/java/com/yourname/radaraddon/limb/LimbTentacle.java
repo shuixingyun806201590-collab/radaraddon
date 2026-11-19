@@ -52,6 +52,15 @@ public final class LimbTentacle {
 	public static final double BRACE_TOUCH = 0.5;
 	/** LIMB-10 D: ships - grab, carry, slam, sting. */
 	public static final int TASK_SHIPGRAB = 8, TASK_SHIPHOLD = 9, TASK_SHIPSLAM = 10, TASK_STING = 11;
+	/**
+	 * LIMB-12: crawling (LimbCrawl) - the claw open onto a hold its hull's plan gave it, shut there (within GRIP_SHUT), then
+	 * its base pulled toward where the hull's target pose puts it (LimbTentacleAnchor GRIP) while the joints keep the claw
+	 * on the hold; slipped further than GRIP_SLIP: open again, reaching.
+	 */
+	public static final int TASK_GRIP = 12;
+	public static final double GRIP_SHUT = 0.7, GRIP_SLIP = 2.0;
+	/** LIMB-12: the claw aims this far off its hold's face (blocks): on it, not in it. */
+	public static final double GRIP_OFF = 0.25;
 	/** A sting's / a slam's damage to each block it hits (WeaponDestructionService dose); blocks a slam damages at most. */
 	public static final double STING_DOSE = 60.0, SLAM_DOSE = 40.0;
 	public static final int SLAM_CELLS = 6;
@@ -122,6 +131,10 @@ public final class LimbTentacle {
 	@Nullable
 	private Vec3 shipLocal, stingDir;
 	private boolean lift, swarm, autoSlam;
+	/** LIMB-12: where the hull's target pose puts this arm's base (world; null: not yet gripping) and how many grips share it. */
+	@Nullable
+	private Vec3 crawlBase;
+	private int crawlShare = 1;
 	private int slams, stings;
 
 	/** Aim the grip point at world point {@code at}; with {@code dir} (world, any length; null: any) the claw pointing that way. */
@@ -131,6 +144,37 @@ public final class LimbTentacle {
 		targetLocal = null;
 		approach = dir == null || dir.lengthSqr() < 1.0e-9 ? null : dir.normalize();
 		speed = degPerSec;
+	}
+
+	/** LIMB-12: crawl - reach for hold {@code at} (world; {@code n} its face's outward normal), the claw open. */
+	public void crawlReach(Vec3 at, Vec3 n) {
+		if (task != TASK_GRIP || point == null || point.distanceToSqr(at) > 1.0e-6) {
+			start(TASK_GRIP, null);
+			point = at;
+			normal = n;
+			crawlBase = null;
+		}
+	}
+
+	/** LIMB-12: crawl - keep hold {@code at} and pull the base toward {@code base} (world), one of {@code share} grips. */
+	public void crawlGrip(Vec3 at, Vec3 n, Vec3 base, int share) {
+		crawlReach(at, n);
+		crawlBase = base;
+		crawlShare = Math.max(1, share);
+	}
+
+	/** LIMB-12: the claw is shut on its crawl hold. */
+	public boolean crawlShut() {
+		return task == TASK_GRIP && stage == 1;
+	}
+
+	/** LIMB-12: crawl - let go (stand by), if crawling. */
+	public void crawlLetGo() {
+		if (task == TASK_GRIP) {
+			task = TASK_NONE;
+			crawlBase = null;
+			rest();
+		}
 	}
 
 	/** Back to standing by (a held thing stays held: carried). */
@@ -581,6 +625,33 @@ public final class LimbTentacle {
 					freeze = true;
 				}
 			}
+			case TASK_GRIP -> {
+				if (point == null || normal == null) {
+					task = TASK_NONE;
+					rest();
+					return;
+				}
+				// the grip point just off the face, the claw any way it gets there (real client LIMB-12 run 3: made to point into
+				// the face, a short arm reaching sideways stopped 1.6 short; IK offline: 11 of 86 ground points 2.5 below a
+				// 4-joint arm with the pointing, 60 without)
+				Vec3 at = point.add(normal.scale(GRIP_OFF));
+				aim(at, null, SPEED);
+				if (stage == 0) {
+					claw(true);
+					if (grip != null && grip.distanceTo(at) < GRIP_SHUT) {
+						stage = 1;
+						stageTicks = 0;
+					}
+				} else if (grip != null && grip.distanceTo(at) > GRIP_SLIP) {
+					stage = 0;   // slipped off (the hull moved faster than the joints): open, reach again
+					stageTicks = 0;
+				} else {
+					claw(false);
+					if (crawlBase != null) {
+						anchorKind = LimbTentacleAnchor.GRIP;
+					}
+				}
+			}
 			case TASK_SHIPGRAB, TASK_SHIPHOLD, TASK_SHIPSLAM -> shipTask(level, ship, pos, f2);
 			case TASK_STING -> stingTask(level);
 			case TASK_PLACE -> {
@@ -852,7 +923,16 @@ public final class LimbTentacle {
 
 	/** LIMB-10 C: the brace / hang to the ship's physics this tick (the claw's point in the shipyard), or taken back. */
 	private void publishAnchor(@Nullable Object ship, BlockPos pos) {
-		if (anchorKind != 0 && ship != null && gripLocal != null && point != null && normal != null) {
+		if (anchorKind == LimbTentacleAnchor.GRIP && ship != null && crawlBase != null) {
+			com.yourname.radaraddon.vs2.VsFootInducer ind = VsPhysics.footController(ship);
+			if (ind != null) {   // LIMB-12: the base pulled toward its place on the hull's target pose
+				ind.putAnchor(pos.asLong(), LimbTentacleAnchor.gripAnchor(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+						crawlBase.x, crawlBase.y, crawlBase.z, crawlShare, System.nanoTime()));
+				anchored = true;
+				return;
+			}
+		}
+		if (anchorKind != 0 && anchorKind != LimbTentacleAnchor.GRIP && ship != null && gripLocal != null && point != null && normal != null) {
 			com.yourname.radaraddon.vs2.VsFootInducer ind = VsPhysics.footController(ship);
 			if (ind != null) {
 				ind.putAnchor(pos.asLong(), new LimbTentacleAnchor(anchorKind, pos.getX() + gripLocal[0], pos.getY() + gripLocal[1], pos.getZ() + gripLocal[2],

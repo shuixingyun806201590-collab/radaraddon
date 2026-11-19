@@ -9,7 +9,8 @@ import net.minecraftforge.network.NetworkEvent;
 /**
  * LIMB-11 (limb_drive id 4, server to a helmet wearer): what the control HUD shows - the station, the link's status
  * (LimbStationRules); linked: the legs (count, LimbDriveLogic state), the ship's speed (blocks/s) and heading (degrees,
- * Minecraft yaw), each tentacle's task (LimbTentacle TASK_*) and hold (LimbTentacleWheel HOLD_*). Top-level class.
+ * Minecraft yaw), each tentacle's task (LimbTentacle TASK_*) and hold (LimbTentacleWheel HOLD_*). LIMB-12 (protocol 5):
+ * the crawl - its grips (-1: not crawling), metres to its goal (NaN: none) and why it waits (WHY index). Top-level class.
  */
 public final class LimbStationStatePacket {
 	/** The most tentacles sent (the HUD lists these). */
@@ -18,8 +19,20 @@ public final class LimbStationStatePacket {
 	public final byte status, legs, walk;
 	public final float speed, heading;
 	public final byte[] tasks, holds;
+	/** LIMB-12: why a crawl waits, as sent (LimbCrawlPlan OK, FEW_ARMS, BLOCKED, NO_HOLDS). */
+	public static final String[] WHY = {LimbCrawlPlan.OK, LimbCrawlPlan.FEW_ARMS, LimbCrawlPlan.BLOCKED, LimbCrawlPlan.NO_HOLDS};
+	public final byte crawlGrips, crawlWhy;
+	public final float crawlLeft;
 
 	public LimbStationStatePacket(long station, byte status, byte legs, byte walk, float speed, float heading, byte[] tasks, byte[] holds) {
+		this(station, status, legs, walk, speed, heading, tasks, holds, (byte) -1, Float.NaN, (byte) 0);
+	}
+
+	public LimbStationStatePacket(long station, byte status, byte legs, byte walk, float speed, float heading, byte[] tasks, byte[] holds,
+			byte crawlGrips, float crawlLeft, byte crawlWhy) {
+		this.crawlGrips = crawlGrips;
+		this.crawlLeft = crawlLeft;
+		this.crawlWhy = crawlWhy;
 		this.station = station;
 		this.status = status;
 		this.legs = legs;
@@ -42,6 +55,19 @@ public final class LimbStationStatePacket {
 			buf.writeByte(m.tasks[i]);
 			buf.writeByte(m.holds[i]);
 		}
+		buf.writeByte(m.crawlGrips);
+		buf.writeFloat(m.crawlLeft);
+		buf.writeByte(m.crawlWhy);
+	}
+
+	/** LIMB-12: a WHY index for a plan's reason (0: none or unknown). */
+	public static byte why(String w) {
+		for (int i = 1; i < WHY.length; i++) {
+			if (WHY[i].equals(w)) {
+				return (byte) i;
+			}
+		}
+		return 0;
 	}
 
 	public static LimbStationStatePacket decode(FriendlyByteBuf buf) {
@@ -54,7 +80,11 @@ public final class LimbStationStatePacket {
 			tasks[i] = buf.readByte();
 			holds[i] = buf.readByte();
 		}
-		return new LimbStationStatePacket(station, status, legs, walk, speed, heading, tasks, holds);
+		byte cg = buf.readByte();
+		float cl = buf.readFloat();
+		byte cw = buf.readByte();
+		return new LimbStationStatePacket(station, status, legs, walk, speed, heading, tasks, holds, cg, cl,
+				(byte) Math.max(0, Math.min(WHY.length - 1, cw)));
 	}
 
 	public static void handle(LimbStationStatePacket m, Supplier<NetworkEvent.Context> ctx) {
