@@ -182,6 +182,14 @@ public final class CrewGunView {
         return o != null && o.present() && s != null && s.shipId == opticsShip ? o : null;
     }
 
+    /** The gun's optics for the status's ship whether or not a scope hangs on it (the breech round's ballistics, the gun entity); null if none. */
+    @Nullable
+    static CrewGunOptics opticsAny() {
+        CrewGunOptics o = optics;
+        CrewGunStatusPacket s = last;
+        return o != null && s != null && s.shipId == opticsShip ? o : null;
+    }
+
     /** CREW-P3S: traversing by hand (WASD) now. */
     public static boolean manual() {
         return manual && active();
@@ -512,12 +520,16 @@ public final class CrewGunView {
             Vec3 attach = poce.toGlobalVector(CannonScopeAttachments.localAttachOnPoce(poce.getInitialOrientation(), o.side()), pt);
             eye = attach.add(look.scale(CannonScopeAttachments.EYE_FORWARD));
         }
-        // user 11-18: on a turret the modern scope's offsets do not apply (they sat inside the turret) and a T0 eyepiece is
-        // kept only while clear of the turret's cells - else where the barrel leaves the turret (the server's sight point too)
+        // user 11-19 ("炮镜的实际位置然后再伸长"): on a turret the view starts at the scope itself - a modern scope block at its
+        // own cell, a T0 scope at its eyepiece - pushed forward along the bore only past the turret's cells, the scope's offset
+        // from the bore kept (TurretGunBackend.sightLocal: the same walk); the barrel exit only when that cannot be read
         com.yourname.radaraddon.turret.TurretRingBlockEntity ring = TurretEye.ringOf(poce);
-        if (ring != null && (o.m1() || eye == null || !TurretEye.clear(ring, eye, pt))) {
-            Vec3 auto = TurretEye.eye(ring, poce, pt);
-            if (auto != null) eye = auto;
+        if (ring != null) {
+            com.yourname.radaraddon.turret.TurretTrunnionBlockEntity tr = TurretEye.trunnionOf(poce);
+            net.minecraft.core.BlockPos cell = o.m1() && tr != null ? TurretEye.modernScopeCell(ring, tr.getBlockPos()) : null;
+            Vec3 base = cell != null ? TurretEye.scopeCellEye(ring, cell, pt) : eye;
+            Vec3 own = TurretEye.scopeEye(ring, poce, base, pt);
+            eye = own != null ? own : TurretEye.eye(ring, poce, pt);
         }
         return gunFrameToWorld(mc, eye);
     }

@@ -30,6 +30,8 @@ REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoard
         "backend/TurretCrewRules.java", "backend/TurretCrewHold.java", "../turret/TurretLease.java", "../turret/TurretLeaseRules.java",
         # user 11-18: the crew's eye on a turret - where the barrel leaves it
         "backend/TurretEyeRules.java",
+        # user 11-19: the crew sight's look (what it hides, the bore mark, the round field's edge) and third-person control
+        "CrewSightRules.java",
         # CREW-L1 (PL-027): the carousel autoloader's load cycle
         "backend/CrewAutoloaderRules.java",
         # CREW-L1 v3 (user 11-18, T-72 / T-90 reference): where every part is, and the clipping self-check's sample points
@@ -788,6 +790,39 @@ public class CrewChecks {
     }
     ok(qph == CrewAutoloaderRules.IDLE && qshot > 0 && qchg > qshot && qchg - qshot <= CrewAutoloaderRules.RAM_TICKS + CrewAutoloaderRules.STEP_TICKS + 2 && qclose > qchg && qt >= 115 && qt <= 145,
             "breech: adjacent cassette - projectile, charge (same cycle), close; the whole cycle ~6-7 s (" + qt + " ticks; shot " + qshot + ", charge " + qchg + ", close " + qclose + ")");
+    // user 11-19: a scope's eye - from the scope itself, pushed forward along the bore only past the turret's cells
+    double[] sc0 = {-1, 1.12, -1}, sx = {1, 0, 0};
+    TurretEyeRules.Solid scopeCell = (x, y, z) -> x >= -1.5 && x < -0.5 && y >= 0.5 && y < 1.5 && z >= -1.5 && z < -0.5;
+    double[] sa = TurretEyeRules.ahead(sc0, sx, 8, scopeCell);
+    ok(sa != null && sa[0] > -0.5 && sa[0] < -0.5 + TurretEyeRules.CLEAR + TurretEyeRules.STEP + 1e-9 && near(sa[1], 1.12) && near(sa[2], -1) && TurretEyeRules.clear(sa, scopeCell),
+            "scope eye: just past its own cell, the scope's height and side kept (not over the barrel)");
+    double[] sf = TurretEyeRules.ahead(new double[]{3, 1.12, -1}, sx, 8, scopeCell);
+    ok(sf != null && near(sf[0], 3) && near(sf[1], 1.12), "scope eye: already clear - stays at the scope");
+    TurretEyeRules.Solid plate = (x, y, z) -> scopeCell.at(x, y, z) || (x >= 1 && x < 2 && Math.abs(z) < 2 && y >= 0 && y < 2);   // a front plate ahead
+    double[] sp = TurretEyeRules.ahead(sc0, sx, 8, plate);
+    ok(sp != null && sp[0] >= 2.0 && TurretEyeRules.clear(sp, plate), "scope eye: past the last turret cell on the line (a front plate), not in the air pocket before it");
+    ok(TurretEyeRules.ahead(sc0, sx, 8, (x, y, z) -> true) == null, "scope eye: never clear within reach - null (the caller falls back)");
+    // user 11-19: what an open crew sight hides, the bore mark, the round field's edge, third-person control
+    ok(CrewSightRules.hides(true, true, false, false) && CrewSightRules.hides(true, false, true, false) && CrewSightRules.hides(true, false, false, true)
+            && !CrewSightRules.hides(false, true, true, true) && !CrewSightRules.hides(true, false, false, false), "sight hides only its own gun / turret part / live blocks, and only while open");
+    ok(!CrewSightRules.boreMark(0.2, false) && CrewSightRules.boreMark(0.31, false) && CrewSightRules.boreMark(0.0, true) && !CrewSightRules.boreMark(Double.NaN, false),
+            "bore mark: off the reticle by > 0.3 deg, or laid (it then sits on the reticle)");
+    double[] lof = CrewSightRules.laidOffset(new double[]{179, -6.2}, new double[]{-179, -1});
+    ok(lof != null && near(lof[0], -2) && near(lof[1], -5.2), "bore mark: the laid offset (yaw wrapped across 180, superelevation in pitch)");
+    double[] lm = CrewSightRules.markAngles(new double[]{179, -6.2}, lof);
+    ok(lm != null && near(((lm[0] + 540) % 360) - 180, -179) && near(lm[1], -1), "bore mark: laid, the mark is the line of sight (on the reticle)");
+    ok(!CrewSightRules.takeLaidOffset(true, CrewSightRules.LAID_STEADY - 1) && CrewSightRules.takeLaidOffset(true, CrewSightRules.LAID_STEADY) && !CrewSightRules.takeLaidOffset(false, 100),
+            "bore mark: a 'laid' status right after a mouse move (stale, 5-tick status) does not reset the offset");
+    double[] lt = CrewSightRules.markAngles(new double[]{189, -6.2}, lof);
+    ok(near(lt[0] - lm[0], 10) && near(lt[1], -1), "bore mark: the gun 10 deg off while it turns - the mark 10 deg off the reticle");
+    ok(near(CrewSightRules.angleDeg(new double[]{1, 0, 0}, new double[]{0, 1, 0}), 90) && Double.isNaN(CrewSightRules.angleDeg(new double[]{0, 0, 0}, sx)), "angle between directions");
+    double soft = 1.5 / 510;
+    boolean maskUp = true;
+    for (double mr = 0; mr < 1.2; mr += 0.001) maskUp &= CrewSightRules.maskAlpha(mr + 0.001, soft) >= CrewSightRules.maskAlpha(mr, soft) - 1e-12;
+    ok(maskUp && CrewSightRules.maskAlpha(0, soft) == 0 && CrewSightRules.maskAlpha(0.9, soft) == 0 && CrewSightRules.maskAlpha(1.01, soft) > 1 - 1e-9
+            && CrewSightRules.maskAlpha(0.995, soft) > 0.3 && CrewSightRules.maskAlpha(0.995, soft) < 0.6, "round field: clear inside, a smooth dark rim, black outside, rising");
+    double e0a = CrewSightRules.maskAlpha(1 - soft / 2, soft), e1a = CrewSightRules.maskAlpha(1 + soft / 2, soft);
+    ok(e0a < 0.6 && e1a > 1 - 1e-9 && CrewSightRules.maskAlpha(1, soft) > e0a && CrewSightRules.maskAlpha(1, soft) < 1, "round field: the edge blends over one pixel (no stair steps)");
     TurretEyeRules.Solid roof = (x, y, z) -> box.at(x, y, z) || (x >= 2 && x < 3.5 && y >= 0.6 && y < 1.2 && Math.abs(z) < 1);   // a roof over the barrel
     double[] er = TurretEyeRules.eye(e0, ex, ey, 5, roof);
     ok(TurretEyeRules.clear(er, roof) && er[0] >= 3.5 + TurretEyeRules.CLEAR - 1e-9, "turret eye: walks on until clear of a roof over the barrel");

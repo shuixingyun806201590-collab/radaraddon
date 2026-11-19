@@ -41,24 +41,34 @@ public final class CrewGunHud {
     /** Mouse aim: the scope's range marks are drawn at this alpha (reference only, review M4'). */
     static final float DIM = 0.4f;
 
-    @SubscribeEvent
-    public static void pre(RenderGuiOverlayEvent.Pre e) {
-        if (CrewGunView.active() && e.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())) e.setCanceled(true);
-    }
+    /**
+     * User 11-19 (the hotbar and the bars were drawn over the sight and its range): vanilla's overlays hidden while the sight
+     * is open - only the sight's own display (and chat, titles, the action bar) stays. The sight is drawn in the hotbar's slot.
+     */
+    static final java.util.Set<net.minecraft.resources.ResourceLocation> HIDDEN = java.util.Set.of(VanillaGuiOverlay.CROSSHAIR.id(),
+            VanillaGuiOverlay.HOTBAR.id(), VanillaGuiOverlay.PLAYER_HEALTH.id(), VanillaGuiOverlay.ARMOR_LEVEL.id(), VanillaGuiOverlay.FOOD_LEVEL.id(),
+            VanillaGuiOverlay.AIR_LEVEL.id(), VanillaGuiOverlay.MOUNT_HEALTH.id(), VanillaGuiOverlay.JUMP_BAR.id(), VanillaGuiOverlay.EXPERIENCE_BAR.id(),
+            VanillaGuiOverlay.ITEM_NAME.id());
 
     @SubscribeEvent
-    public static void post(RenderGuiOverlayEvent.Post e) {
-        if (!CrewGunView.active() || !e.getOverlay().id().equals(VanillaGuiOverlay.HOTBAR.id())) return;
+    public static void pre(RenderGuiOverlayEvent.Pre e) {
+        if (!CrewGunView.active()) return;
+        net.minecraft.resources.ResourceLocation id = e.getOverlay().id();
+        if (id.equals(VanillaGuiOverlay.HOTBAR.id())) draw(e.getGuiGraphics(), (float) e.getPartialTick());
+        if (HIDDEN.contains(id)) e.setCanceled(true);
+    }
+
+    /** The open sight's display. */
+    static void draw(GuiGraphics g, float pt) {
         Minecraft mc = Minecraft.getInstance();
         CrewGunStatusPacket s = CrewGunView.status();
         if (s == null || mc.player == null) return;
-        GuiGraphics g = e.getGuiGraphics();
         int w = g.guiWidth(), h = g.guiHeight(), cx = w / 2, cy = h / 2;
         boolean ready = (s.flags & CrewGunStatusPacket.F_LAID) != 0 && (s.flags & CrewGunStatusPacket.F_LOADED) != 0;
         int col = ready ? GREEN : WHITE;
         CrewGunOptics o = CrewGunView.scope();
         if (o != null && o.m1()) {                                         // SCOPE-M1 (card 3.4): the M1 gunner's primary sight
-            CrewM1Hud.render(g, mc, s, o, (float) e.getPartialTick());
+            CrewM1Hud.render(g, mc, s, o, pt);
             return;
         }
         boolean manual = CrewGunView.manual();
@@ -72,7 +82,12 @@ public final class CrewGunHud {
             g.fill(cx, cy + 3, cx + 1, cy + 14, col);
             g.fill(cx - 1, cy - 1, cx + 2, cy + 2, col);
         }
-        if (manual) barrel(g, mc, (float) e.getPartialTick(), w, h);
+        if (manual) barrel(g, mc, pt, w, h);
+        else {                                                             // user 11-19: mouse aim - the gun-bore mark (P3 / T0)
+            double r0 = range(mc);
+            double rr = Double.isNaN(r0) ? (o == null ? 0 : o.rangeZero()) : r0;
+            if (rr > 0) CrewBoreMark.draw(g, mc, pt, rr, ready, BARREL);
+        }
         Font f = mc.font;
         int y = h - 70;
         int left = o == null ? -1 : 4;                                     // with a scope: the left margin, off its range marks

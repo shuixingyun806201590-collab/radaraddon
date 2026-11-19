@@ -215,7 +215,9 @@
         "vs.MixinVSGameUtilsKtLaserPodCamera",
         "vs.MixinShipObjectClientWorldRemoveSafe",
         "client.MixinClientLevelCallbacksLadderParts",
-        "client.MixinHumanoidModelParachute"
+        "client.MixinHumanoidModelParachute",
+        "client.MixinBlockEntityRenderDispatcherCrewSight",
+        "create.MixinContraptionCrewSightHide"
     ],
     "injectors": {
         "defaultRequire": 1

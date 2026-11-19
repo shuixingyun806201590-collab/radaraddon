@@ -307,10 +307,16 @@ public final class TurretGunBackend implements CrewGunBackend {
         // card 3.3: a T0 scope on the trunnion - its eyepiece (unreadable: logged once, the gun's own sight point)
         CrewGunOptics o = optics(level, ship);
         Vec3 eye = scope.eyepiece(level, ship, g.trunnion.getBlockPos(), o);
-        // user 11-18: a T0 eyepiece is kept while it is clear of the turret's cells; otherwise (and for a modern scope or no
-        // scope at all) the eye is where the barrel leaves the turret (TurretEye) - the client's camera walks the same way
-        boolean t0 = o != null && o.present() && !o.m1();
-        if (t0 && eye != null && TurretEye.clear(g.ring, eye, 1f)) return eye;
+        // user 11-19 ("为什么非得在炮管上方，而不是炮镜的实际位置然后再伸长"): a scope's view starts at the scope itself - a modern
+        // scope block on the turret at its own cell, else its / a T0 scope's eyepiece - and is pushed forward along the bore only
+        // past the turret's cells (TurretEye.scopeEye; the client's camera the same way). Where the barrel leaves the turret
+        // (TurretEye.eye, user 11-18) is only the plain sight's (no scope) and the fallback
+        if (o != null && o.present()) {
+            BlockPos cell = o.m1() ? TurretEye.modernScopeCell(g.ring, g.trunnion.getBlockPos()) : null;
+            Vec3 base = cell != null ? TurretEye.scopeCellEye(g.ring, cell, 1f) : eye;
+            Vec3 own = TurretEye.scopeEye(g.ring, g.trunnion.gun(), base, 1f);
+            if (own != null) return own;
+        }
         Vec3 auto = TurretEye.eye(g.ring, g.trunnion.gun(), 1f);
         if (auto != null) return auto;
         return eye != null ? eye : TurretGunPort.sightLocal(g.ring, g.trunnion);
