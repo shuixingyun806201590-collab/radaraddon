@@ -66,7 +66,7 @@ public final class LimbClawRender {
 JAVA2
 mkdir -p $P/destruction && cp $HERE/WeaponDestruction.java.txt $P/destruction/WeaponDestruction.java
 cp $LIMB/CraneRigRenderer.java.txt $P/client/CraneRigRenderer.java
-for n in TurretClientSetup TurretGameTest TurretBallastGameTest TurretBallastScenes TurretSupportScenes TestLiveBlock TestLiveBlockEntity TestOwnRound; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
+for n in TurretClientSetup TurretGameTest TurretBallastGameTest TurretBallastScenes TurretSupportScenes TurretPaotaScene TestDecorBlock TestLiveBlock TestLiveBlockEntity TestOwnRound; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
 # CraneRigSpike: the real Params class and warnOnce, without its command / ticking (as the limb self-test)
 python3 - "$J/crane/rig/CraneRigSpike.java" "$P/crane/rig/CraneRigSpike.java" <<'PY'
 import sys
@@ -119,6 +119,11 @@ for d in blockstates models/block models/item; do
   cp $R/assets/radaraddon/$d/turret_trunnion*.json $T/jar/assets/radaraddon/$d/
 done
 mkdir -p $T/jar/assets/radaraddon/textures/block && cp $R/assets/radaraddon/textures/block/turret_trunnion*.png $T/jar/assets/radaraddon/textures/block/
+# the real look of the modern sight and the gunner's seat for the stand-in blocks (TurretPaotaScene)
+cp $R/assets/radaraddon/blockstates/cannonscope_2.json $R/assets/radaraddon/blockstates/crew_seat_gunner.json $T/jar/assets/radaraddon/blockstates/
+cp $R/assets/radaraddon/models/block/cannonscope_2.json $R/assets/radaraddon/models/block/cannonscope_carried.json $R/assets/radaraddon/models/block/crew_seat*.json $T/jar/assets/radaraddon/models/block/
+mkdir -p $T/jar/assets/radaraddon/models/custom && cp $R/assets/radaraddon/models/custom/xin_pao_jing_.json $T/jar/assets/radaraddon/models/custom/
+cp $R/assets/radaraddon/textures/block/xin_pao_jing_.png $R/assets/radaraddon/textures/block/crew_seat_*.png $T/jar/assets/radaraddon/textures/block/
 cp $R/data/radaraddon/loot_tables/blocks/turret_ring.json $T/jar/data/radaraddon/loot_tables/blocks/
 cp $R/assets/radaraddon/lang/en_us.json $R/assets/radaraddon/lang/zh_cn.json $T/jar/assets/radaraddon/lang/
 # the live tag as shipped plus the test block
