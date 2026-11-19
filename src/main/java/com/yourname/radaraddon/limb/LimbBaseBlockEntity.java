@@ -62,8 +62,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private static final Logger LOG = com.mojang.logging.LogUtils.getLogger();
 	static final String NBT_ASSEMBLED = "LimbAssembled", NBT_PARTS = "LimbParts", NBT_JOINTS = "LimbJoints", NBT_TIME = "LimbGt",
 			NBT_REDSTONE = "LimbRedstone", NBT_FOOT = "LimbFoot", NBT_GAIT = "LimbGait", NBT_CTL = "LimbCtl";
-	/** LIMB-8 (add-only): the segments in the world being edited (part indices). */
-	static final String NBT_OUT = "LimbOut";
+	/** LIMB-8 (add-only): the segments in the world being edited (part indices); LIMB-8b: the glue taken off with the parts. */
+	static final String NBT_OUT = "LimbOut", NBT_GLUE = "LimbGlue";
 	/** R2: the control's results go to the client at most this often (ticks) while they change by more than {@link #CTL_EPS}. */
 	static final int CTL_SYNC_TICKS = 2;
 	static final double CTL_EPS = 0.02;
@@ -109,6 +109,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private UUID toggleBy;
 	/** LIMB-8: segments put back into blocks to be edited (part index; saved, in the client packet); one asked for by a wrench. */
 	private boolean[] out = new boolean[0];
+	/** LIMB-8b: the super glue taken off with the parts, {segment, box relative to the base} (server; saved, not sent). */
+	private final List<double[]> glue = new ArrayList<>();
 	private int editNextTick = -1;
 	@Nullable
 	private UUID editBy;
@@ -305,6 +307,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		bound.remove(parts.get(j));
 		out[j] = true;
+		final int seg = j;
+		LimbAssembler.putGlue(sl, worldPosition, glue, seg);   // LIMB-8b: its glue back with its blocks
+		glue.removeIf(g -> (int) g[0] == seg);
 		LOG.info("[limb] segment {} of base {} out for editing", j + 1, worldPosition.toShortString());
 		say(player, LimbAssembler.msg("segment_out", String.valueOf(j + 1)));
 		syncAge = 0;
@@ -331,6 +336,10 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		parts.set(j, o.parts.get(0));
 		out[j] = false;
+		for (double[] g : o.glue) {
+			g[0] = j;
+			glue.add(g);
+		}
 		if (next < 0 && o.foot != null) {
 			foot = o.foot.clone();
 		}
@@ -477,8 +486,11 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		if (o.ok()) {
 			if (assembled) {
 				dropFoot(sl);
+				LimbAssembler.putGlue(sl, worldPosition, glue, -1);   // LIMB-8b: the glue back with the blocks
 				clearTable();
 			} else {
+				glue.clear();
+				glue.addAll(o.glue);
 				parts.clear();
 				parts.addAll(o.parts);
 				hinges = o.hinges.clone();
@@ -500,6 +512,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 
 	private void clearTable() {
 		out = new boolean[0];
+		glue.clear();
 		parts.clear();
 		hinges = new int[0][];
 		assembled = false;
@@ -525,6 +538,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			damage.restore(this);   // LIMB-4: broken-off parts back first, so their blocks come back too
 			try {
 				LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), currentPose(), out, true);
+				LimbAssembler.putGlue(sl, worldPosition, glue, -1);
 			} catch (RuntimeException e) {
 				LOG.error("[limb] putting back (base broken) at {} failed", worldPosition.toShortString(), e);
 			}
@@ -1370,6 +1384,17 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			rows.add(t);
 		}
 		compound.put(NBT_PARTS, rows);
+		if (!clientPacket && !glue.isEmpty()) {
+			ListTag gl = new ListTag();
+			for (double[] g : glue) {
+				ListTag t = new ListTag();
+				for (double d : g) {
+					t.add(net.minecraft.nbt.DoubleTag.valueOf(d));
+				}
+				gl.add(t);
+			}
+			compound.put(NBT_GLUE, gl);
+		}
 		if (anyOut()) {
 			List<Integer> o = new ArrayList<>();
 			for (int j = 0; j < out.length; j++) {
@@ -1503,6 +1528,20 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		hinges = hs.toArray(new int[0][]);
 		assembled = compound.getBoolean(NBT_ASSEMBLED) && !parts.isEmpty();
+		if (!clientPacket) {
+			glue.clear();
+			ListTag gl = compound.contains(NBT_GLUE, Tag.TAG_LIST) ? compound.getList(NBT_GLUE, Tag.TAG_LIST) : new ListTag();
+			for (int i = 0; i < gl.size(); i++) {
+				ListTag t = gl.getList(i);
+				if (t.size() == 7) {
+					double[] g = new double[7];
+					for (int c = 0; c < 7; c++) {
+						g[c] = t.getDouble(c);
+					}
+					glue.add(g);
+				}
+			}
+		}
 		out = new boolean[parts.size()];
 		for (int j : compound.contains(NBT_OUT, Tag.TAG_INT_ARRAY) ? compound.getIntArray(NBT_OUT) : new int[0]) {
 			if (j >= 0 && j < out.length) {

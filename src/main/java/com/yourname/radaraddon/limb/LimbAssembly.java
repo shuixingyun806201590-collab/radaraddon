@@ -17,8 +17,15 @@ public final class LimbAssembly {
 	@Nullable
 	public final int[] foot;
 	public final Component message;
+	/** LIMB-8b: the super glue taken off with the parts: {segment, minX, minY, minZ, maxX, maxY, maxZ} relative to the base. */
+	public final List<double[]> glue;
 
 	LimbAssembly(@Nullable List<UUID> parts, int[][] hinges, @Nullable int[] foot, Component message) {
+		this(parts, hinges, foot, message, List.of());
+	}
+
+	LimbAssembly(@Nullable List<UUID> parts, int[][] hinges, @Nullable int[] foot, Component message, List<double[]> glue) {
+		this.glue = glue;
 		this.parts = parts;
 		this.hinges = hinges;
 		this.foot = foot;

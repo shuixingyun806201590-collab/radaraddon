@@ -591,6 +591,22 @@ def main():
     check("player.isShiftKeyDown() || !AllItems.WRENCH.isIn(" in se and "be.outAt(pos)" in se and "LimbSegmentEdit.fromJoint(level, pos, state, player, hand)" in hb8
           and "super.use(state, level, pos, player, hand, hit)" in hb8,
           "LIMB-8: a wrench on the joint in the world puts its segment back on; anything else is the block's own use")
+    # LIMB-8b: glued decorations outside the cross-section go with their segment; the base keeps the glue
+    gd = asm[asm.index("static void glued("):asm.index("static void glueOf(")]
+    check("taken.contains(t)" in gd and "k < k0 || k > k1" in gd and "a0 - GLUE_SIDE" in gd and "cell(level, t, facing) != LimbChain.BLOCK" in gd
+          and "SuperGlueEntity.isGlued(level, p, d, cache)" in gd and "GLUE_SIDE = 4" in asm,
+          "LIMB-8b: glued blocks join a segment only inside its slices and 4 cells of its cross-section, never another segment / the base / a joint")
+    asm_a2 = asm[asm.index("public static LimbAssembly assemble("):asm.index("public static LimbAssembly assembleSegment(")]
+    check(asm_a2.index("taken.add(base);") < asm_a2.index("glued(level, base, facing, ps, chain.hinges[j],") < asm_a2.index("c.fillFromWorld(")
+          < asm_a2.index("c.removeBlocksFromWorld(") < asm_a2.index("takeGlue(base, glue)") and "total > LimbChain.MAX_BLOCKS" in asm_a2
+          and "LimbLeg.footCell(chain.cells.get(last)" in asm_a2,
+          "LIMB-8b: decorations found before capture, glue taken after the blocks; the foot from the chain's own cells")
+    check("glued(level, base, facing, ps, hinge, next >= 0 ? next - 1 : k1, taken);" in asm and "glueOf(level, ps, -1, glue);" in asm,
+          "LIMB-8b: one segment put back on takes its glued decorations too")
+    check("LimbAssembler.putGlue(sl, worldPosition, glue, -1);   // LIMB-8b" in base and "LimbAssembler.putGlue(sl, worldPosition, glue, seg);" in base
+          and "glue.removeIf(g -> (int) g[0] == seg);" in base and "glue.addAll(o.glue);" in base and 'NBT_GLUE = "LimbGlue"' in base
+          and "!clientPacket && !glue.isEmpty()" in base,
+          "LIMB-8b: the base keeps the glue (saved, add-only), puts a segment's back when it goes out, all of it when the leg goes back")
     check("isMovementAllowed" in asm and "getDestroySpeed(level, p) < 0.0F" in asm and "instanceof LimbBaseBlock" in asm,
           "cells: unbreakable / immovable blocks and another base end the limb (Create's movement rules)")
     check("LimbJointBlock.along(st, facing)" in asm and "instanceof LimbHingeBlock" in asm, "a joint (any size) must face along the limb")
