@@ -136,6 +136,7 @@ public final class CampaignContestGround {
             }
         }
         if (!fighting(s)) return;
+        CampaignAirdrop.consider(l, d, s);
         List<ServerPlayer> in = CampaignFront.holders(l, d, s);
         holdSite = s.id;
         holdN = in.size();
@@ -364,6 +365,7 @@ public final class CampaignContestGround {
 
     private static void clearAll() {
         STATE.clear();
+        CampaignAirdrop.clear();
         holdSite = -1;
         holdN = 0;
     }
