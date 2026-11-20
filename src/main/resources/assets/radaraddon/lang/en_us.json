@@ -3454,5 +3454,20 @@
   "block.radaraddon.rotary_giant_feeder": "Giant Rotary Cannon Feeder",
   "block.radaraddon.rotary_giant_mount_adapter": "Giant Rotary Cannon Mount Adapter",
   "block.radaraddon.rotary_ammo_box": "Rotary Cannon Ammo Box",
-  "block.radaraddon.rotary_giant_barrel_slot": "Giant Rotary Cannon Barrel (formed)"
+  "block.radaraddon.rotary_giant_barrel_slot": "Giant Rotary Cannon Barrel (formed)",
+  "block.radaraddon.heavymachinegun": "Heavy machine gun",
+  "block.radaraddon.heavymachinegun_2": "Heavy machine gun",
+  "block.radaraddon.heavymachinegun_3": "Heavy machine gun",
+  "block.radaraddon.heavymachinegun.description_0": "need Machinegun Ammunition",
+  "block.radaraddon.heavymachinegun_2.description_0": "need Machinegun Ammunition",
+  "block.radaraddon.heavymachinegun_3.description_0": "need Machinegun Ammunition",
+  "block.radaraddon.lightblock": "Light block",
+  "block.radaraddon.lightblock.description_0": "light power:15",
+  "block.radaraddon.lightblock.description_1": "duration:1 tick",
+  "item.radaraddon.machinegun_normal_ammunition": "Machinegun Normal Ammunition",
+  "item.radaraddon.machinegun_normal_ammunitioncreate": "§5Machinegun Normal Ammunition (create)",
+  "entity.radaraddon.gun_turrettanshe": "Machinegun round",
+  "gui.radaraddon.heavymachinegungui.button_firing": "FIRING FLASH",
+  "gui.radaraddon.heavymachinegungui.label_ammo": "AMMO",
+  "key.radaraddon.bread_hmg_reload": "Heavy machine gun: reload"
 }

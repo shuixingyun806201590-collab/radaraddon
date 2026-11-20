@@ -1,0 +1,6 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "radaraddon:item/chuang_zao_ji_qiang_dan_yao_"
+  }
+}

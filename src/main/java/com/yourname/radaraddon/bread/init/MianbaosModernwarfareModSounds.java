@@ -67,4 +67,6 @@ public class MianbaosModernwarfareModSounds {
 	public static final RegistryObject<SoundEvent> ROTARY_CANNON_FIRE_FAR = REGISTRY.register("rotary_cannon_fire_far", () -> SoundEvent.createVariableRangeEvent(new ResourceLocation("radaraddon", "rotary_cannon_fire_far")));
 	public static final RegistryObject<SoundEvent> DRONE_TRACK_WALK = REGISTRY.register("drone_track_walk", () -> SoundEvent.createVariableRangeEvent(new ResourceLocation("radaraddon", "drone_track_walk")));
 	public static final RegistryObject<SoundEvent> SHELL_RACK_EXPLODE = REGISTRY.register("shell_rack_explode", () -> SoundEvent.createVariableRangeEvent(new ResourceLocation("radaraddon", "shell_rack_explode")));
+	public static final RegistryObject<SoundEvent> HEAVY_MACHINE_GUN_FIRE_CLOSE = REGISTRY.register("heavy_machine_gun_fire_close", () -> SoundEvent.createVariableRangeEvent(new ResourceLocation("radaraddon", "heavy_machine_gun_fire_close")));
+	public static final RegistryObject<SoundEvent> HEAVY_MACHINE_GUN_FIRE_FAR = REGISTRY.register("heavy_machine_gun_fire_far", () -> SoundEvent.createVariableRangeEvent(new ResourceLocation("radaraddon", "heavy_machine_gun_fire_far")));
 }

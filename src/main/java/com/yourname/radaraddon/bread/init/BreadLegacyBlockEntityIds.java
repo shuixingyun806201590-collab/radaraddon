@@ -43,5 +43,8 @@ public final class BreadLegacyBlockEntityIds {
 			"rack",
 			"rackcontrolterminal",
 			"targetpointerblock",
+			"heavymachinegun",
+			"heavymachinegun_2",
+			"heavymachinegun_3",
 	};
 }

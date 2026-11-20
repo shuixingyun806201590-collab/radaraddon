@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "radaraddon:machinegun_normal_ammunition",
+    "radaraddon:machinegun_normal_ammunitioncreate"
+  ]
+}

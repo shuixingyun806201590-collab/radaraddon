@@ -1159,3 +1159,6 @@ src/main/resources/data/radaraddon/loot_tables/blocks/weapon_station_type_1_sand
 src/main/resources/data/radaraddon/loot_tables/blocks/weapon_station_type_2_green.json,data/mianbaos_modernwarfare/loot_tables/blocks/weapon_station_type_2_green.json,74f851feb971dbc5ad73ad43eb7ceb5af77c50f54311fecff7a05b387b7fa94d,mianbao 2.7.0 作者内容（作者授权给用户，用户 11-18 确认）
 src/main/resources/data/radaraddon/loot_tables/blocks/weapon_station_type_2_sand.json,data/mianbaos_modernwarfare/loot_tables/blocks/weapon_station_type_2_sand.json,8c2b4f0589f07d85cca8cbd6b20e99e28981387bb2895665d0b38c7d25902bf9,mianbao 2.7.0 作者内容（作者授权给用户，用户 11-18 确认）
 src/main/resources/data/radaraddon/loot_tables/blocks/weaponboxlong.json,data/mianbaos_modernwarfare/loot_tables/blocks/weaponboxlong.json,f8e4e207ef83aefc8c4ae15b5fa2bc57a9a18f71a7d90f20f1a67b37793cc6c9,mianbao 2.7.0 作者内容（作者授权给用户，用户 11-18 确认）
+hmg-split,heavymachinegun,21,14,35,"(9.82769, 9.0, 8.0)"
+hmg-split,heavymachinegun_2,23,12,35,"(10.0, 6.75, 8.0)"
+hmg-split,heavymachinegun_3,20,12,32,"(8.375, 8.5, 8.0)"

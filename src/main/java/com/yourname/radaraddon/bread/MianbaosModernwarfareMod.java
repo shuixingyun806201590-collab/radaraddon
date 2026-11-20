@@ -60,7 +60,7 @@ public class MianbaosModernwarfareMod {
 		MinecraftForge.EVENT_BUS.register(new MianbaosModernwarfareMod());
 	}
 
-	private static final String PROTOCOL_VERSION = "1";
+	private static final String PROTOCOL_VERSION = "2";
 	public static String protocol() { return PROTOCOL_VERSION; }
 	public static final SimpleChannel PACKET_HANDLER = NetworkRegistry.newSimpleChannel(
 			new ResourceLocation(MODID, "bread_mw"),

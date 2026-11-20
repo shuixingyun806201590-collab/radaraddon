@@ -272,11 +272,11 @@ block,heavy_rocketpod,missing,,B2
 block,heavy_rocketpod_2,missing,,B2
 block,heavycannonweaponstation,main,registered elsewhere as block,-
 block,heavycannonweaponstationbarrel,main,registered elsewhere as block,-
-block,heavymachinegun,missing,,B2
-block,heavymachinegun_2,missing,,B2
+block,heavymachinegun,ported,bread/init,B2
+block,heavymachinegun_2,ported,bread/init,B2
 block,heavymachinegun_2standhigh,missing,,B1
 block,heavymachinegun_2standlow,missing,,B1
-block,heavymachinegun_3,missing,,B2
+block,heavymachinegun_3,ported,bread/init,B2
 block,heavymachinegun_3standhigh,missing,,B1
 block,heavymachinegun_3standlow,missing,,B1
 block,heavymachinegunstandhigh,missing,,B1
@@ -335,7 +335,7 @@ block,light_era_1,missing,,B2
 block,light_era_1shase,missing,,B2
 block,light_era_2,missing,,B2
 block,light_era_2shase,missing,,B2
-block,lightblock,missing,,B2
+block,lightblock,ported,bread/init,B2
 block,littilebombblock,ported,bread/init,-
 block,littilebombrack,ported,bread/init,-
 block,medicalkitsbenti,main,registered elsewhere as block,-
@@ -932,11 +932,11 @@ item,heavy_rocketpod,missing,,B2
 item,heavy_rocketpod_2,missing,,B2
 item,heavycannonweaponstation,main,registered elsewhere as item,-
 item,heavycannonweaponstationbarrel,main,registered elsewhere as item,-
-item,heavymachinegun,missing,,B2
-item,heavymachinegun_2,missing,,B2
+item,heavymachinegun,ported,bread/init,B2
+item,heavymachinegun_2,ported,bread/init,B2
 item,heavymachinegun_2standhigh,missing,,B1
 item,heavymachinegun_2standlow,missing,,B1
-item,heavymachinegun_3,missing,,B2
+item,heavymachinegun_3,ported,bread/init,B2
 item,heavymachinegun_3standhigh,missing,,B1
 item,heavymachinegun_3standlow,missing,,B1
 item,heavymachinegunstandhigh,missing,,B1
@@ -1007,12 +1007,12 @@ item,light_era_1,missing,,B2
 item,light_era_1shase,missing,,B2
 item,light_era_2,missing,,B2
 item,light_era_2shase,missing,,B2
-item,lightblock,missing,,B2
+item,lightblock,ported,bread/init,B2
 item,littilebombblock,ported,bread/init,-
 item,littilebombrack,ported,bread/init,-
 item,littlebombitem,ported,bread/init,-
-item,machinegun_normal_ammunition,missing,,B4
-item,machinegun_normal_ammunitioncreate,missing,,B4
+item,machinegun_normal_ammunition,ported,bread/init,B4
+item,machinegun_normal_ammunitioncreate,ported,bread/init,B4
 item,magicalstick,missing,,B4
 item,medicalkits,missing,,B2
 item,medicalkitsbenti,main,registered elsewhere as item,-
@@ -1376,7 +1376,7 @@ entity,groundmissile_4tanshe,missing,,B2
 entity,groundmissiletanshe,ported,bread/init,-
 entity,groundnuclearcruisemissiletanshe,ported,bread/init,-
 entity,gun_turret,missing,,B2
-entity,gun_turrettanshe,missing,,B2
+entity,gun_turrettanshe,ported,bread/init,B2
 entity,gundefendcar,missing,,B2
 entity,gundefendcarrocket,missing,,B2
 entity,headattackminerocket,missing,,B2
@@ -1527,9 +1527,9 @@ block_entity,heavy_erasecondlvse,missing,,B2
 block_entity,heavy_erasecondshase,missing,,B2
 block_entity,heavy_rocketpod,missing,,B2
 block_entity,heavy_rocketpod_2,missing,,B2
-block_entity,heavymachinegun,missing,,B2
-block_entity,heavymachinegun_2,missing,,B2
-block_entity,heavymachinegun_3,missing,,B2
+block_entity,heavymachinegun,ported,bread/init,B2
+block_entity,heavymachinegun_2,ported,bread/init,B2
+block_entity,heavymachinegun_3,ported,bread/init,B2
 block_entity,heli_enginjukebox,missing,,B2
 block_entity,highexplosiveguidedtorpedoblock,ported,bread/init,-
 block_entity,highexplosiveguidedtorpedorack,missing,,B2
@@ -1630,8 +1630,8 @@ sound,explode_far_sound4,ported,bread/init,-
 sound,explode_far_sound5,ported,bread/init,-
 sound,far_rocket_launcher_close,missing,,B4
 sound,far_rocket_launcher_far,missing,,B4
-sound,heavy_machine_gun_fire_close,missing,,B4
-sound,heavy_machine_gun_fire_far,missing,,B4
+sound,heavy_machine_gun_fire_close,ported,bread/init,B4
+sound,heavy_machine_gun_fire_far,ported,bread/init,B4
 sound,helicopter_engin,ported,bread/init,-
 sound,helicopter_engin_far,ported,bread/init,-
 sound,helicopter_engin_start,ported,bread/init,-
@@ -1685,8 +1685,8 @@ particle,fireballtanshetrailsmoke,ported,bread/init,-
 particle,firesurpportsmoke_1,ported,bread/init,-
 particle,gassmoke_1,ported,bread/init,-
 particle,graytrailsmoke_2,ported,bread/init,-
-particle,heavymachinegunfireparticle_1,missing,,B4
-particle,heavymachinegunfireparticle_2,missing,,B4
+particle,heavymachinegunfireparticle_1,ported,bread/init,B4
+particle,heavymachinegunfireparticle_2,ported,bread/init,B4
 particle,laserpoint_5trail,ported,bread/init,-
 particle,lightgraytrailsmoke_2,ported,bread/init,-
 particle,mortartrail,ported,bread/init,-
@@ -1777,7 +1777,7 @@ menu,cordinategui,missing,,B3
 menu,cordinategui_2,missing,,B3
 menu,earthpenetratorbombgui,ported,bread/init,-
 menu,firesurpportsmokegrenadeguirework,missing,,B3
-menu,heavymachinegungui,missing,,B3
+menu,heavymachinegungui,ported,bread/init,B3
 menu,mortarchange,missing,,B3
 menu,portableantiairmissilelaunchermode,ported,bread/init,-
 menu,portableantitankrocketgui,missing,,B3

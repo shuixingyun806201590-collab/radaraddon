@@ -121,6 +121,12 @@ public class MianbaosModernwarfareModBlockEntities {
 					MianbaosModernwarfareModBlocks.SMOKELAUNCHERSANXING.get(),
 					MianbaosModernwarfareModBlocks.MULTIPLESMOKELAUNCHERFUHE.get(),
 					MianbaosModernwarfareModBlocks.MULTIPLESMOKELAUNCHERFUHESHASE.get()).build(null));
+	public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity>> HEAVYMACHINEGUN = REGISTRY.register("heavymachinegun",
+			() -> BlockEntityType.Builder.of(com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity::new, MianbaosModernwarfareModBlocks.HEAVYMACHINEGUN.get()).build(null));
+	public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.bread.block.entity.Heavymachinegun2BlockEntity>> HEAVYMACHINEGUN_2 = REGISTRY.register("heavymachinegun_2",
+			() -> BlockEntityType.Builder.of(com.yourname.radaraddon.bread.block.entity.Heavymachinegun2BlockEntity::new, MianbaosModernwarfareModBlocks.HEAVYMACHINEGUN_2.get()).build(null));
+	public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.bread.block.entity.Heavymachinegun3BlockEntity>> HEAVYMACHINEGUN_3 = REGISTRY.register("heavymachinegun_3",
+			() -> BlockEntityType.Builder.of(com.yourname.radaraddon.bread.block.entity.Heavymachinegun3BlockEntity::new, MianbaosModernwarfareModBlocks.HEAVYMACHINEGUN_3.get()).build(null));
 
 	private static RegistryObject<BlockEntityType<?>> register(String registryname, RegistryObject<Block> block, BlockEntityType.BlockEntitySupplier<?> supplier) {
 		return REGISTRY.register(registryname, () -> BlockEntityType.Builder.of(supplier, block.get()).build(null));

@@ -235,5 +235,7 @@ public class MianbaosModernwarfareModParticles {
 		event.registerSpriteSet(MianbaosModernwarfareModParticleTypes.WATEREXPLOSIONBLAST.get(), WaterexplosionblastParticle::provider);
 		event.registerSpriteSet(MianbaosModernwarfareModParticleTypes.WATEREXPLOSION_1.get(), WaterexplosionSheetParticle::provider);
 		event.registerSpriteSet(MianbaosModernwarfareModParticleTypes.WATEREXPLOSION_2.get(), WaterexplosionSheetParticle::provider);
+		event.registerSpriteSet(MianbaosModernwarfareModParticleTypes.HEAVYMACHINEGUNFIREPARTICLE_1.get(), com.yourname.radaraddon.bread.client.particle.Heavymachinegunfireparticle1Particle::provider);
+		event.registerSpriteSet(MianbaosModernwarfareModParticleTypes.HEAVYMACHINEGUNFIREPARTICLE_2.get(), com.yourname.radaraddon.bread.client.particle.Heavymachinegunfireparticle2Particle::provider);
 	}
 }

@@ -1,0 +1,8 @@
+{
+  "parent": "block/cube_all",
+  "textures": {
+    "all": "radaraddon:block/hong_shi_kong_qi_",
+    "particle": "radaraddon:block/hong_shi_kong_qi_"
+  },
+  "render_type": "cutout_mipped"
+}

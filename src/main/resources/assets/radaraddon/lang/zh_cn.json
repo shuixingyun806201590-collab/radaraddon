@@ -3515,5 +3515,20 @@
   "block.radaraddon.rotary_giant_feeder": "巨型转管机炮供弹器",
   "block.radaraddon.rotary_giant_mount_adapter": "巨型转管机炮炮座接口",
   "block.radaraddon.rotary_ammo_box": "转管炮弹药箱",
-  "block.radaraddon.rotary_giant_barrel_slot": "巨型转管机炮炮管（成型）"
+  "block.radaraddon.rotary_giant_barrel_slot": "巨型转管机炮炮管（成型）",
+  "block.radaraddon.heavymachinegun": "重机枪",
+  "block.radaraddon.heavymachinegun_2": "重机枪",
+  "block.radaraddon.heavymachinegun_3": "重机枪",
+  "block.radaraddon.heavymachinegun.description_0": "需要机枪弹药",
+  "block.radaraddon.heavymachinegun_2.description_0": "需要机枪弹药",
+  "block.radaraddon.heavymachinegun_3.description_0": "需要机枪弹药",
+  "block.radaraddon.lightblock": "光照方块",
+  "block.radaraddon.lightblock.description_0": "光照强度：15",
+  "block.radaraddon.lightblock.description_1": "存在时间：1tick",
+  "item.radaraddon.machinegun_normal_ammunition": "机枪子弹",
+  "item.radaraddon.machinegun_normal_ammunitioncreate": "§5创造机枪子弹",
+  "entity.radaraddon.gun_turrettanshe": "机枪弹",
+  "gui.radaraddon.heavymachinegungui.button_firing": "FIRING FLASH",
+  "gui.radaraddon.heavymachinegungui.label_ammo": "AMMO",
+  "key.radaraddon.bread_hmg_reload": "重机枪：换弹"
 }

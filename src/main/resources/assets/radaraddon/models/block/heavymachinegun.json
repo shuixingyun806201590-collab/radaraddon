@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/zhong_ji_qiang_",
+  "textures": {
+    "all": "radaraddon:block/zhong_ji_qiang_",
+    "particle": "radaraddon:block/zhong_ji_qiang_",
+    "0": "radaraddon:block/zhong_ji_qiang_"
+  },
+  "render_type": "solid"
+}
