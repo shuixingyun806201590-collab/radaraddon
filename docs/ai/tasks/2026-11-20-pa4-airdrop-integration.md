@@ -40,6 +40,30 @@
   - 10 / 11：照旧。
 
 ## 3 设计（定死）
+### 3.0 A0 前置：IL-76 拼成 TAOV AI 运输机蓝图（Grok 本机进游戏摆块、导出；A 段其余部分依赖它）
+- 原料：`asset/il76-transport@e3386c365` 的 `docs/ai/assets/il76/il_76.nbt`（原版结构格式，102×26×81，2975 块，方块范围 X 14–82、Y 6–24、Z 9–77；copycats / railways / copyfoxies 外壳；`vscontrolcraft:jet` 8 台朝南、4 台朝上）。没有 AI 方块、座位、钢索、门。
+- 朝向：按 `docs/ai/JAR-AI-BLUEPRINTS.md`“机体朝向约定”，机身沿 Z、机头 +Z，推进 jet 朝南。先在游戏里确认机头在 +Z（8 台朝南的 jet 在机尾、喷口朝后则对）；不对就用 `tools/ai/rotate_ai_blueprint.py` 转好再摆块。
+- 要加的方块（写死）：
+
+| 方块 | 数量 | 位置 / 朝向 |
+|---|---|---|
+| `taov_core:ai_manager` | 1 | 机头驾驶舱下方、舱地板以下的实心处，朝北 |
+| `taov_core:ai_flight` | 1 | 紧挨 ai_manager，朝南 |
+| `taov_core:ai_air` | 1 | 紧挨 ai_manager，朝南 |
+| `taov_core:ai_weapon` | 1 | 紧挨 ai_manager，朝南（照 `default-ch53-2`；不装任何武器） |
+| `taov_core:ai_schematic` + `vscontrolcraft:ai_schematic` | 各 1 | 照 `default-jh17.nbt` 的摆法，朝北 |
+| `taov_core:schematic_anchor` | 1 | 照 `default-jh17.nbt` |
+| `vscontrolcraft:jet_rudder` | 2 | 尾翼两侧，照 jh17 的朝向（GA 驾驶员要靠它转向；试飞转不了弯再加，不改代码） |
+| `radaraddon:troop_seat` | 6 | 货舱地板两侧各 3 个，面朝舱中线，前后间距 2 格 |
+| `radaraddon:static_line_cable` | 贯通全舱 | 舱顶中线、沿 Z 一整条，从最前排座位上方一直到尾门内侧上方（舱内装饰绳只画到离钢索 LINE+1≈6 格内的人，见 PA-3 卡 §7） |
+| `radaraddon:jump_light` | 1 | 尾门内侧舱壁，人站门内看得见 |
+| 尾门开口 | 1 处 | 机尾货舱后端开一个 ≥ 2 宽 × 2 高的空洞（空气，不放门方块），门内外地板齐平；门外 3 格内不能有平尾、腹鳍挡路（TK-019 不变量 7–8；PA-3 M1 侧门限制） |
+| 舱内通道 | — | 座位到尾门一路 2 格净高、地板连续，无台阶、无梯子 |
+
+- 驾驶座：不加（TAOV AI 不坐人）。
+- 导出：TAOV AI 编辑流程保存 → 实例 `ai_schematics/` 下的文件 → `python tools/ai/jar_ai_blueprint.py add <文件> --type aircraft --weight 0 --namespace default --name para-transport` → `check`、`test_jar_ai_blueprint.py` 都 PASS → 提交 `.nbt`、`index.txt`、`bundled.json`。键 `default:para-transport` 与 `AirdropCatalog.BLUEPRINT` 一致。
+- 原料 `.nbt` 不进 jar（只在 asset 分支）。
+
 ### 3.1 新增 / 修改（全顶层类）
 | 文件 | 类型 | 职责 |
 |---|---|---|
@@ -109,6 +133,15 @@
 
 ## 4 验收（不许删改）
 **A 段：运输机 AI + 命令空投**
+0. **A0 蓝图**：
+   - 离线 `tools/ai/para/check_pa4_blueprint.py`（读 jar 内 `default-para-transport.nbt`，复用 `jar_ai_blueprint.read_nbt`）断言：
+     - `troop_seat` = 6；`jump_light` = 1；`static_line_cable` ≥ 舱长 − 2；
+     - 上表 AI 方块齐全；推进 jet 朝南；
+     - 拿原料 `il_76.nbt` 跑同一脚本要失败（演示）。
+   - `jar_ai_blueprint.py check` PASS。
+   - 实机：
+     - `/cai join default para-transport` + `/cai spawn default para-transport ~ ~60 ~80` → 船体完整、AI 网络在、能直飞 30 s 并转弯（截图 3 张）；
+     - 停在地面的同一蓝图上 `/radar_para board` 6 人能入座（截图）。
 1. 离线 `tools/ai/para/test_pa4_drop_run.py`（javac 真 `GaDropRun`、`AirdropCatalog`、`TacV`）：
    - IP、EXIT 在航线上，距离对；
    - 阶段 INBOUND→RUN 在 IP 300 m 内，RUN→EGRESS 过 EXIT；
@@ -163,12 +196,13 @@
 
 ## 7 风险与未知
 - GA 驾驶员能否把 35 m/s、离地 80 的直线航段飞稳，未验。若 `guard` 或飞控压不到 40 m/s 以下，停下报告，不自己改飞控或 PA-2 门限。
-- TAOV 模板能否带运兵座、钢索、跳伞灯方块实体生成到船上，未验：A 段第一步先只生成空船，确认 `troopSeats` 能找到 6 个座、钢索 BE 存在，再往下做。
+- TAOV 模板能否带运兵座、钢索、跳伞灯方块实体生成到船上，未验：A0 实机先确认 `troopSeats` 能找到 6 个座、钢索 BE 存在，再往下做。
+- IL-76 体量大（69×69 格、12 台 jet），GA 驾驶员是按 jh17 调的；转弯半径、爬升不够时先加 jet_rudder 试，不改飞控代码，结果写 §6。
 - `AirSupportHulls` 的重启处理是否覆盖运输机，见 3.2-7。
 - 敌方伞兵在空中仍是伞兵外观（村民脸），落地后才换成攻城步兵。
 
 ## 8 拍板（用户；不答按默认）
-- Q1 运输机：默认由 Grok 在整合包里用现有方块造一架 6 座运输机（尾门、钢索贯通全舱、跳伞灯、6 个运兵座），存为 TAOV 蓝图 `default:para-transport`，用 `jar_ai_blueprint.py` 打包进 jar。
+- Q1 运输机：用户 11-20 已给 IL-76（`asset/il76-transport@e3386c365`），按 3.0 拼成 `default:para-transport`。座位默认 6 个（与 PA-3 验证过的一趟人数一致）；要 12 座另说。
 - Q2 玩家价格与限额：默认 30 券一架次（6 人）；每人同时 1 架，冷却 5 分钟；伞兵落地归玩家，不回收、不退款。
 - Q3 敌方触发：默认只在据点争夺中、节点增援预算有余时，每个站点每波最多 1 次，占 1 次增援派遣；击落运输机不给战役奖励。
 - Q4 敌方伞兵落地后：默认集合完毕换成同等人数的攻城步兵（`SiegeInfantry.spawnContest`），目标是据点中心。
