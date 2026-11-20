@@ -24,8 +24,8 @@
         "MixinLivingAppliedDamage",
         "MixinDestructionParticles",
         "cbc.MixinOwnCannonDestruction",
-    "cbc.MixinCannonProjectileHitSfx",
-    "cbc.MixinCannonProjectileHitSfxFluid",
+        "cbc.MixinCannonProjectileHitSfx",
+        "cbc.MixinCannonProjectileHitSfxFluid",
         "pfm.MixinPfmWorldGenNeighborRead",
         "taov.MixinAIBigCannonTargeting",
         "taov.MixinTaovAiCannonWeather",
@@ -171,7 +171,8 @@
         "MixinLevelLadderParts",
         "MixinServerLevelLadderParts",
         "MixinServerLevelCallbacksLadderParts",
-        "MixinPlayerCrewShift"
+        "MixinPlayerCrewShift",
+        "create.MixinFlapDisplaySectionCycleLock"
     ],
     "client": [
         "client.MixinCameraAircDry",
@@ -179,9 +180,9 @@
         "client.MixinParticleAircLight",
         "client.MixinEntityRendererAircLight",
         "cbc.MixinAutocannonImpactVisual",
-    "cbc.MixinBlockHitEffectSfxMute",
-    "cbc.MixinBackupHitEffectSfxMute",
-    "cbc.MixinCbcHitEffectContext",
+        "cbc.MixinBlockHitEffectSfxMute",
+        "cbc.MixinBackupHitEffectSfxMute",
+        "cbc.MixinCbcHitEffectContext",
         "cbc.MixinFlakImpactVisual",
         "cbc.MixinPitchOrientedRecoilAnim",
         "client.MixinMouseHandlerEo",
