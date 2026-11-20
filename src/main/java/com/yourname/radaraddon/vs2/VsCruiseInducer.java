@@ -25,6 +25,9 @@ public final class VsCruiseInducer implements ShipForcesInducer {
 	private static final AtomicLong ERRORS = new AtomicLong();
 
 	private transient volatile boolean active;
+	/** nanoTime of the last physics steps (ring): the step rate this ship actually gets. */
+	private final transient long[] steps = new long[512];
+	private transient int stepAt;
 	private transient volatile double vx, vz;
 
 	public VsCruiseInducer() {
@@ -71,9 +74,23 @@ public final class VsCruiseInducer implements ShipForcesInducer {
 		return active;
 	}
 
+	/** Physics steps this ship got in the last second (0 when cruise is off). */
+	int stepsLastSecond() {
+		long since = System.nanoTime() - 1_000_000_000L;
+		int n = 0;
+		synchronized (steps) {
+			for (long t : steps) if (t != 0 && t > since) n++;
+		}
+		return n;
+	}
+
 	@Override
 	public void applyForces(PhysShip physShip) {
 		if (!active || physShip == null || physShip.isStatic()) return;
+		synchronized (steps) {
+			steps[stepAt] = System.nanoTime();
+			stepAt = (stepAt + 1) % steps.length;
+		}
 		try {
 			double m = VsWheelInducer.massOf(physShip, 0);
 			if (!(m > 0)) return;

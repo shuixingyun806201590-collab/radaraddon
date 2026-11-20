@@ -33,7 +33,22 @@ public final class VsAheadConfig {
 	private VsAheadConfig() {
 	}
 
+	/**
+	 * A/B switch for the speed test (user 11-20, {@code /radar_cruise opt off|on}): off turns all four VSPEED-2 measures
+	 * off until the server stops or it is turned on again; on goes back to the config file. Not saved.
+	 */
+	private static volatile boolean forcedOff;
+
+	public static void setForcedOff(boolean off) {
+		forcedOff = off;
+	}
+
+	public static boolean forcedOff() {
+		return forcedOff;
+	}
+
 	public static boolean noNewChunks() {
+		if (forcedOff) return false;
 		try {
 			// (without the ground ahead, a ship whose chunks are held back would have nothing under it but "solid"; without the
 			// gate, what it carries would wait for those chunks)
@@ -44,6 +59,7 @@ public final class VsAheadConfig {
 	}
 
 	public static boolean coarsePlace() {
+		if (forcedOff) return false;
 		try {
 			return COARSE.get() && noNewChunks();
 		} catch (IllegalStateException e) {
@@ -60,6 +76,7 @@ public final class VsAheadConfig {
 	}
 
 	public static boolean terrain() {
+		if (forcedOff) return false;
 		try {
 			return TERRAIN.get();
 		} catch (IllegalStateException e) {
@@ -68,6 +85,7 @@ public final class VsAheadConfig {
 	}
 
 	public static boolean riders() {
+		if (forcedOff) return false;
 		try {
 			return RIDERS.get();
 		} catch (IllegalStateException e) {
