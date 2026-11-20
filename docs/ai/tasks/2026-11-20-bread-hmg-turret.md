@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 只写了架构，没有写实现。第 0 段的拍板题用户没改时按默认值做。
 
-- 状态：草稿 r2（用户 11-20 答复 Q1 / Q3 后重写：红石射击 + 人上机操作；整合会话说明本卡不开审查，直接转 Grok）
+- 状态：草稿 r3（r2 + 用户 11-20 "外观动画也要能动"；整合会话说明本卡不开审查，直接转 Grok）
 - 来源：用户 11-20："把面包军火库的重机枪移植进来，放在已激活的炮塔结构上也能正常使用、随炮塔旋转、能射击"；总卡 [BREAD-FULL](2026-11-18-bread-full-port.md)（本卡从 B1 / B2 / B3 / B4 里单独抽出重机枪这一组）
 - 执行：Grok（本机，有 Gradle 和整合包）；允许替代：无
 - 准入：能本机 `compileJava` 与 `reobfJar --offline`、能进游戏截图、能推送 GitHub
@@ -18,6 +18,7 @@
 **用户 11-20 已定**："既可以红石射击，也可以进入类似 CBC 的机炮的那种样子，人物直接左键开火，右键能放大一点视角，R 换弹。"
 - 红石模式照面包原版（固定射向、从物品栏直接取弹）。
 - 上机模式是**新做的**（面包原版没有：没有按键、没有座位、不能瞄准）：人坐到枪后，枪跟着视线转，左键连射，右键按住放大，R 换弹链。
+- "外观动画也要能动"：枪身跟着瞄准转和俯仰；开火时枪身后坐、枪口有火光；换弹时枪身低头再抬起。红石模式开火同样有后坐和火光。
 
 **剩余拍板题（≤ 4；不答按默认做）**
 | # | 问题 | 默认 |
@@ -29,14 +30,16 @@
 
 ## 1 目标与玩家可见结果
 创造栏里有面包的三种重机枪和六种枪架。
-- **红石**：枪架上放重机枪，潜行右键开界面装机枪弹，给红石信号就连射（射向 = 枪当前指向，没人动过就是搭建朝向）。
-- **上机**：空手右键重机枪 → 人坐到枪后；枪跟着准星转；按住左键连射；按住右键视角放大；R 换弹链；潜行下机。屏幕下方显示"弹链 / 备弹"。
+- **红石**：放一把重机枪，潜行右键开界面装机枪弹，给红石信号就连射（射向 = 枪当前指向，没人动过就是搭建朝向）。带支座的六种是摆设，照原版不能开火。
+- **上机**：空手右键重机枪 → 人坐到枪后；枪身跟着准星左右转、上下俯仰（弹药箱只跟着左右转）；按住左键连射，枪身一下一下后坐、枪口冒火；按住右键视角放大；R 换弹链，枪身低头再抬起；潜行下机。屏幕下方显示"弹链 / 备弹"。
 - **炮塔上**：重机枪胶进炮塔，激活后两种用法都照常；炮塔转，枪和坐着的人跟着转，弹从枪口出、沿枪口方向飞。炮塔里紧挨重机枪的拉杆可以当红石用。
 - 旧存档里的面包重机枪不丢、不崩档。
 
 ## 2 已证事实
 **面包 jar**（`origin/vendor/mianbao-2.7.0` 的 `mianbao-s-modernwarfare-2.7.0-forge-1.20.1.jar`，SHA256 以该分支 `SHA256.txt` 为准，`1642fbd6…`；下面由 `jar tf` + `javap -p -c` 核出，未跑反编译器）：
-- 方块 9 个（`docs/ai/evidence/bread-full/inventory.csv:275-283`）：`heavymachinegun`、`heavymachinegun_2`、`heavymachinegun_3`（各带方块实体，类 `block/Heavymachinegun{,2,3}Block` + `block/entity/Heavymachinegun{,2,3}BlockEntity`）；枪架 `heavymachinegunstandhigh / standlow`、`heavymachinegun_2standhigh / standlow`、`heavymachinegun_3standhigh / standlow`（纯方块，只有 `FACING` 和形状）。物品 9 个同名方块物品。
+- 方块 9 个（`docs/ai/evidence/bread-full/inventory.csv:275-283`）：`heavymachinegun`、`heavymachinegun_2`、`heavymachinegun_3`（各带方块实体，类 `block/Heavymachinegun{,2,3}Block` + `block/entity/Heavymachinegun{,2,3}BlockEntity`）；`heavymachinegunstandhigh / standlow`、`heavymachinegun_2standhigh / standlow`、`heavymachinegun_3standhigh / standlow`（纯方块，只有 `FACING` 和形状，**没有方块实体、不接红石**）。物品 9 个同名方块物品。
+- **"standhigh / standlow" 不是单独的枪架**：它们的模型是"同一把枪 + 弹药箱 + 支座"整体（多 2 个 `支座` 元素，high 的总高 23–24 px、low 的 11–12 px），是带支座的**摆设版**，不能开火。能开火的只有不带支座的三种（模型高 2..12 px，贴地）。本卡照原样移植这 6 个摆设方块，不给它们加功能。
+- 模型（`assets/…/models/custom/zhong_ji_qiang_*.json`，Blockbench 导出）：能开火的三种各 32–35 个元素，**已分成两组**——`机枪`（20–23 个元素）和 `弹药箱`（12–14 个）。模型朝北建（枪管沿 −z 伸到 z = −16，枪尾到 z ≈ 28–32），宽度不居中（一型 x −3.5..14.5，三型 x 5.2..19.7）。
 - 重机枪方块：只有 `FACING`；`canConnectRedstone`、`neighborChanged`、定时 `tick`、`use`（开界面）、比较器输出；开火调 `procedures/Heavy_machine_gun_fireProcedure`。
 - 方块实体：带物品栏（容器），界面 `world/inventory/HeavymachinegunguiMenu` + `client/gui/HeavymachinegunguiScreen`，按钮包 `network/HeavymachinegunguiButtonMessage`（服务端调 `procedures/Lightblocklogic1Procedure`）；`procedures/MachinegunlogicProcedure` 判弹药（物品标签 `mianbaos_modernwarfare:machinegun_ammo`）。
 - `Heavy_machine_gun_fireProcedure` 做的事：按方块 `facing` 取方向 → 从物品栏取一发（标签 `machinegun_ammo`）→ 生成弹实体 `entity/GunTurrettansheEntity`（箭类，`shoot(dir, 8.0F, 0.01)`，伤害参数 3.0F，位置 = 方块中心沿朝向 +1.6、另有 0.4 / 0.6 / 0.15 的偏移常数）→ 声音 `heavy_machine_gun_fire_close`、`heavy_machine_gun_fire_far`（32 格）、`new_machinegun_fire`（6 格）→ 用 `/particle` 命令出 `heavymachinegunfireparticle_1 / _2` → 枪口前一格是空气时放 `lightblock`（方块实体持久数据里有布尔 `FIRING FLASH`）。
@@ -57,7 +60,7 @@
 | 类 | 来源 | 要点 |
 |---|---|---|
 | `bread/block/Heavymachinegun{,2,3}Block` | 反编译同名类 | `getRenderShape` 改 `INVISIBLE`（枪由渲染器按瞄准角画，见下）；属性加 `.dynamicShape()`；`getShape / getCollisionShape` 在 `TurretFrames.live` 时返回空；`use`：潜行 → 开界面（原版行为），不潜行且空手 → `BreadHmgControl.mount`；`neighborChanged / tick` 判信号改调 `TurretSignals.powered(level, pos)`；开火一律调 `BreadHmgFire.fire(...)` |
-| `bread/block/Heavymachinegun{,2,3}Stand{high,low}Block`（6 个） | 反编译同名类 | 原样（纯方块，随炮塔部件走，不是留位方块） |
+| `bread/block/Heavymachinegun{,2,3}stand{high,low}Block`（6 个，类名照反编译） | 反编译同名类 | 原样：带支座的摆设版，不能开火；放进炮塔就是普通方块，随部件走 |
 | `bread/block/entity/Heavymachinegun{,2,3}BlockEntity` | 反编译同名类 | 三个类共同实现新接口 `bread/block/BreadHmgGun`（下）；新增字段：`aimYaw / aimPitch`（相对搭建朝向，度）、`belt`（0..100）、`reloadUntil`、`operator`（UUID，不存档）、`triggerUntil`（不存档）；NBT 只追加 `HmgYaw`、`HmgPitch`、`HmgBelt`；`aimYaw / aimPitch / belt / reloadUntil` 进同步包 |
 | `bread/block/LightblockBlock` | 反编译 | 原样（Q4：只在地面用） |
 | `bread/entity/GunTurrettansheEntity` + 渲染器登记 | 反编译 | 原样；**不 pin、不 discard 改坐标** |
@@ -74,6 +77,8 @@
 | **`bread/network/BreadHmgTriggerPacket`**、**`BreadHmgReloadPacket`**（新，客户端 → 服务端） | 新写 | `{BlockPos pos, boolean held}`、`{BlockPos pos}`；服务端核对发送者就是该枪的 `operator` 且骑着它的座位，否则丢弃 |
 | **`client/bread/BreadHmgClient`**（新，`Dist.CLIENT`，事件订阅类） | 新写 | 左键、右键、R、放大、HUD，见下 |
 | **`client/bread/BreadHmgRenderer`**（新，方块实体渲染器） | 新写（照 `client/TurretTrunnionRenderer` + `client/TurretTrunnionClient` 的额外模型登记） | 见下 |
+| **`client/bread/BreadHmgAnim`**（新，纯 Java） | 新写 | 后坐、换弹低头的曲线，见下；离线可测 |
+| **`tools/ai/bread_hmg_models.py`**（新，脚本） | 新写 | 把三种枪的模型按组拆成 `<name>_gun.json`（`机枪` 组）和 `<name>_box.json`（`弹药箱` 组），贴图引用不变；输出每个模型的元素数与包围盒，记进 `docs/ai/evidence/bread-full/assets-manifest.csv` |
 
 **`TurretSignals.powered(Level level, BlockPos pos)`**（服务端）
 1. `level.hasNeighborSignal(pos)` 为真 → true（地面、船体上的原位红石，行为不变）。
@@ -107,8 +112,20 @@
 - 潜行下机用原版骑乘的下马，不用另做。
 
 **`BreadHmgRenderer`**
-- 三种枪各登记一个额外模型（`ModelEvent.RegisterAdditional`，就是 jar 里原来的方块模型，路径不变）；方块状态文件里每个朝向都指向一个空模型（只有 `particle`），所以世界里和炮塔部件的占位格都不画静态的枪，**只由渲染器画一份**。物品模型仍用原模型。
-- 渲染：`poseStack` 先按 `TurretFrames.renderTurn(level, pos, partial)` 转到炮塔当前转角（不在炮塔上是恒等；照 `TurretTrunnionRenderer:58-61` 的写法，位置用 `TurretFrames.point`），再绕"枪的回转点"（方块底面中心上方的高度，数值看模型定，写成常量）先转 `facing + aimYaw`、再俯仰 `aimPitch`，画模型；用 `Sheets.cutoutBlockSheet()`。
+- 三种枪各登记两个额外模型（`ModelEvent.RegisterAdditional`）：`<name>_gun`、`<name>_box`（由 `tools/ai/bread_hmg_models.py` 从原模型按组拆出）；方块状态文件里每个朝向都指向一个空模型（只有 `particle`），所以世界里和炮塔部件的占位格都不画静态的枪，**只由渲染器画一份**。物品模型仍用原来的整体模型。
+- 渲染顺序（`poseStack`）：
+  1. 按 `TurretFrames.renderTurn(level, pos, partial)` 转到炮塔当前转角（不在炮塔上是恒等；照 `TurretTrunnionRenderer:58-61`，位置用 `TurretFrames.point`）。
+  2. 绕**回转点**的竖轴转 `facing + aimYaw` → 画 `_box`（弹药箱跟着枪左右转，不俯仰、不后坐）。
+  3. 再绕回转点的横轴俯仰 `aimPitch + BreadHmgAnim.reloadDip(...)`，沿枪管方向平移 `−BreadHmgAnim.recoil(...)` → 画 `_gun`。
+  - 回转点：每种枪一个常量 `{x, y, z}`（像素），取 `机枪` 组包围盒在 x、y 上的中点、z 取 8（方块中心）；脚本会打出包围盒，进游戏看着不对再调，调后的值写进第 6 段。
+  - 用 `Sheets.cutoutBlockSheet()`；光照取枪所在格（在炮塔上取 `TurretFrames.point` 换算后的格）。
+- 瞄准角插值：方块实体在客户端保存上一刻和这一刻的 `aimYaw / aimPitch`，渲染时按 `partial` 线性插值；本地玩家是操作者时直接用自己的视线过 `relAim + clampAim`（不等同步包）。
+- 开火时刻：服务端每发在方块实体上记 `lastShotTick` 并随同步包发出（红石和上机都记）；客户端收到后记下本地游戏刻，供 `BreadHmgAnim` 用。枪口火光沿用原版的两个粒子，在枪口世界坐标出（`BreadHmgFire` 已做）。
+
+**`BreadHmgAnim`**（纯 Java，客户端）
+- `static double recoil(double ticksSinceShot)` → 像素：0 刻时 1.5，3 刻内线性回到 0，之后 0；负数或非数 → 0。连射时每发重新起算，所以枪身持续抖动。
+- `static double reloadDip(double ticksIntoReload, int reloadTicks)` → 度：前 10 刻低头到 20°，保持，最后 10 刻抬回 0；不在换弹 → 0。
+- 数值是初值，进游戏觉得不对可以调，调后写进第 6 段；函数形状（回到 0、不超过最大值、单调段）由离线测试固定。
 - `getRenderBoundingBox`：在炮塔上返回 `INFINITE_EXTENT_AABB`，否则方块外扩 2（同耳轴）。`shouldRenderOffScreen` 同耳轴。
 
 **`BreadHmgAim`**
@@ -144,14 +161,16 @@
 **离线**（新增 `tools/ai/bread/test_bread_hmg.sh`，纯 JDK，带 `--mutate`；测真 `BreadHmgRules` 和 `BreadHmgAim.muzzleBuilt`）
 1. `clampAim`：±60 / −15 / +40 的边界内不变、外面夹住；yaw 190 先 wrap 再夹。`relAim` 与 `dir` 互为逆（四个朝向 × 若干角度，误差 < 1e-9）。`muzzleBuilt(facing, 0, 0)` 等于原版枪口位置（反编译常量）；yaw 30 / pitch 20 时枪口在回转点沿该方向 1.6。
 2. `reloadTake`：弹链 40、枪里 30、背包 100 → 取 60（枪 30 + 人 30）；弹链 100 → 0；都没弹 → 0。`mayFire`：有操作者时红石无效、扳机 + 有弹 + 不在换弹才真；无操作者时只认红石。
-3. 变异 ≥ 6 全杀（限位去掉、wrap 去掉、yaw 符号反、换弹先人后枪、有操作者时红石仍开火、换弹中仍开火）。
+3. `BreadHmgAnim`：`recoil(0) = 1.5`、`recoil(3) = 0`、`recoil(100) = 0`、`recoil(−1) = 0`，0..3 之间单调下降；`reloadDip` 在 0 刻和结束刻为 0、中段为 20、任何时刻不超过 20、不在换弹为 0。
+3b. 变异 ≥ 8 全杀（限位去掉、wrap 去掉、yaw 符号反、换弹先人后枪、有操作者时红石仍开火、换弹中仍开火、后坐不回零、换弹低头不抬回）。
+3c. `python3 tools/ai/bread_hmg_models.py --check`：三种枪拆出的 `_gun` + `_box` 元素数之和 = 原模型元素数，没有元素落在两个组之外。
 4. `python3 tools/ai/workspace.py check` 通过；`python -I tools/ai/bread_inventory.py` 重跑后，本卡涉及的 csv 行（9 方块、11 物品、3 方块实体、1 实体、1 菜单、2 声音、2 粒子、1 标签）全部 `ported`。
 
 **本机编译**：`compileJava` 通过；`reobfJar --offline`（含 sealCores）通过。贴命令和结尾输出。
 
 **Grok 实机，逐项截图 + 一句日志**（存 `docs/ai/tasks/evidence/bread-hmg/`）
-5. 红石（地面）：枪架 + 重机枪（三种各一），潜行右键开界面装弹，给红石 → 沿搭建朝向连射，弹飞出、有声音和粒子、枪口闪光方块出现后消失；断红石停火；弹药打空自动停。
-6. 上机（地面）：空手右键 → 人坐到枪后；转动视角，枪模型跟着转，到 ±60° / −15° / +40° 停住；按住左键连射、松开停，弹沿准星方向飞（截图：枪管方向、弹迹、准星三者一致）；人不挥手、不破坏面前的方块；按住右键视角放大、松开恢复，且不开界面、不放方块；R 换弹：3 秒内不能开火，HUD 的弹链数回到 100、备弹减少同样的数；弹链打空后左键不出弹；潜行下机，座位实体消失。
+5. 红石（地面）：重机枪三种各一，潜行右键开界面装弹，给红石 → 沿搭建朝向连射，弹飞出、有声音和粒子、**枪身后坐**、枪口闪光方块出现后消失；断红石停火；弹药打空自动停。带支座的六种能放、外观与面包相同、不能开火。
+6. 上机（地面）：空手右键 → 人坐到枪后；转动视角，枪身平滑地跟着转和俯仰（不是一格一格跳）、弹药箱只左右转不俯仰，到 ±60° / −15° / +40° 停住；连射时枪身持续后坐抖动、枪口有火光（**录一段 10 秒视频**，截图看不出动画）；换弹时枪身低头再抬起；按住左键连射、松开停，弹沿准星方向飞（截图：枪管方向、弹迹、准星三者一致）；人不挥手、不破坏面前的方块；按住右键视角放大、松开恢复，且不开界面、不放方块；R 换弹：3 秒内不能开火，HUD 的弹链数回到 100、备弹减少同样的数；弹链打空后左键不出弹；潜行下机，座位实体消失。
 7. 互斥：甲在用时乙右键 → 提示有人在用；有人上机时红石信号不让枪开火；下机后红石恢复，射向 = 下机时的指向。
 8. 按键：控制设置里新键"重机枪：换弹（R）"**不显示红色冲突**；不上机时按 R，RCWS 发射导弹 / 车组换弹种 / 原有 R 功能照常；上机时按 R 只换弹。
 9. 界面：潜行右键打开、放入非机枪弹被拒、按钮有反应；客户端和服务端都是新版能进服（`bread_mw` 协议 2）。
@@ -161,7 +180,8 @@
 13. 存档：上机状态下退出重进 → 不卡在座位上、枪无操作者；弹链数、枪的指向、物品栏都在；收起再激活弹药不刷不丢。
 14. 旧档：用面包 2.7.0 建的存档（放过重机枪、里面有弹）换成本模组打开 → 方块在、朝向对、弹药在、弹链为 0；日志里没有这几个 ID 的 missing 警告。没有旧档就按总卡的办法造一个并写明。
 15. 重机枪占位格被炮打掉 → 真方块同时消失、操作者被放下、里面的弹药掉出来（照实写现象）。
-16. 专用服：甲上机开火，乙在旁边看到枪跟着转、看到弹和听到声音。
+16. 专用服：甲上机开火，乙在旁边看到枪跟着转、后坐、换弹低头，看到弹和听到声音。
+16b. 物品栏和手持的重机枪图标 / 模型与面包原版相同（整体模型没被拆坏）。
 17. 不退化：炮塔容器全套（`tools/ai/turret/realgame`，基线 162 过 0 败）由炮塔会话在合线前代跑一次；Grok 只需保证没改 `turret/` 里除 `TurretSignals` 以外的文件。
 
 ## 5 自检（交付前逐条勾）
@@ -180,7 +200,7 @@
 ## 7 风险与未知
 - 第 2 段的面包事实来自 `javap`，**没有读反编译源码**：偏移常数的具体含义、`tick` 的周期（= 射速）、红石判断的写法、`Lightblocklogic1Procedure` 到底做什么，都要执行者反编译后核对；与本卡不符时照反编译结果做，并在第 6 段写明差异。
 - **上机模式是新设计，面包里没有可抄的东西**，最容易出问题的三处：
-  1. 枪模型的回转点。原模型是一整个方块模型，绕哪一点转看起来才对，要进游戏调；枪和枪架如果在模型里是连体的，转起来枪架会跟着转——那就只能在第 6 段照实写，并回卡问要不要拆模型（另卡，美术）。
+  1. 枪模型的回转点。模型已按组拆成枪身和弹药箱，但绕哪一点转看起来才对要进游戏调（模型不居中，三型偏得最多）；枪身里没有再细分枪管 / 机匣，所以后坐是**整个枪身**一起动，不是只有枪管动——要更细的动画得改模型，另卡（美术）。
   2. 座位位置。人坐在枪后 0.9 格处，枪转到侧面时人不跟着绕枪转（座位只跟炮塔转）；这是简化，观感不对就回卡。
   3. 左键拦截。只在骑着重机枪座位时取消攻击键；漏判会让玩家平时打不了方块，验收 6、8 覆盖。
 - `TurretSignals` 读部件里的拉杆状态：拉杆在构件里被点后 `POWERED` 会不会同步到服务端的 `getBlocks()`，按 P1 的验收（"拉杆照常用"）应当会，没有专门验过服务端读值。验收 10 验证；不行就停下来回卡。
