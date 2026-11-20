@@ -569,6 +569,12 @@ public final class VsPhysics {
       return true;
    }
 
+   /** Physics steps the cruising ship got in the last second; -1 when it has no cruise on. */
+   public static int cruiseStepsPerSecond(@Nullable Object ship) {
+      VsCruiseInducer f = VsCruiseInducer.peek(ship);
+      return f == null || !f.active() ? -1 : f.stepsLastSecond();
+   }
+
    /** Ends {@link #cruise}: normal physics (gravity, drag) from the next step. False: no cruise was on. */
    public static boolean cruiseStop(@Nullable Object ship) {
       VsCruiseInducer f = VsCruiseInducer.peek(ship);
