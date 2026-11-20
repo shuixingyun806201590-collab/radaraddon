@@ -179,23 +179,23 @@ def shade_rgb(rgb, face, rot):
         n = apply(n, {"angle": rot["angle"], "axis": rot["axis"], "origin": [0, 0, 0]})
     n = norm(n)
     k = 0.34 + 0.66 * max(0.0, dot(n, norm(SHADE_LIGHT)))
-    if k > 0.82:
+    if k > 0.84:
         step = 1.0
-    elif k > 0.64:
-        step = 0.78
-    elif k > 0.48:
-        step = 0.58
+    elif k > 0.68:
+        step = 0.90
+    elif k > 0.52:
+        step = 0.80
     else:
-        step = 0.40
+        step = 0.70
     return tuple(max(0, min(255, int(c * step))) for c in rgb)
 
 
 def band(rgb, height):
     """A light lip and a dark foot on the same face. One step each, so it cannot speckle."""
-    if height > 0.72:
-        return tuple(min(255, int(c * 1.18)) for c in rgb)
-    if height < 0.28:
-        return tuple(int(c * 0.72) for c in rgb)
+    if height > 0.86:
+        return tuple(min(255, int(c * 1.08)) for c in rgb)
+    if height < 0.14:
+        return tuple(int(c * 0.88) for c in rgb)
     return rgb
 
 
@@ -282,9 +282,9 @@ def render(elements, view, size=400, scale=18.0, origin=(8, 8, 8), cube=False):
 
     def on_ground(p):
         t = (0.15 - p[1]) / -1.0
-        return (p[0] + 0.55 * t, 0.15, p[2] + 0.2 * t)
+        return (p[0] + 0.28 * t, 0.15, p[2] + 0.1 * t)
 
-    shadow = hx("#14181c")
+    shadow = hx("#2a3036")
     for e in elements:
         for face in NORMAL:
             world, _uvs = face_corners(e, face)
