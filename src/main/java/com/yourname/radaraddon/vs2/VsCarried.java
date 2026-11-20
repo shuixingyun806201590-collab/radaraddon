@@ -23,6 +23,24 @@ public final class VsCarried {
 	private VsCarried() {
 	}
 
+	/** The loaded ship carrying this entity: its seat's ship, else the ship it last stood on (VS dragging info); null if none. Server thread. */
+	@javax.annotation.Nullable
+	public static LoadedShip ship(Entity e) {
+		try {
+			Entity root = e.getRootVehicle();
+			LoadedShip ship = VSGameUtilsKt.getShipObjectManagingPos(e.level(), root.blockPosition());
+			if (ship == null && root != e) ship = VSGameUtilsKt.getShipObjectManagingPos(e.level(), e.blockPosition());
+			if (ship == null && e instanceof IEntityDraggingInformationProvider p) {
+				EntityDraggingInformation d = p.getDraggingInformation();
+				Long id = d == null || !d.isEntityBeingDraggedByAShip() ? null : d.getLastShipStoodOn();
+				if (id != null) ship = VSGameUtilsKt.getShipObjectWorld(e.level()).getLoadedShips().getById(id);
+			}
+			return ship;
+		} catch (Throwable t) {
+			return null;
+		}
+	}
+
 	/** The square of the speed over the ground (m/s) of the ship that carries this entity; -1: none does, or it is not loaded. Server thread. */
 	public static double speed2(Entity e) {
 		try {

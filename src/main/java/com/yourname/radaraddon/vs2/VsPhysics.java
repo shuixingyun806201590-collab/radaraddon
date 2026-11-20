@@ -559,6 +559,25 @@ public final class VsPhysics {
    }
 
    /**
+    * VS speed test (user 11-20, {@code /radar_cruise}): hold this ship at horizontal velocity (vx, vz) m/s with gravity
+    * cancelled and spin damped, every physics step, until {@link #cruiseStop}. False: the ship is not loaded.
+    */
+   public static boolean cruise(@Nullable Object ship, double vx, double vz) {
+      VsCruiseInducer f = VsCruiseInducer.getOrCreate(ship);
+      if (f == null) return false;
+      f.set(vx, vz);
+      return true;
+   }
+
+   /** Ends {@link #cruise}: normal physics (gravity, drag) from the next step. False: no cruise was on. */
+   public static boolean cruiseStop(@Nullable Object ship) {
+      VsCruiseInducer f = VsCruiseInducer.peek(ship);
+      if (f == null || !f.active()) return false;
+      f.stop();
+      return true;
+   }
+
+   /**
     * TURRET-P5: the share of an active turret's weight said under `key` (a ring's or a trunnion's position as a long) weighs
     * `weightNewtons` and its centre lies at (x, y, z) of the shipyard; said once a tick while it holds, and with no weight the
     * moment it does not. Put on the ship every physics step by VsTurretLoadInducer (many keys on one ship; a static ship is
