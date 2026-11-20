@@ -1191,5 +1191,10 @@
         -4
       ]
     }
+  },
+  "textures": {
+    "all": "radaraddon:block/zhong_ji_qiang_",
+    "particle": "radaraddon:block/zhong_ji_qiang_",
+    "0": "radaraddon:block/zhong_ji_qiang_"
   }
 }

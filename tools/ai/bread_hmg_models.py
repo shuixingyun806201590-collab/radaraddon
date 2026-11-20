@@ -36,7 +36,7 @@ def write(path, data):
     path.write_bytes(data)
 
 
-def split(z, custom_name, out_gun, out_box):
+def split(z, custom_name, out_gun, out_box, textures=None):
     raw = z.read("assets/mianbaos_modernwarfare/models/custom/" + custom_name + ".json")
     doc = json.loads(raw)
     groups = {g["name"]: g["children"] for g in doc["groups"]}
@@ -47,6 +47,9 @@ def split(z, custom_name, out_gun, out_box):
     def part(indexes):
         d = {k: doc[k] for k in doc if k != "groups"}
         d["elements"] = [doc["elements"][i] for i in sorted(indexes)]
+        # The custom/*.json part files carry no texture map (the block model supplies it as a child);
+        # the split parts are loaded on their own, so copy the block model's map (else every #0 face is missing).
+        if textures: d["textures"] = dict(textures)
         text = rewrite(json.dumps(d, ensure_ascii=False, indent=2))
         return text
 
@@ -94,6 +97,12 @@ def main():
                 print("mismatch", gun)
             if groups["机枪"].isdisjoint(groups["弹药箱"]) is False:
                 ok = False
+        for g in GUNS:
+            for part in ("_gun", "_box"):
+                pj = json.loads((RES / f"assets/radaraddon/models/block/{g}{part}.json").read_text(encoding="utf-8"))
+                if not pj.get("textures"):
+                    ok = False
+                    print("no texture map", g + part)
         print("check", "ok" if ok else "FAIL")
         return
     rows = []
@@ -103,6 +112,7 @@ def main():
             custom,
             RES / f"assets/radaraddon/models/block/{gun}_gun.json",
             RES / f"assets/radaraddon/models/block/{gun}_box.json",
+            json.loads((RES / f"assets/radaraddon/models/block/{gun}.json").read_text(encoding="utf-8")).get("textures"),
         )
         print(f"{gun} gun {gun_n} box {box_n} total {total} pivot {pivot}")
         assert gun_n + box_n == total
