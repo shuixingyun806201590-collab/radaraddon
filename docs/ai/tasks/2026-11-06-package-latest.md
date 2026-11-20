@@ -349,3 +349,10 @@
 - 构建提交 e73bbdd0025761fe074acaea1697059bf98e3925。本轮用临时2GiB构建堆，离线 reobfJar 与 sealCores 通过，2m31s。版本、提交、CRC、封存及安装哈希通过。
 - crew_rules、scope_m1_fc、limb 三项通过。证据 D:/5-package-20261119-v0166-r2-build.log 和 D:/5-package-20261119-v0166-r2-tests.json。实际游戏、渲染和专服运行待验。
 - 产物 build/release-candidates/0.1.6.6-e73bbdd00/early-warning-0.1.6.6.jar，SHA256 2BD4750E3B49EA0C8E850C579D84D2053991DA4766F6243DB6F9FFB8C84CD2C9。已原子覆盖海猴，旧包备份 radaraddon-backups/20261119-222524。乘员协议5，联机各端同包重启，专服未同步。
+
+
+## 11-21 整合 cd2132531，海猴 0.1.6.6
+
+- 快进整合 cd2132531。离线 reobfJar 与 sealCores 通过，2m38s，版本、提交、CRC、封存及安装哈希通过。
+- PA4航线、战役和蓝图检查，以及HMG纯规则/动画/模型检查通过。全局模型贴图扫描报1318个模型问题，未逐项核实，不计通过。证据 D:/5-package-20261121-build.log、D:/5-package-20261121-tests.json、D:/5-package-20261121-hmg.log、D:/5-package-20261121-check_model_textures.log。游戏待验，专服未同步。
+- 产物 build/release-candidates/0.1.6.6-cd2132531/early-warning-0.1.6.6.jar，SHA256 6392C2906F5FA146452CF768E8E1BE2C689CA90730F57A75E8DD9EC69AEE3ADF。已原子覆盖海猴，覆盖前旧包独立核验备份 radaraddon-backups/20261121-005759。旧包哈希与上轮记录不同，按现场实物备份，未推断来源。
