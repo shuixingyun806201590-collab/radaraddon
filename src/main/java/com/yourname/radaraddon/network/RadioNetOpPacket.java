@@ -23,6 +23,8 @@ public class RadioNetOpPacket {
     public static final byte OP_SUMMON = 3;
     public static final byte OP_SUPPORT_STRIKE = 4;
     public static final byte OP_SUPPORT_DISMISS = 5;
+    /** PA-4: mission = paratroopers 1..12, x/y/z = the drop point. */
+    public static final byte OP_AIRDROP = 6;
 
     public final byte op;
     public final BlockPos radio;
@@ -83,6 +85,11 @@ public class RadioNetOpPacket {
         return new RadioNetOpPacket(OP_SUPPORT_DISMISS, BlockPos.ZERO, BlockPos.ZERO, 0, 0, null, "", "");
     }
 
+    /** PA-4: n paratroopers (mission) onto x, y, z. */
+    public static RadioNetOpPacket airdrop(BlockPos radio, int n, double x, double y, double z) {
+        return new RadioNetOpPacket(OP_AIRDROP, radio, BlockPos.ZERO, n, 0, null, "", "", x, y, z);
+    }
+
     public static void encode(RadioNetOpPacket p, FriendlyByteBuf buf) {
         buf.writeByte(p.op);
         buf.writeBlockPos(p.radio);
@@ -128,6 +135,8 @@ public class RadioNetOpPacket {
                         new net.minecraft.world.phys.Vec3(pkt.x, pkt.y, pkt.z));
                 case OP_SUPPORT_STRIKE -> com.yourname.radaraddon.radionet.AirSupportOps.strike(player, pkt.radio, pkt.callId, pkt.mission);
                 case OP_SUPPORT_DISMISS -> com.yourname.radaraddon.radionet.AirSupportOps.dismiss(player);
+                case OP_AIRDROP -> com.yourname.radaraddon.radionet.AirdropOps.summon(player, pkt.radio,
+                        new net.minecraft.world.phys.Vec3(pkt.x, pkt.y, pkt.z), pkt.mission);
                 default -> "§c未知电台操作";
             };
             if (msg != null && !msg.isEmpty()) player.displayClientMessage(Component.literal(msg), true);

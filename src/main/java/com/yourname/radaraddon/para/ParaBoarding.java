@@ -83,7 +83,7 @@ public final class ParaBoarding {
     }
 
     /** Troop seats (shipyard) of a ship: loaded block entities only. */
-    static List<BlockPos> troopSeats(ServerLevel level, Object ship) {
+    public static List<BlockPos> troopSeats(ServerLevel level, Object ship) {
         List<BlockPos> out = new ArrayList<>();
         AABB b = VsPhysics.localBounds(ship);
         if (b == null) return out;
@@ -94,7 +94,7 @@ public final class ParaBoarding {
         return out;
     }
 
-    static boolean seatFree(ServerLevel level, BlockPos seat, long now, @Nullable UUID me) {
+    public static boolean seatFree(ServerLevel level, BlockPos seat, long now, @Nullable UUID me) {
         CrewSeatEntity se = CrewSeats.seatEntityAt(level, seat);
         if (se != null && !se.getPassengers().isEmpty()) return false;
         BlockEntity be = ExistingBlockEntities.get(level, seat);

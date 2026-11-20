@@ -109,6 +109,7 @@ public final class RadioWheelOverlay {
     private static final int KIND_WING_STRIKE = 28;
     private static final int KIND_WING_MARK = 29;
     private static final int KIND_WING_DISMISS = 30;
+    private static final int KIND_AIRDROP = 38;
     /** 轮盘重置（11-05）：一步快标、我的标记、修改。 */
     private static final int KIND_QUICK = 31;
     private static final int KIND_MINE = 32;
@@ -515,7 +516,7 @@ public final class RadioWheelOverlay {
         return kind == KIND_CLEAR || kind == KIND_ACK || kind == KIND_CLOSE
                 || kind == KIND_NATO_FN || kind == KIND_NATO_NOW || kind == KIND_REMARK
                 || kind == KIND_NOP || kind == KIND_MILU_GRIEF || kind == KIND_MILU_CANCEL
-                || kind == KIND_WING_TYPE || kind == KIND_WING_MARK || kind == KIND_WING_DISMISS
+                || kind == KIND_WING_TYPE || kind == KIND_WING_MARK || kind == KIND_WING_DISMISS || kind == KIND_AIRDROP
                 || kind == KIND_QUICK || kind == KIND_EDIT_AFF || kind == KIND_EDIT_MOVE || kind == KIND_EDIT_DEL;
     }
 
@@ -643,6 +644,8 @@ public final class RadioWheelOverlay {
             for (int i = 0; i < types.size(); i++) addNato(types.get(i), KIND_WING_TYPE, (byte) i);
             add("队友机打击…", KIND_WING_STRIKE);
             add("解散我的队友机", KIND_WING_DISMISS);
+            add("伞兵空投 ×" + com.yourname.radaraddon.radionet.AirdropCatalog.SEATS + " · "
+                    + com.yourname.radaraddon.radionet.AirdropCatalog.cost(com.yourname.radaraddon.radionet.AirdropCatalog.SEATS) + "券", KIND_AIRDROP);
             add("返回", KIND_BACK);
         } else if (layer == LAYER_WING_MARK) {
             Player me = Minecraft.getInstance().player;
@@ -902,6 +905,12 @@ public final class RadioWheelOverlay {
                 RadioNetChannel.sendToServer(RadioNetOpPacket.supportDismiss());
                 resumeLayer = 0;
             }
+            case KIND_AIRDROP -> {
+                Vec3 at = player == null ? null : AirSupportWheel.summonPoint(aimFar(mc), player.position());
+                if (at != null) RadioNetChannel.sendToServer(RadioNetOpPacket.airdrop(radio,
+                        com.yourname.radaraddon.radionet.AirdropCatalog.SEATS, at.x, at.y, at.z));
+                resumeLayer = 0;
+            }
             case KIND_FIRE -> {
                 mission = RadioCallSnap.FIRE;
                 phrasePage = 0;
@@ -1007,7 +1016,7 @@ public final class RadioWheelOverlay {
         if (kind == KIND_CLOSE || kind == KIND_REMARK
                 || (kind == KIND_MILU_GRIEF && resumeLayer == 0)
                 || (kind == KIND_MILU_CANCEL && resumeLayer == 0)
-                || ((kind == KIND_WING_TYPE || kind == KIND_WING_MARK || kind == KIND_WING_DISMISS) && resumeLayer == 0)
+                || ((kind == KIND_WING_TYPE || kind == KIND_WING_MARK || kind == KIND_WING_DISMISS || kind == KIND_AIRDROP) && resumeLayer == 0)
                 || ((isLeafKind(kind) && kind != KIND_NOP || kind == KIND_SEND) && resumeLayer == 0)) {
             closeWheel();
             consumeHold = true;

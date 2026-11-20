@@ -35,6 +35,8 @@ public final class CampaignConfig {
         Map.entry("reinforcement_zero",25d),Map.entry("reinforcement_one",45d),Map.entry("reinforcement_two",30d),
         Map.entry("patrol_groups",2d),Map.entry("virtualize_delay",30d),Map.entry("spawn_gap",1d),
         Map.entry("prune_delay",300d),
+        // PA-4: enemy paratroop drop during a contested wave (1 = on), and how many jump.
+        Map.entry("airdrop_enabled",1d), Map.entry("airdrop_size",6d),
         // HUD warning zones (blocks): node search radar query range (FleetRound.PAC2) and PAC-3 MSE envelope.
         Map.entry("threat_radar",7200d),Map.entry("threat_pac",6500d),
         // 节点类型权重（建点与重建时随机）；每个存活打击节点让同控制区补员周期按 1/(1+strike_restock*n) 缩短。

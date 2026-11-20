@@ -26,6 +26,14 @@ public final class ParaZones {
         return zone;
     }
 
+    /** PA-4: drop one zone (the instance {@link #set} returned). False if it was not in the list. */
+    public static boolean remove(ResourceKey<Level> dim, ParaZone z) {
+        List<ParaZone> l = dim == null || z == null ? null : ZONES.get(dim);
+        if (l == null || !l.remove(z)) return false;
+        if (l.isEmpty()) ZONES.remove(dim);
+        return true;
+    }
+
     public static int clear(ResourceKey<Level> dim) {
         List<ParaZone> l = ZONES.remove(dim);
         return l == null ? 0 : l.size();

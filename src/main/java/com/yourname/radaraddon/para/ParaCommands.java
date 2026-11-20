@@ -1,7 +1,10 @@
 package com.yourname.radaraddon.para;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.yourname.radaraddon.radionet.AirdropCatalog;
+import com.yourname.radaraddon.radionet.AirdropOps;
 import com.yourname.radaraddon.crew.CrewSeatEntity;
 import com.yourname.radaraddon.crew.CrewSeats;
 import net.minecraft.commands.CommandSourceStack;
@@ -46,7 +49,14 @@ public final class ParaCommands {
                                 .then(Commands.argument("r", IntegerArgumentType.integer((int) ParaZones.R_MIN, (int) ParaZones.R_MAX))
                                         .executes(c -> zoneSet(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "r")))))
                         .then(Commands.literal("clear").executes(c -> zoneClear(c.getSource().getPlayerOrException())))
-                        .then(Commands.literal("list").executes(c -> zoneList(c.getSource().getPlayerOrException())))));
+                        .then(Commands.literal("list").executes(c -> zoneList(c.getSource().getPlayerOrException()))))
+                .then(Commands.literal("airdrop")
+                        .then(Commands.argument("n", IntegerArgumentType.integer(1, AirdropCatalog.SEATS))
+                                .executes(c -> airdrop(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "n"), null))
+                                .then(Commands.argument("x", DoubleArgumentType.doubleArg())
+                                        .then(Commands.argument("z", DoubleArgumentType.doubleArg())
+                                                .executes(c -> airdrop(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "n"),
+                                                        new Vec3(DoubleArgumentType.getDouble(c, "x"), 0, DoubleArgumentType.getDouble(c, "z")))))))));
     }
 
     /** Loaded paratroopers in every dimension. */
@@ -55,6 +65,26 @@ public final class ParaCommands {
         for (ServerLevel l : p.getServer().getAllLevels())
             for (Entity e : l.getAllEntities()) if (e instanceof ParatrooperEntity t && t.isAlive()) out.add(t);
         return out;
+    }
+
+    /** PA-4: {@code /radar_para airdrop <n> [x z]}. No coordinates uses the block the crosshair hits. Not paid. */
+    public static int airdrop(ServerPlayer p, int n, @javax.annotation.Nullable Vec3 xz) {
+        int iff = 0;
+        var near = com.yourname.radaraddon.radionet.RadioNetOps.findNear(p);
+        if (near != null) iff = near.iff;
+        if (iff <= 0) {
+            Object ship = com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipManagingPos(p.serverLevel(), p.blockPosition());
+            if (ship != null) iff = com.yourname.radaraddon.IffRegistry.get(p.serverLevel(), com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipId(ship));
+        }
+        Vec3 point = xz;
+        if (point == null) point = AirdropOps.lookPoint(p);
+        else {
+            double ground = com.yourname.radaraddon.ai.tac.GaDriver.groundAt(p.serverLevel(), point.x, point.z);
+            point = new Vec3(point.x, ground, point.z);
+        }
+        String msg = AirdropOps.summonAs(p, iff, point, n, false);
+        p.displayClientMessage(net.minecraft.network.chat.Component.literal(msg == null ? "" : msg), false);
+        return msg != null && msg.startsWith("§a") ? 1 : 0;
     }
 
     public static int spawn(ServerPlayer p, int n) {

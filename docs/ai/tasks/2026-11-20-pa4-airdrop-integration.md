@@ -194,6 +194,44 @@
 
 ## 6 结果（执行者填）
 
+工作区 `D:\5-pa4`，分支 `feat/pa4-airdrop`，基线 `integrate-20261014@1f6881fa1`。未部署三包。游戏进程未关、未热替换 jar。
+
+### A0 蓝图
+原料 `il_76.nbt` 是 102×26×81 的原版结构（结构方块单轴上限 48，贴不进去）。按测量把方块和原有方块实体写成 TAOV 蓝图 `default:para-transport`，没有进游戏摆。机头在高 Z（垂尾在低 Z，8 台推进 jet 朝南）。尾门在货舱低 Z 端，2 宽 × 2 高，门外 3 格补齐顶面半砖地板。
+
+`vscontrolcraft:ai_schematic` 在 Control Craft 2.25.6 里不是方块。照 `default-jh17`：方块是 `taov_core:ai_schematic`（朝北），方块实体 id 是 `vscontrolcraft:ai_schematic`，内部名 `para-transport`。
+
+离线：`check_pa4_blueprint.py` PASS（3035 块，钢索 47，舱长 47）。同一脚本读原料失败：缺 `schematicsKey`。`jar_ai_blueprint.py check` PASS，33 份，警告仍是旧的 `default-rseji-AGM`。`test_jar_ai_blueprint.py` 72 passed。实机 `/cai spawn` 未做。
+
+### A 运输机与命令
+`/radar_para airdrop <n> [x z]`（OP 2，不扣券）。电台与战役见 B、C。入座未完成前用飞控接管把速度按在 0，坐满并过 40 tick 后 `GaDriver.drop`。下线不删机、不退券。停服只清内存表。`AirSupportHulls` 只是船号集合，不会在重启时删船；本卡不新开存档键，所以重启后残留的运输机留在世界上，不退券。
+
+`test_pa4_drop_run.py`：PASS，变异 7 个全灭。基线（去掉 `GaDropRun.java`）javac 失败：`找不到符号 GaDropRun`（36 个错误）。
+
+### B 电台
+`RadioNetChannel` 4 → 5。新操作码 `OP_AIRDROP = 6`（`mission` = 人数，坐标沿用召唤的 x/y/z）。轮盘队友机层和地图队友机菜单各加「伞兵空投 ×12 · 60券」。破坏性：新客户端对旧服务端会被拒。合线部署前双端同 jar，完全退出再进。本段未部署。
+
+### C 战役
+`test_pa4_campaign.py`：PASS，变异 5 个全灭。据点争夺中、预算够、600 格内有非豁免玩家时占 1 次 `dispatched`。实机未做。
+
+### 编译
+`D:\5-pa4`，`GRADLE_USER_HOME=C:\Users\3k9s\.gradle`。768 MiB 的 Gradle 堆在 `reobfJar` 时 GC 抖动失败；同一次用 2048 MiB、`--offline` 通过（`gradle.properties` 已改回 768，未提交）：
+
+```
+> Task :checkAiSchematicIndex
+jar AI 蓝图 33 份
+> Task :reobfJar
+> Task :sealCores
+seal [D:\5-pa4\build\libs\early-warning-0.1.6.5.jar]
+Early Warning sealed kernel r key=c1cd4be4
+Early Warning sealed kernel p key=c1cd4be4
+Early Warning sealed kernel f key=c1cd4be4
+BUILD SUCCESSFUL in 2m 44s
+```
+
+产物未拷进整合包。`guard` 的速度下限约 30 m/s（巡航 55 × 0.55），通场 35 m/s 落在带内，没有改飞控。
+
+
 ## 7 风险与未知
 - GA 驾驶员能否把 35 m/s、离地 80 的直线航段飞稳，未验。若 `guard` 或飞控压不到 40 m/s 以下，停下报告，不自己改飞控或 PA-2 门限。
 - TAOV 模板能否带运兵座、钢索、跳伞灯方块实体生成到船上，未验：A0 实机先确认 `troopSeats` 能找到 6 个座、钢索 BE 存在，再往下做。
