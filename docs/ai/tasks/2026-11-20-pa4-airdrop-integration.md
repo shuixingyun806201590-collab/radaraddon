@@ -9,7 +9,7 @@
 - 审查：无（用户 11-20：取消审查）。每段交付贴编译输出、离线测试输出、实机截图与日志节选，整合会话核对后合线
 - 基线：`integrate-20261014@6f652b09` ｜ 分支名：`feat/pa4-airdrop`（三段在同一分支依次提交）
 - 部署：本卡不部署；合线后由 Grok 4.6 部署
-- 相关技术卡：[TK-019](../../工作经验/tech/TK-019-npc-walk-on-vs-hull.md)（不变量 1–11 全部适用）、[TK-017](../../工作经验/tech/TK-017-real-game-test-in-container.md)
+- 相关技术卡：[TK-019](../../../工作经验/tech/TK-019-npc-walk-on-vs-hull.md)（不变量 1–11 全部适用）、[TK-017](../../../工作经验/tech/TK-017-real-game-test-in-container.md)
 - 不许碰：`parachute/*`、`client/StaticLine*`、`client/Parachute*`（伞降会话）；`crew/*` 语义；`campaign/soldier/*`（soldier 会话，只调用公开方法）；任何 Registry ID、NBT 旧键、SavedData 旧键；主通道 `RadarAddonNetwork`
 - 共享文件（改前在交接登记 owner 与行范围）：`client/RadioWheelOverlay.java`、`client/worldmap/RadioNatoMenu.java`、`network/RadioNetOpPacket.java`、`network/RadioNetChannel.java`、`ai/tac/GaDriver.java`、`ai/tac/GaPilot.java`、`ai/tac/GaPlanner.java`、`ai/tac/GaPicture.java`、`campaign/contest/*`
 
