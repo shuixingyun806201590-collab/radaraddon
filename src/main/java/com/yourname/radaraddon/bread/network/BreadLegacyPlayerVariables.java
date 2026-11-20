@@ -37,7 +37,10 @@ public final class BreadLegacyPlayerVariables implements ICapabilitySerializable
 
 	@SubscribeEvent
 	public static void onAttach(AttachCapabilitiesEvent<Entity> event) {
-		if (event.getObject() instanceof Player player && !(player instanceof FakePlayer)) {
+		// The original mianbao jar still installed beside the port attaches its own provider under this very key:
+		// adding ours too throws "Duplicate Capability Key" for every player (user log 11-20). Its data is live then.
+		if (event.getObject() instanceof Player player && !(player instanceof FakePlayer)
+				&& !event.getCapabilities().containsKey(LEGACY_KEY)) {
 			event.addCapability(LEGACY_KEY, new BreadLegacyPlayerVariables(player));
 		}
 	}
