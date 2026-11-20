@@ -30,3 +30,4 @@ default-T72.nbt
 default-IFV.nbt
 default-IFVW.nbt
 default-jh17-cbu.nbt
+default-para-transport.nbt
