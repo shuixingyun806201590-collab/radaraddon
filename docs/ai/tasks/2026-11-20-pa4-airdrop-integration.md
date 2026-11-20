@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收不许删改，要改先在卡上申请（原文保留）。只写卡里列出的文件；卡里没写的设计问题停下来问，不自己定。
 
-- 状态：草稿（用户 11-20 指令：省 token，不开审卡）
+- 状态：已定，可开工（用户 11-20 拍板 Q1–Q5；省 token，不开审卡）
 - 来源：用户 11-20 经整合会话派单；前置 PA-1/2/3 已合 integrate
 - 执行：Grok 4.7 / xhigh（本机）；允许替代：无
 - 准入：能推 GitHub、本机 `compileJava` / `reobfJar --offline`、进整合包实机截图；做不到不许接
@@ -14,7 +14,7 @@
 - 共享文件（改前在交接登记 owner 与行范围）：`client/RadioWheelOverlay.java`、`client/worldmap/RadioNatoMenu.java`、`network/RadioNetOpPacket.java`、`network/RadioNetChannel.java`、`ai/tac/GaDriver.java`、`ai/tac/GaPilot.java`、`ai/tac/GaPlanner.java`、`ai/tac/GaPicture.java`、`campaign/contest/*`
 
 ## 1 目标与玩家可见结果
-- A：`/radar_para airdrop <n> [x z]` → 远处刷出一架运输机，机上已坐好 n 名伞兵；运输机飞到点上空，按 PA-2/3 流程红灯、绿灯、挨个出门、开伞、落地集合，归下令玩家（跟随 / 待命同 PA-3）；投完飞走，飞远后删船。
+- A：`/radar_para airdrop <n> [x z]`（n 1..12）→ 远处刷出一架运输机，机上已坐好 n 名伞兵；运输机飞到点上空，按 PA-2/3 流程红灯、绿灯、挨个出门、开伞、落地集合，归下令玩家（跟随 / 待命同 PA-3）；投完飞走，飞远后删船。
 - B：指挥电台轮盘与地图菜单多一项“伞兵空投”，选点下令效果同 A，付券、有冷却。
 - C：战役据点争夺（CZ-G）中，敌方可派运输机空投一队伞兵，集合后变成攻城步兵向据点推进；占用节点增援预算，不凭空增发。
 
@@ -54,20 +54,20 @@
 | `taov_core:ai_schematic` + `vscontrolcraft:ai_schematic` | 各 1 | 照 `default-jh17.nbt` 的摆法，朝北 |
 | `taov_core:schematic_anchor` | 1 | 照 `default-jh17.nbt` |
 | `vscontrolcraft:jet_rudder` | 2 | 尾翼两侧，照 jh17 的朝向（GA 驾驶员要靠它转向；试飞转不了弯再加，不改代码） |
-| `radaraddon:troop_seat` | 6 | 货舱地板两侧各 3 个，面朝舱中线，前后间距 2 格 |
+| `radaraddon:troop_seat` | 12 | 货舱地板两侧各 6 个，面朝舱中线，前后间距 2 格（舱长约 12 格；IL-76 机身 69 格长，按货舱实际长度从尾门往前排） |
 | `radaraddon:static_line_cable` | 贯通全舱 | 舱顶中线、沿 Z 一整条，从最前排座位上方一直到尾门内侧上方（舱内装饰绳只画到离钢索 LINE+1≈6 格内的人，见 PA-3 卡 §7） |
 | `radaraddon:jump_light` | 1 | 尾门内侧舱壁，人站门内看得见 |
 | 尾门开口 | 1 处 | 机尾货舱后端开一个 ≥ 2 宽 × 2 高的空洞（空气，不放门方块），门内外地板齐平；门外 3 格内不能有平尾、腹鳍挡路（TK-019 不变量 7–8；PA-3 M1 侧门限制） |
 | 舱内通道 | — | 座位到尾门一路 2 格净高、地板连续，无台阶、无梯子 |
 
-- 驾驶座：不加（TAOV AI 不坐人）。
+- 驾驶座：驾驶舱放 `create:black_seat` 2 个（正副驾驶位，面朝机头）。只作外观和玩家搭乘，AI 不用它；不要用 `radaraddon:crew_seat_*`（那是 CREW 车辆乘员座，会接管驾驶）。
 - 导出：TAOV AI 编辑流程保存 → 实例 `ai_schematics/` 下的文件 → `python tools/ai/jar_ai_blueprint.py add <文件> --type aircraft --weight 0 --namespace default --name para-transport` → `check`、`test_jar_ai_blueprint.py` 都 PASS → 提交 `.nbt`、`index.txt`、`bundled.json`。键 `default:para-transport` 与 `AirdropCatalog.BLUEPRINT` 一致。
 - 原料 `.nbt` 不进 jar（只在 asset 分支）。
 
 ### 3.1 新增 / 修改（全顶层类）
 | 文件 | 类型 | 职责 |
 |---|---|---|
-| `radionet/AirdropCatalog.java` | 新，纯常量（只 `java.lang`） | `BLUEPRINT="para-transport"`；`SEATS=6`；`COST=30`；`PER_PLAYER=1`；`COOLDOWN_TICKS=6000`；`DROP_AGL=80`；`DROP_SPEED=35`；`IP_DIST=1200`、`EXIT_DIST=1500`、`SPAWN_DIST=2400`；`ZONE_R=64`；`MAX_PASSES=2`；`GONE_DIST=3000`；`SEAT_HOLD_TICKS=40`；`MAX_RANGE=2100`（同队友机） |
+| `radionet/AirdropCatalog.java` | 新，纯常量（只 `java.lang`） | `BLUEPRINT="para-transport"`；`SEATS=12`；`COST_PER_SEAT=5`（一单 n 人付 5×n 券，满载 60）；`PER_PLAYER=1`；`COOLDOWN_TICKS=6000`；`DROP_AGL=80`；`DROP_SPEED=35`；`IP_DIST=1200`、`EXIT_DIST=1500`、`SPAWN_DIST=2400`；`ZONE_R=256`（= `ParaZones.R_MAX`：35 m/s 时弦长约 14 s，12 人每 20 刻一人约 12 s，一趟能投完）；`MAX_PASSES=2`；`GONE_DIST=3000`；`SEAT_HOLD_TICKS=40`；`MAX_RANGE=2100`（同队友机） |
 | `ai/tac/GaDropRun.java` | 新，纯（只 `TacV` 与 `java.lang`） | 航线与阶段：`INBOUND=0, RUN=1, EGRESS=2, GONE=3`；`ip(zone, heading)`、`exitPoint(zone, heading)`、`waypoint(phase, zone, heading)`；`step(phase, pos, zone, heading, passes, anyAboard)` → 新阶段；`speed(phase, cruise)`：RUN = `DROP_SPEED`，其余 = cruise；`agl(phase)` = `DROP_AGL` |
 | `ai/tac/GaDropOrder.java` | 新，状态 | `zone`（`TacV`）、`heading`（弧度）、`phase`、`passes`、`since`、`anyAboard`（由空投侧每秒写） |
 | `ai/tac/GaPilot.java` | 改 | 加字段 `GaDropOrder drop`（null = 非空投）；`:197` 附近 `p.drop = drop` |
@@ -81,7 +81,7 @@
 | `para/ParaCommands.java` | 改 | 追加 `/radar_para airdrop <n> [x z]`（OP 2）→ `AirdropOps.summonAs(p, iff, 点, n, false)`；不写坐标 = 准星落点 |
 | `network/RadioNetOpPacket.java` | 改（B） | 追加 `OP_AIRDROP=6`，工厂 `airdrop(radio, n, x, y, z)`（n 放 `mission` 字段，坐标沿用 summon 的字段）；分发 → `AirdropOps.summon` |
 | `network/RadioNetChannel.java` | 改（B） | `PROTOCOL` "4" → "5"；不加新包类 |
-| `client/RadioWheelOverlay.java` | 改（B） | 队友机层（:639 起）末尾追加一项“伞兵空投 ×6 · 30券”，点下后取准星落点（同 :890），发 `RadioNetOpPacket.airdrop(radio, 6, x, y, z)` |
+| `client/RadioWheelOverlay.java` | 改（B） | 队友机层（:639 起）末尾追加一项“伞兵空投 ×12 · 60券”，点下后取准星落点（同 :890），发 `RadioNetOpPacket.airdrop(radio, 12, x, y, z)` |
 | `client/worldmap/RadioNatoMenu.java` | 改（B） | 队友机菜单（:314 起）末尾追加同一项，发同一包 |
 | `campaign/CampaignAirdropRules.java` | 新，纯（C） | `wants(contested, wave, droppedThisWave, reinfReady, playersNear)`；`point(siteX, siteZ, nodeX, nodeZ)` = 据点中心朝本方节点方向 `OFFSET=150`；`heading(...)` = 从节点飞向据点 |
 | `campaign/CampaignAirdrop.java` | 新，胶水（C） | 每秒由 `CampaignContestGround` 调一次 `consider(l, d, site)`；集合完成后把伞兵换成攻城步兵 |
@@ -135,13 +135,13 @@
 **A 段：运输机 AI + 命令空投**
 0. **A0 蓝图**：
    - 离线 `tools/ai/para/check_pa4_blueprint.py`（读 jar 内 `default-para-transport.nbt`，复用 `jar_ai_blueprint.read_nbt`）断言：
-     - `troop_seat` = 6；`jump_light` = 1；`static_line_cable` ≥ 舱长 − 2；
+     - `troop_seat` = 12；`create:black_seat` = 2；`jump_light` = 1；`static_line_cable` ≥ 舱长 − 2；
      - 上表 AI 方块齐全；推进 jet 朝南；
      - 拿原料 `il_76.nbt` 跑同一脚本要失败（演示）。
    - `jar_ai_blueprint.py check` PASS。
    - 实机：
      - `/cai join default para-transport` + `/cai spawn default para-transport ~ ~60 ~80` → 船体完整、AI 网络在、能直飞 30 s 并转弯（截图 3 张）；
-     - 停在地面的同一蓝图上 `/radar_para board` 6 人能入座（截图）。
+     - 停在地面的同一蓝图上 `/radar_para board` 12 人能入座（截图）。
 1. 离线 `tools/ai/para/test_pa4_drop_run.py`（javac 真 `GaDropRun`、`AirdropCatalog`、`TacV`）：
    - IP、EXIT 在航线上，距离对；
    - 阶段 INBOUND→RUN 在 IP 300 m 内，RUN→EGRESS 过 EXIT；
@@ -150,10 +150,10 @@
    - 变异 ≥ 6 全杀；
    - 基线上运行失败（类不存在 / 断言失败，贴输出）。
 2. 编译：`compileJava` 与 `reobfJar --offline` 通过（贴末几行）。
-3. 实机（整合包，测试账号，隐藏 HUD），`/radar_para airdrop 6`，点在 1500 格外的平地：
-   - 截图：生成时舱内 6 人坐好；红灯起身；出门；空中 6 顶伞；落地集合；运输机离场；
-   - 日志：生成→入座 6/6→接管→RUN→`out of the door` ×6→EGRESS→删船；
-   - 落地伤害 0；集合收尾后 6 人 IDLE；玩家走近后跟随；
+3. 实机（整合包，测试账号，隐藏 HUD），`/radar_para airdrop 12`，点在 1500 格外的平地：
+   - 截图：生成时舱内 12 人坐好；红灯起身；出门；空中 12 顶伞；落地集合；运输机离场；
+   - 日志：生成→入座 12/12→接管→RUN→`out of the door` ×12（一趟投不完时第二趟补完）→EGRESS→删船；
+   - 落地伤害 0；集合收尾后 12 人 IDLE；玩家走近后跟随；
    - 收尾后 `ParaZones.in(dim)` 不再含该区。
 4. 反例（实机，日志或聊天截图）：
    - 点超出 2100 → 拒单、不扣券；
@@ -164,7 +164,7 @@
    - 飞行中 `/vs delete` 删运输机 → 机上的人开伞落地、伤害 0（K4），zone 被删。
 
 **B 段：电台下令**
-5. 轮盘和地图菜单各有“伞兵空投”一项（截图）。下令效果同验收 3，扣 30 券（截图前后余额）。
+5. 轮盘和地图菜单各有“伞兵空投 ×12 · 60券”一项（截图）。下令效果同验收 3，扣 60 券（截图前后余额）。
 6. 协议 5：新客户端连旧服务端被拒（日志 `RadioNetChannel` 版本不符），同版正常。
 
 **C 段：战役敌方空投**
@@ -201,9 +201,9 @@
 - `AirSupportHulls` 的重启处理是否覆盖运输机，见 3.2-7。
 - 敌方伞兵在空中仍是伞兵外观（村民脸），落地后才换成攻城步兵。
 
-## 8 拍板（用户；不答按默认）
-- Q1 运输机：用户 11-20 已给 IL-76（`asset/il76-transport@e3386c365`），按 3.0 拼成 `default:para-transport`。座位默认 6 个（与 PA-3 验证过的一趟人数一致）；要 12 座另说。
-- Q2 玩家价格与限额：默认 30 券一架次（6 人）；每人同时 1 架，冷却 5 分钟；伞兵落地归玩家，不回收、不退款。
-- Q3 敌方触发：默认只在据点争夺中、节点增援预算有余时，每个站点每波最多 1 次，占 1 次增援派遣；击落运输机不给战役奖励。
-- Q4 敌方伞兵落地后：默认集合完毕换成同等人数的攻城步兵（`SiegeInfantry.spawnContest`），目标是据点中心。
-- Q5 我方战役 AI 自动空投：默认不做，我方空投只由玩家电台下令。
+## 8 拍板（用户 11-20 已拍板）
+- Q1（用户 11-20 已定）：用用户的 IL-76，按 3.0 拼成 `default:para-transport`，含驾驶座。运兵座默认 12 个（按舱容；PA-3 只验过 6 人一趟，12 人靠 ZONE_R 256 与第二趟补投，A 段实机验）。
+- Q2 玩家价格与限额（用户 11-20：照默认，价格按座数比例）：每人 5 券，满载 12 人 60 券；每人同时 1 架，冷却 5 分钟；伞兵落地归玩家，不回收、不退款。
+- Q3 敌方触发（用户 11-20：照默认）：只在据点争夺中、节点增援预算有余时，每个站点每波最多 1 次，占 1 次增援派遣；击落运输机不给战役奖励。
+- Q4 敌方伞兵落地后（用户 11-20：照默认）：集合完毕换成同等人数的攻城步兵（`SiegeInfantry.spawnContest`），目标是据点中心。
+- Q5 我方战役 AI 自动空投（用户 11-20：照默认）：不做，我方空投只由玩家电台下令。
