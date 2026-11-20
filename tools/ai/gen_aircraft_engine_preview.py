@@ -173,29 +173,22 @@ def norm(v):
 
 
 def shade_rgb(rgb, face, rot):
-    """Four hard steps from how much the face looks up. Not a gradient, not a texture."""
+    """Minecraft face light from the Create comparison: top 1, north/south 0.8, east/west 0.6, bottom 0.5."""
     n = NORMAL[face]
     if rot and rot["angle"]:
         n = apply(n, {"angle": rot["angle"], "axis": rot["axis"], "origin": [0, 0, 0]})
     n = norm(n)
-    k = 0.34 + 0.66 * max(0.0, dot(n, norm(SHADE_LIGHT)))
-    if k > 0.84:
-        step = 1.0
-    elif k > 0.68:
-        step = 0.82
-    elif k > 0.52:
-        step = 0.66
-    else:
-        step = 0.52
-    return tuple(max(0, min(255, int(c * step))) for c in rgb)
+    up = 1.0 if n[1] >= 0 else 0.5
+    k = n[0] * n[0] * 0.6 + n[2] * n[2] * 0.8 + n[1] * n[1] * up
+    return tuple(max(0, min(255, int(c * k))) for c in rgb)
 
 
 def band(rgb, height):
-    """A light lip and a dark foot on the same face. One step each, so it cannot speckle."""
-    if height > 0.86:
-        return tuple(min(255, int(c * 1.08)) for c in rgb)
-    if height < 0.14:
-        return tuple(int(c * 0.88) for c in rgb)
+    """Create's 4-tone edge: one light lip, one darker foot, same color. Not a texture sample."""
+    if height > 0.82:
+        return tuple(min(255, int(c * 1.22)) for c in rgb)
+    if height < 0.18:
+        return tuple(max(0, int(c * 0.68)) for c in rgb)
     return rgb
 
 
@@ -268,7 +261,11 @@ def render(elements, view, size=400, scale=18.0, origin=(8, 8, 8), cube=False):
                     i = sy * size + sx
                     if z < zbuf[i]:
                         zbuf[i] = z
-                        pix[sx, sy] = rgb
+                        col = rgb
+                        if max(ya, yb, yc) - min(ya, yb, yc) > 0.6:
+                            h = ((w0 * ya + w1 * yb + w2 * yc) / inv - min(ya, yb, yc)) / (max(ya, yb, yc) - min(ya, yb, yc))
+                            col = band(rgb, h)
+                        pix[sx, sy] = col
 
     def screen(p):
         x, y, z = project(p)
