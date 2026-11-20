@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs" / "ai" / "assets" / "aircraft_engine_20261120"
 T22 = math.tan(math.radians(22.5))
 
-SHADE = {"up": 1.0, "down": 0.5, "north": 0.8, "south": 0.8, "east": 0.6, "west": 0.6}
+SHADE_LIGHT = (0.15, 1.0, 0.05)  # light comes from above and a little in front
 NORMAL = {
     "east": (1, 0, 0), "west": (-1, 0, 0), "up": (0, 1, 0), "down": (0, -1, 0),
     "south": (0, 0, 1), "north": (0, 0, -1),
@@ -173,17 +173,30 @@ def norm(v):
 
 
 def shade_rgb(rgb, face, rot):
+    """Four hard steps from how much the face looks up. Not a gradient, not a texture."""
     n = NORMAL[face]
     if rot and rot["angle"]:
         n = apply(n, {"angle": rot["angle"], "axis": rot["axis"], "origin": [0, 0, 0]})
-    ax = abs(n[0]), abs(n[1]), abs(n[2])
-    if ax[1] >= ax[0] and ax[1] >= ax[2]:
-        k = SHADE["up"] if n[1] >= 0 else SHADE["down"]
-    elif ax[2] >= ax[0]:
-        k = SHADE["north"]
+    n = norm(n)
+    k = 0.34 + 0.66 * max(0.0, dot(n, norm(SHADE_LIGHT)))
+    if k > 0.82:
+        step = 1.0
+    elif k > 0.64:
+        step = 0.78
+    elif k > 0.48:
+        step = 0.58
     else:
-        k = SHADE["east"]
-    return tuple(max(0, min(255, int(c * k))) for c in rgb)
+        step = 0.40
+    return tuple(max(0, min(255, int(c * step))) for c in rgb)
+
+
+def band(rgb, height):
+    """A light lip and a dark foot on the same face. One step each, so it cannot speckle."""
+    if height > 0.72:
+        return tuple(min(255, int(c * 1.18)) for c in rgb)
+    if height < 0.28:
+        return tuple(int(c * 0.72) for c in rgb)
+    return rgb
 
 
 def face_corners(e, face):
@@ -230,13 +243,17 @@ def render(elements, view, size=400, scale=18.0, origin=(8, 8, 8), cube=False):
         d = (p[0] - ox, p[1] - oy, p[2] - oz)
         return dot(d, right), dot(d, up), dot(d, forward)
 
-    def draw(s, rgb, bias):
+    def draw(s, ys, rgb, bias):
         (x0, y0, z0), (x1, y1, z1), (x2, y2, z2) = s
+        ya, yb, yc = ys
         area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
         if abs(area) < 1e-6:
             return
         if area > 0:
             x1, y1, z1, x2, y2, z2 = x2, y2, z2, x1, y1, z1
+            yb, yc = yc, yb
+        span = max(ya, yb, yc) - min(ya, yb, yc)
+        lo = min(ya, yb, yc)
         minx = max(0, int(math.floor(min(x0, x1, x2))))
         maxx = min(size - 1, int(math.ceil(max(x0, x1, x2))))
         miny = max(0, int(math.floor(min(y0, y1, y2))))
@@ -248,24 +265,41 @@ def render(elements, view, size=400, scale=18.0, origin=(8, 8, 8), cube=False):
                 w1 = (x2 - px) * (y0 - py) - (x0 - px) * (y2 - py)
                 w2 = (x0 - px) * (y1 - py) - (x1 - px) * (y0 - py)
                 if w0 <= 0 and w1 <= 0 and w2 <= 0:
-                    z = (w0 * z0 + w1 * z1 + w2 * z2) / (w0 + w1 + w2) + bias
+                    inv = w0 + w1 + w2
+                    z = (w0 * z0 + w1 * z1 + w2 * z2) / inv + bias
                     i = sy * size + sx
                     if z < zbuf[i]:
                         zbuf[i] = z
-                        pix[sx, sy] = rgb
+                        col = rgb
+                        if span > 0.8:
+                            h = ((w0 * ya + w1 * yb + w2 * yc) / inv - lo) / span
+                            col = band(rgb, h)
+                        pix[sx, sy] = col
 
     def screen(p):
         x, y, z = project(p)
         return (size / 2 + x * scale, size / 2 - y * scale, z)
 
+    def on_ground(p):
+        t = (0.15 - p[1]) / -1.0
+        return (p[0] + 0.55 * t, 0.15, p[2] + 0.2 * t)
+
+    shadow = hx("#14181c")
+    for e in elements:
+        for face in NORMAL:
+            world, _uvs = face_corners(e, face)
+            g = [screen(on_ground(p)) for p in world]
+            draw((g[0], g[1], g[2]), (0, 0, 0), shadow, 0.01)
+            draw((g[0], g[2], g[3]), (0, 0, 0), shadow, 0.01)
     for e in elements:
         bias = -0.002 if e.get("rot") else 0.0
         for face in NORMAL:
             world, _uvs = face_corners(e, face)
             rgb = shade_rgb(COLORS[e["mat"]], face, e.get("rot"))
+            ys = [p[1] for p in world]
             s = [screen(p) for p in world]
-            draw((s[0], s[1], s[2]), rgb, bias)
-            draw((s[0], s[2], s[3]), rgb, bias)
+            draw((s[0], s[1], s[2]), (ys[0], ys[1], ys[2]), rgb, bias)
+            draw((s[0], s[2], s[3]), (ys[0], ys[2], ys[3]), rgb, bias)
     if cube:
         dr = ImageDraw.Draw(img)
         verts = [(x, y, z) for x in (0, 16) for y in (0, 16) for z in (0, 16)]
@@ -279,7 +313,7 @@ def sheet():
     font = ImageFont.truetype(r"C:\Windows\Fonts\msyh.ttc", 26)
     small = ImageFont.truetype(r"C:\Windows\Fonts\msyh.ttc", 18)
     rows = (
-        ("A 涡扇", "八边直板，一面一个色。转 22.5°。", turbofan, 22.5, 18.0),
+        ("A 涡扇", "八边直板。上面亮、下面暗，脚下有影子。", turbofan, 22.5, 18.0),
         ("C 星型", "方柱加 45°，外圈直轨。四片宽桨。", radial, 45.0, 11.0),
     )
     views = (("斜视", "three", False, True), ("转半格", "three", True, False), ("进气", "front", False, False),
