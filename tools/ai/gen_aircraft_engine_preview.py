@@ -32,36 +32,14 @@ def hx(s):
     return tuple(int(s[i:i + 2], 16) for i in (0, 2, 4))
 
 
-def ramp(cols):
-    """16x16, four tones: seam, dark, base, edge. Same idea as the autoloader sheets."""
-    im = Image.new("RGBA", (16, 16))
-    px = im.load()
-    seam, dark, base, edge = cols
-    for y in range(16):
-        for x in range(16):
-            c = base
-            if y % 4 == 1:
-                c = dark
-            if x % 5 == 0:
-                c = tuple(min(255, v + 12) for v in base)
-            px[x, y] = c + (255,)
-    for i in range(16):
-        px[i, 0] = edge + (255,)
-        px[0, i] = edge + (255,)
-        px[i, 15] = dark + (255,)
-        px[15, i] = seam + (255,)
-    px[0, 15] = seam + (255,)
-    px[15, 0] = seam + (255,)
-    px[15, 15] = seam + (255,)
-    return im
-
-
-TEXTURES = {
-    "panel": ramp([(90, 96, 102), (150, 158, 164), (186, 192, 196), (214, 218, 220)]),
-    "steel": ramp([(52, 56, 60), (92, 98, 104), (132, 138, 144), (178, 184, 190)]),
-    "dark": ramp([(16, 18, 20), (28, 32, 36), (42, 46, 50), (70, 76, 82)]),
-    "olive": ramp([(52, 58, 36), (82, 92, 56), (110, 122, 76), (146, 158, 104)]),
-    "hot": ramp([(48, 32, 26), (92, 64, 48), (120, 84, 64), (150, 112, 90)]),
+# One flat color per face. A 16x16 sheet sampled per screen pixel on a turned face
+# breaks its 1px border into confetti. That mosaic is the preview, not the model.
+COLORS = {
+    "panel": hx("#c5ccd1"),
+    "steel": hx("#8d969e"),
+    "dark": hx("#2c3238"),
+    "olive": hx("#6d7a4e"),
+    "hot": hx("#6a5146"),
 }
 
 
@@ -118,6 +96,7 @@ def oct_tube(z0, z1, apothem, thick, mat):
     """Eight straight plates. Diagonals are the same plate turned ±45, like the hub."""
     a = apothem
     h = round(a * T22 * 2) / 2
+    hi = h
     out = [
         element((8 + a - thick, 8 - h, z0), (8 + a, 8 + h, z1), mat),
         element((8 - a, 8 - h, z0), (8 - a + thick, 8 + h, z1), mat),
@@ -125,7 +104,7 @@ def oct_tube(z0, z1, apothem, thick, mat):
         element((8 - h, 8 - a, z0), (8 + h, 8 - a + thick, z1), mat),
     ]
     for ang, y0 in ((45, 8 + a - thick), (-45, 8 + a - thick), (45, 8 - a), (-45, 8 - a)):
-        out.append(element((8 - h, y0, z0), (8 + h, y0 + thick, z1), mat, rot_z(ang)))
+        out.append(element((8 - hi, y0, z0), (8 + hi, y0 + thick, z1), mat, rot_z(ang)))
     return out
 
 
@@ -251,15 +230,13 @@ def render(elements, view, size=400, scale=18.0, origin=(8, 8, 8), cube=False):
         d = (p[0] - ox, p[1] - oy, p[2] - oz)
         return dot(d, right), dot(d, up), dot(d, forward)
 
-    def draw(s, uvs, rgb, tex):
+    def draw(s, rgb, bias):
         (x0, y0, z0), (x1, y1, z1), (x2, y2, z2) = s
-        (ua, va), (ub, vb), (uc, vc) = uvs
         area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
         if abs(area) < 1e-6:
             return
         if area > 0:
             x1, y1, z1, x2, y2, z2 = x2, y2, z2, x1, y1, z1
-            ub, vb, uc, vc = uc, vc, ub, vb
         minx = max(0, int(math.floor(min(x0, x1, x2))))
         maxx = min(size - 1, int(math.ceil(max(x0, x1, x2))))
         miny = max(0, int(math.floor(min(y0, y1, y2))))
@@ -271,29 +248,24 @@ def render(elements, view, size=400, scale=18.0, origin=(8, 8, 8), cube=False):
                 w1 = (x2 - px) * (y0 - py) - (x0 - px) * (y2 - py)
                 w2 = (x0 - px) * (y1 - py) - (x1 - px) * (y0 - py)
                 if w0 <= 0 and w1 <= 0 and w2 <= 0:
-                    z = (w0 * z0 + w1 * z1 + w2 * z2) / (w0 + w1 + w2)
+                    z = (w0 * z0 + w1 * z1 + w2 * z2) / (w0 + w1 + w2) + bias
                     i = sy * size + sx
                     if z < zbuf[i]:
-                        inv = w0 + w1 + w2
-                        u = (w0 * ua + w1 * ub + w2 * uc) / inv
-                        v = (w0 * va + w1 * vb + w2 * vc) / inv
-                        tex_px = tex.getpixel((int(u) % 16, int(v) % 16))
                         zbuf[i] = z
-                        pix[sx, sy] = tuple(max(0, min(255, int(tex_px[k] * rgb[k] / 255))) for k in range(3))
+                        pix[sx, sy] = rgb
 
     def screen(p):
         x, y, z = project(p)
         return (size / 2 + x * scale, size / 2 - y * scale, z)
 
     for e in elements:
-        tex = TEXTURES[e["mat"]]
+        bias = -0.002 if e.get("rot") else 0.0
         for face in NORMAL:
-            world, uvs = face_corners(e, face)
-            # shade stored as 0..255 multiplier in a fake rgb
-            k = shade_rgb((255, 255, 255), face, e.get("rot"))
+            world, _uvs = face_corners(e, face)
+            rgb = shade_rgb(COLORS[e["mat"]], face, e.get("rot"))
             s = [screen(p) for p in world]
-            draw((s[0], s[1], s[2]), (uvs[0], uvs[1], uvs[2]), k, tex)
-            draw((s[0], s[2], s[3]), (uvs[0], uvs[2], uvs[3]), k, tex)
+            draw((s[0], s[1], s[2]), rgb, bias)
+            draw((s[0], s[2], s[3]), rgb, bias)
     if cube:
         dr = ImageDraw.Draw(img)
         verts = [(x, y, z) for x in (0, 16) for y in (0, 16) for z in (0, 16)]
@@ -307,7 +279,7 @@ def sheet():
     font = ImageFont.truetype(r"C:\Windows\Fonts\msyh.ttc", 26)
     small = ImageFont.truetype(r"C:\Windows\Fonts\msyh.ttc", 18)
     rows = (
-        ("A 涡扇", "八边直板，16 像素贴图。转 22.5°。", turbofan, 22.5, 18.0),
+        ("A 涡扇", "八边直板，一面一个色。转 22.5°。", turbofan, 22.5, 18.0),
         ("C 星型", "方柱加 45°，外圈直轨。四片宽桨。", radial, 45.0, 11.0),
     )
     views = (("斜视", "three", False, True), ("转半格", "three", True, False), ("进气", "front", False, False),
