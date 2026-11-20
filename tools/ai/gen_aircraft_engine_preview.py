@@ -98,7 +98,8 @@ class Mesh:
             p01 = (cx + r0 * math.cos(a1), cy + r0 * math.sin(a1), z0)
             p11 = (cx + r1 * math.cos(a1), cy + r1 * math.sin(a1), z1)
             p10 = (cx + r1 * math.cos(a0), cy + r1 * math.sin(a0), z1)
-            self.quad(p00, p10, p11, p01, rgb)
+            # p00 -> p01 -> p11 -> p10 points outward (the other way lit the underside as a top face)
+            self.quad(p00, p01, p11, p10, rgb)
 
     def annulus(self, z, r_in, r_out, rgb, n=28, cx=8.0, cy=8.0, normal_z=1.0):
         for i in range(n):
@@ -157,19 +158,18 @@ def spin_z(p, deg, origin=(8.0, 8.0, 8.0)):
 
 
 def turbofan(spin=0.0):
-    """Fat lip and fan, then a taper down to a small nozzle. Blades overlap."""
+    """Straight barrel, lip at the front, a slow taper only at the tail. Blades overlap."""
     cowl, lip, dark, steel, hot = (hx(c) for c in ("#d7dde2", "#9aa3ab", "#1a1e22", "#c4ccd3", "#6a5146"))
     shell, rotor = Mesh(), Mesh()
-    # intake lip, then a cowl that actually gets narrower
-    shell.frustum(3.0, 4.3, 6.15, 6.15, lip)
-    shell.annulus(3.0, 4.7, 6.15, lip, normal_z=-1)
-    shell.frustum(4.3, 8.2, 5.55, 5.35, cowl)
-    shell.frustum(8.2, 11.4, 5.35, 4.15, cowl)
-    shell.frustum(11.4, 13.8, 4.15, 3.05, cowl)
-    shell.annulus(13.8, 1.7, 3.05, lip, normal_z=1)
-    shell.annulus(4.5, 1.5, 4.7, dark, normal_z=-1)
-    shell.frustum(12.4, 13.7, 1.15, 1.55, hot)
-    shell.box((6.5, 13.4, 6.2), (9.5, 15.6, 10.0), lip)  # pylon lug
+    shell.frustum(2.8, 3.8, 6.25, 5.7, lip)
+    shell.annulus(2.8, 4.9, 6.25, lip, normal_z=-1)
+    shell.frustum(3.8, 10.8, 5.7, 5.7, cowl)
+    shell.frustum(10.8, 13.4, 5.7, 4.85, cowl)
+    shell.frustum(13.4, 14.8, 4.85, 4.45, cowl)
+    shell.annulus(14.8, 2.5, 4.45, lip, normal_z=1)
+    shell.annulus(5.0, 1.6, 4.85, dark, normal_z=-1)
+    shell.frustum(13.6, 14.7, 1.35, 1.85, hot)
+    shell.box((7.55, 13.55, 4.8), (8.45, 15.9, 11.4), lip)
     # 18 wide blades, 20 degrees apart, about 32 degrees of chord, so they overlap
     blades = 18
     for i in range(blades):
@@ -197,6 +197,9 @@ def radial(spin=0.0):
     shell.frustum(6.6, 7.4, 3.45, 3.15, case, n=20)
     shell.annulus(6.6, 0.0, 3.45, case, n=20, normal_z=-1)
     shell.annulus(10.6, 0.0, 3.15, case, n=20, normal_z=1)
+    # a short ring ahead of the cylinders, and a reduction-gear nose, so the front is not an empty disk
+    shell.frustum(6.15, 7.15, 7.2, 6.85, case, n=28)
+    shell.annulus(6.15, 5.4, 7.2, case, n=28, normal_z=-1)
     for i in range(9):
         ang = math.radians(i * 40.0 - 90.0)
         d = (math.cos(ang), math.sin(ang), 0.0)
@@ -222,8 +225,10 @@ def radial(spin=0.0):
                 zbase + chord[2] * along,
             )
 
-        rotor.quad_both(corner(1.1, -1.3, 5.3), corner(6.7, -0.85, 5.15), corner(6.7, 0.85, 5.15), corner(1.1, 1.3, 5.3), prop)
-    rotor.frustum(4.3, 6.3, 1.25, 0.35, hub, n=16)
+        # tips at 16.5: about 2.4x the cylinder-head diameter, so the prop leaves the block
+        rotor.quad_both(corner(1.7, -1.15, 5.15), corner(16.5, -0.55, 4.85), corner(16.5, 0.55, 4.85), corner(1.7, 1.15, 5.15), prop)
+    rotor.frustum(3.7, 5.0, 0.35, 1.35, hub, n=16)
+    rotor.frustum(5.0, 6.5, 1.35, 1.85, hub, n=16)
     return shell, rotor
 
 
@@ -310,10 +315,10 @@ def sheet():
     font = ImageFont.truetype(r"C:\Windows\Fonts\msyh.ttc", 26)
     small = ImageFont.truetype(r"C:\Windows\Fonts\msyh.ttc", 18)
     engines = (
-        ("A 涡扇", "前粗后细，唇口，宽叶片互相压住。转的是叶片。", turbofan),
-        ("C 星型", "扁盘，9 缸带散热片，三片宽桨有扭角。", radial),
+        ("A 涡扇", "前段直筒，尾段慢收。转半个叶片。", turbofan, 10.0, 18.5),
+        ("C 星型", "桨大约是发动机的 2.4 倍，画出格子。转半个桨叶。", radial, 60.0, 8.6),
     )
-    views = (("斜视", "three", 0, True), ("转过", "three", 1, False), ("进气", "front", 0, False), ("侧面", "side", 0, False), ("喷口", "rear", 0, False))
+    views = (("斜视", "three", False, True), ("转半格", "three", True, False), ("进气", "front", False, False), ("侧面", "side", False, False), ("喷口", "rear", False, False))
     cell = 380
     head = 64
     gap = 10
@@ -321,13 +326,13 @@ def sheet():
     h = gap + len(engines) * (head + cell + gap)
     out = Image.new("RGB", (w, h), hx("#12161a"))
     draw = ImageDraw.Draw(out)
-    for row, (title, blurb, builder) in enumerate(engines):
+    for row, (title, blurb, builder, half, scale) in enumerate(engines):
         y = gap + row * (head + cell + gap)
         draw.text((gap, y), title, font=font, fill=hx("#e8eef2"))
         draw.text((gap + 150, y + 6), blurb, font=small, fill=hx("#9aa6b0"))
         for col, (label, view, spun, cube) in enumerate(views):
-            shell, rotor = builder(18.0 if spun else 0.0)
-            img = render((shell, rotor), view, size=cell, scale=18.5, show_cube=cube)
+            shell, rotor = builder(half if spun else 0.0)
+            img = render((shell, rotor), view, size=cell, scale=scale, show_cube=cube and row == 1)
             x = gap + col * (cell + gap)
             out.paste(img, (x, y + head - 20))
             draw.text((x + 10, y + head - 18), label, font=small, fill=hx("#c5d0d8"))
