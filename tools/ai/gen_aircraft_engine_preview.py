@@ -252,8 +252,6 @@ def render(elements, view, size=400, scale=18.0, origin=(8, 8, 8), cube=False):
         if area > 0:
             x1, y1, z1, x2, y2, z2 = x2, y2, z2, x1, y1, z1
             yb, yc = yc, yb
-        span = max(ya, yb, yc) - min(ya, yb, yc)
-        lo = min(ya, yb, yc)
         minx = max(0, int(math.floor(min(x0, x1, x2))))
         maxx = min(size - 1, int(math.ceil(max(x0, x1, x2))))
         miny = max(0, int(math.floor(min(y0, y1, y2))))
@@ -270,27 +268,24 @@ def render(elements, view, size=400, scale=18.0, origin=(8, 8, 8), cube=False):
                     i = sy * size + sx
                     if z < zbuf[i]:
                         zbuf[i] = z
-                        col = rgb
-                        if span > 0.8:
-                            h = ((w0 * ya + w1 * yb + w2 * yc) / inv - lo) / span
-                            col = band(rgb, h)
-                        pix[sx, sy] = col
+                        pix[sx, sy] = rgb
 
     def screen(p):
         x, y, z = project(p)
         return (size / 2 + x * scale, size / 2 - y * scale, z)
 
-    def on_ground(p):
-        t = (0.15 - p[1]) / -1.0
-        return (p[0] + 0.28 * t, 0.15, p[2] + 0.1 * t)
-
-    shadow = hx("#2a3036")
-    for e in elements:
-        for face in NORMAL:
-            world, _uvs = face_corners(e, face)
-            g = [screen(on_ground(p)) for p in world]
-            draw((g[0], g[1], g[2]), (0, 0, 0), shadow, 0.01)
-            draw((g[0], g[2], g[3]), (0, 0, 0), shadow, 0.01)
+    # one flat oval, a step darker than the floor. Not a projected silhouette, so the edge stays clean.
+    pad = ImageDraw.Draw(img)
+    floor = [screen((x, 0, z))[:2] for x, z in ((-6, -6), (22, -6), (22, 22), (-6, 22))]
+    pad.polygon(floor, fill=hx("#3e464e"))
+    cx, cy, _ = screen((8, 0.02, 8))
+    if view in ("front", "rear"):
+        ew, eh = 6.0 * scale, 1.3 * scale
+    elif view == "side":
+        ew, eh = 1.5 * scale, 6.0 * scale
+    else:
+        ew, eh = 6.4 * scale, 2.6 * scale
+    pad.ellipse((cx - ew, cy - eh, cx + ew, cy + eh), fill=hx("#343c44"))
     for e in elements:
         bias = -0.002 if e.get("rot") else 0.0
         for face in NORMAL:
@@ -313,7 +308,7 @@ def sheet():
     font = ImageFont.truetype(r"C:\Windows\Fonts\msyh.ttc", 26)
     small = ImageFont.truetype(r"C:\Windows\Fonts\msyh.ttc", 18)
     rows = (
-        ("A 涡扇", "八边直板。上面亮、下面暗，脚下有影子。", turbofan, 22.5, 18.0),
+        ("A 涡扇", "朝上亮、朝下暗。脚下一块干净的影子。", turbofan, 22.5, 18.0),
         ("C 星型", "方柱加 45°，外圈直轨。四片宽桨。", radial, 45.0, 11.0),
     )
     views = (("斜视", "three", False, True), ("转半格", "three", True, False), ("进气", "front", False, False),
