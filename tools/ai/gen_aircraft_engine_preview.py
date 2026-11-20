@@ -182,11 +182,11 @@ def shade_rgb(rgb, face, rot):
     if k > 0.84:
         step = 1.0
     elif k > 0.68:
-        step = 0.90
+        step = 0.82
     elif k > 0.52:
-        step = 0.80
+        step = 0.66
     else:
-        step = 0.70
+        step = 0.52
     return tuple(max(0, min(255, int(c * step))) for c in rgb)
 
 
@@ -284,8 +284,8 @@ def render(elements, view, size=400, scale=18.0, origin=(8, 8, 8), cube=False):
     elif view == "side":
         ew, eh = 1.5 * scale, 6.0 * scale
     else:
-        ew, eh = 6.4 * scale, 2.6 * scale
-    pad.ellipse((cx - ew, cy - eh, cx + ew, cy + eh), fill=hx("#343c44"))
+        ew, eh = 7.4 * scale, 3.1 * scale
+    pad.ellipse((cx - ew, cy - eh, cx + ew, cy + eh), fill=hx("#2a3138"))
     for e in elements:
         bias = -0.002 if e.get("rot") else 0.0
         for face in NORMAL:
