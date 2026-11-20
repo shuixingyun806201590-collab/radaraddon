@@ -27,7 +27,7 @@
 - 物理气室 / Fable（AIRC，session_01AcTM7RwTmU4xiUJQxVQZV1）：`feat/airc-p1`，用户 11-16 免复审、本会话自己合线。状态与运行待验见 [AIRC-3 卡](docs/ai/tasks/2026-11-16-airc3a-dry-cabins.md)；容器真 VS 见 [TK-017](工作经验/tech/TK-017-real-game-test-in-container.md)。
 - VS 高速 / Fable：[2](docs/ai/tasks/2026-11-18-vspeed2-physics-terrain-ahead.md)、[2b](docs/ai/tasks/2026-11-18-vspeed2b-many-fast-ships.md) 容器已验，待实测；DH：[A](docs/ai/tasks/2026-11-18-dh-a-server-companion.md)、[B](docs/ai/tasks/2026-11-18-dh-b-rough-ground.md)（新通道，两端同换；服务端放 DH）已并，待实测。
 
-- 机械肢 / Claude 履带会话（session_01VW7xkLwPrwWmSVYrcC7vs3）：LIMB-1–14（含新核心 PL-026、触手、控制站/头盔、爬行、14b）已合 integrate，未审，实机待验；limb_drive 协议 7；owner limb/* 与 `vs2/VsFootInducer`；共享只加 `CranePartRenderer`（改时顺手给炮塔测试台补替身）、`CraneRigServo.revert`、`vsr/ShipChunkGrowthResend`。
+- 机械肢 / Claude 履带会话（session_01VW7xkLwPrwWmSVYrcC7vs3）：LIMB-1–14（含新核心 PL-026、触手、控制站/头盔、爬行、14b/14c）已合 integrate，未审，实机待验；limb_drive 协议 7；owner limb/* 与 `vs2/VsFootInducer`；共享只加 `CranePartRenderer`（改时顺手给炮塔测试台补替身）、`CraneRigServo.revert`、`vsr/ShipChunkGrowthResend`。
 - CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1–P3、P3S、P3T A+B、座椅/下车/攀爬修复、炮塔视点、[PL-027](docs/ai/plans/PL-027-crew-autoloader-loader-20261118.md) L1 自动装弹机已合（实机待验）；L2 装填手取消（用户 11-19）；改 crew/* 须 CREW 同意；端口与殉爆统计归 TURRET，转盘归 CREW。
 - PA-3 交接（session_01AcTM7NZdmi9ipR4GN4CqEQ，owner para/*）：[PA-3](docs/ai/tasks/2026-11-18-para-p3-flow.md) 已合 integrate@87248eb8（实机待验：专用服、玩家自驾、多人、光影、偶发卡死）。
 - SFX-HIT/Opus：[SFX-HIT-1](docs/ai/tasks/2026-11-17-sfx-hit1-impact-audio.md)+[VFX-HIT-1](docs/ai/tasks/2026-11-18-vfx-hit1-impact-visuals.md)+[VFX-HIT-2](docs/ai/tasks/2026-11-18-vfx-hit2-decals-spall-shaders.md)已合；hitsfx=3；部署前按 SFX 卡§7 javap+`[HITSFX] active`。

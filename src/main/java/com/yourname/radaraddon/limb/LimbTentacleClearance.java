@@ -21,22 +21,37 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /**
  * LIMB-14 (user 11-19 「而且这个还老穿模 没有任何碰撞箱 为什么做不到物理或者说非预制动画效果？」): a tentacle's segments no
  * longer go through solid blocks - the world's, and its own hull's on a ship. Each tick, after its joints stepped (both
- * sides alike, chunks already loaded only), every segment's blocks are tried at their centre and 0.3 of a block out along
- * each of their own axes. A segment newly inside a solid block's collision shape first takes back one hinge - the nearest
+ * sides alike, chunks already loaded only), every segment's blocks are tried (LIMB-14: at their centre and 0.3 of a block
+ * out along each of their own axes; LIMB-14c: at their centre). A segment newly inside a solid block's collision shape first takes back one hinge - the nearest
  * to it that clears it, from itself toward the base - so it slides along the block while the other joints keep after
  * their targets; only when no single hinge clears it do all the hinges from the base up to it go back to where they were.
- * A segment already inside one a tick ago is not held (it may leave). The last segment (the claw's) is not tried: it has
- * to touch what it grips, presses on, or digs into, mobs on the ground included. (Real client V, first try: holding every
- * hinge up to the segment froze a tentacle reaching into a box on the ground 6.3 blocks short, the IK pushing on.)
- * There is no path planning: a tentacle held back too long in one task (LimbTentacle#PASS_AFTER, after the detour over
- * the block had its try) is let through for the rest of it rather than left stuck (real client L / S: a top arm reaching
- * down past its own hull's edge never got there).
+ * A segment already inside one a tick ago is held only if it goes deeper (more of its points inside; it may leave).
+ * (Real client V, first try: holding every hinge up to the segment froze a tentacle reaching into a box on the ground 6.3
+ * blocks short, the IK pushing on.)
+ * LIMB-14c (user 11-19 「这穿墙是无法解决了吗」, the screenshot: a brace far out on grass, the last segments half in the
+ * ground): every task is held now - strikes, braces, hangs and grips too (they were let through, and a long arm pressing a
+ * brace 2 blocks into the ground dragged its segments under) - and an arm held back long is no longer let through. The
+ * claw's segment is tried as well; its claw block at its centre only (the blades touch what they grip, press on or
+ * strike: up to half a block in - a brace's full push needs 0.3). The IK steers the segments round the blocks on its way
+ * ({@link #solidFor}, {@link #restCells}: LimbTentacleIK#solve), so a hold is the exception, not the way round.
+ * The hold looks at each block's centre only ({@link #INSET}); the IK keeps the faces clear.
  * Top-level class.
  */
 public final class LimbTentacleClearance {
-	/** How far from a block's centre the points tried lie, along its own axes (blocks): a graze is not a hit. */
-	public static final double INSET = 0.3;
-	private static final double[][] OFF = {{0, 0, 0}, {INSET, 0, 0}, {-INSET, 0, 0}, {0, INSET, 0}, {0, -INSET, 0}, {0, 0, INSET}, {0, 0, -INSET}};
+	/**
+	 * LIMB-14c: a segment's block is held back only when its centre would go (further) into a solid block - more than half of
+	 * it in: the hold is the backstop against a plain clip. Grazes and shallow contacts are the IK's to keep clear (its points
+	 * {@link #INSET_IK} out along each axis). (Real client Q: tried 0.3 out along the axes, an arm lying on the grass had one
+	 * more point touch at every step it took, every hinge was put back each tick and it lay there for good.)
+	 */
+	public static final double INSET = 0.0;
+	/** LIMB-14c: the IK's points lie this far out along each axis from a block's centre (it keeps the faces ~0.1 off). */
+	public static final double INSET_IK = 0.4;
+	private static final double[][] OFF_IK = offsets(INSET_IK), CENTRE = {{0, 0, 0}};
+
+	private static double[][] offsets(double d) {
+		return new double[][] {{0, 0, 0}, {d, 0, 0}, {-d, 0, 0}, {0, d, 0}, {0, -d, 0}, {0, 0, d}, {0, 0, -d}};
+	}
 
 	/** Server: joints put back last tick, by base (tests / traces). */
 	private static final java.util.Map<Long, Integer> HELD = new java.util.concurrent.ConcurrentHashMap<>();
@@ -51,7 +66,7 @@ public final class LimbTentacleClearance {
 		return WHAT.getOrDefault(base.asLong(), "");
 	}
 
-	/** Server: the tentacle at {@code base} was not tried this tick (a contact task, a stuck arm let through, parts out). */
+	/** Server: the tentacle at {@code base} was not tried this tick (parts out, or not driven by the core). */
 	static void idle(BlockPos base) {
 		HELD.remove(base.asLong());
 	}
@@ -79,20 +94,29 @@ public final class LimbTentacleClearance {
 			}
 			return 0;
 		}
-		List<List<double[]>> cells = cells(parts);
+		List<List<double[]>> cells = cells(parts, CENTRE);
 		Object ship = VsPhysics.shipAt(level, base);
 		double[][] before = LimbKinematics.solve(facing2d, hinges, old);
-		int m = Math.min(cells.size() - 1, before.length);   // the last (the claw's) segment free
-		boolean[] was = new boolean[m];
+		int m = Math.min(cells.size(), before.length);   // LIMB-14c: the claw's segment too (its claw block at the centre)
+		// LIMB-14c: how deep each segment's block centres are in solid blocks (blocks, summed); one may move as long as that
+		// does not grow (real client Q: counted as points in, an arm whose joint the hull's fall had pressed into the grass got
+		// one more point in with every way out it tried, and lay there)
+		LimbTentacleDepth dp = new LimbTentacleDepth(solidFor(level, ship, base));
+		double[] was = new double[m];
+		java.util.Map<Long, Integer> stuckMap = level.isClientSide() ? STUCK_CLIENT : STUCK_SERVER;
+		boolean freeIn = stuckMap.getOrDefault(base.asLong(), 0) >= UNSTICK_AFTER;
 		for (int k = 0; k < m; k++) {
-			was[k] = hits(level, ship, base, before[k], cells.get(k));
+			was[k] = dp.of(before[k], cells.get(k));
+			if (freeIn && was[k] > 0.0) {
+				was[k] = Double.POSITIVE_INFINITY;   // stuck in already (the hull fell on it): free to work its way out
+			}
 		}
 		int held = 0;
 		for (int round = 0; round < 2 * m; round++) {
 			double[][] pose = LimbKinematics.solve(facing2d, hinges, s.values());
 			int k = -1;
 			for (int q = 0; q < m && q < pose.length; q++) {
-				if (!was[q] && hits(level, ship, base, pose[q], cells.get(q))) {
+				if (dp.of(pose[q], cells.get(q)) > was[q] + DEEPER) {
 					k = q;
 					break;
 				}
@@ -117,7 +141,7 @@ public final class LimbTentacleClearance {
 				double[][] tried = LimbKinematics.solve(facing2d, hinges, s.values());
 				boolean clear = true;
 				for (int q = h; q <= k && q < tried.length && clear; q++) {
-					clear = was[q] || !hits(level, ship, base, tried[q], cells.get(q));
+					clear = dp.of(tried[q], cells.get(q)) <= was[q] + DEEPER;
 				}
 				if (clear) {
 					fix = h;
@@ -132,8 +156,14 @@ public final class LimbTentacleClearance {
 			// the arm stood still for good)
 			held += fix >= 0 ? slid + pin(s, smooth, n, old, 2 * fix, Math.min(n, 2 * fix + 2)) : pin(s, smooth, n, old, 0, Math.min(n, 2 * k + 2));
 		}
-		if (anyNew(s, facing2d, hinges, level, ship, base, cells, was, m)) {
+		if (anyNew(s, facing2d, hinges, dp, cells, was, m)) {
 			held += pin(s, smooth, n, old, 0, n);   // still into a block after every round: the whole step back
+		}
+		// LIMB-14c: every joint put back tick after tick - counted (a segment in already is let work its way out after UNSTICK_AFTER)
+		if (held >= n) {
+			stuckMap.merge(base.asLong(), 1, (a, b) -> Math.min(a + b, 1 << 20));
+		} else {
+			stuckMap.remove(base.asLong());
 		}
 		if (!level.isClientSide()) {
 			if (held > 0) {
@@ -160,28 +190,43 @@ public final class LimbTentacleClearance {
 		return c;
 	}
 
-	/** Any tried segment newly inside a block in the servo's pose now. */
-	private static boolean anyNew(CraneRigServo s, int facing2d, int[][] hinges, Level level, @Nullable Object ship, BlockPos base,
-			List<List<double[]>> cells, boolean[] was, int m) {
+	/** Any tried segment deeper in blocks in the servo's pose now. */
+	private static boolean anyNew(CraneRigServo s, int facing2d, int[][] hinges, LimbTentacleDepth dp, List<List<double[]>> cells, double[] was, int m) {
 		double[][] pose = LimbKinematics.solve(facing2d, hinges, s.values());
 		for (int q = 0; q < m && q < pose.length; q++) {
-			if (!was[q] && hits(level, ship, base, pose[q], cells.get(q))) {
+			if (dp.of(pose[q], cells.get(q)) > was[q] + DEEPER) {
 				return true;
 			}
 		}
 		return false;
 	}
 
-	/** Each part's blocks (but the claw) as their offsets from the part's pivot cell. */
-	private static List<List<double[]>> cells(List<CranePartEntity> parts) {
+	/** LIMB-14c: a segment held back when its blocks' depth in solid blocks grows more than this in a tick (blocks). */
+	public static final double DEEPER = 0.02;
+	/**
+	 * LIMB-14c: every joint put back this many ticks in a row - a segment already in a block (the hull fell or tipped onto
+	 * the arm: VS does not push the parts) is no longer held, so the arm works its way out instead of lying there for good
+	 * (real client Q: the hull, dropped and tipped, lay on its own claw - all 20 joints put back each tick). A segment still
+	 * outside stays held.
+	 */
+	public static final int UNSTICK_AFTER = 40;
+	private static final java.util.Map<Long, Integer> STUCK_SERVER = new java.util.concurrent.ConcurrentHashMap<>();
+	private static final java.util.Map<Long, Integer> STUCK_CLIENT = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/**
+	 * Each part's points tried, as offsets from the part's pivot cell: every block's centre and {@code off} out along its
+	 * axes; a claw block's centre only (LIMB-14c).
+	 */
+	private static List<List<double[]>> cells(List<CranePartEntity> parts, double[][] off) {
 		List<List<double[]>> out = new ArrayList<>(parts.size());
 		for (CranePartEntity e : parts) {
 			List<double[]> list = new ArrayList<>();
 			Contraption c = e == null ? null : e.getContraption();
 			if (c != null) {
 				for (Map.Entry<BlockPos, StructureTemplate.StructureBlockInfo> b : c.getBlocks().entrySet()) {
-					if (!(b.getValue().state().getBlock() instanceof LimbClawBlock)) {
-						list.add(new double[] {b.getKey().getX(), b.getKey().getY(), b.getKey().getZ()});
+					double[][] d = b.getValue().state().getBlock() instanceof LimbClawBlock ? CENTRE : off;
+					for (double[] o : d) {
+						list.add(new double[] {b.getKey().getX() + o[0], b.getKey().getY() + o[1], b.getKey().getZ() + o[2]});
 					}
 				}
 			}
@@ -190,29 +235,165 @@ public final class LimbTentacleClearance {
 		return out;
 	}
 
-	/** Part pose {@code p} (relative to the base: anchor x y z, rotation x y z w): any of its blocks in a solid one. */
-	private static boolean hits(Level level, @Nullable Object ship, BlockPos base, double[] p, List<double[]> cells) {
-		if (cells.isEmpty()) {
+	/**
+	 * LIMB-14c: whether a block centre of the tentacle at {@code base} (joint angles {@code values}) is in a solid block - the
+	 * own hull or the world (real client Q: the hull let go of the heavier ship it hung on fell onto its own arm, and the
+	 * stand-by pose then drove the arm on into the ground).
+	 */
+	public static boolean buried(Level level, @Nullable Object ship, BlockPos base, int facing2d, int[][] hinges, double[] values, List<CranePartEntity> parts) {
+		if (parts.isEmpty() || hinges.length == 0) {
 			return false;
 		}
-		double[] q = {p[3], p[4], p[5], p[6]};
-		double ax = base.getX() + p[0] + 0.5, ay = base.getY() + p[1] + 0.5, az = base.getZ() + p[2] + 0.5;
-		for (double[] c : cells) {
-			for (double[] d : OFF) {
-				double[] r = CraneRigMath.rotate(q, c[0] + d[0], c[1] + d[1], c[2] + d[2]);
-				double x = ax + r[0], y = ay + r[1], z = az + r[2];
-				if (solid(level, x, y, z)) {
-					return true;   // the world (off a ship) or the own hull (a ship's shipyard)
-				}
-				if (ship != null) {
-					Vec3 w = VsPhysics.pointToWorld(ship, new Vec3(x, y, z), false);
-					if (w != null && solid(level, w.x, w.y, w.z)) {
-						return true;   // the world under / beside the ship
-					}
-				}
+		List<List<double[]>> cells = cells(parts, CENTRE);
+		double[][] pose = LimbKinematics.solve(facing2d, hinges, values);
+		LimbTentacleDepth dp = new LimbTentacleDepth(solidFor(level, ship, base));
+		for (int k = 0; k < Math.min(cells.size(), pose.length); k++) {
+			if (dp.of(pose[k], cells.get(k)) > BURIED) {
+				return true;
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * LIMB-14c: deeper than this (blocks, a part's block centres summed) a part counts as buried - any depth (real client Q:
+	 * five centres 0.003 into the grass were left there).
+	 */
+	public static final double BURIED = 0.0;
+
+	/**
+	 * LIMB-14c: the IK's sample points of each part (LimbTentacleIK#solve), rest frame relative to the base block's corner:
+	 * every block's centre and {@link #INSET_IK} out along its axes, a claw block's centre. Null without parts.
+	 */
+	@Nullable
+	public static double[][][] restCells(int facing2d, int[][] hinges, List<CranePartEntity> parts) {
+		if (parts.isEmpty() || hinges.length == 0) {
+			return null;
+		}
+		List<List<double[]>> cells = cells(parts, OFF_IK);
+		double[][][] out = new double[Math.min(cells.size(), hinges.length)][][];
+		for (int k = 0; k < out.length; k++) {
+			// a part's block at contraption cell c rests at its anchor cell + 0.5 + c (LimbKinematics#solve / #carry)
+			int[] a = LimbKinematics.anchorCell(facing2d, hinges[k]);
+			List<double[]> l = cells.get(k);
+			out[k] = new double[l.size()][];
+			for (int i = 0; i < l.size(); i++) {
+				double[] c = l.get(i);
+				out[k][i] = new double[] {a[0] + 0.5 + c[0], a[1] + 0.5 + c[1], a[2] + 0.5 + c[2]};
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * LIMB-14c: the solid round the tentacle at {@code base} for its IK this tick - the own hull (or the world, off a ship)
+	 * and, on a ship, the world under it - with the way out of a block (its collision box's nearest face that is open, in the
+	 * limb's frame). Block shapes read once a call.
+	 */
+	public static LimbTentacleSolid solidFor(Level level, @Nullable Object ship, BlockPos base) {
+		it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<AABB[]> own = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+		it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<AABB[]> world = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+		// the ship's frame read once (four points; pointToWorld itself inverts the transform a call): shipyard -> world as
+		// o + M * (p - base), world directions back by M's inverse
+		double[] m = ship == null ? null : frame(ship, base);
+		return (x, y, z) -> {
+			double px = base.getX() + x, py = base.getY() + y, pz = base.getZ() + z;
+			double[] o = out(level, own, px, py, pz);
+			if (o != null || m == null) {
+				return o;
+			}
+			double wx = m[0] + m[3] * x + m[4] * y + m[5] * z, wy = m[1] + m[6] * x + m[7] * y + m[8] * z, wz = m[2] + m[9] * x + m[10] * y + m[11] * z;
+			double[] ow = out(level, world, wx, wy, wz);
+			if (ow == null) {
+				return null;
+			}
+			double dx = m[12] * ow[0] + m[13] * ow[1] + m[14] * ow[2], dy = m[15] * ow[0] + m[16] * ow[1] + m[17] * ow[2],
+					dz = m[18] * ow[0] + m[19] * ow[1] + m[20] * ow[2];
+			double l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+			return l < 1.0e-9 ? null : new double[] {dx / l, dy / l, dz / l, ow[3]};
+		};
+	}
+
+	/**
+	 * Ship {@code ship}'s frame at {@code base}: {ox, oy, oz (base's world point), M row by row (shipyard step -> world),
+	 * M's inverse row by row}; null when unreadable.
+	 */
+	@Nullable
+	private static double[] frame(Object ship, BlockPos base) {
+		Vec3 o = VsPhysics.pointToWorld(ship, new Vec3(base.getX(), base.getY(), base.getZ()), false);
+		Vec3 ex = VsPhysics.pointToWorld(ship, new Vec3(base.getX() + 1, base.getY(), base.getZ()), false);
+		Vec3 ey = VsPhysics.pointToWorld(ship, new Vec3(base.getX(), base.getY() + 1, base.getZ()), false);
+		Vec3 ez = VsPhysics.pointToWorld(ship, new Vec3(base.getX(), base.getY(), base.getZ() + 1), false);
+		if (o == null || ex == null || ey == null || ez == null) {
+			return null;
+		}
+		double a = ex.x - o.x, b = ey.x - o.x, c = ez.x - o.x, d = ex.y - o.y, e = ey.y - o.y, f = ez.y - o.y, g = ex.z - o.z, h = ey.z - o.z, k = ez.z - o.z;
+		double det = a * (e * k - f * h) - b * (d * k - f * g) + c * (d * h - e * g);
+		if (!(Math.abs(det) > 1.0e-12)) {
+			return null;
+		}
+		return new double[] {o.x, o.y, o.z, a, b, c, d, e, f, g, h, k, (e * k - f * h) / det, (c * h - b * k) / det, (b * f - c * e) / det,
+				(f * g - d * k) / det, (a * k - c * g) / det, (c * d - a * f) / det, (d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det};
+	}
+
+	/** The way out of the collision box holding point (x, y, z): {nx, ny, nz, depth} to its nearest open face; null: free. */
+	@Nullable
+	private static double[] out(Level level, it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<AABB[]> cache, double x, double y, double z) {
+		BlockPos pos = BlockPos.containing(x, y, z);
+		double lx = x - pos.getX(), ly = y - pos.getY(), lz = z - pos.getZ();
+		AABB in = null;
+		for (AABB b : boxes(level, cache, pos)) {
+			if (b.contains(lx, ly, lz)) {
+				in = b;
+				break;
+			}
+		}
+		if (in == null) {
+			return null;
+		}
+		double[][] faces = {{1, 0, 0, in.maxX - lx}, {-1, 0, 0, lx - in.minX}, {0, 1, 0, in.maxY - ly}, {0, -1, 0, ly - in.minY}, {0, 0, 1, in.maxZ - lz},
+				{0, 0, -1, lz - in.minZ}};
+		java.util.Arrays.sort(faces, java.util.Comparator.comparingDouble(f -> f[3]));
+		for (double[] f : faces) {
+			double s = f[3] + 0.02;
+			if (!inBox(level, cache, x + f[0] * s, y + f[1] * s, z + f[2] * s)) {
+				return new double[] {f[0], f[1], f[2], f[3]};
+			}
+		}
+		return new double[] {0, 1, 0, in.maxY - ly + 1.0};   // buried: up
+	}
+
+	private static boolean inBox(Level level, it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<AABB[]> cache, double x, double y, double z) {
+		BlockPos pos = BlockPos.containing(x, y, z);
+		double lx = x - pos.getX(), ly = y - pos.getY(), lz = z - pos.getZ();
+		for (AABB b : boxes(level, cache, pos)) {
+			if (b.contains(lx, ly, lz)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static final AABB[] NONE = new AABB[0];
+
+	/** The block's collision boxes (block-local), loaded chunks only; cached by position. */
+	private static AABB[] boxes(Level level, it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<AABB[]> cache, BlockPos pos) {
+		long key = pos.asLong();
+		AABB[] b = cache.get(key);
+		if (b != null) {
+			return b;
+		}
+		b = NONE;
+		if (!level.isOutsideBuildHeight(pos)) {
+			LevelChunk ch = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+			BlockState st = ch == null ? null : ch.getBlockState(pos);
+			if (st != null && !st.isAir()) {
+				VoxelShape sh = st.getCollisionShape(level, pos);
+				b = sh.isEmpty() ? NONE : sh.toAabbs().toArray(new AABB[0]);
+			}
+		}
+		cache.put(key, b);
+		return b;
 	}
 
 	/** Traces: the first block segment pose {@code p} is in, and whether the world's or the hull's. */
@@ -220,8 +401,8 @@ public final class LimbTentacleClearance {
 		double[] q = {p[3], p[4], p[5], p[6]};
 		double ax = base.getX() + p[0] + 0.5, ay = base.getY() + p[1] + 0.5, az = base.getZ() + p[2] + 0.5;
 		for (double[] c : cells) {
-			for (double[] d : OFF) {
-				double[] r = CraneRigMath.rotate(q, c[0] + d[0], c[1] + d[1], c[2] + d[2]);
+			{
+				double[] r = CraneRigMath.rotate(q, c[0], c[1], c[2]);
 				double x = ax + r[0], y = ay + r[1], z = az + r[2];
 				if (solid(level, x, y, z)) {
 					return "hull/own " + level.getBlockState(BlockPos.containing(x, y, z)).getBlock() + " at " + BlockPos.containing(x, y, z).toShortString();
