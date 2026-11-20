@@ -363,3 +363,11 @@
 - 构建提交 f7b82e21b097711cd62f3fb3a9ac0c6f49d29aad。离线 reobfJar 与 sealCores 通过，2m5s。版本、提交、CRC、封存、命令类入包及安装哈希通过。日志 D:/5-package-20261121-r2-build.log。
 - 本轮新增 radar_cruise 命令的实际运行待验，专服未同步，既有全局模型扫描1318问题保留。未把编译计作飞行行为实测。
 - 产物 build/release-candidates/0.1.6.6-f7b82e21b/early-warning-0.1.6.6.jar，SHA256 B8846D2F8C4F41CB0CBBC3C3D0F323D077FDB0E7F26BA4AFBE92766429B7E4BD。已原子覆盖海猴，旧包备份 radaraddon-backups/20261121-010416。
+
+
+## 11-21 整合 45f10024a，海猴 0.1.6.6
+
+- 构建提交 37bbb0c96b8483d6134146d42ecb32b0a4cd0f22。离线 reobfJar 与 sealCores 通过，2m35s。版本、提交、CRC、封存和安装哈希通过。日志 D:/5-package-20261121-r3-final-build.log。
+- 前两次构建虽完成，包内 commit=unknown/dirty=true，均被交付检查拒绝，未部署。Gradle Git 探针复现 missing config value GIT_CONFIG_VALUE_0；仅清理构建进程 GIT_CONFIG_* 环境变量后，原源码重编产生正确提交与 dirty=false。证据 D:/5-package-20261121-git-probe.log，未改系统配置或源码。
+- 新增 radar_cruise opt off/on 与 stats 的游戏行为、VS物理与性能仍待实测。既有全局模型贴图扫描1318问题未处理，专服未同步。
+- 产物 build/release-candidates/0.1.6.6-37bbb0c96/early-warning-0.1.6.6.jar，SHA256 15909A54620B4294B7FBD51D63B708560C7B576D4DD2FD2DB53AD74B0433A06E。已按用户授权直接原子覆盖海猴，旧包备份 radaraddon-backups/20261121-013114，旧哈希 B8846D2F8C4F41CB0CBBC3C3D0F323D077FDB0E7F26BA4AFBE92766429B7E4BD。各端同包重启后生效。
