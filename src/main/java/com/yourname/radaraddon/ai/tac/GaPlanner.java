@@ -139,6 +139,7 @@ public final class GaPlanner {
 	}
 
 	static GaCommand decide(GaPicture p, GaMemory m) {
+		if (p.drop != null) return GaDropRun.command(p, m);
 		if (m.anchor == null) m.anchor = p.pos;
 		TacV nose = p.nose.unit().len() < 0.5 ? new TacV(0, 0, 1) : p.nose.unit();
 		boolean flare = false;

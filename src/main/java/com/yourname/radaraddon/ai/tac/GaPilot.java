@@ -112,6 +112,8 @@ public final class GaPilot {
 	GaTarget fixed;
 	/** PL-014 R6: set only for a player-summoned friendly support aircraft (GaDriver.support); null for every other pilot. */
 	GaSupport support;
+	/** PA-4: set only for a paratroop transport. Null flies the attack planner. */
+	GaDropOrder drop;
 	private boolean gone;
 
 	GaPilot(long shipId, int loadout) {
@@ -139,8 +141,13 @@ public final class GaPilot {
 		if (!TacSense.own(l, ship, tp)) return;
 		if (ticks % 5 == 1) AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship)); // physics terrain ahead (AiFarKeep.terrain)
 		Vec3 own = new Vec3(tp.pos.x, tp.pos.y, tp.pos.z), nose = new Vec3(tp.nose.x, tp.nose.y, tp.nose.z);
-		if (ticks % SCAN_EVERY == 1) seen = support != null ? GaSupport.scan(l, ship, shipId, own, support) : GaSense.scan(l, ship, shipId, own);
-		pick(l, own);
+		if (drop != null) {
+			seen = java.util.List.of();
+			target = null;
+		} else {
+			if (ticks % SCAN_EVERY == 1) seen = support != null ? GaSupport.scan(l, ship, shipId, own, support) : GaSense.scan(l, ship, shipId, own);
+			pick(l, own);
+		}
 		// AGM first lock: the pass target when it is a VS hull, else the nearest VS hull in range
 		GaTarget agmT = target != null && target.shipId > 0 ? target : null;
 		for (GaTarget g : seen) {
@@ -195,6 +202,7 @@ public final class GaPilot {
 		p.blocked = blocked;
 		p.breakSide = breakSide;
 		p.cruise = cruise;
+		p.drop = drop;
 		p.hasTarget = target != null;
 		if (target != null) {
 			p.tpos = TacSense.v(target.pos);

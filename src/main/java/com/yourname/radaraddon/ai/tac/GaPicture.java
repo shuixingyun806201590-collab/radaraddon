@@ -63,4 +63,6 @@ public final class GaPicture {
 	 * slots (a lead), or never starts one of its own (a wingman: the lead's run starts it).
 	 */
 	public boolean hold;
+	/** PA-4: set for a paratroop transport. Null for every other aircraft. The planner flies {@link GaDropRun} and does not attack. */
+	public GaDropOrder drop;
 }

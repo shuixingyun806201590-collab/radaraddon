@@ -40,6 +40,8 @@ public final class GaDriver {
 	private static final Set<Long> ADOPTED = new HashSet<>();
 	/** PL-014 R6: player-summoned friendly support hulls (GaSupport); the scan leaves them alone, never in a formation. */
 	private static final Set<Long> SUPPORT = new HashSet<>();
+	/** PA-4: paratroop transports. The scan leaves them alone; {@link #drop} flies the run. */
+	private static final Set<Long> DROP = new HashSet<>();
 	/** Formations (GF-1), one book per world; re-sorted every FLIGHT_EVERY ticks, the wing states every tick. */
 	private static final Map<String, GaFlightBook> BOOKS = new HashMap<>();
 	static final long FLIGHT_EVERY = 20;
@@ -107,7 +109,7 @@ public final class GaDriver {
 			java.util.List<GaFlightMember> now = new java.util.ArrayList<>();
 			for (Map.Entry<Long, GaPilot> row : PILOTS.entrySet()) {
 				GaPilot p = row.getValue();
-				if (!world.equals(WORLD.get(row.getKey())) || p.last == null || p.fixed != null || p.support != null) continue;
+				if (!world.equals(WORLD.get(row.getKey())) || p.last == null || p.fixed != null || p.support != null || p.drop != null) continue;
 				String zone = CampaignAiPilots.zone(row.getKey());
 				now.add(new GaFlightMember(row.getKey(), GaFlight.family(p.loadout), zone == null ? "free" : zone, p.last.pos, !GaFlight.busy(p.memory.phase)));
 			}
@@ -222,6 +224,48 @@ public final class GaDriver {
 	}
 
 	/**
+	 * PA-4: fly transport {@code sid} at {@code zone} on heading {@code headingDeg} (degrees, 0 = +Z).
+	 * Null means this driver has the hull. The run starts immediately ({@link GaDropOrder#since}).
+	 */
+	public static String drop(ServerLevel l, long sid, net.minecraft.world.phys.Vec3 zone, double headingDeg) {
+		if (zone == null || !Double.isFinite(zone.x) || !Double.isFinite(zone.z) || !Double.isFinite(headingDeg)) return "空投点无效";
+		Object ship = VsPhysics.shipById(l, sid);
+		if (ship == null || !VS2ReflectionHelper.isShipInDimension(ship, l)) return "船未加载或不在本维度";
+		if (PILOTS.containsKey(sid)) return DROP.contains(sid) ? null : "已由其他对地攻击任务驾驶";
+		String no = refusal(l, ship, sid);
+		if (no != null) return no;
+		GaPilot p = new GaPilot(sid, 0);
+		GaDropOrder order = new GaDropOrder(new TacV(zone.x, zone.y, zone.z), Math.toRadians(headingDeg));
+		order.since = l.getGameTime() / 20.0;
+		order.anyAboard = true;
+		p.drop = order;
+		PILOTS.put(sid, p);
+		WORLD.put(sid, TaovAirFlightBridge.worldKey(l));
+		DROP.add(sid);
+		GaRoster.activate(sid, true);
+		RadarAddonMod.LOGGER.info("[PA4] ground-attack AI flies transport {} toward ({}, {})", sid, Math.round(zone.x), Math.round(zone.z));
+		return null;
+	}
+
+	/** PA-4: keep the blueprint scan off a transport until {@link #drop} takes it. Same tick as the spawn. */
+	public static void reserveDrop(long sid) {
+		if (sid > 0L && !PILOTS.containsKey(sid)) DROP.add(sid);
+	}
+
+	/** PA-4: the drop order of a transport flown here, or null. */
+	public static GaDropOrder dropOf(long sid) {
+		GaPilot p = DROP.contains(sid) ? PILOTS.get(sid) : null;
+		return p == null ? null : p.drop;
+	}
+
+	/** PA-4: stop flying a transport. The airdrop side deletes the ship. */
+	public static void endDrop(ServerLevel l, long sid, String why) {
+		DROP.remove(sid);
+		if (!PILOTS.containsKey(sid)) return;
+		drop(l, sid, VsPhysics.shipById(l, sid), why);
+	}
+
+	/**
 	 * PL-014 R6: a support hull TAOV just built: keep the blueprint scan off it until {@link #support} takes it (or {@link #endSupport}).
 	 * Same server tick as the spawn, so the scan cannot have taken it first.
 	 */
@@ -291,7 +335,7 @@ public final class GaDriver {
 		for (Object ship : VS2ReflectionHelper.getAllShips(l)) {
 			long sid = VS2ReflectionHelper.getShipId(ship);
 			if (sid <= 0L || !VS2ReflectionHelper.isShipInDimension(ship, l) || ADOPTED.contains(sid)) continue;
-			if (SUPPORT.contains(sid)) continue; // PL-014 R6: player support hulls are flown by GaDriver.support only
+			if (SUPPORT.contains(sid) || DROP.contains(sid)) continue; // support hulls and PA-4 transports are not taken by the scan
 			boolean have = PILOTS.containsKey(sid);
 			boolean want = GaRoster.named(sid) || GaRoster.listed(AiInfoName.of(ship));
 			if (want && !have && !SPENT.contains(sid) && refusal(l, ship, sid) == null) {
@@ -348,6 +392,7 @@ public final class GaDriver {
 		PILOTS.remove(sid);
 		SPENT.remove(sid);
 		SUPPORT.remove(sid);
+		DROP.remove(sid);
 		if (ADOPTED.remove(sid)) CampaignAiPilots.letGo(sid);
 		for (GaFlightBook book : BOOKS.values()) book.forget(sid);
 		GaRoster.activate(sid, false);
@@ -361,6 +406,7 @@ public final class GaDriver {
 		SPENT.clear();
 		ADOPTED.clear();
 		SUPPORT.clear();
+		DROP.clear();
 		BOOKS.clear();
 		GaSense.forgetPlayers();
 		GaAgmStock.reset();
