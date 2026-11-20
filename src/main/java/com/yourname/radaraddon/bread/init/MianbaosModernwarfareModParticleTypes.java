@@ -129,4 +129,6 @@ public class MianbaosModernwarfareModParticleTypes {
 	public static final RegistryObject<SimpleParticleType> WATEREXPLOSIONBLAST = REGISTRY.register("waterexplosionblast", () -> new SimpleParticleType(true));
 	public static final RegistryObject<SimpleParticleType> WATEREXPLOSION_1 = REGISTRY.register("waterexplosion_1", () -> new SimpleParticleType(true));
 	public static final RegistryObject<SimpleParticleType> WATEREXPLOSION_2 = REGISTRY.register("waterexplosion_2", () -> new SimpleParticleType(true));
+	public static final RegistryObject<SimpleParticleType> HEAVYMACHINEGUNFIREPARTICLE_1 = REGISTRY.register("heavymachinegunfireparticle_1", () -> new SimpleParticleType(true));
+	public static final RegistryObject<SimpleParticleType> HEAVYMACHINEGUNFIREPARTICLE_2 = REGISTRY.register("heavymachinegunfireparticle_2", () -> new SimpleParticleType(true));
 }

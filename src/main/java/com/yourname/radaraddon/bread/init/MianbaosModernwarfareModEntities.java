@@ -232,6 +232,10 @@ public static final RegistryObject<EntityType<AntiairmissiletansheEntity>> ANTIA
 			EntityType.Builder.<AntiairmissiletansheEntity>of(AntiairmissiletansheEntity::new, MobCategory.MISC).setCustomClientFactory(AntiairmissiletansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.25f, 0.25f));
 public static final RegistryObject<EntityType<FireballtansheEntity>> FIREBALLTANSHE = register("fireballtanshe",
 			EntityType.Builder.<FireballtansheEntity>of(FireballtansheEntity::new, MobCategory.MISC).setCustomClientFactory(FireballtansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).fireImmune().sized(0.5f, 0.5f));
+public static final RegistryObject<EntityType<com.yourname.radaraddon.bread.entity.GunTurrettansheEntity>> GUN_TURRETTANSHE = register("gun_turrettanshe",
+			EntityType.Builder.<com.yourname.radaraddon.bread.entity.GunTurrettansheEntity>of(com.yourname.radaraddon.bread.entity.GunTurrettansheEntity::new, MobCategory.MISC).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
+public static final RegistryObject<EntityType<com.yourname.radaraddon.bread.entity.BreadHmgSeatEntity>> BREAD_HMG_SEAT = register("bread_hmg_seat",
+			EntityType.Builder.<com.yourname.radaraddon.bread.entity.BreadHmgSeatEntity>of(com.yourname.radaraddon.bread.entity.BreadHmgSeatEntity::new, MobCategory.MISC).sized(0.1f, 0.1f).setTrackingRange(64).setUpdateInterval(1).noSave());
 
 	private static <T extends Entity> RegistryObject<EntityType<T>> register(String registryname, EntityType.Builder<T> entityTypeBuilder) {
 		return REGISTRY.register(registryname, () -> entityTypeBuilder.build(registryname));

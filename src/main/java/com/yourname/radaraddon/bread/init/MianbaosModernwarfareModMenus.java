@@ -15,4 +15,6 @@ public class MianbaosModernwarfareModMenus {
 	public static final RegistryObject<MenuType<Rackcontrolterminalgui1newMenu>> RACKCONTROLTERMINALGUI_1NEW = REGISTRY.register("rackcontrolterminalgui_1new", () -> IForgeMenuType.create(Rackcontrolterminalgui1newMenu::new));
 	public static final RegistryObject<MenuType<EarthpenetratorbombguiMenu>> EARTHPENETRATORBOMBGUI = REGISTRY.register("earthpenetratorbombgui", () -> IForgeMenuType.create(EarthpenetratorbombguiMenu::new));
 	public static final RegistryObject<MenuType<PortableantiairmissilelaunchermodeMenu>> PORTABLEANTIAIRMISSILELAUNCHERMODE = REGISTRY.register("portableantiairmissilelaunchermode", () -> IForgeMenuType.create(PortableantiairmissilelaunchermodeMenu::new));
+	public static final RegistryObject<MenuType<com.yourname.radaraddon.bread.world.inventory.HeavymachinegunguiMenu>> HEAVYMACHINEGUNGUI = REGISTRY.register("heavymachinegungui",
+			() -> IForgeMenuType.create(com.yourname.radaraddon.bread.world.inventory.HeavymachinegunguiMenu::new));
 }

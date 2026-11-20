@@ -258,4 +258,8 @@ public class MianbaosModernwarfareModBlocks {
 			() -> new RewardCrateBlock(SoundType.METAL, 0, 0, 0, 16, 16, 16));
 	public static final RegistryObject<Block> WEAPONBOX = REGISTRY.register("weaponbox",
 			() -> new RewardCrateBlock(SoundType.METAL, 0, 0, 1, 16, 8, 15));
+	public static final RegistryObject<Block> HEAVYMACHINEGUN = REGISTRY.register("heavymachinegun", () -> new com.yourname.radaraddon.bread.block.HeavymachinegunBlock());
+	public static final RegistryObject<Block> HEAVYMACHINEGUN_2 = REGISTRY.register("heavymachinegun_2", () -> new com.yourname.radaraddon.bread.block.Heavymachinegun2Block());
+	public static final RegistryObject<Block> HEAVYMACHINEGUN_3 = REGISTRY.register("heavymachinegun_3", () -> new com.yourname.radaraddon.bread.block.Heavymachinegun3Block());
+	public static final RegistryObject<Block> LIGHTBLOCK = REGISTRY.register("lightblock", () -> new com.yourname.radaraddon.bread.block.LightblockBlock());
 }

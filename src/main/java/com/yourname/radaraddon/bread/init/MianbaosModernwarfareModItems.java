@@ -277,6 +277,14 @@ public class MianbaosModernwarfareModItems {
 	public static final RegistryObject<Item> GEARBOX = block(MianbaosModernwarfareModBlocks.GEARBOX);
 	public static final RegistryObject<Item> GEARBOX_2 = block(MianbaosModernwarfareModBlocks.GEARBOX_2);
 	public static final RegistryObject<Item> WEAPONBOX = block(MianbaosModernwarfareModBlocks.WEAPONBOX);
+	public static final RegistryObject<Item> HEAVYMACHINEGUN = block(MianbaosModernwarfareModBlocks.HEAVYMACHINEGUN);
+	public static final RegistryObject<Item> HEAVYMACHINEGUN_2 = block(MianbaosModernwarfareModBlocks.HEAVYMACHINEGUN_2);
+	public static final RegistryObject<Item> HEAVYMACHINEGUN_3 = block(MianbaosModernwarfareModBlocks.HEAVYMACHINEGUN_3);
+	public static final RegistryObject<Item> LIGHTBLOCK = block(MianbaosModernwarfareModBlocks.LIGHTBLOCK);
+	public static final RegistryObject<Item> MACHINEGUN_NORMAL_AMMUNITION = REGISTRY.register("machinegun_normal_ammunition",
+			() -> new com.yourname.radaraddon.bread.item.MachinegunNormalAmmunitionItem());
+	public static final RegistryObject<Item> MACHINEGUN_NORMAL_AMMUNITIONCREATE = REGISTRY.register("machinegun_normal_ammunitioncreate",
+			() -> new com.yourname.radaraddon.bread.item.MachinegunNormalAmmunitioncreateItem());
 
 	private static RegistryObject<Item> block(RegistryObject<Block> block) {
 		return REGISTRY.register(block.getId().getPath(), () -> new BlockItem(block.get(), new Item.Properties().rarity(Rarity.COMMON)));

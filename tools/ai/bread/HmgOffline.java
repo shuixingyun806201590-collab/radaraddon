@@ -1,0 +1,81 @@
+package com.yourname.radaraddon.bread.block;
+
+import com.yourname.radaraddon.client.bread.BreadHmgAnim;
+
+/** Offline checks for the heavy machine gun. {@code java HmgOffline} or {@code --mutate N}. */
+public final class HmgOffline {
+	private static int fails;
+
+	public static void main(String[] args) {
+		int mutate = args.length == 2 && "--mutate".equals(args[0]) ? Integer.parseInt(args[1]) : 0;
+		check(mutate);
+		if (fails != 0) {
+			System.err.println("FAIL " + fails);
+			System.exit(1);
+		}
+		System.out.println("ok");
+	}
+
+	private static void check(int mutate) {
+		double[] c = BreadHmgRules.clampAim(60, 40);
+		eq(c[0], 60); eq(c[1], 40);
+		c = BreadHmgRules.clampAim(-60, -15);
+		eq(c[0], -60); eq(c[1], -15);
+		c = BreadHmgRules.clampAim(90, 80);
+		eq(c[0], mutate == 1 ? 90 : 60);
+		eq(c[1], 40);
+		c = BreadHmgRules.clampAim(190, 0);
+		eq(c[0], mutate == 2 ? 190 : -60);
+		float[] facings = {180, 0, 90, -90};
+		double[][] angles = {{0, 0}, {30, 20}, {-40, -10}, {10, 35}};
+		for (float f : facings) {
+			for (double[] a : angles) {
+				double[] d = BreadHmgRules.dir(f, a[0], a[1]);
+				if (mutate == 3) d[0] = -d[0];
+				double[] back = BreadHmgRules.relAim(d[0], d[1], d[2], f);
+				double[] clamped = BreadHmgRules.clampAim(back[0], back[1]);
+				near(clamped[0], a[0]);
+				near(clamped[1], a[1]);
+			}
+		}
+		double[] m = BreadHmgRules.muzzleBuilt(180, 0, 0);
+		near(m[0], 0); near(m[1], 0.4); near(m[2], -1.6);
+		m = BreadHmgRules.muzzleBuilt(180, 30, 20);
+		double[] d = BreadHmgRules.dir(180, 30, 20);
+		near(m[0], d[0] * 1.6); near(m[1], 0.4 + d[1] * 1.6); near(m[2], d[2] * 1.6);
+		int take = BreadHmgRules.reloadTake(40, 30, 100);
+		// Mutant 4 takes the player's pocket first and stops there (30), instead of gun 30 plus player 30.
+		eq(take, mutate == 4 ? 30 : 60);
+		eq(BreadHmgRules.reloadTake(40, 30, 0), mutate == 4 ? 0 : 30);
+		eq(BreadHmgRules.reloadTake(100, 10, 10), 0);
+		eq(BreadHmgRules.reloadTake(0, 0, 0), 0);
+		boolean fire = BreadHmgRules.mayFire(true, true, 5, false, true);
+		if (mutate == 5) fire = BreadHmgRules.mayFire(true, false, 5, false, true);
+		expect(fire);
+		expect(!BreadHmgRules.mayFire(true, false, 5, false, true) || mutate == 5);
+		boolean reloadingShot = BreadHmgRules.mayFire(false, true, 5, true, true);
+		expect(mutate == 6 ? reloadingShot : !reloadingShot);
+		expect(BreadHmgRules.mayFire(true, false, 0, false, false));
+		expect(!BreadHmgRules.mayFire(false, true, 5, false, false));
+		eqD(BreadHmgAnim.recoil(0), 1.5);
+		eqD(BreadHmgAnim.recoil(3), mutate == 7 ? 1.5 : 0);
+		eqD(BreadHmgAnim.recoil(100), 0);
+		eqD(BreadHmgAnim.recoil(-1), 0);
+		double prev = 1.5;
+		for (int i = 0; i <= 3; i++) {
+			double r = BreadHmgAnim.recoil(i);
+			expect(r <= prev + 1e-9);
+			prev = r;
+		}
+		eqD(BreadHmgAnim.reloadDip(0, 60), 0);
+		eqD(BreadHmgAnim.reloadDip(60, 60), mutate == 8 ? 20 : 0);
+		eqD(BreadHmgAnim.reloadDip(30, 60), 20);
+		eqD(BreadHmgAnim.reloadDip(-1, 60), 0);
+		for (int i = 0; i <= 60; i++) expect(BreadHmgAnim.reloadDip(i, 60) <= 20.0001);
+	}
+
+	private static void eq(double a, double b) { if (Math.abs(a - b) > 1e-9) fails++; }
+	private static void eqD(double a, double b) { eq(a, b); }
+	private static void near(double a, double b) { if (Math.abs(a - b) > 1e-6) fails++; }
+	private static void expect(boolean v) { if (!v) fails++; }
+}

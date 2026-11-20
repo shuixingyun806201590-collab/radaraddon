@@ -18,6 +18,7 @@ public class MianbaosModernwarfareModScreens {
 			MenuScreens.register(MianbaosModernwarfareModMenus.RACKCONTROLTERMINALGUI_1NEW.get(), Rackcontrolterminalgui1newScreen::new);
 			MenuScreens.register(MianbaosModernwarfareModMenus.EARTHPENETRATORBOMBGUI.get(), EarthpenetratorbombguiScreen::new);
 			MenuScreens.register(MianbaosModernwarfareModMenus.PORTABLEANTIAIRMISSILELAUNCHERMODE.get(), PortableantiairmissilelaunchermodeScreen::new);
+			MenuScreens.register(MianbaosModernwarfareModMenus.HEAVYMACHINEGUNGUI.get(), com.yourname.radaraddon.bread.client.gui.HeavymachinegunguiScreen::new);
 		});
 	}
 }
