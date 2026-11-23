@@ -107,24 +107,24 @@
 17. 专用服：旁观者看到子弹模型、听到开火和命中声；被近失的人听到呼啸。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送：`origin/feat/bread-hmg-2`（代码 6ca12092，证据/卡 见分支末提交）；分支名照派单用 `feat/` 而非卡头 `fix/`
+- [x] 已推送：`origin/feat/bread-hmg-2`（见分支末提交；已 rebase 到 integrate@9c22bc1f 并合入卡更正 1e04cb0c）；分支名照派单用 `feat/` 而非卡头 `fix/`
 - [x] 离线 1–4 输出贴在第 6 段；容器 5–9 的日志和截图已入库（`docs/ai/tasks/evidence/bread-hmg-2/`）
 - [x] 没改"不许碰"里的任何文件（对 `3d62b247b`：26 文件 +678/−62，无 turret/crew/destruction/sfx/rcws/按名字认弹药的共享类/主通道）
 - [x] 注册只追加（另按卡删 `gun_turrettanshe` 一行）；`bread_mw` 仍为 `"2"`，未加包
 - [x] 报告分三栏（见第 6 段）
-- [x] `git merge-tree --write-tree origin/integrate-20261014 HEAD` 无冲突（integrate@950c02a1）
+- [x] `git merge-tree --write-tree origin/integrate-20261014 HEAD` 无冲突（integrate@9c22bc1f）
 - [x] 云端编不了整模组：只编了容器台列出的类（下方），替身见 `tools/ai/bread/realgame/README.md`
 
 ## 6 结果（执行者填）
 执行：Opus 云端会话 session_01AcTM7RqZomhEzJeRd8uaqi，2026-11-23。
 
-**改了什么**：删 `GunTurrettansheEntity/Renderer`；新 `bread/entity/BreadHmgBulletEntity|Rules|Fx`、`bread/client/model/ModelBreadHmgBullet`、`bread/client/renderer/BreadHmgBulletRenderer`、`bread/client/particle/CastingparticleParticle`；`BreadHmgFire` 改用新弹（`launchedFrom`/`setGun`/射手为 owner）、删 POOF/FLAME、每发抛壳、上机震屏；`BreadHmgRules.ejectBuilt`（抛壳位置/速度，搭建坐标系，经 `BreadHmgAim` 同一套换算）；`MianbaoMissingMappings` 两个命名空间的 `gun_turrettanshe` → `bread_hmg_bullet`；注册追加 1 实体、1 模型层、1 声音 `machine_gun_explode`、1 粒子 `castingparticle`；资源追加 ogg/粒子贴图/json，子弹贴图仓库里已有（与 jar 逐字节相同）；语言键、`no_effect_by_aps.json` 追加。近距保护用 chipSoft 的 dist² < 2.25、出膛 ≤ 2 刻，距离取命中点到枪口。
+**改了什么**：删 `GunTurrettansheEntity/Renderer`；新 `bread/entity/BreadHmgBulletEntity|Rules|Fx`、`bread/client/model/ModelBreadHmgBullet`、`bread/client/renderer/BreadHmgBulletRenderer`、`bread/client/particle/CastingparticleParticle`；`BreadHmgFire` 改用新弹（`launchedFrom`/`setGun`/射手为 owner）、删 POOF/FLAME、每发抛壳、上机震屏；`BreadHmgRules.ejectBuilt`（抛壳位置/速度，搭建坐标系，经 `BreadHmgAim` 同一套换算）；`MianbaoMissingMappings` 两个命名空间的 `gun_turrettanshe` → `bread_hmg_bullet`；注册加 1 实体（Entities 里在原 `gun_turrettanshe` 处原位替换，非尾部追加；Forge 按名同步，无影响）、1 模型层、1 声音 `machine_gun_explode`、1 粒子 `castingparticle`；资源追加 ogg/粒子贴图/json，子弹贴图仓库里已有（与 jar 逐字节相同）；语言键、`no_effect_by_aps.json` 追加。近距保护用 chipSoft 的 dist² < 2.25、出膛 ≤ 2 刻，距离取命中点到枪口。客户端 `onHitBlock` 直接返回（审查 11-23：客户端不知发射船，不让它插地停住；由服务端同步与 discard）。渲染第一步 `translate(0, pivotY, 0)`（只平移 y）是 jar 字节码原样（`fconst_0, pivotY, fconst_0`），不是全量中心平移。
 
 **编译通过**（容器台 javac，官方名 MC 1.20.1 + Forge 47.2.0 + VS 2.3.0-beta.10，无错误）：上述新类 + `BreadHmgFire/Aim/Rules/Gun`、`HeavymachinegunBlockEntity`、`BreadHmgRenderer/Anim`、`BreadHmgSeatEntity`、两种火光粒子、`sfx/hit` 枚举与 `HitSfxProbe/Rules/Layer/Outcome`。**未编**：整模组（init 注册类、`MianbaoMissingMappings` 只做了源码断言），等 Grok 本机 `compileJava`/`reobfJar`。
 
 **运行已验（容器）**
 - 离线：`test_bread_hmg_bullet.sh` → `ok`；`--mutate` 9 个全杀（门槛 20、去负硬度、本船不放行、船号 0 放行、寿命不过期、注册名带 tanshe、Fire 加回 POOF、去掉近距保护的刻数、旧名映射改错）；原 `test_bread_hmg.sh` Java 部分 `ok`（模型检查要 Windows jar 路径，未跑）；`check_model_textures.py heavymachinegun` → `model textures: ok`；`workspace.py check` → PASS。
-- 容器台 `tools/ai/bread/realgame`：`HMG_TEST done: 22 pass, 1 fail`（`hmg-test.log`）。5：木板、玻璃经 `damageCell(10, true)` 没了，三发都消失，每发一条命中音效报告；**石砖 FAIL**——原版石砖硬度 1.5 ≤ 2.0，按 Q2 门槛被拆，与验收 5 原文矛盾，已报写卡人定（见第 7 段补记）。6：`hmg-6a-flat`、`hmg-6b-up` 是面包子弹模型、红色弹头朝飞行方向；`hmg-6c-gun-pitch-up30` 枪管向上偏北，同枪实发速度 (0, 4.06, −6.89) 同向——俯仰符号一致，`BreadHmgRenderer` 未改。7：船坞木板，本船船号子弹穿过（木板在、无 `damageCell`），船外子弹打掉的是船坞格。8：铁傀儡 100 → 76，子弹消失。另：近失每发 1 次 FLYBY_SUPER、150 刻寿命到期消失、红石扣 1 发且不震屏、上机发 `ScreenShakePacket(0.12, 2)` 给射手、子弹归射手。9：炮塔容器全套 `162 pass, 0 fail`（`turret-test-baseline.log`，本分支）。破坏服务、`HitSfxService`、网络为替身。
+- 容器台 `tools/ai/bread/realgame`：`HMG_TEST done: 23 pass, 0 fail`（`hmg-test.log`）。5：木板、玻璃经 `damageCell(10, true)` 没了，铁块（按 1e04cb0c 更正）还在且无 `damageCell`，三发都消失，每发一条命中音效报告。6：`hmg-6a-flat`、`hmg-6b-up` 是面包子弹模型、红色弹头朝飞行方向；`hmg-6c-gun-pitch-up30` 枪管向上偏北，同枪实发速度 (0, 4.06, −6.89) 同向——俯仰符号一致，`BreadHmgRenderer` 未改。7：船坞木板，本船船号子弹穿过（木板在、无 `damageCell`），船外子弹打掉的是船坞格。8：铁傀儡 100 → 76，子弹消失。另：近失每发 1 次 FLYBY_SUPER、150 刻寿命到期消失、红石扣 1 发且不震屏、上机发 `ScreenShakePacket(0.12, 2)` 给射手、子弹归射手。9：炮塔容器全套 `162 pass, 0 fail`（`turret-test-baseline.log`，rebase 后本分支重跑）。破坏服务、`HitSfxService`、网络为替身。
 
 **运行待验**：10–17 全部（本机实机，部署后 Grok 做）；换弹仍无声音（无合适已移植音效）。
 
@@ -136,6 +136,6 @@
 - "一堆 bug" 里用户没逐条列的部分，本卡只覆盖已有证据的 1–5 项；10–17 实机时新发现的问题记在第 6 段，不在本卡里顺手改。
 - 写卡人曾按撤回的派单做过 3.1 / 3.2 的一版（没推送，离线 6 个变异全杀，四个新类单独编过），所以这两段的常量是实测过的，不是推测。
 
-- 11-23 执行者补记：验收 5「石砖还在」与 Q2「硬度 ≤ 2.0 拆」冲突（石砖 1.5、圆石 2.0），待写卡人定门槛或换对照方块。
+- 11-23 审查记录（不改）：放行本船的那一刻，同一刻剩余路程（≤ 8 格）里本船板后面的方块 / 实体不结算；枪坐标不存档，读档后在途子弹（≤ 150 刻）可能打到该枪座位上的人。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）

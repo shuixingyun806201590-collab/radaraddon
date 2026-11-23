@@ -102,6 +102,9 @@ public class BreadHmgBulletEntity extends AbstractArrow {
 
 	@Override
 	protected void onHitBlock(BlockHitResult hit) {
+		// The client does not know the launch ship / muzzle: it never settles a block hit (no stick, no stop); the server
+		// syncs position and velocity every tick and discards the round on a real hit (review 11-23).
+		if (level().isClientSide) return;
 		Level lv = level();
 		if (!(lv instanceof ServerLevel level) || !VS2ReflectionHelper.isLiveMinecraftLevel(lv)) {
 			super.onHitBlock(hit);

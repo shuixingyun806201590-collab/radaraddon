@@ -60,8 +60,8 @@ public final class HmgGameTest {
 	private static long due;
 	private static Vec3 eye, look;
 
-	// scene G (ground): plank, glass, stone bricks in a row
-	private static final BlockPos G_PLANK = new BlockPos(40, Y + 1, 20), G_GLASS = new BlockPos(44, Y + 1, 20), G_STONE = new BlockPos(48, Y + 1, 20);
+	// scene G (ground): plank, glass, iron block in a row
+	private static final BlockPos G_PLANK = new BlockPos(40, Y + 1, 20), G_GLASS = new BlockPos(44, Y + 1, 20), G_IRON = new BlockPos(48, Y + 1, 20);
 	// scene E (entity)
 	private static final Vec3 E_AT = new Vec3(60.5, Y, 20.5);
 	// scene S (ship): 3x3 iron deck with a plank on it
@@ -193,17 +193,17 @@ public final class HmgGameTest {
 			if (t < 0) return;
 			server.execute(() -> place(server));
 			switch (step) {
-				case 0 -> { // scene G: build, fire three rounds at plank / glass / stone bricks
+				case 0 -> { // scene G: build, fire three rounds at plank / glass / iron block
 					srv(() -> {
 						ServerLevel l = level();
 						l.setBlock(G_PLANK, Blocks.OAK_PLANKS.defaultBlockState(), 3);
 						l.setBlock(G_GLASS, Blocks.GLASS.defaultBlockState(), 3);
-						l.setBlock(G_STONE, Blocks.STONE_BRICKS.defaultBlockState(), 3);
-						for (BlockPos p : new BlockPos[] { G_PLANK, G_GLASS, G_STONE }) {
+						l.setBlock(G_IRON, Blocks.IRON_BLOCK.defaultBlockState(), 3);
+						for (BlockPos p : new BlockPos[] { G_PLANK, G_GLASS, G_IRON }) {
 							fire(l, Vec3.atCenterOf(p).add(0, 0, -5.5), new Vec3(0, 0, 1), 8.0, 0L);
 						}
 					});
-					say("G: three ground rounds (ship 0) at oak planks, glass, stone bricks, speed 8, from 5.5 blocks");
+					say("G: three ground rounds (ship 0) at oak planks, glass, iron block, speed 8, from 5.5 blocks");
 					step++;
 				}
 				case 1 -> {
@@ -214,8 +214,8 @@ public final class HmgGameTest {
 						check(l.getBlockState(G_PLANK).isAir() && c.contains(G_PLANK.toShortString() + " 10.0 true"),
 								"5 G: oak planks gone through damageCell(10, immediate) [" + c + "]");
 						check(l.getBlockState(G_GLASS).isAir() && c.contains(G_GLASS.toShortString() + " 10.0 true"), "5 G: glass gone through damageCell");
-						check(l.getBlockState(G_STONE).is(Blocks.STONE_BRICKS) && !c.contains(G_STONE.toShortString()),
-								"5 G: stone bricks stay, no damageCell (stone bricks hardness " + Blocks.STONE_BRICKS.defaultBlockState().getDestroySpeed(l, G_STONE) + ")");
+						check(l.getBlockState(G_IRON).is(Blocks.IRON_BLOCK) && !c.contains(G_IRON.toShortString()),
+								"5 G: iron block stay, no damageCell (iron block hardness " + Blocks.IRON_BLOCK.defaultBlockState().getDestroySpeed(l, G_IRON) + ")");
 						check(rounds.stream().allMatch(Entity::isRemoved), "5 G: all three rounds gone");
 						check(reports("SURFACE WOOD") >= 1 && reports("SURFACE") + reports("NONPEN") >= 3,
 								"5 G: an impact report per hit (" + new ArrayList<>(HitSfxService.REPORTS) + ")");
