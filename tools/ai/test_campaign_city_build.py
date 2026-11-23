@@ -123,7 +123,7 @@ def run(mutant=None):
         for name, body in STUB.items():
             p = tmp / Path(name.replace('.', '/') + '.java'); p.parent.mkdir(parents=True, exist_ok=True); p.write_text('package ' + name.rsplit('.', 1)[0] + ';' + body); files.append(p)
         base = ROOT / 'src/main/java/com/yourname/radaraddon/campaign'
-        for n in ('CampaignRoadGround', 'CampaignNatural', 'CampaignRoadJournal', 'CampaignCityFelling', 'CampaignCityFellLevel', 'CampaignCityFellWorld'):
+        for n in ('CampaignRoadGround', 'CampaignNatural', 'CampaignRoadJournal', 'CampaignFileWriter', 'CampaignCityFelling', 'CampaignCityFellLevel', 'CampaignCityFellWorld'):
             p = tmp / (n + '.java'); p.write_text((base / (n + '.java')).read_text()); files.append(p)
         work = (base / 'CampaignCityWork.java').read_text()
         if mutant == 'keep': work = work.replace('if (ground.classify(ox[i], oy[i], oz[i]) == RoadGroundProbe.KEEP && !CampaignRoads.placedByRoads(l, pos, l.getBlockState(pos))) continue;', '')
