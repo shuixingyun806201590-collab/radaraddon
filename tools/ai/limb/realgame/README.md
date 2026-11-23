@@ -63,6 +63,7 @@ RG=... bash tools/ai/limb/realgame/run.sh.txt
   - 收尾：Alt+5 放村民，Alt+8 收回，须全部松开；在船上加一条腿并组装，Alt+9 须提示有腿、拒绝。
   - 有逐 tick 的 `L trace` 行和每 2 s 一行 `L plan`（规划内部：每臂状态 / need / 拉伸 / 能否松开，以及目标被谁按住）。
   - `LIMB_SCENES=L`（约 6 分钟）。
+- P（LIMB-IK2，11-23，用户「激活后渲染会掉帧」）：`P_COUNT`（默认 4）条 `-Dlimb.pjoints`（默认 22）关节触手并排朝南。三个 10 s 窗口量渲染线程帧时（`P frames` 行：均值/p50/p95/p99，集成服均 tick）：搭好未组装、组装待机、追踪每秒移动的目标；之后近景截图。每客户端 tick 一行 `P trace`（第一条触手关节 0 / 中 / 末的客户端伺服角）。`-Dlimb.spark=true`（`mods/` 放 spark 1.10.53）在组装后两个窗口采 `--thread *`。`-Dradaraddon.tentacleMotion=legacy|ik2` 对照。一轮约 3 分钟场景。
 - X（LIMB-4，11-17）：受伤损毁。新的测试步行机（x 300）站起 → 经 CBC 自己的飞行（腿甲钩子）打：大炮穿甲穿过 RF 脚掌（臂段方块）、机枪打 RF 踝关节、爆炸在 RF 膝关节（不破坏方块）都不伤；机炮穿甲打 RH 踝关节扣 38、腿仍可用；大炮穿甲打 LF 膝关节 → 断在 1、膝 / 踝两段变残骸掉落、行走只剩 3 条腿、断腿不再发脚、客户端一致、三条腿不翻倒（站平 < 10° 归控制的 `legLost`）→ 拿机械动力扳手对 LF 底座按住修好（两段放回、4 条腿站起并小跑）→ 破甲射流（`LimbArmor.heat`）打 RF 踝关节断在 2 → 30 s 后先掉的残骸消失。**需要 `$RG/game/mods/` 里放 CBC 5.8.x**（Modrinth `createbigcannons-5.8.2-mc.1.20.1-forge.jar`；`build.sh` 把腿甲 Mixin 用 `MixinConfigs` 打进测试模组，非必需：没装 CBC 时跳过）。`LIMB_SCENES=X` 只跑这一段（进世界后约 50 s）。
 
 每一步：伺服到位；每个动块用 Create 自己的变换（`toGlobalVector`）求出的位置，与独立写的正运动学逐块比较（静止点 x → W_j + R_j (x − P_j)，P_j = 铰链立方体中心，旋转矩阵按“+俯仰抬起、+偏航向右”，容差 0.02 格）；客户端部件与服务端逐个比位置和转角；放回后每格方块与搭建时相同、无残留部件。

@@ -50,7 +50,7 @@
 - `原地转向 绕质心圆弧 偏航跟脚 脚外伸 转速上限 跨弧落脚点`→[原地转向](lessons/walker-spin-in-place.md)；离线已验
 - `断腿 翻车 挪车身 捕获点 按高度放平 趴平后脚离地`→[步行机断腿](lessons/walker-leg-loss.md)；离线已验，实机趴平已过
 - `新核心 能转不能走 vMax0 包围盒当船体`→[新核心](lessons/walker-core-in-game.md)；实机已验
-- `触手 撑地翻车 甩飞 悬吊`→[触手](lessons/tentacle-in-game.md)；`砸地摔死 船员`→[砸抓](lessons/tentacle-strike-in-game.md)；`爬行卡死`→[爬行](lessons/tentacle-crawl-in-game.md)；`隐形 瞬移 太重`→[实机](lessons/tentacle-render-motion-mass.md)；`穿模 抓重船不动 砸一次 鬼畜`→[穿模](lessons/tentacle-clip-lift-jitter.md)
+- `触手 撑地翻车 甩飞 悬吊`→[触手](lessons/tentacle-in-game.md)；`砸地摔死 船员`→[砸抓](lessons/tentacle-strike-in-game.md)；`爬行卡死`→[爬行](lessons/tentacle-crawl-in-game.md)；`隐形 瞬移 太重`→[实机](lessons/tentacle-render-motion-mass.md)；`穿模 抓重船不动 砸一次 鬼畜`→[穿模](lessons/tentacle-clip-lift-jitter.md)；`激活掉帧 铰链`→[掉帧](lessons/tentacle-hinge-render-fps.md)
 - `乘员座 登车差一人 寻路精度 站位差一格 座椅实体看不见 半空装船 驱动互扰`→[乘员座](lessons/crew-seat-boarding.md)；容器真机已验
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md)/[快照](lessons/vs-krunch-voxel-remove.md)/[互卡](lessons/vs-collision-budget.md)；待验
 - `静力绳 俯冲出门 不解锁 VS拖带20tick 甲板没记下 删船摘钩`→[静力绳俯冲](lessons/static-line-dive-exit.md)；真 VS 已验

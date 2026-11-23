@@ -134,6 +134,15 @@ public final class LimbTentacleIK {
 	 */
 	public static double solve(int facing2d, int[][] hinges, double[] gripRest, double[] values, double[] target, double[] approach, double[][][] cells,
 			LimbTentacleSolid solid, int rounds) {
+		return solve(facing2d, hinges, gripRest, values, target, approach, cells, solid, rounds, null);
+	}
+
+	/**
+	 * LIMB-IK2 P0-A: {@link #solve} with second-order goals ({@code posture}, or null: exactly the solve above) - each step
+	 * adds the posture's move projected into the main task's damped null space, (I - J⁺J) z with J⁺ = Jᵀ(JJᵀ + λ²I)⁻¹.
+	 */
+	public static double solve(int facing2d, int[][] hinges, double[] gripRest, double[] values, double[] target, double[] approach, double[][][] cells,
+			LimbTentacleSolid solid, int rounds, LimbIkPosture posture) {
 		int n = hinges.length;
 		if (n == 0 || values.length < 2 * n || !finite(target)) {
 			return Double.POSITIVE_INFINITY;
@@ -184,7 +193,9 @@ public final class LimbTentacleIK {
 				e[5] = W_TURN * c[2];
 				eo = Math.sqrt(dot(c, c));
 			}
-			if (el < 1.0e-3 && eo < 1.0e-3 && nh == 0) {
+			// LIMB-IK2: the last FINISH rounds of a call without the posture - the main task settles each tick
+			double[] z = posture == null || clean || r >= rounds - LimbIkPosture.FINISH ? null : posture.want(hinges, values, w, up, right);
+			if (el < 1.0e-3 && eo < 1.0e-3 && nh == 0 && (z == null || maxAbs(z) < 1.0e-4)) {
 				break;
 			}
 			for (int j = 0; j < n && !clean; j++) {
@@ -208,8 +219,31 @@ public final class LimbTentacleIK {
 			if (y == null) {
 				break;
 			}
+			// LIMB-IK2 P0-A: the posture's move in the main task's null space (z - J⁺ J z)
+			double[] ns = null;
+			if (z != null) {
+				double[] jz = new double[m];
+				for (int i = 0; i < m; i++) {
+					double sum = 0.0;
+					for (int c = 0; c < 2 * n; c++) {
+						sum += jac[i][c] * z[c];
+					}
+					jz[i] = sum;
+				}
+				double[] y2 = m == 0 ? new double[0] : dampedSolve(jac, jz, m, 2 * n, DAMP);
+				if (y2 != null) {
+					ns = z;
+					for (int k = 0; k < 2 * n; k++) {
+						double sum = 0.0;
+						for (int i = 0; i < m; i++) {
+							sum += jac[i][k] * y2[i];
+						}
+						ns[k] -= sum;
+					}
+				}
+			}
 			for (int k = 0; k < 2 * n; k++) {
-				double dk = 0.0;
+				double dk = ns == null ? 0.0 : ns[k];
 				for (int i = 0; i < m; i++) {
 					dk += jac[i][k] * y[i];
 				}
@@ -358,6 +392,14 @@ public final class LimbTentacleIK {
 
 	private static double dot(double[] a, double[] b) {
 		return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+	}
+
+	private static double maxAbs(double[] v) {
+		double m = 0.0;
+		for (double x : v) {
+			m = Math.max(m, Math.abs(x));
+		}
+		return m;
 	}
 
 	private static double sq(double x) {

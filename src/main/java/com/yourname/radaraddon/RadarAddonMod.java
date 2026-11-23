@@ -2426,6 +2426,11 @@ public class RadarAddonMod {
          com.yourname.radaraddon.dhground.DhGroundConfig.SPEC,
          com.yourname.radaraddon.dhground.DhGroundConfig.FILE);
       com.yourname.radaraddon.dhground.DhGroundNetwork.init();
+      // LIMB-IK2: the tentacles' motion, ik2 | legacy (config/radaraddon-limb.toml, both sides).
+      net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+         net.minecraftforge.fml.config.ModConfig.Type.COMMON,
+         com.yourname.radaraddon.limb.LimbTentacleConfig.SPEC,
+         com.yourname.radaraddon.limb.LimbTentacleConfig.FILE);
       // PL-014 D3: per-world server switches for tactical radio / Milu support (serverconfig/radaraddon-radio-server.toml).
       net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
          net.minecraftforge.fml.config.ModConfig.Type.SERVER,

@@ -130,7 +130,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private double coreSpeed = Double.NaN;
 	/** LIMB-14: a tentacle's joints follow its targets through this (both sides; not saved) - and the game time it last ran. */
 	@Nullable
-	private LimbJointSmooth smooth;
+	private LimbJointFollower smooth;   // LIMB-IK2 P0-B: LimbJointProfile (ik2) or LimbJointSmooth (legacy), LimbTentacleConfig
 	private long smoothTick = Long.MIN_VALUE;
 	/** LIMB-14: no clearance this tick (LimbJointsPacket#CONTACT; LIMB-14c: the server never asks it now - always false there). */
 	private boolean coreContact;
@@ -467,11 +467,15 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		if (claw && Double.isFinite(coreSpeed) && level != null) {
 			// LIMB-14: a tentacle's joints through a damped spring each, at the order's speed; the servo takes its angles exactly
 			long now = level.getGameTime();
-			if (smooth == null) {
-				smooth = new LimbJointSmooth();
+			// LIMB-IK2 P0-B: ik2 - each joint under an acceleration / jerk limit with braking (LimbJointProfile); legacy - LIMB-14's spring
+			boolean ik2 = LimbTentacleConfig.ik2();
+			if (smooth == null || ik2 != smooth instanceof LimbJointProfile) {
+				smooth = ik2 ? new LimbJointProfile() : new LimbJointSmooth();
 			}
-			if (!smooth.ready(s.size()) || now - smoothTick > 1L) {
+			if (!smooth.ready(s.size())) {
 				smooth.reset(s.values());
+			} else if (now - smoothTick != 1L) {
+				smooth.resume(s.values());   // LIMB-IK2: ticks missed (or a time sync): ik2 keeps its speed, legacy starts at rest as before
 			}
 			smoothTick = now;
 			double[] out = smooth.step(t, coreSpeed);

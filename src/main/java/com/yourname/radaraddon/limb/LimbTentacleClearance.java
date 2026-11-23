@@ -80,7 +80,7 @@ public final class LimbTentacleClearance {
 	 * After the servo stepped this tick: the joints that drove a segment newly into a solid block put back (servo value
 	 * and target; the follower {@code smooth} pinned there). Returns how many joints were put back.
 	 */
-	static int keep(Level level, BlockPos base, int facing2d, int[][] hinges, CraneRigServo s, List<CranePartEntity> parts, @Nullable LimbJointSmooth smooth) {
+	static int keep(Level level, BlockPos base, int facing2d, int[][] hinges, CraneRigServo s, List<CranePartEntity> parts, @Nullable LimbJointFollower smooth) {
 		int n = s.size();
 		double[] old = new double[n];
 		boolean moved = false;
@@ -176,7 +176,7 @@ public final class LimbTentacleClearance {
 	}
 
 	/** Joints {@code from}..{@code to - 1} back to {@code old} (servo; the follower pinned there); how many had moved. */
-	private static int pin(CraneRigServo s, @Nullable LimbJointSmooth smooth, int n, double[] old, int from, int to) {
+	private static int pin(CraneRigServo s, @Nullable LimbJointFollower smooth, int n, double[] old, int from, int to) {
 		int c = 0;
 		for (int i = from; i < to; i++) {
 			if (Math.abs(s.value(i) - old[i]) > 1.0e-9) {
