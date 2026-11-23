@@ -45,6 +45,9 @@ public final class DhGroundServer {
 	private static final Map<ResourceKey<Level>, DhGroundWorld> WORLDS = new HashMap<>();
 	private static final AtomicInteger waiting = new AtomicInteger();
 	private static final AtomicLong made = new AtomicLong(), nanos = new AtomicLong(), failed = new AtomicLong(), empty = new AtomicLong();
+	/** When the tiles being tried again this tick were first kept; dropped for being kept too long. */
+	private static final Map<Long, Long> laterSince = new HashMap<>();
+	private static final long[] staleLater = new long[1];
 	private static long keptForLater, sent, known, overBudget, outOfRange, outOfRangeRiding, noGround, tick;
 	/** DH-B2-P0: worked out, sent, not answered (over the allowance or out of range), a second over the last ten. */
 	private static final DhGroundRate RATE = new DhGroundRate(3);
@@ -93,7 +96,7 @@ public final class DhGroundServer {
 		long now = System.nanoTime();
 		for (int k = 0; k < tiles.length; k++) {
 			long key = tiles[k];
-			if (!again && asker.laterKeys.contains(key)) continue;
+			if (!again && asker.laterKeys.containsKey(key)) continue;
 			int tier = DhGroundTile.keyTier(key);
 			if (tier >= DhGroundTile.TIERS) continue;
 			double cx = DhGroundTile.centre(tier, DhGroundTile.keyX(key)), cz = DhGroundTile.centre(tier, DhGroundTile.keyZ(key));
@@ -105,10 +108,11 @@ public final class DhGroundServer {
 			if (asker.waiting.get() >= WAITING_EACH || waiting.get() >= WAITING || !asker.budget.take(now, perSecond, first)) {
 				// (no room now: kept, not dropped; see DhGroundAsker.later)
 				if (again) {
-					for (int j = tiles.length - 1; j >= k; j--) asker.later(tiles[j], true);
+					// (back at the front, in order; how long they have been kept goes on counting from when they were first kept)
+					for (int j = tiles.length - 1; j >= k; j--) asker.later(tiles[j], true, laterSince.getOrDefault(tiles[j], now));
 					return;
 				}
-				if (asker.later(key, false)) keptForLater++;
+				if (asker.later(key, false, now)) keptForLater++;
 				else overBudget++;
 				continue;
 			}
@@ -195,13 +199,14 @@ public final class DhGroundServer {
 		for (Map.Entry<ServerPlayer, DhGroundAsker> at : new ArrayList<>(ASKERS.entrySet())) {
 			DhGroundAsker asker = at.getValue();
 			if (asker.later.isEmpty() || at.getKey().hasDisconnected()) continue;
-			int n = Math.min(32, asker.later.size());
-			long[] keys = new long[n];
-			for (int i = 0; i < n; i++) {
-				keys[i] = asker.later.pollFirst();
-				asker.laterKeys.remove(keys[i]);
+			long now = System.nanoTime();
+			laterSince.clear();
+			for (Long key : asker.later) {
+				if (laterSince.size() >= 32) break;
+				laterSince.put(key, asker.laterKeys.getOrDefault(key, now));
 			}
-			asked(at.getKey(), keys, true);
+			long[] keys = asker.next(32, now, staleLater);
+			if (keys.length > 0) asked(at.getKey(), keys, true);
 		}
 		List<DhGroundTile> batch = new ArrayList<>(DhGroundTilesPacket.MOST);
 		for (Iterator<Map.Entry<ServerPlayer, DhGroundAsker>> it = ASKERS.entrySet().iterator(); it.hasNext(); ) {
@@ -255,7 +260,7 @@ public final class DhGroundServer {
 		int kept = 0;
 		for (DhGroundWorld w : WORLDS.values()) kept += w.tiles.size();
 		double[] r = RATE.perSecond();
-		return String.format(Locale.ROOT, "[DhGround] %s; last 10 s a second: worked out %.1f, sent %.1f, not answered %.1f; tiles worked out %d (%.1f ms each, failed %d, in the making %d, kept %d, %d of them with no ground at all: the bottom of the world is not solid there); sent %d (%d of them known already); kept for later %d (now %d); not answered: over the allowance and the room for later %d, out of range %d (%d of them riding), no ground to be had in that world %d; players asking %d",
-			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", r[0], r[1], r[2], n, n == 0 ? 0 : nanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, empty.get(), sent, known, keptForLater, laterNow(), overBudget, outOfRange, outOfRangeRiding, noGround, ASKERS.size());
+		return String.format(Locale.ROOT, "[DhGround] %s; last 10 s a second: worked out %.1f, sent %.1f, not answered %.1f; tiles worked out %d (%.1f ms each, failed %d, in the making %d, kept %d, %d of them with no ground at all: the bottom of the world is not solid there); sent %d (%d of them known already); kept for later %d (now %d, dropped as kept too long %d); not answered: over the allowance and the room for later %d, out of range %d (%d of them riding), no ground to be had in that world %d; players asking %d",
+			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", r[0], r[1], r[2], n, n == 0 ? 0 : nanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, empty.get(), sent, known, keptForLater, laterNow(), staleLater[0], overBudget, outOfRange, outOfRangeRiding, noGround, ASKERS.size());
 	}
 }

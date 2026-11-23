@@ -1,0 +1,9 @@
+package com.yourname.radaraddon.selftest;
+
+/** Bench: ChunkMap.playerLoadedChunk calls (one per chunk packet to a player), server thread. */
+public final class Vs3Count {
+	public static volatile long sends, total;
+
+	private Vs3Count() {
+	}
+}

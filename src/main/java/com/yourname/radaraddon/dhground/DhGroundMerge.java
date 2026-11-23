@@ -26,6 +26,14 @@ public final class DhGroundMerge {
 	 * for a cell without ground. Returns {i0, j0, i1, j1 (exclusive), top, bottom} a box, six numbers each.
 	 */
 	public static int[] merge(int n, int[] top, int[] bottom, int[] kind, boolean[] has) {
+		return merge(n, top, bottom, kind, has, FULL);
+	}
+
+	/** How far cells are merged: into rectangles, along rows only, not at all. */
+	public static final int FULL = 0, ROWS = 1, NONE = 2;
+
+	/** Merge `how` far (see FULL, ROWS, NONE). */
+	public static int[] merge(int n, int[] top, int[] bottom, int[] kind, boolean[] has, int how) {
 		int[] out = new int[6 * n * n];
 		int boxes = 0;
 		// runs of the row before still open: for each start j, {end, box index} (-1 when none)
@@ -42,12 +50,12 @@ public final class DhGroundMerge {
 					continue;
 				}
 				int e = j + 1;
-				while (e < n && has[i * n + e] && top[i * n + e] == top[c] && kind[i * n + e] == kind[c]) e++;
+				while (how != NONE && e < n && has[i * n + e] && top[i * n + e] == top[c] && kind[i * n + e] == kind[c]) e++;
 				int low = bottom[c];
 				for (int k = j + 1; k < e; k++) low = Math.min(low, bottom[i * n + k]);
 				int b = openBox[j];
 				// (the box of the row before goes on when it spans the same cells and is of the same kind and top)
-				if (b >= 0 && openEnd[j] == e && out[6 * b + 4] == top[c] && kind[(i - 1) * n + j] == kind[c]) {
+				if (how == FULL && b >= 0 && openEnd[j] == e && out[6 * b + 4] == top[c] && kind[(i - 1) * n + j] == kind[c]) {
 					out[6 * b + 2] = i + 1;
 					out[6 * b + 5] = Math.min(out[6 * b + 5], low);
 				} else {

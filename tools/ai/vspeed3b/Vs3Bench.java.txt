@@ -1,0 +1,222 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.world.ChunkSendSpread;
+import com.yourname.radaraddon.world.RiderChunkGate;
+import net.minecraft.client.Minecraft;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ChunkMap;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.io.FileWriter;
+import java.io.PrintWriter;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * VSPEED-3 bench driver (-Dvs3.on=true). Server: holds the player at spawn (8,Y,8) for SETTLE s, flies it east at SPEED m/s
+ * (by the clock, teleport each tick) to the centre of the saved, force-loaded 41x41 "base" (block 1608, chunk 100), holds it
+ * there HOLD s. Every tick: chunks sent to players in the period since the last tick start (ChunkMap.playerLoadedChunk calls,
+ * Vs3Count), tick length; every second a summary. Client (same JVM): at hold+10 s and hold+20 s checks that every chunk the server
+ * has in the player's view and loaded is in the client's chunk cache (holes).
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class Vs3Bench {
+	static final boolean ON = Boolean.getBoolean("vs3.on");
+	static final double SPEED = Double.parseDouble(System.getProperty("vs3.speed", "200"));
+	static final int SETTLE = Integer.getInteger("vs3.settle", 45), HOLD = Integer.getInteger("vs3.hold", 25);
+	static final double Y = 130, X0 = 8, X1 = 1608, Z = 8;
+	private static PrintWriter log;
+	private static long t0 = -1, lastStart, startNs, flyAt = -1, holdAt = -1, lastSec;
+	private static int phase, ticksSec, maxSendsSec, sendsSec, checks;
+	private static long msptSum, msptMax, periodMax, tick;
+	private static double x = X0;
+	private static long flyMaxSends, flyMaxSendsTick, flySends, holdMaxSends;
+	static volatile List<long[]> expected;
+	static volatile int expectedDone = -1;
+	static volatile boolean exit;
+
+	private Vs3Bench() {
+	}
+
+	static synchronized void say(String s) {
+		try {
+			if (log == null) log = new PrintWriter(new FileWriter("vs3.log", false), true);
+			log.println(s);
+		} catch (Exception e) {
+			// bench
+		}
+	}
+
+	static int phaseNow() {
+		return phase;
+	}
+
+	static double secsNow() {
+		return t0 < 0 ? 0 : (System.nanoTime() - t0) / 1e9;
+	}
+
+	private static double secs() {
+		return (System.nanoTime() - t0) / 1e9;
+	}
+
+	@SubscribeEvent
+	public static void onServerTick(TickEvent.ServerTickEvent e) {
+		if (!ON) return;
+		MinecraftServer s = e.getServer();
+		long now = System.nanoTime();
+		if (e.phase == TickEvent.Phase.END) {
+			long mspt = now - startNs;
+			msptSum += mspt;
+			msptMax = Math.max(msptMax, mspt);
+			return;
+		}
+		startNs = now;
+		ServerLevel level = s.overworld();
+		ServerPlayer p = level.players().isEmpty() ? null : level.players().get(0);
+		if (p == null) return;
+		if (t0 < 0) {
+			t0 = now;
+			lastStart = now;
+			lastSec = now;
+			Vs3Count.sends = 0;
+			StringBuilder mx = new StringBuilder();
+			for (java.lang.reflect.Method m : ChunkMap.class.getDeclaredMethods()) if (m.getName().contains("radaraddon")) mx.append(' ').append(m.getName());
+			say("MIXIN ChunkMap methods woven by radaraddon:" + mx);
+			say("CONFIG spreadChunkSends " + com.yourname.radaraddon.vs2.VsAheadConfig.spreadSends() + " perTick " + com.yourname.radaraddon.vs2.VsAheadConfig.sendPerTick()
+				+ " noNew " + com.yourname.radaraddon.vs2.VsAheadConfig.noNewChunks() + " coarse " + com.yourname.radaraddon.vs2.VsAheadConfig.coarsePlace() + " view " + view(level.getChunkSource().chunkMap));
+			p.getAbilities().flying = true;
+			p.getAbilities().mayfly = true;
+			p.onUpdateAbilities();
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack().withSuppressedOutput(), "gamerule doDaylightCycle false");
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack().withSuppressedOutput(), "gamerule doMobSpawning false");
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack().withSuppressedOutput(), "forceload query");
+		}
+		tick++;
+		long sends = Vs3Count.sends;
+		Vs3Count.sends = 0;
+		long period = now - lastStart;
+		lastStart = now;
+		double t = secs();
+		if (phase == 0 && t >= SETTLE) {
+			phase = 1;
+			flyAt = now;
+			say("FLY start at " + String.format("%.1f", t));
+		}
+		if (phase == 1) {
+			x = Math.min(X1, x + Math.min(SPEED * period / 1e9, 40));
+			if (x >= X1) {
+				phase = 2;
+				holdAt = now;
+				Vs3bAhead.holdAtNs = now;
+				say("HOLD start at " + String.format("%.1f", t) + " after flying " + String.format("%.1f", (now - flyAt) / 1e9) + " s");
+			}
+		}
+		if (phase == 2 && checks < 2 && (now - holdAt) / 1e9 >= 10 + 10 * checks && expectedDone < 0) {
+			expected = inView(level, p);
+			expectedDone = checks;
+			checks++;
+		}
+		if (phase == 2 && (now - holdAt) / 1e9 >= HOLD) {
+			phase = 3;
+			say("SUMMARY fly: most chunks sent in one tick " + flyMaxSends + " (tick " + flyMaxSendsTick + "), sent in all while flying " + flySends + "; hold: most in a tick " + holdMaxSends);
+			say("STATUS " + ChunkSendSpread.status());
+			exit = true;
+		}
+		if (phase <= 2) p.teleportTo(level, x, Y, Z, -90f, 20f);
+		if (phase == 1 || phase == 2 && (now - holdAt) / 1e9 < 8) {
+			if (phase == 1) {
+				flySends += sends;
+				if (sends > flyMaxSends) {
+					flyMaxSends = sends;
+					flyMaxSendsTick = tick;
+				}
+			} else holdMaxSends = Math.max(holdMaxSends, sends);
+			say(String.format("T %d ph %d x %.0f chunk %d sends %d period %.1f fast %s owedTick %s", tick, phase, p.getX(), p.getBlockX() >> 4, sends, period / 1e6,
+				RiderChunkGate.tooFast(p), lastTickOf(ChunkSendSpread.status())));
+		}
+		ticksSec++;
+		sendsSec += sends;
+		maxSendsSec = (int) Math.max(maxSendsSec, sends);
+		periodMax = Math.max(periodMax, period);
+		if (now - lastSec >= 1_000_000_000L) {
+			say(String.format("S t %.0f ph %d tps %d mspt_avg %.1f mspt_max %.1f period_max %.0f sends %d max_tick %d | %s", t, phase, ticksSec, msptSum / 1e6 / Math.max(1, ticksSec),
+				msptMax / 1e6, periodMax / 1e6, sendsSec, maxSendsSec, ChunkSendSpread.status()));
+			lastSec = now;
+			ticksSec = sendsSec = maxSendsSec = 0;
+			msptSum = msptMax = periodMax = 0;
+		}
+	}
+
+	private static String lastTickOf(String status) {
+		int i = status.indexOf("last tick ");
+		return i < 0 ? "?" : status.substring(i + 10).split("[;, ]")[0];
+	}
+
+	static int view(ChunkMap map) {
+		for (String n : new String[] {"viewDistance", "f_140126_"}) {
+			try {
+				java.lang.reflect.Field f = ChunkMap.class.getDeclaredField(n);
+				f.setAccessible(true);
+				return f.getInt(map);
+			} catch (Exception ignored) {
+				// other name
+			}
+		}
+		return -1;
+	}
+
+	/** Chunks in the player's view as the server's ChunkMap has it, loaded on the server: what the client should have. */
+	private static List<long[]> inView(ServerLevel level, ServerPlayer p) {
+		ChunkMap map = level.getChunkSource().chunkMap;
+		int vd = view(map), px = p.getLastSectionPos().x(), pz = p.getLastSectionPos().z(), notLoaded = 0;
+		List<long[]> out = new ArrayList<>();
+		for (int dx = -vd - 1; dx <= vd + 1; dx++)
+			for (int dz = -vd - 1; dz <= vd + 1; dz++) {
+				int cx = px + dx, cz = pz + dz;
+				if (!ChunkMap.isChunkInRange(cx, cz, px, pz, vd)) continue;
+				if (level.getChunkSource().getChunkNow(cx, cz) == null) {
+					notLoaded++;
+					continue;
+				}
+				out.add(new long[] {cx, cz});
+			}
+		say("EXPECT at " + String.format("%.1f", secs()) + ": view " + vd + " centre " + px + "," + pz + " player chunk " + (p.getBlockX() >> 4) + "," + (p.getBlockZ() >> 4)
+			+ " in view and loaded " + out.size() + " in view not loaded on server " + notLoaded);
+		return out;
+	}
+
+	@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+	public static final class Client {
+		private static int exitIn = -1;
+
+		@SubscribeEvent
+		public static void onClientTick(TickEvent.ClientTickEvent e) {
+			if (!ON || e.phase != TickEvent.Phase.END) return;
+			Minecraft mc = Minecraft.getInstance();
+			List<long[]> want = expected;
+			if (want != null && mc.level != null && expectedDone >= 0) {
+				int missing = 0;
+				StringBuilder some = new StringBuilder();
+				for (long[] c : want) {
+					if (!mc.level.getChunkSource().hasChunk((int) c[0], (int) c[1])) {
+						if (missing++ < 12) some.append(' ').append(c[0]).append(',').append(c[1]);
+					}
+				}
+				say("HOLES check " + expectedDone + " (hold +" + (10 + 10 * expectedDone) + " s): client lacks " + missing + " of " + want.size() + " chunks the server has in view;"
+					+ some + " | client chunks loaded " + mc.level.getChunkSource().getLoadedChunksCount() + " fps " + mc.getFps());
+				expected = null;
+				expectedDone = -1;
+			}
+			if (exit && exitIn < 0) exitIn = 60;
+			if (exitIn > 0 && --exitIn == 0) {
+				say("EXIT");
+				mc.stop();
+			}
+		}
+	}
+}

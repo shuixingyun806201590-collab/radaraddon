@@ -106,6 +106,25 @@ public final class DhGroundDraw {
 	}
 
 	private static final int[][] NEXT = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+	/**
+	 * Water is a slab under the surface, 2 to 8 blocks thick by the depth band, not a column down to the sea floor: Distant
+	 * Horizons darkens its water by how thick it is, and the deep columns came out a dull grey green (container screenshots
+	 * 11-23, where the deep sea was).
+	 */
+	static int waterFoot(int sea, int floor) {
+		return sea - 2 - 2 * DhGroundLook.band(sea - floor);
+	}
+
+	/**
+	 * The finest tier (cells of 8, the nearest half kilometre) merged along rows only by default: merged into rectangles the
+	 * snowfields near by were big flat slabs, no finer than before (AIRC review 11-23). -Dradaraddon.dhground.finestMerge=full|rows|none.
+	 */
+	static final int FINEST_MERGE = switch (System.getProperty("radaraddon.dhground.finestMerge", "rows")) {
+		case "full" -> DhGroundMerge.FULL;
+		case "none" -> DhGroundMerge.NONE;
+		default -> DhGroundMerge.ROWS;
+	};
+
 	/** Blocks a tier's tops are drawn lower than the tier below it. */
 	private static final double TIER_DROP = 0.125;
 
@@ -143,18 +162,18 @@ public final class DhGroundDraw {
 						rgb = near[0];
 						if (top < t.sea) {
 							m = "WATER";
+							foot = waterFoot(t.sea, top);
 							top = t.sea;
-							foot = Math.min(foot, t.sea - 2);
 						} else {
 							m = near[2] == 0 ? look.material : DhGroundLook.NEAR_MATERIALS[near[2]];
 							top = DhGroundMerge.round(top + (look.lift > 0 && near[2] == 0 ? near[1] : 0), step);
 							foot = Math.min(foot, top - 2);
 						}
 					} else if (top < t.sea) {
-						rgb = look.water;
+						rgb = DhGroundLook.water(look, t.sea - top);
 						m = "WATER";
+						foot = waterFoot(t.sea, top);
 						top = t.sea;
-						foot = Math.min(foot, t.sea - 2);
 					} else {
 						rgb = look.rgb;
 						m = look.material;
@@ -172,7 +191,7 @@ public final class DhGroundDraw {
 					kinds[c] = k;
 				}
 			}
-			int[] merged = DhGroundMerge.merge(n, tops, feet, kinds, has);
+			int[] merged = DhGroundMerge.merge(n, tops, feet, kinds, has, t.tier == 0 ? FINEST_MERGE : DhGroundMerge.FULL);
 			List<Object> boxes = new ArrayList<>(merged.length / 6);
 			for (int b = 0; b < merged.length; b += 6) {
 				int i0 = merged[b], j0 = merged[b + 1], i1 = merged[b + 2], j1 = merged[b + 3], top = merged[b + 4], foot = merged[b + 5], k = kinds[i0 * n + j0];

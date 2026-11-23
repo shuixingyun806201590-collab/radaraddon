@@ -44,12 +44,22 @@ public final class DhGroundLook {
 	 */
 	public static int[] near(DhGroundLook look, int height, int sea, int steepest, int cell, boolean shore, int x, int z) {
 		// (in four bands, not by the block: a shade a cell made the merged water into stripes; container screenshots 11-23)
-		if (height < sea) return new int[] {scale(look.water, 100 - 12 * Math.min(3, (sea - height) / 8)), 0, 0};
+		if (height < sea) return new int[] {water(look, sea - height), 0, 0};
 		if (steepest > cell) return new int[] {0x7A7A7A, 0, 1};
 		if (height >= sea + SNOW_LINE) return new int[] {0xF0F5F5, 0, 2};
 		if (shore && height <= sea + 2) return new int[] {0xDBD3A0, 0, 3};
 		if (look.lift > 0) return new int[] {scale(look.rgb, 85), 3 + (int) (((x * 0x9E3779B97F4A7C15L ^ z * 0xC2B2AE3D27D4EB4FL) >>> 33) % 5), 0};
 		return new int[] {look.rgb, 0, 0};
+	}
+
+	/** Depth band of water (0 to 3, every 8 blocks). */
+	public static int band(int depth) {
+		return Math.max(0, Math.min(3, depth / 8));
+	}
+
+	/** Water's colour by its depth band (all tiers). */
+	public static int water(DhGroundLook look, int depth) {
+		return scale(look.water, 100 - 12 * band(depth));
 	}
 
 	/** Blocks over the sea from which the ground is snow. */
