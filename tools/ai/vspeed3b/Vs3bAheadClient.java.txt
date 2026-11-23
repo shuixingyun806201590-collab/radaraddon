@@ -1,0 +1,136 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.world.RiderChunkGate;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.network.protocol.game.ClientboundSetChunkCacheRadiusPacket;
+import net.minecraft.server.level.ChunkMap;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** VSPEED-3b bench, client side of Vs3bAhead (top-level: a nested second Client subscriber was not called in this bench). */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class Vs3bAheadClient {
+	/** key -> {first present ns, entered render distance ns, compiled ns, present when it entered (1/0)}. */
+	private static final Map<Long, long[]> T = new HashMap<>();
+	private static long lastSec, flyAt = -1;
+	private static boolean memBefore, memAfter, forgetChecked1, forgetChecked2;
+	private static int maxOutside;
+
+	@SubscribeEvent
+	public static void onClientTick(TickEvent.ClientTickEvent e) {
+		if (!Vs3Bench.ON || e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null || mc.player == null) return;
+		long now = System.nanoTime();
+		int rd = mc.options.getEffectiveRenderDistance(), pcx = mc.player.chunkPosition().x, pcz = mc.player.chunkPosition().z, outside = 0;
+		var cache = mc.level.getChunkSource();
+		for (int dx = -30; dx <= 30; dx++)
+			for (int dz = -30; dz <= 30; dz++) {
+				int x = pcx + dx, z = pcz + dz;
+				boolean has = cache.hasChunk(x, z), inRd = Math.max(Math.abs(dx), Math.abs(dz)) <= rd;
+				if (has && !inRd) outside++;
+				if (x < 70 || x > 125 || z < -20 || z > 20) continue;
+				long k = ChunkPos.asLong(x, z);
+				long[] t = T.get(k);
+				if (t == null) {
+					if (!has && !inRd) continue;
+					T.put(k, t = new long[] {-1, -1, -1, 0});
+				}
+				if (has && t[0] < 0) t[0] = now;
+				if (inRd && t[1] < 0) {
+					t[1] = now;
+					t[3] = has ? 1 : 0;
+				}
+				if (inRd && has && t[2] < 0) {
+					int y = mc.level.getHeight(Heightmap.Types.WORLD_SURFACE, x * 16 + 8, z * 16 + 8) - 1;
+					if (mc.levelRenderer.isChunkCompiled(new BlockPos(x * 16 + 8, y, z * 16 + 8))) t[2] = now;
+				}
+			}
+		maxOutside = Math.max(maxOutside, outside);
+		if (Vs3Bench.phaseNow() >= 1 && flyAt < 0) flyAt = now;
+		if (!memBefore && Vs3Bench.phaseNow() == 0 && Vs3Bench.secsNow() > Vs3Bench.SETTLE - 3) {
+			memBefore = true;
+			mem("before the flight", mc);
+		}
+		if (!memAfter && Vs3bAhead.holdAtNs > 0 && now - Vs3bAhead.holdAtNs > 5_000_000_000L) {
+			memAfter = true;
+			mem("hold +5 s", mc);
+			summary(now);
+		}
+		if (Vs3bAhead.FORGET_TEST && Vs3bAhead.holdAtNs > 0 && !Vs3bAhead.FORGOT_TRACKED.isEmpty()) {
+			if (!forgetChecked1 && now - Vs3bAhead.holdAtNs > 8_000_000_000L) {
+				forgetChecked1 = true;
+				forgetCheck("hold +8 s", mc);
+			}
+			if (!forgetChecked2 && now - Vs3bAhead.holdAtNs > 20_000_000_000L) {
+				forgetChecked2 = true;
+				forgetCheck("hold +20 s", mc);
+			}
+		}
+		if (now - lastSec >= 1_000_000_000L) {
+			lastSec = now;
+			BlockPos gold = Vs3bAhead.blockAt;
+			if (gold != null && gold != BlockPos.ZERO) {
+				int gx = gold.getX() >> 4, gz = gold.getZ() >> 4;
+				boolean has = cache.hasChunk(gx, gz), inRd = Math.max(Math.abs(gx - pcx), Math.abs(gz - pcz)) <= rd;
+				Vs3Bench.say(String.format("BLOCKTEST client %.1f s after the change: chunk %d,%d on the client %s, in render distance %s, block there %s", (now - Vs3bAhead.blockSetNs) / 1e9, gx, gz, has, inRd,
+					has ? mc.level.getBlockState(gold).getBlock() : "-"));
+			}
+			Vs3Bench.say(String.format("CLIENT3B rd %d chunk %d,%d client chunks %d outside render distance now %d (most %d) fps %d", rd, pcx, pcz, cache.getLoadedChunksCount(), outside, maxOutside, mc.getFps()));
+		}
+	}
+
+	private static void forgetCheck(String when, Minecraft mc) {
+		StringBuilder b = new StringBuilder();
+		for (long k : Vs3bAhead.FORGOT_TRACKED) b.append(' ').append(ChunkPos.getX(k)).append(',').append(ChunkPos.getZ(k)).append(mc.level.getChunkSource().hasChunk(ChunkPos.getX(k), ChunkPos.getZ(k)) ? " present" : " MISSING");
+		Vs3Bench.say("FORGETTEST " + when + ":" + b);
+	}
+
+	private static void mem(String when, Minecraft mc) {
+		Runtime r = Runtime.getRuntime();
+		System.gc();
+		Vs3Bench.say(String.format("MEM %s: used heap %.1f MB after GC (one JVM: client + integrated server); client chunks %d", when, (r.totalMemory() - r.freeMemory()) / 1048576.0, mc.level.getChunkSource().getLoadedChunksCount()));
+	}
+
+	private static void summary(long now) {
+		List<Long> early = new ArrayList<>(), late = new ArrayList<>(), earlyEntry = new ArrayList<>();
+		int presentOnEntry = 0, entered = 0, notCompiled = 0;
+		for (long[] t : T.values()) {
+			if (t[1] < 0) continue;
+			entered++;
+			if (t[3] == 1) presentOnEntry++;
+			if (t[2] < 0) {
+				notCompiled++;
+				continue;
+			}
+			long d = t[2] - t[1];
+			if (t[0] >= 0 && t[0] < t[1]) early.add(d);
+			else late.add(d);
+		}
+		Vs3Bench.say(String.format("MESH3B base chunks that entered render distance %d; present on the client when they entered %d; compiled after entering: early arrivals %s, normal arrivals %s (ms: n, median, p90, max); not compiled yet %d",
+			entered, presentOnEntry, stats(early), stats(late), notCompiled));
+	}
+
+	private static String stats(List<Long> l) {
+		if (l.isEmpty()) return "n 0";
+		java.util.Collections.sort(l);
+		return String.format("n %d, %.0f, %.0f, %.0f", l.size(), l.get(l.size() / 2) / 1e6, l.get((int) (l.size() * 0.9)) / 1e6, l.get(l.size() - 1) / 1e6);
+	}
+}
