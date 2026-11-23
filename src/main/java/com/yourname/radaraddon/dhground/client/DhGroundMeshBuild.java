@@ -11,7 +11,23 @@ import com.yourname.radaraddon.dhground.DhGroundTile;
  * shape. Any thread (no game state).
  */
 public final class DhGroundMeshBuild {
+	/** Lightest and darkest a face is drawn (Fable 11-23: never near black; the texture's own dark colours times this). */
+	static final double DARKEST = 0.55;
+	/** /radar_farmesh debug: 1 = every vertex full light (is a dark place the light's?); 2 = no texture (DhGroundMesh: is it the texture's?). */
+	static volatile int debug;
+
 	private DhGroundMeshBuild() {
+	}
+
+	/**
+	 * A vertex's place in the tier's texture along an axis, `samples` into the tile. The smooth tiers' last row of vertices lies
+	 * half a cell into the next tile, and samples its block: right where that tile is drawn (its colours are there); where it
+	 * is not (a ring's end, another tier's), that block holds nothing or another tile's, so the tile's own last samples are
+	 * stretched to its vertices instead (11-23: black strips behind ridges).
+	 */
+	private static float uv(DhGroundTile t, int tileCoord, double samples, boolean nextThere) {
+		if (!nextThere) samples = Math.min(samples, DhGroundColours.SIDE - 0.5);
+		return DhGroundMeshColours.uv(t.tier, tileCoord, samples);
 	}
 
 	/**
@@ -21,6 +37,7 @@ public final class DhGroundMeshBuild {
 	 */
 	static int tile(BufferBuilder bb, DhGroundTile t, double ox, double oy, double oz, boolean flat, boolean detail, java.util.function.LongPredicate there) {
 		int n = DhGroundTile.N, c = t.cell(), sub = DhGroundColours.SUB, quads = 0;
+		boolean east = there.test(DhGroundTile.key(t.tier, t.tx + 1, t.tz)), south = there.test(DhGroundTile.key(t.tier, t.tx, t.tz + 1));
 		double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
 		// vertex lattice: corners (flat) at 0..N cells, or cell middles (smooth) at 0.5..N+0.5
 		double shift = flat ? 0 : 0.5;
@@ -42,17 +59,18 @@ public final class DhGroundMeshBuild {
 				int a = i * (n + 1) + j, b = (i + 1) * (n + 1) + j, d = i * (n + 1) + j + 1, e = (i + 1) * (n + 1) + j + 1;
 				if (Float.isNaN(ys[a]) || Float.isNaN(ys[b]) || Float.isNaN(ys[d]) || Float.isNaN(ys[e]) || flat && !t.has(i, j)) continue;
 				float xa = (float) (x0 + (i + shift) * c - ox), xb = (float) (x0 + (i + 1 + shift) * c - ox), za = (float) (z0 + (j + shift) * c - oz), zb = (float) (z0 + (j + 1 + shift) * c - oz);
-				float ua = DhGroundMeshColours.uv(t.tier, t.tx, (i + shift) * sub), ub = DhGroundMeshColours.uv(t.tier, t.tx, (i + 1 + shift) * sub);
-				float va = DhGroundMeshColours.uv(t.tier, t.tz, (j + shift) * sub), vb = DhGroundMeshColours.uv(t.tier, t.tz, (j + 1 + shift) * sub);
+				float ua = uv(t, t.tx, (i + shift) * sub, east), ub = uv(t, t.tx, (i + 1 + shift) * sub, east);
+				float va = uv(t, t.tz, (j + shift) * sub, south), vb = uv(t, t.tz, (j + 1 + shift) * sub, south);
 				float ya = ys[a], yb = ys[b], yd = ys[d], ye = ys[e];
 				int la, lb, ld, le;
 				if (flat) {
+					// (water: its corners are the sea's where only water is about them, and meet the shore where land is: one
+					// closed surface; forcing the face flat left a step under the shore's lowered corners, a black seam, 11-23)
 					boolean water = t.height(i, j) + 1 <= t.sea;
-					if (water) ya = yb = yd = ye = (float) (t.sea - oy);
 					// the face's own slope against the sun, the contrast drawn out
 					double sx = ((yb + ye) - (ya + yd)) / (2.0 * c), sz = ((yd + ye) - (ya + yb)) / (2.0 * c), len = Math.sqrt(sx * sx + 1 + sz * sz);
 					double dot = (-sx * 0.35 + 0.85 - sz * 0.4) / len;
-					int l = water ? 235 : (int) Math.round(Math.min(255, 255 * Math.max(0.45, Math.min(1.15, 0.45 + 0.75 * Math.max(0, dot))) / 1.15));
+					int l = water ? 235 : (int) Math.round(255 * Math.max(DARKEST, Math.min(1.0, (0.45 + 0.75 * Math.max(0, dot)) / 1.15)));
 					la = lb = ld = le = l;
 				} else {
 					la = light[a];
@@ -68,25 +86,25 @@ public final class DhGroundMeshBuild {
 			}
 		}
 		// skirts: down from the edges where the same tier's tile next to it is not drawn (a ring's end, a tile on its way)
-		boolean west = !there.test(DhGroundTile.key(t.tier, t.tx - 1, t.tz)), east = !there.test(DhGroundTile.key(t.tier, t.tx + 1, t.tz));
-		boolean north = !there.test(DhGroundTile.key(t.tier, t.tx, t.tz - 1)), south = !there.test(DhGroundTile.key(t.tier, t.tx, t.tz + 1));
+		boolean west = !there.test(DhGroundTile.key(t.tier, t.tx - 1, t.tz)), north = !there.test(DhGroundTile.key(t.tier, t.tx, t.tz - 1));
 		float drop = 2f * c;
 		for (int k = 0; k < n; k++) {
 			if (west) quads += skirt(bb, t, x0, z0, ox, oz, shift, 0, k, 0, k + 1, ys[k], ys[k + 1], drop);
-			if (east) quads += skirt(bb, t, x0, z0, ox, oz, shift, n, k, n, k + 1, ys[n * (n + 1) + k], ys[n * (n + 1) + k + 1], drop);
+			if (!east) quads += skirt(bb, t, x0, z0, ox, oz, shift, n, k, n, k + 1, ys[n * (n + 1) + k], ys[n * (n + 1) + k + 1], drop);
 			if (north) quads += skirt(bb, t, x0, z0, ox, oz, shift, k, 0, k + 1, 0, ys[k * (n + 1)], ys[(k + 1) * (n + 1)], drop);
-			if (south) quads += skirt(bb, t, x0, z0, ox, oz, shift, k, n, k + 1, n, ys[k * (n + 1) + n], ys[(k + 1) * (n + 1) + n], drop);
+			if (!south) quads += skirt(bb, t, x0, z0, ox, oz, shift, k, n, k + 1, n, ys[k * (n + 1) + n], ys[(k + 1) * (n + 1) + n], drop);
 		}
 		return quads;
 	}
 
-	/** A flat tile's corner (i, j): the mean of the four cells about it (water at the sea). */
+	/** A flat tile's corner (i, j): the mean of the four cells about it, water counted at the sea (the same for the tile next to it). */
 	private static double corner(DhGroundTile t, int i, int j) {
 		double sum = 0;
 		int k = 0;
 		for (int di = -1; di <= 0; di++) for (int dj = -1; dj <= 0; dj++) {
 			double h = DhGroundMeshMath.height(t, i + di, j + dj);
 			if (Double.isNaN(h)) continue;
+			if (h + 1 <= t.sea) h = t.sea;
 			sum += h;
 			k++;
 		}
@@ -97,16 +115,19 @@ public final class DhGroundMeshBuild {
 		if (Float.isNaN(y0) || Float.isNaN(y1)) return 0;
 		int c = t.cell(), sub = DhGroundColours.SUB;
 		float xa = (float) (x0 + (i0 + shift) * c - ox), za = (float) (z0 + (j0 + shift) * c - oz), xb = (float) (x0 + (i1 + shift) * c - ox), zb = (float) (z0 + (j1 + shift) * c - oz);
-		float ua = DhGroundMeshColours.uv(t.tier, t.tx, (i0 + shift) * sub), va = DhGroundMeshColours.uv(t.tier, t.tz, (j0 + shift) * sub);
-		float ub = DhGroundMeshColours.uv(t.tier, t.tx, (i1 + shift) * sub), vb = DhGroundMeshColours.uv(t.tier, t.tz, (j1 + shift) * sub);
-		put(bb, xa, y0, za, 160, ua, va);
-		put(bb, xb, y1, zb, 160, ub, vb);
-		put(bb, xb, y1 - drop, zb, 110, ub, vb);
-		put(bb, xa, y0 - drop, za, 110, ua, va);
+		// (a skirt is only where the next tile is not drawn: its texture place is the tile's own, held in)
+		float ua = uv(t, t.tx, (i0 + shift) * sub, false), va = uv(t, t.tz, (j0 + shift) * sub, false);
+		float ub = uv(t, t.tx, (i1 + shift) * sub, false), vb = uv(t, t.tz, (j1 + shift) * sub, false);
+		int top = (int) (255 * 0.75), foot = (int) (255 * DARKEST);
+		put(bb, xa, y0, za, top, ua, va);
+		put(bb, xb, y1, zb, top, ub, vb);
+		put(bb, xb, y1 - drop, zb, foot, ub, vb);
+		put(bb, xa, y0 - drop, za, foot, ua, va);
 		return 1;
 	}
 
 	private static void put(BufferBuilder bb, float x, float y, float z, int light, float u, float v) {
+		if (debug == 1) light = 255;
 		bb.vertex(x, y, z).color(light, light, light, 255).uv(u, v).endVertex();
 	}
 }

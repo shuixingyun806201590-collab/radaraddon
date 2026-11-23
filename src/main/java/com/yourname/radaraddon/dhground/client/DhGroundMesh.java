@@ -149,7 +149,7 @@ public final class DhGroundMesh {
 			HAVE.put(key, t);
 			DIRTY[t.tier] = true;
 			// (its colours into the tier's texture now: they need no rebuilt buffer)
-			if (level != null) DhGroundMeshColours.put(t, level.registryAccess().registryOrThrow(Registries.BIOME), LOOKS, t.tier <= from + 1);
+			if (level != null) DhGroundMeshColours.put(t, level.registryAccess().registryOrThrow(Registries.BIOME), LOOKS, low() && t.tier <= from + 1);
 		}
 	}
 
@@ -228,7 +228,8 @@ public final class DhGroundMesh {
 			if (vb == null || VERTICES[t] == 0) continue;
 			double[] o = ORIGIN[t];
 			Matrix4f mv = new Matrix4f(e.getPoseStack().last().pose()).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
-			DhGroundMeshColours.bind(t);
+			if (DhGroundMeshBuild.debug == 2 && white != null) RenderSystem.setShaderTexture(0, white.getId());
+			else DhGroundMeshColours.bind(t);
 			vb.bind();
 			vb.drawWithShader(mv, proj, shader);
 			drawn++;
@@ -280,11 +281,18 @@ public final class DhGroundMesh {
 		VertexBuffer.unbind();
 	}
 
+	/** Low enough for faces a cell and hard-edged colour in the nearest tiers: the finest tier drawn at most 64 blocks a cell (to about 1.5 km up). */
+	private static boolean low() {
+		return from <= 3;
+	}
+
 	/** Tier t's buffer anew, from the tiles of it there are, filled on the filling thread (vertices relative to an origin near the camera: floats). */
 	private static void fill(int t, Vec3 cam) {
 		double ox = Math.floor(cam.x), oy = level.getSeaLevel(), oz = Math.floor(cam.z);
 		// (the three nearest drawn tiers: a face a cell, strong slope light; the rest smooth; user 11-23)
-		boolean detail = DhGroundConfig.meshDetail() && t <= from + 1, flat = t <= from + 2;
+		// (Fable 11-23: high up the nearest tiers are the coarsest, a face a 512-block cell is a field of hard squares; the colour is
+		// the texture's now, so up there it is all smooth, the texture LINEAR)
+		boolean detail = DhGroundConfig.meshDetail() && t <= from + 1, flat = low() && t <= from + 2;
 		java.util.List<DhGroundTile> tiles = new java.util.ArrayList<>();
 		Map<Long, DhGroundTile> byKey = new HashMap<>();
 		for (DhGroundTile tile : HAVE.values()) {
@@ -395,6 +403,12 @@ public final class DhGroundMesh {
 				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH off (written to the config)"), false);
 				return 1;
 			}))
+			.then(Commands.literal("debug").then(Commands.argument("mode", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 2)).executes(c -> {
+				DhGroundMeshBuild.debug = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "mode");
+				java.util.Arrays.fill(DIRTY, true);
+				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH debug " + DhGroundMeshBuild.debug + " (0 off, 1 full light, 2 no texture)"), false);
+				return 1;
+			})))
 			.then(Commands.literal("status").executes(c -> {
 				c.getSource().sendSuccess(() -> Component.literal(status()), false);
 				return 1;

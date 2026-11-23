@@ -44,6 +44,37 @@ public final class DhGroundColours {
 		return (float) ((texel(tileCoord, tex) + samples) / tex);
 	}
 
+	/** The biome (its number) at sample (si, sj) of a tile; si, sj may be SIDE (the next tile's first sample). */
+	public interface BiomeAt {
+		int at(int si, int sj);
+	}
+
+	/**
+	 * The biomes of a tile's SIDE x SIDE samples (index si * SIDE + sj), asking as little as it can without missing an edge
+	 * (Fable 11-23): asked at every second sample (a lattice of blocks of 2 x 2, the last one's far corners the next tile's
+	 * first samples); a block whose four corners agree is that biome throughout, one whose corners differ has its other three
+	 * samples asked as well. (A sliver of another biome inside a block with four like corners is missed: narrower than two samples.)
+	 */
+	public static int[] biomes(BiomeAt ask) {
+		int half = SIDE / 2, l = half + 1;
+		int[] corner = new int[l * l], out = new int[SIDE * SIDE];
+		for (int a = 0; a < l; a++) for (int b = 0; b < l; b++) corner[a * l + b] = ask.at(2 * a, 2 * b);
+		for (int a = 0; a < half; a++) {
+			for (int b = 0; b < half; b++) {
+				int c = corner[a * l + b], si = 2 * a, sj = 2 * b;
+				out[si * SIDE + sj] = c;
+				if (c == corner[(a + 1) * l + b] && c == corner[a * l + b + 1] && c == corner[(a + 1) * l + b + 1]) {
+					out[(si + 1) * SIDE + sj] = out[si * SIDE + sj + 1] = out[(si + 1) * SIDE + sj + 1] = c;
+				} else {
+					out[(si + 1) * SIDE + sj] = ask.at(si + 1, sj);
+					out[si * SIDE + sj + 1] = ask.at(si, sj + 1);
+					out[(si + 1) * SIDE + sj + 1] = ask.at(si + 1, sj + 1);
+				}
+			}
+		}
+		return out;
+	}
+
 	/** Water's depth band (0 to 3) for a depth in blocks; the kind is WATER + band. */
 	public static int band(int depth) {
 		return Math.max(0, Math.min(3, depth / 8));
