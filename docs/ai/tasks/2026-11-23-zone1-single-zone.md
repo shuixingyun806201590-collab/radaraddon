@@ -6,7 +6,7 @@
 - 来源：[PL-028](../plans/PL-028-campaign-single-zone-20261123.md) 第 7 段。用户 11-23 原话：
   - "1甲 2:3KM 离出生点5KM 4推荐 5按推荐分步来"
   - "3 城镇不算节点 按推荐配比 先写ZONE-1"
-- 执行：新开 Opus 会话（Claude Opus 5.5 / 高，整合会话 11-23 派）；审查：无（用户省 token）。整合会话核对交付后合线
+- 执行：Claude Opus 5.5 / 高（ZONE-1 实现会话 session_01AcTM7Q1pPZt42TiAFSQSZb，整合会话 11-23 改派）；审查：整合会话 session_01SwoeVDMmcxhb1tnsJRg9fP（用户省 token，不开审卡，核对交付后合线）；设计疑问问城市会话 session_01AcTM7NdPFY1eKXYn8Ctwzm
 - 基线：`integrate-20261014@9d2a71e51`｜分支：`feat/zone1-single-zone`
 - 技术卡：已查，无直接相关；[TK-017 容器真游戏](../../../工作经验/tech/TK-017-real-game-test-in-container.md)用于实机验
 - 不许碰：
