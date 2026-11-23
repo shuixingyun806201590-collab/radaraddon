@@ -27,6 +27,8 @@ public final class FmTest {
 	static final boolean ON = Boolean.getBoolean("fm.on"), MESH = Boolean.parseBoolean(System.getProperty("fm.mesh", "true")), FLY = Boolean.getBoolean("fm.fly");
 	static final int START = Integer.getInteger("fm.start", 40), WAIT = Integer.getInteger("fm.wait", 60);
 	static final double X = Double.parseDouble(System.getProperty("fm.x", "1000")), Z = Double.parseDouble(System.getProperty("fm.z", "0")), FULL = Double.parseDouble(System.getProperty("fm.full", "0.95"));
+	/** -Dfm.close=true: at 150 also a close-up, 30 degrees down (fm_h150_close_<tag>.png). */
+	static final boolean CLOSE = Boolean.getBoolean("fm.close");
 	static final String TAG = System.getProperty("fm.tag", "mesh");
 	static final List<Integer> HEIGHTS = new ArrayList<>();
 	static {
@@ -101,7 +103,7 @@ public final class FmTest {
 	}
 
 	private static void shoot(Minecraft mc, String view) {
-		String name = String.format("fm_h%d_%s_%s.png", HEIGHTS.get(step), view, TAG);
+		String name = "close".equals(view) ? String.format("fm_h%d_close_%s.png", HEIGHTS.get(step), TAG) : String.format("fm_h%d_%s_%s.png", HEIGHTS.get(step), view, TAG);
 		say("SHOT " + name + " camera " + Math.round(camX) + " " + Math.round(camY) + " " + Math.round(camZ) + " yaw " + yaw + " pitch " + pitch + " fps " + mc.getFps());
 		say("  MESH " + status());
 		say("  " + reach());
@@ -194,11 +196,17 @@ public final class FmTest {
 				stepAt = now;
 			} else if (stage == 2 && t > 1.5) {
 				shoot(mc, "down45");
-				stage = h == 400 ? 3 : 5;
+				stage = h == 400 ? 3 : h == 150 && CLOSE ? 4 : 5;
 				if (h == 400) {
 					yaw = 225 - 180;
 					pitch = 10;
 				}
+				if (stage == 4) pitch = 30;
+				stepAt = now;
+			} else if (stage == 4 && t > 1.5) {
+				// (the nearest kilometre or so: 30 degrees down from 150 high looks at the ground some 260 m ahead)
+				shoot(mc, "close");
+				stage = 5;
 				stepAt = now;
 			} else if (stage == 3 && t > 1.5) {
 				shoot(mc, "back");

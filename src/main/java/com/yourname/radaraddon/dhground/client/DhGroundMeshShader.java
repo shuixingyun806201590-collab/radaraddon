@@ -9,7 +9,7 @@ import net.minecraftforge.client.event.RegisterShadersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** FAR-MESH: the mesh's own shader (assets/radaraddon/shaders/core/far_mesh.*): position and colour, fog by distance. */
+/** FAR-MESH: the mesh's own shader (assets/radaraddon/shaders/core/far_mesh.*): position, light, colour texture, fog by distance. */
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class DhGroundMeshShader {
 	private static ShaderInstance shader;
@@ -23,6 +23,6 @@ public final class DhGroundMeshShader {
 
 	@SubscribeEvent
 	public static void register(RegisterShadersEvent e) throws IOException {
-		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_mesh"), DefaultVertexFormat.POSITION_COLOR), s -> shader = s);
+		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_mesh"), DefaultVertexFormat.POSITION_COLOR_TEX), s -> shader = s);
 	}
 }
