@@ -24,7 +24,12 @@ import java.util.Map;
 public final class DhP2Test {
 	static final boolean ON = Boolean.getBoolean("dhp2.on");
 	static final int CAM = Integer.getInteger("dhp2.cam", 250), START = Integer.getInteger("dhp2.start", 40), FLY = Integer.getInteger("dhp2.fly", 40);
-	static final String TAG = System.getProperty("dhp2.tag", "run");
+	/** Compass heading: 0 north (-z), 90 east (+x), 180 south (+z), 270 west. */
+	static final int HEADING = Integer.getInteger("dhp2.heading", 90);
+	static final double DX = Math.sin(Math.toRadians(HEADING)), DZ = -Math.cos(Math.toRadians(HEADING));
+	static final String TAG = System.getProperty("dhp2.tag", "run"), WHICH = System.getProperty("dhp2.which", "after");
+	/** Pitch of the close-up a second after each picture ahead (30: the ground some 450 m ahead from 264 high). */
+	static final float CLOSE = Integer.getInteger("dhp2.close", 30);
 	private static long joined = -1, camAt;
 	private static int said, shotA, shotD;
 	private static float pitch = 22;
@@ -53,6 +58,11 @@ public final class DhP2Test {
 		if (joined < 0) {
 			joined = now;
 			say("JOINED at " + mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ());
+			// (the player stays at spawn, maybe in water: creative so it does not drown; no GUI in the pictures)
+			net.minecraft.client.server.IntegratedServer srv = mc.getSingleplayerServer();
+			if (srv != null) srv.execute(() -> srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "gamemode creative @a"));
+			mc.options.hideGui = true;
+			if (Boolean.getBoolean("dhp2.probe") && srv != null) srv.execute(() -> probe(srv.overworld()));
 		}
 		double s = (now - joined) / 1e9, f = s - START;
 		if (f >= 0 && f <= FLY + 2) {
@@ -64,18 +74,21 @@ public final class DhP2Test {
 				mc.setCameraEntity(camera);
 				say("CAMERA flies from " + (int) camX + " " + (int) camZ + " at " + CAM + " b/s");
 			}
-			if (f <= FLY) camX += CAM * (now - camAt) / 1e9;
+			if (f <= FLY) {
+				camX += DX * CAM * (now - camAt) / 1e9;
+				camZ += DZ * CAM * (now - camAt) / 1e9;
+			}
 			camAt = now;
 			// a look down for a second after each screenshot ahead
-			pitch = shotA > shotD && f - 10 * shotA > 0.4 ? 60 : 22;
+			pitch = shotA > shotD && f - 10 * shotA > 0.4 ? CLOSE : 22;
 			camera.setOldPosAndRot();
-			camera.moveTo(camX, 264, camZ, -90f, pitch);
+			camera.moveTo(camX, 264, camZ, HEADING - 180f, pitch);
 			if (f >= 10 * (shotA + 1) && shotA < FLY / 10) {
 				shotA++;
-				grab(mc, String.format("%s-ahead-%02ds-x%d.png", TAG, 10 * shotA, (int) camX));
+				grab(mc, String.format("sp_%dms_t%02ds_heading%03d_%s.png", CAM, 10 * shotA, HEADING, WHICH));
 			} else if (shotD < shotA && f >= 10 * shotA + 1.2) {
 				shotD++;
-				grab(mc, String.format("%s-down-%02ds-x%d.png", TAG, 10 * shotD, (int) camX));
+				grab(mc, String.format("sp_%dms_t%02ds_heading%03d_%s_closeup.png", CAM, 10 * shotD, HEADING, WHICH));
 			}
 		}
 		if (s >= 10 * (said + 1)) {
@@ -84,11 +97,30 @@ public final class DhP2Test {
 			say(String.format("STAT %d s (flight %.0f s) camera x %.0f fps %d", (int) s, Math.max(-1, f), cx, mc.getFps()));
 			say("  CLIENT " + call("com.yourname.radaraddon.dhground.client.DhGroundClient", "status"));
 			say("  SERVER " + call("com.yourname.radaraddon.dhground.DhGroundServer", "status"));
-			say("  AHEAD " + ahead(cx, mc.gameRenderer.getMainCamera().getPosition().z));
+			say("  AHEAD " + ahead(mc.gameRenderer.getMainCamera().getPosition().x, mc.gameRenderer.getMainCamera().getPosition().z));
 		}
 		if (s >= START + FLY + 8) {
 			say("EXIT");
 			mc.stop();
+		}
+	}
+
+	/** Bench: share of ocean biomes along 8 headings, every 250 m out to 12 km, straight from the generator (no chunks). */
+	private static void probe(net.minecraft.server.level.ServerLevel level) {
+		var gen = level.getChunkSource().getGenerator();
+		var sampler = level.getChunkSource().randomState().sampler();
+		for (int h = 0; h < 360; h += 45) {
+			int ocean = 0, n = 0;
+			StringBuilder line = new StringBuilder();
+			for (int d = 250; d <= 12000; d += 250) {
+				int x = (int) (Math.sin(Math.toRadians(h)) * d), z = (int) (-Math.cos(Math.toRadians(h)) * d);
+				var b = gen.getBiomeSource().getNoiseBiome(x >> 2, 16, z >> 2, sampler);
+				boolean o = b.is(net.minecraft.tags.BiomeTags.IS_OCEAN) || b.is(net.minecraft.tags.BiomeTags.IS_RIVER);
+				if (o) ocean++;
+				n++;
+				line.append(o ? '~' : b.is(net.minecraft.tags.BiomeTags.IS_MOUNTAIN) ? '^' : '#');
+			}
+			say(String.format("PROBE heading %03d water %d%% %s", h, 100 * ocean / n, line));
 		}
 	}
 
@@ -128,28 +160,37 @@ public final class DhP2Test {
 			java.util.Arrays.fill(far, Double.NaN);
 			java.util.Arrays.fill(nearAhead, Double.NaN);
 			int total = 0;
+			java.util.TreeMap<Integer, Integer> hist = new java.util.TreeMap<>();
+			// tiles within 1 km of the way ahead, by state (1 checking 2 wanted 3 asked 4 building 5 shown 6 real ground) and km ahead
+			java.util.TreeMap<String, Integer> way = new java.util.TreeMap<>();
 			for (Map.Entry<?, ?> en : tiles.entrySet()) {
 				Object v = en.getValue();
-				if (state.getInt(v) != 5 || group.getLong(v) < 0) continue;
 				long k = (Long) en.getKey();
 				int tier = keyTier == null ? 1 : (Integer) keyTier.invoke(null, k);
 				int sz = 64 << tier;
-				double x0 = (Integer) keyX.invoke(null, k) * (double) sz, z0 = (Integer) keyZ.invoke(null, k) * (double) sz;
+				double mx = (Integer) keyX.invoke(null, k) * (double) sz + sz / 2.0 - cx, mz = (Integer) keyZ.invoke(null, k) * (double) sz + sz / 2.0 - cz;
+				double along = mx * DX + mz * DZ, side = -mx * DZ + mz * DX;
+				int st = state.getInt(v);
+				boolean drawn = st == 5 && group.getLong(v) >= 0;
+				if (Math.abs(side) <= 1000 + sz / 2.0 && along + sz / 2.0 > 0) {
+					way.merge(String.format("%s%d", drawn ? "D" : st == 5 ? "S" : "s" + st, (int) Math.floor(along / 1000)), 1, Integer::sum);
+					if (drawn) {
+						far[tier] = Double.isNaN(far[tier]) ? along + sz / 2.0 : Math.max(far[tier], along + sz / 2.0);
+						double n = Math.max(0, along - sz / 2.0);
+						nearAhead[tier] = Double.isNaN(nearAhead[tier]) ? n : Math.min(nearAhead[tier], n);
+					}
+				}
+				if (!drawn) continue;
 				by[tier]++;
 				total++;
-				// along the way (within 1 km to either side): from the near edge to the far edge, metres ahead of the camera
-				if (cz < z0 - 1000 || cz > z0 + sz + 1000) continue;
-				double back = x0 + sz - cx, front = x0 - cx;
-				if (back > 0) {
-					if (Double.isNaN(far[tier]) || back > far[tier]) far[tier] = back;
-					double n = Math.max(0, front);
-					if (Double.isNaN(nearAhead[tier]) || n < nearAhead[tier]) nearAhead[tier] = n;
-				}
+				hist.merge((int) Math.floor(along / 1000.0), 1, Integer::sum);
 			}
 			StringBuilder b = new StringBuilder("drawn tiles " + total + "; by tier (64/128/256/512)");
 			for (int t = 0; t < 4; t++) b.append(' ').append(by[t]);
-			b.append("; ahead along the way (m, nearest edge..farthest edge) by tier:");
+			b.append("; drawn ahead within 1 km of the way (m, nearest..farthest) by tier:");
 			for (int t = 0; t < 4; t++) b.append(String.format(" t%d %.0f..%.0f", t, nearAhead[t], far[t]));
+			b.append("; drawn tiles by km along the heading (centre) ").append(hist);
+			b.append("; on the way ahead by state+km (D drawn, S shown no group, s3 asked, s2 wanted...) ").append(way);
 			return b.toString();
 		} catch (Throwable t) {
 			return "n/a: " + t;

@@ -18,9 +18,14 @@ for i, l in enumerate(lines):
 lines += [k + ':' + v for k, v in want.items() if k not in seen]
 open(p, 'w').write('\n'.join(lines) + '\n')
 PY
+# (camera-only flight: the player stays at spawn and the server answers only within rangeBlocks of the player; the camera ends
+# 10 km out, so the bench widens it; RANGE=6144 for the default)
+C=$G/config/radaraddon-dhground.toml
+[ -f $C ] && sed -i -E "s/rangeBlocks = [0-9]+/rangeBlocks = ${RANGE:-16384}/" $C
+[ -f $C ] || printf '[server]\n\trangeBlocks = %s\n' ${RANGE:-16384} > $C
 rm -f $G/dhp2.log
 T0=$(date +%s)
-export EXTRA_JVM="-Ddhp2.on=true -Ddhp2.tag=$TAG -Ddhp2.cam=${CAM:-250} -Ddhp2.start=${START:-40} -Ddhp2.fly=${FLY:-40} $EXTRA_PROPS"
+export EXTRA_JVM="-Ddhp2.on=true -Ddhp2.tag=$TAG -Ddhp2.which=${WHICH:-after} -Ddhp2.cam=${CAM:-250} -Ddhp2.start=${START:-40} -Ddhp2.fly=${FLY:-40} $EXTRA_PROPS"
 (cd $G && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${RUN_TIMEOUT:-480} xvfb-run -a -s "-screen 0 1280x720x24" bash $B/launch-dh.sh > $OUT/out.txt 2>&1)
 echo "run $TAG exit $? after $(( $(date +%s) - T0 )) s"
 pkill -9 -f "Ddhp2.on=" 2>/dev/null; sleep 2

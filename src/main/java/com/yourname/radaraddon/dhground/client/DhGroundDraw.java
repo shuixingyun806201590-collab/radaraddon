@@ -106,6 +106,8 @@ public final class DhGroundDraw {
 	}
 
 	private static final int[][] NEXT = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+	/** Blocks a tier's tops are drawn lower than the tier below it. */
+	private static final double TIER_DROP = 0.125;
 
 	/** Nothing of this tile has ground: there is nothing to draw, and no group was made. */
 	public static final long NOTHING = -2;
@@ -146,7 +148,7 @@ public final class DhGroundDraw {
 						} else {
 							m = near[2] == 0 ? look.material : DhGroundLook.NEAR_MATERIALS[near[2]];
 							top = DhGroundMerge.round(top + (look.lift > 0 && near[2] == 0 ? near[1] : 0), step);
-							foot = Math.min(foot - (step - 1), top - 2); // (neighbours' tops are rounded down too: no 1-block seam on a slope)
+							foot = Math.min(foot, top - 2);
 						}
 					} else if (top < t.sea) {
 						rgb = look.water;
@@ -157,7 +159,7 @@ public final class DhGroundDraw {
 						rgb = look.rgb;
 						m = look.material;
 						top = DhGroundMerge.round(top + look.lift, step);
-						foot = Math.min(foot - (step - 1), top - 2);
+						foot = Math.min(foot, top - 2);
 					}
 					int k = 0;
 					while (k < palette.size() && !(palette.get(k)[0] == rgb && materials.get(k).equals(m))) k++;
@@ -177,7 +179,10 @@ public final class DhGroundDraw {
 				int x = x0 + i0 * cell, z = z0 + j0 * cell;
 				// (lighter or darker by the merged box, not by the cell: else nothing would merge)
 				int rgb = DhGroundLook.varied(palette.get(k)[0], x, z);
-				boxes.add(box.newInstance(vec.newInstance((double) x, (double) foot, (double) z), vec.newInstance((double) (x0 + i1 * cell), (double) top, (double) (z0 + j1 * cell)), new Color(rgb), material(materials.get(k))));
+				// (a coarser tier a little lower: while a coarse tile and the finer ones that replace it are both drawn, the finer tops win,
+				// no speckled water where the two sea surfaces were at the same height; container screenshots 11-23)
+				double y = top - TIER_DROP * t.tier;
+				boxes.add(box.newInstance(vec.newInstance((double) x, (double) foot, (double) z), vec.newInstance((double) (x0 + i1 * cell), y, (double) (z0 + j1 * cell)), new Color(rgb), material(materials.get(k))));
 			}
 			return boxes;
 		} catch (Throwable error) {

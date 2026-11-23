@@ -15,6 +15,8 @@ public final class DhGroundShown {
 	public long since;
 	/** ns: when a tile that is SHOWN was last looked at for Distant Horizons' own terrain. */
 	public long looked;
+	/** ns: since when it is in no lane and nothing of another tier covers it (0: it is wanted, or covered). */
+	public long unwanted;
 	/** Distant Horizons is being asked about this tile right now (whatever state it is in). */
 	public boolean looking;
 	public long group = -1;
