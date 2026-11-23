@@ -10,8 +10,9 @@ cp $R/src/main/java/com/yourname/radaraddon/worldgen/zone/{ZoneDistanceTable,Zon
 cp $R/src/main/java/com/yourname/radaraddon/campaign/CampaignSingleZone.java $O/src/
 case "$MUT" in
   nofast) sed -i 's/if (d >= ZoneFieldConstants.OUTER) return v;/\/\/ MUT/; s/if (d < ZoneFieldConstants.OUTER) values\[i\]/values[i]/; s/if (t == null || n == 0) return;/if (t == null || n == 0) return; if (true) { for (int i = 0; i < n; i++) { FunctionContext c = provider.forIndex(i); values[i] = apply(values[i], t.distance(c.blockX(), c.blockZ())); } return; }/' $O/src/ZoneFieldFunction.java
-          # outside the band the formulas then run with d >= OUTER: continents -> DEEP + (v - DEEP) * 1
-          grep -c MUT $O/src/ZoneFieldFunction.java ;;
+          # outside the band the formulas then run with d >= OUTER: continents -> DEEP + (v - DEEP) * 1 (exact return at RAMP_OUT dropped too)
+          sed -i 's/if (d >= RAMP_OUT) return v;/\/\/ MUT/' $O/src/ZoneFieldConstants.java
+          grep -c MUT $O/src/ZoneFieldFunction.java $O/src/ZoneFieldConstants.java ;;
   lift0)  sed -i "s/LIFT = 0.04;/LIFT = 0.0;/" $O/src/ZoneFieldConstants.java; grep -c "LIFT = 0.0;" $O/src/ZoneFieldConstants.java ;;
   deep)   sed -i 's/DEEP = -0.7;/DEEP = -1.2;/' $O/src/ZoneFieldConstants.java; grep -c 'DEEP = -1.2' $O/src/ZoneFieldConstants.java ;;
   noero)  sed -i 's/if (d >= -CORE) return v;/if (true) return v;/' $O/src/ZoneFieldConstants.java; grep -c 'if (true) return v' $O/src/ZoneFieldConstants.java ;;

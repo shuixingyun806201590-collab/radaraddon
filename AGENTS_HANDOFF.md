@@ -39,7 +39,6 @@
 - CTAB/BREAD/Opus（session_01AcTM7SJaWMzLVzCG6nTwts）：[CTAB-1](docs/ai/tasks/2026-11-18-ctab1-creative-subtabs.md)已合（编译待 Grok，libs 需 JEI；`/radar_ctab dump` 后重跑验收1/6，实机13/14）；[BREAD-B1](docs/ai/tasks/2026-11-18-bread-full-b1-static-blocks.md)完成待合（`feat/bread-full-b1`），B2+暂停。
 
 - ROT-1/2b 转管炮 / Claude（session_01AcTM7RjSDSZTMqMEwsj7fz）：[ROT-2b](docs/ai/tasks/2026-11-17-rot2b-giant-rotary-impl.md) 巨型转管炮与 ROT-1 模型 11-19 已合（用户“现在就合线”，未审、未 Gradle；音效取自他游戏，用户自担风险）；共享只追加 RadarAddonMod 一行、lang、pickaxe、mixins 一项、MountReload 4 行、TAOV 名单一项、sounds.json。
-- TERR-0/Opus：[卡](docs/ai/tasks/2026-11-23-terr0-zone-terrain-sample.md)待审；共享新AT+gradle一行
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
