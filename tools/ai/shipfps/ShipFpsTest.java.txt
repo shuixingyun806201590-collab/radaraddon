@@ -214,10 +214,12 @@ public class ShipFpsTest {
 				}
 				case 3 -> {
 					if (t < 22) return;
+					if (VERIFY) server.execute(ShipFpsTest::tilt);
 					place(server);
 					step++;
 				}
 				case 4 -> {
+					if (VERIFY) { verify(mc, server, t); return; }
 					if (t < 50) return; // let meshes / instances settle
 					place(server);
 					shot(mc, "shipfps-" + MODE);
@@ -247,6 +249,50 @@ public class ShipFpsTest {
 			step = 99;
 			mc.stop();
 		}
+	}
+
+	static final boolean VERIFY = Boolean.getBoolean("shipfps.verify");
+	static int vstep;
+
+	/** Verify run: every ship yawed 35 deg and rolled 12 deg in place, so the shipyard axes differ from the world's. */
+	static void tilt() {
+		org.valkyrienskies.core.apigame.world.ServerShipWorldCore w = (org.valkyrienskies.core.apigame.world.ServerShipWorldCore) org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(Minecraft.getInstance().getSingleplayerServer().overworld());
+		org.joml.Quaterniond q = new org.joml.Quaterniond().rotateY(Math.toRadians(35)).rotateX(Math.toRadians(12));
+		for (ServerShip sh : ships) {
+			org.joml.Vector3dc pos = sh.getTransform().getPositionInWorld();
+			w.teleportShip(sh, new org.valkyrienskies.core.impl.game.ShipTeleportDataImpl(new org.joml.Vector3d(pos), q, new org.joml.Vector3d(), new org.joml.Vector3d(), null, null));
+		}
+		say("tilted " + ships.size());
+	}
+
+	/** Hull cell (i, j, k) of ship 0 in world coordinates. */
+	static org.joml.Vector3d cell(double i, double j, double k) {
+		ServerShip sh = ships.get(0);
+		org.joml.primitives.AABBic b = sh.getShipAABB();
+		return sh.getTransform().getShipToWorld().transformPosition(new org.joml.Vector3d(b.minX() + i, b.minY() + j, b.minZ() + k));
+	}
+
+	static void look(IntegratedServer server, org.joml.Vector3d eye, org.joml.Vector3d at) {
+		double dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)), pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+		server.execute(() -> { for (ServerPlayer p : server.getPlayerList().getPlayers()) p.teleportTo(server.overworld(), eye.x, eye.y - 1.62, eye.z, yaw, pitch); });
+	}
+
+	static void verify(Minecraft mc, IntegratedServer server, double t) {
+		double[][] cams = {
+				// eye cell, look-at cell
+				{1.5, 2.0, 6.0, 30, 2.0, 6.0},     // lower deck, along the hull
+				{4.5, 6.0, 1.5, 4.5, 6.0, 11},     // upper deck, across
+				{16, 1.2, 6.0, 16, 7.5, 6.0},      // lower deck, looking up through the deck
+				{-6, 12, -8, 16, 4, 6},            // outside, close, above the corner
+				{16, 4.5, -10, 16, 4.5, 6}};       // outside, level with the side
+		if (vstep >= cams.length * 2) { if (t > 50 + 3 * cams.length * 2 + 3) { say("SHIPFPS done"); step = 99; mc.stop(); } return; }
+		double due = 50 + 3 * vstep;
+		if (t < due) return;
+		double[] c = cams[vstep / 2];
+		if (vstep % 2 == 0) look(server, cell(c[0], c[1], c[2]), cell(c[3], c[4], c[5]));
+		else shot(mc, "verify-" + (vstep / 2));
+		vstep++;
 	}
 
 	static void report(Minecraft mc) {
