@@ -13,12 +13,9 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.block.state.BlockState;
@@ -144,16 +141,10 @@ public final class LimbHingeRender {
 		return LimbHingePose.rotY(-Math.toRadians(y));
 	}
 
+	/** LIMB-IK2 perf: the body's baked quads (LimbHingeBaked) at {@code m} - the same vertices as the per-quad path had. */
 	private static void draw(VertexConsumer vc, Matrix4f pose, Matrix3f normal, double[] m, List<LimbHingeQuad> quads, TextureAtlas atlas, int light) {
-		for (LimbHingeQuad q : quads) {
-			TextureAtlasSprite sprite = atlas.getSprite(new ResourceLocation("radaraddon", "block/limb/" + q.tile));
-			double[] n = LimbHingePose.applyDir(m, q.normal[0], q.normal[1], q.normal[2]);
-			for (int k = 0; k < 4; k++) {
-				double[] v = LimbHingePose.apply(m, q.pos[3 * k], q.pos[3 * k + 1], q.pos[3 * k + 2]);
-				vc.vertex(pose, (float) v[0], (float) v[1], (float) v[2]).color(255, 255, 255, 255)
-						.uv(sprite.getU(q.uv[2 * k]), sprite.getV(q.uv[2 * k + 1])).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
-						.normal(normal, (float) n[0], (float) n[1], (float) n[2]).endVertex();
-			}
+		if (!quads.isEmpty()) {
+			LimbHingeBaked.of(quads, atlas).draw(vc, pose, normal, m, light);
 		}
 	}
 

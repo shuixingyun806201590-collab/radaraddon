@@ -2481,6 +2481,176 @@ public final class LimbGameTest {
 		}).join();
 	}
 
+	// Scene P (LIMB-IK2 perf, 11-23; user 「激活后渲染会掉帧」): P_COUNT (default 4) tentacles of P_JOINTS (22) 1x1 hinges on
+	// pillars, side by side facing south. Frame times (render thread, AFTER_SKY to AFTER_SKY) are taken over P_WIN seconds
+	// three times - built but not assembled, assembled and standing by, aiming at targets that move every second - with the
+	// integrated server's mean tick time. With -Dlimb.spark=true spark profiles all threads over the assembled phases.
+	private static final int P_JOINTS = Integer.getInteger("limb.pjoints", 22);
+	private static final int P_COUNT = Integer.parseInt(System.getenv().getOrDefault("P_COUNT", "4"));
+	private static final double P_WIN = 10.0;
+	private static final List<BlockPos> P_BASE = new ArrayList<>();
+	private static final it.unimi.dsi.fastutil.longs.LongArrayList P_FRAMES = new it.unimi.dsi.fastutil.longs.LongArrayList();
+	private static volatile boolean pMeasure;
+	private static long pLast;
+	private static long pTick0;
+	private static double pMspt;
+	private static int pMsptN;
+
+	@SubscribeEvent
+	public static void onFrame(net.minecraftforge.client.event.RenderLevelStageEvent e) {
+		if (!ON || e.getStage() != net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_SKY) {
+			return;
+		}
+		long n = System.nanoTime();
+		if (pMeasure && pLast != 0L) {
+			P_FRAMES.add(n - pLast);
+		}
+		pLast = n;
+	}
+
+	private static void pBegin(IntegratedServer server) {
+		P_FRAMES.clear();
+		pLast = 0L;
+		pMspt = 0;
+		pMsptN = 0;
+		pMeasure = true;
+	}
+
+	private static void pEnd(IntegratedServer server, String label) {
+		pMeasure = false;
+		long[] f = P_FRAMES.toLongArray();
+		java.util.Arrays.sort(f);
+		double sum = 0;
+		for (long x : f) sum += x;
+		int n = f.length;
+		double mean = n == 0 ? 0 : sum / n / 1e6;
+		double p50 = n == 0 ? 0 : f[n / 2] / 1e6, p95 = n == 0 ? 0 : f[Math.min(n - 1, (int) (n * 0.95))] / 1e6;
+		double p99 = n == 0 ? 0 : f[Math.min(n - 1, (int) (n * 0.99))] / 1e6, max = n == 0 ? 0 : f[n - 1] / 1e6;
+		double mspt = server.getAverageTickTime();
+		say(String.format(Locale.ROOT, "P frames %s (%d tentacles x %d joints): %d frames in %.0f s, %.1f fps, mean %.1f ms, p50 %.1f, p95 %.1f, p99 %.1f, max %.1f; server mean tick %.2f ms",
+				label, P_BASE.size(), P_JOINTS, n, P_WIN, n / P_WIN, mean, p50, p95, p99, max, mspt));
+	}
+
+	private static boolean perfScene(IntegratedServer server, double t, int s) {
+		ServerLevel level = server.overworld();
+		int x0 = 240, z0 = 240;
+		if (s == 0) {
+			camera(x0 + 30, -40, z0 + 4, x0 + 9, -50, z0 + 22);
+			server.execute(() -> {
+				if (player(server).isPassenger()) player(server).stopRiding();
+				level.getChunk(x0 >> 4, z0 >> 4);   // loaded first: an unloaded chunk's height is the world's bottom
+				int g = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0);
+				P_BASE.clear();
+				for (BlockPos p : BlockPos.betweenClosed(new BlockPos(x0 - 16, g, z0 - 4), new BlockPos(x0 + 6 * P_COUNT + 16, g + 24, z0 + 2 * P_JOINTS + 8))) {
+					level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+				}
+				for (int i = 0; i < P_COUNT; i++) {
+					BlockPos b = new BlockPos(x0 + 6 * i, g + 6, z0);
+					P_BASE.add(b);
+					for (int y = g - 2; y < b.getY(); y++) level.setBlock(new BlockPos(b.getX(), y, z0), Blocks.STONE.defaultBlockState(), 2);
+					level.setBlock(b, LimbRegistry.BASE.get().defaultBlockState().setValue(LimbBaseBlock.FACING, Direction.SOUTH), 3);
+					for (int k = 1; k <= 2 * P_JOINTS; k++) {
+						BlockPos p = b.relative(Direction.SOUTH, k);
+						BlockState st = k == 2 * P_JOINTS ? LimbRegistry.CLAW.get().defaultBlockState().setValue(com.yourname.radaraddon.limb.LimbClawBlock.FACING, Direction.SOUTH)
+								: k % 2 == 1 ? LimbRegistry.JOINT.get().defaultBlockState().setValue(LimbHingeBlock.FACING, Direction.SOUTH) : Blocks.IRON_BLOCK.defaultBlockState();
+						level.setBlock(p, st, 3);
+					}
+				}
+			});
+			return true;
+		}
+		BlockPos b0 = P_BASE.isEmpty() ? new BlockPos(x0, -54, z0) : P_BASE.get(0);
+		if (s == 1) {
+			if (!wait(t, 4.0)) return true;
+			camera(b0.getX() + 6 * P_COUNT + 26, b0.getY() + 12, b0.getZ() + 6, b0.getX() + 3 * P_COUNT, b0.getY() - 2, b0.getZ() + P_JOINTS);
+			return true;
+		}
+		if (s == 2) {
+			if (!wait(t, 3.0)) return true;
+			shot("P-01-built");
+			pBegin(server);
+			return true;
+		}
+		if (s == 3) {
+			if (!wait(t, P_WIN)) return true;
+			pEnd(server, "built (not assembled)");
+			server.execute(() -> {
+				for (BlockPos b : P_BASE) {
+					LimbBaseBlockEntity be = be(level, b);
+					if (be != null) be.requestToggle(player(server));
+				}
+			});
+			return true;
+		}
+		if (s == 4) {
+			if (!wait(t, 5.0)) return true;
+			int ok = server.submit(() -> {
+				int c = 0;
+				for (BlockPos b : P_BASE) {
+					LimbBaseBlockEntity be = be(level, b);
+					c += be != null && be.assembled() && be.tentacle() && be.hinges().length == P_JOINTS ? 1 : 0;
+				}
+				return c;
+			}).join();
+			check(ok == P_BASE.size(), "P all " + P_BASE.size() + " tentacles assembled (" + ok + ")");
+			shot("P-02-assembled");
+			if (Boolean.getBoolean("limb.spark")) run(server, "spark profiler start --thread * --interval 4");
+			pBegin(server);
+			return true;
+		}
+		if (s == 5) {
+			if (!wait(t, P_WIN)) return true;
+			pEnd(server, "assembled, standing by");
+			shot("P-03-standby");
+			pBegin(server);
+			return true;
+		}
+		int k = s - 6;
+		if (k < (int) P_WIN) {
+			if (!wait(t, 1.0)) return true;
+			double ang = k * 1.3;
+			server.execute(() -> {
+				for (int i = 0; i < P_BASE.size(); i++) {
+					BlockPos b = P_BASE.get(i);
+					LimbBaseBlockEntity be = be(level, b);
+					com.yourname.radaraddon.limb.LimbTentacle c = be == null ? null : be.tentacleControl();
+					if (c != null) {
+						Vec3 at = new Vec3(b.getX() + 0.5 + 8 * Math.sin(ang + i), b.getY() + 2 + 4 * Math.cos(ang * 0.7 + i), b.getZ() + 0.5 + 16 + 8 * Math.cos(ang + i));
+						c.aim(at, null, com.yourname.radaraddon.limb.LimbTentacle.SPEED);
+					}
+				}
+			});
+			return true;
+		}
+		if (k == (int) P_WIN) {
+			pEnd(server, "assembled, aiming (targets move every 1 s)");
+			shot("P-04-aiming");
+			if (Boolean.getBoolean("limb.spark")) run(server, "spark profiler stop --save-to-file");
+			return true;
+		}
+		if (k == (int) P_WIN + 1) {
+			// close-up of the first tentacle's hinges (old / new draw compared by eye)
+			if (nextAt < 0) {
+				camera(b0.getX() + 5, b0.getY() + 3, b0.getZ() + 4, b0.getX(), b0.getY() + 1, b0.getZ() + 9);
+				server.execute(() -> {
+					LimbBaseBlockEntity be = be(level, b0);
+					if (be != null && be.tentacleControl() != null) be.tentacleControl().aim(new Vec3(b0.getX() + 0.5, b0.getY() - 2.0, b0.getZ() + 14.5), null,
+							com.yourname.radaraddon.limb.LimbTentacle.SPEED);
+				});
+			}
+			wait(t, 6.0);
+			return true;
+		}
+		if (k == (int) P_WIN + 2) {
+			shot("P-05-closeup");
+			return true;
+		}
+		if (k == (int) P_WIN + 3) {
+			return !wait(t, Boolean.getBoolean("limb.spark") ? 15.0 : 1.0);
+		}
+		return false;
+	}
+
 	// Scene T (LIMB-10): a tentacle on the ground - a base facing south on a pillar, 20 1x1 hinges (every other cell, iron
 	// between) and the claw on cell 40; assembled it is a tentacle (no leg). Its controller (as /radar_limb tentacle) aims the
 	// claw's grip point at five points in turn (each within 0.5 after 4 s), opens and closes the claw (the client draws it:
@@ -5277,6 +5447,15 @@ public final class LimbGameTest {
 				case 25 -> {
 					// LIMB-14c: a plank hull with a long tentacle - brace far out, lift a heavier / a lighter ship, a dragged one held, slams
 					if (!SCENES.contains("Q") || !qScene(server, t, sub)) {
+						sub = 0;
+						step++;
+					} else if (nextAt < 0) {
+						sub++;
+					}
+				}
+				case 26 -> {
+					// LIMB-IK2 perf (11-23, user 「激活后渲染会掉帧」): 1 / 4 tentacles of 22 joints - frame times before / after (scene P)
+					if (!SCENES.contains("P") || !perfScene(server, t, sub)) {
 						sub = 0;
 						step++;
 					} else if (nextAt < 0) {
