@@ -304,5 +304,5 @@
     "type": "minecraft:flat_cache"
   },
   "inner": "minecraft:overworld_amplified/jaggedness",
-  "band": 256.0
+  "flat": 64.0
 }

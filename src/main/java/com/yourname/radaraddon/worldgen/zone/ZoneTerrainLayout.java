@@ -9,7 +9,8 @@ import java.util.SplittableRandom;
  * <li>Irregular 12-gon (the campaign region format keeps 12 vertices): vertex i at angle 30 i deg, radius R (0.88 + 0.24 u).</li>
  * <li>Area about the four old zones together (CampaignRuntime: 4 x 12-gons, r 6200..7800, ~590 km2): R from 3 R^2 = 590 km2.</li>
  * <li>Quadrant picked from the seed; the polygon is pushed out along that diagonal until its nearest edge is 5 km from the
- * origin (PL-028 problem 2 "离出生点 5 km"), so spawn chunks never fall inside the zone or its band.</li>
+ * origin (PL-028 problem 2 "离出生点 5 km"); the sea band reaches 256 blocks outside the edge, so spawn chunks (vanilla puts
+ * the spawn near the origin) stay untouched.</li>
  * </ul>
  * Written to the world's zone file on first start; later changes to this function never move an existing world's zone.
  */
@@ -21,7 +22,7 @@ public final class ZoneTerrainLayout {
 
 	private ZoneTerrainLayout() {}
 
-	public static ZoneTerrainShape forSeed(long seed, double band) {
+	public static ZoneTerrainShape forSeed(long seed) {
 		SplittableRandom r = new SplittableRandom(seed ^ SALT);
 		int quadrant = r.nextInt(4);
 		double[] radius = new double[POINTS];
@@ -33,18 +34,18 @@ public final class ZoneTerrainLayout {
 		double lo = 0, hi = 4 * scale;                      // centre distance: bisect until origin depth = -gap
 		for (int it = 0; it < 60; it++) {
 			double mid = (lo + hi) / 2;
-			if (-shape(radius, scale, ux * mid, uz * mid, band).depth(0, 0) < ORIGIN_GAP) lo = mid; else hi = mid;
+			if (-shape(radius, scale, ux * mid, uz * mid).depth(0, 0) < ORIGIN_GAP) lo = mid; else hi = mid;
 		}
-		return shape(radius, scale, ux * hi, uz * hi, band);
+		return shape(radius, scale, ux * hi, uz * hi);
 	}
 
-	private static ZoneTerrainShape shape(double[] radius, double scale, double cx, double cz, double band) {
+	private static ZoneTerrainShape shape(double[] radius, double scale, double cx, double cz) {
 		double[] xs = new double[POINTS], zs = new double[POINTS];
 		for (int i = 0; i < POINTS; i++) {
 			double a = Math.PI * 2 * i / POINTS;
 			xs[i] = Math.round(cx + Math.cos(a) * radius[i] * scale);
 			zs[i] = Math.round(cz + Math.sin(a) * radius[i] * scale);
 		}
-		return new ZoneTerrainShape(xs, zs, band);
+		return new ZoneTerrainShape(xs, zs);
 	}
 }

@@ -14,7 +14,8 @@ import java.nio.file.Path;
  * before any chunk is generated (ServerAboutToStartEvent, see {@link ZoneTerrainEvents}) into an immutable shape held in a
  * volatile field; density functions read it while computing, never at construction (they are built before the world loads).
  * No file = no zone: the blend then returns the outer (vanilla) terrain everywhere.
- * <p>File: {@code {"points":[[x,z],...],"band":256}} (band optional; TERR-0's {@code "a","b","c"} triangle still reads).
+ * <p>File: {@code {"points":[[x,z],...]}} (TERR-0's {@code "a","b","c"} triangle still reads; an old "band" is ignored:
+ * the ramps live in the data pack so terrain and in_zone cannot disagree).
  * When the sample pack is on and the file is missing, the zone comes from {@link ZoneTerrainLayout} and is written here.
  */
 public final class ZoneTerrain {
@@ -32,11 +33,10 @@ public final class ZoneTerrain {
 		current = shape;
 	}
 
-	/** Surface rule test: in the zone when the weight is at least 0.5. */
+	/** Surface rule test: inside the zone polygon (the sea band is centred on its edge, so this is its middle line). */
 	public static boolean inZone(int x, int z) {
 		ZoneTerrainShape s = current;
-		if (s == null) return false;
-		return s.weight(x, z, s.band(ZoneTerrainShape.DEFAULT_BAND)) >= 0.5;
+		return s != null && s.columnDepth(x, z) > 0;
 	}
 
 	/** Reads the zone file; null when it is missing. Throws on a malformed file (the caller logs and runs without a zone). */
@@ -46,8 +46,6 @@ public final class ZoneTerrain {
 		try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
 			o = JsonParser.parseReader(r).getAsJsonObject();
 		}
-		double band = o.has("band") ? o.get("band").getAsDouble() : Double.NaN;
-		if (!Double.isNaN(band) && (band < 1.0 || band > 4096.0)) throw new IllegalArgumentException("band out of range: " + band);
 		if (o.has("points")) {
 			JsonArray pts = o.getAsJsonArray("points");
 			double[] xs = new double[pts.size()], zs = new double[pts.size()];
@@ -55,14 +53,14 @@ public final class ZoneTerrain {
 				JsonArray q = pts.get(i).getAsJsonArray();
 				xs[i] = q.get(0).getAsDouble(); zs[i] = q.get(1).getAsDouble();
 			}
-			return new ZoneTerrainShape(xs, zs, band);
+			return new ZoneTerrainShape(xs, zs);
 		}
 		double[] a = corner(o, "a"), b = corner(o, "b"), c = corner(o, "c");
-		return new ZoneTerrainShape(a[0], a[1], b[0], b[1], c[0], c[1], band);
+		return new ZoneTerrainShape(a[0], a[1], b[0], b[1], c[0], c[1]);
 	}
 
-	/** Writes the zone file (points and band), creating the data folder. */
-	public static void write(Path file, ZoneTerrainShape s, double band) throws Exception {
+	/** Writes the zone file (points), creating the data folder. */
+	public static void write(Path file, ZoneTerrainShape s) throws Exception {
 		JsonObject o = new JsonObject();
 		JsonArray pts = new JsonArray();
 		for (int i = 0; i < s.size(); i++) {
@@ -71,7 +69,6 @@ public final class ZoneTerrain {
 			pts.add(q);
 		}
 		o.add("points", pts);
-		o.addProperty("band", band);
 		Files.createDirectories(file.getParent());
 		Files.writeString(file, o + "\n", StandardCharsets.UTF_8);
 	}

@@ -50,7 +50,11 @@ public class ZoneTerrainPackGen {
                     lift.getAsJsonObject("input").getAsJsonObject("argument2").add("argument2", enc.apply("overworld/continents"));
                     b.add("inner", lift);
                 } else b.addProperty("inner", "minecraft:overworld_amplified/" + k);
-                b.addProperty("band", 256.0);
+                if (k.equals("continents")) {   // review 8 2: border = deep-sea band (192 down, 2 x 64 flat, 192 up); -0.7 > -1.05 (no mushroom isles)
+                    b.addProperty("band", 192.0);
+                    b.addProperty("sea", -0.7);
+                }
+                b.addProperty("flat", 64.0);   // the splines switch inside the flat deep sea
                 json(dir.resolve("data/minecraft/worldgen/density_function/overworld/" + k + ".json"), b);
             }
         }

@@ -12,18 +12,18 @@ import net.minecraft.world.level.levelgen.DensityFunctions;
 public final class ZoneGatingVisitor implements DensityFunction.Visitor {
 	private final DensityFunction.Visitor visitor;
 	private final int side;
-	private final double band;
+	private final double edge;
 
-	public ZoneGatingVisitor(DensityFunction.Visitor visitor, int side, double band) {
+	public ZoneGatingVisitor(DensityFunction.Visitor visitor, int side, double edge) {
 		this.visitor = visitor;
 		this.side = side;
-		this.band = band;
+		this.edge = edge;
 	}
 
 	@Override
 	public DensityFunction apply(DensityFunction f) {
 		if (f instanceof DensityFunctions.MarkerOrMarked m && !(m.wrapped() instanceof ZoneGateFunction)) {
-			DensityFunction rebuilt = remark(m, new ZoneGateFunction(m.wrapped(), side, band));
+			DensityFunction rebuilt = remark(m, new ZoneGateFunction(m.wrapped(), side, edge));
 			if (rebuilt != null) f = rebuilt;
 		}
 		return visitor.apply(f);

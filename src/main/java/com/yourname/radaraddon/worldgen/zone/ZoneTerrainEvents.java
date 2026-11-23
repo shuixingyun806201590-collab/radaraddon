@@ -31,9 +31,9 @@ public final class ZoneTerrainEvents {
 		}
 		if (shape == null && event.getServer().getPackRepository().getSelectedIds().contains(ZoneTerrainSetup.PACK_ID)) {
 			long seed = event.getServer().getWorldData().worldGenOptions().seed();
-			shape = ZoneTerrainLayout.forSeed(seed, ZoneTerrainShape.DEFAULT_BAND);
+			shape = ZoneTerrainLayout.forSeed(seed);
 			try {
-				ZoneTerrain.write(file, shape, ZoneTerrainShape.DEFAULT_BAND);   // pinned: later layout changes never move this world's zone
+				ZoneTerrain.write(file, shape);   // pinned: later layout changes never move this world's zone
 			} catch (Exception e) {
 				LOG.error("[TERR0] could not write {}", file, e);
 			}

@@ -43,17 +43,17 @@ public class ZoneTerrainBench {
                 : new double[]{512, -88, 512, 512, -88, 512};   // legs 600, hypotenuse midpoint ~300 from (0,0)
         int cx, cz;
         if (TERR1) {   // TERR-1: the seed's super-continent; window straddles the edge nearest the origin
-            zone = ZoneTerrainLayout.forSeed(seed, Double.parseDouble(System.getProperty("terr0.band", "256")));
+            zone = ZoneTerrainLayout.forSeed(seed);
             double best = 1e18, bx = 0, bz = 0;
             for (int i = 0; i < zone.size(); i++) { double d = Math.hypot(zone.x(i), zone.z(i)); if (d < best) { best = d; } }
             double ang = Math.atan2(zone.z(0) + zone.z(6), zone.x(0) + zone.x(6));   // roughly towards the centre
             double r = Double.parseDouble(System.getProperty("terr0.at", "5300"));
             cx = (int) (Math.cos(ang) * r); cz = (int) (Math.sin(ang) * r);
         } else {
-            zone = new ZoneTerrainShape(c[0], c[1], c[2], c[3], c[4], c[5], Double.parseDouble(System.getProperty("terr0.band", "NaN")));
+            zone = new ZoneTerrainShape(c[0], c[1], c[2], c[3], c[4], c[5]);
             cx = (int) Math.round((c[0] + c[2] + c[4]) / 3); cz = (int) Math.round((c[1] + c[3] + c[5]) / 3);
         }
-        BAND = zone.band(128);
+        BAND = Double.parseDouble(System.getProperty("terr0.band", "128"));
         x0 = (cx - size / 2) & ~15; z0 = (cz - size / 2) & ~15;
         System.out.println("TERR0 bench seed " + seed + " area x " + x0 + ".." + (x0 + size - 1) + " z " + z0 + ".." + (z0 + size - 1) + " " + zone);
         var ns = P.lookupOrThrow(Registries.NOISE_SETTINGS);
@@ -72,7 +72,7 @@ public class ZoneTerrainBench {
             for (String k : new String[]{"offset", "factor", "jaggedness"}) {
                 DensityFunction o = df.getOrThrow(net.minecraft.resources.ResourceKey.create(Registries.DENSITY_FUNCTION, new net.minecraft.resources.ResourceLocation("overworld/" + k))).value();
                 DensityFunction i = df.getOrThrow(net.minecraft.resources.ResourceKey.create(Registries.DENSITY_FUNCTION, new net.minecraft.resources.ResourceLocation("overworld_amplified/" + k))).value();
-                swap.put(o.mapAll(f -> f), new ZoneBlendFunction(o, i, 128));
+                swap.put(o.mapAll(f -> f), new ZoneBlendFunction(o, i, 192, 64, Double.NaN));
             }
             blended = r.mapAll(f -> f instanceof DensityFunctions.HolderHolder hh && swap.containsKey(hh.function().value())
                     ? new DensityFunctions.HolderHolder(Holder.direct(swap.get(hh.function().value()))) : f);
@@ -83,12 +83,12 @@ public class ZoneTerrainBench {
             java.util.function.Function<String, DensityFunction> get = k -> df.getOrThrow(net.minecraft.resources.ResourceKey.create(Registries.DENSITY_FUNCTION, new net.minecraft.resources.ResourceLocation(k))).value();
             DensityFunction cont = get.apply("overworld/continents");
             DensityFunction lifted = DensityFunctions.add(DensityFunctions.constant(0.25), DensityFunctions.mul(DensityFunctions.constant(0.5), cont)).clamp(0.03, 1.0);
-            DensityFunction contMatch = cont.mapAll(f -> f), contBlend = new ZoneBlendFunction(cont, lifted, 256);
+            DensityFunction contMatch = cont.mapAll(f -> f), contBlend = new ZoneBlendFunction(cont, lifted, 192, 64, -0.7);
             // match the value itself: spline coordinates hold it through a bare holder, not a HolderHolder
             DensityFunction.Visitor v1 = f -> f.equals(contMatch) ? contBlend : f;
             Map<DensityFunction, DensityFunction> swap = new HashMap<>();
             for (String k : new String[]{"offset", "factor", "jaggedness"})
-                swap.put(get.apply("overworld/" + k).mapAll(v1), new ZoneBlendFunction(get.apply("overworld/" + k).mapAll(v1), get.apply("overworld_amplified/" + k).mapAll(v1), 256));
+                swap.put(get.apply("overworld/" + k).mapAll(v1), new ZoneBlendFunction(get.apply("overworld/" + k).mapAll(v1), get.apply("overworld_amplified/" + k).mapAll(v1), 192, 64, Double.NaN));
             DensityFunction.Visitor v2 = f -> { f = v1.apply(f); DensityFunction g = swap.get(f); return g != null ? g : f; };
             blended = r.mapAll(v2);
             System.out.println("TERR-1 router: continents lifted + 3 splines amplified; " + zone);
@@ -101,7 +101,7 @@ public class ZoneTerrainBench {
             for (int round = 0; round < 3; round++) {
                 for (Gen g : new Gen[]{V, Z0, Z}) heights(g, 2);
                 double[] v = CHUNK_MS.get("V"), q0 = CHUNK_MS.get("Z0"), qz = CHUNK_MS.get("Z"); double sv = 0, s0 = 0, sz = 0; int n = size / 16, cnt = 0;
-                for (int ci = 0; ci < n; ci += 2) for (int ck = 0; ck < n; ck += 2) if (zone.farOutside(x0 + ci * 16 + 8, z0 + ck * 16 + 8, 64)) { cnt++; sv += v[ci * n + ck]; s0 += q0[ci * n + ck]; sz += qz[ci * n + ck]; }
+                for (int ci = 0; ci < n; ci += 2) for (int ck = 0; ck < n; ck += 2) if (zone.columnDepth(x0 + ci * 16 + 8, z0 + ck * 16 + 8) < (TERR1 ? -320 : -64)) { cnt++; sv += v[ci * n + ck]; s0 += q0[ci * n + ck]; sz += qz[ci * n + ck]; }
                 System.out.printf("TIMING-ONLY round %d outside %d chunks: vanilla %.2f, no-zone %.2f (x%.2f), zone %.2f (x%.2f)%n", round, cnt, sv / cnt, s0 / cnt, s0 / sv, sz / cnt, sz / sv);
             }
             return;
@@ -120,12 +120,12 @@ public class ZoneTerrainBench {
         int worst = 0, worstX = 0, worstZ = 0; long over8 = 0, over4 = 0; int[] hist = new int[20];
         for (int i = 0; i < size; i++) for (int k = 0; k < size; k++) {
             int x = x0 + i, z = z0 + k, idx = i * size + k;
-            double t = zone.weight(x, z, BAND);
+            double t = tw(x, z, BAND);
             if (t == 0) { outN++; if (hZ[idx] != hV[idx]) outD++; }
             else if (t == 1) { inN++; if (hZ[idx] != hA[idx]) inD++; }
             else bandN++;
             // 3. band: extra step from blending between this column and its +x / +z neighbours
-            if (i + 1 < size && k + 1 < size && (t > 0 || zone.weight(x + 1, z, BAND) > 0 || zone.weight(x, z + 1, BAND) > 0) && (t < 1 || zone.weight(x + 1, z, BAND) < 1 || zone.weight(x, z + 1, BAND) < 1)) {
+            if (i + 1 < size && k + 1 < size && (t > 0 || tw(x + 1, z, BAND) > 0 || tw(x, z + 1, BAND) > 0) && (t < 1 || tw(x + 1, z, BAND) < 1 || tw(x, z + 1, BAND) < 1)) {
                 for (int dir = 0; dir < 2; dir++) {
                     int j = dir == 0 ? (i + 1) * size + k : i * size + k + 1;
                     int dz = Math.abs(hZ[j] - hZ[idx]), nat = Math.max(Math.abs(hV[j] - hV[idx]), Math.abs(hA[j] - hA[idx]));
@@ -140,7 +140,7 @@ public class ZoneTerrainBench {
         // natural statistics: share of steep pairs (>8) inside the band for each terrain on its own
         long[] st = new long[3]; long pairs = 0;
         for (int i = 0; i + 1 < size; i++) for (int k = 0; k + 1 < size; k++) {
-            double t = zone.weight(x0 + i, z0 + k, BAND); if (t <= 0 || t >= 1) continue;
+            double t = tw(x0 + i, z0 + k, BAND); if (t <= 0 || t >= 1) continue;
             for (int dir = 0; dir < 2; dir++) { int idx = i * size + k, j = dir == 0 ? idx + size : idx + 1; pairs++;
                 if (Math.abs(hV[j] - hV[idx]) > 8) st[0]++; if (Math.abs(hA[j] - hA[idx]) > 8) st[1]++; if (Math.abs(hZ[j] - hZ[idx]) > 8) st[2]++; }
         }
@@ -150,7 +150,7 @@ public class ZoneTerrainBench {
         System.out.println("CHECK band extra step (beyond the larger natural step of vanilla/amplified): max " + worst + " at " + worstX + "," + worstZ + ", pairs >4: " + over4 + ", >8: " + over8 + ", histogram 0..19+ " + Arrays.toString(hist));
         long boN = 0, boD = 0, biN = 0, biD = 0;
         for (int i = 0; i < qn; i++) for (int k = 0; k < qn; k++) {
-            double t = zone.weight(x0 + i * 4 + 2, z0 + k * 4 + 2, BAND); int j = i * qn + k;
+            double t = tw(x0 + i * 4 + 2, z0 + k * 4 + 2, BAND); int j = i * qn + k;
             if (t == 0) { boN++; if (!bZ[j].equals(bV[j])) boD++; } else if (t == 1) { biN++; if (!bZ[j].equals(bA[j])) biD++; }
         }
         System.out.println("CHECK biomes outside == vanilla: differ " + boD + "/" + boN + "; inside (t=1) == amplified: differ " + biD + "/" + biN);
@@ -159,8 +159,26 @@ public class ZoneTerrainBench {
         for (int i = 0; i < qn; i++) for (int k = 0; k < qn; k++) { int j = i * qn + k; if (bZ[j].contains("ocean") && hZ[(i * 4 + 2) * size + k * 4 + 2] > 80) oceanHigh++; }
         System.out.println("CHECK ocean biome above y=80 in Z: " + oceanHigh);
         long inC = 0, inLand = 0, inOcean = 0, sumH = 0, maxH = -999, inQ = 0;
-        for (int i = 0; i < size; i++) for (int k = 0; k < size; k++) if (zone.weight(x0 + i, z0 + k, BAND) == 1) { inC++; int y = hZ[i * size + k]; sumH += y; maxH = Math.max(maxH, y); if (y >= 63) inLand++; }
-        for (int i = 0; i < qn; i++) for (int k = 0; k < qn; k++) if (zone.weight(x0 + i * 4 + 2, z0 + k * 4 + 2, BAND) == 1) { inQ++; if (bZ[i * qn + k].contains("ocean")) inOcean++; }
+        for (int i = 0; i < size; i++) for (int k = 0; k < size; k++) if (tw(x0 + i, z0 + k, BAND) == 1) { inC++; int y = hZ[i * size + k]; sumH += y; maxH = Math.max(maxH, y); if (y >= 63) inLand++; }
+        for (int i = 0; i < qn; i++) for (int k = 0; k < qn; k++) if (tw(x0 + i * 4 + 2, z0 + k * 4 + 2, BAND) == 1) { inQ++; if (bZ[i * qn + k].contains("ocean")) inOcean++; }
+        if (TERR1) {   // review 8 2 criteria: by depth d (sea band = |d| <= 256, its flat middle |d| <= 64, inside = d > 256)
+            long[] rn = new long[3], rland = new long[3], rsteep = new long[3], rpairs = new long[3], rocB = new long[3], rbq = new long[3]; long routN = 0, routD = 0;
+            for (int i = 0; i + 1 < size; i++) for (int k = 0; k + 1 < size; k++) {
+                double d = zone.columnDepth(x0 + i, z0 + k); int idx = i * size + k;
+                if (d < -256 - 32) { routN++; if (hZ[idx] != hV[idx]) routD++; continue; }
+                int rc = Math.abs(d) <= 64 ? 0 : d <= 256 ? 1 : 2;
+                rn[rc]++; if (hZ[idx] >= 63) rland[rc]++;
+                for (int j : new int[]{idx + size, idx + 1}) { rpairs[rc]++; if (Math.abs(hZ[j] - hZ[idx]) > 8) rsteep[rc]++; }
+            }
+            for (int i = 0; i < qn; i++) for (int k = 0; k < qn; k++) {
+                double d = zone.columnDepth(x0 + i * 4 + 2, z0 + k * 4 + 2); if (d < -256 - 32) continue;
+                int rc = Math.abs(d) <= 64 ? 0 : d <= 256 ? 1 : 2; rbq[rc]++; if (bZ[i * qn + k].contains("ocean")) rocB[rc]++;
+            }
+            String[] nm = {"sea band middle |d|<=64", "sea band ramps |d|<=256", "inside d>256"};
+            for (int rc = 0; rc < 3; rc++) if (rn[rc] > 0) System.out.printf("CHECK %s: columns above sea %.2f%% of %d, rsteep rpairs (>8) %.3f%%, ocean biomes %d/%d%n",
+                    nm[rc], rland[rc] * 100.0 / rn[rc], rn[rc], rsteep[rc] * 100.0 / rpairs[rc], rocB[rc], rbq[rc]);
+            System.out.println("CHECK outside the sea band (d < -288) == vanilla: differ " + routD + "/" + routN);
+        }
         if (inC > 0) System.out.printf("CHECK inside (t=1): land %.1f%% of %d columns, mean ground %.0f, max %d; ocean biome %d/%d%n", inLand * 100.0 / inC, inC, sumH * 1.0 / inC, maxH, inOcean, inQ);
         raw(new File(out, "h-vanilla.bin"), hV); raw(new File(out, "h-amplified.bin"), hA); raw(new File(out, "h-zone.bin"), hZ);
         try (PrintWriter w = new PrintWriter(new File(out, "biomes.tsv"))) { w.println(x0 + "\t" + z0 + "\t" + size); for (int i = 0; i < bV.length; i++) w.println(bV[i] + "\t" + bA[i] + "\t" + bZ[i]); }
@@ -170,7 +188,13 @@ public class ZoneTerrainBench {
         timing(V, Z, A);
     }
 
-    static DensityFunction b(DensityFunction o, DensityFunction i) { return new ZoneBlendFunction(o, i, 128); }
+    static DensityFunction b(DensityFunction o, DensityFunction i) { return new ZoneBlendFunction(o, i, 192, 64, Double.NaN); }
+
+    /** TERR-0 style weight from the depth (bench only; the game uses ZoneBlendFunction's ramps). */
+    static double tw(int x, int z, double band) {
+        double d = zone.columnDepth(x, z);
+        if (d <= 0) return 0; if (d >= band) return 1; double q = d / band; return q * q * (3 - 2 * q);
+    }
 
     static Gen gen(String name, NoiseGeneratorSettings s, long seed, boolean zoned) {
         Holder<NoiseGeneratorSettings> h = Holder.direct(s);
@@ -246,9 +270,11 @@ public class ZoneTerrainBench {
         int n = size / 16; double[][] sum = new double[3][3]; int[] cnt = new int[3];
         for (int ci = 0; ci < n; ci++) for (int ck = 0; ck < n; ck++) {
             int bx = x0 + ci * 16, bz = z0 + ck * 16; boolean any0 = false, any1 = false, mid = false;
-            for (int i = 0; i < 16; i += 3) for (int k = 0; k < 16; k += 3) { double t = zone.weight(bx + i, bz + k, BAND); if (t == 0) any0 = true; else if (t == 1) any1 = true; else mid = true; }
+            for (int i = 0; i < 16; i += 3) for (int k = 0; k < 16; k += 3) { double t = tw(bx + i, bz + k, BAND); if (t == 0) any0 = true; else if (t == 1) any1 = true; else mid = true; }
             int cls = any0 && !any1 && !mid ? 0 : any1 && !any0 && !mid ? 2 : 1;
-            if (cls == 0 && zone.farOutside(bx + 8, bz + 8, 64)) { } else if (cls == 0) continue;   // outside: only well away from the band
+            if (TERR1) { double dmin = 1e9, dmax = -1e9; for (int i = 0; i < 16; i += 5) for (int k = 0; k < 16; k += 5) { double d = zone.columnDepth(bx + i, bz + k); dmin = Math.min(dmin, d); dmax = Math.max(dmax, d); }
+                cls = dmax < -288 ? 0 : dmin > 288 ? 2 : 1; cnt[cls]++; sum[cls][0] += v[ci * n + ck]; sum[cls][1] += z[ci * n + ck]; sum[cls][2] += a[ci * n + ck]; continue; }
+            if (cls == 0 && (zone.columnDepth(bx + 8, bz + 8) < -64)) { } else if (cls == 0) continue;   // outside: only well away from the band
             cnt[cls]++; sum[cls][0] += v[ci * n + ck]; sum[cls][1] += z[ci * n + ck]; sum[cls][2] += a[ci * n + ck];
         }
         String[] names = {"outside", "band", "inside"};
