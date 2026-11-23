@@ -115,6 +115,7 @@ public final class DhGroundClient {
 	public static void onClientTick(TickEvent.ClientTickEvent e) {
 		if (e.phase != TickEvent.Phase.END) return;
 		Minecraft mc = Minecraft.getInstance();
+		DhGroundMesh.fallBack();
 		// FAR-MESH (a sample, off by default): this mod's own far surface instead of Distant Horizons' boxes; needs no DH
 		if (mc.level != null && mc.player != null && DhGroundConfig.client() && DhGroundMesh.on()) {
 			if (level != null) drop();
