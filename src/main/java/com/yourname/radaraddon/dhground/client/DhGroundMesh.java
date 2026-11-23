@@ -66,8 +66,8 @@ public final class DhGroundMesh {
 	/** Each tier's parts drawn now, and those of its next build going up (swapped in once all are up: no part old, part new). */
 	@SuppressWarnings("unchecked")
 	private static final java.util.List<DhGroundMeshPart>[] LIVE = new java.util.List[DhGroundTile.TIERS], STAGING = new java.util.List[DhGroundTile.TIERS];
-	/** Tiles a part (about 100 quads a tile: 48 tiles some 460 KB), so one upload a frame stays small (Fable 11-23: 4.7 / 7.6 ms at most, whole tiers). */
-	private static final int PART_TILES = 48;
+	/** Tiles a part (about 100 quads a tile: 16 tiles some 150 KB), so one upload stays small (round 6: 48 tiles, 8 ms at most). */
+	private static final int PART_TILES = 16;
 	/** Builders whose buffers went up, for the filling thread again (a builder's memory is never given back: they are kept, not made anew). */
 	private static final java.util.concurrent.ConcurrentLinkedQueue<BufferBuilder> FREE = new java.util.concurrent.ConcurrentLinkedQueue<>();
 	private static final double[][] ORIGIN = new double[DhGroundTile.TIERS][];
@@ -85,6 +85,8 @@ public final class DhGroundMesh {
 	private static long uploads, uploadNanos, uploadMost, swaps, swapNanos, swapMost, redraws, redrawNanos, redrawMost;
 	/** The tiles drawn are to be worked out again (once a frame at most, before the tiers are filled; DhGroundCover). */
 	private static boolean redrawSoon;
+	private static long lastRedraw;
+	private static final long REDRAW_EVERY = 100_000_000L;
 	private static ClientLevel level;
 	private static int tick, from, top;
 	private static long asked, answered, rebuilds, rebuildNanos, rebuildMost, draws, lateDropped, pruned;
@@ -319,8 +321,10 @@ public final class DhGroundMesh {
 			return;
 		}
 		Vec3 cam = e.getCamera().getPosition();
-		if (redrawSoon) {
+		// (at most ten times a second: some ms of the render thread each, round 6; a tile leaving waits that much longer, drawn)
+		if (redrawSoon && System.nanoTime() - lastRedraw > REDRAW_EVERY) {
 			redrawSoon = false;
+			lastRedraw = System.nanoTime();
 			long r0 = System.nanoTime();
 			redraw();
 			long rt = System.nanoTime() - r0;
