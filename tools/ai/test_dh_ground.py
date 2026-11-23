@@ -250,7 +250,7 @@ public class Probe {
   for(int j=0;j<=8;j++) seam=Math.max(seam,Math.abs(DhGroundMeshMath.corner(ta,8,j)-DhGroundMeshMath.corner(tb3,0,j)));
   double bEdge=DhGroundMeshMath.band(0,50,0,1000,0,1000,100), bIn=DhGroundMeshMath.band(150,500,0,1000,0,1000,100), bMid=DhGroundMeshMath.band(950,500,0,1000,0,1000,100);
   double sc=Math.abs(DhGroundMeshMath.surface(ta,3*16,5*16,false)-DhGroundMeshMath.corner(ta,3,5)), sl=Math.abs(DhGroundMeshMath.surface(ta,3*16+8,0,false)-(DhGroundMeshMath.corner(ta,3,0)+DhGroundMeshMath.corner(ta,4,0))/2);
-  double cm=Math.abs(DhGroundMeshMath.corner(ta,3,5)-(Math.max(fh.apply(2,4)+1,63)+Math.max(fh.apply(3,4)+1,63)+Math.max(fh.apply(2,5)+1,63)+Math.max(fh.apply(3,5)+1,63))/4.0);
+  double cm=Math.abs(DhGroundMeshMath.corner(ta,3,5)-((fh.apply(2,4)+1)+(fh.apply(3,4)+1)+(fh.apply(2,5)+1)+(fh.apply(3,5)+1))/4.0); // (the sea bed under water: the water is its own flat face)
   System.out.println(String.format(Locale.ROOT,"SEAM same=%.4f edge=%.2f in=%.2f mid=%.2f corner=%.4f line=%.4f mean=%.4f",seam,bEdge,bIn,bMid,sc,sl,cm));
   double[] pxPrev=new double[400], pzPrev=new double[400];
   // COVER (Fable 11-23 invariant): flying on and back (splits ahead, merges behind), tiles late in any order, tier buffers up late:

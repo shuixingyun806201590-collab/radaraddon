@@ -67,7 +67,8 @@ public final class DhGroundMeshColours {
 					rgb = DhGroundLook.scale(rgb, (int) Math.round(100 + 6 * DhGroundMeshMath.hash(wx, wz)));
 				}
 				// (NativeImage is ABGR)
-				img.setPixelRGBA(x0 + si, z0 + sj, 0xFF000000 | (rgb & 0xFF) << 16 | (rgb & 0xFF00) | (rgb >> 16 & 0xFF));
+				// (alpha: land 255, water 0; the shader shows water colour only on the water's own flat face, 11-23)
+				img.setPixelRGBA(x0 + si, z0 + sj, (kind >= DhGroundColours.WATER ? 0 : 0xFF000000) | (rgb & 0xFF) << 16 | (rgb & 0xFF00) | (rgb >> 16 & 0xFF));
 			}
 		}
 		TEXTURES[t.tier].bind();

@@ -16,6 +16,15 @@ public final class DhGroundMeshMath {
 		return Math.max(t.height(i, j) + 1, t.sea);
 	}
 
+	/**
+	 * The ground's own height of cell (i, j), the sea bed under water (user 11-23: "why does the sea rise and fall": with water
+	 * counted at the sea, a cell across a shore was a slope from the sea up to the land, textured water: a tilted sea. The water
+	 * is its own flat face at sea level now, DhGroundMeshBuild); NaN without ground.
+	 */
+	public static double ground(DhGroundTile t, int i, int j) {
+		return t.has(i, j) ? t.height(i, j) + 1 : Double.NaN;
+	}
+
 	/** Under the sea? */
 	public static boolean water(DhGroundTile t, int i, int j) {
 		return t.has(i, j) && t.height(i, j) + 1 <= t.sea;
@@ -44,14 +53,14 @@ public final class DhGroundMeshMath {
 	 * FAR-MESH, user/Fable 11-23 ("a clear border line between tiers"): every tier's vertices are the cells' corners, so a
 	 * tile covers exactly its own square and the tiers meet edge to edge (cell middles left half a fine cell open between a
 	 * tier and the next coarser one). Corner (i, j), i and j from -1 to N + 1 (clamped to the tile's extra ring): the mean of
-	 * the four cells about it, water counted at the sea; NaN where none has ground.
+	 * the four cells' own ground about it (the sea bed under water); NaN where none has ground.
 	 */
 	public static double corner(DhGroundTile t, int i, int j) {
 		double sum = 0;
 		int k = 0;
 		for (int di = -1; di <= 0; di++) for (int dj = -1; dj <= 0; dj++) {
 			int a = Math.max(-1, Math.min(DhGroundTile.N, i + di)), b = Math.max(-1, Math.min(DhGroundTile.N, j + dj));
-			double h = height(t, a, b);
+			double h = ground(t, a, b);
 			if (Double.isNaN(h)) continue;
 			sum += h;
 			k++;

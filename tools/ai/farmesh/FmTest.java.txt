@@ -61,6 +61,20 @@ public final class FmTest {
 		return SPEEDS.length == 0 ? SPEED_ONE : SPEEDS[(round - 1) % SPEEDS.length];
 	}
 
+	/** Terrain-following flight (a negative height in fm.heights): the highest generator ground under (x, z) and up to 128 m ahead (+x). */
+	private static int groundFollow(Minecraft mc, double x, double z) {
+		try {
+			var level = mc.getSingleplayerServer().overworld();
+			var gen = level.getChunkSource().getGenerator();
+			var rs = level.getChunkSource().randomState();
+			int most = level.getSeaLevel();
+			for (int d = 0; d <= 128; d += 16) most = Math.max(most, gen.getBaseHeight((int) x + d, (int) z, net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, level, rs));
+			return most;
+		} catch (Throwable t) {
+			return 163;
+		}
+	}
+
 	/** Ground height under (x, z) as the server's generator has it (single player: same JVM), and the highest within `ahead` blocks along +x. */
 	private static String ground(Minecraft mc, double x, double z, double y) {
 		try {
@@ -286,7 +300,7 @@ public final class FmTest {
 			// hover at the start until all tiles are in (or WAIT), then fly +x at 250 b/s for MOTION_S s, a frame every 0.5 s
 			if (stage == 0) {
 				camX = X - 2500;
-				camY = h;
+				camY = h < 0 ? groundFollow(mc, camX, camZ) - h : h;
 				camZ = Z;
 				yaw = -90;
 				pitch = 0;
@@ -299,6 +313,7 @@ public final class FmTest {
 				}
 			} else if (stage == 1) {
 				camX += speed() * (now - lastMove) / 1e9;
+				if (h < 0) camY = groundFollow(mc, camX, camZ) - h;
 				if (t >= frame * 0.5) {
 					String name = String.format("fm_h%d_motion_%s%02d_%s.png", h, SPEEDS.length == 0 ? "" : "s" + (int) speed() + "_", frame, TAG);
 					say(String.format("FRAME %s t %.2f camera %.0f fps %d; %s", name, t, camX, mc.getFps(), ground(mc, camX, camZ, camY)));
