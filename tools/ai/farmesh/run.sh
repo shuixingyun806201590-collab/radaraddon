@@ -27,3 +27,4 @@ echo "run $TAG exit $? after $(( $(date +%s) - T0 )) s"
 pkill -9 -f "Dfm.on=" 2>/dev/null; sleep 2
 cp $G/fm.log $G/logs/latest.log $OUT/ 2>/dev/null; cp $G/screenshots/*.png $OUT/ 2>/dev/null; cp $C $OUT/ 2>/dev/null
 ls $OUT/*.png 2>/dev/null | wc -l
+python3 $(dirname "$0")/darkcheck.py $OUT 2>/dev/null
