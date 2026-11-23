@@ -62,8 +62,8 @@ public final class HmgBulletOffline {
 		String cbc = read(pkg.resolve("block/BreadHmgCbcRound.java"));
 		is("CBC round refused when the own hull is in the line", cbc.contains("hullInLine(level, ownShip, ship, from, u)) return Result.BLOCKED"));
 		is("CBC round: tracer on, host ship stamped", cbc.contains("setTracer(true)") && cbc.contains("NBT_HOST_SHIP"));
-		is("BreadHmgFire spends redstone ammunition only after FIRED", fire.indexOf("Result.FIRED) return false") >= 0
-				&& fire.indexOf("Result.FIRED) return false") < fire.indexOf("stack.shrink(1)"));
+		is("BreadHmgFire spends redstone ammunition only after FIRED", fire.indexOf("if (shot != BreadHmgCbcRound.Result.FIRED) {") >= 0
+				&& fire.indexOf("if (shot != BreadHmgCbcRound.Result.FIRED) {") < fire.indexOf("stack.shrink(1)"));
 		try (Stream<Path> all = Files.walk(src)) {
 			long old = all.filter(p -> p.getFileName().toString().startsWith("GunTurrettanshe")).count();
 			is("no GunTurrettanshe class left", old == 0);

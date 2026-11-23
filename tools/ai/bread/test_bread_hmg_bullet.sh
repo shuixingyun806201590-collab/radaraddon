@@ -35,7 +35,7 @@ block/BreadHmgFire.java|s/eject(level, pos, state/level.sendParticles(net.minecr
 entity/BreadHmgBulletRules.java|s/return age <= MUZZLE_GUARD_TICKS \&\& /return /
 MianbaoMissingMappings.java|s/"gun_turrettanshe"/"gun_turret"/
 block/BreadHmgCbcRound.java|s/return Result.BLOCKED;/{ }/
-block/BreadHmgFire.java|s/if (shot != BreadHmgCbcRound.Result.FIRED) return false;//'
+block/BreadHmgFire.java|s/if (shot != BreadHmgCbcRound.Result.FIRED) {/if (false) {/'
 
 TMP=$(mktemp -d)
 n=0; killed=0
