@@ -94,7 +94,40 @@ public final class GroundGunBackend implements CrewGunBackend {
 
     @SubscribeEvent
     public static void setup(FMLCommonSetupEvent e) {
-        e.enqueueWork(() -> CrewGun.register(new GroundGunBackend(), PRIORITY));
+        e.enqueueWork(() -> {
+            GroundGunBackend b = new GroundGunBackend();
+            INSTANCE = b;
+            CrewGun.register(b, PRIORITY);
+        });
+    }
+
+    /** LOADER-OPEN-1 r2: an open autoloader's loading window holds this mount's elevation - the crew does not lay it then. */
+    private static boolean loading(ServerLevel level, Object ship, Gun g) {
+        Level yl = VsPhysics.shipLevel(level, ship);
+        return yl instanceof ServerLevel yard && CrewAutoloaderBlockEntity.windowOn(CrewLoadGunMount.gunAt(yard, g.mountYard));
+    }
+
+    /** LOADER-OPEN-1: the registered back end (the open autoloader reads whether the crew holds a mount's gun). */
+    private static volatile GroundGunBackend INSTANCE;
+
+    /**
+     * LOADER-OPEN-1 (card 3.3): who has the elevation of the CBC mount at {@code mountYard} ({@code ship} null: on the ground),
+     * from the same reads as {@link #owner} - a player's gun scope ({@link CrewScopeRead#handHeld}), a TAOV controller linked
+     * to the mount ({@link ScopeTaovBridge#taovHold}: AI / auto, a player's, or unreadable = running), a campaign unit, our AI
+     * on the ship, the crew's own fire control on this mount - as {@link CrewAutoloaderRules#loadOwner}. Not cached: the
+     * autoloader asks every {@link CrewAutoloaderRules#OWNER_EVERY} ticks while bound.
+     */
+    static int loadOwner(ServerLevel level, @Nullable Object ship, BlockPos mountYard) {
+        Level yl = VsPhysics.shipLevel(level, ship);
+        boolean hand = CrewScopeRead.handHeld(level, ship, mountYard);
+        boolean taov = !(yl instanceof ServerLevel yard) || ScopeTaovBridge.taovHold(yard, mountYard) != ScopeTaovBridge.TAOV_FREE;
+        long id = ship == null ? Long.MIN_VALUE : VsPhysics.shipId(ship);
+        boolean campaign = ship != null && campaignUnit(level, id);
+        boolean ai = ship != null && (GroundPilots.pilot(id) != null || GroundGunRegistry.get(id) != null);
+        GroundGunBackend b = INSTANCE;
+        Gun g = b == null || ship == null ? null : b.guns.get(id);
+        boolean crew = g != null && g.mountYard.equals(mountYard);
+        return CrewAutoloaderRules.loadOwner(hand, taov, campaign, ai, crew);
     }
 
     /** The mount's shipyard position, found read-only (no GroundTurretMount); null = none (looked at again after MISS_RETRY). */
@@ -132,7 +165,10 @@ public final class GroundGunBackend implements CrewGunBackend {
         if (g != null && g.mountYard.equals(at)) return g;
         // user 11-18 Q9: the crew's own port / fire control keep driving while GroundGunHold quiets the AI's
         GroundTurretMount mount = new GroundTurretMount(level, id, at, 24.0).crewOwned();
-        CrewAmmoPort port = new CrewAmmoPort(level, mount);
+        Level yl = VsPhysics.shipLevel(level, ship);
+        // LOADER-OPEN-1 invariant 5: an open autoloader bound to this mount's gun - the crew's timed loading is off
+        CrewAmmoPort port = new CrewAmmoPort(level, mount, () -> yl instanceof ServerLevel yard
+                && CrewAutoloaderBlockEntity.servesGun(CrewLoadGunMount.gunAt(yard, at)));
         GroundGunnery gunnery = new GroundGunnery(port, spec(mount, id), id, Integer.MAX_VALUE).crewOwned();
         g = new Gun(mount, port, gunnery, at);
         guns.put(id, g);
@@ -262,7 +298,7 @@ public final class GroundGunBackend implements CrewGunBackend {
     public void aim(ServerLevel level, Object ship, Vec3 worldPoint, double[] velMps, long tick) {
         if (!CrewGunRules.mayWrite(takenAt.getOrDefault(VsPhysics.shipId(ship), Long.MIN_VALUE), tick)) return;   // the takeover tick
         Gun g = gun(level, ship);
-        if (g == null) return;
+        if (g == null || loading(level, ship, g)) return;
         double[] v = velMps == null || velMps.length < 3 ? new double[3] : new double[]{velMps[0], velMps[1], velMps[2]};
         ballistics(g, tick, VsPhysics.shipId(ship));
         g.gunnery.aimAt(new double[]{worldPoint.x, worldPoint.y, worldPoint.z}, v, 1.5);

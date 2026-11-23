@@ -50,7 +50,12 @@ public final class CrewQfBreech {
     /** The QF breech of the gun this trunnion carries; null: no gun / not a big cannon / not a QF breech (the closed-breech path). */
     @Nullable
     public static Breech of(@Nullable TurretTrunnionBlockEntity gun) {
-        PitchOrientedContraptionEntity poce = gun == null ? null : gun.gun();
+        return of(gun == null ? null : gun.gun());
+    }
+
+    /** LOADER-OPEN-1: the QF breech of any CBC big-cannon gun entity (a CBC mount's or our trunnion's); null as above. */
+    @Nullable
+    public static Breech of(@Nullable PitchOrientedContraptionEntity poce) {
         if (poce == null || !poce.isAlive() || !(poce.getContraption() instanceof MountedBigCannonContraption c)) return null;
         Direction fire = c.initialOrientation();
         BlockPos start = c.getStartPos();

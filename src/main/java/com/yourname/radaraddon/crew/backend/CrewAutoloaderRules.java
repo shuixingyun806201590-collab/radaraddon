@@ -18,6 +18,8 @@ public final class CrewAutoloaderRules {
 
     public static final int IDLE = 0, SELECT = 1, TO_ANGLE = 2, LIFT_CASSETTE = 3, RAM_PROJECTILE = 4, STEP_TIER = 5, RAM_CHARGE = 6,
             LOWER_CASSETTE = 7, RETURN = 8;
+    /** LOADER-OPEN-1 (appended, old values unchanged): the hoist / rammer / catcher group turns to the gun's breech (open mode only). */
+    public static final int ALIGN = 9;
     /** The names before the T-90 rework (same phases). */
     public static final int LIFT = LIFT_CASSETTE, RAM_SHOT = RAM_PROJECTILE;
     /** Slot UNITS (user 11-18: 16 units; a big round takes 2, a standard 1); a cassette per round. */
@@ -177,19 +179,32 @@ public final class CrewAutoloaderRules {
      * breech is closed once the chain is back from the charge ({@link #A_CLOSE_BREECH} on the way to LOWER_CASSETTE).
      */
     public static int[] step(int phase, int ticks, int selectTicks, boolean ok, boolean atAngle, int bore, int ramAge, int breech) {
+        return step(phase, ticks, selectTicks, ok, atAngle, bore, ramAge, breech, -1, false);
+    }
+
+    /**
+     * LOADER-OPEN-1: {@link #step} with {@code alignTicks} (&ge; 0: the open mode - SELECT goes on to {@link #ALIGN}, which
+     * takes that long, then TO_ANGLE; &lt; 0: no ALIGN, as before) and {@code big} (the 4 x 4 big-round carousel: lift and ram
+     * {@link #SLOW_BIG} slower, {@link #liftTicks} / {@link #ramTicks}).
+     */
+    public static int[] step(int phase, int ticks, int selectTicks, boolean ok, boolean atAngle, int bore, int ramAge, int breech,
+                             int alignTicks, boolean big) {
         if (phase == IDLE) return new int[]{IDLE, A_NONE};
         boolean qf = breech != BREECH_NONE;
         if (!ok && phase != LOWER_CASSETTE && phase != RETURN) return abort(phase);
         switch (phase) {
             case SELECT:
                 if (bore != BORE_EMPTY && bore != BORE_SHOT) return abort(phase);          // loaded meanwhile / unknown breech
-                return ticks + 1 >= selectTicks ? new int[]{TO_ANGLE, A_NONE} : new int[]{SELECT, A_NONE};
+                return ticks + 1 >= selectTicks ? new int[]{alignTicks >= 0 ? ALIGN : TO_ANGLE, A_NONE} : new int[]{SELECT, A_NONE};
+            case ALIGN:
+                if (bore != BORE_EMPTY && bore != BORE_SHOT) return abort(phase);
+                return ticks + 1 >= Math.max(1, alignTicks) ? new int[]{TO_ANGLE, A_NONE} : new int[]{ALIGN, A_NONE};
             case TO_ANGLE:
                 if (bore != BORE_EMPTY && bore != BORE_SHOT) return abort(phase);
                 if (atAngle) return new int[]{LIFT_CASSETTE, A_NONE};
                 return ticks + 1 >= ANGLE_MAX ? abort(phase) : new int[]{TO_ANGLE, A_NONE};
             case LIFT_CASSETTE:
-                if (ticks + 1 < LIFT_TICKS) return new int[]{LIFT_CASSETTE, A_NONE};
+                if (ticks + 1 < liftTicks(big)) return new int[]{LIFT_CASSETTE, A_NONE};
                 if (bore == BORE_EMPTY) return new int[]{RAM_PROJECTILE, !qf || breech == BREECH_OPEN ? A_RAM_SHOT : A_NONE};
                 if (bore == BORE_SHOT) return new int[]{STEP_TIER, A_NONE};                 // charge-only (or a shell loaded by hand meanwhile)
                 return abort(phase);
@@ -206,7 +221,7 @@ public final class CrewAutoloaderRules {
                     if (ticks + 1 >= RAM_WAIT) return abort(phase);                 // refused too long: rounds stay in the cassette
                     return (ticks + 1) % RAM_RETRY == 0 ? new int[]{phase, act} : new int[]{phase, A_NONE};
                 }
-                if (ramAge + 1 < RAM_TICKS) return new int[]{phase, A_NONE};          // the chain goes out and back
+                if (ramAge + 1 < ramTicks(big)) return new int[]{phase, A_NONE};          // the chain goes out and back
                 return shot ? new int[]{STEP_TIER, A_NONE} : new int[]{LOWER_CASSETTE, qf ? A_CLOSE_BREECH : A_NONE};
             }
             case STEP_TIER:
@@ -460,5 +475,204 @@ public final class CrewAutoloaderRules {
         boolean[] o = occupied(sizes, charge);
         for (int u = 0; u < SLOTS; u++) if (!o[u] && (blocked == null || !blocked[u])) return u;
         return -1;
+    }
+
+    // ---- LOADER-OPEN-1 (PL-029, user 11-23): the open, fixed-angle autoloader under a CBC mount ----------------------
+
+    /** How the carousel serves a gun (saved): its turret's trunnion (as before) / the gun standing over it (open mode). */
+    public static final int MODE_RING = 0, MODE_OPEN = 1;
+    /** Who has the gun's elevation now, lowest to highest (card 3.3 r2: every one is taken over in the window; hints / hand-back). */
+    public static final int OWNER_NONE = 0, OWNER_CREW = 1, OWNER_AI = 2, OWNER_TAOV = 3, OWNER_PLAYER = 4;
+    /** The column over the carousel's control cell searched for the gun's mount / trunnion (blocks above it, both ends in). */
+    public static final int COLUMN_MIN = 1, COLUMN_MAX = 4;
+    /** Unbound: look for a gun every BIND_EVERY ticks; bound: read the owner every OWNER_EVERY ticks. */
+    public static final int BIND_EVERY = 20, OWNER_EVERY = 2;
+    /** Not taking the elevation: start only with the gun within ANGLE_TOL of the loading angle and still this many ticks. */
+    public static final int STILL_TICKS = 10;
+    /** A gun "still": its elevation moved less than this (deg) since the last tick. */
+    public static final double STILL_EPS = 1.0e-3;
+    /** The gun turned more than this (deg) since the head was aligned: align again (cassette up: lower it first). */
+    public static final double REALIGN_DEG = 2.0;
+    /** The breech in reach: at most REACH_H blocks from the carousel's axis horizontally, REACH_UP above its top. */
+    public static final double REACH_H = 3.0, REACH_UP = 5.0;
+    /** Our own laying toward the loading angle: at most this many deg per tick (r2 hand-back is one write). */
+    public static final double LAY_STEP = 1.5;
+    /** The 4 x 4 (big rounds): lift and ram this much slower than the 3 x 3. */
+    public static final double SLOW_BIG = 1.25;
+    /** realign(): nothing / align again / lower the cassette first. */
+    public static final int R_NONE = 0, R_ALIGN = 1, R_LOWER = 2;
+
+    public static int liftTicks(boolean big) {
+        return big ? (int) Math.round(LIFT_TICKS * SLOW_BIG) : LIFT_TICKS;
+    }
+
+    public static int ramTicks(boolean big) {
+        return big ? (int) Math.round(RAM_TICKS * SLOW_BIG) : RAM_TICKS;
+    }
+
+    /** Card 3.5: the 3 x 3 takes standard rounds only, the 4 x 4 big ones only (rounds already aboard stay usable). */
+    public static boolean accepts(int size, boolean big) {
+        return size >= LARGE ? big : !big;
+    }
+
+    /** Card 3.3: the owner of the gun's elevation from what is read (one level, the highest). */
+    public static int loadOwner(boolean playerLaying, boolean taovRunning, boolean campaign, boolean ourAi, boolean crew) {
+        if (playerLaying) return OWNER_PLAYER;
+        if (taovRunning || campaign) return OWNER_TAOV;                  // a campaign unit's gun is never taken over either
+        if (ourAi) return OWNER_AI;
+        if (crew) return OWNER_CREW;
+        return OWNER_NONE;
+    }
+
+    /** The trunnion's lease holder (TurretLease FREE 0 / AI 1 / CREW 2 / HAND 3) as an owner. */
+    public static int leaseOwner(int holder) {
+        return switch (holder) {
+            case 3 -> OWNER_PLAYER;
+            case 1 -> OWNER_AI;
+            case 2 -> OWNER_CREW;
+            default -> OWNER_NONE;
+        };
+    }
+
+    /**
+     * r2 (user 11-23: "装弹机本来就是辅助火炮装弹的 你不去抢俯仰装弹 你装填什么"): the loading window - from TO_ANGLE until the
+     * charge is in and the breech closes (an abort: until the cassette is back down). The autoloader writes the elevation only
+     * inside it, for every owner; outside it, never.
+     */
+    public static boolean inWindow(int phase, boolean aborted) {
+        return phase == TO_ANGLE || raised(phase) || aborted && phase == LOWER_CASSETTE;
+    }
+
+    /** The window opened (+1: pause TAOV / take the elevation), closed (-1: resume / hand back) or neither (0). */
+    public static int windowEdge(boolean was, boolean now) {
+        return was == now ? 0 : now ? 1 : -1;
+    }
+
+    /** Ladder level 3: in the window, once at the loading angle, ticks off it by more than ANGLE_TOL beyond this = a fight. */
+    public static final int FIGHT_TICKS = 5;
+
+    /** The fight counter after this tick (counted only once the gun had arrived at the loading angle this window). */
+    public static int fight(int count, boolean arrived, double pitch, double angle) {
+        return arrived && !(Double.isFinite(pitch) && Math.abs(pitch - angle) <= ANGLE_TOL) ? count + 1 : count;
+    }
+
+    public static boolean fightLost(int count) {
+        return count > FIGHT_TICKS;
+    }
+
+    /**
+     * May an open-mode cycle start, as for the elevation: taken over (the default); only for a gun that lost a fight (ladder
+     * level 3) the gun must already be within ANGLE_TOL of the loading angle and still {@link #STILL_TICKS}.
+     */
+    public static boolean mayBegin(boolean waitOnly, double pitch, double angle, int still) {
+        if (!waitOnly) return true;
+        return Double.isFinite(pitch) && Math.abs(pitch - angle) <= ANGLE_TOL && still >= STILL_TICKS;
+    }
+
+    /** r2 hand-back: write the old elevation back once only when nobody controls the gun (else they lay it themselves). */
+    public static boolean handBack(int owner) {
+        return owner == OWNER_NONE;
+    }
+
+    /**
+     * The window's write this tick: TAOV held (level 1) or nobody on the gun - a small step toward the loading angle (nobody
+     * else drives it); level 2 with someone driving - the loading angle itself, written last (then read back: {@link #fight}).
+     */
+    public static double windowWrite(int ladder, int owner, double pitch, double angle) {
+        return ladder == 1 || owner == OWNER_NONE ? layStep(pitch, angle) : angle;
+    }
+
+    /** r2 review 2 #1: a TAOV hold is a lease - renewed every window tick, void once not renewed for this many ticks. */
+    public static final int HOLD_LEASE = 5;
+
+    public static boolean holdLive(long now, long renewedAt) {
+        return now - renewedAt <= HOLD_LEASE;
+    }
+
+    /** Review #3: ram a projectile only into an empty bore, a charge only onto a projectile (else nothing is pushed this tick). */
+    public static boolean mayRam(int bore, boolean charge) {
+        return charge ? bore == BORE_SHOT : bore == BORE_EMPTY;
+    }
+
+    /** Review #2 (invariant 6): an open carousel gives the gun up to a turret's own carousel; a turret's carousel never starts while an open one serves it. */
+    public static boolean openYields(boolean ringCarousel) {
+        return ringCarousel;
+    }
+
+    public static boolean ringMayStart(boolean openServes) {
+        return !openServes;
+    }
+
+    /** Ladder level actually used: 1 = TAOV paused (controllers held), 2 = written last each tick (no pause entry / nothing to pause). */
+    public static int ladder(int paused) {
+        return paused > 0 ? 1 : 2;
+    }
+
+    /** The gun's elevation still-counter after this tick. */
+    public static int still(int before, double pitchNow, double pitchLast) {
+        return Double.isFinite(pitchNow) && Double.isFinite(pitchLast) && Math.abs(pitchNow - pitchLast) < STILL_EPS ? before + 1 : 0;
+    }
+
+    /** One step of our own laying toward {@code want} (at most {@link #LAY_STEP}). */
+    public static double layStep(double pitch, double want) {
+        double d = want - pitch;
+        return Math.abs(d) <= LAY_STEP ? want : pitch + Math.signum(d) * LAY_STEP;
+    }
+
+    /** -180..180. */
+    public static double wrap180(double deg) {
+        double d = ((deg % 360) + 540) % 360 - 180;
+        return d == -180 ? 180 : d;
+    }
+
+    /** Card 3.4: the head's target - straight behind the gun (the gun's yaw + 180). */
+    public static double headTarget(double gunYaw) {
+        return wrap180(gunYaw + 180);
+    }
+
+    /** The head's turn from {@code from} to {@code to}: signed, the shortest way. */
+    public static double headDelta(double from, double to) {
+        return wrap180(to - from);
+    }
+
+    /** ALIGN's ticks: {@link #TICKS_PER_DEG} per degree turned (at least 1). */
+    public static int alignTicks(double from, double to) {
+        return Math.max(1, (int) Math.round(Math.abs(headDelta(from, to)) * TICKS_PER_DEG));
+    }
+
+    /** The gun's yaw moved from where the head was aligned to: nothing (&le; REALIGN_DEG), align again, or lower first (cassette up). */
+    public static int realign(double alignedYaw, double gunYaw, boolean raised) {
+        if (Math.abs(wrap180(gunYaw - alignedYaw)) <= REALIGN_DEG) return R_NONE;
+        return raised ? R_LOWER : R_ALIGN;
+    }
+
+    /** Card 3.2: the mount / trunnion found {@code dy} blocks over the control cell is in the column. */
+    public static boolean inColumn(int dy) {
+        return dy >= COLUMN_MIN && dy <= COLUMN_MAX;
+    }
+
+    /** Card 3.2: the breech in reach ({@code horiz} from the axis, {@code up} above the carousel's top). */
+    public static boolean inReach(double horiz, double up) {
+        return horiz <= REACH_H && up <= REACH_UP;
+    }
+
+    /** Card 3.2 / invariant 6: one autoloader per gun - first come; a gun already served by another (live one) is not bound. */
+    public static boolean mayBind(boolean otherLive, boolean otherIsMe) {
+        return !otherLive || otherIsMe;
+    }
+
+    /** Open mode, no crew choosing AP / HE: the wanted cassette the carousel turns least to; -1 none. {@code deg[u]}: its angle. */
+    public static int nearestCell(boolean[] wanted, double[] deg, double from) {
+        int best = -1;
+        double bd = Double.MAX_VALUE;
+        for (int u = 0; u < Math.min(wanted.length, deg.length); u++) {
+            if (!wanted[u]) continue;
+            double d = Math.abs(wrap180(deg[u] - from));
+            if (d < bd - 1e-9) {
+                bd = d;
+                best = u;
+            }
+        }
+        return best;
     }
 }

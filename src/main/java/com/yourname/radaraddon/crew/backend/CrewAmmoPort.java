@@ -40,6 +40,11 @@ public final class CrewAmmoPort implements GroundTurretPort, CrewLoadOps<ItemSta
     private ServerLevel yard;
 
     CrewAmmoPort(ServerLevel level, GroundTurretMount mount) {
+        this(level, mount, () -> false);
+    }
+
+    /** LOADER-OPEN-1: as above; {@code autoloaded} true = an open autoloader loads this mount's gun (invariant 5). */
+    CrewAmmoPort(ServerLevel level, GroundTurretMount mount, java.util.function.BooleanSupplier autoloaded) {
         this(level, mount, new CrewBreech() {
             @Nullable
             public Object ship() {
@@ -53,7 +58,7 @@ public final class CrewAmmoPort implements GroundTurretPort, CrewLoadOps<ItemSta
             public ItemStack insertItem(ItemStack stack, boolean simulate) {
                 return mount.insertItem(stack, simulate);
             }
-        }, null);
+        }, null, autoloaded);
     }
 
     /** CREW-P3T: any gun's port, its breech and (a turret's) own stores. */

@@ -54,6 +54,8 @@ import java.util.WeakHashMap;
 public final class CrewAutoloaderBlockEntity extends BlockEntity {
     /** The carousel on each active turret (server; filled by the carousel's own tick, read by TurretGunBackend). */
     private static final Map<TurretRingBlockEntity, CrewAutoloaderBlockEntity> BY_RING = new WeakHashMap<>();
+    /** LOADER-OPEN-1 (invariant 6): gun entity -> the open autoloader serving it, first come (server). */
+    private static final Map<Object, CrewAutoloaderBlockEntity> BY_GUN = new WeakHashMap<>();
 
     final ItemStackHandler inv = new ItemStackHandler(2 * CrewAutoloaderRules.SLOTS) {
         @Override
@@ -134,6 +136,46 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
     /** The stub's throw from the breech to where it lands (ticks): catch, lift, flight and a margin. */
     static final int CASE_DROP_TICKS = CrewAutoloaderGeom.EJ_CATCH + CrewAutoloaderGeom.EJ_LIFT + CrewAutoloaderGeom.EJ_FLY + 4;
 
+    // ---- LOADER-OPEN-1 (PL-029): the open mode - the gun standing over the carousel, loaded at a fixed angle ----------
+    /** {@link CrewAutoloaderRules#MODE_RING} / MODE_OPEN (saved, synced). */
+    int mode = CrewAutoloaderRules.MODE_RING;
+    /** The gun bound in open mode (server); null: none. */
+    @Nullable private CrewLoadGun open;
+    /** Where it stands (saved: shown in logs; the binding itself is found again by the column scan). */
+    @Nullable private BlockPos openAt;
+    /** Synced: the gun's yaw pivot and how far behind it its breech block is ({x, y, z, back}); null until bound. */
+    @Nullable double[] openPivot;
+    /** Synced: the head group's angle (the breech's side, deg, Minecraft yaw of "behind the gun") at rest, and ALIGN's turn. */
+    double headDeg, headFrom, headDelta;
+    int alignTicks = 1;
+    /** The gun's yaw the head was aligned to (realign past REALIGN_DEG). */
+    double alignedYaw;
+    /**
+     * r2 (card 3.3): the loading window is open (TAOV held / the elevation ours, saved); the owner now (read every 2 ticks);
+     * the elevation before the window (handed back once when nobody controls the gun); the gun reached the loading angle this
+     * window; ticks it was pushed off it since (ladder level 3 past FIGHT_TICKS); this cycle lost such a fight; the gun only
+     * loads when already laid level and still (level 3, until it is unbound); the ladder level the window used; the tick the
+     * elevation lease goes back (after the hand-back write).
+     */
+    boolean win;
+    private int ownerNow = -1;
+    double origPitch = Double.NaN;
+    private boolean arrived, fought, handBackDue;
+    private int fightCount, ladderUsed;
+    boolean waitOnly;
+    private long releaseAt = Long.MIN_VALUE;
+    /** Review 2: the elevation going back to origPitch step by step after the window (nobody controls the gun). */
+    private boolean restoring;
+    /** The gun's elevation still-counter and last reading; the bore last tick (a shot = ready -> empty). */
+    private int still;
+    private double lastPitch = Double.NaN;
+    private int lastBore = CrewAutoloaderRules.BORE_UNKNOWN;
+    private long lastBind = Long.MIN_VALUE / 2;
+    /** The hint last given (each once until it changes): 0 none. */
+    private int hint;
+    static final int H_BOUND = 1, H_TAKEN = 2, H_FAR = 3, H_BREECH = 4, H_WAIT = 5, H_LOADING = 6;
+    private String openCheckKey = "";
+
     public CrewAutoloaderBlockEntity(BlockPos pos, BlockState state) {
         super(CrewContent.AUTOLOADER_BE, pos, state);
         if (state.hasProperty(CrewAutoloaderBlock.FACING)) gunFacing = state.getValue(CrewAutoloaderBlock.FACING);   // placed facing the gun's way
@@ -189,11 +231,22 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         TurretRingBlockEntity ring = ring();
         if (resumed) {                                                      // v4: a save taken mid-cycle - end it, nothing moved
             resumed = false;
+            boolean wasWin = win;                                           // LOADER-OPEN-1 r2: the window's elevation goes back once re-bound
             if (phase != CrewAutoloaderRules.IDLE) end("loaded from a save in the middle of a cycle - it starts again", true);
+            win = false;
+            handBackDue = wasWin && Double.isFinite(origPitch);
         }
         if (ring == null) {
-            if (phase != CrewAutoloaderRules.IDLE) end("the turret is not active", true);
+            if (mode == CrewAutoloaderRules.MODE_RING && phase != CrewAutoloaderRules.IDLE) end("the turret is not active", true);
+            tickOpen(sl);                                                   // LOADER-OPEN-1: the gun over the carousel
             return;
+        }
+        if (mode == CrewAutoloaderRules.MODE_OPEN) {                        // on a turret now: its ring path
+            if (phase != CrewAutoloaderRules.IDLE) end("it stands on an active turret now", true);
+            unbind("it stands on an active turret now");
+            mode = CrewAutoloaderRules.MODE_RING;
+            setChanged();
+            sync();
         }
         BY_RING.put(ring, this);
         long now = level.getGameTime();
@@ -247,7 +300,8 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             boolean chargeOnly = bore == CrewAutoloaderRules.BORE_SHOT;
             // T-90 cassettes: a full cycle takes a cassette holding the chosen kind AND its charge; a charge-only one any cassette with a charge
             int c = !ok ? -1 : CrewAutoloaderRules.nextCell(chargeOnly ? charges() : wanted(he ? CrewAmmoRules.HE : CrewAmmoRules.AP), under);
-            boolean starting = ok && CrewAutoloaderRules.mayStart(true, bore, c >= 0 && !chargeOnly, c >= 0);
+            boolean starting = ok && CrewAutoloaderRules.mayStart(true, bore, c >= 0 && !chargeOnly, c >= 0)
+                    && CrewAutoloaderRules.ringMayStart(gun != null && servesGun(gun.gun()));   // invariant 6: an open carousel has it
             if (!starting) {                                                // user 11-18: the stores refill only an idle carousel
                 refill(ring, now, false);
                 return;
@@ -272,7 +326,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         if (ok && gun != null && CrewAutoloaderRules.holdsPitch(phase)) gun.command(TurretLease.CREW, angle, TurretTrunnionBlockEntity.RATE_MAX);
         boolean at = gun != null && CrewAutoloaderRules.atAngle(gun.pitch(), angle, gun.elevating());
         int ramAge = ramAt < 0 ? -1 : ticks - ramAt;
-        int[] r = CrewAutoloaderRules.step(phase, ticks, selectTicks, ok, at, bore, ramAge, breech);
+        int[] r = CrewAutoloaderRules.step(phase, ticks, selectTicks, ok, at, bore, ramAge, breech, -1, size() == CrewAutoloaderRules.LARGE);
         if (r[1] == CrewAutoloaderRules.A_ABORT) {
             String why = !ok ? "the turret is not the crew's / stowing" : "phase " + phase + " gave up (bore " + bore + ", " + tries + " ram tries"
                     + (qb == null ? "" : ", breech " + breechName(breech) + " after " + ticks + " ticks") + ")";
@@ -311,6 +365,468 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         else if (r[1] == CrewAutoloaderRules.A_DONE) end(aborted ? "aborted, cassette lowered (bore " + bore + ")" : "loaded (bore " + bore + ")", aborted);
     }
 
+    // ---- LOADER-OPEN-1: open mode ----------------------------------------------------------------------------------------
+
+    /** Invariant 5 / 6: an open autoloader serves this gun entity now (the crew's timed loading is off for it). Server. */
+    public static boolean servesGun(@Nullable Object gun) {
+        if (gun == null) return false;
+        CrewAutoloaderBlockEntity be = BY_GUN.get(gun);
+        return be != null && be.liveFor(gun);
+    }
+
+    private boolean liveFor(Object gun) {
+        return !isRemoved() && level != null && mode == CrewAutoloaderRules.MODE_OPEN && open != null && open.identity() == gun;
+    }
+
+    /** Open mode, read by the bench / HUD. */
+    public boolean openMode() {
+        return mode == CrewAutoloaderRules.MODE_OPEN;
+    }
+
+    @Nullable
+    public CrewLoadGun openGun() {
+        return open;
+    }
+
+    /** The head's angle (behind the gun, Minecraft yaw) {@code t} ticks into the phase (ALIGN turns it, eased). */
+    public double headAt(double t) {
+        return phase == CrewAutoloaderRules.ALIGN ? CrewAutoloaderRules.carouselAt(headFrom, headDelta, t, alignTicks) : headDeg;
+    }
+
+    /** The gun's forward direction {fx, fz} the head is turned for, {@code t} ticks into the phase. */
+    public double[] openFacing(double t) {
+        double fwd = Math.toRadians(headAt(t) + 180);
+        return new double[]{-Math.sin(fwd), Math.cos(fwd)};
+    }
+
+    /** The breech block's centre for a gun facing {fx, fz} at elevation {@code deg} (from the synced pivot); null unbound. */
+    @Nullable
+    public double[] openAnchor(double fx, double fz, double deg) {
+        double[] p = openPivot;
+        return p == null ? null : CrewAutoloaderGeom.add(new double[]{p[0], p[1], p[2]}, CrewAutoloaderGeom.bore(fx, fz, deg), -p[3]);
+    }
+
+    private void unbind(String why) {
+        if (open == null) return;
+        if (BY_GUN.get(open.identity()) == this) BY_GUN.remove(open.identity());
+        closeWindow(open, "unbound");
+        CrewLoadPitchTick.cancel(open);
+        open.resume();
+        open.releasePitch();
+        CrewSeats.log("autoloader %s: unbound from the gun at %s - %s", worldPosition.toShortString(), open.at().toShortString(), why);
+        open = null;
+        win = false;
+        restoring = false;
+        waitOnly = false;
+        ownerNow = -1;
+        hint = 0;
+    }
+
+    private static boolean sameShip(@Nullable Object a, @Nullable Object b) {
+        if (a == null || b == null) return a == b;
+        return VsPhysics.shipId(a) == VsPhysics.shipId(b);
+    }
+
+    /**
+     * Card 3.2: the CBC mount (or our trunnion) in the column 1-4 over the control cell, assembled, a QF breech, on the same
+     * ground / ship, its breech in reach and no other live autoloader on it. Loaded block entities only. Null: none (a hint
+     * for the first reason that stopped it, once per reason).
+     */
+    @Nullable
+    private CrewLoadGun bind(ServerLevel sl) {
+        Object here = VsPhysics.shipAt(level, worldPosition);
+        for (int dy = 1; dy <= 8; dy++) {
+            if (!CrewAutoloaderRules.inColumn(dy)) continue;
+            BlockPos p = worldPosition.above(dy);
+            if (!sl.isLoaded(p)) continue;
+            CrewLoadGun g = CrewLoadGunMount.at(sl, p);
+            if (g == null && sl.getBlockEntity(p) instanceof TurretTrunnionBlockEntity t) {
+                if (of(com.yourname.radaraddon.turret.TurretFrames.ringAt(sl, p)) != null) continue;   // its turret's carousel serves it
+                g = CrewLoadGunTrunnion.of(t);
+            }
+            if (g == null || !sameShip(here, VsPhysics.shipAt(level, p))) continue;
+            if (g.breech() == null) {
+                hint(H_BREECH, g);
+                return null;
+            }
+            CrewAutoloaderBlockEntity other = BY_GUN.get(g.identity());
+            if (!CrewAutoloaderRules.mayBind(other != null && other != this && other.liveFor(g.identity()), other == this)) {
+                hint(H_TAKEN, g);
+                return null;
+            }
+            double ang = CrewAutoloaderRules.loadAngle(g.pitchLo(), g.pitchHi());
+            if (!reach(g, ang)) {
+                hint(H_FAR, g);
+                return null;
+            }
+            BY_GUN.put(g.identity(), this);
+            open = g;
+            mode = CrewAutoloaderRules.MODE_OPEN;
+            openAt = g.at();
+            openPivot = g.pivotBack();
+            angle = ang;
+            lastBore = g.bore();
+            ownerNow = g.owner();
+            if (Math.abs(CrewAutoloaderRules.wrap180(headDeg - CrewAutoloaderRules.headTarget(g.yawDeg()))) > 90) headDeg = CrewAutoloaderRules.headTarget(g.yawDeg());
+            setChanged();
+            sync();
+            CrewSeats.log("autoloader %s: bound to the gun at %s (%s, %d above, owner %d, pivot %s back %.2f)", worldPosition.toShortString(),
+                    g.at().toShortString(), g instanceof CrewLoadGunMount ? "CBC mount" : "trunnion", g.at().getY() - worldPosition.getY(), ownerNow,
+                    java.util.Arrays.toString(java.util.Arrays.copyOf(openPivot, 3)), openPivot[3]);
+            hint(H_BOUND, g);
+            return g;
+        }
+        return null;
+    }
+
+    /** The breech within reach of the hoist (card 3.2) with the gun at {@code ang} and its yaw now. */
+    private boolean reach(CrewLoadGun g, double ang) {
+        double[] f = g.breechFace(ang);
+        double[] ax = CrewAutoloaderRules.axisFromController(size());
+        double h = Math.hypot(f[0] - (worldPosition.getX() + ax[0]), f[2] - (worldPosition.getZ() + ax[1]));
+        return CrewAutoloaderRules.inReach(h, f[1] - (worldPosition.getY() + 1));
+    }
+
+    /** A hint to the players near the carousel, once per reason (again only after it changed). */
+    private void hint(int code, @Nullable CrewLoadGun g) {
+        if (code == hint || level == null) return;
+        hint = code;
+        String key = switch (code) {
+            case H_BOUND -> "crew.radaraddon.autoloader_open_bound";
+            case H_TAKEN -> "crew.radaraddon.autoloader_open_taken";
+            case H_FAR -> "crew.radaraddon.autoloader_open_far";
+            case H_BREECH -> "crew.radaraddon.autoloader_open_breech";
+            case H_WAIT -> "crew.radaraddon.autoloader_open_wait";
+            case H_LOADING -> "crew.radaraddon.autoloader_open_loading";
+            default -> null;
+        };
+        if (key == null) return;
+        CrewSeats.log("autoloader %s: hint %s (gun %s)", worldPosition.toShortString(), key, g == null ? "-" : g.at().toShortString());
+        Object ship = VsPhysics.shipAt(level, worldPosition);
+        Vec3 c = Vec3.atCenterOf(worldPosition);
+        Vec3 w = ship == null ? c : VsPhysics.pointToWorld(ship, c, false);
+        for (net.minecraft.world.entity.player.Player pl : level.players()) {
+            if (pl.distanceToSqr(w) <= 16 * 16) pl.displayClientMessage(net.minecraft.network.chat.Component.translatable(key), true);
+        }
+    }
+
+    /** Open mode, one server tick: bind / unbind, the shot, the cycle (the same machine, {@link CrewAutoloaderRules#step}). */
+    private void tickOpen(ServerLevel sl) {
+        long now = level.getGameTime();
+        CrewLoadGun g = open;
+        if (g != null && !g.alive()) {                                      // invariant 3: gone / another gun - the cassette goes down
+            CrewSeats.log("autoloader %s: the gun at %s is gone or changed%s", worldPosition.toShortString(), g.at().toShortString(),
+                    phase != CrewAutoloaderRules.IDLE ? " - the cycle stops, the cassette goes back down with its rounds" : "");
+            unbind("the gun is gone or changed");
+            g = null;
+        }
+        if (g == null && phase == CrewAutoloaderRules.IDLE) {
+            if (now - lastBind < CrewAutoloaderRules.BIND_EVERY) return;
+            lastBind = now;
+            g = bind(sl);
+            if (g == null) return;
+        }
+        CrewQfBreech.Breech qb = g == null ? null : g.breech();
+        breech = CrewQfBreech.state(qb);
+        if (qb != null) CrewQfBreech.speed(qb);
+        if (!caseHeld.isEmpty() && now >= caseDropAt) {
+            ItemStack c = caseHeld;
+            caseHeld = ItemStack.EMPTY;
+            keepOpen(c);
+            setChanged();
+        }
+        int bore = qb == null ? CrewAutoloaderRules.BORE_UNKNOWN : CrewQfBreech.bore(qb);
+        if (g != null) {                                                    // a shot: the gun's count, else ready -> empty
+            long sh = g.shots();
+            boolean shot = sh >= 0 ? shotsSeen >= 0 && sh > shotsSeen : lastBore == CrewAutoloaderRules.BORE_READY && bore == CrewAutoloaderRules.BORE_EMPTY;
+            if (sh >= 0) shotsSeen = sh;
+            if (shot) {
+                openPending = true;
+                CrewSeats.log("autoloader %s: the gun at %s fired (bore %d -> %d)", worldPosition.toShortString(), g.at().toShortString(), lastBore, bore);
+            }
+        }
+        lastBore = bore;
+        double pitch = g == null ? Double.NaN : g.pitchDeg();
+        still = CrewAutoloaderRules.still(still, pitch, lastPitch);
+        lastPitch = pitch;
+        if (g != null && (ownerNow < 0 || now % CrewAutoloaderRules.OWNER_EVERY == 0)) ownerNow = g.owner();
+        if (g != null && releaseAt != Long.MIN_VALUE && now >= releaseAt) {   // the lease back after the hand-back write
+            releaseAt = Long.MIN_VALUE;
+            g.releasePitch();
+        }
+        if (phase == CrewAutoloaderRules.IDLE) {
+            if (g == null) return;
+            if (now % CrewAutoloaderRules.BIND_EVERY == 0 && ringServes(g)) {   // invariant 6: give way to a turret's own carousel
+                unbind("a turret's own carousel serves this gun now");
+                return;
+            }
+            if (handBackDue) {                                              // a save taken in the window: the old elevation back once
+                handBackDue = false;
+                restoring = CrewAutoloaderRules.handBack(ownerNow) && Double.isFinite(origPitch);
+            }
+            if (restoring) {                                                // review 2: back to the old elevation, 1.5 deg a tick
+                double p0 = g.pitchDeg();
+                if (!CrewAutoloaderRules.handBack(ownerNow) || !Double.isFinite(origPitch) || Math.abs(p0 - origPitch) < 1e-3) {
+                    restoring = false;
+                    releaseAt = now + 1;
+                    CrewSeats.log("autoloader %s: elevation handed back at %.2f (old %.2f, owner %d)", worldPosition.toShortString(), p0, origPitch, ownerNow);
+                } else {
+                    CrewLoadPitchTick.queue(g, CrewAutoloaderRules.layStep(p0, origPitch));
+                    return;
+                }
+            }
+            openCheck(sl);
+            boolean chargeOnly = bore == CrewAutoloaderRules.BORE_SHOT;
+            boolean[] w = chargeOnly ? charges() : wantedAny();
+            double[] degs = new double[CrewAutoloaderRules.SLOTS];
+            for (int u = 0; u < degs.length; u++) degs[u] = CrewAutoloaderGeom.cassetteDeg(u, Math.max(1, unitsAt(u)));
+            int c = CrewAutoloaderRules.nearestCell(w, degs, carDeg);
+            double ang = CrewAutoloaderRules.loadAngle(g.pitchLo(), g.pitchHi());
+            boolean want = CrewAutoloaderRules.mayStart(true, bore, c >= 0 && !chargeOnly, c >= 0);
+            if (!want) return;
+            if (!CrewAutoloaderRules.mayBegin(waitOnly, pitch, ang, still)) {
+                hint(H_WAIT, g);                                            // level 3: "the fire control holds the elevation - lay the gun level"
+                return;
+            }
+            if (!reach(g, ang)) {
+                hint(H_FAR, g);
+                return;
+            }
+            angle = ang;
+            cell = c;
+            cellUnits = Math.max(1, unitsAt(cell));
+            double to = CrewAutoloaderGeom.cassetteDeg(cell, cellUnits);
+            carFrom = carDeg;
+            carDelta = CrewAutoloaderGeom.shortest(carDeg, to);
+            selectTicks = CrewAutoloaderRules.selectTicks(carDeg, to);
+            aborted = false;
+            fought = false;
+            this.chargeOnly = chargeOnly;
+            alignedYaw = g.yawDeg();
+            if (qb != null && breech == CrewAutoloaderRules.BREECH_CLOSED) openBreech(qb, now, openPending ? "after the shot" : "for the cycle");
+            enter(CrewAutoloaderRules.firstPhase(bore));
+            hint(0, g);
+            CrewSeats.log("autoloader %s: open cycle starts (%s, bore %d, cell %d, loading angle %.1f, owner %d%s, pitch %.2f)", worldPosition.toShortString(),
+                    chargeOnly ? "charge only" : "nearest cassette", bore, cell, angle, ownerNow, waitOnly ? ", level 3: laid level by hand" : "", pitch);
+            return;
+        }
+        // ---- a cycle runs; r2: in the window the elevation is ours, whoever controls the gun
+        String why = null;
+        if (g == null || qb == null) why = "the gun is gone or changed";
+        if (why == null && ringServes(g)) why = "a turret's own carousel serves this gun now (invariant 6: this one gives way)";
+        if (why == null && win) {                                           // ladder level 3: pushed off the loading angle too long
+            fightCount = CrewAutoloaderRules.fight(fightCount, arrived, pitch, angle);
+            if (Double.isFinite(pitch) && Math.abs(pitch - angle) <= CrewAutoloaderRules.ANGLE_TOL) arrived = true;
+            if (CrewAutoloaderRules.fightLost(fightCount)) {
+                why = "the elevation was pushed off the loading angle " + fightCount + " ticks (ladder " + ladderUsed + " -> 3: load only when laid level)";
+                fought = true;
+                waitOnly = true;
+                hint(H_WAIT, g);
+            }
+        }
+        int re = g == null ? CrewAutoloaderRules.R_NONE : CrewAutoloaderRules.realign(alignedYaw, g.yawDeg(), CrewAutoloaderRules.raised(phase));
+        if (why == null && re == CrewAutoloaderRules.R_LOWER) why = String.format(java.util.Locale.ROOT, "the gun turned away (yaw %.1f -> %.1f)", alignedYaw, g.yawDeg());
+        boolean ok = why == null;
+        if (ok && re == CrewAutoloaderRules.R_ALIGN && (phase == CrewAutoloaderRules.TO_ANGLE || phase == CrewAutoloaderRules.ALIGN)) {
+            if (phase == CrewAutoloaderRules.ALIGN) headDeg = headAt(ticks);
+            closeWindow(g, "realign");
+            startAlign(g);
+            return;
+        }
+        boolean at = CrewAutoloaderRules.atAngle(pitch, angle, still == 0);
+        if (qb != null && ok && phase != CrewAutoloaderRules.LOWER_CASSETTE && phase != CrewAutoloaderRules.RETURN && breech == CrewAutoloaderRules.BREECH_CLOSED) {
+            openBreech(qb, now, "for the cycle");
+        }
+        int ramAge = ramAt < 0 ? -1 : ticks - ramAt;
+        int[] r = CrewAutoloaderRules.step(phase, ticks, selectTicks, ok, at, bore, ramAge, breech, alignTicks, size() == CrewAutoloaderRules.LARGE);
+        if (r[1] == CrewAutoloaderRules.A_ABORT) {
+            String w = why != null ? why : "phase " + phase + " gave up (bore " + bore + ", breech " + breechName(breech) + " after " + ticks + " ticks)";
+            if (qb != null && CrewQfBreech.close(qb)) CrewSeats.log("autoloader %s: breech closed (abort)", worldPosition.toShortString());
+            if (phase == CrewAutoloaderRules.ALIGN) headDeg = headAt(ticks);
+            if (phase == CrewAutoloaderRules.TO_ANGLE && why == null && g != null) {   // the elevation never got there: level 3 too
+                waitOnly = true;
+                hint(H_WAIT, g);
+            }
+            if (r[0] == CrewAutoloaderRules.IDLE) {
+                end(w, true);
+                return;
+            }
+            CrewSeats.log("autoloader %s: cycle aborted - %s; the cassette goes back down, its rounds stay in it", worldPosition.toShortString(), w);
+            aborted = true;
+            under = cell >= 0 ? cell : under;
+            enter(r[0]);
+            window(g, now);
+            return;
+        }
+        if (r[0] != phase) {
+            if (phase == CrewAutoloaderRules.SELECT) {
+                under = cell;
+                carDeg = carFrom + carDelta;
+            }
+            if (phase == CrewAutoloaderRules.ALIGN) headDeg = CrewAutoloaderRules.wrap180(headFrom + headDelta);
+            if (r[0] == CrewAutoloaderRules.ALIGN) {
+                startAlign(g);
+                return;
+            }
+            enter(r[0]);
+        } else {
+            ticks++;
+        }
+        if (r[1] == CrewAutoloaderRules.A_CLOSE_BREECH && qb != null) {
+            boolean c = CrewQfBreech.close(qb);
+            CrewSeats.log("autoloader %s: breech %s at the end of the cycle (bore %d)", worldPosition.toShortString(), c ? "closing" : "could not close (" + breechName(breech) + ")", bore);
+        }
+        if ((r[1] == CrewAutoloaderRules.A_RAM_SHOT || r[1] == CrewAutoloaderRules.A_RAM_CHARGE) && qb != null) {
+            boolean charge = r[1] == CrewAutoloaderRules.A_RAM_CHARGE;
+            if (ramOpen(qb, null, null, charge ? chargeCell() : cell, charge)) {
+                ramAt = ticks;
+                sync();
+            }
+        } else if (r[1] == CrewAutoloaderRules.A_DONE) {
+            end(aborted ? "aborted, cassette lowered (bore " + bore + ")" : "loaded (bore " + bore + ")", aborted);
+            return;
+        }
+        window(g, now);
+    }
+
+    /**
+     * r2: open / keep / close the loading window after this tick's step ({@link CrewAutoloaderRules#inWindow}; a lost fight
+     * closes it at once). In it the elevation goes toward the loading angle, written at the end of the tick; outside, nothing.
+     */
+    private void window(@Nullable CrewLoadGun g, long now) {
+        boolean in = g != null && !fought && CrewAutoloaderRules.inWindow(phase, aborted);
+        int e = CrewAutoloaderRules.windowEdge(win, in);
+        if (e > 0) {
+            win = true;
+            origPitch = g.pitchDeg();
+            arrived = false;
+            fightCount = 0;
+            releaseAt = Long.MIN_VALUE;
+            int held = g.pause();
+            ladderUsed = CrewAutoloaderRules.ladder(held);
+            setChanged();
+            CrewSeats.log("autoloader %s: loading window opens (owner %d, pitch %.2f -> %.1f, ladder %d: %s)", worldPosition.toShortString(), ownerNow,
+                    origPitch, angle, ladderUsed, held > 0 ? held + " TAOV controller(s) held" : held < 0 ? "TAOV hold failed - written last" : "nothing to pause - written last");
+        } else if (e < 0) {
+            closeWindow(g, "window over");
+        }
+        if (!win || g == null) return;
+        g.renew(now);                                                       // the TAOV hold is a lease (review 2 #1)
+        if (ownerNow == CrewAutoloaderRules.OWNER_TAOV || ownerNow == CrewAutoloaderRules.OWNER_PLAYER) {
+            if (ladderUsed == 2 && g.pause() > 0) ladderUsed = 1;          // a controller linked since the window opened
+        }
+        if (ownerNow == CrewAutoloaderRules.OWNER_PLAYER && (now - phaseAt) % 20 == 0) {   // "loading" on the player's hotbar
+            hint = 0;
+            hint(H_LOADING, g);
+        }
+        double to = CrewAutoloaderRules.windowWrite(ladderUsed, ownerNow, g.pitchDeg(), angle);
+        if (to == angle) arrived = true;                                    // written onto the loading angle: the fight watch is on
+        CrewLoadPitchTick.queue(g, to);
+    }
+
+    /** r2: the window ends (every exit path): TAOV resumed, the old elevation written back once only when nobody controls the gun. */
+    private void closeWindow(@Nullable CrewLoadGun g, String why) {
+        if (!win) return;
+        win = false;
+        setChanged();
+        if (g == null) return;
+        CrewLoadPitchTick.cancel(g);
+        g.resume();
+        boolean back = CrewAutoloaderRules.handBack(ownerNow) && Double.isFinite(origPitch) && g.alive();
+        restoring = back;                                                   // stepped back while idle (review 2), else let go now
+        releaseAt = back || level == null ? Long.MIN_VALUE : level.getGameTime() + 1;
+        CrewSeats.log("autoloader %s: loading window closes (%s; owner %d, %s; elevation writes so far %d)", worldPosition.toShortString(), why, ownerNow,
+                back ? String.format(java.util.Locale.ROOT, "elevation back to %.2f step by step", origPitch) : "left to the owner", g.writes());
+    }
+
+    /** r2 (invariant 5 + 3.3): this gun is in an open autoloader's loading window now (the crew's own laying pauses). */
+    public static boolean windowOn(@Nullable Object gun) {
+        if (gun == null) return false;
+        CrewAutoloaderBlockEntity be = BY_GUN.get(gun);
+        return be != null && be.liveFor(gun) && be.win;
+    }
+
+    /** Invariant 6 (review 2 #2): our trunnion gun is now also served by its turret's own (ring) carousel. */
+    private boolean ringServes(@Nullable CrewLoadGun g) {
+        if (!(g instanceof CrewLoadGunTrunnion t) || level == null) return false;
+        return CrewAutoloaderRules.openYields(of(com.yourname.radaraddon.turret.TurretFrames.ringAt(level, t.at())) != null);
+    }
+
+    /** ALIGN: the head turns from where it is to straight behind the gun's yaw now. */
+    private void startAlign(CrewLoadGun g) {
+        alignedYaw = g.yawDeg();
+        double target = CrewAutoloaderRules.headTarget(alignedYaw);
+        headFrom = headDeg;
+        headDelta = CrewAutoloaderRules.headDelta(headFrom, target);
+        alignTicks = CrewAutoloaderRules.alignTicks(headFrom, target);
+        enter(CrewAutoloaderRules.ALIGN);
+        CrewSeats.log("autoloader %s: head turns %.1f -> %.1f deg (%d ticks; gun yaw %.1f)", worldPosition.toShortString(), headFrom, target, alignTicks, alignedYaw);
+    }
+
+    /** Cassettes holding a projectile (AP or HE) together with its charge: the open mode has no crew choosing the kind. */
+    private boolean[] wantedAny() {
+        boolean[] a = wanted(CrewAmmoRules.AP), h = wanted(CrewAmmoRules.HE);
+        for (int i = 0; i < a.length; i++) a[i] |= h[i];
+        return a;
+    }
+
+    /** The spent case the breech pushed out, put down where the stub's throw lands (ship -> world); else on the carousel. */
+    private void keepOpen(ItemStack back) {
+        if (level == null || back.isEmpty()) return;
+        double[] a = anchor();
+        double[] f = openFacing(0);
+        double y = landY(null, 1f);
+        double[] l = a == null ? new double[]{worldPosition.getX() + 0.5, y, worldPosition.getZ() + 0.5}
+                : CrewAutoloaderGeom.landing(a, f[0], f[1], catchSide, y + CrewAutoloaderGeom.STUB_HALF, false);
+        Vec3 yard = new Vec3(l[0], y, l[2]);
+        Object ship = VsPhysics.shipAt(level, worldPosition);
+        Vec3 w = ship == null ? yard : VsPhysics.pointToWorld(ship, yard, false);
+        net.minecraft.world.entity.item.ItemEntity it = new net.minecraft.world.entity.item.ItemEntity(level, w.x, w.y + 0.1, w.z, back);
+        it.setDeltaMovement(Vec3.ZERO);
+        level.addFreshEntity(it);
+        droppedAt = level.getGameTime();
+        sync();
+    }
+
+    /** Card 3.4: the clipping self-check in open mode - logs only (parts against solid blocks around), once per binding / 30 deg of yaw. */
+    private void openCheck(ServerLevel sl) {
+        double[] a = anchor();
+        if (a == null || open == null) return;
+        double[] f = openFacing(0);
+        String key = open.at() + "|" + Math.round(angle) + "|" + size() + "|" + Math.floorMod((int) Math.round(headDeg / 30), 12);
+        if (key.equals(openCheckKey)) return;
+        openCheckKey = key;
+        java.util.Map<String, java.util.List<double[]>> parts = CrewAutoloaderCheck.parts(axis(), floorY(), a, f[0], f[1], angle, size(), catchSide);
+        parts.remove("roof hatch");
+        int bad = 0;
+        for (var e : parts.entrySet()) {
+            java.util.Set<BlockPos> hit = new java.util.TreeSet<>();
+            for (double[] q : e.getValue()) {
+                BlockPos c = BlockPos.containing(q[0], q[1], q[2]);
+                if (!sl.isLoaded(c)) continue;
+                BlockState st = sl.getBlockState(c);
+                if (st.isAir() || st.getBlock() instanceof CrewAutoloaderBlock || st.getCollisionShape(sl, c).isEmpty()) continue;
+                hit.add(c);
+            }
+            if (!hit.isEmpty()) {
+                bad++;
+                CrewSeats.log("autoloader %s: CLIP %s cuts blocks %s (open mode)", worldPosition.toShortString(), e.getKey(),
+                        hit.stream().limit(6).map(BlockPos::toShortString).toList());
+            }
+        }
+        CrewSeats.log("autoloader %s: open clip check (head %.0f deg, angle %.1f) %s", worldPosition.toShortString(), headDeg, angle, bad == 0 ? "CLEAR" : bad + " finding(s)");
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level != null && !level.isClientSide() && open != null) {     // invariant 3: broken / unloaded - nothing left held
+            CrewQfBreech.Breech qb = open.alive() ? open.breech() : null;
+            if (qb != null && phase != CrewAutoloaderRules.IDLE && CrewQfBreech.close(qb)) CrewSeats.log("autoloader %s: breech closed (removed)", worldPosition.toShortString());
+            unbind("the carousel was removed / unloaded" + (phase != CrewAutoloaderRules.IDLE ? " mid-cycle (rounds stay in the cassettes)" : ""));
+        }
+        super.setRemoved();
+    }
+
     private void enter(int p) {
         phase = p;
         phaseAt = level == null ? 0 : level.getGameTime();
@@ -328,6 +844,8 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
     private void end(String why, boolean abort) {
         CrewSeats.log("autoloader %s: cycle %s - %s", worldPosition.toShortString(), abort ? "aborted" : "done", why);
         if (phase == CrewAutoloaderRules.SELECT) carDeg = carFrom + carDelta;
+        if (phase == CrewAutoloaderRules.ALIGN) headDeg = headAt(ticks);
+        if (mode == CrewAutoloaderRules.MODE_OPEN) closeWindow(open, "cycle " + (abort ? "aborted" : "done"));   // r2: every exit path
         phase = CrewAutoloaderRules.IDLE;
         phaseAt = level == null ? 0 : level.getGameTime();
         ticks = 0;
@@ -381,6 +899,9 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         ItemStack s = inv.getStackInSlot(slot);
         if (s.isEmpty()) return false;
         int before = CrewQfBreech.bore(qb);
+        // review (LOADER-OPEN-1 C): a projectile only into an empty bore, a charge only onto a projectile - a charge pushed into
+        // an empty chamber reads UNKNOWN (not "taken") and would stay both in the gun and in its cell
+        if (!CrewAutoloaderRules.mayRam(before, charge)) return false;
         boolean in = CrewQfBreech.load(qb, s.copy());
         int after = CrewQfBreech.bore(qb);
         tries++;
@@ -473,6 +994,10 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
     /** The gun's anchor centre (the cell above the trunnion) in this block's coordinates as built; null until known. */
     @Nullable
     public double[] anchor() {
+        if (mode == CrewAutoloaderRules.MODE_OPEN) {
+            double[] f = openFacing(0);
+            return openPivot == null ? null : openAnchor(f[0], f[1], angle);
+        }
         int[] g = gunOff;
         return g == null ? null : new double[]{worldPosition.getX() + g[0] + 0.5, worldPosition.getY() + g[1] + 1.5, worldPosition.getZ() + g[2] + 0.5};
     }
@@ -482,7 +1007,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
      * its centre cell), else the hollow's middle ({@link CrewAutoloaderRules#axisOn}).
      */
     public double[] axis() {
-        int[] g = gunOff;
+        int[] g = mode == CrewAutoloaderRules.MODE_OPEN ? null : gunOff;
         double[] a = g == null ? CrewAutoloaderRules.axisFromController(size())
                 : CrewAutoloaderRules.axisOn(size(), g[0] + CrewAutoloaderRules.CTRL_DX, g[2] + CrewAutoloaderRules.CTRL_DZ, true);
         return new double[]{worldPosition.getX() + a[0], worldPosition.getZ() + a[1]};
@@ -527,13 +1052,16 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
     public double landY(@Nullable TurretRingBlockEntity ring, float pt) {
         double y = worldPosition.getY() + 2.0;
         double[] a = anchor();
-        if (ring == null || a == null || level == null) return y;
-        double fx = gunFacing.getStepX(), fz = gunFacing.getStepZ();
+        boolean openMode = mode == CrewAutoloaderRules.MODE_OPEN;
+        if ((ring == null && !openMode) || a == null || level == null) return y;
+        double[] of = openFacing(0);
+        double fx = openMode ? of[0] : gunFacing.getStepX(), fz = openMode ? of[1] : gunFacing.getStepZ();
         // the throw's top: its launch + the rise (up^2 / 2g)
         int top = net.minecraft.util.Mth.floor(CrewAutoloaderGeom.launch(a, fx, fz, catchSide, roof)[1]
                 + CrewAutoloaderGeom.THROW_UP * CrewAutoloaderGeom.THROW_UP / (2 * CrewAutoloaderGeom.G));
         for (int i = 0; i < 2; i++) {                                       // the throw's reach depends on the drop: settle it
-            Vec3 p = turned(ring, CrewAutoloaderGeom.landing(a, fx, fz, catchSide, y + CrewAutoloaderGeom.STUB_HALF, roof), pt);
+            double[] l = CrewAutoloaderGeom.landing(a, fx, fz, catchSide, y + CrewAutoloaderGeom.STUB_HALF, roof);
+            Vec3 p = ring == null ? new Vec3(l[0], l[1], l[2]) : turned(ring, l, pt);
             y = surfaceUnder(p.x, p.z, top);
         }
         return y;
@@ -794,6 +1322,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         boolean[] o = CrewAutoloaderRules.occupied(z, c);
         if (slot < n) {
             if (k != CrewAmmoRules.AP && k != CrewAmmoRules.HE) return false;
+            if (!CrewAutoloaderRules.accepts(size(), bigItem(stack))) return false;   // LOADER-OPEN-1 3.5: one kind per carousel
             boolean free = !o[slot] || (z[slot] == 0 && c[slot]);
             if (!bigItem(stack)) return free;
             return free && slot % 2 == 0 && slot + 1 < n && !o[slot + 1];
@@ -852,7 +1381,13 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
 
     /** The cell this item goes to by the unit rules ({@link CrewAutoloaderRules#placeShot} / placeCharge); -1 none / not a round. */
     int freeCellFor(ItemStack one) {
+        return freeCellFor(one, true);
+    }
+
+    /** {@code split}: card 3.5's one kind per carousel (false only for re-laying an old save's contents: nothing lost). */
+    int freeCellFor(ItemStack one, boolean split) {
         int k = CrewAmmoStore.kind(one);
+        if (split && (k == CrewAmmoRules.AP || k == CrewAmmoRules.HE) && !CrewAutoloaderRules.accepts(size(), bigItem(one))) return -1;
         boolean[] away = CrewAutoloaderRules.away(tray, trayUnits);           // never into the cassette on the hoist
         if (k == CrewAmmoRules.AP || k == CrewAmmoRules.HE) return CrewAutoloaderRules.placeShot(sizes(), charges(), bigItem(one), away);
         if (k == CrewAmmoRules.CARTRIDGE) {
@@ -860,6 +1395,14 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             return u < 0 ? -1 : CrewAutoloaderRules.SLOTS + u;
         }
         return -1;
+    }
+
+    /** LOADER-OPEN-1 3.5: the hint key when {@code held} is a round of the other kind (this carousel does not take it); null otherwise. */
+    @Nullable
+    public String wrongKind(ItemStack held) {
+        int k = CrewAmmoStore.kind(held);
+        if (k != CrewAmmoRules.AP && k != CrewAmmoRules.HE || CrewAutoloaderRules.accepts(size(), bigItem(held))) return null;
+        return size() >= CrewAutoloaderRules.LARGE ? "crew.radaraddon.autoloader_only_big" : "crew.radaraddon.autoloader_only_std";
     }
 
     /** By hand (right click): one round into a free cell; true if taken. */
@@ -1022,6 +1565,24 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             tag.putLong("AlCaseAt", caseDropAt);
         }
         tag.putBoolean("AlOpenPending", openPending);
+        // LOADER-OPEN-1 (additive keys)
+        tag.putInt("AlMode", mode);
+        if (openAt != null) tag.putLong("AlOpenAt", openAt.asLong());
+        if (openPivot != null) tag.put("AlOpenPivot", doubles(openPivot));
+        tag.putDouble("AlHeadDeg", headDeg);
+        tag.putDouble("AlHeadFrom", headFrom);
+        tag.putDouble("AlHeadDelta", headDelta);
+        tag.putInt("AlAlignTicks", alignTicks);
+        tag.putDouble("AlAlignedYaw", alignedYaw);
+        tag.putBoolean("AlWin", win);
+        tag.putBoolean("AlWaitOnly", waitOnly);
+        tag.putDouble("AlOrigPitch", origPitch);
+    }
+
+    private static net.minecraft.nbt.ListTag doubles(double[] d) {
+        net.minecraft.nbt.ListTag l = new net.minecraft.nbt.ListTag();
+        for (double v : d) l.add(net.minecraft.nbt.DoubleTag.valueOf(v));
+        return l;
     }
 
     @Override
@@ -1062,6 +1623,18 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         openPending = tag.getBoolean("AlOpenPending");
         catchSide = tag.getInt("AlCatchSide") < 0 ? -1 : 1;
         roof = tag.getBoolean("AlRoof");
+        mode = tag.getInt("AlMode") == CrewAutoloaderRules.MODE_OPEN ? CrewAutoloaderRules.MODE_OPEN : CrewAutoloaderRules.MODE_RING;
+        openAt = tag.contains("AlOpenAt") ? BlockPos.of(tag.getLong("AlOpenAt")) : null;
+        net.minecraft.nbt.ListTag pv = tag.getList("AlOpenPivot", net.minecraft.nbt.Tag.TAG_DOUBLE);
+        openPivot = pv.size() == 4 ? new double[]{pv.getDouble(0), pv.getDouble(1), pv.getDouble(2), pv.getDouble(3)} : null;
+        headDeg = tag.getDouble("AlHeadDeg");
+        headFrom = tag.getDouble("AlHeadFrom");
+        headDelta = tag.getDouble("AlHeadDelta");
+        alignTicks = Math.max(1, tag.getInt("AlAlignTicks"));
+        alignedYaw = tag.getDouble("AlAlignedYaw");
+        win = tag.getBoolean("AlWin");
+        waitOnly = tag.getBoolean("AlWaitOnly");
+        origPitch = tag.contains("AlOrigPitch") ? tag.getDouble("AlOrigPitch") : Double.NaN;
         if (phase != CrewAutoloaderRules.IDLE && (level == null || !level.isClientSide())) resumed = true;   // the server's own load
     }
 
@@ -1094,7 +1667,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         inv.setSize(2 * CrewAutoloaderRules.SLOTS);
         all.sort(java.util.Comparator.comparingInt(x -> CrewAmmoStore.kind(x) == CrewAmmoRules.CARTRIDGE ? 1 : 0));
         for (ItemStack x : all) {
-            int to = freeCellFor(x);
+            int to = freeCellFor(x, false);
             if (to >= 0) inv.setStackInSlot(to, x);
             else CrewSeats.log("autoloader %s: %s no longer fits the 16-unit ring (old save)", worldPosition.toShortString(), x);
         }
