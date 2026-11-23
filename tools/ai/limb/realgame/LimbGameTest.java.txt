@@ -2630,13 +2630,16 @@ public final class LimbGameTest {
 		}
 		if (k == (int) P_WIN + 1) {
 			// close-up of the first tentacle's hinges (old / new draw compared by eye)
-			camera(b0.getX() + 5, b0.getY() + 3, b0.getZ() + 4, b0.getX(), b0.getY() + 1, b0.getZ() + 9);
-			server.execute(() -> {
-				LimbBaseBlockEntity be = be(level, b0);
-				if (be != null && be.tentacleControl() != null) be.tentacleControl().aim(new Vec3(b0.getX() + 0.5, b0.getY() - 2.0, b0.getZ() + 14.5), null,
-						com.yourname.radaraddon.limb.LimbTentacle.SPEED);
-			});
-			return !wait(t, 6.0);
+			if (nextAt < 0) {
+				camera(b0.getX() + 5, b0.getY() + 3, b0.getZ() + 4, b0.getX(), b0.getY() + 1, b0.getZ() + 9);
+				server.execute(() -> {
+					LimbBaseBlockEntity be = be(level, b0);
+					if (be != null && be.tentacleControl() != null) be.tentacleControl().aim(new Vec3(b0.getX() + 0.5, b0.getY() - 2.0, b0.getZ() + 14.5), null,
+							com.yourname.radaraddon.limb.LimbTentacle.SPEED);
+				});
+			}
+			wait(t, 6.0);
+			return true;
 		}
 		if (k == (int) P_WIN + 2) {
 			shot("P-05-closeup");
