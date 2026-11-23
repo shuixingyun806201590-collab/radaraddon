@@ -1,6 +1,6 @@
 # LIMB-PHYS：触手抓船改为 VS 原生双刚体约束（路径 A 小样）
 
-- 状态：卡已写，小样进行中（整合会话 11-23：卡与小样各报一次，Fable 审物理高风险部分后再往下）
+- 状态：小样已跑，路径 A 当前实现无物理效果（见 §5），待查约束坐标系/单位或转路径 B（整合会话 11-23：卡与小样各报一次，Fable 审物理高风险部分后再往下）
 - 来源：用户 11-23「修 要做」；[评审](../reviews/2026-11-23-limb-ik2-review-and-vs-grab-next-steps.md) §4
 - 执行：Claude（session_01AcTM7SGcCL7iRyVM2SJnE9）｜审查：Fable（物理线程、力与守恒、生命周期）
 - 基线：`integrate-20261014`@32a5f746 ｜分支：`feat/limb-phys`（小样）
@@ -29,8 +29,12 @@
 4. 记 TPS 与集成服 tick；P 场景帧数不回退。
 不做：多人、低 TPS、8 触手压力（PHYS-3）。
 
-## 5 结果
-（小样完成后填写）
+## 5 结果（容器真 VS，场景 V，ik2，单人；运行已验·容器）
+- 代码：`VsPhysics#grabJoin/grabMove/grabDrop`（反射，与 VsPhysics 其他 VS 调用同风格）、`limb/LimbTentacleJoin`（每 tick 续期，超 2 tick 未续自动删除；停服全删）、`LimbTentacle#publishShipHold` 开关分支（在抬船分支之前，开时不发 HANG）；`-Dradaraddon.limbGapTrace=true` 逐 tick 记爪端与被抓点距离。
+- 约束创建一次、之后每 tick `updateConstraint` 都返回 true，无异常日志；释放后删除（计数 made 4 / removed 3 / alive 1 → 场景结束清零）。
+- **但没有物理效果**：抬轻船时爪子升到 -49、被抓点留在 -57.6（距离 9 格）；重船拖拽时步行机位移 0.02（旧 HANG 4.22）。V 场景 join 24/29（5 项抬船/拖拽失败），旧 HANG 29/29。
+- 距离统计（含砸、刺等阶段）：HANG P50 1.26 / P95 14.05 / max 30.3 格；join P50 0.08 / P95 12.85 / max 14.9——P50 小只是因为两点都没动，不能当改进。
+- 已排除：创建失败、更新被拒、生命周期泄漏。未排除（下一步）：`localPos` 应取的坐标系（shipyard 绝对坐标 / 相对质心 / 相对 positionInShip）、`maxForce` 单位、约束是否需要两船都非静态或额外激活；用两条空船做最小实验（不挂触手）先把约束本身跑通，不通则转路径 B。
 
 ## 6 风险（交 Fable 审）
 - 每 tick `updateConstraint` 改锚点：物理线程可能在两次更新之间把锚点当静止 → 仍有 1 tick 级滞后；若 API 不支持平滑移动锚点，转路径 B（评审 §4）。

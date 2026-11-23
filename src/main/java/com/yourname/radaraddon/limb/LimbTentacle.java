@@ -77,6 +77,8 @@ public final class LimbTentacle {
 	 * blocks along the ground before closing.)
 	 */
 	public static final double GRAB_REACH = 1.5;
+	/** LIMB-PHYS: {@code -Dradaraddon.limbGapTrace=true} logs the held ship's point against the claw each tick (tests). */
+	static final boolean GAP_TRACE = Boolean.getBoolean("radaraddon.limbGapTrace");
 	/** LIMB-IK2 P1-B: a grab further than PRE_GRASP_FAR aims PRE_GRASP_UP over the mob's top first (blocks). */
 	public static final double PRE_GRASP_FAR = 3.0, PRE_GRASP_UP = 1.2;
 	public static final int GRAB_TICKS = 200;
@@ -1193,6 +1195,21 @@ public final class LimbTentacle {
 				long now = System.nanoTime();
 				heldShip = shipId;
 				Vec3 held = VsPhysics.pointToWorld(target, shipLocal, false);
+				if (GAP_TRACE && held != null) {
+					// LIMB-PHYS: how far the held point is from the claw now (the lag of the hold), each server tick
+					com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[LIMB-PHYS] gap {} {} {} join {} task {} joins {} claw {} held {}", level.getGameTime(), pos.toShortString(),
+							String.format(java.util.Locale.ROOT, "%.3f", held.distanceTo(grip)), LimbTentacleJoin.ON, task,
+							java.util.Arrays.toString(LimbTentacleJoin.counts()), String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f", grip.x, grip.y, grip.z),
+							String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f", held.x, held.y, held.z));
+				}
+				// LIMB-PHYS spike (-Dradaraddon.limbPhys=join): a hull-to-hull hold (lifted or not: VS moves both) by a VS constraint instead of the HANG anchors
+				Vec3 clawLocal = own == null ? null : VsPhysics.pointToLocal(own, grip, false);
+				if (LimbTentacleJoin.ON && own != null && clawLocal != null && LimbTentacleJoin.hold(level, pos, VsPhysics.shipId(own), clawLocal, shipId, shipLocal,
+						Double.isFinite(mt) && Double.isFinite(mo) ? Math.min(mt, mo) : Double.NaN)) {
+					ind.putAnchor(pos.asLong(), null);
+					dropReaction(level, pos);
+					return;
+				}
 				if (holdMode == HOLD_LIFTED && held != null && liftHull(level, ind, own, target, pos, held, mt, mo, now)) {
 					return;
 				}
@@ -1215,6 +1232,9 @@ public final class LimbTentacle {
 				}
 				return;
 			}
+		}
+		if (LimbTentacleJoin.ON) {
+			LimbTentacleJoin.release(level, pos);   // LIMB-PHYS spike: no hold now
 		}
 		if (heldShip >= 0L) {
 			com.yourname.radaraddon.vs2.VsFootInducer ind = VsPhysics.footControllerIfPresent(VsPhysics.shipById(level, heldShip));

@@ -232,6 +232,88 @@ public final class VsPhysics {
 	}
 	// ---- LIMB-14b: the real methods, copied as they are (ShipChunkGrowthResend) ----
 
+   // LIMB-PHYS: the real class's constraint calls, copied (reflection: the same as the mod)
+   /**
+    * LIMB-PHYS (card 2026-11-23-limb-phys-vs-grab): a VS attachment constraint between two ships - {@code localA} on ship
+    * {@code shipA}, {@code localB} on {@code shipB} (shipyard coordinates), {@code compliance} (0: rigid), at most
+    * {@code maxForce}, held {@code distance} apart. Solved by VS on both bodies in its physics step. Server thread. Returns
+    * the constraint's id, or -1 when VS would not make it (or is not there).
+    */
+   public static int grabJoin(ServerLevel level, long shipA, long shipB, Vec3 localA, Vec3 localB, double compliance, double maxForce,
+                              double distance) {
+      Object c = attachment(shipA, shipB, localA, localB, compliance, maxForce, distance);
+      Object world = c == null ? null : shipWorld(level);
+      if (world == null) return -1;
+      try {
+         Method make = ReflectCache.publicMethod(world.getClass(), "createNewConstraint", Class.forName(VS_CONSTRAINT));
+         Object id = make == null ? null : make.invoke(world, c);
+         return id instanceof Integer i ? i : -1;
+      } catch (ReflectiveOperationException | RuntimeException e) {
+         grabWarn("create", e);
+         return -1;
+      }
+   }
+
+   /** LIMB-PHYS: constraint {@code id} with its ends moved (the claw moves with its arm); false when VS refused it. */
+   public static boolean grabMove(ServerLevel level, int id, long shipA, long shipB, Vec3 localA, Vec3 localB, double compliance, double maxForce,
+                                  double distance) {
+      Object c = attachment(shipA, shipB, localA, localB, compliance, maxForce, distance);
+      Object world = c == null ? null : shipWorld(level);
+      if (world == null) return false;
+      try {
+         Method upd = ReflectCache.publicMethod(world.getClass(), "updateConstraint", int.class, Class.forName(VS_CONSTRAINT));
+         return upd != null && Boolean.TRUE.equals(upd.invoke(world, id, c));
+      } catch (ReflectiveOperationException | RuntimeException e) {
+         grabWarn("update", e);
+         return false;
+      }
+   }
+
+   /** LIMB-PHYS: constraint {@code id} gone; false when VS did not have it. */
+   public static boolean grabDrop(ServerLevel level, int id) {
+      Object world = shipWorld(level);
+      if (world == null) return false;
+      try {
+         Method rm = ReflectCache.publicMethod(world.getClass(), "removeConstraint", int.class);
+         return rm != null && Boolean.TRUE.equals(rm.invoke(world, id));
+      } catch (ReflectiveOperationException | RuntimeException e) {
+         grabWarn("remove", e);
+         return false;
+      }
+   }
+
+   private static final String VS_CONSTRAINT = "org.valkyrienskies.core.apigame.constraints.VSConstraint";
+   private static final java.util.Set<String> GRAB_WARNED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+   @Nullable
+   private static Object attachment(long shipA, long shipB, Vec3 a, Vec3 b, double compliance, double maxForce, double distance) {
+      try {
+         Class<?> k = Class.forName("org.valkyrienskies.core.apigame.constraints.VSAttachmentConstraint");
+         return k.getConstructor(long.class, long.class, double.class, org.joml.Vector3dc.class, org.joml.Vector3dc.class, double.class, double.class)
+            .newInstance(shipA, shipB, compliance, new org.joml.Vector3d(a.x, a.y, a.z), new org.joml.Vector3d(b.x, b.y, b.z), maxForce, distance);
+      } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+         grabWarn("make", e);
+         return null;
+      }
+   }
+
+   @Nullable
+   private static Object shipWorld(ServerLevel level) {
+      if (!isLiveLevel(level)) return null;
+      try {
+         Method world = ReflectCache.publicMethod(level.getClass(), "getShipObjectWorld");
+         return world == null ? null : world.invoke(level);
+      } catch (ReflectiveOperationException | RuntimeException e) {
+         return null;
+      }
+   }
+
+   private static void grabWarn(String what, Throwable e) {
+      if (GRAB_WARNED.add(what)) {
+         com.mojang.logging.LogUtils.getLogger().warn("[LIMB-PHYS] VS constraint {} failed: {}", what, e.toString());
+      }
+   }
+
    public static boolean isLiveLevel(Level level) {
       return level != null && VS2ReflectionHelper.isLiveMinecraftLevel(level);
    }
