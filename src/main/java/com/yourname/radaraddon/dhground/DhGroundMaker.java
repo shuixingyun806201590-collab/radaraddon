@@ -72,7 +72,43 @@ public final class DhGroundMaker {
 				b[i * n + j] = (short) biomes.getId(biome.value());
 			}
 		}
-		return new DhGroundTile(tier, tx, tz, (short) sea, (short) minY, h, b);
+		DhGroundTile plain = new DhGroundTile(tier, tx, tz, (short) sea, (short) minY, h, b);
+		return colours(plain);
+	}
+
+	/**
+	 * FAR-MESH: the tile's colour codes ({@link DhGroundColours}): what is there from its heights, the biome by the generator at
+	 * each sample (one biome a quart, four blocks, as the generator has them: asked once a quart for the finest tier).
+	 */
+	private DhGroundTile colours(DhGroundTile t) {
+		int side = DhGroundColours.SIDE, cell = t.cell();
+		int[] kinds = DhGroundColours.kinds(t);
+		byte[] codes = new byte[side * side];
+		short[] palette = new short[DhGroundColours.PALETTE];
+		int used = 0;
+		java.util.HashMap<Long, Integer> quarts = new java.util.HashMap<>();
+		double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size(), step = (double) cell / DhGroundColours.SUB;
+		for (int si = 0; si < side; si++) {
+			for (int sj = 0; sj < side; sj++) {
+				int x = (int) Math.floor(x0 + (si + 0.5) * step), z = (int) Math.floor(z0 + (sj + 0.5) * step);
+				int top = Math.max((int) DhGroundColours.height(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB), sea);
+				long q = (long) (x >> 2) << 32 | ((z >> 2) & 0xFFFFFFFFL);
+				Integer id = quarts.get(q);
+				if (id == null) {
+					id = biomes.getId(generator.getBiomeSource().getNoiseBiome(x >> 2, top >> 2, z >> 2, random.sampler()).value());
+					quarts.put(q, id);
+				}
+				int p = 0;
+				while (p < used && palette[p] != id) p++;
+				if (p == used) {
+					// (more biomes than the palette holds in one tile: the last one stands for the rest)
+					if (used < DhGroundColours.PALETTE) palette[used++] = (short) (int) id;
+					else p = used - 1;
+				}
+				codes[si * side + sj] = DhGroundColours.code(p, kinds[si * side + sj]);
+			}
+		}
+		return new DhGroundTile(t.tier, t.tx, t.tz, t.sea, t.floor, t.heights, t.biomes, java.util.Arrays.copyOf(palette, used), codes);
 	}
 
 	private short ground(int x, int z) {

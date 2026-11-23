@@ -1,6 +1,6 @@
 #!/bin/bash
 # One FAR-MESH bench run, single player. Usage: run.sh <tag> <jar> ; env: NODH=1 (no Distant Horizons), EXTRA_PROPS (-Dfm.*),
-# RD (8), RUN_TIMEOUT (900). World: /root/bench/srv/world (seed 12345, spawn 0,0) without its forced chunks, fresh each run.
+# RD (8), RUN_TIMEOUT (900), DISK (horizonDisk, default true; needs the config file from an earlier run). World: /root/bench/srv/world (seed 12345, spawn 0,0) without its forced chunks, fresh each run.
 B=/root/bench; G=$B/client/game-dh; TAG=$1; JAR=$2
 OUT=$B/fm/$TAG; rm -rf $OUT; mkdir -p $OUT $G/mods $G/config
 rm -f $G/mods/*.jar; cp $JAR $G/mods/radaraddon-bench.jar; [ "${NODH:-0}" = 1 ] || cp $B/dl/dh/dh245.jar $G/mods/
@@ -18,7 +18,7 @@ lines += [k + ':' + v for k, v in want.items() if k not in seen]
 open(p, 'w').write('\n'.join(lines) + '\n')
 PY
 C=$G/config/radaraddon-dhground.toml
-[ -f $C ] && sed -i -E "s/rangeBlocks = [0-9]+/rangeBlocks = ${RANGE:-16384}/; s/mesh = true/mesh = false/" $C
+[ -f $C ] && sed -i -E "s/rangeBlocks = [0-9]+/rangeBlocks = ${RANGE:-16384}/; s/mesh = true/mesh = false/; s/horizonDisk = (true|false)/horizonDisk = ${DISK:-true}/" $C
 rm -f $G/fm.log
 T0=$(date +%s)
 export EXTRA_JVM="-Dfm.on=true -Dfm.tag=$TAG $EXTRA_PROPS"

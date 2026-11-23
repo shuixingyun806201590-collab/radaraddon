@@ -66,6 +66,7 @@ public final class DhGroundMesh {
 	private static java.util.concurrent.ExecutorService filler;
 	private static volatile int generation;
 	private static VertexBuffer disk;
+	private static net.minecraft.client.renderer.texture.DynamicTexture white;
 	private static long uploads, uploadNanos, uploadMost;
 	private static ClientLevel level;
 	private static int tick, from, top;
@@ -147,6 +148,8 @@ public final class DhGroundMesh {
 			if (!wanted.contains(key)) continue;
 			HAVE.put(key, t);
 			DIRTY[t.tier] = true;
+			// (its colours into the tier's texture now: they need no rebuilt buffer)
+			if (level != null) DhGroundMeshColours.put(t, level.registryAccess().registryOrThrow(Registries.BIOME), LOOKS, t.tier <= from + 1);
 		}
 	}
 
@@ -225,6 +228,7 @@ public final class DhGroundMesh {
 			if (vb == null || VERTICES[t] == 0) continue;
 			double[] o = ORIGIN[t];
 			Matrix4f mv = new Matrix4f(e.getPoseStack().last().pose()).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
+			DhGroundMeshColours.bind(t);
 			vb.bind();
 			vb.drawWithShader(mv, proj, shader);
 			drawn++;
@@ -246,16 +250,20 @@ public final class DhGroundMesh {
 	private static void drawDisk(RenderLevelStageEvent e, Vec3 cam, ShaderInstance shader, ClientLevel on) {
 		if (disk == null) {
 			BufferBuilder bb = new BufferBuilder(1 << 12);
-			bb.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+			bb.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_TEX);
 			int n = 64;
 			float r = 2_000_000f;
 			for (int k = 0; k < n; k++) {
 				double a0 = 2 * Math.PI * k / n, a1 = 2 * Math.PI * (k + 1) / n;
 				// (a sea grey-blue near by; the fog makes it the sky's colour far off)
-				bb.vertex(0, 0, 0).color(0x5E, 0x7C, 0xA8, 255).endVertex();
-				bb.vertex((float) (Math.cos(a1) * r), 0, (float) (Math.sin(a1) * r)).color(0x5E, 0x7C, 0xA8, 255).endVertex();
-				bb.vertex((float) (Math.cos(a0) * r), 0, (float) (Math.sin(a0) * r)).color(0x5E, 0x7C, 0xA8, 255).endVertex();
+				bb.vertex(0, 0, 0).color(0x5E, 0x7C, 0xA8, 255).uv(0, 0).endVertex();
+				bb.vertex((float) (Math.cos(a1) * r), 0, (float) (Math.sin(a1) * r)).color(0x5E, 0x7C, 0xA8, 255).uv(0, 0).endVertex();
+				bb.vertex((float) (Math.cos(a0) * r), 0, (float) (Math.sin(a0) * r)).color(0x5E, 0x7C, 0xA8, 255).uv(0, 0).endVertex();
 			}
+			// (a white texel: the disk's colour is its own)
+			white = new net.minecraft.client.renderer.texture.DynamicTexture(1, 1, false);
+			white.getPixels().setPixelRGBA(0, 0, 0xFFFFFFFF);
+			white.upload();
 			disk = new VertexBuffer(VertexBuffer.Usage.STATIC);
 			disk.bind();
 			disk.upload(bb.end());
@@ -266,6 +274,7 @@ public final class DhGroundMesh {
 		proj.m22((far + near) / (near - far));
 		proj.m32(2 * far * near / (near - far));
 		Matrix4f mv = new Matrix4f(e.getPoseStack().last().pose()).translate(0, (float) (on.getSeaLevel() - cam.y), 0);
+		RenderSystem.setShaderTexture(0, white.getId());
 		disk.bind();
 		disk.drawWithShader(mv, proj, shader);
 		VertexBuffer.unbind();
@@ -274,8 +283,7 @@ public final class DhGroundMesh {
 	/** Tier t's buffer anew, from the tiles of it there are, filled on the filling thread (vertices relative to an origin near the camera: floats). */
 	private static void fill(int t, Vec3 cam) {
 		double ox = Math.floor(cam.x), oy = level.getSeaLevel(), oz = Math.floor(cam.z);
-		Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
-		// (the three nearest drawn tiers: a face a cell, hard edges, strong slope light; the rest smooth; user 11-23)
+		// (the three nearest drawn tiers: a face a cell, strong slope light; the rest smooth; user 11-23)
 		boolean detail = DhGroundConfig.meshDetail() && t <= from + 1, flat = t <= from + 2;
 		java.util.List<DhGroundTile> tiles = new java.util.ArrayList<>();
 		Map<Long, DhGroundTile> byKey = new HashMap<>();
@@ -295,10 +303,10 @@ public final class DhGroundMesh {
 		filler.execute(() -> {
 			long t0 = System.nanoTime();
 			BufferBuilder bb = new BufferBuilder(1 << 16);
-			bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+			bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
 			int quads = 0;
 			try {
-				for (DhGroundTile tile : tiles) quads += flat ? DhGroundMeshBuild.flat(bb, tile, biomes, LOOKS, ox, oy, oz, detail, byKey::containsKey) : DhGroundMeshBuild.tile(bb, tile, biomes, LOOKS, ox, oy, oz, false, byKey::containsKey, byKey::get);
+				for (DhGroundTile tile : tiles) quads += DhGroundMeshBuild.tile(bb, tile, ox, oy, oz, flat, detail, byKey::containsKey);
 			} catch (RuntimeException ex) {
 				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be filled", ex);
 			}
@@ -343,6 +351,7 @@ public final class DhGroundMesh {
 		wanted = new HashSet<>();
 		order = new long[0];
 		LOOKS.clear();
+		DhGroundMeshColours.clear();
 		for (int t = 0; t < BUFFERS.length; t++) {
 			if (BUFFERS[t] != null) BUFFERS[t].close();
 			BUFFERS[t] = null;
