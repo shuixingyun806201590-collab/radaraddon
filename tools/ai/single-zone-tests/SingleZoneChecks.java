@@ -8,6 +8,9 @@ public final class SingleZoneChecks {
 
     public static void main(String[] a) throws Exception {
         shapes();
+        params();
+        signedDistance();
+        siting();
         sourcePure();
         mix();
         System.out.println(fails == 0 ? "single zone checks: all passed" : "single zone checks: " + fails + " failed");
@@ -56,6 +59,72 @@ public final class SingleZoneChecks {
         for (int q = 0; q < 4; q++) check(quads[q] >= 150, "quadrant " + q + " at least 15% of 1000 seeds, was " + quads[q]);
         check(distinct.size() == 1000 || bad > 0, "different seeds, different shapes: " + distinct.size() + " distinct of 1000");
         System.out.printf("shapes: quadrants %s, centre %.0f-%.0f m from origin, farthest vertex %.0f m%n", Arrays.toString(quads), minD, maxD, maxFar);
+    }
+
+    /** Card v3: other parameters keep area and nearest distance; out-of-range values are clamped. */
+    static void params() {
+        double[][] cases = {{3500, 590}, {8000, 590}, {5000, 150}, {5000, 1500}};
+        for (double[] c : cases) {
+            CampaignSingleZone.Params p = new CampaignSingleZone.Params(c[0], c[1]);
+            int before = fails;
+            for (long seed = 0; seed < 200 && fails == before; seed++) {
+                CampaignSingleZone.Shape s = CampaignSingleZone.shape(seed * 7919 + 3, p);
+                double[] xs = s.xs(), zs = s.zs();
+                check(Math.abs(CampaignSingleZone.area(xs, zs) - c[1] * 1e6) <= c[1] * 1e4, "near " + c[0] + " area " + c[1] + " seed " + seed + ": area");
+                check(Math.abs(CampaignSingleZone.distance(xs, zs, 0, 0) - c[0]) <= 5 && !CampaignSingleZone.inside(xs, zs, 0, 0), "near " + c[0] + " area " + c[1] + " seed " + seed + ": nearest distance");
+                check(!selfCrossing(xs, zs), "near " + c[0] + " area " + c[1] + " seed " + seed + ": not self-intersecting");
+            }
+        }
+        check(new CampaignSingleZone.Params(3000, 590).near == 3500, "near 3000 clamped to 3500");
+        check(new CampaignSingleZone.Params(99999, 590).near == 20000, "near 99999 clamped to 20000");
+        check(new CampaignSingleZone.Params(5000, 10).areaKm2 == 150 && new CampaignSingleZone.Params(5000, 9000).areaKm2 == 1500, "area clamped to 150..1500");
+        check(new CampaignSingleZone.Params(Double.NaN, Double.NaN).near == 5000, "NaN falls back to the default");
+        check(Arrays.equals(CampaignSingleZone.shape(42).xs(), CampaignSingleZone.shape(42, CampaignSingleZone.Params.DEFAULT).xs()), "shape(seed) = shape(seed, DEFAULT)");
+    }
+
+    /** Card v3: positive outside, negative inside, 0 on vertices; matches a per-edge brute force within 0.01 on 10000 points. */
+    static void signedDistance() {
+        CampaignSingleZone.Shape s = CampaignSingleZone.shape(20261123L);
+        double[] xs = s.xs(), zs = s.zs();
+        for (int i = 0; i < 12; i++) check(Math.abs(CampaignSingleZone.signedDistance(xs, zs, xs[i], zs[i])) < 1e-6, "vertex " + i + " on the border");
+        Random r = new Random(5);
+        int bad = 0;
+        for (int k = 0; k < 10000 && bad < 5; k++) {
+            double x = s.cx + (r.nextDouble() * 2 - 1) * 40000, z = s.cz + (r.nextDouble() * 2 - 1) * 40000;
+            double best = Double.MAX_VALUE;
+            for (int i = 0; i < 12; i++) {
+                double ax = xs[i], az = zs[i], bx = xs[(i + 1) % 12], bz = zs[(i + 1) % 12];
+                // brute force along the edge, then refine around the best step
+                int steps = 2000; double bt = 0, bd = Double.MAX_VALUE;
+                for (int t = 0; t <= steps; t++) { double u = t / (double) steps, d = Math.hypot(ax + (bx - ax) * u - x, az + (bz - az) * u - z); if (d < bd) { bd = d; bt = u; } }
+                double lo = Math.max(0, bt - 1.0 / steps), hi = Math.min(1, bt + 1.0 / steps);
+                for (int it = 0; it < 60; it++) { double m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
+                    if (Math.hypot(ax + (bx - ax) * m1 - x, az + (bz - az) * m1 - z) < Math.hypot(ax + (bx - ax) * m2 - x, az + (bz - az) * m2 - z)) hi = m2; else lo = m1; }
+                double u = (lo + hi) / 2; best = Math.min(best, Math.hypot(ax + (bx - ax) * u - x, az + (bz - az) * u - z));
+            }
+            double want = CampaignSingleZone.inside(xs, zs, x, z) ? -best : best, got = s.signedDistance(x, z);
+            if (Math.abs(want - got) >= .01) { bad++; check(false, "signedDistance at " + x + "," + z + ": " + got + " vs brute force " + want); }
+        }
+        check(s.signedDistance(s.cx, s.cz) < 0 && s.signedDistance(0, 0) > 0, "centre negative, origin positive");
+    }
+
+    /** Card v3 3.3: 1000 zones x 200 draws, every site inside and at least 384 from the border, >= 99% of draws find one. */
+    static void siting() {
+        long got = 0, tried = 0;
+        int bad = 0;
+        for (long seed = 0; seed < 1000 && bad < 5; seed++) {
+            CampaignSingleZone.Shape s = CampaignSingleZone.shape(seed * 31 + 17);
+            double[] xs = s.xs(), zs = s.zs();
+            Random r = new Random(seed);
+            for (int k = 0; k < 200; k++) {
+                tried++;
+                double[] p = CampaignSingleZone.sample(xs, zs, r, CampaignSingleZone.SAMPLE_TRIES);
+                if (p == null) continue;
+                got++;
+                if (!CampaignSingleZone.inside(xs, zs, p[0], p[1]) || CampaignSingleZone.signedDistance(xs, zs, p[0], p[1]) > -384) { bad++; check(false, "seed " + seed + ": site " + p[0] + "," + p[1] + " not 384 inside"); break; }
+            }
+        }
+        check(got >= tried * .99, "sites found for >= 99% of draws: " + got + "/" + tried);
     }
 
     static boolean selfCrossing(double[] xs, double[] zs) {

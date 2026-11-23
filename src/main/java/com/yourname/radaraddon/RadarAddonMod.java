@@ -2431,6 +2431,11 @@ public class RadarAddonMod {
          net.minecraftforge.fml.config.ModConfig.Type.COMMON,
          com.yourname.radaraddon.limb.LimbTentacleConfig.SPEC,
          com.yourname.radaraddon.limb.LimbTentacleConfig.FILE);
+      // ZONE-1 v3: defaults of a new world's single campaign zone (config/radaraddon-zone.toml; the world's zone file wins once written).
+      net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+         net.minecraftforge.fml.config.ModConfig.Type.COMMON,
+         com.yourname.radaraddon.campaign.CampaignZoneConfig.SPEC,
+         com.yourname.radaraddon.campaign.CampaignZoneConfig.FILE);
       // PL-014 D3: per-world server switches for tactical radio / Milu support (serverconfig/radaraddon-radio-server.toml).
       net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
          net.minecraftforge.fml.config.ModConfig.Type.SERVER,

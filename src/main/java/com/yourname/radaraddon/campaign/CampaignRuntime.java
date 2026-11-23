@@ -101,12 +101,14 @@ public final class CampaignRuntime {
         for(var player:l.getServer().getPlayerList().getPlayers()){var bed=player.getRespawnPosition();if(bed!=null&&player.getRespawnDimension()==l.dimension()&&region.exclusions.size()<128)region.exclusions.add(new Vec3(bed.getX(),2000,bed.getZ()));}
         for(var tag:com.yourname.radaraddon.harbor.AiDenyZoneStorage.get(l).save(new net.minecraft.nbt.CompoundTag()).getList("Zones",10)){var row=(net.minecraft.nbt.CompoundTag)tag;var p=net.minecraft.core.BlockPos.of(row.getLong("P"));if(region.exclusions.size()<128)region.exclusions.add(new Vec3(p.getX(),row.getInt("R"),p.getZ()));}
     }
-    /** ZONE-1 (card v2): the zone comes from the world seed alone (CampaignSingleZone.shape), the same polygon terrain computes before start. */
+    /** ZONE-1 (card v3): the zone is the one CampaignZoneSpec read or wrote at server start (the same polygon terrain uses). */
     private static void initializeSingle(ServerLevel l,CampaignSavedData d){
-        CampaignSingleZone.Shape shape=CampaignSingleZone.shape(l.getSeed());
-        CampaignRegion region=new CampaignRegion();region.id=0;region.color=0xDE7164;region.x=shape.xs();region.z=shape.zs();addExclusions(l,region);d.regions.add(region);
-        d.layout=CampaignSingleZone.LAYOUT_SINGLE;d.zoneQuad=new int[]{shape.quadrant,(int)Math.round(shape.cx),(int)Math.round(shape.cz),CampaignSingleZone.SHAPE_VERSION};
-        RadarAddonMod.LOGGER.info("Campaign single zone (shape v{}): quadrant {}, centre {},{}, area {} km2, nearest {} m from origin, vertices x={} z={}",CampaignSingleZone.SHAPE_VERSION,shape.quadrant,(int)shape.cx,(int)shape.cz,Math.round(shape.area/1e6),Math.round(shape.near),java.util.Arrays.toString(java.util.Arrays.stream(region.x).mapToLong(Math::round).toArray()),java.util.Arrays.toString(java.util.Arrays.stream(region.z).mapToLong(Math::round).toArray()));
+        CampaignZoneSpec.Spec spec=CampaignZoneSpec.current();
+        if(spec==null||spec.seed!=l.getSeed()){spec=CampaignZoneSpec.compute(l.getSeed(),CampaignZoneConfig.params());RadarAddonMod.LOGGER.warn("Campaign single zone: no zone file read at start for this world, computed from the seed and config");}
+        CampaignRegion region=new CampaignRegion();region.id=0;region.color=0xDE7164;region.x=spec.xs();region.z=spec.zs();addExclusions(l,region);d.regions.add(region);
+        double[] c=CampaignSingleZone.centroid(region.x,region.z);
+        d.layout=CampaignSingleZone.LAYOUT_SINGLE;d.zoneQuad=new int[]{spec.quadrant,(int)Math.round(c[0]),(int)Math.round(c[1]),CampaignSingleZone.SHAPE_VERSION};
+        RadarAddonMod.LOGGER.info("Campaign single zone (shape v{}): quadrant {}, centroid {},{}, area {} km2, nearest {} m from origin, vertices x={} z={}",CampaignSingleZone.SHAPE_VERSION,spec.quadrant,(int)c[0],(int)c[1],Math.round(CampaignSingleZone.area(region.x,region.z)/1e6),Math.round(CampaignSingleZone.distance(region.x,region.z,0,0)),java.util.Arrays.toString(java.util.Arrays.stream(region.x).mapToLong(Math::round).toArray()),java.util.Arrays.toString(java.util.Arrays.stream(region.z).mapToLong(Math::round).toArray()));
         d.initialized=true;d.setDirty();
     }
     /** Combat node slots: 12 in the four zones, 9 in the single zone (ids 0..8). */
@@ -165,7 +167,7 @@ public final class CampaignRuntime {
         if(f<0||f>=COAST.length||f>=d.regions.size())return false;if(COAST[f]!=null)return COAST[f];
         boolean found=false;
         if(d.layout==CampaignSingleZone.LAYOUT_SINGLE){CampaignRegion zone=d.regions.get(f);Random r=new Random(l.getSeed()^0x434f415354L); // ZONE-1: as many samples (48), spread over the zone
-            for(int i=0;i<48&&!found;i++){double[] p=CampaignSingleZone.sample(zone.x,zone.z,r);if(zone.contains(p[0],p[1])&&StrikeZoneOps.isLand(l,p[0],p[1])&&CampaignTerrain.nearSea(l,p[0],p[1]))found=true;}}
+            for(int i=0;i<48&&!found;i++){double[] p=CampaignSingleZone.sample(zone.x,zone.z,r,CampaignSingleZone.SAMPLE_TRIES);if(p!=null&&zone.contains(p[0],p[1])&&StrikeZoneOps.isLand(l,p[0],p[1])&&CampaignTerrain.nearSea(l,p[0],p[1]))found=true;}}
         else{double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000;
         for(double rad:new double[]{1800,2600,3400,4000})for(int i=0;i<12&&!found;i++){double a=i*Math.PI/6,x=cx+Math.cos(a)*rad,z=cz+Math.sin(a)*rad;
             if(d.regions.get(f).contains(x,z)&&StrikeZoneOps.isLand(l,x,z)&&CampaignTerrain.nearSea(l,x,z))found=true;}}
@@ -197,7 +199,7 @@ public final class CampaignRuntime {
     static boolean nearFailed(CampaignNode n,double x,double z){for(double[] f:n.failedSites)if(Math.hypot(f[0]-x,f[1]-z)<FAILED_SITE_KEEP)return true;return false;}
     private static boolean usable(ServerLevel l,CampaignSavedData d,CampaignNode n,double x,double z){
         if(nearFailed(n,x,z))return false; // N-1: not back to a site whose pads already failed (two failing sites, 14 s apart, for ever)
-        if(n.zone<0||n.zone>=d.regions.size()||!d.regions.get(n.zone).contains(x,z)||CampaignNuke.ruined(d,x,z)||CampaignTerrain.protectedArea(l,x,z)||StrikeZoneOps.blocked(l,x,z)||!StrikeZoneOps.isLand(l,x,z)||!CampaignTerrain.dry(l,x,z))return false;
+        if(n.zone<0||n.zone>=d.regions.size()||!d.regions.get(n.zone).contains(x,z)||d.layout==CampaignSingleZone.LAYOUT_SINGLE&&CampaignSingleZone.signedDistance(d.regions.get(n.zone).x,d.regions.get(n.zone).z,x,z)>-CampaignSingleZone.NODE_INSET||CampaignNuke.ruined(d,x,z)||CampaignTerrain.protectedArea(l,x,z)||StrikeZoneOps.blocked(l,x,z)||!StrikeZoneOps.isLand(l,x,z)||!CampaignTerrain.dry(l,x,z))return false;
         if(d.nodes.values().stream().anyMatch(o->o.id!=n.id&&Math.hypot(o.pos.x-x,o.pos.z-z)<600))return false;
         return !n.coastal()||CampaignTerrain.nearSea(l,x,z);
     }
@@ -242,7 +244,7 @@ public final class CampaignRuntime {
     static Vec3 pickSite(ServerLevel l,CampaignSavedData d,int f,Random r,int self,boolean coast){
         double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000;
         for(int attempt=0;attempt<8;attempt++){
-            double x,z;if(d.layout==CampaignSingleZone.LAYOUT_SINGLE){CampaignRegion zone=d.regions.get(f);double[] p=CampaignSingleZone.sample(zone.x,zone.z,r);x=p[0];z=p[1];} // ZONE-1: anywhere in the zone polygon
+            double x,z;if(d.layout==CampaignSingleZone.LAYOUT_SINGLE){CampaignRegion zone=d.regions.get(f);double[] p=CampaignSingleZone.sample(zone.x,zone.z,r,CampaignSingleZone.SAMPLE_TRIES);if(p==null)continue;x=p[0];z=p[1];} // card v3: inside, 384 from the border (sea band) // ZONE-1: anywhere in the zone polygon
             else{double a=r.nextDouble()*Math.PI*2,rad=1800+r.nextDouble()*2200;x=cx+Math.cos(a)*rad;z=cz+Math.sin(a)*rad;}
             if(CampaignTerrain.protectedArea(l,x,z)||!d.regions.get(f).contains(x,z)||StrikeZoneOps.blocked(l,x,z)||!StrikeZoneOps.isLand(l,x,z)||CampaignNuke.ruined(d,x,z))continue;
             if(l.players().stream().anyMatch(p->{Vec3 pp=CampaignIntel.playerPos(p);return Math.hypot(pp.x-x,pp.z-z)<2500;}))continue;

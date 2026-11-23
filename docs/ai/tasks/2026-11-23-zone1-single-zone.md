@@ -188,13 +188,20 @@
 
 ## 6 结果
 （第 2 版的结果写在这里；下面是第 1 版——三角形——的实现结果，作记录）
+- **第 3 版结果**（分支 `feat/zone1-single-zone`，在第 2 版上按 3.7 改）：
+  - 纯类：`shape(seed, Params)`；`Params` 把 `near` 夹到 3500–20000、面积夹到 150–1500，NaN 取默认值；`shape(seed)` 等于用默认参数。新增 `SEA_HALF=256`、`NODE_INSET=384`、`signedDistance`（区外正、区内负，量到边，不只是顶点）。`sample` 在外接框取点，只留离边线 ≥384 的；64 次取不到返回 null，调用方算一次选址失败。`centroid` 改成面积重心。
+  - 游戏侧：新 `CampaignZoneSpec` 在 `ServerAboutToStartEvent`（HIGHEST 优先级）读或写 `<世界>/data/radaraddon_zone.json`。文件里有：版本、种子（存成文字，免得长整数丢精度）、near、areaKm2、象限、12 个顶点。文件在：读它，用它自己的参数重算一遍，不同就 WARN，仍然用文件；文件坏了不覆盖，只在本次运行按种子和配置算。文件不在：算出来，先写临时文件再原子改名。结果放在 volatile 的不可变对象里，停服时清空。开局 `initializeSingle` 用这个对象；它不在或种子对不上时按种子和配置算，并记 WARN。`pickSite`、重选址的 `usable()`、`hasCoast` 都守 384。
+  - **和卡的出入**：卡写"加在 `RadarAddonMod` 里已有的 COMMON 配置"，但 `RadarAddonMod` 里没有共用的 COMMON 配置，每个模块各注册自己的文件。所以照现有做法新建 `CampaignZoneConfig`（`config/radaraddon-zone.toml`，`singleZoneNear` 默认 5000、`singleZoneAreaKm2` 默认 590，越界夹住），在 `RadarAddonMod` 加一段注册（5 行，已在交接登记）。
+  - **编译：未编译**（容器没有 libs）。全树 javac 语法检查无新错误。
+  - **离线已验**：`test_campaign_single_zone.py --mutants` 全过，8 个变异都抓到。第 2 版 4 个、第 3 版 2 个（选址不守 384；离边线只量到顶点）、配比 2 个。另外：参数 (3500,590)、(8000,590)、(5000,150)、(5000,1500) 各 200 个种子，面积、最近距离、不自交都达标；配 3000 被夹到 3500。`signedDistance` 顶点上为 0；1 万个随机点和逐条边暴力算的结果差都 < 0.01。选址：1000 个区各取 200 次，全在区内且离边线 ≥384，取到的比例 ≥99%。
+  - **区文件（写、读、改配置区不动、删了重算）**：都在游戏侧，容器里没法跑，**运行待验**。`write/parse` 用 Gson，离线没测往返。
+  - 旧档套件：没重跑，理由同第 2 版。
 - **第 2 版结果**（分支 `feat/zone1-single-zone`，同一基线）：
   - 实现：`CampaignSingleZone.shape(seed)` 按 3.2 定的算法写（`Random(mix(seed^常量))` 顺序取：象限、朝向、12 个角度、12 个半径系数；按面积公式缩放；沿朝向二分中心，原点在区内时距离算 0）。返回不可变的 `Shape`，形状版本号 `SHAPE_VERSION=1` 写进日志和 `zoneQuad`。开局 `initializeSingle` 只调 `shape(l.getSeed())`。去掉了 `.mca` 计数和三角形代码。节点间距回到 2200。选址和查海岸在多边形外包框里拒绝取样（只做算术，取样次数不变：8 / 48）。`/campaign debug` 显示象限、中心、面积、离原点最近距离、12 个顶点。`zoneQuad` 的内容改为 {象限, 中心 x, 中心 z, 形状版本}，第 1 版没合线，没有旧档用过。
   - **编译：未编译**（理由同第 1 版）。全树 javac 语法检查无新错误。
   - **离线已验**：`test_campaign_single_zone.py --mutants` 全过。1000 个种子：面积 590 km²，最近距离 5000±5，原点在区外，不自交，角度单调一圈，四个象限 249/262/242/247，同种子逐位相同、1000 个种子各不相同，源码只 import `java.*`。中心离原点 14.4–25.1 km，最远顶点 42.8 km，与城市会话的模拟一致。6 个变异都抓到：不按面积缩放、最近距离量到中心、象限不随种子、抖动 20°、配比两条。
   - 旧档套件：第 2 版只改了 `CampaignSingleZone` 和 `CampaignRuntime/Debug/Commands/SavedData` 的单区分支，这些套件都不编这几个文件，所以没有重跑。结论仍是第 1 版那份（见下）。
   - 容器真游戏：没做，第 4 段容器各项**运行待验**。
-
 （执行者填：编译通过 / 离线已验 / 运行已验（容器还是用户实机）/ 运行待验，分开写）
 - 分支 `feat/zone1-single-zone`（基线 `integrate-20261014@c1617bee`）。
 - **编译：未编译**。容器没有 `libs/`，`compileJava`/`reobfJar` 跑不了；只做了全树 javac 语法/成员签名检查（无语法错误，方法体未类型检查）。须整合会话编译（含 sealCores）。
