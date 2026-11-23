@@ -60,6 +60,44 @@ public final class Vs3bAhead {
 		return Vs3Bench.view(map);
 	}
 
+	/** -Dvs3b.blockTest=true: the must-check of the real ChunkSendAhead (see blockTest). */
+	static final boolean BLOCK_TEST = Boolean.getBoolean("vs3b.blockTest");
+	static volatile BlockPos blockAt;
+	static volatile long blockSetNs = -1;
+	private static int blockTries;
+
+	/**
+	 * Once the real ChunkSendAhead has sent a chunk ahead (view + 6 chunks ahead along +x, in its table) and that chunk is still
+	 * outside vanilla's view, a gold block is put on top of the ground in its middle on the server. The client is checked by
+	 * Vs3bAheadClient: when the chunk comes into view it must show the gold block (vanilla's send of it is not to be spared).
+	 */
+	@SuppressWarnings("unchecked")
+	private static void blockTest(ServerLevel level, ServerPlayer p, int cx, int cz, int vd) {
+		if (blockAt != null || !RiderChunkGate.tooFast(p)) return;
+		try {
+			java.lang.reflect.Field f = com.yourname.radaraddon.world.ChunkSendAhead.class.getDeclaredField("PLAYERS");
+			f.setAccessible(true);
+			var a = ((Map<ServerPlayer, com.yourname.radaraddon.world.ChunkAheadPlayer>) f.get(null)).get(p);
+			if (a == null) return;
+			for (int d = vd + 3; d <= vd + 10; d++) {
+				int tx = cx + d, tz = cz + 2;
+				long key = com.yourname.radaraddon.world.ChunkSendQueue.key(tx, tz);
+				if (!a.table.has(key) || ChunkMap.isChunkInRange(tx, tz, cx, cz, vd)) continue;
+				int bx = tx * 16 + 8, bz = tz * 16 + 8, y = level.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz);
+				BlockPos pos = new BlockPos(bx, y, bz);
+				level.setBlock(pos, net.minecraft.world.level.block.Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+				blockAt = pos;
+				blockSetNs = System.nanoTime();
+				Vs3Bench.say("BLOCKTEST gold block set at " + pos + " in chunk " + tx + "," + tz + " (sent ahead, " + d + " chunks ahead of the player's " + cx + "," + cz + ", vanilla view " + vd + "); " + com.yourname.radaraddon.world.ChunkSendAhead.status());
+				return;
+			}
+			if (++blockTries % 100 == 0) Vs3Bench.say("BLOCKTEST waiting: nothing sent ahead yet at chunk " + cx + "," + cz);
+		} catch (Throwable t) {
+			Vs3Bench.say("BLOCKTEST failed " + t);
+			blockAt = BlockPos.ZERO;
+		}
+	}
+
 	/** From MixinVs3CountSends: vanilla sends chunk `key` to a player. */
 	public static void vanillaSent(long key) {
 		vanillaSends++;
@@ -86,12 +124,14 @@ public final class Vs3bAhead {
 		px = p.getX();
 		pz = p.getZ();
 		if (now - lastSec >= 1_000_000_000L) {
+			Vs3Bench.say("SENDAHEAD t " + ticks + " " + com.yourname.radaraddon.world.ChunkSendAhead.status());
 			Vs3Bench.say(String.format("AHEAD3B t %d fast %s radius %s heldNow %d sent %d (last s %d, most a tick %d) forgot %d adopted %d duplicates %d vanillaSends %d; server chunks loaded %d holders %d",
 				ticks, RiderChunkGate.tooFast(p), radiusOn ? CACHE : vd, SENT.size(), sentTotal, sentSec, maxTick, forgotTotal, adoptedTotal, duplicates, vanillaSends,
 				level.getChunkSource().getLoadedChunksCount(), map.size()));
 			lastSec = now;
 			sentSec = maxTick = 0;
 		}
+		if (BLOCK_TEST) blockTest(level, p, cx, cz, vd);
 		if (FORGET_TEST && !forgetDone && holdAtNs > 0 && now - holdAtNs > 6_000_000_000L) {
 			forgetDone = true;
 			for (int[] o : new int[][] {{5, 0}, {5, 1}, {-5, 0}, {0, 5}}) {

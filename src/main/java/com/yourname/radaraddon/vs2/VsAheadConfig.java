@@ -6,9 +6,9 @@ import net.minecraftforge.common.ForgeConfigSpec;
 public final class VsAheadConfig {
 	public static final String FILE = "radaraddon-vsahead.toml";
 	public static final ForgeConfigSpec SPEC;
-	private static final ForgeConfigSpec.BooleanValue TERRAIN, RIDERS, NO_NEW, COARSE, SPREAD;
+	private static final ForgeConfigSpec.BooleanValue TERRAIN, RIDERS, NO_NEW, COARSE, SPREAD, AHEAD;
 	private static final ForgeConfigSpec.DoubleValue ON_SPEED, SECONDS, MAX_AHEAD, RIDER_SPEED, NO_NEW_SPEED;
-	private static final ForgeConfigSpec.IntValue PER_TICK, THREADS, KEEP_TICKS, MARGIN, SEND_PER_TICK;
+	private static final ForgeConfigSpec.IntValue PER_TICK, THREADS, KEEP_TICKS, MARGIN, SEND_PER_TICK, AHEAD_RADIUS, AHEAD_PER_TICK;
 	private static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> YIELD_TO;
 
 	static {
@@ -29,6 +29,9 @@ public final class VsAheadConfig {
 		COARSE = b.comment("A player that fast is told to the game's chunk bookkeeping every few chunks instead of at every chunk border (the game works its player distances out anew over 65 x 65 chunks each time; with a dozen such players that alone took most of a tick). Its view is centred up to 2 chunks before or behind it meanwhile. Needs noNewChunksWhileFast.").define("fastPlayersPlacedCoarsely", true);
 		SPREAD = b.comment("VSPEED-3: chunks that come into the view of a player too fast for new chunks (and for 5 s after it slows down) are sent a few a tick, nearest first, instead of all at once (flying into a base, hundreds arrived in a second or two and the client's frames dropped to single digits). The chunks next to the player are always sent at once; which chunks one sees does not change, only when they are sent.").define("spreadChunkSends", true);
 		SEND_PER_TICK = b.comment("Chunks sent a tick to each such player at the most (the ones about it not counted).").defineInRange("chunksSentPerTick", 6, 1, 256);
+		AHEAD = b.comment("VSPEED-3b: a player too fast for new chunks (and for 5 s after) is sent the chunks the server has loaded already ahead of its view, so that its client has them before they come into its render distance; vanilla's own send of them is then spared. Only chunks already loaded; render distance and view distance stay as they are.").define("sendChunksAhead", true);
+		AHEAD_RADIUS = b.comment("The client of such a player keeps chunks this far (its cache radius, in chunks); at least vanilla's view distance + 2.").defineInRange("aheadRadius", 24, 4, 64);
+		AHEAD_PER_TICK = b.comment("Chunks sent ahead to each such player a tick at the most.").defineInRange("aheadPerTick", 8, 1, 64);
 		YIELD_TO = b.comment("Mod ids of mods that pace chunk sending themselves (\"chunksending\" is the mod Chunk Sending, read from its mods.toml). With one of them loaded, spreadChunkSends stands aside wholly.").defineList("yieldToMods", java.util.List.of("chunksending"), o -> o instanceof String);
 		b.pop();
 		SPEC = b.build();
@@ -66,6 +69,31 @@ public final class VsAheadConfig {
 			return YIELD_TO.get();
 		} catch (IllegalStateException e) {
 			return java.util.List.of("chunksending");
+		}
+	}
+
+	public static boolean sendAhead() {
+		if (forcedOff) return false;
+		try {
+			return AHEAD.get();
+		} catch (IllegalStateException e) {
+			return true;
+		}
+	}
+
+	public static int aheadRadius() {
+		try {
+			return AHEAD_RADIUS.get();
+		} catch (IllegalStateException e) {
+			return 24;
+		}
+	}
+
+	public static int aheadPerTick() {
+		try {
+			return AHEAD_PER_TICK.get();
+		} catch (IllegalStateException e) {
+			return 8;
 		}
 	}
 

@@ -86,6 +86,13 @@ public final class Vs3bAheadClient {
 		}
 		if (now - lastSec >= 1_000_000_000L) {
 			lastSec = now;
+			BlockPos gold = Vs3bAhead.blockAt;
+			if (gold != null && gold != BlockPos.ZERO) {
+				int gx = gold.getX() >> 4, gz = gold.getZ() >> 4;
+				boolean has = cache.hasChunk(gx, gz), inRd = Math.max(Math.abs(gx - pcx), Math.abs(gz - pcz)) <= rd;
+				Vs3Bench.say(String.format("BLOCKTEST client %.1f s after the change: chunk %d,%d on the client %s, in render distance %s, block there %s", (now - Vs3bAhead.blockSetNs) / 1e9, gx, gz, has, inRd,
+					has ? mc.level.getBlockState(gold).getBlock() : "-"));
+			}
 			Vs3Bench.say(String.format("CLIENT3B rd %d chunk %d,%d client chunks %d outside render distance now %d (most %d) fps %d", rd, pcx, pcz, cache.getLoadedChunksCount(), outside, maxOutside, mc.getFps()));
 		}
 	}

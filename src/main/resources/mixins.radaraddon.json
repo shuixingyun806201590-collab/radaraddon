@@ -16,6 +16,8 @@
         "MixinDistanceManagerDemandScope",
         "MixinChunkMapFastPlayerMove",
         "MixinChunkMapSendSpread",
+        "MixinServerPlayerTrackAhead",
+        "MixinChunkHolderAheadDirty",
         "MixinBoatAircDry",
         "MixinLevelChunkAircChange",
         "create.MixinContraptionCampaign",
