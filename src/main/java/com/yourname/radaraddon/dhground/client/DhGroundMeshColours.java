@@ -72,6 +72,21 @@ public final class DhGroundMeshColours {
 	}
 
 	/** Writes tile t's samples into its tier's texture and uploads that block. */
+	/** The light the hill shade is baked by: from the north-west, 45 degrees up (fixed, not the sun's; Fable 11-23). */
+	private static final double SUN_X = -0.5, SUN_Y = Math.sqrt(0.5), SUN_Z = -0.5;
+
+	/**
+	 * PL-025 §8 ⑦: a sample's hill shade, 0.5 to 1, from the slope of the ground as the mesh draws it (DhGroundColours.height)
+	 * half a sample either side: what the smooth tiers are lit by instead of their own (coarse) slopes.
+	 */
+	static double shade(DhGroundTile t, double fx, double fz) {
+		double d = 0.5 / DhGroundColours.SUB, blocks = 2 * d * t.cell();
+		double gx = (DhGroundColours.height(t, fx + d, fz) - DhGroundColours.height(t, fx - d, fz)) / blocks;
+		double gz = (DhGroundColours.height(t, fx, fz + d) - DhGroundColours.height(t, fx, fz - d)) / blocks;
+		double len = Math.sqrt(gx * gx + 1 + gz * gz), dot = (-gx * SUN_X + SUN_Y - gz * SUN_Z) / len;
+		return 0.5 + 0.5 * Math.max(0, Math.min(1, dot / SUN_Y));
+	}
+
 	static void put(DhGroundTile t, Registry<Biome> biomes, Map<Integer, DhGroundLook> looks, boolean sharp, java.util.function.LongPredicate had) {
 		if (TEXTURES[t.tier] == null) TEXTURES[t.tier] = new DynamicTexture(TEX, TEX, false);
 		if (WATER[t.tier] == null) WATER[t.tier] = new DynamicTexture(TEX, TEX, false);
@@ -129,9 +144,11 @@ public final class DhGroundMeshColours {
 				// (flecks, a few per cent lighter or darker by the sample's place in the world)
 				int wx = (int) Math.floor(wx0 + si * sample), wz = (int) Math.floor(wz0 + sj * sample);
 				rgb = DhGroundLook.scale(rgb, (int) Math.round(100 + 6 * DhGroundMeshMath.hash(wx, wz)));
-				// (NativeImage is ABGR; alpha: what the server called it, land 255, water 0, for /radar_farmesh debug 3 only)
-				img.setPixelRGBA(x0 + si, z0 + sj, (kind >= DhGroundColours.WATER ? 0 : 0xFF000000) | (rgb & 0xFF) << 16 | (rgb & 0xFF00) | (rgb >> 16 & 0xFF));
-				wimg.setPixelRGBA(x0 + si, z0 + sj, 0xFF000000 | (water & 0xFF) << 16 | (water & 0xFF00) | (water >> 16 & 0xFF));
+				// (NativeImage is ABGR. The ground's alpha: its baked hill shade, PL-025 §8 ⑦; the water's alpha: what the server
+				// called it, land 255, water 0, for /radar_farmesh debug 3 only)
+				int shade = (int) Math.round(255 * shade(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB));
+				img.setPixelRGBA(x0 + si, z0 + sj, shade << 24 | (rgb & 0xFF) << 16 | (rgb & 0xFF00) | (rgb >> 16 & 0xFF));
+				wimg.setPixelRGBA(x0 + si, z0 + sj, (kind >= DhGroundColours.WATER ? 0 : 0xFF000000) | (water & 0xFF) << 16 | (water & 0xFF00) | (water >> 16 & 0xFF));
 			}
 		}
 		TEXTURES[t.tier].bind();

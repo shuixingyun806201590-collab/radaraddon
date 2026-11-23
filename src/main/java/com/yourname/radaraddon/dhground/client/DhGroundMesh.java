@@ -84,7 +84,7 @@ public final class DhGroundMesh {
 	private static java.util.concurrent.ExecutorService filler;
 	private static volatile int generation;
 	private static VertexBuffer disk;
-	private static net.minecraft.client.renderer.texture.DynamicTexture white;
+	private static net.minecraft.client.renderer.texture.DynamicTexture white, diskTex;
 	private static long uploads, uploadNanos, uploadMost, swaps, swapNanos, swapMost, redraws, redrawNanos, redrawMost;
 	/** The tiles drawn are to be worked out again (once a frame at most, before the tiers are filled; DhGroundCover). */
 	private static boolean redrawSoon;
@@ -484,14 +484,18 @@ public final class DhGroundMesh {
 			for (int k = 0; k < n; k++) {
 				double a0 = 2 * Math.PI * k / n, a1 = 2 * Math.PI * (k + 1) / n;
 				// (a sea grey-blue near by; the fog makes it the sky's colour far off)
-				bb.vertex(0, 0, 0).color(0x5E, 0x7C, 0xA8, 255).uv(0, 0).endVertex();
-				bb.vertex((float) (Math.cos(a1) * r), 0, (float) (Math.sin(a1) * r)).color(0x5E, 0x7C, 0xA8, 255).uv(0, 0).endVertex();
-				bb.vertex((float) (Math.cos(a0) * r), 0, (float) (Math.sin(a0) * r)).color(0x5E, 0x7C, 0xA8, 255).uv(0, 0).endVertex();
+				bb.vertex(0, 0, 0).color(255, 0, 0, 255).uv(0, 0).endVertex();
+				bb.vertex((float) (Math.cos(a1) * r), 0, (float) (Math.sin(a1) * r)).color(255, 0, 0, 255).uv(0, 0).endVertex();
+				bb.vertex((float) (Math.cos(a0) * r), 0, (float) (Math.sin(a0) * r)).color(255, 0, 0, 255).uv(0, 0).endVertex();
 			}
 			// (a white texel: the disk's colour is its own)
 			white = new net.minecraft.client.renderer.texture.DynamicTexture(1, 1, false);
 			white.getPixels().setPixelRGBA(0, 0, 0xFFFFFFFF);
 			white.upload();
+			// (the disk's own colour, a sea grey-blue, from a texel: the vertex colour is light and shade now, far_mesh.fsh)
+			diskTex = new net.minecraft.client.renderer.texture.DynamicTexture(1, 1, false);
+			diskTex.getPixels().setPixelRGBA(0, 0, 0xFFA87C5E);
+			diskTex.upload();
 			disk = new VertexBuffer(VertexBuffer.Usage.STATIC);
 			disk.bind();
 			disk.upload(bb.end());
@@ -504,8 +508,8 @@ public final class DhGroundMesh {
 		proj.m22((far + near) / (near - far));
 		proj.m32(2 * far * near / (near - far));
 		Matrix4f mv = new Matrix4f(e.getPoseStack().last().pose()).translate(0, (float) (on.getSeaLevel() - cam.y), 0);
-		RenderSystem.setShaderTexture(0, white.getId());
-		RenderSystem.setShaderTexture(1, white.getId());
+		RenderSystem.setShaderTexture(0, diskTex.getId());
+		RenderSystem.setShaderTexture(1, diskTex.getId());
 		disk.bind();
 		disk.drawWithShader(mv, proj, shader);
 		VertexBuffer.unbind();

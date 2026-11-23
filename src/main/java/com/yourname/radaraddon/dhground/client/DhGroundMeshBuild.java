@@ -110,10 +110,10 @@ public final class DhGroundMeshBuild {
 					ld = light[i * (n + 1) + j + 1];
 					le = light[(i + 1) * (n + 1) + j + 1];
 				}
-				put(bb, xa, (float) (h[a] - oy), za, la, w[a], ua, va);
-				put(bb, xa, (float) (h[d] - oy), zb, ld, w[d], ua, vb);
-				put(bb, xb, (float) (h[e] - oy), zb, le, w[e], ub, vb);
-				put(bb, xb, (float) (h[b] - oy), za, lb, w[b], ub, va);
+				put(bb, xa, (float) (h[a] - oy), za, la, w[a], baked(flat, band, w[a]), ua, va);
+				put(bb, xa, (float) (h[d] - oy), zb, ld, w[d], baked(flat, band, w[d]), ua, vb);
+				put(bb, xb, (float) (h[e] - oy), zb, le, w[e], baked(flat, band, w[e]), ub, vb);
+				put(bb, xb, (float) (h[b] - oy), za, lb, w[b], baked(flat, band, w[b]), ub, va);
 				quads++;
 			}
 		}
@@ -138,10 +138,10 @@ public final class DhGroundMeshBuild {
 		// the ground at their top (a darker one showed as a thin dark line along a tier's edge, high up; 11-23)
 		float drop = 2f * c;
 		for (int k = 0; k < n; k++) {
-			if (!westThere) quads += skirt(bb, t, h, w, m, ox, oy, oz, 0, k, 0, k + 1, drop, flat ? faceLight[k] : light[k], flat ? faceLight[k] : light[k + 1]);
-			if (!east) quads += skirt(bb, t, h, w, m, ox, oy, oz, n, k, n, k + 1, drop, flat ? faceLight[(n - 1) * n + k] : light[n * (n + 1) + k], flat ? faceLight[(n - 1) * n + k] : light[n * (n + 1) + k + 1]);
-			if (!northThere) quads += skirt(bb, t, h, w, m, ox, oy, oz, k, 0, k + 1, 0, drop, flat ? faceLight[k * n] : light[k * (n + 1)], flat ? faceLight[k * n] : light[(k + 1) * (n + 1)]);
-			if (!south) quads += skirt(bb, t, h, w, m, ox, oy, oz, k, n, k + 1, n, drop, flat ? faceLight[k * n + n - 1] : light[k * (n + 1) + n], flat ? faceLight[k * n + n - 1] : light[(k + 1) * (n + 1) + n]);
+			if (!westThere) quads += skirt(bb, t, h, w, m, ox, oy, oz, 0, k, 0, k + 1, drop, flat ? faceLight[k] : light[k], flat ? faceLight[k] : light[k + 1], flat, band);
+			if (!east) quads += skirt(bb, t, h, w, m, ox, oy, oz, n, k, n, k + 1, drop, flat ? faceLight[(n - 1) * n + k] : light[n * (n + 1) + k], flat ? faceLight[(n - 1) * n + k] : light[n * (n + 1) + k + 1], flat, band);
+			if (!northThere) quads += skirt(bb, t, h, w, m, ox, oy, oz, k, 0, k + 1, 0, drop, flat ? faceLight[k * n] : light[k * (n + 1)], flat ? faceLight[k * n] : light[(k + 1) * (n + 1)], flat, band);
+			if (!south) quads += skirt(bb, t, h, w, m, ox, oy, oz, k, n, k + 1, n, drop, flat ? faceLight[k * n + n - 1] : light[k * (n + 1) + n], flat ? faceLight[k * n + n - 1] : light[(k + 1) * (n + 1) + n], flat, band);
 		}
 		return quads;
 	}
@@ -207,7 +207,7 @@ public final class DhGroundMeshBuild {
 		return (int) Math.round(own + wt * (to - own));
 	}
 
-	private static int skirt(BufferBuilder bb, DhGroundTile t, double[] h, double[] w, int m, double ox, double oy, double oz, int i0, int j0, int i1, int j1, float drop, int l0, int l1) {
+	private static int skirt(BufferBuilder bb, DhGroundTile t, double[] h, double[] w, int m, double ox, double oy, double oz, int i0, int j0, int i1, int j1, float drop, int l0, int l1, boolean flat, DhGroundMeshBand band) {
 		double y0 = h[(i0 + 1) * m + j0 + 1], y1 = h[(i1 + 1) * m + j1 + 1];
 		if (Double.isNaN(y0) || Double.isNaN(y1)) return 0;
 		int c = t.cell(), sub = DhGroundColours.SUB;
@@ -219,10 +219,10 @@ public final class DhGroundMeshBuild {
 		l0 = Math.max(l0, (int) (255 * DARKEST));
 		l1 = Math.max(l1, (int) (255 * DARKEST));
 		double w0 = w[(i0 + 1) * m + j0 + 1], w1 = w[(i1 + 1) * m + j1 + 1];
-		put(bb, xa, (float) (y0 - oy), za, l0, w0, ua, va);
-		put(bb, xb, (float) (y1 - oy), zb, l1, w1, ub, vb);
-		put(bb, xb, (float) (y1 - drop - oy), zb, l1, w1, ub, vb);
-		put(bb, xa, (float) (y0 - drop - oy), za, l0, w0, ua, va);
+		put(bb, xa, (float) (y0 - oy), za, l0, w0, baked(flat, band, w0), ua, va);
+		put(bb, xb, (float) (y1 - oy), zb, l1, w1, baked(flat, band, w1), ub, vb);
+		put(bb, xb, (float) (y1 - drop - oy), zb, l1, w1, baked(flat, band, w1), ub, vb);
+		put(bb, xa, (float) (y0 - drop - oy), za, l0, w0, baked(flat, band, w0), ua, va);
 		return 1;
 	}
 
@@ -230,14 +230,31 @@ public final class DhGroundMeshBuild {
 	 * Ground. The vertex alpha: 128 and up, ground, its band weight over the rest; under 128, the water's face (far_mesh.fsh:
 	 * water colour only there, the ground never shows it).
 	 */
-	private static void put(BufferBuilder bb, float x, float y, float z, int light, double band, float u, float v) {
-		if (debug == 1) light = 255;
+	/**
+	 * How much of a vertex's light is the texture's baked hill shade rather than its own slope (PL-025 §8 ⑦, Fable 11-23: one
+	 * kind of light a tier, never both): the smooth (far, or high up) tiers 1; the flat near tiers 0, going over to 1 in their
+	 * band where the next coarser tier is smooth.
+	 */
+	private static double baked(boolean flat, DhGroundMeshBand band, double w) {
+		if (!flat) return 1;
+		return band != null && !band.coarseFlat ? w : 0;
+	}
+
+	/**
+	 * Ground. Vertex colour: red its own light (the slope's), green how much of the texture's baked shade is taken instead
+	 * (baked()); alpha 128 and up, ground, its band weight over the rest; under 128, the water's face (far_mesh.fsh).
+	 */
+	private static void put(BufferBuilder bb, float x, float y, float z, int light, double band, double baked, float u, float v) {
+		if (debug == 1) {
+			light = 255;
+			baked = 0;
+		}
 		light = Math.max(0, Math.min(255, light));
-		bb.vertex(x, y, z).color(light, light, light, 128 + (int) Math.round(127 * Math.max(0, Math.min(1, band)))).uv(u, v).endVertex();
+		bb.vertex(x, y, z).color(light, (int) Math.round(255 * Math.max(0, Math.min(1, baked))), 0, 128 + (int) Math.round(127 * Math.max(0, Math.min(1, band)))).uv(u, v).endVertex();
 	}
 
 	private static void water(BufferBuilder bb, float x, float y, float z, int light, double band, float u, float v) {
 		if (debug == 1) light = 255;
-		bb.vertex(x, y, z).color(light, light, light, (int) Math.round(127 * Math.max(0, Math.min(1, band)))).uv(u, v).endVertex();
+		bb.vertex(x, y, z).color(light, 0, 0, (int) Math.round(127 * Math.max(0, Math.min(1, band)))).uv(u, v).endVertex();
 	}
 }

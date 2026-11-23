@@ -18,6 +18,9 @@ void main() {
     // ground or water is the shape's alone (Fable 11-23): the ground its ground colour (the sea bed under water), the water's
     // face its water colour; no colour decides the shore
     vec4 texel = water ? texture(Sampler1, texCoord0) : texture(Sampler0, texCoord0);
+    // light: red its own (the slope's); green how much the ground's baked hill shade (its texture's alpha) is taken instead
+    // (PL-025 §8 ⑦: one kind of light a tier; the near flat tiers their own, the far smooth ones the baked)
+    float light = water ? vertexColor.r : mix(vertexColor.r, texel.a, vertexColor.g);
     vec3 colour = texel.rgb;
     if (band > 0.004) {
         // the band toward the next coarser tier (11-23): over into the average of the 2 x 2 texels a coarser texel covers
@@ -31,8 +34,8 @@ void main() {
         colour = mix(colour, avg, band);
     }
     // FarDebug 1 (/radar_farmesh debug 3): ground the server called water, now shown as ground above the sea, in red (bench)
-    if (!water && texel.a < 0.5 && FarDebug > 0.5) colour = vec3(1.0, 0.0, 0.0);
-    vec3 ground = colour * vertexColor.rgb;
+    if (!water && FarDebug > 0.5 && texture(Sampler1, texCoord0).a < 0.5) colour = vec3(1.0, 0.0, 0.0);
+    vec3 ground = colour * light;
     float f = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
     float s = f * f * (3.0 - 2.0 * f);
     // (bluer on the way only: at the end exactly the fog's colour, which the sky has at the horizon; a constant blue tint left a
