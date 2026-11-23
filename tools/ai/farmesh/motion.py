@@ -1,0 +1,41 @@
+"""Motion check for FAR-MESH: python3 motion.py <run dir> <height> <out contact sheet png>
+Contact sheet (8 x 5) of the frames fm_h<height>_motion_NN_*.png, and the row-mean brightness profile (Rec.709, 0..255, over
+x 15%..85%) of each frame below the horizon (row 361 on: level frames), frame to frame: the largest change of one row and
+where, and the largest change of the whole profile's mean (sudden popping shows as an outlier among the frame pairs)."""
+import glob, os, re, sys
+from PIL import Image
+d, h, out = sys.argv[1], sys.argv[2], sys.argv[3]
+frames = sorted(glob.glob(os.path.join(d, 'fm_h%s_motion_*.png' % h)))
+times = {}
+for line in open(os.path.join(d, 'fm.log')):
+    m = re.match(r'FRAME (\S+) t ([\d.]+)', line)
+    if m: times[m.group(1)] = float(m.group(2))
+W, H, cols = 320, 180, 8
+sheet = Image.new('RGB', (cols * W, ((len(frames) + cols - 1) // cols) * H), (0, 0, 0))
+profiles = []
+for i, p in enumerate(frames):
+    im = Image.open(p).convert('RGB')
+    sheet.paste(im.resize((W, H)), ((i % cols) * W, (i // cols) * H))
+    w, hh = im.size
+    small = im.resize((w // 2, hh // 2))
+    px = small.load(); sw, sh = small.size
+    rows = []
+    for y in range(sh // 2 + 1, sh):
+        s = 0
+        for x in range(int(sw * .15), int(sw * .85)):
+            r, g, b = px[x, y]; s += 0.2126 * r + 0.7152 * g + 0.0722 * b
+        rows.append(s / (int(sw * .85) - int(sw * .15)))
+    profiles.append(rows)
+sheet.save(out, optimize=True)
+best = (0, 0, 0); means = []
+for i in range(1, len(profiles)):
+    a, b = profiles[i - 1], profiles[i]
+    for y in range(len(a)):
+        dlt = abs(b[y] - a[y])
+        if dlt > best[0]: best = (dlt, i, y)
+    means.append((abs(sum(b) / len(b) - sum(a) / len(a)), i))
+means.sort(reverse=True)
+med = sorted(m[0] for m in means)[len(means) // 2]
+print('h%s: %d frames; largest change of one row between frames %.1f (frames %d->%d, row %d of the full image); profile mean change median %.2f, largest %s' % (
+    h, len(frames), best[0], best[1] - 1, best[1], 2 * (best[2] + len(profiles[0]) and best[2]) + 2 * (H and 0) + 362, med, ', '.join('%.2f (%d->%d)' % (m, i - 1, i) for m, i in means[:3])))
+print('frame times (s):', ' '.join('%.1f' % times.get(os.path.basename(f), -1) for f in frames))
