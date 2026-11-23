@@ -36,7 +36,26 @@ public final class DhGroundLook {
 		return new DhGroundLook(scale(biome.getGrassColor(0, 0), 100), "GRASS", 0, water);
 	}
 
-	private static int scale(int rgb, int percent) {
+	/**
+	 * DH-B2-P2 (PL-025 7c a): the near tiers' cells look like where they are, not only like their biome: water darker the deeper
+	 * it is; bare stone on a steep slope (a rise of more than a cell's width to a neighbour); snow high up; sand on the shore; and
+	 * woods stand 3 to 7 blocks over the ground by the cell, in a darker green (tree tops). {rgb, lift, material index: 0 the
+	 * biome's own, 1 stone, 2 snow, 3 sand}.
+	 */
+	public static int[] near(DhGroundLook look, int height, int sea, int steepest, int cell, boolean shore, int x, int z) {
+		if (height < sea) return new int[] {scale(look.water, Math.max(55, 100 - (sea - height) * 2)), 0, 0};
+		if (steepest > cell) return new int[] {0x7A7A7A, 0, 1};
+		if (height >= sea + SNOW_LINE) return new int[] {0xF0F5F5, 0, 2};
+		if (shore && height <= sea + 2) return new int[] {0xDBD3A0, 0, 3};
+		if (look.lift > 0) return new int[] {scale(look.rgb, 85), 3 + (int) (((x * 0x9E3779B97F4A7C15L ^ z * 0xC2B2AE3D27D4EB4FL) >>> 33) % 5), 0};
+		return new int[] {look.rgb, 0, 0};
+	}
+
+	/** Blocks over the sea from which the ground is snow. */
+	public static final int SNOW_LINE = 100;
+	public static final String[] NEAR_MATERIALS = {null, "STONE", "SNOW", "SAND"};
+
+	static int scale(int rgb, int percent) {
 		int r = (rgb >> 16 & 255) * percent / 100, g = (rgb >> 8 & 255) * percent / 100, b = (rgb & 255) * percent / 100;
 		return r << 16 | g << 8 | b;
 	}

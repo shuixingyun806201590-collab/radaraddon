@@ -105,6 +105,8 @@ public final class DhGroundDraw {
 		}
 	}
 
+	private static final int[][] NEXT = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
 	/** Nothing of this tile has ground: there is nothing to draw, and no group was made. */
 	public static final long NOTHING = -2;
 
@@ -125,7 +127,28 @@ public final class DhGroundDraw {
 					DhGroundLook look = looks[c];
 					int top = t.height(i, j), foot = t.foot(i, j), rgb;
 					String m;
-					if (top < t.sea) {
+					if (t.tier <= 1) {
+						// (PL-025 7c a: the two near tiers look like where they are; see DhGroundLook.near)
+						int steep = 0;
+						boolean shore = false;
+						for (int[] d : NEXT) {
+							if (!t.has(i + d[0], j + d[1])) continue;
+							int h = t.height(i + d[0], j + d[1]);
+							steep = Math.max(steep, Math.abs(h - top));
+							shore |= h < t.sea;
+						}
+						int[] near = DhGroundLook.near(look, top, t.sea, steep, cell, shore, x0 + i * cell, z0 + j * cell);
+						rgb = near[0];
+						if (top < t.sea) {
+							m = "WATER";
+							top = t.sea;
+							foot = Math.min(foot, t.sea - 2);
+						} else {
+							m = near[2] == 0 ? look.material : DhGroundLook.NEAR_MATERIALS[near[2]];
+							top = DhGroundMerge.round(top + (look.lift > 0 && near[2] == 0 ? near[1] : 0), step);
+							foot = Math.min(foot, top - 2);
+						}
+					} else if (top < t.sea) {
 						rgb = look.water;
 						m = "WATER";
 						top = t.sea;
