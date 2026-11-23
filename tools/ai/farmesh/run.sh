@@ -19,6 +19,10 @@ open(p, 'w').write('\n'.join(lines) + '\n')
 PY
 C=$G/config/radaraddon-dhground.toml
 [ -f $C ] && sed -i -E "s/rangeBlocks = [0-9]+/rangeBlocks = ${RANGE:-16384}/; s/mesh = true/mesh = false/; s/horizonDisk = (true|false)/horizonDisk = ${DISK:-true}/" $C
+# HOLELOG=true: the client config's meshHoleLog (FAR-MESH hole evidence in the log), added under [client] if the file has no such key yet
+if [ -n "$HOLELOG" ] && [ -f $C ]; then
+  if grep -q "meshHoleLog" $C; then sed -i -E "s/meshHoleLog = (true|false)/meshHoleLog = $HOLELOG/" $C; else sed -i "s/^\[client\]/[client]\n\tmeshHoleLog = $HOLELOG/" $C; fi
+fi
 rm -f $G/fm.log
 T0=$(date +%s)
 export EXTRA_JVM="-Dfm.on=true -Dfm.tag=$TAG $EXTRA_PROPS"
