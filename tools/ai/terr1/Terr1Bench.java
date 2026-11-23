@@ -64,6 +64,7 @@ public class Terr1Bench {
             return;
         }
         long seed = Long.parseLong(a[1]);
+        if (mode.equals("core")) { setup(seed); coreScan(Integer.getInteger("terr1.grid", 32)); summary(); return; }
         if (mode.equals("cmp")) { setup(seed); compare(a[2].equals("Z") ? Z : V, new File(a[3])); summary(); return; }
         File out = new File(a[2]); out.mkdirs();
         setup(seed);
@@ -248,7 +249,7 @@ public class Terr1Bench {
             String bz = bb[1][j];
             if (Math.abs(d) <= 256 && bz.equals("mushroom_fields")) bandMush++;
             if (d > 256) { outN++; if (hh[0][j] != hh[1][j]) outHD++; if (!bb[0][j].equals(bz)) outBD++; }
-            if (Math.abs(d) <= 64) { coreN++; if (hh[1][j] >= SEA - 1) coreDry++; if (!ocean(bz)) coreNonOcean++; if (bz.equals("mushroom_fields")) coreMush++; }
+            if (Math.abs(d) <= 64) { coreN++; if (hh[1][j] >= SEA - 1) coreDry++; if (!ocean(bz)) { coreNonOcean++; System.out.printf("NONOCEAN core %s at %d,%d ground y %d (vanilla there: %s)%n", bz, x0 + i * g, z0 + k * g, hh[1][j], bb[0][j]); } if (bz.equals("mushroom_fields")) coreMush++; }
             if (d < -384) { inN++; if (bz.contains("river")) inRiver++; else { inNR++; if (hh[1][j] >= SEA - 1) inDry++; } inBiomes.merge(bz, 1, Integer::sum); inBiomesV.merge(bb[0][j], 1, Integer::sum); }
         }
         check("overview: outside (d > 256) == vanilla", outHD == 0 && outBD == 0, String.format("heights differ %d, biomes differ %d of %d columns", outHD, outBD, outN));
@@ -269,6 +270,26 @@ public class Terr1Bench {
             }
             ImageIO.write(img, "png", new File(out, "overview-" + seed + "-" + (v == 0 ? "vanilla" : "pack") + ".png"));
         }
+    }
+
+    /** Biomes on the band core (|d| <= 64) only, at the overview grid: every one must be an ocean. */
+    static void coreScan(int g) throws Exception {
+        double[] b = box();
+        int x0 = (int) Math.floor(b[0] / g) * g, z0 = (int) Math.floor(b[1] / g) * g;
+        int nx = (int) ((b[2] - x0) / g) + 1, nz = (int) ((b[3] - z0) / g) + 1;
+        AtomicLong n = new AtomicLong(), bad = new AtomicLong();
+        Map<String, Integer> what = new ConcurrentHashMap<>();
+        parallel(nx, i -> {
+            for (int k = 0; k < nz; k++) {
+                int x = x0 + i * g, z = z0 + k * g;
+                if (Math.abs(sd(x, z)) > 64) continue;
+                n.incrementAndGet();
+                int y = Z.gen.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, H, Z.rs) - 1;
+                String bz = biome(Z, x, y, z);
+                if (!ocean(bz)) { bad.incrementAndGet(); what.merge(bz, 1, Integer::sum); System.out.printf("NONOCEAN core %s at %d,%d ground y %d, surface-level biome %s%n", bz, x, z, y, biome(Z, x, SEA, z)); }
+            }
+        });
+        check("core scan: band core biomes all ocean", bad.get() == 0, bad.get() + "/" + n.get() + " " + what);
     }
 
     static void report(String what, Map<String, Integer> m, long n) {
