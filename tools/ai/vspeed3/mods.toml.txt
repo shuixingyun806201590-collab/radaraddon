@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="radaraddon"
+version="0.0.0-vspeed3-bench"
+displayName="VSPEED-3 bench"
+description="Real VSPEED-2/3 chunk sources of radaraddon with a stand-in main class (no VS)"

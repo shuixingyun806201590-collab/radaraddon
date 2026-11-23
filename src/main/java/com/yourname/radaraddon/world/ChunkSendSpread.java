@@ -45,6 +45,7 @@ public final class ChunkSendSpread {
 	private static final Map<ServerPlayer, ChunkSendOwed> OWED = new IdentityHashMap<>();
 	private static boolean passing, broken;
 	private static Method track;
+	private static java.lang.reflect.Field view;
 	private static long deferred, sentLater, wentOtherWay, leftView, dropped, full, mostOwed, mostInTick, lastTick;
 	private static final long[] TAKE = new long[256];
 
@@ -52,12 +53,45 @@ public final class ChunkSendSpread {
 	}
 
 	private static boolean on() {
-		return !broken && VsAheadConfig.spreadSends() && RiderChunkGate.onServerThread();
+		return !broken && VsAheadConfig.spreadSends() && !otherMod() && RiderChunkGate.onServerThread();
 	}
 
-	/** Vanilla is about to send chunk (cx, cz) to a player that has just come to see it. True: owed instead, vanilla is to do nothing. */
-	public static boolean defer(ServerPlayer player, int cx, int cz) {
+	/**
+	 * Mods that pace chunk sending themselves (VsAheadConfig yieldToMods, mod ids; the user's "Chunk Sending": id to be had from
+	 * its jar, not guessed): with one of them loaded this stands aside wholly, two pacers would stack.
+	 */
+	private static String other;
+
+	static boolean otherMod() {
+		if (other == null) {
+			other = "";
+			for (String id : VsAheadConfig.yieldToMods()) {
+				if (net.minecraftforge.fml.ModList.get() != null && net.minecraftforge.fml.ModList.get().isLoaded(id.trim())) {
+					other = id.trim();
+					RadarAddonMod.LOGGER.info("[ChunkSendSpread] {} is installed and paces chunk sending itself: chunks to fast players are left to it", other);
+					break;
+				}
+			}
+		}
+		return !other.isEmpty();
+	}
+
+	/** Vanilla (`map`) is about to send chunk (cx, cz) to a player that has just come to see it. True: owed instead, vanilla is to do nothing. */
+	public static boolean defer(ChunkMap map, ServerPlayer player, int cx, int cz) {
 		if (passing || !on() || player.isSpectator()) return false;
+		// (AIRC review: this hook runs before vanilla's own "same world" test; only a player of this map's world)
+		ServerLevel level = player.serverLevel();
+		if (level.getChunkSource().chunkMap != map) return false;
+		// (vanilla must be callable before anything is owed: else nothing is ever held back)
+		if (track == null) {
+			try {
+				track = method();
+			} catch (NoSuchMethodException e) {
+				broken = true;
+				RadarAddonMod.LOGGER.error("[ChunkSendSpread] vanilla's updateChunkTracking not found; chunks are sent vanilla's way", e);
+				return false;
+			}
+		}
 		long now = System.nanoTime(), tick = RiderChunkGate.ticks();
 		ChunkSendOwed owed = OWED.get(player);
 		boolean fast = RiderChunkGate.tooFast(player);
@@ -69,13 +103,12 @@ public final class ChunkSendSpread {
 		SectionPos at = player.getLastSectionPos();
 		int far = Math.max(Math.abs(cx - at.x()), Math.abs(cz - at.z()));
 		if (far <= NEAR || far > FAR) return false;
-		ServerLevel level = player.serverLevel();
 		if (owed.world != level) {
 			owed.queue.clear();
 			owed.world = level;
 		}
-		// (not ready: vanilla sends nothing now either, and sends it itself when it is; see playerLoadedChunk)
-		if (level.getChunkSource().getChunkNow(cx, cz) == null) return false;
+		// (not ready, ticking, as vanilla wants it: vanilla sends nothing now either, and sends it itself when it is; see playerLoadedChunk)
+		if (!ticking(map, cx, cz)) return false;
 		if (!owed.queue.offer(ChunkSendQueue.key(cx, cz))) {
 			full++;
 			return false;
@@ -86,8 +119,9 @@ public final class ChunkSendSpread {
 	}
 
 	/** Vanilla is about to take chunk (cx, cz) away from a player's view. True: it was owed, never sent; nothing is to be taken back. */
-	public static boolean forget(ServerPlayer player, int cx, int cz) {
+	public static boolean forget(ChunkMap map, ServerPlayer player, int cx, int cz) {
 		if (passing || OWED.isEmpty() || !RiderChunkGate.onServerThread()) return false;
+		if (player.serverLevel().getChunkSource().chunkMap != map) return false;
 		ChunkSendOwed owed = OWED.get(player);
 		if (owed == null || !owed.queue.remove(ChunkSendQueue.key(cx, cz))) return false;
 		leftView++;
@@ -117,12 +151,23 @@ public final class ChunkSendSpread {
 				it.remove();
 				continue;
 			}
+			// (vanilla cannot be called: nothing more is tried; owed chunks go when they leave the view and come into it again)
+			if (broken) continue;
 			// (switched off meanwhile: everything owed goes now, as vanilla would have sent it)
 			int n = owed.queue.take(p.getLastSectionPos().x(), p.getLastSectionPos().z(), off ? TAKE.length : Math.min(per, TAKE.length), TAKE);
 			ChunkMap map = p.serverLevel().getChunkSource().chunkMap;
+			SectionPos at = p.getLastSectionPos();
+			int range = viewDistance(map);
 			for (int i = 0; i < n; i++) {
-				if (!send(map, p, new ChunkPos(ChunkSendQueue.x(TAKE[i]), ChunkSendQueue.z(TAKE[i])))) {
-					// (could not call vanilla: from here on vanilla's own way; what is owed is sent at once)
+				int cx = ChunkSendQueue.x(TAKE[i]), cz = ChunkSendQueue.z(TAKE[i]);
+				// (AIRC review 11-23: checked again before it goes; out of the view by now is just no longer owed)
+				if (range > 0 && !ChunkMap.isChunkInRange(cx, cz, at.x(), at.z(), range)) {
+					leftView++;
+					continue;
+				}
+				if (!send(map, p, new ChunkPos(cx, cz))) {
+					// (could not call vanilla: what was taken out is owed again, not lost; from here on vanilla's own way)
+					for (int j = i; j < n; j++) owed.queue.offer(TAKE[j]);
 					break;
 				}
 				sentLater++;
@@ -146,6 +191,55 @@ public final class ChunkSendSpread {
 			return false;
 		} finally {
 			passing = false;
+		}
+	}
+
+	private static Method visible, tickingChunk;
+
+	/** Is the chunk there and ticking (what vanilla's updateChunkTracking sends)? By reflection; if that fails, loaded (FULL) is taken. */
+	private static boolean ticking(ChunkMap map, int cx, int cz) {
+		try {
+			if (visible == null) {
+				visible = find(ChunkMap.class, new String[] {"getVisibleChunkIfPresent", "m_140327_"}, long.class);
+				tickingChunk = find(net.minecraft.server.level.ChunkHolder.class, new String[] {"getTickingChunk", "m_140085_"});
+			}
+			Object holder = visible.invoke(map, ChunkPos.asLong(cx, cz));
+			return holder != null && tickingChunk.invoke(holder) != null;
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			return true; // (cannot tell: owed; if it is not ready, vanilla sends it when it is and it is no longer owed)
+		}
+	}
+
+	private static Method find(Class<?> c, String[] names, Class<?>... args) throws NoSuchMethodException {
+		for (String name : names) {
+			try {
+				Method m = c.getDeclaredMethod(name, args);
+				m.setAccessible(true);
+				return m;
+			} catch (NoSuchMethodException tryNext) {
+				// the other name
+			}
+		}
+		throw new NoSuchMethodException(c.getName() + "." + names[0]);
+	}
+
+	/** ChunkMap's own view distance (its field, by either name); 0 when it cannot be read (then not checked). */
+	private static int viewDistance(ChunkMap map) {
+		try {
+			if (view == null) {
+				for (String name : new String[] {"viewDistance", "f_140126_"}) {
+					try {
+						view = ChunkMap.class.getDeclaredField(name);
+						view.setAccessible(true);
+						break;
+					} catch (NoSuchFieldException tryNext) {
+						// the other name
+					}
+				}
+			}
+			return view == null ? 0 : view.getInt(map);
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			return 0;
 		}
 	}
 
