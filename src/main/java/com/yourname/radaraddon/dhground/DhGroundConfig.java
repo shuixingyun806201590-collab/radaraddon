@@ -9,7 +9,7 @@ import net.minecraftforge.common.ForgeConfigSpec;
 public final class DhGroundConfig {
 	public static final String FILE = "radaraddon-dhground.toml";
 	public static final ForgeConfigSpec SPEC;
-	private static final ForgeConfigSpec.BooleanValue MESH_TEXTURE_SLOTS, VERIFY_COLUMN_CACHE, SERVER_ON, CLIENT_ON, CLIENT_LOG, MESH, MESH_DETAIL, HORIZON_DISK, MESH_HOLE_LOG;
+	private static final ForgeConfigSpec.BooleanValue PREFETCH_AHEAD, MESH_TEXTURE_SLOTS, VERIFY_COLUMN_CACHE, SERVER_ON, CLIENT_ON, CLIENT_LOG, MESH, MESH_DETAIL, HORIZON_DISK, MESH_HOLE_LOG;
 	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD;
 	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM;
@@ -19,6 +19,7 @@ public final class DhGroundConfig {
 		b.push("server");
 		SERVER_ON = b.comment("The server works out rough ground (a height and a biome every 16 blocks, straight from the world generator; no chunks are made or loaded) for clients that ask for it. Off: it answers nothing.").define("enabled", true);
 		VERIFY_COLUMN_CACHE = b.comment("Proof mode (Fable 11-23): every height worked out twice, with and without the column cache, and compared (/radar_dhground counts columns and tiles that differ; any at all and the cache goes). Slower; off by default.").define("verifyColumnCache", false);
+		PREFETCH_AHEAD = b.comment("FAR-MESH: for a fast player whose client draws the mesh, the tiles about where it will be 2 and 4 s on (its finest three tiers) are made while the tile threads are idle, before it asks; nothing more is sent. Off: only what is asked for.").define("prefetchAhead", true);
 		PER_SECOND = b.comment("Tiles (8 x 8 cells of any tier, about 350 bytes) worked out and sent to one player in a second at the most.").defineInRange("tilesPerSecond", 100, 4, 400);
 		THREADS = b.comment("Threads that work them out.").defineInRange("threads", 2, 1, 8);
 		RANGE = b.comment("A player is answered only for ground within this many blocks of where it (or the ship that carries it) is.").defineInRange("rangeBlocks", 6144, 512, 32768);
@@ -61,6 +62,10 @@ public final class DhGroundConfig {
 		} catch (IllegalStateException e) {
 			return or;
 		}
+	}
+
+	public static boolean prefetchAhead() {
+		return on(PREFETCH_AHEAD, true);
 	}
 
 	public static boolean verifyColumnCache() {

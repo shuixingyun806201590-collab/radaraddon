@@ -13,6 +13,9 @@ public final class DhGroundAsker {
 	public volatile int world;
 	/** FAR-MESH: whether its client last asked with colour codes (the mesh) or without (the boxes); tiles kept for later go as that. */
 	public volatile boolean colours;
+	/** DhGroundAhead: where the player (or its ship) was at the last look, when (ns), and its way (blocks a second). Server thread. */
+	public double lastX = Double.NaN, lastZ, wayX, wayZ;
+	public long lastAt;
 	/**
 	 * DH-B2-P2 (container diagnosis 11-23): tiles asked for over the allowance or the room for tiles in the making, kept in the
 	 * order asked and worked out as soon as there is room (server thread). They were dropped, and the client asked again only
