@@ -9,6 +9,7 @@ rm -rf $T && mkdir -p $T/pkg/com/yourname/radaraddon/selftest $T/pkg/com/yournam
 cp $D/RadarAddonMod.java.txt $T/pkg/com/yourname/radaraddon/RadarAddonMod.java
 cp $D/VsPhysics.java.txt $T/pkg/com/yourname/radaraddon/vs2/VsPhysics.java
 cp $D/DhP2Test.java.txt $T/pkg/com/yourname/radaraddon/selftest/DhP2Test.java
+[ -n "$DIAG" ] && cp $D/DhP2Diag.java.txt $T/pkg/com/yourname/radaraddon/selftest/DhP2Diag.java
 $M/compile.sh $T/out $(find $T/pkg -name "*.java") $(find $R/dhground -name "*.java") $R/network/SafeClientDispatch.java 2>&1 | grep -v "^Note:\|Picked up" || true
 [ -f $T/out/com/yourname/radaraddon/dhground/client/DhGroundClient.class ] && [ -f $T/out/com/yourname/radaraddon/selftest/DhP2Test.class ] || { echo "BUILD FAILED"; exit 1; }
 cp -r $T/out/* $T/jar/

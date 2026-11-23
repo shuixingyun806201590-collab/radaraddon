@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge"]
+NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker"]
 PASS = FAIL = 0
 
 
@@ -167,6 +167,11 @@ public class Probe {
    for(long kk:DhGroundLane.tiers(-777.3+deg*13,4321.9-deg*7,250*ux,250*uz,ah,hf)) cells.add(DhGroundGroupRule.cell(kk)); mostCells=Math.max(mostCells,cells.size()); }
   System.out.println("GROUPS decide="+gr+" ops="+DhGroundGroupRule.ops(2,true)+DhGroundGroupRule.ops(1,true)+DhGroundGroupRule.ops(1,false)+DhGroundGroupRule.ops(0,true)
    +" cell="+DhGroundTile.keyX(c0)+","+DhGroundTile.keyZ(c0)+","+DhGroundTile.keyX(c2)+","+DhGroundTile.keyZ(c2)+" cells="+mostCells);
+  // LATER: tiles with no room now are kept in order, back to the front in order, once each, at most LATER_MOST
+  DhGroundAsker ak=new DhGroundAsker(); ak.later(1,false); ak.later(2,false); ak.later(3,false); ak.later(2,false); long a1k=ak.later.pollFirst(); ak.laterKeys.remove(a1k); long a2k=ak.later.pollFirst(); ak.laterKeys.remove(a2k);
+  ak.later(a2k,true); ak.later(a1k,true); StringBuilder lo=new StringBuilder(); for(long v:ak.later) lo.append(v);
+  DhGroundAsker full=new DhGroundAsker(); int took=0; for(int i=0;i<DhGroundAsker.LATER_MOST+5;i++) if(full.later(i,false)) took++;
+  System.out.println("LATER order="+lo+" size="+ak.laterKeys.size()+" took="+took);
   boolean threw=false; try{ new DhGroundTile(0,0,(short)0,(short)0,new short[99],new short[64]); }catch(IllegalArgumentException e){ threw=true; }
   System.out.println("SHAPE threw="+threw);
  } }
@@ -204,6 +209,8 @@ MUTATIONS = [
     ("a row's box goes on under a run of another span", "if (b >= 0 && openEnd[j] == e && out[6 * b + 4] == top[c]", "if (b >= 0 && out[6 * b + 4] == top[c]", "DhGroundMerge", "MERGE"),
     ("a merged box's bottom is its first cell's", "for (int k = j + 1; k < e; k++) low = Math.min(low, bottom[i * n + k]);", "", "DhGroundMerge", "MERGE"),
     ("nothing merged down the rows", "if (b >= 0 && openEnd[j] == e", "if (false && b >= 0 && openEnd[j] == e", "DhGroundMerge", "BOXES"),
+    ("kept tiles named twice", "if (laterKeys.contains(key)) return true;", "", "DhGroundAsker", "LATER"),
+    ("no bound on tiles kept", "if (laterKeys.size() >= LATER_MOST) return false;", "", "DhGroundAsker", "LATER"),
     ("a group is made before it is full or the time is up", "if (pending > 0 && now - dirtySince < HOLD) return NOTHING;", "", "DhGroundGroupRule", "GROUPS"),
     ("loaded chunks under a group do not take it away", "if (loaded >= LOADED || now < awayUntil) return drawn ? TAKE_AWAY : NOTHING;", "if (now < awayUntil) return drawn ? TAKE_AWAY : NOTHING;", "DhGroundGroupRule", "GROUPS"),
     ("no hysteresis: made again at once after being taken away", "if (loaded >= LOADED || now < awayUntil)", "if (loaded >= LOADED)", "DhGroundGroupRule", "GROUPS"),
@@ -267,6 +274,7 @@ def verdicts(out):
         "TILE": f("TILE", "x") == "-5" and f("TILE", "z") == "7" and f("TILE", "x2") == "-536870912" and f("TILE", "z2") == "536870911" and f("TILE", "key") == "true"
         and f("TILE", "middle") == "-632,376,-8" and f("TILE", "foot") == "38,-64,28,68" and f("TILE", "slots") == "3" and f("TILE", "last") == "99",
         "SHAPE": f("SHAPE", "threw") == "true",
+        "LATER": f("LATER", "order") == "123" and f("LATER", "size") == "3" and f("LATER", "took") == "1024",
         "GROUPS": f("GROUPS", "decide") == "02020110111" and f("GROUPS", "ops") == "1210" and f("GROUPS", "cell") == "0,-1,0,1" and num("GROUPS", "cells") <= 64,
         "TIERKEY": f("TIERKEY", "bad") == "0" and f("TIERKEY", "kids") == "4" and f("TIERKEY", "top") == "true" and f("TIERKEY", "centre") == "-128,448" and f("TIERKEY", "far") == "256,0" and f("TIERKEY", "sizes") == "64/8/512/64",
         "TIERS": f("TIERS", "twice") == "0" and f("TIERS", "overlap") == "0" and f("TIERS", "holes") == "0" and f("TIERS", "multi") == "0" and f("TIERS", "nearCoarse") == "0" and f("TIERS", "farFine") == "0"
@@ -298,6 +306,7 @@ if out is not None:
         "BUDGET": "a second's worth at once, then at the rate, never more than two seconds' worth saved up; a clock that steps back gives nothing",
         "TILE": "tile keys there and back (negative, extreme), the middle of a cell, how far down a cell is drawn (never below the world)",
         "SHAPE": "a tile of the wrong size is refused",
+        "LATER": "DH-B2-P2: tiles with no room now are kept in the order asked, put back at the front in order, once each, at most 1024",
         "GROUPS": "DH-B2-P1/P2: a group is made when full or 1 s on, at once when smaller; taken away (and kept away) where chunks are loaded; costs; cells of 1024 blocks across tiers; at most 64 groups (52 headings)",
         "TIERKEY": "DH-B2-P2: keys with a tier there and back (negative too); parent of each child; tile middles and distance to a tile of each tier",
         "TIERS": "DH-B2-P2: four tiers, 52 headings: no tile twice, none inside another, every place of the far lane covered exactly once, the finest lane all finest, beyond the third lane all coarsest; nearest (finest) first",

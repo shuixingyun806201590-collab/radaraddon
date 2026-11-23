@@ -1,0 +1,99 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.dhground.DhGroundConfig;
+import com.yourname.radaraddon.dhground.DhGroundGroupRule;
+import com.yourname.radaraddon.dhground.DhGroundLane;
+import com.yourname.radaraddon.dhground.DhGroundTile;
+import com.yourname.radaraddon.dhground.client.DhGroundCell;
+import com.yourname.radaraddon.dhground.client.DhGroundShown;
+
+import java.io.FileWriter;
+import java.io.PrintWriter;
+import java.lang.reflect.Field;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Bench (DH-B2-P2 black strip): on the client thread, samples lines across the heading at 300/450/700 m (-Ddhp2.along) ahead of the camera,
+ * every 32 m from -2000 to +2000 m (lateral +: to the right of the heading). Per point and tier: the tile, its TILES state,
+ * group, unwanted, lane membership (DhGroundLane.tiers as the client calls it), its cell's group/dirty/building and whether the
+ * cell's boxes hold the tile. Full dump to dhp2-diag.txt; a summary of uncovered lateral ranges via DhP2Test.say.
+ */
+final class DhP2Diag {
+	private DhP2Diag() {
+	}
+
+	@SuppressWarnings("unchecked")
+	static void run(String when, double cx, double cz, double hx, double hz, String serverStatus) {
+		try (PrintWriter out = new PrintWriter(new FileWriter("dhp2-diag.txt", true))) {
+			Class<?> c = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundClient");
+			Field ft = c.getDeclaredField("TILES"), fc = c.getDeclaredField("CELLS"), fm = c.getDeclaredField("MOTION");
+			ft.setAccessible(true);
+			fc.setAccessible(true);
+			fm.setAccessible(true);
+			Map<Long, DhGroundShown> tiles = (Map<Long, DhGroundShown>) ft.get(null);
+			Map<Long, DhGroundCell> cells = (Map<Long, DhGroundCell>) fc.get(null);
+			Object motion = fm.get(null);
+			double vx = motion.getClass().getField("vx").getDouble(motion), vz = motion.getClass().getField("vz").getDouble(motion);
+			double[] ahead = new double[DhGroundTile.TIERS], half = new double[DhGroundTile.TIERS];
+			for (int t = 0; t < DhGroundTile.TIERS; t++) {
+				ahead[t] = DhGroundConfig.tierAhead(t);
+				half[t] = DhGroundConfig.tierHalf(t);
+			}
+			Set<Long> lane = new HashSet<>();
+			for (long k : DhGroundLane.tiers(cx, cz, vx, vz, ahead, half)) lane.add(k);
+			String over = serverStatus.replaceAll(".*over the allowance (\\d+).*", "$1");
+			String head = String.format("DIAG %s camera %.0f %.0f v %.1f %.1f lane %d tiles; TILES %d CELLS %d; server over the allowance %s", when, cx, cz, vx, vz, lane.size(), tiles.size(), cells.size(), over);
+			out.println(head);
+			DhP2Test.say(head);
+			double rx = -hz, rz = hx;
+			for (String al : System.getProperty("dhp2.along", "300,450,700").split(",")) {
+				int along = Integer.parseInt(al.trim());
+				StringBuilder ranges = new StringBuilder();
+				int start = Integer.MIN_VALUE;
+				String startWhat = "";
+				java.util.Map<String, Integer> what = new java.util.TreeMap<>();
+				for (int lat = -2000; lat <= 2000 + 32; lat += 32) {
+					boolean covered = true;
+					StringBuilder row = new StringBuilder();
+					if (lat <= 2000) {
+						double px = cx + hx * along + rx * lat, pz = cz + hz * along + rz * lat;
+						covered = false;
+						row.append(String.format("P %s a%d l%d (%.0f,%.0f)", when, along, lat, px, pz));
+						StringBuilder sig = new StringBuilder();
+						for (int t = 0; t < DhGroundTile.TIERS; t++) {
+							int sz = DhGroundTile.size(t), tx = Math.floorDiv((int) Math.floor(px), sz), tz = Math.floorDiv((int) Math.floor(pz), sz);
+							long key = DhGroundTile.key(t, tx, tz);
+							DhGroundShown s = tiles.get(key);
+							long ck = DhGroundGroupRule.cell(key);
+							DhGroundCell cell = cells.get(ck);
+							boolean inLane = lane.contains(key), inBoxes = cell != null && cell.boxes.containsKey(key);
+							boolean drawn = s != null && s.state == DhGroundShown.SHOWN && cell != null && cell.group >= 0 && inBoxes;
+							covered |= drawn;
+							String st = s == null ? "-" : String.valueOf(s.state);
+							row.append(String.format(" | t%d (%d,%d) st %s age %s g %d unw %s lane %s cell %s%s%s%s box %s", t, tx, tz, st, s == null ? "-" : String.format("%.1fs", (System.nanoTime() - s.since) / 1e9), s == null ? -9 : s.group,
+								s == null ? "-" : s.unwanted == 0 ? "0" : "yes", inLane ? "Y" : "n", cell == null ? "none" : cell.group >= 0 ? "g" : "nog",
+								cell != null && cell.dirty ? " dirty" : "", cell != null && cell.building ? " building" : "", cell != null && cell.pending > 0 ? " pend" + cell.pending : "", inBoxes ? "Y" : "n"));
+							sig.append(String.format("t%d:%s%s%s%s ", t, st, s != null && s.unwanted != 0 ? "u" : "", inLane ? "L" : "", cell == null ? "" : cell.group >= 0 ? (inBoxes ? "B" : "g") : "c"));
+						}
+						row.append(covered ? " COVERED" : " UNCOVERED");
+						out.println(row);
+						if (!covered) what.merge(sig.toString().trim(), 1, Integer::sum);
+					}
+					if (!covered && start == Integer.MIN_VALUE) start = lat;
+					if (covered && start != Integer.MIN_VALUE) {
+						ranges.append(String.format(" [%d..%d]", start, lat - 32));
+						start = Integer.MIN_VALUE;
+					}
+				}
+				String sum = String.format("DIAG %s %d m ahead: uncovered lateral (m, + right):%s; uncovered by tier state (st: 1 checking 2 wanted 3 asked 4 building 5 shown 6 real, -: none; u unwanted; L in lane; B in a built group's boxes, g group without it, c cell no group): %s",
+					when, along, ranges.length() == 0 ? " none" : ranges, what);
+				out.println(sum);
+				DhP2Test.say(sum);
+			}
+		} catch (Throwable t) {
+			DhP2Test.say("DIAG failed: " + t);
+		}
+	}
+}

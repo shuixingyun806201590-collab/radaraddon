@@ -36,6 +36,7 @@ public final class DhP2Test {
 	private static double camX, camZ;
 	private static net.minecraft.world.entity.Entity camera;
 	private static PrintWriter log;
+	private static final java.util.Set<String> diagDone = new java.util.HashSet<>();
 
 	private DhP2Test() {
 	}
@@ -89,6 +90,19 @@ public final class DhP2Test {
 			} else if (shotD < shotA && f >= 10 * shotA + 1.2) {
 				shotD++;
 				grab(mc, String.format("sp_%dms_t%02ds_heading%03d_%s_closeup.png", CAM, 10 * shotD, HEADING, WHICH));
+			}
+		}
+		// -Ddhp2.diag=15,20,25: seconds of flight at which DhP2Diag samples the client's tiles across the way ahead
+		for (String w : System.getProperty("dhp2.diag", "").split(",")) {
+			if (w.isEmpty() || f < Integer.parseInt(w) || !diagDone.add(w)) continue;
+			var at = mc.gameRenderer.getMainCamera().getPosition();
+			try {
+				// (by reflection: DhP2Diag is built in only with DIAG=1, against the current dhground sources)
+				Method run = Class.forName("com.yourname.radaraddon.selftest.DhP2Diag").getDeclaredMethod("run", String.class, double.class, double.class, double.class, double.class, String.class);
+				run.setAccessible(true);
+				run.invoke(null, "t" + w + "s", at.x, at.z, DX, DZ, call("com.yourname.radaraddon.dhground.DhGroundServer", "status"));
+			} catch (Throwable ex) {
+				say("DIAG not built in: " + ex);
 			}
 		}
 		if (s >= 10 * (said + 1)) {
