@@ -31,6 +31,7 @@ public final class FmTest {
 	static final boolean FRESH = Boolean.getBoolean("fm.fresh");
 	private static boolean fullSaid;
 	private static long forgotAt;
+	private static boolean comeSaid;
 	private static boolean forgotten;
 	/** -Dfm.rounds=N: the heights N times over in one session (screenshots in the first only), heap and RSS after each. */
 	static final int ROUNDS = Integer.getInteger("fm.rounds", 1);
@@ -138,9 +139,13 @@ public final class FmTest {
 		}
 	}
 
+	/** {on screen, wanted, come}: from "wanted W: come C, on screen (live) L" (newer builds) or "tiles N of W wanted" (older: N for both). */
 	private static double[] tiles() {
-		java.util.regex.Matcher m = java.util.regex.Pattern.compile("tiles (\\d+) of (\\d+) wanted").matcher(status());
-		return m.find() ? new double[] {Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2))} : new double[] {0, 1};
+		String st = status();
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("wanted (\\d+): come (\\d+), on screen \\(live\\) (\\d+)").matcher(st);
+		if (m.find()) return new double[] {Double.parseDouble(m.group(3)), Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2))};
+		m = java.util.regex.Pattern.compile("tiles (\\d+) of (\\d+) wanted").matcher(st);
+		return m.find() ? new double[] {Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2)), Double.parseDouble(m.group(1))} : new double[] {0, 1, 0};
 	}
 
 	/** km from the camera to the farthest tile the mesh has, and to the farthest along the heading (+x). */
@@ -237,6 +242,7 @@ public final class FmTest {
 				stepAt = now;
 				fullSaid = false;
 				forgotten = false;
+				comeSaid = false;
 				return;
 			}
 			if ((now - stepAt) / 1e9 > 3) {
@@ -323,8 +329,12 @@ public final class FmTest {
 				fullSaid = true;
 				forgotAt = now;
 			}
+			if (FRESH && stage == 0 && fullSaid && !comeSaid && t > 1 && n[1] > 0 && n[2] >= n[1]) {
+				say(String.format("COME h %d: all %.0f wanted tiles come in %.1f s after the mesh's tiles were forgotten", h, n[1], (now - forgotAt) / 1e9));
+				comeSaid = true;
+			}
 			if (FRESH && stage == 0 && fullSaid && t > 1 && n[1] > 0 && n[0] >= n[1]) {
-				say(String.format("FULL h %d: all %.0f tiles in %.1f s after the mesh's tiles were forgotten", h, n[1], (now - forgotAt) / 1e9));
+				say(String.format("FULL h %d: all %.0f wanted tiles on screen in %.1f s after the mesh's tiles were forgotten", h, n[1], (now - forgotAt) / 1e9));
 				fullSaid = false;
 			}
 			if (stage == 0 && (t > 5 && n[0] >= FULL * n[1] || t > WAIT)) {
@@ -364,6 +374,7 @@ public final class FmTest {
 				pitch = 0;
 				fullSaid = false;
 				forgotten = false;
+				comeSaid = false;
 			}
 		}
 		lastMove = now;

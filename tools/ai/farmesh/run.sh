@@ -23,6 +23,10 @@ C=$G/config/radaraddon-dhground.toml
 if [ -n "$HOLELOG" ] && [ -f $C ]; then
   if grep -q "meshHoleLog" $C; then sed -i -E "s/meshHoleLog = (true|false)/meshHoleLog = $HOLELOG/" $C; else sed -i "s/^\[client\]/[client]\n\tmeshHoleLog = $HOLELOG/" $C; fi
 fi
+# VERIFY=true|false: the server config's verifyColumnCache (column cache proof mode), added under [server] if missing
+if [ -n "$VERIFY" ] && [ -f $C ]; then
+  if grep -q "verifyColumnCache" $C; then sed -i -E "s/verifyColumnCache = (true|false)/verifyColumnCache = $VERIFY/" $C; else sed -i "s/^\[server\]/[server]\n\tverifyColumnCache = $VERIFY/" $C; fi
+fi
 rm -f $G/fm.log
 T0=$(date +%s)
 export EXTRA_JVM="-Dfm.on=true -Dfm.tag=$TAG $EXTRA_PROPS"
