@@ -5,6 +5,7 @@
 - 状态：已实现待合（`feat/vapor-1`，容器截图 4 轮，BSL / 实机待验）
 - 来源：[PL-031](../plans/PL-031-vs-wing-vapor-20261123.md) §4.4 方案 B；用户 11-23：“继续强化 我目前不够满意”，选“雾幕观感”“翼尖涡观感”
 - 执行：Claude（session_01AcTM7RGaBJXcDfcsLUAhSu）；审查：用户 11-23 免常规审查（PL-031 表：VAPOR-2/3 和用户对截图 / 免审）
+- 前序：[VAPOR-1](2026-11-23-vapor1-wing-detect-preview.md)、[VAPOR-1b](2026-11-23-vapor1b-multi-part-aircraft.md)
 - 基线：`feat/vapor-1@9e474630`｜分支：`feat/vapor-1`｜不部署
 - 不许碰：同 VAPOR-1；不改导弹尾烟任何文件（只读参考）
 
