@@ -58,7 +58,15 @@ public final class DhGroundMesh {
 	private static final double[][] ORIGIN = new double[DhGroundTile.TIERS][];
 	private static final boolean[] DIRTY = new boolean[DhGroundTile.TIERS];
 	private static final int[] VERTICES = new int[DhGroundTile.TIERS];
-	private static final Map<Integer, DhGroundLook> LOOKS = new HashMap<>();
+	private static final Map<Integer, DhGroundLook> LOOKS = new java.util.concurrent.ConcurrentHashMap<>();
+	/** AIRC review 11-23: buffers are filled on a thread of their own, the render thread only uploads (budget 2 ms a frame). */
+	private static final boolean[] BUILDING = new boolean[DhGroundTile.TIERS];
+	/** From the filling thread: {tier, RenderedBuffer, origin double[], quads, generation, ns spent}. */
+	private static final java.util.concurrent.ConcurrentLinkedQueue<Object[]> READY = new java.util.concurrent.ConcurrentLinkedQueue<>();
+	private static java.util.concurrent.ExecutorService filler;
+	private static volatile int generation;
+	private static VertexBuffer disk;
+	private static long uploads, uploadNanos, uploadMost;
 	private static ClientLevel level;
 	private static int tick, from, top;
 	private static long asked, answered, rebuilds, rebuildNanos, rebuildMost, draws;
@@ -161,24 +169,34 @@ public final class DhGroundMesh {
 			return;
 		}
 		Vec3 cam = e.getCamera().getPosition();
-		// one tier made anew a frame at the most (the nearest that is out of date)
+		// out-of-date tiers handed to the filling thread; one finished buffer uploaded a frame
 		for (int t = 0; t < DhGroundTile.TIERS; t++) {
-			if (!DIRTY[t]) continue;
+			if (!DIRTY[t] || BUILDING[t]) continue;
 			DIRTY[t] = false;
-			build(t, cam);
-			break;
+			fill(t, cam);
 		}
-		float far = (float) (DhGroundConfig.meshKm() * 1000.0 * 1.5), near = 16f;
+		upload();
+		// (AIRC review 11-23: the state as it was found is put back afterwards)
+		boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasBlend = GL11.glIsEnabled(GL11.GL_BLEND), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+		// fog by the camera's height (7e-3): from twice the height on (at least a third of the way), all fog at the outermost ring's edge
+		double reach = (double) DhGroundTile.cell(top) * DhGroundConfig.meshCells(), height = Math.max(0, cam.y - level.getSeaLevel());
+		float fogEnd = (float) (reach * 0.97), fogStart = (float) Math.min(0.9 * fogEnd, Math.max(0.35 * fogEnd, 2 * height));
+		float[] fog = RenderSystem.getShaderFogColor();
+		shader.safeGetUniform("FarFogColor").set(fog[0], fog[1], fog[2], 1f);
+		shader.safeGetUniform("FarFog").set(fogStart, fogEnd);
+		RenderSystem.disableCull();
+		RenderSystem.disableBlend();
+		// first a disk at sea level far past the rings, all fog: high up, below the horizon past the rings the vanilla sky's dark
+		// lower half showed (a dark band, a black frame); depth neither tested nor written
+		RenderSystem.disableDepthTest();
+		RenderSystem.depthMask(false);
+		if (cam.y > level.getSeaLevel() + 1) drawDisk(e, cam, shader);
+		float far = (float) (reach * 1.5), near = 16f;
 		Matrix4f proj = new Matrix4f(e.getProjectionMatrix());
 		proj.m22((far + near) / (near - far));
 		proj.m32(2 * far * near / (near - far));
-		float[] fog = RenderSystem.getShaderFogColor();
-		shader.safeGetUniform("FarFogColor").set(fog[0], fog[1], fog[2], 1f);
-		shader.safeGetUniform("FarFog").set((float) (DhGroundConfig.meshKm() * 1000.0 * 0.35), (float) (DhGroundConfig.meshKm() * 1000.0));
 		RenderSystem.enableDepthTest();
 		RenderSystem.depthMask(true);
-		RenderSystem.disableCull();
-		RenderSystem.disableBlend();
 		int drawn = 0;
 		for (int t = 0; t < DhGroundTile.TIERS; t++) {
 			VertexBuffer vb = BUFFERS[t];
@@ -190,39 +208,112 @@ public final class DhGroundMesh {
 			drawn++;
 		}
 		VertexBuffer.unbind();
-		RenderSystem.enableCull();
 		draws = drawn;
 		// (everything drawn after this is drawn over the mesh)
 		RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+		if (wasCull) RenderSystem.enableCull();
+		else RenderSystem.disableCull();
+		if (wasBlend) RenderSystem.enableBlend();
+		else RenderSystem.disableBlend();
+		if (wasDepthTest) RenderSystem.enableDepthTest();
+		else RenderSystem.disableDepthTest();
+		RenderSystem.depthMask(wasMask);
 	}
 
-	/** Tier t's buffer anew, from the tiles of it there are (vertices relative to an origin near the camera: floats). */
-	private static void build(int t, Vec3 cam) {
-		long t0 = System.nanoTime();
+	/** The fog disk (see onRender): 2000 km about the camera at sea level, made once. */
+	private static void drawDisk(RenderLevelStageEvent e, Vec3 cam, ShaderInstance shader) {
+		if (disk == null) {
+			BufferBuilder bb = new BufferBuilder(1 << 12);
+			bb.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+			int n = 64;
+			float r = 2_000_000f;
+			for (int k = 0; k < n; k++) {
+				double a0 = 2 * Math.PI * k / n, a1 = 2 * Math.PI * (k + 1) / n;
+				bb.vertex(0, 0, 0).color(255, 255, 255, 255).endVertex();
+				bb.vertex((float) (Math.cos(a1) * r), 0, (float) (Math.sin(a1) * r)).color(255, 255, 255, 255).endVertex();
+				bb.vertex((float) (Math.cos(a0) * r), 0, (float) (Math.sin(a0) * r)).color(255, 255, 255, 255).endVertex();
+			}
+			disk = new VertexBuffer(VertexBuffer.Usage.STATIC);
+			disk.bind();
+			disk.upload(bb.end());
+			VertexBuffer.unbind();
+		}
+		float far = 4_000_000f, near = 256f;
+		Matrix4f proj = new Matrix4f(e.getProjectionMatrix());
+		proj.m22((far + near) / (near - far));
+		proj.m32(2 * far * near / (near - far));
+		Matrix4f mv = new Matrix4f(e.getPoseStack().last().pose()).translate(0, (float) (level.getSeaLevel() - cam.y), 0);
+		disk.bind();
+		disk.drawWithShader(mv, proj, shader);
+		VertexBuffer.unbind();
+	}
+
+	/** Tier t's buffer anew, from the tiles of it there are, filled on the filling thread (vertices relative to an origin near the camera: floats). */
+	private static void fill(int t, Vec3 cam) {
 		double ox = Math.floor(cam.x), oy = level.getSeaLevel(), oz = Math.floor(cam.z);
 		Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
-		BufferBuilder bb = new BufferBuilder(1 << 16);
-		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-		int quads = 0;
 		boolean detail = DhGroundConfig.meshDetail() && t <= from + 1;
+		java.util.List<DhGroundTile> tiles = new java.util.ArrayList<>();
+		Set<Long> keys = new HashSet<>();
 		for (DhGroundTile tile : HAVE.values()) {
 			if (tile.tier != t) continue;
-			quads += DhGroundMeshBuild.tile(bb, tile, biomes, LOOKS, ox, oy, oz, detail, HAVE::containsKey);
+			tiles.add(tile);
+			keys.add(tile.key());
 		}
-		BufferBuilder.RenderedBuffer done = bb.end();
+		int g = generation;
+		BUILDING[t] = true;
+		if (filler == null) filler = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+			Thread th = new Thread(r, "radaraddon-far-mesh");
+			th.setDaemon(true);
+			th.setPriority(Thread.NORM_PRIORITY - 1);
+			return th;
+		});
+		filler.execute(() -> {
+			long t0 = System.nanoTime();
+			BufferBuilder bb = new BufferBuilder(1 << 16);
+			bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+			int quads = 0;
+			try {
+				for (DhGroundTile tile : tiles) quads += DhGroundMeshBuild.tile(bb, tile, biomes, LOOKS, ox, oy, oz, detail, keys::contains);
+			} catch (RuntimeException ex) {
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be filled", ex);
+			}
+			READY.add(new Object[] {t, bb.end(), new double[] {ox, oy, oz}, quads, g, System.nanoTime() - t0});
+		});
+	}
+
+	/** One finished buffer a frame to the GPU (render thread). */
+	private static void upload() {
+		Object[] r = READY.poll();
+		if (r == null) return;
+		int t = (Integer) r[0];
+		BufferBuilder.RenderedBuffer done = (BufferBuilder.RenderedBuffer) r[1];
+		BUILDING[t] = false;
+		if ((Integer) r[4] != generation) {
+			done.release();
+			return;
+		}
+		long t0 = System.nanoTime();
 		if (BUFFERS[t] == null) BUFFERS[t] = new VertexBuffer(VertexBuffer.Usage.STATIC);
 		BUFFERS[t].bind();
 		BUFFERS[t].upload(done);
 		VertexBuffer.unbind();
-		VERTICES[t] = quads * 4;
-		ORIGIN[t] = new double[] {ox, oy, oz};
-		long took = System.nanoTime() - t0;
+		VERTICES[t] = (Integer) r[3] * 4;
+		ORIGIN[t] = (double[]) r[2];
+		long took = System.nanoTime() - t0, filled = (Long) r[5];
+		uploads++;
+		uploadNanos += took;
+		uploadMost = Math.max(uploadMost, took);
 		rebuilds++;
-		rebuildNanos += took;
-		rebuildMost = Math.max(rebuildMost, took);
+		rebuildNanos += filled;
+		rebuildMost = Math.max(rebuildMost, filled);
 	}
 
 	static void forget() {
+		generation++;
+		Object[] r;
+		while ((r = READY.poll()) != null) ((BufferBuilder.RenderedBuffer) r[1]).release();
+		java.util.Arrays.fill(BUILDING, false);
 		HAVE.clear();
 		ASKED.clear();
 		wanted = new HashSet<>();
@@ -284,8 +375,8 @@ public final class DhGroundMesh {
 			verts += VERTICES[t];
 			if (VERTICES[t] > 0) by.append(' ').append(DhGroundTile.cell(t)).append("m:").append(VERTICES[t]);
 		}
-		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; tiles %d of %d wanted, asked %d, answered %d; vertices %d (%s); draw calls %d; buffers made %d (%.2f ms each, %.2f ms at most)%s",
+		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; tiles %d of %d wanted, asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most)%s",
 			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), HAVE.size(), wanted.size(), asked, answered, verts, by.toString().trim(), draws,
-			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, shaderPack() ? "; a shader pack is in use: not drawn" : "");
+			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, shaderPack() ? "; a shader pack is in use: not drawn" : "");
 	}
 }
