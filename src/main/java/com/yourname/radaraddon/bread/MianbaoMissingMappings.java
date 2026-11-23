@@ -31,6 +31,13 @@ public final class MianbaoMissingMappings {
 		remap(event, ForgeRegistries.Keys.PARTICLE_TYPES, ForgeRegistries.PARTICLE_TYPES);
 		// BREAD-B1: potion effects are in the world snapshot too (11 ported, same path)
 		remap(event, ForgeRegistries.Keys.MOB_EFFECTS, ForgeRegistries.MOB_EFFECTS);
+		// BREAD-HMG: for a day the round was registered as radaraddon:gun_turrettanshe - worlds played then have that id in
+		// their snapshot; without this Forge asks about a missing registry entry when such a world is opened
+		for (MissingMappingsEvent.Mapping<net.minecraft.world.entity.EntityType<?>> mapping : event.getMappings(ForgeRegistries.Keys.ENTITY_TYPES, RadarAddonMod.MOD_ID)) {
+			if ("gun_turrettanshe".equals(mapping.getKey().getPath())) {
+				mapping.remap(com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.BREAD_HMG_BULLET.get());
+			}
+		}
 	}
 
 	private static <T> void remap(MissingMappingsEvent event, ResourceKey<? extends Registry<T>> key,
@@ -62,6 +69,9 @@ public final class MianbaoMissingMappings {
 		// (BREAD-FULL M1, user 11-18). It used to fall back to company_hall.
 		if ("seatblock_2".equals(path)) {
 			return "seatblock";
+		}
+		if ("gun_turrettanshe".equals(path)) {
+			return "bread_hmg_bullet";   // BREAD-HMG: the machine-gun round got a name without "tanshe" (BreadHmgBulletRules)
 		}
 		if (path.contains("smokelaunchersanxing")) {
 			return be ? "smoke_launcher" : "smokelaunchersanxing";

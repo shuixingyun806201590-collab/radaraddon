@@ -173,7 +173,7 @@ public final class TurretBallastGameTest {
 				run(server, "gamerule doMobSpawning false");
 				run(server, "kill @e[type=!player]");
 				run(server, "tp @p 200 -40 180 0 30");
-				if ("support".equals(MODE) || "paota".equals(MODE)) mc.options.hideGui = true;
+				if ("support".equals(MODE) || "paota".equals(MODE) || "bullet".equals(MODE)) mc.options.hideGui = true;
 				start = System.currentTimeMillis() + 6000;
 				nextAt = -1;
 				return;
@@ -188,7 +188,7 @@ public final class TurretBallastGameTest {
 			if (VIDEO && lb != null && ++labelTick % 20 == 0) {
 				run(server, "title @a actionbar {\"text\":\"" + lb + "\",\"color\":\"yellow\"}");
 			}
-			if ("probe".equals(MODE)) probe(t); else if ("support".equals(MODE)) TurretSupportScenes.tick(t); else if ("paota".equals(MODE)) TurretPaotaScene.tick(t); else TurretBallastScenes.tick(t);
+			if ("probe".equals(MODE)) probe(t); else if ("support".equals(MODE)) TurretSupportScenes.tick(t); else if ("paota".equals(MODE)) TurretPaotaScene.tick(t); else if ("bullet".equals(MODE)) TurretBulletScene.tick(t); else TurretBallastScenes.tick(t);
 		} catch (Throwable ex) {
 			say("FAIL exception " + ex);
 			RadarAddonMod.LOGGER.error("[TURRET-P5 test]", ex);

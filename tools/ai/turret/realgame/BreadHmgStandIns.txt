@@ -1,0 +1,34 @@
+// ---- com/yourname/radaraddon/bread/init/MianbaosModernwarfareModEntities.java
+package com.yourname.radaraddon.bread.init;
+
+/** Turret self-test stand-in: only the machine-gun round's type, registered as the real class does. */
+public class MianbaosModernwarfareModEntities {
+	public static final net.minecraftforge.registries.DeferredRegister<net.minecraft.world.entity.EntityType<?>> REGISTRY =
+			net.minecraftforge.registries.DeferredRegister.create(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES, "radaraddon");
+	public static final net.minecraftforge.registries.RegistryObject<net.minecraft.world.entity.EntityType<com.yourname.radaraddon.bread.entity.BreadHmgBulletEntity>> BREAD_HMG_BULLET =
+			REGISTRY.register("bread_hmg_bullet", () -> net.minecraft.world.entity.EntityType.Builder
+					.<com.yourname.radaraddon.bread.entity.BreadHmgBulletEntity>of(com.yourname.radaraddon.bread.entity.BreadHmgBulletEntity::new, net.minecraft.world.entity.MobCategory.MISC)
+					.setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f).build("bread_hmg_bullet"));
+}
+// ---- com/yourname/radaraddon/bread/init/MianbaosModernwarfareModSounds.java
+package com.yourname.radaraddon.bread.init;
+
+/** Turret self-test stand-in: the round's hit sound. */
+public class MianbaosModernwarfareModSounds {
+	public static final net.minecraftforge.registries.DeferredRegister<net.minecraft.sounds.SoundEvent> REGISTRY =
+			net.minecraftforge.registries.DeferredRegister.create(net.minecraftforge.registries.ForgeRegistries.SOUND_EVENTS, "radaraddon");
+	public static final net.minecraftforge.registries.RegistryObject<net.minecraft.sounds.SoundEvent> MACHINE_GUN_EXPLODE = REGISTRY.register("machine_gun_explode",
+			() -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(new net.minecraft.resources.ResourceLocation("radaraddon", "machine_gun_explode")));
+}
+// ---- com/yourname/radaraddon/destruction/WeaponDestructionService.java
+package com.yourname.radaraddon.destruction;
+
+/** Turret self-test stand-in: the destruction service is not in the test mod - a damaged cell is simply removed, and counted. */
+public class WeaponDestructionService {
+	public static final java.util.List<net.minecraft.core.BlockPos> CELLS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+	public static boolean damageCell(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos, double amount, boolean immediate) {
+		CELLS.add(pos.immutable());
+		return level.destroyBlock(pos, false);
+	}
+}

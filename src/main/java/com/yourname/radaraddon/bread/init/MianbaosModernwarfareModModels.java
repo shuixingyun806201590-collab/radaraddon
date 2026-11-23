@@ -61,6 +61,7 @@ import com.yourname.radaraddon.bread.client.model.Model迫击炮弹制导实体;
 public class MianbaosModernwarfareModModels {
 	@SubscribeEvent
 	public static void registerLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
+		event.registerLayerDefinition(com.yourname.radaraddon.bread.client.model.ModelBreadHmgBullet.LAYER_LOCATION, com.yourname.radaraddon.bread.client.model.ModelBreadHmgBullet::createBodyLayer);
 		event.registerLayerDefinition(Model凝固汽油弹实体.LAYER_LOCATION, Model凝固汽油弹实体::createBodyLayer);
 		event.registerLayerDefinition(Model白磷弹炸弹实体.LAYER_LOCATION, Model白磷弹炸弹实体::createBodyLayer);
 		event.registerLayerDefinition(Model陆基垂发高爆导弹实体.LAYER_LOCATION, Model陆基垂发高爆导弹实体::createBodyLayer);

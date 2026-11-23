@@ -1,0 +1,32 @@
+import com.yourname.radaraddon.bread.entity.BreadHmgBulletRules;
+
+/** BREAD-HMG: offline checks of the machine-gun round's rules (run by test_bread_hmg_bullet.sh). */
+public final class HmgBulletOffline {
+	static int pass, fail;
+
+	static void check(boolean ok, String what) {
+		if (ok) pass++; else { fail++; System.out.println("FAIL " + what); }
+	}
+
+	public static void main(String[] a) {
+		// the round's own names must not be taken for a munition; the old ones were
+		check(!BreadHmgBulletRules.namedLikeMunition("com.yourname.radaraddon.bread.entity.BreadHmgBulletEntity"), "the round's class name is no munition name");
+		check(!BreadHmgBulletRules.namedLikeMunition("radaraddon:bread_hmg_bullet") && !BreadHmgBulletRules.namedLikeMunition("entity.radaraddon.bread_hmg_bullet"), "the round's registry id is no munition name");
+		check(BreadHmgBulletRules.namedLikeMunition("com.yourname.radaraddon.bread.entity.GunTurrettansheEntity") && BreadHmgBulletRules.namedLikeMunition("radaraddon:gun_turrettanshe"),
+				"the old names were munition names (why the round got the launch guard and the airburst gate)");
+		check(BreadHmgBulletRules.namedLikeMunition("AGM_1TansheEntity") && BreadHmgBulletRules.namedLikeMunition("farrocket") && BreadHmgBulletRules.namedLikeMunition("JdamBomb")
+				&& !BreadHmgBulletRules.namedLikeMunition(null) && !BreadHmgBulletRules.namedLikeMunition("crew_seat"), "the word list: missiles, rockets, bombs yes; a seat, nothing no");
+		// its own hull
+		check(BreadHmgBulletRules.passesOwnHull(42L, 42L) && !BreadHmgBulletRules.passesOwnHull(42L, 43L) && !BreadHmgBulletRules.passesOwnHull(42L, 0L),
+				"a block of the firing gun's own ship is passed; another ship's and the world's are hit");
+		check(!BreadHmgBulletRules.passesOwnHull(0L, 0L), "a gun on the ground has no own hull: the world is hit");
+		// soft blocks only
+		check(BreadHmgBulletRules.chips(0.0F) && BreadHmgBulletRules.chips(0.3F) && BreadHmgBulletRules.chips(2.0F), "glass, wool, planks are chipped");
+		check(!BreadHmgBulletRules.chips(2.01F) && !BreadHmgBulletRules.chips(5.0F) && !BreadHmgBulletRules.chips(50.0F), "stone bricks, iron, obsidian are not");
+		check(!BreadHmgBulletRules.chips(-1.0F), "an unbreakable block is not");
+		check(!BreadHmgBulletRules.expired(BreadHmgBulletRules.LIFE_TICKS) && BreadHmgBulletRules.expired(BreadHmgBulletRules.LIFE_TICKS + 1) && !BreadHmgBulletRules.expired(0),
+				"a round is gone after its life, not before");
+		System.out.println("bread hmg bullet: " + pass + " pass, " + fail + " fail");
+		System.exit(fail == 0 ? 0 : 1);
+	}
+}

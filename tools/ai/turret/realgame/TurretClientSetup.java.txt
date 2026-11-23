@@ -14,5 +14,11 @@ public final class TurretClientSetup {
 	@SubscribeEvent
 	public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
 		event.registerEntityRenderer(RadarAddonMod.CRANE_PART.get(), com.yourname.radaraddon.client.CranePartRenderer::new);
+		event.registerEntityRenderer(com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.BREAD_HMG_BULLET.get(), com.yourname.radaraddon.bread.client.renderer.BreadHmgBulletRenderer::new);
+	}
+
+	@SubscribeEvent
+	public static void onRegisterLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {
+		event.registerLayerDefinition(com.yourname.radaraddon.bread.client.model.ModelBreadHmgBullet.LAYER_LOCATION, com.yourname.radaraddon.bread.client.model.ModelBreadHmgBullet::createBodyLayer);
 	}
 }

@@ -33,6 +33,17 @@ s = s[:i] + """
 open(p, "w", encoding="utf-8").write(s)
 PY
 cp $HERE/VsPhysics.java.txt $P/vs2/VsPhysics.java
+# BREAD-HMG: the machine-gun round is the real class; the bread registries and the destruction service are stand-ins
+python3 - "$HERE/BreadHmgStandIns.txt" "$T/src" <<'PYB'
+import sys, os
+txt, out = sys.argv[1:3]
+cur = None
+for line in open(txt, encoding="utf-8"):
+    if line.startswith("// ---- "):
+        cur = open(os.path.join(out, line[8:].strip()), "w", encoding="utf-8") if not os.makedirs(os.path.dirname(os.path.join(out, line[8:].strip())), exist_ok=True) else None
+    elif cur:
+        cur.write(line)
+PYB
 # LIMB-4 (integration line): CranePartRenderer draws a leg's hinges through limb/art/LimbHingeRender - the limb packages
 # are not in this test mod, so a stand-in that draws nothing (a turret part has no hinges)
 mkdir -p $P/limb/art && cat > $P/limb/art/LimbHingeRender.java <<'JAVA'
@@ -78,7 +89,7 @@ public final class LimbPartRender {
 JAVA3
 mkdir -p $P/destruction && cp $HERE/WeaponDestruction.java.txt $P/destruction/WeaponDestruction.java
 cp $LIMB/CraneRigRenderer.java.txt $P/client/CraneRigRenderer.java
-for n in TurretClientSetup TurretGameTest TurretBallastGameTest TurretBallastScenes TurretSupportScenes TurretPaotaScene TestDecorBlock TestLiveBlock TestLiveBlockEntity TestOwnRound; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
+for n in TurretClientSetup TurretGameTest TurretBallastGameTest TurretBallastScenes TurretSupportScenes TurretPaotaScene TestDecorBlock TurretBulletScene TestLiveBlock TestLiveBlockEntity TestOwnRound; do cp $HERE/$n.java.txt $P/selftest/$n.java; done
 # CraneRigSpike: the real Params class and warnOnce, without its command / ticking (as the limb self-test)
 python3 - "$J/crane/rig/CraneRigSpike.java" "$P/crane/rig/CraneRigSpike.java" <<'PY'
 import sys
@@ -114,6 +125,7 @@ REAL="$J/turret/*.java $J/mixin/cbc/MixinAbstractCannonProjectileTurretBlocks.ja
  $J/client/CranePartRenderer.java $J/client/FlwLightVolumeMove.java $J/client/FlwLightVolumeFlat.java $J/destruction/DestructionBreaker.java
  $J/client/TurretTrunnionClient.java $J/client/TurretTrunnionRenderer.java
  $J/vs2/VsTurretLoadInducer.java
+ $J/bread/entity/BreadHmgBulletRules.java $J/bread/entity/BreadHmgBulletEntity.java $J/bread/client/model/ModelBreadHmgBullet.java $J/bread/client/renderer/BreadHmgBulletRenderer.java
  $J/ai/ground/gun/GroundTurretPort.java $J/ai/ground/gun/GroundGunLoader.java $J/ai/ground/gun/GroundGunFrame.java"
 export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
 # org.jetbrains.annotations.Nullable (compile only; source retention is enough for javac)
@@ -130,6 +142,7 @@ for d in blockstates models/block models/item; do
   cp $R/assets/radaraddon/$d/turret_ring.json $T/jar/assets/radaraddon/$d/
   cp $R/assets/radaraddon/$d/turret_trunnion*.json $T/jar/assets/radaraddon/$d/
 done
+mkdir -p $T/jar/assets/radaraddon/textures/entities && cp $R/assets/radaraddon/textures/entities/zi_dan_shi_ti_.png $T/jar/assets/radaraddon/textures/entities/
 mkdir -p $T/jar/assets/radaraddon/textures/block && cp $R/assets/radaraddon/textures/block/turret_trunnion*.png $T/jar/assets/radaraddon/textures/block/
 # the real look of the modern sight and the gunner's seat for the stand-in blocks (TurretPaotaScene)
 cp $R/assets/radaraddon/blockstates/cannonscope_2.json $R/assets/radaraddon/blockstates/crew_seat_gunner.json $T/jar/assets/radaraddon/blockstates/

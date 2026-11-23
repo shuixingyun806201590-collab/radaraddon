@@ -1,7 +1,7 @@
 package com.yourname.radaraddon.bread.block;
 
 import com.yourname.radaraddon.bread.MianbaosModernwarfareMod;
-import com.yourname.radaraddon.bread.entity.GunTurrettansheEntity;
+import com.yourname.radaraddon.bread.entity.BreadHmgBulletEntity;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
@@ -10,7 +10,6 @@ import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -43,7 +42,7 @@ public final class BreadHmgFire {
 					stack.shrink(1);
 				}
 			}
-			GunTurrettansheEntity round = new GunTurrettansheEntity(MianbaosModernwarfareModEntities.GUN_TURRETTANSHE.get(), level);
+			BreadHmgBulletEntity round = BreadHmgBulletEntity.create(level);
 			round.setPos(pose[0].x, pose[0].y, pose[0].z);
 			round.shoot(pose[1].x, pose[1].y + 0.01, pose[1].z, 8.0F, (float) Mth.nextDouble(RandomSource.create(), 0.0, 1.0));
 			round.setBaseDamage(gun.damage());
@@ -51,6 +50,7 @@ public final class BreadHmgFire {
 			round.setPierceLevel((byte) 1);
 			round.pickup = AbstractArrow.Pickup.DISALLOWED;
 			Object ship = VS2ReflectionHelper.getShipManagingPos(level, pos);
+			round.launchedFrom(VsPhysics.shipId(ship), pose[0]);   // its own hull is passed through (BreadHmgBulletRules)
 			if (ship != null) {
 				Vec3 shipV = VsPhysics.pointVelocity(ship, pose[0]);
 				if (shipV != null) round.setDeltaMovement(round.getDeltaMovement().add(shipV.scale(1.0 / 20.0)));
@@ -60,8 +60,8 @@ public final class BreadHmgFire {
 			level.playSound(null, pose[0].x, pose[0].y, pose[0].z, MianbaosModernwarfareModSounds.HEAVY_MACHINE_GUN_FIRE_CLOSE.get(), SoundSource.NEUTRAL, 2.0F, pitch);
 			level.playSound(null, pose[0].x, pose[0].y, pose[0].z, MianbaosModernwarfareModSounds.NEW_MACHINEGUN_FIRE.get(), SoundSource.NEUTRAL, 6.0F, pitch);
 			level.playSound(null, pose[0].x, pose[0].y, pose[0].z, MianbaosModernwarfareModSounds.HEAVY_MACHINE_GUN_FIRE_FAR.get(), SoundSource.NEUTRAL, 32.0F, pitch);
-			level.sendParticles(ParticleTypes.POOF, pose[0].x, pose[0].y + 0.1, pose[0].z, 1, 0.1, 0.1, 0.1, 0.01);
-			level.sendParticles(ParticleTypes.FLAME, pose[0].x, pose[0].y + 0.1, pose[0].z, 1, 0.1, 0.1, 0.1, 0.01);
+			// only the mod's own muzzle flash, as the original procedure (it runs "particle ...heavymachinegunfireparticle_1 / _2"
+			// and no vanilla particle; user 11-20: vanilla POOF / FLAME were mixed in)
 			var flash = Math.random() < 0.5 ? MianbaosModernwarfareModParticleTypes.HEAVYMACHINEGUNFIREPARTICLE_1.get()
 					: MianbaosModernwarfareModParticleTypes.HEAVYMACHINEGUNFIREPARTICLE_2.get();
 			level.sendParticles(flash, pose[0].x, pose[0].y + 0.1, pose[0].z, 1, 0, 0, 0, 0);

@@ -1,0 +1,152 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.bread.entity.BreadHmgBulletEntity;
+import com.yourname.radaraddon.destruction.WeaponDestructionService;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+/**
+ * BREAD-HMG (user 11-20): the machine-gun round in the real client (TURRET_P5=bullet). The real entity, model and
+ * renderer; the destruction service is the test mod's stand-in (a damaged cell is removed). Walls on the ground and on a
+ * held VS ship, a living target, and a slow round to look at. Test-only file.
+ */
+final class TurretBulletScene {
+	private TurretBulletScene() {}
+
+	private static final int Y = -60;
+	private static final BlockPos PLANK = new BlockPos(160, Y + 1, 240), STONE = new BlockPos(160, Y + 1, 244), GLASS = new BlockPos(160, Y + 1, 248);
+	private static volatile ServerShip ship;
+	private static BlockPos shipPlank;
+	private static volatile Mob target;
+	private static volatile BreadHmgBulletEntity slow;
+	private static int step;
+
+	private static BreadHmgBulletEntity fire(ServerLevel level, Vec3 from, Vec3 dir, float speed, long shipId) {
+		BreadHmgBulletEntity b = BreadHmgBulletEntity.create(level);
+		b.setPos(from.x, from.y, from.z);
+		b.shoot(dir.x, dir.y, dir.z, speed, 0.0F);
+		b.setBaseDamage(3.0);
+		b.launchedFrom(shipId, from);
+		level.addFreshEntity(b);
+		return b;
+	}
+
+	private static int rounds(ServerLevel level, Vec3 near) {
+		return level.getEntitiesOfClass(BreadHmgBulletEntity.class, new AABB(near, near).inflate(40.0)).size();
+	}
+
+	static void tick(double t) {
+		ServerLevel level = TurretBallastGameTest.levelP();
+		switch (step) {
+			case 0 -> {
+				TurretBallastGameTest.cameraP(new Vec3(150.5, Y + 2.2, 236.5), new Vec3(155.5, Y + 1.6, 240.5));
+				TurretBallastGameTest.srvP(() -> {
+					level.setBlock(PLANK, Blocks.OAK_PLANKS.defaultBlockState(), 3);
+					level.setBlock(STONE, Blocks.STONE_BRICKS.defaultBlockState(), 3);
+					level.setBlock(GLASS, Blocks.GLASS.defaultBlockState(), 3);
+					// a held ship: a 3 x 3 iron deck with one plank block on it
+					DenseBlockPosSet set = new DenseBlockPosSet();
+					for (int x = 0; x < 3; x++) for (int z = 0; z < 3; z++) TurretBallastGameTest.put(level, set, new BlockPos(159 + x, Y + 4, 259 + z), Blocks.IRON_BLOCK.defaultBlockState());
+					TurretBallastGameTest.put(level, set, new BlockPos(160, Y + 5, 260), Blocks.OAK_PLANKS.defaultBlockState());
+					ship = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(160, Y + 4, 260), set, level);
+					ship.setStatic(true);
+					shipPlank = TurretBallastGameTest.find(level, ship, Blocks.OAK_PLANKS);
+					Mob m = EntityType.HUSK.create(level);
+					m.setNoAi(true);
+					m.setSilent(true);
+					m.setPersistenceRequired();
+					m.moveTo(160.5, Y, 270.5, 0.0F, 0.0F);
+					level.addFreshEntity(m);
+					target = m;
+				});
+				step = 1;
+			}
+			case 1 -> {
+				if (!TurretBallastGameTest.waitP(t, 2.0)) return;
+				TurretBallastGameTest.srvP(() -> {
+					WeaponDestructionService.CELLS.clear();
+					// from the west, 8 blocks a tick as the gun fires them
+					fire(level, new Vec3(150.5, Y + 1.5, PLANK.getZ() + 0.5), new Vec3(1, 0, 0), 8.0F, 0L);
+					fire(level, new Vec3(150.5, Y + 1.5, STONE.getZ() + 0.5), new Vec3(1, 0, 0), 8.0F, 0L);
+					fire(level, new Vec3(150.5, Y + 1.5, GLASS.getZ() + 0.5), new Vec3(1, 0, 0), 8.0F, 0L);
+				});
+				step = 2;
+			}
+			case 2 -> {
+				if (!TurretBallastGameTest.waitP(t, 1.0)) return;
+				TurretBallastGameTest.srvP(() -> {
+					boolean plankGone = level.getBlockState(PLANK).isAir(), stoneStays = level.getBlockState(STONE).is(Blocks.STONE_BRICKS), glassGone = level.getBlockState(GLASS).isAir();
+					TurretBallastGameTest.checkP(plankGone && glassGone && stoneStays && WeaponDestructionService.CELLS.size() == 2 && rounds(level, Vec3.atCenterOf(PLANK)) == 0,
+							"bullet, ground: planks and glass are chipped through the destruction service, stone bricks are not, the three rounds are gone [planks gone " + plankGone + ", glass gone " + glassGone
+									+ ", stone stays " + stoneStays + ", cells " + WeaponDestructionService.CELLS.size() + ", rounds left " + rounds(level, Vec3.atCenterOf(PLANK)) + "]");
+					// the ship's plank, from the world: a round of a gun on the ground, then one of a gun on that very ship
+					org.joml.Vector3d w = ship.getTransform().getShipToWorld().transformPosition(new org.joml.Vector3d(shipPlank.getX() + 0.5, shipPlank.getY() + 0.5, shipPlank.getZ() + 0.5));
+					TurretBallastGameTest.memoP().put("plankWorld", new Vec3(w.x, w.y, w.z));
+					WeaponDestructionService.CELLS.clear();
+					fire(level, new Vec3(w.x - 10.0, w.y, w.z), new Vec3(1, 0, 0), 8.0F, ship.getId());
+				});
+				step = 3;
+			}
+			case 3 -> {
+				if (!TurretBallastGameTest.waitP(t, 1.0)) return;
+				TurretBallastGameTest.srvP(() -> {
+					Vec3 w = (Vec3) TurretBallastGameTest.memoP().get("plankWorld");
+					boolean stays = level.getBlockState(shipPlank).is(Blocks.OAK_PLANKS);
+					TurretBallastGameTest.checkP(stays && WeaponDestructionService.CELLS.isEmpty(), "bullet, own ship: a round fired from the ship passes its own hull - the block stays, nothing is damaged [stays " + stays + ", cells "
+							+ WeaponDestructionService.CELLS + "]");
+					for (BreadHmgBulletEntity b : level.getEntitiesOfClass(BreadHmgBulletEntity.class, new AABB(w, w).inflate(200.0))) b.discard();
+					fire(level, new Vec3(w.x - 10.0, w.y, w.z), new Vec3(1, 0, 0), 8.0F, 0L);
+				});
+				step = 4;
+			}
+			case 4 -> {
+				if (!TurretBallastGameTest.waitP(t, 1.0)) return;
+				TurretBallastGameTest.srvP(() -> {
+					Vec3 w = (Vec3) TurretBallastGameTest.memoP().get("plankWorld");
+					boolean gone = level.getBlockState(shipPlank).isAir();
+					TurretBallastGameTest.checkP(gone && WeaponDestructionService.CELLS.contains(shipPlank) && rounds(level, w) == 0,
+							"bullet, a VS ship: a round from outside hits the ship's plank block - the cell in the shipyard is the one damaged, the round is gone [gone " + gone + ", cells " + WeaponDestructionService.CELLS
+									+ ", plank at " + shipPlank.toShortString() + "]");
+					Mob m = target;
+					TurretBallastGameTest.memoP().put("hp", m.getHealth());
+					fire(level, new Vec3(160.5, Y + 1.0, 262.5), new Vec3(0, 0, 1), 8.0F, 0L);
+				});
+				step = 5;
+			}
+			case 5 -> {
+				if (!TurretBallastGameTest.waitP(t, 1.0)) return;
+				TurretBallastGameTest.srvP(() -> {
+					float before = (Float) TurretBallastGameTest.memoP().get("hp");
+					Mob m = target;
+					float now = m.isAlive() ? m.getHealth() : 0.0F;
+					TurretBallastGameTest.checkP(now < before && rounds(level, m.position()) == 0, "bullet, a living thing: it is hurt (an arrow's damage: base 3 x speed) and the round is gone [health " + before + " -> " + now + "]");
+					// a slow one to look at: flying east, and one flying up and south
+					slow = fire(level, new Vec3(153.0, Y + 1.6, 240.5), new Vec3(1, 0, 0), 0.02F, 0L);
+					fire(level, new Vec3(154.0, Y + 1.2, 239.0), new Vec3(0, 1, 1), 0.02F, 0L);
+				});
+				step = 6;
+			}
+			case 6 -> {
+				if (!TurretBallastGameTest.waitP(t, 1.5)) return;
+				Minecraft mc = Minecraft.getInstance();
+				Screenshot.grab(mc.gameDirectory, "bullet-model.png", mc.getMainRenderTarget(), c -> {});
+				step = 7;
+			}
+			case 7 -> {
+				if (!TurretBallastGameTest.waitP(t, 0.5)) return;
+				TurretBallastGameTest.finish();
+			}
+			default -> TurretBallastGameTest.finish();
+		}
+	}
+}

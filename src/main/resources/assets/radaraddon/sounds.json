@@ -1268,5 +1268,13 @@
   "rotary_giant_fire_loop": {"sounds": [{"name": "radaraddon:rotary_giant/fire_loop", "stream": false, "attenuation_distance": 128}], "subtitle": "subtitles.radaraddon.rotary_giant_fire"},
   "rotary_giant_fire_end": {"sounds": [{"name": "radaraddon:rotary_giant/fire_end_1", "stream": false, "attenuation_distance": 128}, {"name": "radaraddon:rotary_giant/fire_end_2", "stream": false, "attenuation_distance": 128}, {"name": "radaraddon:rotary_giant/fire_end_3", "stream": false, "attenuation_distance": 128}], "subtitle": "subtitles.radaraddon.rotary_giant_fire_end"},
   "heavy_machine_gun_fire_close": {"sounds": [{"name": "radaraddon:zhong_ji_qiang_kai_huo_jin_chu_", "stream": false}]},
-  "heavy_machine_gun_fire_far": {"sounds": [{"name": "radaraddon:zhong_ji_qiang_kai_huo_yuan_chu_", "stream": false, "attenuation_distance": 32}]}
+  "heavy_machine_gun_fire_far": {"sounds": [{"name": "radaraddon:zhong_ji_qiang_kai_huo_yuan_chu_", "stream": false, "attenuation_distance": 32}]},
+  "machine_gun_explode": {
+    "sounds": [
+      {
+        "name": "radaraddon:ji_qiang_ming_zhong_",
+        "stream": false
+      }
+    ]
+  }
 }

@@ -48,6 +48,8 @@ public class RadarAddonMod {
 		TEST_BLOCKS.register(bus);
 		TEST_BES.register(bus);
 		com.yourname.radaraddon.turret.TurretRegistry.register(bus);
+		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.REGISTRY.register(bus);
+		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds.REGISTRY.register(bus);
 		LOGGER.info("[TURRET self-test] mod constructed, contraption type {}",
 				com.yourname.radaraddon.bread.cannon.RadarAddonContraptionTypes.CRANE_PART);
 	}
