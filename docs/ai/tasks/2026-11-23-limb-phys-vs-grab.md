@@ -37,3 +37,33 @@
 - 硬约束 + 大质量比：抓重船时抓取者被猛拽、可能翻覆；需 `compliance`/`maxForce` 限幅和断裂（超力自动松开）。
 - 约束与旧 HANG 同时生效会双重受力：开关互斥，切换时先删后建。
 - 生命周期泄漏：任何未删的约束会永久连两船；须在所有退出路径删除并计数。
+
+## 8 审查结论（Fable，2026-11-23，@28e6bc9a；只审物理高风险，读卡 + 对 `valkyrienskies-120-2.3.0-beta.10.jar` 做 javap，没跑测试）
+**结论：修后开工。** 路径 A 的接口确实存在，方向可行；下面"必改"写进第 3 / 4 段后再接线，小样本身可以继续做。
+
+**已核实（javap，是事实）**
+- `VSAttachmentConstraint(long, long, double compliance, Vector3dc, Vector3dc, double maxForce, double fixedDistance)`、`createNewConstraint → Integer`、`updateConstraint(int, …) → boolean`、`removeConstraint(int) → boolean` 与卡一致。
+- `createNewConstraint` 先查两条船 `isShipLoaded`，任一不在就**返回 null**（不是抛异常）；`updateConstraint` 同样查两条船，不在就返回 false。
+- `ShipObjectServerWorld` 把建 / 改 / 删分别记进 `constraintsCreatedThisTick / UpdatedThisTick / DeletedThisTick`，随游戏帧交给物理线程。也就是说这三个调用只是登记，**下一个游戏帧才生效**，调用方必须在服务端主线程。
+- `deleteShip(ServerShip)` 的字节码里**没有任何约束处理**。船被删时它身上的约束不会自动清。
+- 地面刚体 id 取 `getDimensionToGroundBodyIdImmutable()`（卡第 2 段的"待实验"之一，可直接用）。
+
+**必改**
+1. 线程：`grabJoin / grabMove / grabDrop` 入口断言在服务端主线程（`level.getServer().isSameThread()`），不在就 WARN 一次并返回失败。不许从 `VsFootInducer` 之类的物理线程回调里调。
+2. 空值：`grabJoin` 处理 `Integer` 为 null（→ -1）。`grabMove` 返回 false 时 `LimbTentacleJoin` 当作约束已失效：`grabDrop` 后清本地 id，下一 tick 按抓取逻辑重建或松开。不能拿着旧 id 继续每 tick 更新。
+3. 删船 / 卸载：因为 `deleteShip` 不清约束，`LimbTentacleJoin` 每 tick 先确认两条船都还是已加载的 `ServerShip`，任一不是就**先 `grabDrop` 再清 id**；触手所在方块被拆、炮塔 / 机体被回收（recycle / 封存 / 船坞收船）这几条本模组自己的删船路径，要在删船**之前**调 `grabDrop`。验收 2 加"抓着的时候用本模组的回收删掉被抓船 / 抓取船各一次，约束数归零、无物理线程异常"。
+4. 泄漏兜底：`VsPhysics` 内部留一张 `id → (shipA, shipB, 建立 tick)` 表，只在主线程读写；`ServerStoppingEvent` 和维度卸载时全部 `removeConstraint` 并清表；`LimbTentacleJoin` 超过 40 tick 没有 `grabMove` 的 id 由表自动删（照 P5 配重"2 秒不续就失效"的做法）。验收 2 的"约束数归零"读这张表。
+5. 重启：id 不存盘是对的，但要**实测 VS 自己存不存约束**——抓着的时候保存退出再进，两船是否还连着。连着就必须在进世界时清掉（否则是永久连体）；不连就写进第 5 段作为事实。这条没验完不许把开关放进配置文件。
+6. 限幅与断开（防爆飞）：
+   - `compliance` 不许为 0（刚性约束 + 大质量比最容易炸）。起步用 1e-6 量级，小样里扫 1e-7 / 1e-6 / 1e-5 记录间距和抖动后定。
+   - `maxForce` 不照搬 HANG 上限，按**较轻那条船**算：`min(HANG 上限, 轻船质量 × 30 m/s²)`，质量从 `VsPhysics` 读。单位和超限后是"限力"还是"断开"属于待实验，小样必须给出结论。
+   - 自己做断开，不依赖 VS：爪端世界点与被抓点世界点的距离连续 10 tick 超过 `slack + 1.5` 格，或任一船线速度 > 60 m/s、角速度 > 6 rad/s，就 `grabDrop` 并让触手进入松开状态，日志一行。
+   - 建立约束那一刻 `fixedDistance` 取**当时的实际距离**（再在 10 tick 内收紧到 `slack`），不许一上来就设 0.2——两点相距几格时硬收会瞬间给出巨大冲量。
+7. 每 tick 改锚点：允许，但加两条——位移小于 0.01 格不发更新；单 tick 锚点位移限 0.5 格（爪子瞬移 / 任务切换时分多 tick 走到位）。锚点是抓取船船体坐标，船自己的运动由物理线程带着走，所以滞后只来自"手臂相对船体的运动"，1 个游戏帧，可接受；验收 1 的 P95 就量这个。
+8. 与 HANG / 支撑力并存：开关互斥要落到代码结构上——同一对（触手，被抓船）在一个 tick 里只能有 HANG 锚点**或**约束之一；切换顺序"先停发 HANG、等它 2 秒失效或显式清除、再建约束"，反向同理。步行机脚掌力 `VsFootInducer` 不动，但**被抓船如果自己带脚 / 轮控制器**，小样阶段直接拒绝用约束、退回 HANG（两套都在往同一刚体上加力，谁也没验过）。
+9. 自抓：`shipA == shipB`（触手抓到自己船）必须拒绝建约束。抓地面方块不在本卡范围，保持旧路径。
+
+**不要求改、记录在案**
+- 约束只管一个点的距离，被抓船仍会绕抓取点自由转。若观感上需要"握住不转"，是另一个约束（`VSFixedOrientationConstraint` / 旋转阻尼），另开题，不在小样里顺手加。
+- 多触手抓同一船：各一个约束可以，但等效刚度叠加，第 6 条的 `maxForce` 要按触手数平分。
+- 开销：每 tick 每条触手一次 `updateConstraint` 是 O(1) 的登记，量级不构成问题；压力留给 PHYS-3。
