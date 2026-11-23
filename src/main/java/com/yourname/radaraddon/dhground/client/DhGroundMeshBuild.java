@@ -25,8 +25,11 @@ public final class DhGroundMeshBuild {
 	 * is not (a ring's end, another tier's), that block holds nothing or another tile's, so the tile's own last samples are
 	 * stretched to its vertices instead (11-23: black strips behind ridges).
 	 */
-	private static float uv(DhGroundTile t, int tileCoord, double samples, boolean nextThere) {
+	private static float uv(DhGroundTile t, int tileCoord, double samples, boolean prevThere, boolean nextThere) {
+		// (and no nearer than half a sample to a side whose next tile is not drawn: LINEAR blends the texel past it, empty, a
+		// thin dark line along the tile's edge; bench round 2, 11-23)
 		if (!nextThere) samples = Math.min(samples, DhGroundColours.SIDE - 0.5);
+		if (!prevThere) samples = Math.max(samples, 0.5);
 		return DhGroundMeshColours.uv(t.tier, tileCoord, samples);
 	}
 
@@ -38,6 +41,7 @@ public final class DhGroundMeshBuild {
 	static int tile(BufferBuilder bb, DhGroundTile t, double ox, double oy, double oz, boolean flat, boolean detail, java.util.function.LongPredicate there) {
 		int n = DhGroundTile.N, c = t.cell(), sub = DhGroundColours.SUB, quads = 0;
 		boolean east = there.test(DhGroundTile.key(t.tier, t.tx + 1, t.tz)), south = there.test(DhGroundTile.key(t.tier, t.tx, t.tz + 1));
+		boolean westThere = there.test(DhGroundTile.key(t.tier, t.tx - 1, t.tz)), northThere = there.test(DhGroundTile.key(t.tier, t.tx, t.tz - 1));
 		double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
 		// vertex lattice: corners (flat) at 0..N cells, or cell middles (smooth) at 0.5..N+0.5
 		double shift = flat ? 0 : 0.5;
@@ -59,8 +63,8 @@ public final class DhGroundMeshBuild {
 				int a = i * (n + 1) + j, b = (i + 1) * (n + 1) + j, d = i * (n + 1) + j + 1, e = (i + 1) * (n + 1) + j + 1;
 				if (Float.isNaN(ys[a]) || Float.isNaN(ys[b]) || Float.isNaN(ys[d]) || Float.isNaN(ys[e]) || flat && !t.has(i, j)) continue;
 				float xa = (float) (x0 + (i + shift) * c - ox), xb = (float) (x0 + (i + 1 + shift) * c - ox), za = (float) (z0 + (j + shift) * c - oz), zb = (float) (z0 + (j + 1 + shift) * c - oz);
-				float ua = uv(t, t.tx, (i + shift) * sub, east), ub = uv(t, t.tx, (i + 1 + shift) * sub, east);
-				float va = uv(t, t.tz, (j + shift) * sub, south), vb = uv(t, t.tz, (j + 1 + shift) * sub, south);
+				float ua = uv(t, t.tx, (i + shift) * sub, westThere, east), ub = uv(t, t.tx, (i + 1 + shift) * sub, westThere, east);
+				float va = uv(t, t.tz, (j + shift) * sub, northThere, south), vb = uv(t, t.tz, (j + 1 + shift) * sub, northThere, south);
 				float ya = ys[a], yb = ys[b], yd = ys[d], ye = ys[e];
 				int la, lb, ld, le;
 				if (flat) {
@@ -86,7 +90,7 @@ public final class DhGroundMeshBuild {
 			}
 		}
 		// skirts: down from the edges where the same tier's tile next to it is not drawn (a ring's end, a tile on its way)
-		boolean west = !there.test(DhGroundTile.key(t.tier, t.tx - 1, t.tz)), north = !there.test(DhGroundTile.key(t.tier, t.tx, t.tz - 1));
+		boolean west = !westThere, north = !northThere;
 		float drop = 2f * c;
 		for (int k = 0; k < n; k++) {
 			if (west) quads += skirt(bb, t, x0, z0, ox, oz, shift, 0, k, 0, k + 1, ys[k], ys[k + 1], drop);
@@ -116,8 +120,8 @@ public final class DhGroundMeshBuild {
 		int c = t.cell(), sub = DhGroundColours.SUB;
 		float xa = (float) (x0 + (i0 + shift) * c - ox), za = (float) (z0 + (j0 + shift) * c - oz), xb = (float) (x0 + (i1 + shift) * c - ox), zb = (float) (z0 + (j1 + shift) * c - oz);
 		// (a skirt is only where the next tile is not drawn: its texture place is the tile's own, held in)
-		float ua = uv(t, t.tx, (i0 + shift) * sub, false), va = uv(t, t.tz, (j0 + shift) * sub, false);
-		float ub = uv(t, t.tx, (i1 + shift) * sub, false), vb = uv(t, t.tz, (j1 + shift) * sub, false);
+		float ua = uv(t, t.tx, (i0 + shift) * sub, false, false), va = uv(t, t.tz, (j0 + shift) * sub, false, false);
+		float ub = uv(t, t.tx, (i1 + shift) * sub, false, false), vb = uv(t, t.tz, (j1 + shift) * sub, false, false);
 		int top = (int) (255 * 0.75), foot = (int) (255 * DARKEST);
 		put(bb, xa, y0, za, top, ua, va);
 		put(bb, xb, y1, zb, top, ub, vb);

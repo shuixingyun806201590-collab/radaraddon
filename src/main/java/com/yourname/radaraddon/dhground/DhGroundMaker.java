@@ -72,6 +72,8 @@ public final class DhGroundMaker {
 					b[i * n + j] = -1;
 					continue;
 				}
+				// (with colour codes, the cell's biome is its middle colour sample's, asked there anyway)
+				if (colours) continue;
 				int top = Math.max(h[DhGroundTile.at(i, j)], sea);
 				Holder<Biome> biome = generator.getBiomeSource().getNoiseBiome(DhGroundTile.middle(tier, tx, i) >> 2, top >> 2, DhGroundTile.middle(tier, tz, j) >> 2, random.sampler());
 				b[i * n + j] = (short) biomes.getId(biome.value());
@@ -119,7 +121,10 @@ public final class DhGroundMaker {
 				codes[si * side + sj] = DhGroundColours.code(p, kinds[si * side + sj]);
 			}
 		}
-		return new DhGroundTile(t.tier, t.tx, t.tz, t.sea, t.floor, t.heights, t.biomes, java.util.Arrays.copyOf(palette, used), codes);
+		short[] cells = t.biomes.clone();
+		int n = DhGroundTile.N, mid = DhGroundColours.SUB / 2;
+		for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (cells[i * n + j] != -1) cells[i * n + j] = (short) ids[(i * DhGroundColours.SUB + mid) * side + j * DhGroundColours.SUB + mid];
+		return new DhGroundTile(t.tier, t.tx, t.tz, t.sea, t.floor, t.heights, cells, java.util.Arrays.copyOf(palette, used), codes);
 	}
 
 	private short ground(int x, int z) {

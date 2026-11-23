@@ -54,14 +54,20 @@ public final class DhGroundMesh {
 	private static final Map<Long, DhGroundTile> HAVE = new HashMap<>();
 	private static final Map<Long, Long> ASKED = new HashMap<>();
 	private static Set<Long> wanted = new HashSet<>();
-	private static final VertexBuffer[] BUFFERS = new VertexBuffer[DhGroundTile.TIERS];
+	/** Each tier's parts drawn now, and those of its next build going up (swapped in once all are up: no part old, part new). */
+	@SuppressWarnings("unchecked")
+	private static final java.util.List<DhGroundMeshPart>[] LIVE = new java.util.List[DhGroundTile.TIERS], STAGING = new java.util.List[DhGroundTile.TIERS];
+	/** Tiles a part (about 100 quads a tile: 48 tiles some 460 KB), so one upload a frame stays small (Fable 11-23: 4.7 / 7.6 ms at most, whole tiers). */
+	private static final int PART_TILES = 48;
+	/** Builders whose buffers went up, for the filling thread again (a builder's memory is never given back: they are kept, not made anew). */
+	private static final java.util.concurrent.ConcurrentLinkedQueue<BufferBuilder> FREE = new java.util.concurrent.ConcurrentLinkedQueue<>();
 	private static final double[][] ORIGIN = new double[DhGroundTile.TIERS][];
 	private static final boolean[] DIRTY = new boolean[DhGroundTile.TIERS];
 	private static final int[] VERTICES = new int[DhGroundTile.TIERS];
 	private static final Map<Integer, DhGroundLook> LOOKS = new java.util.concurrent.ConcurrentHashMap<>();
 	/** AIRC review 11-23: buffers are filled on a thread of their own, the render thread only uploads (budget 2 ms a frame). */
 	private static final boolean[] BUILDING = new boolean[DhGroundTile.TIERS];
-	/** From the filling thread: {tier, RenderedBuffer, origin double[], quads, generation, ns spent}. */
+	/** From the filling thread, a part each: {tier, RenderedBuffer (null: the tier has nothing), origin double[], quads, generation, ns spent, BufferBuilder, parts}. */
 	private static final java.util.concurrent.ConcurrentLinkedQueue<Object[]> READY = new java.util.concurrent.ConcurrentLinkedQueue<>();
 	private static java.util.concurrent.ExecutorService filler;
 	private static volatile int generation;
@@ -224,15 +230,16 @@ public final class DhGroundMesh {
 		RenderSystem.depthMask(true);
 		int drawn = 0;
 		for (int t = 0; t < DhGroundTile.TIERS; t++) {
-			VertexBuffer vb = BUFFERS[t];
-			if (vb == null || VERTICES[t] == 0) continue;
+			if (LIVE[t] == null || VERTICES[t] == 0) continue;
 			double[] o = ORIGIN[t];
 			Matrix4f mv = new Matrix4f(e.getPoseStack().last().pose()).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
 			if (DhGroundMeshBuild.debug == 2 && white != null) RenderSystem.setShaderTexture(0, white.getId());
 			else DhGroundMeshColours.bind(t);
-			vb.bind();
-			vb.drawWithShader(mv, proj, shader);
-			drawn++;
+			for (DhGroundMeshPart part : LIVE[t]) {
+				part.buffer.bind();
+				part.buffer.drawWithShader(mv, proj, shader);
+				drawn++;
+			}
 		}
 		VertexBuffer.unbind();
 		draws = drawn;
@@ -309,50 +316,91 @@ public final class DhGroundMesh {
 			return th;
 		});
 		filler.execute(() -> {
-			long t0 = System.nanoTime();
-			BufferBuilder bb = new BufferBuilder(1 << 16);
-			bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
-			int quads = 0;
-			try {
-				for (DhGroundTile tile : tiles) quads += DhGroundMeshBuild.tile(bb, tile, ox, oy, oz, flat, detail, byKey::containsKey);
-			} catch (RuntimeException ex) {
-				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be filled", ex);
+			int parts = Math.max(1, (tiles.size() + PART_TILES - 1) / PART_TILES);
+			double[] origin = {ox, oy, oz};
+			for (int part = 0; part < parts; part++) {
+				long t0 = System.nanoTime();
+				int quads = 0;
+				BufferBuilder bb = FREE.poll();
+				if (bb == null) bb = new BufferBuilder(1 << 16);
+				bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
+				try {
+					for (int k = part * PART_TILES; k < Math.min(tiles.size(), (part + 1) * PART_TILES); k++) quads += DhGroundMeshBuild.tile(bb, tiles.get(k), ox, oy, oz, flat, detail, byKey::containsKey);
+				} catch (RuntimeException ex) {
+					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be filled", ex);
+				}
+				BufferBuilder.RenderedBuffer done = bb.end();
+				if (quads == 0) {
+					// (nothing in it: no buffer to upload; the part is still counted, so the tier swaps when the rest are up)
+					done.release();
+					READY.add(new Object[] {t, null, origin, 0, g, System.nanoTime() - t0, bb, parts});
+				} else READY.add(new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts});
 			}
-			READY.add(new Object[] {t, bb.end(), new double[] {ox, oy, oz}, quads, g, System.nanoTime() - t0});
 		});
 	}
 
-	/** One finished buffer a frame to the GPU (render thread). */
+	/** One finished part a frame to the GPU (render thread); a tier's parts all up, they replace the ones drawn. */
 	private static void upload() {
-		Object[] r = READY.poll();
-		if (r == null) return;
-		int t = (Integer) r[0];
-		BufferBuilder.RenderedBuffer done = (BufferBuilder.RenderedBuffer) r[1];
-		BUILDING[t] = false;
-		if ((Integer) r[4] != generation) {
-			done.release();
-			return;
-		}
+		Object[] r;
 		long t0 = System.nanoTime();
-		if (BUFFERS[t] == null) BUFFERS[t] = new VertexBuffer(VertexBuffer.Usage.STATIC);
-		BUFFERS[t].bind();
-		BUFFERS[t].upload(done);
-		VertexBuffer.unbind();
-		VERTICES[t] = (Integer) r[3] * 4;
-		ORIGIN[t] = (double[]) r[2];
-		long took = System.nanoTime() - t0, filled = (Long) r[5];
+		// (empty parts take no time: on to one with something in it)
+		while ((r = READY.poll()) != null) {
+			int t = (Integer) r[0];
+			BufferBuilder.RenderedBuffer done = (BufferBuilder.RenderedBuffer) r[1];
+			BufferBuilder bb = (BufferBuilder) r[6];
+			if ((Integer) r[4] != generation) {
+				if (done != null) done.release();
+				FREE.add(bb);
+				continue;
+			}
+			if (STAGING[t] == null) STAGING[t] = new java.util.ArrayList<>();
+			if (done != null) {
+				VertexBuffer vb = new VertexBuffer(VertexBuffer.Usage.STATIC);
+				vb.bind();
+				vb.upload(done);
+				VertexBuffer.unbind();
+				STAGING[t].add(new DhGroundMeshPart(vb, (Integer) r[3] * 4));
+			} else STAGING[t].add(null);
+			FREE.add(bb);
+			rebuildNanos += (Long) r[5];
+			rebuildMost = Math.max(rebuildMost, (Long) r[5]);
+			if (STAGING[t].size() == (Integer) r[7]) {
+				close(LIVE[t]);
+				java.util.List<DhGroundMeshPart> up = new java.util.ArrayList<>();
+				int vertices = 0;
+				for (DhGroundMeshPart p : STAGING[t]) {
+					if (p == null) continue;
+					up.add(p);
+					vertices += p.vertices;
+				}
+				LIVE[t] = up;
+				STAGING[t] = null;
+				VERTICES[t] = vertices;
+				ORIGIN[t] = (double[]) r[2];
+				BUILDING[t] = false;
+				rebuilds++;
+			}
+			if (done != null) break;
+		}
+		if (r == null) return;
+		long took = System.nanoTime() - t0;
 		uploads++;
 		uploadNanos += took;
 		uploadMost = Math.max(uploadMost, took);
-		rebuilds++;
-		rebuildNanos += filled;
-		rebuildMost = Math.max(rebuildMost, filled);
+	}
+
+	private static void close(java.util.List<DhGroundMeshPart> parts) {
+		if (parts == null) return;
+		for (DhGroundMeshPart p : parts) if (p != null) p.buffer.close();
 	}
 
 	static void forget() {
 		generation++;
 		Object[] r;
-		while ((r = READY.poll()) != null) ((BufferBuilder.RenderedBuffer) r[1]).release();
+		while ((r = READY.poll()) != null) {
+			if (r[1] != null) ((BufferBuilder.RenderedBuffer) r[1]).release();
+			FREE.add((BufferBuilder) r[6]);
+		}
 		java.util.Arrays.fill(BUILDING, false);
 		HAVE.clear();
 		ASKED.clear();
@@ -360,9 +408,10 @@ public final class DhGroundMesh {
 		order = new long[0];
 		LOOKS.clear();
 		DhGroundMeshColours.clear();
-		for (int t = 0; t < BUFFERS.length; t++) {
-			if (BUFFERS[t] != null) BUFFERS[t].close();
-			BUFFERS[t] = null;
+		for (int t = 0; t < DhGroundTile.TIERS; t++) {
+			close(LIVE[t]);
+			close(STAGING[t]);
+			LIVE[t] = STAGING[t] = null;
 			VERTICES[t] = 0;
 			DIRTY[t] = false;
 		}
