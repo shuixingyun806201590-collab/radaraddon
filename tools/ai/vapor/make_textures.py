@@ -1,6 +1,6 @@
 """VAPOR-2: generates the two vapour textures (no third-party art). Run from the repository root.
 vapor_noise.png: 64x64 tileable soft value noise streaked along v (white, alpha = density 0.55..1).
-vapor_puff.png: 64x64 soft round puff (white, alpha = gaussian falloff x light noise)."""
+vapor_puff.png: 64x64 soft round puff (white, alpha = gaussian falloff)."""
 import numpy as np
 from PIL import Image
 OUT = 'src/main/resources/assets/radaraddon/textures/misc/'
@@ -31,7 +31,7 @@ Image.fromarray(img, 'RGBA').save(OUT + 'vapor_noise.png')
 y, x = np.mgrid[0:n, 0:n] / (n - 1) * 2 - 1
 r = np.sqrt(x * x + y * y)
 fall = np.exp(-r * r * 4.5) * np.clip((1 - r) * 4, 0, 1)
-puff = fall * (.75 + .25 * tile_noise(n, 6))
+puff = fall
 img = np.zeros((n, n, 4), np.uint8); img[..., :3] = 255; img[..., 3] = (np.clip(puff / puff.max(), 0, 1) * 255).astype(np.uint8)
 Image.fromarray(img, 'RGBA').save(OUT + 'vapor_puff.png')
 for name in ('vapor_noise', 'vapor_puff'):

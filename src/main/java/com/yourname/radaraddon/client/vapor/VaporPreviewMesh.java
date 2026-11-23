@@ -11,7 +11,7 @@ import org.joml.Matrix4f;
  * vertex below {@link #PACK_MIN_ALPHA} is left out (BSL lifts low alpha). One reused instance; render thread only.
  */
 public final class VaporPreviewMesh {
-	static final float LIFT = .06f, LEAD_ALPHA = .85f, PACK_MIN_ALPHA = .12f, TRAIL_ALPHA = .75f, PUFF_ALPHA = .65f, SHEET_TAIL = .7f;
+	static final float LIFT = .06f, LEAD_ALPHA = .85f, PACK_MIN_ALPHA = .12f, TRAIL_ALPHA = .75f, PUFF_ALPHA = .65f, SHEET_TAIL = 1f;
 	/** Blocks of width per block of distance that keep a tip line about a pixel wide (70° fov at 720 lines). */
 	static final double MIN_PIXEL = .0022;
 	static final int SHEET_STEPS = 6;
@@ -111,7 +111,7 @@ public final class VaporPreviewMesh {
 
 	/**
 	 * VAPOR-2 volume puffs (puff texture): camera-facing soft puffs spread through the sheet's volume so it reads as fog, not a
-	 * coat, from any side. Per strip three puffs ride back from the leading edge past the tail on a cycle of about 1.2 s (seeded
+	 * coat, from any side. Per strip four puffs ride back from the leading edge past the tail on a cycle of about 1.2 s (seeded
 	 * per strip so they do not pulse together), rising through the local thickness and growing as they go; opacity follows the
 	 * sheet's front-dense profile.
 	 */
@@ -127,8 +127,8 @@ public final class VaporPreviewMesh {
 				float tLead = st.topLeading(nose), tTrail = st.topTrailing(nose);
 				float t = count <= 1 ? .5f : si / (float) (count - 1);
 				float spanFade = .6f + .4f * (float) Math.sin(Math.PI * (.12f + .76f * t));
-				for (int j = 0; j < 3; j++) {
-					double seed = si * .618 + panel.side * .27 + j / 3.0;
+				for (int j = 0; j < 4; j++) {
+					double seed = si * .618 + panel.side * .27 + j / 4.0;
 					double phase = time / 1.2 + seed;
 					float f = (float) (phase - Math.floor(phase));
 					float c = lead + (end - lead) * f;
@@ -136,7 +136,7 @@ public final class VaporPreviewMesh {
 					float h = height(c, lead, trail, tLead, tTrail) + LIFT + th * (.35f + .3f * (float) Math.sin(seed * 7.1));
 					float alpha = a0 * spanFade * profile(f * .85f) * Math.min(1f, f * 8f);
 					if (pack && alpha < PACK_MIN_ALPHA) continue;
-					float r = (.4f + .9f * th) * (.8f + .3f * (float) Math.sin(seed * 3.3));
+					float r = (.4f + .9f * th) * (.75f + .45f * (float) Math.sin(seed * 3.3));
 					toWorld(g, h, c, st.span + (float) Math.sin(seed * 5.7) * .35f, w);
 					double rx = right.x * r, ry = right.y * r, rz = right.z * r, ux = up.x * r, uy = up.y * r, uz = up.z * r;
 					int q = (int) (seed * 4) & 3;
