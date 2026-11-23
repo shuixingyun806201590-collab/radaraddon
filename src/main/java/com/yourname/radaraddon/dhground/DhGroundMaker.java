@@ -36,7 +36,8 @@ public final class DhGroundMaker {
 	private DhGroundMaker(ServerLevel level, NoiseBasedChunkGenerator generator) {
 		this.generator = generator;
 		this.random = level.getChunkSource().randomState();
-		this.density = random.router().initialDensityWithoutJaggedness();
+		// (its two-dimensional parts once a column, not once a height: DhGroundColumnCache; the same values)
+		this.density = DhGroundColumnCache.wrap(random.router().initialDensityWithoutJaggedness());
 		this.biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
 		this.minY = level.getMinBuildHeight();
 		this.maxY = level.getMaxBuildHeight();

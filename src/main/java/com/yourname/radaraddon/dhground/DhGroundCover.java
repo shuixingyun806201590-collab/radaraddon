@@ -42,6 +42,61 @@ public final class DhGroundCover {
 		return d;
 	}
 
+	/** Tiers up a stand-in is asked for: one tile for 4 of the wanted ones (twice as coarse, never missing; user 11-23: two tiers up, 4 times as coarse, was too much). */
+	public static final int STAND_IN_UP = 1;
+
+	/**
+	 * What to ask for next (Fable 11-23: "blurred, never broken"): first, for every wanted tile (nearest first) whose place has
+	 * nothing had on it, above it or below it, a stand-in STAND_IN_UP tiers up (no higher than `top`, once; at the top, itself); then the wanted
+	 * tiles, nearest first. Asking nearest first alone, the fine tiers took every ask when the client flew faster than the
+	 * server answers, and a place came into the near rings with no tile of any tier for it (bench h100 400 m/s:
+	 * t0 asked, t1 t2 asked and dropped late, nothing on screen).
+	 */
+	public static long[] askOrder(long[] order, Set<Long> wanted, Set<Long> split, LongPredicate have, LongPredicate asked, int top, int most) {
+		long[] out = new long[most];
+		int n = 0;
+		Set<Long> chosen = new HashSet<>();
+		for (long k : order) {
+			if (n >= most) break;
+			if (have.test(k) || hadAbove(k, have) || hadBelow(k, have, 0)) continue;
+			long s = k;
+			for (int up = 0; up < STAND_IN_UP && DhGroundTile.keyTier(s) < top; up++) s = DhGroundTile.parent(s);
+			// (the coarsest tier has nothing above it: the tile itself, first)
+			if (s != k && !split.contains(s) || have.test(s) || asked.test(s) || !chosen.add(s)) continue;
+			out[n++] = s;
+		}
+		for (long k : order) {
+			if (n >= most) break;
+			if (have.test(k) || asked.test(k) || chosen.contains(k)) continue;
+			out[n++] = k;
+		}
+		return java.util.Arrays.copyOf(out, n);
+	}
+
+	/**
+	 * The wanted tiles ordered by the way the camera goes (user 11-23: fast, the far-off precision fell too much): nearest first
+	 * to where the camera will be `lead` seconds on at (vx, vz) blocks a second, so what it is coming to is asked for before
+	 * what it is leaving behind. Standing still: nearest first to the camera.
+	 */
+	public static long[] byWay(long[] keys, double x, double z, double vx, double vz, double lead) {
+		double ax = x + vx * lead, az = z + vz * lead;
+		long[] rank = new long[keys.length];
+		for (int i = 0; i < keys.length; i++) {
+			int t = DhGroundTile.keyTier(keys[i]);
+			double d = Math.max(Math.abs(DhGroundTile.centre(t, DhGroundTile.keyX(keys[i])) - ax), Math.abs(DhGroundTile.centre(t, DhGroundTile.keyZ(keys[i])) - az));
+			rank[i] = (long) Math.min(0x7FFFFFFF, d) << 32 | i;
+		}
+		java.util.Arrays.sort(rank);
+		long[] out = new long[keys.length];
+		for (int i = 0; i < keys.length; i++) out[i] = keys[(int) (rank[i] & 0xFFFFFFFFL)];
+		return out;
+	}
+
+	private static boolean hadAbove(long k, LongPredicate have) {
+		for (long p = DhGroundTile.parent(k); p != DhGroundTile.NONE_KEY; p = DhGroundTile.parent(p)) if (have.test(p)) return true;
+		return false;
+	}
+
 	/** Is tile k's place still wanted at all (above wanted tiles, or one of them, or below one)? Past the outermost ring it simply goes. */
 	public static boolean inside(long k, Set<Long> wanted, Set<Long> split) {
 		if (split.contains(k)) return true;
