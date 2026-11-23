@@ -13,7 +13,28 @@ public final class DhGroundMeshBuild {
 	}
 
 	/** Adds the tile's surface and its skirts; how many quads. */
+	/** Tiers from which a vertex's colour is the weighted mean of the 3 x 3 cells about it (one biome sample a cell 256 m and more apart read as confetti from high up; AIRC 11-23). */
+	static final int SMOOTH_FROM = 5;
+
 	static int tile(BufferBuilder bb, DhGroundTile t, Registry<Biome> biomes, Map<Integer, DhGroundLook> looks, double ox, double oy, double oz, boolean detail, java.util.function.LongPredicate there) {
+		return tile(bb, t, biomes, looks, ox, oy, oz, detail, there, k -> null);
+	}
+
+	/** The cell (i, j) of tile t, or, past its edge, the same place in the neighbour of the same tier when it is there: {tile, i, j}. */
+	private static Object[] at(DhGroundTile t, int i, int j, java.util.function.LongFunction<DhGroundTile> tiles) {
+		int n = DhGroundTile.N, dx = i >= n ? 1 : i < 0 ? -1 : 0, dz = j >= n ? 1 : j < 0 ? -1 : 0;
+		if (dx == 0 && dz == 0) return new Object[] {t, i, j};
+		DhGroundTile o = tiles.apply(DhGroundTile.key(t.tier, t.tx + dx, t.tz + dz));
+		return o == null ? null : new Object[] {o, i - dx * n, j - dz * n};
+	}
+
+	private static int colourOf(DhGroundTile t, int i, int j, Registry<Biome> biomes, Map<Integer, DhGroundLook> looks) {
+		int n = DhGroundTile.N;
+		DhGroundLook look = looks.computeIfAbsent(t.biome(Math.max(0, Math.min(i, n - 1)), Math.max(0, Math.min(j, n - 1))), k -> DhGroundLook.of(biomes, k));
+		return DhGroundMeshMath.water(t, Math.max(-1, Math.min(n, i)), Math.max(-1, Math.min(n, j))) ? DhGroundLook.water(look, t.sea - t.height(Math.max(-1, Math.min(n, i)), Math.max(-1, Math.min(n, j)))) : look.rgb;
+	}
+
+	static int tile(BufferBuilder bb, DhGroundTile t, Registry<Biome> biomes, Map<Integer, DhGroundLook> looks, double ox, double oy, double oz, boolean detail, java.util.function.LongPredicate there, java.util.function.LongFunction<DhGroundTile> tiles) {
 		int n = DhGroundTile.N, c = t.cell(), quads = 0;
 		float[] xs = new float[n + 1], zs = new float[n + 1], ys = new float[(n + 1) * (n + 1)];
 		int[] rgb = new int[(n + 1) * (n + 1)];
@@ -42,7 +63,23 @@ public final class DhGroundMeshBuild {
 						col = DhGroundLook.scale(col, (int) Math.round(100 + 7 * DhGroundMeshMath.hash((int) Math.floor(wx), (int) Math.floor(wz))));
 					}
 				}
-				float light = water ? 1f : DhGroundMeshMath.light(t, i, j);
+				if (t.tier >= SMOOTH_FROM) {
+					// (the weighted mean of the cells about it, reaching into the neighbours where they are)
+					int r = 0, g = 0, b = 0, w = 0;
+					for (int di = -1; di <= 1; di++) for (int dj = -1; dj <= 1; dj++) {
+						Object[] c2 = at(t, i + di, j + dj, tiles);
+						if (c2 == null) c2 = new Object[] {t, Math.max(0, Math.min(n - 1, i + di)), Math.max(0, Math.min(n - 1, j + dj))};
+						int wt = (di == 0 ? 2 : 1) * (dj == 0 ? 2 : 1), cc = colourOf((DhGroundTile) c2[0], (Integer) c2[1], (Integer) c2[2], biomes, looks);
+						r += (cc >> 16 & 255) * wt;
+						g += (cc >> 8 & 255) * wt;
+						b += (cc & 255) * wt;
+						w += wt;
+					}
+					col = r / w << 16 | g / w << 8 | b / w;
+				}
+				// (the edge row is the neighbour's first: lit from the neighbour's own heights where it is there, so both agree)
+				Object[] own = (i == n || j == n) ? at(t, i, j, tiles) : null;
+				float light = water ? 1f : own != null ? DhGroundMeshMath.light((DhGroundTile) own[0], (Integer) own[1], (Integer) own[2]) : DhGroundMeshMath.light(t, i, j);
 				rgb[v] = DhGroundLook.scale(col, Math.round(light * 100));
 				ys[v] = (float) (h - oy);
 			}

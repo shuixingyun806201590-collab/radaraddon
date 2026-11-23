@@ -254,11 +254,11 @@ public final class DhGroundMesh {
 		Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
 		boolean detail = DhGroundConfig.meshDetail() && t <= from + 1;
 		java.util.List<DhGroundTile> tiles = new java.util.ArrayList<>();
-		Set<Long> keys = new HashSet<>();
+		Map<Long, DhGroundTile> byKey = new HashMap<>();
 		for (DhGroundTile tile : HAVE.values()) {
 			if (tile.tier != t) continue;
 			tiles.add(tile);
-			keys.add(tile.key());
+			byKey.put(tile.key(), tile);
 		}
 		int g = generation;
 		BUILDING[t] = true;
@@ -274,7 +274,7 @@ public final class DhGroundMesh {
 			bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 			int quads = 0;
 			try {
-				for (DhGroundTile tile : tiles) quads += DhGroundMeshBuild.tile(bb, tile, biomes, LOOKS, ox, oy, oz, detail, keys::contains);
+				for (DhGroundTile tile : tiles) quads += DhGroundMeshBuild.tile(bb, tile, biomes, LOOKS, ox, oy, oz, detail, byKey::containsKey, byKey::get);
 			} catch (RuntimeException ex) {
 				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be filled", ex);
 			}
