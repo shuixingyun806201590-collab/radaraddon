@@ -258,6 +258,9 @@ public final class LimbCrawlPlan {
 		for (int i = 0; i < arms.length; i++) {
 			LimbCrawlArm a = arms[i];
 			a.ticks++;
+			if (a.sitOut > 0 && --a.sitOut == 0) {
+				a.stalls = 0;
+			}
 			if ((a.state == GRIPPING || a.state == REACHING) && dist(base(a, com, rot), a.hold) > a.reach) {
 				drop(a);   // torn away (or never got there): free again
 			} else if (a.state == REACHING && a.ticks > REACH_TICKS) {
@@ -358,8 +361,39 @@ public final class LimbCrawlPlan {
 			a.state = GRIPPING;
 			a.ticks = 0;
 			a.missed = null;
+			a.stalls = 0;
+			a.bestMiss = Double.POSITIVE_INFINITY;
 		}
 	}
+
+	/**
+	 * LIMB-CRAWL-FIX (real client L 11-23: a reaching arm sat 1.66 off its hold, its IK stuck against the ground; the bottom
+	 * arm under the hull held back by blocks for the whole REACH_TICKS - 7 s an attempt): how far arm {@code i}'s claw is from
+	 * the hold it reaches for now (the game's, each tick). No {@link #STALL_GAIN} nearer for {@link #STALL_TICKS}: given up
+	 * (missed, free again); {@link #STALL_SITOUT} ticks out of the plan after {@link #STALL_LIMIT} in a row.
+	 */
+	public void reachProgress(int i, double miss) {
+		LimbCrawlArm a = arms[i];
+		if (a.state != REACHING || !Double.isFinite(miss)) {
+			return;
+		}
+		if (a.ticks <= 1 || miss < a.bestMiss - STALL_GAIN) {
+			a.bestMiss = a.ticks <= 1 ? miss : Math.min(a.bestMiss, miss);
+			a.sinceBetter = 0;
+			return;
+		}
+		if (++a.sinceBetter >= STALL_TICKS) {
+			a.missed = a.hold;
+			a.stalls++;
+			a.sitOut = a.stalls >= STALL_LIMIT ? STALL_SITOUT : 0;
+			a.bestMiss = Double.POSITIVE_INFINITY;
+			a.sinceBetter = 0;
+			drop(a);
+		}
+	}
+
+	public static final int STALL_TICKS = 30, STALL_LIMIT = 2, STALL_SITOUT = 100;
+	public static final double STALL_GAIN = 0.2;
 
 	private int spares() {
 		int n = 0;
@@ -726,10 +760,12 @@ public final class LimbCrawlPlan {
 	 */
 	double[] pick(int i, double[] com, double[] rot, LimbCrawlProbe probe) {
 		LimbCrawlArm a = arms[i];
+		if (a.sitOut > 0) {
+			return null;   // LIMB-CRAWL-FIX: given up reaching twice in a row - the others step a while
+		}
 		double[] from = base(a, com, rot), later = ahead(i), ideal = ideal(i);
 		double max = REACH_USE * a.reach;
-		double[] best = null;
-		double bestScore = Double.NEGATIVE_INFINITY;
+		java.util.List<Object[]> cand = new java.util.ArrayList<>();
 		// rays from the base (walls, a slope), straight down onto the ground round the ideal point (real client run 3: from a
 		// base near the ground every ray from it hits within a block) and straight up to a ceiling over it (offline: from the
 		// base only the ray straight up reached a ceiling 4.6 over it, a reach out from where the arm should hold)
@@ -770,13 +806,21 @@ public final class LimbCrawlPlan {
 				continue;
 			}
 			double score = -dist(hit, ideal) + 0.3 * near;
-			if (score > bestScore) {
-				bestScore = score;
-				best = hit;
+			cand.add(new Object[] {score, hit});
+		}
+		// LIMB-CRAWL-FIX: the best few that the arm can really get to (the game's IK; offline every one)
+		cand.sort((x, y) -> Double.compare((Double) y[0], (Double) x[0]));
+		for (int c = 0; c < cand.size() && c < REACH_CHECKS; c++) {
+			double[] h = (double[]) cand.get(c)[1];
+			if (probe.reachable(i, new double[] {h[0], h[1], h[2]}, new double[] {h[3], h[4], h[5]})) {
+				return h;
 			}
 		}
-		return best;
+		return null;
 	}
+
+	/** Holds asked of the game's IK at most, a pick. */
+	public static final int REACH_CHECKS = 4;
 
 	/**
 	 * LIMB-crawl-fix (real client L 11-23, legacy and ik2 alike; offline CrawlSimTest 9: the way back with an arm busy on an
@@ -819,15 +863,20 @@ public final class LimbCrawlPlan {
 		double[] mid = {com[0] + PROP_AT * (sh[0] - com[0]), com[2] + PROP_AT * (sh[2] - com[2])};
 		int bestArm = -1;
 		double[] best = null;
-		double bestScore = Double.NEGATIVE_INFINITY;
+		java.util.List<Object[]> props = new java.util.ArrayList<>();
 		for (int j = 0; j < arms.length; j++) {
 			LimbCrawlArm a = arms[j];
 			if (j == stuck || a.state != GRIPPING || !stableWithout(j, com)) {
 				continue;
 			}
 			double[] from = base(a, com, rot);
+			if (from[1] < com[1] - 0.5) {
+				continue;   // not the arm under the hull (real client L: its base a block over the ground, held back by it the whole reach)
+			}
 			// only an arm on that side of the hull (real client L: the west arm sent 7 blocks east, under its own hull, never got there)
-			if ((from[0] - com[0]) * (mid[0] - com[0]) + (from[2] - com[2]) * (mid[1] - com[2]) <= 0.0) {
+			double side = (from[0] - com[0]) * (mid[0] - com[0]) + (from[2] - com[2]) * (mid[1] - com[2]);
+			double sl = Math.hypot(from[0] - com[0], from[2] - com[2]) * Math.hypot(mid[0] - com[0], mid[1] - com[2]);
+			if (sl > 1.0e-9 && side < -0.1 * sl) {   // that side or across it (container L: the north / south arms are the ones that can)
 				continue;
 			}
 			double[] old = a.hold, oldN = a.normal;
@@ -840,6 +889,9 @@ public final class LimbCrawlPlan {
 				double d = dist(from, hit);
 				if (d < NEAR_USE * a.reach || d > REACH_USE * a.reach || a.missed != null && dist(a.missed, hit) < MISS_AWAY) {
 					continue;   // well within reach: a prop that is never got to props nothing
+				}
+				if (Math.hypot(hit[0] - from[0], hit[2] - from[2]) < PROP_OUT) {
+					continue;   // out from under the base (real client L: 0.6 out, 3.2 down - it could not curl that tight, its claw stuck in the ground)
 				}
 				boolean crowded = false;
 				for (int k = 0; k < arms.length; k++) {
@@ -854,11 +906,18 @@ public final class LimbCrawlPlan {
 				a.hold = old;
 				a.normal = oldN;
 				double score = m >= MARGIN ? m - PROP_NEAR * d / a.reach : Double.NEGATIVE_INFINITY;   // enough margin, the nearer the better
-				if (score > bestScore) {
-					bestScore = score;
-					bestArm = j;
-					best = hit;
+				if (score > Double.NEGATIVE_INFINITY) {
+					props.add(new Object[] {score, j, hit});
 				}
+			}
+		}
+		props.sort((x, y) -> Double.compare((Double) y[0], (Double) x[0]));
+		for (int c = 0; c < props.size() && c < REACH_CHECKS && bestArm < 0; c++) {
+			double[] h = (double[]) props.get(c)[2];
+			int j = (Integer) props.get(c)[1];
+			if (probe.reachable(j, new double[] {h[0], h[1], h[2]}, new double[] {h[3], h[4], h[5]})) {
+				bestArm = j;
+				best = h;
 			}
 		}
 		if (bestArm < 0) {
@@ -878,7 +937,7 @@ public final class LimbCrawlPlan {
 	}
 
 	/** Where a prop is looked for: this share of the way from the centre to the trailing arm's hold. */
-	public static final double PROP_AT = 0.5, PROP_NEAR = 1.0;
+	public static final double PROP_AT = 0.5, PROP_NEAR = 1.0, PROP_OUT = 2.0;
 	/** Ticks the target has been held up before a prop is looked for. */
 	public static final int PROP_AFTER = Integer.getInteger("limb.prop", 40);
 	/** A prop holds (its arm does not step) until the trailing arm has stepped, at most this long (ticks). */

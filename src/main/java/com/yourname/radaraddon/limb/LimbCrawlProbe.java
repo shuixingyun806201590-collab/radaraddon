@@ -10,4 +10,13 @@ public interface LimbCrawlProbe {
 	 * the way, but never a hold: it moves); null: nothing within {@code max} blocks.
 	 */
 	double[] cast(double[] from, double[] dir, double max);
+
+	/**
+	 * LIMB-CRAWL-FIX: whether arm {@code arm}'s claw can really get to {@code hold} (world; {@code normal} its face) - the
+	 * game asks the arm's own IK with its block avoidance (real client L: holds straight-line within reach that the arm,
+	 * held off the ground and its own hull, never got to). Offline: always.
+	 */
+	default boolean reachable(int arm, double[] hold, double[] normal) {
+		return true;
+	}
 }

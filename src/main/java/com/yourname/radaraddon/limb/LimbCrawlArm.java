@@ -13,6 +13,9 @@ public final class LimbCrawlArm {
 	public int ticks;
 	/** The last hold it reached for and never shut on (world; null none): not picked again (real client run 3). */
 	public double[] missed;
+	/** LIMB-CRAWL-FIX: the nearest its claw has come to the hold this reach (blocks), ticks since it last came 0.2 nearer, reaches given up in a row, ticks to sit out. */
+	public double bestMiss = Double.POSITIVE_INFINITY;
+	public int sinceBetter, stalls, sitOut;
 
 	/** An arm pointing out from the centre (the offline cases' arms). */
 	public LimbCrawlArm(double[] rel, double reach) {

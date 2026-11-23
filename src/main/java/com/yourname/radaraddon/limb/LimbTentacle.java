@@ -117,6 +117,8 @@ public final class LimbTentacle {
 	private double[] values;
 	/** LIMB-IK2 P0-A: this tentacle's ik2 solve (its guide while a candidate is taken over; not saved). */
 	private final LimbTentacleIK2 ik2 = new LimbTentacleIK2();
+	/** LIMB-CRAWL-FIX: {@code -Dradaraddon.crawlTrace=true} logs reaching crawl arms (tests). */
+	static final boolean CRAWL_TRACE = Boolean.getBoolean("radaraddon.crawlTrace");
 	/** LIMB-IK2: crawling hulls on the old ways ({@code -Dradaraddon.crawlLegacy=false}: ik2 there too, A/B). */
 	static final boolean CRAWL_LEGACY = !"false".equalsIgnoreCase(System.getProperty("radaraddon.crawlLegacy", "true"));
 	/** LIMB-IK2: this tick, the hull crawls (LimbCrawl) - the old ways throughout. */
@@ -196,6 +198,39 @@ public final class LimbTentacle {
 		crawlBase = base;
 		crawlShare = Math.max(1, share);
 	}
+
+	/**
+	 * LIMB-CRAWL-FIX: whether this arm's claw can get to world point {@code at} - the IK (the old solve, with the segments
+	 * steered out of the blocks as when it moves) from the joints as they are, else from the straight limb; within
+	 * {@link #GRIP_SHUT}. Server; read only.
+	 */
+	public boolean canReach(ServerLevel level, LimbBaseBlockEntity be, Vec3 at) {
+		int[][] h = be.hinges();
+		int[] cell = be.footCell();
+		CraneRigServo s = be.servo();
+		if (h.length == 0 || cell == null || s == null || s.size() != 2 * h.length) {
+			return true;
+		}
+		BlockPos pos = be.getBlockPos();
+		int f2 = be.facing().get2DDataValue();
+		Object ship = VsPhysics.shipAt(level, pos);
+		Vec3 local = ship == null ? at : VsPhysics.pointToLocal(ship, at, false);
+		if (local == null) {
+			return true;
+		}
+		double[] t = {local.x - pos.getX(), local.y - pos.getY(), local.z - pos.getZ()};
+		double[] gripRest = LimbTentacleIK.gripRest(f2, cell);
+		double[][][] cells = LimbTentacleClearance.restCells(f2, h, be.boundParts());
+		LimbTentacleSolid solid = cells == null ? null : LimbTentacleClearance.solidFor(level, ship, pos);
+		double r = LimbTentacleIK.solve(f2, h, gripRest, s.values().clone(), t, null, cells, solid, REACH_ROUNDS);
+		if (r > GRIP_SHUT) {
+			r = Math.min(r, LimbTentacleIK.solve(f2, h, gripRest, new double[2 * h.length], t, null, cells, solid, REACH_ROUNDS));
+		}
+		return r <= GRIP_SHUT;
+	}
+
+	/** LIMB-CRAWL-FIX: IK steps a reach check takes. */
+	public static final int REACH_ROUNDS = 48;
 
 	/** LIMB-12: the claw is shut on its crawl hold. */
 	public boolean crawlShut() {
@@ -905,6 +940,13 @@ public final class LimbTentacle {
 				// 4-joint arm with the pointing, 60 without)
 				Vec3 at = point.add(normal.scale(GRIP_OFF));
 				aim(at, null, SPEED);
+				if (CRAWL_TRACE && stage == 0 && stageTicks % 10 == 1) {
+					// LIMB-CRAWL-FIX: a reaching crawl arm - how far its claw is, what the IK made of it, whether blocks hold it back
+					com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[LIMB-CRAWL] reach {} t{} claw {} -> {} miss {} residual {} held {} detour {} blocked {} back {} tries {}",
+							be.getBlockPos().toShortString(), stageTicks, grip == null ? "?" : String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f", grip.x, grip.y, grip.z),
+							String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f", at.x, at.y, at.z), grip == null ? "?" : String.format(java.util.Locale.ROOT, "%.2f", grip.distanceTo(at)),
+							String.format(java.util.Locale.ROOT, "%.2f", residual), LimbTentacleClearance.heldLast(be.getBlockPos()), detour, blocked, back, tries);
+				}
 				if (stage == 0) {
 					claw(true);
 					if (grip != null && grip.distanceTo(at) < GRIP_SHUT) {

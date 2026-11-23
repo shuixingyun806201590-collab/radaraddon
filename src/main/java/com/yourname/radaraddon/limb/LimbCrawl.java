@@ -172,7 +172,20 @@ public final class LimbCrawl {
 			}
 		}
 		long skip = shipId;
-		plan.tick(c, rot, (from, dir, max) -> cast(skip, from, dir, max), 0.05);
+		LimbTentacle[] tsF = ts;
+		plan.tick(c, rot, new LimbCrawlProbe() {
+			@Override
+			public double[] cast(double[] from, double[] dir, double max) {
+				return LimbCrawl.this.cast(skip, from, dir, max);
+			}
+
+			@Override
+			public boolean reachable(int arm, double[] hold, double[] normal) {
+				// LIMB-CRAWL-FIX: the arm's own IK with its block avoidance, to the grip point just off the face
+				return !(level.getBlockEntity(bases[arm]) instanceof LimbBaseBlockEntity b) || tsF[arm].canReach(level, b,
+						new Vec3(hold[0] + normal[0] * LimbTentacle.GRIP_OFF, hold[1] + normal[1] * LimbTentacle.GRIP_OFF, hold[2] + normal[2] * LimbTentacle.GRIP_OFF));
+			}
+		}, 0.05);
 		int grips = plan.grips();
 		for (int i = 0; i < bases.length; i++) {
 			LimbCrawlArm a = arms[i];
@@ -182,6 +195,8 @@ public final class LimbCrawl {
 					t.crawlReach(new Vec3(a.hold[0], a.hold[1], a.hold[2]), new Vec3(a.normal[0], a.normal[1], a.normal[2]));
 					if (t.crawlShut()) {
 						plan.gripped(i);
+					} else if (t.grip() != null) {
+						plan.reachProgress(i, t.grip().distanceTo(new Vec3(a.hold[0], a.hold[1], a.hold[2])));   // LIMB-CRAWL-FIX: a reach that stopped coming nearer is given up
 					}
 				}
 				case LimbCrawlPlan.GRIPPING -> {
