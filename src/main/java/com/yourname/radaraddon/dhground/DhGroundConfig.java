@@ -9,7 +9,7 @@ import net.minecraftforge.common.ForgeConfigSpec;
 public final class DhGroundConfig {
 	public static final String FILE = "radaraddon-dhground.toml";
 	public static final ForgeConfigSpec SPEC;
-	private static final ForgeConfigSpec.BooleanValue SERVER_ON, CLIENT_ON;
+	private static final ForgeConfigSpec.BooleanValue SERVER_ON, CLIENT_ON, CLIENT_LOG;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD;
 
 	static {
@@ -25,6 +25,7 @@ public final class DhGroundConfig {
 		MIN_SPEED = b.comment("Speed over the ground (blocks a second) from which that happens.").defineInRange("minSpeed", 30, 0, 1000);
 		HALF = b.comment("Tiles (of 128 blocks) to either side of the way one flies.").defineInRange("halfWidthTiles", 6, 1, 16);
 		AHEAD = b.comment("Tiles ahead.").defineInRange("aheadTiles", 14, 2, 32);
+		CLIENT_LOG = b.comment("Every 10 seconds while flying fast (or while anything was asked or drawn), one line [DhGround] in the log: what was asked, answered, drawn and taken away, and why nothing is asked if so.").define("logSummary", true);
 		b.pop();
 		SPEC = b.build();
 	}
@@ -54,6 +55,15 @@ public final class DhGroundConfig {
 
 	public static boolean client() {
 		return on(CLIENT_ON, true);
+	}
+
+	public static boolean logSummary() {
+		return on(CLIENT_LOG, true);
+	}
+
+	/** Tiles of one lane as the client's part of this file has it (the server's allowance starts with that many). */
+	public static int laneTiles() {
+		return (ahead() + 2) * (2 * half() + 1);
 	}
 
 	public static int perSecond() {

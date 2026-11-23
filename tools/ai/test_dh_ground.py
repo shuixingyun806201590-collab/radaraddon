@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile"]
+NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate"]
 PASS = FAIL = 0
 
 
@@ -72,6 +72,24 @@ public class Probe {
   int idle=0; while(idle<1000&&g.take(3_600_000_000_000L,60)) idle++;
   int back=0; while(back<1000&&g.take(3_500_000_000_000L,60)) back++;
   System.out.println("BUDGET first="+first+" half="+half+" idle="+idle+" back="+back);
+  // DH-B2-P0: one lane's worth to begin with; once spent, not filled beyond two seconds' worth again
+  DhGroundBudget gl=new DhGroundBudget(); int lane=0; while(lane<1000&&gl.take(0,60,208)) lane++;
+  int lidle=0; while(lidle<1000&&gl.take(3_600_000_000_000L,60,208)) lidle++;
+  DhGroundBudget gs=new DhGroundBudget(); int small=0; while(small<1000&&gs.take(0,60,10)) small++;
+  DhGroundBudget gp=new DhGroundBudget(); int part=0; for(int i=0;i<100;i++) if(gp.take(0,60,208)) part++; int partLater=0; while(partLater<1000&&gp.take(1_000_000_000L,60,208)) partLater++;
+  System.out.println("LANEBUDGET lane="+lane+" idle="+lidle+" small="+small+" partLater="+partLater);
+  // DH-B2-P0: QUIET. Asks with no answer for 10 s: silent 10 s. An answer within that: never silent. Answers without ground, 240 running: silent.
+  long S=1_000_000_000L; DhGroundQuiet q=new DhGroundQuiet(); int silentAt=-1, backAt=-1;
+  for(int i=0;i<=40;i++){ long now=100*S+i*S/2; boolean may=q.may(now); if(!may&&silentAt<0) silentAt=i; if(may&&silentAt>=0&&backAt<0) backAt=i; if(may) q.asked(now); }
+  DhGroundQuiet q2=new DhGroundQuiet(); int q2silent=0; for(int i=0;i<200;i++){ long now=i*S/2; if(!q2.may(now)) q2silent++; q2.asked(now); if(i%18==0) q2.answered(); }
+  DhGroundQuiet q3=new DhGroundQuiet(); for(int i=0;i<239;i++) q3.groundless(5*S,true); boolean g239=q3.may(5*S); q3.groundless(5*S,true); boolean g240=q3.may(5*S); boolean g240later=q3.may(15*S+1);
+  DhGroundQuiet q4=new DhGroundQuiet(); for(int i=0;i<200;i++) q4.groundless(5*S,true); q4.groundless(5*S,false); for(int i=0;i<200;i++) q4.groundless(5*S,true); boolean mixed=q4.may(5*S);
+  DhGroundQuiet q5=new DhGroundQuiet(); boolean idleOk=q5.may(0)&&q5.may(3600*S);
+  System.out.println("QUIET silentAt="+silentAt+" backAt="+backAt+" answered="+q2silent+" g239="+g239+" g240="+g240+" g240later="+g240later+" mixed="+mixed+" idle="+idleOk+" silences="+q.silences);
+  // DH-B2-P0: RATE over the last ten seconds
+  DhGroundRate r=new DhGroundRate(2); double[] r0=r.perSecond(); r.sample(0,0,0); double[] r1=r.perSecond();
+  for(int i=1;i<=30;i++) r.sample(i*S, i*5L, i<=20? i*2L : 40L); double[] rr=r.perSecond(); r.forget(); r.sample(31*S,999,999); double[] rf=r.perSecond();
+  System.out.println(String.format(Locale.ROOT,"RATE none=%.0f one=%.0f a=%.1f b=%.1f forgot=%.0f", r0[0], r1[0], rr[0], rr[1], rf[0]));
   // TILE
   long k=DhGroundTile.key(-5,7), k2=DhGroundTile.key(Integer.MIN_VALUE,Integer.MAX_VALUE);
   short[] h=new short[DhGroundTile.LATTICE*DhGroundTile.LATTICE]; Arrays.fill(h,(short)70); h[DhGroundTile.at(3,4)]=90; h[DhGroundTile.at(2,4)]=40; h[DhGroundTile.at(-1,0)]=-63; h[DhGroundTile.at(8,7)]=30;
@@ -101,7 +119,16 @@ MUTATIONS = [
     ("a long pause counts as one journey", "now - at[last] > GAP || ", "", "DhGroundMotion", "STILL"),
     ("a place that stays the same is never taken down again (stopped is not seen)", "step < 1e-4 && now - at[last] < SAME", "step < 1e-4", "DhGroundMotion", "BUNCHED"),
     ("speed from one step, not over a stretch of time", "if (now - at[i] >= SPAN) break;", "break;", "DhGroundMotion", "BUNCHED"),
-    ("an idle client saves up without end", "Math.min(perSecond * 2.0, have", "Math.min(perSecond * 2000.0, have", "DhGroundBudget", "BUDGET"),
+    ("a client does not start with a lane's worth", "if (at == Long.MIN_VALUE) have = Math.max(perSecond, first);", "if (at == Long.MIN_VALUE) have = perSecond;", "DhGroundBudget", "LANEBUDGET"),
+    ("the lane's worth is filled up again", "else if (have < most) have = Math.min(most, have +", "else have = Math.max(have, have +", "DhGroundBudget", "LANEBUDGET"),
+    ("silent after 240 unanswered asks, as before (not by time)", "if (owedSince != Long.MIN_VALUE && now - owedSince >= WINDOW) {", "if (false) {", "DhGroundQuiet", "QUIET"),
+    ("silent for a minute, as before", "QUIET = 10_000_000_000L;", "QUIET = 60_000_000_000L;", "DhGroundQuiet", "QUIET"),
+    ("an answer does not end the waiting", "		owedSince = Long.MIN_VALUE;\n	}\n\n	/** A tile", "	}\n\n	/** A tile", "DhGroundQuiet", "QUIET"),
+    ("the clock starts again at every ask", "if (owedSince == Long.MIN_VALUE) owedSince = now;", "owedSince = now;", "DhGroundQuiet", "QUIET"),
+    ("a tile with ground does not end a run of groundless ones", "			groundless = 0;\n			return;", "			return;", "DhGroundQuiet", "QUIET"),
+    ("rate a second counted wrongly", "double seconds = (at[head] - at[oldest]) / 1e9;", "double seconds = (at[head] - at[oldest]) / 1e9 + 1;", "DhGroundRate", "RATE"),
+    ("rate from the first sample ever, not the last ten seconds", "int oldest = (head - (filled - 1) + ring.length) % ring.length;", "int oldest = (head - (filled - 1) + ring.length) % ring.length; if (filled == ring.length) return new double[] {7.5, 2, 0};", "DhGroundRate", "RATE"),
+    ("an idle client saves up without end", "double most = perSecond * 2.0;", "double most = perSecond * 2000.0;", "DhGroundBudget", "BUDGET"),
     ("nothing is taken from the allowance", "have -= 1;", "", "DhGroundBudget", "BUDGET"),
     ("a cell is not drawn down to a lower one next to it (gaps on a slope)", "if (has(i - 1, j)) low = Math.min(low, height(i - 1, j));", "", "DhGroundTile", "TILE"),
     ("a cell is drawn down below the world", "return Math.max(floor, low - 2);", "return low - 2;", "DhGroundTile", "TILE"),
@@ -151,6 +178,10 @@ def verdicts(out):
         "BUNCHED": num("BUNCHED", "worst") <= 45 and f("BUNCHED", "stopped") == "0",
         "TELEPORT": f("TELEPORT", "after") == "0" and f("TELEPORT", "after2") == "0" and f("TELEPORT", "later") == "100",
         "STILL": f("STILL", "speed") == "0",
+        "LANEBUDGET": f("LANEBUDGET", "lane") == "208" and f("LANEBUDGET", "idle") == "120" and f("LANEBUDGET", "small") == "60" and f("LANEBUDGET", "partLater") == "120",
+        "QUIET": f("QUIET", "silentAt") == "20" and f("QUIET", "backAt") == "40" and f("QUIET", "answered") == "0" and f("QUIET", "g239") == "true" and f("QUIET", "g240") == "false"
+        and f("QUIET", "g240later") == "true" and f("QUIET", "mixed") == "true" and f("QUIET", "idle") == "true" and f("QUIET", "silences") == "1",
+        "RATE": f("RATE", "none") == "0" and f("RATE", "one") == "0" and f("RATE", "a") == "5.0" and f("RATE", "b") == "0.0" and f("RATE", "forgot") == "0",
         "BUDGET": f("BUDGET", "first") == "60" and f("BUDGET", "half") == "30" and f("BUDGET", "idle") == "120" and f("BUDGET", "back") == "0",
         "TILE": f("TILE", "x") == "-5" and f("TILE", "z") == "7" and f("TILE", "x2") == "-2147483648" and f("TILE", "z2") == "2147483647" and f("TILE", "key") == "true"
         and f("TILE", "middle") == "-632,376,-8" and f("TILE", "foot") == "38,-64,28,68" and f("TILE", "slots") == "3" and f("TILE", "last") == "99",
@@ -163,7 +194,7 @@ sources = {n: (DIR / (n + ".java")).read_text(encoding="utf-8") for n in NAMES}
 out = run(sources)
 if out is not None:
     print(out)
-    check(not out.startswith("COMPILE") and "\nRUN " not in out, "the four classes compile on their own (no game types) and the probe runs")
+    check(not out.startswith("COMPILE") and "\nRUN " not in out, "the classes compile on their own (no game types) and the probe runs")
     v = verdicts(out)
     names = {
         "STRAIGHT": "a lane straight along the grid: every tile of it once, nearest row first, the middle of a row before its sides",
@@ -173,6 +204,9 @@ if out is not None:
         "BUNCHED": "places that are a frame's (stale, and by a changing time): the speed stays near the true one; stopped is stopped",
         "TELEPORT": "a teleport is no speed, and what was before it is forgotten",
         "STILL": "a long pause is not one journey",
+        "LANEBUDGET": "DH-B2-P0: a lane's worth to begin with (take-off is not turned away), never filled beyond two seconds' worth again",
+        "QUIET": "DH-B2-P0: silent only after 10 s with asks out and no answer, and only for 10 s; an answer in time keeps it asking; 240 groundless answers running",
+        "RATE": "DH-B2-P0: counts a second over the last ten seconds only",
         "BUDGET": "a second's worth at once, then at the rate, never more than two seconds' worth saved up; a clock that steps back gives nothing",
         "TILE": "tile keys there and back (negative, extreme), the middle of a cell, how far down a cell is drawn (never below the world)",
         "SHAPE": "a tile of the wrong size is refused",

@@ -40,12 +40,14 @@ import net.minecraftforge.network.PacketDistributor;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DhGroundServer {
 	/** Tiles in the making for one player, and for all, at the most. */
-	private static final int WAITING_EACH = 160, WAITING = 640;
+	private static final int WAITING_EACH = 240, WAITING = 640;
 	private static final Map<ServerPlayer, DhGroundAsker> ASKERS = new HashMap<>();
 	private static final Map<ResourceKey<Level>, DhGroundWorld> WORLDS = new HashMap<>();
 	private static final AtomicInteger waiting = new AtomicInteger();
 	private static final AtomicLong made = new AtomicLong(), nanos = new AtomicLong(), failed = new AtomicLong(), empty = new AtomicLong();
-	private static long sent, known, overBudget, outOfRange, noGround, tick;
+	private static long sent, known, overBudget, outOfRange, outOfRangeRiding, noGround, tick;
+	/** DH-B2-P0: worked out, sent, not answered (over the allowance or out of range), a second over the last ten. */
+	private static final DhGroundRate RATE = new DhGroundRate(3);
 	private static ExecutorService pool;
 	private static boolean saidFailed;
 
@@ -69,6 +71,9 @@ public final class DhGroundServer {
 		}
 		// Where the player is: itself, and the ship that carries it (one that sits in a seat of a ship can be at the ship's
 		// own far-off blocks, not where the ship flies).
+		// (DH-B2-P0, PL-025 H2c: VsPhysics.entityShip finds the ship by the seat's own block first, then by VS's mounted
+		// ship, then by the deck stood on; worldPos is the ship's place in the world. A rider whose own place is in the
+		// shipyard is therefore within range by the ship; one counted out of range while riding is counted apart.)
 		double x = player.getX(), z = player.getZ(), sx = x, sz = z;
 		Vec3 ship = com.yourname.radaraddon.vs2.VsPhysics.worldPos(com.yourname.radaraddon.vs2.VsPhysics.entityShip(player));
 		if (ship != null) {
@@ -76,15 +81,16 @@ public final class DhGroundServer {
 			sz = ship.z;
 		}
 		double range = DhGroundConfig.range();
-		int perSecond = DhGroundConfig.perSecond();
+		int perSecond = DhGroundConfig.perSecond(), first = DhGroundConfig.laneTiles();
 		long now = System.nanoTime();
 		for (long key : tiles) {
 			double cx = DhGroundTile.keyX(key) * (double) DhGroundTile.SIZE + DhGroundTile.SIZE / 2.0, cz = DhGroundTile.keyZ(key) * (double) DhGroundTile.SIZE + DhGroundTile.SIZE / 2.0;
 			if (Math.max(Math.abs(cx - x), Math.abs(cz - z)) > range && Math.max(Math.abs(cx - sx), Math.abs(cz - sz)) > range) {
 				outOfRange++;
+				if (ship != null || player.isPassenger()) outOfRangeRiding++;
 				continue;
 			}
-			if (!asker.budget.take(now, perSecond)) {
+			if (!asker.budget.take(now, perSecond, first)) {
 				overBudget++;
 				continue;
 			}
@@ -129,7 +135,9 @@ public final class DhGroundServer {
 			pool = Executors.newFixedThreadPool(threads, r -> {
 				Thread t = new Thread(r, "radaraddon-dh-ground-" + n.incrementAndGet());
 				t.setDaemon(true);
-				t.setPriority(Thread.NORM_PRIORITY - 1);
+				// (DH-B2-P0, PL-025 H2b: below normal, Windows really gives these threads less time, and on a busy server so little
+				// that a tile could take seconds; the client then fell silent. They are few (`threads`) and only ask the generator.)
+				t.setPriority(Thread.NORM_PRIORITY);
 				return t;
 			});
 		}
@@ -162,6 +170,7 @@ public final class DhGroundServer {
 	public static void onServerTick(TickEvent.ServerTickEvent e) {
 		if (e.phase != TickEvent.Phase.END || ASKERS.isEmpty()) return;
 		tick++;
+		if (tick % 20 == 0) RATE.sample(System.nanoTime(), made.get(), sent, overBudget + outOfRange);
 		List<DhGroundTile> batch = new ArrayList<>(DhGroundTilesPacket.MOST);
 		for (Iterator<Map.Entry<ServerPlayer, DhGroundAsker>> it = ASKERS.entrySet().iterator(); it.hasNext(); ) {
 			Map.Entry<ServerPlayer, DhGroundAsker> at = it.next();
@@ -190,6 +199,7 @@ public final class DhGroundServer {
 	public static void onServerStopped(ServerStoppedEvent e) {
 		ASKERS.clear();
 		WORLDS.clear();
+		RATE.forget();
 		if (pool != null) pool.shutdownNow();
 		pool = null;
 	}
@@ -206,7 +216,8 @@ public final class DhGroundServer {
 		long n = made.get();
 		int kept = 0;
 		for (DhGroundWorld w : WORLDS.values()) kept += w.tiles.size();
-		return String.format(Locale.ROOT, "[DhGround] %s; tiles worked out %d (%.1f ms each, failed %d, in the making %d, kept %d, %d of them with no ground at all: the bottom of the world is not solid there); sent %d (%d of them known already); not answered: over the allowance %d, out of range %d, no ground to be had in that world %d; players asking %d",
-			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", n, n == 0 ? 0 : nanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, empty.get(), sent, known, overBudget, outOfRange, noGround, ASKERS.size());
+		double[] r = RATE.perSecond();
+		return String.format(Locale.ROOT, "[DhGround] %s; last 10 s a second: worked out %.1f, sent %.1f, not answered %.1f; tiles worked out %d (%.1f ms each, failed %d, in the making %d, kept %d, %d of them with no ground at all: the bottom of the world is not solid there); sent %d (%d of them known already); not answered: over the allowance %d, out of range %d (%d of them riding), no ground to be had in that world %d; players asking %d",
+			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", r[0], r[1], r[2], n, n == 0 ? 0 : nanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, empty.get(), sent, known, overBudget, outOfRange, outOfRangeRiding, noGround, ASKERS.size());
 	}
 }

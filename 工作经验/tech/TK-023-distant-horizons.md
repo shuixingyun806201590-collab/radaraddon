@@ -32,13 +32,14 @@
 - 充当 DH 的生成器（`registerWorldGeneratorOverride`，要在第一个服务器 tick 就登记，晚 10 秒不生效）→ 每秒 140–320 个粗糙区块，是它自己的十倍，但 DH 按“近的先要”，250 m/s 时仍在身后。只适合没人飞时灌数据。
 - 低精度生成（DH 的实验开关，`API_DATA_SOURCES`）→ DH 每秒只来要 7–20 片且多数是最细一档；生成器声明“只会粗的”则被拒（`does not meet requiredDataDetail level`）。数据点三处易错：高度不能为 0、Y 从世界最低处算、每个点的精度填 0。
 - 8 格一格的方块、更宽更远的航道 → 一片 57–83 ms，算不过来。16 格、前 14 左右 6 是量出来能跟上的。
-- 每片先问 DH 再向服务端要，画着的片定时全部重问 → 问询线程堵死 / DH 忙时一等 5 秒，前方不出地面。
+- 每片先问 DH 再向服务端要，画着的片定时全部重问 → 问询线程堵死 / DH 忙时一等 5 秒，前方不出地面。只在“DH 近来多答有”时先等也不行（DH-B2-P0）：专用服预生成区正是 DH 库最忙处。
+- 连问 N 片没答就歇 60 s、算片线程 `NORM-1` → Windows 忙服上线程吃不到 CPU，客户端反复歇一分钟（PL-025 H2b）；现为 10 s 零回答才歇 10 s、线程 `NORM`。
 - 测试服里每 tick 把玩家传送 12.5 格来模拟飞行 → Forge 的 `Entity.setPosRaw` 会同步生成玩家落进去的区块，服务器只剩 3–5 TPS，和 DH、和被测代码都无关。联机测高速只移动客户端镜头。
 - 航道按“沿航向的行列取整到片”来列 → 斜着飞时有的片列两次、有的漏掉（地面上一个 128 格的洞）。要按“片中心是否落在航道矩形里”来取。
 
 ## 回归保护
 - `tools/ai/test_dh_settings.py`（17 项）：设值只走 `setApiValue`、不允许的项不碰、停服收回、数值夹在上下限内。
-- `tools/ai/test_dh_ground.py`（26 项）：航道 52 个方向不漏不重、速度估计、额度、片的几何、没有地面的格。
+- `tools/ai/test_dh_ground.py`（38 项）：航道 52 个方向不漏不重、速度估计、额度（含起始一条航道）、片的几何、没有地面的格、“歇”规则（10 s 无回答歇 10 s）、10 s 速率。
 - 容器台架：`tools/ai/vspeed2/dhground/README.md`。日志行：`[DhCompanion] looking after…`、`[DhGround] Distant Horizons found…`；命令 `/radar_dh`、`/radar_dhground`、`/radar_dhground_client`。
 
 ## 复发记录
