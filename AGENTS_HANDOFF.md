@@ -37,7 +37,7 @@
 
 - ROT-1/2b 转管炮 / Claude（session_01AcTM7RjSDSZTMqMEwsj7fz）：[ROT-2b](docs/ai/tasks/2026-11-17-rot2b-giant-rotary-impl.md) 巨型转管炮与 ROT-1 模型 11-19 已合（用户“现在就合线”，未审、未 Gradle；音效取自他游戏，用户自担风险）；共享只追加 RadarAddonMod 一行、lang、pickaxe、mixins 一项、MountReload 4 行、TAOV 名单一项、sounds.json。
 - PA-5/Claude：[卡](docs/ai/tasks/2026-11-23-pa5-transport-para-cas.md)已推待合
-- VAPOR-1/Claude：[卡](docs/ai/tasks/2026-11-23-vapor1-wing-detect-preview.md) +[1b](docs/ai/tasks/2026-11-23-vapor1b-multi-part-aircraft.md)+[2](docs/ai/tasks/2026-11-23-vapor2-sheet-vortex-look.md) `feat/vapor-1` 容器已验，实机待验；owner client/vapor/*
+- VAPOR/Claude：[1](docs/ai/tasks/2026-11-23-vapor1-wing-detect-preview.md)+[1b](docs/ai/tasks/2026-11-23-vapor1b-multi-part-aircraft.md)+[2](docs/ai/tasks/2026-11-23-vapor2-sheet-vortex-look.md) `feat/vapor-1` 容器已验，实机待验；owner client/vapor/*
 - LOADER-OPEN-1/Opus(session_01AcTM7PqN6yE5H3AJw9p3Lq)：[卡](docs/ai/tasks/2026-11-23-loader-open-1.md) `feat/loader-open-1`；文件见卡头+CrewAmmoPort、ScopeTaovBridge(+Inner,只追加)、ai/ground GroundTurretMount 1 处、新 CrewLoad*
 
 ## 发布
