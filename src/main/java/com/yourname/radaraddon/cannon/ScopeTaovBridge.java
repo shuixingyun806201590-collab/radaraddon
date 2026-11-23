@@ -94,29 +94,33 @@ public final class ScopeTaovBridge {
 
     public static boolean isControllerClaimed(Level level, BlockPos controllerPos) {
         if (level == null || controllerPos == null) return false;
-        String k = controllerKey(CannonScopeAttachments.dimKey(level), controllerPos);
-        return BY_CONTROLLER.containsKey(k) || LOAD_HOLD.containsKey(k);
+        return BY_CONTROLLER.containsKey(controllerKey(CannonScopeAttachments.dimKey(level), controllerPos)) || loadHeldController(level, controllerPos);
     }
 
     @Nullable
     public static BlockPos claimedMountFor(Level level, BlockPos controllerPos) {
         if (level == null || controllerPos == null) return null;
         // LOADER-OPEN-1: held for a loading window - no mount is steered (the hold zeroes every linked mount, the scope's too)
-        if (LOAD_HOLD.containsKey(controllerKey(CannonScopeAttachments.dimKey(level), controllerPos))) return null;
+        if (loadHeldController(level, controllerPos)) return null;
         Claim c = BY_CONTROLLER.get(controllerKey(CannonScopeAttachments.dimKey(level), controllerPos));
         return c == null ? null : c.mount();
     }
 
     // ---- LOADER-OPEN-1 (card 3.3 r2, ladder level 1): an open autoloader pauses the TAOV controllers laying its gun ----
 
-    /** Controller key -> the autoloader guns holding it for a loading window; mount key -> the same (scope steering refused). */
-    static final Map<String, java.util.Set<Object>> LOAD_HOLD = new ConcurrentHashMap<>();
-    static final Map<String, java.util.Set<Object>> LOAD_MOUNTS = new ConcurrentHashMap<>();
+    /**
+     * Controller key -> (autoloader gun -> game tick last renewed); mount key -> the same (scope steering refused). A hold is a
+     * lease (review 2 #1): it counts only while renewed within {@link com.yourname.radaraddon.crew.backend.CrewAutoloaderRules#HOLD_LEASE}
+     * ticks, so a window that ends without its resume (a save taken in it, a server stop) frees TAOV by itself; the tables are
+     * also cleared when the server stops.
+     */
+    static final Map<String, Map<Object, Long>> LOAD_HOLD = new ConcurrentHashMap<>();
+    static final Map<String, Map<Object, Long>> LOAD_MOUNTS = new ConcurrentHashMap<>();
     private static boolean loadWarned;
 
     /**
      * Holds every TAOV cannon controller linked to {@code mount} for {@code holder} (the existing scope hold: TAOV's
-     * tickRotation is cancelled and the linked mounts' interface speeds zeroed by MixinCannonControllerScopeHold). Idempotent.
+     * tickRotation is cancelled and the linked mounts' interface speeds zeroed by MixinCannonControllerScopeHold), renewed now.
      * Returns the controllers held; 0: none linked / no TAOV; -1: the scan failed (WARN once; the caller writes last instead).
      */
     public static int pauseForLoad(ServerLevel yard, BlockPos mount, Object holder) {
@@ -124,8 +128,9 @@ public final class ScopeTaovBridge {
         try {
             java.util.List<BlockPos> ctrls = ScopeTaovBridgeInner.linkedControllers(yard, mount);
             String dim = CannonScopeAttachments.dimKey(yard);
-            for (BlockPos c : ctrls) LOAD_HOLD.computeIfAbsent(controllerKey(dim, c), k -> ConcurrentHashMap.newKeySet()).add(holder);
-            if (!ctrls.isEmpty()) LOAD_MOUNTS.computeIfAbsent(controllerKey(dim, mount), k -> ConcurrentHashMap.newKeySet()).add(holder);
+            long now = yard.getGameTime();
+            for (BlockPos c : ctrls) LOAD_HOLD.computeIfAbsent(controllerKey(dim, c), k -> new ConcurrentHashMap<>()).put(holder, now);
+            if (!ctrls.isEmpty()) LOAD_MOUNTS.computeIfAbsent(controllerKey(dim, mount), k -> new ConcurrentHashMap<>()).put(holder, now);
             return ctrls.size();
         } catch (Throwable t) {
             if (!loadWarned) {
@@ -136,18 +141,48 @@ public final class ScopeTaovBridge {
         }
     }
 
-    /** Releases everything {@code holder} held (every exit path of a loading window calls it). */
-    public static void resumeLoad(Object holder) {
+    /** Renews every hold of {@code holder} at {@code now} (each window tick). */
+    public static void renewLoad(Object holder, long now) {
         if (holder == null) return;
-        for (Map<String, java.util.Set<Object>> m : java.util.List.of(LOAD_HOLD, LOAD_MOUNTS)) {
-            m.values().forEach(s -> s.remove(holder));
-            m.values().removeIf(java.util.Set::isEmpty);
+        for (Map<String, Map<Object, Long>> m : java.util.List.of(LOAD_HOLD, LOAD_MOUNTS)) {
+            for (Map<Object, Long> h : m.values()) h.computeIfPresent(holder, (k, v) -> now);
         }
     }
 
-    /** The mount is in an autoloader's loading window (its TAOV controllers held). */
+    /** Releases everything {@code holder} held (every exit path of a loading window calls it). */
+    public static void resumeLoad(Object holder) {
+        if (holder == null) return;
+        for (Map<String, Map<Object, Long>> m : java.util.List.of(LOAD_HOLD, LOAD_MOUNTS)) {
+            m.values().forEach(h -> h.remove(holder));
+            m.values().removeIf(Map::isEmpty);
+        }
+    }
+
+    /** The server stopped: no hold survives it. */
+    public static void clearLoad() {
+        LOAD_HOLD.clear();
+        LOAD_MOUNTS.clear();
+    }
+
+    /** A live (renewed) hold under {@code key}; stale holders are dropped. */
+    private static boolean live(Map<String, Map<Object, Long>> m, String key, long now) {
+        Map<Object, Long> h = m.get(key);
+        if (h == null) return false;
+        h.values().removeIf(t -> !com.yourname.radaraddon.crew.backend.CrewAutoloaderRules.holdLive(now, t));
+        if (h.isEmpty()) {
+            m.remove(key, h);
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean loadHeldController(Level level, BlockPos controllerPos) {
+        return live(LOAD_HOLD, controllerKey(CannonScopeAttachments.dimKey(level), controllerPos), level.getGameTime());
+    }
+
+    /** The mount is in an autoloader's loading window (its TAOV controllers held, lease live). */
     public static boolean loadHeld(Level level, BlockPos mount) {
-        return level != null && mount != null && LOAD_MOUNTS.containsKey(controllerKey(CannonScopeAttachments.dimKey(level), mount));
+        return level != null && mount != null && live(LOAD_MOUNTS, controllerKey(CannonScopeAttachments.dimKey(level), mount), level.getGameTime());
     }
 
     public static boolean shouldSkipScheduleAim(Object ctrlBe) {

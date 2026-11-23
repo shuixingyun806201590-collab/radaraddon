@@ -104,6 +104,11 @@ public final class CrewLoadGunMount implements CrewLoadGun {
     }
 
     @Override
+    public void renew(long now) {
+        com.yourname.radaraddon.cannon.ScopeTaovBridge.renewLoad(this, now);
+    }
+
+    @Override
     public void resume() {
         com.yourname.radaraddon.cannon.ScopeTaovBridge.resumeLoad(this);
     }

@@ -164,6 +164,8 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
     private int fightCount, ladderUsed;
     boolean waitOnly;
     private long releaseAt = Long.MIN_VALUE;
+    /** Review 2: the elevation going back to origPitch step by step after the window (nobody controls the gun). */
+    private boolean restoring;
     /** The gun's elevation still-counter and last reading; the bore last tick (a shot = ready -> empty). */
     private int still;
     private double lastPitch = Double.NaN;
@@ -298,7 +300,8 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             boolean chargeOnly = bore == CrewAutoloaderRules.BORE_SHOT;
             // T-90 cassettes: a full cycle takes a cassette holding the chosen kind AND its charge; a charge-only one any cassette with a charge
             int c = !ok ? -1 : CrewAutoloaderRules.nextCell(chargeOnly ? charges() : wanted(he ? CrewAmmoRules.HE : CrewAmmoRules.AP), under);
-            boolean starting = ok && CrewAutoloaderRules.mayStart(true, bore, c >= 0 && !chargeOnly, c >= 0);
+            boolean starting = ok && CrewAutoloaderRules.mayStart(true, bore, c >= 0 && !chargeOnly, c >= 0)
+                    && CrewAutoloaderRules.ringMayStart(gun != null && servesGun(gun.gun()));   // invariant 6: an open carousel has it
             if (!starting) {                                                // user 11-18: the stores refill only an idle carousel
                 refill(ring, now, false);
                 return;
@@ -413,6 +416,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         CrewSeats.log("autoloader %s: unbound from the gun at %s - %s", worldPosition.toShortString(), open.at().toShortString(), why);
         open = null;
         win = false;
+        restoring = false;
         waitOnly = false;
         ownerNow = -1;
         hint = 0;
@@ -552,9 +556,24 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         }
         if (phase == CrewAutoloaderRules.IDLE) {
             if (g == null) return;
+            if (now % CrewAutoloaderRules.BIND_EVERY == 0 && ringServes(g)) {   // invariant 6: give way to a turret's own carousel
+                unbind("a turret's own carousel serves this gun now");
+                return;
+            }
             if (handBackDue) {                                              // a save taken in the window: the old elevation back once
                 handBackDue = false;
-                if (CrewAutoloaderRules.handBack(ownerNow)) CrewLoadPitchTick.queue(g, origPitch);
+                restoring = CrewAutoloaderRules.handBack(ownerNow) && Double.isFinite(origPitch);
+            }
+            if (restoring) {                                                // review 2: back to the old elevation, 1.5 deg a tick
+                double p0 = g.pitchDeg();
+                if (!CrewAutoloaderRules.handBack(ownerNow) || !Double.isFinite(origPitch) || Math.abs(p0 - origPitch) < 1e-3) {
+                    restoring = false;
+                    releaseAt = now + 1;
+                    CrewSeats.log("autoloader %s: elevation handed back at %.2f (old %.2f, owner %d)", worldPosition.toShortString(), p0, origPitch, ownerNow);
+                } else {
+                    CrewLoadPitchTick.queue(g, CrewAutoloaderRules.layStep(p0, origPitch));
+                    return;
+                }
             }
             openCheck(sl);
             boolean chargeOnly = bore == CrewAutoloaderRules.BORE_SHOT;
@@ -594,6 +613,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         // ---- a cycle runs; r2: in the window the elevation is ours, whoever controls the gun
         String why = null;
         if (g == null || qb == null) why = "the gun is gone or changed";
+        if (why == null && ringServes(g)) why = "a turret's own carousel serves this gun now (invariant 6: this one gives way)";
         if (why == null && win) {                                           // ladder level 3: pushed off the loading angle too long
             fightCount = CrewAutoloaderRules.fight(fightCount, arrived, pitch, angle);
             if (Double.isFinite(pitch) && Math.abs(pitch - angle) <= CrewAutoloaderRules.ANGLE_TOL) arrived = true;
@@ -691,6 +711,7 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
             closeWindow(g, "window over");
         }
         if (!win || g == null) return;
+        g.renew(now);                                                       // the TAOV hold is a lease (review 2 #1)
         if (ownerNow == CrewAutoloaderRules.OWNER_TAOV || ownerNow == CrewAutoloaderRules.OWNER_PLAYER) {
             if (ladderUsed == 2 && g.pause() > 0) ladderUsed = 1;          // a controller linked since the window opened
         }
@@ -712,10 +733,10 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         CrewLoadPitchTick.cancel(g);
         g.resume();
         boolean back = CrewAutoloaderRules.handBack(ownerNow) && Double.isFinite(origPitch) && g.alive();
-        if (back) CrewLoadPitchTick.queue(g, origPitch);
-        releaseAt = level == null ? Long.MIN_VALUE : level.getGameTime() + 60;
+        restoring = back;                                                   // stepped back while idle (review 2), else let go now
+        releaseAt = back || level == null ? Long.MIN_VALUE : level.getGameTime() + 1;
         CrewSeats.log("autoloader %s: loading window closes (%s; owner %d, %s; elevation writes so far %d)", worldPosition.toShortString(), why, ownerNow,
-                back ? String.format(java.util.Locale.ROOT, "elevation back to %.2f once", origPitch) : "left to the owner", g.writes());
+                back ? String.format(java.util.Locale.ROOT, "elevation back to %.2f step by step", origPitch) : "left to the owner", g.writes());
     }
 
     /** r2 (invariant 5 + 3.3): this gun is in an open autoloader's loading window now (the crew's own laying pauses). */
@@ -723,6 +744,12 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         if (gun == null) return false;
         CrewAutoloaderBlockEntity be = BY_GUN.get(gun);
         return be != null && be.liveFor(gun) && be.win;
+    }
+
+    /** Invariant 6 (review 2 #2): our trunnion gun is now also served by its turret's own (ring) carousel. */
+    private boolean ringServes(@Nullable CrewLoadGun g) {
+        if (!(g instanceof CrewLoadGunTrunnion t) || level == null) return false;
+        return CrewAutoloaderRules.openYields(of(com.yourname.radaraddon.turret.TurretFrames.ringAt(level, t.at())) != null);
     }
 
     /** ALIGN: the head turns from where it is to straight behind the gun's yaw now. */
@@ -872,6 +899,9 @@ public final class CrewAutoloaderBlockEntity extends BlockEntity {
         ItemStack s = inv.getStackInSlot(slot);
         if (s.isEmpty()) return false;
         int before = CrewQfBreech.bore(qb);
+        // review (LOADER-OPEN-1 C): a projectile only into an empty bore, a charge only onto a projectile - a charge pushed into
+        // an empty chamber reads UNKNOWN (not "taken") and would stay both in the gun and in its cell
+        if (!CrewAutoloaderRules.mayRam(before, charge)) return false;
         boolean in = CrewQfBreech.load(qb, s.copy());
         int after = CrewQfBreech.bore(qb);
         tries++;

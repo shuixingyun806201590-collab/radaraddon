@@ -98,6 +98,10 @@ public final class CrewLoadGunTrunnion implements CrewLoadGun {
     public void resume() {
     }
 
+    @Override
+    public void renew(long now) {
+    }
+
     /** As the ring path: {@code command(CREW)}; refused while a hand holds the lease (then the window's fight rule decides). */
     @Override
     public boolean writePitch(double deg) {

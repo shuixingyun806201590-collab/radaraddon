@@ -582,6 +582,27 @@ public final class CrewAutoloaderRules {
         return ladder == 1 || owner == OWNER_NONE ? layStep(pitch, angle) : angle;
     }
 
+    /** r2 review 2 #1: a TAOV hold is a lease - renewed every window tick, void once not renewed for this many ticks. */
+    public static final int HOLD_LEASE = 5;
+
+    public static boolean holdLive(long now, long renewedAt) {
+        return now - renewedAt <= HOLD_LEASE;
+    }
+
+    /** Review #3: ram a projectile only into an empty bore, a charge only onto a projectile (else nothing is pushed this tick). */
+    public static boolean mayRam(int bore, boolean charge) {
+        return charge ? bore == BORE_SHOT : bore == BORE_EMPTY;
+    }
+
+    /** Review #2 (invariant 6): an open carousel gives the gun up to a turret's own carousel; a turret's carousel never starts while an open one serves it. */
+    public static boolean openYields(boolean ringCarousel) {
+        return ringCarousel;
+    }
+
+    public static boolean ringMayStart(boolean openServes) {
+        return !openServes;
+    }
+
     /** Ladder level actually used: 1 = TAOV paused (controllers held), 2 = written last each tick (no pause entry / nothing to pause). */
     public static int ladder(int paused) {
         return paused > 0 ? 1 : 2;

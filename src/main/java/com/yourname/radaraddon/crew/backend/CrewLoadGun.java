@@ -44,6 +44,9 @@ public interface CrewLoadGun {
 
     void resume();
 
+    /** Renew the pause (a lease, review 2 #1) - every window tick. */
+    void renew(long now);
+
     /** One elevation write toward {@code deg} (called at the end of the server tick, after every other writer); false: refused. */
     boolean writePitch(double deg);
 

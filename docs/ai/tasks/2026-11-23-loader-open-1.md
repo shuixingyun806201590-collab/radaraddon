@@ -151,9 +151,16 @@
 6. 一炮一台：`BY_GUN` + `mayBind`。
 7. 读不到：`pauseForLoad` 失败时 WARN 一次并返回 -1 → 落到第 2 级；炮读不到 → 中止并解绑。
 
+### 6.3b 第 2 轮审查修改（`feat/loader-open-1` 第 3 次推送）
+- **必改 1：TAOV 暂停改成租约**。`ScopeTaovBridge.LOAD_HOLD / LOAD_MOUNTS` 改为"持有者 → 最后续租的游戏刻"。窗口内每刻 `gun.renew(now)` 续租；`isControllerClaimed / claimedMountFor / loadHeld` 只认 `CrewAutoloaderRules.holdLive`（距上次续租 ≤ `HOLD_LEASE`=5 刻），过期条目查询时顺手删掉。`CrewLoadPitchTick.onServerStopped`（`ServerStoppedEvent`）清空两张表和待写队列。
+- **必改 2：不变量 6**。环形路径开始装填前要满足 `ringMayStart(!servesGun(gun.gun()))`；独立模式绑着耳轴时，若该耳轴的炮塔上出现了环形装弹机（`ringServes`）：空闲时每 20 刻查一次并解绑，周期中每刻查、发现即中止（弹匣先降）。
+- **必改 3：`ramOpen` 前置**：调 `CrewQfBreech.load` 之前先过 `CrewAutoloaderRules.mayRam(before, charge)`——弹头只在 `BORE_EMPTY` 推，药筒只在 `BORE_SHOT` 推，否则这一刻不推。环形路径同样走这里。
+- **建议 1：我方地面 AI 让出**。`ai/ground/gun/GroundTurretMount.layMount` 在窗口内（`CrewAutoloaderBlockEntity.windowOn(poce)`）把方位、俯仰接口转速都置 0（方位也停：转动超过 2° 会中止装填），窗口后照常；车组走 `GroundGunBackend.loading()`。
+- **建议 2：交还改为平滑**。无人控制时 `closeWindow` 置 `restoring`，空闲时每刻 1.5° 走回原角，到位停手；期间有人接手就立即停。有占用者时不写。
+
 ### 6.4 离线（`python3 tools/ai/test_crew_rules.py`）
-- 工作树：`RESULT pass=504 fail=0`、`GUARDS open pass`、STUBS PASS 7/7。r2 用例：窗口范围、开关成对、交还只在无人控制时；仿真"驱动方每刻往 25° 拉"四种情形：可暂停（第 1 级）装上；弱驱动 0.3°/刻（第 2 级）装上；强驱动 4°/刻且不可暂停 → 中止、不推弹、落到第 3 级；无人控制只回写一次原角。各情形都是暂停 / 恢复成对、窗口外写入 0、弹数守恒，窗口后驱动方把炮拉回目标角。
-- `--mutate`：`MUTATIONS killed=177/177`（本卡 10 个：窗口外写俯仰、中止不恢复 TAOV、互抢不中止、炮转走不降、递回判被拒、绑定两台、3×3 收大弹、读档删弹、列高 1–3、机头走长路）。`workspace.py check` PASS。
+- 工作树（第 3 次推送）：`RESULT pass=512 fail=0`；新增租约过期、推弹前置（含"空膛推药筒不复制"）、环形 / 独立互斥用例，仿真改成平滑交还。原第 2 次推送为 `pass=504`、`GUARDS open pass`、STUBS PASS 7/7。r2 用例：窗口范围、开关成对、交还只在无人控制时；仿真"驱动方每刻往 25° 拉"四种情形：可暂停（第 1 级）装上；弱驱动 0.3°/刻（第 2 级）装上；强驱动 4°/刻且不可暂停 → 中止、不推弹、落到第 3 级；无人控制只回写一次原角。各情形都是暂停 / 恢复成对、窗口外写入 0、弹数守恒，窗口后驱动方把炮拉回目标角。
+- `--mutate`：`MUTATIONS killed=180/180`（本卡 13 个：不续租仍停、任意炮膛都推、环形不避独立，以及窗口外写俯仰、中止不恢复 TAOV、互抢不中止、炮转走不降、递回判被拒、绑定两台、3×3 收大弹、读档删弹、列高 1–3、机头走长路）。`workspace.py check` PASS。
 
 ### 6.5 编译 / 容器 / 实机
 - 编译：**未编译**（容器无 libs）。
@@ -161,6 +168,8 @@
 - 运行待验：7–16 全部；TAOV 真时序只有实机 14 能验（替身验不出）。
 
 ## 7 风险与未知
+- 窗口内同一台 TAOV 控制器链着的其它炮也会停转（借用炮镜那套暂停的副作用），时长约 3–15 秒。审查已接受；多炮挂在一台控制器上时能不能接受，由用户在实机第 14 项看后决定。
+- 我方地面 AI 在窗口内连方位也停（转动超过 2° 会让装填中止）。
 - CBC 炮座的俯仰如果每刻由动力重算，"接管"只能通过它自己提供的入口做；没有入口就退到只等不抢（3.3 末条），玩家体验会变成"要自己把炮放平"。这是可接受的退路，不是失败。
 - TAOV 没有可调的暂停入口时只能"后写为准"，是否抖取决于两边在一刻里的先后；容器台用替身验不出真 TAOV 的时序，验收 14 是唯一的真验证。抖的话落到第 3 级，再由用户定要不要另卡动 TAOV 一侧。
 - 炮身越长，炮尾离转盘越远，3 格的限制可能把常见的长炮挡在外面；限制值是常量，实机后可调。

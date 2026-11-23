@@ -243,6 +243,11 @@ public final class GroundTurretMount implements GroundTurretPort {
 		double my = m.taov$getYaw(), mp = m.taov$getPitch();
 		double[] v = servo.step(my, mp, Math.toDegrees(w.y), flip);
 		if (level.getGameTime() < jamUntil) v[0] = 0.0;   // GV-11: turret ring jammed by a hit (GroundTurretArmor)
+		// LOADER-OPEN-1 r2: an open autoloader's loading window has this gun - the AI holds still (yaw too: a turn aborts the load)
+		if (com.yourname.radaraddon.crew.backend.CrewAutoloaderBlockEntity.windowOn(poce)) {
+			v[0] = 0.0;
+			v[1] = 0.0;
+		}
 		CannonMountInterfaceBlockEntity yawIf = m.taov$getYawInterface(), pitchIf = m.taov$getPitchInterface();
 		if (yawIf != null) yawIf.setSpeed((float) v[0]);
 		if (pitchIf != null) pitchIf.setSpeed((float) v[1]);

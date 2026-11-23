@@ -29,6 +29,13 @@ public final class CrewLoadPitchTick {
         PENDING.remove(gun);
     }
 
+    /** Review 2 #1: nothing held or queued survives the server (block entities need not see setRemoved on a stop). */
+    @SubscribeEvent
+    public static void onServerStopped(net.minecraftforge.event.server.ServerStoppedEvent e) {
+        PENDING.clear();
+        com.yourname.radaraddon.cannon.ScopeTaovBridge.clearLoad();
+    }
+
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent e) {
         if (e.phase != TickEvent.Phase.END || PENDING.isEmpty()) return;
