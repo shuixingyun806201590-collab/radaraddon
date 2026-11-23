@@ -15,7 +15,7 @@ public final class DhGroundQuiet {
 	public static final long WINDOW = 10_000_000_000L, QUIET = 10_000_000_000L;
 	public static final int GROUNDLESS = 240;
 	/** ns: the first ask since the last answer (MIN_VALUE: none owed); until when nothing is asked. */
-	private long owedSince = Long.MIN_VALUE, until = Long.MIN_VALUE;
+	private long owedSince = Long.MIN_VALUE, until = Long.MIN_VALUE, lastAsked = Long.MIN_VALUE;
 	private int groundless;
 	/** Times it fell silent, for the status line. */
 	public long silences;
@@ -23,6 +23,7 @@ public final class DhGroundQuiet {
 	/** Tiles were asked for now. */
 	public void asked(long now) {
 		if (owedSince == Long.MIN_VALUE) owedSince = now;
+		lastAsked = now;
 	}
 
 	/** An answer came (any, with ground or without). */
@@ -46,7 +47,8 @@ public final class DhGroundQuiet {
 	public boolean may(long now) {
 		if (owedSince != Long.MIN_VALUE && now - owedSince >= WINDOW) {
 			owedSince = Long.MIN_VALUE;
-			silence(now);
+			// (AIRC review: only while it is still asking; asks left unanswered and then a long stop, and that is no reason to fall silent now)
+			if (now - lastAsked < WINDOW) silence(now);
 		}
 		return now >= until;
 	}
@@ -61,7 +63,7 @@ public final class DhGroundQuiet {
 	}
 
 	public void forget() {
-		owedSince = until = Long.MIN_VALUE;
+		owedSince = until = lastAsked = Long.MIN_VALUE;
 		groundless = 0;
 	}
 }
