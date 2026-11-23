@@ -1,0 +1,225 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import net.minecraft.client.Minecraft;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.io.FileWriter;
+import java.io.PrintWriter;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.Map;
+
+/**
+ * DH-B2 rough-ground screenshot bench, single player (-Ddhp2.on=true). From START s after joining, the camera alone (an
+ * armour stand, the player stays) flies along +x at -Ddhp2.cam blocks a second (250), 264 high, pitch 22 for FLY s (40).
+ * Every 10 s of flight a screenshot ahead (pitch 22) and one a second later looking down (pitch 60). Every 10 s from joining:
+ * the client's and the server's /radar_dhground status lines and, by reflection on DhGroundClient's tiles, drawn tiles by tier
+ * and how far ahead of the camera drawn rough ground reaches (works for the old build too). Lines go to dhp2.log.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class DhP2Test {
+	static final boolean ON = Boolean.getBoolean("dhp2.on");
+	static final int CAM = Integer.getInteger("dhp2.cam", 250), START = Integer.getInteger("dhp2.start", 40), FLY = Integer.getInteger("dhp2.fly", 40);
+	/** Compass heading: 0 north (-z), 90 east (+x), 180 south (+z), 270 west. */
+	static final int HEADING = Integer.getInteger("dhp2.heading", 90);
+	static final double DX = Math.sin(Math.toRadians(HEADING)), DZ = -Math.cos(Math.toRadians(HEADING));
+	static final String TAG = System.getProperty("dhp2.tag", "run"), WHICH = System.getProperty("dhp2.which", "after");
+	/** Pitch of the close-up a second after each picture ahead (30: the ground some 450 m ahead from 264 high). */
+	static final float CLOSE = Integer.getInteger("dhp2.close", 30);
+	private static long joined = -1, camAt;
+	private static int said, shotA, shotD;
+	private static float pitch = 22;
+	private static double camX, camZ;
+	private static net.minecraft.world.entity.Entity camera;
+	private static PrintWriter log;
+	private static final java.util.Set<String> diagDone = new java.util.HashSet<>();
+
+	private DhP2Test() {
+	}
+
+	static synchronized void say(String s) {
+		try {
+			if (log == null) log = new PrintWriter(new FileWriter("dhp2.log", false), true);
+			log.println(s);
+		} catch (Exception e) {
+			// bench
+		}
+		RadarAddonMod.LOGGER.info("[DHP2] " + s);
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!ON || e.phase != TickEvent.Phase.END || mc.player == null || mc.level == null) return;
+		long now = System.nanoTime();
+		if (joined < 0) {
+			joined = now;
+			say("JOINED at " + mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ());
+			// (the player stays at spawn, maybe in water: creative so it does not drown; no GUI in the pictures)
+			net.minecraft.client.server.IntegratedServer srv = mc.getSingleplayerServer();
+			if (srv != null) srv.execute(() -> srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "gamemode creative @a"));
+			mc.options.hideGui = true;
+			if (Boolean.getBoolean("dhp2.probe") && srv != null) srv.execute(() -> probe(srv.overworld()));
+		}
+		double s = (now - joined) / 1e9, f = s - START;
+		if (f >= 0 && f <= FLY + 2) {
+			if (camera == null || camera.level() != mc.level) {
+				camera = new net.minecraft.world.entity.decoration.ArmorStand(mc.level, mc.player.getX(), 264, mc.player.getZ());
+				camX = mc.player.getX();
+				camZ = mc.player.getZ();
+				camAt = now;
+				mc.setCameraEntity(camera);
+				say("CAMERA flies from " + (int) camX + " " + (int) camZ + " at " + CAM + " b/s");
+			}
+			if (f <= FLY) {
+				camX += DX * CAM * (now - camAt) / 1e9;
+				camZ += DZ * CAM * (now - camAt) / 1e9;
+			}
+			camAt = now;
+			// a look down for a second after each screenshot ahead
+			pitch = shotA > shotD && f - 10 * shotA > 0.4 ? CLOSE : 22;
+			camera.setOldPosAndRot();
+			camera.moveTo(camX, 264, camZ, HEADING - 180f, pitch);
+			if (f >= 10 * (shotA + 1) && shotA < FLY / 10) {
+				shotA++;
+				grab(mc, String.format("sp_%dms_t%02ds_heading%03d_%s.png", CAM, 10 * shotA, HEADING, WHICH));
+			} else if (shotD < shotA && f >= 10 * shotA + 1.2) {
+				shotD++;
+				grab(mc, String.format("sp_%dms_t%02ds_heading%03d_%s_closeup.png", CAM, 10 * shotD, HEADING, WHICH));
+			}
+		}
+		// -Ddhp2.diag=15,20,25: seconds of flight at which DhP2Diag samples the client's tiles across the way ahead
+		for (String w : System.getProperty("dhp2.diag", "").split(",")) {
+			if (w.isEmpty() || f < Integer.parseInt(w) || !diagDone.add(w)) continue;
+			var at = mc.gameRenderer.getMainCamera().getPosition();
+			try {
+				// (by reflection: DhP2Diag is built in only with DIAG=1, against the current dhground sources)
+				Method run = Class.forName("com.yourname.radaraddon.selftest.DhP2Diag").getDeclaredMethod("run", String.class, double.class, double.class, double.class, double.class, String.class);
+				run.setAccessible(true);
+				run.invoke(null, "t" + w + "s", at.x, at.z, DX, DZ, call("com.yourname.radaraddon.dhground.DhGroundServer", "status"));
+			} catch (Throwable ex) {
+				say("DIAG not built in: " + ex);
+			}
+		}
+		// -Ddhp2.biomes=<s of flight>: the biomes of the drawn rough ground ahead (DhP2Diag.biomes)
+		String bw = System.getProperty("dhp2.biomes", "");
+		if (!bw.isEmpty() && f >= Double.parseDouble(bw) && diagDone.add("biomes")) {
+			var at = mc.gameRenderer.getMainCamera().getPosition();
+			try {
+				Method run = Class.forName("com.yourname.radaraddon.selftest.DhP2Diag").getDeclaredMethod("biomes", String.class, double.class, double.class, double.class, double.class);
+				run.setAccessible(true);
+				run.invoke(null, "t" + bw + "s", at.x, at.z, DX, DZ);
+			} catch (Throwable ex) {
+				say("BIOMES not built in: " + ex);
+			}
+		}
+		if (s >= 10 * (said + 1)) {
+			said++;
+			double cx = mc.gameRenderer.getMainCamera().getPosition().x;
+			say(String.format("STAT %d s (flight %.0f s) camera x %.0f fps %d", (int) s, Math.max(-1, f), cx, mc.getFps()));
+			say("  CLIENT " + call("com.yourname.radaraddon.dhground.client.DhGroundClient", "status"));
+			say("  SERVER " + call("com.yourname.radaraddon.dhground.DhGroundServer", "status"));
+			say("  AHEAD " + ahead(mc.gameRenderer.getMainCamera().getPosition().x, mc.gameRenderer.getMainCamera().getPosition().z));
+		}
+		if (s >= START + FLY + 8) {
+			say("EXIT");
+			mc.stop();
+		}
+	}
+
+	/** Bench: share of ocean biomes along 8 headings, every 250 m out to 12 km, straight from the generator (no chunks). */
+	private static void probe(net.minecraft.server.level.ServerLevel level) {
+		var gen = level.getChunkSource().getGenerator();
+		var sampler = level.getChunkSource().randomState().sampler();
+		for (int h = 0; h < 360; h += 45) {
+			int ocean = 0, n = 0;
+			StringBuilder line = new StringBuilder();
+			for (int d = 250; d <= 12000; d += 250) {
+				int x = (int) (Math.sin(Math.toRadians(h)) * d), z = (int) (-Math.cos(Math.toRadians(h)) * d);
+				var b = gen.getBiomeSource().getNoiseBiome(x >> 2, 16, z >> 2, sampler);
+				boolean o = b.is(net.minecraft.tags.BiomeTags.IS_OCEAN) || b.is(net.minecraft.tags.BiomeTags.IS_RIVER);
+				if (o) ocean++;
+				n++;
+				line.append(o ? '~' : b.is(net.minecraft.tags.BiomeTags.IS_MOUNTAIN) ? '^' : '#');
+			}
+			say(String.format("PROBE heading %03d water %d%% %s", h, 100 * ocean / n, line));
+		}
+	}
+
+	private static void grab(Minecraft mc, String name) {
+		net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), c -> {
+		});
+		say("SHOT " + name + " camera x " + (int) camX + " pitch " + pitch);
+	}
+
+	private static String call(String cls, String m) {
+		try {
+			return String.valueOf(Class.forName(cls).getMethod(m).invoke(null));
+		} catch (Throwable t) {
+			return "n/a: " + t;
+		}
+	}
+
+	/** Drawn tiles by tier, and how far ahead (+x) of the camera the drawn rough ground begins and reaches. */
+	private static String ahead(double cx, double cz) {
+		try {
+			Class<?> client = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundClient");
+			Class<?> tile = Class.forName("com.yourname.radaraddon.dhground.DhGroundTile");
+			Field f = client.getDeclaredField("TILES");
+			f.setAccessible(true);
+			Map<?, ?> tiles = (Map<?, ?>) f.get(null);
+			Method keyTier = null, size;
+			try {
+				keyTier = tile.getMethod("keyTier", long.class);
+			} catch (NoSuchMethodException old) {
+				// one tier of 128 before DH-B2-P2
+			}
+			Method keyX = tile.getMethod("keyX", long.class), keyZ = tile.getMethod("keyZ", long.class);
+			Class<?> shown = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundShown");
+			Field state = shown.getField("state"), group = shown.getField("group");
+			int[] by = new int[8];
+			double[] far = new double[8], nearAhead = new double[8];
+			java.util.Arrays.fill(far, Double.NaN);
+			java.util.Arrays.fill(nearAhead, Double.NaN);
+			int total = 0;
+			java.util.TreeMap<Integer, Integer> hist = new java.util.TreeMap<>();
+			// tiles within 1 km of the way ahead, by state (1 checking 2 wanted 3 asked 4 building 5 shown 6 real ground) and km ahead
+			java.util.TreeMap<String, Integer> way = new java.util.TreeMap<>();
+			for (Map.Entry<?, ?> en : tiles.entrySet()) {
+				Object v = en.getValue();
+				long k = (Long) en.getKey();
+				int tier = keyTier == null ? 1 : (Integer) keyTier.invoke(null, k);
+				int sz = 64 << tier;
+				double mx = (Integer) keyX.invoke(null, k) * (double) sz + sz / 2.0 - cx, mz = (Integer) keyZ.invoke(null, k) * (double) sz + sz / 2.0 - cz;
+				double along = mx * DX + mz * DZ, side = -mx * DZ + mz * DX;
+				int st = state.getInt(v);
+				boolean drawn = st == 5 && group.getLong(v) >= 0;
+				if (Math.abs(side) <= 1000 + sz / 2.0 && along + sz / 2.0 > 0) {
+					way.merge(String.format("%s%d", drawn ? "D" : st == 5 ? "S" : "s" + st, (int) Math.floor(along / 1000)), 1, Integer::sum);
+					if (drawn) {
+						far[tier] = Double.isNaN(far[tier]) ? along + sz / 2.0 : Math.max(far[tier], along + sz / 2.0);
+						double n = Math.max(0, along - sz / 2.0);
+						nearAhead[tier] = Double.isNaN(nearAhead[tier]) ? n : Math.min(nearAhead[tier], n);
+					}
+				}
+				if (!drawn) continue;
+				by[tier]++;
+				total++;
+				hist.merge((int) Math.floor(along / 1000.0), 1, Integer::sum);
+			}
+			StringBuilder b = new StringBuilder("drawn tiles " + total + "; by tier (64/128/256/512)");
+			for (int t = 0; t < 4; t++) b.append(' ').append(by[t]);
+			b.append("; drawn ahead within 1 km of the way (m, nearest..farthest) by tier:");
+			for (int t = 0; t < 4; t++) b.append(String.format(" t%d %.0f..%.0f", t, nearAhead[t], far[t]));
+			b.append("; drawn tiles by km along the heading (centre) ").append(hist);
+			b.append("; on the way ahead by state+km (D drawn, S shown no group, s3 asked, s2 wanted...) ").append(way);
+			return b.toString();
+		} catch (Throwable t) {
+			return "n/a: " + t;
+		}
+	}
+}

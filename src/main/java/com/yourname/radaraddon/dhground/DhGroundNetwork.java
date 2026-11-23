@@ -8,8 +8,8 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** PL-024 B: own channel for rough ground; no main-channel slots (RadarAddonNetwork count unchanged). */
 public final class DhGroundNetwork {
-	/** 1: a client asks for tiles by their place; the server answers with heights and biomes. */
-	public static final String VERSION = "1";
+	/** 1: a client asks for tiles by their place; the server answers with heights and biomes. 2 (DH-B2-P2): tiles of three tiers, a tier byte before each tile in both packets. */
+	public static final String VERSION = "2";
 	public static final String CLIENT_HOOKS = "com.yourname.radaraddon.dhground.client.DhGroundClientHooks";
 	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(new ResourceLocation("radaraddon", "dh_ground"), () -> VERSION, VERSION::equals, VERSION::equals);
 
