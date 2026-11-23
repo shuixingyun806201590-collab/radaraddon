@@ -11,8 +11,6 @@
 - 整合包 / 本会话：三包 SHA `6BA05597…` 59645231 @`9867662c`。合入 Claude ACM `9e499e21`（`/radar_acm` 默认关）、GPT 尾烟 `860fe238`、GPT Oniks VLS `c6478765`；保留 FOX/地形/转弯掉速。seal 过。须双端全退再进。运行待验。专用服未同步。
 - 红外/光电 / Opus：[IR-R1](docs/ai/tasks/2026-10-19-ir-seeker-reset.md)+[R2](docs/ai/tasks/2026-10-19-ir-seeker-r2.md)+[EO-R1](docs/ai/tasks/2026-10-19-eo-reset.md) 待审；旧码 `archive/pre-ir-eo-reset-20261019`。
 - 整合 / Claude：待修[CITY-4](docs/ai/tasks/2026-11-02-city4-dense-harbour.md)M1/M2；[归档](docs/ai/archive/2026-11-02-handoff-archive.md)。
-- 已合待验（IFF-1、BAL-2 等早期项）：明细见[交接归档](docs/ai/archive/2026-11-02-handoff-archive.md)（11-18 移出）。
-- 本会话 / Grok 4.6：R6 已推 `origin/r6-rcws-naming` `28dc557`，已合 integrate `25854d8`，**未部署三包**。隔离 `r6-rcws-test` 用基线 jar 建档再换 R6 jar 读入，无 `laser_targeting_pod` 缺块；6a/b/d/e/f 与 VS 组装仍运行待验。EW-12 复核仍无新类加载崩溃（仅 EW-02 F3+C）。
 - 地面 AI / Claude（session_01AcTM7NdPzJfnZQHKZMHdDT）：GV-21、[CZ-G](docs/ai/tasks/2026-11-15-czg-contest-ground.md) 已合，实机待验。[GV-RG](docs/ai/tasks/2026-11-17-gvrg-real-game-tanks.md) 容器真游戏测 AI 坦克 `feat/gvrg-real-game`：S0 已验；等用户 libs / TAOV 链 jar 与建城会话测试图。
 - 已合待验：[EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机BOOM-1–3/KD-1/[LIFT](docs/ai/tasks/2026-11-03-crane-lift.md)、CITY-6–15+RD-7（ext13、event1）；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md) RIG-0–9+P、[PL-015](docs/ai/plans/PL-015-gantry-crane-20261105.md)龙门吊GAN-1/2/4
 - RADIO/Claude：R6/RW/BP-1已合(radionet4)；CBU-AT/[GA-8b](docs/ai/tasks/2026-11-06-ga8b-cbu-release-lag.md)/[CL-OWN](docs/ai/tasks/2026-11-06-cl-own-cluster-carrier.md)已合
@@ -26,6 +24,7 @@
 - LIMB-IK2/Claude(session_01AcTM7SGcCL7iRyVM2SJnE9)：[卡](docs/ai/tasks/2026-11-23-limb-ik2-p0.md)掉帧+P0+P1/P2已推；L爬行偶卡；owner limb/*
 - ZONE-1/Claude（session_01AcTM7Q1pPZt42TiAFSQSZb）：[卡](docs/ai/tasks/2026-11-23-zone1-single-zone.md) v3 已推，未编译，运行待验；owner `campaign/CampaignSingleZone`·`CampaignZone*`；共享：区数判断、RadarAddonMod 注册配置
 - SHIPFPS-1/Claude(session_01AcTM7PRsURAnr8n1xqoDeA)：[卡](docs/ai/tasks/2026-11-23-shipfps1-many-ships.md) 船区块剔面，容器20船87.5→71.9ms，运行待验；owner client/embeddium/ShipFaceCull
+- TERR-1/Claude(session_01AcTM7QrBjxURtU7gYipebz)：`feat/terr1-zone-terrain` 离线过，未合；owner worldgen/zone/*、radaraddon_packs/zone_terrain；共享新 AT+build.gradle 1 行
 - 机械肢 / Claude 履带会话（session_01VW7xkLwPrwWmSVYrcC7vs3）：LIMB-1–14（含新核心 PL-026、触手、控制站/头盔、爬行、14b/14c）已合 integrate，未审，实机待验；limb_drive 协议 7；owner limb/* 与 `vs2/VsFootInducer`；共享只加 `CranePartRenderer`（改时顺手给炮塔测试台补替身）、`CraneRigServo.revert`、`vsr/ShipChunkGrowthResend`。
 - CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1–P3、P3S、P3T A+B、座椅/下车/攀爬修复、炮塔视点、[PL-027](docs/ai/plans/PL-027-crew-autoloader-loader-20261118.md) L1 自动装弹机已合（实机待验）；L2 装填手取消（用户 11-19）；改 crew/* 须 CREW 同意；端口与殉爆统计归 TURRET，转盘归 CREW。
 - PA-3 交接（session_01AcTM7NZdmi9ipR4GN4CqEQ，owner para/*）：[PA-3](docs/ai/tasks/2026-11-18-para-p3-flow.md) 已合 integrate@87248eb8（实机待验：专用服、玩家自驾、多人、光影、偶发卡死）。

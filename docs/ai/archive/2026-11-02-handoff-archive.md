@@ -42,3 +42,5 @@
 - 已合待验：履带[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)；`feat/track-bigend` 待合：应力减半、反转刹车、VVSS、大端轮、大号 VVSS / 交错、[巨型模块+损伤](docs/ai/tasks/2026-11-12-track-giant.md)（细节见各卡）；GV-8–[20](docs/ai/tasks/2026-11-05-gv20-road-city-driving.md)。
 - OBS-07 / Claude：[管理员服务器录制](docs/ai/tasks/2026-11-06-obs07-admin-record.md) `feat/obs07-admin-record` 已推【未编译】，观战通道3→4；离线+变异过，待整合编译、实机。10-15 策划条目移[归档](docs/ai/archive/2026-11-02-handoff-archive.md)。
 - 本会话 / Grok C：EW-02 第 7 步日志+崩溃已填第 6 段（`build=d79d78ddb019`）。下一步 R0 四格对照，用三包现 jar、不改代码。不覆盖三包。
+- 已合待验（IFF-1、BAL-2 等早期项）：明细见[交接归档](docs/ai/archive/2026-11-02-handoff-archive.md)（11-18 移出）。
+- 本会话 / Grok 4.6：R6 已推 `origin/r6-rcws-naming` `28dc557`，已合 integrate `25854d8`，**未部署三包**。隔离 `r6-rcws-test` 用基线 jar 建档再换 R6 jar 读入，无 `laser_targeting_pod` 缺块；6a/b/d/e/f 与 VS 组装仍运行待验。EW-12 复核仍无新类加载崩溃（仅 EW-02 F3+C）。
