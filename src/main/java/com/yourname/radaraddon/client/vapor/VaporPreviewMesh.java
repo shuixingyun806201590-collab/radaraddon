@@ -11,11 +11,11 @@ import org.joml.Matrix4f;
  * vertex below {@link #PACK_MIN_ALPHA} is left out (BSL lifts low alpha). One reused instance; render thread only.
  */
 public final class VaporPreviewMesh {
-	static final float LIFT = .06f, LEAD_ALPHA = .7f, PACK_MIN_ALPHA = .12f, TRAIL_ALPHA = .75f, PUFF_ALPHA = .42f, SHEET_TAIL = .7f;
+	static final float LIFT = .06f, LEAD_ALPHA = .85f, PACK_MIN_ALPHA = .12f, TRAIL_ALPHA = .75f, PUFF_ALPHA = .65f, SHEET_TAIL = .7f;
 	/** Blocks of width per block of distance that keep a tip line about a pixel wide (70° fov at 720 lines). */
 	static final double MIN_PIXEL = .0022;
 	static final int SHEET_STEPS = 6;
-	static final float[] LAYER_ALPHA = {1f, .6f, .4f}, LAYER_LIFT = {0f, .5f, 1f};
+	static final float[] LAYER_ALPHA = {1f, .7f, .5f}, LAYER_LIFT = {0f, .5f, 1f};
 	private static final VaporPreviewMesh INSTANCE = new VaporPreviewMesh();
 
 	private VertexConsumer out;
@@ -77,7 +77,7 @@ public final class VaporPreviewMesh {
 				if (total <= 1e-3f) continue;
 				// root / tip fade: the outermost and innermost strips are thinner
 				float t = count <= 1 ? .5f : si / (float) (count - 1);
-				float spanFade = .45f + .55f * (float) Math.sin(Math.PI * (.12f + .76f * t));
+				float spanFade = .6f + .4f * (float) Math.sin(Math.PI * (.12f + .76f * t));
 				for (int layer = 0; layer < layers; layer++) {
 					float layerAlpha = LAYER_ALPHA[layer], flow = (float) (time * (.9 + .45 * layer)), vOff = layer * .37f;
 					for (int k = 0; k < SHEET_STEPS; k++) {
@@ -101,7 +101,7 @@ public final class VaporPreviewMesh {
 
 	/** Opacity along the sheet, 1 at the leading edge, 0 at the tail end. */
 	static float profile(float f) {
-		return (float) Math.pow(1 - f, 1.4);
+		return (float) Math.pow(1 - f, .9);
 	}
 
 	/** Sheet thickness at fraction {@code f} along it, blocks: thin at the leading edge, up to 0.45 chord (capped) at the tail. */
@@ -126,7 +126,7 @@ public final class VaporPreviewMesh {
 				float dir = Math.signum(trail - lead), end = trail + dir * SHEET_TAIL * chord * intensity;
 				float tLead = st.topLeading(nose), tTrail = st.topTrailing(nose);
 				float t = count <= 1 ? .5f : si / (float) (count - 1);
-				float spanFade = .45f + .55f * (float) Math.sin(Math.PI * (.12f + .76f * t));
+				float spanFade = .6f + .4f * (float) Math.sin(Math.PI * (.12f + .76f * t));
 				for (int j = 0; j < 3; j++) {
 					double seed = si * .618 + panel.side * .27 + j / 3.0;
 					double phase = time / 1.2 + seed;
@@ -136,7 +136,7 @@ public final class VaporPreviewMesh {
 					float h = height(c, lead, trail, tLead, tTrail) + LIFT + th * (.35f + .3f * (float) Math.sin(seed * 7.1));
 					float alpha = a0 * spanFade * profile(f * .85f) * Math.min(1f, f * 8f);
 					if (pack && alpha < PACK_MIN_ALPHA) continue;
-					float r = (.3f + .8f * th) * (.8f + .3f * (float) Math.sin(seed * 3.3));
+					float r = (.4f + .9f * th) * (.8f + .3f * (float) Math.sin(seed * 3.3));
 					toWorld(g, h, c, st.span + (float) Math.sin(seed * 5.7) * .35f, w);
 					double rx = right.x * r, ry = right.y * r, rz = right.z * r, ux = up.x * r, uy = up.y * r, uz = up.z * r;
 					int q = (int) (seed * 4) & 3;
