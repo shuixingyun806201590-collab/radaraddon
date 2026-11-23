@@ -1,0 +1,42 @@
+# tools/ai/farmesh/selfcheck.sh /home/user/wt-sc sc4 (feat/farmesh-shaderpack-a @811215caa + this bench; container, llvmpipe, DH 2.4.5) 2026-11-23
+FAR-MESH self-check: stills sc4_sc, motion sc4_mo
+| check | h400 400 m/s | hterrain+100 400 m/s |
+|---|---|---|
+| void max % | 0.02 | 0.05 |
+| pure black max % | 0.00 | 0.01 |
+| red max % (debug 3) | 0.44 | 0.71 |
+| near-coarseness mean/most (tiers) | 0.87/2.64 | 1.42/3.58 |
+| come->on screen median/p95 ms | 2394/3463 | 2885/3791 |
+| upload max ms (render thread) | 8.08 | 8.08 |
+| tier swap max ms | 4.11 | 4.11 |
+| drawn tiles max ms on/off render thread | 4.25/19.81 | 4.25/19.81 |
+| server ms per tile (cumulative) | 18.7 | 15.8 |
+| server MSPT mean/longest | 16.3/57.8 | 12.5/57.0 |
+
+| still view | camera y | dim | dark % | pure black % | disk colour % | mesh | wanted/come/on screen | new errors |
+|---|---|---|---|---|---|---|---|---|
+| level400 | 400 | overworld | 0.000 | 0.000 | 0.01 | on | 918/918/918 | 0 |
+| down45 | 400 | overworld | 0.000 | 0.000 | 0.00 | on | 918/918/918 | 0 |
+| level150 | 150 | overworld | 0.000 | 0.000 | 0.02 | on | 1026/1026/1026 | 0 |
+| close150 | 150 | overworld | 0.000 | 0.000 | 0.00 | on | 1026/1026/1026 | 0 |
+| ground10 | 73 | overworld | 0.000 | 0.000 | 0.00 | on | 1026/1026/1026 | 0 |
+| ground10down | 73 | overworld | 0.000 | 0.000 | 0.00 | on | 1026/1026/1026 | 0 |
+| down90 | 400 | overworld | 0.000 | 0.000 | 0.00 | on | 918/918/918 | 0 |
+| up90 | 400 | overworld | 0.000 | 0.000 | 0.00 | on | 918/918/918 | 0 |
+| underwater | 59 | overworld (in water) | 23.975 | 0.000 | 0.00 | on | 1008/1008/1008 | 0 |
+| underwaterup | 59 | overworld (in water) | 0.000 | 0.000 | 0.00 | on | 1008/1008/1008 | 0 |
+| nether | 70 | the_nether | 81.852 | 0.000 | 6.38 SHOULD BE 0 | on | 0/0/0 | 0 |
+| end | 80 | the_end | 28.979 | 17.207 | 16.44 SHOULD BE 0 | on | 1008/766/604 SHOULD BE 0 | 0 |
+
+tier step level400  largest row-to-row jump 19.5 (row 376), deepest one-row dip 16.9 (row 373)
+tier step down45    largest row-to-row jump 9.3 (row 271), deepest one-row dip 5.7 (row 603)
+tier step level150  largest row-to-row jump 30.5 (row 385), deepest one-row dip 13.8 (row 386)
+coast jump down45    largest excess 3.5 px at row 180 (that row's median edge shift 5.5 px; 193 rows with 5+ matched edges)
+coast jump close150  largest excess 6.5 px at row 290 (that row's median edge shift 9.0 px; 123 rows with 5+ matched edges)
+flicker (7 still pairs, |dL| > 40): mean 0.000%, largest 0.000%; per pair 0.000 0.000 0.000 0.000 0.000 0.000 0.000
+stills run server: ('2681', '17.6')
+EXIT errors 0 []
+
+# The Nether/End rows again on feat/farmesh-mergeable @82e0ecabd (groundWorld), -Dfm.scplan=dims:
+# mesh on:  nether wanted 0/0/0, disk colour 0.00%; end wanted 0/0/0, disk colour 0.00%; errors 0
+# mesh off (boxes): nether 0/0/0, 0.00%; end 0/0/0, 0.00%; errors 0  (the build above, boxes, in the End: disk colour 10.19%)

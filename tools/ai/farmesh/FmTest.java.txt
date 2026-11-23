@@ -25,6 +25,8 @@ import java.util.Map;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class FmTest {
 	static final boolean ON = Boolean.getBoolean("fm.on"), MESH = Boolean.parseBoolean(System.getProperty("fm.mesh", "true")), FLY = Boolean.getBoolean("fm.fly");
+	/** -Dfm.pack=on,off: with Oculus, the shader pack switched on/off (IrisApi) as each height of a fly run begins; shot names get _pack-on/_pack-off. With the pack on, after the 45-down shot a GUI (chat) is opened and closed and one more shot taken (black screen check). */
+	static final String[] PACK = System.getProperty("fm.pack", "").isBlank() ? new String[0] : System.getProperty("fm.pack").split(",");
 	static final int START = Integer.getInteger("fm.start", 40), WAIT = Integer.getInteger("fm.wait", 60);
 	static final double X = Double.parseDouble(System.getProperty("fm.x", "1000")), Z = Double.parseDouble(System.getProperty("fm.z", "0")), FULL = Double.parseDouble(System.getProperty("fm.full", "0.95"));
 	/** -Dfm.fresh=true: each height begins with the mesh's tiles forgotten (DhGroundMesh.forget), timed until all wanted are in. */
@@ -152,6 +154,167 @@ public final class FmTest {
 		}
 	}
 
+	/**
+	 * -Dfm.selfcheck=true (tools/ai/farmesh/selfcheck.sh): a fixed list of views instead of fm.heights. h400 (level, 45 down,
+	 * fm.stills frames 0.5 s apart for flicker), h150 (level, close), 10 above the generator's ground, straight down and up at
+	 * 400, under water (real water in the chunks loaded about the player, so the camera is in water), then the
+	 * Nether and the End (the player itself, teleported; the mesh must stand down there). Shots fm_sc_<view>_<tag>.png;
+	 * before each, a CHECK line with the mesh's status and the count of radaraddon errors/exceptions logged so far.
+	 */
+	static final boolean SELFCHECK = Boolean.getBoolean("fm.selfcheck");
+	static final int STILLS = Integer.getInteger("fm.stills", 8);
+	/** -Dfm.scplan=dims: only the Nether and End views (the mesh must stand down there); else the whole list. */
+	private static final String[] PLAN = "dims".equals(System.getProperty("fm.scplan")) ? new String[] {"dim the_nether", "shot nether 0", "dim the_end", "shot end 0", "exit"} : new String[] {"hover 400", "shot level400 0", "shot down45_400 45", "stills 0", "hover 150", "shot level150 0", "shot close150 30",
+		"ground10", "shot ground10 0", "shot ground10down 45", "at 400", "shot down90 90", "shot up90 -90", "water", "shot underwater 0", "shot underwaterup -30",
+		"dim the_nether", "shot nether 0", "dim the_end", "shot end 0", "exit"};
+	private static int planAt, stillN;
+	private static long planT;
+	/** The step's first tick (one-off actions: a teleport, a search). */
+	private static boolean planFirst = true;
+
+	private static void scShot(Minecraft mc, String view) {
+		String name = "fm_sc_" + view + "_" + TAG + ".png";
+		var c = mc.getCameraEntity();
+		say(String.format("CHECK %s camera %.0f %.0f %.0f yaw %.0f pitch %.0f in %s; in water %s; errors so far %d; fps %d", name, c.getX(), c.getY(), c.getZ(), c.getYRot(), c.getXRot(), mc.level.dimension().location(), mc.level.getFluidState(net.minecraft.core.BlockPos.containing(c.getEyePosition())).is(net.minecraft.tags.FluidTags.WATER), ErrorCount.count(), mc.getFps()));
+		say("  MESH " + status());
+		net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), x -> {
+		});
+	}
+
+	private static void selfcheck(Minecraft mc, long now) {
+		if (planAt >= PLAN.length) return;
+		String[] p = PLAN[planAt].split(" ");
+		double t = (now - planT) / 1e9;
+		if (planT == 0) {
+			planT = now;
+			ErrorCount.install();
+			// steady frames for the flicker check: no clouds, no FOV effects, no view bobbing
+			mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+			mc.options.fovEffectScale().set(0.0);
+			mc.options.bobView().set(false);
+			say("STEADY clouds " + mc.options.getCloudsType() + ", fov effects " + mc.options.fovEffectScale().get() + ", bobbing " + mc.options.bobView().get() + "; player at " + mc.player.blockPosition() + " flying " + mc.player.getAbilities().flying + " in water " + mc.player.isInWater() + " on ground " + mc.player.onGround());
+			return;
+		}
+		boolean next = false, first = planFirst;
+		planFirst = false;
+		switch (p[0]) {
+			case "hover", "at" -> {
+				camX = X;
+				camZ = Z;
+				camY = Integer.parseInt(p[1]);
+				pitch = 0;
+				double[] n = tiles();
+				if (p[0].equals("at") ? t > 3 : t > 5 && n[0] >= FULL * n[1] || t > WAIT) {
+					say(String.format("HOVER h %s after %.0f s: tiles %.0f of %.0f", p[1], t, n[0], n[1]));
+					next = true;
+				}
+			}
+			case "shot" -> {
+				pitch = Float.parseFloat(p[2]);
+				if (mc.getCameraEntity() == mc.player) {
+					mc.player.setXRot(pitch);
+					mc.player.setYRot(-90);
+					mc.player.getAbilities().flying = true;
+					mc.player.setDeltaMovement(0, 0, 0);
+				}
+				if (t > 1.5) {
+					scShot(mc, p[1]);
+					next = true;
+				}
+			}
+			case "stills" -> {
+				pitch = Float.parseFloat(p[1]);
+				if (t > 1.0 + stillN * 0.5) {
+					String name = String.format("fm_sc_still%02d_%s.png", stillN, TAG);
+					var mcam = mc.gameRenderer.getMainCamera();
+					say(String.format("STILL %s t %.2f; render camera %.3f %.3f %.3f yaw %.3f pitch %.3f; fov effect %.3f", name, t, mcam.getPosition().x, mcam.getPosition().y, mcam.getPosition().z, mcam.getYRot(), mcam.getXRot(), mc.player.getFieldOfViewModifier()));
+					net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), x -> {
+					});
+					if (++stillN >= STILLS) next = true;
+				}
+			}
+			case "ground10" -> {
+				camY = groundFollow0(mc, camX, camZ) + 10;
+				pitch = 0;
+				next = t > 4;
+			}
+			case "water" -> {
+				// a column of real water at least 10 deep in the chunks loaded about the player (at spawn), so the camera is in water
+				if (first) {
+					double[] w = ocean(mc);
+					camX = w[0];
+					camZ = w[1];
+					say(String.format("WATER column %.0f %.0f (water at sea level - 4 and - 10 in the loaded chunks: %s), sea level %d", w[0], w[1], w[2] > 0, mc.level.getSeaLevel()));
+				}
+				camY = mc.level.getSeaLevel() - 4;
+				pitch = 0;
+				next = t > 4;
+			}
+			case "dim" -> {
+				if (first) {
+					mc.setCameraEntity(mc.player);
+					var srv = mc.getSingleplayerServer();
+					String cmd = "execute in minecraft:" + p[1] + " run tp @a 0 " + (p[1].equals("the_end") ? 80 : 70) + " 0 -90 0";
+					srv.execute(() -> srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), cmd));
+					say("DIM " + cmd);
+				}
+				if (mc.player != null) {
+					mc.player.getAbilities().flying = true;
+					mc.player.setDeltaMovement(0, 0, 0);
+				}
+				next = t > 10 && mc.level.dimension().location().getPath().equals(p[1]);
+				if (t > 40) {
+					say("DIM " + p[1] + " not reached; in " + mc.level.dimension().location());
+					next = true;
+				}
+			}
+			case "exit" -> {
+				say("  SERVER " + server());
+				say("EXIT errors " + ErrorCount.count() + " " + ErrorCount.FIRST);
+				planAt = PLAN.length;
+				mc.stop();
+				return;
+			}
+			default -> next = true;
+		}
+		if (next) {
+			planAt++;
+			planT = now;
+			planFirst = true;
+		}
+	}
+
+	private static int groundFollow0(Minecraft mc, double x, double z) {
+		try {
+			var level = mc.getSingleplayerServer().overworld();
+			return level.getChunkSource().getGenerator().getBaseHeight((int) x, (int) z, net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, level, level.getChunkSource().randomState());
+		} catch (Throwable t) {
+			return 100;
+		}
+	}
+
+	/** {x, z, 1}: the nearest column to the player (within 96, every 4) with water at sea level - 4 and - 10 in the loaded chunks; else {player x, z, 0}. */
+	private static double[] ocean(Minecraft mc) {
+		int sea = mc.level.getSeaLevel(), px = mc.player.getBlockX(), pz = mc.player.getBlockZ();
+		for (int r = 0; r <= 96; r += 4) for (int dx = -r; dx <= r; dx += 4) for (int dz = -r; dz <= r; dz += 4) {
+			if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+			if (mc.level.getFluidState(new net.minecraft.core.BlockPos(px + dx, sea - 4, pz + dz)).is(net.minecraft.tags.FluidTags.WATER)
+				&& mc.level.getFluidState(new net.minecraft.core.BlockPos(px + dx, sea - 10, pz + dz)).is(net.minecraft.tags.FluidTags.WATER)) return new double[] {px + dx + 0.5, pz + dz + 0.5, 1};
+		}
+		return new double[] {px, pz, 0};
+	}
+
+	private static void pack(boolean on) {
+		try {
+			Object api = Class.forName("net.irisshaders.iris.api.v0.IrisApi").getMethod("getInstance").invoke(null);
+			Object cfg = api.getClass().getMethod("getConfig").invoke(api);
+			cfg.getClass().getMethod("setShadersEnabledAndApply", boolean.class).invoke(cfg, on);
+			say("PACK " + (on ? "on" : "off") + "; in use now " + api.getClass().getMethod("isShaderPackInUse").invoke(api));
+		} catch (Throwable t) {
+			say("PACK failed " + t);
+		}
+	}
+
 	private static String boxes() {
 		try {
 			return String.valueOf(Class.forName("com.yourname.radaraddon.dhground.client.DhGroundClient").getMethod("status").invoke(null));
@@ -236,11 +399,12 @@ public final class FmTest {
 	}
 
 	private static void shoot(Minecraft mc, String view) {
+		if (PACK.length > step) view = view + "_pack-" + PACK[step];
 		String name = "close".equals(view) ? String.format("fm_h%d_close_%s.png", HEIGHTS.get(step), TAG) : String.format("fm_h%d_%s_%s.png", HEIGHTS.get(step), view, TAG);
 		say((round > 1 ? "ROUND" + round + " " : "SHOT ") + name + " camera " + Math.round(camX) + " " + Math.round(camY) + " " + Math.round(camZ) + " yaw " + yaw + " pitch " + pitch + " fps " + mc.getFps());
 		say("  MESH " + status());
 		say("  " + reach());
-		if (!MESH) say("  BOXES " + boxes());
+		if (!MESH || PACK.length > 0) say("  BOXES " + boxes());
 		say("  SERVER " + server());
 		say("  PACKETS " + packets());
 		if (round > 1) return;
@@ -293,6 +457,16 @@ public final class FmTest {
 			stepAt = now;
 			lastMove = now;
 			say("START mesh " + MESH);
+		}
+		if (SELFCHECK) {
+			selfcheck(mc, now);
+			if (camera != null && mc.getCameraEntity() == camera) {
+				camera.setOldPosAndRot();
+				camera.moveTo(camX, camY, camZ, yaw, pitch);
+				aim();
+			}
+			lastMove = now;
+			return;
 		}
 		if (step >= HEIGHTS.size()) {
 			if (round < ROUNDS && (now - stepAt) / 1e9 > 3) {
@@ -358,6 +532,7 @@ public final class FmTest {
 			}
 		} else if (FLY) {
 			if (stage == 0) {
+				if (PACK.length > step) pack(PACK[step].equals("on"));
 				camX = X - 3000;
 				camY = h;
 				camZ = Z;
@@ -374,6 +549,22 @@ public final class FmTest {
 				shoot(mc, "down45");
 				stage = 3;
 				stepAt = now;
+			} else if (stage == 3 && t > 1.0 && PACK.length > step && PACK[step].equals("on")) {
+				mc.setScreen(new net.minecraft.client.gui.screens.ChatScreen(""));
+				say("GUI opened: " + mc.screen);
+				pitch = 0;
+				stage = 6;
+				stepAt = now;
+			} else if (stage == 6 && t > 1.5) {
+				mc.setScreen(null);
+				say("GUI closed");
+				stage = 7;
+				stepAt = now;
+			} else if (stage == 7 && t > 1.5) {
+				shoot(mc, "aftergui");
+				stage = 3;
+				stepAt = now - 2_000_000_000L;
+				PACK[step] = "on-done";
 			} else if (stage == 3 && t > 1.0) {
 				step++;
 				stage = 0;
@@ -447,5 +638,48 @@ public final class FmTest {
 		lastMove = now;
 		camera.setOldPosAndRot();
 		camera.moveTo(camX, camY, camZ, yaw, pitch);
+		aim();
+	}
+
+	/**
+	 * The camera (an armour stand, a LivingEntity) is seen along its head's yaw, not its own (LivingEntity.getViewYRot): moveTo
+	 * alone left the view at whatever the head had (about +z, drifting a few degrees frame to frame; found 11-23 by the
+	 * self-check's flicker test). Head and body set to the yaw, old and new.
+	 */
+	private static void aim() {
+		if (camera instanceof net.minecraft.world.entity.LivingEntity le) {
+			le.setYBodyRot(yaw);
+			le.yBodyRotO = yaw;
+			le.setYHeadRot(yaw);
+			le.yHeadRotO = yaw;
+		}
+	}
+
+	/** Errors and exceptions logged by anything but sound and this bench (log4j appender on the root logger), with the first few. */
+	static final class ErrorCount {
+		private static final java.util.concurrent.atomic.AtomicInteger N = new java.util.concurrent.atomic.AtomicInteger();
+		static final List<String> FIRST = java.util.Collections.synchronizedList(new ArrayList<>());
+
+		static int count() {
+			return N.get();
+		}
+
+		static void install() {
+			var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+			var a = new org.apache.logging.log4j.core.appender.AbstractAppender("fmErrors", null, null, true, org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY) {
+				@Override
+				public void append(org.apache.logging.log4j.core.LogEvent e) {
+					String m = e.getMessage() == null ? "" : e.getMessage().getFormattedMessage();
+					if (m.startsWith("[FM]") || e.getLoggerName().contains("Sound") || m.contains("OpenAL")) return;
+					boolean bad = e.getLevel().isMoreSpecificThan(org.apache.logging.log4j.Level.ERROR) || e.getThrown() != null || m.contains("Exception") || m.contains("GL error") || m.contains("OpenGL debug message");
+					if (!bad) return;
+					N.incrementAndGet();
+					if (FIRST.size() < 8) FIRST.add(e.getLoggerName() + ": " + (m.length() > 200 ? m.substring(0, 200) : m) + (e.getThrown() != null ? " / " + e.getThrown() : ""));
+				}
+			};
+			a.start();
+			ctx.getConfiguration().getRootLogger().addAppender(a, null, null);
+			ctx.updateLoggers();
+		}
 	}
 }
