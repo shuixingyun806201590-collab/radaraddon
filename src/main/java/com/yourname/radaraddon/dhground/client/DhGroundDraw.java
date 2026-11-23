@@ -146,7 +146,7 @@ public final class DhGroundDraw {
 						} else {
 							m = near[2] == 0 ? look.material : DhGroundLook.NEAR_MATERIALS[near[2]];
 							top = DhGroundMerge.round(top + (look.lift > 0 && near[2] == 0 ? near[1] : 0), step);
-							foot = Math.min(foot, top - 2);
+							foot = Math.min(foot - (step - 1), top - 2); // (neighbours' tops are rounded down too: no 1-block seam on a slope)
 						}
 					} else if (top < t.sea) {
 						rgb = look.water;
@@ -157,7 +157,7 @@ public final class DhGroundDraw {
 						rgb = look.rgb;
 						m = look.material;
 						top = DhGroundMerge.round(top + look.lift, step);
-						foot = Math.min(foot, top - 2);
+						foot = Math.min(foot - (step - 1), top - 2);
 					}
 					int k = 0;
 					while (k < palette.size() && !(palette.get(k)[0] == rgb && materials.get(k).equals(m))) k++;
