@@ -1,0 +1,8 @@
+package com.yourname.radaraddon.vs2;
+
+/** Compile stub: no VS ships. */
+public final class VsPhysics {
+    private VsPhysics() {}
+    public static Object entityShip(net.minecraft.world.entity.Entity e) { return null; }
+    public static net.minecraft.world.phys.Vec3 worldPos(Object ship) { return null; }
+}
