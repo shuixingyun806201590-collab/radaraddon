@@ -200,7 +200,7 @@ public final class TurretGunBackend implements CrewGunBackend {
         GroundGunnery gunnery = null;
         CrewAmmoPort port = null;
         if (gp instanceof TurretGroundPort tp) {
-            port = new CrewAmmoPort(level, gp, breech(tp, ship, id), stores(ring), () -> CrewAutoloaderBlockEntity.of(ring) != null);
+            port = new CrewAmmoPort(level, gp, breech(tp, ship, id), stores(ring), () -> CrewAutoloaderBlockEntity.of(ring) != null || CrewAutoloaderBlockEntity.servesGun(t.gun()));
             gunnery = new GroundGunnery(port, spec(t, id), id, Integer.MAX_VALUE).crewOwned();
         }
         g = new Gun(ring, t, gunnery, port);

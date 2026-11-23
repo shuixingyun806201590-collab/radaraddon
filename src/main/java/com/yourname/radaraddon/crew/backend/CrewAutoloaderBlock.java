@@ -183,7 +183,8 @@ public class CrewAutoloaderBlock extends BaseEntityBlock {
             if (!player.getAbilities().instabuild) held.shrink(1);
             return InteractionResult.CONSUME;
         }
-        player.displayClientMessage(Component.translatable("crew.radaraddon.autoloader_full"), true);
+        String wrong = be.wrongKind(held);                                  // LOADER-OPEN-1 3.5: one kind per carousel
+        player.displayClientMessage(Component.translatable(wrong != null ? wrong : "crew.radaraddon.autoloader_full"), true);
         return InteractionResult.CONSUME;
     }
 

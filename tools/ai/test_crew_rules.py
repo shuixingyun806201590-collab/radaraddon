@@ -1310,6 +1310,91 @@ public class CrewChecks {
                     "L1 away: a charge does not go into the hoisted cassette");
         }
     }
+
+    // ---- LOADER-OPEN-1 (PL-029 card 4, offline 1-5): the open, fixed-angle autoloader ----
+    {
+        final int N = CrewAutoloaderRules.OWNER_NONE, CR = CrewAutoloaderRules.OWNER_CREW, AI = CrewAutoloaderRules.OWNER_AI,
+                TV = CrewAutoloaderRules.OWNER_TAOV, PL = CrewAutoloaderRules.OWNER_PLAYER;
+        // 1 ALIGN: the shortest way; <= 2 deg no realign; > 2 deg with the cassette up -> lower first
+        ok(near(CrewAutoloaderRules.headDelta(170, -170), 20) && near(CrewAutoloaderRules.headDelta(-170, 170), -20)
+                && near(CrewAutoloaderRules.headDelta(0, 90), 90) && near(Math.abs(CrewAutoloaderRules.headDelta(0, 180)), 180), "OPEN align: the head turns the shortest way");
+        ok(near(CrewAutoloaderRules.headTarget(0), 180) && near(CrewAutoloaderRules.headTarget(90), -90) && near(CrewAutoloaderRules.headTarget(-170), 10),
+                "OPEN align: the head's target is straight behind the gun");
+        ok(CrewAutoloaderRules.alignTicks(170, -170) == 20 && CrewAutoloaderRules.alignTicks(0, 90) == 90 && CrewAutoloaderRules.alignTicks(5, 5) == 1,
+                "OPEN align: one tick per degree turned (at least one)");
+        ok(CrewAutoloaderRules.realign(10, 12, true) == CrewAutoloaderRules.R_NONE && CrewAutoloaderRules.realign(10, 8.1, false) == CrewAutoloaderRules.R_NONE
+                && CrewAutoloaderRules.realign(179, -179.5, true) == CrewAutoloaderRules.R_NONE, "OPEN align: a change of <= 2 deg is not realigned (across +-180 too)");
+        ok(CrewAutoloaderRules.realign(10, 12.5, true) == CrewAutoloaderRules.R_LOWER && CrewAutoloaderRules.realign(10, 12.5, false) == CrewAutoloaderRules.R_ALIGN
+                && CrewAutoloaderRules.realign(0, 90, true) == CrewAutoloaderRules.R_LOWER, "OPEN align: > 2 deg with the cassette up -> lower it first, else align again");
+        int[] a1 = CrewAutoloaderRules.step(CrewAutoloaderRules.SELECT, 29, 30, true, false, CrewAutoloaderRules.BORE_EMPTY, -1, CrewAutoloaderRules.BREECH_OPEN, 12, false);
+        int[] a0 = CrewAutoloaderRules.step(CrewAutoloaderRules.SELECT, 29, 30, true, false, CrewAutoloaderRules.BORE_EMPTY, -1, CrewAutoloaderRules.BREECH_OPEN);
+        int[] a2 = CrewAutoloaderRules.step(CrewAutoloaderRules.ALIGN, 10, 30, true, false, CrewAutoloaderRules.BORE_EMPTY, -1, CrewAutoloaderRules.BREECH_OPEN, 12, false);
+        int[] a3 = CrewAutoloaderRules.step(CrewAutoloaderRules.ALIGN, 11, 30, true, false, CrewAutoloaderRules.BORE_EMPTY, -1, CrewAutoloaderRules.BREECH_OPEN, 12, false);
+        ok(a1[0] == CrewAutoloaderRules.ALIGN && a0[0] == CrewAutoloaderRules.TO_ANGLE && a2[0] == CrewAutoloaderRules.ALIGN && a3[0] == CrewAutoloaderRules.TO_ANGLE
+                && CrewAutoloaderRules.ALIGN > CrewAutoloaderRules.RETURN && !CrewAutoloaderRules.holdsPitch(CrewAutoloaderRules.ALIGN),
+                "OPEN align: SELECT -> ALIGN (open mode only) -> TO_ANGLE after its ticks; appended phase, elevation untouched while aligning");
+        int[] a4 = CrewAutoloaderRules.step(CrewAutoloaderRules.RAM_PROJECTILE, 3, 30, false, true, CrewAutoloaderRules.BORE_EMPTY, -1, CrewAutoloaderRules.BREECH_OPEN, 12, false);
+        ok(a4[0] == CrewAutoloaderRules.LOWER_CASSETTE && a4[1] == CrewAutoloaderRules.A_ABORT, "OPEN align: the gun turned away with the cassette up -> the cassette goes down first");
+        // 2 owners: five levels
+        ok(CrewAutoloaderRules.loadOwner(true, true, true, true, true) == PL && CrewAutoloaderRules.loadOwner(false, true, false, true, true) == TV
+                && CrewAutoloaderRules.loadOwner(false, false, true, true, true) == TV && CrewAutoloaderRules.loadOwner(false, false, false, true, true) == AI
+                && CrewAutoloaderRules.loadOwner(false, false, false, false, true) == CR && CrewAutoloaderRules.loadOwner(false, false, false, false, false) == N,
+                "OPEN owner: the highest of player > TAOV (campaign too) > our AI > crew > none");
+        ok(CrewAutoloaderRules.leaseOwner(3) == PL && CrewAutoloaderRules.leaseOwner(1) == AI && CrewAutoloaderRules.leaseOwner(2) == CR && CrewAutoloaderRules.leaseOwner(0) == N,
+                "OPEN owner: a trunnion's lease holder as an owner");
+        ok(!CrewAutoloaderRules.mayTake(PL, true) && !CrewAutoloaderRules.mayTake(PL, false) && !CrewAutoloaderRules.mayTake(TV, true) && !CrewAutoloaderRules.mayTake(TV, false),
+                "OPEN owner: PLAYER / TAOV - holdPitch never allowed, granted or not");
+        ok(CrewAutoloaderRules.mayBegin(TV, true, 0.3, 0, 10) && !CrewAutoloaderRules.mayBegin(TV, true, 0.3, 0, 9) && !CrewAutoloaderRules.mayBegin(PL, false, 0.6, 0, 50)
+                && CrewAutoloaderRules.mayBegin(PL, false, -0.5, 0, 10) && !CrewAutoloaderRules.mayBegin(TV, false, Double.NaN, 0, 99),
+                "OPEN owner: PLAYER / TAOV - starts only at the loading angle +-0.5 and still 10 ticks");
+        ok(!CrewAutoloaderRules.mayTake(AI, false) && CrewAutoloaderRules.mayTake(AI, true) && !CrewAutoloaderRules.mayTake(CR, false) && CrewAutoloaderRules.mayTake(CR, true)
+                && !CrewAutoloaderRules.mayBegin(AI, false, 20, 0, 99) && CrewAutoloaderRules.mayBegin(CR, true, 20, 0, 0), "OPEN owner: AI / CREW - taken over only when given");
+        ok(CrewAutoloaderRules.mayTake(N, false) && CrewAutoloaderRules.mayBegin(N, false, 45, 0, 0), "OPEN owner: NONE - taken over at once");
+        int ost = 0;
+        ost = CrewAutoloaderRules.still(ost, 0.1, 0.1); ost = CrewAutoloaderRules.still(ost, 0.1, 0.1); int ost2 = CrewAutoloaderRules.still(ost, 0.3, 0.1);
+        ok(ost == 2 && ost2 == 0 && CrewAutoloaderRules.still(5, 1, Double.NaN) == 0, "OPEN owner: the still-counter counts unmoved ticks, a move resets it");
+        ok(near(CrewAutoloaderRules.layStep(10, 0), 10 - CrewAutoloaderRules.LAY_STEP) && near(CrewAutoloaderRules.layStep(0.5, 0), 0) && near(CrewAutoloaderRules.layStep(-3, 0), -3 + CrewAutoloaderRules.LAY_STEP),
+                "OPEN owner: our own laying is a small step per tick");
+        // mid-cycle upgrade: abort, the round count unchanged
+        ok(CrewAutoloaderRules.upgraded(N, TV) && CrewAutoloaderRules.upgraded(CR, AI) && !CrewAutoloaderRules.upgraded(TV, TV) && !CrewAutoloaderRules.upgraded(AI, N),
+                "OPEN owner: an owner going up mid-cycle is an upgrade");
+        {
+            int rounds = 2, inBore = 0, ph = CrewAutoloaderRules.SELECT, tk = 0, bore = CrewAutoloaderRules.BORE_EMPTY, ownerAtStart = N, ownerNowX = N, aborts = 0;
+            for (int k = 0; k < 400 && ph != CrewAutoloaderRules.IDLE; k++) {
+                if (ph == CrewAutoloaderRules.LIFT_CASSETTE && tk == 5) ownerNowX = TV;         // the TAOV controller starts while the cassette is up
+                boolean okk = !CrewAutoloaderRules.upgraded(ownerAtStart, ownerNowX);
+                int[] orr = CrewAutoloaderRules.step(ph, tk, 10, okk, true, bore, -1, CrewAutoloaderRules.BREECH_OPEN, 5, false);
+                if (orr[1] == CrewAutoloaderRules.A_RAM_SHOT) { rounds--; inBore++; bore = CrewAutoloaderRules.BORE_SHOT; }
+                if (orr[1] == CrewAutoloaderRules.A_ABORT) aborts++;
+                tk = orr[0] == ph ? tk + 1 : 0; ph = orr[0];
+            }
+            ok(aborts == 1 && rounds + inBore == 2 && inBore == 0 && ph == CrewAutoloaderRules.IDLE, "OPEN owner: upgraded mid-cycle -> aborted through the lowering, every round still aboard");
+        }
+        // 3 one kind per carousel; old mixed data still chosen
+        ok(!CrewAutoloaderRules.accepts(3, true) && CrewAutoloaderRules.accepts(3, false) && !CrewAutoloaderRules.accepts(4, false) && CrewAutoloaderRules.accepts(4, true),
+                "OPEN split: the 3x3 refuses big rounds, the 4x4 standard ones");
+        double[] degs = new double[16];
+        for (int u = 0; u < 16; u++) degs[u] = CrewAutoloaderGeom.cassetteDeg(u, 1);
+        boolean[] w = new boolean[16]; w[6] = true; w[14] = true;
+        ok(CrewAutoloaderRules.nearestCell(w, degs, degs[13]) == 14 && CrewAutoloaderRules.nearestCell(w, degs, degs[5]) == 6 && CrewAutoloaderRules.nearestCell(new boolean[16], degs, 0) == -1,
+                "OPEN split: no crew - the wanted cassette the carousel turns least to (any kind aboard, old mixed cells too)");
+        ok(CrewAutoloaderRules.liftTicks(true) == Math.round(CrewAutoloaderRules.LIFT_TICKS * 1.25) && CrewAutoloaderRules.ramTicks(true) == Math.round(CrewAutoloaderRules.RAM_TICKS * 1.25)
+                && CrewAutoloaderRules.liftTicks(false) == CrewAutoloaderRules.LIFT_TICKS && CrewAutoloaderRules.ramTicks(false) == CrewAutoloaderRules.RAM_TICKS,
+                "OPEN split: the 4x4 lifts and rams 25% slower");
+        int[] sl1 = CrewAutoloaderRules.step(CrewAutoloaderRules.LIFT_CASSETTE, CrewAutoloaderRules.LIFT_TICKS - 1, 30, true, true, CrewAutoloaderRules.BORE_EMPTY, -1, CrewAutoloaderRules.BREECH_OPEN, 5, true);
+        int[] sl2 = CrewAutoloaderRules.step(CrewAutoloaderRules.LIFT_CASSETTE, CrewAutoloaderRules.LIFT_TICKS - 1, 30, true, true, CrewAutoloaderRules.BORE_EMPTY, -1, CrewAutoloaderRules.BREECH_OPEN, 5, false);
+        ok(sl1[0] == CrewAutoloaderRules.LIFT_CASSETTE && sl2[0] == CrewAutoloaderRules.RAM_PROJECTILE, "OPEN split: the step machine uses the slower lift for the 4x4");
+        // 4 binding: first come; column 1-4; reach; identity change / save mid-cycle -> clean end, rounds kept
+        ok(CrewAutoloaderRules.mayBind(false, false) && !CrewAutoloaderRules.mayBind(true, false) && CrewAutoloaderRules.mayBind(true, true),
+                "OPEN bind: one autoloader per gun, first come");
+        ok(CrewAutoloaderRules.inColumn(1) && CrewAutoloaderRules.inColumn(4) && !CrewAutoloaderRules.inColumn(0) && !CrewAutoloaderRules.inColumn(5),
+                "OPEN bind: the column 1..4 over the control cell (5 not bound)");
+        ok(CrewAutoloaderRules.inReach(3, 5) && !CrewAutoloaderRules.inReach(3.01, 1) && !CrewAutoloaderRules.inReach(1, 5.01), "OPEN bind: the breech in reach (3 across, 5 up)");
+        int[] id1 = CrewAutoloaderRules.step(CrewAutoloaderRules.RAM_CHARGE, 4, 30, false, true, CrewAutoloaderRules.BORE_SHOT, -1, CrewAutoloaderRules.BREECH_OPEN, 5, false);
+        int[] id2 = CrewAutoloaderRules.step(CrewAutoloaderRules.ALIGN, 2, 30, false, true, CrewAutoloaderRules.BORE_EMPTY, -1, CrewAutoloaderRules.BREECH_OPEN, 5, false);
+        ok(id1[0] == CrewAutoloaderRules.LOWER_CASSETTE && id1[1] == CrewAutoloaderRules.A_ABORT && id2[0] == CrewAutoloaderRules.IDLE && id2[1] == CrewAutoloaderRules.A_ABORT,
+                "OPEN bind: the gun changed (not ok) -> abort; cassette up -> lowered first, nothing rammed");
+    }
     System.out.println("RESULT pass=" + pass + " fail=" + fail);
     System.exit(fail == 0 ? 0 : 1);
   }
@@ -1488,7 +1573,39 @@ MUTATIONS = [
     ("p3t-ship-first", "backend/TurretCrewRules.java", "        if (inTurret > 0) return SRC_TURRET;\n        return aboard > 0 ? SRC_SHIP : SRC_NONE;", "        if (aboard > 0) return SRC_SHIP;\n        return inTurret > 0 ? SRC_TURRET : SRC_NONE;"),
     ("p3t-seat-ignores-controller", "CrewGunRules.java", "        if (ctl >= 0 && ctl < seats.length) return ctl;\n", ""),
     ("p3t-seat-forgets-last", "CrewGunRules.java", "        if (last >= 0 && last < seats.length) return last;\n", ""),
+    # LOADER-OPEN-1 (card 4 #5): >= 8 mutations, all must be killed
+    ("open-taov-taken-over", "backend/CrewAutoloaderRules.java", "        if (neverTake(owner)) return false;\n        return owner == OWNER_NONE || granted;", "        return owner == OWNER_NONE || granted;"),
+    ("open-upgrade-no-abort", "backend/CrewAutoloaderRules.java", "        return now > atStart;", "        return false;"),
+    ("open-turned-no-lower", "backend/CrewAutoloaderRules.java", "        return raised ? R_LOWER : R_ALIGN;", "        return R_ALIGN;"),
+    ("open-handback-means-refused", "backend/CrewAutoloaderBlockEntity.java", "if (!in || !CrewAutoloaderRules.taken(before, after, charge)) {", "if (!in) {"),
+    ("open-bind-two", "backend/CrewAutoloaderRules.java", "        return !otherLive || otherIsMe;", "        return true;"),
+    ("open-3x3-takes-big", "backend/CrewAutoloaderRules.java", "        return size >= LARGE ? big : !big;", "        return size >= LARGE ? big : true;"),
+    ("open-load-drops-other-kind", "backend/CrewAutoloaderBlockEntity.java", "            inv.deserializeNBT(tag.getCompound(\"AlInv\"));", "            inv.deserializeNBT(tag.getCompound(\"AlInv\"));\n            for (int i = 0; i < CrewAutoloaderRules.SLOTS; i++) if (!CrewAutoloaderRules.accepts(size(), bigItem(inv.getStackInSlot(i)))) inv.setStackInSlot(i, ItemStack.EMPTY);"),
+    ("open-column-1-3", "backend/CrewAutoloaderRules.java", "COLUMN_MIN = 1, COLUMN_MAX = 4;", "COLUMN_MIN = 1, COLUMN_MAX = 3;"),
+    ("open-align-long-way", "backend/CrewAutoloaderRules.java", "        return wrap180(to - from);", "        return to - from;"),
 ]
+
+
+# LOADER-OPEN-1: block-entity source guards (not compiled here: Minecraft types) - copied with the mutations, checked in run()
+GUARDED = ["backend/CrewAutoloaderBlockEntity.java"]
+
+
+def open_guards(src_dir):
+    """Card 3.6 invariants 1 / 3.5 old saves, read from the block entity's source: a round leaves its cell only when the bore
+    moved on (CrewAutoloaderRules.taken in both rams); load() never filters or clears cells."""
+    p = os.path.normpath(os.path.join(src_dir, GUARDED[0]))
+    if not os.path.exists(p):
+        return []
+    with open(p, encoding="utf-8") as f:
+        txt = f.read()
+    bad = []
+    if "if (!in || !CrewAutoloaderRules.taken(before, after, charge)) {" not in txt or "boolean taken = CrewAutoloaderRules.taken(before, after, charge);" not in txt:
+        bad.append("FAIL OPEN invariant 1: a ram decides 'taken' by the bore moving on (CrewAutoloaderRules.taken)")
+    i = txt.find("public void load(CompoundTag tag)")
+    body = txt[i:txt.find("\n    @Override", i)] if i >= 0 else ""
+    if not body or "accepts(" in body or "setStackInSlot(" in body:
+        bad.append("FAIL OPEN 3.5: load() keeps every cell as saved (no filter, no clearing)")
+    return bad
 
 
 def run(src_dir, label):
@@ -1502,7 +1619,9 @@ def run(src_dir, label):
         if c.returncode != 0:
             return False, "COMPILE ERROR " + label + "\n" + c.stderr[-2000:]
         r = subprocess.run(["java", "-cp", out, "CrewChecks"], capture_output=True, text=True)
-        return r.returncode == 0, r.stdout.strip()
+        g = open_guards(src_dir)
+        txt = r.stdout.strip() + ("\n" + "\n".join(g) if g else "") + ("\nGUARDS open " + ("FAIL" if g else "pass"))
+        return r.returncode == 0 and not g, txt
     finally:
         shutil.rmtree(out, ignore_errors=True)
 
@@ -1608,7 +1727,7 @@ def layer_contract():
 def mutated_copy(mut):
     name, fname, old, new = mut
     d = tempfile.mkdtemp(prefix="crewmut_")
-    for f in REAL:
+    for f in REAL + GUARDED:
         dst = os.path.normpath(os.path.join(d, "crew", f))
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copy(os.path.join(PKG, f), dst)

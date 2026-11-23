@@ -1,0 +1,137 @@
+package com.yourname.radaraddon.crew.backend;
+
+import com.yourname.radaraddon.turret.TurretLease;
+import com.yourname.radaraddon.turret.TurretTrunnionBlockEntity;
+import net.minecraft.core.BlockPos;
+import org.jetbrains.annotations.Nullable;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+
+/**
+ * LOADER-OPEN-1 (card 3.1): one of our trunnions as the open autoloader's gun (a trunnion standing over the carousel, not on
+ * an active turret - a turret's own carousel keeps its ring path, unchanged). Elevation by the trunnion's lease as the ring
+ * path does it ({@code command(CREW)}): free, or the crew's own lease (granted); the AI's / a hand's lease is not taken.
+ * Server thread. Top-level.
+ */
+public final class CrewLoadGunTrunnion implements CrewLoadGun {
+    private final TurretTrunnionBlockEntity gun;
+    private final PitchOrientedContraptionEntity poce;
+    private int owner = CrewAutoloaderRules.OWNER_NONE;
+    private boolean claimed;
+    private long writes;
+
+    private CrewLoadGunTrunnion(TurretTrunnionBlockEntity gun, PitchOrientedContraptionEntity poce) {
+        this.gun = gun;
+        this.poce = poce;
+    }
+
+    @Nullable
+    public static CrewLoadGunTrunnion of(@Nullable TurretTrunnionBlockEntity gun) {
+        PitchOrientedContraptionEntity p = gun == null || !gun.isAssembled() ? null : gun.gun();
+        return p == null || !p.isAlive() ? null : new CrewLoadGunTrunnion(gun, p);
+    }
+
+    public TurretTrunnionBlockEntity trunnion() {
+        return gun;
+    }
+
+    @Override
+    public boolean alive() {
+        return !gun.isRemoved() && gun.gun() == poce && poce.isAlive();
+    }
+
+    @Override
+    public Object identity() {
+        return poce;
+    }
+
+    @Override
+    public int bore() {
+        return CrewQfBreech.bore(breech());
+    }
+
+    @Override
+    @Nullable
+    public CrewQfBreech.Breech breech() {
+        return CrewQfBreech.of(poce);
+    }
+
+    @Override
+    public double yawDeg() {
+        return gun.facing().toYRot();
+    }
+
+    @Override
+    public double pitchDeg() {
+        return gun.pitch();
+    }
+
+    @Override
+    public double pitchLo() {
+        return gun.pitchRange()[0];
+    }
+
+    @Override
+    public double pitchHi() {
+        return gun.pitchRange()[1];
+    }
+
+    @Override
+    public long shots() {
+        return gun.shots();
+    }
+
+    @Override
+    public int owner() {
+        long now = gun.getLevel() == null ? 0 : gun.getLevel().getGameTime();
+        int h = gun.lease().holder(now);
+        owner = claimed && h == TurretLease.CREW ? CrewAutoloaderRules.OWNER_NONE : CrewAutoloaderRules.leaseOwner(h);
+        return owner;
+    }
+
+    /** The crew's own lease: the autoloader lays as the crew (as on a turret). */
+    @Override
+    public boolean granted() {
+        return owner == CrewAutoloaderRules.OWNER_CREW;
+    }
+
+    @Override
+    public boolean holdPitch(double deg) {
+        if (!CrewAutoloaderRules.mayTake(owner, granted())) return false;
+        boolean free = owner == CrewAutoloaderRules.OWNER_NONE;
+        if (!gun.command(TurretLease.CREW, deg, TurretTrunnionBlockEntity.RATE_MAX)) return false;
+        if (free) claimed = true;
+        writes++;
+        return true;
+    }
+
+    @Override
+    public void releasePitch() {
+        if (claimed) gun.lease().release(TurretLease.CREW);
+        claimed = false;
+    }
+
+    @Override
+    public double[] breechFace(double deg) {
+        double[] pb = pivotBack();
+        double y = Math.toRadians(yawDeg());
+        double[] b = CrewAutoloaderGeom.bore(-Math.sin(y), Math.cos(y), deg);
+        return CrewAutoloaderGeom.breechFace(new double[]{pb[0], pb[1], pb[2]}, b);
+    }
+
+    /** The anchor cell (the breech block, as the ring path's anchor) - nothing behind it. */
+    @Override
+    public double[] pivotBack() {
+        BlockPos c = gun.gunCell();
+        return new double[]{c.getX() + 0.5, c.getY() + 0.5, c.getZ() + 0.5, 0};
+    }
+
+    @Override
+    public BlockPos at() {
+        return gun.getBlockPos();
+    }
+
+    @Override
+    public long writes() {
+        return writes;
+    }
+}

@@ -103,11 +103,17 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
         long now = level.getGameTime();
         int phase = be.phase();
         double t = phase == CrewAutoloaderRules.IDLE ? 0 : (now - be.phaseAt()) + pt;
-        double fx = be.gunFacing().getStepX(), fz = be.gunFacing().getStepZ();
+        double deg = be.loadAngle();
+        // LOADER-OPEN-1 3.4: in open mode the whole head group (and the turntable under it) turns to the gun's breech -
+        // headYaw from the synced ALIGN timing, no packets per tick; the anchor follows the breech round the gun's pivot
+        boolean open = be.openMode();
+        double[] of = open ? be.openFacing(t) : null;
+        double fx = open ? of[0] : be.gunFacing().getStepX(), fz = open ? of[1] : be.gunFacing().getStepZ();
         double[] axis = be.axis();
         double floor = be.floorY(), baseTop = be.baseTopY();
-        double[] anchor = be.anchor();
-        double deg = be.loadAngle();
+        double[] anchor = open ? be.openAnchor(fx, fz, deg) : be.anchor();
+        // card 3.5: the 4 x 4 lifts and rams SLOW_BIG slower (the server's step uses the same factor)
+        double slow = size == CrewAutoloaderRules.LARGE ? CrewAutoloaderRules.SLOW_BIG : 1.0;
         // hub
         c.at(pose, new double[]{axis[0], baseTop, axis[1]}, 0, 0, () -> c.model(pose, "hub", new double[]{axis[0], floor + 0.5, axis[1]}, true));
         // turntable + cassettes, turned so the selected cassette is at the loading position (-F)
@@ -133,20 +139,20 @@ public final class CrewAutoloaderRenderer implements BlockEntityRenderer<CrewAut
             final int uu = u, un = units;
             c.at(pose, where, a, 0, () -> c.cassette(pose, uu, un, where, null, 0));   // model +z outward, nose (-z) inward
         }
-        if (anchor != null && c.ring != null) {
+        if (anchor != null && (c.ring != null || open)) {
             double[] pick = CrewAutoloaderGeom.pick(axis[0], axis[1], floor, fx, fz, size);
             // ---- the hoist: rails + carriage (+ the lifted cassette)
             double[][] rl = CrewAutoloaderGeom.rails(pick, axis, anchor, fx, fz, deg);
             double[] s = CrewAutoloaderGeom.side(fx, fz);
             for (int k : new int[]{-1, 1}) c.rail(pose, CrewAutoloaderGeom.add(rl[0], s, k * CrewAutoloaderGeom.RAIL_HALF), CrewAutoloaderGeom.add(rl[1], s, k * CrewAutoloaderGeom.RAIL_HALF));
-            double[] cr = CrewAutoloaderGeom.carriage(up ? phase : CrewAutoloaderRules.IDLE, t, pick, axis, anchor, fx, fz, deg, be.chargeOnly());
+            double[] cr = CrewAutoloaderGeom.carriage(up ? phase : CrewAutoloaderRules.IDLE, phase == CrewAutoloaderRules.LIFT_CASSETTE ? t / slow : t, pick, axis, anchor, fx, fz, deg, be.chargeOnly());
             double[] bottom = {cr[0], cr[1], cr[2]};
             double tilt = cr[3];
             double[] grip = CrewAutoloaderGeom.carriageOnRails(bottom, rl);       // rides the rails; its claws hold the cassette's lugs
             double yawF = load;                                                     // model +z toward -F (rear), its nose (-z) along +F
             c.at(pose, grip, yawF, 0, () -> c.model(pose, "carriage", CrewAutoloaderGeom.add(grip, new double[]{0, 1, 0}, 0.7), true));
             boolean ramming = phase == CrewAutoloaderRules.RAM_PROJECTILE || phase == CrewAutoloaderRules.RAM_CHARGE;
-            double age = !ramming || be.ramTakenAt() < 0 ? -1 : t - be.ramTakenAt();
+            double age = !ramming || be.ramTakenAt() < 0 ? -1 : (t - be.ramTakenAt()) / slow;
             double reach = ramming ? CrewAutoloaderGeom.chainReach(age, CrewAutoloaderGeom.stroke(), CrewAutoloaderGeom.baseStart()) : 0;
             if (up) {
                 ItemStack fly = ramming && age >= 0 ? be.flying() : ItemStack.EMPTY;
