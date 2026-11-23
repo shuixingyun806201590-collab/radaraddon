@@ -187,9 +187,11 @@ public final class DhGroundServer {
 		long now = System.nanoTime();
 		// (the camera its client told within the last two seconds, if any: that is where the mesh is about; its way as told.
 		// Within the range a tile is answered for at all, else the player's own place)
-		if (asker.camAt != 0 && now - asker.camAt < 2_000_000_000L && Math.max(Math.abs(asker.camX - x), Math.abs(asker.camZ - z)) < DhGroundConfig.range()) {
-			long[] keys = DhGroundAhead.keys(asker.camX, asker.camZ, asker.camWayX, asker.camWayZ, asker.camY - level.getSeaLevel(), DhGroundConfig.meshCells(), DhGroundConfig.meshKm());
-			makeAhead(world, keys, asker.camX, asker.camZ);
+		double[] cam = asker.camAt != 0 && now - asker.camAt < 2_000_000_000L ? DhGroundAhead.trusted(x, z, asker.camX, asker.camZ, asker.camWayX, asker.camWayZ, DhGroundConfig.range()) : null;
+		if (cam != null) {
+			double cy = Double.isFinite(asker.camY) ? Math.max(level.getMinBuildHeight(), Math.min(level.getMaxBuildHeight() + 4096, asker.camY)) : y;
+			long[] keys = DhGroundAhead.keys(cam[0], cam[1], cam[2], cam[3], cy - level.getSeaLevel(), DhGroundConfig.meshCells(), DhGroundConfig.meshKm());
+			makeAhead(world, keys, cam[0], cam[1]);
 			return;
 		}
 		if (!Double.isNaN(asker.lastX)) {
