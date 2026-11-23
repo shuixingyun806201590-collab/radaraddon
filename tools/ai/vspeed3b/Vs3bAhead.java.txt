@@ -60,6 +60,78 @@ public final class Vs3bAhead {
 		return Vs3Bench.view(map);
 	}
 
+	/** -Dvs3b.worldTest=true: 3 s into the fast flight (radius told), to the nether for 10 s and back; the client logs its cache radius. */
+	static final boolean WORLD_TEST = Boolean.getBoolean("vs3b.worldTest");
+	private static long fastSince = -1, wentAt = -1, lastWorldSay;
+	private static int worldStage;
+
+	/** The real ChunkSendAhead's record of this player (radius told, view told, table size), by reflection; "none" when it has none. */
+	@SuppressWarnings("unchecked")
+	static String aheadOf(ServerPlayer p) {
+		try {
+			java.lang.reflect.Field f = com.yourname.radaraddon.world.ChunkSendAhead.class.getDeclaredField("PLAYERS");
+			f.setAccessible(true);
+			var a = ((Map<ServerPlayer, com.yourname.radaraddon.world.ChunkAheadPlayer>) f.get(null)).get(p);
+			return a == null ? "ChunkSendAhead has no record of the player" : "ChunkSendAhead: radius told " + a.radiusTold + ", view told " + a.viewTold + ", table " + a.table.size() + ", world " + (a.world == p.level() ? "this" : "another");
+		} catch (Throwable t) {
+			return "record n/a " + t;
+		}
+	}
+
+	private static void worldTest(net.minecraft.server.MinecraftServer s, ServerPlayer p, long now) {
+		if (worldStage == 0) {
+			if (!RiderChunkGate.tooFast(p) || Vs3Bench.phaseNow() != 1) return;
+			if (fastSince < 0) fastSince = now;
+			if (now - fastSince < 3_000_000_000L) return;
+			Vs3Bench.paused = true;
+			// (creative and flying: the bench player otherwise falls into the nether's lava and dies, and a death is another case)
+			if (!Boolean.getBoolean("vs3b.worldTestDie")) {
+				s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "gamemode creative @p");
+				p.getAbilities().flying = true;
+				p.onUpdateAbilities();
+			}
+			Vs3Bench.say("WORLDTEST to the nether from " + p.blockPosition() + " (fast " + RiderChunkGate.tooFast(p) + "); " + com.yourname.radaraddon.world.ChunkSendAhead.status());
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "execute in minecraft:the_nether run tp @p " + (int) (p.getX() / 8) + " 120 0");
+			worldStage = 1;
+			wentAt = now;
+		} else if (worldStage == 1 && now - wentAt > 10_000_000_000L) {
+			Vs3Bench.say("WORLDTEST back to the overworld; " + com.yourname.radaraddon.world.ChunkSendAhead.status());
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "execute in minecraft:overworld run tp @p 1608 130 8");
+			worldStage = 2;
+			wentAt = now;
+		} else if (worldStage == 2 && now - wentAt > 2_000_000_000L) {
+			Vs3Bench.paused = false;
+			worldStage = 3;
+		} else if (worldStage == 3 && now - wentAt > 12_000_000_000L) {
+			worldStage = 4;
+		}
+	}
+
+	/** -Dvs3b.deathTest=true: 3 s into the fast flight (radius told) the player is killed (/kill); the bench then holds it where it respawns for 15 s (the client respawns at once, Vs3bAheadClient). */
+	static final boolean DEATH_TEST = Boolean.getBoolean("vs3b.deathTest");
+	private static int deathStage;
+	private static long deathAt = -1, deathFast = -1;
+
+	private static void deathTest(net.minecraft.server.MinecraftServer s, ServerPlayer p, long now) {
+		if (deathStage == 0) {
+			if (!RiderChunkGate.tooFast(p) || Vs3Bench.phaseNow() != 1) return;
+			if (deathFast < 0) deathFast = now;
+			if (now - deathFast < 3_000_000_000L) return;
+			Vs3Bench.paused = true;
+			Vs3Bench.say("DEATHTEST killing the player at " + p.blockPosition() + "; " + aheadOf(p));
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "kill @p");
+			deathStage = 1;
+			deathAt = now;
+		} else if (deathStage == 1 && now - deathAt > 1_000_000_000L * (deathStage == 1 ? 1 : 1) && (now - deathAt) / 1_000_000_000L % 1 == 0 && now - lastWorldSay > 1_000_000_000L) {
+			lastWorldSay = now;
+			Vs3Bench.say(String.format("DEATHTEST %.0f s after: player alive %s at %s; %s", (now - deathAt) / 1e9, p.isAlive(), p.blockPosition(), aheadOf(p)));
+			if (now - deathAt > 18_000_000_000L) {
+				Vs3Bench.paused = false;
+				deathStage = 2;
+			}
+		}
+	}
+
 	/** -Dvs3b.blockTest=true: the must-check of the real ChunkSendAhead (see blockTest). */
 	static final boolean BLOCK_TEST = Boolean.getBoolean("vs3b.blockTest");
 	static volatile BlockPos blockAt;
@@ -107,6 +179,16 @@ public final class Vs3bAhead {
 	@SubscribeEvent
 	public static void onServerTick(TickEvent.ServerTickEvent e) {
 		if (!Vs3Bench.ON || e.phase != TickEvent.Phase.END) return;
+		if (DEATH_TEST && !e.getServer().getPlayerList().getPlayers().isEmpty()) deathTest(e.getServer(), e.getServer().getPlayerList().getPlayers().get(0), System.nanoTime());
+		if (WORLD_TEST && !e.getServer().getPlayerList().getPlayers().isEmpty()) {
+			// (whatever world the player is in: the world-change test takes it out of the overworld)
+			ServerPlayer wp = e.getServer().getPlayerList().getPlayers().get(0);
+			worldTest(e.getServer(), wp, System.nanoTime());
+			if ((wp.level() != e.getServer().overworld() || worldStage >= 2 && worldStage < 4) && System.nanoTime() - lastWorldSay > 1_000_000_000L) {
+				lastWorldSay = System.nanoTime();
+				Vs3Bench.say("WORLDTEST in " + wp.level().dimension().location() + " at " + wp.blockPosition() + " fast " + RiderChunkGate.tooFast(wp) + "; " + aheadOf(wp) + "; " + com.yourname.radaraddon.world.ChunkSendAhead.status());
+			}
+		}
 		ServerLevel level = e.getServer().overworld();
 		if (level.players().isEmpty()) return;
 		ServerPlayer p = level.players().get(0);

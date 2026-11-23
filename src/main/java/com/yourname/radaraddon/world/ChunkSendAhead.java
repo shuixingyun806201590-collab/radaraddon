@@ -77,7 +77,15 @@ public final class ChunkSendAhead {
 		for (Iterator<Map.Entry<ServerPlayer, ChunkAheadPlayer>> it = PLAYERS.entrySet().iterator(); it.hasNext(); ) {
 			Map.Entry<ServerPlayer, ChunkAheadPlayer> en = it.next();
 			ChunkAheadPlayer a = en.getValue();
-			if (en.getKey().hasDisconnected() || en.getKey().isRemoved() || a.table.size() == 0 && a.radiusTold == 0 && !a.window.spread(false, now, tick)) it.remove();
+			ServerPlayer gone = en.getKey();
+			if (gone.hasDisconnected() || gone.isRemoved()) {
+				// (removed but still connected: died, respawned as a new player, or moved world by a mod. The client keeps the
+				// last cache radius it was told and vanilla tells it none on a respawn: vanilla's view first; bench 11-23, it
+				// stayed at 24 after a death)
+				int back = ChunkAheadTable.radiusForNewWorld(a.radiusTold, ChunkSendSpread.viewDistance(gone.serverLevel().getChunkSource().chunkMap));
+				if (!gone.hasDisconnected() && back > 0) gone.connection.send(new ClientboundSetChunkCacheRadiusPacket(back));
+				it.remove();
+			} else if (a.table.size() == 0 && a.radiusTold == 0 && !a.window.spread(false, now, tick)) it.remove();
 		}
 		if (now - lastLog > 10_000_000_000L) {
 			lastLog = now;
