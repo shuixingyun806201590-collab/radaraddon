@@ -40,12 +40,15 @@ import net.minecraftforge.network.PacketDistributor;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DhGroundServer {
 	/** Tiles in the making for one player, and for all, at the most. */
-	private static final int WAITING_EACH = 240, WAITING = 640;
+	private static final int WAITING_EACH = 640, WAITING = 1920;
 	private static final Map<ServerPlayer, DhGroundAsker> ASKERS = new HashMap<>();
 	private static final Map<ResourceKey<Level>, DhGroundWorld> WORLDS = new HashMap<>();
 	private static final AtomicInteger waiting = new AtomicInteger();
 	private static final AtomicLong made = new AtomicLong(), nanos = new AtomicLong(), failed = new AtomicLong(), empty = new AtomicLong();
-	private static long sent, known, overBudget, outOfRange, outOfRangeRiding, noGround, tick;
+	/** When the tiles being tried again this tick were first kept; dropped for being kept too long. */
+	private static final Map<Long, Long> laterSince = new HashMap<>();
+	private static final long[] staleLater = new long[1];
+	private static long keptForLater, sent, known, overBudget, outOfRange, outOfRangeRiding, noGround, tick;
 	/** DH-B2-P0: worked out, sent, not answered (over the allowance or out of range), a second over the last ten. */
 	private static final DhGroundRate RATE = new DhGroundRate(3);
 	private static ExecutorService pool;
@@ -56,6 +59,11 @@ public final class DhGroundServer {
 
 	/** Server thread: a client asks for these tiles of the world its player is in. */
 	public static void asked(ServerPlayer player, long[] tiles) {
+		asked(player, tiles, false);
+	}
+
+	/** `again`: tiles kept for later ({@link DhGroundAsker#later}); what still has no room goes back to the front, in order. */
+	private static void asked(ServerPlayer player, long[] tiles, boolean again) {
 		if (!DhGroundConfig.server() || !(player.level() instanceof ServerLevel level)) return;
 		DhGroundWorld world = WORLDS.get(level.dimension());
 		if (world == null) WORLDS.put(level.dimension(), world = new DhGroundWorld(level.dimension().location().hashCode(), DhGroundMaker.of(level)));
@@ -67,6 +75,8 @@ public final class DhGroundServer {
 		if (asker == null) ASKERS.put(player, asker = new DhGroundAsker());
 		if (asker.world != world.name) {
 			asker.ready.clear();
+			asker.later.clear();
+			asker.laterKeys.clear();
 			asker.world = world.name;
 		}
 		// Where the player is: itself, and the ship that carries it (one that sits in a seat of a ship can be at the ship's
@@ -80,18 +90,30 @@ public final class DhGroundServer {
 			sx = ship.x;
 			sz = ship.z;
 		}
-		double range = DhGroundConfig.range();
+		// (DH-B2-P2: the far tier reaches farKm ahead; a range set lower in an older file is not to cut it off)
+		double range = Math.max(DhGroundConfig.range(), DhGroundConfig.tierAhead(DhGroundTile.TIERS - 1) + DhGroundTile.size(DhGroundTile.TIERS - 1) * 2);
 		int perSecond = DhGroundConfig.perSecond(), first = DhGroundConfig.laneTiles();
 		long now = System.nanoTime();
-		for (long key : tiles) {
-			double cx = DhGroundTile.keyX(key) * (double) DhGroundTile.SIZE + DhGroundTile.SIZE / 2.0, cz = DhGroundTile.keyZ(key) * (double) DhGroundTile.SIZE + DhGroundTile.SIZE / 2.0;
+		for (int k = 0; k < tiles.length; k++) {
+			long key = tiles[k];
+			if (!again && asker.laterKeys.containsKey(key)) continue;
+			int tier = DhGroundTile.keyTier(key);
+			if (tier >= DhGroundTile.TIERS) continue;
+			double cx = DhGroundTile.centre(tier, DhGroundTile.keyX(key)), cz = DhGroundTile.centre(tier, DhGroundTile.keyZ(key));
 			if (Math.max(Math.abs(cx - x), Math.abs(cz - z)) > range && Math.max(Math.abs(cx - sx), Math.abs(cz - sz)) > range) {
 				outOfRange++;
 				if (ship != null || player.isPassenger()) outOfRangeRiding++;
 				continue;
 			}
-			if (!asker.budget.take(now, perSecond, first)) {
-				overBudget++;
+			if (asker.waiting.get() >= WAITING_EACH || waiting.get() >= WAITING || !asker.budget.take(now, perSecond, first)) {
+				// (no room now: kept, not dropped; see DhGroundAsker.later)
+				if (again) {
+					// (back at the front, in order; how long they have been kept goes on counting from when they were first kept)
+					for (int j = tiles.length - 1; j >= k; j--) asker.later(tiles[j], true, laterSince.getOrDefault(tiles[j], now));
+					return;
+				}
+				if (asker.later(key, false, now)) keptForLater++;
+				else overBudget++;
 				continue;
 			}
 			CompletableFuture<DhGroundTile> tile = world.tiles.get(key);
@@ -148,7 +170,7 @@ public final class DhGroundServer {
 			long t0 = System.nanoTime();
 			DhGroundTile t = null;
 			try {
-				t = world.maker.make(DhGroundTile.keyX(key), DhGroundTile.keyZ(key));
+				t = world.maker.make(DhGroundTile.keyTier(key), DhGroundTile.keyX(key), DhGroundTile.keyZ(key));
 				made.incrementAndGet();
 				if (t.empty()) empty.incrementAndGet();
 				nanos.addAndGet(System.nanoTime() - t0);
@@ -168,9 +190,24 @@ public final class DhGroundServer {
 
 	@SubscribeEvent
 	public static void onServerTick(TickEvent.ServerTickEvent e) {
-		if (e.phase != TickEvent.Phase.END || ASKERS.isEmpty()) return;
+		if (e.phase != TickEvent.Phase.END) return;
 		tick++;
+		// (sampled whether anyone asks: "the last 10 s" goes to nothing when nobody does)
 		if (tick % 20 == 0) RATE.sample(System.nanoTime(), made.get(), sent, overBudget + outOfRange);
+		if (ASKERS.isEmpty()) return;
+		// (tiles kept for later: as many as there is room for, in the order they were asked)
+		for (Map.Entry<ServerPlayer, DhGroundAsker> at : new ArrayList<>(ASKERS.entrySet())) {
+			DhGroundAsker asker = at.getValue();
+			if (asker.later.isEmpty() || at.getKey().hasDisconnected()) continue;
+			long now = System.nanoTime();
+			laterSince.clear();
+			for (Long key : asker.later) {
+				if (laterSince.size() >= 32) break;
+				laterSince.put(key, asker.laterKeys.getOrDefault(key, now));
+			}
+			long[] keys = asker.next(32, now, staleLater);
+			if (keys.length > 0) asked(at.getKey(), keys, true);
+		}
 		List<DhGroundTile> batch = new ArrayList<>(DhGroundTilesPacket.MOST);
 		for (Iterator<Map.Entry<ServerPlayer, DhGroundAsker>> it = ASKERS.entrySet().iterator(); it.hasNext(); ) {
 			Map.Entry<ServerPlayer, DhGroundAsker> at = it.next();
@@ -212,12 +249,18 @@ public final class DhGroundServer {
 		}));
 	}
 
+	private static int laterNow() {
+		int n = 0;
+		for (DhGroundAsker a : ASKERS.values()) n += a.later.size();
+		return n;
+	}
+
 	public static String status() {
 		long n = made.get();
 		int kept = 0;
 		for (DhGroundWorld w : WORLDS.values()) kept += w.tiles.size();
 		double[] r = RATE.perSecond();
-		return String.format(Locale.ROOT, "[DhGround] %s; last 10 s a second: worked out %.1f, sent %.1f, not answered %.1f; tiles worked out %d (%.1f ms each, failed %d, in the making %d, kept %d, %d of them with no ground at all: the bottom of the world is not solid there); sent %d (%d of them known already); not answered: over the allowance %d, out of range %d (%d of them riding), no ground to be had in that world %d; players asking %d",
-			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", r[0], r[1], r[2], n, n == 0 ? 0 : nanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, empty.get(), sent, known, overBudget, outOfRange, outOfRangeRiding, noGround, ASKERS.size());
+		return String.format(Locale.ROOT, "[DhGround] %s; last 10 s a second: worked out %.1f, sent %.1f, not answered %.1f; tiles worked out %d (%.1f ms each, failed %d, in the making %d, kept %d, %d of them with no ground at all: the bottom of the world is not solid there); sent %d (%d of them known already); kept for later %d (now %d, dropped as kept too long %d); not answered: over the allowance and the room for later %d, out of range %d (%d of them riding), no ground to be had in that world %d; players asking %d",
+			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", r[0], r[1], r[2], n, n == 0 ? 0 : nanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, empty.get(), sent, known, keptForLater, laterNow(), staleLater[0], overBudget, outOfRange, outOfRangeRiding, noGround, ASKERS.size());
 	}
 }

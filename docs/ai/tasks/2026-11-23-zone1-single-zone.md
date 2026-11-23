@@ -188,7 +188,7 @@
 
 ## 6 结果
 （第 2 版的结果写在这里；下面是第 1 版——三角形——的实现结果，作记录）
-- **第 3 版结果**（分支 `feat/zone1-single-zone`，在第 2 版上按 3.7 改）：
+- **第 3 版结果**（分支 `feat/zone1-single-zone`，基线 integrate@992ee416（已含第 1、2 版），按 3.7 改）：
   - 纯类：`shape(seed, Params)`；`Params` 把 `near` 夹到 3500–20000、面积夹到 150–1500，NaN 取默认值；`shape(seed)` 等于用默认参数。新增 `SEA_HALF=256`、`NODE_INSET=384`、`signedDistance`（区外正、区内负，量到边，不只是顶点）。`sample` 在外接框取点，只留离边线 ≥384 的；64 次取不到返回 null，调用方算一次选址失败。`centroid` 改成面积重心。
   - 游戏侧：新 `CampaignZoneSpec` 在 `ServerAboutToStartEvent`（HIGHEST 优先级）读或写 `<世界>/data/radaraddon_zone.json`。文件里有：版本、种子（存成文字，免得长整数丢精度）、near、areaKm2、象限、12 个顶点。文件在：读它，用它自己的参数重算一遍，不同就 WARN，仍然用文件；文件坏了不覆盖，只在本次运行按种子和配置算。文件不在：算出来，先写临时文件再原子改名。结果放在 volatile 的不可变对象里，停服时清空。开局 `initializeSingle` 用这个对象；它不在或种子对不上时按种子和配置算，并记 WARN。`pickSite`、重选址的 `usable()`、`hasCoast` 都守 384。
   - **和卡的出入**：卡写"加在 `RadarAddonMod` 里已有的 COMMON 配置"，但 `RadarAddonMod` 里没有共用的 COMMON 配置，每个模块各注册自己的文件。所以照现有做法新建 `CampaignZoneConfig`（`config/radaraddon-zone.toml`，`singleZoneNear` 默认 5000、`singleZoneAreaKm2` 默认 590，越界夹住），在 `RadarAddonMod` 加一段注册（5 行，已在交接登记）。
@@ -227,7 +227,7 @@
 
 
 ## 7 风险与未知
-- 区四周是海带（TERR-1 上线后）：区外的玩家和坦克要过约 512 格的海才能进区，靠船、飞机或跨海桥。路网要不要从区外接进来，在 ZONE-2 定。
+- 区四周是海带（TERR-1 上线后）：区是孤岛：区外的玩家和坦克只能走海路或空中进区，路网不跨海带、不修桥（用户 11-23："不需要 ：控制区就是一座孤岛，只能走海路或空中进入"；路网在 ZONE-2 里截断）。
 - 地形包没开时，区内还是原版地形，可能有山。"大多平原"要等 TERR-1。
 - 第 2 版的区从 5 km 一直铺到 28–42 km 外：节点和玩家基地之间路远，增援、巡逻、补给的往返时间会明显变长；10 个节点散在 590 km² 里也比较稀。要不要加节点、加前进据点，等实测后由用户定。
 - 区很远，选址取样会落在没生成的区块上。仍按现有做法（不在主线程强制生成、不新增取高度），取样落空的次数可能变多，`SITE_MISSES` 是否够要实测。

@@ -11,20 +11,25 @@ public final class DhGroundConfig {
 	public static final ForgeConfigSpec SPEC;
 	private static final ForgeConfigSpec.BooleanValue SERVER_ON, CLIENT_ON, CLIENT_LOG;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD;
+	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM;
 
 	static {
 		ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
 		b.push("server");
 		SERVER_ON = b.comment("The server works out rough ground (a height and a biome every 16 blocks, straight from the world generator; no chunks are made or loaded) for clients that ask for it. Off: it answers nothing.").define("enabled", true);
-		PER_SECOND = b.comment("Tiles (128 x 128 blocks, about 350 bytes) worked out and sent to one player in a second at the most.").defineInRange("tilesPerSecond", 60, 4, 400);
+		PER_SECOND = b.comment("Tiles (8 x 8 cells of any tier, about 350 bytes) worked out and sent to one player in a second at the most.").defineInRange("tilesPerSecond", 100, 4, 400);
 		THREADS = b.comment("Threads that work them out.").defineInRange("threads", 2, 1, 8);
 		RANGE = b.comment("A player is answered only for ground within this many blocks of where it (or the ship that carries it) is.").defineInRange("rangeBlocks", 6144, 512, 32768);
 		b.pop();
 		b.push("client");
 		CLIENT_ON = b.comment("With Distant Horizons installed: flying faster than minSpeed, the ground ahead is asked of the server and drawn by Distant Horizons as plain coloured blocks 16 wide, where neither chunks nor Distant Horizons' own far terrain are there yet. Off: nothing is asked or drawn.").define("enabled", true);
 		MIN_SPEED = b.comment("Speed over the ground (blocks a second) from which that happens.").defineInRange("minSpeed", 30, 0, 1000);
-		HALF = b.comment("Tiles (of 128 blocks) to either side of the way one flies.").defineInRange("halfWidthTiles", 6, 1, 16);
-		AHEAD = b.comment("Tiles ahead.").defineInRange("aheadTiles", 14, 2, 32);
+		HALF = b.comment("The near tier (tiles of 128 blocks, cells of 16): tiles to either side of the way one flies.").defineInRange("halfWidthTiles", 6, 1, 16);
+		AHEAD = b.comment("The near tier: tiles ahead.").defineInRange("aheadTiles", 12, 2, 32);
+		FINE_KM = b.comment("DH-B2-P2: the finest tier (tiles of 64 blocks, cells of 8, under and just ahead) reaches this many km ahead.").defineInRange("fineKm", 0.5, 0.1, 2.0);
+		FINE_SIDE_KM = b.comment("DH-B2-P2: the finest tier reaches this many km to either side.").defineInRange("fineSideKm", 0.3, 0.05, 1.0);
+		FAR_KM = b.comment("DH-B2-P2: the coarse tier (tiles of 512 blocks, cells of 64) reaches this many km ahead; the tier between (256, cells of 32) half as far. The server answers that far whatever rangeBlocks says.").defineInRange("farKm", 7.0, 2.0, 12.0);
+		SIDE_KM = b.comment("DH-B2-P2: the coarse tier reaches this many km to either side; the tier between half as far. (3.0, not 3.5: over real land the boxes came to 31 700 at 3.5, over the 27 000 they may be; PL-025 7c says the coarse tier gives way first.)").defineInRange("sideKm", 3.0, 1.0, 6.0);
 		CLIENT_LOG = b.comment("Every 10 seconds while flying fast (or while anything was asked or drawn), one line [DhGround] in the log: what was asked, answered, drawn and taken away, and why nothing is asked if so.").define("logSummary", true);
 		b.pop();
 		SPEC = b.build();
@@ -61,13 +66,68 @@ public final class DhGroundConfig {
 		return on(CLIENT_LOG, true);
 	}
 
-	/** Tiles of one lane as the client's part of this file has it (the server's allowance starts with that many). */
-	public static int laneTiles() {
-		return (ahead() + 2) * (2 * half() + 1);
+	public static double farKm() {
+		try {
+			return FAR_KM.get();
+		} catch (IllegalStateException e) {
+			return 7.0;
+		}
 	}
 
+	public static double sideKm() {
+		try {
+			return SIDE_KM.get();
+		} catch (IllegalStateException e) {
+			return 3.0;
+		}
+	}
+
+	/** DH-B2-P2: blocks ahead of tier t's lane (never less than the tier below it). */
+	public static double tierAhead(int t) {
+		return tier(t, of(FINE_KM, 0.5) * 1000, ahead() * (double) DhGroundTile.SIZE, farKm() * 1000);
+	}
+
+	/** DH-B2-P2: blocks to either side of tier t's lane. */
+	public static double tierHalf(int t) {
+		return tier(t, of(FINE_SIDE_KM, 0.3) * 1000, half() * (double) DhGroundTile.SIZE, sideKm() * 1000);
+	}
+
+	private static double of(ForgeConfigSpec.DoubleValue v, double or) {
+		try {
+			return v.get();
+		} catch (IllegalStateException e) {
+			return or;
+		}
+	}
+
+	/** Tier 0 the finest lane, 1 the near one (the old keys), 3 the far one, 2 half the far one; each at least the one below. */
+	static double tier(int t, double finest, double near, double far) {
+		near = Math.max(near, finest);
+		far = Math.max(far, near);
+		return t <= 0 ? finest : t == 1 ? near : t == 2 ? Math.max(near, far / 2) : far;
+	}
+
+	/** Tiles of all three tiers' lanes as the client's part of this file has it (the server's allowance starts with that many). */
+	public static int laneTiles() {
+		double[] a = new double[DhGroundTile.TIERS], h = new double[DhGroundTile.TIERS];
+		for (int t = 0; t < a.length; t++) {
+			a[t] = tierAhead(t);
+			h[t] = tierHalf(t);
+		}
+		String was = laneOf;
+		String now = java.util.Arrays.toString(a) + java.util.Arrays.toString(h);
+		if (!now.equals(was)) {
+			laneCount = DhGroundLane.tiers(0, 0, 1, 0, a, h).length;
+			laneOf = now;
+		}
+		return laneCount;
+	}
+
+	private static volatile String laneOf;
+	private static volatile int laneCount;
+
 	public static int perSecond() {
-		return of(PER_SECOND, 60);
+		return of(PER_SECOND, 100);
 	}
 
 	public static int threads() {
@@ -87,6 +147,6 @@ public final class DhGroundConfig {
 	}
 
 	public static int ahead() {
-		return of(AHEAD, 14);
+		return of(AHEAD, 12);
 	}
 }

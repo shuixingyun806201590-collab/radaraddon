@@ -1,0 +1,11 @@
+package com.yourname.radaraddon.selftest;
+
+final class AircVis1TestLog {
+	static java.lang.reflect.Method m;
+	static void say(String s) {
+		try {
+			if (m == null) { m = AircVis1Test.class.getDeclaredMethod("say", String.class); m.setAccessible(true); }
+			m.invoke(null, s);
+		} catch (Exception e) { com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[VIS] {}", s); }
+	}
+}

@@ -200,6 +200,7 @@ public final class TentacleIk2Test {
 		}
 		follower(csv);
 		pipeline(csv);
+		space();
 		System.out.println("tentacle ik2: " + pass + "/" + (pass + fail) + " checks passed");
 		System.exit(fail == 0 ? 0 : 1);
 	}
@@ -286,8 +287,99 @@ public final class TentacleIk2Test {
 			}
 			System.out.printf("tracking %s: base joint pitch travel %.0f deg over 10 targets, asked residual at each switch worst %.3f, guides %d%n", kind == 0 ? "legacy" : "ik2", travel[kind], worstEnd, ik.switches());
 		}
-		check(out[1][3] < 0.5 && out[1][2] < 0.5 * out[0][2], String.format("pipeline: ik2 reaches every aim (worst %.3f < 0.5) with the drawn joints' largest acceleration under half legacy's (%.0f vs %.0f deg/s²)",
-				out[1][3], out[1][2], out[0][2]));
+		double lim = 150.0 / LimbJointProfile.ACCEL_TIME;
+		check(out[1][3] < 0.5 && out[1][2] <= lim * 1.01 && out[1][2] < out[0][2], String.format("pipeline: ik2 reaches every aim (worst %.3f < 0.5), the drawn joints' largest acceleration within the follower's limit (%.0f <= %.0f deg/s²; legacy %.0f)",
+				out[1][3], out[1][2], lim, out[0][2]));
+	}
+
+	/** Closest approach (blocks) of this arm's samples 3 or more hinges apart (pivots and segment middles). */
+	static double selfGap(int f2, int[][] h, double[] v) {
+		double[][] w = new double[h.length][];
+		LimbTentacleIK.forward(f2, h, v, LimbTentacleIK.gripRest(f2, new int[] {2 * h.length, 0, 0}), w, null);
+		double best = Double.POSITIVE_INFINITY;
+		for (int a = 0; a < h.length; a++) {
+			for (int b = a + 3; b < h.length; b++) {
+				best = Math.min(best, dist3(w[a], w[b]));
+			}
+		}
+		return best;
+	}
+
+	/** P1-A: the arm off itself (near targets), two arms side by side off each other, the stuck watcher. */
+	static void space() {
+		int n = 20, f2 = 0;
+		int[][] h = hinges(n);
+		double[] grip = LimbTentacleIK.gripRest(f2, new int[] {2 * n, 0, 0});
+		double[] cf = comfort(h);
+		double[][] near = {{6, -3, 0}, {8, -2, 3}, {5, 0, 0}, {10, -4, -4}, {4, -5, 2}, {7, 2, 0}, {3, 1, 1}, {5, 3, -2}};
+		double worst2 = Double.POSITIVE_INFINITY, worstL = Double.POSITIVE_INFINITY, res = 0;
+		for (double[] o : near) {
+			double[] target = at(f2, o[0], o[1], o[2]);
+			double[] v = cf.clone(), vl = cf.clone();
+			LimbTentacleIK2 ik = new LimbTentacleIK2();
+			double r = 0;
+			for (int c = 0; c < 60; c++) {
+				r = ik.solveTick(f2, h, grip, v, target, null, null, null, cf);
+				LimbTentacleIK.solveTick(f2, h, grip, vl, target, null);
+			}
+			res = Math.max(res, r);
+			worst2 = Math.min(worst2, selfGap(f2, h, v));
+			worstL = Math.min(worstL, selfGap(f2, h, vl));
+		}
+		check(worst2 > 0.85 && res < 0.3, String.format("P1-A: near targets - the arm's parts 3+ hinges apart stay %.2f apart at the closest (> 0.85; legacy %.2f), residual worst %.3f",
+				worst2, worstL, res));
+		// two arms side by side (bases 3 apart across), each reaching across the other's way
+		double[] sd = {-LimbKinematics.forward(f2)[2], 0, LimbKinematics.forward(f2)[0]};
+		double[][] gaps = new double[2][];
+		for (int kind = 0; kind < 2; kind++) {
+			double[] va = cf.clone(), vb = cf.clone();
+			LimbTentacleIK2 ia = new LimbTentacleIK2(), ib = new LimbTentacleIK2();
+			double closest = Double.POSITIVE_INFINITY, ra = 0, rb = 0;
+			for (int c = 0; c < 80; c++) {
+				// b's base is 3 blocks to the side of a's: b's frame = a's frame - 3 * side
+				double[] ta = at(f2, 10, -1, 7), tb = at(f2, 10, -1, -7 - 3);   // a reaches past b's base, b past a's: their ways cross
+				double[][] wa = new double[n][], wb = new double[n][];
+				LimbTentacleIK.forward(f2, h, va, grip, wa, null);
+				LimbTentacleIK.forward(f2, h, vb, grip, wb, null);
+				double[][] sa = shift(wa, 0), sb = shift(wb, 3);   // in a's frame
+				if (kind == 0) {
+					ra = LimbTentacleIK.solveTick(f2, h, grip, va, ta, null);
+					rb = LimbTentacleIK.solveTick(f2, h, grip, vb, tb, null);
+				} else {
+					ra = ia.solveTick(f2, h, grip, va, ta, null, null, null, cf, sb);
+					rb = ib.solveTick(f2, h, grip, vb, tb, null, null, null, cf, shift(wa, -3));
+				}
+				if (c > 40) {
+					LimbTentacleIK.forward(f2, h, va, grip, wa, null);
+					LimbTentacleIK.forward(f2, h, vb, grip, wb, null);
+					double[][] pa = shift(wa, 0), pb = shift(wb, 3);
+					for (double[] x : pa) for (double[] y : pb) closest = Math.min(closest, dist3(x, y));
+				}
+			}
+			gaps[kind] = new double[] {closest, ra, rb};
+		}
+		System.out.printf("two arms 3 apart reaching across: closest pivots legacy %.2f, ik2 %.2f (residuals ik2 %.2f / %.2f)%n", gaps[0][0], gaps[1][0], gaps[1][1], gaps[1][2]);
+		check(gaps[1][0] > 0.85 && gaps[1][1] < 0.3 && gaps[1][2] < 0.3, String.format("P1-A: two arms crossing each other's way keep %.2f apart at the closest (> 0.85; legacy %.2f) and both reach (%.2f, %.2f)",
+				gaps[1][0], gaps[0][0], gaps[1][1], gaps[1][2]));
+		// the stuck watcher
+		com.yourname.radaraddon.limb.LimbTentacleStuck st = new com.yourname.radaraddon.limb.LimbTentacleStuck();
+		double[] o = {0.5, 1.5, 1.5}, far = {0.5, 1.5, 80.0}, wall = {0.5, 1.5, 10.0};
+		String said = null;
+		for (int c = 0; c < 25 && said == null; c++) said = st.tick(far, 30.0, o, 40.0, false);
+		boolean un = "unreachable".equals(said) && !st.frozen(far);
+		st.reset();
+		said = null;
+		int c2 = 0;
+		for (; c2 < 80 && said == null; c2++) said = st.tick(wall, 3.0, o, 40.0, true);
+		boolean bl = "blocked".equals(said) && st.frozen(wall) && st.frozen(new double[] {0.5, 1.5, 10.4}) && !st.frozen(new double[] {0.5, 1.5, 12.0});
+		check(un && bl && c2 == 60, "P1-A: out of reach told after 20 ticks (not held); blocked told after 60 held ticks and held still until the target moves 1 block");
+	}
+
+	static double[][] shift(double[][] w, double side) {
+		double[] sd = {-LimbKinematics.forward(0)[2], 0, LimbKinematics.forward(0)[0]};
+		double[][] o = new double[w.length][];
+		for (int i = 0; i < w.length; i++) o[i] = new double[] {w[i][0] + sd[0] * side, w[i][1], w[i][2] + sd[2] * side};
+		return o;
 	}
 
 	/** P0-B: the joint followers on step moves, a reversal and a moving target - theta / omega / alpha. */

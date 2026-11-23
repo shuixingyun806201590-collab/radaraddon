@@ -1,0 +1,164 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.world.RiderChunkGate;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.network.protocol.game.ClientboundSetChunkCacheRadiusPacket;
+import net.minecraft.server.level.ChunkMap;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * VSPEED-3b feasibility sample, bench only (not production code). Server (-Dvs3b.ahead=true): for the player while
+ * RiderChunkGate.tooFast, tell its client a chunk cache radius of CACHE (24) instead of the view distance, and send it chunks that
+ * are already loaded on the server (getChunkNow, never load or generate) ahead of it, between the view distance and CACHE, at
+ * most RATE (8) a tick, nearest first, within LATERAL chunks to either side of the heading; forget them when they fall outside
+ * CACHE (never one vanilla tracks); once no longer fast (and 5 s after), forget what vanilla does not track and restore the
+ * radius. Duplicates: vanilla sends one of ours again when it enters its view (counted in MixinVs3CountSends). Optional
+ * -Dvs3b.forgetTest=true: at hold +6 s forget 4 chunks vanilla tracks (hole test). Client (both runs): per frame, for the base's
+ * chunks (x 70..125, z -20..20), when each was first present on the client, entered render distance, and had its surface section
+ * compiled (LevelRenderer.isChunkCompiled); chunks held outside render distance; used heap after a GC before the flight and
+ * at hold +5 s. Lines go to vs3.log via Vs3Bench.say.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class Vs3bAhead {
+	static final boolean AHEAD = Boolean.getBoolean("vs3b.ahead"), FORGET_TEST = Boolean.getBoolean("vs3b.forgetTest");
+	static final int CACHE = Integer.getInteger("vs3b.cache", 24), RATE = Integer.getInteger("vs3b.rate", 8), LATERAL = Integer.getInteger("vs3b.lateral", 12);
+	/** Sent by us and not (yet) tracked by vanilla. */
+	static final Set<Long> SENT = new HashSet<>();
+	/** Sent by us, then came into vanilla's view: a send of these by vanilla is a duplicate. */
+	static final Set<Long> ADOPTED = new HashSet<>();
+	static final Set<Long> FORGOT_TRACKED = new HashSet<>();
+	static volatile long sentTotal, forgotTotal, duplicates, adoptedTotal, notLoadedSkipped, vanillaSends;
+	private static boolean radiusOn;
+	private static long slowSince = -1, lastSec, ticks;
+	private static double px = Double.NaN, pz, hx = 1, hz = 0;
+	private static int sentSec, maxTick;
+	static volatile long holdAtNs = -1;
+	private static boolean forgetDone;
+
+	private Vs3bAhead() {
+	}
+
+	static int view(ChunkMap map) {
+		return Vs3Bench.view(map);
+	}
+
+	/** From MixinVs3CountSends: vanilla sends chunk `key` to a player. */
+	public static void vanillaSent(long key) {
+		vanillaSends++;
+		if (ADOPTED.remove(key)) duplicates++;
+	}
+
+	@SubscribeEvent
+	public static void onServerTick(TickEvent.ServerTickEvent e) {
+		if (!Vs3Bench.ON || e.phase != TickEvent.Phase.END) return;
+		ServerLevel level = e.getServer().overworld();
+		if (level.players().isEmpty()) return;
+		ServerPlayer p = level.players().get(0);
+		ticks++;
+		long now = System.nanoTime();
+		ChunkMap map = level.getChunkSource().chunkMap;
+		int vd = view(map), cx = p.getLastSectionPos().x(), cz = p.getLastSectionPos().z();
+		if (!Double.isNaN(px)) {
+			double dx = p.getX() - px, dz = p.getZ() - pz, d = Math.sqrt(dx * dx + dz * dz);
+			if (d > 2) {
+				hx = dx / d;
+				hz = dz / d;
+			}
+		}
+		px = p.getX();
+		pz = p.getZ();
+		if (now - lastSec >= 1_000_000_000L) {
+			Vs3Bench.say(String.format("AHEAD3B t %d fast %s radius %s heldNow %d sent %d (last s %d, most a tick %d) forgot %d adopted %d duplicates %d vanillaSends %d; server chunks loaded %d holders %d",
+				ticks, RiderChunkGate.tooFast(p), radiusOn ? CACHE : vd, SENT.size(), sentTotal, sentSec, maxTick, forgotTotal, adoptedTotal, duplicates, vanillaSends,
+				level.getChunkSource().getLoadedChunksCount(), map.size()));
+			lastSec = now;
+			sentSec = maxTick = 0;
+		}
+		if (FORGET_TEST && !forgetDone && holdAtNs > 0 && now - holdAtNs > 6_000_000_000L) {
+			forgetDone = true;
+			for (int[] o : new int[][] {{5, 0}, {5, 1}, {-5, 0}, {0, 5}}) {
+				int x = cx + o[0], z = cz + o[1];
+				boolean tracked = ChunkMap.isChunkInRange(x, z, cx, cz, vd);
+				p.connection.send(new ClientboundForgetLevelChunkPacket(x, z));
+				FORGOT_TRACKED.add(ChunkPos.asLong(x, z));
+				Vs3Bench.say("FORGETTEST sent forget for " + x + "," + z + " (vanilla tracks it: " + tracked + ")");
+			}
+		}
+		if (!AHEAD) return;
+		boolean fast = RiderChunkGate.tooFast(p);
+		if (fast) slowSince = -1;
+		else if (slowSince < 0) slowSince = now;
+		// adopted by vanilla, or out of the cache radius behind
+		for (java.util.Iterator<Long> it = SENT.iterator(); it.hasNext(); ) {
+			long k = it.next();
+			int x = ChunkPos.getX(k), z = ChunkPos.getZ(k);
+			if (ChunkMap.isChunkInRange(x, z, cx, cz, vd)) {
+				it.remove();
+				ADOPTED.add(k);
+				adoptedTotal++;
+			} else if (Math.max(Math.abs(x - cx), Math.abs(z - cz)) > CACHE || radiusOn && !fast && now - slowSince > 5_000_000_000L) {
+				p.connection.send(new ClientboundForgetLevelChunkPacket(x, z));
+				it.remove();
+				forgotTotal++;
+			}
+		}
+		if (fast && !radiusOn) {
+			p.connection.send(new ClientboundSetChunkCacheRadiusPacket(CACHE));
+			radiusOn = true;
+			Vs3Bench.say("AHEAD3B radius " + CACHE + " sent (view " + vd + ") at chunk " + cx + "," + cz);
+		}
+		if (radiusOn && !fast && now - slowSince > 5_000_000_000L && SENT.isEmpty()) {
+			p.connection.send(new ClientboundSetChunkCacheRadiusPacket(vd));
+			radiusOn = false;
+			Vs3Bench.say("AHEAD3B radius restored to " + vd + " at chunk " + cx + "," + cz);
+		}
+		if (!fast || !radiusOn) return;
+		// candidates: ahead, between the view and CACHE, within LATERAL of the heading, loaded already; nearest first
+		List<long[]> cand = new ArrayList<>();
+		for (int dx = -CACHE; dx <= CACHE; dx++)
+			for (int dz = -CACHE; dz <= CACHE; dz++) {
+				double along = dx * hx + dz * hz, side = -dx * hz + dz * hx;
+				if (along <= 0 || Math.abs(side) > LATERAL) continue;
+				int x = cx + dx, z = cz + dz;
+				if (ChunkMap.isChunkInRange(x, z, cx, cz, vd)) continue;
+				long k = ChunkPos.asLong(x, z);
+				if (SENT.contains(k) || ADOPTED.contains(k)) continue;
+				cand.add(new long[] {k, (long) ((dx * dx + dz * dz) * 16L)});
+			}
+		cand.sort((a, b) -> Long.compare(a[1], b[1]));
+		int n = 0;
+		for (long[] c : cand) {
+			if (n >= RATE) break;
+			int x = ChunkPos.getX(c[0]), z = ChunkPos.getZ(c[0]);
+			LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
+			if (chunk == null) {
+				notLoadedSkipped++;
+				continue;
+			}
+			p.connection.send(new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null));
+			SENT.add(c[0]);
+			sentTotal++;
+			n++;
+		}
+		sentSec += n;
+		maxTick = Math.max(maxTick, n);
+	}
+}

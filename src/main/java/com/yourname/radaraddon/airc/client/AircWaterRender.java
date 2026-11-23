@@ -39,7 +39,8 @@ import org.joml.Vector3f;
  * The sea's surface is not drawn inside chambers whose own water stands lower. The world's water
  * is one sheet that knows nothing of ships, so it cuts through every hull that lies across the waterline; depth alone is
  * written on the part of that sheet's plane inside such chambers, a hair's breadth on the camera's side of it, and the sheet
- * fails the depth test there. (Skipped under a shader pack: its water is not drawn in this pass.)
+ * fails the depth test there. (Under a shader pack: skipped unless maskWithShaders = depth, a trial, AIRC-VIS-1; never in
+ * its shadow pass.)
  *
  * Before that mask, in the same stage (after the solid world and the block entities, before the world's translucent blocks;
  * were it after the mask, a hold's water under the sea's plane would be hidden from a deck above it): each chamber's own
@@ -69,6 +70,18 @@ public final class AircWaterRender {
 	private static final int[] RING_LIGHT = new int[AircLeakShape.MOST];
 	private static final double[] MID = new double[AircLeakShape.MOST * 3];
 	private static final int[] CORNERS = new int[4];
+	/** The GL state the mask and the water came in with (AIRC-VIS-1). */
+	private static final AircGlState MASK_STATE = new AircGlState(), WATER_STATE = new AircGlState();
+	/** How often the mask or the water was passed over because a shader pack was drawing its shadow map (AIRC-VIS-1, for the tests). */
+	static long shadowSkips;
+	/**
+	 * AIRC-VIS-1 A2: how far the mask lies off the sea's surface under a shader pack. The pack moves the sea's vertices up and
+	 * down with its waves, past a mask a hair's breadth off; on the bench (BSL v8.4) 0.004 left sheets of sea in the cabin,
+	 * 0.05 and 0.15 none, 0.3 a band of its own: the least that cleared it, half as much again.
+	 */
+	static final double SHADER_OFFSET = 0.075;
+	/** The same, as /radar_airc mask offset set it for this run of the client (not in the file). */
+	static volatile double shaderOffset = SHADER_OFFSET;
 	private static double[] surface = new double[0];
 	private static double[] inverse;
 	/** The ship whose water is being drawn (for the light: inside its hull or outside it). */
@@ -171,11 +184,19 @@ public final class AircWaterRender {
 		if (!AircConfig.enabled() || !AircConfig.mask()) return;
 		Minecraft mc = Minecraft.getInstance();
 		ClientLevel level = mc.level;
-		if (level == null || ShaderPipelineCompat.packInUse() || ShaderPipelineCompat.shadowPass()) return;
+		if (level == null) return;
+		// (a shader pack's shadow map is no place for it; under a pack itself, only on trial: AIRC-VIS-1, maskWithShaders)
+		if (ShaderPipelineCompat.shadowPass()) {
+			shadowSkips++;
+			return;
+		}
+		if (ShaderPipelineCompat.packInUse() && !AircConfig.maskWithShaders()) return;
 		AircWorld world = AircWorld.peek(level);
 		if (world == null) return;
 		AircShipView[] views = world.views();
 		if (views.length == 0) return;
+		// (under a shader pack, on trial, the mask may lie farther off the sea: /radar_airc mask offset, AIRC-VIS-1 A2)
+		double offset = ShaderPipelineCompat.packInUse() ? shaderOffset : OFFSET;
 		Vec3 cam = e.getCamera().getPosition();
 		Matrix4f pose = e.getPoseStack().last().pose();
 		boolean any = false;
@@ -184,7 +205,7 @@ public final class AircWaterRender {
 			if (Double.isNaN(sea) || v.minY > sea || v.maxY < sea || !inSight(e, v, cam)) continue;
 			if (!frameMap(level, v)) continue;
 			frameSurface(v);
-			double plane = cam.y >= sea ? sea + OFFSET : sea - OFFSET;
+			double plane = cam.y >= sea ? sea + offset : sea - offset;
 			AircTopology t = v.topology;
 			for (int u = 0; u < t.units.length; u++) {
 				// The sea's sheet is taken out of every chamber whose own water does not stand at the sea's level: lower, and
@@ -225,6 +246,8 @@ public final class AircWaterRender {
 			}
 		}
 		if (!any) return;
+		// (the five pieces of GL state it changes are put back as they came, not to their defaults: AIRC-VIS-1)
+		MASK_STATE.take();
 		RenderSystem.setShader(GameRenderer::getPositionShader);
 		RenderSystem.enableDepthTest();
 		RenderSystem.depthMask(true);
@@ -233,8 +256,7 @@ public final class AircWaterRender {
 		try {
 			BufferUploader.drawWithShader(MASK.end());
 		} finally {
-			RenderSystem.colorMask(true, true, true, true);
-			RenderSystem.enableCull();
+			MASK_STATE.put();
 		}
 	}
 
@@ -268,7 +290,11 @@ public final class AircWaterRender {
 		if (!AircConfig.enabled() || !AircConfig.drawWater()) return;
 		Minecraft mc = Minecraft.getInstance();
 		ClientLevel level = mc.level;
-		if (level == null || ShaderPipelineCompat.shadowPass()) return;
+		if (level == null) return;
+		if (ShaderPipelineCompat.shadowPass()) {
+			shadowSkips++;
+			return;
+		}
 		AircWorld world = AircWorld.peek(level);
 		if (world == null) return;
 		AircShipView[] views = world.views();
@@ -284,6 +310,9 @@ public final class AircWaterRender {
 		int tint = 0x3F76E4;
 		WATER.begin(type.mode(), type.format());
 		SPRAY.begin(type.mode(), type.format());
+		// (the translucent type's set-up and clean-up leave blending, culling and depth writes at their defaults; they are put
+		// back as they came instead: AIRC-VIS-1)
+		WATER_STATE.take();
 		try {
 			for (AircShipView v : views) {
 				AircTopology t = v.topology;
@@ -308,8 +337,12 @@ public final class AircWaterRender {
 			if (!outside && AircLeakEffects.count > 0) drops(e, still, tint);
 		} finally {
 			into = WATER;
-			draw(type, WATER);
-			draw(type, SPRAY);
+			try {
+				draw(type, WATER);
+				draw(type, SPRAY);
+			} finally {
+				WATER_STATE.put();
+			}
 		}
 	}
 

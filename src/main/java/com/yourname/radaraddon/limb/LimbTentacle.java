@@ -67,6 +67,9 @@ public final class LimbTentacle {
 	/** A sting pulls back this far (blocks) and thrusts this far past the point; looks this far round the tip for who is inside. */
 	public static final double STING_BACK = 2.5, STING_IN = 0.6, PULL_OUT = 3.0;
 	/** Standing by: the rise and the curl over (degrees over the whole tentacle), the wave (degrees at the tip, Hz, radians a joint). */
+	/** LIMB-IK2 P1-B: stand-by base yaw spread between tentacles (degrees, ±), rounds a tick of the stand-by solve. */
+	public static final double STANDBY_SPREAD = 8.0;
+	public static final int STANDBY_ROUNDS = 4;
 	public static final double STANDBY_RISE = 75.0, STANDBY_CURL = -85.0, WAVE_PITCH = 4.0, WAVE_YAW = 7.0, WAVE_HZ = 0.17, WAVE_STEP = 0.35;
 	/**
 	 * A grab closes with the grip point this near the target's box (blocks); gives up after GRAB_TICKS. (Real client 11-19:
@@ -74,6 +77,8 @@ public final class LimbTentacle {
 	 * blocks along the ground before closing.)
 	 */
 	public static final double GRAB_REACH = 1.5;
+	/** LIMB-IK2 P1-B: a grab further than PRE_GRASP_FAR aims PRE_GRASP_UP over the mob's top first (blocks). */
+	public static final double PRE_GRASP_FAR = 3.0, PRE_GRASP_UP = 1.2;
 	public static final int GRAB_TICKS = 200;
 	/**
 	 * A grab slows from {@link #SPEED} to this share of it within {@link #GRAB_SLOW} blocks of the target: the moving
@@ -112,6 +117,10 @@ public final class LimbTentacle {
 	private double[] values;
 	/** LIMB-IK2 P0-A: this tentacle's ik2 solve (its guide while a candidate is taken over; not saved). */
 	private final LimbTentacleIK2 ik2 = new LimbTentacleIK2();
+	/** LIMB-IK2: this tick, the hull crawls (LimbCrawl) - the old ways throughout. */
+	private boolean crawlHull;
+	/** LIMB-IK2 P1-A: blocked / out-of-reach watch of the ik2 aim. */
+	private final LimbTentacleStuck stuck = new LimbTentacleStuck();
 	private double residual = Double.NaN;
 	@Nullable
 	private Vec3 grip, gripPrev;
@@ -203,6 +212,7 @@ public final class LimbTentacle {
 	/** Back to standing by (a held thing stays held: carried). */
 	public void rest() {
 		ik2.reset();
+		stuck.reset();
 		mode = REST;
 		target = null;
 		targetLocal = null;
@@ -302,6 +312,21 @@ public final class LimbTentacle {
 		swarm = inSwarm;
 		stings = 0;
 		claw(false);
+	}
+
+	/** LIMB-IK2: the order now is a strike's (fast(): any swing setting) - over 1.5 × SPEED; ballistic, no posture, no load. */
+	boolean strike() {
+		return speed > SPEED * 1.5;
+	}
+
+	/**
+	 * LIMB-IK2: a task whose arm moves a VS hull or works against blocks by design (a ship grabbed / held / slammed, a sting,
+	 * a crawl grip, a brace, a hang) - tuned on the old solve against the physics; it keeps that solve (the joint follower
+	 * is still ik2's). Container V / L 11-23: with the posture and the other-arm rows the held ship's slam landed in the air.
+	 */
+	boolean physical() {
+		return task == TASK_SHIPGRAB || task == TASK_SHIPHOLD || task == TASK_SHIPSLAM || task == TASK_STING || task == TASK_GRIP
+				|| task == TASK_BRACE || task == TASK_HANG;
 	}
 
 	/** A strike's joint speed (deg/s): SPEED_FAST times the station's swing. */
@@ -478,7 +503,21 @@ public final class LimbTentacle {
 		set = LimbStation.settings(VsPhysics.shipId(ship), now);   // LIMB-11: the ship's station (swing, attack, stand-by pose)
 		claw += Math.max(-CLAW_STEP, Math.min(CLAW_STEP, clawWant - claw));
 		gripPrev = grip;
-		gripLocal = LimbTentacleIK.forward(f2, h, s.values(), gripRest, null, null);
+		// LIMB-IK2 (integration 11-23): a hull that crawls (LimbCrawl) runs every arm the old way - solve, follower, no P1 -
+		// its planner was tuned on it (container L: ik2 stalled a leg in 3 of 5 runs, legacy 0 of 3); crawling under ik2: open
+		crawlHull = LimbCrawl.of(level, pos) != null;
+		be.legacyFollow(crawlHull);
+		boolean ik2On = LimbTentacleConfig.ik2() && !crawlHull;
+		double[][] pivots = ik2On ? new double[h.length][] : null;
+		gripLocal = LimbTentacleIK.forward(f2, h, s.values(), gripRest, pivots, null);
+		double[][] others = null;
+		boolean p1On = LimbTentacleConfig.p1() && !crawlHull;
+		if (p1On) {
+			// LIMB-IK2 P1-A: this arm where its joints are, for the others on the ship; theirs, to keep off
+			long shipId = VsPhysics.shipId(ship);
+			LimbTentacleSpace.publish(level, pos, shipId, LimbTentacleSpace.samples(pivots), now);
+			others = LimbTentacleSpace.others(level, pos, shipId, 2.0 * reach + 2.0, now);
+		}
 		grip = toWorld(ship, pos, gripLocal);
 		anchorKind = 0;
 		freeze = false;
@@ -562,13 +601,28 @@ public final class LimbTentacle {
 						for (int i = 0; i < values.length; i++) {
 							values[i] = s.value(i);
 						}
-						residual = held ? LimbTentacleIK.solveNear(f2, h, gripRest, values, t, a, cells, solid)
-								: LimbTentacleIK.solve(f2, h, gripRest, values, t, a, cells, solid, LimbTentacleWay.ROUNDS);
-					} else if (LimbTentacleConfig.ik2()) {
-						// LIMB-IK2 P0-A: posture goals round the station's stand-by pose; a stuck warm start: candidates, taken over steadily
-						residual = ik2.solveTick(f2, h, gripRest, values, t, a, cells, solid, standbyPose(h, set.standby));
+						LimbIkPosture post = p1On && !strike() && !physical() ? ik2.follow(f2, h, standbyPose(h, set.standby), values, t, others) : null;
+						residual = held ? LimbTentacleIK.solve(f2, h, gripRest, values, t, a, cells, solid, LimbTentacleIK.ROUNDS_NEAR, post)
+								: LimbTentacleIK.solve(f2, h, gripRest, values, t, a, cells, solid, LimbTentacleWay.ROUNDS, post);
+					} else if (ik2On && !strike() && !physical()) {
+						// LIMB-IK2 P0-A (fast orders - strikes, slams - stay ballistic: the old solve): posture goals round the station's stand-by pose; a stuck warm start: candidates, taken over steadily
+						// P1-A: the arm off itself and the other arms; held back for good: BLOCKED / out of reach: UNREACHABLE, held still
+						if (p1On && task == TASK_NONE && stuck.frozen(t)) {
+							for (int i = 0; i < values.length && i < s.size(); i++) {
+								values[i] = s.value(i);
+							}
+							residual = stuck.residual();
+						} else {
+							residual = ik2.solveTick(f2, h, gripRest, values, t, a, cells, solid, standbyPose(h, set.standby), others);
+						}
 					} else {
 						residual = LimbTentacleIK.solveTick(f2, h, gripRest, values, t, a, cells, solid);
+					}
+					if (p1On && !contact() && task == TASK_NONE) {   // a plain aim (a crawl grip presses on blocks by design; a grab has its own time-out)
+						String said = stuck.tick(t, residual, LimbKinematics.pivot(f2, h[0]), reach, LimbTentacleClearance.heldLast(pos) > 0);
+						if (said != null) {
+							say(level, said);
+						}
 					}
 					if (reaching) {
 						double miss = Math.sqrt(sq(t[0] - gripLocal[0]) + sq(t[1] - gripLocal[1]) + sq(t[2] - gripLocal[2]));
@@ -617,6 +671,19 @@ public final class LimbTentacle {
 			} else {
 				standby(h, values, now / 20.0 + phaseOf(pos), set.standby);
 				residual = Double.NaN;
+				if (p1On && values.length == s.size()) {
+					// LIMB-IK2 P1-B: tentacles side by side stand by turned a little apart; the pose taken where the arm is free -
+					// the stand-by grip point reached from the joints as they are, steered off blocks, itself and the other arms
+					values[1] = LimbKinematics.clamp(values[1] + STANDBY_SPREAD * (2.0 * Math.floorMod(pos.asLong() * 2654435761L, 1000L) / 1000.0 - 1.0),
+							-LimbKinematics.YAW_MAX, LimbKinematics.YAW_MAX);
+					double[] want = values.clone();
+					double[] tip = LimbTentacleIK.forward(f2, h, want, gripRest, null, null);
+					double[][][] sc = LimbTentacleClearance.restCells(f2, h, be.boundParts());
+					LimbTentacleSolid sol = sc == null ? null : LimbTentacleClearance.solidFor(level, ship, pos);
+					// from the stand-by pose itself: with nothing in the way the solve leaves it exactly as it is
+					LimbIkPosture post = new LimbIkPosture(want, values.clone()).space(others);
+					LimbTentacleIK.solve(f2, h, gripRest, values, new double[] {tip[0], tip[1], tip[2]}, null, sc, sol, STANDBY_ROUNDS, post);
+				}
 			}
 			if (heldId == null && task == TASK_NONE) {
 				clawWant = (float) (0.12 + 0.1 * Math.sin(2.0 * Math.PI * 0.23 * (now / 20.0 + phaseOf(pos))));   // the claw breathing
@@ -624,11 +691,13 @@ public final class LimbTentacle {
 		}
 		publishAnchor(ship, pos);
 		publishShipHold(level, pos);
-		be.coreSpeed(speed);
+		// a fast order (strike, slam, sting) keeps its speed: its damage and landing were tuned on it
+		double sp = p1On && !strike() ? speed * loadFactor(level) : speed;
+		be.coreSpeed(sp);
 		be.coreDrive(values, now + LimbCoreWalker.HOLD_TICKS);
 		// LIMB-14c: never sent with LimbJointsPacket#CONTACT now - both sides hold the segments off blocks in every task
 		LimbJointsPacket.send(level, pos, new long[] {pos.asLong()}, new double[][] {values}, new float[] {clawWant}, new byte[] {(byte) holding()},
-				new float[] {(float) speed}, new byte[] {0});
+				new float[] {(float) sp}, new byte[] {0});
 		follow(level);
 	}
 
@@ -656,7 +725,9 @@ public final class LimbTentacle {
 					return;
 				}
 				Vec3 c = e.getBoundingBox().getCenter();
-				aim(c, null, grabSpeed(grip == null ? Double.POSITIVE_INFINITY : grip.distanceTo(c)));
+				// LIMB-IK2 P1-B: from further off, over the mob first (PRE_GRASP up), then down onto it - not straight through it
+				Vec3 aimAt = LimbTentacleConfig.p1() && !crawlHull && grip != null && grip.distanceTo(c) > PRE_GRASP_FAR ? c.add(0.0, e.getBbHeight() * 0.5 + PRE_GRASP_UP, 0.0) : c;
+				aim(aimAt, null, grabSpeed(grip == null ? Double.POSITIVE_INFINITY : grip.distanceTo(c)));
 				claw(true);
 				if (grip != null && boxDistance(e.getBoundingBox(), grip) < GRAB_REACH) {
 					heldId = e.getUUID();
@@ -1433,6 +1504,30 @@ public final class LimbTentacle {
 				: style == LimbStationRules.STANDBY_READY ? (j < third ? 30.0 / third : -12.0 / Math.max(1, n - third))
 				: j < third ? STANDBY_RISE / third : j >= n - third ? STANDBY_CURL / third : 0.0;
 	}
+
+	/**
+	 * LIMB-IK2 P2: what the arm carries slows it - joint speed (and with it the follower's acceleration) times
+	 * 1 / (1 + load × lever / LOAD_K): load = a held mob's box volume (m³; a mob is carried at the claw, no physics); lever = the grip
+	 * point's distance from the base (blocks). At least {@link #LOAD_MIN}. 1 with nothing held.
+	 */
+	double loadFactor(ServerLevel level) {
+		double load = 0.0;
+		if (heldId != null) {
+			Entity e = level.getEntity(heldId);
+			if (e != null) {
+				load = e.getBbWidth() * e.getBbWidth() * e.getBbHeight();
+			}
+		}
+		// a held ship: none here - its weight already acts through the rope (LIMB-14: VS pulls both hulls; container V: slowed
+		// once more here, the slam of the held ship landed in the air)
+		if (load <= 0.0 || gripLocal == null) {
+			return 1.0;
+		}
+		double lever = Math.sqrt(sq(gripLocal[0] - 0.5) + sq(gripLocal[1] - 0.5) + sq(gripLocal[2] - 0.5));
+		return Math.max(LOAD_MIN, 1.0 / (1.0 + load * lever / LOAD_K));
+	}
+
+	public static final double LOAD_K = 60.0, LOAD_MIN = 0.45;
 
 	/** LIMB-IK2: the stand-by pose without its wave (the IK's comfortable pose), each joint within its limits. */
 	public static double[] standbyPose(int[][] hinges, int style) {

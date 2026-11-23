@@ -5,7 +5,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent;
 
-/** C2S: the tiles of rough ground a client would like, in the world it is in. The server answers what it sees fit ({@link DhGroundServer#asked}). */
+/** C2S: the tiles of rough ground a client would like, in the world it is in. The server answers what it sees fit ({@link DhGroundServer#asked}). v2 (DH-B2-P2): each with its tier. */
 public final class DhGroundAskPacket {
 	public static final int MOST = 48;
 	/** {@link DhGroundTile#key} each. */
@@ -19,6 +19,7 @@ public final class DhGroundAskPacket {
 		int n = Math.min(MOST, m.tiles.length);
 		b.writeByte(n);
 		for (int i = 0; i < n; i++) {
+			b.writeByte(DhGroundTile.keyTier(m.tiles[i]));
 			b.writeVarInt(DhGroundTile.keyX(m.tiles[i]));
 			b.writeVarInt(DhGroundTile.keyZ(m.tiles[i]));
 		}
@@ -29,8 +30,9 @@ public final class DhGroundAskPacket {
 		if (n > MOST) throw new IllegalArgumentException("rough ground tiles asked " + n);
 		long[] tiles = new long[n];
 		for (int i = 0; i < n; i++) {
-			int x = b.readVarInt(), z = b.readVarInt();
-			tiles[i] = DhGroundTile.key(x, z);
+			int tier = b.readUnsignedByte(), x = b.readVarInt(), z = b.readVarInt();
+			if (tier >= DhGroundTile.TIERS) throw new IllegalArgumentException("rough ground tier " + tier);
+			tiles[i] = DhGroundTile.key(tier, x, z);
 		}
 		return new DhGroundAskPacket(tiles);
 	}
