@@ -303,6 +303,9 @@ public class Probe {
   int[] bAsks=new int[1]; int[] bLine=DhGroundColours.biomes((si,sj)->{bAsks[0]++; return si+2*sj<41?7:9;}); int bWrong=0; for(int si=0;si<32;si++) for(int sj=0;sj<32;sj++) if(bLine[si*32+sj]!=(si+2*sj<41?7:9)) bWrong++;
   int lineAsks=bAsks[0]; bAsks[0]=0; int[] bOne=DhGroundColours.biomes((si,sj)->{bAsks[0]++; return 3;}); int oneAsks=bAsks[0]; boolean allOne=true; for(int v:bOne) if(v!=3) allOne=false;
   int[] bAll=DhGroundColours.biomes((si,sj)->si*64+sj); int allWrong=0; for(int si=0;si<32;si++) for(int sj=0;sj<32;sj++) if(bAll[si*32+sj]!=si*64+sj) allWrong++;
+  // MAJBIOME (⑦): where corners differ, a sample is the most of its middle and quarters; blocks of one biome as before
+  { int[] mb=DhGroundColours.biomes((si,sj)->si<16?1:2,(si,sj,kk)->si==14?2:(si<16?1:2)); int[] mu=DhGroundColours.biomes((si,sj)->5,(si,sj,kk)->9);
+    boolean uni=true; for(int v:mu) if(v!=5) uni=false; System.out.println("MAJBIOME row14="+mb[14*32+3]+" row13="+mb[13*32+3]+" uniform="+uni); }
   System.out.println("BIOMES wrong="+bWrong+" asks="+lineAsks+" one="+allOne+" oneAsks="+oneAsks+" allWrong="+allWrong);
   boolean threw=false; try{ new DhGroundTile(0,0,(short)0,(short)0,new short[99],new short[64]); }catch(IllegalArgumentException e){ threw=true; }
   System.out.println("SHAPE threw="+threw);
@@ -352,6 +355,7 @@ MUTATIONS = [
     ("no sand on the shore", "if (water(hs[(a + da) * wide + b + db], t.sea)) return SAND;", "", "DhGroundColours", "COLOURS"),
     ("no stand-ins asked first (nearest first only)", "			if (n >= most) break;\n			if (have.test(k) || hadAbove(k, have) || hadBelow(k, have, 0)) continue;", "			if (true) break;\n			if (have.test(k) || hadAbove(k, have) || hadBelow(k, have, 0)) continue;", "DhGroundCover", "COVERFAST"),
     # (no mutation for the tier filter in DhGroundAhead: the rings asked for end at the finest three tiers already)
+    ("a sample its middle alone where biomes meet", "		int[] v = {middle, sub.at(si, sj, 0), sub.at(si, sj, 1), sub.at(si, sj, 2), sub.at(si, sj, 3)};", "		int[] v = {middle, middle, middle, middle, middle};", "DhGroundColours", "MAJBIOME"),
     ("no weight for the near front", "			if (t <= fineTop && speed > 1 && Math.max(Math.abs(cx - x), Math.abs(cz - z)) <= FRONT && (cx - x) * vx + (cz - z) * vz >= 0) d *= 0.5;", "", "DhGroundCover", "FRONT"),
     ("a told camera far from the player trusted", "		if (Math.max(Math.abs(cx - px), Math.abs(cz - pz)) > reach) return null;", "", "DhGroundAhead", "AHEADTRUST"),
     ("a told camera not a number trusted", "		if (!Double.isFinite(cx) || !Double.isFinite(cz) || !Double.isFinite(vx) || !Double.isFinite(vz)) return null;", "", "DhGroundAhead", "AHEADTRUST"),
@@ -437,6 +441,7 @@ def verdicts(out):
         "AHEADKEYS": f("AHEADKEYS", "slow") == "0" and int(f("AHEADKEYS", "fast") or 0) > 50 and f("AHEADKEYS", "far") == "0" and f("AHEADKEYS", "coarse") == "0" and f("AHEADKEYS", "soonFirst") == "true",
         "COVER": f("COVER", "bare") == "0" and int(f("COVER", "looked") or 0) > 10000 and f("COVER", "settled") == "true",
         "MAJORITY": f("MAJORITY", "bad") == "0" and int(f("MAJORITY", "mixed") or 0) > 4,
+        "MAJBIOME": f("MAJBIOME", "uniform") == "true" and f("MAJBIOME", "row13") == "1" and f("MAJBIOME", "row14") == "2",
         "BIOMES": f("BIOMES", "wrong") == "0" and f("BIOMES", "allWrong") == "0" and f("BIOMES", "one") == "true" and f("BIOMES", "oneAsks") == "289" and int(f("BIOMES", "asks") or 9999) < 500,
         "COLOURS": f("COLOURS", "code") == "27,6" and f("COLOURS", "mid") == "65.5,66.0" and f("COLOURS", "torus") == "true" and f("COLOURS", "uv") == "1.0039" and f("COLOURS", "kinds") == "6,1,0,3,2,2",
         "RINGS": f("RINGS", "twice") == "0" and f("RINGS", "over") == "0" and f("RINGS", "holes") == "0" and f("RINGS", "multi") == "0" and f("RINGS", "nearCoarse") == "0" and num("RINGS", "verts") <= 300000 and f("RINGS", "none") == "0" and f("RINGS", "top") == "8" and num("RINGS", "reach") >= 64000,
@@ -481,6 +486,7 @@ if out is not None:
         "COVERFAST": "FAR-MESH (bench 11-23): asking few, answers late or dropped, buffers up late, flying at two speeds: never a place near the camera without a live tile (stand-ins asked first)",
         "COVER": "FAR-MESH (Fable 11-23): flying on and back, tiles and tier buffers late: no place on screen ever goes bare; stopped, exactly the wanted tiles drawn",
         "MAJORITY": "FAR-MESH colour (Fable 11-23): a sample is the most of its 2 x 2 sub-samples (water or land along a diagonal shore; a tie by the middle)",
+        "MAJBIOME": "PL-025 ⑦: where biomes meet a sample is the most of its middle and quarters; blocks of one biome untouched",
         "BIOMES": "FAR-MESH biomes adaptive (Fable 11-23): exact along a biome edge and where every sample differs; 289 asks, not 1024, where it is all one biome",
         "COLOURS": "FAR-MESH colour: codes there and back; heights as the mesh draws them (corners, its two triangles); deep water, shore sand, ground, cliff stone, snow; tiles' texture blocks aligned and never shared within 16 tiles",
         "RINGS": "FAR-MESH: rings of 48 cells about the camera (from tier 0, 1, 2) out past 64 km: no tile twice or in another, every place covered once, the finest drawn tier under the camera; at most 300 000 surface vertices (skirts only where a ring ends)",

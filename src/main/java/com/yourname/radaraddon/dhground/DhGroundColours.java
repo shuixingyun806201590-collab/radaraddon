@@ -74,6 +74,20 @@ public final class DhGroundColours {
 	 * samples asked as well. (A sliver of another biome inside a block with four like corners is missed: narrower than two samples.)
 	 */
 	public static int[] biomes(BiomeAt ask) {
+		return biomes(ask, null);
+	}
+
+	/** The biome at a quarter of sample (si, sj) (k 0 to 3: x, z half a sample apart about its middle). */
+	public interface SubBiomeAt {
+		int at(int si, int sj, int k);
+	}
+
+	/**
+	 * As above; with `sub` (PL-025 §8 ⑦, coarse tiers), each sample of a block whose corners differ is the biome most of its
+	 * middle and four quarters are (a tie: the first of the most, the middle first): a downsampling where biomes meet, not one
+	 * point a sample (high up, islands and biome edges read as same-sized fragments). Blocks of one biome are as before.
+	 */
+	public static int[] biomes(BiomeAt ask, SubBiomeAt sub) {
 		int half = SIDE / 2, l = half + 1;
 		int[] corner = new int[l * l], out = new int[SIDE * SIDE];
 		for (int a = 0; a < l; a++) for (int b = 0; b < l; b++) corner[a * l + b] = ask.at(2 * a, 2 * b);
@@ -87,10 +101,25 @@ public final class DhGroundColours {
 					out[(si + 1) * SIDE + sj] = ask.at(si + 1, sj);
 					out[si * SIDE + sj + 1] = ask.at(si, sj + 1);
 					out[(si + 1) * SIDE + sj + 1] = ask.at(si + 1, sj + 1);
+					if (sub != null) for (int da = 0; da < 2; da++) for (int db = 0; db < 2; db++) out[(si + da) * SIDE + sj + db] = most(out[(si + da) * SIDE + sj + db], si + da, sj + db, sub);
 				}
 			}
 		}
 		return out;
+	}
+
+	private static int most(int middle, int si, int sj, SubBiomeAt sub) {
+		int[] v = {middle, sub.at(si, sj, 0), sub.at(si, sj, 1), sub.at(si, sj, 2), sub.at(si, sj, 3)};
+		int best = v[0], bestN = 0;
+		for (int i = 0; i < 5; i++) {
+			int n = 0;
+			for (int j = 0; j < 5; j++) if (v[j] == v[i]) n++;
+			if (n > bestN) {
+				bestN = n;
+				best = v[i];
+			}
+		}
+		return best;
 	}
 
 	/** Water's depth band (0 to 3) for a depth in blocks; the kind is WATER + band. */
