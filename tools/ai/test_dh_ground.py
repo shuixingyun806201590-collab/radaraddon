@@ -285,7 +285,7 @@ def verdicts(out):
         "TIERKEY": f("TIERKEY", "bad") == "0" and f("TIERKEY", "kids") == "4" and f("TIERKEY", "top") == "true" and f("TIERKEY", "centre") == "-128,448" and f("TIERKEY", "far") == "256,0" and f("TIERKEY", "sizes") == "64/8/512/64",
         "TIERS": f("TIERS", "twice") == "0" and f("TIERS", "overlap") == "0" and f("TIERS", "holes") == "0" and f("TIERS", "multi") == "0" and f("TIERS", "nearCoarse") == "0" and f("TIERS", "farFine") == "0"
         and f("TIERS", "nearFirst") == "true" and f("TIERS", "still") == "0",
-        "MERGE": f("MERGE", "bad") == "0" and f("MERGE", "fewer") == "true" and f("MERGE", "one") == "1" and f("MERGE", "round") == "-8,64,1244",
+        "MERGE": f("MERGE", "bad") == "0" and f("MERGE", "fewer") == "true" and f("MERGE", "one") == "1" and f("MERGE", "round") == "-8,64,1248",
         "BOXES": num("BOXES", "sea") <= 27000 and num("BOXES", "plain") <= 27000 and num("BOXES", "mountains") <= 27000,
         "ONETIER": f("ONETIER", "missing") == "0",
         "VOID": f("VOID", "foot") == "68" and f("VOID", "has") == "false,true" and f("VOID", "empty") == "false" and f("VOID", "allEmpty") == "true" and f("VOID1", "empty") == "false",

@@ -48,7 +48,11 @@ public final class DhGroundLook {
 		if (steepest > cell) return new int[] {0x7A7A7A, 0, 1};
 		if (height >= sea + SNOW_LINE) return new int[] {0xF0F5F5, 0, 2};
 		if (shore && height <= sea + 2) return new int[] {0xDBD3A0, 0, 3};
-		if (look.lift > 0) return new int[] {scale(look.rgb, 85), 3 + (int) (((x * 0x9E3779B97F4A7C15L ^ z * 0xC2B2AE3D27D4EB4FL) >>> 33) % 5), 0};
+		// (tree tops the same over two cells by two, so that woods still merge: AIRC 11-23)
+		if (look.lift > 0) {
+			long bx = Math.floorDiv(x, 2 * cell), bz = Math.floorDiv(z, 2 * cell);
+			return new int[] {scale(look.rgb, 85), 3 + (int) (((bx * 0x9E3779B97F4A7C15L ^ bz * 0xC2B2AE3D27D4EB4FL) >>> 33) % 5), 0};
+		}
 		return new int[] {look.rgb, 0, 0};
 	}
 

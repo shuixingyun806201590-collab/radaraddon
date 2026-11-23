@@ -11,9 +11,9 @@ public final class DhGroundMerge {
 	private DhGroundMerge() {
 	}
 
-	/** Blocks a top is rounded to by tier: 1 for the finest, 2 for the next, 4 above (PL-025 7c). */
+	/** Blocks a top is rounded to by tier: 1 for the finest, 2 for the next, 4, and 8 for the coarsest (PL-025 7c; 8 for real land's box peaks, AIRC 11-23). */
 	public static int step(int tier) {
-		return tier <= 0 ? 1 : tier == 1 ? 2 : 4;
+		return tier <= 0 ? 1 : tier == 1 ? 2 : tier == 2 ? 4 : 8;
 	}
 
 	/** The top rounded down to the step. */
