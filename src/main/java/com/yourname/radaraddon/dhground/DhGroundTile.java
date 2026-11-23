@@ -19,8 +19,11 @@ public final class DhGroundTile {
 	public static final int SIZE = 128, CELL = 16, N = SIZE / CELL, LATTICE = N + 2;
 	/** A height that says: no ground here (nothing solid at the bottom of the world: the void, or under a floating island). Such a cell is not drawn. */
 	public static final short NONE = Short.MIN_VALUE;
-	/** Tiers: 0 (finest) to TIERS - 1. */
-	public static final int TIERS = 4;
+	/**
+	 * Tiers a key and the packets may carry: 0 (finest) to TIERS - 1; nine since FAR-MESH (PL-025 7e: cells of 8 to 2048 blocks).
+	 * The block drawing ({@link DhGroundLane#tiers}, the groups) uses the first BLOCK_TIERS of them.
+	 */
+	public static final int TIERS = 9, BLOCK_TIERS = 4;
 	/** The tier of 128-block tiles, the only one before DH-B2-P2. */
 	public static final int LEGACY = 1;
 	/** Tile coordinates fit in this many bits, signed (a world of 30 million blocks needs 19 at tier 0). */
@@ -32,13 +35,27 @@ public final class DhGroundTile {
 	public final short[] heights;
 	/** N x N: the biome's number in the world's registry (the same on both ends), -1 where unknown. */
 	public final short[] biomes;
+	/**
+	 * FAR-MESH colour ({@link DhGroundColours}): the biome numbers the codes name (at most PALETTE), and SIDE x SIDE codes; both
+	 * null when not worked out.
+	 */
+	public final short[] palette;
+	public final byte[] colours;
 
 	public DhGroundTile(int tx, int tz, short sea, short floor, short[] heights, short[] biomes) {
 		this(LEGACY, tx, tz, sea, floor, heights, biomes);
 	}
 
 	public DhGroundTile(int tier, int tx, int tz, short sea, short floor, short[] heights, short[] biomes) {
+		this(tier, tx, tz, sea, floor, heights, biomes, null, null);
+	}
+
+	public DhGroundTile(int tier, int tx, int tz, short sea, short floor, short[] heights, short[] biomes, short[] palette, byte[] colours) {
 		if (heights.length != LATTICE * LATTICE || biomes.length != N * N) throw new IllegalArgumentException("rough ground tile " + heights.length + " " + biomes.length);
+		if ((palette == null) != (colours == null) || colours != null && (colours.length != DhGroundColours.SIDE * DhGroundColours.SIDE || palette.length > DhGroundColours.PALETTE))
+			throw new IllegalArgumentException("rough ground colours");
+		this.palette = palette;
+		this.colours = colours;
 		if (tier < 0 || tier >= TIERS) throw new IllegalArgumentException("rough ground tier " + tier);
 		this.tier = tier;
 		this.tx = tx;

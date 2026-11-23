@@ -59,11 +59,30 @@ public final class DhGroundServer {
 
 	/** Server thread: a client asks for these tiles of the world its player is in. */
 	public static void asked(ServerPlayer player, long[] tiles) {
-		asked(player, tiles, false);
+		asked(player, tiles, false, false);
+	}
+
+	/** `colours`: with colour codes (the mesh asks so; the boxes do not, and are not to wait for them). */
+	public static void asked(ServerPlayer player, long[] tiles, boolean colours) {
+		asked(player, tiles, colours, false);
+	}
+
+	/** v4: with the mesh client's camera and way (DhGroundAhead). */
+	public static void asked(ServerPlayer player, long[] tiles, boolean colours, DhGroundAskPacket from) {
+		asked(player, tiles, colours, false);
+		DhGroundAsker asker = ASKERS.get(player);
+		if (asker != null && colours) {
+			asker.camX = from.camX;
+			asker.camY = from.camY;
+			asker.camZ = from.camZ;
+			asker.camWayX = from.wayX;
+			asker.camWayZ = from.wayZ;
+			asker.camAt = System.nanoTime();
+		}
 	}
 
 	/** `again`: tiles kept for later ({@link DhGroundAsker#later}); what still has no room goes back to the front, in order. */
-	private static void asked(ServerPlayer player, long[] tiles, boolean again) {
+	private static void asked(ServerPlayer player, long[] tiles, boolean colours, boolean again) {
 		if (!DhGroundConfig.server() || !(player.level() instanceof ServerLevel level)) return;
 		DhGroundWorld world = WORLDS.get(level.dimension());
 		if (world == null) WORLDS.put(level.dimension(), world = new DhGroundWorld(level.dimension().location().hashCode(), DhGroundMaker.of(level)));
@@ -79,6 +98,8 @@ public final class DhGroundServer {
 			asker.laterKeys.clear();
 			asker.world = world.name;
 		}
+		if (!again) asker.colours = colours;
+		java.util.concurrent.ConcurrentHashMap<Long, CompletableFuture<DhGroundTile>> kept = colours ? world.coloured : world.tiles;
 		// Where the player is: itself, and the ship that carries it (one that sits in a seat of a ship can be at the ship's
 		// own far-off blocks, not where the ship flies).
 		// (DH-B2-P0, PL-025 H2c: VsPhysics.entityShip finds the ship by the seat's own block first, then by VS's mounted
@@ -91,7 +112,7 @@ public final class DhGroundServer {
 			sz = ship.z;
 		}
 		// (DH-B2-P2: the far tier reaches farKm ahead; a range set lower in an older file is not to cut it off)
-		double range = Math.max(DhGroundConfig.range(), DhGroundConfig.tierAhead(DhGroundTile.TIERS - 1) + DhGroundTile.size(DhGroundTile.TIERS - 1) * 2);
+		double range = Math.max(DhGroundConfig.range(), Math.max(DhGroundConfig.tierAhead(DhGroundTile.BLOCK_TIERS - 1), DhGroundConfig.meshKm() * 1000.0) + DhGroundTile.size(DhGroundTile.TIERS - 1) * 2);
 		int perSecond = DhGroundConfig.perSecond(), first = DhGroundConfig.laneTiles();
 		long now = System.nanoTime();
 		for (int k = 0; k < tiles.length; k++) {
@@ -116,7 +137,7 @@ public final class DhGroundServer {
 				else overBudget++;
 				continue;
 			}
-			CompletableFuture<DhGroundTile> tile = world.tiles.get(key);
+			CompletableFuture<DhGroundTile> tile = kept.get(key);
 			if (tile != null && tile.isDone()) {
 				DhGroundTile t = tile.getNow(null);
 				if (t != null) {
@@ -125,7 +146,7 @@ public final class DhGroundServer {
 					continue;
 				}
 				// (failed last time: once more)
-				world.tiles.remove(key, tile);
+				kept.remove(key, tile);
 				tile = null;
 			}
 			if (asker.waiting.get() >= WAITING_EACH) {
@@ -137,8 +158,8 @@ public final class DhGroundServer {
 					overBudget++;
 					continue;
 				}
-				if (world.tiles.size() > DhGroundWorld.TILES_KEPT) world.tiles.values().removeIf(CompletableFuture::isDone);
-				tile = make(world, key);
+				if (kept.size() > DhGroundWorld.TILES_KEPT) kept.values().removeIf(CompletableFuture::isDone);
+				tile = make(world, key, colours, kept);
 			}
 			DhGroundAsker to = asker;
 			int of = world.name;
@@ -150,7 +171,61 @@ public final class DhGroundServer {
 		}
 	}
 
-	private static CompletableFuture<DhGroundTile> make(DhGroundWorld world, long key) {
+	/** Made ahead (DhGroundAhead) so far; of them asked for later (known when asked). */
+	private static long madeAhead;
+
+	private static void ahead(ServerPlayer player, DhGroundAsker asker) {
+		if (!asker.colours || player.hasDisconnected() || !(player.level() instanceof ServerLevel level)) return;
+		DhGroundWorld world = WORLDS.get(level.dimension());
+		if (world == null || world.maker == null || world.name != asker.world) return;
+		double x = player.getX(), z = player.getZ(), y = player.getEyeY();
+		Vec3 ship = com.yourname.radaraddon.vs2.VsPhysics.worldPos(com.yourname.radaraddon.vs2.VsPhysics.entityShip(player));
+		if (ship != null) {
+			x = ship.x;
+			z = ship.z;
+		}
+		long now = System.nanoTime();
+		// (the camera its client told within the last two seconds, if any: that is where the mesh is about; its way as told.
+		// Within the range a tile is answered for at all, else the player's own place)
+		double[] cam = asker.camAt != 0 && now - asker.camAt < 2_000_000_000L ? DhGroundAhead.trusted(x, z, asker.camX, asker.camZ, asker.camWayX, asker.camWayZ, DhGroundConfig.range()) : null;
+		if (cam != null) {
+			double cy = Double.isFinite(asker.camY) ? Math.max(level.getMinBuildHeight(), Math.min(level.getMaxBuildHeight() + 4096, asker.camY)) : y;
+			long[] keys = DhGroundAhead.keys(cam[0], cam[1], cam[2], cam[3], cy - level.getSeaLevel(), DhGroundConfig.meshCells(), DhGroundConfig.meshKm());
+			makeAhead(world, keys, cam[0], cam[1]);
+			return;
+		}
+		if (!Double.isNaN(asker.lastX)) {
+			double dt = (now - asker.lastAt) / 1e9, dx = x - asker.lastX, dz = z - asker.lastZ;
+			boolean jump = dt <= 0 || Math.abs(dx) > 4000 || Math.abs(dz) > 4000;
+			asker.wayX = jump ? 0 : 0.5 * asker.wayX + 0.5 * dx / dt;
+			asker.wayZ = jump ? 0 : 0.5 * asker.wayZ + 0.5 * dz / dt;
+		}
+		asker.lastX = x;
+		asker.lastZ = z;
+		asker.lastAt = now;
+		long[] keys = DhGroundAhead.keys(x, z, asker.wayX, asker.wayZ, y - level.getSeaLevel(), DhGroundConfig.meshCells(), DhGroundConfig.meshKm());
+		makeAhead(world, keys, x, z);
+	}
+
+	private static void makeAhead(DhGroundWorld world, long[] keys, double x, double z) {
+		int threads = DhGroundConfig.threads();
+		for (long key : keys) {
+			// (only while a tile thread is idle: what is asked for goes first)
+			if (waiting.get() >= threads) break;
+			if (world.coloured.containsKey(key)) continue;
+			if (world.coloured.size() > DhGroundWorld.TILES_KEPT) {
+				// (kept within bounds by distance: the made ones farthest from this player go, nearer ones (and any being made) stay)
+				double px = x, pz = z, keep = Math.max(DhGroundConfig.range(), DhGroundConfig.meshKm() * 1000.0) / 2;
+				world.coloured.entrySet().removeIf(e -> e.getValue().isDone() && Math.max(Math.abs(DhGroundTile.centre(DhGroundTile.keyTier(e.getKey()), DhGroundTile.keyX(e.getKey())) - px),
+					Math.abs(DhGroundTile.centre(DhGroundTile.keyTier(e.getKey()), DhGroundTile.keyZ(e.getKey())) - pz)) > keep);
+				if (world.coloured.size() > DhGroundWorld.TILES_KEPT) world.coloured.values().removeIf(CompletableFuture::isDone);
+			}
+			make(world, key, true, world.coloured);
+			madeAhead++;
+		}
+	}
+
+	private static CompletableFuture<DhGroundTile> make(DhGroundWorld world, long key, boolean colours, java.util.Map<Long, CompletableFuture<DhGroundTile>> into) {
 		if (pool == null) {
 			int threads = DhGroundConfig.threads();
 			AtomicInteger n = new AtomicInteger();
@@ -164,13 +239,13 @@ public final class DhGroundServer {
 			});
 		}
 		CompletableFuture<DhGroundTile> tile = new CompletableFuture<>();
-		world.tiles.put(key, tile);
+		into.put(key, tile);
 		waiting.incrementAndGet();
 		pool.execute(() -> {
 			long t0 = System.nanoTime();
 			DhGroundTile t = null;
 			try {
-				t = world.maker.make(DhGroundTile.keyTier(key), DhGroundTile.keyX(key), DhGroundTile.keyZ(key));
+				t = world.maker.make(DhGroundTile.keyTier(key), DhGroundTile.keyX(key), DhGroundTile.keyZ(key), colours);
 				made.incrementAndGet();
 				if (t.empty()) empty.incrementAndGet();
 				nanos.addAndGet(System.nanoTime() - t0);
@@ -206,8 +281,10 @@ public final class DhGroundServer {
 				laterSince.put(key, asker.laterKeys.getOrDefault(key, now));
 			}
 			long[] keys = asker.next(32, now, staleLater);
-			if (keys.length > 0) asked(at.getKey(), keys, true);
+			if (keys.length > 0) asked(at.getKey(), keys, at.getValue().colours, true);
 		}
+		// (FAR-MESH: tiles a fast mesh client will want next, made while the tile threads are idle; DhGroundAhead)
+		if (tick % 10 == 0 && DhGroundConfig.prefetchAhead()) for (Map.Entry<ServerPlayer, DhGroundAsker> at : ASKERS.entrySet()) ahead(at.getKey(), at.getValue());
 		List<DhGroundTile> batch = new ArrayList<>(DhGroundTilesPacket.MOST);
 		for (Iterator<Map.Entry<ServerPlayer, DhGroundAsker>> it = ASKERS.entrySet().iterator(); it.hasNext(); ) {
 			Map.Entry<ServerPlayer, DhGroundAsker> at = it.next();
@@ -258,9 +335,11 @@ public final class DhGroundServer {
 	public static String status() {
 		long n = made.get();
 		int kept = 0;
-		for (DhGroundWorld w : WORLDS.values()) kept += w.tiles.size();
+		for (DhGroundWorld w : WORLDS.values()) kept += w.tiles.size() + w.coloured.size();
 		double[] r = RATE.perSecond();
 		return String.format(Locale.ROOT, "[DhGround] %s; last 10 s a second: worked out %.1f, sent %.1f, not answered %.1f; tiles worked out %d (%.1f ms each, failed %d, in the making %d, kept %d, %d of them with no ground at all: the bottom of the world is not solid there); sent %d (%d of them known already); kept for later %d (now %d, dropped as kept too long %d); not answered: over the allowance and the room for later %d, out of range %d (%d of them riding), no ground to be had in that world %d; players asking %d",
-			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", r[0], r[1], r[2], n, n == 0 ? 0 : nanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, empty.get(), sent, known, keptForLater, laterNow(), staleLater[0], overBudget, outOfRange, outOfRangeRiding, noGround, ASKERS.size());
+			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", r[0], r[1], r[2], n, n == 0 ? 0 : nanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, empty.get(), sent, known, keptForLater, laterNow(), staleLater[0], overBudget, outOfRange, outOfRangeRiding, noGround, ASKERS.size())
+			+ (madeAhead > 0 ? "; made ahead of fast mesh clients " + madeAhead : "")
+			+ (DhGroundMaker.TILES_CHECKED.get() > 0 ? String.format(Locale.ROOT, "; column cache proof: tiles %d checked, %d different; columns %d checked, %d different", DhGroundMaker.TILES_CHECKED.get(), DhGroundMaker.TILES_DIFFERENT.get(), DhGroundMaker.COLUMNS_CHECKED.get(), DhGroundMaker.COLUMNS_DIFFERENT.get()) : "");
 	}
 }

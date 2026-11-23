@@ -29,6 +29,13 @@ public final class DhGroundTilesPacket {
 			b.writeShort(t.floor);
 			for (short h : t.heights) b.writeShort(h);
 			for (short k : t.biomes) b.writeShort(k);
+			// v3 (FAR-MESH colour): palette and codes, or none
+			if (t.colours == null) b.writeByte(0);
+			else {
+				b.writeByte(1 + t.palette.length);
+				for (short k : t.palette) b.writeShort(k);
+				b.writeBytes(t.colours);
+			}
 		}
 	}
 
@@ -43,7 +50,17 @@ public final class DhGroundTilesPacket {
 			short[] heights = new short[DhGroundTile.LATTICE * DhGroundTile.LATTICE], biomes = new short[DhGroundTile.N * DhGroundTile.N];
 			for (int k = 0; k < heights.length; k++) heights[k] = b.readShort();
 			for (int k = 0; k < biomes.length; k++) biomes[k] = b.readShort();
-			tiles[i] = new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes);
+			int pal = b.readUnsignedByte() - 1;
+			short[] palette = null;
+			byte[] colours = null;
+			if (pal >= 0) {
+				if (pal > DhGroundColours.PALETTE) throw new IllegalArgumentException("rough ground palette " + pal);
+				palette = new short[pal];
+				for (int k = 0; k < pal; k++) palette[k] = b.readShort();
+				colours = new byte[DhGroundColours.SIDE * DhGroundColours.SIDE];
+				b.readBytes(colours);
+			}
+			tiles[i] = new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours);
 		}
 		return new DhGroundTilesPacket(world, tiles);
 	}

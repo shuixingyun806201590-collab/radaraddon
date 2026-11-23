@@ -27,7 +27,11 @@ public final class DhGroundMaker {
 	private static final int HEIGHTS_KEPT = 100_000;
 	private final ChunkGenerator generator;
 	private final RandomState random;
-	private final DensityFunction density;
+	private final DensityFunction density, plain;
+	/** Fable 11-23: the column cache proven the same, column by column, while DhGroundConfig.verifyColumnCache is on (/radar_dhground). */
+	public static final java.util.concurrent.atomic.AtomicLong COLUMNS_CHECKED = new java.util.concurrent.atomic.AtomicLong(), COLUMNS_DIFFERENT = new java.util.concurrent.atomic.AtomicLong(),
+		TILES_CHECKED = new java.util.concurrent.atomic.AtomicLong(), TILES_DIFFERENT = new java.util.concurrent.atomic.AtomicLong();
+	private static final ThreadLocal<boolean[]> TILE_DIFFERS = ThreadLocal.withInitial(() -> new boolean[1]);
 	private final Registry<Biome> biomes;
 	private final int minY, maxY, sea;
 	/** By place (the edge of a tile is the next tile's inside: a third of all heights are asked twice). */
@@ -36,7 +40,11 @@ public final class DhGroundMaker {
 	private DhGroundMaker(ServerLevel level, NoiseBasedChunkGenerator generator) {
 		this.generator = generator;
 		this.random = level.getChunkSource().randomState();
-		this.density = random.router().initialDensityWithoutJaggedness();
+		// (its two-dimensional parts once a column, not once a height: DhGroundColumnCache; the same values)
+		// (a copy of the router's function for this class's own asking only: the router, the random state and chunk making
+		// are not touched)
+		this.plain = random.router().initialDensityWithoutJaggedness();
+		this.density = DhGroundColumnCache.wrap(plain, level.getMinBuildHeight(), level.getMaxBuildHeight());
 		this.biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
 		this.minY = level.getMinBuildHeight();
 		this.maxY = level.getMaxBuildHeight();
@@ -58,6 +66,21 @@ public final class DhGroundMaker {
 
 	/** DH-B2-P2: a tile of any tier; the same work for each (8 x 8 cells, a row more about them), the cells wider. */
 	public DhGroundTile make(int tier, int tx, int tz) {
+		return make(tier, tx, tz, true);
+	}
+
+	/** `colours`: with colour codes (FAR-MESH; about twice the rest's work: a biome for each of 32 x 32 samples). */
+	public DhGroundTile make(int tier, int tx, int tz, boolean colours) {
+		TILE_DIFFERS.get()[0] = false;
+		DhGroundTile made = makeTile(tier, tx, tz, colours);
+		if (DhGroundConfig.verifyColumnCache()) {
+			TILES_CHECKED.incrementAndGet();
+			if (TILE_DIFFERS.get()[0]) TILES_DIFFERENT.incrementAndGet();
+		}
+		return made;
+	}
+
+	private DhGroundTile makeTile(int tier, int tx, int tz, boolean colours) {
 		int n = DhGroundTile.N;
 		short[] h = new short[DhGroundTile.LATTICE * DhGroundTile.LATTICE], b = new short[n * n];
 		for (int i = -1; i <= n; i++) for (int j = -1; j <= n; j++) h[DhGroundTile.at(i, j)] = ground(DhGroundTile.middle(tier, tx, i), DhGroundTile.middle(tier, tz, j));
@@ -67,27 +90,87 @@ public final class DhGroundMaker {
 					b[i * n + j] = -1;
 					continue;
 				}
+				// (with colour codes, the cell's biome is its middle colour sample's, asked there anyway)
+				if (colours) continue;
 				int top = Math.max(h[DhGroundTile.at(i, j)], sea);
 				Holder<Biome> biome = generator.getBiomeSource().getNoiseBiome(DhGroundTile.middle(tier, tx, i) >> 2, top >> 2, DhGroundTile.middle(tier, tz, j) >> 2, random.sampler());
 				b[i * n + j] = (short) biomes.getId(biome.value());
 			}
 		}
-		return new DhGroundTile(tier, tx, tz, (short) sea, (short) minY, h, b);
+		DhGroundTile plain = new DhGroundTile(tier, tx, tz, (short) sea, (short) minY, h, b);
+		return colours ? colours(plain) : plain;
+	}
+
+	/**
+	 * FAR-MESH: the tile's colour codes ({@link DhGroundColours}): what is there from its heights, the biome by the generator at
+	 * each sample ({@link DhGroundColours#biomes}).
+	 */
+	private DhGroundTile colours(DhGroundTile t) {
+		int side = DhGroundColours.SIDE, cell = t.cell();
+		int[] kinds = DhGroundColours.kinds(t);
+		byte[] codes = new byte[side * side];
+		short[] palette = new short[DhGroundColours.PALETTE];
+		int used = 0;
+		// (Fable 11-23: adaptive, not coarser: a biome every second sample, and every sample only where those differ; and once
+		// a quart, four blocks, as the generator has them, for the finest tier where two samples share one)
+		java.util.HashMap<Long, Integer> quarts = new java.util.HashMap<>();
+		double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size(), step = (double) cell / DhGroundColours.SUB;
+		int[] ids = DhGroundColours.biomes((si, sj) -> {
+			int x = (int) Math.floor(x0 + (si + 0.5) * step), z = (int) Math.floor(z0 + (sj + 0.5) * step);
+			long q = (long) (x >> 2) << 32 | ((z >> 2) & 0xFFFFFFFFL);
+			Integer id = quarts.get(q);
+			if (id == null) {
+				int top = Math.max((int) DhGroundColours.height(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB), sea);
+				id = biomes.getId(generator.getBiomeSource().getNoiseBiome(x >> 2, top >> 2, z >> 2, random.sampler()).value());
+				quarts.put(q, id);
+			}
+			return id;
+		});
+		for (int si = 0; si < side; si++) {
+			for (int sj = 0; sj < side; sj++) {
+				int id = ids[si * side + sj];
+				int p = 0;
+				while (p < used && palette[p] != id) p++;
+				if (p == used) {
+					// (more biomes than the palette holds in one tile: the last one stands for the rest)
+					if (used < DhGroundColours.PALETTE) palette[used++] = (short) id;
+					else p = used - 1;
+				}
+				codes[si * side + sj] = DhGroundColours.code(p, kinds[si * side + sj]);
+			}
+		}
+		short[] cells = t.biomes.clone();
+		int n = DhGroundTile.N, mid = DhGroundColours.SUB / 2;
+		for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (cells[i * n + j] != -1) cells[i * n + j] = (short) ids[(i * DhGroundColours.SUB + mid) * side + j * DhGroundColours.SUB + mid];
+		return new DhGroundTile(t.tier, t.tx, t.tz, t.sea, t.floor, t.heights, cells, java.util.Arrays.copyOf(palette, used), codes);
 	}
 
 	private short ground(int x, int z) {
 		long key = (long) x << 32 | (z & 0xFFFFFFFFL);
 		Short was = heights.get(key);
 		if (was != null) return was;
-		int lo = minY, hi = maxY - 1;
-		if (!(density.compute(new DensityFunction.SinglePointContext(x, minY + BOTTOM, z)) > 0)) lo = hi = DhGroundTile.NONE;
-		while (hi - lo > 2) {
-			int m = (lo + hi) >> 1;
-			if (density.compute(new DensityFunction.SinglePointContext(x, m, z)) > 0) lo = m;
-			else hi = m;
+		int lo = search(density, x, z);
+		if (DhGroundConfig.verifyColumnCache()) {
+			COLUMNS_CHECKED.incrementAndGet();
+			if (search(plain, x, z) != lo) {
+				COLUMNS_DIFFERENT.incrementAndGet();
+				TILE_DIFFERS.get()[0] = true;
+			}
 		}
 		if (heights.size() > HEIGHTS_KEPT) heights.clear();
 		heights.put(key, (short) lo);
 		return (short) lo;
+	}
+
+	/** The top solid block's y of column (x, z) by halving (`f`: with or without the column cache), or NONE. */
+	private int search(DensityFunction f, int x, int z) {
+		int lo = minY, hi = maxY - 1;
+		if (!(f.compute(new DensityFunction.SinglePointContext(x, minY + BOTTOM, z)) > 0)) return DhGroundTile.NONE;
+		while (hi - lo > 2) {
+			int m = (lo + hi) >> 1;
+			if (f.compute(new DensityFunction.SinglePointContext(x, m, z)) > 0) lo = m;
+			else hi = m;
+		}
+		return lo;
 	}
 }

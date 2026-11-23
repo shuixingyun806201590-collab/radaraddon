@@ -1,0 +1,807 @@
+package com.yourname.radaraddon.dhground.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.dhground.DhGroundAskPacket;
+import com.yourname.radaraddon.dhground.DhGroundConfig;
+import com.yourname.radaraddon.dhground.DhGroundNetwork;
+import com.yourname.radaraddon.dhground.DhGroundRings;
+import com.yourname.radaraddon.dhground.DhGroundTile;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RegisterClientCommandsEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11;
+
+/**
+ * FAR-MESH (PL-025 7d/7e, a sample; off by default, /radar_farmesh): the rough ground far about the camera drawn by this mod
+ * itself, as one sloped surface, ring by ring ({@link DhGroundRings}; the same tiles from the server as the boxes, up to nine
+ * tiers), behind everything else.
+ * <p>
+ * How it is drawn: right after the sky (RenderLevelStageEvent AFTER_SKY), with a projection of its own whose far plane is past
+ * the rings (the game's ends at the render distance), in buffers of its own (one a tier), and then the depth buffer is cleared:
+ * whatever is drawn after it, Distant Horizons' far terrain and the real chunks, is drawn over it, with no need to ask Distant
+ * Horizons where it has terrain. A vertex is the middle of a cell (the tile's extra row joins it to its neighbours of the same
+ * tier); between tiers, skirts hang down from the tile edges to hide the cracks. Colour by biome, lit by the slope, with fog
+ * into the sky's colour by distance (shader far_mesh). The two nearest tiers get bumps and flecks of their own (meshDetail).
+ * The finest tiers are left out the higher the camera is.
+ * <p>
+ * Not with a shader pack (Oculus): it is not drawn then, said once. Client thread only (ticks and rendering).
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class DhGroundMesh {
+	private static final Map<Long, DhGroundTile> HAVE = new HashMap<>();
+	/** HAVE's keys, readable from the drawn-tiles thread as they change (Fable 11-23: no copy on the render thread). */
+	private static final Set<Long> HAVE_KEYS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	private static final Map<Long, Long> ASKED = new HashMap<>();
+	private static Set<Long> wanted = new HashSet<>();
+	/**
+	 * The tiles above the wanted ones (split into them), and the tiles drawn: a wanted one there is, or, until all of a split
+	 * tile's place is there in finer tiles, that tile itself if it is still had (user 11-23: low and fast, the finest tier
+	 * could not keep up, the coarser tile it replaces was dropped already: void between the real chunks and the mesh).
+	 */
+	private static Set<Long> split = new HashSet<>(), drawn = new HashSet<>();
+	/** The tiles in each tier's buffer on the GPU now (DhGroundCover: a tile leaves only once its place is live in others). */
+	@SuppressWarnings("unchecked")
+	private static final Set<Long>[] LIVE_KEYS = new Set[DhGroundTile.TIERS];
+	/** Each tier's parts drawn now, and those of its next build going up (swapped in once all are up: no part old, part new). */
+	@SuppressWarnings("unchecked")
+	private static final java.util.List<DhGroundMeshPart>[] LIVE = new java.util.List[DhGroundTile.TIERS], STAGING = new java.util.List[DhGroundTile.TIERS];
+	/** Tiles a part (about 100 quads a tile: 16 tiles some 150 KB), so one upload stays small (round 6: 48 tiles, 8 ms at most). */
+	private static final int PART_TILES = 16;
+	/** Builders whose buffers went up, for the filling thread again (a builder's memory is never given back: they are kept, not made anew). */
+	private static final java.util.concurrent.ConcurrentLinkedQueue<BufferBuilder> FREE = new java.util.concurrent.ConcurrentLinkedQueue<>();
+	private static final double[][] ORIGIN = new double[DhGroundTile.TIERS][];
+	private static final boolean[] DIRTY = new boolean[DhGroundTile.TIERS];
+	private static final int[] VERTICES = new int[DhGroundTile.TIERS];
+	private static final Map<Integer, DhGroundLook> LOOKS = new java.util.concurrent.ConcurrentHashMap<>();
+	/** AIRC review 11-23: buffers are filled on a thread of their own, the render thread only uploads (budget 2 ms a frame). */
+	private static final boolean[] BUILDING = new boolean[DhGroundTile.TIERS];
+	/** From the filling thread, a part each: {tier, RenderedBuffer (null: the tier has nothing), origin double[], quads, generation, ns spent, BufferBuilder, parts, tile keys}. */
+	private static final java.util.concurrent.ConcurrentLinkedQueue<Object[]> READY = new java.util.concurrent.ConcurrentLinkedQueue<>();
+	private static java.util.concurrent.ExecutorService filler;
+	private static volatile int generation;
+	private static VertexBuffer disk;
+	private static net.minecraft.client.renderer.texture.DynamicTexture white;
+	private static long uploads, uploadNanos, uploadMost, swaps, swapNanos, swapMost, redraws, redrawNanos, redrawMost;
+	/** The tiles drawn are to be worked out again (once a frame at most, before the tiers are filled; DhGroundCover). */
+	private static boolean redrawSoon;
+	private static long lastRedraw;
+	private static final long REDRAW_EVERY = 100_000_000L;
+	private static ClientLevel level;
+	private static int tick, from, top;
+	private static long asked, answered, rebuilds, rebuildNanos, rebuildMost, draws, lateDropped, pruned;
+	/** Tiles ever asked for (for /radar_farmesh holes: never asked vs asked and not come); cleared with the rest. */
+	private static final Set<Long> EVER_ASKED = new HashSet<>();
+	private static boolean saidPack, saidShader;
+	private static final long ASK_AGAIN = 4_000_000_000L;
+	private static final int OWED = 256;
+
+	private DhGroundMesh() {
+	}
+
+	public static boolean on() {
+		return DhGroundConfig.mesh();
+	}
+
+	/** Client tick, when the mesh is on (DhGroundClient hands over). */
+	static void tick(Minecraft mc, Vec3 cam, long now) {
+		if (mc.level != level) {
+			forget();
+			level = mc.level;
+		}
+		if (level == null || level.dimensionType().hasCeiling()) return;
+		tick++;
+		if (tick % 10 == 0) rings(cam);
+		if (tick % 40 == 0 && DhGroundConfig.meshHoleLog()) holes(cam, false);
+		if ((tick & 1) == 0) ask(now);
+	}
+
+	private static void rings(Vec3 cam) {
+		int cells = DhGroundConfig.meshCells();
+		double height = Math.max(1, cam.y - level.getSeaLevel());
+		// (the higher the camera, the coarser the finest tier drawn: a ring at least twice as wide as the camera is high)
+		from = 0;
+		while (from < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(from) * cells < 2 * height) from++;
+		top = from;
+		while (top < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(top) * cells < DhGroundConfig.meshKm() * 1000.0) top++;
+		double[] radius = new double[top + 1];
+		double[] all = DhGroundRings.radii(top + 1, from, cells);
+		System.arraycopy(all, 0, radius, 0, radius.length);
+		long[] keys = DhGroundRings.tiers(cam.x, cam.z, radius);
+		Set<Long> now = new HashSet<>(keys.length * 2);
+		for (long k : keys) now.add(k);
+		Set<Long> above = new HashSet<>();
+		for (long k : keys) {
+			for (long p = DhGroundTile.parent(k); p != DhGroundTile.NONE_KEY && DhGroundTile.keyTier(p) <= top && above.add(p); p = DhGroundTile.parent(p)) {
+			}
+		}
+		// (kept: what is wanted, and the tiles above it, which stand in until their place is there in finer tiles)
+		for (Iterator<Map.Entry<Long, DhGroundTile>> it = HAVE.entrySet().iterator(); it.hasNext(); ) {
+			Map.Entry<Long, DhGroundTile> e = it.next();
+			if (now.contains(e.getKey()) || above.contains(e.getKey()) || drawn.contains(e.getKey())) continue;
+			pruned++;
+			HAVE_KEYS.remove(e.getKey());
+			DhGroundMeshColours.release(e.getKey());
+			DIRTY[DhGroundTile.keyTier(e.getKey())] = true;
+			it.remove();
+		}
+		// (asks for stand-ins above the wanted tiles stand too)
+		ASKED.keySet().removeIf(k -> !now.contains(k) && !above.contains(k));
+		wanted = now;
+		split = above;
+		// (asked by the way the camera goes: what it comes to first; DhGroundCover.byWay)
+		long t = System.nanoTime();
+		if (lastCam != null) {
+			double dt = (t - lastAt) / 1e9, dx = cam.x - lastCam.x, dz = cam.z - lastCam.z;
+			boolean jump = dt <= 0 || Math.abs(dx) > 4000 || Math.abs(dz) > 4000;
+			wayX = jump ? 0 : 0.5 * wayX + 0.5 * dx / dt;
+			wayZ = jump ? 0 : 0.5 * wayZ + 0.5 * dz / dt;
+		}
+		lastCam = cam;
+		lastAt = t;
+		double speed = Math.hypot(wayX, wayZ), reach = radius[Math.min(top, from + 2)];
+		double lead = speed < 1 ? 0 : Math.min(LEAD, reach / speed);
+		order = com.yourname.radaraddon.dhground.DhGroundCover.byWay(keys, cam.x, cam.z, wayX, wayZ, lead);
+		redrawSoon = true;
+		near(cam);
+		CAME.keySet().retainAll(HAVE.keySet());
+	}
+
+	private static long[] order = new long[0];
+	/** The camera's way (blocks a second), from its place at each ring update; how far on the asks look (s). */
+	private static double wayX, wayZ;
+	private static Vec3 lastCam;
+	private static long lastAt;
+	private static final double LEAD = 3.0;
+
+	private static void ask(long now) {
+		long[] ask = new long[DhGroundAskPacket.MOST];
+		int n = 0, owed = 0;
+		for (Long since : ASKED.values()) if (now - since < ASK_AGAIN) owed++;
+		if (owed >= OWED) return;
+		// (stand-ins first where nothing of any tier is had, then nearest first: DhGroundCover.askOrder)
+		long[] next = com.yourname.radaraddon.dhground.DhGroundCover.askOrder(order, wanted, split, HAVE::containsKey, k -> {
+			Long since = ASKED.get(k);
+			return since != null && now - since < ASK_AGAIN;
+		}, top, Math.min(ask.length, OWED - owed));
+		for (long key : next) {
+			ASKED.put(key, now);
+			ask[n++] = key;
+		}
+		if (n == 0) return;
+		asked += n;
+		for (int q = 0; q < n; q++) EVER_ASKED.add(ask[q]);
+		DhGroundNetwork.CHANNEL.sendToServer(lastCam == null ? new DhGroundAskPacket(java.util.Arrays.copyOf(ask, n), true)
+			: new DhGroundAskPacket(java.util.Arrays.copyOf(ask, n), true, lastCam.x, lastCam.y, lastCam.z, wayX, wayZ));
+	}
+
+	/** The server's answer (client thread). */
+	static void accept(DhGroundTile[] tiles) {
+		for (DhGroundTile t : tiles) {
+			answered++;
+			long key = t.key();
+			ASKED.remove(key);
+			if (!wanted.contains(key) && !split.contains(key)) {
+				// (came after it stopped being wanted: dropped; counted for /radar_farmesh holes)
+				lateDropped++;
+				continue;
+			}
+			HAVE.put(key, t);
+			HAVE_KEYS.add(key);
+			CAME.put(key, System.nanoTime());
+			DIRTY[t.tier] = true;
+			// (the next finer tier's edge meets this one's tiles: DhGroundMeshBand)
+			if (t.tier > 0) DIRTY[t.tier - 1] = true;
+			// (its colours into the tier's texture now: they need no rebuilt buffer)
+			if (level != null) DhGroundMeshColours.put(t, level.registryAccess().registryOrThrow(Registries.BIOME), LOOKS, low() && t.tier <= from + 1, HAVE::containsKey);
+		}
+		redrawSoon = true;
+	}
+
+	/**
+	 * Evidence for holes (Fable 11-23): the wanted tiles whose place is not on screen (no live drawn tile on it, above or below),
+	 * each with its state and its tiles above: W wanted, S split, A asked ever, H had, D drawn, L live. Logged every 2 s while
+	 * there are any (meshHoleLog) and by /radar_farmesh holes.
+	 */
+	static String holes(Vec3 cam, boolean always) {
+		Set<Long> above = new HashSet<>();
+		for (long k : drawn) for (long p = DhGroundTile.parent(k); p != DhGroundTile.NONE_KEY && above.add(p); p = DhGroundTile.parent(p)) {
+		}
+		java.util.List<long[]> bare = new java.util.ArrayList<>();
+		for (long k : wanted) {
+			if (drawn.contains(k) && live(k)) continue;
+			if (com.yourname.radaraddon.dhground.DhGroundCover.replaced(k, drawn, above, DhGroundMesh::live)) continue;
+			double d = Math.max(Math.abs(DhGroundTile.centre(DhGroundTile.keyTier(k), DhGroundTile.keyX(k)) - cam.x), Math.abs(DhGroundTile.centre(DhGroundTile.keyTier(k), DhGroundTile.keyZ(k)) - cam.z));
+			bare.add(new long[] {(long) d, k});
+		}
+		if (bare.isEmpty() && !always) return "";
+		bare.sort((a, b) -> Long.compare(a[0], b[0]));
+		StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "[DhGround] FAR-MESH holes: %d wanted tiles not on screen (of %d); late answers dropped %d, tiles let go %d; nearest:", bare.size(), wanted.size(), lateDropped, pruned));
+		for (int q = 0; q < Math.min(5, bare.size()); q++) {
+			long k = bare.get(q)[1];
+			b.append(String.format(Locale.ROOT, " | %d m t%d(%d,%d)", bare.get(q)[0], DhGroundTile.keyTier(k), DhGroundTile.keyX(k), DhGroundTile.keyZ(k)));
+			for (long p = k; p != DhGroundTile.NONE_KEY && DhGroundTile.keyTier(p) <= top; p = DhGroundTile.parent(p)) {
+				b.append(' ').append(DhGroundTile.keyTier(p)).append(':')
+					.append(wanted.contains(p) ? "W" : "").append(split.contains(p) ? "S" : "").append(EVER_ASKED.contains(p) ? "A" : "").append(ASKED.containsKey(p) ? "a" : "")
+					.append(HAVE.containsKey(p) ? "H" : "").append(drawn.contains(p) ? "D" : "").append(live(p) ? "L" : "");
+			}
+		}
+		String out = b.toString();
+		RadarAddonMod.LOGGER.info(out);
+		return out;
+	}
+
+	/** The drawn tiles worked out ({@link DhGroundCover}, off the render thread): tiers whose set changed are built again. */
+	private static void applyDrawn(Set<Long> d) {
+		for (long k : d) if (!drawn.contains(k)) changed(DhGroundTile.keyTier(k));
+		for (long k : drawn) if (!d.contains(k)) changed(DhGroundTile.keyTier(k));
+		drawn = d;
+	}
+
+	private static volatile Object[] coverDone;
+	private static boolean coverBusy;
+	private static java.util.concurrent.ExecutorService coverer;
+	private static long coverWorkNanos, coverWorkMost;
+
+	/** Wanted tiles come (data here) / on screen (in a live buffer): Fable 11-23, "all in" counts by what is on screen. */
+	private static int wantedCome() {
+		int n = 0;
+		for (long k : wanted) if (HAVE.containsKey(k)) n++;
+		return n;
+	}
+
+	private static int wantedLive() {
+		int n = 0;
+		for (long k : wanted) if (live(k)) n++;
+		return n;
+	}
+
+	/** Is tile k in its tier's buffer on the GPU now? */
+	private static boolean live(long k) {
+		Set<Long> in = LIVE_KEYS[DhGroundTile.keyTier(k)];
+		return in != null && in.contains(k);
+	}
+
+	private static void changed(int tier) {
+		DIRTY[tier] = true;
+		if (tier > 0) DIRTY[tier - 1] = true;
+	}
+
+	@SubscribeEvent
+	public static void onRender(RenderLevelStageEvent e) {
+		if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
+		if (!on()) {
+			// (the boxes: the fog disk alone, against the dark below the horizon past what Distant Horizons draws; user 11-23)
+			ClientLevel l = Minecraft.getInstance().level;
+			ShaderInstance sh = DhGroundMeshShader.get();
+			if (l == null || sh == null || !DhGroundConfig.client() || !DhGroundConfig.horizonDisk() || !net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") || shaderPack() || l.dimensionType().hasCeiling()) return;
+			Vec3 c = e.getCamera().getPosition();
+			if (c.y <= l.getSeaLevel() + 1) return;
+			float[] fog = RenderSystem.getShaderFogColor();
+			sh.safeGetUniform("FarFogColor").set(fog[0], fog[1], fog[2], 1f);
+			float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
+			sh.safeGetUniform("FarFog").set(view, view * 4);
+			boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+			int wasTex1 = RenderSystem.getShaderTexture(1);
+			RenderSystem.disableDepthTest();
+			RenderSystem.depthMask(false);
+			RenderSystem.disableCull();
+			drawDisk(e, c, sh, l);
+			RenderSystem.setShaderTexture(1, wasTex1);
+			if (wasCull) RenderSystem.enableCull();
+			if (wasDepthTest) RenderSystem.enableDepthTest();
+			RenderSystem.depthMask(wasMask);
+			return;
+		}
+		if (level == null || Minecraft.getInstance().level != level) return;
+		if (shaderPack()) {
+			if (!saidPack) {
+				saidPack = true;
+				RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH: a shader pack is in use; the mesh is not drawn with one (not tried yet)");
+			}
+			return;
+		}
+		ShaderInstance shader = DhGroundMeshShader.get();
+		if (shader == null) {
+			if (!saidShader) {
+				saidShader = true;
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: its shader did not load; nothing drawn");
+			}
+			return;
+		}
+		Vec3 cam = e.getCamera().getPosition();
+		// (Fable 11-23: the drawn tiles are worked out off the render thread, on what there is now (the tiles had as they change;
+		// the other sets are replaced whole, never changed); the answer is taken the next frame it is there. At most ten a second)
+		Object[] done = coverDone;
+		if (done != null) {
+			coverDone = null;
+			coverBusy = false;
+			if ((Integer) done[1] == generation) {
+				@SuppressWarnings("unchecked")
+				Set<Long> d = (Set<Long>) done[0];
+				applyDrawn(d);
+				coverWorkNanos += (Long) done[2];
+				coverWorkMost = Math.max(coverWorkMost, (Long) done[2]);
+			}
+		}
+		if (redrawSoon && !coverBusy && System.nanoTime() - lastRedraw > REDRAW_EVERY) {
+			redrawSoon = false;
+			lastRedraw = System.nanoTime();
+			long r0 = System.nanoTime();
+			Set<Long> had = HAVE_KEYS, w = wanted, sp = split, before = drawn;
+			Set<Long>[] live = LIVE_KEYS.clone();
+			int tp = top, g = generation;
+			coverBusy = true;
+			if (coverer == null) coverer = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+				Thread th = new Thread(r, "radaraddon-far-mesh-cover");
+				th.setDaemon(true);
+				th.setPriority(Thread.NORM_PRIORITY - 1);
+				return th;
+			});
+			coverer.execute(() -> {
+				long c0 = System.nanoTime();
+				Set<Long> d = com.yourname.radaraddon.dhground.DhGroundCover.drawn(w, sp, had::contains, before, k -> {
+					Set<Long> in = live[DhGroundTile.keyTier(k)];
+					return in != null && in.contains(k);
+				}, tp);
+				coverDone = new Object[] {d, g, System.nanoTime() - c0};
+			});
+			long rt = System.nanoTime() - r0;
+			redraws++;
+			redrawNanos += rt;
+			redrawMost = Math.max(redrawMost, rt);
+		}
+		// out-of-date tiers handed to the filling thread; one finished buffer uploaded a frame
+		for (int t = 0; t < DhGroundTile.TIERS; t++) {
+			if (!DIRTY[t] || BUILDING[t]) continue;
+			DIRTY[t] = false;
+			fill(t, cam);
+		}
+		upload();
+		// (AIRC review 11-23: the state as it was found is put back afterwards)
+		boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasBlend = GL11.glIsEnabled(GL11.GL_BLEND), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+		// (texture unit 1 is the game's overlay texture: put back; Sampler1 is the water's colour here)
+		int wasTex1 = RenderSystem.getShaderTexture(1);
+		// fog by the camera's height (7e-3): from twice the height on (at least a third of the way), all fog at the outermost ring's edge
+		double reach = (double) DhGroundTile.cell(top) * DhGroundConfig.meshCells(), height = Math.max(0, cam.y - level.getSeaLevel());
+		float fogEnd = (float) (reach * 0.97), fogStart = (float) Math.min(0.9 * fogEnd, Math.max(0.35 * fogEnd, 2 * height));
+		float[] fog = RenderSystem.getShaderFogColor();
+		shader.safeGetUniform("FarFogColor").set(fog[0], fog[1], fog[2], 1f);
+		shader.safeGetUniform("FarFog").set(fogStart, fogEnd);
+		shader.safeGetUniform("FarDebug").set(DhGroundMeshBuild.debug == 3 ? 1f : 0f);
+		RenderSystem.disableCull();
+		RenderSystem.disableBlend();
+		// first a disk at sea level far past the rings, all fog: high up, below the horizon past the rings the vanilla sky's dark
+		// lower half showed (a dark band, a black frame); depth neither tested nor written
+		RenderSystem.disableDepthTest();
+		RenderSystem.depthMask(false);
+		if (cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk()) drawDisk(e, cam, shader, level);
+		float far = (float) (reach * 1.5), near = 16f;
+		Matrix4f proj = new Matrix4f(e.getProjectionMatrix());
+		proj.m22((far + near) / (near - far));
+		proj.m32(2 * far * near / (near - far));
+		RenderSystem.enableDepthTest();
+		RenderSystem.depthMask(true);
+		int drawn = 0;
+		for (int t = 0; t < DhGroundTile.TIERS; t++) {
+			if (LIVE[t] == null || VERTICES[t] == 0) continue;
+			double[] o = ORIGIN[t];
+			Matrix4f mv = new Matrix4f(e.getPoseStack().last().pose()).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
+			if (DhGroundMeshBuild.debug == 2 && white != null) {
+				RenderSystem.setShaderTexture(0, white.getId());
+				RenderSystem.setShaderTexture(1, white.getId());
+			}
+			else DhGroundMeshColours.bind(t);
+			for (DhGroundMeshPart part : LIVE[t]) {
+				part.buffer.bind();
+				part.buffer.drawWithShader(mv, proj, shader);
+				drawn++;
+			}
+		}
+		VertexBuffer.unbind();
+		draws = drawn;
+		// (everything drawn after this is drawn over the mesh)
+		RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+		RenderSystem.setShaderTexture(1, wasTex1);
+		if (wasCull) RenderSystem.enableCull();
+		else RenderSystem.disableCull();
+		if (wasBlend) RenderSystem.enableBlend();
+		else RenderSystem.disableBlend();
+		if (wasDepthTest) RenderSystem.enableDepthTest();
+		else RenderSystem.disableDepthTest();
+		RenderSystem.depthMask(wasMask);
+	}
+
+	/** The fog disk (see onRender): 2000 km about the camera at sea level, made once. */
+	private static void drawDisk(RenderLevelStageEvent e, Vec3 cam, ShaderInstance shader, ClientLevel on) {
+		if (disk == null) {
+			BufferBuilder bb = new BufferBuilder(1 << 12);
+			bb.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_TEX);
+			int n = 64;
+			float r = 2_000_000f;
+			for (int k = 0; k < n; k++) {
+				double a0 = 2 * Math.PI * k / n, a1 = 2 * Math.PI * (k + 1) / n;
+				// (a sea grey-blue near by; the fog makes it the sky's colour far off)
+				bb.vertex(0, 0, 0).color(0x5E, 0x7C, 0xA8, 255).uv(0, 0).endVertex();
+				bb.vertex((float) (Math.cos(a1) * r), 0, (float) (Math.sin(a1) * r)).color(0x5E, 0x7C, 0xA8, 255).uv(0, 0).endVertex();
+				bb.vertex((float) (Math.cos(a0) * r), 0, (float) (Math.sin(a0) * r)).color(0x5E, 0x7C, 0xA8, 255).uv(0, 0).endVertex();
+			}
+			// (a white texel: the disk's colour is its own)
+			white = new net.minecraft.client.renderer.texture.DynamicTexture(1, 1, false);
+			white.getPixels().setPixelRGBA(0, 0, 0xFFFFFFFF);
+			white.upload();
+			disk = new VertexBuffer(VertexBuffer.Usage.STATIC);
+			disk.bind();
+			disk.upload(bb.end());
+			VertexBuffer.unbind();
+		}
+		// (near 1: with 256 the sea plane nearer than 256 blocks was clipped away, low down the vanilla sky's black showed below
+		// it: h100 frame 38, black from 21.8 deg below the horizon, atan(100 / 256) = 21.3 deg. No depth test: no precision lost)
+		float far = 4_000_000f, near = 1f;
+		Matrix4f proj = new Matrix4f(e.getProjectionMatrix());
+		proj.m22((far + near) / (near - far));
+		proj.m32(2 * far * near / (near - far));
+		Matrix4f mv = new Matrix4f(e.getPoseStack().last().pose()).translate(0, (float) (on.getSeaLevel() - cam.y), 0);
+		RenderSystem.setShaderTexture(0, white.getId());
+		RenderSystem.setShaderTexture(1, white.getId());
+		disk.bind();
+		disk.drawWithShader(mv, proj, shader);
+		VertexBuffer.unbind();
+	}
+
+	/**
+	 * Tier t's band toward tier t + 1 (none for the coarsest drawn): the box its wanted tiles cover (a ring's outside is a square
+	 * of tier t + 1's tiles), an eighth of its ring's reach wide, and the tier t + 1 tiles there are (a copy: read on the filling
+	 * thread).
+	 */
+	private static DhGroundMeshBand band(int t) {
+		if (t >= top) return null;
+		int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
+		for (long key : wanted) {
+			if (DhGroundTile.keyTier(key) != t) continue;
+			minX = Math.min(minX, DhGroundTile.keyX(key));
+			maxX = Math.max(maxX, DhGroundTile.keyX(key));
+			minZ = Math.min(minZ, DhGroundTile.keyZ(key));
+			maxZ = Math.max(maxZ, DhGroundTile.keyZ(key));
+		}
+		if (minX > maxX) return null;
+		Map<Long, DhGroundTile> coarse = new HashMap<>();
+		for (DhGroundTile tile : HAVE.values()) if (tile.tier == t + 1) coarse.put(tile.key(), tile);
+		double size = DhGroundTile.size(t);
+		return new DhGroundMeshBand(minX * size, (maxX + 1) * size, minZ * size, (maxZ + 1) * size, DhGroundTile.cell(t) * DhGroundConfig.meshCells() / 8.0, coarse,
+			low() && t + 1 <= from + 2, DhGroundConfig.meshDetail() && t + 1 <= from + 1);
+	}
+
+	/** Low enough for faces a cell and hard-edged colour in the nearest tiers: the finest tier drawn at most 64 blocks a cell (to about 1.5 km up). */
+	private static boolean low() {
+		return from <= 3;
+	}
+
+	/** Tier t's buffer anew, from the tiles of it there are, filled on the filling thread (vertices relative to an origin near the camera: floats). */
+	private static void fill(int t, Vec3 cam) {
+		double ox = Math.floor(cam.x), oy = level.getSeaLevel(), oz = Math.floor(cam.z);
+		// (the three nearest drawn tiers: a face a cell, strong slope light; the rest smooth; user 11-23)
+		// (Fable 11-23: high up the nearest tiers are the coarsest, a face a 512-block cell is a field of hard squares; the colour is
+		// the texture's now, so up there it is all smooth, the texture LINEAR)
+		boolean detail = DhGroundConfig.meshDetail() && t <= from + 1, flat = low() && t <= from + 2;
+		java.util.List<DhGroundTile> tiles = new java.util.ArrayList<>();
+		Map<Long, DhGroundTile> byKey = new HashMap<>();
+		for (long key : drawn) {
+			DhGroundTile tile = HAVE.get(key);
+			if (tile == null || tile.tier != t) continue;
+			tiles.add(tile);
+			byKey.put(tile.key(), tile);
+		}
+		DhGroundMeshBand band = band(t);
+		int g = generation;
+		BUILDING[t] = true;
+		if (filler == null) filler = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+			Thread th = new Thread(r, "radaraddon-far-mesh");
+			th.setDaemon(true);
+			th.setPriority(Thread.NORM_PRIORITY - 1);
+			return th;
+		});
+		Set<Long> keys = new HashSet<>(byKey.keySet());
+		filler.execute(() -> {
+			int parts = Math.max(1, (tiles.size() + PART_TILES - 1) / PART_TILES);
+			double[] origin = {ox, oy, oz};
+			for (int part = 0; part < parts; part++) {
+				long t0 = System.nanoTime();
+				int quads = 0;
+				BufferBuilder bb = FREE.poll();
+				if (bb == null) bb = new BufferBuilder(1 << 16);
+				bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
+				try {
+					for (int k = part * PART_TILES; k < Math.min(tiles.size(), (part + 1) * PART_TILES); k++) quads += DhGroundMeshBuild.tile(bb, tiles.get(k), ox, oy, oz, flat, detail, byKey::containsKey, band);
+				} catch (RuntimeException ex) {
+					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be filled", ex);
+				}
+				BufferBuilder.RenderedBuffer done = bb.end();
+				if (quads == 0) {
+					// (nothing in it: no buffer to upload; the part is still counted, so the tier swaps when the rest are up)
+					done.release();
+					READY.add(new Object[] {t, null, origin, 0, g, System.nanoTime() - t0, bb, parts, keys});
+				} else READY.add(new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys});
+			}
+		});
+	}
+
+	/** One finished part a frame to the GPU (render thread); a tier's parts all up, they replace the ones drawn. */
+	/** Render-thread time a frame for uploads (Fable 11-23: as many as fit, at least one; a real card at 60+ fps takes many). */
+	private static final long UPLOAD_BUDGET = 1_500_000L;
+	/** Longest: buffer made or reused, bound and uploaded, unbound (ns); most vertices in one part. */
+	private static final long[] STEP_MOST = new long[4];
+	/** Buffers of swapped-out parts, used again (not deleted and made anew every swap). */
+	private static final java.util.ArrayDeque<VertexBuffer> VB_FREE = new java.util.ArrayDeque<>();
+	/** When each tile came (for come -> on screen: the last LAT_KEPT delays, ns). */
+	private static final Map<Long, Long> CAME = new HashMap<>();
+	private static final int LAT_KEPT = 1024;
+	private static final long[] LAT = new long[LAT_KEPT];
+	private static int latN;
+	/** How much coarser than wanted the drawn ground is within 1 km of the camera (tiers; Fable 11-23: "flat must be sharp"). */
+	private static double nearNow, nearSum, nearMost;
+	private static long nearSamples;
+
+	/** Finished parts to the GPU within UPLOAD_BUDGET (at least one); a tier's parts all up, they replace the ones drawn. */
+	private static void upload() {
+		long start = System.nanoTime();
+		while (uploadOne() && System.nanoTime() - start < UPLOAD_BUDGET) {
+		}
+	}
+
+	/** One part up (empty ones on the way take no time). False: nothing was waiting. */
+	private static boolean uploadOne() {
+		Object[] r;
+		long t0 = System.nanoTime();
+		// (empty parts take no time: on to one with something in it)
+		while ((r = READY.poll()) != null) {
+			int t = (Integer) r[0];
+			BufferBuilder.RenderedBuffer done = (BufferBuilder.RenderedBuffer) r[1];
+			BufferBuilder bb = (BufferBuilder) r[6];
+			if ((Integer) r[4] != generation) {
+				if (done != null) done.release();
+				FREE.add(bb);
+				continue;
+			}
+			if (STAGING[t] == null) STAGING[t] = new java.util.ArrayList<>();
+			if (done != null) {
+				// (each step timed: where the upload's longest frames go, round 7: 8 ms at most)
+				long p0 = System.nanoTime();
+				VertexBuffer vb = VB_FREE.isEmpty() ? new VertexBuffer(VertexBuffer.Usage.STATIC) : VB_FREE.poll();
+				long p1 = System.nanoTime();
+				vb.bind();
+				vb.upload(done);
+				long p2 = System.nanoTime();
+				VertexBuffer.unbind();
+				long p3 = System.nanoTime();
+				STEP_MOST[0] = Math.max(STEP_MOST[0], p1 - p0);
+				STEP_MOST[1] = Math.max(STEP_MOST[1], p2 - p1);
+				STEP_MOST[2] = Math.max(STEP_MOST[2], p3 - p2);
+				STEP_MOST[3] = Math.max(STEP_MOST[3], (long) done.drawState().vertexCount());
+				STAGING[t].add(new DhGroundMeshPart(vb, (Integer) r[3] * 4));
+			} else STAGING[t].add(null);
+			FREE.add(bb);
+			rebuildNanos += (Long) r[5];
+			rebuildMost = Math.max(rebuildMost, (Long) r[5]);
+			if (STAGING[t].size() == (Integer) r[7]) {
+				long s0 = System.nanoTime();
+				close(LIVE[t]);
+				java.util.List<DhGroundMeshPart> up = new java.util.ArrayList<>();
+				int vertices = 0;
+				for (DhGroundMeshPart p : STAGING[t]) {
+					if (p == null) continue;
+					up.add(p);
+					vertices += p.vertices;
+				}
+				LIVE[t] = up;
+				STAGING[t] = null;
+				@SuppressWarnings("unchecked")
+				Set<Long> nowLive = (Set<Long>) r[8];
+				long seen = System.nanoTime();
+				for (long k : nowLive) {
+					Long came = CAME.remove(k);
+					if (came != null) LAT[latN++ % LAT_KEPT] = seen - came;
+				}
+				LIVE_KEYS[t] = nowLive;
+				// (tiles waiting for this tier's to be live may leave now)
+				redrawSoon = true;
+				VERTICES[t] = vertices;
+				ORIGIN[t] = (double[]) r[2];
+				BUILDING[t] = false;
+				rebuilds++;
+				long st = System.nanoTime() - s0;
+				swaps++;
+				swapNanos += st;
+				swapMost = Math.max(swapMost, st);
+				// (not the upload's: counted apart)
+				t0 += st;
+			}
+			if (done != null) break;
+		}
+		if (r == null) return false;
+		long took = System.nanoTime() - t0;
+		uploads++;
+		uploadNanos += took;
+		uploadMost = Math.max(uploadMost, took);
+		return true;
+	}
+
+	/** Come -> on screen delays kept: {median, p95} ms, or null. */
+	private static double[] latency() {
+		int n = Math.min(latN, LAT_KEPT);
+		if (n == 0) return null;
+		long[] a = java.util.Arrays.copyOf(LAT, n);
+		java.util.Arrays.sort(a);
+		return new double[] {a[n / 2] / 1e6, a[Math.min(n - 1, (int) (n * 0.95))] / 1e6};
+	}
+
+	/**
+	 * Within 1 km of the camera (tile middles), how many tiers coarser than wanted the tile on screen there is, on average:
+	 * the wanted one live and drawn 0, its parent drawn in its stead 1, and so on (finer ones left from a merge count 0; none at
+	 * all is not counted here: holes() has those).
+	 */
+	private static void near(Vec3 cam) {
+		double sum = 0;
+		int n = 0;
+		for (long k : wanted) {
+			int t = DhGroundTile.keyTier(k);
+			if (Math.max(Math.abs(DhGroundTile.centre(t, DhGroundTile.keyX(k)) - cam.x), Math.abs(DhGroundTile.centre(t, DhGroundTile.keyZ(k)) - cam.z)) > 1000) continue;
+			int up = -1;
+			for (long p = k; p != DhGroundTile.NONE_KEY; p = DhGroundTile.parent(p)) {
+				if (drawn.contains(p) && live(p)) {
+					up = DhGroundTile.keyTier(p) - t;
+					break;
+				}
+			}
+			if (up < 0) {
+				// (finer ones there from a merge: as sharp)
+				if (!drawn.contains(k)) {
+					boolean finer = false;
+					for (int c = 0; c < 4 && t > 0 && !finer; c++) finer = drawn.contains(DhGroundTile.child(k, c)) && live(DhGroundTile.child(k, c));
+					if (finer) up = 0;
+				}
+				if (up < 0) continue;
+			}
+			sum += up;
+			n++;
+		}
+		if (n == 0) return;
+		nearNow = sum / n;
+		nearSum += nearNow;
+		nearSamples++;
+		nearMost = Math.max(nearMost, nearNow);
+	}
+
+	private static void close(java.util.List<DhGroundMeshPart> parts) {
+		if (parts == null) return;
+		for (DhGroundMeshPart p : parts) {
+			if (p == null) continue;
+			if (VB_FREE.size() < 64) VB_FREE.add(p.buffer);
+			else p.buffer.close();
+		}
+	}
+
+	static void forget() {
+		generation++;
+		Object[] r;
+		while ((r = READY.poll()) != null) {
+			if (r[1] != null) ((BufferBuilder.RenderedBuffer) r[1]).release();
+			FREE.add((BufferBuilder) r[6]);
+		}
+		java.util.Arrays.fill(BUILDING, false);
+		HAVE.clear();
+		HAVE_KEYS.clear();
+		ASKED.clear();
+		wanted = new HashSet<>();
+		split = new HashSet<>();
+		drawn = new HashSet<>();
+		EVER_ASKED.clear();
+		lastCam = null;
+		wayX = wayZ = 0;
+		java.util.Arrays.fill(LIVE_KEYS, null);
+		coverDone = null;
+		coverBusy = false;
+		while (!VB_FREE.isEmpty()) VB_FREE.poll().close();
+		CAME.clear();
+		latN = 0;
+		nearNow = nearSum = nearMost = 0;
+		nearSamples = 0;
+		order = new long[0];
+		LOOKS.clear();
+		DhGroundMeshColours.clear();
+		for (int t = 0; t < DhGroundTile.TIERS; t++) {
+			close(LIVE[t]);
+			close(STAGING[t]);
+			LIVE[t] = STAGING[t] = null;
+			VERTICES[t] = 0;
+			DIRTY[t] = false;
+		}
+		level = null;
+	}
+
+	private static Boolean packApi;
+	private static java.lang.reflect.Method packInUse;
+	private static Object packInstance;
+
+	/** Is an Oculus / Iris shader pack in use? (by name; not installed: no) */
+	private static boolean shaderPack() {
+		try {
+			if (packApi == null) {
+				Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+				packInstance = api.getMethod("getInstance").invoke(null);
+				packInUse = api.getMethod("isShaderPackInUse");
+				packApi = true;
+			}
+			return packApi && (Boolean) packInUse.invoke(packInstance);
+		} catch (Throwable notThere) {
+			packApi = false;
+			return false;
+		}
+	}
+
+	@SubscribeEvent
+	public static void onCommands(RegisterClientCommandsEvent e) {
+		e.getDispatcher().register(Commands.literal("radar_farmesh")
+			.then(Commands.literal("on").executes(c -> {
+				DhGroundConfig.setMesh(true);
+				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH on (written to the config)"), false);
+				return 1;
+			}))
+			.then(Commands.literal("off").executes(c -> {
+				DhGroundConfig.setMesh(false);
+				forget();
+				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH off (written to the config)"), false);
+				return 1;
+			}))
+			.then(Commands.literal("debug").then(Commands.argument("mode", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 3)).executes(c -> {
+				DhGroundMeshBuild.debug = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "mode");
+				java.util.Arrays.fill(DIRTY, true);
+				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH debug " + DhGroundMeshBuild.debug + " (0 off, 1 full light, 2 no texture, 3 ground the server called water (sea bed above the sea) in red)"), false);
+				return 1;
+			})))
+			.then(Commands.literal("holes").executes(c -> {
+				Vec3 at = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+				String h = holes(at, true);
+				c.getSource().sendSuccess(() -> Component.literal(h.length() > 600 ? h.substring(0, 600) + "..." : h), false);
+				return 1;
+			}))
+			.then(Commands.literal("status").executes(c -> {
+				c.getSource().sendSuccess(() -> Component.literal(status()), false);
+				return 1;
+			})));
+	}
+
+	public static String status() {
+		int verts = 0;
+		StringBuilder by = new StringBuilder();
+		for (int t = 0; t < DhGroundTile.TIERS; t++) {
+			verts += VERTICES[t];
+			if (VERTICES[t] > 0) by.append(' ').append(DhGroundTile.cell(t)).append("m:").append(VERTICES[t]);
+		}
+		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most: making %.2f, uploading %.2f, unbinding %.2f; %d vertices a part at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (on the render thread %.2f ms each, %.2f ms at most; off it %.2f ms each, %.2f ms at most); texture blocks overwritten while had %d, none free %d; come -> on screen %s; within 1 km coarser than wanted by %.2f tiers now, %.2f on average (%d looks), %.2f at most%s",
+			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
+			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, shaderPack() ? "; a shader pack is in use: not drawn" : "");
+	}
+}

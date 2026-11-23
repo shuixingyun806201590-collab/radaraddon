@@ -115,6 +115,14 @@ public final class DhGroundClient {
 	public static void onClientTick(TickEvent.ClientTickEvent e) {
 		if (e.phase != TickEvent.Phase.END) return;
 		Minecraft mc = Minecraft.getInstance();
+		// FAR-MESH (a sample, off by default): this mod's own far surface instead of Distant Horizons' boxes; needs no DH
+		if (mc.level != null && mc.player != null && DhGroundConfig.client() && DhGroundMesh.on()) {
+			if (level != null) drop();
+			Camera camera = mc.gameRenderer.getMainCamera();
+			DhGroundMesh.tick(mc, camera.isInitialized() ? camera.getPosition() : mc.player.position(), System.nanoTime());
+			return;
+		}
+		if (!DhGroundMesh.on() && mc.level == null) DhGroundMesh.forget();
 		if (mc.level == null || mc.player == null || !DhGroundConfig.client() || !ModList.get().isLoaded("distanthorizons")) {
 			if (level != null) drop();
 			return;
@@ -150,8 +158,8 @@ public final class DhGroundClient {
 		if (MOTION.speed() < DhGroundConfig.minSpeed() || (tick & 1) != 0) return;
 		// (a world with a roof has no ground in this sense, and the server would not answer: see DhGroundMaker)
 		if (level.dimensionType().hasCeiling() || !QUIET.may(now)) return;
-		double[] ahead = new double[DhGroundTile.TIERS], half = new double[DhGroundTile.TIERS];
-		for (int t = 0; t < DhGroundTile.TIERS; t++) {
+		double[] ahead = new double[DhGroundTile.BLOCK_TIERS], half = new double[DhGroundTile.BLOCK_TIERS];
+		for (int t = 0; t < DhGroundTile.BLOCK_TIERS; t++) {
 			ahead[t] = DhGroundConfig.tierAhead(t);
 			half[t] = DhGroundConfig.tierHalf(t);
 		}
@@ -201,7 +209,7 @@ public final class DhGroundClient {
 		if (asks > 0) {
 			asked += asks;
 			QUIET.asked(now);
-			DhGroundNetwork.CHANNEL.sendToServer(new DhGroundAskPacket(java.util.Arrays.copyOf(ask, asks)));
+			DhGroundNetwork.CHANNEL.sendToServer(new DhGroundAskPacket(java.util.Arrays.copyOf(ask, asks), false));
 		}
 	}
 
@@ -452,7 +460,7 @@ public final class DhGroundClient {
 	/** Tiles left far behind are forgotten; drawn ones where chunks have come are taken away, and Distant Horizons is asked now and then whether it has terrain of its own there by now. */
 	private static void sweep(long now, double x, double z, int viewChunks) {
 		// (blocks: past the far tier's lane and two of its tiles; within the client's own view distance)
-		double far = DhGroundConfig.tierAhead(DhGroundTile.TIERS - 1) + 2 * DhGroundTile.size(DhGroundTile.TIERS - 1), near = viewChunks * 16;
+		double far = DhGroundConfig.tierAhead(DhGroundTile.BLOCK_TIERS - 1) + 2 * DhGroundTile.size(DhGroundTile.BLOCK_TIERS - 1), near = viewChunks * 16;
 		int n = 0;
 		// the drawn tiles nearest to where one is that have not been asked about for a while: Distant Horizons makes its own terrain outwards from there
 		long[] again = new long[LOOK_A_SWEEP];
@@ -537,6 +545,11 @@ public final class DhGroundClient {
 
 	/** The server's answer (client thread). */
 	static void tiles(DhGroundTilesPacket m) {
+		if (DhGroundMesh.on()) {
+			Minecraft mc = Minecraft.getInstance();
+			if (mc.level != null && m.world == mc.level.dimension().location().hashCode()) DhGroundMesh.accept(m.tiles);
+			return;
+		}
 		if (level == null || dhLevel == null || m.world != world) return;
 		long now = System.nanoTime();
 		Object dh = dhLevel;

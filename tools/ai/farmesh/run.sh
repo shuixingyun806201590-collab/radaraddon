@@ -1,0 +1,46 @@
+#!/bin/bash
+# One FAR-MESH bench run, single player. Usage: run.sh <tag> <jar> ; env: NODH=1 (no Distant Horizons), EXTRA_PROPS (-Dfm.*),
+# RD (8), RUN_TIMEOUT (900), DISK (horizonDisk, default true; needs the config file from an earlier run). World: /root/bench/srv/world (seed 12345, spawn 0,0) without its forced chunks, fresh each run.
+B=/root/bench; G=$B/client/game-dh; TAG=$1; JAR=$2
+OUT=$B/fm/$TAG; rm -rf $OUT; mkdir -p $OUT $G/mods $G/config
+rm -f $G/mods/*.jar; cp $JAR $G/mods/radaraddon-bench.jar; [ "${NODH:-0}" = 1 ] || cp $B/dl/dh/dh245.jar $G/mods/
+rm -rf $G/saves $G/screenshots && mkdir -p $G/saves && cp -r $B/srv/world $G/saves/dh && rm -f $G/saves/dh/session.lock $G/saves/dh/data/chunks.dat
+python3 - "$G/options.txt" "${RD:-8}" <<'PY'
+import sys, os
+p = sys.argv[1]
+want = {'renderDistance': sys.argv[2], 'simulationDistance': '5', 'maxFps': '30', 'pauseOnLostFocus': 'false', 'graphicsMode': '0', 'soundCategory_master': '0.0', 'onboardAccessibility': 'false', 'tutorialStep': 'none', 'fov': '0.0'}
+lines = open(p).read().splitlines() if os.path.exists(p) else []
+seen = set()
+for i, l in enumerate(lines):
+    k = l.split(':', 1)[0]
+    if k in want: lines[i] = k + ':' + want[k]; seen.add(k)
+lines += [k + ':' + v for k, v in want.items() if k not in seen]
+open(p, 'w').write('\n'.join(lines) + '\n')
+PY
+C=$G/config/radaraddon-dhground.toml
+[ -f $C ] && sed -i -E "s/rangeBlocks = [0-9]+/rangeBlocks = ${RANGE:-16384}/; s/mesh = true/mesh = false/; s/horizonDisk = (true|false)/horizonDisk = ${DISK:-true}/" $C
+# HOLELOG=true: the client config's meshHoleLog (FAR-MESH hole evidence in the log), added under [client] if the file has no such key yet
+if [ -n "$HOLELOG" ] && [ -f $C ]; then
+  if grep -q "meshHoleLog" $C; then sed -i -E "s/meshHoleLog = (true|false)/meshHoleLog = $HOLELOG/" $C; else sed -i "s/^\[client\]/[client]\n\tmeshHoleLog = $HOLELOG/" $C; fi
+fi
+# VERIFY=true|false: the server config's verifyColumnCache (column cache proof mode), added under [server] if missing
+if [ -n "$VERIFY" ] && [ -f $C ]; then
+  if grep -q "verifyColumnCache" $C; then sed -i -E "s/verifyColumnCache = (true|false)/verifyColumnCache = $VERIFY/" $C; else sed -i "s/^\[server\]/[server]\n\tverifyColumnCache = $VERIFY/" $C; fi
+fi
+# SLOTS=true|false: the client config's meshTextureSlots, added under [client] if missing
+if [ -n "$SLOTS" ] && [ -f $C ]; then
+  if grep -q "meshTextureSlots" $C; then sed -i -E "s/meshTextureSlots = (true|false)/meshTextureSlots = $SLOTS/" $C; else sed -i "s/^\[client\]/[client]\n\tmeshTextureSlots = $SLOTS/" $C; fi
+fi
+# PREFETCH=true|false: the server config's prefetchAhead
+if [ -n "$PREFETCH" ] && [ -f $C ]; then
+  if grep -q "prefetchAhead" $C; then sed -i -E "s/prefetchAhead = (true|false)/prefetchAhead = $PREFETCH/" $C; else sed -i "s/^\[server\]/[server]\n\tprefetchAhead = $PREFETCH/" $C; fi
+fi
+rm -f $G/fm.log
+T0=$(date +%s)
+export EXTRA_JVM="-Dfm.on=true -Dfm.tag=$TAG $EXTRA_PROPS"
+(cd $G && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${RUN_TIMEOUT:-900} xvfb-run -a -s "-screen 0 1280x720x24" bash $B/launch-dh.sh > $OUT/out.txt 2>&1)
+echo "run $TAG exit $? after $(( $(date +%s) - T0 )) s"
+pkill -9 -f "Dfm.on=" 2>/dev/null; sleep 2
+cp $G/fm.log $G/logs/latest.log $OUT/ 2>/dev/null; cp $G/screenshots/*.png $OUT/ 2>/dev/null; cp $C $OUT/ 2>/dev/null
+ls $OUT/*.png 2>/dev/null | wc -l
+python3 $(dirname "$0")/darkcheck.py $OUT 2>/dev/null

@@ -2,13 +2,17 @@ package com.yourname.radaraddon.dhground;
 import net.minecraft.network.FriendlyByteBuf;
 public class PacketProbe { public static void main(String[] a){
   long[] keys={DhGroundTile.key(0,-5,7),DhGroundTile.key(1,123,-456),DhGroundTile.key(2,-(1<<20),(1<<20))};
-  FriendlyByteBuf b=new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer()); DhGroundAskPacket.encode(new DhGroundAskPacket(keys),b);
-  DhGroundAskPacket back=DhGroundAskPacket.decode(b); boolean askOk=java.util.Arrays.equals(keys,back.tiles)&&b.readableBytes()==0;
+  FriendlyByteBuf b=new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer()); DhGroundAskPacket.encode(new DhGroundAskPacket(keys,true,1234.5,170.25,-987.75,250,-40),b);
+  DhGroundAskPacket back=DhGroundAskPacket.decode(b); boolean askOk=java.util.Arrays.equals(keys,back.tiles)&&back.colours&&back.camX==1234.5&&back.camY==170.25&&back.camZ==-987.75&&back.wayX==250&&back.wayZ==-40&&b.readableBytes()==0;
+  FriendlyByteBuf b2=new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer()); DhGroundAskPacket.encode(new DhGroundAskPacket(keys,false),b2); DhGroundAskPacket back2=DhGroundAskPacket.decode(b2); askOk&=!back2.colours&&java.util.Arrays.equals(keys,back2.tiles);
   short[] h=new short[100]; short[] bi=new short[64]; for(int i=0;i<100;i++)h[i]=(short)(i*7-300); for(int i=0;i<64;i++)bi[i]=(short)i;
-  DhGroundTile t=new DhGroundTile(2,-9,11,(short)63,(short)-64,h,bi);
-  FriendlyByteBuf c=new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer()); DhGroundTilesPacket.encode(new DhGroundTilesPacket(42,new DhGroundTile[]{t}),c); int bytes=c.readableBytes();
+  short[] pal={5,1,300}; byte[] cs=new byte[1024]; for(int i=0;i<1024;i++)cs[i]=DhGroundColours.code(i%3,i%8);
+  DhGroundTile t=new DhGroundTile(2,-9,11,(short)63,(short)-64,h,bi,pal,cs);
+  FriendlyByteBuf c=new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer()); DhGroundTilesPacket.encode(new DhGroundTilesPacket(42,new DhGroundTile[]{t,new DhGroundTile(1,3,4,(short)63,(short)-64,h,bi)}),c); int bytes=c.readableBytes();
   DhGroundTilesPacket tb=DhGroundTilesPacket.decode(c); DhGroundTile r=tb.tiles[0];
-  boolean tilesOk=tb.world==42&&r.tier==2&&r.tx==-9&&r.tz==11&&r.key()==t.key()&&java.util.Arrays.equals(r.heights,h)&&java.util.Arrays.equals(r.biomes,bi)&&c.readableBytes()==0;
-  FriendlyByteBuf d=new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer()); d.writeByte(1); d.writeByte(3); d.writeVarInt(0); d.writeVarInt(0); boolean refused=false; try{ DhGroundAskPacket.decode(d);}catch(IllegalArgumentException e){refused=true;}
+  boolean tilesOk=tb.world==42&&r.tier==2&&r.tx==-9&&r.tz==11&&r.key()==t.key()&&java.util.Arrays.equals(r.heights,h)&&java.util.Arrays.equals(r.biomes,bi)&&java.util.Arrays.equals(r.palette,pal)&&java.util.Arrays.equals(r.colours,cs)&&tb.tiles[1].colours==null&&c.readableBytes()==0;
+  FriendlyByteBuf d=new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer()); d.writeByte(1); d.writeByte(12); d.writeVarInt(0); d.writeVarInt(0); boolean refused=false; try{ DhGroundAskPacket.decode(d);}catch(IllegalArgumentException e){refused=true;}
+  String accepts=DhGroundChannelVersion.accepts("4")+","+DhGroundChannelVersion.accepts("3")+","+DhGroundChannelVersion.accepts("2")+","+DhGroundChannelVersion.accepts(net.minecraftforge.network.NetworkRegistry.ABSENT.version())+","+DhGroundChannelVersion.accepts(net.minecraftforge.network.NetworkRegistry.ACCEPTVANILLA);
+  System.out.println("CHANNEL accepts(4,3,2,absent,vanilla)="+accepts);
   System.out.println("PACKETS ask="+askOk+" tiles="+tilesOk+" bytes="+bytes+" badTierRefused="+refused+" version="+DhGroundNetwork.VERSION);
 }}

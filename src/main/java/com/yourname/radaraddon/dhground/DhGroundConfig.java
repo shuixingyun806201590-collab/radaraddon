@@ -9,7 +9,8 @@ import net.minecraftforge.common.ForgeConfigSpec;
 public final class DhGroundConfig {
 	public static final String FILE = "radaraddon-dhground.toml";
 	public static final ForgeConfigSpec SPEC;
-	private static final ForgeConfigSpec.BooleanValue SERVER_ON, CLIENT_ON, CLIENT_LOG;
+	private static final ForgeConfigSpec.BooleanValue PREFETCH_AHEAD, MESH_TEXTURE_SLOTS, VERIFY_COLUMN_CACHE, SERVER_ON, CLIENT_ON, CLIENT_LOG, MESH, MESH_DETAIL, HORIZON_DISK, MESH_HOLE_LOG;
+	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD;
 	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM;
 
@@ -17,6 +18,8 @@ public final class DhGroundConfig {
 		ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
 		b.push("server");
 		SERVER_ON = b.comment("The server works out rough ground (a height and a biome every 16 blocks, straight from the world generator; no chunks are made or loaded) for clients that ask for it. Off: it answers nothing.").define("enabled", true);
+		VERIFY_COLUMN_CACHE = b.comment("Proof mode (Fable 11-23): every height worked out twice, with and without the column cache, and compared (/radar_dhground counts columns and tiles that differ; any at all and the cache goes). Slower; off by default.").define("verifyColumnCache", false);
+		PREFETCH_AHEAD = b.comment("FAR-MESH: for a fast player whose client draws the mesh, the tiles about where it will be 2 and 4 s on (its finest three tiers) are made while the tile threads are idle, before it asks; nothing more is sent. Off by default: on the container bench (one CPU shared by server and client) it made tiles 30% slower and nothing nearer sharper (round 9); to be tried on a machine with cores to spare.").define("prefetchAhead", false);
 		PER_SECOND = b.comment("Tiles (8 x 8 cells of any tier, about 350 bytes) worked out and sent to one player in a second at the most.").defineInRange("tilesPerSecond", 100, 4, 400);
 		THREADS = b.comment("Threads that work them out.").defineInRange("threads", 2, 1, 8);
 		RANGE = b.comment("A player is answered only for ground within this many blocks of where it (or the ship that carries it) is.").defineInRange("rangeBlocks", 6144, 512, 32768);
@@ -30,6 +33,13 @@ public final class DhGroundConfig {
 		FINE_SIDE_KM = b.comment("DH-B2-P2: the finest tier reaches this many km to either side.").defineInRange("fineSideKm", 0.3, 0.05, 1.0);
 		FAR_KM = b.comment("DH-B2-P2: the coarse tier (tiles of 512 blocks, cells of 64) reaches this many km ahead; the tier between (256, cells of 32) half as far. The server answers that far whatever rangeBlocks says.").defineInRange("farKm", 7.0, 2.0, 12.0);
 		SIDE_KM = b.comment("DH-B2-P2: the coarse tier reaches this many km to either side; the tier between half as far. (3.0, not 3.5: over real land the boxes came to 31 700 at 3.5, over the 27 000 they may be; PL-025 7c says the coarse tier gives way first.)").defineInRange("sideKm", 3.0, 1.0, 6.0);
+		MESH = b.comment("FAR-MESH (PL-025 7d, a sample): the rough ground drawn by this mod itself as one sloped surface in rings about the camera, far out (meshKm), behind everything else (Distant Horizons and real chunks are drawn over it); instead of the boxes Distant Horizons draws. Off by default; /radar_farmesh on|off|status.").define("mesh", false);
+		MESH_KM = b.comment("FAR-MESH: km out to which the rings reach (the server answers that far).").defineInRange("meshKm", 64, 4, 128);
+		MESH_CELLS = b.comment("FAR-MESH: each tier's ring reaches this many of its own cells from the camera.").defineInRange("meshCells", 48, 16, 256);
+		HORIZON_DISK = b.comment("A sea-coloured disk at sea level far out, fading into the sky's colour, drawn right after the sky (everything else is drawn over it): the dark lower half of the vanilla sky no longer shows below the horizon past the far terrain (user 11-23). With the boxes and with the mesh.").define("horizonDisk", true);
+		MESH_HOLE_LOG = b.comment("FAR-MESH evidence: every 2 s while wanted tiles are not on screen, log them with their state (also /radar_farmesh holes). Off by default.").define("meshHoleLog", false);
+		MESH_TEXTURE_SLOTS = b.comment("FAR-MESH: each tile a colour block of its own (on), or by its place modulo the texture (off: the old way; two tiles could share a block and one show the other's colours, e.g. sea up a mountain; /radar_farmesh status counts it). For the bench.").define("meshTextureSlots", true);
+		MESH_DETAIL = b.comment("FAR-MESH: the two nearest tiers get small bumps and colour flecks of their own (by biome), worked out on the client.").define("meshDetail", true);
 		CLIENT_LOG = b.comment("Every 10 seconds while flying fast (or while anything was asked or drawn), one line [DhGround] in the log: what was asked, answered, drawn and taken away, and why nothing is asked if so.").define("logSummary", true);
 		b.pop();
 		SPEC = b.build();
@@ -54,12 +64,58 @@ public final class DhGroundConfig {
 		}
 	}
 
+	public static boolean prefetchAhead() {
+		return on(PREFETCH_AHEAD, false);
+	}
+
+	public static boolean verifyColumnCache() {
+		return on(VERIFY_COLUMN_CACHE, false);
+	}
+
 	public static boolean server() {
 		return on(SERVER_ON, true);
 	}
 
 	public static boolean client() {
 		return on(CLIENT_ON, true);
+	}
+
+	public static boolean mesh() {
+		return on(MESH, false);
+	}
+
+	/** /radar_farmesh: switched and written back to the file. */
+	public static void setMesh(boolean v) {
+		try {
+			MESH.set(v);
+			MESH.save();
+		} catch (IllegalStateException notLoaded) {
+			// (no config loaded: nothing to write)
+		}
+	}
+
+	public static boolean horizonDisk() {
+		return on(HORIZON_DISK, true);
+	}
+
+	public static boolean meshTextureSlots() {
+		return on(MESH_TEXTURE_SLOTS, true);
+	}
+
+	public static boolean meshHoleLog() {
+		return on(MESH_HOLE_LOG, false);
+	}
+
+	public static int meshKm() {
+		return of(MESH_KM, 64);
+	}
+
+	public static int meshCells() {
+		return of(MESH_CELLS, 48);
+	}
+
+	public static boolean meshDetail() {
+		return on(MESH_DETAIL, true);
 	}
 
 	public static boolean logSummary() {
@@ -109,7 +165,7 @@ public final class DhGroundConfig {
 
 	/** Tiles of all three tiers' lanes as the client's part of this file has it (the server's allowance starts with that many). */
 	public static int laneTiles() {
-		double[] a = new double[DhGroundTile.TIERS], h = new double[DhGroundTile.TIERS];
+		double[] a = new double[DhGroundTile.BLOCK_TIERS], h = new double[DhGroundTile.BLOCK_TIERS];
 		for (int t = 0; t < a.length; t++) {
 			a[t] = tierAhead(t);
 			h[t] = tierHalf(t);

@@ -37,9 +37,26 @@
 - 测试服里每 tick 把玩家传送 12.5 格来模拟飞行 → Forge 的 `Entity.setPosRaw` 会同步生成玩家落进去的区块，服务器只剩 3–5 TPS，和 DH、和被测代码都无关。联机测高速只移动客户端镜头。
 - 航道按“沿航向的行列取整到片”来列 → 斜着飞时有的片列两次、有的漏掉（地面上一个 128 格的洞）。要按“片中心是否落在航道矩形里”来取。
 
+## FAR-MESH 网格远景（PL-025 §7d–§8，默认关；卡 [farmesh](../../docs/ai/tasks/2026-11-23-farmesh-sample.md)）
+不变量：
+1. 片撤换：一片只在替代它的片（拆分时 4 子片、合并时父片）**已绘制且已上传**后才撤；任何时刻不露雾盘（`DhGroundCover`，离线 COVER/COVERFAST 模拟）。请求先要“任何档都没有”的地方上一档代画片，再按航向排序（`askOrder`/`byWay`）。
+2. 颜色贴图：每片领自己的贴图块、离开归还（`meshTextureSlots`）；UV 收在块内。
+3. 水面与判水同源：`DhGroundColours.waterFace/water` 是唯一来源（服务端判水、客户端水面 y）；水面单独一张平面在海平面上 0.05，地面用真实海床；岸线只由几何定，贴图不分水陆。
+4. 服务端取色高度 = 网格那张面（格角四格平均、每格两三角 a-d-e / e-b-a）。
+5. 列缓存 `DhGroundColumnCache` 只包本模组持有的 mapAll 新树；前提是被包子树与 y 无关（启动逐节点自检，不满足不包；`verifyColumnCache` 逐列证明）。
+6. 各档顶点在格角（档间边对边）+ 外缘 1/8 过渡带向粗档插值；明暗下限 0.55；雾盘近裁剪 1。
+7. 客户端报来的镜头/速度是不可信输入（`DhGroundAhead.trusted`）。
+无效试法：
+- 按片坐标取模定贴图块 → 合并保留的细片/代画片超出 16 片窗口，后写覆盖仍在画的片（山坡上出现海色，60 次覆盖）。
+- 只“近处先要” → 飞得比服务端出片快时前方新入环的地方任何档都没有，低空露雾盘（24–31% 画面）。
+- 水面低于海平面数（63−0.05）→ 地面恰在海面的浅滩全露出来，整片画成沙滩；水格按海面计入角点平均 → 跨岸格成了贴水色的斜面（“海面起伏”）。
+- 服务端按格心双线性判水 → 与网格岸线差半格，2–10% 红带。
+- 格心做顶点 → 档间漏半个细格宽的缝（h8000 一条横线）。
+- 容器里开航线预测 → 一颗 CPU 共用，“线程空闲”不是“核空闲”，ms/片 +30%、无收益。
+
 ## 回归保护
 - `tools/ai/test_dh_settings.py`（17 项）：设值只走 `setApiValue`、不允许的项不碰、停服收回、数值夹在上下限内。
-- `tools/ai/test_dh_ground.py`（38 项）：航道 52 个方向不漏不重、速度估计、额度（含起始一条航道）、片的几何、没有地面的格、“歇”规则（10 s 无回答歇 10 s）、10 s 速率。
+- `tools/ai/test_dh_ground.py`（93 项，含 FAR-MESH：RINGS/MESHMATH/COLOURS/MAJORITY/BIOMES/SEAM/COVER/COVERFAST/WATERFACE/AHEADKEYS/AHEADTRUST）：航道 52 个方向不漏不重、速度估计、额度（含起始一条航道）、片的几何、没有地面的格、“歇”规则（10 s 无回答歇 10 s）、10 s 速率。
 - 容器台架：`tools/ai/vspeed2/dhground/README.md`。日志行：`[DhCompanion] looking after…`、`[DhGround] Distant Horizons found…`；命令 `/radar_dh`、`/radar_dhground`、`/radar_dhground_client`。
 
 ## 复发记录

@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker"]
+NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead"]
 PASS = FAIL = 0
 
 
@@ -28,6 +28,47 @@ def check(cond, msg):
 PROBE = r"""package com.yourname.radaraddon.dhground;
 import java.util.*;
 public class Probe {
+ // COVERFAST: the client as it is (asks a few a step, answers late and dropped when no longer wanted, a tier's buffer from a snapshot
+ // going up some steps later), flying fast; returns how often a place about the camera had no live tile of any tier
+ static int run(int seed, int CS, int ASKS){
+   Random rnd=new Random(seed); int top=5; double[] rad=DhGroundRings.radii(top+1,0,48);
+   Set<Long> have=new HashSet<>(), drawn=new HashSet<>(); List<Set<Long>> live=new ArrayList<>(); for(int t=0;t<=top;t++) live.add(new HashSet<>());
+   @SuppressWarnings("unchecked") Set<Long>[] flightKeys=new Set[top+1]; int[] flightLeft=new int[top+1]; boolean[] dirty=new boolean[top+1];
+   Map<Long,Integer> asked=new HashMap<>(); // key -> arrival step
+   Set<Long> wanted=new HashSet<>(), split=new HashSet<>();
+   double cx=0,cz=0; int bare=0, looked=0; String first=null;
+   for(int step=0;step<800;step++){
+     if(step>=300 && step<700){ cx+=CS; cz+=CS/5; }
+     long[] keys=DhGroundRings.tiers(cx,cz,rad); wanted=new HashSet<>(); for(long k:keys) wanted.add(k);
+     split=new HashSet<>(); for(long k:keys) for(long p=DhGroundTile.parent(k); p!=DhGroundTile.NONE_KEY && DhGroundTile.keyTier(p)<=top && split.add(p); p=DhGroundTile.parent(p)){}
+     final Set<Long> wf=wanted, sf=split, df=drawn; have.removeIf(k->!wf.contains(k)&&!sf.contains(k)&&!df.contains(k));
+     // asks: up to 6 a step, nearest first; arrive 2..12 steps later; dropped if not wanted then
+     final Map<Long,Integer> af=asked; final Set<Long> hf=have;
+     long[] ord=step>=300? DhGroundCover.byWay(keys,cx,cz,CS,CS/5,20) : keys; long[] nx=true? DhGroundCover.askOrder(ord,wanted,split,hf::contains,k->af.containsKey(k),top,step<300?400:ASKS) : null;
+     if(nx==null){ int n=0; for(long k:keys){ if(n>=(step<300?400:ASKS)) break; if(have.contains(k)||asked.containsKey(k)) continue; asked.put(k, step+2+rnd.nextInt(step<300?3:11)); n++; } }
+     else for(long k:nx) asked.put(k, step+2+rnd.nextInt(step<300?3:11));
+     for(Iterator<Map.Entry<Long,Integer>> it=asked.entrySet().iterator(); it.hasNext();){ Map.Entry<Long,Integer> e=it.next(); if(e.getValue()<=step){ it.remove(); if(wanted.contains(e.getKey())||split.contains(e.getKey())) have.add(e.getKey()); } }
+     asked.keySet().removeIf(k->!wf.contains(k)&&!sf.contains(k));
+     java.util.function.LongPredicate lp=k->live.get(DhGroundTile.keyTier(k)).contains(k);
+     Set<Long> nd=DhGroundCover.drawn(wanted,split,have::contains,drawn,lp,top);
+     for(long k:nd) if(!drawn.contains(k)) dirty[DhGroundTile.keyTier(k)]=true; for(long k:drawn) if(!nd.contains(k)) dirty[DhGroundTile.keyTier(k)]=true; drawn=nd;
+     // builds: a tier dirty and not building takes a snapshot now; it goes live 1..4 steps later (one swap a step at most)
+     boolean swapped=false;
+     for(int t=0;t<=top;t++){
+       if(flightKeys[t]!=null){ if(--flightLeft[t]<=0 && !swapped){ live.set(t,flightKeys[t]); flightKeys[t]=null; swapped=true;
+         nd=DhGroundCover.drawn(wanted,split,have::contains,drawn,lp,top); for(long k:nd) if(!drawn.contains(k)) dirty[DhGroundTile.keyTier(k)]=true; for(long k:drawn) if(!nd.contains(k)) dirty[DhGroundTile.keyTier(k)]=true; drawn=nd; } }
+       else if(dirty[t]){ dirty[t]=false; Set<Long> s=new HashSet<>(); for(long k:drawn) if(DhGroundTile.keyTier(k)==t && have.contains(k)) s.add(k); flightKeys[t]=s; flightLeft[t]=1+rnd.nextInt(4); }
+     }
+     // screen: places near the camera covered by a live tile at any tier
+     double span=rad[top]*0.45;
+     if(step>300) for(int pi=0;pi<400;pi++){ double px=cx-span+2*span*((pi%20)+0.5)/20, pz=cz-span+2*span*((pi/20)+0.5)/20; boolean on=false;
+       for(int t=0;t<=top&&!on;t++){ double sz=DhGroundTile.size(t); if(live.get(t).contains(DhGroundTile.key(t,(int)Math.floor(px/sz),(int)Math.floor(pz/sz)))) on=true; }
+       looked++; if(!on){ bare++; if(first==null){ StringBuilder b=new StringBuilder("step="+step+" p="+(int)px+","+(int)pz+" cam="+(int)cx+","+(int)cz);
+         for(int t=0;t<=top;t++){ double sz=DhGroundTile.size(t); long k=DhGroundTile.key(t,(int)Math.floor(px/sz),(int)Math.floor(pz/sz)); b.append(" "+t+":"+(wanted.contains(k)?"W":"")+(split.contains(k)?"S":"")+(asked.containsKey(k)?"a":"")+(have.contains(k)?"H":"")+(drawn.contains(k)?"D":"")+(live.get(t).contains(k)?"L":"")+(flightKeys[t]!=null&&flightKeys[t].contains(k)?"F":"")); }
+         first=b.toString(); } } }
+   }
+   return bare;
+ }
  static boolean has(long[] a,int x,int z){ for(long k:a) if(k==DhGroundTile.key(x,z)) return true; return false; }
  static int at(long[] a,int x,int z){ for(int i=0;i<a.length;i++) if(a[i]==DhGroundTile.key(x,z)) return i; return -1; }
  public static void main(String[] a){
@@ -113,7 +154,7 @@ public class Probe {
   if(DhGroundTile.key(8,0,0)==DhGroundTile.NONE_KEY||DhGroundTile.key(15,-1,-1)!=DhGroundTile.NONE_KEY) keyBad++;
   for(int tt=4;tt<16;tt++) for(int x=-2;x<=2;x++){ long kk=DhGroundTile.key(tt,x*(1<<27)+x,-x*(1<<27)-3); if(DhGroundTile.keyTier(kk)!=tt||DhGroundTile.keyX(kk)!=x*(1<<27)+x||DhGroundTile.keyZ(kk)!=-x*(1<<27)-3) keyBad++; }
   Set<Long> kids=new HashSet<>(); for(int c=0;c<4;c++) kids.add(DhGroundTile.child(DhGroundTile.key(2,-1,3),c));
-  System.out.println("TIERKEY bad="+keyBad+" kids="+kids.size()+" top="+(DhGroundTile.parent(DhGroundTile.key(3,0,0))==DhGroundTile.NONE_KEY)+" centre="+(int)DhGroundTile.centre(2,-1)+","+(int)DhGroundTile.centre(1,3)+" far="+(int)DhGroundLane.far(DhGroundTile.key(1,2,0),0,100)+","+(int)DhGroundLane.far(DhGroundTile.key(3,-1,-1),-10,-10)+" sizes="+DhGroundTile.size(0)+"/"+DhGroundTile.cell(0)+"/"+DhGroundTile.size(3)+"/"+DhGroundTile.cell(3));
+  System.out.println("TIERKEY bad="+keyBad+" kids="+kids.size()+" top="+(DhGroundTile.parent(DhGroundTile.key(DhGroundTile.TIERS-1,0,0))==DhGroundTile.NONE_KEY&&DhGroundTile.parent(DhGroundTile.key(3,0,0))!=DhGroundTile.NONE_KEY)+" centre="+(int)DhGroundTile.centre(2,-1)+","+(int)DhGroundTile.centre(1,3)+" far="+(int)DhGroundLane.far(DhGroundTile.key(1,2,0),0,100)+","+(int)DhGroundLane.far(DhGroundTile.key(3,-1,-1),-10,-10)+" sizes="+DhGroundTile.size(0)+"/"+DhGroundTile.cell(0)+"/"+DhGroundTile.size(3)+"/"+DhGroundTile.cell(3));
   // the lanes as configured by default: 0.5 x 0.3 km, 12 x 6 tiles of 128, 3.5 x 1.75 km, 7 x 3.5 km
   double[] ah={500,12*128,3500,7000}, hf={300,6*128,1750,3500};
   int twice2=0, overlap=0, holes2=0, multi=0, nearCoarse=0, farFine=0, most2=0; int[] tierN=new int[4]; boolean nearFirst=true;
@@ -178,6 +219,89 @@ public class Probe {
   // old asks do not hold up new near ones: kept 3 s and more, dropped when their turn comes; the new ones behind them are tried
   DhGroundAsker old=new DhGroundAsker(); for(int i=0;i<40;i++) old.later(100+i,false,0); old.later(7,false,4*S2); old.later(8,false,4*S2); long[] st2={0}; long[] got=old.next(32,5*S2,st2);
   System.out.println("LATER order="+lo+" size="+ak.laterKeys.size()+" took="+took+" fresh="+(got.length==2&&got[0]==7&&got[1]==8)+" stale="+st2[0]);
+  // FAR-MESH: RINGS about the camera, 64 cells a ring: none twice, none in another, every place out to the top ring once, the finest ring finest; a camera high up starts coarser
+  int rTwice=0, rOver=0, rHole=0, rMulti=0, rNearCoarse=0, rMost=0; double cxm=-1234.5, czm=8765.4;
+  int RC=48; int rTop=0; while(rTop<DhGroundTile.TIERS-1 && (double)DhGroundTile.cell(rTop)*RC<64000) rTop++;
+  for(int fromT=0;fromT<=2;fromT++){ double[] rad=DhGroundRings.radii(rTop+1,fromT,RC); long[] rk=DhGroundRings.tiers(cxm,czm,rad); rMost=Math.max(rMost,rk.length); Set<Long> rs=new HashSet<>();
+   for(long kk:rk){ if(!rs.add(kk)) rTwice++; } for(long kk:rk) for(long pp=DhGroundTile.parent(kk); pp!=DhGroundTile.NONE_KEY; pp=DhGroundTile.parent(pp)) if(rs.contains(pp)) rOver++;
+   double rrg=rad[rTop], ts=DhGroundTile.size(rTop)+300; for(double ax=-rrg+ts; ax<=rrg-ts; ax+=1997) for(double az=-rrg+ts; az<=rrg-ts; az+=2013){ int cov=0, tier=-1; for(int tt=0;tt<=rTop;tt++){ int sz=DhGroundTile.size(tt); if(rs.contains(DhGroundTile.key(tt,(int)Math.floor((cxm+ax)/sz),(int)Math.floor((czm+az)/sz)))){cov++;tier=tt;} } if(cov==0) rHole++; if(cov>1) rMulti++; }
+   for(double ax=-200; ax<=200; ax+=37) for(double az=-200; az<=200; az+=41){ for(int tt=0;tt<=rTop;tt++){ int sz=DhGroundTile.size(tt); if(rs.contains(DhGroundTile.key(tt,(int)Math.floor((cxm+ax)/sz),(int)Math.floor((czm+az)/sz))) && tt!=Math.max(fromT,0)) rNearCoarse++; } } }
+  System.out.println("RINGS twice="+rTwice+" over="+rOver+" holes="+rHole+" multi="+rMulti+" nearCoarse="+rNearCoarse+" most="+rMost+" verts="+rMost*64*4+" none="+DhGroundRings.tiers(0,0,new double[0]).length+" top="+rTop+" reach="+(int)DhGroundRings.radii(rTop+1,0,RC)[rTop]);
+  // FAR-MESH: MESHMATH: water at sea, light within 0.55..1, flat ground lit the same everywhere, noise the same at the same world place, within -1..1
+  short[] mh=new short[100]; Arrays.fill(mh,(short)80); mh[DhGroundTile.at(2,2)]=40; mh[DhGroundTile.at(5,5)]=DhGroundTile.NONE;
+  DhGroundTile mt=new DhGroundTile(2,3,-4,(short)63,(short)-64,mh,new short[64]); float lmin=9,lmax=-9; for(int i=0;i<=8;i++) for(int j=0;j<=8;j++){ float lv=DhGroundMeshMath.light(mt,i,j); lmin=Math.min(lmin,lv); lmax=Math.max(lmax,lv);}
+  double nmin=9,nmax=-9; boolean nsame=true; for(int i=0;i<2000;i++){ double nx=i*13.7-9000, nz=i*-7.1+300, v=DhGroundMeshMath.noise(nx,nz,32); nmin=Math.min(nmin,v); nmax=Math.max(nmax,v); if(v!=DhGroundMeshMath.noise(nx,nz,32)) nsame=false; }
+  double cont=Math.abs(DhGroundMeshMath.noise(1024.0-1e-4,500.3,16)-DhGroundMeshMath.noise(1024.0+1e-4,500.3,16));
+  System.out.println(String.format(Locale.ROOT,"MESHMATH sea=%.0f land=%.0f none=%s water=%s light=%.2f..%.2f flat=%.2f noise=%.2f..%.2f same=%s cont=%s", DhGroundMeshMath.height(mt,2,2), DhGroundMeshMath.height(mt,0,0), Double.isNaN(DhGroundMeshMath.height(mt,5,5)), DhGroundMeshMath.water(mt,2,2)+","+DhGroundMeshMath.water(mt,0,0), lmin, lmax, DhGroundMeshMath.light(mt,7,7), nmin, nmax, nsame, cont<1e-3));
+  // FAR-MESH colour: codes there and back; heights between cell middles (exact at a middle); kinds: water by depth band, stone on a cliff, snow high, sand by the water, ground
+  byte cd=DhGroundColours.code(27,6); short[] ch=new short[100]; for(int i=-1;i<=8;i++) for(int j=-1;j<=8;j++) ch[DhGroundTile.at(i,j)]=(short)(i<=1?40:i==2?64:i<=4?66:i==5?120:200);
+  DhGroundTile ct=new DhGroundTile(1,0,0,(short)63,(short)-64,ch,new short[64]); int[] kd=DhGroundColours.kinds(ct); int CS=DhGroundColours.SIDE;
+  String kinds=kd[0*CS+16]+","+kd[(2*4+3)*CS+16]+","+kd[(3*4+2)*CS+16]+","+kd[(4*4+2)*CS+16]+","+kd[(7*4+1)*CS+16]+","+kd[(7*4+2)*CS+2];
+  boolean tor=true; for(int tx=-40;tx<40;tx++){ int b0=DhGroundColours.texel(tx,512); if(b0%32!=0||b0+32>512) tor=false; for(int tx2=tx+1;tx2<tx+16;tx2++) if(DhGroundColours.texel(tx2,512)==b0) tor=false; }
+  // the most of 2 x 2 sub-samples (a diagonal shore): water exactly where most sub-samples are under the sea (a tie: the middle)
+  short[] dh=new short[100]; for(int i=-1;i<=8;i++) for(int j=-1;j<=8;j++) dh[DhGroundTile.at(i,j)]=(short)(i+j<=7?40:66);
+  DhGroundTile dt=new DhGroundTile(1,0,0,(short)63,(short)-64,dh,new short[64]); int[] dk=DhGroundColours.kinds(dt); int majBad=0, mixd=0; double stq=1.0/(4*2);
+  for(int si=0;si<CS;si++) for(int sj=0;sj<CS;sj++){ int wsub=0; for(int da=0;da<2;da++) for(int db=0;db<2;db++) if(DhGroundColours.water(DhGroundColours.height(dt,(si*2+da+0.5)*stq,(sj*2+db+0.5)*stq),63)) wsub++;
+    if(wsub==1||wsub==3) mixd++; boolean wantWater=wsub>2||wsub==2&&DhGroundColours.water(DhGroundColours.height(dt,(si+0.5)/4,(sj+0.5)/4),63); if(wantWater!=(dk[si*CS+sj]>=DhGroundColours.WATER)) majBad++; }
+  // tiers meet edge to edge (11-23): two tiles side by side agree on their shared corners; the band 1 on the box's edge, 0 from its width in; the coarser surface through its corners, straight between
+  java.util.function.BiFunction<Integer,Integer,Short> fh=(x,z)->(short)(60+((x*7+z*13)%23));
+  short[] ha=new short[100], hb=new short[100]; for(int i=-1;i<=8;i++) for(int j=-1;j<=8;j++){ ha[DhGroundTile.at(i,j)]=fh.apply(i,j); hb[DhGroundTile.at(i,j)]=fh.apply(i+8,j); }
+  DhGroundTile ta=new DhGroundTile(1,0,0,(short)63,(short)-64,ha,new short[64]), tb3=new DhGroundTile(1,1,0,(short)63,(short)-64,hb,new short[64]); double seam=0;
+  for(int j=0;j<=8;j++) seam=Math.max(seam,Math.abs(DhGroundMeshMath.corner(ta,8,j)-DhGroundMeshMath.corner(tb3,0,j)));
+  double bEdge=DhGroundMeshMath.band(0,50,0,1000,0,1000,100), bIn=DhGroundMeshMath.band(150,500,0,1000,0,1000,100), bMid=DhGroundMeshMath.band(950,500,0,1000,0,1000,100);
+  double sc=Math.abs(DhGroundMeshMath.surface(ta,3*16,5*16,false)-DhGroundMeshMath.corner(ta,3,5)), sl=Math.abs(DhGroundMeshMath.surface(ta,3*16+8,0,false)-(DhGroundMeshMath.corner(ta,3,0)+DhGroundMeshMath.corner(ta,4,0))/2);
+  double cm=Math.abs(DhGroundMeshMath.corner(ta,3,5)-((fh.apply(2,4)+1)+(fh.apply(3,4)+1)+(fh.apply(2,5)+1)+(fh.apply(3,5)+1))/4.0); // (the sea bed under water: the water is its own flat face)
+  System.out.println(String.format(Locale.ROOT,"SEAM same=%.4f edge=%.2f in=%.2f mid=%.2f corner=%.4f line=%.4f mean=%.4f",seam,bEdge,bIn,bMid,sc,sl,cm));
+  double[] pxPrev=new double[400], pzPrev=new double[400];
+  // COVER (Fable 11-23 invariant): flying on and back (splits ahead, merges behind), tiles late in any order, tier buffers up late:
+  // a place on screen never goes bare; stopped, what is drawn is exactly what is wanted
+  { java.util.Random rnd=new java.util.Random(7); int topT=3; double[] radC=DhGroundRings.radii(topT+1,0,8);
+    java.util.Set<Long> have=new java.util.HashSet<>(), drawnS=new java.util.HashSet<>(); java.util.List<java.util.Set<Long>> liveK=new java.util.ArrayList<>(); for(int qq=0;qq<=topT;qq++) liveK.add(new java.util.HashSet<>());
+    double cx=0, cz=0; int bare=0, looked=0; java.util.Set<Long> wantedS=new java.util.HashSet<>(), splitS=new java.util.HashSet<>(); boolean[] was=null; double[] px=new double[400], pz=new double[400];
+    for(int step=0;step<460;step++){
+      if(step<200){ cx+=37; cz+=11; } else if(step<400){ cx-=29; cz-=17; }
+      long[] keysC=DhGroundRings.tiers(cx,cz,radC); wantedS=new java.util.HashSet<>(); for(long kc:keysC) wantedS.add(kc);
+      splitS=new java.util.HashSet<>(); for(long kc:keysC) for(long pc=DhGroundTile.parent(kc); pc!=DhGroundTile.NONE_KEY && DhGroundTile.keyTier(pc)<=topT && splitS.add(pc); pc=DhGroundTile.parent(pc)){}
+      final java.util.Set<Long> wf=wantedS, sf=splitS, df=drawnS; have.removeIf(kc->!wf.contains(kc)&&!sf.contains(kc)&&!df.contains(kc));
+      for(long kc:keysC) if(!have.contains(kc) && (step>=400 || rnd.nextInt(4)==0)) have.add(kc);
+      java.util.function.LongPredicate liveP=kc->liveK.get(DhGroundTile.keyTier(kc)).contains(kc);
+      drawnS=DhGroundCover.drawn(wantedS,splitS,have::contains,drawnS,liveP,topT);
+      for(int qq=0;qq<=topT;qq++) if(step>=400 || rnd.nextInt(3)==0){ java.util.Set<Long> up=new java.util.HashSet<>(); for(long kc:drawnS) if(DhGroundTile.keyTier(kc)==qq) up.add(kc); liveK.set(qq,up); drawnS=DhGroundCover.drawn(wantedS,splitS,have::contains,drawnS,liveP,topT); }
+      // places about the camera, well inside the outermost ring (it is whole only to R less half its tile): once on screen, still on screen
+      boolean[] nowOn=new boolean[400]; double span=radC[topT]*0.45;
+      for(int pi=0;pi<400;pi++){ double ppx=cx-span+2*span*((pi%20)+0.5)/20, ppz=cz-span+2*span*((pi/20)+0.5)/20; px[pi]=ppx; pz[pi]=ppz;
+        for(int qq=0;qq<=topT && !nowOn[pi];qq++){ double sz=DhGroundTile.size(qq); if(liveK.get(qq).contains(DhGroundTile.key(qq,(int)Math.floor(ppx/sz),(int)Math.floor(ppz/sz)))) nowOn[pi]=true; } }
+      if(was!=null) for(int pi=0;pi<400;pi++){ // the same world place last step, if still in the box now
+        double ppx=pxPrev[pi], ppz=pzPrev[pi]; if(Math.abs(ppx-cx)>span||Math.abs(ppz-cz)>span||!was[pi]) continue; looked++; boolean on=false;
+        for(int qq=0;qq<=topT && !on;qq++){ double sz=DhGroundTile.size(qq); if(liveK.get(qq).contains(DhGroundTile.key(qq,(int)Math.floor(ppx/sz),(int)Math.floor(ppz/sz)))) on=true; }
+        if(!on) bare++; }
+      was=nowOn; System.arraycopy(px,0,pxPrev,0,400); System.arraycopy(pz,0,pzPrev,0,400);
+    }
+    System.out.println("COVER bare="+bare+" looked="+looked+" settled="+drawnS.equals(wantedS)+" have="+have.size()+" wanted="+wantedS.size()); }
+  { int fb=0; fb+=run(1,70,6); fb+=run(2,200,6); System.out.println("COVERFAST bare="+fb); }
+  // AHEAD (server prefetch): nothing when slow; fast, only the finest three tiers, about where it will be 2 and 4 s on, sooner first
+  { long[] slow=DhGroundAhead.keys(0,0,10,0,100,48,64); long[] fast=DhGroundAhead.keys(0,0,250,0,100,48,64); int far=0, coarse=0; boolean soonFirst=true;
+    for(long kq:fast){ int tq=DhGroundTile.keyTier(kq); if(tq>2) coarse++; double cxq=DhGroundTile.centre(tq,DhGroundTile.keyX(kq)), czq=DhGroundTile.centre(tq,DhGroundTile.keyZ(kq));
+      double d2=Math.max(Math.abs(cxq-500),Math.abs(czq)), d4=Math.max(Math.abs(cxq-1000),Math.abs(czq)); if(Math.min(d2,d4)>DhGroundTile.cell(tq)*48+DhGroundTile.size(tq)) far++; }
+    if(fast.length>0){ int t0q=DhGroundTile.keyTier(fast[0]); double cq0=DhGroundTile.centre(t0q,DhGroundTile.keyX(fast[0])); if(Math.abs(cq0-500)>Math.abs(cq0-1000)) soonFirst=false; }
+    double[] tOk=DhGroundAhead.trusted(0,0,100,-50,3000,4000,6144), tFar=DhGroundAhead.trusted(0,0,7000,0,250,0,6144), tNan=DhGroundAhead.trusted(0,0,Double.NaN,0,250,0,6144), tInf=DhGroundAhead.trusted(0,0,0,0,Double.POSITIVE_INFINITY,0,6144);
+    String trust=(tOk!=null&&tOk[0]==100&&Math.abs(Math.hypot(tOk[2],tOk[3])-2000)<1e-6?"cut":"bad")+","+(tFar==null)+","+(tNan==null)+","+(tInf==null);
+    System.out.println("AHEADTRUST "+"r="+trust);
+    System.out.println("AHEADKEYS slow="+slow.length+" fast="+fast.length+" far="+far+" coarse="+coarse+" soonFirst="+soonFirst); }
+  // WATERFACE (Fable 11-23 invariant): the water face and the server's water from one rule: ground at the sea is water and under
+  // the face, ground a block over is land and over it; a tile all at 62 is all water, all at 63 none
+  { short[] w62=new short[100], w63=new short[100]; java.util.Arrays.fill(w62,(short)62); java.util.Arrays.fill(w63,(short)63);
+    int[] k62=DhGroundColours.kinds(new DhGroundTile(1,0,0,(short)63,(short)-64,w62,new short[64])), k63=DhGroundColours.kinds(new DhGroundTile(1,0,0,(short)63,(short)-64,w63,new short[64]));
+    int wat62=0, wat63=0; for(int v:k62) if(v>=DhGroundColours.WATER) wat62++; for(int v:k63) if(v>=DhGroundColours.WATER) wat63++;
+    boolean under=62+1<DhGroundColours.waterFace(63), over=63+1>DhGroundColours.waterFace(63);
+    System.out.println("WATERFACE all62="+wat62+" all63="+wat63+" under="+under+" over="+over+" rule="+(DhGroundColours.water(62,63)&&!DhGroundColours.water(63,63)&&!DhGroundColours.water(62.5,63))); }
+  System.out.println("MAJORITY bad="+majBad+" mixed="+mixd);
+  System.out.println(String.format(Locale.ROOT,"COLOURS code=%d,%d mid=%.1f,%.1f kinds=%s torus=%s uv=%.4f",DhGroundColours.palette(cd),DhGroundColours.kind(cd),DhGroundColours.height(ct,3.5,3.5),DhGroundColours.height(ct,4.0,3.5),kinds,tor,DhGroundColours.uv(-1,34,512)));
+  // adaptive biomes: right everywhere at a straight edge and where every sample differs; few asks where all is one biome
+  int[] bAsks=new int[1]; int[] bLine=DhGroundColours.biomes((si,sj)->{bAsks[0]++; return si+2*sj<41?7:9;}); int bWrong=0; for(int si=0;si<32;si++) for(int sj=0;sj<32;sj++) if(bLine[si*32+sj]!=(si+2*sj<41?7:9)) bWrong++;
+  int lineAsks=bAsks[0]; bAsks[0]=0; int[] bOne=DhGroundColours.biomes((si,sj)->{bAsks[0]++; return 3;}); int oneAsks=bAsks[0]; boolean allOne=true; for(int v:bOne) if(v!=3) allOne=false;
+  int[] bAll=DhGroundColours.biomes((si,sj)->si*64+sj); int allWrong=0; for(int si=0;si<32;si++) for(int sj=0;sj<32;sj++) if(bAll[si*32+sj]!=si*64+sj) allWrong++;
+  System.out.println("BIOMES wrong="+bWrong+" asks="+lineAsks+" one="+allOne+" oneAsks="+oneAsks+" allWrong="+allWrong);
   boolean threw=false; try{ new DhGroundTile(0,0,(short)0,(short)0,new short[99],new short[64]); }catch(IllegalArgumentException e){ threw=true; }
   System.out.println("SHAPE threw="+threw);
  } }
@@ -218,6 +342,27 @@ MUTATIONS = [
     ("kept tiles named twice", "if (laterKeys.containsKey(key)) return true;", "", "DhGroundAsker", "LATER"),
     ("tiles kept too long are tried all the same", "if (since != null && now - since > LATER_LONGEST) {", "if (false) {", "DhGroundAsker", "LATER"),
     ("no bound on tiles kept", "if (laterKeys.size() >= LATER_MOST) return false;", "", "DhGroundAsker", "LATER"),
+    ("rings never split", "				if (in(c) || split(c)) return true;", "				if (false) return true;", "DhGroundRings", "RINGS"),
+    ("rings by the true distance, not the larger axis (corners left bare)", "return Math.max(Math.abs(DhGroundTile.centre(t, DhGroundTile.keyX(key)) - x), Math.abs(DhGroundTile.centre(t, DhGroundTile.keyZ(key)) - z));", "return Math.hypot(DhGroundTile.centre(t, DhGroundTile.keyX(key)) - x, DhGroundTile.centre(t, DhGroundTile.keyZ(key)) - z);", "DhGroundRings", "RINGS"),
+    ("noise not smoothed (steps at every lattice point)", "double fx = x - ix, fz = z - iz, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);", "double fx = x - ix, fz = z - iz, sx = 0, sz = 0;", "DhGroundMeshMath", "MESHMATH"),
+    ("water under the ground", "return Math.max(t.height(i, j) + 1, t.sea);", "return t.height(i, j) + 1;", "DhGroundMeshMath", "MESHMATH"),
+    ("no stone on cliffs", "if (Math.sqrt(gx * gx + gz * gz) > 1.0) return STONE;", "if (false) return STONE;", "DhGroundColours", "COLOURS"),
+    ("no sand on the shore", "if (water(hs[(a + da) * wide + b + db], t.sea)) return SAND;", "", "DhGroundColours", "COLOURS"),
+    ("no stand-ins asked first (nearest first only)", "			if (n >= most) break;\n			if (have.test(k) || hadAbove(k, have) || hadBelow(k, have, 0)) continue;", "			if (true) break;\n			if (have.test(k) || hadAbove(k, have) || hadBelow(k, have, 0)) continue;", "DhGroundCover", "COVERFAST"),
+    # (no mutation for the tier filter in DhGroundAhead: the rings asked for end at the finest three tiers already)
+    ("a told camera far from the player trusted", "		if (Math.max(Math.abs(cx - px), Math.abs(cz - pz)) > reach) return null;", "", "DhGroundAhead", "AHEADTRUST"),
+    ("a told camera not a number trusted", "		if (!Double.isFinite(cx) || !Double.isFinite(cz) || !Double.isFinite(vx) || !Double.isFinite(vz)) return null;", "", "DhGroundAhead", "AHEADTRUST"),
+    ("prefetch where it is, not where it will be", "for (long k : DhGroundRings.tiers(x + vx * lead, z + vz * lead, radius))", "for (long k : DhGroundRings.tiers(x, z, radius))", "DhGroundAhead", "AHEADKEYS"),
+    ("the server's water by its own number, not the face's", "		if (water(h, t.sea)) return WATER;", "		if (h + 1 < t.sea) return WATER;", "DhGroundColours", "WATERFACE"),
+    ("a leaving tile goes before its place is live in others", "		d.addAll(stay);", "", "DhGroundCover", "COVER"),
+    # (no mutation for "a split tile does not stand in": a split tile had was drawn before, and the leaving rule keeps it the same)
+    ("live not asked: data there is enough", "if (d.contains(p) && live.test(p)) return true;", "if (d.contains(p)) return true;", "DhGroundCover", "COVER"),
+    ("the band the wrong way round", "return Math.max(0, Math.min(1, 1 - e / width));", "return Math.max(0, Math.min(1, e / width));", "DhGroundMeshMath", "SEAM"),
+    ("a corner not the mean of its four cells", "for (int di = -1; di <= 0; di++) for (int dj = -1; dj <= 0; dj++) {\n			int a = Math.max", "for (int di = -1; di <= -1; di++) for (int dj = -1; dj <= 0; dj++) {\n			int a = Math.max", "DhGroundMeshMath", "SEAM"),
+    ("a sample is its middle sub-sample, not the most of its 2 x 2", "if (2 * wet > all || 2 * wet == all && water(height(t, (si + 0.5) / SUB, (sj + 0.5) / SUB), t.sea)) best = WATER;", "if (wet > 0) best = WATER;", "DhGroundColours", "MAJORITY"),
+    ("texture blocks not aligned to tiles", "return Math.floorMod(tileCoord * SIDE, tex);", "return Math.floorMod(tileCoord * SIDE + 7, tex);", "DhGroundColours", "COLOURS"),
+    ("a block with unlike corners is not asked through", "out[(si + 1) * SIDE + sj] = ask.at(si + 1, sj);", "out[(si + 1) * SIDE + sj] = c;", "DhGroundColours", "BIOMES"),
+    ("a block filled though its corners differ", "if (c == corner[(a + 1) * l + b] && c == corner[a * l + b + 1] && c == corner[(a + 1) * l + b + 1]) {", "if (c == corner[(a + 1) * l + b] || c == corner[a * l + b + 1]) {", "DhGroundColours", "BIOMES"),
     ("a group is made before it is full or the time is up", "if (pending > 0 && now - dirtySince < HOLD) return NOTHING;", "", "DhGroundGroupRule", "GROUPS"),
     ("loaded chunks under a group do not take it away", "if (loaded >= LOADED || now < awayUntil) return drawn ? TAKE_AWAY : NOTHING;", "if (now < awayUntil) return drawn ? TAKE_AWAY : NOTHING;", "DhGroundGroupRule", "GROUPS"),
     ("no hysteresis: made again at once after being taken away", "if (loaded >= LOADED || now < awayUntil)", "if (loaded >= LOADED)", "DhGroundGroupRule", "GROUPS"),
@@ -281,6 +426,17 @@ def verdicts(out):
         "TILE": f("TILE", "x") == "-5" and f("TILE", "z") == "7" and f("TILE", "x2") == "-536870912" and f("TILE", "z2") == "536870911" and f("TILE", "key") == "true"
         and f("TILE", "middle") == "-632,376,-8" and f("TILE", "foot") == "38,-64,28,68" and f("TILE", "slots") == "3" and f("TILE", "last") == "99",
         "SHAPE": f("SHAPE", "threw") == "true",
+        "SEAM": f("SEAM", "same") == "0.0000" and f("SEAM", "edge") == "1.00" and f("SEAM", "in") == "0.00" and f("SEAM", "mid") == "0.50" and f("SEAM", "corner") == "0.0000" and f("SEAM", "line") == "0.0000" and f("SEAM", "mean") == "0.0000",
+        "COVERFAST": f("COVERFAST", "bare") == "0",
+        "WATERFACE": f("WATERFACE", "all62") == "1024" and f("WATERFACE", "all63") == "0" and f("WATERFACE", "under") == "true" and f("WATERFACE", "over") == "true" and f("WATERFACE", "rule") == "true",
+        "AHEADTRUST": f("AHEADTRUST", "r") == "cut,true,true,true",
+        "AHEADKEYS": f("AHEADKEYS", "slow") == "0" and int(f("AHEADKEYS", "fast") or 0) > 50 and f("AHEADKEYS", "far") == "0" and f("AHEADKEYS", "coarse") == "0" and f("AHEADKEYS", "soonFirst") == "true",
+        "COVER": f("COVER", "bare") == "0" and int(f("COVER", "looked") or 0) > 10000 and f("COVER", "settled") == "true",
+        "MAJORITY": f("MAJORITY", "bad") == "0" and int(f("MAJORITY", "mixed") or 0) > 4,
+        "BIOMES": f("BIOMES", "wrong") == "0" and f("BIOMES", "allWrong") == "0" and f("BIOMES", "one") == "true" and f("BIOMES", "oneAsks") == "289" and int(f("BIOMES", "asks") or 9999) < 500,
+        "COLOURS": f("COLOURS", "code") == "27,6" and f("COLOURS", "mid") == "65.5,66.0" and f("COLOURS", "torus") == "true" and f("COLOURS", "uv") == "1.0039" and f("COLOURS", "kinds") == "6,1,0,3,2,2",
+        "RINGS": f("RINGS", "twice") == "0" and f("RINGS", "over") == "0" and f("RINGS", "holes") == "0" and f("RINGS", "multi") == "0" and f("RINGS", "nearCoarse") == "0" and num("RINGS", "verts") <= 300000 and f("RINGS", "none") == "0" and f("RINGS", "top") == "8" and num("RINGS", "reach") >= 64000,
+        "MESHMATH": f("MESHMATH", "sea") == "63" and f("MESHMATH", "land") == "81" and f("MESHMATH", "none") == "true" and f("MESHMATH", "water") == "true,false" and f("MESHMATH", "light") >= "0.55" and f("MESHMATH", "same") == "true" and f("MESHMATH", "cont") == "true",
         "LATER": f("LATER", "order") == "123" and f("LATER", "size") == "3" and f("LATER", "took") == "1024" and f("LATER", "fresh") == "true" and f("LATER", "stale") == "40",
         "GROUPS": f("GROUPS", "decide") == "02020110111" and f("GROUPS", "ops") == "1210" and f("GROUPS", "cell") == "0,-1,0,1" and num("GROUPS", "cells") <= 64,
         "TIERKEY": f("TIERKEY", "bad") == "0" and f("TIERKEY", "kids") == "4" and f("TIERKEY", "top") == "true" and f("TIERKEY", "centre") == "-128,448" and f("TIERKEY", "far") == "256,0" and f("TIERKEY", "sizes") == "64/8/512/64",
@@ -313,6 +469,17 @@ if out is not None:
         "BUDGET": "a second's worth at once, then at the rate, never more than two seconds' worth saved up; a clock that steps back gives nothing",
         "TILE": "tile keys there and back (negative, extreme), the middle of a cell, how far down a cell is drawn (never below the world)",
         "SHAPE": "a tile of the wrong size is refused",
+        "SEAM": "FAR-MESH tiers edge to edge (11-23): tiles side by side agree on shared corners; the band 1 on the edge, 0 from its width in; the coarser surface through its corners, straight between",
+        "AHEADTRUST": "a told camera is untrusted (Fable 11-23): out of range or not a number is ignored, the way cut to 2000 blocks a second",
+        "AHEADKEYS": "server prefetch: nothing when slow; fast, only the finest three tiers, about where it will be 2 and 4 s on, the sooner first",
+        "WATERFACE": "FAR-MESH (Fable 11-23): the water face and the server's water from one rule: ground at the sea water and under the face, a block over land and over it",
+        "COVERFAST": "FAR-MESH (bench 11-23): asking few, answers late or dropped, buffers up late, flying at two speeds: never a place near the camera without a live tile (stand-ins asked first)",
+        "COVER": "FAR-MESH (Fable 11-23): flying on and back, tiles and tier buffers late: no place on screen ever goes bare; stopped, exactly the wanted tiles drawn",
+        "MAJORITY": "FAR-MESH colour (Fable 11-23): a sample is the most of its 2 x 2 sub-samples (water or land along a diagonal shore; a tie by the middle)",
+        "BIOMES": "FAR-MESH biomes adaptive (Fable 11-23): exact along a biome edge and where every sample differs; 289 asks, not 1024, where it is all one biome",
+        "COLOURS": "FAR-MESH colour: codes there and back; heights as the mesh draws them (corners, its two triangles); deep water, shore sand, ground, cliff stone, snow; tiles' texture blocks aligned and never shared within 16 tiles",
+        "RINGS": "FAR-MESH: rings of 48 cells about the camera (from tier 0, 1, 2) out past 64 km: no tile twice or in another, every place covered once, the finest drawn tier under the camera; at most 300 000 surface vertices (skirts only where a ring ends)",
+        "MESHMATH": "FAR-MESH: water at sea level, ground a block over its top, none where there is no ground; noise the same at the same place and continuous",
         "LATER": "DH-B2-P2: tiles with no room now are kept in the order asked, put back at the front in order, once each, at most 1024",
         "GROUPS": "DH-B2-P1/P2: a group is made when full or 1 s on, at once when smaller; taken away (and kept away) where chunks are loaded; costs; cells of 1024 blocks across tiers; at most 64 groups (52 headings)",
         "TIERKEY": "DH-B2-P2: keys with a tier there and back (negative too); parent of each child; tile middles and distance to a tile of each tier",
