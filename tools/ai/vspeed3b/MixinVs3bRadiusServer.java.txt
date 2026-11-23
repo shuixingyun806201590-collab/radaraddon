@@ -1,0 +1,29 @@
+package com.yourname.radaraddon.mixin;
+
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
+import net.minecraft.network.protocol.game.ClientboundSetChunkCacheRadiusPacket;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Bench only (VSPEED-3b world-change test): every chunk cache radius and respawn packet the server sends, and who sent it. */
+@Mixin(ServerGamePacketListenerImpl.class)
+public abstract class MixinVs3bRadiusServer {
+	@Inject(method = {"send(Lnet/minecraft/network/protocol/Packet;)V", "m_9829_(Lnet/minecraft/network/protocol/Packet;)V"}, at = @At("HEAD"), remap = false, require = 0)
+	private void vs3bench$send(Packet<?> packet, CallbackInfo ci) {
+		if (!(packet instanceof ClientboundSetChunkCacheRadiusPacket) && !(packet instanceof ClientboundRespawnPacket)) return;
+		String from = "?";
+		for (StackTraceElement el : Thread.currentThread().getStackTrace()) {
+			String c = el.getClassName();
+			if (c.contains("ChunkSendAhead") || c.contains("PlayerList") || c.contains("ServerPlayer") || c.contains("ChunkMap")) {
+				from = c.substring(c.lastIndexOf('.') + 1) + "." + el.getMethodName();
+				break;
+			}
+		}
+		String what = packet instanceof ClientboundSetChunkCacheRadiusPacket r ? "radius " + r.getRadius() : "respawn into " + ((ClientboundRespawnPacket) packet).getDimension().location();
+		com.yourname.radaraddon.selftest.Vs3Bench.say("RADIUSPKT server sends " + what + " from " + from);
+	}
+}

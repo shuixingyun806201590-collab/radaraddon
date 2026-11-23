@@ -16,7 +16,11 @@
     "MixinChunkMapSendSpread",
     "MixinChunkHolderAheadDirty",
     "MixinServerPlayerTrackAhead",
-    "MixinVs3CountSends"
+    "MixinVs3CountSends",
+    "MixinVs3bRadiusServer"
+  ],
+  "client": [
+    "MixinVs3bRadiusClient"
   ],
   "injectors": {
     "defaultRequire": 0

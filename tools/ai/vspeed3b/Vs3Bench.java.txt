@@ -39,11 +39,13 @@ public final class Vs3Bench {
 	static volatile List<long[]> expected;
 	static volatile int expectedDone = -1;
 	static volatile boolean exit;
+	/** Bench: the bench does not move the player while set (Vs3bAhead's world-change test). */
+	static volatile boolean paused;
 
 	private Vs3Bench() {
 	}
 
-	static synchronized void say(String s) {
+	public static synchronized void say(String s) {
 		try {
 			if (log == null) log = new PrintWriter(new FileWriter("vs3.log", false), true);
 			log.println(s);
@@ -127,7 +129,7 @@ public final class Vs3Bench {
 			say("STATUS " + ChunkSendSpread.status());
 			exit = true;
 		}
-		if (phase <= 2) p.teleportTo(level, x, Y, Z, -90f, 20f);
+		if (phase <= 2 && !paused) p.teleportTo(level, x, Y, Z, -90f, 20f);
 		if (phase == 1 || phase == 2 && (now - holdAt) / 1e9 < 8) {
 			if (phase == 1) {
 				flySends += sends;

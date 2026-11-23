@@ -93,8 +93,57 @@ public final class Vs3bAheadClient {
 				Vs3Bench.say(String.format("BLOCKTEST client %.1f s after the change: chunk %d,%d on the client %s, in render distance %s, block there %s", (now - Vs3bAhead.blockSetNs) / 1e9, gx, gz, has, inRd,
 					has ? mc.level.getBlockState(gold).getBlock() : "-"));
 			}
-			Vs3Bench.say(String.format("CLIENT3B rd %d chunk %d,%d client chunks %d outside render distance now %d (most %d) fps %d", rd, pcx, pcz, cache.getLoadedChunksCount(), outside, maxOutside, mc.getFps()));
+			Vs3Bench.say(String.format("CLIENT3B rd %d chunk %d,%d client chunks %d outside render distance now %d (most %d) fps %d; %s cache radius %s (view + 3 is vanilla's)", rd, pcx, pcz, cache.getLoadedChunksCount(), outside, maxOutside, mc.getFps(),
+				mc.level.dimension().location(), storageRadius(cache)) + "; told radius " + told(mc));
 		}
+	}
+
+	/** ClientPacketListener.serverChunkRadius: the cache radius the server told last (a new world's cache is made with it). */
+	private static String told(Minecraft mc) {
+		try {
+			Object l = mc.getConnection();
+			for (String n : new String[] {"serverChunkRadius", "f_104897_"}) {
+				try {
+					java.lang.reflect.Field f = l.getClass().getDeclaredField(n);
+					f.setAccessible(true);
+					return String.valueOf(f.getInt(l));
+				} catch (NoSuchFieldException next) {
+					// other name
+				}
+			}
+		} catch (Throwable t) {
+			return "?" + t;
+		}
+		return "?";
+	}
+
+	/** The client chunk cache's storage radius (ClientChunkCache.storage.chunkRadius, by either name). */
+	private static String storageRadius(Object cache) {
+		try {
+			java.lang.reflect.Field st = null;
+			for (String n : new String[] {"storage", "f_104410_"}) {
+				try {
+					st = cache.getClass().getDeclaredField(n);
+					break;
+				} catch (NoSuchFieldException next) {
+					// other name
+				}
+			}
+			st.setAccessible(true);
+			Object storage = st.get(cache);
+			for (String n : new String[] {"chunkRadius", "f_104467_"}) {
+				try {
+					java.lang.reflect.Field r = storage.getClass().getDeclaredField(n);
+					r.setAccessible(true);
+					return String.valueOf(r.getInt(storage));
+				} catch (NoSuchFieldException next) {
+					// other name
+				}
+			}
+		} catch (Throwable t) {
+			return "?" + t;
+		}
+		return "?";
 	}
 
 	private static void forgetCheck(String when, Minecraft mc) {
