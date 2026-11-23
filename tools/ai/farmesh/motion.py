@@ -37,13 +37,13 @@ for i, p in enumerate(frames):
             r, g, b = q[x, y]
             if abs(r - DISK[0]) < 6 and abs(g - DISK[1]) < 6 and abs(b - DISK[2]) < 6: n += 1
     voids.append(100.0 * n / (85 * 320))
-    # red: ground the texture calls water, painted #FF0000 by /radar_farmesh debug 3 (whole frame, quarter size)
-    nr = 0
-    for y in range(180):
-        for x in range(320):
-            r, g, b = q[x, y]
-            if r > 230 and g < 40 and b < 40: nr += 1
-    reds.append(100.0 * nr / (180 * 320))
+    # red: ground the texture calls water, painted #FF0000 by /radar_farmesh debug 3 (whole frame, every 2nd pixel at full size)
+    nr = 0; fp = im.load()
+    for y in range(0, hh, 2):
+        for x in range(0, w, 2):
+            r, g, b = fp[x, y]
+            if r > 120 and g < 70 and b < 70 and r > 2 * (g + b): nr += 1
+    reds.append(100.0 * nr / ((hh // 2) * (w // 2)))
     nb = 0
     for y in range(90, 180):
         for x in range(320):
