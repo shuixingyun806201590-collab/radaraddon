@@ -93,10 +93,10 @@ final class CampaignRoadVerify {
         int[] out = new int[ZONES];
         boolean[] used = new boolean[ZONES];
         int n = 0;
-        if (d.regions.size() == ZONES)
+        if (d.regions.size() <= ZONES)   // ZONE-1: one zone or four
             for (ServerPlayer p : l.players()) {
                 var q = CampaignIntel.playerPos(p);
-                for (int z = 0; z < ZONES; z++) if (!used[z] && d.regions.get(z).contains(q.x, q.z)) { used[z] = true; out[n++] = z; }
+                for (int z = 0; z < d.regions.size(); z++) if (!used[z] && d.regions.get(z).contains(q.x, q.z)) { used[z] = true; out[n++] = z; }
             }
         for (int k = 0; k < ZONES; k++) { int z = (next + k) % ZONES; if (!used[z]) { used[z] = true; out[n++] = z; } }
         return out;

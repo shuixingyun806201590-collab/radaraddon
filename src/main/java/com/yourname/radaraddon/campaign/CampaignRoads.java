@@ -134,7 +134,7 @@ public final class CampaignRoads {
         if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel l) || l.dimension() != Level.OVERWORLD) return;
         if (!CampaignProtection.active(l)) return;
         CampaignSavedData d = CampaignSavedData.get(l);
-        if (!d.initialized || d.regions.size() != ZONES) return;
+        if (!d.initialized || d.regions.size() != d.zoneCount()) return;   // ZONE-1: one zone in a single-zone campaign
         long t0 = System.nanoTime();
         CampaignRoadData rd = CampaignRoadData.get(l);
         ensureLoaded(l, rd);
@@ -213,6 +213,7 @@ public final class CampaignRoads {
     /** Vertices of a zone: its live nodes (depots included), captured sites, and the gate on the control-zone border nearest spawn. */
     static List<RoadVertex> vertices(ServerLevel l, CampaignSavedData d, int zone) {
         List<RoadVertex> out = new ArrayList<>();
+        if (zone < 0 || zone >= d.regions.size()) return out;   // ZONE-1: zones 1..3 do not exist in a single-zone campaign
         for (CampaignNode n : d.nodes.values()) {
             if (n.zone != zone || n.disabled || n.nuked || !Double.isFinite(n.pos.lengthSqr())) continue; // PAC / RADAR / STRIKE / COASTAL / DEPOT all get a road
             out.add(new RoadVertex(n.id, (int) Math.floor(n.pos.x), (int) Math.floor(n.pos.z), n.depot() ? RoadVertex.DEPOT : RoadVertex.NODE));
@@ -487,7 +488,7 @@ public final class CampaignRoads {
             // queue state: does the saved plan match the zone's current vertex set, and when will the scheduler look at it
             String queue = "";
             if (job != null && job.zone == z) queue = "规划中";
-            else if (d.initialized && d.regions.size() == ZONES) {
+            else if (d.initialized && d.regions.size() == d.zoneCount() && z < d.regions.size()) {
                 List<RoadVertex> vs = vertices(l, d, z);
                 if (vs.size() < 2) queue = "节点不足 2 个，不规划";
                 else if (g == null || g.signature != RoadGraph.signature(vs))

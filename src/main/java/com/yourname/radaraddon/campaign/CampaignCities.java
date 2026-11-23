@@ -55,7 +55,7 @@ public final class CampaignCities {
         if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel l) || l.dimension() != Level.OVERWORLD) return;
         if (!CampaignProtection.active(l)) return;
         CampaignSavedData d = CampaignSavedData.get(l);
-        if (!enabled(d) || d.regions.size() != ZONES) return;
+        if (!enabled(d) || d.regions.size() != d.zoneCount()) return;   // ZONE-1: one zone in a single-zone campaign
         CampaignCityData cd = CampaignCityData.get(l);
         if (JOB != null) { searchStep(l, cd); return; }       // CITY-21: the capital's search; no town sited meanwhile
         if (TOWN_JOB != null) { townStep(l, d, cd); return; }  // CITY-31: a player's town being looked for
@@ -137,9 +137,10 @@ public final class CampaignCities {
         }
         if (!CitySiting.wantsTown(px, pz, towns)) return;
         for (int i = 0; i < towns.size(); i++) if (towns.get(i)[3] == 1 && CampaignCityBuild.roadEnd(l, places.get(i), cd) != null) towns.get(i)[4] = 1;   // a road fixed to it: kept
-        double[][] zx = new double[ZONES][], zz = new double[ZONES][];
+        int zones = d.regions.size();   // ZONE-1: the zones there are (4, or 1); slot k still lies in zone k % ZONES
+        double[][] zx = new double[zones][], zz = new double[zones][];
         List<List<double[]>> avoid = new ArrayList<>();
-        for (int k = 0; k < ZONES; k++) { CampaignRegion r = d.regions.get(k); zx[k] = r.x.clone(); zz[k] = r.z.clone(); avoid.add(avoid(l, d, k)); }
+        for (int k = 0; k < zones; k++) { CampaignRegion r = d.regions.get(k); zx[k] = r.x.clone(); zz[k] = r.z.clone(); avoid.add(avoid(l, d, k)); }
         List<int[]> at = new ArrayList<>();
         for (net.minecraft.server.level.ServerPlayer o : players) { var oq = CampaignIntel.playerPos(o); at.add(new int[]{(int) oq.x, (int) oq.z}); }
         int per = perZone(d);
@@ -200,7 +201,7 @@ public final class CampaignCities {
         if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel l) || l.dimension() != Level.OVERWORLD) return;
         if (!CampaignProtection.active(l)) return;
         CampaignSavedData d = CampaignSavedData.get(l);
-        if (!d.initialized || d.regions.size() != ZONES) return;
+        if (!d.initialized || d.regions.size() != d.zoneCount()) return;
         CampaignCityData cd = CampaignCityData.get(l);
         int budget = (int) Math.max(1, d.config.get("city_blocks_tick"));
         for (int k = 0; k < CampaignCityData.SLOTS && budget > 0; k++) {   // CITY-31: every place, not the four zones' first ones
@@ -249,15 +250,16 @@ public final class CampaignCities {
     static String capital(net.minecraft.commands.CommandSourceStack src, int only) {
         ServerLevel l = src.getServer().overworld();
         CampaignSavedData d = CampaignSavedData.get(l);
-        if (!enabled(d) || d.regions.size() != ZONES) return "战役城镇未开启（先 /campaign config cities 1）";
+        if (!enabled(d) || d.regions.size() != d.zoneCount()) return "战役城镇未开启（先 /campaign config cities 1）";
         CampaignCityData cd = CampaignCityData.get(l);
         for (int z = 0; z < CampaignCityData.SLOTS; z++)
             if ((cd.state[z] == CampaignCityData.BUILDING || cd.state[z] == CampaignCityData.BUILT) && cd.radius[z] >= CityParams.CAPITAL_SAVED)
                 return "城 " + z + " 已是首都（" + CampaignCityData.STATES[cd.state[z]] + "），先 /campaign cities undo " + z + "，拆完再试";
         int per = perZone(d);
         if (only >= 0) {
+            if (only >= d.regions.size()) return "没有区 " + only + "（本战役共 " + d.regions.size() + " 个区）";
             if (place(l, cd, only, per, false) < 0) return "区 " + only + " 的城位都有城镇在建或已建成，先 undo 一座再试";
-        } else if (usable(l, cd, per).length == 0) return "四个区的城位都有城镇在建或已建成，先 undo 一座再试";
+        } else if (usable(l, cd, per, d.regions.size()).length == 0) return "四个区的城位都有城镇在建或已建成，先 undo 一座再试";
         int x = (int) Math.floor(src.getPosition().x), z = (int) Math.floor(src.getPosition().z);
         CAPITAL_BY = src.getEntity() != null ? src.getEntity().getUUID() : null;
         AUTO = false;
@@ -308,8 +310,8 @@ public final class CampaignCities {
     }
 
     /** Zones where a capital may go: a place free there, or one a town only sited may give up (CITY-31). */
-    private static int[] usable(ServerLevel l, CampaignCityData cd, int per) {
-        return java.util.stream.IntStream.range(0, ZONES).filter(z -> place(l, cd, z, per, false) >= 0).toArray();
+    private static int[] usable(ServerLevel l, CampaignCityData cd, int per, int zones) {
+        return java.util.stream.IntStream.range(0, Math.min(zones, ZONES)).filter(z -> place(l, cd, z, per, false) >= 0).toArray();
     }
 
     /**
@@ -341,8 +343,9 @@ public final class CampaignCities {
         p.radius = CityParams.CAPITAL_RADIUS;
         p.capital = true;
         CityTerrain t = genTerrain(l);
-        double[][] zx = new double[ZONES][], zz = new double[ZONES][];
-        boolean[] ok = new boolean[ZONES];
+        int zones = d.regions.size();   // ZONE-1: as above
+        double[][] zx = new double[zones][], zz = new double[zones][];
+        boolean[] ok = new boolean[zones];
         List<List<double[]>> avoid = new ArrayList<>();
         List<double[]> keep = new ArrayList<>();             // as the automatic siting: not by the spawn or a bed (CampaignTerrain.protectedArea)
         keep.add(new double[]{l.getSharedSpawnPos().getX(), l.getSharedSpawnPos().getZ(), 3000});
@@ -351,7 +354,7 @@ public final class CampaignCities {
             if (bed != null && pl.getRespawnDimension() == l.dimension()) keep.add(new double[]{bed.getX(), bed.getZ(), 2000});
         }
         int[] failed = new int[0];
-        for (int k = 0; k < ZONES; k++) {
+        for (int k = 0; k < zones; k++) {
             CampaignRegion r = d.regions.get(k);
             zx[k] = r.x.clone(); zz[k] = r.z.clone();
             List<double[]> a = avoid(l, d, k);
@@ -361,7 +364,7 @@ public final class CampaignCities {
             System.arraycopy(rej, 0, f, failed.length, rej.length);
             failed = f;
         }
-        for (int k : usable(l, cd, perZone(d))) ok[k] = true;
+        for (int k : usable(l, cd, perZone(d), zones)) ok[k] = true;
         int[] fails = failed, only = {CAPITAL_ONLY};
         double prefer = Math.toRadians(yaw) + Math.PI / 2;    // the facing as atan2(dz, dx): (-sin yaw, cos yaw)
         j.future = java.util.concurrent.CompletableFuture.supplyAsync(() -> CitySiting.capitalSite(t, p, x, z, prefer, zx, zz, ok, avoid, only[0], fails, j.progress), CampaignCityBuild.pool());

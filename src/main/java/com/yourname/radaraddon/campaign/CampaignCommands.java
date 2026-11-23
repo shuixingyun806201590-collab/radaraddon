@@ -41,7 +41,7 @@ public final class CampaignCommands {
                     else c.getSource().sendFailure(Component.literal(key+" 不接受 "+value+"：间隔类至少 1 秒（lost_contact 至少 5）、计数为整数、materialize 必须小于 virtualize（先调大 virtualize）、patrol_min ≤ patrol_max"));return ok?1:0;})))));}
     private static int enable(CommandSourceStack s,boolean on){var l=s.getServer().overworld();var d=CampaignSavedData.get(l);
         if(on&&d.foreign!=null){s.sendFailure(Component.literal("战役存档版本未知，保持停用且原样保留"));return 0;}
-        if(on&&d.initialized&&d.regions.size()!=4){s.sendFailure(Component.literal("战役区域数据损坏，保持停用"));return 0;}
+        if(on&&d.initialized&&d.regions.size()!=d.zoneCount()){s.sendFailure(Component.literal("战役区域数据损坏，保持停用"));return 0;}
         if(!on){
             // Live enemy hulls go back to the virtual layer instead of hanging frozen in the sky; what cannot be removed now stays held.
             for(CampaignUnit u:d.units.values())if(u.alive()&&u.kind.mobile()&&u.live())CampaignBodies.reconcile(l,d,u);
@@ -52,9 +52,11 @@ public final class CampaignCommands {
     /** 启用后的上手说明：最近战区的方向与距离、创造模式豁免、排查命令。 */
     private static void guide(CommandSourceStack s,CampaignSavedData d){
         var p=s.getPlayer();String where="";
-        if(p!=null){double best=Double.MAX_VALUE;int zone=-1;for(int f=0;f<4;f++){double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000,dist=Math.hypot(cx-p.getX(),cz-p.getZ());if(dist<best){best=dist;zone=f;}}
+        if(p!=null&&d.layout==CampaignSingleZone.LAYOUT_SINGLE&&!d.regions.isEmpty()){double[] g=CampaignSingleZone.centroid(d.regions.get(0).x,d.regions.get(0).z);where="战区（单个三角形）中心 ("+(int)g[0]+", "+(int)g[1]+")，距你约 "+(int)(Math.hypot(g[0]-p.getX(),g[1]-p.getZ())/1000)+" km。";}
+        else if(p!=null&&!d.initialized)where="新战役只有一个三角形战区，在出生点外 5–7 km 的某个象限远角，开始后 /campaign debug 看位置。";
+        else if(p!=null){double best=Double.MAX_VALUE;int zone=-1;for(int f=0;f<4;f++){double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000,dist=Math.hypot(cx-p.getX(),cz-p.getZ());if(dist<best){best=dist;zone=f;}}
             double cx=(zone%2==0?-1:1)*10000,cz=(zone<2?-1:1)*10000;where="最近战区 #"+zone+" 中心 ("+(int)cx+", "+(int)cz+")，距你约 "+(int)(best/1000)+" km。";}
-        final String msg="§b[战役] 已启用。"+where+"四个战区中心在 (±10000, ±10000)，节点在战区中心 1.8–4 km；靠近节点 1 km 内才布置方块。"
+        final String msg="§b[战役] 已启用。"+where+(d.layout==CampaignSingleZone.LAYOUT_SINGLE||!d.initialized?"":"四个战区中心在 (±10000, ±10000)，节点在战区中心 1.8–4 km；")+"靠近节点 1 km 内才布置方块。"
             +"导弹只锁 VS 载具（坐进船/飞机）；创造模式默认不交战（测试：/campaign config engage_creative 1）。/campaign map 看地图，/campaign debug 排查。详见 docs/campaign-quickstart.md";
         s.sendSuccess(()->Component.literal(msg),false);
     }

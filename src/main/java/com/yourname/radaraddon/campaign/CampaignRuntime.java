@@ -60,7 +60,8 @@ public final class CampaignRuntime {
         CampaignVillages.tick(l,d); // village scenery is incremental; also covers formerly empty DEPOT/STRIKE nodes
         t=CampaignBudget.mark(CampaignBudget.BASES,t);
         if(d.clock%20!=0)return;
-        if(d.nodes.values().stream().filter(n->!n.depot()).count()<12)createNode(l,d);
+        if(d.nodes.values().stream().filter(n->!n.depot()).count()<combatSlots(d))createNode(l,d);
+        else if(d.layout==CampaignSingleZone.LAYOUT_SINGLE&&!d.nodes.containsKey(CampaignSingleZone.DEPOT_ID))createDepot(l,d); // ZONE-1: the zone's one engineer depot, after its nine combat nodes
         if(d.clock%200==0)rebalance(l,d);
         t=CampaignBudget.mark(CampaignBudget.NODES,t);
         for(CampaignNode n:d.nodes.values()){
@@ -83,22 +84,59 @@ public final class CampaignRuntime {
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignIntel.clear(l);CampaignSight.clear();CampaignCombat.clear(l);com.yourname.radaraddon.vs2.KinematicShipVelocity.clear();CampaignEmcon.clear();java.util.Arrays.fill(COAST,null);java.util.Arrays.fill(SITE_MISSES,0);CampaignTerrain.clearCache(l);CampaignVehicles.clearEnsureBackoff();CampaignIntruders.clear();CampaignWreck.clear();CampaignFront.clearTransient();CampaignCitySiege.clear();}}
     private static void initialize(ServerLevel l,CampaignSavedData d){
+        // ZONE-1 (PL-028, user 11-23): a new campaign is one right triangle in the far corner of a quadrant round the spawn. Old saves
+        // were initialized long ago and keep their four zones (layout 0); only this point writes layout 1.
+        if(d.regions.isEmpty()){initializeSingle(l,d);return;}
         // 单一敌对势力（用户 10-19）：四个地理战区同色，共 12 节点，每区 3 个。
         int[] colors={0xDE7164,0xDE7164,0xDE7164,0xDE7164};Random r=new Random(l.getSeed()^0x43414d504149474eL);
         for(int f=0;f<4;f++){CampaignRegion region=new CampaignRegion();region.id=f;region.color=colors[f];double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000;
-            for(int i=0;i<12;i++){double a=i*Math.PI/6,rad=6200+r.nextDouble()*1600;region.x[i]=cx+Math.cos(a)*rad;region.z[i]=cz+Math.sin(a)*rad;}var spawn=l.getSharedSpawnPos();region.exclusions.add(new Vec3(spawn.getX(),3000,spawn.getZ()));
-            for(var player:l.getServer().getPlayerList().getPlayers()){var bed=player.getRespawnPosition();if(bed!=null&&player.getRespawnDimension()==l.dimension()&&region.exclusions.size()<128)region.exclusions.add(new Vec3(bed.getX(),2000,bed.getZ()));}
-            for(var tag:com.yourname.radaraddon.harbor.AiDenyZoneStorage.get(l).save(new net.minecraft.nbt.CompoundTag()).getList("Zones",10)){var row=(net.minecraft.nbt.CompoundTag)tag;var p=net.minecraft.core.BlockPos.of(row.getLong("P"));if(region.exclusions.size()<128)region.exclusions.add(new Vec3(p.getX(),row.getInt("R"),p.getZ()));}
+            for(int i=0;i<12;i++){double a=i*Math.PI/6,rad=6200+r.nextDouble()*1600;region.x[i]=cx+Math.cos(a)*rad;region.z[i]=cz+Math.sin(a)*rad;}
+            addExclusions(l,region);
             d.regions.add(region);}
         d.initialized=true;d.setDirty();
     }
+    /** The no-go discs of a new zone (both layouts): the spawn 3000, players' beds 2000, AI deny zones. */
+    private static void addExclusions(ServerLevel l,CampaignRegion region){
+        var spawn=l.getSharedSpawnPos();region.exclusions.add(new Vec3(spawn.getX(),3000,spawn.getZ()));
+        for(var player:l.getServer().getPlayerList().getPlayers()){var bed=player.getRespawnPosition();if(bed!=null&&player.getRespawnDimension()==l.dimension()&&region.exclusions.size()<128)region.exclusions.add(new Vec3(bed.getX(),2000,bed.getZ()));}
+        for(var tag:com.yourname.radaraddon.harbor.AiDenyZoneStorage.get(l).save(new net.minecraft.nbt.CompoundTag()).getList("Zones",10)){var row=(net.minecraft.nbt.CompoundTag)tag;var p=net.minecraft.core.BlockPos.of(row.getLong("P"));if(region.exclusions.size()<128)region.exclusions.add(new Vec3(p.getX(),row.getInt("R"),p.getZ()));}
+    }
+    /** ZONE-1: the quadrant whose triangle touches the fewest generated region files (only the directory listing is read, once). */
+    private static void initializeSingle(ServerLevel l,CampaignSavedData d){
+        var spawn=l.getSharedSpawnPos();List<String> names=new ArrayList<>();
+        java.nio.file.Path dir=net.minecraft.world.level.dimension.DimensionType.getStorageFolder(l.dimension(),l.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)).resolve("region");
+        try(var files=java.nio.file.Files.newDirectoryStream(dir,"r.*.mca")){for(var f:files)names.add(f.getFileName().toString());}catch(java.io.IOException|RuntimeException e){RadarAddonMod.LOGGER.warn("Campaign single zone: cannot list {} ({}), all quadrants counted 0",dir,e.toString());}
+        int[] counts=CampaignSingleZone.mcaCounts(spawn.getX(),spawn.getZ(),names);int q=CampaignSingleZone.pickQuadrant(counts,l.getSeed());
+        double[][] poly=CampaignSingleZone.polygon(spawn.getX(),spawn.getZ(),q);
+        CampaignRegion region=new CampaignRegion();region.id=0;region.color=0xDE7164;region.x=poly[0];region.z=poly[1];addExclusions(l,region);d.regions.add(region);
+        d.layout=CampaignSingleZone.LAYOUT_SINGLE;d.zoneQuad=new int[]{q,counts[0],counts[1],counts[2],counts[3]};
+        RadarAddonMod.LOGGER.info("Campaign single zone: .mca files touching quadrants 0..3 (+x+z,-x+z,+x-z,-x-z) = {}, picked {} (A {},{} V {},{} B {},{})",java.util.Arrays.toString(counts),q,(int)poly[0][0],(int)poly[1][0],(int)poly[0][4],(int)poly[1][4],(int)poly[0][8],(int)poly[1][8]);
+        d.initialized=true;d.setDirty();
+    }
+    /** Combat node slots: 12 in the four zones, 9 in the single zone (ids 0..8). */
+    static int combatSlots(CampaignSavedData d){return d.layout==CampaignSingleZone.LAYOUT_SINGLE?CampaignSingleZone.COMBAT:12;}
+    static int maxPerZone(CampaignSavedData d){return d.layout==CampaignSingleZone.LAYOUT_SINGLE?CampaignSingleZone.COMBAT:MAX_PER_ZONE;}
+    /** ZONE-1: the type the single zone still lacks (fixed order; destroyed nodes keep their slot; no coast -> PAC for the coastal battery). */
+    static String singleNeeded(CampaignSavedData d,int self){
+        int pac=0,radar=0,strike=0,coastal=0;
+        for(CampaignNode n:d.nodes.values()){if(n.id==self||n.depot())continue;switch(n.type){case "PAC"->pac++;case "RADAR"->radar++;case "STRIKE"->strike++;case "COASTAL"->coastal++;default->{}}}
+        return CampaignSingleZone.nextType(pac,radar,strike,coastal,COAST[0]==Boolean.FALSE);
+    }
+    /** ZONE-1: the one engineer depot (id 12) through the same siting and component path as any node; destroyed, it is not rebuilt (updateNode). */
+    private static void createDepot(ServerLevel l,CampaignSavedData d){
+        int id=CampaignSingleZone.DEPOT_ID;for(CampaignUnit u:d.units.values())if(u.node==id)return; // a set-aside row's units still hold the id
+        Random r=new Random(mix(l.getSeed()^id*0x9E3779B97F4A7C15L^d.clock*0xC2B2AE3D27D4EB4FL));Vec3 site=pickSite(l,d,0,r,-1,false);
+        if(site==null){SITE_MISSES[0]++;return;}
+        CampaignNode n=new CampaignNode();n.id=id;n.faction=0;n.zone=0;n.type="DEPOT";n.pos=site;n.reserve=(int)d.config.get("reserve");n.nextPatrol=d.clock+d.config.ticks("patrol_min");d.nodes.put(id,n);createComponents(l,d,n);
+        RadarAddonMod.LOGGER.info("Campaign single zone: engineer depot {} at {}",id,site);
+    }
     private static void createNode(ServerLevel l,CampaignSavedData d){
         // Never reuse the id of a set-aside node row: its surviving units still reference it.
-        Set<Integer> used=new HashSet<>(d.nodes.keySet());for(CampaignUnit u:d.units.values())used.add(u.node);int id=0;while(id<12&&used.contains(id))id++;if(id>=12)return;
+        Set<Integer> used=new HashSet<>(d.nodes.keySet());for(CampaignUnit u:d.units.values())used.add(u.node);int slots=combatSlots(d),id=0;while(id<slots&&used.contains(id))id++;if(id>=slots)return;
         // Seeds one apart gave java.util.Random nearly the same first draws, so zone and type came out correlated (whole zones of one type, 10-19): mix first.
         Random r=new Random(mix(l.getSeed()^id*0x9E3779B97F4A7C15L^d.clock*0xC2B2AE3D27D4EB4FL));
         // 每个控制区节点数不固定（用户 10-19）：随机控制区（单区上限 MAX_PER_ZONE）、随机选址；类型先补齐每区一个 PAC、一个岸舰，其余随机。
-        int f=pickZone(d,r,-1);if(f<0)return;String need=needed(d,f,-1),type=need!=null?need:d.config.nodeType(r);Vec3 site=pickSite(l,d,f,r,-1,type.equals("COASTAL"));
+        int f=pickZone(d,r,-1);if(f<0)return;String need=d.layout==CampaignSingleZone.LAYOUT_SINGLE?singleNeeded(d,-1):needed(d,f,-1);if(need==null&&d.layout==CampaignSingleZone.LAYOUT_SINGLE)return;String type=need!=null?need:d.config.nodeType(r);Vec3 site=pickSite(l,d,f,r,-1,type.equals("COASTAL"));
         // A failed coastal pick falls back to PAC only when the zone really has no coast; otherwise try again next round (players nearby, spacing).
         if(site==null&&type.equals("COASTAL")){if(hasCoast(l,d,f)){SITE_MISSES[f]++;return;}type="PAC";site=pickSite(l,d,f,r,-1,false);}
         if(site==null){SITE_MISSES[f]++;return;}SITE_MISSES[f]=0;
@@ -107,7 +145,7 @@ public final class CampaignRuntime {
     static final int MAX_PER_ZONE=5;
     /** 随机挑一个未满的控制区；self 为正在重建的节点（不计入自身）。 */
     private static int pickZone(CampaignSavedData d,Random r,int self){
-        List<Integer> open=new ArrayList<>();for(int f=0;f<d.regions.size();f++){int z=f;if(d.nodes.values().stream().filter(n->n.id!=self&&n.zone==z&&!n.depot()).count()<MAX_PER_ZONE)open.add(f);}
+        List<Integer> open=new ArrayList<>();for(int f=0;f<d.regions.size();f++){int z=f;if(d.nodes.values().stream().filter(n->n.id!=self&&n.zone==z&&!n.depot()).count()<maxPerZone(d))open.add(f);}
         // Zones still missing their PAC / coastal battery come first.
         // ...unless such a zone keeps failing to yield a site (all sea / deny zones): then it no longer starves every other zone's build and rebuild.
         List<Integer> missing=open.stream().filter(z->needed(d,z,self)!=null&&SITE_MISSES[z]<SITE_GIVE_UP).toList();
@@ -129,9 +167,12 @@ public final class CampaignRuntime {
     /** 区内是否存在"陆地且 2500 格内有海"的点：区心周围 4 圈 × 12 方向取样（与 pickSite 的选址半径一致）。 */
     static boolean hasCoast(ServerLevel l,CampaignSavedData d,int f){
         if(f<0||f>=COAST.length||f>=d.regions.size())return false;if(COAST[f]!=null)return COAST[f];
-        double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000;boolean found=false;
+        boolean found=false;
+        if(d.layout==CampaignSingleZone.LAYOUT_SINGLE){CampaignRegion zone=d.regions.get(f);Random r=new Random(l.getSeed()^0x434f415354L); // ZONE-1: as many samples (48), spread over the triangle
+            for(int i=0;i<48&&!found;i++){double[] p=CampaignSingleZone.sample(zone.x,zone.z,r);if(zone.contains(p[0],p[1])&&StrikeZoneOps.isLand(l,p[0],p[1])&&CampaignTerrain.nearSea(l,p[0],p[1]))found=true;}}
+        else{double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000;
         for(double rad:new double[]{1800,2600,3400,4000})for(int i=0;i<12&&!found;i++){double a=i*Math.PI/6,x=cx+Math.cos(a)*rad,z=cz+Math.sin(a)*rad;
-            if(d.regions.get(f).contains(x,z)&&StrikeZoneOps.isLand(l,x,z)&&CampaignTerrain.nearSea(l,x,z))found=true;}
+            if(d.regions.get(f).contains(x,z)&&StrikeZoneOps.isLand(l,x,z)&&CampaignTerrain.nearSea(l,x,z))found=true;}}
         COAST[f]=found;if(!found)RadarAddonMod.LOGGER.info("Campaign zone {} has no coast: no coastal battery required there",f);return found;
     }
     /**
@@ -172,6 +213,7 @@ public final class CampaignRuntime {
      * 退役旧部件、就地（岸舰不在海边则在本区另选海岸址）换成缺的类型。
      */
     private static void rebalance(ServerLevel l,CampaignSavedData d){
+        if(d.layout==CampaignSingleZone.LAYOUT_SINGLE)return; // ZONE-1: the single zone is built in a fixed order; this old-save migration would turn spare nodes into coastal
         for(int f=0;f<d.regions.size();f++){
             String need=needed(d,f,-1,true);if(need==null||SITE_MISSES[f]>=SITE_GIVE_UP)continue;int zone=f; // a zone that keeps failing stops costing site searches every 10 s
             // Prefer a surplus node of this zone (converted in place); else move a spare one from a zone that keeps its own PAC/coastal and at least 2 nodes.
@@ -204,10 +246,12 @@ public final class CampaignRuntime {
     static Vec3 pickSite(ServerLevel l,CampaignSavedData d,int f,Random r,int self,boolean coast){
         double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000;
         for(int attempt=0;attempt<8;attempt++){
-            double a=r.nextDouble()*Math.PI*2,rad=1800+r.nextDouble()*2200,x=cx+Math.cos(a)*rad,z=cz+Math.sin(a)*rad;
+            double x,z;if(d.layout==CampaignSingleZone.LAYOUT_SINGLE){CampaignRegion zone=d.regions.get(f);double[] p=CampaignSingleZone.sample(zone.x,zone.z,r);x=p[0];z=p[1];} // ZONE-1: anywhere in the triangle
+            else{double a=r.nextDouble()*Math.PI*2,rad=1800+r.nextDouble()*2200;x=cx+Math.cos(a)*rad;z=cz+Math.sin(a)*rad;}
             if(CampaignTerrain.protectedArea(l,x,z)||!d.regions.get(f).contains(x,z)||StrikeZoneOps.blocked(l,x,z)||!StrikeZoneOps.isLand(l,x,z)||CampaignNuke.ruined(d,x,z))continue;
             if(l.players().stream().anyMatch(p->{Vec3 pp=CampaignIntel.playerPos(p);return Math.hypot(pp.x-x,pp.z-z)<2500;}))continue;
-            if(d.nodes.values().stream().anyMatch(n->n.id!=self&&Math.hypot(n.pos.x-x,n.pos.z-z)<2200))continue;
+            double keep=d.layout==CampaignSingleZone.LAYOUT_SINGLE?CampaignSingleZone.NODE_SPACING:2200; // ZONE-1: ten nodes in 4.5 km2 cannot keep 2.2 km
+            if(d.nodes.values().stream().anyMatch(n->n.id!=self&&Math.hypot(n.pos.x-x,n.pos.z-z)<keep))continue;
             if(!CampaignTerrain.dry(l,x,z))continue; // marsh/shallows counted as land and left nodes stuck on site_water
             if(coast&&!CampaignTerrain.nearSea(l,x,z))continue;
             int y=l.getChunkSource().getGenerator().getBaseHeight((int)x,(int)z,Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());
