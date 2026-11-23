@@ -50,6 +50,10 @@ public class Probe {
   Path z=d.resolve("z.bin"); CampaignFileWriter.write(z, out->{ var gz=new java.util.zip.GZIPOutputStream(out); gz.write(new byte[100000]); gz.close(); }, null); CampaignFileWriter.flush();
   int n=0; try(var in=new java.util.zip.GZIPInputStream(Files.newInputStream(z))){ while(in.read()>=0) n++; }
   System.out.println("GZIP bytes="+n);
+  // replacing fails (here: a directory with something in it stands where the file goes): tried 3 times, 200 ms apart, then told; no side file
+  Path blocked=d.resolve("blocked.bin"); Files.createDirectories(blocked.resolve("inside")); AtomicReference<Throwable> t2=new AtomicReference<>(); long r0=System.nanoTime();
+  CampaignFileWriter.write(blocked, out->out.write("b".getBytes()), t2::set); CampaignFileWriter.flush(); long took=(System.nanoTime()-r0)/1_000_000;
+  System.out.println("RETRY told="+(t2.get()!=null)+" waited="+(took>=380)+" tmp="+Files.exists(d.resolve("blocked.bin.tmp")));
   // CampaignGenClock: quiet under a second a minute; over it, one line naming the biggest caller first; per-tick time
   CampaignGenClock c=new CampaignGenClock(); long S=1_000_000_000L; String l1=null;
   for(int i=0;i<=60;i++){ String r=c.add(i*S, i*20L, 10_000_000L, "A.a"); if(r!=null) l1=r; }
@@ -62,13 +66,14 @@ public class Probe {
 
 MUTATIONS = [
     ("written straight over the old file (half a file on failure)", "Path tmp = file.resolveSibling(file.getFileName() + \".tmp\");", "Path tmp = file;", "FAILHALF"),
-    ("a failed side file is left behind", "				Files.deleteIfExists(tmp);\n", "", "FAILHALF"),
+    ("a failed side file is left behind", "				Files.deleteIfExists(tmp);\n			} catch (IOException ignored) {\n				// the old file is untouched", "			} catch (IOException ignored) {\n				// the old file is untouched", "FAILHALF"),
     ("the oldest waiting write wins", "if (WAITING.put(key, job) != null) return;", "if (WAITING.putIfAbsent(key, job) != null) return;", "COALESCE"),
     ("reading any file waits for every write", "if (!WAITING.containsKey(key) && !key.equals(current)) return true;", "", "COALESCE"),
     ("a failure is not told", "if (job.failed != null) job.failed.accept(t);", "", "FAILHALF"),
     ("the clock speaks however little was spent", "String line = total > LOUD ? line(now) : null;", "String line = line(now);", "CLOCK"),
     ("the clock's tick time is never reset", "			tickNanos = 0;\n", "", "CLOCK"),
     ("callers not ordered by time", "Long.compare(b.getValue()[0], a.getValue()[0])", "Long.compare(a.getValue()[0], b.getValue()[0])", "CLOCK"),
+    ("replacing is not tried again", "static final int MOVE_TRIES = 3, MOVE_WAIT_MS = 200;", "static final int MOVE_TRIES = 1, MOVE_WAIT_MS = 200;", "RETRY"),
     ("several writer threads (order lost)", "thread = Executors.newSingleThreadExecutor(r -> {", "thread = Executors.newFixedThreadPool(4, r -> {", "ORDER"),
 ]
 
@@ -107,6 +112,7 @@ def verdicts(out):
         "COALESCE": g("COALESCE", "g") == "g3" and g("COALESCE", "bodies") == "1" and g("COALESCE", "x") == "x" and g("COALESCE", "otherFast") == "true" and g("COALESCE", "busy") == "true" and g("COALESCE", "done") == "true" and g("COALESCE", "idle") == "true",
         "ORDER": g("ORDER", "afterDelete") == "<none>" and g("ORDER", "afterWrite") == "o2",
         "GZIP": g("GZIP", "bytes") == "100000",
+        "RETRY": g("RETRY", "told") == "true" and g("RETRY", "waited") == "true" and g("RETRY", "tmp") == "false",
         "CLOCK": g("CLOCK", "quiet") == "true" and g("CLOCK", "loud") == "true" and g("CLOCK", "tick") == "5" and g("CLOCK", "other") == "0" and g("CLOCK", "caller") == "true",
     }
 
@@ -120,6 +126,7 @@ if out is not None:
     for k, text in {"WRITE": "written whole, no side file left", "FAILHALF": "a write failing half way leaves the old file whole and is told",
                     "COALESCE": "only the newest waiting write is written; reading another file does not wait on a write under way",
                     "ORDER": "writes and deletions in the order asked", "GZIP": "the body's streams closing do not cut the file short",
+                    "RETRY": "replacing the old file is tried 3 times 200 ms apart, then the failure is told and no side file is left",
                     "CLOCK": "generator clock: quiet under a second a minute, else the biggest caller first; per-tick time"}.items():
         check(v.get(k), text)
     if all(v.values()):

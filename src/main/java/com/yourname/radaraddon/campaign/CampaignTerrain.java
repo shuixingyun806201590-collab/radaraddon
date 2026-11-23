@@ -140,6 +140,25 @@ public final class CampaignTerrain {
         return h;
     }
     private static final CampaignGenClock CLOCK=new CampaignGenClock();
+    /**
+     * CAMP-PERF B (spark 11-23: 98 % of the generator's server-thread time was the road planner's fallback terrain asking floor and
+     * surface apart, two noise columns per place): both heights from one noise column, the first block from the top matching each
+     * heightmap's predicate, +1 (getBaseHeight's rule; the same as CampaignRoadNoise.column). Memoised with genHeight's keys.
+     */
+    static int[] genColumn(ServerLevel l,int x,int z){
+        CampaignHeightMemo memo=GEN_CACHE.get(l);if(memo==null){memo=new CampaignHeightMemo(GEN_CACHE_LIMIT);GEN_CACHE.put(l,memo);}
+        long kf=memoKey(x,z,Heightmap.Types.OCEAN_FLOOR_WG),ks=memoKey(x,z,Heightmap.Types.WORLD_SURFACE_WG);
+        int f=memo.get(kf),s=memo.get(ks);if(f!=CampaignHeightMemo.ABSENT&&s!=CampaignHeightMemo.ABSENT)return new int[]{f,s};
+        chargeProbe(l);
+        boolean main=l.getServer().isSameThread();long t0=main?System.nanoTime():0;
+        var gen=l.getChunkSource().getGenerator();var col=gen.getBaseColumn(x,z,l,l.getChunkSource().randomState());
+        int min=l.getMinBuildHeight(),floor=min,surface=min;boolean haveSurface=false;
+        for(int y=l.getMaxBuildHeight()-1;y>=min;y--){var st=col.getBlock(y);
+            if(!haveSurface&&Heightmap.Types.WORLD_SURFACE_WG.isOpaque().test(st)){surface=y+1;haveSurface=true;}
+            if(Heightmap.Types.OCEAN_FLOOR_WG.isOpaque().test(st)){floor=y+1;break;}}
+        if(main){long t1=System.nanoTime();String line=CLOCK.add(t1,l.getGameTime(),t1-t0,CampaignGenClock.caller());if(line!=null)com.yourname.radaraddon.RadarAddonMod.LOGGER.info(line);}
+        memo.put(kf,floor);memo.put(ks,surface);return new int[]{floor,surface};
+    }
     /** CAMP-PERF: server-thread generator time (ns) so far this tick. */
     static long genNanosThisTick(ServerLevel l){return CLOCK.tickNanos(l.getGameTime());}
     /** Virtual aircraft terrain probe: interval, grid, and generator probes (cache misses) allowed per tick before aircraft defer theirs. */

@@ -127,6 +127,34 @@ public final class CampaignFileWriter {
 			}
 			throw e;
 		}
+		// (Windows: a virus scanner or a backup tool holding the old file open makes the replacing fail for a moment; tried again)
+		for (int attempt = 1; ; attempt++) {
+			try {
+				move(tmp, file);
+				return;
+			} catch (IOException e) {
+				if (attempt >= MOVE_TRIES) {
+					try {
+						Files.deleteIfExists(tmp);
+					} catch (IOException ignored) {
+						// the old file is whole either way
+					}
+					throw e;
+				}
+				try {
+					Thread.sleep(MOVE_WAIT_MS);
+				} catch (InterruptedException stop) {
+					Thread.currentThread().interrupt();
+					throw e;
+				}
+			}
+		}
+	}
+
+	/** Tries at replacing the old file, and ms between them (AIRC review 11-23). */
+	static final int MOVE_TRIES = 3, MOVE_WAIT_MS = 200;
+
+	private static void move(Path tmp, Path file) throws IOException {
 		try {
 			Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 		} catch (AtomicMoveNotSupportedException e) {

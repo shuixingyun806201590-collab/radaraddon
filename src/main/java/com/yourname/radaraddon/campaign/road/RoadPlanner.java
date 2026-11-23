@@ -40,6 +40,18 @@ public final class RoadPlanner {
         this.p = p;
     }
 
+    /**
+     * CAMP-PERF B: the server-thread fallback (CampaignRoadJob.stepMain) holds its slice to the deadline also inside a router
+     * step (no new column past it, see RoadHeights.Columns#deadline). Off by default: the worker and the offline checks route
+     * exactly as before, whatever the machine's speed.
+     */
+    private boolean holdSlice;
+
+    public RoadPlanner holdSlice(boolean on) {
+        this.holdSlice = on;
+        return this;
+    }
+
     public boolean step(long nanos) {
         long until = System.nanoTime() + nanos;
         while (!done()) {
@@ -190,7 +202,10 @@ public final class RoadPlanner {
                 stage = ferryMode ? "coarse-ferry" : seaMode ? "coarse-narrows" : "coarse";
             }
             if (coarse != null) {
-                boolean fin = coarse.step(256);
+                boolean fin;
+                try { if (holdSlice) heights.deadline(until); fin = coarse.step(256); }
+                catch (RoadHeights.OutOfTime late) { return; }
+                finally { heights.deadline(Long.MAX_VALUE); }
                 edgeProgress = 0.3 * coarse.progress();
                 if (!fin) continue;
                 totalExpansions += coarse.expansions();
@@ -238,7 +253,10 @@ public final class RoadPlanner {
                 } else router.weight(p.heuristicWeight);
                 stage = (ferryMode ? "ferry-" : seaMode ? "narrows-" : "") + (wide ? "fine-wide" : tries > 0 ? "fine-reroute" + tries : "fine");
             }
-            boolean fin = router.step(256);
+            boolean fin;
+            try { if (holdSlice) heights.deadline(until); fin = router.step(256); }
+            catch (RoadHeights.OutOfTime late) { return; }
+            finally { heights.deadline(Long.MAX_VALUE); }
             edgeProgress = 0.3 + 0.7 * router.progress();
             if (!fin) continue;
             totalExpansions += router.expansions();
