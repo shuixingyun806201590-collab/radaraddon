@@ -127,6 +127,8 @@ public final class DhGroundDraw {
 
 	/** Blocks a tier's tops are drawn lower than the tier below it. */
 	private static final double TIER_DROP = 0.125;
+	/** Blocks a tier's boxes are drawn narrower on each side than the tier below it. */
+	private static final double SIDE_IN = 0.01;
 
 	/** Nothing of this tile has ground: there is nothing to draw, and no group was made. */
 	public static final long NOTHING = -2;
@@ -201,8 +203,10 @@ public final class DhGroundDraw {
 				int rgb = "WATER".equals(materials.get(k)) ? palette.get(k)[0] : DhGroundLook.varied(palette.get(k)[0], x, z);
 				// (a coarser tier a little lower: while a coarse tile and the finer ones that replace it are both drawn, the finer tops win,
 				// no speckled water where the two sea surfaces were at the same height; container screenshots 11-23)
-				double y = top - TIER_DROP * t.tier;
-				boxes.add(box.newInstance(vec.newInstance((double) x, (double) foot, (double) z), vec.newInstance((double) (x0 + i1 * cell), y, (double) (z0 + j1 * cell)), new Color(rgb), material(materials.get(k))));
+				double y = top - TIER_DROP * t.tier, in = SIDE_IN * t.tier;
+				// (and a hair narrower: where a coarse tile and the finer ones replacing it are both drawn, their outer side faces stood in
+				// one plane and flickered as fine stripes on cliffs; AIRC review 11-23)
+				boxes.add(box.newInstance(vec.newInstance(x + in, (double) foot, z + in), vec.newInstance(x0 + i1 * cell - in, y, z0 + j1 * cell - in), new Color(rgb), material(materials.get(k))));
 			}
 			return boxes;
 		} catch (Throwable error) {
