@@ -1,11 +1,11 @@
-"""Motion check for FAR-MESH: python3 motion.py <run dir> <height> <out contact sheet png>
+"""Motion check for FAR-MESH: python3 motion.py <run dir> <height> <out contact sheet png> (env SPEED_TAG=s250_ for one speed of a multi-speed run)
 Contact sheet (8 x 5) of the frames fm_h<height>_motion_NN_*.png, and the row-mean brightness profile (Rec.709, 0..255, over
 x 15%..85%) of each frame below the horizon (row 361 on: level frames), frame to frame: the largest change of one row and
 where, and the largest change of the whole profile's mean (sudden popping shows as an outlier among the frame pairs)."""
 import glob, os, re, sys
 from PIL import Image
 d, h, out = sys.argv[1], sys.argv[2], sys.argv[3]
-frames = sorted(glob.glob(os.path.join(d, 'fm_h%s_motion_*.png' % h)))
+frames = sorted(glob.glob(os.path.join(d, 'fm_h%s_motion_%s*.png' % (h, os.environ.get('SPEED_TAG', '')))))
 times = {}
 for line in open(os.path.join(d, 'fm.log')):
     m = re.match(r'FRAME (\S+) t ([\d.]+)', line)
