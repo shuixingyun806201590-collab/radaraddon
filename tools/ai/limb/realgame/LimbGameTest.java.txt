@@ -2659,6 +2659,119 @@ public final class LimbGameTest {
 		return false;
 	}
 
+	// Scene C (LIMB-PHYS, 11-23): two 3x2x3 iron ships 9 apart on the ground; a VS attachment constraint between their top
+	// centres, rest length 1, compliance 1e-6, max force 1e9 - variant 0: ends in shipyard coordinates; variant 1: ends
+	// relative to each ship's positionInShip. 4 s each, a fresh pair each; every server tick the real distance of the two
+	// points (their shipyard points through each ship's transform).
+	// {name, rope?, relative ends?, compliance, in the air?}
+	private static final Object[][] C_VAR = {{"recreate-anchor-rises", false, false, 1.0e-9, false, 1.0e6, 4}, {"update-anchor-rises", false, false, 1.0e-9, false, 1.0e6, 5}};
+	private static final String[] C_FRAMES = java.util.Arrays.stream(C_VAR).map(o -> (String) o[0]).toArray(String[]::new);
+	private static ServerShip cA, cB;
+	private static Vec3 cYardA, cYardB;
+	private static int cId = -1;
+	private static double cRise;
+
+	private static Vec3 cWorld(ServerShip s, Vec3 yard) {
+		org.joml.Vector3d v = s.getTransform().getShipToWorld().transformPosition(new org.joml.Vector3d(yard.x, yard.y, yard.z));
+		return new Vec3(v.x, v.y, v.z);
+	}
+
+	private static Vec3 cRel(ServerShip s, Vec3 yard) {
+		org.joml.Vector3dc c = s.getTransform().getPositionInShip();
+		return new Vec3(yard.x - c.x(), yard.y - c.y(), yard.z - c.z());
+	}
+
+	private static boolean constraintScene(IntegratedServer server, double t, int s) {
+		ServerLevel level = server.overworld();
+		int v = s / 3, k = s % 3;
+		if (v >= C_VAR.length) {
+			return false;
+		}
+		int x0 = 320 + 48 * v, z0 = 320;
+		if (k == 0) {
+			camera(x0 + 4, -50, z0 - 14, x0 + 5, -58, z0 + 1);
+			server.execute(() -> {
+				level.getChunk(x0 >> 4, z0 >> 4);
+				int g = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0) + ((Boolean) C_VAR[v][4] ? 12 : 0);
+				BlockPos a = new BlockPos(x0, g, z0), b = new BlockPos(x0 + 9, g, z0);
+				cA = vShip(level, a, 3, 2, 3, Blocks.IRON_BLOCK.defaultBlockState(), false);
+				cB = vShip(level, b, 3, 2, 3, Blocks.IRON_BLOCK.defaultBlockState(), false);
+				cYardA = null;
+				cRise = 0;
+			});
+			return true;
+		}
+		if (k == 1) {
+			if (!wait(t, (Boolean) C_VAR[v][4] ? 0.3 : 2.0)) return true;
+			server.execute(() -> {
+				if (cA == null || cB == null) return;
+				// the top centre of each: the shipyard block over the middle column (+1 up from the box's top face)
+				org.joml.Vector3dc ca = cA.getTransform().getPositionInShip(), cb = cB.getTransform().getPositionInShip();
+				cYardA = new Vec3(Math.floor(ca.x()) + 0.5, Math.floor(ca.y()) + 2.0, Math.floor(ca.z()) + 0.5);
+				cYardB = new Vec3(Math.floor(cb.x()) + 0.5, Math.floor(cb.y()) + 2.0, Math.floor(cb.z()) + 0.5);
+				boolean rel = (Boolean) C_VAR[v][2], rope = (Boolean) C_VAR[v][1];
+				Vec3 la = rel ? cRel(cA, cYardA) : cYardA, lb = rel ? cRel(cB, cYardB) : cYardB;
+				org.joml.Vector3d ja = new org.joml.Vector3d(la.x, la.y, la.z), jb = new org.joml.Vector3d(lb.x, lb.y, lb.z);
+				double comp = (Double) C_VAR[v][3];
+				org.valkyrienskies.core.apigame.constraints.VSConstraint c = rope
+						? new org.valkyrienskies.core.apigame.constraints.VSRopeConstraint(cA.getId(), cB.getId(), comp, ja, jb, (Double) C_VAR[v][5], 1.0)
+						: new org.valkyrienskies.core.apigame.constraints.VSAttachmentConstraint(cA.getId(), cB.getId(), comp, ja, jb, (Double) C_VAR[v][5],
+								(Integer) C_VAR[v][6] >= 2 ? 9.0 : 1.0);
+				Integer id = ((org.valkyrienskies.core.apigame.world.ServerShipWorldCore) org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level)).createNewConstraint(c);
+				cId = id == null ? -1 : id;
+				say(String.format(Locale.ROOT, "C %s: constraint %d, masses %.0f / %.0f kg, distance now %.2f", C_FRAMES[v], cId, cA.getInertiaData().getMass(),
+						cB.getInertiaData().getMass(), cWorld(cA, cYardA).distanceTo(cWorld(cB, cYardB))));
+			});
+			return true;
+		}
+		// k == 2: 4 s of samples, then let go
+		if (cYardA != null) {
+			server.execute(() -> {
+				if (cA == null || cB == null || cYardA == null) return;
+				int mode = (Integer) C_VAR[v][6];
+				if (mode >= 4 && cId >= 0) {
+					// anchor A rises 0.25 a tick from the top of A, 0.5 rope: B should follow it up (re-made each tick / updated)
+					cRise += 0.25;
+					Vec3 la4 = cYardA.add(0, Math.min(8.0, cRise), 0);
+					org.valkyrienskies.core.apigame.world.ServerShipWorldCore w = (org.valkyrienskies.core.apigame.world.ServerShipWorldCore) org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level);
+					org.valkyrienskies.core.apigame.constraints.VSAttachmentConstraint c4 = new org.valkyrienskies.core.apigame.constraints.VSAttachmentConstraint(cA.getId(), cB.getId(),
+							(Double) C_VAR[v][3], new org.joml.Vector3d(la4.x, la4.y, la4.z), new org.joml.Vector3d(cYardB.x, cYardB.y, cYardB.z), (Double) C_VAR[v][5], 0.5);
+					if (mode == 4) {
+						w.removeConstraint(cId);
+						Integer id4 = w.createNewConstraint(c4);
+						cId = id4 == null ? -1 : id4;
+					} else {
+						w.updateConstraint(cId, c4);
+					}
+				}
+				if (mode >= 2 && cId >= 0) {
+					Vec3 la2 = mode == 3 ? cYardA.add(0, 8, 0) : cYardA;
+					boolean ok2 = ((org.valkyrienskies.core.apigame.world.ServerShipWorldCore) org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level)).updateConstraint(cId,
+							new org.valkyrienskies.core.apigame.constraints.VSAttachmentConstraint(cA.getId(), cB.getId(), (Double) C_VAR[v][3],
+									new org.joml.Vector3d(la2.x, la2.y, la2.z), new org.joml.Vector3d(cYardB.x, cYardB.y, cYardB.z), (Double) C_VAR[v][5], mode == 2 ? 1.0 : 9.0));
+					if (!ok2) say("C update refused");
+				}
+				if (mode == 1 && cId >= 0) {
+					// the same constraint again each tick (as the tentacle's join does)
+					boolean ok = ((org.valkyrienskies.core.apigame.world.ServerShipWorldCore) org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level)).updateConstraint(cId,
+							new org.valkyrienskies.core.apigame.constraints.VSAttachmentConstraint(cA.getId(), cB.getId(), (Double) C_VAR[v][3],
+									new org.joml.Vector3d(cYardA.x, cYardA.y, cYardA.z), new org.joml.Vector3d(cYardB.x, cYardB.y, cYardB.z), (Double) C_VAR[v][5], 1.0));
+					if (!ok) say("C update refused");
+				}
+				Vec3 a = cWorld(cA, cYardA), b = cWorld(cB, cYardB);
+				say(String.format(Locale.ROOT, "C %s t %d dist %.3f A %.2f %.2f %.2f B %.2f %.2f %.2f", C_FRAMES[v], level.getGameTime(), a.distanceTo(b), a.x, a.y, a.z, b.x, b.y, b.z));
+			});
+		}
+		if (!wait(t, 2.5)) return true;
+		server.execute(() -> {
+			if (cId >= 0) com.yourname.radaraddon.vs2.VsPhysics.grabDrop(level, cId);
+			cId = -1;
+			cYardA = null;
+		});
+		shot("C-" + C_FRAMES[v]);
+		return true;
+	}
+
 	// Scene T (LIMB-10): a tentacle on the ground - a base facing south on a pillar, 20 1x1 hinges (every other cell, iron
 	// between) and the claw on cell 40; assembled it is a tentacle (no leg). Its controller (as /radar_limb tentacle) aims the
 	// claw's grip point at five points in turn (each within 0.5 after 4 s), opens and closes the claw (the client draws it:
@@ -5464,6 +5577,15 @@ public final class LimbGameTest {
 				case 26 -> {
 					// LIMB-IK2 perf (11-23, user 「激活后渲染会掉帧」): 1 / 4 tentacles of 22 joints - frame times before / after (scene P)
 					if (!SCENES.contains("P") || !perfScene(server, t, sub)) {
+						sub = 0;
+						step++;
+					} else if (nextAt < 0) {
+						sub++;
+					}
+				}
+				case 27 -> {
+					// LIMB-PHYS: a VS attachment constraint between two plain ships - does it pull, in which frame (scene C)
+					if (!SCENES.contains("C") || !constraintScene(server, t, sub)) {
 						sub = 0;
 						step++;
 					} else if (nextAt < 0) {

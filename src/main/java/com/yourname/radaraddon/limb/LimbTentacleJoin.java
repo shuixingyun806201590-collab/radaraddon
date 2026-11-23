@@ -29,7 +29,9 @@ public final class LimbTentacleJoin {
 	/** Rigid ends (VS compliance), the rope's slack as the HANG had it (blocks), the force cap per kg of the lighter ship (N/kg: g's). */
 	public static final double COMPLIANCE = 1.0e-9, SLACK = 0.2, FORCE_G = 6.0 * 9.81;
 
-	private record Join(int id, long shipA, long shipB, long tick) {}
+	private record Join(int id, long shipA, long shipB, long tick, Vec3 a, Vec3 b) {}
+	/** A claw moved less than this (blocks) keeps its constraint as it is. */
+	public static final double MOVE_MIN = 0.01;
 
 	private static final Map<ServerLevel, Map<Long, Join>> JOINS = new WeakHashMap<>();
 	/** Diagnostics: joins made, removed. */
@@ -57,14 +59,22 @@ public final class LimbTentacleJoin {
 				return false;
 			}
 			made++;
-			m.put(base.asLong(), new Join(id, shipA, shipB, now));
+			m.put(base.asLong(), new Join(id, shipA, shipB, now, localA, localB));
 			return true;
 		}
-		if (!VsPhysics.grabMove(level, j.id, shipA, shipB, localA, localB, COMPLIANCE, cap, SLACK)) {
-			drop(level, m.remove(base.asLong()));
+		// VS 2.3.0-beta.10 accepts updateConstraint (true) but its physics keeps the old ends and length (container scene C,
+		// 11-23): a moved claw is a new constraint - the old one removed, a new one made (only when the claw moved MOVE_MIN)
+		if (j.a.distanceTo(localA) < MOVE_MIN && j.b.distanceTo(localB) < MOVE_MIN) {
+			m.put(base.asLong(), new Join(j.id, shipA, shipB, now, j.a, j.b));
+			return true;
+		}
+		drop(level, m.remove(base.asLong()));
+		int id = VsPhysics.grabJoin(level, shipA, shipB, localA, localB, COMPLIANCE, cap, SLACK);
+		if (id < 0) {
 			return false;
 		}
-		m.put(base.asLong(), new Join(j.id, shipA, shipB, now));
+		made++;
+		m.put(base.asLong(), new Join(id, shipA, shipB, now, localA, localB));
 		return true;
 	}
 
