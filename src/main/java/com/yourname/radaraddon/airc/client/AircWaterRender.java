@@ -69,6 +69,10 @@ public final class AircWaterRender {
 	private static final int[] RING_LIGHT = new int[AircLeakShape.MOST];
 	private static final double[] MID = new double[AircLeakShape.MOST * 3];
 	private static final int[] CORNERS = new int[4];
+	/** The GL state the mask and the water came in with (AIRC-VIS-1). */
+	private static final AircGlState MASK_STATE = new AircGlState(), WATER_STATE = new AircGlState();
+	/** How often the mask or the water was passed over because a shader pack was drawing its shadow map (AIRC-VIS-1, for the tests). */
+	static long shadowSkips;
 	private static double[] surface = new double[0];
 	private static double[] inverse;
 	/** The ship whose water is being drawn (for the light: inside its hull or outside it). */
@@ -171,7 +175,12 @@ public final class AircWaterRender {
 		if (!AircConfig.enabled() || !AircConfig.mask()) return;
 		Minecraft mc = Minecraft.getInstance();
 		ClientLevel level = mc.level;
-		if (level == null || ShaderPipelineCompat.packInUse() || ShaderPipelineCompat.shadowPass()) return;
+		if (level == null) return;
+		if (ShaderPipelineCompat.shadowPass()) {
+			shadowSkips++;
+			return;
+		}
+		if (ShaderPipelineCompat.packInUse()) return;
 		AircWorld world = AircWorld.peek(level);
 		if (world == null) return;
 		AircShipView[] views = world.views();
@@ -225,6 +234,8 @@ public final class AircWaterRender {
 			}
 		}
 		if (!any) return;
+		// (the five pieces of GL state it changes are put back as they came, not to their defaults: AIRC-VIS-1)
+		MASK_STATE.take();
 		RenderSystem.setShader(GameRenderer::getPositionShader);
 		RenderSystem.enableDepthTest();
 		RenderSystem.depthMask(true);
@@ -233,8 +244,7 @@ public final class AircWaterRender {
 		try {
 			BufferUploader.drawWithShader(MASK.end());
 		} finally {
-			RenderSystem.colorMask(true, true, true, true);
-			RenderSystem.enableCull();
+			MASK_STATE.put();
 		}
 	}
 
@@ -268,7 +278,11 @@ public final class AircWaterRender {
 		if (!AircConfig.enabled() || !AircConfig.drawWater()) return;
 		Minecraft mc = Minecraft.getInstance();
 		ClientLevel level = mc.level;
-		if (level == null || ShaderPipelineCompat.shadowPass()) return;
+		if (level == null) return;
+		if (ShaderPipelineCompat.shadowPass()) {
+			shadowSkips++;
+			return;
+		}
 		AircWorld world = AircWorld.peek(level);
 		if (world == null) return;
 		AircShipView[] views = world.views();
@@ -284,6 +298,9 @@ public final class AircWaterRender {
 		int tint = 0x3F76E4;
 		WATER.begin(type.mode(), type.format());
 		SPRAY.begin(type.mode(), type.format());
+		// (the translucent type's set-up and clean-up leave blending, culling and depth writes at their defaults; they are put
+		// back as they came instead: AIRC-VIS-1)
+		WATER_STATE.take();
 		try {
 			for (AircShipView v : views) {
 				AircTopology t = v.topology;
@@ -308,8 +325,12 @@ public final class AircWaterRender {
 			if (!outside && AircLeakEffects.count > 0) drops(e, still, tint);
 		} finally {
 			into = WATER;
-			draw(type, WATER);
-			draw(type, SPRAY);
+			try {
+				draw(type, WATER);
+				draw(type, SPRAY);
+			} finally {
+				WATER_STATE.put();
+			}
 		}
 	}
 
