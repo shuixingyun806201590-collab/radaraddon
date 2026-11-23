@@ -164,15 +164,28 @@ public final class LimbTentacleOps {
 				continue;
 			}
 			double d = base.distanceTo(at);
+			double score = d;   // ship / point orders: the nearest base, as before (LIMB-IK2: the claw-way cost is for mob grabs)
 			if (crawling && !(Double.isFinite(t.reach()) && d > t.reach() + REACH_SLACK)) {
-				d += 1000.0;
+				score += 1000.0;
 			}
-			if (d < bestD && (!Double.isFinite(t.reach()) || d <= t.reach() + REACH_SLACK)) {
+			if (score < bestD && (!Double.isFinite(t.reach()) || d <= t.reach() + REACH_SLACK)) {
 				best = t;
-				bestD = d;
+				bestD = score;
 			}
 		}
 		return best;
+	}
+
+	/**
+	 * LIMB-IK2 P2: which free arm takes an order at {@code at} - legacy: the nearest base; ik2: about the time to get there,
+	 * the claw's way from where it is now plus half the base's distance (an arm already near it, or reaching that way, goes;
+	 * two arms side by side do not both swing across to the far side).
+	 */
+	static double cost(LimbTentacle t, double baseDist, Vec3 at) {
+		if (!LimbTentacleConfig.p1() || t.grip() == null) {
+			return baseDist;
+		}
+		return t.grip().distanceTo(at) + 0.5 * baseDist;
 	}
 
 	/** The nearest tentacle holding the hull up or hanging it whose reach takes in {@code at}; null: none. */
@@ -294,9 +307,10 @@ public final class LimbTentacleOps {
 				continue;
 			}
 			double d = base.distanceTo(c);
-			if (d < bestD && (!Double.isFinite(t.reach()) || d <= t.reach() + REACH_SLACK)) {
+			double score = cost(t, d, c);
+			if (score < bestD && (!Double.isFinite(t.reach()) || d <= t.reach() + REACH_SLACK)) {
 				best = t;
-				bestD = d;
+				bestD = score;
 			}
 		}
 		if (best == null) {

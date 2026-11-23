@@ -3007,6 +3007,8 @@
   "message.radaraddon.limb_tentacle.say.pvp_off": "服务器未开 PvP：不能抓玩家",
   "message.radaraddon.limb_tentacle.say.grab": "触手：伸过去抓",
   "message.radaraddon.limb_tentacle.did.grab_failed": "触手：没抓到",
+  "message.radaraddon.limb_tentacle.did.blocked": "触手：被挡住，停在原处（换个目标再试）",
+  "message.radaraddon.limb_tentacle.did.unreachable": "触手：目标够不着",
   "message.radaraddon.limb_tentacle.did.grabbed": "触手：抓住了",
   "message.radaraddon.limb_tentacle.did.slammed": "触手：砸地",
   "message.radaraddon.limb_helmet.hud.hull": "船体",

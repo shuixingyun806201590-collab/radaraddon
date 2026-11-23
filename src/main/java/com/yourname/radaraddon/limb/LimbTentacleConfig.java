@@ -24,7 +24,14 @@ public final class LimbTentacleConfig {
 		SPEC = b.build();
 	}
 
+	private static final boolean P1_OFF = "false".equalsIgnoreCase(System.getProperty("radaraddon.tentacleP1", "true"));
+
 	private LimbTentacleConfig() {}
+
+	/** LIMB-IK2 P1/P2 parts on (with ik2): the arms off themselves and each other, stand-by solve, stuck watch, approach from above, load, the order's choice of arm. {@code -Dradaraddon.tentacleP1=false}: only P0 (A/B runs). */
+	public static boolean p1() {
+		return ik2() && !P1_OFF;
+	}
 
 	/** The new motion (ik2) is on. */
 	public static boolean ik2() {

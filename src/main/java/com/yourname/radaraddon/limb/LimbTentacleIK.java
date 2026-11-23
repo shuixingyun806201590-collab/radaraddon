@@ -154,7 +154,8 @@ public final class LimbTentacleIK {
 		for (int j = 0; j < n; j++) {
 			restPivot[j] = LimbKinematics.pivot(facing2d, hinges[j]);
 		}
-		double[] e = new double[m0 + AVOID_ROWS];
+		double[] e = new double[m0 + AVOID_ROWS + LimbIkPosture.SPACE_ROWS];
+		double[][] spaceRows = new double[LimbIkPosture.SPACE_ROWS][];
 		double[][] hit = new double[AVOID_ROWS][];
 		// LIMB-14c: after the rounds, up to CLEAN_ROUNDS more with the points still in blocks only (no pull to the target): the
 		// pose asked is out of the blocks where it can be (real client Q: the arm the lifted hull hung by kept a joint 0.12 in
@@ -168,7 +169,9 @@ public final class LimbTentacleIK {
 				break;
 			}
 			int mt = clean ? 0 : m0;
-			int m = mt + nh;
+			// LIMB-IK2 P1-A: the arm off itself and off other arms (ik2 only: with a posture)
+			int nsp = posture == null || clean ? 0 : posture.space(hinges, w, spaceRows);
+			int m = mt + nh + nsp;
 			double[][] jac = new double[m][2 * n];
 			e[0] = target[0] - tip[0];
 			e[1] = target[1] - tip[1];
@@ -195,7 +198,7 @@ public final class LimbTentacleIK {
 			}
 			// LIMB-IK2: the last FINISH rounds of a call without the posture - the main task settles each tick
 			double[] z = posture == null || clean || r >= rounds - LimbIkPosture.FINISH ? null : posture.want(hinges, values, w, up, right);
-			if (el < 1.0e-3 && eo < 1.0e-3 && nh == 0 && (z == null || maxAbs(z) < 1.0e-4)) {
+			if (el < 1.0e-3 && eo < 1.0e-3 && nh == 0 && nsp == 0 && (z == null || maxAbs(z) < 1.0e-4)) {
 				break;
 			}
 			for (int j = 0; j < n && !clean; j++) {
@@ -214,6 +217,17 @@ public final class LimbTentacleIK {
 					jac[mt + i][2 * j + 1] = W_AVOID * dot(h, 4, cross(new double[] {-up[j][0], -up[j][1], -up[j][2]}, rp));
 				}
 				e[mt + i] = W_AVOID * Math.min(AVOID_STEP, h[7] + AVOID_GAP);
+			}
+			for (int i = 0; i < nsp; i++) {
+				// a sample point that hinges from..to move: along its way out, weighted
+				double[] h = spaceRows[i];
+				int row = mt + nh + i;
+				for (int j = (int) h[0]; j <= (int) h[1] && j < n; j++) {
+					double[] rp = {h[2] - w[j][0], h[3] - w[j][1], h[4] - w[j][2]};
+					jac[row][2 * j] = W_AVOID * dot(h, 5, cross(right[j], rp));
+					jac[row][2 * j + 1] = W_AVOID * dot(h, 5, cross(new double[] {-up[j][0], -up[j][1], -up[j][2]}, rp));
+				}
+				e[row] = W_AVOID * Math.min(AVOID_STEP, h[8] + AVOID_GAP);
 			}
 			double[] y = dampedSolve(jac, e, m, 2 * n, DAMP);
 			if (y == null) {
