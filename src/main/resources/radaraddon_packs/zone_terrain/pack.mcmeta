@@ -1,6 +1,6 @@
 {
   "pack": {
     "pack_format": 15,
-    "description": "RadarAddon TERR-0: zone terrain sample (amplified inside the zone triangle)"
+    "description": "RadarAddon TERR-1: campaign zone is a continent ringed by a deep-sea band (recommended for new worlds only)"
   }
 }

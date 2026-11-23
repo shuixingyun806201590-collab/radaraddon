@@ -19,7 +19,7 @@ public record ZoneGateFunction(DensityFunction argument, int side, double band) 
 	}));
 
 	private boolean open(FunctionContext ctx) {
-		ZoneTerrainShape s = ZoneTerrain.current();
+		ZoneDistanceTable s = ZoneTerrain.current();
 		if (s == null) return side == OUTER;
 		if (side == INNER) return !s.farOutside(ctx.blockX(), ctx.blockZ(), MARGIN);
 		return !s.deepInside(ctx.blockX(), ctx.blockZ(), s.band(band), MARGIN);
@@ -32,7 +32,7 @@ public record ZoneGateFunction(DensityFunction argument, int side, double band) 
 
 	@Override
 	public void fillArray(double[] values, ContextProvider provider) {
-		ZoneTerrainShape s = ZoneTerrain.current();
+		ZoneDistanceTable s = ZoneTerrain.current();
 		if (s == null) {
 			if (side == OUTER) argument.fillArray(values, provider);
 			else java.util.Arrays.fill(values, 0.0);
@@ -41,7 +41,7 @@ public record ZoneGateFunction(DensityFunction argument, int side, double band) 
 		if (values.length == 0) return;
 		// as ZoneBlendFunction.fillArray: a whole-open array takes the argument's own path, a whole-closed one is zeros
 		FunctionContext first = provider.forIndex(0);
-		double d = s.depth(first.blockX(), first.blockZ()), r = ZoneTerrainShape.ARRAY_REACH;
+		double d = s.depth(first.blockX(), first.blockZ()), r = ZoneDistanceTable.ARRAY_REACH;
 		boolean allOpen, allClosed;
 		if (side == INNER) { allOpen = d > -MARGIN + r; allClosed = d < -MARGIN - r; }
 		else { double edge = s.band(band) + MARGIN; allOpen = d < edge - r; allClosed = d > edge + r; }

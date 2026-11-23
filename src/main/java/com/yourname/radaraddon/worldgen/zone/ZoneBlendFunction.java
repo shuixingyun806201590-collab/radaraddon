@@ -18,13 +18,13 @@ public record ZoneBlendFunction(DensityFunction outer, DensityFunction inner, do
 	public static final MapCodec<ZoneBlendFunction> DATA_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
 			DensityFunction.HOLDER_HELPER_CODEC.fieldOf("outer").forGetter(ZoneBlendFunction::outer),
 			DensityFunction.HOLDER_HELPER_CODEC.fieldOf("inner").forGetter(ZoneBlendFunction::inner),
-			Codec.doubleRange(1.0, 4096.0).optionalFieldOf("band", ZoneTerrainShape.DEFAULT_BAND).forGetter(ZoneBlendFunction::band)
+			Codec.doubleRange(1.0, 4096.0).optionalFieldOf("band", ZoneDistanceTable.DEFAULT_BAND).forGetter(ZoneBlendFunction::band)
 	).apply(i, ZoneBlendFunction::new));
 	public static final KeyDispatchDataCodec<ZoneBlendFunction> CODEC = KeyDispatchDataCodec.of(DATA_CODEC);
 
 	@Override
 	public double compute(FunctionContext ctx) {
-		ZoneTerrainShape s = ZoneTerrain.current();
+		ZoneDistanceTable s = ZoneTerrain.current();
 		if (s == null) return outer.compute(ctx);
 		double t = s.weight(ctx.blockX(), ctx.blockZ(), s.band(band));
 		if (t <= 0.0) return outer.compute(ctx);
@@ -35,7 +35,7 @@ public record ZoneBlendFunction(DensityFunction outer, DensityFunction inner, do
 
 	@Override
 	public void fillArray(double[] values, ContextProvider provider) {
-		ZoneTerrainShape s = ZoneTerrain.current();
+		ZoneDistanceTable s = ZoneTerrain.current();
 		if (s == null || values.length == 0) {
 			outer.fillArray(values, provider);
 			return;
@@ -44,8 +44,8 @@ public record ZoneBlendFunction(DensityFunction outer, DensityFunction inner, do
 		// 32-block reach so a whole-outside or whole-inside array takes the side's own (batched, bit-identical) path.
 		FunctionContext first = provider.forIndex(0);
 		double d = s.depth(first.blockX(), first.blockZ());
-		if (d < -ZoneTerrainShape.ARRAY_REACH) outer.fillArray(values, provider);
-		else if (d > s.band(band) + ZoneTerrainShape.ARRAY_REACH) inner.fillArray(values, provider);
+		if (d < -ZoneDistanceTable.ARRAY_REACH) outer.fillArray(values, provider);
+		else if (d > s.band(band) + ZoneDistanceTable.ARRAY_REACH) inner.fillArray(values, provider);
 		else provider.fillAllDirectly(values, this);
 	}
 
