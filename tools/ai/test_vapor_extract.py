@@ -84,6 +84,15 @@ public class VaporHarness {
     check("part, tip outward -span: one left panel, root to tip, tip at span 0", okL, WingScan_describe(pl));
     WingGeometry whole = WingExtract.extract(part);
     check("same plate as a whole aircraft: split in two at its own middle (the VAPOR-1 behaviour 1b fixes)", whole.isEmpty() || whole.panelCount() != 1, "panels=" + whole.panelCount());
+    // VAPOR-1b review: a whole wing on one ship mounted across the centreline -> split at its own middle, two tips
+    WingGrid centred = new WingGrid(19, 1, 4); box(centred, 0, 0, 0, 19, 1, 4);
+    int tw = WingExtract.tipward(0.3, 19, 1, -2);
+    WingGeometry cw = WingExtract.extractPart(centred, 1, 2, tw);
+    check("centred whole-wing part: tipward 0, two panels, two tips", tw == 0 && cw.panelCount() == 2
+        && Math.abs(cw.panels[0].tip.span) < 1e-4 && Math.abs(cw.panels[1].tip.span - 19f) < 1e-4, "tipward=" + tw + " " + WingScan_describe(cw));
+    boolean hyst = WingExtract.tipward(19 * .3, 19, 1, 0) == 0 && WingExtract.tipward(19 * .3, 19, 1, 1) == 1
+        && WingExtract.tipward(19 * .2, 19, -1, 1) == 0 && WingExtract.tipward(19 * .4, 19, -1, 0) == -1;
+    check("tipward hysteresis: enter at 1/4, leave at 1/3", hyst, "");
     // judgement
     double V = 60;
     check("n=4 sheet > 0.5", run(V, 4, 50, 0, true) [0] > .5, fmt(run(V, 4, 50, 0, true)));

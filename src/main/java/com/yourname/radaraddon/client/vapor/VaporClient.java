@@ -137,6 +137,8 @@ public final class VaporClient {
 				VaporPart p = PARTS.get(c.id());
 				parts.add(p);
 				double size = p.scan.lastBlocks > 0 ? p.scan.lastBlocks : box[j] == null ? 0 : box[j].getXsize() * box[j].getYsize() * box[j].getZsize() * 1e-6;
+				// Review 1b: the main ship sticks while it stays in the group (an aircraft is keyed by it).
+				if (AIRCRAFT.containsKey(c.id())) size += 1e9;
 				if (size > mainSize) { mainSize = size; mainC = c; }
 			}
 			if (VaporFrames.createLoaded()) contraptions(parts, now);
@@ -271,7 +273,10 @@ public final class VaporClient {
 				VaporPart.apply(p.frame, s.sx * .5, s.sy * .5, s.sz * .5, c);
 				double side = (c[0] - a.centre[0]) * a.span[0] + (c[1] - a.centre[1]) * a.span[1] + (c[2] - a.centre[2]) * a.span[2];
 				unit(p.frame, ps, axis);
-				tipward = (side >= 0 ? 1 : -1) * (dot(axis, a.span) >= 0 ? 1 : -1);
+				int outward = (side >= 0 ? 1 : -1) * (dot(axis, a.span) >= 0 ? 1 : -1);
+				// Review 1b: a part across the centreline (a whole wing on one ship, an all-moving tailplane) is split at its own
+				// middle. Hysteresis: centred below 1/4 of its span length, one-sided above 1/3, else as last tick.
+				tipward = WingExtract.tipward(side, ps == 0 ? s.sx : ps == 1 ? s.sy : s.sz, outward, p.madeTipward);
 			}
 			if (p.madeVersion != s.version || p.madeNormal != pn || p.madeChord != pc || p.madeTipward != tipward) {
 				p.geometry = WingExtract.extractPart(s.lastGrid, pn, pc, tipward);

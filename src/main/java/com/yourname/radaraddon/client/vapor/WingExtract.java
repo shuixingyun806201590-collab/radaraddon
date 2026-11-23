@@ -71,6 +71,19 @@ public final class WingExtract {
 		return panels(g, top, count, normal, chord, tipward);
 	}
 
+	/**
+	 * VAPOR-1b review: which side a part of a multi-part aircraft is. {@code offset}: span distance of the part's centre from the
+	 * main ship's centre; {@code spanLength}: the part's own extent on its span axis; {@code outward}: the tipward sign if one-sided;
+	 * {@code previous}: last tick's answer (-2 = none). Centred (under 1/4 of its span length) → 0, split at its own middle; past
+	 * 1/3 → one-sided; in between the previous answer holds, so a centred wing does not flip side with every attitude change.
+	 */
+	public static int tipward(double offset, int spanLength, int outward, int previous) {
+		double off = Math.abs(offset) / Math.max(1, spanLength);
+		if (off < .25) return 0;
+		if (off > 1 / 3.0 || previous == -2) return outward;
+		return previous == 0 ? 0 : outward;
+	}
+
 	private static WingGeometry panels(WingGrid g, float[] top, int[] count, int normal, int chord, int tipward) {
 		int[] size = {g.nx - 2, g.ny - 2, g.nz - 2};
 		int p = (normal + 1) % 3, q = (normal + 2) % 3;
