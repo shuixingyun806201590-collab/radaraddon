@@ -154,6 +154,8 @@ public final class DhGroundMesh {
 			if (!wanted.contains(key)) continue;
 			HAVE.put(key, t);
 			DIRTY[t.tier] = true;
+			// (the next finer tier's edge meets this one's tiles: DhGroundMeshBand)
+			if (t.tier > 0) DIRTY[t.tier - 1] = true;
 			// (its colours into the tier's texture now: they need no rebuilt buffer)
 			if (level != null) DhGroundMeshColours.put(t, level.registryAccess().registryOrThrow(Registries.BIOME), LOOKS, low() && t.tier <= from + 1);
 		}
@@ -288,6 +290,29 @@ public final class DhGroundMesh {
 		VertexBuffer.unbind();
 	}
 
+	/**
+	 * Tier t's band toward tier t + 1 (none for the coarsest drawn): the box its wanted tiles cover (a ring's outside is a square
+	 * of tier t + 1's tiles), an eighth of its ring's reach wide, and the tier t + 1 tiles there are (a copy: read on the filling
+	 * thread).
+	 */
+	private static DhGroundMeshBand band(int t) {
+		if (t >= top) return null;
+		int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
+		for (long key : wanted) {
+			if (DhGroundTile.keyTier(key) != t) continue;
+			minX = Math.min(minX, DhGroundTile.keyX(key));
+			maxX = Math.max(maxX, DhGroundTile.keyX(key));
+			minZ = Math.min(minZ, DhGroundTile.keyZ(key));
+			maxZ = Math.max(maxZ, DhGroundTile.keyZ(key));
+		}
+		if (minX > maxX) return null;
+		Map<Long, DhGroundTile> coarse = new HashMap<>();
+		for (DhGroundTile tile : HAVE.values()) if (tile.tier == t + 1) coarse.put(tile.key(), tile);
+		double size = DhGroundTile.size(t);
+		return new DhGroundMeshBand(minX * size, (maxX + 1) * size, minZ * size, (maxZ + 1) * size, DhGroundTile.cell(t) * DhGroundConfig.meshCells() / 8.0, coarse,
+			low() && t + 1 <= from + 2, DhGroundConfig.meshDetail() && t + 1 <= from + 1);
+	}
+
 	/** Low enough for faces a cell and hard-edged colour in the nearest tiers: the finest tier drawn at most 64 blocks a cell (to about 1.5 km up). */
 	private static boolean low() {
 		return from <= 3;
@@ -307,6 +332,7 @@ public final class DhGroundMesh {
 			tiles.add(tile);
 			byKey.put(tile.key(), tile);
 		}
+		DhGroundMeshBand band = band(t);
 		int g = generation;
 		BUILDING[t] = true;
 		if (filler == null) filler = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
@@ -325,7 +351,7 @@ public final class DhGroundMesh {
 				if (bb == null) bb = new BufferBuilder(1 << 16);
 				bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
 				try {
-					for (int k = part * PART_TILES; k < Math.min(tiles.size(), (part + 1) * PART_TILES); k++) quads += DhGroundMeshBuild.tile(bb, tiles.get(k), ox, oy, oz, flat, detail, byKey::containsKey);
+					for (int k = part * PART_TILES; k < Math.min(tiles.size(), (part + 1) * PART_TILES); k++) quads += DhGroundMeshBuild.tile(bb, tiles.get(k), ox, oy, oz, flat, detail, byKey::containsKey, band);
 				} catch (RuntimeException ex) {
 					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be filled", ex);
 				}

@@ -1,9 +1,10 @@
 package com.yourname.radaraddon.dhground;
 
 /**
- * FAR-MESH: the numbers of one tile's surface, no game types (tools/ai/test_dh_ground.py runs it as it is). Vertex (i, j), i
- * and j from 0 to N, is the middle of cell (i, j) (N is the neighbour's first cell, kept in the tile's extra row): quads between
- * them join a tile to its neighbours of the same tier. Water stands at sea level.
+ * FAR-MESH: the numbers of one tile's surface, no game types (tools/ai/test_dh_ground.py runs it as it is). The cells' own
+ * heights ({@link #height}: cell (i, j), -1 to N with the tile's extra ring); the vertices drawn are the cells' corners
+ * ({@link #corner}, 11-23), so tiles of every tier meet edge to edge, and a tier's band goes over into the next coarser one's
+ * surface ({@link #band}, {@link #surface}). Water stands at sea level.
  */
 public final class DhGroundMeshMath {
 	private DhGroundMeshMath() {
@@ -34,6 +35,71 @@ public final class DhGroundMeshMath {
 		j = Math.max(-1, Math.min(DhGroundTile.N, j));
 		double v = height(t, i, j);
 		return Double.isNaN(v) ? height(t, i0, j0) : v;
+	}
+
+	/** Light of water, flat or smooth, every tier (one value: a tier's edge is not to show on the sea). */
+	public static final int WATER_LIGHT = 235;
+
+	/**
+	 * FAR-MESH, user/Fable 11-23 ("a clear border line between tiers"): every tier's vertices are the cells' corners, so a
+	 * tile covers exactly its own square and the tiers meet edge to edge (cell middles left half a fine cell open between a
+	 * tier and the next coarser one). Corner (i, j), i and j from -1 to N + 1 (clamped to the tile's extra ring): the mean of
+	 * the four cells about it, water counted at the sea; NaN where none has ground.
+	 */
+	public static double corner(DhGroundTile t, int i, int j) {
+		double sum = 0;
+		int k = 0;
+		for (int di = -1; di <= 0; di++) for (int dj = -1; dj <= 0; dj++) {
+			int a = Math.max(-1, Math.min(DhGroundTile.N, i + di)), b = Math.max(-1, Math.min(DhGroundTile.N, j + dj));
+			double h = height(t, a, b);
+			if (Double.isNaN(h)) continue;
+			sum += h;
+			k++;
+		}
+		return k == 0 ? Double.NaN : sum / k;
+	}
+
+	/** A height with the near tiers' detail bumps at world place (x, z), for a tier `cell` blocks a cell (none at sea level). */
+	public static double bumped(double h, double sea, double x, double z, int cell) {
+		if (Double.isNaN(h) || !(h > sea + 0.5)) return h;
+		return h + 2.0 * noise(x, z, cell) * Math.min(1, Math.max(0.3, (h - sea) / 40.0));
+	}
+
+	/**
+	 * How far into the band toward the next coarser tier a place (x, z) is, 0 to 1, for a tier whose tiles cover the box
+	 * [x0, x1] x [z0, z1]: 1 on the box's edge (where the coarser tier begins), 0 from `width` in (clipmap transition; 11-23).
+	 */
+	public static double band(double x, double z, double x0, double x1, double z0, double z1, double width) {
+		double e = Math.min(Math.min(x - x0, x1 - x), Math.min(z - z0, z1 - z));
+		return Math.max(0, Math.min(1, 1 - e / width));
+	}
+
+	/**
+	 * The coarser tile ct's surface at world place (x, z) on or in it, as it is drawn: its corners (with its detail if drawn
+	 * with it), straight between them. On its edge this is exactly what the finer tier's edge is to meet.
+	 */
+	public static double surface(DhGroundTile ct, double x, double z, boolean detail) {
+		int c = ct.cell();
+		double fx = (x - (double) ct.tx * ct.size()) / c, fz = (z - (double) ct.tz * ct.size()) / c;
+		int i = (int) Math.floor(fx), j = (int) Math.floor(fz);
+		i = Math.max(0, Math.min(DhGroundTile.N - 1, i));
+		j = Math.max(0, Math.min(DhGroundTile.N - 1, j));
+		double u = Math.max(0, Math.min(1, fx - i)), v = Math.max(0, Math.min(1, fz - j));
+		double a = drawn(ct, i, j, detail), b = drawn(ct, i + 1, j, detail), d = drawn(ct, i, j + 1, detail), e = drawn(ct, i + 1, j + 1, detail);
+		return (a * (1 - u) + b * u) * (1 - v) + (d * (1 - u) + e * u) * v;
+	}
+
+	/** Corner (i, j) of tile t as it is drawn (with detail if its tier has it). */
+	public static double drawn(DhGroundTile t, int i, int j, boolean detail) {
+		double h = corner(t, i, j);
+		return detail ? bumped(h, t.sea, (double) t.tx * t.size() + (double) i * t.cell(), (double) t.tz * t.size() + (double) j * t.cell(), t.cell()) : h;
+	}
+
+	/** Light 0.55 to 1 for a slope (rise per block along x and z), against a sun high in the south-east (as {@link #light}). */
+	public static float slopeLight(double dhdx, double dhdz) {
+		double nx = -dhdx, nz = -dhdz, len = Math.sqrt(nx * nx + 1 + nz * nz);
+		double d = (nx * 0.35 + 0.85 + nz * 0.4) / len / Math.sqrt(0.35 * 0.35 + 0.85 * 0.85 + 0.4 * 0.4);
+		return (float) (0.55 + 0.45 * Math.max(0, d));
 	}
 
 	/**

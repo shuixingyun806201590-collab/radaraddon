@@ -95,41 +95,62 @@ public final class DhGroundColours {
 		return t.has(i, j) ? t.height(i, j) : t.sea - 32;
 	}
 
+	/** Sub-samples a sample, along either axis: a sample's kind is the most of its 2 x 2 (Fable 11-23: a coarser tier's colour a downsampling, not one point). */
+	public static final int SUBS = 2;
+
 	/**
-	 * The kinds of a tile's SIDE x SIDE samples (index si * SIDE + sj), from its heights: water below the sea, by depth; bare
-	 * stone where the ground rises more than a block a block; snow from SNOW_LINE over the sea; sand up to BEACH over the sea next
-	 * to water (a sample's neighbours, or the cell's); the biome's own ground otherwise.
+	 * The kinds of a tile's SIDE x SIDE samples (index si * SIDE + sj), from its heights: each sample's 2 x 2 sub-samples are
+	 * worked out (water below the sea; bare stone where the ground rises more than a block a block; snow from SNOW_LINE over the
+	 * sea; sand up to BEACH over the sea within two samples of water; the biome's own ground otherwise) and the sample is the kind
+	 * most of them are: water if most are (half: if its middle is), else the land kind most are; water by the sub-samples' mean depth.
 	 */
 	public static int[] kinds(DhGroundTile t) {
+		int side = SIDE * SUBS, margin = 2 * SUBS + 1, wide = side + 2 * margin;
+		double step = 1.0 / (SUB * SUBS), blocks = (double) t.cell() / (SUB * SUBS);
+		double[] hs = new double[wide * wide];
+		for (int a = 0; a < wide; a++) for (int b = 0; b < wide; b++) hs[a * wide + b] = height(t, (a - margin + 0.5) * step, (b - margin + 0.5) * step);
 		int[] out = new int[SIDE * SIDE];
-		double[] hs = new double[SIDE * SIDE];
-		double step = 1.0 / SUB, cell = t.cell(), sampleBlocks = cell / SUB;
-		for (int si = 0; si < SIDE; si++) for (int sj = 0; sj < SIDE; sj++) hs[si * SIDE + sj] = height(t, (si + 0.5) * step, (sj + 0.5) * step);
+		int[] count = new int[5];
 		for (int si = 0; si < SIDE; si++) {
 			for (int sj = 0; sj < SIDE; sj++) {
-				double h = hs[si * SIDE + sj];
-				if (h < t.sea) {
-					out[si * SIDE + sj] = WATER + band((int) Math.round(t.sea - h));
-					continue;
+				java.util.Arrays.fill(count, 0);
+				double depth = 0;
+				int wet = 0;
+				for (int da = 0; da < SUBS; da++) for (int db = 0; db < SUBS; db++) {
+					int a = si * SUBS + da + margin, b = sj * SUBS + db + margin;
+					int k = kind(t, hs, wide, a, b, blocks);
+					count[k]++;
+					if (k == WATER) {
+						depth += t.sea - hs[a * wide + b];
+						wet++;
+					}
 				}
-				double gx = (height(t, (si + 1.5) * step, (sj + 0.5) * step) - height(t, (si - 0.5) * step, (sj + 0.5) * step)) / (2 * sampleBlocks);
-				double gz = (height(t, (si + 0.5) * step, (sj + 1.5) * step) - height(t, (si + 0.5) * step, (sj - 0.5) * step)) / (2 * sampleBlocks);
-				if (Math.sqrt(gx * gx + gz * gz) > 1.0) out[si * SIDE + sj] = STONE;
-				else if (h >= t.sea + SNOW_LINE) out[si * SIDE + sj] = SNOW;
-				else if (h <= t.sea + BEACH && wet(t, hs, si, sj, step)) out[si * SIDE + sj] = SAND;
-				else out[si * SIDE + sj] = GROUND;
+				// water or land first, by most of the sub-samples (half and half: the sample's middle); then the land's most kind
+				int best;
+				int all = SUBS * SUBS;
+				if (2 * wet > all || 2 * wet == all && height(t, (si + 0.5) / SUB, (sj + 0.5) / SUB) < t.sea) best = WATER;
+				else {
+					best = GROUND;
+					for (int k = 0; k < WATER; k++) if (count[k] > count[best]) best = k;
+				}
+				out[si * SIDE + sj] = best == WATER ? WATER + band((int) Math.round(depth / Math.max(1, wet))) : best;
 			}
 		}
 		return out;
 	}
 
-	/** Is there water within two samples (past the tile's edge, by its extra row of heights)? */
-	private static boolean wet(DhGroundTile t, double[] hs, int si, int sj, double step) {
-		for (int di = -2; di <= 2; di++) for (int dj = -2; dj <= 2; dj++) {
-			int a = si + di, b = sj + dj;
-			double h = a >= 0 && a < SIDE && b >= 0 && b < SIDE ? hs[a * SIDE + b] : height(t, (a + 0.5) * step, (b + 0.5) * step);
-			if (h < t.sea) return true;
+	/** A sub-sample's kind (WATER for any water). */
+	private static int kind(DhGroundTile t, double[] hs, int wide, int a, int b, double blocks) {
+		double h = hs[a * wide + b];
+		if (h < t.sea) return WATER;
+		double gx = (hs[(a + 1) * wide + b] - hs[(a - 1) * wide + b]) / (2 * blocks), gz = (hs[a * wide + b + 1] - hs[a * wide + b - 1]) / (2 * blocks);
+		if (Math.sqrt(gx * gx + gz * gz) > 1.0) return STONE;
+		if (h >= t.sea + SNOW_LINE) return SNOW;
+		if (h <= t.sea + BEACH) {
+			// (water within two samples)
+			int r = 2 * SUBS;
+			for (int da = -r; da <= r; da++) for (int db = -r; db <= r; db++) if (hs[(a + da) * wide + b + db] < t.sea) return SAND;
 		}
-		return false;
+		return GROUND;
 	}
 }
