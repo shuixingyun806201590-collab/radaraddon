@@ -1,0 +1,14 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="radaraddon"
+version="0.0.1"
+displayName="VAPOR-1 self-test"
+description="radaraddon client.vapor with a stand-in main class and VsPhysics"
+[[dependencies.radaraddon]]
+modId="valkyrienskies"
+mandatory=true
+versionRange="[2.3.0-beta.10,)"
+ordering="AFTER"
+side="BOTH"

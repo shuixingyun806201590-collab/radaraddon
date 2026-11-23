@@ -27,9 +27,9 @@ import java.util.Locale;
 public final class GpuProbe {
 	public static final int FRAME = 0, GAME = 1, START_HOOKS = 2, END_HOOKS = 3, CONTEST = 4, TRAILS = 5, ICON_BAKE = 6;
 	static final String[] SECTION = {"整帧", "原版世界+界面", "开始钩子", "结束钩子（画中画）", "争夺 HUD", "远距尾迹", "图标烘焙"};
-	public static final int AB_LAUNCHERS = 0, AB_MISSILES = 1, AB_TRAILS = 2, AB_CONTEST = 3, AB_ICONS = 4;
-	static final String[] FEATURE = {"launchers", "missiles", "trails", "contest", "icons"};
-	static final String[] FEATURE_ZH = {"发射架模型", "导弹模型", "导弹远距尾迹", "争夺 HUD", "舰队图标缓存"};
+	public static final int AB_LAUNCHERS = 0, AB_MISSILES = 1, AB_TRAILS = 2, AB_CONTEST = 3, AB_ICONS = 4, AB_VAPOR = 5;
+	static final String[] FEATURE = {"launchers", "missiles", "trails", "contest", "icons", "vapor"};
+	static final String[] FEATURE_ZH = {"发射架模型", "导弹模型", "导弹远距尾迹", "争夺 HUD", "舰队图标缓存", "机翼凝结云"};
 	/** Results are read this many frames later; a slot still not available then is dropped, never waited on. */
 	private static final int RING = 5, MARKS = 64;
 	static final int BLOCK = 30;

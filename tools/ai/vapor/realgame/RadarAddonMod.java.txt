@@ -1,0 +1,16 @@
+package com.yourname.radaraddon;
+
+import net.minecraftforge.fml.ModLoadingContext;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
+
+/** VAPOR-1 container test: main class registering only the vapour client config. */
+@Mod(RadarAddonMod.MOD_ID)
+public class RadarAddonMod {
+	public static final String MOD_ID = "radaraddon";
+	public static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+	public RadarAddonMod() {
+		ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, com.yourname.radaraddon.client.vapor.VaporConfig.SPEC,
+				com.yourname.radaraddon.client.vapor.VaporConfig.FILE);
+	}
+}

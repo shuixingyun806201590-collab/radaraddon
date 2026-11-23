@@ -1,0 +1,7 @@
+#!/bin/bash
+# one container round: fresh world copy, run the client, collect log + screenshots
+R=$1; G=$R/client/game
+rm -rf $G/saves/vapor && cp -r $R/world-vapor $G/saves/vapor && rm -f $G/saves/vapor/session.lock
+rm -rf $G/screenshots $G/vapor-vs.log
+cd $G && export JAVA_TOOL_OPTIONS= && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${TMO:-480} xvfb-run -a -s "-screen 0 1280x720x24" bash $R/client/launch-vs.sh > $R/run.out 2>&1
+echo "exit $?"

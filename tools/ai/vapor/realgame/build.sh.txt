@@ -1,0 +1,14 @@
+#!/bin/bash
+# VAPOR-1 container test mod: real client.vapor sources (+ the client classes they pull in) + stubs + driver; official names -> SRG.
+set -e
+S=${S:?}; V=$S/vapor; R=${REPO:-/home/user/radaraddon}/src/main/java; J=$R/com/yourname/radaraddon
+export JAVA_TOOL_OPTIONS=
+CP="$(cat $S/run/cp.txt):$S/vsjar/x:$(ls $S/vsjar/cp/*.jar | tr '\n' ':')$S/vsjar/kff"
+rm -rf $V/out $V/jar && mkdir -p $V/out $V/jar
+javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$CP" -sourcepath "$V/src:$V/stubs:$R" -d $V/out \
+  $J/client/vapor/*.java $(find $V/src $V/stubs -name "*.java") 2>&1 | grep -v "^Note:\|^Picked up" || true
+cp -r $V/out/* $V/jar/ && cp -r $V/res/* $V/jar/
+(cd $V/jar && jar cf ../vapor-official.jar . )
+java -jar $S/run/client/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input $V/vapor-official.jar --output $V/vapor.jar --names $S/run/official2srg.tsrg --lib $S/run/mc-forge-official.jar --lib $S/dl/valkyrienskies-120-2.3.0-beta.10.jar 2>&1 | tail -1
+mkdir -p $S/run/client/game/mods && cp $V/vapor.jar $S/run/client/game/mods/
+ls -la $V/vapor.jar
