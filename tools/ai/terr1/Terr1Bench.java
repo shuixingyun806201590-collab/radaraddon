@@ -348,6 +348,37 @@ public class Terr1Bench {
         return t;
     }
 
+    /** Steep-column share (inner 14x14 of each chunk, 4 neighbours, step >= 4) over random chunks deeper than 384 inside: vanilla, pack. */
+    static double[] naturalSteep(long seed, int n) throws Exception {
+        Random r = new Random(seed ^ 0x57EE9);
+        double[] b = box();
+        List<int[]> picks = new ArrayList<>();
+        while (picks.size() < n) {
+            int cx = (int) Math.floor((b[0] + r.nextDouble() * (b[2] - b[0])) / 16), cz = (int) Math.floor((b[1] + r.nextDouble() * (b[3] - b[1])) / 16);
+            if (sd(cx * 16 + 8, cz * 16 + 8) < -384 - 12) picks.add(new int[]{cx, cz});
+        }
+        long[] st = new long[2]; long[] cnt = new long[1];
+        Gen[] gens = {V, Z};
+        for (int v = 0; v < 2; v++) {
+            Gen g = gens[v]; final int vv = v;
+            AtomicLong steep = new AtomicLong(), all = new AtomicLong(), dry = new AtomicLong(), flat = new AtomicLong();
+            parallel(picks.size(), i -> {
+                ProtoChunk c = fill(g, picks.get(i)[0], picks.get(i)[1]);
+                int[][] h = new int[16][16];
+                for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) h[x][z] = c.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z);
+                for (int x = 1; x < 15; x++) for (int z = 1; z < 15; z++) {
+                    all.incrementAndGet();
+                    if (h[x][z] - 1 >= SEA - 1) dry.incrementAndGet();
+                    if (Math.abs(h[x + 1][z] - h[x][z]) <= 1 && Math.abs(h[x - 1][z] - h[x][z]) <= 1 && Math.abs(h[x][z + 1] - h[x][z]) <= 1 && Math.abs(h[x][z - 1] - h[x][z]) <= 1) flat.incrementAndGet();
+                    if (Math.abs(h[x + 1][z] - h[x][z]) >= 4 || Math.abs(h[x - 1][z] - h[x][z]) >= 4 || Math.abs(h[x][z + 1] - h[x][z]) >= 4 || Math.abs(h[x][z - 1] - h[x][z]) >= 4) steep.incrementAndGet();
+                }
+            });
+            st[vv] = steep.get(); cnt[0] = all.get();
+            System.out.printf("REPORT random interior chunks (%d) %s: above sea %.2f%%, step<=1 %.2f%%, steep %.3f%%%n", picks.size(), g.name, dry.get() * 100.0 / all.get(), flat.get() * 100.0 / all.get(), steep.get() * 100.0 / all.get());
+        }
+        return new double[]{st[0] * 100.0 / cnt[0], st[1] * 100.0 / cnt[0], n};
+    }
+
     /** Container heights (x z OCEAN_FLOOR_WG per line) against the same chunks generated here. */
     static void compare(Gen g, File tsv) throws Exception {
         Map<Long, int[]> chunks = new LinkedHashMap<>();
@@ -456,9 +487,10 @@ public class Terr1Bench {
         check(tag + "detail: band core biomes all ocean", coreNonOcean == 0, coreNonOcean + "/" + coreBN + " quart cells not ocean");
         check(tag + "detail: no mushroom fields in the band", mush == 0, mush + " columns");
         check(tag + "detail: band floating share <= pack-off same place", bandFloatZ <= bandFloatV, String.format("pack %d (%.3f%%) vs off %d (%.3f%%) of %d", bandFloatZ, bandFloatZ * 100.0 / Math.max(1, bandN), bandFloatV, bandFloatV * 100.0 / Math.max(1, bandN), bandN));
+        double[] nat = naturalSteep(seed, quick ? 32 : 64);
         double bandSteep = bandSteepZ * 100.0 / Math.max(1, bandN), inSteepNatV = inSteepV * 100.0 / Math.max(1, inN), inSteepNatZ = inSteepZ * 100.0 / Math.max(1, inN);
-        check(tag + "detail: band steep share <= inside natural (vanilla there)", bandSteep <= inSteepNatV, String.format("band %.3f%% (outer ramp %.3f%%, core %.3f%%, inner ramp %.3f%%; vanilla same place %.3f%%); inside vanilla %.3f%%, inside pack %.3f%%", bandSteep,
-                rampSteep[0] * 100.0 / Math.max(1, rampN[0]), rampSteep[1] * 100.0 / Math.max(1, rampN[1]), rampSteep[2] * 100.0 / Math.max(1, rampN[2]), bandSteepV * 100.0 / Math.max(1, bandN), inSteepNatV, inSteepNatZ));
+        check(tag + "detail: band steep share <= inside natural (vanilla, random interior chunks)", bandSteep <= nat[0], String.format("band %.3f%% (outer ramp %.3f%%, core %.3f%%, inner ramp %.3f%%; vanilla same place %.3f%%); inside natural (vanilla, %d random interior chunks) %.3f%%, pack there %.3f%%; inside tiles vanilla %.3f%%, pack %.3f%%", bandSteep,
+                rampSteep[0] * 100.0 / Math.max(1, rampN[0]), rampSteep[1] * 100.0 / Math.max(1, rampN[1]), rampSteep[2] * 100.0 / Math.max(1, rampN[2]), bandSteepV * 100.0 / Math.max(1, bandN), (int) nat[2], nat[0], nat[1], inSteepNatV, inSteepNatZ));
         check(tag + "detail: inside above sea >= 95%", inDry * 100.0 / Math.max(1, inN) >= 95, String.format("%d/%d = %.2f%% (wet, not river: %d)", inDry, inN, inDry * 100.0 / Math.max(1, inN), inWetNonRiver));
         check(tag + "detail: inside 4-neighbour step <= 1 >= 85%", inFlat * 100.0 / Math.max(1, inN) >= 85, String.format("%.2f%%", inFlat * 100.0 / Math.max(1, inN)));
         check(tag + "detail: inside chunk range <= 12 >= 75%", inChunkFlat * 100.0 / Math.max(1, inChunks) >= 75, String.format("%d/%d = %.2f%%", inChunkFlat, inChunks, inChunkFlat * 100.0 / Math.max(1, inChunks)));
