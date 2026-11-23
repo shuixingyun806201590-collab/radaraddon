@@ -1,0 +1,9 @@
+package com.yourname.radaraddon;
+
+import net.minecraftforge.fml.common.Mod;
+
+/** TERR-0 real-game test: main class stand-in (the zone classes register themselves through their own subscribers). */
+@Mod(RadarAddonMod.MOD_ID)
+public class RadarAddonMod {
+	public static final String MOD_ID = "radaraddon";
+}
