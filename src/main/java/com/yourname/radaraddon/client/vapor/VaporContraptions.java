@@ -31,8 +31,12 @@ final class VaporContraptions {
 	/** Contraption entities whose position lies in this ship's shipyard bounds (VS keeps them in shipyard coordinates). */
 	static void collect(ClientLevel level, WingScanEntry shipScan, List<Entity> out) {
 		if (!shipScan.boundsKnown) return;
-		AABB box = new AABB(shipScan.minX - 2, shipScan.minY - 2, shipScan.minZ - 2,
-				shipScan.minX + shipScan.sx + 2, shipScan.minY + shipScan.sy + 2, shipScan.minZ + shipScan.sz + 2);
+		collect(level, new AABB(shipScan.minX - 2, shipScan.minY - 2, shipScan.minZ - 2,
+				shipScan.minX + shipScan.sx + 2, shipScan.minY + shipScan.sy + 2, shipScan.minZ + shipScan.sz + 2), out);
+	}
+
+	/** Contraption entities in {@code box} (also used with the ship's world bounds, for contraptions kept in world coordinates). */
+	static void collect(ClientLevel level, AABB box, List<Entity> out) {
 		out.addAll(level.getEntitiesOfClass(AbstractContraptionEntity.class, box, e -> e.isAlive() && e.getContraption() != null));
 	}
 

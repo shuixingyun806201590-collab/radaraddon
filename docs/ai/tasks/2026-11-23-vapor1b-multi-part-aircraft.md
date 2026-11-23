@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。验收不许删改。
 
-- 状态：执行中
+- 状态：已实现待合（`feat/vapor-1`；多船容器已验，contraption 运行待验）
 - 来源：用户 11-23（VAPOR-1 交付后）：“有些用户会使用动态结构比如说多个 vs 结构或机械动力结构（控制学的集成襟翼）”；问“两种都要？”答“两种都要”
 - 执行：Claude（session_01AcTM7RGaBJXcDfcsLUAhSu，VAPOR-1 同会话）；审查：Fable 只看 `WingExtract` 改动与分组判定
 - 基线：`feat/vapor-1@d9c7eaf1`（VAPOR-1 未合，叠在其上）｜分支：`feat/vapor-1`
@@ -31,3 +31,12 @@
 - 实机检查项：用户的 ControlCraft 舵面飞机（servo 附属船、compact_flap）截图。
 
 ## 4 结果（执行者填）
+- **编译通过**：容器官方名 MC/Forge + VS 2.3 + Create 0.5.1.j 类路径（`VaporContraptions` 只用 Create 的 `AbstractContraptionEntity` / `Contraption` / `StructureBlockInfo`，不碰 ControlCraft）；整模组未编。
+- **离线**：`test_vapor_extract.py` 20/20（新增 3 项：单片翼强制轴 + 外侧 / 内侧、同一片翼按整机处理会被自中线切开——即 1b 修的现象）；变异仍被杀。
+- **运行已验（容器）**，r4/r5（`tools/ai/vapor/realgame/`，驱动的 `VaporVsFlight` 新增跟随者：机翼船在机身船坐标系里固定偏移，同刚体运动）：
+  - 验收 2：F = 机身船 + 左翼船 + 右翼船。`here`：`aircraft 4: 3 part(s)`；左翼 `tipward -1 tip 0`、右翼 `tipward 1 tip 8`（翼尖在外端）；n=4 时 `sheet 0.94 tip 1.00 trails 48/48`，两侧翼面有雾片、两条翼尖线从真翼尖出发（[图](img/vapor1b/b2-turn-n4-F-three-ships.jpg)、[调试](img/vapor1b/b3-turn-n4-F-debug.jpg)、[静止](img/vapor1b/b1-debug-static-F-G.jpg)）。
+  - r4 发现多部件时机身船上的平尾被当成翼面（单船时它因面积小被丢）；r5 加规则“组内面积不到最大面板 1/3 的面板不画”，机身船变 `no wing`，平尾无雾片。
+  - 验收 4：单船 A 在 r4 同场景 n=4 `sheet 0.94 tip 1.00`、左右各 32 格 8 条带，与 VAPOR-1 相同。
+- **验收 3（contraption）未做成，运行待验**：G 机在船坞里放 Create 机械轴承 + 超级胶，服务端 `assemble()` 成功（`running true`、翼根变空气），但客户端始终 `client contraptions: 0`、翼根仍是黄混凝土——服务端在船坞里的装配没同步到容器客户端，原因未查（可能是测试台里 VS 对船坞实体 / 方块的同步路径，与本模组代码无关）。[图](img/vapor1b/b4-turn-n4-G-contraption-wing.jpg) 里的黄翼是客户端残留方块，按普通船体翼面处理。代码另外也在船的世界包围盒里找 contraption（防 VS 把它们放在世界坐标）。
+- 已知局限：分组靠“包围盒相接 + 速度相近”，两架编队贴身飞会被并成一架；相对机身倒装的部件跳过；部件间按最近轴对齐，大角度斜装舵面不认。
+- **实机待验**：用户 ControlCraft 飞机（servo / joint 附属船、compact_flap / wing_controller）截图与 `/radar_vapor here`（应列出各部件）；舵面偏转时雾片是否跟板。

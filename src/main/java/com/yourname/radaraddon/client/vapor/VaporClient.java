@@ -167,23 +167,33 @@ public final class VaporClient {
 		return i;
 	}
 
-	/** VAPOR-1b: adds the Create contraptions riding the aircraft's ships as parts, scanning them (block map, at once). */
+	/**
+	 * VAPOR-1b: adds the Create contraptions riding the aircraft's ships as parts, scanning them (block map, at once). Looked for
+	 * in each ship's shipyard bounds (carried by the ship's transform) and in its world bounds (already in world coordinates).
+	 */
 	private static void contraptions(List<VaporPart> parts, long now) {
 		int ships = parts.size();
 		for (int i = 0; i < ships; i++) {
 			VaporPart shipPart = parts.get(i);
-			ENTITIES.clear();
-			VaporContraptions.collect(world, shipPart.scan, ENTITIES);
-			for (Entity e : ENTITIES) {
-				long key = -((long) e.getId() + 1);
-				WingScanEntry scan = SCANS.computeIfAbsent(key, WingScanEntry::new);
-				VaporContraptions.track(e, scan, now);
-				VaporPart p = PARTS.computeIfAbsent(key, VaporPart::new);
-				p.ship = shipPart.ship;
-				p.contraption = e;
-				p.scan = scan;
-				p.seenTick = now;
-				if (scan.geometry != null) parts.add(p);
+			for (int pass = 0; pass < 2; pass++) {
+				ENTITIES.clear();
+				if (pass == 0) VaporContraptions.collect(world, shipPart.scan, ENTITIES);
+				else {
+					AABB b = VsPhysics.worldBounds(shipPart.ship);
+					if (b != null) VaporContraptions.collect(world, b.inflate(2), ENTITIES);
+				}
+				for (Entity e : ENTITIES) {
+					long key = -((long) e.getId() + 1);
+					VaporPart p = PARTS.computeIfAbsent(key, VaporPart::new);
+					if (p.seenTick == now) continue;
+					WingScanEntry scan = SCANS.computeIfAbsent(key, WingScanEntry::new);
+					VaporContraptions.track(e, scan, now);
+					p.ship = pass == 0 ? shipPart.ship : null;
+					p.contraption = e;
+					p.scan = scan;
+					p.seenTick = now;
+					if (scan.geometry != null) parts.add(p);
+				}
 			}
 		}
 	}
