@@ -1,0 +1,14 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="shipfps"
+version="0.0.0"
+displayName="SHIPFPS self-test"
+description="20 VS ships, frame times + spark"
+[[dependencies.shipfps]]
+modId="valkyrienskies"
+mandatory=true
+versionRange="[2.3.0-beta.10,)"
+ordering="AFTER"
+side="BOTH"

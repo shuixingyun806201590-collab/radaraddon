@@ -1,0 +1,276 @@
+package shipfps;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * SHIPFPS self-test (-Dshipfps.mode=none|plain|create|mod): 20 large VS ships in one place, camera over them, frame times and
+ * a spark profile of every thread. plain = hull only (~3k blocks each); create = hull + rows of spinning Create kinetics;
+ * mod = hull + the blocks named in -Dshipfps.modblocks (registry ids, comma separated) on deck.
+ */
+@Mod("shipfps")
+public class ShipFpsTest {
+	static final String MODE = System.getProperty("shipfps.mode", "");
+	static final boolean ON = !MODE.isEmpty();
+	static final int SHIPS = Integer.getInteger("shipfps.ships", 20);
+	static final int NX = 32, NY = 9, NZ = 12, GAPX = 6, GAPZ = 6, COLS = 5;
+	static final int OX = 40, OZ = 40;
+	static final double MEASURE = Double.parseDouble(System.getProperty("shipfps.measure", "40"));
+	static PrintWriter log;
+	static int step;
+	static long t0;
+	static int y0;
+	static final List<ServerShip> ships = new ArrayList<>();
+	static int kinetic;
+	// frame timing
+	static long lastFrame;
+	static boolean sampling;
+	static final long[] frames = new long[200000];
+	static int nf;
+
+	public ShipFpsTest() {
+		if (ON) MinecraftForge.EVENT_BUS.register(ShipFpsTest.class);
+	}
+
+	static void say(String s) {
+		try {
+			if (log == null) log = new PrintWriter(Files.newBufferedWriter(Minecraft.getInstance().gameDirectory.toPath().resolve("shipfps.log")), true);
+			log.println(String.format(Locale.ROOT, "[%6.1f] %s", (System.currentTimeMillis() - t0) / 1000.0, s));
+		} catch (Exception ignored) {}
+	}
+
+	static BlockState block(String id) {
+		Block b = ForgeRegistries.BLOCKS.getValue(new ResourceLocation(id));
+		if (b == null || b == Blocks.AIR) { say("missing block " + id); return null; }
+		return b.defaultBlockState();
+	}
+
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	static BlockState with(BlockState s, String prop, Object v) {
+		if (s == null) return null;
+		for (Property p : s.getProperties()) if (p.getName().equals(prop)) {
+			for (Object val : p.getPossibleValues()) if (val.toString().equalsIgnoreCase(v.toString())) return s.setValue(p, (Comparable) val);
+		}
+		return s;
+	}
+
+	/** Hull: hollow box, two decks, bulkheads every 8, mixed materials, windows. */
+	static BlockState hull(int i, int j, int k) {
+		boolean shell = i == 0 || i == NX - 1 || k == 0 || k == NZ - 1 || j == 0;
+		if (shell) {
+			if (j >= 5 && j <= 6 && (i % 4 == 2) && !(i == 0 || i == NX - 1)) return Blocks.GLASS.defaultBlockState();
+			return j < 3 ? Blocks.IRON_BLOCK.defaultBlockState() : (j < 6 ? Blocks.STONE_BRICKS.defaultBlockState() : Blocks.SPRUCE_PLANKS.defaultBlockState());
+		}
+		if (j == 4 || j == NY - 1) return (i + k) % 7 == 0 ? Blocks.OAK_PLANKS.defaultBlockState() : Blocks.SPRUCE_PLANKS.defaultBlockState();
+		if (i % 8 == 0 && !(k >= 5 && k <= 6 && (j == 1 || j == 2 || j == 5 || j == 6))) return Blocks.SMOOTH_STONE.defaultBlockState();
+		return null;
+	}
+
+	/** Deck equipment above the top deck (j = NY .. NY+2), in hull cells; null = air. */
+	static BlockState[][][] deck() {
+		BlockState[][][] d = new BlockState[NX][3][NZ];
+		if (MODE.equals("create")) {
+			BlockState motor = with(block("create:creative_motor"), "facing", "east");
+			BlockState shaft = with(block("create:shaft"), "axis", "x");
+			BlockState cog = with(block("create:cogwheel"), "axis", "x");
+			BlockState big = with(block("create:large_cogwheel"), "axis", "x");
+			BlockState gearbox = with(block("create:gearbox"), "axis", "z");
+			BlockState fan = with(block("create:encased_fan"), "facing", "west");
+			BlockState flywheel = with(block("create:flywheel"), "axis", "x");
+			for (int row = 0; row < 5; row++) {
+				int k = 1 + row * 2, j = row % 2;
+				d[1][j][k] = motor;
+				for (int i = 2; i < NX - 2; i++) {
+					int m = i % 6;
+					d[i][j][k] = m == 0 ? cog : m == 3 ? (row % 2 == 0 ? big : flywheel) : shaft;
+				}
+				d[NX - 2][j][k] = fan;
+				if (row == 4) d[NX - 2][j][k] = gearbox;
+			}
+		} else if (MODE.equals("mod")) {
+			String[] ids = System.getProperty("shipfps.modblocks", "").split(",");
+			int n = 0;
+			for (String id : ids) {
+				if (id.isBlank()) continue;
+				BlockState s = block(id.trim());
+				if (s == null) continue;
+				int i = 2 + (n % 7) * 4, k = 2 + (n / 7) * 4;
+				if (i < NX - 1 && k < NZ - 1) d[i][0][k] = s;
+				n++;
+			}
+		}
+		return d;
+	}
+
+	static void build(ServerLevel level) {
+		y0 = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, OX, OZ) + 1;
+		BlockState[][][] d = deck();
+		for (int s = 0; s < SHIPS; s++) {
+			int bx = OX + (s % COLS) * (NX + GAPX), bz = OZ + (s / COLS) * (NZ + GAPZ);
+			DenseBlockPosSet set = new DenseBlockPosSet();
+			int count = 0;
+			for (int i = 0; i < NX; i++) for (int j = 0; j < NY + 3; j++) for (int k = 0; k < NZ; k++) {
+				BlockState st = j < NY ? hull(i, j, k) : d[i][j - NY][k];
+				if (st == null) continue;
+				BlockPos p = new BlockPos(bx + i, y0 + j, bz + k);
+				level.setBlock(p, st, 2 | 16);
+				set.add(p.getX(), p.getY(), p.getZ());
+				count++;
+			}
+			// kinetic BEs need a tick to form networks before assembly copies them
+			ServerShip ship = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(bx + NX / 2, y0 + 1, bz + NZ / 2), set, level);
+			ships.add(ship);
+			// still ships: no physics load competing with the render thread (the camera, not the ships, is what is measured)
+			for (String m : new String[]{"setStatic", "setIsStatic"}) {
+				try { ship.getClass().getMethod(m, boolean.class).invoke(ship, true); break; } catch (Throwable ignored) {}
+			}
+			if (s == 0) say("ship 0 blocks " + count);
+		}
+		say("built " + ships.size() + " ships, mode " + MODE);
+	}
+
+	static void command(IntegratedServer server, String c) {
+		server.execute(() -> say("cmd " + c + " -> " + server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), c)));
+	}
+
+	static void place(IntegratedServer server) {
+		// camera: off the grid's -x/-z corner, 26 above the decks, looking across the whole grid
+		double cx = OX - 14, cz = OZ - 10, cy = y0 + 26;
+		float yaw = -55f, pitch = 22f; // yaw -55: looking +x/+z
+		server.execute(() -> {
+			for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+				p.getAbilities().flying = true;
+				p.onUpdateAbilities();
+				p.teleportTo(server.overworld(), cx, cy, cz, yaw, pitch);
+			}
+		});
+	}
+
+	@SubscribeEvent
+	public static void onRender(TickEvent.RenderTickEvent e) {
+		if (e.phase != TickEvent.Phase.START) return;
+		long now = System.nanoTime();
+		if (sampling && lastFrame != 0 && nf < frames.length) frames[nf++] = now - lastFrame;
+		lastFrame = now;
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		if (e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		IntegratedServer server = mc.getSingleplayerServer();
+		if (mc.level == null || mc.player == null || server == null) return;
+		if (t0 == 0) { t0 = System.currentTimeMillis(); say("in world, mode " + MODE + ", embeddium " + net.minecraftforge.fml.ModList.get().isLoaded("embeddium") + ", flywheel " + net.minecraftforge.fml.ModList.get().isLoaded("flywheel")); }
+		double t = (System.currentTimeMillis() - t0) / 1000.0;
+		try {
+			switch (step) {
+				case 0 -> {
+					if (t < 5) return;
+					command(server, "gamerule doDaylightCycle false");
+					command(server, "gamerule doWeatherCycle false");
+					command(server, "gamerule doMobSpawning false");
+					command(server, "time set 6000");
+					command(server, "weather clear");
+					server.execute(() -> { y0 = server.overworld().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, OX, OZ) + 1; });
+					step++;
+				}
+				case 1 -> {
+					if (t < 7) return;
+					place(server);
+					step++;
+				}
+				case 2 -> {
+					if (t < 15) return;
+					if (!MODE.equals("none")) server.execute(() -> build(server.overworld()));
+					step++;
+				}
+				case 3 -> {
+					if (t < 22) return;
+					place(server);
+					step++;
+				}
+				case 4 -> {
+					if (t < 50) return; // let meshes / instances settle
+					place(server);
+					shot(mc, "shipfps-" + MODE);
+					nf = 0;
+					sampling = true;
+					if (Boolean.getBoolean("shipfps.spark")) command(server, "spark profiler start --thread * --interval 2");
+					step++;
+				}
+				case 5 -> {
+					if (t < 50 + MEASURE) return;
+					sampling = false;
+					if (Boolean.getBoolean("shipfps.spark")) command(server, "spark profiler stop --save-to-file");
+					report(mc);
+					step++;
+				}
+				case 6 -> {
+					if (t < 50 + MEASURE + (Boolean.getBoolean("shipfps.spark") ? 20 : 2)) return;
+					say("SHIPFPS done");
+					step++;
+					mc.stop();
+				}
+				default -> {}
+			}
+		} catch (Throwable x) {
+			say("FAIL " + x);
+			for (StackTraceElement el : x.getStackTrace()) say("   at " + el);
+			step = 99;
+			mc.stop();
+		}
+	}
+
+	static void report(Minecraft mc) {
+		long[] f = Arrays.copyOf(frames, nf);
+		Arrays.sort(f);
+		double sum = 0;
+		for (long v : f) sum += v;
+		double avg = nf == 0 ? 0 : sum / nf / 1e6;
+		say(String.format(Locale.ROOT, "FRAMES mode %s n %d avg %.2f ms (%.1f fps) p50 %.2f p95 %.2f p99 %.2f ms", MODE, nf, avg, avg > 0 ? 1000 / avg : 0,
+				nf == 0 ? 0 : f[nf / 2] / 1e6, nf == 0 ? 0 : f[(int) (nf * 0.95)] / 1e6, nf == 0 ? 0 : f[(int) (nf * 0.99)] / 1e6));
+		int be = 0;
+		say("level BEs (client, global list) " + mc.levelRenderer.getChunkStatistics() + " | " + mc.levelRenderer.getEntityStatistics() + " | ships client " + countClientShips(mc));
+		for (ServerShip s : ships) if (ships.indexOf(s) < 3) say("ship " + s.getId() + " world aabb " + s.getWorldAABB());
+	}
+
+	static int countClientShips(Minecraft mc) {
+		try {
+			int n = 0;
+			for (Object o : org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(mc.level).getLoadedShips()) n++;
+			return n;
+		} catch (Throwable t) {
+			return -1;
+		}
+	}
+
+	static void shot(Minecraft mc, String name) {
+		Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> say("screenshot " + name));
+	}
+}
