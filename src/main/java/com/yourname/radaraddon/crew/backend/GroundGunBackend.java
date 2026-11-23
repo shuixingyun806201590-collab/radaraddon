@@ -101,6 +101,12 @@ public final class GroundGunBackend implements CrewGunBackend {
         });
     }
 
+    /** LOADER-OPEN-1 r2: an open autoloader's loading window holds this mount's elevation - the crew does not lay it then. */
+    private static boolean loading(ServerLevel level, Object ship, Gun g) {
+        Level yl = VsPhysics.shipLevel(level, ship);
+        return yl instanceof ServerLevel yard && CrewAutoloaderBlockEntity.windowOn(CrewLoadGunMount.gunAt(yard, g.mountYard));
+    }
+
     /** LOADER-OPEN-1: the registered back end (the open autoloader reads whether the crew holds a mount's gun). */
     private static volatile GroundGunBackend INSTANCE;
 
@@ -292,7 +298,7 @@ public final class GroundGunBackend implements CrewGunBackend {
     public void aim(ServerLevel level, Object ship, Vec3 worldPoint, double[] velMps, long tick) {
         if (!CrewGunRules.mayWrite(takenAt.getOrDefault(VsPhysics.shipId(ship), Long.MIN_VALUE), tick)) return;   // the takeover tick
         Gun g = gun(level, ship);
-        if (g == null) return;
+        if (g == null || loading(level, ship, g)) return;
         double[] v = velMps == null || velMps.length < 3 ? new double[3] : new double[]{velMps[0], velMps[1], velMps[2]};
         ballistics(g, tick, VsPhysics.shipId(ship));
         g.gunnery.aimAt(new double[]{worldPoint.x, worldPoint.y, worldPoint.z}, v, 1.5);

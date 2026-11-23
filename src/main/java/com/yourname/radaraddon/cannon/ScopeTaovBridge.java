@@ -94,14 +94,60 @@ public final class ScopeTaovBridge {
 
     public static boolean isControllerClaimed(Level level, BlockPos controllerPos) {
         if (level == null || controllerPos == null) return false;
-        return BY_CONTROLLER.containsKey(controllerKey(CannonScopeAttachments.dimKey(level), controllerPos));
+        String k = controllerKey(CannonScopeAttachments.dimKey(level), controllerPos);
+        return BY_CONTROLLER.containsKey(k) || LOAD_HOLD.containsKey(k);
     }
 
     @Nullable
     public static BlockPos claimedMountFor(Level level, BlockPos controllerPos) {
         if (level == null || controllerPos == null) return null;
+        // LOADER-OPEN-1: held for a loading window - no mount is steered (the hold zeroes every linked mount, the scope's too)
+        if (LOAD_HOLD.containsKey(controllerKey(CannonScopeAttachments.dimKey(level), controllerPos))) return null;
         Claim c = BY_CONTROLLER.get(controllerKey(CannonScopeAttachments.dimKey(level), controllerPos));
         return c == null ? null : c.mount();
+    }
+
+    // ---- LOADER-OPEN-1 (card 3.3 r2, ladder level 1): an open autoloader pauses the TAOV controllers laying its gun ----
+
+    /** Controller key -> the autoloader guns holding it for a loading window; mount key -> the same (scope steering refused). */
+    static final Map<String, java.util.Set<Object>> LOAD_HOLD = new ConcurrentHashMap<>();
+    static final Map<String, java.util.Set<Object>> LOAD_MOUNTS = new ConcurrentHashMap<>();
+    private static boolean loadWarned;
+
+    /**
+     * Holds every TAOV cannon controller linked to {@code mount} for {@code holder} (the existing scope hold: TAOV's
+     * tickRotation is cancelled and the linked mounts' interface speeds zeroed by MixinCannonControllerScopeHold). Idempotent.
+     * Returns the controllers held; 0: none linked / no TAOV; -1: the scan failed (WARN once; the caller writes last instead).
+     */
+    public static int pauseForLoad(ServerLevel yard, BlockPos mount, Object holder) {
+        if (!isPresent() || yard == null || mount == null || holder == null) return 0;
+        try {
+            java.util.List<BlockPos> ctrls = ScopeTaovBridgeInner.linkedControllers(yard, mount);
+            String dim = CannonScopeAttachments.dimKey(yard);
+            for (BlockPos c : ctrls) LOAD_HOLD.computeIfAbsent(controllerKey(dim, c), k -> ConcurrentHashMap.newKeySet()).add(holder);
+            if (!ctrls.isEmpty()) LOAD_MOUNTS.computeIfAbsent(controllerKey(dim, mount), k -> ConcurrentHashMap.newKeySet()).add(holder);
+            return ctrls.size();
+        } catch (Throwable t) {
+            if (!loadWarned) {
+                loadWarned = true;
+                org.slf4j.LoggerFactory.getLogger("radaraddon").warn("[LOADER-OPEN-1] TAOV controller hold failed - the autoloader writes last instead", t);
+            }
+            return -1;
+        }
+    }
+
+    /** Releases everything {@code holder} held (every exit path of a loading window calls it). */
+    public static void resumeLoad(Object holder) {
+        if (holder == null) return;
+        for (Map<String, java.util.Set<Object>> m : java.util.List.of(LOAD_HOLD, LOAD_MOUNTS)) {
+            m.values().forEach(s -> s.remove(holder));
+            m.values().removeIf(java.util.Set::isEmpty);
+        }
+    }
+
+    /** The mount is in an autoloader's loading window (its TAOV controllers held). */
+    public static boolean loadHeld(Level level, BlockPos mount) {
+        return level != null && mount != null && LOAD_MOUNTS.containsKey(controllerKey(CannonScopeAttachments.dimKey(level), mount));
     }
 
     public static boolean shouldSkipScheduleAim(Object ctrlBe) {
@@ -112,6 +158,7 @@ public final class ScopeTaovBridge {
     public static boolean applySteer(ServerPlayer player, ServerLevel level, BlockPos mount,
                                      double targetYaw, double targetPitch) {
         if (!isPresent()) return false;
+        if (loadHeld(level, mount)) return false;                 // LOADER-OPEN-1: the player's laying does nothing in the window
         return ScopeTaovBridgeInner.applySteer(player, level, mount, targetYaw, targetPitch);
     }
 

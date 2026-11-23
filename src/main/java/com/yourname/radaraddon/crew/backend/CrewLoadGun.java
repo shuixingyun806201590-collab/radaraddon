@@ -35,11 +35,17 @@ public interface CrewLoadGun {
     /** {@link CrewAutoloaderRules#OWNER_NONE} ... {@link CrewAutoloaderRules#OWNER_PLAYER} (card 3.3), read now. */
     int owner();
 
-    /** The AI / crew holder gives the elevation to the autoloader (only asked for OWNER_AI / OWNER_CREW). */
-    boolean granted();
+    /**
+     * r2 ladder level 1: pause whatever TAOV controller lays this gun for the loading window (through ScopeTaovBridge, the
+     * scope's existing controller hold - no new Mixin). Returns the controllers held (0: none / no pause entry: level 2).
+     * Idempotent; {@link #resume} undoes it on every exit path.
+     */
+    int pause();
 
-    /** Lay the gun toward {@code deg} this tick; false = not allowed now (nothing written). */
-    boolean holdPitch(double deg);
+    void resume();
+
+    /** One elevation write toward {@code deg} (called at the end of the server tick, after every other writer); false: refused. */
+    boolean writePitch(double deg);
 
     /** Give the elevation back (whatever was claimed for it). */
     void releasePitch();

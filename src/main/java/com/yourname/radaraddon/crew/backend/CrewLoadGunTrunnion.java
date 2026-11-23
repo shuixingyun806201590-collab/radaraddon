@@ -9,7 +9,7 @@ import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContr
 /**
  * LOADER-OPEN-1 (card 3.1): one of our trunnions as the open autoloader's gun (a trunnion standing over the carousel, not on
  * an active turret - a turret's own carousel keeps its ring path, unchanged). Elevation by the trunnion's lease as the ring
- * path does it ({@code command(CREW)}): free, or the crew's own lease (granted); the AI's / a hand's lease is not taken.
+ * path does it ({@code command(CREW)}) in the loading window; a hand's lease refuses it (the window's fight rule then decides).
  * Server thread. Top-level.
  */
 public final class CrewLoadGunTrunnion implements CrewLoadGun {
@@ -88,15 +88,20 @@ public final class CrewLoadGunTrunnion implements CrewLoadGun {
         return owner;
     }
 
-    /** The crew's own lease: the autoloader lays as the crew (as on a turret). */
+    /** No TAOV on a trunnion: the lease is the pause (level 2 = the write itself, as the crew). */
     @Override
-    public boolean granted() {
-        return owner == CrewAutoloaderRules.OWNER_CREW;
+    public int pause() {
+        return 0;
     }
 
     @Override
-    public boolean holdPitch(double deg) {
-        if (!CrewAutoloaderRules.mayTake(owner, granted())) return false;
+    public void resume() {
+    }
+
+    /** As the ring path: {@code command(CREW)}; refused while a hand holds the lease (then the window's fight rule decides). */
+    @Override
+    public boolean writePitch(double deg) {
+        if (!alive()) return false;
         boolean free = owner == CrewAutoloaderRules.OWNER_NONE;
         if (!gun.command(TurretLease.CREW, deg, TurretTrunnionBlockEntity.RATE_MAX)) return false;
         if (free) claimed = true;

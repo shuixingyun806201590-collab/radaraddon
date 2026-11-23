@@ -125,44 +125,40 @@
 
 ## 6 结果（执行者填）
 
-### 6.1 第一步：javap 结论（开工前查清，未停）
-- **CBC 5.8.2**（Modrinth `createbigcannons-5.8.2-mc.1.20.1-forge.jar`，sha1 `9e5418f7…`；用户包是 5.8.3edited，差异未核）：`rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity`
-  - 字段 `private float cannonYaw, cannonPitch, prevYaw, prevPitch`；`protected final CannonMountInterfaceBlockEntity pitchInterface, yawInterface`。
-  - `public void tick()`：组装且未失速时，`cannonPitch += getAngularSpeed(pitchInterface.getSpeed(), clientPitchDiff)`（方向按 `getInitialOrientation()` 取号），再 `Mth.clamp(cannonPitch, -getMaxDepress(), getMaxElevate())`（两者 `private`）。即**俯仰每刻按俯仰接口的转速累加**，不是每刻重算成某个目标。
-  - `public void setPitch(float)` 只做 `cannonPitch = v`；`public float getPitchOffset(float)` = lerp(prevPitch, cannonPitch)；`public KineticBlockEntity getPitchInterface()`。
-  - 结论：没人驱动接口（转速 0）时 `setPitch` 写进去就留住；有人驱动时它每刻再被累加——**只有接口转速为 0 时才能干净接管**。
-- **TAOV 0.7.21**（`research/taov-controlcraft-ai-20261025` 反编译）：`com.verr1.taov.blocks.cannon_control.CannonControllerBlockEntity`
-  - `tickServer()`：`if (running) { tickRotation(); tickAI(); }`；`tickRotation()` 每刻对每门炮 `taov$getPitchInterface().setSpeed(sgn * computeRotation(targetPitch, pitch, …))`，把俯仰一直往 `targetPitch` 拉。
-  - `triggerFire()` 只调 `taov$fire`；AI 控制器 `scheduleFire` 开火后 `scheduleReload()`，**不清 `running`、不改 `targetPitch`**。
-  - 结论：**TAOV 开火后不放手**，控制器运行期间持续占着俯仰接口。
-- 据此（卡 3.3 末条）：CBC 炮座一侧，只有占用者为 NONE 且俯仰接口转速为 0 时才写俯仰（每刻至多 `LAY_STEP`=1.5°，写后 `sendData`）；AI / 车组在 CBC 炮座上没有给装弹机的让出口（它们每刻驱动接口转速），`granted()` 恒假 → 与 TAOV / 玩家一样"只等不抢"。我们的耳轴走租约 `command(CREW)`（与环形路径相同）。
+> r1（`188ac9f5`，"只等不抢"）已被用户否决；以下为 r2 实现。
 
-### 6.2 实现要点
-- 新顶层类：`CrewLoadGun`（接口）、`CrewLoadGunMount`（CBC 炮座）、`CrewLoadGunTrunnion`（独立耳轴，不在激活座圈上时）。`CrewQfBreech.of(PitchOrientedContraptionEntity)` 新入口，原入口转调。
-- **偏离**：环形（炮塔）路径没有搬进 `CrewLoadGunTrunnion`，原代码一行未动（只把 `step` 换成带 `big` 的重载）——为"老用法不变"压风险；`CrewLoadGunTrunnion` 只给独立模式下的耳轴用。请审查者定是否接受。
-- 占用者：`GroundGunBackend.loadOwner`（复用 `CrewScopeRead.handHeld`、`ScopeTaovBridge.taovHold`、`campaignUnit`、`GroundPilots / GroundGunRegistry`、车组 `guns`）→ `CrewAutoloaderRules.loadOwner`；战役单位按 TAOV 级（永不接管）。每 2 刻读一次。
-- 机头：`ALIGN`=9（追加）；独立模式下转盘与机头组一起绕中心转（选中的弹匣始终在提升机下），底板不转。客户端按 `phaseAt` + `headFrom/headDelta/alignTicks` 插值，不加包。
-- 分弹：`legal` / `freeCellFor` / 手放各拦一次（提示 `autoloader_only_std/_big`）；`load()` 不迁移；旧 22 格存档的重排不过滤（不丢弹）。4×4 提升、推弹各慢 25%（`liftTicks/ramTicks`，渲染同比例拉长）——环形路径上的 4×4 也一样变慢。
-- 存档键只追加：`AlMode AlOpenAt AlOpenPivot AlHeadDeg AlHeadFrom AlHeadDelta AlAlignTicks AlAlignedYaw AlOwnerStart AlTake AlRestore AlOrigPitch`。无新注册名、无新包。语言文件追加 7 键。
+### 6.1 第一步：javap / 反编译结论
+- **CBC 5.8.2**（Modrinth `createbigcannons-5.8.2-mc.1.20.1-forge.jar`，sha1 `9e5418f7…`；用户包 5.8.3edited 差异未核）`CannonMountBlockEntity`：`public void tick()` 每刻 `cannonPitch += getAngularSpeed(pitchInterface.getSpeed(), …)` 再夹到 `-getMaxDepress()..getMaxElevate()`（两者 private）；`public void setPitch(float)` 只赋 `cannonPitch`；`getPitchOffset(float)`、`getPitchInterface()` 公开。→ 俯仰按接口转速**累加**；接口转速为 0 时 `setPitch` 写入就留住。
+- **TAOV 0.7.21**（research 分支反编译）`CannonControllerBlockEntity.tickServer`：`running` 时每刻 `tickRotation()` → `taov$getPitchInterface().setSpeed(...)` 往 `targetPitch` 拉；开火（`triggerFire` / AI `scheduleFire→scheduleReload`）后不清 `running`、不改目标 → **开火后不放手**。TAOV 自身没有公开的暂停 / 解除链接入口。
+- **梯子第 1 级可用，不写新 Mixin**：本模组已有的 `mixin/taov/MixinCannonControllerScopeHold`（炮镜认领用）在 `tickRotation` HEAD 处，若 `ScopeTaovBridge.isControllerClaimed(level, 控制器)` 为真就取消本刻转动，并把链接炮座（`claimedMountFor` 返回的那座除外）的俯仰 / 方位接口转速清零。r2 在 `ScopeTaovBridge` 里加装填占用表：`pauseForLoad(yard, mount, holder)`（扫描链接该炮座的所有 TAOV 控制器，范围同 `taovHold`）、`resumeLoad(holder)`、`loadHeld(level, mount)`；`isControllerClaimed` 也认装填占用；装填占用期间 `claimedMountFor` 返回 null（所有链接炮座都清零，包括玩家认领的那座）；`applySteer` 在装填窗口内直接拒绝（玩家拉俯仰无效）。副作用：同一控制器链着的其它炮在窗口内（约 3–5 秒）也停转。
+
+### 6.2 r2 实现
+- **窗口**：`CrewAutoloaderRules.inWindow(phase, aborted)` = `TO_ANGLE`、弹匣升起的各阶段、中止时的 `LOWER_CASSETTE`；窗口外不写俯仰。`CrewAutoloaderBlockEntity.window()` 管开 / 关：开时记原角、`gun.pause()`（第 1 级），关时 `closeWindow()`——`resume()`、按 `handBack(owner)` 决定写不写原角（**只有无人控制时写一次**），60 刻后归还租约。`end()`、`unbind()`、`setRemoved()` 都会走 `closeWindow` / `resume`。
+- **写入**：`CrewLoadPitchTick`（顶层、FORGE 总线 `ServerTickEvent` END）在刻末执行排队的写入，保证最后写的是装填机（第 2 级"后写为准"）。写什么由 `windowWrite` 决定：第 1 级或无人控制时每刻走 1.5°，否则直接写装填角；每刻开头回读做监测。
+- **第 3 级**：已写到装填角后，偏离超过 0.5° 的刻数累计 > `FIGHT_TICKS`=5 → 本次中止（弹匣降回、弹数不变），窗口立刻关闭，这台装弹机对这门炮改为"放平且静止 10 刻才装"（`waitOnly`，存档键 `AlWaitOnly`），并发提示 `autoloader_open_wait`（"火控占着俯仰，请把炮放平"）。`TO_ANGLE` 超时（一直没压到装填角，例如耳轴被玩家租约 HAND 占着）同样落到第 3 级。
+- **玩家**：在窗口内每 20 刻给附近玩家发一次快捷栏提示 `autoloader_open_loading`（"装填中"）。**车组（CBC 炮座上的车组火控）**：`GroundGunBackend.aim` 在窗口内不瞄准（`windowOn`），窗口后照常。**我方地面 AI 在 CBC 炮座上**：没有给外部的让出口，走第 2 / 3 级（写在卡 7）。耳轴：租约 `command(CREW)`。
+- 占用者读法：`GroundGunBackend.loadOwner`，每 2 刻读一次；只用于提示和"交还时是否写原角"。
+- 其余（`ALIGN`、机头组旋转、分弹、绑定、4×4 慢 25%、存档键只追加）同 r1；r1 的存档键 `AlOwnerStart/AlTake/AlRestore` 未出过包，已改成 `AlWin/AlWaitOnly`（`AlOrigPitch` 保留）。
+- **偏离（请审查者定）**：环形（炮塔）路径没有搬进 `CrewLoadGunTrunnion`，原代码未动，为的是保证老用法不变；4×4 慢 25% 对环形路径同样生效。
+- 改到的共享文件：`cannon/ScopeTaovBridge.java`、`ScopeTaovBridgeInner.java`（只追加；SCOPE 的文件，需在交接登记）。
 
 ### 6.3 不变量位置
-1. 只在炮膛前进时出弹：`CrewAutoloaderBlockEntity.ramOpen`（`!in || !CrewAutoloaderRules.taken(...)`），独立模式同走它；离线源码守卫 + 变异 `open-handback-means-refused`。
-2. 递回的空药筒：开闩时 `CrewQfBreech.ejectSpent` → `caseHeld` → `keepOpen` 落地（独立模式），不当被拒。
-3. 中止先降：`tickOpen` 中 `ok=false` 走 `step` 的 `abort`（升起时进 `LOWER_CASSETTE`）；炮没了 / 换身份 → `unbind` 后照样降；读档中周期 → `resumed` 首刻 `end`；拆 / 卸载 → `setRemoved` 关闩、解绑（弹在格里，拆方块照旧全掉落）。
-4. 弹匣在外不收：未改（`away(tray, trayUnits)`）。
-5. 计时装填关闭：`GroundGunBackend.gun` 的 `CrewAmmoPort(…, () -> servesGun(…))`、`TurretGunBackend` 的 `servesGun(t.gun())`。
-6. 一炮一台：`BY_GUN` + `CrewAutoloaderRules.mayBind`；`BY_RING` 已有装弹机的耳轴不绑。
-7. 读不到：`ScopeTaovBridge.taovHold` 失败按"在运行"（WARN 一次在桥里）；炮读不到 → 解绑/中止并记日志，不重试装填。
+1. 只在炮膛前进时出弹：`ramOpen` 中的 `!in || !CrewAutoloaderRules.taken(...)`；有离线源码守卫和变异。
+2. 递回的空药筒：`CrewQfBreech.ejectSpent` → `caseHeld` → `keepOpen` 落地。
+3. 中止先降：`tickOpen` 中 `ok=false` 走 `step` 的 `abort`；炮没了 / 换身份 → `unbind`（会 `resume`）后照样降；读档时在周期中 → 首刻 `end`，原角在重新绑定后交还；拆方块 / 区块卸载 → `setRemoved`。
+4. 弹匣不在转盘上时它的格子不收东西：未改。
+5. 计时装填关闭：`GroundGunBackend` 的 `CrewAmmoPort(..., servesGun)`，`TurretGunBackend` 的 `servesGun(t.gun())`；车组在窗口内不瞄准（`loading()`）。
+6. 一炮一台：`BY_GUN` + `mayBind`。
+7. 读不到：`pauseForLoad` 失败时 WARN 一次并返回 -1 → 落到第 2 级；炮读不到 → 中止并解绑。
 
 ### 6.4 离线（`python3 tools/ai/test_crew_rules.py`）
-- 工作树：`RESULT pass=486 fail=0`、`GUARDS open pass`、SOURCE/LAYER none、STUBS PASS 7/7（新增 OPEN 检查覆盖验收 1–4）。
-- `--mutate`：`MUTATIONS killed=176/176`，其中本卡 9 个（验收 5 的 8 个 + `open-align-long-way`）全杀。BE 源码守卫（不变量 1、读档不改格）随变异一起跑。
-- `workspace.py check`：PASS。
+- 工作树：`RESULT pass=504 fail=0`、`GUARDS open pass`、STUBS PASS 7/7。r2 用例：窗口范围、开关成对、交还只在无人控制时；仿真"驱动方每刻往 25° 拉"四种情形：可暂停（第 1 级）装上；弱驱动 0.3°/刻（第 2 级）装上；强驱动 4°/刻且不可暂停 → 中止、不推弹、落到第 3 级；无人控制只回写一次原角。各情形都是暂停 / 恢复成对、窗口外写入 0、弹数守恒，窗口后驱动方把炮拉回目标角。
+- `--mutate`：`MUTATIONS killed=177/177`（本卡 10 个：窗口外写俯仰、中止不恢复 TAOV、互抢不中止、炮转走不降、递回判被拒、绑定两台、3×3 收大弹、读档删弹、列高 1–3、机头走长路）。`workspace.py check` PASS。
 
 ### 6.5 编译 / 容器 / 实机
-- 编译：**未编译**（本容器无 libs；javac 只能对纯规则类过）。
-- 容器 7–12：**未跑**（容器台需从空容器重搭 Forge+Create+CBC+VS，见第 7 段后续）。
-- 运行待验：7–16 全部。
+- 编译：**未编译**（容器无 libs）。
+- 容器 7–12：**未跑**。
+- 运行待验：7–16 全部；TAOV 真时序只有实机 14 能验（替身验不出）。
 
 ## 7 风险与未知
 - CBC 炮座的俯仰如果每刻由动力重算，"接管"只能通过它自己提供的入口做；没有入口就退到只等不抢（3.3 末条），玩家体验会变成"要自己把炮放平"。这是可接受的退路，不是失败。

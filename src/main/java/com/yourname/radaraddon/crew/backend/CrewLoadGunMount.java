@@ -1,6 +1,5 @@
 package com.yourname.radaraddon.crew.backend;
 
-import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -9,21 +8,19 @@ import rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockE
 import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
 
 /**
- * LOADER-OPEN-1 (card 3.1): a CBC cannon mount as the open autoloader's gun. Read from CBC 5.8.2's bytecode (card section 6):
- * {@code CannonMountBlockEntity.tick} adds the pitch interface's speed to {@code cannonPitch} every tick (clamped to the
- * mount's limits) and {@code setPitch(float)} only assigns {@code cannonPitch}; TAOV's controllers drive that same interface
- * speed every tick while running (CannonControllerBlockEntity.tickServer -> tickRotation, never let go after a shot). So the
- * elevation is written here only when nobody drives it: the owner allows it ({@link CrewAutoloaderRules#mayTake}; the AI /
- * crew fire control on a CBC mount has no hand-over entry for an autoloader - never granted, card 3.3 last rule: wait) AND the
- * pitch interface is at speed 0. One small step per tick ({@link CrewAutoloaderRules#LAY_STEP}); nothing is forced against
- * another input. Server thread. Top-level.
+ * LOADER-OPEN-1 (card 3.1, r2 3.3): a CBC cannon mount as the open autoloader's gun. Read from CBC 5.8.2's bytecode (card
+ * section 6): {@code CannonMountBlockEntity.tick} adds the pitch interface's speed to {@code cannonPitch} every tick (clamped
+ * to the mount's limits) and {@code setPitch(float)} only assigns {@code cannonPitch}; TAOV's controllers drive that same
+ * interface speed every tick while running (CannonControllerBlockEntity.tickServer -> tickRotation, never let go after a
+ * shot). In the loading window TAOV is paused first ({@link #pause}: the scope's controller hold, the existing
+ * MixinCannonControllerScopeHold cancels tickRotation and zeroes the linked mounts' interface speeds), then the elevation is
+ * written at the end of each server tick ({@link CrewLoadPitchTick}). Server thread. Top-level.
  */
 public final class CrewLoadGunMount implements CrewLoadGun {
     private final ServerLevel level;
     private final CannonMountBlockEntity mount;
     private final PitchOrientedContraptionEntity poce;
     private final BlockPos at;
-    private int owner = CrewAutoloaderRules.OWNER_NONE;
     private long writes;
 
     private CrewLoadGunMount(ServerLevel level, CannonMountBlockEntity mount, PitchOrientedContraptionEntity poce) {
@@ -97,30 +94,27 @@ public final class CrewLoadGunMount implements CrewLoadGun {
 
     @Override
     public int owner() {
-        owner = GroundGunBackend.loadOwner(level, VsPhysics.shipAt(level, at), at);
-        return owner;
-    }
-
-    /** No hand-over entry from our AI / crew fire control on a CBC mount: never (they drive its interface speed every tick). */
-    @Override
-    public boolean granted() {
-        return false;
-    }
-
-    private boolean driven() {
-        KineticBlockEntity pi = mount.getPitchInterface();
-        return pi != null && pi.getSpeed() != 0;
+        return GroundGunBackend.loadOwner(level, VsPhysics.shipAt(level, at), at);
     }
 
     @Override
-    public boolean holdPitch(double deg) {
-        if (!CrewAutoloaderRules.mayTake(owner, granted()) || driven() || !Double.isFinite(deg)) return false;
-        double p = pitchDeg(), n = CrewAutoloaderRules.layStep(p, deg);
-        if (Math.abs(n - p) > 1e-6) {
-            mount.setPitch((float) n);
-            mount.sendData();
-            writes++;
-        }
+    public int pause() {
+        net.minecraft.world.level.Level yl = VsPhysics.shipLevel(level, VsPhysics.shipAt(level, at));
+        return yl instanceof ServerLevel yard ? com.yourname.radaraddon.cannon.ScopeTaovBridge.pauseForLoad(yard, at, this) : 0;
+    }
+
+    @Override
+    public void resume() {
+        com.yourname.radaraddon.cannon.ScopeTaovBridge.resumeLoad(this);
+    }
+
+    /** CBC's own setter (the tick then integrates the interface speed from there; TAOV paused = speed 0). */
+    @Override
+    public boolean writePitch(double deg) {
+        if (!alive() || !Double.isFinite(deg)) return false;
+        mount.setPitch((float) deg);
+        mount.sendData();
+        writes++;
         return true;
     }
 

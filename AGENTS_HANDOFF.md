@@ -37,7 +37,7 @@
 
 - ROT-1/2b 转管炮 / Claude（session_01AcTM7RjSDSZTMqMEwsj7fz）：[ROT-2b](docs/ai/tasks/2026-11-17-rot2b-giant-rotary-impl.md) 巨型转管炮与 ROT-1 模型 11-19 已合（用户“现在就合线”，未审、未 Gradle；音效取自他游戏，用户自担风险）；共享只追加 RadarAddonMod 一行、lang、pickaxe、mixins 一项、MountReload 4 行、TAOV 名单一项、sounds.json。
 - PA-5/Claude：[卡](docs/ai/tasks/2026-11-23-pa5-transport-para-cas.md)已推待合
-- LOADER-OPEN-1/Opus(session_01AcTM7PqN6yE5H3AJw9p3Lq)：[卡](docs/ai/tasks/2026-11-23-loader-open-1.md) `feat/loader-open-1`；文件见卡头+CrewAmmoPort、新 CrewLoadGun*
+- LOADER-OPEN-1/Opus(session_01AcTM7PqN6yE5H3AJw9p3Lq)：[卡](docs/ai/tasks/2026-11-23-loader-open-1.md) `feat/loader-open-1`；文件见卡头+CrewAmmoPort、ScopeTaovBridge(+Inner,只追加)、新 CrewLoad*
 
 ## 发布
 - 0.1.6.7 待 Grok 从 `release/0.1.6.7-20261123` 出包：dh_ground 协议 2 双端同 jar；新配置 radaraddon-limb/-zone/-vsr-client.toml；含未编译项（ZONE-1、PA-5、触手等），编译错误报整合会话。

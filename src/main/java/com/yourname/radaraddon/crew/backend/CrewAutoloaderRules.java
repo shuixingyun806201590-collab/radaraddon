@@ -481,7 +481,7 @@ public final class CrewAutoloaderRules {
 
     /** How the carousel serves a gun (saved): its turret's trunnion (as before) / the gun standing over it (open mode). */
     public static final int MODE_RING = 0, MODE_OPEN = 1;
-    /** Who has the gun's elevation now, lowest to highest (card 3.3). PLAYER / TAOV: never taken over. */
+    /** Who has the gun's elevation now, lowest to highest (card 3.3 r2: every one is taken over in the window; hints / hand-back). */
     public static final int OWNER_NONE = 0, OWNER_CREW = 1, OWNER_AI = 2, OWNER_TAOV = 3, OWNER_PLAYER = 4;
     /** The column over the carousel's control cell searched for the gun's mount / trunnion (blocks above it, both ends in). */
     public static final int COLUMN_MIN = 1, COLUMN_MAX = 4;
@@ -495,7 +495,7 @@ public final class CrewAutoloaderRules {
     public static final double REALIGN_DEG = 2.0;
     /** The breech in reach: at most REACH_H blocks from the carousel's axis horizontally, REACH_UP above its top. */
     public static final double REACH_H = 3.0, REACH_UP = 5.0;
-    /** Our own elevation writes on a CBC mount: at most this many deg per tick (nobody else is driving it then). */
+    /** Our own laying toward the loading angle: at most this many deg per tick (r2 hand-back is one write). */
     public static final double LAY_STEP = 1.5;
     /** The 4 x 4 (big rounds): lift and ram this much slower than the 3 x 3. */
     public static final double SLOW_BIG = 1.25;
@@ -534,34 +534,62 @@ public final class CrewAutoloaderRules {
         };
     }
 
-    /** PLAYER / TAOV: the autoloader never writes this gun's elevation. */
-    public static boolean neverTake(int owner) {
-        return owner >= OWNER_TAOV;
+    /**
+     * r2 (user 11-23: "装弹机本来就是辅助火炮装弹的 你不去抢俯仰装弹 你装填什么"): the loading window - from TO_ANGLE until the
+     * charge is in and the breech closes (an abort: until the cassette is back down). The autoloader writes the elevation only
+     * inside it, for every owner; outside it, never.
+     */
+    public static boolean inWindow(int phase, boolean aborted) {
+        return phase == TO_ANGLE || raised(phase) || aborted && phase == LOWER_CASSETTE;
     }
 
-    /** May the autoloader lay the gun itself: nobody (NONE), or the AI / crew holder gave it ({@code granted}). */
-    public static boolean mayTake(int owner, boolean granted) {
-        if (neverTake(owner)) return false;
-        return owner == OWNER_NONE || granted;
+    /** The window opened (+1: pause TAOV / take the elevation), closed (-1: resume / hand back) or neither (0). */
+    public static int windowEdge(boolean was, boolean now) {
+        return was == now ? 0 : now ? 1 : -1;
+    }
+
+    /** Ladder level 3: in the window, once at the loading angle, ticks off it by more than ANGLE_TOL beyond this = a fight. */
+    public static final int FIGHT_TICKS = 5;
+
+    /** The fight counter after this tick (counted only once the gun had arrived at the loading angle this window). */
+    public static int fight(int count, boolean arrived, double pitch, double angle) {
+        return arrived && !(Double.isFinite(pitch) && Math.abs(pitch - angle) <= ANGLE_TOL) ? count + 1 : count;
+    }
+
+    public static boolean fightLost(int count) {
+        return count > FIGHT_TICKS;
     }
 
     /**
-     * May an open-mode cycle start, as for the gun's elevation: taken over ({@link #mayTake}), or - not taking it - the gun
-     * already within ANGLE_TOL of the loading angle and still for {@link #STILL_TICKS} ("put it there and it loads").
+     * May an open-mode cycle start, as for the elevation: taken over (the default); only for a gun that lost a fight (ladder
+     * level 3) the gun must already be within ANGLE_TOL of the loading angle and still {@link #STILL_TICKS}.
      */
-    public static boolean mayBegin(int owner, boolean granted, double pitch, double angle, int still) {
-        if (mayTake(owner, granted)) return true;
+    public static boolean mayBegin(boolean waitOnly, double pitch, double angle, int still) {
+        if (!waitOnly) return true;
         return Double.isFinite(pitch) && Math.abs(pitch - angle) <= ANGLE_TOL && still >= STILL_TICKS;
+    }
+
+    /** r2 hand-back: write the old elevation back once only when nobody controls the gun (else they lay it themselves). */
+    public static boolean handBack(int owner) {
+        return owner == OWNER_NONE;
+    }
+
+    /**
+     * The window's write this tick: TAOV held (level 1) or nobody on the gun - a small step toward the loading angle (nobody
+     * else drives it); level 2 with someone driving - the loading angle itself, written last (then read back: {@link #fight}).
+     */
+    public static double windowWrite(int ladder, int owner, double pitch, double angle) {
+        return ladder == 1 || owner == OWNER_NONE ? layStep(pitch, angle) : angle;
+    }
+
+    /** Ladder level actually used: 1 = TAOV paused (controllers held), 2 = written last each tick (no pause entry / nothing to pause). */
+    public static int ladder(int paused) {
+        return paused > 0 ? 1 : 2;
     }
 
     /** The gun's elevation still-counter after this tick. */
     public static int still(int before, double pitchNow, double pitchLast) {
         return Double.isFinite(pitchNow) && Double.isFinite(pitchLast) && Math.abs(pitchNow - pitchLast) < STILL_EPS ? before + 1 : 0;
-    }
-
-    /** Owner went up during a cycle: abort (the elevation released at once, the cassette lowered). */
-    public static boolean upgraded(int atStart, int now) {
-        return now > atStart;
     }
 
     /** One step of our own laying toward {@code want} (at most {@link #LAY_STEP}). */

@@ -190,6 +190,23 @@ final class ScopeTaovBridgeInner {
         return hold;
     }
 
+    /** LOADER-OPEN-1: every TAOV cannon controller (any kind) linked to {@code mount}, loaded chunks only (as taovHold). */
+    static java.util.List<BlockPos> linkedControllers(ServerLevel yard, BlockPos mount) {
+        java.util.List<BlockPos> out = new java.util.ArrayList<>();
+        int cx0 = (mount.getX() >> 4) - SEARCH_CHUNK_RADIUS, cx1 = (mount.getX() >> 4) + SEARCH_CHUNK_RADIUS;
+        int cz0 = (mount.getZ() >> 4) - SEARCH_CHUNK_RADIUS, cz1 = (mount.getZ() >> 4) + SEARCH_CHUNK_RADIUS;
+        for (int cx = cx0; cx <= cx1; cx++) {
+            for (int cz = cz0; cz <= cz1; cz++) {
+                LevelChunk chunk = com.yourname.radaraddon.world.LoadedBlocks.chunk(yard, cx, cz);
+                if (chunk == null) continue;
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    if (be instanceof CannonControllerBlockEntity ctrl && linksAny(ctrl, mount)) out.add(be.getBlockPos().immutable());
+                }
+            }
+        }
+        return out;
+    }
+
     private static boolean linksAny(CannonControllerBlockEntity ctrl, BlockPos mount) {
         for (ICannonAccess c : ctrl.all()) {
             if (c != null && mount.equals(c.taov$getBlockPos())) return true;

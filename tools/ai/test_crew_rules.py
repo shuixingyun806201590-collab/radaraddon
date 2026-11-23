@@ -1342,33 +1342,66 @@ public class CrewChecks {
                 "OPEN owner: the highest of player > TAOV (campaign too) > our AI > crew > none");
         ok(CrewAutoloaderRules.leaseOwner(3) == PL && CrewAutoloaderRules.leaseOwner(1) == AI && CrewAutoloaderRules.leaseOwner(2) == CR && CrewAutoloaderRules.leaseOwner(0) == N,
                 "OPEN owner: a trunnion's lease holder as an owner");
-        ok(!CrewAutoloaderRules.mayTake(PL, true) && !CrewAutoloaderRules.mayTake(PL, false) && !CrewAutoloaderRules.mayTake(TV, true) && !CrewAutoloaderRules.mayTake(TV, false),
-                "OPEN owner: PLAYER / TAOV - holdPitch never allowed, granted or not");
-        ok(CrewAutoloaderRules.mayBegin(TV, true, 0.3, 0, 10) && !CrewAutoloaderRules.mayBegin(TV, true, 0.3, 0, 9) && !CrewAutoloaderRules.mayBegin(PL, false, 0.6, 0, 50)
-                && CrewAutoloaderRules.mayBegin(PL, false, -0.5, 0, 10) && !CrewAutoloaderRules.mayBegin(TV, false, Double.NaN, 0, 99),
-                "OPEN owner: PLAYER / TAOV - starts only at the loading angle +-0.5 and still 10 ticks");
-        ok(!CrewAutoloaderRules.mayTake(AI, false) && CrewAutoloaderRules.mayTake(AI, true) && !CrewAutoloaderRules.mayTake(CR, false) && CrewAutoloaderRules.mayTake(CR, true)
-                && !CrewAutoloaderRules.mayBegin(AI, false, 20, 0, 99) && CrewAutoloaderRules.mayBegin(CR, true, 20, 0, 0), "OPEN owner: AI / CREW - taken over only when given");
-        ok(CrewAutoloaderRules.mayTake(N, false) && CrewAutoloaderRules.mayBegin(N, false, 45, 0, 0), "OPEN owner: NONE - taken over at once");
+        // 2 (r2) the loading window: every owner taken over in it, no write outside it, TAOV paused / resumed in pairs
+        int LI = CrewAutoloaderRules.LIFT_CASSETTE, RP = CrewAutoloaderRules.RAM_PROJECTILE, STT = CrewAutoloaderRules.STEP_TIER, RCH = CrewAutoloaderRules.RAM_CHARGE,
+            LOW = CrewAutoloaderRules.LOWER_CASSETTE, TA = CrewAutoloaderRules.TO_ANGLE;
+        ok(CrewAutoloaderRules.inWindow(TA, false) && CrewAutoloaderRules.inWindow(LI, false) && CrewAutoloaderRules.inWindow(RCH, false) && CrewAutoloaderRules.inWindow(LOW, true)
+                && !CrewAutoloaderRules.inWindow(LOW, false) && !CrewAutoloaderRules.inWindow(CrewAutoloaderRules.SELECT, false) && !CrewAutoloaderRules.inWindow(CrewAutoloaderRules.ALIGN, false)
+                && !CrewAutoloaderRules.inWindow(CrewAutoloaderRules.RETURN, true) && !CrewAutoloaderRules.inWindow(CrewAutoloaderRules.IDLE, false),
+                "OPEN window: TO_ANGLE .. breech closed (an abort: until the cassette is down), nothing else");
+        ok(CrewAutoloaderRules.windowEdge(false, true) == 1 && CrewAutoloaderRules.windowEdge(true, false) == -1 && CrewAutoloaderRules.windowEdge(true, true) == 0,
+                "OPEN window: opens / closes once");
+        ok(CrewAutoloaderRules.handBack(N) && !CrewAutoloaderRules.handBack(CR) && !CrewAutoloaderRules.handBack(AI) && !CrewAutoloaderRules.handBack(TV) && !CrewAutoloaderRules.handBack(PL),
+                "OPEN window: the old elevation written back only when nobody controls the gun");
+        ok(CrewAutoloaderRules.ladder(2) == 1 && CrewAutoloaderRules.ladder(0) == 2 && CrewAutoloaderRules.ladder(-1) == 2
+                && near(CrewAutoloaderRules.windowWrite(1, TV, 20, 0), 20 - CrewAutoloaderRules.LAY_STEP) && near(CrewAutoloaderRules.windowWrite(2, TV, 20, 0), 0)
+                && near(CrewAutoloaderRules.windowWrite(2, N, 20, 0), 20 - CrewAutoloaderRules.LAY_STEP), "OPEN window: paused / free - stepped; level 2 against a driver - the angle, written last");
+        ok(CrewAutoloaderRules.mayBegin(false, 40, 0, 0) && CrewAutoloaderRules.mayBegin(true, 0.3, 0, 10) && !CrewAutoloaderRules.mayBegin(true, 0.3, 0, 9) && !CrewAutoloaderRules.mayBegin(true, 0.6, 0, 99),
+                "OPEN window: taken over at once; only after a lost fight (level 3) laid level and still 10 ticks first");
+        ok(CrewAutoloaderRules.fight(0, false, 9, 0) == 0 && CrewAutoloaderRules.fight(2, true, 0.6, 0) == 3 && CrewAutoloaderRules.fight(2, true, 0.4, 0) == 2
+                && !CrewAutoloaderRules.fightLost(5) && CrewAutoloaderRules.fightLost(6), "OPEN window: ticks pushed off > 0.5 deg counted after arrival, lost past 5");
         int ost = 0;
         ost = CrewAutoloaderRules.still(ost, 0.1, 0.1); ost = CrewAutoloaderRules.still(ost, 0.1, 0.1); int ost2 = CrewAutoloaderRules.still(ost, 0.3, 0.1);
-        ok(ost == 2 && ost2 == 0 && CrewAutoloaderRules.still(5, 1, Double.NaN) == 0, "OPEN owner: the still-counter counts unmoved ticks, a move resets it");
-        ok(near(CrewAutoloaderRules.layStep(10, 0), 10 - CrewAutoloaderRules.LAY_STEP) && near(CrewAutoloaderRules.layStep(0.5, 0), 0) && near(CrewAutoloaderRules.layStep(-3, 0), -3 + CrewAutoloaderRules.LAY_STEP),
-                "OPEN owner: our own laying is a small step per tick");
-        // mid-cycle upgrade: abort, the round count unchanged
-        ok(CrewAutoloaderRules.upgraded(N, TV) && CrewAutoloaderRules.upgraded(CR, AI) && !CrewAutoloaderRules.upgraded(TV, TV) && !CrewAutoloaderRules.upgraded(AI, N),
-                "OPEN owner: an owner going up mid-cycle is an upgrade");
-        {
-            int rounds = 2, inBore = 0, ph = CrewAutoloaderRules.SELECT, tk = 0, bore = CrewAutoloaderRules.BORE_EMPTY, ownerAtStart = N, ownerNowX = N, aborts = 0;
-            for (int k = 0; k < 400 && ph != CrewAutoloaderRules.IDLE; k++) {
-                if (ph == CrewAutoloaderRules.LIFT_CASSETTE && tk == 5) ownerNowX = TV;         // the TAOV controller starts while the cassette is up
-                boolean okk = !CrewAutoloaderRules.upgraded(ownerAtStart, ownerNowX);
-                int[] orr = CrewAutoloaderRules.step(ph, tk, 10, okk, true, bore, -1, CrewAutoloaderRules.BREECH_OPEN, 5, false);
-                if (orr[1] == CrewAutoloaderRules.A_RAM_SHOT) { rounds--; inBore++; bore = CrewAutoloaderRules.BORE_SHOT; }
-                if (orr[1] == CrewAutoloaderRules.A_ABORT) aborts++;
-                tk = orr[0] == ph ? tk + 1 : 0; ph = orr[0];
+        ok(ost == 2 && ost2 == 0 && CrewAutoloaderRules.still(5, 1, Double.NaN) == 0, "OPEN window: the still-counter counts unmoved ticks, a move resets it");
+        // the window against a TAOV-like driver writing each tick: 0 pausable (level 1), 1 weak unpausable (level 2),
+        // 2 strong unpausable (-> level 3); 3 nobody on the gun (the one hand-back write)
+        for (int sc = 0; sc < 4; sc++) {
+            double v = sc == 1 ? 0.3 : sc == 3 ? 0 : 4, pitch = 25, target = 25, ang = 0, q;
+            boolean pausable = sc == 0, paused = false, win = false, arr = false, fought = false, abortedX = false, waitOnlyX = false;
+            int owner = sc == 3 ? N : TV, ph = CrewAutoloaderRules.SELECT, tk = 0, ramAtX = -1, bore = CrewAutoloaderRules.BORE_EMPTY, fc = 0, maxFc = 0;
+            int writesOut = 0, writesIn = 0, pauses = 0, resumes = 0, rounds = 2, inBore = 0, idleAt = -1;
+            double origX = pitch;
+            for (int k = 0; k < 800; k++) {
+                if (!paused) pitch += Math.max(-v, Math.min(v, target - pitch));
+                if (ph == CrewAutoloaderRules.IDLE) { if (idleAt < 0) idleAt = k; if (k - idleAt >= 120) break; continue; }
+                boolean okk = true;
+                if (win) { fc = CrewAutoloaderRules.fight(fc, arr, pitch, ang); maxFc = Math.max(maxFc, fc);
+                    if (CrewAutoloaderRules.fightLost(fc)) { okk = false; fought = true; waitOnlyX = true; } }
+                int[] rr = CrewAutoloaderRules.step(ph, tk, 5, okk, CrewAutoloaderRules.atAngle(pitch, ang, false), bore, ramAtX < 0 ? -1 : tk - ramAtX,
+                        CrewAutoloaderRules.BREECH_OPEN, 5, false);
+                if (rr[1] == CrewAutoloaderRules.A_ABORT) abortedX = true;
+                if (rr[0] != ph) { tk = 0; ramAtX = -1; } else tk++;              // as the block entity: enter() first, then the ram
+                if (rr[1] == CrewAutoloaderRules.A_RAM_SHOT) { rounds--; inBore++; bore = CrewAutoloaderRules.BORE_SHOT; ramAtX = tk; }
+                if (rr[1] == CrewAutoloaderRules.A_RAM_CHARGE) { rounds--; inBore++; bore = CrewAutoloaderRules.BORE_READY; ramAtX = tk; }
+                ph = rr[0];
+                boolean in = !fought && CrewAutoloaderRules.inWindow(ph, abortedX);
+                int edg = CrewAutoloaderRules.windowEdge(win, in);
+                if (edg > 0) { win = true; arr = false; fc = 0; origX = pitch; if (pausable) paused = true; pauses++; }
+                if (edg < 0) { win = false; paused = false; resumes++; }
+                q = win ? CrewAutoloaderRules.windowWrite(pausable ? 1 : 2, owner, pitch, ang) : Double.NaN;
+                if (edg < 0 && CrewAutoloaderRules.handBack(owner)) q = origX;
+                if (win && q == ang) arr = true;
+                boolean literal = ph == TA || ph == LI || ph == RP || ph == STT || ph == RCH || abortedX && ph == LOW;
+                if (!Double.isNaN(q)) { pitch = q; if (literal) writesIn++; else writesOut++; }
             }
-            ok(aborts == 1 && rounds + inBore == 2 && inBore == 0 && ph == CrewAutoloaderRules.IDLE, "OPEN owner: upgraded mid-cycle -> aborted through the lowering, every round still aboard");
+            String tag = "OPEN window sc" + sc + ": ";
+            ok(pauses == resumes && pauses >= 1, tag + "pause / resume in pairs (" + pauses + "/" + resumes + ")");
+            ok(writesOut == (sc == 3 ? 1 : 0), tag + "no elevation write outside the window (" + writesOut + "; nobody on the gun: the one hand-back)");
+            ok(rounds + inBore == 2, tag + "rounds conserved");
+            if (sc == 2) ok(abortedX && waitOnlyX && inBore == 0 && maxFc > CrewAutoloaderRules.FIGHT_TICKS, tag + "a driver it cannot pause and that out-pulls it: aborted, nothing rammed, level 3");
+            else ok(!abortedX && inBore == 2 && writesIn > 0 && maxFc <= CrewAutoloaderRules.FIGHT_TICKS, tag + "loaded inside the window (fight " + maxFc + ", aborted " + abortedX + ", inBore " + inBore + ", writesIn " + writesIn + ", ph " + ph + ")");
+            if (sc == 0 || sc == 1) ok(Math.abs(pitch - target) < 0.5, tag + "after the window the driver lays the gun back (" + pitch + ")");
+            if (sc == 3) ok(Math.abs(pitch - 25) < 1e-9, tag + "nobody on the gun: back at its old elevation");
         }
         // 3 one kind per carousel; old mixed data still chosen
         ok(!CrewAutoloaderRules.accepts(3, true) && CrewAutoloaderRules.accepts(3, false) && !CrewAutoloaderRules.accepts(4, false) && CrewAutoloaderRules.accepts(4, true),
@@ -1574,8 +1607,9 @@ MUTATIONS = [
     ("p3t-seat-ignores-controller", "CrewGunRules.java", "        if (ctl >= 0 && ctl < seats.length) return ctl;\n", ""),
     ("p3t-seat-forgets-last", "CrewGunRules.java", "        if (last >= 0 && last < seats.length) return last;\n", ""),
     # LOADER-OPEN-1 (card 4 #5): >= 8 mutations, all must be killed
-    ("open-taov-taken-over", "backend/CrewAutoloaderRules.java", "        if (neverTake(owner)) return false;\n        return owner == OWNER_NONE || granted;", "        return owner == OWNER_NONE || granted;"),
-    ("open-upgrade-no-abort", "backend/CrewAutoloaderRules.java", "        return now > atStart;", "        return false;"),
+    ("open-writes-outside-window", "backend/CrewAutoloaderRules.java", "        return phase == TO_ANGLE || raised(phase) || aborted && phase == LOWER_CASSETTE;", "        return phase != IDLE;"),
+    ("open-abort-no-resume", "backend/CrewAutoloaderBlockEntity.java", "        if (mode == CrewAutoloaderRules.MODE_OPEN) closeWindow(open, ", "        if (false) closeWindow(open, "),
+    ("open-fight-no-abort", "backend/CrewAutoloaderRules.java", "        return count > FIGHT_TICKS;", "        return false;"),
     ("open-turned-no-lower", "backend/CrewAutoloaderRules.java", "        return raised ? R_LOWER : R_ALIGN;", "        return R_ALIGN;"),
     ("open-handback-means-refused", "backend/CrewAutoloaderBlockEntity.java", "if (!in || !CrewAutoloaderRules.taken(before, after, charge)) {", "if (!in) {"),
     ("open-bind-two", "backend/CrewAutoloaderRules.java", "        return !otherLive || otherIsMe;", "        return true;"),
@@ -1601,6 +1635,10 @@ def open_guards(src_dir):
     bad = []
     if "if (!in || !CrewAutoloaderRules.taken(before, after, charge)) {" not in txt or "boolean taken = CrewAutoloaderRules.taken(before, after, charge);" not in txt:
         bad.append("FAIL OPEN invariant 1: a ram decides 'taken' by the bore moving on (CrewAutoloaderRules.taken)")
+    e = txt.find("private void end(String why, boolean abort)")
+    cw = txt.find("private void closeWindow(")
+    if e < 0 or cw < 0 or "if (mode == CrewAutoloaderRules.MODE_OPEN) closeWindow(open," not in txt[e:txt.find("\n    }\n", e)] or "g.resume();" not in txt[cw:txt.find("\n    }\n", cw)]:
+        bad.append("FAIL OPEN r2: every cycle end closes the window and resumes TAOV (end -> closeWindow -> resume)")
     i = txt.find("public void load(CompoundTag tag)")
     body = txt[i:txt.find("\n    @Override", i)] if i >= 0 else ""
     if not body or "accepts(" in body or "setStackInSlot(" in body:
