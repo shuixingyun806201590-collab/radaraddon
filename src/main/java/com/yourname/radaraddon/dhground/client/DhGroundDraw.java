@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.dhground.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.dhground.DhGroundMerge;
 import com.yourname.radaraddon.dhground.DhGroundTile;
 import java.awt.Color;
 import java.lang.reflect.Constructor;
@@ -111,13 +112,18 @@ public final class DhGroundDraw {
 	public static List<Object> boxes(DhGroundTile t, DhGroundLook[] looks) {
 		if (!usable()) return null;
 		try {
-			int n = DhGroundTile.N, cell = t.cell(), x0 = t.tx * t.size(), z0 = t.tz * t.size();
-			List<Object> boxes = new ArrayList<>(n * n);
+			int n = DhGroundTile.N, cell = t.cell(), x0 = t.tx * t.size(), z0 = t.tz * t.size(), step = DhGroundMerge.step(t.tier);
+			// (DH-B2-P2, PL-025 7c: cells drawn alike become one box; land tops rounded to the tier's step, the sea's not)
+			int[] tops = new int[n * n], feet = new int[n * n], kinds = new int[n * n];
+			boolean[] has = new boolean[n * n];
+			java.util.List<int[]> palette = new ArrayList<>();
+			java.util.List<String> materials = new ArrayList<>();
 			for (int i = 0; i < n; i++) {
 				for (int j = 0; j < n; j++) {
-					if (!t.has(i, j)) continue;
-					DhGroundLook look = looks[i * n + j];
-					int x = x0 + i * cell, z = z0 + j * cell, top = t.height(i, j), foot = t.foot(i, j), rgb;
+					int c = i * n + j;
+					if (!(has[c] = t.has(i, j))) continue;
+					DhGroundLook look = looks[c];
+					int top = t.height(i, j), foot = t.foot(i, j), rgb;
 					String m;
 					if (top < t.sea) {
 						rgb = look.water;
@@ -127,11 +133,28 @@ public final class DhGroundDraw {
 					} else {
 						rgb = look.rgb;
 						m = look.material;
-						top += look.lift;
+						top = DhGroundMerge.round(top + look.lift, step);
+						foot = Math.min(foot, top - 2);
 					}
-					rgb = DhGroundLook.varied(rgb, x, z);
-					boxes.add(box.newInstance(vec.newInstance((double) x, (double) foot, (double) z), vec.newInstance((double) (x + cell), (double) top, (double) (z + cell)), new Color(rgb), material(m)));
+					int k = 0;
+					while (k < palette.size() && !(palette.get(k)[0] == rgb && materials.get(k).equals(m))) k++;
+					if (k == palette.size()) {
+						palette.add(new int[] {rgb});
+						materials.add(m);
+					}
+					tops[c] = top;
+					feet[c] = foot;
+					kinds[c] = k;
 				}
+			}
+			int[] merged = DhGroundMerge.merge(n, tops, feet, kinds, has);
+			List<Object> boxes = new ArrayList<>(merged.length / 6);
+			for (int b = 0; b < merged.length; b += 6) {
+				int i0 = merged[b], j0 = merged[b + 1], i1 = merged[b + 2], j1 = merged[b + 3], top = merged[b + 4], foot = merged[b + 5], k = kinds[i0 * n + j0];
+				int x = x0 + i0 * cell, z = z0 + j0 * cell;
+				// (lighter or darker by the merged box, not by the cell: else nothing would merge)
+				int rgb = DhGroundLook.varied(palette.get(k)[0], x, z);
+				boxes.add(box.newInstance(vec.newInstance((double) x, (double) foot, (double) z), vec.newInstance((double) (x0 + i1 * cell), (double) top, (double) (z0 + j1 * cell)), new Color(rgb), material(materials.get(k))));
 			}
 			return boxes;
 		} catch (Throwable error) {

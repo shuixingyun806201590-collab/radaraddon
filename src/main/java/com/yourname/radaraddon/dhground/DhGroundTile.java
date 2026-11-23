@@ -9,9 +9,10 @@ package com.yourname.radaraddon.dhground;
  * the four next to it, so that a slope shows no gaps, and the cells at the edge need their neighbours of the next tile
  * for that.
  * <p>
- * DH-B2-P2: three tiers, each tile 8 x 8 cells: tier 0 128 blocks (cells of 16), tier 1 256 (32), tier 2 512 (64). A
- * tile of tier t+1 is exactly four of tier t (tile coordinates times two); see {@link DhGroundLane} for which tier is
- * drawn where. The constants SIZE and CELL are tier 0's.
+ * DH-B2-P2 (PL-025 7c): four tiers, each tile 8 x 8 cells: tier 0 64 blocks (cells of 8), tier 1 128 (16), tier 2 256
+ * (32), tier 3 512 (64). A tile of tier t+1 is exactly four of tier t (tile coordinates times two); see {@link DhGroundLane}
+ * for which tier is drawn where. The constants SIZE and CELL are tier 1's ({@link #LEGACY}: the one tier there was before,
+ * whose keys {@link #key(int, int)} still makes).
  */
 public final class DhGroundTile {
 	/** Blocks a side, blocks a cell, cells a side, heights a side. */
@@ -19,7 +20,9 @@ public final class DhGroundTile {
 	/** A height that says: no ground here (nothing solid at the bottom of the world: the void, or under a floating island). Such a cell is not drawn. */
 	public static final short NONE = Short.MIN_VALUE;
 	/** Tiers: 0 (finest) to TIERS - 1. */
-	public static final int TIERS = 3;
+	public static final int TIERS = 4;
+	/** The tier of 128-block tiles, the only one before DH-B2-P2. */
+	public static final int LEGACY = 1;
 	/** Tile coordinates fit in this many bits, signed (a world of 30 million blocks needs 19 at tier 0). */
 	private static final int COORD_BITS = 30;
 	public final int tier, tx, tz;
@@ -31,7 +34,7 @@ public final class DhGroundTile {
 	public final short[] biomes;
 
 	public DhGroundTile(int tx, int tz, short sea, short floor, short[] heights, short[] biomes) {
-		this(0, tx, tz, sea, floor, heights, biomes);
+		this(LEGACY, tx, tz, sea, floor, heights, biomes);
 	}
 
 	public DhGroundTile(int tier, int tx, int tz, short sea, short floor, short[] heights, short[] biomes) {
@@ -46,9 +49,9 @@ public final class DhGroundTile {
 		this.biomes = biomes;
 	}
 
-	/** A tier 0 tile's key. */
+	/** A tile's key of the 128-block tier ({@link #LEGACY}). */
 	public static long key(int tx, int tz) {
-		return key(0, tx, tz);
+		return key(LEGACY, tx, tz);
 	}
 
 	/** Tier in the top two bits, then x and z in 30 bits each (signed). */
@@ -75,11 +78,11 @@ public final class DhGroundTile {
 
 	/** Blocks a side of a tile of this tier; blocks a cell. */
 	public static int size(int tier) {
-		return SIZE << tier;
+		return SIZE >> LEGACY << tier;
 	}
 
 	public static int cell(int tier) {
-		return CELL << tier;
+		return CELL >> LEGACY << tier;
 	}
 
 	public int size() {
@@ -114,7 +117,7 @@ public final class DhGroundTile {
 
 	/** The middle of cell i of tile t, along either axis (blocks). */
 	public static int middle(int t, int i) {
-		return middle(0, t, i);
+		return middle(LEGACY, t, i);
 	}
 
 	public static int middle(int tier, int t, int i) {

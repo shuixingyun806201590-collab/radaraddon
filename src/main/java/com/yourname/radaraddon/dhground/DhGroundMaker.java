@@ -53,7 +53,7 @@ public final class DhGroundMaker {
 	}
 
 	public DhGroundTile make(int tx, int tz) {
-		return make(0, tx, tz);
+		return make(DhGroundTile.LEGACY, tx, tz);
 	}
 
 	/** DH-B2-P2: a tile of any tier; the same work for each (8 x 8 cells, a row more about them), the cells wider. */

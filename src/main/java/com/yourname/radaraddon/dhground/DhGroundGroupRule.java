@@ -9,8 +9,8 @@ package com.yourname.radaraddon.dhground;
  * A group is handed to Distant Horizons once and not changed after: when what is in it changes, it is made anew whole and the old
  * one taken away. It is made when none of the tiles wanted in it is still on its way, or HOLD after it first changed (an edge
  * that will not fill does not stay bare). One that gets smaller is made at once. One that has chunks loaded under at least
- * LOADED of it is taken away and not made again for AWAY (the edge of what is loaded otherwise goes back and forth). While
- * frames are low nothing new is made, only taken away or made smaller. Distant Horizons is given OPS groups a tick at the most
+ * LOADED of it is taken away and not made again for AWAY (the edge of what is loaded otherwise goes back and forth). (Nothing
+ * is held back for low frames: user 11-23, no lowering of anything.) Distant Horizons is given OPS groups a tick at the most
  * (a group made anew in place of another counts two), taking away first.
  */
 public final class DhGroundGroupRule {
@@ -28,7 +28,7 @@ public final class DhGroundGroupRule {
 	 * and 1), 1 for squares twice that (the coarse tier: its lane is most of the land, and 1024-block groups there came to 72).
 	 */
 	public static long cell(long tile) {
-		int t = DhGroundTile.keyTier(tile), size = DhGroundTile.size(t), big = t >= 2 ? 1 : 0, side = CELL << big;
+		int t = DhGroundTile.keyTier(tile), size = DhGroundTile.size(t), big = t >= DhGroundTile.TIERS - 1 ? 1 : 0, side = CELL << big;
 		return DhGroundTile.key(big, Math.floorDiv(DhGroundTile.keyX(tile) * size, side), Math.floorDiv(DhGroundTile.keyZ(tile) * size, side));
 	}
 
@@ -47,12 +47,11 @@ public final class DhGroundGroupRule {
 	 * @param loaded      the part of it that has chunks loaded on the client (0 to 1)
 	 * @param awayUntil   ns: taken away for being loaded until then
 	 */
-	public static int decide(long now, boolean drawn, boolean building, boolean dirty, boolean shrinks, int pending, long dirtySince, double loaded, long awayUntil, boolean lowFps) {
+	public static int decide(long now, boolean drawn, boolean building, boolean dirty, boolean shrinks, int pending, long dirtySince, double loaded, long awayUntil) {
 		if (building) return NOTHING;
 		if (loaded >= LOADED || now < awayUntil) return drawn ? TAKE_AWAY : NOTHING;
 		if (!dirty) return NOTHING;
 		if (shrinks) return MAKE;
-		if (lowFps) return NOTHING;
 		if (pending > 0 && now - dirtySince < HOLD) return NOTHING;
 		return MAKE;
 	}

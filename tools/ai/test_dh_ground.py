@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule"]
+NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge"]
 PASS = FAIL = 0
 
 
@@ -105,37 +105,62 @@ public class Probe {
   System.out.println("VOID foot="+tv.foot(3,3)+" has="+tv.has(4,3)+","+tv.has(3,3)+" empty="+tv.empty()+" allEmpty="+new DhGroundTile(0,0,(short)63,(short)-64,hn,new short[64]).empty());
   short[] h1=hn.clone(); h1[DhGroundTile.at(0,5)]=70;
   System.out.println("VOID1 empty="+new DhGroundTile(0,0,(short)63,(short)-64,h1,new short[64]).empty());
-  // DH-B2-P2: TIERS. Keys with a tier there and back; parent and children agree; the middle of a tile of each tier
-  int keyBad=0; for(int tt=0;tt<3;tt++) for(int x=-3;x<=3;x++) for(int z=-3;z<=3;z++){ long kk=DhGroundTile.key(tt,x*1000-1,z*77+5);
+  // DH-B2-P2: TIERS (four, PL-025 7c). Keys with a tier there and back; parent and children agree; the middle of a tile of each tier
+  int keyBad=0; for(int tt=0;tt<4;tt++) for(int x=-3;x<=3;x++) for(int z=-3;z<=3;z++){ long kk=DhGroundTile.key(tt,x*1000-1,z*77+5);
    if(DhGroundTile.keyTier(kk)!=tt||DhGroundTile.keyX(kk)!=x*1000-1||DhGroundTile.keyZ(kk)!=z*77+5) keyBad++;
    if(tt>0) for(int c=0;c<4;c++){ if(DhGroundTile.parent(DhGroundTile.child(kk,c))!=kk) keyBad++; } }
   Set<Long> kids=new HashSet<>(); for(int c=0;c<4;c++) kids.add(DhGroundTile.child(DhGroundTile.key(2,-1,3),c));
-  System.out.println("TIERKEY bad="+keyBad+" kids="+kids.size()+" top="+(DhGroundTile.parent(DhGroundTile.key(2,0,0))==Long.MIN_VALUE)+" centre="+(int)DhGroundTile.centre(2,-1)+","+(int)DhGroundTile.centre(1,3)+" far="+(int)DhGroundLane.far(DhGroundTile.key(1,2,0),0,100)+","+(int)DhGroundLane.far(DhGroundTile.key(2,-1,-1),-10,-10));
-  // the lanes as configured by default: fine 12 x 6 tiles, coarse 7 km x 3.5 km, middle half that
-  double[] ah={12*128,3500,7000}, hf={6*128,1750,3500};
-  int twice2=0, overlap=0, holes2=0, multi=0, nearCoarse=0, farFine=0, most2=0, tierN0=0, tierN1=0, tierN2=0; boolean nearFirst=true;
+  System.out.println("TIERKEY bad="+keyBad+" kids="+kids.size()+" top="+(DhGroundTile.parent(DhGroundTile.key(3,0,0))==Long.MIN_VALUE)+" centre="+(int)DhGroundTile.centre(2,-1)+","+(int)DhGroundTile.centre(1,3)+" far="+(int)DhGroundLane.far(DhGroundTile.key(1,2,0),0,100)+","+(int)DhGroundLane.far(DhGroundTile.key(3,-1,-1),-10,-10)+" sizes="+DhGroundTile.size(0)+"/"+DhGroundTile.cell(0)+"/"+DhGroundTile.size(3)+"/"+DhGroundTile.cell(3));
+  // the lanes as configured by default: 0.5 x 0.3 km, 12 x 6 tiles of 128, 3.5 x 1.75 km, 7 x 3.5 km
+  double[] ah={500,12*128,3500,7000}, hf={300,6*128,1750,3500};
+  int twice2=0, overlap=0, holes2=0, multi=0, nearCoarse=0, farFine=0, most2=0; int[] tierN=new int[4]; boolean nearFirst=true;
+  List<long[]> lanes=new ArrayList<>(); List<double[]> at=new ArrayList<>();
   for(int deg=0;deg<360;deg+=7){ double ux=Math.cos(Math.toRadians(deg)), uz=Math.sin(Math.toRadians(deg)), x=-777.3+deg*13, z=4321.9-deg*7;
-   long[] w=DhGroundLane.tiers(x,z,250*ux,250*uz,ah,hf); Set<Long> set=new HashSet<>(); for(long kk:w) if(!set.add(kk)) twice2++; most2=Math.max(most2,w.length);
-   if(deg==0){ for(long kk:w){ int tt=DhGroundTile.keyTier(kk); if(tt==0) tierN0++; else if(tt==1) tierN1++; else tierN2++; } }
+   long[] w=DhGroundLane.tiers(x,z,250*ux,250*uz,ah,hf); lanes.add(w); at.add(new double[]{x,z}); Set<Long> set=new HashSet<>(); for(long kk:w) if(!set.add(kk)) twice2++; most2=Math.max(most2,w.length);
+   if(deg==0){ for(long kk:w) tierN[DhGroundTile.keyTier(kk)]++; }
    if(w.length>0&&DhGroundTile.keyTier(w[0])!=0) nearFirst=false;
    for(long kk:w){ for(long pp=DhGroundTile.parent(kk); pp!=Long.MIN_VALUE; pp=DhGroundTile.parent(pp)) if(set.contains(pp)) overlap++; }
-   for(double al=-300; al<=ah[2]-400; al+=37) for(double si=-(hf[2]-400); si<=hf[2]-400; si+=41){ double px=x+al*ux-si*uz, pz=z+al*uz+si*ux; int cov=0, tier=-1;
-     for(int tt=0;tt<3;tt++){ int sz=DhGroundTile.size(tt); if(set.contains(DhGroundTile.key(tt,(int)Math.floor(px/sz),(int)Math.floor(pz/sz)))){ cov++; tier=tt; } }
+   for(double al=-300; al<=ah[3]-400; al+=37) for(double si=-(hf[3]-400); si<=hf[3]-400; si+=41){ double px=x+al*ux-si*uz, pz=z+al*uz+si*ux; int cov=0, tier=-1;
+     for(int tt=0;tt<4;tt++){ int sz=DhGroundTile.size(tt); if(set.contains(DhGroundTile.key(tt,(int)Math.floor(px/sz),(int)Math.floor(pz/sz)))){ cov++; tier=tt; } }
      if(cov==0) holes2++; if(cov>1) multi++;
-     if(al>=0&&al<=ah[0]-100&&Math.abs(si)<=hf[0]-100&&tier!=0) nearCoarse++;
-     if((al>=ah[1]+800||Math.abs(si)>=hf[1]+800)&&tier!=2&&tier>=0) farFine++; } }
-  System.out.println("TIERS twice="+twice2+" overlap="+overlap+" holes="+holes2+" multi="+multi+" nearCoarse="+nearCoarse+" farFine="+farFine+" most="+most2+" boxes="+most2*64+" n="+tierN0+"/"+tierN1+"/"+tierN2+" nearFirst="+nearFirst+" still="+DhGroundLane.tiers(0,0,0,0,ah,hf).length);
-  // the fine tier alone (coarse lanes no bigger) gives what the one-tier lane gave
-  double[] same={14*128,14*128,14*128}, sameH={6*128,6*128,6*128}; long[] one=DhGroundLane.wanted(64,64,250,0,6,14), three=DhGroundLane.tiers(64,64,250,0,same,sameH);
-  Set<Long> a1=new HashSet<>(); for(long kk:one) a1.add(kk); int notFine=0; double cover=0; for(long kk:three){ int tt=DhGroundTile.keyTier(kk); cover+=Math.pow(DhGroundTile.size(tt)/128.0,2); if(tt==0&&!a1.contains(kk)) notFine++; }
+     if(al>=0&&al<=ah[0]-50&&Math.abs(si)<=hf[0]-50&&tier!=0) nearCoarse++;
+     if((al>=ah[2]+800||Math.abs(si)>=hf[2]+800)&&tier!=3&&tier>=0) farFine++; } }
+  System.out.println("TIERS twice="+twice2+" overlap="+overlap+" holes="+holes2+" multi="+multi+" nearCoarse="+nearCoarse+" farFine="+farFine+" most="+most2+" cells="+most2*64+" n="+tierN[0]+"/"+tierN[1]+"/"+tierN[2]+"/"+tierN[3]+" nearFirst="+nearFirst+" still="+DhGroundLane.tiers(0,0,0,0,ah,hf).length);
+  // the 128-block tier alone (the finest lane empty, the coarser no bigger) gives what the one-tier lane gave
+  double[] same={-1e6,14*128,14*128,14*128}, sameH={-1e6,6*128,6*128,6*128}; long[] one=DhGroundLane.wanted(64,64,250,0,6,14), three=DhGroundLane.tiers(64,64,250,0,same,sameH);
   int missing=0; Set<Long> s3=new HashSet<>(); for(long kk:three) s3.add(kk); for(long kk:one) if(!s3.contains(kk)) missing++;
-  System.out.println("ONETIER missing="+missing+" extraFine="+notFine);
+  System.out.println("ONETIER missing="+missing);
+  // MERGE: random tiles: every cell with ground in exactly one box, att its own top, the box's bottom no higher than the cell's, one kind a box
+  Random rg=new Random(11); int mBad=0, mBoxes=0, mCells=0;
+  for(int rep=0;rep<3000;rep++){ int nn=8; int[] top=new int[64], bot=new int[64], kind=new int[64]; boolean[] hh=new boolean[64]; int flat=rg.nextInt(4);
+   for(int c=0;c<64;c++){ hh[c]=rg.nextInt(12)!=0; top[c]=flat==0?64:60+rg.nextInt(flat*2+1); bot[c]=top[c]-2-rg.nextInt(5); kind[c]=rg.nextInt(flat+1)==0?0:rg.nextInt(3); if(hh[c]) mCells++; }
+   int[] mb=DhGroundMerge.merge(nn,top,bot,kind,hh); int[] cov=new int[64]; mBoxes+=mb.length/6;
+   for(int bq=0;bq<mb.length;bq+=6){ for(int i=mb[bq];i<mb[bq+2];i++) for(int j=mb[bq+1];j<mb[bq+3];j++){ int c=i*nn+j; cov[c]++; if(!hh[c]||top[c]!=mb[bq+4]||bot[c]<mb[bq+5]||kind[c]!=kind[mb[bq]*nn+mb[bq+1]]) mBad++; }
+    int low=Integer.MAX_VALUE; for(int i=mb[bq];i<mb[bq+2];i++) for(int j=mb[bq+1];j<mb[bq+3];j++) low=Math.min(low,bot[i*nn+j]); if(low!=mb[bq+5]) mBad++; }
+   for(int c=0;c<64;c++) if(hh[c]?cov[c]!=1:cov[c]!=0) mBad++; }
+  int[] allSame=new int[64]; Arrays.fill(allSame,70); boolean[] allHas=new boolean[64]; Arrays.fill(allHas,true);
+  System.out.println("MERGE bad="+mBad+" fewer="+(mBoxes<mCells)+" one="+(DhGroundMerge.merge(8,allSame,allSame.clone(),new int[64],allHas).length/6)+" round="+DhGroundMerge.round(-5,4)+","+DhGroundMerge.round(67,4)+","+DhGroundMerge.step(0)+DhGroundMerge.step(1)+DhGroundMerge.step(2)+DhGroundMerge.step(3));
+  // BOXES: the default lanes over three kinds of land (sea, plain, mountains), 52 headings: boxes after merging, as DhGroundDraw makes them
+  StringBuilder bx=new StringBuilder(); int[] wb=new int[3];
+  for(int land=0;land<3;land++){ for(int hd=0;hd<lanes.size();hd++){ int total=0;
+    for(long kk:lanes.get(hd)){ int tt=DhGroundTile.keyTier(kk), tx=DhGroundTile.keyX(kk), tz=DhGroundTile.keyZ(kk), step=DhGroundMerge.step(tt);
+     short[] hs=new short[100]; for(int i=-1;i<=8;i++) for(int j=-1;j<=8;j++){ double wx=DhGroundTile.middle(tt,tx,i), wz=DhGroundTile.middle(tt,tz,j);
+      double y= land==0? 40 : land==1? 66+3*Math.sin(wx/300)*Math.cos(wz/250)+1.2*Math.sin(wx/41+wz/53) : 95+55*Math.sin(wx/400)*Math.cos(wz/350)+14*Math.sin(wx/97+wz/131);
+      hs[DhGroundTile.at(i,j)]=(short)Math.floor(y); }
+     DhGroundTile tl=new DhGroundTile(tt,tx,tz,(short)63,(short)-64,hs,new short[64]);
+     int[] top=new int[64], bot=new int[64], kind=new int[64]; boolean[] hh=new boolean[64];
+     for(int i=0;i<8;i++) for(int j=0;j<8;j++){ int c=i*8+j; hh[c]=true; int y=tl.height(i,j), f=tl.foot(i,j);
+      double wx=DhGroundTile.middle(tt,tx,i), wz=DhGroundTile.middle(tt,tz,j); int biome=(int)(Math.floorMod((long)Math.floor(wx/1500)*31+(long)Math.floor(wz/1500)*17,3));
+      if(y<63){ top[c]=63; bot[c]=Math.min(f,61); kind[c]=9; } else { top[c]=DhGroundMerge.round(y,step); bot[c]=Math.min(f,top[c]-2); kind[c]=biome; } }
+     total+=DhGroundMerge.merge(8,top,bot,kind,hh).length/6; }
+    wb[land]=Math.max(wb[land],total); } }
+  System.out.println("BOXES sea="+wb[0]+" plain="+wb[1]+" mountains="+wb[2]);
   // DH-B2-P1/P2: GROUPS. What to do with a group; its cell; at most 64 groups for the default lanes
   long T=1_000_000_000L; StringBuilder gr=new StringBuilder();
-  int[] dec={ DhGroundGroupRule.decide(10*T,true,true,true,true,0,0,0,0,false), DhGroundGroupRule.decide(10*T,true,false,false,false,0,0,0.6,0,false), DhGroundGroupRule.decide(10*T,false,false,true,false,0,0,0.6,0,false),
-   DhGroundGroupRule.decide(10*T,true,false,false,false,0,0,0,20*T,false), DhGroundGroupRule.decide(10*T,true,false,false,false,0,0,0,0,false), DhGroundGroupRule.decide(10*T,true,false,true,true,0,10*T,0,0,true),
-   DhGroundGroupRule.decide(10*T,false,false,true,false,0,10*T,0,0,true), DhGroundGroupRule.decide(10*T,false,false,true,false,3,10*T-T/2,0,0,false), DhGroundGroupRule.decide(10*T,false,false,true,false,3,9*T,0,0,false),
-   DhGroundGroupRule.decide(10*T,false,false,true,false,0,10*T,0,0,false), DhGroundGroupRule.decide(10*T,true,false,true,false,0,10*T,0.49,9*T,false) };
+  int[] dec={ DhGroundGroupRule.decide(10*T,true,true,true,true,0,0,0,0), DhGroundGroupRule.decide(10*T,true,false,false,false,0,0,0.6,0), DhGroundGroupRule.decide(10*T,false,false,true,false,0,0,0.6,0),
+   DhGroundGroupRule.decide(10*T,true,false,false,false,0,0,0,20*T), DhGroundGroupRule.decide(10*T,true,false,false,false,0,0,0,0), DhGroundGroupRule.decide(10*T,true,false,true,true,0,10*T,0,0),
+   DhGroundGroupRule.decide(10*T,false,false,true,false,0,10*T,0,0), DhGroundGroupRule.decide(10*T,false,false,true,false,3,10*T-T/2,0,0), DhGroundGroupRule.decide(10*T,false,false,true,false,3,9*T,0,0),
+   DhGroundGroupRule.decide(10*T,false,false,true,false,0,10*T,0,0), DhGroundGroupRule.decide(10*T,true,false,true,false,0,10*T,0.49,9*T) };
   for(int dd:dec) gr.append(dd);
   long c0=DhGroundGroupRule.cell(DhGroundTile.key(0,7,-1)), c2=DhGroundGroupRule.cell(DhGroundTile.key(2,3,5));
   int mostCells=0; for(int deg=0;deg<360;deg+=7){ double ux=Math.cos(Math.toRadians(deg)), uz=Math.sin(Math.toRadians(deg)); Set<Long> cells=new HashSet<>();
@@ -175,10 +200,13 @@ MUTATIONS = [
     ("a split tile is drawn too", "		if (split(key)) {\n				for", "		if (split(key)) { emit2(key, n);\n				for", "DhGroundLane", "TIERS"),
     ("children laid out wrongly", "return key(t - 1, keyX(key) * 2 + (k & 1), keyZ(key) * 2 + (k >> 1));", "return key(t - 1, keyX(key) * 2 + (k & 1), keyZ(key) * 2 + (k & 1));", "DhGroundTile", "TIERKEY"),
     ("tile x read without its sign", "return (int) (key << 64 - 2 * COORD_BITS >> 64 - COORD_BITS);", "return (int) (key << 64 - 2 * COORD_BITS >>> 64 - COORD_BITS);", "DhGroundTile", "TIERKEY"),
+    ("merged across a change of top", "while (e < n && has[i * n + e] && top[i * n + e] == top[c] && kind[i * n + e] == kind[c]) e++;", "while (e < n && has[i * n + e] && kind[i * n + e] == kind[c]) e++;", "DhGroundMerge", "MERGE"),
+    ("a row's box goes on under a run of another span", "if (b >= 0 && openEnd[j] == e && out[6 * b + 4] == top[c]", "if (b >= 0 && out[6 * b + 4] == top[c]", "DhGroundMerge", "MERGE"),
+    ("a merged box's bottom is its first cell's", "for (int k = j + 1; k < e; k++) low = Math.min(low, bottom[i * n + k]);", "", "DhGroundMerge", "MERGE"),
+    ("nothing merged down the rows", "if (b >= 0 && openEnd[j] == e", "if (false && b >= 0 && openEnd[j] == e", "DhGroundMerge", "BOXES"),
     ("a group is made before it is full or the time is up", "if (pending > 0 && now - dirtySince < HOLD) return NOTHING;", "", "DhGroundGroupRule", "GROUPS"),
     ("loaded chunks under a group do not take it away", "if (loaded >= LOADED || now < awayUntil) return drawn ? TAKE_AWAY : NOTHING;", "if (now < awayUntil) return drawn ? TAKE_AWAY : NOTHING;", "DhGroundGroupRule", "GROUPS"),
     ("no hysteresis: made again at once after being taken away", "if (loaded >= LOADED || now < awayUntil)", "if (loaded >= LOADED)", "DhGroundGroupRule", "GROUPS"),
-    ("low frames hold back taking away too", "		if (shrinks) return MAKE;\n		if (lowFps) return NOTHING;", "		if (lowFps) return NOTHING;\n		if (shrinks) return MAKE;", "DhGroundGroupRule", "GROUPS"),
     ("making anew counts as one operation", "drawn ? 2 : 1;", "1;", "DhGroundGroupRule", "GROUPS"),
     ("cells by tile, not by place (tiers apart)", "Math.floorDiv(DhGroundTile.keyX(tile) * size, side), Math.floorDiv(DhGroundTile.keyZ(tile) * size, side)", "Math.floorDiv(DhGroundTile.keyX(tile), 8), Math.floorDiv(DhGroundTile.keyZ(tile), 8)", "DhGroundGroupRule", "GROUPS"),
     ("an idle client saves up without end", "double most = perSecond * 2.0;", "double most = perSecond * 2000.0;", "DhGroundBudget", "BUDGET"),
@@ -239,10 +267,12 @@ def verdicts(out):
         "TILE": f("TILE", "x") == "-5" and f("TILE", "z") == "7" and f("TILE", "x2") == "-536870912" and f("TILE", "z2") == "536870911" and f("TILE", "key") == "true"
         and f("TILE", "middle") == "-632,376,-8" and f("TILE", "foot") == "38,-64,28,68" and f("TILE", "slots") == "3" and f("TILE", "last") == "99",
         "SHAPE": f("SHAPE", "threw") == "true",
-        "GROUPS": f("GROUPS", "decide") == "02020100111" and f("GROUPS", "ops") == "1210" and f("GROUPS", "cell") == "0,-1,0,1" and num("GROUPS", "cells") <= 64,
-        "TIERKEY": f("TIERKEY", "bad") == "0" and f("TIERKEY", "kids") == "4" and f("TIERKEY", "top") == "true" and f("TIERKEY", "centre") == "-256,896" and f("TIERKEY", "far") == "512,0",
+        "GROUPS": f("GROUPS", "decide") == "02020110111" and f("GROUPS", "ops") == "1210" and f("GROUPS", "cell") == "0,-1,0,1" and num("GROUPS", "cells") <= 64,
+        "TIERKEY": f("TIERKEY", "bad") == "0" and f("TIERKEY", "kids") == "4" and f("TIERKEY", "top") == "true" and f("TIERKEY", "centre") == "-128,448" and f("TIERKEY", "far") == "256,0" and f("TIERKEY", "sizes") == "64/8/512/64",
         "TIERS": f("TIERS", "twice") == "0" and f("TIERS", "overlap") == "0" and f("TIERS", "holes") == "0" and f("TIERS", "multi") == "0" and f("TIERS", "nearCoarse") == "0" and f("TIERS", "farFine") == "0"
-        and num("TIERS", "boxes") <= 45000 and f("TIERS", "nearFirst") == "true" and f("TIERS", "still") == "0",
+        and f("TIERS", "nearFirst") == "true" and f("TIERS", "still") == "0",
+        "MERGE": f("MERGE", "bad") == "0" and f("MERGE", "fewer") == "true" and f("MERGE", "one") == "1" and f("MERGE", "round") == "-8,64,1244",
+        "BOXES": num("BOXES", "sea") <= 27000 and num("BOXES", "plain") <= 27000 and num("BOXES", "mountains") <= 27000,
         "ONETIER": f("ONETIER", "missing") == "0",
         "VOID": f("VOID", "foot") == "68" and f("VOID", "has") == "false,true" and f("VOID", "empty") == "false" and f("VOID", "allEmpty") == "true" and f("VOID1", "empty") == "false",
     }
@@ -268,10 +298,12 @@ if out is not None:
         "BUDGET": "a second's worth at once, then at the rate, never more than two seconds' worth saved up; a clock that steps back gives nothing",
         "TILE": "tile keys there and back (negative, extreme), the middle of a cell, how far down a cell is drawn (never below the world)",
         "SHAPE": "a tile of the wrong size is refused",
-        "GROUPS": "DH-B2-P1/P2: a group is made when full or 1 s on, at once when smaller, never while frames are low unless smaller; taken away (and kept away) where chunks are loaded; costs; cells of 1024 blocks across tiers; at most 64 groups (52 headings)",
+        "GROUPS": "DH-B2-P1/P2: a group is made when full or 1 s on, at once when smaller; taken away (and kept away) where chunks are loaded; costs; cells of 1024 blocks across tiers; at most 64 groups (52 headings)",
         "TIERKEY": "DH-B2-P2: keys with a tier there and back (negative too); parent of each child; tile middles and distance to a tile of each tier",
-        "TIERS": "DH-B2-P2: three tiers, 52 headings: no tile twice, none inside another, every place of the far lane covered exactly once, the fine lane all fine, beyond the middle lane all coarse; at most 45 000 boxes; nearest (fine) first",
-        "ONETIER": "DH-B2-P2: with the coarser lanes no bigger, every tile the one-tier lane had is still had at the fine tier",
+        "TIERS": "DH-B2-P2: four tiers, 52 headings: no tile twice, none inside another, every place of the far lane covered exactly once, the finest lane all finest, beyond the third lane all coarsest; nearest (finest) first",
+        "MERGE": "DH-B2-P2: merged boxes: every cell with ground in exactly one box at its own top, bottom the lowest of its cells, one kind a box; fewer boxes than cells; rounding steps",
+        "BOXES": "DH-B2-P2: default lanes, 52 headings, sea / plain / mountains: at most 27 000 boxes after merging (the same as before P2)",
+        "ONETIER": "DH-B2-P2: with the finest lane empty and the coarser no bigger, every tile the one-tier lane had is still had at the 128 tier",
         "VOID": "a cell without ground is known as such; the one next to it is not drawn down to the world's floor for it; a tile with none at all is empty",
     }
     for k, text in names.items():
