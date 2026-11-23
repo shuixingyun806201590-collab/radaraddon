@@ -4,7 +4,7 @@ import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.NetworkEvent;
 
-/** S2C: tiles of rough ground a client asked for, and the world they are of (a client that has left it drops them). */
+/** S2C: tiles of rough ground a client asked for, and the world they are of (a client that has left it drops them). v2 (DH-B2-P2): each with its tier. */
 public final class DhGroundTilesPacket {
 	public static final int MOST = 8;
 	/** The world's name, hashed ({@code dimension().location().hashCode()}). */
@@ -22,6 +22,7 @@ public final class DhGroundTilesPacket {
 		b.writeByte(n);
 		for (int i = 0; i < n; i++) {
 			DhGroundTile t = m.tiles[i];
+			b.writeByte(t.tier);
 			b.writeVarInt(t.tx);
 			b.writeVarInt(t.tz);
 			b.writeShort(t.sea);
@@ -36,12 +37,13 @@ public final class DhGroundTilesPacket {
 		if (n > MOST) throw new IllegalArgumentException("rough ground tiles sent " + n);
 		DhGroundTile[] tiles = new DhGroundTile[n];
 		for (int i = 0; i < n; i++) {
-			int tx = b.readVarInt(), tz = b.readVarInt();
+			int tier = b.readUnsignedByte(), tx = b.readVarInt(), tz = b.readVarInt();
+			if (tier >= DhGroundTile.TIERS) throw new IllegalArgumentException("rough ground tier " + tier);
 			short sea = b.readShort(), floor = b.readShort();
 			short[] heights = new short[DhGroundTile.LATTICE * DhGroundTile.LATTICE], biomes = new short[DhGroundTile.N * DhGroundTile.N];
 			for (int k = 0; k < heights.length; k++) heights[k] = b.readShort();
 			for (int k = 0; k < biomes.length; k++) biomes[k] = b.readShort();
-			tiles[i] = new DhGroundTile(tx, tz, sea, floor, heights, biomes);
+			tiles[i] = new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes);
 		}
 		return new DhGroundTilesPacket(world, tiles);
 	}

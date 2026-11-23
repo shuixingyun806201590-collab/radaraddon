@@ -91,7 +91,7 @@ public class Probe {
   for(int i=1;i<=30;i++) r.sample(i*S, i*5L, i<=20? i*2L : 40L); double[] rr=r.perSecond(); r.forget(); r.sample(31*S,999,999); double[] rf=r.perSecond();
   System.out.println(String.format(Locale.ROOT,"RATE none=%.0f one=%.0f a=%.1f b=%.1f forgot=%.0f", r0[0], r1[0], rr[0], rr[1], rf[0]));
   // TILE
-  long k=DhGroundTile.key(-5,7), k2=DhGroundTile.key(Integer.MIN_VALUE,Integer.MAX_VALUE);
+  long k=DhGroundTile.key(-5,7), k2=DhGroundTile.key(-(1<<29),(1<<29)-1);
   short[] h=new short[DhGroundTile.LATTICE*DhGroundTile.LATTICE]; Arrays.fill(h,(short)70); h[DhGroundTile.at(3,4)]=90; h[DhGroundTile.at(2,4)]=40; h[DhGroundTile.at(-1,0)]=-63; h[DhGroundTile.at(8,7)]=30;
   DhGroundTile tile=new DhGroundTile(-5,7,(short)63,(short)-64,h,new short[64]);
   System.out.println("TILE x="+DhGroundTile.keyX(k)+" z="+DhGroundTile.keyZ(k)+" x2="+DhGroundTile.keyX(k2)+" z2="+DhGroundTile.keyZ(k2)+" key="+(tile.key()==k)+" middle="+DhGroundTile.middle(-5,0)+","+DhGroundTile.middle(2,7)+","+DhGroundTile.middle(0,-1)
@@ -103,6 +103,31 @@ public class Probe {
   System.out.println("VOID foot="+tv.foot(3,3)+" has="+tv.has(4,3)+","+tv.has(3,3)+" empty="+tv.empty()+" allEmpty="+new DhGroundTile(0,0,(short)63,(short)-64,hn,new short[64]).empty());
   short[] h1=hn.clone(); h1[DhGroundTile.at(0,5)]=70;
   System.out.println("VOID1 empty="+new DhGroundTile(0,0,(short)63,(short)-64,h1,new short[64]).empty());
+  // DH-B2-P2: TIERS. Keys with a tier there and back; parent and children agree; the middle of a tile of each tier
+  int keyBad=0; for(int tt=0;tt<3;tt++) for(int x=-3;x<=3;x++) for(int z=-3;z<=3;z++){ long kk=DhGroundTile.key(tt,x*1000-1,z*77+5);
+   if(DhGroundTile.keyTier(kk)!=tt||DhGroundTile.keyX(kk)!=x*1000-1||DhGroundTile.keyZ(kk)!=z*77+5) keyBad++;
+   if(tt>0) for(int c=0;c<4;c++){ if(DhGroundTile.parent(DhGroundTile.child(kk,c))!=kk) keyBad++; } }
+  Set<Long> kids=new HashSet<>(); for(int c=0;c<4;c++) kids.add(DhGroundTile.child(DhGroundTile.key(2,-1,3),c));
+  System.out.println("TIERKEY bad="+keyBad+" kids="+kids.size()+" top="+(DhGroundTile.parent(DhGroundTile.key(2,0,0))==Long.MIN_VALUE)+" centre="+(int)DhGroundTile.centre(2,-1)+","+(int)DhGroundTile.centre(1,3)+" far="+(int)DhGroundLane.far(DhGroundTile.key(1,2,0),0,100)+","+(int)DhGroundLane.far(DhGroundTile.key(2,-1,-1),-10,-10));
+  // the lanes as configured by default: fine 12 x 6 tiles, coarse 7 km x 3.5 km, middle half that
+  double[] ah={12*128,3500,7000}, hf={6*128,1750,3500};
+  int twice2=0, overlap=0, holes2=0, multi=0, nearCoarse=0, farFine=0, most2=0, tierN0=0, tierN1=0, tierN2=0; boolean nearFirst=true;
+  for(int deg=0;deg<360;deg+=7){ double ux=Math.cos(Math.toRadians(deg)), uz=Math.sin(Math.toRadians(deg)), x=-777.3+deg*13, z=4321.9-deg*7;
+   long[] w=DhGroundLane.tiers(x,z,250*ux,250*uz,ah,hf); Set<Long> set=new HashSet<>(); for(long kk:w) if(!set.add(kk)) twice2++; most2=Math.max(most2,w.length);
+   if(deg==0){ for(long kk:w){ int tt=DhGroundTile.keyTier(kk); if(tt==0) tierN0++; else if(tt==1) tierN1++; else tierN2++; } }
+   if(w.length>0&&DhGroundTile.keyTier(w[0])!=0) nearFirst=false;
+   for(long kk:w){ for(long pp=DhGroundTile.parent(kk); pp!=Long.MIN_VALUE; pp=DhGroundTile.parent(pp)) if(set.contains(pp)) overlap++; }
+   for(double al=-300; al<=ah[2]-400; al+=37) for(double si=-(hf[2]-400); si<=hf[2]-400; si+=41){ double px=x+al*ux-si*uz, pz=z+al*uz+si*ux; int cov=0, tier=-1;
+     for(int tt=0;tt<3;tt++){ int sz=DhGroundTile.size(tt); if(set.contains(DhGroundTile.key(tt,(int)Math.floor(px/sz),(int)Math.floor(pz/sz)))){ cov++; tier=tt; } }
+     if(cov==0) holes2++; if(cov>1) multi++;
+     if(al>=0&&al<=ah[0]-100&&Math.abs(si)<=hf[0]-100&&tier!=0) nearCoarse++;
+     if((al>=ah[1]+800||Math.abs(si)>=hf[1]+800)&&tier!=2&&tier>=0) farFine++; } }
+  System.out.println("TIERS twice="+twice2+" overlap="+overlap+" holes="+holes2+" multi="+multi+" nearCoarse="+nearCoarse+" farFine="+farFine+" most="+most2+" boxes="+most2*64+" n="+tierN0+"/"+tierN1+"/"+tierN2+" nearFirst="+nearFirst+" still="+DhGroundLane.tiers(0,0,0,0,ah,hf).length);
+  // the fine tier alone (coarse lanes no bigger) gives what the one-tier lane gave
+  double[] same={14*128,14*128,14*128}, sameH={6*128,6*128,6*128}; long[] one=DhGroundLane.wanted(64,64,250,0,6,14), three=DhGroundLane.tiers(64,64,250,0,same,sameH);
+  Set<Long> a1=new HashSet<>(); for(long kk:one) a1.add(kk); int notFine=0; double cover=0; for(long kk:three){ int tt=DhGroundTile.keyTier(kk); cover+=Math.pow(DhGroundTile.size(tt)/128.0,2); if(tt==0&&!a1.contains(kk)) notFine++; }
+  int missing=0; Set<Long> s3=new HashSet<>(); for(long kk:three) s3.add(kk); for(long kk:one) if(!s3.contains(kk)) missing++;
+  System.out.println("ONETIER missing="+missing+" extraFine="+notFine);
   boolean threw=false; try{ new DhGroundTile(0,0,(short)0,(short)0,new short[99],new short[64]); }catch(IllegalArgumentException e){ threw=true; }
   System.out.println("SHAPE threw="+threw);
  } }
@@ -128,6 +153,13 @@ MUTATIONS = [
     ("a tile with ground does not end a run of groundless ones", "			groundless = 0;\n			return;", "			return;", "DhGroundQuiet", "QUIET"),
     ("rate a second counted wrongly", "double seconds = (at[head] - at[oldest]) / 1e9;", "double seconds = (at[head] - at[oldest]) / 1e9 + 1;", "DhGroundRate", "RATE"),
     ("rate from the first sample ever, not the last ten seconds", "int oldest = (head - (filled - 1) + ring.length) % ring.length;", "int oldest = (head - (filled - 1) + ring.length) % ring.length; if (filled == ring.length) return new double[] {7.5, 2, 0};", "DhGroundRate", "RATE"),
+    # (not mutated: "split only by its own lane" and "top tiles only by their own middles" are the same as the rule whenever the lanes
+    # grow with the tier, as DhGroundConfig makes them: a tile's middle in its lane puts its parent's middle in the parent's lane)
+    ("tiles are never split (all coarse)", "if (in(c) || split(c)) return true;", "if (false) return true;", "DhGroundLane", "TIERS"),
+    ("a split tile's four are not split further", "				for (int k = 0; k < 4; k++) emit(DhGroundTile.child(key, k), n);\n				return;", "				for (int k = 0; k < 4; k++) { long c = DhGroundTile.child(key, k); if (n[0] == keys.length) { keys = java.util.Arrays.copyOf(keys, n[0] * 2); ranked = java.util.Arrays.copyOf(ranked, n[0] * 2); } keys[n[0]] = c; ranked[n[0]] = n[0]; n[0]++; }\n				return;", "DhGroundLane", "TIERS"),
+    ("a split tile is drawn too", "		if (split(key)) {\n				for", "		if (split(key)) { emit2(key, n);\n				for", "DhGroundLane", "TIERS"),
+    ("children laid out wrongly", "return key(t - 1, keyX(key) * 2 + (k & 1), keyZ(key) * 2 + (k >> 1));", "return key(t - 1, keyX(key) * 2 + (k & 1), keyZ(key) * 2 + (k & 1));", "DhGroundTile", "TIERKEY"),
+    ("tile x read without its sign", "return (int) (key << 64 - 2 * COORD_BITS >> 64 - COORD_BITS);", "return (int) (key << 64 - 2 * COORD_BITS >>> 64 - COORD_BITS);", "DhGroundTile", "TIERKEY"),
     ("an idle client saves up without end", "double most = perSecond * 2.0;", "double most = perSecond * 2000.0;", "DhGroundBudget", "BUDGET"),
     ("nothing is taken from the allowance", "have -= 1;", "", "DhGroundBudget", "BUDGET"),
     ("a cell is not drawn down to a lower one next to it (gaps on a slope)", "if (has(i - 1, j)) low = Math.min(low, height(i - 1, j));", "", "DhGroundTile", "TILE"),
@@ -183,9 +215,13 @@ def verdicts(out):
         and f("QUIET", "g240later") == "true" and f("QUIET", "mixed") == "true" and f("QUIET", "idle") == "true" and f("QUIET", "silences") == "1",
         "RATE": f("RATE", "none") == "0" and f("RATE", "one") == "0" and f("RATE", "a") == "5.0" and f("RATE", "b") == "0.0" and f("RATE", "forgot") == "0",
         "BUDGET": f("BUDGET", "first") == "60" and f("BUDGET", "half") == "30" and f("BUDGET", "idle") == "120" and f("BUDGET", "back") == "0",
-        "TILE": f("TILE", "x") == "-5" and f("TILE", "z") == "7" and f("TILE", "x2") == "-2147483648" and f("TILE", "z2") == "2147483647" and f("TILE", "key") == "true"
+        "TILE": f("TILE", "x") == "-5" and f("TILE", "z") == "7" and f("TILE", "x2") == "-536870912" and f("TILE", "z2") == "536870911" and f("TILE", "key") == "true"
         and f("TILE", "middle") == "-632,376,-8" and f("TILE", "foot") == "38,-64,28,68" and f("TILE", "slots") == "3" and f("TILE", "last") == "99",
         "SHAPE": f("SHAPE", "threw") == "true",
+        "TIERKEY": f("TIERKEY", "bad") == "0" and f("TIERKEY", "kids") == "4" and f("TIERKEY", "top") == "true" and f("TIERKEY", "centre") == "-256,896" and f("TIERKEY", "far") == "512,0",
+        "TIERS": f("TIERS", "twice") == "0" and f("TIERS", "overlap") == "0" and f("TIERS", "holes") == "0" and f("TIERS", "multi") == "0" and f("TIERS", "nearCoarse") == "0" and f("TIERS", "farFine") == "0"
+        and num("TIERS", "boxes") <= 45000 and f("TIERS", "nearFirst") == "true" and f("TIERS", "still") == "0",
+        "ONETIER": f("ONETIER", "missing") == "0",
         "VOID": f("VOID", "foot") == "68" and f("VOID", "has") == "false,true" and f("VOID", "empty") == "false" and f("VOID", "allEmpty") == "true" and f("VOID1", "empty") == "false",
     }
 
@@ -210,6 +246,9 @@ if out is not None:
         "BUDGET": "a second's worth at once, then at the rate, never more than two seconds' worth saved up; a clock that steps back gives nothing",
         "TILE": "tile keys there and back (negative, extreme), the middle of a cell, how far down a cell is drawn (never below the world)",
         "SHAPE": "a tile of the wrong size is refused",
+        "TIERKEY": "DH-B2-P2: keys with a tier there and back (negative too); parent of each child; tile middles and distance to a tile of each tier",
+        "TIERS": "DH-B2-P2: three tiers, 52 headings: no tile twice, none inside another, every place of the far lane covered exactly once, the fine lane all fine, beyond the middle lane all coarse; at most 45 000 boxes; nearest (fine) first",
+        "ONETIER": "DH-B2-P2: with the coarser lanes no bigger, every tile the one-tier lane had is still had at the fine tier",
         "VOID": "a cell without ground is known as such; the one next to it is not drawn down to the world's floor for it; a tile with none at all is empty",
     }
     for k, text in names.items():

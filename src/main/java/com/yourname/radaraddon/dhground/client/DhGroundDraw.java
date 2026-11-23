@@ -110,7 +110,7 @@ public final class DhGroundDraw {
 	/** Has Distant Horizons draw this tile; the group's number, -1 when it could not, {@link #NOTHING} when the tile has no ground. Any thread. */
 	public static long show(Object level, DhGroundTile t, DhGroundLook[] looks) {
 		try {
-			int n = DhGroundTile.N, cell = DhGroundTile.CELL, x0 = t.tx * DhGroundTile.SIZE, z0 = t.tz * DhGroundTile.SIZE;
+			int n = DhGroundTile.N, cell = t.cell(), x0 = t.tx * t.size(), z0 = t.tz * t.size();
 			List<Object> boxes = new ArrayList<>(n * n);
 			for (int i = 0; i < n; i++) {
 				for (int j = 0; j < n; j++) {
@@ -133,7 +133,7 @@ public final class DhGroundDraw {
 				}
 			}
 			if (boxes.isEmpty()) return NOTHING;
-			Object group = createGroup.invoke(factory.get(null), "radaraddon:rough_ground_" + t.tx + "_" + t.tz, boxes);
+			Object group = createGroup.invoke(factory.get(null), "radaraddon:rough_ground_" + t.tier + "_" + t.tx + "_" + t.tz, boxes);
 			skyLight.invoke(group, 15);
 			blockLight.invoke(group, 0);
 			add.invoke(register.invoke(level), group);

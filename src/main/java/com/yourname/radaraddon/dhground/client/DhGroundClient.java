@@ -80,7 +80,7 @@ public final class DhGroundClient {
 	/** Goes up whenever everything is dropped: what was under way before that is not for this world any more. */
 	private static volatile int generation;
 	private static int tick, world;
-	private static long drawn, takenAway, asked, answered, dhHas, dhHasNot, dhUnknown, chunksThere, failed, nothing;
+	private static long drawn, takenAway, asked, answered, dhHas, dhHasNot, dhUnknown, chunksThere, failed, nothing, replaced;
 	/** Groups Distant Horizons would not take away again; and those that were not there to be taken away because their world had gone with them (counted on the thread that asks it). */
 	private static final java.util.concurrent.atomic.AtomicLong notTakenAway = new java.util.concurrent.atomic.AtomicLong(), goneWithWorld = new java.util.concurrent.atomic.AtomicLong();
 	/** Distant Horizons' handle of the world that was dropped last: for boxes that were being made at that moment. */
@@ -132,8 +132,7 @@ public final class DhGroundClient {
 		Camera camera = mc.gameRenderer.getMainCamera();
 		Vec3 at = camera.isInitialized() ? camera.getPosition() : mc.player.position();
 		MOTION.add(now, at.x, at.z);
-		int half = DhGroundConfig.half(), ahead = DhGroundConfig.ahead();
-		if (tick % 10 == 0) sweep(now, at.x, at.z, ahead, mc.options.getEffectiveRenderDistance());
+		if (tick % 10 == 0) sweep(now, at.x, at.z, mc.options.getEffectiveRenderDistance());
 		if (tick % 20 == 0) {
 			watch(now);
 			RATE.sample(now, asked, answered, drawn, takenAway, dhHas);
@@ -142,7 +141,18 @@ public final class DhGroundClient {
 		if (MOTION.speed() < DhGroundConfig.minSpeed() || (tick & 1) != 0) return;
 		// (a world with a roof has no ground in this sense, and the server would not answer: see DhGroundMaker)
 		if (level.dimensionType().hasCeiling() || !QUIET.may(now)) return;
-		long[] lane = DhGroundLane.wanted(at.x, at.z, MOTION.vx, MOTION.vz, half, ahead);
+		double[] ahead = new double[DhGroundTile.TIERS], half = new double[DhGroundTile.TIERS];
+		for (int t = 0; t < DhGroundTile.TIERS; t++) {
+			ahead[t] = DhGroundConfig.tierAhead(t);
+			half[t] = DhGroundConfig.tierHalf(t);
+		}
+		long[] lane = DhGroundLane.tiers(at.x, at.z, MOTION.vx, MOTION.vz, ahead, half);
+		// (DH-B2-P2: what another tier covers now goes, once what covers it is drawn: see replace)
+		if (tick % 10 == 0) {
+			java.util.HashSet<Long> wanted = new java.util.HashSet<>(lane.length * 2);
+			for (long key : lane) wanted.add(key);
+			replace(wanted);
+		}
 		long[] ask = new long[DhGroundAskPacket.MOST];
 		int asks = 0, looking = 0, owed = 0;
 		for (DhGroundShown s : TILES.values()) {
@@ -262,16 +272,60 @@ public final class DhGroundClient {
 		}
 	}
 
+	/**
+	 * DH-B2-P2: a tile not wanted any more because tiles of another tier are wanted where it is (coarse ones split as one
+	 * comes nearer, fine ones under a coarse one after a turn) is taken away: at once when it is not drawn, and when it is,
+	 * only once everything that covers it is drawn (or has real ground), so that no hole opens meanwhile.
+	 */
+	private static void replace(java.util.Set<Long> wanted) {
+		for (Iterator<Map.Entry<Long, DhGroundShown>> it = TILES.entrySet().iterator(); it.hasNext(); ) {
+			Map.Entry<Long, DhGroundShown> e = it.next();
+			if (wanted.contains(e.getKey())) continue;
+			int c = cover(e.getKey(), wanted);
+			DhGroundShown s = e.getValue();
+			if (c < 0 || s.state == DhGroundShown.SHOWN && c == 0) continue;
+			away(s);
+			it.remove();
+			replaced++;
+		}
+	}
+
+	/** Is this tile drawn (or has real ground)? */
+	private static boolean ready(long key) {
+		DhGroundShown s = TILES.get(key);
+		return s != null && (s.state == DhGroundShown.SHOWN || s.state == DhGroundShown.REAL);
+	}
+
+	/** Is the place of this tile covered by wanted tiles of other tiers: 1 all drawn, 0 not all drawn yet, -1 not (wholly) covered. */
+	private static int cover(long key, java.util.Set<Long> wanted) {
+		for (long p = DhGroundTile.parent(key); p != Long.MIN_VALUE; p = DhGroundTile.parent(p)) if (wanted.contains(p)) return ready(p) ? 1 : 0;
+		return below(key, wanted);
+	}
+
+	private static int below(long key, java.util.Set<Long> wanted) {
+		if (DhGroundTile.keyTier(key) == 0) return -1;
+		int r = 1;
+		for (int k = 0; k < 4; k++) {
+			long c = DhGroundTile.child(key, k);
+			int b = wanted.contains(c) ? (ready(c) ? 1 : 0) : below(c, wanted);
+			if (b < 0) return -1;
+			r = Math.min(r, b);
+		}
+		return r;
+	}
+
 	/** Tiles left far behind are forgotten; drawn ones where chunks have come are taken away, and Distant Horizons is asked now and then whether it has terrain of its own there by now. */
-	private static void sweep(long now, double x, double z, int ahead, int viewChunks) {
-		int far = ahead + 4, near = viewChunks * 16 / DhGroundTile.SIZE + 1, n = 0;
+	private static void sweep(long now, double x, double z, int viewChunks) {
+		// (blocks: past the far tier's lane and two of its tiles; within the client's own view distance)
+		double far = DhGroundConfig.tierAhead(DhGroundTile.TIERS - 1) + 2 * DhGroundTile.size(DhGroundTile.TIERS - 1), near = viewChunks * 16;
+		int n = 0;
 		// the drawn tiles nearest to where one is that have not been asked about for a while: Distant Horizons makes its own terrain outwards from there
 		long[] again = new long[LOOK_A_SWEEP];
-		int[] againAway = new int[LOOK_A_SWEEP];
+		double[] againAway = new double[LOOK_A_SWEEP];
 		for (Iterator<Map.Entry<Long, DhGroundShown>> it = TILES.entrySet().iterator(); it.hasNext(); ) {
 			Map.Entry<Long, DhGroundShown> e = it.next();
 			DhGroundShown s = e.getValue();
-			int away = DhGroundLane.away(e.getKey(), x, z);
+			double away = DhGroundLane.far(e.getKey(), x, z);
 			if (away > far) {
 				away(s);
 				it.remove();
@@ -298,14 +352,15 @@ public final class DhGroundClient {
 		}
 	}
 
-	/** Are this tile's chunks loaded on the client? Five of its 64 are looked at; three there, and it is taken to have real ground. */
+	/** Are this tile's chunks loaded on the client? Five are looked at (the middle, and one in each corner's eighth); three there, and it is taken to have real ground. */
 	private static boolean chunks(long key) {
-		int cx = DhGroundTile.keyX(key) * (DhGroundTile.SIZE / 16), cz = DhGroundTile.keyZ(key) * (DhGroundTile.SIZE / 16), n = 0;
-		if (level.getChunkSource().hasChunk(cx + 4, cz + 4)) n++;
-		if (level.getChunkSource().hasChunk(cx + 1, cz + 1)) n++;
-		if (level.getChunkSource().hasChunk(cx + 6, cz + 1)) n++;
-		if (level.getChunkSource().hasChunk(cx + 1, cz + 6)) n++;
-		if (level.getChunkSource().hasChunk(cx + 6, cz + 6)) n++;
+		int side = DhGroundTile.size(DhGroundTile.keyTier(key)) / 16, cx = DhGroundTile.keyX(key) * side, cz = DhGroundTile.keyZ(key) * side, n = 0;
+		int mid = side / 2, lo = side / 8, hi = side * 6 / 8;
+		if (level.getChunkSource().hasChunk(cx + mid, cz + mid)) n++;
+		if (level.getChunkSource().hasChunk(cx + lo, cz + lo)) n++;
+		if (level.getChunkSource().hasChunk(cx + hi, cz + lo)) n++;
+		if (level.getChunkSource().hasChunk(cx + lo, cz + hi)) n++;
+		if (level.getChunkSource().hasChunk(cx + hi, cz + hi)) n++;
 		return n >= 3;
 	}
 
@@ -327,7 +382,7 @@ public final class DhGroundClient {
 	private static void look(long key, DhGroundShown s) {
 		s.looking = true;
 		Object dh = dhLevel;
-		int g = generation, x = DhGroundTile.keyX(key) * DhGroundTile.SIZE + DhGroundTile.SIZE / 2, z = DhGroundTile.keyZ(key) * DhGroundTile.SIZE + DhGroundTile.SIZE / 2;
+		int tier = DhGroundTile.keyTier(key), g = generation, x = (int) Math.floor(DhGroundTile.centre(tier, DhGroundTile.keyX(key))), z = (int) Math.floor(DhGroundTile.centre(tier, DhGroundTile.keyZ(key)));
 		if (looker == null) looker = thread("radaraddon-dh-ground-look");
 		looker.execute(() -> {
 			if (g != generation) return;
@@ -434,14 +489,19 @@ public final class DhGroundClient {
 		loggedDrawn = drawn;
 		if (!busy) return;
 		int owed = 0, shown = 0;
-		for (DhGroundShown s : TILES.values()) {
+		int[] byTier = new int[DhGroundTile.TIERS];
+		for (Map.Entry<Long, DhGroundShown> e : TILES.entrySet()) {
+			DhGroundShown s = e.getValue();
 			if (s.state == DhGroundShown.ASKED) owed++;
-			else if (s.state == DhGroundShown.SHOWN && s.group >= 0) shown++;
+			else if (s.state == DhGroundShown.SHOWN && s.group >= 0) {
+				shown++;
+				byTier[DhGroundTile.keyTier(e.getKey())]++;
+			}
 		}
 		double[] r = RATE.perSecond();
 		String why = level != null && level.dimensionType().hasCeiling() ? "; a world with a roof: nothing asked" : QUIET.quiet(now) ? "; not asking: no answers (or none with ground) for 10 s" : "";
-		RadarAddonMod.LOGGER.info(String.format(Locale.ROOT, "[DhGround] %.0f b/s; a second over 10 s: asked %.1f, answered %.1f, drawn %.1f, taken away %.1f, DH had terrain %.1f; now drawn %d, owed by the server %d; silent %d times; DH gave up %d; DH-known %.0f%%%s",
-			MOTION.speed(), r[0], r[1], r[2], r[3], r[4], shown, owed, QUIET.silences, lookGivenUp, known * 100, why));
+		RadarAddonMod.LOGGER.info(String.format(Locale.ROOT, "[DhGround] %.0f b/s; a second over 10 s: asked %.1f, answered %.1f, drawn %.1f, taken away %.1f, DH had terrain %.1f; now drawn %d (by tier %d/%d/%d), owed by the server %d; silent %d times; DH gave up %d; DH-known %.0f%%%s",
+			MOTION.speed(), r[0], r[1], r[2], r[3], r[4], shown, byTier[0], byTier[1], byTier[2], owed, QUIET.silences, lookGivenUp, known * 100, why));
 	}
 
 	@SubscribeEvent
@@ -457,7 +517,10 @@ public final class DhGroundClient {
 		if (!DhGroundConfig.client()) return "[DhGround] off (client.enabled = false)";
 		int[] n = new int[7];
 		int bare = 0, lookingNow = 0;
-		for (DhGroundShown s : TILES.values()) {
+		int[] byTier = new int[DhGroundTile.TIERS];
+		for (Map.Entry<Long, DhGroundShown> e : TILES.entrySet()) {
+			DhGroundShown s = e.getValue();
+			if (s.state == DhGroundShown.SHOWN && s.group >= 0) byTier[DhGroundTile.keyTier(e.getKey())]++;
 			if (s.looking) lookingNow++;
 			if (s.state == DhGroundShown.SHOWN && s.group < 0) bare++;
 			else n[s.state]++;
@@ -465,7 +528,7 @@ public final class DhGroundClient {
 		String p = DhGroundDraw.problem();
 		if (level != null && level.dimensionType().hasCeiling()) p = "a world with a roof: nothing is asked here" + (p.isEmpty() ? "" : "; " + p);
 		else if (QUIET.quiet(System.nanoTime())) p = "the server answered nothing for " + DhGroundQuiet.WINDOW / 1_000_000_000L + " s, or nothing with ground in it: not asking for " + DhGroundQuiet.QUIET / 1_000_000_000L + " s" + (p.isEmpty() ? "" : "; " + p);
-		return String.format(Locale.ROOT, "[DhGround] %s; %.0f blocks a second (from %d on); tiles now: drawn %d, without ground %d, real ground there %d, asked of the server %d, to be asked %d, being looked at %d, being made %d; in all: drawn %d, taken away %d (Distant Horizons would not %d times; %d had gone with their world), asked %d, answered %d (%d with no ground), failed %d; Distant Horizons had terrain of its own %d times, none %d, could not say %d (gave up waiting %d times); chunks were there %d times; land Distant Horizons knows %.0f%%%s",
-			dhLevel == null ? "waiting for Distant Horizons" : "on", MOTION.speed(), DhGroundConfig.minSpeed(), n[DhGroundShown.SHOWN], bare, n[DhGroundShown.REAL], n[DhGroundShown.ASKED], n[DhGroundShown.WANTED], lookingNow, n[DhGroundShown.BUILDING], drawn, takenAway, notTakenAway.get(), goneWithWorld.get(), asked, answered, nothing, failed, dhHas, dhHasNot, dhUnknown, lookGivenUp, chunksThere, known * 100, p.isEmpty() ? "" : "; " + p);
+		return String.format(Locale.ROOT, "[DhGround] %s; %.0f blocks a second (from %d on); tiles now: drawn %d, without ground %d, real ground there %d, asked of the server %d, to be asked %d, being looked at %d, being made %d; in all: drawn %d, taken away %d (Distant Horizons would not %d times; %d had gone with their world), asked %d, answered %d (%d with no ground), failed %d; Distant Horizons had terrain of its own %d times, none %d, could not say %d (gave up waiting %d times); chunks were there %d times; land Distant Horizons knows %.0f%%; drawn by tier (128/256/512) %d/%d/%d, replaced by another tier %d; lane %.1f/%.1f/%.1f km ahead%s",
+			dhLevel == null ? "waiting for Distant Horizons" : "on", MOTION.speed(), DhGroundConfig.minSpeed(), n[DhGroundShown.SHOWN], bare, n[DhGroundShown.REAL], n[DhGroundShown.ASKED], n[DhGroundShown.WANTED], lookingNow, n[DhGroundShown.BUILDING], drawn, takenAway, notTakenAway.get(), goneWithWorld.get(), asked, answered, nothing, failed, dhHas, dhHasNot, dhUnknown, lookGivenUp, chunksThere, known * 100, byTier[0], byTier[1], byTier[2], replaced, DhGroundConfig.tierAhead(0) / 1000, DhGroundConfig.tierAhead(1) / 1000, DhGroundConfig.tierAhead(2) / 1000, p.isEmpty() ? "" : "; " + p);
 	}
 }

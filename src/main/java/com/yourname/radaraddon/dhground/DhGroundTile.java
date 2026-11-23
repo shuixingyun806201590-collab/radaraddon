@@ -8,13 +8,21 @@ package com.yourname.radaraddon.dhground;
  * Heights are kept for one row of cells more on every side than the tile has: a cell is drawn down to the lowest of
  * the four next to it, so that a slope shows no gaps, and the cells at the edge need their neighbours of the next tile
  * for that.
+ * <p>
+ * DH-B2-P2: three tiers, each tile 8 x 8 cells: tier 0 128 blocks (cells of 16), tier 1 256 (32), tier 2 512 (64). A
+ * tile of tier t+1 is exactly four of tier t (tile coordinates times two); see {@link DhGroundLane} for which tier is
+ * drawn where. The constants SIZE and CELL are tier 0's.
  */
 public final class DhGroundTile {
 	/** Blocks a side, blocks a cell, cells a side, heights a side. */
 	public static final int SIZE = 128, CELL = 16, N = SIZE / CELL, LATTICE = N + 2;
 	/** A height that says: no ground here (nothing solid at the bottom of the world: the void, or under a floating island). Such a cell is not drawn. */
 	public static final short NONE = Short.MIN_VALUE;
-	public final int tx, tz;
+	/** Tiers: 0 (finest) to TIERS - 1. */
+	public static final int TIERS = 3;
+	/** Tile coordinates fit in this many bits, signed (a world of 30 million blocks needs 19 at tier 0). */
+	private static final int COORD_BITS = 30;
+	public final int tier, tx, tz;
 	/** The world's sea level and its lowest y. */
 	public final short sea, floor;
 	/** LATTICE x LATTICE, see {@link #at}: the highest solid y of the bare ground in the middle of the cell. */
@@ -23,7 +31,13 @@ public final class DhGroundTile {
 	public final short[] biomes;
 
 	public DhGroundTile(int tx, int tz, short sea, short floor, short[] heights, short[] biomes) {
+		this(0, tx, tz, sea, floor, heights, biomes);
+	}
+
+	public DhGroundTile(int tier, int tx, int tz, short sea, short floor, short[] heights, short[] biomes) {
 		if (heights.length != LATTICE * LATTICE || biomes.length != N * N) throw new IllegalArgumentException("rough ground tile " + heights.length + " " + biomes.length);
+		if (tier < 0 || tier >= TIERS) throw new IllegalArgumentException("rough ground tier " + tier);
+		this.tier = tier;
 		this.tx = tx;
 		this.tz = tz;
 		this.sea = sea;
@@ -32,20 +46,65 @@ public final class DhGroundTile {
 		this.biomes = biomes;
 	}
 
+	/** A tier 0 tile's key. */
 	public static long key(int tx, int tz) {
-		return ((long) tx & 0xFFFFFFFFL) << 32 | ((long) tz & 0xFFFFFFFFL);
+		return key(0, tx, tz);
+	}
+
+	/** Tier in the top two bits, then x and z in 30 bits each (signed). */
+	public static long key(int tier, int tx, int tz) {
+		long mask = (1L << COORD_BITS) - 1;
+		return (long) tier << 2 * COORD_BITS | (tx & mask) << COORD_BITS | (tz & mask);
+	}
+
+	public static int keyTier(long key) {
+		return (int) (key >>> 2 * COORD_BITS);
 	}
 
 	public static int keyX(long key) {
-		return (int) (key >> 32);
+		return (int) (key << 64 - 2 * COORD_BITS >> 64 - COORD_BITS);
 	}
 
 	public static int keyZ(long key) {
-		return (int) key;
+		return (int) (key << 64 - COORD_BITS >> 64 - COORD_BITS);
 	}
 
 	public long key() {
-		return key(tx, tz);
+		return key(tier, tx, tz);
+	}
+
+	/** Blocks a side of a tile of this tier; blocks a cell. */
+	public static int size(int tier) {
+		return SIZE << tier;
+	}
+
+	public static int cell(int tier) {
+		return CELL << tier;
+	}
+
+	public int size() {
+		return size(tier);
+	}
+
+	public int cell() {
+		return cell(tier);
+	}
+
+	/** The key of the tile of the next tier up that holds this one (Long.MIN_VALUE at the top tier). */
+	public static long parent(long key) {
+		int t = keyTier(key);
+		return t + 1 >= TIERS ? Long.MIN_VALUE : key(t + 1, Math.floorDiv(keyX(key), 2), Math.floorDiv(keyZ(key), 2));
+	}
+
+	/** One of the four tiles of the tier below (k from 0 to 3); only for tier 1 and up. */
+	public static long child(long key, int k) {
+		int t = keyTier(key);
+		return key(t - 1, keyX(key) * 2 + (k & 1), keyZ(key) * 2 + (k >> 1));
+	}
+
+	/** The middle of a tile along either axis (blocks). */
+	public static double centre(int tier, int t) {
+		return t * (double) size(tier) + size(tier) / 2.0;
 	}
 
 	/** Where the height of cell (i, j) is kept; i and j from -1 to N. */
@@ -55,7 +114,11 @@ public final class DhGroundTile {
 
 	/** The middle of cell i of tile t, along either axis (blocks). */
 	public static int middle(int t, int i) {
-		return t * SIZE + i * CELL + CELL / 2;
+		return middle(0, t, i);
+	}
+
+	public static int middle(int tier, int t, int i) {
+		return t * size(tier) + i * cell(tier) + cell(tier) / 2;
 	}
 
 	public int height(int i, int j) {

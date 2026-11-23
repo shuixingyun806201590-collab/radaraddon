@@ -80,11 +80,14 @@ public final class DhGroundServer {
 			sx = ship.x;
 			sz = ship.z;
 		}
-		double range = DhGroundConfig.range();
+		// (DH-B2-P2: the far tier reaches farKm ahead; a range set lower in an older file is not to cut it off)
+		double range = Math.max(DhGroundConfig.range(), DhGroundConfig.tierAhead(DhGroundTile.TIERS - 1) + DhGroundTile.size(DhGroundTile.TIERS - 1) * 2);
 		int perSecond = DhGroundConfig.perSecond(), first = DhGroundConfig.laneTiles();
 		long now = System.nanoTime();
 		for (long key : tiles) {
-			double cx = DhGroundTile.keyX(key) * (double) DhGroundTile.SIZE + DhGroundTile.SIZE / 2.0, cz = DhGroundTile.keyZ(key) * (double) DhGroundTile.SIZE + DhGroundTile.SIZE / 2.0;
+			int tier = DhGroundTile.keyTier(key);
+			if (tier >= DhGroundTile.TIERS) continue;
+			double cx = DhGroundTile.centre(tier, DhGroundTile.keyX(key)), cz = DhGroundTile.centre(tier, DhGroundTile.keyZ(key));
 			if (Math.max(Math.abs(cx - x), Math.abs(cz - z)) > range && Math.max(Math.abs(cx - sx), Math.abs(cz - sz)) > range) {
 				outOfRange++;
 				if (ship != null || player.isPassenger()) outOfRangeRiding++;
@@ -148,7 +151,7 @@ public final class DhGroundServer {
 			long t0 = System.nanoTime();
 			DhGroundTile t = null;
 			try {
-				t = world.maker.make(DhGroundTile.keyX(key), DhGroundTile.keyZ(key));
+				t = world.maker.make(DhGroundTile.keyTier(key), DhGroundTile.keyX(key), DhGroundTile.keyZ(key));
 				made.incrementAndGet();
 				if (t.empty()) empty.incrementAndGet();
 				nanos.addAndGet(System.nanoTime() - t0);

@@ -53,9 +53,14 @@ public final class DhGroundMaker {
 	}
 
 	public DhGroundTile make(int tx, int tz) {
+		return make(0, tx, tz);
+	}
+
+	/** DH-B2-P2: a tile of any tier; the same work for each (8 x 8 cells, a row more about them), the cells wider. */
+	public DhGroundTile make(int tier, int tx, int tz) {
 		int n = DhGroundTile.N;
 		short[] h = new short[DhGroundTile.LATTICE * DhGroundTile.LATTICE], b = new short[n * n];
-		for (int i = -1; i <= n; i++) for (int j = -1; j <= n; j++) h[DhGroundTile.at(i, j)] = ground(DhGroundTile.middle(tx, i), DhGroundTile.middle(tz, j));
+		for (int i = -1; i <= n; i++) for (int j = -1; j <= n; j++) h[DhGroundTile.at(i, j)] = ground(DhGroundTile.middle(tier, tx, i), DhGroundTile.middle(tier, tz, j));
 		for (int i = 0; i < n; i++) {
 			for (int j = 0; j < n; j++) {
 				if (h[DhGroundTile.at(i, j)] == DhGroundTile.NONE) {
@@ -63,15 +68,15 @@ public final class DhGroundMaker {
 					continue;
 				}
 				int top = Math.max(h[DhGroundTile.at(i, j)], sea);
-				Holder<Biome> biome = generator.getBiomeSource().getNoiseBiome(DhGroundTile.middle(tx, i) >> 2, top >> 2, DhGroundTile.middle(tz, j) >> 2, random.sampler());
+				Holder<Biome> biome = generator.getBiomeSource().getNoiseBiome(DhGroundTile.middle(tier, tx, i) >> 2, top >> 2, DhGroundTile.middle(tier, tz, j) >> 2, random.sampler());
 				b[i * n + j] = (short) biomes.getId(biome.value());
 			}
 		}
-		return new DhGroundTile(tx, tz, (short) sea, (short) minY, h, b);
+		return new DhGroundTile(tier, tx, tz, (short) sea, (short) minY, h, b);
 	}
 
 	private short ground(int x, int z) {
-		long key = DhGroundTile.key(x, z);
+		long key = (long) x << 32 | (z & 0xFFFFFFFFL);
 		Short was = heights.get(key);
 		if (was != null) return was;
 		int lo = minY, hi = maxY - 1;
