@@ -6,6 +6,8 @@ import com.yourname.radaraddon.dhground.DhGroundConfig;
 import com.yourname.radaraddon.dhground.DhGroundLane;
 import com.yourname.radaraddon.dhground.DhGroundMotion;
 import com.yourname.radaraddon.dhground.DhGroundNetwork;
+import com.yourname.radaraddon.dhground.DhGroundQuiet;
+import com.yourname.radaraddon.dhground.DhGroundRate;
 import com.yourname.radaraddon.dhground.DhGroundTile;
 import com.yourname.radaraddon.dhground.DhGroundTilesPacket;
 import java.util.HashMap;
@@ -50,9 +52,14 @@ import net.minecraftforge.fml.common.Mod;
  * Asking Distant Horizons whether it has terrain reads its database, behind whatever Distant Horizons itself is doing
  * with it: seconds at times, and just then when it is busy making terrain, which is over land it has nothing of
  * (container, 11-18: with every tile waiting for that answer first, nothing new was drawn for five seconds at a time at
- * 250 m/s). So over such land a tile is asked of the server at once and Distant Horizons at the same time, and taken
- * away again should it turn out to have terrain there; only where it has been answering "yes" lately (over land it
- * knows) does a tile wait for the answer first, and nothing is asked of the server for nothing.
+ * 250 m/s). So a tile is asked of the server at once and Distant Horizons at the same time, and taken away again
+ * should it turn out to have terrain there.
+ * <p>
+ * DH-B2-P0 (PL-025 H2a): there was a second way, over land Distant Horizons had lately been answering "yes" for (a
+ * dedicated server's pregenerated land) a tile waited for its answer first. That is where the database is busiest, and
+ * on a dedicated server nothing new was drawn: gone. Its answers only ever take tiles away; what the server works out
+ * for nothing is held by its cache and the allowance. When to stop asking: {@link DhGroundQuiet}. Every ten seconds of
+ * flight one line `[DhGround]` goes into the log (client.logSummary), so that a log is all one has to send.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DhGroundClient {
@@ -60,13 +67,6 @@ public final class DhGroundClient {
 	private static final long ASK_AGAIN = 4_000_000_000L, REAL_AGAIN = 30_000_000_000L, LOOK_AGAIN = 5_000_000_000L;
 	/** Tiles asked of the server and not yet answered, at the most; tiles Distant Horizons is being asked about at one time; drawn tiles it is asked about again in one sweep. */
 	private static final int OWED = 144, LOOKING = 48, LOOK_A_SWEEP = 4;
-	/**
-	 * Tiles asked for with not one answered: the server has no ground to give in this world (it is switched off there, or
-	 * the world is not made from noise). As many answered running that had no ground at all: a world without a bottom
-	 * (the End). Nothing is asked then for QUIET ns.
-	 */
-	private static final int UNANSWERED = 240;
-	private static final long QUIET = 60_000_000_000L;
 	/** ns: an answer Distant Horizons owes for longer than this is not waited for any more. */
 	private static final long LOOK_TOO_LONG = 8_000_000_000L;
 	private static final Map<Long, DhGroundShown> TILES = new HashMap<>();
@@ -86,11 +86,13 @@ public final class DhGroundClient {
 	/** Distant Horizons' handle of the world that was dropped last: for boxes that were being made at that moment. */
 	private static volatile Object droppedLevel;
 	private static boolean saidOn;
-	/** How much of what Distant Horizons was lately asked about it had terrain for (0 to 1, the last twenty or so answers). */
+	/** How much of what Distant Horizons was lately asked about it had terrain for (0 to 1, the last twenty or so answers; status and log only since DH-B2-P0). */
 	private static double known;
-	/** Tiles asked for since the server last answered any; ns: until when nothing is asked. */
-	private static int unanswered, groundless;
-	private static long quietUntil = Long.MIN_VALUE;
+	/** When nothing is asked (no answers for ten seconds, or answers without ground). */
+	private static final DhGroundQuiet QUIET = new DhGroundQuiet();
+	/** For the line in the log: asked, answered, drawn, taken away, Distant Horizons had terrain; and when it was last written (ns). */
+	private static final DhGroundRate RATE = new DhGroundRate(5);
+	private static long loggedAsked, loggedDrawn;
 	/** The thread that is asking Distant Horizons whether it has terrain, and since when (ns; 0: it is not). */
 	private static volatile Thread lookThread;
 	private static volatile long lookStarted;
@@ -132,10 +134,14 @@ public final class DhGroundClient {
 		MOTION.add(now, at.x, at.z);
 		int half = DhGroundConfig.half(), ahead = DhGroundConfig.ahead();
 		if (tick % 10 == 0) sweep(now, at.x, at.z, ahead, mc.options.getEffectiveRenderDistance());
-		if (tick % 20 == 0) watch(now);
+		if (tick % 20 == 0) {
+			watch(now);
+			RATE.sample(now, asked, answered, drawn, takenAway, dhHas);
+		}
+		if (tick % 200 == 0) summary(now);
 		if (MOTION.speed() < DhGroundConfig.minSpeed() || (tick & 1) != 0) return;
 		// (a world with a roof has no ground in this sense, and the server would not answer: see DhGroundMaker)
-		if (level.dimensionType().hasCeiling() || now < quietUntil) return;
+		if (level.dimensionType().hasCeiling() || !QUIET.may(now)) return;
 		long[] lane = DhGroundLane.wanted(at.x, at.z, MOTION.vx, MOTION.vz, half, ahead);
 		long[] ask = new long[DhGroundAskPacket.MOST];
 		int asks = 0, looking = 0, owed = 0;
@@ -143,6 +149,7 @@ public final class DhGroundClient {
 			if (s.state == DhGroundShown.ASKED) owed++;
 			if (s.looking) looking++;
 		}
+		// (asked of the server whatever Distant Horizons will say: see above)
 		for (long key : lane) {
 			DhGroundShown s = TILES.get(key);
 			if (s == null) {
@@ -151,16 +158,11 @@ public final class DhGroundClient {
 					TILES.put(key, new DhGroundShown(DhGroundShown.REAL, now));
 					continue;
 				}
-				// Over land Distant Horizons knows: its answer first (nearest first, as the lane has them; what cannot be asked
-				// about now is next time, when it is nearer). Over land it does not: asked of the server at once, see above.
-				boolean first = known >= 0.5;
-				if (first && looking >= LOOKING) continue;
-				TILES.put(key, s = new DhGroundShown(first ? DhGroundShown.CHECKING : DhGroundShown.WANTED, now));
+				TILES.put(key, s = new DhGroundShown(DhGroundShown.WANTED, now));
 				if (looking < LOOKING) {
 					looking++;
 					look(key, s);
 				}
-				if (first) continue;
 			}
 			if (s.state == DhGroundShown.REAL && now - s.since > REAL_AGAIN) {
 				// (what was there may be gone again: chunks behind a low flight are, and nothing says Distant Horizons kept them)
@@ -176,10 +178,7 @@ public final class DhGroundClient {
 		}
 		if (asks > 0) {
 			asked += asks;
-			if ((unanswered += asks) > UNANSWERED) {
-				unanswered = 0;
-				quietUntil = now + QUIET;
-			}
+			QUIET.asked(now);
 			DhGroundNetwork.CHANNEL.sendToServer(new DhGroundAskPacket(java.util.Arrays.copyOf(ask, asks)));
 		}
 	}
@@ -234,14 +233,11 @@ public final class DhGroundClient {
 			} else {
 				if (d[2] == DhGroundDraw.NOTHING) {
 					nothing++;
-					if (++groundless >= UNANSWERED) {
-						groundless = 0;
-						quietUntil = now + QUIET;
-					}
+					QUIET.groundless(now, true);
 				} else if (d[2] < 0) failed++;
 				else {
 					drawn++;
-					groundless = 0;
+					QUIET.groundless(now, false);
 				}
 				if (s == null || s.state != DhGroundShown.BUILDING) {
 					// (swept while it was being made; or everything was dropped just then, and it is of the world before: that
@@ -356,7 +352,7 @@ public final class DhGroundClient {
 		Object dh = dhLevel;
 		int g = generation;
 		Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
-		unanswered = 0;
+		QUIET.answered();
 		for (DhGroundTile t : m.tiles) {
 			answered++;
 			DhGroundShown s = TILES.get(t.key());
@@ -422,12 +418,30 @@ public final class DhGroundClient {
 		LOOKS.clear();
 		MOTION.forget();
 		known = 0;
-		unanswered = groundless = 0;
-		quietUntil = Long.MIN_VALUE;
+		QUIET.forget();
+		RATE.forget();
 		lookGivenUpRunning = 0;
 		generation++;
 		level = null;
 		dhLevel = null;
+	}
+
+	/** DH-B2-P0: one line in the log every ten seconds, while flying fast or while anything was asked or drawn. */
+	private static void summary(long now) {
+		if (!DhGroundConfig.logSummary()) return;
+		boolean busy = MOTION.speed() >= DhGroundConfig.minSpeed() || asked != loggedAsked || drawn != loggedDrawn;
+		loggedAsked = asked;
+		loggedDrawn = drawn;
+		if (!busy) return;
+		int owed = 0, shown = 0;
+		for (DhGroundShown s : TILES.values()) {
+			if (s.state == DhGroundShown.ASKED) owed++;
+			else if (s.state == DhGroundShown.SHOWN && s.group >= 0) shown++;
+		}
+		double[] r = RATE.perSecond();
+		String why = level != null && level.dimensionType().hasCeiling() ? "; a world with a roof: nothing asked" : QUIET.quiet(now) ? "; not asking: no answers (or none with ground) for 10 s" : "";
+		RadarAddonMod.LOGGER.info(String.format(Locale.ROOT, "[DhGround] %.0f b/s; a second over 10 s: asked %.1f, answered %.1f, drawn %.1f, taken away %.1f, DH had terrain %.1f; now drawn %d, owed by the server %d; silent %d times; DH gave up %d; DH-known %.0f%%%s",
+			MOTION.speed(), r[0], r[1], r[2], r[3], r[4], shown, owed, QUIET.silences, lookGivenUp, known * 100, why));
 	}
 
 	@SubscribeEvent
@@ -442,15 +456,16 @@ public final class DhGroundClient {
 		if (!ModList.get().isLoaded("distanthorizons")) return "[DhGround] Distant Horizons is not installed: nothing is drawn";
 		if (!DhGroundConfig.client()) return "[DhGround] off (client.enabled = false)";
 		int[] n = new int[7];
-		int bare = 0;
+		int bare = 0, lookingNow = 0;
 		for (DhGroundShown s : TILES.values()) {
+			if (s.looking) lookingNow++;
 			if (s.state == DhGroundShown.SHOWN && s.group < 0) bare++;
 			else n[s.state]++;
 		}
 		String p = DhGroundDraw.problem();
 		if (level != null && level.dimensionType().hasCeiling()) p = "a world with a roof: nothing is asked here" + (p.isEmpty() ? "" : "; " + p);
-		else if (System.nanoTime() < quietUntil) p = "the server has no ground to give in this world (it answers nothing, or nothing with ground in it): not asking for a minute" + (p.isEmpty() ? "" : "; " + p);
+		else if (QUIET.quiet(System.nanoTime())) p = "the server answered nothing for " + DhGroundQuiet.WINDOW / 1_000_000_000L + " s, or nothing with ground in it: not asking for " + DhGroundQuiet.QUIET / 1_000_000_000L + " s" + (p.isEmpty() ? "" : "; " + p);
 		return String.format(Locale.ROOT, "[DhGround] %s; %.0f blocks a second (from %d on); tiles now: drawn %d, without ground %d, real ground there %d, asked of the server %d, to be asked %d, being looked at %d, being made %d; in all: drawn %d, taken away %d (Distant Horizons would not %d times; %d had gone with their world), asked %d, answered %d (%d with no ground), failed %d; Distant Horizons had terrain of its own %d times, none %d, could not say %d (gave up waiting %d times); chunks were there %d times; land Distant Horizons knows %.0f%%%s",
-			dhLevel == null ? "waiting for Distant Horizons" : "on", MOTION.speed(), DhGroundConfig.minSpeed(), n[DhGroundShown.SHOWN], bare, n[DhGroundShown.REAL], n[DhGroundShown.ASKED], n[DhGroundShown.WANTED], n[DhGroundShown.CHECKING], n[DhGroundShown.BUILDING], drawn, takenAway, notTakenAway.get(), goneWithWorld.get(), asked, answered, nothing, failed, dhHas, dhHasNot, dhUnknown, lookGivenUp, chunksThere, known * 100, p.isEmpty() ? "" : "; " + p);
+			dhLevel == null ? "waiting for Distant Horizons" : "on", MOTION.speed(), DhGroundConfig.minSpeed(), n[DhGroundShown.SHOWN], bare, n[DhGroundShown.REAL], n[DhGroundShown.ASKED], n[DhGroundShown.WANTED], lookingNow, n[DhGroundShown.BUILDING], drawn, takenAway, notTakenAway.get(), goneWithWorld.get(), asked, answered, nothing, failed, dhHas, dhHasNot, dhUnknown, lookGivenUp, chunksThere, known * 100, p.isEmpty() ? "" : "; " + p);
 	}
 }
