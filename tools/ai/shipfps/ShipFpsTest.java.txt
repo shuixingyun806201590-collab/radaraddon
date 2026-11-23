@@ -129,7 +129,7 @@ public class ShipFpsTest {
 	}
 
 	static void build(ServerLevel level) {
-		y0 = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, OX, OZ) + 1;
+		y0 = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, OX, OZ) + 12; // floating, frozen below
 		BlockState[][][] d = deck();
 		for (int s = 0; s < SHIPS; s++) {
 			int bx = OX + (s % COLS) * (NX + GAPX), bz = OZ + (s / COLS) * (NZ + GAPZ);
@@ -152,6 +152,8 @@ public class ShipFpsTest {
 			}
 			if (s == 0) say("ship 0 blocks " + count);
 		}
+		int st = 0; for (ServerShip sh : ships) if (sh.isStatic()) st++;
+		say("static " + st);
 		say("built " + ships.size() + " ships, mode " + MODE);
 	}
 
@@ -197,7 +199,7 @@ public class ShipFpsTest {
 					command(server, "gamerule doMobSpawning false");
 					command(server, "time set 6000");
 					command(server, "weather clear");
-					server.execute(() -> { y0 = server.overworld().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, OX, OZ) + 1; });
+					server.execute(() -> { y0 = server.overworld().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, OX, OZ) + 12; });
 					step++;
 				}
 				case 1 -> {
