@@ -8,7 +8,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** PL-024 B: own channel for rough ground; no main-channel slots (RadarAddonNetwork count unchanged). */
 public final class DhGroundNetwork {
-	/** 1: a client asks for tiles by their place; the server answers with heights and biomes. 2 (DH-B2-P2): tiles of several tiers, a tier byte before each tile in both packets. 3 (FAR-MESH): each tile also carries its colour codes (DhGroundColours: a byte, 0 none or 1 + palette size; the palette's biome numbers; SIDE x SIDE codes); the ask's count byte has a "colours wanted" top bit. 4: an ask with colours carries the camera (x double, y float, z double) and its way (x, z floats, blocks a second) after the count byte (DhGroundAhead). */
+	/** 1: a client asks for tiles by their place; the server answers with heights and biomes. 2 (DH-B2-P2): tiles of several tiers, a tier byte before each tile in both packets. 3 (FAR-MESH): each tile also carries its colour codes (DhGroundColours: a byte, 0 none or 1 + palette size; the palette's biome numbers; SIDE x SIDE codes); the ask's count byte has a "colours wanted" top bit. 4: an ask with colours carries the camera (x double, y float, z double) and its way (x, z floats, blocks a second) after the count byte (DhGroundAhead; untrusted: not a number is none told, more than the answering range from the player is ignored, the way is cut to 2000 blocks a second). */
 	public static final String VERSION = "4";
 	public static final String CLIENT_HOOKS = "com.yourname.radaraddon.dhground.client.DhGroundClientHooks";
 	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(new ResourceLocation("radaraddon", "dh_ground"), () -> VERSION, VERSION::equals, VERSION::equals);

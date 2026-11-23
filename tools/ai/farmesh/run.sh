@@ -31,6 +31,10 @@ fi
 if [ -n "$SLOTS" ] && [ -f $C ]; then
   if grep -q "meshTextureSlots" $C; then sed -i -E "s/meshTextureSlots = (true|false)/meshTextureSlots = $SLOTS/" $C; else sed -i "s/^\[client\]/[client]\n\tmeshTextureSlots = $SLOTS/" $C; fi
 fi
+# PREFETCH=true|false: the server config's prefetchAhead
+if [ -n "$PREFETCH" ] && [ -f $C ]; then
+  if grep -q "prefetchAhead" $C; then sed -i -E "s/prefetchAhead = (true|false)/prefetchAhead = $PREFETCH/" $C; else sed -i "s/^\[server\]/[server]\n\tprefetchAhead = $PREFETCH/" $C; fi
+fi
 rm -f $G/fm.log
 T0=$(date +%s)
 export EXTRA_JVM="-Dfm.on=true -Dfm.tag=$TAG $EXTRA_PROPS"

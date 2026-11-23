@@ -14,7 +14,23 @@ public final class DhGroundAhead {
 	/** Blocks a second under which there is nothing to do ahead. */
 	public static final double SLOWEST = 30;
 
+	/** Blocks a second a told way is cut down to (Fable 11-23: a client's numbers are not to be trusted). */
+	public static final double FASTEST = 2000;
+
 	private DhGroundAhead() {
+	}
+
+	/**
+	 * A camera and way told by a client, as far as they may be used (Fable 11-23: untrusted input; in play the camera is about
+	 * the player, a camera elsewhere is a bench's case, not a way in): null if any is not a number or the camera is more than
+	 * `reach` blocks from the player (px, pz) on either axis (the player's own place is used then); else {x, z, vx, vz} with the
+	 * way cut down to FASTEST.
+	 */
+	public static double[] trusted(double px, double pz, double cx, double cz, double vx, double vz, double reach) {
+		if (!Double.isFinite(cx) || !Double.isFinite(cz) || !Double.isFinite(vx) || !Double.isFinite(vz)) return null;
+		if (Math.max(Math.abs(cx - px), Math.abs(cz - pz)) > reach) return null;
+		double speed = Math.hypot(vx, vz), cut = speed > FASTEST ? FASTEST / speed : 1;
+		return new double[] {cx, cz, vx * cut, vz * cut};
 	}
 
 	/**

@@ -58,7 +58,8 @@ public final class DhGroundAskPacket {
 			cz = b.readDouble();
 			vx = b.readFloat();
 			vz = b.readFloat();
-			if (!Double.isFinite(cx) || !Double.isFinite(cy) || !Double.isFinite(cz) || !Double.isFinite(vx) || !Double.isFinite(vz)) throw new IllegalArgumentException("rough ground camera not a number");
+			// (not trusted: checked where used, DhGroundAhead.trusted; not a number here is no camera told, not a broken packet)
+			if (!Double.isFinite(cx) || !Double.isFinite(cy) || !Double.isFinite(cz) || !Double.isFinite(vx) || !Double.isFinite(vz)) cx = cy = cz = vx = vz = Double.NaN;
 		}
 		if (n > MOST) throw new IllegalArgumentException("rough ground tiles asked " + n);
 		long[] tiles = new long[n];

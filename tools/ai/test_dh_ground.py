@@ -284,6 +284,9 @@ public class Probe {
     for(long kq:fast){ int tq=DhGroundTile.keyTier(kq); if(tq>2) coarse++; double cxq=DhGroundTile.centre(tq,DhGroundTile.keyX(kq)), czq=DhGroundTile.centre(tq,DhGroundTile.keyZ(kq));
       double d2=Math.max(Math.abs(cxq-500),Math.abs(czq)), d4=Math.max(Math.abs(cxq-1000),Math.abs(czq)); if(Math.min(d2,d4)>DhGroundTile.cell(tq)*48+DhGroundTile.size(tq)) far++; }
     if(fast.length>0){ int t0q=DhGroundTile.keyTier(fast[0]); double cq0=DhGroundTile.centre(t0q,DhGroundTile.keyX(fast[0])); if(Math.abs(cq0-500)>Math.abs(cq0-1000)) soonFirst=false; }
+    double[] tOk=DhGroundAhead.trusted(0,0,100,-50,3000,4000,6144), tFar=DhGroundAhead.trusted(0,0,7000,0,250,0,6144), tNan=DhGroundAhead.trusted(0,0,Double.NaN,0,250,0,6144), tInf=DhGroundAhead.trusted(0,0,0,0,Double.POSITIVE_INFINITY,0,6144);
+    String trust=(tOk!=null&&tOk[0]==100&&Math.abs(Math.hypot(tOk[2],tOk[3])-2000)<1e-6?"cut":"bad")+","+(tFar==null)+","+(tNan==null)+","+(tInf==null);
+    System.out.println("AHEADTRUST "+"r="+trust);
     System.out.println("AHEADKEYS slow="+slow.length+" fast="+fast.length+" far="+far+" coarse="+coarse+" soonFirst="+soonFirst); }
   // WATERFACE (Fable 11-23 invariant): the water face and the server's water from one rule: ground at the sea is water and under
   // the face, ground a block over is land and over it; a tile all at 62 is all water, all at 63 none
@@ -347,6 +350,8 @@ MUTATIONS = [
     ("no sand on the shore", "if (water(hs[(a + da) * wide + b + db], t.sea)) return SAND;", "", "DhGroundColours", "COLOURS"),
     ("no stand-ins asked first (nearest first only)", "			if (n >= most) break;\n			if (have.test(k) || hadAbove(k, have) || hadBelow(k, have, 0)) continue;", "			if (true) break;\n			if (have.test(k) || hadAbove(k, have) || hadBelow(k, have, 0)) continue;", "DhGroundCover", "COVERFAST"),
     # (no mutation for the tier filter in DhGroundAhead: the rings asked for end at the finest three tiers already)
+    ("a told camera far from the player trusted", "		if (Math.max(Math.abs(cx - px), Math.abs(cz - pz)) > reach) return null;", "", "DhGroundAhead", "AHEADTRUST"),
+    ("a told camera not a number trusted", "		if (!Double.isFinite(cx) || !Double.isFinite(cz) || !Double.isFinite(vx) || !Double.isFinite(vz)) return null;", "", "DhGroundAhead", "AHEADTRUST"),
     ("prefetch where it is, not where it will be", "for (long k : DhGroundRings.tiers(x + vx * lead, z + vz * lead, radius))", "for (long k : DhGroundRings.tiers(x, z, radius))", "DhGroundAhead", "AHEADKEYS"),
     ("the server's water by its own number, not the face's", "		if (water(h, t.sea)) return WATER;", "		if (h + 1 < t.sea) return WATER;", "DhGroundColours", "WATERFACE"),
     ("a leaving tile goes before its place is live in others", "		d.addAll(stay);", "", "DhGroundCover", "COVER"),
@@ -424,6 +429,7 @@ def verdicts(out):
         "SEAM": f("SEAM", "same") == "0.0000" and f("SEAM", "edge") == "1.00" and f("SEAM", "in") == "0.00" and f("SEAM", "mid") == "0.50" and f("SEAM", "corner") == "0.0000" and f("SEAM", "line") == "0.0000" and f("SEAM", "mean") == "0.0000",
         "COVERFAST": f("COVERFAST", "bare") == "0",
         "WATERFACE": f("WATERFACE", "all62") == "1024" and f("WATERFACE", "all63") == "0" and f("WATERFACE", "under") == "true" and f("WATERFACE", "over") == "true" and f("WATERFACE", "rule") == "true",
+        "AHEADTRUST": f("AHEADTRUST", "r") == "cut,true,true,true",
         "AHEADKEYS": f("AHEADKEYS", "slow") == "0" and int(f("AHEADKEYS", "fast") or 0) > 50 and f("AHEADKEYS", "far") == "0" and f("AHEADKEYS", "coarse") == "0" and f("AHEADKEYS", "soonFirst") == "true",
         "COVER": f("COVER", "bare") == "0" and int(f("COVER", "looked") or 0) > 10000 and f("COVER", "settled") == "true",
         "MAJORITY": f("MAJORITY", "bad") == "0" and int(f("MAJORITY", "mixed") or 0) > 4,
@@ -464,6 +470,7 @@ if out is not None:
         "TILE": "tile keys there and back (negative, extreme), the middle of a cell, how far down a cell is drawn (never below the world)",
         "SHAPE": "a tile of the wrong size is refused",
         "SEAM": "FAR-MESH tiers edge to edge (11-23): tiles side by side agree on shared corners; the band 1 on the edge, 0 from its width in; the coarser surface through its corners, straight between",
+        "AHEADTRUST": "a told camera is untrusted (Fable 11-23): out of range or not a number is ignored, the way cut to 2000 blocks a second",
         "AHEADKEYS": "server prefetch: nothing when slow; fast, only the finest three tiers, about where it will be 2 and 4 s on, the sooner first",
         "WATERFACE": "FAR-MESH (Fable 11-23): the water face and the server's water from one rule: ground at the sea water and under the face, a block over land and over it",
         "COVERFAST": "FAR-MESH (bench 11-23): asking few, answers late or dropped, buffers up late, flying at two speeds: never a place near the camera without a live tile (stand-ins asked first)",
