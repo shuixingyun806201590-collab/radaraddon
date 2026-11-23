@@ -331,14 +331,20 @@ public final class AircWorld {
 	private void find(Level level) {
 		List<Object> all = VsPhysics.allShips(level);
 		int max = AircConfig.maxShips();
-		for (Object ship : all) {
+		// User 11-22: on a busy server (AI ships, TAOV hulls, wrecks) the slots went first come, so the ship a player is on
+		// had air chambers some times and not others. When the ships outnumber the slots, those nearest a player go first.
+		List<Object> order = all.size() > max ? byPlayerDistance(level, all) : all;
+		int admitted = 0;
+		for (Object ship : order) {
 			// the list is of every ship the world knows, in any dimension and loaded or not: only those that are here
 			if (VsPhysics.knownElsewhere(level, ship)) continue;
 			long id = VsPhysics.shipId(ship);
 			if (id <= 0 || (server && VsPhysics.loadedShipById(level, id) == null)) continue;
+			// past the quota a ship is not seen this tick: one it held is let go below (its water written down) for a nearer one
+			if (admitted >= max) continue;
+			admitted++;
 			AircShipState s = ships.get(id);
 			if (s == null) {
-				if (ships.size() >= max) continue;
 				s = new AircShipState(id);
 				ships.put(id, s);
 			}
@@ -368,6 +374,27 @@ public final class AircWorld {
 			it.remove();
 		}
 		if (server && tick % WEED_EVERY == 1 && !all.isEmpty() && level instanceof ServerLevel sl) weed(sl, all);
+	}
+
+	/** The ships, nearest to any player of this world first (squared horizontal distance of the ship's position). */
+	private static List<Object> byPlayerDistance(Level level, List<Object> all) {
+		List<? extends net.minecraft.world.entity.player.Player> players = level.players();
+		if (players.isEmpty()) return all;
+		List<Object> sorted = new java.util.ArrayList<>(all);
+		java.util.Map<Object, Double> d = new java.util.IdentityHashMap<>();
+		for (Object ship : sorted) {
+			net.minecraft.world.phys.Vec3 p = VsPhysics.worldPos(ship);
+			double best = Double.MAX_VALUE;
+			if (p != null) {
+				for (net.minecraft.world.entity.player.Player pl : players) {
+					double dx = pl.getX() - p.x, dz = pl.getZ() - p.z;
+					best = Math.min(best, dx * dx + dz * dz);
+				}
+			}
+			d.put(ship, best);
+		}
+		sorted.sort(java.util.Comparator.comparingDouble(d::get));
+		return sorted;
 	}
 
 	/** Water written down for ships that are no more (twice running not among the ships the game knows) is struck out. */

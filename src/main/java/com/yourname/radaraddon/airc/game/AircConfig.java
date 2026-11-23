@@ -26,7 +26,7 @@ public final class AircConfig {
 		MASK = b.comment("Client: do not draw the sea's surface inside dry cabins.").define("maskSeaSurface", true);
 		MAX_CELLS = b.comment("Ships whose hull box (with a margin of 3) has more cells than this get no air chambers.").defineInRange("maxCells", 4_000_000, 10_000, 16_000_000);
 		SCAN_BLOCKS = b.comment("Blocks of ships read per tick and world while a hull is being (re)read.").defineInRange("scanBlocksPerTick", 150_000, 4_096, 4_000_000);
-		MAX_SHIPS = b.comment("At most this many loaded ships per world have air chambers (first come).").defineInRange("maxShips", 64, 1, 1024);
+		MAX_SHIPS = b.comment("At most this many loaded ships per world have air chambers; when there are more, those nearest a player have them.").defineInRange("maxShips", 256, 1, 1024);
 		b.pop();
 		SPEC = b.build();
 	}
@@ -142,7 +142,7 @@ public final class AircConfig {
 		try {
 			return MAX_SHIPS.get();
 		} catch (IllegalStateException e) {
-			return 64;
+			return 256;
 		}
 	}
 }
