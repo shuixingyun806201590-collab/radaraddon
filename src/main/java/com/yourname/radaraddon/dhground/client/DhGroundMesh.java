@@ -152,7 +152,29 @@ public final class DhGroundMesh {
 
 	@SubscribeEvent
 	public static void onRender(RenderLevelStageEvent e) {
-		if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || !on() || level == null || Minecraft.getInstance().level != level) return;
+		if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
+		if (!on()) {
+			// (the boxes: the fog disk alone, against the dark below the horizon past what Distant Horizons draws; user 11-23)
+			ClientLevel l = Minecraft.getInstance().level;
+			ShaderInstance sh = DhGroundMeshShader.get();
+			if (l == null || sh == null || !DhGroundConfig.client() || !DhGroundConfig.horizonDisk() || !net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") || shaderPack() || l.dimensionType().hasCeiling()) return;
+			Vec3 c = e.getCamera().getPosition();
+			if (c.y <= l.getSeaLevel() + 1) return;
+			float[] fog = RenderSystem.getShaderFogColor();
+			sh.safeGetUniform("FarFogColor").set(fog[0], fog[1], fog[2], 1f);
+			float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
+			sh.safeGetUniform("FarFog").set(view, view * 4);
+			boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+			RenderSystem.disableDepthTest();
+			RenderSystem.depthMask(false);
+			RenderSystem.disableCull();
+			drawDisk(e, c, sh, l);
+			if (wasCull) RenderSystem.enableCull();
+			if (wasDepthTest) RenderSystem.enableDepthTest();
+			RenderSystem.depthMask(wasMask);
+			return;
+		}
+		if (level == null || Minecraft.getInstance().level != level) return;
 		if (shaderPack()) {
 			if (!saidPack) {
 				saidPack = true;
@@ -190,7 +212,7 @@ public final class DhGroundMesh {
 		// lower half showed (a dark band, a black frame); depth neither tested nor written
 		RenderSystem.disableDepthTest();
 		RenderSystem.depthMask(false);
-		if (cam.y > level.getSeaLevel() + 1) drawDisk(e, cam, shader);
+		if (cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk()) drawDisk(e, cam, shader, level);
 		float far = (float) (reach * 1.5), near = 16f;
 		Matrix4f proj = new Matrix4f(e.getProjectionMatrix());
 		proj.m22((far + near) / (near - far));
@@ -221,7 +243,7 @@ public final class DhGroundMesh {
 	}
 
 	/** The fog disk (see onRender): 2000 km about the camera at sea level, made once. */
-	private static void drawDisk(RenderLevelStageEvent e, Vec3 cam, ShaderInstance shader) {
+	private static void drawDisk(RenderLevelStageEvent e, Vec3 cam, ShaderInstance shader, ClientLevel on) {
 		if (disk == null) {
 			BufferBuilder bb = new BufferBuilder(1 << 12);
 			bb.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
@@ -229,9 +251,10 @@ public final class DhGroundMesh {
 			float r = 2_000_000f;
 			for (int k = 0; k < n; k++) {
 				double a0 = 2 * Math.PI * k / n, a1 = 2 * Math.PI * (k + 1) / n;
-				bb.vertex(0, 0, 0).color(255, 255, 255, 255).endVertex();
-				bb.vertex((float) (Math.cos(a1) * r), 0, (float) (Math.sin(a1) * r)).color(255, 255, 255, 255).endVertex();
-				bb.vertex((float) (Math.cos(a0) * r), 0, (float) (Math.sin(a0) * r)).color(255, 255, 255, 255).endVertex();
+				// (a sea grey-blue near by; the fog makes it the sky's colour far off)
+				bb.vertex(0, 0, 0).color(0x5E, 0x7C, 0xA8, 255).endVertex();
+				bb.vertex((float) (Math.cos(a1) * r), 0, (float) (Math.sin(a1) * r)).color(0x5E, 0x7C, 0xA8, 255).endVertex();
+				bb.vertex((float) (Math.cos(a0) * r), 0, (float) (Math.sin(a0) * r)).color(0x5E, 0x7C, 0xA8, 255).endVertex();
 			}
 			disk = new VertexBuffer(VertexBuffer.Usage.STATIC);
 			disk.bind();
@@ -242,7 +265,7 @@ public final class DhGroundMesh {
 		Matrix4f proj = new Matrix4f(e.getProjectionMatrix());
 		proj.m22((far + near) / (near - far));
 		proj.m32(2 * far * near / (near - far));
-		Matrix4f mv = new Matrix4f(e.getPoseStack().last().pose()).translate(0, (float) (level.getSeaLevel() - cam.y), 0);
+		Matrix4f mv = new Matrix4f(e.getPoseStack().last().pose()).translate(0, (float) (on.getSeaLevel() - cam.y), 0);
 		disk.bind();
 		disk.drawWithShader(mv, proj, shader);
 		VertexBuffer.unbind();
@@ -252,7 +275,8 @@ public final class DhGroundMesh {
 	private static void fill(int t, Vec3 cam) {
 		double ox = Math.floor(cam.x), oy = level.getSeaLevel(), oz = Math.floor(cam.z);
 		Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
-		boolean detail = DhGroundConfig.meshDetail() && t <= from + 1;
+		// (the three nearest drawn tiers: a face a cell, hard edges, strong slope light; the rest smooth; user 11-23)
+		boolean detail = DhGroundConfig.meshDetail() && t <= from + 1, flat = t <= from + 2;
 		java.util.List<DhGroundTile> tiles = new java.util.ArrayList<>();
 		Map<Long, DhGroundTile> byKey = new HashMap<>();
 		for (DhGroundTile tile : HAVE.values()) {
@@ -274,7 +298,7 @@ public final class DhGroundMesh {
 			bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 			int quads = 0;
 			try {
-				for (DhGroundTile tile : tiles) quads += DhGroundMeshBuild.tile(bb, tile, biomes, LOOKS, ox, oy, oz, detail, byKey::containsKey, byKey::get);
+				for (DhGroundTile tile : tiles) quads += flat ? DhGroundMeshBuild.flat(bb, tile, biomes, LOOKS, ox, oy, oz, detail, byKey::containsKey) : DhGroundMeshBuild.tile(bb, tile, biomes, LOOKS, ox, oy, oz, false, byKey::containsKey, byKey::get);
 			} catch (RuntimeException ex) {
 				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be filled", ex);
 			}

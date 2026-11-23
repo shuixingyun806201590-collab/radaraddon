@@ -109,6 +109,87 @@ public final class DhGroundMeshBuild {
 		return quads;
 	}
 
+	/**
+	 * The near tiers, as the user wants them (11-23: "a flat blurred picture at 400 will not do"; hard edges like the game's):
+	 * each cell one face of one colour, its corners at the mean of the four cells about each corner (so faces meet), lit by its
+	 * own slope with a strong contrast (sun-side bright, back-side dark), coloured by the same rules as the boxes (deep water
+	 * darker, bare stone on steep ground, snow high up, sand on the shore, woods darker). Detail bumps by the world place, so
+	 * that neighbours agree.
+	 */
+	static int flat(BufferBuilder bb, DhGroundTile t, Registry<Biome> biomes, Map<Integer, DhGroundLook> looks, double ox, double oy, double oz, boolean detail, java.util.function.LongPredicate there) {
+		int n = DhGroundTile.N, c = t.cell(), quads = 0;
+		double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
+		float[] cy = new float[(n + 1) * (n + 1)];
+		for (int ci = 0; ci <= n; ci++) {
+			for (int cj = 0; cj <= n; cj++) {
+				double sum = 0;
+				int k = 0;
+				boolean land = false;
+				for (int di = -1; di <= 0; di++) for (int dj = -1; dj <= 0; dj++) {
+					double h = DhGroundMeshMath.height(t, ci + di, cj + dj);
+					if (Double.isNaN(h)) continue;
+					sum += h;
+					k++;
+					land |= !DhGroundMeshMath.water(t, ci + di, cj + dj);
+				}
+				double h = k == 0 ? Double.NaN : sum / k;
+				if (detail && land && k > 0) {
+					double wx = x0 + ci * c, wz = z0 + cj * c;
+					h += 2.0 * DhGroundMeshMath.noise(wx, wz, c) * Math.min(1, Math.max(0.3, (h - t.sea) / 40.0));
+				}
+				cy[ci * (n + 1) + cj] = (float) (h - oy);
+			}
+		}
+		for (int i = 0; i < n; i++) {
+			for (int j = 0; j < n; j++) {
+				if (!t.has(i, j)) continue;
+				float a = cy[i * (n + 1) + j], b = cy[(i + 1) * (n + 1) + j], d = cy[i * (n + 1) + j + 1], e = cy[(i + 1) * (n + 1) + j + 1];
+				if (Float.isNaN(a) || Float.isNaN(b) || Float.isNaN(d) || Float.isNaN(e)) continue;
+				int top = t.height(i, j) + 1, steep = 0;
+				boolean shore = false;
+				for (int[] nb : NEXT) {
+					if (!t.has(i + nb[0], j + nb[1])) continue;
+					int h = t.height(i + nb[0], j + nb[1]) + 1;
+					steep = Math.max(steep, Math.abs(h - top));
+					shore |= h <= t.sea;
+				}
+				DhGroundLook look = looks.computeIfAbsent(t.biome(i, j), k -> DhGroundLook.of(biomes, k));
+				int wx = (int) (x0 + i * c), wz = (int) (z0 + j * c);
+				int[] near = DhGroundLook.near(look, top, t.sea + 1, steep, c * 3 / 4, shore, wx, wz);
+				int col = near[0];
+				boolean water = top <= t.sea;
+				if (water) a = b = d = e = (float) (t.sea - oy);
+				else {
+					// the face's own slope against the sun, the contrast drawn out (0.45 back-lit .. 1.15 sun-lit)
+					double sx = ((b + e) - (a + d)) / (2.0 * c), sz = ((d + e) - (a + b)) / (2.0 * c), len = Math.sqrt(sx * sx + 1 + sz * sz);
+					double dot = (-sx * 0.35 + 0.85 - sz * 0.4) / len / 1.0;
+					col = DhGroundLook.scale(col, (int) Math.round(100 * Math.max(0.45, Math.min(1.15, 0.45 + 0.75 * Math.max(0, dot)))));
+					if (detail) col = DhGroundLook.scale(col, (int) Math.round(100 + 5 * DhGroundMeshMath.hash(wx, wz)));
+				}
+				float xa = (float) (x0 + i * c - ox), xb = (float) (x0 + (i + 1) * c - ox), za = (float) (z0 + j * c - oz), zb = (float) (z0 + (j + 1) * c - oz);
+				put(bb, xa, a, za, col);
+				put(bb, xa, d, zb, col);
+				put(bb, xb, e, zb, col);
+				put(bb, xb, b, za, col);
+				quads++;
+			}
+		}
+		boolean west = !there.test(DhGroundTile.key(t.tier, t.tx - 1, t.tz)), east = !there.test(DhGroundTile.key(t.tier, t.tx + 1, t.tz));
+		boolean north = !there.test(DhGroundTile.key(t.tier, t.tx, t.tz - 1)), south = !there.test(DhGroundTile.key(t.tier, t.tx, t.tz + 1));
+		float drop = 2f * c;
+		int grey = 0x5A5A5A;
+		for (int k = 0; k < n; k++) {
+			float za = (float) (z0 + k * c - oz), zb = (float) (z0 + (k + 1) * c - oz), xa = (float) (x0 + k * c - ox), xb = (float) (x0 + (k + 1) * c - ox);
+			if (west) quads += skirt(bb, (float) (x0 - ox), za, (float) (x0 - ox), zb, cy[k], cy[k + 1], grey, grey, drop);
+			if (east) quads += skirt(bb, (float) (x0 + n * c - ox), za, (float) (x0 + n * c - ox), zb, cy[n * (n + 1) + k], cy[n * (n + 1) + k + 1], grey, grey, drop);
+			if (north) quads += skirt(bb, xa, (float) (z0 - oz), xb, (float) (z0 - oz), cy[k * (n + 1)], cy[(k + 1) * (n + 1)], grey, grey, drop);
+			if (south) quads += skirt(bb, xa, (float) (z0 + n * c - oz), xb, (float) (z0 + n * c - oz), cy[k * (n + 1) + n], cy[(k + 1) * (n + 1) + n], grey, grey, drop);
+		}
+		return quads;
+	}
+
+	private static final int[][] NEXT = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
 	private static int skirt(BufferBuilder bb, float x0, float z0, float x1, float z1, float y0, float y1, int c0, int c1, float drop) {
 		if (Float.isNaN(y0) || Float.isNaN(y1)) return 0;
 		int d0 = DhGroundLook.scale(c0, 70), d1 = DhGroundLook.scale(c1, 70);
