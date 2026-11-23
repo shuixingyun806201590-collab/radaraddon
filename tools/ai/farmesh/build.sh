@@ -10,9 +10,10 @@ cp $D/RadarAddonMod.java.txt $T/pkg/com/yourname/radaraddon/RadarAddonMod.java
 cp $D/VsPhysics.java.txt $T/pkg/com/yourname/radaraddon/vs2/VsPhysics.java
 cp $D/FmTest.java.txt $T/pkg/com/yourname/radaraddon/selftest/FmTest.java
 $M/compile.sh $T/out $(find $T/pkg -name "*.java") $(find $R/dhground -name "*.java") $R/network/SafeClientDispatch.java 2>&1 | grep -v "^Note:\|Picked up" || true
-[ -f $T/out/com/yourname/radaraddon/dhground/client/DhGroundMesh.class ] && [ -f $T/out/com/yourname/radaraddon/selftest/FmTest.class ] || { echo "BUILD FAILED"; exit 1; }
+[ -f $T/out/com/yourname/radaraddon/dhground/client/DhGroundClient.class ] && [ -f $T/out/com/yourname/radaraddon/selftest/FmTest.class ] || { echo "BUILD FAILED"; exit 1; }
 cp -r $T/out/* $T/jar/
-cp $W/src/main/resources/assets/radaraddon/shaders/core/far_mesh.* $T/jar/assets/radaraddon/shaders/core/
+# a tree from before FAR-MESH (boxes only, e.g. integrate-20261014) has no mesh shaders
+ls $W/src/main/resources/assets/radaraddon/shaders/core/far_mesh.* >/dev/null 2>&1 && cp $W/src/main/resources/assets/radaraddon/shaders/core/far_mesh.* $T/jar/assets/radaraddon/shaders/core/ || echo "no far_mesh shaders (boxes-only tree)"
 printf 'modLoader="javafml"\nloaderVersion="[47,)"\nlicense="self-test"\n[[mods]]\nmodId="radaraddon"\nversion="0.0.0-farmesh-bench"\ndisplayName="FAR-MESH bench"\ndescription="real dhground sources, stand-in main class"\n' > $T/jar/META-INF/mods.toml
 printf '{"pack":{"description":"farmesh bench","pack_format":15}}' > $T/jar/pack.mcmeta
 (cd $T/jar && jar cf ../official.jar .)
