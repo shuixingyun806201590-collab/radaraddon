@@ -82,7 +82,9 @@ public final class DhGroundMesh {
 	private static volatile int generation;
 	private static VertexBuffer disk;
 	private static net.minecraft.client.renderer.texture.DynamicTexture white;
-	private static long uploads, uploadNanos, uploadMost;
+	private static long uploads, uploadNanos, uploadMost, swaps, swapNanos, swapMost, redraws, redrawNanos, redrawMost;
+	/** The tiles drawn are to be worked out again (once a frame at most, before the tiers are filled; DhGroundCover). */
+	private static boolean redrawSoon;
 	private static ClientLevel level;
 	private static int tick, from, top;
 	private static long asked, answered, rebuilds, rebuildNanos, rebuildMost, draws, lateDropped, pruned;
@@ -156,7 +158,7 @@ public final class DhGroundMesh {
 		double speed = Math.hypot(wayX, wayZ), reach = radius[Math.min(top, from + 2)];
 		double lead = speed < 1 ? 0 : Math.min(LEAD, reach / speed);
 		order = com.yourname.radaraddon.dhground.DhGroundCover.byWay(keys, cam.x, cam.z, wayX, wayZ, lead);
-		redraw();
+		redrawSoon = true;
 	}
 
 	private static long[] order = new long[0];
@@ -204,7 +206,7 @@ public final class DhGroundMesh {
 			// (its colours into the tier's texture now: they need no rebuilt buffer)
 			if (level != null) DhGroundMeshColours.put(t, level.registryAccess().registryOrThrow(Registries.BIOME), LOOKS, low() && t.tier <= from + 1);
 		}
-		redraw();
+		redrawSoon = true;
 	}
 
 	/**
@@ -313,6 +315,15 @@ public final class DhGroundMesh {
 			return;
 		}
 		Vec3 cam = e.getCamera().getPosition();
+		if (redrawSoon) {
+			redrawSoon = false;
+			long r0 = System.nanoTime();
+			redraw();
+			long rt = System.nanoTime() - r0;
+			redraws++;
+			redrawNanos += rt;
+			redrawMost = Math.max(redrawMost, rt);
+		}
 		// out-of-date tiers handed to the filling thread; one finished buffer uploaded a frame
 		for (int t = 0; t < DhGroundTile.TIERS; t++) {
 			if (!DIRTY[t] || BUILDING[t]) continue;
@@ -506,6 +517,7 @@ public final class DhGroundMesh {
 			rebuildNanos += (Long) r[5];
 			rebuildMost = Math.max(rebuildMost, (Long) r[5]);
 			if (STAGING[t].size() == (Integer) r[7]) {
+				long s0 = System.nanoTime();
 				close(LIVE[t]);
 				java.util.List<DhGroundMeshPart> up = new java.util.ArrayList<>();
 				int vertices = 0;
@@ -520,11 +532,17 @@ public final class DhGroundMesh {
 				Set<Long> nowLive = (Set<Long>) r[8];
 				LIVE_KEYS[t] = nowLive;
 				// (tiles waiting for this tier's to be live may leave now)
-				redraw();
+				redrawSoon = true;
 				VERTICES[t] = vertices;
 				ORIGIN[t] = (double[]) r[2];
 				BUILDING[t] = false;
 				rebuilds++;
+				long st = System.nanoTime() - s0;
+				swaps++;
+				swapNanos += st;
+				swapMost = Math.max(swapMost, st);
+				// (not the upload's: counted apart)
+				t0 += st;
 			}
 			if (done != null) break;
 		}
@@ -629,8 +647,8 @@ public final class DhGroundMesh {
 			verts += VERTICES[t];
 			if (VERTICES[t] > 0) by.append(' ').append(DhGroundTile.cell(t)).append("m:").append(VERTICES[t]);
 		}
-		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most)%s",
+		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (%.2f ms each, %.2f ms at most)%s",
 			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
-			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, shaderPack() ? "; a shader pack is in use: not drawn" : "");
+			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, shaderPack() ? "; a shader pack is in use: not drawn" : "");
 	}
 }
