@@ -118,6 +118,15 @@ public final class VaporClient {
 		Vec3 v = c.velocity(), w = VsPhysics.angularVelocity(c.ship());
 		double along = v.x * chord.x + v.y * chord.y + v.z * chord.z;
 		if (Math.abs(along) > 1) a.nose = along > 0 ? 1 : -1;
+		// Card §7: a short, wide aircraft has its chord judged on the wrong axis; flying sideways for 2 s says so.
+		Vector3d spanDir = rot.transform(unit(g.spanAxis));
+		double sideways = Math.abs(v.x * spanDir.x + v.y * spanDir.y + v.z * spanDir.z);
+		a.spanwiseTicks = c.speed() >= .5 * speedOn && sideways > Math.abs(along) ? a.spanwiseTicks + 1 : 0;
+		if (a.spanwiseTicks >= 40 && !scan.swapPending) {
+			scan.swapPending = true;
+			a.spanwiseTicks = 0;
+			WingScan.LOG.info("[VAPOR] ship {} flies along its span axis {}: re-extracting with chord and span exchanged", a.id, WingScan.axis(g.spanAxis));
+		}
 		a.ux = up.x; a.uy = up.y; a.uz = up.z;
 		a.wx = w.x; a.wy = w.y; a.wz = w.z;
 		double n = VaporCondition.loadFactor(v.x, v.y, v.z, w.x, w.y, w.z, up.x, up.y, up.z, VaporCondition.G);

@@ -11,7 +11,10 @@ public final class VaporAircraft {
 	/** +1: the nose is towards +chord in ship space (from the velocity), -1 the other way. */
 	int nose = 1;
 	boolean overworld = true, active;
-	long altitudeTick = Long.MIN_VALUE, seenTick;
+	/** Not Long.MIN_VALUE: {@code now - altitudeTick} must not overflow. */
+	long altitudeTick = -1_000_000L, seenTick;
+	/** Ticks in a row the velocity ran more along the span axis than the chord axis (card §7: chord judged wrong). */
+	int spanwiseTicks;
 	double ux, uy = 1, uz, wx, wy, wz;
 
 	VaporAircraft(long id) {

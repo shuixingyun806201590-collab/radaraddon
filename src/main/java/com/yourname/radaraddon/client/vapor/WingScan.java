@@ -42,6 +42,8 @@ public final class WingScan {
 			e.minX = x0; e.minY = y0; e.minZ = z0; e.sx = sx; e.sy = sy; e.sz = sz;
 			e.tooBig = sx > MAX_SIDE || sy > MAX_SIDE || sz > MAX_SIDE || (long) sx * sy * sz > MAX_VOLUME;
 			e.grid = null;
+			e.swapped = e.swapPending = false;
+			e.previousBlocks = 0;
 			if (e.tooBig) {
 				e.geometry = WingGeometry.NONE;
 				e.doneTick = now;
@@ -50,7 +52,7 @@ public final class WingScan {
 			start(e);
 			return;
 		}
-		if (!e.scanning() && !e.tooBig && e.geometry != null && now - e.doneTick >= RESCAN_TICKS) start(e);
+		if (!e.scanning() && !e.tooBig && e.geometry != null && (e.swapPending || now - e.doneTick >= RESCAN_TICKS)) start(e);
 	}
 
 	private static void start(WingScanEntry e) {
@@ -84,7 +86,7 @@ public final class WingScan {
 		LevelChunk chunk = null;
 		int chunkX = Integer.MIN_VALUE, chunkZ = Integer.MIN_VALUE;
 		while (e.cursor < total) {
-			if ((e.cursor & 31) == 0 && System.nanoTime() >= deadline) return false;
+			if ((e.cursor & 7) == 0 && System.nanoTime() >= deadline) return false;
 			int i = e.cursor++;
 			int lx = i % e.sx, lz = (i / e.sx) % e.sz, ly = i / (e.sx * e.sz);
 			int x = e.minX + lx, y = e.minY + ly, z = e.minZ + lz;
@@ -131,9 +133,19 @@ public final class WingScan {
 		e.lastBlocks = e.blocks;
 		e.lastMissingChunks = e.missingChunks;
 		long hash = grid.hash();
-		if (e.geometry != null && hash == e.hash) return;
+		if (e.geometry != null && hash == e.hash && !e.swapPending) return;
+		if (e.geometry != null && !e.geometry.isEmpty() && e.blocks * 2 < e.previousBlocks && !e.swapPending) {
+			// Same bounds (else the scan would have restarted) but half the blocks gone: the client is still (re)loading the
+			// ship's chunks, not a changed aircraft. Keep the wings; the next periodic scan tries again.
+			LOG.info("[VAPOR] scan ship {} found {} of {} blocks with unchanged bounds; kept the previous wings", e.id, e.blocks, e.previousBlocks);
+			return;
+		}
 		long t0 = System.nanoTime();
-		WingGeometry g = WingExtract.extract(grid);
+		boolean swap = e.swapPending ? !e.swapped : e.swapped;
+		e.swapPending = false;
+		WingGeometry g = WingExtract.extract(grid, swap);
+		e.swapped = swap;
+		e.previousBlocks = e.blocks;
 		e.lastExtractMs = (System.nanoTime() - t0) / 1e6;
 		e.hash = hash;
 		e.geometry = g;

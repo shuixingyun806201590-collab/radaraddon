@@ -19,6 +19,9 @@ public final class WingScanEntry {
 	public double lastScanMs, lastMaxTickMs, lastExtractMs;
 	public int lastScanTicks, lastBlocks, lastMissingChunks;
 	public boolean tooBig;
+	/** Card §7: chord and span exchanged (the ship flies along its shorter horizontal extent); a re-scan applying it is due. */
+	public boolean swapped, swapPending;
+	public int previousBlocks;
 
 	public WingScanEntry(long id) {
 		this.id = id;

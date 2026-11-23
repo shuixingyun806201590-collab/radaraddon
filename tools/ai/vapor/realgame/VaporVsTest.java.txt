@@ -1,0 +1,310 @@
+package com.yourname.radaraddon.client.vapor;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import org.valkyrienskies.core.api.ships.ClientShip;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.core.api.ships.properties.ShipTransform;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
+
+/**
+ * VAPOR-1 container test (-Dvapor.test=true; real Forge 47.2.0 + VS 2.3.0-beta.10, flat world): builds block aircraft and a
+ * block ship in the air, flies them kinematically ({@link VaporVsFlight}), follows them with the camera and takes screenshots;
+ * {@code /radar_vapor here} lines go to the log. Card §4 items 2–5. Writes vapor-vs.log in the game directory.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class VaporVsTest {
+	private static final boolean ON = Boolean.getBoolean("vapor.test");
+	private static final int Y = 40;
+	private static PrintWriter log;
+	private static long start = -1, due;
+	private static int step;
+	private static boolean finished;
+	static final String[] NAMES = {"A-block-plane", "B-trapdoor-plane", "C-big-plane", "D-block-ship", "E-plane-after-disable"};
+	static final ServerShip[] SHIPS = new ServerShip[5];
+	static final VaporVsFlight[] FLIGHTS = new VaporVsFlight[5];
+	/** Camera: follow ship index (chase offset in the ship's frame) or -1 = fixed. */
+	private static volatile int follow = -1;
+	private static Vec3 chase = new Vec3(0, 12, -22), fixedEye, fixedLook;
+	private static int pendingFrames;
+	private static String pendingName;
+
+	private VaporVsTest() {}
+
+	static void say(String s) {
+		try {
+			if (log == null) log = new PrintWriter(Files.newBufferedWriter(Path.of("vapor-vs.log")));
+			log.println(s);
+			log.flush();
+		} catch (Exception ignored) {
+		}
+		RadarAddonMod.LOGGER.info("[VAPOR test] {}", s);
+	}
+
+	// ---- models (local coordinates, nose +z) ----
+	private static void plane(DenseBlockPosSet set, ServerLevel l, BlockPos o, BlockState wing) {
+		BlockState body = Blocks.GRAY_CONCRETE.defaultBlockState(), fin = Blocks.RED_CONCRETE.defaultBlockState();
+		for (int x = 8; x <= 10; x++) for (int y = 0; y <= 2; y++) for (int z = 0; z <= 19; z++) put(set, l, o, x, y, z, body);
+		for (int x = 0; x <= 18; x++) for (int z = 8; z <= 11; z++) if (x < 8 || x > 10) put(set, l, o, x, 0, z, wing);
+		for (int y = 3; y <= 6; y++) for (int z = 0; z <= 3; z++) put(set, l, o, 9, y, z, fin);
+		for (int x = 5; x <= 13; x++) for (int z = 0; z <= 1; z++) if (x < 8 || x > 10) put(set, l, o, x, 1, z, fin);
+	}
+
+	private static void bigPlane(DenseBlockPosSet set, ServerLevel l, BlockPos o) {
+		BlockState body = Blocks.GRAY_CONCRETE.defaultBlockState(), wing = Blocks.BLUE_CONCRETE.defaultBlockState(), fin = Blocks.RED_CONCRETE.defaultBlockState();
+		for (int x = 28; x <= 32; x++) for (int y = 0; y <= 4; y++) for (int z = 0; z <= 47; z++) put(set, l, o, x, y, z, body);
+		for (int x = 0; x <= 60; x++) for (int z = 18; z <= 29; z++) if (x < 28 || x > 32) put(set, l, o, x, 1, z, wing);
+		for (int y = 5; y <= 12; y++) for (int z = 0; z <= 5; z++) put(set, l, o, 30, y, z, fin);
+		for (int x = 20; x <= 40; x++) for (int z = 0; z <= 3; z++) if (x < 28 || x > 32) put(set, l, o, x, 2, z, fin);
+	}
+
+	private static void put(DenseBlockPosSet set, ServerLevel l, BlockPos o, int x, int y, int z, BlockState s) {
+		BlockPos p = o.offset(x, y, z);
+		l.setBlock(p, s, 2 | 16);
+		set.add(p.getX(), p.getY(), p.getZ());
+	}
+
+	private static void build(ServerLevel l, int i, BlockPos o) {
+		DenseBlockPosSet set = new DenseBlockPosSet();
+		switch (i) {
+			case 0, 4 -> plane(set, l, o, Blocks.BLUE_CONCRETE.defaultBlockState());
+			case 1 -> plane(set, l, o, Blocks.IRON_TRAPDOOR.defaultBlockState());
+			case 2 -> bigPlane(set, l, o);
+			default -> {
+				for (int x = 0; x < 8; x++) for (int y = 0; y < 6; y++) for (int z = 0; z < 20; z++) put(set, l, o, x, y, z, Blocks.STONE_BRICKS.defaultBlockState());
+			}
+		}
+		ServerShip made = ShipAssemblyKt.createNewShipWithBlocks(o.offset(9, 1, 10), set, l);
+		VaporVsFlight f = new VaporVsFlight();
+		made.setTransformProvider(f);
+		SHIPS[i] = made;
+		FLIGHTS[i] = f;
+		say(String.format(Locale.ROOT, "built %s: VS ship %d, %d blocks", NAMES[i], made.getId(), set.size()));
+	}
+
+	private static void command(String c) {
+		IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+		server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), c));
+	}
+
+	private static void clientCommand(String c) {
+		Minecraft mc = Minecraft.getInstance();
+		say("client command /" + c);
+		mc.player.connection.sendCommand(c);
+	}
+
+	/** Report via the real /radar_vapor here, aimed at ship i (pinned, so it is scanned even standing still). */
+	private static void here(int i) {
+		Minecraft mc = Minecraft.getInstance();
+		Ship s = clientShip(i);
+		if (s == null) { say("here " + NAMES[i] + ": no client ship"); return; }
+		VaporClient.pinned = s.getId();
+		say("here " + NAMES[i] + ":");
+		for (String line : VaporDebugCommands.report(s, s.getId())) say("  " + line);
+	}
+
+	static ClientShip clientShip(int i) {
+		Minecraft mc = Minecraft.getInstance();
+		ServerShip s = SHIPS[i];
+		if (s == null || mc.level == null) return null;
+		Ship c = VSGameUtilsKt.getShipObjectWorld(mc.level).getLoadedShips().getById(s.getId());
+		return c instanceof ClientShip cs ? cs : null;
+	}
+
+	private static void shoot(String name) {
+		pendingName = name;
+		pendingFrames = 1;
+	}
+
+	private static void shootTwo(String name) {
+		pendingName = name;
+		pendingFrames = 2;
+	}
+
+	/** Camera: interpolated tick transforms of the followed ship (the render transform is only valid inside world rendering). */
+	@SubscribeEvent
+	public static void onRenderStart(TickEvent.RenderTickEvent e) {
+		if (!ON || e.phase != TickEvent.Phase.START) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) return;
+		Vec3 eye, look;
+		if (follow >= 0) {
+			ClientShip s = clientShip(follow);
+			if (s == null) return;
+			ShipTransform a = s.getPrevTickTransform(), b = s.getTransform();
+			float pt = e.renderTickTime;
+			Vector3d pa = new Vector3d(a.getPositionInWorld()).lerp(b.getPositionInWorld(), pt);
+			Quaterniond q = new Quaterniond(a.getShipToWorldRotation()).slerp(b.getShipToWorldRotation(), pt);
+			Vector3d off = q.transform(new Vector3d(chase.x, chase.y, chase.z));
+			eye = new Vec3(pa.x + off.x, pa.y + off.y, pa.z + off.z);
+			look = new Vec3(pa.x, pa.y, pa.z);
+		} else {
+			if (fixedEye == null) return;
+			eye = fixedEye;
+			look = fixedLook;
+		}
+		double dx = look.x - eye.x, dy = look.y - eye.y, dz = look.z - eye.z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)), pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+		var p = mc.player;
+		double ey = eye.y - p.getEyeHeight();
+		p.setPos(eye.x, ey, eye.z);
+		p.xo = p.xOld = eye.x; p.yo = p.yOld = ey; p.zo = p.zOld = eye.z;
+		p.setYRot(yaw); p.setXRot(pitch); p.yRotO = yaw; p.xRotO = pitch; p.setYHeadRot(yaw); p.yHeadRotO = yaw;
+	}
+
+	@SubscribeEvent
+	public static void onRenderEnd(TickEvent.RenderTickEvent e) {
+		if (!ON || e.phase != TickEvent.Phase.END || pendingFrames <= 0) return;
+		Minecraft mc = Minecraft.getInstance();
+		String name = pendingFrames == 2 && pendingName.endsWith("-pair") ? pendingName + "-1" : pendingName.endsWith("-pair") ? pendingName + "-2" : pendingName;
+		ClientShip s = follow >= 0 ? clientShip(follow) : null;
+		say("shot " + name + (s == null ? "" : String.format(Locale.ROOT, " ship at %s v %s", s.getRenderTransform().getPositionInWorld(), s.getVelocity())));
+		Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
+		pendingFrames--;
+	}
+
+	private static void fly(int i, int mode, double speed, double load) {
+		FLIGHTS[i].set(mode, speed, load);
+		say(String.format(Locale.ROOT, "%s: mode %d speed %.0f load %.1f", NAMES[i], mode, speed, load));
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		if (!ON || e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (finished) {
+			if (due > 0 && System.currentTimeMillis() > due) {
+				due = 0;
+				if (log != null) log.close();
+				mc.stop();
+			}
+			return;
+		}
+		try {
+			if (start < 0) {
+				if (mc.screen != null && mc.level == null) {
+					for (GuiEventListener l : mc.screen.children()) {
+						if (l instanceof Button b) {
+							String t = b.getMessage().getString();
+							if (t.contains("Know What") || t.contains("Proceed") || t.equals("Yes")) { b.onPress(); return; }
+						}
+					}
+				}
+				if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) return;
+				say("in the world; VS " + net.minecraftforge.fml.ModList.get().getModContainerById("valkyrienskies").map(c -> c.getModInfo().getVersion().toString()).orElse("MISSING")
+						+ ", vapor enabled " + VaporConfig.enabled() + " speedOn " + VaporConfig.speedOn());
+				command("gamemode spectator @p");
+				command("time set noon");
+				command("gamerule doDaylightCycle false");
+				command("gamerule doMobSpawning false");
+				command("weather clear");
+				command("kill @e[type=!player]");
+				mc.options.hideGui = !Boolean.getBoolean("vapor.gui");
+				start = System.currentTimeMillis() + Long.getLong("vapor.lead", 4000L);
+				return;
+			}
+			IntegratedServer server = mc.getSingleplayerServer();
+			double t = (System.currentTimeMillis() - start) / 1000.0;
+			if (t < 0) return;
+			switch (step) {
+				case 0 -> {
+					server.execute(() -> {
+						ServerLevel l = server.overworld();
+						build(l, 0, new BlockPos(0, Y, 40));
+						build(l, 1, new BlockPos(30, Y, 40));
+						build(l, 2, new BlockPos(-90, Y, 40));
+						build(l, 3, new BlockPos(70, Y, 40));
+					});
+					fixedEye = new Vec3(25, Y + 22, 18);
+					fixedLook = new Vec3(25, Y, 50);
+					step++;
+				}
+				case 1 -> at(t, 8, () -> clientCommand("radar_vapor debug on"));
+				case 2 -> at(t, 14, () -> shoot("s1-debug-static-A-B"));
+				case 3 -> at(t, 15, () -> { here(0); here(1); here(3); });
+				case 4 -> at(t, 16, () -> { here(2); fixedEye = new Vec3(-60, Y + 45, 20); fixedLook = new Vec3(-60, Y, 64); });
+				case 5 -> at(t, 22, () -> { shoot("s2-debug-static-C"); here(2); });
+				case 6 -> at(t, 23, () -> { clientCommand("radar_vapor debug off"); follow = 0; fly(0, VaporVsFlight.TURN, 60, 4); });
+				case 7 -> at(t, 27, () -> here(0));
+				case 8 -> at(t, 29, () -> shoot("s3-turn-n4-A"));
+				case 9 -> at(t, 30, () -> { chase = new Vec3(0, 14, -4); });
+				case 10 -> at(t, 31, () -> shoot("s3b-turn-n4-A-top"));
+				case 11 -> at(t, 32, () -> { chase = new Vec3(0, 12, -22); clientCommand("radar_vapor debug on"); });
+				case 12 -> at(t, 34, () -> { shoot("s4-turn-n4-A-debug"); here(0); });
+				case 13 -> at(t, 35, () -> { clientCommand("radar_vapor debug off"); fly(0, VaporVsFlight.STRAIGHT, 60, 1); });
+				case 14 -> at(t, 37, () -> { shoot("s5-level-n1-A"); here(0); });
+				case 15 -> at(t, 38, () -> fly(0, VaporVsFlight.TURN, 100, 4));
+				case 16 -> at(t, 43, () -> { here(0); shootTwo("s6-turn-100bps-pair"); });
+				case 17 -> at(t, 44, () -> { fly(0, VaporVsFlight.HOLD, 0, 1); park(3); });
+				case 18 -> at(t, 48, () -> { follow = 3; chase = new Vec3(0, 14, -26); fly(3, VaporVsFlight.TURN, 60, 4); });
+				case 19 -> at(t, 53, () -> { shoot("s7-block-ship-turn-D"); here(3); });
+				case 20 -> at(t, 54, () -> { fly(3, VaporVsFlight.HOLD, 0, 1); park(1); });
+				case 21 -> at(t, 58, () -> { follow = 1; chase = new Vec3(0, 12, -22); fly(1, VaporVsFlight.TURN, 60, 4); });
+				case 22 -> at(t, 63, () -> { shoot("s8-turn-n4-B-trapdoor"); here(1); });
+				case 23 -> at(t, 64, () -> { fly(1, VaporVsFlight.HOLD, 0, 1); park(2); });
+				case 24 -> at(t, 68, () -> { follow = 2; chase = new Vec3(0, 40, -50); fly(2, VaporVsFlight.TURN, 60, 4); });
+				case 25 -> at(t, 72, () -> here(2));
+				case 26 -> at(t, 76, () -> { shoot("s10-turn-n4-C-big"); here(2); });
+				case 27 -> at(t, 77, () -> {
+					fly(2, VaporVsFlight.HOLD, 0, 1);
+					VaporConfig.ENABLED.set(false);
+					say("ENABLED=false from here: no [VAPOR] scan lines may follow");
+					server.execute(() -> build(server.overworld(), 4, new BlockPos(20, Y, 0)));
+					follow = -1; fixedEye = new Vec3(29, Y + 20, -20); fixedLook = new Vec3(29, Y, 10);
+				});
+				case 28 -> at(t, 80, () -> { follow = 4; fly(4, VaporVsFlight.TURN, 60, 4); });
+				case 29 -> at(t, 86, () -> { shoot("s9-disabled-E"); here(4); });
+				default -> {
+					if (t < 88) return;
+					for (int i = 0; i < FLIGHTS.length; i++) if (FLIGHTS[i] != null) say(NAMES[i] + " transform provider calls " + FLIGHTS[i].calls);
+					say("VAPOR_VS done");
+					finished = true;
+					due = System.currentTimeMillis() + 1500;
+				}
+			}
+		} catch (Throwable ex) {
+			say("FAIL " + ex);
+			RadarAddonMod.LOGGER.error("[VAPOR test]", ex);
+			finished = true;
+			due = System.currentTimeMillis() + 500;
+		}
+	}
+
+	/** Fixed camera next to ship i's held position, so the client loads it before the chase starts. */
+	private static void park(int i) {
+		follow = -1;
+		Vector3dc p = FLIGHTS[i].position();
+		fixedEye = new Vec3(p.x(), p.y() + 25, p.z() - 30);
+		fixedLook = new Vec3(p.x(), p.y(), p.z());
+	}
+
+	private static void at(double t, double when, Runnable r) {
+		if (t < when) return;
+		r.run();
+		step++;
+	}
+}

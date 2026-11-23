@@ -30,6 +30,11 @@ public final class WingExtract {
 	private WingExtract() {}
 
 	public static WingGeometry extract(WingGrid g) {
+		return extract(g, false);
+	}
+
+	/** @param swapChord exchange chord and span (card §7: the run-time velocity showed the longer extent is the span) */
+	public static WingGeometry extract(WingGrid g, boolean swapChord) {
 		boolean[] outside = outsideAir(g);
 		int[] count = new int[3];
 		float[][] top = new float[3][];
@@ -46,7 +51,7 @@ public final class WingExtract {
 		int[] size = {g.nx - 2, g.ny - 2, g.nz - 2};
 		if (count[normal] < MIN_WING_CELLS) return new WingGeometry(-1, -1, -1, size, count, new WingPanel[2]);
 		int p = (normal + 1) % 3, q = (normal + 2) % 3;
-		int chord = size[p] >= size[q] ? p : q, span = chord == p ? q : p;
+		int chord = (size[p] >= size[q]) != swapChord ? p : q, span = chord == p ? q : p;
 		int nc = size[chord], ns = size[span];
 		// The normal axis' columns are indexed (b, d) = ((a+1)%3, (a+2)%3) in grid coordinates; re-index to ship (chord, span).
 		float[] plane = new float[nc * ns];

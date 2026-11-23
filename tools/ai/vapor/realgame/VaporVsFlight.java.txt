@@ -1,0 +1,65 @@
+package com.yourname.radaraddon.client.vapor;
+
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import org.valkyrienskies.core.api.ships.ServerShipTransformProvider;
+import org.valkyrienskies.core.api.ships.properties.ShipTransform;
+import org.valkyrienskies.core.impl.game.ships.ShipTransformImpl;
+
+/**
+ * VAPOR-1 container test only: flies a VS ship kinematically (its transform provider), nose = shipyard +z. Modes: hold
+ * (level, still), turn (coordinated level turn at speed V and load n: bank acos(1/n), yaw rate g tan(bank) / V, about +y),
+ * straight (level, speed V along the current heading). Pose, velocity and omega are set together, so VS reports the same
+ * velocity and angular velocity the motion has.
+ */
+public final class VaporVsFlight implements ServerShipTransformProvider {
+	public static final int HOLD = 0, TURN = 1, STRAIGHT = 2;
+	private volatile int mode, wanted = HOLD;
+	private volatile double speed, load = 1;
+	private final Vector3d pos = new Vector3d(), centre = new Vector3d();
+	private double heading, omega, bank, radius;
+	public volatile int calls;
+
+	public void set(int mode, double speed, double load) {
+		this.speed = speed;
+		this.load = load;
+		this.wanted = mode;
+	}
+
+	@Override
+	public NextTransformAndVelocityData provideNextTransformAndVelocity(ShipTransform prev, ShipTransform cur) {
+		calls++;
+		double dt = 1 / 20.0, g = VaporCondition.G;
+		if (calls == 1) pos.set(cur.getPositionInWorld());
+		int m = wanted;
+		if (m != mode) {
+			mode = m;
+			if (m == TURN) {
+				bank = Math.acos(1 / Math.max(1, load));
+				omega = g * Math.tan(bank) / Math.max(1, speed);
+				radius = speed / omega;
+				// heading θ: velocity (sin θ, 0, cos θ); the turn centre lies to +x of the heading (ω about +y)
+				centre.set(pos.x + radius * Math.cos(heading), pos.y, pos.z - radius * Math.sin(heading));
+			}
+		}
+		Vector3d vel = new Vector3d(), w = new Vector3d();
+		double b = 0;
+		if (mode == TURN) {
+			heading += omega * dt;
+			pos.set(centre.x - radius * Math.cos(heading), centre.y, centre.z + radius * Math.sin(heading));
+			vel.set(speed * Math.sin(heading), 0, speed * Math.cos(heading));
+			w.set(0, omega, 0);
+			b = bank;
+		} else if (mode == STRAIGHT) {
+			vel.set(speed * Math.sin(heading), 0, speed * Math.cos(heading));
+			pos.fma(dt, vel);
+		}
+		// yaw: local +z onto the heading; bank: local +y towards local +x (the turn centre)
+		Quaterniond q = new Quaterniond().rotateY(heading).rotateZ(-b);
+		ShipTransform next = new ShipTransformImpl(new Vector3d(pos), cur.getPositionInShip(), q, new Vector3d(1, 1, 1));
+		return new NextTransformAndVelocityData(next, vel, w);
+	}
+
+	public Vector3dc position() { return pos; }
+}
