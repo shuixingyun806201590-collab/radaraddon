@@ -6,7 +6,7 @@
 - 来源：[PL-028](../plans/PL-028-campaign-single-zone-20261123.md) 第 7 段。用户 11-23 原话：
   - "1甲 2:3KM 离出生点5KM 4推荐 5按推荐分步来"
   - "3 城镇不算节点 按推荐配比 先写ZONE-1"
-- 执行：新开 Opus 会话（Claude Opus 5.5 / 高，整合会话 11-23 派）；审查：无（用户省 token）。整合会话核对交付后合线
+- 执行：Claude Opus 5.5 / 高（ZONE-1 实现会话 session_01AcTM7Q1pPZt42TiAFSQSZb，整合会话 11-23 改派）；审查：整合会话 session_01SwoeVDMmcxhb1tnsJRg9fP（用户省 token，不开审卡，核对交付后合线）；设计疑问问城市会话 session_01AcTM7NdPFY1eKXYn8Ctwzm
 - 基线：`integrate-20261014@9d2a71e51`｜分支：`feat/zone1-single-zone`
 - 技术卡：已查，无直接相关；[TK-017 容器真游戏](../../../工作经验/tech/TK-017-real-game-test-in-container.md)用于实机验
 - 不许碰：
@@ -114,6 +114,28 @@
 
 ## 6 结果
 （执行者填：编译通过 / 离线已验 / 运行已验（容器还是用户实机）/ 运行待验，分开写）
+- 分支 `feat/zone1-single-zone`（基线 `integrate-20261014@c1617bee`）。
+- **编译：未编译**。容器没有 `libs/`，`compileJava`/`reobfJar` 跑不了；只做了全树 javac 语法/成员签名检查（无语法错误，方法体未类型检查）。须整合会话编译（含 sealCores）。
+- **离线已验**：`tools/ai/test_campaign_single_zone.py --mutants` 全过，4 个变异都抓到（象限方向反、7121 当 5000、配比忽略无海岸退让 ×2）；含城市会话要求加的"逐个毁掉再重建，配比仍为 防空4/雷达2/打击2/岸舰1（无海岸防空5）+补给1"。
+- **旧档套件**：`road_runtime`、`village_scars` 通过。`city_build/city_fixtures/city_rerun/city_guns/city_slots/rail_data/state_names` 在基线 `c1617bee` 上同样编不过（测试夹具没带 `CampaignFileWriter`，`CampaignRoadJournal` 找不到符号），与本卡无关，未修。`rail_checks/siege_tanks/siege_rules/city_flak_aim` 推送时还在跑，结果另报。"无 layout 键的旧档读成 4 区"只有代码证据（缺键 → layout 0 → `zoneCount()=4`，判断与原来相同），没有运行验证。
+- **容器真游戏：没做**。战役包依赖 VS/TAOV/CBC/StrikeZone 等，容器没有 libs，TK-017 的替身法要替整个战役包，代价超出本轮预算。第 4 段容器各项**运行待验**。
+- 卡外的决定（城市会话 11-23 已同意）：①单区 9 个作战节点建满后，走同一条 `pickSite`+`createComponents` 建 id 12 的 DEPOT；被毁不重建、仍占名额。②单区不 rebalance，配比由 3.3 的补缺顺序保证；被毁节点重建时取回自己空出的类型（`singleNeeded(self)`），不再随机。③三角形里节点间距 600（四区仍是 2200；4.5 km² 放 10 个点守不住 2.2 km）。
+- 不变量：新逻辑都在 `layout==1` 下；存档只追加 `layout`、`zoneQuad`（layout≠0 才写）；`CampaignRegion` 仍是 12 点；没动世界生成、`campaign/city/*`、Registry、主通道；挑象限只列 `region` 目录的文件名，选址取样次数不变，没新增主线程取高度。
+- 第 2 段各处交代（改了 / 不需改，为什么）：
+  - `CampaignRoads`（13）：tick 入口 `regions.size()!=ZONES` 改 `!=d.zoneCount()`（原样会让单区路网整个不跑）；状态行同改；`vertices()` 加区号越界返回空表（`area`/`start`/`detour`/障碍重规划都在 ≥2 个顶点之后才调，一并护住）；其余 `BUILDERS/JOURNALS/RETRY_AT/OBSTACLES…[ZONES]` 与 `nextZone%ZONES` 只读写本类数组和 `rd.graphs[z]`（空则跳过），不需改；城位 `s += ZONES` 步长：单区城只在 0,4,8… 位，不需改。
+  - `CampaignRuntime`（8）：`initialize` 改（单区分支 + 排除圈抽成 `addExclusions` 两边共用）；`pickZone` 上限改 `maxPerZone`；`hasCoast`、`pickSite` 的固定区心 ±10000 改为单区时在三角形内均匀取样（取样次数不变：48 / 8，未新增主线程取高度）；`rebalance` 单区跳过（旧档迁移，会把空闲节点改成岸舰破坏配比）；`region()`、`usable()`、玩家在区判断、`rebalance` 循环都按 `regions.size()`，不需改。
+  - `CampaignCities`（7）：三处入口 `!=ZONES` 改 `!=d.zoneCount()`；城镇/首都选址的 `zx/zz/ok/avoid` 改成按 `regions.size()` 开（城市规划器 `CitySiting` 按 `zx.length` 循环，未改规划器）；`usable()` 加区数参数；`/campaign cities capital <区>` 区号越界给提示；`avoid(zone)`、`place()` 只被合法区号调用，不需改。
+  - `CampaignFront`（6）：全部先判 `zone<regions.size()`，不需改。
+  - `CampaignRoadVerify`（5）：`order()` 的"玩家所在区优先"改按 `regions.size()`；其余按本类数组，`rd.graphs[zone]==null` 跳过，不需改。
+  - `CampaignRoadData`（2）、`CampaignCityData`（2）：数组长度/存档格式（`ZONES=4`、`slot%ZONES`、`rejected0..3`）按卡不动，不需改。
+  - `CampaignPatrol`（2）、`CampaignMlrs`（1）、`CampaignDebug`（1）、`DsRtbWhy`：已按 `regions.size()` 或先判越界，不需改（`CampaignDebug` 另加布局行）。
+  - `CampaignCitySiege`（2+）：循环的是 `sd.main[ZONES]`，没城的区为 -1 跳过；按区多边形找区的那处遍历 `regions`，不需改。
+  - `siege/SiegeTankBoard`：`ZONES=64` 是城位数，另一个意思，不需改。
+  - `CampaignSavedData`（1）：读档"区数≠4 就停用"改为"≠`zoneCount()`"；`depotDue[4]` 不动；追加 `layout`、`zoneQuad` 两键（仅 layout≠0 时写）。
+  - `CampaignCommands`（1）：同上区数判断改；`enable` 后的上手说明按布局给单区中心。
+  - `ai/ship/ShipDepthBook`、`world/ChunkTicketSources`、`world/ChunkDemand`：各自的 `regions` 是区块缓存，与战区无关，不需改。
+  - 另查：`CampaignRoadQuery`、`CampaignRoadCommands`、`CampaignRoadCraters`、`CampaignRoadPlantFix` 只按路网数组 + 空图判断，不取 `d.regions`，不需改。
+
 
 ## 7 风险与未知
 - 三角形在 5–7.1 km 外：节点和玩家基地之间路远，增援、巡逻的往返时间会变长，可能要在 ZONE-2 或实测后调。

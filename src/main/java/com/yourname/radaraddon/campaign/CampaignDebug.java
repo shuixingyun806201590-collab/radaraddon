@@ -19,6 +19,7 @@ public final class CampaignDebug {
         line(s,"载具 "+(ship==0?"无（按人算：空中 2500 格/地面 900 格内有视线就会被发现）":"#"+ship)+"§r · 在天上 "+CampaignIntel.airborne(l,p)
             +" · 豁免 "+(CampaignIntel.exempt(d,p)?"§c是（创造/旁观；测试可 /campaign config engage_creative 1）":"否")+"§r · 挂架已装填 "+CampaignIntel.armed(l,p));
         Vec3 pos=CampaignIntel.playerPos(p);int zone=-1;for(int i=0;i<d.regions.size();i++)if(d.regions.get(i).contains(pos.x,pos.z))zone=i;
+        line(s,layoutLine(d));
         line(s,"所在控制区 "+(zone<0?"无（中立区：只有已经和你交火的单位会追你）":"#"+zone));
         CampaignNode n=d.nodes.values().stream().min(Comparator.comparingDouble(x->x.pos.distanceToSqr(pos))).orElse(null);
         if(n==null){line(s,"§c没有节点");return 1;}
@@ -65,6 +66,14 @@ public final class CampaignDebug {
         line(s,CampaignScars.status());
         for(String road:CampaignRoads.status(l).split("\n"))line(s,road);
         return 1;
+    }
+    /** ZONE-1: layout (single or four zones); single: quadrant, the three corners and each quadrant's .mca count at layout time. */
+    static String layoutLine(CampaignSavedData d){
+        if(d.layout!=CampaignSingleZone.LAYOUT_SINGLE)return "布局 4 区（旧战役）";
+        if(d.regions.isEmpty())return "布局 单区（区数据缺失）";
+        CampaignRegion r=d.regions.get(0);int[] q=d.zoneQuad;
+        String quad=q.length>=5?"象限 "+q[0]+"（"+(CampaignSingleZone.qx(q[0])>0?"+x":"-x")+(CampaignSingleZone.qz(q[0])>0?"+z":"-z")+"）· .mca 计数 [+x+z "+q[1]+", -x+z "+q[2]+", +x-z "+q[3]+", -x-z "+q[4]+"]":"象限 ?";
+        return "布局 单区 · "+quad+" · 角点 A("+(int)r.x[0]+","+(int)r.z[0]+") V("+(int)r.x[4]+","+(int)r.z[4]+") B("+(int)r.x[8]+","+(int)r.z[8]+")";
     }
     private static void line(CommandSourceStack s,String t){s.sendSuccess(()->Component.literal(t),false);}
 }
