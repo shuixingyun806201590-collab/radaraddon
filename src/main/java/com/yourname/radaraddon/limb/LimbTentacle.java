@@ -117,6 +117,10 @@ public final class LimbTentacle {
 	private double[] values;
 	/** LIMB-IK2 P0-A: this tentacle's ik2 solve (its guide while a candidate is taken over; not saved). */
 	private final LimbTentacleIK2 ik2 = new LimbTentacleIK2();
+	/** LIMB-CRAWL-FIX: a crawl reach further across than VIA_FAR goes VIA_UP over its hold first, down once within VIA_NEAR across (blocks). */
+	public static final double VIA_FAR = 1.5, VIA_UP = 1.5, VIA_NEAR = 0.8;
+	private boolean via;
+	private Vec3 viaFor;
 	/** LIMB-CRAWL-FIX: {@code -Dradaraddon.crawlTrace=true} logs reaching crawl arms (tests). */
 	static final boolean CRAWL_TRACE = Boolean.getBoolean("radaraddon.crawlTrace");
 	/** LIMB-IK2: crawling hulls on the old ways ({@code -Dradaraddon.crawlLegacy=false}: ik2 there too, A/B). */
@@ -939,6 +943,23 @@ public final class LimbTentacle {
 				// the face, a short arm reaching sideways stopped 1.6 short; IK offline: 11 of 86 ground points 2.5 below a
 				// 4-joint arm with the pointing, 60 without)
 				Vec3 at = point.add(normal.scale(GRIP_OFF));
+				// LIMB-CRAWL-FIX: a reach of more than VIA_FAR across goes over first - VIA_UP over the hold and no lower than the
+				// base - then down onto it (real client L: the arm swept along the ground / under the hull's edge and was held back
+				// there; a real crawler lifts its leg first)
+				Vec3 hold = at;
+				Vec3 baseW = toWorld(ship, pos, new double[] {0.5, 0.5, 0.5});
+				if (stage == 0 && grip != null && baseW != null && viaFor != point) {
+					via = Math.hypot(grip.x - at.x, grip.z - at.z) > VIA_FAR;
+					viaFor = point;
+				}
+				if (stage == 0 && via && grip != null && baseW != null) {
+					Vec3 over = new Vec3(at.x, Math.max(at.y + VIA_UP, baseW.y), at.z);
+					if (Math.hypot(grip.x - over.x, grip.z - over.z) < VIA_NEAR) {
+						via = false;   // over it: down
+					} else {
+						at = over;
+					}
+				}
 				aim(at, null, SPEED);
 				if (CRAWL_TRACE && stage == 0 && stageTicks % 10 == 1) {
 					// LIMB-CRAWL-FIX: a reaching crawl arm - how far its claw is, what the IK made of it, whether blocks hold it back
@@ -949,11 +970,11 @@ public final class LimbTentacle {
 				}
 				if (stage == 0) {
 					claw(true);
-					if (grip != null && grip.distanceTo(at) < GRIP_SHUT) {
+					if (grip != null && grip.distanceTo(hold) < GRIP_SHUT) {
 						stage = 1;
 						stageTicks = 0;
 					}
-				} else if (grip != null && grip.distanceTo(at) > GRIP_SLIP) {
+				} else if (grip != null && grip.distanceTo(hold) > GRIP_SLIP) {
 					stage = 0;   // slipped off (the hull moved faster than the joints): open, reach again
 					stageTicks = 0;
 				} else {

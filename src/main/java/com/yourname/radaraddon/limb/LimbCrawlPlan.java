@@ -915,10 +915,9 @@ public final class LimbCrawlPlan {
 		for (int c = 0; c < props.size() && c < REACH_CHECKS && bestArm < 0; c++) {
 			double[] h = (double[]) props.get(c)[2];
 			int j = (Integer) props.get(c)[1];
-			if (probe.reachable(j, new double[] {h[0], h[1], h[2]}, new double[] {h[3], h[4], h[5]})) {
-				bestArm = j;
-				best = h;
-			}
+			// no IK check here: the prop goes over the hull's edge (LimbTentacle via point) - its path, not its end, was the trouble
+			bestArm = j;
+			best = h;
 		}
 		if (bestArm < 0) {
 			return false;
