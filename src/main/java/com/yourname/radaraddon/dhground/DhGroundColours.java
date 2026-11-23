@@ -16,6 +16,24 @@ public final class DhGroundColours {
 	public static final int SUB = 4, SIDE = DhGroundTile.N * SUB;
 	public static final int PALETTE = 31;
 	public static final int GROUND = 0, SAND = 1, SNOW = 2, STONE = 3, WATER = 4;
+	/**
+	 * Invariant (Fable 11-23): the water's flat face (DhGroundMeshBuild) and what the server calls water come from this one rule,
+	 * nowhere else: a place is water where its ground (top block + 1) is under the face, FACE_OVER over the sea's number; ground
+	 * of land is a block over the sea at least, so the face never cuts it. (Vanilla's water top is at the sea's number - 0.125:
+	 * the face is 0.175 higher; nothing far off, a step against the real chunks to be looked at in game.)
+	 */
+	public static final double FACE_OVER = 0.05;
+
+	/** The water face's y for a sea level number. */
+	public static double waterFace(int sea) {
+		return sea + FACE_OVER;
+	}
+
+	/** Is a place whose top block is at `top` (a height in between too) water, for a sea level number? */
+	public static boolean water(double top, int sea) {
+		return top + 1 < waterFace(sea);
+	}
+
 	/** Blocks over the sea from which it is snow (as the boxes have it); blocks over the sea up to which a shore is sand. */
 	public static final int SNOW_LINE = 100, BEACH = 2;
 
@@ -128,7 +146,7 @@ public final class DhGroundColours {
 				// water or land first, by most of the sub-samples (half and half: the sample's middle); then the land's most kind
 				int best;
 				int all = SUBS * SUBS;
-				if (2 * wet > all || 2 * wet == all && height(t, (si + 0.5) / SUB, (sj + 0.5) / SUB) < t.sea) best = WATER;
+				if (2 * wet > all || 2 * wet == all && water(height(t, (si + 0.5) / SUB, (sj + 0.5) / SUB), t.sea)) best = WATER;
 				else {
 					best = GROUND;
 					for (int k = 0; k < WATER; k++) if (count[k] > count[best]) best = k;
@@ -142,14 +160,14 @@ public final class DhGroundColours {
 	/** A sub-sample's kind (WATER for any water). */
 	private static int kind(DhGroundTile t, double[] hs, int wide, int a, int b, double blocks) {
 		double h = hs[a * wide + b];
-		if (h < t.sea) return WATER;
+		if (water(h, t.sea)) return WATER;
 		double gx = (hs[(a + 1) * wide + b] - hs[(a - 1) * wide + b]) / (2 * blocks), gz = (hs[a * wide + b + 1] - hs[a * wide + b - 1]) / (2 * blocks);
 		if (Math.sqrt(gx * gx + gz * gz) > 1.0) return STONE;
 		if (h >= t.sea + SNOW_LINE) return SNOW;
 		if (h <= t.sea + BEACH) {
 			// (water within two samples)
 			int r = 2 * SUBS;
-			for (int da = -r; da <= r; da++) for (int db = -r; db <= r; db++) if (hs[(a + da) * wide + b + db] < t.sea) return SAND;
+			for (int da = -r; da <= r; da++) for (int db = -r; db <= r; db++) if (water(hs[(a + da) * wide + b + db], t.sea)) return SAND;
 		}
 		return GROUND;
 	}

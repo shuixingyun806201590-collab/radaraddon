@@ -241,8 +241,8 @@ public class Probe {
   // the most of 2 x 2 sub-samples (a diagonal shore): water exactly where most sub-samples are under the sea (a tie: the middle)
   short[] dh=new short[100]; for(int i=-1;i<=8;i++) for(int j=-1;j<=8;j++) dh[DhGroundTile.at(i,j)]=(short)(i+j<=7?40:66);
   DhGroundTile dt=new DhGroundTile(1,0,0,(short)63,(short)-64,dh,new short[64]); int[] dk=DhGroundColours.kinds(dt); int majBad=0, mixd=0; double stq=1.0/(4*2);
-  for(int si=0;si<CS;si++) for(int sj=0;sj<CS;sj++){ int wsub=0; for(int da=0;da<2;da++) for(int db=0;db<2;db++) if(DhGroundColours.height(dt,(si*2+da+0.5)*stq,(sj*2+db+0.5)*stq)<63) wsub++;
-    if(wsub==1||wsub==3) mixd++; boolean wantWater=wsub>2||wsub==2&&DhGroundColours.height(dt,(si+0.5)/4,(sj+0.5)/4)<63; if(wantWater!=(dk[si*CS+sj]>=DhGroundColours.WATER)) majBad++; }
+  for(int si=0;si<CS;si++) for(int sj=0;sj<CS;sj++){ int wsub=0; for(int da=0;da<2;da++) for(int db=0;db<2;db++) if(DhGroundColours.water(DhGroundColours.height(dt,(si*2+da+0.5)*stq,(sj*2+db+0.5)*stq),63)) wsub++;
+    if(wsub==1||wsub==3) mixd++; boolean wantWater=wsub>2||wsub==2&&DhGroundColours.water(DhGroundColours.height(dt,(si+0.5)/4,(sj+0.5)/4),63); if(wantWater!=(dk[si*CS+sj]>=DhGroundColours.WATER)) majBad++; }
   // tiers meet edge to edge (11-23): two tiles side by side agree on their shared corners; the band 1 on the box's edge, 0 from its width in; the coarser surface through its corners, straight between
   java.util.function.BiFunction<Integer,Integer,Short> fh=(x,z)->(short)(60+((x*7+z*13)%23));
   short[] ha=new short[100], hb=new short[100]; for(int i=-1;i<=8;i++) for(int j=-1;j<=8;j++){ ha[DhGroundTile.at(i,j)]=fh.apply(i,j); hb[DhGroundTile.at(i,j)]=fh.apply(i+8,j); }
@@ -285,6 +285,13 @@ public class Probe {
       double d2=Math.max(Math.abs(cxq-500),Math.abs(czq)), d4=Math.max(Math.abs(cxq-1000),Math.abs(czq)); if(Math.min(d2,d4)>DhGroundTile.cell(tq)*48+DhGroundTile.size(tq)) far++; }
     if(fast.length>0){ int t0q=DhGroundTile.keyTier(fast[0]); double cq0=DhGroundTile.centre(t0q,DhGroundTile.keyX(fast[0])); if(Math.abs(cq0-500)>Math.abs(cq0-1000)) soonFirst=false; }
     System.out.println("AHEADKEYS slow="+slow.length+" fast="+fast.length+" far="+far+" coarse="+coarse+" soonFirst="+soonFirst); }
+  // WATERFACE (Fable 11-23 invariant): the water face and the server's water from one rule: ground at the sea is water and under
+  // the face, ground a block over is land and over it; a tile all at 62 is all water, all at 63 none
+  { short[] w62=new short[100], w63=new short[100]; java.util.Arrays.fill(w62,(short)62); java.util.Arrays.fill(w63,(short)63);
+    int[] k62=DhGroundColours.kinds(new DhGroundTile(1,0,0,(short)63,(short)-64,w62,new short[64])), k63=DhGroundColours.kinds(new DhGroundTile(1,0,0,(short)63,(short)-64,w63,new short[64]));
+    int wat62=0, wat63=0; for(int v:k62) if(v>=DhGroundColours.WATER) wat62++; for(int v:k63) if(v>=DhGroundColours.WATER) wat63++;
+    boolean under=62+1<DhGroundColours.waterFace(63), over=63+1>DhGroundColours.waterFace(63);
+    System.out.println("WATERFACE all62="+wat62+" all63="+wat63+" under="+under+" over="+over+" rule="+(DhGroundColours.water(62,63)&&!DhGroundColours.water(63,63)&&!DhGroundColours.water(62.5,63))); }
   System.out.println("MAJORITY bad="+majBad+" mixed="+mixd);
   System.out.println(String.format(Locale.ROOT,"COLOURS code=%d,%d mid=%.1f,%.1f kinds=%s torus=%s uv=%.4f",DhGroundColours.palette(cd),DhGroundColours.kind(cd),DhGroundColours.height(ct,3.5,3.5),DhGroundColours.height(ct,4.0,3.5),kinds,tor,DhGroundColours.uv(-1,34,512)));
   // adaptive biomes: right everywhere at a straight edge and where every sample differs; few asks where all is one biome
@@ -337,16 +344,17 @@ MUTATIONS = [
     ("noise not smoothed (steps at every lattice point)", "double fx = x - ix, fz = z - iz, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);", "double fx = x - ix, fz = z - iz, sx = 0, sz = 0;", "DhGroundMeshMath", "MESHMATH"),
     ("water under the ground", "return Math.max(t.height(i, j) + 1, t.sea);", "return t.height(i, j) + 1;", "DhGroundMeshMath", "MESHMATH"),
     ("no stone on cliffs", "if (Math.sqrt(gx * gx + gz * gz) > 1.0) return STONE;", "if (false) return STONE;", "DhGroundColours", "COLOURS"),
-    ("no sand on the shore", "if (hs[(a + da) * wide + b + db] < t.sea) return SAND;", "", "DhGroundColours", "COLOURS"),
+    ("no sand on the shore", "if (water(hs[(a + da) * wide + b + db], t.sea)) return SAND;", "", "DhGroundColours", "COLOURS"),
     ("no stand-ins asked first (nearest first only)", "			if (n >= most) break;\n			if (have.test(k) || hadAbove(k, have) || hadBelow(k, have, 0)) continue;", "			if (true) break;\n			if (have.test(k) || hadAbove(k, have) || hadBelow(k, have, 0)) continue;", "DhGroundCover", "COVERFAST"),
     # (no mutation for the tier filter in DhGroundAhead: the rings asked for end at the finest three tiers already)
     ("prefetch where it is, not where it will be", "for (long k : DhGroundRings.tiers(x + vx * lead, z + vz * lead, radius))", "for (long k : DhGroundRings.tiers(x, z, radius))", "DhGroundAhead", "AHEADKEYS"),
+    ("the server's water by its own number, not the face's", "		if (water(h, t.sea)) return WATER;", "		if (h + 1 < t.sea) return WATER;", "DhGroundColours", "WATERFACE"),
     ("a leaving tile goes before its place is live in others", "		d.addAll(stay);", "", "DhGroundCover", "COVER"),
     # (no mutation for "a split tile does not stand in": a split tile had was drawn before, and the leaving rule keeps it the same)
     ("live not asked: data there is enough", "if (d.contains(p) && live.test(p)) return true;", "if (d.contains(p)) return true;", "DhGroundCover", "COVER"),
     ("the band the wrong way round", "return Math.max(0, Math.min(1, 1 - e / width));", "return Math.max(0, Math.min(1, e / width));", "DhGroundMeshMath", "SEAM"),
     ("a corner not the mean of its four cells", "for (int di = -1; di <= 0; di++) for (int dj = -1; dj <= 0; dj++) {\n			int a = Math.max", "for (int di = -1; di <= -1; di++) for (int dj = -1; dj <= 0; dj++) {\n			int a = Math.max", "DhGroundMeshMath", "SEAM"),
-    ("a sample is its middle sub-sample, not the most of its 2 x 2", "if (2 * wet > all || 2 * wet == all && height(t, (si + 0.5) / SUB, (sj + 0.5) / SUB) < t.sea) best = WATER;", "if (wet > 0) best = WATER;", "DhGroundColours", "MAJORITY"),
+    ("a sample is its middle sub-sample, not the most of its 2 x 2", "if (2 * wet > all || 2 * wet == all && water(height(t, (si + 0.5) / SUB, (sj + 0.5) / SUB), t.sea)) best = WATER;", "if (wet > 0) best = WATER;", "DhGroundColours", "MAJORITY"),
     ("texture blocks not aligned to tiles", "return Math.floorMod(tileCoord * SIDE, tex);", "return Math.floorMod(tileCoord * SIDE + 7, tex);", "DhGroundColours", "COLOURS"),
     ("a block with unlike corners is not asked through", "out[(si + 1) * SIDE + sj] = ask.at(si + 1, sj);", "out[(si + 1) * SIDE + sj] = c;", "DhGroundColours", "BIOMES"),
     ("a block filled though its corners differ", "if (c == corner[(a + 1) * l + b] && c == corner[a * l + b + 1] && c == corner[(a + 1) * l + b + 1]) {", "if (c == corner[(a + 1) * l + b] || c == corner[a * l + b + 1]) {", "DhGroundColours", "BIOMES"),
@@ -415,6 +423,7 @@ def verdicts(out):
         "SHAPE": f("SHAPE", "threw") == "true",
         "SEAM": f("SEAM", "same") == "0.0000" and f("SEAM", "edge") == "1.00" and f("SEAM", "in") == "0.00" and f("SEAM", "mid") == "0.50" and f("SEAM", "corner") == "0.0000" and f("SEAM", "line") == "0.0000" and f("SEAM", "mean") == "0.0000",
         "COVERFAST": f("COVERFAST", "bare") == "0",
+        "WATERFACE": f("WATERFACE", "all62") == "1024" and f("WATERFACE", "all63") == "0" and f("WATERFACE", "under") == "true" and f("WATERFACE", "over") == "true" and f("WATERFACE", "rule") == "true",
         "AHEADKEYS": f("AHEADKEYS", "slow") == "0" and int(f("AHEADKEYS", "fast") or 0) > 50 and f("AHEADKEYS", "far") == "0" and f("AHEADKEYS", "coarse") == "0" and f("AHEADKEYS", "soonFirst") == "true",
         "COVER": f("COVER", "bare") == "0" and int(f("COVER", "looked") or 0) > 10000 and f("COVER", "settled") == "true",
         "MAJORITY": f("MAJORITY", "bad") == "0" and int(f("MAJORITY", "mixed") or 0) > 4,
@@ -456,6 +465,7 @@ if out is not None:
         "SHAPE": "a tile of the wrong size is refused",
         "SEAM": "FAR-MESH tiers edge to edge (11-23): tiles side by side agree on shared corners; the band 1 on the edge, 0 from its width in; the coarser surface through its corners, straight between",
         "AHEADKEYS": "server prefetch: nothing when slow; fast, only the finest three tiers, about where it will be 2 and 4 s on, the sooner first",
+        "WATERFACE": "FAR-MESH (Fable 11-23): the water face and the server's water from one rule: ground at the sea water and under the face, a block over land and over it",
         "COVERFAST": "FAR-MESH (bench 11-23): asking few, answers late or dropped, buffers up late, flying at two speeds: never a place near the camera without a live tile (stand-ins asked first)",
         "COVER": "FAR-MESH (Fable 11-23): flying on and back, tiles and tier buffers late: no place on screen ever goes bare; stopped, exactly the wanted tiles drawn",
         "MAJORITY": "FAR-MESH colour (Fable 11-23): a sample is the most of its 2 x 2 sub-samples (water or land along a diagonal shore; a tie by the middle)",

@@ -186,7 +186,13 @@ public final class DhGroundServer {
 			// (only while a tile thread is idle: what is asked for goes first)
 			if (waiting.get() >= threads) break;
 			if (world.coloured.containsKey(key)) continue;
-			if (world.coloured.size() > DhGroundWorld.TILES_KEPT) world.coloured.values().removeIf(CompletableFuture::isDone);
+			if (world.coloured.size() > DhGroundWorld.TILES_KEPT) {
+				// (kept within bounds by distance: the made ones farthest from this player go, nearer ones (and any being made) stay)
+				double px = x, pz = z, keep = Math.max(DhGroundConfig.range(), DhGroundConfig.meshKm() * 1000.0) / 2;
+				world.coloured.entrySet().removeIf(e -> e.getValue().isDone() && Math.max(Math.abs(DhGroundTile.centre(DhGroundTile.keyTier(e.getKey()), DhGroundTile.keyX(e.getKey())) - px),
+					Math.abs(DhGroundTile.centre(DhGroundTile.keyTier(e.getKey()), DhGroundTile.keyZ(e.getKey())) - pz)) > keep);
+				if (world.coloured.size() > DhGroundWorld.TILES_KEPT) world.coloured.values().removeIf(CompletableFuture::isDone);
+			}
 			make(world, key, true, world.coloured);
 			madeAhead++;
 		}
