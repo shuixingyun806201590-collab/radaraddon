@@ -8,7 +8,7 @@ package com.yourname.radaraddon.dhground;
  * <p>
  * A code is one byte: the biome (an index into the tile's own palette of biome numbers, at most PALETTE) in the top five bits,
  * and what is there in the low three: ground as the biome has it, sand, snow, bare stone, or water in one of four depth bands.
- * The server works it out (biome by the generator at that place; the rest from the heights between the cells' middles); the
+ * The server works it out (biome by the generator at that place; the rest from the ground as the mesh draws it, {@link #height}); the
  * client turns it into colours.
  */
 public final class DhGroundColours {
@@ -98,19 +98,24 @@ public final class DhGroundColours {
 		return Math.max(0, Math.min(3, depth / 8));
 	}
 
-	/** The ground's height (the top solid block's y) at a place inside tile t, in its cells (0 to N; the middle of cell i is i + 0.5): between the cells' middles, straight. */
+	/**
+	 * The ground's top at a place inside tile t, in its cells (0 to N; cell i spans i to i + 1), exactly as the mesh draws it
+	 * (round 8: the shore was a strip off between what the server called water and where the drawn ground went under the
+	 * face): the cells' corners (DhGroundMeshMath.corner, the mean of the four cells about each, less the block it adds), joined
+	 * as the mesh's two triangles a cell (the diagonal from (i, j) to (i + 1, j + 1)). The near tiers' bumps (only over the
+	 * sea) and a tier's band are not in it.
+	 */
 	public static double height(DhGroundTile t, double fx, double fz) {
-		double gx = Math.max(-0.5, Math.min(DhGroundTile.N - 0.5, fx - 0.5)), gz = Math.max(-0.5, Math.min(DhGroundTile.N - 0.5, fz - 0.5));
-		int i = (int) Math.floor(gx), j = (int) Math.floor(gz);
-		double u = gx - i, v = gz - j;
-		double a = h(t, i, j), b = h(t, i + 1, j), c = h(t, i, j + 1), d = h(t, i + 1, j + 1);
-		return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+		int i = (int) Math.floor(fx), j = (int) Math.floor(fz);
+		double u = fx - i, v = fz - j;
+		double a = top(t, i, j), b = top(t, i + 1, j), d = top(t, i, j + 1), e = top(t, i + 1, j + 1);
+		// (the mesh's quad a, d, e, b is drawn as the triangles a d e and e b a)
+		return v >= u ? a + u * (e - d) + v * (d - a) : a + u * (b - a) + v * (e - b);
 	}
 
-	private static double h(DhGroundTile t, int i, int j) {
-		i = Math.max(-1, Math.min(DhGroundTile.N, i));
-		j = Math.max(-1, Math.min(DhGroundTile.N, j));
-		return t.has(i, j) ? t.height(i, j) : t.sea - 32;
+	private static double top(DhGroundTile t, int i, int j) {
+		double c = DhGroundMeshMath.corner(t, Math.max(-1, Math.min(DhGroundTile.N + 1, i)), Math.max(-1, Math.min(DhGroundTile.N + 1, j)));
+		return Double.isNaN(c) ? t.sea - 32 : c - 1;
 	}
 
 	/** Sub-samples a sample, along either axis: a sample's kind is the most of its 2 x 2 (Fable 11-23: a coarser tier's colour a downsampling, not one point). */

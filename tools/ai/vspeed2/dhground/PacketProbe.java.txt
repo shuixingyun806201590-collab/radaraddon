@@ -2,8 +2,8 @@ package com.yourname.radaraddon.dhground;
 import net.minecraft.network.FriendlyByteBuf;
 public class PacketProbe { public static void main(String[] a){
   long[] keys={DhGroundTile.key(0,-5,7),DhGroundTile.key(1,123,-456),DhGroundTile.key(2,-(1<<20),(1<<20))};
-  FriendlyByteBuf b=new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer()); DhGroundAskPacket.encode(new DhGroundAskPacket(keys,true),b);
-  DhGroundAskPacket back=DhGroundAskPacket.decode(b); boolean askOk=java.util.Arrays.equals(keys,back.tiles)&&back.colours&&b.readableBytes()==0;
+  FriendlyByteBuf b=new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer()); DhGroundAskPacket.encode(new DhGroundAskPacket(keys,true,1234.5,170.25,-987.75,250,-40),b);
+  DhGroundAskPacket back=DhGroundAskPacket.decode(b); boolean askOk=java.util.Arrays.equals(keys,back.tiles)&&back.colours&&back.camX==1234.5&&back.camY==170.25&&back.camZ==-987.75&&back.wayX==250&&back.wayZ==-40&&b.readableBytes()==0;
   FriendlyByteBuf b2=new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer()); DhGroundAskPacket.encode(new DhGroundAskPacket(keys,false),b2); DhGroundAskPacket back2=DhGroundAskPacket.decode(b2); askOk&=!back2.colours&&java.util.Arrays.equals(keys,back2.tiles);
   short[] h=new short[100]; short[] bi=new short[64]; for(int i=0;i<100;i++)h[i]=(short)(i*7-300); for(int i=0;i<64;i++)bi[i]=(short)i;
   short[] pal={5,1,300}; byte[] cs=new byte[1024]; for(int i=0;i<1024;i++)cs[i]=DhGroundColours.code(i%3,i%8);

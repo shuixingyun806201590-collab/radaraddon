@@ -193,7 +193,8 @@ public final class DhGroundMesh {
 		if (n == 0) return;
 		asked += n;
 		for (int q = 0; q < n; q++) EVER_ASKED.add(ask[q]);
-		DhGroundNetwork.CHANNEL.sendToServer(new DhGroundAskPacket(java.util.Arrays.copyOf(ask, n), true));
+		DhGroundNetwork.CHANNEL.sendToServer(lastCam == null ? new DhGroundAskPacket(java.util.Arrays.copyOf(ask, n), true)
+			: new DhGroundAskPacket(java.util.Arrays.copyOf(ask, n), true, lastCam.x, lastCam.y, lastCam.z, wayX, wayZ));
 	}
 
 	/** The server's answer (client thread). */

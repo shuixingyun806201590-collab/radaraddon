@@ -11,15 +11,36 @@ public final class DhGroundAskPacket {
 	/** {@link DhGroundTile#key} each. */
 	public final long[] tiles;
 	public final boolean colours;
+	/**
+	 * v4 (with colours only, round 8): the client's camera and its way (blocks a second): where the mesh is about, for the tiles
+	 * made ahead (DhGroundAhead); the player's own place is not that (a bench, or a camera away from the player).
+	 */
+	public final double camX, camY, camZ, wayX, wayZ;
 
 	public DhGroundAskPacket(long[] tiles, boolean colours) {
+		this(tiles, colours, 0, 0, 0, 0, 0);
+	}
+
+	public DhGroundAskPacket(long[] tiles, boolean colours, double camX, double camY, double camZ, double wayX, double wayZ) {
 		this.tiles = tiles;
 		this.colours = colours;
+		this.camX = camX;
+		this.camY = camY;
+		this.camZ = camZ;
+		this.wayX = wayX;
+		this.wayZ = wayZ;
 	}
 
 	public static void encode(DhGroundAskPacket m, FriendlyByteBuf b) {
 		int n = Math.min(MOST, m.tiles.length);
 		b.writeByte(n | (m.colours ? 0x80 : 0));
+		if (m.colours) {
+			b.writeDouble(m.camX);
+			b.writeFloat((float) m.camY);
+			b.writeDouble(m.camZ);
+			b.writeFloat((float) m.wayX);
+			b.writeFloat((float) m.wayZ);
+		}
 		for (int i = 0; i < n; i++) {
 			b.writeByte(DhGroundTile.keyTier(m.tiles[i]));
 			b.writeVarInt(DhGroundTile.keyX(m.tiles[i]));
@@ -29,6 +50,16 @@ public final class DhGroundAskPacket {
 
 	public static DhGroundAskPacket decode(FriendlyByteBuf b) {
 		int head = b.readUnsignedByte(), n = head & 0x7F;
+		boolean colours = (head & 0x80) != 0;
+		double cx = 0, cy = 0, cz = 0, vx = 0, vz = 0;
+		if (colours) {
+			cx = b.readDouble();
+			cy = b.readFloat();
+			cz = b.readDouble();
+			vx = b.readFloat();
+			vz = b.readFloat();
+			if (!Double.isFinite(cx) || !Double.isFinite(cy) || !Double.isFinite(cz) || !Double.isFinite(vx) || !Double.isFinite(vz)) throw new IllegalArgumentException("rough ground camera not a number");
+		}
 		if (n > MOST) throw new IllegalArgumentException("rough ground tiles asked " + n);
 		long[] tiles = new long[n];
 		for (int i = 0; i < n; i++) {
@@ -36,13 +67,13 @@ public final class DhGroundAskPacket {
 			if (tier >= DhGroundTile.TIERS) throw new IllegalArgumentException("rough ground tier " + tier);
 			tiles[i] = DhGroundTile.key(tier, x, z);
 		}
-		return new DhGroundAskPacket(tiles, (head & 0x80) != 0);
+		return new DhGroundAskPacket(tiles, colours, cx, cy, cz, vx, vz);
 	}
 
 	public static void handle(DhGroundAskPacket m, Supplier<NetworkEvent.Context> ctx) {
 		ctx.get().enqueueWork(() -> {
 			ServerPlayer p = ctx.get().getSender();
-			if (p != null) DhGroundServer.asked(p, m.tiles, m.colours);
+			if (p != null) DhGroundServer.asked(p, m.tiles, m.colours, m);
 		});
 		ctx.get().setPacketHandled(true);
 	}
