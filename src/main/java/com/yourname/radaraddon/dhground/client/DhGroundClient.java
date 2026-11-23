@@ -209,7 +209,7 @@ public final class DhGroundClient {
 		if (asks > 0) {
 			asked += asks;
 			QUIET.asked(now);
-			DhGroundNetwork.CHANNEL.sendToServer(new DhGroundAskPacket(java.util.Arrays.copyOf(ask, asks)));
+			DhGroundNetwork.CHANNEL.sendToServer(new DhGroundAskPacket(java.util.Arrays.copyOf(ask, asks), false));
 		}
 	}
 

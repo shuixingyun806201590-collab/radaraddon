@@ -136,7 +136,7 @@ public final class DhGroundMesh {
 		}
 		if (n == 0) return;
 		asked += n;
-		DhGroundNetwork.CHANNEL.sendToServer(new DhGroundAskPacket(java.util.Arrays.copyOf(ask, n)));
+		DhGroundNetwork.CHANNEL.sendToServer(new DhGroundAskPacket(java.util.Arrays.copyOf(ask, n), true));
 	}
 
 	/** The server's answer (client thread). */

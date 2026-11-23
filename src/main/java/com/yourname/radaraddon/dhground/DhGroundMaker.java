@@ -58,6 +58,11 @@ public final class DhGroundMaker {
 
 	/** DH-B2-P2: a tile of any tier; the same work for each (8 x 8 cells, a row more about them), the cells wider. */
 	public DhGroundTile make(int tier, int tx, int tz) {
+		return make(tier, tx, tz, true);
+	}
+
+	/** `colours`: with colour codes (FAR-MESH; about twice the rest's work: a biome for each of 32 x 32 samples). */
+	public DhGroundTile make(int tier, int tx, int tz, boolean colours) {
 		int n = DhGroundTile.N;
 		short[] h = new short[DhGroundTile.LATTICE * DhGroundTile.LATTICE], b = new short[n * n];
 		for (int i = -1; i <= n; i++) for (int j = -1; j <= n; j++) h[DhGroundTile.at(i, j)] = ground(DhGroundTile.middle(tier, tx, i), DhGroundTile.middle(tier, tz, j));
@@ -73,7 +78,7 @@ public final class DhGroundMaker {
 			}
 		}
 		DhGroundTile plain = new DhGroundTile(tier, tx, tz, (short) sea, (short) minY, h, b);
-		return colours(plain);
+		return colours ? colours(plain) : plain;
 	}
 
 	/**
