@@ -1,0 +1,158 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import net.minecraft.client.Minecraft;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.io.FileWriter;
+import java.io.PrintWriter;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.Map;
+
+/**
+ * DH-B2 rough-ground screenshot bench, single player (-Ddhp2.on=true). From START s after joining, the camera alone (an
+ * armour stand, the player stays) flies along +x at -Ddhp2.cam blocks a second (250), 264 high, pitch 22 for FLY s (40).
+ * Every 10 s of flight a screenshot ahead (pitch 22) and one a second later looking down (pitch 60). Every 10 s from joining:
+ * the client's and the server's /radar_dhground status lines and, by reflection on DhGroundClient's tiles, drawn tiles by tier
+ * and how far ahead of the camera drawn rough ground reaches (works for the old build too). Lines go to dhp2.log.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class DhP2Test {
+	static final boolean ON = Boolean.getBoolean("dhp2.on");
+	static final int CAM = Integer.getInteger("dhp2.cam", 250), START = Integer.getInteger("dhp2.start", 40), FLY = Integer.getInteger("dhp2.fly", 40);
+	static final String TAG = System.getProperty("dhp2.tag", "run");
+	private static long joined = -1, camAt;
+	private static int said, shotA, shotD;
+	private static float pitch = 22;
+	private static double camX, camZ;
+	private static net.minecraft.world.entity.Entity camera;
+	private static PrintWriter log;
+
+	private DhP2Test() {
+	}
+
+	static synchronized void say(String s) {
+		try {
+			if (log == null) log = new PrintWriter(new FileWriter("dhp2.log", false), true);
+			log.println(s);
+		} catch (Exception e) {
+			// bench
+		}
+		RadarAddonMod.LOGGER.info("[DHP2] " + s);
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!ON || e.phase != TickEvent.Phase.END || mc.player == null || mc.level == null) return;
+		long now = System.nanoTime();
+		if (joined < 0) {
+			joined = now;
+			say("JOINED at " + mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ());
+		}
+		double s = (now - joined) / 1e9, f = s - START;
+		if (f >= 0 && f <= FLY + 2) {
+			if (camera == null || camera.level() != mc.level) {
+				camera = new net.minecraft.world.entity.decoration.ArmorStand(mc.level, mc.player.getX(), 264, mc.player.getZ());
+				camX = mc.player.getX();
+				camZ = mc.player.getZ();
+				camAt = now;
+				mc.setCameraEntity(camera);
+				say("CAMERA flies from " + (int) camX + " " + (int) camZ + " at " + CAM + " b/s");
+			}
+			if (f <= FLY) camX += CAM * (now - camAt) / 1e9;
+			camAt = now;
+			// a look down for a second after each screenshot ahead
+			pitch = shotA > shotD && f - 10 * shotA > 0.4 ? 60 : 22;
+			camera.setOldPosAndRot();
+			camera.moveTo(camX, 264, camZ, -90f, pitch);
+			if (f >= 10 * (shotA + 1) && shotA < FLY / 10) {
+				shotA++;
+				grab(mc, String.format("%s-ahead-%02ds-x%d.png", TAG, 10 * shotA, (int) camX));
+			} else if (shotD < shotA && f >= 10 * shotA + 1.2) {
+				shotD++;
+				grab(mc, String.format("%s-down-%02ds-x%d.png", TAG, 10 * shotD, (int) camX));
+			}
+		}
+		if (s >= 10 * (said + 1)) {
+			said++;
+			double cx = mc.gameRenderer.getMainCamera().getPosition().x;
+			say(String.format("STAT %d s (flight %.0f s) camera x %.0f fps %d", (int) s, Math.max(-1, f), cx, mc.getFps()));
+			say("  CLIENT " + call("com.yourname.radaraddon.dhground.client.DhGroundClient", "status"));
+			say("  SERVER " + call("com.yourname.radaraddon.dhground.DhGroundServer", "status"));
+			say("  AHEAD " + ahead(cx, mc.gameRenderer.getMainCamera().getPosition().z));
+		}
+		if (s >= START + FLY + 8) {
+			say("EXIT");
+			mc.stop();
+		}
+	}
+
+	private static void grab(Minecraft mc, String name) {
+		net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), c -> {
+		});
+		say("SHOT " + name + " camera x " + (int) camX + " pitch " + pitch);
+	}
+
+	private static String call(String cls, String m) {
+		try {
+			return String.valueOf(Class.forName(cls).getMethod(m).invoke(null));
+		} catch (Throwable t) {
+			return "n/a: " + t;
+		}
+	}
+
+	/** Drawn tiles by tier, and how far ahead (+x) of the camera the drawn rough ground begins and reaches. */
+	private static String ahead(double cx, double cz) {
+		try {
+			Class<?> client = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundClient");
+			Class<?> tile = Class.forName("com.yourname.radaraddon.dhground.DhGroundTile");
+			Field f = client.getDeclaredField("TILES");
+			f.setAccessible(true);
+			Map<?, ?> tiles = (Map<?, ?>) f.get(null);
+			Method keyTier = null, size;
+			try {
+				keyTier = tile.getMethod("keyTier", long.class);
+			} catch (NoSuchMethodException old) {
+				// one tier of 128 before DH-B2-P2
+			}
+			Method keyX = tile.getMethod("keyX", long.class), keyZ = tile.getMethod("keyZ", long.class);
+			Class<?> shown = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundShown");
+			Field state = shown.getField("state"), group = shown.getField("group");
+			int[] by = new int[8];
+			double[] far = new double[8], nearAhead = new double[8];
+			java.util.Arrays.fill(far, Double.NaN);
+			java.util.Arrays.fill(nearAhead, Double.NaN);
+			int total = 0;
+			for (Map.Entry<?, ?> en : tiles.entrySet()) {
+				Object v = en.getValue();
+				if (state.getInt(v) != 5 || group.getLong(v) < 0) continue;
+				long k = (Long) en.getKey();
+				int tier = keyTier == null ? 1 : (Integer) keyTier.invoke(null, k);
+				int sz = 64 << tier;
+				double x0 = (Integer) keyX.invoke(null, k) * (double) sz, z0 = (Integer) keyZ.invoke(null, k) * (double) sz;
+				by[tier]++;
+				total++;
+				// along the way (within 1 km to either side): from the near edge to the far edge, metres ahead of the camera
+				if (cz < z0 - 1000 || cz > z0 + sz + 1000) continue;
+				double back = x0 + sz - cx, front = x0 - cx;
+				if (back > 0) {
+					if (Double.isNaN(far[tier]) || back > far[tier]) far[tier] = back;
+					double n = Math.max(0, front);
+					if (Double.isNaN(nearAhead[tier]) || n < nearAhead[tier]) nearAhead[tier] = n;
+				}
+			}
+			StringBuilder b = new StringBuilder("drawn tiles " + total + "; by tier (64/128/256/512)");
+			for (int t = 0; t < 4; t++) b.append(' ').append(by[t]);
+			b.append("; ahead along the way (m, nearest edge..farthest edge) by tier:");
+			for (int t = 0; t < 4; t++) b.append(String.format(" t%d %.0f..%.0f", t, nearAhead[t], far[t]));
+			return b.toString();
+		} catch (Throwable t) {
+			return "n/a: " + t;
+		}
+	}
+}

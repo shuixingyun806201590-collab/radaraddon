@@ -1,0 +1,16 @@
+package com.yourname.radaraddon;
+
+import net.minecraftforge.fml.common.Mod;
+
+/** Bench stand-in for the real mod class: the mod id, the logger, the rough ground's config and channel. */
+@Mod(RadarAddonMod.MOD_ID)
+public class RadarAddonMod {
+	public static final String MOD_ID = "radaraddon";
+	public static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
+
+	public RadarAddonMod() {
+		net.minecraftforge.fml.ModLoadingContext.get().registerConfig(net.minecraftforge.fml.config.ModConfig.Type.COMMON, com.yourname.radaraddon.dhground.DhGroundConfig.SPEC, com.yourname.radaraddon.dhground.DhGroundConfig.FILE);
+		com.yourname.radaraddon.dhground.DhGroundNetwork.init();
+		LOGGER.info("[DHP2 bench] mod constructed");
+	}
+}
