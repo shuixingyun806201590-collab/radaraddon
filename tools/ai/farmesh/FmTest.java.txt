@@ -32,6 +32,22 @@ public final class FmTest {
 	private static boolean fullSaid;
 	private static long forgotAt;
 	private static boolean forgotten;
+	/** -Dfm.rounds=N: the heights N times over in one session (screenshots in the first only), heap and RSS after each. */
+	static final int ROUNDS = Integer.getInteger("fm.rounds", 1);
+	private static int round = 1;
+
+	private static void mem(String when) {
+		Runtime r = Runtime.getRuntime();
+		System.gc();
+		String rss = "?";
+		try {
+			for (String l : java.nio.file.Files.readAllLines(java.nio.file.Path.of("/proc/self/status"))) if (l.startsWith("VmRSS")) rss = l.replaceAll("\\s+", " ");
+		} catch (Exception ignored) {
+			// not Linux
+		}
+		say(String.format("MEM %s: heap used %.1f MB after GC (committed %.1f MB); %s", when, (r.totalMemory() - r.freeMemory()) / 1048576.0, r.totalMemory() / 1048576.0, rss));
+	}
+
 	/** -Dfm.close=true: at 150 also a close-up, 30 degrees down (fm_h150_close_<tag>.png). */
 	static final boolean CLOSE = Boolean.getBoolean("fm.close");
 	static final String TAG = System.getProperty("fm.tag", "mesh");
@@ -149,12 +165,13 @@ public final class FmTest {
 
 	private static void shoot(Minecraft mc, String view) {
 		String name = "close".equals(view) ? String.format("fm_h%d_close_%s.png", HEIGHTS.get(step), TAG) : String.format("fm_h%d_%s_%s.png", HEIGHTS.get(step), view, TAG);
-		say("SHOT " + name + " camera " + Math.round(camX) + " " + Math.round(camY) + " " + Math.round(camZ) + " yaw " + yaw + " pitch " + pitch + " fps " + mc.getFps());
+		say((round > 1 ? "ROUND" + round + " " : "SHOT ") + name + " camera " + Math.round(camX) + " " + Math.round(camY) + " " + Math.round(camZ) + " yaw " + yaw + " pitch " + pitch + " fps " + mc.getFps());
 		say("  MESH " + status());
 		say("  " + reach());
 		if (!MESH) say("  BOXES " + boxes());
 		say("  SERVER " + server());
 		say("  PACKETS " + packets());
+		if (round > 1) return;
 		net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), c -> {
 		});
 	}
@@ -206,7 +223,18 @@ public final class FmTest {
 			say("START mesh " + MESH);
 		}
 		if (step >= HEIGHTS.size()) {
+			if (round < ROUNDS && (now - stepAt) / 1e9 > 3) {
+				mem("after round " + round);
+				round++;
+				step = 0;
+				stage = 0;
+				stepAt = now;
+				fullSaid = false;
+				forgotten = false;
+				return;
+			}
 			if ((now - stepAt) / 1e9 > 3) {
+				mem("after round " + round);
 				say("EXIT");
 				mc.stop();
 			}
