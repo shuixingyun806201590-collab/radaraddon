@@ -23,6 +23,8 @@
 | Q4 | 震屏 | 只给坐在枪上的人：每发强度 0.12、2 刻；红石模式不震。 |
 | Q5 | 用户整合包里还装着原版面包 jar | **用户 11-23：已经拿掉了。** 验收前仍确认 mods 里没有原版 jar。两个都在时同一把枪注册两份，看到的可能是原版那份，结论不可信。 |
 
+> **用户 11-23 看演示后改题（执行者记录）**：①子弹改为直接发射 **CBC 机炮弹实体**（选 B：`createbigcannons:ap_autocannon`，无则 `machine_gun_bullet`），飞行 / 伤害 / 穿透 / 拆块 / 曳光全按 CBC，写法照 GP-1 `rcws/GunPodCbc`：发射前沿射线查本船船体，挡着就不发、不扣弹；子弹记射手与本船号。3.1 的自有子弹 `BreadHmgBulletEntity` 不再发射，只留注册与旧档映射。验收 5、7 原文针对自有子弹（容器仍照跑、仍过），对 CBC 弹的对应项见第 6 段"B 档改题后"。②弹壳改为立体（黄铜小盒、翻滚、落地弹跳、躺约 3–4 秒）。
+
 ## 1 目标与玩家可见结果
 重机枪打 VS 船和地面的木板 / 玻璃能打穿，不打本船和自己所在的炮塔；飞的是面包的子弹模型，不是箭；开火只有面包的枪口火光，命中有声音、火花、弹痕；坐在枪上连射有抛壳和轻微震屏。
 
@@ -159,5 +161,6 @@
 
 执行者补记（用户看演示后指出，11-23）：①`BreadHmgRenderer` 偏航符号反了（`180 − facing + yaw`，开火用 `facing + yaw`），枪一偏航画出的枪管就和弹道反向——上一卡遗留，验收 6 只截了偏航 0 没暴露；改为 `BreadHmgRules.renderFace = 180 − facing − yaw`。②枪口原来绕方块底心转、模型绕枪身支点转，加上①火光离开枪口；改为取模型枪管尖（z = −16 px，x 8、y 8.5 px）绕渲染同一支点 `BreadHmgRules.PIVOT` 转（三型枪各自支点），抛壳同理；火光去掉 +0.1 抬高。③子弹出膛前两刻不画（插值从枪口画起时 1.25 格长的弹体正好横在枪管上，像"射出一根铅笔芯"）。`HmgOffline` 原"枪口绕底心"断言换成"画出的枪管轴 ∥ 开火方向（三型枪 × 四朝向 × 四角度）"，加变异 9（偏航符号反）被杀。容器台仍 23/0。
 另：面包原版开火（javap `Heavy_machine_gun_fireProcedure`）就是火光粒子 + 三声 + 同一个子弹实体 8 格/刻，子弹模型即原版那根；演示片换成全程真速。
+**B 档改题后**（用户 11-23）：新顶层类 `bread/block/BreadHmgCbcRound`（发 CBC `ap_autocannon`，8 格/刻、散布 0.4、寿命 100 刻、开曳光、射手为 owner、`radaraddon_host_ship` 记本船；本船船体在射线上 → `BLOCKED`，`BreadHmgFire` 返回 false 且不扣弹）；`BreadHmgRules.exitDistance`（纯函数）；`CastingparticleParticle` 改为六面立体盒（粒子图集内画，无自有 buffer），新贴图 `textures/particle/hmg_casing.png`，`particles/castingparticle.json` 改指向它（旧 png 留着）。容器台 `HMG_TEST done: 30 pass, 0 fail`：地面枪发出 `createbigcannons:ap_autocannon`、仰 30°/偏航 +30° 方向对、红石扣 1 发不震屏、上机震屏且子弹归射手、CBC 弹打穿 8 格外木板墙（`hmg-b-cbc-wall.png`）；静止 VS 船上枪正前 3 格本船木板 → 拒发、无弹、不扣弹，转 60° 后开火、扣 1 发、子弹带本船号、木板仍在。离线 `test_bread_hmg_bullet.sh` 变异 11/11 杀（新增：去掉拒发、先扣弹再发）。演示 `hmg-demo.mp4` 已换成 CBC 弹 + 立体弹壳。运行待验：CBC 弹打本船以外的船 / 炮塔、行驶中船上射击、专用服旁观者看到曳光。
 执行者补记（0dd16d46）：另加容器演示片 `evidence/bread-hmg-2/hmg-demo.mp4`（无声，真枪扫射 + 慢动作子弹），不代替验收 11 的本机 10 秒视频。
 

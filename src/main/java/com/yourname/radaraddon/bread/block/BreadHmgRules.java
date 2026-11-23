@@ -98,6 +98,23 @@ public final class BreadHmgRules {
 
 	public static final double EJECT_BACK = 0.1, EJECT_SIDE = 0.2, EJECT_SPEED = 0.15, EJECT_UP = 0.12;
 
+	/** Distance along unit {@code u} from {@code o} to where the ray leaves the box; 0 when it misses the box. */
+	public static double exitDistance(double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
+			double ox, double oy, double oz, double ux, double uy, double uz) {
+		double[] o = { ox, oy, oz }, d = { ux, uy, uz }, lo = { minX, minY, minZ }, hi = { maxX, maxY, maxZ };
+		double near = 0.0, far = Double.POSITIVE_INFINITY;
+		for (int i = 0; i < 3; i++) {
+			if (Math.abs(d[i]) < 1.0E-12) {
+				if (o[i] < lo[i] || o[i] > hi[i]) return 0.0;
+				continue;
+			}
+			double t1 = (lo[i] - o[i]) / d[i], t2 = (hi[i] - o[i]) / d[i];
+			near = Math.max(near, Math.min(t1, t2));
+			far = Math.min(far, Math.max(t1, t2));
+		}
+		return far >= near && Double.isFinite(far) ? far : 0.0;
+	}
+
 	public static int reloadTake(int belt, int inGun, int inPlayer) {
 		int need = BELT - Math.max(0, belt);
 		if (need <= 0) return 0;

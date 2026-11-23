@@ -1,9 +1,7 @@
 package com.yourname.radaraddon.bread.block;
 
 import com.yourname.radaraddon.bread.MianbaosModernwarfareMod;
-import com.yourname.radaraddon.bread.entity.BreadHmgBulletEntity;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
-import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds;
@@ -17,7 +15,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -41,30 +38,17 @@ public final class BreadHmgFire {
 				return false;
 			}
 			Vec3[] pose = BreadHmgAim.pose(level, pos, state.getValue(BreadHmgBlock.FACING), gun.aimYaw(), gun.aimPitch());
+			Object ship = VS2ReflectionHelper.getShipManagingPos(level, pos);
+			ServerPlayer shooter = mounted && level.getEntity(gun.operator()) instanceof ServerPlayer sp ? sp : null;
+			// BREAD-HMG-2 (user 11-23, option B): a real CBC autocannon round; refused when the own hull is in the line
+			BreadHmgCbcRound.Result shot = BreadHmgCbcRound.fire(level, pose[0], pose[1], VsPhysics.shipId(ship), shooter);
+			if (shot != BreadHmgCbcRound.Result.FIRED) return false;
 			if (!mounted) {
 				ItemStack stack = gun.ammoStack();
 				if (stack.getItem() == MianbaosModernwarfareModItems.MACHINEGUN_NORMAL_AMMUNITION.get()) {
 					stack.shrink(1);
 				}
 			}
-			BreadHmgBulletEntity round = new BreadHmgBulletEntity(MianbaosModernwarfareModEntities.BREAD_HMG_BULLET.get(), level);
-			round.setPos(pose[0].x, pose[0].y, pose[0].z);
-			round.shoot(pose[1].x, pose[1].y + 0.01, pose[1].z, 8.0F, (float) Mth.nextDouble(RandomSource.create(), 0.0, 1.0));
-			round.setBaseDamage(gun.damage());
-			round.setKnockback(1);
-			round.setPierceLevel((byte) 1);
-			round.pickup = AbstractArrow.Pickup.DISALLOWED;
-			Object ship = VS2ReflectionHelper.getShipManagingPos(level, pos);
-			// BREAD-HMG-2 card 3.1: launch frame (own hull passes; ground = ship 0), the gun (its seat's rider is not hit), the shooter
-			round.launchedFrom(VsPhysics.shipId(ship), pose[0]);
-			round.setGun(pos);
-			ServerPlayer shooter = mounted && level.getEntity(gun.operator()) instanceof ServerPlayer sp ? sp : null;
-			if (shooter != null) round.setOwner(shooter);
-			if (ship != null) {
-				Vec3 shipV = VsPhysics.pointVelocity(ship, pose[0]);
-				if (shipV != null) round.setDeltaMovement(round.getDeltaMovement().add(shipV.scale(1.0 / 20.0)));
-			}
-			level.addFreshEntity(round);
 			float pitch = (float) Mth.nextDouble(RandomSource.create(), 0.7, 1.0);
 			level.playSound(null, pose[0].x, pose[0].y, pose[0].z, MianbaosModernwarfareModSounds.HEAVY_MACHINE_GUN_FIRE_CLOSE.get(), SoundSource.NEUTRAL, 2.0F, pitch);
 			level.playSound(null, pose[0].x, pose[0].y, pose[0].z, MianbaosModernwarfareModSounds.NEW_MACHINEGUN_FIRE.get(), SoundSource.NEUTRAL, 6.0F, pitch);

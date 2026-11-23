@@ -214,6 +214,11 @@ public final class VS2ReflectionHelper {
 		Vector3d w = s.getTransform().getWorldToShip().transformPosition(new Vector3d(x, y, z));
 		return new Vec3(w.x, w.y, w.z);
 	}
+	public static net.minecraft.world.phys.AABB getShipAABB(Object ship) {
+		if (!(ship instanceof Ship s)) return null;
+		org.joml.primitives.AABBdc b = s.getWorldAABB();
+		return new net.minecraft.world.phys.AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+	}
 	public static Vec3 transformDirectionToWorld(Object ship, Vec3 d) {
 		if (!(ship instanceof Ship s) || d == null) return null;
 		Vector3d w = s.getTransform().getShipToWorldRotation().transform(new Vector3d(d.x, d.y, d.z));
@@ -229,10 +234,47 @@ import org.valkyrienskies.core.api.ships.Ship;
 public final class VsPhysics {
 	private VsPhysics() {}
 	public static long shipId(Object ship) { return ship instanceof Ship s ? s.getId() : 0L; }
+	public static Object loadedShipById(net.minecraft.world.level.Level level, long id) {
+		return org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips().getById(id);
+	}
 	public static Vec3 pointVelocity(Object ship, Vec3 worldPoint) {
 		if (!(ship instanceof Ship s)) return null;
 		org.joml.Vector3dc v = s.getVelocity();
 		return new Vec3(v.x(), v.y(), v.z());
+	}
+}
+JAVA
+mkdir -p $P/combat
+cat > $P/combat/LaunchIdentity.java <<'JAVA'
+package com.yourname.radaraddon.combat;
+/** Self-test stand-in: the host-ship NBT key (real value). */
+public final class LaunchIdentity {
+	public static final String NBT_HOST_SHIP = "radaraddon_host_ship";
+	private LaunchIdentity() {}
+}
+JAVA
+cat > $P/vs2/WorldShipRayClip.java <<'JAVA'
+package com.yourname.radaraddon.vs2;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.Ship;
+/** Self-test stand-in: clipShip only - the segment taken into that ship's shipyard and clipped against its blocks (VS API). */
+public final class WorldShipRayClip {
+	private WorldShipRayClip() {}
+	public static WorldShipRayHit clipShip(Level level, long shipId, Vec3 from, Vec3 to) {
+		Object o = VsPhysics.loadedShipById(level, shipId);
+		if (!(o instanceof Ship s)) return null;
+		Vector3d a = s.getTransform().getWorldToShip().transformPosition(new Vector3d(from.x, from.y, from.z));
+		Vector3d b = s.getTransform().getWorldToShip().transformPosition(new Vector3d(to.x, to.y, to.z));
+		BlockHitResult h = level.clip(new ClipContext(new Vec3(a.x, a.y, a.z), new Vec3(b.x, b.y, b.z), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
+		if (h == null || h.getType() == HitResult.Type.MISS) return null;
+		Vec3 l = h.getLocation();
+		Vector3d w = s.getTransform().getShipToWorld().transformPosition(new Vector3d(l.x, l.y, l.z));
+		return new WorldShipRayHit(new Vec3(w.x, w.y, w.z), WorldShipRayKind.SHIP, shipId, h.getBlockPos());
 	}
 }
 JAVA
@@ -303,7 +345,7 @@ JAVA
 REAL="$J/bread/entity/BreadHmgBulletEntity.java $J/bread/entity/BreadHmgBulletRules.java $J/bread/entity/BreadHmgBulletFx.java
  $J/bread/entity/BreadHmgSeatEntity.java $J/bread/client/model/ModelBreadHmgBullet.java $J/bread/client/renderer/BreadHmgBulletRenderer.java
  $J/bread/client/particle/CastingparticleParticle.java $J/bread/client/particle/Heavymachinegunfireparticle1Particle.java
- $J/bread/client/particle/Heavymachinegunfireparticle2Particle.java $J/bread/block/BreadHmgFire.java $J/bread/block/BreadHmgAim.java
+ $J/bread/client/particle/Heavymachinegunfireparticle2Particle.java $J/bread/block/BreadHmgFire.java $J/bread/block/BreadHmgCbcRound.java $J/vs2/WorldShipRayHit.java $J/vs2/WorldShipRayKind.java $J/bread/block/BreadHmgAim.java
  $J/bread/block/BreadHmgRules.java $J/bread/block/BreadHmgGun.java $J/bread/block/entity/HeavymachinegunBlockEntity.java
  $J/client/bread/BreadHmgRenderer.java $J/client/bread/BreadHmgAnim.java
  $J/sfx/hit/HitSfxKind.java $J/sfx/hit/HitSfxMaterial.java $J/sfx/hit/HitSfxCaliber.java $J/sfx/hit/HitSfxEvent.java $J/sfx/hit/HitSfxProbe.java $J/sfx/hit/HitSfxRules.java $J/sfx/hit/HitSfxLayer.java $J/sfx/hit/HitSfxOutcome.java"
