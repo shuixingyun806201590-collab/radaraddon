@@ -103,7 +103,23 @@ public final class DhGroundMesh {
 
 	/** A world with open ground under a sky: no roof, and not the End (its ground is islands in the void). */
 	static boolean groundWorld(ClientLevel l) {
-		return l != null && !l.dimensionType().hasCeiling() && l.dimension() != net.minecraft.world.level.Level.END;
+		return l != null && !l.dimensionType().hasCeiling() && l.dimension() != net.minecraft.world.level.Level.END && !(l == level && groundless);
+	}
+
+	/**
+	 * Fable 11-24, other worlds (a mod's, no roof): drawn only where the server can work the ground out (a noise generator with a
+	 * sea); it answers nothing anywhere else. So: asked GROUNDLESS_ASKS tiles or more in this world and none answered within
+	 * GROUNDLESS_AFTER of the first ask, and the mesh (and its fog disk) quits for this world.
+	 */
+	private static boolean groundless;
+	private static long worldAsked, worldAnswered, worldFirstAsk;
+	private static final int GROUNDLESS_ASKS = 64;
+	private static final long GROUNDLESS_AFTER = 10_000_000_000L;
+
+	private static void groundlessCheck(long now) {
+		if (groundless || worldAnswered > 0 || worldAsked < GROUNDLESS_ASKS || now - worldFirstAsk < GROUNDLESS_AFTER) return;
+		groundless = true;
+		RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH: the server works out no ground in this world ({} tiles asked, none answered in 10 s): not drawn here", worldAsked);
 	}
 
 	public static boolean on() {
@@ -121,6 +137,7 @@ public final class DhGroundMesh {
 		if (tick % 10 == 0) rings(cam);
 		if (tick % 40 == 0 && DhGroundConfig.meshHoleLog()) holes(cam, false);
 		if ((tick & 1) == 0) ask(now);
+		groundlessCheck(now);
 	}
 
 	private static void rings(Vec3 cam) {
@@ -197,6 +214,8 @@ public final class DhGroundMesh {
 		}
 		if (n == 0) return;
 		asked += n;
+		if (worldAsked == 0) worldFirstAsk = now;
+		worldAsked += n;
 		for (int q = 0; q < n; q++) EVER_ASKED.add(ask[q]);
 		DhGroundNetwork.CHANNEL.sendToServer(lastCam == null ? new DhGroundAskPacket(java.util.Arrays.copyOf(ask, n), true)
 			: new DhGroundAskPacket(java.util.Arrays.copyOf(ask, n), true, lastCam.x, lastCam.y, lastCam.z, wayX, wayZ));
@@ -206,6 +225,7 @@ public final class DhGroundMesh {
 	static void accept(DhGroundTile[] tiles) {
 		for (DhGroundTile t : tiles) {
 			answered++;
+			worldAnswered++;
 			long key = t.key();
 			ASKED.remove(key);
 			if (!wanted.contains(key) && !split.contains(key)) {
@@ -725,6 +745,8 @@ public final class DhGroundMesh {
 		split = new HashSet<>();
 		drawn = new HashSet<>();
 		EVER_ASKED.clear();
+		groundless = false;
+		worldAsked = worldAnswered = 0;
 		lastCam = null;
 		wayX = wayZ = 0;
 		java.util.Arrays.fill(LIVE_KEYS, null);
