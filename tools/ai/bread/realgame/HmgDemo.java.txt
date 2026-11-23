@@ -1,0 +1,175 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.bread.block.BreadHmgAim;
+import com.yourname.radaraddon.bread.block.BreadHmgBlock;
+import com.yourname.radaraddon.bread.block.BreadHmgFire;
+import com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity;
+import com.yourname.radaraddon.bread.entity.BreadHmgBulletEntity;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
+import java.util.Locale;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * BREAD-HMG-2 demo clip (-Dhmg.demo=true): the real gun (real block entity + BreadHmgRenderer + BreadHmgFire) sweeps a wall of
+ * planks / glass / iron; then slow rounds from the same muzzle to show the bullet model. One screenshot per client tick
+ * (demo-NNNN.png), stitched by run-demo.sh. Test-only file.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class HmgDemo {
+	private static final boolean ON = Boolean.getBoolean("hmg.demo");
+	private static final int Y = -60;
+	private static final BlockPos GUN = new BlockPos(20, Y, 20);
+	private static long start = -1;
+	private static int tick, frame;
+	private static boolean finished;
+	private static long due;
+	private static Vec3 eye, look;
+
+	private HmgDemo() {}
+
+	private static void srv(Runnable r) {
+		Minecraft.getInstance().getSingleplayerServer().submit(r).join();
+	}
+
+	private static ServerLevel level() {
+		return Minecraft.getInstance().getSingleplayerServer().overworld();
+	}
+
+	private static void run(IntegratedServer server, String c) {
+		server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), c));
+	}
+
+	private static void place(IntegratedServer server) {
+		if (eye == null) return;
+		double dx = look.x - eye.x, dy = look.y - eye.y, dz = look.z - eye.z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+		float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) p.teleportTo(server.overworld(), eye.x, eye.y - 1.62, eye.z, yaw, pitch);
+	}
+
+	private static void build(ServerLevel l) {
+		// a wall 10-12 blocks north of the gun: bottom row planks, middle glass, top iron (iron must stay)
+		for (int x = 13; x <= 27; x++) {
+			l.setBlock(new BlockPos(x, Y, 9), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+			l.setBlock(new BlockPos(x, Y + 1, 9), Blocks.GLASS.defaultBlockState(), 3);
+			l.setBlock(new BlockPos(x, Y + 2, 9), Blocks.IRON_BLOCK.defaultBlockState(), 3);
+			l.setBlock(new BlockPos(x, Y + 1, 7), Blocks.STONE.defaultBlockState(), 3);
+		}
+		BlockState gs = MianbaosModernwarfareModBlocks.HEAVYMACHINEGUN.get().defaultBlockState().setValue(BreadHmgBlock.FACING, Direction.NORTH);
+		l.setBlock(GUN, gs, 3);
+		if (l.getBlockEntity(GUN) instanceof HeavymachinegunBlockEntity be) {
+			be.setItem(0, new ItemStack(MianbaosModernwarfareModItems.MACHINEGUN_NORMAL_AMMUNITION.get(), 64));
+			be.setFiringFlash(false);
+			be.setAim(-30, -1);
+			be.setAim(-30, -1);
+		}
+	}
+
+	private static void aim(ServerLevel l, double yaw, double pitch) {
+		if (l.getBlockEntity(GUN) instanceof HeavymachinegunBlockEntity be) {
+			be.setAim(yaw, pitch);
+			BlockState s = l.getBlockState(GUN);
+			l.sendBlockUpdated(GUN, s, s, 3);
+		}
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		if (!ON || finished || e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (start < 0) {
+			if (mc.screen != null && mc.level == null) {
+				for (GuiEventListener g : mc.screen.children()) {
+					if (g instanceof Button b) {
+						String t = b.getMessage().getString();
+						if (t.contains("Know What") || t.contains("Proceed") || t.equals("Yes")) {
+							b.onPress();
+							return;
+						}
+					}
+				}
+			}
+			if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) return;
+			IntegratedServer server = mc.getSingleplayerServer();
+			run(server, "gamemode spectator @p");
+			run(server, "time set noon");
+			run(server, "gamerule doDaylightCycle false");
+			run(server, "weather clear");
+			run(server, "gamerule doMobSpawning false");
+			run(server, "kill @e[type=!player]");
+			mc.options.hideGui = true;
+			start = System.currentTimeMillis() + 6000;
+			eye = Vec3.atCenterOf(GUN).add(2.6, 1.2, 2.4);
+			look = Vec3.atCenterOf(GUN).add(-0.6, 0.0, -8.0);
+			return;
+		}
+		IntegratedServer server = mc.getSingleplayerServer();
+		if (System.currentTimeMillis() < start) return;
+		server.execute(() -> place(server));
+		if (tick == 0) srv(() -> build(level()));
+		tick++;
+		// 20..140: real-speed sweep, one shot every 3 ticks, yaw -30 -> +30, pitch -1 -> +4 (planks, then glass, then iron)
+		if (tick >= 20 && tick <= 140 && tick % 3 == 0) {
+			double f = (tick - 20) / 120.0;
+			double yaw = -30 + 60 * f, pitch = f < 0.33 ? -1.0 : f < 0.66 ? 3.5 : 8.0;
+			srv(() -> {
+				ServerLevel l = level();
+				aim(l, yaw, pitch);
+				BreadHmgFire.fire(l, GUN, l.getBlockState(GUN), l.getBlockEntity(GUN));
+			});
+		}
+		// 150: slow motion - rounds from the same muzzle at 0.5 blocks / tick toward the stone row behind
+		if (tick == 150) {
+			eye = Vec3.atCenterOf(GUN).add(3.2, 1.0, -3.0);
+			look = Vec3.atCenterOf(GUN).add(0.0, 0.3, -7.0);
+			srv(() -> aim(level(), 0, 2));
+		}
+		if (tick >= 155 && tick <= 185 && tick % 10 == 5) {
+			srv(() -> {
+				ServerLevel l = level();
+				HeavymachinegunBlockEntity be = (HeavymachinegunBlockEntity) l.getBlockEntity(GUN);
+				Vec3[] pose = BreadHmgAim.pose(l, GUN, Direction.NORTH, be.aimYaw(), be.aimPitch());
+				BreadHmgBulletEntity r = BreadHmgBulletEntity.create(l);
+				r.setPos(pose[0].x, pose[0].y, pose[0].z);
+				r.shoot(pose[1].x, pose[1].y, pose[1].z, 0.5F, 0.0F);
+				r.setBaseDamage(3.0);
+				r.launchedFrom(0L, pose[0]);
+				l.addFreshEntity(r);
+			});
+		}
+		if (tick >= 10 && tick <= 230) {
+			Screenshot.grab(mc.gameDirectory, String.format(Locale.ROOT, "demo-%04d.png", frame++), mc.getMainRenderTarget(), c -> {});
+		}
+		if (tick > 232) {
+			RadarAddonMod.LOGGER.info("[HMG demo] done, {} frames", frame);
+			finished = true;
+			due = System.currentTimeMillis() + 3000;
+		}
+	}
+
+	@SubscribeEvent
+	public static void onEnd(TickEvent.ClientTickEvent e) {
+		if (ON && finished && due > 0 && e.phase == TickEvent.Phase.END && System.currentTimeMillis() > due) {
+			due = 0;
+			Minecraft.getInstance().stop();
+		}
+	}
+}

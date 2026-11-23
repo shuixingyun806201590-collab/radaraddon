@@ -16,6 +16,7 @@ mkdir -p $P/selftest $P/bread/init $P/bread/block $P/bread/world/inventory $P/br
 cp $HERE/RadarAddonMod.java.txt $P/RadarAddonMod.java
 cp $HERE/HmgGameTest.java.txt $P/selftest/HmgGameTest.java
 cp $HERE/HmgClientSetup.java.txt $P/selftest/HmgClientSetup.java
+cp $HERE/HmgDemo.java.txt $P/selftest/HmgDemo.java
 
 # ---- stand-ins (everything the real classes touch that is not under test) ----------------------------------------------
 cat > $P/bread/MianbaosModernwarfareMod.java <<'JAVA'

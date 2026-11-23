@@ -1,0 +1,19 @@
+#!/bin/bash
+# BREAD-HMG-2 demo clip on the turret bench: same mod as run.sh.txt, -Dhmg.demo=true, frames -> $RG/hmg-demo.mp4 / .gif (silent).
+RG=${RG:?set RG to the work dir}
+rm -rf $RG/game/saves/hmgdemo $RG/game/screenshots
+mkdir -p $RG/game/saves $RG/aside
+cp -r $RG/server/world $RG/game/saves/hmgdemo && rm -f $RG/game/saves/hmgdemo/session.lock
+[ -f $RG/game/mods/turrettest.jar ] && mv $RG/game/mods/turrettest.jar $RG/aside/
+cp $RG/hmgmod/hmgtest.jar $RG/game/mods/
+sed -e 's/-Dturret.test=true/-Dhmg.demo=true/' -e 's/--quickPlaySingleplayer turret/--quickPlaySingleplayer hmgdemo/' $RG/launch.sh > $RG/launch-demo.sh
+cd $RG/game
+export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
+LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${HMG_TIMEOUT:-600} xvfb-run -a -s "-screen 0 1280x720x24" bash $RG/launch-demo.sh > $RG/run-demo.out 2>&1
+echo "exit $?"
+rm -f $RG/game/mods/hmgtest.jar
+[ -f $RG/aside/turrettest.jar ] && mv $RG/aside/turrettest.jar $RG/game/mods/
+ls $RG/game/screenshots/demo-*.png | wc -l
+ffmpeg -y -loglevel error -framerate 20 -i $RG/game/screenshots/demo-%04d.png -vf "scale=960:-2" -c:v libx264 -pix_fmt yuv420p $RG/hmg-demo.mp4
+ffmpeg -y -loglevel error -framerate 20 -i $RG/game/screenshots/demo-%04d.png -vf "fps=15,scale=640:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" $RG/hmg-demo.gif
+ls -la $RG/hmg-demo.mp4 $RG/hmg-demo.gif
