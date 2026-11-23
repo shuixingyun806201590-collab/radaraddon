@@ -67,13 +67,14 @@ public final class CampaignDebug {
         for(String road:CampaignRoads.status(l).split("\n"))line(s,road);
         return 1;
     }
-    /** ZONE-1: layout (single or four zones); single: quadrant, the three corners and each quadrant's .mca count at layout time. */
+    /** ZONE-1: layout (single or four zones); single: quadrant, centre, area, nearest distance to the origin, the 12 vertices. */
     static String layoutLine(CampaignSavedData d){
         if(d.layout!=CampaignSingleZone.LAYOUT_SINGLE)return "布局 4 区（旧战役）";
         if(d.regions.isEmpty())return "布局 单区（区数据缺失）";
-        CampaignRegion r=d.regions.get(0);int[] q=d.zoneQuad;
-        String quad=q.length>=5?"象限 "+q[0]+"（"+(CampaignSingleZone.qx(q[0])>0?"+x":"-x")+(CampaignSingleZone.qz(q[0])>0?"+z":"-z")+"）· .mca 计数 [+x+z "+q[1]+", -x+z "+q[2]+", +x-z "+q[3]+", -x-z "+q[4]+"]":"象限 ?";
-        return "布局 单区 · "+quad+" · 角点 A("+(int)r.x[0]+","+(int)r.z[0]+") V("+(int)r.x[4]+","+(int)r.z[4]+") B("+(int)r.x[8]+","+(int)r.z[8]+")";
+        CampaignRegion r=d.regions.get(0);int[] q=d.zoneQuad;StringBuilder v=new StringBuilder();
+        for(int i=0;i<r.x.length;i++)v.append(i==0?"":" ").append('(').append(Math.round(r.x[i])).append(',').append(Math.round(r.z[i])).append(')');
+        String quad=q.length>=3?"象限 "+q[0]+"（"+(CampaignSingleZone.qx(q[0])>0?"+x":"-x")+(CampaignSingleZone.qz(q[0])>0?"+z":"-z")+"）· 中心 ("+q[1]+","+q[2]+")":"象限 ?";
+        return "布局 单区 · "+quad+" · 面积 "+Math.round(CampaignSingleZone.area(r.x,r.z)/1e6)+" km² · 离原点最近 "+Math.round(CampaignSingleZone.distance(r.x,r.z,0,0))+" 格 · 顶点 "+v;
     }
     private static void line(CommandSourceStack s,String t){s.sendSuccess(()->Component.literal(t),false);}
 }
