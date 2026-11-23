@@ -30,7 +30,7 @@ import test_r6_wingman as R6  # noqa: E402
 
 SRC, P = R6.SRC, R6.P
 
-PLANNERS = ['ai/tac/GaPlanner.java', 'ai/tac/GaPicture.java', 'ai/tac/TacPlanner.java', 'ai/tac/HeliPlanner.java', 'ai/tac/HeliPicture.java',
+PLANNERS = ['ai/tac/GaPlanner.java', 'ai/tac/GaPicture.java', 'ai/tac/GaDropOrder.java', 'ai/tac/GaDropRun.java', 'radionet/AirdropCatalog.java', 'ai/tac/TacPlanner.java', 'ai/tac/HeliPlanner.java', 'ai/tac/HeliPicture.java',
             'compat/taov/TaovFlightEnvelope.java', 'munition/BombBallistics.java', 'munition/BombDrag.java']
 
 SIM = r'''

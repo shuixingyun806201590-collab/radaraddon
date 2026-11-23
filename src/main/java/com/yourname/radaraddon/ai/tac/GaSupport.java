@@ -277,8 +277,8 @@ public final class GaSupport {
 				p.target = null;
 				setup = true;
 				setupSince = lastNow;
-				report = "呼叫目标这一轮没打出去，回 " + ingressHour + " 点方向重进";
-			} else if (striking) report = "呼叫目标这一轮没打出去，再进一轮";
+				report = "呼叫目标这一轮没打出去（" + p.passWhy() + "），回 " + ingressHour + " 点方向重进";
+			} else if (striking) report = "呼叫目标这一轮没打出去（" + p.passWhy() + "），再进一轮";
 		}
 		probe(p.target != null, p.target == null ? "" : p.target.label(), p.lastCmd == null ? "" : p.lastCmd.mode.label,
 				p.last == null ? null : p.last.pos);
