@@ -9,16 +9,16 @@ import net.minecraft.world.level.levelgen.DensityFunction;
 
 /**
  * TERR-1 density function {@code radaraddon:zone_field} (card 3.3): wraps vanilla {@code overworld/continents} or
- * {@code overworld/erosion} (the pack keeps {@code flat_cache} outermost). The input is computed first; then, by the point's
+ * {@code overworld/erosion}, and (card v2) {@code overworld/offset} (the pack keeps the vanilla cache markers outermost). The input is computed first; then, by the point's
  * signed distance d to the zone border ({@link ZoneTerrain#table()}), the value is rewritten per point — continentalness pressed
- * to deep ocean across the 512-block sea band and lifted inland inside, erosion raised inside. At d &gt;= {@link
+ * to deep ocean across the 512-block sea band and lifted inland inside, erosion raised inside, the offset lifted a little inside. At d &gt;= {@link
  * ZoneFieldConstants#OUTER} (and with no zone) the input value is returned untouched: outside the band the world is vanilla bit
  * for bit. Only one set of splines and one router ever runs, so each column has one density and the biome lookup reads the same
  * values as the terrain.
  */
 public record ZoneFieldFunction(Role role, DensityFunction input) implements DensityFunction {
 	public enum Role implements StringRepresentable {
-		CONTINENTS("continents"), EROSION("erosion");
+		CONTINENTS("continents"), EROSION("erosion"), OFFSET("offset");
 
 		public static final Codec<Role> CODEC = StringRepresentable.fromEnum(Role::values);
 		private final String name;
@@ -65,7 +65,11 @@ public record ZoneFieldFunction(Role role, DensityFunction input) implements Den
 	}
 
 	private double apply(double v, double d) {
-		return role == Role.CONTINENTS ? ZoneFieldConstants.continents(v, d) : ZoneFieldConstants.erosion(v, d);
+		return switch (role) {
+			case CONTINENTS -> ZoneFieldConstants.continents(v, d);
+			case EROSION -> ZoneFieldConstants.erosion(v, d);
+			case OFFSET -> ZoneFieldConstants.offset(v, d);
+		};
 	}
 
 	@Override
@@ -76,14 +80,21 @@ public record ZoneFieldFunction(Role role, DensityFunction input) implements Den
 	@Override
 	public double minValue() {
 		double lo = input.minValue();
-		return role == Role.CONTINENTS ? Math.min(lo, Math.min(ZoneFieldConstants.DEEP, ZoneFieldConstants.LAND_MIN))
-				: Math.min(lo, ZoneFieldConstants.ERO_MIN);
+		return switch (role) {
+			case CONTINENTS -> Math.min(lo, Math.min(ZoneFieldConstants.DEEP, ZoneFieldConstants.LAND_MIN));
+			case EROSION -> Math.min(lo, ZoneFieldConstants.ERO_MIN);
+			case OFFSET -> lo;
+		};
 	}
 
 	@Override
 	public double maxValue() {
 		double hi = input.maxValue();
-		return role == Role.CONTINENTS ? Math.max(hi, ZoneFieldConstants.LAND_MAX) : Math.max(hi, ZoneFieldConstants.ERO_MAX);
+		return switch (role) {
+			case CONTINENTS -> Math.max(hi, ZoneFieldConstants.LAND_MAX);
+			case EROSION -> Math.max(hi, ZoneFieldConstants.ERO_MAX);
+			case OFFSET -> hi + ZoneFieldConstants.LIFT;
+		};
 	}
 
 	@Override

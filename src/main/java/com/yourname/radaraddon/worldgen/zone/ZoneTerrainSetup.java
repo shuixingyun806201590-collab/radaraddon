@@ -20,7 +20,7 @@ import java.nio.file.Path;
 /**
  * TERR-0/TERR-1 registration: the names {@code radaraddon:zone_blend} (TERR-0 sample, registered but unused),
  * {@code radaraddon:in_zone} and {@code radaraddon:zone_field} (TERR-1), and the built-in optional data pack that wraps vanilla
- * {@code overworld/continents} and {@code overworld/erosion}. The pack is a FEATURE source, so it is listed on the create-world
+ * {@code overworld/continents}, {@code overworld/erosion} and {@code overworld/offset}. The pack is a FEATURE source, so it is listed on the create-world
  * data pack screen but never enabled by itself: without it the overworld settings are untouched. It is only offered at all with
  * the JVM switch {@code -Dradaraddon.zoneTerrainPack=true} (TERR-0 review, must-do 1); the integration session decides when the
  * switch goes.

@@ -26,6 +26,10 @@ public final class ZoneFieldConstants {
 	/** Inside, erosion reaches its zone value at d = -ERO_FULL (ramp from -CORE). Card value 256; 128 makes the coast (where
 	 *  continentalness crosses -0.19..-0.11) already gentle: inner-ramp steep columns 6.1% -&gt; 4.9%. */
 	public static final double ERO_FULL = 128.0;
+	/** Card v2: inside, the terrain offset (overworld/offset, which carries the -0.50375 base) is raised by LIFT (0.04 is about 5
+	 *  blocks; cap 0.06), ramped in from d = -CORE to d = -OUTER, i.e. under water on the inner side of the band. Without it the flat
+	 *  erosion levels sit at y65-67 and every small dip floods. */
+	public static final double LIFT = 0.04;
 	/** The vanilla range mapped onto 0..1 by {@link #remap} (continentalness and erosion noise both span about -1..1). */
 	public static final double SRC_LO = -1.0, SRC_HI = 1.0;
 
@@ -46,6 +50,12 @@ public final class ZoneFieldConstants {
 		if (d >= -CORE) return DEEP;
 		double land = LAND_MIN + (LAND_MAX - LAND_MIN) * remap(v);
 		return DEEP + (land - DEEP) * smoothstep((-CORE - d) / (OUTER - CORE));
+	}
+
+	/** Offset at distance d for vanilla value v (only called with d &lt; OUTER). */
+	public static double offset(double v, double d) {
+		if (d >= -CORE) return v;
+		return v + LIFT * smoothstep((-CORE - d) / (OUTER - CORE));
 	}
 
 	/** Erosion at distance d for vanilla value v (only called with d &lt; OUTER). */

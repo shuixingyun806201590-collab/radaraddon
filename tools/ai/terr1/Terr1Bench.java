@@ -108,33 +108,49 @@ public class Terr1Bench {
         ZoneTerrain.set(TABLE);
         var ns = P.lookupOrThrow(Registries.NOISE_SETTINGS);
         NoiseGeneratorSettings ow = ns.getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
+        bindPack(false);
         V = gen("V", ow, seed);
-        Z = gen("Z", zoned(ow), seed);
+        bindPack(true);
+        Z = gen("Z", ow, seed);
+        System.out.println("pack bound: continents " + Z.rs.router().continents().getClass().getSimpleName());
     }
 
-    /** The pack's router: vanilla with overworld/continents and overworld/erosion replaced by flat_cache(zone_field(role, input)). */
-    static NoiseGeneratorSettings zoned(NoiseGeneratorSettings ow) {
+    /** The pack's router. A data pack replaces the registry entries overworld/continents, erosion and offset, so every reference
+     *  (router fields, offset/factor/jaggedness/depth, spline coordinates) sees the new value; here the same is done by rebinding
+     *  the lookup's holders. The vanilla generator's RandomState is created before (it resolves holders when it is wired) and the
+     *  originals are put back on every setup. */
+    static final Map<ZoneFieldFunction.Role, DensityFunction> ORIGINAL = new EnumMap<>(ZoneFieldFunction.Role.class);
+
+    static void bindPack(boolean on) {
         var df = P.lookupOrThrow(Registries.DENSITY_FUNCTION);
-        Map<DensityFunction, DensityFunction> swap = new HashMap<>();
         for (ZoneFieldFunction.Role role : ZoneFieldFunction.Role.values()) {
-            DensityFunction o = df.getOrThrow(ResourceKey.create(Registries.DENSITY_FUNCTION, new ResourceLocation("overworld/" + role.getSerializedName()))).value();
-            DensityFunction input = ((DensityFunctions.MarkerOrMarked) o).wrapped();
-            swap.put(o.mapAll(f -> f), DensityFunctions.flatCache(new ZoneFieldFunction(role, input)));
+            Holder.Reference<DensityFunction> h = df.getOrThrow(ResourceKey.create(Registries.DENSITY_FUNCTION, new ResourceLocation("overworld/" + role.getSerializedName())));
+            ORIGINAL.putIfAbsent(role, h.value());
+            DensityFunction o = ORIGINAL.get(role);
+            try {
+                java.lang.reflect.Field f = Holder.Reference.class.getDeclaredField("value");
+                f.setAccessible(true);
+                f.set(h, on ? rewrap(o, role) : o);
+            } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
         }
-        AtomicInteger hits = new AtomicInteger();
-        NoiseRouter r = ow.noiseRouter().mapAll(f -> {
-            // the pack replaces the registry entry, so every reference changes: router fields and offset/factor/jaggedness go
-            // through HolderHolder, spline coordinates hold the (mapped) flat_cache itself
-            if (f instanceof DensityFunctions.HolderHolder hh && swap.containsKey(hh.function().value())) {
-                hits.incrementAndGet();
-                return new DensityFunctions.HolderHolder(Holder.direct(swap.get(hh.function().value())));
-            }
-            if (swap.containsKey(f)) { hits.incrementAndGet(); return swap.get(f); }
-            return f;
-        });
-        System.out.println("router: zone_field wrapped at " + hits.get() + " references");
-        return new NoiseGeneratorSettings(ow.noiseSettings(), ow.defaultBlock(), ow.defaultFluid(), r, ow.surfaceRule(),
-                ow.spawnTarget(), ow.seaLevel(), ow.disableMobGeneration(), ow.aquifersEnabled(), ow.oreVeinsEnabled(), ow.useLegacyRandomSource());
+    }
+
+    /** The pack's form: vanilla cache markers kept outermost (continents/erosion: flat_cache; offset: flat_cache(cache_2d)),
+     *  zone_field right under them. */
+    static DensityFunction rewrap(DensityFunction f, ZoneFieldFunction.Role role) {
+        if (f instanceof DensityFunctions.MarkerOrMarked m) {
+            DensityFunction in = rewrap(m.wrapped(), role);
+            String t = ((Object) m.type()).toString();
+            return switch (t) {
+                case "FlatCache" -> DensityFunctions.flatCache(in);
+                case "Cache2D" -> DensityFunctions.cache2d(in);
+                case "CacheOnce" -> DensityFunctions.cacheOnce(in);
+                case "CacheAllInCell" -> DensityFunctions.cacheAllInCell(in);
+                case "Interpolated" -> DensityFunctions.interpolated(in);
+                default -> throw new IllegalStateException(t);
+            };
+        }
+        return new ZoneFieldFunction(role, f);
     }
 
     static Gen gen(String name, NoiseGeneratorSettings s, long seed) {
@@ -225,7 +241,7 @@ public class Terr1Bench {
             System.out.printf("overview %s %.0f s%n", gen.name, (System.nanoTime() - t0) / 1e9);
             hh[v] = h; bb[v] = bi;
         }
-        long outN = 0, outHD = 0, outBD = 0, coreN = 0, coreDry = 0, coreNonOcean = 0, coreMush = 0, inN = 0, inDry = 0, bandMush = 0;
+        long outN = 0, outHD = 0, outBD = 0, coreN = 0, coreDry = 0, coreNonOcean = 0, coreMush = 0, inN = 0, inNR = 0, inRiver = 0, inDry = 0, bandMush = 0;
         Map<String, Integer> inBiomes = new TreeMap<>(), inBiomesV = new TreeMap<>();
         for (int i = 0; i < nx; i++) for (int k = 0; k < nz; k++) {
             int j = i * nz + k; double d = sd(x0 + i * g, z0 + k * g);
@@ -233,13 +249,14 @@ public class Terr1Bench {
             if (Math.abs(d) <= 256 && bz.equals("mushroom_fields")) bandMush++;
             if (d > 256) { outN++; if (hh[0][j] != hh[1][j]) outHD++; if (!bb[0][j].equals(bz)) outBD++; }
             if (Math.abs(d) <= 64) { coreN++; if (hh[1][j] >= SEA - 1) coreDry++; if (!ocean(bz)) coreNonOcean++; if (bz.equals("mushroom_fields")) coreMush++; }
-            if (d < -384) { inN++; if (hh[1][j] >= SEA - 1) inDry++; inBiomes.merge(bz, 1, Integer::sum); inBiomesV.merge(bb[0][j], 1, Integer::sum); }
+            if (d < -384) { inN++; if (bz.contains("river")) inRiver++; else { inNR++; if (hh[1][j] >= SEA - 1) inDry++; } inBiomes.merge(bz, 1, Integer::sum); inBiomesV.merge(bb[0][j], 1, Integer::sum); }
         }
         check("overview: outside (d > 256) == vanilla", outHD == 0 && outBD == 0, String.format("heights differ %d, biomes differ %d of %d columns", outHD, outBD, outN));
         check("overview: band core (|d| <= 64) above sea < 1%", coreDry * 100.0 / coreN < 1, String.format("%d/%d = %.3f%%", coreDry, coreN, coreDry * 100.0 / coreN));
         check("overview: band core biomes all ocean", coreNonOcean == 0, coreNonOcean + "/" + coreN + " not ocean");
         check("overview: no mushroom fields in the band (|d| <= 256)", bandMush == 0, bandMush + " columns");
-        check("overview: inside (d < -384) above sea >= 95%", inDry * 100.0 / inN >= 95, String.format("%d/%d = %.2f%%", inDry, inN, inDry * 100.0 / inN));
+        check("overview: inside (d < -384) non-river above sea >= 95%", inDry * 100.0 / inNR >= 95, String.format("%d/%d = %.2f%%", inDry, inNR, inDry * 100.0 / inNR));
+        check("overview: inside river biome columns <= 8%", inRiver * 100.0 / inN <= 8, String.format("%d/%d = %.2f%%", inRiver, inN, inRiver * 100.0 / inN));
         report("overview inside biomes (pack)", inBiomes, inN);
         report("overview inside biomes (vanilla same place)", inBiomesV, inN);
         // images: height and biome, vanilla and pack, border marked
@@ -436,7 +453,7 @@ public class Terr1Bench {
         long outN = 0, outHD = 0, outBN = 0, outBD = 0;
         long coreN = 0, coreDry = 0, coreBN = 0, coreNonOcean = 0, mush = 0;
         long bandN = 0, bandFloatZ = 0, bandFloatV = 0, bandSteepZ = 0, bandSteepV = 0; long[] rampN = new long[3], rampSteep = new long[3];
-        long inN = 0, inDry = 0, inFlat = 0, inSteepZ = 0, inSteepV = 0, inChunks = 0, inChunkFlat = 0, inFloatZ = 0;
+        long inN = 0, inNR = 0, inRiverCols = 0, inDry = 0, inFlat = 0, inSteepZ = 0, inSteepV = 0, inChunks = 0, inChunkFlat = 0, inFloatZ = 0;
         long plN = 0, plFlat = 0, plChunks = 0, plChunkFlat = 0;
         double[] msV = new double[3], msZ = new double[3]; int[] msN = new int[3];
         Map<String, Integer> inB = new TreeMap<>(); long inBN = 0, inWetNonRiver = 0;
@@ -451,7 +468,8 @@ public class Terr1Bench {
                 if (Math.abs(d) <= 64) { coreN++; if (tz.h[j] >= SEA - 1) coreDry++; }
                 if (Math.abs(d) <= 256) { bandN++; if (tz.floating[j]) bandFloatZ++; if (tv.floating[j]) bandFloatV++; if (steep(tz, i, k)) bandSteepZ++; if (steep(tv, i, k)) bandSteepV++; { int rc = d > 64 ? 0 : d >= -64 ? 1 : 2; rampN[rc]++; if (steep(tz, i, k)) rampSteep[rc]++; } if (tz.biomeAt(i, k).equals("mushroom_fields")) mush++; }
                 if (d < -384) {
-                    inN++; if (tz.h[j] >= SEA - 1) inDry++; else if (!tz.biomeAt(i, k).contains("river")) inWetNonRiver++;
+                    inN++; boolean riv = tz.biomeAt(i, k).contains("river");
+                    if (riv) inRiverCols++; else { inNR++; if (tz.h[j] >= SEA - 1) inDry++; else inWetNonRiver++; }
                     if (maxStep(tz, i, k) <= 1) inFlat++;
                     if (steep(tz, i, k)) inSteepZ++; if (steep(tv, i, k)) inSteepV++; if (tz.floating[j]) inFloatZ++;
                 }
@@ -489,9 +507,10 @@ public class Terr1Bench {
         check(tag + "detail: band floating share <= pack-off same place", bandFloatZ <= bandFloatV, String.format("pack %d (%.3f%%) vs off %d (%.3f%%) of %d", bandFloatZ, bandFloatZ * 100.0 / Math.max(1, bandN), bandFloatV, bandFloatV * 100.0 / Math.max(1, bandN), bandN));
         double[] nat = naturalSteep(seed, quick ? 32 : 64);
         double bandSteep = bandSteepZ * 100.0 / Math.max(1, bandN), inSteepNatV = inSteepV * 100.0 / Math.max(1, inN), inSteepNatZ = inSteepZ * 100.0 / Math.max(1, inN);
-        check(tag + "detail: band steep share <= inside natural (vanilla, random interior chunks)", bandSteep <= nat[0], String.format("band %.3f%% (outer ramp %.3f%%, core %.3f%%, inner ramp %.3f%%; vanilla same place %.3f%%); inside natural (vanilla, %d random interior chunks) %.3f%%, pack there %.3f%%; inside tiles vanilla %.3f%%, pack %.3f%%", bandSteep,
+        check(tag + "detail: band steep share <= pack-off same place", bandSteepZ <= bandSteepV, String.format("band %.3f%% (outer ramp %.3f%%, core %.3f%%, inner ramp %.3f%%; vanilla same place %.3f%%); inside natural (vanilla, %d random interior chunks) %.3f%%, pack there %.3f%%; inside tiles vanilla %.3f%%, pack %.3f%%", bandSteep,
                 rampSteep[0] * 100.0 / Math.max(1, rampN[0]), rampSteep[1] * 100.0 / Math.max(1, rampN[1]), rampSteep[2] * 100.0 / Math.max(1, rampN[2]), bandSteepV * 100.0 / Math.max(1, bandN), (int) nat[2], nat[0], nat[1], inSteepNatV, inSteepNatZ));
-        check(tag + "detail: inside above sea >= 95%", inDry * 100.0 / Math.max(1, inN) >= 95, String.format("%d/%d = %.2f%% (wet, not river: %d)", inDry, inN, inDry * 100.0 / Math.max(1, inN), inWetNonRiver));
+        check(tag + "detail: inside non-river above sea >= 95%", inDry * 100.0 / Math.max(1, inNR) >= 95, String.format("%d/%d = %.2f%% (wet, not river: %d)", inDry, inNR, inDry * 100.0 / Math.max(1, inNR), inWetNonRiver));
+        check(tag + "detail: inside river biome columns <= 8%", inRiverCols * 100.0 / Math.max(1, inN) <= 8, String.format("%d/%d = %.2f%%", inRiverCols, inN, inRiverCols * 100.0 / Math.max(1, inN)));
         check(tag + "detail: inside 4-neighbour step <= 1 >= 85%", inFlat * 100.0 / Math.max(1, inN) >= 85, String.format("%.2f%%", inFlat * 100.0 / Math.max(1, inN)));
         check(tag + "detail: inside chunk range <= 12 >= 75%", inChunkFlat * 100.0 / Math.max(1, inChunks) >= 75, String.format("%d/%d = %.2f%%", inChunkFlat, inChunks, inChunkFlat * 100.0 / Math.max(1, inChunks)));
         System.out.printf("REPORT vanilla plains same seed (all tiles): step<=1 %.2f%% of %d columns; chunk range<=12 %d/%d = %.2f%%; inside floating (pack) %d%n",

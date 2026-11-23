@@ -1,6 +1,6 @@
 {
   "pack": {
     "pack_format": 15,
-    "description": "RadarAddon TERR-1: campaign zone is a continent ringed by a deep-sea band (recommended for new worlds only)"
+    "description": "RadarAddon TERR-1 (wraps overworld continents, erosion, offset): campaign zone is a continent ringed by a deep-sea band (recommended for new worlds only)"
   }
 }
