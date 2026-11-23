@@ -263,7 +263,19 @@ public final class VaporClient {
 				p.madeChord = pc;
 				p.madeTipward = tipward;
 			}
-			if (p.geometry != null && !p.geometry.isEmpty()) any = true;
+		}
+		// Tailplanes and canards are not done (card §3.6): with several parts nothing else drops them, so a panel under a third
+		// of the largest one in the aircraft is left out.
+		int largest = 0;
+		for (VaporPart p : a.parts) if (p.geometry != null) for (WingPanel w : p.geometry.panels) if (w != null) largest = Math.max(largest, w.area());
+		for (VaporPart p : a.parts) {
+			WingGeometry g = p.geometry;
+			if (g == null || g.isEmpty()) continue;
+			WingPanel[] kept = g.panels.clone();
+			boolean cut = false;
+			for (int k = 0; k < 2; k++) if (kept[k] != null && kept[k].area() * 3 < largest) { kept[k] = null; cut = true; }
+			if (cut) p.geometry = new WingGeometry(g.normalAxis, g.chordAxis, g.spanAxis, g.size, g.wingCells, kept);
+			if (!p.geometry.isEmpty()) any = true;
 		}
 		return any;
 	}

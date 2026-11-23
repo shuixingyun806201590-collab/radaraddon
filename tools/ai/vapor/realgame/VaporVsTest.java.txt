@@ -306,7 +306,7 @@ public final class VaporVsTest {
 				case 1 -> at(t, 5, () -> server.execute(() -> contraptionG(server.overworld())));
 				case 2 -> at(t, 8, () -> clientCommand("radar_vapor debug on"));
 				case 3 -> at(t, 14, () -> shoot("b1-debug-static-F-G"));
-				case 4 -> at(t, 15, () -> { here(1); here(4); });
+				case 4 -> at(t, 15, () -> { here(1); here(4); contraptionDiagnostics(); });
 				case 5 -> at(t, 16, () -> { clientCommand("radar_vapor debug off"); follow = 1; fly(1, VaporVsFlight.TURN, 60, 4); });
 				case 6 -> at(t, 22, () -> { shoot("b2-turn-n4-F-three-ships"); here(1); });
 				case 7 -> at(t, 23, () -> clientCommand("radar_vapor debug on"));
@@ -316,11 +316,9 @@ public final class VaporVsTest {
 				case 11 -> at(t, 36, () -> { shoot("b4-turn-n4-G-contraption-wing"); here(4); });
 				case 12 -> at(t, 37, () -> clientCommand("radar_vapor debug on"));
 				case 13 -> at(t, 39, () -> shoot("b5-turn-n4-G-debug"));
-				case 14 -> at(t, 40, () -> { clientCommand("radar_vapor debug off"); fly(4, VaporVsFlight.HOLD, 0, 1); park(0); });
-				case 15 -> at(t, 44, () -> { follow = 0; fly(0, VaporVsFlight.TURN, 60, 4); });
-				case 16 -> at(t, 50, () -> { shoot("b6-regression-A-turn-n4"); here(0); });
+				case 14 -> at(t, 40, () -> contraptionDiagnostics());
 				default -> {
-					if (t < 52) return;
+					if (t < 42) return;
 					for (int i = 0; i < FLIGHTS.length; i++) if (FLIGHTS[i] != null) say(NAMES[i] + " transform provider calls " + FLIGHTS[i].calls);
 					say("VAPOR_VS done");
 					finished = true;
@@ -341,6 +339,20 @@ public final class VaporVsTest {
 		Vector3dc p = FLIGHTS[i].position();
 		fixedEye = new Vec3(p.x(), p.y() + 25, p.z() - 30);
 		fixedLook = new Vec3(p.x(), p.y(), p.z());
+	}
+
+	/** Client view of G's bearing wing: contraption entities the client has, and the client's block at the wing root. */
+	private static void contraptionDiagnostics() {
+		Minecraft mc = Minecraft.getInstance();
+		int n = 0;
+		for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+			if (!(e instanceof com.simibubi.create.content.contraptions.AbstractContraptionEntity ce)) continue;
+			n++;
+			say("client contraption " + e.getId() + " " + e.getClass().getSimpleName() + " at " + e.position() + " blocks " + (ce.getContraption() == null ? -1 : ce.getContraption().getBlocks().size()));
+		}
+		say("client contraptions: " + n + (bearingAt == null ? "" : ", client block at the wing root " + mc.level.getBlockState(bearingAt.east())));
+		WingScanEntry s = VaporClient.SCANS.get(SHIPS[4] == null ? 0 : SHIPS[4].getId());
+		if (s != null) say("G ship scan: blocks " + s.lastBlocks + " bounds min " + s.minX + " " + s.minY + " " + s.minZ + " size " + s.sx + "x" + s.sy + "x" + s.sz);
 	}
 
 	private static void at(double t, double when, Runnable r) {
