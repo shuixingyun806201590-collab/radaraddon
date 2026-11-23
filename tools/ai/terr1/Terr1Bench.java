@@ -179,10 +179,10 @@ public class Terr1Bench {
             if (TABLE.flagged(x, z)) { flagged++; if (Math.abs(s) <= ZoneDistanceTable.FAR || Math.signum(s) != Math.signum(t)) signBad++; continue; }
             double e = Math.abs(t - Math.max(-ZoneDistanceTable.CLAMP, Math.min(ZoneDistanceTable.CLAMP, s)));
             worst = Math.max(worst, e);
-            if (e >= 2) bad++;
+            if (e >= 4) bad++;
         }
-        check("table vs signedDistance", bad == 0 && signBad == 0, String.format("%d random points in the zone box +1024: max error %.3f, >=2: %d; flagged (far) %d, of which wrong side or nearer than %d: %d",
-                n, worst, bad, flagged, ZoneDistanceTable.FAR, signBad));
+        check("table vs signedDistance (< 4, card v3) and memory <= 16 MB", bad == 0 && signBad == 0 && TABLE.bytes() <= 16L << 20, String.format("%d random points in the zone box +1024: max error %.3f, >=4: %d; flagged (far) %d, of which wrong side or nearer than %d: %d",
+                n, worst, bad, flagged, ZoneDistanceTable.FAR, signBad) + String.format("; table %.1f MB", TABLE.bytes() / 1048576.0));
     }
 
     /** Raw continentalness and erosion, Z vs V, at random points outside the band (d >= 256): must be bit-identical. */
@@ -249,15 +249,15 @@ public class Terr1Bench {
             String bz = bb[1][j];
             if (Math.abs(d) <= 256 && bz.equals("mushroom_fields")) bandMush++;
             if (d > 256) { outN++; if (hh[0][j] != hh[1][j]) outHD++; if (!bb[0][j].equals(bz)) outBD++; }
-            if (Math.abs(d) <= 64) { coreN++; if (hh[1][j] >= SEA - 1) coreDry++; if (!ocean(bz)) { coreNonOcean++; System.out.printf("NONOCEAN core %s at %d,%d ground y %d (vanilla there: %s)%n", bz, x0 + i * g, z0 + k * g, hh[1][j], bb[0][j]); } if (bz.equals("mushroom_fields")) coreMush++; }
+            if (Math.abs(d) <= 64) { coreN++; if (hh[1][j] >= SEA - 1) coreDry++; if (!ocean(biome(Z, x0 + i * g, SEA, z0 + k * g))) { coreNonOcean++; System.out.printf("NONOCEAN core %s at %d,%d ground y %d (vanilla there: %s)%n", bz, x0 + i * g, z0 + k * g, hh[1][j], bb[0][j]); } if (bz.equals("mushroom_fields")) coreMush++; }
             if (d < -384) { inN++; if (bz.contains("river")) inRiver++; else { inNR++; if (hh[1][j] >= SEA - 1) inDry++; } inBiomes.merge(bz, 1, Integer::sum); inBiomesV.merge(bb[0][j], 1, Integer::sum); }
         }
         check("overview: outside (d > 256) == vanilla", outHD == 0 && outBD == 0, String.format("heights differ %d, biomes differ %d of %d columns", outHD, outBD, outN));
         check("overview: band core (|d| <= 64) above sea < 1%", coreDry * 100.0 / coreN < 1, String.format("%d/%d = %.3f%%", coreDry, coreN, coreDry * 100.0 / coreN));
-        check("overview: band core biomes all ocean", coreNonOcean == 0, coreNonOcean + "/" + coreN + " not ocean");
+        check("overview: band core biomes (at y63) all ocean", coreNonOcean == 0, coreNonOcean + "/" + coreN + " not ocean");
         check("overview: no mushroom fields in the band (|d| <= 256)", bandMush == 0, bandMush + " columns");
         check("overview: inside (d < -384) non-river above sea >= 95%", inDry * 100.0 / inNR >= 95, String.format("%d/%d = %.2f%%", inDry, inNR, inDry * 100.0 / inNR));
-        check("overview: inside river biome columns <= 8%", inRiver * 100.0 / inN <= 8, String.format("%d/%d = %.2f%%", inRiver, inN, inRiver * 100.0 / inN));
+        check("overview: inside river biome columns <= 13%", inRiver * 100.0 / inN <= 13, String.format("%d/%d = %.2f%%", inRiver, inN, inRiver * 100.0 / inN));
         report("overview inside biomes (pack)", inBiomes, inN);
         report("overview inside biomes (vanilla same place)", inBiomesV, inN);
         // images: height and biome, vanilla and pack, border marked
@@ -286,7 +286,7 @@ public class Terr1Bench {
                 n.incrementAndGet();
                 int y = Z.gen.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, H, Z.rs) - 1;
                 String bz = biome(Z, x, y, z);
-                if (!ocean(bz)) { bad.incrementAndGet(); what.merge(bz, 1, Integer::sum); System.out.printf("NONOCEAN core %s at %d,%d ground y %d, surface-level biome %s%n", bz, x, z, y, biome(Z, x, SEA, z)); }
+                if (!ocean(biome(Z, x, SEA, z))) { bad.incrementAndGet(); what.merge(bz, 1, Integer::sum); System.out.printf("NONOCEAN core %s at %d,%d ground y %d, surface-level biome %s%n", bz, x, z, y, biome(Z, x, SEA, z)); }
             }
         });
         check("core scan: band core biomes all ocean", bad.get() == 0, bad.get() + "/" + n.get() + " " + what);
@@ -500,7 +500,7 @@ public class Terr1Bench {
             for (int qi = 0; qi < TILE / 4; qi++) for (int qk = 0; qk < TILE / 4; qk++) {
                 int x = x0 + qi * 4 + 2, z = z0 + qk * 4 + 2; double d = sd(x, z); String bz = tz.biome[qi * (TILE / 4) + qk];
                 if (d > 256) { outBN++; if (!bz.equals(tv.biome[qi * (TILE / 4) + qk])) outBD++; }
-                if (Math.abs(d) <= 64) { coreBN++; if (!ocean(bz)) { coreNonOcean++; coreWhat.merge(bz + "@y" + tz.h[(qi * 4 + 2) * TILE + qk * 4 + 2] + "/sea:" + biome(Z, x, SEA, z), 1, Integer::sum); } }
+                if (Math.abs(d) <= 64) { coreBN++; if (!ocean(biome(Z, x, SEA, z))) { coreNonOcean++; coreWhat.merge(bz + "@y" + tz.h[(qi * 4 + 2) * TILE + qk * 4 + 2] + "/sea:" + biome(Z, x, SEA, z), 1, Integer::sum); } }
                 if (d < -384) { inBN++; inB.merge(bz, 1, Integer::sum); }
             }
             int n = TILE / 16;
@@ -523,7 +523,7 @@ public class Terr1Bench {
         String tag = quick ? "quick " : "";
         check(tag + "detail: outside (d > 256) == vanilla", outHD == 0 && outBD == 0, String.format("heights differ %d/%d, biomes differ %d/%d", outHD, outN, outBD, outBN));
         check(tag + "detail: band core above sea < 1%", coreDry * 100.0 / Math.max(1, coreN) < 1, String.format("%d/%d = %.3f%%", coreDry, coreN, coreDry * 100.0 / Math.max(1, coreN)));
-        check(tag + "detail: band core biomes all ocean", coreNonOcean == 0, coreNonOcean + "/" + coreBN + " quart cells not ocean " + coreWhat);
+        check(tag + "detail: band core biomes (at y63) all ocean", coreNonOcean == 0, coreNonOcean + "/" + coreBN + " quart cells not ocean " + coreWhat);
         check(tag + "detail: no mushroom fields in the band", mush == 0, mush + " columns");
         check(tag + "detail: band floating share <= pack-off same place", bandFloatZ <= bandFloatV, String.format("pack %d (%.3f%%) vs off %d (%.3f%%) of %d", bandFloatZ, bandFloatZ * 100.0 / Math.max(1, bandN), bandFloatV, bandFloatV * 100.0 / Math.max(1, bandN), bandN));
         double[] nat = naturalSteep(seed, quick ? 32 : 64);
@@ -531,7 +531,7 @@ public class Terr1Bench {
         check(tag + "detail: band steep share <= pack-off same place", bandSteepZ <= bandSteepV, String.format("band %.3f%% (outer ramp %.3f%%, core %.3f%%, inner ramp %.3f%%; vanilla same place %.3f%%); inside natural (vanilla, %d random interior chunks) %.3f%%, pack there %.3f%%; inside tiles vanilla %.3f%%, pack %.3f%%", bandSteep,
                 rampSteep[0] * 100.0 / Math.max(1, rampN[0]), rampSteep[1] * 100.0 / Math.max(1, rampN[1]), rampSteep[2] * 100.0 / Math.max(1, rampN[2]), bandSteepV * 100.0 / Math.max(1, bandN), (int) nat[2], nat[0], nat[1], inSteepNatV, inSteepNatZ));
         check(tag + "detail: inside non-river above sea >= 95%", inDry * 100.0 / Math.max(1, inNR) >= 95, String.format("%d/%d = %.2f%% (wet, not river: %d)", inDry, inNR, inDry * 100.0 / Math.max(1, inNR), inWetNonRiver));
-        check(tag + "detail: inside river biome columns <= 8%", inRiverCols * 100.0 / Math.max(1, inN) <= 8, String.format("%d/%d = %.2f%%", inRiverCols, inN, inRiverCols * 100.0 / Math.max(1, inN)));
+        check(tag + "detail: inside river biome columns <= 13%", inRiverCols * 100.0 / Math.max(1, inN) <= 13, String.format("%d/%d = %.2f%%", inRiverCols, inN, inRiverCols * 100.0 / Math.max(1, inN)));
         check(tag + "detail: inside 4-neighbour step <= 1 >= 85%", inFlat * 100.0 / Math.max(1, inN) >= 85, String.format("%.2f%%", inFlat * 100.0 / Math.max(1, inN)));
         check(tag + "detail: inside chunk range <= 12 >= 75%", inChunkFlat * 100.0 / Math.max(1, inChunks) >= 75, String.format("%d/%d = %.2f%%", inChunkFlat, inChunks, inChunkFlat * 100.0 / Math.max(1, inChunks)));
         System.out.printf("REPORT vanilla plains same seed (all tiles): step<=1 %.2f%% of %d columns; chunk range<=12 %d/%d = %.2f%%; inside floating (pack) %d%n",

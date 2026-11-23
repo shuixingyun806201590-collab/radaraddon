@@ -8,12 +8,12 @@ package com.yourname.radaraddon.worldgen.zone;
  * point is farther than {@link #FAR} from the border keeps only a flag (all inside / all outside, value -CLAMP / +CLAMP); every
  * other block keeps a {@link #CELL}-block grid of distances (short) and is read by bilinear interpolation. Points beyond the
  * grown box are all outside.
- * <p>CELL is 4, not the card's 16: the interpolation misses the true distance where the polygon's medial axis crosses a cell
- * (near its vertices): at 16 by up to 3.1 blocks, at 8 by up to 2.08 (seed 42), at 4 about half that; card 4 wants &lt; 2.
- * Memory: about 3500 gridded blocks x 65^2 shorts, ~30 MB, built in a few seconds at server start.
+ * <p>Card v3: CELL 8 (16 missed the true distance by up to 3.1 blocks where the polygon's medial axis crosses a cell near a
+ * vertex; 8 by up to 2.1), grids only for blocks within FAR = 512 of the border, error limit &lt; 4 blocks (the field returns the
+ * input exactly from d = 240, 16 blocks short of the band edge). Memory: see {@link #bytes()}.
  */
 public final class ZoneDistanceTable {
-	public static final int BLOCK = 256, CELL = 4, FAR = 1024, CLAMP = 2048;
+	public static final int BLOCK = 256, CELL = 8, FAR = 512, CLAMP = 2048;
 	static final int PER = BLOCK / CELL, SIDE = PER + 1;
 	/** How far one density array can reach from its first point (vanilla: a cell or a column; 2 chunks of slack). */
 	public static final double ARRAY_REACH = 32.0;
@@ -99,6 +99,11 @@ public final class ZoneDistanceTable {
 		return n;
 	}
 
+	/** Approximate memory of the table in bytes (grids + flags + block array). */
+	public long bytes() {
+		return (long) gridBlocks() * (SIDE * SIDE * 2L + 16) + grids.length * (2L + 8);
+	}
+
 	public int blocks() {
 		return grids.length;
 	}
@@ -133,7 +138,7 @@ public final class ZoneDistanceTable {
 
 	@Override
 	public String toString() {
-		return String.format("zone distance table x %.0f..%.0f z %.0f..%.0f, %d blocks of %d, %d gridded every %d",
-				minX, maxX, minZ, maxZ, grids.length, BLOCK, gridBlocks(), CELL);
+		return String.format("zone distance table x %.0f..%.0f z %.0f..%.0f, %d blocks of %d, %d gridded every %d, %.1f MB",
+				minX, maxX, minZ, maxZ, grids.length, BLOCK, gridBlocks(), CELL, bytes() / 1048576.0);
 	}
 }
