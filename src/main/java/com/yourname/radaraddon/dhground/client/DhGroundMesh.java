@@ -342,6 +342,7 @@ public final class DhGroundMesh {
 		float[] fog = RenderSystem.getShaderFogColor();
 		shader.safeGetUniform("FarFogColor").set(fog[0], fog[1], fog[2], 1f);
 		shader.safeGetUniform("FarFog").set(fogStart, fogEnd);
+		shader.safeGetUniform("FarDebug").set(DhGroundMeshBuild.debug == 3 ? 1f : 0f);
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
 		// first a disk at sea level far past the rings, all fog: high up, below the horizon past the rings the vanilla sky's dark
@@ -707,10 +708,10 @@ public final class DhGroundMesh {
 				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH off (written to the config)"), false);
 				return 1;
 			}))
-			.then(Commands.literal("debug").then(Commands.argument("mode", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 2)).executes(c -> {
+			.then(Commands.literal("debug").then(Commands.argument("mode", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 3)).executes(c -> {
 				DhGroundMeshBuild.debug = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "mode");
 				java.util.Arrays.fill(DIRTY, true);
-				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH debug " + DhGroundMeshBuild.debug + " (0 off, 1 full light, 2 no texture)"), false);
+				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH debug " + DhGroundMeshBuild.debug + " (0 off, 1 full light, 2 no texture, 3 ground the texture calls water in red)"), false);
 				return 1;
 			})))
 			.then(Commands.literal("holes").executes(c -> {

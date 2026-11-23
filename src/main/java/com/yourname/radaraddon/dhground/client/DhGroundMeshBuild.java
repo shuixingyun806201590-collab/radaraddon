@@ -116,6 +116,20 @@ public final class DhGroundMeshBuild {
 				quads++;
 			}
 		}
+		// the water: its own flat face at sea level over the whole tile, wherever the ground goes under the sea (user 11-23: "why
+		// does the sea rise and fall"); the shore is where the ground comes out of it, flat in every tier, stand-in or not
+		boolean wet = false;
+		for (int i = 0; i <= n && !wet; i++) for (int j = 0; j <= n && !wet; j++) wet = h[(i + 1) * m + j + 1] < t.sea;
+		if (wet) {
+			float ys = (float) (t.sea - oy), xa = (float) (x0 - ox), xb = (float) (x0 + (double) n * c - ox), za = (float) (z0 - oz), zb = (float) (z0 + (double) n * c - oz);
+			float ua = uv(t, t.tx, 0, westThere, east), ub = uv(t, t.tx, n * sub, westThere, east), va = uv(t, t.tz, 0, northThere, south), vb = uv(t, t.tz, n * sub, northThere, south);
+			int l = DhGroundMeshMath.WATER_LIGHT;
+			water(bb, xa, ys, za, l, w[m + 1], ua, va);
+			water(bb, xa, ys, zb, l, w[m + n + 1], ua, vb);
+			water(bb, xb, ys, zb, l, w[(n + 1) * m + n + 1], ub, vb);
+			water(bb, xb, ys, za, l, w[(n + 1) * m + 1], ub, va);
+			quads++;
+		}
 		// skirts: down from the edges where the same tier's tile next to it is not drawn (a ring's end, a tile on its way), lit as
 		// the ground at their top (a darker one showed as a thin dark line along a tier's edge, high up; 11-23)
 		float drop = 2f * c;
@@ -208,9 +222,18 @@ public final class DhGroundMeshBuild {
 		return 1;
 	}
 
+	/**
+	 * Ground. The vertex alpha: 128 and up, ground, its band weight over the rest; under 128, the water's face (far_mesh.fsh:
+	 * water colour only there, the ground never shows it).
+	 */
 	private static void put(BufferBuilder bb, float x, float y, float z, int light, double band, float u, float v) {
 		if (debug == 1) light = 255;
 		light = Math.max(0, Math.min(255, light));
-		bb.vertex(x, y, z).color(light, light, light, (int) Math.round(255 * Math.max(0, Math.min(1, band)))).uv(u, v).endVertex();
+		bb.vertex(x, y, z).color(light, light, light, 128 + (int) Math.round(127 * Math.max(0, Math.min(1, band)))).uv(u, v).endVertex();
+	}
+
+	private static void water(BufferBuilder bb, float x, float y, float z, int light, double band, float u, float v) {
+		if (debug == 1) light = 255;
+		bb.vertex(x, y, z).color(light, light, light, (int) Math.round(127 * Math.max(0, Math.min(1, band)))).uv(u, v).endVertex();
 	}
 }
