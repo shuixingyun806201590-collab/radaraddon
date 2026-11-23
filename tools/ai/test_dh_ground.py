@@ -198,6 +198,11 @@ public class Probe {
   String kinds=kd[0*CS+16]+","+kd[(2*4+2)*CS+16]+","+kd[(3*4+2)*CS+16]+","+kd[(4*4+2)*CS+16]+","+kd[(6*4+3)*CS+16]+","+kd[(7*4+2)*CS+2];
   boolean tor=true; for(int tx=-40;tx<40;tx++){ int b0=DhGroundColours.texel(tx,512); if(b0%32!=0||b0+32>512) tor=false; for(int tx2=tx+1;tx2<tx+16;tx2++) if(DhGroundColours.texel(tx2,512)==b0) tor=false; }
   System.out.println(String.format(Locale.ROOT,"COLOURS code=%d,%d mid=%.1f,%.1f kinds=%s torus=%s uv=%.4f",DhGroundColours.palette(cd),DhGroundColours.kind(cd),DhGroundColours.height(ct,3.5,3.5),DhGroundColours.height(ct,4.0,3.5),kinds,tor,DhGroundColours.uv(-1,34,512)));
+  // adaptive biomes: right everywhere at a straight edge and where every sample differs; few asks where all is one biome
+  int[] bAsks=new int[1]; int[] bLine=DhGroundColours.biomes((si,sj)->{bAsks[0]++; return si+2*sj<41?7:9;}); int bWrong=0; for(int si=0;si<32;si++) for(int sj=0;sj<32;sj++) if(bLine[si*32+sj]!=(si+2*sj<41?7:9)) bWrong++;
+  int lineAsks=bAsks[0]; bAsks[0]=0; int[] bOne=DhGroundColours.biomes((si,sj)->{bAsks[0]++; return 3;}); int oneAsks=bAsks[0]; boolean allOne=true; for(int v:bOne) if(v!=3) allOne=false;
+  int[] bAll=DhGroundColours.biomes((si,sj)->si*64+sj); int allWrong=0; for(int si=0;si<32;si++) for(int sj=0;sj<32;sj++) if(bAll[si*32+sj]!=si*64+sj) allWrong++;
+  System.out.println("BIOMES wrong="+bWrong+" asks="+lineAsks+" one="+allOne+" oneAsks="+oneAsks+" allWrong="+allWrong);
   boolean threw=false; try{ new DhGroundTile(0,0,(short)0,(short)0,new short[99],new short[64]); }catch(IllegalArgumentException e){ threw=true; }
   System.out.println("SHAPE threw="+threw);
  } }
@@ -245,6 +250,8 @@ MUTATIONS = [
     ("no stone on cliffs", "if (Math.sqrt(gx * gx + gz * gz) > 1.0) out[si * SIDE + sj] = STONE;", "if (false) out[si * SIDE + sj] = STONE;", "DhGroundColours", "COLOURS"),
     ("no sand on the shore", "else if (h <= t.sea + BEACH && wet(t, hs, si, sj, step)) out[si * SIDE + sj] = SAND;", "", "DhGroundColours", "COLOURS"),
     ("texture blocks not aligned to tiles", "return Math.floorMod(tileCoord * SIDE, tex);", "return Math.floorMod(tileCoord * SIDE + 7, tex);", "DhGroundColours", "COLOURS"),
+    ("a block with unlike corners is not asked through", "out[(si + 1) * SIDE + sj] = ask.at(si + 1, sj);", "out[(si + 1) * SIDE + sj] = c;", "DhGroundColours", "BIOMES"),
+    ("a block filled though its corners differ", "if (c == corner[(a + 1) * l + b] && c == corner[a * l + b + 1] && c == corner[(a + 1) * l + b + 1]) {", "if (c == corner[(a + 1) * l + b] || c == corner[a * l + b + 1]) {", "DhGroundColours", "BIOMES"),
     ("a group is made before it is full or the time is up", "if (pending > 0 && now - dirtySince < HOLD) return NOTHING;", "", "DhGroundGroupRule", "GROUPS"),
     ("loaded chunks under a group do not take it away", "if (loaded >= LOADED || now < awayUntil) return drawn ? TAKE_AWAY : NOTHING;", "if (now < awayUntil) return drawn ? TAKE_AWAY : NOTHING;", "DhGroundGroupRule", "GROUPS"),
     ("no hysteresis: made again at once after being taken away", "if (loaded >= LOADED || now < awayUntil)", "if (loaded >= LOADED)", "DhGroundGroupRule", "GROUPS"),
@@ -308,6 +315,7 @@ def verdicts(out):
         "TILE": f("TILE", "x") == "-5" and f("TILE", "z") == "7" and f("TILE", "x2") == "-536870912" and f("TILE", "z2") == "536870911" and f("TILE", "key") == "true"
         and f("TILE", "middle") == "-632,376,-8" and f("TILE", "foot") == "38,-64,28,68" and f("TILE", "slots") == "3" and f("TILE", "last") == "99",
         "SHAPE": f("SHAPE", "threw") == "true",
+        "BIOMES": f("BIOMES", "wrong") == "0" and f("BIOMES", "allWrong") == "0" and f("BIOMES", "one") == "true" and f("BIOMES", "oneAsks") == "289" and int(f("BIOMES", "asks") or 9999) < 500,
         "COLOURS": f("COLOURS", "code") == "27,6" and f("COLOURS", "mid") == "66.0,66.0" and f("COLOURS", "torus") == "true" and f("COLOURS", "uv") == "1.0039" and f("COLOURS", "kinds") == "6,1,0,3,2,2",
         "RINGS": f("RINGS", "twice") == "0" and f("RINGS", "over") == "0" and f("RINGS", "holes") == "0" and f("RINGS", "multi") == "0" and f("RINGS", "nearCoarse") == "0" and num("RINGS", "verts") <= 300000 and f("RINGS", "none") == "0" and f("RINGS", "top") == "8" and num("RINGS", "reach") >= 64000,
         "MESHMATH": f("MESHMATH", "sea") == "63" and f("MESHMATH", "land") == "81" and f("MESHMATH", "none") == "true" and f("MESHMATH", "water") == "true,false" and f("MESHMATH", "light") >= "0.55" and f("MESHMATH", "same") == "true" and f("MESHMATH", "cont") == "true",
@@ -343,6 +351,7 @@ if out is not None:
         "BUDGET": "a second's worth at once, then at the rate, never more than two seconds' worth saved up; a clock that steps back gives nothing",
         "TILE": "tile keys there and back (negative, extreme), the middle of a cell, how far down a cell is drawn (never below the world)",
         "SHAPE": "a tile of the wrong size is refused",
+        "BIOMES": "FAR-MESH biomes adaptive (Fable 11-23): exact along a biome edge and where every sample differs; 289 asks, not 1024, where it is all one biome",
         "COLOURS": "FAR-MESH colour: codes there and back; heights between cell middles; deep water, shore sand, ground, cliff stone, snow; tiles' texture blocks aligned and never shared within 16 tiles",
         "RINGS": "FAR-MESH: rings of 48 cells about the camera (from tier 0, 1, 2) out past 64 km: no tile twice or in another, every place covered once, the finest drawn tier under the camera; at most 300 000 surface vertices (skirts only where a ring ends)",
         "MESHMATH": "FAR-MESH: water at sea level, ground a block over its top, none where there is no ground; noise the same at the same place and continuous",
