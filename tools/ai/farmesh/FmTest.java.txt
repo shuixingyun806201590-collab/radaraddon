@@ -316,7 +316,8 @@ public final class FmTest {
 				if (h < 0) camY = groundFollow(mc, camX, camZ) - h;
 				if (t >= frame * 0.5) {
 					String name = String.format("fm_h%d_motion_%s%02d_%s.png", h, SPEEDS.length == 0 ? "" : "s" + (int) speed() + "_", frame, TAG);
-					say(String.format("FRAME %s t %.2f camera %.0f fps %d; %s", name, t, camX, mc.getFps(), ground(mc, camX, camZ, camY)));
+					java.util.regex.Matcher ov = java.util.regex.Pattern.compile("texture blocks overwritten[^;]*").matcher(status());
+					say(String.format("FRAME %s t %.2f camera %.0f fps %d; %s; %s", name, t, camX, mc.getFps(), ground(mc, camX, camZ, camY), ov.find() ? ov.group() : "-"));
 					net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), c -> {
 					});
 					frame++;

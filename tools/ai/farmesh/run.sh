@@ -27,6 +27,10 @@ fi
 if [ -n "$VERIFY" ] && [ -f $C ]; then
   if grep -q "verifyColumnCache" $C; then sed -i -E "s/verifyColumnCache = (true|false)/verifyColumnCache = $VERIFY/" $C; else sed -i "s/^\[server\]/[server]\n\tverifyColumnCache = $VERIFY/" $C; fi
 fi
+# SLOTS=true|false: the client config's meshTextureSlots, added under [client] if missing
+if [ -n "$SLOTS" ] && [ -f $C ]; then
+  if grep -q "meshTextureSlots" $C; then sed -i -E "s/meshTextureSlots = (true|false)/meshTextureSlots = $SLOTS/" $C; else sed -i "s/^\[client\]/[client]\n\tmeshTextureSlots = $SLOTS/" $C; fi
+fi
 rm -f $G/fm.log
 T0=$(date +%s)
 export EXTRA_JVM="-Dfm.on=true -Dfm.tag=$TAG $EXTRA_PROPS"
