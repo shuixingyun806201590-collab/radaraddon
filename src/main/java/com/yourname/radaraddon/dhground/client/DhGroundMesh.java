@@ -248,6 +248,19 @@ public final class DhGroundMesh {
 		drawn = d;
 	}
 
+	/** Wanted tiles come (data here) / on screen (in a live buffer): Fable 11-23, "all in" counts by what is on screen. */
+	private static int wantedCome() {
+		int n = 0;
+		for (long k : wanted) if (HAVE.containsKey(k)) n++;
+		return n;
+	}
+
+	private static int wantedLive() {
+		int n = 0;
+		for (long k : wanted) if (live(k)) n++;
+		return n;
+	}
+
 	/** Is tile k in its tier's buffer on the GPU now? */
 	private static boolean live(long k) {
 		Set<Long> in = LIVE_KEYS[DhGroundTile.keyTier(k)];
@@ -616,8 +629,8 @@ public final class DhGroundMesh {
 			verts += VERTICES[t];
 			if (VERTICES[t] > 0) by.append(' ').append(DhGroundTile.cell(t)).append("m:").append(VERTICES[t]);
 		}
-		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; tiles %d of %d wanted, asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most)%s",
-			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), HAVE.size(), wanted.size(), asked, answered, verts, by.toString().trim(), draws,
+		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most)%s",
+			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
 			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, shaderPack() ? "; a shader pack is in use: not drawn" : "");
 	}
 }
