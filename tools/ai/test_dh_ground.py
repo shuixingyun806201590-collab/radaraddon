@@ -180,17 +180,18 @@ public class Probe {
   System.out.println("LATER order="+lo+" size="+ak.laterKeys.size()+" took="+took+" fresh="+(got.length==2&&got[0]==7&&got[1]==8)+" stale="+st2[0]);
   // FAR-MESH: RINGS about the camera, 64 cells a ring: none twice, none in another, every place out to the top ring once, the finest ring finest; a camera high up starts coarser
   int rTwice=0, rOver=0, rHole=0, rMulti=0, rNearCoarse=0, rMost=0; double cxm=-1234.5, czm=8765.4;
-  for(int fromT=0;fromT<=2;fromT++){ double[] rad=DhGroundRings.radii(8,fromT,64); long[] rk=DhGroundRings.tiers(cxm,czm,rad); rMost=Math.max(rMost,rk.length); Set<Long> rs=new HashSet<>();
+  int RC=48; int rTop=0; while(rTop<DhGroundTile.TIERS-1 && (double)DhGroundTile.cell(rTop)*RC<64000) rTop++;
+  for(int fromT=0;fromT<=2;fromT++){ double[] rad=DhGroundRings.radii(rTop+1,fromT,RC); long[] rk=DhGroundRings.tiers(cxm,czm,rad); rMost=Math.max(rMost,rk.length); Set<Long> rs=new HashSet<>();
    for(long kk:rk){ if(!rs.add(kk)) rTwice++; } for(long kk:rk) for(long pp=DhGroundTile.parent(kk); pp!=DhGroundTile.NONE_KEY; pp=DhGroundTile.parent(pp)) if(rs.contains(pp)) rOver++;
-   for(double ax=-rad[7]+900; ax<=rad[7]-900; ax+=997) for(double az=-rad[7]+900; az<=rad[7]-900; az+=1013){ int cov=0, tier=-1; for(int tt=0;tt<8;tt++){ int sz=DhGroundTile.size(tt); if(rs.contains(DhGroundTile.key(tt,(int)Math.floor((cxm+ax)/sz),(int)Math.floor((czm+az)/sz)))){cov++;tier=tt;} } if(cov==0) rHole++; if(cov>1) rMulti++; }
-   for(double ax=-200; ax<=200; ax+=37) for(double az=-200; az<=200; az+=41){ for(int tt=0;tt<8;tt++){ int sz=DhGroundTile.size(tt); if(rs.contains(DhGroundTile.key(tt,(int)Math.floor((cxm+ax)/sz),(int)Math.floor((czm+az)/sz))) && tt!=Math.max(fromT,0)) rNearCoarse++; } } }
-  System.out.println("RINGS twice="+rTwice+" over="+rOver+" holes="+rHole+" multi="+rMulti+" nearCoarse="+rNearCoarse+" most="+rMost+" verts="+rMost*(64+32)*4+" none="+DhGroundRings.tiers(0,0,new double[0]).length+" r7="+(int)DhGroundRings.radii(8,0,64)[7]);
+   double rrg=rad[rTop], ts=DhGroundTile.size(rTop)+300; for(double ax=-rrg+ts; ax<=rrg-ts; ax+=1997) for(double az=-rrg+ts; az<=rrg-ts; az+=2013){ int cov=0, tier=-1; for(int tt=0;tt<=rTop;tt++){ int sz=DhGroundTile.size(tt); if(rs.contains(DhGroundTile.key(tt,(int)Math.floor((cxm+ax)/sz),(int)Math.floor((czm+az)/sz)))){cov++;tier=tt;} } if(cov==0) rHole++; if(cov>1) rMulti++; }
+   for(double ax=-200; ax<=200; ax+=37) for(double az=-200; az<=200; az+=41){ for(int tt=0;tt<=rTop;tt++){ int sz=DhGroundTile.size(tt); if(rs.contains(DhGroundTile.key(tt,(int)Math.floor((cxm+ax)/sz),(int)Math.floor((czm+az)/sz))) && tt!=Math.max(fromT,0)) rNearCoarse++; } } }
+  System.out.println("RINGS twice="+rTwice+" over="+rOver+" holes="+rHole+" multi="+rMulti+" nearCoarse="+rNearCoarse+" most="+rMost+" verts="+rMost*64*4+" none="+DhGroundRings.tiers(0,0,new double[0]).length+" top="+rTop+" reach="+(int)DhGroundRings.radii(rTop+1,0,RC)[rTop]);
   // FAR-MESH: MESHMATH: water at sea, light within 0.55..1, flat ground lit the same everywhere, noise the same at the same world place, within -1..1
   short[] mh=new short[100]; Arrays.fill(mh,(short)80); mh[DhGroundTile.at(2,2)]=40; mh[DhGroundTile.at(5,5)]=DhGroundTile.NONE;
-  DhGroundTile mt=new DhGroundTile(2,3,-4,(short)63,(short)-64,mh,new short[64]); float lmin=9,lmax=-9; for(int i=0;i<=8;i++) for(int j=0;j<=8;j++){ float l=DhGroundMeshMath.light(mt,i,j); lmin=Math.min(lmin,l); lmax=Math.max(lmax,l);}
-  double nmin=9,nmax=-9; boolean same=true; for(int i=0;i<2000;i++){ double nx=i*13.7-9000, nz=i*-7.1+300, v=DhGroundMeshMath.noise(nx,nz,32); nmin=Math.min(nmin,v); nmax=Math.max(nmax,v); if(v!=DhGroundMeshMath.noise(nx,nz,32)) same=false; }
-  double cont=Math.abs(DhGroundMeshMath.noise(1000.0,500.0,16)-DhGroundMeshMath.noise(1000.001,500.0,16));
-  System.out.println(String.format(Locale.ROOT,"MESHMATH sea=%.0f land=%.0f none=%s water=%s light=%.2f..%.2f flat=%.2f noise=%.2f..%.2f same=%s cont=%s", DhGroundMeshMath.height(mt,2,2), DhGroundMeshMath.height(mt,0,0), Double.isNaN(DhGroundMeshMath.height(mt,5,5)), DhGroundMeshMath.water(mt,2,2)+","+DhGroundMeshMath.water(mt,0,0), lmin, lmax, DhGroundMeshMath.light(mt,7,7), nmin, nmax, same, cont<1e-3));
+  DhGroundTile mt=new DhGroundTile(2,3,-4,(short)63,(short)-64,mh,new short[64]); float lmin=9,lmax=-9; for(int i=0;i<=8;i++) for(int j=0;j<=8;j++){ float lv=DhGroundMeshMath.light(mt,i,j); lmin=Math.min(lmin,lv); lmax=Math.max(lmax,lv);}
+  double nmin=9,nmax=-9; boolean nsame=true; for(int i=0;i<2000;i++){ double nx=i*13.7-9000, nz=i*-7.1+300, v=DhGroundMeshMath.noise(nx,nz,32); nmin=Math.min(nmin,v); nmax=Math.max(nmax,v); if(v!=DhGroundMeshMath.noise(nx,nz,32)) nsame=false; }
+  double cont=Math.abs(DhGroundMeshMath.noise(1024.0-1e-4,500.3,16)-DhGroundMeshMath.noise(1024.0+1e-4,500.3,16));
+  System.out.println(String.format(Locale.ROOT,"MESHMATH sea=%.0f land=%.0f none=%s water=%s light=%.2f..%.2f flat=%.2f noise=%.2f..%.2f same=%s cont=%s", DhGroundMeshMath.height(mt,2,2), DhGroundMeshMath.height(mt,0,0), Double.isNaN(DhGroundMeshMath.height(mt,5,5)), DhGroundMeshMath.water(mt,2,2)+","+DhGroundMeshMath.water(mt,0,0), lmin, lmax, DhGroundMeshMath.light(mt,7,7), nmin, nmax, nsame, cont<1e-3));
   boolean threw=false; try{ new DhGroundTile(0,0,(short)0,(short)0,new short[99],new short[64]); }catch(IllegalArgumentException e){ threw=true; }
   System.out.println("SHAPE threw="+threw);
  } }
@@ -298,8 +299,8 @@ def verdicts(out):
         "TILE": f("TILE", "x") == "-5" and f("TILE", "z") == "7" and f("TILE", "x2") == "-536870912" and f("TILE", "z2") == "536870911" and f("TILE", "key") == "true"
         and f("TILE", "middle") == "-632,376,-8" and f("TILE", "foot") == "38,-64,28,68" and f("TILE", "slots") == "3" and f("TILE", "last") == "99",
         "SHAPE": f("SHAPE", "threw") == "true",
-        "RINGS": f("RINGS", "twice") == "0" and f("RINGS", "over") == "0" and f("RINGS", "holes") == "0" and f("RINGS", "multi") == "0" and f("RINGS", "nearCoarse") == "0" and num("RINGS", "verts") <= 300000 and f("RINGS", "none") == "0" and f("RINGS", "r7") == "65536",
-        "MESHMATH": f("MESHMATH", "sea") == "63" and f("MESHMATH", "land") == "81" and f("MESHMATH", "none") == "true" and f("MESHMATH", "water") == "true,false" and num("MESHMATH", "light").__class__ and f("MESHMATH", "same") == "true" and f("MESHMATH", "cont") == "true",
+        "RINGS": f("RINGS", "twice") == "0" and f("RINGS", "over") == "0" and f("RINGS", "holes") == "0" and f("RINGS", "multi") == "0" and f("RINGS", "nearCoarse") == "0" and num("RINGS", "verts") <= 300000 and f("RINGS", "none") == "0" and f("RINGS", "top") == "8" and num("RINGS", "reach") >= 64000,
+        "MESHMATH": f("MESHMATH", "sea") == "63" and f("MESHMATH", "land") == "81" and f("MESHMATH", "none") == "true" and f("MESHMATH", "water") == "true,false" and f("MESHMATH", "light") >= "0.55" and f("MESHMATH", "same") == "true" and f("MESHMATH", "cont") == "true",
         "LATER": f("LATER", "order") == "123" and f("LATER", "size") == "3" and f("LATER", "took") == "1024" and f("LATER", "fresh") == "true" and f("LATER", "stale") == "40",
         "GROUPS": f("GROUPS", "decide") == "02020110111" and f("GROUPS", "ops") == "1210" and f("GROUPS", "cell") == "0,-1,0,1" and num("GROUPS", "cells") <= 64,
         "TIERKEY": f("TIERKEY", "bad") == "0" and f("TIERKEY", "kids") == "4" and f("TIERKEY", "top") == "true" and f("TIERKEY", "centre") == "-128,448" and f("TIERKEY", "far") == "256,0" and f("TIERKEY", "sizes") == "64/8/512/64",
@@ -332,7 +333,7 @@ if out is not None:
         "BUDGET": "a second's worth at once, then at the rate, never more than two seconds' worth saved up; a clock that steps back gives nothing",
         "TILE": "tile keys there and back (negative, extreme), the middle of a cell, how far down a cell is drawn (never below the world)",
         "SHAPE": "a tile of the wrong size is refused",
-        "RINGS": "FAR-MESH: rings about the camera (from tier 0, 1, 2): no tile twice or in another, every place out to 64 km covered once, the finest drawn tier under the camera; at most 300 000 vertices",
+        "RINGS": "FAR-MESH: rings of 48 cells about the camera (from tier 0, 1, 2) out past 64 km: no tile twice or in another, every place covered once, the finest drawn tier under the camera; at most 300 000 surface vertices (skirts only where a ring ends)",
         "MESHMATH": "FAR-MESH: water at sea level, ground a block over its top, none where there is no ground; noise the same at the same place and continuous",
         "LATER": "DH-B2-P2: tiles with no room now are kept in the order asked, put back at the front in order, once each, at most 1024",
         "GROUPS": "DH-B2-P1/P2: a group is made when full or 1 s on, at once when smaller; taken away (and kept away) where chunks are loaded; costs; cells of 1024 blocks across tiers; at most 64 groups (52 headings)",

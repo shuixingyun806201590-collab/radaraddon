@@ -13,7 +13,7 @@ public final class DhGroundMeshBuild {
 	}
 
 	/** Adds the tile's surface and its skirts; how many quads. */
-	static int tile(BufferBuilder bb, DhGroundTile t, Registry<Biome> biomes, Map<Integer, DhGroundLook> looks, double ox, double oy, double oz, boolean detail) {
+	static int tile(BufferBuilder bb, DhGroundTile t, Registry<Biome> biomes, Map<Integer, DhGroundLook> looks, double ox, double oy, double oz, boolean detail, java.util.function.LongPredicate there) {
 		int n = DhGroundTile.N, c = t.cell(), quads = 0;
 		float[] xs = new float[n + 1], zs = new float[n + 1], ys = new float[(n + 1) * (n + 1)];
 		int[] rgb = new int[(n + 1) * (n + 1)];
@@ -60,11 +60,14 @@ public final class DhGroundMeshBuild {
 		}
 		// skirts: down from the four edges, so that where a coarser tier meets this one no sky shows through
 		float drop = 2f * c;
+		// (only where the tile of the same tier next to it is not drawn: where a ring ends, or a tile is still on its way)
+		boolean west = !there.test(DhGroundTile.key(t.tier, t.tx - 1, t.tz)), east = !there.test(DhGroundTile.key(t.tier, t.tx + 1, t.tz));
+		boolean north = !there.test(DhGroundTile.key(t.tier, t.tx, t.tz - 1)), south = !there.test(DhGroundTile.key(t.tier, t.tx, t.tz + 1));
 		for (int k = 0; k < n; k++) {
-			quads += skirt(bb, xs[0], zs[k], xs[0], zs[k + 1], ys[k], ys[k + 1], rgb[k], rgb[k + 1], drop);
-			quads += skirt(bb, xs[n], zs[k], xs[n], zs[k + 1], ys[n * (n + 1) + k], ys[n * (n + 1) + k + 1], rgb[n * (n + 1) + k], rgb[n * (n + 1) + k + 1], drop);
-			quads += skirt(bb, xs[k], zs[0], xs[k + 1], zs[0], ys[k * (n + 1)], ys[(k + 1) * (n + 1)], rgb[k * (n + 1)], rgb[(k + 1) * (n + 1)], drop);
-			quads += skirt(bb, xs[k], zs[n], xs[k + 1], zs[n], ys[k * (n + 1) + n], ys[(k + 1) * (n + 1) + n], rgb[k * (n + 1) + n], rgb[(k + 1) * (n + 1) + n], drop);
+			if (west) quads += skirt(bb, xs[0], zs[k], xs[0], zs[k + 1], ys[k], ys[k + 1], rgb[k], rgb[k + 1], drop);
+			if (east) quads += skirt(bb, xs[n], zs[k], xs[n], zs[k + 1], ys[n * (n + 1) + k], ys[n * (n + 1) + k + 1], rgb[n * (n + 1) + k], rgb[n * (n + 1) + k + 1], drop);
+			if (north) quads += skirt(bb, xs[k], zs[0], xs[k + 1], zs[0], ys[k * (n + 1)], ys[(k + 1) * (n + 1)], rgb[k * (n + 1)], rgb[(k + 1) * (n + 1)], drop);
+			if (south) quads += skirt(bb, xs[k], zs[n], xs[k + 1], zs[n], ys[k * (n + 1) + n], ys[(k + 1) * (n + 1) + n], rgb[k * (n + 1) + n], rgb[(k + 1) * (n + 1) + n], drop);
 		}
 		return quads;
 	}
