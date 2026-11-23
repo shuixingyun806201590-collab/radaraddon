@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker"]
+NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundRings", "DhGroundMeshMath"]
 PASS = FAIL = 0
 
 
@@ -113,7 +113,7 @@ public class Probe {
   if(DhGroundTile.key(8,0,0)==DhGroundTile.NONE_KEY||DhGroundTile.key(15,-1,-1)!=DhGroundTile.NONE_KEY) keyBad++;
   for(int tt=4;tt<16;tt++) for(int x=-2;x<=2;x++){ long kk=DhGroundTile.key(tt,x*(1<<27)+x,-x*(1<<27)-3); if(DhGroundTile.keyTier(kk)!=tt||DhGroundTile.keyX(kk)!=x*(1<<27)+x||DhGroundTile.keyZ(kk)!=-x*(1<<27)-3) keyBad++; }
   Set<Long> kids=new HashSet<>(); for(int c=0;c<4;c++) kids.add(DhGroundTile.child(DhGroundTile.key(2,-1,3),c));
-  System.out.println("TIERKEY bad="+keyBad+" kids="+kids.size()+" top="+(DhGroundTile.parent(DhGroundTile.key(3,0,0))==DhGroundTile.NONE_KEY)+" centre="+(int)DhGroundTile.centre(2,-1)+","+(int)DhGroundTile.centre(1,3)+" far="+(int)DhGroundLane.far(DhGroundTile.key(1,2,0),0,100)+","+(int)DhGroundLane.far(DhGroundTile.key(3,-1,-1),-10,-10)+" sizes="+DhGroundTile.size(0)+"/"+DhGroundTile.cell(0)+"/"+DhGroundTile.size(3)+"/"+DhGroundTile.cell(3));
+  System.out.println("TIERKEY bad="+keyBad+" kids="+kids.size()+" top="+(DhGroundTile.parent(DhGroundTile.key(DhGroundTile.TIERS-1,0,0))==DhGroundTile.NONE_KEY&&DhGroundTile.parent(DhGroundTile.key(3,0,0))!=DhGroundTile.NONE_KEY)+" centre="+(int)DhGroundTile.centre(2,-1)+","+(int)DhGroundTile.centre(1,3)+" far="+(int)DhGroundLane.far(DhGroundTile.key(1,2,0),0,100)+","+(int)DhGroundLane.far(DhGroundTile.key(3,-1,-1),-10,-10)+" sizes="+DhGroundTile.size(0)+"/"+DhGroundTile.cell(0)+"/"+DhGroundTile.size(3)+"/"+DhGroundTile.cell(3));
   // the lanes as configured by default: 0.5 x 0.3 km, 12 x 6 tiles of 128, 3.5 x 1.75 km, 7 x 3.5 km
   double[] ah={500,12*128,3500,7000}, hf={300,6*128,1750,3500};
   int twice2=0, overlap=0, holes2=0, multi=0, nearCoarse=0, farFine=0, most2=0; int[] tierN=new int[4]; boolean nearFirst=true;
@@ -178,6 +178,19 @@ public class Probe {
   // old asks do not hold up new near ones: kept 3 s and more, dropped when their turn comes; the new ones behind them are tried
   DhGroundAsker old=new DhGroundAsker(); for(int i=0;i<40;i++) old.later(100+i,false,0); old.later(7,false,4*S2); old.later(8,false,4*S2); long[] st2={0}; long[] got=old.next(32,5*S2,st2);
   System.out.println("LATER order="+lo+" size="+ak.laterKeys.size()+" took="+took+" fresh="+(got.length==2&&got[0]==7&&got[1]==8)+" stale="+st2[0]);
+  // FAR-MESH: RINGS about the camera, 64 cells a ring: none twice, none in another, every place out to the top ring once, the finest ring finest; a camera high up starts coarser
+  int rTwice=0, rOver=0, rHole=0, rMulti=0, rNearCoarse=0, rMost=0; double cxm=-1234.5, czm=8765.4;
+  for(int fromT=0;fromT<=2;fromT++){ double[] rad=DhGroundRings.radii(8,fromT,64); long[] rk=DhGroundRings.tiers(cxm,czm,rad); rMost=Math.max(rMost,rk.length); Set<Long> rs=new HashSet<>();
+   for(long kk:rk){ if(!rs.add(kk)) rTwice++; } for(long kk:rk) for(long pp=DhGroundTile.parent(kk); pp!=DhGroundTile.NONE_KEY; pp=DhGroundTile.parent(pp)) if(rs.contains(pp)) rOver++;
+   for(double ax=-rad[7]+900; ax<=rad[7]-900; ax+=997) for(double az=-rad[7]+900; az<=rad[7]-900; az+=1013){ int cov=0, tier=-1; for(int tt=0;tt<8;tt++){ int sz=DhGroundTile.size(tt); if(rs.contains(DhGroundTile.key(tt,(int)Math.floor((cxm+ax)/sz),(int)Math.floor((czm+az)/sz)))){cov++;tier=tt;} } if(cov==0) rHole++; if(cov>1) rMulti++; }
+   for(double ax=-200; ax<=200; ax+=37) for(double az=-200; az<=200; az+=41){ for(int tt=0;tt<8;tt++){ int sz=DhGroundTile.size(tt); if(rs.contains(DhGroundTile.key(tt,(int)Math.floor((cxm+ax)/sz),(int)Math.floor((czm+az)/sz))) && tt!=Math.max(fromT,0)) rNearCoarse++; } } }
+  System.out.println("RINGS twice="+rTwice+" over="+rOver+" holes="+rHole+" multi="+rMulti+" nearCoarse="+rNearCoarse+" most="+rMost+" verts="+rMost*(64+32)*4+" none="+DhGroundRings.tiers(0,0,new double[0]).length+" r7="+(int)DhGroundRings.radii(8,0,64)[7]);
+  // FAR-MESH: MESHMATH: water at sea, light within 0.55..1, flat ground lit the same everywhere, noise the same at the same world place, within -1..1
+  short[] mh=new short[100]; Arrays.fill(mh,(short)80); mh[DhGroundTile.at(2,2)]=40; mh[DhGroundTile.at(5,5)]=DhGroundTile.NONE;
+  DhGroundTile mt=new DhGroundTile(2,3,-4,(short)63,(short)-64,mh,new short[64]); float lmin=9,lmax=-9; for(int i=0;i<=8;i++) for(int j=0;j<=8;j++){ float l=DhGroundMeshMath.light(mt,i,j); lmin=Math.min(lmin,l); lmax=Math.max(lmax,l);}
+  double nmin=9,nmax=-9; boolean same=true; for(int i=0;i<2000;i++){ double nx=i*13.7-9000, nz=i*-7.1+300, v=DhGroundMeshMath.noise(nx,nz,32); nmin=Math.min(nmin,v); nmax=Math.max(nmax,v); if(v!=DhGroundMeshMath.noise(nx,nz,32)) same=false; }
+  double cont=Math.abs(DhGroundMeshMath.noise(1000.0,500.0,16)-DhGroundMeshMath.noise(1000.001,500.0,16));
+  System.out.println(String.format(Locale.ROOT,"MESHMATH sea=%.0f land=%.0f none=%s water=%s light=%.2f..%.2f flat=%.2f noise=%.2f..%.2f same=%s cont=%s", DhGroundMeshMath.height(mt,2,2), DhGroundMeshMath.height(mt,0,0), Double.isNaN(DhGroundMeshMath.height(mt,5,5)), DhGroundMeshMath.water(mt,2,2)+","+DhGroundMeshMath.water(mt,0,0), lmin, lmax, DhGroundMeshMath.light(mt,7,7), nmin, nmax, same, cont<1e-3));
   boolean threw=false; try{ new DhGroundTile(0,0,(short)0,(short)0,new short[99],new short[64]); }catch(IllegalArgumentException e){ threw=true; }
   System.out.println("SHAPE threw="+threw);
  } }
@@ -218,6 +231,10 @@ MUTATIONS = [
     ("kept tiles named twice", "if (laterKeys.containsKey(key)) return true;", "", "DhGroundAsker", "LATER"),
     ("tiles kept too long are tried all the same", "if (since != null && now - since > LATER_LONGEST) {", "if (false) {", "DhGroundAsker", "LATER"),
     ("no bound on tiles kept", "if (laterKeys.size() >= LATER_MOST) return false;", "", "DhGroundAsker", "LATER"),
+    ("rings never split", "				if (in(c) || split(c)) return true;", "				if (false) return true;", "DhGroundRings", "RINGS"),
+    ("rings by the true distance, not the larger axis (corners left bare)", "return Math.max(Math.abs(DhGroundTile.centre(t, DhGroundTile.keyX(key)) - x), Math.abs(DhGroundTile.centre(t, DhGroundTile.keyZ(key)) - z));", "return Math.hypot(DhGroundTile.centre(t, DhGroundTile.keyX(key)) - x, DhGroundTile.centre(t, DhGroundTile.keyZ(key)) - z);", "DhGroundRings", "RINGS"),
+    ("noise not smoothed (steps at every lattice point)", "double fx = x - ix, fz = z - iz, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);", "double fx = x - ix, fz = z - iz, sx = 0, sz = 0;", "DhGroundMeshMath", "MESHMATH"),
+    ("water under the ground", "return Math.max(t.height(i, j) + 1, t.sea);", "return t.height(i, j) + 1;", "DhGroundMeshMath", "MESHMATH"),
     ("a group is made before it is full or the time is up", "if (pending > 0 && now - dirtySince < HOLD) return NOTHING;", "", "DhGroundGroupRule", "GROUPS"),
     ("loaded chunks under a group do not take it away", "if (loaded >= LOADED || now < awayUntil) return drawn ? TAKE_AWAY : NOTHING;", "if (now < awayUntil) return drawn ? TAKE_AWAY : NOTHING;", "DhGroundGroupRule", "GROUPS"),
     ("no hysteresis: made again at once after being taken away", "if (loaded >= LOADED || now < awayUntil)", "if (loaded >= LOADED)", "DhGroundGroupRule", "GROUPS"),
@@ -281,6 +298,8 @@ def verdicts(out):
         "TILE": f("TILE", "x") == "-5" and f("TILE", "z") == "7" and f("TILE", "x2") == "-536870912" and f("TILE", "z2") == "536870911" and f("TILE", "key") == "true"
         and f("TILE", "middle") == "-632,376,-8" and f("TILE", "foot") == "38,-64,28,68" and f("TILE", "slots") == "3" and f("TILE", "last") == "99",
         "SHAPE": f("SHAPE", "threw") == "true",
+        "RINGS": f("RINGS", "twice") == "0" and f("RINGS", "over") == "0" and f("RINGS", "holes") == "0" and f("RINGS", "multi") == "0" and f("RINGS", "nearCoarse") == "0" and num("RINGS", "verts") <= 300000 and f("RINGS", "none") == "0" and f("RINGS", "r7") == "65536",
+        "MESHMATH": f("MESHMATH", "sea") == "63" and f("MESHMATH", "land") == "81" and f("MESHMATH", "none") == "true" and f("MESHMATH", "water") == "true,false" and num("MESHMATH", "light").__class__ and f("MESHMATH", "same") == "true" and f("MESHMATH", "cont") == "true",
         "LATER": f("LATER", "order") == "123" and f("LATER", "size") == "3" and f("LATER", "took") == "1024" and f("LATER", "fresh") == "true" and f("LATER", "stale") == "40",
         "GROUPS": f("GROUPS", "decide") == "02020110111" and f("GROUPS", "ops") == "1210" and f("GROUPS", "cell") == "0,-1,0,1" and num("GROUPS", "cells") <= 64,
         "TIERKEY": f("TIERKEY", "bad") == "0" and f("TIERKEY", "kids") == "4" and f("TIERKEY", "top") == "true" and f("TIERKEY", "centre") == "-128,448" and f("TIERKEY", "far") == "256,0" and f("TIERKEY", "sizes") == "64/8/512/64",
@@ -313,6 +332,8 @@ if out is not None:
         "BUDGET": "a second's worth at once, then at the rate, never more than two seconds' worth saved up; a clock that steps back gives nothing",
         "TILE": "tile keys there and back (negative, extreme), the middle of a cell, how far down a cell is drawn (never below the world)",
         "SHAPE": "a tile of the wrong size is refused",
+        "RINGS": "FAR-MESH: rings about the camera (from tier 0, 1, 2): no tile twice or in another, every place out to 64 km covered once, the finest drawn tier under the camera; at most 300 000 vertices",
+        "MESHMATH": "FAR-MESH: water at sea level, ground a block over its top, none where there is no ground; noise the same at the same place and continuous",
         "LATER": "DH-B2-P2: tiles with no room now are kept in the order asked, put back at the front in order, once each, at most 1024",
         "GROUPS": "DH-B2-P1/P2: a group is made when full or 1 s on, at once when smaller; taken away (and kept away) where chunks are loaded; costs; cells of 1024 blocks across tiers; at most 64 groups (52 headings)",
         "TIERKEY": "DH-B2-P2: keys with a tier there and back (negative too); parent of each child; tile middles and distance to a tile of each tier",
