@@ -1,0 +1,20 @@
+#!/bin/bash
+# SHIPFPS: builds the driver mod (official names) and renames it to SRG. Env: RG (work dir, see README).
+set -e
+export JAVA_TOOL_OPTIONS=
+HERE=$(cd "$(dirname "$0")" && pwd)
+RG=${RG:?}
+T=${T:-$RG/shipfpsmod}
+rm -rf $T && mkdir -p $T/src/shipfps/mixin $T/out $T/jar/META-INF
+cp $HERE/ShipFpsTest.java.txt $T/src/shipfps/ShipFpsTest.java
+cp $HERE/ShipCull.java.txt $T/src/shipfps/ShipCull.java
+cp $HERE/MixinShipCull.java.txt $T/src/shipfps/mixin/MixinShipCull.java
+EMB=$(ls $RG/mods-all/embeddium-*.jar)
+VS=$RG/vsjar/x
+javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$(cat $RG/cp.txt):$VS:$(ls $VS/META-INF/jars/*.jar | tr '\n' ':')$RG/mods-all/kotlinforforge-4.11.0-all.jar:$EMB" -d $T/out $(find $T/src -name "*.java")
+cp -r $T/out/* $T/jar/ && cp $HERE/mods.toml.txt $T/jar/META-INF/mods.toml && cp $HERE/shipfps.mixins.json.txt $T/jar/shipfps.mixins.json
+printf '{"pack":{"description":"shipfps","pack_format":15}}' > $T/jar/pack.mcmeta
+printf 'Manifest-Version: 1.0\nMixinConfigs: shipfps.mixins.json\n' > $T/manifest.txt
+(cd $T/jar && jar cfm ../shipfps-official.jar ../manifest.txt .)
+java -jar $RG/client/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input $T/shipfps-official.jar --output $T/shipfps.jar --names $RG/official2srg.tsrg --lib $RG/mc-forge-official.jar 2>&1 | tail -1
+ls -la $T/shipfps.jar

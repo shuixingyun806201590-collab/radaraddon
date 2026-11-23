@@ -1,0 +1,1 @@
+{"required":false,"minVersion":"0.8","package":"shipfps.mixin","compatibilityLevel":"JAVA_17","client":["MixinShipCull"],"injectors":{"defaultRequire":0}}

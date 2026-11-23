@@ -13,6 +13,7 @@ public final class ShipRenderHealConfig {
     public static final ForgeConfigSpec.BooleanValue REPAIR_MISSING;
     public static final ForgeConfigSpec.BooleanValue LOG_HEALS;
     public static final ForgeConfigSpec.BooleanValue REBUILD_ORDER;
+    public static final ForgeConfigSpec.BooleanValue SHIP_FACE_CULLING;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -27,6 +28,10 @@ public final class ShipRenderHealConfig {
         REBUILD_ORDER = b.comment("With Embeddium and VS 2.3: build ship sections before world sections (backport of"
                         + " VS 2.4.0's rebuild-order fix, VS issue #976). Inactive when the installed VS already has it.")
                 .define("rebuildOrder", true);
+        SHIP_FACE_CULLING = b.comment("With Embeddium: cull the faces of ship sections that point away from the camera, with the camera"
+                        + " taken into the ship's own coordinates (SHIPFPS-1). Off = VS's default of drawing every face"
+                        + " of every ship section, about twice the ship geometry.")
+                .define("shipFaceCulling", true);
         LOG_HEALS = b.comment("Log '[VSR] heal ship <id> sections=<n> pass=<k>' (throttled).")
                 .define("logHeals", true);
         b.pop();
@@ -37,6 +42,10 @@ public final class ShipRenderHealConfig {
 
     public static boolean rebuildOrderEnabled() {
         return get(REBUILD_ORDER, true);
+    }
+
+    public static boolean shipFaceCullingEnabled() {
+        return get(SHIP_FACE_CULLING, true);
     }
 
     static boolean get(ForgeConfigSpec.BooleanValue v, boolean fallback) {

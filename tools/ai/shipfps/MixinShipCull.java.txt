@@ -1,0 +1,29 @@
+package shipfps.mixin;
+
+import me.jellysquid.mods.sodium.client.model.quad.properties.ModelQuadFacing;
+import me.jellysquid.mods.sodium.client.render.chunk.DefaultChunkRenderer;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import shipfps.ShipCull;
+
+/** Priority 500: runs before VS's own HEAD inject (which returns ALL for every shipyard section). */
+@Mixin(value = DefaultChunkRenderer.class, priority = 500, remap = false)
+public abstract class MixinShipCull {
+	private static final int[] CAM = new int[3];
+
+	@Inject(method = "getVisibleFaces", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+	private static void shipfps$shipFaces(int ox, int oy, int oz, int cx, int cy, int cz, CallbackInfoReturnable<Integer> cir) {
+		if (!ShipCull.ON || !ShipCull.cameraInShip(cx, cz, CAM)) return;
+		int minX = cx << 4, minY = cy << 4, minZ = cz << 4;
+		int m = 1 << ModelQuadFacing.UNASSIGNED.ordinal();
+		if (CAM[0] > minX - 3) m |= 1 << ModelQuadFacing.POS_X.ordinal();
+		if (CAM[1] > minY - 3) m |= 1 << ModelQuadFacing.POS_Y.ordinal();
+		if (CAM[2] > minZ - 3) m |= 1 << ModelQuadFacing.POS_Z.ordinal();
+		if (CAM[0] < minX + 16 + 3) m |= 1 << ModelQuadFacing.NEG_X.ordinal();
+		if (CAM[1] < minY + 16 + 3) m |= 1 << ModelQuadFacing.NEG_Y.ordinal();
+		if (CAM[2] < minZ + 16 + 3) m |= 1 << ModelQuadFacing.NEG_Z.ordinal();
+		cir.setReturnValue(m);
+	}
+}
