@@ -347,6 +347,8 @@ public final class DhGroundMesh {
 			sh.safeGetUniform("FarFogColor").set(fog[0], fog[1], fog[2], 1f);
 			float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
 			sh.safeGetUniform("FarFog").set(view, view * 4);
+			sh.safeGetUniform("FarCurve").set(0f);
+			sh.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
 			boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
 			int wasTex1 = RenderSystem.getShaderTexture(1);
 			RenderSystem.disableDepthTest();
@@ -430,13 +432,19 @@ public final class DhGroundMesh {
 		shader.safeGetUniform("FarFogColor").set(fog[0], fog[1], fog[2], 1f);
 		shader.safeGetUniform("FarFog").set(fogStart, fogEnd);
 		shader.safeGetUniform("FarDebug").set(DhGroundMeshBuild.debug == 3 ? 1f : 0f);
+		// (PL-025 §8 ⑨: the made-up planet's curve, none low down, all from 5000 over the sea)
+		double overSea = cam.y - level.getSeaLevel(), bend = DhGroundConfig.meshCurvature() ? DhGroundMeshSky.smooth(500, 5000, overSea) : 0, planet = DhGroundConfig.meshPlanetKm() * 1000.0;
+		shader.safeGetUniform("FarCurve").set((float) (bend / (2 * planet)));
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
 		// first a disk at sea level far past the rings, all fog: high up, below the horizon past the rings the vanilla sky's dark
 		// lower half showed (a dark band, a black frame); depth neither tested nor written
 		RenderSystem.disableDepthTest();
 		RenderSystem.depthMask(false);
+		shader.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
 		if (cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk()) drawDisk(e, cam, shader, level);
+		// (⑨: the zenith and the band of air, over the vanilla sky and the disk's edge, under the ground of ours)
+		if (DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)));
 		float far = (float) (reach * 1.5), near = 16f;
 		Matrix4f proj = new Matrix4f(e.getProjectionMatrix());
 		proj.m22((far + near) / (near - far));
@@ -449,6 +457,7 @@ public final class DhGroundMesh {
 			double[] o = ORIGIN[t];
 			// (one matrix kept, set anew each tier: no allocation a tier a frame)
 			Matrix4f mv = MV.set(e.getPoseStack().last().pose()).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
+			shader.safeGetUniform("FarOrigin").set((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
 			if (DhGroundMeshBuild.debug == 2 && white != null) {
 				RenderSystem.setShaderTexture(0, white.getId());
 				RenderSystem.setShaderTexture(1, white.getId());

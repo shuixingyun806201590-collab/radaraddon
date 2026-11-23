@@ -1,0 +1,78 @@
+package com.yourname.radaraddon.dhground.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexSorting;
+import net.minecraft.client.renderer.GameRenderer;
+import org.joml.Matrix4f;
+
+/**
+ * FAR-MESH (PL-025 §8 ⑨, Fable 11-23): the sky high up. Two thin domes about the camera drawn over the vanilla sky (which is
+ * left as it is) right after it, blended, no depth: the zenith going darker blue the higher the camera (from 2000 over the
+ * sea), and a pale blue band of air along the horizon (from 1000), the horizon as low as the made-up planet's curve puts it.
+ * Vanilla's position-colour shader; the projection's far plane pushed out for the call and put back. Render thread.
+ */
+final class DhGroundMeshSky {
+	private static final int AROUND = 48;
+
+	private DhGroundMeshSky() {
+	}
+
+	/** `height` over the sea; `dip` how far the horizon lies under level (radians; the curve's). */
+	static void draw(Matrix4f pose, Matrix4f projection, double height, double dip) {
+		float zenith = (float) smooth(2000, 20000, height), band = (float) smooth(1000, 8000, height);
+		if (zenith <= 0 && band <= 0) return;
+		float far = 4_000_000f, near = 1f;
+		Matrix4f proj = new Matrix4f(projection);
+		proj.m22((far + near) / (near - far));
+		proj.m32(2 * far * near / (near - far));
+		RenderSystem.backupProjectionMatrix();
+		RenderSystem.setProjectionMatrix(proj, VertexSorting.DISTANCE_TO_ORIGIN);
+		RenderSystem.setShader(GameRenderer::getPositionColorShader);
+		RenderSystem.enableBlend();
+		RenderSystem.defaultBlendFunc();
+		BufferBuilder bb = Tesselator.getInstance().getBuilder();
+		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+		float r = 1000f;
+		// the zenith: 10 degrees up to straight up, darker toward the top
+		if (zenith > 0) ring(bb, pose, r, 10, 90, 9, 0.10f, 0.17f, 0.40f, 0f, 0.8f * zenith);
+		// the band: from a little under the horizon to 8 degrees over it, palest at it
+		if (band > 0) {
+			double h = -Math.toDegrees(dip);
+			ring(bb, pose, r, h - 2, h, 1, 0.66f, 0.79f, 0.96f, 0.0f, 0.55f * band);
+			ring(bb, pose, r, h, h + 8, 4, 0.66f, 0.79f, 0.96f, 0.55f * band, 0f);
+		}
+		BufferUploader.drawWithShader(bb.end());
+		RenderSystem.disableBlend();
+		RenderSystem.restoreProjectionMatrix();
+	}
+
+	/** A ring of quads from elevation `lo` to `hi` (degrees) in `steps`, its alpha going from `aLo` to `aHi`. */
+	private static void ring(BufferBuilder bb, Matrix4f pose, float r, double lo, double hi, int steps, float red, float green, float blue, float aLo, float aHi) {
+		for (int s = 0; s < steps; s++) {
+			double e0 = Math.toRadians(lo + (hi - lo) * s / steps), e1 = Math.toRadians(lo + (hi - lo) * (s + 1) / steps);
+			float a0 = aLo + (aHi - aLo) * s / steps, a1 = aLo + (aHi - aLo) * (s + 1) / steps;
+			for (int k = 0; k < AROUND; k++) {
+				double t0 = 2 * Math.PI * k / AROUND, t1 = 2 * Math.PI * (k + 1) / AROUND;
+				vertex(bb, pose, r, e0, t0, red, green, blue, a0);
+				vertex(bb, pose, r, e1, t0, red, green, blue, a1);
+				vertex(bb, pose, r, e1, t1, red, green, blue, a1);
+				vertex(bb, pose, r, e0, t1, red, green, blue, a0);
+			}
+		}
+	}
+
+	private static void vertex(BufferBuilder bb, Matrix4f pose, float r, double e, double t, float red, float green, float blue, float alpha) {
+		float c = (float) Math.cos(e);
+		bb.vertex(pose, (float) (Math.cos(t) * c * r), (float) (Math.sin(e) * r), (float) (Math.sin(t) * c * r)).color(red, green, blue, Math.max(0, Math.min(1, alpha))).endVertex();
+	}
+
+	static double smooth(double a, double b, double x) {
+		double t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+		return t * t * (3 - 2 * t);
+	}
+}
