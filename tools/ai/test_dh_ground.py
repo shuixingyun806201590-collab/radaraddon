@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate"]
+NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule"]
 PASS = FAIL = 0
 
 
@@ -130,6 +130,18 @@ public class Probe {
   Set<Long> a1=new HashSet<>(); for(long kk:one) a1.add(kk); int notFine=0; double cover=0; for(long kk:three){ int tt=DhGroundTile.keyTier(kk); cover+=Math.pow(DhGroundTile.size(tt)/128.0,2); if(tt==0&&!a1.contains(kk)) notFine++; }
   int missing=0; Set<Long> s3=new HashSet<>(); for(long kk:three) s3.add(kk); for(long kk:one) if(!s3.contains(kk)) missing++;
   System.out.println("ONETIER missing="+missing+" extraFine="+notFine);
+  // DH-B2-P1/P2: GROUPS. What to do with a group; its cell; at most 64 groups for the default lanes
+  long T=1_000_000_000L; StringBuilder gr=new StringBuilder();
+  int[] dec={ DhGroundGroupRule.decide(10*T,true,true,true,true,0,0,0,0,false), DhGroundGroupRule.decide(10*T,true,false,false,false,0,0,0.6,0,false), DhGroundGroupRule.decide(10*T,false,false,true,false,0,0,0.6,0,false),
+   DhGroundGroupRule.decide(10*T,true,false,false,false,0,0,0,20*T,false), DhGroundGroupRule.decide(10*T,true,false,false,false,0,0,0,0,false), DhGroundGroupRule.decide(10*T,true,false,true,true,0,10*T,0,0,true),
+   DhGroundGroupRule.decide(10*T,false,false,true,false,0,10*T,0,0,true), DhGroundGroupRule.decide(10*T,false,false,true,false,3,10*T-T/2,0,0,false), DhGroundGroupRule.decide(10*T,false,false,true,false,3,9*T,0,0,false),
+   DhGroundGroupRule.decide(10*T,false,false,true,false,0,10*T,0,0,false), DhGroundGroupRule.decide(10*T,true,false,true,false,0,10*T,0.49,9*T,false) };
+  for(int dd:dec) gr.append(dd);
+  long c0=DhGroundGroupRule.cell(DhGroundTile.key(0,7,-1)), c2=DhGroundGroupRule.cell(DhGroundTile.key(2,3,5));
+  int mostCells=0; for(int deg=0;deg<360;deg+=7){ double ux=Math.cos(Math.toRadians(deg)), uz=Math.sin(Math.toRadians(deg)); Set<Long> cells=new HashSet<>();
+   for(long kk:DhGroundLane.tiers(-777.3+deg*13,4321.9-deg*7,250*ux,250*uz,ah,hf)) cells.add(DhGroundGroupRule.cell(kk)); mostCells=Math.max(mostCells,cells.size()); }
+  System.out.println("GROUPS decide="+gr+" ops="+DhGroundGroupRule.ops(2,true)+DhGroundGroupRule.ops(1,true)+DhGroundGroupRule.ops(1,false)+DhGroundGroupRule.ops(0,true)
+   +" cell="+DhGroundTile.keyX(c0)+","+DhGroundTile.keyZ(c0)+","+DhGroundTile.keyX(c2)+","+DhGroundTile.keyZ(c2)+" cells="+mostCells);
   boolean threw=false; try{ new DhGroundTile(0,0,(short)0,(short)0,new short[99],new short[64]); }catch(IllegalArgumentException e){ threw=true; }
   System.out.println("SHAPE threw="+threw);
  } }
@@ -163,6 +175,12 @@ MUTATIONS = [
     ("a split tile is drawn too", "		if (split(key)) {\n				for", "		if (split(key)) { emit2(key, n);\n				for", "DhGroundLane", "TIERS"),
     ("children laid out wrongly", "return key(t - 1, keyX(key) * 2 + (k & 1), keyZ(key) * 2 + (k >> 1));", "return key(t - 1, keyX(key) * 2 + (k & 1), keyZ(key) * 2 + (k & 1));", "DhGroundTile", "TIERKEY"),
     ("tile x read without its sign", "return (int) (key << 64 - 2 * COORD_BITS >> 64 - COORD_BITS);", "return (int) (key << 64 - 2 * COORD_BITS >>> 64 - COORD_BITS);", "DhGroundTile", "TIERKEY"),
+    ("a group is made before it is full or the time is up", "if (pending > 0 && now - dirtySince < HOLD) return NOTHING;", "", "DhGroundGroupRule", "GROUPS"),
+    ("loaded chunks under a group do not take it away", "if (loaded >= LOADED || now < awayUntil) return drawn ? TAKE_AWAY : NOTHING;", "if (now < awayUntil) return drawn ? TAKE_AWAY : NOTHING;", "DhGroundGroupRule", "GROUPS"),
+    ("no hysteresis: made again at once after being taken away", "if (loaded >= LOADED || now < awayUntil)", "if (loaded >= LOADED)", "DhGroundGroupRule", "GROUPS"),
+    ("low frames hold back taking away too", "		if (shrinks) return MAKE;\n		if (lowFps) return NOTHING;", "		if (lowFps) return NOTHING;\n		if (shrinks) return MAKE;", "DhGroundGroupRule", "GROUPS"),
+    ("making anew counts as one operation", "drawn ? 2 : 1;", "1;", "DhGroundGroupRule", "GROUPS"),
+    ("cells by tile, not by place (tiers apart)", "Math.floorDiv(DhGroundTile.keyX(tile) * size, side), Math.floorDiv(DhGroundTile.keyZ(tile) * size, side)", "Math.floorDiv(DhGroundTile.keyX(tile), 8), Math.floorDiv(DhGroundTile.keyZ(tile), 8)", "DhGroundGroupRule", "GROUPS"),
     ("an idle client saves up without end", "double most = perSecond * 2.0;", "double most = perSecond * 2000.0;", "DhGroundBudget", "BUDGET"),
     ("nothing is taken from the allowance", "have -= 1;", "", "DhGroundBudget", "BUDGET"),
     ("a cell is not drawn down to a lower one next to it (gaps on a slope)", "if (has(i - 1, j)) low = Math.min(low, height(i - 1, j));", "", "DhGroundTile", "TILE"),
@@ -221,6 +239,7 @@ def verdicts(out):
         "TILE": f("TILE", "x") == "-5" and f("TILE", "z") == "7" and f("TILE", "x2") == "-536870912" and f("TILE", "z2") == "536870911" and f("TILE", "key") == "true"
         and f("TILE", "middle") == "-632,376,-8" and f("TILE", "foot") == "38,-64,28,68" and f("TILE", "slots") == "3" and f("TILE", "last") == "99",
         "SHAPE": f("SHAPE", "threw") == "true",
+        "GROUPS": f("GROUPS", "decide") == "02020100111" and f("GROUPS", "ops") == "1210" and f("GROUPS", "cell") == "0,-1,0,1" and num("GROUPS", "cells") <= 64,
         "TIERKEY": f("TIERKEY", "bad") == "0" and f("TIERKEY", "kids") == "4" and f("TIERKEY", "top") == "true" and f("TIERKEY", "centre") == "-256,896" and f("TIERKEY", "far") == "512,0",
         "TIERS": f("TIERS", "twice") == "0" and f("TIERS", "overlap") == "0" and f("TIERS", "holes") == "0" and f("TIERS", "multi") == "0" and f("TIERS", "nearCoarse") == "0" and f("TIERS", "farFine") == "0"
         and num("TIERS", "boxes") <= 45000 and f("TIERS", "nearFirst") == "true" and f("TIERS", "still") == "0",
@@ -249,6 +268,7 @@ if out is not None:
         "BUDGET": "a second's worth at once, then at the rate, never more than two seconds' worth saved up; a clock that steps back gives nothing",
         "TILE": "tile keys there and back (negative, extreme), the middle of a cell, how far down a cell is drawn (never below the world)",
         "SHAPE": "a tile of the wrong size is refused",
+        "GROUPS": "DH-B2-P1/P2: a group is made when full or 1 s on, at once when smaller, never while frames are low unless smaller; taken away (and kept away) where chunks are loaded; costs; cells of 1024 blocks across tiers; at most 64 groups (52 headings)",
         "TIERKEY": "DH-B2-P2: keys with a tier there and back (negative too); parent of each child; tile middles and distance to a tile of each tier",
         "TIERS": "DH-B2-P2: three tiers, 52 headings: no tile twice, none inside another, every place of the far lane covered exactly once, the fine lane all fine, beyond the middle lane all coarse; at most 45 000 boxes; nearest (fine) first",
         "ONETIER": "DH-B2-P2: with the coarser lanes no bigger, every tile the one-tier lane had is still had at the fine tier",

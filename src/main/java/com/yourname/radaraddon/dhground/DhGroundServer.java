@@ -40,7 +40,7 @@ import net.minecraftforge.network.PacketDistributor;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DhGroundServer {
 	/** Tiles in the making for one player, and for all, at the most. */
-	private static final int WAITING_EACH = 240, WAITING = 960;
+	private static final int WAITING_EACH = 640, WAITING = 1920;
 	private static final Map<ServerPlayer, DhGroundAsker> ASKERS = new HashMap<>();
 	private static final Map<ResourceKey<Level>, DhGroundWorld> WORLDS = new HashMap<>();
 	private static final AtomicInteger waiting = new AtomicInteger();

@@ -95,10 +95,24 @@ public final class DhGroundConfig {
 		return t <= 0 ? fine : t == 1 ? Math.max(fine, coarse / 2) : coarse;
 	}
 
-	/** Tiles of one lane as the client's part of this file has it (the server's allowance starts with that many). */
+	/** Tiles of all three tiers' lanes as the client's part of this file has it (the server's allowance starts with that many). */
 	public static int laneTiles() {
-		return (ahead() + 2) * (2 * half() + 1);
+		double[] a = new double[DhGroundTile.TIERS], h = new double[DhGroundTile.TIERS];
+		for (int t = 0; t < a.length; t++) {
+			a[t] = tierAhead(t);
+			h[t] = tierHalf(t);
+		}
+		String was = laneOf;
+		String now = java.util.Arrays.toString(a) + java.util.Arrays.toString(h);
+		if (!now.equals(was)) {
+			laneCount = DhGroundLane.tiers(0, 0, 1, 0, a, h).length;
+			laneOf = now;
+		}
+		return laneCount;
 	}
+
+	private static volatile String laneOf;
+	private static volatile int laneCount;
 
 	public static int perSecond() {
 		return of(PER_SECOND, 60);
