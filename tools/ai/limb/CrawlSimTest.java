@@ -16,6 +16,8 @@ import java.util.Set;
  */
 public final class CrawlSimTest {
 	static int pass, fail;
+	/** How long a borrowed arm stays on its order (s). */
+	static double borrowFor = 4.0;
 
 	static void check(boolean ok, String what) {
 		if (ok) {
@@ -145,7 +147,7 @@ public final class CrawlSimTest {
 						}
 					}
 				}
-				if (borrowed >= 0 && t >= borrowAt + 4.0 && arms[borrowed].state == LimbCrawlPlan.BUSY) plan.busy(borrowed, false, com);
+				if (borrowed >= 0 && t >= borrowAt + borrowFor && arms[borrowed].state == LimbCrawlPlan.BUSY) plan.busy(borrowed, false, com);
 				int[] before = new int[arms.length];
 				for (int i = 0; i < arms.length; i++) before[i] = arms[i].state;
 				plan.tick(com, R, w, 0.05);
@@ -163,6 +165,7 @@ public final class CrawlSimTest {
 				if (trace && step % 30 == 0) {
 					StringBuilder s = new StringBuilder();
 					for (LimbCrawlArm a : arms) s.append(a.state);
+					if (System.getProperty("plan") != null) System.out.println("  plan " + plan.describe());
 					System.out.printf(Locale.ROOT, "%s t %.1f com %.2f %.2f %.2f target %s grips %d arms %s tilt %.1f %s%n", name, t, com[0], com[1], com[2],
 							fmt(plan.target()), plan.grips(), s, tilt(R), plan.why());
 				}
@@ -357,6 +360,19 @@ public final class CrawlSimTest {
 			if (west.time < 0) stuck.append(" W").append(seed).append(':').append(fmt(west.end));
 		}
 		check(both == 24, "the game's cube planned 2.5 half high, east and west, 12 seeds each: all there in 45 s (" + both + "/24;" + stuck + ")");
+		// 9 LIMB-crawl-fix (real client L 11-23, legacy and ik2 alike: the way back stood 5.9-6.5 short at 45 s, 2 of 5 runs):
+		// the way back with one arm holding a villager the whole way (Alt+1 on the way there, kept), 24 seeds
+		int back = 0;
+		StringBuilder stuckB = new StringBuilder();
+		borrowFor = 1.0e9;
+		for (long seed = 1; seed <= 24; seed++) {
+			double gh = 2.5 + LimbCrawlPlan.HOVER;
+			Run west = run("gameB" + seed, flat(), game, 7.4, s, new double[] {12.5, h, 0.5}, new double[] {0.5, gh, 0.5}, 45, 0.5, seed + 200, 2.5);
+			back += west.time >= 0 ? 1 : 0;
+			if (west.time < 0) stuckB.append(" B").append(seed).append(':').append(fmt(west.end)).append(' ').append(west.why);
+		}
+		borrowFor = 4.0;
+		check(back == 24, "the game's cube back west with an arm held on an order all the way: all there in 45 s (" + back + "/24;" + stuckB + ")");
 		// the support rule
 		double[][] tri = {{0, 0, 0}, {4, 0, 0}, {0, 0, 4}};
 		check(LimbCrawlPlan.inside(tri, 3, 1, 1, 0.25), "the centre over a triangle of holds: held");

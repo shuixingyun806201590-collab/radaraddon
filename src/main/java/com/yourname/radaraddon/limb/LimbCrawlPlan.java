@@ -278,6 +278,14 @@ public final class LimbCrawlPlan {
 				advance(com, probe, dt);
 			}
 		}
+		heldTicks = held ? heldTicks + 1 : 0;
+		sinceStep++;
+		// a prop stays until the arm it was for has moved its hold (or given up), PROP_HOLD at most
+		if (propArm >= 0 && (++propTicks > PROP_HOLD || arms[propStuck].hold == null || arms[propStuck].hold != propStuckHold
+				|| arms[propArm].state == FREE)) {
+			propArm = -1;
+			propStuck = -1;
+		}
 		// one gripping arm moves its hold: of those whose hold has fallen furthest behind where it should be (need() past 1;
 		// past a half while the target is held up) and that the rest can do without, the neediest that has a better hold to
 		// go to - a stride nearer its ideal point (offline: one whose best hold was far from its ideal let go, took the same
@@ -293,7 +301,7 @@ public final class LimbCrawlPlan {
 				double most = floor;
 				for (int i = 0; i < arms.length; i++) {
 					LimbCrawlArm a = arms[i];
-					double s = a.state == GRIPPING && a.ticks >= 0 ? need(i) : 0.0;
+					double s = a.state == GRIPPING && a.ticks >= 0 && i != propArm ? need(i) : 0.0;
 					if (s > most && stableWithout(i, com)) {
 						most = s;
 						worst = i;
@@ -311,6 +319,7 @@ public final class LimbCrawlPlan {
 						&& dist(ahead(worst), h) < dist(ahead(worst), a.hold) - MIN_GAIN;
 				if (nearer || slacker) {
 					a.state = REACHING;
+					sinceStep = 0;
 					a.hold = new double[] {h[0], h[1], h[2]};
 					a.normal = new double[] {h[3], h[4], h[5]};
 					a.ticks = 0;
@@ -319,7 +328,7 @@ public final class LimbCrawlPlan {
 					a.ticks = -NO_BETTER_TICKS;   // nothing better now: not looked at again for a while (need() is skipped)
 				}
 			}
-			if (!moved && held) {
+			if (!moved && held && !prop(com, rot, probe)) {
 				shift(com, probe, dt);
 			}
 		}
@@ -332,6 +341,7 @@ public final class LimbCrawlPlan {
 			double[] h = pick(i, com, rot, probe);
 			if (h != null) {
 				a.state = REACHING;
+					sinceStep = 0;
 				a.hold = new double[] {h[0], h[1], h[2]};
 				a.normal = new double[] {h[3], h[4], h[5]};
 				a.ticks = 0;
@@ -767,6 +777,115 @@ public final class LimbCrawlPlan {
 		}
 		return best;
 	}
+
+	/**
+	 * LIMB-crawl-fix (real client L 11-23, legacy and ik2 alike; offline CrawlSimTest 9: the way back with an arm busy on an
+	 * order, 14 of 24 stood still): the trailing arm, stretched to its reach and needing a step, is the only hold behind the
+	 * centre of mass - it cannot let go (the hull would tip back), the hull cannot go on (it would tear that arm off), and
+	 * every other arm sees no hold better than its own ahead. Here one of those others props the hull first: a ground hold
+	 * between the centre and the trailing arm's hold, taken by the arm that can let go and leaves the most margin once it
+	 * holds there without the trailing arm. Then the trailing arm can step as usual. True: a prop was started.
+	 */
+	private boolean prop(double[] com, double[] rot, LimbCrawlProbe probe) {
+		if (heldTicks < PROP_AFTER || sinceStep < PROP_AFTER || propArm >= 0) {
+			return false;   // stuck for good only: the target held up and no arm has stepped for a while (a slow way out keeps stepping)
+		}
+		int stuck = -1;
+		double most = 1.0;
+		for (int i = 0; i < arms.length; i++) {
+			LimbCrawlArm a = arms[i];
+			if (a.state == GRIPPING && a.hold != null && !stableWithout(i, com) && need(i) >= most) {
+				most = need(i);
+				stuck = i;
+			}
+		}
+		if (stuck < 0) {
+			return false;
+		}
+		// a spare arm (the sixth, left out of the gait) comes in first: one more hold breaks the stand-off by itself
+		for (int i = 0; i < arms.length; i++) {
+			if (arms[i].state == SPARE) {
+				arms[i].state = FREE;
+				arms[i].ticks = 0;
+				propArm = i;
+				propStuck = stuck;
+				propStuckHold = arms[stuck].hold;
+				propTicks = 0;
+				sinceStep = 0;
+				return true;
+			}
+		}
+		double[] sh = arms[stuck].hold;
+		double[] mid = {com[0] + PROP_AT * (sh[0] - com[0]), com[2] + PROP_AT * (sh[2] - com[2])};
+		int bestArm = -1;
+		double[] best = null;
+		double bestScore = Double.NEGATIVE_INFINITY;
+		for (int j = 0; j < arms.length; j++) {
+			LimbCrawlArm a = arms[j];
+			if (j == stuck || a.state != GRIPPING || !stableWithout(j, com)) {
+				continue;
+			}
+			double[] from = base(a, com, rot);
+			// only an arm on that side of the hull (real client L: the west arm sent 7 blocks east, under its own hull, never got there)
+			if ((from[0] - com[0]) * (mid[0] - com[0]) + (from[2] - com[2]) * (mid[1] - com[2]) <= 0.0) {
+				continue;
+			}
+			double[] old = a.hold, oldN = a.normal;
+			for (double[] o : DROP) {
+				double[] start = {mid[0] + o[0], com[1], mid[1] + o[1]};
+				double[] hit = probe.cast(start, DOWN, a.reach + halfH + HOVER + 2.0);
+				if (hit == null || hit.length > 6 && hit[6] > 0.5 || hit[4] < 0.7) {
+					continue;   // not a ground face, or another ship's
+				}
+				double d = dist(from, hit);
+				if (d < NEAR_USE * a.reach || d > REACH_USE * a.reach || a.missed != null && dist(a.missed, hit) < MISS_AWAY) {
+					continue;   // well within reach: a prop that is never got to props nothing
+				}
+				boolean crowded = false;
+				for (int k = 0; k < arms.length; k++) {
+					crowded |= k != j && arms[k].hold != null && dist(arms[k].hold, hit) < SPREAD;
+				}
+				if (crowded) {
+					continue;
+				}
+				a.hold = new double[] {hit[0], hit[1], hit[2]};
+				a.normal = new double[] {hit[3], hit[4], hit[5]};
+				double m = margin(stuck, com, false);   // held there, the trailing arm let go
+				a.hold = old;
+				a.normal = oldN;
+				double score = m >= MARGIN ? m - PROP_NEAR * d / a.reach : Double.NEGATIVE_INFINITY;   // enough margin, the nearer the better
+				if (score > bestScore) {
+					bestScore = score;
+					bestArm = j;
+					best = hit;
+				}
+			}
+		}
+		if (bestArm < 0) {
+			return false;
+		}
+		propArm = bestArm;
+		propStuck = stuck;
+		propStuckHold = arms[stuck].hold;
+		propTicks = 0;
+		LimbCrawlArm a = arms[bestArm];
+		a.state = REACHING;
+					sinceStep = 0;
+		a.hold = new double[] {best[0], best[1], best[2]};
+		a.normal = new double[] {best[3], best[4], best[5]};
+		a.ticks = 0;
+		return true;
+	}
+
+	/** Where a prop is looked for: this share of the way from the centre to the trailing arm's hold. */
+	public static final double PROP_AT = 0.5, PROP_NEAR = 1.0;
+	/** Ticks the target has been held up before a prop is looked for. */
+	public static final int PROP_AFTER = Integer.getInteger("limb.prop", 40);
+	/** A prop holds (its arm does not step) until the trailing arm has stepped, at most this long (ticks). */
+	public static final int PROP_HOLD = 200;
+	private int propArm = -1, propStuck = -1, propTicks;
+	private double[] propStuckHold;
+	private int heldTicks, sinceStep;
 
 	private static final double[] DOWN = {0, -1, 0}, UP = {0, 1, 0};
 	/** Where the downward rays start round an arm's ideal point (x, z offsets, blocks): it, a ring at 1, a ring at 2. */
