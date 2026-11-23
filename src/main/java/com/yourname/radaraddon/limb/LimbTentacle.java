@@ -110,6 +110,8 @@ public final class LimbTentacle {
 	private float clawWant, claw;
 	@Nullable
 	private double[] values;
+	/** LIMB-IK2 P0-A: this tentacle's ik2 solve (its guide while a candidate is taken over; not saved). */
+	private final LimbTentacleIK2 ik2 = new LimbTentacleIK2();
 	private double residual = Double.NaN;
 	@Nullable
 	private Vec3 grip, gripPrev;
@@ -200,6 +202,7 @@ public final class LimbTentacle {
 
 	/** Back to standing by (a held thing stays held: carried). */
 	public void rest() {
+		ik2.reset();
 		mode = REST;
 		target = null;
 		targetLocal = null;
@@ -561,6 +564,9 @@ public final class LimbTentacle {
 						}
 						residual = held ? LimbTentacleIK.solveNear(f2, h, gripRest, values, t, a, cells, solid)
 								: LimbTentacleIK.solve(f2, h, gripRest, values, t, a, cells, solid, LimbTentacleWay.ROUNDS);
+					} else if (LimbTentacleConfig.ik2()) {
+						// LIMB-IK2 P0-A: posture goals round the station's stand-by pose; a stuck warm start: candidates, taken over steadily
+						residual = ik2.solveTick(f2, h, gripRest, values, t, a, cells, solid, standbyPose(h, set.standby));
 					} else {
 						residual = LimbTentacleIK.solveTick(f2, h, gripRest, values, t, a, cells, solid);
 					}
@@ -1412,15 +1418,31 @@ public final class LimbTentacle {
 		double w = 2.0 * Math.PI * WAVE_HZ;
 		for (int j = 0; j < n; j++) {
 			double frac = n == 1 ? 1.0 : j / (double) (n - 1);
-			double pose = style == LimbStationRules.STANDBY_COIL ? 300.0 / Math.max(1, n)
-					: style == LimbStationRules.STANDBY_READY ? (j < third ? 30.0 / third : -12.0 / Math.max(1, n - third))
-					: j < third ? STANDBY_RISE / third : j >= n - third ? STANDBY_CURL / third : 0.0;
+			double pose = standbyPitch(j, n, third, style);
 			double amp = 0.33 + 0.67 * frac;
 			double pitch = pose + WAVE_PITCH * amp * Math.sin(w * t - WAVE_STEP * j);
 			double yaw = WAVE_YAW * amp * Math.sin(0.7 * w * t - WAVE_STEP * j + 1.3);
 			values[2 * j] = LimbKinematics.clamp(pitch, LimbKinematics.pitchMin(hinges[j]), LimbKinematics.pitchMax(hinges[j]));
 			values[2 * j + 1] = LimbKinematics.clamp(yaw, -LimbKinematics.YAW_MAX, LimbKinematics.YAW_MAX);
 		}
+	}
+
+	/** The stand-by pose's pitch of joint {@code j} of {@code n} (style as {@link #standby}), without the wave. */
+	static double standbyPitch(int j, int n, int third, int style) {
+		return style == LimbStationRules.STANDBY_COIL ? 300.0 / Math.max(1, n)
+				: style == LimbStationRules.STANDBY_READY ? (j < third ? 30.0 / third : -12.0 / Math.max(1, n - third))
+				: j < third ? STANDBY_RISE / third : j >= n - third ? STANDBY_CURL / third : 0.0;
+	}
+
+	/** LIMB-IK2: the stand-by pose without its wave (the IK's comfortable pose), each joint within its limits. */
+	public static double[] standbyPose(int[][] hinges, int style) {
+		int n = hinges.length;
+		int third = Math.max(1, (int) Math.round(n * 0.35));
+		double[] v = new double[2 * n];
+		for (int j = 0; j < n; j++) {
+			v[2 * j] = LimbKinematics.clamp(standbyPitch(j, n, third, style), LimbKinematics.pitchMin(hinges[j]), LimbKinematics.pitchMax(hinges[j]));
+		}
+		return v;
 	}
 
 	/** Each tentacle's own wave phase (s), from where its base is: tentacles side by side do not sway in step. */

@@ -2560,6 +2560,14 @@ public final class LimbGameTest {
 			return true;
 		}
 		BlockPos b0 = P_BASE.isEmpty() ? new BlockPos(x0, -54, z0) : P_BASE.get(0);
+		if (s >= 5) {
+			// LIMB-IK2: the first tentacle's drawn joints (the client's servo) each client tick - pitch of joints 0, n/2, n-1
+			Minecraft mc = Minecraft.getInstance();
+			if (mc.level != null && mc.level.getBlockEntity(b0) instanceof LimbBaseBlockEntity cb && cb.servo() != null && cb.servo().size() == 2 * P_JOINTS) {
+				say(String.format(Locale.ROOT, "P trace %d %.3f %.3f %.3f %.3f", mc.level.getGameTime(), cb.servo().value(0), cb.servo().value(P_JOINTS),
+						cb.servo().value(2 * P_JOINTS - 2), cb.servo().value(2 * P_JOINTS - 1)));
+			}
+		}
 		if (s == 1) {
 			if (!wait(t, 4.0)) return true;
 			camera(b0.getX() + 6 * P_COUNT + 26, b0.getY() + 12, b0.getZ() + 6, b0.getX() + 3 * P_COUNT, b0.getY() - 2, b0.getZ() + P_JOINTS);

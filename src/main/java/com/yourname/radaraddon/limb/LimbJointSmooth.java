@@ -8,7 +8,7 @@ package com.yourname.radaraddon.limb;
  * the arm. The server and every client run the same one on the same targets (LimbJointsPacket carries the speed), so the
  * drawn arm is the one that collides. Pure; top-level class.
  */
-public final class LimbJointSmooth {
+public final class LimbJointSmooth implements LimbJointFollower {
 	/** Time constants (s): the base joint, the tip joint, at the order speed {@link #SPEED_REF}; faster orders shorten them. */
 	public static final double T_BASE = 0.10, T_TIP = 0.22, SPEED_REF = 150.0, T_MIN = 0.04;
 	/** One server / client tick (s). */
