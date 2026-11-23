@@ -48,6 +48,10 @@ public final class FmTest {
 		say(String.format("MEM %s: heap used %.1f MB after GC (committed %.1f MB); %s", when, (r.totalMemory() - r.freeMemory()) / 1048576.0, r.totalMemory() / 1048576.0, rss));
 	}
 
+	/** -Dfm.motion=true: per height a straight flight (see onTick), MOTION_FRAMES frames 0.5 s apart. */
+	static final boolean MOTION = Boolean.getBoolean("fm.motion");
+	static final int MOTION_FRAMES = Integer.getInteger("fm.frames", 40);
+	private static int frame;
 	/** -Dfm.close=true: at 150 also a close-up, 30 degrees down (fm_h150_close_<tag>.png). */
 	static final boolean CLOSE = Boolean.getBoolean("fm.close");
 	static final String TAG = System.getProperty("fm.tag", "mesh");
@@ -242,7 +246,42 @@ public final class FmTest {
 		}
 		int h = HEIGHTS.get(step);
 		double t = (now - stepAt) / 1e9;
-		if (FLY) {
+		if (MOTION) {
+			// hover at the start until all tiles are in (or WAIT), then fly +x at 250 b/s for MOTION_S s, a frame every 0.5 s
+			if (stage == 0) {
+				camX = X - 2500;
+				camY = h;
+				camZ = Z;
+				yaw = -90;
+				pitch = 0;
+				double[] n = tiles();
+				if (t > 5 && n[0] >= FULL * n[1] || t > WAIT) {
+					stage = 1;
+					stepAt = now;
+					frame = 0;
+					say(String.format("MOTION h %d start after %.0f s: tiles %.0f of %.0f", h, t, n[0], n[1]));
+				}
+			} else if (stage == 1) {
+				camX += 250 * (now - lastMove) / 1e9;
+				if (t >= frame * 0.5) {
+					String name = String.format("fm_h%d_motion_%02d_%s.png", h, frame, TAG);
+					say(String.format("FRAME %s t %.2f camera %.0f fps %d", name, t, camX, mc.getFps()));
+					net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), c -> {
+					});
+					frame++;
+				}
+				if (frame >= MOTION_FRAMES) {
+					say("  MESH " + status());
+					say("  SERVER " + server());
+					stage = 2;
+					stepAt = now;
+				}
+			} else if (stage == 2 && t > 1) {
+				step++;
+				stage = 0;
+				stepAt = now;
+			}
+		} else if (FLY) {
 			if (stage == 0) {
 				camX = X - 3000;
 				camY = h;
