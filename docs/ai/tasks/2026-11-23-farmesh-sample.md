@@ -4,6 +4,8 @@
 - 来源：[PL-025](2026-11-23-pl025-speed-dh-four-issues.md) §7d / §7e / §8｜执行：Claude Opus 5.5｜分支：`feat/farmesh-mergeable`（重定基于 `integrate-20261014@7493622f0`，含已合的 7c / VSPEED-3b；旧样机分支 `feat/farmesh-sample` 保留）｜不部署
 - 不变量与无效试法：[TK-023](../../../工作经验/tech/TK-023-distant-horizons.md)「FAR-MESH」节
 
+> 默认全关的唯一可见例外：`horizonDisk=true`——网格关着（方块模式）也画海平面雾盘（用户 11-23 要求的暗区修复，Fable 认可）。不要它就在客户端 `radaraddon-dhground.toml` 设 `horizonDisk = false`。
+
 ## 开关与默认值（`radaraddon-dhground.toml`，两端同一文件各读各段）
 | 键 | 端 | 默认 | 作用 |
 |---|---|---|---|
