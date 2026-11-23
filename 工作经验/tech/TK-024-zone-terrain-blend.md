@@ -1,0 +1,24 @@
+# TK-024 同一世界只在区内换一套地形（密度函数混合）
+
+- 状态：机制可行（离线 + 容器真游戏已验）；按整条路由混合时过渡带有浮壳，待 TERR-1 换做法｜首次：2026-11-23
+- 关键词：zone_blend in_zone 地形路由 noise_router 密度函数 DensityFunction mapAll visitNoise 放大化 amplified 过渡带 浮壳 断崖 C2ME 数据包 AddPackFindersEvent level.dat DataPacks
+- 牵涉模块：`worldgen/zone/*`、`src/main/resources/radaraddon_packs/zone_terrain`、`META-INF/accesstransformer.cfg`（新）、`build.gradle` 一行
+- 任务卡：[TERR-0](../../docs/ai/tasks/2026-11-23-terr0-zone-terrain-sample.md)；工具：`tools/ai/terr0/`
+
+## 不变量
+- t=0 只算外侧并原样返回；`outer` 与 `inner` 相同时 `mapAll` 直接退化为 `outer`。区外与原版逐位相同（离线 238 万列、真游戏 1.6 万列 0 差异）。
+- 自写 `DensityFunction.Visitor` 必须转发 `visitNoise`；否则 RandomState 不给噪声接线，整片地形变成 0（症状：无区文件时也与原版 99.8% 不同）。
+- 噪声区块会为路由里**每个**缓存/插值标记整区块预填，不管上层用不用：混合函数要在标记下面加门控（远离区的一侧返回 0），否则每块地都付两套地形的钱。门控余量 ≥ 插值单元（4）+ 四分之一分辨率缓存，取 16。
+- 区的位置只从静态 `volatile` 不可变对象读，开服前（`ServerAboutToStartEvent`）读入；不在构造时抓。
+- `SurfaceRules$Context` / `$Condition` / `blockX`、`blockZ` 是包私有：要 AT（ForgeGradle 需 `accessTransformer = file(...)`，运行时 FML 自动读 jar 内 `META-INF/accesstransformer.cfg`）。
+- 内置可选包用 `PackSource.FEATURE`：建世界界面可勾、默认不启用；存档里记在 `DataPacks.Disabled`。
+
+## 数字（种子 12345，三角形直角边 600、带 128）
+- 群系：区外=原版、区内=放大化，0 差异；没有"山顶海洋群系"。
+- 耗时（噪声段，真游戏）：区外 x1.09、带 x1.45、区内 x1.22；整块生成 x0.90 / x1.43 / x1.46。开 C2ME：噪声段 x1.13 / x2.19 / x1.46，整块 x1.15 / x1.57 / x1.54；无报错、无退回警告。
+- 过渡带（山地）：逐对"混合多出的台阶 >8"——整条路由混合 3625 对（1.1%），最大 145；只混三条样条（offset/factor/jaggedness）带 128：1861 对、最大 79；带 256：1125 对、最大 53，陡坡（>8）占比 0.585%（原版 0.45%、放大化 2.8%），耗时 x0.96–1.08。
+
+## 无效试法
+- 把带宽从 128 加到 256 救整条路由混合：>8 的对数几乎不变（2812）。浮壳是每列按 t 混合两条密度剖面产生的两层地面，和带宽无关。
+- 逐列 `getBaseHeight` 取 1600² 高度：太慢（>8 分钟一个变体）；按区块 `fill_from_noise` 约 70 秒。
+- 测试驱动里 `/datapack enable` 或 `setDataConfiguration` 后直接停服：没写进 `level.dat`。
