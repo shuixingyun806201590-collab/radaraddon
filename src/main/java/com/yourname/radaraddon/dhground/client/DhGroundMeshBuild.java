@@ -30,10 +30,11 @@ public final class DhGroundMeshBuild {
 	 * a side whose next tile is not drawn: that tile's block holds nothing or another tile's, and LINEAR blends the texel past
 	 * the side (11-23: dark strips and thin lines along tiles' edges).
 	 */
-	private static float uv(DhGroundTile t, int tileCoord, double samples, boolean prevThere, boolean nextThere) {
-		if (!nextThere) samples = Math.min(samples, DhGroundColours.SIDE - 0.5);
-		if (!prevThere) samples = Math.max(samples, 0.5);
-		return DhGroundMeshColours.uv(t.tier, tileCoord, samples);
+	private static float uv(DhGroundTile t, boolean alongX, double samples, boolean prevThere, boolean nextThere) {
+		// (blocks of their own: the next tile's is not beside it, so always held in)
+		if (!nextThere || DhGroundMeshColours.slots()) samples = Math.min(samples, DhGroundColours.SIDE - 0.5);
+		if (!prevThere || DhGroundMeshColours.slots()) samples = Math.max(samples, 0.5);
+		return DhGroundMeshColours.uv(t, alongX, samples);
 	}
 
 	/**
@@ -89,8 +90,8 @@ public final class DhGroundMeshBuild {
 				int a = (i + 1) * m + j + 1, b = a + m, d = a + 1, e = a + m + 1;
 				if (!t.has(i, j) || Double.isNaN(h[a]) || Double.isNaN(h[b]) || Double.isNaN(h[d]) || Double.isNaN(h[e])) continue;
 				float xa = (float) (x0 + (double) i * c - ox), xb = (float) (x0 + (double) (i + 1) * c - ox), za = (float) (z0 + (double) j * c - oz), zb = (float) (z0 + (double) (j + 1) * c - oz);
-				float ua = uv(t, t.tx, i * sub, westThere, east), ub = uv(t, t.tx, (i + 1) * sub, westThere, east);
-				float va = uv(t, t.tz, j * sub, northThere, south), vb = uv(t, t.tz, (j + 1) * sub, northThere, south);
+				float ua = uv(t, true, i * sub, westThere, east), ub = uv(t, true, (i + 1) * sub, westThere, east);
+				float va = uv(t, false, j * sub, northThere, south), vb = uv(t, false, (j + 1) * sub, northThere, south);
 				int la, lb, ld, le;
 				if (flat) {
 					boolean water = t.height(i, j) + 1 <= t.sea;
@@ -122,7 +123,7 @@ public final class DhGroundMeshBuild {
 		for (int i = 0; i <= n && !wet; i++) for (int j = 0; j <= n && !wet; j++) wet = h[(i + 1) * m + j + 1] < t.sea;
 		if (wet) {
 			float ys = (float) (t.sea - oy), xa = (float) (x0 - ox), xb = (float) (x0 + (double) n * c - ox), za = (float) (z0 - oz), zb = (float) (z0 + (double) n * c - oz);
-			float ua = uv(t, t.tx, 0, westThere, east), ub = uv(t, t.tx, n * sub, westThere, east), va = uv(t, t.tz, 0, northThere, south), vb = uv(t, t.tz, n * sub, northThere, south);
+			float ua = uv(t, true, 0, westThere, east), ub = uv(t, true, n * sub, westThere, east), va = uv(t, false, 0, northThere, south), vb = uv(t, false, n * sub, northThere, south);
 			int l = DhGroundMeshMath.WATER_LIGHT;
 			water(bb, xa, ys, za, l, w[m + 1], ua, va);
 			water(bb, xa, ys, zb, l, w[m + n + 1], ua, vb);
@@ -210,8 +211,8 @@ public final class DhGroundMeshBuild {
 		double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
 		float xa = (float) (x0 + (double) i0 * c - ox), za = (float) (z0 + (double) j0 * c - oz), xb = (float) (x0 + (double) i1 * c - ox), zb = (float) (z0 + (double) j1 * c - oz);
 		// (a skirt is only where the next tile is not drawn: its texture place is the tile's own, held in)
-		float ua = uv(t, t.tx, i0 * sub, false, false), va = uv(t, t.tz, j0 * sub, false, false);
-		float ub = uv(t, t.tx, i1 * sub, false, false), vb = uv(t, t.tz, j1 * sub, false, false);
+		float ua = uv(t, true, i0 * sub, false, false), va = uv(t, false, j0 * sub, false, false);
+		float ub = uv(t, true, i1 * sub, false, false), vb = uv(t, false, j1 * sub, false, false);
 		l0 = Math.max(l0, (int) (255 * DARKEST));
 		l1 = Math.max(l1, (int) (255 * DARKEST));
 		double w0 = w[(i0 + 1) * m + j0 + 1], w1 = w[(i1 + 1) * m + j1 + 1];
