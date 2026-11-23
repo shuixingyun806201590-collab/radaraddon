@@ -81,29 +81,26 @@ public final class Terr0RealTest {
 		}
 		if (PHASE.equals("verify")) verify(level);
 		double[] zc = Arrays.stream(System.getProperty("terr0.zone", "8,-544,608,-544,608,56").split(",")).mapToDouble(Double::parseDouble).toArray();
-		ZoneTerrainShape z = zone != null ? zone : new ZoneTerrainShape(zc[0], zc[1], zc[2], zc[3], zc[4], zc[5], Double.NaN);   // classify like the zoned world
-		noiseCost(level, (NoiseBasedChunkGenerator) gen, rs, z);
+		ZoneTerrainShape z = zone != null ? zone : new ZoneTerrainShape(zc[0], zc[1], zc[2], zc[3], zc[4], zc[5]);   // classify like the zoned world
 		int[] a = Arrays.stream(System.getProperty("terr0.area", "-1,-35,38,4").split(",")).mapToInt(Integer::parseInt).toArray();
+		noiseCost(level, (NoiseBasedChunkGenerator) gen, rs, z, a);
 		generate(level, z, a);
 	}
 
+	/** Chunk class by depth: 0 outside the sea band (d < -288 everywhere), 2 inside past it (d > 288), else 1 (the band). */
 	static int cls(ZoneTerrainShape z, int cx, int cz) {
-		boolean any0 = false, any1 = false, mid = false;
-		for (int i = 0; i < 16; i += 3) for (int k = 0; k < 16; k += 3) {
-			double t = z.weight(cx * 16 + i, cz * 16 + k, 128);
-			if (t == 0) any0 = true; else if (t == 1) any1 = true; else mid = true;
-		}
-		if (any0 && !any1 && !mid) return z.farOutside(cx * 16 + 8, cz * 16 + 8, 64) ? 0 : -1;
-		return any1 && !any0 && !mid ? 2 : 1;
+		double lo = 1e9, hi = -1e9;
+		for (int i = 0; i < 16; i += 5) for (int k = 0; k < 16; k += 5) { double d = z.columnDepth(cx * 16 + i, cz * 16 + k); lo = Math.min(lo, d); hi = Math.max(hi, d); }
+		return hi < -288 ? 0 : lo > 288 ? 2 : 1;
 	}
 
 	static final String[] CLS = {"outside", "band", "inside"};
 
 	/** Noise stage (biomes + fill_from_noise) on throwaway proto chunks; heights dumped for the offline comparison. */
-	static void noiseCost(ServerLevel level, NoiseBasedChunkGenerator gen, RandomState rs, ZoneTerrainShape z) throws Exception {
+	static void noiseCost(ServerLevel level, NoiseBasedChunkGenerator gen, RandomState rs, ZoneTerrainShape z, int[] a) throws Exception {
 		List<int[]> picks = new ArrayList<>();
 		int[] want = {24, 40, 24}, have = new int[3];
-		for (int cx = -45; cx <= 45; cx++) for (int cz = -45; cz <= 45; cz++) {
+		for (int cx = a[0]; cx <= a[2]; cx++) for (int cz = a[1]; cz <= a[3]; cz++) {
 			int c = cls(z, cx, cz);
 			if (c < 0 || have[c] >= want[c]) continue;
 			if (c == 0 && (cx + cz) % 3 != 0) continue;
@@ -177,7 +174,8 @@ public final class Terr0RealTest {
 					int col = bs.getMapColor(level, pos).col;
 					double shade = 0.55 + 0.45 * Math.max(0, Math.min(1, (y - 40) / 200.0));
 					int r = (int) (((col >> 16) & 255) * shade), g = (int) (((col >> 8) & 255) * shade), b = (int) ((col & 255) * shade);
-					if (Math.abs(z.depth(x, zz)) < 1.0 || Math.abs(z.depth(x, zz) - 128) < 0.7) { r = 255; g = 255; b = 0; }
+					double dd = z.columnDepth(x, zz);
+					if (Math.abs(dd) < 0.7 || Math.abs(Math.abs(dd) - 256) < 0.7) { r = 255; g = 255; b = 0; }
 					img.setRGB(x - a[0] * 16, zz - a[1] * 16, (r << 16) | (g << 8) | b);
 					boolean in = ZoneTerrain.inZone(x, zz);
 					boolean isRed = false;

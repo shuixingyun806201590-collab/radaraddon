@@ -1,5 +1,6 @@
 #!/bin/bash
-# TERR-0 one server run. Usage: W=... bash run.sh <case> <phase> <packs> <area> [fresh|keep] [zone|nozone] [c2me] [marker]
+# TERR-0 one server run. Usage: W=... bash run.sh <case> <phase> <packs> <area> [fresh|keep] [zone|nozone|file:<zone json>] [c2me] [marker]
+#   PACKSW= overrides the -Dradaraddon.zoneTerrainPack=true switch (e.g. PACKSW=-Dx=1 to check the pack stays hidden)
 #   packs: value for initial-enabled-packs (new worlds only); area: chunk box x0,z0,x1,z1
 set -e
 CASE=$1; PHASE=$2; PACKS=$3; AREA=$4; FRESH=${5:-fresh}; ZONE=${6:-zone}; C2ME=$7; MARKER=$8
@@ -9,13 +10,14 @@ cd $W/srv && rm -rf mods world logs/latest.log && mkdir -p mods && cp $W/terr0mo
 [ "$C2ME" = c2me ] && cp $W/c2me/c2meF.jar mods/
 [ -d $D/world ] && cp -r $D/world world
 mkdir -p world/data
-if [ "$ZONE" = zone ]; then echo '{"a":[8,-544],"b":[608,-544],"c":[608,56],"band":128}' > world/data/radaraddon_zone_terrain.json; else rm -f world/data/radaraddon_zone_terrain.json; fi
+if [ "${ZONE#file:}" != "$ZONE" ]; then cp "${ZONE#file:}" world/data/radaraddon_zone_terrain.json
+elif [ "$ZONE" = zone ]; then echo '{"a":[8,-544],"b":[608,-544],"c":[608,56],"band":128}' > world/data/radaraddon_zone_terrain.json; else rm -f world/data/radaraddon_zone_terrain.json; fi
 if [ "$MARKER" = marker ]; then mkdir -p world/datapacks && rm -rf world/datapacks/terr0_marker && cp -r $W/markerpack world/datapacks/terr0_marker; fi
 [ -f $D/terr0-hashes-gen.tsv ] && cp $D/terr0-hashes-gen.tsv . || rm -f terr0-hashes-gen.tsv
 echo eula=true > eula.txt
 printf 'level-seed=12345\nonline-mode=false\nspawn-protection=0\nmax-tick-time=-1\nview-distance=4\nsimulation-distance=4\ninitial-enabled-packs=%s\nlevel-name=world\n' "$PACKS" > server.properties
 rm -f terr0-real.log terr0-*.tsv.new
-JAVA_TOOL_OPTIONS= timeout 1500 java -Xmx6g -Dterr0.real=true -Dterr0.phase=$PHASE -Dterr0.area=$AREA @libraries/net/minecraftforge/forge/1.20.1-47.2.0/unix_args.txt nogui > $D/server-$PHASE.out 2>&1 || echo "server exit $?"
+JAVA_TOOL_OPTIONS= timeout 1500 java -Xmx6g ${PACKSW--Dradaraddon.zoneTerrainPack=true} -Dterr0.real=true -Dterr0.phase=$PHASE -Dterr0.area=$AREA @libraries/net/minecraftforge/forge/1.20.1-47.2.0/unix_args.txt nogui > $D/server-$PHASE.out 2>&1 || echo "server exit $?"
 cp terr0-real.log $D/terr0-real-$PHASE.log 2>/dev/null || true
 for f in terr0-noise-heights-$PHASE.tsv terr0-hashes-$PHASE.tsv terr0-top-$PHASE.png; do [ -f $f ] && mv $f $D/; done
 cp logs/latest.log $D/latest-$PHASE.log
