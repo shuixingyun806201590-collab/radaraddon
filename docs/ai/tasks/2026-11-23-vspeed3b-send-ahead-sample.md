@@ -20,5 +20,10 @@
 - EventBus 订阅类：两个同名嵌套 `Client` 订阅类时其一不被调用，改顶层类即好（印证根入口约束）。
 - 与 Chunk Sending 衔接：其限速在 `playerLoadedChunk` 下游（Fable 读 jar：每 tick 15），提前量要按它算；运行待验。
 
+## 若实现：两处怎么保证（设计草案，待审）
+- **不重发**：服务端每人一张“已提前发出”表（区块坐标；换世界 / 退出 / 半径恢复时清）。VSPEED-3 已织的 `updateChunkTracking` 头部：`load && !wasLoaded` 且该区块在表里 → 从表里拿掉、**不再发包**，但补触发 Forge `ChunkWatchEvent.Watch`（提前发时不触发 Watch，否则 Watch/UnWatch 不成对）；`playerLoadedChunk` 头部同理兜底（其他路径的就绪发送）。离线测试：表的进出、换世界清空；台架：重发计数应为 0、视野内不缺块。
+- **绝不 forget 原版在跟踪的区块**：提前发出的区块只有在“原版视野外”（`ChunkMap.isChunkInRange(…, viewDistance)` 为假，按玩家 `lastSectionPos`）且仍在表里时才发 forget；进入原版视野的一刻即从表里移交给原版（上条），此后我们不再碰它。半径恢复前先 forget 表里剩下的（全在原版视野外）。台架里已证“forget 原版在跟踪的会永久留洞”，所以加一条断言计数：forget 时若 `isChunkInRange` 为真则不发并记错。
+- **+37 MB 是每个客户端各自的**（客户端多存约 500 个区块；同 JVM 含内置服，近似）。服务端不加载任何区块，额外只有网络发送（每 tick ≤ 8 个区块包）和那张表。
+
 ## 结论
 可行：①⑤成立、③代价可接受、④Embeddium 成立；②是“提前 1–2 s 编译好”而非立即。是否实现、按什么限速，请 Fable / 用户定。
