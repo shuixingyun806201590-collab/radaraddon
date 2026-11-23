@@ -197,6 +197,21 @@ public class Probe {
   DhGroundTile ct=new DhGroundTile(1,0,0,(short)63,(short)-64,ch,new short[64]); int[] kd=DhGroundColours.kinds(ct); int CS=DhGroundColours.SIDE;
   String kinds=kd[0*CS+16]+","+kd[(2*4+2)*CS+16]+","+kd[(3*4+2)*CS+16]+","+kd[(4*4+2)*CS+16]+","+kd[(6*4+3)*CS+16]+","+kd[(7*4+2)*CS+2];
   boolean tor=true; for(int tx=-40;tx<40;tx++){ int b0=DhGroundColours.texel(tx,512); if(b0%32!=0||b0+32>512) tor=false; for(int tx2=tx+1;tx2<tx+16;tx2++) if(DhGroundColours.texel(tx2,512)==b0) tor=false; }
+  // the most of 2 x 2 sub-samples (a diagonal shore): water exactly where most sub-samples are under the sea (a tie: the middle)
+  short[] dh=new short[100]; for(int i=-1;i<=8;i++) for(int j=-1;j<=8;j++) dh[DhGroundTile.at(i,j)]=(short)(i+j<=7?40:66);
+  DhGroundTile dt=new DhGroundTile(1,0,0,(short)63,(short)-64,dh,new short[64]); int[] dk=DhGroundColours.kinds(dt); int majBad=0, mixd=0; double stq=1.0/(4*2);
+  for(int si=0;si<CS;si++) for(int sj=0;sj<CS;sj++){ int wsub=0; for(int da=0;da<2;da++) for(int db=0;db<2;db++) if(DhGroundColours.height(dt,(si*2+da+0.5)*stq,(sj*2+db+0.5)*stq)<63) wsub++;
+    if(wsub==1||wsub==3) mixd++; boolean wantWater=wsub>2||wsub==2&&DhGroundColours.height(dt,(si+0.5)/4,(sj+0.5)/4)<63; if(wantWater!=(dk[si*CS+sj]>=DhGroundColours.WATER)) majBad++; }
+  // tiers meet edge to edge (11-23): two tiles side by side agree on their shared corners; the band 1 on the box's edge, 0 from its width in; the coarser surface through its corners, straight between
+  java.util.function.BiFunction<Integer,Integer,Short> fh=(x,z)->(short)(60+((x*7+z*13)%23));
+  short[] ha=new short[100], hb=new short[100]; for(int i=-1;i<=8;i++) for(int j=-1;j<=8;j++){ ha[DhGroundTile.at(i,j)]=fh.apply(i,j); hb[DhGroundTile.at(i,j)]=fh.apply(i+8,j); }
+  DhGroundTile ta=new DhGroundTile(1,0,0,(short)63,(short)-64,ha,new short[64]), tb3=new DhGroundTile(1,1,0,(short)63,(short)-64,hb,new short[64]); double seam=0;
+  for(int j=0;j<=8;j++) seam=Math.max(seam,Math.abs(DhGroundMeshMath.corner(ta,8,j)-DhGroundMeshMath.corner(tb3,0,j)));
+  double bEdge=DhGroundMeshMath.band(0,50,0,1000,0,1000,100), bIn=DhGroundMeshMath.band(150,500,0,1000,0,1000,100), bMid=DhGroundMeshMath.band(950,500,0,1000,0,1000,100);
+  double sc=Math.abs(DhGroundMeshMath.surface(ta,3*16,5*16,false)-DhGroundMeshMath.corner(ta,3,5)), sl=Math.abs(DhGroundMeshMath.surface(ta,3*16+8,0,false)-(DhGroundMeshMath.corner(ta,3,0)+DhGroundMeshMath.corner(ta,4,0))/2);
+  double cm=Math.abs(DhGroundMeshMath.corner(ta,3,5)-(Math.max(fh.apply(2,4)+1,63)+Math.max(fh.apply(3,4)+1,63)+Math.max(fh.apply(2,5)+1,63)+Math.max(fh.apply(3,5)+1,63))/4.0);
+  System.out.println(String.format(Locale.ROOT,"SEAM same=%.4f edge=%.2f in=%.2f mid=%.2f corner=%.4f line=%.4f mean=%.4f",seam,bEdge,bIn,bMid,sc,sl,cm));
+  System.out.println("MAJORITY bad="+majBad+" mixed="+mixd);
   System.out.println(String.format(Locale.ROOT,"COLOURS code=%d,%d mid=%.1f,%.1f kinds=%s torus=%s uv=%.4f",DhGroundColours.palette(cd),DhGroundColours.kind(cd),DhGroundColours.height(ct,3.5,3.5),DhGroundColours.height(ct,4.0,3.5),kinds,tor,DhGroundColours.uv(-1,34,512)));
   // adaptive biomes: right everywhere at a straight edge and where every sample differs; few asks where all is one biome
   int[] bAsks=new int[1]; int[] bLine=DhGroundColours.biomes((si,sj)->{bAsks[0]++; return si+2*sj<41?7:9;}); int bWrong=0; for(int si=0;si<32;si++) for(int sj=0;sj<32;sj++) if(bLine[si*32+sj]!=(si+2*sj<41?7:9)) bWrong++;
@@ -247,8 +262,11 @@ MUTATIONS = [
     ("rings by the true distance, not the larger axis (corners left bare)", "return Math.max(Math.abs(DhGroundTile.centre(t, DhGroundTile.keyX(key)) - x), Math.abs(DhGroundTile.centre(t, DhGroundTile.keyZ(key)) - z));", "return Math.hypot(DhGroundTile.centre(t, DhGroundTile.keyX(key)) - x, DhGroundTile.centre(t, DhGroundTile.keyZ(key)) - z);", "DhGroundRings", "RINGS"),
     ("noise not smoothed (steps at every lattice point)", "double fx = x - ix, fz = z - iz, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);", "double fx = x - ix, fz = z - iz, sx = 0, sz = 0;", "DhGroundMeshMath", "MESHMATH"),
     ("water under the ground", "return Math.max(t.height(i, j) + 1, t.sea);", "return t.height(i, j) + 1;", "DhGroundMeshMath", "MESHMATH"),
-    ("no stone on cliffs", "if (Math.sqrt(gx * gx + gz * gz) > 1.0) out[si * SIDE + sj] = STONE;", "if (false) out[si * SIDE + sj] = STONE;", "DhGroundColours", "COLOURS"),
-    ("no sand on the shore", "else if (h <= t.sea + BEACH && wet(t, hs, si, sj, step)) out[si * SIDE + sj] = SAND;", "", "DhGroundColours", "COLOURS"),
+    ("no stone on cliffs", "if (Math.sqrt(gx * gx + gz * gz) > 1.0) return STONE;", "if (false) return STONE;", "DhGroundColours", "COLOURS"),
+    ("no sand on the shore", "if (hs[(a + da) * wide + b + db] < t.sea) return SAND;", "", "DhGroundColours", "COLOURS"),
+    ("the band the wrong way round", "return Math.max(0, Math.min(1, 1 - e / width));", "return Math.max(0, Math.min(1, e / width));", "DhGroundMeshMath", "SEAM"),
+    ("a corner not the mean of its four cells", "for (int di = -1; di <= 0; di++) for (int dj = -1; dj <= 0; dj++) {\n			int a = Math.max", "for (int di = -1; di <= -1; di++) for (int dj = -1; dj <= 0; dj++) {\n			int a = Math.max", "DhGroundMeshMath", "SEAM"),
+    ("a sample is its middle sub-sample, not the most of its 2 x 2", "if (2 * wet > all || 2 * wet == all && height(t, (si + 0.5) / SUB, (sj + 0.5) / SUB) < t.sea) best = WATER;", "if (wet > 0) best = WATER;", "DhGroundColours", "MAJORITY"),
     ("texture blocks not aligned to tiles", "return Math.floorMod(tileCoord * SIDE, tex);", "return Math.floorMod(tileCoord * SIDE + 7, tex);", "DhGroundColours", "COLOURS"),
     ("a block with unlike corners is not asked through", "out[(si + 1) * SIDE + sj] = ask.at(si + 1, sj);", "out[(si + 1) * SIDE + sj] = c;", "DhGroundColours", "BIOMES"),
     ("a block filled though its corners differ", "if (c == corner[(a + 1) * l + b] && c == corner[a * l + b + 1] && c == corner[(a + 1) * l + b + 1]) {", "if (c == corner[(a + 1) * l + b] || c == corner[a * l + b + 1]) {", "DhGroundColours", "BIOMES"),
@@ -315,6 +333,8 @@ def verdicts(out):
         "TILE": f("TILE", "x") == "-5" and f("TILE", "z") == "7" and f("TILE", "x2") == "-536870912" and f("TILE", "z2") == "536870911" and f("TILE", "key") == "true"
         and f("TILE", "middle") == "-632,376,-8" and f("TILE", "foot") == "38,-64,28,68" and f("TILE", "slots") == "3" and f("TILE", "last") == "99",
         "SHAPE": f("SHAPE", "threw") == "true",
+        "SEAM": f("SEAM", "same") == "0.0000" and f("SEAM", "edge") == "1.00" and f("SEAM", "in") == "0.00" and f("SEAM", "mid") == "0.50" and f("SEAM", "corner") == "0.0000" and f("SEAM", "line") == "0.0000" and f("SEAM", "mean") == "0.0000",
+        "MAJORITY": f("MAJORITY", "bad") == "0" and int(f("MAJORITY", "mixed") or 0) > 4,
         "BIOMES": f("BIOMES", "wrong") == "0" and f("BIOMES", "allWrong") == "0" and f("BIOMES", "one") == "true" and f("BIOMES", "oneAsks") == "289" and int(f("BIOMES", "asks") or 9999) < 500,
         "COLOURS": f("COLOURS", "code") == "27,6" and f("COLOURS", "mid") == "66.0,66.0" and f("COLOURS", "torus") == "true" and f("COLOURS", "uv") == "1.0039" and f("COLOURS", "kinds") == "6,1,0,3,2,2",
         "RINGS": f("RINGS", "twice") == "0" and f("RINGS", "over") == "0" and f("RINGS", "holes") == "0" and f("RINGS", "multi") == "0" and f("RINGS", "nearCoarse") == "0" and num("RINGS", "verts") <= 300000 and f("RINGS", "none") == "0" and f("RINGS", "top") == "8" and num("RINGS", "reach") >= 64000,
@@ -351,6 +371,8 @@ if out is not None:
         "BUDGET": "a second's worth at once, then at the rate, never more than two seconds' worth saved up; a clock that steps back gives nothing",
         "TILE": "tile keys there and back (negative, extreme), the middle of a cell, how far down a cell is drawn (never below the world)",
         "SHAPE": "a tile of the wrong size is refused",
+        "SEAM": "FAR-MESH tiers edge to edge (11-23): tiles side by side agree on shared corners; the band 1 on the edge, 0 from its width in; the coarser surface through its corners, straight between",
+        "MAJORITY": "FAR-MESH colour (Fable 11-23): a sample is the most of its 2 x 2 sub-samples (water or land along a diagonal shore; a tie by the middle)",
         "BIOMES": "FAR-MESH biomes adaptive (Fable 11-23): exact along a biome edge and where every sample differs; 289 asks, not 1024, where it is all one biome",
         "COLOURS": "FAR-MESH colour: codes there and back; heights between cell middles; deep water, shore sand, ground, cliff stone, snow; tiles' texture blocks aligned and never shared within 16 tiles",
         "RINGS": "FAR-MESH: rings of 48 cells about the camera (from tier 0, 1, 2) out past 64 km: no tile twice or in another, every place covered once, the finest drawn tier under the camera; at most 300 000 surface vertices (skirts only where a ring ends)",
