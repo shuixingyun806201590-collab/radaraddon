@@ -44,8 +44,17 @@ public final class LimbHingeArt {
 		return fixed.get(name);
 	}
 
+	/** LIMB-IK2 perf: bumped on every reload (the atlas is re-stitched with the models) - LimbHingeBaked bakes again. */
+	private static volatile int generation;
+
+	/** The reload count (LimbHingeBaked's cache key). */
+	public static int generation() {
+		return generation;
+	}
+
 	/** Reads the file again (client, the resource manager's thread). A broken file leaves the old one and logs why. */
 	public static void reload() {
+		generation++;
 		try {
 			Resource r = Minecraft.getInstance().getResourceManager().getResource(FILE).orElse(null);
 			if (r == null) {
