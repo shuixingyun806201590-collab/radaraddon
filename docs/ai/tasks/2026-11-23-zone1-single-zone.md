@@ -188,7 +188,7 @@
 
 ## 6 结果
 （第 2 版的结果写在这里；下面是第 1 版——三角形——的实现结果，作记录）
-- **第 3 版结果**（分支 `feat/zone1-single-zone`，在第 2 版上按 3.7 改）：
+- **第 3 版结果**（分支 `feat/zone1-single-zone`，基线 integrate@992ee416（已含第 1、2 版），按 3.7 改）：
   - 纯类：`shape(seed, Params)`；`Params` 把 `near` 夹到 3500–20000、面积夹到 150–1500，NaN 取默认值；`shape(seed)` 等于用默认参数。新增 `SEA_HALF=256`、`NODE_INSET=384`、`signedDistance`（区外正、区内负，量到边，不只是顶点）。`sample` 在外接框取点，只留离边线 ≥384 的；64 次取不到返回 null，调用方算一次选址失败。`centroid` 改成面积重心。
   - 游戏侧：新 `CampaignZoneSpec` 在 `ServerAboutToStartEvent`（HIGHEST 优先级）读或写 `<世界>/data/radaraddon_zone.json`。文件里有：版本、种子（存成文字，免得长整数丢精度）、near、areaKm2、象限、12 个顶点。文件在：读它，用它自己的参数重算一遍，不同就 WARN，仍然用文件；文件坏了不覆盖，只在本次运行按种子和配置算。文件不在：算出来，先写临时文件再原子改名。结果放在 volatile 的不可变对象里，停服时清空。开局 `initializeSingle` 用这个对象；它不在或种子对不上时按种子和配置算，并记 WARN。`pickSite`、重选址的 `usable()`、`hasCoast` 都守 384。
   - **和卡的出入**：卡写"加在 `RadarAddonMod` 里已有的 COMMON 配置"，但 `RadarAddonMod` 里没有共用的 COMMON 配置，每个模块各注册自己的文件。所以照现有做法新建 `CampaignZoneConfig`（`config/radaraddon-zone.toml`，`singleZoneNear` 默认 5000、`singleZoneAreaKm2` 默认 590，越界夹住），在 `RadarAddonMod` 加一段注册（5 行，已在交接登记）。
