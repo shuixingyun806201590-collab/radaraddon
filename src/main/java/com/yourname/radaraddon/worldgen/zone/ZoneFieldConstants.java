@@ -16,12 +16,16 @@ public final class ZoneFieldConstants {
 
 	/** Continentalness in the middle of the band: deep ocean (-1.05..-0.455); never below -1.05 (mushroom fields). */
 	public static final double DEEP = -0.7;
-	/** Continentalness inside the zone: LAND_MIN..LAND_MAX, all inland (0.12 mid inland .. 0.6 far inland). */
-	public static final double LAND_MIN = 0.12, LAND_MAX = 0.6;
-	/** Erosion inside the zone: ERO_MIN..ERO_MAX, erosion levels 3 (0.05..0.45) and 4 (0.45..0.55), the gentle ones. */
-	public static final double ERO_MIN = 0.05, ERO_MAX = 0.55;
-	/** Inside, erosion reaches its zone value at d = -ERO_FULL (ramp from -CORE). */
-	public static final double ERO_FULL = 256.0;
+	/** Continentalness inside the zone: LAND_MIN..LAND_MAX, all far inland (&gt; 0.3). Card start values 0.12..0.6; raised after the
+	 *  offline sweep (TERR-1 card 6): slightly drier (+1.5% columns above sea), no change in flatness. */
+	public static final double LAND_MIN = 0.3, LAND_MAX = 0.9;
+	/** Erosion inside the zone: ERO_MIN..ERO_MAX, inside erosion level 3 (0.05..0.45), the flat one below the swamp levels.
+	 *  Card start values 0.05..0.55; sweep (constant erosion, one 512 tile): -0.3 dry 89% / flat 81%, 0.0 85% / 90%,
+	 *  0.3 85% / 95%, 0.6 80% (swamp) / 97%, 0.8 52% / 98%. 0.45+ turns into swamp and floods. */
+	public static final double ERO_MIN = 0.15, ERO_MAX = 0.40;
+	/** Inside, erosion reaches its zone value at d = -ERO_FULL (ramp from -CORE). Card value 256; 128 makes the coast (where
+	 *  continentalness crosses -0.19..-0.11) already gentle: inner-ramp steep columns 6.1% -&gt; 4.9%. */
+	public static final double ERO_FULL = 128.0;
 	/** The vanilla range mapped onto 0..1 by {@link #remap} (continentalness and erosion noise both span about -1..1). */
 	public static final double SRC_LO = -1.0, SRC_HI = 1.0;
 
