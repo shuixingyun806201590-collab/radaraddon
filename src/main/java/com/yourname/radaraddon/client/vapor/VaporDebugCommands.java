@@ -62,23 +62,43 @@ public final class VaporDebugCommands {
 	}
 
 	static String[] report(Object ship, long id) {
-		WingScanEntry s = VaporClient.SCANS.get(id);
-		VaporAircraft a = VaporClient.AIRCRAFT.get(id);
+		java.util.List<String> out = new java.util.ArrayList<>();
 		Vec3 v = VsPhysics.linearVelocity(ship), w = VsPhysics.angularVelocity(ship);
-		String head = String.format(Locale.ROOT, "[VAPOR] here ship %d V %.1f v (%.1f %.1f %.1f) omega (%.3f %.3f %.3f)",
-				id, v.length(), v.x, v.y, v.z, w.x, w.y, w.z);
-		if (!VaporConfig.enabled()) return new String[]{head, "[VAPOR] disabled (radaraddon-vapor-client.toml enabled=false)"};
-		if (s == null || s.geometry == null) return new String[]{head, "[VAPOR] scanning; ask again in a moment"};
-		String scan = String.format(Locale.ROOT, "[VAPOR] scan size %dx%dx%d blocks %d: %.2f ms over %d ticks, max %.3f ms/tick, extract %.2f ms, missing chunks %d%s",
-				s.sx, s.sy, s.sz, s.lastBlocks, s.lastScanMs, s.lastScanTicks, s.lastMaxTickMs, s.lastExtractMs, s.lastMissingChunks,
-				s.tooBig ? " (too big: not an aircraft)" : "");
-		String wing = "[VAPOR] wing " + WingScan.describe(s.geometry);
-		if (a == null) return new String[]{head, scan, wing, "[VAPOR] not judged (no wing or not among the nearest)"};
+		out.add(String.format(Locale.ROOT, "[VAPOR] here ship %d V %.1f v (%.1f %.1f %.1f) omega (%.3f %.3f %.3f)",
+				id, v.length(), v.x, v.y, v.z, w.x, w.y, w.z));
+		if (!VaporConfig.enabled()) {
+			out.add("[VAPOR] disabled (radaraddon-vapor-client.toml enabled=false)");
+			return out.toArray(new String[0]);
+		}
+		WingScanEntry s = VaporClient.SCANS.get(id);
+		if (s == null || s.geometry == null) {
+			out.add("[VAPOR] scanning; ask again in a moment");
+			return out.toArray(new String[0]);
+		}
+		VaporAircraft a = VaporClient.of(id);
+		if (a == null) {
+			out.add(scanLine("ship " + id, s));
+			out.add("[VAPOR] wing " + WingScan.describe(s.geometry));
+			out.add("[VAPOR] not judged (no wing or not among the nearest)");
+			return out.toArray(new String[0]);
+		}
+		out.add(String.format(Locale.ROOT, "[VAPOR] aircraft %d: %d part(s), main ship %d", a.id, a.parts.size(), a.main == null ? 0 : a.main.key));
+		for (VaporPart p : a.parts) {
+			String name = p.isContraption() ? "contraption " + (-p.key - 1) : "ship " + p.key;
+			out.add(scanLine(name + (p == a.main ? " (main)" : ""), p.scan));
+			out.add("[VAPOR]   " + name + " wing " + WingScan.describe(p.geometry) + (p.madeTipward == -2 ? "" : " (aircraft axes, tipward " + p.madeTipward + ")"));
+		}
 		VaporState st = a.state;
-		String judge = String.format(Locale.ROOT, "[VAPOR] n %.2f up (%.2f %.2f %.2f) nose %+d clearance %s above sea %.1f overworld %s sheet %.2f (target %.2f) tip %.2f (target %.2f) trails %d/%d",
-				st.n, a.ux, a.uy, a.uz, a.nose, Double.isInfinite(st.clearance) ? "inf" : String.format(Locale.ROOT, "%.1f", st.clearance),
-				st.heightAboveSea, a.overworld, st.sheet, st.sheetTarget, st.tip, st.tipTarget, a.trails[0].count, a.trails[1].count);
-		return new String[]{head, scan, wing, judge};
+		out.add(String.format(Locale.ROOT, "[VAPOR] n %.2f up (%.2f %.2f %.2f) nose %+d clearance %s above sea %.1f overworld %s sheet %.2f (target %.2f) tip %.2f (target %.2f) trails %d/%d",
+				st.n, a.up[0], a.up[1], a.up[2], a.nose, Double.isInfinite(st.clearance) ? "inf" : String.format(Locale.ROOT, "%.1f", st.clearance),
+				st.heightAboveSea, a.overworld, st.sheet, st.sheetTarget, st.tip, st.tipTarget, a.trails[0].count, a.trails[1].count));
+		return out.toArray(new String[0]);
+	}
+
+	private static String scanLine(String name, WingScanEntry s) {
+		return String.format(Locale.ROOT, "[VAPOR] %s scan size %dx%dx%d blocks %d: %.2f ms over %d ticks, max %.3f ms/tick, extract %.2f ms, missing chunks %d%s",
+				name, s.sx, s.sy, s.sz, s.lastBlocks, s.lastScanMs, s.lastScanTicks, s.lastMaxTickMs, s.lastExtractMs, s.lastMissingChunks,
+				s.tooBig ? " (too big)" : "");
 	}
 
 	private static void say(CommandSourceStack src, String line) {

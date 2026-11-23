@@ -8,18 +8,31 @@ import org.valkyrienskies.core.api.ships.properties.ShipTransform;
 import org.valkyrienskies.core.impl.game.ships.ShipTransformImpl;
 
 /**
- * VAPOR-1 container test only: flies a VS ship kinematically (its transform provider), nose = shipyard +z. Modes: hold
- * (level, still), turn (coordinated level turn at speed V and load n: bank acos(1/n), yaw rate g tan(bank) / V, about +y),
- * straight (level, speed V along the current heading). Pose, velocity and omega are set together, so VS reports the same
- * velocity and angular velocity the motion has.
+ * VAPOR-1 container test only: flies a VS ship kinematically (its transform provider), nose = shipyard +z. A leader is
+ * advanced once a server tick ({@link #advance}); modes: hold (level, still), turn (coordinated level turn at speed V and load
+ * n: bank acos(1/n), yaw rate g tan(bank) / V, about +y), straight. A follower (VAPOR-1b: a wing on its own ship) keeps a fixed
+ * offset in the leader's frame, so several ships move as one rigid aircraft. Pose, velocity and omega are set together.
  */
 public final class VaporVsFlight implements ServerShipTransformProvider {
 	public static final int HOLD = 0, TURN = 1, STRAIGHT = 2;
+	private final VaporVsFlight leader;
+	private final Vector3d offset = new Vector3d();
 	private volatile int mode, wanted = HOLD;
 	private volatile double speed, load = 1;
-	private final Vector3d pos = new Vector3d(), centre = new Vector3d();
-	private double heading, omega, bank, radius;
+	private final Vector3d pos = new Vector3d(), centre = new Vector3d(), vel = new Vector3d(), omega = new Vector3d();
+	private final Quaterniond rot = new Quaterniond();
+	private double heading, yawRate, bank, radius;
+	private volatile boolean init;
 	public volatile int calls;
+
+	public VaporVsFlight() {
+		leader = null;
+	}
+
+	public VaporVsFlight(VaporVsFlight leader, Vector3dc offset) {
+		this.leader = leader;
+		this.offset.set(offset);
+	}
 
 	public void set(int mode, double speed, double load) {
 		this.speed = speed;
@@ -27,39 +40,59 @@ public final class VaporVsFlight implements ServerShipTransformProvider {
 		this.wanted = mode;
 	}
 
-	@Override
-	public NextTransformAndVelocityData provideNextTransformAndVelocity(ShipTransform prev, ShipTransform cur) {
-		calls++;
+	/** One server tick of the leader's motion. */
+	public synchronized void advance() {
+		if (leader != null || !init) return;
 		double dt = 1 / 20.0, g = VaporCondition.G;
-		if (calls == 1) pos.set(cur.getPositionInWorld());
 		int m = wanted;
 		if (m != mode) {
 			mode = m;
 			if (m == TURN) {
 				bank = Math.acos(1 / Math.max(1, load));
-				omega = g * Math.tan(bank) / Math.max(1, speed);
-				radius = speed / omega;
-				// heading θ: velocity (sin θ, 0, cos θ); the turn centre lies to +x of the heading (ω about +y)
+				yawRate = g * Math.tan(bank) / Math.max(1, speed);
+				radius = speed / yawRate;
 				centre.set(pos.x + radius * Math.cos(heading), pos.y, pos.z - radius * Math.sin(heading));
 			}
 		}
-		Vector3d vel = new Vector3d(), w = new Vector3d();
 		double b = 0;
+		vel.set(0, 0, 0);
+		omega.set(0, 0, 0);
 		if (mode == TURN) {
-			heading += omega * dt;
+			heading += yawRate * dt;
 			pos.set(centre.x - radius * Math.cos(heading), centre.y, centre.z + radius * Math.sin(heading));
 			vel.set(speed * Math.sin(heading), 0, speed * Math.cos(heading));
-			w.set(0, omega, 0);
+			omega.set(0, yawRate, 0);
 			b = bank;
 		} else if (mode == STRAIGHT) {
 			vel.set(speed * Math.sin(heading), 0, speed * Math.cos(heading));
 			pos.fma(dt, vel);
 		}
-		// yaw: local +z onto the heading; bank: local +y towards local +x (the turn centre)
-		Quaterniond q = new Quaterniond().rotateY(heading).rotateZ(-b);
-		ShipTransform next = new ShipTransformImpl(new Vector3d(pos), cur.getPositionInShip(), q, new Vector3d(1, 1, 1));
-		return new NextTransformAndVelocityData(next, vel, w);
+		rot.identity().rotateY(heading).rotateZ(-b);
 	}
 
-	public Vector3dc position() { return pos; }
+	@Override
+	public NextTransformAndVelocityData provideNextTransformAndVelocity(ShipTransform prev, ShipTransform cur) {
+		calls++;
+		Vector3d p = new Vector3d(), v = new Vector3d(), w = new Vector3d();
+		Quaterniond q = new Quaterniond();
+		if (leader == null) {
+			synchronized (this) {
+				if (!init) { pos.set(cur.getPositionInWorld()); init = true; }
+				p.set(pos); v.set(vel); w.set(omega); q.set(rot);
+			}
+		} else {
+			synchronized (leader) {
+				if (!leader.init) return new NextTransformAndVelocityData(cur, new Vector3d(), new Vector3d());
+				Vector3d r = leader.rot.transform(new Vector3d(offset));
+				p.set(leader.pos).add(r);
+				w.set(leader.omega);
+				v.set(leader.vel).add(new Vector3d(w).cross(r));
+				q.set(leader.rot);
+			}
+		}
+		ShipTransform next = new ShipTransformImpl(p, cur.getPositionInShip(), q, new Vector3d(1, 1, 1));
+		return new NextTransformAndVelocityData(next, v, w);
+	}
+
+	public Vector3dc position() { return leader != null ? leader.pos : pos; }
 }

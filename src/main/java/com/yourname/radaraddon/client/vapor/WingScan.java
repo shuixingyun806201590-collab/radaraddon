@@ -55,7 +55,7 @@ public final class WingScan {
 		if (!e.scanning() && !e.tooBig && e.geometry != null && (e.swapPending || now - e.doneTick >= RESCAN_TICKS)) start(e);
 	}
 
-	private static void start(WingScanEntry e) {
+	static void start(WingScanEntry e) {
 		e.grid = new WingGrid(e.sx, e.sy, e.sz);
 		e.cursor = 0;
 		e.blocks = 0;
@@ -123,9 +123,11 @@ public final class WingScan {
 		return true;
 	}
 
-	private static void finish(WingScanEntry e, long now) {
+	static void finish(WingScanEntry e, long now) {
 		WingGrid grid = e.grid;
 		e.grid = null;
+		e.lastGrid = grid;
+		e.version++;
 		e.doneTick = now;
 		e.lastScanMs = e.scanNanos / 1e6;
 		e.lastMaxTickMs = e.maxTickNanos / 1e6;

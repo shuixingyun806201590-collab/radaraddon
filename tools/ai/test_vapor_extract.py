@@ -72,6 +72,18 @@ public class VaporHarness {
     // 5 solid block ship 40x10x12
     WingGrid s = new WingGrid(40, 10, 12); box(s, 0, 0, 0, 40, 10, 12);
     check("solid ship: no wing", WingExtract.extract(s).isEmpty(), "");
+    // VAPOR-1b: one wing on its own part (8 span along x, 4 chord along z, 1 thick), axes forced from the aircraft
+    WingGrid part = new WingGrid(8, 1, 4); box(part, 0, 0, 0, 8, 1, 4);
+    WingGeometry pr = WingExtract.extractPart(part, 1, 2, 1);
+    boolean okR = pr.panels[WingPanel.LEFT] == null && pr.panels[WingPanel.RIGHT] != null && pr.panels[WingPanel.RIGHT].strips.length == 8
+        && Math.abs(pr.panels[WingPanel.RIGHT].tip.span - 8f) < 1e-4 && pr.chordAxis == 2 && pr.spanAxis == 0;
+    check("part, tip outward +span: one right panel, 8 strips, tip at span 8", okR, WingScan_describe(pr));
+    WingGeometry pl = WingExtract.extractPart(part, 1, 2, -1);
+    boolean okL = pl.panels[WingPanel.RIGHT] == null && pl.panels[WingPanel.LEFT] != null && pl.panels[WingPanel.LEFT].strips.length == 8
+        && Math.abs(pl.panels[WingPanel.LEFT].tip.span) < 1e-4 && pl.panels[WingPanel.LEFT].strips[0].span > pl.panels[WingPanel.LEFT].strips[7].span;
+    check("part, tip outward -span: one left panel, root to tip, tip at span 0", okL, WingScan_describe(pl));
+    WingGeometry whole = WingExtract.extract(part);
+    check("same plate as a whole aircraft: split in two at its own middle (the VAPOR-1 behaviour 1b fixes)", whole.isEmpty() || whole.panelCount() != 1, "panels=" + whole.panelCount());
     // judgement
     double V = 60;
     check("n=4 sheet > 0.5", run(V, 4, 50, 0, true) [0] > .5, fmt(run(V, 4, 50, 0, true)));
@@ -92,6 +104,10 @@ public class VaporHarness {
     System.out.println("RESULT " + pass + " passed, " + fail + " failed");
     System.exit(fail == 0 ? 0 : 1);
   }
+  static String WingScan_describe(WingGeometry g) {
+    String s = "n=" + g.normalAxis + " c=" + g.chordAxis + " s=" + g.spanAxis;
+    for (WingPanel p : g.panels) if (p != null) s += (p.side == 0 ? " L" : " R") + " strips " + p.strips.length + " tip " + p.tip.span;
+    return s; }
   static double sum(double[] r) { return r[0] + r[1]; }
   static String fmt(double[] r) { return String.format("sheet=%.3f tip=%.3f", r[0], r[1]); }
   /** Steady state after 3 s of a level turn: v along x, ω about y, up tilted so the load sits on it with magnitude n. */

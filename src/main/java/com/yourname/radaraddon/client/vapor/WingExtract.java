@@ -51,22 +51,50 @@ public final class WingExtract {
 		int[] size = {g.nx - 2, g.ny - 2, g.nz - 2};
 		if (count[normal] < MIN_WING_CELLS) return new WingGeometry(-1, -1, -1, size, count, new WingPanel[2]);
 		int p = (normal + 1) % 3, q = (normal + 2) % 3;
-		int chord = (size[p] >= size[q]) != swapChord ? p : q, span = chord == p ? q : p;
+		int chord = (size[p] >= size[q]) != swapChord ? p : q;
+		return panels(g, top[normal], count, normal, chord, 0);
+	}
+
+	/**
+	 * VAPOR-1b: one part of an aircraft made of several (a wing on its own VS ship, a flap contraption). The axes come from the
+	 * aircraft ({@code normal}, {@code chord} as this part's axes); {@code tipward} = 0 splits at the part's own span middle as
+	 * for a whole aircraft, +1 / -1 takes the whole part as one side whose tip is at the high / low span end (right / left
+	 * panel). The minimum is one panel's ({@link #MIN_PANEL_CELLS}), not a whole aircraft's.
+	 */
+	public static WingGeometry extractPart(WingGrid g, int normal, int chord, int tipward) {
+		boolean[] outside = outsideAir(g);
+		int[] count = new int[3];
+		float[] top = wingColumns(g, outside, normal);
+		for (float t : top) if (!Float.isNaN(t)) count[normal]++;
+		int[] size = {g.nx - 2, g.ny - 2, g.nz - 2};
+		if (count[normal] < MIN_PANEL_CELLS || chord == normal) return new WingGeometry(-1, -1, -1, size, count, new WingPanel[2]);
+		return panels(g, top, count, normal, chord, tipward);
+	}
+
+	private static WingGeometry panels(WingGrid g, float[] top, int[] count, int normal, int chord, int tipward) {
+		int[] size = {g.nx - 2, g.ny - 2, g.nz - 2};
+		int p = (normal + 1) % 3, q = (normal + 2) % 3;
+		int span = chord == p ? q : p;
 		int nc = size[chord], ns = size[span];
 		// The normal axis' columns are indexed (b, d) = ((a+1)%3, (a+2)%3) in grid coordinates; re-index to ship (chord, span).
 		float[] plane = new float[nc * ns];
 		Arrays.fill(plane, Float.NaN);
 		int db = g.dim(p), dd = g.dim(q);
 		for (int b = 1; b < db - 1; b++) for (int d = 1; d < dd - 1; d++) {
-			float t = top[normal][b * dd + d];
+			float t = top[b * dd + d];
 			if (Float.isNaN(t)) continue;
 			int c = (chord == p ? b : d) - 1, s = (chord == p ? d : b) - 1;
 			plane[c * ns + s] = t;
 		}
 		WingPanel[] panels = new WingPanel[2];
-		float mid = ns * .5f;
 		int[] label = new int[nc * ns];
-		for (int side = 0; side < 2; side++) panels[side] = mainWing(plane, label, nc, ns, side, mid);
+		if (tipward == 0) {
+			float mid = ns * .5f;
+			for (int side = 0; side < 2; side++) panels[side] = mainWing(plane, label, nc, ns, side, mid, false);
+		} else {
+			int side = tipward > 0 ? WingPanel.RIGHT : WingPanel.LEFT;
+			panels[side] = mainWing(plane, label, nc, ns, side, 0, true);
+		}
 		return new WingGeometry(normal, chord, span, size, count, panels);
 	}
 
@@ -152,12 +180,12 @@ public final class WingExtract {
 	}
 
 	/** The largest connected group of wing cells on one side of the span middle, as a panel; null when below the minimum. */
-	static WingPanel mainWing(float[] plane, int[] label, int nc, int ns, int side, float mid) {
+	static WingPanel mainWing(float[] plane, int[] label, int nc, int ns, int side, float mid, boolean whole) {
 		Arrays.fill(label, 0);
 		int[] queue = new int[nc * ns];
 		int bestLabel = 0, bestArea = 0, next = 0;
 		for (int start = 0; start < plane.length; start++) {
-			if (label[start] != 0 || !onSide(plane, start, ns, side, mid)) continue;
+			if (label[start] != 0 || !onSide(plane, start, ns, side, mid, whole)) continue;
 			int id = ++next, head = 0, tail = 0;
 			label[start] = id;
 			queue[tail++] = start;
@@ -169,7 +197,7 @@ public final class WingExtract {
 					int c2 = c + dc, s2 = s + ds;
 					if (c2 < 0 || c2 >= nc || s2 < 0 || s2 >= ns) continue;
 					int nb = c2 * ns + s2;
-					if (label[nb] != 0 || !onSide(plane, nb, ns, side, mid)) continue;
+					if (label[nb] != 0 || !onSide(plane, nb, ns, side, mid, whole)) continue;
 					if (Math.abs(plane[nb] - plane[cell]) > MAX_STEP) continue;
 					label[nb] = id;
 					queue[tail++] = nb;
@@ -206,8 +234,9 @@ public final class WingExtract {
 		return new WingPanel(side, strips.toArray(new WingStrip[0]), tip, cells, tops);
 	}
 
-	private static boolean onSide(float[] plane, int cell, int ns, int side, float mid) {
+	private static boolean onSide(float[] plane, int cell, int ns, int side, float mid, boolean whole) {
 		if (Float.isNaN(plane[cell])) return false;
+		if (whole) return true;
 		float centre = cell % ns + .5f;
 		return side == WingPanel.LEFT ? centre < mid : centre > mid;
 	}

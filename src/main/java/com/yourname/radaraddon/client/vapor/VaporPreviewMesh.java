@@ -1,14 +1,13 @@
 package com.yourname.radaraddon.client.vapor;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
  * VAPOR-1 card §3.4: the minimal preview (one sheet layer over the upper wing surface, one white line per tip) and the debug
  * layer. Ship points go shipyard → world with the ship's render transform, resolved once per ship per frame
- * ({@link #frame}), then camera-relative. Plain translucent white (no additive blending); under a shader pack a quad with any
+ * ({@link #setFrame}), then camera-relative. Plain translucent white (no additive blending); under a shader pack a quad with any
  * vertex below {@link #PACK_MIN_ALPHA} is left out (BSL lifts low alpha). One reused instance; render thread only.
  */
 public final class VaporPreviewMesh {
@@ -41,18 +40,10 @@ public final class VaporPreviewMesh {
 
 	void light(float brightness) { light = brightness; }
 
-	/** Resolves the ship's render transform at the scan's shipyard corner; false when VS cannot answer. */
-	boolean frame(Object ship, WingScanEntry s) {
-		Vec3 o = VsPhysics.pointToWorld(ship, new Vec3(s.minX, s.minY, s.minZ), true);
-		Vec3 x = VsPhysics.pointToWorld(ship, new Vec3(s.minX + 1, s.minY, s.minZ), true);
-		Vec3 y = VsPhysics.pointToWorld(ship, new Vec3(s.minX, s.minY + 1, s.minZ), true);
-		Vec3 z = VsPhysics.pointToWorld(ship, new Vec3(s.minX, s.minY, s.minZ + 1), true);
-		if (o == null || x == null || y == null || z == null) return false;
-		ox = o.x - cam.x; oy = o.y - cam.y; oz = o.z - cam.z;
-		ax[0] = x.x - o.x; ax[1] = x.y - o.y; ax[2] = x.z - o.z;
-		ax[3] = y.x - o.x; ax[4] = y.y - o.y; ax[5] = y.z - o.z;
-		ax[6] = z.x - o.x; ax[7] = z.y - o.y; ax[8] = z.z - o.z;
-		return true;
+	/** Uses a part frame (origin, local x / y / z axes in world; see {@link VaporPart#frame}) for the next shapes. */
+	void setFrame(double[] f) {
+		ox = f[0] - cam.x; oy = f[1] - cam.y; oz = f[2] - cam.z;
+		System.arraycopy(f, 3, ax, 0, 9);
 	}
 
 	/** Ship-relative (normal, chord, span) → camera-relative world, into {@code dst}. */
@@ -104,7 +95,7 @@ public final class VaporPreviewMesh {
 
 	/**
 	 * A camera-facing ribbon through the trail's points, newest first; with {@code head} non-null the line starts at the tip's
-	 * current render-transform point (call {@link #frame} for that ship first). Width 0.12 → 0.5, opacity to 0 with age.
+	 * current render-transform point (call {@link #setFrame} for that part first). Width 0.12 → 0.5, opacity to 0 with age.
 	 */
 	void trail(VaporTrail t, WingPanel head, WingGeometry g, int nose, double now, float gain) {
 		int n = t.count + (head != null ? 1 : 0);

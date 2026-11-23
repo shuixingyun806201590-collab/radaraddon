@@ -14,6 +14,8 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -24,8 +26,6 @@ import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
-import org.joml.Quaterniond;
-import org.joml.Vector3d;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -35,18 +35,23 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * VAPOR-1 entry point (card §3.4): client tick picks the nearest candidate ships, scans their wings, judges them; the world
+ * VAPOR-1 entry point (card §3.4): client tick picks the nearest candidate ships, groups touching ships that move together into
+ * one aircraft with the Create contraptions riding them (VAPOR-1b), scans every part's wings and judges each aircraft; the world
  * render stage (AFTER_PARTICLES, own buffer, never in the shadow pass) draws the preview and the debug layer. Cleared on logout
  * and level change. Pure client, no packets.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class VaporClient {
 	static final Map<Long, WingScanEntry> SCANS = new HashMap<>();
+	static final Map<Long, VaporPart> PARTS = new HashMap<>();
 	static final Map<Long, VaporAircraft> AIRCRAFT = new HashMap<>();
 	private static final List<VaporCandidate> CANDIDATES = new ArrayList<>();
+	private static final List<Entity> ENTITIES = new ArrayList<>();
 	private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("vapor", 65536);
 	private static final ImmediateMeshGuard DEBUG_MESH = new ImmediateMeshGuard("vaporDebug", 65536);
-	private static final double DEBUG_RANGE = 192, DT = .05;
+	private static final double DEBUG_RANGE = 192, DT = .05, JOIN = 1.5;
+	private static final int MAX_CANDIDATES = 64;
+	private static final double[] RF = new double[12], P = new double[3];
 	static boolean debug;
 	/** A ship {@code /radar_vapor here} asked about: always scanned, even standing still. */
 	static long pinned;
@@ -59,7 +64,7 @@ public final class VaporClient {
 		if (e.phase != TickEvent.Phase.END) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (!VaporConfig.enabled()) {
-			if (!SCANS.isEmpty() || !AIRCRAFT.isEmpty()) clear();
+			if (!SCANS.isEmpty() || !AIRCRAFT.isEmpty() || !PARTS.isEmpty()) clear();
 			return;
 		}
 		if (mc.level != world) {
@@ -78,19 +83,65 @@ public final class VaporClient {
 			Vec3 v = VsPhysics.linearVelocity(ship);
 			double speed = v.length(), d2 = pos.distanceToSqr(cam);
 			boolean keep = speed >= .5 * speedOn || id == pinned || (debug && d2 < DEBUG_RANGE * DEBUG_RANGE)
-					|| AIRCRAFT.containsKey(id);
+					|| AIRCRAFT.containsKey(id) || PARTS.containsKey(id);
 			if (keep) CANDIDATES.add(new VaporCandidate(ship, id, pos, v, speed, d2));
 		}
 		CANDIDATES.sort(VaporCandidate.NEAREST);
-		int max = VaporConfig.maxAircraft();
-		for (int i = 0; i < CANDIDATES.size(); i++) {
+		while (CANDIDATES.size() > MAX_CANDIDATES) CANDIDATES.remove(CANDIDATES.size() - 1);
+		int n = CANDIDATES.size();
+		AABB[] box = new AABB[n];
+		for (int i = 0; i < n; i++) {
 			VaporCandidate c = CANDIDATES.get(i);
-			if (i >= max && c.id() != pinned) continue;
 			WingScanEntry scan = SCANS.computeIfAbsent(c.id(), WingScanEntry::new);
 			WingScan.track(c.ship(), scan, now);
-			if (scan.geometry == null || scan.geometry.isEmpty()) continue;
-			VaporAircraft a = AIRCRAFT.computeIfAbsent(c.id(), VaporAircraft::new);
-			judge(a, c, scan, now, speedOn);
+			VaporPart part = PARTS.computeIfAbsent(c.id(), VaporPart::new);
+			part.ship = c.ship();
+			part.contraption = null;
+			part.scan = scan;
+			part.seenTick = now;
+			AABB b = VsPhysics.worldBounds(c.ship());
+			box[i] = b == null ? null : b.inflate(JOIN);
+		}
+		// VAPOR-1b: touching ships with about the same velocity are one aircraft (the client has no constraint data).
+		int[] root = new int[n];
+		for (int i = 0; i < n; i++) root[i] = i;
+		for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) {
+			if (box[i] == null || box[j] == null || !box[i].intersects(box[j])) continue;
+			VaporCandidate a = CANDIDATES.get(i), b = CANDIDATES.get(j);
+			double tolerance = Math.max(5, .2 * Math.max(a.speed(), b.speed()));
+			if (a.velocity().distanceTo(b.velocity()) >= tolerance) continue;
+			root[find(root, i)] = find(root, j);
+		}
+		int max = VaporConfig.maxAircraft(), judged = 0;
+		boolean[] done = new boolean[n];
+		for (int i = 0; i < n; i++) {
+			int r = find(root, i);
+			if (done[r]) continue;
+			done[r] = true;
+			boolean wanted = judged < max;
+			for (int j = 0; j < n && !wanted; j++) if (find(root, j) == r && CANDIDATES.get(j).id() == pinned) wanted = true;
+			if (!wanted) continue;
+			VaporCandidate mainC = null;
+			double mainSize = -1;
+			List<VaporPart> parts = new ArrayList<>();
+			for (int j = 0; j < n; j++) {
+				if (find(root, j) != r) continue;
+				VaporCandidate c = CANDIDATES.get(j);
+				VaporPart p = PARTS.get(c.id());
+				parts.add(p);
+				double size = p.scan.lastBlocks > 0 ? p.scan.lastBlocks : box[j] == null ? 0 : box[j].getXsize() * box[j].getYsize() * box[j].getZsize() * 1e-6;
+				if (size > mainSize) { mainSize = size; mainC = c; }
+			}
+			if (VaporFrames.createLoaded()) contraptions(parts, now);
+			VaporAircraft a = AIRCRAFT.get(mainC.id());
+			VaporAircraft fresh = a != null ? a : new VaporAircraft(mainC.id());
+			fresh.parts.clear();
+			fresh.parts.addAll(parts);
+			fresh.main = PARTS.get(mainC.id());
+			if (!arrange(fresh)) continue;
+			if (a == null) AIRCRAFT.put(fresh.id, fresh);
+			judged++;
+			judge(fresh, mainC, now, speedOn);
 		}
 		WingScan.work(world, SCANS.values(), now);
 		Iterator<VaporAircraft> it = AIRCRAFT.values().iterator();
@@ -104,54 +155,203 @@ public final class VaporClient {
 				if (!a.visible() || now - a.seenTick > 200) it.remove();
 			}
 		}
+		PARTS.values().removeIf(p -> now - p.seenTick > 400);
 		SCANS.values().removeIf(s -> now - s.seenTick > 400);
 	}
 
-	private static void judge(VaporAircraft a, VaporCandidate c, WingScanEntry scan, long now, double speedOn) {
-		a.ship = c.ship();
-		a.scan = scan;
+	private static int find(int[] root, int i) {
+		while (root[i] != i) {
+			root[i] = root[root[i]];
+			i = root[i];
+		}
+		return i;
+	}
+
+	/** VAPOR-1b: adds the Create contraptions riding the aircraft's ships as parts, scanning them (block map, at once). */
+	private static void contraptions(List<VaporPart> parts, long now) {
+		int ships = parts.size();
+		for (int i = 0; i < ships; i++) {
+			VaporPart shipPart = parts.get(i);
+			ENTITIES.clear();
+			VaporContraptions.collect(world, shipPart.scan, ENTITIES);
+			for (Entity e : ENTITIES) {
+				long key = -((long) e.getId() + 1);
+				WingScanEntry scan = SCANS.computeIfAbsent(key, WingScanEntry::new);
+				VaporContraptions.track(e, scan, now);
+				VaporPart p = PARTS.computeIfAbsent(key, VaporPart::new);
+				p.ship = shipPart.ship;
+				p.contraption = e;
+				p.scan = scan;
+				p.seenTick = now;
+				if (scan.geometry != null) parts.add(p);
+			}
+		}
+	}
+
+	/**
+	 * Picks each part's drawing geometry and the aircraft's axes. One part: its own extraction, exactly as VAPOR-1. Several
+	 * (VAPOR-1b): up = the normal of the part with most wing cells; chord = the main ship's longer remaining extent; each part
+	 * re-extracted with those axes, the main split at its own middle, every other part one side (its tip outwards). False when
+	 * no part has wings yet.
+	 */
+	static boolean arrange(VaporAircraft a) {
+		for (VaporPart p : a.parts) p.frameOk = VaporFrames.frame(p, false, 1f, p.frame);
+		VaporPart main = a.main;
+		if (main == null || !main.frameOk) return false;
+		WingScanEntry ms = main.scan;
+		VaporPart.apply(main.frame, ms.sx * .5, ms.sy * .5, ms.sz * .5, a.centre);
+		if (a.parts.size() == 1) {
+			WingGeometry g = ms.geometry;
+			main.geometry = g;
+			main.madeVersion = -1;
+			if (g == null || g.isEmpty()) return false;
+			unit(main.frame, g.normalAxis, a.up);
+			unit(main.frame, g.chordAxis, a.chord);
+			unit(main.frame, g.spanAxis, a.span);
+			return true;
+		}
+		VaporPart ref = null;
+		int refAxis = -1;
+		float best = 0;
+		for (VaporPart p : a.parts) {
+			WingGeometry g = p.scan.geometry;
+			if (g == null || !p.frameOk) continue;
+			for (int ax = 0; ax < 3; ax++) {
+				float score = g.wingCells[ax] * (ax == 1 ? WingExtract.Y_PREFERENCE : 1f);
+				if (score > best) { best = score; ref = p; refAxis = ax; }
+			}
+		}
+		if (ref == null || best < WingExtract.MIN_PANEL_CELLS) return false;
+		unit(ref.frame, refAxis, a.up);
+		int mn = nearest(main.frame, a.up, -1);
+		int mc;
+		WingGeometry mg = ms.geometry;
+		if (mg != null && !mg.isEmpty() && mg.normalAxis == mn) {
+			mc = mg.chordAxis;
+		} else {
+			int p = (mn + 1) % 3, q = (mn + 2) % 3;
+			int[] size = {ms.sx, ms.sy, ms.sz};
+			mc = (size[p] >= size[q]) != a.swapped ? p : q;
+		}
+		unit(main.frame, mc, a.chord);
+		double d = dot(a.chord, a.up);
+		for (int k = 0; k < 3; k++) a.chord[k] -= a.up[k] * d;
+		normalise(a.chord);
+		a.span[0] = a.up[1] * a.chord[2] - a.up[2] * a.chord[1];
+		a.span[1] = a.up[2] * a.chord[0] - a.up[0] * a.chord[2];
+		a.span[2] = a.up[0] * a.chord[1] - a.up[1] * a.chord[0];
+		boolean any = false;
+		double[] axis = new double[3], c = new double[3];
+		for (VaporPart p : a.parts) {
+			WingScanEntry s = p.scan;
+			if (!p.frameOk || s.lastGrid == null) { p.geometry = null; continue; }
+			int pn = nearest(p.frame, a.up, -1);
+			unit(p.frame, pn, axis);
+			if (dot(axis, a.up) < 0) { p.geometry = null; continue; } // built upside down relative to the aircraft: not handled
+			int pc = nearest(p.frame, a.chord, pn), ps = 3 - pn - pc;
+			int tipward = 0;
+			if (p != main) {
+				VaporPart.apply(p.frame, s.sx * .5, s.sy * .5, s.sz * .5, c);
+				double side = (c[0] - a.centre[0]) * a.span[0] + (c[1] - a.centre[1]) * a.span[1] + (c[2] - a.centre[2]) * a.span[2];
+				unit(p.frame, ps, axis);
+				tipward = (side >= 0 ? 1 : -1) * (dot(axis, a.span) >= 0 ? 1 : -1);
+			}
+			if (p.madeVersion != s.version || p.madeNormal != pn || p.madeChord != pc || p.madeTipward != tipward) {
+				p.geometry = WingExtract.extractPart(s.lastGrid, pn, pc, tipward);
+				p.madeVersion = s.version;
+				p.madeNormal = pn;
+				p.madeChord = pc;
+				p.madeTipward = tipward;
+			}
+			if (p.geometry != null && !p.geometry.isEmpty()) any = true;
+		}
+		return any;
+	}
+
+	/** Local axis of frame {@code f} closest (by |cos|) to world direction {@code dir}, skipping {@code except}. */
+	private static int nearest(double[] f, double[] dir, int except) {
+		int best = -1;
+		double bestDot = -1;
+		double[] u = new double[3];
+		for (int a = 0; a < 3; a++) {
+			if (a == except) continue;
+			unit(f, a, u);
+			double d = Math.abs(dot(u, dir));
+			if (d > bestDot) { bestDot = d; best = a; }
+		}
+		return best;
+	}
+
+	private static void unit(double[] f, int a, double[] out) {
+		for (int k = 0; k < 3; k++) out[k] = VaporPart.axis(f, a, k);
+		normalise(out);
+	}
+
+	private static void normalise(double[] v) {
+		double l = Math.sqrt(dot(v, v));
+		if (l > 1e-9) for (int k = 0; k < 3; k++) v[k] /= l;
+	}
+
+	private static double dot(double[] a, double[] b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+	private static void judge(VaporAircraft a, VaporCandidate c, long now, double speedOn) {
 		a.seenTick = now;
 		a.active = true;
-		WingGeometry g = scan.geometry;
-		Quaterniond rot = VsPhysics.rotation(c.ship());
-		Vector3d up = rot.transform(unit(g.normalAxis)), chord = rot.transform(unit(g.chordAxis));
 		Vec3 v = c.velocity(), w = VsPhysics.angularVelocity(c.ship());
-		double along = v.x * chord.x + v.y * chord.y + v.z * chord.z;
+		double along = v.x * a.chord[0] + v.y * a.chord[1] + v.z * a.chord[2];
 		if (Math.abs(along) > 1) a.nose = along > 0 ? 1 : -1;
 		// Card §7: a short, wide aircraft has its chord judged on the wrong axis; flying sideways for 2 s says so.
-		Vector3d spanDir = rot.transform(unit(g.spanAxis));
-		double sideways = Math.abs(v.x * spanDir.x + v.y * spanDir.y + v.z * spanDir.z);
+		double sideways = Math.abs(v.x * a.span[0] + v.y * a.span[1] + v.z * a.span[2]);
 		a.spanwiseTicks = c.speed() >= .5 * speedOn && sideways > Math.abs(along) ? a.spanwiseTicks + 1 : 0;
-		if (a.spanwiseTicks >= 40 && !scan.swapPending) {
-			scan.swapPending = true;
+		if (a.spanwiseTicks >= 40) {
 			a.spanwiseTicks = 0;
-			WingScan.LOG.info("[VAPOR] ship {} flies along its span axis {}: re-extracting with chord and span exchanged", a.id, WingScan.axis(g.spanAxis));
+			if (a.parts.size() == 1) a.main.scan.swapPending = true;
+			else a.swapped = !a.swapped;
+			WingScan.LOG.info("[VAPOR] aircraft {} flies along its span: re-extracting with chord and span exchanged", a.id);
 		}
-		a.ux = up.x; a.uy = up.y; a.uz = up.z;
 		a.wx = w.x; a.wy = w.y; a.wz = w.z;
-		double n = VaporCondition.loadFactor(v.x, v.y, v.z, w.x, w.y, w.z, up.x, up.y, up.z, VaporCondition.G);
+		double n = VaporCondition.loadFactor(v.x, v.y, v.z, w.x, w.y, w.z, a.up[0], a.up[1], a.up[2], VaporCondition.G);
 		if (now - a.altitudeTick >= 10) {
 			a.altitudeTick = now;
 			VaporAltitude.sample(world, c.pos().x, c.pos().y, c.pos().z, a);
 		}
 		VaporCondition.step(a.state, n, c.speed(), a.state.clearance, a.state.heightAboveSea, a.overworld, speedOn,
 				VaporConfig.altitudeFade(), DT);
-		float[] p = new float[3];
-		for (WingPanel panel : g.panels) {
-			if (panel == null) continue;
-			VaporTrail t = a.trails[panel.side];
-			t.prune(now);
-			if (a.state.tip <= .02) continue;
-			g.local(panel.tip.top, panel.tip.chord(a.nose), panel.tip.span, p);
-			Vec3 world = VsPhysics.pointToWorld(c.ship(), new Vec3(scan.minX + p[0], scan.minY + p[1], scan.minZ + p[2]), false);
-			if (world == null) continue;
-			float tip = (float) a.state.tip;
-			t.push(world.x, world.y, world.z, now, (float) (.6 + (2.5 - .6) * tip), tip);
+		double[] axis = new double[3];
+		for (VaporPart p : a.parts) {
+			if (p.geometry == null || p.geometry.isEmpty()) continue;
+			unit(p.frame, p.geometry.chordAxis, axis);
+			p.nose = dot(axis, a.chord) >= 0 ? a.nose : -a.nose;
 		}
-	}
-
-	static Vector3d unit(int axis) {
-		return new Vector3d(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+		double[] far = {-1, -1};
+		a.tipPart[0] = a.tipPart[1] = null;
+		a.tipPanel[0] = a.tipPanel[1] = null;
+		double[][] tipAt = new double[2][3];
+		float[] local = new float[3];
+		boolean single = a.parts.size() == 1;
+		for (VaporPart p : a.parts) {
+			WingGeometry g = p.geometry;
+			if (g == null || g.isEmpty() || !p.frameOk) continue;
+			for (WingPanel panel : g.panels) {
+				if (panel == null) continue;
+				g.local(panel.tip.top, panel.tip.chord(p.nose), panel.tip.span, local);
+				VaporPart.apply(p.frame, local[0], local[1], local[2], P);
+				double d = (P[0] - a.centre[0]) * a.span[0] + (P[1] - a.centre[1]) * a.span[1] + (P[2] - a.centre[2]) * a.span[2];
+				int side = single ? panel.side : d < 0 ? 0 : 1;
+				if (Math.abs(d) <= far[side]) continue;
+				far[side] = Math.abs(d);
+				a.tipPart[side] = p;
+				a.tipPanel[side] = panel;
+				System.arraycopy(P, 0, tipAt[side], 0, 3);
+			}
+		}
+		float tip = (float) a.state.tip;
+		for (int side = 0; side < 2; side++) {
+			VaporTrail t = a.trails[side];
+			t.prune(now);
+			if (tip <= .02 || a.tipPart[side] == null) continue;
+			t.push(tipAt[side][0], tipAt[side][1], tipAt[side][2], now, (float) (.6 + (2.5 - .6) * tip), tip);
+		}
 	}
 
 	@SubscribeEvent
@@ -178,13 +378,20 @@ public final class VaporClient {
 				var out = MESH.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 				VaporPreviewMesh mesh = VaporPreviewMesh.begin(out, mat, cam, pack);
 				for (VaporAircraft a : AIRCRAFT.values()) {
-					if (!a.visible() || a.scan == null || a.scan.geometry == null || a.scan.geometry.isEmpty()) continue;
+					if (!a.visible()) continue;
 					mesh.light(light(a, partial));
-					boolean framed = a.active && (a.state.sheet > .005 || a.state.tip > .02) && mesh.frame(a.ship, a.scan);
-					if (framed && a.state.sheet > .005) mesh.sheet(a.scan.geometry, a.nose, (float) a.state.sheet * gain);
-					boolean head = framed && a.state.tip > .02;
-					for (WingPanel panel : a.scan.geometry.panels) {
-						if (panel != null) mesh.trail(a.trails[panel.side], head ? panel : null, a.scan.geometry, a.nose, now, gain);
+					if (a.active && a.state.sheet > .005) {
+						for (VaporPart p : a.parts) {
+							if (p.geometry == null || p.geometry.isEmpty() || !VaporFrames.frame(p, true, partial, RF)) continue;
+							mesh.setFrame(RF);
+							mesh.sheet(p.geometry, p.nose, (float) a.state.sheet * gain);
+						}
+					}
+					for (int side = 0; side < 2; side++) {
+						VaporPart tp = a.tipPart[side];
+						boolean head = a.active && a.state.tip > .02 && tp != null && tp.geometry != null && VaporFrames.frame(tp, true, partial, RF);
+						if (head) mesh.setFrame(RF);
+						mesh.trail(a.trails[side], head ? a.tipPanel[side] : null, head ? tp.geometry : null, head ? tp.nose : 1, now, gain);
 					}
 				}
 				MESH.drawIfBuilding();
@@ -202,11 +409,10 @@ public final class VaporClient {
 				RenderSystem.lineWidth(2f);
 				var out = DEBUG_MESH.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
 				VaporPreviewMesh mesh = VaporPreviewMesh.begin(out, mat, cam, false);
-				for (Object ship : VsPhysics.allShips(world)) {
-					WingScanEntry s = SCANS.get(VsPhysics.shipId(ship));
-					if (s == null || s.geometry == null || s.geometry.isEmpty() || !mesh.frame(ship, s)) continue;
-					VaporAircraft a = AIRCRAFT.get(s.id);
-					mesh.debug(s.geometry, a == null ? 1 : a.nose);
+				for (VaporPart p : PARTS.values()) {
+					if (p.geometry == null || p.geometry.isEmpty() || !VaporFrames.frame(p, true, partial, RF)) continue;
+					mesh.setFrame(RF);
+					mesh.debug(p.geometry, p.nose);
 				}
 				DEBUG_MESH.drawIfBuilding();
 			} finally {
@@ -218,9 +424,7 @@ public final class VaporClient {
 
 	/** Brightness 0..1 of the air the aircraft is in: block light, or sky light dimmed by the time of day and weather. */
 	private static float light(VaporAircraft a, float partial) {
-		Vec3 p = a.ship == null ? null : VsPhysics.worldPos(a.ship);
-		if (p == null) return 1f;
-		int packed = LevelRenderer.getLightColor(world, BlockPos.containing(p));
+		int packed = LevelRenderer.getLightColor(world, BlockPos.containing(a.centre[0], a.centre[1], a.centre[2]));
 		float block = LightTexture.block(packed) / 15f, sky = LightTexture.sky(packed) / 15f * world.getSkyDarken(partial);
 		return Math.max(.12f, Math.max(block, sky));
 	}
@@ -230,13 +434,13 @@ public final class VaporClient {
 		if (!debug || world == null || !VaporConfig.enabled()) return;
 		VaporAircraft a = focus();
 		String line;
-		if (a == null || a.scan == null || a.scan.geometry == null) {
+		if (a == null || a.main == null) {
 			line = "[VAPOR] 无飞机";
 		} else {
 			VaporState s = a.state;
-			line = String.format(Locale.ROOT, "V %.1f  n %.2f  离地 %s  雾幕 %.2f  翼尖 %.2f  翼面格 %d  扫描 %.2fms/%dt",
+			line = String.format(Locale.ROOT, "V %.1f  n %.2f  离地 %s  雾幕 %.2f  翼尖 %.2f  翼面格 %d  部件 %d  扫描 %.2fms/%dt",
 					s.speed, s.n, Double.isInfinite(s.clearance) ? "∞" : String.format(Locale.ROOT, "%.1f", s.clearance), s.sheet, s.tip,
-					a.scan.geometry.totalArea(), a.scan.lastScanMs, a.scan.lastScanTicks);
+					a.area(), a.parts.size(), a.main.scan.lastScanMs, a.main.scan.lastScanTicks);
 		}
 		e.getGuiGraphics().drawString(Minecraft.getInstance().font, line, 4, 4, 0xFFFFFF, true);
 	}
@@ -246,21 +450,27 @@ public final class VaporClient {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player != null) {
 			Object riding = VsPhysics.entityShip(mc.player);
-			VaporAircraft a = riding == null ? null : AIRCRAFT.get(VsPhysics.shipId(riding));
+			VaporAircraft a = riding == null ? null : of(VsPhysics.shipId(riding));
 			if (a != null) return a;
 		}
-		VaporAircraft p = AIRCRAFT.get(pinned);
+		VaporAircraft p = of(pinned);
 		if (p != null) return p;
 		VaporAircraft best = null;
 		double bestD = Double.MAX_VALUE;
 		Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
 		for (VaporAircraft a : AIRCRAFT.values()) {
-			Vec3 pos = a.ship == null ? null : VsPhysics.worldPos(a.ship);
-			if (pos == null) continue;
-			double d = pos.distanceToSqr(cam);
+			double d = cam.distanceToSqr(a.centre[0], a.centre[1], a.centre[2]);
 			if (d < bestD) { bestD = d; best = a; }
 		}
 		return best;
+	}
+
+	/** The aircraft a ship belongs to (as its main ship or as one of its parts), or null. */
+	static VaporAircraft of(long shipId) {
+		VaporAircraft a = AIRCRAFT.get(shipId);
+		if (a != null) return a;
+		for (VaporAircraft x : AIRCRAFT.values()) for (VaporPart p : x.parts) if (p.key == shipId) return x;
+		return null;
 	}
 
 	@SubscribeEvent
@@ -273,8 +483,10 @@ public final class VaporClient {
 
 	static void clear() {
 		SCANS.clear();
+		PARTS.clear();
 		AIRCRAFT.clear();
 		CANDIDATES.clear();
+		ENTITIES.clear();
 		pinned = 0;
 		world = null;
 	}

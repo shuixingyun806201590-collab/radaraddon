@@ -1,21 +1,33 @@
 package com.yourname.radaraddon.client.vapor;
 
-/** VAPOR-1: one judged aircraft (a VS ship with wings): its state, attitude read-out and tip trails. Plain mutable data. */
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * VAPOR-1 / 1b: one judged aircraft: one VS ship, or several touching VS ships moving together plus the Create contraptions on
+ * them (VAPOR-1b). Keyed by its main ship (most blocks). Holds the smoothed state, the aircraft's axes in world (tick), the
+ * tips picked this tick and the two tip trails (0 = left, 1 = right of the main ship's span). Plain mutable data.
+ */
 public final class VaporAircraft {
 	public final long id;
-	/** The VS ship object, refreshed every tick (render reads its render transform). */
-	Object ship;
-	WingScanEntry scan;
+	final List<VaporPart> parts = new ArrayList<>();
+	VaporPart main;
 	final VaporState state = new VaporState();
 	final VaporTrail[] trails = {new VaporTrail(), new VaporTrail()};
-	/** +1: the nose is towards +chord in ship space (from the velocity), -1 the other way. */
+	/** +1: the nose is towards the aircraft's chord direction {@link #chord}, -1 the other way. */
 	int nose = 1;
 	boolean overworld = true, active;
 	/** Not Long.MIN_VALUE: {@code now - altitudeTick} must not overflow. */
 	long altitudeTick = -1_000_000L, seenTick;
-	/** Ticks in a row the velocity ran more along the span axis than the chord axis (card §7: chord judged wrong). */
+	double wx, wy, wz;
+	/** Unit up (wing normal), chord and span (up × chord... see VaporClient#arrange) in world, and the main ship's centre. */
+	final double[] up = new double[3], chord = new double[3], span = new double[3], centre = new double[3];
+	/** Ticks in a row the velocity ran more along the span than the chord (card §7: chord judged wrong). */
 	int spanwiseTicks;
-	double ux, uy = 1, uz, wx, wy, wz;
+	/** Multi-part aircraft: chord and span of the main ship exchanged (card §7). */
+	boolean swapped;
+	final VaporPart[] tipPart = new VaporPart[2];
+	final WingPanel[] tipPanel = new WingPanel[2];
 
 	VaporAircraft(long id) {
 		this.id = id;
@@ -23,5 +35,11 @@ public final class VaporAircraft {
 
 	boolean visible() {
 		return state.sheet > .005 || trails[0].count > 0 || trails[1].count > 0;
+	}
+
+	int area() {
+		int n = 0;
+		for (VaporPart p : parts) if (p.geometry != null && !p.geometry.isEmpty()) n += p.geometry.totalArea();
+		return n;
 	}
 }

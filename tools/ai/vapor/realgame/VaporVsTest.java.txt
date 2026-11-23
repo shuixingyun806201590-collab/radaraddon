@@ -44,9 +44,10 @@ public final class VaporVsTest {
 	private static long start = -1, due;
 	private static int step;
 	private static boolean finished;
-	static final String[] NAMES = {"A-block-plane", "B-trapdoor-plane", "C-big-plane", "D-block-ship", "E-plane-after-disable"};
+	static final String[] NAMES = {"A-block-plane", "F-fuselage", "F-left-wing", "F-right-wing", "G-plane-with-bearing-wing"};
 	static final ServerShip[] SHIPS = new ServerShip[5];
 	static final VaporVsFlight[] FLIGHTS = new VaporVsFlight[5];
+	private static BlockPos bearingAt;
 	/** Camera: follow ship index (chase offset in the ship's frame) or -1 = fixed. */
 	private static volatile int follow = -1;
 	private static Vec3 chase = new Vec3(0, 12, -22), fixedEye, fixedLook;
@@ -88,22 +89,76 @@ public final class VaporVsTest {
 		set.add(p.getX(), p.getY(), p.getZ());
 	}
 
-	private static void build(ServerLevel l, int i, BlockPos o) {
-		DenseBlockPosSet set = new DenseBlockPosSet();
-		switch (i) {
-			case 0, 4 -> plane(set, l, o, Blocks.BLUE_CONCRETE.defaultBlockState());
-			case 1 -> plane(set, l, o, Blocks.IRON_TRAPDOOR.defaultBlockState());
-			case 2 -> bigPlane(set, l, o);
-			default -> {
-				for (int x = 0; x < 8; x++) for (int y = 0; y < 6; y++) for (int z = 0; z < 20; z++) put(set, l, o, x, y, z, Blocks.STONE_BRICKS.defaultBlockState());
-			}
-		}
-		ServerShip made = ShipAssemblyKt.createNewShipWithBlocks(o.offset(9, 1, 10), set, l);
-		VaporVsFlight f = new VaporVsFlight();
+	private static ServerShip assemble(ServerLevel l, DenseBlockPosSet set, BlockPos centre, int i, VaporVsFlight f) {
+		ServerShip made = ShipAssemblyKt.createNewShipWithBlocks(centre, set, l);
 		made.setTransformProvider(f);
 		SHIPS[i] = made;
 		FLIGHTS[i] = f;
 		say(String.format(Locale.ROOT, "built %s: VS ship %d, %d blocks", NAMES[i], made.getId(), set.size()));
+		return made;
+	}
+
+	/** A: one-ship block plane (VAPOR-1 regression). */
+	private static void buildA(ServerLevel l, BlockPos o) {
+		DenseBlockPosSet set = new DenseBlockPosSet();
+		plane(set, l, o, Blocks.BLUE_CONCRETE.defaultBlockState());
+		assemble(l, set, o.offset(9, 1, 10), 0, new VaporVsFlight());
+	}
+
+	/** F: the same plane as three VS ships (fuselage + tail, left wing, right wing), flown as one rigid body. */
+	private static void buildF(ServerLevel l, BlockPos o) {
+		BlockState body = Blocks.GRAY_CONCRETE.defaultBlockState(), fin = Blocks.RED_CONCRETE.defaultBlockState(), wing = Blocks.LIGHT_BLUE_CONCRETE.defaultBlockState();
+		DenseBlockPosSet f = new DenseBlockPosSet(), left = new DenseBlockPosSet(), right = new DenseBlockPosSet();
+		for (int x = 8; x <= 10; x++) for (int y = 0; y <= 2; y++) for (int z = 0; z <= 19; z++) put(f, l, o, x, y, z, body);
+		for (int y = 3; y <= 6; y++) for (int z = 0; z <= 3; z++) put(f, l, o, 9, y, z, fin);
+		for (int x = 5; x <= 13; x++) for (int z = 0; z <= 1; z++) if (x < 8 || x > 10) put(f, l, o, x, 1, z, fin);
+		for (int x = 0; x <= 7; x++) for (int z = 8; z <= 11; z++) put(left, l, o, x, 0, z, wing);
+		for (int x = 11; x <= 18; x++) for (int z = 8; z <= 11; z++) put(right, l, o, x, 0, z, wing);
+		VaporVsFlight lead = new VaporVsFlight();
+		ServerShip fs = assemble(l, f, o.offset(9, 1, 10), 1, lead);
+		Vector3dc c0 = fs.getTransform().getPositionInWorld();
+		ServerShip ls = ShipAssemblyKt.createNewShipWithBlocks(o.offset(4, 0, 10), left, l);
+		ServerShip rs = ShipAssemblyKt.createNewShipWithBlocks(o.offset(15, 0, 10), right, l);
+		for (int k = 0; k < 2; k++) {
+			ServerShip w = k == 0 ? ls : rs;
+			Vector3d off = new Vector3d(w.getTransform().getPositionInWorld()).sub(c0);
+			VaporVsFlight fw = new VaporVsFlight(lead, off);
+			w.setTransformProvider(fw);
+			SHIPS[2 + k] = w;
+			FLIGHTS[2 + k] = fw;
+			say(String.format(Locale.ROOT, "built %s: VS ship %d, offset %s", NAMES[2 + k], w.getId(), off));
+		}
+	}
+
+	/** G: one-ship plane whose right wing stands in front of a Create mechanical bearing (made a contraption later). */
+	private static void buildG(ServerLevel l, BlockPos o) {
+		BlockState body = Blocks.GRAY_CONCRETE.defaultBlockState(), fin = Blocks.RED_CONCRETE.defaultBlockState(), wing = Blocks.BLUE_CONCRETE.defaultBlockState();
+		DenseBlockPosSet set = new DenseBlockPosSet();
+		for (int x = 8; x <= 10; x++) for (int y = 0; y <= 2; y++) for (int z = 0; z <= 19; z++) put(set, l, o, x, y, z, body);
+		for (int y = 3; y <= 6; y++) for (int z = 0; z <= 3; z++) put(set, l, o, 9, y, z, fin);
+		for (int x = 0; x <= 7; x++) for (int z = 8; z <= 11; z++) put(set, l, o, x, 0, z, wing);
+		BlockState bearing = com.simibubi.create.AllBlocks.MECHANICAL_BEARING.getDefaultState()
+				.setValue(net.minecraft.world.level.block.DirectionalBlock.FACING, net.minecraft.core.Direction.EAST);
+		put(set, l, o, 11, 0, 9, bearing);
+		for (int x = 12; x <= 18; x++) for (int z = 8; z <= 11; z++) put(set, l, o, x, 0, z, Blocks.YELLOW_CONCRETE.defaultBlockState());
+		assemble(l, set, o.offset(9, 1, 10), 4, new VaporVsFlight());
+	}
+
+	/** Glues G's right wing and assembles the bearing in the shipyard: the wing becomes a Create contraption on the ship. */
+	private static void contraptionG(ServerLevel l) {
+		ServerShip s = SHIPS[4];
+		org.joml.primitives.AABBic box = s.getShipAABB();
+		if (box == null) { say("G: no ship AABB yet"); return; }
+		BlockPos min = new BlockPos(box.minX(), box.minY(), box.minZ());
+		BlockPos b = min.offset(11, 0, 9);
+		bearingAt = b;
+		var be = l.getBlockEntity(b);
+		say("G: shipyard min " + min.toShortString() + ", bearing at " + b.toShortString() + " = " + l.getBlockState(b) + ", BE " + be);
+		if (!(be instanceof com.simibubi.create.content.contraptions.bearing.MechanicalBearingBlockEntity mb)) return;
+		net.minecraft.world.phys.AABB glue = new net.minecraft.world.phys.AABB(min.offset(12, 0, 8)).minmax(new net.minecraft.world.phys.AABB(min.offset(18, 0, 11)));
+		l.addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(l, glue));
+		mb.assemble();
+		say("G: bearing assembled, running " + mb.isRunning() + ", block at the wing root now " + l.getBlockState(min.offset(12, 0, 9)));
 	}
 
 	private static void command(String c) {
@@ -193,6 +248,12 @@ public final class VaporVsTest {
 	}
 
 	@SubscribeEvent
+	public static void onServerTick(TickEvent.ServerTickEvent e) {
+		if (!ON || e.phase != TickEvent.Phase.START) return;
+		for (VaporVsFlight f : FLIGHTS) if (f != null) f.advance();
+	}
+
+	@SubscribeEvent
 	public static void onTick(TickEvent.ClientTickEvent e) {
 		if (!ON || e.phase != TickEvent.Phase.END) return;
 		Minecraft mc = Minecraft.getInstance();
@@ -234,52 +295,32 @@ public final class VaporVsTest {
 				case 0 -> {
 					server.execute(() -> {
 						ServerLevel l = server.overworld();
-						build(l, 0, new BlockPos(0, Y, 40));
-						build(l, 1, new BlockPos(30, Y, 40));
-						build(l, 2, new BlockPos(-90, Y, 40));
-						build(l, 3, new BlockPos(70, Y, 40));
+						buildA(l, new BlockPos(0, Y, 40));
+						buildF(l, new BlockPos(0, Y, -40));
+						buildG(l, new BlockPos(40, Y, -40));
 					});
-					fixedEye = new Vec3(25, Y + 22, 18);
-					fixedLook = new Vec3(25, Y, 50);
+					fixedEye = new Vec3(30, Y + 30, -70);
+					fixedLook = new Vec3(30, Y, -30);
 					step++;
 				}
-				case 1 -> at(t, 8, () -> clientCommand("radar_vapor debug on"));
-				case 2 -> at(t, 14, () -> shoot("s1-debug-static-A-B"));
-				case 3 -> at(t, 15, () -> { here(0); here(1); here(3); });
-				case 4 -> at(t, 16, () -> { here(2); fixedEye = new Vec3(-60, Y + 45, 20); fixedLook = new Vec3(-60, Y, 64); });
-				case 5 -> at(t, 22, () -> { shoot("s2-debug-static-C"); here(2); });
-				case 6 -> at(t, 23, () -> { clientCommand("radar_vapor debug off"); follow = 0; fly(0, VaporVsFlight.TURN, 60, 4); });
-				case 7 -> at(t, 27, () -> here(0));
-				case 8 -> at(t, 29, () -> shoot("s3-turn-n4-A"));
-				case 9 -> at(t, 30, () -> { chase = new Vec3(0, 14, -4); });
-				case 10 -> at(t, 31, () -> shoot("s3b-turn-n4-A-top"));
-				case 11 -> at(t, 32, () -> { chase = new Vec3(0, 12, -22); clientCommand("radar_vapor debug on"); });
-				case 12 -> at(t, 34, () -> { shoot("s4-turn-n4-A-debug"); here(0); });
-				case 13 -> at(t, 35, () -> { clientCommand("radar_vapor debug off"); fly(0, VaporVsFlight.STRAIGHT, 60, 1); });
-				case 14 -> at(t, 37, () -> { shoot("s5-level-n1-A"); here(0); });
-				case 15 -> at(t, 38, () -> fly(0, VaporVsFlight.TURN, 100, 4));
-				case 16 -> at(t, 43, () -> { here(0); shootTwo("s6-turn-100bps-pair"); });
-				case 17 -> at(t, 44, () -> { fly(0, VaporVsFlight.HOLD, 0, 1); park(3); });
-				case 18 -> at(t, 48, () -> { follow = 3; chase = new Vec3(0, 14, -26); fly(3, VaporVsFlight.TURN, 60, 4); });
-				case 19 -> at(t, 53, () -> { shoot("s7-block-ship-turn-D"); here(3); });
-				case 20 -> at(t, 54, () -> { fly(3, VaporVsFlight.HOLD, 0, 1); park(1); });
-				case 21 -> at(t, 58, () -> { follow = 1; chase = new Vec3(0, 12, -22); fly(1, VaporVsFlight.TURN, 60, 4); });
-				case 22 -> at(t, 63, () -> { shoot("s8-turn-n4-B-trapdoor"); here(1); });
-				case 23 -> at(t, 64, () -> { fly(1, VaporVsFlight.HOLD, 0, 1); park(2); });
-				case 24 -> at(t, 68, () -> { follow = 2; chase = new Vec3(0, 40, -50); fly(2, VaporVsFlight.TURN, 60, 4); });
-				case 25 -> at(t, 72, () -> here(2));
-				case 26 -> at(t, 76, () -> { shoot("s10-turn-n4-C-big"); here(2); });
-				case 27 -> at(t, 77, () -> {
-					fly(2, VaporVsFlight.HOLD, 0, 1);
-					VaporConfig.ENABLED.set(false);
-					say("ENABLED=false from here: no [VAPOR] scan lines may follow");
-					server.execute(() -> build(server.overworld(), 4, new BlockPos(20, Y, 0)));
-					follow = -1; fixedEye = new Vec3(29, Y + 20, -20); fixedLook = new Vec3(29, Y, 10);
-				});
-				case 28 -> at(t, 80, () -> { follow = 4; fly(4, VaporVsFlight.TURN, 60, 4); });
-				case 29 -> at(t, 86, () -> { shoot("s9-disabled-E"); here(4); });
+				case 1 -> at(t, 5, () -> server.execute(() -> contraptionG(server.overworld())));
+				case 2 -> at(t, 8, () -> clientCommand("radar_vapor debug on"));
+				case 3 -> at(t, 14, () -> shoot("b1-debug-static-F-G"));
+				case 4 -> at(t, 15, () -> { here(1); here(4); });
+				case 5 -> at(t, 16, () -> { clientCommand("radar_vapor debug off"); follow = 1; fly(1, VaporVsFlight.TURN, 60, 4); });
+				case 6 -> at(t, 22, () -> { shoot("b2-turn-n4-F-three-ships"); here(1); });
+				case 7 -> at(t, 23, () -> clientCommand("radar_vapor debug on"));
+				case 8 -> at(t, 25, () -> shoot("b3-turn-n4-F-debug"));
+				case 9 -> at(t, 26, () -> { clientCommand("radar_vapor debug off"); fly(1, VaporVsFlight.HOLD, 0, 1); park(4); });
+				case 10 -> at(t, 30, () -> { follow = 4; fly(4, VaporVsFlight.TURN, 60, 4); });
+				case 11 -> at(t, 36, () -> { shoot("b4-turn-n4-G-contraption-wing"); here(4); });
+				case 12 -> at(t, 37, () -> clientCommand("radar_vapor debug on"));
+				case 13 -> at(t, 39, () -> shoot("b5-turn-n4-G-debug"));
+				case 14 -> at(t, 40, () -> { clientCommand("radar_vapor debug off"); fly(4, VaporVsFlight.HOLD, 0, 1); park(0); });
+				case 15 -> at(t, 44, () -> { follow = 0; fly(0, VaporVsFlight.TURN, 60, 4); });
+				case 16 -> at(t, 50, () -> { shoot("b6-regression-A-turn-n4"); here(0); });
 				default -> {
-					if (t < 88) return;
+					if (t < 52) return;
 					for (int i = 0; i < FLIGHTS.length; i++) if (FLIGHTS[i] != null) say(NAMES[i] + " transform provider calls " + FLIGHTS[i].calls);
 					say("VAPOR_VS done");
 					finished = true;

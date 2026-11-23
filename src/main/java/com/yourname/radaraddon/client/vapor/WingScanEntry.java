@@ -22,6 +22,9 @@ public final class WingScanEntry {
 	/** Card §7: chord and span exchanged (the ship flies along its shorter horizontal extent); a re-scan applying it is due. */
 	public boolean swapped, swapPending;
 	public int previousBlocks;
+	/** VAPOR-1b: the last finished grid (parts re-extract it with the aircraft's axes) and a counter of finished scans. */
+	public WingGrid lastGrid;
+	public int version;
 
 	public WingScanEntry(long id) {
 		this.id = id;

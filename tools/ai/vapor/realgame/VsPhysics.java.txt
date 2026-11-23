@@ -49,6 +49,10 @@ public final class VsPhysics {
 		AABBic b = ship instanceof Ship s ? s.getShipAABB() : null;
 		return b == null ? null : new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
 	}
+	public static AABB worldBounds(Object ship) {
+		org.joml.primitives.AABBdc b = ship instanceof Ship s ? s.getWorldAABB() : null;
+		return b == null ? null : new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+	}
 	public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render) {
 		if (ship == null || local == null) return null;
 		Vector3d v = transform(ship, render).getShipToWorld().transformPosition(new Vector3d(local.x, local.y, local.z));
