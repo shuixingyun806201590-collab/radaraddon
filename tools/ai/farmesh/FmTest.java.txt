@@ -185,6 +185,18 @@ public final class FmTest {
 			} catch (Throwable t) {
 				say("setMesh failed " + t);
 			}
+			// -Dfm.debug=1|2: the mesh's debug mode (1 full light, 2 no texture), as /radar_farmesh debug N
+			int dbg = Integer.getInteger("fm.debug", 0);
+			if (dbg != 0) {
+				try {
+					java.lang.reflect.Field f = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundMeshBuild").getDeclaredField("debug");
+					f.setAccessible(true);
+					f.setInt(null, dbg);
+					say("debug " + dbg);
+				} catch (Throwable ex) {
+					say("debug failed " + ex);
+				}
+			}
 			camera = new net.minecraft.world.entity.decoration.ArmorStand(mc.level, X, 200, Z);
 			mc.setCameraEntity(camera);
 			step = 0;
