@@ -25,6 +25,7 @@ public final class BreadHmgFire {
 	private static boolean warned;
 	static final float SHAKE = 0.12F;
 	static final int SHAKE_TICKS = 2;
+	private static final String K_BLOCKED_HINT = "radaraddon_hmg_blocked_hint";
 
 	private BreadHmgFire() {}
 
@@ -42,7 +43,14 @@ public final class BreadHmgFire {
 			ServerPlayer shooter = mounted && level.getEntity(gun.operator()) instanceof ServerPlayer sp ? sp : null;
 			// BREAD-HMG-2 (user 11-23, option B): a real CBC autocannon round; refused when the own hull is in the line
 			BreadHmgCbcRound.Result shot = BreadHmgCbcRound.fire(level, pose[0], pose[1], VsPhysics.shipId(ship), shooter);
-			if (shot != BreadHmgCbcRound.Result.FIRED) return false;
+			if (shot != BreadHmgCbcRound.Result.FIRED) {
+				// review 11-23: a refused shot is not silent for the gunner (throttled, once a second)
+				if (shot == BreadHmgCbcRound.Result.BLOCKED && shooter != null && level.getGameTime() - shooter.getPersistentData().getLong(K_BLOCKED_HINT) >= 20) {
+					shooter.getPersistentData().putLong(K_BLOCKED_HINT, level.getGameTime());
+					shooter.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.radaraddon.hmg_blocked_by_hull"), true);
+				}
+				return false;
+			}
 			if (!mounted) {
 				ItemStack stack = gun.ammoStack();
 				if (stack.getItem() == MianbaosModernwarfareModItems.MACHINEGUN_NORMAL_AMMUNITION.get()) {

@@ -3468,6 +3468,7 @@
   "item.radaraddon.machinegun_normal_ammunitioncreate": "§5Machinegun Normal Ammunition (create)",
   "entity.radaraddon.gun_turrettanshe": "Machinegun round",
   "entity.radaraddon.bread_hmg_bullet": "Machinegun round",
+  "message.radaraddon.hmg_blocked_by_hull": "Own hull in the line of fire",
   "gui.radaraddon.heavymachinegungui.button_firing": "FIRING FLASH",
   "gui.radaraddon.heavymachinegungui.label_ammo": "AMMO",
   "key.radaraddon.bread_hmg_reload": "Heavy machine gun: reload"
