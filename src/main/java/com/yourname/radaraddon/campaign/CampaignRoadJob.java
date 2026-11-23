@@ -66,7 +66,7 @@ final class CampaignRoadJob {
         if (thread != null || done) return;
         if (debtNanos > 0) { debtNanos -= MAIN_BUDGET_NS; return; }   // pay back the last overrun: this tick plans nothing
         long t0 = System.nanoTime();
-        try { if (planner.step(MAIN_SLICE_NS)) done = true; }
+        try { if (planner.holdSlice(true).step(MAIN_SLICE_NS)) done = true; }
         catch (RuntimeException t) { failed = true; error = t.toString(); done = true; RadarAddonMod.LOGGER.error("Campaign road planning for zone {} failed", zone, t); }
         debtNanos += Math.max(0L, System.nanoTime() - t0 - MAIN_BUDGET_NS);
     }

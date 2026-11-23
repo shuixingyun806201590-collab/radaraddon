@@ -1,7 +1,5 @@
 package com.yourname.radaraddon.campaign.road;
 
-import java.util.HashMap;
-
 /**
  * Per-job terrain memo: one generator column per distinct (x, z), shared by the coarse grid, the fine grid and the profile
  * samples (cell centres reappear as densified waypoints). A probe costs a noise column (RD-2 measured ≈ 2.5 ms on vanilla
@@ -15,9 +13,31 @@ public final class RoadHeights {
 
     /** Column memo shared between the grids of one job. Counters are read by the server thread for /campaign roads status. */
     public static final class Columns {
-        final HashMap<Long, int[]> memo = new HashMap<>();
+        final RoadColumnMemo memo = new RoadColumnMemo();
         volatile int probes;
         volatile long probeNanos;
+        /**
+         * CAMP-PERF B: ns (System.nanoTime) after which no new column is fetched; Long.MAX_VALUE: none. Set by the planner only
+         * around a router's step (which takes {@link OutOfTime} back); a fetch that would end past it, by this job's average, is
+         * not begun, unless it is the first of the slice (so that a job always gets on).
+         */
+        long deadline = Long.MAX_VALUE;
+        boolean fetchedThisSlice;
+    }
+
+    /** A column was needed after the slice's deadline: the router puts back what it was doing; the planner ends the slice. */
+    public static final class OutOfTime extends RuntimeException {
+        static final OutOfTime ONE = new OutOfTime();
+
+        private OutOfTime() {
+            super("road slice out of time", null, false, false);
+        }
+    }
+
+    /** Planner: fetches after `deadline` are refused (see {@link Columns#deadline}); Long.MAX_VALUE lifts it. */
+    public void deadline(long deadline) {
+        columns.deadline = deadline;
+        columns.fetchedThisSlice = false;
     }
 
     public RoadHeights(RoadTerrain terrain, int cell) {
@@ -70,11 +90,16 @@ public final class RoadHeights {
         int[] v = columns.memo.get(k);
         if (v == null) {
             long t0 = System.nanoTime();
+            if (columns.deadline != Long.MAX_VALUE && columns.fetchedThisSlice) {
+                long average = columns.probes == 0 ? 0 : columns.probeNanos / columns.probes;
+                if (t0 + average > columns.deadline) throw OutOfTime.ONE;
+            }
+            columns.fetchedThisSlice = true;
             if (p != null && p.mut(RoadParams.MUT_SPLIT_COLUMN)) { columns.probes++; v = new int[]{terrain.floor(x, z), terrain.surface(x, z)}; }
             else v = terrain.column(x, z);
             columns.probeNanos += System.nanoTime() - t0;
             columns.probes++;
-            columns.memo.put(k, v);
+            columns.memo.put(k, v[0], v[1]);
         }
         return v;
     }

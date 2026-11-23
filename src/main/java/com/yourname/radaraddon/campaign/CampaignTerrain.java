@@ -32,7 +32,20 @@ public final class CampaignTerrain {
         var c=l.getChunkSource().getChunkNow(x>>4,z>>4);if(c!=null)return c.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15)+1;
         return airHeight(l,x,z); // spark 10-19: per-block probes along a 58 b/tick missile path missed the memo every call (3% of the tick); 32-block cells repeat
     }
+    /**
+     * CAMP-PERF: up to 96 generator columns a call, and site searches ask it at random places (pickSite, a failed node's relocation
+     * every minute): answered once per COAST_CELL cell, at the cell's middle (the reach is 2500; the middle is at most 90 off).
+     */
     public static boolean nearSea(ServerLevel l,double x,double z){
+        int cx=Math.floorDiv((int)Math.floor(x),COAST_CELL),cz=Math.floorDiv((int)Math.floor(z),COAST_CELL);long key=((long)cx<<32)^(cz&0xffffffffL);
+        java.util.Map<Long,Boolean> memo=NEAR_SEA.computeIfAbsent(l,k->new java.util.HashMap<>());
+        Boolean hit=memo.get(key);if(hit!=null)return hit;
+        boolean v=nearSeaAt(l,cx*COAST_CELL+COAST_CELL/2d,cz*COAST_CELL+COAST_CELL/2d);
+        if(memo.size()>=NEAR_SEA_LIMIT)memo.clear();memo.put(key,v);return v;
+    }
+    static final int COAST_CELL=128,NEAR_SEA_LIMIT=50_000;
+    private static final java.util.Map<ServerLevel,java.util.Map<Long,Boolean>> NEAR_SEA=new java.util.IdentityHashMap<>();
+    private static boolean nearSeaAt(ServerLevel l,double x,double z){
         for(double r:new double[]{600,1200,1800,COAST_REACH})for(int i=0;i<12;i++){double a=i*Math.PI/6;double sx=x+Math.cos(a)*r,sz=z+Math.sin(a)*r;
             if(deepWater(l,sx,sz,6)&&deepWater(l,sx+Math.cos(a)*80,sz+Math.sin(a)*80,6))return true;} // real sea, not a pond/river/marsh
         return false;
@@ -109,7 +122,7 @@ public final class CampaignTerrain {
      * no longer pass through it (ShipDepthBook keeps them; they never hit here and pushed the aircraft and road keys out).
      */
     private static final java.util.Map<ServerLevel,CampaignHeightMemo> GEN_CACHE=new java.util.IdentityHashMap<>();static final int GEN_CACHE_LIMIT=100_000;
-    static void clearCache(ServerLevel l){GEN_CACHE.remove(l);}
+    static void clearCache(ServerLevel l){GEN_CACHE.remove(l);NEAR_SEA.remove(l);}
     /** One generator probe of this tick's shared count (aircraft defer theirs past PROBES_PER_TICK); the ship chart charges its probes here too. */
     public static void chargeProbe(ServerLevel l){long now=l.getGameTime();if(now!=probeTick){probeTick=now;probes=0;}probes++;}
     /** Ship chart (ShipDepthBook): the generator sea floor at (x, z), unmemoised and uncharged (the book keeps and charges it). */
@@ -118,7 +131,36 @@ public final class CampaignTerrain {
     public static int surfaceGen(ServerLevel l,int x,int z){return generator(l,x,z,Heightmap.Types.WORLD_SURFACE_WG);}
     /** CITY-21: the generator's height at (x, z), unmemoised and uncharged (the capital search on the planner's thread keeps its own memo). */
     static int genRaw(ServerLevel l,int x,int z,Heightmap.Types type){return generator(l,x,z,type);}
-    private static int generator(ServerLevel l,int x,int z,Heightmap.Types type){return l.getChunkSource().getGenerator().getBaseHeight(x,z,type,l,l.getChunkSource().randomState());}
+    private static int generator(ServerLevel l,int x,int z,Heightmap.Types type){
+        if(!l.getServer().isSameThread())return l.getChunkSource().getGenerator().getBaseHeight(x,z,type,l,l.getChunkSource().randomState());
+        // CAMP-PERF: timed by caller on the server thread; a line in the log a minute when it took more than a second (CampaignGenClock)
+        long t0=System.nanoTime();int h=l.getChunkSource().getGenerator().getBaseHeight(x,z,type,l,l.getChunkSource().randomState());long t1=System.nanoTime();
+        String line=CLOCK.add(t1,l.getGameTime(),t1-t0,CampaignGenClock.caller());
+        if(line!=null)com.yourname.radaraddon.RadarAddonMod.LOGGER.info(line);
+        return h;
+    }
+    private static final CampaignGenClock CLOCK=new CampaignGenClock();
+    /**
+     * CAMP-PERF B (spark 11-23: 98 % of the generator's server-thread time was the road planner's fallback terrain asking floor and
+     * surface apart, two noise columns per place): both heights from one noise column, the first block from the top matching each
+     * heightmap's predicate, +1 (getBaseHeight's rule; the same as CampaignRoadNoise.column). Memoised with genHeight's keys.
+     */
+    static int[] genColumn(ServerLevel l,int x,int z){
+        CampaignHeightMemo memo=GEN_CACHE.get(l);if(memo==null){memo=new CampaignHeightMemo(GEN_CACHE_LIMIT);GEN_CACHE.put(l,memo);}
+        long kf=memoKey(x,z,Heightmap.Types.OCEAN_FLOOR_WG),ks=memoKey(x,z,Heightmap.Types.WORLD_SURFACE_WG);
+        int f=memo.get(kf),s=memo.get(ks);if(f!=CampaignHeightMemo.ABSENT&&s!=CampaignHeightMemo.ABSENT)return new int[]{f,s};
+        chargeProbe(l);
+        boolean main=l.getServer().isSameThread();long t0=main?System.nanoTime():0;
+        var gen=l.getChunkSource().getGenerator();var col=gen.getBaseColumn(x,z,l,l.getChunkSource().randomState());
+        int min=l.getMinBuildHeight(),floor=min,surface=min;boolean haveSurface=false;
+        for(int y=l.getMaxBuildHeight()-1;y>=min;y--){var st=col.getBlock(y);
+            if(!haveSurface&&Heightmap.Types.WORLD_SURFACE_WG.isOpaque().test(st)){surface=y+1;haveSurface=true;}
+            if(Heightmap.Types.OCEAN_FLOOR_WG.isOpaque().test(st)){floor=y+1;break;}}
+        if(main){long t1=System.nanoTime();String line=CLOCK.add(t1,l.getGameTime(),t1-t0,CampaignGenClock.caller());if(line!=null)com.yourname.radaraddon.RadarAddonMod.LOGGER.info(line);}
+        memo.put(kf,floor);memo.put(ks,surface);return new int[]{floor,surface};
+    }
+    /** CAMP-PERF: server-thread generator time (ns) so far this tick. */
+    static long genNanosThisTick(ServerLevel l){return CLOCK.tickNanos(l.getGameTime());}
     /** Virtual aircraft terrain probe: interval, grid, and generator probes (cache misses) allowed per tick before aircraft defer theirs. */
     static final int AIR_PROBE_TICKS=100,AIR_CELL=64,PROBES_PER_TICK=2;
     private static long probeTick=-1;private static int probes;

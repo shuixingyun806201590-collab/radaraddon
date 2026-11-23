@@ -520,6 +520,8 @@ public final class CampaignRoads {
 
     @SubscribeEvent
     public static void stopped(ServerStoppedEvent e) {
+        // CAMP-PERF: the last save's journals are written on their own thread; they are on disk before the server is gone
+        if (!CampaignFileWriter.flush()) com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign files: not all written within {} s of the server stopping", CampaignFileWriter.FLUSH_SECONDS);
         clear();
     }
 

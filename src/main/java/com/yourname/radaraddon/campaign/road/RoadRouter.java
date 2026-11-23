@@ -141,25 +141,36 @@ public final class RoadRouter {
     /** Runs up to {@code n} expansions; true when finished (found or failed). */
     public boolean step(int n) {
         if (done) return true;
+        double[] cost = new double[16];
+        boolean[] deep = new boolean[16];
         while (n-- > 0) {
-            RoadNode cur = open.poll();
+            // CAMP-PERF B: the node is only looked at until the costs of all its moves are had; a column needed past the slice's
+            // deadline (RoadHeights.OutOfTime) leaves the search exactly as it was, and the same node comes first next slice
+            RoadNode cur = open.peek();
             if (cur == null) { done = true; return true; }
-            if (cur.closed) continue;
-            cur.closed = true;
-            if (cur.cx == gx && cur.cz == gz) { goal = cur; done = found = true; return true; }
-            if (++expansions > limit) { done = true; return true; }
+            if (cur.closed) { open.poll(); continue; }
+            if (cur.cx == gx && cur.cz == gz) { open.poll(); cur.closed = true; goal = cur; done = found = true; return true; }
+            if (expansions + 1 > limit) { open.poll(); cur.closed = true; expansions++; done = true; return true; }
             if (probes0 < 0) probes0 = heights.probes();
-            if (probeLimit > 0 && heights.probes() - probes0 > probeLimit) { done = true; return true; }
+            if (probeLimit > 0 && heights.probes() - probes0 > probeLimit) { open.poll(); cur.closed = true; expansions++; done = true; return true; }
+            for (int d = 0; d < 16; d++) {
+                RoadNode nb = nodes.get(RoadHeights.key(cur.cx + DX[d], cur.cz + DZ[d]));
+                if (nb != null && nb.closed) { cost[d] = Double.NaN; continue; }
+                cost[d] = moveCost(cur.cx, cur.cz, d);
+                deep[d] = lastDeep;
+            }
+            open.poll();
+            cur.closed = true;
+            expansions++;
             double rest = Math.hypot(cur.cx - gx, cur.cz - gz) * cellSize;
             if (rest < bestH) bestH = rest;
             for (int d = 0; d < 16; d++) {
+                double c = cost[d];
+                if (Double.isNaN(c) || c == Double.POSITIVE_INFINITY) continue;
                 int nx = cur.cx + DX[d], nz = cur.cz + DZ[d];
                 RoadNode nb = nodes.get(RoadHeights.key(nx, nz));
-                if (nb != null && nb.closed) continue;
-                double c = moveCost(cur.cx, cur.cz, d);
-                if (c == Double.POSITIVE_INFINITY) continue;
-                double wet = lastDeep ? cur.wet + LEN[d] * cellSize : 0;
-                if (spanLimit > 0 && lastDeep && wet + cellSize > spanLimit) continue;
+                double wet = deep[d] ? cur.wet + LEN[d] * cellSize : 0;
+                if (spanLimit > 0 && deep[d] && wet + cellSize > spanLimit) continue;
                 double g = cur.g + c;
                 if (nb == null) nb = node(nx, nz);
                 if (g < nb.g) {

@@ -173,7 +173,9 @@ final class CampaignRoadJournal {
     void load(ServerLevel l) {
         if (loaded) return;
         loaded = true;
+        // CAMP-PERF: a write of this file may still be under way (a world left and entered again at once)
         Path f = file(l.getServer());
+        if (!CampaignFileWriter.flush(f)) RadarAddonMod.LOGGER.warn("Campaign road journal of zone {}: still being written; reading what is there", zone);
         if (!Files.isRegularFile(f)) return;
         try (DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(new GZIPInputStream(Files.newInputStream(f), 1 << 16), 1 << 16))) {
             int version;
@@ -193,23 +195,40 @@ final class CampaignRoadJournal {
         }
     }
 
+    /** CAMP-PERF: set from the writer's thread when a write of this journal failed; the next save writes it anew. */
+    private final java.util.concurrent.atomic.AtomicBoolean writeFailed = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /**
+     * CAMP-PERF (spark 11-23: 7 s in one save on the server thread, 2 M entries compressed): the server thread only copies the
+     * entries out (three arrays, in the map's order); naming the states, compressing and writing happen on
+     * {@link CampaignFileWriter}'s thread, to a side file moved over the old one when whole. The file is byte for byte what it was.
+     */
     void save(MinecraftServer server) {
+        if (writeFailed.getAndSet(false)) dirty = true;
         if (!dirty) return;
-        try {
-            Files.createDirectories(dir(server));
-            if (placed.isEmpty()) { Files.deleteIfExists(file(server)); dirty = false; return; }
-            try (DataOutputStream out = new DataOutputStream(new java.io.BufferedOutputStream(new GZIPOutputStream(Files.newOutputStream(file(server)), 1 << 16), 1 << 16))) {
-                out.writeInt(MAGIC);
-                out.writeInt(VERSION);
-                CampaignStateNames.Out names = new CampaignStateNames.Out();
-                for (Long2IntMap.Entry e : placed.long2IntEntrySet()) { names.index(prior.get(e.getLongKey())); names.index(e.getIntValue()); }
-                names.write(out);
-                out.writeInt(placed.size());
-                for (Long2IntMap.Entry e : placed.long2IntEntrySet()) { out.writeLong(e.getLongKey()); out.writeInt(names.index(prior.get(e.getLongKey()))); out.writeInt(names.index(e.getIntValue())); }
-            }
-            dirty = false;
-        } catch (IOException ex) {
-            RadarAddonMod.LOGGER.warn("Campaign road journal of zone {} not saved: {}", zone, ex.toString());
+        dirty = false;
+        java.util.function.Consumer<Throwable> failed = ex -> {
+            writeFailed.set(true);
+            RadarAddonMod.LOGGER.warn("Campaign road journal of zone {} not saved (tried again at the next save): {}", zone, ex.toString());
+        };
+        if (placed.isEmpty()) { CampaignFileWriter.delete(file(server), failed); return; }
+        int n = placed.size(), i = 0;
+        long[] keys = new long[n];
+        int[] before = new int[n], after = new int[n];
+        for (Long2IntMap.Entry e : placed.long2IntEntrySet()) { keys[i] = e.getLongKey(); before[i] = prior.get(keys[i]); after[i] = e.getIntValue(); i++; }
+        CampaignFileWriter.write(file(server), raw -> write(raw, keys, before, after), failed);
+    }
+
+    /** The file's content from a snapshot (the writer's thread; touches nothing of the game but the registry's state names). */
+    static void write(java.io.OutputStream raw, long[] keys, int[] before, int[] after) throws IOException {
+        try (DataOutputStream out = new DataOutputStream(new java.io.BufferedOutputStream(new GZIPOutputStream(raw, 1 << 16), 1 << 16))) {
+            out.writeInt(MAGIC);
+            out.writeInt(VERSION);
+            CampaignStateNames.Out names = new CampaignStateNames.Out();
+            for (int i = 0; i < keys.length; i++) { names.index(before[i]); names.index(after[i]); }
+            names.write(out);
+            out.writeInt(keys.length);
+            for (int i = 0; i < keys.length; i++) { out.writeLong(keys[i]); out.writeInt(names.index(before[i])); out.writeInt(names.index(after[i])); }
         }
     }
 }
