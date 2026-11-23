@@ -12,6 +12,7 @@ cp $D/VsPhysics.java.txt $T/pkg/com/yourname/radaraddon/vs2/VsPhysics.java
 cp $D/Vs3Bench.java.txt $T/pkg/com/yourname/radaraddon/selftest/Vs3Bench.java
 cp $D/Vs3Count.java.txt $T/pkg/com/yourname/radaraddon/selftest/Vs3Count.java
 cp $D/Vs3bAhead.java.txt $T/pkg/com/yourname/radaraddon/selftest/Vs3bAhead.java
+cp $D/Vs3bAheadClient.java.txt $T/pkg/com/yourname/radaraddon/selftest/Vs3bAheadClient.java
 cp $D/MixinVs3CountSends.java.txt $T/pkg/com/yourname/radaraddon/mixin/MixinVs3CountSends.java
 REAL="$R/vs2/VsAheadConfig.java $R/world/RiderChunkGate.java $R/world/RiderTrack.java $R/world/ChunkDemand.java $R/world/ChunkDemandWorld.java $R/world/FastPlayerPlace.java $R/world/FastPlayerPlaced.java $R/world/ChunkSendSpread.java $R/world/ChunkSendQueue.java $R/world/ChunkSendOwed.java $R/mixin/MixinChunkMapSendSpread.java $R/mixin/MixinChunkMapFastPlayerMove.java $R/mixin/MixinPlayerTicketTrackerNoNewWhileFast.java $R/mixin/MixinDistanceManagerDemandScope.java $R/mixin/MixinDistanceManagerNullPlayerSet.java $R/mixin/MixinServerChunkCacheRiderNoWait.java $R/mixin/MixinEntityRiderNoSyncChunk.java $R/mixin/MixinServerLevelRiderScope.java $R/mixin/MixinServerPlayerRiderScope.java $R/mixin/MixinServerGamePacketRiderScope.java"
 $M/compile.sh $T/out $(find $T/pkg -name "*.java") $REAL 2>&1 | grep -v "^Note:" || true

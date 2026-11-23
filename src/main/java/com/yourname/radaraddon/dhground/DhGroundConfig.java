@@ -29,7 +29,7 @@ public final class DhGroundConfig {
 		FINE_KM = b.comment("DH-B2-P2: the finest tier (tiles of 64 blocks, cells of 8, under and just ahead) reaches this many km ahead.").defineInRange("fineKm", 0.5, 0.1, 2.0);
 		FINE_SIDE_KM = b.comment("DH-B2-P2: the finest tier reaches this many km to either side.").defineInRange("fineSideKm", 0.3, 0.05, 1.0);
 		FAR_KM = b.comment("DH-B2-P2: the coarse tier (tiles of 512 blocks, cells of 64) reaches this many km ahead; the tier between (256, cells of 32) half as far. The server answers that far whatever rangeBlocks says.").defineInRange("farKm", 7.0, 2.0, 12.0);
-		SIDE_KM = b.comment("DH-B2-P2: the coarse tier reaches this many km to either side; the tier between half as far.").defineInRange("sideKm", 3.5, 1.0, 6.0);
+		SIDE_KM = b.comment("DH-B2-P2: the coarse tier reaches this many km to either side; the tier between half as far. (3.0, not 3.5: over real land the boxes came to 31 700 at 3.5, over the 27 000 they may be; PL-025 7c says the coarse tier gives way first.)").defineInRange("sideKm", 3.0, 1.0, 6.0);
 		CLIENT_LOG = b.comment("Every 10 seconds while flying fast (or while anything was asked or drawn), one line [DhGround] in the log: what was asked, answered, drawn and taken away, and why nothing is asked if so.").define("logSummary", true);
 		b.pop();
 		SPEC = b.build();
@@ -78,7 +78,7 @@ public final class DhGroundConfig {
 		try {
 			return SIDE_KM.get();
 		} catch (IllegalStateException e) {
-			return 3.5;
+			return 3.0;
 		}
 	}
 
