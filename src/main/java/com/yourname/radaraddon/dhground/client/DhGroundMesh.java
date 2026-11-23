@@ -248,13 +248,17 @@ public final class DhGroundMesh {
 		return out;
 	}
 
-	/** Which tiles are drawn now ({@link DhGroundCover}); tiers whose set changed are built again. */
-	private static void redraw() {
-		Set<Long> d = com.yourname.radaraddon.dhground.DhGroundCover.drawn(wanted, split, HAVE::containsKey, drawn, DhGroundMesh::live, top);
+	/** The drawn tiles worked out ({@link DhGroundCover}, off the render thread): tiers whose set changed are built again. */
+	private static void applyDrawn(Set<Long> d) {
 		for (long k : d) if (!drawn.contains(k)) changed(DhGroundTile.keyTier(k));
 		for (long k : drawn) if (!d.contains(k)) changed(DhGroundTile.keyTier(k));
 		drawn = d;
 	}
+
+	private static volatile Object[] coverDone;
+	private static boolean coverBusy;
+	private static java.util.concurrent.ExecutorService coverer;
+	private static long coverWorkNanos, coverWorkMost;
 
 	/** Wanted tiles come (data here) / on screen (in a live buffer): Fable 11-23, "all in" counts by what is on screen. */
 	private static int wantedCome() {
@@ -295,10 +299,12 @@ public final class DhGroundMesh {
 			float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
 			sh.safeGetUniform("FarFog").set(view, view * 4);
 			boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+			int wasTex1 = RenderSystem.getShaderTexture(1);
 			RenderSystem.disableDepthTest();
 			RenderSystem.depthMask(false);
 			RenderSystem.disableCull();
 			drawDisk(e, c, sh, l);
+			RenderSystem.setShaderTexture(1, wasTex1);
 			if (wasCull) RenderSystem.enableCull();
 			if (wasDepthTest) RenderSystem.enableDepthTest();
 			RenderSystem.depthMask(wasMask);
@@ -321,12 +327,42 @@ public final class DhGroundMesh {
 			return;
 		}
 		Vec3 cam = e.getCamera().getPosition();
-		// (at most ten times a second: some ms of the render thread each, round 6; a tile leaving waits that much longer, drawn)
-		if (redrawSoon && System.nanoTime() - lastRedraw > REDRAW_EVERY) {
+		// (Fable 11-23: the drawn tiles are worked out off the render thread, on what there is now; the render thread copies the
+		// tiles had and takes the answer the next frame it is there. At most ten times a second)
+		Object[] done = coverDone;
+		if (done != null) {
+			coverDone = null;
+			coverBusy = false;
+			if ((Integer) done[1] == generation) {
+				@SuppressWarnings("unchecked")
+				Set<Long> d = (Set<Long>) done[0];
+				applyDrawn(d);
+				coverWorkNanos += (Long) done[2];
+				coverWorkMost = Math.max(coverWorkMost, (Long) done[2]);
+			}
+		}
+		if (redrawSoon && !coverBusy && System.nanoTime() - lastRedraw > REDRAW_EVERY) {
 			redrawSoon = false;
 			lastRedraw = System.nanoTime();
 			long r0 = System.nanoTime();
-			redraw();
+			Set<Long> had = new HashSet<>(HAVE.keySet()), w = wanted, sp = split, before = drawn;
+			Set<Long>[] live = LIVE_KEYS.clone();
+			int tp = top, g = generation;
+			coverBusy = true;
+			if (coverer == null) coverer = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+				Thread th = new Thread(r, "radaraddon-far-mesh-cover");
+				th.setDaemon(true);
+				th.setPriority(Thread.NORM_PRIORITY - 1);
+				return th;
+			});
+			coverer.execute(() -> {
+				long c0 = System.nanoTime();
+				Set<Long> d = com.yourname.radaraddon.dhground.DhGroundCover.drawn(w, sp, had::contains, before, k -> {
+					Set<Long> in = live[DhGroundTile.keyTier(k)];
+					return in != null && in.contains(k);
+				}, tp);
+				coverDone = new Object[] {d, g, System.nanoTime() - c0};
+			});
 			long rt = System.nanoTime() - r0;
 			redraws++;
 			redrawNanos += rt;
@@ -341,6 +377,8 @@ public final class DhGroundMesh {
 		upload();
 		// (AIRC review 11-23: the state as it was found is put back afterwards)
 		boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasBlend = GL11.glIsEnabled(GL11.GL_BLEND), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+		// (texture unit 1 is the game's overlay texture: put back; Sampler1 is the water's colour here)
+		int wasTex1 = RenderSystem.getShaderTexture(1);
 		// fog by the camera's height (7e-3): from twice the height on (at least a third of the way), all fog at the outermost ring's edge
 		double reach = (double) DhGroundTile.cell(top) * DhGroundConfig.meshCells(), height = Math.max(0, cam.y - level.getSeaLevel());
 		float fogEnd = (float) (reach * 0.97), fogStart = (float) Math.min(0.9 * fogEnd, Math.max(0.35 * fogEnd, 2 * height));
@@ -366,7 +404,10 @@ public final class DhGroundMesh {
 			if (LIVE[t] == null || VERTICES[t] == 0) continue;
 			double[] o = ORIGIN[t];
 			Matrix4f mv = new Matrix4f(e.getPoseStack().last().pose()).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
-			if (DhGroundMeshBuild.debug == 2 && white != null) RenderSystem.setShaderTexture(0, white.getId());
+			if (DhGroundMeshBuild.debug == 2 && white != null) {
+				RenderSystem.setShaderTexture(0, white.getId());
+				RenderSystem.setShaderTexture(1, white.getId());
+			}
 			else DhGroundMeshColours.bind(t);
 			for (DhGroundMeshPart part : LIVE[t]) {
 				part.buffer.bind();
@@ -378,6 +419,7 @@ public final class DhGroundMesh {
 		draws = drawn;
 		// (everything drawn after this is drawn over the mesh)
 		RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+		RenderSystem.setShaderTexture(1, wasTex1);
 		if (wasCull) RenderSystem.enableCull();
 		else RenderSystem.disableCull();
 		if (wasBlend) RenderSystem.enableBlend();
@@ -418,6 +460,7 @@ public final class DhGroundMesh {
 		proj.m32(2 * far * near / (near - far));
 		Matrix4f mv = new Matrix4f(e.getPoseStack().last().pose()).translate(0, (float) (on.getSeaLevel() - cam.y), 0);
 		RenderSystem.setShaderTexture(0, white.getId());
+		RenderSystem.setShaderTexture(1, white.getId());
 		disk.bind();
 		disk.drawWithShader(mv, proj, shader);
 		VertexBuffer.unbind();
@@ -661,6 +704,8 @@ public final class DhGroundMesh {
 		lastCam = null;
 		wayX = wayZ = 0;
 		java.util.Arrays.fill(LIVE_KEYS, null);
+		coverDone = null;
+		coverBusy = false;
 		while (!VB_FREE.isEmpty()) VB_FREE.poll().close();
 		CAME.clear();
 		latN = 0;
@@ -716,7 +761,7 @@ public final class DhGroundMesh {
 			.then(Commands.literal("debug").then(Commands.argument("mode", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 3)).executes(c -> {
 				DhGroundMeshBuild.debug = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "mode");
 				java.util.Arrays.fill(DIRTY, true);
-				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH debug " + DhGroundMeshBuild.debug + " (0 off, 1 full light, 2 no texture, 3 ground the texture calls water in red)"), false);
+				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH debug " + DhGroundMeshBuild.debug + " (0 off, 1 full light, 2 no texture, 3 ground the server called water (sea bed above the sea) in red)"), false);
 				return 1;
 			})))
 			.then(Commands.literal("holes").executes(c -> {
@@ -738,8 +783,8 @@ public final class DhGroundMesh {
 			verts += VERTICES[t];
 			if (VERTICES[t] > 0) by.append(' ').append(DhGroundTile.cell(t)).append("m:").append(VERTICES[t]);
 		}
-		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (%.2f ms each, %.2f ms at most); texture blocks overwritten while had %d, none free %d; come -> on screen %s; within 1 km coarser than wanted by %.2f tiers now, %.2f on average (%d looks), %.2f at most%s",
+		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (on the render thread %.2f ms each, %.2f ms at most; off it %.2f ms each, %.2f ms at most); texture blocks overwritten while had %d, none free %d; come -> on screen %s; within 1 km coarser than wanted by %.2f tiers now, %.2f on average (%d looks), %.2f at most%s",
 			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
-			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, shaderPack() ? "; a shader pack is in use: not drawn" : "");
+			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, shaderPack() ? "; a shader pack is in use: not drawn" : "");
 	}
 }
