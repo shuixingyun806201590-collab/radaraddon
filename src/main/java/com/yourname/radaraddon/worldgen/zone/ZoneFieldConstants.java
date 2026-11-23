@@ -11,6 +11,11 @@ public final class ZoneFieldConstants {
 
 	/** Outside beyond this the input is returned untouched (= ZONE-1 SEA_HALF: the sea band is 2 x 256 wide). */
 	public static final double OUTER = 256.0;
+	/** Outside, continentalness is back to the input exactly from d = RAMP_OUT on (ramp CORE..RAMP_OUT). 16 blocks short of OUTER:
+	 *  terrain reads continentalness at noise-cell corners (4 blocks) and biomes at quart positions (up to 3 blocks away), and the
+	 *  table may be off by up to 1-2 blocks; at 256 a column 1-4 blocks past the band still differed from vanilla (seed 42: 1 height,
+	 *  1 biome). */
+	public static final double RAMP_OUT = 240.0;
 	/** Half width of the flat deep-sea strip down the middle of the band (128 blocks in all). */
 	public static final double CORE = 64.0;
 
@@ -46,7 +51,8 @@ public final class ZoneFieldConstants {
 
 	/** Continentalness at distance d for vanilla value v (only called with d &lt; OUTER). */
 	public static double continents(double v, double d) {
-		if (d >= CORE) return DEEP + (v - DEEP) * smoothstep((d - CORE) / (OUTER - CORE));
+		if (d >= RAMP_OUT) return v;
+		if (d >= CORE) return DEEP + (v - DEEP) * smoothstep((d - CORE) / (RAMP_OUT - CORE));
 		if (d >= -CORE) return DEEP;
 		double land = LAND_MIN + (LAND_MAX - LAND_MIN) * remap(v);
 		return DEEP + (land - DEEP) * smoothstep((-CORE - d) / (OUTER - CORE));

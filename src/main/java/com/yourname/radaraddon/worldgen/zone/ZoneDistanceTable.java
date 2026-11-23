@@ -8,11 +8,12 @@ package com.yourname.radaraddon.worldgen.zone;
  * point is farther than {@link #FAR} from the border keeps only a flag (all inside / all outside, value -CLAMP / +CLAMP); every
  * other block keeps a {@link #CELL}-block grid of distances (short) and is read by bilinear interpolation. Points beyond the
  * grown box are all outside.
- * <p>CELL is 8, not the card's 16: at 16 the interpolation missed the true distance by up to 3.1 blocks where the polygon's medial
- * axis crosses a cell (near its vertices); at 8 the error stays below 2 (card 4). Memory: about 3500 gridded blocks x 33^2 shorts.
+ * <p>CELL is 4, not the card's 16: the interpolation misses the true distance where the polygon's medial axis crosses a cell
+ * (near its vertices): at 16 by up to 3.1 blocks, at 8 by up to 2.08 (seed 42), at 4 about half that; card 4 wants &lt; 2.
+ * Memory: about 3500 gridded blocks x 65^2 shorts, ~30 MB, built in a few seconds at server start.
  */
 public final class ZoneDistanceTable {
-	public static final int BLOCK = 256, CELL = 8, FAR = 1024, CLAMP = 2048;
+	public static final int BLOCK = 256, CELL = 4, FAR = 1024, CLAMP = 2048;
 	static final int PER = BLOCK / CELL, SIDE = PER + 1;
 	/** How far one density array can reach from its first point (vanilla: a cell or a column; 2 chunks of slack). */
 	public static final double ARRAY_REACH = 32.0;

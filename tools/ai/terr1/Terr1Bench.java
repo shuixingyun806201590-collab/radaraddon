@@ -472,7 +472,7 @@ public class Terr1Bench {
         int[] use = quick ? new int[]{0, 2} : new int[]{0, 1, 2, 3};
         // accumulators
         long outN = 0, outHD = 0, outBN = 0, outBD = 0;
-        long coreN = 0, coreDry = 0, coreBN = 0, coreNonOcean = 0, mush = 0;
+        long coreN = 0, coreDry = 0, coreBN = 0, coreNonOcean = 0, mush = 0; Map<String, Integer> coreWhat = new TreeMap<>();
         long bandN = 0, bandFloatZ = 0, bandFloatV = 0, bandSteepZ = 0, bandSteepV = 0; long[] rampN = new long[3], rampSteep = new long[3];
         long inN = 0, inNR = 0, inRiverCols = 0, inDry = 0, inFlat = 0, inSteepZ = 0, inSteepV = 0, inChunks = 0, inChunkFlat = 0, inFloatZ = 0;
         long plN = 0, plFlat = 0, plChunks = 0, plChunkFlat = 0;
@@ -500,7 +500,7 @@ public class Terr1Bench {
             for (int qi = 0; qi < TILE / 4; qi++) for (int qk = 0; qk < TILE / 4; qk++) {
                 int x = x0 + qi * 4 + 2, z = z0 + qk * 4 + 2; double d = sd(x, z); String bz = tz.biome[qi * (TILE / 4) + qk];
                 if (d > 256) { outBN++; if (!bz.equals(tv.biome[qi * (TILE / 4) + qk])) outBD++; }
-                if (Math.abs(d) <= 64) { coreBN++; if (!ocean(bz)) coreNonOcean++; }
+                if (Math.abs(d) <= 64) { coreBN++; if (!ocean(bz)) { coreNonOcean++; coreWhat.merge(bz + "@y" + tz.h[(qi * 4 + 2) * TILE + qk * 4 + 2] + "/sea:" + biome(Z, x, SEA, z), 1, Integer::sum); } }
                 if (d < -384) { inBN++; inB.merge(bz, 1, Integer::sum); }
             }
             int n = TILE / 16;
@@ -523,7 +523,7 @@ public class Terr1Bench {
         String tag = quick ? "quick " : "";
         check(tag + "detail: outside (d > 256) == vanilla", outHD == 0 && outBD == 0, String.format("heights differ %d/%d, biomes differ %d/%d", outHD, outN, outBD, outBN));
         check(tag + "detail: band core above sea < 1%", coreDry * 100.0 / Math.max(1, coreN) < 1, String.format("%d/%d = %.3f%%", coreDry, coreN, coreDry * 100.0 / Math.max(1, coreN)));
-        check(tag + "detail: band core biomes all ocean", coreNonOcean == 0, coreNonOcean + "/" + coreBN + " quart cells not ocean");
+        check(tag + "detail: band core biomes all ocean", coreNonOcean == 0, coreNonOcean + "/" + coreBN + " quart cells not ocean " + coreWhat);
         check(tag + "detail: no mushroom fields in the band", mush == 0, mush + " columns");
         check(tag + "detail: band floating share <= pack-off same place", bandFloatZ <= bandFloatV, String.format("pack %d (%.3f%%) vs off %d (%.3f%%) of %d", bandFloatZ, bandFloatZ * 100.0 / Math.max(1, bandN), bandFloatV, bandFloatV * 100.0 / Math.max(1, bandN), bandN));
         double[] nat = naturalSteep(seed, quick ? 32 : 64);
