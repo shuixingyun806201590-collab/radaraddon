@@ -180,7 +180,7 @@ public final class DhGroundDraw {
 						rgb = look.rgb;
 						m = look.material;
 						// (the coarsest tier: woods not lifted; nobody sees tree tops 3 km off, and lifted they split merges: AIRC 11-23)
-						top = DhGroundMerge.round(top + (t.tier >= DhGroundTile.TIERS - 1 ? 0 : look.lift), step);
+						top = DhGroundMerge.round(top + (t.tier >= DhGroundTile.BLOCK_TIERS - 1 ? 0 : look.lift), step);
 						foot = Math.min(foot, top - 2);
 					}
 					int k = 0;

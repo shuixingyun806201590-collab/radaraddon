@@ -91,7 +91,7 @@ public final class DhGroundServer {
 			sz = ship.z;
 		}
 		// (DH-B2-P2: the far tier reaches farKm ahead; a range set lower in an older file is not to cut it off)
-		double range = Math.max(DhGroundConfig.range(), DhGroundConfig.tierAhead(DhGroundTile.TIERS - 1) + DhGroundTile.size(DhGroundTile.TIERS - 1) * 2);
+		double range = Math.max(DhGroundConfig.range(), Math.max(DhGroundConfig.tierAhead(DhGroundTile.BLOCK_TIERS - 1), DhGroundConfig.meshKm() * 1000.0) + DhGroundTile.size(DhGroundTile.TIERS - 1) * 2);
 		int perSecond = DhGroundConfig.perSecond(), first = DhGroundConfig.laneTiles();
 		long now = System.nanoTime();
 		for (int k = 0; k < tiles.length; k++) {

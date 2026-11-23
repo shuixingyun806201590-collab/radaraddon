@@ -70,8 +70,8 @@ public final class DhGroundLook {
 	public static final int SNOW_LINE = 100;
 	public static final String[] NEAR_MATERIALS = {null, "STONE", "SNOW", "SAND"};
 
-	static int scale(int rgb, int percent) {
-		int r = (rgb >> 16 & 255) * percent / 100, g = (rgb >> 8 & 255) * percent / 100, b = (rgb & 255) * percent / 100;
+	public static int scale(int rgb, int percent) {
+		int r = Math.min(255, (rgb >> 16 & 255) * percent / 100), g = Math.min(255, (rgb >> 8 & 255) * percent / 100), b = Math.min(255, (rgb & 255) * percent / 100);
 		return r << 16 | g << 8 | b;
 	}
 

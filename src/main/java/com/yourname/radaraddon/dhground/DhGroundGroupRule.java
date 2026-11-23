@@ -28,7 +28,7 @@ public final class DhGroundGroupRule {
 	 * and 1), 1 for squares twice that (the coarse tier: its lane is most of the land, and 1024-block groups there came to 72).
 	 */
 	public static long cell(long tile) {
-		int t = DhGroundTile.keyTier(tile), size = DhGroundTile.size(t), big = t >= DhGroundTile.TIERS - 1 ? 1 : 0, side = CELL << big;
+		int t = DhGroundTile.keyTier(tile), size = DhGroundTile.size(t), big = t >= DhGroundTile.BLOCK_TIERS - 1 ? 1 : 0, side = CELL << big;
 		return DhGroundTile.key(big, Math.floorDiv(DhGroundTile.keyX(tile) * size, side), Math.floorDiv(DhGroundTile.keyZ(tile) * size, side));
 	}
 

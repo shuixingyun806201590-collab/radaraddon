@@ -51,8 +51,8 @@ public final class DhGroundLane {
 	 */
 	public static long[] tiers(double x, double z, double vx, double vz, double[] ahead, double[] half) {
 		double v = Math.sqrt(vx * vx + vz * vz);
-		int top = DhGroundTile.TIERS - 1;
-		if (!(v > 1e-6) || ahead.length < DhGroundTile.TIERS || half.length < DhGroundTile.TIERS) return new long[0];
+		int top = Math.min(ahead.length, DhGroundTile.TIERS) - 1;
+		if (!(v > 1e-6) || top < 0 || half.length <= top) return new long[0];
 		double ux = vx / v, uz = vz / v, size = DhGroundTile.size(top);
 		int reach = (int) Math.ceil((ahead[top] + half[top]) / size) + 2, cx = (int) Math.floor(x / size), cz = (int) Math.floor(z / size);
 		int[] n = {0};

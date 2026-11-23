@@ -9,7 +9,8 @@ import net.minecraftforge.common.ForgeConfigSpec;
 public final class DhGroundConfig {
 	public static final String FILE = "radaraddon-dhground.toml";
 	public static final ForgeConfigSpec SPEC;
-	private static final ForgeConfigSpec.BooleanValue SERVER_ON, CLIENT_ON, CLIENT_LOG;
+	private static final ForgeConfigSpec.BooleanValue SERVER_ON, CLIENT_ON, CLIENT_LOG, MESH, MESH_DETAIL;
+	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD;
 	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM;
 
@@ -30,6 +31,10 @@ public final class DhGroundConfig {
 		FINE_SIDE_KM = b.comment("DH-B2-P2: the finest tier reaches this many km to either side.").defineInRange("fineSideKm", 0.3, 0.05, 1.0);
 		FAR_KM = b.comment("DH-B2-P2: the coarse tier (tiles of 512 blocks, cells of 64) reaches this many km ahead; the tier between (256, cells of 32) half as far. The server answers that far whatever rangeBlocks says.").defineInRange("farKm", 7.0, 2.0, 12.0);
 		SIDE_KM = b.comment("DH-B2-P2: the coarse tier reaches this many km to either side; the tier between half as far. (3.0, not 3.5: over real land the boxes came to 31 700 at 3.5, over the 27 000 they may be; PL-025 7c says the coarse tier gives way first.)").defineInRange("sideKm", 3.0, 1.0, 6.0);
+		MESH = b.comment("FAR-MESH (PL-025 7d, a sample): the rough ground drawn by this mod itself as one sloped surface in rings about the camera, far out (meshKm), behind everything else (Distant Horizons and real chunks are drawn over it); instead of the boxes Distant Horizons draws. Off by default; /radar_farmesh on|off|status.").define("mesh", false);
+		MESH_KM = b.comment("FAR-MESH: km out to which the rings reach (the server answers that far).").defineInRange("meshKm", 64, 4, 128);
+		MESH_CELLS = b.comment("FAR-MESH: each tier's ring reaches this many of its own cells from the camera.").defineInRange("meshCells", 64, 16, 256);
+		MESH_DETAIL = b.comment("FAR-MESH: the two nearest tiers get small bumps and colour flecks of their own (by biome), worked out on the client.").define("meshDetail", true);
 		CLIENT_LOG = b.comment("Every 10 seconds while flying fast (or while anything was asked or drawn), one line [DhGround] in the log: what was asked, answered, drawn and taken away, and why nothing is asked if so.").define("logSummary", true);
 		b.pop();
 		SPEC = b.build();
@@ -60,6 +65,32 @@ public final class DhGroundConfig {
 
 	public static boolean client() {
 		return on(CLIENT_ON, true);
+	}
+
+	public static boolean mesh() {
+		return on(MESH, false);
+	}
+
+	/** /radar_farmesh: switched and written back to the file. */
+	public static void setMesh(boolean v) {
+		try {
+			MESH.set(v);
+			MESH.save();
+		} catch (IllegalStateException notLoaded) {
+			// (no config loaded: nothing to write)
+		}
+	}
+
+	public static int meshKm() {
+		return of(MESH_KM, 64);
+	}
+
+	public static int meshCells() {
+		return of(MESH_CELLS, 64);
+	}
+
+	public static boolean meshDetail() {
+		return on(MESH_DETAIL, true);
 	}
 
 	public static boolean logSummary() {
@@ -109,7 +140,7 @@ public final class DhGroundConfig {
 
 	/** Tiles of all three tiers' lanes as the client's part of this file has it (the server's allowance starts with that many). */
 	public static int laneTiles() {
-		double[] a = new double[DhGroundTile.TIERS], h = new double[DhGroundTile.TIERS];
+		double[] a = new double[DhGroundTile.BLOCK_TIERS], h = new double[DhGroundTile.BLOCK_TIERS];
 		for (int t = 0; t < a.length; t++) {
 			a[t] = tierAhead(t);
 			h[t] = tierHalf(t);
