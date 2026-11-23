@@ -94,6 +94,13 @@ public final class SingleZoneChecks {
         check(seen.size() == 4, "all four quadrants reachable over seeds: " + seen);
     }
 
+    /** The type for slot self (-1: a new node) given the other nodes, as CampaignRuntime.singleNeeded counts them. */
+    static String next(List<String> nodes, int self, boolean noCoast) {
+        int[] k = new int[4];
+        for (int i = 0; i < nodes.size(); i++) if (i != self) switch (nodes.get(i)) { case "PAC" -> k[0]++; case "RADAR" -> k[1]++; case "STRIKE" -> k[2]++; case "COASTAL" -> k[3]++; default -> {} }
+        return CampaignSingleZone.nextType(k[0], k[1], k[2], k[3], noCoast);
+    }
+
     static void mix() {
         for (boolean noCoast : new boolean[]{false, true}) {
             Map<String, Integer> got = new HashMap<>();
@@ -110,6 +117,17 @@ public final class SingleZoneChecks {
             if (noCoast) check(got.getOrDefault("PAC", 0) == 5 && got.getOrDefault("COASTAL", 0) == 0, tag + ": coastal became PAC " + got);
             else check(got.getOrDefault("PAC", 0) == 4 && got.getOrDefault("COASTAL", 0) == 1, tag + ": PAC 4 + coastal 1 " + got);
             check(got.getOrDefault("RADAR", 0) == 2 && got.getOrDefault("STRIKE", 0) == 2, tag + ": radar 2, strike 2 " + got);
+        }
+        // destroy-and-rebuild (CampaignRuntime.rebuild: singleNeeded excluding the node itself): every node rebuilt one by one, the mix holds
+        for (boolean noCoast : new boolean[]{false, true}) {
+            List<String> nodes = new ArrayList<>();
+            for (int i = 0; i < CampaignSingleZone.COMBAT; i++) nodes.add(next(nodes, -1, noCoast));
+            for (int round = 0; round < 3; round++)
+                for (int i = 0; i < nodes.size(); i++) { String t = next(nodes, i, noCoast); if (t != null) nodes.set(i, t); }
+            Map<String, Integer> c = new HashMap<>();
+            for (String t : nodes) c.merge(t, 1, Integer::sum);
+            boolean ok = c.getOrDefault("PAC", 0) == (noCoast ? 5 : 4) && c.getOrDefault("RADAR", 0) == 2 && c.getOrDefault("STRIKE", 0) == 2 && c.getOrDefault("COASTAL", 0) == (noCoast ? 0 : 1) && nodes.size() == 9;
+            check(ok, (noCoast ? "no coast" : "coast") + ": after destroying and rebuilding every node the mix holds " + c + " (+ depot 1)");
         }
         // a coast found missing after the coastal node was planned: a 5th PAC is asked for, no second coastal
         check("PAC".equals(CampaignSingleZone.nextType(4, 2, 2, 0, true)), "no coast after the fact: PAC fills the slot");

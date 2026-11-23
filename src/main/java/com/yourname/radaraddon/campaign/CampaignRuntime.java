@@ -466,7 +466,7 @@ public final class CampaignRuntime {
     /** 被毁节点重建：换位置、可换控制区、随机类型（用户 10-19）；选不到址则一分钟后再试。 */
     private static void rebuild(ServerLevel l,CampaignSavedData d,CampaignNode n){
         Random r=new Random(mix(l.getSeed()^d.clock^((long)n.id<<40)));
-        int f=pickZone(d,r,n.id);String need=f<0?null:needed(d,f,n.id),type=need!=null?need:d.config.nodeType(r);Vec3 site=f<0?null:pickSite(l,d,f,r,n.id,type.equals("COASTAL"));
+        int f=pickZone(d,r,n.id);String need=f<0?null:d.layout==CampaignSingleZone.LAYOUT_SINGLE?singleNeeded(d,n.id):needed(d,f,n.id),type=need!=null?need:d.layout==CampaignSingleZone.LAYOUT_SINGLE?n.type:d.config.nodeType(r); // ZONE-1: a rebuilt node takes the slot it left (fixed mix), never a random typeVec3 site=f<0?null:pickSite(l,d,f,r,n.id,type.equals("COASTAL"));
         if(site==null&&f>=0&&type.equals("COASTAL")&&!hasCoast(l,d,f)){type="PAC";site=pickSite(l,d,f,r,n.id,false);}
         if(site==null){if(f>=0)SITE_MISSES[f]++;n.recoverAt=d.clock+1200;n.diagnostic="rebuild_no_site";d.setDirty();return;}if(f>=0)SITE_MISSES[f]=0;
         reset(l,d,n,f,site,type);
