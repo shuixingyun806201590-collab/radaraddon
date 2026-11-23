@@ -54,6 +54,12 @@ public final class DhGroundMesh {
 	private static final Map<Long, DhGroundTile> HAVE = new HashMap<>();
 	private static final Map<Long, Long> ASKED = new HashMap<>();
 	private static Set<Long> wanted = new HashSet<>();
+	/**
+	 * The tiles above the wanted ones (split into them), and the tiles drawn: a wanted one there is, or, until all of a split
+	 * tile's place is there in finer tiles, that tile itself if it is still had (user 11-23: low and fast, the finest tier
+	 * could not keep up, the coarser tile it replaces was dropped already: void between the real chunks and the mesh).
+	 */
+	private static Set<Long> split = new HashSet<>(), drawn = new HashSet<>();
 	/** Each tier's parts drawn now, and those of its next build going up (swapped in once all are up: no part old, part new). */
 	@SuppressWarnings("unchecked")
 	private static final java.util.List<DhGroundMeshPart>[] LIVE = new java.util.List[DhGroundTile.TIERS], STAGING = new java.util.List[DhGroundTile.TIERS];
@@ -114,15 +120,23 @@ public final class DhGroundMesh {
 		long[] keys = DhGroundRings.tiers(cam.x, cam.z, radius);
 		Set<Long> now = new HashSet<>(keys.length * 2);
 		for (long k : keys) now.add(k);
+		Set<Long> above = new HashSet<>();
+		for (long k : keys) {
+			for (long p = DhGroundTile.parent(k); p != DhGroundTile.NONE_KEY && DhGroundTile.keyTier(p) <= top && above.add(p); p = DhGroundTile.parent(p)) {
+			}
+		}
+		// (kept: what is wanted, and the tiles above it, which stand in until their place is there in finer tiles)
 		for (Iterator<Map.Entry<Long, DhGroundTile>> it = HAVE.entrySet().iterator(); it.hasNext(); ) {
 			Map.Entry<Long, DhGroundTile> e = it.next();
-			if (now.contains(e.getKey())) continue;
+			if (now.contains(e.getKey()) || above.contains(e.getKey())) continue;
 			DIRTY[DhGroundTile.keyTier(e.getKey())] = true;
 			it.remove();
 		}
 		ASKED.keySet().retainAll(now);
 		wanted = now;
+		split = above;
 		order = keys;
+		redraw();
 	}
 
 	private static long[] order = new long[0];
@@ -159,6 +173,55 @@ public final class DhGroundMesh {
 			// (its colours into the tier's texture now: they need no rebuilt buffer)
 			if (level != null) DhGroundMeshColours.put(t, level.registryAccess().registryOrThrow(Registries.BIOME), LOOKS, low() && t.tier <= from + 1);
 		}
+		redraw();
+	}
+
+	/** Which tiles are drawn now ({@link #drawn}); tiers whose set changed are built again. */
+	private static void redraw() {
+		Set<Long> d = new HashSet<>(drawn.size() * 2 + 16);
+		Map<Long, Boolean> whole = new HashMap<>();
+		for (long k : wanted) if (DhGroundTile.keyTier(k) == top) cover(k, d, whole);
+		for (long k : split) if (DhGroundTile.keyTier(k) == top) cover(k, d, whole);
+		for (long k : d) if (!drawn.contains(k)) changed(DhGroundTile.keyTier(k));
+		for (long k : drawn) if (!d.contains(k)) changed(DhGroundTile.keyTier(k));
+		drawn = d;
+	}
+
+	private static void changed(int tier) {
+		DIRTY[tier] = true;
+		if (tier > 0) DIRTY[tier - 1] = true;
+	}
+
+	/** Is all of tile k's place drawn: it, or all four below it (each so), or, split and not all below, itself? */
+	private static boolean whole(long k, Map<Long, Boolean> memo) {
+		Boolean was = memo.get(k);
+		if (was != null) return was;
+		boolean w;
+		if (wanted.contains(k)) w = HAVE.containsKey(k);
+		else if (!split.contains(k)) w = false;
+		else {
+			w = true;
+			for (int c = 0; c < 4 && w; c++) w = whole(DhGroundTile.child(k, c), memo);
+			if (!w) w = HAVE.containsKey(k);
+		}
+		memo.put(k, w);
+		return w;
+	}
+
+	/** Draw tile k's place: wanted, it if there; split, the four below it if all their place is there, else itself if had, else what there is below. */
+	private static void cover(long k, Set<Long> d, Map<Long, Boolean> memo) {
+		if (wanted.contains(k)) {
+			if (HAVE.containsKey(k)) d.add(k);
+			return;
+		}
+		if (!split.contains(k)) return;
+		boolean below = true;
+		for (int c = 0; c < 4 && below; c++) below = whole(DhGroundTile.child(k, c), memo);
+		if (!below && HAVE.containsKey(k)) {
+			d.add(k);
+			return;
+		}
+		for (int c = 0; c < 4; c++) cover(DhGroundTile.child(k, c), d, memo);
 	}
 
 	@SubscribeEvent
@@ -327,8 +390,9 @@ public final class DhGroundMesh {
 		boolean detail = DhGroundConfig.meshDetail() && t <= from + 1, flat = low() && t <= from + 2;
 		java.util.List<DhGroundTile> tiles = new java.util.ArrayList<>();
 		Map<Long, DhGroundTile> byKey = new HashMap<>();
-		for (DhGroundTile tile : HAVE.values()) {
-			if (tile.tier != t) continue;
+		for (long key : drawn) {
+			DhGroundTile tile = HAVE.get(key);
+			if (tile == null || tile.tier != t) continue;
 			tiles.add(tile);
 			byKey.put(tile.key(), tile);
 		}
@@ -431,6 +495,8 @@ public final class DhGroundMesh {
 		HAVE.clear();
 		ASKED.clear();
 		wanted = new HashSet<>();
+		split = new HashSet<>();
+		drawn = new HashSet<>();
 		order = new long[0];
 		LOOKS.clear();
 		DhGroundMeshColours.clear();
