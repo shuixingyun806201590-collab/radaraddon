@@ -120,10 +120,12 @@ public final class DhGroundMeshBuild {
 		// the water: its own flat face at sea level over the whole tile, wherever the ground goes under the sea (user 11-23: "why
 		// does the sea rise and fall"); the shore is where the ground comes out of it, flat in every tier, stand-in or not
 		boolean wet = false;
-		for (int i = 0; i <= n && !wet; i++) for (int j = 0; j <= n && !wet; j++) wet = h[(i + 1) * m + j + 1] < t.sea;
+		for (int i = 0; i <= n && !wet; i++) for (int j = 0; j <= n && !wet; j++) wet = h[(i + 1) * m + j + 1] < t.sea + 0.05;
 		if (wet) {
-			// (a touch under the sea: ground right at sea level does not flicker against it; Fable 11-23)
-			float ys = (float) (t.sea - 0.05 - oy), xa = (float) (x0 - ox), xb = (float) (x0 + (double) n * c - ox), za = (float) (z0 - oz), zb = (float) (z0 + (double) n * c - oz);
+			// (a touch over the sea's level number: the server calls a sample water where its top block is under that number, i.e.
+			// its ground (top + 1) is at most the sea, and so does this face, covering it; ground of land is a block over it at least.
+			// Under it, every ground at the sea showed above the water as sea bed sand: round 7, a whole shallow drawn as a beach)
+			float ys = (float) (t.sea + 0.05 - oy), xa = (float) (x0 - ox), xb = (float) (x0 + (double) n * c - ox), za = (float) (z0 - oz), zb = (float) (z0 + (double) n * c - oz);
 			float ua = uv(t, true, 0, westThere, east), ub = uv(t, true, n * sub, westThere, east), va = uv(t, false, 0, northThere, south), vb = uv(t, false, n * sub, northThere, south);
 			int l = DhGroundMeshMath.WATER_LIGHT;
 			water(bb, xa, ys, za, l, w[m + 1], ua, va);
