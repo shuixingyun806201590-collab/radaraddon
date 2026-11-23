@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover"]
+NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead"]
 PASS = FAIL = 0
 
 
@@ -279,6 +279,12 @@ public class Probe {
     }
     System.out.println("COVER bare="+bare+" looked="+looked+" settled="+drawnS.equals(wantedS)+" have="+have.size()+" wanted="+wantedS.size()); }
   { int fb=0; fb+=run(1,70,6); fb+=run(2,200,6); System.out.println("COVERFAST bare="+fb); }
+  // AHEAD (server prefetch): nothing when slow; fast, only the finest three tiers, about where it will be 2 and 4 s on, sooner first
+  { long[] slow=DhGroundAhead.keys(0,0,10,0,100,48,64); long[] fast=DhGroundAhead.keys(0,0,250,0,100,48,64); int far=0, coarse=0; boolean soonFirst=true;
+    for(long kq:fast){ int tq=DhGroundTile.keyTier(kq); if(tq>2) coarse++; double cxq=DhGroundTile.centre(tq,DhGroundTile.keyX(kq)), czq=DhGroundTile.centre(tq,DhGroundTile.keyZ(kq));
+      double d2=Math.max(Math.abs(cxq-500),Math.abs(czq)), d4=Math.max(Math.abs(cxq-1000),Math.abs(czq)); if(Math.min(d2,d4)>DhGroundTile.cell(tq)*48+DhGroundTile.size(tq)) far++; }
+    if(fast.length>0){ int t0q=DhGroundTile.keyTier(fast[0]); double cq0=DhGroundTile.centre(t0q,DhGroundTile.keyX(fast[0])); if(Math.abs(cq0-500)>Math.abs(cq0-1000)) soonFirst=false; }
+    System.out.println("AHEADKEYS slow="+slow.length+" fast="+fast.length+" far="+far+" coarse="+coarse+" soonFirst="+soonFirst); }
   System.out.println("MAJORITY bad="+majBad+" mixed="+mixd);
   System.out.println(String.format(Locale.ROOT,"COLOURS code=%d,%d mid=%.1f,%.1f kinds=%s torus=%s uv=%.4f",DhGroundColours.palette(cd),DhGroundColours.kind(cd),DhGroundColours.height(ct,3.5,3.5),DhGroundColours.height(ct,4.0,3.5),kinds,tor,DhGroundColours.uv(-1,34,512)));
   // adaptive biomes: right everywhere at a straight edge and where every sample differs; few asks where all is one biome
@@ -333,6 +339,8 @@ MUTATIONS = [
     ("no stone on cliffs", "if (Math.sqrt(gx * gx + gz * gz) > 1.0) return STONE;", "if (false) return STONE;", "DhGroundColours", "COLOURS"),
     ("no sand on the shore", "if (hs[(a + da) * wide + b + db] < t.sea) return SAND;", "", "DhGroundColours", "COLOURS"),
     ("no stand-ins asked first (nearest first only)", "			if (n >= most) break;\n			if (have.test(k) || hadAbove(k, have) || hadBelow(k, have, 0)) continue;", "			if (true) break;\n			if (have.test(k) || hadAbove(k, have) || hadBelow(k, have, 0)) continue;", "DhGroundCover", "COVERFAST"),
+    # (no mutation for the tier filter in DhGroundAhead: the rings asked for end at the finest three tiers already)
+    ("prefetch where it is, not where it will be", "for (long k : DhGroundRings.tiers(x + vx * lead, z + vz * lead, radius))", "for (long k : DhGroundRings.tiers(x, z, radius))", "DhGroundAhead", "AHEADKEYS"),
     ("a leaving tile goes before its place is live in others", "		d.addAll(stay);", "", "DhGroundCover", "COVER"),
     # (no mutation for "a split tile does not stand in": a split tile had was drawn before, and the leaving rule keeps it the same)
     ("live not asked: data there is enough", "if (d.contains(p) && live.test(p)) return true;", "if (d.contains(p)) return true;", "DhGroundCover", "COVER"),
@@ -407,6 +415,7 @@ def verdicts(out):
         "SHAPE": f("SHAPE", "threw") == "true",
         "SEAM": f("SEAM", "same") == "0.0000" and f("SEAM", "edge") == "1.00" and f("SEAM", "in") == "0.00" and f("SEAM", "mid") == "0.50" and f("SEAM", "corner") == "0.0000" and f("SEAM", "line") == "0.0000" and f("SEAM", "mean") == "0.0000",
         "COVERFAST": f("COVERFAST", "bare") == "0",
+        "AHEADKEYS": f("AHEADKEYS", "slow") == "0" and int(f("AHEADKEYS", "fast") or 0) > 50 and f("AHEADKEYS", "far") == "0" and f("AHEADKEYS", "coarse") == "0" and f("AHEADKEYS", "soonFirst") == "true",
         "COVER": f("COVER", "bare") == "0" and int(f("COVER", "looked") or 0) > 10000 and f("COVER", "settled") == "true",
         "MAJORITY": f("MAJORITY", "bad") == "0" and int(f("MAJORITY", "mixed") or 0) > 4,
         "BIOMES": f("BIOMES", "wrong") == "0" and f("BIOMES", "allWrong") == "0" and f("BIOMES", "one") == "true" and f("BIOMES", "oneAsks") == "289" and int(f("BIOMES", "asks") or 9999) < 500,
@@ -446,6 +455,7 @@ if out is not None:
         "TILE": "tile keys there and back (negative, extreme), the middle of a cell, how far down a cell is drawn (never below the world)",
         "SHAPE": "a tile of the wrong size is refused",
         "SEAM": "FAR-MESH tiers edge to edge (11-23): tiles side by side agree on shared corners; the band 1 on the edge, 0 from its width in; the coarser surface through its corners, straight between",
+        "AHEADKEYS": "server prefetch: nothing when slow; fast, only the finest three tiers, about where it will be 2 and 4 s on, the sooner first",
         "COVERFAST": "FAR-MESH (bench 11-23): asking few, answers late or dropped, buffers up late, flying at two speeds: never a place near the camera without a live tile (stand-ins asked first)",
         "COVER": "FAR-MESH (Fable 11-23): flying on and back, tiles and tier buffers late: no place on screen ever goes bare; stopped, exactly the wanted tiles drawn",
         "MAJORITY": "FAR-MESH colour (Fable 11-23): a sample is the most of its 2 x 2 sub-samples (water or land along a diagonal shore; a tie by the middle)",
