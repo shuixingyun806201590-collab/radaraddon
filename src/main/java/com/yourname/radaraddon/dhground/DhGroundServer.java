@@ -40,7 +40,7 @@ import net.minecraftforge.network.PacketDistributor;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DhGroundServer {
 	/** Tiles in the making for one player, and for all, at the most. */
-	private static final int WAITING_EACH = 240, WAITING = 640;
+	private static final int WAITING_EACH = 240, WAITING = 960;
 	private static final Map<ServerPlayer, DhGroundAsker> ASKERS = new HashMap<>();
 	private static final Map<ResourceKey<Level>, DhGroundWorld> WORLDS = new HashMap<>();
 	private static final AtomicInteger waiting = new AtomicInteger();
@@ -171,9 +171,11 @@ public final class DhGroundServer {
 
 	@SubscribeEvent
 	public static void onServerTick(TickEvent.ServerTickEvent e) {
-		if (e.phase != TickEvent.Phase.END || ASKERS.isEmpty()) return;
+		if (e.phase != TickEvent.Phase.END) return;
 		tick++;
+		// (sampled whether anyone asks: "the last 10 s" goes to nothing when nobody does)
 		if (tick % 20 == 0) RATE.sample(System.nanoTime(), made.get(), sent, overBudget + outOfRange);
+		if (ASKERS.isEmpty()) return;
 		List<DhGroundTile> batch = new ArrayList<>(DhGroundTilesPacket.MOST);
 		for (Iterator<Map.Entry<ServerPlayer, DhGroundAsker>> it = ASKERS.entrySet().iterator(); it.hasNext(); ) {
 			Map.Entry<ServerPlayer, DhGroundAsker> at = it.next();

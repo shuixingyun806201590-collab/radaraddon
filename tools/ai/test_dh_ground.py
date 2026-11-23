@@ -85,7 +85,9 @@ public class Probe {
   DhGroundQuiet q3=new DhGroundQuiet(); for(int i=0;i<239;i++) q3.groundless(5*S,true); boolean g239=q3.may(5*S); q3.groundless(5*S,true); boolean g240=q3.may(5*S); boolean g240later=q3.may(15*S+1);
   DhGroundQuiet q4=new DhGroundQuiet(); for(int i=0;i<200;i++) q4.groundless(5*S,true); q4.groundless(5*S,false); for(int i=0;i<200;i++) q4.groundless(5*S,true); boolean mixed=q4.may(5*S);
   DhGroundQuiet q5=new DhGroundQuiet(); boolean idleOk=q5.may(0)&&q5.may(3600*S);
-  System.out.println("QUIET silentAt="+silentAt+" backAt="+backAt+" answered="+q2silent+" g239="+g239+" g240="+g240+" g240later="+g240later+" mixed="+mixed+" idle="+idleOk+" silences="+q.silences);
+  // asks unanswered, then no asking for a minute: asking again is not met with silence
+  DhGroundQuiet q6=new DhGroundQuiet(); q6.asked(0); q6.may(S); boolean resumed=q6.may(70*S); q6.asked(70*S); boolean resumed2=q6.may(71*S);
+  System.out.println("QUIET silentAt="+silentAt+" backAt="+backAt+" answered="+q2silent+" g239="+g239+" g240="+g240+" g240later="+g240later+" mixed="+mixed+" idle="+idleOk+" silences="+q.silences+" resumed="+(resumed&&resumed2));
   // DH-B2-P0: RATE over the last ten seconds
   DhGroundRate r=new DhGroundRate(2); double[] r0=r.perSecond(); r.sample(0,0,0); double[] r1=r.perSecond();
   for(int i=1;i<=30;i++) r.sample(i*S, i*5L, i<=20? i*2L : 40L); double[] rr=r.perSecond(); r.forget(); r.sample(31*S,999,999); double[] rf=r.perSecond();
@@ -147,6 +149,7 @@ MUTATIONS = [
     ("a client does not start with a lane's worth", "if (at == Long.MIN_VALUE) have = Math.max(perSecond, first);", "if (at == Long.MIN_VALUE) have = perSecond;", "DhGroundBudget", "LANEBUDGET"),
     ("the lane's worth is filled up again", "else if (have < most) have = Math.min(most, have +", "else have = Math.max(have, have +", "DhGroundBudget", "LANEBUDGET"),
     ("silent after 240 unanswered asks, as before (not by time)", "if (owedSince != Long.MIN_VALUE && now - owedSince >= WINDOW) {", "if (false) {", "DhGroundQuiet", "QUIET"),
+    ("silent after a long stop in asking", "if (now - lastAsked < WINDOW) silence(now);", "silence(now);", "DhGroundQuiet", "QUIET"),
     ("silent for a minute, as before", "QUIET = 10_000_000_000L;", "QUIET = 60_000_000_000L;", "DhGroundQuiet", "QUIET"),
     ("an answer does not end the waiting", "		owedSince = Long.MIN_VALUE;\n	}\n\n	/** A tile", "	}\n\n	/** A tile", "DhGroundQuiet", "QUIET"),
     ("the clock starts again at every ask", "if (owedSince == Long.MIN_VALUE) owedSince = now;", "owedSince = now;", "DhGroundQuiet", "QUIET"),
@@ -212,7 +215,7 @@ def verdicts(out):
         "STILL": f("STILL", "speed") == "0",
         "LANEBUDGET": f("LANEBUDGET", "lane") == "208" and f("LANEBUDGET", "idle") == "120" and f("LANEBUDGET", "small") == "60" and f("LANEBUDGET", "partLater") == "120",
         "QUIET": f("QUIET", "silentAt") == "20" and f("QUIET", "backAt") == "40" and f("QUIET", "answered") == "0" and f("QUIET", "g239") == "true" and f("QUIET", "g240") == "false"
-        and f("QUIET", "g240later") == "true" and f("QUIET", "mixed") == "true" and f("QUIET", "idle") == "true" and f("QUIET", "silences") == "1",
+        and f("QUIET", "g240later") == "true" and f("QUIET", "mixed") == "true" and f("QUIET", "idle") == "true" and f("QUIET", "silences") == "1" and f("QUIET", "resumed") == "true",
         "RATE": f("RATE", "none") == "0" and f("RATE", "one") == "0" and f("RATE", "a") == "5.0" and f("RATE", "b") == "0.0" and f("RATE", "forgot") == "0",
         "BUDGET": f("BUDGET", "first") == "60" and f("BUDGET", "half") == "30" and f("BUDGET", "idle") == "120" and f("BUDGET", "back") == "0",
         "TILE": f("TILE", "x") == "-5" and f("TILE", "z") == "7" and f("TILE", "x2") == "-536870912" and f("TILE", "z2") == "536870911" and f("TILE", "key") == "true"
