@@ -96,4 +96,53 @@ final class DhP2Diag {
 			DhP2Test.say("DIAG failed: " + t);
 		}
 	}
+
+	/**
+	 * Bench (-Ddhp2.biomes=<s>): the biome of the drawn rough ground ahead, as a grid (rows: metres ahead, columns: metres to the
+	 * right), from the finest SHOWN tile over each point (DhGroundTile.biomes, the world's biome registry ids), named by the
+	 * client level's registry; a letter per biome and the legend.
+	 */
+	@SuppressWarnings("unchecked")
+	static void biomes(String when, double cx, double cz, double hx, double hz) {
+		try {
+			Class<?> c = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundClient");
+			Field ft = c.getDeclaredField("TILES");
+			ft.setAccessible(true);
+			Map<Long, DhGroundShown> tiles = (Map<Long, DhGroundShown>) ft.get(null);
+			var reg = net.minecraft.client.Minecraft.getInstance().level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
+			java.util.Map<String, Character> letters = new java.util.LinkedHashMap<>();
+			java.util.Map<String, Integer> count = new java.util.TreeMap<>();
+			String abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+			double rx = -hz, rz = hx;
+			DhP2Test.say("BIOMES " + when + " camera " + Math.round(cx) + "," + Math.round(cz) + ": rows = metres ahead, columns = metres to the right from -1500 to 1500 every 250; '.' no drawn tile");
+			for (int along = 1500; along >= 150; along -= 150) {
+				StringBuilder row = new StringBuilder(String.format("BIOMES %5d |", along));
+				for (int lat = -1500; lat <= 1500; lat += 250) {
+					double px = cx + hx * along + rx * lat, pz = cz + hz * along + rz * lat;
+					String name = null;
+					for (int t = 0; t < DhGroundTile.TIERS && name == null; t++) {
+						int sz = DhGroundTile.size(t), tx = Math.floorDiv((int) Math.floor(px), sz), tz = Math.floorDiv((int) Math.floor(pz), sz);
+						DhGroundShown s = tiles.get(DhGroundTile.key(t, tx, tz));
+						if (s == null || s.state != DhGroundShown.SHOWN || s.tile == null) continue;
+						int cell = DhGroundTile.cell(t), i = (int) Math.floor((px - tx * (double) sz) / cell), j = (int) Math.floor((pz - tz * (double) sz) / cell);
+						int id = s.tile.biome(Math.min(DhGroundTile.N - 1, i), Math.min(DhGroundTile.N - 1, j));
+						var b = id < 0 ? null : reg.byId(id);
+						name = (b == null ? "unknown#" + id : String.valueOf(reg.getKey(b))) + " (t" + t + ")";
+					}
+					if (name == null) {
+						row.append(" .");
+						continue;
+					}
+					String key = name.replaceAll(" \\(t\\d\\)", "");
+					if (!letters.containsKey(key)) letters.put(key, abc.charAt(letters.size() % abc.length()));
+					count.merge(name, 1, Integer::sum);
+					row.append(' ').append(letters.get(key));
+				}
+				DhP2Test.say(row.toString());
+			}
+			DhP2Test.say("BIOMES legend " + letters + "; samples by biome and tier " + count);
+		} catch (Throwable t) {
+			DhP2Test.say("BIOMES failed: " + t);
+		}
+	}
 }

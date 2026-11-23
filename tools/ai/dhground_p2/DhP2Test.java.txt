@@ -105,6 +105,18 @@ public final class DhP2Test {
 				say("DIAG not built in: " + ex);
 			}
 		}
+		// -Ddhp2.biomes=<s of flight>: the biomes of the drawn rough ground ahead (DhP2Diag.biomes)
+		String bw = System.getProperty("dhp2.biomes", "");
+		if (!bw.isEmpty() && f >= Double.parseDouble(bw) && diagDone.add("biomes")) {
+			var at = mc.gameRenderer.getMainCamera().getPosition();
+			try {
+				Method run = Class.forName("com.yourname.radaraddon.selftest.DhP2Diag").getDeclaredMethod("biomes", String.class, double.class, double.class, double.class, double.class);
+				run.setAccessible(true);
+				run.invoke(null, "t" + bw + "s", at.x, at.z, DX, DZ);
+			} catch (Throwable ex) {
+				say("BIOMES not built in: " + ex);
+			}
+		}
 		if (s >= 10 * (said + 1)) {
 			said++;
 			double cx = mc.gameRenderer.getMainCamera().getPosition().x;
