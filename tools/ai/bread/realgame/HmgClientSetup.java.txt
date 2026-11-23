@@ -1,0 +1,44 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlockEntities;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** Self-test stand-in for the client registries: the same lines the real init classes / BreadHmgClient add. */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+public final class HmgClientSetup {
+	private HmgClientSetup() {}
+
+	@SubscribeEvent
+	public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+		event.registerEntityRenderer(MianbaosModernwarfareModEntities.BREAD_HMG_BULLET.get(), com.yourname.radaraddon.bread.client.renderer.BreadHmgBulletRenderer::new);
+		event.registerEntityRenderer(MianbaosModernwarfareModEntities.BREAD_HMG_SEAT.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
+		event.registerBlockEntityRenderer(MianbaosModernwarfareModBlockEntities.HEAVYMACHINEGUN.get(), com.yourname.radaraddon.client.bread.BreadHmgRenderer::new);
+	}
+
+	@SubscribeEvent
+	public static void layers(EntityRenderersEvent.RegisterLayerDefinitions event) {
+		event.registerLayerDefinition(com.yourname.radaraddon.bread.client.model.ModelBreadHmgBullet.LAYER_LOCATION, com.yourname.radaraddon.bread.client.model.ModelBreadHmgBullet::createBodyLayer);
+	}
+
+	@SubscribeEvent
+	public static void particles(RegisterParticleProvidersEvent event) {
+		event.registerSpriteSet(MianbaosModernwarfareModParticleTypes.HEAVYMACHINEGUNFIREPARTICLE_1.get(), com.yourname.radaraddon.bread.client.particle.Heavymachinegunfireparticle1Particle::provider);
+		event.registerSpriteSet(MianbaosModernwarfareModParticleTypes.HEAVYMACHINEGUNFIREPARTICLE_2.get(), com.yourname.radaraddon.bread.client.particle.Heavymachinegunfireparticle2Particle::provider);
+		event.registerSpriteSet(MianbaosModernwarfareModParticleTypes.CASTINGPARTICLE.get(), com.yourname.radaraddon.bread.client.particle.CastingparticleParticle::provider);
+	}
+
+	@SubscribeEvent
+	public static void models(ModelEvent.RegisterAdditional event) {
+		event.register(new ResourceLocation("radaraddon", "block/heavymachinegun_gun"));
+		event.register(new ResourceLocation("radaraddon", "block/heavymachinegun_box"));
+	}
+}

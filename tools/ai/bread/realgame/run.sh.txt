@@ -1,0 +1,18 @@
+#!/bin/bash
+# one BREAD-HMG-2 real-game run on the turret bench (fresh flat world, xvfb + software GL). Env: RG (turret bench work dir).
+# The turret self-test jar is moved aside for the run and put back after.
+RG=${RG:?set RG to the work dir}
+rm -rf $RG/game/saves/hmg $RG/game/screenshots $RG/game/hmg-test.log
+mkdir -p $RG/game/saves $RG/aside
+cp -r $RG/server/world $RG/game/saves/hmg && rm -f $RG/game/saves/hmg/session.lock
+[ -f $RG/game/mods/turrettest.jar ] && mv $RG/game/mods/turrettest.jar $RG/aside/
+cp $RG/hmgmod/hmgtest.jar $RG/game/mods/
+sed -e 's/-Dturret.test=true/-Dhmg.test=true/' -e 's/--quickPlaySingleplayer turret/--quickPlaySingleplayer hmg/' $RG/launch.sh > $RG/launch-hmg.sh
+cd $RG/game
+export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
+LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${HMG_TIMEOUT:-420} xvfb-run -a -s "-screen 0 1280x720x24" bash $RG/launch-hmg.sh > $RG/run-hmg.out 2>&1
+echo "exit $?"
+rm -f $RG/game/mods/hmgtest.jar
+[ -f $RG/aside/turrettest.jar ] && mv $RG/aside/turrettest.jar $RG/game/mods/
+grep -E "^FAIL|HMG_TEST done" $RG/game/hmg-test.log 2>/dev/null
+echo "hmg warnings: $(grep -c '\[hmg\]' $RG/game/logs/latest.log)"
