@@ -51,3 +51,4 @@
 - `实物弹药 实扣 断链 挂架 假发射 跨世界`→[R2武器](lessons/ds-weapon-facts.md)
 - `BER 黑色多边形 手消失 旧缓冲`→[现取缓冲](lessons/ber-stale-vertex-consumer.md)
 - `缺面 负缩放 开翼 挂架 红石 垂发 翻转 黑影`→[占位](lessons/fleet-model-rendering.md)；[贴图闪](lessons/zfight.md)；`透缝 孤立灰板 省面`→[封闭](lessons/block-model-closed-hull.md)；`操作台走线 3D部件`→[A3](lessons/console-3d-backwire.md)
+- `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档`→[破坏](lessons/weapon-destruction.md)；PvP船没坑→[绝对R](lessons/absolute-destruction-radius.md)；重弹→[卡](../docs/ai/tasks/2026-10-25-heavy-bombs-ingame.md)/[UMPK](lessons/fab-umpk-glide.md)/[原创](lessons/art-bombs.md)/[六发舱缺面](lessons/kg-model-fit.md)；`5分钟才坏 卡死 rays=128`→[调度](lessons/destruction-queue-latency.md)/[防空](lessons/aadmg.md)/[射线](lessons/blast-rays.md)

@@ -37,3 +37,6 @@
 
 ## 11-18 从交接移出（早期已合待验）
 - 已合待验：[IFF-1](docs/ai/tasks/2026-11-04-iff1-intercept-friendly.md)、[BAL-2](docs/ai/tasks/2026-11-04-bal2-small-ad-damage.md)、ART-INT[1](docs/ai/tasks/2026-11-04-art-int1.md)[2](docs/ai/tasks/2026-11-05-art-int2.md)、[RAM-1](docs/ai/tasks/2026-11-05-ram1.md)、[WCAM-3](docs/ai/tasks/2026-11-05-wcam3-wt-chase.md)、AAM、[LANCE-1](docs/ai/tasks/2026-11-06-lance1-light-lance.md)、[LZ-1](docs/ai/tasks/2026-11-06-lz1-beam-pd.md)
+
+- TC-1碾树/Claude：[卡](docs/ai/tasks/2026-11-17-tc1-track-tree-crush.md)已合，新 ID falling_tree；实机待验
+- 已合待验：履带[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)；`feat/track-bigend` 待合：应力减半、反转刹车、VVSS、大端轮、大号 VVSS / 交错、[巨型模块+损伤](docs/ai/tasks/2026-11-12-track-giant.md)（细节见各卡）；GV-8–[20](docs/ai/tasks/2026-11-05-gv20-road-city-driving.md)。
