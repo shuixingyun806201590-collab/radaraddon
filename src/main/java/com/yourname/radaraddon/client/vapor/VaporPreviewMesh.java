@@ -11,8 +11,11 @@ import org.joml.Matrix4f;
  * vertex below {@link #PACK_MIN_ALPHA} is left out (BSL lifts low alpha). One reused instance; render thread only.
  */
 public final class VaporPreviewMesh {
-	static final float LIFT = .1f, LEAD_ALPHA = .55f, PACK_MIN_ALPHA = .12f, TRAIL_ALPHA = .5f;
-	static final int SHEET_STEPS = 4;
+	static final float LIFT = .06f, LEAD_ALPHA = .62f, PACK_MIN_ALPHA = .12f, TRAIL_ALPHA = .55f, PUFF_ALPHA = .32f, SHEET_TAIL = .7f;
+	/** Blocks of width per block of distance that keep a tip line about a pixel wide (70° fov at 720 lines). */
+	static final double MIN_PIXEL = .0022;
+	static final int SHEET_STEPS = 6;
+	static final float[] LAYER_ALPHA = {1f, .55f, .3f}, LAYER_LIFT = {0f, .5f, 1f};
 	private static final VaporPreviewMesh INSTANCE = new VaporPreviewMesh();
 
 	private VertexConsumer out;
@@ -54,31 +57,97 @@ public final class VaporPreviewMesh {
 		dst[2] = oz + ax[2] * p[0] + ax[5] * p[1] + ax[8] * p[2];
 	}
 
-	/** One quad per strip and chord step, from the leading edge to {@code 0.5 × chord × I} behind the trailing edge. */
-	void sheet(WingGeometry g, int nose, float intensity) {
+	/**
+	 * VAPOR-2 sheet, textured with the noise texture (call between a textured begin and draw). Per strip and chord step up to
+	 * {@code layers} shells: the first on the surface, the others lifted by the local thickness (0.15 blocks at the leading edge
+	 * to 0.8 at the tail). Opacity: densest at the leading edge, falling off towards the tail, the root and the tip, fainter per
+	 * layer. The noise flows backwards along the chord ({@code time} in seconds), each layer at its own speed.
+	 */
+	void sheet(WingGeometry g, int nose, float intensity, double time, int layers) {
 		float a0 = Math.min(1f, LEAD_ALPHA * intensity);
-		int shade = (int) (255 * light);
 		for (WingPanel panel : g.panels) {
 			if (panel == null) continue;
-			for (WingStrip st : panel.strips) {
+			int count = panel.strips.length;
+			for (int si = 0; si < count; si++) {
+				WingStrip st = panel.strips[si];
 				float lead = st.leading(nose), trail = st.trailing(nose), chord = st.chord();
-				float dir = Math.signum(trail - lead), end = trail + dir * .5f * chord * intensity;
-				float tLead = st.topLeading(nose) + LIFT, tTrail = st.topTrailing(nose) + LIFT;
+				float dir = Math.signum(trail - lead), end = trail + dir * SHEET_TAIL * chord * intensity;
+				float tLead = st.topLeading(nose), tTrail = st.topTrailing(nose);
 				float s0 = st.span - .5f, s1 = st.span + .5f, total = Math.abs(end - lead);
 				if (total <= 1e-3f) continue;
-				for (int k = 0; k < SHEET_STEPS; k++) {
-					float f0 = k / (float) SHEET_STEPS, f1 = (k + 1) / (float) SHEET_STEPS;
-					float c0 = lead + (end - lead) * f0, c1 = lead + (end - lead) * f1;
-					float al0 = a0 * (1 - f0), al1 = a0 * (1 - f1);
-					if (pack && al1 < PACK_MIN_ALPHA) break;
-					float h0 = height(c0, lead, trail, tLead, tTrail), h1 = height(c1, lead, trail, tLead, tTrail);
-					vertex(g, h0, c0, s0, shade, al0);
-					vertex(g, h0, c0, s1, shade, al0);
-					vertex(g, h1, c1, s1, shade, al1);
-					vertex(g, h1, c1, s0, shade, al1);
+				// root / tip fade: the outermost and innermost strips are thinner
+				float t = count <= 1 ? .5f : si / (float) (count - 1);
+				float spanFade = .45f + .55f * (float) Math.sin(Math.PI * (.12f + .76f * t));
+				for (int layer = 0; layer < layers; layer++) {
+					float layerAlpha = LAYER_ALPHA[layer], flow = (float) (time * (.9 + .45 * layer)), vOff = layer * .37f;
+					for (int k = 0; k < SHEET_STEPS; k++) {
+						float f0 = k / (float) SHEET_STEPS, f1 = (k + 1) / (float) SHEET_STEPS;
+						float c0 = lead + (end - lead) * f0, c1 = lead + (end - lead) * f1;
+						float al0 = a0 * spanFade * layerAlpha * profile(f0), al1 = a0 * spanFade * layerAlpha * profile(f1);
+						if (pack && (al0 < PACK_MIN_ALPHA || al1 < PACK_MIN_ALPHA)) break;
+						float h0 = height(c0, lead, trail, tLead, tTrail) + LIFT + thickness(f0) * LAYER_LIFT[layer];
+						float h1 = height(c1, lead, trail, tLead, tTrail) + LIFT + thickness(f1) * LAYER_LIFT[layer];
+						float v0 = Math.abs(c0 - lead) / 3f - flow + vOff, v1 = Math.abs(c1 - lead) / 3f - flow + vOff;
+						float u0 = s0 / 3f + layer * .21f, u1 = s1 / 3f + layer * .21f;
+						tex(g, h0, c0, s0, u0, v0, al0);
+						tex(g, h0, c0, s1, u1, v0, al0);
+						tex(g, h1, c1, s1, u1, v1, al1);
+						tex(g, h1, c1, s0, u0, v1, al1);
+					}
 				}
 			}
 		}
+	}
+
+	/** Opacity along the sheet, 1 at the leading edge, 0 at the tail end. */
+	static float profile(float f) {
+		return (float) Math.pow(1 - f, 1.4);
+	}
+
+	/** Sheet thickness along it, blocks. */
+	static float thickness(float f) {
+		return .15f + .65f * f;
+	}
+
+	/**
+	 * VAPOR-2 trailing-edge puffs (puff texture): every other strip sheds a camera-facing soft puff that drifts back from the
+	 * trailing edge, grows and fades, on a cycle of about a second; seeded per strip so they do not pulse together.
+	 */
+	void puffs(WingGeometry g, int nose, float intensity, double time, Vec3 right, Vec3 up) {
+		float a0 = Math.min(1f, PUFF_ALPHA * intensity);
+		for (WingPanel panel : g.panels) {
+			if (panel == null) continue;
+			for (int si = 0; si < panel.strips.length; si += 2) {
+				WingStrip st = panel.strips[si];
+				float lead = st.leading(nose), trail = st.trailing(nose), chord = st.chord();
+				float dir = Math.signum(trail - lead);
+				for (int j = 0; j < 2; j++) {
+					double phase = time * .9 + si * .618 + j * .5 + panel.side * .27;
+					float f = (float) (phase - Math.floor(phase));
+					float c = trail + dir * (.2f + 1.1f * SHEET_TAIL * chord * intensity * f);
+					float h = st.topTrailing(nose) + LIFT + thickness(1) * .6f;
+					float alpha = a0 * (float) Math.sin(Math.PI * f);
+					if (pack && alpha < PACK_MIN_ALPHA) continue;
+					float r = (.25f + .35f * chord * intensity) * (.6f + .6f * f);
+					toWorld(g, h, c, st.span + (float) Math.sin(phase * 2.3) * .3f, w);
+					double rx = right.x * r, ry = right.y * r, rz = right.z * r, ux = up.x * r, uy = up.y * r, uz = up.z * r;
+					float rot = (float) (phase * 1.3 % 4);
+					int q = (int) rot;
+					quadTex(w[0] - rx - ux, w[1] - ry - uy, w[2] - rz - uz, q, 0, alpha);
+					quadTex(w[0] + rx - ux, w[1] + ry - uy, w[2] + rz - uz, q, 1, alpha);
+					quadTex(w[0] + rx + ux, w[1] + ry + uy, w[2] + rz + uz, q, 2, alpha);
+					quadTex(w[0] - rx + ux, w[1] - ry + uy, w[2] - rz + uz, q, 3, alpha);
+				}
+			}
+		}
+	}
+
+	private static final float[] CU = {0, 1, 1, 0}, CV = {1, 1, 0, 0};
+
+	/** A billboard corner with its texture corner turned by {@code turn} quarter turns. */
+	private void quadTex(double x, double y, double z, int turn, int corner, float alpha) {
+		int k = (corner + turn) & 3;
+		color(out.vertex(mat, (float) x, (float) y, (float) z).uv(CU[k], CV[k]), alpha).endVertex();
 	}
 
 	private static float height(float c, float lead, float trail, float tLead, float tTrail) {
@@ -88,55 +157,69 @@ public final class VaporPreviewMesh {
 		return tLead + (tTrail - tLead) * f;
 	}
 
-	private void vertex(WingGeometry g, float n, float c, float s, int shade, float alpha) {
+	private void tex(WingGeometry g, float n, float c, float s, float u, float v, float alpha) {
 		toWorld(g, n, c, s, w);
-		out.vertex(mat, (float) w[0], (float) w[1], (float) w[2]).color(shade, shade, shade, (int) (255 * alpha)).endVertex();
+		color(out.vertex(mat, (float) w[0], (float) w[1], (float) w[2]).uv(u, v), alpha).endVertex();
+	}
+
+	/** Cool white, dimmed by the light of the place. */
+	private VertexConsumer color(VertexConsumer v, float alpha) {
+		int r = (int) (243 * light), gr = (int) (247 * light), b = (int) (255 * light);
+		return v.color(r, gr, b, (int) (255 * Math.max(0f, Math.min(1f, alpha))));
 	}
 
 	/**
-	 * A camera-facing ribbon through the trail's points, newest first; with {@code head} non-null the line starts at the tip's
-	 * current render-transform point (call {@link #setFrame} for that part first). Width 0.12 → 0.5, opacity to 0 with age.
+	 * VAPOR-2 tip vortex (noise texture): a camera-facing ribbon through the trail's points, newest first, soft at both edges
+	 * (opaque middle line) except under a shader pack. With {@code head} non-null it starts at the tip's current render-frame
+	 * point (call {@link #setFrame} for that part first). Width 0.15 → 0.9 blocks with age, never under about a pixel; a slight
+	 * sideways wobble grows with age; the texture is pinned to the air (v from each point's birth time).
 	 */
 	void trail(VaporTrail t, WingPanel head, WingGeometry g, int nose, double now, float gain) {
 		int n = t.count + (head != null ? 1 : 0);
 		if (n < 2) return;
-		int shade = (int) (255 * light);
-		float prevWidth = 0, prevAlpha = 0;
+		float prevWidth = 0, prevAlpha = 0, prevV = 0;
 		double px = 0, py = 0, pz = 0;
 		for (int k = 0; k < n; k++) {
 			double x, y, z;
-			float width, alpha;
+			float width, alpha, v;
 			if (head != null && k == 0) {
 				toWorld(g, head.tip.top, head.tip.chord(nose), head.tip.span, w2);
 				x = w2[0]; y = w2[1]; z = w2[2];
 				int i = t.at(0);
-				width = .12f;
-				alpha = TRAIL_ALPHA * t.alpha[i] * gain;
+				width = .1f;
+				alpha = TRAIL_ALPHA * t.alpha[i] * gain * .6f;
+				v = (float) (now * .05);
 			} else {
 				int i = t.at(k - (head != null ? 1 : 0));
-				x = t.x[i] - cam.x; y = t.y[i] - cam.y; z = t.z[i] - cam.z;
 				float age = (float) Math.max(0, (now - t.time[i]) / 20.0), f = Math.min(1f, age / t.life[i]);
-				width = .12f + (.5f - .12f) * f;
-				alpha = TRAIL_ALPHA * t.alpha[i] * gain * (1 - f);
+				width = .15f + .75f * (float) Math.sqrt(f);
+				alpha = TRAIL_ALPHA * t.alpha[i] * gain * (float) Math.pow(1 - f, 1.2);
+				v = (float) (t.time[i] * .05);
+				double wob = Math.sin(t.time[i] * .9 + k * .4) * .12 * f;
+				x = t.x[i] - cam.x + wob; y = t.y[i] - cam.y + wob * .6; z = t.z[i] - cam.z - wob * .4;
 			}
+			double dist = Math.sqrt(x * x + y * y + z * z);
+			width = Math.max(width, (float) (dist * MIN_PIXEL));
 			if (k > 0) {
 				double sx = x - px, sy = y - py, sz = z - pz;
-				// side = segment × view ray (camera at the origin), normalised
 				double cx = sy * pz - sz * py, cy = sz * px - sx * pz, cz = sx * py - sy * px;
 				double len = Math.sqrt(cx * cx + cy * cy + cz * cz);
 				if (len > 1e-6 && !(pack && (alpha < PACK_MIN_ALPHA || prevAlpha < PACK_MIN_ALPHA))) {
 					cx /= len; cy /= len; cz /= len;
-					float a0 = prevWidth * .5f, a1 = width * .5f;
-					int al0 = (int) (255 * Math.min(1f, prevAlpha)), al1 = (int) (255 * Math.min(1f, alpha));
-					out.vertex(mat, (float) (px - cx * a0), (float) (py - cy * a0), (float) (pz - cz * a0)).color(shade, shade, shade, al0).endVertex();
-					out.vertex(mat, (float) (px + cx * a0), (float) (py + cy * a0), (float) (pz + cz * a0)).color(shade, shade, shade, al0).endVertex();
-					out.vertex(mat, (float) (x + cx * a1), (float) (y + cy * a1), (float) (z + cz * a1)).color(shade, shade, shade, al1).endVertex();
-					out.vertex(mat, (float) (x - cx * a1), (float) (y - cy * a1), (float) (z - cz * a1)).color(shade, shade, shade, al1).endVertex();
+					float a0 = prevWidth * .5f, a1 = width * .5f, edge0 = pack ? prevAlpha : 0f, edge1 = pack ? alpha : 0f;
+					// two quads: edge - middle - edge, the middle opaque, the edges transparent (soft)
+					for (int sd = -1; sd <= 1; sd += 2) {
+						color(out.vertex(mat, (float) (px + sd * cx * a0), (float) (py + sd * cy * a0), (float) (pz + sd * cz * a0)).uv(sd < 0 ? 0f : 1f, prevV), edge0).endVertex();
+						color(out.vertex(mat, (float) px, (float) py, (float) pz).uv(.5f, prevV), prevAlpha).endVertex();
+						color(out.vertex(mat, (float) x, (float) y, (float) z).uv(.5f, v), alpha).endVertex();
+						color(out.vertex(mat, (float) (x + sd * cx * a1), (float) (y + sd * cy * a1), (float) (z + sd * cz * a1)).uv(sd < 0 ? 0f : 1f, v), edge1).endVertex();
+					}
 				}
 			}
 			px = x; py = y; pz = z;
 			prevWidth = width;
 			prevAlpha = alpha;
+			prevV = v;
 		}
 	}
 

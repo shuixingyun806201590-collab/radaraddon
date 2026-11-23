@@ -26,6 +26,7 @@ import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -50,6 +51,12 @@ public final class VaporClient {
 	private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("vapor", 65536);
 	private static final ImmediateMeshGuard DEBUG_MESH = new ImmediateMeshGuard("vaporDebug", 65536);
 	private static final double DEBUG_RANGE = 192, DT = .05, JOIN = 1.5;
+	/** VAPOR-2 distances (blocks): full sheet and puffs, one-layer sheet, tip vortices. */
+	private static final double NEAR = 160, SHEET_RANGE = 600, TIP_RANGE = 1500;
+	/** VAPOR-2: sheet opacity seen from inside the aircraft. */
+	private static final float COCKPIT = .35f;
+	private static final net.minecraft.resources.ResourceLocation NOISE = new net.minecraft.resources.ResourceLocation(RadarAddonMod.MOD_ID, "textures/misc/vapor_noise.png"),
+			PUFF = new net.minecraft.resources.ResourceLocation(RadarAddonMod.MOD_ID, "textures/misc/vapor_puff.png");
 	private static final int MAX_CANDIDATES = 64;
 	private static final double[] RF = new double[12], P = new double[3];
 	static boolean debug;
@@ -389,24 +396,34 @@ public final class VaporClient {
 		boolean pack = ShaderPipelineCompat.packInUse();
 		float gain = (float) VaporConfig.intensity();
 		if (!AIRCRAFT.isEmpty() && MESH.tryEnter()) {
+			int oldTexture = RenderSystem.getShaderTexture(0);
 			try {
 				RenderSystem.enableBlend();
 				RenderSystem.defaultBlendFunc();
 				RenderSystem.enableDepthTest();
 				RenderSystem.depthMask(false);
 				RenderSystem.disableCull();
-				RenderSystem.setShader(GameRenderer::getPositionColorShader);
 				RenderSystem.setShaderColor(1, 1, 1, 1);
-				var out = MESH.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+				Object riding = mc.player == null ? null : VsPhysics.entityShip(mc.player);
+				long ridingId = riding == null ? 0 : VsPhysics.shipId(riding);
+				double seconds = now / 20.0;
+				// pass 1: sheets and tip vortices, noise texture
+				RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+				RenderSystem.setShaderTexture(0, NOISE);
+				var out = MESH.beginWorldTexture(VertexFormat.Mode.QUADS);
 				VaporPreviewMesh mesh = VaporPreviewMesh.begin(out, mat, cam, pack);
 				for (VaporAircraft a : AIRCRAFT.values()) {
 					if (!a.visible()) continue;
+					double d = cam.distanceTo(new Vec3(a.centre[0], a.centre[1], a.centre[2]));
+					if (d > TIP_RANGE) continue;
 					mesh.light(light(a, partial));
-					if (a.active && a.state.sheet > .005) {
+					int layers = d < NEAR ? 3 : 1;
+					float sheet = (float) a.state.sheet * gain * (rides(a, ridingId) ? COCKPIT : 1f);
+					if (a.active && a.state.sheet > .005 && d < SHEET_RANGE) {
 						for (VaporPart p : a.parts) {
 							if (p.geometry == null || p.geometry.isEmpty() || !VaporFrames.frame(p, true, partial, RF)) continue;
 							mesh.setFrame(RF);
-							mesh.sheet(p.geometry, p.nose, (float) a.state.sheet * gain);
+							mesh.sheet(p.geometry, p.nose, sheet, seconds, layers);
 						}
 					}
 					for (int side = 0; side < 2; side++) {
@@ -417,7 +434,26 @@ public final class VaporClient {
 					}
 				}
 				MESH.drawIfBuilding();
+				// pass 2: trailing-edge puffs, puff texture, near aircraft only
+				Vector3f r = new Vector3f(1, 0, 0).rotate(e.getCamera().rotation()), u = new Vector3f(0, 1, 0).rotate(e.getCamera().rotation());
+				Vec3 right = new Vec3(r.x, r.y, r.z), up = new Vec3(u.x, u.y, u.z);
+				RenderSystem.setShaderTexture(0, PUFF);
+				out = MESH.beginWorldTexture(VertexFormat.Mode.QUADS);
+				mesh = VaporPreviewMesh.begin(out, mat, cam, pack);
+				for (VaporAircraft a : AIRCRAFT.values()) {
+					if (!a.active || a.state.sheet <= .05) continue;
+					if (cam.distanceTo(new Vec3(a.centre[0], a.centre[1], a.centre[2])) > NEAR) continue;
+					mesh.light(light(a, partial));
+					float sheet = (float) a.state.sheet * gain * (rides(a, ridingId) ? COCKPIT : 1f);
+					for (VaporPart p : a.parts) {
+						if (p.geometry == null || p.geometry.isEmpty() || !VaporFrames.frame(p, true, partial, RF)) continue;
+						mesh.setFrame(RF);
+						mesh.puffs(p.geometry, p.nose, sheet, seconds, right, up);
+					}
+				}
+				MESH.drawIfBuilding();
 			} finally {
+				RenderSystem.setShaderTexture(0, oldTexture);
 				RenderSystem.depthMask(true);
 				RenderSystem.enableCull();
 				RenderSystem.disableBlend();
@@ -442,6 +478,12 @@ public final class VaporClient {
 				DEBUG_MESH.exit();
 			}
 		}
+	}
+
+	private static boolean rides(VaporAircraft a, long shipId) {
+		if (shipId == 0) return false;
+		for (VaporPart p : a.parts) if (p.key == shipId) return true;
+		return false;
 	}
 
 	/** Brightness 0..1 of the air the aircraft is in: block light, or sky light dimmed by the time of day and weather. */
