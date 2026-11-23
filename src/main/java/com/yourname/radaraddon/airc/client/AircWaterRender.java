@@ -39,7 +39,8 @@ import org.joml.Vector3f;
  * The sea's surface is not drawn inside chambers whose own water stands lower. The world's water
  * is one sheet that knows nothing of ships, so it cuts through every hull that lies across the waterline; depth alone is
  * written on the part of that sheet's plane inside such chambers, a hair's breadth on the camera's side of it, and the sheet
- * fails the depth test there. (Skipped under a shader pack: its water is not drawn in this pass.)
+ * fails the depth test there. (Under a shader pack: skipped unless maskWithShaders = depth, a trial, AIRC-VIS-1; never in
+ * its shadow pass.)
  *
  * Before that mask, in the same stage (after the solid world and the block entities, before the world's translucent blocks;
  * were it after the mask, a hold's water under the sea's plane would be hidden from a deck above it): each chamber's own
@@ -176,11 +177,12 @@ public final class AircWaterRender {
 		Minecraft mc = Minecraft.getInstance();
 		ClientLevel level = mc.level;
 		if (level == null) return;
+		// (a shader pack's shadow map is no place for it; under a pack itself, only on trial: AIRC-VIS-1, maskWithShaders)
 		if (ShaderPipelineCompat.shadowPass()) {
 			shadowSkips++;
 			return;
 		}
-		if (ShaderPipelineCompat.packInUse()) return;
+		if (ShaderPipelineCompat.packInUse() && !AircConfig.maskWithShaders()) return;
 		AircWorld world = AircWorld.peek(level);
 		if (world == null) return;
 		AircShipView[] views = world.views();

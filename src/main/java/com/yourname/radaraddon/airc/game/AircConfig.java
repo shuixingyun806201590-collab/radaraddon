@@ -9,6 +9,9 @@ public final class AircConfig {
 	private static final ForgeConfigSpec.BooleanValue ENABLED, MASK, DRAW, EFFECTS, BUOYANCY;
 	private static final ForgeConfigSpec.DoubleValue LEAK, WEIGHT, PUMP, PUMP_STRESS, LIFT, LIFT_MOST;
 	private static final ForgeConfigSpec.IntValue MAX_CELLS, SCAN_BLOCKS, MAX_SHIPS;
+	private static final ForgeConfigSpec.ConfigValue<String> MASK_SHADERS;
+	/** AIRC-VIS-1: set for this run of the client by /radar_airc mask (null: the file's value). */
+	private static volatile String maskShadersNow;
 
 	static {
 		ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -24,6 +27,7 @@ public final class AircConfig {
 		DRAW = b.comment("Client: draw the water standing in flooded cabins.").define("drawWater", true);
 		EFFECTS = b.comment("Client: water pouring through openings, spray, bubbles and their sound.").define("leakEffects", true);
 		MASK = b.comment("Client: do not draw the sea's surface inside dry cabins.").define("maskSeaSurface", true);
+		MASK_SHADERS = b.comment("Client, AIRC-VIS-1 trial: how the sea's surface is kept out of dry cabins while a shader pack is on. off = not at all (as before); depth = the same depth-only pass as without shaders (may leave a band of fog or shade on the waterline under some packs). /radar_airc mask <off|depth> changes it until the game restarts.").defineInList("maskWithShaders", "off", java.util.Arrays.asList("off", "depth"));
 		MAX_CELLS = b.comment("Ships whose hull box (with a margin of 3) has more cells than this get no air chambers.").defineInRange("maxCells", 4_000_000, 10_000, 16_000_000);
 		SCAN_BLOCKS = b.comment("Blocks of ships read per tick and world while a hull is being (re)read.").defineInRange("scanBlocksPerTick", 150_000, 4_096, 4_000_000);
 		MAX_SHIPS = b.comment("At most this many loaded ships per world have air chambers; when there are more, those nearest a player have them.").defineInRange("maxShips", 256, 1, 1024);
@@ -48,6 +52,27 @@ public final class AircConfig {
 		} catch (IllegalStateException e) {
 			return false;
 		}
+	}
+
+	/** AIRC-VIS-1: "off" or "depth" (what /radar_airc mask set, else the file's value). */
+	public static String maskWithShadersMode() {
+		String now = maskShadersNow;
+		if (now != null) return now;
+		try {
+			return "depth".equals(MASK_SHADERS.get()) ? "depth" : "off";
+		} catch (IllegalStateException e) {
+			return "off";
+		}
+	}
+
+	/** AIRC-VIS-1: whether the sea is masked in dry cabins while a shader pack is on. */
+	public static boolean maskWithShaders() {
+		return "depth".equals(maskWithShadersMode());
+	}
+
+	/** AIRC-VIS-1: /radar_airc mask on this client, until it restarts (null: back to the file's value). */
+	public static void setMaskWithShaders(String mode) {
+		maskShadersNow = mode;
 	}
 
 	public static boolean drawWater() {
