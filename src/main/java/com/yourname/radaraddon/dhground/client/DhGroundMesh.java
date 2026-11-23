@@ -139,27 +139,46 @@ public final class DhGroundMesh {
 			DIRTY[DhGroundTile.keyTier(e.getKey())] = true;
 			it.remove();
 		}
-		ASKED.keySet().retainAll(now);
+		// (asks for stand-ins above the wanted tiles stand too)
+		ASKED.keySet().removeIf(k -> !now.contains(k) && !above.contains(k));
 		wanted = now;
 		split = above;
-		order = keys;
+		// (asked by the way the camera goes: what it comes to first; DhGroundCover.byWay)
+		long t = System.nanoTime();
+		if (lastCam != null) {
+			double dt = (t - lastAt) / 1e9, dx = cam.x - lastCam.x, dz = cam.z - lastCam.z;
+			boolean jump = dt <= 0 || Math.abs(dx) > 4000 || Math.abs(dz) > 4000;
+			wayX = jump ? 0 : 0.5 * wayX + 0.5 * dx / dt;
+			wayZ = jump ? 0 : 0.5 * wayZ + 0.5 * dz / dt;
+		}
+		lastCam = cam;
+		lastAt = t;
+		double speed = Math.hypot(wayX, wayZ), reach = radius[Math.min(top, from + 2)];
+		double lead = speed < 1 ? 0 : Math.min(LEAD, reach / speed);
+		order = com.yourname.radaraddon.dhground.DhGroundCover.byWay(keys, cam.x, cam.z, wayX, wayZ, lead);
 		redraw();
 	}
 
 	private static long[] order = new long[0];
+	/** The camera's way (blocks a second), from its place at each ring update; how far on the asks look (s). */
+	private static double wayX, wayZ;
+	private static Vec3 lastCam;
+	private static long lastAt;
+	private static final double LEAD = 3.0;
 
 	private static void ask(long now) {
 		long[] ask = new long[DhGroundAskPacket.MOST];
 		int n = 0, owed = 0;
 		for (Long since : ASKED.values()) if (now - since < ASK_AGAIN) owed++;
-		for (long key : order) {
-			if (n >= ask.length || owed >= OWED) break;
-			if (HAVE.containsKey(key)) continue;
-			Long since = ASKED.get(key);
-			if (since != null && now - since < ASK_AGAIN) continue;
+		if (owed >= OWED) return;
+		// (stand-ins first where nothing of any tier is had, then nearest first: DhGroundCover.askOrder)
+		long[] next = com.yourname.radaraddon.dhground.DhGroundCover.askOrder(order, wanted, split, HAVE::containsKey, k -> {
+			Long since = ASKED.get(k);
+			return since != null && now - since < ASK_AGAIN;
+		}, top, Math.min(ask.length, OWED - owed));
+		for (long key : next) {
 			ASKED.put(key, now);
 			ask[n++] = key;
-			owed++;
 		}
 		if (n == 0) return;
 		asked += n;
@@ -173,7 +192,7 @@ public final class DhGroundMesh {
 			answered++;
 			long key = t.key();
 			ASKED.remove(key);
-			if (!wanted.contains(key)) {
+			if (!wanted.contains(key) && !split.contains(key)) {
 				// (came after it stopped being wanted: dropped; counted for /radar_farmesh holes)
 				lateDropped++;
 				continue;
@@ -522,6 +541,8 @@ public final class DhGroundMesh {
 		split = new HashSet<>();
 		drawn = new HashSet<>();
 		EVER_ASKED.clear();
+		lastCam = null;
+		wayX = wayZ = 0;
 		java.util.Arrays.fill(LIVE_KEYS, null);
 		order = new long[0];
 		LOOKS.clear();
