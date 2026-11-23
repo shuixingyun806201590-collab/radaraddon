@@ -14,6 +14,14 @@ public final class GaDropOrder {
     public int passes = 1;
     public double since;
     public boolean anyAboard = true;
+    /** PA-5: the heading being flown (rad, rate-limited by GaDropRun; NaN until the first tick). */
+    public double cmdHeading = Double.NaN;
+    /** PA-5: the commanded climb (dir.y, slew-limited by GaDropRun). */
+    public double climbCmd;
+    /** PA-5: 1 = the downwind leg of the return circuit (fly to GaDropRun.downwind first), 0 = onto the run line. */
+    public int leg;
+    /** PA-5: the side of the run line the return circuit flies (+1 / -1). */
+    public int side = 1;
 
     public GaDropOrder(TacV zone, double heading) {
         this.zone = zone;
