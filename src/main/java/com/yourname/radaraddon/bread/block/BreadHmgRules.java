@@ -49,22 +49,54 @@ public final class BreadHmgRules {
 		return new double[] { wrapYaw(yaw - facingYaw), pitch };
 	}
 
-	/** Muzzle relative to the block's bottom centre. Zero aim matches the decompiled muzzle. */
+	/**
+	 * BREAD-HMG-2: pivot of the moving gun half per model (0 heavymachinegun, 1 _2, 2 _3), block-local, facing north.
+	 * BreadHmgRenderer turns the gun half about this point, so the muzzle and the spent case are turned about it too.
+	 */
+	public static final double[][] PIVOT = { { 9.82769 / 16.0, 9.0 / 16.0, 0.5 }, { 10.0 / 16.0, 6.75 / 16.0, 0.5 }, { 8.375 / 16.0, 8.5 / 16.0, 0.5 } };
+	/** Barrel axis at zero aim, facing north, block-local: the three *_gun.json barrels end at z = -16 px on x = 8, y = 8.5 px. */
+	public static final double BARREL_X = 0.5, BARREL_Y = 8.5 / 16.0, BARREL_TIP_Z = -1.0;
+	/** The muzzle point sits this far in front of the drawn barrel end. */
+	public static final double MUZZLE_AHEAD = 0.05;
+
+	/** BreadHmgRenderer's yaw turn of the gun (degrees about +Y): the drawn barrel then points along {@link #dir}. */
+	public static double renderFace(float facingYaw, double aimYaw) {
+		return 180.0 - facingYaw - aimYaw;
+	}
+
+	/**
+	 * A block-local point of the gun half (north-facing model) where the renderer draws it: pivot + Ry(face) Rx(pitch) (p - pivot).
+	 * Returned relative to the block's bottom centre.
+	 */
+	public static double[] gunPoint(int kind, float facingYaw, double aimYaw, double aimPitch, double px, double py, double pz) {
+		double[] c = PIVOT[Math.max(0, Math.min(PIVOT.length - 1, kind))];
+		double x = px - c[0], y = py - c[1], z = pz - c[2];
+		double p = Math.toRadians(aimPitch);
+		double y1 = y * Math.cos(p) - z * Math.sin(p), z1 = y * Math.sin(p) + z * Math.cos(p);
+		double f = Math.toRadians(renderFace(facingYaw, aimYaw));
+		double x2 = x * Math.cos(f) + z1 * Math.sin(f), z2 = -x * Math.sin(f) + z1 * Math.cos(f);
+		return new double[] { c[0] + x2 - 0.5, c[1] + y1, c[2] + z2 - 0.5 };
+	}
+
+	/** Muzzle relative to the block's bottom centre: just in front of the drawn barrel end, for any aim. */
+	public static double[] muzzleBuilt(int kind, float facingYaw, double aimYaw, double aimPitch) {
+		return gunPoint(kind, facingYaw, aimYaw, aimPitch, BARREL_X, BARREL_Y, BARREL_TIP_Z - MUZZLE_AHEAD);
+	}
+
 	public static double[] muzzleBuilt(float facingYaw, double aimYaw, double aimPitch) {
-		double[] d = dir(facingYaw, aimYaw, aimPitch);
-		return new double[] { d[0] * MUZZLE_REACH, MUZZLE_Y + d[1] * MUZZLE_REACH, d[2] * MUZZLE_REACH };
+		return muzzleBuilt(0, facingYaw, aimYaw, aimPitch);
 	}
 
-	/** BREAD-HMG-2 card 3.3: spent case, built frame: {x, y, z} off the block's bottom centre, then {vx, vy, vz}, out of the gun's right side. */
-	public static double[] ejectBuilt(float facingYaw, double aimYaw, double aimPitch) {
-		double[] d = dir(facingYaw, aimYaw, aimPitch);
-		double yaw = Math.toRadians(facingYaw + aimYaw);
-		double rx = -Math.cos(yaw), rz = -Math.sin(yaw);
-		return new double[] { d[0] * EJECT_BACK + rx * EJECT_SIDE, MUZZLE_Y + d[1] * EJECT_BACK, d[2] * EJECT_BACK + rz * EJECT_SIDE,
-				rx * EJECT_SPEED, EJECT_UP, rz * EJECT_SPEED };
+	/** BREAD-HMG-2 card 3.3: spent case {x, y, z} off the block's bottom centre (receiver, right side), then {vx, vy, vz} out to the right. */
+	public static double[] ejectBuilt(int kind, float facingYaw, double aimYaw, double aimPitch) {
+		double[] c = PIVOT[Math.max(0, Math.min(PIVOT.length - 1, kind))];
+		double[] at = gunPoint(kind, facingYaw, aimYaw, aimPitch, c[0] + EJECT_SIDE, c[1] + 0.05, c[2] - EJECT_BACK);
+		double f = Math.toRadians(renderFace(facingYaw, aimYaw));
+		double rx = Math.cos(f), rz = -Math.sin(f);
+		return new double[] { at[0], at[1], at[2], rx * EJECT_SPEED, EJECT_UP, rz * EJECT_SPEED };
 	}
 
-	public static final double EJECT_BACK = 0.2, EJECT_SIDE = 0.25, EJECT_SPEED = 0.15, EJECT_UP = 0.12;
+	public static final double EJECT_BACK = 0.1, EJECT_SIDE = 0.2, EJECT_SPEED = 0.15, EJECT_UP = 0.12;
 
 	public static int reloadTake(int belt, int inGun, int inPlayer) {
 		int need = BELT - Math.max(0, belt);

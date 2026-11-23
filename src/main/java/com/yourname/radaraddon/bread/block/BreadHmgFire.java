@@ -71,7 +71,7 @@ public final class BreadHmgFire {
 			level.playSound(null, pose[0].x, pose[0].y, pose[0].z, MianbaosModernwarfareModSounds.HEAVY_MACHINE_GUN_FIRE_FAR.get(), SoundSource.NEUTRAL, 32.0F, pitch);
 			var flash = Math.random() < 0.5 ? MianbaosModernwarfareModParticleTypes.HEAVYMACHINEGUNFIREPARTICLE_1.get()
 					: MianbaosModernwarfareModParticleTypes.HEAVYMACHINEGUNFIREPARTICLE_2.get();
-			level.sendParticles(flash, pose[0].x, pose[0].y + 0.1, pose[0].z, 1, 0, 0, 0, 0);
+			level.sendParticles(flash, pose[0].x, pose[0].y, pose[0].z, 1, 0, 0, 0, 0);
 			eject(level, pos, state.getValue(BreadHmgBlock.FACING), gun.aimYaw(), gun.aimPitch());
 			// BREAD-HMG-2 Q4: a light kick for the gunner only (redstone mode has none); the existing main-channel packet
 			if (shooter != null) RadarAddonNetwork.sendToClient(shooter, new ScreenShakePacket(SHAKE, SHAKE_TICKS));
@@ -93,7 +93,7 @@ public final class BreadHmgFire {
 
 	/** BREAD-HMG-2 card 3.3: one spent case out of the gun's right side, through the same built -> turret -> ship transform as the muzzle. */
 	private static void eject(ServerLevel level, BlockPos pos, net.minecraft.core.Direction facing, double aimYaw, double aimPitch) {
-		double[] e = BreadHmgRules.ejectBuilt(facing.toYRot(), aimYaw, aimPitch);
+		double[] e = BreadHmgRules.ejectBuilt(BreadHmgAim.kind(level, pos), facing.toYRot(), aimYaw, aimPitch);
 		Vec3 at = BreadHmgAim.toWorld(level, pos, new Vec3(pos.getX() + 0.5 + e[0], pos.getY() + e[1], pos.getZ() + 0.5 + e[2]));
 		Vec3 side = BreadHmgAim.worldDir(level, pos, new Vec3(e[3], 0.0, e[5])).scale(Math.hypot(e[3], e[5]));
 		level.sendParticles(MianbaosModernwarfareModParticleTypes.CASTINGPARTICLE.get(), at.x, at.y, at.z, 0, side.x, side.y + e[4], side.z, 1.0);

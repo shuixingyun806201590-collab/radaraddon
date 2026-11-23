@@ -22,10 +22,11 @@ import net.minecraftforge.client.model.data.ModelData;
 
 /** Draws the gun body and ammo box. The block state itself is empty. */
 public class BreadHmgRenderer implements BlockEntityRenderer<HeavymachinegunBlockEntity> {
+	/** Same pivots as the muzzle / spent-case maths (BreadHmgRules.PIVOT). */
 	private static final Vec3[] PIVOT = {
-			new Vec3(9.82769 / 16.0, 9.0 / 16.0, 0.5),
-			new Vec3(10.0 / 16.0, 6.75 / 16.0, 0.5),
-			new Vec3(8.375 / 16.0, 8.5 / 16.0, 0.5)
+			new Vec3(BreadHmgRules.PIVOT[0][0], BreadHmgRules.PIVOT[0][1], BreadHmgRules.PIVOT[0][2]),
+			new Vec3(BreadHmgRules.PIVOT[1][0], BreadHmgRules.PIVOT[1][1], BreadHmgRules.PIVOT[1][2]),
+			new Vec3(BreadHmgRules.PIVOT[2][0], BreadHmgRules.PIVOT[2][1], BreadHmgRules.PIVOT[2][2])
 	};
 
 	public BreadHmgRenderer(BlockEntityRendererProvider.Context ctx) {}
@@ -76,7 +77,8 @@ public class BreadHmgRenderer implements BlockEntityRenderer<HeavymachinegunBloc
 			pose.mulPose(Axis.YP.rotationDegrees((float) -turn[3]));
 			pose.translate(-turn[0], -turn[1], -turn[2]);
 		}
-		float face = 180.0F - be.getBlockState().getValue(BreadHmgBlock.FACING).toYRot() + (float) yaw;
+		// BREAD-HMG-2: yaw sign fixed (was "+ yaw": the drawn barrel swung opposite to the shot); same turn as BreadHmgRules.gunPoint
+		float face = (float) BreadHmgRules.renderFace(be.getBlockState().getValue(BreadHmgBlock.FACING).toYRot(), yaw);
 		pose.translate(pivot.x, pivot.y, pivot.z);
 		pose.mulPose(Axis.YP.rotationDegrees(face));
 		pose.pushPose();
