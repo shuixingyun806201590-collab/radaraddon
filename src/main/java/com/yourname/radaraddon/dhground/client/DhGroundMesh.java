@@ -101,6 +101,11 @@ public final class DhGroundMesh {
 	private DhGroundMesh() {
 	}
 
+	/** A world with open ground under a sky: no roof, and not the End (its ground is islands in the void). */
+	static boolean groundWorld(ClientLevel l) {
+		return l != null && !l.dimensionType().hasCeiling() && l.dimension() != net.minecraft.world.level.Level.END;
+	}
+
 	public static boolean on() {
 		return DhGroundConfig.mesh();
 	}
@@ -111,7 +116,7 @@ public final class DhGroundMesh {
 			forget();
 			level = mc.level;
 		}
-		if (level == null || level.dimensionType().hasCeiling()) return;
+		if (!groundWorld(level)) return;
 		tick++;
 		if (tick % 10 == 0) rings(cam);
 		if (tick % 40 == 0 && DhGroundConfig.meshHoleLog()) holes(cam, false);
@@ -296,7 +301,7 @@ public final class DhGroundMesh {
 			// (the boxes: the fog disk alone, against the dark below the horizon past what Distant Horizons draws; user 11-23)
 			ClientLevel l = Minecraft.getInstance().level;
 			ShaderInstance sh = DhGroundMeshShader.get();
-			if (l == null || sh == null || !DhGroundConfig.client() || !DhGroundConfig.horizonDisk() || !net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") || shaderPack() || l.dimensionType().hasCeiling()) return;
+			if (l == null || sh == null || !DhGroundConfig.client() || !DhGroundConfig.horizonDisk() || !net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") || shaderPack() || !groundWorld(l)) return;
 			Vec3 c = e.getCamera().getPosition();
 			if (c.y <= l.getSeaLevel() + 1) return;
 			float[] fog = RenderSystem.getShaderFogColor();
@@ -315,7 +320,9 @@ public final class DhGroundMesh {
 			RenderSystem.depthMask(wasMask);
 			return;
 		}
-		if (level == null || Minecraft.getInstance().level != level) return;
+		// (only where there is open ground under a sky: not the Nether (a roof), not the End (islands in the void); selfcheck 11-24:
+		// the End drew rings of made-up ground, the Nether the fog disk as a blue band)
+		if (level == null || Minecraft.getInstance().level != level || !groundWorld(level)) return;
 		if (shaderPack()) {
 			if (!saidPack) {
 				saidPack = true;
