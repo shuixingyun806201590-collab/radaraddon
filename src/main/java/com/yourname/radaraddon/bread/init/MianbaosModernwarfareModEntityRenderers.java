@@ -130,7 +130,7 @@ public class MianbaosModernwarfareModEntityRenderers {
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.ANTITANKMISSILE_6TANSHE.get(), Antitankmissile6tansheRenderer::new);
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.ANTIAIRMISSILETANSHE.get(), AntiairmissiletansheRenderer::new);
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.FIREBALLTANSHE.get(), ThrownItemRenderer::new);
-		event.registerEntityRenderer(MianbaosModernwarfareModEntities.GUN_TURRETTANSHE.get(), com.yourname.radaraddon.bread.client.renderer.GunTurrettansheRenderer::new);
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.BREAD_HMG_SEAT.get(), com.yourname.radaraddon.bread.client.BreadHmgSeatRenderer::new);
+		event.registerEntityRenderer(MianbaosModernwarfareModEntities.BREAD_HMG_BULLET.get(), com.yourname.radaraddon.bread.client.renderer.BreadHmgBulletRenderer::new);
 	}
 }

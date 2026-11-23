@@ -55,6 +55,17 @@ public final class BreadHmgRules {
 		return new double[] { d[0] * MUZZLE_REACH, MUZZLE_Y + d[1] * MUZZLE_REACH, d[2] * MUZZLE_REACH };
 	}
 
+	/** BREAD-HMG-2 card 3.3: spent case, built frame: {x, y, z} off the block's bottom centre, then {vx, vy, vz}, out of the gun's right side. */
+	public static double[] ejectBuilt(float facingYaw, double aimYaw, double aimPitch) {
+		double[] d = dir(facingYaw, aimYaw, aimPitch);
+		double yaw = Math.toRadians(facingYaw + aimYaw);
+		double rx = -Math.cos(yaw), rz = -Math.sin(yaw);
+		return new double[] { d[0] * EJECT_BACK + rx * EJECT_SIDE, MUZZLE_Y + d[1] * EJECT_BACK, d[2] * EJECT_BACK + rz * EJECT_SIDE,
+				rx * EJECT_SPEED, EJECT_UP, rz * EJECT_SPEED };
+	}
+
+	public static final double EJECT_BACK = 0.2, EJECT_SIDE = 0.25, EJECT_SPEED = 0.15, EJECT_UP = 0.12;
+
 	public static int reloadTake(int belt, int inGun, int inPlayer) {
 		int need = BELT - Math.max(0, belt);
 		if (need <= 0) return 0;

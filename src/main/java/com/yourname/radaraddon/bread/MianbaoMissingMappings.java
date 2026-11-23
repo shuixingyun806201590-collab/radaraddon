@@ -18,6 +18,8 @@ import net.minecraftforge.registries.MissingMappingsEvent;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class MianbaoMissingMappings {
 	private static final String OLD = "mianbaos_modernwarfare";
+	static final String OLD_HMG_BULLET = "gun_turrettanshe";
+	static final String HMG_BULLET = "bread_hmg_bullet";
 
 	private MianbaoMissingMappings() {}
 
@@ -31,6 +33,14 @@ public final class MianbaoMissingMappings {
 		remap(event, ForgeRegistries.Keys.PARTICLE_TYPES, ForgeRegistries.PARTICLE_TYPES);
 		// BREAD-B1: potion effects are in the world snapshot too (11 ported, same path)
 		remap(event, ForgeRegistries.Keys.MOB_EFFECTS, ForgeRegistries.MOB_EFFECTS);
+		// BREAD-HMG-2 card 3.1: the machine-gun round was registered here as radaraddon:gun_turrettanshe before its rename
+		for (MissingMappingsEvent.Mapping<net.minecraft.world.entity.EntityType<?>> mapping
+				: event.getMappings(ForgeRegistries.Keys.ENTITY_TYPES, RadarAddonMod.MOD_ID)) {
+			if (OLD_HMG_BULLET.equals(mapping.getKey().getPath())) {
+				ResourceLocation id = new ResourceLocation(RadarAddonMod.MOD_ID, HMG_BULLET);
+				if (ForgeRegistries.ENTITY_TYPES.containsKey(id)) mapping.remap(ForgeRegistries.ENTITY_TYPES.getValue(id));
+			}
+		}
 	}
 
 	private static <T> void remap(MissingMappingsEvent event, ResourceKey<? extends Registry<T>> key,
@@ -58,6 +68,10 @@ public final class MianbaoMissingMappings {
 
 	private static String aliasPath(IForgeRegistry<?> registry, String path) {
 		boolean be = registry == ForgeRegistries.BLOCK_ENTITY_TYPES;
+		// BREAD-HMG-2: the bread machine-gun round, renamed (the old name reads as a missile to name-based checks)
+		if (registry == ForgeRegistries.ENTITY_TYPES && OLD_HMG_BULLET.equals(path)) {
+			return HMG_BULLET;
+		}
 		// "radio" is not aliased any more: radaraddon:radio (the decorative radio) has the same path and wins above
 		// (BREAD-FULL M1, user 11-18). It used to fall back to company_hall.
 		if ("seatblock_2".equals(path)) {
