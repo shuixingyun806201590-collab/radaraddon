@@ -1,15 +1,44 @@
-# FAR-MESH 斜面网格远景：样机
+# FAR-MESH 斜面网格远景（可合并版，默认关）
 
-- 状态：样机（默认关），待 Fable 审渲染时机 / 投影 / 清深度与 9 档键；用户看图拍板是否替换方块方案
-- 来源：[PL-025](2026-11-23-pl025-speed-dh-four-issues.md) §7d / §7e｜执行：Claude Opus 5.5｜分支：`feat/farmesh-sample`（基于 `feat/dh-b2-p2@749e00d41`）｜不部署
-- 开关：客户端 `radaraddon-dhground.toml` `mesh=false`（默认）；`/radar_farmesh on|off|status`（写回配置）
+- 状态：可合并（默认全关），待 Fable 审渲染段与协议 → 集成；用户实机按下方清单试（真显卡 / 多核 / 专用服）
+- 来源：[PL-025](2026-11-23-pl025-speed-dh-four-issues.md) §7d / §7e / §8｜执行：Claude Opus 5.5｜分支：`feat/farmesh-mergeable`（重定基于 `integrate-20261014@7493622f0`，含已合的 7c / VSPEED-3b；旧样机分支 `feat/farmesh-sample` 保留）｜不部署
+- 不变量与无效试法：[TK-023](../../../工作经验/tech/TK-023-distant-horizons.md)「FAR-MESH」节
 
-## 做法
-- 取片：`DhGroundRings`（纯）以镜头为中心按档成环，档 t 半径 = `meshCells`（默认 48）个本档格宽，四叉树拆分同 `DhGroundLane.tiers`（不漏不重不叠）；镜头越高最细档越不画（环宽 ≥ 2 倍离海高度）；最粗档到 ≥ `meshKm`（64 km）为止 → 地面高度 9 档（8…2048 格一格），实际外缘约 98 km。片照旧向服务端要（同包、同排队与额度），只问生成器。`DhGroundTile.TIERS=9`，方块方案仍用前 4 档（`BLOCK_TIERS`）。
-- 画：`DhGroundMesh` 在 `RenderLevelStageEvent.AFTER_SKY` 画；投影取游戏的并把远裁剪改到 1.5×meshKm；每档一个自有 `VertexBuffer`（世界渲染用自有 buffer），顶点相对档原点存 float；画完 `RenderSystem.clear(DEPTH)`，此后 DH 与真区块都画在它上面。顶点 = 格心（片外圈一行接同档邻片），同档无缝；档间与缺片处挂裙边（下垂 2 格宽）。自有核心着色器 `radaraddon:far_mesh`：按距离融向雾色并略偏蓝（35%–100% meshKm）。按群系色 + 坡度明暗；最近两档加客户端噪声起伏与色斑（`meshDetail`）。检测到 Oculus/Iris 光影包在用时不画并记一次日志。每帧至多重建一档。
-- 未做（按 §7d/7e 列为后续）：过渡带渐变（现用裙边）、贴图金字塔（A）、磁盘缓存（D）、曲率 / 天空变暗 / 云层。
+## 开关与默认值（`radaraddon-dhground.toml`，两端同一文件各读各段）
+| 键 | 端 | 默认 | 作用 |
+|---|---|---|---|
+| `mesh` | 客户端 | **false** | 网格远景；`/radar_farmesh on\|off\|status\|holes\|debug 0-3` |
+| `meshKm` / `meshCells` / `meshDetail` | 客户端 | 64 / 48 / true | 外缘 / 每档环宽（格）/ 近两档细起伏 |
+| `meshTextureSlots` | 客户端 | true | 每片独立颜色块（false=旧取模方式，仅台架取证） |
+| `meshHoleLog` | 客户端 | **false** | 每 2 s 记“需要但不在屏上”的片（取证） |
+| `horizonDisk` | 客户端 | true | 海平面雾盘；**方块模式也画**（用户 11-23 要求，Fable 认可） |
+| `prefetchAhead` | 服务端 | **false** | 按镜头航向提前算片（容器无收益，第 9 轮） |
+| `verifyColumnCache` | 服务端 | **false** | 列缓存逐列校验（证明模式） |
+| 列缓存 `DhGroundColumnCache` | 服务端 | 开（无开关） | 2680 片 0 不同；启动逐节点自检，不满足前提的不包 |
 
-## 样机实测（运行已验·容器·单人·只动镜头·无 VS·软件渲染；图 `img/farmesh/`，脚本 `tools/ai/farmesh/`）
+## 协议（独立通道 `radaraddon:dh_ground`，主通道不动）
+- 版本 **4**（0.1.6.7 已发布的是 2）：3 = 每片带颜色码（1 字节 0/1+调色板长度、调色板 short、32×32 码）；问片包数量字节最高位 = 要颜色（网格要、方块不要，服务端两份缓存）。4 = 要颜色时数量字节后带镜头 x(double) y(float) z(double) 与速度 x/z(float)；**不可信输入**：非数/离玩家超服务范围→不用，速度截到 2000 格/s（`DhGroundAhead.trusted`）。
+- 新旧互连：只接受同版本（`DhGroundChannelVersion.accepts`）；旧客户端（2/3/无此通道/原版）连新服、或新客户端连旧服 → Forge 握手以通道不符拒连。**两端必须同 jar**（同 0.1.6.7 惯例）。离线 PacketProbe：accepts(4,3,2,absent,vanilla)=true,false,false,false,false；问片/片包往返过。
+- 方块模式（7c）：问片不带颜色位、编码与 3 相同；服务端不算颜色；高度经列缓存逐值相同 → 片与方块不变（台架复跑对比见下）。
+
+## 运行已验（容器·单人·软件渲染 2–4 fps·一颗 CPU 服务端客户端共用）
+- 各档无黑面/黑线（6 机位暗 0、纯黑 0）；档交界无缝（格角顶点 + 过渡带）；斜海消除（水面单独画）；山坡海色消除（每片独立颜色块，覆盖 60→0）；岸线由几何定、红带 ≤0.7%、沙宽回到最早版。
+- 运动四组（h400 / 贴地 h100 × 250 / 400 m/s，各 40 帧）：空地 0、纯黑 0。
+- 服务端：列缓存 25 → 12–17 ms/片；h150 全部上屏 13–15 s；三轮连跑堆平稳。
+- 未达（容器瓶颈，不在容器再追）：高速近处粗档差（仅 h400-250 ≤0.5）；渲染线程上传最长 8–12 ms（软件渲染 glBufferData）；航线预测无收益（已默认关）。
+
+## 运行待验（实机）——给用户照做
+1. `/radar_farmesh on`（写回配置），低空与 h400 各飞一段；`/radar_farmesh status` 看：`within 1 km coarser than wanted by … on average`（目标 ≤0.5）、`come -> on screen median/p95`、`uploaded … at most`（目标 ≤2 ms）。
+2. **与 DH 远景交接**：DH 远景盖在网格上是否干净、有无闪烁/台阶。
+3. **真区块边缘**：真区块与网格交界（含海面：网格水面比原版水顶高 0.175 格，看是否有台阶）。
+4. **250 m/s 低空近处清晰度**：近处是否明显糊（粗档代画）；截图给 Fable。
+5. 帧率与上传 ms（status 行）；对比 `/radar_farmesh off`。
+6. 开 BSL/Oculus 光影包时网格**目前不画**（已知，方案卡另写）。
+7. 有多余核心的机器可试服务端 `prefetchAhead=true`，对比 1 的数字与服务端 MSPT。
+
+## 历史记录（样机各轮）
+
+### 样机实测（运行已验·容器·单人·只动镜头·无 VS·软件渲染；图 `img/farmesh/`，脚本 `tools/ai/farmesh/`）
 | 高度 | 档（格） | 片 | 顶点 | 绘制调用 |
 |---|---|---|---|---|
 | 150 | 8–2048 | 1026 | 282 816 | 9 |
@@ -24,7 +53,7 @@
 - 未验：DH 远景盖网格是否干净（截图里分不出）、闪烁、光影包、帧数（只能用户实机）；设计后果：网格上的近山若在真区块前方也会被真区块盖住（清深度所致）。
 - 方块版对比：方块只铺航道，h150 平视左下大片黑；网格满铺。
 
-## 颜色贴图（候选 A，必做；用户 11-23“2D 贴图必须保证分辨率，远处可渐变低分辨率”）
+### 颜色贴图（候选 A，必做；用户 11-23“2D 贴图必须保证分辨率，远处可渐变低分辨率”）
 - **通道 `radaraddon:dh_ground` 升到 `3`**（主通道不碰）。`DhGroundTilesPacket` 每片在群系后加：`byte n`（0 = 无颜色；否则 1+调色板长度，≤31）+ `n-1` 个 short（群系注册编号）+ 1024 个颜色码 byte（32×32，片内 x 主序）。码 = 调色板索引 `<<3` | 种类（0 地面 1 沙 2 雪 3 裸石 4–7 水按深度 0–7/8–15/16–23/24+ 格）。v2 客户端与 v3 服务端版本不符直接拒连此通道（不影响主通道）。
 - 密度：每高度格 4×4 个颜色样（8 格档 = 2 格/样，2048 格档 = 512 格/样）；服务端 `DhGroundColours.kinds` 由格心间双线性高度算（坡 >1 → 裸石；≥海+100 → 雪；≤海+2 且两样内有水 → 沙），群系由生成器逐 quart 取（同 quart 缓存）。
 - 客户端 `DhGroundMeshColours`：每档一张 512×512 环形贴图（16×16 片的块对齐，同档 16 片内不复用），片到即写入 32×32；最近两档 NEAREST（硬边），其余 LINEAR。明暗仍由几何法线（顶点色），颜色全由贴图。

@@ -12,5 +12,7 @@ public class PacketProbe { public static void main(String[] a){
   DhGroundTilesPacket tb=DhGroundTilesPacket.decode(c); DhGroundTile r=tb.tiles[0];
   boolean tilesOk=tb.world==42&&r.tier==2&&r.tx==-9&&r.tz==11&&r.key()==t.key()&&java.util.Arrays.equals(r.heights,h)&&java.util.Arrays.equals(r.biomes,bi)&&java.util.Arrays.equals(r.palette,pal)&&java.util.Arrays.equals(r.colours,cs)&&tb.tiles[1].colours==null&&c.readableBytes()==0;
   FriendlyByteBuf d=new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer()); d.writeByte(1); d.writeByte(12); d.writeVarInt(0); d.writeVarInt(0); boolean refused=false; try{ DhGroundAskPacket.decode(d);}catch(IllegalArgumentException e){refused=true;}
+  String accepts=DhGroundChannelVersion.accepts("4")+","+DhGroundChannelVersion.accepts("3")+","+DhGroundChannelVersion.accepts("2")+","+DhGroundChannelVersion.accepts(net.minecraftforge.network.NetworkRegistry.ABSENT.version())+","+DhGroundChannelVersion.accepts(net.minecraftforge.network.NetworkRegistry.ACCEPTVANILLA);
+  System.out.println("CHANNEL accepts(4,3,2,absent,vanilla)="+accepts);
   System.out.println("PACKETS ask="+askOk+" tiles="+tilesOk+" bytes="+bytes+" badTierRefused="+refused+" version="+DhGroundNetwork.VERSION);
 }}
