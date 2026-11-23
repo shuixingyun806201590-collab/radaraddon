@@ -40,6 +40,7 @@ import org.joml.Vector3d;
 import org.valkyrienskies.core.api.ships.ServerShip;
 import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
 import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+import rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile;
 
 /**
  * BREAD-HMG-2 card 4, container items 5-8 (-Dhmg.test=true; a client with its integrated server, VS 2.3.0-beta.10).
@@ -68,7 +69,26 @@ public final class HmgGameTest {
 	private static final BlockPos S_DECK = new BlockPos(81, Y, 19), S_PLANK = new BlockPos(81, Y + 1, 19);
 	// slow rounds to look at, the gun to look at
 	private static final Vec3 SLOW = new Vec3(100.5, Y + 3.0, 20.5);
-	private static final BlockPos GUN = new BlockPos(120, Y, 20);
+	private static final BlockPos GUN = new BlockPos(120, Y, 20), GUN2 = new BlockPos(140, Y, 20), SHIP_GUN = new BlockPos(160, Y + 1, 20);
+	private static volatile ServerShip gunShip;
+
+	private static BlockState gs() {
+		return MianbaosModernwarfareModBlocks.HEAVYMACHINEGUN.get().defaultBlockState().setValue(BreadHmgBlock.FACING, Direction.NORTH);
+	}
+
+	private static AbstractAutocannonProjectile cbcNear(ServerLevel l, BlockPos at) {
+		return cbcNearWorld(l, Vec3.atCenterOf(at));
+	}
+
+	private static AbstractAutocannonProjectile cbcNearWorld(ServerLevel l, Vec3 at) {
+		List<AbstractAutocannonProjectile> r = l.getEntitiesOfClass(AbstractAutocannonProjectile.class, new net.minecraft.world.phys.AABB(at, at).inflate(14));
+		return r.isEmpty() ? null : r.get(0);
+	}
+
+	private static Vec3 shipToWorld(ServerShip s, Vec3 p) {
+		Vector3d w = s.getTransform().getShipToWorld().transformPosition(new Vector3d(p.x, p.y, p.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
 
 	private static final List<BreadHmgBulletEntity> rounds = new ArrayList<>();
 	private static volatile ServerShip ship;
@@ -182,7 +202,7 @@ public final class HmgGameTest {
 				run(server, "weather clear");
 				run(server, "gamerule doMobSpawning false");
 				run(server, "kill @e[type=!player]");
-				run(server, "forceload add 30 0 130 40");
+				run(server, "forceload add 30 0 175 40");
 				mc.options.hideGui = true;
 				start = System.currentTimeMillis() + 6000;
 				camera(new Vec3(44.5, Y + 4, 12.5), new Vec3(44.5, Y + 1, 20.5));
@@ -353,22 +373,30 @@ public final class HmgGameTest {
 					srv(() -> {
 						ServerLevel l = level();
 						HeavymachinegunBlockEntity be = (HeavymachinegunBlockEntity) l.getBlockEntity(GUN);
-						// redstone mode: one machine-gun round in the slot
-						be.setItem(0, new ItemStack(MianbaosModernwarfareModItems.MACHINEGUN_NORMAL_AMMUNITION.get(), 2));
-						int before = rounds.size();
+						// redstone mode: rounds in the slot; user 11-23 option B: the gun fires CBC autocannon rounds
+						be.setItem(0, new ItemStack(MianbaosModernwarfareModItems.MACHINEGUN_NORMAL_AMMUNITION.get(), 3));
 						boolean ok = BreadHmgFire.fire(l, GUN, l.getBlockState(GUN), be);
-						List<BreadHmgBulletEntity> mine = l.getEntitiesOfClass(BreadHmgBulletEntity.class, new net.minecraft.world.phys.AABB(GUN).inflate(12));
-						BreadHmgBulletEntity r = mine.isEmpty() ? null : mine.get(0);
-						check(ok && r != null, "6 gun: BreadHmgFire fired a BreadHmgBulletEntity (redstone mode)");
+						AbstractAutocannonProjectile r = cbcNear(l, GUN);
+						check(ok && r != null, "B gun: BreadHmgFire fired a CBC autocannon round (" + (r == null ? "none" : net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(r.getType())) + ")");
 						if (r != null) {
 							Vec3 v = r.getDeltaMovement();
 							check(v.y > 0 && v.z < 0 && Math.abs(Math.toDegrees(Math.atan2(v.y, Math.hypot(v.x, v.z))) - 30) < 3,
 									f("6 gun: aim pitch +30 fires up and north (v %.2f %.2f %.2f) - same sense as the drawn barrel in hmg-6c", v.x, v.y, v.z));
-							check(r.launchShip() == 0L, "6 gun: ground gun launches with ship 0");
+							check(r.getPersistentData().getLong("radaraddon_host_ship") == 0L, "B gun: ground gun stamps no host ship");
 							r.discard();
 						}
-						check(be.getItem(0).getCount() == 1, "13-lite: redstone shot took one round from the slot");
+						check(be.getItem(0).getCount() == 2, "13-lite: redstone shot took one round from the slot");
 						check(RadarAddonNetwork.SENT.isEmpty(), "Q4: redstone mode sends no screen shake");
+						// yaw: +30 (right of north = east)
+						be.setAim(30, 0);
+						BreadHmgFire.fire(l, GUN, l.getBlockState(GUN), be);
+						AbstractAutocannonProjectile yr = cbcNear(l, GUN);
+						if (yr != null) {
+							Vec3 v = yr.getDeltaMovement();
+							check(v.x > 0 && v.z < 0 && Math.abs(Math.toDegrees(Math.atan2(v.x, -v.z)) - 30) < 3, f("yaw +30 fires north-east (v %.2f %.2f %.2f)", v.x, v.y, v.z));
+							yr.discard();
+						} else check(false, "yaw +30: no round");
+						be.setAim(0, 30);
 						// mounted mode: the player as operator, a belt
 						ServerPlayer p = l.getServer().getPlayerList().getPlayers().get(0);
 						be.setOperator(p.getUUID());
@@ -376,15 +404,77 @@ public final class HmgGameTest {
 						BreadHmgFire.fire(l, GUN, l.getBlockState(GUN), be);
 						check(RadarAddonNetwork.SENT.contains("shake 0.12 2 " + p.getGameProfile().getName()),
 								"Q4: mounted shot sends ScreenShakePacket(0.12, 2) to the gunner " + RadarAddonNetwork.SENT);
-						for (BreadHmgBulletEntity b : l.getEntitiesOfClass(BreadHmgBulletEntity.class, new net.minecraft.world.phys.AABB(GUN).inflate(12))) {
-							check(b.getOwner() == p, "mounted shot: the gunner owns the round (not hit by it)");
-							b.discard();
-						}
+						AbstractAutocannonProjectile m = cbcNear(l, GUN);
+						check(m != null && m.getOwner() == p, "mounted shot: the gunner owns the CBC round");
+						if (m != null) m.discard();
 						be.setOperator(null);
+						// a ground gun and a plank wall 8 blocks north: CBC's own hits
+						l.setBlock(GUN2, gs(), 3);
+						for (int x = -2; x <= 2; x++) for (int y = 0; y <= 1; y++) l.setBlock(GUN2.offset(x, y, -8), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+						HeavymachinegunBlockEntity b2 = (HeavymachinegunBlockEntity) l.getBlockEntity(GUN2);
+						b2.setItem(0, new ItemStack(MianbaosModernwarfareModItems.MACHINEGUN_NORMAL_AMMUNITION.get(), 16));
+						b2.setAim(0, 0);
+						for (int k = 0; k < 6; k++) BreadHmgFire.fire(l, GUN2, l.getBlockState(GUN2), b2);
 					});
+					camera(Vec3.atCenterOf(GUN2).add(3.5, 2.0, -3.0), Vec3.atCenterOf(GUN2).add(0, 0.5, -8));
 					step++;
 				}
 				case 11 -> {
+					if (t < 15.0) return;
+					shot("hmg-b-cbc-wall");
+					srv(() -> {
+						ServerLevel l = level();
+						int gone = 0;
+						for (int x = -2; x <= 2; x++) for (int y = 0; y <= 1; y++) if (l.getBlockState(GUN2.offset(x, y, -8)).isAir()) gone++;
+						check(gone >= 1, "B wall: CBC rounds broke " + gone + " of 10 planks 8 blocks out (CBC's own block damage)");
+						// a gun on a static VS ship with its own plank 4 blocks ahead of the muzzle line
+						DenseBlockPosSet set = new DenseBlockPosSet();
+						for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
+							BlockPos p = SHIP_GUN.offset(x, -1, z);
+							l.setBlock(p, Blocks.IRON_BLOCK.defaultBlockState(), 3);
+							set.add(p.getX(), p.getY(), p.getZ());
+						}
+						l.setBlock(SHIP_GUN, gs(), 3);
+						set.add(SHIP_GUN.getX(), SHIP_GUN.getY(), SHIP_GUN.getZ());
+						BlockPos plank = SHIP_GUN.offset(0, 0, -3);
+						l.setBlock(plank, Blocks.OAK_PLANKS.defaultBlockState(), 3);
+						set.add(plank.getX(), plank.getY(), plank.getZ());
+						gunShip = ShipAssemblyKt.createNewShipWithBlocks(SHIP_GUN.below(), set, l);
+						gunShip.setStatic(true);
+						say("B ship: ship " + gunShip.getId() + " with the gun and its own plank 3 blocks north");
+					});
+					step++;
+				}
+				case 12 -> {
+					if (t < 16.5) return;
+					srv(() -> {
+						ServerLevel l = level();
+						BlockPos gy = null, py = null;
+						org.joml.primitives.AABBic b = gunShip.getShipAABB();
+						for (int x = b.minX(); x <= b.maxX(); x++) for (int y = b.minY(); y <= b.maxY(); y++) for (int z = b.minZ(); z <= b.maxZ(); z++) {
+							BlockPos p = new BlockPos(x, y, z);
+							if (l.getBlockState(p).is(MianbaosModernwarfareModBlocks.HEAVYMACHINEGUN.get())) gy = p;
+							if (l.getBlockState(p).is(Blocks.OAK_PLANKS)) py = p;
+						}
+						check(gy != null && py != null, "B ship: gun and plank are in the shipyard");
+						if (gy == null || py == null) return;
+						HeavymachinegunBlockEntity be = (HeavymachinegunBlockEntity) l.getBlockEntity(gy);
+						be.setItem(0, new ItemStack(MianbaosModernwarfareModItems.MACHINEGUN_NORMAL_AMMUNITION.get(), 5));
+						be.setAim(0, 0);
+						Vec3 gw = shipToWorld(gunShip, Vec3.atCenterOf(gy));
+						boolean ok = BreadHmgFire.fire(l, gy, l.getBlockState(gy), be);
+						check(!ok && be.getItem(0).getCount() == 5 && cbcNearWorld(l, gw) == null,
+								"B ship: own plank in the line -> no shot, no round, no ammunition spent");
+						be.setAim(60, 0);
+						ok = BreadHmgFire.fire(l, gy, l.getBlockState(gy), be);
+						AbstractAutocannonProjectile r = cbcNearWorld(l, gw);
+						check(ok && r != null && be.getItem(0).getCount() == 4, "B ship: aim clear of the hull -> fired, one round spent");
+						check(r != null && r.getPersistentData().getLong("radaraddon_host_ship") == gunShip.getId(), "B ship: the round carries the host ship id");
+						check(l.getBlockState(py).is(Blocks.OAK_PLANKS), "B ship: own plank still there");
+					});
+					step++;
+				}
+				case 13 -> {
 					if (t < 18.5) return;
 					srv(() -> check(rounds.stream().allMatch(Entity::isRemoved), "slow rounds expired by 8.5 s (life 150 ticks)"));
 					say(f("HMG_TEST done: %d pass, %d fail", pass, fail));

@@ -3529,6 +3529,7 @@
   "item.radaraddon.machinegun_normal_ammunitioncreate": "§5创造机枪子弹",
   "entity.radaraddon.gun_turrettanshe": "机枪弹",
   "entity.radaraddon.bread_hmg_bullet": "机枪弹",
+  "message.radaraddon.hmg_blocked_by_hull": "本船遮挡，无法射击",
   "gui.radaraddon.heavymachinegungui.button_firing": "FIRING FLASH",
   "gui.radaraddon.heavymachinegungui.label_ammo": "AMMO",
   "key.radaraddon.bread_hmg_reload": "重机枪：换弹"

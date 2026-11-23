@@ -33,7 +33,9 @@ entity/BreadHmgBulletRules.java|s/return age > LIFE_TICKS;/return false;/
 init/MianbaosModernwarfareModEntities.java|s/register("bread_hmg_bullet"/register("bread_hmg_tanshe"/
 block/BreadHmgFire.java|s/eject(level, pos, state/level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, 0, 0, 0, 1, 0, 0, 0, 0); eject(level, pos, state/
 entity/BreadHmgBulletRules.java|s/return age <= MUZZLE_GUARD_TICKS \&\& /return /
-MianbaoMissingMappings.java|s/"gun_turrettanshe"/"gun_turret"/'
+MianbaoMissingMappings.java|s/"gun_turrettanshe"/"gun_turret"/
+block/BreadHmgCbcRound.java|s/return Result.BLOCKED;/{ }/
+block/BreadHmgFire.java|s/if (shot != BreadHmgCbcRound.Result.FIRED) {/if (false) {/'
 
 TMP=$(mktemp -d)
 n=0; killed=0

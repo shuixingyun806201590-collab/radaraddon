@@ -1,11 +1,9 @@
 package com.yourname.radaraddon.selftest;
 
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.bread.block.BreadHmgAim;
 import com.yourname.radaraddon.bread.block.BreadHmgBlock;
 import com.yourname.radaraddon.bread.block.BreadHmgFire;
 import com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity;
-import com.yourname.radaraddon.bread.entity.BreadHmgBulletEntity;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
 import java.util.Locale;
@@ -29,7 +27,7 @@ import net.minecraftforge.fml.common.Mod;
 
 /**
  * BREAD-HMG-2 demo clip (-Dhmg.demo=true): the real gun (real block entity + BreadHmgRenderer + BreadHmgFire) sweeps a wall of
- * planks / glass / iron; then slow rounds from the same muzzle to show the bullet model. One screenshot per client tick
+ * planks / glass / iron, from behind and then beside the muzzle, all at real speed. One screenshot per client tick
  * (demo-NNNN.png), stitched by run-demo.sh. Test-only file.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -136,23 +134,18 @@ public final class HmgDemo {
 				BreadHmgFire.fire(l, GUN, l.getBlockState(GUN), l.getBlockEntity(GUN));
 			});
 		}
-		// 150: slow motion - rounds from the same muzzle at 0.5 blocks / tick toward the stone row behind
+		// 150..230: second camera beside the muzzle, real speed, a slower sweep back over the glass row
 		if (tick == 150) {
-			eye = Vec3.atCenterOf(GUN).add(3.2, 1.0, -3.0);
-			look = Vec3.atCenterOf(GUN).add(0.0, 0.3, -7.0);
-			srv(() -> aim(level(), 0, 2));
+			eye = Vec3.atCenterOf(GUN).add(-4.5, 1.6, -2.5);
+			look = Vec3.atCenterOf(GUN).add(1.0, 0.0, -4.5);
 		}
-		if (tick >= 155 && tick <= 185 && tick % 10 == 5) {
+		if (tick >= 155 && tick <= 225 && tick % 3 == 0) {
+			double f = (tick - 155) / 70.0;
+			double yaw = 30 - 60 * f;
 			srv(() -> {
 				ServerLevel l = level();
-				HeavymachinegunBlockEntity be = (HeavymachinegunBlockEntity) l.getBlockEntity(GUN);
-				Vec3[] pose = BreadHmgAim.pose(l, GUN, Direction.NORTH, be.aimYaw(), be.aimPitch());
-				BreadHmgBulletEntity r = BreadHmgBulletEntity.create(l);
-				r.setPos(pose[0].x, pose[0].y, pose[0].z);
-				r.shoot(pose[1].x, pose[1].y, pose[1].z, 0.5F, 0.0F);
-				r.setBaseDamage(3.0);
-				r.launchedFrom(0L, pose[0]);
-				l.addFreshEntity(r);
+				aim(l, yaw, 3.5);
+				BreadHmgFire.fire(l, GUN, l.getBlockState(GUN), l.getBlockEntity(GUN));
 			});
 		}
 		if (tick >= 10 && tick <= 230) {

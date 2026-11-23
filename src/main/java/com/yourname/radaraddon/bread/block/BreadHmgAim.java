@@ -15,8 +15,15 @@ public final class BreadHmgAim {
 		return BreadHmgRules.muzzleBuilt(facingYaw, aimYaw, aimPitch);
 	}
 
+	/** Which of the three gun models a gun block draws (0 heavymachinegun, 1 _2, 2 _3), as BreadHmgRenderer picks it. */
+	public static int kind(Level level, BlockPos pos) {
+		var key = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
+		String path = key == null ? "" : key.getPath();
+		return path.endsWith("_3") ? 2 : path.endsWith("_2") ? 1 : 0;
+	}
+
 	public static Vec3[] pose(Level level, BlockPos pos, Direction facing, double aimYaw, double aimPitch) {
-		double[] local = muzzleBuilt(facing.toYRot(), aimYaw, aimPitch);
+		double[] local = BreadHmgRules.muzzleBuilt(kind(level, pos), facing.toYRot(), aimYaw, aimPitch);
 		Vec3 muzzle = new Vec3(pos.getX() + 0.5 + local[0], pos.getY() + local[1], pos.getZ() + 0.5 + local[2]);
 		double[] d = BreadHmgRules.dir(facing.toYRot(), aimYaw, aimPitch);
 		Vec3 dir = new Vec3(d[0], d[1], d[2]);

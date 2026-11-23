@@ -38,11 +38,19 @@ public final class HmgOffline {
 				near(clamped[1], a[1]);
 			}
 		}
-		double[] m = BreadHmgRules.muzzleBuilt(180, 0, 0);
-		near(m[0], 0); near(m[1], 0.4); near(m[2], -1.6);
-		m = BreadHmgRules.muzzleBuilt(180, 30, 20);
-		double[] d = BreadHmgRules.dir(180, 30, 20);
-		near(m[0], d[0] * 1.6); near(m[1], 0.4 + d[1] * 1.6); near(m[2], d[2] * 1.6);
+		// BREAD-HMG-2: the muzzle is the drawn barrel end, and the drawn barrel axis runs along the shot for every facing / aim / model
+		double[] m = BreadHmgRules.muzzleBuilt(0, 180, 0, 0);
+		near(m[0], 0); near(m[1], 8.5 / 16.0); near(m[2], -1.55);
+		for (int kind = 0; kind < 3; kind++) for (float f : facings) for (double[] a : angles) {
+			double ay = mutate == 9 ? -a[0] : a[0];
+			double[] tip = BreadHmgRules.gunPoint(kind, f, ay, a[1], BreadHmgRules.BARREL_X, BreadHmgRules.BARREL_Y, BreadHmgRules.BARREL_TIP_Z);
+			double[] back = BreadHmgRules.gunPoint(kind, f, ay, a[1], BreadHmgRules.BARREL_X, BreadHmgRules.BARREL_Y, 0.0);
+			double[] d = BreadHmgRules.dir(f, a[0], a[1]);
+			double ax = tip[0] - back[0], ayy = tip[1] - back[1], az = tip[2] - back[2], len = Math.sqrt(ax * ax + ayy * ayy + az * az);
+			near(ax / len, d[0]); near(ayy / len, d[1]); near(az / len, d[2]);
+			double[] mz = BreadHmgRules.muzzleBuilt(kind, f, ay, a[1]);
+			near(mz[0] - tip[0], d[0] * BreadHmgRules.MUZZLE_AHEAD); near(mz[2] - tip[2], d[2] * BreadHmgRules.MUZZLE_AHEAD);
+		}
 		int take = BreadHmgRules.reloadTake(40, 30, 100);
 		// Mutant 4 takes the player's pocket first and stops there (30), instead of gun 30 plus player 30.
 		eq(take, mutate == 4 ? 30 : 60);

@@ -57,7 +57,13 @@ public final class HmgBulletOffline {
 		String fire = read(pkg.resolve("block/BreadHmgFire.java"));
 		is("no ParticleTypes.POOF in BreadHmgFire", !fire.contains("ParticleTypes.POOF"));
 		is("no ParticleTypes.FLAME in BreadHmgFire", !fire.contains("ParticleTypes.FLAME"));
-		is("BreadHmgFire spawns BreadHmgBulletEntity", fire.contains("new BreadHmgBulletEntity(") && fire.contains("launchedFrom("));
+		// user 11-23 option B: the gun fires CBC autocannon rounds; BreadHmgBulletEntity stays registered for old saves only
+		is("BreadHmgFire fires through BreadHmgCbcRound", fire.contains("BreadHmgCbcRound.fire(") && !fire.contains("new BreadHmgBulletEntity("));
+		String cbc = read(pkg.resolve("block/BreadHmgCbcRound.java"));
+		is("CBC round refused when the own hull is in the line", cbc.contains("hullInLine(level, ownShip, ship, from, u)) return Result.BLOCKED"));
+		is("CBC round: tracer on, host ship stamped", cbc.contains("setTracer(true)") && cbc.contains("NBT_HOST_SHIP"));
+		is("BreadHmgFire spends redstone ammunition only after FIRED", fire.indexOf("if (shot != BreadHmgCbcRound.Result.FIRED) {") >= 0
+				&& fire.indexOf("if (shot != BreadHmgCbcRound.Result.FIRED) {") < fire.indexOf("stack.shrink(1)"));
 		try (Stream<Path> all = Files.walk(src)) {
 			long old = all.filter(p -> p.getFileName().toString().startsWith("GunTurrettanshe")).count();
 			is("no GunTurrettanshe class left", old == 0);

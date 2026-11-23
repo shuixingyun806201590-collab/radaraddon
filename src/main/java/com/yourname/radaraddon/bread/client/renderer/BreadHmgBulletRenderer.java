@@ -59,6 +59,8 @@ public class BreadHmgBulletRenderer extends EntityRenderer<BreadHmgBulletEntity>
 
 	@Override
 	public void render(BreadHmgBulletEntity entity, float entityYaw, float partialTicks, PoseStack pose, MultiBufferSource buffers, int light) {
+		// Not in the first two ticks: drawn lerped from the muzzle, the 1.25-block round would lie along the barrel (then it is 8+ blocks out).
+		if (entity.tickCount < 2) return;
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutout(getTextureLocation(entity)));
 		pose.pushPose();
 		Vec3 v = entity.getDeltaMovement();
