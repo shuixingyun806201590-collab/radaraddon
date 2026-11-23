@@ -159,6 +159,8 @@ public final class DhGroundMesh {
 		double lead = speed < 1 ? 0 : Math.min(LEAD, reach / speed);
 		order = com.yourname.radaraddon.dhground.DhGroundCover.byWay(keys, cam.x, cam.z, wayX, wayZ, lead);
 		redrawSoon = true;
+		near(cam);
+		CAME.keySet().retainAll(HAVE.keySet());
 	}
 
 	private static long[] order = new long[0];
@@ -200,6 +202,7 @@ public final class DhGroundMesh {
 				continue;
 			}
 			HAVE.put(key, t);
+			CAME.put(key, System.nanoTime());
 			DIRTY[t.tier] = true;
 			// (the next finer tier's edge meets this one's tiles: DhGroundMeshBand)
 			if (t.tier > 0) DIRTY[t.tier - 1] = true;
@@ -492,7 +495,28 @@ public final class DhGroundMesh {
 	}
 
 	/** One finished part a frame to the GPU (render thread); a tier's parts all up, they replace the ones drawn. */
+	/** Render-thread time a frame for uploads (Fable 11-23: as many as fit, at least one; a real card at 60+ fps takes many). */
+	private static final long UPLOAD_BUDGET = 1_500_000L;
+	/** Buffers of swapped-out parts, used again (not deleted and made anew every swap). */
+	private static final java.util.ArrayDeque<VertexBuffer> VB_FREE = new java.util.ArrayDeque<>();
+	/** When each tile came (for come -> on screen: the last LAT_KEPT delays, ns). */
+	private static final Map<Long, Long> CAME = new HashMap<>();
+	private static final int LAT_KEPT = 1024;
+	private static final long[] LAT = new long[LAT_KEPT];
+	private static int latN;
+	/** How much coarser than wanted the drawn ground is within 1 km of the camera (tiers; Fable 11-23: "flat must be sharp"). */
+	private static double nearNow, nearSum, nearMost;
+	private static long nearSamples;
+
+	/** Finished parts to the GPU within UPLOAD_BUDGET (at least one); a tier's parts all up, they replace the ones drawn. */
 	private static void upload() {
+		long start = System.nanoTime();
+		while (uploadOne() && System.nanoTime() - start < UPLOAD_BUDGET) {
+		}
+	}
+
+	/** One part up (empty ones on the way take no time). False: nothing was waiting. */
+	private static boolean uploadOne() {
 		Object[] r;
 		long t0 = System.nanoTime();
 		// (empty parts take no time: on to one with something in it)
@@ -507,7 +531,7 @@ public final class DhGroundMesh {
 			}
 			if (STAGING[t] == null) STAGING[t] = new java.util.ArrayList<>();
 			if (done != null) {
-				VertexBuffer vb = new VertexBuffer(VertexBuffer.Usage.STATIC);
+				VertexBuffer vb = VB_FREE.isEmpty() ? new VertexBuffer(VertexBuffer.Usage.STATIC) : VB_FREE.poll();
 				vb.bind();
 				vb.upload(done);
 				VertexBuffer.unbind();
@@ -530,6 +554,11 @@ public final class DhGroundMesh {
 				STAGING[t] = null;
 				@SuppressWarnings("unchecked")
 				Set<Long> nowLive = (Set<Long>) r[8];
+				long seen = System.nanoTime();
+				for (long k : nowLive) {
+					Long came = CAME.remove(k);
+					if (came != null) LAT[latN++ % LAT_KEPT] = seen - came;
+				}
 				LIVE_KEYS[t] = nowLive;
 				// (tiles waiting for this tier's to be live may leave now)
 				redrawSoon = true;
@@ -546,16 +575,67 @@ public final class DhGroundMesh {
 			}
 			if (done != null) break;
 		}
-		if (r == null) return;
+		if (r == null) return false;
 		long took = System.nanoTime() - t0;
 		uploads++;
 		uploadNanos += took;
 		uploadMost = Math.max(uploadMost, took);
+		return true;
+	}
+
+	/** Come -> on screen delays kept: {median, p95} ms, or null. */
+	private static double[] latency() {
+		int n = Math.min(latN, LAT_KEPT);
+		if (n == 0) return null;
+		long[] a = java.util.Arrays.copyOf(LAT, n);
+		java.util.Arrays.sort(a);
+		return new double[] {a[n / 2] / 1e6, a[Math.min(n - 1, (int) (n * 0.95))] / 1e6};
+	}
+
+	/**
+	 * Within 1 km of the camera (tile middles), how many tiers coarser than wanted the tile on screen there is, on average:
+	 * the wanted one live and drawn 0, its parent drawn in its stead 1, and so on (finer ones left from a merge count 0; none at
+	 * all is not counted here: holes() has those).
+	 */
+	private static void near(Vec3 cam) {
+		double sum = 0;
+		int n = 0;
+		for (long k : wanted) {
+			int t = DhGroundTile.keyTier(k);
+			if (Math.max(Math.abs(DhGroundTile.centre(t, DhGroundTile.keyX(k)) - cam.x), Math.abs(DhGroundTile.centre(t, DhGroundTile.keyZ(k)) - cam.z)) > 1000) continue;
+			int up = -1;
+			for (long p = k; p != DhGroundTile.NONE_KEY; p = DhGroundTile.parent(p)) {
+				if (drawn.contains(p) && live(p)) {
+					up = DhGroundTile.keyTier(p) - t;
+					break;
+				}
+			}
+			if (up < 0) {
+				// (finer ones there from a merge: as sharp)
+				if (!drawn.contains(k)) {
+					boolean finer = false;
+					for (int c = 0; c < 4 && t > 0 && !finer; c++) finer = drawn.contains(DhGroundTile.child(k, c)) && live(DhGroundTile.child(k, c));
+					if (finer) up = 0;
+				}
+				if (up < 0) continue;
+			}
+			sum += up;
+			n++;
+		}
+		if (n == 0) return;
+		nearNow = sum / n;
+		nearSum += nearNow;
+		nearSamples++;
+		nearMost = Math.max(nearMost, nearNow);
 	}
 
 	private static void close(java.util.List<DhGroundMeshPart> parts) {
 		if (parts == null) return;
-		for (DhGroundMeshPart p : parts) if (p != null) p.buffer.close();
+		for (DhGroundMeshPart p : parts) {
+			if (p == null) continue;
+			if (VB_FREE.size() < 64) VB_FREE.add(p.buffer);
+			else p.buffer.close();
+		}
 	}
 
 	static void forget() {
@@ -575,6 +655,11 @@ public final class DhGroundMesh {
 		lastCam = null;
 		wayX = wayZ = 0;
 		java.util.Arrays.fill(LIVE_KEYS, null);
+		while (!VB_FREE.isEmpty()) VB_FREE.poll().close();
+		CAME.clear();
+		latN = 0;
+		nearNow = nearSum = nearMost = 0;
+		nearSamples = 0;
 		order = new long[0];
 		LOOKS.clear();
 		DhGroundMeshColours.clear();
@@ -647,8 +732,8 @@ public final class DhGroundMesh {
 			verts += VERTICES[t];
 			if (VERTICES[t] > 0) by.append(' ').append(DhGroundTile.cell(t)).append("m:").append(VERTICES[t]);
 		}
-		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (%.2f ms each, %.2f ms at most)%s",
+		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (%.2f ms each, %.2f ms at most); come -> on screen %s; within 1 km coarser than wanted by %.2f tiers now, %.2f on average (%d looks), %.2f at most%s",
 			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
-			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, shaderPack() ? "; a shader pack is in use: not drawn" : "");
+			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, shaderPack() ? "; a shader pack is in use: not drawn" : "");
 	}
 }
