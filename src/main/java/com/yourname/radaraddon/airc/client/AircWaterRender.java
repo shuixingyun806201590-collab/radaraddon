@@ -74,6 +74,14 @@ public final class AircWaterRender {
 	private static final AircGlState MASK_STATE = new AircGlState(), WATER_STATE = new AircGlState();
 	/** How often the mask or the water was passed over because a shader pack was drawing its shadow map (AIRC-VIS-1, for the tests). */
 	static long shadowSkips;
+	/**
+	 * AIRC-VIS-1 A2: how far the mask lies off the sea's surface under a shader pack. The pack moves the sea's vertices up and
+	 * down with its waves, past a mask a hair's breadth off; on the bench (BSL v8.4) 0.004 left sheets of sea in the cabin,
+	 * 0.05 and 0.15 none, 0.3 a band of its own: the least that cleared it, half as much again.
+	 */
+	static final double SHADER_OFFSET = 0.075;
+	/** The same, as /radar_airc mask offset set it for this run of the client (not in the file). */
+	static volatile double shaderOffset = SHADER_OFFSET;
 	private static double[] surface = new double[0];
 	private static double[] inverse;
 	/** The ship whose water is being drawn (for the light: inside its hull or outside it). */
@@ -187,6 +195,8 @@ public final class AircWaterRender {
 		if (world == null) return;
 		AircShipView[] views = world.views();
 		if (views.length == 0) return;
+		// (under a shader pack, on trial, the mask may lie farther off the sea: /radar_airc mask offset, AIRC-VIS-1 A2)
+		double offset = ShaderPipelineCompat.packInUse() ? shaderOffset : OFFSET;
 		Vec3 cam = e.getCamera().getPosition();
 		Matrix4f pose = e.getPoseStack().last().pose();
 		boolean any = false;
@@ -195,7 +205,7 @@ public final class AircWaterRender {
 			if (Double.isNaN(sea) || v.minY > sea || v.maxY < sea || !inSight(e, v, cam)) continue;
 			if (!frameMap(level, v)) continue;
 			frameSurface(v);
-			double plane = cam.y >= sea ? sea + OFFSET : sea - OFFSET;
+			double plane = cam.y >= sea ? sea + offset : sea - offset;
 			AircTopology t = v.topology;
 			for (int u = 0; u < t.units.length; u++) {
 				// The sea's sheet is taken out of every chamber whose own water does not stand at the sea's level: lower, and

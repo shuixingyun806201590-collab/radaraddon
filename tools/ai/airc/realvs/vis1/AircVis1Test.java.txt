@@ -295,6 +295,8 @@ public final class AircVis1Test {
 			case "B" -> inside(11.5, 8.5, 1.5, 0, 89);
 			case "C" -> inside(10.5, seaJ + 0.5, 3.5, 180, 18);
 			case "D" -> inside(1.6, seaJ + 0.8, 3.0, -90, 25);
+			// in the dry cabin under the waterline, looking up at the window row over it
+			case "E" -> inside(10.5, Math.max(1.3, seaJ - 0.5), 4.2, 180, -28);
 			default -> outside(-11, 7, -12);
 		}
 	}
@@ -328,6 +330,10 @@ public final class AircVis1Test {
 					String c = PLAN[at].substring(4).replace('+', ' ');
 					boolean client = net.minecraftforge.client.ClientCommandHandler.runCommand(c);
 					say("client command '" + c + "' handled on the client: " + client);
+					if (!client) {
+						mc.player.connection.sendCommand(c);
+						say("  sent to the server: " + c);
+					}
 				}
 				case "gui" -> mc.setScreen(new net.minecraft.client.gui.screens.ChatScreen(""));
 				case "close" -> mc.setScreen(null);
@@ -338,6 +344,20 @@ public final class AircVis1Test {
 					say("shaders " + p[1] + "; pack in use now " + com.yourname.radaraddon.client.ShaderPipelineCompat.packInUse());
 				}
 				case "assert" -> AircVisProbeBridge.arm(3);
+				case "op" -> server.execute(() -> server.getPlayerList().getPlayers().forEach(pl -> server.getPlayerList().op(pl.getGameProfile())));
+				case "perm" -> say("player permission 2: " + mc.player.hasPermissions(2) + ", server: " + server.getProfilePermissions(mc.player.getGameProfile()) + ", root nodes on the client: radar_airc " + (mc.player.connection.getCommands().getRoot().getChild("radar_airc") != null));
+				case "srv" -> {
+					String c = PLAN[at].substring(4).replace('+', ' ');
+					server.execute(() -> {
+						net.minecraft.commands.CommandSourceStack src = server.createCommandSourceStack().withSource(new net.minecraft.commands.CommandSource() {
+							public void sendSystemMessage(net.minecraft.network.chat.Component m) { say("  server says: " + m.getString()); }
+							public boolean acceptsSuccess() { return true; }
+							public boolean acceptsFailure() { return true; }
+							public boolean shouldInformAdmins() { return false; }
+						});
+						say("server-source '" + c + "' -> " + server.getCommands().performPrefixedCommand(src, c));
+					});
+				}
 				default -> {
 				}
 			}

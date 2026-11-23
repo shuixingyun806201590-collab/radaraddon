@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.airc.client;
 
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.airc.game.AircConfig;
@@ -25,7 +26,12 @@ public final class AircClientCommands {
 	@SubscribeEvent
 	public static void onRegister(RegisterClientCommandsEvent e) {
 		e.getDispatcher().register(Commands.literal("radar_airc").then(Commands.literal("mask").executes(AircClientCommands::show)
-				.then(Commands.literal("off").executes(c -> set(c, "off"))).then(Commands.literal("depth").executes(c -> set(c, "depth")))));
+				.then(Commands.literal("off").executes(c -> set(c, "off"))).then(Commands.literal("depth").executes(c -> set(c, "depth")))
+				// AIRC-VIS-1 A2, a trial: the mask's distance off the sea under a shader pack, until the game restarts
+				.then(Commands.literal("offset").then(Commands.argument("blocks", DoubleArgumentType.doubleArg(0.0, 1.0)).executes(c -> {
+					AircWaterRender.shaderOffset = DoubleArgumentType.getDouble(c, "blocks");
+					return show(c);
+				})))));
 	}
 
 	private static int set(CommandContext<CommandSourceStack> c, String mode) {
@@ -36,7 +42,7 @@ public final class AircClientCommands {
 	private static int show(CommandContext<CommandSourceStack> c) {
 		String mode = AircConfig.maskWithShadersMode();
 		boolean pack = ShaderPipelineCompat.packInUse();
-		c.getSource().sendSuccess(() -> Component.literal("[AIRC] maskWithShaders = " + mode + " (shader pack " + (pack ? "on" : "off") + "; until the game restarts, the file keeps its own value)"), false);
+		c.getSource().sendSuccess(() -> Component.literal("[AIRC] maskWithShaders = " + mode + " (shader pack " + (pack ? "on" : "off") + "; offset under a pack " + AircWaterRender.shaderOffset + "; until the game restarts, the file keeps its own value)"), false);
 		return 1;
 	}
 }
