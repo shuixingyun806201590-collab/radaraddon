@@ -25,6 +25,7 @@
 - `VarInt too big 锁定掉线 256 registerMessage 协议`→[网络容量](lessons/network-capacity.md)
 - `Block.getId stateById 方块编号 存档格式 换模组 撤销放错方块`→[存档按名字](lessons/campaign-state-names-1117.md)
 - `武器栏合并 舰空绑垂发 rackKind`→[自有kind](lessons/fleet-rack-kinds.md)
+- `伞兵没门 运输机半砖`→[蓝图门](lessons/para-blueprint-floor-door.md)
 
 ## 旧笔记
 [历史](legacy-index.md)：tick/火控/飞行弹/远距
