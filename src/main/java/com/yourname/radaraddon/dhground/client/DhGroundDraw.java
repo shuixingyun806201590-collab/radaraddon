@@ -178,7 +178,8 @@ public final class DhGroundDraw {
 				int i0 = merged[b], j0 = merged[b + 1], i1 = merged[b + 2], j1 = merged[b + 3], top = merged[b + 4], foot = merged[b + 5], k = kinds[i0 * n + j0];
 				int x = x0 + i0 * cell, z = z0 + j0 * cell;
 				// (lighter or darker by the merged box, not by the cell: else nothing would merge)
-				int rgb = DhGroundLook.varied(palette.get(k)[0], x, z);
+				// (water not: one sea is one colour, or the merged strips show)
+				int rgb = "WATER".equals(materials.get(k)) ? palette.get(k)[0] : DhGroundLook.varied(palette.get(k)[0], x, z);
 				// (a coarser tier a little lower: while a coarse tile and the finer ones that replace it are both drawn, the finer tops win,
 				// no speckled water where the two sea surfaces were at the same height; container screenshots 11-23)
 				double y = top - TIER_DROP * t.tier;

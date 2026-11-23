@@ -43,7 +43,8 @@ public final class DhGroundLook {
 	 * biome's own, 1 stone, 2 snow, 3 sand}.
 	 */
 	public static int[] near(DhGroundLook look, int height, int sea, int steepest, int cell, boolean shore, int x, int z) {
-		if (height < sea) return new int[] {scale(look.water, Math.max(55, 100 - (sea - height) * 2)), 0, 0};
+		// (in four bands, not by the block: a shade a cell made the merged water into stripes; container screenshots 11-23)
+		if (height < sea) return new int[] {scale(look.water, 100 - 12 * Math.min(3, (sea - height) / 8)), 0, 0};
 		if (steepest > cell) return new int[] {0x7A7A7A, 0, 1};
 		if (height >= sea + SNOW_LINE) return new int[] {0xF0F5F5, 0, 2};
 		if (shore && height <= sea + 2) return new int[] {0xDBD3A0, 0, 3};
