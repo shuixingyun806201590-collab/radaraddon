@@ -117,7 +117,7 @@
 - 分支 `feat/zone1-single-zone`（基线 `integrate-20261014@c1617bee`）。
 - **编译：未编译**。容器没有 `libs/`，`compileJava`/`reobfJar` 跑不了；只做了全树 javac 语法/成员签名检查（无语法错误，方法体未类型检查）。须整合会话编译（含 sealCores）。
 - **离线已验**：`tools/ai/test_campaign_single_zone.py --mutants` 全过，4 个变异都抓到（象限方向反、7121 当 5000、配比忽略无海岸退让 ×2）；含城市会话要求加的"逐个毁掉再重建，配比仍为 防空4/雷达2/打击2/岸舰1（无海岸防空5）+补给1"。
-- **旧档套件**：`road_runtime`、`village_scars` 通过。`city_build/city_fixtures/city_rerun/city_guns/city_slots/rail_data/state_names` 在基线 `c1617bee` 上同样编不过（测试夹具没带 `CampaignFileWriter`，`CampaignRoadJournal` 找不到符号），与本卡无关，未修。`rail_checks/siege_tanks/siege_rules/city_flak_aim` 推送时还在跑，结果另报。"无 layout 键的旧档读成 4 区"只有代码证据（缺键 → layout 0 → `zoneCount()=4`，判断与原来相同），没有运行验证。
+- **旧档套件**：`road_runtime`、`village_scars` 通过。`city_build/city_fixtures/city_rerun/city_guns/city_slots/rail_data/state_names` 在基线 `c1617bee` 上同样编不过（测试夹具没带 `CampaignFileWriter`，`CampaignRoadJournal` 找不到符号），与本卡无关，未修。`rail_checks`（变异 7/7）、`siege_rules`（ALL PASS）、`city_flak_aim`（变异全抓）通过；`siege_tanks` 跑满 25 分钟超时被停，停前主体与已跑到的变异都过，没跑完，记为未完成。"无 layout 键的旧档读成 4 区"只有代码证据（缺键 → layout 0 → `zoneCount()=4`，判断与原来相同），没有运行验证。
 - **容器真游戏：没做**。战役包依赖 VS/TAOV/CBC/StrikeZone 等，容器没有 libs，TK-017 的替身法要替整个战役包，代价超出本轮预算。第 4 段容器各项**运行待验**。
 - 卡外的决定（城市会话 11-23 已同意）：①单区 9 个作战节点建满后，走同一条 `pickSite`+`createComponents` 建 id 12 的 DEPOT；被毁不重建、仍占名额。②单区不 rebalance，配比由 3.3 的补缺顺序保证；被毁节点重建时取回自己空出的类型（`singleNeeded(self)`），不再随机。③三角形里节点间距 600（四区仍是 2200；4.5 km² 放 10 个点守不住 2.2 km）。
 - 不变量：新逻辑都在 `layout==1` 下；存档只追加 `layout`、`zoneQuad`（layout≠0 才写）；`CampaignRegion` 仍是 12 点；没动世界生成、`campaign/city/*`、Registry、主通道；挑象限只列 `region` 目录的文件名，选址取样次数不变，没新增主线程取高度。
