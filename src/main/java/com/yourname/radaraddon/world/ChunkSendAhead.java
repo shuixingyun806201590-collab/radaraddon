@@ -45,7 +45,9 @@ import java.util.Map;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ChunkSendAhead {
 	private static final Map<ServerPlayer, ChunkAheadPlayer> PLAYERS = new IdentityHashMap<>();
-	private static long sentAhead, spared, dirtyResent, forgotten, refused, notLoaded, lastLog;
+	private static long sentAhead, spared, dirtyResent, forgotten, refused, notLoaded, withBlockEntities, lastLog;
+	/** Changes reported off the server thread (Fable review 11-23: kept, not dropped). */
+	private static final ChunkAheadPending PENDING = new ChunkAheadPending();
 	private static long sentAheadLogged, sparedLogged, dirtyLogged, refusedLogged;
 
 	private ChunkSendAhead() {
@@ -61,6 +63,7 @@ public final class ChunkSendAhead {
 		var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
 		if (server == null) return;
 		long now = System.nanoTime(), tick = RiderChunkGate.ticks();
+		drainPending();
 		boolean on = on();
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			ChunkAheadPlayer a = PLAYERS.get(p);
@@ -91,7 +94,10 @@ public final class ChunkSendAhead {
 		ServerLevel level = p.serverLevel();
 		ChunkMap map = level.getChunkSource().chunkMap;
 		if (a.world != level) {
-			// (another world: the client dropped everything of the old one; nothing to forget there)
+			// (another world: the client dropped everything of the old one; nothing to forget there. It keeps the cache radius it
+			// was told last, though, and vanilla tells it none on a respawn: vanilla's is told back first; Fable review 11-23)
+			int back = ChunkAheadTable.radiusForNewWorld(a.radiusTold, ChunkSendSpread.viewDistance(map));
+			if (back > 0) p.connection.send(new ClientboundSetChunkCacheRadiusPacket(back));
 			a.table.clear();
 			a.radiusTold = 0;
 			a.seen = 0;
@@ -142,7 +148,10 @@ public final class ChunkSendAhead {
 			if (chunk == null) continue;
 			if (com.yourname.radaraddon.vs2.VsPhysics.isShipyardBlock(level, new BlockPos(cx * 16 + 8, 64, cz * 16 + 8))) continue;
 			p.connection.send(new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null));
-			a.table.sent(key);
+			// (with block entities: sent ahead all the same, but vanilla's send is never spared; see ChunkAheadTable.sent)
+			boolean blockEntities = !chunk.getBlockEntities().isEmpty();
+			if (blockEntities) withBlockEntities++;
+			a.table.sent(key, !blockEntities);
 			sentAhead++;
 			budget--;
 		}
@@ -163,6 +172,7 @@ public final class ChunkSendAhead {
 	/** ServerPlayer.trackChunk is about to send chunk `pos` to `player`. True: it is already there, clean; the send is spared. */
 	public static boolean spare(ServerPlayer player, ChunkPos pos) {
 		if (PLAYERS.isEmpty() || !RiderChunkGate.onServerThread()) return false;
+		drainPending();
 		ChunkAheadPlayer a = PLAYERS.get(player);
 		if (a == null || a.world != player.serverLevel()) return false;
 		int was = a.table.take(pos.toLong());
@@ -175,10 +185,20 @@ public final class ChunkSendAhead {
 		return true;
 	}
 
-	/** Something in chunk `key` changed on the server (a block, light): sent ahead, it is not as sent any more. */
+	/** Something in chunk `key` changed on the server (a block, light): sent ahead, it is not as sent any more. Any thread. */
 	public static void changed(long key) {
-		if (PLAYERS.isEmpty() || !RiderChunkGate.onServerThread()) return;
+		if (!RiderChunkGate.onServerThread()) {
+			// (off the server thread: kept for it, never dropped; Fable review 11-23)
+			PENDING.add(key);
+			return;
+		}
+		if (PLAYERS.isEmpty()) return;
 		for (ChunkAheadPlayer a : PLAYERS.values()) a.table.dirty(key);
+	}
+
+	/** Server thread: the changes reported off it, now. */
+	private static void drainPending() {
+		PENDING.drain(ChunkSendAhead::changed);
 	}
 
 	@SubscribeEvent
@@ -189,7 +209,9 @@ public final class ChunkSendAhead {
 	@SubscribeEvent
 	public static void onServerStopped(ServerStoppedEvent e) {
 		PLAYERS.clear();
-		sentAhead = spared = dirtyResent = forgotten = refused = notLoaded = 0;
+		sentAhead = spared = dirtyResent = forgotten = refused = notLoaded = withBlockEntities = 0;
+		PENDING.drain(k -> {
+		});
 		sentAheadLogged = sparedLogged = dirtyLogged = refusedLogged = 0;
 	}
 
@@ -199,6 +221,6 @@ public final class ChunkSendAhead {
 		for (ChunkAheadPlayer a : PLAYERS.values()) held += a.table.size();
 		return "chunks sent ahead of fast players " + sentAhead + " (held now " + held + ", players " + PLAYERS.size() + "); vanilla's send spared " + spared
 			+ ", sent again for a change since " + dirtyResent + ", forgotten behind " + forgotten + ", left to vanilla (in its view, never forgotten) " + refused
-			+ ", ahead but not loaded " + notLoaded + (ChunkSendSpread.otherMod() ? "; another mod paces sends: nothing spared" : "");
+			+ ", ahead but not loaded " + notLoaded + ", never spared for block entities " + withBlockEntities + (ChunkSendSpread.otherMod() ? "; another mod paces sends: nothing spared" : "");
 	}
 }

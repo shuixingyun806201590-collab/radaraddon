@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/world"
-NAMES = ["ChunkSendQueue", "ChunkSendOwed", "ChunkAheadTable"]
+NAMES = ["ChunkSendQueue", "ChunkSendOwed", "ChunkAheadTable", "ChunkAheadPending"]
 PASS = FAIL = 0
 
 
@@ -52,10 +52,18 @@ public class Probe { public static void main(String[] a){
   for(long kk:ah){ int ddx=ChunkSendQueue.x(kk)-100, ddz=ChunkSendQueue.z(kk)+50; if(Math.max(Math.abs(ddx),Math.abs(ddz))<=10||Math.max(Math.abs(ddx),Math.abs(ddz))>23||ddx<=0||Math.abs(ddz)>12) outA++; long dd2=(long)ddx*ddx+(long)ddz*ddz; if(dd2<lastA) orderA=false; lastA=dd2; }
   long[] diag=ChunkAheadTable.ahead(0,0,1,1,10,24,12); int diagOut=0; for(long kk:diag){ int ddx=ChunkSendQueue.x(kk), ddz=ChunkSendQueue.z(kk); double alA=(ddx+ddz)/Math.sqrt(2), siA=(ddz-ddx)/Math.sqrt(2); if(alA<=0||Math.abs(siA)>12) diagOut++; }
   System.out.println("AHEAD take="+c1+","+c2+","+c3+" phantom="+phantom+" n="+ah.length+" out="+outA+" order="+orderA+" first="+(ah.length>0?(ChunkSendQueue.x(ah[0])-100)+","+(ChunkSendQueue.z(ah[0])+50):"none")+" diagOut="+diagOut+" diagN="+diag.length+" still="+ChunkAheadTable.ahead(0,0,0,0,10,24,12).length+" small="+ChunkAheadTable.ahead(0,0,1,0,10,10,12).length);
+  // Fable review 11-23: a chunk with block entities is dirty from the start; changes off the server thread kept, in order; the radius told back in a new world
+  ChunkAheadTable tb2=new ChunkAheadTable(); long b1=ChunkSendQueue.key(3,3); tb2.sent(b1,false); int beTake=tb2.take(b1);
+  ChunkAheadPending pend=new ChunkAheadPending(); Thread th=new Thread(()->{ for(int qq=0;qq<1000;qq++) pend.add(qq); }); th.start(); try{ th.join(); }catch(InterruptedException ie){}
+  long[] got=new long[1]; boolean inOrder[]={true}; int drained=pend.drain(kq->{ if(kq!=got[0]) inOrder[0]=false; got[0]++; }); int again=pend.drain(kq->{});
+  System.out.println("REVIEW beTake="+beTake+" drained="+drained+" inOrder="+inOrder[0]+" again="+again+" back="+ChunkAheadTable.radiusForNewWorld(26,10)+","+ChunkAheadTable.radiusForNewWorld(0,10));
 } }
 """
 
 MUTATIONS = [
+    ("a chunk with block entities sent ahead as clean", "		sent.put(key, clean);", "		sent.put(key, Boolean.TRUE);", "ChunkAheadTable", "REVIEW"),
+    ("changes off the server thread dropped", "		keys.add(key);", "", "ChunkAheadPending", "REVIEW"),
+    ("no radius told back in a new world", "return radiusTold != 0 ? view : -1;", "return -1;", "ChunkAheadTable", "REVIEW"),
     ("taken in the order offered, not nearest first", "if (rank < bestRank) {", "if (rank < bestRank && false) {", "ChunkSendQueue", "ORDER"),
     ("nearest by the true distance only", "long rank = Math.max(dx, dz) << 32 | Math.min(0xFFFFFFFFL, dx * dx + dz * dz);", "long rank = dx * dx + dz * dz;", "ChunkSendQueue", "ORDER"),
     ("no cap", "if (size >= MOST) return false;", "", "ChunkSendQueue", "CAP"),
@@ -106,6 +114,7 @@ def verdicts(out):
         "MODEL": g("MODEL", "bad") == "0",
         "AHEAD": g("AHEAD", "take") == "1,0,-1" and g("AHEAD", "phantom") == "false" and g("AHEAD", "out") == "0" and g("AHEAD", "order") == "true" and g("AHEAD", "first") == "11,0"
         and g("AHEAD", "diagOut") == "0" and int(g("AHEAD", "diagN") or 0) > 100 and int(g("AHEAD", "n") or 0) == 13 * 25 + 40 and g("AHEAD", "still") == "0" and g("AHEAD", "small") == "0",
+        "REVIEW": g("REVIEW", "beTake") == "0" and g("REVIEW", "drained") == "1000" and g("REVIEW", "inOrder") == "true" and g("REVIEW", "again") == "0" and g("REVIEW", "back") == "10,-1",
         "SPREAD": g("SPREAD", "before") == "false" and g("SPREAD", "fast") == "true" and g("SPREAD", "after4") == "true" and g("SPREAD", "timeOnly") == "true" and g("SPREAD", "ticksOnly") == "true"
         and g("SPREAD", "both") == "false" and g("SPREAD", "idleOwed") == "false" and g("SPREAD", "idleEmpty") == "true",
     }
@@ -120,6 +129,7 @@ if out is not None:
     for k, text in {"KEY": "keys as ChunkPos.asLong, there and back", "ORDER": "nearest first (larger axis, then true distance); offered twice is once",
                     "CAP": "never more than 4096 owed; one more refused", "MODEL": "20000 random offers/removes/takes agree with a plain set",
                     "AHEAD": "VSPEED-3b: a chunk sent ahead is clean until something in it changes, taken once; the chunks ahead lie beyond the view, within the cache radius, ahead, within the band, nearest first",
+                    "REVIEW": "Fable review 11-23: a chunk with block entities is never spared; changes off the server thread kept, all, in order; the cache radius told back in a new world",
                     "SPREAD": "spread while too fast and until both 5 s and 100 ticks have gone; forgotten only with nothing owed"}.items():
         check(v.get(k), text)
     if all(v.values()):

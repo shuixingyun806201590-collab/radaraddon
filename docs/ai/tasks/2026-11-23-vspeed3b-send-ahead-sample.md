@@ -42,3 +42,9 @@
 | 堆增量（GC 后，含内置服） | +18 MB | +7 MB |
 - **必查（提前发后服务端改方块）通过**：已提前发、仍在原版视野外的区块（79,2，前方 20 块）服务端放金块 → 标脏 → 原版照常重发；改后 0.8 s、1.9 s 客户端进入渲染距离时显示金块。
 - MSPT 开略高（只跑 1–2 次，可能是波动）；全程多发 ~22% 区块包（被忘的 210 块是飞过侧面的）。Chunk Sending 衔接、VS 船、多人：运行待验。
+
+## Fable 审查三处必改（11-23，已改；离线 test_chunk_send_spread 24/0，含 REVIEW + 3 变异）
+- 带方块实体的区块：照样提前发，但入表即 DIRTY，原版进视野照常重发（模组的 TRACKING_CHUNK 同步包只发给原版跟踪名单，提前拿到的玩家收不到，且不经 blockChanged）。状态行单列 “never spared for block entities N”。省重发收益会变小（基地多数区块含 BE），提前编好网格仍在。
+- 非服务端线程的 `changed()` 不再丢：进 `ChunkAheadPending`（ConcurrentLinkedQueue），服务端 tick 头与每次 `spare()` 前排空。
+- 换世界：若曾告诉过客户端大缓存半径，先发一次 `SetChunkCacheRadius(view)` 再清表（Respawn 不重发半径）。
+- 每 tick 现造 ≤8 个区块包：MSPT 均 25–30 vs 关 24、最大 72–84 vs 66（各 1–2 次，见上表）。

@@ -16,7 +16,21 @@ public final class ChunkAheadTable {
 	private final HashMap<Long, Boolean> sent = new HashMap<>();
 
 	public void sent(long key) {
-		sent.put(key, Boolean.TRUE);
+		sent(key, true);
+	}
+
+	/**
+	 * Sent ahead; `clean` false: as good as changed already (Fable review 11-23: a chunk with block entities; mods sync those
+	 * by their own packets to the players vanilla tracks the chunk for, which a player it was sent ahead to is not, and those
+	 * changes never come by a block change), so vanilla's own send of it is let through.
+	 */
+	public void sent(long key, boolean clean) {
+		sent.put(key, clean);
+	}
+
+	/** The cache radius to tell a player's client when it is in another world now: vanilla's view if one of ours was told (the client keeps the last radius it was told), else none (-1). */
+	public static int radiusForNewWorld(int radiusTold, int view) {
+		return radiusTold != 0 ? view : -1;
 	}
 
 	public boolean has(long key) {
