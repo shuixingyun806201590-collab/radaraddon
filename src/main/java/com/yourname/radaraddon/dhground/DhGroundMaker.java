@@ -44,7 +44,7 @@ public final class DhGroundMaker {
 		// (a copy of the router's function for this class's own asking only: the router, the random state and chunk making
 		// are not touched)
 		this.plain = random.router().initialDensityWithoutJaggedness();
-		this.density = DhGroundColumnCache.wrap(plain);
+		this.density = DhGroundColumnCache.wrap(plain, level.getMinBuildHeight(), level.getMaxBuildHeight());
 		this.biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
 		this.minY = level.getMinBuildHeight();
 		this.maxY = level.getMaxBuildHeight();
