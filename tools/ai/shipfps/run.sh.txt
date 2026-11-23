@@ -1,10 +1,10 @@
 #!/bin/bash
 # SHIPFPS one round: run.sh <none|plain|create|mod> <emb 0|1> [extra -D...]. Env: RG. Result: $RG/out/<mode>-e<emb>/
 RG=${RG:?}; MODE=$1; EMB=$2; shift 2
-G=$RG/game; O=$RG/out/$MODE-e$EMB
+G=$RG/game; O=$RG/out/$MODE-e$EMB${SHIPFPS_TAG}
 rm -rf $G/saves/fps $G/mods $G/config/spark $G/screenshots $G/shipfps.log $O; mkdir -p $G/saves $G/mods $O
 cp -r $RG/server/world $G/saves/fps; rm -f $G/saves/fps/session.lock
-cp $RG/mods-all/valkyrienskies-*.jar $RG/mods-all/kotlinforforge-*.jar $RG/mods-all/spark-*.jar $RG/mods-all/create-*.jar $RG/shipfpsmod/shipfps.jar $G/mods/
+cp $RG/mods-all/valkyrienskies-*.jar $RG/mods-all/kotlinforforge-*.jar $RG/mods-all/spark-*.jar $RG/mods-all/create-*.jar ${SHIPFPS_JAR:-$RG/shipfpsmod/shipfps.jar} $G/mods/
 [ "$EMB" = 1 ] && cp $RG/mods-all/embeddium-*.jar $G/mods/
 for j in ${SHIPFPS_EXTRA_MODS}; do cp $j $G/mods/; done
 [ -f $G/options.txt ] || printf 'renderDistance:16\nsimulationDistance:10\nmaxFps:260\nenableVsync:false\nfov:0.25\npauseOnLostFocus:false\nonboardAccessibility:false\ntutorialStep:none\nskipMultiplayerWarning:true\njoinedFirstServer:true\n' > $G/options.txt

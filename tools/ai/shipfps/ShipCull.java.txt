@@ -1,0 +1,30 @@
+package shipfps;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.ClientShip;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+/** Experiment (-Dshipfps.cull=true): the camera in the section's ship's coordinates, for Embeddium's face mask. */
+public final class ShipCull {
+	public static final boolean ON = Boolean.getBoolean("shipfps.cull");
+	private static final Vector3d P = new Vector3d();
+	public static int calls, culled;
+
+	/** Ship-space camera block x/y/z into out[0..2]; false = not a ship section (or ship unknown: caller keeps all faces). */
+	public static boolean cameraInShip(int chunkX, int chunkZ, int[] out) {
+		Minecraft mc = Minecraft.getInstance();
+		ClientLevel level = mc.level;
+		if (level == null || !VSGameUtilsKt.isChunkInShipyard(level, chunkX, chunkZ)) return false;
+		ClientShip ship = VSGameUtilsKt.getShipObjectManagingPos(level, chunkX, chunkZ);
+		if (ship == null) return false;
+		Vec3 c = mc.gameRenderer.getMainCamera().getPosition();
+		ship.getRenderTransform().getWorldToShip().transformPosition(P.set(c.x, c.y, c.z));
+		out[0] = (int) Math.floor(P.x);
+		out[1] = (int) Math.floor(P.y);
+		out[2] = (int) Math.floor(P.z);
+		return true;
+	}
+}
