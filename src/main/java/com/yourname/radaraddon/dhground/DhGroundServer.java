@@ -67,6 +67,20 @@ public final class DhGroundServer {
 		asked(player, tiles, colours, false);
 	}
 
+	/** v4: with the mesh client's camera and way (DhGroundAhead). */
+	public static void asked(ServerPlayer player, long[] tiles, boolean colours, DhGroundAskPacket from) {
+		asked(player, tiles, colours, false);
+		DhGroundAsker asker = ASKERS.get(player);
+		if (asker != null && colours) {
+			asker.camX = from.camX;
+			asker.camY = from.camY;
+			asker.camZ = from.camZ;
+			asker.camWayX = from.wayX;
+			asker.camWayZ = from.wayZ;
+			asker.camAt = System.nanoTime();
+		}
+	}
+
 	/** `again`: tiles kept for later ({@link DhGroundAsker#later}); what still has no room goes back to the front, in order. */
 	private static void asked(ServerPlayer player, long[] tiles, boolean colours, boolean again) {
 		if (!DhGroundConfig.server() || !(player.level() instanceof ServerLevel level)) return;
@@ -164,13 +178,20 @@ public final class DhGroundServer {
 		if (!asker.colours || player.hasDisconnected() || !(player.level() instanceof ServerLevel level)) return;
 		DhGroundWorld world = WORLDS.get(level.dimension());
 		if (world == null || world.maker == null || world.name != asker.world) return;
-		double x = player.getX(), z = player.getZ();
+		double x = player.getX(), z = player.getZ(), y = player.getEyeY();
 		Vec3 ship = com.yourname.radaraddon.vs2.VsPhysics.worldPos(com.yourname.radaraddon.vs2.VsPhysics.entityShip(player));
 		if (ship != null) {
 			x = ship.x;
 			z = ship.z;
 		}
 		long now = System.nanoTime();
+		// (the camera its client told within the last two seconds, if any: that is where the mesh is about; its way as told.
+		// Within the range a tile is answered for at all, else the player's own place)
+		if (asker.camAt != 0 && now - asker.camAt < 2_000_000_000L && Math.max(Math.abs(asker.camX - x), Math.abs(asker.camZ - z)) < DhGroundConfig.range()) {
+			long[] keys = DhGroundAhead.keys(asker.camX, asker.camZ, asker.camWayX, asker.camWayZ, asker.camY - level.getSeaLevel(), DhGroundConfig.meshCells(), DhGroundConfig.meshKm());
+			makeAhead(world, keys, asker.camX, asker.camZ);
+			return;
+		}
 		if (!Double.isNaN(asker.lastX)) {
 			double dt = (now - asker.lastAt) / 1e9, dx = x - asker.lastX, dz = z - asker.lastZ;
 			boolean jump = dt <= 0 || Math.abs(dx) > 4000 || Math.abs(dz) > 4000;
@@ -180,7 +201,11 @@ public final class DhGroundServer {
 		asker.lastX = x;
 		asker.lastZ = z;
 		asker.lastAt = now;
-		long[] keys = DhGroundAhead.keys(x, z, asker.wayX, asker.wayZ, player.getEyeY() - level.getSeaLevel(), DhGroundConfig.meshCells(), DhGroundConfig.meshKm());
+		long[] keys = DhGroundAhead.keys(x, z, asker.wayX, asker.wayZ, y - level.getSeaLevel(), DhGroundConfig.meshCells(), DhGroundConfig.meshKm());
+		makeAhead(world, keys, x, z);
+	}
+
+	private static void makeAhead(DhGroundWorld world, long[] keys, double x, double z) {
 		int threads = DhGroundConfig.threads();
 		for (long key : keys) {
 			// (only while a tile thread is idle: what is asked for goes first)

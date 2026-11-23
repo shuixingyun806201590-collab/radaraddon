@@ -15,6 +15,9 @@ public final class DhGroundAsker {
 	public volatile boolean colours;
 	/** DhGroundAhead: where the player (or its ship) was at the last look, when (ns), and its way (blocks a second). Server thread. */
 	public double lastX = Double.NaN, lastZ, wayX, wayZ;
+	/** The camera its mesh client last told (v4), and when (ns; 0: never): preferred to the player's own place. */
+	public double camX, camY, camZ, camWayX, camWayZ;
+	public long camAt;
 	public long lastAt;
 	/**
 	 * DH-B2-P2 (container diagnosis 11-23): tiles asked for over the allowance or the room for tiles in the making, kept in the
