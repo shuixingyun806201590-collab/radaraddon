@@ -52,6 +52,8 @@ import org.lwjgl.opengl.GL11;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DhGroundMesh {
 	private static final Map<Long, DhGroundTile> HAVE = new HashMap<>();
+	/** HAVE's keys, readable from the drawn-tiles thread as they change (Fable 11-23: no copy on the render thread). */
+	private static final Set<Long> HAVE_KEYS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	private static final Map<Long, Long> ASKED = new HashMap<>();
 	private static Set<Long> wanted = new HashSet<>();
 	/**
@@ -140,6 +142,7 @@ public final class DhGroundMesh {
 			Map.Entry<Long, DhGroundTile> e = it.next();
 			if (now.contains(e.getKey()) || above.contains(e.getKey()) || drawn.contains(e.getKey())) continue;
 			pruned++;
+			HAVE_KEYS.remove(e.getKey());
 			DhGroundMeshColours.release(e.getKey());
 			DIRTY[DhGroundTile.keyTier(e.getKey())] = true;
 			it.remove();
@@ -205,6 +208,7 @@ public final class DhGroundMesh {
 				continue;
 			}
 			HAVE.put(key, t);
+			HAVE_KEYS.add(key);
 			CAME.put(key, System.nanoTime());
 			DIRTY[t.tier] = true;
 			// (the next finer tier's edge meets this one's tiles: DhGroundMeshBand)
@@ -327,8 +331,8 @@ public final class DhGroundMesh {
 			return;
 		}
 		Vec3 cam = e.getCamera().getPosition();
-		// (Fable 11-23: the drawn tiles are worked out off the render thread, on what there is now; the render thread copies the
-		// tiles had and takes the answer the next frame it is there. At most ten times a second)
+		// (Fable 11-23: the drawn tiles are worked out off the render thread, on what there is now (the tiles had as they change;
+		// the other sets are replaced whole, never changed); the answer is taken the next frame it is there. At most ten a second)
 		Object[] done = coverDone;
 		if (done != null) {
 			coverDone = null;
@@ -345,7 +349,7 @@ public final class DhGroundMesh {
 			redrawSoon = false;
 			lastRedraw = System.nanoTime();
 			long r0 = System.nanoTime();
-			Set<Long> had = new HashSet<>(HAVE.keySet()), w = wanted, sp = split, before = drawn;
+			Set<Long> had = HAVE_KEYS, w = wanted, sp = split, before = drawn;
 			Set<Long>[] live = LIVE_KEYS.clone();
 			int tp = top, g = generation;
 			coverBusy = true;
@@ -707,6 +711,7 @@ public final class DhGroundMesh {
 		}
 		java.util.Arrays.fill(BUILDING, false);
 		HAVE.clear();
+		HAVE_KEYS.clear();
 		ASKED.clear();
 		wanted = new HashSet<>();
 		split = new HashSet<>();

@@ -94,7 +94,7 @@ public final class DhGroundMeshBuild {
 				float va = uv(t, false, j * sub, northThere, south), vb = uv(t, false, (j + 1) * sub, northThere, south);
 				int la, lb, ld, le;
 				if (flat) {
-					boolean water = t.height(i, j) + 1 <= t.sea;
+					boolean water = DhGroundMeshMath.water(t, i, j);
 					int l = water ? DhGroundMeshMath.WATER_LIGHT : faceLight(h[a], h[b], h[d], h[e], c);
 					faceLight[i * n + j] = l;
 					// (in the band: over into the coarser tier's light, a face a coarse cell if it is flat too, else smooth)
@@ -120,12 +120,12 @@ public final class DhGroundMeshBuild {
 		// the water: its own flat face at sea level over the whole tile, wherever the ground goes under the sea (user 11-23: "why
 		// does the sea rise and fall"); the shore is where the ground comes out of it, flat in every tier, stand-in or not
 		boolean wet = false;
-		for (int i = 0; i <= n && !wet; i++) for (int j = 0; j <= n && !wet; j++) wet = h[(i + 1) * m + j + 1] < t.sea + 0.05;
+		for (int i = 0; i <= n && !wet; i++) for (int j = 0; j <= n && !wet; j++) wet = h[(i + 1) * m + j + 1] < DhGroundColours.waterFace(t.sea);
 		if (wet) {
-			// (a touch over the sea's level number: the server calls a sample water where its top block is under that number, i.e.
-			// its ground (top + 1) is at most the sea, and so does this face, covering it; ground of land is a block over it at least.
-			// Under it, every ground at the sea showed above the water as sea bed sand: round 7, a whole shallow drawn as a beach)
-			float ys = (float) (t.sea + 0.05 - oy), xa = (float) (x0 - ox), xb = (float) (x0 + (double) n * c - ox), za = (float) (z0 - oz), zb = (float) (z0 + (double) n * c - oz);
+			// (at DhGroundColours.waterFace: the server's own rule for water, one constant, so the face covers exactly the ground it
+			// calls water and never land's. A face under the sea's number showed every ground right at the sea as sea bed sand:
+			// round 7, a whole shallow drawn as a beach)
+			float ys = (float) (DhGroundColours.waterFace(t.sea) - oy), xa = (float) (x0 - ox), xb = (float) (x0 + (double) n * c - ox), za = (float) (z0 - oz), zb = (float) (z0 + (double) n * c - oz);
 			float ua = uv(t, true, 0, westThere, east), ub = uv(t, true, n * sub, westThere, east), va = uv(t, false, 0, northThere, south), vb = uv(t, false, n * sub, northThere, south);
 			int l = DhGroundMeshMath.WATER_LIGHT;
 			water(bb, xa, ys, za, l, w[m + 1], ua, va);
