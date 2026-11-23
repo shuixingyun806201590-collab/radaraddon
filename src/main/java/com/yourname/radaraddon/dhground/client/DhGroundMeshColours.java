@@ -24,6 +24,10 @@ public final class DhGroundMeshColours {
 	public static final int TEX = 1024;
 	private static final int PER = TEX / DhGroundColours.SIDE;
 	private static final DynamicTexture[] TEXTURES = new DynamicTexture[DhGroundTile.TIERS];
+	/** The water's colour, a tier, the same blocks (Fable 11-23: the ground's texture is ground colour everywhere; the water's face takes its colour from here). */
+	private static final DynamicTexture[] WATER = new DynamicTexture[DhGroundTile.TIERS];
+	/** The sea bed's colour by depth band: sand, sandy gravel, gravel, mud. */
+	private static final int[] BED = {0xD2C590, 0xAE9F78, 0x8A8478, 0x6E6658};
 	/** Tile key -> its block (slots on); free blocks a tier. */
 	private static final java.util.concurrent.ConcurrentHashMap<Long, Integer> SLOT = new java.util.concurrent.ConcurrentHashMap<>();
 	@SuppressWarnings("unchecked")
@@ -70,8 +74,9 @@ public final class DhGroundMeshColours {
 	/** Writes tile t's samples into its tier's texture and uploads that block. */
 	static void put(DhGroundTile t, Registry<Biome> biomes, Map<Integer, DhGroundLook> looks, boolean sharp, java.util.function.LongPredicate had) {
 		if (TEXTURES[t.tier] == null) TEXTURES[t.tier] = new DynamicTexture(TEX, TEX, false);
-		NativeImage img = TEXTURES[t.tier].getPixels();
-		if (img == null) return;
+		if (WATER[t.tier] == null) WATER[t.tier] = new DynamicTexture(TEX, TEX, false);
+		NativeImage img = TEXTURES[t.tier].getPixels(), wimg = WATER[t.tier].getPixels();
+		if (img == null || wimg == null) return;
 		int side = DhGroundColours.SIDE, x0, z0;
 		if (slots()) {
 			Integer s = SLOT.get(t.key());
@@ -110,25 +115,29 @@ public final class DhGroundMeshColours {
 					kind = DhGroundColours.GROUND;
 				}
 				DhGroundLook look = looks.computeIfAbsent(id, k -> DhGroundLook.of(biomes, k));
+				// ground colour everywhere (under water the sea bed by depth), water colour everywhere (on land the shallows'): what
+				// is ground and what is water is the shape's alone, the shader takes one or the other (Fable 11-23)
+				int band = kind >= DhGroundColours.WATER ? kind - DhGroundColours.WATER : 0;
 				switch (kind) {
 					case DhGroundColours.SAND -> rgb = 0xDBD3A0;
 					case DhGroundColours.SNOW -> rgb = 0xF0F5F5;
 					case DhGroundColours.STONE -> rgb = 0x7A7A7A;
 					case DhGroundColours.GROUND -> rgb = look.lift > 0 ? DhGroundLook.scale(look.rgb, 85) : look.rgb;
-					default -> rgb = DhGroundLook.water(look, (kind - DhGroundColours.WATER) * 8 + 4);
+					default -> rgb = BED[band];
 				}
-				if (kind < DhGroundColours.WATER) {
-					// (flecks, a few per cent lighter or darker by the sample's place in the world)
-					int wx = (int) Math.floor(wx0 + si * sample), wz = (int) Math.floor(wz0 + sj * sample);
-					rgb = DhGroundLook.scale(rgb, (int) Math.round(100 + 6 * DhGroundMeshMath.hash(wx, wz)));
-				}
-				// (NativeImage is ABGR)
-				// (alpha: land 255, water 0; the shader shows water colour only on the water's own flat face, 11-23)
+				int water = DhGroundLook.water(look, band * 8 + 4);
+				// (flecks, a few per cent lighter or darker by the sample's place in the world)
+				int wx = (int) Math.floor(wx0 + si * sample), wz = (int) Math.floor(wz0 + sj * sample);
+				rgb = DhGroundLook.scale(rgb, (int) Math.round(100 + 6 * DhGroundMeshMath.hash(wx, wz)));
+				// (NativeImage is ABGR; alpha: what the server called it, land 255, water 0, for /radar_farmesh debug 3 only)
 				img.setPixelRGBA(x0 + si, z0 + sj, (kind >= DhGroundColours.WATER ? 0 : 0xFF000000) | (rgb & 0xFF) << 16 | (rgb & 0xFF00) | (rgb >> 16 & 0xFF));
+				wimg.setPixelRGBA(x0 + si, z0 + sj, 0xFF000000 | (water & 0xFF) << 16 | (water & 0xFF00) | (water >> 16 & 0xFF));
 			}
 		}
 		TEXTURES[t.tier].bind();
 		img.upload(0, x0, z0, x0, z0, side, side, !sharp, false, false, false);
+		WATER[t.tier].bind();
+		wimg.upload(0, x0, z0, x0, z0, side, side, !sharp, false, false, false);
 	}
 
 	static void clear() {
@@ -139,10 +148,13 @@ public final class DhGroundMeshColours {
 		for (int t = 0; t < TEXTURES.length; t++) {
 			if (TEXTURES[t] != null) TEXTURES[t].close();
 			TEXTURES[t] = null;
+			if (WATER[t] != null) WATER[t].close();
+			WATER[t] = null;
 		}
 	}
 
 	static void bind(int t) {
 		RenderSystem.setShaderTexture(0, textureId(t));
+		RenderSystem.setShaderTexture(1, WATER[t] == null ? 0 : WATER[t].getId());
 	}
 }

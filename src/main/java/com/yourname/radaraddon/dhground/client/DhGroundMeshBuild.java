@@ -122,7 +122,8 @@ public final class DhGroundMeshBuild {
 		boolean wet = false;
 		for (int i = 0; i <= n && !wet; i++) for (int j = 0; j <= n && !wet; j++) wet = h[(i + 1) * m + j + 1] < t.sea;
 		if (wet) {
-			float ys = (float) (t.sea - oy), xa = (float) (x0 - ox), xb = (float) (x0 + (double) n * c - ox), za = (float) (z0 - oz), zb = (float) (z0 + (double) n * c - oz);
+			// (a touch under the sea: ground right at sea level does not flicker against it; Fable 11-23)
+			float ys = (float) (t.sea - 0.05 - oy), xa = (float) (x0 - ox), xb = (float) (x0 + (double) n * c - ox), za = (float) (z0 - oz), zb = (float) (z0 + (double) n * c - oz);
 			float ua = uv(t, true, 0, westThere, east), ub = uv(t, true, n * sub, westThere, east), va = uv(t, false, 0, northThere, south), vb = uv(t, false, n * sub, northThere, south);
 			int l = DhGroundMeshMath.WATER_LIGHT;
 			water(bb, xa, ys, za, l, w[m + 1], ua, va);
