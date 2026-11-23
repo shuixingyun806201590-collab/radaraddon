@@ -26,9 +26,9 @@ public final class CampaignSavedData extends SavedData {
     public final java.util.List<net.minecraft.world.phys.Vec3> ruins=new java.util.ArrayList<>();
     /** 每个核污染区到期的战役时钟（与 ruins 同下标，用户 10-26 改为 3 小时）；旧档没有这个键的按读档时起算 3 小时。 */
     public final java.util.List<Long> ruinUntil=new java.util.ArrayList<>();public int nextSite=1;public long[] depotDue=new long[4];
-    /** ZONE-1: 0 = the four zones (saves without the key), 1 = one triangular zone (CampaignSingleZone), written only by a new campaign. */
+    /** ZONE-1: 0 = the four zones (saves without the key), 1 = one large irregular zone (CampaignSingleZone.shape), written only by a new campaign. */
     public int layout;
-    /** ZONE-1 (layout 1, for /campaign debug): {quadrant, .mca counts of quadrants 0..3} when the zone was laid out; empty otherwise. */
+    /** ZONE-1 (layout 1, for /campaign debug): {quadrant, centre x, centre z, shape version} when the zone was laid out; empty otherwise. */
     public int[] zoneQuad=new int[0];
     /** How many control zones this layout has: the regions list must hold exactly that many (arrays stay sized for four). */
     public int zoneCount(){return layout==CampaignSingleZone.LAYOUT_SINGLE?1:4;}

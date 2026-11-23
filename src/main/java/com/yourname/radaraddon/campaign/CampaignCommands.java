@@ -52,8 +52,8 @@ public final class CampaignCommands {
     /** 启用后的上手说明：最近战区的方向与距离、创造模式豁免、排查命令。 */
     private static void guide(CommandSourceStack s,CampaignSavedData d){
         var p=s.getPlayer();String where="";
-        if(p!=null&&d.layout==CampaignSingleZone.LAYOUT_SINGLE&&!d.regions.isEmpty()){double[] g=CampaignSingleZone.centroid(d.regions.get(0).x,d.regions.get(0).z);where="战区（单个三角形）中心 ("+(int)g[0]+", "+(int)g[1]+")，距你约 "+(int)(Math.hypot(g[0]-p.getX(),g[1]-p.getZ())/1000)+" km。";}
-        else if(p!=null&&!d.initialized)where="新战役只有一个三角形战区，在出生点外 5–7 km 的某个象限远角，开始后 /campaign debug 看位置。";
+        if(p!=null&&d.layout==CampaignSingleZone.LAYOUT_SINGLE&&!d.regions.isEmpty()){double[] g=d.zoneQuad.length>=3?new double[]{d.zoneQuad[1],d.zoneQuad[2]}:CampaignSingleZone.centroid(d.regions.get(0).x,d.regions.get(0).z);where="战区（单个大区）中心 ("+(int)g[0]+", "+(int)g[1]+")，距你约 "+(int)(Math.hypot(g[0]-p.getX(),g[1]-p.getZ())/1000)+" km。";}
+        else if(p!=null&&!d.initialized)where="新战役只有一个大战区（约 590 km²），在世界原点某个象限方向，最近处离原点 5 km，开始后 /campaign debug 看位置。";
         else if(p!=null){double best=Double.MAX_VALUE;int zone=-1;for(int f=0;f<4;f++){double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000,dist=Math.hypot(cx-p.getX(),cz-p.getZ());if(dist<best){best=dist;zone=f;}}
             double cx=(zone%2==0?-1:1)*10000,cz=(zone<2?-1:1)*10000;where="最近战区 #"+zone+" 中心 ("+(int)cx+", "+(int)cz+")，距你约 "+(int)(best/1000)+" km。";}
         final String msg="§b[战役] 已启用。"+where+(d.layout==CampaignSingleZone.LAYOUT_SINGLE||!d.initialized?"":"四个战区中心在 (±10000, ±10000)，节点在战区中心 1.8–4 km；")+"靠近节点 1 km 内才布置方块。"

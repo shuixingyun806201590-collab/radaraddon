@@ -6,92 +6,81 @@ public final class SingleZoneChecks {
     static int fails;
     static void check(boolean ok, String what) { if (!ok) { fails++; System.out.println("FAIL " + what); } }
 
-    public static void main(String[] a) {
-        geometry();
-        quadrant();
+    public static void main(String[] a) throws Exception {
+        shapes();
+        sourcePure();
         mix();
         System.out.println(fails == 0 ? "single zone checks: all passed" : "single zone checks: " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
     }
 
-    static void geometry() {
-        double[][] spawns = {{0, 0}, {123.5, -4567}, {-20000, 31000}};
-        for (double[] s : spawns)
-            for (int q = 0; q < 4; q++) {
-                double sx = s[0], sz = s[1];
-                double[][] c = CampaignSingleZone.corners(sx, sz, q);
-                double[] A = c[0], V = c[1], B = c[2];
-                String tag = "spawn " + sx + "," + sz + " q" + q;
-                double mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2;
-                check(Math.abs(Math.hypot(mx - sx, mz - sz) - 5000) <= 1, tag + ": hypotenuse midpoint 5000 from spawn, was " + Math.hypot(mx - sx, mz - sz));
-                check(Math.abs(Math.hypot(A[0] - V[0], A[1] - V[1]) - 3000) <= 1, tag + ": leg VA 3000");
-                check(Math.abs(Math.hypot(B[0] - V[0], B[1] - V[1]) - 3000) <= 1, tag + ": leg VB 3000");
-                double dot = (A[0] - V[0]) * (B[0] - V[0]) + (A[1] - V[1]) * (B[1] - V[1]);
-                check(Math.abs(dot) < 1e-6, tag + ": right angle at V");
-                // the triangle lies in its own quadrant: V's offset from spawn has the quadrant's signs
-                check(Math.signum(V[0] - sx) == CampaignSingleZone.qx(q) && Math.signum(V[1] - sz) == CampaignSingleZone.qz(q), tag + ": in its quadrant");
-                check(Math.abs(Math.hypot(V[0] - sx, V[1] - sz) - 7121) < 2, tag + ": V about 7121 from spawn");
-                double[][] p = CampaignSingleZone.polygon(sx, sz, q);
-                double[] xs = p[0], zs = p[1];
-                check(xs.length == 12 && zs.length == 12, tag + ": 12 points");
-                check(!CampaignSingleZone.inside(xs, zs, sx, sz), tag + ": spawn outside");
-                double[] g = CampaignSingleZone.centroid(xs, zs);
-                check(CampaignSingleZone.inside(xs, zs, g[0], g[1]), tag + ": centroid inside");
-                check(xs[0] == A[0] && zs[0] == A[1] && xs[4] == V[0] && zs[4] == V[1] && xs[8] == B[0] && zs[8] == B[1], tag + ": corners at 0/4/8");
-                double[][] side = {A, V, B};
-                for (int i = 0; i < 12; i++) {
-                    double[] from = side[i / 4], to = side[(i / 4 + 1) % 3];
-                    double cr = (to[0] - from[0]) * (zs[i] - from[1]) - (to[1] - from[1]) * (xs[i] - from[0]);
-                    double t = ((xs[i] - from[0]) * (to[0] - from[0]) + (zs[i] - from[1]) * (to[1] - from[1])) / ((to[0] - from[0]) * (to[0] - from[0]) + (to[1] - from[1]) * (to[1] - from[1]));
-                    check(Math.abs(cr) < 1e-3 && Math.abs(t - (i % 4) / 4.0) < 1e-9, tag + ": point " + i + " on its side in order");
-                }
-                Random r = new Random(7);
-                for (int k = 0; k < 500; k++) { double[] pt = CampaignSingleZone.sample(xs, zs, r); check(CampaignSingleZone.inside(xs, zs, pt[0], pt[1]) || onEdge(xs, zs, pt), tag + ": sample inside"); }
+    /** Card v2 section 4: 1000 seeds. */
+    static void shapes() {
+        int[] quads = new int[4];
+        Set<String> distinct = new HashSet<>();
+        int bad = 0;
+        double minD = 1e18, maxD = 0, maxFar = 0;
+        for (long seed = 0; seed < 1000; seed++) {
+            long sd = seed * 0x9E3779B97F4A7C15L + 12345;
+            CampaignSingleZone.Shape s = CampaignSingleZone.shape(sd), t = CampaignSingleZone.shape(sd);
+            double[] xs = s.xs(), zs = s.zs();
+            String tag = "seed " + sd;
+            int before = fails;
+            check(xs.length == 12 && zs.length == 12, tag + ": 12 points");
+            double area = CampaignSingleZone.area(xs, zs);
+            check(Math.abs(area - 590e6) <= 5.9e6, tag + ": area 590 km2 +-1%, was " + area / 1e6);
+            check(!CampaignSingleZone.inside(xs, zs, 0, 0), tag + ": origin outside");
+            double near = CampaignSingleZone.distance(xs, zs, 0, 0);
+            check(Math.abs(near - 5000) <= 5, tag + ": nearest point 5000 +-5 from origin, was " + near);
+            check(Arrays.equals(xs, t.xs()) && Arrays.equals(zs, t.zs()) && s.quadrant == t.quadrant, tag + ": same seed, same shape bit for bit");
+            // angles round the centre strictly increasing (mod 2 pi, one turn) and no two non-adjacent edges cross
+            double turn = 0;
+            for (int i = 0; i < 12; i++) {
+                int j = (i + 1) % 12;
+                double d = Math.atan2(zs[j] - s.cz, xs[j] - s.cx) - Math.atan2(zs[i] - s.cz, xs[i] - s.cx);
+                while (d <= -Math.PI) d += 2 * Math.PI; while (d > Math.PI) d -= 2 * Math.PI;
+                check(d > 0, tag + ": angle " + i + "->" + j + " increases");
+                turn += d;
             }
+            check(Math.abs(turn - 2 * Math.PI) < 1e-6, tag + ": one turn round the centre");
+            check(!selfCrossing(xs, zs), tag + ": not self-intersecting");
+            // the zone lies in its quadrant's direction: its centre has the quadrant's signs
+            check(Math.signum(s.cx) == CampaignSingleZone.qx(s.quadrant) && Math.signum(s.cz) == CampaignSingleZone.qz(s.quadrant), tag + ": centre in quadrant " + s.quadrant);
+            quads[s.quadrant]++;
+            distinct.add(Arrays.toString(xs));
+            if (fails > before) bad++;
+            double cd = Math.hypot(s.cx, s.cz); minD = Math.min(minD, cd); maxD = Math.max(maxD, cd);
+            for (int i = 0; i < 12; i++) maxFar = Math.max(maxFar, Math.hypot(xs[i], zs[i]));
+            if (bad > 5) break;   // keep the output short
+        }
+        for (int q = 0; q < 4; q++) check(quads[q] >= 150, "quadrant " + q + " at least 15% of 1000 seeds, was " + quads[q]);
+        check(distinct.size() == 1000 || bad > 0, "different seeds, different shapes: " + distinct.size() + " distinct of 1000");
+        System.out.printf("shapes: quadrants %s, centre %.0f-%.0f m from origin, farthest vertex %.0f m%n", Arrays.toString(quads), minD, maxD, maxFar);
     }
 
-    static boolean onEdge(double[] xs, double[] zs, double[] p) {
-        double[][] c = {{xs[0], zs[0]}, {xs[4], zs[4]}, {xs[8], zs[8]}};
-        for (int i = 0; i < 3; i++) {
-            double[] a = c[i], b = c[(i + 1) % 3];
-            double dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2));
-            if (Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz) < 1e-6) return true;
-        }
+    static boolean selfCrossing(double[] xs, double[] zs) {
+        int n = xs.length;
+        for (int i = 0; i < n; i++)
+            for (int j = i + 2; j < n; j++) {
+                if (i == 0 && j == n - 1) continue;   // adjacent through the wrap
+                if (cross(xs[i], zs[i], xs[(i + 1) % n], zs[(i + 1) % n], xs[j], zs[j], xs[(j + 1) % n], zs[(j + 1) % n])) return true;
+            }
         return false;
     }
 
-    static void quadrant() {
-        // region files near spawn touch no triangle; one in each far corner touches only its own quadrant
-        List<String> names = new ArrayList<>();
-        for (int x = -4; x < 4; x++) for (int z = -4; z < 4; z++) names.add("r." + x + "." + z + ".mca");
-        names.add("level.dat"); names.add("r.bad.mca");
-        int[] none = CampaignSingleZone.mcaCounts(0, 0, names);
-        check(Arrays.equals(none, new int[4]), "near-spawn files (+-2 km) touch no triangle: " + Arrays.toString(none));
-        // quadrant 0 (+x,+z): V at (5036,5036) lies in region (9,9); quadrant 3 (-x,-z): region (-10,-10)
-        List<String> far = new ArrayList<>(names);
-        far.add("r.9.9.mca"); far.add("r.9.9.mca"); far.add("r.-10.-10.mca"); far.add("r.-10.9.mca");
-        int[] c = CampaignSingleZone.mcaCounts(0, 0, far);
-        check(c[0] == 2 && c[3] == 1 && c[1] == 1 && c[2] == 0, "far files counted by quadrant: " + Arrays.toString(c));
-        // padding: a region whose nearest edge is 200 blocks off the hypotenuse counts, one 600 off does not
-        double[][] t = CampaignSingleZone.corners(0, 0, 0);
-        check(CampaignSingleZone.mcaCounts(0, 0, List.of("r.4.4.mca")) [0] == 0, "r.4.4 (corner 2560,2560, ~1380 from hypotenuse) does not count");
-        check(t[0][0] > 0, "A in +x");
-        // determinism and the unique minimum
-        for (long seed : new long[]{0, 1, -5, 123456789L, Long.MIN_VALUE}) {
-            int[] counts = {3, 3, 3, 3};
-            int q1 = CampaignSingleZone.pickQuadrant(counts, seed), q2 = CampaignSingleZone.pickQuadrant(counts.clone(), seed);
-            check(q1 == q2, "same seed, same counts: same quadrant");
-            for (int only = 0; only < 4; only++) {
-                int[] k = {5, 5, 5, 5}; k[only] = 1;
-                check(CampaignSingleZone.pickQuadrant(k, seed) == only, "unique fewest quadrant " + only + " always picked (seed " + seed + ")");
-            }
-            int[] two = {0, 9, 0, 9};
-            int p = CampaignSingleZone.pickQuadrant(two, seed);
-            check(p == 0 || p == 2, "tie broken among the fewest only");
-        }
-        Set<Integer> seen = new HashSet<>();
-        for (long seed = 0; seed < 64; seed++) seen.add(CampaignSingleZone.pickQuadrant(new int[4], seed));
-        check(seen.size() == 4, "all four quadrants reachable over seeds: " + seen);
+    static boolean cross(double ax, double az, double bx, double bz, double cx, double cz, double dx, double dz) {
+        double d1 = (dx - cx) * (az - cz) - (dz - cz) * (ax - cx), d2 = (dx - cx) * (bz - cz) - (dz - cz) * (bx - cx);
+        double d3 = (bx - ax) * (cz - az) - (bz - az) * (cx - ax), d4 = (bx - ax) * (dz - az) - (bz - az) * (dx - ax);
+        return (d1 > 0) != (d2 > 0) && (d3 > 0) != (d4 > 0);
+    }
+
+    /** The pure class imports nothing from Minecraft. */
+    static void sourcePure() throws Exception {
+        String path = System.getProperty("zone1.src");
+        if (path == null) { check(false, "zone1.src not given"); return; }
+        String src = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(path)), java.nio.charset.StandardCharsets.UTF_8);
+        check(!src.contains("net.minecraft"), "CampaignSingleZone uses no net.minecraft class");
+        for (String line : src.split("\n")) if (line.startsWith("import ")) check(line.startsWith("import java."), "only java.* imports: " + line);
     }
 
     /** The type for slot self (-1: a new node) given the other nodes, as CampaignRuntime.singleNeeded counts them. */
