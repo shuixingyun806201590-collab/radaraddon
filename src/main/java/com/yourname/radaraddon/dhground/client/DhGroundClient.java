@@ -433,7 +433,7 @@ public final class DhGroundClient {
 
 	/** Is the place of this tile covered by wanted tiles of other tiers: 1 all drawn, 0 not all drawn yet, -1 not (wholly) covered. */
 	private static int cover(long key, java.util.Set<Long> wanted) {
-		for (long p = DhGroundTile.parent(key); p != Long.MIN_VALUE; p = DhGroundTile.parent(p)) if (wanted.contains(p)) return ready(p) ? 1 : 0;
+		for (long p = DhGroundTile.parent(key); p != DhGroundTile.NONE_KEY; p = DhGroundTile.parent(p)) if (wanted.contains(p)) return ready(p) ? 1 : 0;
 		return below(key, wanted);
 	}
 

@@ -109,10 +109,11 @@ public class Probe {
   int keyBad=0; for(int tt=0;tt<4;tt++) for(int x=-3;x<=3;x++) for(int z=-3;z<=3;z++){ long kk=DhGroundTile.key(tt,x*1000-1,z*77+5);
    if(DhGroundTile.keyTier(kk)!=tt||DhGroundTile.keyX(kk)!=x*1000-1||DhGroundTile.keyZ(kk)!=z*77+5) keyBad++;
    if(tt>0) for(int c=0;c<4;c++){ if(DhGroundTile.parent(DhGroundTile.child(kk,c))!=kk) keyBad++; } }
-  // (7d: three bits of tier, room for up to eight; keys of tiers 4 to 7 there and back, negative coordinates too)
-  for(int tt=4;tt<8;tt++) for(int x=-2;x<=2;x++){ long kk=DhGroundTile.key(tt,x*(1<<27)+x,-x*(1<<27)-3); if(DhGroundTile.keyTier(kk)!=tt||DhGroundTile.keyX(kk)!=x*(1<<27)+x||DhGroundTile.keyZ(kk)!=-x*(1<<27)-3) keyBad++; }
+  // (7d/7e: four bits of tier read unsigned, room for sixteen; keys of tiers 4 to 15 there and back, negative coordinates too; tier 8's 0,0 is not NONE_KEY)
+  if(DhGroundTile.key(8,0,0)==DhGroundTile.NONE_KEY||DhGroundTile.key(15,-1,-1)!=DhGroundTile.NONE_KEY) keyBad++;
+  for(int tt=4;tt<16;tt++) for(int x=-2;x<=2;x++){ long kk=DhGroundTile.key(tt,x*(1<<27)+x,-x*(1<<27)-3); if(DhGroundTile.keyTier(kk)!=tt||DhGroundTile.keyX(kk)!=x*(1<<27)+x||DhGroundTile.keyZ(kk)!=-x*(1<<27)-3) keyBad++; }
   Set<Long> kids=new HashSet<>(); for(int c=0;c<4;c++) kids.add(DhGroundTile.child(DhGroundTile.key(2,-1,3),c));
-  System.out.println("TIERKEY bad="+keyBad+" kids="+kids.size()+" top="+(DhGroundTile.parent(DhGroundTile.key(3,0,0))==Long.MIN_VALUE)+" centre="+(int)DhGroundTile.centre(2,-1)+","+(int)DhGroundTile.centre(1,3)+" far="+(int)DhGroundLane.far(DhGroundTile.key(1,2,0),0,100)+","+(int)DhGroundLane.far(DhGroundTile.key(3,-1,-1),-10,-10)+" sizes="+DhGroundTile.size(0)+"/"+DhGroundTile.cell(0)+"/"+DhGroundTile.size(3)+"/"+DhGroundTile.cell(3));
+  System.out.println("TIERKEY bad="+keyBad+" kids="+kids.size()+" top="+(DhGroundTile.parent(DhGroundTile.key(3,0,0))==DhGroundTile.NONE_KEY)+" centre="+(int)DhGroundTile.centre(2,-1)+","+(int)DhGroundTile.centre(1,3)+" far="+(int)DhGroundLane.far(DhGroundTile.key(1,2,0),0,100)+","+(int)DhGroundLane.far(DhGroundTile.key(3,-1,-1),-10,-10)+" sizes="+DhGroundTile.size(0)+"/"+DhGroundTile.cell(0)+"/"+DhGroundTile.size(3)+"/"+DhGroundTile.cell(3));
   // the lanes as configured by default: 0.5 x 0.3 km, 12 x 6 tiles of 128, 3.5 x 1.75 km, 7 x 3.5 km
   double[] ah={500,12*128,3500,7000}, hf={300,6*128,1750,3500};
   int twice2=0, overlap=0, holes2=0, multi=0, nearCoarse=0, farFine=0, most2=0; int[] tierN=new int[4]; boolean nearFirst=true;
@@ -121,7 +122,7 @@ public class Probe {
    long[] w=DhGroundLane.tiers(x,z,250*ux,250*uz,ah,hf); lanes.add(w); at.add(new double[]{x,z}); Set<Long> set=new HashSet<>(); for(long kk:w) if(!set.add(kk)) twice2++; most2=Math.max(most2,w.length);
    if(deg==0){ for(long kk:w) tierN[DhGroundTile.keyTier(kk)]++; }
    if(w.length>0&&DhGroundTile.keyTier(w[0])!=0) nearFirst=false;
-   for(long kk:w){ for(long pp=DhGroundTile.parent(kk); pp!=Long.MIN_VALUE; pp=DhGroundTile.parent(pp)) if(set.contains(pp)) overlap++; }
+   for(long kk:w){ for(long pp=DhGroundTile.parent(kk); pp!=DhGroundTile.NONE_KEY; pp=DhGroundTile.parent(pp)) if(set.contains(pp)) overlap++; }
    for(double al=-300; al<=ah[3]-400; al+=37) for(double si=-(hf[3]-400); si<=hf[3]-400; si+=41){ double px=x+al*ux-si*uz, pz=z+al*uz+si*ux; int cov=0, tier=-1;
      for(int tt=0;tt<4;tt++){ int sz=DhGroundTile.size(tt); if(set.contains(DhGroundTile.key(tt,(int)Math.floor(px/sz),(int)Math.floor(pz/sz)))){ cov++; tier=tt; } }
      if(cov==0) holes2++; if(cov>1) multi++;

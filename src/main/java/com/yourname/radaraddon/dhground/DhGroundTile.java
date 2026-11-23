@@ -55,8 +55,9 @@ public final class DhGroundTile {
 	}
 
 	/**
-	 * Tier in three bits (60 to 62: room for up to eight tiers, PL-025 7d, without another channel version), then x and z in 30
-	 * bits each (signed: half a billion tiles either way, past the 30 million blocks of a world at any tier).
+	 * Tier in the top four bits (60 to 63, read unsigned: room for sixteen tiers, PL-025 7d/7e's nine among them, without another
+	 * channel version), then x and z in 30 bits each (signed: half a billion tiles either way, past the 30 million blocks of a world
+	 * at any tier).
 	 */
 	public static long key(int tier, int tx, int tz) {
 		long mask = (1L << COORD_BITS) - 1;
@@ -96,10 +97,13 @@ public final class DhGroundTile {
 		return cell(tier);
 	}
 
-	/** The key of the tile of the next tier up that holds this one (Long.MIN_VALUE at the top tier). */
+	/** No tile: a tier that is never used (15), x and z -1. (Long.MIN_VALUE would be tier 8's tile 0, 0.) */
+	public static final long NONE_KEY = -1L;
+
+	/** The key of the tile of the next tier up that holds this one ({@link #NONE_KEY} at the top tier). */
 	public static long parent(long key) {
 		int t = keyTier(key);
-		return t + 1 >= TIERS ? Long.MIN_VALUE : key(t + 1, Math.floorDiv(keyX(key), 2), Math.floorDiv(keyZ(key), 2));
+		return t + 1 >= TIERS ? NONE_KEY : key(t + 1, Math.floorDiv(keyX(key), 2), Math.floorDiv(keyZ(key), 2));
 	}
 
 	/** One of the four tiles of the tier below (k from 0 to 3); only for tier 1 and up. */
