@@ -107,6 +107,31 @@ public final class Vs3bAhead {
 		}
 	}
 
+	/** -Dvs3b.deathTest=true: 3 s into the fast flight (radius told) the player is killed (/kill); the bench then holds it where it respawns for 15 s (the client respawns at once, Vs3bAheadClient). */
+	static final boolean DEATH_TEST = Boolean.getBoolean("vs3b.deathTest");
+	private static int deathStage;
+	private static long deathAt = -1, deathFast = -1;
+
+	private static void deathTest(net.minecraft.server.MinecraftServer s, ServerPlayer p, long now) {
+		if (deathStage == 0) {
+			if (!RiderChunkGate.tooFast(p) || Vs3Bench.phaseNow() != 1) return;
+			if (deathFast < 0) deathFast = now;
+			if (now - deathFast < 3_000_000_000L) return;
+			Vs3Bench.paused = true;
+			Vs3Bench.say("DEATHTEST killing the player at " + p.blockPosition() + "; " + aheadOf(p));
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "kill @p");
+			deathStage = 1;
+			deathAt = now;
+		} else if (deathStage == 1 && now - deathAt > 1_000_000_000L * (deathStage == 1 ? 1 : 1) && (now - deathAt) / 1_000_000_000L % 1 == 0 && now - lastWorldSay > 1_000_000_000L) {
+			lastWorldSay = now;
+			Vs3Bench.say(String.format("DEATHTEST %.0f s after: player alive %s at %s; %s", (now - deathAt) / 1e9, p.isAlive(), p.blockPosition(), aheadOf(p)));
+			if (now - deathAt > 18_000_000_000L) {
+				Vs3Bench.paused = false;
+				deathStage = 2;
+			}
+		}
+	}
+
 	/** -Dvs3b.blockTest=true: the must-check of the real ChunkSendAhead (see blockTest). */
 	static final boolean BLOCK_TEST = Boolean.getBoolean("vs3b.blockTest");
 	static volatile BlockPos blockAt;
@@ -154,6 +179,7 @@ public final class Vs3bAhead {
 	@SubscribeEvent
 	public static void onServerTick(TickEvent.ServerTickEvent e) {
 		if (!Vs3Bench.ON || e.phase != TickEvent.Phase.END) return;
+		if (DEATH_TEST && !e.getServer().getPlayerList().getPlayers().isEmpty()) deathTest(e.getServer(), e.getServer().getPlayerList().getPlayers().get(0), System.nanoTime());
 		if (WORLD_TEST && !e.getServer().getPlayerList().getPlayers().isEmpty()) {
 			// (whatever world the player is in: the world-change test takes it out of the overworld)
 			ServerPlayer wp = e.getServer().getPlayerList().getPlayers().get(0);

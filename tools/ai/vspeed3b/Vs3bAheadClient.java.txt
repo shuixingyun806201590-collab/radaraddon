@@ -38,6 +38,12 @@ public final class Vs3bAheadClient {
 		if (!Vs3Bench.ON || e.phase != TickEvent.Phase.END) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || mc.player == null) return;
+		// (the death test: respawn at once, as a player clicking "Respawn" would)
+		if (Vs3bAhead.DEATH_TEST && mc.player.isDeadOrDying() && mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen) {
+			mc.player.respawn();
+			mc.setScreen(null);
+			Vs3Bench.say("DEATHTEST client respawns");
+		}
 		long now = System.nanoTime();
 		int rd = mc.options.getEffectiveRenderDistance(), pcx = mc.player.chunkPosition().x, pcz = mc.player.chunkPosition().z, outside = 0;
 		var cache = mc.level.getChunkSource();
