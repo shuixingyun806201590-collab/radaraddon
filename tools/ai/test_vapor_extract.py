@@ -10,7 +10,8 @@ import os, re, subprocess, sys, tempfile, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PKG = 'com/yourname/radaraddon/client/vapor'
 SRC = os.path.join(ROOT, 'src/main/java', PKG)
-CLASSES = ['WingGrid', 'WingExtract', 'WingGeometry', 'WingPanel', 'WingStrip', 'WingTip', 'VaporCondition', 'VaporState']
+CLASSES = ['WingGrid', 'WingExtract', 'WingGeometry', 'WingPanel', 'WingStrip', 'WingTip', 'VaporCondition', 'VaporState',
+           'VaporAero', 'VaporWing', 'VaporField', 'VaporTets', 'VaporMesh']
 
 HARNESS = r'''
 package com.yourname.radaraddon.client.vapor;
@@ -110,6 +111,33 @@ public class VaporHarness {
       VaporCondition.step(st, n, V, 50, 0, true, 40, true, .05);
       if (st.sheetOn != was) { flips++; was = st.sheetOn; } }
     check("hysteresis: at most 1 appear/disappear", flips <= 1, "flips=" + flips);
+    // VAPOR-3D aerodynamics: straight wing 2 x 8 strips, chord 4, nose +x, upper surface y=1 (plane A's wing)
+    VaporWing aw = new VaporWing(16); int q = 0;
+    for (int s2 = 0; s2 < 19; s2++) { if (s2 >= 8 && s2 <= 10) continue; aw.set(q++, s2 + .5, .5, 12, 8, 1, s2 < 9 ? 0 : 1); }
+    double[] g4 = VaporAero.circulation(aw, 60, 4);
+    boolean sym = true, inward = true;
+    for (int s2 = 0; s2 < 8; s2++) sym &= Math.abs(g4[s2] - g4[15 - s2]) < 1e-6 * Math.abs(g4[s2]) + 1e-9;
+    inward = g4[0] < g4[3] && g4[15] < g4[12] && g4[0] > 0;
+    check("aero: circulation symmetric, positive, smaller at the tips", sym && inward, String.format("tip %.1f mid %.1f", g4[0], g4[3]));
+    VaporField f1 = VaporAero.field(aw, 60, 1, 0), f4 = VaporAero.field(aw, 60, 4, 0), f6 = VaporAero.field(aw, 60, 6, 0);
+    check("aero: n=1 no condensation, n=4 some, n=6 more", f1.total() == 0 && f4.total() > 0 && f6.total() > f4.total(),
+        String.format("%.2f / %.2f / %.2f block3", f1.total(), f4.total(), f6.total()));
+    double above = 0, below = 0, sx = 0, sw = 0;
+    for (int k = 0; k < f4.nz; k++) for (int j = 0; j < f4.ny; j++) for (int i = 0; i < f4.nx; i++) {
+      float dd = f4.density[f4.index(i, j, k)]; if (dd <= 0) continue;
+      double y = f4.oy + j * f4.h, x = f4.ox + i * f4.h;
+      if (y >= 1) above += dd; else below += dd;
+      sx += x * dd; sw += dd; }
+    check("aero: cloud above the upper surface, not below", above > 0 && below < .05 * above, String.format("above %.1f below %.1f", above, below));
+    double cx = sx / Math.max(1e-9, sw);
+    check("aero: cloud centre aft of the quarter-chord bound vortex (carried aft)", cx < 11, String.format("centre x %.2f, bound vortex x 11", cx));
+    double r0 = VaporAero.tubeRadius(f4.tipGammaRight, VaporAero.tipCore(9.5), 0), r1 = VaporAero.tubeRadius(f4.tipGammaRight, VaporAero.tipCore(9.5), .5),
+        r2 = VaporAero.tubeRadius(f4.tipGammaRight, VaporAero.tipCore(9.5), 1), r5 = VaporAero.tubeRadius(f4.tipGammaRight, VaporAero.tipCore(9.5), 5);
+    double r6 = VaporAero.tubeRadius(f6.tipGammaRight, VaporAero.tipCore(9.5), 0), rr1 = VaporAero.tubeRadius(f1.tipGammaRight, VaporAero.tipCore(9.5), 0);
+    check("aero: tip tube shrinks with age, gone in finite time, bigger with load, none at n=1", r0 > r1 && r1 > r2 && r5 == 0 && r6 > r0 && rr1 == 0,
+        String.format("n4 %.2f/%.2f/%.2f/%.2f n6 %.2f n1 %.2f", r0, r1, r2, r5, r6, rr1));
+    VaporMesh mesh = VaporTets.extract(f4, .3f, 100000);
+    check("iso-surface: n=4 cloud gives triangles", mesh.triangles > 20, "triangles " + mesh.triangles);
     System.out.println("RESULT " + pass + " passed, " + fail + " failed");
     System.exit(fail == 0 ? 0 : 1);
   }
