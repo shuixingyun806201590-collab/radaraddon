@@ -28,6 +28,7 @@ public class ZoneTerrainBench {
     static int size, x0, z0;
     static ZoneTerrainShape zone;
     static double BAND = 128;
+    static final boolean TERR1 = "terr1".equals(System.getProperty("terr0.mode"));
 
     record Gen(String name, NoiseBasedChunkGenerator gen, RandomState rs, BiomeSource biomes, boolean zoned) {}
 
@@ -40,9 +41,19 @@ public class ZoneTerrainBench {
         size = a.length > 2 ? Integer.parseInt(a[2]) : 1600;
         double[] c = a.length > 8 ? new double[]{Double.parseDouble(a[3]), Double.parseDouble(a[4]), Double.parseDouble(a[5]), Double.parseDouble(a[6]), Double.parseDouble(a[7]), Double.parseDouble(a[8])}
                 : new double[]{512, -88, 512, 512, -88, 512};   // legs 600, hypotenuse midpoint ~300 from (0,0)
-        zone = new ZoneTerrainShape(c[0], c[1], c[2], c[3], c[4], c[5], Double.parseDouble(System.getProperty("terr0.band", "NaN")));
+        int cx, cz;
+        if (TERR1) {   // TERR-1: the seed's super-continent; window straddles the edge nearest the origin
+            zone = ZoneTerrainLayout.forSeed(seed, Double.parseDouble(System.getProperty("terr0.band", "256")));
+            double best = 1e18, bx = 0, bz = 0;
+            for (int i = 0; i < zone.size(); i++) { double d = Math.hypot(zone.x(i), zone.z(i)); if (d < best) { best = d; } }
+            double ang = Math.atan2(zone.z(0) + zone.z(6), zone.x(0) + zone.x(6));   // roughly towards the centre
+            double r = Double.parseDouble(System.getProperty("terr0.at", "5300"));
+            cx = (int) (Math.cos(ang) * r); cz = (int) (Math.sin(ang) * r);
+        } else {
+            zone = new ZoneTerrainShape(c[0], c[1], c[2], c[3], c[4], c[5], Double.parseDouble(System.getProperty("terr0.band", "NaN")));
+            cx = (int) Math.round((c[0] + c[2] + c[4]) / 3); cz = (int) Math.round((c[1] + c[3] + c[5]) / 3);
+        }
         BAND = zone.band(128);
-        int cx = (int) Math.round((c[0] + c[2] + c[4]) / 3), cz = (int) Math.round((c[1] + c[3] + c[5]) / 3);
         x0 = (cx - size / 2) & ~15; z0 = (cz - size / 2) & ~15;
         System.out.println("TERR0 bench seed " + seed + " area x " + x0 + ".." + (x0 + size - 1) + " z " + z0 + ".." + (z0 + size - 1) + " " + zone);
         var ns = P.lookupOrThrow(Registries.NOISE_SETTINGS);
@@ -66,6 +77,21 @@ public class ZoneTerrainBench {
             blended = r.mapAll(f -> f instanceof DensityFunctions.HolderHolder hh && swap.containsKey(hh.function().value())
                     ? new DensityFunctions.HolderHolder(Holder.direct(swap.get(hh.function().value()))) : f);
             System.out.println("variant B (spline blend): swapped " + swap.size());
+        }
+        if (TERR1) {
+            var df = P.lookupOrThrow(Registries.DENSITY_FUNCTION);
+            java.util.function.Function<String, DensityFunction> get = k -> df.getOrThrow(net.minecraft.resources.ResourceKey.create(Registries.DENSITY_FUNCTION, new net.minecraft.resources.ResourceLocation(k))).value();
+            DensityFunction cont = get.apply("overworld/continents");
+            DensityFunction lifted = DensityFunctions.add(DensityFunctions.constant(0.25), DensityFunctions.mul(DensityFunctions.constant(0.5), cont)).clamp(0.03, 1.0);
+            DensityFunction contMatch = cont.mapAll(f -> f), contBlend = new ZoneBlendFunction(cont, lifted, 256);
+            // match the value itself: spline coordinates hold it through a bare holder, not a HolderHolder
+            DensityFunction.Visitor v1 = f -> f.equals(contMatch) ? contBlend : f;
+            Map<DensityFunction, DensityFunction> swap = new HashMap<>();
+            for (String k : new String[]{"offset", "factor", "jaggedness"})
+                swap.put(get.apply("overworld/" + k).mapAll(v1), new ZoneBlendFunction(get.apply("overworld/" + k).mapAll(v1), get.apply("overworld_amplified/" + k).mapAll(v1), 256));
+            DensityFunction.Visitor v2 = f -> { f = v1.apply(f); DensityFunction g = swap.get(f); return g != null ? g : f; };
+            blended = r.mapAll(v2);
+            System.out.println("TERR-1 router: continents lifted + 3 splines amplified; " + zone);
         }
         NoiseGeneratorSettings zs = new NoiseGeneratorSettings(ow.noiseSettings(), ow.defaultBlock(), ow.defaultFluid(), blended, ow.surfaceRule(),
                 ow.spawnTarget(), ow.seaLevel(), ow.disableMobGeneration(), ow.aquifersEnabled(), ow.oreVeinsEnabled(), ow.useLegacyRandomSource());
@@ -132,6 +158,10 @@ public class ZoneTerrainBench {
         long oceanHigh = 0;
         for (int i = 0; i < qn; i++) for (int k = 0; k < qn; k++) { int j = i * qn + k; if (bZ[j].contains("ocean") && hZ[(i * 4 + 2) * size + k * 4 + 2] > 80) oceanHigh++; }
         System.out.println("CHECK ocean biome above y=80 in Z: " + oceanHigh);
+        long inC = 0, inLand = 0, inOcean = 0, sumH = 0, maxH = -999, inQ = 0;
+        for (int i = 0; i < size; i++) for (int k = 0; k < size; k++) if (zone.weight(x0 + i, z0 + k, BAND) == 1) { inC++; int y = hZ[i * size + k]; sumH += y; maxH = Math.max(maxH, y); if (y >= 63) inLand++; }
+        for (int i = 0; i < qn; i++) for (int k = 0; k < qn; k++) if (zone.weight(x0 + i * 4 + 2, z0 + k * 4 + 2, BAND) == 1) { inQ++; if (bZ[i * qn + k].contains("ocean")) inOcean++; }
+        if (inC > 0) System.out.printf("CHECK inside (t=1): land %.1f%% of %d columns, mean ground %.0f, max %d; ocean biome %d/%d%n", inLand * 100.0 / inC, inC, sumH * 1.0 / inC, maxH, inOcean, inQ);
         raw(new File(out, "h-vanilla.bin"), hV); raw(new File(out, "h-amplified.bin"), hA); raw(new File(out, "h-zone.bin"), hZ);
         try (PrintWriter w = new PrintWriter(new File(out, "biomes.tsv"))) { w.println(x0 + "\t" + z0 + "\t" + size); for (int i = 0; i < bV.length; i++) w.println(bV[i] + "\t" + bA[i] + "\t" + bZ[i]); }
         png(new File(out, "height-vanilla.png"), hV, null); png(new File(out, "height-zone.png"), hZ, null); png(new File(out, "height-amplified.png"), hA, null);

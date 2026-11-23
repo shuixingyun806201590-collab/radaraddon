@@ -5,7 +5,7 @@
 ## 文件
 - `ZoneTerrainPackGen.java`：从原版 1.20.1 注册表编码主世界 / 放大化地形设置，生成 `src/main/resources/radaraddon_packs/zone_terrain`（15 个量各包一层 `radaraddon:zone_blend`）和只给测试用的标记包（`in_zone` 顶层红混凝土）。不拷任何第三方数据。
 - `ZoneTerrainBench.java`：原版生成器离线跑一块地（默认 1600×1600，按区块 `fill_from_noise` 取 `OCEAN_FLOOR_WG`），四种变体：V 原版、Z0 小样无区文件、Z 小样有区、A 放大化；输出高度/群系/差异图和 `CHECK`/`TIMING` 行。
-  - `java ZoneTerrainBench <种子> <输出目录> [边长] [ax az bx bz cx cz]`；`-Dterr0.band=256` 改带宽；`-Dterr0.mode=spline` 试"只混 offset/factor/jaggedness 三条样条"；`-Dterr0.timingOnly=true` 只比耗时。
+  - `java ZoneTerrainBench <种子> <输出目录> [边长] [ax az bx bz cx cz]`；`-Dterr0.band=256` 改带宽；`-Dterr0.mode=terr1` 跑现行做法（种子定区 + 4 个函数），`-Dterr0.at=5300` 窗口中心离原点距离；`-Dterr0.mode=spline` 是 TERR-0 时的对照；`-Dterr0.timingOnly=true` 只比耗时。
 - `realgame/`（`.txt` 后缀，去掉再用）：专用服测试模组 = 仓库 `worldgen/zone` 真源码 + 数据包 + AT + 主类替身 + 驱动 `Terr0RealTest`。
   - `build.sh`：官方名编译 → ForgeAutoRenamingTool 改 SRG；`run.sh <case> <gen|verify> <initial-enabled-packs> <区块框> [fresh|keep] [zone|nozone] [c2me] [marker]`。
   - 驱动：一次性原型区块测噪声段耗时并导出高度（与离线逐格比），整片 FULL 生成计时、哈希、俯视渲染、红混凝土计数。

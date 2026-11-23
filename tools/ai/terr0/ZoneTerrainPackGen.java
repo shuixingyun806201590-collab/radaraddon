@@ -7,14 +7,17 @@ import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 
 /**
- * TERR-0: writes the optional data pack from the real 1.20.1 settings (no third-party data): the vanilla overworld noise
- * settings with each of the 15 noise router entries wrapped as zone_blend(outer = overworld entry, inner = amplified entry).
- * Also writes the marker test pack (same, plus a first surface rule: in_zone top layer above water = red concrete).
+ * TERR-0/1: writes the optional data pack from the real 1.20.1 registries (no third-party data). TERR-0 wrapped all 15 router
+ * entries (floating crusts in the band, see card 6); now four overworld density functions are wrapped instead (see below).
+ * Also writes the marker test pack (same, plus vanilla settings whose first surface rule makes in_zone tops red concrete).
  * Usage: java ZoneTerrainPackGen <packDir> <markerPackDir>
  */
 public class ZoneTerrainPackGen {
@@ -29,22 +32,30 @@ public class ZoneTerrainPackGen {
         System.out.println("overworld noise " + ow.get("noise") + "\namplified noise " + amp.get("noise"));
         if (!ow.get("noise").equals(amp.get("noise"))) throw new IllegalStateException("amplified height differs from the overworld");
         for (String k : ow.keySet()) if (!k.equals("noise_router") && !ow.get(k).equals(amp.get(k))) System.out.println("note: amplified differs in " + k);
-        JsonObject r = ow.getAsJsonObject("noise_router"), ra = amp.getAsJsonObject("noise_router"), out = new JsonObject();
-        int same = 0;
-        for (String k : r.keySet()) {
-            JsonObject b = new JsonObject();
-            b.addProperty("type", "radaraddon:zone_blend");
-            b.add("outer", r.get(k));
-            b.add("inner", ra.get(k));
-            b.addProperty("band", 128.0);
-            out.add(k, b);
-            if (r.get(k).equals(ra.get(k))) same++;
+        // TERR-1 (user 11-23, super-continent): the noise settings stay vanilla; four overworld density functions are
+        // overridden. continents: lifted to inland inside the zone (no ocean); offset/factor/jaggedness: amplified inside.
+        // Outer = the vanilla definition inline (a reference to itself would be circular).
+        var df = p.lookupOrThrow(Registries.DENSITY_FUNCTION);
+        java.util.function.Function<String, JsonElement> enc = k -> DensityFunction.DIRECT_CODEC.encodeStart(ops,
+                df.getOrThrow(ResourceKey.create(Registries.DENSITY_FUNCTION, new ResourceLocation(k))).value()).getOrThrow(false, System.err::println);
+        Path pack = Path.of(a[0]), marker = Path.of(a[1]);
+        for (Path dir : new Path[]{pack, marker}) {
+            for (String k : new String[]{"continents", "offset", "factor", "jaggedness"}) {
+                JsonObject b = new JsonObject();
+                b.addProperty("type", "radaraddon:zone_blend");
+                b.add("outer", enc.apply("overworld/" + k));
+                if (k.equals("continents")) {
+                    JsonObject lift = JsonParser.parseString("{\"type\":\"minecraft:clamp\",\"min\":0.03,\"max\":1.0,\"input\":{\"type\":\"minecraft:add\",\"argument1\":0.25,"
+                            + "\"argument2\":{\"type\":\"minecraft:mul\",\"argument1\":0.5,\"argument2\":0}}}").getAsJsonObject();
+                    lift.getAsJsonObject("input").getAsJsonObject("argument2").add("argument2", enc.apply("overworld/continents"));
+                    b.add("inner", lift);
+                } else b.addProperty("inner", "minecraft:overworld_amplified/" + k);
+                b.addProperty("band", 256.0);
+                json(dir.resolve("data/minecraft/worldgen/density_function/overworld/" + k + ".json"), b);
+            }
         }
-        System.out.println("router entries " + r.size() + ", identical in amplified " + same);
-        JsonObject blended = ow.deepCopy();
-        blended.add("noise_router", out);
-        write(Path.of(a[0]), blended, "RadarAddon TERR-0: zone terrain sample (amplified inside the zone triangle)");
-        JsonObject marker = blended.deepCopy();
+        meta(pack, "RadarAddon TERR-1: zone terrain sample (super-continent with amplified relief inside the zone)");
+        JsonObject m = ow.deepCopy();   // marker test pack: vanilla settings + in_zone top layer = red concrete
         JsonObject rule = JsonParser.parseString("{\"type\":\"minecraft:condition\",\"if_true\":{\"type\":\"radaraddon:in_zone\"},\"then_run\":"
                 + "{\"type\":\"minecraft:condition\",\"if_true\":{\"type\":\"minecraft:stone_depth\",\"offset\":0,\"surface_type\":\"floor\",\"add_surface_depth\":false,\"secondary_depth_range\":0},\"then_run\":"
                 + "{\"type\":\"minecraft:condition\",\"if_true\":{\"type\":\"minecraft:water\",\"offset\":-1,\"surface_depth_multiplier\":0,\"add_stone_depth\":false},\"then_run\":"
@@ -53,22 +64,25 @@ public class ZoneTerrainPackGen {
         seq.addProperty("type", "minecraft:sequence");
         JsonArray arr = new JsonArray();
         arr.add(rule);
-        arr.add(marker.get("surface_rule"));
+        arr.add(m.get("surface_rule"));
         seq.add("sequence", arr);
-        marker.add("surface_rule", seq);
-        write(Path.of(a[1]), marker, "RadarAddon TERR-0 test only: zone terrain + red top layer where in_zone");
+        m.add("surface_rule", seq);
+        json(marker.resolve("data/minecraft/worldgen/noise_settings/overworld.json"), m);
+        meta(marker, "RadarAddon TERR-1 test only: zone terrain + red top layer where in_zone");
     }
 
-    static void write(Path dir, JsonObject settings, String desc) throws Exception {
+    static void json(Path f, JsonElement e) throws Exception {
         Gson g = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
-        Path f = dir.resolve("data/minecraft/worldgen/noise_settings/overworld.json");
         Files.createDirectories(f.getParent());
-        Files.writeString(f, g.toJson(settings) + "\n", StandardCharsets.UTF_8);
+        Files.writeString(f, g.toJson(e) + "\n", StandardCharsets.UTF_8);
+        System.out.println("wrote " + f + " (" + Files.size(f) + " bytes)");
+    }
+
+    static void meta(Path dir, String desc) throws Exception {
         JsonObject pack = new JsonObject(), meta = new JsonObject();
         pack.addProperty("pack_format", 15);
         pack.addProperty("description", desc);
         meta.add("pack", pack);
-        Files.writeString(dir.resolve("pack.mcmeta"), g.toJson(meta) + "\n", StandardCharsets.UTF_8);
-        System.out.println("wrote " + f + " (" + Files.size(f) + " bytes)");
+        json(dir.resolve("pack.mcmeta"), meta);
     }
 }
