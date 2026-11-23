@@ -232,6 +232,11 @@ public final class VsPhysics {
 	}
 	// ---- LIMB-14b: the real methods, copied as they are (ShipChunkGrowthResend) ----
 
+   /** LIMB-PHYS path B: as the real class. */
+   public static VsGrabInducer grabController(Object ship) {
+      return VsGrabInducer.getOrCreate(ship);
+   }
+
    // LIMB-PHYS: the real class's constraint calls, copied (reflection: the same as the mod)
    /**
     * LIMB-PHYS (card 2026-11-23-limb-phys-vs-grab): a VS attachment constraint between two ships - {@code localA} on ship

@@ -112,7 +112,7 @@ public final class CraneRigSpike {
 }
 """)
 PY
-REAL="$J/limb/*.java $J/limb/core/*.java $J/vs2/VsFootInducer.java $J/vs2/ReflectCache.java $J/vehicle/wheel/WheelLevelProbe.java
+REAL="$J/limb/*.java $J/limb/core/*.java $J/vs2/VsFootInducer.java $J/vs2/VsGrabInducer.java $J/vs2/VsGrabSpec.java $J/vs2/ReflectCache.java $J/vehicle/wheel/WheelLevelProbe.java
  $J/vehicle/wheel/WheelHeightProbe.java $J/world/LoadedBlocks.java $J/crane/rig/CranePartEntity.java $J/crane/rig/CranePartOwner.java $J/crane/rig/CranePartContraption.java
  $J/crane/rig/CranePartLighter.java $J/crane/rig/CraneRigLightMath.java $J/crane/rig/CraneRigServo.java $J/crane/rig/CraneRigFollow.java
  $J/crane/rig/CraneRigMath.java $J/crane/rig/CraneRigLayout.java $J/crane/CraneHoistMath.java $J/crane/TelescopicBoomMath.java

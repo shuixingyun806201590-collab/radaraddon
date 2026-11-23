@@ -2958,6 +2958,7 @@
   "message.radaraddon.limb_tentacle.say.lift_ship": "Tentacle: reaching to lift the ship",
   "message.radaraddon.limb_tentacle.say.sting": "Tentacle: stinging",
   "message.radaraddon.limb_tentacle.say.swarm": "Tentacles: one holds the ship, the rest sting it open",
+  "message.radaraddon.limb_tentacle.did.ship_let_go": "Tentacle: the ship pulled too far or too fast - let go",
   "message.radaraddon.limb_tentacle.did.ship_grabbed": "Tentacle: got hold of the ship",
   "message.radaraddon.limb_tentacle.did.ship_slammed": "Tentacle: slammed the ship down",
   "message.radaraddon.limb_tentacle.did.ship_slam_missed": "Tentacle: the slam hit nothing of it",

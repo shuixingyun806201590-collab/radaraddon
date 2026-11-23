@@ -680,6 +680,12 @@ public final class VsPhysics {
       return VsDeckInducer.getOrCreate(ship);
    }
 
+   /** LIMB-PHYS path B: the holding ship's grab inducer (two-ship spring-damper holds); business code only through here. */
+   @Nullable
+   public static VsGrabInducer grabController(@Nullable Object ship) {
+      return VsGrabInducer.getOrCreate(ship);
+   }
+
    /** GRP-1：钩锁绳两端的船挂这个（发布带逆惯量的快照、收反作用力、算分给本船的绳）；业务代码只经此取得。 */
    @Nullable
    public static VsTetherInducer tetherController(@Nullable Object ship) {

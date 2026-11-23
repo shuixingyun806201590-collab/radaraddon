@@ -3020,6 +3020,7 @@
   "message.radaraddon.limb_tentacle.say.lift_ship": "触手：伸过去抓起整条船",
   "message.radaraddon.limb_tentacle.say.sting": "触手：突刺",
   "message.radaraddon.limb_tentacle.say.swarm": "触手编队：一条抓住目标船，其余突刺破开",
+  "message.radaraddon.limb_tentacle.did.ship_let_go": "触手：船拉得太远/太快，已松开",
   "message.radaraddon.limb_tentacle.did.ship_grabbed": "触手：抓住了目标船",
   "message.radaraddon.limb_tentacle.did.ship_slammed": "触手：把船砸在地上",
   "message.radaraddon.limb_tentacle.did.ship_slam_missed": "触手：这一下没砸到船体",

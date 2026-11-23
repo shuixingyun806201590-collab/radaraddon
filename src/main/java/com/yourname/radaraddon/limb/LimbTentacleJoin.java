@@ -1,133 +1,127 @@
 package com.yourname.radaraddon.limb;
 
+import com.yourname.radaraddon.vs2.VsGrabInducer;
+import com.yourname.radaraddon.vs2.VsGrabSpec;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.server.ServerStoppingEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
 
 /**
- * LIMB-PHYS spike (card 2026-11-23-limb-phys-vs-grab, path A; {@code -Dradaraddon.limbPhys=join}, default off): a tentacle
- * that holds another ship holds it by a VS attachment constraint (VsPhysics#grabJoin) - the claw's grip point on the
- * holder's hull, the held point on the other - moved each tick as the claw moves (VsPhysics#grabMove); VS solves it on both
- * bodies in its physics step (equal and opposite). Instead of the HANG anchors (LimbTentacle#publishShipHold), never
- * with them. Every join not renewed within {@link #STALE_TICKS} is removed at the end of the server tick (any way the hold
- * ended: let go, taken apart, a ship gone); all of a level's at server stop. Nothing saved. Server thread. Top-level class.
+ * LIMB-PHYS path B (card 2026-11-23-limb-phys-vs-grab §10; {@code -Dradaraddon.limbPhys=join}, default off): a tentacle on a
+ * ship that holds another ship holds it through the holding ship's VsGrabInducer - a spring-damper between the claw and
+ * the held point, solved each physics substep on both ships, equal and opposite. The main thread publishes each tick
+ * (VsGrabSpec): the claw point (at most {@link #STEP_MAX} on a tick) and its speed against the hull, the held point, the
+ * rope's length - the real distance when it took hold, down to {@link #SLACK} over {@link #RAMP_TICKS} - and the force cap
+ * (the lighter ship × {@link #CAP_ACCEL}, shared by every tentacle on that ship). It lets go ({@link Result#BROKEN}) after
+ * {@link #BREAK_TICKS} ticks over the length + {@link #BREAK_OVER}, or either ship over {@link #BREAK_SPEED} /
+ * {@link #BREAK_SPIN}. No renewal for 2 s: the physics drops it. Not on the own ship, not from the ground (the old HANG
+ * there). Server thread; nothing saved. Top-level class.
  */
-@Mod.EventBusSubscriber(modid = "radaraddon")
 public final class LimbTentacleJoin {
 	public static final boolean ON = "join".equalsIgnoreCase(System.getProperty("radaraddon.limbPhys", ""));
-	/** Ticks a join lives without being renewed. */
-	public static final int STALE_TICKS = 2;
-	/** Rigid ends (VS compliance), the rope's slack as the HANG had it (blocks), the force cap per kg of the lighter ship (N/kg: g's). */
-	public static final double COMPLIANCE = 1.0e-9, SLACK = 0.2, FORCE_G = 6.0 * 9.81;
+	public static final double SLACK = 0.2, STEP_MAX = 0.5, CAP_ACCEL = 30.0, BREAK_OVER = 1.5, BREAK_SPEED = 60.0, BREAK_SPIN = 6.0;
+	public static final int RAMP_TICKS = 10, BREAK_TICKS = 10;
 
-	private record Join(int id, long shipA, long shipB, long tick, Vec3 a, Vec3 b) {}
-	/** A claw moved less than this (blocks) keeps its constraint as it is. */
-	public static final double MOVE_MIN = 0.01;
+	/** What a tick's hold came to. */
+	public enum Result { HELD, NOT_MINE, BROKEN }
 
-	private static final Map<ServerLevel, Map<Long, Join>> JOINS = new WeakHashMap<>();
-	/** Diagnostics: joins made, removed. */
-	private static int made, removed;
+	private static final class Hold {
+		final long holder, target;
+		final long start;
+		final double from;
+		Vec3 claw;
+		int over;
+
+		Hold(long holder, long target, long start, double from, Vec3 claw) {
+			this.holder = holder;
+			this.target = target;
+			this.start = start;
+			this.from = from;
+			this.claw = claw;
+		}
+	}
+
+	private static final Map<ServerLevel, Map<Long, Hold>> HOLDS = new WeakHashMap<>();
 
 	private LimbTentacleJoin() {}
 
 	/**
-	 * The tentacle at {@code base} holds ship {@code shipB} at {@code localB} (its shipyard) with its claw at {@code localA}
-	 * on its own ship {@code shipA}; {@code lighter}: the lighter ship's mass (kg; the force cap). False: no join (VS refused;
-	 * the caller keeps the old way this tick).
+	 * The tentacle at {@code base} on {@code own} holds {@code target} at {@code heldLocal} (its shipyard) with its claw at
+	 * {@code clawLocal} (own's shipyard); {@code clawWorld} / {@code heldWorld} the same points in the world now.
 	 */
-	static boolean hold(ServerLevel level, BlockPos base, long shipA, Vec3 localA, long shipB, Vec3 localB, double lighter) {
-		Map<Long, Join> m = JOINS.computeIfAbsent(level, l -> new HashMap<>());
-		Join j = m.get(base.asLong());
-		long now = level.getGameTime();
-		double cap = Double.isFinite(lighter) && lighter > 0.0 ? FORCE_G * lighter : 1.0e7;
-		if (j != null && (j.shipA != shipA || j.shipB != shipB)) {
-			drop(level, m.remove(base.asLong()));
-			j = null;
+	static Result hold(ServerLevel level, BlockPos base, Object own, Vec3 clawLocal, Vec3 clawWorld, Object target, Vec3 heldLocal, Vec3 heldWorld) {
+		long a = VsPhysics.shipId(own), b = VsPhysics.shipId(target);
+		VsGrabInducer ind = a == b || a <= 0L || b <= 0L ? null : VsPhysics.grabController(own);
+		if (ind == null) {
+			release(level, base);
+			return Result.NOT_MINE;
 		}
-		if (j == null) {
-			int id = VsPhysics.grabJoin(level, shipA, shipB, localA, localB, COMPLIANCE, cap, SLACK);
-			if (id < 0) {
-				return false;
+		Map<Long, Hold> m = HOLDS.computeIfAbsent(level, l -> new HashMap<>());
+		long key = base.asLong(), now = level.getGameTime();
+		Hold h = m.get(key);
+		if (h != null && (h.holder != a || h.target != b)) {
+			release(level, base);
+			h = null;
+		}
+		if (h == null) {
+			h = new Hold(a, b, now, Math.max(SLACK, clawWorld.distanceTo(heldWorld)), clawLocal);
+			m.put(key, h);
+		}
+		// the hold's own checks on the last physics step: stretched too long, either ship too fast
+		double[] last = ind.last(key);
+		if (last != null) {
+			h.over = last[0] > length(h, now) + BREAK_OVER ? h.over + 1 : 0;
+			if (h.over >= BREAK_TICKS || last[2] > BREAK_SPEED || last[4] > BREAK_SPEED || last[3] > BREAK_SPIN || last[5] > BREAK_SPIN) {
+				com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[LIMB-PHYS] hold at {} let go: distance {} (rope {}), speeds {} / {} m/s, spins {} / {} rad/s",
+						base.toShortString(), last[0], length(h, now), last[2], last[4], last[3], last[5]);
+				release(level, base);
+				return Result.BROKEN;
 			}
-			made++;
-			m.put(base.asLong(), new Join(id, shipA, shipB, now, localA, localB));
-			return true;
 		}
-		// VS 2.3.0-beta.10 accepts updateConstraint (true) but its physics keeps the old ends and length (container scene C,
-		// 11-23): a moved claw is a new constraint - the old one removed, a new one made (only when the claw moved MOVE_MIN)
-		if (j.a.distanceTo(localA) < MOVE_MIN && j.b.distanceTo(localB) < MOVE_MIN) {
-			m.put(base.asLong(), new Join(j.id, shipA, shipB, now, j.a, j.b));
-			return true;
+		// the claw at most STEP_MAX a tick (a jump of the arm is spread over ticks), its speed against the hull
+		Vec3 step = clawLocal.subtract(h.claw);
+		Vec3 claw = step.length() > STEP_MAX ? h.claw.add(step.normalize().scale(STEP_MAX)) : clawLocal;
+		Vec3 v = claw.subtract(h.claw).scale(20.0);
+		h.claw = claw;
+		int share = 0;
+		for (Hold o : m.values()) {
+			share += o.target == b ? 1 : 0;
 		}
-		drop(level, m.remove(base.asLong()));
-		int id = VsPhysics.grabJoin(level, shipA, shipB, localA, localB, COMPLIANCE, cap, SLACK);
-		if (id < 0) {
-			return false;
-		}
-		made++;
-		m.put(base.asLong(), new Join(id, shipA, shipB, now, localA, localB));
-		return true;
+		double ma = VsPhysics.inertiaMassOrNaN(own), mb = VsPhysics.inertiaMassOrNaN(target);
+		double lighter = Double.isFinite(ma) && Double.isFinite(mb) ? Math.min(ma, mb) : Double.isFinite(mb) ? mb : 1.0e4;
+		double cap = lighter * CAP_ACCEL / Math.max(1, share);
+		ind.put(key, new VsGrabSpec(b, claw.x, claw.y, claw.z, v.x, v.y, v.z, heldLocal.x, heldLocal.y, heldLocal.z, length(h, now), cap, System.nanoTime()));
+		return Result.HELD;
 	}
 
-	/** The tentacle at {@code base} lets go (if it held by a join). */
+	/** The rope's length now: from the distance when it took hold down to SLACK over RAMP_TICKS. */
+	private static double length(Hold h, long now) {
+		double k = Math.min(1.0, (now - h.start) / (double) RAMP_TICKS);
+		return h.from + (SLACK - h.from) * k;
+	}
+
+	/** The tentacle at {@code base} holds nothing by this now. */
 	static void release(ServerLevel level, BlockPos base) {
-		Map<Long, Join> m = JOINS.get(level);
-		if (m != null) {
-			drop(level, m.remove(base.asLong()));
-		}
-	}
-
-	/** Joins alive now, made and removed so far (diagnostics, tests). */
-	public static int[] counts() {
-		int alive = 0;
-		for (Map<Long, Join> m : JOINS.values()) {
-			alive += m.size();
-		}
-		return new int[] {alive, made, removed};
-	}
-
-	private static void drop(ServerLevel level, Join j) {
-		if (j != null) {
-			VsPhysics.grabDrop(level, j.id);
-			removed++;
-		}
-	}
-
-	@SubscribeEvent
-	public static void onTick(TickEvent.LevelTickEvent e) {
-		if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel level)) {
-			return;
-		}
-		Map<Long, Join> m = JOINS.get(level);
-		if (m == null || m.isEmpty()) {
-			return;
-		}
-		long now = level.getGameTime();
-		for (Iterator<Join> it = m.values().iterator(); it.hasNext();) {
-			Join j = it.next();
-			if (now - j.tick > STALE_TICKS || j.tick > now) {
-				it.remove();
-				drop(level, j);
+		Map<Long, Hold> m = HOLDS.get(level);
+		Hold h = m == null ? null : m.remove(base.asLong());
+		if (h != null) {
+			VsGrabInducer ind = VsPhysics.grabController(VsPhysics.shipById(level, h.holder));
+			if (ind != null) {
+				ind.put(base.asLong(), null);
 			}
 		}
 	}
 
-	@SubscribeEvent
-	public static void onStop(ServerStoppingEvent e) {
-		for (Map.Entry<ServerLevel, Map<Long, Join>> en : JOINS.entrySet()) {
-			for (Join j : en.getValue().values()) {
-				drop(en.getKey(), j);
-			}
+	/** Holds now (tests). */
+	public static int count() {
+		int n = 0;
+		for (Map<Long, Hold> m : HOLDS.values()) {
+			n += m.size();
 		}
-		JOINS.clear();
+		return n;
 	}
 }

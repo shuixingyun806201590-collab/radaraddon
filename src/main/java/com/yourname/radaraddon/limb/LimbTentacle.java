@@ -1199,16 +1199,23 @@ public final class LimbTentacle {
 					// LIMB-PHYS: how far the held point is from the claw now (the lag of the hold), each server tick
 					com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[LIMB-PHYS] gap {} {} {} join {} task {} joins {} claw {} held {}", level.getGameTime(), pos.toShortString(),
 							String.format(java.util.Locale.ROOT, "%.3f", held.distanceTo(grip)), LimbTentacleJoin.ON, task,
-							java.util.Arrays.toString(LimbTentacleJoin.counts()), String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f", grip.x, grip.y, grip.z),
+							LimbTentacleJoin.count(), String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f", grip.x, grip.y, grip.z),
 							String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f", held.x, held.y, held.z));
 				}
-				// LIMB-PHYS spike (-Dradaraddon.limbPhys=join): a hull-to-hull hold (lifted or not: VS moves both) by a VS constraint instead of the HANG anchors
+				// LIMB-PHYS path B (-Dradaraddon.limbPhys=join): hull to hull through the holding ship's grab inducer, not the HANG anchors
 				Vec3 clawLocal = own == null ? null : VsPhysics.pointToLocal(own, grip, false);
-				if (LimbTentacleJoin.ON && own != null && clawLocal != null && LimbTentacleJoin.hold(level, pos, VsPhysics.shipId(own), clawLocal, shipId, shipLocal,
-						Double.isFinite(mt) && Double.isFinite(mo) ? Math.min(mt, mo) : Double.NaN)) {
-					ind.putAnchor(pos.asLong(), null);
-					dropReaction(level, pos);
-					return;
+				if (LimbTentacleJoin.ON && own != null && clawLocal != null && held != null) {
+					LimbTentacleJoin.Result r = LimbTentacleJoin.hold(level, pos, own, clawLocal, grip, target, shipLocal, held);
+					if (r == LimbTentacleJoin.Result.BROKEN) {
+						say(level, "ship_let_go");
+						release();
+						return;
+					}
+					if (r == LimbTentacleJoin.Result.HELD) {
+						ind.putAnchor(pos.asLong(), null);
+						dropReaction(level, pos);
+						return;
+					}
 				}
 				if (holdMode == HOLD_LIFTED && held != null && liftHull(level, ind, own, target, pos, held, mt, mo, now)) {
 					return;
