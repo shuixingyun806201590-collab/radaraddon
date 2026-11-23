@@ -47,6 +47,8 @@ public final class DhGroundMeshBuild {
 		double shift = flat ? 0 : 0.5;
 		float[] ys = new float[(n + 1) * (n + 1)];
 		int[] light = new int[(n + 1) * (n + 1)];
+		// (flat: each face's light, for the skirts under its edge)
+		int[] faceLight = new int[n * n];
 		for (int i = 0; i <= n; i++) {
 			for (int j = 0; j <= n; j++) {
 				double h = flat ? corner(t, i, j) : DhGroundMeshMath.height(t, i, j);
@@ -76,6 +78,7 @@ public final class DhGroundMeshBuild {
 					double dot = (-sx * 0.35 + 0.85 - sz * 0.4) / len;
 					int l = water ? 235 : (int) Math.round(255 * Math.max(DARKEST, Math.min(1.0, (0.45 + 0.75 * Math.max(0, dot)) / 1.15)));
 					la = lb = ld = le = l;
+					faceLight[i * n + j] = l;
 				} else {
 					la = light[a];
 					lb = light[b];
@@ -92,11 +95,12 @@ public final class DhGroundMeshBuild {
 		// skirts: down from the edges where the same tier's tile next to it is not drawn (a ring's end, a tile on its way)
 		boolean west = !westThere, north = !northThere;
 		float drop = 2f * c;
+		// (a skirt is lit as the ground at its top: a darker one showed as a thin dark line along a tier's edge, high up; 11-23)
 		for (int k = 0; k < n; k++) {
-			if (west) quads += skirt(bb, t, x0, z0, ox, oz, shift, 0, k, 0, k + 1, ys[k], ys[k + 1], drop);
-			if (!east) quads += skirt(bb, t, x0, z0, ox, oz, shift, n, k, n, k + 1, ys[n * (n + 1) + k], ys[n * (n + 1) + k + 1], drop);
-			if (north) quads += skirt(bb, t, x0, z0, ox, oz, shift, k, 0, k + 1, 0, ys[k * (n + 1)], ys[(k + 1) * (n + 1)], drop);
-			if (!south) quads += skirt(bb, t, x0, z0, ox, oz, shift, k, n, k + 1, n, ys[k * (n + 1) + n], ys[(k + 1) * (n + 1) + n], drop);
+			if (west) quads += skirt(bb, t, x0, z0, ox, oz, shift, 0, k, 0, k + 1, ys[k], ys[k + 1], drop, flat ? faceLight[k] : light[k], flat ? faceLight[k] : light[k + 1]);
+			if (!east) quads += skirt(bb, t, x0, z0, ox, oz, shift, n, k, n, k + 1, ys[n * (n + 1) + k], ys[n * (n + 1) + k + 1], drop, flat ? faceLight[(n - 1) * n + k] : light[n * (n + 1) + k], flat ? faceLight[(n - 1) * n + k] : light[n * (n + 1) + k + 1]);
+			if (north) quads += skirt(bb, t, x0, z0, ox, oz, shift, k, 0, k + 1, 0, ys[k * (n + 1)], ys[(k + 1) * (n + 1)], drop, flat ? faceLight[k * n] : light[k * (n + 1)], flat ? faceLight[k * n] : light[(k + 1) * (n + 1)]);
+			if (!south) quads += skirt(bb, t, x0, z0, ox, oz, shift, k, n, k + 1, n, ys[k * (n + 1) + n], ys[(k + 1) * (n + 1) + n], drop, flat ? faceLight[k * n + n - 1] : light[k * (n + 1) + n], flat ? faceLight[k * n + n - 1] : light[(k + 1) * (n + 1) + n]);
 		}
 		return quads;
 	}
@@ -115,18 +119,19 @@ public final class DhGroundMeshBuild {
 		return k == 0 ? Double.NaN : sum / k;
 	}
 
-	private static int skirt(BufferBuilder bb, DhGroundTile t, double x0, double z0, double ox, double oz, double shift, int i0, int j0, int i1, int j1, float y0, float y1, float drop) {
+	private static int skirt(BufferBuilder bb, DhGroundTile t, double x0, double z0, double ox, double oz, double shift, int i0, int j0, int i1, int j1, float y0, float y1, float drop, int l0, int l1) {
 		if (Float.isNaN(y0) || Float.isNaN(y1)) return 0;
 		int c = t.cell(), sub = DhGroundColours.SUB;
 		float xa = (float) (x0 + (i0 + shift) * c - ox), za = (float) (z0 + (j0 + shift) * c - oz), xb = (float) (x0 + (i1 + shift) * c - ox), zb = (float) (z0 + (j1 + shift) * c - oz);
 		// (a skirt is only where the next tile is not drawn: its texture place is the tile's own, held in)
 		float ua = uv(t, t.tx, (i0 + shift) * sub, false, false), va = uv(t, t.tz, (j0 + shift) * sub, false, false);
 		float ub = uv(t, t.tx, (i1 + shift) * sub, false, false), vb = uv(t, t.tz, (j1 + shift) * sub, false, false);
-		int top = (int) (255 * 0.75), foot = (int) (255 * DARKEST);
-		put(bb, xa, y0, za, top, ua, va);
-		put(bb, xb, y1, zb, top, ub, vb);
-		put(bb, xb, y1 - drop, zb, foot, ub, vb);
-		put(bb, xa, y0 - drop, za, foot, ua, va);
+		l0 = Math.max(l0, (int) (255 * DARKEST));
+		l1 = Math.max(l1, (int) (255 * DARKEST));
+		put(bb, xa, y0, za, l0, ua, va);
+		put(bb, xb, y1, zb, l1, ub, vb);
+		put(bb, xb, y1 - drop, zb, l1, ub, vb);
+		put(bb, xa, y0 - drop, za, l0, ua, va);
 		return 1;
 	}
 
