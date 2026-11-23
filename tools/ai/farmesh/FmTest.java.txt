@@ -75,6 +75,25 @@ public final class FmTest {
 		}
 	}
 
+	/** Server tick time (single player, same JVM): MinecraftServer's own average over the last 100 ticks, and the longest of them. */
+	private static double msptSum, msptMax;
+	private static int msptN;
+
+	private static String mspt(Minecraft mc) {
+		try {
+			var srv = mc.getSingleplayerServer();
+			long most = 0;
+			for (long t : srv.tickTimes) most = Math.max(most, t);
+			double avg = srv.getAverageTickTime();
+			msptSum += avg;
+			msptN++;
+			msptMax = Math.max(msptMax, most / 1e6);
+			return String.format("server mspt avg(100) %.1f max(100) %.1f", avg, most / 1e6);
+		} catch (Throwable t) {
+			return "mspt n/a";
+		}
+	}
+
 	/** Ground height under (x, z) as the server's generator has it (single player: same JVM), and the highest within `ahead` blocks along +x. */
 	private static String ground(Minecraft mc, double x, double z, double y) {
 		try {
@@ -317,7 +336,7 @@ public final class FmTest {
 				if (t >= frame * 0.5) {
 					String name = String.format("fm_h%d_motion_%s%02d_%s.png", h, SPEEDS.length == 0 ? "" : "s" + (int) speed() + "_", frame, TAG);
 					java.util.regex.Matcher ov = java.util.regex.Pattern.compile("texture blocks overwritten[^;]*").matcher(status());
-					say(String.format("FRAME %s t %.2f camera %.0f fps %d; %s; %s", name, t, camX, mc.getFps(), ground(mc, camX, camZ, camY), ov.find() ? ov.group() : "-"));
+					say(String.format("FRAME %s t %.2f camera %.0f fps %d; %s; %s; %s", name, t, camX, mc.getFps(), ground(mc, camX, camZ, camY), ov.find() ? ov.group() : "-", mspt(mc)));
 					net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), c -> {
 					});
 					frame++;
@@ -326,6 +345,9 @@ public final class FmTest {
 					say("  MESH " + status());
 					say("  SERVER " + server());
 					mem("after h " + h + " at " + (int) speed() + " b/s");
+					say(String.format("MSPT h %d at %d b/s: mean of the frames' 100-tick averages %.1f ms, longest tick %.1f ms", h, (int) speed(), msptN == 0 ? 0 : msptSum / msptN, msptMax));
+					msptSum = msptMax = 0;
+					msptN = 0;
 					stage = 2;
 					stepAt = now;
 				}
