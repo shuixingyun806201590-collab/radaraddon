@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收不许删改。视觉部分靠截图迭代，每轮在第 6 段记一行。
 
-- 状态：已审（[PL-031](../plans/PL-031-vs-wing-vapor-20261123.md) 第 7 段用户 11-23 已拍板，本卡已按拍板改）
+- 状态：已实现待合（`feat/vapor-1`，容器已验，实机待验）；原：已审（[PL-031](../plans/PL-031-vs-wing-vapor-20261123.md) 第 7 段用户 11-23 已拍板，本卡已按拍板改）
 - 来源：策划卡 PL-031
 - 执行：Claude Opus 5.5 / 高（新会话）；允许替代：无
 - 准入：能推送 GitHub；能按 [TK-017](../../../工作经验/tech/TK-017-real-game-test-in-container.md) 在容器里跑真 VS 客户端出截图
@@ -103,17 +103,44 @@ token 紧：自动化只做下面一个小测试文件，其余靠容器截图�
 - 游戏内检查项（交整合卡）：实机真飞机（用户存档里的）翼面识别截图；BSL 开关各一张（BSL 是必保项）；贴海面与海拔 +300 格同一动作对比；多人里看别人的飞机；专用服启动无 `client.vapor` 类加载。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 编译通过（容器无 `libs/` 时写明用的是单文件 / 测试模组编译）
-- [ ] `test_vapor_extract.py` 通过数；变异失败输出已贴
-- [ ] 无吞异常；静态缓存在登出 / 换世界清理
-- [ ] 协议 / 存档键 / 注册 ID：未改
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
-- [ ] 没有 import / 反射 Copycats、CopyFox 的类；没有按方块 ID 判机翼
-- [ ] 所有新类型是顶层类；读世界前判 `isLiveMinecraftLevel` 与区块已加载
+- [x] 已推送，提交号：见 `feat/vapor-1` 最新提交（整合会话消息里给出）
+- [x] 编译通过：容器无 `libs/`，用 TK-017 的官方名 MC 1.20.1 + Forge 47.2.0（含 AT）+ VS 2.3.0-beta.10 类路径编 `client/vapor/*` 及其拉进来的真类（`ImmediateMeshGuard`、`WorldColorBuffer`、`ShaderPipelineCompat`、`GpuProbe` 等），主类与 `VsPhysics` 用替身；另以全量源码为 sourcepath 编，vapor / `VsPhysics` / `GpuProbe` 无报错（其余报错为缺 libs）。整模组 `reobfJar` 未做（本卡不部署）
+- [x] `test_vapor_extract.py` 17/17 通过；`--mutant`：去掉“两端都是外部空气”后 `FAIL hollow fuselage roof: not a wing [normal=1 cells y=154 area=132]`，`MUTANT KILLED`
+- [x] 无吞异常（`getShape` 抛异常按卡 §3.3.2 走 `blocksMotion()` 并首次打 WARN）；静态缓存在登出 / 换世界 / `enabled=false` 时清
+- [x] 协议 / 存档键 / 注册 ID：未改；无新网络包、无 Mixin
+- [x] 与整合线冲突：`git merge-tree --write-tree origin/integrate-20261014 HEAD` 无冲突（11-23 最新）
+- [x] 没有 import / 反射 Copycats、CopyFox 的类；没有按方块 ID 判机翼
+- [x] 所有新类型是顶层类（`VaporCandidate` 为顶层 record）；`isLiveLevel` 在 tick 入口判；只读 `hasChunk` 为真的区块，不建方块实体
 
 ## 6 结果（执行者填）
-§3.1 核对结果、截图迭代记录（每轮 1–3 处改动 + 前后图路径）、做了 / 没做、运行未验项。“编译通过”“测试通过”“容器已验”“实机待验”分开写。
+执行：Claude（session_01AcTM7RGaBJXcDfcsLUAhSu），分支 `feat/vapor-1`。
+
+**§3.1 伪装方块形状**：已核对（静态）——整合会话 11-23 对用户上传的 copycats 2.2.1+mc.1.20.1-forge、copyfoxies 1.4.6 做 javap：CopyFox 13 类继承 Copycats+ `MultiStateCopycatBlock` 并覆写原版 `getShape`（SRG `m_5940_`），形状由 BlockState 计算、不依赖方块实体；Copycats+ 各子类同样覆写 `getShape`；多态方块返回并集。结论：按原版 `state.getShape(level, pos).toAabbs()` 取即可，无需 `getCollisionShape` 回退。**运行未核对**（容器 Forge 47.2.0 加载不了 Copyfoxies，jar 不进仓库）；容器里用铁活板门（3/16 厚）代替薄板翼，识别正常。
+
+**实现要点 / 对卡的解释**
+- 外部空气“半格以下占用可通过”按面计：两格在该面上的覆盖都 < 1/2 才能过（1/16 薄板沿板面可灌、穿不过），空心薄板机身保持封闭。`WingExtract` 注释写明，Fable 审此处。
+- §7 飞翼弦向判反已做：速度在展向轴上的分量连续 2 s 大于弦向 → 交换两轴重扫（容器 C 机 62×14×49 起初判 chord x，飞起后日志 `flies along its span axis z: re-extracting`，改为 chord z、左右各 28 条带）。
+- 复扫时包围盒未变但方块数不足上次一半 → 视作客户端区块未到齐，保留旧机翼（容器复现：远离后回来的复扫只读到 132/1984 块）。
+- `GpuProbe` 追加 `AB_VAPOR = 5`（各数组按 `FEATURE.length` 定长，无需另改）；`RadarAddonMod` 客户端分支追加 1 处配置注册。
+
+**容器真游戏（TK-017，运行已验（容器））**：Forge 47.2.0 + VS 2.3.0-beta.10 + llvmpipe，超平坦，测试模组 = 真 `client/vapor/*` + 替身 + 驱动（`tools/ai/vapor/realgame/*.txt`）。驱动用 VS `ServerShipTransformProvider` 运动学飞行（协调转弯：坡度 acos(1/n)、偏航率 g·tanφ/V），客户端读到的 V、ω 与设定一致。
+| 轮 | 改动 | 图 |
+|---|---|---|
+| r1 | 首跑 | [n=1 / 100 格/秒连续两帧](img/vapor1/r1/r1-n1-vs-100bps-pair.jpg)。发现：离地取样溢出（`Long.MIN_VALUE`）、C 机弦向判反、复扫读到半船、跟拍 D/B 时船已卸载 |
+| r2 | 修上述 4 处 | r1 的 `ENABLED.set(false)` 写进了 toml，整轮在关闭状态下跑：全程 0 行 `[VAPOR] scan`、无任何效果（[图](img/vapor1/r2-disabled/s3-turn-n4-A.jpg)），作为验收 4 后半的证据 |
+| r3 | 每轮删配置 | [静止调试 A/B](img/vapor1/r3/s1-debug-static-A-B.jpg)、[C](img/vapor1/r3/s2-debug-static-C.jpg)、[n=4](img/vapor1/r3/s3-turn-n4-A.jpg)、[n=4 俯视](img/vapor1/r3/s3b-turn-n4-A-top.jpg)、[n=4 调试](img/vapor1/r3/s4-turn-n4-A-debug.jpg)、[n=1](img/vapor1/r3/s5-level-n1-A.jpg)、[100 格/秒帧 1](img/vapor1/r3/s6-turn-100bps-pair-1.jpg)/[帧 2](img/vapor1/r3/s6-turn-100bps-pair-2.jpg)、[方块船](img/vapor1/r3/s7-block-ship-turn-D.jpg)、[活板门翼](img/vapor1/r3/s8-turn-n4-B-trapdoor.jpg)、[C 大机](img/vapor1/r3/s10-turn-n4-C-big.jpg)、[关闭](img/vapor1/r3/s9-disabled-E.jpg) |
+
+验收对照（r3 日志）：
+- 2：静止调试描边、前缘线、翼尖十字落在真机翼（A 方块翼、B 活板门翼）；n=4 `sheet 0.94 tip 1.00`，雾片在上翼面、翼尖线从翼尖出发；n=1 `sheet 0.01→0, trails 42→0`，图中无。
+- 3：100 格/秒协调转弯连续两帧，雾片与翼面无可见错位。
+- 4：20×6×8 方块船同样转弯 → `no wing (cells 0/0/0)`、无效果；`enabled=false` → 无效果，其后无 `[VAPOR] scan` 行（r2 整轮 0 行）。
+- 5：C 机 1984 块：首扫 13.2 ms / 45 tick，单 tick 最大 0.32 ms（≤0.6 ✓）。**另有一次复扫单 tick 3.53 ms**（客户端区块重载中），提取一次性 3–9 ms 落在单 tick（卡只给扫描预算，提取未分片），列为待议。
+- 离地 101 格、海平面上 −22 格、主世界读数正确。
+
+**观感（小样）**：雾片在 0.55 透明度下读作“翼面发白”，不像成团的雾；翼尖线清楚。按卡留给 VAPOR-2。
+
+**做了 / 没做**：没做 BSL 容器轮（用户 token 紧，卡第 4 段只要求实机检查项）；`WorldColorBuffer` 光影路径与 `<0.12` 丢弃逻辑已写，**运行待验**。
+**实机待验**（交整合卡）：用户存档真飞机（含 Copycats/CopyFox 翼）识别截图；BSL 开 / 关；贴海面与 +300 格对比；多人看他人飞机；专用服无 `client.vapor` 类加载；大机提取单 tick 卡顿是否可感。
 
 ## 7 风险与未知
 - 伪装斜面的形状盒可能是阶梯近似：上表面高度取盒的最大值即可，雾片会略高于斜面，VAPOR-2 再细调。
@@ -122,4 +149,13 @@ token 紧：自动化只做下面一个小测试文件，其余靠容器截图�
 - 机身很短很宽的飞机（飞翼）弦向轴可能判反：运行时若速度在“弦向轴”上的分量长期小于在“展向轴”上的，交换两轴并重建条带。
 
 ## 8 审查结论
-（Fable 只看两个纯算法类。）
+**通过（Fable，11-23，审的是 `d9c7eaf1`；只读了 `WingExtract`、`VaporCondition`、`WingScan` 的调度、`GpuProbe` 与 `RadarAddonMod` 的改动；没跑测试、没看截图、没审 VAPOR-1b `cfe0c82e`）。**
+- `VaporCondition`：过载式、速度门、高度系数、滞回、平滑与卡 §3.2 一致，无问题。
+- `WingExtract`：外部空气按“面覆盖 ≥ 一半就挡”做，薄板壳的空心机身不会漏气，比卡上“半格以下可通过”更对，认可。薄层判定、法向选择、左右切分、条带与翼尖与卡一致。
+- 一次性提取 3–9 ms 不分片：**可接受**。`WingScan.work` 里提取完必然超过当 tick 期限而返回，所以每 tick 最多一次提取；每架飞机只在首次出现和机体真变了时发生。
+- 复扫 3.5 ms：**可接受，不用改**。这是填格的累计耗时，已按 0.3 ms / tick 分片；哈希没变就不再提取。
+- `GpuProbe` 加 `AB_VAPOR=5`：各数组都按 `FEATURE.length` 开，三个表同步加了一项，无越界。`RadarAddonMod` 注册在 `dist.isClient()` 分支里，`VaporConfig` 只引用 Forge 配置类，专用服安全。
+- 留给 VAPOR-3 的两条（不挡合并）：
+  1. 实机若在飞机刚进视野时感到一下顿：`WingExtract` 不引用游戏类，把提取放到后台线程、结果在客户端 tick 换入即可，不要去给算法本身分片。
+  2. 每架候选机每 200 tick 新建一个 `WingGrid`（最大 15 万格的若干数组）。多机时改成复用上一次的网格，免得白白制造垃圾回收。
+- 已知局限（卡 §7 已有，不算缺陷）：左右按包围盒中线切，机体明显不对称时会切偏；2 格厚的整方块机翼不算翼面（上限 1.5 格）。

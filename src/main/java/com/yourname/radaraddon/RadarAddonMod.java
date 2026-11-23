@@ -2458,6 +2458,10 @@ public class RadarAddonMod {
             net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
             com.yourname.radaraddon.client.HitSfxClientConfig.SPEC,
             com.yourname.radaraddon.client.HitSfxClientConfig.FILE); // SFX-HIT-1
+         net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+            net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
+            com.yourname.radaraddon.client.vapor.VaporConfig.SPEC,
+            com.yourname.radaraddon.client.vapor.VaporConfig.FILE); // VAPOR-1
       }
       com.yourname.radaraddon.vs2.RadarShipForceInducer.register();
       bus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(
