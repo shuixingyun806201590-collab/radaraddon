@@ -64,7 +64,17 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DhGroundClient {
 	/** ns: an answer the server owes is asked for again after this; a tile with real ground is looked at again after that; a drawn one is asked about every so often. */
-	private static final long ASK_AGAIN = 4_000_000_000L, REAL_AGAIN = 30_000_000_000L, LOOK_AGAIN = 5_000_000_000L;
+	private static final long ASK_AGAIN = 4_000_000_000L, REAL_AGAIN = 60_000_000_000L, LOOK_AGAIN = 5_000_000_000L;
+	/**
+	 * DH-B2-P2 render: groups made anew (a 2 x 2 block's members changed) a tick at the most; below LOW_FPS frames a second
+	 * only groups that get smaller are made (taking away goes on, nothing new is drawn). REAL_AGAIN went from 30 to 60 s:
+	 * a tile where chunks came is not drawn again for a minute (it went back and forth at the edge of what is loaded).
+	 */
+	private static final int GROUPS_A_TICK = 8, LOW_FPS = 20;
+	/** Tiles' boxes made on the drawing thread: {key (Long), boxes (List, null: failed), generation (Integer)}. */
+	private static final ConcurrentLinkedQueue<Object[]> BUILT = new ConcurrentLinkedQueue<>();
+	private static final Map<Long, DhGroundQuad> QUADS = new HashMap<>();
+	private static long rebuilt, heldBackLowFps;
 	/** Tiles asked of the server and not yet answered, at the most; tiles Distant Horizons is being asked about at one time; drawn tiles it is asked about again in one sweep. */
 	private static final int OWED = 144, LOOKING = 48, LOOK_A_SWEEP = 4;
 	/** ns: an answer Distant Horizons owes for longer than this is not waited for any more. */
@@ -129,6 +139,7 @@ public final class DhGroundClient {
 		}
 		long now = System.nanoTime();
 		done(now);
+		regroup(mc.getFps() < LOW_FPS);
 		Camera camera = mc.gameRenderer.getMainCamera();
 		Vec3 at = camera.isInitialized() ? camera.getPosition() : mc.player.position();
 		MOTION.add(now, at.x, at.z);
@@ -236,38 +247,103 @@ public final class DhGroundClient {
 				// (a tile asked about before anything was done for it says what kind of land this is; one asked about again does not)
 				if (s.state != DhGroundShown.SHOWN && d[2] >= 0) known = known * 0.95 + (d[2] > 0 ? 0.05 : 0);
 				if (d[2] > 0) {
-					// (if its boxes are being made this moment, they are taken away when they arrive: see below)
-					away(s);
+					// (if its boxes are being made this moment, they are dropped when they arrive: see below)
+					away(d[0], s);
 					s.to(DhGroundShown.REAL, now);
 				} else if (s.state == DhGroundShown.CHECKING) s.to(DhGroundShown.WANTED, now);
 			} else {
-				if (d[2] == DhGroundDraw.NOTHING) {
-					nothing++;
-					QUIET.groundless(now, true);
-				} else if (d[2] < 0) failed++;
-				else {
-					drawn++;
-					QUIET.groundless(now, false);
-				}
-				if (s == null || s.state != DhGroundShown.BUILDING) {
-					// (swept while it was being made; or everything was dropped just then, and it is of the world before: that
-					// world's handle takes it away)
+				// a block's group made anew (the old one is taken away already, on the drawing thread)
+				DhGroundQuad q = d[3] == generation ? QUADS.get(d[0]) : null;
+				if (q == null) {
+					// (everything was dropped meanwhile: of the world before, taken away by that world's handle)
 					if (d[2] >= 0) {
 						if (d[3] == generation) remove(d[2]);
 						else stale(droppedLevel, d[2]);
 					}
 					continue;
 				}
-				if (d[2] == DhGroundDraw.NOTHING) {
-					// (no ground there: nothing drawn, and nothing more to do for it until it is left behind)
-					s.looked = Long.MAX_VALUE / 2;
-					s.to(DhGroundShown.SHOWN, now);
-				} else if (d[2] < 0) TILES.remove(d[0]);
-				else {
-					s.group = d[2];
-					s.looked = now;
-					s.to(DhGroundShown.SHOWN, now);
+				q.building = false;
+				q.group = d[2];
+				if (q.boxes.isEmpty() && !q.dirty) {
+					if (q.group >= 0) remove(q.group);
+					QUADS.remove(d[0]);
 				}
+			}
+		}
+		Object[] b;
+		while ((b = BUILT.poll()) != null) {
+			long key = (Long) b[0];
+			@SuppressWarnings("unchecked")
+			java.util.List<Object> boxes = (java.util.List<Object>) b[1];
+			if (boxes == null) failed++;
+			else if (boxes.isEmpty()) {
+				nothing++;
+				QUIET.groundless(now, true);
+			} else {
+				drawn++;
+				QUIET.groundless(now, false);
+			}
+			DhGroundShown s = (Integer) b[2] == generation ? TILES.get(key) : null;
+			// (swept while it was being made, or of the world before: nothing of it was drawn, nothing to take away)
+			if (s == null || s.state != DhGroundShown.BUILDING) continue;
+			if (boxes == null) TILES.remove(key);
+			else if (boxes.isEmpty()) {
+				// (no ground there: nothing drawn, and nothing more to do for it until it is left behind)
+				s.looked = Long.MAX_VALUE / 2;
+				s.to(DhGroundShown.SHOWN, now);
+			} else {
+				DhGroundQuad q = QUADS.computeIfAbsent(quad(key), k -> new DhGroundQuad());
+				q.boxes.put(key, boxes);
+				q.dirty = true;
+				s.group = 0;
+				s.looked = now;
+				s.to(DhGroundShown.SHOWN, now);
+			}
+		}
+	}
+
+	/** The 2 x 2 block of the same tier a tile is drawn with. */
+	private static long quad(long key) {
+		return DhGroundTile.key(DhGroundTile.keyTier(key), Math.floorDiv(DhGroundTile.keyX(key), 2), Math.floorDiv(DhGroundTile.keyZ(key), 2));
+	}
+
+	/**
+	 * DH-B2-P2 render: blocks whose members changed get their group made anew, GROUPS_A_TICK a tick at the most, those that
+	 * get smaller first (taking away is spread over ticks too, as tiles where chunks come go in numbers); with frames low,
+	 * only those. One build at a time a block; the old group is taken away right after the new one is there.
+	 */
+	private static void regroup(boolean lowFps) {
+		if (QUADS.isEmpty()) return;
+		Object dh = dhLevel;
+		if (dh == null) return;
+		int n = 0;
+		for (int pass = 0; pass < 2 && n < GROUPS_A_TICK; pass++) {
+			for (Map.Entry<Long, DhGroundQuad> e : QUADS.entrySet()) {
+				if (n >= GROUPS_A_TICK) break;
+				DhGroundQuad q = e.getValue();
+				if (!q.dirty || q.building) continue;
+				int boxes = q.boxCount();
+				boolean shrinks = boxes < q.drawnBoxes || q.group < 0 && boxes == 0;
+				if (pass == 0 ? !shrinks : shrinks) continue;
+				if (!shrinks && lowFps) {
+					heldBackLowFps++;
+					continue;
+				}
+				n++;
+				rebuilt++;
+				q.dirty = false;
+				q.building = true;
+				q.drawnBoxes = boxes;
+				long key = e.getKey(), old = q.group;
+				int g = generation;
+				java.util.List<Object> all = q.all();
+				String name = "radaraddon:rough_ground_" + DhGroundTile.keyTier(key) + "_" + DhGroundTile.keyX(key) + "_" + DhGroundTile.keyZ(key);
+				if (old >= 0) takenAway++;
+				drawer().execute(() -> {
+					long made = all.isEmpty() || g != generation ? -1 : DhGroundDraw.group(dh, name, all);
+					if (old >= 0 && !DhGroundDraw.remove(dh, old)) notTakenAway.incrementAndGet();
+					DONE.add(new long[] {key, 1, made, g});
+				});
 			}
 		}
 	}
@@ -284,7 +360,7 @@ public final class DhGroundClient {
 			int c = cover(e.getKey(), wanted);
 			DhGroundShown s = e.getValue();
 			if (c < 0 || s.state == DhGroundShown.SHOWN && c == 0) continue;
-			away(s);
+			away(e.getKey(), s);
 			it.remove();
 			replaced++;
 		}
@@ -293,7 +369,12 @@ public final class DhGroundClient {
 	/** Is this tile drawn (or has real ground)? */
 	private static boolean ready(long key) {
 		DhGroundShown s = TILES.get(key);
-		return s != null && (s.state == DhGroundShown.SHOWN || s.state == DhGroundShown.REAL);
+		if (s == null) return false;
+		if (s.state == DhGroundShown.REAL) return true;
+		if (s.state != DhGroundShown.SHOWN) return false;
+		// (in a block whose group is still to be made anew: not on the screen yet)
+		DhGroundQuad q = s.group >= 0 ? QUADS.get(quad(key)) : null;
+		return s.group < 0 || q != null && !q.dirty && !q.building;
 	}
 
 	/** Is the place of this tile covered by wanted tiles of other tiers: 1 all drawn, 0 not all drawn yet, -1 not (wholly) covered. */
@@ -327,14 +408,14 @@ public final class DhGroundClient {
 			DhGroundShown s = e.getValue();
 			double away = DhGroundLane.far(e.getKey(), x, z);
 			if (away > far) {
-				away(s);
+				away(e.getKey(), s);
 				it.remove();
 				continue;
 			}
 			if (s.state != DhGroundShown.SHOWN) continue;
 			if (away <= near && chunks(e.getKey())) {
 				chunksThere++;
-				away(s);
+				away(e.getKey(), s);
 				s.to(DhGroundShown.REAL, now);
 			} else if (now - s.looked > LOOK_AGAIN) {
 				int at = n < LOOK_A_SWEEP ? n++ : -1;
@@ -421,19 +502,17 @@ public final class DhGroundClient {
 					int id = t.biomes[i];
 					looks[i] = LOOKS.computeIfAbsent(id, k -> DhGroundLook.of(biomes, k));
 				}
-				long group = DhGroundDraw.show(dh, t, looks);
-				// (everything was dropped while it was being made: taken away at once, by the handle it was made with)
-				if (g != generation) {
-					if (group >= 0 && !DhGroundDraw.remove(dh, group)) goneWithWorld.incrementAndGet();
-					return;
-				}
-				DONE.add(new long[] {t.key(), 1, group, g});
+				// (only the boxes: they are drawn with their block's group, see regroup)
+				BUILT.add(new Object[] {t.key(), DhGroundDraw.boxes(t, looks), g});
 			});
 		}
 	}
 
-	private static void away(DhGroundShown s) {
-		if (s.group >= 0) remove(s.group);
+	private static void away(long key, DhGroundShown s) {
+		if (s.group >= 0) {
+			DhGroundQuad q = QUADS.get(quad(key));
+			if (q != null && q.boxes.remove(key) != null) q.dirty = true;
+		}
 		s.group = -1;
 		s.tile = null;
 	}
@@ -459,12 +538,15 @@ public final class DhGroundClient {
 	private static void drop() {
 		// (through the handle of the world that is being left: Distant Horizons may have let go of that world already, and of everything drawn in it)
 		Object was = dhLevel;
-		for (DhGroundShown s : TILES.values()) {
-			if (s.group >= 0) {
+		// (DH-B2-P2 render: what is drawn is the blocks' groups; a block being made anew comes back with the old generation and is taken away then)
+		for (DhGroundQuad q : QUADS.values()) {
+			if (q.group >= 0) {
 				takenAway++;
-				stale(was, s.group);
+				stale(was, q.group);
 			}
 		}
+		QUADS.clear();
+		BUILT.clear();
 		TILES.clear();
 		// (what was finished but not yet taken note of: boxes among it are taken away too)
 		long[] d;
@@ -479,6 +561,12 @@ public final class DhGroundClient {
 		generation++;
 		level = null;
 		dhLevel = null;
+	}
+
+	private static int groups() {
+		int n = 0;
+		for (DhGroundQuad q : QUADS.values()) if (q.group >= 0) n++;
+		return n;
 	}
 
 	/** DH-B2-P0: one line in the log every ten seconds, while flying fast or while anything was asked or drawn. */
@@ -500,8 +588,8 @@ public final class DhGroundClient {
 		}
 		double[] r = RATE.perSecond();
 		String why = level != null && level.dimensionType().hasCeiling() ? "; a world with a roof: nothing asked" : QUIET.quiet(now) ? "; not asking: no answers (or none with ground) for 10 s" : "";
-		RadarAddonMod.LOGGER.info(String.format(Locale.ROOT, "[DhGround] %.0f b/s; a second over 10 s: asked %.1f, answered %.1f, drawn %.1f, taken away %.1f, DH had terrain %.1f; now drawn %d (by tier %d/%d/%d), owed by the server %d; silent %d times; DH gave up %d; DH-known %.0f%%%s",
-			MOTION.speed(), r[0], r[1], r[2], r[3], r[4], shown, byTier[0], byTier[1], byTier[2], owed, QUIET.silences, lookGivenUp, known * 100, why));
+		RadarAddonMod.LOGGER.info(String.format(Locale.ROOT, "[DhGround] %.0f b/s; a second over 10 s: asked %.1f, answered %.1f, drawn %.1f, taken away %.1f, DH had terrain %.1f; now drawn %d (by tier %d/%d/%d) in %d groups, owed by the server %d; groups made anew %d (held back, frames low %d); silent %d times; DH gave up %d; DH-known %.0f%%%s",
+			MOTION.speed(), r[0], r[1], r[2], r[3], r[4], shown, byTier[0], byTier[1], byTier[2], groups(), owed, rebuilt, heldBackLowFps, QUIET.silences, lookGivenUp, known * 100, why));
 	}
 
 	@SubscribeEvent
@@ -528,7 +616,7 @@ public final class DhGroundClient {
 		String p = DhGroundDraw.problem();
 		if (level != null && level.dimensionType().hasCeiling()) p = "a world with a roof: nothing is asked here" + (p.isEmpty() ? "" : "; " + p);
 		else if (QUIET.quiet(System.nanoTime())) p = "the server answered nothing for " + DhGroundQuiet.WINDOW / 1_000_000_000L + " s, or nothing with ground in it: not asking for " + DhGroundQuiet.QUIET / 1_000_000_000L + " s" + (p.isEmpty() ? "" : "; " + p);
-		return String.format(Locale.ROOT, "[DhGround] %s; %.0f blocks a second (from %d on); tiles now: drawn %d, without ground %d, real ground there %d, asked of the server %d, to be asked %d, being looked at %d, being made %d; in all: drawn %d, taken away %d (Distant Horizons would not %d times; %d had gone with their world), asked %d, answered %d (%d with no ground), failed %d; Distant Horizons had terrain of its own %d times, none %d, could not say %d (gave up waiting %d times); chunks were there %d times; land Distant Horizons knows %.0f%%; drawn by tier (128/256/512) %d/%d/%d, replaced by another tier %d; lane %.1f/%.1f/%.1f km ahead%s",
-			dhLevel == null ? "waiting for Distant Horizons" : "on", MOTION.speed(), DhGroundConfig.minSpeed(), n[DhGroundShown.SHOWN], bare, n[DhGroundShown.REAL], n[DhGroundShown.ASKED], n[DhGroundShown.WANTED], lookingNow, n[DhGroundShown.BUILDING], drawn, takenAway, notTakenAway.get(), goneWithWorld.get(), asked, answered, nothing, failed, dhHas, dhHasNot, dhUnknown, lookGivenUp, chunksThere, known * 100, byTier[0], byTier[1], byTier[2], replaced, DhGroundConfig.tierAhead(0) / 1000, DhGroundConfig.tierAhead(1) / 1000, DhGroundConfig.tierAhead(2) / 1000, p.isEmpty() ? "" : "; " + p);
+		return String.format(Locale.ROOT, "[DhGround] %s; %.0f blocks a second (from %d on); tiles now: drawn %d, without ground %d, real ground there %d, asked of the server %d, to be asked %d, being looked at %d, being made %d; in all: drawn %d, taken away %d (Distant Horizons would not %d times; %d had gone with their world), asked %d, answered %d (%d with no ground), failed %d; Distant Horizons had terrain of its own %d times, none %d, could not say %d (gave up waiting %d times); chunks were there %d times; land Distant Horizons knows %.0f%%; drawn by tier (128/256/512) %d/%d/%d, replaced by another tier %d; groups %d (made anew %d, held back while frames were low %d); lane %.1f/%.1f/%.1f km ahead%s",
+			dhLevel == null ? "waiting for Distant Horizons" : "on", MOTION.speed(), DhGroundConfig.minSpeed(), n[DhGroundShown.SHOWN], bare, n[DhGroundShown.REAL], n[DhGroundShown.ASKED], n[DhGroundShown.WANTED], lookingNow, n[DhGroundShown.BUILDING], drawn, takenAway, notTakenAway.get(), goneWithWorld.get(), asked, answered, nothing, failed, dhHas, dhHasNot, dhUnknown, lookGivenUp, chunksThere, known * 100, byTier[0], byTier[1], byTier[2], replaced, groups(), rebuilt, heldBackLowFps, DhGroundConfig.tierAhead(0) / 1000, DhGroundConfig.tierAhead(1) / 1000, DhGroundConfig.tierAhead(2) / 1000, p.isEmpty() ? "" : "; " + p);
 	}
 }

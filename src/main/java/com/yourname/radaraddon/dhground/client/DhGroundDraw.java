@@ -107,8 +107,9 @@ public final class DhGroundDraw {
 	/** Nothing of this tile has ground: there is nothing to draw, and no group was made. */
 	public static final long NOTHING = -2;
 
-	/** Has Distant Horizons draw this tile; the group's number, -1 when it could not, {@link #NOTHING} when the tile has no ground. Any thread. */
-	public static long show(Object level, DhGroundTile t, DhGroundLook[] looks) {
+	/** DH-B2-P2 render: this tile's boxes (Distant Horizons' objects, not drawn yet); empty when it has no ground, null when they could not be made. Any thread. */
+	public static List<Object> boxes(DhGroundTile t, DhGroundLook[] looks) {
+		if (!usable()) return null;
 		try {
 			int n = DhGroundTile.N, cell = t.cell(), x0 = t.tx * t.size(), z0 = t.tz * t.size();
 			List<Object> boxes = new ArrayList<>(n * n);
@@ -132,14 +133,23 @@ public final class DhGroundDraw {
 					boxes.add(box.newInstance(vec.newInstance((double) x, (double) foot, (double) z), vec.newInstance((double) (x + cell), (double) top, (double) (z + cell)), new Color(rgb), material(m)));
 				}
 			}
-			if (boxes.isEmpty()) return NOTHING;
-			Object group = createGroup.invoke(factory.get(null), "radaraddon:rough_ground_" + t.tier + "_" + t.tx + "_" + t.tz, boxes);
+			return boxes;
+		} catch (Throwable error) {
+			problem = "Distant Horizons would not make the boxes of a tile (" + (error.getCause() != null ? error.getCause() : error) + ")";
+			return null;
+		}
+	}
+
+	/** Has Distant Horizons draw these boxes as one group; its number, -1 when it could not. Any thread. */
+	public static long group(Object level, String name, List<Object> boxes) {
+		try {
+			Object group = createGroup.invoke(factory.get(null), name, boxes);
 			skyLight.invoke(group, 15);
 			blockLight.invoke(group, 0);
 			add.invoke(register.invoke(level), group);
 			return (Long) id.invoke(group);
 		} catch (Throwable error) {
-			problem = "Distant Horizons would not draw a tile (" + (error.getCause() != null ? error.getCause() : error) + ")";
+			problem = "Distant Horizons would not draw a group (" + (error.getCause() != null ? error.getCause() : error) + ")";
 			return -1;
 		}
 	}
