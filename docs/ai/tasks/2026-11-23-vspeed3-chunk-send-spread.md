@@ -1,6 +1,6 @@
 # VSPEED-3 高速飞进已加载区：区块发送分摊
 
-- 状态：修后待复核（Fable 11-23 修后合；必修/必补已改，台架已跑）
+- 状态：已审可合（Fable 11-23 复核 23abe021c 通过）
 - 来源：[PL-025](2026-11-23-pl025-speed-dh-four-issues.md) 第 5 段 VSPEED-3 草稿（方案 a）；用户 11-23“基地卡、野地不卡”
 - 执行：Claude Opus 5.5（实现会话）｜审查：Fable（AIRC 会话 session_01AcTM7RwTmU4xiUJQxVQZV1）
 - 基线：`integrate-20261014@950c02a1`｜分支：`feat/vspeed3-send-spread`｜不部署
@@ -37,6 +37,7 @@
   Mixin 织上（`handler$…$radaraddon$spreadSends` 可见、计数 >0）；积压最多约 200–300，到达后 12–51 tick（视距 16：约 7 s）清空。TPS 受同机其他进程干扰，只作旁证。
 - C2ME（c2meF 0.2.0+alpha.12）同在：能加载、无冲突、无缺块；进基地边缘有 5 tick 达 11 块，多出来的不是待发表发的（原版就绪路径），关掉本功能时同处 11–19 块。
 - 未跑：VS 船、Chunk Sending 同在（jar 不入库）、多人。
+- 注意：用户现装 Chunk Sending，本功能在其实机上处于让位状态，**用户不会看到本卡效果**，不可写成“已解决掉帧”。C2ME 下边缘 11 块是原版 `prepareTickingChunk` 直发，不归本卡。
 - 用户实机（运行待验）：按 PL-025 ①–④ 复测；高速飞进基地最低帧 ≥ 慢速飞进同处的 70%；`/radar_vsahead` 的“most sent in a tick”应 ≤ 6 + 脚下。
 
 ## 4 风险
