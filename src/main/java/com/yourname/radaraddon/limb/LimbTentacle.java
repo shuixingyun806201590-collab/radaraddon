@@ -48,6 +48,8 @@ public final class LimbTentacle {
 	 * pushed at the force cap until the walker rolled over.)
 	 */
 	public static final double BRACE_PRESS = 2.0, HANG_SLACK = 0.15;
+	/** LIMB-PHYS card §12-1: the held-ship claw's aim at most this far a tick (blocks), times LimbTentacleJoin#pace. */
+	public static final double JOIN_STEP = 0.5;
 	/** A brace's contact: the claw this near the ground's point (blocks). */
 	public static final double BRACE_TOUCH = 0.5;
 	/** LIMB-10 D: ships - grab, carry, slam, sting. */
@@ -150,6 +152,9 @@ public final class LimbTentacle {
 	private LimbStationSettings set = LimbStationSettings.DEFAULT;
 	@Nullable
 	private Vec3 shipLocal, stingDir;
+	/** LIMB-PHYS card §12-1: the claw's aim while it holds a ship through LimbTentacleJoin, paced by the load (null: none). */
+	@Nullable
+	private Vec3 joinAim;
 	private boolean lift, swarm, autoSlam;
 	/** LIMB-12: where the hull's target pose puts this arm's base (world; null: not yet gripping) and how many grips share it. */
 	@Nullable
@@ -290,6 +295,7 @@ public final class LimbTentacle {
 	public void placeShip(Vec3 at, @Nullable ServerPlayer driver) {
 		driverId = driver == null ? driverId : driver.getUUID();
 		task = TASK_SHIPHOLD;
+		joinAim = null;
 		point = at;
 		stageTicks = 0;
 	}
@@ -369,6 +375,7 @@ public final class LimbTentacle {
 		task = TASK_NONE;
 		shipId = -1L;
 		liftLocal = null;
+		joinAim = null;
 		claw(true);
 		rest();
 	}
@@ -974,6 +981,7 @@ public final class LimbTentacle {
 			claw(true);
 			if (grip.distanceTo(at) < 0.9) {
 				task = TASK_SHIPHOLD;
+				joinAim = null;
 				stage = 0;
 				stageTicks = 0;
 				claw(false);
@@ -1005,7 +1013,16 @@ public final class LimbTentacle {
 			// lifted slowly, or pinned where it was; LIMB-14c: the held ship heavier - the claw stays on it and the hull is the one
 			// lifted (publishShipHold)
 			holdMode = holdMode(level, ship, target, pos);
-			aim(lift && carry != null && holdMode != HOLD_LIFTED ? carry : at, null, lift ? SPEED * 0.4 : SPEED);
+			Vec3 want = lift && carry != null && holdMode != HOLD_LIFTED ? carry : at;
+			if (LimbTentacleJoin.ON && want != null && grip != null) {
+				// LIMB-PHYS card §12-1: the arm waits for its load - the aim moves at most JOIN_STEP a tick, less as the hold stretches
+				Vec3 from = joinAim != null ? joinAim : grip;
+				Vec3 d = want.subtract(from);
+				double most = JOIN_STEP * LimbTentacleJoin.pace(level, pos);
+				joinAim = d.length() > most ? from.add(d.normalize().scale(most)) : want;
+				want = joinAim;
+			}
+			aim(want, null, lift ? SPEED * 0.4 : SPEED);
 			return;
 		}
 		// slamming: up, then down onto the ground below; each landing damages the target's blocks there

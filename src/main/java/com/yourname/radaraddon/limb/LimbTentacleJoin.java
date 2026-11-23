@@ -16,15 +16,19 @@ import net.minecraft.world.phys.Vec3;
  * the held point, solved each physics substep on both ships, equal and opposite. The main thread publishes each tick
  * (VsGrabSpec): the claw point (at most {@link #STEP_MAX} on a tick) and its speed against the hull, the held point, the
  * rope's length - the real distance when it took hold, down to {@link #SLACK} over {@link #RAMP_TICKS} - and the force cap
- * (the lighter ship × {@link #CAP_ACCEL}, shared by every tentacle on that ship). It lets go ({@link Result#BROKEN}) after
- * {@link #BREAK_TICKS} ticks over the length + {@link #BREAK_OVER}, or either ship over {@link #BREAK_SPEED} /
- * {@link #BREAK_SPIN}. No renewal for 2 s: the physics drops it. Not on the own ship, not from the ground (the old HANG
+ * (min(the HANG rope's cap, the lighter ship × {@link #CAP_ACCEL}), shared by every tentacle on that ship). The arm waits
+ * for its load ({@link #pace}: card §12-1). It lets go ({@link Result#BROKEN}) after {@link #BREAK_TICKS} ticks stretched
+ * over {@link #BREAK_OVER} and not closing in (not in the first {@link #GRACE_TICKS}), or either ship over
+ * {@link #BREAK_SPEED} / {@link #BREAK_SPIN}. No renewal for 2 s: the physics drops it. Not on the own ship, not from the ground (the old HANG
  * there). Server thread; nothing saved. Top-level class.
  */
 public final class LimbTentacleJoin {
 	public static final boolean ON = "join".equalsIgnoreCase(System.getProperty("radaraddon.limbPhys", ""));
-	public static final double SLACK = 0.2, STEP_MAX = 0.5, CAP_ACCEL = 30.0, BREAK_OVER = 1.5, BREAK_SPEED = 60.0, BREAK_SPIN = 6.0;
-	public static final int RAMP_TICKS = 10, BREAK_TICKS = 10;
+	public static final double SLACK = 0.2, STEP_MAX = 0.5, CAP_ACCEL = 40.0, BREAK_OVER = 3.0, BREAK_SPEED = 60.0, BREAK_SPIN = 6.0;
+	/** Card §12-1: stretched up to PACE_FREE the arm moves freely, slower to PACE_STOP, past it its claw's aim stands. */
+	public static final double PACE_FREE = 0.5, PACE_STOP = 2.0;
+	public static final int RAMP_TICKS = 10, BREAK_TICKS = 20, GRACE_TICKS = 20;
+	private static final double G = 9.81;
 
 	/** What a tick's hold came to. */
 	public enum Result { HELD, NOT_MINE, BROKEN }
@@ -35,6 +39,8 @@ public final class LimbTentacleJoin {
 		final double from;
 		Vec3 claw;
 		int over;
+		double stretch, lastStretch = Double.NaN;
+		boolean capSaid;
 
 		Hold(long holder, long target, long start, double from, Vec3 claw) {
 			this.holder = holder;
@@ -74,7 +80,12 @@ public final class LimbTentacleJoin {
 		// the hold's own checks on the last physics step: stretched too long, either ship too fast
 		double[] last = ind.last(key);
 		if (last != null) {
-			h.over = last[0] > length(h, now) + BREAK_OVER ? h.over + 1 : 0;
+			double st = last[0] - length(h, now);
+			// over BREAK_OVER and not closing in (a shrinking stretch is the load coming: wait), not in the first GRACE_TICKS
+			boolean closing = Double.isFinite(h.lastStretch) && st < h.lastStretch - 0.01;
+			h.over = now - h.start >= GRACE_TICKS && st > BREAK_OVER && !closing ? h.over + 1 : 0;
+			h.lastStretch = st;
+			h.stretch = Math.max(0.0, st);
 			if (h.over >= BREAK_TICKS || last[2] > BREAK_SPEED || last[4] > BREAK_SPEED || last[3] > BREAK_SPIN || last[5] > BREAK_SPIN) {
 				com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[LIMB-PHYS] hold at {} let go: distance {} (rope {}), speeds {} / {} m/s, spins {} / {} rad/s",
 						base.toShortString(), last[0], length(h, now), last[2], last[4], last[3], last[5]);
@@ -93,9 +104,31 @@ public final class LimbTentacleJoin {
 		}
 		double ma = VsPhysics.inertiaMassOrNaN(own), mb = VsPhysics.inertiaMassOrNaN(target);
 		double lighter = Double.isFinite(ma) && Double.isFinite(mb) ? Math.min(ma, mb) : Double.isFinite(mb) ? mb : 1.0e4;
-		double cap = lighter * CAP_ACCEL / Math.max(1, share);
+		// card §12-2: min(the HANG rope's cap - LimbTentacleAnchor LIFT_LIGHTER of the held one's weight when it is the lighter,
+		// PAIR_HEAVIER when the heavier -, the lighter × CAP_ACCEL); which one binds said once per hold
+		double hang = Double.isFinite(mb) ? (Double.isFinite(ma) && mb > ma ? LimbTentacleAnchor.PAIR_HEAVIER : LimbTentacleAnchor.LIFT_LIGHTER) * mb * G : Double.POSITIVE_INFINITY;
+		double own40 = lighter * CAP_ACCEL;
+		double cap = Math.min(hang, own40) / Math.max(1, share);
+		if (!h.capSaid) {
+			h.capSaid = true;
+			com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[LIMB-PHYS] hold at {} cap {} N: HANG {} N, lighter x {} = {} N ({} binds), masses {} / {} kg, share {}",
+					base.toShortString(), Math.round(cap), Math.round(hang), CAP_ACCEL, Math.round(own40), hang < own40 ? "HANG" : "mass", Math.round(ma), Math.round(mb), share);
+		}
 		ind.put(key, new VsGrabSpec(b, claw.x, claw.y, claw.z, v.x, v.y, v.z, heldLocal.x, heldLocal.y, heldLocal.z, length(h, now), cap, System.nanoTime()));
 		return Result.HELD;
+	}
+
+	/**
+	 * Card §12-1: the share of its speed the claw's aim may move at for the hold at {@code base} - 1 while stretched up to
+	 * {@link #PACE_FREE}, down to 0 at {@link #PACE_STOP} and past it (the aim waits for the load); 1 with no hold.
+	 */
+	static double pace(ServerLevel level, BlockPos base) {
+		Map<Long, Hold> m = HOLDS.get(level);
+		Hold h = m == null ? null : m.get(base.asLong());
+		if (h == null) {
+			return 1.0;
+		}
+		return Math.max(0.0, Math.min(1.0, (PACE_STOP - h.stretch) / (PACE_STOP - PACE_FREE)));
 	}
 
 	/** The rope's length now: from the distance when it took hold down to SLACK over RAMP_TICKS. */

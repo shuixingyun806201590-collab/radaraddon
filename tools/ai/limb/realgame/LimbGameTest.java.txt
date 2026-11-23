@@ -2681,6 +2681,122 @@ public final class LimbGameTest {
 		return new Vec3(yard.x - c.x(), yard.y - c.y(), yard.z - c.z());
 	}
 
+	private static ServerShip mA, mB, mC, mD;
+	private static Vec3 mPa, mPb;
+	private static double[] mP0;
+	private static long mT0 = Long.MAX_VALUE, mT1 = Long.MAX_VALUE;
+
+	/** Total momentum of the held pair (A, B) and the control pair (C, D, no hold): {Px, Py, Pz, Cx, Cy, Cz, pAx, pAy, pAz}. */
+	private static double[] mMomentum() {
+		double[] r = new double[9];
+		ServerShip[] s = {mA, mB, mC, mD};
+		for (int i = 0; i < 4; i++) {
+			double m = s[i].getInertiaData().getMass();
+			org.joml.Vector3dc v = s[i].getVelocity();
+			int o = i < 2 ? 0 : 3;
+			r[o] += m * v.x();
+			r[o + 1] += m * v.y();
+			r[o + 2] += m * v.z();
+			if (i == 0) {
+				r[6] = m * v.x();
+				r[7] = m * v.y();
+				r[8] = m * v.z();
+			}
+		}
+		return r;
+	}
+
+	/**
+	 * LIMB-PHYS card §12: two ships in free fall held by a path-B hold (VsGrabInducer on A, pulling B in from 9 to a 6 rope),
+	 * beside an unheld pair of the same two boxes: the held pair's total momentum changes as the unheld pair's does (gravity),
+	 * the hold's own share under 1% of the momentum it moved into A.
+	 */
+	private static boolean momentumScene(IntegratedServer server, double t, int k) {
+		ServerLevel level = server.overworld();
+		int x0 = 420, z0 = 320;
+		if (k == 0) {
+			// run alone the game can sit on its pause screen / loading overlay (game time stood still): no physics to check
+			// the player there first: ships spawned in chunks still loading stood frozen in the air (run 4)
+			camera(x0 + 4, -40, z0 - 18, x0 + 5, -50, z0 + 1);
+			if (!wait(t, 10.0)) return true;
+			net.minecraft.client.Minecraft.getInstance().options.pauseOnLostFocus = false;
+			if (net.minecraft.client.Minecraft.getInstance().screen != null) net.minecraft.client.Minecraft.getInstance().setScreen(null);
+			server.execute(() -> {
+				level.getChunk(x0 >> 4, z0 >> 4);
+				int g = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0) + 30;
+				mA = vShip(level, new BlockPos(x0, g, z0), 3, 2, 3, Blocks.IRON_BLOCK.defaultBlockState(), false);
+				mB = vShip(level, new BlockPos(x0 + 9, g, z0), 3, 2, 3, Blocks.OAK_PLANKS.defaultBlockState(), false);
+				mC = vShip(level, new BlockPos(x0, g, z0 + 8), 3, 2, 3, Blocks.IRON_BLOCK.defaultBlockState(), false);
+				mD = vShip(level, new BlockPos(x0 + 9, g, z0 + 8), 3, 2, 3, Blocks.OAK_PLANKS.defaultBlockState(), false);
+				mP0 = null;
+				mT0 = level.getGameTime();
+				mT1 = Long.MAX_VALUE;
+			});
+			return true;
+		}
+		if (k == 1) {
+			// game ticks, not seconds (the container's server runs far behind): the ships' physics started and falling
+			if (!wait(t, 0.3)) return true;
+			if (server.overworld().getGameTime() - mT0 < 10) {
+				nextAt = t + 0.2;
+				return true;
+			}
+			server.execute(() -> {
+				if (mA == null || mB == null || mC == null || mD == null) return;
+				org.joml.Vector3dc ca = mA.getTransform().getPositionInShip(), cb = mB.getTransform().getPositionInShip();
+				mPa = new Vec3(ca.x(), ca.y(), ca.z());
+				mPb = new Vec3(cb.x(), cb.y(), cb.z());
+				mP0 = mMomentum();
+				double ma = mA.getInertiaData().getMass(), mb = mB.getInertiaData().getMass();
+				com.yourname.radaraddon.vs2.VsGrabInducer ind = com.yourname.radaraddon.vs2.VsPhysics.grabController(mA);
+				if (ind != null) {
+					ind.put(9001L, new com.yourname.radaraddon.vs2.VsGrabSpec(mB.getId(), mPa.x, mPa.y, mPa.z, 0, 0, 0, mPb.x, mPb.y, mPb.z, 6.0,
+							Math.min(ma, mb) * 40.0, System.nanoTime()));
+				}
+				mT1 = level.getGameTime();
+				say(String.format(Locale.ROOT, "M hold %s at t %d, masses %.0f / %.0f kg, distance %.2f", ind != null, mT1, ma, mb, mWorld(mA, mPa).distanceTo(mWorld(mB, mPb))));
+			});
+			return true;
+		}
+		if (!wait(t, 0.2) || server.overworld().getGameTime() - mT1 < 20) {
+			if (nextAt < 0) nextAt = t + 0.2;
+			server.execute(() -> {
+				if (mP0 == null || mA == null) return;
+				com.yourname.radaraddon.vs2.VsGrabInducer ind = com.yourname.radaraddon.vs2.VsPhysics.grabController(mA);
+				double[] l = ind == null ? null : ind.last(9001L);
+				Vec3 a = mWorld(mA, mPa), b = mWorld(mB, mPb);
+				say(String.format(Locale.ROOT, "M trace paused " + net.minecraft.client.Minecraft.getInstance().isPaused() + " t %d A %.2f %.2f %.2f v %s B %.2f %.2f %.2f v %s C y %.2f last %s", level.getGameTime(), a.x, a.y, a.z, mA.getVelocity(),
+						b.x, b.y, b.z, mB.getVelocity(), mC.getTransform().getPositionInWorld().y(), l == null ? "-" : String.format(Locale.ROOT, "d %.2f f %.0f", l[0], l[1])));
+			});
+			return true;
+		}
+		server.execute(() -> {
+			if (mP0 == null) return;
+			com.yourname.radaraddon.vs2.VsGrabInducer ind = com.yourname.radaraddon.vs2.VsPhysics.grabController(mA);
+			double[] p1 = mMomentum(), last = ind == null ? null : ind.last(9001L);
+			if (ind != null) ind.put(9001L, null);
+			double mh = mA.getInertiaData().getMass() + mB.getInertiaData().getMass(), mc = mC.getInertiaData().getMass() + mD.getInertiaData().getMass();
+			double[] res = new double[3], ex = new double[3];
+			for (int i = 0; i < 3; i++) {
+				double gi = (p1[3 + i] - mP0[3 + i]) / mc;   // the unheld pair: what falling did to each kg
+				res[i] = (p1[i] - mP0[i]) - mh * gi;
+				ex[i] = (p1[6 + i] - mP0[6 + i]) - mA.getInertiaData().getMass() * gi;
+			}
+			double r = Math.sqrt(res[0] * res[0] + res[1] * res[1] + res[2] * res[2]), e = Math.sqrt(ex[0] * ex[0] + ex[1] * ex[1] + ex[2] * ex[2]);
+			double dist = mWorld(mA, mPa).distanceTo(mWorld(mB, mPb));
+			say(String.format(Locale.ROOT, "M momentum: hold moved %.1f kg m/s into A, total change beyond falling %.2f (%.3f%%), distance %.2f, last %s", e, r,
+					e > 0 ? 100.0 * r / e : Double.NaN, dist, last == null ? "-" : String.format(Locale.ROOT, "d %.2f f %.0f", last[0], last[1])));
+			check(e > 100.0 && r < 0.01 * e, "M the hold moves both ships equal and opposite: the pair's momentum changes by falling only (< 1% of the exchange)");
+			mP0 = null;
+		});
+		return false;
+	}
+
+	private static Vec3 mWorld(ServerShip s, Vec3 local) {
+		org.joml.Vector3d w = s.getTransform().getShipToWorld().transformPosition(new org.joml.Vector3d(local.x, local.y, local.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+
 	private static boolean constraintScene(IntegratedServer server, double t, int s) {
 		ServerLevel level = server.overworld();
 		int v = s / 3, k = s % 3;
@@ -5586,6 +5702,15 @@ public final class LimbGameTest {
 				case 27 -> {
 					// LIMB-PHYS: a VS attachment constraint between two plain ships - does it pull, in which frame (scene C)
 					if (!SCENES.contains("C") || !constraintScene(server, t, sub)) {
+						sub = 0;
+						step++;
+					} else if (nextAt < 0) {
+						sub++;
+					}
+				}
+				case 28 -> {
+					// LIMB-PHYS card §12: momentum self-check of the path-B hold (scene M)
+					if (!SCENES.contains("M") || !momentumScene(server, t, sub)) {
 						sub = 0;
 						step++;
 					} else if (nextAt < 0) {
