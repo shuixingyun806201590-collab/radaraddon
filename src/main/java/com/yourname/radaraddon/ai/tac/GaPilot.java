@@ -76,6 +76,14 @@ public final class GaPilot {
 	long shotsAgm, rockets, gunRounds, flares;
 	/** JH-2 (`strike show`): this pass's rockets / gun rounds / S-25O, counted from its turn-in. */
 	long passRockets, passGun, passHeavy;
+	/**
+	 * PA-5 (user 11-23 "jh17的各种型号就是不攻击 每次都说没发射出去"): why a pass shot nothing, for GaSupport's "这一轮没打出去" report. Ticks the
+	 * planner asked to fire (passWant), weapon calls that then spawned nothing or found no lay (passFail), the nearest the target came
+	 * (passMinR) and how the pass ended. Reset when a pass starts.
+	 */
+	int passWant, passFail;
+	double passMinR = Double.MAX_VALUE;
+	String passEnd = "";
 
 	boolean blocked;
 	int breakSide = 1;
@@ -244,6 +252,8 @@ public final class GaPilot {
 		if (c.mode != was) note(l, c.mode.label + "：" + c.why);
 		passLog(l, p, wasPhase, c);
 		steering = TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.PROGRAM, c.dir.x, c.dir.y, c.dir.z, c.speed);
+		if (target != null && (GaFlight.busy(memory.phase) || memory.phase == GaMode.DIVE)) passMinR = Math.min(passMinR, target.dist);
+		if (c.fireRockets || c.fireGun || c.fireHeavy || c.fireBomb || c.fireJdam || c.fireNuke) passWant++;
 		if (c.fireAgm && agm.rounds > 0 && agmT != null) {
 			GaTarget second = agmT;
 			for (GaTarget g : seen) {
@@ -269,7 +279,7 @@ public final class GaPilot {
 				lastRocket = now;
 				rockets++;
 				passRockets++;
-			}
+			} else passFail++;
 		}
 		if (heavy && c.fireHeavy && c.heavyAt != null && heavyLeft > 0 && now - lastHeavy >= HEAVY_GAP) {
 			side = -side;
@@ -279,9 +289,12 @@ public final class GaPilot {
 				heavyShots++;
 				passHeavy++;
 				if (heavyLeft == 0) note(l, "S-25O 四发打完，" + (target == null ? "" : Math.round(target.dist) + " m"));
-			}
+			} else passFail++;
 		}
-		if (jdam && c.fireJdam && target != null && dropJdam(l, ship, target)) note(l, "抛投 JDAM → " + target.label() + "，" + Math.round(target.dist) + " m");
+		if (jdam && c.fireJdam && target != null) {
+			if (dropJdam(l, ship, target)) note(l, "抛投 JDAM → " + target.label() + "，" + Math.round(target.dist) + " m");
+			else passFail++;
+		}
 		trackJdams(l);
 		if (bomb && c.fireBomb && bombsLeft > 0) {
 			wing = -wing;
@@ -290,7 +303,7 @@ public final class GaPilot {
 				bombShots++;
 				if (bombsLeft == 0) note(l, (cbu ? "集束弹" + GaPlanner.CBU_STICK + "枚投完，" : "高阻炸弹六颗投完，") + Math.round(tp.agl) + " m 高，"
 						+ (target == null ? "" : target.label()));
-			}
+			} else passFail++;
 		}
 		boost(l, bomb && c.boost, own);
 		if (nuke && c.fireNuke && nukesLeft > 0) {
@@ -314,6 +327,7 @@ public final class GaPilot {
 			gunRounds += n;
 			passGun += n;
 		} else gun.rest();
+		if (c.fireGun && c.strikeAt != null && lay == null) passFail++;
 		if (c.flare) {
 			TacWeapons.flares(l, ship, shipId, own, nose);
 			flares++;
@@ -333,9 +347,19 @@ public final class GaPilot {
 					+ Math.round(Math.toDegrees(Math.atan2(above, rh))) + "°，目标偏机头 " + Math.round(Math.toDegrees(p.nose.flat().angle(relH)))
 					+ "°，速度 " + Math.round(p.vel.len()) + " m/s");
 			passRockets = passGun = passHeavy = 0;
+			passWant = passFail = 0;
+			passMinR = Double.MAX_VALUE;
+			passEnd = "";
 		} else if (wasPhase == GaMode.DIVE && memory.phase != GaMode.DIVE) {
+			passEnd = c.mode.label + "（" + c.why + "）";
 			note(l, "第 " + memory.passes + " 轮结束：火箭 " + passRockets + (heavy ? " S-25O " + passHeavy : "") + " 炮弹 " + passGun + "；" + c.mode.label + "（" + c.why + "）");
 		}
+	}
+
+	/** PA-5: why the last pass shot nothing (GaSupport's report): fire gate, failed spawns, nearest range, how it ended. */
+	String passWhy() {
+		String gate = passWant == 0 ? "开火条件一次都没满足" : "开火条件满足 " + passWant + " 刻、武器生成 / 瞄准失败 " + passFail + " 次";
+		return gate + (passMinR < Double.MAX_VALUE ? "，最近 " + Math.round(passMinR) + " m" : "，没有目标") + (passEnd.isEmpty() ? "" : "，结束：" + passEnd);
 	}
 
 	/** The nuke run is over: GaDriver removes the hull. */

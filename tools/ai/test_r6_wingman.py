@@ -124,7 +124,7 @@ stub(P + 'ai/tac/TacSense', '''final class TacSense {
  static TacV v(net.minecraft.world.phys.Vec3 a) { return new TacV(a.x, a.y, a.z); } }''')
 stub(P + 'ai/tac/GaPilot', '''final class GaPilot { final GaMemory memory = new GaMemory(); final GaAgmStock agm = new GaAgmStock();
  long shotsAgm, rockets, gunRounds, jdamShots, bombShots, heavyShots; GaTarget fixed, target; GaSupport support; GaCommand lastCmd; TacPicture last;
- static final double CRUISE = 55; }''')
+ String passWhy() { return "stand-in"; } static final double CRUISE = 55; }''')
 stub(P + 'ai/tac/TacPilot', '''final class TacPilot { static final int FAR_ROUNDS = 4, CLOSE_ROUNDS = 4; final TacMemory memory = new TacMemory();
  int far, close; long shotsFar, shotsClose, gunRounds, targetId; TacPicture last; TacCommand lastCmd; GaSupport support; }''')
 stub(P + 'ai/tac/HeliPlanner', '''final class HeliPlanner { static final int KIND_GUN = 0, KIND_AGM = 1, KIND_AA = 2, KIND_RK = 3;
