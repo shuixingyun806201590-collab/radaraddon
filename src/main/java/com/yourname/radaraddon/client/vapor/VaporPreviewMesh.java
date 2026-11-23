@@ -11,11 +11,11 @@ import org.joml.Matrix4f;
  * vertex below {@link #PACK_MIN_ALPHA} is left out (BSL lifts low alpha). One reused instance; render thread only.
  */
 public final class VaporPreviewMesh {
-	static final float LIFT = .06f, LEAD_ALPHA = .62f, PACK_MIN_ALPHA = .12f, TRAIL_ALPHA = .55f, PUFF_ALPHA = .32f, SHEET_TAIL = .7f;
+	static final float LIFT = .06f, LEAD_ALPHA = .7f, PACK_MIN_ALPHA = .12f, TRAIL_ALPHA = .75f, PUFF_ALPHA = .42f, SHEET_TAIL = .7f;
 	/** Blocks of width per block of distance that keep a tip line about a pixel wide (70° fov at 720 lines). */
 	static final double MIN_PIXEL = .0022;
 	static final int SHEET_STEPS = 6;
-	static final float[] LAYER_ALPHA = {1f, .55f, .3f}, LAYER_LIFT = {0f, .5f, 1f};
+	static final float[] LAYER_ALPHA = {1f, .6f, .4f}, LAYER_LIFT = {0f, .5f, 1f};
 	private static final VaporPreviewMesh INSTANCE = new VaporPreviewMesh();
 
 	private VertexConsumer out;
@@ -85,10 +85,10 @@ public final class VaporPreviewMesh {
 						float c0 = lead + (end - lead) * f0, c1 = lead + (end - lead) * f1;
 						float al0 = a0 * spanFade * layerAlpha * profile(f0), al1 = a0 * spanFade * layerAlpha * profile(f1);
 						if (pack && (al0 < PACK_MIN_ALPHA || al1 < PACK_MIN_ALPHA)) break;
-						float h0 = height(c0, lead, trail, tLead, tTrail) + LIFT + thickness(f0) * LAYER_LIFT[layer];
-						float h1 = height(c1, lead, trail, tLead, tTrail) + LIFT + thickness(f1) * LAYER_LIFT[layer];
-						float v0 = Math.abs(c0 - lead) / 3f - flow + vOff, v1 = Math.abs(c1 - lead) / 3f - flow + vOff;
-						float u0 = s0 / 3f + layer * .21f, u1 = s1 / 3f + layer * .21f;
+						float h0 = height(c0, lead, trail, tLead, tTrail) + LIFT + thickness(f0, chord) * LAYER_LIFT[layer];
+						float h1 = height(c1, lead, trail, tLead, tTrail) + LIFT + thickness(f1, chord) * LAYER_LIFT[layer];
+						float v0 = Math.abs(c0 - lead) / 6f - flow + vOff, v1 = Math.abs(c1 - lead) / 6f - flow + vOff;
+						float u0 = s0 / 2f + layer * .21f, u1 = s1 / 2f + layer * .21f;
 						tex(g, h0, c0, s0, u0, v0, al0);
 						tex(g, h0, c0, s1, u1, v0, al0);
 						tex(g, h1, c1, s1, u1, v1, al1);
@@ -104,35 +104,42 @@ public final class VaporPreviewMesh {
 		return (float) Math.pow(1 - f, 1.4);
 	}
 
-	/** Sheet thickness along it, blocks. */
-	static float thickness(float f) {
-		return .15f + .65f * f;
+	/** Sheet thickness at fraction {@code f} along it, blocks: thin at the leading edge, up to 0.45 chord (capped) at the tail. */
+	static float thickness(float f, float chord) {
+		return .15f + Math.min(2.5f, .45f * chord) * f;
 	}
 
 	/**
-	 * VAPOR-2 trailing-edge puffs (puff texture): every other strip sheds a camera-facing soft puff that drifts back from the
-	 * trailing edge, grows and fades, on a cycle of about a second; seeded per strip so they do not pulse together.
+	 * VAPOR-2 volume puffs (puff texture): camera-facing soft puffs spread through the sheet's volume so it reads as fog, not a
+	 * coat, from any side. Per strip three puffs ride back from the leading edge past the tail on a cycle of about 1.2 s (seeded
+	 * per strip so they do not pulse together), rising through the local thickness and growing as they go; opacity follows the
+	 * sheet's front-dense profile.
 	 */
 	void puffs(WingGeometry g, int nose, float intensity, double time, Vec3 right, Vec3 up) {
 		float a0 = Math.min(1f, PUFF_ALPHA * intensity);
 		for (WingPanel panel : g.panels) {
 			if (panel == null) continue;
-			for (int si = 0; si < panel.strips.length; si += 2) {
+			int count = panel.strips.length;
+			for (int si = 0; si < count; si++) {
 				WingStrip st = panel.strips[si];
 				float lead = st.leading(nose), trail = st.trailing(nose), chord = st.chord();
-				float dir = Math.signum(trail - lead);
-				for (int j = 0; j < 2; j++) {
-					double phase = time * .9 + si * .618 + j * .5 + panel.side * .27;
+				float dir = Math.signum(trail - lead), end = trail + dir * SHEET_TAIL * chord * intensity;
+				float tLead = st.topLeading(nose), tTrail = st.topTrailing(nose);
+				float t = count <= 1 ? .5f : si / (float) (count - 1);
+				float spanFade = .45f + .55f * (float) Math.sin(Math.PI * (.12f + .76f * t));
+				for (int j = 0; j < 3; j++) {
+					double seed = si * .618 + panel.side * .27 + j / 3.0;
+					double phase = time / 1.2 + seed;
 					float f = (float) (phase - Math.floor(phase));
-					float c = trail + dir * (.2f + 1.1f * SHEET_TAIL * chord * intensity * f);
-					float h = st.topTrailing(nose) + LIFT + thickness(1) * .6f;
-					float alpha = a0 * (float) Math.sin(Math.PI * f);
+					float c = lead + (end - lead) * f;
+					float th = thickness(f, chord);
+					float h = height(c, lead, trail, tLead, tTrail) + LIFT + th * (.35f + .3f * (float) Math.sin(seed * 7.1));
+					float alpha = a0 * spanFade * profile(f * .85f) * Math.min(1f, f * 8f);
 					if (pack && alpha < PACK_MIN_ALPHA) continue;
-					float r = (.25f + .35f * chord * intensity) * (.6f + .6f * f);
-					toWorld(g, h, c, st.span + (float) Math.sin(phase * 2.3) * .3f, w);
+					float r = (.3f + .8f * th) * (.8f + .3f * (float) Math.sin(seed * 3.3));
+					toWorld(g, h, c, st.span + (float) Math.sin(seed * 5.7) * .35f, w);
 					double rx = right.x * r, ry = right.y * r, rz = right.z * r, ux = up.x * r, uy = up.y * r, uz = up.z * r;
-					float rot = (float) (phase * 1.3 % 4);
-					int q = (int) rot;
+					int q = (int) (seed * 4) & 3;
 					quadTex(w[0] - rx - ux, w[1] - ry - uy, w[2] - rz - uz, q, 0, alpha);
 					quadTex(w[0] + rx - ux, w[1] + ry - uy, w[2] + rz - uz, q, 1, alpha);
 					quadTex(w[0] + rx + ux, w[1] + ry + uy, w[2] + rz + uz, q, 2, alpha);
@@ -186,13 +193,13 @@ public final class VaporPreviewMesh {
 				toWorld(g, head.tip.top, head.tip.chord(nose), head.tip.span, w2);
 				x = w2[0]; y = w2[1]; z = w2[2];
 				int i = t.at(0);
-				width = .1f;
+				width = .2f;
 				alpha = TRAIL_ALPHA * t.alpha[i] * gain * .6f;
 				v = (float) (now * .05);
 			} else {
 				int i = t.at(k - (head != null ? 1 : 0));
 				float age = (float) Math.max(0, (now - t.time[i]) / 20.0), f = Math.min(1f, age / t.life[i]);
-				width = .15f + .75f * (float) Math.sqrt(f);
+				width = .25f + 1.15f * (float) Math.sqrt(f);
 				alpha = TRAIL_ALPHA * t.alpha[i] * gain * (float) Math.pow(1 - f, 1.2);
 				v = (float) (t.time[i] * .05);
 				double wob = Math.sin(t.time[i] * .9 + k * .4) * .12 * f;
