@@ -117,6 +117,8 @@ public final class LimbTentacle {
 	private double[] values;
 	/** LIMB-IK2 P0-A: this tentacle's ik2 solve (its guide while a candidate is taken over; not saved). */
 	private final LimbTentacleIK2 ik2 = new LimbTentacleIK2();
+	/** LIMB-IK2: this tick, the hull crawls (LimbCrawl) - the old ways throughout. */
+	private boolean crawlHull;
 	/** LIMB-IK2 P1-A: blocked / out-of-reach watch of the ik2 aim. */
 	private final LimbTentacleStuck stuck = new LimbTentacleStuck();
 	private double residual = Double.NaN;
@@ -501,11 +503,15 @@ public final class LimbTentacle {
 		set = LimbStation.settings(VsPhysics.shipId(ship), now);   // LIMB-11: the ship's station (swing, attack, stand-by pose)
 		claw += Math.max(-CLAW_STEP, Math.min(CLAW_STEP, clawWant - claw));
 		gripPrev = grip;
-		boolean ik2On = LimbTentacleConfig.ik2();
+		// LIMB-IK2 (integration 11-23): a hull that crawls (LimbCrawl) runs every arm the old way - solve, follower, no P1 -
+		// its planner was tuned on it (container L: ik2 stalled a leg in 3 of 5 runs, legacy 0 of 3); crawling under ik2: open
+		crawlHull = LimbCrawl.of(level, pos) != null;
+		be.legacyFollow(crawlHull);
+		boolean ik2On = LimbTentacleConfig.ik2() && !crawlHull;
 		double[][] pivots = ik2On ? new double[h.length][] : null;
 		gripLocal = LimbTentacleIK.forward(f2, h, s.values(), gripRest, pivots, null);
 		double[][] others = null;
-		boolean p1On = LimbTentacleConfig.p1();
+		boolean p1On = LimbTentacleConfig.p1() && !crawlHull;
 		if (p1On) {
 			// LIMB-IK2 P1-A: this arm where its joints are, for the others on the ship; theirs, to keep off
 			long shipId = VsPhysics.shipId(ship);
@@ -720,7 +726,7 @@ public final class LimbTentacle {
 				}
 				Vec3 c = e.getBoundingBox().getCenter();
 				// LIMB-IK2 P1-B: from further off, over the mob first (PRE_GRASP up), then down onto it - not straight through it
-				Vec3 aimAt = LimbTentacleConfig.p1() && grip != null && grip.distanceTo(c) > PRE_GRASP_FAR ? c.add(0.0, e.getBbHeight() * 0.5 + PRE_GRASP_UP, 0.0) : c;
+				Vec3 aimAt = LimbTentacleConfig.p1() && !crawlHull && grip != null && grip.distanceTo(c) > PRE_GRASP_FAR ? c.add(0.0, e.getBbHeight() * 0.5 + PRE_GRASP_UP, 0.0) : c;
 				aim(aimAt, null, grabSpeed(grip == null ? Double.POSITIVE_INFINITY : grip.distanceTo(c)));
 				claw(true);
 				if (grip != null && boxDistance(e.getBoundingBox(), grip) < GRAB_REACH) {
