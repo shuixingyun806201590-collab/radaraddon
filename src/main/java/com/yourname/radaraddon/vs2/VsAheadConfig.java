@@ -6,9 +6,10 @@ import net.minecraftforge.common.ForgeConfigSpec;
 public final class VsAheadConfig {
 	public static final String FILE = "radaraddon-vsahead.toml";
 	public static final ForgeConfigSpec SPEC;
-	private static final ForgeConfigSpec.BooleanValue TERRAIN, RIDERS, NO_NEW, COARSE;
+	private static final ForgeConfigSpec.BooleanValue TERRAIN, RIDERS, NO_NEW, COARSE, SPREAD;
 	private static final ForgeConfigSpec.DoubleValue ON_SPEED, SECONDS, MAX_AHEAD, RIDER_SPEED, NO_NEW_SPEED;
-	private static final ForgeConfigSpec.IntValue PER_TICK, THREADS, KEEP_TICKS, MARGIN;
+	private static final ForgeConfigSpec.IntValue PER_TICK, THREADS, KEEP_TICKS, MARGIN, SEND_PER_TICK;
+	private static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> YIELD_TO;
 
 	static {
 		ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -26,6 +27,9 @@ public final class VsAheadConfig {
 		NO_NEW = b.comment("A player carried too fast for the world to be made about it does not have new chunks generated for its view: only chunks that are already saved are loaded while it is that fast; what was left out is asked for as soon as it slows down. (At 200 m/s a view is left behind before one chunk of it is made, yet every chunk once asked for is made to the end all the same: the work piles up for as long as the flight lasts.) Needs terrainAhead and ridersDoNotWait.").define("noNewChunksWhileFast", true);
 		NO_NEW_SPEED = b.comment("Carried about this fast over the ground (m/s) counts for the above (a player from four fifths of it on: see riderSpeed); AI aircraft of this mod at least this fast ask for no new chunks either.").defineInRange("noNewChunksSpeed", 100.0, 30.0, 1000.0);
 		COARSE = b.comment("A player that fast is told to the game's chunk bookkeeping every few chunks instead of at every chunk border (the game works its player distances out anew over 65 x 65 chunks each time; with a dozen such players that alone took most of a tick). Its view is centred up to 2 chunks before or behind it meanwhile. Needs noNewChunksWhileFast.").define("fastPlayersPlacedCoarsely", true);
+		SPREAD = b.comment("VSPEED-3: chunks that come into the view of a player too fast for new chunks (and for 5 s after it slows down) are sent a few a tick, nearest first, instead of all at once (flying into a base, hundreds arrived in a second or two and the client's frames dropped to single digits). The chunks next to the player are always sent at once; which chunks one sees does not change, only when they are sent.").define("spreadChunkSends", true);
+		SEND_PER_TICK = b.comment("Chunks sent a tick to each such player at the most (the ones about it not counted).").defineInRange("chunksSentPerTick", 6, 1, 256);
+		YIELD_TO = b.comment("Mod ids of mods that pace chunk sending themselves (\"chunksending\" is the mod Chunk Sending, read from its mods.toml). With one of them loaded, spreadChunkSends stands aside wholly.").defineList("yieldToMods", java.util.List.of("chunksending"), o -> o instanceof String);
 		b.pop();
 		SPEC = b.build();
 	}
@@ -45,6 +49,32 @@ public final class VsAheadConfig {
 
 	public static boolean forcedOff() {
 		return forcedOff;
+	}
+
+	/** VSPEED-3: chunks to fast players a few a tick (ChunkSendSpread). Off with the A/B switch too. */
+	public static boolean spreadSends() {
+		if (forcedOff) return false;
+		try {
+			return SPREAD.get();
+		} catch (IllegalStateException e) {
+			return true;
+		}
+	}
+
+	public static java.util.List<? extends String> yieldToMods() {
+		try {
+			return YIELD_TO.get();
+		} catch (IllegalStateException e) {
+			return java.util.List.of("chunksending");
+		}
+	}
+
+	public static int sendPerTick() {
+		try {
+			return SEND_PER_TICK.get();
+		} catch (IllegalStateException e) {
+			return 6;
+		}
 	}
 
 	public static boolean noNewChunks() {

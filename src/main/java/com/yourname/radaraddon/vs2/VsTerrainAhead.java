@@ -375,6 +375,7 @@ public final class VsTerrainAhead {
 		String demand = com.yourname.radaraddon.world.ChunkDemand.status(src.getLevel());
 		src.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "[VsAhead] no new chunks while fast %s (from %.0f m/s): %s", VsAheadConfig.noNewChunks() ? "on" : "off", VsAheadConfig.noNewSpeed(), demand == null ? "nothing held back in this world yet" : demand)), false);
 		src.sendSuccess(() -> Component.literal("[VsAhead] " + com.yourname.radaraddon.world.FastPlayerPlace.status() + (VsAheadConfig.coarsePlace() ? "" : " (switched off)")), false);
+		src.sendSuccess(() -> Component.literal("[VsAhead] " + com.yourname.radaraddon.world.ChunkSendSpread.status() + (VsAheadConfig.spreadSends() ? "" : " (switched off)")), false);
 		for (Map.Entry<ResourceKey<Level>, VsAheadWorld> en : WORLDS.entrySet()) {
 			VsAheadWorld w = en.getValue();
 			String line = String.format(Locale.ROOT, "[VsAhead] %s: %d fast ships; %d columns followed, %d being worked out; asked %d, given %d (%d empty and %d dense sections), taken back %d, taken over by VS %d, failed %d; %.2f ms a column (%d of them block by block, %.1f ms each; the longest %.0f ms)",
