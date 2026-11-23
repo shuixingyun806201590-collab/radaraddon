@@ -26,6 +26,7 @@
 
 ## 0 开工条件（不满足就停下报告）
 1. 用户确认整合包里没有别的改主世界地形的模组或数据包，例如 Terralith、Tectonic、史诗地形 jar 本身。有的话停下，报给整合会话。
+   - **已满足**：用户 11-23 原话"没有别的改地形模组 都没有改地形的mod"。
 2. ZONE-1 第 3 版的 `CampaignZoneSpec`（区文件 `data/radaraddon_zone.json`）和 `CampaignSingleZone.signedDistance` 已经能用：已合进 integrate，或者从 `feat/zone1-single-zone` 并进来。
 
 ## 1 目标与玩家可见结果
