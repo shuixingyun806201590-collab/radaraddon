@@ -207,7 +207,7 @@ public final class DhGroundMesh {
 		boolean detail = DhGroundConfig.meshDetail() && t <= from + 1;
 		for (DhGroundTile tile : HAVE.values()) {
 			if (tile.tier != t) continue;
-			quads += DhGroundMeshBuild.tile(bb, tile, biomes, LOOKS, ox, oy, oz, detail);
+			quads += DhGroundMeshBuild.tile(bb, tile, biomes, LOOKS, ox, oy, oz, detail, HAVE::containsKey);
 		}
 		BufferBuilder.RenderedBuffer done = bb.end();
 		if (BUFFERS[t] == null) BUFFERS[t] = new VertexBuffer(VertexBuffer.Usage.STATIC);

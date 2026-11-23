@@ -33,7 +33,7 @@ public final class DhGroundConfig {
 		SIDE_KM = b.comment("DH-B2-P2: the coarse tier reaches this many km to either side; the tier between half as far. (3.0, not 3.5: over real land the boxes came to 31 700 at 3.5, over the 27 000 they may be; PL-025 7c says the coarse tier gives way first.)").defineInRange("sideKm", 3.0, 1.0, 6.0);
 		MESH = b.comment("FAR-MESH (PL-025 7d, a sample): the rough ground drawn by this mod itself as one sloped surface in rings about the camera, far out (meshKm), behind everything else (Distant Horizons and real chunks are drawn over it); instead of the boxes Distant Horizons draws. Off by default; /radar_farmesh on|off|status.").define("mesh", false);
 		MESH_KM = b.comment("FAR-MESH: km out to which the rings reach (the server answers that far).").defineInRange("meshKm", 64, 4, 128);
-		MESH_CELLS = b.comment("FAR-MESH: each tier's ring reaches this many of its own cells from the camera.").defineInRange("meshCells", 64, 16, 256);
+		MESH_CELLS = b.comment("FAR-MESH: each tier's ring reaches this many of its own cells from the camera.").defineInRange("meshCells", 48, 16, 256);
 		MESH_DETAIL = b.comment("FAR-MESH: the two nearest tiers get small bumps and colour flecks of their own (by biome), worked out on the client.").define("meshDetail", true);
 		CLIENT_LOG = b.comment("Every 10 seconds while flying fast (or while anything was asked or drawn), one line [DhGround] in the log: what was asked, answered, drawn and taken away, and why nothing is asked if so.").define("logSummary", true);
 		b.pop();
@@ -86,7 +86,7 @@ public final class DhGroundConfig {
 	}
 
 	public static int meshCells() {
-		return of(MESH_CELLS, 64);
+		return of(MESH_CELLS, 48);
 	}
 
 	public static boolean meshDetail() {
