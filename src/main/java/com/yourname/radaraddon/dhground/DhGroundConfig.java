@@ -9,7 +9,7 @@ import net.minecraftforge.common.ForgeConfigSpec;
 public final class DhGroundConfig {
 	public static final String FILE = "radaraddon-dhground.toml";
 	public static final ForgeConfigSpec SPEC;
-	private static final ForgeConfigSpec.BooleanValue SERVER_ON, CLIENT_ON, CLIENT_LOG, MESH, MESH_DETAIL, HORIZON_DISK;
+	private static final ForgeConfigSpec.BooleanValue SERVER_ON, CLIENT_ON, CLIENT_LOG, MESH, MESH_DETAIL, HORIZON_DISK, MESH_HOLE_LOG;
 	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD;
 	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM;
@@ -35,6 +35,7 @@ public final class DhGroundConfig {
 		MESH_KM = b.comment("FAR-MESH: km out to which the rings reach (the server answers that far).").defineInRange("meshKm", 64, 4, 128);
 		MESH_CELLS = b.comment("FAR-MESH: each tier's ring reaches this many of its own cells from the camera.").defineInRange("meshCells", 48, 16, 256);
 		HORIZON_DISK = b.comment("A sea-coloured disk at sea level far out, fading into the sky's colour, drawn right after the sky (everything else is drawn over it): the dark lower half of the vanilla sky no longer shows below the horizon past the far terrain (user 11-23). With the boxes and with the mesh.").define("horizonDisk", true);
+		MESH_HOLE_LOG = b.comment("FAR-MESH evidence: every 2 s while wanted tiles are not on screen, log them with their state (also /radar_farmesh holes). Off by default.").define("meshHoleLog", false);
 		MESH_DETAIL = b.comment("FAR-MESH: the two nearest tiers get small bumps and colour flecks of their own (by biome), worked out on the client.").define("meshDetail", true);
 		CLIENT_LOG = b.comment("Every 10 seconds while flying fast (or while anything was asked or drawn), one line [DhGround] in the log: what was asked, answered, drawn and taken away, and why nothing is asked if so.").define("logSummary", true);
 		b.pop();
@@ -84,6 +85,10 @@ public final class DhGroundConfig {
 
 	public static boolean horizonDisk() {
 		return on(HORIZON_DISK, true);
+	}
+
+	public static boolean meshHoleLog() {
+		return on(MESH_HOLE_LOG, false);
 	}
 
 	public static int meshKm() {

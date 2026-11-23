@@ -85,7 +85,9 @@ public final class DhGroundMesh {
 	private static long uploads, uploadNanos, uploadMost;
 	private static ClientLevel level;
 	private static int tick, from, top;
-	private static long asked, answered, rebuilds, rebuildNanos, rebuildMost, draws;
+	private static long asked, answered, rebuilds, rebuildNanos, rebuildMost, draws, lateDropped, pruned;
+	/** Tiles ever asked for (for /radar_farmesh holes: never asked vs asked and not come); cleared with the rest. */
+	private static final Set<Long> EVER_ASKED = new HashSet<>();
 	private static boolean saidPack, saidShader;
 	private static final long ASK_AGAIN = 4_000_000_000L;
 	private static final int OWED = 256;
@@ -106,6 +108,7 @@ public final class DhGroundMesh {
 		if (level == null || level.dimensionType().hasCeiling()) return;
 		tick++;
 		if (tick % 10 == 0) rings(cam);
+		if (tick % 40 == 0 && DhGroundConfig.meshHoleLog()) holes(cam, false);
 		if ((tick & 1) == 0) ask(now);
 	}
 
@@ -132,6 +135,7 @@ public final class DhGroundMesh {
 		for (Iterator<Map.Entry<Long, DhGroundTile>> it = HAVE.entrySet().iterator(); it.hasNext(); ) {
 			Map.Entry<Long, DhGroundTile> e = it.next();
 			if (now.contains(e.getKey()) || above.contains(e.getKey()) || drawn.contains(e.getKey())) continue;
+			pruned++;
 			DIRTY[DhGroundTile.keyTier(e.getKey())] = true;
 			it.remove();
 		}
@@ -159,6 +163,7 @@ public final class DhGroundMesh {
 		}
 		if (n == 0) return;
 		asked += n;
+		for (int q = 0; q < n; q++) EVER_ASKED.add(ask[q]);
 		DhGroundNetwork.CHANNEL.sendToServer(new DhGroundAskPacket(java.util.Arrays.copyOf(ask, n), true));
 	}
 
@@ -168,7 +173,11 @@ public final class DhGroundMesh {
 			answered++;
 			long key = t.key();
 			ASKED.remove(key);
-			if (!wanted.contains(key)) continue;
+			if (!wanted.contains(key)) {
+				// (came after it stopped being wanted: dropped; counted for /radar_farmesh holes)
+				lateDropped++;
+				continue;
+			}
 			HAVE.put(key, t);
 			DIRTY[t.tier] = true;
 			// (the next finer tier's edge meets this one's tiles: DhGroundMeshBand)
@@ -177,6 +186,39 @@ public final class DhGroundMesh {
 			if (level != null) DhGroundMeshColours.put(t, level.registryAccess().registryOrThrow(Registries.BIOME), LOOKS, low() && t.tier <= from + 1);
 		}
 		redraw();
+	}
+
+	/**
+	 * Evidence for holes (Fable 11-23): the wanted tiles whose place is not on screen (no live drawn tile on it, above or below),
+	 * each with its state and its tiles above: W wanted, S split, A asked ever, H had, D drawn, L live. Logged every 2 s while
+	 * there are any (meshHoleLog) and by /radar_farmesh holes.
+	 */
+	static String holes(Vec3 cam, boolean always) {
+		Set<Long> above = new HashSet<>();
+		for (long k : drawn) for (long p = DhGroundTile.parent(k); p != DhGroundTile.NONE_KEY && above.add(p); p = DhGroundTile.parent(p)) {
+		}
+		java.util.List<long[]> bare = new java.util.ArrayList<>();
+		for (long k : wanted) {
+			if (drawn.contains(k) && live(k)) continue;
+			if (com.yourname.radaraddon.dhground.DhGroundCover.replaced(k, drawn, above, DhGroundMesh::live)) continue;
+			double d = Math.max(Math.abs(DhGroundTile.centre(DhGroundTile.keyTier(k), DhGroundTile.keyX(k)) - cam.x), Math.abs(DhGroundTile.centre(DhGroundTile.keyTier(k), DhGroundTile.keyZ(k)) - cam.z));
+			bare.add(new long[] {(long) d, k});
+		}
+		if (bare.isEmpty() && !always) return "";
+		bare.sort((a, b) -> Long.compare(a[0], b[0]));
+		StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "[DhGround] FAR-MESH holes: %d wanted tiles not on screen (of %d); late answers dropped %d, tiles let go %d; nearest:", bare.size(), wanted.size(), lateDropped, pruned));
+		for (int q = 0; q < Math.min(5, bare.size()); q++) {
+			long k = bare.get(q)[1];
+			b.append(String.format(Locale.ROOT, " | %d m t%d(%d,%d)", bare.get(q)[0], DhGroundTile.keyTier(k), DhGroundTile.keyX(k), DhGroundTile.keyZ(k)));
+			for (long p = k; p != DhGroundTile.NONE_KEY && DhGroundTile.keyTier(p) <= top; p = DhGroundTile.parent(p)) {
+				b.append(' ').append(DhGroundTile.keyTier(p)).append(':')
+					.append(wanted.contains(p) ? "W" : "").append(split.contains(p) ? "S" : "").append(EVER_ASKED.contains(p) ? "A" : "").append(ASKED.containsKey(p) ? "a" : "")
+					.append(HAVE.containsKey(p) ? "H" : "").append(drawn.contains(p) ? "D" : "").append(live(p) ? "L" : "");
+			}
+		}
+		String out = b.toString();
+		RadarAddonMod.LOGGER.info(out);
+		return out;
 	}
 
 	/** Which tiles are drawn now ({@link DhGroundCover}); tiers whose set changed are built again. */
@@ -316,7 +358,9 @@ public final class DhGroundMesh {
 			disk.upload(bb.end());
 			VertexBuffer.unbind();
 		}
-		float far = 4_000_000f, near = 256f;
+		// (near 1: with 256 the sea plane nearer than 256 blocks was clipped away, low down the vanilla sky's black showed below
+		// it: h100 frame 38, black from 21.8 deg below the horizon, atan(100 / 256) = 21.3 deg. No depth test: no precision lost)
+		float far = 4_000_000f, near = 1f;
 		Matrix4f proj = new Matrix4f(e.getProjectionMatrix());
 		proj.m22((far + near) / (near - far));
 		proj.m32(2 * far * near / (near - far));
@@ -477,6 +521,7 @@ public final class DhGroundMesh {
 		wanted = new HashSet<>();
 		split = new HashSet<>();
 		drawn = new HashSet<>();
+		EVER_ASKED.clear();
 		java.util.Arrays.fill(LIVE_KEYS, null);
 		order = new long[0];
 		LOOKS.clear();
@@ -531,6 +576,12 @@ public final class DhGroundMesh {
 				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH debug " + DhGroundMeshBuild.debug + " (0 off, 1 full light, 2 no texture)"), false);
 				return 1;
 			})))
+			.then(Commands.literal("holes").executes(c -> {
+				Vec3 at = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+				String h = holes(at, true);
+				c.getSource().sendSuccess(() -> Component.literal(h.length() > 600 ? h.substring(0, 600) + "..." : h), false);
+				return 1;
+			}))
 			.then(Commands.literal("status").executes(c -> {
 				c.getSource().sendSuccess(() -> Component.literal(status()), false);
 				return 1;
