@@ -2945,6 +2945,8 @@
   "message.radaraddon.limb_tentacle.say.pvp_off": "PvP is off on this server: players cannot be grabbed",
   "message.radaraddon.limb_tentacle.say.grab": "Tentacle: reaching to grab",
   "message.radaraddon.limb_tentacle.did.grab_failed": "Tentacle: missed the grab",
+  "message.radaraddon.limb_tentacle.did.blocked": "Tentacle: blocked, holding where it is (give it another target)",
+  "message.radaraddon.limb_tentacle.did.unreachable": "Tentacle: out of reach",
   "message.radaraddon.limb_tentacle.did.grabbed": "Tentacle: got it",
   "message.radaraddon.limb_tentacle.did.slammed": "Tentacle: slammed it down",
   "message.radaraddon.limb_helmet.hud.hull": "HULL",

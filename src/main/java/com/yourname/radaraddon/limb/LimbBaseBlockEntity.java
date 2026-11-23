@@ -132,6 +132,13 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	@Nullable
 	private LimbJointFollower smooth;   // LIMB-IK2 P0-B: LimbJointProfile (ik2) or LimbJointSmooth (legacy), LimbTentacleConfig
 	private long smoothTick = Long.MIN_VALUE;
+	/** LIMB-IK2: the server's tentacle says its hull crawls - LIMB-14's follower here (server only; not saved). */
+	private boolean legacyFollow;
+
+	/** LIMB-IK2 (LimbTentacle, server): this arm's hull crawls - the old follower. */
+	void legacyFollow(boolean on) {
+		legacyFollow = on;
+	}
 	/** LIMB-14: no clearance this tick (LimbJointsPacket#CONTACT; LIMB-14c: the server never asks it now - always false there). */
 	private boolean coreContact;
 	/** LIMB-10: a claw on the tip (saved: {@link #NBT_CLAW}); the tentacle's controller (server, made on the first order; not saved). */
@@ -468,7 +475,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			// LIMB-14: a tentacle's joints through a damped spring each, at the order's speed; the servo takes its angles exactly
 			long now = level.getGameTime();
 			// LIMB-IK2 P0-B: ik2 - each joint under an acceleration / jerk limit with braking (LimbJointProfile); legacy - LIMB-14's spring
-			boolean ik2 = LimbTentacleConfig.ik2();
+			boolean ik2 = LimbTentacleConfig.ik2() && !legacyFollow;
 			if (smooth == null || ik2 != smooth instanceof LimbJointProfile) {
 				smooth = ik2 ? new LimbJointProfile() : new LimbJointSmooth();
 			}

@@ -25,7 +25,7 @@
 - 物理气室 / Fable（AIRC，session_01AcTM7RwTmU4xiUJQxVQZV1）：`feat/airc-p1`，用户 11-16 免复审、本会话自己合线。状态与运行待验见 [AIRC-3 卡](docs/ai/tasks/2026-11-16-airc3a-dry-cabins.md)；容器真 VS 见 [TK-017](工作经验/tech/TK-017-real-game-test-in-container.md)。
 - VS 高速 / Fable：[2](docs/ai/tasks/2026-11-18-vspeed2-physics-terrain-ahead.md)、[2b](docs/ai/tasks/2026-11-18-vspeed2b-many-fast-ships.md) 容器已验，待实测；DH：[A](docs/ai/tasks/2026-11-18-dh-a-server-companion.md)、[B](docs/ai/tasks/2026-11-18-dh-b-rough-ground.md)（新通道，两端同换；服务端放 DH）已并，待实测。
 
-- LIMB-IK2/Claude(session_01AcTM7SGcCL7iRyVM2SJnE9)：[卡](docs/ai/tasks/2026-11-23-limb-ik2-p0.md)掉帧+P0已推，容器已验；owner limb/*
+- LIMB-IK2/Claude(session_01AcTM7SGcCL7iRyVM2SJnE9)：[卡](docs/ai/tasks/2026-11-23-limb-ik2-p0.md)掉帧+P0+P1/P2已推；L爬行偶卡；owner limb/*
 - ZONE-1/Claude（session_01AcTM7Q1pPZt42TiAFSQSZb）：[卡](docs/ai/tasks/2026-11-23-zone1-single-zone.md) 单区 `feat/zone1-single-zone` 已推，未编译，离线过，运行待验；owner `campaign/CampaignSingleZone*`；共享只改战役各处区数判断（layout 分支）
 - SHIPFPS-1/Claude(session_01AcTM7PRsURAnr8n1xqoDeA)：[卡](docs/ai/tasks/2026-11-23-shipfps1-many-ships.md) 船区块剔面，容器20船87.5→71.9ms，运行待验；owner client/embeddium/ShipFaceCull
 - 机械肢 / Claude 履带会话（session_01VW7xkLwPrwWmSVYrcC7vs3）：LIMB-1–14（含新核心 PL-026、触手、控制站/头盔、爬行、14b/14c）已合 integrate，未审，实机待验；limb_drive 协议 7；owner limb/* 与 `vs2/VsFootInducer`；共享只加 `CranePartRenderer`（改时顺手给炮塔测试台补替身）、`CraneRigServo.revert`、`vsr/ShipChunkGrowthResend`。

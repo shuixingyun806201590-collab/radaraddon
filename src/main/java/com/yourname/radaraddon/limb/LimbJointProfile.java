@@ -14,17 +14,17 @@ public final class LimbJointProfile implements LimbJointFollower {
 	/** One server / client tick (s). */
 	public static final double DT = 0.05;
 	/** Seconds from rest to the order's speed at the base joint (the acceleration is speed / ACCEL_TIME). */
-	public static final double ACCEL_TIME = 0.30;
+	public static final double ACCEL_TIME = Double.parseDouble(System.getProperty("limb.ik2.accel", "0.12"));
 	/** The tip joint's acceleration against the base joint's (in between: along the arm). */
 	public static final double TIP_ACCEL = 0.6;
 	/** Seconds for the acceleration to build up from 0 to its limit (the jerk limit is accel / JERK_TIME). */
-	public static final double JERK_TIME = 0.10;
+	public static final double JERK_TIME = Double.parseDouble(System.getProperty("limb.ik2.jerk", "0.06"));
 	/** The speed used when the order gives none (deg/s). */
 	public static final double SPEED_REF = 150.0;
 	/** Braking is planned at this share of the acceleration (the rest is headroom for the jerk limit's ramp: no overshoot). */
 	public static final double BRAKE = Double.parseDouble(System.getProperty("limb.ik2.brake", "0.6"));
 	/** Near the target the wanted speed falls off with the distance (1/s): it closes in without ringing. */
-	public static final double APPROACH = Double.parseDouble(System.getProperty("limb.ik2.approach", "6.0"));
+	public static final double APPROACH = Double.parseDouble(System.getProperty("limb.ik2.approach", "10.0"));
 	/** On the target, at rest, within this (degrees; deg/s at a tick). */
 	public static final double SETTLE = 0.02;
 
@@ -97,7 +97,7 @@ public final class LimbJointProfile implements LimbJointFollower {
 			double to = target != null && i < target.length && Double.isFinite(target[i]) ? target[i] : x[i];
 			double k = n <= 1 ? 0.0 : (double) i / (n - 1);
 			double acc = cap / ramp * (1.0 + (TIP_ACCEL - 1.0) * k);
-			joint(i, to, cap, acc);
+			joint(i, to, cap, acc, APPROACH * Math.sqrt(Math.max(1.0, cap / SPEED_REF)));
 		}
 		return x.clone();
 	}
@@ -108,7 +108,7 @@ public final class LimbJointProfile implements LimbJointFollower {
 	 * toward that speed within ±{@code acc}, its change within the jerk limit - except when braking must bite harder than
 	 * the jerk limit lets it (then the acceleration the stop needs, still within ±{@code acc}: never past the target).
 	 */
-	private void joint(int i, double to, double vmax, double acc) {
+	private void joint(int i, double to, double vmax, double acc, double approach) {
 		double e = to - x[i];
 		if (Math.abs(e) < SETTLE && Math.abs(v[i]) < SETTLE / DT) {
 			x[i] = to;
@@ -117,7 +117,7 @@ public final class LimbJointProfile implements LimbJointFollower {
 			return;
 		}
 		double d = Math.max(0.0, Math.abs(e) - Math.abs(v[i]) * DT);
-		double want = Math.copySign(Math.min(Math.min(vmax, Math.sqrt(2.0 * acc * BRAKE * d)), APPROACH * Math.abs(e)), e);
+		double want = Math.copySign(Math.min(Math.min(vmax, Math.sqrt(2.0 * acc * BRAKE * d)), approach * Math.abs(e)), e);
 		double aim = Math.max(-acc, Math.min(acc, (want - v[i]) / DT));
 		double jerk = acc / jerkTime * DT;
 		double ai = Math.max(a[i] - jerk, Math.min(a[i] + jerk, aim));

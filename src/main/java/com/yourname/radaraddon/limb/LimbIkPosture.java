@@ -21,6 +21,14 @@ public final class LimbIkPosture {
 	/** The zone goal instead of the line goal, and its margins (blocks): past the target, behind the base, below, sideways. */
 	public static final boolean ZONE = d("zone", 1) > 0.5;
 	public static final double ZONE_AHEAD = d("zahead", 1.5), ZONE_BEHIND = d("zbehind", 0.5), ZONE_BELOW = d("zbelow", 1.0), ZONE_SIDE = d("zside", 2.0);
+	/** P1-A: rows a step for the arm's own and other arms' nearness (deepest first). */
+	public static final int SPACE_ROWS = 6;
+	/** P1-A: pivots / segment middles of this arm nearer than this (× the hinge size) to each other (3 hinges or more apart) or to another arm's are pushed apart (blocks). */
+	public static final double SPACE_R = d("spacer", 1.1);
+	/** P1-A: other arms' sample points (this limb's frame; null: none). */
+	double[][] others;
+	/** P1-A: the arm's own non-neighbouring parts kept apart. */
+	boolean self;
 	/** The last rounds of a call taken without the posture (the grip point settles on the target). */
 	public static final int FINISH = (int) d("finish", 4);
 	/** The most a joint moves a step for the secondary goals alone (degrees). */
@@ -44,6 +52,81 @@ public final class LimbIkPosture {
 	public LimbIkPosture(double[] comfort, double[] start) {
 		this.comfort = comfort;
 		this.start = start;
+	}
+
+	/** P1-A: keep the arm off itself and off {@code points} (other arms' samples in this limb's frame; null: none). */
+	public LimbIkPosture space(double[][] points) {
+		self = true;
+		others = points;
+		return this;
+	}
+
+	/**
+	 * P1-A: the nearness rows now, into {@code out} as {from hinge, to hinge, x, y, z, nx, ny, nz, depth} - a sample point
+	 * of the arm that hinges from..to move, the way out (unit) and how far in; returns how many (the deepest kept). Samples:
+	 * pivot k (moved by hinges 0..k-1) and the middle of segment k (moved by 0..k). Own pairs at least 3 hinges apart: only
+	 * the hinges between them move one against the other.
+	 */
+	int space(int[][] hinges, double[][] w, double[][] out) {
+		if (!self && others == null) {
+			return 0;
+		}
+		int n = hinges.length;
+		int size = 1;
+		for (int[] h : hinges) {
+			size = Math.max(size, h[3]);
+		}
+		double r = SPACE_R * size;
+		int ns = 2 * n - 2;
+		double[][] p = new double[Math.max(0, ns)][];
+		int[] by = new int[Math.max(0, ns)];
+		for (int k = 1; k < n; k++) {
+			p[2 * k - 2] = w[k];
+			by[2 * k - 2] = k;   // pivot k: moved by hinges < k
+			p[2 * k - 1] = new double[] {(w[k - 1][0] + w[k][0]) * 0.5, (w[k - 1][1] + w[k][1]) * 0.5, (w[k - 1][2] + w[k][2]) * 0.5};
+			by[2 * k - 1] = k;   // the middle of segment k-1 (from pivot k-1 to k): moved by hinges < k
+		}
+		int c = 0;
+		for (int i = 0; i < ns; i++) {
+			if (others != null && by[i] >= 2) {
+				for (double[] o : others) {
+					c = keep(out, c, 0, by[i] - 1, p[i], o, r);
+				}
+			}
+			if (self) {
+				for (int j = i + 1; j < ns; j++) {
+					if (by[j] - by[i] >= 3) {
+						c = keep(out, c, by[i], by[j] - 1, p[j], p[i], r);
+					}
+				}
+			}
+		}
+		return c;
+	}
+
+	/** One row if {@code at} is within {@code r} of {@code from}: pushed away from it (the deepest rows kept). */
+	private static int keep(double[][] out, int c, int j0, int j1, double[] at, double[] from, double r) {
+		double dx = at[0] - from[0], dy = at[1] - from[1], dz = at[2] - from[2];
+		double d2 = dx * dx + dy * dy + dz * dz;
+		if (!(d2 < r * r) || j1 < j0 || j1 < 0) {
+			return c;
+		}
+		double d = Math.sqrt(d2);
+		double[] row = d < 1.0e-6 ? new double[] {j0, j1, at[0], at[1], at[2], 0.0, 1.0, 0.0, r} : new double[] {j0, j1, at[0], at[1], at[2], dx / d, dy / d, dz / d, r - d};
+		if (c < out.length) {
+			out[c] = row;
+			return c + 1;
+		}
+		int least = 0;
+		for (int i = 1; i < c; i++) {
+			if (out[i][8] < out[least][8]) {
+				least = i;
+			}
+		}
+		if (row[8] > out[least][8]) {
+			out[least] = row;
+		}
+		return c;
 	}
 
 	/** The posture's move scaled by {@code k} (0..1). */

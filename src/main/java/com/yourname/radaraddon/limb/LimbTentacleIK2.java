@@ -61,6 +61,13 @@ public final class LimbTentacleIK2 {
 	 */
 	public double solveTick(int f2, int[][] h, double[] gripRest, double[] values, double[] target, double[] approach, double[][][] cells,
 			LimbTentacleSolid solid, double[] comfort) {
+		return solveTick(f2, h, gripRest, values, target, approach, cells, solid, comfort, null);
+	}
+
+	/** P1-A: as above, the arm also kept off itself and off {@code others} (other arms' points in this limb's frame; null: none). */
+	public double solveTick(int f2, int[][] h, double[] gripRest, double[] values, double[] target, double[] approach, double[][][] cells,
+			LimbTentacleSolid solid, double[] comfort, double[][] others) {
+		this.others = others;
 		int n2 = values.length;
 		double[] before = values.clone();
 		boolean held = lastTarget != null && Math.abs(target[0] - lastTarget[0]) < STILL && Math.abs(target[1] - lastTarget[1]) < STILL
@@ -119,6 +126,7 @@ public final class LimbTentacleIK2 {
 	}
 
 	private double fade = 1.0;
+	private double[][] others;
 	/** The arm's length (pivot to pivot, blocks) for the hinges it was measured on. */
 	private double length;
 	private int[][] lengthOf;
@@ -133,7 +141,21 @@ public final class LimbTentacleIK2 {
 			}
 			length += 1.0;   // the last segment to the grip point, about
 		}
-		return new LimbIkPosture(comfort, start).line(LimbKinematics.pivot(f2, h[0]), target).near(length).scaled(fade);
+		return new LimbIkPosture(comfort, start).line(LimbKinematics.pivot(f2, h[0]), target).near(length).scaled(fade).space(others);
+	}
+
+	/**
+	 * P1-A/B: the posture for a solve made elsewhere (LimbTentacle's reach / follow from the real joints): the target's
+	 * stillness tracked as in {@link #solveTick}, the arm kept off itself and {@code others}.
+	 */
+	public LimbIkPosture follow(int f2, int[][] h, double[] comfort, double[] values, double[] target, double[][] others) {
+		boolean held = lastTarget != null && Math.abs(target[0] - lastTarget[0]) < STILL && Math.abs(target[1] - lastTarget[1]) < STILL
+				&& Math.abs(target[2] - lastTarget[2]) < STILL;
+		still = held ? still + 1 : 0;
+		lastTarget = target.clone();
+		fade = Math.max(0.0, 1.0 - still / (double) SETTLE_TICKS);
+		this.others = others;
+		return posture(f2, h, comfort, values.clone(), target);
 	}
 
 	private static double[] comfortStart(double[] comfort, int n2) {
