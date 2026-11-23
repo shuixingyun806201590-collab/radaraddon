@@ -1,0 +1,29 @@
+import org.objectweb.asm.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.zip.*;
+/** Makes the named classes (and their InnerClasses entries) public in a jar. */
+public class Pub {
+  public static void main(String[] a) throws Exception {
+    Set<String> want = new HashSet<>(Arrays.asList(a).subList(2, a.length));
+    try (ZipInputStream in = new ZipInputStream(Files.newInputStream(Path.of(a[0]))); ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(Path.of(a[1])))) {
+      for (ZipEntry e; (e = in.getNextEntry()) != null; ) {
+        byte[] b = in.readAllBytes();
+        String n = e.getName();
+        if (n.endsWith(".class")) {
+          String cn = n.substring(0, n.length() - 6), outer = cn.contains("$") ? cn.substring(0, cn.indexOf('$')) : cn;
+          boolean hit = false; for (String w : want) if (w.startsWith(outer)) hit = true;
+          if (hit) {
+            ClassReader r = new ClassReader(b); ClassWriter w = new ClassWriter(0);
+            r.accept(new ClassVisitor(Opcodes.ASM9, w) {
+              public void visit(int v, int acc, String name, String sig, String sup, String[] itf) { if (want.contains(name)) acc = (acc & ~(Opcodes.ACC_PRIVATE | Opcodes.ACC_PROTECTED)) | Opcodes.ACC_PUBLIC; super.visit(v, acc, name, sig, sup, itf); }
+              public void visitInnerClass(String name, String o, String i, int acc) { if (want.contains(name)) acc = (acc & ~(Opcodes.ACC_PRIVATE | Opcodes.ACC_PROTECTED)) | Opcodes.ACC_PUBLIC; super.visitInnerClass(name, o, i, acc); }
+            }, 0);
+            b = w.toByteArray();
+          }
+        }
+        out.putNextEntry(new ZipEntry(n)); out.write(b); out.closeEntry();
+      }
+    }
+  }
+}

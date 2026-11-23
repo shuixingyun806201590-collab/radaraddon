@@ -1,0 +1,15 @@
+#!/bin/bash
+# build.sh <source tree root (…/src/main/java/com/yourname/radaraddon)> <out jar>
+set -e
+export JAVA_TOOL_OPTIONS=
+S=/tmp/claude-0/-home-user-radaraddon/ffca9a73-46b4-5d32-9f99-847bae14e235/scratchpad
+R=$1
+T=$S/run/vsmod
+rm -rf $T/out $T/jar && mkdir -p $T/jar
+EXTRA_CP="/tmp/claude-0/-home-user-radaraddon/ffca9a73-46b4-5d32-9f99-847bae14e235/scratchpad/mods/create-1.20.1-0.5.1.j.jar:$S/vsjar/x:$(ls $S/vsjar/cp/*.jar | tr '\n' ':')$S/vsjar/kff" $S/mcdev/compile.sh $T/out $(find $T/src -name "*.java") $R/vs2/VsFloodInducer.java $R/world/LoadedBlocks.java $R/client/ShaderPipelineCompat.java $R/client/PackEmissive.java $R/airc/*.java $R/airc/game/*.java $R/airc/client/*.java $R/mixin/MixinEntityAircDry.java $R/mixin/MixinBoatAircDry.java $R/mixin/MixinLevelChunkAircChange.java $R/mixin/client/MixinCameraAircDry.java $R/mixin/client/MixinParticleEngineAircDry.java $R/mixin/client/MixinParticleAircLight.java $R/mixin/client/MixinEntityRendererAircLight.java 2>&1 | grep -v "^Note:" || true
+[ -f $T/out/com/yourname/radaraddon/airc/client/AircWaterRender.class ] || { echo BUILD FAILED; exit 1; }
+cp -r $T/out/* $T/jar/ && cp -r $T/res/* $T/jar/
+printf 'Manifest-Version: 1.0\nMixinConfigs: mixins.radaraddon.json\n' > $T/manifest.txt
+(cd $T/jar && jar cfm ../official.jar ../manifest.txt . )
+java -jar $S/run/server/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input $T/official.jar --output $2 --names $S/run/official2srg.tsrg --lib $S/mcdev/mc-forge-official.jar --lib /tmp/claude-0/-home-user-radaraddon/ffca9a73-46b4-5d32-9f99-847bae14e235/scratchpad/mods/create-1.20.1-0.5.1.j.jar 2>&1 | grep -i error | head -3
+ls -la $2

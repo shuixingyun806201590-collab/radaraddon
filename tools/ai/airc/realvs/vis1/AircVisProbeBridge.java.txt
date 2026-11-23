@@ -1,0 +1,12 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.airc.client.AircVisProbe;
+
+final class AircVisProbeBridge {
+	static void arm(int frames) { AircVisProbe.out = s -> AircVis1TestLog.say(s); AircVisProbe.armed = frames; }
+	static long events() { return AircVisProbe.events; }
+	static long shadowEvents() { return AircVisProbe.shadowEvents; }
+	static long shadowSkips() { return AircVisProbe.shadowSkips(); }
+	static int drawn() { return AircVisProbe.drawnChecks; }
+	static int failures() { return AircVisProbe.failures; }
+}

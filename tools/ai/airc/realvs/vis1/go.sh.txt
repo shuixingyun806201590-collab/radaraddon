@@ -1,0 +1,21 @@
+#!/bin/bash
+# go.sh <test jar> <tag> <plan> <shaders: none|off|on> [timeout]
+S=/tmp/claude-0/-home-user-radaraddon/ffca9a73-46b4-5d32-9f99-847bae14e235/scratchpad
+G=$S/run/client/game
+rm -f $S/run/client/airc-vis1.log; rm -rf $G/mods $G/saves $G/shaderpacks $G/config/oculus.properties $G/config/radaraddon-airc.toml $G/airc-vis1.log $G/screenshots
+mkdir -p $G/mods $G/saves $G/config
+cp $S/mods/valkyrienskies-120-2.3.0-beta.10.jar $S/mods/kotlinforforge-4.11.0-all.jar $S/mods/create-1.20.1-0.5.1.j.jar $G/mods/
+cp $1 $G/mods/airc-test.jar
+if [ "$4" != none ]; then
+  cp $S/mods/oculus-mc1.20.1-1.8.0.jar $S/mods/embeddium-0.3.31+mc1.20.1.jar $G/mods/
+  mkdir -p $G/shaderpacks && cp $S/mods/BSL_v8.4.02.2.zip $G/shaderpacks/
+  [ $4 = on ] && E=true || E=false
+  printf "enableShaders=$E\nshaderPack=BSL_v8.4.02.2.zip\n" > $G/config/oculus.properties
+fi
+cp -r $S/run/server/world $G/saves/airc && rm -f $G/saves/airc/session.lock
+printf 'onboardAccessibility:false\nskipMultiplayerWarning:true\npauseOnLostFocus:false\nrenderDistance:6\n' > $G/options.txt
+CMD=$(cat $S/run/client/launch.cmd | sed "s#-Dairc.client=1#-Dvis.plan=$3 -Dvis.tag=$2#")
+cd $S/run/client
+LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe ALSOFT_DRIVERS=null timeout ${5:-480} xvfb-run -a -s "-screen 0 1280x720x24" bash -c "$CMD" > $S/run/$2.out 2>&1
+mkdir -p $S/shots && cp $G/screenshots/*.png $S/shots/ 2>/dev/null; cp $S/run/client/airc-vis1.log $S/run/$2.log 2>/dev/null
+echo exit $?
