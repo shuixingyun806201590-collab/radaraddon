@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours"]
+NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover"]
 PASS = FAIL = 0
 
 
@@ -211,6 +211,32 @@ public class Probe {
   double sc=Math.abs(DhGroundMeshMath.surface(ta,3*16,5*16,false)-DhGroundMeshMath.corner(ta,3,5)), sl=Math.abs(DhGroundMeshMath.surface(ta,3*16+8,0,false)-(DhGroundMeshMath.corner(ta,3,0)+DhGroundMeshMath.corner(ta,4,0))/2);
   double cm=Math.abs(DhGroundMeshMath.corner(ta,3,5)-(Math.max(fh.apply(2,4)+1,63)+Math.max(fh.apply(3,4)+1,63)+Math.max(fh.apply(2,5)+1,63)+Math.max(fh.apply(3,5)+1,63))/4.0);
   System.out.println(String.format(Locale.ROOT,"SEAM same=%.4f edge=%.2f in=%.2f mid=%.2f corner=%.4f line=%.4f mean=%.4f",seam,bEdge,bIn,bMid,sc,sl,cm));
+  double[] pxPrev=new double[400], pzPrev=new double[400];
+  // COVER (Fable 11-23 invariant): flying on and back (splits ahead, merges behind), tiles late in any order, tier buffers up late:
+  // a place on screen never goes bare; stopped, what is drawn is exactly what is wanted
+  { java.util.Random rnd=new java.util.Random(7); int topT=3; double[] radC=DhGroundRings.radii(topT+1,0,8);
+    java.util.Set<Long> have=new java.util.HashSet<>(), drawnS=new java.util.HashSet<>(); java.util.List<java.util.Set<Long>> liveK=new java.util.ArrayList<>(); for(int qq=0;qq<=topT;qq++) liveK.add(new java.util.HashSet<>());
+    double cx=0, cz=0; int bare=0, looked=0; java.util.Set<Long> wantedS=new java.util.HashSet<>(), splitS=new java.util.HashSet<>(); boolean[] was=null; double[] px=new double[400], pz=new double[400];
+    for(int step=0;step<460;step++){
+      if(step<200){ cx+=37; cz+=11; } else if(step<400){ cx-=29; cz-=17; }
+      long[] keysC=DhGroundRings.tiers(cx,cz,radC); wantedS=new java.util.HashSet<>(); for(long kc:keysC) wantedS.add(kc);
+      splitS=new java.util.HashSet<>(); for(long kc:keysC) for(long pc=DhGroundTile.parent(kc); pc!=DhGroundTile.NONE_KEY && DhGroundTile.keyTier(pc)<=topT && splitS.add(pc); pc=DhGroundTile.parent(pc)){}
+      final java.util.Set<Long> wf=wantedS, sf=splitS, df=drawnS; have.removeIf(kc->!wf.contains(kc)&&!sf.contains(kc)&&!df.contains(kc));
+      for(long kc:keysC) if(!have.contains(kc) && (step>=400 || rnd.nextInt(4)==0)) have.add(kc);
+      java.util.function.LongPredicate liveP=kc->liveK.get(DhGroundTile.keyTier(kc)).contains(kc);
+      drawnS=DhGroundCover.drawn(wantedS,splitS,have::contains,drawnS,liveP,topT);
+      for(int qq=0;qq<=topT;qq++) if(step>=400 || rnd.nextInt(3)==0){ java.util.Set<Long> up=new java.util.HashSet<>(); for(long kc:drawnS) if(DhGroundTile.keyTier(kc)==qq) up.add(kc); liveK.set(qq,up); drawnS=DhGroundCover.drawn(wantedS,splitS,have::contains,drawnS,liveP,topT); }
+      // places about the camera, well inside the outermost ring (it is whole only to R less half its tile): once on screen, still on screen
+      boolean[] nowOn=new boolean[400]; double span=radC[topT]*0.45;
+      for(int pi=0;pi<400;pi++){ double ppx=cx-span+2*span*((pi%20)+0.5)/20, ppz=cz-span+2*span*((pi/20)+0.5)/20; px[pi]=ppx; pz[pi]=ppz;
+        for(int qq=0;qq<=topT && !nowOn[pi];qq++){ double sz=DhGroundTile.size(qq); if(liveK.get(qq).contains(DhGroundTile.key(qq,(int)Math.floor(ppx/sz),(int)Math.floor(ppz/sz)))) nowOn[pi]=true; } }
+      if(was!=null) for(int pi=0;pi<400;pi++){ // the same world place last step, if still in the box now
+        double ppx=pxPrev[pi], ppz=pzPrev[pi]; if(Math.abs(ppx-cx)>span||Math.abs(ppz-cz)>span||!was[pi]) continue; looked++; boolean on=false;
+        for(int qq=0;qq<=topT && !on;qq++){ double sz=DhGroundTile.size(qq); if(liveK.get(qq).contains(DhGroundTile.key(qq,(int)Math.floor(ppx/sz),(int)Math.floor(ppz/sz)))) on=true; }
+        if(!on) bare++; }
+      was=nowOn; System.arraycopy(px,0,pxPrev,0,400); System.arraycopy(pz,0,pzPrev,0,400);
+    }
+    System.out.println("COVER bare="+bare+" looked="+looked+" settled="+drawnS.equals(wantedS)+" have="+have.size()+" wanted="+wantedS.size()); }
   System.out.println("MAJORITY bad="+majBad+" mixed="+mixd);
   System.out.println(String.format(Locale.ROOT,"COLOURS code=%d,%d mid=%.1f,%.1f kinds=%s torus=%s uv=%.4f",DhGroundColours.palette(cd),DhGroundColours.kind(cd),DhGroundColours.height(ct,3.5,3.5),DhGroundColours.height(ct,4.0,3.5),kinds,tor,DhGroundColours.uv(-1,34,512)));
   // adaptive biomes: right everywhere at a straight edge and where every sample differs; few asks where all is one biome
@@ -264,6 +290,9 @@ MUTATIONS = [
     ("water under the ground", "return Math.max(t.height(i, j) + 1, t.sea);", "return t.height(i, j) + 1;", "DhGroundMeshMath", "MESHMATH"),
     ("no stone on cliffs", "if (Math.sqrt(gx * gx + gz * gz) > 1.0) return STONE;", "if (false) return STONE;", "DhGroundColours", "COLOURS"),
     ("no sand on the shore", "if (hs[(a + da) * wide + b + db] < t.sea) return SAND;", "", "DhGroundColours", "COLOURS"),
+    ("a leaving tile goes before its place is live in others", "		d.addAll(stay);", "", "DhGroundCover", "COVER"),
+    # (no mutation for "a split tile does not stand in": a split tile had was drawn before, and the leaving rule keeps it the same)
+    ("live not asked: data there is enough", "if (d.contains(p) && live.test(p)) return true;", "if (d.contains(p)) return true;", "DhGroundCover", "COVER"),
     ("the band the wrong way round", "return Math.max(0, Math.min(1, 1 - e / width));", "return Math.max(0, Math.min(1, e / width));", "DhGroundMeshMath", "SEAM"),
     ("a corner not the mean of its four cells", "for (int di = -1; di <= 0; di++) for (int dj = -1; dj <= 0; dj++) {\n			int a = Math.max", "for (int di = -1; di <= -1; di++) for (int dj = -1; dj <= 0; dj++) {\n			int a = Math.max", "DhGroundMeshMath", "SEAM"),
     ("a sample is its middle sub-sample, not the most of its 2 x 2", "if (2 * wet > all || 2 * wet == all && height(t, (si + 0.5) / SUB, (sj + 0.5) / SUB) < t.sea) best = WATER;", "if (wet > 0) best = WATER;", "DhGroundColours", "MAJORITY"),
@@ -334,6 +363,7 @@ def verdicts(out):
         and f("TILE", "middle") == "-632,376,-8" and f("TILE", "foot") == "38,-64,28,68" and f("TILE", "slots") == "3" and f("TILE", "last") == "99",
         "SHAPE": f("SHAPE", "threw") == "true",
         "SEAM": f("SEAM", "same") == "0.0000" and f("SEAM", "edge") == "1.00" and f("SEAM", "in") == "0.00" and f("SEAM", "mid") == "0.50" and f("SEAM", "corner") == "0.0000" and f("SEAM", "line") == "0.0000" and f("SEAM", "mean") == "0.0000",
+        "COVER": f("COVER", "bare") == "0" and int(f("COVER", "looked") or 0) > 10000 and f("COVER", "settled") == "true",
         "MAJORITY": f("MAJORITY", "bad") == "0" and int(f("MAJORITY", "mixed") or 0) > 4,
         "BIOMES": f("BIOMES", "wrong") == "0" and f("BIOMES", "allWrong") == "0" and f("BIOMES", "one") == "true" and f("BIOMES", "oneAsks") == "289" and int(f("BIOMES", "asks") or 9999) < 500,
         "COLOURS": f("COLOURS", "code") == "27,6" and f("COLOURS", "mid") == "66.0,66.0" and f("COLOURS", "torus") == "true" and f("COLOURS", "uv") == "1.0039" and f("COLOURS", "kinds") == "6,1,0,3,2,2",
@@ -372,6 +402,7 @@ if out is not None:
         "TILE": "tile keys there and back (negative, extreme), the middle of a cell, how far down a cell is drawn (never below the world)",
         "SHAPE": "a tile of the wrong size is refused",
         "SEAM": "FAR-MESH tiers edge to edge (11-23): tiles side by side agree on shared corners; the band 1 on the edge, 0 from its width in; the coarser surface through its corners, straight between",
+        "COVER": "FAR-MESH (Fable 11-23): flying on and back, tiles and tier buffers late: no place on screen ever goes bare; stopped, exactly the wanted tiles drawn",
         "MAJORITY": "FAR-MESH colour (Fable 11-23): a sample is the most of its 2 x 2 sub-samples (water or land along a diagonal shore; a tie by the middle)",
         "BIOMES": "FAR-MESH biomes adaptive (Fable 11-23): exact along a biome edge and where every sample differs; 289 asks, not 1024, where it is all one biome",
         "COLOURS": "FAR-MESH colour: codes there and back; heights between cell middles; deep water, shore sand, ground, cliff stone, snow; tiles' texture blocks aligned and never shared within 16 tiles",

@@ -60,6 +60,9 @@ public final class DhGroundMesh {
 	 * could not keep up, the coarser tile it replaces was dropped already: void between the real chunks and the mesh).
 	 */
 	private static Set<Long> split = new HashSet<>(), drawn = new HashSet<>();
+	/** The tiles in each tier's buffer on the GPU now (DhGroundCover: a tile leaves only once its place is live in others). */
+	@SuppressWarnings("unchecked")
+	private static final Set<Long>[] LIVE_KEYS = new Set[DhGroundTile.TIERS];
 	/** Each tier's parts drawn now, and those of its next build going up (swapped in once all are up: no part old, part new). */
 	@SuppressWarnings("unchecked")
 	private static final java.util.List<DhGroundMeshPart>[] LIVE = new java.util.List[DhGroundTile.TIERS], STAGING = new java.util.List[DhGroundTile.TIERS];
@@ -73,7 +76,7 @@ public final class DhGroundMesh {
 	private static final Map<Integer, DhGroundLook> LOOKS = new java.util.concurrent.ConcurrentHashMap<>();
 	/** AIRC review 11-23: buffers are filled on a thread of their own, the render thread only uploads (budget 2 ms a frame). */
 	private static final boolean[] BUILDING = new boolean[DhGroundTile.TIERS];
-	/** From the filling thread, a part each: {tier, RenderedBuffer (null: the tier has nothing), origin double[], quads, generation, ns spent, BufferBuilder, parts}. */
+	/** From the filling thread, a part each: {tier, RenderedBuffer (null: the tier has nothing), origin double[], quads, generation, ns spent, BufferBuilder, parts, tile keys}. */
 	private static final java.util.concurrent.ConcurrentLinkedQueue<Object[]> READY = new java.util.concurrent.ConcurrentLinkedQueue<>();
 	private static java.util.concurrent.ExecutorService filler;
 	private static volatile int generation;
@@ -128,7 +131,7 @@ public final class DhGroundMesh {
 		// (kept: what is wanted, and the tiles above it, which stand in until their place is there in finer tiles)
 		for (Iterator<Map.Entry<Long, DhGroundTile>> it = HAVE.entrySet().iterator(); it.hasNext(); ) {
 			Map.Entry<Long, DhGroundTile> e = it.next();
-			if (now.contains(e.getKey()) || above.contains(e.getKey())) continue;
+			if (now.contains(e.getKey()) || above.contains(e.getKey()) || drawn.contains(e.getKey())) continue;
 			DIRTY[DhGroundTile.keyTier(e.getKey())] = true;
 			it.remove();
 		}
@@ -176,52 +179,23 @@ public final class DhGroundMesh {
 		redraw();
 	}
 
-	/** Which tiles are drawn now ({@link #drawn}); tiers whose set changed are built again. */
+	/** Which tiles are drawn now ({@link DhGroundCover}); tiers whose set changed are built again. */
 	private static void redraw() {
-		Set<Long> d = new HashSet<>(drawn.size() * 2 + 16);
-		Map<Long, Boolean> whole = new HashMap<>();
-		for (long k : wanted) if (DhGroundTile.keyTier(k) == top) cover(k, d, whole);
-		for (long k : split) if (DhGroundTile.keyTier(k) == top) cover(k, d, whole);
+		Set<Long> d = com.yourname.radaraddon.dhground.DhGroundCover.drawn(wanted, split, HAVE::containsKey, drawn, DhGroundMesh::live, top);
 		for (long k : d) if (!drawn.contains(k)) changed(DhGroundTile.keyTier(k));
 		for (long k : drawn) if (!d.contains(k)) changed(DhGroundTile.keyTier(k));
 		drawn = d;
 	}
 
+	/** Is tile k in its tier's buffer on the GPU now? */
+	private static boolean live(long k) {
+		Set<Long> in = LIVE_KEYS[DhGroundTile.keyTier(k)];
+		return in != null && in.contains(k);
+	}
+
 	private static void changed(int tier) {
 		DIRTY[tier] = true;
 		if (tier > 0) DIRTY[tier - 1] = true;
-	}
-
-	/** Is all of tile k's place drawn: it, or all four below it (each so), or, split and not all below, itself? */
-	private static boolean whole(long k, Map<Long, Boolean> memo) {
-		Boolean was = memo.get(k);
-		if (was != null) return was;
-		boolean w;
-		if (wanted.contains(k)) w = HAVE.containsKey(k);
-		else if (!split.contains(k)) w = false;
-		else {
-			w = true;
-			for (int c = 0; c < 4 && w; c++) w = whole(DhGroundTile.child(k, c), memo);
-			if (!w) w = HAVE.containsKey(k);
-		}
-		memo.put(k, w);
-		return w;
-	}
-
-	/** Draw tile k's place: wanted, it if there; split, the four below it if all their place is there, else itself if had, else what there is below. */
-	private static void cover(long k, Set<Long> d, Map<Long, Boolean> memo) {
-		if (wanted.contains(k)) {
-			if (HAVE.containsKey(k)) d.add(k);
-			return;
-		}
-		if (!split.contains(k)) return;
-		boolean below = true;
-		for (int c = 0; c < 4 && below; c++) below = whole(DhGroundTile.child(k, c), memo);
-		if (!below && HAVE.containsKey(k)) {
-			d.add(k);
-			return;
-		}
-		for (int c = 0; c < 4; c++) cover(DhGroundTile.child(k, c), d, memo);
 	}
 
 	@SubscribeEvent
@@ -405,6 +379,7 @@ public final class DhGroundMesh {
 			th.setPriority(Thread.NORM_PRIORITY - 1);
 			return th;
 		});
+		Set<Long> keys = new HashSet<>(byKey.keySet());
 		filler.execute(() -> {
 			int parts = Math.max(1, (tiles.size() + PART_TILES - 1) / PART_TILES);
 			double[] origin = {ox, oy, oz};
@@ -423,8 +398,8 @@ public final class DhGroundMesh {
 				if (quads == 0) {
 					// (nothing in it: no buffer to upload; the part is still counted, so the tier swaps when the rest are up)
 					done.release();
-					READY.add(new Object[] {t, null, origin, 0, g, System.nanoTime() - t0, bb, parts});
-				} else READY.add(new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts});
+					READY.add(new Object[] {t, null, origin, 0, g, System.nanoTime() - t0, bb, parts, keys});
+				} else READY.add(new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys});
 			}
 		});
 	}
@@ -465,6 +440,11 @@ public final class DhGroundMesh {
 				}
 				LIVE[t] = up;
 				STAGING[t] = null;
+				@SuppressWarnings("unchecked")
+				Set<Long> nowLive = (Set<Long>) r[8];
+				LIVE_KEYS[t] = nowLive;
+				// (tiles waiting for this tier's to be live may leave now)
+				redraw();
 				VERTICES[t] = vertices;
 				ORIGIN[t] = (double[]) r[2];
 				BUILDING[t] = false;
@@ -497,6 +477,7 @@ public final class DhGroundMesh {
 		wanted = new HashSet<>();
 		split = new HashSet<>();
 		drawn = new HashSet<>();
+		java.util.Arrays.fill(LIVE_KEYS, null);
 		order = new long[0];
 		LOOKS.clear();
 		DhGroundMeshColours.clear();
