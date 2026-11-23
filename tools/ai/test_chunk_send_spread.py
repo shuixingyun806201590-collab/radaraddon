@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/world"
-NAMES = ["ChunkSendQueue", "ChunkSendOwed"]
+NAMES = ["ChunkSendQueue", "ChunkSendOwed", "ChunkAheadTable"]
 PASS = FAIL = 0
 
 
@@ -44,6 +44,14 @@ public class Probe { public static void main(String[] a){
   boolean after4=w.spread(false,14*S,280), timeOnly=w.spread(false,16*S,250), ticksOnly=w.spread(false,14*S,400), both=w.spread(false,16*S,301);
   w.queue.offer(ChunkSendQueue.key(1,1)); boolean idleOwed=w.idle(100*S,9000); w.queue.clear(); boolean idleEmpty=w.idle(100*S,9000);
   System.out.println("SPREAD before="+before+" fast="+fast+" after4="+after4+" timeOnly="+timeOnly+" ticksOnly="+ticksOnly+" both="+both+" idleOwed="+idleOwed+" idleEmpty="+idleEmpty);
+  // AHEAD (VSPEED-3b): the table: clean until changed, taken once; absent otherwise
+  ChunkAheadTable tb=new ChunkAheadTable(); long a1=ChunkSendQueue.key(5,6), a2=ChunkSendQueue.key(-7,8); tb.sent(a1); tb.sent(a2); tb.dirty(a2); tb.dirty(ChunkSendQueue.key(1,1));
+  int c1=tb.take(a1), c2=tb.take(a2), c3=tb.take(a1); boolean phantom=tb.has(ChunkSendQueue.key(1,1));
+  // the chunks ahead: beyond the view, within radius-1, ahead, within the lateral band, nearest first; none standing still
+  long[] ah=ChunkAheadTable.ahead(100,-50,1,0,10,24,12); int outA=0; long lastA=-1; boolean orderA=true;
+  for(long kk:ah){ int ddx=ChunkSendQueue.x(kk)-100, ddz=ChunkSendQueue.z(kk)+50; if(Math.max(Math.abs(ddx),Math.abs(ddz))<=10||Math.max(Math.abs(ddx),Math.abs(ddz))>23||ddx<=0||Math.abs(ddz)>12) outA++; long dd2=(long)ddx*ddx+(long)ddz*ddz; if(dd2<lastA) orderA=false; lastA=dd2; }
+  long[] diag=ChunkAheadTable.ahead(0,0,1,1,10,24,12); int diagOut=0; for(long kk:diag){ int ddx=ChunkSendQueue.x(kk), ddz=ChunkSendQueue.z(kk); double alA=(ddx+ddz)/Math.sqrt(2), siA=(ddz-ddx)/Math.sqrt(2); if(alA<=0||Math.abs(siA)>12) diagOut++; }
+  System.out.println("AHEAD take="+c1+","+c2+","+c3+" phantom="+phantom+" n="+ah.length+" out="+outA+" order="+orderA+" first="+(ah.length>0?(ChunkSendQueue.x(ah[0])-100)+","+(ChunkSendQueue.z(ah[0])+50):"none")+" diagOut="+diagOut+" diagN="+diag.length+" still="+ChunkAheadTable.ahead(0,0,0,0,10,24,12).length+" small="+ChunkAheadTable.ahead(0,0,1,0,10,10,12).length);
 } }
 """
 
@@ -53,6 +61,11 @@ MUTATIONS = [
     ("no cap", "if (size >= MOST) return false;", "", "ChunkSendQueue", "CAP"),
     ("a removal loses the last entry's place", "			at.put(last, i);\n", "", "ChunkSendQueue", "MODEL"),
     ("an owed chunk offered again is counted twice", "if (at.containsKey(key)) return true;", "", "ChunkSendQueue", "MODEL"),
+    ("a change does not make a sent chunk dirty", "sent.computeIfPresent(key, (k, v) -> Boolean.FALSE);", "", "ChunkAheadTable", "AHEAD"),
+    ("a change marks chunks never sent", "sent.computeIfPresent(key, (k, v) -> Boolean.FALSE);", "sent.put(key, Boolean.FALSE);", "ChunkAheadTable", "AHEAD"),
+    ("chunks inside the view sent ahead too", "if (Math.max(Math.abs(dx), Math.abs(dz)) <= view) continue;", "", "ChunkAheadTable", "AHEAD"),
+    ("chunks behind sent ahead too", "if (along <= 0 || Math.abs(side) > lateral) continue;", "if (Math.abs(side) > lateral) continue;", "ChunkAheadTable", "AHEAD"),
+    ("ahead not nearest first", "java.util.Arrays.sort(rank, 0, n);", "", "ChunkAheadTable", "AHEAD"),
     ("spread ends when either the time or the ticks have gone", "(now - fastAt < AFTER || tick - fastTick < AFTER_TICKS)", "(now - fastAt < AFTER && tick - fastTick < AFTER_TICKS)", "ChunkSendOwed", "SPREAD"),
     ("never spread after it slows down", "return fastAt != Long.MIN_VALUE && (", "return false && (", "ChunkSendOwed", "SPREAD"),
     ("forgotten with chunks still owed", "return queue.size() == 0 && !spread(false, now, tick);", "return !spread(false, now, tick);", "ChunkSendOwed", "SPREAD"),
@@ -91,6 +104,8 @@ def verdicts(out):
         "ORDER": g("ORDER", "first") == "103,-47;97,-53;104,-50;" and g("ORDER", "rest") == "100,-45;100,-56;106,-44;110,-50;" and g("ORDER", "dup") == "true" and g("ORDER", "size") == "7" and g("ORDER", "empty") == "0",
         "CAP": g("CAP", "took") == "4096" and g("CAP", "size") == "4096" and g("CAP", "refused") == "true" and g("CAP", "again") == "true",
         "MODEL": g("MODEL", "bad") == "0",
+        "AHEAD": g("AHEAD", "take") == "1,0,-1" and g("AHEAD", "phantom") == "false" and g("AHEAD", "out") == "0" and g("AHEAD", "order") == "true" and g("AHEAD", "first") == "11,0"
+        and g("AHEAD", "diagOut") == "0" and int(g("AHEAD", "diagN") or 0) > 100 and int(g("AHEAD", "n") or 0) == 13 * 25 + 40 and g("AHEAD", "still") == "0" and g("AHEAD", "small") == "0",
         "SPREAD": g("SPREAD", "before") == "false" and g("SPREAD", "fast") == "true" and g("SPREAD", "after4") == "true" and g("SPREAD", "timeOnly") == "true" and g("SPREAD", "ticksOnly") == "true"
         and g("SPREAD", "both") == "false" and g("SPREAD", "idleOwed") == "false" and g("SPREAD", "idleEmpty") == "true",
     }
@@ -104,6 +119,7 @@ if out is not None:
     v = verdicts(out)
     for k, text in {"KEY": "keys as ChunkPos.asLong, there and back", "ORDER": "nearest first (larger axis, then true distance); offered twice is once",
                     "CAP": "never more than 4096 owed; one more refused", "MODEL": "20000 random offers/removes/takes agree with a plain set",
+                    "AHEAD": "VSPEED-3b: a chunk sent ahead is clean until something in it changes, taken once; the chunks ahead lie beyond the view, within the cache radius, ahead, within the band, nearest first",
                     "SPREAD": "spread while too fast and until both 5 s and 100 ticks have gone; forgotten only with nothing owed"}.items():
         check(v.get(k), text)
     if all(v.values()):

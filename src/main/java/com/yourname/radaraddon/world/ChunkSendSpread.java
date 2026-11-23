@@ -197,7 +197,7 @@ public final class ChunkSendSpread {
 	private static Method visible, tickingChunk;
 
 	/** Is the chunk there and ticking (what vanilla's updateChunkTracking sends)? By reflection; if that fails, loaded (FULL) is taken. */
-	private static boolean ticking(ChunkMap map, int cx, int cz) {
+	static boolean ticking(ChunkMap map, int cx, int cz) {
 		try {
 			if (visible == null) {
 				visible = find(ChunkMap.class, new String[] {"getVisibleChunkIfPresent", "m_140327_"}, long.class);
@@ -224,7 +224,7 @@ public final class ChunkSendSpread {
 	}
 
 	/** ChunkMap's own view distance (its field, by either name); 0 when it cannot be read (then not checked). */
-	private static int viewDistance(ChunkMap map) {
+	static int viewDistance(ChunkMap map) {
 		try {
 			if (view == null) {
 				for (String name : new String[] {"viewDistance", "f_140126_"}) {
