@@ -11,10 +11,10 @@
 
 ## 2 输入（已读）
 - 导弹尾烟两张卡（[首版](../tasks/2026-10-17-missile-trail-visuals.md)、[细化](../tasks/2026-10-18-far-trail-polish.md)）：自绘烟带、相机相对坐标、深度测试保留、按粒子档位限预算、沿轴看要补烟团。
-- [TK-015](../../工作经验/tech/TK-015-ship-anchored-effects.md)：船上效果按“船 + 船坞坐标”每帧用渲染变换解析；发世界坐标或外推都会落后于高速飞机。
-- [帧时序](../../工作经验/lessons/vs-render-frame-timing.md)：渲染变换只能在世界渲染阶段读；按 tick 测速要用 tick 变换。
-- [光影落点](../../工作经验/lessons/shader-pack-draw-landing.md)：BSL 下 PositionColor 透明度被抬到 ≥50%，带贴图的 ≤0.1 被丢弃，全亮白色夜里偏暖；阴影阶段不触发世界阶段事件。
-- [公告板与混合](../../工作经验/lessons/particle-billboard-blend.md)：加色混合白天看不见，白雾必须用普通半透明。
+- [TK-015](../../../工作经验/tech/TK-015-ship-anchored-effects.md)：船上效果按“船 + 船坞坐标”每帧用渲染变换解析；发世界坐标或外推都会落后于高速飞机。
+- [帧时序](../../../工作经验/lessons/vs-render-frame-timing.md)：渲染变换只能在世界渲染阶段读；按 tick 测速要用 tick 变换。
+- [光影落点](../../../工作经验/lessons/shader-pack-draw-landing.md)：BSL 下 PositionColor 透明度被抬到 ≥50%，带贴图的 ≤0.1 被丢弃，全亮白色夜里偏暖；阴影阶段不触发世界阶段事件。
+- [公告板与混合](../../../工作经验/lessons/particle-billboard-blend.md)：加色混合白天看不见，白雾必须用普通半透明。
 - [SHIPFPS-1](../tasks/2026-11-23-shipfps1-many-ships.md)：多船同屏的开销主要在绘制；每帧每船的 Java 侧工作要按“每船一次”缓存。
 - 现有伪装方块处理：`AircWatertight`（按碰撞形状判水密，Create 0.5.1.j + Copycats 2.2.1 服务器里探过）、`ReplayMaterialCapture`（反射读被模仿材质，Copycats 2.2.1 / Copyfoxies 1.4.6 同一套接口）。
 - 技术卡索引：TK-001（薄 copycat 壳按碰撞盒算）、TK-015、TK-017 命中；无凝结云专卡。

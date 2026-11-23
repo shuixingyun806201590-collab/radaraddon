@@ -5,11 +5,11 @@
 - 状态：草稿（[PL-031](../plans/PL-031-vs-wing-vapor-20261123.md) 第 7 段拍板前按推荐值写；拍板若不同，只改 §3.2 的数值表和“谁算飞机”）
 - 来源：策划卡 PL-031
 - 执行：Claude Opus 5.5 / 高（新会话）；允许替代：无
-- 准入：能推送 GitHub；能按 [TK-017](../../工作经验/tech/TK-017-real-game-test-in-container.md) 在容器里跑真 VS 客户端出截图
+- 准入：能推送 GitHub；能按 [TK-017](../../../工作经验/tech/TK-017-real-game-test-in-container.md) 在容器里跑真 VS 客户端出截图
 - 审查：用户 11-23 免常规审查；Fable 只看 `WingExtract`、`VaporCondition` 两个纯算法类。不是执行会话
 - 基线：`integrate-20261014@7493622f`｜分支名：`feat/vapor-1`
 - 部署：本卡不部署
-- 相关技术卡：TK-015、TK-017、TK-001；经验：[帧时序](../../工作经验/lessons/vs-render-frame-timing.md)、[光影落点](../../工作经验/lessons/shader-pack-draw-landing.md)、[公告板与混合](../../工作经验/lessons/particle-billboard-blend.md)
+- 相关技术卡：TK-015、TK-017、TK-001；经验：[帧时序](../../../工作经验/lessons/vs-render-frame-timing.md)、[光影落点](../../../工作经验/lessons/shader-pack-draw-landing.md)、[公告板与混合](../../../工作经验/lessons/particle-billboard-blend.md)
 - 不许碰：`client/Missile*`（只读参考）、`airc/*` 与 `MixinLevelChunkAircChange`、任何网络通道、`VsPhysics` 的施力方法、Registry / NBT / SavedData。新增 Mixin 先在卡上申请
 
 ## 1 目标与玩家可见结果
