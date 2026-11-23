@@ -11,6 +11,8 @@ public final class DhGroundAsker {
 	public final AtomicInteger waiting = new AtomicInteger();
 	/** The world (its name, hashed) the tiles in `ready` are of; another world, and they are dropped. */
 	public volatile int world;
+	/** FAR-MESH: whether its client last asked with colour codes (the mesh) or without (the boxes); tiles kept for later go as that. */
+	public volatile boolean colours;
 	/**
 	 * DH-B2-P2 (container diagnosis 11-23): tiles asked for over the allowance or the room for tiles in the making, kept in the
 	 * order asked and worked out as soon as there is room (server thread). They were dropped, and the client asked again only

@@ -10,6 +10,8 @@ public final class DhGroundWorld {
 	public final DhGroundMaker maker;
 	/** A tile is worked out once, whoever asks and however many at the same moment. Completed with null: it failed. */
 	public final ConcurrentHashMap<Long, CompletableFuture<DhGroundTile>> tiles = new ConcurrentHashMap<>();
+	/** FAR-MESH: the same with colour codes (asked by the mesh only: working them out takes about twice the time of the rest). */
+	public final ConcurrentHashMap<Long, CompletableFuture<DhGroundTile>> coloured = new ConcurrentHashMap<>();
 
 	public DhGroundWorld(int name, DhGroundMaker maker) {
 		this.name = name;

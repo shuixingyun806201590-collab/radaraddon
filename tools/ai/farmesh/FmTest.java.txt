@@ -27,6 +27,11 @@ public final class FmTest {
 	static final boolean ON = Boolean.getBoolean("fm.on"), MESH = Boolean.parseBoolean(System.getProperty("fm.mesh", "true")), FLY = Boolean.getBoolean("fm.fly");
 	static final int START = Integer.getInteger("fm.start", 40), WAIT = Integer.getInteger("fm.wait", 60);
 	static final double X = Double.parseDouble(System.getProperty("fm.x", "1000")), Z = Double.parseDouble(System.getProperty("fm.z", "0")), FULL = Double.parseDouble(System.getProperty("fm.full", "0.95"));
+	/** -Dfm.fresh=true: each height begins with the mesh's tiles forgotten (DhGroundMesh.forget), timed until all wanted are in. */
+	static final boolean FRESH = Boolean.getBoolean("fm.fresh");
+	private static boolean fullSaid;
+	private static long forgotAt;
+	private static boolean forgotten;
 	/** -Dfm.close=true: at 150 also a close-up, 30 degrees down (fm_h150_close_<tag>.png). */
 	static final boolean CLOSE = Boolean.getBoolean("fm.close");
 	static final String TAG = System.getProperty("fm.tag", "mesh");
@@ -71,6 +76,46 @@ public final class FmTest {
 		}
 	}
 
+	private static String server() {
+		try {
+			return String.valueOf(Class.forName("com.yourname.radaraddon.dhground.DhGroundServer").getMethod("status").invoke(null));
+		} catch (Throwable t) {
+			return "n/a " + t;
+		}
+	}
+
+	/** The mesh's tiles as the server sends them: packets of DhGroundTilesPacket.MOST, encoded; bytes a tile raw and deflated (as a connection with compression would). */
+	@SuppressWarnings("unchecked")
+	private static String packets() {
+		try {
+			Class<?> c = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundMesh");
+			java.lang.reflect.Field f = c.getDeclaredField("HAVE");
+			f.setAccessible(true);
+			List<com.yourname.radaraddon.dhground.DhGroundTile> all = new ArrayList<>(((Map<Long, com.yourname.radaraddon.dhground.DhGroundTile>) f.get(null)).values());
+			long raw = 0, zipped = 0;
+			int most = com.yourname.radaraddon.dhground.DhGroundTilesPacket.MOST;
+			for (int i = 0; i < all.size(); i += most) {
+				var part = all.subList(i, Math.min(all.size(), i + most)).toArray(new com.yourname.radaraddon.dhground.DhGroundTile[0]);
+				net.minecraft.network.FriendlyByteBuf b = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+				com.yourname.radaraddon.dhground.DhGroundTilesPacket.encode(new com.yourname.radaraddon.dhground.DhGroundTilesPacket(0, part), b);
+				byte[] bytes = new byte[b.readableBytes()];
+				b.readBytes(bytes);
+				raw += bytes.length;
+				java.util.zip.Deflater d = new java.util.zip.Deflater();
+				d.setInput(bytes);
+				d.finish();
+				byte[] out = new byte[bytes.length + 64];
+				int n = 0;
+				while (!d.finished()) n += d.deflate(out, n, out.length - n);
+				d.end();
+				zipped += n;
+			}
+			return String.format("%d tiles: %.0f bytes a tile encoded, %.0f deflated (packets of %d)", all.size(), all.isEmpty() ? 0 : raw / (double) all.size(), all.isEmpty() ? 0 : zipped / (double) all.size(), most);
+		} catch (Throwable t) {
+			return "n/a " + t;
+		}
+	}
+
 	private static double[] tiles() {
 		java.util.regex.Matcher m = java.util.regex.Pattern.compile("tiles (\\d+) of (\\d+) wanted").matcher(status());
 		return m.find() ? new double[] {Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2))} : new double[] {0, 1};
@@ -108,6 +153,8 @@ public final class FmTest {
 		say("  MESH " + status());
 		say("  " + reach());
 		if (!MESH) say("  BOXES " + boxes());
+		say("  SERVER " + server());
+		say("  PACKETS " + packets());
 		net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), c -> {
 		});
 	}
@@ -183,6 +230,22 @@ public final class FmTest {
 			camY = h;
 			camZ = Z;
 			double[] n = tiles();
+			if (FRESH && stage == 0 && !forgotten) {
+				try {
+					java.lang.reflect.Method fg = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundMesh").getDeclaredMethod("forget");
+					fg.setAccessible(true);
+					fg.invoke(null);
+				} catch (Throwable ex) {
+					say("forget failed " + ex);
+				}
+				forgotten = true;
+				fullSaid = true;
+				forgotAt = now;
+			}
+			if (FRESH && stage == 0 && fullSaid && t > 1 && n[1] > 0 && n[0] >= n[1]) {
+				say(String.format("FULL h %d: all %.0f tiles in %.1f s after the mesh's tiles were forgotten", h, n[1], (now - forgotAt) / 1e9));
+				fullSaid = false;
+			}
 			if (stage == 0 && (t > 5 && n[0] >= FULL * n[1] || t > WAIT)) {
 				yaw = -90;
 				pitch = 0;
@@ -218,6 +281,8 @@ public final class FmTest {
 				stepAt = now;
 				yaw = -90;
 				pitch = 0;
+				fullSaid = false;
+				forgotten = false;
 			}
 		}
 		lastMove = now;
