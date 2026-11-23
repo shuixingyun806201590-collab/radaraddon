@@ -109,6 +109,8 @@ public class Probe {
   int keyBad=0; for(int tt=0;tt<4;tt++) for(int x=-3;x<=3;x++) for(int z=-3;z<=3;z++){ long kk=DhGroundTile.key(tt,x*1000-1,z*77+5);
    if(DhGroundTile.keyTier(kk)!=tt||DhGroundTile.keyX(kk)!=x*1000-1||DhGroundTile.keyZ(kk)!=z*77+5) keyBad++;
    if(tt>0) for(int c=0;c<4;c++){ if(DhGroundTile.parent(DhGroundTile.child(kk,c))!=kk) keyBad++; } }
+  // (7d: three bits of tier, room for up to eight; keys of tiers 4 to 7 there and back, negative coordinates too)
+  for(int tt=4;tt<8;tt++) for(int x=-2;x<=2;x++){ long kk=DhGroundTile.key(tt,x*(1<<27)+x,-x*(1<<27)-3); if(DhGroundTile.keyTier(kk)!=tt||DhGroundTile.keyX(kk)!=x*(1<<27)+x||DhGroundTile.keyZ(kk)!=-x*(1<<27)-3) keyBad++; }
   Set<Long> kids=new HashSet<>(); for(int c=0;c<4;c++) kids.add(DhGroundTile.child(DhGroundTile.key(2,-1,3),c));
   System.out.println("TIERKEY bad="+keyBad+" kids="+kids.size()+" top="+(DhGroundTile.parent(DhGroundTile.key(3,0,0))==Long.MIN_VALUE)+" centre="+(int)DhGroundTile.centre(2,-1)+","+(int)DhGroundTile.centre(1,3)+" far="+(int)DhGroundLane.far(DhGroundTile.key(1,2,0),0,100)+","+(int)DhGroundLane.far(DhGroundTile.key(3,-1,-1),-10,-10)+" sizes="+DhGroundTile.size(0)+"/"+DhGroundTile.cell(0)+"/"+DhGroundTile.size(3)+"/"+DhGroundTile.cell(3));
   // the lanes as configured by default: 0.5 x 0.3 km, 12 x 6 tiles of 128, 3.5 x 1.75 km, 7 x 3.5 km
@@ -169,7 +171,7 @@ public class Probe {
   System.out.println("GROUPS decide="+gr+" ops="+DhGroundGroupRule.ops(2,true)+DhGroundGroupRule.ops(1,true)+DhGroundGroupRule.ops(1,false)+DhGroundGroupRule.ops(0,true)
    +" cell="+DhGroundTile.keyX(c0)+","+DhGroundTile.keyZ(c0)+","+DhGroundTile.keyX(c2)+","+DhGroundTile.keyZ(c2)+" cells="+mostCells);
   // LATER: tiles with no room now are kept in order, back to the front in order, once each, at most LATER_MOST
-  long S2=1_000_000_000L; DhGroundAsker ak=new DhGroundAsker(); ak.later(1,false,0); ak.later(2,false,0); ak.later(3,false,0); ak.later(2,false,0); long[] st={0}; long[] two=ak.next(2,S2,st);
+  long S2=1_000_000_000L; DhGroundAsker ak=new DhGroundAsker(); ak.later(1,false,0); ak.later(2,false,0); ak.later(3,false,0); ak.later(2,false,0); long[] st0={0}; long[] two=ak.next(2,S2,st0);
   ak.later(two[1],true,0); ak.later(two[0],true,0); StringBuilder lo=new StringBuilder(); for(long v:ak.later) lo.append(v);
   DhGroundAsker full=new DhGroundAsker(); int took=0; for(int i=0;i<DhGroundAsker.LATER_MOST+5;i++) if(full.later(i,false,0)) took++;
   // old asks do not hold up new near ones: kept 3 s and more, dropped when their turn comes; the new ones behind them are tried

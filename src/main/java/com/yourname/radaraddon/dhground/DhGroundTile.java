@@ -54,7 +54,10 @@ public final class DhGroundTile {
 		return key(LEGACY, tx, tz);
 	}
 
-	/** Tier in the top two bits, then x and z in 30 bits each (signed). */
+	/**
+	 * Tier in three bits (60 to 62: room for up to eight tiers, PL-025 7d, without another channel version), then x and z in 30
+	 * bits each (signed: half a billion tiles either way, past the 30 million blocks of a world at any tier).
+	 */
 	public static long key(int tier, int tx, int tz) {
 		long mask = (1L << COORD_BITS) - 1;
 		return (long) tier << 2 * COORD_BITS | (tx & mask) << COORD_BITS | (tz & mask);
