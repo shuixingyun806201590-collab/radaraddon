@@ -210,7 +210,7 @@ MUTATIONS = [
     ("a split tile is drawn too", "		if (split(key)) {\n				for", "		if (split(key)) { emit2(key, n);\n				for", "DhGroundLane", "TIERS"),
     ("children laid out wrongly", "return key(t - 1, keyX(key) * 2 + (k & 1), keyZ(key) * 2 + (k >> 1));", "return key(t - 1, keyX(key) * 2 + (k & 1), keyZ(key) * 2 + (k & 1));", "DhGroundTile", "TIERKEY"),
     ("tile x read without its sign", "return (int) (key << 64 - 2 * COORD_BITS >> 64 - COORD_BITS);", "return (int) (key << 64 - 2 * COORD_BITS >>> 64 - COORD_BITS);", "DhGroundTile", "TIERKEY"),
-    ("merged across a change of top", "while (e < n && has[i * n + e] && top[i * n + e] == top[c] && kind[i * n + e] == kind[c]) e++;", "while (e < n && has[i * n + e] && kind[i * n + e] == kind[c]) e++;", "DhGroundMerge", "MERGE"),
+    ("merged across a change of top", "while (how != NONE && e < n && has[i * n + e] && top[i * n + e] == top[c] && kind[i * n + e] == kind[c]) e++;", "while (how != NONE && e < n && has[i * n + e] && kind[i * n + e] == kind[c]) e++;", "DhGroundMerge", "MERGE"),
     ("a row's box goes on under a run of another span", "if (how == FULL && b >= 0 && openEnd[j] == e && out[6 * b + 4] == top[c]", "if (how == FULL && b >= 0 && out[6 * b + 4] == top[c]", "DhGroundMerge", "MERGE"),
     ("a merged box's bottom is its first cell's", "for (int k = j + 1; k < e; k++) low = Math.min(low, bottom[i * n + k]);", "", "DhGroundMerge", "MERGE"),
     ("nothing merged down the rows", "if (how == FULL && b >= 0 && openEnd[j] == e", "if (false && b >= 0 && openEnd[j] == e", "DhGroundMerge", "BOXES"),
