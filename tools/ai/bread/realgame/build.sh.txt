@@ -1,0 +1,373 @@
+#!/bin/bash
+# BREAD-HMG-2 real-game self-test mod: the real machine-gun round / bullet model + renderer / spent-case particle / fire
+# procedure / gun block entity + renderer of a checkout, plus the stand-ins below, compiled against the turret test bench's
+# official-name jars (tools/ai/turret/realgame/README.md, one-time setup), then renamed to SRG.
+# Env: RG (turret bench work dir), SRC (checkout, default: this repo).
+set -e
+HERE=$(cd "$(dirname "$0")" && pwd)
+SRC=${SRC:-$(cd "$HERE/../../../.." && pwd)}
+RG=${RG:?set RG to the turret bench work dir}
+J=$SRC/src/main/java/com/yourname/radaraddon
+R=$SRC/src/main/resources/assets/radaraddon
+T=$RG/hmgmod
+rm -rf $T && mkdir -p $T/out $T/ann $T/jar $T/annsrc/org/jetbrains/annotations
+P=$T/src/com/yourname/radaraddon
+mkdir -p $P/selftest $P/bread/init $P/bread/block $P/bread/world/inventory $P/bread/procedures $P/turret $P/vs2 $P/destruction $P/sfx/hit $P/network
+cp $HERE/RadarAddonMod.java.txt $P/RadarAddonMod.java
+cp $HERE/HmgGameTest.java.txt $P/selftest/HmgGameTest.java
+cp $HERE/HmgClientSetup.java.txt $P/selftest/HmgClientSetup.java
+
+# ---- stand-ins (everything the real classes touch that is not under test) ----------------------------------------------
+cat > $P/bread/MianbaosModernwarfareMod.java <<'JAVA'
+package com.yourname.radaraddon.bread;
+/** Self-test stand-in: the logger only. */
+public final class MianbaosModernwarfareMod {
+	public static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon-bread");
+	private MianbaosModernwarfareMod() {}
+}
+JAVA
+cat > $P/bread/init/MianbaosModernwarfareModEntities.java <<'JAVA'
+package com.yourname.radaraddon.bread.init;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+/** Self-test stand-in: the round (builder copied from the real registry line) and the seat. */
+public final class MianbaosModernwarfareModEntities {
+	public static final DeferredRegister<EntityType<?>> REGISTRY = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, "radaraddon");
+	public static final RegistryObject<EntityType<com.yourname.radaraddon.bread.entity.BreadHmgSeatEntity>> BREAD_HMG_SEAT = REGISTRY.register("bread_hmg_seat",
+			() -> EntityType.Builder.<com.yourname.radaraddon.bread.entity.BreadHmgSeatEntity>of(com.yourname.radaraddon.bread.entity.BreadHmgSeatEntity::new, MobCategory.MISC).sized(0.1f, 0.1f).setTrackingRange(64).setUpdateInterval(1).noSave().build("bread_hmg_seat"));
+	public static final RegistryObject<EntityType<com.yourname.radaraddon.bread.entity.BreadHmgBulletEntity>> BREAD_HMG_BULLET = REGISTRY.register("bread_hmg_bullet",
+			() -> EntityType.Builder.<com.yourname.radaraddon.bread.entity.BreadHmgBulletEntity>of(com.yourname.radaraddon.bread.entity.BreadHmgBulletEntity::new, MobCategory.MISC).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f).build("bread_hmg_bullet"));
+	private MianbaosModernwarfareModEntities() {}
+}
+JAVA
+cat > $P/bread/init/MianbaosModernwarfareModSounds.java <<'JAVA'
+package com.yourname.radaraddon.bread.init;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+/** Self-test stand-in: the four sounds the gun and the round play (real ids, real sounds.json lines). */
+public final class MianbaosModernwarfareModSounds {
+	public static final DeferredRegister<SoundEvent> REGISTRY = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, "radaraddon");
+	public static final RegistryObject<SoundEvent> NEW_MACHINEGUN_FIRE = s("new_machinegun_fire");
+	public static final RegistryObject<SoundEvent> HEAVY_MACHINE_GUN_FIRE_CLOSE = s("heavy_machine_gun_fire_close");
+	public static final RegistryObject<SoundEvent> HEAVY_MACHINE_GUN_FIRE_FAR = s("heavy_machine_gun_fire_far");
+	public static final RegistryObject<SoundEvent> MACHINE_GUN_EXPLODE = s("machine_gun_explode");
+	private static RegistryObject<SoundEvent> s(String n) {
+		return REGISTRY.register(n, () -> SoundEvent.createVariableRangeEvent(new ResourceLocation("radaraddon", n)));
+	}
+	private MianbaosModernwarfareModSounds() {}
+}
+JAVA
+cat > $P/bread/init/MianbaosModernwarfareModParticleTypes.java <<'JAVA'
+package com.yourname.radaraddon.bread.init;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+/** Self-test stand-in: the muzzle flashes and the spent case (real ids). */
+public final class MianbaosModernwarfareModParticleTypes {
+	public static final DeferredRegister<ParticleType<?>> REGISTRY = DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, "radaraddon");
+	public static final RegistryObject<SimpleParticleType> HEAVYMACHINEGUNFIREPARTICLE_1 = REGISTRY.register("heavymachinegunfireparticle_1", () -> new SimpleParticleType(true));
+	public static final RegistryObject<SimpleParticleType> HEAVYMACHINEGUNFIREPARTICLE_2 = REGISTRY.register("heavymachinegunfireparticle_2", () -> new SimpleParticleType(true));
+	public static final RegistryObject<SimpleParticleType> CASTINGPARTICLE = REGISTRY.register("castingparticle", () -> new SimpleParticleType(true));
+	private MianbaosModernwarfareModParticleTypes() {}
+}
+JAVA
+cat > $P/bread/init/MianbaosModernwarfareModItems.java <<'JAVA'
+package com.yourname.radaraddon.bread.init;
+import net.minecraft.world.item.Item;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+/** Self-test stand-in: the machine-gun ammunition item (real id) and the gun's block item. */
+public final class MianbaosModernwarfareModItems {
+	public static final DeferredRegister<Item> REGISTRY = DeferredRegister.create(ForgeRegistries.ITEMS, "radaraddon");
+	public static final RegistryObject<Item> MACHINEGUN_NORMAL_AMMUNITION = REGISTRY.register("machinegun_normal_ammunition", () -> new Item(new Item.Properties()));
+	private MianbaosModernwarfareModItems() {}
+}
+JAVA
+cat > $P/bread/init/MianbaosModernwarfareModBlocks.java <<'JAVA'
+package com.yourname.radaraddon.bread.init;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+/** Self-test stand-in: the gun (stand-in block class, real id and models) and the firing-flash light block. */
+public final class MianbaosModernwarfareModBlocks {
+	public static final DeferredRegister<Block> REGISTRY = DeferredRegister.create(ForgeRegistries.BLOCKS, "radaraddon");
+	public static final RegistryObject<Block> HEAVYMACHINEGUN = REGISTRY.register("heavymachinegun", com.yourname.radaraddon.bread.block.BreadHmgBlock::new);
+	public static final RegistryObject<Block> LIGHTBLOCK = REGISTRY.register("lightblock", () -> new Block(BlockBehaviour.Properties.of().noCollission().air()));
+	private MianbaosModernwarfareModBlocks() {}
+}
+JAVA
+cat > $P/bread/init/MianbaosModernwarfareModBlockEntities.java <<'JAVA'
+package com.yourname.radaraddon.bread.init;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+/** Self-test stand-in: the real gun block entity under its real id. */
+public final class MianbaosModernwarfareModBlockEntities {
+	public static final DeferredRegister<BlockEntityType<?>> REGISTRY = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, "radaraddon");
+	public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity>> HEAVYMACHINEGUN = REGISTRY.register("heavymachinegun",
+			() -> BlockEntityType.Builder.of(com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity::new, MianbaosModernwarfareModBlocks.HEAVYMACHINEGUN.get()).build(null));
+	private MianbaosModernwarfareModBlockEntities() {}
+}
+JAVA
+cat > $P/bread/block/BreadHmgBlock.java <<'JAVA'
+package com.yourname.radaraddon.bread.block;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+/** Self-test stand-in: FACING, the real block entity, drawn only by its renderer (no mounting, no ticking). */
+public class BreadHmgBlock extends Block implements EntityBlock {
+	public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+	public BreadHmgBlock() {
+		super(BlockBehaviour.Properties.of().noOcclusion().strength(1.0F));
+		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+	}
+	@Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) { b.add(FACING); }
+	@Override public RenderShape getRenderShape(BlockState state) { return RenderShape.ENTITYBLOCK_ANIMATED; }
+	@Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity(pos, state); }
+}
+JAVA
+cat > $P/bread/world/inventory/HeavymachinegunguiMenu.java <<'JAVA'
+package com.yourname.radaraddon.bread.world.inventory;
+/** Self-test stand-in: never opened. */
+public class HeavymachinegunguiMenu extends net.minecraft.world.inventory.AbstractContainerMenu {
+	public HeavymachinegunguiMenu(int id, net.minecraft.world.entity.player.Inventory inv, Object be) { super(null, id); }
+	@Override public net.minecraft.world.item.ItemStack quickMoveStack(net.minecraft.world.entity.player.Player p, int i) { return net.minecraft.world.item.ItemStack.EMPTY; }
+	@Override public boolean stillValid(net.minecraft.world.entity.player.Player p) { return false; }
+}
+JAVA
+cat > $P/bread/procedures/MachinegunlogicProcedure.java <<'JAVA'
+package com.yourname.radaraddon.bread.procedures;
+/** Self-test stand-in: the machine-gun ammunition item is ammunition. */
+public final class MachinegunlogicProcedure {
+	private MachinegunlogicProcedure() {}
+	public static boolean execute(net.minecraft.world.item.ItemStack stack, int slot) {
+		return stack != null && stack.getItem() == com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems.MACHINEGUN_NORMAL_AMMUNITION.get();
+	}
+}
+JAVA
+cat > $P/turret/TurretFrames.java <<'JAVA'
+package com.yourname.radaraddon.turret;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+/** Self-test stand-in: no turret here (the real class answers the same for a gun on no active turret). */
+public final class TurretFrames {
+	private TurretFrames() {}
+	public static boolean live(BlockGetter g, BlockPos pos) { return false; }
+	public static Vec3 point(Level l, BlockPos pos, Vec3 built, float pt) { return built; }
+	public static Vec3 direction(Level l, BlockPos pos, Vec3 built, float pt) { return built; }
+	public static Vec3 directionToBuilt(Level l, BlockPos pos, Vec3 now, float pt) { return now; }
+	public static double[] renderTurn(Level l, BlockPos pos, float pt) { return null; }
+}
+JAVA
+cat > $P/vs2/VS2ReflectionHelper.java <<'JAVA'
+package com.yourname.radaraddon.vs2;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+/** Self-test stand-in: the five helpers the round / gun use, on VS's own API (same meaning as the real reflection). */
+public final class VS2ReflectionHelper {
+	private VS2ReflectionHelper() {}
+	public static boolean isLiveMinecraftLevel(Level level) {
+		if (level == null) return false;
+		if (level instanceof ServerLevel) return true;
+		return "net.minecraft.client.multiplayer.ClientLevel".equals(level.getClass().getName());
+	}
+	public static Object getShipManagingPos(Level level, BlockPos pos) {
+		if (level == null || pos == null) return null;
+		Ship loaded = VSGameUtilsKt.getShipObjectManagingPos(level, pos);
+		return loaded != null ? loaded : VSGameUtilsKt.getShipManagingPos(level, pos);
+	}
+	public static Vec3 shipyardPosToWorld(Object ship, double x, double y, double z) {
+		if (!(ship instanceof Ship s)) return null;
+		Vector3d w = s.getTransform().getShipToWorld().transformPosition(new Vector3d(x, y, z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+	public static Vec3 worldPosToShipyard(Object ship, double x, double y, double z) {
+		if (!(ship instanceof Ship s)) return null;
+		Vector3d w = s.getTransform().getWorldToShip().transformPosition(new Vector3d(x, y, z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+	public static Vec3 transformDirectionToWorld(Object ship, Vec3 d) {
+		if (!(ship instanceof Ship s) || d == null) return null;
+		Vector3d w = s.getTransform().getShipToWorldRotation().transform(new Vector3d(d.x, d.y, d.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+}
+JAVA
+cat > $P/vs2/VsPhysics.java <<'JAVA'
+package com.yourname.radaraddon.vs2;
+import net.minecraft.world.phys.Vec3;
+import org.valkyrienskies.core.api.ships.Ship;
+/** Self-test stand-in: ship id and point velocity on VS's own API. */
+public final class VsPhysics {
+	private VsPhysics() {}
+	public static long shipId(Object ship) { return ship instanceof Ship s ? s.getId() : 0L; }
+	public static Vec3 pointVelocity(Object ship, Vec3 worldPoint) {
+		if (!(ship instanceof Ship s)) return null;
+		org.joml.Vector3dc v = s.getVelocity();
+		return new Vec3(v.x(), v.y(), v.z());
+	}
+}
+JAVA
+cat > $P/destruction/WeaponDestructionService.java <<'JAVA'
+package com.yourname.radaraddon.destruction;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+/**
+ * Self-test stand-in for the destruction service (the real one needs most of the mod): records each damageCell call and
+ * removes the block when the amount is at least 10 (what the real one does to a soft block with 10 / immediate).
+ */
+public final class WeaponDestructionService {
+	public static final List<String> CALLS = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+	private WeaponDestructionService() {}
+	public static boolean damageCell(ServerLevel level, BlockPos pos, double amount, boolean immediate) {
+		CALLS.add(pos.toShortString() + " " + amount + " " + immediate);
+		if (amount >= 10 && immediate) level.removeBlock(pos, false);
+		return true;
+	}
+}
+JAVA
+cat > $P/sfx/hit/HitSfxService.java <<'JAVA'
+package com.yourname.radaraddon.sfx.hit;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+/** Self-test stand-in: records each report "KIND MATERIAL CALIBER x y z" (the real one batches packets to clients). */
+public final class HitSfxService {
+	public static final List<String> REPORTS = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+	private HitSfxService() {}
+	public static void report(ServerLevel l, Vec3 at, HitSfxKind k, HitSfxMaterial m, HitSfxCaliber c, int origin, double speed, Entity round) {
+		report(l, at, k, m, c, origin, speed, round, null, null);
+	}
+	public static void report(ServerLevel l, Vec3 at, HitSfxKind k, HitSfxMaterial m, HitSfxCaliber c, int origin, double speed, Entity round, Vec3 dir, Vec3 n) {
+		REPORTS.add(k + " " + m + " " + c + String.format(java.util.Locale.ROOT, " %.2f %.2f %.2f", at.x, at.y, at.z));
+	}
+	public static Vec3 faceNormal(Level level, Vec3 at, BlockPos block, Vec3 worldDir) { return null; }
+}
+JAVA
+cat > $P/network/ScreenShakePacket.java <<'JAVA'
+package com.yourname.radaraddon.network;
+/** Self-test stand-in: the existing main-channel packet's two fields. */
+public class ScreenShakePacket {
+	public final float intensity;
+	public final int duration;
+	public ScreenShakePacket(float intensity, int duration) { this.intensity = intensity; this.duration = duration; }
+}
+JAVA
+cat > $P/network/RadarAddonNetwork.java <<'JAVA'
+package com.yourname.radaraddon.network;
+import java.util.List;
+import net.minecraft.server.level.ServerPlayer;
+/** Self-test stand-in: records what would be sent to a client. */
+public final class RadarAddonNetwork {
+	public static final List<String> SENT = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+	private RadarAddonNetwork() {}
+	public static <T> void sendToClient(ServerPlayer player, T packet) {
+		SENT.add(packet instanceof ScreenShakePacket s ? "shake " + s.intensity + " " + s.duration + " " + player.getGameProfile().getName() : String.valueOf(packet));
+	}
+}
+JAVA
+
+# ---- real sources under test --------------------------------------------------------------------------------------------
+REAL="$J/bread/entity/BreadHmgBulletEntity.java $J/bread/entity/BreadHmgBulletRules.java $J/bread/entity/BreadHmgBulletFx.java
+ $J/bread/entity/BreadHmgSeatEntity.java $J/bread/client/model/ModelBreadHmgBullet.java $J/bread/client/renderer/BreadHmgBulletRenderer.java
+ $J/bread/client/particle/CastingparticleParticle.java $J/bread/client/particle/Heavymachinegunfireparticle1Particle.java
+ $J/bread/client/particle/Heavymachinegunfireparticle2Particle.java $J/bread/block/BreadHmgFire.java $J/bread/block/BreadHmgAim.java
+ $J/bread/block/BreadHmgRules.java $J/bread/block/BreadHmgGun.java $J/bread/block/entity/HeavymachinegunBlockEntity.java
+ $J/client/bread/BreadHmgRenderer.java $J/client/bread/BreadHmgAnim.java
+ $J/sfx/hit/HitSfxKind.java $J/sfx/hit/HitSfxMaterial.java $J/sfx/hit/HitSfxCaliber.java $J/sfx/hit/HitSfxEvent.java $J/sfx/hit/HitSfxProbe.java $J/sfx/hit/HitSfxRules.java $J/sfx/hit/HitSfxLayer.java $J/sfx/hit/HitSfxOutcome.java"
+export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
+printf 'package org.jetbrains.annotations;\npublic @interface Nullable {}\n' > $T/annsrc/org/jetbrains/annotations/Nullable.java
+javac -nowarn -d $T/ann $T/annsrc/org/jetbrains/annotations/Nullable.java
+CP="$RG/mc-forge-official-at.jar:$(paste -sd: $RG/libs.txt):$(ls $RG/off/*.jar | paste -sd:):$(ls $RG/modsrc/vs/META-INF/jars/*.jar | paste -sd:):$RG/game/mods/kotlinforforge-4.11.0-all.jar:$(ls $RG/modsrc/kffx/META-INF/jarjar/*.jar | paste -sd:):$T/ann"
+javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$CP" -d $T/out $(find $T/src -name '*.java') $REAL 2>&1 | grep -v '^Note:' | head -${ERRS:-80} || true
+[ -f $T/out/com/yourname/radaraddon/selftest/HmgGameTest.class ] || { echo "COMPILE FAILED"; exit 1; }
+cp -r $T/out/* $T/jar/
+
+# ---- resources: the real files the classes above read ------------------------------------------------------------------
+A=$T/jar/assets/radaraddon
+mkdir -p $A/textures/entities $A/textures/particle $A/particles $A/sounds $A/models/block $A/blockstates $A/lang $T/jar/META-INF
+cp $R/textures/entities/zi_dan_shi_ti_.png $A/textures/entities/
+for p in castingparticle heavymachinegunfireparticle_1 heavymachinegunfireparticle_2; do
+  cp $R/particles/$p.json $A/particles/
+  python3 - "$R/particles/$p.json" "$R/textures/particle" "$A/textures/particle" <<'PY'
+import json, shutil, sys
+for t in json.load(open(sys.argv[1]))["textures"]:
+    n = t.split(":", 1)[1]
+    shutil.copy(f"{sys.argv[2]}/{n}.png", f"{sys.argv[3]}/{n}.png")
+PY
+done
+python3 - "$R/sounds.json" "$R/sounds" "$A" <<'PY'
+import json, shutil, sys
+src = json.load(open(sys.argv[1], encoding="utf-8"))
+keep = {k: src[k] for k in ("new_machinegun_fire", "heavy_machine_gun_fire_close", "heavy_machine_gun_fire_far", "machine_gun_explode")}
+for v in keep.values():
+    for s in v["sounds"]:
+        n = (s["name"] if isinstance(s, dict) else s).split(":", 1)[1]
+        shutil.copy(f"{sys.argv[2]}/{n}.ogg", f"{sys.argv[3]}/sounds/{n}.ogg")
+json.dump(keep, open(f"{sys.argv[3]}/sounds.json", "w"), indent=1)
+PY
+# the gun's two halves (BreadHmgRenderer) with their textures; the block itself draws nothing
+python3 - "$SRC/src/main/resources/assets/radaraddon" "$A" <<'PY'
+import json, os, shutil, sys
+src, dst = sys.argv[1], sys.argv[2]
+for n in ("heavymachinegun_gun", "heavymachinegun_box"):
+    m = json.load(open(f"{src}/models/block/{n}.json", encoding="utf-8"))
+    shutil.copy(f"{src}/models/block/{n}.json", f"{dst}/models/block/{n}.json")
+    for t in m.get("textures", {}).values():
+        if ":" not in t or t.startswith("#"):
+            continue
+        ns, path = t.split(":", 1)
+        if ns != "radaraddon":
+            continue
+        os.makedirs(os.path.dirname(f"{dst}/textures/{path}.png"), exist_ok=True)
+        shutil.copy(f"{src}/textures/{path}.png", f"{dst}/textures/{path}.png")
+PY
+printf '{"variants":{"":{"model":"minecraft:block/air"}}}\n' > $A/blockstates/heavymachinegun.json
+cp $R/lang/en_us.json $R/lang/zh_cn.json $A/lang/
+cat > $T/jar/META-INF/mods.toml <<'TOML'
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="radaraddon"
+version="0.0.0-hmg-selftest"
+displayName="BREAD-HMG-2 self-test"
+description="radaraddon's heavy machine-gun round and gun renderer (real sources) with stand-ins for the rest of the mod"
+TOML
+printf '{"pack":{"description":"hmg self-test","pack_format":15}}\n' > $T/jar/pack.mcmeta
+(cd $T/jar && jar cf ../hmgtest-official.jar .)
+java -jar $RG/client/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar \
+  --input $T/hmgtest-official.jar --output $T/hmgtest.jar --names $RG/official2srg.tsrg \
+  --lib $RG/mc-forge-official-at.jar $(ls $RG/off/*.jar | sed 's/^/--lib /') 2>&1 | tail -1
+ls -la $T/hmgtest.jar

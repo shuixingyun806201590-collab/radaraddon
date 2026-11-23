@@ -3467,6 +3467,7 @@
   "item.radaraddon.machinegun_normal_ammunition": "Machinegun Normal Ammunition",
   "item.radaraddon.machinegun_normal_ammunitioncreate": "§5Machinegun Normal Ammunition (create)",
   "entity.radaraddon.gun_turrettanshe": "Machinegun round",
+  "entity.radaraddon.bread_hmg_bullet": "Machinegun round",
   "gui.radaraddon.heavymachinegungui.button_firing": "FIRING FLASH",
   "gui.radaraddon.heavymachinegungui.label_ammo": "AMMO",
   "key.radaraddon.bread_hmg_reload": "Heavy machine gun: reload"

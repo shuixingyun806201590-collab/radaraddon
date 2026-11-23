@@ -28,6 +28,7 @@
     {"id": "radaraddon:fireballtanshe", "required": false},
     {"id": "radaraddon:firebombfiretanshe", "required": false},
     {"id": "radaraddon:gun_turrettanshe", "required": false},
+    {"id": "radaraddon:bread_hmg_bullet", "required": false},
     {"id": "radaraddon:explodegrenade_2", "required": false},
     {"id": "radaraddon:wolvesgrenadetanshe_1", "required": false},
     {"id": "radaraddon:c4_tanshe", "required": false},

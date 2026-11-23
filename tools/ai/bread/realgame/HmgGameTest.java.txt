@@ -1,0 +1,414 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.bread.block.BreadHmgBlock;
+import com.yourname.radaraddon.bread.block.BreadHmgFire;
+import com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity;
+import com.yourname.radaraddon.bread.entity.BreadHmgBulletEntity;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
+import com.yourname.radaraddon.destruction.WeaponDestructionService;
+import com.yourname.radaraddon.network.RadarAddonNetwork;
+import com.yourname.radaraddon.sfx.hit.HitSfxService;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+/**
+ * BREAD-HMG-2 card 4, container items 5-8 (-Dhmg.test=true; a client with its integrated server, VS 2.3.0-beta.10).
+ * Real classes: the round, its rules / feedback, the bullet model + renderer, the spent-case particle, BreadHmgFire,
+ * the gun block entity + BreadHmgRenderer. Stand-ins: the destruction service (records damageCell, removes the block),
+ * HitSfxService (records), the network (records), the gun block (FACING only), TurretFrames (no turret).
+ * Results: hmg-test.log in the game directory, screenshots/hmg-*.png. Test-only file.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class HmgGameTest {
+	private static final boolean ON = Boolean.getBoolean("hmg.test");
+	private static final int Y = -60;
+	private static PrintWriter log;
+	private static int pass, fail;
+	private static long start = -1;
+	private static int step;
+	private static boolean finished;
+	private static long due;
+	private static Vec3 eye, look;
+
+	// scene G (ground): plank, glass, iron block in a row
+	private static final BlockPos G_PLANK = new BlockPos(40, Y + 1, 20), G_GLASS = new BlockPos(44, Y + 1, 20), G_IRON = new BlockPos(48, Y + 1, 20);
+	// scene E (entity)
+	private static final Vec3 E_AT = new Vec3(60.5, Y, 20.5);
+	// scene S (ship): 3x3 iron deck with a plank on it
+	private static final BlockPos S_DECK = new BlockPos(81, Y, 19), S_PLANK = new BlockPos(81, Y + 1, 19);
+	// slow rounds to look at, the gun to look at
+	private static final Vec3 SLOW = new Vec3(100.5, Y + 3.0, 20.5);
+	private static final BlockPos GUN = new BlockPos(120, Y, 20);
+
+	private static final List<BreadHmgBulletEntity> rounds = new ArrayList<>();
+	private static volatile ServerShip ship;
+	private static BlockPos plankYard;
+	private static IronGolem golem;
+	private static float golemHp;
+	private static int callsBefore;
+	private static int flybyBefore;
+
+	private HmgGameTest() {}
+
+	private static synchronized void say(String s) {
+		try {
+			if (log == null) log = new PrintWriter(Files.newBufferedWriter(Path.of("hmg-test.log")));
+			log.println(s);
+			log.flush();
+		} catch (Exception ignored) {
+		}
+		RadarAddonMod.LOGGER.info("[HMG test] {}", s);
+	}
+
+	private static synchronized void check(boolean ok, String what) {
+		if (ok) pass++;
+		else fail++;
+		say((ok ? "PASS " : "FAIL ") + what);
+	}
+
+	private static String f(String fmt, Object... a) {
+		return String.format(Locale.ROOT, fmt, a);
+	}
+
+	private static void srv(Runnable r) {
+		Minecraft.getInstance().getSingleplayerServer().submit(r).join();
+	}
+
+	private static ServerLevel level() {
+		return Minecraft.getInstance().getSingleplayerServer().overworld();
+	}
+
+	private static BreadHmgBulletEntity fire(ServerLevel level, Vec3 from, Vec3 dir, double speed, long shipId) {
+		BreadHmgBulletEntity r = BreadHmgBulletEntity.create(level);
+		r.setPos(from.x, from.y, from.z);
+		r.shoot(dir.x, dir.y, dir.z, (float) speed, 0.0F);
+		r.setBaseDamage(3.0);
+		r.launchedFrom(shipId, from);
+		level.addFreshEntity(r);
+		rounds.add(r);
+		return r;
+	}
+
+	private static Vec3 shipToWorld(Vec3 p) {
+		Vector3d w = ship.getTransform().getShipToWorld().transformPosition(new Vector3d(p.x, p.y, p.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+
+	private static String calls() {
+		return String.join("; ", new ArrayList<>(WeaponDestructionService.CALLS));
+	}
+
+	private static long reports(String prefix) {
+		return new ArrayList<>(HitSfxService.REPORTS).stream().filter(s -> s.startsWith(prefix)).count();
+	}
+
+	private static void shot(String name) {
+		Minecraft mc = Minecraft.getInstance();
+		Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
+		say("shot " + name);
+	}
+
+	private static void camera(Vec3 e, Vec3 l) {
+		eye = e;
+		look = l;
+	}
+
+	private static void place(IntegratedServer server) {
+		if (eye == null) return;
+		double dx = look.x - eye.x, dy = look.y - eye.y, dz = look.z - eye.z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+		float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) p.teleportTo(server.overworld(), eye.x, eye.y - 1.62, eye.z, yaw, pitch);
+	}
+
+	private static void run(IntegratedServer server, String c) {
+		server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), c));
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		if (!ON || finished || e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		try {
+			if (start < 0) {
+				if (mc.screen != null && mc.level == null) {
+					for (GuiEventListener l : mc.screen.children()) {
+						if (l instanceof Button b) {
+							String t = b.getMessage().getString();
+							if (t.contains("Know What") || t.contains("Proceed") || t.equals("Yes")) {
+								b.onPress();
+								return;
+							}
+						}
+					}
+				}
+				if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) return;
+				IntegratedServer server = mc.getSingleplayerServer();
+				say("in the world; Valkyrien Skies " + net.minecraftforge.fml.ModList.get().getModContainerById("valkyrienskies")
+						.map(c -> c.getModInfo().getVersion().toString()).orElse("MISSING"));
+				run(server, "gamemode creative @p");
+				run(server, "time set noon");
+				run(server, "gamerule doDaylightCycle false");
+				run(server, "weather clear");
+				run(server, "gamerule doMobSpawning false");
+				run(server, "kill @e[type=!player]");
+				run(server, "forceload add 30 0 130 40");
+				mc.options.hideGui = true;
+				start = System.currentTimeMillis() + 6000;
+				camera(new Vec3(44.5, Y + 4, 12.5), new Vec3(44.5, Y + 1, 20.5));
+				return;
+			}
+			IntegratedServer server = mc.getSingleplayerServer();
+			double t = (System.currentTimeMillis() - start) / 1000.0;
+			if (t < 0) return;
+			server.execute(() -> place(server));
+			switch (step) {
+				case 0 -> { // scene G: build, fire three rounds at plank / glass / iron block
+					srv(() -> {
+						ServerLevel l = level();
+						l.setBlock(G_PLANK, Blocks.OAK_PLANKS.defaultBlockState(), 3);
+						l.setBlock(G_GLASS, Blocks.GLASS.defaultBlockState(), 3);
+						l.setBlock(G_IRON, Blocks.IRON_BLOCK.defaultBlockState(), 3);
+						for (BlockPos p : new BlockPos[] { G_PLANK, G_GLASS, G_IRON }) {
+							fire(l, Vec3.atCenterOf(p).add(0, 0, -5.5), new Vec3(0, 0, 1), 8.0, 0L);
+						}
+					});
+					say("G: three ground rounds (ship 0) at oak planks, glass, iron block, speed 8, from 5.5 blocks");
+					step++;
+				}
+				case 1 -> {
+					if (t < 1.0) return;
+					srv(() -> {
+						ServerLevel l = level();
+						String c = calls();
+						check(l.getBlockState(G_PLANK).isAir() && c.contains(G_PLANK.toShortString() + " 10.0 true"),
+								"5 G: oak planks gone through damageCell(10, immediate) [" + c + "]");
+						check(l.getBlockState(G_GLASS).isAir() && c.contains(G_GLASS.toShortString() + " 10.0 true"), "5 G: glass gone through damageCell");
+						check(l.getBlockState(G_IRON).is(Blocks.IRON_BLOCK) && !c.contains(G_IRON.toShortString()),
+								"5 G: iron block stay, no damageCell (iron block hardness " + Blocks.IRON_BLOCK.defaultBlockState().getDestroySpeed(l, G_IRON) + ")");
+						check(rounds.stream().allMatch(Entity::isRemoved), "5 G: all three rounds gone");
+						check(reports("SURFACE WOOD") >= 1 && reports("SURFACE") + reports("NONPEN") >= 3,
+								"5 G: an impact report per hit (" + new ArrayList<>(HitSfxService.REPORTS) + ")");
+						rounds.clear();
+					});
+					camera(new Vec3(60.5, Y + 3, 14.5), E_AT.add(0, 1, 0));
+					step++;
+				}
+				case 2 -> { // scene E: a still iron golem
+					if (t < 2.0) return;
+					srv(() -> {
+						ServerLevel l = level();
+						golem = EntityType.IRON_GOLEM.create(l);
+						golem.moveTo(E_AT.x, E_AT.y, E_AT.z, 0, 0);
+						golem.setNoAi(true);
+						l.addFreshEntity(golem);
+						golemHp = golem.getHealth();
+					});
+					step++;
+				}
+				case 3 -> {
+					if (t < 3.0) return;
+					srv(() -> fire(level(), E_AT.add(0, 1.3, -5.5), new Vec3(0, 0, 1), 8.0, 0L));
+					step++;
+				}
+				case 4 -> {
+					if (t < 4.0) return;
+					srv(() -> {
+						check(golem.getHealth() < golemHp, f("8 E: the iron golem lost health (%.1f -> %.1f)", golemHp, golem.getHealth()));
+						check(rounds.stream().allMatch(Entity::isRemoved), "8 E: the round is gone");
+						rounds.clear();
+						golem.discard();
+						// scene S: a 3x3 iron deck + one plank, made a static VS ship
+						ServerLevel l = level();
+						DenseBlockPosSet set = new DenseBlockPosSet();
+						for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+							BlockPos p = S_DECK.offset(x, 0, z);
+							l.setBlock(p, Blocks.IRON_BLOCK.defaultBlockState(), 3);
+							set.add(p.getX(), p.getY(), p.getZ());
+						}
+						l.setBlock(S_PLANK, Blocks.OAK_PLANKS.defaultBlockState(), 3);
+						set.add(S_PLANK.getX(), S_PLANK.getY(), S_PLANK.getZ());
+						ship = ShipAssemblyKt.createNewShipWithBlocks(S_DECK, set, l);
+						ship.setStatic(true);
+						say("S: ship " + ship.getId() + " made (3x3 iron deck + oak planks), static");
+					});
+					camera(new Vec3(86.5, Y + 4, 13.5), new Vec3(81.5, Y + 1, 19.5));
+					step++;
+				}
+				case 5 -> {
+					if (t < 5.5) return;
+					srv(() -> {
+						ServerLevel l = level();
+						org.joml.primitives.AABBic b = ship.getShipAABB();
+						for (int x = b.minX(); x <= b.maxX() && plankYard == null; x++) for (int y = b.minY(); y <= b.maxY() && plankYard == null; y++)
+							for (int z = b.minZ(); z <= b.maxZ(); z++) {
+								BlockPos p = new BlockPos(x, y, z);
+								if (l.getBlockState(p).is(Blocks.OAK_PLANKS)) {
+									plankYard = p;
+									break;
+								}
+							}
+						check(plankYard != null && l.getBlockState(S_PLANK).isAir(), "7 S: the plank is in the shipyard at " + (plankYard == null ? "?" : plankYard.toShortString()));
+						if (plankYard == null) return;
+						callsBefore = WeaponDestructionService.CALLS.size();
+						Vec3 c = shipToWorld(Vec3.atCenterOf(plankYard));
+						say(f("S: plank world centre %.2f %.2f %.2f; own-ship round (ship %d) through it", c.x, c.y, c.z, ship.getId()));
+						fire(l, c.add(0, 0, -5.5), new Vec3(0, 0, 1), 8.0, ship.getId());
+					});
+					step++;
+				}
+				case 6 -> {
+					if (t < 6.5) return;
+					srv(() -> {
+						ServerLevel l = level();
+						BreadHmgBulletEntity r = rounds.get(0);
+						Vec3 c = shipToWorld(Vec3.atCenterOf(plankYard));
+						check(l.getBlockState(plankYard).is(Blocks.OAK_PLANKS), "7 S: own-ship round: the plank is still there");
+						check(WeaponDestructionService.CALLS.size() == callsBefore, "7 S: own-ship round: no cell damaged [" + calls() + "]");
+						check(r.getZ() > c.z + 2.0, f("7 S: own-ship round passed through (round z %.1f, plank z %.1f, removed %s)", r.getZ(), c.z, r.isRemoved()));
+						r.discard();
+						rounds.clear();
+						say("S: outside round (ship 0) at the plank");
+						fire(l, c.add(0, 0, -5.5), new Vec3(0, 0, 1), 8.0, 0L);
+					});
+					step++;
+				}
+				case 7 -> {
+					if (t < 7.5) return;
+					srv(() -> {
+						ServerLevel l = level();
+						String c = calls();
+						check(l.getBlockState(plankYard).isAir() && c.contains(plankYard.toShortString() + " 10.0 true"),
+								"7 S: outside round: the plank is gone, the damaged cell is the shipyard one " + plankYard.toShortString() + " [" + c + "]");
+						check(rounds.stream().allMatch(Entity::isRemoved), "7 S: outside round is gone");
+						rounds.clear();
+						flybyBefore = (int) reports("FLYBY_SUPER");
+						// two slow rounds to look at: flat east, and 35 deg up east
+						fire(l, SLOW.add(-1.5, 0, 0), new Vec3(1, 0, 0), 0.02, 0L);
+						Vec3 up = new Vec3(Math.cos(Math.toRadians(35)), Math.sin(Math.toRadians(35)), 0);
+						fire(l, SLOW.add(-1.5, -1.6, 2.5), up, 0.02, 0L);
+					});
+					camera(SLOW.add(0, 0.2, 3.4), SLOW.add(-0.8, -0.2, 0));
+					step++;
+				}
+				case 8 -> {
+					if (t < 9.5) return;
+					shot("hmg-6a-flat");
+					camera(SLOW.add(0, -1.4, 5.9), SLOW.add(-0.8, -1.4, 2.5));
+					step++;
+				}
+				case 9 -> {
+					if (t < 11.0) return;
+					shot("hmg-6b-up");
+					srv(() -> {
+						long fb = reports("FLYBY_SUPER") - flybyBefore;
+						check(fb == 2, "near miss: one FLYBY_SUPER per slow round passing the player (" + fb + ")");
+						check(rounds.stream().noneMatch(Entity::isRemoved), "slow rounds alive at 3 s (life 150 ticks)");
+						// the gun: real block entity + real BreadHmgRenderer, facing north, aim 0 / +30 (up)
+						ServerLevel l = level();
+						BlockState gs = MianbaosModernwarfareModBlocks.HEAVYMACHINEGUN.get().defaultBlockState().setValue(BreadHmgBlock.FACING, Direction.NORTH);
+						l.setBlock(GUN, gs, 3);
+						if (l.getBlockEntity(GUN) instanceof HeavymachinegunBlockEntity be) {
+							be.setAim(0, 30);
+							be.setAim(0, 30);
+							l.sendBlockUpdated(GUN, gs, gs, 3);
+						}
+					});
+					camera(Vec3.atCenterOf(GUN).add(3.6, 0.8, -0.6), Vec3.atCenterOf(GUN).add(0, 0.4, -0.6));
+					step++;
+				}
+				case 10 -> {
+					if (t < 13.0) return;
+					shot("hmg-6c-gun-pitch-up30");
+					srv(() -> {
+						ServerLevel l = level();
+						HeavymachinegunBlockEntity be = (HeavymachinegunBlockEntity) l.getBlockEntity(GUN);
+						// redstone mode: one machine-gun round in the slot
+						be.setItem(0, new ItemStack(MianbaosModernwarfareModItems.MACHINEGUN_NORMAL_AMMUNITION.get(), 2));
+						int before = rounds.size();
+						boolean ok = BreadHmgFire.fire(l, GUN, l.getBlockState(GUN), be);
+						List<BreadHmgBulletEntity> mine = l.getEntitiesOfClass(BreadHmgBulletEntity.class, new net.minecraft.world.phys.AABB(GUN).inflate(12));
+						BreadHmgBulletEntity r = mine.isEmpty() ? null : mine.get(0);
+						check(ok && r != null, "6 gun: BreadHmgFire fired a BreadHmgBulletEntity (redstone mode)");
+						if (r != null) {
+							Vec3 v = r.getDeltaMovement();
+							check(v.y > 0 && v.z < 0 && Math.abs(Math.toDegrees(Math.atan2(v.y, Math.hypot(v.x, v.z))) - 30) < 3,
+									f("6 gun: aim pitch +30 fires up and north (v %.2f %.2f %.2f) - same sense as the drawn barrel in hmg-6c", v.x, v.y, v.z));
+							check(r.launchShip() == 0L, "6 gun: ground gun launches with ship 0");
+							r.discard();
+						}
+						check(be.getItem(0).getCount() == 1, "13-lite: redstone shot took one round from the slot");
+						check(RadarAddonNetwork.SENT.isEmpty(), "Q4: redstone mode sends no screen shake");
+						// mounted mode: the player as operator, a belt
+						ServerPlayer p = l.getServer().getPlayerList().getPlayers().get(0);
+						be.setOperator(p.getUUID());
+						be.setBelt(10);
+						BreadHmgFire.fire(l, GUN, l.getBlockState(GUN), be);
+						check(RadarAddonNetwork.SENT.contains("shake 0.12 2 " + p.getGameProfile().getName()),
+								"Q4: mounted shot sends ScreenShakePacket(0.12, 2) to the gunner " + RadarAddonNetwork.SENT);
+						for (BreadHmgBulletEntity b : l.getEntitiesOfClass(BreadHmgBulletEntity.class, new net.minecraft.world.phys.AABB(GUN).inflate(12))) {
+							check(b.getOwner() == p, "mounted shot: the gunner owns the round (not hit by it)");
+							b.discard();
+						}
+						be.setOperator(null);
+					});
+					step++;
+				}
+				case 11 -> {
+					if (t < 18.5) return;
+					srv(() -> check(rounds.stream().allMatch(Entity::isRemoved), "slow rounds expired by 8.5 s (life 150 ticks)"));
+					say(f("HMG_TEST done: %d pass, %d fail", pass, fail));
+					finished = true;
+					due = System.currentTimeMillis() + 2000;
+				}
+				default -> {
+				}
+			}
+		} catch (Throwable ex) {
+			say("FAIL exception in step " + step + ": " + ex);
+			RadarAddonMod.LOGGER.error("[HMG test] step {}", step, ex);
+			fail++;
+			say(f("HMG_TEST done: %d pass, %d fail", pass, fail));
+			finished = true;
+			due = System.currentTimeMillis() + 2000;
+		}
+	}
+
+	@SubscribeEvent
+	public static void onEnd(TickEvent.ClientTickEvent e) {
+		if (ON && finished && due > 0 && e.phase == TickEvent.Phase.END && System.currentTimeMillis() > due) {
+			due = 0;
+			Minecraft.getInstance().stop();
+		}
+	}
+}

@@ -1,0 +1,23 @@
+package com.yourname.radaraddon;
+
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+
+/** BREAD-HMG-2 self-test stand-in for the mod class: registers the stand-in registries (real ids). */
+@Mod(RadarAddonMod.MOD_ID)
+public class RadarAddonMod {
+	public static final String MOD_ID = "radaraddon";
+	public static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
+
+	public RadarAddonMod() {
+		IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.REGISTRY.register(bus);
+		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlockEntities.REGISTRY.register(bus);
+		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems.REGISTRY.register(bus);
+		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.REGISTRY.register(bus);
+		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds.REGISTRY.register(bus);
+		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes.REGISTRY.register(bus);
+		LOGGER.info("[HMG self-test] mod constructed");
+	}
+}
