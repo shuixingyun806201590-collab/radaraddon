@@ -14,6 +14,7 @@ W, H, cols = 320, 180, 8
 sheet = Image.new('RGB', (cols * W, ((len(frames) + cols - 1) // cols) * H), (0, 0, 0))
 profiles = []
 voids = []
+blacks = []
 DISK = tuple(int(v) for v in os.environ.get('DISK_RGB', '88,117,159').split(','))
 for i, p in enumerate(frames):
     im = Image.open(p).convert('RGB')
@@ -35,6 +36,12 @@ for i, p in enumerate(frames):
             r, g, b = q[x, y]
             if abs(r - DISK[0]) < 6 and abs(g - DISK[1]) < 6 and abs(b - DISK[2]) < 6: n += 1
     voids.append(100.0 * n / (85 * 320))
+    nb = 0
+    for y in range(90, 180):
+        for x in range(320):
+            r, g, b = q[x, y]
+            if r < 8 and g < 8 and b < 8: nb += 1
+    blacks.append(100.0 * nb / (90 * 320))
 sheet.save(out, optimize=True)
 best = (0, 0, 0); means = []
 for i in range(1, len(profiles)):
@@ -48,4 +55,5 @@ med = sorted(m[0] for m in means)[len(means) // 2]
 print('h%s: %d frames; largest change of one row between frames %.1f (frames %d->%d, row %d of the full image); profile mean change median %.2f, largest %s' % (
     h, len(frames), best[0], best[1] - 1, best[1], 2 * (best[2] + len(profiles[0]) and best[2]) + 2 * (H and 0) + 362, med, ', '.join('%.2f (%d->%d)' % (m, i - 1, i) for m, i in means[:3])))
 print('void share per frame (%% of the lower half in the disk colour %s): max %.1f%%; %s' % (DISK, max(voids), ' '.join('%.1f' % v for v in voids)))
+print('pure black share per frame (%% of the lower half, all channels < 8): max %.1f%%; %s' % (max(blacks), ' '.join('%.1f' % v for v in blacks)))
 print('frame times (s):', ' '.join('%.1f' % times.get(os.path.basename(f), -1) for f in frames))
