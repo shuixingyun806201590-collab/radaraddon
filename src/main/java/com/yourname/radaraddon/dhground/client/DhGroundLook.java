@@ -7,7 +7,7 @@ import net.minecraft.world.level.biome.Biome;
 /**
  * PL-024 B: what the rough ground of a biome looks like from far off: one colour, which of Distant Horizons' materials
  * (it shades them differently), how much higher than the bare ground it stands (woods), and the colour of its water.
- * By the biome's name, as vanilla and most world generators name theirs; whatever is not recognised is grass.
+ * By the biome's properties and tags (11-24; before by its name, which took a cherry grove for snow); otherwise grass.
  */
 public final class DhGroundLook {
 	public static final DhGroundLook UNKNOWN = new DhGroundLook(0x79C05A, "GRASS", 0, 0x274A8D);
@@ -25,14 +25,32 @@ public final class DhGroundLook {
 		Biome biome = id < 0 ? null : biomes.byId(id);
 		if (biome == null) return UNKNOWN;
 		ResourceLocation key = biomes.getKey(biome);
-		String name = key == null ? "" : key.getPath();
+		net.minecraft.core.Holder<Biome> h = biomes.getHolder(id).orElse(null);
 		// (the tint over the water texture, which is a good deal darker than white)
 		int water = scale(biome.getWaterColor(), 62);
-		if (name.contains("desert") || name.contains("beach")) return new DhGroundLook(0xDBD3A0, "SAND", 0, water);
-		if (name.contains("badlands")) return new DhGroundLook(0xBE6621, "TERRACOTTA", 0, water);
-		if (name.contains("snowy") || name.contains("frozen") || name.contains("ice") || name.contains("grove") || name.contains("slopes")) return new DhGroundLook(0xF0F5F5, "SNOW", 0, water);
-		if (name.contains("peaks") || name.contains("stony") || name.contains("windswept")) return new DhGroundLook(0x828282, "STONE", 0, water);
-		if (name.contains("forest") || name.contains("taiga") || name.contains("jungle") || name.contains("woods")) return new DhGroundLook(scale(biome.getFoliageColor(), 75), "LEAVES", 4, water);
+		DhGroundLook look = by(biome, h, water);
+		// (once a biome: what it was taken for, for the bench's check of the drawn ground against the real; user / Fable 11-24)
+		if (LOGGED.add(id)) LOGGER.info("FAR-MESH look {} -> {} (base temperature {})", key, look.material, biome.getBaseTemperature());
+		return look;
+	}
+
+	private static final java.util.Set<Integer> LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+
+	/**
+	 * By the biome's properties and tags, not its name (user 11-24: a cherry grove, green woods with pink flowers, drawn as snow
+	 * for "grove" in its name; modded biomes follow no naming either): snow where it is cold enough to snow (vanilla's 0.15 base
+	 * temperature) and not sea; sand on beaches and deserts; terracotta in badlands; stone on mountain peaks; leaves in woods;
+	 * grass otherwise.
+	 */
+	private static DhGroundLook by(Biome biome, net.minecraft.core.Holder<Biome> h, int water) {
+		boolean sea = h != null && (h.is(net.minecraft.tags.BiomeTags.IS_OCEAN) || h.is(net.minecraft.tags.BiomeTags.IS_RIVER));
+		if (biome.getBaseTemperature() < 0.15f && !sea) return new DhGroundLook(0xF0F5F5, "SNOW", 0, water);
+		if (h == null) return new DhGroundLook(scale(biome.getGrassColor(0, 0), 100), "GRASS", 0, water);
+		if (h.is(net.minecraft.tags.BiomeTags.IS_BEACH) || h.is(net.minecraftforge.common.Tags.Biomes.IS_DESERT)) return new DhGroundLook(0xDBD3A0, "SAND", 0, water);
+		if (h.is(net.minecraft.tags.BiomeTags.IS_BADLANDS)) return new DhGroundLook(0xBE6621, "TERRACOTTA", 0, water);
+		if (h.is(net.minecraftforge.common.Tags.Biomes.IS_PEAK)) return new DhGroundLook(0x828282, "STONE", 0, water);
+		if (h.is(net.minecraft.tags.BiomeTags.IS_FOREST) || h.is(net.minecraft.tags.BiomeTags.IS_TAIGA) || h.is(net.minecraft.tags.BiomeTags.IS_JUNGLE)) return new DhGroundLook(scale(biome.getFoliageColor(), 75), "LEAVES", 4, water);
 		return new DhGroundLook(scale(biome.getGrassColor(0, 0), 100), "GRASS", 0, water);
 	}
 
