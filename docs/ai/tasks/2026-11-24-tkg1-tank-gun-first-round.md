@@ -66,14 +66,47 @@
 - 游戏内检查项（交整合卡）：手动开闩塞弹能打；机械手能装；装在我们炮塔耳轴上能打；车组炮手能开火；命中有音效和特效。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 第 2 段事实在 5.8.3edited（或容器所用 jar，写明版本）上逐条核过
-- [ ] 第 4 段 1–7 各自结果；失败照实写
-- [ ] 无吞异常；无新增静态状态（材质缓存除外，同钩锁炮）
-- [ ] 协议 / 存档键：未改；注册 ID：只追加第 3.2 段所列
-- [ ] `git merge-tree --write-tree origin/integrate-20261014 HEAD` 冲突文件（预期只有 `RadarAddonMod`、lang、创造栏清单的追加行）
+- [x] 已推送，提交号：见第 6 段首行（分支 `feat/tkg1-tank-gun`）
+- [x] 第 2 段事实在容器所用 **CBC 5.8.2 官方 jar**（CFR 反编译）上逐条核过，全部成立；5.8.3edited 不在容器里，未核（项目 libs 无法取得）
+- [x] 第 4 段 1–7 各自结果见第 6 段
+- [x] 无吞异常；无新增静态状态（材质缓存同钩锁炮；客户端楔块 PartialModel 常量，仅渲染用）
+- [x] 协议 / 存档键：未改；注册 ID：只追加第 3.2 段所列
+- [x] `git merge-tree --write-tree origin/integrate-20261014 HEAD`：无冲突
 
 ## 6 结果（执行者填）
+执行：Claude Opus（session_01AcTM7Q6MFsMCnkZaELm8Ec），11-24。编译：容器里用真 Create 0.5.1.j + CBC 5.8.2 编 `tankgun/*` 真源码通过（整模组未编，无 libs）。运行已验（容器，TK-017 方法，脚本与驱动 `tools/ai/tkg1/realgame/`）；用户实机待验。
+
+### 6.1 改动
+- 新包 `tankgun/`（全顶层类）：`TankGunMaterial`、`TankGunBarrelBlock(+BE)`、`TankGunBreechBlock(+BE)`、`TankApfsdsBlock`、`TankApfsdsProjectile`（直接继承 CBC `APShotProjectile`，只换显示模型）、`TankGunClient`（自带客户端订阅：CBC 速射闩渲染器 / Flywheel 实例、弹体渲染器、楔块模型）。
+- `RadarAddonMod`：只追加第 3.2 段注册 + 一行 `registerProjectileHandler`（INERT，同钩锁炮）。
+- 数据：`tank_apfsds_round.json`（第 3.3 段原值）、三个掉落表、`data/ritchiesprojectilelib/tags/entity_types/precise_motion.json` 追加本弹（同 CBC 自家炮弹，客户端精确同步弹速）。
+- 创造栏：`CreativeSubTabRules` 炮弹分区加一词 `apfsds`（炮管、炮闩自动进「火炮炮塔/炮身」，弹进「导弹弹药/炮弹」）。`test_ctab1.py` 64/65，唯一失败 `rotary_giant_*` 等 7 项未分类，基线同样失败，非本卡。
+- 美术：`tools/ai/gen_tank_gun_art.py` 生成全部贴图 / 模型 / 方块状态。炮闩用 CBC 滑楔闩几何作父模型（`createbigcannons:block/sliding_breech*`、`item/sliding_breechblock`），贴图自画，所以 CBC 的开闩动画原样可用。
+- **与卡的偏差（请审）**：① 炮闩扳手无效（`onWrenched`/`onSneakWrenched` 返回 PASS）。CBC 速射闩扳手会换成滑楔闩并发一个速射机构，本闩没有滑楔形态，会变成自身并每次刷一个机构（同 GRP-1 r1 第 8 条）。② 楔块模型登记：Flywheel 只在其 `RegisterAdditional` 前收 PartialModel，而材质不能在构造期触碰，于是类加载时建模型，客户端 setup 时反射放进 CBC 私有表 `CBCBlockPartials.BREECHBLOCK_BY_MATERIAL`；失败打 `[TKG1]` 警告并退回 CBC 铸铁楔块。
+- 美术 v2（用户 11-24 看图："模型不行 没有cbc的美术风格 而且炮管应该还要比cbcms的标准炮还要小（标准炮是203 细炮是152）"）：炮管 10 px → **6 px**（实测 CBC 标准炮管 12 px，CBC:MW 中口径 8 px；按 12 px = 203 mm 折算，120–125 mm ≈ 7 px），全部贴图改成 CBC 的画法（圆柱明暗、1 px 深描边、固定斑点、节端接缝环、薄壁大膛口）。截图为 v2。
+
+### 6.2 第 4 段验收（容器第 7 轮，`[TKG1]` 日志；第 5 轮同为 6/6）
+| 条 | 结果 | 数字 |
+|---|---|---|
+| 1 不放药包能打 | PASS | 出膛 14.000 格/刻；开火后炮件全空、附近掉落物 0 |
+| 2 弹道平 | PASS | 坦克炮尾翼穿甲 100/200/300 格下坠 **0.53 / 2.15 / 4.96**；CBC 钢速射闩 + 药室 + AP 实心弹 + 大药筒（4 级 = 装药 8，出膛 8.31）**1.71 / 12.95 / 37.06**（含 CBC 药筒散布，每轮不同：另两轮 5.94/21.58/50.33、3.46/17.41/45.77） |
+| 3 不复制不炸膛 | PASS | 20 次 `bigCannonInsert`（每次传副本）：消耗 20、开火 20、炮件 5/5、掉落物 0 |
+| 4 反例 | PASS | 坦克炮管与钢炮管相邻：两侧都不相连；坦克炮闩 + 钢炮管：不组装；空膛开火：0 发，炮完好 |
+| 5 老内容不变 | PASS | 同档 CBC 钢炮 + AP 实心弹 + 药筒照常开火 1 发 |
+| 6 截图 | 部分 | `docs/ai/tasks/img/tkg1/`：side、front、beside-cbc、breech-closed、breech-open、breech-open-top、hand；**flight 未捕到弹体**（客户端确认看到弹在 x≈17 后截图，软件渲染帧滞后，画面里只有炮），留待实机 |
+| 7 检查 | PASS | `check_model_textures.py tank_` ok；`workspace.py check` PASS |
+| 回归测试 | PASS | `tools/ai/test_tkg1_round.py --mutate`：原文件通过；删三个字段、改错三个字段共 6 个变异全部失败 |
+
+- 容器第 4 轮教训：对照炮若把大药筒落在普通钢炮管（不是药室）里，CBC 按规则掷"炮管炸裂"，那一轮对照炮被炸掉；驱动已改为钢药室 + 3 节钢炮管。坦克炮不受影响（膛里没有发射药）。
+
+### 6.3 第 7 段未知项的结论
+- `MunitionProbe.readMounted` 现象确认：只把 `piece.power() > 0` 的药件累加进 `chargeSum`，弹丸分支只读重力 / 阻力，`added_charge_power` 不进；一体弹时 `chargeSum = 0` → 退回 `manualFallback`。修在 TKG-2。
+- 14 格/刻下弹体存活：第一发飞到 x≈1329（离开强制加载区后卸载）；其余在约 984 格处落地钻入地面，约 487 刻后被 CBC 清除。400 格以上没问题。
+- `chunkload_weapons.json`：本卡未登记；容器里靠强制区块 + CBC 自带 `projectilesCanChunkload`，是否要登记留实机看远距离。
+- 客户端显示：已登记 `precise_motion`；跳帧与否容器看不出（软件渲染），实机待验。
+
+### 6.4 实机待验
+第 4 段"游戏内检查项"全部；美术由用户看截图；5.8.3edited 上的方法签名（`APShotProjectile` 构造、`CBCBlockPartials` 私有表名、`QuickfiringBreechBlockEntityRenderer`/`QuickfiringBreechInstance`）。
 
 ## 7 风险与未知
 - 已知待后续卡处理（本卡只记录现象，不修）：

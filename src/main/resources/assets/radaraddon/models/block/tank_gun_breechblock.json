@@ -1,0 +1,10 @@
+{
+  "parent": "createbigcannons:item/sliding_breechblock",
+  "textures": {
+    "bottom": "radaraddon:block/tank_gun/wedge_bottom",
+    "end": "radaraddon:block/tank_gun/wedge_end",
+    "side": "radaraddon:block/tank_gun/wedge_side",
+    "top": "radaraddon:block/tank_gun/wedge_top",
+    "particle": "radaraddon:block/tank_gun/wedge_side"
+  }
+}

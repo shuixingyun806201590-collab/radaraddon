@@ -1,0 +1,14 @@
+{
+  "parent": "createbigcannons:block/sliding_breech_item",
+  "textures": {
+    "particle": "radaraddon:block/tank_gun/breech_side",
+    "hole": "radaraddon:block/tank_gun/breech_hole",
+    "inside": "radaraddon:block/tank_gun/breech_inside",
+    "side": "radaraddon:block/tank_gun/breech_side",
+    "side_hole": "radaraddon:block/tank_gun/breech_side_hole",
+    "breechblock_bottom": "radaraddon:block/tank_gun/wedge_bottom",
+    "breechblock_end": "radaraddon:block/tank_gun/wedge_end",
+    "breechblock_side": "radaraddon:block/tank_gun/wedge_side",
+    "breechblock_top": "radaraddon:block/tank_gun/wedge_top"
+  }
+}

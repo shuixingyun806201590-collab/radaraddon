@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=up": {
+      "model": "radaraddon:block/tank_gun_barrel"
+    },
+    "facing=down": {
+      "model": "radaraddon:block/tank_gun_barrel",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "radaraddon:block/tank_gun_barrel",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/tank_gun_barrel",
+      "x": 90,
+      "y": 180
+    },
+    "facing=east": {
+      "model": "radaraddon:block/tank_gun_barrel",
+      "x": 90,
+      "y": 90
+    },
+    "facing=west": {
+      "model": "radaraddon:block/tank_gun_barrel",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

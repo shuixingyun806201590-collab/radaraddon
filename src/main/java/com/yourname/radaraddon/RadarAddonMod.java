@@ -504,6 +504,60 @@ public class RadarAddonMod {
       () -> Builder.of(com.yourname.radaraddon.grapple.GrappleHookProjectile::new, MobCategory.MISC).sized(0.6F, 0.6F).fireImmune()
             .updateInterval(1).clientTrackingRange(32).build("grapple_hook")
    );
+   // TKG-1 tank gun (docs/ai/tasks/2026-11-24-tkg1-tank-gun-first-round.md 3.2): its own CBC material (first touched in
+   // these suppliers, as GRP-1), barrel + quick-firing breech block entity types in the box pattern, the unitary APFSDS round.
+   public static final RegistryObject<Block> TANK_GUN_BARREL_BLOCK = BLOCKS.register(
+      "tank_gun_barrel", () -> new com.yourname.radaraddon.tankgun.TankGunBarrelBlock(
+            Properties.of().mapColor(MapColor.METAL).strength(5.0F, 6.0F).sound(SoundType.NETHERITE_BLOCK).noOcclusion())
+   );
+   public static final RegistryObject<Item> TANK_GUN_BARREL_ITEM = ITEMS.register(
+      "tank_gun_barrel", () -> new BigCannonBlockItem<>((com.yourname.radaraddon.tankgun.TankGunBarrelBlock) TANK_GUN_BARREL_BLOCK.get(), new Item.Properties())
+   );
+   public static final RegistryObject<Block> TANK_GUN_BREECH_BLOCK = BLOCKS.register(
+      "tank_gun_breech", () -> new com.yourname.radaraddon.tankgun.TankGunBreechBlock(
+            Properties.of().mapColor(MapColor.METAL).strength(5.0F, 6.0F).sound(SoundType.NETHERITE_BLOCK).noOcclusion())
+   );
+   public static final RegistryObject<Item> TANK_GUN_BREECH_ITEM = ITEMS.register(
+      "tank_gun_breech", () -> new BigCannonBlockItem<>((com.yourname.radaraddon.tankgun.TankGunBreechBlock) TANK_GUN_BREECH_BLOCK.get(), new Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<BigCannonBlockEntity>> TANK_GUN_BARREL_BE = BLOCK_ENTITIES.register(
+      "tank_gun_barrel",
+      () -> {
+         BlockEntityType<BigCannonBlockEntity>[] box = new BlockEntityType[1];
+         BlockEntityType<BigCannonBlockEntity> type = BlockEntityType.Builder.<BigCannonBlockEntity>of(
+               (pos, state) -> new com.yourname.radaraddon.tankgun.TankGunBarrelBlockEntity(box[0], pos, state),
+               TANK_GUN_BARREL_BLOCK.get()).build(null);
+         box[0] = type;
+         return type;
+      }
+   );
+   public static final RegistryObject<BlockEntityType<rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity>> TANK_GUN_BREECH_BE = BLOCK_ENTITIES.register(
+      "tank_gun_breech",
+      () -> {
+         BlockEntityType<rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity>[] box = new BlockEntityType[1];
+         BlockEntityType<rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity> type =
+               BlockEntityType.Builder.<rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity>of(
+               (pos, state) -> new com.yourname.radaraddon.tankgun.TankGunBreechBlockEntity(box[0], pos, state),
+               TANK_GUN_BREECH_BLOCK.get()).build(null);
+         box[0] = type;
+         return type;
+      }
+   );
+   public static final RegistryObject<Block> TANK_APFSDS_BLOCK = BLOCKS.register(
+      "tank_apfsds_round", () -> new com.yourname.radaraddon.tankgun.TankApfsdsBlock(
+            Properties.of().mapColor(MapColor.COLOR_GREEN).strength(2.0F).sound(SoundType.METAL).noOcclusion())
+   );
+   public static final RegistryObject<Item> TANK_APFSDS_ITEM = ITEMS.register(
+      "tank_apfsds_round", () -> new ProjectileBlockItem(TANK_APFSDS_BLOCK.get(), new Item.Properties())
+   );
+   // as CBC's own shells (CBCEntityTypes.cannonProperties): 0.8 box, every tick, no vanilla velocity packets (TK-017:
+   // they clamp each axis to 3.9 blocks a tick; CBC sends the exact motion itself)
+   public static final RegistryObject<EntityType<com.yourname.radaraddon.tankgun.TankApfsdsProjectile>> TANK_APFSDS_ENTITY = ENTITIES.register(
+      "tank_apfsds_round",
+      () -> Builder.<com.yourname.radaraddon.tankgun.TankApfsdsProjectile>of(com.yourname.radaraddon.tankgun.TankApfsdsProjectile::new, MobCategory.MISC)
+            .sized(0.8F, 0.8F).fireImmune().updateInterval(1).setShouldReceiveVelocityUpdates(false).clientTrackingRange(16)
+            .build("tank_apfsds_round")
+   );
    public static final RegistryObject<Block> NAVAL_AP_SHELL_BLOCK = BLOCKS.register(
       "naval_ap_shell", () -> new NavalApShellBlock(Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.0F).sound(SoundType.METAL))
    );
@@ -2533,6 +2587,9 @@ public class RadarAddonMod {
                   );
                   MunitionPropertiesHandler.registerProjectileHandler(
                      (EntityType)GRAPPLE_HOOK_ENTITY.get(), CBCMunitionPropertiesHandlers.INERT_BIG_CANNON_PROJECTILE
+                  );
+                  MunitionPropertiesHandler.registerProjectileHandler(
+                     (EntityType)TANK_APFSDS_ENTITY.get(), CBCMunitionPropertiesHandlers.INERT_BIG_CANNON_PROJECTILE
                   );
                   MunitionPropertiesHandler.registerBlockPropellantHandler(
                      NAVAL_POWDER_CHARGE_BLOCK.get(), CBCMunitionPropertiesHandlers.POWDER_CHARGE
