@@ -23,30 +23,68 @@ public final class VaporAeroJob implements Callable<VaporAeroResult> {
 		this.mainVersion = mainVersion;
 	}
 
-	/** VAPOR-P: the cells dense enough to release puffs, at most {@link #MAX_EMIT} (every k-th when there are more). */
-	static void emission(VaporField f, VaporAeroResult r, double xMin, double zMin, double zMax) {
-		int iMin = (int) Math.max(0, Math.ceil((xMin - f.ox) / f.h)), kMin = (int) Math.max(0, Math.ceil((zMin - f.oz) / f.h)),
-				kMax = (int) Math.min(f.nz - 1, Math.floor((zMax - f.oz) / f.h));
+	/**
+	 * VAPOR-P: the cells that release puffs, at most {@link #MAX_EMIT} (every k-th when there are more), each weighted by how much
+	 * vapour it should give. User 11-24: the first version cut the cloud with a hard threshold, a flat plateau and box clips (behind
+	 * the trailing edge, inside the span); since puffs stay in the air the aircraft leaves, every straight cut became a straight
+	 * edge of the curtain and the cloud read as rectangles. Every edge is now a ramp: density eased in from {@link #EMIT_MIN} to
+	 * {@link #EMIT_FULL} (compressed, so dense cores do not dominate either), faded out over {@link #AFT_FADE} chords behind the
+	 * trailing edge and over {@link #SPAN_FADE} blocks towards the span ends, and lowered to {@link #BODY} over the fuselage.
+	 */
+	static void emission(VaporField f, VaporAeroResult r, VaporWing w) {
+		double xTe = Double.MAX_VALUE, zLo = Double.MAX_VALUE, zHi = -Double.MAX_VALUE, chord = 0;
+		for (int i = 0; i < w.count; i++) {
+			xTe = Math.min(xTe, w.xTe[i]);
+			zLo = Math.min(zLo, w.z[i] - w.halfWidth[i]);
+			zHi = Math.max(zHi, w.z[i] + w.halfWidth[i]);
+			chord = Math.max(chord, w.chord(i));
+		}
+		double aft = Math.max(.5, AFT_FADE * chord);
+		// over the fuselage (span stations no strip covers) the body carries the bridged lift but condenses less than the wing
+		float[] cover = new float[f.nz];
+		for (int k = 0; k < f.nz; k++) {
+			double z = f.oz + k * f.h, gap = Double.MAX_VALUE;
+			for (int i = 0; i < w.count; i++) gap = Math.min(gap, Math.max(0, Math.abs(z - w.z[i]) - w.halfWidth[i]));
+			cover[k] = (float) (BODY + (1 - BODY) * smooth(1 - gap / .75));
+		}
 		int dense = 0;
-		for (int kk = kMin; kk <= kMax; kk++) for (int j = 0; j < f.ny; j++) for (int i = iMin; i < f.nx; i++)
-			if (f.density[f.index(i, j, kk)] >= EMIT_MIN) dense++;
-		int step = Math.max(1, (dense + MAX_EMIT - 1) / MAX_EMIT), n = (dense + step - 1) / step, k = 0, seen = 0;
+		for (int k = 0; k < f.nz; k++) for (int j = 0; j < f.ny; j++) for (int i = 0; i < f.nx; i++)
+			if (weight(f, i, j, k, xTe, aft, zLo, zHi) * cover[k] >= .02f) dense++;
+		int step = Math.max(1, (dense + MAX_EMIT - 1) / MAX_EMIT), n = (dense + step - 1) / step, c = 0, seen = 0;
 		float[] pts = new float[n * 3], cum = new float[n];
 		float sum = 0;
-		for (int kk = kMin; kk <= kMax && k < n; kk++) for (int j = 0; j < f.ny && k < n; j++) for (int i = iMin; i < f.nx && k < n; i++) {
-			float d = f.density[f.index(i, j, kk)];
-			if (d < EMIT_MIN || seen++ % step != 0) continue;
-			pts[k * 3] = (float) (f.ox + i * f.h);
-			pts[k * 3 + 1] = (float) (f.oy + j * f.h);
-			pts[k * 3 + 2] = (float) (f.oz + kk * f.h);
-			sum += d;
-			cum[k++] = sum;
+		for (int k = 0; k < f.nz && c < n; k++) for (int j = 0; j < f.ny && c < n; j++) for (int i = 0; i < f.nx && c < n; i++) {
+			float wt = weight(f, i, j, k, xTe, aft, zLo, zHi) * cover[k];
+			if (wt < .02f || seen++ % step != 0) continue;
+			pts[c * 3] = (float) (f.ox + i * f.h);
+			pts[c * 3 + 1] = (float) (f.oy + j * f.h);
+			pts[c * 3 + 2] = (float) (f.oz + k * f.h);
+			sum += wt;
+			cum[c++] = sum;
 		}
-		r.emitPoints = k == n ? pts : java.util.Arrays.copyOf(pts, k * 3);
-		r.emitCumulative = k == n ? cum : java.util.Arrays.copyOf(cum, k);
+		r.emitPoints = c == n ? pts : java.util.Arrays.copyOf(pts, c * 3);
+		r.emitCumulative = c == n ? cum : java.util.Arrays.copyOf(cum, c);
 	}
 
-	static final float EMIT_MIN = .12f;
+	/** Emission weight of one cell, 0..1; 0 = releases nothing. */
+	static float weight(VaporField f, int i, int j, int k, double xTe, double aft, double zLo, double zHi) {
+		float d = f.density[f.index(i, j, k)];
+		if (d <= EMIT_MIN) return 0;
+		double x = f.ox + i * f.h, z = f.oz + k * f.h;
+		double fx = smooth((x - (xTe - aft)) / aft), fz = smooth(Math.min(z - zLo, zHi - z) / SPAN_FADE);
+		double wt = Math.pow(smooth((d - EMIT_MIN) / (EMIT_FULL - EMIT_MIN)), .6) * fx * fz;
+		return wt < .02 ? 0 : (float) wt;
+	}
+
+	private static double smooth(double t) {
+		t = Math.max(0, Math.min(1, t));
+		return t * t * (3 - 2 * t);
+	}
+
+	static final float EMIT_MIN = .04f, EMIT_FULL = .5f;
+	static final double AFT_FADE = .6, SPAN_FADE = 1.5;
+	/** Emission weight over the fuselage relative to the wing. */
+	static final double BODY = .3;
 	static final int MAX_EMIT = 6000;
 
 	@Override
@@ -56,15 +94,7 @@ public final class VaporAeroJob implements Callable<VaporAeroResult> {
 		VaporMesh[] shells = new VaporMesh[ISO.length];
 		if (f.total() > 0) for (int i = 0; i < ISO.length; i++) shells[i] = VaporTets.extract(f, ISO[i], MAX_TRIANGLES / ISO.length);
 		VaporAeroResult r = new VaporAeroResult(f, shells, ex, ey, ez, (System.nanoTime() - t0) / 1e6, mainKey, mainVersion);
-		// sheet puffs only over the wing and just behind it, inside the span: the tip vortices have their own emitters
-		double xMin = Double.MAX_VALUE, zMin = Double.MAX_VALUE, zMax = -Double.MAX_VALUE, chord = 0;
-		for (int i = 0; i < wing.count; i++) {
-			xMin = Math.min(xMin, wing.xTe[i]);
-			zMin = Math.min(zMin, wing.z[i] - wing.halfWidth[i]);
-			zMax = Math.max(zMax, wing.z[i] + wing.halfWidth[i]);
-			chord = Math.max(chord, wing.chord(i));
-		}
-		emission(f, r, xMin - .25 * chord, zMin + .3, zMax - .3);
+		emission(f, r, wing);
 		return r;
 	}
 }

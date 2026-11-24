@@ -336,24 +336,20 @@ public final class VaporVsTest {
 					fixedLook = new Vec3(9, Y, 50);
 					step++;
 				}
-				case 1 -> at(t, 10.0, () -> { say("SEG t=10.0 follow = 0; chase = new Vec3(0, 7, -13); fly(0, VaporVsFlight.TURN, 60, 4); clientCommand(radar_vapor mode puffs);"); follow = 0; chase = new Vec3(0, 7, -13); fly(0, VaporVsFlight.TURN, 60, 4); clientCommand("radar_vapor mode puffs"); });
-				case 2 -> at(t, 17.0, () -> { say("SEG t=17.0 shoot(p-puffs-1-rear-above); here(0);"); shoot("p-puffs-1-rear-above"); here(0); });
-				case 3 -> at(t, 18.0, () -> { say("SEG t=18.0 fly(0, VaporVsFlight.STRAIGHT, 60, 1);"); fly(0, VaporVsFlight.STRAIGHT, 60, 1); });
-				case 4 -> at(t, 21.0, () -> { say("SEG t=21.0 fly(0, VaporVsFlight.TURN, 60, 4);"); fly(0, VaporVsFlight.TURN, 60, 4); });
-				case 5 -> at(t, 25.0, () -> { say("SEG t=25.0 chase = new Vec3(-3, 3.5, -6);"); chase = new Vec3(-3, 3.5, -6); });
-				case 6 -> at(t, 27.0, () -> { say("SEG t=27.0 shoot(p-puffs-2-close);"); shoot("p-puffs-2-close"); });
-				case 7 -> at(t, 29.0, () -> { say("SEG t=29.0 chase = new Vec3(13, 1.5, 3);"); chase = new Vec3(13, 1.5, 3); });
-				case 8 -> at(t, 31.0, () -> { say("SEG t=31.0 shoot(p-puffs-3-side);"); shoot("p-puffs-3-side"); });
-				case 9 -> at(t, 32.0, () -> { say("SEG t=32.0 chase = new Vec3(0, 7, -13); clientCommand(radar_vapor mode volume);"); chase = new Vec3(0, 7, -13); clientCommand("radar_vapor mode volume"); });
-				case 10 -> at(t, 35.0, () -> { say("SEG t=35.0 shoot(p-volume-1-rear-above);"); shoot("p-volume-1-rear-above"); });
-				case 11 -> at(t, 36.0, () -> { say("SEG t=36.0 clientCommand(radar_vapor mode mesh);"); clientCommand("radar_vapor mode mesh"); });
-				case 12 -> at(t, 39.0, () -> { say("SEG t=39.0 shoot(p-mesh-1-rear-above);"); shoot("p-mesh-1-rear-above"); });
-				case 13 -> at(t, 40.0, () -> { say("SEG t=40.0 clientCommand(radar_vapor mode flat);"); clientCommand("radar_vapor mode flat"); });
-				case 14 -> at(t, 43.0, () -> { say("SEG t=43.0 shoot(p-flat-1-rear-above);"); shoot("p-flat-1-rear-above"); });
-				case 15 -> at(t, 44.0, () -> { say("SEG t=44.0 clientCommand(radar_vapor mode puffs); chase = new Vec3(0, 10, -2);"); clientCommand("radar_vapor mode puffs"); chase = new Vec3(0, 10, -2); });
-				case 16 -> at(t, 47.0, () -> { say("SEG t=47.0 shoot(p-puffs-4-top);"); shoot("p-puffs-4-top"); });
+				case 1 -> at(t, 10.0, () -> { say("SEG t=10.0 rear-above n4"); follow = 0; chase = new Vec3(0, 7, -13); fly(0, VaporVsFlight.TURN, 60, 4); clientCommand("radar_vapor mode puffs"); });
+				case 2 -> at(t, 17.0, () -> { say("SEG t=17.0 shot"); shoot("p-puffs-1-rear-above"); here(0); });
+				case 3 -> at(t, 18.0, () -> { say("SEG t=18.0 top"); chase = new Vec3(0, 10, -2); });
+				case 4 -> at(t, 21.0, () -> { say("SEG t=21.0 shot"); shoot("p-puffs-2-top"); });
+				case 5 -> at(t, 22.0, () -> { say("SEG t=22.0 close"); chase = new Vec3(-3, 3.5, -6); });
+				case 6 -> at(t, 25.0, () -> { say("SEG t=25.0 shot"); shoot("p-puffs-3-close"); });
+				case 7 -> at(t, 26.0, () -> { say("SEG t=26.0 side"); chase = new Vec3(13, 1.5, 3); });
+				case 8 -> at(t, 29.0, () -> { say("SEG t=29.0 shot"); shoot("p-puffs-4-side"); });
+				case 9 -> at(t, 30.0, () -> { say("SEG t=30.0 release n1"); chase = new Vec3(0, 7, -13); fly(0, VaporVsFlight.STRAIGHT, 60, 1); });
+				case 10 -> at(t, 33.0, () -> { say("SEG t=33.0 pull n4"); fly(0, VaporVsFlight.TURN, 60, 4); });
+				case 11 -> at(t, 37.0, () -> { say("SEG t=37.0 rear-quarter"); chase = new Vec3(6, 9, -16); });
+				case 12 -> at(t, 40.0, () -> { say("SEG t=40.0 shot"); shoot("p-puffs-5-rear-quarter"); });
 				default -> {
-					if (t < 49) return;
+					if (t < 42) return;
 					for (int i = 0; i < FLIGHTS.length; i++) if (FLIGHTS[i] != null) say(NAMES[i] + " transform provider calls " + FLIGHTS[i].calls);
 					say("VAPOR_VS done");
 					finished = true;

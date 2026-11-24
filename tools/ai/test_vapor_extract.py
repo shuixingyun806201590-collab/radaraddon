@@ -152,6 +152,11 @@ public class VaporHarness {
     VaporField fw = VaporAero.field(wide, 60, 4, 0);
     check("aero: 180 strips merged to <= 64, grid <= 60000 points", VaporAero.merged(wide).count <= 64 && (long) fw.nx * fw.ny * fw.nz <= 60000,
         "strips " + VaporAero.merged(wide).count + " points " + ((long) fw.nx * fw.ny * fw.nz));
+    // user 11-24: lift carried across the fuselage gap, no circulation dip at the wing roots
+    VaporWing br = VaporAero.bridged(aw);
+    double[] gb = VaporAero.circulation(aw, 60, 4);
+    check("aero: fuselage gap bridged, roots carry at least the mid-span circulation", br.count > aw.count && gb[7] >= gb[4] && gb[8] >= gb[11],
+        String.format("strips %d -> %d, root %.1f mid %.1f", aw.count, br.count, gb[7], gb[4]));
     VaporMesh mesh = VaporTets.extract(f4, .3f, 100000);
     check("iso-surface: n=4 cloud gives triangles", mesh.triangles > 20, "triangles " + mesh.triangles);
     System.out.println("RESULT " + pass + " passed, " + fail + " failed");
