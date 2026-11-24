@@ -73,6 +73,8 @@ public final class DhGroundMeshBuild {
 		}
 		// smooth light at every corner 0..N: by the slope of what is drawn (in the band that is the coarser tier's shape already)
 		int[] light = new int[(n + 1) * (n + 1)];
+		// (SP-B: the surface's normal at every corner too, for the lighting after a shader pack; x and z of it, y from them)
+		float[] nx = new float[m * m], nz = new float[m * m];
 		for (int i = 0; i <= n; i++) {
 			for (int j = 0; j <= n; j++) {
 				int k = (i + 1) * m + j + 1;
@@ -82,6 +84,11 @@ public final class DhGroundMeshBuild {
 				}
 				double hx = at(h, k + m, k) - at(h, k - m, k), hz = at(h, k + 1, k) - at(h, k - 1, k);
 				light[i * (n + 1) + j] = (int) (255 * DhGroundMeshMath.slopeLight(hx / (2.0 * c), hz / (2.0 * c)));
+				double sx = hx / (2.0 * c), sz = hz / (2.0 * c), len = Math.sqrt(sx * sx + 1 + sz * sz);
+				if (Double.isFinite(len)) {
+					nx[k] = (float) (-sx / len);
+					nz[k] = (float) (-sz / len);
+				}
 			}
 		}
 		int[] faceLight = new int[n * n];
@@ -110,10 +117,10 @@ public final class DhGroundMeshBuild {
 					ld = light[i * (n + 1) + j + 1];
 					le = light[(i + 1) * (n + 1) + j + 1];
 				}
-				put(bb, xa, (float) (h[a] - oy), za, la, w[a], baked(flat, band, w[a]), ua, va);
-				put(bb, xa, (float) (h[d] - oy), zb, ld, w[d], baked(flat, band, w[d]), ua, vb);
-				put(bb, xb, (float) (h[e] - oy), zb, le, w[e], baked(flat, band, w[e]), ub, vb);
-				put(bb, xb, (float) (h[b] - oy), za, lb, w[b], baked(flat, band, w[b]), ub, va);
+				put(bb, xa, (float) (h[a] - oy), za, la, w[a], baked(flat, band, w[a]), ua, va, nx[a], nz[a]);
+				put(bb, xa, (float) (h[d] - oy), zb, ld, w[d], baked(flat, band, w[d]), ua, vb, nx[d], nz[d]);
+				put(bb, xb, (float) (h[e] - oy), zb, le, w[e], baked(flat, band, w[e]), ub, vb, nx[e], nz[e]);
+				put(bb, xb, (float) (h[b] - oy), za, lb, w[b], baked(flat, band, w[b]), ub, va, nx[b], nz[b]);
 				quads++;
 			}
 		}
@@ -227,10 +234,10 @@ public final class DhGroundMeshBuild {
 		l0 = Math.max(l0, (int) (255 * DARKEST));
 		l1 = Math.max(l1, (int) (255 * DARKEST));
 		double w0 = w[(i0 + 1) * m + j0 + 1], w1 = w[(i1 + 1) * m + j1 + 1];
-		put(bb, xa, (float) (y0 - oy), za, l0, w0, baked(flat, band, w0), ua, va);
-		put(bb, xb, (float) (y1 - oy), zb, l1, w1, baked(flat, band, w1), ub, vb);
-		put(bb, xb, (float) (y1 - drop - oy), zb, l1, w1, baked(flat, band, w1), ub, vb);
-		put(bb, xa, (float) (y0 - drop - oy), za, l0, w0, baked(flat, band, w0), ua, va);
+		put(bb, xa, (float) (y0 - oy), za, l0, w0, baked(flat, band, w0), ua, va, 0f, 0f);
+		put(bb, xb, (float) (y1 - oy), zb, l1, w1, baked(flat, band, w1), ub, vb, 0f, 0f);
+		put(bb, xb, (float) (y1 - drop - oy), zb, l1, w1, baked(flat, band, w1), ub, vb, 0f, 0f);
+		put(bb, xa, (float) (y0 - drop - oy), za, l0, w0, baked(flat, band, w0), ua, va, 0f, 0f);
 		return 1;
 	}
 
@@ -252,17 +259,18 @@ public final class DhGroundMeshBuild {
 	 * Ground. Vertex colour: red its own light (the slope's), green how much of the texture's baked shade is taken instead
 	 * (baked()); alpha 128 and up, ground, its band weight over the rest; under 128, the water's face (far_mesh.fsh).
 	 */
-	private static void put(BufferBuilder bb, float x, float y, float z, int light, double band, double baked, float u, float v) {
+	private static void put(BufferBuilder bb, float x, float y, float z, int light, double band, double baked, float u, float v, float nx, float nz) {
 		if (debug == 1) {
 			light = 255;
 			baked = 0;
 		}
 		light = Math.max(0, Math.min(255, light));
-		bb.vertex(x, y, z).color(light, (int) Math.round(255 * Math.max(0, Math.min(1, baked))), 0, 128 + (int) Math.round(127 * Math.max(0, Math.min(1, band)))).uv(u, v).endVertex();
+		// (DhGroundMeshShader.FORMAT: position, uv, colour, normal; the normal is only read with a shader pack, SP-B)
+		bb.vertex(x, y, z).uv(u, v).color(light, (int) Math.round(255 * Math.max(0, Math.min(1, baked))), 0, 128 + (int) Math.round(127 * Math.max(0, Math.min(1, band)))).normal(nx, (float) Math.sqrt(Math.max(0, 1 - nx * nx - nz * nz)), nz).endVertex();
 	}
 
 	private static void water(BufferBuilder bb, float x, float y, float z, int light, double band, float u, float v) {
 		if (debug == 1) light = 255;
-		bb.vertex(x, y, z).color(light, 0, 0, (int) Math.round(127 * Math.max(0, Math.min(1, band)))).uv(u, v).endVertex();
+		bb.vertex(x, y, z).uv(u, v).color(light, 0, 0, (int) Math.round(127 * Math.max(0, Math.min(1, band)))).normal(0f, 1f, 0f).endVertex();
 	}
 }

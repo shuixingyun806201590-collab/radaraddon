@@ -367,6 +367,7 @@ public final class DhGroundMesh {
 			float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
 			sh.safeGetUniform("FarFog").set(view, view * 4);
 			sh.safeGetUniform("FarCurve").set(0f);
+			sh.safeGetUniform("FarMode").set(0f);
 			sh.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
 			boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
 			int wasTex1 = RenderSystem.getShaderTexture(1);
@@ -451,6 +452,7 @@ public final class DhGroundMesh {
 		shader.safeGetUniform("FarFogColor").set(fog[0], fog[1], fog[2], 1f);
 		shader.safeGetUniform("FarFog").set(fogStart, fogEnd);
 		shader.safeGetUniform("FarDebug").set(DhGroundMeshBuild.debug == 3 ? 1f : 0f);
+		shader.safeGetUniform("FarMode").set(0f);
 		// (PL-025 §8 ⑨: the made-up planet's curve, none low down, all from 5000 over the sea)
 		double overSea = cam.y - level.getSeaLevel(), bend = DhGroundConfig.meshCurvature() ? DhGroundMeshSky.smooth(500, 5000, overSea) : 0, planet = DhGroundConfig.meshPlanetKm() * 1000.0;
 		shader.safeGetUniform("FarCurve").set((float) (bend / (2 * planet)));
@@ -467,6 +469,9 @@ public final class DhGroundMesh {
 			return;
 		}
 		Matrix4f camView = afterPack ? DhGroundMeshAfterPack.view() : e.getPoseStack().last().pose(), camProj = afterPack ? DhGroundMeshAfterPack.projection() : e.getProjectionMatrix();
+		int wasTex2 = RenderSystem.getShaderTexture(2);
+		// (SP-B: lit like the pack: the sun, the sky's colour from the picture; FarMode 1)
+		if (afterPack) DhGroundMeshAfterPack.light(shader, camView, camProj, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), level, e.getPartialTick(), fog);
 		if (!afterPack && cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk()) drawDisk(e, cam, shader, level);
 		// (⑨: the zenith and the band of air, over the vanilla sky and the disk's edge, under the ground of ours)
 		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)));
@@ -498,6 +503,7 @@ public final class DhGroundMesh {
 		if (afterPack) DhGroundMeshAfterPack.afterTiles(drawn);
 		VertexBuffer.unbind();
 		draws = drawn;
+		RenderSystem.setShaderTexture(2, wasTex2);
 		if (afterPack) {
 			double dip = bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet));
 			DhGroundMeshAfterPack.end(camView, camProj, dip, fog);
@@ -522,15 +528,15 @@ public final class DhGroundMesh {
 	private static void drawDisk(RenderLevelStageEvent e, Vec3 cam, ShaderInstance shader, ClientLevel on) {
 		if (disk == null) {
 			BufferBuilder bb = new BufferBuilder(1 << 12);
-			bb.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_TEX);
+			bb.begin(VertexFormat.Mode.TRIANGLES, DhGroundMeshShader.FORMAT);
 			int n = 64;
 			float r = 2_000_000f;
 			for (int k = 0; k < n; k++) {
 				double a0 = 2 * Math.PI * k / n, a1 = 2 * Math.PI * (k + 1) / n;
 				// (a sea grey-blue near by; the fog makes it the sky's colour far off)
-				bb.vertex(0, 0, 0).color(255, 0, 0, 255).uv(0, 0).endVertex();
-				bb.vertex((float) (Math.cos(a1) * r), 0, (float) (Math.sin(a1) * r)).color(255, 0, 0, 255).uv(0, 0).endVertex();
-				bb.vertex((float) (Math.cos(a0) * r), 0, (float) (Math.sin(a0) * r)).color(255, 0, 0, 255).uv(0, 0).endVertex();
+				bb.vertex(0, 0, 0).uv(0, 0).color(255, 0, 0, 255).normal(0f, 1f, 0f).endVertex();
+				bb.vertex((float) (Math.cos(a1) * r), 0, (float) (Math.sin(a1) * r)).uv(0, 0).color(255, 0, 0, 255).normal(0f, 1f, 0f).endVertex();
+				bb.vertex((float) (Math.cos(a0) * r), 0, (float) (Math.sin(a0) * r)).uv(0, 0).color(255, 0, 0, 255).normal(0f, 1f, 0f).endVertex();
 			}
 			// (a white texel: the disk's colour is its own)
 			white = new net.minecraft.client.renderer.texture.DynamicTexture(1, 1, false);
@@ -624,7 +630,7 @@ public final class DhGroundMesh {
 				int quads = 0;
 				BufferBuilder bb = FREE.poll();
 				if (bb == null) bb = new BufferBuilder(1 << 16);
-				bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
+				bb.begin(VertexFormat.Mode.QUADS, DhGroundMeshShader.FORMAT);
 				try {
 					for (int k = part * PART_TILES; k < Math.min(tiles.size(), (part + 1) * PART_TILES); k++) quads += DhGroundMeshBuild.tile(bb, tiles.get(k), ox, oy, oz, flat, detail, byKey::containsKey, band);
 				} catch (RuntimeException ex) {

@@ -9,6 +9,17 @@ uniform vec2 FarFog;
 in vec4 vertexColor;
 in vec2 texCoord0;
 in float vertexDistance;
+in vec3 normalV;
+in vec3 upV;
+in vec3 viewPos;
+// SP-B (Fable 11-24, "lit like the pack"): FarMode 1 = after a shader pack: lit by the sun (SunDir, view space; SunColour) and
+// the sky (its colour from the picture times Ambient), fogged into the sky's colour as the picture has it (Sampler2, 1 x 1, DhGroundMeshAfterPack), the water a
+// sky reflection and a sun glint; no own slope light, no baked shade. FarMode 0: as before, unchanged.
+uniform float FarMode;
+uniform vec3 SunDir;
+uniform vec3 SunColour;
+uniform vec3 Ambient;
+uniform sampler2D Sampler2;
 out vec4 fragColor;
 uniform float FarDebug;
 void main() {
@@ -35,6 +46,19 @@ void main() {
     }
     // FarDebug 1 (/radar_farmesh debug 3): ground the server called water, now shown as ground above the sea, in red (bench)
     if (!water && FarDebug > 0.5 && texture(Sampler1, texCoord0).a < 0.5) colour = vec3(1.0, 0.0, 0.0);
+    if (FarMode > 0.5) {
+        vec3 sky = texture(Sampler2, vec2(0.5)).rgb;
+        vec3 n = normalize(water ? upV : normalV);
+        vec3 lit = colour * (sky * Ambient + SunColour * max(dot(n, SunDir), 0.0));
+        if (water) {
+            vec3 v = normalize(-viewPos);
+            float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
+            lit = mix(lit, sky, fresnel) + SunColour * pow(max(dot(n, normalize(SunDir + v)), 0.0), 120.0) * 0.6;
+        }
+        float fa = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
+        fragColor = vec4(mix(lit, sky, fa * fa * (3.0 - 2.0 * fa)), 1.0);
+        return;
+    }
     vec3 ground = colour * light;
     float f = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
     float s = f * f * (3.0 - 2.0 * f);

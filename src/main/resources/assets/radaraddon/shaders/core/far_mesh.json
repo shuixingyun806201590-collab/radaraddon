@@ -1,8 +1,8 @@
 {
   "vertex": "radaraddon:far_mesh",
   "fragment": "radaraddon:far_mesh",
-  "attributes": ["Position", "Color", "UV0"],
-  "samplers": [{"name": "Sampler0"}, {"name": "Sampler1"}],
+  "attributes": ["Position", "UV0", "Color", "Normal"],
+  "samplers": [{"name": "Sampler0"}, {"name": "Sampler1"}, {"name": "Sampler2"}],
   "uniforms": [
     {"name":"ModelViewMat","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
     {"name":"ProjMat","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
@@ -10,6 +10,10 @@
     {"name":"FarFog","type":"float","count":2,"values":[20000.0,64000.0]},
     {"name":"FarDebug","type":"float","count":1,"values":[0.0]},
     {"name":"FarOrigin","type":"float","count":3,"values":[0.0,0.0,0.0]},
+    {"name":"FarMode","type":"float","count":1,"values":[0.0]},
+    {"name":"SunDir","type":"float","count":3,"values":[0.0,1.0,0.0]},
+    {"name":"SunColour","type":"float","count":3,"values":[1.0,1.0,1.0]},
+    {"name":"Ambient","type":"float","count":3,"values":[0.5,0.5,0.5]},
     {"name":"FarCurve","type":"float","count":1,"values":[0.0]}
   ]
 }

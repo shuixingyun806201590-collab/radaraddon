@@ -14,7 +14,7 @@ public final class DhGroundConfig {
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD;
 	private static final ForgeConfigSpec.ConfigValue<String> MESH_WITH_SHADERS, MESH_SHADER_CLOUDS;
 	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG;
-	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION;
+	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION, MESH_SHADER_CONTRAST, MESH_SHADER_WARMTH;
 	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM;
 
 	static {
@@ -50,6 +50,8 @@ public final class DhGroundConfig {
 		MESH_SHADER_CLOUDS = b.comment("FAR-MESH with a shader pack, after: the pack's clouds have no depth. cover = the mesh over them; horizon = only below the horizon; blend = horizon, and where the picture is brighter than the sky the picture kept in proportion (approximate).").defineInList("meshShaderClouds", "blend", java.util.List.of("cover", "horizon", "blend"));
 		MESH_SHADER_DIAG = b.comment("FAR-MESH with a shader pack, after: every 4 s read the picture back and log what the mesh covers and which depths are far (bench evidence; stalls the GPU). Off by default.").define("meshShaderDiag", false);
 		MESH_SHADER_BRIGHTNESS = b.comment("FAR-MESH with a shader pack, after: the mesh's brightness times this (the pack's tone mapping is not applied to it).").defineInRange("meshShaderBrightness", 1.0, 0.2, 3.0);
+		MESH_SHADER_CONTRAST = b.comment("FAR-MESH with a shader pack, after: the mesh's contrast times this (about mid grey).").defineInRange("meshShaderContrast", 1.0, 0.2, 3.0);
+		MESH_SHADER_WARMTH = b.comment("FAR-MESH with a shader pack, after: warmer (more red, less blue) by this much, negative cooler.").defineInRange("meshShaderWarmth", 0.0, -0.5, 0.5);
 		MESH_SHADER_SATURATION = b.comment("FAR-MESH with a shader pack, after: the mesh's saturation times this (0 grey).").defineInRange("meshShaderSaturation", 1.0, 0.0, 3.0);
 		CLIENT_LOG = b.comment("Every 10 seconds while flying fast (or while anything was asked or drawn), one line [DhGround] in the log: what was asked, answered, drawn and taken away, and why nothing is asked if so.").define("logSummary", true);
 		b.pop();
@@ -159,6 +161,22 @@ public final class DhGroundConfig {
 			return MESH_SHADER_BRIGHTNESS.get();
 		} catch (IllegalStateException e) {
 			return 1.0;
+		}
+	}
+
+	public static double meshShaderContrast() {
+		try {
+			return MESH_SHADER_CONTRAST.get();
+		} catch (IllegalStateException e) {
+			return 1.0;
+		}
+	}
+
+	public static double meshShaderWarmth() {
+		try {
+			return MESH_SHADER_WARMTH.get();
+		} catch (IllegalStateException e) {
+			return 0.0;
 		}
 	}
 

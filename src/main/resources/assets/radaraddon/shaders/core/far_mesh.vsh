@@ -4,6 +4,8 @@
 in vec3 Position;
 in vec4 Color;
 in vec2 UV0;
+// (SP-B: the surface's normal, world axes; read only after a shader pack, FarMode 1)
+in vec3 Normal;
 uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
 // PL-025 §8 ⑨: a made-up planet's curve: a vertex sinks by its level distance from the camera squared times FarCurve
@@ -13,6 +15,9 @@ uniform float FarCurve;
 out vec4 vertexColor;
 out vec2 texCoord0;
 out float vertexDistance;
+out vec3 normalV;
+out vec3 upV;
+out vec3 viewPos;
 void main() {
     vec3 rel = Position + FarOrigin;
     vec3 p = Position;
@@ -20,6 +25,9 @@ void main() {
     vec4 view = ModelViewMat * vec4(p, 1.0);
     gl_Position = ProjMat * view;
     vertexDistance = length(view.xyz);
+    normalV = mat3(ModelViewMat) * Normal;
+    upV = mat3(ModelViewMat) * vec3(0.0, 1.0, 0.0);
+    viewPos = view.xyz;
     vertexColor = Color;
     texCoord0 = UV0;
 }

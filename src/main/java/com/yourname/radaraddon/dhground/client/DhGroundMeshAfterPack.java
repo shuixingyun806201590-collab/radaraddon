@@ -207,8 +207,7 @@ public final class DhGroundMeshAfterPack {
 			if (!ready()) return;
 			String clouds = DhGroundConfig.meshShaderClouds();
 			int mode = "cover".equals(clouds) ? 0 : "horizon".equals(clouds) ? 1 : 2;
-			// (blend reads the picture: a copy of it, not the target drawn into)
-			if (mode == 2) copyPicture(main);
+			// (blend reads the picture: its copy, taken in light() before anything of ours was drawn)
 			dh = dhDepth();
 			if (diagNow) {
 				lastDiagAt = System.nanoTime();
@@ -244,7 +243,7 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniformMatrix4fv(uInv, false, MATRIX);
 			GL20.glUniform1f(uDip, (float) dip);
 			GL20.glUniform3f(uSky, sky[0], sky[1], sky[2]);
-			GL20.glUniform2f(uTint, (float) DhGroundConfig.meshShaderBrightness(), (float) DhGroundConfig.meshShaderSaturation());
+			GL20.glUniform4f(uTint, (float) DhGroundConfig.meshShaderBrightness(), (float) DhGroundConfig.meshShaderSaturation(), (float) DhGroundConfig.meshShaderContrast(), (float) DhGroundConfig.meshShaderWarmth());
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 			if (dh > 0 && dhCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, dhCompare);
 		} finally {
@@ -284,6 +283,11 @@ public final class DhGroundMeshAfterPack {
 		if (program != 0) GL20.glDeleteProgram(program);
 		if (vao != 0) GL30.glDeleteVertexArrays(vao);
 		if (query != 0) GL15.glDeleteQueries(query);
+		if (fogFbo != 0) GL30.glDeleteFramebuffers(fogFbo);
+		if (fogTex != 0) GL11.glDeleteTextures(fogTex);
+		if (fogProgram != 0) GL20.glDeleteProgram(fogProgram);
+		fogFbo = fogTex = fogProgram = 0;
+		fogFresh = false;
 		fbo = colourTex = depthRb = sceneCopy = picCopy = program = vao = query = 0;
 		w = h = sceneW = sceneH = picW = picH = 0;
 		sceneFresh = false;
@@ -291,6 +295,149 @@ public final class DhGroundMeshAfterPack {
 	}
 
 	static long released;
+
+	// ---- SP-B lighting (Fable 11-24: "lit like the pack", no jump in look next to what the pack draws)
+	private static int fogFbo, fogTex, fogProgram, uFogPic, uFogPts, uFogCount, uFogFallback, uFogKeep;
+	private static boolean fogFresh;
+	private static final float[] PTS = new float[16];
+	static String lightWay = "-";
+
+	/**
+	 * Before the tiles (our frame buffer bound): the picture copied; the sky's colour taken from it just over the horizon (8
+	 * places across the screen, the two brightest left out: the sun's disc, a cloud), into a 1 x 1 texture blended with the last
+	 * frames' (smooth in time, no read-back); the shader set to FarMode 1 with the sun's way (view space) and colour, and the
+	 * sky's texture on Sampler2. Our frame buffer bound again after.
+	 */
+	static void light(net.minecraft.client.renderer.ShaderInstance sh, Matrix4f view, Matrix4f proj, double dip, net.minecraft.client.multiplayer.ClientLevel l, float partial, float[] fallback) {
+		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+		copyPicture(main);
+		int n = horizonPoints(view, proj, dip);
+		if (fogReady()) {
+			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fogFbo);
+			GL11.glViewport(0, 0, 1, 1);
+			GL11.glDisable(GL11.GL_DEPTH_TEST);
+			GL11.glEnable(GL11.GL_BLEND);
+			org.lwjgl.opengl.GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
+			GL20.glUseProgram(fogProgram);
+			GL30.glBindVertexArray(vao);
+			GL13.glActiveTexture(GL13.GL_TEXTURE3);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, picCopy);
+			GL20.glUniform1i(uFogPic, 3);
+			GL20.glUniform2fv(uFogPts, PTS);
+			GL20.glUniform1i(uFogCount, n);
+			GL20.glUniform3f(uFogFallback, fallback[0], fallback[1], fallback[2]);
+			GL20.glUniform1f(uFogKeep, fogFresh ? 0.12f : 1f);
+			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+			fogFresh = true;
+			GL11.glDisable(GL11.GL_BLEND);
+			GL20.glUseProgram(0);
+			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
+			GL11.glViewport(0, 0, w, h);
+			GL11.glEnable(GL11.GL_DEPTH_TEST);
+		}
+		// the sun: vanilla's sky turns about x by the day's angle after a quarter turn about y: at noon straight up, rising in +x
+		double th = 2 * Math.PI * l.getTimeOfDay(partial);
+		org.joml.Vector3f sun = new org.joml.Vector3f((float) -Math.sin(th), (float) Math.cos(th), 0f);
+		view.transformDirection(sun).normalize();
+		float up = (float) Math.cos(th), day = smooth(-0.05f, 0.25f, up), warm = 1f - smooth(0.0f, 0.4f, up);
+		day *= 1f - 0.7f * l.getRainLevel(partial);
+		float k = 0.85f * day;
+		sh.safeGetUniform("FarMode").set(1f);
+		sh.safeGetUniform("SunDir").set(sun.x, sun.y, sun.z);
+		sh.safeGetUniform("SunColour").set(k * (1.0f + warm * 0.0f), k * (0.97f - warm * 0.35f), k * (0.92f - warm * 0.54f));
+		sh.safeGetUniform("Ambient").set(0.62f, 0.62f, 0.66f);
+		com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(2, fogTex != 0 ? fogTex : 0);
+		lightWay = String.format(Locale.ROOT, "sun up %.2f, day %.2f, warm %.2f, sky from %d of 8 places", up, day, warm, n);
+	}
+
+	private static float smooth(float a, float b, float x) {
+		float t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+		return t * t * (3 - 2 * t);
+	}
+
+	/** Up to 8 places (uv, in PTS) across the screen where the way is 1 degree over the horizon; how many there are. */
+	private static int horizonPoints(Matrix4f view, Matrix4f proj, double dip) {
+		INV.set(proj).mul(view).invert();
+		double target = -dip + Math.toRadians(1);
+		int n = 0;
+		for (int i = 0; i < 8; i++) {
+			float x = -0.875f + 0.25f * i;
+			double lo = -1, hi = 1;
+			if (elevation(x, (float) lo) > target || elevation(x, (float) hi) < target) continue;
+			for (int it = 0; it < 12; it++) {
+				double mid = (lo + hi) / 2;
+				if (elevation(x, (float) mid) < target) lo = mid;
+				else hi = mid;
+			}
+			PTS[2 * n] = x * 0.5f + 0.5f;
+			PTS[2 * n + 1] = (float) ((lo + hi) / 2) * 0.5f + 0.5f;
+			n++;
+		}
+		return n;
+	}
+
+	private static final org.joml.Vector4f RAY = new org.joml.Vector4f();
+
+	private static double elevation(float x, float y) {
+		INV.transform(RAY.set(x, y, 1f, 1f));
+		double len = Math.sqrt(RAY.x * RAY.x + RAY.y * RAY.y + RAY.z * RAY.z);
+		return Math.asin(Math.max(-1, Math.min(1, RAY.y / len)));
+	}
+
+	private static final String FOG_FSH = """
+			#version 150
+			out vec4 o;
+			uniform sampler2D Pic; uniform vec2 Pts[8]; uniform int Count; uniform vec3 Fallback; uniform float Keep;
+			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+			void main() {
+			    vec3 c[8]; float l[8];
+			    int b1 = -1, b2 = -1;
+			    for (int i = 0; i < Count; i++) {
+			        c[i] = texture(Pic, Pts[i]).rgb; l[i] = lum(c[i]);
+			        if (b1 < 0 || l[i] > l[b1]) { b2 = b1; b1 = i; } else if (b2 < 0 || l[i] > l[b2]) b2 = i;
+			    }
+			    vec3 sum = vec3(0.0); float k = 0.0;
+			    for (int i = 0; i < Count; i++) if (Count < 5 || (i != b1 && i != b2)) { sum += c[i]; k += 1.0; }
+			    o = vec4(k > 0.0 ? sum / k : Fallback, Keep);
+			}
+			""";
+
+	private static boolean fogReady() {
+		if (fogProgram != 0) return true;
+		if (broken) return false;
+		try {
+			if (!ready()) return false;
+			int vs = shader(GL20.GL_VERTEX_SHADER, VSH), fs = shader(GL20.GL_FRAGMENT_SHADER, FOG_FSH);
+			int p = GL20.glCreateProgram();
+			GL20.glAttachShader(p, vs);
+			GL20.glAttachShader(p, fs);
+			GL20.glLinkProgram(p);
+			GL20.glDeleteShader(vs);
+			GL20.glDeleteShader(fs);
+			if (GL20.glGetProgrami(p, GL20.GL_LINK_STATUS) == 0) throw new IllegalStateException("link: " + GL20.glGetProgramInfoLog(p));
+			uFogPic = GL20.glGetUniformLocation(p, "Pic");
+			uFogPts = GL20.glGetUniformLocation(p, "Pts");
+			uFogCount = GL20.glGetUniformLocation(p, "Count");
+			uFogFallback = GL20.glGetUniformLocation(p, "Fallback");
+			uFogKeep = GL20.glGetUniformLocation(p, "Keep");
+			fogTex = GL11.glGenTextures();
+			GL13.glActiveTexture(GL13.GL_TEXTURE3);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, fogTex);
+			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, 1, 1, 0, GL11.GL_RGBA, GL11.GL_FLOAT, (FloatBuffer) null);
+			nearest();
+			fogFbo = GL30.glGenFramebuffers();
+			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fogFbo);
+			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, fogTex, 0);
+			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
+			fogProgram = p;
+			fogFresh = false;
+			return true;
+		} catch (Throwable t) {
+			broken = true;
+			RadarAddonMod.LOGGER.error("[DhGround] FAR-MESH with a shader pack: the sky colour shader failed; the mesh is not drawn with the pack", t);
+			return false;
+		}
+	}
 
 	private static final int DIAG_EVERY = 120;
 	private static long lastDiagAt;
@@ -351,7 +498,7 @@ public final class DhGroundMeshAfterPack {
 
 	/** One tile part into our frame buffer (bound): as VertexBuffer.drawWithShader, with Iris's write lock lifted. */
 	static void draw(com.mojang.blaze3d.vertex.VertexBuffer buffer, Matrix4f mv, Matrix4f proj, net.minecraft.client.renderer.ShaderInstance shader) {
-		for (int i = 0; i < 2; i++) shader.setSampler("Sampler" + i, com.mojang.blaze3d.systems.RenderSystem.getShaderTexture(i));
+		for (int i = 0; i < 3; i++) shader.setSampler("Sampler" + i, com.mojang.blaze3d.systems.RenderSystem.getShaderTexture(i));
 		if (shader.MODEL_VIEW_MATRIX != null) shader.MODEL_VIEW_MATRIX.set(mv);
 		if (shader.PROJECTION_MATRIX != null) shader.PROJECTION_MATRIX.set(proj);
 		shader.apply();
@@ -423,14 +570,18 @@ public final class DhGroundMeshAfterPack {
 			in vec2 uv;
 			out vec4 o;
 			uniform sampler2D Mesh; uniform sampler2D Scene; uniform sampler2D Dh; uniform sampler2D Pic;
-			uniform int HasDh; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec2 Tint;
+			uniform int HasDh; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 			void main() {
 			    vec4 m = texture(Mesh, uv);
 			    if (m.a < 0.5) discard;
 			    if (texture(Scene, uv).r < 0.99999) discard;
 			    if (HasDh == 1 && texture(Dh, uv).r < 0.99999) discard;
-			    vec3 c = mix(vec3(lum(m.rgb)), m.rgb, Tint.y) * Tint.x;
+			    // tone (SP-B): contrast about mid grey, saturation, warmth, brightness (meshShader*; defaults from the bench, not
+			    // worked out while playing: that would flicker)
+			    vec3 c = (m.rgb - 0.5) * Tint.z + 0.5;
+			    c = mix(vec3(lum(c)), c, Tint.y);
+			    c = max(c * vec3(1.0 + Tint.w, 1.0, 1.0 - Tint.w) * Tint.x, 0.0);
 			    vec4 p = Inv * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
 			    float elev = asin(clamp(normalize(p.xyz / p.w).y, -1.0, 1.0));
 			    // horizon: a hard cut at the geometric horizon (it flattens far hills over it, bench spb7)
@@ -494,7 +645,7 @@ public final class DhGroundMeshAfterPack {
 
 	/** For /radar_farmesh status. */
 	static String status() {
-		return String.format(Locale.ROOT, "; with the shader pack: after its composite (clouds %s, depth %s, %s), %d frames, %d depth copies, %d shadow-pass skips, %d releases%s%s",
-				DhGroundConfig.meshShaderClouds(), depthWay, lockWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
+		return String.format(Locale.ROOT, "; with the shader pack: after its composite (clouds %s, depth %s, %s, light: %s), %d frames, %d depth copies, %d shadow-pass skips, %d releases%s%s",
+				DhGroundConfig.meshShaderClouds(), depthWay, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
 	}
 }
