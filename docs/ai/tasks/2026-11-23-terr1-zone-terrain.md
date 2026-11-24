@@ -229,6 +229,19 @@
 - DH 远景、客户端 3D：运行待验（用户实机）。
 - 卡第 7 段其它维度：没查用户整合包（拿不到 mods 列表），待开工条件 1 一起查。
 
+### 6.3 lithostitched `breaks_seed_parity` 核实（11-24，整合会话要求）
+- 取 Modrinth `lithostitched-forge-1.20.1-1.4.12.jar`（1.20.1 forge 最新，2026-11-07），sha512 已核，放 scratch，不入仓库。用户整合包里的具体版本未知，结论按 1.4.12。
+- **结论：不影响 TERR-1。** 包覆盖（continents / erosion / offset）不用改，区外逐位一致的结论不变。不用开关该包各跑离线对照：它没有任何地形数据可对照。
+  - `resourcepacks/breaks_seed_parity`：只有 24 个 `data/minecraft/structures/shipwreck/*.nbt`（沉船结构模板），没有 `worldgen/density_function`、`noise_settings`、`noise`。它"破坏种子一致性"指的是沉船结构，不是地形。
+  - 模组自带数据只有两个内部修改器：
+    - `rereference_noise_settings`：存档修复，维度生成器内联的地形设置和注册表里的一致（忽略地表规则）时，换回注册引用。不改任何密度函数；
+    - `compile_raw_templates`：结构模板。
+  - 混入：
+    - `BeardifierMixin`：结构的地形适配，开包关包一样；
+    - 其余是结构、模板池、注册加载的访问器，以及启动钩子。没有改噪声或密度函数计算的混入。
+- **残余风险**：lithostitched 支持数据驱动的 `wrap_density_function`、`wrap_noise_router`、`replace_climate` 修改器。整合包里**别的模组 jar** 如果带了指向 `overworld/continents`、`erosion`、`offset` 或主世界路由的这类修改器，会和本包叠加。这条要用户的 mods 列表或各 jar 里的 `data/*/lithostitched/worldgen_modifier/*.json` 才能排除，本次没查到。
+- 用户说"整合包其实是修改了原版地形生成"，来源是否就是 lithostitched：本次只能证明 lithostitched 本身不改地形，别的来源未排除。开工条件 1 是否关闭由卡作者定。
+
 ## 7 风险与未知
 - 别的维度如果用了 `minecraft:overworld` 地形设置，或引用了 `overworld/continents`，也会在同一 x、z 出现这块大陆（地形函数拿不到维度）。先接受，在结果里列出整合包里有没有这种维度。
 - 海带里会有海底神殿、沉船、冰山，这是原版内容，不算错误。
