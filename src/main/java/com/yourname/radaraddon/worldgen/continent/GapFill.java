@@ -50,6 +50,9 @@ public final class GapFill {
 			any = true;
 			top = top - t - gap;
 			if (!c.fillable(top)) return any;
+			// back up to the lowest neighbour: a step, never a pit (tanks drive here)
+			for (int y = top + 1; y <= nMin; y++) c.copy(top, y);
+			top = Math.max(top, nMin);
 		}
 		int y = top - 1;
 		while (y >= top - DEPTH && y > minY) {
