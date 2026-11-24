@@ -1,253 +1,86 @@
 {
-  "credit": "CBC: Modern Warfare model (CC BY-NC-SA, see textures/block/tank_gun/cbcms/ATTRIBUTION.md), scaled to 10 px across and 3/4 long",
+  "credit": "TKG-1 modern breech, own geometry on Create Big Cannons' textures",
   "parent": "minecraft:block/block",
-  "texture_size": [
-    64,
-    32
-  ],
+  "render_type": "minecraft:cutout",
   "textures": {
-    "2": "radaraddon:block/tank_gun/cbcms/steel_medium_breech",
-    "particle": "radaraddon:block/tank_gun/cbcms/steel_medium_breech"
+    "side": "createbigcannons:block/sliding_breech/steel_sliding_breech_side",
+    "hole": "createbigcannons:block/sliding_breech/steel_sliding_breech_hole",
+    "inside": "createbigcannons:block/sliding_breech/steel_sliding_breech_inside",
+    "rod": "createbigcannons:block/cannon_barrel/steel_cannon_barrel_side",
+    "rod_end": "createbigcannons:block/cannon_barrel/steel_cannon_barrel_end",
+    "wedge_side": "createbigcannons:block/sliding_breech/steel_sliding_breech_breechblock_side",
+    "wedge_end": "createbigcannons:block/sliding_breech/steel_sliding_breech_breechblock_end",
+    "wedge_top": "createbigcannons:block/sliding_breech/steel_sliding_breech_breechblock_top",
+    "wedge_bottom": "createbigcannons:block/sliding_breech/steel_sliding_breech_breechblock_bottom",
+    "particle": "createbigcannons:block/sliding_breech/steel_sliding_breech_side"
   },
   "elements": [
     {
+      "name": "wedge",
       "from": [
-        5.1429,
-        7.0,
-        3.7143
+        5.25,
+        6,
+        1
       ],
       "to": [
-        10.8571,
-        13.0,
-        11.5714
+        10.75,
+        12,
+        15
       ],
-      "rotation": {
-        "angle": 0,
-        "axis": "y",
-        "origin": [
-          8.0,
-          10.0,
-          6.5714
-        ]
-      },
       "faces": {
         "north": {
+          "texture": "#wedge_end",
           "uv": [
             5.25,
-            8,
-            7.25,
-            12
-          ],
-          "rotation": 180,
-          "texture": "#2"
-        },
-        "east": {
-          "uv": [
-            7.5,
-            8,
-            10.25,
-            12
-          ],
-          "texture": "#2"
+            4,
+            10.75,
+            10
+          ]
         },
         "south": {
+          "texture": "#wedge_end",
           "uv": [
             5.25,
-            8,
-            7.25,
-            12
-          ],
-          "rotation": 180,
-          "texture": "#2"
-        },
-        "west": {
-          "uv": [
-            7.5,
-            8,
-            10.25,
-            12
-          ],
-          "rotation": 180,
-          "texture": "#2"
-        },
-        "up": {
-          "uv": [
-            0,
-            0,
-            0,
-            0
-          ],
-          "rotation": 180,
-          "texture": "#2"
-        },
-        "down": {
-          "uv": [
-            0,
-            0,
-            0,
-            0
-          ],
-          "texture": "#2"
-        }
-      }
-    },
-    {
-      "from": [
-        4.4286,
-        13.0,
-        3.7143
-      ],
-      "to": [
-        11.5714,
-        14.5,
-        11.5714
-      ],
-      "rotation": {
-        "angle": 0,
-        "axis": "y",
-        "origin": [
-          8.0,
-          10.0,
-          6.5714
-        ]
-      },
-      "faces": {
-        "north": {
-          "uv": [
-            5,
-            8,
-            7.5,
-            7
-          ],
-          "rotation": 180,
-          "texture": "#2"
+            4,
+            10.75,
+            10
+          ]
         },
         "east": {
+          "texture": "#wedge_side",
           "uv": [
-            7.5,
-            12,
-            10.25,
-            13
-          ],
-          "rotation": 180,
-          "texture": "#2"
-        },
-        "south": {
-          "uv": [
-            5,
-            8,
-            7.5,
-            7
-          ],
-          "rotation": 180,
-          "texture": "#2"
+            1,
+            4,
+            15,
+            10
+          ]
         },
         "west": {
+          "texture": "#wedge_side",
           "uv": [
-            7.5,
-            12,
-            10.25,
-            13
-          ],
-          "rotation": 180,
-          "texture": "#2"
+            1,
+            4,
+            15,
+            10
+          ]
         },
         "up": {
+          "texture": "#wedge_top",
           "uv": [
-            0,
-            7,
-            2.5,
-            12.5
-          ],
-          "rotation": 180,
-          "texture": "#2"
+            5.25,
+            1,
+            10.75,
+            15
+          ]
         },
         "down": {
+          "texture": "#wedge_bottom",
           "uv": [
-            2.5,
-            7,
-            5,
-            12.5
-          ],
-          "texture": "#2"
-        }
-      }
-    },
-    {
-      "from": [
-        4.4286,
-        5.5,
-        3.7143
-      ],
-      "to": [
-        11.5714,
-        7.0,
-        11.5714
-      ],
-      "rotation": {
-        "angle": 0,
-        "axis": "y",
-        "origin": [
-          8.0,
-          10.0,
-          6.5714
-        ]
-      },
-      "faces": {
-        "north": {
-          "uv": [
-            5,
-            12,
-            7.5,
-            13
-          ],
-          "texture": "#2"
-        },
-        "east": {
-          "uv": [
-            7.5,
-            12,
-            10.25,
-            13
-          ],
-          "texture": "#2"
-        },
-        "south": {
-          "uv": [
-            5,
-            12,
-            7.5,
-            13
-          ],
-          "texture": "#2"
-        },
-        "west": {
-          "uv": [
-            7.5,
-            12,
-            10.25,
-            13
-          ],
-          "texture": "#2"
-        },
-        "up": {
-          "uv": [
-            2.5,
-            7,
-            5,
-            12.5
-          ],
-          "rotation": 180,
-          "texture": "#2"
-        },
-        "down": {
-          "uv": [
-            0,
-            7,
-            2.5,
-            12.5
-          ],
-          "texture": "#2"
+            5.25,
+            1,
+            10.75,
+            15
+          ]
         }
       }
     }
