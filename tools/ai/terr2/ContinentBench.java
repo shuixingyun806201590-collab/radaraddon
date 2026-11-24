@@ -307,6 +307,7 @@ public class ContinentBench {
 			int x = (int) (g.x0 + rnd.nextDouble() * g.nx * g.cell), z = (int) (g.z0 + rnd.nextDouble() * g.nz * g.cell);
 			if (TABLE.distance(x, z) < 0 && g.coast(x, z) > 50) pts.add(new int[]{x, z});
 		}
+		AtomicInteger removedCaps = new AtomicInteger(), pits = new AtomicInteger();
 		AtomicInteger land = new AtomicInteger(), expo = new AtomicInteger(), expoAfter = new AtomicInteger(), filled = new AtomicInteger();
 		List<String> examples = Collections.synchronizedList(new ArrayList<>());
 		IntStream.range(0, pts.size()).parallel().forEach(i -> {
@@ -321,6 +322,7 @@ public class ContinentBench {
 			for (int q = 0; q < 4; q++) tops[q] = topOf(G.gen.getBaseColumn(x + nb[q][0], z + nb[q][1], H, G.rs));
 			int minTop = Math.min(Math.min(tops[0], tops[1]), Math.min(tops[2], tops[3]));
 			BlockState[] s = new BlockState[384];
+			int[] rem = new int[1];
 			for (int y = -64; y < 320; y++) s[y + 64] = col.getBlock(y);
 			if (exposed(s, top, minTop)) expo.incrementAndGet();
 			boolean f = GapFill.fillColumn(new GapFill.Column() {
@@ -328,8 +330,15 @@ public class ContinentBench {
 				public boolean fillable(int y) { return !s[y + 64].isAir() && s[y + 64].getFluidState().isEmpty(); }
 				public void copy(int from, int y) { s[y + 64] = s[from + 64]; }
 				public void clear(int y) { s[y + 64] = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(); }
-			}, top, -64);
+				public int neighbourMinTop() { return minTop; }
+			}, top, -64, rem);
 			if (f) filled.incrementAndGet();
+			if (rem[0] > 0) {
+				removedCaps.incrementAndGet();
+				int t3 = top;
+				while (t3 > -64 && s[t3 + 64].isAir()) t3--;
+				if (t3 < minTop - 2) pits.incrementAndGet();          // lower than every neighbour by more than 2: a pit
+			}
 			int top2 = top;
 			while (top2 > -64 && s[top2 + 64].isAir()) top2--;
 			if (exposed(s, top2, minTop)) {
@@ -340,6 +349,7 @@ public class ContinentBench {
 		int n = Math.min(want, land.get());
 		out("COLUMNS zone land %d: exposed overhang/floating before fill %d (%.2f%%), after %d; columns with a gap filled %d", n, expo.get(),
 				expo.get() * 100.0 / n, expoAfter.get(), filled.get());
+		out("COLUMNS thin caps removed in %d columns; of them left lower than all four neighbours by > 2 (a pit): %d", removedCaps.get(), pits.get());
 		for (String e : examples) out("   EXPOSED after fill at %s", e);
 		CHECK("no visible floating rock after the gap fill (>= 10000 columns)", n >= 10000 && expoAfter.get() == 0, n + " columns, " + expoAfter.get() + " exposed");
 	}
@@ -375,6 +385,21 @@ public class ContinentBench {
 		out("RIVERS %d points in %d reaches; water level up to y%.0f", np, reaches, maxL);
 		CHECK("turns > 90 deg within a reach <= 5", sharp <= 5, sharp + "");
 		CHECK("water level never rises downstream", rising == 0, rising + " rising steps");
+		{
+			int high = 0, falls8 = 0;
+			for (int r = 0; r < reaches; r++) {
+				double len80 = 0;
+				for (int i = g.reachStart(r) + 1; i < g.reachEnd(r); i++) {
+					if (g.pointLevel(i) > 80 && g.pointLevel(i - 1) > 80) len80 += Math.hypot(g.pointX(i) - g.pointX(i - 1), g.pointZ(i) - g.pointZ(i - 1));
+					if (g.pointLevel(i - 1) - g.pointLevel(i) >= 8) {
+						falls8++;
+						out("   FALL %.0f blocks at %.0f %.0f, %.0f blocks from the guide coast", g.pointLevel(i - 1) - g.pointLevel(i), g.pointX(i), g.pointZ(i), g.coast(g.pointX(i), g.pointZ(i)));
+					}
+				}
+				if (len80 >= 1000) high++;
+			}
+			out("REPORT rivers with water above y80 for >= 1 km: %d; falls >= 8 blocks: %d", high, falls8);
+		}
 		CHECK("river points above y70 >= 30%", above70 * 100.0 / np >= 30, String.format("%.1f%%", above70 * 100.0 / np));
 		// every river point: the ground under it below the water (the channel is one continuous cut), and the banks
 		AtomicInteger chan = new AtomicInteger(), dry = new AtomicInteger(), bankN = new AtomicInteger(), bankLow = new AtomicInteger();
