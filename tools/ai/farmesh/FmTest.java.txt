@@ -208,6 +208,8 @@ public final class FmTest {
 		// stutter/water A/B (11-24): over deep sea, seam of the loaded chunks (render distance 12, 192 m) mid-frame: h200 pitch 36, h706 pitch 73
 		case "stw" -> new String[] {"seato 200", "cmd radar_farmesh resetstats", "settle", "settle", "settle", "settle", "settle", "settle", "shot stw_h200 36", "seato 706", "settle", "settle", "settle", "settle", "settle", "settle", "shot stw_h706 73", "seato 200", "settle", "cmd radar_farmesh selfcheck route", "scfile 600", "cmd radar_farmesh status", "status", "wait 5", "exit"};
 		case "stwshot" -> new String[] {"seato 200", "cmd radar_farmesh resetstats", "settle", "settle", "settle", "settle", "settle", "settle", "shot stw_h200 36", "seato 706", "settle", "settle", "settle", "settle", "settle", "settle", "shot stw_h706 73", "cmd radar_farmesh status", "status", "wait 5", "exit"};
+		// V8 sunset baseline (11-24): over the deep sea, dusk 12500 clear, h578 (the user's height) and h200, west (sun) and east, level; west 10 down
+		case "sunset" -> new String[] {"seato 578", "env 12500 clear", "settle", "settle", "settle", "shot sun_h578_west 0 90", "shot sun_h578_westd10 10 90", "shot sun_h578_east 0 -90", "seato 200", "settle", "settle", "settle", "shot sun_h200_west 0 90", "shot sun_h200_westd10 10 90", "shot sun_h200_east 0 -90", "exit"};
 		case "scwatch" -> new String[] {"flyto 150", "cmd radar_farmesh selfcheck watch 1", "wait 75", "exit"};
 		case "scroute" -> new String[] {"flyto 150", "cmd radar_farmesh selfcheck route", "scfile 600", "exit"};
 		case "artup" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
@@ -299,7 +301,9 @@ public final class FmTest {
 				pitch = Float.parseFloat(p[2]);
 				if (mc.getCameraEntity() == mc.player) {
 					mc.player.setXRot(pitch);
-					mc.player.setYRot(-90);
+					// optional yaw (sunset 11-24: 90 = west, toward the setting sun; -90 = east)
+					if (p.length > 3) yaw = Float.parseFloat(p[3]);
+					mc.player.setYRot(p.length > 3 ? yaw : -90);
 					mc.player.getAbilities().flying = true;
 					mc.player.setDeltaMovement(0, 0, 0);
 				}
