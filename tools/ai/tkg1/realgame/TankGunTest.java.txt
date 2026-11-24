@@ -61,6 +61,7 @@ import rbasamoyai.createbigcannons.munitions.big_cannon.propellant.BigCartridgeB
 public final class TankGunTest {
 	static final boolean ON = Boolean.getBoolean("tkg1.test");
 	private static final int START = 60;
+	private static final double[] MARKS = {200, 400, 800};   // card 4.2 v2
 	private static int tick = -1;
 	private static PrintWriter out;
 	private static final List<String> VERDICTS = new ArrayList<>();
@@ -215,14 +216,19 @@ public final class TankGunTest {
 				// the control's cartridge ends in the first slot: a steel chamber there, as CBC wants (propellant in a plain
 				// barrel rolls a barrel burst - container run 4 lost the control gun that way)
 				Block b = n.equals("C") && i == 0 ? cbc("steel_cannon_chamber") : barrel;
-				put(level, a.relative(d, i), facing(b, d));
+				BlockState st = facing(b, d);
+				if (n.equals("T1")) st = st.setValue(com.yourname.radaraddon.tankgun.TankGunBarrelBlock.SECTION,   // M256 order
+						new com.yourname.radaraddon.tankgun.TankGunSection[] {com.yourname.radaraddon.tankgun.TankGunSection.SLEEVE,
+								com.yourname.radaraddon.tankgun.TankGunSection.EVACUATOR, com.yourname.radaraddon.tankgun.TankGunSection.SLEEVE,
+								com.yourname.radaraddon.tankgun.TankGunSection.MUZZLE}[i]);
+				put(level, a.relative(d, i), st);
 			}
 		}
 		// a loose tank barrel against a steel barrel, both placed "by hand" (onPlace), on the pad
 		put(level, new BlockPos(0, 0, -20), facing(RadarAddonMod.TANK_GUN_BARREL_BLOCK.get(), d));
 		put(level, new BlockPos(1, 0, -20), facing(cbc("steel_cannon_barrel"), d));
-		for (int cx = -1; cx <= 40; cx++) for (int cz = -2; cz <= 1; cz++) level.setChunkForced(cx, cz, true);
-		say("built T1 / C / M3 and the loose pair; chunks x -1..40 forced");
+		for (int cx = -1; cx <= 60; cx++) for (int cz = -2; cz <= 1; cz++) level.setChunkForced(cx, cz, true);
+		say("built T1 / C / M3 and the loose pair; chunks x -1..60 forced (the range, card 4.2: loaded beforehand)");
 	}
 
 	private static void checkMixed(ServerLevel level) {
@@ -277,17 +283,17 @@ public final class TankGunTest {
 
 	private static void verdicts(ServerLevel level) {
 		Double v = SPEED.get("T1");
-		verdict(v != null && Math.abs(v - 14) <= 0.5 && boreChecked && boreEmptyAfterFirst,
-				"4.1 no powder: muzzle speed " + v + " (14 +- 0.5); bore empty and no item returned after the shot " + boreEmptyAfterFirst);
+		verdict(v != null && Math.abs(v - 20) <= 0.5 && boreChecked && boreEmptyAfterFirst,
+				"4.1 no powder: muzzle speed " + v + " (20 +- 0.5); bore empty and no item returned after the shot " + boreEmptyAfterFirst);
 		double[] first = null, ctl = null;
 		for (Map.Entry<UUID, double[]> en : FLIGHT.entrySet()) {
 			String n = NAME.get(en.getKey());
 			if (first == null && n.startsWith("T1#1 ")) first = en.getValue();
 			if (ctl == null && n.startsWith("C ")) ctl = en.getValue();
 		}
-		say(String.format(Locale.ROOT, "4.2 drop at 100/200/300 blocks: tank APFSDS %s; CBC steel + AP shot + cartridge 8: %s",
+		say(String.format(Locale.ROOT, "4.2 drop at 200/400/800 blocks: tank APFSDS %s; CBC steel + AP shot + cartridge 8: %s",
 				drops(first), drops(ctl)));
-		verdict(first != null && !Double.isNaN(first[7]) && first[7] <= 7, "4.2 tank round drop at 300 blocks " + (first == null ? "?" : first[7]) + " <= 7");
+		verdict(first != null && !Double.isNaN(first[7]) && first[7] <= 3, "4.2 tank round drop at 800 blocks " + (first == null ? "?" : first[7]) + " <= 3");
 		MountedBigCannonContraption c = gun(level, "T1");
 		long parts = c == null ? 0 : c.getBlocks().values().stream().filter(i -> i.state().getBlock() == RadarAddonMod.TANK_GUN_BARREL_BLOCK.get()
 				|| i.state().getBlock() == RadarAddonMod.TANK_GUN_BREECH_BLOCK.get()).count();
@@ -315,7 +321,7 @@ public final class TankGunTest {
 			double[] f = en.getValue();
 			double px = f[3] - f[0], nx = e.getX() - f[0];
 			for (int i = 0; i < 3; i++) {
-				double mark = 100 * (i + 1);
+				double mark = MARKS[i];
 				if (Double.isNaN(f[5 + i]) && px < mark && nx >= mark) {
 					double a = (mark - px) / (nx - px);
 					double y = f[4] + (e.getY() - f[4]) * a;

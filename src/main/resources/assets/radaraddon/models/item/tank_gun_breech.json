@@ -1,14 +1,371 @@
 {
-  "parent": "createbigcannons:block/sliding_breech_item",
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
   "textures": {
-    "particle": "radaraddon:block/tank_gun/breech_side",
-    "hole": "radaraddon:block/tank_gun/breech_hole",
-    "inside": "radaraddon:block/tank_gun/breech_inside",
-    "side": "radaraddon:block/tank_gun/breech_side",
-    "side_hole": "radaraddon:block/tank_gun/breech_side_hole",
-    "breechblock_bottom": "radaraddon:block/tank_gun/wedge_bottom",
-    "breechblock_end": "radaraddon:block/tank_gun/wedge_end",
-    "breechblock_side": "radaraddon:block/tank_gun/wedge_side",
-    "breechblock_top": "radaraddon:block/tank_gun/wedge_top"
-  }
+    "particle": "radaraddon:block/tank_gun/cyl10",
+    "brp_1_11_0_13_15": "radaraddon:block/tank_gun/brp_1_11_0_13_15",
+    "brp_1_3_0_5_15": "radaraddon:block/tank_gun/brp_1_3_0_5_15",
+    "brp_1_2_0_14_15": "radaraddon:block/tank_gun/brp_1_2_0_14_15",
+    "brp_1_3_2_5_14": "radaraddon:block/tank_gun/brp_1_3_2_5_14",
+    "brp_2_3_0_5_15": "radaraddon:block/tank_gun/brp_2_3_0_5_15",
+    "brp_2_11_0_13_15": "radaraddon:block/tank_gun/brp_2_11_0_13_15",
+    "brp_2_2_0_14_15": "radaraddon:block/tank_gun/brp_2_2_0_14_15",
+    "brp_2_11_2_13_14": "radaraddon:block/tank_gun/brp_2_11_2_13_14",
+    "brp_3_5_12_11_15": "radaraddon:block/tank_gun/brp_3_5_12_11_15",
+    "brp_3_2_12_14_15": "radaraddon:block/tank_gun/brp_3_2_12_14_15",
+    "brp_3_5_2_11_14": "radaraddon:block/tank_gun/brp_3_5_2_11_14",
+    "brp_4_5_0_11_3": "radaraddon:block/tank_gun/brp_4_5_0_11_3",
+    "brp_4_2_0_14_3": "radaraddon:block/tank_gun/brp_4_2_0_14_3",
+    "brp_4_5_2_11_14": "radaraddon:block/tank_gun/brp_4_5_2_11_14",
+    "brp_5_5_3_11_12": "radaraddon:block/tank_gun/brp_5_5_3_11_12",
+    "brp_5_2_3_14_12": "radaraddon:block/tank_gun/brp_5_2_3_14_12",
+    "brp_5_5_2_11_14": "radaraddon:block/tank_gun/brp_5_5_2_11_14"
+  },
+  "elements": [
+    {
+      "name": "ring_left",
+      "from": [
+        3,
+        1,
+        2
+      ],
+      "to": [
+        5,
+        16,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brp_1_11_0_13_15",
+          "uv": [
+            11,
+            0,
+            13,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#brp_1_3_0_5_15",
+          "uv": [
+            3,
+            0,
+            5,
+            15
+          ]
+        },
+        "east": {
+          "texture": "#brp_1_2_0_14_15",
+          "uv": [
+            2,
+            0,
+            14,
+            15
+          ]
+        },
+        "west": {
+          "texture": "#brp_1_2_0_14_15",
+          "uv": [
+            2,
+            0,
+            14,
+            15
+          ]
+        },
+        "up": {
+          "texture": "#brp_1_3_2_5_14",
+          "uv": [
+            3,
+            2,
+            5,
+            14
+          ]
+        },
+        "down": {
+          "texture": "#brp_1_3_2_5_14",
+          "uv": [
+            3,
+            2,
+            5,
+            14
+          ]
+        }
+      }
+    },
+    {
+      "name": "ring_right",
+      "from": [
+        11,
+        1,
+        2
+      ],
+      "to": [
+        13,
+        16,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brp_2_3_0_5_15",
+          "uv": [
+            3,
+            0,
+            5,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#brp_2_11_0_13_15",
+          "uv": [
+            11,
+            0,
+            13,
+            15
+          ]
+        },
+        "east": {
+          "texture": "#brp_2_2_0_14_15",
+          "uv": [
+            2,
+            0,
+            14,
+            15
+          ]
+        },
+        "west": {
+          "texture": "#brp_2_2_0_14_15",
+          "uv": [
+            2,
+            0,
+            14,
+            15
+          ]
+        },
+        "up": {
+          "texture": "#brp_2_11_2_13_14",
+          "uv": [
+            11,
+            2,
+            13,
+            14
+          ]
+        },
+        "down": {
+          "texture": "#brp_2_11_2_13_14",
+          "uv": [
+            11,
+            2,
+            13,
+            14
+          ]
+        }
+      }
+    },
+    {
+      "name": "ring_rear",
+      "from": [
+        5,
+        1,
+        2
+      ],
+      "to": [
+        11,
+        4,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brp_3_5_12_11_15",
+          "uv": [
+            5,
+            12,
+            11,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#brp_3_5_12_11_15",
+          "uv": [
+            5,
+            12,
+            11,
+            15
+          ]
+        },
+        "east": {
+          "texture": "#brp_3_2_12_14_15",
+          "uv": [
+            2,
+            12,
+            14,
+            15
+          ]
+        },
+        "west": {
+          "texture": "#brp_3_2_12_14_15",
+          "uv": [
+            2,
+            12,
+            14,
+            15
+          ]
+        },
+        "up": {
+          "texture": "#brp_3_5_2_11_14",
+          "uv": [
+            5,
+            2,
+            11,
+            14
+          ]
+        },
+        "down": {
+          "texture": "#brp_3_5_2_11_14",
+          "uv": [
+            5,
+            2,
+            11,
+            14
+          ]
+        }
+      }
+    },
+    {
+      "name": "ring_front",
+      "from": [
+        5,
+        13,
+        2
+      ],
+      "to": [
+        11,
+        16,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brp_4_5_0_11_3",
+          "uv": [
+            5,
+            0,
+            11,
+            3
+          ]
+        },
+        "south": {
+          "texture": "#brp_4_5_0_11_3",
+          "uv": [
+            5,
+            0,
+            11,
+            3
+          ]
+        },
+        "east": {
+          "texture": "#brp_4_2_0_14_3",
+          "uv": [
+            2,
+            0,
+            14,
+            3
+          ]
+        },
+        "west": {
+          "texture": "#brp_4_2_0_14_3",
+          "uv": [
+            2,
+            0,
+            14,
+            3
+          ]
+        },
+        "up": {
+          "texture": "#brp_4_5_2_11_14",
+          "uv": [
+            5,
+            2,
+            11,
+            14
+          ]
+        },
+        "down": {
+          "texture": "#brp_4_5_2_11_14",
+          "uv": [
+            5,
+            2,
+            11,
+            14
+          ]
+        }
+      }
+    },
+    {
+      "name": "wedge",
+      "from": [
+        5.0,
+        4,
+        2
+      ],
+      "to": [
+        11.0,
+        13,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brp_5_5_3_11_12",
+          "uv": [
+            5.0,
+            3,
+            11.0,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#brp_5_5_3_11_12",
+          "uv": [
+            5.0,
+            3,
+            11.0,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#brp_5_2_3_14_12",
+          "uv": [
+            2,
+            3,
+            14,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#brp_5_2_3_14_12",
+          "uv": [
+            2,
+            3,
+            14,
+            12
+          ]
+        },
+        "up": {
+          "texture": "#brp_5_5_2_11_14",
+          "uv": [
+            5.0,
+            2,
+            11.0,
+            14
+          ]
+        },
+        "down": {
+          "texture": "#brp_5_5_2_11_14",
+          "uv": [
+            5.0,
+            2,
+            11.0,
+            14
+          ]
+        }
+      }
+    }
+  ]
 }

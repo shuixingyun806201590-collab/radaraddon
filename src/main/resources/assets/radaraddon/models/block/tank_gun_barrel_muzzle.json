@@ -1,0 +1,154 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "radaraddon:block/tank_gun/cyl6",
+    "cyl6": "radaraddon:block/tank_gun/cyl6",
+    "cyl8": "radaraddon:block/tank_gun/cyl8",
+    "cyl10": "radaraddon:block/tank_gun/cyl10",
+    "strap8": "radaraddon:block/tank_gun/strap8",
+    "end6": "radaraddon:block/tank_gun/end6",
+    "end8": "radaraddon:block/tank_gun/end8",
+    "end10": "radaraddon:block/tank_gun/end10"
+  },
+  "elements": [
+    {
+      "name": "tube",
+      "from": [
+        5.0,
+        0,
+        5.0
+      ],
+      "to": [
+        11.0,
+        16,
+        11.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#cyl6",
+          "uv": [
+            5.0,
+            0,
+            11.0,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#cyl6",
+          "uv": [
+            5.0,
+            0,
+            11.0,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#cyl6",
+          "uv": [
+            5.0,
+            0,
+            11.0,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#cyl6",
+          "uv": [
+            5.0,
+            0,
+            11.0,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#end6",
+          "uv": [
+            5.0,
+            5.0,
+            11.0,
+            11.0
+          ]
+        },
+        "down": {
+          "texture": "#end6",
+          "uv": [
+            5.0,
+            5.0,
+            11.0,
+            11.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "collar",
+      "from": [
+        4.0,
+        12,
+        4.0
+      ],
+      "to": [
+        12.0,
+        15,
+        12.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#cyl8",
+          "uv": [
+            4.0,
+            1,
+            12.0,
+            4
+          ]
+        },
+        "south": {
+          "texture": "#cyl8",
+          "uv": [
+            4.0,
+            1,
+            12.0,
+            4
+          ]
+        },
+        "east": {
+          "texture": "#cyl8",
+          "uv": [
+            4.0,
+            1,
+            12.0,
+            4
+          ]
+        },
+        "west": {
+          "texture": "#cyl8",
+          "uv": [
+            4.0,
+            1,
+            12.0,
+            4
+          ]
+        },
+        "up": {
+          "texture": "#end8",
+          "uv": [
+            4.0,
+            4.0,
+            12.0,
+            12.0
+          ]
+        },
+        "down": {
+          "texture": "#end8",
+          "uv": [
+            4.0,
+            4.0,
+            12.0,
+            12.0
+          ]
+        }
+      }
+    }
+  ]
+}

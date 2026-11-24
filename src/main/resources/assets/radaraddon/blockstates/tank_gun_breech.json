@@ -1,13 +1,11 @@
 {
   "variants": {
+    "axis_along_first=false,facing=up": {
+      "model": "radaraddon:block/tank_gun_breech_rotated"
+    },
     "axis_along_first=false,facing=down": {
       "model": "radaraddon:block/tank_gun_breech_rotated",
       "x": 180
-    },
-    "axis_along_first=false,facing=east": {
-      "model": "radaraddon:block/tank_gun_breech",
-      "x": 90,
-      "y": 90
     },
     "axis_along_first=false,facing=north": {
       "model": "radaraddon:block/tank_gun_breech_rotated",
@@ -18,22 +16,22 @@
       "x": 90,
       "y": 180
     },
-    "axis_along_first=false,facing=up": {
-      "model": "radaraddon:block/tank_gun_breech_rotated"
+    "axis_along_first=false,facing=east": {
+      "model": "radaraddon:block/tank_gun_breech",
+      "x": 90,
+      "y": 90
     },
     "axis_along_first=false,facing=west": {
       "model": "radaraddon:block/tank_gun_breech",
       "x": 90,
       "y": 270
     },
+    "axis_along_first=true,facing=up": {
+      "model": "radaraddon:block/tank_gun_breech"
+    },
     "axis_along_first=true,facing=down": {
       "model": "radaraddon:block/tank_gun_breech",
       "x": 180
-    },
-    "axis_along_first=true,facing=east": {
-      "model": "radaraddon:block/tank_gun_breech_rotated",
-      "x": 90,
-      "y": 90
     },
     "axis_along_first=true,facing=north": {
       "model": "radaraddon:block/tank_gun_breech",
@@ -44,8 +42,10 @@
       "x": 90,
       "y": 180
     },
-    "axis_along_first=true,facing=up": {
-      "model": "radaraddon:block/tank_gun_breech"
+    "axis_along_first=true,facing=east": {
+      "model": "radaraddon:block/tank_gun_breech_rotated",
+      "x": 90,
+      "y": 90
     },
     "axis_along_first=true,facing=west": {
       "model": "radaraddon:block/tank_gun_breech_rotated",
