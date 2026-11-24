@@ -132,7 +132,7 @@ public final class DhGroundMaker {
 		double half = 0.5 / DhGroundColours.SUB;
 		for (int si = 0; si < side; si++) for (int sj = 0; sj < side; sj++) {
 			int k = si * side + sj;
-			if (kinds[k] != DhGroundColours.GROUND && kinds[k] != DhGroundColours.STONE) continue;
+			if (kinds[k] != DhGroundColours.GROUND && kinds[k] != DhGroundColours.STONE && kinds[k] != DhGroundColours.SAND) continue;
 			Biome b = biomes.byId(ids[k]);
 			if (b == null) continue;
 			double fx = (si + 0.5) / DhGroundColours.SUB, fz = (sj + 0.5) / DhGroundColours.SUB;
@@ -140,6 +140,11 @@ public final class DhGroundMaker {
 			double wx = x0 + (si + 0.5) * step, wz = z0 + (sj + 0.5) * step;
 			at2.set((int) Math.floor(wx), (int) Math.floor(y) + 1, (int) Math.floor(wz));
 			if (!b.coldEnoughToSnow(at2)) continue;
+			// (r13, Fable: a snowy beach is snow over sand, a white rim, not a sand one)
+			if (kinds[k] == DhGroundColours.SAND) {
+				kinds[k] = DhGroundColours.SNOW;
+				continue;
+			}
 			if (kinds[k] == DhGroundColours.STONE) {
 				double gx = (DhGroundColours.height(t, fx + half, fz) - DhGroundColours.height(t, fx - half, fz)) / step;
 				double gz = (DhGroundColours.height(t, fx, fz + half) - DhGroundColours.height(t, fx, fz - half)) / step;
