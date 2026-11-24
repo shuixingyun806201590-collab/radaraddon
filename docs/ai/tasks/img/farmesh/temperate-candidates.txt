@@ -12,3 +12,4 @@ M3 camera 4544 3264 (beach; peak stony_peaks 193 at 6592 3520, 2 km ahead, 7 deg
 
 Fixed cameras from r15 (coordinator 11-24): ice 1000 700 yaw -90; T1 3988 192 yaw -90 (300 west, over the sea);
 M (M1) -5370 5539 yaw -63.43, 3.5 km before the frozen peak 243 at -2240 7104 (ground on the way at most 113). M3 kept for the record.
+M from r17 (coordinator 11-24): -3403 6523 yaw -63.43, 1.3 km before the peak (243 at -2240 7104); the ground under it about 109, so h100 and h100u10 are 100 over it (-Dfm.relbelow=100); plan artcliffm logs the sight line (SIGHT lines).

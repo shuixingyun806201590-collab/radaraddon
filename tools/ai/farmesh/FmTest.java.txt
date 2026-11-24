@@ -180,6 +180,7 @@ public final class FmTest {
 		case "art" -> new String[] {"hover 100", "shot h100 0", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
 		// (art round 8 on: also from under the cloud layer, 10 degrees up at h100)
 		// (round 12 on: also h150 level, the mountain with its cliffs ahead at z 700)
+		case "artcliffm" -> new String[] {"sight", "hover 100", "shot h100 0", "shot h100u10 -10", "hover 150", "shot h150 0", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
 		case "artcliff" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 150", "shot h150 0", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
 		case "isles" -> new String[] {"biomes", "bgrid",
 			"aimpx isleA 590 427 150", "standtp", "isletop", "shot isleA_stand 0", "islestat isleA", "rise 60", "shot isleA_down 90",
@@ -258,6 +259,9 @@ public final class FmTest {
 				camX = X;
 				camZ = Z;
 				camY = Integer.parseInt(p[1]);
+				// (-Dfm.relbelow=N: a hover at N or lower is that far over the generator's ground there; the mountain camera's
+				// ground is 109, coordinator 11-24)
+				if (camY <= Integer.getInteger("fm.relbelow", -1)) camY += Math.max(mc.level.getSeaLevel(), groundFollow0(mc, X, Z));
 				pitch = 0;
 				double[] n = tiles();
 				if (p[0].equals("at") ? t > 3 : t > 5 && n[0] >= FULL * n[1] || t > WAIT) {
@@ -706,6 +710,31 @@ public final class FmTest {
 			}
 			case "hacc" -> {
 				heightAcc(mc, p[1]);
+				next = true;
+			}
+			case "sight" -> {
+				// (coordinator 11-24) from the camera to -Dfm.peak=x,z every 32 blocks: the generator's ground against the sight
+				// line to the peak's ground for each hover height of the plan's (h100 as hovered, fm.relbelow)
+				String[] pk = System.getProperty("fm.peak", "0,0").split(",");
+				int qx = Integer.parseInt(pk[0].trim()), qz = Integer.parseInt(pk[1].trim());
+				int top = groundFollow0(mc, qx, qz), g0 = groundFollow0(mc, X, Z);
+				double len = Math.hypot(qx - X, qz - Z);
+				for (int h : new int[] {100, 150, 400}) {
+					double ch = h <= Integer.getInteger("fm.relbelow", -1) ? h + Math.max(mc.level.getSeaLevel(), g0) : h;
+					double worst = -1e9;
+					int at = 0, gat = 0;
+					for (int s = 32; s < len; s += 32) {
+						double x = X + (qx - X) * s / len, z = Z + (qz - Z) * s / len;
+						int g = Math.max(mc.level.getSeaLevel(), groundFollow0(mc, x, z));
+						double line = ch + (top - ch) * s / len;
+						if (g - line > worst) {
+							worst = g - line;
+							at = s;
+							gat = g;
+						}
+					}
+					say(String.format("SIGHT h%d (camera y %.0f, ground under it %d) to the peak %d %d (ground %d, %.0f m): %s; closest at %d m, ground %d vs the line %.0f", h, ch, g0, qx, qz, top, len, worst > 0 ? "BLOCKED" : "clear", at, gat, gat - worst));
+				}
 				next = true;
 			}
 			case "exit" -> {
