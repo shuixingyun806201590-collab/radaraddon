@@ -81,7 +81,7 @@
 | `overworld/continents` | 引导目标（按离海岸的距离：深海 −0.75 … 海岸 −0.08 … 内陆 0.5）加 0.18 × 原值；山地再按"更内陆"抬一点 |
 | `overworld/erosion` | 引导目标（平原 0.38，山核 −0.92）加 0.22 × 原值 |
 | `overworld/ridges` | 怪异度离开 0 附近（\|w\| ≥ 0.2），关掉原版的河网 |
-| `overworld/offset` | 加高原抬升；河道两侧的岸往"水面 + 1"拉（见 3.3） |
+| `overworld/offset` | 加高原抬升；加一个按离海岸距离的内陆缓坡（海边 0，往内陆 3–6 km 内平滑升到最多 +10 格；11-24 执行会话提出、卡作者同意，为让沿海平原上的河也有高度）；河道两侧的岸往"水面 + 1"拉（见 3.3） |
 | `overworld/base_3d_noise` | 乘 0.15（从海边到内陆 200 格内渐变） |
 | `overworld/caves/entrances` | 抬到不开口 |
 | 路由的 `temperature`、`vegetation`、`final_density` | 写在 `noise_settings/overworld` 里，所以本卡要覆盖它：只换这三格，其余照原版（用 TERR-0 的打包工具从原版注册表生成） |
