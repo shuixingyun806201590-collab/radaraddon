@@ -169,7 +169,51 @@ public final class CrewSightRules {
      * screen and the screen centre (the aim) passes over it to the horizon.
      */
     public static double[] gunnerCam(double[] pivot, double[] look, double dist) {
-        return new double[]{pivot[0] - look[0] * dist, pivot[1] - look[1] * dist + GUNNER_CAM_RISE * dist, pivot[2] - look[2] * dist};
+        return orbitCam(pivot, look, dist, GUNNER_CAM_RISE);
+    }
+
+    // ------------------------------------------------------------------ user 11-24 (third person per seat, "车长可以这样，炮手和
+    // 驾驶员也能拥有一个比较固定的视野"): commander = free orbit; gunner = locked to the turret (behind / above it, lower and
+    // nearer than the commander's), the mouse only gives the wanted direction; driver and every other seat = fixed on the hull at
+    // the seat's hatch, looking forward, the head free within +-60 / +-30 deg and coming back when the mouse rests
+
+    public static final int CAM_ORBIT = 0, CAM_TURRET = 1, CAM_HULL = 2;
+
+    /** The third-person camera for a seat role ({@link CrewSeatAssign} ROLE_*). */
+    public static int seatCam(int role) {
+        return role == CrewSeatAssign.ROLE_COMMANDER ? CAM_ORBIT : role == CrewSeatAssign.ROLE_GUNNER ? CAM_TURRET : CAM_HULL;
+    }
+
+    /** Turret camera: its distance as a share of the commander's default, its rise (share of the distance), the pivot over the roof. */
+    public static final double TURRET_CAM_SHARE = 0.55, TURRET_CAM_RISE = 0.22, TURRET_PIVOT_UP = 0.4;
+    /** Hull camera: the hatch's height over the hull top (blocks); the head's turn limits (deg); rest before it comes back (s); its spring (s). */
+    public static final double HATCH_UP = 0.35, HEAD_YAW = 60, HEAD_PITCH = 30, HEAD_IDLE = 0.6, HEAD_TAU = 0.25;
+
+    /** An angle in degrees wrapped to -180..180. */
+    public static double wrap180(double a) {
+        if (!Double.isFinite(a)) return 0;
+        double r = a % 360;
+        if (r >= 180) r -= 360;
+        if (r < -180) r += 360;
+        return r;
+    }
+
+    /** The head's turn from the hull: {@code off} (deg, wrapped) held to +-{@code lim}. */
+    public static double headClamp(double off, double lim) {
+        double o = wrap180(off);
+        return Math.max(-lim, Math.min(lim, o));
+    }
+
+    /** The head's turn after {@code dt} s with the mouse resting {@code idle} s: unchanged before {@link #HEAD_IDLE}, then back towards 0. */
+    public static double headReturn(double off, double idle, double dt) {
+        if (!Double.isFinite(off)) return 0;
+        if (!(idle >= HEAD_IDLE)) return off;
+        return follow(off, 0, dt, HEAD_TAU);
+    }
+
+    /** {@link #gunnerCam} with its own rise (share of the distance). */
+    public static double[] orbitCam(double[] pivot, double[] look, double dist, double rise) {
+        return new double[]{pivot[0] - look[0] * dist, pivot[1] - look[1] * dist + rise * dist, pivot[2] - look[2] * dist};
     }
 
     /**

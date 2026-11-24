@@ -107,6 +107,20 @@ public class CrewSeatEntity extends Entity {
         return level().getBlockState(p).getBlock() instanceof CrewSeatBlock b ? b.role() : CrewSeatAssign.ROLE_OTHER;
     }
 
+    /** User 11-24 (the hull camera at the seat's hatch): the seat's cell either side (ship frame on a ship); null before binding. */
+    @Nullable
+    public BlockPos seatCell() {
+        return anchor();
+    }
+
+    /** User 11-24: the way the seat faces (its block's FACING; the vehicle's forward for a driver), north before binding. */
+    public net.minecraft.core.Direction seatFacing() {
+        BlockPos p = anchor();
+        if (p == null) return net.minecraft.core.Direction.NORTH;
+        BlockState s = level().getBlockState(p);
+        return s.getBlock() instanceof CrewSeatBlock ? s.getValue(CrewSeatBlock.FACING) : net.minecraft.core.Direction.NORTH;
+    }
+
     /** The seat's cell: {@link #seatPos} on the server, the synced anchor on the client; null before binding. */
     @Nullable
     BlockPos anchor() {

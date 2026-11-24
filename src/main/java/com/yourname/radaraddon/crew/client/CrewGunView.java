@@ -348,6 +348,9 @@ public final class CrewGunView {
         Vec3 from = cam.getPosition();
         org.joml.Vector3f lv = cam.getLookVector();
         Vec3 look = new Vec3(lv.x(), lv.y(), lv.z());
+        // user 11-24: on the turret camera the camera follows the real turret - what is wanted is the mouse's line from the camera
+        if (CrewGunnerCam.mode() == CrewSightRules.CAM_TURRET) look = Vec3.directionFromRotation(
+                (float) CrewSightRules.gunnerPitch(mc.player.getViewXRot(1f)), mc.player.getViewYRot(1f));
         if (look.lengthSqr() < 1e-8) return null;
         Vec3 to = from.add(look.normalize().scale(CrewSightRules.THIRD_RAY));
         Vec3 hit = to;

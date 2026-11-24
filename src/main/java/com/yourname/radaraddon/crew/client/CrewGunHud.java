@@ -192,35 +192,29 @@ public final class CrewGunHud {
         if (s == null || mc.player == null) return;
         int w = g.guiWidth(), h = g.guiHeight(), cx = w / 2, cy = h / 2;
         boolean loaded = (s.flags & CrewGunStatusPacket.F_LOADED) != 0;
-        // user 11-24 ("瞄准环只看玩家准星，趴在玩家头上"), War Thunder's two marks: the fixed centre cross is where we want to hit
-        // (the orbit camera's centre ray, CrewGunView#thirdAim); the ring with the reload arc is where the barrel really goes
-        // (CrewImpactMark#barrelPoint projected back onto the screen) and moves with the gun - on the cross = on target
-        double[] mp = null;
-        Vec3 mark = CrewImpactMark.barrelPoint();
-        if (mark != null) {
-            net.minecraft.client.Camera cam = mc.gameRenderer.getMainCamera();
-            org.joml.Vector3f lv = cam.getLookVector();
-            Vec3 eye = cam.getPosition(), fwd = new Vec3(lv.x(), lv.y(), lv.z());
-            double[] p = CrewBoreMark.screen(eye, fwd, mark, CrewImpactMark.fovDeg(mc), w, h);
-            if (p == null) {                                                // behind the camera: mirror the point in front of it
-                Vec3 v = mark.subtract(eye);
-                Vec3 m = eye.add(v.subtract(fwd.scale(2 * v.dot(fwd))));
-                double[] q = CrewBoreMark.screen(eye, fwd, m.add(fwd.scale(1e-2)), CrewImpactMark.fovDeg(mc), w, h);
-                if (q != null) mp = CrewSightRules.markEdge(q[0], q[1], -1, w, h, RING + 4);
-            } else {
-                mp = CrewSightRules.markEdge(p[0], p[1], p[2], w, h, RING + 4);
-            }
-        }
-        boolean on = mp != null && mp[2] == 0 && CrewSightRules.markOn(mp[0], mp[1], cx, cy);
-        boolean ready = loaded && (on || (s.flags & CrewGunStatusPacket.F_LAID) != 0 && mp != null && mp[2] == 0);
-        // user 11-24 ("准星过于复杂了，需要简洁到单线条"): single 1 px lines in one light colour, no outlines / ticks / extra rings.
-        // The centre circle (where we want to hit) is the reload clock itself: loaded part solid, the rest faint.
+        // user 11-24 (the gunner's camera is locked to the turret: "中心细圆表示炮管当前指向的落点，另画一个小圆表示鼠标想要的方向，
+        // 炮塔转到位后两者重合"): the reload circle sits where the barrel really goes (CrewImpactMark#barrelPoint, near the
+        // centre as the camera follows the turret), the small circle where the mouse wants (CrewGunView#thirdAim) - on it = laid
+        net.minecraft.client.Camera cam = mc.gameRenderer.getMainCamera();
+        org.joml.Vector3f lv = cam.getLookVector();
+        Vec3 eye = cam.getPosition(), fwd = new Vec3(lv.x(), lv.y(), lv.z());
+        double fov = CrewImpactMark.fovDeg(mc);
+        double[] mp = mark(eye, fwd, CrewImpactMark.barrelPoint(), fov, w, h);
+        Vec3 want = CrewGunView.thirdAim();
+        if (want == null) want = eye.add(mc.player.getViewVector(pt).scale(CrewSightRules.THIRD_RAY));
+        double[] dp = mark(eye, fwd, want, fov, w, h);
+        double bx = mp != null && mp[2] == 0 ? mp[0] : cx, by = mp != null && mp[2] == 0 ? mp[1] : cy;
+        boolean on = dp != null && dp[2] == 0 && CrewSightRules.markOn(dp[0], dp[1], bx, by);
+        boolean ready = loaded && (on || (s.flags & CrewGunStatusPacket.F_LAID) != 0);
+        // user 11-24 ("准星过于复杂了，需要简洁到单线条"): single 1 px lines in one light colour, no outlines / ticks / extra rings;
+        // the barrel's circle is the reload clock itself: loaded part solid, the rest faint
         int solid = ready ? LIGHT : LIGHT_DIM, faint = LIGHT_FAINT;
-        ringSplit(g, cx, cy, RETICLE, CrewReloadClock.arc(mc, pt), solid, faint);
-        if (mp != null) {                                                   // where the barrel really goes: a small 1 px circle
-            int bx = (int) Math.round(mp[0]), by = (int) Math.round(mp[1]);
-            if (mp[2] == 0) ringSplit(g, bx, by, MARK, 1, solid, solid);
-            else CrewBoreMark.diamondOutline(g, bx, by, 3, solid);         // off screen: a thin caret at the edge towards it
+        if (mp != null && mp[2] != 0) CrewBoreMark.diamondOutline(g, (int) Math.round(mp[0]), (int) Math.round(mp[1]), 3, solid);
+        ringSplit(g, (int) Math.round(bx), (int) Math.round(by), RETICLE, CrewReloadClock.arc(mc, pt), solid, faint);
+        if (dp != null) {                                                   // where the mouse wants: a small 1 px circle
+            int x = (int) Math.round(dp[0]), y = (int) Math.round(dp[1]);
+            if (dp[2] == 0) ringSplit(g, x, y, MARK, 1, solid, solid);
+            else CrewBoreMark.diamondOutline(g, x, y, 3, solid);          // off screen: a thin caret at the edge towards it
         }
         Font f = mc.font;
         boolean he = (s.flags & CrewGunStatusPacket.F_HE) != 0;
@@ -230,6 +224,18 @@ public final class CrewGunHud {
         if (CrewSightRules.thirdReasonShown(s.reason))
             line = line.copy().append("   ").append(Component.translatable("crew.radaraddon.gun_why." + s.reason));
         small(g, f, line, cx, h - BOTTOM, solid);
+    }
+
+    /** A world point on the HUD: on screen {x, y, 0}; off screen / behind pinned to the edge {x, y, 1}; null if unknown. */
+    @org.jetbrains.annotations.Nullable
+    static double[] mark(Vec3 eye, Vec3 fwd, @org.jetbrains.annotations.Nullable Vec3 p, double fov, int w, int h) {
+        if (p == null) return null;
+        double[] q = CrewBoreMark.screen(eye, fwd, p, fov, w, h);
+        if (q != null) return CrewSightRules.markEdge(q[0], q[1], q[2], w, h, RING + 4);
+        Vec3 v = p.subtract(eye);                                       // behind the camera: mirror the point in front of it
+        Vec3 m = eye.add(v.subtract(fwd.scale(2 * v.dot(fwd))));
+        q = CrewBoreMark.screen(eye, fwd, m.add(fwd.scale(1e-2)), fov, w, h);
+        return q == null ? null : CrewSightRules.markEdge(q[0], q[1], -1, w, h, RING + 4);
     }
 
     /** User 11-24: one light colour for third person's marks (solid when ready, a little fainter otherwise) and the unloaded part. */
