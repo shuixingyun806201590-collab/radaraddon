@@ -29,6 +29,10 @@ uniform vec4 FarLight;
 uniform vec4 FarDh;
 uniform sampler2D DhDepth;
 uniform sampler2D McDepth;
+// (the cover pass, vanilla: x the loaded square's half side (blocks, 0 none), yz its middle against the camera; vanilla's near and far planes)
+uniform vec4 FarVanillaSquare;
+uniform vec2 FarVanillaPlanes;
+in vec2 relXZ;
 uniform vec2 FarHaze;
 // (r10, Fable: haze thick low down: density exp(-y / H) over the sea, FarHazeH = (camera's height over the sea, H); FarHaze.x
 // the length at the sea; T the analytic integral along the ray)
@@ -56,13 +60,26 @@ float cloudValue(vec2 p) {
 }
 void main() {
     if (FarDh.x > 0.5) {
-        vec2 uvMc = gl_FragCoord.xy / vec2(textureSize(McDepth, 0));
-        if (texture(McDepth, uvMc).r < 1.0) discard;
-        float d = texture(DhDepth, gl_FragCoord.xy / vec2(textureSize(DhDepth, 0))).r;
-        if (d >= 1.0) discard;
-        float n = FarDh.y, f = FarDh.z;
-        float dhDist = 2.0 * n * f / ((f + n) - (2.0 * d - 1.0) * (f - n));
-        if (dhDist <= -viewPos.z * (1.0 + FarDh.w)) discard;
+        // the cover pass: kept only over what lies farther than our surface, where it should not show: vanilla's loaded
+        // square's edge walls (only from outside the square: inside it vanilla's own ground is the truth), and DH's sections
+        float ours = -viewPos.z;
+        float vd = texture(McDepth, gl_FragCoord.xy / vec2(textureSize(McDepth, 0))).r;
+        bool cover = false;
+        if (vd < 1.0) {
+            vec2 q = abs(relXZ - FarVanillaSquare.yz);
+            if (FarVanillaSquare.x > 0.0 && max(q.x, q.y) > FarVanillaSquare.x) {
+                float vn = FarVanillaPlanes.x, vf = FarVanillaPlanes.y;
+                float vDist = 2.0 * vn * vf / ((vf + vn) - (2.0 * vd - 1.0) * (vf - vn));
+                cover = vDist > ours * (1.0 + FarDh.w);
+            }
+        } else if (FarDh.y > 0.0) {
+            float d = texture(DhDepth, gl_FragCoord.xy / vec2(textureSize(DhDepth, 0))).r;
+            if (d < 1.0) {
+                float n = FarDh.y, f = FarDh.z;
+                cover = 2.0 * n * f / ((f + n) - (2.0 * d - 1.0) * (f - n)) > ours * (1.0 + FarDh.w);
+            }
+        }
+        if (!cover) discard;
     }
     // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)
     bool water = vertexColor.a < 0.5;

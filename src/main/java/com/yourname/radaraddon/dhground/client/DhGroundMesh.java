@@ -445,7 +445,7 @@ public final class DhGroundMesh {
 			}
 		}
 		else if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS) {
-			dhPass();
+			dhPass(e);
 			return;
 		}
 		else if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
@@ -616,7 +616,9 @@ public final class DhGroundMesh {
 		RenderSystem.depthMask(true);
 		int drawn = drawTiers(shader, camView, proj, cam, afterPack);
 		// ((2) with DH: what the second pass after the solid blocks needs, this frame's)
-		dhFrame = !afterPack && DhGroundConfig.meshDhCover() && DhGroundMeshDh.ready(e.getPartialTick());
+		// (user 11-24: the loaded square's edge walls and DH's sections' over our sea: the cover pass, with DH or without)
+		dhFrame = !afterPack && DhGroundConfig.meshDhCover();
+		dhReady = dhFrame && DhGroundMeshDh.ready(e.getPartialTick());
 		if (dhFrame) {
 			DH_VIEW.set(camView);
 			DH_PROJ.set(proj);
@@ -665,7 +667,7 @@ public final class DhGroundMesh {
 	}
 
 	/** (2) this frame: DH drawing with its depth, the mesh drawn at AFTER_SKY; its view, projection and camera kept for the second pass. */
-	private static boolean dhFrame;
+	private static boolean dhFrame, dhReady;
 	private static final Matrix4f DH_VIEW = new Matrix4f(), DH_PROJ = new Matrix4f();
 	private static Vec3 dhCam;
 
@@ -673,7 +675,7 @@ public final class DhGroundMesh {
 	 * (2) after the solid blocks: the mesh again, into the frame's colour with a depth of its own, kept only where DH drew
 	 * something farther off than its surface and no vanilla block is (far_mesh.fsh FarDh): DH's walls under our ground covered.
 	 */
-	private static void dhPass() {
+	private static void dhPass(RenderLevelStageEvent e) {
 		if (!dhFrame) return;
 		dhFrame = false;
 		ShaderInstance shader = DhGroundMeshShader.get();
@@ -688,10 +690,18 @@ public final class DhGroundMesh {
 		RenderSystem.disableBlend();
 		RenderSystem.enableDepthTest();
 		RenderSystem.depthMask(true);
-		shader.setSampler("DhDepth", DhGroundMeshDh.depthTex);
+		shader.setSampler("DhDepth", dhReady ? DhGroundMeshDh.depthTex : DhGroundMeshDh.vanillaDepth());
 		shader.setSampler("McDepth", DhGroundMeshDh.vanillaDepth());
-		// (w: how much farther than our surface DH's fragment must be, relative: its depth's precision far off)
-		shader.safeGetUniform("FarDh").set(1f, DhGroundMeshDh.near, DhGroundMeshDh.far, 0.002f);
+		// (w: how much farther than our surface the other's fragment must be, relative: depth's precision far off)
+		shader.safeGetUniform("FarDh").set(1f, dhReady ? DhGroundMeshDh.near : 0f, DhGroundMeshDh.far, 0.002f);
+		// (vanilla: the loaded square about the camera's chunk, render distance chunks each way; its planes from this frame's projection)
+		Minecraft mc = Minecraft.getInstance();
+		int rd = mc.options.getEffectiveRenderDistance();
+		double cx = (Math.floor(dhCam.x / 16) + 0.5) * 16, cz = (Math.floor(dhCam.z / 16) + 0.5) * 16;
+		shader.safeGetUniform("FarVanillaSquare").set((rd + 0.5f) * 16f, (float) (cx - dhCam.x), (float) (cz - dhCam.z), 0f);
+		Matrix4f vp = e.getProjectionMatrix();
+		float m22 = vp.m22(), m32 = vp.m32();
+		shader.safeGetUniform("FarVanillaPlanes").set(m32 / (m22 - 1f), m32 / (m22 + 1f));
 		try {
 			drawTiers(shader, DH_VIEW, DH_PROJ, dhCam, false);
 			VertexBuffer.unbind();
