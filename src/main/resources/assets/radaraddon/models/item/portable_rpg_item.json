@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:custom/dan_bing_rpghuo_jian_tong_wei_zhuang_tian_",
+  "textures": {
+    "0": "radaraddon:block/dan_bing_rpghuo_jian_tong_",
+    "particle": "radaraddon:item/dan_bing_rpghuo_jian_tong_"
+  }
+}

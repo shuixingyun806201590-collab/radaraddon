@@ -237,6 +237,11 @@ public static final RegistryObject<EntityType<com.yourname.radaraddon.bread.enti
 	// BREAD-HMG-2: the machine-gun round, renamed from gun_turrettanshe (old saves remap in MianbaoMissingMappings)
 public static final RegistryObject<EntityType<com.yourname.radaraddon.bread.entity.BreadHmgBulletEntity>> BREAD_HMG_BULLET = register("bread_hmg_bullet",
 			EntityType.Builder.<com.yourname.radaraddon.bread.entity.BreadHmgBulletEntity>of(com.yourname.radaraddon.bread.entity.BreadHmgBulletEntity::new, MobCategory.MISC).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
+	// BREAD-B2A: handheld RPG rockets, parameters as registered in bread 2.7.0 (tracking 64, interval 1, 0.25)
+public static final RegistryObject<EntityType<com.yourname.radaraddon.bread.entity.PortableantitankrockettansheEntity>> PORTABLEANTITANKROCKETTANSHE = register("portableantitankrockettanshe",
+			EntityType.Builder.<com.yourname.radaraddon.bread.entity.PortableantitankrockettansheEntity>of(com.yourname.radaraddon.bread.entity.PortableantitankrockettansheEntity::new, MobCategory.MISC).setCustomClientFactory(com.yourname.radaraddon.bread.entity.PortableantitankrockettansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(64).setUpdateInterval(1).sized(0.25f, 0.25f));
+public static final RegistryObject<EntityType<com.yourname.radaraddon.bread.entity.Portableantitankrockettanshe2Entity>> PORTABLEANTITANKROCKETTANSHE_2 = register("portableantitankrockettanshe_2",
+			EntityType.Builder.<com.yourname.radaraddon.bread.entity.Portableantitankrockettanshe2Entity>of(com.yourname.radaraddon.bread.entity.Portableantitankrockettanshe2Entity::new, MobCategory.MISC).setCustomClientFactory(com.yourname.radaraddon.bread.entity.Portableantitankrockettanshe2Entity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(64).setUpdateInterval(1).sized(0.25f, 0.25f));
 
 	private static <T extends Entity> RegistryObject<EntityType<T>> register(String registryname, EntityType.Builder<T> entityTypeBuilder) {
 		return REGISTRY.register(registryname, () -> entityTypeBuilder.build(registryname));

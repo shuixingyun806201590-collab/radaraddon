@@ -1,0 +1,18 @@
+#!/bin/bash
+# one BREAD-B2A RPG run on the GV-RG bench (fresh flat world, xvfb + software GL). Env: RG (default /home/user/rg).
+RG=${RG:-/home/user/rg}
+G=$RG/client/game
+rm -rf $G/saves/rpg $G/screenshots $G/rpg-test.log
+mkdir -p $G/saves $RG/aside
+cp -r $RG/worlds/flat $G/saves/rpg && rm -f $G/saves/rpg/session.lock
+for j in $G/mods/gvreal.jar; do [ -f $j ] && mv $j $RG/aside/; done
+cp $RG/rpgmod/rpgtest.jar $G/mods/
+[ -f "$G/options.txt" ] || printf 'soundCategory_master:0.0\ntutorialStep:none\nonboardAccessibility:false\nrenderDistance:8\npauseOnLostFocus:false\n' > "$G/options.txt"
+cd $RG/client
+CMD=$(python3 launch.py rpg -Drpg.test=true)
+export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
+LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${RPG_TIMEOUT:-600} xvfb-run -a -s "-screen 0 1280x720x24" bash -c "$CMD" > $RG/run-rpg.out 2>&1
+echo "exit $?"
+rm -f $G/mods/rpgtest.jar
+[ -f $RG/aside/gvreal.jar ] && mv $RG/aside/gvreal.jar $G/mods/
+grep -E "^FAIL|RPG_TEST done" $G/rpg-test.log 2>/dev/null

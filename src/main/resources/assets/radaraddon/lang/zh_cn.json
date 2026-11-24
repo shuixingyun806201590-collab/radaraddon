@@ -3542,5 +3542,22 @@
   "message.radaraddon.hmg_blocked_by_hull": "本船遮挡，无法射击",
   "gui.radaraddon.heavymachinegungui.button_firing": "FIRING FLASH",
   "gui.radaraddon.heavymachinegungui.label_ammo": "AMMO",
-  "key.radaraddon.bread_hmg_reload": "重机枪：换弹"
+  "key.radaraddon.bread_hmg_reload": "重机枪：换弹",
+  "item.radaraddon.portable_rpg_item": "RPG发射器（物品）",
+  "item.radaraddon.portable_rpg_item_2": "RPG发射器（破甲弹头）",
+  "item.radaraddon.portable_rpg_item_3": "RPG发射器（高爆弹头）",
+  "item.radaraddon.portable_rpg_item.description_0": "副手持反坦克火箭弹，主手空筒按 R 装填（按键可改；坐在转台座椅上时 R 同时会升吊钩）",
+  "item.radaraddon.portable_rpg_item.description_1": "装填后左键发射；身后约 6 格有后喷，勿站人",
+  "item.radaraddon.portableantitankrocket": "反坦克火箭弹(破甲弹头)",
+  "item.radaraddon.portableantitankrocket.description_0": "发射后5s自毁",
+  "item.radaraddon.portableantitankrocket.description_1": "聚能射流沿弹道钻入",
+  "item.radaraddon.portableantitankrocket_2": "反坦克火箭弹(高爆弹头)",
+  "item.radaraddon.portableantitankrocket_2.description_0": "发射后5s自毁",
+  "entity.radaraddon.portableantitankrockettanshe": "反坦克火箭弹（破甲）",
+  "entity.radaraddon.portableantitankrockettanshe_2": "反坦克火箭弹（高爆）",
+  "key.radaraddon.portable_rpg_reload": "RPG装填",
+  "message.radaraddon.portable_rpg.empty": "未装填：副手持反坦克火箭弹，按 R 装填",
+  "message.radaraddon.portable_rpg.need_rocket": "副手需持反坦克火箭弹",
+  "message.radaraddon.portable_rpg.too_close": "前方太近，无法发射",
+  "message.radaraddon.portable_rpg.spawn_failed": "火箭弹生成失败，未消耗"
 }

@@ -20,6 +20,8 @@ public final class BreadHmgNetwork {
 		MianbaosModernwarfareMod.addNetworkMessage(HeavymachinegunguiButtonMessage.class, HeavymachinegunguiButtonMessage::buffer, HeavymachinegunguiButtonMessage::new, HeavymachinegunguiButtonMessage::handler);
 		MianbaosModernwarfareMod.addNetworkMessage(BreadHmgTriggerPacket.class, BreadHmgTriggerPacket::buffer, BreadHmgTriggerPacket::new, BreadHmgTriggerPacket::handler);
 		MianbaosModernwarfareMod.addNetworkMessage(BreadHmgReloadPacket.class, BreadHmgReloadPacket::buffer, BreadHmgReloadPacket::new, BreadHmgReloadPacket::handler);
+		// BREAD-B2A: appended after every existing bread_mw message (id 6), protocol 2 -> 3
+		com.yourname.radaraddon.bread.rpg.BreadRpgReloadPacket.register();
 	}
 
 	public static final class HeavymachinegunguiButtonMessage {

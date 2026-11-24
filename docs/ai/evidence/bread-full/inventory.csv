@@ -1118,9 +1118,9 @@ item,poisoned_log,ported,bread/init,-
 item,poisonedwoodstick,missing,,B4
 item,portable_aps,missing,,B2
 item,portable_rpg_block,missing,,B2
-item,portable_rpg_item,missing,,B2
-item,portable_rpg_item_2,missing,,B2
-item,portable_rpg_item_3,missing,,B2
+item,portable_rpg_item,ported,bread/rpg,B2A
+item,portable_rpg_item_2,ported,bread/rpg,B2A
+item,portable_rpg_item_3,ported,bread/rpg,B2A
 item,portable_saclo_smissilelauncher,missing,,B2
 item,portableantiairmissile,ported,bread/init,-
 item,portableantiairmissile_2,ported,bread/init,-
@@ -1131,8 +1131,8 @@ item,portableantimissileradar,missing,,B2
 item,portableantimissileradaron,missing,,B2
 item,portableantimissilesystem,missing,,B2
 item,portableantimissilesystemon,missing,,B2
-item,portableantitankrocket,missing,,B2
-item,portableantitankrocket_2,missing,,B2
+item,portableantitankrocket,ported,bread/rpg,B2A
+item,portableantitankrocket_2,ported,bread/rpg,B2A
 item,portableantitankrocketlauncher,missing,,B2
 item,portableflamelauncher,missing,,B2
 item,portableflamelauncherpack_chestplate,missing,,B2
@@ -1425,8 +1425,8 @@ entity,portableantiairmissiletanshe,missing,,B2
 entity,portableantiairmissiletanshe_2,missing,,B2
 entity,portableantiairsystemmissiletanshe,missing,,B2
 entity,portableantimissilemissiletanshe,ported,bread/init,-
-entity,portableantitankrockettanshe,missing,,B2
-entity,portableantitankrockettanshe_2,missing,,B2
+entity,portableantitankrockettanshe,ported,bread/rpg,B2A
+entity,portableantitankrockettanshe_2,ported,bread/rpg,B2A
 entity,ravendrone,missing,,B2
 entity,rocket_he_tanshe,missing,,B2
 entity,rocket_shrapnel,ported,bread/init,-
@@ -1660,8 +1660,8 @@ sound,nuke_explode_far,missing,,B4
 sound,radar_searching,missing,,B4
 sound,radio,ported,bread/init,-
 sound,rocket_launcher,ported,bread/init,-
-sound,rocket_pod_fire,missing,,B4
-sound,rocket_pod_fire_far,missing,,B4
+sound,rocket_pod_fire,ported,bread/rpg,B2A
+sound,rocket_pod_fire_far,ported,bread/rpg,B2A
 sound,rotary_cannon_fire,ported,bread/init,-
 sound,rotary_cannon_fire_far,ported,bread/init,-
 sound,shell_rack_explode,ported,bread/init,-

@@ -60,7 +60,8 @@ public class MianbaosModernwarfareMod {
 		MinecraftForge.EVENT_BUS.register(new MianbaosModernwarfareMod());
 	}
 
-	private static final String PROTOCOL_VERSION = "2";
+	// BREAD-B2A: "3" adds the RPG reload message (id 6) after the existing six; both sides must run the same jar.
+	private static final String PROTOCOL_VERSION = "3";
 	public static String protocol() { return PROTOCOL_VERSION; }
 	public static final SimpleChannel PACKET_HANDLER = NetworkRegistry.newSimpleChannel(
 			new ResourceLocation(MODID, "bread_mw"),
