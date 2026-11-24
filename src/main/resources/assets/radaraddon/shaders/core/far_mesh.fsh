@@ -23,6 +23,12 @@ uniform float FarArt;
 // meshArtLight (Fable 11-24 item 2): FarLight.x 1 on; the land lit by the frame's own sun / moon (SunDir, view space; SunColour)
 // and the sky's light (FarLight.yzw: its colour times its brightness), not the baked light of a sun fixed in the south-east
 uniform vec4 FarLight;
+// (2) with Distant Horizons (DhGroundMeshDh): FarDh.x 1 in the second pass after the solid blocks; y, z DH's near and far
+// planes; w how much farther (relative) DH's fragment must be. Kept only where no vanilla block is (McDepth 1) and DH drew
+// something (DhDepth under 1) farther off than this surface: DH's walls under our ground covered
+uniform vec4 FarDh;
+uniform sampler2D DhDepth;
+uniform sampler2D McDepth;
 uniform vec2 FarHaze;
 // (r10, Fable: haze thick low down: density exp(-y / H) over the sea, FarHazeH = (camera's height over the sea, H); FarHaze.x
 // the length at the sea; T the analytic integral along the ray)
@@ -49,6 +55,15 @@ float cloudValue(vec2 p) {
     return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 void main() {
+    if (FarDh.x > 0.5) {
+        vec2 uvMc = gl_FragCoord.xy / vec2(textureSize(McDepth, 0));
+        if (texture(McDepth, uvMc).r < 1.0) discard;
+        float d = texture(DhDepth, gl_FragCoord.xy / vec2(textureSize(DhDepth, 0))).r;
+        if (d >= 1.0) discard;
+        float n = FarDh.y, f = FarDh.z;
+        float dhDist = 2.0 * n * f / ((f + n) - (2.0 * d - 1.0) * (f - n));
+        if (dhDist <= -viewPos.z * (1.0 + FarDh.w)) discard;
+    }
     // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)
     bool water = vertexColor.a < 0.5;
     float band = water ? vertexColor.a * 2.0 : (vertexColor.a - 0.5) * 2.0;

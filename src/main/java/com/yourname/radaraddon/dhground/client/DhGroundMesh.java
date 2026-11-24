@@ -421,6 +421,10 @@ public final class DhGroundMesh {
 				return;
 			}
 		}
+		else if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS) {
+			dhPass();
+			return;
+		}
 		else if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
 		if (!on()) {
 			// (the boxes: the fog disk alone, against the dark below the horizon past what Distant Horizons draws; user 11-23)
@@ -587,25 +591,13 @@ public final class DhGroundMesh {
 		proj.m32(2 * far * near / (near - far));
 		RenderSystem.enableDepthTest();
 		RenderSystem.depthMask(true);
-		int drawn = 0;
-		for (int t = 0; t < DhGroundTile.TIERS; t++) {
-			if (LIVE[t] == null || VERTICES[t] == 0) continue;
-			double[] o = ORIGIN[t];
-			// (one matrix kept, set anew each tier: no allocation a tier a frame)
-			Matrix4f mv = MV.set(camView).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
-			shader.safeGetUniform("FarOrigin").set((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
-			shader.safeGetUniform("FarFade").set((float) fadeClock(), (float) LIVE_AT[t], (float) DhGroundConfig.meshFadeSeconds());
-			if (DhGroundMeshBuild.debug == 2 && white != null) {
-				RenderSystem.setShaderTexture(0, white.getId());
-				RenderSystem.setShaderTexture(1, white.getId());
-			}
-			else DhGroundMeshColours.bind(t, low() && t <= from + 2);
-			for (DhGroundMeshPart part : LIVE[t]) {
-				part.buffer.bind();
-				if (afterPack) DhGroundMeshAfterPack.draw(part.buffer, mv, proj, shader);
-				else part.buffer.drawWithShader(mv, proj, shader);
-				drawn++;
-			}
+		int drawn = drawTiers(shader, camView, proj, cam, afterPack);
+		// ((2) with DH: what the second pass after the solid blocks needs, this frame's)
+		dhFrame = !afterPack && DhGroundConfig.meshDhCover() && DhGroundMeshDh.ready(e.getPartialTick());
+		if (dhFrame) {
+			DH_VIEW.set(camView);
+			DH_PROJ.set(proj);
+			dhCam = cam;
 		}
 		if (afterPack) DhGroundMeshAfterPack.afterTiles(drawn);
 		VertexBuffer.unbind();
@@ -623,6 +615,69 @@ public final class DhGroundMesh {
 		// (everything drawn after this is drawn over the mesh)
 		else RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
 		restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+	}
+
+	/** The live tiers drawn (one matrix kept, set anew each tier: no allocation a tier a frame); the parts drawn. */
+	private static int drawTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack) {
+		int drawn = 0;
+		for (int t = 0; t < DhGroundTile.TIERS; t++) {
+			if (LIVE[t] == null || VERTICES[t] == 0) continue;
+			double[] o = ORIGIN[t];
+			Matrix4f mv = MV.set(camView).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
+			shader.safeGetUniform("FarOrigin").set((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
+			shader.safeGetUniform("FarFade").set((float) fadeClock(), (float) LIVE_AT[t], (float) DhGroundConfig.meshFadeSeconds());
+			if (DhGroundMeshBuild.debug == 2 && white != null) {
+				RenderSystem.setShaderTexture(0, white.getId());
+				RenderSystem.setShaderTexture(1, white.getId());
+			}
+			else DhGroundMeshColours.bind(t, low() && t <= from + 2);
+			for (DhGroundMeshPart part : LIVE[t]) {
+				part.buffer.bind();
+				if (afterPack) DhGroundMeshAfterPack.draw(part.buffer, mv, proj, shader);
+				else part.buffer.drawWithShader(mv, proj, shader);
+				drawn++;
+			}
+		}
+		return drawn;
+	}
+
+	/** (2) this frame: DH drawing with its depth, the mesh drawn at AFTER_SKY; its view, projection and camera kept for the second pass. */
+	private static boolean dhFrame;
+	private static final Matrix4f DH_VIEW = new Matrix4f(), DH_PROJ = new Matrix4f();
+	private static Vec3 dhCam;
+
+	/**
+	 * (2) after the solid blocks: the mesh again, into the frame's colour with a depth of its own, kept only where DH drew
+	 * something farther off than its surface and no vanilla block is (far_mesh.fsh FarDh): DH's walls under our ground covered.
+	 */
+	private static void dhPass() {
+		if (!dhFrame) return;
+		dhFrame = false;
+		ShaderInstance shader = DhGroundMeshShader.get();
+		if (shader == null || dhCam == null) return;
+		boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasBlend = GL11.glIsEnabled(GL11.GL_BLEND), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+		int wasTex1 = RenderSystem.getShaderTexture(1);
+		if (!DhGroundMeshDh.begin()) {
+			DhGroundMeshDh.skipped++;
+			return;
+		}
+		RenderSystem.disableCull();
+		RenderSystem.disableBlend();
+		RenderSystem.enableDepthTest();
+		RenderSystem.depthMask(true);
+		shader.setSampler("DhDepth", DhGroundMeshDh.depthTex);
+		shader.setSampler("McDepth", DhGroundMeshDh.vanillaDepth());
+		// (w: how much farther than our surface DH's fragment must be, relative: its depth's precision far off)
+		shader.safeGetUniform("FarDh").set(1f, DhGroundMeshDh.near, DhGroundMeshDh.far, 0.002f);
+		try {
+			drawTiers(shader, DH_VIEW, DH_PROJ, dhCam, false);
+			VertexBuffer.unbind();
+			DhGroundMeshDh.passes++;
+		} finally {
+			shader.safeGetUniform("FarDh").set(0f, 0f, 0f, 0f);
+			DhGroundMeshDh.end();
+			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+		}
 	}
 
 	private static void restoreAfterDraw(int wasTex1, boolean wasCull, boolean wasBlend, boolean wasDepthTest, boolean wasMask) {
@@ -1026,6 +1081,6 @@ public final class DhGroundMesh {
 		}
 		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most: making %.2f, uploading %.2f, unbinding %.2f; %d vertices a part at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (on the render thread %.2f ms each, %.2f ms at most; off it %.2f ms each, %.2f ms at most); texture blocks overwritten while had %d, none free %d; come -> on screen %s; within 1 km coarser than wanted by %.2f tiers now, %.2f on average (%d looks), %.2f at most%s",
 			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
-			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, !DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; " + PACK_NOTE);
+			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, (!DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; " + PACK_NOTE) + (net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") ? "; Distant Horizons: " + DhGroundMeshDh.status() : ""));
 	}
 }
