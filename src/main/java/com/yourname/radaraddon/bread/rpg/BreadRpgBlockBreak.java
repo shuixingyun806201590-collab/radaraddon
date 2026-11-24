@@ -101,9 +101,23 @@ public final class BreadRpgBlockBreak {
 		if (!s.getFluidState().isEmpty() || s.getDestroySpeed(level, p) < 0 || !WeaponDestructionService.mayAlterSurface(level, p)) {
 			return BreadRpgCell.BLOCKED;
 		}
+		if (killsAUnit(level, p, s)) return BreadRpgCell.BLOCKED;
 		if (s.is(ERA)) return BreadRpgCell.ERA;
 		if (s.is(FENCE_ARMOR)) return BreadRpgCell.CAGE;
 		return BreadRpgCell.SOLID;
+	}
+
+	/**
+	 * Review r4 (a)(b): cells whose loss alone kills a whole unit are never taken - a campaign fixed component's root block
+	 * (CampaignBases.tick kills the unit when it is gone) and any cell of a fleet launcher (FleetStructure.check kills the
+	 * structured launcher's unit when a part goes). Read-only queries; campaign/* and fleet/* are not changed.
+	 */
+	static boolean killsAUnit(ServerLevel level, BlockPos p, BlockState s) {
+		if (s.getBlock() instanceof com.yourname.radaraddon.fleet.FleetPartBlock || s.getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock) {
+			return true;
+		}
+		com.yourname.radaraddon.campaign.CampaignUnit u = com.yourname.radaraddon.campaign.CampaignBases.at(level, p);
+		return u != null && !u.kind.mobile() && BlockPos.containing(u.pos).equals(p);
 	}
 
 	/** Hit cell plus up to 4 steps along the flight line, in the hit block's own frame (ship cells for a ship hit). */

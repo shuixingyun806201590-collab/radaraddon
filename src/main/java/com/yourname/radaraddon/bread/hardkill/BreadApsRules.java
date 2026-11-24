@@ -52,10 +52,17 @@ public final class BreadApsRules {
 		return cx * cx + cy * cy + cz * cz <= CLOSE_MISS * CLOSE_MISS;
 	}
 
-	/** P or P+V inside the volume, so a fast round cannot step over the edge in one tick. */
+	/**
+	 * P inside the volume, or P still beyond the range and P+V inside: the second term only keeps a fast round from
+	 * stepping over the outer edge in one tick (review H3: a round 3 blocks behind whose next step lands in front must
+	 * not count).
+	 */
 	public static boolean sweptIn(double ox, double oy, double oz, double fx, double fy, double fz, double px, double py, double pz,
 			double vx, double vy, double vz, BreadApsKind kind) {
-		return inVolume(ox, oy, oz, fx, fy, fz, px, py, pz, kind) || inVolume(ox, oy, oz, fx, fy, fz, px + vx, py + vy, pz + vz, kind);
+		if (inVolume(ox, oy, oz, fx, fy, fz, px, py, pz, kind)) return true;
+		double range = kind == BreadApsKind.PORTABLE ? PORTABLE_RANGE : VEHICLE_RANGE;
+		double dx = px - ox, dy = py - oy, dz = pz - oz;
+		return dx * dx + dy * dy + dz * dz > range * range && inVolume(ox, oy, oz, fx, fy, fz, px + vx, py + vy, pz + vz, kind);
 	}
 
 	public static boolean canEngage(double ox, double oy, double oz, double fx, double fy, double fz, double px, double py, double pz,

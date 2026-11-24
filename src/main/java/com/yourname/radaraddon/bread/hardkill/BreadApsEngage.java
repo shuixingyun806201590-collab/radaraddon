@@ -95,10 +95,13 @@ public final class BreadApsEngage {
 		}
 		Entity best = null;
 		double bestD2 = Double.MAX_VALUE;
-		int n = Math.min(MAX_SCAN, threats.size());
+		int size = threats.size();
+		int n = Math.min(MAX_SCAN, size);
+		// review M1: a table longer than MAX_SCAN is walked as a ring from a start that moves every tick, so none starve
+		int first = Math.floorMod(level.getGameTime() + pos.hashCode(), size);
 		BreadApsThreats.noteScanned(n);
 		for (int i = 0; i < n; i++) {
-			Entity e = threats.get(i);
+			Entity e = threats.get((first + i) % size);
 			if (e == null || !e.isAlive() || e.isRemoved()) continue;
 			Vec3 p = e.position();
 			Vec3 v = e.getDeltaMovement();

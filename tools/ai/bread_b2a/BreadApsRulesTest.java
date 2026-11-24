@@ -31,6 +31,8 @@ public final class BreadApsRulesTest {
 		ok(!veh(10, 0, -1, -6, 0, 0), "vehicle: from the side-rear (outside 75 deg) -> no");
 		ok(!por(0, 0, 16, 0, 0, -0.9), "portable: 16 out, slow -> no");
 		ok(!veh(0, 0, -6, 0, 0, 6), "vehicle: from behind, next step lands exactly on the APS -> no (container B1 find)");
+		ok(!veh(0, 0, -3, 0, 0, 6), "vehicle: 3 behind, speed 6 toward O (next step lands 3 in front) -> no (review H3)");
+		ok(veh(0, 0, 23, 0, 0, -6), "vehicle: 23 ahead, speed 6 toward O (steps over the edge) -> engage (review H3)");
 		System.out.println("APS_RULES done: " + pass + " pass, " + fail + " fail");
 		if (fail > 0) System.exit(1);
 	}
