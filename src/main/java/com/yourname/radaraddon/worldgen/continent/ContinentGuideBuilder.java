@@ -47,7 +47,7 @@ public final class ContinentGuideBuilder {
 	/** Card v2 landmark range (user 11-24 "some snowy mountains as landmarks"): at one end of the island, away from the peninsula
 	 *  and the bay; length RANGE_LEN, half width RANGE_HALF (blocks), v1 core erosion, read "further inland" like v1's ranges. */
 	/** Card v2 (user 11-24): the landmark range tops out about y300 (world top 320 unchanged): its core is lifted RANGE_LIFT blocks. */
-	public static final double RANGE_LIFT = 60;
+	public static final double RANGE_LIFT = 70;
 	/** ... and the overworld top slide (vanilla: air from y256) is moved up by RANGE_SLIDE blocks over the range core. */
 	public static final double RANGE_SLIDE = 40;
 	public static final double RANGE_LEN_MIN = 11000, RANGE_LEN_MAX = 14000, RANGE_W_MIN = 3000, RANGE_W_MAX = 4000, RANGE_AT = 0.55;
@@ -395,7 +395,7 @@ public final class ContinentGuideBuilder {
 		float[] ero = new float[n];
 		for (int i = 0; i < n; i++)                                // 0.38 plains .. HILL_ERO on the ridge crest: rounded hills, no peaks
 			ero[i] = (float) Math.min(0.38 - (0.38 - HILL_ERO) * Math.max(main[i], 0.5 * massifA[i]) + 0.12 * eroF[i] * (1 - mount[i]),
-					0.38 - 1.30 * smoothstep(0.10, 0.55, range[i]));   // the landmark range: v1 core erosion -0.92 where the crest is strong
+					rangeErosion(range[i]));   // the landmark range: v1 core erosion -0.92 where the crest is strong
 
 		// ---------------- wind and climate biases (westerlies: wet windward, dry lee)
 		double[] relief = new double[n];
@@ -521,6 +521,14 @@ public final class ContinentGuideBuilder {
 	}
 
 	private static double sq(double v) { return v * v; }
+
+	/** Landmark range erosion by crest strength r: plains to vanilla's band 2 (-0.375..-0.2225: forested slopes) over a wide flank,
+	 *  then the v1 core -0.92 (peaks, snow) only where the crest is strong. */
+	static double rangeErosion(double r) {
+		if (r < 0.30) return 0.38 + (-0.26 - 0.38) * smoothstep(0.05, 0.30, r);
+		if (r < 0.60) return -0.26 - 0.10 * (r - 0.30) / 0.30;
+		return -0.36 + (-0.92 + 0.36) * smoothstep(0.60, 0.80, r);
+	}
 
 	/** Smooth 1D noise of n samples, about {@code waves} bumps over the length, roughly -1..1 (Catmull-Rom over gaussians). */
 	static double[] noise1d(Rng r, int n, int waves) {

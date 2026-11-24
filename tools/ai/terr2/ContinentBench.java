@@ -457,7 +457,7 @@ public class ContinentBench {
 		double[] top = new double[n];
 		IntStream.range(0, n).parallel().forEach(k -> {
 			double[] c = crest.get(k);
-			int best = -64, r = (int) Math.max(64, c[3] * 0.6);
+			int best = -64, r = 128;                                   // the crest line itself (a wide max hides the saddles)
 			for (int dx = -r; dx <= r; dx += 32) for (int dz = -r; dz <= r; dz += 32) best = Math.max(best, G.top((int) c[1] + dx, (int) c[2] + dz));
 			top[k] = best;
 		});
