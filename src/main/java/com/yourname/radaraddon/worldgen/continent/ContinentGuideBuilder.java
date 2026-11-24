@@ -350,8 +350,8 @@ public final class ContinentGuideBuilder {
 				double lateral = bend * StrictMath.sin(Math.PI * t + bendPh) + 0.06 * len * n3[k];
 				crx[k] = cx + ax * u + dx0 * lateral; crz[k] = cz + az * u + dz0 * lateral;
 				double env = smoothstep(0, 0.28, Math.min(t, 1 - t));          // ends lower and narrower
-				crH[k] = env * clamp(0.78 + 0.38 * n1[k], 0.40, 1.0);            // peaks and saddles along the crest
-				crW[k] = half * (0.55 + 0.6 * env) * (0.85 + 0.35 * n2[k]);      // width varies along the crest
+				crH[k] = env * clamp(0.72 + 0.48 * n1[k], 0.30, 1.0);            // peaks and saddles along the crest
+				crW[k] = half * (0.7 + 0.7 * env) * (0.85 + 0.35 * n2[k]);      // width varies along the crest
 			}
 			List<double[]> spurs = new ArrayList<>();                          // {x0, z0, x1, z1, height, width}
 			int nsp = rng.nextInt(3, 6);
@@ -393,7 +393,7 @@ public final class ContinentGuideBuilder {
 		float[] ero = new float[n];
 		for (int i = 0; i < n; i++)                                // 0.38 plains .. HILL_ERO on the ridge crest: rounded hills, no peaks
 			ero[i] = (float) Math.min(0.38 - (0.38 - HILL_ERO) * Math.max(main[i], 0.5 * massifA[i]) + 0.12 * eroF[i] * (1 - mount[i]),
-					0.38 - 1.30 * smoothstep(0.0, 0.7, range[i]));   // the landmark range: v1 core erosion -0.92 where the crest is strong
+					0.38 - 1.30 * smoothstep(0.15, 0.85, range[i]));   // the landmark range: v1 core erosion -0.92 where the crest is strong
 
 		// ---------------- wind and climate biases (westerlies: wet windward, dry lee)
 		double[] relief = new double[n];
@@ -432,7 +432,7 @@ public final class ContinentGuideBuilder {
 		float[] lift = new float[n];
 		for (int i = 0; i < n; i++)                                // tableland + the ridge and the swells (all in blocks, read by the offset)
 			lift[i] = (float) (TABLE_LIFT * smoothstep(0.35, 0.6, core[i] + 0.15 * plF[i]) * (1 - mount[i])
-					+ HILL_LIFT * main[i] + MASSIF_LIFT * massifA[i] + RANGE_LIFT * smoothstep(0.15, 1.0, rangeSoft[i]));
+					+ HILL_LIFT * main[i] + MASSIF_LIFT * massifA[i] + RANGE_LIFT * Math.pow(smoothstep(0.3, 1.0, rangeSoft[i]), 1.5));
 
 		// ---------------- trunk rivers on a guide elevation (tilt to the passive coast + mountains)
 		double[] gelF = g.fbm(rng, 1200, 4);
