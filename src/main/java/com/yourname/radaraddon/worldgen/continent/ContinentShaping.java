@@ -15,6 +15,9 @@ public final class ContinentShaping {
 
 	/** Card 3.2: share of the vanilla value kept on top of the guide target. */
 	public static final double CONT_KEEP = 0.18, ERO_KEEP = 0.22;
+	/** Erosion target cap (11-24): vanilla picks windswept savanna at temperate temperatures in the erosion band 0.45..0.55
+	 *  (seed 12345: 0.68% of the zone's land, in the cold north; the temperature cap does not reach it), and 0.55+ is swamp. */
+	public static final double ERO_CAP = 0.44;
 	/** Card 3.2: weirdness kept away from 0 (|w| &gt;= RIDGE_MIN): no vanilla river valleys inside. */
 	public static final double RIDGE_MIN = 0.2;
 	/** Card 3.2: the 3D noise is multiplied by 1 - B3D_CUT on land (0.15 left), faded in over -200..200 blocks of coast distance. */
@@ -25,7 +28,7 @@ public final class ContinentShaping {
 	public static final double TEMP_KEEP = 0.5, VEG_KEEP = 0.45, DRY = -0.3, DRY_TMIN = -0.12, DRY_TMAX = 0.18;
 	/** Card 3.1 (user 11-24 "the whole island temperate"): zone-wide temperature cap; vanilla's hot band (savanna, desert,
 	 *  badlands, jungle) starts at 0.2. Faded into the sea band with the guide weight like every other role. */
-	public static final double TEMP_MAX = Double.parseDouble(System.getProperty("terr2.tmax", "0.18"));
+	public static final double TEMP_MAX = 0.18;
 	/** Card 3.3: river bank in the offset: pulled to the water level + 1 within this reach of the channel edge (1.2 w + 20). */
 	public static final double BANK_W = 1.2, BANK_ADD = 20.0;
 	/** Card 3.2 (designer 11-24, option A): inland tilt in blocks, 0 at the guide coast rising smoothly to TILT at TILT_TO blocks
@@ -70,7 +73,7 @@ public final class ContinentShaping {
 		if (g == null) return ZoneFieldConstants.erosion(v, d);
 		double w = weight(d);
 		if (w <= 0) return v;
-		double t = Math.max(-1, Math.min(1, g.erosion(x, z) + ERO_KEEP * v));
+		double t = Math.max(-1, Math.min(ERO_CAP, g.erosion(x, z) + ERO_KEEP * v));
 		return v + (t - v) * w;
 	}
 

@@ -288,7 +288,9 @@ public class ContinentBench {
 			if (m.h[i] < 63) continue;
 			land++;
 			String c = cls(m.b[i]);
-			if (m.b[i].contains("savanna") || m.b[i].contains("desert") || m.b[i].contains("badlands") || m.b[i].contains("jungle")) hot++;
+			if (m.b[i].contains("savanna") || m.b[i].contains("desert") || m.b[i].contains("badlands") || m.b[i].contains("jungle")) {
+				if (hot++ < 6 && label.equals("pack")) out("   HOT %s at %d %d y%d d %.0f coast %.0f tempBias %.2f vegBias %.2f", m.b[i], x, z, m.h[i], TABLE.distance(x, z), g.coast(x, z), g.tempBias(x, z), g.vegBias(x, z));
+			}
 			cl.merge(c, 1, Integer::sum);
 			if (SNOWY.contains(m.b[i]) && m.h[i] < 80) snow++;
 			if (g.vegBias(x, z) < ContinentShaping.DRY) { dry++; if (c.equals("steppe") || c.equals("desert")) dryHot++; }
