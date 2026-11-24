@@ -253,6 +253,29 @@ public final class DhGroundMeshColours {
 		}
 	}
 
+	/**
+	 * The bench's check (11-24): tile `key`'s sample (si along x, sj along z) as it is in its tier's texture now, ground (water
+	 * false) or the water's face, as 0xRRGGBB (no light, no air); -1 if the tile has no block there. Render thread.
+	 */
+	public static int texel(long key, int si, int sj, boolean water) {
+		int tier = DhGroundTile.keyTier(key);
+		DynamicTexture tex = water ? WATER[tier] : TEXTURES[tier];
+		NativeImage img = tex == null ? null : tex.getPixels();
+		if (img == null) return -1;
+		int x, z;
+		if (slots()) {
+			Integer s = SLOT.get(key);
+			if (s == null) return -1;
+			x = s % PER * PITCH + B + si;
+			z = s / PER * PITCH + B + sj;
+		} else {
+			x = DhGroundColours.texel(DhGroundTile.keyX(key), TEX) + si;
+			z = DhGroundColours.texel(DhGroundTile.keyZ(key), TEX) + sj;
+		}
+		int abgr = img.getPixelRGBA(x, z);
+		return (abgr & 0xFF) << 16 | (abgr & 0xFF00) | (abgr >> 16 & 0xFF);
+	}
+
 	static void clear() {
 		overwrites = slotsFull = 0;
 		SLOT.clear();

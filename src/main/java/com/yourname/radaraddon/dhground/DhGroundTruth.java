@@ -50,6 +50,9 @@ public final class DhGroundTruth {
 	/** Tile t's samples read now (0 where its chunk is not loaded or the top is not taken), or null if over the budget first. */
 	static int[] read(ServerLevel level, DhGroundTile t) {
 		if (!budget()) return null;
+		// (bench 11-24: 1.2 ms a tick on average, 68 ms at most, with the time looked at every fourth row: now every row, and
+		// tiles none of whose middle samples' chunks are loaded passed over at once)
+		if (!anyLoaded(level, t)) return new int[DhGroundColours.SIDE * DhGroundColours.SIDE];
 		long t0 = System.nanoTime();
 		int side = DhGroundColours.SIDE, sea = t.sea;
 		double step = (double) t.cell() / DhGroundColours.SUB, x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
@@ -69,7 +72,7 @@ public final class DhGroundTruth {
 				samples++;
 				out[si * side + sj] = sample(level, chunk, at, x, z, sea);
 			}
-			if ((si & 3) == 3 && spentTick + System.nanoTime() - t0 >= BUDGET_NS) {
+			if (spentTick + System.nanoTime() - t0 >= BUDGET_NS) {
 				// (over the budget part way: what was read is kept, the rest waits; counted)
 				spentTick += System.nanoTime() - t0;
 				deferred++;
@@ -78,6 +81,16 @@ public final class DhGroundTruth {
 		}
 		spentTick += System.nanoTime() - t0;
 		return out;
+	}
+
+	/** Whether any of the chunks under a 5 x 5 spread of the tile's samples is loaded (a quick look before reading it all). */
+	private static boolean anyLoaded(ServerLevel level, DhGroundTile t) {
+		double size = t.size(), x0 = (double) t.tx * size, z0 = (double) t.tz * size;
+		for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++) {
+			int x = (int) Math.floor(x0 + (i + 0.5) * size / 5), z = (int) Math.floor(z0 + (j + 0.5) * size / 5);
+			if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) != null) return true;
+		}
+		return false;
 	}
 
 	private static int sample(ServerLevel level, LevelChunk chunk, BlockPos.MutableBlockPos at, int x, int z, int sea) {
