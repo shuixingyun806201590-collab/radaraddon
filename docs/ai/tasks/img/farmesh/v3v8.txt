@@ -1,0 +1,72 @@
+V3 / V8 border check (water session), no pack, NODH=1, RD 8, meshArtLight=false; freeze 777191339e | head f7aaf6330; mask from the
+mesh-off run (f7aaf6330). Errors 0 on all three. Module bench tested.
+Sea: seato deep_cold_ocean 3860.5 / -767.5, h100 17 down (close-up h120 26 down). Land: T1 3988 / 192, h160 30 down. Looking west.
+Note: from h200 over the sea no real chunk is drawn at RD 8 (Embeddium's 128 m sphere), hence the lower heights.
+Images: v3v8-<shot>.jpg (freeze | head).
+
+Border strips (8 px each side of the topmost mesh / real edge per column, rows from 240 down; ratio = mesh / real chunks):
+water border (sea h100 17 down; close-up h120 26 down), 8 px strips, rows from 240
+class water, strips 8 px
+| run | shot | seam columns | land px mesh / chunks | luminance mesh | luminance chunks | ratio | target 0.9..1.1 |
+| v3v8_head | v_water_noon | 336 | 2688 / 2688 | 0.0398 | 0.0335 | 1.190 | FAIL |
+| v3v8_head | v_water_dusk | 636 | 4839 / 4603 | 0.0224 | 0.0192 | 1.165 | FAIL |
+| v3v8_head | v_water_midnight | 624 | 4394 / 4288 | 0.0092 | 0.0043 | 2.161 | FAIL |
+| v3v8_head | v_water_rain | 636 | 4645 / 5071 | 0.0619 | 0.0795 | 0.778 | FAIL |
+| v3v8_head | v_water_duskclose | 624 | 2959 / 2595 | 0.0386 | 0.0492 | 0.785 | FAIL |
+| v3v8_freeze | v_water_noon | 196 | 1568 / 1568 | 0.0434 | 0.0373 | 1.162 | FAIL |
+| v3v8_freeze | v_water_dusk | 636 | 5088 / 5088 | 0.0237 | 0.0193 | 1.226 | FAIL |
+| v3v8_freeze | v_water_midnight | 620 | 4615 / 4925 | 0.0183 | 0.0075 | 2.452 | FAIL |
+| v3v8_freeze | v_water_rain | 632 | 4316 / 5053 | 0.0828 | 0.0920 | 0.900 | FAIL |
+| v3v8_freeze | v_water_duskclose | 600 | 2761 / 2445 | 0.0426 | 0.0494 | 0.863 | FAIL |
+same, all pixels
+class all, strips 8 px
+| run | shot | seam columns | land px mesh / chunks | luminance mesh | luminance chunks | ratio | target 0.9..1.1 |
+| v3v8_head | v_water_noon | 336 | 2688 / 2688 | 0.0398 | 0.0335 | 1.190 | FAIL |
+| v3v8_head | v_water_dusk | 636 | 5088 / 5088 | 0.0296 | 0.0318 | 0.930 | pass |
+| v3v8_head | v_water_midnight | 624 | 4992 / 4992 | 0.0090 | 0.0045 | 1.978 | FAIL |
+| v3v8_head | v_water_rain | 636 | 5088 / 5088 | 0.0636 | 0.0796 | 0.799 | FAIL |
+| v3v8_head | v_water_duskclose | 624 | 4992 / 4992 | 0.0914 | 0.1339 | 0.683 | FAIL |
+| v3v8_freeze | v_water_noon | 196 | 1568 / 1568 | 0.0434 | 0.0373 | 1.162 | FAIL |
+| v3v8_freeze | v_water_dusk | 636 | 5088 / 5088 | 0.0237 | 0.0193 | 1.226 | FAIL |
+| v3v8_freeze | v_water_midnight | 620 | 4960 / 4960 | 0.0239 | 0.0077 | 3.125 | FAIL |
+| v3v8_freeze | v_water_rain | 632 | 5056 / 5056 | 0.1027 | 0.0921 | 1.115 | FAIL |
+| v3v8_freeze | v_water_duskclose | 600 | 4800 / 4800 | 0.0994 | 0.1362 | 0.730 | FAIL |
+land border (T1 h160 30 down), 8 px strips, rows from 240
+class land, strips 8 px
+| run | shot | seam columns | land px mesh / chunks | luminance mesh | luminance chunks | ratio | target 0.9..1.1 |
+| v3v8_head | v_land_noon | 152 | 1216 / 1216 | 0.2723 | 0.3106 | 0.877 | FAIL |
+| v3v8_head | v_land_dusk | 612 | 4683 / 4823 | 0.1287 | 0.1223 | 1.052 | pass |
+| v3v8_head | v_land_midnight | 624 | 95 / 296 (too little land) |||| ? |
+| v3v8_head | v_land_rain | 624 | 3326 / 2525 | 0.2737 | 0.2153 | 1.272 | FAIL |
+| v3v8_head | v_land_duskclose | 628 | 4872 / 4995 | 0.1729 | 0.1815 | 0.952 | pass |
+| v3v8_freeze | v_land_noon | 76 | 608 / 608 | 0.2228 | 0.2195 | 1.015 | pass |
+| v3v8_freeze | v_land_dusk | 568 | 4372 / 4417 | 0.2019 | 0.1305 | 1.548 | FAIL |
+| v3v8_freeze | v_land_midnight | 620 | 2491 / 742 | 0.1633 | 0.0240 | 6.812 | FAIL |
+| v3v8_freeze | v_land_rain | 632 | 3461 / 2920 | 0.2941 | 0.2209 | 1.331 | FAIL |
+| v3v8_freeze | v_land_duskclose | 624 | 4783 / 4895 | 0.2431 | 0.1825 | 1.332 | FAIL |
+| v3v8_head | v_land_midnight | 624 | 4992 / 4992 | 0.0262 | 0.0163 | 1.610 | FAIL |
+| v3v8_freeze | v_land_midnight | 620 | 4960 / 4960 | 0.0977 | 0.0256 | 3.812 | FAIL |
+
+Dusk luminance profile outward from the loaded square's west edge (h200 20 down; water surface y63; land approximate at y100):
+surface y 63, render distance 8; columns: distance past the edge (blocks)
+| run | camera | edge x | 0 | 128 | 256 | 512 | 1024 |
+|---|---|---|---|---|---|---|---|
+| v3v8_freeze | 3861 200 -768 pitch 20 | 3728 | 0.0303 (26,49,80) row 609 | 0.0602 (42,71,98) row 429 | 0.0539 (45,67,92) row 355 | 0.1204 (83,92,107) row 288 | 0.1572 (110,101,93) row 239 |
+| v3v8_head | 3861 200 -768 pitch 20 | 3728 | 0.0152 (19,27,78) row 609 | 0.0483 (45,60,104) row 429 | 0.0334 (32,48,94) row 355 | 0.1132 (73,87,123) row 288 | 0.1887 (107,107,109) row 239 |
+surface y 100, render distance 8; columns: distance past the edge (blocks)
+| run | camera | edge x | 0 | 128 | 256 | 512 | 1024 |
+|---|---|---|---|---|---|---|---|
+| v3v8_freeze | 3988 200 192 pitch 20 | 3856 | 0.4962 (168,183,199) row 519 | 0.4843 (184,184,179) row 369 | 0.1997 (126,116,110) row 310 | 0.4094 (175,169,170) row 258 | 0.2853 (157,136,135) row 222 |
+| v3v8_head | 3988 200 192 pitch 20 | 3856 | 0.1839 (105,113,152) row 519 | 0.1508 (104,104,121) row 369 | 0.0686 (76,69,76) row 310 | 0.2886 (141,142,157) row 258 | 0.2070 (127,116,125) row 222 |
+head / freeze along the profile: water 0.50 0.80 0.62 0.94 1.20 (0 / 128 / 256 / 512 / 1024 past the edge; 512 and 1024 cross
+islands), land 0.37 0.31 0.34 0.70 0.73.
+
+Findings:
+- Dusk (water and land): the visible line at the border is vanilla's fog. Real chunks at the far side of the render-distance
+  sphere are fogged to the dusk fog colour (191,116,82 facing the sun), an orange ring between the real water and the mesh water
+  (v3v8-v_water_duskclose.jpg) and an orange patch over the real trees on land (v3v8-v_land_duskprof.jpg); in freeze and head alike.
+- Water: head mesh water darker than real water in rain (0.78) and the dusk close-up (0.68-0.79); brighter at noon (1.19) and
+  midnight (2.2, both near black: 0.009 vs 0.004). Freeze similar or worse.
+- Land: head dusk 1.05 and dusk close-up 0.95 pass (freeze 1.55 / 1.33 fail); rain 1.27, noon 0.88, midnight 1.6 (0.026 vs 0.016).
+- Profile: head darker than freeze within 256 of the edge (0.3-0.8), about freeze from 512 on; no bright halo seen except water
+  at 1024 (1.20, an island crossing).

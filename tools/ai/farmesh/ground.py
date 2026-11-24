@@ -6,7 +6,7 @@ the 12 px over it (mesh side) and the 12 px under it (chunk side) are the two st
 largest channel and HSV saturation > 0.3; snow and grey rock stay in). Ratio = mean linear luminance mesh side / chunk side,
 target 0.9..1.1, for every state x height, for each mesh-on run given. Usage: ground.py off_dir on_dir [light_dir ...]
 Env: FM_SHOTS (comma list of shot names, default the sky5s seam_h<706|200>_<state>), FM_STRIP (px each side, 12),
-FM_CLASS (land: water left out; water: only water; all)."""
+FM_CLASS (land: water left out; water: only water; all), FM_YMIN (first row searched, 16)."""
 import os, sys
 import numpy as np
 
@@ -16,6 +16,7 @@ off, ons = sys.argv[1], sys.argv[2:]
 STATES = ['noon', 'dusk', 'midnight', 'rain', 'thunder']
 S = int(os.environ.get('FM_STRIP', '12'))
 CLASS = os.environ.get('FM_CLASS', 'land')
+YMIN = int(os.environ.get('FM_YMIN', '16'))  # rows above it not searched (the graded sky over the horizon counts as mesh)
 SHOTS = os.environ['FM_SHOTS'].split(',') if os.environ.get('FM_SHOTS') else ['seam_h%d_%s' % (h, s) for h in (706, 200) for s in STATES]
 
 
@@ -55,7 +56,7 @@ for on in ons:
             up, lo, n = [], [], 0
             for x in range(0, mask.shape[1], 2):
                 col = mask[:, x]
-                for y in range(16, mask.shape[0] - 16):
+                for y in range(max(16, YMIN), mask.shape[0] - 16):
                     if col[y - 16:y].all() and not col[y:y + 16].any():
                         up.append(a[y - S:y, x]); lo.append(a[y:y + S, x]); n += 1
                         break
