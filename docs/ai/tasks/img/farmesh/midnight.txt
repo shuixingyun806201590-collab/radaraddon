@@ -1,0 +1,23 @@
+Midnight: mesh off (f7aaf6330) | freeze 777191339e | head f7aaf6330, no pack, NODH=1, meshArtLight=false, 18000 clear, RD 8.
+Place: seato deep_cold_ocean at 168.5 / 448.5 (sea with islands west of it). Errors 0 on all three. Module bench tested.
+Images midnight-mid_h<578|200>_<west|westd10>.jpg (off | freeze | head).
+
+Horizon band 0..3 deg / sky 6..9 deg in the same frame:
+| shot | off band (lum) | freeze band (lum) | head band (lum) | head sky 6..9 | head band / vanilla band |
+| h578 west    | 9,11,19 (0.0035) | 180,181,183 (0.465) | 9,10,18 (0.0032) | 9,10,18 (0.0034) | 0.91 |
+| h578 westd10 | 9,11,19 (0.0035) | 181,181,183 (0.467) | 9,10,18 (0.0032) | 9,10,18 (0.0034) | 0.91 |
+| h200 west    | 9,11,19 (0.0035) | 179,179,182 (0.458) | 9,10,18 (0.0032) | 9,10,18 (0.0034) | 0.91 |
+| h200 westd10 | 9,11,19 (0.0035) | 179,180,182 (0.460) | 9,10,18 (0.0032) | 9,10,18 (0.0034) | 0.91 |
+Ground, lower 40% (water / land lum, RGB):
+| shot | freeze water | head water | freeze land | head land |
+| h578 west    | 0.042 (40,58,80) | 0.018 (28,31,55) | 0.144 (85,100,74) | 0.010 (19,25,21) |
+| h578 westd10 | 0.047 (35,62,93) | 0.025 (34,37,68) | 0.159 (90,105,73) | 0.011 (21,27,22) |
+| h200 west    | 0.039 (28,56,92) | 0.009 (12,20,55) | 0.157 (97,107,68) | 0.015 (28,33,28) |
+| h200 westd10 | 0.038 (26,55,92) | 0.008 (10,18,55) | 0.142 (102,102,77) | 0.018 (33,35,38) |
+Freeze is no night baseline: a near-white band (130x the vanilla night horizon) and the ground lit as by day.
+Head: band at the vanilla night sky (0.91x), ground dark; water a navy blue, land near black.
+
+Mesh vs real chunks at the border: not measurable from these heights. With render distance 8 Embeddium draws chunk sections only
+within a 128 m sphere: from h200 over the sea (137 m up) and h578 no real section is drawn (CHUNKS ... C: 0/6936 / 2/6936); the
+mesh-off frame is sky only. (This is also why the sky5 seam shots over the sea found no real chunks.) The v3v8 border shots were
+moved to h100 over the sea (17 down) and h160 over the land (30 down).
