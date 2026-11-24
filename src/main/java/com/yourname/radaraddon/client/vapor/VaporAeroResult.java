@@ -19,6 +19,8 @@ public final class VaporAeroResult {
 	public boolean[] emitOver = new boolean[0];
 	/** VAPOR-P: emission lattice spacing (blocks) and condensation strength 0..1. */
 	public float emitSpacing = .5f, strength;
+	/** VAPOR-P: height range of the emission points (aero y), for the cloud's self-shading (top bright, bottom darker). */
+	public float emitYMin, emitYMax;
 
 	public VaporAeroResult(VaporField field, VaporMesh[] shells, double[] ex, double[] ey, double[] ez, double millis, long mainKey, int mainVersion) {
 		this.field = field;

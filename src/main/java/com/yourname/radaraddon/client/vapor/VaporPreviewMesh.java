@@ -38,7 +38,26 @@ public final class VaporPreviewMesh {
 		m.cam = cam;
 		m.pack = pack;
 		m.light = 1f;
+		m.noUv = false;
 		return m;
+	}
+
+	/**
+	 * Untextured trail ribbons (position + colour) with transparent edges: the shader-pack path of puffs mode (user 11-24 BSL
+	 * recording: the textured ribbon under a pack had opaque edges and read as a hard white plank; the untextured vertex-alpha
+	 * path is the one that stays soft under BSL, as the puffs' fans do).
+	 */
+	static VaporPreviewMesh beginColour(VertexConsumer out, Matrix4f mat, Vec3 cam) {
+		VaporPreviewMesh m = begin(out, mat, cam, false);
+		m.noUv = true;
+		return m;
+	}
+
+	private boolean noUv;
+
+	private VertexConsumer at(float x, float y, float z, float u, float v) {
+		VertexConsumer c = out.vertex(mat, x, y, z);
+		return noUv ? c : c.uv(u, v);
 	}
 
 	void light(float brightness) { light = brightness; }
@@ -171,7 +190,8 @@ public final class VaporPreviewMesh {
 
 	/** Cool white, dimmed by the light of the place. */
 	private VertexConsumer color(VertexConsumer v, float alpha) {
-		int r = (int) (243 * light), gr = (int) (247 * light), b = (int) (255 * light);
+		float kr = noUv ? VaporPuffs.PACK_R : 1f, kg = noUv ? VaporPuffs.PACK_G : 1f;
+		int r = (int) (243 * light * kr), gr = (int) (247 * light * kg), b = (int) (255 * light);
 		return v.color(r, gr, b, (int) (255 * Math.max(0f, Math.min(1f, alpha))));
 	}
 
@@ -216,10 +236,10 @@ public final class VaporPreviewMesh {
 					float a0 = prevWidth * .5f, a1 = width * .5f, edge0 = pack ? prevAlpha : 0f, edge1 = pack ? alpha : 0f;
 					// two quads: edge - middle - edge, the middle opaque, the edges transparent (soft)
 					for (int sd = -1; sd <= 1; sd += 2) {
-						color(out.vertex(mat, (float) (px + sd * cx * a0), (float) (py + sd * cy * a0), (float) (pz + sd * cz * a0)).uv(sd < 0 ? 0f : 1f, prevV), edge0).endVertex();
-						color(out.vertex(mat, (float) px, (float) py, (float) pz).uv(.5f, prevV), prevAlpha).endVertex();
-						color(out.vertex(mat, (float) x, (float) y, (float) z).uv(.5f, v), alpha).endVertex();
-						color(out.vertex(mat, (float) (x + sd * cx * a1), (float) (y + sd * cy * a1), (float) (z + sd * cz * a1)).uv(sd < 0 ? 0f : 1f, v), edge1).endVertex();
+						color(at((float) (px + sd * cx * a0), (float) (py + sd * cy * a0), (float) (pz + sd * cz * a0), sd < 0 ? 0f : 1f, prevV), edge0).endVertex();
+						color(at((float) px, (float) py, (float) pz, .5f, prevV), prevAlpha).endVertex();
+						color(at((float) x, (float) y, (float) z, .5f, v), alpha).endVertex();
+						color(at((float) (x + sd * cx * a1), (float) (y + sd * cy * a1), (float) (z + sd * cz * a1), sd < 0 ? 0f : 1f, v), edge1).endVertex();
 					}
 				}
 			}
