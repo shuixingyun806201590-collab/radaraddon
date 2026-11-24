@@ -1,10 +1,10 @@
 # BREAD-B2A 面包手持 RPG + 主动防护（APS）接入本模组体系
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
-> 第 0 段拍板题用户没改时按默认做。分两段交付：**A＝手持 RPG**，**B＝APS**；先 A 后 B（B 的验收要用 A 的火箭弹），各推一个分支。
+> 第 0 段四题用户 11-24 已全部拍板，照表做。分两段交付：**A＝手持 RPG**，**B＝APS**；先 A 后 B（B 的验收要用 A 的火箭弹），各推一个分支。
 > 用户 token 紧：不开审卡，测试只跑第 4 段列的，不扩。
 
-- 状态：草稿 r2（用户 11-24 四题已答 + 硬约束"对 AI 船 / 坦克无额外伤害、单发 ≤ 3–4 铁块、无血量债"已写入；第 0 段 4 题整合会话在问用户，未答按默认）
+- 状态：定稿 r3（用户 11-24 四题已答 + 硬约束已写入 + 第 0 段四题用户 11-24 已拍板）
 - 来源：用户 11-24："面包军火库还有玩家手持 rpg、aps 没做，都做了"。已定：①先 RPG + APS，实机验完再补 B2 其余 / B3 / B4；②接入我们的体系（弹体走已有火箭实体写法与破坏管线，能打坏 VS 船，能被雷达 / IFF / 反导识别），外观数值参考面包（同 [HMG-2](2026-11-23-bread-hmg-2-rework.md)）；③APS 只拦火箭弹 / 反坦克导弹，不拦防空 / 空空导弹、CBC 炮弹、手雷；④RPG 单发、要火箭弹物品装填、有后喷危险区。总卡 [BREAD-FULL](2026-11-18-bread-full-port.md)。
 - 执行：新 Opus 会话（云端）；允许替代：无
 - 准入：能推送 GitHub；能跑离线测试和 TK-017 容器真客户端。进不了整合包，实机项留给部署后本机验
@@ -16,16 +16,16 @@
 - **用户 11-24 硬约束（原话）**："切记rpg对ai船和ai坦克不要有任何额外伤害 差不多就是打船顶多摧毁三四个铁方块 不会有任何血量债"。不变量：RPG 命中 VS 船（含 AI 船、AI 坦克 / TAOV 载具）**只走方块破坏**，单发最多约 3–4 个铁块当量；不调用、不新增任何载具血量 / HP / 伤害累计（"血量债"）接口，不给 AI 船 / 坦克任何额外伤害
 - 要动的共享文件（开工前向整合会话登记）：`bread/init/MianbaosModernwarfareMod{Blocks,Items,Entities,BlockEntities,EntityRenderers,Models,Sounds}.java`、`bread/MianbaoMissingMappings.java` 与方块实体别名表、`assets/radaraddon/sounds.json`、两个语言文件、`ctab/CreativeSubTabRules.java`、`docs/ai/evidence/bread-full/inventory.csv`
 
-## 0 拍板题（不答按默认做）
-| # | 问题 | 默认（推荐） |
+## 0 拍板题（用户 11-24 已定）
+| # | 问题 | 结论 |
 |---|---|---|
-| Q1 | 机载对地导弹 `agm_1..4tanshe` 算不算"反坦克导弹"、APS 拦不拦 | **拦。** 它们就是打车的导弹，速度和反坦克导弹一档。巡航导弹、反辐射、防空 / 空空、鱼雷、航弹一律不拦。 |
-| Q2 | RPG 怎么操作。面包原版：副手拿弹按 R 装填、左键开火、装填后要清空副手 | **右键一把梭（像弩）：** 空筒右键＝装填（先用副手的弹，没有就用背包里第一发，2 秒），装好右键＝发射。不占 R 键、不加网络包，副手不用清。R 键等 B3 按键批次再并。 |
-| Q3 | 后喷危险区多大（面包原版没有后喷，只有后坐） | 身后 6 格、半角 30° 的锥：2 格内 8 点伤害，线性降到 6 格处 2 点，点燃 3 秒，向后推；身后 2.5 格内有墙，射手自己吃 4 点。不伤方块。 |
-| Q4 | 这一卡要不要顺带做 `portable_rpg_block`（架在地上的 RPG 方块）和 `portableantitankrocketlauncher`（带瞄准镜和选弹界面的反坦克火箭筒） | **不做。** 前者留 B2 其余，后者要菜单 + 按键留 B3。本卡只做手持 RPG 三个物品。 |
+| Q1 | 机载对地导弹 `agm_1..4tanshe` 算不算"反坦克导弹"、APS 拦不拦 | **用户定：拦。** 它们就是打车的导弹，速度和反坦克导弹一档。巡航导弹、反辐射、防空 / 空空、鱼雷、航弹一律不拦。 |
+| Q2 | RPG 怎么操作 | **用户定：照面包原版，R 装填 + 左键开火。** 副手拿弹、主手空筒按 R 装填；装好后左键发射。装填后**不要求**清空副手（原版那条限制不搬）。R 键可在按键设置里改。左键开火时不挖方块、不打人（见 3.1）。 |
+| Q3 | 后喷危险区多大（面包原版没有后喷，只有后坐） | **用户定（按默认）：** 身后 6 格、半角 30° 的锥：2 格内 8 点伤害，线性降到 6 格处 2 点，点燃 3 秒，向后推；身后 2.5 格内有墙，射手自己吃 4 点。不伤方块。 |
+| Q4 | 这一卡要不要顺带做 `portable_rpg_block`（架在地上的 RPG 方块）和 `portableantitankrocketlauncher`（带瞄准镜和选弹界面的反坦克火箭筒） | **用户定：不做。** 前者留 B2 其余，后者要菜单 + 按键留 B3。本卡只做手持 RPG 三个物品。 |
 
 ## 1 目标与玩家可见结果
-- 拿空 RPG 右键装一发火箭弹，再右键打出去；破甲弹打 VS 船能钻进去，高爆弹炸一片；站在射手正后方的人被烧伤推开。
+- 主手空 RPG、副手拿火箭弹按 R 装填，左键打出去；破甲弹打 VS 船能钻进去，高爆弹炸一片；站在射手正后方的人被烧伤推开。
 - 车 / 船上放 APS 基座 + 发射器、装弹、给一下红石（或潜行空手右键）开机：朝它飞来的 RPG、反坦克导弹、面包火箭弹在几格外被打爆；CBC 炮弹、防空导弹、手雷、自己人打出去的弹不理。弹打光自动关机。
 - 单兵部署型 APS：放地上，15 格内全向，拦 4 发后自毁。
 
@@ -55,11 +55,13 @@
 - 已移植：声音 `aps_fire` / `aps_on` / `aps_off` / `new_rocket_explode` / `explode_far_sound` / `smokeexplode`；粒子 `explosionsmall`、`shrapneltrailparticle_2`、`spark`；实体 `ShrapnelEntity`；过程类 `Portable_aps_lifeProcedure`、`Portable_aps_particalProcedure`（方块本身没移植）；方块标签 `era`、`fencearmor`；实体标签 `no_effect_by_aps`、`missile`、`bomb`。未移植：声音 `rocket_pod_fire`、`rocket_pod_fire_far`（csv 记在 B4，本卡提前搬）。
 - 我们的火箭写法样板 `bread/entity/FarrocketexplosiontansheEntity.java:69-92`：命中先过 `BreadMissileVsSafety.skipLaunchHit`，入地过 `skipLaunchInGround`；爆炸 `bread/procedures/FarRocketexplodeProcedure.java:36-40`：`WeaponDestruction.beginTerminal(e, 爆心, 威力)` 通过后 `WeaponDestruction.highExplosive(world, e, x, y, z, 威力)`。聚能方向性爆破：`WeaponDestruction.directed(level, source, 爆心, 方向, 威力)`（`destruction/WeaponDestruction.java:52`，用例 `pbk/PbkBlast.java:30`、`bread/procedures/AgmVsBlastHelper.java:45`）。
 - 按名字认弹药：`BreadMissileVsSafety.isMunition`（`:318`）类名含 `rocket` / `tanshe` / `missile` 即算；`combat/LaunchIffJoin.java:26` 入世界时自动 `LaunchIdentity.stampAtLaunch`。所以弹体类名、注册名保留 `…rockettanshe` 就自动进告警 / IFF / 反导（HMG-2 是反过来要躲开这个，本卡要它）。`ApsInterceptorGuidance.isValidThreat`（`aps/ApsInterceptorGuidance.java:108`）路径含 `antitank` → 舰载近防 / 拦截弹也会打 RPG，符合"能被我们的 APS 识别"。
+- 左键开火已有不用网络包的做法：`ManpadsLauncherOps.onSwing`（`:431`）在服务端玩家 tick 里看 `player.swinging` 的上升沿（`PD_SWING` 记上一刻）。
+- R 键已被 `KeyBindings.TEL_HOIST_UP`（`client/KeyBindings.java:283`，只在转台座椅上用，`TelGunnerClient:137` 读 `isDown`）占用。
 - 手持发射样板 `bread/cannon/ManpadsLauncherOps.java:306-389`：`isLiveMinecraftLevel` → 生成 → `RackVsLaunch.stampShipVelocityBeforeSpawn` → 站在船上写 `launch_ship` 与 `LaserPointerOps.NBT_LAUNCH_IFF` → `addFreshEntity` 失败不扣弹。
 - 敌我 / 本舰过滤现成：`IncomingMunitionFilter.ignoreForWarnAndAps(level, ownShipId, ownPos, e, stationIff)`（`combat/IncomingMunitionFilter.java:33`），陆基 `ownShipId=0` 走区域 IFF。
 - 击落收尾样板 `block/entity/CiwsBlockEntity.java:702-704`：`ActiveMissileIndex.remove` → `MissileChaseChunkSupport.notifyDestroyed` → `threat.discard()`。
 - 船上坐标：`VsPhysics.shipAt(level, pos)`、`shipId`、`pointToWorld`、`directionToWorld`（`vs2/VsPhysics.java:69/90/254/283`）。
-- 面包通道 `radaraddon:bread_mw` 协议 "2"、已注册 7 条消息（`bread/MianbaosModernwarfareMod.java:63-77`）。**本卡不加消息，协议不动。**
+- 面包通道 `radaraddon:bread_mw` 协议 "2"、已注册 7 条消息（`bread/MianbaosModernwarfareMod.java:63-77`）。**本卡加 1 条消息（R 装填），协议升 "3"，见 3.5。**
 - 旧档：方块 / 物品 / 实体走 `MianbaoMissingMappings` 同名映射；方块实体不触发 MissingMappings，按总卡 H4 用 `ForgeRegistry.addAlias`，新移植的要补进别名表。
 
 ## 3 设计（定死）
@@ -76,10 +78,12 @@
 模型 / 贴图 / 方块状态 / 战利品表 / 语言条目从 jar 搬并改命名空间（做法同 B1）。实体类型参数（尺寸、追踪距离、更新间隔）照 jar 里注册处抄。创造页按 CTAB-1 只加规则：RPG 与弹进单兵武器小类，APS 进车辆防护（没有该小类就放面包发射器同类，写进第 6 段）。`inventory.csv` 对应行改 `ported`。
 
 ### 3.1 A 段：RPG 物品（包 `bread/rpg/`，全部顶层类）
-- `BreadRpgItem`（一个类三个实例，构造参数 `BreadRpgLoad { EMPTY, HEAT, HE }`）：`use()` 服务端——
-  - EMPTY：找弹（副手优先，否则背包第一发两种弹之一）；没有 → 提示"需要反坦克火箭弹"；有 → 扣 1（创造不扣）、主手换成对应已装物品、三个 RPG 物品冷却 40 刻、音 `block.candle.place`。
-  - HEAT / HE：不在冷却 → `BreadRpgFire.fire(player, load)`；成功后主手换回空筒、三个 RPG 物品冷却 40 刻。
-- `BreadRpgFire.fire`（服务端）：`isLiveMinecraftLevel`；眼位沿视线 2 格内有碰撞（`level.clip` COLLIDER）→ 提示"前方太近"，不发不扣；生成对应弹体：位置＝眼位 −0.25 + 视线 ×2，`setOwner(player)`，`shoot(视线, 6.0F, 0..0.25)`，无重力、静音、不可捡；随后照 `ManpadsLauncherOps:365-375` 写船速、`launch_ship`、IFF；`addFreshEntity` 失败不换筒；后坐 `视线 × −0.2`；5 个 `POOF`；两个发射音；最后 `BreadRpgBackblast.apply`。
+- `BreadRpgItem`（一个类三个实例，构造参数 `BreadRpgLoad { EMPTY, HEAT, HE }`）。防误触三件事都在物品类里做：`canAttackBlock` 返回 false（左键不挖方块，创造也不挖）；`onLeftClickEntity` 返回 true（左键不打人）；`onEntitySwing` 不拦（要让原版挥手包照常发，服务端靠它开火）。`use()`（右键）不做任何事。
+- 开火（左键，**不加包**）：`BreadRpgFire.onPlayerTick`（服务端 `PlayerTickEvent` END，顶层订阅类）照 `ManpadsLauncherOps.onSwing` 的写法取 `player.swinging` 上升沿，用**自己的**上一刻标记键 `radaraddon_rpg_swing`（不共用 `PD_SWING`）；主手是 HEAT / HE 且三个 RPG 物品不在冷却 → `BreadRpgFire.fire(player, load)`；成功后主手换回空筒、三个 RPG 物品冷却 40 刻。主手是空筒时左键只提示"未装填，副手持弹按 R"。
+- 装填（R 键）：
+  - 客户端 `bread/rpg/BreadRpgKeys`（顶层类，只在客户端加载）：新按键 `key.radaraddon.portable_rpg_reload`，默认 R，分类用面包按键分类。**不用 `consumeClick`**（R 与 `TEL_HOIST_UP` 同键，同键的映射只有一个收得到 click）：在 `ClientTickEvent` END 里用 `InputConstants.isKeyDown(窗口, 该映射当前绑定的键值)` 自己做上升沿；`mc.screen == null` 且主手是空 RPG 才发 `BreadRpgReloadPacket`（无负载）。坐在转台座椅上且主手是空 RPG 时两个功能会同时触发，可接受（玩家可改键），写进语言提示。
+  - 服务端 `BreadRpgReload.handle(player)`（`enqueueWork` 里）：`isLiveMinecraftLevel`；主手空筒、三个 RPG 物品不在冷却、副手是两种弹之一，否则提示"副手需持反坦克火箭弹"并返回；副手扣 1（创造不扣）、主手换成对应已装物品、三个 RPG 物品冷却 40 刻、音 `block.candle.place`。全部以服务端物品栏为准，不信客户端。
+- `BreadRpgFire.fire`（服务端）：`isLiveMinecraftLevel`；眼位沿视线 2 格内有碰撞（`level.clip` COLLIDER）→ 提示"前方太近"，不发不扣；生成对应弹体：位置＝眼位 −0.25 + 视线 ×2，`setOwner(player)`，`shoot(视线, 6.0F, 0..0.25)`，无重力、静音、不可捡；随后照 `ManpadsLauncherOps:365-375` 写船速、`launch_ship`、IFF；`addFreshEntity` 失败返回 false（调用方不换筒）；后坐 `视线 × −0.2`；5 个 `POOF`；两个发射音；最后 `BreadRpgBackblast.apply`。
 - `BreadRpgBackblast`：纯函数 `damageAt(射手眼位, 视线, 目标点)` 返回 0 或伤害值（Q3 的锥与线性衰减）；`apply` 一次 `getEntitiesOfClass(LivingEntity, 锥的包围盒)`，排除射手，逐个要求眼位到目标有视线，伤害类型用玩家爆炸，点燃 3 秒，沿 −视线推 0.6；`level.clip` 向后 2.5 格撞墙 → 射手 4 点；锥内 12 个 `CLOUD` / `FLAME` 粒子。不伤方块。
 - 客户端：三个物品用 jar 里的物品模型（空 / 已装两套）；第一 / 第三人称姿势用模型自带 `display`，**不搬**面包的玩家动画 Mixin（总卡已定）。
 
@@ -131,11 +135,11 @@
 - 粒子全部 `sendParticles` 且有上限；不用命令刷粒子。
 
 ### 3.5 存档 / 网络
-- 网络：不加包，`bread_mw` 协议仍为 "2"，主通道不动。
+- 网络：`bread_mw` 追加 1 条 `BreadRpgReloadPacket`（客户端→服务端，无负载），**注册放在现有 7 条之后**（编号 7，不挪已有编号——注册顺序由各 `addNetworkMessage` 调用先后决定，执行者确认新调用排在最后并在第 6 段贴出 0–7 的编号表）；`PROTOCOL_VERSION` "2" → "3"。**部署要求：服务端和所有客户端必须同时换成新 jar**，版本不一致连不上（写进第 6 段和交付说明）。主通道不动。左键开火不加包。
 - 存档：新 ID 只追加；方块实体别名 8 条；`MianbaoMissingMappings` 靠同名自动覆盖方块 / 物品 / 实体 / 声音，执行者用旧档确认；`no_effect_by_aps` 标签不改。
 
 ### 3.6 明确不做
-`portable_rpg_block`、`portableantitankrocketlauncher` 与其菜单（Q4）；R 键装填与任何新按键；玩家持筒动画 Mixin；APS 拦逻辑弹（没有实体的虚拟弹）；给 `EcsThreatClassifier` 加新条目；面包的强制加载区块；车载 APS 在 Create 活动结构里工作。
+`portable_rpg_block`、`portableantitankrocketlauncher` 与其菜单（Q4）；除 RPG 装填键以外的任何新按键、面包其余 6 个按键的合并（B3）；玩家持筒动画 Mixin；APS 拦逻辑弹（没有实体的虚拟弹）；给 `EcsThreatClassifier` 加新条目；面包的强制加载区块；车载 APS 在 Create 活动结构里工作。
 
 ## 4 验收（不许删改；要改先在卡上申请）
 **离线（JUnit，调真实生产类）**
@@ -144,8 +148,8 @@
 3. `BreadRpgBackblastTest`：正后 1 格 8 点；正后 6 格 2 点；正后 7 格 0；侧后 45° 3 格 0；正前 0。
 
 **容器（TK-017 真客户端，命令 / 假玩家驱动）**
-- A1 空筒 + 副手破甲弹，右键 → 主手变 `portable_rpg_item_2`、弹少 1、有冷却；背包里只有高爆弹 → 变 `_3`；没弹 → 不变、有提示。
-- A2 已装右键 → 世界里出现对应弹体，主手变空筒；面前 1 格是墙 → 不发、筒不变。
+- A1 主手空筒 + 副手破甲弹，按 R → 主手变 `portable_rpg_item_2`、副手弹少 1、有冷却；副手高爆弹 → 变 `_3`；副手没弹（背包里有也不算）→ 不变、有提示；开着物品栏界面按 R → 不装填。伪造包（主手不是空筒时直接发 `BreadRpgReloadPacket`）→ 服务端不变。
+- A2 已装左键 → 世界里出现对应弹体（恰好 1 发，按住左键 2 秒也只 1 发），主手变空筒；面前 1 格是墙 → 不发、筒不变。持 RPG（空 / 已装）左键对着 3 格外的玻璃方块、对着僵尸：生存和创造下方块都不被挖 / 不掉、僵尸不掉血（近战）。持已装 RPG 右键 → 什么都不发生。
 - A3 弹体 `getPersistentData` 有发射方 / IFF 记号（站在有 IFF 码的船上发）；`/radar_munition status` 或 RWR 能看到它。
 - A4 对静止 VS 船 30 格外各打 20 发破甲、20 发高爆：全部在船体处起爆（0 发穿过不炸）；破甲沿弹道拆掉 ≥ 2 格船体方块，高爆拆出坑（靶为木 / 玻璃等软方块；铁块靶的上限见 A6）；站在自己船上往外打不炸本船。日志无 `own_hull` 误判、无异常。
 - A6（用户硬约束）对 AI 坦克、AI 船（各用一台现成 AI 载具，铁块船体）各打 1 发破甲、1 发高爆：每发前后方块差 ≤ 4 个铁块当量；第 6 段列出的所有血量 / HP / 伤害累计字段前后**逐字段相同**（贴前后 dump）；载具没有因这一发被判击毁 / 结算。回归：把威力调回面包原值（破甲 `explode 2.0` + 穿 2 格、高爆 `explode 3.0`）时"≤ 4 铁块"这条的结果也贴出来对比。
@@ -160,7 +164,7 @@
 - B8 退出世界再进 / 换存档：`BreadApsThreats` 表为空，无残留实体引用。
 
 **本机实机（部署后，交整合卡清单）**
-- 装填、发射、后喷的手感与模型在手里的位置；第三人称别人看到的持筒样子。
+- R 装填、左键发射、后喷的手感与模型在手里的位置；左键不误挖 / 误打；按键设置里能改 RPG 装填键；第三人称别人看到的持筒样子。
 - 打自己造的 VS 坦克：破甲能进车、高爆炸外表；坦克装 APS 后正面来袭被拦、能看到 / 听到拦截。
 - APS 开关声、弹药打光自动关；光影（BSL）下拦截粒子可见。
 - 创造页里找得到全部新物品；确认 mods 里没有原版面包 jar。
@@ -171,7 +175,7 @@
 - [ ] 第 4 段离线 3 组测试各自通过数；容器 A1–A5、B1–B8 逐条结果，失败照实写
 - [ ] 回归项（验收 2）在面包原判定下失败的输出
 - [ ] 无吞异常；`BreadApsThreats` 在停服 / 换存档时清空
-- [ ] 协议：未改（`bread_mw` 仍 "2"、主通道未动）；注册 ID：只追加（列出）；存档键：只追加（`aps_cd`、`aps_sig`）
+- [ ] 协议：`bread_mw` "2"→"3"、新增编号 7 一条、已有 0–6 编号未变（贴表）、主通道未动；交付说明写了"双端同时换 jar"；注册 ID：只追加（列出）；存档键：只追加（`aps_cd`、`aps_sig`）
 - [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
 - [ ] 没有 pin / 为修坐标 discard；`不许碰`列表里的文件 diff 为空
 - [ ] 反编译器版本、jar SHA256、来源类名写在第 6 段；`inventory.csv` 已更新
@@ -186,5 +190,6 @@
 - `agm_*` 若是逻辑弹（无实体阶段）则那段 APS 看不到；只在有实体时可拦。
 - `EntityLeaveLevelEvent` 在区块卸载时也会触发，弹重新加载会再走 Join（`loadedFromDisk`），表不会漏；执行者在 B8 顺带确认。
 - 面包 APS 模型有"几发弹 / 是否开机"的多套外观（`models/custom/aps*`），jar 的 blockstate 只按 `facing` + `powered` 切；弹药数外观若需要方块状态属性，新增属性会改方块状态表——**不加**，只做开 / 关两态，写进第 6 段。
+- 原版挥手包在"左键对着方块且 `canAttackBlock=false`"时是否每次都发、服务端 `swinging` 是否都能置位，执行者在 A2 里对空 / 对方块 / 对实体三种情况各验一次；有一种不触发，就给这种情况补一条 `bread_mw` 开火包（编号 8，同一次协议升级里），写进第 6 段。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
