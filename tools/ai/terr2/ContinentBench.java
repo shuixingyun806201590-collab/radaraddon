@@ -196,8 +196,11 @@ public class ContinentBench {
 			ContinentTerrain.set(g); ZoneTerrain.set(TABLE);
 		}
 		auditMaps(m, mv, g);
+		dumpHeights(m, new File(dir, "heights-pack.bin")); dumpHeights(mv, new File(dir, "heights-vanilla.bin"));
+		ridgeReport(Z, g, seed, m);
 		render(m, g, new File(dir, "full-pack.png"), true);
 		render(mv, g, new File(dir, "full-vanilla.png"), false);
+		if (Boolean.getBoolean("bench.mapOnly")) return;
 
 		columns(Z, g, 12000);
 		rivers(Z, g);
@@ -272,12 +275,23 @@ public class ContinentBench {
 		CHECK("snow below y80 <= vanilla", st[3] <= sv[3], String.format("pack %.2f%%, vanilla %.2f%% of zone land", st[3], sv[3]));
 		CHECK("dry ground: savanna + desert < 1%", st[4] < 1, String.format("%.2f%% of %d dry land samples", st[4], (int) st[6]));
 		CHECK("zone land: savanna + desert + badlands + jungle < 0.5%", st[7] < 0.5, String.format("pack %.2f%%, vanilla %.2f%%", st[7], sv[7]));
+		// card v2 (East European plain)
+		CHECK("v2 max height <= y150", st[0] <= 150, "y" + (int) st[0]);
+		CHECK("v2 zone land height p90 <= y110", st[8] <= 110, "y" + (int) st[8] + " (vanilla y" + (int) sv[8] + ")");
+		CHECK("v2 mountain + snowcap classes <= 4%", st[9] <= 4, String.format("%.2f%% (vanilla %.2f%%)", st[9], sv[9]));
+		CHECK("v2 snowy peaks = 0", st[10] == 0, (int) st[10] + " samples (snowy_slopes, frozen_peaks, jagged_peaks)");
+		CHECK("v2 plains >= 50%", st[5] >= 50, String.format("%.1f%%", st[5]));
+		CHECK("v2 steep <= vanilla / 3", st[1] <= sv[1] / 3, String.format("pack %.3f%%, vanilla %.3f%%", st[1], sv[1]));
+		CHECK("v2 north forest > south forest, south plains > north plains", st[11] > st[12] && st[14] > st[13],
+				String.format("forest N %.1f%% S %.1f%%, plains N %.1f%% S %.1f%%", st[11], st[12], st[13], st[14]));
 		CHECK("plains >= 35%", st[5] >= 35, String.format("%.1f%% of zone land (vanilla %.1f%%)", st[5], sv[5]));
 	}
 
 	/** {max height, steep %, mushroom samples, snow<80 %, dry hot %, plains %, dry samples} over the zone. */
 	static double[] audit(Map m, ContinentGuide g, String label) {
-		int hot = 0, wind = 0, swamp = 0;
+		int hot = 0, wind = 0, swamp = 0, peaks = 0;
+		List<Integer> hs = new ArrayList<>();
+		List<int[]> ns = new ArrayList<>();   // z, class code
 		int land = 0, pairs = 0, steep = 0, mush = 0, snow = 0, dry = 0, dryHot = 0, max = -64;
 		TreeMap<String, Integer> cl = new TreeMap<>();
 		for (int i = 0; i < m.h.length; i++) {
@@ -288,6 +302,9 @@ public class ContinentBench {
 			if (m.h[i] < 63) continue;
 			land++;
 			String c = cls(m.b[i]);
+			hs.add((int) m.h[i]);
+			ns.add(new int[]{z, c.equals("forest") ? 1 : c.equals("plains") ? 2 : 0});
+			if (m.b[i].equals("snowy_slopes") || m.b[i].equals("frozen_peaks") || m.b[i].equals("jagged_peaks")) peaks++;
 			if (m.b[i].startsWith("windswept") && !m.b[i].contains("savanna")) wind++;
 			if (m.b[i].contains("swamp")) swamp++;
 			if (m.b[i].contains("savanna") || m.b[i].contains("desert") || m.b[i].contains("badlands") || m.b[i].contains("jungle")) {
@@ -303,8 +320,44 @@ public class ContinentBench {
 		StringBuilder sb = new StringBuilder();
 		for (var e : cl.entrySet()) sb.append(String.format(" %s %.1f%%", e.getKey(), e.getValue() * 100.0 / land));
 		out("AUDIT %s: zone land %d samples; max y%d; classes%s; windswept hills/forest/gravelly %.1f%%, swamp %.1f%%", label, land, max, sb, wind * 100.0 / Math.max(1, land), swamp * 100.0 / Math.max(1, land));
+		Collections.sort(hs);
+		double p90 = hs.isEmpty() ? 0 : hs.get((int) (hs.size() * 0.9));
+		ns.sort(Comparator.comparingInt(q -> q[0]));
+		int half = ns.size() / 2;
+		double[] fn = new double[4];   // forest N, forest S, plains N, plains S
+		for (int k = 0; k < ns.size(); k++) { int c = ns.get(k)[1]; boolean north = k < half;
+			if (c == 1) fn[north ? 0 : 1]++; if (c == 2) fn[north ? 2 : 3]++; }
+		double hn = Math.max(1, half), hsN = Math.max(1, ns.size() - half);
+		double mnt = (cl.getOrDefault("mountain", 0) + cl.getOrDefault("snowcap", 0)) * 100.0 / Math.max(1, land);
 		return new double[]{max, steep * 100.0 / Math.max(1, pairs), mush, snow * 100.0 / Math.max(1, land), dryHot * 100.0 / Math.max(1, dry),
-				cl.getOrDefault("plains", 0) * 100.0 / Math.max(1, land), dry, hot * 100.0 / Math.max(1, land)};
+				cl.getOrDefault("plains", 0) * 100.0 / Math.max(1, land), dry, hot * 100.0 / Math.max(1, land), p90, mnt, peaks,
+				fn[0] * 100 / hn, fn[1] * 100 / hsN, fn[2] * 100 / hn, fn[3] * 100 / hsN};
+	}
+
+	/** Zone land heights of a map (for the histogram): int count, then shorts. */
+	static void dumpHeights(Map m, File f) throws IOException {
+		List<Short> l = new ArrayList<>();
+		for (int i = 0; i < m.h.length; i++) if (TABLE.distance(m.x(i), m.z(i)) < 0 && m.h[i] >= 63) l.add(m.h[i]);
+		try (DataOutputStream o = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(f)))) {
+			o.writeInt(l.size());
+			for (short v : l) o.writeShort(v);
+		}
+	}
+
+	/** v2: the watershed ridge (landmarks kind 1 and the belt) against the plains: median top on the crest vs zone land median. */
+	static void ridgeReport(Gen G, ContinentGuide g, long seed, Map m) {
+		List<Integer> land = new ArrayList<>();
+		for (int i = 0; i < m.h.length; i++) if (TABLE.distance(m.x(i), m.z(i)) < -1000 && m.h[i] >= 63) land.add((int) m.h[i]);
+		Collections.sort(land);
+		StringBuilder sb = new StringBuilder();
+		for (double[] mk : ContinentGuideBuilder.build(seed, XS, ZS).landmarks()) {
+			if (mk[0] != 1) continue;
+			List<Integer> t = new ArrayList<>();
+			for (int dx = -200; dx <= 200; dx += 40) for (int dz = -200; dz <= 200; dz += 40) t.add(G.top((int) mk[1] + dx, (int) mk[2] + dz));
+			Collections.sort(t);
+			sb.append(String.format(" crest at %.0f %.0f: median y%d max y%d;", mk[1], mk[2], t.get(t.size() / 2), t.get(t.size() - 1)));
+		}
+		out("RIDGE zone land median y%d;%s", land.isEmpty() ? 0 : land.get(land.size() / 2), sb);
 	}
 
 	// ------------------------------------------------------------ 3D check

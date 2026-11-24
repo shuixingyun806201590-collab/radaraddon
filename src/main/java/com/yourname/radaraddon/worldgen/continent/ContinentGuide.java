@@ -17,7 +17,9 @@ import java.util.Arrays;
 public final class ContinentGuide {
 	/** File format and algorithm version: bump when {@link ContinentGuideBuilder} changes. RULE (Fable review 11-24): a bump must
 	 *  keep reading every older version (old worlds keep their own guide; an unreadable version leaves a seam in the zone). */
-	public static final int VERSION = 1;
+	public static final int VERSION = 2;
+	/** Versions this build reads (same file layout; the data carries the old algorithm's result). */
+	static boolean readable(int v) { return v == 1 || v == 2; }
 	static final int MAGIC = 0x52434731;   // "RCG1"
 	/** River lookup bucket (blocks); the nearest point is searched in the 3 x 3 buckets around a column. */
 	public static final int BUCKET = 96;
@@ -175,7 +177,7 @@ public final class ContinentGuide {
 	public static ContinentGuide read(DataInputStream in) throws IOException {
 		if (in.readInt() != MAGIC) throw new IOException("not a continent guide file");
 		int ver = in.readInt();
-		if (ver != VERSION) return null;
+		if (!readable(ver)) return null;
 		long seed = in.readLong();
 		int nv = in.readInt();
 		if (nv < 3 || nv > 4096) throw new IOException("bad polygon size " + nv);

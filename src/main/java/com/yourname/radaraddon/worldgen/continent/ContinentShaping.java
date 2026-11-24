@@ -20,6 +20,8 @@ public final class ContinentShaping {
 	 *  there the temperature is pushed into band 1, so vanilla keeps its middle / windswept-hills choice. Margins: erosion
 	 *  0.44..0.56, weirdness &gt;= -0.02, temperature &lt;= -0.17. */
 	public static final double SAV_ERO_LO = 0.44, SAV_ERO_HI = 0.56, SAV_WEIRD = -0.02, SAV_TMAX = -0.17;
+	/** Card v2: erosion in the zone not below this (erosion bands 0..1, below -0.375, carry peaks and snowy slopes). */
+	public static final double ERO_FLOOR = -0.2;
 	/** Card 3.2: weirdness kept away from 0 (|w| &gt;= RIDGE_MIN): no vanilla river valleys inside. */
 	public static final double RIDGE_MIN = 0.2;
 	/** Card 3.2: the 3D noise is multiplied by 1 - B3D_CUT on land (0.15 left), faded in over -200..200 blocks of coast distance. */
@@ -75,7 +77,7 @@ public final class ContinentShaping {
 		if (g == null) return ZoneFieldConstants.erosion(v, d);
 		double w = weight(d);
 		if (w <= 0) return v;
-		double t = Math.max(-1, Math.min(1, g.erosion(x, z) + ERO_KEEP * v));
+		double t = Math.max(ERO_FLOOR, Math.min(1, g.erosion(x, z) + ERO_KEEP * v));   // v2: no slopes or peaks
 		return v + (t - v) * w;
 	}
 

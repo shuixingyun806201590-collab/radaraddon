@@ -36,6 +36,11 @@ public final class ContinentGuideBuilder {
 	static final double MEANDER_FIELD_STD = 0.66;
 	/** River point spacing after the bends (blocks). */
 	public static final double STEP = 4.0;
+	/** Card v2 (user 11-24 "East European plain"): no fjords, no coastal range; the main range is a low watershed ridge raised
+	 *  by HILL_LIFT blocks (erosion target not below HILL_ERO), the mid massifs gentle swells of MASSIF_LIFT; the plateau is a
+	 *  tableland of TABLE_LIFT blocks with an edge about TABLE_SIGMA cells of blur wide; humidity wet in the north, dry in the south. */
+	public static final boolean FJORDS = false;
+	public static final double HILL_LIFT = 28, HILL_ERO = 0.38 - 0.45, MASSIF_LIFT = 14, TABLE_LIFT = 18, TABLE_SIGMA = 10;
 	/** Passes of a 1-2-1 average over the bent course (not in guide.py; offline seed 12345 had 7 turns over 90 degrees, card limit 5). */
 	public static final int SMOOTH_PASSES = 4;
 	/** Water level rules (card 2): percentile, radius, drop. */
@@ -173,7 +178,7 @@ public final class ContinentGuideBuilder {
 			for (int i = 0; i < n; i++) land0[i] = L[i] > 0;
 			boolean[] er = g.erode(land0);
 			int[] cand = IntStream.range(0, n).filter(i -> land0[i] && !er[i] && sSide[i] > 0.5 && sd[i] < -900).toArray();
-			int want = rng.nextInt(5, 9);
+			int want = FJORDS ? rng.nextInt(5, 9) : 0;
 			List<double[]> picked = new ArrayList<>();
 			for (int it = 0; it < 80 && picked.size() < want && cand.length > 0; it++) {
 				int c = cand[rng.nextInt(0, cand.length)];
@@ -255,7 +260,7 @@ public final class ContinentGuideBuilder {
 		double[] coastal = new double[n];
 		for (int i = 0; i < n; i++) {
 			double q = (dc[i] - 1800) / (900 * (0.8 + 0.4 * ridgy[i]));
-			coastal[i] = smoothstep(0.3, 0.7, sSide[i]) * StrictMath.exp(-q * q);
+			coastal[i] = FJORDS ? smoothstep(0.3, 0.7, sSide[i]) * StrictMath.exp(-q * q) : 0;   // v1 coastal range (v2: none)
 		}
 		double off = rng.uniform(-0.25, 0.25), ph = rng.uniform(0, 6);
 		int nb = 300;
@@ -266,34 +271,39 @@ public final class ContinentGuideBuilder {
 			bx[k] = c0x + a * uax + p * pex; bz[k] = c0z + a * uaz + p * pez;
 		}
 		double[] pd = new double[n];
+		int[] pk = new int[n];
 		IntStream.range(0, n).parallel().forEach(i -> {
 			double x = g.cx(i), z = g.cz(i), best = Double.MAX_VALUE;
+			int bi = 0;
 			for (int k = 0; k < nb; k++) {
-				double dx = x - bx[k], dz = z - bz[k];
-				best = Math.min(best, dx * dx + dz * dz);
+				double dx = x - bx[k], dz = z - bz[k], d2 = dx * dx + dz * dz;
+				if (d2 < best) { best = d2; bi = k; }
 			}
 			pd[i] = Math.sqrt(best);
+			pk[i] = bi;
 		});
 		double[] dBelt = g.warp(rng, pd, 700, 3000);
 		double[] along = new double[n];
 		for (int i = 0; i < n; i++) along[i] = ((g.cx(i) - c0x) * uax + (g.cz(i) - c0z) * uaz) / r0;
-		double pass1 = rng.uniform(-0.45, -0.15), pass2 = rng.uniform(0.1, 0.4);
+		double pass1 = rng.uniform(-0.45, -0.15), pass2 = rng.uniform(0.1, 0.4);   // v1 passes; v2 marks two ridge points instead
 		for (double pass : new double[]{pass1, pass2}) {
 			double t = pass / 0.95, a = t * r0 * 0.95, p = (off + 0.12 * StrictMath.sin(t * 3 + ph)) * r0;
 			marks.add(new double[]{1, c0x + a * uax + p * pex, c0z + a * uaz + p * pez});
 		}
 		double[] massifF = g.warp(rng, g.fbm(rng, 3000, 4), 500, 2000);
-		double[] main = new double[n], mount = new double[n];
+		double[] main = new double[n], mount = new double[n], massifA = new double[n];
 		for (int i = 0; i < n; i++) {
-			double passm = (1 - 0.85 * StrictMath.exp(-sq((along[i] - pass1) / 0.045))) * (1 - 0.85 * StrictMath.exp(-sq((along[i] - pass2) / 0.045)));
+			double passm = 1;                                   // v2: a low ridge needs no passes
 			main[i] = StrictMath.exp(-sq(dBelt[i] / (1500 * (0.7 + 0.6 * ridgy[i])))) * passm
 					* smoothstep(-0.95, -0.6, along[i]) * (1 - smoothstep(0.55, 0.85, along[i]));
 			double massif = Math.max(0, massifF[i] - 0.55) * 2.5 * (Math.abs(along[i]) < 0.5 ? 1 : 0) * (dBelt[i] > 3500 ? 1 : 0);
+			massifA[i] = clamp(massif, 0, 1);
 			mount[i] = clamp(Math.max(Math.max(main[i], coastal[i]), massif), 0, 1);
 		}
 		double[] eroF = g.fbm(rng, 4000, 3);
 		float[] ero = new float[n];
-		for (int i = 0; i < n; i++) ero[i] = (float) (0.38 - 1.3 * mount[i] + 0.12 * eroF[i] * (1 - mount[i]));   // 0.38 plains .. -0.92 cores
+		for (int i = 0; i < n; i++)                                // 0.38 plains .. HILL_ERO on the ridge crest: rounded hills, no peaks
+			ero[i] = (float) (0.38 - (0.38 - HILL_ERO) * Math.max(main[i], 0.5 * massifA[i]) + 0.12 * eroF[i] * (1 - mount[i]));
 
 		// ---------------- wind and climate biases (westerlies: wet windward, dry lee)
 		double[] relief = new double[n];
@@ -310,10 +320,12 @@ public final class ContinentGuideBuilder {
 		double lzMin = Double.MAX_VALUE, lzMax = -Double.MAX_VALUE;
 		for (int i = 0; i < n; i++) if (land[i]) { lzMin = Math.min(lzMin, g.cz(i)); lzMax = Math.max(lzMax, g.cz(i)); }
 		float[] tb = new float[n], vb = new float[n];
+		double[] humF = g.fbm(rng, 5000, 3);
 		for (int i = 0; i < n; i++) {
 			double lat = (g.cz(i) - lzMin) / (lzMax - lzMin + 1);
 			double t = -0.22 + 0.45 * lat;
-			double v = -0.18 + 0.28 * smoothstep(5, 60, relief[i]) - 0.32 * shadow[i] + 0.08 * StrictMath.exp(-Math.max(0, dc[i]) / 3000);
+			// v2: wet north (forest), drying southward (forest steppe, then temperate grassland); the vanilla noise adds the patchwork
+			double v = 0.24 - 0.56 * lat + 0.10 * humF[i] + 0.05 * StrictMath.exp(-Math.max(0, dc[i]) / 3000);
 			double dry = smoothstep(-0.22, -0.38, v);                  // dry ground stays temperate (user 11-23: temperate grassland)
 			tb[i] = (float) (t * (1 - dry) + Math.min(t, -0.12) * dry);
 			vb[i] = (float) v;
@@ -321,17 +333,22 @@ public final class ContinentGuideBuilder {
 
 		// ---------------- an inland plateau in the lee: lifted ground with an escarpment, so rivers run high
 		double[] core = new double[n];
-		for (int i = 0; i < n; i++) core[i] = shadow[i] > 0.25 && dc[i] > 2600 ? 1 : 0;
-		core = g.gaussian(g.warp(rng, core, 900, 4000), 6);
+		int coreN = 0;
+		for (int i = 0; i < n; i++) { core[i] = shadow[i] > 0.25 && dc[i] > 2600 ? 1 : 0; coreN += (int) core[i]; }
+		if (coreN * g.c * g.c / 1e6 < 20)                          // v2: no clear rain shadow behind a low ridge: south of it
+			for (int i = 0; i < n; i++) core[i] = dc[i] > 2600 && pd[i] > 2500 && pd[i] < 7000 && g.cz(i) > bz[pk[i]] ? 1 : 0;
+		core = g.gaussian(g.warp(rng, core, 900, 4000), TABLE_SIGMA);
 		double[] plF = g.fbm(rng, 2500, 3);
 		float[] lift = new float[n];
-		for (int i = 0; i < n; i++) lift[i] = (float) (34 * smoothstep(0.35, 0.6, core[i] + 0.15 * plF[i]) * (1 - mount[i]));
+		for (int i = 0; i < n; i++)                                // tableland + the ridge and the swells (all in blocks, read by the offset)
+			lift[i] = (float) (TABLE_LIFT * smoothstep(0.35, 0.6, core[i] + 0.15 * plF[i]) * (1 - mount[i])
+					+ HILL_LIFT * main[i] + MASSIF_LIFT * massifA[i]);
 
 		// ---------------- trunk rivers on a guide elevation (tilt to the passive coast + mountains)
 		double[] gelF = g.fbm(rng, 1200, 4);
 		double[] gel = new double[n];
 		for (int i = 0; i < n; i++)
-			gel[i] = 4 + 30 * smoothstep(-1.0, 0.9, along[i]) + 150 * mount[i] + 6 * (1 - StrictMath.exp(-Math.max(0, dc[i]) / 1500))
+			gel[i] = 4 + 30 * smoothstep(-1.0, 0.9, along[i]) + 60 * mount[i] + 6 * (1 - StrictMath.exp(-Math.max(0, dc[i]) / 1500))
 					+ 3 * gelF[i] + lift[i];
 		int[] down = new int[n];
 		Arrays.fill(down, -1);
@@ -375,7 +392,7 @@ public final class ContinentGuideBuilder {
 		int[] rc = IntStream.range(0, n).filter(i -> riv[i]).toArray();
 
 		float[] dcOut = new float[n];
-		for (int i = 0; i < n; i++) dcOut[i] = (float) (dc[i] + (dc[i] > 300 ? 2500 * mount[i] : 0));   // ranges read far inland: higher peaks
+		for (int i = 0; i < n; i++) dcOut[i] = (float) dc[i];   // v2: no "further inland" push on the ridge (v1 raised peaks with it)
 		Stage1 st = new Stage1(seed, xs.clone(), zs.clone(), g, rng, dcOut, ero, vb, tb, lift, gel, acc, land, riv, down, order, on, rc);
 		st.landmarks.addAll(marks);
 		return st;
