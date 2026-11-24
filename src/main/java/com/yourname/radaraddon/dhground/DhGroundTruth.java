@@ -22,6 +22,8 @@ public final class DhGroundTruth {
 	}
 
 	public static final long BUDGET_NS = 500_000;
+	/** truth8: CPU p99 0.55 ms against 0.5 (the acceptance, Fable): the thread's own CPU time stops a tick's reading at 0.4 ms too. */
+	public static final long CPU_BUDGET_NS = 400_000;
 	/** Samples read a tick at the most (Fable 11-24: 68 ms in one tick with the time looked at between rows): a hard cap. */
 	public static final int SAMPLES_TICK = 1536;
 	static int samplesTick;
@@ -78,7 +80,7 @@ public final class DhGroundTruth {
 	}
 
 	static boolean budget() {
-		return spentTick < BUDGET_NS && samplesTick < SAMPLES_TICK;
+		return spentTick < BUDGET_NS && cpuTick < CPU_BUDGET_NS && samplesTick < SAMPLES_TICK;
 	}
 
 	/** Whether any of tile `key`'s area lies within `r` blocks (square) of (x, z). */
@@ -100,6 +102,7 @@ public final class DhGroundTruth {
 	}
 
 	private static int[] readIn(ServerLevel level, DhGroundTile t) {
+		long c0r = CPU.isCurrentThreadCpuTimeSupported() ? CPU.getCurrentThreadCpuTime() : 0;
 		// (bench 11-24: 1.2 ms a tick on average, 68 ms at most, with the time looked at every fourth row: now every row, and
 		// tiles none of whose middle samples' chunks are loaded passed over at once)
 		if (!anyLoaded(level, t)) return new int[DhGroundColours.SIDE * DhGroundColours.SIDE];
@@ -123,7 +126,7 @@ public final class DhGroundTruth {
 				samplesTick++;
 				out[si * side + sj] = sample(level, chunk, at, x, z, sea);
 			}
-			if (spentTick + System.nanoTime() - t0 >= BUDGET_NS || samplesTick >= SAMPLES_TICK) {
+			if (spentTick + System.nanoTime() - t0 >= BUDGET_NS || samplesTick >= SAMPLES_TICK || c0r != 0 && cpuTick + CPU.getCurrentThreadCpuTime() - c0r >= CPU_BUDGET_NS) {
 				// (over the budget part way: what was read is kept, the rest waits; counted)
 				spentTick += System.nanoTime() - t0;
 				deferred++;
