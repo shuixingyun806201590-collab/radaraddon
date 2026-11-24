@@ -29,6 +29,8 @@ PY
 # CLOUDS=false: Distant Horizons' own LOD clouds off too (they drift; vanilla clouds go off by the options above and FmTest)
 [ -f $G/config/DistantHorizons.toml ] && sed -i -E "s/enableCloudRendering = (true|false)/enableCloudRendering = ${CLOUDS:-true}/" $G/config/DistantHorizons.toml
 C=$G/config/radaraddon-dhground.toml
+# CFGRESET=1: no config file (the mod writes its defaults; nothing below changes them)
+if [ "${CFGRESET:-0}" = 1 ]; then rm -f $C; fi
 [ -f $C ] && sed -i -E "s/rangeBlocks = [0-9]+/rangeBlocks = ${RANGE:-16384}/; s/mesh = (true|false)/mesh = ${MESH:-false}/; s/horizonDisk = (true|false)/horizonDisk = ${DISK:-true}/" $C
 # HOLELOG=true: the client config's meshHoleLog (FAR-MESH hole evidence in the log), added under [client] if the file has no such key yet
 if [ -n "$HOLELOG" ] && [ -f $C ]; then
