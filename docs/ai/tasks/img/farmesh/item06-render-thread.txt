@@ -1,0 +1,16 @@
+(6) render-thread: /radar_farmesh status after the 400 m/s h100 + terrain+100 flights (same bench, same session shape)
+
+before f28f34ef5 (shaderpack-a)
+   buffers filled off the render thread 396 (4.11 ms each, 18.00 ms at most)
+   uploaded on it 2002 (0.04 ms each, 8.32 ms at most: making 0.04, uploading 8.32, unbinding 0.04;
+   tiers swapped 396 (0.04 ms each, 4.00 ms at most)
+   drawn tiles worked out 134 times (on the render thread 0.19 ms each, 5.54 ms at most; off it 1.86 ms each, 18.95 ms at most)
+   draw calls 48
+
+after 53dab5eaa (render-thread)
+   buffers filled off the render thread 329 (4.59 ms each, 24.29 ms at most)
+   uploaded on it 1891 (0.04 ms each, 5.72 ms at most: making 0.04, uploading 5.71, unbinding 0.04;
+   tiers swapped 329 (0.05 ms each, 4.15 ms at most)
+   drawn tiles worked out 120 times (on the render thread 0.21 ms each, 3.74 ms at most; off it 2.11 ms each, 32.84 ms at most)
+   draw calls 51
+

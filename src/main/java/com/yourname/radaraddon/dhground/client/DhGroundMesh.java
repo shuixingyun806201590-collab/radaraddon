@@ -51,7 +51,8 @@ import org.lwjgl.opengl.GL11;
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DhGroundMesh {
-	private static final Map<Long, DhGroundTile> HAVE = new HashMap<>();
+	/** Tiles had; read by the filling thread too (⑥ Fable 11-23: the render thread hands a tier over, it does not gather it). */
+	private static final Map<Long, DhGroundTile> HAVE = new java.util.concurrent.ConcurrentHashMap<>();
 	/** HAVE's keys, readable from the drawn-tiles thread as they change (Fable 11-23: no copy on the render thread). */
 	private static final Set<Long> HAVE_KEYS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	private static final Map<Long, Long> ASKED = new HashMap<>();
@@ -446,7 +447,8 @@ public final class DhGroundMesh {
 		for (int t = 0; t < DhGroundTile.TIERS; t++) {
 			if (LIVE[t] == null || VERTICES[t] == 0) continue;
 			double[] o = ORIGIN[t];
-			Matrix4f mv = new Matrix4f(e.getPoseStack().last().pose()).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
+			// (one matrix kept, set anew each tier: no allocation a tier a frame)
+			Matrix4f mv = MV.set(e.getPoseStack().last().pose()).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
 			if (DhGroundMeshBuild.debug == 2 && white != null) {
 				RenderSystem.setShaderTexture(0, white.getId());
 				RenderSystem.setShaderTexture(1, white.getId());
@@ -514,7 +516,7 @@ public final class DhGroundMesh {
 	 * of tier t + 1's tiles), an eighth of its ring's reach wide, and the tier t + 1 tiles there are (a copy: read on the filling
 	 * thread).
 	 */
-	private static DhGroundMeshBand band(int t) {
+	private static DhGroundMeshBand band(int t, Set<Long> wanted, int from, int top, boolean low, boolean detail, int cells) {
 		if (t >= top) return null;
 		int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
 		for (long key : wanted) {
@@ -528,8 +530,8 @@ public final class DhGroundMesh {
 		Map<Long, DhGroundTile> coarse = new HashMap<>();
 		for (DhGroundTile tile : HAVE.values()) if (tile.tier == t + 1) coarse.put(tile.key(), tile);
 		double size = DhGroundTile.size(t);
-		return new DhGroundMeshBand(minX * size, (maxX + 1) * size, minZ * size, (maxZ + 1) * size, DhGroundTile.cell(t) * DhGroundConfig.meshCells() / 8.0, coarse,
-			low() && t + 1 <= from + 2, DhGroundConfig.meshDetail() && t + 1 <= from + 1);
+		return new DhGroundMeshBand(minX * size, (maxX + 1) * size, minZ * size, (maxZ + 1) * size, DhGroundTile.cell(t) * cells / 8.0, coarse,
+			low && t + 1 <= from + 2, detail && t + 1 <= from + 1);
 	}
 
 	/** Low enough for faces a cell and hard-edged colour in the nearest tiers: the finest tier drawn at most 64 blocks a cell (to about 1.5 km up). */
@@ -544,15 +546,10 @@ public final class DhGroundMesh {
 		// (Fable 11-23: high up the nearest tiers are the coarsest, a face a 512-block cell is a field of hard squares; the colour is
 		// the texture's now, so up there it is all smooth, the texture LINEAR)
 		boolean detail = DhGroundConfig.meshDetail() && t <= from + 1, flat = low() && t <= from + 2;
-		java.util.List<DhGroundTile> tiles = new java.util.ArrayList<>();
-		Map<Long, DhGroundTile> byKey = new HashMap<>();
-		for (long key : drawn) {
-			DhGroundTile tile = HAVE.get(key);
-			if (tile == null || tile.tier != t) continue;
-			tiles.add(tile);
-			byKey.put(tile.key(), tile);
-		}
-		DhGroundMeshBand band = band(t);
+		// (only references handed over: the drawn and wanted sets are replaced whole, never changed; HAVE is concurrent)
+		Set<Long> d = drawn, w = wanted;
+		int fromNow = from, topNow = top, cells = DhGroundConfig.meshCells();
+		boolean lowNow = low(), detailNow = DhGroundConfig.meshDetail();
 		int g = generation;
 		BUILDING[t] = true;
 		if (filler == null) filler = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
@@ -561,8 +558,17 @@ public final class DhGroundMesh {
 			th.setPriority(Thread.NORM_PRIORITY - 1);
 			return th;
 		});
-		Set<Long> keys = new HashSet<>(byKey.keySet());
 		filler.execute(() -> {
+			java.util.List<DhGroundTile> tiles = new java.util.ArrayList<>();
+			Map<Long, DhGroundTile> byKey = new HashMap<>();
+			for (long key : d) {
+				DhGroundTile tile = HAVE.get(key);
+				if (tile == null || tile.tier != t) continue;
+				tiles.add(tile);
+				byKey.put(tile.key(), tile);
+			}
+			Set<Long> keys = new HashSet<>(byKey.keySet());
+			DhGroundMeshBand band = band(t, w, fromNow, topNow, lowNow, detailNow, cells);
 			int parts = Math.max(1, (tiles.size() + PART_TILES - 1) / PART_TILES);
 			double[] origin = {ox, oy, oz};
 			for (int part = 0; part < parts; part++) {
@@ -589,6 +595,7 @@ public final class DhGroundMesh {
 	/** One finished part a frame to the GPU (render thread); a tier's parts all up, they replace the ones drawn. */
 	/** Render-thread time a frame for uploads (Fable 11-23: as many as fit, at least one; a real card at 60+ fps takes many). */
 	private static final long UPLOAD_BUDGET = 1_500_000L;
+	private static final Matrix4f MV = new Matrix4f();
 	/** Longest: buffer made or reused, bound and uploaded, unbound (ns); most vertices in one part. */
 	private static final long[] STEP_MOST = new long[4];
 	/** Buffers of swapped-out parts, used again (not deleted and made anew every swap). */
