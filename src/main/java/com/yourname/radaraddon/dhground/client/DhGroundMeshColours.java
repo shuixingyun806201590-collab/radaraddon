@@ -169,7 +169,7 @@ public final class DhGroundMeshColours {
 					case DhGroundColours.SNOW -> rgb = art ? DhGroundPalette.snow() : 0xF0F5F5;
 					// (r13, Fable: rock in snow low in contrast, snow-grey, not dark specks)
 					case DhGroundColours.STONE -> rgb = art ? (DhGroundColours.height(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB) >= look.snowFrom ? DhGroundPalette.mix(DhGroundPalette.stone(), DhGroundPalette.snow(), 0.5) : DhGroundPalette.stone()) : 0x7A7A7A;
-					case DhGroundColours.GROUND -> rgb = art ? DhGroundPalette.ground(look) : look.lift > 0 ? DhGroundLook.scale(look.rgb, 85) : look.rgb;
+					case DhGroundColours.GROUND -> rgb = art ? DhGroundPalette.ground(look, wx0 + (si + 0.5) * sample, wz0 + (sj + 0.5) * sample) : look.lift > 0 ? DhGroundLook.scale(look.rgb, 85) : look.rgb;
 					default -> rgb = BED[band];
 				}
 				// (11-24 truth check: frozen seas and rivers are ice in the world, drawn as open water: where the biome snows at the sea, ice)

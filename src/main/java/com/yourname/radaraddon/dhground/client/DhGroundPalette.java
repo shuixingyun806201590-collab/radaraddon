@@ -9,8 +9,8 @@ final class DhGroundPalette {
 	private DhGroundPalette() {
 	}
 
-	/** Round 1 (Fable's starting values), round 2 seas a little bluer, snow brighter and not dimmed; the rest times BRIGHT. */
-	static final int DEEP_SEA = rgb(30, 62, 110), SHALLOW_SEA = rgb(56, 104, 150), GRASS = rgb(96, 112, 72), FOREST = rgb(62, 82, 58),
+	/** r16 (Fable on r14t): woods 15% darker, grass toward yellow-green. Round 1 (Fable's starting values), round 2 seas a little bluer, snow brighter and not dimmed; the rest times BRIGHT. */
+	static final int DEEP_SEA = rgb(30, 62, 110), SHALLOW_SEA = rgb(56, 104, 150), GRASS = rgb(112, 118, 70), FOREST = rgb(53, 70, 49),
 		SAND = rgb(186, 172, 138), SNOW = rgb(236, 240, 246), STONE = rgb(120, 116, 110);
 	static final int BRIGHT = 92;
 	/** Sea ice (frozen ocean / river), a little under the snow. */
@@ -58,6 +58,17 @@ final class DhGroundPalette {
 	 * The ground of a biome: the table's grass or forest (woods), with a little of the biome's own colour; a snowy, sandy or stony
 	 * biome its own table colour (round 3, Fable: the snow islands of round 1 were the grass of the table, not grey).
 	 */
+	/**
+	 * r16 (Fable on r14t: "one green"): woods and grass by the world's place, not the biome's edge: clearings in woods, copses
+	 * in grassland, in clumps of some 400 blocks; the rest as ground(look).
+	 */
+	static int ground(DhGroundLook look, double wx, double wz) {
+		if (!"GRASS".equals(look.material) && !"LEAVES".equals(look.material)) return ground(look);
+		double n = noise(wx, wz, 400, 16);
+		boolean woods = look.lift > 0 ? n > -0.45 : n > 0.55;
+		return DhGroundLook.scale(mix(woods ? FOREST : GRASS, look.rgb, BIOME_KEPT), BRIGHT);
+	}
+
 	static int ground(DhGroundLook look) {
 		switch (look.material) {
 			case "SNOW": return SNOW;
@@ -83,9 +94,13 @@ final class DhGroundPalette {
 		double l = 1 + k * LIGHT * noise(wx, wz, 600, 11);
 		if (woods) l *= 1 - WOODS_DARK * Math.max(0, noise(wx, wz, 300, 12));
 		double w = k * WARM * noise(wx, wz, 1500, 13);
+		// (r16: dry and wet ground over 1-2 km: lightness +-10%, the hue between yellow-green and olive)
+		l *= 1 + k * 0.10 * noise(wx, wz, 900, 17);
+		double dry = k * noise(wx, wz, 1300, 18);
+		w += 0.05 * dry;
 		int r = (int) Math.round(Math.min(255, (rgb >> 16 & 255) * l * (1 + w)));
 		int g = (int) Math.round(Math.min(255, (rgb >> 8 & 255) * l));
-		int b = (int) Math.round(Math.min(255, (rgb & 255) * l * (1 - w)));
+		int b = (int) Math.round(Math.min(255, (rgb & 255) * l * (1 - w - 0.04 * dry)));
 		return r << 16 | g << 8 | b;
 	}
 

@@ -112,6 +112,18 @@ public final class DhGroundMeshBuild {
 					lb = mix(l, coarse, w[b], light[(i + 1) * (n + 1) + j]);
 					ld = mix(l, coarse, w[d], light[i * (n + 1) + j + 1]);
 					le = mix(l, coarse, w[e], light[(i + 1) * (n + 1) + j + 1]);
+					// (Fable 11-24, r14t: cliffs read as a row of brown teeth, each cell its own flat light: on steep faces (meshArt)
+					// the light goes over to the smooth one by the corners, so a cliff reads as one slope)
+					if (com.yourname.radaraddon.dhground.DhGroundConfig.meshArt() && !water) {
+						double sx = ((h[b] + h[e]) - (h[a] + h[d])) / (2.0 * c), sz = ((h[d] + h[e]) - (h[a] + h[b])) / (2.0 * c);
+						double steep = Math.max(0, Math.min(1, (Math.sqrt(sx * sx + sz * sz) - 0.6) / 0.6));
+						if (steep > 0) {
+							la = (int) Math.round(la + steep * (light[i * (n + 1) + j] - la));
+							lb = (int) Math.round(lb + steep * (light[(i + 1) * (n + 1) + j] - lb));
+							ld = (int) Math.round(ld + steep * (light[i * (n + 1) + j + 1] - ld));
+							le = (int) Math.round(le + steep * (light[(i + 1) * (n + 1) + j + 1] - le));
+						}
+					}
 				} else {
 					la = light[i * (n + 1) + j];
 					lb = light[(i + 1) * (n + 1) + j];
