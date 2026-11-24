@@ -133,7 +133,8 @@ void main() {
             g *= 1.0 - FarCloud.w * smoothstep(0.44, 0.60, n);
         }
         // (round 3, Fable: sunlit near ground warm, the far cold: a little warmth that the air takes away)
-        g *= mix(vec3(1.0), vec3(1.07, 1.0, 0.93), T);
+        // (r14: not on snow: it made the snowfields beige)
+        g *= mix(vec3(1.0), vec3(1.07, 1.0, 0.93), T * (1.0 - smoothstep(0.55, 0.8, dot(colour, vec3(0.2126, 0.7152, 0.0722)))));
         // (r10, Fable: bright things (snow) the most glaring: from T 0.8 on they go into the haze faster)
         float bright = smoothstep(0.55, 0.8, dot(colour, vec3(0.2126, 0.7152, 0.0722)));
         float Tb = T < 0.8 ? T * mix(1.0, T / 0.8, bright) : T;

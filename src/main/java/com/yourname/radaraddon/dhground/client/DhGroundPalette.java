@@ -17,12 +17,23 @@ final class DhGroundPalette {
 	static final int ICE = rgb(206, 222, 236);
 
 	/**
-	 * A frozen sea (r13: one even grey sheet with hard holes; the world's sea ice is broken): ice about nine tenths of it in (truth6: two thirds left most frozen sea open)
-	 * floes of some 60 blocks by the world's place, open water between, the edges soft (over a fifth of the noise's range).
+	 * A frozen sea (r13: one even grey sheet; r14: soft dark blots with rings, like stains): ice with open water in thin winding
+	 * leads (where a noise of some 90 blocks crosses its middle) and a few pools, sharp edged, the water one colour (no depth
+	 * rings).
 	 */
 	static int ice(int open, double wx, double wz) {
-		double n = noise(wx, wz, 60, 21), f = Math.max(0, Math.min(1, (n + 0.55) / 0.4));
-		return mix(open, ICE, f * f * (3 - 2 * f));
+		double lead = Math.abs(noise(wx, wz, 90, 21)), pool = noise(wx, wz, 140, 23);
+		double f = Math.min(smooth(0.035, 0.06, lead), 1 - smooth(-0.62, -0.56, pool));
+		return mix(scale(mix(SHALLOW_SEA, DEEP_SEA, 0.6)), ICE, f);
+	}
+
+	private static int scale(int rgb) {
+		return DhGroundLook.scale(rgb, BRIGHT);
+	}
+
+	static double smooth(double a, double b, double x) {
+		double t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+		return t * t * (3 - 2 * t);
 	}
 	/** How much of a biome's own ground colour is kept under the table's grass / forest (its hue still tells deserts, swamps). */
 	static final double BIOME_KEPT = 0.35;
