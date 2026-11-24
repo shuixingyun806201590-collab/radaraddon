@@ -6,7 +6,7 @@
 - jar：`test/fm2-0-baseline @25df9cabd`，`reobfJar --offline` + `sealCores`，**bench-key，不可部署**（容器自生成的 32 字节密钥，不在任何 git 树）。SHA-256 `b19aa666d955ecd88842892275919b41d5dbae1ca34b4ec900a48f994eb3427e`。`B-oldjar-9d9bf5376/` 为修复前 jar 的额外数据（SHA-256 `efa5cda2…a5e917`）。
 - 整合包：bench/pack-jars e245836（136 个顶层 jar + 31 个 jar-in-jar，Forge 1.20.1-47.3.32），DH 2.4.5-b，用户 DH/dhground/oculus 配置。
 - **偏差**：`config/canary.properties` 加了 `mixin.chunk.replace_streams=false`（否则 Canary 与 C2ME 的 DistanceManager @Redirect 冲突，进世界即崩）；用户真实 canary 配置未知。`LC_ALL=C.UTF-8`（中文 jar 名）。光影 BSL v8.4.02.2 以用户文件名 `BSL_v8.4.zip` 放入（版本与用户略不同，无用户光影设置文件）。
-- JVM：JDK 17，`-Xmx6G`（5G 时堆 98% GC 抖动，作废）。每组开始时机器上无其他 java 游戏（各组 `javas-at-start.txt` 为空）。
+- JVM：JDK 17，`-Xmx6G`（5G 时堆 98% GC 抖动，作废）。每组 selfcheck 开始时机器上只有本台架这一个 java 游戏（各组 `javas-at-start.txt` 里唯一的一行是本游戏 -Xmx6G 进程，没有 -Xmx4G 的模块台架）。
 - 世界：seed -6920831520268182253，快照 fb2（预热约 30 分钟后），每组从快照还原；旁观者模式静止于 -200,191,-600，yaw 180（北），pitch 10；原版视距 10、模拟距离 5；`/radar_farmesh selfcheck watch 3`。
 - 0.1.6.7 版本号是源码 gradle.properties 原值。新 jar 首次启动把 dhground 服务端配置迁移为 configVersion 2（tilesPerSecond 200、threads 0），各组相同。
 
