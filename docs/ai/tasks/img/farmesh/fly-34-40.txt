@@ -1,0 +1,9 @@
+FAR-MESH user-feel flight (fm.motion, h150, +x from x -1500 z 700, 40 frames 0.5 s apart; llvmpipe bench, 0-2 fps;
+meshFinalDensity off, meshClouds off). Tile CPU: 34d about 40-45 ms, 40d about 9.5 ms a tile (stage tables).
+
+run   speed   front 1 km coarser than wanted (tiers): mean / most   holes   come -> on screen median / p95
+fly34  250    1.34 / 2.21                                              0      2801 / 5940 ms
+fly34  400    1.71 / 2.85                                              0
+fly40  250    1.39 / 2.30                                              0      3068 / 4065 ms
+fly40  400    1.94 / 3.47                                              0
+(come -> on screen is the run's whole span, both speeds; the yaw assertion passed in both)
