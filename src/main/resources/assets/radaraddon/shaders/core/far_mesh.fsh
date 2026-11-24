@@ -94,7 +94,7 @@ void main() {
             : (texture(Sampler0, texCoord0 + vec2(px.x, 0.0)).rgb + texture(Sampler0, texCoord0 - vec2(px.x, 0.0)).rgb + texture(Sampler0, texCoord0 + vec2(0.0, px.y)).rgb + texture(Sampler0, texCoord0 - vec2(0.0, px.y)).rgb) * 0.25;
         // (round 6, Fable D: the even sand rim about every island read as a map's outline far off: from T 0.6 on the sand goes
         // over into the land about it, the land texels (Sampler1's alpha 1) not sand 3 texels around; near it is kept)
-        float rim = water ? 0.0 : clamp((0.6 - T) / 0.3, 0.0, 1.0);
+        float rim = water ? 0.0 : clamp((0.75 - T) / 0.35, 0.0, 1.0);
         const vec3 SAND = vec3(0.671, 0.620, 0.498);
         float sandy = rim * (1.0 - smoothstep(0.08, 0.16, distance(colour, SAND)));
         if (sandy > 0.01) {

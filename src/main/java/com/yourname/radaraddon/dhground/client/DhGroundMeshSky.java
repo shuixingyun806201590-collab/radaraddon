@@ -128,11 +128,12 @@ final class DhGroundMeshSky {
 	/** The grade's colour and strength at an elevation (degrees): near white low, natural sky blue, a deeper blue overhead. */
 	private static float[] skyGrade(double e) {
 		float low = (float) (1 - smooth(0, 25, e)), high = (float) smooth(40, 90, e);
-		float r = 0.82f * low + 0.50f * (1 - low), g = 0.90f * low + 0.74f * (1 - low), b = 0.97f * low + 0.94f * (1 - low);
-		r += (0.36f - r) * high;
+		float r = 0.84f * low + 0.44f * (1 - low), g = 0.92f * low + 0.74f * (1 - low), b = 0.97f * low + 0.92f * (1 - low);
+		r += (0.32f - r) * high;
 		g += (0.58f - g) * high;
-		b += (0.90f - b) * high;
-		return new float[] {r, g, b, 0.30f + 0.10f * low};
+		b += (0.88f - b) * high;
+		// (r9: r6's 0.30 moved the hue 3 degrees, Fable asked 8-10)
+		return new float[] {r, g, b, 0.55f + 0.10f * low};
 	}
 
 	/** A ring of quads from elevation `lo` to `hi` (degrees) in `steps`, its alpha going from `aLo` to `aHi`. */
