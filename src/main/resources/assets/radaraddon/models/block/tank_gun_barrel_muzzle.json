@@ -1,152 +1,180 @@
 {
+  "credit": "CBC: Modern Warfare model (CC BY-NC-SA, see textures/block/tank_gun/cbcms/ATTRIBUTION.md)",
   "parent": "minecraft:block/block",
-  "render_type": "minecraft:cutout",
+  "texture_size": [
+    32,
+    16
+  ],
   "textures": {
-    "particle": "radaraddon:block/tank_gun/cyl6",
-    "cyl6": "radaraddon:block/tank_gun/cyl6",
-    "cyl8": "radaraddon:block/tank_gun/cyl8",
-    "cyl10": "radaraddon:block/tank_gun/cyl10",
-    "strap8": "radaraddon:block/tank_gun/strap8",
-    "end6": "radaraddon:block/tank_gun/end6",
-    "end8": "radaraddon:block/tank_gun/end8",
-    "end10": "radaraddon:block/tank_gun/end10"
+    "12": "radaraddon:block/tank_gun/cbcms/steel_medium_barrel",
+    "particle": "radaraddon:block/tank_gun/cbcms/steel_medium_barrel"
   },
   "elements": [
     {
-      "name": "tube",
+      "name": "barrel",
       "from": [
-        5.0,
+        4,
         0,
-        5.0
+        4
       ],
       "to": [
-        11.0,
-        16,
-        11.0
+        12,
+        13,
+        12
       ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          1.5,
+          8
+        ]
+      },
       "faces": {
         "north": {
-          "texture": "#cyl6",
           "uv": [
-            5.0,
-            0,
-            11.0,
-            16
-          ]
-        },
-        "south": {
-          "texture": "#cyl6",
-          "uv": [
-            5.0,
-            0,
-            11.0,
-            16
-          ]
+            8,
+            8,
+            1.5,
+            0
+          ],
+          "rotation": 270,
+          "texture": "#12"
         },
         "east": {
-          "texture": "#cyl6",
           "uv": [
-            5.0,
-            0,
-            11.0,
-            16
-          ]
+            8,
+            8,
+            1.5,
+            0
+          ],
+          "rotation": 270,
+          "texture": "#12"
+        },
+        "south": {
+          "uv": [
+            8,
+            8,
+            1.5,
+            0
+          ],
+          "rotation": 270,
+          "texture": "#12"
         },
         "west": {
-          "texture": "#cyl6",
           "uv": [
-            5.0,
-            0,
-            11.0,
-            16
-          ]
+            8,
+            8,
+            1.5,
+            0
+          ],
+          "rotation": 270,
+          "texture": "#12"
         },
         "up": {
-          "texture": "#end6",
           "uv": [
-            5.0,
-            5.0,
-            11.0,
-            11.0
-          ]
+            8,
+            0,
+            12,
+            8
+          ],
+          "rotation": 270,
+          "texture": "#12"
         },
         "down": {
-          "texture": "#end6",
           "uv": [
-            5.0,
-            5.0,
-            11.0,
-            11.0
-          ]
+            8,
+            0,
+            12,
+            8
+          ],
+          "rotation": 270,
+          "texture": "#12"
         }
       }
     },
     {
-      "name": "collar",
+      "name": "barrel",
       "from": [
-        4.0,
-        12,
-        4.0
+        5,
+        13,
+        5
       ],
       "to": [
-        12.0,
-        15,
-        12.0
+        11,
+        16,
+        11
       ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          7,
+          8,
+          7
+        ]
+      },
       "faces": {
         "north": {
-          "texture": "#cyl8",
           "uv": [
-            4.0,
-            1,
-            12.0,
-            4
-          ]
-        },
-        "south": {
-          "texture": "#cyl8",
-          "uv": [
-            4.0,
-            1,
-            12.0,
-            4
-          ]
+            1.5,
+            7,
+            0,
+            1
+          ],
+          "rotation": 270,
+          "texture": "#12"
         },
         "east": {
-          "texture": "#cyl8",
           "uv": [
-            4.0,
-            1,
-            12.0,
-            4
-          ]
+            1.5,
+            7,
+            0,
+            1
+          ],
+          "rotation": 270,
+          "texture": "#12"
+        },
+        "south": {
+          "uv": [
+            1.5,
+            7,
+            0,
+            1
+          ],
+          "rotation": 270,
+          "texture": "#12"
         },
         "west": {
-          "texture": "#cyl8",
           "uv": [
-            4.0,
-            1,
-            12.0,
-            4
-          ]
+            1.5,
+            7,
+            0,
+            1
+          ],
+          "rotation": 270,
+          "texture": "#12"
         },
         "up": {
-          "texture": "#end8",
           "uv": [
-            4.0,
-            4.0,
-            12.0,
-            12.0
-          ]
+            8,
+            0,
+            12,
+            8
+          ],
+          "rotation": 270,
+          "texture": "#12"
         },
         "down": {
-          "texture": "#end8",
           "uv": [
-            4.0,
-            4.0,
-            12.0,
-            12.0
-          ]
+            8,
+            0,
+            12,
+            8
+          ],
+          "rotation": 270,
+          "texture": "#12"
         }
       }
     }
