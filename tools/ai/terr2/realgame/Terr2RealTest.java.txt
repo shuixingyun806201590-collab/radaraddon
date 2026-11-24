@@ -188,7 +188,7 @@ public final class Terr2RealTest {
 		double ms = (System.nanoTime() - t0) / 1e6;
 		if (hw != null) for (int i = 0; i < 16; i++) for (int k = 0; k < 16; k++)
 			{ int top = c.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, i, k), x = pk[0] * 16 + i, z = pk[1] * 16 + k;
-				String b = c.getNoiseBiome(x >> 2, Math.max(top, 62) >> 2, z >> 2).unwrapKey().map(kk -> kk.location().getPath()).orElse("?");
+				String b = gen.getBiomeSource().getNoiseBiome(x >> 2, Math.max(top, 62) >> 2, z >> 2, rs.sampler()).unwrapKey().map(kk -> kk.location().getPath()).orElse("?");
 				hw.println(x + "\t" + z + "\t" + top + "\t" + b); }
 		return ms;
 	}

@@ -25,7 +25,7 @@ public final class ContinentShaping {
 	public static final double TEMP_KEEP = 0.5, VEG_KEEP = 0.45, DRY = -0.3, DRY_TMIN = -0.12, DRY_TMAX = 0.18;
 	/** Card 3.1 (user 11-24 "the whole island temperate"): zone-wide temperature cap; vanilla's hot band (savanna, desert,
 	 *  badlands, jungle) starts at 0.2. Faded into the sea band with the guide weight like every other role. */
-	public static final double TEMP_MAX = 0.18;
+	public static final double TEMP_MAX = Double.parseDouble(System.getProperty("terr2.tmax", "0.18"));
 	/** Card 3.3: river bank in the offset: pulled to the water level + 1 within this reach of the channel edge (1.2 w + 20). */
 	public static final double BANK_W = 1.2, BANK_ADD = 20.0;
 	/** Card 3.2 (designer 11-24, option A): inland tilt in blocks, 0 at the guide coast rising smoothly to TILT at TILT_TO blocks
