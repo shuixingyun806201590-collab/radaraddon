@@ -39,6 +39,15 @@ for d in sys.argv[1:]:
         kd = [(r, re.search(r'\(kind:(\w+)\)', r.group(12) or '')) for r in rs]
         kd = [(r, CL.get(m.group(1), 'green')) for r, m in kd if m]
         if kd: print('  by colour %d of %d points; the kind instead (no truth) would agree %d (%.0f%%)' % (len(kd), n, sum(r.group(6) == k for r, k in kd), 100 * sum(r.group(6) == k for r, k in kd) / len(kd)))
+        if kd:
+            # (coordinator 11-24) a disagreement is the rule's class being wrong (the kind already not the real class) or the
+            # colour's: the kind right but its colour read as another class (an overlap); and how many the truth put right
+            wk = sum(r.group(6) != r.group(7) and r.group(6) != k for r, k in kd)
+            ov = sum(r.group(6) != r.group(7) and r.group(6) == k for r, k in kd)
+            fx = sum(r.group(6) == r.group(7) and r.group(6) != k for r, k in kd)
+            print('  not agreeing by colour: class wrong (the kind not the real class either) %d, colour overlap (the kind right) %d; put right past the kind (the truth) %d' % (wk, ov, fx))
+            for c2, k2 in collections.Counter(('overlap: real %s, kind %s, drawn %s' if r.group(6) == k else 'class wrong: real %s, kind %s, drawn %s') % (r.group(6), k, r.group(7)) for r, k in kd if r.group(6) != r.group(7)).most_common(8):
+                print('    %d x %s' % (k2, c2))
         print('  real -> drawn: ' + ', '.join('%s->%s %d' % (a, b, c) for (a, b), c in sorted(collections.Counter((('ice' if ice(r) else r.group(6)), r.group(7)) for r in rs).items())))
         for k, c in collections.Counter('%s: real %s (%s), drawn %s (%s)' % (r.group(14), r.group(6), r.group(5), r.group(7), r.group(8)) for r in rs if not ok(r)).most_common():
             print('  not agreeing %d x %s' % (c, k))
