@@ -245,7 +245,7 @@
           ]
         },
         "down": {
-          "texture": "#hole",
+          "texture": "#side",
           "uv": [
             5,
             2,
