@@ -41,7 +41,7 @@ import java.util.*;
  * TERR-2 real-game driver (dedicated server, -Dterr2.real=true, -Dterr2.phase=gen|offgen|verify, -Dterr2.poi=<poi.txt from the
  * offline bench>). Judges (card 4), written before the run:
  *  - no exception in the log (run.sh greps it);
- *  - noise stage, pack vs vanilla alternating (vanilla = the 1.20.1 registry settings in-process, same chunks), 5 rounds, median
+ *  - noise stage, pack vs vanilla alternating (vanilla = the 1.20.1 registry settings in-process, same chunks), 9 rounds, median
  *    of the per-round ratio per class (outside d &gt; 279, inside, river chunks); heights of the pack chunks dumped for the
  *    offline comparison (&gt;= 16384 columns);
  *  - FULL generation of 25 x 25 chunks round the river's biggest drop, and 9 x 9 at a plains river, a fjord and a pass; top-down
@@ -147,7 +147,7 @@ public final class Terr2RealTest {
 		p("noise picks outside " + have[0] + ", inside " + have[1] + ", river " + have[2]);
 		Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
 		String[] cn = {"outside", "inside", "river"};
-		int rounds = 5;
+		int rounds = 9;
 		double[][] ratio = new double[3][rounds];
 		try (PrintWriter hw = new PrintWriter(new FileWriter("terr2-noise-heights.tsv"))) {
 			for (int round = 0; round < rounds; round++) {
@@ -219,11 +219,16 @@ public final class Terr2RealTest {
 					if (!g.river(x, z, r) || r[0] >= r[1] / 2 || r[2] <= 63) continue;
 					chan++;
 					int wl = (int) Math.floor(r[2]);
-					int y = c.getHeight(Heightmap.Types.WORLD_SURFACE, i, j) - 1;
+					int y = wl + 8;                                   // scan: the heightmap is stale after the feature wrote
+					while (y > wl - 20 && c.getBlockState(new BlockPos(x, y, z)).isAir()) y--;
 					BlockState top = c.getBlockState(new BlockPos(x, y, z));
 					if (!top.getFluidState().is(Fluids.WATER)) { dry++; if (bad.size() < 8) bad.add(x + " " + z + " top " + y + " " + top.getBlock() + " level " + wl); }
 					else if (y == wl) match++;
-					else if (bad.size() < 8) bad.add(x + " " + z + " water top " + y + " level " + wl);
+					else if (bad.size() < 8) {
+						StringBuilder col = new StringBuilder();
+						for (int yy = wl + 2; yy >= wl - 6; yy--) { BlockState b = c.getBlockState(new BlockPos(x, yy, z)); col.append(yy).append(':').append(b.isAir() ? "air" : b.getFluidState().isEmpty() ? b.getBlock().getDescriptionId().replace("block.minecraft.", "") : (b.getFluidState().isSource() ? "W" : "w")).append(' '); }
+						bad.add(x + " " + z + " water top " + y + " level " + wl + " rd " + String.format("%.1f w %.1f", r[0], r[1]) + " | " + col);
+					}
 				}
 			}
 		}

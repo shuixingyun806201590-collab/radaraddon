@@ -67,6 +67,13 @@ public record ContinentField(Role role, DensityFunction input) implements Densit
 		if (role == Role.FINAL) {
 			ContinentGuide g = ContinentTerrain.guide();
 			if (g == null || !g.hasRivers()) return;
+			// one noise cell (or column) far from every river: nothing to cut (corners of the array's box, flags per 32 blocks)
+			FunctionContext a = provider.forIndex(0);
+			int ax = a.blockX(), az = a.blockZ();
+			FunctionContext b = provider.forIndex(n - 1);
+			int bx = b.blockX(), bz = b.blockZ();
+			if (Math.abs(ax - bx) <= 16 && Math.abs(az - bz) <= 16 && !g.nearRiver(ax, az) && !g.nearRiver(bx, bz)
+					&& !g.nearRiver(ax, bz) && !g.nearRiver(bx, az)) return;
 			for (int i = 0; i < n; i++) {
 				FunctionContext c = provider.forIndex(i);
 				values[i] = carve(values[i], c.blockX(), c.blockY(), c.blockZ());
