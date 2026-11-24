@@ -18,68 +18,68 @@
     {
       "name": "ring_left",
       "from": [
-        3,
-        4,
-        2
+        2.5,
+        6,
+        0
       ],
       "to": [
-        5,
+        4,
         16,
-        14
+        13
       ],
       "faces": {
         "north": {
           "texture": "#side",
           "uv": [
-            11,
+            12,
             0,
-            13,
-            12
+            13.5,
+            10
           ]
         },
         "south": {
           "texture": "#side",
           "uv": [
-            3,
+            2.5,
             0,
-            5,
-            12
+            4,
+            10
           ]
         },
         "east": {
           "texture": "#inside",
           "uv": [
-            2,
+            3,
             0,
-            14,
-            12
+            16,
+            10
           ]
         },
         "west": {
           "texture": "#side",
           "uv": [
-            2,
             0,
-            14,
-            12
+            0,
+            13,
+            10
           ]
         },
         "up": {
           "texture": "#side",
           "uv": [
-            3,
-            2,
-            5,
-            14
+            2.5,
+            0,
+            4,
+            13
           ]
         },
         "down": {
           "texture": "#side",
           "uv": [
+            2.5,
             3,
-            2,
-            5,
-            14
+            4,
+            16
           ]
         }
       }
@@ -87,68 +87,137 @@
     {
       "name": "ring_right",
       "from": [
-        11,
-        4,
-        2
+        12,
+        6,
+        0
       ],
       "to": [
-        13,
+        13.5,
         16,
-        14
+        13
       ],
       "faces": {
         "north": {
           "texture": "#side",
           "uv": [
-            3,
+            2.5,
             0,
-            5,
-            12
+            4,
+            10
           ]
         },
         "south": {
           "texture": "#side",
           "uv": [
-            11,
+            12,
             0,
-            13,
-            12
+            13.5,
+            10
           ]
         },
         "east": {
           "texture": "#side",
           "uv": [
-            2,
+            3,
             0,
-            14,
-            12
+            16,
+            10
           ]
         },
         "west": {
           "texture": "#inside",
           "uv": [
-            2,
             0,
-            14,
-            12
+            0,
+            13,
+            10
           ]
         },
         "up": {
           "texture": "#side",
           "uv": [
-            11,
-            2,
-            13,
-            14
+            12,
+            0,
+            13.5,
+            13
           ]
         },
         "down": {
           "texture": "#side",
           "uv": [
+            12,
+            3,
+            13.5,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "ring_top",
+      "from": [
+        4,
+        6,
+        11
+      ],
+      "to": [
+        12,
+        16,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#inside",
+          "uv": [
+            4,
+            0,
+            12,
+            10
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            4,
+            0,
+            12,
+            10
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            3,
+            0,
+            5,
+            10
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
             11,
-            2,
+            0,
             13,
-            14
+            10
+          ]
+        },
+        "up": {
+          "texture": "#side",
+          "uv": [
+            4,
+            11,
+            12,
+            13
+          ]
+        },
+        "down": {
+          "texture": "#side",
+          "uv": [
+            4,
+            3,
+            12,
+            5
           ]
         }
       }
@@ -156,50 +225,68 @@
     {
       "name": "ring_front",
       "from": [
-        5,
-        12,
-        2
+        4,
+        13,
+        0
       ],
       "to": [
-        11,
+        12,
         16,
-        14
+        11
       ],
       "faces": {
         "north": {
           "texture": "#side",
           "uv": [
-            5,
+            4,
             0,
-            11,
-            4
+            12,
+            3
           ]
         },
         "south": {
           "texture": "#side",
           "uv": [
+            4,
+            0,
+            12,
+            3
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
             5,
             0,
+            16,
+            3
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            0,
+            0,
             11,
-            4
+            3
           ]
         },
         "up": {
           "texture": "#side",
           "uv": [
-            5,
-            2,
-            11,
-            14
+            4,
+            0,
+            12,
+            11
           ]
         },
         "down": {
           "texture": "#inside",
           "uv": [
+            4,
             5,
-            2,
-            11,
-            14
+            12,
+            16
           ]
         }
       }
@@ -207,50 +294,68 @@
     {
       "name": "ring_rear",
       "from": [
-        5,
         4,
-        2
+        6,
+        0
       ],
       "to": [
-        11,
-        6,
-        14
+        12,
+        8,
+        11
       ],
       "faces": {
         "north": {
           "texture": "#side",
           "uv": [
-            5,
-            10,
-            11,
-            12
+            4,
+            8,
+            12,
+            10
           ]
         },
         "south": {
           "texture": "#side",
           "uv": [
+            4,
+            8,
+            12,
+            10
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
             5,
-            10,
+            8,
+            16,
+            10
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            0,
+            8,
             11,
-            12
+            10
           ]
         },
         "up": {
           "texture": "#inside",
           "uv": [
-            5,
-            2,
-            11,
-            14
+            4,
+            0,
+            12,
+            11
           ]
         },
         "down": {
           "texture": "#side",
           "uv": [
+            4,
             5,
-            2,
-            11,
-            14
+            12,
+            16
           ]
         }
       }
@@ -258,59 +363,68 @@
     {
       "name": "recoil_cylinder",
       "from": [
-        1,
-        5,
-        7
+        3,
+        6.5,
+        13
       ],
       "to": [
-        3,
+        5,
         16,
-        9
+        15
       ],
       "faces": {
         "north": {
           "texture": "#rod",
           "uv": [
-            13,
+            11,
             0,
-            15,
-            11
+            13,
+            9.5
           ]
         },
         "south": {
           "texture": "#rod",
           "uv": [
-            1,
-            0,
             3,
-            11
+            0,
+            5,
+            9.5
           ]
         },
         "east": {
           "texture": "#rod",
           "uv": [
-            7,
+            1,
             0,
-            9,
-            11
+            3,
+            9.5
           ]
         },
         "west": {
           "texture": "#rod",
           "uv": [
-            7,
+            13,
             0,
-            9,
-            11
+            15,
+            9.5
+          ]
+        },
+        "up": {
+          "texture": "#rod",
+          "uv": [
+            3,
+            13,
+            5,
+            15
           ]
         },
         "down": {
           "texture": "#rod_end",
           "uv": [
-            1,
-            7,
             3,
-            9
+            1,
+            5,
+            3
           ]
         }
       }
@@ -318,59 +432,206 @@
     {
       "name": "recoil_cylinder",
       "from": [
+        11,
+        6.5,
+        13
+      ],
+      "to": [
         13,
-        5,
-        7
+        16,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rod",
+          "uv": [
+            3,
+            0,
+            5,
+            9.5
+          ]
+        },
+        "south": {
+          "texture": "#rod",
+          "uv": [
+            11,
+            0,
+            13,
+            9.5
+          ]
+        },
+        "east": {
+          "texture": "#rod",
+          "uv": [
+            1,
+            0,
+            3,
+            9.5
+          ]
+        },
+        "west": {
+          "texture": "#rod",
+          "uv": [
+            13,
+            0,
+            15,
+            9.5
+          ]
+        },
+        "up": {
+          "texture": "#rod",
+          "uv": [
+            11,
+            13,
+            13,
+            15
+          ]
+        },
+        "down": {
+          "texture": "#rod_end",
+          "uv": [
+            11,
+            1,
+            13,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "name": "crank_housing",
+      "from": [
+        13.5,
+        7,
+        4
       ],
       "to": [
         15,
-        16,
+        12,
         9
       ],
       "faces": {
         "north": {
-          "texture": "#rod",
+          "texture": "#side",
           "uv": [
             1,
-            0,
-            3,
-            11
+            4,
+            2.5,
+            9
           ]
         },
         "south": {
-          "texture": "#rod",
+          "texture": "#side",
           "uv": [
-            13,
-            0,
+            13.5,
+            4,
             15,
-            11
+            9
           ]
         },
         "east": {
-          "texture": "#rod",
+          "texture": "#side",
           "uv": [
             7,
-            0,
-            9,
-            11
+            4,
+            12,
+            9
           ]
         },
         "west": {
-          "texture": "#rod",
+          "texture": "#side",
           "uv": [
-            7,
-            0,
+            4,
+            4,
             9,
-            11
+            9
+          ]
+        },
+        "up": {
+          "texture": "#side",
+          "uv": [
+            13.5,
+            4,
+            15,
+            9
           ]
         },
         "down": {
-          "texture": "#rod_end",
+          "texture": "#side",
           "uv": [
-            13,
+            13.5,
             7,
             15,
-            9
+            12
+          ]
+        }
+      }
+    },
+    {
+      "name": "crank_arm",
+      "from": [
+        15,
+        9,
+        5.5
+      ],
+      "to": [
+        16,
+        10,
+        7.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#side",
+          "uv": [
+            0,
+            6,
+            1,
+            7
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            15,
+            6,
+            16,
+            7
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            8.5,
+            6,
+            10.5,
+            7
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            5.5,
+            6,
+            7.5,
+            7
+          ]
+        },
+        "up": {
+          "texture": "#side",
+          "uv": [
+            15,
+            5.5,
+            16,
+            7.5
+          ]
+        },
+        "down": {
+          "texture": "#side",
+          "uv": [
+            15,
+            8.5,
+            16,
+            10.5
           ]
         }
       }
@@ -378,67 +639,67 @@
     {
       "name": "wedge",
       "from": [
-        5.25,
-        6,
+        4.25,
+        8,
         2
       ],
       "to": [
-        10.75,
-        12,
-        14
+        11.75,
+        13,
+        11
       ],
       "faces": {
         "north": {
           "texture": "#wedge_end",
           "uv": [
-            5.25,
-            4,
-            10.75,
-            10
+            4.25,
+            3,
+            11.75,
+            8
           ]
         },
         "south": {
           "texture": "#wedge_end",
           "uv": [
-            5.25,
-            4,
-            10.75,
-            10
+            4.25,
+            3,
+            11.75,
+            8
           ]
         },
         "east": {
           "texture": "#wedge_side",
           "uv": [
-            2,
-            4,
+            5,
+            3,
             14,
-            10
+            8
           ]
         },
         "west": {
           "texture": "#wedge_side",
           "uv": [
             2,
-            4,
-            14,
-            10
+            3,
+            11,
+            8
           ]
         },
         "up": {
           "texture": "#wedge_top",
           "uv": [
-            5.25,
+            4.25,
             2,
-            10.75,
-            14
+            11.75,
+            11
           ]
         },
         "down": {
           "texture": "#wedge_bottom",
           "uv": [
-            5.25,
-            2,
-            10.75,
+            4.25,
+            5,
+            11.75,
             14
           ]
         }
