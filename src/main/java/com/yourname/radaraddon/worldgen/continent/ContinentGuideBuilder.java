@@ -40,6 +40,10 @@ public final class ContinentGuideBuilder {
 	 *  by HILL_LIFT blocks (erosion target not below HILL_ERO), the mid massifs gentle swells of MASSIF_LIFT; the plateau is a
 	 *  tableland of TABLE_LIFT blocks with an edge about TABLE_SIGMA cells of blur wide; humidity wet in the north, dry in the south. */
 	public static final boolean FJORDS = false;
+	/** Card v2 4b wetlands: share of land, erosion target, rules (blocks from the coast, from a river, guide-elevation
+	 *  percentile), and the edge half-width in noise units (the guide grid and its bilinear read make the edge about one cell). */
+	public static final boolean WETLANDS = !"false".equals(System.getProperty("terr2.wetlands"));
+	public static final double WET_SHARE = 0.02, WET_ERO = 0.62, WET_COAST = 1000, WET_RIVER = 1500, WET_GEL_PCT = 45, WET_EDGE = 0.01, WET_GUIDE_MAX = 0.40;
 	/** Card v2 landmark range (user 11-24 "some snowy mountains as landmarks"): at one end of the island, away from the peninsula
 	 *  and the bay; length RANGE_LEN, half width RANGE_HALF (blocks), v1 core erosion, read "further inland" like v1's ranges. */
 	/** Card v2 (user 11-24): the landmark range tops out about y300 (world top 320 unchanged): its core is lifted RANGE_LIFT blocks. */
@@ -443,6 +447,34 @@ public final class ContinentGuideBuilder {
 		for (int i = 0; i < n; i++) riv[i] = land[i] && acc[i] >= A_MIN && gel[i] < GEL_MAX;
 		int[] rc = IntStream.range(0, n).filter(i -> riv[i]).toArray();
 
+		// guide erosion off the wetlands stays at or below WET_GUIDE_MAX: the shaping reads anything above it as wetland
+		for (int i = 0; i < n; i++) ero[i] = (float) Math.min(ero[i], WET_GUIDE_MAX);
+		// ---------------- wetlands (card v2 4b, Polesie-like): inland, low-lying, near rivers, on flat ground; noise shapes
+		if (WETLANDS) {
+			double[] toRiver = g.edt(invert(riv));
+			double[] lowGel = new double[n];
+			int ln = 0;
+			for (int i = 0; i < n; i++) if (land[i]) lowGel[ln++] = gel[i];
+			double gelP = GuideMath.percentile(lowGel, ln, WET_GEL_PCT);
+			double[] cand = new double[n];
+			for (int i = 0; i < n; i++)
+				cand[i] = land[i] && dc[i] > WET_COAST && mount[i] < 0.05 && lift[i] < 2 && gel[i] < gelP && toRiver[i] * g.c < WET_RIVER ? 1 : 0;
+			cand = g.gaussian(cand, 3);                              // soft footprint (no straight cut along the criteria)
+			double[] wf = g.warp(rng, g.fbm(rng, 1400, 4, 0.55), 350, 1600);
+			double[] score = new double[n];
+			int cn = 0;
+			for (int i = 0; i < n; i++) if (cand[i] > 0.5) score[cn++] = wf[i];
+			if (cn > 0) {
+				// threshold so the wetlands cover about WET_SHARE of the land (all candidates if there are fewer)
+				double share = Math.min(1.0, WET_SHARE * ln / cn);
+				double thr = GuideMath.percentile(score, cn, 100 * (1 - share));
+				for (int i = 0; i < n; i++) {
+					double wet = smoothstep(thr - WET_EDGE, thr + WET_EDGE, wf[i]) * smoothstep(0.4, 0.6, cand[i]);
+					if (wet > 0) ero[i] = (float) (ero[i] + (WET_ERO - ero[i]) * wet);
+				}
+			}
+		}
+
 		float[] dcOut = new float[n];
 		for (int i = 0; i < n; i++) dcOut[i] = (float) (dc[i] + (dc[i] > 300 ? 2500 * range[i] : 0));   // only the landmark range reads further inland
 		float[] slide = new float[n];
@@ -453,6 +485,12 @@ public final class ContinentGuideBuilder {
 	}
 
 	private static double sq(double v) { return v * v; }
+
+	private static boolean[] invert(boolean[] m) {
+		boolean[] o = new boolean[m.length];
+		for (int i = 0; i < m.length; i++) o[i] = !m[i];
+		return o;
+	}
 
 	/** Min-heap on (key, index), ties by index (like Python's tuple heap). */
 	static final class Heap {

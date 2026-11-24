@@ -302,6 +302,7 @@ public class ContinentBench {
 
 	/** {max height, steep %, mushroom samples, snow<80 %, dry hot %, plains %, dry samples} over the zone. */
 	static double[] audit(Map m, ContinentGuide g, String label) {
+		int wetN = 0, wetLow = 0, wetEdge = 0, windOut = 0, windEdge = 0;
 		int hot = 0, wind = 0, swamp = 0, peaks = 0, mntIn = 0, mntAll = 0, snowcapN = 0, rangeMax = -64, outMax = -64;
 		List<Integer> outH = new ArrayList<>();
 		int outHigh = 0;
@@ -336,6 +337,10 @@ public class ContinentBench {
 				}
 			}
 			if (m.b[i].contains("swamp")) swamp++;
+			double ge = g.erosion(x, z);
+			if (ge > 0.56) { wetN++; if (m.h[i] < 63) wetLow++; }
+			if (ge > 0.40 && ge <= 0.56) wetEdge++;
+			if (m.b[i].startsWith("windswept") && !m.b[i].contains("savanna") && !inRange(x, z)) { windOut++; if (ge > 0.40) windEdge++; }
 			if (m.b[i].contains("savanna") || m.b[i].contains("desert") || m.b[i].contains("badlands") || m.b[i].contains("jungle")) {
 				if (hot++ < 6 && label.equals("pack")) out("   HOT %s at %d %d y%d d %.0f coast %.0f tempBias %.2f vegBias %.2f", m.b[i], x, z, m.h[i], TABLE.distance(x, z), g.coast(x, z), g.tempBias(x, z), g.vegBias(x, z));
 			}
@@ -348,6 +353,8 @@ public class ContinentBench {
 		}
 		StringBuilder sb = new StringBuilder();
 		for (var e : cl.entrySet()) sb.append(String.format(" %s %.1f%%", e.getKey(), e.getValue() * 100.0 / land));
+		out("WETLAND %s: wetland %.2f%% of zone land, edge ring %.2f%%, ground below y63 in the wetland %.1f%%; windswept off the range %.2f%% of land, of it at a wetland edge %d of %d",
+				label, wetN * 100.0 / Math.max(1, land), wetEdge * 100.0 / Math.max(1, land), wetLow * 100.0 / Math.max(1, wetN), windOut * 100.0 / Math.max(1, land), windEdge, windOut);
 		out("AUDIT %s: zone land %d samples; max y%d; classes%s; windswept hills/forest/gravelly %.1f%%, swamp %.1f%%", label, land, max, sb, wind * 100.0 / Math.max(1, land), swamp * 100.0 / Math.max(1, land));
 		Collections.sort(hs);
 		double p90 = hs.isEmpty() ? 0 : hs.get((int) (hs.size() * 0.9));

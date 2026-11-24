@@ -20,8 +20,9 @@ public final class ContinentShaping {
 	 *  there the temperature is pushed into band 1, so vanilla keeps its middle / windswept-hills choice. Margins: erosion
 	 *  0.44..0.56, weirdness &gt;= -0.02, temperature &lt;= -0.17. */
 	public static final double SAV_ERO_LO = 0.44, SAV_ERO_HI = 0.56, SAV_WEIRD = -0.02, SAV_TMAX = -0.17;
-	/** Option E: erosion cap near the coast, released between COAST_ERO_FROM and COAST_ERO_TO blocks inland. */
-	public static final double COAST_ERO_CAP = 0.44, COAST_ERO_FROM = 700, COAST_ERO_TO = 900;
+	/** Option G: erosion cap off the landmark range (guide erosion &gt;= RANGE_GUIDE_ERO); wetlands (guide erosion above WET_FROM)
+	 *  follow the guide, with WET_KEEP of the vanilla value once at WET_FULL. */
+	public static final double ERO_CAP = 0.44, RANGE_GUIDE_ERO = 0.2, WET_FROM = 0.40, WET_FULL = 0.60, WET_KEEP = 0.04;
 	/** Card v2: erosion in the zone not below this, except where the guide itself is lower (the landmark range): erosion bands
 	 *  0..1, below -0.375, carry peaks and snowy slopes. */
 	public static final double ERO_FLOOR = -0.2;
@@ -82,9 +83,14 @@ public final class ContinentShaping {
 		if (w <= 0) return v;
 		double ge = g.erosion(x, z);
 		double t = Math.max(Math.min(ERO_FLOOR, ge), Math.min(1, ge + ERO_KEEP * v));   // v2: no slopes or peaks except the landmark range
-		// option E (designer 11-24): within ~800 blocks of the guide coast (vanilla's coast / near-inland continentalness) vanilla
-		// gives windswept biomes on both weirdness sides in the erosion band 0.45..0.55: erosion capped below it there
-		t = Math.min(t, COAST_ERO_CAP + (1 - COAST_ERO_CAP) * smoothstep(COAST_ERO_FROM, COAST_ERO_TO, g.coast(x, z)));
+		// option G (designer 11-24): vanilla gives windswept biomes in the erosion band 0.45..0.55 whatever the temperature or the
+		// weirdness sign, so off the landmark range erosion stays below it (cap), except in the guide's wetlands (target ~0.62,
+		// erosion follows the guide with little noise, so the band is only the wetland's thin edge)
+		if (ge >= RANGE_GUIDE_ERO) {
+			double capped = Math.min(t, ERO_CAP);
+			double wet = ge + WET_KEEP * v * smoothstep(ERO_CAP, WET_FULL, ge);
+			t = capped + (wet - capped) * smoothstep(WET_FROM, ERO_CAP + 0.02, ge);
+		}
 		return v + (t - v) * w;
 	}
 
