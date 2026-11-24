@@ -1,0 +1,18 @@
+FAR-MESH climate interpolation check 2 (fm-art46d = b8861d31f + bench; lattice at most 16 blocks; meshClimateLerp=true, meshClimateCheck=true, meshDiskCacheMB=0; each place then 1.5 km on). CPU with the check on: 12.5 / 12.4 / 13.1 ms a tile (ice / T1 / M; not the lerp's own cost).
+
+place  tier  agreeing / checked  (increment at the place)  rate
+ice    t0      163804 /   179029   91.50%
+ice    t1      137174 /   148030   92.67%
+ice    t2      157228 /   165725   94.87%
+ice    tall    458206 /   492784   92.98%
+t1     t0      108092 /   117741   91.80%
+t1     t1       79835 /    86338   92.47%
+t1     t2       90795 /    95757   94.82%
+t1     tall    278722 /   299836   92.96%
+m      t0           0 /        0     nan%
+m      t1      139588 /   150811   92.56%
+m      t2      126474 /   133293   94.88%
+m      tall    266062 /   284104   93.65%
+overall: t0 91.62%, t1 92.58%, t2 94.86% all 93.15%
+
+Target >= 99% on every interpolating tier: not met (91.6-94.9%); stage8 not run.
