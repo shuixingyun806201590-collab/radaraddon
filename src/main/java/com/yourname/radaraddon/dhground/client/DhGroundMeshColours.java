@@ -64,6 +64,11 @@ public final class DhGroundMeshColours {
 		return DhGroundColours.uv(alongX ? t.tx : t.tz, samples, TEX);
 	}
 
+	/** FM2-0 §2: bytes one tile's put() sends to the GPU: both textures' blocks with their borders and the four neighbours' strips (slots), or the bare blocks. */
+	static long uploadBytes() {
+		return slots() ? (2L * PITCH * PITCH + 2L * 4 * B * DhGroundColours.SIDE) * 4 : 2L * DhGroundColours.SIDE * DhGroundColours.SIDE * 4;
+	}
+
 	/** Tile key's block given back (it is no longer had). */
 	static void release(long key) {
 		Integer s = SLOT.remove(key);

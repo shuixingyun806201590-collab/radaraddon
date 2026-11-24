@@ -445,6 +445,7 @@ public final class DhGroundMesh {
 			texturesMade |= make;
 			RELEASE_LATER.remove(key);
 			DhGroundMeshColours.put(t, px, low() && t.tier <= from + 2, HAVE::containsKey);
+			DhGroundFrameClock.uploaded(DhGroundMeshColours.uploadBytes());
 			HAVE.put(key, t);
 			HAVE_KEYS.add(key);
 			CAME.put(key, System.nanoTime());
@@ -1071,6 +1072,10 @@ public final class DhGroundMesh {
 			if (c) c = colourTimed();
 			if (p && System.nanoTime() - start < budget) p = uploadTimed();
 		}
+		// (FM2-0 §2: what is still waiting at the frame's end)
+		int dirty = 0;
+		for (boolean d : DIRTY) if (d) dirty++;
+		DhGroundFrameClock.backlog(READY.size() + COLOURED.size() + COLOURING.size() + dirty);
 	}
 
 	private static boolean colourTimed() {
@@ -1154,7 +1159,10 @@ public final class DhGroundMesh {
 				else vb = new VertexBuffer(VertexBuffer.Usage.STATIC);
 				long p1 = System.nanoTime();
 				vb.bind();
+				// (FM2-0 §2: the bytes sent, counted before the upload lets the buffer go)
+				long bytes = done.vertexBuffer().remaining();
 				vb.upload(done);
+				DhGroundFrameClock.uploaded(bytes);
 				long p2 = System.nanoTime();
 				VertexBuffer.unbind();
 				long p3 = System.nanoTime();
@@ -1170,7 +1178,11 @@ public final class DhGroundMesh {
 			if (STAGING[t].size() == (Integer) r[7]) {
 				long s0 = System.nanoTime();
 				// (the parts kept on in the new build are not let go)
-				if (LIVE[t] != null) LIVE[t].removeIf(STAGING[t]::contains);
+				int keptParts = 0;
+				if (LIVE[t] != null) {
+					for (DhGroundMeshPart p : STAGING[t]) if (p != null && LIVE[t].contains(p)) keptParts++;
+					LIVE[t].removeIf(STAGING[t]::contains);
+				}
 				close(LIVE[t]);
 				java.util.List<DhGroundMeshPart> up = new java.util.ArrayList<>();
 				int vertices = 0;
@@ -1211,6 +1223,7 @@ public final class DhGroundMesh {
 				swaps++;
 				swapNanos += st;
 				swapMost = Math.max(swapMost, st);
+				DhGroundFrameClock.swapped(t, up.size(), keptParts, vertices, st);
 				// (not the upload's: counted apart)
 				t0 += st;
 			}

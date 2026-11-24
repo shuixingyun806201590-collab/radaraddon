@@ -11,9 +11,17 @@ public final class DhGroundFrameTimes {
 	public final long[] totalNs, count, onceMostNs, frameMostNs, frames, whole;
 	public final long mostFrameNs, mostWholeNs, renderAllocated, workerAllocated;
 	public final double lowestFps, seconds;
+	/** FM2-0 §2, a frame each as `frames`: bytes to the GPU, uploads, backlog at its end; tier swaps {ns since reset, tier, parts, kept, vertices, ns}, oldest first. */
+	public final long[] frameBytes;
+	public final int[] frameUploads, frameBacklog;
+	public final long[][] swaps;
 
 	DhGroundFrameTimes(String[] names, long[] totalNs, long[] count, long[] onceMostNs, long[] frameMostNs, long[] frames, long[] whole, long mostFrameNs, long mostWholeNs,
-		double lowestFps, long renderAllocated, long workerAllocated, double seconds) {
+		double lowestFps, long renderAllocated, long workerAllocated, double seconds, long[] frameBytes, int[] frameUploads, int[] frameBacklog, long[][] swaps) {
+		this.frameBytes = frameBytes;
+		this.frameUploads = frameUploads;
+		this.frameBacklog = frameBacklog;
+		this.swaps = swaps;
 		this.names = names;
 		this.totalNs = totalNs;
 		this.count = count;
