@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收不许删改。用户 token 紧：不跑大测试集，只跑第 4 段列的。
 
-- 状态：草稿（[PL-032](../plans/PL-032-tank-cannon-unitary-20261124.md) 待拍板；按其第 5 段默认值可先开工，拍板改了数值只改数据文件）
+- 状态：草稿，可开工（[PL-032](../plans/PL-032-tank-cannon-unitary-20261124.md) 用户 11-24 已拍板方案 A：120 毫米、M256 样式；数值见其第 9 段）
 - 来源：策划卡 PL-032 方案 A
 - 执行：Claude Opus（新会话）/ 高；允许替代：无
 - 准入：能推送 GitHub；能按 TK-017 在容器里起真游戏（Forge + Create + CBC）出日志和截图
@@ -13,7 +13,7 @@
 - 不许碰：`crew/*`（装弹机归 TKG-3）、`turret/*`、`campaign/*`、`firecontrol/*`、任何已有注册 ID / NBT 键 / SavedData、主通道协议、CBC 自己的类（不新增 CBC Mixin）
 
 ## 1 目标与玩家可见结果
-创造栏拿到坦克炮管、坦克炮闩、尾翼穿甲一体弹。炮闩 + 若干炮管接在 CBC 炮座上，红石组装；开闩塞一发一体弹（不放药包），关闩，给开火信号，弹飞出去，弹道明显比 CBC 标准弹平。打完膛里是空的，没有空药筒。
+创造栏拿到坦克炮管、坦克炮闩、尾翼穿甲一体弹。炮闩 + 若干炮管接在 CBC 炮座上，红石组装；开闩塞一发一体弹（不放药包），关闩，给开火信号，弹飞出去，800 格内看不出明显下坠。外形照艾布拉姆斯的 M256（PL-032 第 9.1 段）。本卡的命中仍是 CBC 原样拆方块，自定损伤在 TKG-3 / TKG-4，跨未加载区块在 TKG-2。打完膛里是空的，没有空药筒。
 
 ## 2 已证事实
 来源：CBC 5.8.2 官方 jar 反编译（路径在 `rbasamoyai/createbigcannons/` 下）。项目包是 5.8.3edited，**开工先用本机 / 容器里的 jar 核对下面每一条还成立**，不成立写第 7 段并停下问。
@@ -30,7 +30,7 @@
 ## 3 设计（定死）
 ### 3.1 新增（包 `com.yourname.radaraddon.tankgun`，全部顶层类）
 - `TankGunMaterial`：照 `GrappleMaterial` 写。ID `radaraddon:tank_gun`；`minimumVelocityPerBarrel 0`（不卡弹）、`maxSafePropellantStress 1`（硬塞 CBC 药筒会按 CBC 规则炸膛，属预期）、`weight 4`、`failureMode FRAGMENT`、`connectsInSurvival true`、`isWeldable false`、`minimumSpread 0.01`、`spreadReductionPerBarrel 0`。
-- `TankGunBarrelBlock` / `TankGunBarrelBlockEntity`：照钩锁炮炮管；碰撞箱按模型外径。
+- `TankGunBarrelBlock` / `TankGunBarrelBlockEntity`：照钩锁炮炮管；碰撞箱按模型外径。一个方块三种外形（方块状态 `section=sleeve|evacuator|muzzle`：热护套段、抽烟器段、炮口段），互相能接。
 - `TankGunBreechBlock` / `TankGunBreechBlockEntity`：继承 CBC 速射闩，材质 `TankGunMaterial`；不加任何额外逻辑。
 - `TankApfsdsBlock`：弹丸方块（照 `NavalApShotBlock`），形状截面 8×8 像素、长 16。
 - `TankApfsdsProjectile`：飞行实体，行为照 CBC 实心穿甲弹（不爆炸、无引信）。
@@ -43,10 +43,10 @@
 - 语言：中英文名。合成表本卡不做（TKG-2）。
 
 ### 3.3 弹道数据 `data/radaraddon/munition_properties/projectiles/tank_apfsds_round.json`
-以 CBC `ap_shot.json` 为底，改：`gravity -0.02`、`drag 0.005`、`quadratic_drag false`、`added_charge_power 14`、`minimum_charge_power 0`、`can_squib false`、`durability_mass 4.5`（≈ 标准实心弹 8 × 8 / 14，穿深按动量与标准弹持平）。其余照抄。数值待 PL-032 第 3、5 题，改只动这一份文件。
+以 CBC `ap_shot.json` 为底，改：`gravity -0.0025`、`drag 0.002`、`quadratic_drag false`、`added_charge_power 20`、`minimum_charge_power 0`、`can_squib false`、`durability_mass 3.2`（≈ 标准实心弹 8 × 8 / 20，穿深按动量与标准弹持平）。其余照抄。CBC 大炮弹若有存活时间上限，要够飞 800 格以上（查到在哪定就写进第 6 段）。改数值只动这一份文件。
 
 ### 3.4 美术（第一版，够看清外形即可，定稿在 TKG-4）
-- 按 PL-032 第 6 段"美术要求"。本卡只要：炮管一种外形、炮闩（开 / 关）、弹方块、三个物品图标。
+- 按 PL-032 第 6 段"美术要求"。本卡要：炮管三种外形（第一版）、炮闩（开 / 关）、弹方块、物品图标。
 - 模型 / 贴图用现有脚本风格生成（参考 `tools/ai/bread_hmg_models.py`），过 `python tools/ai/check_model_textures.py`。
 - 不复制 CBC 或 Modern Warfare 的贴图文件，自己画。
 
@@ -55,8 +55,8 @@
 
 ## 4 验收（不许删改）
 容器真游戏（TK-017，Create + CBC 官方 jar），脚本化场景，日志前缀 `[TKG1]`：
-1. **不放药包能打**：CBC 炮座 + 坦克炮闩 + 4 节坦克炮管，组装；`bigCannonInsert` 推一发一体弹（传副本）；开火 → 日志记下出膛速度，期望 14 ± 0.5 格/刻；膛内随后为空，无任何返还物品。
-2. **弹道平**：水平射击，记录弹飞过 100 / 200 / 300 格水平距离时的下坠；期望 300 格处下坠 ≤ 7 格。同场景用 CBC 钢炮 + 实心弹 + 药筒（装药 8）对照一次，贴两行数字。
+1. **不放药包能打**：CBC 炮座 + 坦克炮闩 + 4 节坦克炮管，组装；`bigCannonInsert` 推一发一体弹（传副本）；开火 → 日志记下出膛速度，期望 20 ± 0.5 格/刻；膛内随后为空，无任何返还物品。
+2. **弹道平**：水平射击（场地区块预先全部加载），记录弹飞过 200 / 400 / 800 格水平距离时的下坠；期望 800 格处下坠 ≤ 3 格。同场景用 CBC 钢炮 + 实心弹 + 药筒（装药 8）对照 200 格一次，贴数字。
 3. **不出复制、不炸膛**：连续装填开火 20 发，开火数 = 消耗数 = 20，炮完好。
 4. **反例**：坦克炮管与 CBC 钢炮管相邻放置 → 不相连、不能组成一门炮；空膛开火 → 什么都不发生。
 5. **老内容不变**：同一存档里 CBC 钢炮 + 标准弹 + 药筒照常开火（对照组即可，不另跑测试集）。
@@ -78,8 +78,8 @@
 ## 7 风险与未知
 - 已知待后续卡处理（本卡只记录现象，不修）：
   - `firecontrol/MunitionProbe.readMounted` 只累加药包威力，弹丸分支不加 `added_charge_power` → 火控、瞄准镜、第三人称落点环对一体弹会算成初速 0 或回退默认值。执行者顺手确认现象写进第 6 段，修在 TKG-2。
-  - `campaign/CampaignCbcHits` 对战役载具按弹速扣血（每格/刻 8 点，40–160），14 格/刻比标准弹多扣 → PL-032 第 5 题。
+  - `campaign/CampaignCbcHits` 对战役载具按弹速扣血（每格/刻 8 点，40–160），20 格/刻比标准弹多扣 → TKG-3。
   - 装弹机按"弹头 + 药筒"两件走 → TKG-3。
-- 未知：14 格/刻下客户端弹体显示是否跳帧、是否要登记进 `chunkload_weapons.json`、CBC 大炮弹的存活时间上限够不够 400 格以上。实测后写结论。
+- 未知：20 格/刻下客户端弹体显示是否跳帧、命中判定是否漏格、CBC 大炮弹的存活时间上限够不够 800 格。实测后写结论。**不要**把本弹加进 `chunkload_weapons.json`，也不要开 CBC 的炮弹强制加载（两者都出过秒级卡顿，见 PL-032 第 9.3 段），跨未加载区块归 TKG-2。
 
 ## 8 审查结论（审查者填）
