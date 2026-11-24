@@ -181,6 +181,7 @@ public final class DhGroundMeshColours {
 				// (flecks, a few per cent lighter or darker by the sample's place in the world)
 				int wx = (int) Math.floor(wx0 + si * sample), wz = (int) Math.floor(wz0 + sj * sample);
 				rgb = DhGroundLook.scale(rgb, (int) Math.round(100 + 6 * DhGroundMeshMath.hash(wx, wz)));
+				if (art && look.lift > 0 && truth == 0 && (kind == DhGroundColours.SNOW || kind == DhGroundColours.GROUND && "SNOW".equals(look.material))) rgb = DhGroundPalette.snowyWoods(rgb, wx, wz);
 				if (art && kind < DhGroundColours.WATER) rgb = DhGroundPalette.varied(rgb, wx, wz, kind == DhGroundColours.GROUND && look.lift > 0, kind == DhGroundColours.SNOW || "SNOW".equals(look.material));
 				// (NativeImage is ABGR. The ground's alpha: its baked hill shade, PL-025 §8 ⑦; the water's alpha: what the server
 				// called it, land 255, water 0, for /radar_farmesh debug 3 only)

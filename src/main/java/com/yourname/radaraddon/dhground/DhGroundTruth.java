@@ -22,6 +22,13 @@ public final class DhGroundTruth {
 	}
 
 	public static final long BUDGET_NS = 500_000;
+	/** Samples read a tick at the most (Fable 11-24: 68 ms in one tick with the time looked at between rows): a hard cap. */
+	public static final int SAMPLES_TICK = 1536;
+	static int samplesTick;
+	/** The last TIMES ticks' time spent (ns), for the 99th percentile. */
+	private static final int TIMES = 1200;
+	private static final long[] times = new long[TIMES];
+	private static int timesAt, timesHad;
 	/** This tick's time spent, all ticks', the ticks that spent any, the most one tick spent (ns). */
 	static long spentTick, spentAll, ticks, longest;
 	/** Samples read, tiles that gained truth, tiles sent again with it, tiles over the budget left for later. */
@@ -29,15 +36,27 @@ public final class DhGroundTruth {
 
 	static void tickStart() {
 		if (spentTick > 0) {
+			times[timesAt] = spentTick;
+			timesAt = (timesAt + 1) % TIMES;
+			timesHad = Math.min(TIMES, timesHad + 1);
 			ticks++;
 			spentAll += spentTick;
 			longest = Math.max(longest, spentTick);
 		}
 		spentTick = 0;
+		samplesTick = 0;
+	}
+
+	/** The 99th percentile of the last ticks' time that read any (ns). */
+	static long p99() {
+		if (timesHad == 0) return 0;
+		long[] a = java.util.Arrays.copyOf(times, timesHad);
+		java.util.Arrays.sort(a);
+		return a[Math.min(timesHad - 1, (int) Math.floor(timesHad * 0.99))];
 	}
 
 	static boolean budget() {
-		return spentTick < BUDGET_NS;
+		return spentTick < BUDGET_NS && samplesTick < SAMPLES_TICK;
 	}
 
 	/** Whether any of tile `key`'s area lies within `r` blocks (square) of (x, z). */
@@ -70,9 +89,10 @@ public final class DhGroundTruth {
 				}
 				if (chunk == null) continue;
 				samples++;
+				samplesTick++;
 				out[si * side + sj] = sample(level, chunk, at, x, z, sea);
 			}
-			if (spentTick + System.nanoTime() - t0 >= BUDGET_NS) {
+			if (spentTick + System.nanoTime() - t0 >= BUDGET_NS || samplesTick >= SAMPLES_TICK) {
 				// (over the budget part way: what was read is kept, the rest waits; counted)
 				spentTick += System.nanoTime() - t0;
 				deferred++;

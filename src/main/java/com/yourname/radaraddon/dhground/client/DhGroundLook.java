@@ -59,7 +59,9 @@ public final class DhGroundLook {
 
 	private static DhGroundLook by0(Biome biome, net.minecraft.core.Holder<Biome> h, int water) {
 		boolean sea = h != null && (h.is(net.minecraft.tags.BiomeTags.IS_OCEAN) || h.is(net.minecraft.tags.BiomeTags.IS_RIVER));
-		if (biome.getBaseTemperature() < 0.15f && !sea) return new DhGroundLook(0xF0F5F5, "SNOW", 0, water);
+		// (Fable 11-24: snowy woods are spruce on snow, not a white sheet: lift as woods, the mesh draws dark crowns on the snow)
+		boolean woods = h != null && (h.is(net.minecraft.tags.BiomeTags.IS_FOREST) || h.is(net.minecraft.tags.BiomeTags.IS_TAIGA) || h.is(net.minecraft.tags.BiomeTags.IS_JUNGLE));
+		if (biome.getBaseTemperature() < 0.15f && !sea) return new DhGroundLook(0xF0F5F5, "SNOW", woods ? 4 : 0, water);
 		if (h == null) return new DhGroundLook(scale(biome.getGrassColor(0, 0), 100), "GRASS", 0, water);
 		if (h.is(net.minecraft.tags.BiomeTags.IS_BEACH) || h.is(net.minecraftforge.common.Tags.Biomes.IS_DESERT)) return new DhGroundLook(0xDBD3A0, "SAND", 0, water);
 		if (h.is(net.minecraft.tags.BiomeTags.IS_BADLANDS)) return new DhGroundLook(0xBE6621, "TERRACOTTA", 0, water);

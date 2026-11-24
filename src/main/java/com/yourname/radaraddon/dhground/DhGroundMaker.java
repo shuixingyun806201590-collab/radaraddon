@@ -139,18 +139,25 @@ public final class DhGroundMaker {
 			double y = DhGroundColours.height(t, fx, fz);
 			double wx = x0 + (si + 0.5) * step, wz = z0 + (sj + 0.5) * step;
 			at2.set((int) Math.floor(wx), (int) Math.floor(y) + 1, (int) Math.floor(wz));
-			if (!b.coldEnoughToSnow(at2)) continue;
+			Holder<Biome> h = biomes.getHolder(ids[k]).orElse(null);
+			double slope = 0;
+			if (kinds[k] == DhGroundColours.STONE) {
+				double gx = (DhGroundColours.height(t, fx + half, fz) - DhGroundColours.height(t, fx - half, fz)) / step;
+				double gz = (DhGroundColours.height(t, fx, fz + half) - DhGroundColours.height(t, fx, fz - half)) / step;
+				slope = Math.sqrt(gx * gx + gz * gz);
+			}
+			if (!b.coldEnoughToSnow(at2)) {
+				// (Fable 11-24, truth6: woods' slopes drawn as stone: in woods rock only past 2 as where it snows)
+				boolean woods = h != null && (h.is(net.minecraft.tags.BiomeTags.IS_FOREST) || h.is(net.minecraft.tags.BiomeTags.IS_TAIGA) || h.is(net.minecraft.tags.BiomeTags.IS_JUNGLE));
+				if (woods && kinds[k] == DhGroundColours.STONE && slope <= 2.0) kinds[k] = DhGroundColours.GROUND;
+				continue;
+			}
 			// (r13, Fable: a snowy beach is snow over sand, a white rim, not a sand one)
 			if (kinds[k] == DhGroundColours.SAND) {
 				kinds[k] = DhGroundColours.SNOW;
 				continue;
 			}
-			if (kinds[k] == DhGroundColours.STONE) {
-				double gx = (DhGroundColours.height(t, fx + half, fz) - DhGroundColours.height(t, fx - half, fz)) / step;
-				double gz = (DhGroundColours.height(t, fx, fz + half) - DhGroundColours.height(t, fx, fz - half)) / step;
-				if (Math.sqrt(gx * gx + gz * gz) > 2.0) continue;
-			}
-			Holder<Biome> h = biomes.getHolder(ids[k]).orElse(null);
+			if (kinds[k] == DhGroundColours.STONE && slope > 2.0) continue;
 			boolean mountain = h != null && (h.is(net.minecraftforge.common.Tags.Biomes.IS_SLOPE) || h.is(net.minecraftforge.common.Tags.Biomes.IS_PEAK));
 			kinds[k] = mountain && rock(wx, wz) ? DhGroundColours.STONE : DhGroundColours.SNOW;
 		}
