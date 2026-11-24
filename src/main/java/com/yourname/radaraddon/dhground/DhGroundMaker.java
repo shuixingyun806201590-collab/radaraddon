@@ -373,25 +373,46 @@ public final class DhGroundMaker {
 	 * two at a time, then to the block; the first solid from the top is the ground (a cave under it does not matter, one over
 	 * the guess is not reached from below). None in that span: on down, at most 64 more; then the guess.
 	 */
+	/** The generator's cell height (vanilla interpolates the density linearly between y a multiple of it over the floor). */
+	private static final int CELL_Y = 8;
+
+	private static double density(DensityFunction f, int x, int y, int z) {
+		return f.compute(new DensityFunction.SinglePointContext(x, y, z));
+	}
+
 	private int scan(DensityFunction f, int x, int z, int from) {
-		// (profile2b: about 2.4 times the tile's cost looking from 40 over, two at a time. The ground is mostly 0-13 over the guess:
-		// first 24 over; solid there (a jagged peak): up, 4 at a time, to 64 over; else down 4 at a time; then to the block)
+		// (profile2b: the ground is mostly 0-13 over the guess. hacc_on 11-24: sample p95 3.0 against the generator with the
+		// density asked a block at a time: vanilla asks it at cell corners (y a multiple of 8 over the floor) and interpolates
+		// between, the column's blocks by that line. Now the same up and down the column: 8 at a time, then where the line
+		// between the last solid and the first open corner crosses 0)
 		int hiCap = Math.min(maxY - 1, from + 64), floor = Math.max(minY + BOTTOM, from - 72);
-		int y = Math.min(hiCap, from + 24);
-		if (solid(f, x, y, z)) {
-			while (y + 4 <= hiCap && solid(f, x, y + 4, z)) y += 4;
-			// (the top solid between y and y + 4)
-			for (int k = Math.min(hiCap, y + 3); k > y; k--) if (solid(f, x, k, z)) return k;
-			return y;
-		}
-		for (y -= 4; y >= floor; y -= 4) {
-			if (solid(f, x, y, z)) {
-				for (int k = y + 3; k > y; k--) if (solid(f, x, k, z)) return k;
-				return y;
+		int y = minY + Math.floorDiv(Math.min(hiCap, from + 24) - minY, CELL_Y) * CELL_Y;
+		double d = density(f, x, y, z);
+		if (d > 0) {
+			while (y + CELL_Y <= hiCap) {
+				double up = density(f, x, y + CELL_Y, z);
+				if (up <= 0) return cross(y, d, up, hiCap);
+				y += CELL_Y;
+				d = up;
 			}
+			return Math.min(hiCap, y);
+		}
+		double open = d;
+		for (y -= CELL_Y; y >= floor; y -= CELL_Y) {
+			double here = density(f, x, y, z);
+			if (here > 0) return cross(y, here, open, hiCap);
+			open = here;
 		}
 		return from;
 	}
+
+	/** The top solid block between corner y (density solid > 0) and y + CELL_Y (open <= 0), the line between them as vanilla's. */
+	static int cross(int y, double solid, double open, int cap) {
+		double t = solid / (solid - open);
+		int top = y + (int) Math.ceil(CELL_Y * t) - 1;
+		return Math.min(cap, Math.max(y, Math.min(y + CELL_Y - 1, top)));
+	}
+
 
 	private static boolean solid(DensityFunction f, int x, int y, int z) {
 		return f.compute(new DensityFunction.SinglePointContext(x, y, z)) > 0;
