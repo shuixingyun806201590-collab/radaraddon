@@ -24,7 +24,6 @@
 
 ## 无效试法
 - 把带宽从 128 加到 256 救整条路由混合：>8 的对数几乎不变（2812）。浮壳是每列按 t 混合两条密度剖面产生的两层地面，和带宽无关。
-- 逐列 `getBaseHeight` 取 1600² 高度：太慢（>8 分钟一个变体）；按区块 `fill_from_noise` 约 70 秒。
 - 测试驱动里 `/datapack enable` 或 `setDataConfiguration` 后直接停服：没写进 `level.dat`。
 
 ## TERR-1（11-23）：只包输入量 continents / erosion / offset
