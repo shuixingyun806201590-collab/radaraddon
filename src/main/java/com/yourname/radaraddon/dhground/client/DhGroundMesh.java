@@ -53,6 +53,8 @@ import org.lwjgl.opengl.GL11;
 public final class DhGroundMesh {
 	/** Tiles had; read by the filling thread too (⑥ Fable 11-23: the render thread hands a tier over, it does not gather it). */
 	private static final Map<Long, DhGroundTile> HAVE = new java.util.concurrent.ConcurrentHashMap<>();
+	/** Tiles let go whose colour block waits for their tier's buffer to be replaced (render thread). */
+	private static final Set<Long> RELEASE_LATER = new HashSet<>();
 	/** HAVE's keys, readable from the drawn-tiles thread as they change (Fable 11-23: no copy on the render thread). */
 	private static final Set<Long> HAVE_KEYS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	private static final Map<Long, Long> ASKED = new HashMap<>();
@@ -186,7 +188,12 @@ public final class DhGroundMesh {
 			if (now.contains(e.getKey()) || above.contains(e.getKey()) || drawn.contains(e.getKey())) continue;
 			pruned++;
 			HAVE_KEYS.remove(e.getKey());
-			DhGroundMeshColours.release(e.getKey());
+			// (Fable 11-24, "same input, same picture": a tile still in its tier's buffer on the GPU keeps its colour block until
+			// that buffer is replaced; given back at once, the block went to another tile and the old buffer drew this place in
+			// that tile's colours till the swap, a near tile showing one of two looks by when the picture was taken)
+			Set<Long> inLive = LIVE_KEYS[DhGroundTile.keyTier(e.getKey())];
+			if (inLive != null && inLive.contains(e.getKey())) RELEASE_LATER.add(e.getKey());
+			else DhGroundMeshColours.release(e.getKey());
 			DIRTY[DhGroundTile.keyTier(e.getKey())] = true;
 			it.remove();
 		}
@@ -254,14 +261,15 @@ public final class DhGroundMesh {
 				lateDropped++;
 				continue;
 			}
+			// (its colours into the tier's texture first, then had: a tier filled in between never finds it without its block)
+			RELEASE_LATER.remove(key);
+			if (level != null) DhGroundMeshColours.put(t, level.registryAccess().registryOrThrow(Registries.BIOME), LOOKS, low() && t.tier <= from + 2, HAVE::containsKey);
 			HAVE.put(key, t);
 			HAVE_KEYS.add(key);
 			CAME.put(key, System.nanoTime());
 			DIRTY[t.tier] = true;
 			// (the next finer tier's edge meets this one's tiles: DhGroundMeshBand)
 			if (t.tier > 0) DIRTY[t.tier - 1] = true;
-			// (its colours into the tier's texture now: they need no rebuilt buffer)
-			if (level != null) DhGroundMeshColours.put(t, level.registryAccess().registryOrThrow(Registries.BIOME), LOOKS, low() && t.tier <= from + 2, HAVE::containsKey);
 		}
 		redrawSoon = true;
 	}
@@ -724,6 +732,13 @@ public final class DhGroundMesh {
 					if (came != null) LAT[latN++ % LAT_KEPT] = seen - came;
 				}
 				LIVE_KEYS[t] = nowLive;
+				// (colour blocks of tiles gone from this tier, kept while its old buffer drew them, given back now)
+				for (Iterator<Long> it = RELEASE_LATER.iterator(); it.hasNext(); ) {
+					long k = it.next();
+					if (DhGroundTile.keyTier(k) != t || nowLive.contains(k)) continue;
+					it.remove();
+					if (!HAVE.containsKey(k)) DhGroundMeshColours.release(k);
+				}
 				// (tiles waiting for this tier's to be live may leave now)
 				redrawSoon = true;
 				VERTICES[t] = vertices;
@@ -812,6 +827,7 @@ public final class DhGroundMesh {
 		java.util.Arrays.fill(BUILDING, false);
 		HAVE.clear();
 		HAVE_KEYS.clear();
+		RELEASE_LATER.clear();
 		ASKED.clear();
 		wanted = new HashSet<>();
 		split = new HashSet<>();
