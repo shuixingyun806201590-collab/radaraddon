@@ -24,7 +24,8 @@ for d in sys.argv[1:]:
         for k in ('all', lab, '%s t%s' % (lab, t), 'all t%s' % t):
             g[k]['mesh-gen'].append(float(mesh) - int(gen))
             g[k]['sample-gen_mid'].append(int(samp) - int(gm))
-            if real != '-': g[k]['mesh-real'].append(float(mesh) - (int(real) - 1))
+            # (ChunkAccess.getHeight is the top block itself; NO_LEAVES counts water, so columns under the sea are left out)
+            if real != '-' and int(gen) >= int(sea) - 1: g[k]['mesh-real'].append(float(mesh) - int(real))
     for k in sorted(g, key=lambda k: (k.split()[0] != 'all', k)):
         print('  %-14s' % k)
         for m in ('mesh-gen', 'sample-gen_mid', 'mesh-real'):

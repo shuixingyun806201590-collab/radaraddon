@@ -1201,8 +1201,13 @@ public final class FmTest {
 			f.setAccessible(true);
 			java.util.Map<Long, com.yourname.radaraddon.dhground.DhGroundTile> have = (java.util.Map<Long, com.yourname.radaraddon.dhground.DhGroundTile>) f.get(null);
 			int px = mc.player.getBlockX(), pz = mc.player.getBlockZ(), n = 0;
-			for (int dx = -1440; dx <= 1440; dx += 96) for (int dz = -1440; dz <= 1440; dz += 96) {
-				int x = px + dx, z = pz + dz;
+			// (and every 8 blocks within 112, the loaded chunks, as <label>_near: the real tops there)
+			java.util.List<int[]> cols = new java.util.ArrayList<>();
+			for (int dx = -1440; dx <= 1440; dx += 96) for (int dz = -1440; dz <= 1440; dz += 96) cols.add(new int[] {px + dx, pz + dz, 0});
+			for (int dx = -112; dx <= 112; dx += 8) for (int dz = -112; dz <= 112; dz += 8) cols.add(new int[] {px + dx, pz + dz, 1});
+			for (int[] col : cols) {
+				int x = col[0], z = col[1];
+				String lab = col[2] == 1 ? label + "_near" : label;
 				for (int t = 0; t < com.yourname.radaraddon.dhground.DhGroundTile.TIERS; t++) {
 					int size = com.yourname.radaraddon.dhground.DhGroundTile.size(t), tx = Math.floorDiv(x, size), tz = Math.floorDiv(z, size);
 					var tile = have.get(com.yourname.radaraddon.dhground.DhGroundTile.key(t, tx, tz));
@@ -1219,7 +1224,7 @@ public final class FmTest {
 						var ch = lvl.getChunkSource().getChunkNow(fx2 >> 4, fz2 >> 4);
 						return ch == null ? null : ch.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, fx2 & 15, fz2 & 15);
 					}).join();
-					say(String.format("HACC %s %d %d t%d cell %d mesh %.1f sample %d at %d %d gen %d gen_mid %d real %s sea %d", label, x, z, t, cell, mh, sh, mx, mz, gc, gm, real == null ? "-" : real.toString(), mc.level.getSeaLevel()));
+					say(String.format("HACC %s %d %d t%d cell %d mesh %.1f sample %d at %d %d gen %d gen_mid %d real %s sea %d", lab, x, z, t, cell, mh, sh, mx, mz, gc, gm, real == null ? "-" : real.toString(), mc.level.getSeaLevel()));
 					n++;
 					break;
 				}
