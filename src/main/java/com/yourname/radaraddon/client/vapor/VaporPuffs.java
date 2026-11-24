@@ -41,15 +41,23 @@ final class VaporPuffs {
 	 * as the ship. Only the curtain behind the trailing edge is left in the air.
 	 */
 	private static final byte[] owner = new byte[CAP];
+	/**
+	 * Height of a puff in its cloud, 0 (bottom) .. 1 (top). User 11-24 on the first BSL fix: "感觉bsl光影下云变成了雾" — flat grey
+	 * haze. A cumulus-like cloud is lit on top and darker underneath; drawn strongly under a pack, faintly without.
+	 */
+	private static final float[] shade = new float[CAP];
+	private static int last = -1;
 	static final int SLOTS = 64;
 	/**
 	 * Under a shader pack (user 11-24 BSL recording: the cloud tuned without a pack became a glowing, opaque white ball): BSL
 	 * lights and blooms the vapour, so it is drawn darker, more transparent and with half the puffs (a little larger to keep the
 	 * coverage).
 	 */
-	static final float PACK_BRIGHT = .68f, PACK_ALPHA = .55f, PACK_SIZE = 1.15f;
+	static final float PACK_BRIGHT = .8f, PACK_ALPHA = .85f, PACK_SIZE = .9f;
 	/** Under a pack, red / green relative to blue: BSL lights the vapour with its warm sun, which turned it yellow; vapour stays white. */
 	static final float PACK_R = .84f, PACK_G = .91f;
+	/** Under a pack: radius fraction of a puff's solid core. */
+	static final double CORE = .55;
 	private static final double[][] FRAMES = new double[SLOTS][12];
 	private static final boolean[] FRAME_OK = new boolean[SLOTS];
 	private static int count;
@@ -80,6 +88,8 @@ final class VaporPuffs {
 			float lifeSeconds, float s0, float s1, float a, float lit, int k, int slot) {
 		int i = count < CAP ? count++ : RNG.nextInt(CAP);
 		owner[i] = (byte) slot;
+		shade[i] = .6f;
+		last = i;
 		x[i] = px; y[i] = py; z[i] = pz; vx[i] = dvx; vy[i] = dvy; vz[i] = dvz; ex[i] = sx; ey[i] = sy; ez[i] = sz;
 		birth[i] = birthTick; life[i] = lifeSeconds; size0[i] = s0; size1[i] = s1; alpha[i] = a; light[i] = lit; kind[i] = (byte) k;
 	}
@@ -92,7 +102,7 @@ final class VaporPuffs {
 			x[i] = x[last]; y[i] = y[last]; z[i] = z[last]; vx[i] = vx[last]; vy[i] = vy[last]; vz[i] = vz[last];
 			ex[i] = ex[last]; ey[i] = ey[last]; ez[i] = ez[last];
 			birth[i] = birth[last]; life[i] = life[last]; size0[i] = size0[last]; size1[i] = size1[last];
-			alpha[i] = alpha[last]; light[i] = light[last]; kind[i] = kind[last]; owner[i] = owner[last];
+			alpha[i] = alpha[last]; light[i] = light[last]; kind[i] = kind[last]; owner[i] = owner[last]; shade[i] = shade[last];
 			i--;
 		}
 	}
@@ -105,6 +115,11 @@ final class VaporPuffs {
 	}
 
 	static void clearFrames() { java.util.Arrays.fill(FRAME_OK, false); }
+
+	/** Sets the cloud height (0 bottom .. 1 top) of the puff added last. */
+	static void shadeLast(float h) {
+		if (last >= 0) shade[last] = Math.max(0, Math.min(1, h));
+	}
 
 	/** The aircraft in {@code slot} is gone: its riding puffs go too (the slot may be reused). */
 	static void drop(int slot) {
@@ -144,7 +159,6 @@ final class VaporPuffs {
 				if (age < 0 || age >= life[i]) continue;
 				double f = age / life[i];
 				// fade in over the first 8 %, out with the rest (evaporation), grow from size0 to size1
-				if (pack && (i & 1) == 1) continue;
 				double a = alpha[i] * gain * Math.min(1, f / .08) * (1 - f) * (1 - f) * (pack ? PACK_ALPHA : 1);
 				if (a < .004) continue;
 				double s = (size0[i] + (size1[i] - size0[i]) * Math.sqrt(f)) * (pack ? PACK_SIZE : 1);
@@ -166,7 +180,8 @@ final class VaporPuffs {
 				drawn++;
 				if (o >= 0) drawnRiding++;
 				// older vapour a touch greyer: thinner, less light scattered back
-				float l = light[i] * (float) (1 - .12 * f) * (pack ? PACK_BRIGHT : 1f);
+				float sh = shade[i];
+				float l = light[i] * (float) (1 - .12 * f) * (pack ? PACK_BRIGHT * (.66f + .44f * sh) : .92f + .08f * sh);
 				int r = (int) (246 * l * (pack ? PACK_R : 1f)), g = (int) (249 * l * (pack ? PACK_G : 1f)), b = Math.min(255, (int) (255 * l));
 				int al = (int) (255 * Math.min(1, a));
 				double ax, ay, az, bx, by, bz;
@@ -185,13 +200,30 @@ final class VaporPuffs {
 					bx = ux * c - rx * sn; by = uy * c - ry * sn; bz = uz * c - rz * sn;
 				}
 				if (pack) {
-					// fan: centre opaque, six rim points clear
+					// two rings: a solid core (to 55 % of the radius, nearly the centre's opacity) and a quick fade to a clear rim, so the
+					// cloud keeps an outline instead of a haze; the puff's upper side a little brighter than its lower side
+					int ai = (int) (al * .78f);
+					double sl = Math.max(1e-6, s);
 					for (int k = 0; k < 6; k++) {
 						double t0 = k * Math.PI / 3, t1 = (k + 1) * Math.PI / 3;
 						double c0 = Math.cos(t0), s0 = Math.sin(t0), c1 = Math.cos(t1), s1 = Math.sin(t1);
+						double ix0 = (ax * c0 + bx * s0) * CORE, iy0 = (ay * c0 + by * s0) * CORE, iz0 = (az * c0 + bz * s0) * CORE;
+						double ix1 = (ax * c1 + bx * s1) * CORE, iy1 = (ay * c1 + by * s1) * CORE, iz1 = (az * c1 + bz * s1) * CORE;
+						float k0 = (float) (1 + .14 * Math.max(-1, Math.min(1, iy0 / (sl * CORE)))), k1 = (float) (1 + .14 * Math.max(-1, Math.min(1, iy1 / (sl * CORE))));
+						int r0 = Math.min(255, (int) (r * k0)), g0 = Math.min(255, (int) (g * k0)), b0 = Math.min(255, (int) (b * k0));
+						int r1 = Math.min(255, (int) (r * k1)), g1 = Math.min(255, (int) (g * k1)), b1 = Math.min(255, (int) (b * k1));
 						out.vertex(mat, (float) px, (float) py, (float) pz).color(r, g, b, al).endVertex();
-						out.vertex(mat, (float) (px + ax * c0 + bx * s0), (float) (py + ay * c0 + by * s0), (float) (pz + az * c0 + bz * s0)).color(r, g, b, 0).endVertex();
-						out.vertex(mat, (float) (px + ax * c1 + bx * s1), (float) (py + ay * c1 + by * s1), (float) (pz + az * c1 + bz * s1)).color(r, g, b, 0).endVertex();
+						out.vertex(mat, (float) (px + ix0), (float) (py + iy0), (float) (pz + iz0)).color(r0, g0, b0, ai).endVertex();
+						out.vertex(mat, (float) (px + ix1), (float) (py + iy1), (float) (pz + iz1)).color(r1, g1, b1, ai).endVertex();
+						// core edge -> clear rim
+						double ox0 = px + ax * c0 + bx * s0, oy0 = py + ay * c0 + by * s0, oz0 = pz + az * c0 + bz * s0;
+						double ox1 = px + ax * c1 + bx * s1, oy1 = py + ay * c1 + by * s1, oz1 = pz + az * c1 + bz * s1;
+						out.vertex(mat, (float) (px + ix0), (float) (py + iy0), (float) (pz + iz0)).color(r0, g0, b0, ai).endVertex();
+						out.vertex(mat, (float) ox0, (float) oy0, (float) oz0).color(r0, g0, b0, 0).endVertex();
+						out.vertex(mat, (float) ox1, (float) oy1, (float) oz1).color(r1, g1, b1, 0).endVertex();
+						out.vertex(mat, (float) (px + ix0), (float) (py + iy0), (float) (pz + iz0)).color(r0, g0, b0, ai).endVertex();
+						out.vertex(mat, (float) ox1, (float) oy1, (float) oz1).color(r1, g1, b1, 0).endVertex();
+						out.vertex(mat, (float) (px + ix1), (float) (py + iy1), (float) (pz + iz1)).color(r1, g1, b1, ai).endVertex();
 					}
 				} else {
 					out.vertex(mat, (float) (px - ax - bx), (float) (py - ay - by), (float) (pz - az - bz)).uv(0, 1).color(r, g, b, al).endVertex();
