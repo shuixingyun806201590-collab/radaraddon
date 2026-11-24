@@ -1,10 +1,10 @@
 {
-  "credit": "TKG-1 M256-style breech, own geometry on CBC: Modern Warfare's steel medium-breech texture (CC BY-NC-SA, see textures/block/tank_gun/cbcms/ATTRIBUTION.md)",
+  "credit": "TKG-1 M256-style breech, own geometry; texture cut 1:1 from CBC: Modern Warfare's steel medium breech (CC BY-NC-SA, see textures/block/tank_gun/cbcms/ATTRIBUTION.md)",
   "parent": "minecraft:block/block",
   "render_type": "minecraft:cutout",
   "textures": {
-    "mb": "radaraddon:block/tank_gun/cbcms/steel_medium_breech",
-    "particle": "radaraddon:block/tank_gun/cbcms/steel_medium_breech"
+    "mb": "radaraddon:block/tank_gun/tank_gun_breech",
+    "particle": "radaraddon:block/tank_gun/tank_gun_breech"
   },
   "elements": [
     {
@@ -23,55 +23,55 @@
         "north": {
           "texture": "#mb",
           "uv": [
-            0.5,
-            0.5,
-            3.5,
-            6.5
+            5.0625,
+            0.875,
+            5.5625,
+            1.125
           ]
         },
         "south": {
           "texture": "#mb",
           "uv": [
-            4.5,
-            1,
-            7.5,
-            5
+            5.5625,
+            0.875,
+            6.0625,
+            1.125
           ]
         },
         "east": {
           "texture": "#mb",
           "uv": [
-            7.5,
-            8,
-            10.25,
-            12.5
+            6.0625,
+            0.875,
+            6.75,
+            1.125
           ]
         },
         "west": {
           "texture": "#mb",
           "uv": [
-            7.5,
-            8,
-            10.25,
-            12.5
+            6.75,
+            0.875,
+            7.4375,
+            1.125
           ]
         },
         "up": {
           "texture": "#mb",
           "uv": [
-            0.5,
-            0.5,
-            3.5,
-            6.5
+            7.4375,
+            0.875,
+            7.9375,
+            1.5625
           ]
         },
         "down": {
           "texture": "#mb",
           "uv": [
-            0.5,
-            0.5,
-            3.5,
-            6.5
+            7.9375,
+            0.875,
+            8.4375,
+            1.5625
           ]
         }
       }
