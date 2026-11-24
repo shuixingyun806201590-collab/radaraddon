@@ -328,16 +328,16 @@ public final class ContinentGuideBuilder {
 				at *= 0.9; cx = c0x + dx0 * at; cz = c0z + dz0 * at;
 			}
 			double ax = -dz0, az = dx0;                              // the range runs across that end
-			double[] rr = new double[n];
+			double[] rd = new double[n];
 			final double fcx = cx, fcz = cz, flen = len, fhalf = half;
 			IntStream.range(0, n).parallel().forEach(i -> {
 				double px = g.cx(i) - fcx, pz = g.cz(i) - fcz;
 				double u = px * ax + pz * az, v = px * dx0 + pz * dz0;
 				double cu = Math.max(-flen / 2, Math.min(flen / 2, u));
 				double d = Math.hypot(u - cu, v);                      // distance to the crest line
-				rr[i] = d;
+				rd[i] = d;
 			});
-			double[] rw = g.warp(rng, rr, 600, 2500);
+			double[] rw = g.warp(rng, rd, 600, 2500);
 			double[] rough = g.fbm(rng, 1800, 3);
 			for (int i = 0; i < n; i++) {
 				double w = fhalf * (0.8 + 0.4 * (0.5 + 0.5 * rough[i]));
