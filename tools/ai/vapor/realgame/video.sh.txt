@@ -1,0 +1,13 @@
+#!/bin/bash
+# VAPOR container video: one run under Xvfb :77 recorded by ffmpeg x11grab; start time logged for cutting by SEG lines
+R=$1; G=$R/client/game; V=$R/video; mkdir -p $V; rm -f $V/screen.mkv
+rm -rf $G/saves/vapor && cp -r $R/world-vapor $G/saves/vapor && rm -f $G/saves/vapor/session.lock
+rm -rf $G/screenshots $G/vapor-vs.log $G/config/radaraddon-vapor-client.toml
+export JAVA_TOOL_OPTIONS=
+Xvfb :77 -screen 0 1280x720x24 -nolisten tcp > $V/xvfb.log 2>&1 &
+XP=$!; sleep 2; export DISPLAY=:77
+ffmpeg -hide_banner -loglevel warning -f x11grab -framerate 20 -video_size 1280x720 -i :77 -c:v libx264 -preset ultrafast -crf 22 $V/screen.mkv > $V/ffmpeg.log 2>&1 &
+FP=$!; date +%s.%N > $V/start.txt
+cd $G && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout 600 bash $R/client/launch-vs.sh > $R/run.out 2>&1
+kill -INT $FP; sleep 3; kill $XP 2>/dev/null
+echo video-done
