@@ -15,3 +15,4 @@
 
 ## 遗留
 - 完全无票的区块，在高速实体自身 tick 内仍会得到替身。非本模组调用方的清单由 who-asks 计数给出，AIRC 另开任务卡。
+- 待清理（读码推断）：185cc094a 之后，RiderChunkGate 中 NEAR、NEAR_SHIP、HOT、fastNow 的放行用途，以及 offThread / offThreadShut 的"按位置不答"用途，可能已经没有读者（fastPlayers 状态、MixinEntityRiderNoSyncChunk 仍在读部分字段）。清理前先 grep 每个字段的全部读者，并跑 VSPEED-2 场景对照。
