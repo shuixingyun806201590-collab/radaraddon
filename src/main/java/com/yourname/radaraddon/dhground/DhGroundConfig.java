@@ -13,7 +13,7 @@ public final class DhGroundConfig {
 	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS, MESH_PLANET_KM, MESH_CLOUD_Y, MESH_DISK_MB;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD, CONFIG_VERSION;
 	private static final ForgeConfigSpec.ConfigValue<String> MESH_WITH_SHADERS, MESH_SHADER_CLOUDS;
-	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4, MESH_CLIMATE_LERP, MESH_CLIMATE_CHECK, MESH_CORNER_CURVE;
+	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4, MESH_CLIMATE_LERP, MESH_CLIMATE_CHECK, MESH_CORNER_CURVE, MESH_ART_LIGHT;
 	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION, MESH_SHADER_CONTRAST, MESH_SHADER_WARMTH, MESH_SHADER_SUN, MESH_SHADER_SKY, MESH_SHADER_FLOOR;
 	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM, MESH_FADE_SECONDS;
 
@@ -61,6 +61,7 @@ public final class DhGroundConfig {
 		MESH_FADE_SECONDS = b.comment("FAR-MESH (user 11-24: coarse then fine must not be seen): a tile just come grows from the coarser surface and colour into its own over this many seconds (0: at once).").defineInRange("meshFadeSeconds", 1.0, 0.0, 5.0);
 		MESH_ART_SKY = b.comment("FAR-MESH meshArt (Fable 11-24 r6): a light grade over the whole sky, drawn over the vanilla sky (which is untouched): bluer-green, less saturated, paler low down, a little deeper overhead; weaker at sunrise / sunset (the glow kept). Only with meshArt, in the overworld, without a shader pack.").define("meshArtSky", true);
 		MESH_ART_CLOUD_SHADOWS = b.comment("FAR-MESH meshArt (Fable 11-24 E): soft shadows of clouds, 2-4 km, drifting slowly, on the far ground (a made-up pattern, not the sky's clouds); none in rain. Only with meshArt, without a shader pack.").define("meshArtCloudShadows", true);
+		MESH_ART_LIGHT = b.comment("FAR-MESH meshArt (Fable 11-24 item 2, not yet seen in a game): the land lit by the frame's own sun or moon and the sky's light (dark at night, warm low sun), not a sun fixed in the south-east.").define("meshArtLight", false);
 		MESH_CLOUDS = b.comment("FAR-MESH ⑩: a far cloud layer of our own past vanilla's clouds out to the mesh's edge (a made-up pattern, drifting, gone into the haze far off). Vanilla's clouds untouched. Off by default until tried. Only with meshArt, without a shader pack.").define("meshClouds", false);
 		MESH_CLOUD_Y = b.comment("FAR-MESH ⑩: the far cloud layer's height (vanilla's clouds are at 192).").defineInRange("meshCloudY", 192, 0, 2000);
 		MESH_SHADER_DIAG = b.comment("FAR-MESH with a shader pack, after: every 4 s read the picture back and log what the mesh covers and which depths are far (bench evidence; stalls the GPU). Off by default.").define("meshShaderDiag", false);
@@ -172,6 +173,10 @@ public final class DhGroundConfig {
 
 	public static boolean meshArt() {
 		return on(MESH_ART, true);
+	}
+
+	public static boolean meshArtLight() {
+		return on(MESH_ART_LIGHT, false);
 	}
 
 	public static boolean meshClouds() {

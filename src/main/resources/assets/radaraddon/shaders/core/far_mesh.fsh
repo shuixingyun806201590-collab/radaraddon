@@ -20,6 +20,9 @@ uniform float FarMode;
 // ground desaturated by (1 - T)^FarHaze.y and gone over into FarHazeColor (the horizon's sky, paler); the sea paler at grazing
 // angles; colour edges softer far off. Without a pack only (FarMode 0)
 uniform float FarArt;
+// meshArtLight (Fable 11-24 item 2): FarLight.x 1 on; the land lit by the frame's own sun / moon (SunDir, view space; SunColour)
+// and the sky's light (FarLight.yzw: its colour times its brightness), not the baked light of a sun fixed in the south-east
+uniform vec4 FarLight;
 uniform vec2 FarHaze;
 // (r10, Fable: haze thick low down: density exp(-y / H) over the sea, FarHazeH = (camera's height over the sea, H); FarHaze.x
 // the length at the sea; T the analytic integral along the ray)
@@ -89,6 +92,16 @@ void main() {
         float fa = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
         fragColor = vec4(mix(lit, sky, fa * fa * (3.0 - 2.0 * fa)), 1.0);
         return;
+    }
+    if (FarArt > 0.5 && FarLight.x > 0.5 && !water) {
+        // (near flat tiers: by their own normal; the far smooth ones keep their baked shade's relief, as a share of its flat value)
+        vec3 n = normalize(normalV), up = normalize(upV);
+        float flat = max(dot(up, SunDir), 0.0);
+        vec3 lit = FarLight.yzw + SunColour * max(dot(n, SunDir), 0.0);
+        vec3 litFlat = FarLight.yzw + SunColour * flat;
+        vec3 dyn = mix(lit, litFlat * (texel.a / 0.93), vertexColor.g);
+        light = dot(dyn, vec3(0.2126, 0.7152, 0.0722));
+        colour *= dyn / max(light, 1e-3);
     }
     vec3 ground = colour * light;
     if (FarArt > 0.5 && FarMode < 0.5) {

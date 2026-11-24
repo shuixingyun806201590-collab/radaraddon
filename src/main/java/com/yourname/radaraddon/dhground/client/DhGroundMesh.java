@@ -60,6 +60,34 @@ public final class DhGroundMesh {
 	static final java.util.concurrent.ConcurrentHashMap<Long, Integer> FIRST_LIVE = new java.util.concurrent.ConcurrentHashMap<>();
 	private static final int[] LIVE_AT = new int[DhGroundTile.TIERS];
 
+	/**
+	 * meshArtLight (Fable 11-24 item 2): the frame's sun (or moon, below the horizon) in view space, its colour by its height
+	 * (warm and weaker low, none under the horizon but the moon's little blue) and the rain; the sky's light the fog's colour
+	 * times the vanilla sky's brightness. Noon on flat land comes to about 1, as the baked light's 0.93 to 1.
+	 */
+	private static void artLight(ShaderInstance shader, RenderLevelStageEvent e, float[] fog, float dry) {
+		float partial = e.getPartialTick();
+		double th = 2 * Math.PI * level.getTimeOfDay(partial);
+		float up = (float) Math.cos(th);
+		org.joml.Vector3f dir = new org.joml.Vector3f((float) -Math.sin(th), up, 0f);
+		boolean moon = up < -0.05f;
+		if (moon) dir.negate();
+		new Matrix4f(e.getPoseStack().last().pose()).transformDirection(dir).normalize();
+		float h = Math.abs(up), warm = 1f - smoothf(0.0f, 0.4f, h), above = smoothf(-0.05f, 0.12f, moon ? -up : up);
+		float k = moon ? 0.10f * above : 0.55f * above * (0.35f + 0.65f * dry) * (1f - 0.2f * warm);
+		shader.safeGetUniform("SunDir").set(dir.x, dir.y, dir.z);
+		if (moon) shader.safeGetUniform("SunColour").set(k * 0.8f, k * 0.9f, k * 1.1f);
+		else shader.safeGetUniform("SunColour").set(k, k * (0.97f - warm * 0.22f), k * (0.92f - warm * 0.40f));
+		float sky = level.getSkyDarken(partial), fogLum = 0.2126f * fog[0] + 0.7152f * fog[1] + 0.0722f * fog[2];
+		float a = 0.45f * sky / Math.max(0.05f, fogLum);
+		shader.safeGetUniform("FarLight").set(1f, fog[0] * a, fog[1] * a, fog[2] * a);
+	}
+
+	private static float smoothf(float a, float b, float x) {
+		float t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+		return t * t * (3 - 2 * t);
+	}
+
 	static int fadeNow() {
 		return (int) fadeClock();
 	}
@@ -513,6 +541,8 @@ public final class DhGroundMesh {
 			BAND[i] = Math.min(1f, bd[i]);
 		}
 		shader.safeGetUniform("FarArt").set(art ? 1f : 0f);
+		if (art && DhGroundConfig.meshArtLight()) artLight(shader, e, fog, dry);
+		else shader.safeGetUniform("FarLight").set(0f, 0f, 0f, 0f);
 		// (round 4: the desaturation sooner from high up: at 2000 m the half way was twice as saturated as near, r2)
 		// (r10: the haze by height, analytic in the shader: 6.5 km long at the sea, its density down by e every 1350 blocks up)
 		shader.safeGetUniform("FarHazeH").set((float) hazeH, 1350f);
