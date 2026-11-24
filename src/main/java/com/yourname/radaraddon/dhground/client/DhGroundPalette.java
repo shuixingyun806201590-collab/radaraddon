@@ -17,11 +17,11 @@ final class DhGroundPalette {
 	static final int ICE = rgb(206, 222, 236);
 
 	/**
-	 * A frozen sea (r13: one even grey sheet with hard holes; the world's sea ice is broken): ice about two thirds of it in
+	 * A frozen sea (r13: one even grey sheet with hard holes; the world's sea ice is broken): ice about nine tenths of it in (truth6: two thirds left most frozen sea open)
 	 * floes of some 60 blocks by the world's place, open water between, the edges soft (over a fifth of the noise's range).
 	 */
 	static int ice(int open, double wx, double wz) {
-		double n = noise(wx, wz, 60, 21), f = Math.max(0, Math.min(1, (n + 0.25) / 0.4));
+		double n = noise(wx, wz, 60, 21), f = Math.max(0, Math.min(1, (n + 0.55) / 0.4));
 		return mix(open, ICE, f * f * (3 - 2 * f));
 	}
 	/** How much of a biome's own ground colour is kept under the table's grass / forest (its hue still tells deserts, swamps). */
