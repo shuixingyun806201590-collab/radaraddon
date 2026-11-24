@@ -40,6 +40,7 @@
 - B2A/Opus：[卡](docs/ai/tasks/2026-11-24-bread-b2a-rpg-aps.md) `feat/bread-b2a-aps`含RPG,待合;bread_mw升3
 - CREW-CAM-R/Claude(session_01AcTM7PWoeDf9NSX9Viaqtx)：[卡](docs/ai/tasks/2026-11-24-crew-cam-reticle.md) `fix/crew-cam-reticle` 待审（容器已验，实机待验；卡§8 两问待用户）；文件 crew/client/CrewGunnerCam·CrewGunView(third)·CrewGunHud(third)·CrewSightRules(追加)
 - LOADER-OPEN-1/Opus(session_01AcTM7PqN6yE5H3AJw9p3Lq)：[卡](docs/ai/tasks/2026-11-23-loader-open-1.md) `feat/loader-open-1`；文件见卡头+CrewAmmoPort、ScopeTaovBridge(+Inner,只追加)、ai/ground GroundTurretMount 1 处、新 CrewLoad*
+- PL-032/Fable：[坦克炮](docs/ai/plans/PL-032-tank-cannon-unitary-20261124.md)待拍板
 
 ## 发布
 - 0.1.6.7 待 Grok 从 `release/0.1.6.7-20261123` 出包：dh_ground 协议 2 双端同 jar；新配置 radaraddon-limb/-zone/-vsr-client.toml；含未编译项（ZONE-1、PA-5、触手等），编译错误报整合会话。
