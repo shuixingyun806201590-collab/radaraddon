@@ -1,14 +1,20 @@
 #!/bin/bash
 # One FAR-MESH bench run, single player. Usage: run.sh <tag> <jar> ; env: NODH=1 (no Distant Horizons), EXTRA_PROPS (-Dfm.*),
-# RD (8), RUN_TIMEOUT (900), DISK (horizonDisk, default true; needs the config file from an earlier run). World: /root/bench/srv/world (seed 12345, spawn 0,0) without its forced chunks, fresh each run.
+# MESH (client mesh key, default false), CLOUDS (true; false for flicker checks), PACK (see below), RD (8), RUN_TIMEOUT (900), DISK (horizonDisk, default true; needs the config file from an earlier run). World: /root/bench/srv/world (seed 12345, spawn 0,0) without its forced chunks, fresh each run.
 B=/root/bench; G=$B/client/game-dh; TAG=$1; JAR=$2
 OUT=$B/fm/$TAG; rm -rf $OUT; mkdir -p $OUT $G/mods $G/config
 rm -f $G/mods/*.jar; cp $JAR $G/mods/radaraddon-bench.jar; [ "${NODH:-0}" = 1 ] || cp $B/dl/dh/dh245.jar $G/mods/
+# PACK=on|off: Oculus 1.8.0 + Embeddium 0.3.31 + BSL v8.4.02.2 (Modrinth), the pack switched on or off at start (FmTest -Dfm.pack switches it later)
+rm -rf $G/shaderpacks $G/config/oculus.properties
+if [ -n "$PACK" ]; then
+  cp $B/dl/oculus/oculus-mc1.20.1-1.8.0.jar $B/dl/emb/embeddium.jar $G/mods/; mkdir -p $G/shaderpacks && cp $B/dl/oculus/BSL_v8.4.02.2.zip $G/shaderpacks/
+  [ $PACK = on ] && E=true || E=false; printf "enableShaders=$E\nshaderPack=BSL_v8.4.02.2.zip\n" > $G/config/oculus.properties
+fi
 rm -rf $G/saves $G/screenshots && mkdir -p $G/saves && cp -r $B/srv/world $G/saves/dh && rm -f $G/saves/dh/session.lock $G/saves/dh/data/chunks.dat
-python3 - "$G/options.txt" "${RD:-8}" <<'PY'
+python3 - "$G/options.txt" "${RD:-8}" "${CLOUDS:-true}" <<'PY'
 import sys, os
 p = sys.argv[1]
-want = {'renderDistance': sys.argv[2], 'simulationDistance': '5', 'maxFps': '30', 'pauseOnLostFocus': 'false', 'graphicsMode': '0', 'soundCategory_master': '0.0', 'onboardAccessibility': 'false', 'tutorialStep': 'none', 'fov': '0.0'}
+want = {'renderClouds': '"%s"' % sys.argv[3], 'renderDistance': sys.argv[2], 'simulationDistance': '5', 'maxFps': '30', 'pauseOnLostFocus': 'false', 'graphicsMode': '0', 'soundCategory_master': '0.0', 'onboardAccessibility': 'false', 'tutorialStep': 'none', 'fov': '0.0'}
 lines = open(p).read().splitlines() if os.path.exists(p) else []
 seen = set()
 for i, l in enumerate(lines):
@@ -17,8 +23,10 @@ for i, l in enumerate(lines):
 lines += [k + ':' + v for k, v in want.items() if k not in seen]
 open(p, 'w').write('\n'.join(lines) + '\n')
 PY
+# CLOUDS=false: Distant Horizons' own LOD clouds off too (they drift; vanilla clouds go off by the options above and FmTest)
+[ -f $G/config/DistantHorizons.toml ] && sed -i -E "s/enableCloudRendering = (true|false)/enableCloudRendering = ${CLOUDS:-true}/" $G/config/DistantHorizons.toml
 C=$G/config/radaraddon-dhground.toml
-[ -f $C ] && sed -i -E "s/rangeBlocks = [0-9]+/rangeBlocks = ${RANGE:-16384}/; s/mesh = true/mesh = false/; s/horizonDisk = (true|false)/horizonDisk = ${DISK:-true}/" $C
+[ -f $C ] && sed -i -E "s/rangeBlocks = [0-9]+/rangeBlocks = ${RANGE:-16384}/; s/mesh = (true|false)/mesh = ${MESH:-false}/; s/horizonDisk = (true|false)/horizonDisk = ${DISK:-true}/" $C
 # HOLELOG=true: the client config's meshHoleLog (FAR-MESH hole evidence in the log), added under [client] if the file has no such key yet
 if [ -n "$HOLELOG" ] && [ -f $C ]; then
   if grep -q "meshHoleLog" $C; then sed -i -E "s/meshHoleLog = (true|false)/meshHoleLog = $HOLELOG/" $C; else sed -i "s/^\[client\]/[client]\n\tmeshHoleLog = $HOLELOG/" $C; fi
@@ -35,6 +43,10 @@ fi
 if [ -n "$PREFETCH" ] && [ -f $C ]; then
   if grep -q "prefetchAhead" $C; then sed -i -E "s/prefetchAhead = (true|false)/prefetchAhead = $PREFETCH/" $C; else sed -i "s/^\[server\]/[server]\n\tprefetchAhead = $PREFETCH/" $C; fi
 fi
+# CFG="key=value ...": client keys of the dhground config set (added under [client] if missing), e.g. CFG="meshPlanetKm=150 meshSky=false"
+for kv in $CFG; do k=${kv%%=*}; v=${kv#*=}
+  if [ -f $C ]; then if grep -qE "^\s*$k = " $C; then sed -i -E "s/^(\s*)$k = .*/\1$k = $v/" $C; else sed -i "s/^\[client\]/[client]\n\t$k = $v/" $C; fi; fi
+done
 rm -f $G/fm.log
 T0=$(date +%s)
 export EXTRA_JVM="-Dfm.on=true -Dfm.tag=$TAG $EXTRA_PROPS"

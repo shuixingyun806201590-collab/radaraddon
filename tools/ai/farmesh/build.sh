@@ -4,7 +4,7 @@
 set -e
 export JAVA_TOOL_OPTIONS=
 W=$1; OUTJAR=$2; D=$(cd "$(dirname "$0")" && pwd); R=$W/src/main/java/com/yourname/radaraddon
-T=/root/bench/fmbuild; M=/root/mcdev
+T=${FMBUILD:-/root/bench/fmbuild}; M=/root/mcdev
 rm -rf $T && mkdir -p $T/pkg/com/yourname/radaraddon/selftest $T/pkg/com/yourname/radaraddon/vs2 $T/jar/META-INF $T/jar/assets/radaraddon/shaders/core
 cp $D/RadarAddonMod.java.txt $T/pkg/com/yourname/radaraddon/RadarAddonMod.java
 cp $D/VsPhysics.java.txt $T/pkg/com/yourname/radaraddon/vs2/VsPhysics.java
