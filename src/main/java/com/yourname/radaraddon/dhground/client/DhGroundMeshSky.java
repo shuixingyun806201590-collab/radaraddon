@@ -114,7 +114,7 @@ final class DhGroundMeshSky {
 		int steps = 24;
 		for (int k = 0; k < steps; k++) {
 			double e0 = h + (90 - h) * k / steps, e1 = h + (90 - h) * (k + 1) / steps;
-			float[] c0 = skyGrade(e0), c1 = skyGrade(e1);
+			float[] c0 = capped(skyGrade(e0), lum), c1 = capped(skyGrade(e1), lum);
 			for (int a = 0; a < AROUND; a++) {
 				double t0 = 2 * Math.PI * a / AROUND, t1 = 2 * Math.PI * (a + 1) / AROUND;
 				vertex(bb, pose, 1000f, Math.toRadians(e0), t0, c0[0], c0[1], c0[2], c0[3] * s);
@@ -126,6 +126,16 @@ final class DhGroundMeshSky {
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();
 		RenderSystem.restoreProjectionMatrix();
+	}
+
+	/** The most a colour of ours over the sky may be, against the vanilla horizon's (fog's) luminance (user 11-24: white at night). */
+	static final float CAP = 1.15f;
+
+	/** Colour c (rgb, then strength) scaled down where its luminance is over CAP times `lum` (the vanilla horizon's). */
+	static float[] capped(float[] c, float lum) {
+		float l = 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2];
+		float k = l <= 0 ? 1 : Math.min(1, CAP * lum / l);
+		return new float[] {c[0] * k, c[1] * k, c[2] * k, c[3]};
 	}
 
 	/** The grade's colour and strength at an elevation (degrees): near white low, natural sky blue, a deeper blue overhead. */

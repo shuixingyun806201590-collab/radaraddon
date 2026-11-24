@@ -74,9 +74,9 @@ public final class DhGroundMesh {
 
 	private static final boolean FRAME_CLOCK = Boolean.getBoolean("radaraddon.fadeFrameClock");
 	private static long frames;
-	/** meshArt round 3 (Fable): the bright band about the horizon, the fog's colour BAND_WHITE of the way to white. */
+	/** meshArt round 3 (Fable): the bright band about the horizon, the fog's colour lifted BAND_LIFT times (user 11-24: not toward white), capped. */
 	private static final float[] BAND = new float[3];
-	private static final float BAND_WHITE = 0.75f;
+	private static final float BAND_LIFT = 1.15f;
 	/** HAVE's keys, readable from the drawn-tiles thread as they change (Fable 11-23: no copy on the render thread). */
 	private static final Set<Long> HAVE_KEYS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	private static final Map<Long, Long> ASKED = new HashMap<>();
@@ -499,10 +499,19 @@ public final class DhGroundMesh {
 		// go with the weather: in full rain or thunder none, the haze and the band the vanilla fog's own colour, never brighter
 		// than the sky's bottom)
 		float dry = 1 - Math.max(level.getRainLevel(e.getPartialTick()), level.getThunderLevel(e.getPartialTick()));
-		HAZE[0] = Math.min(1f, (fog[0] + (1 - fog[0]) * 0.12f * dry));
-		HAZE[1] = Math.min(1f, (fog[1] + (1 - fog[1]) * 0.12f * dry));
-		HAZE[2] = Math.min(1f, (fog[2] + (1 - fog[2]) * 0.12f * dry) * (1 + 0.05f * dry));
-		for (int i = 0; i < 3; i++) BAND[i] = Math.min(1f, fog[i] + (1 - fog[i]) * BAND_WHITE * dry);
+		// (user 11-24, night at 706: still a white band over a black sky: "toward white" lifts a near black fog to grey. Now by the
+		// fog's own colour, multiplied: the haze 6% brighter (a little bluer), the band BAND_LIFT; both never over
+		// DhGroundMeshSky.CAP times the vanilla horizon's luminance; and by the weather as before)
+		HAZE[0] = fog[0] * (1 + 0.06f * dry);
+		HAZE[1] = fog[1] * (1 + 0.06f * dry);
+		HAZE[2] = fog[2] * (1 + 0.06f * dry) * (1 + 0.05f * dry);
+		for (int i = 0; i < 3; i++) BAND[i] = fog[i] * (1 + (BAND_LIFT - 1) * dry);
+		float fogLum = 0.2126f * fog[0] + 0.7152f * fog[1] + 0.0722f * fog[2];
+		float[] hz = DhGroundMeshSky.capped(new float[] {HAZE[0], HAZE[1], HAZE[2], 1}, fogLum), bd = DhGroundMeshSky.capped(new float[] {BAND[0], BAND[1], BAND[2], 1}, fogLum);
+		for (int i = 0; i < 3; i++) {
+			HAZE[i] = Math.min(1f, hz[i]);
+			BAND[i] = Math.min(1f, bd[i]);
+		}
 		shader.safeGetUniform("FarArt").set(art ? 1f : 0f);
 		// (round 4: the desaturation sooner from high up: at 2000 m the half way was twice as saturated as near, r2)
 		// (r10: the haze by height, analytic in the shader: 6.5 km long at the sea, its density down by e every 1350 blocks up)

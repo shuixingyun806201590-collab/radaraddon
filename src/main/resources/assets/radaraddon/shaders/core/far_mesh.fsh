@@ -152,6 +152,7 @@ void main() {
     float s = f * f * (3.0 - 2.0 * f);
     // (bluer on the way only: at the end exactly the fog's colour, which the sky has at the horizon; a constant blue tint left a
     // pale band with a hard top edge between the disk and the sky high up, Fable 11-23)
-    vec3 haze = mix(FarFogColor.rgb, vec3(0.55, 0.68, 0.92), 0.25 * (1.0 - s));
+    // (user 11-24: a fixed light blue lifted the night horizon: bluer by the fog's own colour, multiplied)
+    vec3 haze = FarFogColor.rgb * mix(vec3(1.0), vec3(0.95, 1.0, 1.12), 0.25 * (1.0 - s));
     fragColor = vec4(mix(ground, haze, s), 1.0);
 }
