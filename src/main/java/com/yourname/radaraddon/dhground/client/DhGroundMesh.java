@@ -367,7 +367,10 @@ public final class DhGroundMesh {
 
 	@SubscribeEvent
 	public static void onRender(RenderLevelStageEvent e) {
-		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) frames++;
+		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
+			frames++;
+			com.yourname.radaraddon.dhground.DhGroundMeshMath.curved = DhGroundConfig.meshCornerCurve();
+		}
 		// (②B: with a shader pack and meshWithShaders = after, the scene's depth is kept at AFTER_WEATHER and the mesh drawn at
 		// AFTER_LEVEL, after the pack's composite, into the sky's pixels; DhGroundMeshAfterPack)
 		boolean afterPack = DhGroundConfig.mesh() && DhGroundConfig.meshWithShaders() && shaderPack();

@@ -93,6 +93,7 @@ public final class DhGroundServer {
 	/** `again`: tiles kept for later ({@link DhGroundAsker#later}); what still has no room goes back to the front, in order. */
 	private static void asked(ServerPlayer player, long[] tiles, boolean colours, boolean again) {
 		if (!DhGroundConfig.server() || !(player.level() instanceof ServerLevel level)) return;
+		DhGroundMeshMath.curved = DhGroundConfig.meshCornerCurve();
 		DhGroundWorld world = WORLDS.get(level.dimension());
 		if (world == null) {
 			WORLDS.put(level.dimension(), world = new DhGroundWorld(level.dimension().location().hashCode(), DhGroundMaker.of(level)));
@@ -315,7 +316,7 @@ public final class DhGroundServer {
 				}
 			}
 			h = h * 31 + code.getValue();
-			h = h * 31 + (DhGroundConfig.meshFinalDensity() ? 1 : 0) + (DhGroundConfig.meshClimateLerp() ? 2 : 0) + (DhGroundConfig.meshBiomeLattice4() ? 4 : 0) + (DhGroundConfig.meshSharedClimate() ? 8 : 0);
+			h = h * 31 + (DhGroundConfig.meshFinalDensity() ? 1 : 0) + (DhGroundConfig.meshClimateLerp() ? 2 : 0) + (DhGroundConfig.meshBiomeLattice4() ? 4 : 0) + (DhGroundConfig.meshSharedClimate() ? 8 : 0) + (DhGroundConfig.meshCornerCurve() ? 16 : 0);
 			String dim = level.dimension().location().toString().replaceAll("[^a-zA-Z0-9_.-]", "_");
 			java.nio.file.Path dir = level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("radaraddon_farmesh").resolve(dim);
 			return new DhGroundDiskCache(dir, h, mb * 1024L * 1024L, RadarAddonMod.LOGGER::warn);

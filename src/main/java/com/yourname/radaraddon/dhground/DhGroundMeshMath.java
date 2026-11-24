@@ -60,7 +60,7 @@ public final class DhGroundMeshMath {
 		// (t0 mesh p95 5.3 against the sample's 3). Within the tile: Catmull-Rom through the cells, a line of 4 each way (on a
 		// tile's edge row, the 2 there only, across the edge: both tiles have the same 2 cells there, the same corner), kept
 		// within the 16 cells' range; any cell without ground: the mean as before)
-		if (i < 0 || i > DhGroundTile.N || j < 0 || j > DhGroundTile.N) return cornerMean(t, i, j);
+		if (!curved || i < 0 || i > DhGroundTile.N || j < 0 || j > DhGroundTile.N) return cornerMean(t, i, j);
 		double[] wi = i == 0 || i == DhGroundTile.N ? LINE : CURVE, wj = j == 0 || j == DhGroundTile.N ? LINE : CURVE;
 		double sum = 0, lo = Double.MAX_VALUE, hi = -Double.MAX_VALUE;
 		for (int a = 0; a < 4; a++) for (int b = 0; b < 4; b++) {
@@ -74,6 +74,9 @@ public final class DhGroundMeshMath {
 		}
 		return Math.max(lo, Math.min(hi, sum));
 	}
+
+	/** meshCornerCurve (freeze 11-24: not yet seen in a game, off by default): corners curved and the bumps by slope; set by the server and the client from the config. */
+	public static volatile boolean curved;
 
 	private static final double[] LINE = {0, 0.5, 0.5, 0}, CURVE = {-1 / 16.0, 9 / 16.0, 9 / 16.0, -1 / 16.0};
 
@@ -111,6 +114,7 @@ public final class DhGroundMeshMath {
 		if (Double.isNaN(h) || !(h > sea + 0.5)) return h;
 		// (Fable c 11-24: on gentle ground only, less on coarser tiers (none from half a cell's rise between the cells about it);
 		// never pushed down to the sea)
+		if (!curved) return h + 2.0 * noise(x, z, cell) * Math.min(1, Math.max(0.3, (h - sea) / 40.0));
 		double amp = 2.0 * Math.min(1, 8.0 / cell) * Math.max(0, 1 - slope / (0.5 * cell));
 		return Math.max(sea + 0.6, h + amp * noise(x, z, cell) * Math.min(1, Math.max(0.3, (h - sea) / 40.0)));
 	}

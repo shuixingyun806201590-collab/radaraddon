@@ -13,7 +13,7 @@ public final class DhGroundConfig {
 	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS, MESH_PLANET_KM, MESH_CLOUD_Y, MESH_DISK_MB;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD;
 	private static final ForgeConfigSpec.ConfigValue<String> MESH_WITH_SHADERS, MESH_SHADER_CLOUDS;
-	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4, MESH_CLIMATE_LERP, MESH_CLIMATE_CHECK;
+	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4, MESH_CLIMATE_LERP, MESH_CLIMATE_CHECK, MESH_CORNER_CURVE;
 	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION, MESH_SHADER_CONTRAST, MESH_SHADER_WARMTH, MESH_SHADER_SUN, MESH_SHADER_SKY, MESH_SHADER_FLOOR;
 	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM, MESH_FADE_SECONDS;
 
@@ -25,7 +25,7 @@ public final class DhGroundConfig {
 		PREFETCH_AHEAD = b.comment("FAR-MESH: for a fast player whose client draws the mesh, the tiles about where it will be 2 and 4 s on (its finest three tiers) are made while the tile threads are idle, before it asks; nothing more is sent. Off by default: on the container bench (one CPU shared by server and client) it made tiles 30% slower and nothing nearer sharper (round 9); to be tried on a machine with cores to spare.").define("prefetchAhead", false);
 		PER_SECOND = b.comment("Tiles (8 x 8 cells of any tier, about 350 bytes) worked out and sent to one player in a second at the most.").defineInRange("tilesPerSecond", 100, 4, 400);
 		THREADS = b.comment("Threads that work them out; 0 = by the machine (Fable 11-24): a quarter of its cores, at least 2, at most 8. While the server's ticks run long (over 45 ms on average) half of them wait, back when under 35.").defineInRange("threads", 0, 0, 8);
-		MESH_TRUTH = b.comment("FAR-MESH (Fable 11-24): where the mesh's tiles lie over loaded chunks, their colours are the world's own tops (map colours: snow, ice, stone, sand, what players built; woods by their leaves), read on the server thread within 0.5 ms a tick, never loading a chunk; a tile that gains them is sent again (at most 8 a second a player). Kept while the server runs (bounded): after a restart, or far off, the rules' colours.").define("meshTruth", true);
+		MESH_TRUTH = b.comment("FAR-MESH (Fable 11-24): where the mesh's tiles lie over loaded chunks, their colours are the world's own tops (map colours: snow, ice, stone, sand, what players built; woods by their leaves), read on the server thread within 0.5 ms a tick, never loading a chunk; a tile that gains them is sent again (at most 8 a second a player). Kept while the server runs (bounded): after a restart, or far off, the rules' colours.").define("meshTruth", false);
 		MESH_FINAL_DENSITY = b.comment("FAR-MESH (11-24 height profile: the ground 4-6 blocks low, 13 on coarse points, snowy shores under the sea): the heights from the generator's final density (as chunks are made; slower): looked down from 40 over its rough first guess (the final density has caves: not halved). Off until the bench has the tile time.").define("meshFinalDensity", false);
 		MESH_SHARED_CLIMATE = b.comment("FAR-MESH (Fable 11-24, a biome ask 135 us): the biome asks' climate functions share one column cache (continents, erosion, ridges worked out once a column for all six, as vanilla's chunk making does). Off: the generator's sampler as is. Off by default: the bench (11-24) saw no gain (18.1 against 17.4 us an ask).").define("meshSharedClimate", false);
 		MESH_BIOME_LATTICE4 = b.comment("FAR-MESH comparison only (Fable 11-24: a coarser biome edge is a lower setting): biomes asked every fourth sample first. Off.").define("meshBiomeLattice4", false);
@@ -55,7 +55,8 @@ public final class DhGroundConfig {
 		MESH_WITH_SHADERS = b.comment("FAR-MESH with a shader pack in use (Oculus / Iris; PL-025 §8 ②B): off = the boxes Distant Horizons draws stand in (the pack shades them); after = the mesh put into the sky's pixels after the pack's composite (not lit by the pack). Off by default until tried in game.").defineInList("meshWithShaders", "off", java.util.Arrays.asList("off", "after"));
 		MESH_SHADER_CLOUDS = b.comment("FAR-MESH with a shader pack, after: the pack's clouds have no depth. cover = the mesh over them; horizon = only below the horizon; blend = horizon, and where the picture is brighter than the sky the picture kept in proportion (approximate).").defineInList("meshShaderClouds", "blend", java.util.Arrays.asList("cover", "horizon", "blend"));
 		MESH_ART = b.comment("FAR-MESH: the far view with an artist's air (user 11-24, War Thunder's far views): strong aerial perspective from near on (farther, paler and bluer, less colour and contrast), a haze band at the horizon instead of a hard line, a restrained palette, softer colour edges far off, the sea paler at grazing angles. Off: the look before.").define("meshArt", true);
-		MESH_DISK_MB = b.comment("FAR-MESH disk cache (Fable 11-24 D): far ground tiles kept under the world's folder (radaraddon_farmesh), at most this many MB, the least lately used going first (0: none). A world come back to has its far ground at once.").defineInRange("meshDiskCacheMB", 1024, 0, 2048);
+		MESH_CORNER_CURVE = b.comment("FAR-MESH (Fable b/c 11-24, not yet seen in a game): the mesh's corners curved through the cells about them (Catmull-Rom) instead of their mean, peaks and valleys less cut down; the near tiers' bumps on gentle ground only. Server and client both.").define("meshCornerCurve", false);
+		MESH_DISK_MB = b.comment("FAR-MESH disk cache (Fable 11-24 D): far ground tiles kept under the world's folder (radaraddon_farmesh), at most this many MB, the least lately used going first (0: none; freeze 11-24: off until its restart check; 1024 suggested). A world come back to has its far ground at once.").defineInRange("meshDiskCacheMB", 0, 0, 2048);
 		MESH_FADE_SECONDS = b.comment("FAR-MESH (user 11-24: coarse then fine must not be seen): a tile just come grows from the coarser surface and colour into its own over this many seconds (0: at once).").defineInRange("meshFadeSeconds", 1.0, 0.0, 5.0);
 		MESH_ART_SKY = b.comment("FAR-MESH meshArt (Fable 11-24 r6): a light grade over the whole sky, drawn over the vanilla sky (which is untouched): bluer-green, less saturated, paler low down, a little deeper overhead; weaker at sunrise / sunset (the glow kept). Only with meshArt, in the overworld, without a shader pack.").define("meshArtSky", true);
 		MESH_ART_CLOUD_SHADOWS = b.comment("FAR-MESH meshArt (Fable 11-24 E): soft shadows of clouds, 2-4 km, drifting slowly, on the far ground (a made-up pattern, not the sky's clouds); none in rain. Only with meshArt, without a shader pack.").define("meshArtCloudShadows", true);
@@ -204,11 +205,15 @@ public final class DhGroundConfig {
 		return on(MESH_BIOME_LATTICE4, false);
 	}
 
+	public static boolean meshCornerCurve() {
+		return on(MESH_CORNER_CURVE, false);
+	}
+
 	public static int meshDiskCacheMB() {
 		try {
 			return MESH_DISK_MB.get();
 		} catch (IllegalStateException e) {
-			return 1024;
+			return 0;
 		}
 	}
 
@@ -217,7 +222,7 @@ public final class DhGroundConfig {
 	}
 
 	public static boolean meshTruth() {
-		return on(MESH_TRUTH, true);
+		return on(MESH_TRUTH, false);
 	}
 
 	public static boolean meshArtCloudShadows() {

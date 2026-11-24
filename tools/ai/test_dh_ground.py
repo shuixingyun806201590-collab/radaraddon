@@ -72,6 +72,7 @@ public class Probe {
  static boolean has(long[] a,int x,int z){ for(long k:a) if(k==DhGroundTile.key(x,z)) return true; return false; }
  static int at(long[] a,int x,int z){ for(int i=0;i<a.length;i++) if(a[i]==DhGroundTile.key(x,z)) return i; return -1; }
  public static void main(String[] a){
+  DhGroundMeshMath.curved=true; // (meshCornerCurve on: the new corners checked; off, they are the mean, as before)
   // LANE, straight along +x from the middle of tile (0,0): rows -1..2, one to either side
   long[] l=DhGroundLane.wanted(64,64,250,0,1,2);
   Set<Long> s=new HashSet<>(); for(long k:l) s.add(k);
