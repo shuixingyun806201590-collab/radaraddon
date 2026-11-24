@@ -60,31 +60,33 @@ final class DhGroundMeshSky {
 	 * meshArt (Fable 11-24 b): after the mesh, a band from 3 degrees under the horizon (`dip` under level) to 9 over it (round 3 / 6: brighter than the sky, Fable), the
 	 * haze colour at its foot going clear at its top: no hard line between the ground's end and the sky. Blended, no depth.
 	 */
-	static void hazeBand(Matrix4f pose, Matrix4f projection, double dip, float[] haze) {
-		float far = 4_000_000f, near = 1f;
-		Matrix4f proj = new Matrix4f(projection);
-		proj.m22((far + near) / (near - far));
-		proj.m32(2 * far * near / (near - far));
+	static void hazeBand(Matrix4f pose, Matrix4f projection, double dip, float[] haze, double radius) {
+		// (r14t, bench: drawn without depth it lay over a near hill taller than the camera, a white stripe across it; now at
+		// `radius` (half the reach: nearer ground in front of it, the far ground about the horizon behind it) with the mesh's own projection, tested against its depth: what of ours is nearer
+		// stays in front. Not written to depth)
 		boolean depth = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_DEPTH_TEST);
-		RenderSystem.disableDepthTest();
+		RenderSystem.enableDepthTest();
+		RenderSystem.depthMask(false);
 		RenderSystem.backupProjectionMatrix();
-		RenderSystem.setProjectionMatrix(proj, VertexSorting.DISTANCE_TO_ORIGIN);
+		RenderSystem.setProjectionMatrix(projection, VertexSorting.DISTANCE_TO_ORIGIN);
 		RenderSystem.setShader(GameRenderer::getPositionColorShader);
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
 		BufferBuilder bb = Tesselator.getInstance().getBuilder();
 		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 		double h = -Math.toDegrees(dip);
-		ring(bb, pose, 1000f, h - 3, h, 4, haze[0], haze[1], haze[2], 0.0f, 1f);
+		float r = (float) radius;
+		ring(bb, pose, r, h - 3, h, 4, haze[0], haze[1], haze[2], 0.0f, 1f);
 		// (round 6, Fable B: up to 9 degrees, fading on a smooth curve)
 		for (int s = 0; s < 12; s++) {
 			double e0 = h + 9.0 * s / 12, e1 = h + 9.0 * (s + 1) / 12;
-			ring(bb, pose, 1000f, e0, e1, 1, haze[0], haze[1], haze[2], 1f - (float) smooth(0, 1, s / 12.0), 1f - (float) smooth(0, 1, (s + 1) / 12.0));
+			ring(bb, pose, r, e0, e1, 1, haze[0], haze[1], haze[2], 1f - (float) smooth(0, 1, s / 12.0), 1f - (float) smooth(0, 1, (s + 1) / 12.0));
 		}
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();
+		RenderSystem.depthMask(true);
 		RenderSystem.restoreProjectionMatrix();
-		if (depth) RenderSystem.enableDepthTest();
+		if (!depth) RenderSystem.disableDepthTest();
 	}
 
 	/**

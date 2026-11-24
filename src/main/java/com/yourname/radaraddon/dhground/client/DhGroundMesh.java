@@ -542,7 +542,7 @@ public final class DhGroundMesh {
 		RenderSystem.setShaderTexture(2, wasTex2);
 		// (meshArt: the horizon no hard line: a band from 1 degree under it (the haze) to 1.5 over it (the sky), over the mesh's
 		// far edge; Fable 11-24 b, ⑨'s band of air taken into it)
-		if (art) DhGroundMeshSky.hazeBand(camView, camProj, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), BAND);
+		if (art) DhGroundMeshSky.hazeBand(camView, proj, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), BAND, reach * 0.5);
 		// (⑩: the far cloud layer, after the mesh, against its depth)
 		if (art && DhGroundConfig.meshClouds()) DhGroundMeshClouds.draw(camView, proj, cam.x, cam.y, cam.z, DhGroundConfig.meshCloudY(), bend / (2 * planet), reach, fog, HAZE, hazeL, (level.getGameTime() + e.getPartialTick()) / 20.0, level.getRainLevel(e.getPartialTick()));
 		if (afterPack) {
