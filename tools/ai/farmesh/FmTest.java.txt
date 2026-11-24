@@ -204,6 +204,8 @@ public final class FmTest {
 		case "sky5s" -> new String[] {"flyto 706", "env 6000 clear", "settle", "settle", "settle", "shot sky_h706_noon 0", "shot seam_h706_noon 70", "env 12500 clear", "settle", "settle", "settle", "shot sky_h706_dusk 0", "shot seam_h706_dusk 70", "env 18000 clear", "settle", "settle", "settle", "shot sky_h706_midnight 0", "shot seam_h706_midnight 70", "env 6000 rain", "settle", "settle", "settle", "shot sky_h706_rain 0", "shot seam_h706_rain 70", "env 6000 thunder", "settle", "settle", "settle", "shot sky_h706_thunder 0", "shot seam_h706_thunder 70", "flyto 200", "env 6000 clear", "settle", "settle", "settle", "shot sky_h200_noon 0", "shot seam_h200_noon 45", "env 12500 clear", "settle", "settle", "settle", "shot sky_h200_dusk 0", "shot seam_h200_dusk 45", "env 18000 clear", "settle", "settle", "settle", "shot sky_h200_midnight 0", "shot seam_h200_midnight 45", "env 6000 rain", "settle", "settle", "settle", "shot sky_h200_rain 0", "shot seam_h200_rain 45", "env 6000 thunder", "settle", "settle", "settle", "shot sky_h200_thunder 0", "shot seam_h200_thunder 45", "exit"};
 		case "sky5" -> new String[] {"hover 706", "env 6000 clear", "settle", "settle", "settle", "shot sky_h706_noon 0", "env 12500 clear", "settle", "settle", "settle", "shot sky_h706_dusk 0", "env 18000 clear", "settle", "settle", "settle", "shot sky_h706_midnight 0", "env 6000 rain", "settle", "settle", "settle", "shot sky_h706_rain 0", "env 6000 thunder", "settle", "settle", "settle", "shot sky_h706_thunder 0", "hover 200", "env 6000 clear", "settle", "settle", "settle", "shot sky_h200_noon 0", "env 12500 clear", "settle", "settle", "settle", "shot sky_h200_dusk 0", "env 18000 clear", "settle", "settle", "settle", "shot sky_h200_midnight 0", "env 6000 rain", "settle", "settle", "settle", "shot sky_h200_rain 0", "env 6000 thunder", "settle", "settle", "settle", "shot sky_h200_thunder 0", "exit"};
 		case "dhrepro" -> new String[] {"flyto 191", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "shot dh_level 0", "shot dh_down30 30", "shot dh_down60 60", "exit"};
+		case "scwatch" -> new String[] {"flyto 150", "cmd radar_farmesh selfcheck watch 1", "wait 75", "exit"};
+		case "scroute" -> new String[] {"flyto 150", "cmd radar_farmesh selfcheck route", "scfile 600", "exit"};
 		case "artup" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
 		// the drawn ground's look against the real blocks (user 11-24: is the white really snow?), and the biomes in the h400 view
 		case "truth" -> new String[] {"flyto 120", "truth", "stones", "far", "peakfly", "truth", "slope", "stones", "peakshot", "exit"};
@@ -824,6 +826,30 @@ public final class FmTest {
 				say("ENV " + a + "; " + b);
 				next = true;
 			}
+			case "cmd" -> {
+				// a command as the player types it (client commands first, ForgeHooks; else to the server)
+				String c = String.join(" ", java.util.Arrays.copyOfRange(p, 1, p.length));
+				boolean local = false;
+				try {
+					local = net.minecraftforge.client.ClientCommandHandler.runCommand(c);
+				} catch (Throwable ex) {
+					say("CMD client handler: " + ex);
+				}
+				if (!local) runCmd(mc, c);
+				say("CMD /" + c + (local ? " (client)" : " (server)"));
+				next = true;
+			}
+			case "wait" -> next = t > Double.parseDouble(p[1]);
+			case "scfile" -> {
+				// on once a radaraddon-selfcheck-*.txt newer than the step is in the game directory, or after N s
+				if (first) scSince = System.currentTimeMillis();
+				java.io.File[] fs = mc.gameDirectory.listFiles((dir, n) -> n.startsWith("radaraddon-selfcheck-") && n.endsWith(".txt"));
+				boolean got = fs != null && java.util.Arrays.stream(fs).anyMatch(f -> f.lastModified() >= scSince);
+				if (got || t > Double.parseDouble(p[1])) {
+					say(String.format("SCFILE %s after %.0f s", got ? "written" : "not written", t));
+					next = true;
+				}
+			}
 			case "exit" -> {
 				say("  " + liveSummary());
 				say("  SERVER " + server());
@@ -852,6 +878,7 @@ public final class FmTest {
 	private static int isleX, isleZ, isleTop;
 	private static double lastMadeCheck;
 	private static int madeBase;
+	private static long scSince;
 	private static long sfFrame0, sfShots;
 	/** Rendered frames (AFTER_SKY), for stepfly. */
 	static volatile long FRAMES;
