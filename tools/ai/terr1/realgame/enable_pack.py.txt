@@ -1,0 +1,9 @@
+"""Move a data pack id from DataPacks.Disabled to DataPacks.Enabled in level.dat (old world, pack enabled later)."""
+import sys, nbtlib
+f = nbtlib.load(sys.argv[1]); dp = f['Data']['DataPacks']; pid = 'file/' + sys.argv[2] if False else sys.argv[2]
+dis = [str(x) for x in dp['Disabled']]; en = [str(x) for x in dp['Enabled']]
+print('before enabled', en, 'disabled', dis)
+if pid in dis: dis.remove(pid)
+if pid not in en: en.append(pid)
+dp['Disabled'] = nbtlib.List[nbtlib.String](dis); dp['Enabled'] = nbtlib.List[nbtlib.String](en)
+f.save(); print('after enabled', en)

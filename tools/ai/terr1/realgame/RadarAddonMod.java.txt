@@ -1,0 +1,12 @@
+package com.yourname.radaraddon;
+
+import net.minecraftforge.fml.common.Mod;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** TERR-1 real-game test: main class stand-in (zone classes and CampaignZoneSpec register themselves through their own subscribers). */
+@Mod(RadarAddonMod.MOD_ID)
+public class RadarAddonMod {
+	public static final String MOD_ID = "radaraddon";
+	public static final Logger LOGGER = LoggerFactory.getLogger("radaraddon");
+}

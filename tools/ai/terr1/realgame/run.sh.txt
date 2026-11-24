@@ -1,0 +1,22 @@
+#!/bin/bash
+# TERR-1 one server run. Usage: W=... bash run.sh <case> <phase gen|verify> <initial-enabled-packs> [fresh|keep] [c2me] [enable-pack]
+#   initial-enabled-packs applies to new worlds only; enable-pack moves the pack from DataPacks.Disabled to Enabled in level.dat
+#   (nbtlib) before the start, for the "old world, pack enabled later" case. The server always runs with the JVM switch on.
+set -e
+CASE=$1; PHASE=$2; PACKS=$3; FRESH=${4:-fresh}; C2ME=$5; ENABLE=$6
+D=$W/runs/$CASE; mkdir -p $D
+if [ "$FRESH" = fresh ]; then rm -rf $D/world; fi
+cd $W/srv && rm -rf mods world logs/latest.log && mkdir -p mods && cp $W/terr1mod/terr1.jar mods/
+[ "$C2ME" = c2me ] && cp $W/c2me/c2meF.jar mods/
+[ -d $D/world ] && cp -r $D/world world
+[ "$ENABLE" = enable-pack ] && python3 /home/user/radaraddon/tools/ai/terr1/realgame/enable_pack.py.txt world/level.dat radaraddon_zone_terrain
+[ -f $D/terr1-hashes-box-gen.tsv ] && cp $D/terr1-hashes-box-gen.tsv . || rm -f terr1-hashes-box-gen.tsv
+echo eula=true > eula.txt
+printf 'level-seed=12345\nonline-mode=false\nspawn-protection=0\nmax-tick-time=-1\nview-distance=4\nsimulation-distance=4\ninitial-enabled-packs=%s\nlevel-name=world\n' "$PACKS" > server.properties
+rm -f terr1-real.log
+JAVA_TOOL_OPTIONS= timeout 1500 java -Xmx6g -Dradaraddon.zoneTerrainPack=true -Dterr1.real=true -Dterr1.phase=$PHASE @libraries/net/minecraftforge/forge/1.20.1-47.2.0/unix_args.txt nogui > $D/server-$PHASE.out 2>&1 || echo "server exit $?"
+cp terr1-real.log $D/terr1-real-$PHASE.log 2>/dev/null || true
+for f in terr1-noise-heights-$PHASE.tsv terr1-hashes-*-$PHASE.tsv terr1-top-*-$PHASE.png; do [ -f $f ] && mv $f $D/; done
+cp logs/latest.log $D/latest-$PHASE.log
+rm -rf $D/world && mv world $D/world
+cat $D/terr1-real-$PHASE.log

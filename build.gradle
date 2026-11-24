@@ -267,6 +267,8 @@ tasks.register('sealCores', JavaExec) {
 
 minecraft {
     mappings channel: 'official', version: '1.20.1'
+    // TERR-0: in_zone surface condition needs SurfaceRules$Condition / Context.blockX/Z (also applied at run time by FML)
+    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
     copyIdeResources = true
 
     runs {

@@ -1,0 +1,19 @@
+#!/bin/bash
+# TERR-0 real-game test mod: the repo's worldgen/zone sources + its pack + AT, a main-class stand-in and the driver;
+# compiled with official names against an AT-applied official server jar, renamed to SRG with ForgeAutoRenamingTool.
+# Usage: W=<work dir with dl/ (mapped-at.jar, official2srg.tsrg) and srv/ (Forge 47.2.0 server)> bash build.sh
+set -e
+R=/home/user/radaraddon; T=$W/terr0mod; rm -rf $T && mkdir -p $T/src/com/yourname/radaraddon/selftest $T/out $T/jar/META-INF
+cp $R/tools/ai/terr0/realgame/RadarAddonMod.java.txt $T/src/com/yourname/radaraddon/RadarAddonMod.java
+cp $R/tools/ai/terr0/realgame/Terr0RealTest.java.txt $T/src/com/yourname/radaraddon/selftest/Terr0RealTest.java
+CP=$W/dl/mapped-at.jar:$(find $W/srv/libraries -name "*.jar" | grep -v "net/minecraft/server/\|forge-1.20.1-47.2.0-server.jar\|installertools\|jarsplitter\|binarypatcher" | tr '\n' ':')
+JAVA_TOOL_OPTIONS= javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$CP" -d $T/out $(find $T/src -name "*.java") $R/src/main/java/com/yourname/radaraddon/worldgen/zone/*.java 2>&1 | grep -v "^Note:\|Picked up" || true
+cp -r $T/out/* $T/jar/
+cp -r $R/src/main/resources/radaraddon_packs $T/jar/
+cp $R/src/main/resources/META-INF/accesstransformer.cfg $T/jar/META-INF/
+cp $R/tools/ai/terr0/realgame/mods.toml.txt $T/jar/META-INF/mods.toml
+printf '{"pack":{"description":"radaraddon test","pack_format":15}}' > $T/jar/pack.mcmeta
+(cd $T/jar && jar cf ../terr0-official.jar .)
+java -jar $W/srv/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input $T/terr0-official.jar \
+  --output $T/terr0.jar --names $W/dl/official2srg.tsrg --lib $W/dl/mapped-at.jar 2>&1 | tail -1
+ls -la $T/terr0.jar

@@ -24,6 +24,8 @@
 
 - [TK-023](TK-023-distant-horizons.md)：与 Distant Horizons 对接（DH 2.4.5）：高速飞行前方没有地面、服务器装 DH 卡、预生成；不依赖 DH 编译、设值只走 `setApiValue`、高速地面走“让 DH 画方块”而不是它的数据通道、读它的数据库不能挡路且要有看门狗、底下不实心的世界（末地）不画；七种无效试法；容器已验，用户整合包待验；另含 FAR-MESH 网格远景的 7 条不变量（片撤换、独立贴图块、水面与判水同源、取色高度=网格面、列缓存前提、档间过渡、镜头不可信）与 6 条无效试法。
 
+- [TK-024](TK-024-zone-terrain-blend.md)：区内换地形（zone_blend）：visitNoise 必转发、标记下加门控、整条路由密度混合在山地过渡带出浮壳（宜只混样条）；TERR-0 容器已验。
+
 ## 美术参考
 
 - [TK-ART-001：MC 像素材质与配色](TK-ART-001-minecraft-pixel-materials.md)：Create Palettes、四阶外壳、像素色阶、UV、登机梯不贴合 MC；用户参考已记录，模型视觉仍待确认。
