@@ -1,0 +1,27 @@
+package com.yourname.radaraddon.client.vapor;
+
+/**
+ * VAPOR-3D: one finished aero job: the condensation field and its iso-shells, and the aero frame it is expressed in (unit
+ * vectors of the aero x / y / z axes in the main part's local block coordinates; origin = local origin). Immutable; built on
+ * the worker thread from pure inputs.
+ */
+public final class VaporAeroResult {
+	public final VaporField field;
+	public final VaporMesh[] shells;
+	public final double[] ex, ey, ez;
+	public final double millis;
+	/** Main part key and its scan version the frame belongs to (a re-scan moves the local origin). */
+	public final long mainKey;
+	public final int mainVersion;
+
+	public VaporAeroResult(VaporField field, VaporMesh[] shells, double[] ex, double[] ey, double[] ez, double millis, long mainKey, int mainVersion) {
+		this.field = field;
+		this.shells = shells;
+		this.ex = ex;
+		this.ey = ey;
+		this.ez = ez;
+		this.millis = millis;
+		this.mainKey = mainKey;
+		this.mainVersion = mainVersion;
+	}
+}

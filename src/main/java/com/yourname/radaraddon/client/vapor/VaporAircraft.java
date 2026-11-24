@@ -26,6 +26,12 @@ public final class VaporAircraft {
 	int spanwiseTicks;
 	/** Multi-part aircraft: chord and span of the main ship exchanged (card §7). */
 	boolean swapped;
+	/** VAPOR-3D: smoothed load factor fed to the aero model, smoothed visibility (speed gate x altitude x airborne). */
+	double nSmooth = 1, vis;
+	/** The last finished aero job, the one in flight, and when it was asked for. */
+	VaporAeroResult aero;
+	java.util.concurrent.Future<VaporAeroResult> pending;
+	long aeroTick = -1_000_000L;
 	final VaporPart[] tipPart = new VaporPart[2];
 	final WingPanel[] tipPanel = new WingPanel[2];
 
@@ -34,7 +40,7 @@ public final class VaporAircraft {
 	}
 
 	boolean visible() {
-		return state.sheet > .005 || trails[0].count > 0 || trails[1].count > 0;
+		return state.sheet > .005 || trails[0].count > 0 || trails[1].count > 0 || aero != null && vis > .005;
 	}
 
 	int area() {

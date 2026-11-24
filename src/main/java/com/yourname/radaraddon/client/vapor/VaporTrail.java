@@ -8,11 +8,17 @@ public final class VaporTrail {
 	public static final int MAX = 48;
 	final double[] x = new double[MAX], y = new double[MAX], z = new double[MAX], time = new double[MAX];
 	final float[] life = new float[MAX], alpha = new float[MAX];
+	/** VAPOR-3D: tip-vortex circulation (m²/s) and initial core radius (blocks) at the point's birth; 0 in flat mode. */
+	final float[] gamma = new float[MAX], core = new float[MAX];
 	int head, count;
 
 	void push(double px, double py, double pz, double tick, float lifeSeconds, float a) {
+		push(px, py, pz, tick, lifeSeconds, a, 0, 0);
+	}
+
+	void push(double px, double py, double pz, double tick, float lifeSeconds, float a, float g, float c) {
 		head = (head + 1) % MAX;
-		x[head] = px; y[head] = py; z[head] = pz; time[head] = tick; life[head] = lifeSeconds; alpha[head] = a;
+		x[head] = px; y[head] = py; z[head] = pz; time[head] = tick; life[head] = lifeSeconds; alpha[head] = a; gamma[head] = g; core[head] = c;
 		if (count < MAX) count++;
 	}
 

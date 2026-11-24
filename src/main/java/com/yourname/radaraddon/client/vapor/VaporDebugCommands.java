@@ -29,13 +29,25 @@ public final class VaporDebugCommands {
 				.then(Commands.literal("debug")
 						.then(Commands.literal("on").executes(ctx -> debug(ctx.getSource(), true)))
 						.then(Commands.literal("off").executes(ctx -> debug(ctx.getSource(), false))))
-				.then(Commands.literal("here").executes(ctx -> here(ctx.getSource())));
+				.then(Commands.literal("here").executes(ctx -> here(ctx.getSource())))
+				.then(Commands.literal("mode")
+						.then(Commands.literal("mesh").executes(ctx -> mode(ctx.getSource(), VaporClient.MODE_MESH)))
+						.then(Commands.literal("volume").executes(ctx -> mode(ctx.getSource(), VaporClient.MODE_VOLUME)))
+						.then(Commands.literal("flat").executes(ctx -> mode(ctx.getSource(), VaporClient.MODE_FLAT)))
+						.then(Commands.literal("hybrid").executes(ctx -> mode(ctx.getSource(), VaporClient.MODE_HYBRID))));
 		event.getDispatcher().register(root);
 	}
 
 	private static int debug(CommandSourceStack src, boolean on) {
 		VaporClient.debug = on;
 		src.sendSuccess(() -> Component.literal("[VAPOR] debug " + (on ? "on" : "off")), false);
+		return 1;
+	}
+
+	private static int mode(CommandSourceStack src, int mode) {
+		VaporClient.modeOverride = mode;
+		String name = mode == VaporClient.MODE_FLAT ? "flat" : mode == VaporClient.MODE_VOLUME ? "volume" : mode == VaporClient.MODE_HYBRID ? "hybrid" : "mesh";
+		src.sendSuccess(() -> Component.literal("[VAPOR] render mode " + name + " (until restart; config renderMode)"), false);
 		return 1;
 	}
 
@@ -92,6 +104,14 @@ public final class VaporDebugCommands {
 		out.add(String.format(Locale.ROOT, "[VAPOR] n %.2f up (%.2f %.2f %.2f) nose %+d clearance %s above sea %.1f overworld %s sheet %.2f (target %.2f) tip %.2f (target %.2f) trails %d/%d",
 				st.n, a.up[0], a.up[1], a.up[2], a.nose, Double.isInfinite(st.clearance) ? "inf" : String.format(Locale.ROOT, "%.1f", st.clearance),
 				st.heightAboveSea, a.overworld, st.sheet, st.sheetTarget, st.tip, st.tipTarget, a.trails[0].count, a.trails[1].count));
+		VaporAeroResult r = a.aero;
+		if (r != null) {
+			int tris = 0;
+			for (VaporMesh m : r.shells) if (m != null) tris += m.triangles;
+			out.add(String.format(Locale.ROOT, "[VAPOR] 3d: load %.2f vis %.2f field %dx%dx%d h %.2f max cooling %.2f K cloud %.1f block3 shells %d tris tip circulation %.0f/%.0f m2/s worker %.1f ms",
+					a.nSmooth, a.vis, r.field.nx, r.field.ny, r.field.nz, r.field.h, r.field.maxCooling, r.field.total(), tris,
+					r.field.tipGammaLeft, r.field.tipGammaRight, r.millis));
+		}
 		return out.toArray(new String[0]);
 	}
 

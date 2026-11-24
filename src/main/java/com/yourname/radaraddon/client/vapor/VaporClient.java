@@ -51,6 +51,11 @@ public final class VaporClient {
 	private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("vapor", 65536);
 	private static final ImmediateMeshGuard DEBUG_MESH = new ImmediateMeshGuard("vaporDebug", 65536);
 	private static final double DEBUG_RANGE = 192, DT = .05, JOIN = 1.5;
+	/** VAPOR-3D: ticks between aero jobs per aircraft; tip-vortex point life (s; the physics ends the tube sooner). */
+	private static final int AERO_TICKS = 4;
+	private static final float TUBE_LIFE = 4f;
+	/** VAPOR-3D review 3D-2: iso-shell triangles drawn per frame, all aircraft together. */
+	private static final int TRIANGLE_BUDGET = 60_000;
 	/** VAPOR-2 distances (blocks): full sheet and puffs, one-layer sheet, tip vortices. */
 	private static final double NEAR = 160, SHEET_RANGE = 600, TIP_RANGE = 1500;
 	/** VAPOR-2: sheet opacity seen from inside the aircraft. */
@@ -161,7 +166,11 @@ public final class VaporClient {
 				VaporCondition.step(a.state, 1, 0, a.state.clearance, a.state.heightAboveSea, a.overworld, speedOn, VaporConfig.altitudeFade(), DT);
 				a.active = false;
 				for (VaporTrail t : a.trails) t.prune(now);
-				if (!a.visible() || now - a.seenTick > 200) it.remove();
+				if (!a.visible() || now - a.seenTick > 200) {
+					VaporVolume.release(a.id); // review 3D-4
+					if (a.pending != null) a.pending.cancel(false);
+					it.remove();
+				}
 			}
 		}
 		PARTS.values().removeIf(p -> now - p.seenTick > 400);
@@ -351,6 +360,14 @@ public final class VaporClient {
 		}
 		VaporCondition.step(a.state, n, c.speed(), a.state.clearance, a.state.heightAboveSea, a.overworld, speedOn,
 				VaporConfig.altitudeFade(), DT);
+		boolean model = mode() != MODE_FLAT;
+		if (model) {
+			// VAPOR-3D: the aero model decides shape and onset; speed gate, altitude and "airborne" only scale visibility
+			double airborne = a.overworld && a.state.clearance >= VaporCondition.MIN_CLEARANCE ? 1 : 0;
+			double target = airborne * VaporCondition.speedGate(c.speed(), speedOn) * VaporCondition.altitudeFactor(a.state.heightAboveSea, VaporConfig.altitudeFade());
+			a.vis = VaporCondition.smooth(a.vis, target, DT);
+			a.nSmooth = VaporCondition.smooth(a.nSmooth, n, DT);
+		}
 		double[] axis = new double[3];
 		for (VaporPart p : a.parts) {
 			if (p.geometry == null || p.geometry.isEmpty()) continue;
@@ -379,6 +396,20 @@ public final class VaporClient {
 				System.arraycopy(P, 0, tipAt[side], 0, 3);
 			}
 		}
+		if (model) {
+			aero(a, c, now);
+			VaporAeroResult r = a.aero;
+			for (int side = 0; side < 2; side++) {
+				VaporTrail t = a.trails[side];
+				t.prune(now);
+				if (r == null || a.tipPart[side] == null || a.vis <= .02) continue;
+				double gamma = side == 0 ? r.field.tipGammaLeft : r.field.tipGammaRight;
+				double core = VaporAero.tipCore(Math.max(1, (r.field.nz - 1) * r.field.h - 2) * .5);
+				if (VaporAero.tubeRadius(gamma, core, 0) <= 0) continue;
+				t.push(tipAt[side][0], tipAt[side][1], tipAt[side][2], now, TUBE_LIFE, (float) a.vis, (float) gamma, (float) core);
+			}
+			return;
+		}
 		float tip = (float) a.state.tip;
 		for (int side = 0; side < 2; side++) {
 			VaporTrail t = a.trails[side];
@@ -386,6 +417,102 @@ public final class VaporClient {
 			if (tip <= .02 || a.tipPart[side] == null) continue;
 			t.push(tipAt[side][0], tipAt[side][1], tipAt[side][2], now, (float) (.6 + (2.5 - .6) * tip), tip);
 		}
+	}
+
+	/**
+	 * VAPOR-3D: swaps in a finished aero job and, every {@link #AERO_TICKS} while there is anything to show, sends a new one: the
+	 * wing strips of every part, in the aero frame (x = chord to the nose, y = up, z = x × y) laid in the main part's local
+	 * coordinates. Main thread builds the pure snapshot; the worker does the rest.
+	 */
+	private static void aero(VaporAircraft a, VaporCandidate c, long now) {
+		if (a.pending != null && a.pending.isDone()) {
+			try {
+				a.aero = a.pending.get();
+				aeroMillis += a.aero.millis;
+				aeroJobs++;
+			} catch (Exception ex) {
+				WingScan.LOG.warn("[VAPOR] aero job failed for aircraft {}", a.id, ex);
+			}
+			a.pending = null;
+		}
+		if (a.pending != null || now - a.aeroTick < AERO_TICKS || a.vis <= .01 || a.nSmooth < 1.2) return;
+		VaporPart main = a.main;
+		if (main == null || !main.frameOk) return;
+		double[] ex = toLocalDir(main.frame, a.chord[0] * a.nose, a.chord[1] * a.nose, a.chord[2] * a.nose);
+		double[] ey = toLocalDir(main.frame, a.up[0], a.up[1], a.up[2]);
+		double[] ez = {ex[1] * ey[2] - ex[2] * ey[1], ex[2] * ey[0] - ex[0] * ey[2], ex[0] * ey[1] - ex[1] * ey[0]};
+		int count = 0;
+		for (VaporPart p : a.parts) if (p.geometry != null && !p.geometry.isEmpty() && p.frameOk)
+			for (WingPanel w : p.geometry.panels) if (w != null) count += w.strips.length;
+		if (count == 0) return;
+		VaporWing wing = new VaporWing(count);
+		float[] l = new float[3];
+		double[] lead = new double[3], trail = new double[3], tmp = new double[3];
+		int i = 0;
+		for (VaporPart p : a.parts) {
+			WingGeometry g = p.geometry;
+			if (g == null || g.isEmpty() || !p.frameOk) continue;
+			for (WingPanel w : g.panels) {
+				if (w == null) continue;
+				for (WingStrip st : w.strips) {
+					g.local(st.topLeading(p.nose), st.leading(p.nose), st.span, l);
+					VaporPart.apply(p.frame, l[0], l[1], l[2], tmp);
+					aeroPoint(main.frame, tmp, ex, ey, ez, lead);
+					g.local(st.topTrailing(p.nose), st.trailing(p.nose), st.span, l);
+					VaporPart.apply(p.frame, l[0], l[1], l[2], tmp);
+					double d = (tmp[0] - a.centre[0]) * a.span[0] + (tmp[1] - a.centre[1]) * a.span[1] + (tmp[2] - a.centre[2]) * a.span[2];
+					aeroPoint(main.frame, tmp, ex, ey, ez, trail);
+					wing.set(i++, (lead[2] + trail[2]) * .5, .5, Math.max(lead[0], trail[0]), Math.min(lead[0], trail[0]),
+							Math.max(lead[1], trail[1]), d < 0 ? 0 : 1);
+				}
+			}
+		}
+		a.aeroTick = now;
+		a.pending = VaporAeroWorker.submit(new VaporAeroJob(wing, c.speed(), a.nSmooth, ex, ey, ez, main.key, main.scan.version));
+	}
+
+	/** World direction → main-part local direction (frames are orthonormal). */
+	private static double[] toLocalDir(double[] f, double x, double y, double z) {
+		double[] out = new double[3];
+		for (int k = 0; k < 3; k++) out[k] = x * f[3 + k * 3] + y * f[4 + k * 3] + z * f[5 + k * 3];
+		normalise(out);
+		return out;
+	}
+
+	/** World point → aero coordinates (main-part local, then onto ex / ey / ez). */
+	private static void aeroPoint(double[] f, double[] wpt, double[] ex, double[] ey, double[] ez, double[] out) {
+		double dx = wpt[0] - f[0], dy = wpt[1] - f[1], dz = wpt[2] - f[2];
+		double lx = dx * f[3] + dy * f[4] + dz * f[5], ly = dx * f[6] + dy * f[7] + dz * f[8], lz = dx * f[9] + dy * f[10] + dz * f[11];
+		out[0] = lx * ex[0] + ly * ex[1] + lz * ex[2];
+		out[1] = lx * ey[0] + ly * ey[1] + lz * ey[2];
+		out[2] = lx * ez[0] + ly * ez[1] + lz * ez[2];
+	}
+
+	static final int MODE_FLAT = 0, MODE_MESH = 1, MODE_VOLUME = 2, MODE_HYBRID = 3;
+	/** Hybrid: the textured surface sheet's share on top of the volume. */
+	static final float HYBRID_SURFACE = .55f;
+
+	/**
+	 * Turbulent flicker 0.7..1 (hybrid): a slow churn plus, about once a second, a brief dip where the vapour thins for a few
+	 * frames, the way real overwing vapour breaks up. Per aircraft phase.
+	 */
+	static float flicker(VaporAircraft a, double tick) {
+		double t = tick / 20.0, ph = (a.id % 97) * .37;
+		double churn = .9 + .1 * Math.sin(t * 2.7 + ph) * Math.sin(t * 7.3 + ph * 1.7);
+		double slot = Math.floor(t * 1.3 + ph), frac = t * 1.3 + ph - slot;
+		double r = Math.abs(Math.sin(slot * 12.9898 + ph) * 43758.5453) % 1;
+		double dip = r < .45 && frac < .12 ? .75 : 1;
+		return (float) (churn * dip);
+	}
+	/** {@code /radar_vapor mode}: -1 = the config's. */
+	static int modeOverride = -1;
+	static double aeroMillis;
+	static int aeroJobs;
+
+	static int mode() {
+		if (modeOverride >= 0) return modeOverride;
+		String m = VaporConfig.renderMode();
+		return "flat".equals(m) ? MODE_FLAT : "volume".equals(m) ? MODE_VOLUME : "hybrid".equals(m) ? MODE_HYBRID : MODE_MESH;
 	}
 
 	@SubscribeEvent
@@ -400,7 +527,10 @@ public final class VaporClient {
 		Matrix4f mat = e.getPoseStack().last().pose();
 		boolean pack = ShaderPipelineCompat.packInUse();
 		float gain = (float) VaporConfig.intensity();
-		if (!AIRCRAFT.isEmpty() && MESH.tryEnter()) {
+		int mode = mode();
+		if (!AIRCRAFT.isEmpty() && mode != MODE_FLAT) model(e, mc, cam, partial, now, mat, pack, gain);
+		boolean hybrid = mode == MODE_HYBRID;
+		if (!AIRCRAFT.isEmpty() && (mode == MODE_FLAT || hybrid) && MESH.tryEnter()) {
 			int oldTexture = RenderSystem.getShaderTexture(0);
 			try {
 				RenderSystem.enableBlend();
@@ -423,7 +553,7 @@ public final class VaporClient {
 					if (d > TIP_RANGE) continue;
 					mesh.light(light(a, partial));
 					int layers = d < NEAR ? 3 : 1;
-					float sheet = (float) a.state.sheet * gain * (rides(a, ridingId) ? COCKPIT : 1f);
+					float sheet = (float) a.state.sheet * gain * (rides(a, ridingId) ? COCKPIT : 1f) * (hybrid ? HYBRID_SURFACE * flicker(a, now) : 1f);
 					if (a.active && a.state.sheet > .005 && d < SHEET_RANGE) {
 						for (VaporPart p : a.parts) {
 							if (p.geometry == null || p.geometry.isEmpty() || !VaporFrames.frame(p, true, partial, RF)) continue;
@@ -431,7 +561,7 @@ public final class VaporClient {
 							mesh.sheet(p.geometry, p.nose, sheet, seconds, layers);
 						}
 					}
-					for (int side = 0; side < 2; side++) {
+					for (int side = 0; side < 2 && !hybrid; side++) {
 						VaporPart tp = a.tipPart[side];
 						boolean head = a.active && a.state.tip > .02 && tp != null && tp.geometry != null && VaporFrames.frame(tp, true, partial, RF);
 						if (head) mesh.setFrame(RF);
@@ -449,7 +579,7 @@ public final class VaporClient {
 					if (!a.active || a.state.sheet <= .05) continue;
 					if (cam.distanceTo(new Vec3(a.centre[0], a.centre[1], a.centre[2])) > NEAR) continue;
 					mesh.light(light(a, partial));
-					float sheet = (float) a.state.sheet * gain * (rides(a, ridingId) ? COCKPIT : 1f);
+					float sheet = (float) a.state.sheet * gain * (rides(a, ridingId) ? COCKPIT : 1f) * (hybrid ? HYBRID_SURFACE * flicker(a, now) : 1f);
 					for (VaporPart p : a.parts) {
 						if (p.geometry == null || p.geometry.isEmpty() || !VaporFrames.frame(p, true, partial, RF)) continue;
 						mesh.setFrame(RF);
@@ -483,6 +613,96 @@ public final class VaporClient {
 				DEBUG_MESH.exit();
 			}
 		}
+	}
+
+	private static final VaporSolid SOLID = new VaporSolid();
+	private static final double[] HEAD = new double[3];
+	private static long drawNanos;
+	private static int drawFrames;
+	private static long drawReport;
+
+	/**
+	 * VAPOR-3D draw: mesh mode (iso-shells) or volume mode (ray-marched field; under a shader pack or without the shader it
+	 * falls back to mesh), and the tip-vortex tubes in both.
+	 */
+	private static void model(RenderLevelStageEvent e, Minecraft mc, Vec3 cam, float partial, double now, Matrix4f mat, boolean pack, float gain) {
+		long t0 = System.nanoTime();
+		Object riding = mc.player == null ? null : VsPhysics.entityShip(mc.player);
+		long ridingId = riding == null ? 0 : VsPhysics.shipId(riding);
+		boolean hybrid = mode() == MODE_HYBRID;
+		boolean volume = (mode() == MODE_VOLUME || hybrid) && !pack && VaporVolume.ready() && VaporVolume.beginFrame();
+		if (volume) {
+			for (VaporAircraft a : AIRCRAFT.values()) {
+				VaporAeroResult r = current(a);
+				if (r == null || a.vis <= .005 || !VaporFrames.frame(a.main, true, partial, RF)) continue;
+				float vis = (float) a.vis * gain * (rides(a, ridingId) ? COCKPIT : 1f) * (hybrid ? flicker(a, now) : 1f);
+				VaporVolume.draw(r, RF, cam, mat, vis, light(a, partial), a.id, (float) (now / 20.0), hybrid ? 1f : 0f);
+			}
+		}
+		if (!MESH.tryEnter()) return;
+		try {
+			RenderSystem.enableBlend();
+			RenderSystem.defaultBlendFunc();
+			RenderSystem.enableDepthTest();
+			RenderSystem.depthMask(false);
+			RenderSystem.disableCull();
+			RenderSystem.setShader(GameRenderer::getPositionColorShader);
+			RenderSystem.setShaderColor(1, 1, 1, 1);
+			var out = MESH.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+			VaporSolid solid = SOLID.begin(out, mat, gain);
+			float[] l = new float[3];
+			java.util.List<VaporAircraft> order = new ArrayList<>(AIRCRAFT.values());
+			order.sort(java.util.Comparator.comparingDouble(a -> cam.distanceToSqr(a.centre[0], a.centre[1], a.centre[2])));
+			int budget = TRIANGLE_BUDGET;
+			for (VaporAircraft a : order) {
+				if (!a.visible()) continue;
+				if (cam.distanceTo(new Vec3(a.centre[0], a.centre[1], a.centre[2])) > TIP_RANGE) continue;
+				solid.light(light(a, partial));
+				VaporAeroResult r = current(a);
+				if (!volume && r != null && a.vis > .005 && VaporFrames.frame(a.main, true, partial, RF)) {
+					solid.frame(RF, r, cam);
+					budget -= solid.shells(r, (float) a.vis * (rides(a, ridingId) ? COCKPIT : 1f), budget);
+				}
+				for (int side = 0; side < 2; side++) {
+					VaporPart tp = a.tipPart[side];
+					WingPanel panel = a.tipPanel[side];
+					double[] head = null;
+					if (a.active && a.vis > .02 && tp != null && panel != null && tp.geometry != null && VaporFrames.frame(tp, true, partial, RF)) {
+						tp.geometry.local(panel.tip.top, panel.tip.chord(tp.nose), panel.tip.span, l);
+						VaporPart.apply(RF, l[0], l[1], l[2], HEAD);
+						HEAD[0] -= cam.x; HEAD[1] -= cam.y; HEAD[2] -= cam.z;
+						head = HEAD;
+					}
+					solid.tube(a.trails[side], head, cam, now, 1f);
+				}
+			}
+			MESH.drawIfBuilding();
+		} finally {
+			RenderSystem.depthMask(true);
+			RenderSystem.enableCull();
+			RenderSystem.disableBlend();
+			MESH.exit();
+		}
+		drawNanos += System.nanoTime() - t0;
+		drawFrames++;
+		long wall = System.currentTimeMillis();
+		if (wall - drawReport > 10_000 && drawFrames > 0) {
+			WingScan.LOG.info("[VAPOR] 3d mode {}: draw {} ms/frame over {} frames; aero {} ms/job over {} jobs (worker thread)",
+					volume ? "volume" : "mesh", String.format(Locale.ROOT, "%.3f", drawNanos / 1e6 / drawFrames), drawFrames,
+					String.format(Locale.ROOT, "%.2f", aeroJobs == 0 ? 0 : aeroMillis / aeroJobs), aeroJobs);
+			drawReport = wall;
+			drawNanos = 0;
+			drawFrames = 0;
+			aeroMillis = 0;
+			aeroJobs = 0;
+		}
+	}
+
+	/** The aircraft's aero result if it still belongs to its current main part and scan (else its frame would be off). */
+	static VaporAeroResult current(VaporAircraft a) {
+		VaporAeroResult r = a.aero;
+		if (r == null || a.main == null || r.mainKey != a.main.key || r.mainVersion != a.main.scan.version) return null;
+		return r;
 	}
 
 	private static boolean rides(VaporAircraft a, long shipId) {
@@ -551,6 +771,8 @@ public final class VaporClient {
 	}
 
 	static void clear() {
+		for (VaporAircraft a : AIRCRAFT.values()) if (a.pending != null) a.pending.cancel(false);
+		VaporVolume.clear();
 		SCANS.clear();
 		PARTS.clear();
 		AIRCRAFT.clear();
