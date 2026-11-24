@@ -124,16 +124,30 @@ public final class DhGroundMaker {
 		};
 		int[] ids = DhGroundColours.biomes(at, sub);
 		// (snow where vanilla would snow: the sample's biome cold enough at its ground's height (it cools with height: a snow line
-		// on temperate mountains, none on warm ones however high); user / Fable 11-24: no fixed height over the sea)
+		// on temperate mountains, none on warm ones however high); user / Fable 11-24: no fixed height over the sea. Truth check
+		// 11-24 (frozen peaks, groves: snowed steep slopes drawn as stone, bare stone drawn as snow): where it snows, stone only
+		// past a slope of 2 (63 degrees), between 1 and 2 still snow; on mountain slopes / peaks about 15% bare rock in patches,
+		// by the world's place (the same at every tier); warm ground keeps stone past 1)
 		BlockPos.MutableBlockPos at2 = new BlockPos.MutableBlockPos();
+		double half = 0.5 / DhGroundColours.SUB;
 		for (int si = 0; si < side; si++) for (int sj = 0; sj < side; sj++) {
 			int k = si * side + sj;
-			if (kinds[k] != DhGroundColours.GROUND) continue;
+			if (kinds[k] != DhGroundColours.GROUND && kinds[k] != DhGroundColours.STONE) continue;
 			Biome b = biomes.byId(ids[k]);
 			if (b == null) continue;
-			double y = DhGroundColours.height(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB);
-			at2.set((int) Math.floor(x0 + (si + 0.5) * step), (int) Math.floor(y) + 1, (int) Math.floor(z0 + (sj + 0.5) * step));
-			if (b.coldEnoughToSnow(at2)) kinds[k] = DhGroundColours.SNOW;
+			double fx = (si + 0.5) / DhGroundColours.SUB, fz = (sj + 0.5) / DhGroundColours.SUB;
+			double y = DhGroundColours.height(t, fx, fz);
+			double wx = x0 + (si + 0.5) * step, wz = z0 + (sj + 0.5) * step;
+			at2.set((int) Math.floor(wx), (int) Math.floor(y) + 1, (int) Math.floor(wz));
+			if (!b.coldEnoughToSnow(at2)) continue;
+			if (kinds[k] == DhGroundColours.STONE) {
+				double gx = (DhGroundColours.height(t, fx + half, fz) - DhGroundColours.height(t, fx - half, fz)) / step;
+				double gz = (DhGroundColours.height(t, fx, fz + half) - DhGroundColours.height(t, fx, fz - half)) / step;
+				if (Math.sqrt(gx * gx + gz * gz) > 2.0) continue;
+			}
+			Holder<Biome> h = biomes.getHolder(ids[k]).orElse(null);
+			boolean mountain = h != null && (h.is(net.minecraftforge.common.Tags.Biomes.IS_SLOPE) || h.is(net.minecraftforge.common.Tags.Biomes.IS_PEAK));
+			kinds[k] = mountain && rock(wx, wz) ? DhGroundColours.STONE : DhGroundColours.SNOW;
 		}
 		for (int si = 0; si < side; si++) {
 			for (int sj = 0; sj < side; sj++) {
@@ -152,6 +166,17 @@ public final class DhGroundMaker {
 		int n = DhGroundTile.N, mid = DhGroundColours.SUB / 2;
 		for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (cells[i * n + j] != -1) cells[i * n + j] = (short) ids[(i * DhGroundColours.SUB + mid) * side + j * DhGroundColours.SUB + mid];
 		return new DhGroundTile(t.tier, t.tx, t.tz, t.sea, t.floor, t.heights, cells, java.util.Arrays.copyOf(palette, used), codes);
+	}
+
+	/** About 15% of a mountain's snow bare rock, in patches of some 24 blocks, by the world's place (smooth value noise). */
+	static boolean rock(double x, double z) {
+		double u = x / 24, v = z / 24;
+		int i = (int) Math.floor(u), j = (int) Math.floor(v);
+		double fu = u - i, fv = v - j;
+		fu = fu * fu * (3 - 2 * fu);
+		fv = fv * fv * (3 - 2 * fv);
+		double a = DhGroundMeshMath.hash(i + 7001, j), b = DhGroundMeshMath.hash(i + 7002, j), c = DhGroundMeshMath.hash(i + 7001, j + 1), d = DhGroundMeshMath.hash(i + 7002, j + 1);
+		return (a + (b - a) * fu) * (1 - fv) + (c + (d - c) * fu) * fv > 0.55;
 	}
 
 	/** The biome number at world place (wx, wz) (tile t's cells fx, fz for the height), once a quart. */

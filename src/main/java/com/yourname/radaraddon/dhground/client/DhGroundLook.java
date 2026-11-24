@@ -77,8 +77,10 @@ public final class DhGroundLook {
 	public static int[] near(DhGroundLook look, int height, int sea, int steepest, int cell, boolean shore, int x, int z) {
 		// (in four bands, not by the block: a shade a cell made the merged water into stripes; container screenshots 11-23)
 		if (height < sea) return new int[] {water(look, sea - height), 0, 0};
-		if (steepest > cell) return new int[] {0x7A7A7A, 0, 1};
-		if (height >= look.snowFrom) return new int[] {0xF0F5F5, 0, 2};
+		// (11-24 truth check: where it snows, rock only past a slope of 2; snow between)
+		boolean snows = height >= look.snowFrom;
+		if (steepest > (snows ? 2 * cell : cell)) return new int[] {0x7A7A7A, 0, 1};
+		if (snows) return new int[] {0xF0F5F5, 0, 2};
 		if (shore && height <= sea + 2) return new int[] {0xDBD3A0, 0, 3};
 		// (tree tops the same over two cells by two, so that woods still merge: AIRC 11-23)
 		if (look.lift > 0) {
