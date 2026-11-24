@@ -1,0 +1,17 @@
+== sf48_fade0 (blocks of 32 x 32, shifts up to +-8 px; threshold 8/255)
+| height | speed | pairs | blocks | share > 8 | p99 | largest |
+|---|---|---|---|---|---|---|
+| 100 | 250 | 60 | 45600 | 4.99% | 66.0 | 214.3 |
+| 100 | 400 | 60 | 45600 | 7.75% | 100.0 | 219.4 |
+| 400 | 250 | 60 | 45600 | 1.90% | 9.1 | 51.9 |
+| 400 | 400 | 60 | 45600 | 3.36% | 10.8 | 66.8 |
+| 2000 | 250 | 60 | 45600 | 0.00% | 2.2 | 3.1 |
+| 2000 | 400 | 60 | 45600 | 0.00% | 3.2 | 4.7 |
+| all | | | 273600 | 3.00% | 24.2 | 219.4 |
+worst five:
+  219.4/255 at h 100 v 400, frames 39 -> 40, block x 480..512 y 320..352 (full size)
+  215.4/255 at h 100 v 400, frames 0 -> 1, block x 32..64 y 32..64 (full size)
+  214.3/255 at h 100 v 250, frames 27 -> 28, block x 96..128 y 192..224 (full size)
+  213.2/255 at h 100 v 400, frames 21 -> 22, block x 256..288 y 256..288 (full size)
+  212.9/255 at h 100 v 400, frames 38 -> 39, block x 384..416 y 288..320 (full size)
+crops: /home/user/wt-bp/docs/ai/tasks/img/farmesh/sf48-fade0-worst.png

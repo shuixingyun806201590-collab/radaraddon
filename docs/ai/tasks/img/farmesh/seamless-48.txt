@@ -1,0 +1,40 @@
+FAR-MESH seamless LOD on fm-art48d (03354f726 + bench): bench approximation, reference only (arrivals relatively ~60x faster).
+Real acceptance: pending on the user's own machine.
+
+stepfly, +x from x -1500 z 700, v/60 blocks a rendered frame, -Dradaraddon.fadeFrameClock=true, 60 frame pairs a group; framejump.py.
+Mesh: meshDiskCacheMB=0, meshFinalDensity=false, meshDetail=true.
+
+fade 0:
+| height | speed | pairs | blocks | share > 8 | p99 | largest |
+|---|---|---|---|---|---|---|
+| 100 | 250 | 60 | 45600 | 4.99% | 66.0 | 214.3 |
+| 100 | 400 | 60 | 45600 | 7.75% | 100.0 | 219.4 |
+| 400 | 250 | 60 | 45600 | 1.90% | 9.1 | 51.9 |
+| 400 | 400 | 60 | 45600 | 3.36% | 10.8 | 66.8 |
+| 2000 | 250 | 60 | 45600 | 0.00% | 2.2 | 3.1 |
+| 2000 | 400 | 60 | 45600 | 0.00% | 3.2 | 4.7 |
+| all | | | 273600 | 3.00% | 24.2 | 219.4 |
+
+fade 1.0:
+| height | speed | pairs | blocks | share > 8 | p99 | largest |
+|---|---|---|---|---|---|---|
+| 100 | 250 | 60 | 45600 | 5.03% | 65.8 | 215.1 |
+| 100 | 400 | 60 | 45600 | 7.70% | 100.0 | 219.4 |
+| 400 | 250 | 60 | 45600 | 1.37% | 8.4 | 41.8 |
+| 400 | 400 | 60 | 45600 | 2.51% | 9.8 | 55.1 |
+| 2000 | 250 | 60 | 45600 | 0.00% | 2.2 | 5.4 |
+| 2000 | 400 | 60 | 45600 | 0.00% | 3.1 | 4.6 |
+| all | | | 273600 | 2.77% | 24.1 | 219.4 |
+
+The h100 groups are camera-near terrain (hills over 100 within a few dozen blocks: the camera passes through slopes; parallax beyond +-8 px), not LOD changes: see the -worst crops.
+
+live48 (fm.motion h100/400/2000 x 250/400, fade 1.0):
+FRONT h 100 at 250 b/s: front 1 km coarser than wanted by 1.26 tiers on average (40 frames), 2.33 at most; holes there at most 0
+FRONT h 100 at 400 b/s: front 1 km coarser than wanted by 1.88 tiers on average (40 frames), 3.42 at most; holes there at most 0
+FRONT h 2000 at 250 b/s: front 1 km coarser than wanted by 0.00 tiers on average (40 frames), 0.00 at most; holes there at most 0
+FRONT h 2000 at 400 b/s: front 1 km coarser than wanted by 0.00 tiers on average (40 frames), 0.00 at most; holes there at most 0
+FRONT h 400 at 250 b/s: front 1 km coarser than wanted by 1.20 tiers on average (40 frames), 1.82 at most; holes there at most 0
+FRONT h 400 at 400 b/s: front 1 km coarser than wanted by 1.60 tiers on average (40 frames), 2.47 at most; holes there at most 0
+LIVEWATCH tiles gone live 2861: within the view 1086 (38.0%); tiers 0..2 1601: within the view 569 (35.5%)
+come -> on screen median 5558 ms, p95 9561 ms
+(framejump ran on the machine during live48: its arrival times are slower than a clean run.)
