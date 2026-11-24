@@ -1,0 +1,22 @@
+sky5 BSL seam gate (module bench tested): sky5_bsl (e5f4d3fdb, BSL, meshWithShaders after) vs sky5_bslnomesh (meshWithShaders off), z=700 frozen ocean, NODH=1, RD 8. Errors 0 on both.
+Log of the off set: 'FAR-MESH: a shader pack is on and the mesh is NOT drawn (meshWithShaders = off); Distant Horizons' boxes stand in.' present (chat line).
+
+| height | state | seam columns | luminance mesh / chunks | hue mesh, chunks (difference) | saturation mesh / chunks | verdict |
+|---|---|---|---|---|---|---|
+| 706 | noon | 120 | 0.937 | 209, 211 (1.8) | 1.094 | pass |
+| 706 | dusk | 180 | 0.846 | 219, 220 (0.7) | 1.197 | FAIL |
+| 706 | midnight | 612 | 0.699 | 218, 218 (0.1) | 1.248 | FAIL |
+| 706 | rain | 512 | 0.873 | 214, 214 (0.3) | 1.246 | FAIL |
+| 706 | thunder | 636 | 0.859 | 208, 208 (0.7) | 1.177 | FAIL |
+| 200 | noon | 0 | (no seam found) | | | ? |
+| 200 | dusk | 8 | (no seam found) | | | ? |
+| 200 | midnight | 636 | 1.186 | 220, 221 (0.5) | 0.928 | FAIL |
+| 200 | rain | 632 | 0.879 | 213, 212 (1.2) | 1.120 | FAIL |
+| 200 | thunder | 560 | 0.857 | 206, 206 (0.3) | 1.117 | FAIL |
+all five states x h706 / h200: FAIL
+
+NOT a valid seam measurement: no real chunk is drawn in either run from h706 / h200 at RD 8 (CHUNKS ... C: 0/5784; Embeddium's 128 m
+sphere). The "chunks" side of the strips is BSL's clouds, sky and fog in the mesh-not-drawn frame, plus two icebergs at h200.
+Seen in passing (sky5bsl-seam.jpg, h706 noon): with meshWithShaders after, BSL's clouds under the camera are gone where the mesh is
+drawn (the mesh fills the pack's sky pixels, clouds included).
+Needed: the seam shots from a height where the real chunks are drawn (sea h100 17 down, land h160 30 down, as v3v8).
