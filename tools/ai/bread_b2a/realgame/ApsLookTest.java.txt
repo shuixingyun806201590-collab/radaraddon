@@ -1,0 +1,204 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.bread.hardkill.BreadApsBlockEntity;
+import com.yourname.radaraddon.bread.hardkill.BreadApsLauncherBlock;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * BREAD-B2A-2 container look test (-Dapslook.test=true): per type / colour four launchers - off 0, off full, on full,
+ * on after one round spent - plus a row of the four facings; the "rounds" block state must follow the slot. Log
+ * apslook-test.log, screenshots apslook-*.png. Test-only file.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class ApsLookTest {
+	private static final boolean ON = Boolean.getBoolean("apslook.test");
+	private static final int Y = -60;
+	private static PrintWriter log;
+	private static int pass, fail, step;
+	private static long start = -1, next, due;
+	private static boolean finished;
+	private static final String[] NAMES = {"t1_green", "t1_sand", "t2_green", "t2_sand", "t3_green", "t3_sand"};
+
+	private ApsLookTest() {}
+
+	private static synchronized void say(String s) {
+		try {
+			if (log == null) log = new PrintWriter(Files.newBufferedWriter(Path.of("apslook-test.log")));
+			log.println(s);
+			log.flush();
+		} catch (Exception ignored) {
+		}
+		RadarAddonMod.LOGGER.info("[APSLOOK test] {}", s);
+	}
+
+	private static synchronized void check(boolean ok, String what) {
+		if (ok) pass++; else fail++;
+		say((ok ? "PASS " : "FAIL ") + what);
+	}
+
+	private static void srv(Runnable r) { Minecraft.getInstance().getSingleplayerServer().submit(r).join(); }
+
+	private static ServerLevel level() { return Minecraft.getInstance().getSingleplayerServer().overworld(); }
+
+	private static Block launcher(int i) {
+		return switch (i) {
+			case 0 -> MianbaosModernwarfareModBlocks.APS_TYPE_1_GREEN.get();
+			case 1 -> MianbaosModernwarfareModBlocks.APS_TYPE_1_SAND.get();
+			case 2 -> MianbaosModernwarfareModBlocks.APS_TYPE_2_GREEN.get();
+			case 3 -> MianbaosModernwarfareModBlocks.APS_TYPE_2_SAND.get();
+			case 4 -> MianbaosModernwarfareModBlocks.APS_TYPE_3_GREEN.get();
+			default -> MianbaosModernwarfareModBlocks.APS_TYPE_3_SAND.get();
+		};
+	}
+
+	private static Block base(int i) {
+		return (i % 2 == 0 ? MianbaosModernwarfareModBlocks.APS_BASIC_GREEN : MianbaosModernwarfareModBlocks.APS_BASIC_SAND).get();
+	}
+
+	private static int stateRounds(ServerLevel l, BlockPos p) {
+		BlockState s = l.getBlockState(p);
+		return s.getBlock() instanceof BreadApsLauncherBlock b ? s.getValue(b.roundsProperty()) : -1;
+	}
+
+	private static BreadApsBlockEntity be(ServerLevel l, BlockPos p) { return (BreadApsBlockEntity) l.getBlockEntity(p); }
+
+	private static BlockPos place(ServerLevel l, int type, int x, int z, Direction facing, int rounds, boolean on) {
+		l.setBlock(new BlockPos(x, Y, z), base(type).defaultBlockState(), 3);
+		BlockPos top = new BlockPos(x, Y + 1, z);
+		l.setBlock(top, launcher(type).defaultBlockState().setValue(BreadApsLauncherBlock.FACING, facing), 3);
+		if (rounds > 0) be(l, top).addRounds(rounds);
+		if (on) l.setBlock(top, l.getBlockState(top).setValue(BreadApsLauncherBlock.POWERED, true), 3);
+		return top;
+	}
+
+	private static void look(double x, double y, double z, float yaw, float pitch) {
+		IntegratedServer s = Minecraft.getInstance().getSingleplayerServer();
+		srv(() -> s.getPlayerList().getPlayers().get(0).teleportTo(level(), x, y, z, yaw, pitch));
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		if (!ON || finished || e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		try {
+			if (start < 0) {
+				if (mc.screen != null && mc.level == null) {
+					for (GuiEventListener g : mc.screen.children()) if (g instanceof Button b) {
+						String t = b.getMessage().getString();
+						if (t.contains("Know What") || t.contains("Proceed") || t.equals("Yes")) { b.onPress(); return; }
+					}
+				}
+				if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) return;
+				IntegratedServer s = mc.getSingleplayerServer();
+				for (String c : new String[] {"gamemode spectator @p", "time set noon", "gamerule doDaylightCycle false", "gamerule doMobSpawning false", "kill @e[type=!player]", "forceload add 0 0 80 80"})
+					s.execute(() -> s.getCommands().performPrefixedCommand(s.createCommandSourceStack().withSuppressedOutput(), c));
+				mc.options.hideGui = true;
+				start = System.currentTimeMillis() + 6000;
+				return;
+			}
+			if (System.currentTimeMillis() < start || System.currentTimeMillis() < next) return;
+			ServerLevel l = level();
+			if (step < 6) {
+				final int i = step;
+				int cap = i < 2 ? 2 : i < 4 ? 4 : 2;
+				int z = 10 + i * 10;
+				srv(() -> {
+					BlockPos a = place(l, i, 10, z, Direction.SOUTH, 0, false);
+					BlockPos b = place(l, i, 12, z, Direction.SOUTH, cap, false);
+					BlockPos c = place(l, i, 14, z, Direction.SOUTH, cap, true);
+					BlockPos d = place(l, i, 16, z, Direction.SOUTH, cap, true);
+					be(l, d).spendRound(); // what an interception does
+					check(stateRounds(l, a) == 0 && stateRounds(l, b) == cap && stateRounds(l, c) == cap && stateRounds(l, d) == cap - 1,
+							NAMES[i] + ": rounds state follows the slot (0 / " + cap + " / " + cap + " / " + (cap - 1) + ") in the same tick");
+				});
+				look(13.5, Y + 2.2, z + 4.5, 180, 18);
+				next = System.currentTimeMillis() + 2500;
+				step = 10 + i;
+				return;
+			}
+			if (step >= 10 && step < 16) {
+				Screenshot.grab(mc.gameDirectory, "apslook-" + NAMES[step - 10] + ".png", mc.getMainRenderTarget(), c -> {});
+				say("shot apslook-" + NAMES[step - 10] + " (left to right: off 0, off full, on full, on full-1)");
+				step = step - 10 + 1;
+				next = System.currentTimeMillis() + 500;
+				return;
+			}
+			switch (step) {
+				case 6 -> { // the four facings of a loaded type 2, seen from the south-east above
+					srv(() -> {
+						Direction[] f = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+						for (int k = 0; k < 4; k++) place(l, 2, 40 + k * 3, 10, f[k], 4, false);
+					});
+					look(44.5, Y + 3.5, 15.5, 180, 30);
+					next = System.currentTimeMillis() + 2500;
+					step = 7;
+				}
+				case 7 -> {
+					Screenshot.grab(mc.gameDirectory, "apslook-facings.png", mc.getMainRenderTarget(), c -> {});
+					say("shot apslook-facings (left to right: north, east, south, west)");
+					// last round spent then the auto switch-off writes a state copied before the spend (BreadApsEngage does this)
+					srv(() -> {
+						BlockPos p = place(l, 0, 60, 10, Direction.SOUTH, 1, true);
+						BlockState stale = l.getBlockState(p);
+						be(l, p).spendRound();
+						l.setBlock(p, stale.setValue(BreadApsLauncherBlock.POWERED, false), 3);
+						say("after stale write: rounds state " + stateRounds(l, p) + ", slot " + be(l, p).rounds());
+					});
+					next = System.currentTimeMillis() + 500;
+					step = 8;
+				}
+				case 8 -> {
+					srv(() -> check(stateRounds(l, new BlockPos(60, Y + 1, 10)) == 0, "last round spent + stale switch-off write -> rounds state corrected to 0 (" + stateRounds(l, new BlockPos(60, Y + 1, 10)) + ")"));
+					// a launcher whose state says 0 while its slot holds 2 (what an old B2A-saved block reads as) gets corrected
+					srv(() -> {
+						BlockPos p = place(l, 4, 64, 10, Direction.SOUTH, 2, false);
+						l.setBlock(p, l.getBlockState(p).setValue(BreadApsLauncherBlock.ROUNDS_2, 0), 2);
+					});
+					next = System.currentTimeMillis() + 500;
+					step = 9;
+				}
+				case 9 -> {
+					srv(() -> check(stateRounds(l, new BlockPos(64, Y + 1, 10)) == 2, "state written with rounds 0 over a slot of 2 -> corrected to 2"));
+					say(String.format(Locale.ROOT, "APSLOOK_TEST done: %d pass, %d fail", pass, fail));
+					finished = true;
+					due = System.currentTimeMillis() + 2000;
+				}
+				default -> {}
+			}
+		} catch (Throwable ex) {
+			say("FAIL exception in step " + step + ": " + ex);
+			RadarAddonMod.LOGGER.error("[APSLOOK test]", ex);
+			fail++;
+			say(String.format(Locale.ROOT, "APSLOOK_TEST done: %d pass, %d fail", pass, fail));
+			finished = true;
+			due = System.currentTimeMillis() + 2000;
+		}
+	}
+
+	@SubscribeEvent
+	public static void onEnd(TickEvent.ClientTickEvent e) {
+		if (ON && finished && due > 0 && e.phase == TickEvent.Phase.END && System.currentTimeMillis() > due) {
+			due = 0;
+			Minecraft.getInstance().stop();
+		}
+	}
+}
