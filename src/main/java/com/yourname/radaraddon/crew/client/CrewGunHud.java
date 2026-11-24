@@ -7,6 +7,7 @@ import com.yourname.radaraddon.client.CannonScopeOptics;
 import com.yourname.radaraddon.crew.CrewGunOptics;
 import com.yourname.radaraddon.crew.CrewGunRules;
 import com.yourname.radaraddon.crew.CrewGunStatusPacket;
+import com.yourname.radaraddon.crew.CrewSightRules;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -189,48 +190,62 @@ public final class CrewGunHud {
         if (s == null || mc.player == null) return;
         int w = g.guiWidth(), h = g.guiHeight(), cx = w / 2, cy = h / 2;
         boolean loaded = (s.flags & CrewGunStatusPacket.F_LOADED) != 0;
-        boolean ready = (s.flags & CrewGunStatusPacket.F_LAID) != 0 && loaded;
-        int col = ready ? GREEN : WHITE;
-        for (int pass = 0; pass < 2; pass++) {                              // the reticle: a dark outline, then the ring and ticks
-            int c = pass == 0 ? 0x90000000 : col, o = pass == 0 ? 1 : 0;
-            ring(g, cx + o, cy + o, RETICLE, 1, c);
-            g.fill(cx + o, cy - RETICLE - 6 + o, cx + 1 + o, cy - RETICLE - 2 + o, c);
-            g.fill(cx + o, cy + RETICLE + 3 + o, cx + 1 + o, cy + RETICLE + 7 + o, c);
-            g.fill(cx - RETICLE - 6 + o, cy + o, cx - RETICLE - 2 + o, cy + 1 + o, c);
-            g.fill(cx + RETICLE + 3 + o, cy + o, cx + RETICLE + 7 + o, cy + 1 + o, c);
-        }
-        double arc = CrewReloadClock.arc(mc, pt);                           // the reload arc, clockwise from the top
-        ring(g, cx, cy, ARC, 1, 0x50000000);
-        if (arc > 0) ring(g, cx, cy, ARC, arc, arc >= 1 ? GREEN : AMBER);
-        // user 11-19 ("没有命中黄色的圈"): the gun marker is the predicted impact (CrewImpactMark) - a small ring and dot, inside the
-        // reticle when laid; before it is known, along the barrel as far as the aimed point
-        Vec3 mark = CrewImpactMark.lastImpact();
-        if (mark == null) {
-            rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity poce = CrewGunView.gunEntity(mc);
-            Vec3 b = CrewGunView.barrelWorld(mc, pt);
-            Vec3 c = poce == null ? null : CrewGunView.gunFrameToWorld(mc, poce.toGlobalVector(new Vec3(0.5, 0.5, 0.5), pt));
-            Vec3 at = CrewGunView.thirdAim();
-            if (b != null && c != null) mark = c.add(b.scale(at == null ? 200 : Math.max(8, c.distanceTo(at))));
-        }
+        // user 11-24 ("瞄准环只看玩家准星，趴在玩家头上"), War Thunder's two marks: the fixed centre cross is where we want to hit
+        // (the orbit camera's centre ray, CrewGunView#thirdAim); the ring with the reload arc is where the barrel really goes
+        // (CrewImpactMark#barrelPoint projected back onto the screen) and moves with the gun - on the cross = on target
+        double[] mp = null;
+        Vec3 mark = CrewImpactMark.barrelPoint();
         if (mark != null) {
             net.minecraft.client.Camera cam = mc.gameRenderer.getMainCamera();
             org.joml.Vector3f lv = cam.getLookVector();
-            double[] p = CrewBoreMark.screen(cam.getPosition(), new Vec3(lv.x(), lv.y(), lv.z()), mark, CrewImpactMark.fovDeg(mc), w, h);
-            if (p != null && com.yourname.radaraddon.crew.CrewSightRules.onScreen(p[2], p[0], p[1], w, h)) {
-                int bx = (int) Math.round(p[0]), by = (int) Math.round(p[1]);
-                CrewBoreMark.impact(g, bx + 1, by + 1, 3, 0xA0000000);          // a dark shadow, then the mark
-                CrewBoreMark.impact(g, bx, by, 3, ready ? GREEN : BARREL);
+            Vec3 eye = cam.getPosition(), fwd = new Vec3(lv.x(), lv.y(), lv.z());
+            double[] p = CrewBoreMark.screen(eye, fwd, mark, CrewImpactMark.fovDeg(mc), w, h);
+            if (p == null) {                                                // behind the camera: mirror the point in front of it
+                Vec3 v = mark.subtract(eye);
+                Vec3 m = eye.add(v.subtract(fwd.scale(2 * v.dot(fwd))));
+                double[] q = CrewBoreMark.screen(eye, fwd, m.add(fwd.scale(1e-2)), CrewImpactMark.fovDeg(mc), w, h);
+                if (q != null) mp = CrewSightRules.markEdge(q[0], q[1], -1, w, h, RING + 4);
+            } else {
+                mp = CrewSightRules.markEdge(p[0], p[1], p[2], w, h, RING + 4);
             }
+        }
+        boolean on = mp != null && mp[2] == 0 && CrewSightRules.markOn(mp[0], mp[1], cx, cy);
+        boolean ready = loaded && (on || (s.flags & CrewGunStatusPacket.F_LAID) != 0 && mp != null && mp[2] == 0);
+        // user 11-24 ("准星过于复杂了，需要简洁到单线条"): single 1 px lines in one light colour, no outlines / ticks / extra rings.
+        // The centre circle (where we want to hit) is the reload clock itself: loaded part solid, the rest faint.
+        int solid = ready ? LIGHT : LIGHT_DIM, faint = LIGHT_FAINT;
+        ringSplit(g, cx, cy, RETICLE, CrewReloadClock.arc(mc, pt), solid, faint);
+        if (mp != null) {                                                   // where the barrel really goes: a small 1 px circle
+            int bx = (int) Math.round(mp[0]), by = (int) Math.round(mp[1]);
+            if (mp[2] == 0) ringSplit(g, bx, by, MARK, 1, solid, solid);
+            else CrewBoreMark.diamondOutline(g, bx, by, 3, solid);         // off screen: a thin caret at the edge towards it
         }
         Font f = mc.font;
         boolean he = (s.flags & CrewGunStatusPacket.F_HE) != 0;
-        small(g, f, Component.literal((he ? "HE " : "AP ") + (he ? s.he : s.ap)), cx, cy + ARC + 6, loaded ? GREEN : WHITE);
+        small(g, f, Component.literal((he ? "HE " : "AP ") + (he ? s.he : s.ap)), cx, cy + RETICLE + 5, solid);
         if (s.reason != CrewGunRules.R_NONE && s.reason != CrewGunRules.R_RELOADING && s.reason != CrewGunRules.R_AUTOLOAD && !ready)
-            small(g, f, Component.translatable("crew.radaraddon.gun_why." + s.reason), cx, cy + ARC + 14, AMBER);
+            small(g, f, Component.translatable("crew.radaraddon.gun_why." + s.reason), cx, cy + RETICLE + 12, solid);
+    }
+
+    /** User 11-24: one light colour for third person's marks (solid when ready, a little fainter otherwise) and the unloaded part. */
+    static final int LIGHT = 0xF0B4FFA8, LIGHT_DIM = 0xD0B4FFA8, LIGHT_FAINT = 0x58B4FFA8;
+
+    /** A 1 px circle of radius {@code r}: the first {@code frac} (clockwise from the top) in {@code a}, the rest in {@code b}; each pixel once. */
+    static void ringSplit(GuiGraphics g, int x, int y, int r, double frac, int a, int b) {
+        int n = Math.max(24, r * 8), m = (int) Math.round(n * Math.max(0, Math.min(1, Double.isFinite(frac) ? frac : 0)));
+        java.util.HashSet<Long> done = new java.util.HashSet<>();
+        for (int i = 0; i < n; i++) {
+            double t = i * 2 * Math.PI / n;
+            int px = x + (int) Math.round(r * Math.sin(t)), py = y - (int) Math.round(r * Math.cos(t));
+            if (!done.add(((long) px << 32) ^ (py & 0xFFFFFFFFL))) continue;
+            g.fill(px, py, px + 1, py + 1, i < m ? a : b);
+        }
     }
 
     /** Third person: the reticle's radius and the reload arc's (GUI px). */
     static final int RETICLE = 7, ARC = 11;
+    /** User 11-24: the barrel mark's radius; the edge caret's margin (GUI px). */
+    static final int MARK = 3, RING = 7;
 
     /** A thin ring of radius {@code r} at x, y - the first {@code frac} of it, clockwise from the top. */
     static void ring(GuiGraphics g, int x, int y, int r, double frac, int col) {
@@ -242,14 +257,12 @@ public final class CrewGunHud {
         }
     }
 
-    /** A small (0.75) centred line with a shade behind it, its top at {@code y}. */
+    /** A small (0.75) centred line, its top at {@code y} (user 11-24: no box behind it). */
     static void small(GuiGraphics g, Font f, Component c, int cx, int y, int col) {
         g.pose().pushPose();
         g.pose().translate(cx, y, 0);
         g.pose().scale(0.75f, 0.75f, 1f);
-        int tw = f.width(c);
-        g.fill(-tw / 2 - 2, -1, tw / 2 + 2, 9, SHADE);
-        g.drawString(f, c, -tw / 2, 0, col, false);
+        g.drawString(f, c, -f.width(c) / 2, 0, col, false);
         g.pose().popPose();
     }
 

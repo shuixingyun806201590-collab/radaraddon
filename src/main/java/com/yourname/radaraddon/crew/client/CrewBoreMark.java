@@ -105,6 +105,19 @@ public final class CrewBoreMark {
         g.fill(x, y, x + 1, y + 1, col);
     }
 
+    /** User 11-24: a 1 px open diamond of half-size {@code r} at x, y - no centre dot, each pixel once. */
+    static void diamondOutline(GuiGraphics g, int x, int y, int r, int col) {
+        for (int i = 0; i <= r; i++) {
+            int dx = r - i;
+            g.fill(x - dx, y - i, x - dx + 1, y - i + 1, col);
+            if (dx != 0) g.fill(x + dx, y - i, x + dx + 1, y - i + 1, col);
+            if (i != 0) {
+                g.fill(x - dx, y + i, x - dx + 1, y + i + 1, col);
+                if (dx != 0) g.fill(x + dx, y + i, x + dx + 1, y + i + 1, col);
+            }
+        }
+    }
+
     /** A small open diamond (the bore mark) of half-size {@code r} at x, y. */
     static void diamond(GuiGraphics g, int x, int y, int r, int col) {
         for (int i = 0; i <= r; i++) {

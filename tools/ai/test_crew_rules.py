@@ -900,6 +900,22 @@ public class CrewChecks {
     ok(CrewSightRules.thirdAimFar(3, 0, -10) && !CrewSightRules.thirdAimFar(50, -5, -10) && CrewSightRules.thirdAimFar(50, -12, -10)
             && !CrewSightRules.thirdAimFar(50, -10.2, -10) && !CrewSightRules.thirdAimFar(50, -20, Double.NaN) && CrewSightRules.thirdAimFar(Double.NaN, 0, -10),
             "third person: next to the gun or below its depression - aim along the camera line instead");
+    ok(CrewSightRules.thirdFresh(0, false) && CrewSightRules.thirdFresh(20, false) && !CrewSightRules.thirdFresh(21, false)
+            && CrewSightRules.thirdFresh(60, true) && CrewSightRules.thirdFresh(100, true) && !CrewSightRules.thirdFresh(101, true) && CrewSightRules.thirdFresh(-3, true) && CrewSightRules.thirdFresh(-3, false),
+            "third person: 20 ticks of status to start, held 100 once on (a lagging server does not drop the camera)");
+    // user 11-24: War Thunder's two marks - the barrel ring on the centre cross, and pinned to the edge when off screen
+    ok(CrewSightRules.markOn(320, 180, 320, 180) && CrewSightRules.markOn(322, 181, 320, 180) && !CrewSightRules.markOn(324, 180, 320, 180) && !CrewSightRules.markOn(320, 183, 320, 180)
+            && !CrewSightRules.markOn(Double.NaN, 180, 320, 180), "third marks: the barrel ring is on the cross within 2.5 px");
+    double[] me0 = CrewSightRules.markEdge(400, 100, 30, 640, 360, 11);
+    double[] me1 = CrewSightRules.markEdge(900, 180, 30, 640, 360, 11);
+    double[] me2 = CrewSightRules.markEdge(320, 180, -5, 640, 360, 11);
+    double[] me3 = CrewSightRules.markEdge(100, 180, -5, 640, 360, 11);
+    ok(me0 != null && near(me0[0], 400) && near(me0[1], 100) && near(me0[2], 0)
+            && me1 != null && near(me1[0], 629) && near(me1[1], 180) && near(me1[2], 1)
+            && me2 != null && near(me2[0], 320) && near(me2[1], 349) && near(me2[2], 1)
+            && me3 != null && near(me3[0], 11) && near(me3[1], 180) && near(me3[2], 1)
+            && CrewSightRules.markEdge(Double.NaN, 0, 1, 640, 360, 11) == null,
+            "third marks: on screen as is; off screen / behind pinned to the edge towards it (behind straight = under the cross)");
     TurretEyeRules.Solid roof = (x, y, z) -> box.at(x, y, z) || (x >= 2 && x < 3.5 && y >= 0.6 && y < 1.2 && Math.abs(z) < 1);   // a roof over the barrel
     double[] er = TurretEyeRules.eye(e0, ex, ey, 5, roof);
     ok(TurretEyeRules.clear(er, roof) && er[0] >= 3.5 + TurretEyeRules.CLEAR - 1e-9, "turret eye: walks on until clear of a roof over the barrel");
@@ -1631,6 +1647,10 @@ MUTATIONS = [
     ("p3t-ship-first", "backend/TurretCrewRules.java", "        if (inTurret > 0) return SRC_TURRET;\n        return aboard > 0 ? SRC_SHIP : SRC_NONE;", "        if (aboard > 0) return SRC_SHIP;\n        return inTurret > 0 ? SRC_TURRET : SRC_NONE;"),
     ("p3t-seat-ignores-controller", "CrewGunRules.java", "        if (ctl >= 0 && ctl < seats.length) return ctl;\n", ""),
     ("p3t-seat-forgets-last", "CrewGunRules.java", "        if (last >= 0 && last < seats.length) return last;\n", ""),
+    ("cam-r-third-negative-stale", "CrewSightRules.java", "        return ageTicks <= (on", "        return ageTicks >= 0 && ageTicks <= (on"),
+    ("cam-r-third-no-hold", "CrewSightRules.java", "(on ? THIRD_HOLD : THIRD_FRESH)", "THIRD_FRESH"),
+    ("cam-r-mark-on-loose", "CrewSightRules.java", "Math.hypot(px - cx, py - cy) <= MARK_ON_PX", "Math.abs(px - cx) <= MARK_ON_PX"),
+    ("cam-r-mark-edge-never-pins", "CrewSightRules.java", "if (!behind && x >= margin", "if (x >= margin"),
     # LOADER-OPEN-1 (card 4 #5): >= 8 mutations, all must be killed
     ("open-writes-outside-window", "backend/CrewAutoloaderRules.java", "        return phase == TO_ANGLE || raised(phase) || aborted && phase == LOWER_CASSETTE;", "        return phase != IDLE;"),
     ("open-abort-no-resume", "backend/CrewAutoloaderBlockEntity.java", "        if (mode == CrewAutoloaderRules.MODE_OPEN) closeWindow(open, ", "        if (false) closeWindow(open, "),

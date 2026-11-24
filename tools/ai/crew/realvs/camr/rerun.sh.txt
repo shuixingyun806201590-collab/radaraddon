@@ -1,0 +1,12 @@
+#!/bin/bash
+# rerun.sh <checkout root> <tag>: build the CREW-CAM-R bench jar from that checkout and run the camera probe once (~75 s, 600 s cap).
+# e.g.  bash /home/user/rg/rerun.sh /home/user/radaraddon after     (current work tree)
+#       bash /home/user/rg/rerun.sh /home/user/rg/base before        (b52c2eb3 worktree)
+# Results: /home/user/rg/shots/<tag>/cam-<tag>-*.png|jpg, /home/user/rg/logs/<tag>-latest.log, table below.
+set -e
+cd /home/user/rg
+bash scripts/build.sh "$1" testmods/$2.jar
+rm -rf shots/$2
+TIMEOUT=${TIMEOUT:-600} ./run.sh testmods/$2.jar $2
+python3 -I scripts/camtable.py logs/$2-latest.log
+grep -h "RESULT\|EXCEPTION" logs/$2-latest.log | cut -c1-200

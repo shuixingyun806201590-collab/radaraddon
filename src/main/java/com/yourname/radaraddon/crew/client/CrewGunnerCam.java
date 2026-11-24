@@ -63,8 +63,18 @@ public final class CrewGunnerCam {
 
     /** The seated gunner lays the gun from third person ({@code THIRD_PERSON_BACK}, the player's own camera, no other view). */
     public static boolean wants(Minecraft mc) {
-        if (broken || mc.player == null || mc.level == null || !CrewGunView.thirdPerson() || CrewGunView.active()) return false;
-        if (mc.options.getCameraType() != CameraType.THIRD_PERSON_BACK || mc.getCameraEntity() != mc.player) return false;
+        return CrewGunView.thirdPerson() && canOwn(mc);
+    }
+
+    /**
+     * User 11-24 ("瞄准环只能趴在玩家头上"): this camera could own the view now - a detached third person (back or front: the
+     * orbit looks along the mouse either way), the player's own camera, no observer / other view, the gun's ship known, the
+     * sight closed. Third-person gun control requires it ({@link CrewGunView}): without it the vanilla camera's centre sits
+     * over the player's head and is no aim.
+     */
+    public static boolean canOwn(Minecraft mc) {
+        if (broken || mc.player == null || mc.level == null || CrewGunView.active()) return false;
+        if (mc.options.getCameraType().isFirstPerson() || mc.getCameraEntity() != mc.player) return false;
         if (ObserverController.active() || CameraOwnership.observerBlocked() || CameraOwnership.feedCapturing()) return false;
         return CrewGunView.ship(mc) != null;
     }

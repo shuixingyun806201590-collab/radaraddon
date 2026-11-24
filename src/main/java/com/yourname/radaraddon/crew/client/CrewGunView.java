@@ -291,9 +291,11 @@ public final class CrewGunView {
         }
         // user 11-19: third person (the sight closed, a detached camera, the gun ours) lays and fires like the sight
         CrewGunStatusPacket st = last;
-        boolean fresh = st != null && mc.level.getGameTime() - lastAt <= STATUS_FRESH;
+        // user 11-24 (bench: a server stall dropped third person for a frame, the view snapped 27 blocks): once on, it holds longer
+        boolean fresh = st != null && CrewSightRules.thirdFresh(mc.level.getGameTime() - lastAt, third);
         boolean want = CrewSightRules.thirdPerson(true, active, mc.screen != null, !mc.options.getCameraType().isFirstPerson(),
-                fresh ? st.state : -1, fresh && (st.flags & CrewGunStatusPacket.F_SIGHT) != 0);
+                fresh ? st.state : -1, fresh && (st.flags & CrewGunStatusPacket.F_SIGHT) != 0)
+                && CrewGunnerCam.canOwn(mc);                     // user 11-24: only with our own orbit camera (not the vanilla one over the head)
         if (want != third) setThird(mc, want);
         if (third) thirdAim = aimUnderCentre(mc);
         boolean control = active() || thirdPerson();
@@ -339,6 +341,8 @@ public final class CrewGunView {
     static Vec3 aimUnderCentre(Minecraft mc) {
         CrewGunStatusPacket s = last;
         if (s == null || mc.level == null || mc.player == null) return null;
+        // user 11-24: the ray starts at OUR orbit camera only (before its first frame the vanilla camera sits over the head)
+        if (!CrewGunnerCam.active()) return null;
         net.minecraft.client.Camera cam = mc.gameRenderer.getMainCamera();
         Vec3 from = cam.getPosition();
         org.joml.Vector3f lv = cam.getLookVector();
@@ -451,6 +455,10 @@ public final class CrewGunView {
         boolean thirdNow = view && !active && third;
         if (thirdNow && !byHand) {                               // user 11-19: the line from the sight point to what is under the screen centre
             Vec3 eye = sightWorld(mc), at = thirdAim;
+            if (eye == null) {                                   // user 11-24: no sight point - lay from the gun itself, not the player
+                PitchOrientedContraptionEntity poce = gunEntity(mc);
+                eye = poce == null ? null : gunFrameToWorld(mc, poce.toGlobalVector(new Vec3(0.5, 0.5, 0.5), 1f));
+            }
             double[] a = eye == null || at == null ? null : CrewGunRules.worldAngles(new double[]{at.x - eye.x, at.y - eye.y, at.z - eye.z});
             if (a != null) {
                 yaw = (float) a[0];

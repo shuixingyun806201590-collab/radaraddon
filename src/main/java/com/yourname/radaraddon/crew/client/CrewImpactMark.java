@@ -67,6 +67,36 @@ public final class CrewImpactMark {
         if (e.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         impact = CrewGunView.active() || CrewGunView.thirdPerson() ? compute(mc, 1f) : null;
+        bore = impact == null && CrewGunView.thirdPerson() ? boreHit(mc) : null;
+    }
+
+    /** Third person without a predicted impact: where the barrel's straight line meets something (else its far end). */
+    @Nullable
+    private static volatile Vec3 bore;
+
+    /**
+     * User 11-24 (War Thunder's gun ring): where the barrel really goes - the predicted impact, else the barrel's straight line
+     * to what it meets; null without the gun entity (never the player's view).
+     */
+    @Nullable
+    public static Vec3 barrelPoint() {
+        Vec3 i = impact;
+        return i != null ? i : bore;
+    }
+
+    /** The barrel's straight line from the gun, {@link com.yourname.radaraddon.crew.CrewSightRules#THIRD_RAY} long, to its first hit. */
+    @Nullable
+    static Vec3 boreHit(Minecraft mc) {
+        CrewGunStatusPacket s = CrewGunView.status();
+        PitchOrientedContraptionEntity poce = CrewGunView.gunEntity(mc);
+        if (s == null || poce == null || mc.level == null || mc.player == null) return null;
+        Vec3 dir = CrewGunView.barrelWorld(mc, 1f);
+        Vec3 from = CrewGunView.gunFrameToWorld(mc, muzzleLocal(poce, 1f));
+        if (from == null) from = CrewGunView.gunFrameToWorld(mc, poce.toGlobalVector(new Vec3(0.5, 0.5, 0.5), 1f));
+        if (dir == null || from == null) return null;
+        Vec3 to = from.add(dir.scale(com.yourname.radaraddon.crew.CrewSightRules.THIRD_RAY));
+        double f = hitFraction(mc, from, to, s.shipId);
+        return Double.isNaN(f) ? to : from.add(to.subtract(from).scale(f));
     }
 
     /** The predicted impact now; null without the gun entity, its ballistics or the ship. */
@@ -130,6 +160,9 @@ public final class CrewImpactMark {
     static double hitFraction(Minecraft mc, Vec3 a, Vec3 b, long ownShip) {
         double len = a.distanceTo(b);
         if (!(len > 1e-6)) return Double.NaN;
+        // user 11-24 (bench: aimed over the horizon the prediction fell through unloaded ground to the world's floor): only loaded
+        // chunks are read - the flight ends where it leaves them
+        if (!loaded(mc, b)) return 0;
         Vec3 end = b;
         boolean blocked = false;
         try {
@@ -150,6 +183,16 @@ public final class CrewImpactMark {
                 en -> target(mc, en, ownShip), a.distanceToSqr(end));
         if (eh != null) return a.distanceTo(eh.getLocation()) / len;
         return blocked ? a.distanceTo(end) / len : Double.NaN;
+    }
+
+    /**
+     * The client really holds the chunk at {@code p} (container bench 11-24: {@code hasChunkAt} answered true ~190 blocks out,
+     * past the sent chunks, and the prediction fell to the world's floor): the chunk cache's own entry, not the empty stand-in.
+     */
+    static boolean loaded(Minecraft mc, Vec3 p) {
+        net.minecraft.world.level.chunk.LevelChunk c = mc.level.getChunkSource().getChunk(
+                net.minecraft.core.SectionPos.blockToSectionCoord(p.x), net.minecraft.core.SectionPos.blockToSectionCoord(p.z), false);
+        return c != null && !(c instanceof net.minecraft.world.level.chunk.EmptyLevelChunk);
     }
 
     static boolean target(Minecraft mc, Entity e, long ownShip) {
