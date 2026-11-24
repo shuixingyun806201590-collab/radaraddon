@@ -1,0 +1,199 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.client.CameraOwnership;
+import com.yourname.radaraddon.crew.CrewGunStatusPacket;
+import com.yourname.radaraddon.crew.client.CrewGunView;
+import com.yourname.radaraddon.crew.client.CrewGunnerCam;
+import com.yourname.radaraddon.crew.client.CrewImpactMark;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.Locale;
+
+/**
+ * CREW-CAM-R bench, client side (-Dcrew.p3s=cam, -Dcam.tag=before|after): the player in the gunner seat, sight closed, camera
+ * THIRD_PERSON_BACK; mouse yaw 0 / +60 / -90 / 180 relative to the hull, pitch +10 (down) / -10 (up); the hull turning and
+ * moving (server); then the seat switch gunner -> driver. One CAMLOG line per step (and per tick in the moving / switching
+ * stretches) + a screenshot cam-<tag>-<step>.png. Works on old and new code (new methods read by reflection). Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class CrewCamProbeClient {
+    private CrewCamProbeClient() {}
+
+    /** {r to act, yaw rel. hull (NaN = keep), pitch (NaN = keep), r to log + shoot, name}. */
+    static final Object[][] STEPS = {
+            {40, 0.0, 0.0, 80, "yaw0"},
+            {85, 60.0, 0.0, 120, "yaw+60"},
+            {125, -90.0, 0.0, 160, "yaw-90"},
+            {165, 180.0, 0.0, 200, "yaw180"},
+            {205, 0.0, 10.0, 240, "pitch+10down"},
+            {245, 0.0, -10.0, 280, "pitch-10up"},
+            {285, 0.0, 0.0, 296, "wall"},
+            {-1, Double.NaN, Double.NaN, 320, "hullturn-mid"},
+            {-1, Double.NaN, Double.NaN, 342, "hullturn-end"},
+            {-1, Double.NaN, Double.NaN, 380, "hullmove-mid"},
+            {-1, Double.NaN, Double.NaN, 402, "hullmove-end"},
+            {405, 30.0, -15.0, 432, "sky"},
+            {433, 0.0, 0.0, 445, "front"},
+            {458, Double.NaN, Double.NaN, 474, "back-again"},
+            {-1, Double.NaN, Double.NaN, 483, "switch"},
+            {-1, Double.NaN, Double.NaN, 520, "driver"},
+            {525, 90.0, 0.0, 545, "driver-yaw90"},
+            {-1, Double.NaN, Double.NaN, 566, "driver-return"},
+            {575, 0.0, 0.0, 605, "commander"},
+            {610, 70.0, 0.0, 630, "commander-yaw70"},
+            {-1, Double.NaN, Double.NaN, 660, "designate-turning"},
+            {-1, Double.NaN, Double.NaN, 705, "designate-after"},
+            {-1, Double.NaN, Double.NaN, 732, "designate-taov"},
+            {-1, Double.NaN, Double.NaN, 790, "designate-third-edge"},
+            {-1, Double.NaN, Double.NaN, 835, "designate-scope"},
+    };
+    static final boolean[] acted = new boolean[STEPS.length], shot = new boolean[STEPS.length];
+    static Vec3 prevCam;
+
+    static String tag() {
+        return System.getProperty("cam.tag", "before");
+    }
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ClientTickEvent e) {
+        if (e.phase != TickEvent.Phase.END || !CrewCamProbe.on() || CrewCamProbe.seatedGameTime < 0) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+        long r = mc.level.getGameTime() - CrewCamProbe.seatedGameTime;
+        if (r == 30) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        for (int i = 0; i < STEPS.length; i++) {
+            Object[] s = STEPS[i];
+            int act = (Integer) s[0], at = (Integer) s[3];
+            if (act >= 0 && !acted[i] && r >= act) {
+                acted[i] = true;
+                mc.options.setCameraType("front".equals(s[4]) ? CameraType.THIRD_PERSON_FRONT : CameraType.THIRD_PERSON_BACK);
+                double hy = hullYaw(mc);
+                double y = (Double) s[1], p = (Double) s[2];
+                if (Double.isFinite(y) && Double.isFinite(hy)) {
+                    float yaw = (float) (hy + y);
+                    mc.player.setYRot(yaw);
+                    mc.player.yRotO = yaw;
+                }
+                if (Double.isFinite(p)) {
+                    mc.player.setXRot((float) p);
+                    mc.player.xRotO = (float) p;
+                }
+                log(mc, r, "SET " + s[4] + " yawRel " + y + " pitch " + p);
+            }
+            if (!shot[i] && r >= at) {
+                shot[i] = true;
+                log(mc, r, "STEP " + s[4]);
+                String name = "cam-" + tag() + "-" + s[4] + ".png";
+                Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), m -> CrewP3SScope.say("CAM screenshot " + name));
+            }
+        }
+        // CREW-DES-1: G as the commander (r 640: on the 70 deg line; r 685: under TAOV - refused); then as the gunner a status with
+        // the commander's point injected client-side (one player cannot be both seats): off screen in third person, in the sight
+        if (r == 640 || r == 725) {
+            com.mojang.blaze3d.platform.InputConstants.Key k = com.yourname.radaraddon.crew.client.CrewGunKeys.DESIGNATE.getKey();
+            net.minecraft.client.KeyMapping.click(k);
+            log(mc, r, "DES press G");
+        }
+        if (r == 805) {
+            try {
+                var t = com.yourname.radaraddon.crew.client.CrewGunView.class.getDeclaredMethod("toggle", Minecraft.class);
+                t.setAccessible(true);
+                t.invoke(null, mc);
+            } catch (ReflectiveOperationException ex) {
+                log(mc, r, "DES toggle failed " + ex);
+            }
+        }
+        if (r >= 770 && r <= 840) {
+            com.yourname.radaraddon.crew.CrewGunStatusPacket st = com.yourname.radaraddon.crew.client.CrewGunView.status();
+            Vec3 eye = mc.player.getEyePosition(1f), v = mc.player.getViewVector(1f);
+            if (st != null) {
+                Vec3 side = new Vec3(-v.z, 0, v.x).normalize();
+                Vec3 p = r < 805 ? eye.add(side.scale(80)).add(v.scale(-20)) : eye.add(v.scale(120)).add(side.scale(4));
+                com.yourname.radaraddon.crew.client.CrewGunView.onStatus(new com.yourname.radaraddon.crew.CrewGunStatusPacket(st.shipId, st.state,
+                        st.flags, st.ap, st.he, st.carts, st.sx, st.sy, st.sz, st.reason, true, p.x, p.y, p.z));
+            }
+        }
+        boolean dense = (r >= 296 && r <= 405 && r % 2 == 0) || (r >= 476 && r <= 510) || (r >= 433 && r <= 460 && r % 3 == 0);
+        if (dense) log(mc, r, "T");
+        else if (r >= 0 && r % 20 == 0) log(mc, r, "P");
+    }
+
+    static double hullYaw(Minecraft mc) {
+        Object ship = priv("ship", mc);
+        Vec3 f = ship == null ? null : VsPhysics.directionToWorld(ship, new Vec3(1, 0, 0), true);
+        return f == null ? Double.NaN : Math.toDegrees(Math.atan2(-f.x, f.z));
+    }
+
+    /** CrewGunView's package-private ship(mc) / gunEntity(mc). */
+    static Object priv(String m, Minecraft mc) {
+        try {
+            var x = CrewGunView.class.getDeclaredMethod(m, Minecraft.class);
+            x.setAccessible(true);
+            return x.invoke(null, mc);
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            return null;
+        }
+    }
+
+    static Object call(Class<?> c, String m, Object... a) {
+        try {
+            for (var x : c.getMethods()) if (x.getName().equals(m) && x.getParameterCount() == a.length) return x.invoke(null, a);
+            return "n/a";
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            return "ERR " + ex;
+        }
+    }
+
+    static String v(Vec3 p) {
+        return p == null ? "null" : String.format(Locale.ROOT, "(%.2f,%.2f,%.2f)", p.x, p.y, p.z);
+    }
+
+    static String v(Object o) {
+        return o instanceof Vec3 p ? v(p) : String.valueOf(o);
+    }
+
+    static void log(Minecraft mc, long r, String what) {
+        try {
+            var cam = mc.gameRenderer.getMainCamera();
+            Vec3 cp = cam.getPosition();
+            org.joml.Vector3f lv = cam.getLookVector();
+            Vec3 look = new Vec3(lv.x(), lv.y(), lv.z());
+            Vec3 eye = mc.player.getEyePosition(1f), view = mc.player.getViewVector(1f);
+            double hy = hullYaw(mc);
+            CrewGunStatusPacket st = CrewGunView.status();
+            Vec3 aim = CrewGunView.thirdAim();
+            Vec3 sight = CrewGunView.sightWorld(mc);
+            Vec3 barrel = CrewGunView.barrelWorld(mc, 1f);
+            Vec3 impact = CrewImpactMark.lastImpact();
+            double jump = prevCam == null ? 0 : prevCam.distanceTo(cp);
+            prevCam = cp;
+            // derived: angle between the camera's look and the line camera -> thirdAim; head-to-centre-ray distance
+            double aimOff = aim == null ? Double.NaN : Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, aim.subtract(cp).normalize().dot(look.normalize())))));
+            Vec3 h = eye.subtract(cp);
+            double headOffRay = h.subtract(look.normalize().scale(h.dot(look.normalize()))).length();
+            double barrelVsLook = barrel == null ? Double.NaN : Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, barrel.dot(look.normalize())))));
+            CrewP3SScope.say(String.format(Locale.ROOT,
+                    "CAMLOG %s r=%d %s | gunnerCam.active=%s canOwn=%s last=%s pivot=%s dist=%.2f | mainCam=%s look=%s camType=%s camEnt==player=%s chase=%s | "
+                            + "eye=%s view=%s yaw=%.1f pitch=%.1f hullYaw=%.1f vehicle=%s | third=%s viewActive=%s thirdAim=%s aimOffDeg=%.2f headOffCentreRay=%.2f | "
+                            + "impact=%s barrelPoint=%s barrelWorld=%s barrelVsLookDeg=%.1f sight=%s gunEnt=%s obsBlocked=%s status=%s camJump=%.3f",
+                    tag(), r, what, CrewGunnerCam.active(), call(CrewGunnerCam.class, "canOwn", mc), v(CrewGunnerCam.last), v(CrewGunnerCam.lastPivot), CrewGunnerCam.lastDist,
+                    v(cp), v(look), mc.options.getCameraType(), mc.getCameraEntity() == mc.player,
+                    com.yourname.radaraddon.client.vehcam.VehicleChaseCam.active(),
+                    v(eye), v(view), mc.player.getYRot(), mc.player.getXRot(), hy,
+                    mc.player.getVehicle() == null ? "none" : mc.player.getVehicle().getClass().getSimpleName() + "@" + mc.player.getVehicle().blockPosition().toShortString(),
+                    CrewGunView.thirdPerson(), CrewGunView.active(), v(aim), aimOff, headOffRay,
+                    v(impact), v(call(CrewImpactMark.class, "barrelPoint")), v(barrel), barrelVsLook, v(sight), priv("gunEntity", mc) != null,
+                    CameraOwnership.observerBlocked(), st == null ? "null" : "state " + st.state + " flags " + st.flags + " ship " + st.shipId, jump));
+        } catch (RuntimeException ex) {
+            CrewP3SScope.say("CAMLOG r=" + r + " " + what + " EXCEPTION " + ex);
+        }
+    }
+}

@@ -78,8 +78,10 @@ public final class CrewGunHud {
         CrewGunOptics o = CrewGunView.scope();
         if (o != null && o.m1()) {                                         // SCOPE-M1 (card 3.4): the M1 gunner's primary sight
             CrewM1Hud.render(g, mc, s, o, pt);
+            designateInSight(g, mc, s, pt, w, h);
             return;
         }
+        designateInSight(g, mc, s, pt, w, h);
         boolean manual = CrewGunView.manual();
         int zero = o == null ? 0 : manual ? CrewGunRules.manualZero(o.rangeZero()) : o.rangeZero();
         if (o != null) {
@@ -221,9 +223,65 @@ public final class CrewGunHud {
         // user 11-24 ("不要有字在准星上，特别挡视野"): no text near the marks - one small line at the bottom centre (the hidden
         // hotbar's place): round and count, and why it would not fire when that is not shown by the marks themselves
         Component line = Component.literal((he ? "HE " : "AP ") + (he ? s.he : s.ap));
+        if (s.designated) {                                                 // CREW-DES-1: the commander's point and the label
+            designate(g, mark(eye, fwd, new Vec3(s.dx, s.dy, s.dz), fov, w, h), solid);
+            line = line.copy().append("   ").append(Component.translatable("crew.radaraddon.designate_on"));
+        }
         if (CrewSightRules.thirdReasonShown(s.reason))
             line = line.copy().append("   ").append(Component.translatable("crew.radaraddon.gun_why." + s.reason));
         small(g, f, line, cx, h - BOTTOM, solid);
+    }
+
+    /** CREW-DES-1: the commander's point in the open sight (from the sight's eye along its line) and the label at the bottom. */
+    static void designateInSight(GuiGraphics g, Minecraft mc, CrewGunStatusPacket s, float pt, int w, int h) {
+        if (!s.designated) return;
+        Vec3 eye = CrewGunView.sightWorld(mc, pt), f = CrewGunView.lookWorld(mc, pt);
+        if (eye == null || f == null) return;
+        designate(g, mark(eye, f.normalize(), new Vec3(s.dx, s.dy, s.dz), CrewGunView.fovDeg(), w, h), LIGHT);
+        small(g, mc.font, Component.translatable("crew.radaraddon.designate_on"), w / 2, h - BOTTOM - 10, LIGHT);
+    }
+
+    /**
+     * CREW-DES-1 (card 3: "单线条小三角，指向 designate 点"): a 1 px triangle - on screen its tip on the point (pointing down at it);
+     * off screen at the edge, its tip pointing out towards it.
+     */
+    static void designate(GuiGraphics g, @org.jetbrains.annotations.Nullable double[] m, int col) {
+        if (m == null) return;
+        int w = g.guiWidth(), h = g.guiHeight();
+        double dx = 0, dy = 1;                                              // on screen: pointing down at the point
+        if (m[2] != 0) {
+            dx = m[0] - w / 2.0;
+            dy = m[1] - h / 2.0;
+            double l = Math.hypot(dx, dy);
+            if (l < 1e-6) {
+                dx = 0;
+                dy = 1;
+            } else {
+                dx /= l;
+                dy /= l;
+            }
+        }
+        double tx = m[0], ty = m[1], s = TRI;
+        double bx = tx - dx * s * 1.6, by = ty - dy * s * 1.6;              // the base's middle, behind the tip
+        double px = -dy * s, py = dx * s;
+        int[] a = {(int) Math.round(tx), (int) Math.round(ty)}, b = {(int) Math.round(bx + px), (int) Math.round(by + py)},
+                c = {(int) Math.round(bx - px), (int) Math.round(by - py)};
+        java.util.HashSet<Long> done = new java.util.HashSet<>();
+        seg(g, a, b, col, done);
+        seg(g, b, c, col, done);
+        seg(g, c, a, col, done);
+    }
+
+    /** CREW-DES-1: the triangle's half-base (GUI px). */
+    static final int TRI = 4;
+
+    /** A 1 px line a -> b, each pixel once. */
+    static void seg(GuiGraphics g, int[] a, int[] b, int col, java.util.Set<Long> done) {
+        int n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+        for (int i = 0; i <= n; i++) {
+            int x = n == 0 ? a[0] : a[0] + Math.round((b[0] - a[0]) * (float) i / n), y = n == 0 ? a[1] : a[1] + Math.round((b[1] - a[1]) * (float) i / n);
+            if (done.add(((long) x << 32) ^ (y & 0xFFFFFFFFL))) g.fill(x, y, x + 1, y + 1, col);
+        }
     }
 
     /** A world point on the HUD: on screen {x, y, 0}; off screen / behind pinned to the edge {x, y, 1}; null if unknown. */

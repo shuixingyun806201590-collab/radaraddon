@@ -379,6 +379,18 @@ public final class GroundGunBackend implements CrewGunBackend {
     }
 
     @Override
+    public double aimErrorDeg(ServerLevel level, Object ship) {
+        Gun g = gun(level, ship);
+        return g == null ? Double.NaN : g.gunnery.aimError();
+    }
+
+    @Override
+    public boolean pitchHeld(ServerLevel level, Object ship) {
+        Gun g = gun(level, ship);
+        return g != null && loading(level, ship, g);
+    }
+
+    @Override
     public CrewGunReadout readout(ServerLevel level, Object ship) {
         Gun g = gun(level, ship);
         if (g == null) return CrewGunReadout.NONE;
