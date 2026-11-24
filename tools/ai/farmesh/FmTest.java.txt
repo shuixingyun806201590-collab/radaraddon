@@ -199,6 +199,8 @@ public final class FmTest {
 		case "stepfly" -> new String[] {"hover 100", "stepfly 100 250", "hover 100", "stepfly 100 400", "hover 400", "stepfly 400 250", "hover 400", "stepfly 400 400", "hover 2000", "stepfly 2000 250", "hover 2000", "stepfly 2000 400", "exit"};
 		case "stepwarm" -> new String[] {"hover 400", "stepfly 400 250 warm", "stepfly 400 250", "hover 400", "stepfly 400 400 warm", "stepfly 400 400", "exit"};
 		case "stepnear" -> new String[] {"hover 100", "stepfly 100 250", "exit"};
+		case "sky5" -> new String[] {"hover 706", "env 6000 clear", "settle", "settle", "settle", "shot sky_h706_noon 0", "env 12500 clear", "settle", "settle", "settle", "shot sky_h706_dusk 0", "env 18000 clear", "settle", "settle", "settle", "shot sky_h706_midnight 0", "env 6000 rain", "settle", "settle", "settle", "shot sky_h706_rain 0", "env 6000 thunder", "settle", "settle", "settle", "shot sky_h706_thunder 0", "hover 200", "env 6000 clear", "settle", "settle", "settle", "shot sky_h200_noon 0", "env 12500 clear", "settle", "settle", "settle", "shot sky_h200_dusk 0", "env 18000 clear", "settle", "settle", "settle", "shot sky_h200_midnight 0", "env 6000 rain", "settle", "settle", "settle", "shot sky_h200_rain 0", "env 6000 thunder", "settle", "settle", "settle", "shot sky_h200_thunder 0", "exit"};
+		case "dhrepro" -> new String[] {"flyto 191", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "shot dh_level 0", "shot dh_down30 30", "shot dh_down60 60", "exit"};
 		case "artup" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
 		// the drawn ground's look against the real blocks (user 11-24: is the white really snow?), and the biomes in the h400 view
 		case "truth" -> new String[] {"flyto 120", "truth", "stones", "far", "peakfly", "truth", "slope", "stones", "peakshot", "exit"};
@@ -808,6 +810,17 @@ public final class FmTest {
 					if (rel) camY = h + Math.max(mc.level.getSeaLevel(), groundFollow0(mc, camX, camZ));
 				}
 				next = sfShots > n;
+			}
+			case "env" -> {
+				// /time set T and /weather W (clear, rain, thunder), then on (the settle steps after it let the rain come in)
+				var srv = mc.getSingleplayerServer();
+				String a = "time set " + p[1], b = "weather " + p[2];
+				srv.execute(() -> {
+					srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), a);
+					srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), b);
+				});
+				say("ENV " + a + "; " + b);
+				next = true;
 			}
 			case "exit" -> {
 				say("  " + liveSummary());
