@@ -80,6 +80,24 @@ void main() {
         vec3 soft = water
             ? (texture(Sampler1, texCoord0 + vec2(px.x, 0.0)).rgb + texture(Sampler1, texCoord0 - vec2(px.x, 0.0)).rgb + texture(Sampler1, texCoord0 + vec2(0.0, px.y)).rgb + texture(Sampler1, texCoord0 - vec2(0.0, px.y)).rgb) * 0.25
             : (texture(Sampler0, texCoord0 + vec2(px.x, 0.0)).rgb + texture(Sampler0, texCoord0 - vec2(px.x, 0.0)).rgb + texture(Sampler0, texCoord0 + vec2(0.0, px.y)).rgb + texture(Sampler0, texCoord0 - vec2(0.0, px.y)).rgb) * 0.25;
+        // (round 6, Fable D: the even sand rim about every island read as a map's outline far off: from T 0.6 on the sand goes
+        // over into the land about it, the land texels (Sampler1's alpha 1) not sand 3 texels around; near it is kept)
+        float rim = water ? 0.0 : clamp((0.6 - T) / 0.3, 0.0, 1.0);
+        const vec3 SAND = vec3(0.671, 0.620, 0.498);
+        float sandy = rim * (1.0 - smoothstep(0.08, 0.16, distance(colour, SAND)));
+        if (sandy > 0.01) {
+            vec2 q = 3.0 / vec2(textureSize(Sampler0, 0));
+            vec3 sum = vec3(0.0);
+            float wsum = 0.0;
+            for (int i = 0; i < 8; i++) {
+                vec2 at = texCoord0 + vec2(cos(float(i) * 0.785398), sin(float(i) * 0.785398)) * q;
+                vec3 c = texture(Sampler0, at).rgb;
+                float w = smoothstep(0.08, 0.16, distance(c, SAND)) * texture(Sampler1, at).a;
+                sum += c * w;
+                wsum += w;
+            }
+            if (wsum > 0.05) colour = mix(colour, sum / wsum, sandy);
+        }
         vec3 g = mix(colour, soft, 1.0 - T) * light;
         float gl = dot(g, vec3(0.2126, 0.7152, 0.0722));
         // (round 2: near rich, far pale: a little more colour near, the desaturation only once the air is thick)

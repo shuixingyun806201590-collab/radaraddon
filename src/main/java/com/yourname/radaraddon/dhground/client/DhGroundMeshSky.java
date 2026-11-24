@@ -57,7 +57,7 @@ final class DhGroundMeshSky {
 	}
 
 	/**
-	 * meshArt (Fable 11-24 b): after the mesh, a band from 3 degrees under the horizon (`dip` under level) to 5 over it (round 3: brighter than the sky, Fable), the
+	 * meshArt (Fable 11-24 b): after the mesh, a band from 3 degrees under the horizon (`dip` under level) to 9 over it (round 3 / 6: brighter than the sky, Fable), the
 	 * haze colour at its foot going clear at its top: no hard line between the ground's end and the sky. Blended, no depth.
 	 */
 	static void hazeBand(Matrix4f pose, Matrix4f projection, double dip, float[] haze) {
@@ -76,11 +76,63 @@ final class DhGroundMeshSky {
 		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 		double h = -Math.toDegrees(dip);
 		ring(bb, pose, 1000f, h - 3, h, 4, haze[0], haze[1], haze[2], 0.0f, 1f);
-		ring(bb, pose, 1000f, h, h + 5, 6, haze[0], haze[1], haze[2], 1f, 0f);
+		// (round 6, Fable B: up to 9 degrees, fading on a smooth curve)
+		for (int s = 0; s < 12; s++) {
+			double e0 = h + 9.0 * s / 12, e1 = h + 9.0 * (s + 1) / 12;
+			ring(bb, pose, 1000f, e0, e1, 1, haze[0], haze[1], haze[2], 1f - (float) smooth(0, 1, s / 12.0), 1f - (float) smooth(0, 1, (s + 1) / 12.0));
+		}
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();
 		RenderSystem.restoreProjectionMatrix();
 		if (depth) RenderSystem.enableDepthTest();
+	}
+
+	/**
+	 * meshArt sky (Fable 11-24 r6 C): right after the vanilla sky, a light grade over all of it toward a natural, greener sky blue,
+	 * paler low down, a little deeper overhead; `fog` the sky's colour at the horizon (vanilla's fog): weaker the darker the
+	 * sky (night) and the redder (sunrise / sunset: the glow kept). Blended, no depth, the vanilla sky untouched under it.
+	 */
+	static void tint(Matrix4f pose, Matrix4f projection, double dip, float[] fog) {
+		float lum = 0.2126f * fog[0] + 0.7152f * fog[1] + 0.0722f * fog[2];
+		float s = (float) (smooth(0.25, 0.6, lum) * (1 - smooth(-0.15, 0.05, fog[0] - fog[2])));
+		if (s <= 0.01f) return;
+		float far = 4_000_000f, near = 1f;
+		Matrix4f proj = new Matrix4f(projection);
+		proj.m22((far + near) / (near - far));
+		proj.m32(2 * far * near / (near - far));
+		RenderSystem.backupProjectionMatrix();
+		RenderSystem.setProjectionMatrix(proj, VertexSorting.DISTANCE_TO_ORIGIN);
+		RenderSystem.setShader(GameRenderer::getPositionColorShader);
+		RenderSystem.enableBlend();
+		RenderSystem.defaultBlendFunc();
+		BufferBuilder bb = Tesselator.getInstance().getBuilder();
+		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+		double h = -Math.toDegrees(dip) - 3;
+		int steps = 24;
+		for (int k = 0; k < steps; k++) {
+			double e0 = h + (90 - h) * k / steps, e1 = h + (90 - h) * (k + 1) / steps;
+			float[] c0 = skyGrade(e0), c1 = skyGrade(e1);
+			for (int a = 0; a < AROUND; a++) {
+				double t0 = 2 * Math.PI * a / AROUND, t1 = 2 * Math.PI * (a + 1) / AROUND;
+				vertex(bb, pose, 1000f, Math.toRadians(e0), t0, c0[0], c0[1], c0[2], c0[3] * s);
+				vertex(bb, pose, 1000f, Math.toRadians(e1), t0, c1[0], c1[1], c1[2], c1[3] * s);
+				vertex(bb, pose, 1000f, Math.toRadians(e1), t1, c1[0], c1[1], c1[2], c1[3] * s);
+				vertex(bb, pose, 1000f, Math.toRadians(e0), t1, c0[0], c0[1], c0[2], c0[3] * s);
+			}
+		}
+		BufferUploader.drawWithShader(bb.end());
+		RenderSystem.disableBlend();
+		RenderSystem.restoreProjectionMatrix();
+	}
+
+	/** The grade's colour and strength at an elevation (degrees): near white low, natural sky blue, a deeper blue overhead. */
+	private static float[] skyGrade(double e) {
+		float low = (float) (1 - smooth(0, 25, e)), high = (float) smooth(40, 90, e);
+		float r = 0.82f * low + 0.50f * (1 - low), g = 0.90f * low + 0.74f * (1 - low), b = 0.97f * low + 0.94f * (1 - low);
+		r += (0.36f - r) * high;
+		g += (0.58f - g) * high;
+		b += (0.90f - b) * high;
+		return new float[] {r, g, b, 0.30f + 0.10f * low};
 	}
 
 	/** A ring of quads from elevation `lo` to `hi` (degrees) in `steps`, its alpha going from `aLo` to `aHi`. */
