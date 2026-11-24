@@ -38,6 +38,7 @@ public class ContinentBench {
 	static final LevelHeightAccessor H = LevelHeightAccessor.create(-64, 384);
 	static double[] XS, ZS;
 	static ZoneDistanceTable TABLE;
+	static NoiseRouter ROUTER;
 	static ContinentGuide GUIDE;
 
 	record Gen(NoiseBasedChunkGenerator gen, RandomState rs, BiomeSource bs) {
@@ -111,6 +112,7 @@ public class ContinentBench {
 		XS = shape.xs(); ZS = shape.zs();
 		TABLE = ZoneDistanceTable.build(XS, ZS, (x, z) -> CampaignSingleZone.signedDistance(XS, ZS, x, z));
 		Gen V = gen(seed, false), Z = gen(seed, true);
+		ROUTER = Z.rs.router();
 		ZoneTerrain.set(TABLE);
 		File gf = new File(dir, "guide.bin");
 		if (mode.equals("cmp")) { cmp(seed, dir, a[3], Z, V); return; }
@@ -316,7 +318,15 @@ public class ContinentBench {
 			if (c.equals("snowcap")) snowcapN++;
 			ns.add(new int[]{z, c.equals("forest") ? 1 : c.equals("plains") ? 2 : 0});
 			if (m.b[i].equals("snowy_slopes") || m.b[i].equals("frozen_peaks") || m.b[i].equals("jagged_peaks")) peaks++;
-			if (m.b[i].startsWith("windswept") && !m.b[i].contains("savanna")) wind++;
+			if (m.b[i].startsWith("windswept") && !m.b[i].contains("savanna")) {
+				if (wind++ < 8 && label.equals("pack") && ROUTER != null) {
+					var ctx = new DensityFunction.SinglePointContext(x, m.h[i], z);
+					var r = ROUTER;
+					out("   WIND %s at %d %d y%d: cont %.3f ero %.3f weird %.3f temp %.3f veg %.3f guideEro %.2f inRange %b", m.b[i], x, z, m.h[i],
+							r.continents().compute(ctx), r.erosion().compute(ctx), r.ridges().compute(ctx), r.temperature().compute(ctx), r.vegetation().compute(ctx),
+							g.erosion(x, z), inRange(x, z));
+				}
+			}
 			if (m.b[i].contains("swamp")) swamp++;
 			if (m.b[i].contains("savanna") || m.b[i].contains("desert") || m.b[i].contains("badlands") || m.b[i].contains("jungle")) {
 				if (hot++ < 6 && label.equals("pack")) out("   HOT %s at %d %d y%d d %.0f coast %.0f tempBias %.2f vegBias %.2f", m.b[i], x, z, m.h[i], TABLE.distance(x, z), g.coast(x, z), g.tempBias(x, z), g.vegBias(x, z));

@@ -85,7 +85,7 @@ public final class ContinentShaping {
 
 	/** Option D (designer 11-24): outside the landmark range, where erosion is in WIND_ERO_LO..HI (vanilla's windswept band, swamp
 	 *  above it), weirdness is turned negative (w -&gt; -|w|): windswept biomes need the w &gt;= 0 slice; terrain reads |w| only. */
-	public static final boolean FLIP = !"false".equals(System.getProperty("terr2.flip"));
+	public static final boolean FLIP = "true".equals(System.getProperty("terr2.flip"));   // off: changes terrain, does not remove coastal windswept (11-24 test)
 	public static final double WIND_ERO_LO = 0.42, WIND_ERO_HI = 0.58, RANGE_GUIDE_ERO = 0.2;
 
 	public static double ridges(double v, double d, double x, double z, ContinentGuide g, double erosion) {
