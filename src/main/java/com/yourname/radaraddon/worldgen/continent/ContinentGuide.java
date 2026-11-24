@@ -15,11 +15,12 @@ import java.util.Arrays;
  * Saved in {@code data/radaraddon_continent.bin} ({@link #write}/{@link #read}, {@link #VERSION}); once written it never changes.
  */
 public final class ContinentGuide {
-	/** File format and algorithm version: bump when {@link ContinentGuideBuilder} changes. RULE (Fable review 11-24): a bump must
-	 *  keep reading every older version (old worlds keep their own guide; an unreadable version leaves a seam in the zone). */
+	/** Version of the guide algorithm, {@link ContinentShaping} and the pack contents together (Fable re-review 11-24). RULE:
+	 *  once a world is created with a version, all three are frozen for it; a change bumps the version and keeps the old
+	 *  version's whole algorithm (guide, shaping, pack), not only its file reader. An unreadable version leaves a seam. */
 	public static final int VERSION = 2;
-	/** Versions this build reads (v1: five fields, v2 adds the slide field; the data carries each algorithm's result). */
-	static boolean readable(int v) { return v == 1 || v == 2; }
+	/** Versions this build reads: only 2 (v1 was never merged or shipped, and v2's shaping differs from v1's). */
+	static boolean readable(int v) { return v == 2; }
 	static final int MAGIC = 0x52434731;   // "RCG1"
 	/** River lookup bucket (blocks); the nearest point is searched in the 3 x 3 buckets around a column. */
 	public static final int BUCKET = 96;
@@ -190,7 +191,7 @@ public final class ContinentGuide {
 		int nx = in.readInt(), nz = in.readInt();
 		float cell = in.readFloat();
 		if (nx <= 1 || nz <= 1 || (long) nx * nz > 16_000_000L || cell <= 0) throw new IOException("bad grid " + nx + "x" + nz);
-		float[][] f = new float[ver >= 2 ? 6 : 5][nx * nz];
+		float[][] f = new float[6][nx * nz];
 		for (float[] a : f) for (int i = 0; i < a.length; i++) a[i] = in.readFloat();
 		int np = in.readInt();
 		if (np < 0 || np > 4_000_000) throw new IOException("bad river point count " + np);
@@ -200,8 +201,7 @@ public final class ContinentGuide {
 		if (nr < 1 || nr > np + 1) throw new IOException("bad reach count " + nr);
 		int[] rs = new int[nr];
 		for (int i = 0; i < nr; i++) rs[i] = in.readInt();
-		float[] slide = ver >= 2 ? f[5] : new float[nx * nz];   // v1 files: no slide field
-		return new ContinentGuide(seed, xs, zs, x0, z0, nx, nz, cell, f[0], f[1], f[2], f[3], f[4], slide, rx, rz, rw, rl, rs);
+		return new ContinentGuide(seed, xs, zs, x0, z0, nx, nz, cell, f[0], f[1], f[2], f[3], f[4], f[5], rx, rz, rw, rl, rs);
 	}
 
 	@Override
