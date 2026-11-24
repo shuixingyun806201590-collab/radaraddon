@@ -1,0 +1,31 @@
+sky5 no pack (fm-after-e5f4d3fdb.jar, module bench tested). Runs sky5_off / sky5_on / sky5_light (mesh on + meshArtLight); EXIT errors 0, gate clean in all three.
+Level camera, band = 0..3 deg over the horizon row; gate on/off <= 1.15. Strips: sky5-h706.png, sky5-h200.png (rows states, columns off | on | on+light).
+BSL sets (sky5_bsl, sky5_bslnomesh) and the seam gate: separate file when they finish.
+
+== h706 (strip: rows 0..3 degrees over the middle row; ratio gate <= 1.15)
+| state | band off | band on | on/off | band on+light | (on+light)/off | land on | land on+light |
+|---|---|---|---|---|---|---|---|
+| noon | 0.6107 | 0.7924 | 1.298 FAIL | 0.7924 | 1.298 FAIL | 0.3591 | 0.2747 |
+| dusk | 0.2608 | 0.3440 | 1.319 FAIL | 0.3440 | 1.319 FAIL | 0.2745 | 0.0579 |
+| midnight | 0.0035 | 0.0038 | 1.091 | 0.0038 | 1.091 | 0.1403 | 0.0914 |
+| rain | 0.1397 | 0.1383 | 0.990 | 0.1396 | 0.999 | 0.2956 | 0.2049 |
+| thunder | 0.0351 | 0.0348 | 0.990 | 0.0358 | 1.019 | 0.1685 | 0.0853 |
+== h200 (strip: rows 0..3 degrees over the middle row; ratio gate <= 1.15)
+| state | band off | band on | on/off | band on+light | (on+light)/off | land on | land on+light |
+|---|---|---|---|---|---|---|---|
+| noon | 0.6107 | 0.7973 | 1.306 FAIL | 0.7973 | 1.306 FAIL | 0.4123 | 0.2767 |
+| dusk | 0.2608 | 0.3458 | 1.326 FAIL | 0.3458 | 1.326 FAIL | 0.3660 | 0.0449 |
+| midnight | 0.0035 | 0.0038 | 1.092 | 0.0038 | 1.092 | 0.1921 | 0.0938 |
+| rain | 0.1384 | 0.1353 | 0.978 | 0.1378 | 0.996 | 0.3932 | 0.4003 |
+| thunder | 0.0375 | 0.0362 | 0.965 | 0.0354 | 0.944 | 0.2736 | 0.1316 |
+strip: /tmp/claude-0/-home-user-radaraddon/acc04c2f-f64d-5df4-9e08-dfca85038bcf/scratchpad/x-h706.png
+strip: /tmp/claude-0/-home-user-radaraddon/acc04c2f-f64d-5df4-9e08-dfca85038bcf/scratchpad/x-h200.png
+
+Result: band gate FAILS at noon (1.30 h706 / 1.31 h200) and dusk (1.32 / 1.33) at both heights; passes midnight (1.09), rain (0.99 / 0.98),
+thunder (0.99 / 0.97). meshArtLight does not change the band (same numbers). The excess is the near-white haze strip the mesh view
+draws just over its horizon (visible in the strips), against the vanilla sky colour in the same rows.
+Dusk: FAIL 1.32 / 1.33. Rain: pass 0.99 / 0.98 (with light 1.00 / 1.00).
+Land: mesh on keeps land bright at midnight (0.14 / 0.19 vs noon 0.36 / 0.41). With meshArtLight land drops at dusk (0.06 / 0.04) and
+midnight (0.09); in the strips the rock / island cells go near black while snow, ice floes and sea stay bright, so the light is uneven
+across ground classes.
+Mesh-off reference: fresh world, DH has no LODs at T1 in the run time, so "off" is vanilla sky only.
