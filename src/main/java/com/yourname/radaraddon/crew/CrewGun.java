@@ -264,7 +264,9 @@ public final class CrewGun {
         }
         boolean present = s != null && s.backend != CrewGunBackend.NONE && s.level != null && s.ship != null;
         int owner = present ? s.backend.owner(s.level, s.ship) : CrewGunRules.OWNER_FREE;
-        int state = s == null ? CrewGunRules.NO_GUN : s.lastState;
+        // user 11-24: the state as it would be with him designating (an empty gunner's seat: the commander takes the gun)
+        int state = s == null ? CrewGunRules.NO_GUN : CrewDesignateRules.state(present, owner, s.gunnerKind != GUNNER_NONE, s.ctlSeen,
+                s.gunnerKind == GUNNER_PLAYER, true);
         int r = CrewDesignateRules.validate(role, present, owner, state, (int) Math.min(Integer.MAX_VALUE, t[1]));
         if (r != CrewDesignateRules.OK) {
             if (r != CrewDesignateRules.R_RATE) {
@@ -299,7 +301,8 @@ public final class CrewGun {
         boolean cmd = false;
         for (CrewGunCand c : cands) cmd |= c.player().getUUID().equals(s.designatedBy) && c.role() == CrewSeatAssign.ROLE_COMMANDER;
         if (!cmd) return "commander left his seat";
-        if (!CrewGunRules.holdsMount(state)) return "gun not the crew's (state " + state + ")";
+        if (!CrewDesignateRules.holds(state)) return "gun not the crew's (state " + state + ")";
+        if (CrewDesignateRules.gunnerTookOver(s.lastState, state)) return "a gunner sat down - he has the gun";
         if (s.designateGunner != null && (ctl == null || !ctl.player().getUUID().equals(s.designateGunner))) return "gunner left the sight";
         if (CrewDesignateRules.timedOut(s.designatedAt, now)) return "timed out";
         return null;
@@ -396,7 +399,20 @@ public final class CrewGun {
             if (resend) sendLase(shipId, s, any.player().server, false);
         }
         int gunner = gunnerKind(any.level(), any.seat());
-        int state = CrewGunRules.decide(present, owner, gunner != GUNNER_NONE, ctl != null, gunner == GUNNER_PLAYER);
+        s.gunnerKind = gunner;
+        s.ctlSeen = ctl != null;
+        // CREW-DES-1 (user 11-24): a designation counts the commander as a player at the gun; an empty gunner's seat is his to hold
+        int state = CrewDesignateRules.state(present, owner, gunner != GUNNER_NONE, ctl != null, gunner == GUNNER_PLAYER, s.designate != null);
+        if (s.designate != null) {                                            // does the designation still stand
+            String drop = designateDrop(s, cands, state, ctl, now);
+            if (drop != null) {
+                CrewSeats.log("gun ship %d: designate dropped - %s", shipId, drop);
+                s.clearDesignate();
+                state = CrewGunRules.decide(present, owner, gunner != GUNNER_NONE, ctl != null, gunner == GUNNER_PLAYER);
+            }
+        }
+        if (state == CrewDesignateRules.CMD_HELD && s.lastState != CrewDesignateRules.CMD_HELD)
+            CrewSeats.log("gun ship %d: commander takes the gun (gunner's seat empty)", shipId);
         if (state != s.lastState) {
             CrewSeats.log("gun ship %d: state %d (gun %s, owner %d, gunner %d, sight %s)", shipId, state, present, owner, gunner,
                     ctl == null ? "-" : ctl.player().getGameProfile().getName());
@@ -405,36 +421,29 @@ public final class CrewGun {
         int[] rounds = !present ? new int[3] : own != null ? own : CrewAmmoStore.counts(any.level(), any.ship(), now, false);
         int reason = CrewGunRules.R_NONE;
         if (s.active && state != CrewGunRules.GUN) release(shipId, s, now, "state " + state, state);
-        if (!CrewGunRules.holdsMount(state) && s.held) release(shipId, s, now, "state " + state, state);
+        if (!CrewDesignateRules.holds(state) && s.held) release(shipId, s, now, "state " + state, state);
         // user 11-18 Q9: one writer - while the crew holds the gun any AI writer of it stays quiet (renewed every tick)
-        if (CrewGunRules.holdsMount(state)) {
+        if (CrewDesignateRules.holds(state)) {
             b.take(any.level(), any.ship(), now);
             if (!s.taking) CrewSeats.log("gun ship %d: crew takes the gun (owner %d)", shipId, owner);
             s.taking = true;
         } else {
             letGo(s, now);
         }
-        if (s.designate != null) {                                            // CREW-DES-1: does the designation still stand
-            String drop = designateDrop(s, cands, state, ctl, now);
-            if (drop != null) {
-                CrewSeats.log("gun ship %d: designate dropped - %s", shipId, drop);
-                s.clearDesignate();
-            }
-        }
         if (state == CrewGunRules.GUN) {
             s.held = true;
             reason = lay(shipId, s, ctl, rounds, now);
-        } else if (state == CrewGunRules.IDLE && s.designate != null) {     // CREW-DES-1: nobody at the sight - the crew lays it
+        } else if ((state == CrewGunRules.IDLE || state == CrewDesignateRules.CMD_HELD) && s.designate != null) {     // CREW-DES-1: nobody at the sight - the crew lays it
             s.held = true;
             s.controller = null;
             b.aim(any.level(), any.ship(), s.designate, now);
         } else {
-            if (CrewGunRules.holdsMount(state)) s.held = true;
+            if (CrewDesignateRules.holds(state)) s.held = true;
             s.controller = null;
             s.pendingSince = Long.MIN_VALUE;
             if (s.lastState == CrewGunRules.GUN && state == CrewGunRules.NO_GUNNER) tellSeated(cands, "crew.radaraddon.gun_no_gunner");
         }
-        if (s.designate != null && CrewGunRules.holdsMount(state)) {          // CREW-DES-1: on the point 10 ticks in a row = done
+        if (s.designate != null && CrewDesignateRules.holds(state)) {          // CREW-DES-1: on the point 10 ticks in a row = done
             s.designateHeld = CrewDesignateRules.onPoint(s.designateHeld, b.aimErrorDeg(any.level(), any.ship()), b.pitchHeld(any.level(), any.ship()));
             if (CrewDesignateRules.done(s.designateHeld)) {
                 CrewSeats.log("gun ship %d: designate done (%d ticks, error %.2f deg)", shipId, now - s.designatedAt, b.aimErrorDeg(any.level(), any.ship()));
@@ -622,7 +631,7 @@ public final class CrewGun {
 
     private static void status(long shipId, CrewGunSession s, List<CrewGunCand> cands, int state, int[] rounds, int reason) {
         CrewGunBackend b = s.backend;
-        boolean hold = CrewGunRules.holdsMount(state) && s.level != null && s.ship != null;
+        boolean hold = CrewDesignateRules.holds(state) && s.level != null && s.ship != null;
         @Nullable Vec3 local = hold ? b.sightLocal(s.level, s.ship) : null;
         CrewGunReadout r = hold ? b.readout(s.level, s.ship) : CrewGunReadout.NONE;
         int flags = (r.laid() ? CrewGunStatusPacket.F_LAID : 0) | (r.loaded() ? CrewGunStatusPacket.F_LOADED : 0)

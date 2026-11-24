@@ -51,8 +51,8 @@ public final class CrewCamProbeClient {
             {610, 70.0, 0.0, 630, "commander-yaw70"},
             {-1, Double.NaN, Double.NaN, 660, "designate-turning"},
             {-1, Double.NaN, Double.NaN, 698, "designate-after"},
-            {-1, Double.NaN, Double.NaN, 712, "override-hold"},
-            {-1, Double.NaN, Double.NaN, 732, "designate-taov"},
+            {-1, Double.NaN, Double.NaN, 720, "override-hold"},
+            {-1, Double.NaN, Double.NaN, 744, "designate-taov"},
             {-1, Double.NaN, Double.NaN, 790, "designate-third-edge"},
             {-1, Double.NaN, Double.NaN, 835, "designate-scope"},
     };
@@ -98,20 +98,20 @@ public final class CrewCamProbeClient {
         }
         // CREW-DES-1: G as the commander (r 640: on the 70 deg line; r 685: under TAOV - refused); then as the gunner a status with
         // the commander's point injected client-side (one player cannot be both seats): off screen in third person, in the sight
-        if (r == 640 || r == 725) {
+        if (r == 640 || r == 740) {
             com.mojang.blaze3d.platform.InputConstants.Key k = com.yourname.radaraddon.crew.client.CrewGunKeys.DESIGNATE.getKey();
             net.minecraft.client.KeyMapping.click(k);
             log(mc, r, "DES press G");
         }
-        if (r >= 700 && r <= 718) {                              // user 11-24: the commander holds the right button and sweeps 30 deg
-            net.minecraft.client.KeyMapping.set(mc.options.keyUse.getKey(), r < 718);
+        if (r >= 708 && r <= 726) {                              // user 11-24: the commander holds the right button and sweeps 30 deg
+            net.minecraft.client.KeyMapping.set(mc.options.keyUse.getKey(), r < 726);
             double hy = hullYaw(mc);
             if (Double.isFinite(hy)) {
-                float yaw = (float) (hy + 70 - (r - 700) * 30.0 / 18);
+                float yaw = (float) (hy + 70 - (r - 708) * 30.0 / 18);
                 mc.player.setYRot(yaw);
                 mc.player.yRotO = yaw;
             }
-            if (r == 700 || r == 718) log(mc, r, "DES override " + (r < 718 ? "hold" : "release") + " overriding=" + com.yourname.radaraddon.crew.client.CrewDesignateClient.overriding());
+            if (r == 708 || r == 726) log(mc, r, "DES override " + (r < 726 ? "hold" : "release") + " overriding=" + com.yourname.radaraddon.crew.client.CrewDesignateClient.overriding());
         }
         if (r == 805) {
             try {
