@@ -4,7 +4,7 @@
 > 第 0 段四题用户 11-24 已全部拍板，照表做。分两段交付：**A＝手持 RPG**，**B＝APS**；先 A 后 B（B 的验收要用 A 的火箭弹），各推一个分支。
 > 用户 token 紧：不开审卡，测试只跑第 4 段列的，不扩。
 
-- 状态：定稿 r3（用户 11-24 四题已答 + 硬约束已写入 + 第 0 段四题用户 11-24 已拍板）
+- 状态：定稿 r4（r4＝3.2a 裁定：RPG 破坏不走 WeaponDestruction，自带 ≤4 格破坏）；r3（用户 11-24 四题已答 + 硬约束已写入 + 第 0 段四题用户 11-24 已拍板）
 - 来源：用户 11-24："面包军火库还有玩家手持 rpg、aps 没做，都做了"。已定：①先 RPG + APS，实机验完再补 B2 其余 / B3 / B4；②接入我们的体系（弹体走已有火箭实体写法与破坏管线，能打坏 VS 船，能被雷达 / IFF / 反导识别），外观数值参考面包（同 [HMG-2](2026-11-23-bread-hmg-2-rework.md)）；③APS 只拦火箭弹 / 反坦克导弹，不拦防空 / 空空导弹、CBC 炮弹、手雷；④RPG 单发、要火箭弹物品装填、有后喷危险区。总卡 [BREAD-FULL](2026-11-18-bread-full-port.md)。
 - 执行：新 Opus 会话（云端）；允许替代：无
 - 准入：能推送 GitHub；能跑离线测试和 TK-017 容器真客户端。进不了整合包，实机项留给部署后本机验
@@ -95,6 +95,20 @@
 - **破坏上限（用户硬约束）**：单发对铁块（`minecraft:iron_block`）船体最多拆 4 块——破甲沿弹道 2–4 块，高爆表面 ≤ 4 块；软方块（木、玻璃）可以更多。上面写的威力 2 / 3 是起点，执行者在容器里对铁块靶标定，超了就降威力，数字写进第 6 段。`WeaponDestruction.submit` 里有按来源加穿深（`WeaponDestruction.java:95`）和 `StrikeHooks.blast` 计分（`:111`）两处副作用，确认 RPG 弹不会因名字被加穿深、不触发轰炸计分；会触发就换不带该副作用的入口，不改 `destruction/*`。
 - **不碰载具生命值**：范围伤害只打 `LivingEntity`；不向战役载具（`CampaignVehicleBlockEntity` 等）、AI 船 / 坦克核心、致命打击 / 舰队结算写任何血量、伤害累计或"欠账"字段。执行者开工先 grep 列出 AI 船 / AI 坦克 / TAOV 载具上所有血量类字段与写入口（写进第 6 段），证明 RPG 路径一个都不经过；发现 `WeaponDestruction` 自身会写，就停下来在第 7 段报告，不自行绕。
 - 速度 6 格/刻比远火火箭（`RackMunitionLaunch` 里 2.0）快三倍：执行者在容器里对 VS 船实测 20 发（验收 A4）。有穿船不炸的，**不许**加 pin / 回拉，把初速降到实测不穿的最大值（下限 3.0），数字写进第 6 段。
+
+### 3.2a 裁定 r4（审查者 11-24，覆盖 3.2 里与之冲突的写法）
+实现会话查出 `WeaponDestruction` 管线自身会写载具血量：A 拆块数折算战役 HP（`commit→noteBlock→reportBlocks→ShipDamageEvents→CampaignCombat.damage`）；B / C `ExplosionEvent.Detonate` 被 `CampaignProtection` / `CampaignCityFlak` 吃掉后扣 HP、记命中；D 旋翼完整度；E 履带 / 车轮装甲 hp；F `submitChecked→CampaignCollision.blast`。`damageCell` 走同一个 `commit` / `filterEvents`，同样不干净。用户硬约束是"**任何**额外伤害、血量债都不要"，所以：
+1. **RPG 的方块破坏不走 `WeaponDestruction` / `WeaponDestructionService`**（`directed`、`highExplosive`、`submit`、`withEntityDamage`、`damageCell` 都不调），也不发任何 `ExplosionEvent`、不调 `level.explode`。`destruction/*` 一行不改。`beginTerminal` 只在确认它是纯闸门（不写血量、不发事件）时保留，否则用 `BreadMissileVsSafety.isOwnShipBlast` 自己判本船。
+2. 新顶层类 `bread/rpg/BreadRpgBlockBreak`：每发**最多拆 4 格**，另有抗性预算 24（每格消耗 `max(爆炸抗性, 1)`，铁块 6 → 正好 4 块；黑曜石类一格都拆不动）。
+   - 破甲：从命中格沿弹速方向走最多 5 步（命中格在船上时用 `VsPhysics.directionToLocal` 换到船内坐标后在船内格子里走），遇空气跳过，拆到 4 格或预算用完为止。ERA / `fencearmor` 规则同 3.2（ERA 只拆那一格、不穿；`fencearmor` 不穿，只拆命中格）。
+   - 高爆：命中格 + 命中面内离弹着点最近的至多 3 个相邻格，同样的 4 格 / 预算上限。
+   - 每格的闸：硬度 ≥ 0、不是液体、区块已加载、`WeaponDestructionService.mayAlterSurface(level, pos)` 为真、CBC 破坏配置不是 `NO_DAMAGE`、`isLiveMinecraftLevel`。拆法 `level.destroyBlock(pos, false)`（不掉落）。
+   - 纯函数 `BreadRpgBlockBreak.pick(...)`（给定格子抗性返回要拆的格子列表）离线可测。
+3. 范围伤害仍只打 `LivingEntity`（自己取包围盒），伤害源用玩家爆炸类型，不经过任何载具接口。
+4. 执行者再确认一件事：`level.destroyBlock` / `setBlock` 这条路上有没有监听会写血量（grep `BlockEvent`、`WeaponDestructionService.blockChanged` 的调用方、对 `setBlock` 的 Mixin）。有 → 停下再报；没有 → 把 grep 结果贴第 6 段。A6 的前后 dump 至少包含：战役单位 HP（`CampaignCombat`）、履带 / 车轮装甲 hp、旋翼完整度、`ShipDamageLedger` 待结算量。
+5. **APS 拦截效果同理**：3.3 `kill` 里的 `level.explode(null, P, 1.0F, NONE)` 删掉（原版爆炸同样会发 `Detonate`），只留声音、粒子、3 个零伤害破片。
+6. **已答（用户原话"不要有任何额外伤害……不会有任何血量债"，整合会话 11-24 确认）**：A 类"按拆掉的方块数折算船体 HP"也**不记**，RPG 对 AI 船 / 坦克完全零血量变化；不许在 `BreadRpgBlockBreak` 里调 `ShipDamageEvents`。
+验收随之调整（只收紧）：A4 "高爆拆出坑"改读作"每发拆 1–4 格"；A6 不变；离线加 `BreadRpgBlockBreakTest`：四连铁块 → 4 格；五连铁块 → 4 格；黑曜石 → 0 格；木板八连 → 4 格；ERA 命中 → 只 1 格。
 
 ### 3.3 B 段：APS 判定（审查重点）
 包 `bread/hardkill/`（不叫 aps，避免和已有 `aps/` 混），全部顶层类。
