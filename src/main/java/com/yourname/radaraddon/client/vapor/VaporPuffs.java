@@ -29,6 +29,8 @@ final class VaporPuffs {
 	private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("vaporPuffs", 262144);
 	private static final double[] x = new double[CAP], y = new double[CAP], z = new double[CAP];
 	private static final float[] vx = new float[CAP], vy = new float[CAP], vz = new float[CAP];
+	/** Half-length vector a puff is stretched along (the flow), world; zero = round. */
+	private static final float[] ex = new float[CAP], ey = new float[CAP], ez = new float[CAP];
 	private static final double[] birth = new double[CAP];
 	private static final float[] life = new float[CAP], size0 = new float[CAP], size1 = new float[CAP], alpha = new float[CAP], light = new float[CAP];
 	private static final byte[] kind = new byte[CAP];
@@ -43,11 +45,14 @@ final class VaporPuffs {
 
 	static Random rng() { return RNG; }
 
-	/** Adds a puff; when full, overwrites a random older one (keeps the newest vapour). */
-	static void add(double px, double py, double pz, float dvx, float dvy, float dvz, double birthTick, float lifeSeconds,
-			float s0, float s1, float a, float lit, int k) {
+	/**
+	 * Adds a puff; when full, overwrites a random older one (keeps the newest vapour). {@code sx, sy, sz}: half-length vector to
+	 * stretch it along the flow (user 11-24: round puffs read as bubbles; vapour streams in streaks along the flow).
+	 */
+	static void add(double px, double py, double pz, float dvx, float dvy, float dvz, float sx, float sy, float sz, double birthTick,
+			float lifeSeconds, float s0, float s1, float a, float lit, int k) {
 		int i = count < CAP ? count++ : RNG.nextInt(CAP);
-		x[i] = px; y[i] = py; z[i] = pz; vx[i] = dvx; vy[i] = dvy; vz[i] = dvz;
+		x[i] = px; y[i] = py; z[i] = pz; vx[i] = dvx; vy[i] = dvy; vz[i] = dvz; ex[i] = sx; ey[i] = sy; ez[i] = sz;
 		birth[i] = birthTick; life[i] = lifeSeconds; size0[i] = s0; size1[i] = s1; alpha[i] = a; light[i] = lit; kind[i] = (byte) k;
 	}
 
@@ -57,6 +62,7 @@ final class VaporPuffs {
 			if ((tick - birth[i]) / 20.0 < life[i]) continue;
 			int last = --count;
 			x[i] = x[last]; y[i] = y[last]; z[i] = z[last]; vx[i] = vx[last]; vy[i] = vy[last]; vz[i] = vz[last];
+			ex[i] = ex[last]; ey[i] = ey[last]; ez[i] = ez[last];
 			birth[i] = birth[last]; life[i] = life[last]; size0[i] = size0[last]; size1[i] = size1[last];
 			alpha[i] = alpha[last]; light[i] = light[last]; kind[i] = kind[last];
 			i--;
@@ -87,6 +93,8 @@ final class VaporPuffs {
 				out = MESH.beginWorldTexture(VertexFormat.Mode.QUADS);
 			}
 			double rx = right.x, ry = right.y, rz = right.z, ux = up.x, uy = up.y, uz = up.z;
+			// view axis (sign irrelevant): the stretch is projected onto the screen plane
+			double fx = ry * uz - rz * uy, fy = rz * ux - rx * uz, fz = rx * uy - ry * ux;
 			for (int i = 0; i < count; i++) {
 				double age = (shownTick - birth[i]) / 20.0;
 				if (age < 0 || age >= life[i]) continue;
@@ -100,10 +108,21 @@ final class VaporPuffs {
 				float l = light[i] * (float) (1 - .12 * f);
 				int r = (int) (246 * l), g = (int) (249 * l), b = Math.min(255, (int) (255 * l));
 				int al = (int) (255 * Math.min(1, a));
-				// a small turn per puff so the texture does not line up
-				double ang = (i * 2.399) % 6.283, c = Math.cos(ang) * s, sn = Math.sin(ang) * s;
-				double ax = rx * c + ux * sn, ay = ry * c + uy * sn, az = rz * c + uz * sn;
-				double bx = ux * c - rx * sn, by = uy * c - ry * sn, bz = uz * c - rz * sn;
+				double ax, ay, az, bx, by, bz;
+				double d = ex[i] * fx + ey[i] * fy + ez[i] * fz;
+				double qx = ex[i] - d * fx, qy = ey[i] - d * fy, qz = ez[i] - d * fz, ql = Math.sqrt(qx * qx + qy * qy + qz * qz);
+				if (ql > .02) {
+					// an ellipse along the flow as seen on screen: half-length stretch + size, half-width size
+					double k = (ql + s) / ql;
+					ax = qx * k; ay = qy * k; az = qz * k;
+					double cx = fy * qz - fz * qy, cy = fz * qx - fx * qz, cz = fx * qy - fy * qx, cl = Math.sqrt(cx * cx + cy * cy + cz * cz);
+					bx = cx / cl * s; by = cy / cl * s; bz = cz / cl * s;
+				} else {
+					// a small turn per puff so the texture does not line up
+					double ang = (i * 2.399) % 6.283, c = Math.cos(ang) * s, sn = Math.sin(ang) * s;
+					ax = rx * c + ux * sn; ay = ry * c + uy * sn; az = rz * c + uz * sn;
+					bx = ux * c - rx * sn; by = uy * c - ry * sn; bz = uz * c - rz * sn;
+				}
 				if (pack) {
 					// fan: centre opaque, six rim points clear
 					for (int k = 0; k < 6; k++) {

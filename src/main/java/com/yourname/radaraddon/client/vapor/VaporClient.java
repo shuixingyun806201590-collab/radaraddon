@@ -494,18 +494,28 @@ public final class VaporClient {
 			float h = (float) r.field.h;
 			for (int k = 0; k < n; k++) {
 				int idx = pick(r.emitCumulative, rng.nextFloat() * total);
-				double ax = r.emitPoints[idx * 3] + (rng.nextFloat() - .5f) * h, ay = r.emitPoints[idx * 3 + 1] + (rng.nextFloat() - .5f) * h,
-						az = r.emitPoints[idx * 3 + 2] + (rng.nextFloat() - .5f) * h;
+				// Gaussian jitter of about a cell: no grid lines in the curtain's edges
+				double ax = r.emitPoints[idx * 3] + rng.nextGaussian() * h * .8, ay = r.emitPoints[idx * 3 + 1] + rng.nextGaussian() * h * .5,
+						az = r.emitPoints[idx * 3 + 2] + rng.nextGaussian() * h * .8;
 				float dens = r.emitCumulative[idx] - (idx > 0 ? r.emitCumulative[idx - 1] : 0);
 				for (int q = 0; q < 3; q++) l[q] = r.ex[q] * ax + r.ey[q] * ay + r.ez[q] * az;
 				VaporPart.apply(a.prevFrame, l[0], l[1], l[2], p0);
 				VaporPart.apply(main.frame, l[0], l[1], l[2], p1);
+				// patchy in span and time (gusts, uneven surface): streaks start and stop, so the curtain has no straight edges
 				double f = rng.nextDouble();
-				float s0 = .18f + h * (.8f + .8f * rng.nextFloat()), life = .1f + .24f * rng.nextFloat() * (.5f + dens);
+				if (rng.nextFloat() > .25f + .75f * patch(az * .55 + a.seed, (now - 1 + f) * .35)) continue;
+				// weights are 0..1: the curtain reaches about a chord behind the trailing edge (F-15 reference), dense parts longer
+				float s0 = .12f + h * (.5f + .6f * rng.nextFloat()), life = .05f + .13f * rng.nextFloat() * (.4f + .8f * dens);
+				float st = .4f + .9f * rng.nextFloat();
+				// spanwise spread varies per puff, so the curtain's side edges fray instead of running straight
+				double sp = rng.nextGaussian() * 1.5;
 				VaporPuffs.add(p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f, p0[2] + (p1[2] - p0[2]) * f,
-						(float) (a.chord[0] * a.nose * WAKE + (rng.nextFloat() - .5f) * 3f), (float) (a.chord[1] * a.nose * WAKE + (rng.nextFloat() - .5f) * 2f - .6f),
-						(float) (a.chord[2] * a.nose * WAKE + (rng.nextFloat() - .5f) * 3f),
-						now - 1 + f, life, s0, s0 * (1.7f + 1.1f * rng.nextFloat()), (.15f + .3f * dens) * (float) a.vis, lit, VaporPuffs.SHEET);
+						(float) (a.chord[0] * a.nose * WAKE + a.span[0] * sp + (rng.nextFloat() - .5f) * 2f),
+						(float) (a.chord[1] * a.nose * WAKE + a.span[1] * sp + (rng.nextFloat() - .5f) * 2f - .6f),
+						(float) (a.chord[2] * a.nose * WAKE + a.span[2] * sp + (rng.nextFloat() - .5f) * 2f),
+						(float) (a.chord[0] * st), (float) (a.chord[1] * st), (float) (a.chord[2] * st),
+						now - 1 + f, life, s0, s0 * (1.5f + .9f * rng.nextFloat()),
+						(.05f + .26f * dens) * (.6f + .6f * rng.nextFloat()) * (float) a.vis, lit, VaporPuffs.SHEET);
 			}
 		}
 		for (int side = 0; side < 2; side++) {
@@ -521,6 +531,9 @@ public final class VaporClient {
 					while (life < 3f && VaporAero.tubeRadius(gamma, core, life) > 0) life += .1f;
 					float strength = (float) Math.min(1, (cool - VaporAero.DEW) / VaporAero.DEW);
 					double[] p0 = a.prevTip[side], p1 = tipAt[side];
+					double dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2], dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
+					// rope, not beads: each tip puff stretched along the path (about a third of a tick's travel each way)
+					float sk = dl > 1e-6 ? (float) (Math.min(1.5, dl * .35) / dl) : 0;
 					for (int k = 0; k < TIP_PUFFS; k++) {
 						double f = rng.nextDouble();
 						double jr = r0 * .5 * Math.sqrt(rng.nextDouble()), ja = rng.nextDouble() * 6.283;
@@ -530,7 +543,7 @@ public final class VaporClient {
 								p0[1] + (p1[1] - p0[1]) * f + jx * a.span[1] + jy * a.up[1],
 								p0[2] + (p1[2] - p0[2]) * f + jx * a.span[2] + jy * a.up[2],
 								(rng.nextFloat() - .5f) * 1.2f, (rng.nextFloat() - .5f) * 1.2f - .5f, (rng.nextFloat() - .5f) * 1.2f,
-								now - 1 + f, life * (.75f + .5f * rng.nextFloat()), (float) Math.max(.08, r0 * .3), (float) (r0 * 1.0 + .2),
+								(float) dx * sk, (float) dy * sk, (float) dz * sk, now - 1 + f, life * (.75f + .5f * rng.nextFloat()), (float) Math.max(.08, r0 * .3), (float) (r0 * 1.0 + .2),
 								(.26f + .28f * strength) * (float) a.vis, lit, VaporPuffs.TIP);
 					}
 				}
@@ -540,6 +553,22 @@ public final class VaporClient {
 		}
 		a.prevFrameOk = main != null && main.frameOk;
 		if (a.prevFrameOk) System.arraycopy(main.frame, 0, a.prevFrame, 0, 12);
+	}
+
+	/** Smooth value noise 0..1 over (u, v), lattice 1. */
+	static double patch(double u, double v) {
+		int iu = (int) Math.floor(u), iv = (int) Math.floor(v);
+		double fu = u - iu, fv = v - iv;
+		fu = fu * fu * (3 - 2 * fu);
+		fv = fv * fv * (3 - 2 * fv);
+		double a = hash(iu, iv), b = hash(iu + 1, iv), c = hash(iu, iv + 1), d = hash(iu + 1, iv + 1);
+		return a + (b - a) * fu + (c - a) * fv + (a - b - c + d) * fu * fv;
+	}
+
+	private static double hash(int u, int v) {
+		int h = u * 374761393 + v * 668265263;
+		h = (h ^ (h >>> 13)) * 1274126177;
+		return ((h ^ (h >>> 16)) & 0xffff) / 65535.0;
 	}
 
 	private static int pick(float[] cumulative, float v) {
@@ -553,8 +582,8 @@ public final class VaporClient {
 	}
 
 	/** VAPOR-P budget: sheet puffs per aircraft per tick (cap), per block³ of cloud; tip puffs per side per tick. */
-	static final int PUFFS_PER_TICK = 2400, TIP_PUFFS = 45;
-	static final double PUFF_RATE = 36;
+	static final int PUFFS_PER_TICK = 3600, TIP_PUFFS = 45;
+	static final double PUFF_RATE = 54;
 	/** m/s the wake drags fresh vapour along with the aircraft (air just behind a lifting wing moves with it a little). */
 	static final double WAKE = 6;
 

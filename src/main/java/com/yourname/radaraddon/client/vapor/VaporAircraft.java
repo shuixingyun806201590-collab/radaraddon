@@ -28,6 +28,8 @@ public final class VaporAircraft {
 	boolean swapped;
 	/** VAPOR-3D: smoothed load factor fed to the aero model, smoothed visibility (speed gate x altitude x airborne). */
 	double nSmooth = 1, vis;
+	/** VAPOR-P: offset of this aircraft's patch noise, so two aircraft do not leave identical streaks. */
+	final double seed = Math.random() * 1000;
 	/** The last finished aero job, the one in flight, and when it was asked for. */
 	VaporAeroResult aero;
 	java.util.concurrent.Future<VaporAeroResult> pending;
