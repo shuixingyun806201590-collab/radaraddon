@@ -277,6 +277,11 @@ public final class CrewGun {
         double[] pt = CrewDesignateRules.clampRange(new double[]{eye.x, eye.y, eye.z}, new double[]{pkt.x, pkt.y, pkt.z},
                 s.backend.maxRange(s.level, s.ship));
         if (pt == null || !CrewRules.inWorld(pt[0], pt[2])) return;
+        if (s.designate != null && CrewDesignateRules.refresh(p.getUUID().equals(s.designatedBy), now - s.designatedAt)) {
+            s.designate = new Vec3(pt[0], pt[1], pt[2]);           // user 11-24: the commander's held override moves the point
+            s.designatedAt = now;
+            return;
+        }
         s.designate = new Vec3(pt[0], pt[1], pt[2]);
         s.designatedAt = now;
         s.designatedBy = p.getUUID();
