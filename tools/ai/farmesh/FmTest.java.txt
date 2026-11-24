@@ -188,6 +188,8 @@ public final class FmTest {
 		case "profile" -> new String[] {"flyto 120", "profile", "exit"};
 		case "clouddbg" -> new String[] {"hover 400", "shot h400 0", "shot h400d30 30", "exit"};
 		case "clouds3" -> new String[] {"hover 400", "shot h400 0", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
+		case "heightacc" -> new String[] {"goto 1000 700 150", "hacc snow", "goto 3988 192 150", "hacc coast", "goto -2240 7104 300", "hacc mountain", "exit"};
+		case "shore" -> new String[] {"hover 150", "shot shore 0", "shot shored30 30", "exit"};
 		case "artup" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
 		// the drawn ground's look against the real blocks (user 11-24: is the white really snow?), and the biomes in the h400 view
 		case "truth" -> new String[] {"flyto 120", "truth", "stones", "far", "peakfly", "truth", "slope", "stones", "peakshot", "exit"};
@@ -679,6 +681,33 @@ public final class FmTest {
 				tierPoints(mc);
 				next = true;
 			}
+			case "goto" -> {
+				// the player itself at (x, h, z), flying; on once the chunks about it are in
+				int gx = Integer.parseInt(p[1]), gz = Integer.parseInt(p[2]);
+				if (first) {
+					mc.setCameraEntity(mc.player);
+					var srv = mc.getSingleplayerServer();
+					String cmd = String.format("tp @a %d %s %d -90 0", gx, p[3], gz);
+					srv.execute(() -> {
+						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "gamemode creative @a");
+						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), cmd);
+					});
+					say("GOTO " + cmd);
+					chunksSeen = -1;
+					chunksSince = System.nanoTime();
+				}
+				mc.player.getAbilities().flying = true;
+				mc.player.setDeltaMovement(0, 0, 0);
+				if (Math.abs(mc.player.getX() - gx) > 8 || Math.abs(mc.player.getZ() - gz) > 8) {
+					chunksSince = System.nanoTime();
+					return;
+				}
+				next = chunksSteady(mc, now, t);
+			}
+			case "hacc" -> {
+				heightAcc(mc, p[1]);
+				next = true;
+			}
 			case "exit" -> {
 				say("  SERVER " + server());
 				say("EXIT errors " + ErrorCount.count() + " " + ErrorCount.FIRST);
@@ -1110,6 +1139,51 @@ public final class FmTest {
 			}
 		} catch (Throwable ex) {
 			say("TIERPT failed " + ex);
+		}
+	}
+
+	/**
+	 * (Fable 11-24, height accuracy) every 96 blocks within 1440 of the player (31 x 31 columns): the finest tile had there, its
+	 * drawn height (DhGroundColours.height), the server's sample at the nearest cell middle (and that middle), the generator's
+	 * OCEAN_FLOOR_WG top at the column and at the middle, and in loaded chunks the server chunk's MOTION_BLOCKING_NO_LEAVES top.
+	 * HACC lines; heightacc.py makes the tables.
+	 */
+	private static void heightAcc(Minecraft mc, String label) {
+		try {
+			var srv = mc.getSingleplayerServer();
+			var lvl = srv.overworld();
+			var gen = lvl.getChunkSource().getGenerator();
+			var rs = lvl.getChunkSource().randomState();
+			java.lang.reflect.Field f = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundMesh").getDeclaredField("HAVE");
+			f.setAccessible(true);
+			java.util.Map<Long, com.yourname.radaraddon.dhground.DhGroundTile> have = (java.util.Map<Long, com.yourname.radaraddon.dhground.DhGroundTile>) f.get(null);
+			int px = mc.player.getBlockX(), pz = mc.player.getBlockZ(), n = 0;
+			for (int dx = -1440; dx <= 1440; dx += 96) for (int dz = -1440; dz <= 1440; dz += 96) {
+				int x = px + dx, z = pz + dz;
+				for (int t = 0; t < com.yourname.radaraddon.dhground.DhGroundTile.TIERS; t++) {
+					int size = com.yourname.radaraddon.dhground.DhGroundTile.size(t), tx = Math.floorDiv(x, size), tz = Math.floorDiv(z, size);
+					var tile = have.get(com.yourname.radaraddon.dhground.DhGroundTile.key(t, tx, tz));
+					if (tile == null) continue;
+					int cell = tile.cell();
+					double fx = (x + 0.5 - tx * (double) size) / cell, fz = (z + 0.5 - tz * (double) size) / cell;
+					double mh = com.yourname.radaraddon.dhground.DhGroundColours.height(tile, fx, fz);
+					int i = (int) Math.floor(fx), j = (int) Math.floor(fz);
+					int mx = com.yourname.radaraddon.dhground.DhGroundTile.middle(t, tx, i), mz = com.yourname.radaraddon.dhground.DhGroundTile.middle(t, tz, j);
+					int sh = tile.height(i, j);
+					int gc = gen.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, lvl, rs) - 1, gm = gen.getBaseHeight(mx, mz, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, lvl, rs) - 1;
+					final int fx2 = x, fz2 = z;
+					Integer real = srv.submit(() -> {
+						var ch = lvl.getChunkSource().getChunkNow(fx2 >> 4, fz2 >> 4);
+						return ch == null ? null : ch.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, fx2 & 15, fz2 & 15);
+					}).join();
+					say(String.format("HACC %s %d %d t%d cell %d mesh %.1f sample %d at %d %d gen %d gen_mid %d real %s sea %d", label, x, z, t, cell, mh, sh, mx, mz, gc, gm, real == null ? "-" : real.toString(), mc.level.getSeaLevel()));
+					n++;
+					break;
+				}
+			}
+			say(String.format("HACC %s done: %d columns about %d %d", label, n, px, pz));
+		} catch (Throwable ex) {
+			say("HACC failed " + ex);
 		}
 	}
 
