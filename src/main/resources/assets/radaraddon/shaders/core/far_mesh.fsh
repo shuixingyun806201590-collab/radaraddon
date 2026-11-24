@@ -53,7 +53,7 @@ void main() {
         if (water) {
             vec3 v = normalize(-viewPos);
             float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
-            lit = mix(lit, sky, fresnel) + SunColour * pow(max(dot(n, normalize(SunDir + v)), 0.0), 120.0) * 0.6;
+            lit = mix(lit, sky, fresnel) + SunColour * pow(max(dot(n, normalize(SunDir + v)), 0.0), 400.0) * 0.35;
         }
         float fa = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
         fragColor = vec4(mix(lit, sky, fa * fa * (3.0 - 2.0 * fa)), 1.0);

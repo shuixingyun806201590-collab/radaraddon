@@ -341,11 +341,12 @@ public final class DhGroundMeshAfterPack {
 		view.transformDirection(sun).normalize();
 		float up = (float) Math.cos(th), day = smooth(-0.05f, 0.25f, up), warm = 1f - smooth(0.0f, 0.4f, up);
 		day *= 1f - 0.7f * l.getRainLevel(partial);
-		float k = 0.85f * day;
+		// (bench spb11: 0.85 sun + 0.62 sky blew sand out to white; about 1 together at noon)
+		float k = 0.62f * day;
 		sh.safeGetUniform("FarMode").set(1f);
 		sh.safeGetUniform("SunDir").set(sun.x, sun.y, sun.z);
 		sh.safeGetUniform("SunColour").set(k * (1.0f + warm * 0.0f), k * (0.97f - warm * 0.35f), k * (0.92f - warm * 0.54f));
-		sh.safeGetUniform("Ambient").set(0.62f, 0.62f, 0.66f);
+		sh.safeGetUniform("Ambient").set(0.48f, 0.48f, 0.52f);
 		com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(2, fogTex != 0 ? fogTex : 0);
 		lightWay = String.format(Locale.ROOT, "sun up %.2f, day %.2f, warm %.2f, sky from %d of 8 places", up, day, warm, n);
 	}
