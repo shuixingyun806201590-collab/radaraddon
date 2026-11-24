@@ -939,6 +939,9 @@ public class CrewChecks {
     ok(CrewDesignateRules.onPoint(7, 0.1, true) == 0 && !CrewDesignateRules.done(CrewDesignateRules.onPoint(9, 0.0, true)),
             "designate: in a loading window only the traverse follows - never done until the elevation is back");
     ok(!CrewDesignateRules.timedOut(100, 300) && CrewDesignateRules.timedOut(100, 301), "designate: 200 ticks at most");
+    ok(CrewDesignateRules.refresh(true, 2) && CrewDesignateRules.refresh(true, 5) && !CrewDesignateRules.refresh(true, 6)
+            && !CrewDesignateRules.refresh(false, 2) && !CrewDesignateRules.refresh(true, -1) && CrewDesignateRules.OVERRIDE_EVERY <= CrewDesignateRules.REFRESH_TICKS,
+            "override: the same commander's packets while held only move the point");
     // user 11-24: a camera per seat - commander orbits, gunner on the turret, driver / others on the hull with a turning head
     ok(CrewSightRules.seatCam(CrewSeatAssign.ROLE_COMMANDER) == CrewSightRules.CAM_ORBIT && CrewSightRules.seatCam(CrewSeatAssign.ROLE_GUNNER) == CrewSightRules.CAM_TURRET
             && CrewSightRules.seatCam(CrewSeatAssign.ROLE_DRIVER) == CrewSightRules.CAM_HULL && CrewSightRules.seatCam(CrewSeatAssign.ROLE_OTHER) == CrewSightRules.CAM_HULL,
@@ -1709,6 +1712,8 @@ MUTATIONS = [
     ("des-done-early", "CrewDesignateRules.java", "return held >= DONE_TICKS;", "return held >= DONE_TICKS - 1;"),
     ("des-done-in-window", "CrewDesignateRules.java", "if (pitchHeld || !(errDeg <= DONE_DEG)) return 0;", "if (!(errDeg <= DONE_DEG)) return 0;"),
     ("des-no-timeout", "CrewDesignateRules.java", "return now - since > TIMEOUT;", "return false;"),
+    ("des-override-anyone", "CrewDesignateRules.java", "return sameCommander && sinceLastTicks >= 0", "return sinceLastTicks >= 0"),
+    ("des-override-forever", "CrewDesignateRules.java", "sinceLastTicks <= REFRESH_TICKS;", "true;"),
     ("des-no-clamp", "CrewDesignateRules.java", "if (!(max > 0) || d <= max) return p.clone();", "return p.clone();"),
     ("cam-r-third-no-hold", "CrewSightRules.java", "(on ? THIRD_HOLD : THIRD_FRESH)", "THIRD_FRESH"),
     ("cam-r-mark-on-loose", "CrewSightRules.java", "Math.hypot(px - cx, py - cy) <= MARK_ON_PX", "Math.abs(px - cx) <= MARK_ON_PX"),

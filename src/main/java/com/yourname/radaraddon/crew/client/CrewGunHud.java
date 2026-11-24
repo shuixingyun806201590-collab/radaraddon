@@ -57,8 +57,13 @@ public final class CrewGunHud {
             if (CrewGunView.thirdPerson()) {                               // and, as an arcade tank view, no hotbar / bars
                 if (e.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())) third(e.getGuiGraphics(), (float) e.getPartialTick());
                 if (HIDDEN.contains(e.getOverlay().id())) e.setCanceled(true);
-            } else if (CrewGunnerCam.active() && e.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())) {
+            } else if (e.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())
+                    && (CrewGunnerCam.active() || CrewDesignateClient.overriding())) {
                 e.setCanceled(true);                                       // user 11-24: driver / commander on the orbit camera - no aim
+                if (CrewDesignateClient.overriding()) {                    // user 11-24: the commander's held override - his aim circle
+                    GuiGraphics gg = e.getGuiGraphics();
+                    ringSplit(gg, gg.guiWidth() / 2, gg.guiHeight() / 2, RETICLE, 1, LIGHT, LIGHT);
+                }
             }
             return;
         }

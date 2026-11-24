@@ -50,7 +50,8 @@ public final class CrewCamProbeClient {
             {575, 0.0, 0.0, 605, "commander"},
             {610, 70.0, 0.0, 630, "commander-yaw70"},
             {-1, Double.NaN, Double.NaN, 660, "designate-turning"},
-            {-1, Double.NaN, Double.NaN, 705, "designate-after"},
+            {-1, Double.NaN, Double.NaN, 698, "designate-after"},
+            {-1, Double.NaN, Double.NaN, 712, "override-hold"},
             {-1, Double.NaN, Double.NaN, 732, "designate-taov"},
             {-1, Double.NaN, Double.NaN, 790, "designate-third-edge"},
             {-1, Double.NaN, Double.NaN, 835, "designate-scope"},
@@ -101,6 +102,16 @@ public final class CrewCamProbeClient {
             com.mojang.blaze3d.platform.InputConstants.Key k = com.yourname.radaraddon.crew.client.CrewGunKeys.DESIGNATE.getKey();
             net.minecraft.client.KeyMapping.click(k);
             log(mc, r, "DES press G");
+        }
+        if (r >= 700 && r <= 718) {                              // user 11-24: the commander holds the right button and sweeps 30 deg
+            net.minecraft.client.KeyMapping.set(mc.options.keyUse.getKey(), r < 718);
+            double hy = hullYaw(mc);
+            if (Double.isFinite(hy)) {
+                float yaw = (float) (hy + 70 - (r - 700) * 30.0 / 18);
+                mc.player.setYRot(yaw);
+                mc.player.yRotO = yaw;
+            }
+            if (r == 700 || r == 718) log(mc, r, "DES override " + (r < 718 ? "hold" : "release") + " overriding=" + com.yourname.radaraddon.crew.client.CrewDesignateClient.overriding());
         }
         if (r == 805) {
             try {

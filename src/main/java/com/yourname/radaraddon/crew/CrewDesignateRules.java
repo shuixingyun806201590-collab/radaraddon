@@ -69,6 +69,18 @@ public final class CrewDesignateRules {
         return held >= DONE_TICKS;
     }
 
+    /**
+     * User 11-24 ("车长可以长按右键呼出瞄准圈，让炮塔指向瞄准圈处"): the commander holds the override - his packets come every
+     * {@link #OVERRIDE_EVERY} ticks; one from the same commander within {@link #REFRESH_TICKS} of the last only moves the point
+     * (no new start: no log, no message, the timeout runs from it).
+     */
+    public static boolean refresh(boolean sameCommander, long sinceLastTicks) {
+        return sameCommander && sinceLastTicks >= 0 && sinceLastTicks <= REFRESH_TICKS;
+    }
+
+    public static final int OVERRIDE_EVERY = 2;
+    public static final long REFRESH_TICKS = 5;
+
     public static boolean timedOut(long since, long now) {
         return now - since > TIMEOUT;
     }

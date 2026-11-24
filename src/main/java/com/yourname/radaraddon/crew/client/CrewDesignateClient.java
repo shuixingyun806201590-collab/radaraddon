@@ -2,6 +2,7 @@ package com.yourname.radaraddon.crew.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.crew.CrewDesignatePacket;
+import com.yourname.radaraddon.crew.CrewDesignateRules;
 import com.yourname.radaraddon.crew.CrewNetwork;
 import com.yourname.radaraddon.crew.CrewSeatAssign;
 import com.yourname.radaraddon.crew.CrewSeatEntity;
@@ -36,21 +37,51 @@ public final class CrewDesignateClient {
     @Nullable
     public static volatile Vec3 lastSent;
 
+    /** User 11-24 ("车长可以长按右键呼出瞄准圈，让炮塔指向瞄准圈处"): the commander holds the use key (right button) now. */
+    private static volatile boolean override;
+    private static int heldTicks;
+
+    /** The commander's override is held this tick (his aim circle is drawn; the turret follows it). */
+    public static boolean overriding() {
+        return override;
+    }
+
+    /** The player sits in a commander's seat on a ship. */
+    static boolean commander(Minecraft mc) {
+        return mc.player != null && mc.player.getVehicle() instanceof CrewSeatEntity se && se.seatRole() == CrewSeatAssign.ROLE_COMMANDER
+                && CrewGunnerCam.seatShip(mc) != null;
+    }
+
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         boolean press = false;
         while (CrewGunKeys.DESIGNATE.consumeClick()) press = true;
-        if (!press || mc.player == null || mc.level == null || mc.screen != null) return;
-        if (!(mc.player.getVehicle() instanceof CrewSeatEntity se) || se.seatRole() != CrewSeatAssign.ROLE_COMMANDER) return;
+        boolean cmd = mc.level != null && mc.screen == null && commander(mc);
+        boolean hold = cmd && mc.options.keyUse.isDown();
+        if (hold != override) RadarAddonMod.LOGGER.info("[CREW] commander override {}", hold ? "held" : "released");
+        override = hold;
+        heldTicks = hold ? heldTicks + 1 : 0;
+        // the override sends its point at once and then every OVERRIDE_EVERY ticks while held; G sends one
+        boolean send = cmd && (press || hold && (heldTicks == 1 || heldTicks % CrewDesignateRules.OVERRIDE_EVERY == 0));
+        if (!send) return;
         Object ship = CrewGunnerCam.seatShip(mc);
-        if (ship == null) return;
         Vec3 p = point(mc, VsPhysics.shipId(ship));
         if (p == null) return;
         lastSent = p;
         CrewNetwork.sendToServer(new CrewDesignatePacket(++seq, p.x, p.y, p.z, false));
-        RadarAddonMod.LOGGER.info("[CREW] designate sent {} {} {}", Math.round(p.x), Math.round(p.y), Math.round(p.z));
+        if (press || heldTicks == 1) RadarAddonMod.LOGGER.info("[CREW] designate sent {} {} {}{}", Math.round(p.x), Math.round(p.y), Math.round(p.z),
+                hold ? " (override)" : "");
+    }
+
+    /** The commander's right button is his override, not vanilla's use / place (on a crew vehicle's commander seat only). */
+    @SubscribeEvent
+    public static void noUse(net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered e) {
+        if (e.isUseItem() && commander(Minecraft.getInstance())) {
+            e.setCanceled(true);
+            e.setSwingHand(false);
+        }
     }
 
     /** The point on the commander's line: blocks / other ships (own ship skipped), entities off the own vehicle; else the far end. */
