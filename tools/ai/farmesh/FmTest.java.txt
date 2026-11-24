@@ -192,7 +192,7 @@ public final class FmTest {
 		case "heightacc" -> new String[] {"goto 1000 700 150", "hacc snow", "goto 3988 192 150", "hacc coast", "goto -2240 7104 300", "hacc mountain", "exit"};
 		case "shore" -> new String[] {"hover 150", "shot shore 0", "shot shored30 30", "exit"};
 		case "stage" -> new String[] {"hover 150", "tilesmade 800", "exit"};
-		case "lerpm" -> new String[] {"goto -3403 6523 300", "srv m", "exit"};
+		case "lerpcheck2" -> new String[] {"goto 1000 700 150", "goto 2500 700 150", "srv ice", "goto 3988 192 150", "goto 5488 192 150", "srv t1", "goto -3403 6523 300", "goto -1903 6523 300", "srv m", "exit"};
 		case "lerpcheck" -> new String[] {"goto 1000 700 150", "tilesmore 700", "srv ice", "goto 3988 192 150", "tilesmore 700", "srv t1", "goto -3403 6523 300", "tilesmore 700", "srv m", "exit"};
 		case "lod3" -> new String[] {"hover 150", "shot h150 0", "hover 400", "shot h400 0", "hover 2000", "shot h2000 0", "exit"};
 		case "stepfly" -> new String[] {"hover 100", "stepfly 100 250", "hover 100", "stepfly 100 400", "hover 400", "stepfly 400 250", "hover 400", "stepfly 400 400", "hover 2000", "stepfly 2000 250", "hover 2000", "stepfly 2000 400", "exit"};
