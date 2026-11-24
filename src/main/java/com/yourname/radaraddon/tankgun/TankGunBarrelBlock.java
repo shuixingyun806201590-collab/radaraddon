@@ -25,8 +25,8 @@ import rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonTubeBlock;
 import rbasamoyai.createbigcannons.crafting.casting.CannonCastShape;
 
 /**
- * TKG-1 tank gun barrel: a CBC tube of material {@link TankGunMaterial} in three outer forms ({@link #SECTION}: thermal
- * sleeve, fume evacuator, muzzle - M256 style, PL-032 9.1), all joining each other. Models are CBC: Modern Warfare's
+ * TKG-1 tank gun barrel: a CBC tube of material {@link TankGunMaterial} in outer forms ({@link #SECTION}: tapering
+ * root, thermal sleeve, fume evacuator, muzzle - M256 style, PL-032 9.1), all joining each other. Models are CBC: Modern Warfare's
  * medium-cannon barrel (8 px), recoil barrel (10 px) and flanged barrel (user 11-24: build on CBC / cbcms models);
  * the outline follows each form (card 3.1: collision = the model's outer size). Sneak + empty hand on a placed barrel
  * (not assembled) cycles the form. Model drawn along +y, turned by FACING as CBC's tubes. Its own block entity type
@@ -49,7 +49,7 @@ public class TankGunBarrelBlock extends BigCannonTubeBlock {
 	}
 
 	private static VoxelShape outline(BlockState state) {
-		VoxelShaper s = state.getValue(SECTION) == TankGunSection.EVACUATOR ? FAT : THIN;
+		VoxelShaper s = state.getValue(SECTION) == TankGunSection.EVACUATOR || state.getValue(SECTION) == TankGunSection.ROOT ? FAT : THIN;
 		return s.get(state.getValue(BlockStateProperties.FACING));
 	}
 

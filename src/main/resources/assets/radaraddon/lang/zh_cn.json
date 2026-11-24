@@ -3177,6 +3177,7 @@
   "block.radaraddon.tank_gun_breech": "坦克炮炮闩",
   "block.radaraddon.tank_apfsds_round": "坦克炮尾翼稳定脱壳穿甲弹",
   "entity.radaraddon.tank_apfsds_round": "坦克炮尾翼穿甲弹",
+  "message.radaraddon.tank_gun.section.root": "炮管外形：根部（渐细段）",
   "message.radaraddon.tank_gun.section.sleeve": "炮管外形：热护套段",
   "message.radaraddon.tank_gun.section.evacuator": "炮管外形：抽烟器段",
   "message.radaraddon.tank_gun.section.muzzle": "炮管外形：炮口段",

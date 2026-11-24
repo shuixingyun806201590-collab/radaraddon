@@ -203,6 +203,8 @@ public final class TankGunTest {
 		if (t == 1470) control(level, false);
 		if (t == 1475) { firing = "C"; redstone(level, "C", true, true); }
 		if (t == 1480) redstone(level, "C", true, false);
+		if (t == 1520) view(new Vec3(-4.5, 5.2, -3.6), new Vec3(1.5, 2.3, 0.5));   // GDLS-render-like angle: rear, left, above
+		if (t == 1540) TankGunTestClient.shot("tkg1-showcase");
 		if (t == 1560) verdicts(level);
 		if (t == 1570) finish();
 	}
@@ -227,7 +229,7 @@ public final class TankGunTest {
 				Block b = n.equals("C") && i == 0 ? cbc("steel_cannon_chamber") : barrel;
 				BlockState st = facing(b, d);
 				if (n.equals("T1")) st = st.setValue(com.yourname.radaraddon.tankgun.TankGunBarrelBlock.SECTION,   // M256 order
-						new com.yourname.radaraddon.tankgun.TankGunSection[] {com.yourname.radaraddon.tankgun.TankGunSection.SLEEVE,
+						new com.yourname.radaraddon.tankgun.TankGunSection[] {com.yourname.radaraddon.tankgun.TankGunSection.ROOT,
 								com.yourname.radaraddon.tankgun.TankGunSection.EVACUATOR, com.yourname.radaraddon.tankgun.TankGunSection.SLEEVE,
 								com.yourname.radaraddon.tankgun.TankGunSection.MUZZLE}[i]);
 				put(level, a.relative(d, i), st);

@@ -52,6 +52,32 @@
       "x": 90,
       "y": 270
     },
+    "facing=up,section=root": {
+      "model": "radaraddon:block/tank_gun_barrel_root"
+    },
+    "facing=down,section=root": {
+      "model": "radaraddon:block/tank_gun_barrel_root",
+      "x": 180
+    },
+    "facing=north,section=root": {
+      "model": "radaraddon:block/tank_gun_barrel_root",
+      "x": 90
+    },
+    "facing=south,section=root": {
+      "model": "radaraddon:block/tank_gun_barrel_root",
+      "x": 90,
+      "y": 180
+    },
+    "facing=east,section=root": {
+      "model": "radaraddon:block/tank_gun_barrel_root",
+      "x": 90,
+      "y": 90
+    },
+    "facing=west,section=root": {
+      "model": "radaraddon:block/tank_gun_barrel_root",
+      "x": 90,
+      "y": 270
+    },
     "facing=up,section=sleeve": {
       "model": "radaraddon:block/tank_gun_barrel_sleeve"
     },
