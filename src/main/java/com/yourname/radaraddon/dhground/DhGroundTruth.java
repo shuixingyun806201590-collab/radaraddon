@@ -25,6 +25,14 @@ public final class DhGroundTruth {
 	/** Samples read a tick at the most (Fable 11-24: 68 ms in one tick with the time looked at between rows): a hard cap. */
 	public static final int SAMPLES_TICK = 1536;
 	static int samplesTick;
+	/**
+	 * truth7: 35 ms at most with 1536 samples a tick at the most (a few microseconds each): wall time, which on the bench's one
+	 * shared CPU takes in the client's frames too. The thread's own CPU time is kept beside it, and the most tick's samples.
+	 */
+	private static final java.lang.management.ThreadMXBean CPU = java.lang.management.ManagementFactory.getThreadMXBean();
+	static long cpuTick, cpuAll, cpuLongest;
+	static int longestSamples;
+	private static final long[] cpuTimes = new long[1200];
 	/** The last TIMES ticks' time spent (ns), for the 99th percentile. */
 	private static final int TIMES = 1200;
 	private static final long[] times = new long[TIMES];
@@ -36,6 +44,10 @@ public final class DhGroundTruth {
 
 	static void tickStart() {
 		if (spentTick > 0) {
+			cpuTimes[timesAt] = cpuTick;
+			cpuAll += cpuTick;
+			cpuLongest = Math.max(cpuLongest, cpuTick);
+			if (spentTick > longest) longestSamples = samplesTick;
 			times[timesAt] = spentTick;
 			timesAt = (timesAt + 1) % TIMES;
 			timesHad = Math.min(TIMES, timesHad + 1);
@@ -44,13 +56,22 @@ public final class DhGroundTruth {
 			longest = Math.max(longest, spentTick);
 		}
 		spentTick = 0;
+		cpuTick = 0;
 		samplesTick = 0;
 	}
 
 	/** The 99th percentile of the last ticks' time that read any (ns). */
 	static long p99() {
+		return p99(times);
+	}
+
+	static long cpuP99() {
+		return p99(cpuTimes);
+	}
+
+	private static long p99(long[] of) {
 		if (timesHad == 0) return 0;
-		long[] a = java.util.Arrays.copyOf(times, timesHad);
+		long[] a = java.util.Arrays.copyOf(of, timesHad);
 		java.util.Arrays.sort(a);
 		return a[Math.min(timesHad - 1, (int) Math.floor(timesHad * 0.99))];
 	}
@@ -69,6 +90,15 @@ public final class DhGroundTruth {
 	/** Tile t's samples read now (0 where its chunk is not loaded or the top is not taken), or null if over the budget first. */
 	static int[] read(ServerLevel level, DhGroundTile t) {
 		if (!budget()) return null;
+		long c0 = CPU.isCurrentThreadCpuTimeSupported() ? CPU.getCurrentThreadCpuTime() : 0;
+		try {
+			return readIn(level, t);
+		} finally {
+			if (c0 != 0) cpuTick += CPU.getCurrentThreadCpuTime() - c0;
+		}
+	}
+
+	private static int[] readIn(ServerLevel level, DhGroundTile t) {
 		// (bench 11-24: 1.2 ms a tick on average, 68 ms at most, with the time looked at every fourth row: now every row, and
 		// tiles none of whose middle samples' chunks are loaded passed over at once)
 		if (!anyLoaded(level, t)) return new int[DhGroundColours.SIDE * DhGroundColours.SIDE];

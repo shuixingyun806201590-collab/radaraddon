@@ -138,13 +138,13 @@ final class DhGroundPalette {
 		return DhGroundLook.scale(mix(rgb, rgb(128, 128, 128), 0.2), BRIGHT);
 	}
 
-	/** Snowy woods' crowns (Fable 11-24): dark spruce with a little snow on top. */
+	/** Snowy woods' crowns (Fable 11-24): spruce with snow on top (truth7: seen from above the real crowns are mostly snow; 45%). */
 	static final int SPRUCE = rgb(46, 66, 52);
 
 	/** Snow in snowy woods: crowns in clumps of some 30 blocks over about half of it, the rest snow between. */
 	static int snowyWoods(int snow, double wx, double wz) {
 		double n = noise(wx, wz, 30, 31), f = Math.max(0, Math.min(1, (n + 0.1) / 0.3));
-		return mix(snow, DhGroundLook.scale(mix(SPRUCE, SNOW, 0.15), BRIGHT), f * f * (3 - 2 * f));
+		return mix(snow, DhGroundLook.scale(mix(SPRUCE, SNOW, 0.45), BRIGHT), f * f * (3 - 2 * f));
 	}
 
 	static int mix(int a, int b, double t) {
