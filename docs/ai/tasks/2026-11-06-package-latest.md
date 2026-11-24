@@ -386,3 +386,5 @@
 
 - Owner 本会话 GPT；工作树 D:/5-package-20261021，release/0.1.6.8a-20261125，从远端同名分支3427daac28dd7a045c96b8a5ba2e93e8ecf6fad3开始（与本轮获取的整合线一致）。已验证包含810e3b9b0编译修复；build.gradle版本从0.1.6.8改为0.1.6.8a。用户授权仅海猴备份后直接覆盖。
 - CC修补任务卡 docs/ai/tasks/2026-11-25-rider-empty-chunk.md：实机 A（高速CC显示器刷新）、C（Create/漏斗物品及转速）、D（VSPEED高速停顿统计），以及riders关闭对照组均运行待验。本次构建不代替以上游戏验证。无票区块替身与AIRC遗留按原卡保留。
+- 构建源码 9e247b14ac4389d6920afeffd62e70dd30197a1d；完整离线 reobfJar 与 sealCores 通过，2m39s，证据 D:/5-package-20261125-v0168a-build.log。包内0.1.6.8a版本/提交/dirty=false、CRC、三核封存与安装哈希通过。产物 build/release-candidates/0.1.6.8a-9e247b14a/early-warning-0.1.6.8a.jar，96430783字节，SHA256 06A4A8BF9CBA7262C5E021C411F43DAF3D4AE262CEE05066847F5E0D9CC208DA。
+- 2026-11-25 03:29:19+08:00已备份并直接原子覆盖海猴，旧0.1.6.8备份 radaraddon-backups/20261125-032918，旧哈希 9A293EE29112C20C365500C2E573059D49D7257F59BC9D86DDA63B23BC4B550F；mods仅一份0.1.6.8a。不改存档、配置、训练记录，不终止游戏。专服未同步，各端同jar重启生效；上述A/C/D及对照组仍待实测。jar未加入Git。
