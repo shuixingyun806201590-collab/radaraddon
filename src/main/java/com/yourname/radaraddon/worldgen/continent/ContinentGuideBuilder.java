@@ -361,7 +361,7 @@ public final class ContinentGuideBuilder {
 				double t = (double) k / (nc - 1);
 				double env = smoothstep(0, 0.28, Math.min(t, 1 - t)) * onLand[k];   // ends (and any part near the coast) lower and narrower
 				crH[k] = env * (0.30 + 0.70 * clamp((n1[k] - n1lo) / Math.max(1e-6, n1hi - n1lo), 0, 1));   // normalized: every range has full peaks and real dips            // peaks and saddles along the crest
-				crW[k] = half * (0.7 + 0.7 * env) * (0.85 + 0.35 * n2[k]);      // width varies along the crest
+				crW[k] = half * (0.9 + 0.85 * env) * (0.85 + 0.35 * n2[k]);      // width varies along the crest
 			}
 			List<double[]> spurs = new ArrayList<>();                          // {x0, z0, x1, z1, height, width}
 			int nsp = rng.nextInt(3, 6);
@@ -522,7 +522,7 @@ public final class ContinentGuideBuilder {
 		float[] dcOut = new float[n];
 		for (int i = 0; i < n; i++) dcOut[i] = (float) (dc[i] + (dc[i] > 300 ? 2500 * range[i] : 0));   // only the landmark range reads further inland
 		float[] slide = new float[n];
-		for (int i = 0; i < n; i++) slide[i] = (float) (RANGE_SLIDE * smoothstep(0.2, 1.0, rangeSoft[i]));
+		for (int i = 0; i < n; i++) slide[i] = (float) (RANGE_SLIDE * smoothstep(0.1, 0.5, rangeSoft[i]));
 		Stage1 st = new Stage1(seed, xs.clone(), zs.clone(), g, rng, dcOut, ero, vb, tb, lift, slide, gel, acc, land, riv, down, order, on, rc);
 		st.landmarks.addAll(marks);
 		return st;
