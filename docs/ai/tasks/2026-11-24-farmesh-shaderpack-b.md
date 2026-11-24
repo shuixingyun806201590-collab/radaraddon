@@ -16,7 +16,9 @@
 - Iris depthtex0 = 主 RT 深度纹理（`RenderTargets.getDepthTexture()`）；AFTER_LEVEL 之后原版清深度；边画主 RT 边采它是反馈环 → 须在 `AFTER_WEATHER` 拷贝。
 - DH 深度另存（`pipeline.getDHCompat().getDepthTex()`）；只看场景深度会涂掉 DH 地形。
 - BSL 体积云只在颜色里，无深度。
-- 无效试法：AFTER_LEVEL 时直接采主 RT 深度（反馈环/已清，全判天空）；`RenderGuiEvent.Pre` 当合成后钩子（隐藏 GUI 时不触发，深度已清）。
+- B 实现中又证（台架 spb-diag…spb7，11-24）：Iris `MixinShaderInstance` 在管线运行时对非 Iris 着色器的 `apply()` 加写锁（`DepthColorStorage.disableDepthColor()`，`clear()` 解锁），`drawWithShader` 一个像素不写（遮挡查询 0）→ 自绘：apply → 反射 `unlockDepthColor()` → draw → clear；AFTER_LEVEL 事件的 pose 已不是相机旋转（首列 0.803 0 0）→ 视图按相机俯仰/偏航自建（不含视角晃动）。
+- 关光影后 `glBindFramebuffer(non-gen name)`：不含 spike/B 的 f28f34ef5 同样出现 1 条（MESA_DEBUG，b0-ctl），在关光影、DH 重载着色器之后；不是我们的，自检按该消息文本排除。
+- 无效试法：用 `drawWithShader` 画进自有 FBO（Iris 写锁）；用 AFTER_LEVEL 事件的 pose（不是相机）；blend 以“比雾色亮”认云（BSL 雾色与云一样亮，云全被盖）。AFTER_LEVEL 时直接采主 RT 深度（反馈环/已清，全判天空）；`RenderGuiEvent.Pre` 当合成后钩子（隐藏 GUI 时不触发，深度已清）。
 
 ## 3 设计（定死）
 - 新顶层类 `dhground/client/DhGroundMeshAfterPack`：`keepDepth()`（AFTER_WEATHER，`glCopyTexSubImage2D` 主 RT 深度 → 自有 DEPTH32F 纹理）；`begin()`（AFTER_LEVEL，自有 FBO：RGBA8 + DEPTH32F 渲染缓冲，主 RT 尺寸，清为透明）；`end(view, proj, dip, sky)`（全屏一遍写主 RT：网格覆盖、场景深度为远、DH 深度为远（取不到则只看场景深度）才写）；`status()`。
@@ -40,3 +42,6 @@
 - [ ] 已推送，提交号：
 - [ ] 编译通过；test_dh_ground 全过
 - [ ] 验收 1–7 结果与图
+  - 2：[三种云处理对比](img/farmesh/sp-b-clouds.png)（cover / horizon / blend；h100 平视云在上、h400 下俯云在下；飞行台架机位各趟略有不同）。horizon 会把高出几何地平线的远山削平（h100 图中雪山顶），blend 在云下方以“低饱和且亮”认云并保留。
+  - 3：三趟 aftergui dark 0%；光影开时 Mesa GL 错误 0（cover 那趟 1 条在关光影后，即上条已知）；shadow pass 计数 0。
+  - 运行中（容器）：飞行台架 250 m/s 时原版区块未加载，近处也是网格；悬停对比与“非天空像素差 < 1%”待做。

@@ -31,8 +31,8 @@ import java.util.Locale;
  * alone, said in /radar_farmesh status) are both the far plane.</li>
  * </ol>
  * Clouds (Fable 11-24, b+c, approximate): the pack's clouds are in its colour only, not in any depth. meshShaderClouds: cover (the
- * mesh over them), horizon (only below the geometric horizon, ⑨'s dip), blend (horizon, and where the picture is brighter than
- * the sky's base colour the picture kept in proportion). meshShaderBrightness / meshShaderSaturation tint the mesh (the composite
+ * mesh over them), horizon (only below the geometric horizon, ⑨'s dip), blend (horizon, and where the picture is white or grey
+ * and bright like a cloud, not blue like the sky, the picture kept in proportion). meshShaderBrightness / meshShaderSaturation tint the mesh (the composite
  * is after the pack's tone mapping; left at 1 until the user has looked).
  * <p>
  * Rules (client/ShaderPipelineCompat): frame buffer 0 never bound, the main target never resized, every binding and switch
@@ -491,7 +491,10 @@ public final class DhGroundMeshAfterPack {
 			    }
 			    if (Clouds == 2) {
 			        vec3 pic = texture(Pic, uv).rgb;
-			        float cloud = smoothstep(0.06, 0.25, lum(pic) - lum(Sky));
+			        // (a cloud: white or grey, little colour, and not dark; the sky behind it is blue. Brighter than the sky's base
+			        // colour alone did not tell them apart under BSL: its fog colour is about as bright as its clouds, bench spb7)
+			        float hi = max(pic.r, max(pic.g, pic.b)), sat = hi <= 0.0 ? 0.0 : (hi - min(pic.r, min(pic.g, pic.b))) / hi;
+			        float cloud = (1.0 - smoothstep(0.10, 0.28, sat)) * smoothstep(0.30, 0.55, lum(pic)) * step(lum(Sky) * 0.6, lum(pic));
 			        c = mix(c, pic, cloud);
 			    }
 			    o = vec4(c, 1.0);
