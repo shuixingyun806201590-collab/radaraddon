@@ -17,10 +17,30 @@ import com.yourname.radaraddon.destruction.BlastWorldPoint;
 
 /**
  * Pieces both RPG terminals share. Area damage is LivingEntity only (user 11-24 hard rule): no vehicle, ship core or
- * campaign HP is written here; block / hull damage goes only through WeaponDestruction in the two terminal classes.
+ * campaign HP is written here; block / hull damage goes only through BreadRpgBlockBreak (review r4).
  */
 public final class BreadRpgTerminal {
 	private BreadRpgTerminal() {}
+
+	public static final String NBT_TERMINAL = "radaraddon_rpg_terminal";
+
+	/**
+	 * Terminal gate (review r4: not WeaponDestruction.beginTerminal, which posts ExplosionEvent.Start): once per rocket,
+	 * a world burst point, and not on the shooter's own ship (BreadMissileVsSafety.isOwnShipBlast). Null = do nothing
+	 * more (the rocket is discarded when it must not burst).
+	 */
+	public static Vec3 begin(ServerLevel level, AbstractArrow rocket, BlockHitResult hit) {
+		if (rocket.getPersistentData().getBoolean(NBT_TERMINAL)) {
+			return null;
+		}
+		rocket.getPersistentData().putBoolean(NBT_TERMINAL, true);
+		Vec3 at = worldCenter(level, rocket, hit);
+		if (at == null || com.yourname.radaraddon.BreadMissileVsSafety.isOwnShipBlast(rocket, at)) {
+			rocket.discard();
+			return null;
+		}
+		return at;
+	}
 
 	/** World-space burst point: the hit point (shipyard or world) moved to world, else the rocket's own position. */
 	public static Vec3 worldCenter(ServerLevel level, AbstractArrow rocket, BlockHitResult hit) {

@@ -13,16 +13,9 @@ public final class BreadRpgRules {
 	public static final double MUZZLE_CLEAR = 2.0;
 	public static final double RECOIL = 0.2;
 
-	/** HEAT: directed blast power, living radius and damage. Card 3.2 starting point; capped by the 4-iron-block rule. */
-	public static final double HEAT_POWER = 2.0;
+	/** HEAT: living radius and damage (blocks: BreadRpgBlockBreak, at most 4 cells / 24 resistance). */
 	public static final double HEAT_RADIUS = 3.5;
 	public static final float HEAT_DAMAGE = 20.0F;
-	/** HEAT on a fence-armour block: the slat cage catches it, a weak surface blast only. */
-	public static final double HEAT_CAGE_POWER = 1.0;
-	/** Dose that removes exactly one ERA cell. */
-	public static final double ERA_DOSE = 200.0;
-
-	public static final double HE_POWER = 3.0;
 	public static final double HE_RADIUS = 5.5;
 	public static final float HE_DAMAGE = 35.0F;
 

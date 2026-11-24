@@ -1,0 +1,153 @@
+package com.yourname.radaraddon.bread.rpg;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+import com.yourname.radaraddon.destruction.WeaponDestructionService;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsPhysics;
+
+/**
+ * BREAD-B2A 3.2a (review r4): the RPG's own block damage. Never WeaponDestruction / its service, never an
+ * ExplosionEvent or level.explode, never ShipDamageEvents: a hit takes out at most 4 cells and at most 24 explosion
+ * resistance (each cell costs max(resistance, 1): iron 6 -> exactly 4, obsidian none), and the blocks just go
+ * (destroyBlock without drops). Nothing here touches any vehicle / ship / campaign HP.
+ */
+public final class BreadRpgBlockBreak {
+	public static final int MAX_CELLS = 4;
+	public static final double BUDGET = 24.0;
+	/** HEAT: the hit cell and up to 4 more along the flight line (5 steps). */
+	public static final int HEAT_STEPS = 5;
+	/** HE: the hit cell and the 3 nearest neighbours in the hit face's plane. */
+	public static final int HE_NEIGHBOURS = 3;
+	public static final TagKey<Block> ERA = TagKey.create(Registries.BLOCK, new ResourceLocation("radaraddon", "era"));
+	public static final TagKey<Block> FENCE_ARMOR = TagKey.create(Registries.BLOCK, new ResourceLocation("radaraddon", "fencearmor"));
+
+	private BreadRpgBlockBreak() {}
+
+	/**
+	 * Pure. Cells in order (HEAT: along the line, hit cell first; HE: hit cell, then neighbours nearest first). Returns the
+	 * indices to break. HEAT stops at a blocked cell, at ERA / cage (which it takes), or when the budget runs out; HE
+	 * skips what it cannot take and tries the next.
+	 */
+	public static List<Integer> pick(BreadRpgCell[] kind, double[] resistance, boolean heat) {
+		List<Integer> out = new ArrayList<>();
+		double budget = BUDGET;
+		for (int i = 0; i < kind.length && out.size() < MAX_CELLS; i++) {
+			BreadRpgCell k = kind[i];
+			if (k == BreadRpgCell.AIR) {
+				continue;
+			}
+			if (k == BreadRpgCell.BLOCKED) {
+				if (heat) break;
+				continue;
+			}
+			if (k == BreadRpgCell.ERA || k == BreadRpgCell.CAGE) {
+				// reactive armour / slat cage: that cell goes (if anything is taken from it at all), the jet ends there
+				if (heat || i == 0) out.add(i);
+				if (heat) break;
+				continue;
+			}
+			double cost = Math.max(resistance[i], 1.0);
+			if (!(cost <= budget)) {
+				if (heat) break;
+				continue;
+			}
+			budget -= cost;
+			out.add(i);
+		}
+		return out;
+	}
+
+	/** Breaks what the hit takes; returns the number of blocks removed. No hit (air burst) breaks nothing. */
+	public static int apply(ServerLevel level, BlockHitResult hit, Vec3 worldDir, boolean heat) {
+		if (hit == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			return 0;
+		}
+		BlockPos origin = hit.getBlockPos();
+		Object ship = VsPhysics.shipAt(level, origin);
+		List<BlockPos> cells = heat ? line(level, ship, origin, worldDir) : face(level, ship, origin, hit);
+		BreadRpgCell[] kind = new BreadRpgCell[cells.size()];
+		double[] res = new double[cells.size()];
+		for (int i = 0; i < cells.size(); i++) {
+			BlockPos p = cells.get(i);
+			BlockState s = level.getBlockState(p);
+			res[i] = s.getBlock().getExplosionResistance();
+			kind[i] = classify(level, p, s);
+		}
+		int n = 0;
+		for (int i : pick(kind, res, heat)) {
+			if (level.destroyBlock(cells.get(i), false)) {
+				n++;
+			}
+		}
+		return n;
+	}
+
+	private static BreadRpgCell classify(ServerLevel level, BlockPos p, BlockState s) {
+		if (s.isAir()) return BreadRpgCell.AIR;
+		if (!s.getFluidState().isEmpty() || s.getDestroySpeed(level, p) < 0 || !WeaponDestructionService.mayAlterSurface(level, p)) {
+			return BreadRpgCell.BLOCKED;
+		}
+		if (s.is(ERA)) return BreadRpgCell.ERA;
+		if (s.is(FENCE_ARMOR)) return BreadRpgCell.CAGE;
+		return BreadRpgCell.SOLID;
+	}
+
+	/** Hit cell plus up to 4 steps along the flight line, in the hit block's own frame (ship cells for a ship hit). */
+	private static List<BlockPos> line(ServerLevel level, Object ship, BlockPos origin, Vec3 worldDir) {
+		Vec3 d = worldDir;
+		if (ship != null) {
+			Vec3 local = VsPhysics.directionToLocal(ship, worldDir, false);
+			if (local != null) d = local;
+		}
+		d = d.lengthSqr() > 1e-10 ? d.normalize() : new Vec3(0, -1, 0);
+		List<BlockPos> out = new ArrayList<>();
+		out.add(origin);
+		Vec3 c = Vec3.atCenterOf(origin);
+		for (double t = 0.25; out.size() < HEAT_STEPS && t <= HEAT_STEPS + 1; t += 0.25) {
+			BlockPos p = BlockPos.containing(c.add(d.scale(t)));
+			if (!p.equals(out.get(out.size() - 1))) out.add(p);
+		}
+		return out;
+	}
+
+	/** Hit cell plus the 3 neighbours in the hit face's plane nearest the impact point. */
+	private static List<BlockPos> face(ServerLevel level, Object ship, BlockPos origin, BlockHitResult hit) {
+		Vec3 at = hit.getLocation();
+		if (ship != null && VsPhysics.shipAt(level, BlockPos.containing(at)) == null) {
+			Vec3 local = VsPhysics.pointToLocal(ship, at, false);
+			if (local != null) at = local;
+		}
+		Direction.Axis axis = hit.getDirection().getAxis();
+		List<BlockPos> ring = new ArrayList<>();
+		for (int a = -1; a <= 1; a++) {
+			for (int b = -1; b <= 1; b++) {
+				if (a == 0 && b == 0) continue;
+				ring.add(switch (axis) {
+					case X -> origin.offset(0, a, b);
+					case Y -> origin.offset(a, 0, b);
+					case Z -> origin.offset(a, b, 0);
+				});
+			}
+		}
+		final Vec3 impact = at;
+		ring.sort(Comparator.comparingDouble(p -> Vec3.atCenterOf(p).distanceToSqr(impact)));
+		List<BlockPos> out = new ArrayList<>();
+		out.add(origin);
+		out.addAll(ring.subList(0, HE_NEIGHBOURS));
+		return out;
+	}
+}
