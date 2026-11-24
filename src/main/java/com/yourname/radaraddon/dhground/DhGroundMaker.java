@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.dhground;
 
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
@@ -122,6 +123,18 @@ public final class DhGroundMaker {
 			return biomeAt(t, quarts, x0 + fx * step, z0 + fz * step, fx / DhGroundColours.SUB, fz / DhGroundColours.SUB);
 		};
 		int[] ids = DhGroundColours.biomes(at, sub);
+		// (snow where vanilla would snow: the sample's biome cold enough at its ground's height (it cools with height: a snow line
+		// on temperate mountains, none on warm ones however high); user / Fable 11-24: no fixed height over the sea)
+		BlockPos.MutableBlockPos at2 = new BlockPos.MutableBlockPos();
+		for (int si = 0; si < side; si++) for (int sj = 0; sj < side; sj++) {
+			int k = si * side + sj;
+			if (kinds[k] != DhGroundColours.GROUND) continue;
+			Biome b = biomes.byId(ids[k]);
+			if (b == null) continue;
+			double y = DhGroundColours.height(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB);
+			at2.set((int) Math.floor(x0 + (si + 0.5) * step), (int) Math.floor(y) + 1, (int) Math.floor(z0 + (sj + 0.5) * step));
+			if (b.coldEnoughToSnow(at2)) kinds[k] = DhGroundColours.SNOW;
+		}
 		for (int si = 0; si < side; si++) {
 			for (int sj = 0; sj < side; sj++) {
 				int id = ids[si * side + sj];

@@ -35,7 +35,7 @@ public final class DhGroundColours {
 	}
 
 	/** Blocks over the sea from which it is snow (as the boxes have it); blocks over the sea up to which a shore is sand. */
-	public static final int SNOW_LINE = 100, BEACH = 2;
+	public static final int BEACH = 2;
 
 	private DhGroundColours() {
 	}
@@ -152,8 +152,8 @@ public final class DhGroundColours {
 
 	/**
 	 * The kinds of a tile's SIDE x SIDE samples (index si * SIDE + sj), from its heights: each sample's 2 x 2 sub-samples are
-	 * worked out (water below the sea; bare stone where the ground rises more than a block a block; snow from SNOW_LINE over the
-	 * sea; sand up to BEACH over the sea within two samples of water; the biome's own ground otherwise) and the sample is the kind
+	 * worked out (water below the sea; bare stone where the ground rises more than a block a block; snow is
+	 * the biome's, DhGroundMaker, 11-24, not from a height; sand up to BEACH over the sea within two samples of water; the biome's own ground otherwise) and the sample is the kind
 	 * most of them are: water if most are (half: if its middle is), else the land kind most are; water by the sub-samples' mean depth.
 	 */
 	public static int[] kinds(DhGroundTile t) {
@@ -197,7 +197,6 @@ public final class DhGroundColours {
 		if (water(h, t.sea)) return WATER;
 		double gx = (hs[(a + 1) * wide + b] - hs[(a - 1) * wide + b]) / (2 * blocks), gz = (hs[a * wide + b + 1] - hs[a * wide + b - 1]) / (2 * blocks);
 		if (Math.sqrt(gx * gx + gz * gz) > 1.0) return STONE;
-		if (h >= t.sea + SNOW_LINE) return SNOW;
 		if (h <= t.sea + BEACH) {
 			// (water within two samples)
 			int r = 2 * SUBS;

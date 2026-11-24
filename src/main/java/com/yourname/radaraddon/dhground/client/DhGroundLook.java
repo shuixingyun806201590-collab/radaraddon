@@ -12,9 +12,16 @@ import net.minecraft.world.level.biome.Biome;
 public final class DhGroundLook {
 	public static final DhGroundLook UNKNOWN = new DhGroundLook(0x79C05A, "GRASS", 0, 0x274A8D);
 	public final int rgb, lift, water;
+	/** From what height the biome has snow, vanilla's way (11-24): its base temperature falls 0.05 a 40 blocks over 80, snow under 0.15. */
+	public final double snowFrom;
 	public final String material;
 
 	private DhGroundLook(int rgb, String material, int lift, int water) {
+		this(rgb, material, lift, water, Double.POSITIVE_INFINITY);
+	}
+
+	private DhGroundLook(int rgb, String material, int lift, int water, double snowFrom) {
+		this.snowFrom = snowFrom;
 		this.rgb = rgb;
 		this.material = material;
 		this.lift = lift;
@@ -44,6 +51,13 @@ public final class DhGroundLook {
 	 * grass otherwise.
 	 */
 	private static DhGroundLook by(Biome biome, net.minecraft.core.Holder<Biome> h, int water) {
+		DhGroundLook l = by0(biome, h, water);
+		float t = biome.getBaseTemperature();
+		double from = t < 0.15f ? Double.NEGATIVE_INFINITY : 80 + (t - 0.15) * 800;
+		return new DhGroundLook(l.rgb, l.material, l.lift, l.water, from);
+	}
+
+	private static DhGroundLook by0(Biome biome, net.minecraft.core.Holder<Biome> h, int water) {
 		boolean sea = h != null && (h.is(net.minecraft.tags.BiomeTags.IS_OCEAN) || h.is(net.minecraft.tags.BiomeTags.IS_RIVER));
 		if (biome.getBaseTemperature() < 0.15f && !sea) return new DhGroundLook(0xF0F5F5, "SNOW", 0, water);
 		if (h == null) return new DhGroundLook(scale(biome.getGrassColor(0, 0), 100), "GRASS", 0, water);
@@ -64,7 +78,7 @@ public final class DhGroundLook {
 		// (in four bands, not by the block: a shade a cell made the merged water into stripes; container screenshots 11-23)
 		if (height < sea) return new int[] {water(look, sea - height), 0, 0};
 		if (steepest > cell) return new int[] {0x7A7A7A, 0, 1};
-		if (height >= sea + SNOW_LINE) return new int[] {0xF0F5F5, 0, 2};
+		if (height >= look.snowFrom) return new int[] {0xF0F5F5, 0, 2};
 		if (shore && height <= sea + 2) return new int[] {0xDBD3A0, 0, 3};
 		// (tree tops the same over two cells by two, so that woods still merge: AIRC 11-23)
 		if (look.lift > 0) {
@@ -84,8 +98,6 @@ public final class DhGroundLook {
 		return scale(look.water, 100 - 12 * band(depth));
 	}
 
-	/** Blocks over the sea from which the ground is snow. */
-	public static final int SNOW_LINE = 100;
 	public static final String[] NEAR_MATERIALS = {null, "STONE", "SNOW", "SAND"};
 
 	public static int scale(int rgb, int percent) {
