@@ -57,7 +57,7 @@ def rebind(m, material):
 #   breech ring 10 px across (x 3..13), 12 px along the slide (z 2..14), 12 px long (y 4..16, front face on the barrel);
 #   the vertical sliding wedge 6 px thick (y 6..12) through it (x 5..11, z 1..15: 1 px proud each side, so when CBC's
 #   quick-firing renderer slides it 13 px along model z it still touches the ring); two recoil cylinders (2 px) along
-#   the barrel on both sides of the ring; the rear face is CBC's breech face with the bore.
+#   the barrel on both sides of the ring; the rear face solid steel (v6 showed a big black bore there).
 CBC = "createbigcannons:block/"
 BT = {"side": CBC + "sliding_breech/steel_sliding_breech_side", "hole": CBC + "sliding_breech/steel_sliding_breech_hole",
       "inside": CBC + "sliding_breech/steel_sliding_breech_inside", "rod": CBC + "cannon_barrel/steel_cannon_barrel_side",
@@ -91,7 +91,7 @@ def ring():
     wall_l = el("ring_left", (3, 4, 2), (5, 16, 14), {"west": "#side", "east": "#inside", "north": "#side", "south": "#side", "up": "#side", "down": "#side"})
     wall_r = el("ring_right", (11, 4, 2), (13, 16, 14), {"east": "#side", "west": "#inside", "north": "#side", "south": "#side", "up": "#side", "down": "#side"})
     front = el("ring_front", (5, 12, 2), (11, 16, 14), {"north": "#side", "south": "#side", "up": "#side", "down": "#inside"})
-    rear = el("ring_rear", (5, 4, 2), (11, 6, 14), {"north": "#side", "south": "#side", "down": "#hole", "up": "#inside"})
+    rear = el("ring_rear", (5, 4, 2), (11, 6, 14), {"north": "#side", "south": "#side", "down": "#side", "up": "#inside"})
     rods = [el("recoil_cylinder", (x0, 5, 7), (x0 + 2, 16, 9), {"north": "#rod", "south": "#rod", "east": "#rod", "west": "#rod", "down": "#rod_end"})
             for x0 in (1, 13)]
     return [wall_l, wall_r, front, rear] + rods

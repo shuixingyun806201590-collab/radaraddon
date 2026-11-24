@@ -73,6 +73,7 @@ public final class TankGunTest {
 	private static final Map<UUID, String> NAME = new LinkedHashMap<>();
 	private static final Map<String, Double> SPEED = new LinkedHashMap<>();
 	private static int rejoins;
+	private static double farthestTankLeave;
 	private static int tankJoins, controlJoins, emptyJoins = -1, consumed, inserts;
 	private static boolean boreEmptyAfterFirst = false, boreChecked = false;
 	private static Vec3 eye, at;
@@ -115,6 +116,7 @@ public final class TankGunTest {
 		if (!ON || e.getLevel().isClientSide() || !(e.getEntity() instanceof AbstractBigCannonProjectile p)) return;
 		double[] f = FLIGHT.get(p.getUUID());
 		if (f == null || tick < 0) return;
+		if (p instanceof TankApfsdsProjectile) farthestTankLeave = Math.max(farthestTankLeave, p.getX() - f[0]);
 		say(String.format(Locale.ROOT, "%s left at (%.1f, %.1f, %.1f) after %d ticks, %.1f blocks downrange, drop %.2f; reason %s",
 				NAME.get(p.getUUID()), p.getX(), p.getY(), p.getZ(), (int) (tick - f[8]), p.getX() - f[0], f[1] - p.getY(), p.getRemovalReason()));
 	}
@@ -193,6 +195,7 @@ public final class TankGunTest {
 			if (k == 0 && ph == 25) TankGunTestClient.WATCH = false;
 			if (ph == 10) redstone(level, "T1", true, false);
 			if (k == 0 && ph == 15) checkBoreAfterFirst(level);
+			if (ph == 50) say("RPL chunk manager after shot " + (k + 1) + ": " + rplState(level));
 			if (k == 0 && ph == 30) view(new Vec3(-3.0, 3.6, -2.4), new Vec3(1.5, 2.5, 0.5));
 		}
 		// 4.2 / 4.5: the CBC control, AP shot on a power-4 cartridge through the steel quick-firing breech
@@ -306,8 +309,25 @@ public final class TankGunTest {
 		long items = level.getEntitiesOfClass(ItemEntity.class, new AABB(-10, -5, -25, 20, 10, 15)).size();
 		verdict(tankJoins == 20 && consumed == 20 && inserts == 20 && parts == 5 && items == 0,
 				"4.3 twenty rounds: fired " + tankJoins + " (re-entries of the same rounds " + rejoins + ")" + ", consumed " + consumed + " of " + inserts + " inserts, gun parts " + parts + "/5, item entities " + items);
+		verdict(rejoins == 0 && farthestTankLeave > 0 && farthestTankLeave <= com.yourname.radaraddon.tankgun.TankRoundLimits.MAX_RANGE,
+				String.format(Locale.ROOT, "range stop-gap: rounds re-entering the level %d (want 0), farthest a round got %.0f blocks (<= %.0f), RPL chunk manager %s",
+						rejoins, farthestTankLeave, com.yourname.radaraddon.tankgun.TankRoundLimits.MAX_RANGE, rplState(level)));
 		verdict(controlJoins == 1 && SPEED.get("C-control") != null,
 				"4.5 CBC steel gun + AP shot + cartridge fires as before: shells " + controlJoins + ", muzzle speed " + SPEED.get("C-control"));
+	}
+
+	/** Ritchie's Projectile Lib's chunk manager (what CBC's projectilesCanChunkload feeds): chunks queued / held now. */
+	private static String rplState(ServerLevel level) {
+		try {
+			Object m = level.getDataStorage().get(rbasamoyai.ritchiesprojectilelib.chunkloading.ChunkManager::load, "ritchiesprojectilelib_chunk_manager");
+			if (m == null) return "none";
+			java.lang.reflect.Field chunks = m.getClass().getDeclaredField("chunks"), loaded = m.getClass().getDeclaredField("loaded");
+			chunks.setAccessible(true);
+			loaded.setAccessible(true);
+			return "queued " + ((java.util.Collection<?>) chunks.get(m)).size() + ", loaded " + ((java.util.Map<?, ?>) loaded.get(m)).size();
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			return "unreadable (" + e + ")";
+		}
 	}
 
 	private static String drops(double[] f) {
