@@ -113,6 +113,8 @@ public final class DhGroundMeshColours {
 			Long was = OWNER.put(block, t.key());
 			if (was != null && was != t.key() && had.test(was)) overwrites++;
 		}
+		// (meshArt, Fable 11-24: the restrained palette, DhGroundPalette)
+		boolean art = com.yourname.radaraddon.dhground.DhGroundConfig.meshArt();
 		double sample = (double) t.cell() / DhGroundColours.SUB, wx0 = (double) t.tx * t.size(), wz0 = (double) t.tz * t.size();
 		for (int si = 0; si < side; si++) {
 			for (int sj = 0; sj < side; sj++) {
@@ -134,13 +136,13 @@ public final class DhGroundMeshColours {
 				// is ground and what is water is the shape's alone, the shader takes one or the other (Fable 11-23)
 				int band = kind >= DhGroundColours.WATER ? kind - DhGroundColours.WATER : 0;
 				switch (kind) {
-					case DhGroundColours.SAND -> rgb = 0xDBD3A0;
-					case DhGroundColours.SNOW -> rgb = 0xF0F5F5;
-					case DhGroundColours.STONE -> rgb = 0x7A7A7A;
-					case DhGroundColours.GROUND -> rgb = look.lift > 0 ? DhGroundLook.scale(look.rgb, 85) : look.rgb;
+					case DhGroundColours.SAND -> rgb = art ? DhGroundPalette.sand() : 0xDBD3A0;
+					case DhGroundColours.SNOW -> rgb = art ? DhGroundPalette.snow() : 0xF0F5F5;
+					case DhGroundColours.STONE -> rgb = art ? DhGroundPalette.stone() : 0x7A7A7A;
+					case DhGroundColours.GROUND -> rgb = art ? DhGroundPalette.ground(look) : look.lift > 0 ? DhGroundLook.scale(look.rgb, 85) : look.rgb;
 					default -> rgb = BED[band];
 				}
-				int water = DhGroundLook.water(look, band * 8 + 4);
+				int water = art ? DhGroundPalette.water(band) : DhGroundLook.water(look, band * 8 + 4);
 				// (flecks, a few per cent lighter or darker by the sample's place in the world)
 				int wx = (int) Math.floor(wx0 + si * sample), wz = (int) Math.floor(wz0 + sj * sample);
 				rgb = DhGroundLook.scale(rgb, (int) Math.round(100 + 6 * DhGroundMeshMath.hash(wx, wz)));

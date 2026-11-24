@@ -23,7 +23,8 @@ final class DhGroundMeshSky {
 	}
 
 	/** `height` over the sea; `dip` how far the horizon lies under level (radians; the curve's). */
-	static void draw(Matrix4f pose, Matrix4f projection, double height, double dip) {
+	static void draw(Matrix4f pose, Matrix4f projection, double height, double dip, float[] bandColour) {
+		float br = bandColour == null ? 0.66f : bandColour[0], bg = bandColour == null ? 0.79f : bandColour[1], bb2 = bandColour == null ? 0.96f : bandColour[2];
 		float zenith = (float) smooth(2000, 20000, height), band = (float) smooth(1000, 8000, height);
 		if (zenith <= 0 && band <= 0 && dip <= 0) return;
 		float far = 4_000_000f, near = 1f;
@@ -46,13 +47,40 @@ final class DhGroundMeshSky {
 		if (band > 0 || dip > 0) {
 			double h = -Math.toDegrees(dip);
 			float at = dip > 0 ? 1f : 0.55f * band;
-			ring(bb, pose, r, h - 2, h, 1, 0.66f, 0.79f, 0.96f, 0.0f, at);
-			if (h < 0) ring(bb, pose, r, h, 0, Math.max(1, (int) Math.ceil(-h)), 0.66f, 0.79f, 0.96f, at, at);
-			ring(bb, pose, r, Math.max(h, 0), Math.max(h, 0) + 8, 4, 0.66f, 0.79f, 0.96f, at, 0f);
+			ring(bb, pose, r, h - 2, h, 1, br, bg, bb2, 0.0f, at);
+			if (h < 0) ring(bb, pose, r, h, 0, Math.max(1, (int) Math.ceil(-h)), br, bg, bb2, at, at);
+			ring(bb, pose, r, Math.max(h, 0), Math.max(h, 0) + 8, 4, br, bg, bb2, at, 0f);
 		}
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();
 		RenderSystem.restoreProjectionMatrix();
+	}
+
+	/**
+	 * meshArt (Fable 11-24 b): after the mesh, a band from 1 degree under the horizon (`dip` under level) to 1.5 over it, the
+	 * haze colour at its foot going clear at its top: no hard line between the ground's end and the sky. Blended, no depth.
+	 */
+	static void hazeBand(Matrix4f pose, Matrix4f projection, double dip, float[] haze) {
+		float far = 4_000_000f, near = 1f;
+		Matrix4f proj = new Matrix4f(projection);
+		proj.m22((far + near) / (near - far));
+		proj.m32(2 * far * near / (near - far));
+		boolean depth = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_DEPTH_TEST);
+		RenderSystem.disableDepthTest();
+		RenderSystem.backupProjectionMatrix();
+		RenderSystem.setProjectionMatrix(proj, VertexSorting.DISTANCE_TO_ORIGIN);
+		RenderSystem.setShader(GameRenderer::getPositionColorShader);
+		RenderSystem.enableBlend();
+		RenderSystem.defaultBlendFunc();
+		BufferBuilder bb = Tesselator.getInstance().getBuilder();
+		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+		double h = -Math.toDegrees(dip);
+		ring(bb, pose, 1000f, h - 1, h, 1, haze[0], haze[1], haze[2], 0.0f, 1f);
+		ring(bb, pose, 1000f, h, h + 1.5, 3, haze[0], haze[1], haze[2], 1f, 0f);
+		BufferUploader.drawWithShader(bb.end());
+		RenderSystem.disableBlend();
+		RenderSystem.restoreProjectionMatrix();
+		if (depth) RenderSystem.enableDepthTest();
 	}
 
 	/** A ring of quads from elevation `lo` to `hi` (degrees) in `steps`, its alpha going from `aLo` to `aHi`. */

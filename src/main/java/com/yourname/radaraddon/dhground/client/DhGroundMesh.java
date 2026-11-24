@@ -55,6 +55,7 @@ public final class DhGroundMesh {
 	private static final Map<Long, DhGroundTile> HAVE = new java.util.concurrent.ConcurrentHashMap<>();
 	/** Tiles let go whose colour block waits for their tier's buffer to be replaced (render thread). */
 	private static final Set<Long> RELEASE_LATER = new HashSet<>();
+	private static final float[] HAZE = new float[3];
 	/** HAVE's keys, readable from the drawn-tiles thread as they change (Fable 11-23: no copy on the render thread). */
 	private static final Set<Long> HAVE_KEYS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	private static final Map<Long, Long> ASKED = new HashMap<>();
@@ -376,6 +377,7 @@ public final class DhGroundMesh {
 			sh.safeGetUniform("FarFog").set(view, view * 4);
 			sh.safeGetUniform("FarCurve").set(0f);
 			sh.safeGetUniform("FarMode").set(0f);
+			sh.safeGetUniform("FarArt").set(0f);
 			sh.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
 			boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
 			int wasTex1 = RenderSystem.getShaderTexture(1);
@@ -461,6 +463,17 @@ public final class DhGroundMesh {
 		shader.safeGetUniform("FarFog").set(fogStart, fogEnd);
 		shader.safeGetUniform("FarDebug").set(DhGroundMeshBuild.debug == 3 ? 1f : 0f);
 		shader.safeGetUniform("FarMode").set(0f);
+		// (meshArt, Fable 11-24 round 1: aerial perspective L 14 km up to 500 over the sea, 60 km at 8000 and on; the haze the
+		// horizon's sky 15 % toward white, a little bluer; desaturation (1 - T)^0.7)
+		boolean art = DhGroundConfig.meshArt() && !afterPack;
+		double hazeH = Math.max(0, cam.y - level.getSeaLevel());
+		float hazeL = (float) (14000 + (60000 - 14000) * Math.max(0, Math.min(1, (hazeH - 500) / 7500)));
+		HAZE[0] = Math.min(1f, (fog[0] + (1 - fog[0]) * 0.15f));
+		HAZE[1] = Math.min(1f, (fog[1] + (1 - fog[1]) * 0.15f));
+		HAZE[2] = Math.min(1f, (fog[2] + (1 - fog[2]) * 0.15f) * 1.05f);
+		shader.safeGetUniform("FarArt").set(art ? 1f : 0f);
+		shader.safeGetUniform("FarHaze").set(hazeL, 0.7f);
+		shader.safeGetUniform("FarHazeColor").set(HAZE[0], HAZE[1], HAZE[2]);
 		// (PL-025 §8 ⑨: the made-up planet's curve, none low down, all from 5000 over the sea)
 		double overSea = cam.y - level.getSeaLevel(), bend = DhGroundConfig.meshCurvature() ? DhGroundMeshSky.smooth(500, 5000, overSea) : 0, planet = DhGroundConfig.meshPlanetKm() * 1000.0;
 		shader.safeGetUniform("FarCurve").set((float) (bend / (2 * planet)));
@@ -482,7 +495,7 @@ public final class DhGroundMesh {
 		if (afterPack) DhGroundMeshAfterPack.light(shader, camView, camProj, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), level, e.getPartialTick(), fog);
 		if (!afterPack && cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk()) drawDisk(e, cam, shader, level);
 		// (⑨: the zenith and the band of air, over the vanilla sky and the disk's edge, under the ground of ours)
-		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)));
+		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), art ? HAZE : null);
 		float far = (float) (reach * 1.5), near = 16f;
 		Matrix4f proj = new Matrix4f(camProj);
 		proj.m22((far + near) / (near - far));
@@ -512,6 +525,9 @@ public final class DhGroundMesh {
 		VertexBuffer.unbind();
 		draws = drawn;
 		RenderSystem.setShaderTexture(2, wasTex2);
+		// (meshArt: the horizon no hard line: a band from 1 degree under it (the haze) to 1.5 over it (the sky), over the mesh's
+		// far edge; Fable 11-24 b, ⑨'s band of air taken into it)
+		if (art) DhGroundMeshSky.hazeBand(camView, camProj, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), HAZE);
 		if (afterPack) {
 			double dip = bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet));
 			DhGroundMeshAfterPack.end(camView, camProj, dip, fog);
