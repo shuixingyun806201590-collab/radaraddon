@@ -178,7 +178,7 @@ public class ContinentBench {
 			int nn = Integer.parseInt(a[5]);
 			Random r = new Random(9);
 			StringBuilder sb = new StringBuilder();
-			long t0 = System.nanoTime();
+			long tc = System.nanoTime();
 			int[][] pts = new int[nn][];
 			for (int i = 0; i < nn; ) {
 				int x = (int) (g.x0 + r.nextDouble() * g.nx * g.cell), z = (int) (g.z0 + r.nextDouble() * g.nz * g.cell);
@@ -193,7 +193,7 @@ public class ContinentBench {
 			});
 			for (int i = 0; i < nn; i++) sb.append(pts[i][0]).append(' ').append(pts[i][1]).append(' ').append(hs[i]).append('\n');
 			java.nio.file.Files.writeString(java.nio.file.Path.of(a[6]), sb);
-			out("COLHASH %d columns in %.1f s (clip %s)", nn, (System.nanoTime() - t0) / 1e9, ContinentClip.ON);
+			out("COLHASH %d columns in %.1f s (clip %s)", nn, (System.nanoTime() - tc) / 1e9, ContinentClip.ON);
 			return;
 		}
 		if (a.length > 4 && a[4].equals("view")) {          // view <name> <x> <z> ...: 200 x 200 samples every 8 blocks, rendered
