@@ -87,7 +87,9 @@ void main() {
         g = mix(g, vec3(gl), pow(1.0 - T, FarHaze.y));
         if (water) {
             vec3 v = normalize(-viewPos);
-            g = mix(g, FarHazeColor, pow(1.0 - max(dot(v, normalize(upV)), 0.0), 5.0) * sqrt(1.0 - T));
+            // (round 4: by the angle alone, as the sky's reflection is: r2's fading it out near left a dark blue strip under the
+            // horizon looking level from low, 43% step; looking down the near sea stays its own blue)
+            g = mix(g, FarHazeColor, pow(1.0 - max(dot(v, normalize(upV)), 0.0), 8.0));
         }
         // (round 3, Fable: sunlit near ground warm, the far cold: a little warmth that the air takes away)
         g *= mix(vec3(1.0), vec3(1.04, 1.0, 0.96), T);

@@ -476,7 +476,8 @@ public final class DhGroundMesh {
 		HAZE[2] = Math.min(1f, (fog[2] + (1 - fog[2]) * 0.08f) * 1.05f);
 		for (int i = 0; i < 3; i++) BAND[i] = Math.min(1f, fog[i] + (1 - fog[i]) * BAND_WHITE);
 		shader.safeGetUniform("FarArt").set(art ? 1f : 0f);
-		shader.safeGetUniform("FarHaze").set(hazeL, 1.5f);
+		// (round 4: the desaturation sooner from high up: at 2000 m the half way was twice as saturated as near, r2)
+		shader.safeGetUniform("FarHaze").set(hazeL, (float) (1.5 - 0.9 * Math.max(0, Math.min(1, (hazeH - 500) / 1500))));
 		shader.safeGetUniform("FarHazeColor").set(HAZE[0], HAZE[1], HAZE[2]);
 		// (PL-025 §8 ⑨: the made-up planet's curve, none low down, all from 5000 over the sea)
 		double overSea = cam.y - level.getSeaLevel(), bend = DhGroundConfig.meshCurvature() ? DhGroundMeshSky.smooth(500, 5000, overSea) : 0, planet = DhGroundConfig.meshPlanetKm() * 1000.0;
