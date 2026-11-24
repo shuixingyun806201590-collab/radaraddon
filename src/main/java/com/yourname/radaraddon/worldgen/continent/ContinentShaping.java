@@ -25,6 +25,9 @@ public final class ContinentShaping {
 	public static final double TEMP_KEEP = 0.5, VEG_KEEP = 0.45, DRY = -0.3, DRY_TMIN = -0.12, DRY_TMAX = 0.18;
 	/** Card 3.3: river bank in the offset: pulled to the water level + 1 within this reach of the channel edge (1.2 w + 20). */
 	public static final double BANK_W = 1.2, BANK_ADD = 20.0;
+	/** Card 3.2 (designer 11-24, option A): inland tilt in blocks, 0 at the guide coast rising smoothly to TILT at TILT_TO blocks
+	 *  inland (3-6 km allowed, at most +10); none in the sea band (the guide weight is 0 there). */
+	public static final double TILT = Double.parseDouble(System.getProperty("terr2.tilt", "10")), TILT_TO = Double.parseDouble(System.getProperty("terr2.tiltTo", "3000"));
 	/** Offset units: 128 blocks per 1.0, base height y128 (vanilla overworld depth = offset - y / 128). */
 	public static final double OFFSET_SCALE = 128.0;
 
@@ -81,7 +84,7 @@ public final class ContinentShaping {
 		if (g == null) return ZoneFieldConstants.offset(v, d);
 		double w = weight(d);
 		if (w <= 0) return v;
-		double t = v + g.lift(x, z) / OFFSET_SCALE;
+		double t = v + (g.lift(x, z) + TILT * smoothstep(0, TILT_TO, g.coast(x, z))) / OFFSET_SCALE;
 		if (g.river(x, z, r)) {
 			double rd = r[0], rw = r[1], wl = Math.max(63, r[2]);
 			double half = rw / 2, bank = BANK_W * rw + BANK_ADD;
