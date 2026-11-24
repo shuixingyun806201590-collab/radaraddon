@@ -59,6 +59,7 @@ public final class CreativeSubTabRules {
 				"smokelauncherammo");
 		explicit(CreativeSubTab.VEHICLES, "jumppad");
 		explicit(CreativeSubTab.INFANTRY, "weaponbox", "weaponboxlong", "c_4cutter", "dianzuan");
+		explicit(CreativeSubTab.ARMOR, "portable_aps"); // BREAD-B2A: vehicle / infantry protection with the other APS
 		explicit(CreativeSubTab.DECOR, "ds_figurine", "redstoneair", "victory_day_mark");
 
 		// Priority words (part of the explicit table, checked before the category rules below).

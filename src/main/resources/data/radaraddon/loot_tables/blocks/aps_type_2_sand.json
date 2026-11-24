@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "radaraddon:blocks/aps_type_2_sand",
+  "pools": [
+    {
+      "rolls": 1.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "radaraddon:aps_type_2_sand"
+        }
+      ]
+    }
+  ]
+}

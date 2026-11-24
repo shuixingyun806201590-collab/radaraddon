@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:custom/apser_xing_offlu_se_",
+  "textures": {
+    "all": "radaraddon:block/apser_xing_wei_qi_dong_lu_se_",
+    "particle": "radaraddon:block/apser_xing_wei_qi_dong_lu_se_",
+    "0": "radaraddon:block/apser_xing_wei_qi_dong_lu_se_"
+  },
+  "render_type": "solid"
+}
