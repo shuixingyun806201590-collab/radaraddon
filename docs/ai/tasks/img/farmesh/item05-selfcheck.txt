@@ -1,0 +1,38 @@
+FAR-MESH self-check: stills it_sc_220239532_sc, motion it_sc_220239532_mo
+| check | h400 250 m/s | hterrain+100 250 m/s | h400 400 m/s | hterrain+100 400 m/s |
+|---|---|---|---|---|
+| void max % | 0.02 | 0.28 | 0.07 | 0.18 |
+| pure black max % | 0.00 | 0.01 | 0.00 | 0.08 |
+| red max % (debug 3) | 0.43 | 0.50 | 0.39 | 1.05 |
+| near-coarseness mean/most (tiers) | 0.30/1.47 | 0.68/3.47 | 0.64/3.47 | 0.98/4.47 |
+| front 1 km coarseness mean/most, holes at most | 0.60/1.00/0.00 | 1.31/1.88/0.00 | 0.79/1.59/0.00 | 1.94/3.28/0.00 |
+| come->on screen median/p95 ms | 1338/3668 | 2232/3058 | 875/1412 | 2583/3682 |
+| upload max ms (render thread) | 1.85 | 12.05 | 12.05 | 12.05 |
+| tier swap max ms | 0.15 | 0.15 | 3.96 | 3.96 |
+| drawn tiles max ms on/off render thread | 5.96/10.86 | 5.96/10.86 | 5.96/10.86 | 5.96/10.86 |
+| server ms per tile (cumulative) | 13.9 | 11.6 | 11.5 | 11.3 |
+| server MSPT mean/longest | 10.4/57.0 | 9.0/31.7 | 9.0/38.1 | 7.7/31.8 |
+
+| still view | camera y | dim | dark % | pure black % | disk colour % | mesh | wanted/come/on screen | new errors |
+|---|---|---|---|---|---|---|---|---|
+| level400 | 400 | overworld | 0.000 | 0.000 | 0.01 | on | 918/918/918 | 0 |
+| down45 | 400 | overworld | 0.000 | 0.000 | 0.00 | on | 918/918/918 | 0 |
+| level150 | 150 | overworld | 0.000 | 0.000 | 0.02 | on | 1026/1026/1026 | 0 |
+| close150 | 150 | overworld | 0.000 | 0.000 | 0.00 | on | 1026/1026/1026 | 0 |
+| ground10 | 73 | overworld | 0.000 | 0.000 | 0.00 | on | 1026/1026/1026 | 0 |
+| ground10down | 73 | overworld | 0.000 | 0.000 | 0.00 | on | 1026/1026/1026 | 0 |
+| down90 | 400 | overworld | 0.000 | 0.000 | 0.00 | on | 918/918/918 | 0 |
+| up90 | 400 | overworld | 0.000 | 0.000 | 0.00 | on | 918/918/918 | 0 |
+| underwater | 59 | overworld (in water) | 24.035 | 0.000 | 0.00 | on | 1008/1008/1008 | 0 |
+| underwaterup | 59 | overworld (in water) | 0.000 | 0.000 | 0.00 | on | 1008/1008/1008 | 0 |
+| nether/end | - | - | - | - | 0.00 max | - | wanted 0 at most | 0 | quit, nothing left: yes |
+
+tier step level400  largest row-to-row jump 19.5 (row 376), deepest one-row dip 16.9 (row 373)
+tier step down45    largest row-to-row jump 9.3 (row 271), deepest one-row dip 5.7 (row 603)
+tier step level150  largest row-to-row jump 30.5 (row 385), deepest one-row dip 13.8 (row 386)
+coast jump down45    largest excess 3.5 px at row 180 (that row's median edge shift 5.5 px; 193 rows with 5+ matched edges)
+coast jump close150  largest excess 6.5 px at row 290 (that row's median edge shift 9.0 px; 123 rows with 5+ matched edges)
+flicker (7 still pairs, |dL| > 40): mean 0.000%, largest 0.000%; per pair 0.000 0.000 0.000 0.000 0.000 0.000 0.000
+bench camera: OK, render yaw = heading within 0.5 degrees at all 172 checks
+stills run server: ('1568', '13.9')
+EXIT errors 0 []
