@@ -228,7 +228,7 @@ public final class CrewSightRules {
 
     /** User 11-24: the gun status is fresh enough for third-person control - {@link #THIRD_FRESH} to start, {@link #THIRD_HOLD} to stay. */
     public static boolean thirdFresh(long ageTicks, boolean on) {
-        return ageTicks >= 0 && ageTicks <= (on ? THIRD_HOLD : THIRD_FRESH);
+        return ageTicks <= (on ? THIRD_HOLD : THIRD_FRESH);           // negative: the server's time sync set the clock back - fresh
     }
 
     /** The barrel ring counts as on the centre cross within this many GUI px. */
