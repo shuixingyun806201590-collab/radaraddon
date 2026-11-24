@@ -39,7 +39,10 @@ public class ContinentPackGen {
         JsonObject ow = NoiseGeneratorSettings.DIRECT_CODEC.encodeStart(ops, p.lookupOrThrow(Registries.NOISE_SETTINGS)
                 .getOrThrow(NoiseGeneratorSettings.OVERWORLD).value()).getOrThrow(false, System.err::println).getAsJsonObject();
         JsonObject r = ow.getAsJsonObject("noise_router");
-        r.add("temperature", wrap(r.get("temperature"), "temperature"));
+        JsonObject temp = (JsonObject) wrap(r.get("temperature"), "temperature");
+        temp.addProperty("erosion", "minecraft:overworld/erosion");   // windswept savanna guard reads the router's erosion and weirdness
+        temp.addProperty("ridges", "minecraft:overworld/ridges");
+        r.add("temperature", temp);
         r.add("vegetation", wrap(r.get("vegetation"), "vegetation"));
         r.add("final_density", field(r.get("final_density"), "final"));
         json(pack.resolve("data/minecraft/worldgen/noise_settings/overworld.json"), ow);

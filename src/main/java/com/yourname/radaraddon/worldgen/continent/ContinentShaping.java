@@ -15,9 +15,11 @@ public final class ContinentShaping {
 
 	/** Card 3.2: share of the vanilla value kept on top of the guide target. */
 	public static final double CONT_KEEP = 0.18, ERO_KEEP = 0.22;
-	/** Erosion target cap (11-24): vanilla picks windswept savanna at temperate temperatures in the erosion band 0.45..0.55
-	 *  (seed 12345: 0.68% of the zone's land, in the cold north; the temperature cap does not reach it), and 0.55+ is swamp. */
-	public static final double ERO_CAP = 0.44;
+	/** Windswept savanna guard (designer 11-24, checked against 1.20.1 OverworldBiomeBuilder.maybePickWindsweptSavannaBiome:
+	 *  temperature band &gt; 1 (&gt;= -0.15), humidity band &lt; 4, weirdness slice max &gt;= 0, called for the erosion band 0.45..0.55):
+	 *  there the temperature is pushed into band 1, so vanilla keeps its middle / windswept-hills choice. Margins: erosion
+	 *  0.44..0.56, weirdness &gt;= -0.02, temperature &lt;= -0.17. */
+	public static final double SAV_ERO_LO = 0.44, SAV_ERO_HI = 0.56, SAV_WEIRD = -0.02, SAV_TMAX = -0.17;
 	/** Card 3.2: weirdness kept away from 0 (|w| &gt;= RIDGE_MIN): no vanilla river valleys inside. */
 	public static final double RIDGE_MIN = 0.2;
 	/** Card 3.2: the 3D noise is multiplied by 1 - B3D_CUT on land (0.15 left), faded in over -200..200 blocks of coast distance. */
@@ -73,7 +75,7 @@ public final class ContinentShaping {
 		if (g == null) return ZoneFieldConstants.erosion(v, d);
 		double w = weight(d);
 		if (w <= 0) return v;
-		double t = Math.max(-1, Math.min(ERO_CAP, g.erosion(x, z) + ERO_KEEP * v));
+		double t = Math.max(-1, Math.min(1, g.erosion(x, z) + ERO_KEEP * v));
 		return v + (t - v) * w;
 	}
 
@@ -118,10 +120,16 @@ public final class ContinentShaping {
 	}
 
 	public static double temperature(double v, double d, double x, double z, ContinentGuide g) {
+		return temperature(v, d, x, z, g, Double.NaN, Double.NaN);
+	}
+
+	/** {@code erosion}/{@code weirdness}: the router's values at the point (NaN when not wired: no savanna guard). */
+	public static double temperature(double v, double d, double x, double z, ContinentGuide g, double erosion, double weirdness) {
 		double w = g == null ? 0 : weight(d);
 		if (w <= 0) return v;
 		double t = TEMP_KEEP * v + g.tempBias(x, z);
 		t = Math.min(TEMP_MAX, t);                                                    // temperate everywhere: no hot biomes
+		if (erosion >= SAV_ERO_LO && erosion <= SAV_ERO_HI && weirdness >= SAV_WEIRD) t = Math.min(SAV_TMAX, t);   // no windswept savanna
 		if (g.vegBias(x, z) < DRY) t = Math.max(DRY_TMIN, Math.min(DRY_TMAX, t));   // dry ground: no snow fields on the plateau either
 		return v + (t - v) * w;
 	}
