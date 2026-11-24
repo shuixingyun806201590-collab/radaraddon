@@ -107,7 +107,8 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 		return switch (role) {
 			case CONTINENTS -> ContinentShaping.continents(v, d, x, z, g);
 			case EROSION -> ContinentShaping.erosion(v, d, x, z, g);
-			case RIDGES -> ContinentShaping.ridges(v, d, x, z, g);
+			case RIDGES -> erosion.isEmpty() || g == null || ContinentShaping.weight(d) <= 0 ? ContinentShaping.ridges(v, d, x, z, g)
+					: ContinentShaping.ridges(v, d, x, z, g, erosion.get().compute(ctx));
 			case OFFSET -> ContinentShaping.offset(v, d, x, z, g, SCRATCH.get().r);
 			case BASE_3D -> ContinentShaping.base3d(v, d, x, z, g);
 			case ENTRANCES -> ContinentShaping.entrances(v, d, x, z, g);

@@ -35,7 +35,11 @@ public class ContinentPackGen {
         Path pack = Path.of(a[0]);
         String[][] fns = {{"overworld/continents", "continents"}, {"overworld/erosion", "erosion"}, {"overworld/ridges", "ridges"},
                 {"overworld/offset", "offset"}, {"overworld/base_3d_noise", "base_3d"}, {"overworld/caves/entrances", "entrances"}};
-        for (String[] f : fns) json(pack.resolve("data/minecraft/worldgen/density_function/" + f[0] + ".json"), wrap(enc.apply(f[0]), f[1]));
+        for (String[] f : fns) {
+            JsonElement w = wrap(enc.apply(f[0]), f[1]);
+            if (f[1].equals("ridges")) field(w).addProperty("erosion", "minecraft:overworld/erosion");   // option D: weirdness flip reads erosion
+            json(pack.resolve("data/minecraft/worldgen/density_function/" + f[0] + ".json"), w);
+        }
         JsonObject ow = NoiseGeneratorSettings.DIRECT_CODEC.encodeStart(ops, p.lookupOrThrow(Registries.NOISE_SETTINGS)
                 .getOrThrow(NoiseGeneratorSettings.OVERWORLD).value()).getOrThrow(false, System.err::println).getAsJsonObject();
         JsonObject r = ow.getAsJsonObject("noise_router");
@@ -77,6 +81,13 @@ public class ContinentPackGen {
             return o;
         }
         return field(e, role);
+    }
+
+    /** The continent_field object inside the cache markers. */
+    static JsonObject field(JsonElement e) {
+        JsonObject o = e.getAsJsonObject();
+        while (MARKERS.contains(o.get("type").getAsString())) o = o.getAsJsonObject("argument");
+        return o;
     }
 
     static JsonObject field(JsonElement in, String role) {

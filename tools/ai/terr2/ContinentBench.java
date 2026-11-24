@@ -47,9 +47,9 @@ public class ContinentBench {
 		}
 	}
 
-	static DensityFunction rewrap(DensityFunction f, ContinentField.Role role) {
+	static DensityFunction rewrap(DensityFunction f, ContinentField.Role role, DensityFunction erosion) {
 		if (f instanceof DensityFunctions.MarkerOrMarked m) {
-			DensityFunction in = rewrap(m.wrapped(), role);
+			DensityFunction in = rewrap(m.wrapped(), role, erosion);
 			return switch (((Object) m.type()).toString()) {
 				case "FlatCache" -> DensityFunctions.flatCache(in);
 				case "Cache2D" -> DensityFunctions.cache2d(in);
@@ -59,7 +59,7 @@ public class ContinentBench {
 				default -> throw new IllegalStateException("marker " + m.type());
 			};
 		}
-		return new ContinentField(role, f);
+		return new ContinentField(role, f, java.util.Optional.ofNullable(erosion), java.util.Optional.empty());
 	}
 
 	static Gen gen(long seed, boolean pack) throws Exception {
@@ -74,7 +74,10 @@ public class ContinentBench {
 			f.setAccessible(true);
 			for (String[] b : bind) {
 				Holder.Reference<DensityFunction> h = df.getOrThrow(ResourceKey.create(Registries.DENSITY_FUNCTION, new ResourceLocation(b[0])));
-				f.set(h, rewrap(h.value(), ContinentField.Role.valueOf(b[1])));
+				ContinentField.Role role = ContinentField.Role.valueOf(b[1]);
+				DensityFunction ero = role == ContinentField.Role.RIDGES ? new DensityFunctions.HolderHolder(
+						df.getOrThrow(ResourceKey.create(Registries.DENSITY_FUNCTION, new ResourceLocation("overworld/erosion")))) : null;
+				f.set(h, rewrap(h.value(), role, ero));
 			}
 			NoiseRouter r = ow.noiseRouter();
 			NoiseRouter r2 = new NoiseRouter(r.barrierNoise(), r.fluidLevelFloodednessNoise(), r.fluidLevelSpreadNoise(), r.lavaNoise(),
