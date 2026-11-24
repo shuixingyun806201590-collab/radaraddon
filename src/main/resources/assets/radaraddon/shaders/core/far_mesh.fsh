@@ -38,6 +38,9 @@ uniform vec2 FarHaze;
 // the length at the sea; T the analytic integral along the ray)
 uniform vec2 FarHazeH;
 uniform vec3 FarHazeColor;
+// (water look 11-24: the vanilla sky's own colour this frame, up high; 0: not set, the haze stands in)
+uniform vec3 FarSkyTop;
+uniform mat4 ModelViewMat;
 uniform vec3 SunDir;
 uniform vec3 SunColour;
 uniform vec3 Ambient;
@@ -149,8 +152,8 @@ void main() {
         float k = abs(hp - hc) < 1.0 ? exp(-hc / H) : H * (exp(-hc / H) - exp(-hp / H)) / (hp - hc);
         float T = exp(-vertexDistance * k / FarHaze.x);
         // (water 11-24, user: no line at the real chunks, which show vanilla's water with no air over it a few hundred blocks
-        // off: on water the air comes in smoothly, none there, all of it from 1 - T = 0.35 (some 3 km low down) on)
-        float airW = smoothstep(0.0, 0.35, 1.0 - T);
+        // off: on water the air comes in smoothly, none there, all of it from 1 - T = 0.4 (some 3.5 km low down) on)
+        float airW = smoothstep(0.02, 0.4, 1.0 - T);
         if (water) T = mix(1.0, T, airW);
         // (softer colour edges far off: a few taps about the texel, wider the farther, Fable's d)
         vec2 px = clamp((1.0 - T) * 1.0, 0.0, 1.0) / vec2(textureSize(Sampler0, 0));
@@ -187,7 +190,28 @@ void main() {
             // horizon looking level from low, 43% step; looking down the near sea stays its own blue)
             // (water 11-24, user: no border line: vanilla's water has no sky in it, so the sky comes in with the air, none
             // at the real chunks a few hundred blocks off, all of it from some 3 km on: airW)
-            g = mix(g, FarHazeColor, pow(1.0 - max(dot(v, normalize(upV)), 0.0), 8.0) * airW);
+            // (water look 11-24, AIRC task 3, "as Distant Horizons' water"): ripples of two sizes (some 9 and 45 blocks) tilt the
+            // normal, less and less far off (they average out); the sky at the reflected angle (horizon: the fog's colour, up:
+            // FarSkyTop, the vanilla sky's own; none set: the haze) by Fresnel; the sun's (or moon's) glint where it is set
+            // (FarLight.x). Everything times airW: none at the real chunks (vanilla's water has none of it), all from some 3 km.
+            // Brightness only from this frame's fog and sky, capped at 1.15 times the fog's (DhGroundMeshSky.capped's rule):
+            // never white in rain or at night.
+            vec3 up = normalize(upV), east = normalize(mat3(ModelViewMat) * vec3(1.0, 0.0, 0.0)), south = normalize(mat3(ModelViewMat) * vec3(0.0, 0.0, 1.0));
+            float rip = 1.0 - smoothstep(300.0, 3000.0, vertexDistance);
+            vec2 q1 = worldXZ / 9.0, q2 = worldXZ / 45.0 + vec2(31.0, 7.0);
+            float e1 = 0.2;
+            vec2 d1 = vec2(cloudValue(q1 + vec2(e1, 0.0)) - cloudValue(q1 - vec2(e1, 0.0)), cloudValue(q1 + vec2(0.0, e1)) - cloudValue(q1 - vec2(0.0, e1))) / (2.0 * e1);
+            vec2 d2 = vec2(cloudValue(q2 + vec2(e1, 0.0)) - cloudValue(q2 - vec2(e1, 0.0)), cloudValue(q2 + vec2(0.0, e1)) - cloudValue(q2 - vec2(0.0, e1))) / (2.0 * e1);
+            vec2 tilt = (0.05 * d1 + 0.08 * d2) * rip;
+            vec3 n = normalize(up - tilt.x * east - tilt.y * south);
+            vec3 r = reflect(-v, n);
+            vec3 top = dot(FarSkyTop, FarSkyTop) > 0.0 ? FarSkyTop : FarHazeColor;
+            vec3 skyR = mix(FarFogColor.rgb, top, smoothstep(0.0, 0.35, dot(r, up)));
+            float fogL = dot(FarFogColor.rgb, vec3(0.2126, 0.7152, 0.0722)), skyL = dot(skyR, vec3(0.2126, 0.7152, 0.0722));
+            if (skyL > 1.15 * fogL && skyL > 0.0) skyR *= 1.15 * fogL / skyL;
+            float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
+            g = mix(g, skyR, fresnel * airW);
+            if (FarLight.x > 0.5) g += SunColour * pow(max(dot(n, normalize(SunDir + v)), 0.0), 300.0) * 0.4 * FarCloud.z * airW;
         }
         if (FarCloud.w > 0.0) {
             float n = 0.65 * cloudValue(worldXZ / 3000.0) + 0.35 * cloudValue(worldXZ / 1300.0 + vec2(17.0, 5.0));

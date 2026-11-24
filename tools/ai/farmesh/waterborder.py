@@ -8,6 +8,7 @@ A, GREY, WATER_LIGHT = 0.706, 0.694, 235 / 255
 BED = [0xD2C590, 0xAE9F78, 0x8A8478, 0x6E6658]
 BIOMES = {'ocean/river': 0x3F76E4, 'lukewarm': 0x45ADF2, 'warm': 0x43D5EE, 'cold': 0x3D57D6, 'frozen': 0x3938C9, 'swamp': 0x617B64}
 FOG = (0.62, 0.77, 1.0)  # a plain noon horizon (vanilla fog toward the sky at a long render distance)
+SKY_TOP = (0.47, 0.65, 1.0)  # vanilla's plains sky colour (0x78A7FF) at noon
 
 def rgb(c): return [(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255]
 def sky_light(level):
@@ -26,15 +27,25 @@ def shade(texel, h, D, new):
     dist = math.hypot(h, D); H = 1350; L = 6500
     k = H * (1 - math.exp(-h / H)) / h if h > 1 else math.exp(-h / H)
     T = math.exp(-dist * k / L)
-    t = max(0, min(1, (1 - T) / 0.35)); airW = t * t * (3 - 2 * t)
+    t = max(0, min(1, (1 - T - 0.02) / 0.38)); airW = t * t * (3 - 2 * t)
     if new: T = 1 + (T - 1) * airW
     y = 1.5 - 0.9 * max(0, min(1, (h - 500) / 1500))
     haze = [min(1, f * 1.06 * (1.05 if i == 2 else 1)) for i, f in enumerate(FOG)]
     g = [c * WATER_LIGHT for c in texel]; gl = 0.2126 * g[0] + 0.7152 * g[1] + 0.0722 * g[2]
     if not new: g = [gl + (c - gl) * (1 + 0.15 * T) for c in g]
     g = [c + (gl - c) * (1 - T) ** y for c in g]
-    refl = (1 - h / dist) ** 8 * (airW if new else 1)
-    g = [c + (hz - c) * refl for c, hz in zip(g, haze)]
+    if new:
+        # (the water look: Fresnel toward the sky at the reflected angle, flat water (ripples average out), times airW)
+        cosv = h / dist; e = cosv  # the reflected ray's elevation sine equals the view's depression on flat water
+        t2 = max(0, min(1, e / 0.35)); s2 = t2 * t2 * (3 - 2 * t2)
+        sky = [f + (st - f) * s2 for f, st in zip(FOG, SKY_TOP)]
+        fl = 0.2126 * FOG[0] + 0.7152 * FOG[1] + 0.0722 * FOG[2]; sl = 0.2126 * sky[0] + 0.7152 * sky[1] + 0.0722 * sky[2]
+        if sl > 1.15 * fl: sky = [x * 1.15 * fl / sl for x in sky]
+        fres = 0.02 + 0.98 * (1 - cosv) ** 5
+        g = [c + (k - c) * fres * airW for c, k in zip(g, sky)]
+    else:
+        refl = (1 - h / dist) ** 8
+        g = [c + (hz - c) * refl for c, hz in zip(g, haze)]
     return [c * T + hz * (1 - T) for c, hz in zip(g, haze)]
 def lab(c):
     def lin(u): return u / 12.92 if u <= 0.04045 else ((u + 0.055) / 1.055) ** 2.4
