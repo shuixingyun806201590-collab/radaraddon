@@ -94,7 +94,7 @@ public final class DhGroundMesh {
 	private static long asked, answered, rebuilds, rebuildNanos, rebuildMost, draws, lateDropped, pruned;
 	/** Tiles ever asked for (for /radar_farmesh holes: never asked vs asked and not come); cleared with the rest. */
 	private static final Set<Long> EVER_ASKED = new HashSet<>();
-	private static boolean saidPack, saidShader;
+	private static boolean saidShader;
 	private static final long ASK_AGAIN = 4_000_000_000L;
 	private static final int OWED = 256;
 
@@ -122,9 +122,27 @@ public final class DhGroundMesh {
 		RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH: the server works out no ground in this world ({} tiles asked, none answered in 10 s): not drawn here", worldAsked);
 	}
 
+	/**
+	 * The mesh is drawn: switched on, and no shader pack in use. With one (PL-025 §8 ②A, Fable 11-23), the boxes Distant
+	 * Horizons draws stand in (DH and Iris work together, the pack shades them); the mesh does not go through the pack's
+	 * pipeline yet (card 2026-11-24-farmesh-shaderpack-plan, B).
+	 */
 	public static boolean on() {
-		return DhGroundConfig.mesh();
+		return DhGroundConfig.mesh() && !shaderPack();
 	}
+
+	/** Client tick: switched on but a shader pack came on: what the mesh had is let go (once), said in the log. */
+	static void fallBack() {
+		boolean now = DhGroundConfig.mesh() && shaderPack();
+		if (now && !fellBack) {
+			fellBack = true;
+			forget();
+			RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH: a shader pack is in use; the boxes (Distant Horizons) are drawn instead until it is off");
+		}
+		if (!now) fellBack = false;
+	}
+
+	private static boolean fellBack;
 
 	/** Client tick, when the mesh is on (DhGroundClient hands over). */
 	static void tick(Minecraft mc, Vec3 cam, long now) {
@@ -343,13 +361,6 @@ public final class DhGroundMesh {
 		// (only where there is open ground under a sky: not the Nether (a roof), not the End (islands in the void); selfcheck 11-24:
 		// the End drew rings of made-up ground, the Nether the fog disk as a blue band)
 		if (level == null || Minecraft.getInstance().level != level || !groundWorld(level)) return;
-		if (shaderPack()) {
-			if (!saidPack) {
-				saidPack = true;
-				RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH: a shader pack is in use; the mesh is not drawn with one (not tried yet)");
-			}
-			return;
-		}
 		ShaderInstance shader = DhGroundMeshShader.get();
 		if (shader == null) {
 			if (!saidShader) {
@@ -831,6 +842,6 @@ public final class DhGroundMesh {
 		}
 		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most: making %.2f, uploading %.2f, unbinding %.2f; %d vertices a part at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (on the render thread %.2f ms each, %.2f ms at most; off it %.2f ms each, %.2f ms at most); texture blocks overwritten while had %d, none free %d; come -> on screen %s; within 1 km coarser than wanted by %.2f tiers now, %.2f on average (%d looks), %.2f at most%s",
 			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
-			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, shaderPack() ? "; a shader pack is in use: not drawn" : "");
+			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, DhGroundConfig.mesh() && shaderPack() ? "; a shader pack is in use: the boxes (Distant Horizons) are drawn instead" : "");
 	}
 }
