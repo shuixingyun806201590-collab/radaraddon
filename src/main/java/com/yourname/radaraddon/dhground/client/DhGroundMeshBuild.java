@@ -64,7 +64,7 @@ public final class DhGroundMeshBuild {
 			for (int j = -1; j <= n + 1; j++) {
 				int k = (i + 1) * m + j + 1;
 				base[k] = DhGroundMeshMath.corner(t, i, j);
-				fine[k] = detail ? DhGroundMeshMath.bumped(base[k], t.sea, x0 + (double) i * c, z0 + (double) j * c, c) : base[k];
+				fine[k] = detail ? DhGroundMeshMath.bumped(base[k], t.sea, x0 + (double) i * c, z0 + (double) j * c, c, DhGroundMeshMath.slope(t, i, j)) : base[k];
 			}
 		}
 		for (int i = -1; i <= n + 1; i++) {
@@ -218,7 +218,7 @@ public final class DhGroundMeshBuild {
 		else if (oddI && !oddJ) v = mean(base, m, i - 1, j, i + 1, j);
 		else if (!oddI) v = mean(base, m, i, j - 1, i, j + 1);
 		else v = (mean(base, m, i - 1, j - 1, i + 1, j + 1) + mean(base, m, i + 1, j - 1, i - 1, j + 1)) / 2;
-		return band.coarseDetail ? DhGroundMeshMath.bumped(v, t.sea, wx, wz, cc) : v;
+		return band.coarseDetail ? DhGroundMeshMath.bumped(v, t.sea, wx, wz, cc, DhGroundMeshMath.slope(t, i, j) * cc / (double) t.cell()) : v;
 	}
 
 	/** The coarser tier's height at corner (i, j) of tile t from its own corners alone (every second one, straight between). */

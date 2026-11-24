@@ -304,7 +304,7 @@ public final class DhGroundServer {
 			var biomes = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
 			for (var e : biomes.entrySet()) h = h * 31 + biomes.getId(e.getValue()) * 7919L + e.getKey().location().toString().hashCode();
 			java.util.zip.CRC32 code = new java.util.zip.CRC32();
-			for (Class<?> c : new Class<?>[] {DhGroundMaker.class, DhGroundColours.class, DhGroundTile.class, DhGroundColumnCache.class}) {
+			for (Class<?> c : new Class<?>[] {DhGroundMaker.class, DhGroundColours.class, DhGroundTile.class, DhGroundColumnCache.class, DhGroundMeshMath.class}) {
 				try (var in = c.getResourceAsStream(c.getSimpleName() + ".class")) {
 					if (in != null) code.update(in.readAllBytes());
 				}
