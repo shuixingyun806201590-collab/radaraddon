@@ -1,0 +1,21 @@
+Sunset rerun: freeze 777191339c | head f7aaf6330 (edgeW), same place 808.5 / -223.5, no pack, NODH=1, meshArtLight=false, 12500 clear.
+Errors 0. Images sunset2-sun_h<578|200>_<west|westd10|east>.jpg (freeze | head). Module bench tested.
+Sky and band: unchanged from 1b7fdb009 (head band 0.92x freeze: 0.642 vs 0.702 west; sky 6..9 deg 0.97x).
+
+Ground by distance (level shots; rows 1..3, 3..6, 6..12 deg under the horizon; distance for the sea at y63):
+| shot | ~distance m | freeze lum | head lum | head / freeze |
+| h578 west | 14700 / 6500 / 3300 | 0.283 0.235 0.201 | 0.276 0.231 0.198 | 0.98 0.98 0.98 |
+| h578 east | 14700 / 6500 / 3300 | 0.305 0.243 0.195 | 0.298 0.240 0.192 | 0.98 0.98 0.98 |
+| h200 west |  3900 / 1700 /  870 | 0.249 0.238 0.236 | 0.236 0.192 0.118 | 0.95 0.81 0.50 |
+| h200 east |  3900 / 1700 /  870 | 0.248 0.243 0.353 | 0.236 0.214 0.288 | 0.95 0.88 0.82 |
+Lower 40% of the frame (mostly the near ground, within 1-2 km at h200):
+| shot | water freeze / head | land freeze / head |
+| h578 west     | 0.066 / 0.051 (0.77) | 0.176 / 0.165 (0.94) |
+| h578 westd10  | 0.067 / 0.048 (0.72) | 0.171 / 0.129 (0.75) |
+| h578 east     | 0.103 / 0.084 (0.82) | 0.460 / 0.400 (0.87) |
+| h200 west     | 0.062 / 0.035 (0.56) | 0.129 / 0.054 (0.42) |
+| h200 westd10  | 0.064 / 0.027 (0.42) | 0.160 / 0.064 (0.40) |
+| h200 east     | 0.088 / 0.044 (0.50) | 0.344 / 0.185 (0.54) |
+Result: far ground (3 km and more) 0.95-0.98x freeze: in 0.9..1.1. Within about 2 km of the loaded edge still darker
+(0.5 at ~0.9 km, 0.8 at ~1.7 km at h200), as the edgeW ramp (0 -> 1 over 1 km past the edge) makes it; the lower part of the
+frame at h200 0.4-0.56x. The edge profile (v3v8 duskprof) will show the ramp itself.
