@@ -162,6 +162,32 @@ public class ContinentBench {
 			ContinentTerrain.set(g);
 		}
 		if (a.length > 4 && a[4].equals("guideonly")) return;
+		if (a.length > 4 && a[4].equals("otime")) {          // outside-zone overhead: column heights, pack vs vanilla alternating
+			Random r = new Random(17);
+			int nn = 2000, rounds = 20;
+			int[][] pts = new int[nn][];
+			for (int i = 0; i < nn; ) {
+				int x = (int) (g.x0 - 4000 + r.nextDouble() * (g.nx * g.cell + 8000)), z = (int) (g.z0 - 4000 + r.nextDouble() * (g.nz * g.cell + 8000));
+				if (TABLE.distance(x, z) > 300) pts[i++] = new int[]{x, z};
+			}
+			double[] ratio = new double[rounds];
+			long sink = 0;
+			for (int rd = 0; rd < rounds; rd++) {
+				long[] t = new long[2];
+				for (int pass = 0; pass < 2; pass++) {
+					boolean pack = (pass == 0) == (rd % 2 == 0);
+					Gen G = pack ? Z : V;
+					long tt = System.nanoTime();
+					for (int[] q : pts) sink += G.top(q[0], q[1]);
+					t[pack ? 0 : 1] = System.nanoTime() - tt;
+				}
+				ratio[rd] = (double) t[0] / t[1];
+			}
+			double[] srt = ratio.clone();
+			Arrays.sort(srt);
+			out("OTIME outside columns: pack / vanilla median x%.3f over %d rounds (rounds 0-3 warm-up included: %s) %d", srt[rounds / 2], rounds, Arrays.toString(Arrays.copyOf(ratio, 6)), sink % 2);
+			return;
+		}
 		if (a.length > 4 && a[4].equals("view")) {          // view <name> <x> <z> ...: 200 x 200 samples every 8 blocks, rendered
 			for (int k = 5; k + 2 < a.length; k += 3) {
 				int x = Integer.parseInt(a[k + 1]), z = Integer.parseInt(a[k + 2]);

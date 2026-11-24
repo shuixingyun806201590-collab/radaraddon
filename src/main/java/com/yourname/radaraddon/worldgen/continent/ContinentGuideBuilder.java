@@ -362,7 +362,7 @@ public final class ContinentGuideBuilder {
 				double sx = crx[k] + StrictMath.cos(ang) * sl, sz = crz[k] + StrictMath.sin(ang) * sl;
 				spurs.add(new double[]{crx[k], crz[k], sx, sz, crH[k] * rng.uniform(0.55, 0.8), crW[k] * rng.uniform(0.35, 0.55)});
 			}
-			double[] rr = new double[n], rs = new double[n];
+			double[] rangeRaw = new double[n];
 			IntStream.range(0, n).parallel().forEach(i -> {
 				double x = g.cx(i), z = g.cz(i), best = Double.MAX_VALUE, bh = 0, bw = 1;
 				for (int k = 0; k + 1 < nc; k++) {
@@ -378,9 +378,9 @@ public final class ContinentGuideBuilder {
 					double dx = x - sp[0] - tt * ex, dz = z - sp[1] - tt * ez, w = sp[5] * (1 - 0.6 * tt);
 					r = Math.max(r, sp[4] * (1 - 0.7 * tt) * StrictMath.exp(-(dx * dx + dz * dz) / (w * w)));
 				}
-				rr[i] = r;
+				rangeRaw[i] = r;
 			});
-			double[] rw = g.warp(rng, rr, 300, 1500);                // ragged edges
+			double[] rw = g.warp(rng, rangeRaw, 300, 1500);          // ragged edges
 			for (int i = 0; i < n; i++) {
 				range[i] = dc[i] > 0 ? rw[i] : 0;
 				rangeSoft[i] = range[i];
