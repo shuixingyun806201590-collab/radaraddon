@@ -107,7 +107,7 @@
 3. 范围伤害仍只打 `LivingEntity`（自己取包围盒），伤害源用玩家爆炸类型，不经过任何载具接口。
 4. 执行者再确认一件事：`level.destroyBlock` / `setBlock` 这条路上有没有监听会写血量（grep `BlockEvent`、`WeaponDestructionService.blockChanged` 的调用方、对 `setBlock` 的 Mixin）。有 → 停下再报；没有 → 把 grep 结果贴第 6 段。A6 的前后 dump 至少包含：战役单位 HP（`CampaignCombat`）、履带 / 车轮装甲 hp、旋翼完整度、`ShipDamageLedger` 待结算量。
 5. **APS 拦截效果同理**：3.3 `kill` 里的 `level.explode(null, P, 1.0F, NONE)` 删掉（原版爆炸同样会发 `Detonate`），只留声音、粒子、3 个零伤害破片。
-6. 待用户定（不阻塞，现按最严做）：A 类"按拆掉的方块数折算船体 HP"要不要保留——现在是**不记**；以后要记，只需在 `BreadRpgBlockBreak` 末尾补一次 `ShipDamageEvents.blocks`。
+6. **已答（用户原话"不要有任何额外伤害……不会有任何血量债"，整合会话 11-24 确认）**：A 类"按拆掉的方块数折算船体 HP"也**不记**，RPG 对 AI 船 / 坦克完全零血量变化；不许在 `BreadRpgBlockBreak` 里调 `ShipDamageEvents`。
 验收随之调整（只收紧）：A4 "高爆拆出坑"改读作"每发拆 1–4 格"；A6 不变；离线加 `BreadRpgBlockBreakTest`：四连铁块 → 4 格；五连铁块 → 4 格；黑曜石 → 0 格；木板八连 → 4 格；ERA 命中 → 只 1 格。
 
 ### 3.3 B 段：APS 判定（审查重点）
