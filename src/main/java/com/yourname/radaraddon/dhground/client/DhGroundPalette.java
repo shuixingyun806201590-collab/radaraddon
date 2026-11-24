@@ -25,7 +25,7 @@ final class DhGroundPalette {
 	}
 
 	static int snow() {
-		return SNOW; // (round 2: not dimmed, it went grey-green under the haze)
+		return DhGroundLook.scale(SNOW, 86); // (r10, Fable: albedo about 0.86; the brightest thing far off)
 	}
 
 	static int stone() {

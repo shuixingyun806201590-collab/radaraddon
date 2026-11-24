@@ -471,6 +471,7 @@ public final class DhGroundMesh {
 		boolean art = DhGroundConfig.meshArt() && !afterPack;
 		double hazeH = Math.max(0, cam.y - level.getSeaLevel());
 		// (round 6, Fable A: thicker, sooner: 9.5 km low, the same ratio up as before, 18 km at 8000)
+		// (the far clouds still take a length by the height; the ground's haze is by height in the shader, r10)
 		float hazeL = (float) (9500 + (18000 - 9500) * Math.max(0, Math.min(1, (hazeH - 2000) / 6000)));
 		HAZE[0] = Math.min(1f, (fog[0] + (1 - fog[0]) * 0.12f));
 		HAZE[1] = Math.min(1f, (fog[1] + (1 - fog[1]) * 0.12f));
@@ -478,7 +479,9 @@ public final class DhGroundMesh {
 		for (int i = 0; i < 3; i++) BAND[i] = Math.min(1f, fog[i] + (1 - fog[i]) * BAND_WHITE);
 		shader.safeGetUniform("FarArt").set(art ? 1f : 0f);
 		// (round 4: the desaturation sooner from high up: at 2000 m the half way was twice as saturated as near, r2)
-		shader.safeGetUniform("FarHaze").set(hazeL, (float) (1.5 - 0.9 * Math.max(0, Math.min(1, (hazeH - 500) / 1500))));
+		// (r10: the haze by height, analytic in the shader: 6.5 km long at the sea, its density down by e every 1350 blocks up)
+		shader.safeGetUniform("FarHazeH").set((float) hazeH, 1350f);
+		shader.safeGetUniform("FarHaze").set(6500f, (float) (1.5 - 0.9 * Math.max(0, Math.min(1, (hazeH - 500) / 1500))));
 		shader.safeGetUniform("FarHazeColor").set(HAZE[0], HAZE[1], HAZE[2]);
 		// (cloud shadows, Fable E: 6 blocks a second east, 3.6 south; the place wrapped at the pattern's period, 64 x 3000 blocks;
 		// 16% dark at most, none in rain)

@@ -12,6 +12,7 @@
     {"name":"FarOrigin","type":"float","count":3,"values":[0.0,0.0,0.0]},
     {"name":"FarArt","type":"float","count":1,"values":[0.0]},
     {"name":"FarHaze","type":"float","count":2,"values":[14000.0,0.7]},
+    {"name":"FarHazeH","type":"float","count":2,"values":[0.0,1350.0]},
     {"name":"FarHazeColor","type":"float","count":3,"values":[0.75,0.82,0.92]},
     {"name":"FarMode","type":"float","count":1,"values":[0.0]},
     {"name":"SunDir","type":"float","count":3,"values":[0.0,1.0,0.0]},

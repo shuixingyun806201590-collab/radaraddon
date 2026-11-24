@@ -116,24 +116,14 @@ public final class DhGroundMeshColours {
 		// (meshArt, Fable 11-24: the restrained palette, DhGroundPalette)
 		boolean art = com.yourname.radaraddon.dhground.DhGroundConfig.meshArt();
 		double sample = (double) t.cell() / DhGroundColours.SUB, wx0 = (double) t.tx * t.size(), wz0 = (double) t.tz * t.size();
-		// (round 3, Fable: the sea's depth bands were contour lines; the band a soft average of the samples about (7x7, round 5), within the tile)
+		// (r10, Fable: r3's average within the tile broke at tile edges, squares on the sea: the depth now from the ground's
+		// height as the mesh draws it (its corners shared with the tiles about), 3 x 3 a sample, by 8 blocks a band, fractional)
 		double[] depth = art ? new double[side * side] : null;
 		if (art) {
-			int[] bands = new int[side * side];
-			for (int i = 0; i < side * side; i++) {
-				int k = t.colours != null ? DhGroundColours.kind(t.colours[i]) : DhGroundColours.GROUND;
-				bands[i] = k >= DhGroundColours.WATER ? k - DhGroundColours.WATER : 0;
-			}
 			for (int a = 0; a < side; a++) for (int b = 0; b < side; b++) {
 				double sum = 0;
-				int n = 0;
-				for (int da = -3; da <= 3; da++) for (int db = -3; db <= 3; db++) {
-					int ia = a + da, ib = b + db;
-					if (ia < 0 || ib < 0 || ia >= side || ib >= side) continue;
-					sum += bands[ia * side + ib];
-					n++;
-				}
-				depth[a * side + b] = sum / n;
+				for (int da = -1; da <= 1; da++) for (int db = -1; db <= 1; db++) sum += t.sea - DhGroundColours.height(t, (a + 0.5 + da) / DhGroundColours.SUB, (b + 0.5 + db) / DhGroundColours.SUB);
+				depth[a * side + b] = Math.max(0, sum / 9) / 8.0;
 			}
 		}
 		for (int si = 0; si < side; si++) {

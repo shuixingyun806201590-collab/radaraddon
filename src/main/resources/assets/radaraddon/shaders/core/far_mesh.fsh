@@ -21,6 +21,9 @@ uniform float FarMode;
 // angles; colour edges softer far off. Without a pack only (FarMode 0)
 uniform float FarArt;
 uniform vec2 FarHaze;
+// (r10, Fable: haze thick low down: density exp(-y / H) over the sea, FarHazeH = (camera's height over the sea, H); FarHaze.x
+// the length at the sea; T the analytic integral along the ray)
+uniform vec2 FarHazeH;
 uniform vec3 FarHazeColor;
 uniform vec3 SunDir;
 uniform vec3 SunColour;
@@ -86,7 +89,10 @@ void main() {
     }
     vec3 ground = colour * light;
     if (FarArt > 0.5 && FarMode < 0.5) {
-        float T = exp(-vertexDistance / FarHaze.x);
+        float hc = FarHazeH.x, H = FarHazeH.y, dy = dot(viewPos, normalize(upV));
+        float hp = max(hc + dy, -50.0);
+        float k = abs(hp - hc) < 1.0 ? exp(-hc / H) : H * (exp(-hc / H) - exp(-hp / H)) / (hp - hc);
+        float T = exp(-vertexDistance * k / FarHaze.x);
         // (softer colour edges far off: a few taps about the texel, wider the farther, Fable's d)
         vec2 px = clamp((1.0 - T) * 1.0, 0.0, 1.0) / vec2(textureSize(Sampler0, 0));
         vec3 soft = water
@@ -127,7 +133,10 @@ void main() {
         }
         // (round 3, Fable: sunlit near ground warm, the far cold: a little warmth that the air takes away)
         g *= mix(vec3(1.0), vec3(1.07, 1.0, 0.93), T);
-        g = g * T + FarHazeColor * (1.0 - T);
+        // (r10, Fable: bright things (snow) the most glaring: from T 0.8 on they go into the haze faster)
+        float bright = smoothstep(0.55, 0.8, dot(colour, vec3(0.2126, 0.7152, 0.0722)));
+        float Tb = T < 0.8 ? T * mix(1.0, T / 0.8, bright) : T;
+        g = g * Tb + FarHazeColor * (1.0 - Tb);
         float fe = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
         // (round 2: the edge goes into the fog's own colour, the sky's at the horizon: no step there)
         fragColor = vec4(mix(g, FarFogColor.rgb, fe * fe * (3.0 - 2.0 * fe)), 1.0);
