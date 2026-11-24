@@ -1,0 +1,117 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "radaraddon:portableantitankrockettanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:portableantitankrockettanshe_2",
+      "required": false
+    },
+    {
+      "id": "radaraddon:antitankmissile_1tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:antitankmissile_2tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:antitankmissile_3tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:antitankmissile_4tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:antitankmissile_5tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:antitankmissile_6tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:antitankmissile_7tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:farrocketexplosiontanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:farrocketfiretanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:farrocketclustertanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:farrocketwptanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:farrocketlaserguidedtanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:rocketstanshewu",
+      "required": false
+    },
+    {
+      "id": "radaraddon:heavyrocketexplosiontanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:heavyrocketfiretanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:heavyrocketlaserguidedtanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:rocket_he_tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:rocket_turrettanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:rocketertanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:rocket_visual_guided_tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:headattackminetanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:agm_1tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:agm_2tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:agm_3tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:agm_4tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:vikhr_missile",
+      "required": false
+    }
+  ]
+}

@@ -43,6 +43,7 @@ public final class MunitionEvents {
     @SubscribeEvent public static void commands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("radar_munition").requires(s->s.hasPermission(2))
             .then(Commands.literal("prototype_on").executes(c->{MunitionRuntime.get(c.getSource().getLevel()).enabled(true);c.getSource().sendSuccess(()->Component.literal("本维度普通炸弹/无制导火箭原型已开启。未知地形回退会明确等待；全弹种与远距验收尚未完成。"),true);return 1;}))
+            .then(Commands.literal("bread_aps").executes(c->{c.getSource().sendSuccess(()->Component.literal(com.yourname.radaraddon.bread.hardkill.BreadApsThreats.stats()),false);return 1;})) // BREAD-B2A 3.4
             .then(Commands.literal("prototype_off").executes(c->{MunitionRuntime.get(c.getSource().getLevel()).enabled(false);c.getSource().sendSuccess(()->Component.literal("新弹恢复旧路径；已存逻辑弹继续运行到终止。"),true);return 1;})));
     }
 }

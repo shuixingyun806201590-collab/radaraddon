@@ -1,0 +1,421 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.bread.entity.PortableantitankrockettansheEntity;
+import com.yourname.radaraddon.bread.hardkill.BreadApsBlockEntity;
+import com.yourname.radaraddon.bread.hardkill.BreadApsLauncherBlock;
+import com.yourname.radaraddon.bread.hardkill.BreadApsThreats;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
+import com.yourname.radaraddon.destruction.WeaponDestruction;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.impl.game.ShipTeleportDataImpl;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+/**
+ * BREAD-B2A card 4, container items B1 B2 B4 B5 B6 B8 (-Daps.test=true). Real classes: bread/hardkill/*, the RPG rockets.
+ * Stand-ins: IncomingMunitionFilter (own launch ship only), CIWS end hooks (no-op), shrapnel (plain arrow), stand-in
+ * rounds under the real ids farrocketexplosiontanshe / antitankmissile_5tanshe / antiairmissiletanshe. Log: aps-test.log.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class ApsGameTest {
+	private static final boolean ON = Boolean.getBoolean("aps.test");
+	private static final int Y = -60;
+	private static PrintWriter log;
+	private static int pass, fail, step, fired;
+	private static long start = -1, due, next;
+	private static boolean finished;
+	private static final List<Entity> shots = new ArrayList<>();
+	private static volatile ServerShip ship;
+	private static BlockPos shipAps;
+	private static long tickMaxNs, tickStartNs;
+	private static int b5Start;
+
+	private ApsGameTest() {}
+
+	private static synchronized void say(String s) {
+		try {
+			if (log == null) log = new PrintWriter(Files.newBufferedWriter(Path.of("aps-test.log")));
+			log.println(s);
+			log.flush();
+		} catch (Exception ignored) {
+		}
+		RadarAddonMod.LOGGER.info("[APS test] {}", s);
+	}
+
+	private static synchronized void check(boolean ok, String what) {
+		if (ok) pass++;
+		else fail++;
+		say((ok ? "PASS " : "FAIL ") + what);
+	}
+
+	private static String f(String fmt, Object... a) {
+		return String.format(Locale.ROOT, fmt, a);
+	}
+
+	private static void srv(Runnable r) {
+		Minecraft.getInstance().getSingleplayerServer().submit(r).join();
+	}
+
+	private static ServerLevel level() {
+		return Minecraft.getInstance().getSingleplayerServer().overworld();
+	}
+
+	private static void run(IntegratedServer server, String c) {
+		server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), c));
+	}
+
+	/** Base + launcher (facing), loaded, switched on by a redstone block next to it (the real rising-edge path). */
+	private static BlockPos aps(ServerLevel l, BlockPos base, Supplier<Block> baseBlock, Supplier<Block> launcher, Direction facing, int rounds) {
+		l.setBlock(base, baseBlock.get().defaultBlockState(), 3);
+		BlockPos top = base.above();
+		l.setBlock(top, launcher.get().defaultBlockState().setValue(BreadApsLauncherBlock.FACING, facing), 3);
+		((BreadApsBlockEntity) l.getBlockEntity(top)).addRounds(rounds);
+		l.setBlock(top.relative(facing.getClockWise()), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+		return top;
+	}
+
+	private static boolean on(ServerLevel l, BlockPos top) {
+		BlockState s = l.getBlockState(top);
+		return s.hasProperty(BreadApsLauncherBlock.POWERED) && s.getValue(BreadApsLauncherBlock.POWERED);
+	}
+
+	private static int rounds(ServerLevel l, BlockPos top) {
+		return l.getBlockEntity(top) instanceof BreadApsBlockEntity be ? be.rounds() : -1;
+	}
+
+	private static Entity shoot(ServerLevel l, EntityType<?> type, Vec3 from, Vec3 to, double speed) {
+		Entity e = type.create(l);
+		Vec3 v = to.subtract(from).normalize().scale(speed);
+		e.moveTo(from.x, from.y, from.z, 0, 0);
+		e.setDeltaMovement(v);
+		e.setNoGravity(true);
+		if (e instanceof net.minecraft.world.entity.projectile.Projectile p) p.shoot(v.x, v.y, v.z, (float) speed, 0);
+		l.addFreshEntity(e);
+		shots.add(e);
+		return e;
+	}
+
+	private static EntityType<?> type(String id) {
+		return EntityType.byString(id).orElseThrow(() -> new IllegalStateException("no entity type " + id));
+	}
+
+	private static boolean hitTerminal(Entity e) {
+		return new ArrayList<>(WeaponDestruction.CALLS).stream().anyMatch(c -> c.startsWith("TERMINAL " + e.getId() + " "));
+	}
+
+	@SubscribeEvent(priority = EventPriority.LOWEST)
+	public static void stopped(ServerStoppedEvent e) {
+		if (ON) say(f("B8 after server stop: threat table size %d (%s)", BreadApsThreats.size(), BreadApsThreats.size() == 0 ? "PASS" : "FAIL"));
+	}
+
+	@SubscribeEvent
+	public static void serverTick(TickEvent.ServerTickEvent e) {
+		if (!ON || step < 20 || step > 23) return;
+		if (e.phase == TickEvent.Phase.START) tickStartNs = System.nanoTime();
+		else if (tickStartNs > 0) tickMaxNs = Math.max(tickMaxNs, System.nanoTime() - tickStartNs);
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		if (!ON || finished || e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		try {
+			if (start < 0) {
+				if (mc.screen != null && mc.level == null) {
+					for (GuiEventListener g : mc.screen.children()) {
+						if (g instanceof Button b) {
+							String t = b.getMessage().getString();
+							if (t.contains("Know What") || t.contains("Proceed") || t.equals("Yes")) { b.onPress(); return; }
+						}
+					}
+				}
+				if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) return;
+				IntegratedServer server = mc.getSingleplayerServer();
+				for (String c : new String[] {"gamemode spectator @p", "time set noon", "gamerule doDaylightCycle false", "gamerule doMobSpawning false",
+						"kill @e[type=!player]", "forceload add -40 -40 220 220", "tp @p 60 -40 60"}) run(server, c);
+				start = System.currentTimeMillis() + 6000;
+				return;
+			}
+			double t = (System.currentTimeMillis() - start) / 1000.0;
+			if (t < 0) return;
+			ServerLevel l0 = level();
+			switch (step) {
+				// ---- B1: ground type-1 APS, 2 rounds, facing north; six RPGs from 30 north, 1 s apart; then one from behind ----
+				case 0 -> {
+					srv(() -> {
+						BlockPos top = aps(l0, new BlockPos(10, Y, 60), MianbaosModernwarfareModBlocks.APS_BASIC_GREEN::get, MianbaosModernwarfareModBlocks.APS_TYPE_1_GREEN::get, Direction.NORTH, 2);
+						check(on(l0, top) && rounds(l0, top) == 2, "B1 redstone rising edge switched the loaded launcher on (" + on(l0, top) + ", " + rounds(l0, top) + ")");
+						BlockPos back = aps(l0, new BlockPos(40, Y, 60), MianbaosModernwarfareModBlocks.APS_BASIC_GREEN::get, MianbaosModernwarfareModBlocks.APS_TYPE_1_GREEN::get, Direction.NORTH, 2);
+						BlockPos wrong = aps(l0, new BlockPos(70, Y, 60), MianbaosModernwarfareModBlocks.APS_BASIC_SAND::get, MianbaosModernwarfareModBlocks.APS_TYPE_1_GREEN::get, Direction.NORTH, 2);
+						check(on(l0, back), "B1 second APS on (for the from-behind shot)");
+						check(!on(l0, wrong), "B1 green launcher on a sand base does not switch on");
+					});
+					WeaponDestruction.CALLS.clear();
+					shots.clear();
+					fired = 0;
+					next = System.currentTimeMillis();
+					step++;
+				}
+				case 1 -> {
+					if (System.currentTimeMillis() < next) return;
+					next = System.currentTimeMillis() + 1000;
+					srv(() -> shoot(l0, MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), new Vec3(10.5, Y + 1.5, 30.5), new Vec3(10.5, Y + 1.5, 60.5), 6.0));
+					if (++fired == 6) step++;
+				}
+				case 2 -> {
+					if (System.currentTimeMillis() < next + 1500) return;
+					srv(() -> {
+						BlockPos top = new BlockPos(10, Y + 1, 60);
+						int killed = 0, reached = 0;
+						StringBuilder sb = new StringBuilder();
+						for (Entity s : shots) { boolean term = hitTerminal(s); if (term) reached++; else if (s.isRemoved()) killed++; sb.append(term ? "T" : s.isRemoved() ? "K" : "?"); }
+						check(sb.toString().equals("KKTTTT"), "B1 six RPGs: first two shot down before arriving, last four arrive (" + sb + ")");
+						check(!on(l0, top) && rounds(l0, top) == 0, "B1 out of rounds -> switched itself off");
+					});
+					shots.clear();
+					srv(() -> shoot(l0, MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), new Vec3(40.5, Y + 1.5, 90.5), new Vec3(40.5, Y + 1.5, 60.5), 6.0));
+					next = System.currentTimeMillis();
+					step++;
+				}
+				case 3 -> {
+					if (System.currentTimeMillis() < next + 1500) return;
+					srv(() -> check(hitTerminal(shots.get(0)) && rounds(l0, new BlockPos(40, Y + 1, 60)) == 2, "B1 RPG from behind: not engaged, arrives, 2 rounds kept (terminal "
+							+ hitTerminal(shots.get(0)) + ", removed " + shots.get(0).isRemoved() + ", at " + shots.get(0).position() + ", rounds " + rounds(l0, new BlockPos(40, Y + 1, 60)) + ")"));
+					// ---- B2 types ----
+					srv(() -> aps(l0, new BlockPos(100, Y, 60), MianbaosModernwarfareModBlocks.APS_BASIC_GREEN::get, MianbaosModernwarfareModBlocks.APS_TYPE_2_GREEN::get, Direction.NORTH, 4));
+					shots.clear();
+					fired = 0;
+					next = System.currentTimeMillis();
+					step++;
+				}
+				case 4 -> {
+					if (System.currentTimeMillis() < next) return;
+					next = System.currentTimeMillis() + 300;
+					String[] ids = {"createbigcannons:he_shell", "radaraddon:antiairmissiletanshe", "minecraft:snowball"};
+					final int i = fired;
+					srv(() -> shoot(l0, type(ids[i % 3]), new Vec3(100.5 + (i % 5) - 2, Y + 4, 85.5), new Vec3(103.5, Y + 4, 60.5), 3.0)); // passes ~3 blocks beside it
+					if (++fired == 15) step++;
+				}
+				case 5 -> {
+					if (System.currentTimeMillis() < next + 2000) return;
+					srv(() -> check(rounds(l0, new BlockPos(100, Y + 1, 60)) == 4 && on(l0, new BlockPos(100, Y + 1, 60)),
+							"B2 CBC shell / anti-air missile / snowball x5 each passing 3 blocks from it -> 0 rounds spent (" + rounds(l0, new BlockPos(100, Y + 1, 60)) + " left)"));
+					srv(() -> { l0.setBlock(new BlockPos(101, Y + 1, 60), Blocks.AIR.defaultBlockState(), 3); });
+					shots.clear();
+					fired = 0;
+					next = System.currentTimeMillis();
+					step++;
+				}
+				case 6 -> {
+					if (System.currentTimeMillis() < next) return;
+					next = System.currentTimeMillis() + 1000;
+					final int i = fired;
+					srv(() -> {
+						BlockPos top = new BlockPos(100, Y + 1, 60);
+						if (i == 0 || i == 3) { // refill to 4 and switch on again between the two kinds
+							BreadApsBlockEntity be = (BreadApsBlockEntity) l0.getBlockEntity(top);
+							be.addRounds(4 - be.rounds());
+							l0.setBlock(top, l0.getBlockState(top).setValue(BreadApsLauncherBlock.POWERED, true), 3);
+						}
+						shoot(l0, type(i < 3 ? "radaraddon:antitankmissile_5tanshe" : "radaraddon:farrocketexplosiontanshe"), new Vec3(100.5, Y + 2, 85.5), new Vec3(100.5, Y + 1.5, 60.5), 3.0);
+					});
+					if (++fired == 6) step++;
+				}
+				case 7 -> {
+					if (System.currentTimeMillis() < next + 1500) return;
+					srv(() -> {
+						long killed = shots.stream().filter(s -> s.isRemoved() && !hitTerminal(s)).count();
+						check(killed == 6, "B2 antitankmissile_5tanshe x3 and farrocketexplosiontanshe x3 -> all intercepted (" + killed + "/6)");
+					});
+					step = 10;
+				}
+				// ---- B4: APS on a VS ship, ship turned 90 deg and rolled 20 deg ----
+				case 10 -> {
+					srv(() -> {
+						DenseBlockPosSet set = new DenseBlockPosSet();
+						for (int x = 148; x <= 152; x++) for (int z = 58; z <= 62; z++) { l0.setBlock(new BlockPos(x, Y + 3, z), Blocks.IRON_BLOCK.defaultBlockState(), 3); set.add(x, Y + 3, z); }
+						BlockPos top = aps(l0, new BlockPos(150, Y + 4, 60), MianbaosModernwarfareModBlocks.APS_BASIC_GREEN::get, MianbaosModernwarfareModBlocks.APS_TYPE_2_GREEN::get, Direction.NORTH, 4);
+						for (BlockPos p : new BlockPos[] {new BlockPos(150, Y + 4, 60), top, top.east()}) set.add(p.getX(), p.getY(), p.getZ());
+						ship = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(150, Y + 3, 60), set, l0);
+						ship.setStatic(true);
+						say("B4 ship " + ship.getId() + " made");
+					});
+					next = System.currentTimeMillis();
+					step++;
+				}
+				case 11 -> {
+					if (System.currentTimeMillis() < next + 1000) return;
+					srv(() -> {
+						Vector3d pos = new Vector3d(ship.getTransform().getPositionInWorld());
+						Quaterniond rot = new Quaterniond().rotateY(Math.toRadians(-90)).rotateX(Math.toRadians(20));
+						VSGameUtilsKt.getShipObjectWorld(l0).teleportShip(ship, new ShipTeleportDataImpl(pos, rot, new Vector3d(), new Vector3d(), VSGameUtilsKt.getDimensionId(l0), 1.0));
+					});
+					next = System.currentTimeMillis();
+					step++;
+				}
+				case 12 -> {
+					if (System.currentTimeMillis() < next + 1500) return;
+					srv(() -> {
+						org.joml.primitives.AABBic b = ship.getShipAABB();
+						BlockPos found = null;
+						for (int x = b.minX(); x <= b.maxX(); x++) for (int y = b.minY(); y <= b.maxY(); y++) for (int z = b.minZ(); z <= b.maxZ(); z++)
+							if (l0.getBlockState(new BlockPos(x, y, z)).getBlock() instanceof BreadApsLauncherBlock) found = new BlockPos(x, y, z);
+						shipAps = found;
+						Vector3d o = ship.getTransform().getShipToWorld().transformPosition(new Vector3d(found.getX() + 0.5, found.getY() + 0.5, found.getZ() + 0.5));
+						Vector3d fw = ship.getTransform().getShipToWorldRotation().transform(new Vector3d(0, 0, -1));
+						Vec3 ow = new Vec3(o.x, o.y, o.z), fwd = new Vec3(fw.x, fw.y, fw.z);
+						say(f("B4 APS world %.1f %.1f %.1f, new forward %.2f %.2f %.2f, on=%s rounds=%d", o.x, o.y, o.z, fw.x, fw.y, fw.z, on(l0, found), rounds(l0, found)));
+						shots.clear();
+						shoot(l0, MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), ow.add(fwd.scale(30)), ow, 3.0);
+					});
+					next = System.currentTimeMillis();
+					step++;
+				}
+				case 13 -> {
+					if (System.currentTimeMillis() < next + 2000) return;
+					srv(() -> {
+						Entity s = shots.get(0);
+						check(s.isRemoved() && !hitTerminal(s) && rounds(l0, shipAps) == 3, "B4 from the ship's new forward -> intercepted (rounds " + rounds(l0, shipAps) + ")");
+						Vector3d o = ship.getTransform().getShipToWorld().transformPosition(new Vector3d(shipAps.getX() + 0.5, shipAps.getY() + 0.5, shipAps.getZ() + 0.5));
+						Vec3 ow = new Vec3(o.x, o.y, o.z);
+						shots.clear();
+						shoot(l0, MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), ow.add(0, 0, -30), ow, 3.0);
+					});
+					next = System.currentTimeMillis();
+					step++;
+				}
+				case 14 -> {
+					if (System.currentTimeMillis() < next + 2500) return;
+					srv(() -> check(rounds(l0, shipAps) == 3, "B4 from the old world north (now side-rear) -> not engaged (rounds " + rounds(l0, shipAps) + ")"));
+					step = 20;
+				}
+				// ---- B5: 64 APS on, nothing flying for 200 ticks; then 40 whitelisted rounds in flight ----
+				case 20 -> {
+					srv(() -> {
+						for (BlockPos o : new BlockPos[] {new BlockPos(40, Y + 1, 60), new BlockPos(100, Y + 1, 60), shipAps}) // only the 64 below stay on
+							if (l0.getBlockState(o).getBlock() instanceof BreadApsLauncherBlock) l0.setBlock(o, l0.getBlockState(o).setValue(BreadApsLauncherBlock.POWERED, false), 2);
+						for (int i = 0; i < 64; i++) aps(l0, new BlockPos(-30 + (i % 8) * 3, Y, 120 + (i / 8) * 3), MianbaosModernwarfareModBlocks.APS_BASIC_GREEN::get, MianbaosModernwarfareModBlocks.APS_TYPE_2_GREEN::get, Direction.NORTH, 4);
+						BreadApsThreats.resetStats();
+						b5Start = l0.getServer().getTickCount();
+					});
+					tickMaxNs = 0;
+					step++;
+				}
+				case 21 -> {
+					final int[] ticks = new int[1];
+					srv(() -> ticks[0] = l0.getServer().getTickCount() - b5Start);
+					if (ticks[0] < 200) return;
+					srv(() -> {
+						String st = BreadApsThreats.stats();
+						check(st.contains("max scanned/tick=0") && st.contains("max clips/tick=0"), "B5 64 APS on, no rockets, 200 ticks -> no scans, no clips [" + st + "]");
+						say(f("B5 idle: max server tick %.1f ms", tickMaxNs / 1e6));
+						BreadApsThreats.resetStats();
+						for (int i = 0; i < 40; i++) shoot(l0, type("radaraddon:farrocketexplosiontanshe"), new Vec3(-30 + (i % 8) * 3.0, Y + 2, 150 + (i / 8) * 2.0), new Vec3(-30 + (i % 8) * 3.0, Y + 2, 300), 0.6);
+					});
+					tickMaxNs = 0;
+					next = System.currentTimeMillis();
+					step++;
+				}
+				case 22 -> {
+					if (System.currentTimeMillis() < next + 4000) return;
+					srv(() -> {
+						String st = BreadApsThreats.stats();
+						java.util.regex.Matcher ms = java.util.regex.Pattern.compile("max scanned/tick=(\\d+) max clips/tick=(\\d+)").matcher(st);
+						boolean okc = ms.find() && Integer.parseInt(ms.group(1)) <= 64 * 32 && Integer.parseInt(ms.group(2)) <= 64;
+						check(okc, "B5 40 whitelisted rounds in flight past 64 APS -> scans <= 2048, clips <= 64 per tick [" + st + "]");
+						say(f("B5 busy: max server tick %.1f ms (software-rendered client in the same JVM)", tickMaxNs / 1e6));
+						for (Entity s : shots) s.discard();
+					});
+					step = 30;
+				}
+				// ---- B6: portable APS, 4 kills then gone; 16+ out not engaged ----
+				case 30 -> {
+					srv(() -> {
+						l0.setBlock(new BlockPos(60, Y, 160), MianbaosModernwarfareModBlocks.PORTABLE_APS.get().defaultBlockState(), 3);
+						shots.clear();
+						shoot(l0, MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), new Vec3(60.5, Y + 2, 190.5), new Vec3(40.0, Y + 2, 160.5), 3.0);
+					});
+					next = System.currentTimeMillis();
+					fired = 0;
+					step++;
+				}
+				case 31 -> {
+					if (System.currentTimeMillis() < next + 2500) return;
+					srv(() -> check(l0.getBlockState(new BlockPos(60, Y, 160)).is(MianbaosModernwarfareModBlocks.PORTABLE_APS.get()) && (!shots.get(0).isRemoved() || hitTerminal(shots.get(0))),
+							"B6 a rocket passing about 17 blocks off -> not engaged"));
+					shots.clear();
+					next = System.currentTimeMillis();
+					step++;
+				}
+				case 32 -> {
+					if (System.currentTimeMillis() < next) return;
+					next = System.currentTimeMillis() + 800;
+					final int i = fired;
+					double a = Math.toRadians(i * 90 + 20);
+					srv(() -> shoot(l0, MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), new Vec3(60.5 + Math.cos(a) * 30, Y + 1.5, 160.5 + Math.sin(a) * 30), new Vec3(60.5, Y + 0.5, 160.5), 3.0));
+					if (++fired == 4) step++;
+				}
+				case 33 -> {
+					if (System.currentTimeMillis() < next + 2000) return;
+					srv(() -> {
+						long killed = shots.stream().filter(s -> s.isRemoved() && !hitTerminal(s)).count();
+						check(killed == 4, "B6 four rockets from four sides -> all intercepted (" + killed + ")");
+						check(l0.getBlockState(new BlockPos(60, Y, 160)).isAir(), "B6 after four kills the portable APS is gone");
+						say("B8 table now: " + BreadApsThreats.stats());
+					});
+					say(f("APS_TEST done: %d pass, %d fail", pass, fail));
+					finished = true;
+					due = System.currentTimeMillis() + 2000;
+				}
+				default -> {
+				}
+			}
+		} catch (Throwable ex) {
+			say("FAIL exception in step " + step + ": " + ex);
+			RadarAddonMod.LOGGER.error("[APS test] step {}", step, ex);
+			fail++;
+			say(f("APS_TEST done: %d pass, %d fail", pass, fail));
+			finished = true;
+			due = System.currentTimeMillis() + 2000;
+		}
+	}
+
+	@SubscribeEvent
+	public static void onEnd(TickEvent.ClientTickEvent e) {
+		if (ON && finished && due > 0 && e.phase == TickEvent.Phase.END && System.currentTimeMillis() > due) {
+			due = 0;
+			Minecraft.getInstance().stop();
+		}
+	}
+}

@@ -19,14 +19,14 @@ block,antitank_missile_launcher_type_2_right,missing,,B2
 block,antitank_missile_launcher_type_3,missing,,B2
 block,antitank_missile_launcher_type_4,missing,,B2
 block,antitankmine,ported,bread/init,-
-block,aps_basic_green,missing,,B2
-block,aps_basic_sand,missing,,B2
-block,aps_type_1_green,missing,,B2
-block,aps_type_1_sand,missing,,B2
-block,aps_type_2_green,missing,,B2
-block,aps_type_2_sand,missing,,B2
-block,aps_type_3_green,missing,,B2
-block,aps_type_3_sand,missing,,B2
+block,aps_basic_green,ported,bread/hardkill,B2A
+block,aps_basic_sand,ported,bread/hardkill,B2A
+block,aps_type_1_green,ported,bread/hardkill,B2A
+block,aps_type_1_sand,ported,bread/hardkill,B2A
+block,aps_type_2_green,ported,bread/hardkill,B2A
+block,aps_type_2_sand,ported,bread/hardkill,B2A
+block,aps_type_3_green,ported,bread/hardkill,B2A
+block,aps_type_3_sand,ported,bread/hardkill,B2A
 block,atgm_missilemixedlauncher,ported,bread/init,-
 block,atgm_missilemixedlauncher_2,ported,bread/init,-
 block,autocannonbreech,missing,,B2
@@ -422,7 +422,7 @@ block,pla_sign_3,main,registered elsewhere as block,-
 block,pla_sign_4,main,registered elsewhere as block,-
 block,poisoned_leaves,ported,bread/init,-
 block,poisoned_log,ported,bread/init,-
-block,portable_aps,missing,,B2
+block,portable_aps,ported,bread/hardkill,B2A
 block,portable_rpg_block,missing,,B2
 block,portableantiairsystem,missing,,B2
 block,portableantimissileradar,missing,,B2
@@ -622,15 +622,15 @@ item,antitankmine,ported,bread/init,-
 item,antitankmissile_1,ported,bread/init,-
 item,antitankmissile_2,ported,bread/init,-
 item,antitankmissilelauncherportable,missing,,B2
-item,ap_sammo,missing,,B2
-item,aps_basic_green,missing,,B2
-item,aps_basic_sand,missing,,B2
-item,aps_type_1_green,missing,,B2
-item,aps_type_1_sand,missing,,B2
-item,aps_type_2_green,missing,,B2
-item,aps_type_2_sand,missing,,B2
-item,aps_type_3_green,missing,,B2
-item,aps_type_3_sand,missing,,B2
+item,ap_sammo,ported,bread/hardkill,B2A
+item,aps_basic_green,ported,bread/hardkill,B2A
+item,aps_basic_sand,ported,bread/hardkill,B2A
+item,aps_type_1_green,ported,bread/hardkill,B2A
+item,aps_type_1_sand,ported,bread/hardkill,B2A
+item,aps_type_2_green,ported,bread/hardkill,B2A
+item,aps_type_2_sand,ported,bread/hardkill,B2A
+item,aps_type_3_green,ported,bread/hardkill,B2A
+item,aps_type_3_sand,ported,bread/hardkill,B2A
 item,atgm_missilemixedlauncher,ported,bread/init,-
 item,atgm_missilemixedlauncher_2,ported,bread/init,-
 item,autocannon_he_ammunition,missing,,B4
@@ -1116,7 +1116,7 @@ item,pla_sign_4,main,registered elsewhere as item,-
 item,poisoned_leaves,ported,bread/init,-
 item,poisoned_log,ported,bread/init,-
 item,poisonedwoodstick,missing,,B4
-item,portable_aps,missing,,B2
+item,portable_aps,ported,bread/hardkill,B2A
 item,portable_rpg_block,missing,,B2
 item,portable_rpg_item,ported,bread/rpg,B2A
 item,portable_rpg_item_2,ported,bread/rpg,B2A
@@ -1471,13 +1471,13 @@ block_entity,antitank_missile_launcher_type_2_right,missing,,B2
 block_entity,antitank_missile_launcher_type_3,missing,,B2
 block_entity,antitank_missile_launcher_type_4,missing,,B2
 block_entity,antitankmine,literal,string literal only,B2
-block_entity,aps_basic_green,missing,,B2
-block_entity,aps_type_1_green,missing,,B2
-block_entity,aps_type_1_sand,missing,,B2
-block_entity,aps_type_2_green,missing,,B2
-block_entity,aps_type_2_sand,missing,,B2
-block_entity,aps_type_3_green,missing,,B2
-block_entity,aps_type_3_sand,missing,,B2
+block_entity,aps_basic_green,ported,bread/hardkill,B2A
+block_entity,aps_type_1_green,ported,bread/hardkill,B2A
+block_entity,aps_type_1_sand,ported,bread/hardkill,B2A
+block_entity,aps_type_2_green,ported,bread/hardkill,B2A
+block_entity,aps_type_2_sand,ported,bread/hardkill,B2A
+block_entity,aps_type_3_green,ported,bread/hardkill,B2A
+block_entity,aps_type_3_sand,ported,bread/hardkill,B2A
 block_entity,atgm_missilemixedlauncher,literal,string literal only,B2
 block_entity,atgm_missilemixedlauncher_2,literal,string literal only,B2
 block_entity,autocannonbreech,missing,,B2
@@ -1570,7 +1570,7 @@ block_entity,nuclearcruisemissile,ported,bread/init,-
 block_entity,nuclearcruisemissilerack,ported,bread/init,-
 block_entity,nuke,literal,string literal only,B2
 block_entity,nukedynamite,missing,,B2
-block_entity,portable_aps,missing,,B2
+block_entity,portable_aps,ported,bread/hardkill,B2A
 block_entity,portable_rpg_block,missing,,B2
 block_entity,portableantiairsystem,missing,,B2
 block_entity,portableantimissileradar,missing,,B2

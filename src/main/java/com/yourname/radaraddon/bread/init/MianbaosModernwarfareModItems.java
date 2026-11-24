@@ -291,6 +291,17 @@ public class MianbaosModernwarfareModItems {
 	public static final RegistryObject<Item> PORTABLE_RPG_ITEM_3 = REGISTRY.register("portable_rpg_item_3", () -> new com.yourname.radaraddon.bread.rpg.BreadRpgItem(com.yourname.radaraddon.bread.rpg.BreadRpgLoad.HE));
 	public static final RegistryObject<Item> PORTABLEANTITANKROCKET = REGISTRY.register("portableantitankrocket", () -> new com.yourname.radaraddon.bread.rpg.BreadRpgRocketItem(com.yourname.radaraddon.bread.rpg.BreadRpgLoad.HEAT, "portableantitankrocket"));
 	public static final RegistryObject<Item> PORTABLEANTITANKROCKET_2 = REGISTRY.register("portableantitankrocket_2", () -> new com.yourname.radaraddon.bread.rpg.BreadRpgRocketItem(com.yourname.radaraddon.bread.rpg.BreadRpgLoad.HE, "portableantitankrocket_2"));
+	// BREAD-B2A APS block items and ammunition
+	public static final RegistryObject<Item> APS_BASIC_GREEN = block(MianbaosModernwarfareModBlocks.APS_BASIC_GREEN);
+	public static final RegistryObject<Item> APS_BASIC_SAND = block(MianbaosModernwarfareModBlocks.APS_BASIC_SAND);
+	public static final RegistryObject<Item> APS_TYPE_1_GREEN = block(MianbaosModernwarfareModBlocks.APS_TYPE_1_GREEN);
+	public static final RegistryObject<Item> APS_TYPE_1_SAND = block(MianbaosModernwarfareModBlocks.APS_TYPE_1_SAND);
+	public static final RegistryObject<Item> APS_TYPE_2_GREEN = block(MianbaosModernwarfareModBlocks.APS_TYPE_2_GREEN);
+	public static final RegistryObject<Item> APS_TYPE_2_SAND = block(MianbaosModernwarfareModBlocks.APS_TYPE_2_SAND);
+	public static final RegistryObject<Item> APS_TYPE_3_GREEN = block(MianbaosModernwarfareModBlocks.APS_TYPE_3_GREEN);
+	public static final RegistryObject<Item> APS_TYPE_3_SAND = block(MianbaosModernwarfareModBlocks.APS_TYPE_3_SAND);
+	public static final RegistryObject<Item> PORTABLE_APS = block(MianbaosModernwarfareModBlocks.PORTABLE_APS);
+	public static final RegistryObject<Item> AP_SAMMO = REGISTRY.register("ap_sammo", () -> new Item(new Item.Properties()));
 
 	private static RegistryObject<Item> block(RegistryObject<Block> block) {
 		return REGISTRY.register(block.getId().getPath(), () -> new BlockItem(block.get(), new Item.Properties().rarity(Rarity.COMMON)));

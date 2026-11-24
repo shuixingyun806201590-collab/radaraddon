@@ -14,6 +14,8 @@ rm -rf $T && mkdir -p $T/out $T/jar/META-INF $T/ann/org/jetbrains/annotations
 P=$T/src/com/yourname/radaraddon
 mkdir -p $P/selftest $P/bread/init $P/bread/procedures $P/vs2 $P/destruction $P/item
 cp $HERE/RpgGameTest.java.txt $P/selftest/RpgGameTest.java
+cp $HERE/ApsGameTest.java.txt $P/selftest/ApsGameTest.java
+mkdir -p $P/combat $P/bread/entity
 
 # ---- stand-ins -----------------------------------------------------------------------------------------------------------
 cat > $P/RadarAddonMod.java <<'JAVA'
@@ -28,6 +30,8 @@ public class RadarAddonMod {
 	public static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
 	public RadarAddonMod() {
 		IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.REGISTRY.register(bus);
+		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlockEntities.REGISTRY.register(bus);
 		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems.REGISTRY.register(bus);
 		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.REGISTRY.register(bus);
 		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds.REGISTRY.register(bus);
@@ -65,21 +69,39 @@ sed -i "s/@PROTO@/$PROTO/" $P/bread/MianbaosModernwarfareMod.java
 echo 'package com.yourname.radaraddon.bread.init;'
 echo 'import net.minecraft.world.item.Item; import net.minecraftforge.registries.*;'
 echo 'public final class MianbaosModernwarfareModItems { public static final DeferredRegister<Item> REGISTRY = DeferredRegister.create(ForgeRegistries.ITEMS, "radaraddon");'
-grep -E 'PORTABLE_RPG_ITEM|PORTABLEANTITANKROCKET' $J/bread/init/MianbaosModernwarfareModItems.java
-echo '}'
+grep -E 'PORTABLE_RPG_ITEM|PORTABLEANTITANKROCKET|= block\(MianbaosModernwarfareModBlocks\.(APS_|PORTABLE_APS)|AP_SAMMO =' $J/bread/init/MianbaosModernwarfareModItems.java
+echo 'private static RegistryObject<Item> block(RegistryObject<net.minecraft.world.level.block.Block> b) { return REGISTRY.register(b.getId().getPath(), () -> new net.minecraft.world.item.BlockItem(b.get(), new Item.Properties())); } }'
 } > $P/bread/init/MianbaosModernwarfareModItems.java
+{
+echo 'package com.yourname.radaraddon.bread.init;'
+echo 'import net.minecraft.world.level.block.Block; import net.minecraftforge.registries.*;'
+echo 'public final class MianbaosModernwarfareModBlocks { public static final DeferredRegister<Block> REGISTRY = DeferredRegister.create(ForgeRegistries.BLOCKS, "radaraddon");'
+grep -E 'REGISTRY\.register\("(aps_|portable_aps)' $J/bread/init/MianbaosModernwarfareModBlocks.java
+echo '}'
+} > $P/bread/init/MianbaosModernwarfareModBlocks.java
+{
+echo 'package com.yourname.radaraddon.bread.init;'
+echo 'import net.minecraft.world.level.block.entity.BlockEntityType; import net.minecraftforge.registries.*;'
+echo 'public final class MianbaosModernwarfareModBlockEntities { public static final DeferredRegister<BlockEntityType<?>> REGISTRY = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, "radaraddon");'
+grep -A1 -E 'REGISTRY\.register\("(aps_|portable_aps)' $J/bread/init/MianbaosModernwarfareModBlockEntities.java | grep -v '^--$'
+echo '}'
+} > $P/bread/init/MianbaosModernwarfareModBlockEntities.java
 {
 echo 'package com.yourname.radaraddon.bread.init;'
 echo 'import net.minecraft.world.entity.*; import net.minecraftforge.registries.*;'
 echo 'public final class MianbaosModernwarfareModEntities { public static final DeferredRegister<EntityType<?>> REGISTRY = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, "radaraddon");'
 grep -A1 -E '^public static final RegistryObject<EntityType<com.yourname.radaraddon.bread.entity.Portableantitankrockettanshe' $J/bread/init/MianbaosModernwarfareModEntities.java | grep -v '^--$'
+echo 'public static final RegistryObject<EntityType<com.yourname.radaraddon.bread.entity.ShrapnelEntity>> SHRAPNEL = register("shrapnel", EntityType.Builder.<com.yourname.radaraddon.bread.entity.ShrapnelEntity>of(com.yourname.radaraddon.bread.entity.ShrapnelEntity::new, MobCategory.MISC).sized(0.1f, 0.1f).setTrackingRange(64).setUpdateInterval(1));'
+for n in farrocketexplosiontanshe antitankmissile_5tanshe antiairmissiletanshe; do
+echo "public static final RegistryObject<EntityType<com.yourname.radaraddon.selftest.TestRound>> T_$n = register(\"$n\", EntityType.Builder.<com.yourname.radaraddon.selftest.TestRound>of(com.yourname.radaraddon.selftest.TestRound::new, MobCategory.MISC).sized(0.25f, 0.25f).setTrackingRange(128).setUpdateInterval(1));"
+done
 echo 'private static <T extends Entity> RegistryObject<EntityType<T>> register(String n, EntityType.Builder<T> b) { return REGISTRY.register(n, () -> b.build(n)); } }'
 } > $P/bread/init/MianbaosModernwarfareModEntities.java
 {
 echo 'package com.yourname.radaraddon.bread.init;'
 echo 'import net.minecraft.resources.ResourceLocation; import net.minecraft.sounds.SoundEvent; import net.minecraftforge.registries.*;'
 echo 'public final class MianbaosModernwarfareModSounds { public static final DeferredRegister<SoundEvent> REGISTRY = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, "radaraddon");'
-grep -E '"(rocket_pod_fire|rocket_pod_fire_far|new_rocket_explode|explode_far_sound)"' $J/bread/init/MianbaosModernwarfareModSounds.java
+grep -E '"(rocket_pod_fire|rocket_pod_fire_far|new_rocket_explode|explode_far_sound|aps_fire|aps_on|aps_off|smokeexplode)"' $J/bread/init/MianbaosModernwarfareModSounds.java
 echo '}'
 } > $P/bread/init/MianbaosModernwarfareModSounds.java
 {
@@ -201,10 +223,83 @@ public final class RpgClientSetup {
 }
 JAVA
 
+cat > $P/combat/IncomingMunitionFilter.java <<'JAVA'
+package com.yourname.radaraddon.combat;
+/** Self-test stand-in: only "fired from this ship" is ignored (the real class adds IFF, clutter, interceptors). */
+public final class IncomingMunitionFilter { private IncomingMunitionFilter() {}
+	public static boolean ignoreForWarnAndAps(net.minecraft.server.level.ServerLevel l, long own, net.minecraft.world.phys.Vec3 at, net.minecraft.world.entity.Entity e, int iff) {
+		return e == null || !e.isAlive() || (own != 0 && e.getPersistentData().getLong("launch_ship") == own); } }
+JAVA
+cat > $P/ActiveMissileIndex.java <<'JAVA'
+package com.yourname.radaraddon;
+/** Self-test stand-in: no missile index. */
+public final class ActiveMissileIndex { private ActiveMissileIndex() {} public static void remove(net.minecraft.server.level.ServerLevel l, java.util.UUID id) {} }
+JAVA
+cat > $P/MissileChaseChunkSupport.java <<'JAVA'
+package com.yourname.radaraddon;
+/** Self-test stand-in: no chase chunk tickets. */
+public final class MissileChaseChunkSupport { private MissileChaseChunkSupport() {} public static void notifyDestroyed(net.minecraft.server.level.ServerLevel l, int id) {} }
+JAVA
+cat > $P/vs2/VsPhysics.java <<'JAVA'
+package com.yourname.radaraddon.vs2;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+/** Self-test stand-in: the four frame helpers APS uses, on VS's own API. */
+public final class VsPhysics { private VsPhysics() {}
+	public static Object shipAt(Level l, BlockPos p) { return VSGameUtilsKt.getShipManagingPos(l, p); }
+	public static long shipId(Object s) { return s instanceof Ship sh ? sh.getId() : 0L; }
+	public static Vec3 pointToWorld(Object s, Vec3 p, boolean r) { if (!(s instanceof Ship sh)) return null; Vector3d w = sh.getTransform().getShipToWorld().transformPosition(new Vector3d(p.x, p.y, p.z)); return new Vec3(w.x, w.y, w.z); }
+	public static Vec3 directionToWorld(Object s, Vec3 d, boolean r) { if (!(s instanceof Ship sh)) return null; Vector3d w = sh.getTransform().getShipToWorldRotation().transform(new Vector3d(d.x, d.y, d.z)); return new Vec3(w.x, w.y, w.z); } }
+JAVA
+cat > $P/bread/entity/ShrapnelEntity.java <<'JAVA'
+package com.yourname.radaraddon.bread.entity;
+/** Self-test stand-in for bread's shrapnel: a plain arrow under the real id. */
+public class ShrapnelEntity extends net.minecraft.world.entity.projectile.AbstractArrow {
+	public ShrapnelEntity(net.minecraft.world.entity.EntityType<? extends ShrapnelEntity> t, net.minecraft.world.level.Level l) { super(t, l); }
+	public ShrapnelEntity(net.minecraft.world.entity.EntityType<? extends ShrapnelEntity> t, double x, double y, double z, net.minecraft.world.level.Level l) { super(t, x, y, z, l); }
+	@Override protected net.minecraft.world.item.ItemStack getPickupItem() { return net.minecraft.world.item.ItemStack.EMPTY; }
+	@Override public void tick() { super.tick(); if (tickCount > 40 || inGround) discard(); } }
+JAVA
+cat > $P/selftest/TestRound.java <<'JAVA'
+package com.yourname.radaraddon.selftest;
+/** Stand-in round registered under real bread ids (farrocketexplosiontanshe, antitankmissile_5tanshe, antiairmissiletanshe). */
+public class TestRound extends net.minecraft.world.entity.projectile.AbstractArrow {
+	public TestRound(net.minecraft.world.entity.EntityType<? extends TestRound> t, net.minecraft.world.level.Level l) { super(t, l); }
+	@Override protected net.minecraft.world.item.ItemStack getPickupItem() { return net.minecraft.world.item.ItemStack.EMPTY; }
+	@Override public void tick() { super.tick(); if (tickCount > 200 || inGround) discard(); } }
+JAVA
+cat > $P/bread/procedures/Portable_aps_particalProcedure.java <<'JAVA'
+package com.yourname.radaraddon.bread.procedures;
+/** Self-test stand-in: the drill toggle is not exercised. */
+public final class Portable_aps_particalProcedure { private Portable_aps_particalProcedure() {}
+	public static void execute(net.minecraft.world.level.LevelAccessor w, double x, double y, double z, net.minecraft.world.entity.Entity e) {} }
+JAVA
+cat > $P/selftest/TestRenderers.java <<'JAVA'
+package com.yourname.radaraddon.selftest;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+/** Renderers for the stand-in rounds (a crash otherwise). */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+public final class TestRenderers { private TestRenderers() {}
+	@SubscribeEvent public static void r(EntityRenderersEvent.RegisterRenderers e) {
+		e.registerEntityRenderer(MianbaosModernwarfareModEntities.SHRAPNEL.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
+		e.registerEntityRenderer(MianbaosModernwarfareModEntities.T_farrocketexplosiontanshe.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
+		e.registerEntityRenderer(MianbaosModernwarfareModEntities.T_antitankmissile_5tanshe.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
+		e.registerEntityRenderer(MianbaosModernwarfareModEntities.T_antiairmissiletanshe.get(), net.minecraft.client.renderer.entity.NoopRenderer::new); } }
+JAVA
+
 # ---- real sources under test ---------------------------------------------------------------------------------------------
 REAL="$(ls $J/bread/rpg/*.java) $J/bread/entity/PortableantitankrockettansheEntity.java $J/bread/entity/Portableantitankrockettanshe2Entity.java
  $J/bread/procedures/PortableRpgHeatExplode.java $J/bread/procedures/PortableRpgHeExplode.java
- $J/bread/client/model/Model单兵反坦克火箭弹实体.java $J/bread/client/renderer/PortableantitankrockettansheRenderer.java"
+ $J/bread/client/model/Model单兵反坦克火箭弹实体.java $J/bread/client/renderer/PortableantitankrockettansheRenderer.java
+ $(ls $J/bread/hardkill/*.java) $J/bread/procedures/Portable_aps_lifeProcedure.java"
 export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
 printf 'package org.jetbrains.annotations;\npublic @interface Nullable {}\n' > $T/ann/org/jetbrains/annotations/Nullable.java
 VSAPI=$(ls $RG/vsx/META-INF/jars/api-*.jar | head -1); PRIM=$(ls $RG/vsx/META-INF/jars/joml-primitives-*.jar | head -1)
@@ -235,6 +330,8 @@ for v in keep.values():
 json.dump(keep, open(f"{sys.argv[3]}/sounds.json", "w"), indent=1)
 PY
 cp $R/lang/en_us.json $R/lang/zh_cn.json $A/lang/
+mkdir -p $T/jar/data/radaraddon/tags/entity_types
+cp $SRC/src/main/resources/data/radaraddon/tags/entity_types/{aps_hardkill_targets,no_effect_by_aps,bomb}.json $T/jar/data/radaraddon/tags/entity_types/
 cat > $T/jar/META-INF/mods.toml <<'TOML'
 modLoader="javafml"
 loaderVersion="[47,)"
