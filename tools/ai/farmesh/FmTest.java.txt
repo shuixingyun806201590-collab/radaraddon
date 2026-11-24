@@ -184,6 +184,7 @@ public final class FmTest {
 			"aimpx isleA 590 427 150", "standtp", "isletop", "shot isleA_stand 0", "islestat isleA", "rise 60", "shot isleA_down 90",
 			"aimpx isleB 720 450 400", "standtp", "isletop", "shot isleB_stand 0", "islestat isleB", "rise 60", "shot isleB_down 90",
 			"aimpx isleC 850 620 150", "standtp", "isletop", "shot isleC_stand 0", "islestat isleC", "rise 60", "shot isleC_down 90", "exit"};
+		case "profile" -> new String[] {"flyto 120", "profile", "exit"};
 		case "artup" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
 		// the drawn ground's look against the real blocks (user 11-24: is the white really snow?), and the biomes in the h400 view
 		case "truth" -> new String[] {"flyto 120", "truth", "stones", "far", "peakfly", "truth", "slope", "stones", "peakshot", "exit"};
@@ -651,6 +652,10 @@ public final class FmTest {
 				say(String.format("BGRID step %d within %d in %.1f s", st, r, (System.nanoTime() - t0) / 1e9));
 				next = true;
 			}
+			case "profile" -> {
+				profile(mc);
+				next = true;
+			}
 			case "exit" -> {
 				say("  SERVER " + server());
 				say("EXIT errors " + ErrorCount.count() + " " + ErrorCount.FIRST);
@@ -1006,6 +1011,53 @@ public final class FmTest {
 		say(String.format("ISLESTAT %s at %d %d top %d, %d columns: %s; under snow layers %s", name, isleX, isleZ, isleTop, n, cls, under));
 		say(String.format("ISLEBLOCKS %s %s", name, blocks));
 		say(String.format("ISLEBIOMES %s %s", name, biomes));
+	}
+
+	/**
+	 * (coordinator 11-24, the mesh low on snowy plains) along x through (fm.x, fm.z), fm.profr (100) either way every 2 blocks:
+	 * the real top (loaded chunk OCEAN_FLOOR, else the generator's OCEAN_FLOOR_WG), the mesh's (DhGroundColours.height in the
+	 * finest tile had, in world y), and the server's sample at the nearest cell middle (the tile's lattice height there, what
+	 * DhGroundMaker.ground gave) with that middle's place, and the generator's OCEAN_FLOOR_WG at the middle.
+	 */
+	private static void profile(Minecraft mc) {
+		try {
+			var lvl = mc.getSingleplayerServer().overworld();
+			var gen = lvl.getChunkSource().getGenerator();
+			var rs = lvl.getChunkSource().randomState();
+			java.lang.reflect.Field f = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundMesh").getDeclaredField("HAVE");
+			f.setAccessible(true);
+			java.util.Map<Long, com.yourname.radaraddon.dhground.DhGroundTile> have = (java.util.Map<Long, com.yourname.radaraddon.dhground.DhGroundTile>) f.get(null);
+			int r = Integer.getInteger("fm.profr", 100), z = (int) Z;
+			double sr = 0, sm = 0, ss = 0;
+			int n = 0;
+			for (int x = (int) X - r; x <= (int) X + r; x += 2) {
+				boolean loaded = mc.level.hasChunk(x >> 4, z >> 4) && !mc.level.getChunk(x >> 4, z >> 4).isEmpty();
+				int real = loaded ? mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR, x, z) - 1 : gen.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, lvl, rs) - 1;
+				String mesh = "-", samp = "-";
+				for (int t = 0; t < com.yourname.radaraddon.dhground.DhGroundTile.TIERS; t++) {
+					int size = com.yourname.radaraddon.dhground.DhGroundTile.size(t), tx = Math.floorDiv(x, size), tz = Math.floorDiv(z, size);
+					var tile = have.get(com.yourname.radaraddon.dhground.DhGroundTile.key(t, tx, tz));
+					if (tile == null) continue;
+					int cell = tile.cell();
+					double fx = (x + 0.5 - tx * (double) size) / cell, fz = (z + 0.5 - tz * (double) size) / cell;
+					double mh = com.yourname.radaraddon.dhground.DhGroundColours.height(tile, fx, fz);
+					int i = (int) Math.floor(fx), j = (int) Math.floor(fz);
+					int mx = com.yourname.radaraddon.dhground.DhGroundTile.middle(t, tx, i), mz = com.yourname.radaraddon.dhground.DhGroundTile.middle(t, tz, j);
+					int sh = tile.height(i, j), wg = gen.getBaseHeight(mx, mz, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, lvl, rs) - 1;
+					mesh = String.format("%.1f (t%d cell %d)", mh, t, cell);
+					samp = String.format("%d at %d %d (generator there %d)", sh, mx, mz, wg);
+					sr += real;
+					sm += mh;
+					ss += sh;
+					n++;
+					break;
+				}
+				say(String.format("PROFILE %d %d real %d (%s) | mesh %s | sample %s", x, z, real, loaded ? "chunk" : "generator", mesh, samp));
+			}
+			if (n > 0) say(String.format("PROFILE mean over %d points: real %.1f, mesh %.1f, sample %.1f (sea %d)", n, sr / n, sm / n, ss / n, mc.level.getSeaLevel()));
+		} catch (Throwable ex) {
+			say("PROFILE failed " + ex);
+		}
 	}
 
 	private static int groundFollow0(Minecraft mc, double x, double z) {
