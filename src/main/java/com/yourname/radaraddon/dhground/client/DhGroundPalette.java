@@ -14,7 +14,16 @@ final class DhGroundPalette {
 		SAND = rgb(186, 172, 138), SNOW = rgb(236, 240, 246), STONE = rgb(120, 116, 110);
 	static final int BRIGHT = 92;
 	/** Sea ice (frozen ocean / river), a little under the snow. */
-	static final int ICE = rgb(176, 196, 212);
+	static final int ICE = rgb(206, 222, 236);
+
+	/**
+	 * A frozen sea (r13: one even grey sheet with hard holes; the world's sea ice is broken): ice about two thirds of it in
+	 * floes of some 60 blocks by the world's place, open water between, the edges soft (over a fifth of the noise's range).
+	 */
+	static int ice(int open, double wx, double wz) {
+		double n = noise(wx, wz, 60, 21), f = Math.max(0, Math.min(1, (n + 0.25) / 0.4));
+		return mix(open, ICE, f * f * (3 - 2 * f));
+	}
 	/** How much of a biome's own ground colour is kept under the table's grass / forest (its hue still tells deserts, swamps). */
 	static final double BIOME_KEPT = 0.35;
 
