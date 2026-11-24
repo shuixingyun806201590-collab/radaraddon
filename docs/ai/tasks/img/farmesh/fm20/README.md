@@ -19,6 +19,13 @@
 | D1 | BSL + DH，mesh off | 306 | 1013/1184/1952/1990 | 0.51/0.50 | 0.03 | 45/1913 |
 | D2 | BSL + DH + mesh（meshWithShaders=after） | 294 | 1060/1221/1699/1957 | 0.55/0.51 | 163.5（143.4；parts uploaded 13.5） | 28/1318 |
 
+**起始状态**（selfcheck txt 中 status at the start → end，wanted / come / live）：
+- A、D1：0/0/0（mesh off）
+- B、C、B-oldjar：1119/1119/1119 → 1119/1119/1119，**暖启动**
+- D2：1119/0/0 → 1119/305/216，**冷启动**。它的 parts uploaded 13.5 ms/帧和 96 次 tier 换入是冷构建在陆续到达，不是稳态抖动；come→on screen p95 约 150 s
+
+**B 与 D2 一暖一冷，不可比。**
+
 所有帧都 >100 ms（软件 GL），>33/50/100 计数与“最长连续”无区分意义。完整的最慢 20 帧归因见各组 `radaraddon-selfcheck-*.txt` 的 FM2-0 段；逐帧数据在 `*-frames.csv`。
 
 阶段中位（ms，A / B / C）：sky→solid（含 DH）322 / 467 / 156；solid→translucent 5 / 44 / 46；level end 之后 55 / 83 / 70。
