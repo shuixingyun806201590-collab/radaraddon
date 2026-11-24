@@ -1,0 +1,18 @@
+dhrepro (fm-after-e5f4d3fdb.jar, module bench tested; far-mesh stand-in mod + DH 2.4.5-b, Oculus 1.8.0, Embeddium 0.3.31, BSL v8.4.02.2)
+Camera: T1 coast (3988 191 192), yaw -90, pitch 0 / 30 / 60, after ~200 s settle. Fresh world each run; DH distantGeneratorMode FEATURES.
+Images: dhrepro-level.jpg, dhrepro-down30.jpg (2x2: no pack off | on / BSL off | on). Errors 0 in all four runs; gate clean.
+
+no pack, mesh off: one isolated DH LOD section in frame (left, below the horizon) with fully exposed side walls
+  (strata cross-section); ~32k px non-sky in the left 260 columns (~3.5% of the frame), most of it wall.
+no pack, mesh on:  the same place is covered by mesh ground; the DH section and its walls are not visible.
+BSL, mesh off:     no DH section visible at all (BSL fog / blue haze beyond the loaded chunks); no walls.
+BSL, mesh on:      no walls; BUT a translucent blue-white veil covers the loaded real chunks (snowy taiga and the brown peak),
+  its outline following the real-chunk silhouette; absent in BSL mesh off and in no-pack mesh on. Root cause unknown (open).
+
+Why earlier benches did not show the side walls (bench conditions, not a claim about the user's machine):
+ 1. Each run starts a fresh world and DH generates LODs slowly on llvmpipe; in a 3-6 min run only a few DH sections exist,
+    so a section with missing neighbours (the wall case) is rarely in the frame. The user's world has a partly generated
+    DH database: sparse sections with missing neighbours everywhere.
+ 2. Almost all runs had the mesh on; at the bench's camera spots the mesh ground hides the DH sections and their walls.
+ 3. Mesh-off controls were shot over the sea / top-down from h150-h400, and BSL mesh-off shows no DH sections at all here.
+Needed scene: a template world with a pre-generated sparse DH database (E1 dhsparse), shot mesh off / on, no pack and BSL.
