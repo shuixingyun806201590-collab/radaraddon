@@ -4,7 +4,7 @@
 > 第 0 段四题用户 11-24 已全部拍板，照表做。分两段交付：**A＝手持 RPG**，**B＝APS**；先 A 后 B（B 的验收要用 A 的火箭弹），各推一个分支。
 > 用户 token 紧：不开审卡，测试只跑第 4 段列的，不扩。
 
-- 状态：定稿 r4（r4＝3.2a 裁定：RPG 破坏不走 WeaponDestruction，自带 ≤4 格破坏）；r3（用户 11-24 四题已答 + 硬约束已写入 + 第 0 段四题用户 11-24 已拍板）
+- 状态：**待合**（终审通过 11-24；合 `feat/bread-b2a-aps` 即含 A、B 两段；实机项部署后验）
 - 来源：用户 11-24："面包军火库还有玩家手持 rpg、aps 没做，都做了"。已定：①先 RPG + APS，实机验完再补 B2 其余 / B3 / B4；②接入我们的体系（弹体走已有火箭实体写法与破坏管线，能打坏 VS 船，能被雷达 / IFF / 反导识别），外观数值参考面包（同 [HMG-2](2026-11-23-bread-hmg-2-rework.md)）；③APS 只拦火箭弹 / 反坦克导弹，不拦防空 / 空空导弹、CBC 炮弹、手雷；④RPG 单发、要火箭弹物品装填、有后喷危险区。总卡 [BREAD-FULL](2026-11-18-bread-full-port.md)。
 - 执行：新 Opus 会话（云端）；允许替代：无
 - 准入：能推送 GitHub；能跑离线测试和 TK-017 容器真客户端。进不了整合包，实机项留给部署后本机验
@@ -242,3 +242,4 @@
 - B 段 3.3 / 3.4：修后合。H3：`sweptIn` 改为 `inVolume(P) || (|P−O| > RANGE && inVolume(P+V))`，测试加"正后 3 格速度 6 朝 O → 不可打""正前 23 格速度 6 朝 O → 可打"；出入②保留。M1：`pick` 从 `floorMod(gameTime + pos.hashCode(), size)` 起环形看 32 个。
 - 通过项：冷却判空前递减；`kill` 去掉 `level.explode`；白名单 ∧ ¬no_effect ∧ ¬bomb；Join / Leave / Unload / Stopped 表维护、无世界实体查询；每台每刻 ≤ 1 clip；敌我走 `IncomingMunitionFilter`；`pick` 后才 `kill`。要求确认 `ShrapnelEntity` 命中 / 落地不调 `WeaponDestruction` / `level.explode`。
 - 复跑范围：只重跑 B1 背后项 + 新加两条。
+- **终审（Fable 11-24）：通过。** A `feat/bread-b2a-rpg@73f0111fc`、B `feat/bread-b2a-aps@7eeb99b52`；只看了 16e6776f4→7eeb99b52 的 3 个文件 diff（`killsAUnit` 闸、`sweptIn` 外缘式、ring 扫描起点），均按裁定；容器 / 离线数字以第 6 段为准，审查者未复跑。状态改待合，交整合会话合线；实机项留部署后验。
