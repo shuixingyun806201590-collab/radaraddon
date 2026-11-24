@@ -1,0 +1,39 @@
+sky5r_on (head f7aaf6330, no pack, NODH=1, meshArtLight=false) vs sky5_off (vanilla sky, no DH), z=700 frozen ocean, camera yaw -90 (east). Errors 0. Module bench tested.
+sky5r_light / sky5r_off / sky5g not run (lane held for the full-pack FM2-0 baseline). The 'on+light' columns below are the OLD sky5_light (e5f4d3fdb): ignore.
+
+== h706 (strip: rows 0..3 degrees over the middle row; ratio gate <= 1.15)
+| state | band off | band on | on/off | band on+light | (on+light)/off | land on | land on+light |
+|---|---|---|---|---|---|---|---|
+| noon | 0.6107 | 0.6043 | 0.990 | 0.7924 | 1.298 FAIL | 0.3229 | 0.2747 |
+| dusk | 0.2608 | 0.6569 | 2.519 FAIL | 0.3440 | 1.319 FAIL | 0.3026 | 0.0579 |
+| midnight | 0.0035 | 0.0032 | 0.925 | 0.0038 | 1.091 | 0.0078 | 0.0914 |
+| rain | 0.1397 | 0.1359 | 0.972 | 0.1396 | 0.999 | 0.2069 | 0.2049 |
+| thunder | 0.0351 | 0.0333 | 0.950 | 0.0358 | 1.019 | 0.0761 | 0.0853 |
+== h200 (strip: rows 0..3 degrees over the middle row; ratio gate <= 1.15)
+| state | band off | band on | on/off | band on+light | (on+light)/off | land on | land on+light |
+|---|---|---|---|---|---|---|---|
+| noon | 0.6107 | 0.6045 | 0.990 | 0.7973 | 1.306 FAIL | 0.4001 | 0.2767 |
+| dusk | 0.2608 | 0.6776 | 2.598 FAIL | 0.3458 | 1.326 FAIL | 0.2648 | 0.0449 |
+| midnight | 0.0035 | 0.0032 | 0.925 | 0.0038 | 1.092 | 0.0098 | 0.0938 |
+| rain | 0.1384 | 0.1372 | 0.991 | 0.1378 | 0.996 | 0.2948 | 0.4003 |
+| thunder | 0.0375 | 0.0381 | 1.015 | 0.0354 | 0.944 | 0.1134 | 0.1316 |
+== band mean sRGB (0..255) and the fog colour logged at that shot (x255; off run = vanilla fog)
+| height | state | band off | band on | band on+light | fog (off run) | fog (on run) |
+|---|---|---|---|---|---|---|
+| 706 | noon | 180,206,255 | 179,205,255 | 205,234,255 | - | 180,206,255 |
+| 706 | dusk | 123,140,176 | 206,212,226 | 139,159,199 | - | 122,139,174 |
+| 706 | midnight | 9,11,19 | 9,10,18 | 10,12,21 | - | 9,11,19 |
+| 706 | rain | 92,101,142 | 90,100,141 | 91,101,142 | - | 88,98,140 |
+| 706 | thunder | 44,49,68 | 43,48,67 | 44,49,68 | - | 41,46,65 |
+| 200 | noon | 180,206,255 | 179,205,253 | 206,235,255 | - | 180,206,255 |
+| 200 | dusk | 123,140,176 | 209,215,228 | 140,159,198 | - | 122,139,174 |
+| 200 | midnight | 9,11,19 | 9,10,18 | 10,12,21 | - | 9,11,19 |
+| 200 | rain | 91,101,142 | 90,101,141 | 90,101,141 | - | 88,98,140 |
+| 200 | thunder | 45,50,69 | 45,50,69 | 44,49,68 | - | 41,46,65 |
+
+Result: band gate passes at noon (0.99), midnight (0.93), rain (0.97 / 0.99), thunder (0.95 / 1.02) at both heights; FAILS at dusk
+(2.52 h706, 2.60 h200): band 206,212,226 / 209,215,228 against the vanilla strip 123,140,176 and the vanilla fog 122,139,174 at
+that moment (logged in the on run; vanilla's fog is the same in the off run by construction). So at dusk facing away from the sun
+the mesh band is brighter than the fog, the vanilla strip equals the fog. (V8 brings back the freeze's band at sunset: in the
+sunset runs facing the sun the band is wanted; facing east it is the 2.5x here.)
+Land luminance (lower half, water out): noon 0.32 / 0.40, dusk 0.30 / 0.26, midnight 0.008 / 0.010, rain 0.21 / 0.29.
