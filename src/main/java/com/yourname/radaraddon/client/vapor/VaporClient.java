@@ -641,7 +641,7 @@ public final class VaporClient {
 				VaporAeroResult r = current(a);
 				if (r == null || a.vis <= .005 || !VaporFrames.frame(a.main, true, partial, RF)) continue;
 				float vis = (float) a.vis * gain * (rides(a, ridingId) ? COCKPIT : 1f) * (hybrid ? flicker(a, now) : 1f);
-				VaporSlices.draw(r, RF, cam, mat, vis, light(a, partial), a.id);
+				VaporSlices.draw(r, RF, cam, mat, vis, light(a, partial), a.id, pack);
 			}
 		}
 		if (volume) {

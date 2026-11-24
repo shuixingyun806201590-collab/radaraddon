@@ -91,6 +91,12 @@ final class VaporSolid {
 	 * Radius from {@link VaporAero#tubeRadius} at each point's age; opacity from its core cooling past the dew point.
 	 */
 	void tube(VaporTrail t, double[] head, Vec3 cam, double now, float vis) {
+		// the condensed region is dense in the core and thin at its edge: a faint halo at the full radius, a denser core inside
+		tube(t, head, cam, now, vis, 1, .35f);
+		tube(t, head, cam, now, vis, .45f, 1f);
+	}
+
+	private void tube(VaporTrail t, double[] head, Vec3 cam, double now, float vis, float radiusScale, float alphaScale) {
 		int n = t.count + (head != null ? 1 : 0);
 		if (n < 2) return;
 		double[] px = new double[n], py = new double[n], pz = new double[n], rad = new double[n], al = new double[n];
@@ -110,8 +116,8 @@ final class VaporSolid {
 			// starts thin and faint at the tip and swells to the Lamb-Oseen radius
 			double roll = Math.min(1, age / ROLL_UP);
 			roll = roll * roll * (3 - 2 * roll);
-			rad[k] = VaporAero.tubeRadius(t.gamma[i], t.core[i], age) * (.15 + .85 * roll);
-			al[k] = alpha(t, i, age) * roll;
+			rad[k] = VaporAero.tubeRadius(t.gamma[i], t.core[i], age) * (.15 + .85 * roll) * radiusScale;
+			al[k] = alpha(t, i, age) * roll * alphaScale;
 		}
 		double[] u = new double[3], w = new double[3], prevU = null;
 		double[][] ringA = new double[RING][6], ringB = new double[RING][6];

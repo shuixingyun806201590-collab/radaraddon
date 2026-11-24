@@ -11,10 +11,11 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * VAPOR-3D volume without a custom shader (the fallback under a shader pack, where the ray-march program cannot run): the
- * density grid drawn as textured slices along whichever grid axis faces the camera most, back to front, each slice's alpha the
- * density times the opacity of one grid step. Plain textured world geometry, so a pack keeps its transparency (untextured
- * colour would be lifted to half opaque). Render thread only.
+ * VAPOR-3D volume without a custom shader (the fallback where the ray-march program cannot run): the density grid drawn as
+ * slices along whichever grid axis faces the camera most, back to front. Without a pack each slice is one textured quad (alpha
+ * = density). Under a pack the world buffer draws with the pack's entity-solid program, which keeps vertex alpha but not the
+ * texture's (container BSL round, 11-24: textured slices showed as whole tinted rectangles), so there every slice is split
+ * into its grid cells with the density in the corners' vertex alpha, empty cells skipped. Render thread only.
  */
 final class VaporSlices {
 	private static final Map<Long, VaporSliceTexture> TEXTURES = new HashMap<>();
@@ -22,13 +23,13 @@ final class VaporSlices {
 
 	private VaporSlices() {}
 
-	static void draw(VaporAeroResult r, double[] f, Vec3 cam, Matrix4f mat, float opacity, float light, long id) {
+	static void draw(VaporAeroResult r, double[] f, Vec3 cam, Matrix4f mat, float opacity, float light, long id, boolean pack) {
 		VaporField fd = r.field;
 		if (fd.total() <= 0 || !MESH.tryEnter()) return;
 		int oldTexture = RenderSystem.getShaderTexture(0);
 		try {
-			VaporSliceTexture tex = TEXTURES.computeIfAbsent(id, k -> new VaporSliceTexture());
-			tex.update(fd);
+			VaporSliceTexture tex = pack ? null : TEXTURES.computeIfAbsent(id, k -> new VaporSliceTexture());
+			if (tex != null) tex.update(fd);
 			// grid index -> camera-relative world
 			double[] m = new double[9];
 			double[][] e = {r.ex, r.ey, r.ez};
@@ -57,6 +58,10 @@ final class VaporSlices {
 			RenderSystem.disableCull();
 			RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionTexColorShader);
 			RenderSystem.setShaderTexture(0, tex.tex[axis].getId());
+			if (pack) {
+				cells(fd, tex, axis, b, c, n, dirSign, m, ox, oy, oz, mat, stepAlpha, shade);
+				return;
+			}
 			BufferBuilder out = MESH.beginWorldTexture(VertexFormat.Mode.QUADS);
 			int tiles = tex.tilesX[axis], rows = (n[axis] + tiles - 1) / tiles;
 			float tw = 1f / tiles, th = 1f / rows;
@@ -88,6 +93,38 @@ final class VaporSlices {
 			RenderSystem.disableBlend();
 			MESH.exit();
 		}
+	}
+
+	/** Pack path: every slice as its grid cells, untextured, density in the vertex alpha. */
+	private static void cells(VaporField fd, VaporSliceTexture unused, int axis, int b, int c, int[] n, double dirSign, double[] m,
+			double ox, double oy, double oz, Matrix4f mat, float stepAlpha, int shade) {
+		RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionColorShader);
+		BufferBuilder out = MESH.begin(VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR);
+		int[] g = new int[3];
+		int[][] corner = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+		float[] al = new float[4];
+		for (int k = 0; k < n[axis]; k++) {
+			int s = dirSign > 0 ? n[axis] - 1 - k : k;
+			g[axis] = s;
+			for (int j = 0; j < n[c] - 1; j++) for (int i = 0; i < n[b] - 1; i++) {
+				float sum = 0;
+				for (int q = 0; q < 4; q++) {
+					g[b] = i + corner[q][0];
+					g[c] = j + corner[q][1];
+					al[q] = fd.density[fd.index(g[0], g[1], g[2])] * stepAlpha;
+					sum += al[q];
+				}
+				if (sum < .004f) continue;
+				for (int q = 0; q < 4; q++) {
+					g[b] = i + corner[q][0];
+					g[c] = j + corner[q][1];
+					float x = (float) (ox + m[0] * g[0] + m[3] * g[1] + m[6] * g[2]), y = (float) (oy + m[1] * g[0] + m[4] * g[1] + m[7] * g[2]),
+							z = (float) (oz + m[2] * g[0] + m[5] * g[1] + m[8] * g[2]);
+					out.vertex(mat, x, y, z).color(shade, shade, Math.min(255, shade + 6), (int) (255 * Math.max(0, Math.min(1, al[q])))).endVertex();
+				}
+			}
+		}
+		MESH.drawIfBuilding();
 	}
 
 	static void release(long id) {
