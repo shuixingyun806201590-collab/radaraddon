@@ -12,6 +12,9 @@ uniform mat4 ProjMat;
 // (1 / 2R, scaled by the camera's height: none low down); FarOrigin is where Position is measured from, less the camera
 uniform vec3 FarOrigin;
 uniform float FarCurve;
+// meshArt cloud shadows (Fable 11-24 E): the camera's place plus the clouds' drift, wrapped (x, z), see far_mesh.fsh
+uniform vec4 FarCloud;
+out vec2 worldXZ;
 out vec4 vertexColor;
 out vec2 texCoord0;
 out float vertexDistance;
@@ -28,6 +31,7 @@ void main() {
     normalV = mat3(ModelViewMat) * Normal;
     upV = mat3(ModelViewMat) * vec3(0.0, 1.0, 0.0);
     viewPos = view.xyz;
+    worldXZ = rel.xz + FarCloud.xy;
     vertexColor = Color;
     texCoord0 = UV0;
 }

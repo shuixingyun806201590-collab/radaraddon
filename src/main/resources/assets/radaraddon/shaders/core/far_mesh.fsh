@@ -29,6 +29,18 @@ uniform vec3 AmbientFloor;
 uniform sampler2D Sampler2;
 out vec4 fragColor;
 uniform float FarDebug;
+// meshArt cloud shadows (Fable 11-24 E, cheap): soft patches of 2-4 km over the ground, drifting; FarCloud.w how dark (0 off)
+uniform vec4 FarCloud;
+in vec2 worldXZ;
+float cloudHash(vec2 c) {
+    c = mod(c, 64.0);
+    return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+}
+float cloudValue(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 void main() {
     // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)
     bool water = vertexColor.a < 0.5;
@@ -108,6 +120,10 @@ void main() {
             // (round 4: by the angle alone, as the sky's reflection is: r2's fading it out near left a dark blue strip under the
             // horizon looking level from low, 43% step; looking down the near sea stays its own blue)
             g = mix(g, FarHazeColor, pow(1.0 - max(dot(v, normalize(upV)), 0.0), 8.0));
+        }
+        if (FarCloud.w > 0.0) {
+            float n = 0.65 * cloudValue(worldXZ / 3000.0) + 0.35 * cloudValue(worldXZ / 1300.0 + vec2(17.0, 5.0));
+            g *= 1.0 - FarCloud.w * smoothstep(0.52, 0.75, n);
         }
         // (round 3, Fable: sunlit near ground warm, the far cold: a little warmth that the air takes away)
         g *= mix(vec3(1.0), vec3(1.07, 1.0, 0.93), T);
