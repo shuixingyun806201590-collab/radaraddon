@@ -52,6 +52,7 @@ for kv in $SCFG; do k=${kv%%=*}; v=${kv#*=}
   if [ -f $C ]; then if grep -qE "^\s*$k = " $C; then sed -i -E "s/^(\s*)$k = .*/\1$k = $v/" $C; else sed -i "s/^\[server\]/[server]\n\t$k = $v/" $C; fi; fi
 done
 rm -f $G/fm.log
+echo "load at start: $(cat /proc/loadavg)"
 T0=$(date +%s)
 export EXTRA_JVM="-Dfm.on=true -Dfm.tag=$TAG $EXTRA_PROPS"
 (cd $G && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${RUN_TIMEOUT:-900} xvfb-run -a -s "-screen 0 1280x720x24" bash $B/launch-dh.sh > $OUT/out.txt 2>&1)
