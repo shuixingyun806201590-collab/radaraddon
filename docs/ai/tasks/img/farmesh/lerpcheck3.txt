@@ -1,0 +1,7 @@
+FAR-MESH climate grid check 3 (fm-art48d = 03354f726 + bench: corners' exact biomes, a cell whose corners agree takes it, else every sample exactly; lattice <= 16 blocks; meshClimateLerp=true, meshClimateCheck=true, meshDiskCacheMB=0). CPU with the check on: 14.0 / 14.1 / 14.8 ms a tile (ice / T1 / M).
+
+place  t0                         t1                         t2                         all              asks at samples a tile
+ice    99.44% (183213/184240)     99.54% (150910/151600)     98.85% (164831/166745)     99.28%           586
+T1     99.69% (119730/120105)     99.69% (87855/88132)       99.95% (95736/95783)       99.77%           514
+M      - (no new t0)              99.80% (153018/153325)     99.96% (133262/133310)     99.88%           512
+Gate (every tier >= 99%): not met (ice t2 98.85%); stage8 not run.

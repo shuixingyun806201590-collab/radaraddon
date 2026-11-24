@@ -1,0 +1,5 @@
+
+disk cache D (fm-art48d, meshDiskCacheMB=1024, T1 h150):
+diskd1 (fresh world): tiles full after 16 s (1101 of 1101); disk cache 0 hits, 1868 misses, 2730 tiles in 88 files written, 0 stale files, 0 dropped
+diskd2 (same world, KEEPWORLD): tiles full after 16 s; disk cache 0 hits, 1868 misses, 2730 tiles in 88 files written, 42 stale files, 0 dropped
+folder size: not measured (the next run's fresh world copy removed it)
