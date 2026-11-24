@@ -92,18 +92,21 @@ def el(name, a, b, tex):
 # v8 (user 11-24, with an M256 photo and a GDLS render: "还是丑的要死"): the breech ring as on the real gun - a dark block
 # about twice the barrel, the bore in its upper half, a U-shaped loading notch cut into the upper rear, a vertical slot
 # the wedge drops down through, a small lug on the side. Faces take fixed plain regions of CBC: Modern Warfare's steel
-# medium-breech sheet (64 x 32 px; uv in 1/16 of the sheet: 1 u = 4 px across, 1 v = 2 px down).
+# medium-breech sheet. v9 (user 11-24 "你这贴图丑的没边了": v8 stretched sheet patches over faces of other sizes): every
+# face now has its own cell in tank_gun_breech.png at one texel per model pixel - cut 1:1 (tiled, never stretched)
+# from that sheet's plain dark steel / wedge stripes, then finished as CBC draws its parts: 1 px dark outline, a lighter
+# bevel ring inside it, lit top faces; the chamber face gets a framed bore drawn in.
 MB = "#mb"
-UV_DARK = [0.5, 0.5, 3.5, 6.5]      # px 2..14 x 1..13: plain dark steel
-UV_LIT = [4.5, 1, 7.5, 5]           # px 18..30 x 2..10: the lit band (top faces)
-UV_CHAMBER = [8, 0, 11.5, 7]        # px 32..46 x 0..14: framed chamber mouth
-UV_STRIPE = [7.5, 8, 10.25, 12.5]   # px 30..41 x 16..25: the striped wedge
+UV_DARK, UV_LIT, UV_CHAMBER, UV_STRIPE = "dark", "lit", "chamber", "stripe"   # face roles (v9: pixel-exact atlas)
+
+
+ROLE_UV = {}   # filled by build_atlas: role name -> marker; faces carry roles until the atlas is packed
 
 
 def box(name, a, b, faces):
-    """faces: {face: uv region} on the sheet; faces left out are not drawn."""
+    """faces: {face: role} ('dark' / 'lit' / 'chamber' / 'stripe'); each face gets its own pixel-exact atlas cell."""
     return {"name": name, "from": list(a), "to": list(b),
-            "faces": {d: {"texture": MB, "uv": uv} for d, uv in faces.items()}}
+            "faces": {d: {"texture": MB, "role": role} for d, role in faces.items()}}
 
 
 def solid(name, a, b, skip=()):
@@ -149,11 +152,93 @@ def swap_xz(e):
             "faces": {m[d]: dict(f) for d, f in e["faces"].items()}}
 
 
+ATLAS = 256   # px; uv unit = ATLAS / 16 px
+# the ring is one forged block: its sub-boxes draw an outline only on the block's own outer edges, not on the seams
+RING_PARTS = {"front", "cheek_left", "cheek_right", "bridge", "rear_low", "horn_left", "horn_right"}
+RING_BOUNDS = {"x": (2, 14), "y": (5, 16), "z": (0, 14)}
+# face -> (u axis, u grows with the coordinate?, v axis, v grows with the coordinate?) (Minecraft's own face UVs)
+FACE_AXES = {"up": ("x", True, "z", True), "down": ("x", True, "z", False), "north": ("x", False, "y", False),
+             "south": ("x", True, "y", False), "west": ("z", True, "y", False), "east": ("z", False, "y", False)}
+
+
+def build_atlas(models, mw):
+    """Packs one cell per face (size = the face in model px) into tank_gun_breech.png and writes each face's uv."""
+    from PIL import Image
+    src = Image.open(mw / "assets/cbcmodernwarfare/textures/block/mediumcannon/steel_medium_breech.png").convert("RGBA")
+    dark = src.crop((2, 1, 14, 13))      # plain dark steel, 12 x 12
+    stripe = src.crop((30, 16, 41, 25))  # the striped breechblock, 11 x 9
+    out = Image.new("RGBA", (ATLAS, ATLAS), (0, 0, 0, 0))
+    k = ATLAS / 16.0
+    x = y = row = 0
+    cells = {}
+
+    def shade(c, f):
+        return tuple(max(0, min(255, int(v * f))) for v in c[:3]) + (255,)
+
+    def cell(w, h, role, seed, edges=(True, True, True, True)):
+        """edges: outline on (u min, u max, v min, v max) of the cell."""
+        nonlocal x, y, row
+        if x + w > ATLAS:
+            x, y, row = 0, y + row, 0
+        cx, cy = x, y
+        x += w
+        row = max(row, h)
+        tile = stripe if role == "stripe" else dark
+        for j in range(h):
+            for i in range(w):
+                c = tile.getpixel(((i + seed * 3) % tile.width, (j + seed) % tile.height))
+                if role == "lit":
+                    c = shade(c, 1.22)
+                edge = (i == 0 and edges[0]) or (i == w - 1 and edges[1]) or (j == 0 and edges[2]) or (j == h - 1 and edges[3])
+                inner = ((i == 1 and edges[0]) or (i == w - 2 and edges[1]) or (j == 1 and edges[2]) or (j == h - 2 and edges[3])) and not edge
+                if edge:
+                    c = shade(c, 0.45)
+                elif inner and w > 3 and h > 3:
+                    c = shade(c, 1.18)
+                if role == "chamber":
+                    dx, dy = i - (w - 1) / 2, j - (h - 1) / 2
+                    r = max(abs(dx), abs(dy))
+                    if r < 2.6:
+                        c = (14, 15, 17, 255)                    # the bore
+                    elif r < 3.6:
+                        c = shade(dark.getpixel((5, 5)), 1.6)    # the bright chamber ring
+                    elif r < 4.4:
+                        c = shade(dark.getpixel((5, 5)), 0.5)
+                out.putpixel((cx + i, cy + j), c)
+        return [cx / k, cy / k, (cx + w) / k, (cy + h) / k]
+
+    n = 0
+    for m in models:
+        for e in m["elements"]:
+            a, b = e["from"], e["to"]
+            size = {"x": abs(b[0] - a[0]), "y": abs(b[1] - a[1]), "z": abs(b[2] - a[2])}
+            for d, f in e["faces"].items():
+                role = f.pop("role")
+                u, up, v, vp = FACE_AXES[d]
+                w, h = max(1, round(size[u])), max(1, round(size[v]))
+                lo = {ax: min(a["xyz".index(ax)], b["xyz".index(ax)]) for ax in "xyz"}
+                hi = {ax: max(a["xyz".index(ax)], b["xyz".index(ax)]) for ax in "xyz"}
+
+                def outer(ax, val):
+                    return e["name"] not in RING_PARTS or val in RING_BOUNDS[ax]
+                umin, umax = (lo[u], hi[u]) if up else (hi[u], lo[u])
+                vmin, vmax = (lo[v], hi[v]) if vp else (hi[v], lo[v])
+                edges = (outer(u, umin), outer(u, umax), outer(v, vmin), outer(v, vmax))
+                key = (w, h, role, n % 4, edges)
+                if key not in cells:
+                    cells[key] = cell(w, h, role, n % 4, edges)
+                f["uv"] = cells[key]
+                n += 1
+    out.save(RES / "textures/block/tank_gun/tank_gun_breech.png")
+    return len(cells)
+
+
 def breech_model(elements):
-    return {"credit": "TKG-1 M256-style breech, own geometry on CBC: Modern Warfare's steel medium-breech texture "
-                      "(CC BY-NC-SA, see textures/block/tank_gun/cbcms/ATTRIBUTION.md)",
+    return {"credit": "TKG-1 M256-style breech, own geometry; texture cut 1:1 from CBC: Modern Warfare's steel medium "
+                      "breech (CC BY-NC-SA, see textures/block/tank_gun/cbcms/ATTRIBUTION.md)",
             "parent": "minecraft:block/block", "render_type": "minecraft:cutout",
-            "textures": {"mb": OURS + "steel_medium_breech", "particle": OURS + "steel_medium_breech"}, "elements": elements}
+            "textures": {"mb": "radaraddon:block/tank_gun/tank_gun_breech", "particle": "radaraddon:block/tank_gun/tank_gun_breech"},
+            "elements": elements}
 
 
 def round_model(mw):
@@ -202,6 +287,7 @@ def main():
     out["block/tank_apfsds_round"] = round_model(mw)
     out["item/tank_gun_barrel"] = {"parent": "radaraddon:block/tank_gun_barrel_sleeve"}
     out["item/tank_apfsds_round"] = {"parent": "radaraddon:block/tank_apfsds_round"}
+    print("breech atlas cells", build_atlas([out[k] for k in ("block/tank_gun_breech", "block/tank_gun_breechblock", "item/tank_gun_breech")], mw))
     for path, m in out.items():
         p = RES / "models" / (path + ".json")
         p.parent.mkdir(parents=True, exist_ok=True)
