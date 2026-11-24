@@ -42,7 +42,29 @@ public final class DhGroundMaker {
 	/** By place (the edge of a tile is the next tile's inside: a third of all heights are asked twice). */
 	private final ConcurrentHashMap<Long, Short> heights = new ConcurrentHashMap<>();
 
+	/** How heights are had: the rough guess alone; the final density near the sea only (meshFinalDensityCoast); the final density everywhere (meshFinalDensity). */
+	public static final int HEIGHTS_ROUGH = 0, HEIGHTS_COAST = 1, HEIGHTS_FINAL = 2;
+	/** Blocks about the sea within which (by the rough guess) HEIGHTS_COAST asks the final density. */
+	public static final int COAST_BAND = 24;
+	private final int heightsBy;
+
+	/** The configured way (DhGroundConfig). */
+	public static int heightsConfigured() {
+		return DhGroundConfig.meshFinalDensity() ? HEIGHTS_FINAL : DhGroundConfig.meshFinalDensityCoast() ? HEIGHTS_COAST : HEIGHTS_ROUGH;
+	}
+
 	private DhGroundMaker(ServerLevel level, NoiseBasedChunkGenerator generator) {
+		this(level, generator, heightsConfigured());
+	}
+
+	private DhGroundMaker(ServerLevel level, NoiseBasedChunkGenerator generator, int heightsBy) {
+		this(level, generator, heightsBy, CACHE_BITS);
+	}
+
+	private DhGroundMaker(ServerLevel level, NoiseBasedChunkGenerator generator, int heightsBy, int cacheBits) {
+		this.heightsBy = heightsBy;
+		this.cacheBits = cacheBits;
+		this.biomeCache = new java.util.concurrent.atomic.AtomicLongArray(1 << cacheBits);
 		this.generator = generator;
 		this.random = level.getChunkSource().randomState();
 		// (its two-dimensional parts once a column, not once a height: DhGroundColumnCache; the same values)
@@ -55,7 +77,7 @@ public final class DhGroundMaker {
 		this.density = DhGroundColumnCache.wrap(plain, level.getMinBuildHeight(), level.getMaxBuildHeight());
 		// (Fable 11-24: the final density has caves and aquifers, not one way along y: never halved; looked down from over the
 		// rough guess, see ground)
-		this.finalPlain = DhGroundConfig.meshFinalDensity() ? random.router().finalDensity() : null;
+		this.finalPlain = heightsBy != HEIGHTS_ROUGH ? random.router().finalDensity() : null;
 		this.finalCached = finalPlain == null ? null : DhGroundColumnCache.wrap(finalPlain, level.getMinBuildHeight(), level.getMaxBuildHeight());
 		this.biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
 		net.minecraft.world.level.biome.Climate.Sampler s = random.sampler();
@@ -88,6 +110,22 @@ public final class DhGroundMaker {
 	public static DhGroundMaker of(ServerLevel level) {
 		if (level.dimensionType().hasCeiling()) return null;
 		return level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator g ? new DhGroundMaker(level, g) : null;
+	}
+
+	/** The same with the heights had a given way (HEIGHTS_*; the bench compares them). */
+	public static DhGroundMaker of(ServerLevel level, int heightsBy) {
+		if (level.dimensionType().hasCeiling()) return null;
+		return level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator g ? new DhGroundMaker(level, g, heightsBy) : null;
+	}
+
+	/** The bench: heights had a given way, a biome cache of 2^cacheBits. */
+	static DhGroundMaker of(ServerLevel level, int heightsBy, int cacheBits) {
+		return level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator g ? new DhGroundMaker(level, g, heightsBy, cacheBits) : null;
+	}
+
+	/** The final density looked down at this column, by its rough guess? */
+	private boolean finer(int rough) {
+		return finalCached != null && rough != DhGroundTile.NONE && (heightsBy == HEIGHTS_FINAL || Math.abs(rough - sea) <= COAST_BAND);
 	}
 
 	public DhGroundTile make(int tx, int tz) {
@@ -256,16 +294,25 @@ public final class DhGroundMaker {
 	 * a cell: 48 bits of the key's hash, 16 of the biome). From tier 5 up the height asked at is the sea's, the same for
 	 * every such tile (a sample 64 blocks and more: the ground's height hardly changes the biome; more asks met again).
 	 */
-	private static final int CACHE_BITS = 18;
-	private final java.util.concurrent.atomic.AtomicLongArray biomeCache = new java.util.concurrent.atomic.AtomicLongArray(1 << CACHE_BITS);
+	static final int CACHE_BITS = 18;
+	/** The cache's size (bits); the bench tries others (cacheBits). */
+	private final int cacheBits;
+	private final java.util.concurrent.atomic.AtomicLongArray biomeCache;
 	public static final java.util.concurrent.atomic.AtomicLong CACHE_HITS = new java.util.concurrent.atomic.AtomicLong(), CACHE_MISSES = new java.util.concurrent.atomic.AtomicLong();
+
+	/** The bench: told of each miss (null: nobody). */
+	interface Miss {
+		void missed(int qx, int qy, int qz);
+	}
+
+	static volatile Miss missed;
 
 	private int cachedBiome(int qx, int qy, int qz) {
 		long h = (qx * 0x9E3779B97F4A7C15L) ^ (qz * 0xC2B2AE3D27D4EB4FL) ^ (qy * 0x165667B19E3779F9L);
 		h ^= h >>> 29;
 		h *= 0xBF58476D1CE4E5B9L;
 		h ^= h >>> 32;
-		int at = (int) (h & ((1 << CACHE_BITS) - 1));
+		int at = (int) (h & ((1 << cacheBits) - 1));
 		long tag = h >>> 16 << 16;
 		long cell = biomeCache.get(at);
 		if (cell != 0 && (cell & ~0xFFFFL) == tag) {
@@ -273,6 +320,8 @@ public final class DhGroundMaker {
 			return (int) (cell & 0xFFFF);
 		}
 		CACHE_MISSES.incrementAndGet();
+		Miss m = missed;
+		if (m != null) m.missed(qx, qy, qz);
 		int id = biomes.getId(generator.getBiomeSource().getNoiseBiome(qx, qy, qz, climate).value());
 		if (id >= 0 && id < 0xFFFF) biomeCache.lazySet(at, tag | id);
 		return id;
@@ -354,11 +403,11 @@ public final class DhGroundMaker {
 		Short was = heights.get(key);
 		if (was != null) return was;
 		int lo = search(density, x, z);
-		if (finalCached != null && lo != DhGroundTile.NONE) lo = scan(finalCached, x, z, lo);
+		if (finer(lo)) lo = scan(finalCached, x, z, lo);
 		if (DhGroundConfig.verifyColumnCache()) {
 			COLUMNS_CHECKED.incrementAndGet();
 			int direct = search(plain, x, z);
-			if (finalPlain != null && direct != DhGroundTile.NONE) direct = scan(finalPlain, x, z, direct);
+			if (finer(direct)) direct = scan(finalPlain, x, z, direct);
 			if (direct != lo) {
 				COLUMNS_DIFFERENT.incrementAndGet();
 				TILE_DIFFERS.get()[0] = true;

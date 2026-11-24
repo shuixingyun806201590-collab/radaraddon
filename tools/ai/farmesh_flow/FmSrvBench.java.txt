@@ -1,0 +1,230 @@
+package com.yourname.radaraddon.dhground;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * FAR-MESH server bench (feat/farmesh-srv-throughput; a test mod only, not in src/): on a dedicated server's start, with the
+ * real DhGroundMaker against the real generator (seed as the server has it), then the server stops.
+ * <ol>
+ * <li>COAST: tier-0 tiles where land meets the sea (found on a grid about 0, 0 by the generator's own column heights); a tile
+ * each height way (rough guess, coast band, final density everywhere); every column of it: the generator's top
+ * (getBaseHeight OCEAN_FLOOR_WG, minus one) against the mesh's height there (DhGroundColours.height, the triangles drawn);
+ * land or sea each; the shore's horizontal shift (each shore column of one to the nearest of the other, both ways); land
+ * drawn as sea; the height error on the shore.</li>
+ * <li>COST: the tiles of a flight in the order the flow bench's tile threads took them (-Dfmb.seq), each way: the tile
+ * thread's CPU a tile (mean, p95), coloured, a fresh maker each way.</li>
+ * <li>BIOME: the same flight, biome cache hits and misses with 2^18 (as it is) and 2^20, 2^22 cells; misses split into a
+ * column seen before at another height and one never seen.</li>
+ * </ol>
+ * Lines "FMB ..." in the server log and in -Dfmb.out.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class FmSrvBench {
+	static final StringBuilder OUT = new StringBuilder();
+	static final java.lang.management.ThreadMXBean CPU = java.lang.management.ManagementFactory.getThreadMXBean();
+
+	static void say(String s) {
+		System.out.println(s);
+		OUT.append(s).append('\n');
+	}
+
+	@SubscribeEvent
+	public static void started(ServerStartedEvent e) {
+		MinecraftServer server = e.getServer();
+		ServerLevel level = server.overworld();
+		try {
+			if (!Boolean.getBoolean("fmb.nocoast")) coast(level);
+			String seq = System.getProperty("fmb.seq");
+			if (seq != null) {
+				long[] keys = read(Path.of(seq), Integer.getInteger("fmb.n", 3000));
+				cost(level, keys);
+				biome(level, keys);
+			}
+		} catch (Throwable t) {
+			say("FMB FAILED " + t);
+			t.printStackTrace();
+		}
+		try {
+			Files.writeString(Path.of(System.getProperty("fmb.out", "fmb.txt")), OUT);
+		} catch (java.io.IOException x) {
+			x.printStackTrace();
+		}
+		say("FMB DONE");
+		server.halt(false);
+	}
+
+	static long[] read(Path p, int most) throws java.io.IOException {
+		List<String> lines = Files.readAllLines(p);
+		long[] k = new long[Math.min(most, lines.size())];
+		for (int i = 0; i < k.length; i++) {
+			String[] f = lines.get(i).trim().split(" ");
+			k[i] = DhGroundTile.key(Integer.parseInt(f[0]), Integer.parseInt(f[1]), Integer.parseInt(f[2]));
+		}
+		return k;
+	}
+
+	static final String[] WAYS = {"rough", "coast", "final"};
+
+	static int truth(ServerLevel level, int x, int z) {
+		var gen = level.getChunkSource().getGenerator();
+		return gen.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, level.getChunkSource().randomState()) - 1;
+	}
+
+	// ---------------- COAST ----------------
+	static void coast(ServerLevel level) {
+		int sea = level.getChunkSource().getGenerator().getSeaLevel(), want = Integer.getInteger("fmb.coastTiles", 40);
+		int size = DhGroundTile.size(0), cell = DhGroundTile.cell(0);
+		List<int[]> tiles = new ArrayList<>();
+		long t0 = System.nanoTime();
+		// (a spiral of tiles 3 apart about 0, 0: one with land and sea among 8 x 8 of its columns is a shore tile)
+		outer:
+		for (int r = 0; r < 120; r++) for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) {
+			if (Math.max(Math.abs(i), Math.abs(j)) != r) continue;
+			int tx = i * 3, tz = j * 3, land = 0;
+			for (int a = 0; a < 8; a++) for (int b = 0; b < 8; b++) if (truth(level, tx * size + a * 8 + 4, tz * size + b * 8 + 4) >= sea) land++;
+			if (land >= 6 && land <= 58) {
+				tiles.add(new int[] {tx, tz});
+				if (tiles.size() >= want) break outer;
+			}
+		}
+		say(String.format(Locale.ROOT, "FMB COAST found %d shore tiles in %.1f s", tiles.size(), (System.nanoTime() - t0) / 1e9));
+		DhGroundMaker[] makers = new DhGroundMaker[3];
+		for (int w = 0; w < 3; w++) makers[w] = DhGroundMaker.of(level, w);
+		List<List<Double>> shift = new ArrayList<>(), shoreErr = new ArrayList<>();
+		long[] landAsSea = new long[3], seaAsLand = new long[3], land = new long[3], seaN = new long[3], cpu = new long[3];
+		for (int w = 0; w < 3; w++) {
+			shift.add(new ArrayList<>());
+			shoreErr.add(new ArrayList<>());
+		}
+		for (int[] tt : tiles) {
+			int tx = tt[0], tz = tt[1], x0 = tx * size, z0 = tz * size;
+			boolean[] real = new boolean[size * size];
+			int[] top = new int[size * size];
+			for (int a = 0; a < size; a++) for (int b = 0; b < size; b++) {
+				top[a * size + b] = truth(level, x0 + a, z0 + b);
+				real[a * size + b] = top[a * size + b] >= sea;
+			}
+			List<int[]> realShore = shore(real, size);
+			for (int w = 0; w < 3; w++) {
+				long c0 = CPU.getCurrentThreadCpuTime();
+				DhGroundTile t = makers[w].make(0, tx, tz, true);
+				cpu[w] += CPU.getCurrentThreadCpuTime() - c0;
+				boolean[] drawn = new boolean[size * size];
+				double[] h = new double[size * size];
+				for (int a = 0; a < size; a++) for (int b = 0; b < size; b++) {
+					h[a * size + b] = DhGroundColours.height(t, (a + 0.5) / cell, (b + 0.5) / cell);
+					drawn[a * size + b] = !DhGroundColours.water(h[a * size + b], sea);
+					boolean r = real[a * size + b];
+					if (r) land[w]++;
+					else seaN[w]++;
+					if (r && !drawn[a * size + b]) landAsSea[w]++;
+					if (!r && drawn[a * size + b]) seaAsLand[w]++;
+				}
+				List<int[]> drawnShore = shore(drawn, size);
+				for (int[] p : drawnShore) shift.get(w).add(nearest(p, realShore));
+				for (int[] p : realShore) {
+					shift.get(w).add(nearest(p, drawnShore));
+					shoreErr.get(w).add(h[p[0] * size + p[1]] - top[p[0] * size + p[1]]);
+				}
+			}
+		}
+		for (int w = 0; w < 3; w++) {
+			say(String.format(Locale.ROOT, "FMB COAST %s shore shift (blocks) median %.1f p95 %.1f mean %.2f (n %d); land drawn as sea %.1f%%, sea drawn as land %.1f%%; shore height error mean %+.1f p95|.| %.1f; CPU a shore tile %.2f ms",
+				WAYS[w], pct(shift.get(w), 0.5), pct(shift.get(w), 0.95), mean(shift.get(w)), shift.get(w).size(), 100.0 * landAsSea[w] / Math.max(1, land[w]), 100.0 * seaAsLand[w] / Math.max(1, seaN[w]),
+				mean(shoreErr.get(w)), pctAbs(shoreErr.get(w), 0.95), cpu[w] / 1e6 / Math.max(1, tiles.size())));
+		}
+	}
+
+	/** Columns (inside the tile) with a side neighbour of the other kind. */
+	static List<int[]> shore(boolean[] land, int n) {
+		List<int[]> out = new ArrayList<>();
+		for (int a = 0; a < n; a++) for (int b = 0; b < n; b++) {
+			boolean v = land[a * n + b];
+			if (a > 0 && land[(a - 1) * n + b] != v || a < n - 1 && land[(a + 1) * n + b] != v || b > 0 && land[a * n + b - 1] != v || b < n - 1 && land[a * n + b + 1] != v) out.add(new int[] {a, b});
+		}
+		return out;
+	}
+
+	/** To the nearest of `of` (blocks); none: the tile's side (a shore drawn where there is none, or none drawn). */
+	static double nearest(int[] p, List<int[]> of) {
+		double best = DhGroundTile.size(0);
+		for (int[] q : of) best = Math.min(best, Math.hypot(p[0] - q[0], p[1] - q[1]));
+		return best;
+	}
+
+	// ---------------- COST ----------------
+	static void cost(ServerLevel level, long[] keys) {
+		for (int w = 0; w < 3; w++) {
+			DhGroundMaker m = DhGroundMaker.of(level, w);
+			// (warm-up: the first 50 tiles not counted, the JIT)
+			for (int i = 0; i < Math.min(50, keys.length); i++) m.make(DhGroundTile.keyTier(keys[i]), DhGroundTile.keyX(keys[i]), DhGroundTile.keyZ(keys[i]), true);
+			m = DhGroundMaker.of(level, w);
+			long[] each = new long[keys.length];
+			long[][] byTier = new long[DhGroundTile.TIERS][2];
+			for (int i = 0; i < keys.length; i++) {
+				long c0 = CPU.getCurrentThreadCpuTime();
+				int t = DhGroundTile.keyTier(keys[i]);
+				m.make(t, DhGroundTile.keyX(keys[i]), DhGroundTile.keyZ(keys[i]), true);
+				each[i] = CPU.getCurrentThreadCpuTime() - c0;
+				byTier[t][0] += each[i];
+				byTier[t][1]++;
+			}
+			long[] s = each.clone();
+			Arrays.sort(s);
+			StringBuilder tiers = new StringBuilder();
+			for (int t = 0; t < byTier.length; t++) if (byTier[t][1] > 0) tiers.append(String.format(Locale.ROOT, " t%d %.2f(%d)", t, byTier[t][0] / 1e6 / byTier[t][1], byTier[t][1]));
+			say(String.format(Locale.ROOT, "FMB COST %s %d tiles: CPU a tile mean %.2f ms, median %.2f, p95 %.2f; by tier:%s", WAYS[w], keys.length, Arrays.stream(each).average().orElse(0) / 1e6, s[s.length / 2] / 1e6, s[(int) (s.length * 0.95)] / 1e6, tiers));
+		}
+	}
+
+	// ---------------- BIOME ----------------
+	static void biome(ServerLevel level, long[] keys) {
+		for (int bits : new int[] {18, 20, 22}) {
+			DhGroundMaker m = DhGroundMaker.of(level, DhGroundMaker.HEIGHTS_ROUGH, bits);
+			Map<Long, Set<Integer>> seen = new HashMap<>();
+			long[] split = new long[2];
+			DhGroundMaker.missed = (qx, qy, qz) -> {
+				Set<Integer> ys = seen.computeIfAbsent((long) qx << 32 | (qz & 0xFFFFFFFFL), k -> new HashSet<>());
+				split[ys.isEmpty() ? 1 : 0]++;
+				ys.add(qy);
+			};
+			long h0 = DhGroundMaker.CACHE_HITS.get(), m0 = DhGroundMaker.CACHE_MISSES.get(), c0 = CPU.getCurrentThreadCpuTime();
+			for (long k : keys) m.make(DhGroundTile.keyTier(k), DhGroundTile.keyX(k), DhGroundTile.keyZ(k), true);
+			long hits = DhGroundMaker.CACHE_HITS.get() - h0, misses = DhGroundMaker.CACHE_MISSES.get() - m0;
+			DhGroundMaker.missed = null;
+			say(String.format(Locale.ROOT, "FMB BIOME cache 2^%d (%d MB): hits %d misses %d (%.1f%% hit); misses at a column seen before at another height %d, at a new column %d; CPU a tile %.2f ms",
+				bits, (8L << bits) >> 20, hits, misses, 100.0 * hits / Math.max(1, hits + misses), split[0], split[1], (CPU.getCurrentThreadCpuTime() - c0) / 1e6 / keys.length));
+		}
+	}
+
+	static double pct(List<Double> v, double p) {
+		if (v.isEmpty()) return Double.NaN;
+		double[] a = v.stream().mapToDouble(Double::doubleValue).sorted().toArray();
+		return a[Math.min(a.length - 1, (int) (a.length * p))];
+	}
+
+	static double pctAbs(List<Double> v, double p) {
+		if (v.isEmpty()) return Double.NaN;
+		double[] a = v.stream().mapToDouble(d -> Math.abs(d)).sorted().toArray();
+		return a[Math.min(a.length - 1, (int) (a.length * p))];
+	}
+
+	static double mean(List<Double> v) {
+		return v.stream().mapToDouble(Double::doubleValue).average().orElse(Double.NaN);
+	}
+}
