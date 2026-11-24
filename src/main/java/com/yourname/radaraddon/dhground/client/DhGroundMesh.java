@@ -486,10 +486,12 @@ public final class DhGroundMesh {
 			else DhGroundMeshColours.bind(t, low() && t <= from + 2);
 			for (DhGroundMeshPart part : LIVE[t]) {
 				part.buffer.bind();
-				part.buffer.drawWithShader(mv, proj, shader);
+				if (afterPack) DhGroundMeshAfterPack.draw(part.buffer, mv, proj, shader);
+				else part.buffer.drawWithShader(mv, proj, shader);
 				drawn++;
 			}
 		}
+		if (afterPack) DhGroundMeshAfterPack.afterTiles(drawn);
 		VertexBuffer.unbind();
 		draws = drawn;
 		if (afterPack) {

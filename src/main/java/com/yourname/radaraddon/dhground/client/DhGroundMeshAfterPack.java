@@ -138,6 +138,8 @@ public final class DhGroundMeshAfterPack {
 
 	// ---- 2. AFTER_LEVEL: our frame buffer bound for the mesh
 	private static final int[] SAVED = new int[8];
+	private static int savedDepthFunc;
+	private static final ByteBuffer SAVED_MASK = BufferUtils.createByteBuffer(16);
 	private static final float[] CLEAR = new float[4];
 
 	/** Binds our frame buffer (made or resized to the main target's size), cleared. False: nothing to draw into (then end() is not called). */
@@ -193,7 +195,14 @@ public final class DhGroundMeshAfterPack {
 			GL11.glClearColor(CLEAR[0], CLEAR[1], CLEAR[2], CLEAR[3]);
 			if (scissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
 			GL11.glDepthMask(depthMask);
-			GL11.glColorMask(cm.get(0) != 0, cm.get(1) != 0, cm.get(2) != 0, cm.get(3) != 0);
+			// (the mesh is drawn with the usual depth test and all colours written, whatever the pack left: put back in end())
+			savedDepthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+			SAVED_MASK.clear();
+			SAVED_MASK.put(cm.get(0)).put(cm.get(1)).put(cm.get(2)).put(cm.get(3)).flip();
+			GL11.glDepthFunc(GL11.GL_LEQUAL);
+			// (through RenderSystem, so its cached mask agrees: Iris's write lock puts back what is cached at apply())
+			com.mojang.blaze3d.systems.RenderSystem.colorMask(true, true, true, true);
+			if (frames % DIAG_EVERY == 0) RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH with the pack: at AFTER_LEVEL depth func 0x{}, colour mask {}{}{}{}, viewport {} {} {} {}", Integer.toHexString(savedDepthFunc), cm.get(0), cm.get(1), cm.get(2), cm.get(3), SAVED[2], SAVED[3], SAVED[4], SAVED[5]);
 			return true;
 		} finally {
 			GL13.glActiveTexture(GL13.GL_TEXTURE0);
@@ -203,6 +212,8 @@ public final class DhGroundMeshAfterPack {
 	}
 
 	private static void restoreTargets() {
+		GL11.glDepthFunc(savedDepthFunc == 0 ? GL11.GL_LEQUAL : savedDepthFunc);
+		if (SAVED_MASK.remaining() == 4) com.mojang.blaze3d.systems.RenderSystem.colorMask(SAVED_MASK.get(0) != 0, SAVED_MASK.get(1) != 0, SAVED_MASK.get(2) != 0, SAVED_MASK.get(3) != 0);
 		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, SAVED[0]);
 		GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, SAVED[1]);
 		GL11.glViewport(SAVED[2], SAVED[3], SAVED[4], SAVED[5]);
@@ -235,6 +246,11 @@ public final class DhGroundMeshAfterPack {
 			// (blend reads the picture: a copy of it, not the target drawn into)
 			if (mode == 2) copyPicture(main);
 			dh = dhDepth();
+			long now = System.nanoTime();
+			if (now - lastDiagAt > 4_000_000_000L) {
+				lastDiagAt = now;
+				diag(dh);
+			}
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
 			GL11.glViewport(0, 0, main.width, main.height);
 			GL11.glDisable(GL11.GL_BLEND);
@@ -281,14 +297,94 @@ public final class DhGroundMeshAfterPack {
 				GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex[u]);
 			}
 			GL13.glActiveTexture(active);
-			restoreTargets();
 			set(GL11.GL_BLEND, blend);
 			set(GL11.GL_DEPTH_TEST, depth);
 			set(GL11.GL_CULL_FACE, cull);
 			set(GL11.GL_SCISSOR_TEST, scissor);
 			GL11.glDepthMask(depthMask);
-			GL11.glColorMask(cm.get(0) != 0, cm.get(1) != 0, cm.get(2) != 0, cm.get(3) != 0);
+			// (frame buffers, viewport, depth func and the pack's colour mask as found at begin())
+			restoreTargets();
 		}
+	}
+
+	private static final int DIAG_EVERY = 120;
+	private static long lastDiagAt;
+	private static int tilesDrawn, fboAfterTiles;
+
+	/** Right after the tiles are drawn: how many parts, and the frame buffer bound then (ours, unless something rebound it). */
+	static void afterTiles(int drawn) {
+		tilesDrawn = drawn;
+		fboAfterTiles = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+	}
+	static String lastDiag = "-";
+
+	/** Evidence (every DIAG_EVERY frames, in the log and status): shares of the picture the mesh covers, the scene's depth and DH's are far, and all three. */
+	private static void diag(int dh) {
+		int n = w * h;
+		if (n <= 0 || sceneW != w || sceneH != h) return;
+		ByteBuffer col = BufferUtils.createByteBuffer(n * 4);
+		FloatBuffer sc = BufferUtils.createFloatBuffer(n), dd = dh > 0 ? BufferUtils.createFloatBuffer(n) : null;
+		int pack = GL11.glGetInteger(GL30.GL_PIXEL_PACK_BUFFER_BINDING), align = GL11.glGetInteger(GL11.GL_PACK_ALIGNMENT);
+		GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, 0);
+		GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
+		GL13.glActiveTexture(GL13.GL_TEXTURE0);
+		GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
+		GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, col);
+		GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopy);
+		GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, sc);
+		if (dd != null) {
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, dh);
+			int dw = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH), dht = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
+			if (dw == w && dht == h) GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, dd);
+			else dd = null;
+		}
+		GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, pack);
+		GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, align);
+		int mesh = 0, far = 0, dhFar = 0, all = 0;
+		for (int i = 0; i < n; i++) {
+			boolean m = (col.get(i * 4 + 3) & 0xFF) >= 128, s = sc.get(i) >= 0.99999f, d = dd == null || dd.get(i) >= 0.99999f;
+			if (m) mesh++;
+			if (s) far++;
+			if (d) dhFar++;
+			if (m && s && d) all++;
+		}
+		lastDiag = String.format(Locale.ROOT, "parts drawn %d, frame buffer after them %d (ours %d), mesh covers %.1f%%, scene far %.1f%%, DH far %s, all three %.1f%%", tilesDrawn, fboAfterTiles, fbo, 100.0 * mesh / n, 100.0 * far / n, dd == null ? "-" : String.format(Locale.ROOT, "%.1f%%", 100.0 * dhFar / n), 100.0 * all / n);
+		RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH with the pack: {}", lastDiag);
+	}
+
+	// ---- the tiles: Iris locks colour and depth writes for every shader not its own while its pipeline runs
+	// (MixinShaderInstance: DepthColorStorage.disableDepthColor() in apply(), unlocked in clear()); bench spb-diag 11-24:
+	// drawWithShader drew 0 % into our frame buffer. So: apply(), the lock lifted (by reflection), draw, clear().
+	private static java.lang.reflect.Method unlock;
+	private static boolean unlockTried;
+	static String lockWay = "-";
+
+	/** One tile part into our frame buffer (bound): as VertexBuffer.drawWithShader, with Iris's write lock lifted. */
+	static void draw(com.mojang.blaze3d.vertex.VertexBuffer buffer, Matrix4f mv, Matrix4f proj, net.minecraft.client.renderer.ShaderInstance shader) {
+		for (int i = 0; i < 2; i++) shader.setSampler("Sampler" + i, com.mojang.blaze3d.systems.RenderSystem.getShaderTexture(i));
+		if (shader.MODEL_VIEW_MATRIX != null) shader.MODEL_VIEW_MATRIX.set(mv);
+		if (shader.PROJECTION_MATRIX != null) shader.PROJECTION_MATRIX.set(proj);
+		shader.apply();
+		if (!unlockTried) {
+			unlockTried = true;
+			try {
+				unlock = Class.forName("net.irisshaders.iris.gl.blending.DepthColorStorage").getMethod("unlockDepthColor");
+				lockWay = "Iris write lock lifted";
+			} catch (Throwable t) {
+				unlock = null;
+				lockWay = "no Iris write lock found (" + t.getClass().getSimpleName() + ")";
+			}
+		}
+		if (unlock != null) {
+			try {
+				unlock.invoke(null);
+			} catch (Throwable t) {
+				unlock = null;
+				lockWay = "Iris write lock could not be lifted (" + t.getClass().getSimpleName() + ")";
+			}
+		}
+		buffer.draw();
+		shader.clear();
 	}
 
 	/** Nothing was drawn into our frame buffer after begin(): only the bindings put back. */
@@ -389,7 +485,7 @@ public final class DhGroundMeshAfterPack {
 
 	/** For /radar_farmesh status. */
 	static String status() {
-		return String.format(Locale.ROOT, "; with the shader pack: after its composite (clouds %s, depth %s), %d frames, %d depth copies, %d shadow-pass skips%s",
-				DhGroundConfig.meshShaderClouds(), depthWay, frames, copies, shadowSkips, broken ? ", BROKEN (see the log)" : "");
+		return String.format(Locale.ROOT, "; with the shader pack: after its composite (clouds %s, depth %s, %s), %d frames, %d depth copies, %d shadow-pass skips; %s%s",
+				DhGroundConfig.meshShaderClouds(), depthWay, lockWay, frames, copies, shadowSkips, lastDiag, broken ? ", BROKEN (see the log)" : "");
 	}
 }
