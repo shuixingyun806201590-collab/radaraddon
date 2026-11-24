@@ -129,7 +129,7 @@ final class DhGroundMeshSky {
 	}
 
 	/** The most a colour of ours over the sky may be, against the vanilla horizon's (fog's) luminance (user 11-24: white at night). */
-	static final float CAP = 1.15f;
+	static final float CAP = 1.0f;
 
 	/** Colour c (rgb, then strength) scaled down where its luminance is over CAP times `lum` (the vanilla horizon's). */
 	static float[] capped(float[] c, float lum) {

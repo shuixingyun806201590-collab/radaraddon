@@ -74,12 +74,13 @@ public final class DhGroundMesh {
 		if (moon) dir.negate();
 		new Matrix4f(e.getPoseStack().last().pose()).transformDirection(dir).normalize();
 		float h = Math.abs(up), warm = 1f - smoothf(0.0f, 0.4f, h), above = smoothf(-0.05f, 0.12f, moon ? -up : up);
-		float k = moon ? 0.10f * above : 0.55f * above * (0.35f + 0.65f * dry) * (1f - 0.2f * warm);
+		// (sky5 11-24: rock nearly black at dusk with 0.45 of sky light: vanilla's ground is far brighter then; more of the light is the sky's)
+		float k = moon ? 0.10f * above : 0.42f * above * (0.35f + 0.65f * dry) * (1f - 0.2f * warm);
 		shader.safeGetUniform("SunDir").set(dir.x, dir.y, dir.z);
 		if (moon) shader.safeGetUniform("SunColour").set(k * 0.8f, k * 0.9f, k * 1.1f);
 		else shader.safeGetUniform("SunColour").set(k, k * (0.97f - warm * 0.22f), k * (0.92f - warm * 0.40f));
 		float sky = level.getSkyDarken(partial), fogLum = 0.2126f * fog[0] + 0.7152f * fog[1] + 0.0722f * fog[2];
-		float a = 0.45f * sky / Math.max(0.05f, fogLum);
+		float a = (0.25f + 0.40f * sky) / Math.max(0.05f, fogLum);
 		shader.safeGetUniform("FarLight").set(1f, fog[0] * a, fog[1] * a, fog[2] * a);
 	}
 
@@ -104,7 +105,8 @@ public final class DhGroundMesh {
 	private static long frames;
 	/** meshArt round 3 (Fable): the bright band about the horizon, the fog's colour lifted BAND_LIFT times (user 11-24: not toward white), capped. */
 	private static final float[] BAND = new float[3];
-	private static final float BAND_LIFT = 1.15f;
+	/** (sky5 11-24: the band 1.30 times the vanilla horizon at noon and dusk with 1.15 here: the fog colour is already over the vanilla 0-3 degrees; now none) */
+	private static final float BAND_LIFT = 1.0f;
 	/** HAVE's keys, readable from the drawn-tiles thread as they change (Fable 11-23: no copy on the render thread). */
 	private static final Set<Long> HAVE_KEYS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	private static final Map<Long, Long> ASKED = new HashMap<>();
@@ -560,9 +562,9 @@ public final class DhGroundMesh {
 		// (user 11-24, night at 706: still a white band over a black sky: "toward white" lifts a near black fog to grey. Now by the
 		// fog's own colour, multiplied: the haze 6% brighter (a little bluer), the band BAND_LIFT; both never over
 		// DhGroundMeshSky.CAP times the vanilla horizon's luminance; and by the weather as before)
-		HAZE[0] = fog[0] * (1 + 0.06f * dry);
-		HAZE[1] = fog[1] * (1 + 0.06f * dry);
-		HAZE[2] = fog[2] * (1 + 0.06f * dry) * (1 + 0.05f * dry);
+		HAZE[0] = fog[0];
+		HAZE[1] = fog[1];
+		HAZE[2] = fog[2] * (1 + 0.04f * dry);
 		for (int i = 0; i < 3; i++) BAND[i] = fog[i] * (1 + (BAND_LIFT - 1) * dry);
 		float fogLum = 0.2126f * fog[0] + 0.7152f * fog[1] + 0.0722f * fog[2];
 		float[] hz = DhGroundMeshSky.capped(new float[] {HAZE[0], HAZE[1], HAZE[2], 1}, fogLum), bd = DhGroundMeshSky.capped(new float[] {BAND[0], BAND[1], BAND[2], 1}, fogLum);
