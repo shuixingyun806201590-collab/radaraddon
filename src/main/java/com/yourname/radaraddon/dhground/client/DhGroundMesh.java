@@ -65,7 +65,8 @@ public final class DhGroundMesh {
 	 * (warm and weaker low, none under the horizon but the moon's little blue) and the rain; the sky's light the fog's colour
 	 * times the vanilla sky's brightness. Noon on flat land comes to about 1, as the baked light's 0.93 to 1.
 	 */
-	private static void artLight(ShaderInstance shader, RenderLevelStageEvent e, float[] fog, float dry) {
+	/** The frame's sun (or the moon, below the horizon) in view space and its colour: SunDir, SunColour (art: meshArtLight and the water's glint). */
+	private static void sunNow(ShaderInstance shader, RenderLevelStageEvent e, float dry) {
 		float partial = e.getPartialTick();
 		double th = 2 * Math.PI * level.getTimeOfDay(partial);
 		float up = (float) Math.cos(th);
@@ -79,6 +80,11 @@ public final class DhGroundMesh {
 		shader.safeGetUniform("SunDir").set(dir.x, dir.y, dir.z);
 		if (moon) shader.safeGetUniform("SunColour").set(k * 0.8f, k * 0.9f, k * 1.1f);
 		else shader.safeGetUniform("SunColour").set(k, k * (0.97f - warm * 0.22f), k * (0.92f - warm * 0.40f));
+	}
+
+	private static void artLight(ShaderInstance shader, RenderLevelStageEvent e, float[] fog, float dry) {
+		float partial = e.getPartialTick();
+		sunNow(shader, e, dry);
 		float sky = level.getSkyDarken(partial), fogLum = 0.2126f * fog[0] + 0.7152f * fog[1] + 0.0722f * fog[2];
 		float a = (0.25f + 0.40f * sky) / Math.max(0.05f, fogLum);
 		shader.safeGetUniform("FarLight").set(1f, fog[0] * a, fog[1] * a, fog[2] * a);
@@ -588,6 +594,15 @@ public final class DhGroundMesh {
 		}
 		SUNSET_GLOW = glow;
 		shader.safeGetUniform("FarGlow").set(glow);
+		// (user 11-24, night at 578: the sea bright blue and the islands bright green under a black sky. Vanilla's ground goes
+		// dark by its light map (the sky's darkening); ours the same, by that darkening (0.2 at night .. 1 by day, its light map's
+		// floor 0.05 kept), all but at sunrise / sunset (the glow: V8's reference left as it was); meshArtLight has its own)
+		float day = level.getSkyDarken(e.getPartialTick()) * 0.95f + 0.05f;
+		shader.safeGetUniform("FarDayLight").set(DhGroundConfig.meshArtLight() ? 1f : day + (1 - day) * glow);
+		// (the stutter / water session's water (6b049d1ab): the vanilla sky's own colour now, and the sun or moon always)
+		Vec3 skyTop = level.getSkyColor(cam, e.getPartialTick());
+		shader.safeGetUniform("FarSkyTop").set((float) skyTop.x, (float) skyTop.y, (float) skyTop.z);
+		sunNow(shader, e, dry);
 		shader.safeGetUniform("FarArt").set(art ? 1f : 0f);
 		if (art && DhGroundConfig.meshArtLight()) artLight(shader, e, fog, dry);
 		else shader.safeGetUniform("FarLight").set(0f, 0f, 0f, 0f);

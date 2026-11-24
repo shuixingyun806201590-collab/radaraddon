@@ -50,6 +50,8 @@ uniform float FarDebug;
 uniform vec4 FarCloud;
 // (V8: this frame's sunrise / sunset glow, 0 none, by the weather)
 uniform float FarGlow;
+// (night: the ground's and the sea's light by the vanilla sky's darkening, 1 by day and at sunset)
+uniform float FarDayLight;
 in vec2 worldXZ;
 float cloudHash(vec2 c) {
     c = mod(c, 64.0);
@@ -140,7 +142,7 @@ void main() {
         light = dot(dyn, vec3(0.2126, 0.7152, 0.0722));
         colour *= dyn / max(light, 1e-3);
     }
-    vec3 ground = colour * light * ao;
+    vec3 ground = colour * light * ao * FarDayLight;
     if (FarArt > 0.5 && FarMode < 0.5) {
         float hc = FarHazeH.x, H = FarHazeH.y, dy = dot(viewPos, normalize(upV));
         float hp = max(hc + dy, -50.0);
@@ -169,7 +171,7 @@ void main() {
             }
             if (wsum > 0.05) colour = mix(colour, sum / wsum, sandy);
         }
-        vec3 g = mix(colour, soft, 1.0 - T) * light * ao;
+        vec3 g = mix(colour, soft, 1.0 - T) * light * ao * FarDayLight;
         float gl = dot(g, vec3(0.2126, 0.7152, 0.0722));
         // (round 2: near rich, far pale: a little more colour near, the desaturation only once the air is thick)
         g = mix(vec3(gl), g, 1.0 + 0.15 * T);
