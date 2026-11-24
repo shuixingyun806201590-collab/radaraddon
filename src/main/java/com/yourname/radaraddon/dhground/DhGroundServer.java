@@ -94,6 +94,11 @@ public final class DhGroundServer {
 	private static void asked(ServerPlayer player, long[] tiles, boolean colours, boolean again) {
 		if (!DhGroundConfig.server() || !(player.level() instanceof ServerLevel level)) return;
 		DhGroundMeshMath.curved = DhGroundConfig.meshCornerCurve();
+		if (!migrated) {
+			migrated = true;
+			String m = DhGroundConfig.migrate();
+			if (!m.isEmpty()) RadarAddonMod.LOGGER.info("[DhGround] config brought up to its new defaults:{}", m);
+		}
 		DhGroundWorld world = WORLDS.get(level.dimension());
 		if (world == null) {
 			WORLDS.put(level.dimension(), world = new DhGroundWorld(level.dimension().location().hashCode(), DhGroundMaker.of(level)));
@@ -267,6 +272,7 @@ public final class DhGroundServer {
 		return tile;
 	}
 
+	private static boolean migrated;
 	static final java.util.concurrent.atomic.AtomicLong fromDisk = new java.util.concurrent.atomic.AtomicLong();
 
 	/**

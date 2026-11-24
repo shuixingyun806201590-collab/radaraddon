@@ -11,7 +11,7 @@ public final class DhGroundConfig {
 	public static final ForgeConfigSpec SPEC;
 	private static final ForgeConfigSpec.BooleanValue MESH_CURVATURE, MESH_SKY, PREFETCH_AHEAD, MESH_TEXTURE_SLOTS, VERIFY_COLUMN_CACHE, SERVER_ON, CLIENT_ON, CLIENT_LOG, MESH, MESH_DETAIL, HORIZON_DISK, MESH_HOLE_LOG;
 	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS, MESH_PLANET_KM, MESH_CLOUD_Y, MESH_DISK_MB;
-	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD;
+	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD, CONFIG_VERSION;
 	private static final ForgeConfigSpec.ConfigValue<String> MESH_WITH_SHADERS, MESH_SHADER_CLOUDS;
 	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4, MESH_CLIMATE_LERP, MESH_CLIMATE_CHECK, MESH_CORNER_CURVE;
 	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION, MESH_SHADER_CONTRAST, MESH_SHADER_WARMTH, MESH_SHADER_SUN, MESH_SHADER_SKY, MESH_SHADER_FLOOR;
@@ -23,7 +23,8 @@ public final class DhGroundConfig {
 		SERVER_ON = b.comment("The server works out rough ground (a height and a biome every 16 blocks, straight from the world generator; no chunks are made or loaded) for clients that ask for it. Off: it answers nothing.").define("enabled", true);
 		VERIFY_COLUMN_CACHE = b.comment("Proof mode (Fable 11-23): every height worked out twice, with and without the column cache, and compared (/radar_dhground counts columns and tiles that differ; any at all and the cache goes). Slower; off by default.").define("verifyColumnCache", false);
 		PREFETCH_AHEAD = b.comment("FAR-MESH: for a fast player whose client draws the mesh, the tiles about where it will be 2 and 4 s on (its finest three tiers) are made while the tile threads are idle, before it asks; nothing more is sent. Off by default: on the container bench (one CPU shared by server and client) it made tiles 30% slower and nothing nearer sharper (round 9); to be tried on a machine with cores to spare.").define("prefetchAhead", false);
-		PER_SECOND = b.comment("Tiles (8 x 8 cells of any tier, about 350 bytes) worked out and sent to one player in a second at the most.").defineInRange("tilesPerSecond", 100, 4, 400);
+		PER_SECOND = b.comment("Tiles (8 x 8 cells of any tier, about 350 bytes) worked out and sent to one player in a second at the most.").defineInRange("tilesPerSecond", 200, 4, 400);
+		CONFIG_VERSION = b.comment("Which defaults this file was last brought up to (user 11-24: a file from before kept threads 2 and tilesPerSecond 60, the far mesh starved). Under 2: threads 2 becomes 0 (by the machine) and tilesPerSecond 60 or 100 becomes 200, once, then 2. A value you set yourself otherwise is kept.").defineInRange("configVersion", 0, 0, 1000);
 		THREADS = b.comment("Threads that work them out; 0 = by the machine (Fable 11-24): a quarter of its cores, at least 2, at most 8. While the server's ticks run long (over 45 ms on average) half of them wait, back when under 35.").defineInRange("threads", 0, 0, 8);
 		MESH_TRUTH = b.comment("FAR-MESH (Fable 11-24): where the mesh's tiles lie over loaded chunks, their colours are the world's own tops (map colours: snow, ice, stone, sand, what players built; woods by their leaves), read on the server thread within 0.5 ms a tick, never loading a chunk; a tile that gains them is sent again (at most 8 a second a player). Kept while the server runs (bounded): after a restart, or far off, the rules' colours.").define("meshTruth", false);
 		MESH_FINAL_DENSITY = b.comment("FAR-MESH (11-24 height profile: the ground 4-6 blocks low, 13 on coarse points, snowy shores under the sea): the heights from the generator's final density (as chunks are made; slower): looked down from 40 over its rough first guess (the final density has caves: not halved). Off until the bench has the tile time.").define("meshFinalDensity", false);
@@ -366,7 +367,35 @@ public final class DhGroundConfig {
 	private static volatile int laneCount;
 
 	public static int perSecond() {
-		return of(PER_SECOND, 100);
+		return of(PER_SECOND, 200);
+	}
+
+	/** The defaults this file is brought up to (CONFIG_VERSION). */
+	public static final int CONFIG_NOW = 2;
+
+	/**
+	 * Once, on the server, a file from before CONFIG_NOW brought up: threads 2 (the old default) to 0, tilesPerSecond 60 or 100
+	 * (old defaults) to 200; then saved with CONFIG_NOW. Returns what was changed ("" for nothing), for the log.
+	 */
+	public static String migrate() {
+		try {
+			if (CONFIG_VERSION.get() >= CONFIG_NOW) return "";
+			StringBuilder done = new StringBuilder();
+			if (THREADS.get() == 2) {
+				THREADS.set(0);
+				done.append(" threads 2 -> 0 (by the machine)");
+			}
+			int per = PER_SECOND.get();
+			if (per == 60 || per == 100) {
+				PER_SECOND.set(200);
+				done.append(" tilesPerSecond ").append(per).append(" -> 200");
+			}
+			CONFIG_VERSION.set(CONFIG_NOW);
+			SPEC.save();
+			return done.toString();
+		} catch (IllegalStateException e) {
+			return "";
+		}
 	}
 
 	public static int threads() {
