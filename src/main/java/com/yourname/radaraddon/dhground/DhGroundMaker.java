@@ -277,14 +277,29 @@ public final class DhGroundMaker {
 	 * the guess is not reached from below). None in that span: on down, at most 64 more; then the guess.
 	 */
 	private int scan(DensityFunction f, int x, int z, int from) {
-		int top = Math.min(maxY - 1, from + 40), floor = Math.max(minY + BOTTOM, from - 72);
-		for (int y = top; y >= floor; y -= 2) {
-			if (f.compute(new DensityFunction.SinglePointContext(x, y, z)) > 0) {
-				return y + 1 <= top && f.compute(new DensityFunction.SinglePointContext(x, y + 1, z)) > 0 ? y + 1 : y;
+		// (profile2b: about 2.4 times the tile's cost looking from 40 over, two at a time. The ground is mostly 0-13 over the guess:
+		// first 24 over; solid there (a jagged peak): up, 4 at a time, to 64 over; else down 4 at a time; then to the block)
+		int hiCap = Math.min(maxY - 1, from + 64), floor = Math.max(minY + BOTTOM, from - 72);
+		int y = Math.min(hiCap, from + 24);
+		if (solid(f, x, y, z)) {
+			while (y + 4 <= hiCap && solid(f, x, y + 4, z)) y += 4;
+			// (the top solid between y and y + 4)
+			for (int k = Math.min(hiCap, y + 3); k > y; k--) if (solid(f, x, k, z)) return k;
+			return y;
+		}
+		for (y -= 4; y >= floor; y -= 4) {
+			if (solid(f, x, y, z)) {
+				for (int k = y + 3; k > y; k--) if (solid(f, x, k, z)) return k;
+				return y;
 			}
 		}
 		return from;
 	}
+
+	private static boolean solid(DensityFunction f, int x, int y, int z) {
+		return f.compute(new DensityFunction.SinglePointContext(x, y, z)) > 0;
+	}
+
 
 	/** The top solid block's y of column (x, z) by halving (`f`: with or without the column cache), or NONE. */
 	private int search(DensityFunction f, int x, int z) {
