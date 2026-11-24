@@ -63,7 +63,7 @@ public final class CrewGunnerCam {
 
     /** The seated gunner lays the gun from third person ({@code THIRD_PERSON_BACK}, the player's own camera, no other view). */
     public static boolean wants(Minecraft mc) {
-        return CrewGunView.thirdPerson() && canOwn(mc);
+        return canOwn(mc);
     }
 
     /**
@@ -76,7 +76,19 @@ public final class CrewGunnerCam {
         if (broken || mc.player == null || mc.level == null || CrewGunView.active()) return false;
         if (mc.options.getCameraType().isFirstPerson() || mc.getCameraEntity() != mc.player) return false;
         if (ObserverController.active() || CameraOwnership.observerBlocked() || CameraOwnership.feedCapturing()) return false;
-        return CrewGunView.ship(mc) != null;
+        return seatShip(mc) != null;
+    }
+
+    /**
+     * User 11-24 (answer to card 8.1: "驾驶座第三人称也用和炮手一样的轨道镜头，鼠标只转镜头，按键开车"): the ship under the player's
+     * crew seat - any seat (driver, gunner, commander); driving stays on the keys (CrewDrive reads only the rider input). Null off a
+     * crew seat or off a ship.
+     */
+    @Nullable
+    static Object seatShip(Minecraft mc) {
+        if (mc.player == null || mc.level == null || !(mc.player.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity se)) return null;
+        Object ship = VsPhysics.shipAt(mc.level, se.blockPosition());
+        return ship != null ? ship : VsPhysics.entityShip(se);
     }
 
     /** The wheel moved {@code notches} (up = positive = closer). */
@@ -105,8 +117,8 @@ public final class CrewGunnerCam {
         stepped = false;
         Minecraft mc = Minecraft.getInstance();
         boolean on = wants(mc);
-        CrewGunStatusPacket s = CrewGunView.status();
-        long id = s == null ? Long.MIN_VALUE : s.shipId;
+        Object sh = on ? seatShip(mc) : null;
+        long id = sh == null ? Long.MIN_VALUE : VsPhysics.shipId(sh);
         if (!on || id != shipFor) px = py = pz = dist = Double.NaN;
         shipFor = id;
         active = on;
@@ -123,7 +135,7 @@ public final class CrewGunnerCam {
     public static void camera(ViewportEvent.ComputeCameraAngles e) {
         if (!active()) return;
         Minecraft mc = Minecraft.getInstance();
-        Object ship = CrewGunView.ship(mc);
+        Object ship = seatShip(mc);
         AABB lb = ship == null ? null : VsPhysics.localBounds(ship);
         if (lb == null || mc.player == null) return;
         Vec3 target = VsPhysics.pointToWorld(ship, new Vec3(lb.getCenter().x, roof(mc, lb) + CrewSightRules.GUNNER_PIVOT_UP, lb.getCenter().z), true);
@@ -170,10 +182,10 @@ public final class CrewGunnerCam {
 
     /** Distance from the pivot to blocks / another ship on the line to the camera {@code to} (own hull ignored); NaN: clear. */
     static double nearestHit(Minecraft mc, Vec3 pivot, Vec3 to) {
-        CrewGunStatusPacket s = CrewGunView.status();
-        if (s == null || mc.level == null || pivot.distanceToSqr(to) < 1e-6) return Double.NaN;
+        Object ship = seatShip(mc);
+        if (ship == null || mc.level == null || pivot.distanceToSqr(to) < 1e-6) return Double.NaN;
         BlockHitResult hit = org.valkyrienskies.mod.common.world.RaycastUtilsKt.clipIncludeShips(mc.level,
-                new ClipContext(pivot, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player), true, s.shipId);
+                new ClipContext(pivot, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player), true, VsPhysics.shipId(ship));
         return hit == null || hit.getType() == HitResult.Type.MISS ? Double.NaN : pivot.distanceTo(hit.getLocation());
     }
 }

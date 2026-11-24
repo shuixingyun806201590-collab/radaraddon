@@ -172,8 +172,11 @@ public final class CrewSightRules {
         return new double[]{pivot[0] - look[0] * dist, pivot[1] - look[1] * dist + GUNNER_CAM_RISE * dist, pivot[2] - look[2] * dist};
     }
 
-    /** The camera's rise over the orbit line, as a share of the distance (the tank drawn ~1/5 of the height below the centre). */
-    public static final double GUNNER_CAM_RISE = 0.2;
+    /**
+     * The camera's rise over the orbit line, as a share of the distance. User 11-24 (answer to card 8.2: "车在画面里压低，约画面下方
+     * 1/3，前方视野更大，接近战雷"): 0.35 - at the default 70 deg FOV the pivot sits ~3/4 down the screen (0.2 put it at ~0.64).
+     */
+    public static final double GUNNER_CAM_RISE = 0.35;
 
     /** How far from the pivot the camera stays (along the line to it, {@code dist} long) when that line meets something {@code hit} out (NaN: clear). */
     public static double gunnerPullIn(double dist, double hit) {

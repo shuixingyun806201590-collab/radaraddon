@@ -57,6 +57,8 @@ public final class CrewGunHud {
             if (CrewGunView.thirdPerson()) {                               // and, as an arcade tank view, no hotbar / bars
                 if (e.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())) third(e.getGuiGraphics(), (float) e.getPartialTick());
                 if (HIDDEN.contains(e.getOverlay().id())) e.setCanceled(true);
+            } else if (CrewGunnerCam.active() && e.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())) {
+                e.setCanceled(true);                                       // user 11-24: driver / commander on the orbit camera - no aim
             }
             return;
         }
