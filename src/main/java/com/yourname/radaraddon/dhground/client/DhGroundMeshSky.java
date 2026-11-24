@@ -25,7 +25,7 @@ final class DhGroundMeshSky {
 	/** `height` over the sea; `dip` how far the horizon lies under level (radians; the curve's). */
 	static void draw(Matrix4f pose, Matrix4f projection, double height, double dip) {
 		float zenith = (float) smooth(2000, 20000, height), band = (float) smooth(1000, 8000, height);
-		if (zenith <= 0 && band <= 0) return;
+		if (zenith <= 0 && band <= 0 && dip <= 0) return;
 		float far = 4_000_000f, near = 1f;
 		Matrix4f proj = new Matrix4f(projection);
 		proj.m22((far + near) / (near - far));
@@ -40,11 +40,15 @@ final class DhGroundMeshSky {
 		float r = 1000f;
 		// the zenith: 10 degrees up to straight up, darker toward the top
 		if (zenith > 0) ring(bb, pose, r, 10, 90, 9, 0.10f, 0.17f, 0.40f, 0f, 0.8f * zenith);
-		// the band: from a little under the horizon to 8 degrees over it, palest at it
-		if (band > 0) {
+		// the band: from a little under the horizon to 8 degrees over it, palest at it. With the curve, the horizon lies under
+		// level and between it and level the vanilla sky's dark lower half showed through the half-clear band (bench 11-24, ⑨:
+		// a wide black band over the curved horizon high up): there it is the band's colour, all of it
+		if (band > 0 || dip > 0) {
 			double h = -Math.toDegrees(dip);
-			ring(bb, pose, r, h - 2, h, 1, 0.66f, 0.79f, 0.96f, 0.0f, 0.55f * band);
-			ring(bb, pose, r, h, h + 8, 4, 0.66f, 0.79f, 0.96f, 0.55f * band, 0f);
+			float at = dip > 0 ? 1f : 0.55f * band;
+			ring(bb, pose, r, h - 2, h, 1, 0.66f, 0.79f, 0.96f, 0.0f, at);
+			if (h < 0) ring(bb, pose, r, h, 0, Math.max(1, (int) Math.ceil(-h)), 0.66f, 0.79f, 0.96f, at, at);
+			ring(bb, pose, r, Math.max(h, 0), Math.max(h, 0) + 8, 4, 0.66f, 0.79f, 0.96f, at, 0f);
 		}
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();

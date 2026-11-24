@@ -125,14 +125,22 @@ public final class DhGroundMeshBuild {
 			// (at DhGroundColours.waterFace: the server's own rule for water, one constant, so the face covers exactly the ground it
 			// calls water and never land's. A face under the sea's number showed every ground right at the sea as sea bed sand:
 			// round 7, a whole shallow drawn as a beach)
-			float ys = (float) (DhGroundColours.waterFace(t.sea) - oy), xa = (float) (x0 - ox), xb = (float) (x0 + (double) n * c - ox), za = (float) (z0 - oz), zb = (float) (z0 + (double) n * c - oz);
-			float ua = uv(t, true, 0, westThere, east), ub = uv(t, true, n * sub, westThere, east), va = uv(t, false, 0, northThere, south), vb = uv(t, false, n * sub, northThere, south);
+			// (PL-025 §8 ⑨ bench 11-24: one quad over the whole tile was a chord under the made-up planet's curve, the sea bed's
+			// sand showing through it far off; so one quad a cell, over the cells with water at any corner)
+			float ys = (float) (DhGroundColours.waterFace(t.sea) - oy);
 			int l = DhGroundMeshMath.WATER_LIGHT;
-			water(bb, xa, ys, za, l, w[m + 1], ua, va);
-			water(bb, xa, ys, zb, l, w[m + n + 1], ua, vb);
-			water(bb, xb, ys, zb, l, w[(n + 1) * m + n + 1], ub, vb);
-			water(bb, xb, ys, za, l, w[(n + 1) * m + 1], ub, va);
-			quads++;
+			double face = DhGroundColours.waterFace(t.sea);
+			for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {
+				int a = (i + 1) * m + j + 1, b = a + 1, d = a + m, e = d + 1;
+				if (!(h[a] < face || h[b] < face || h[d] < face || h[e] < face)) continue;
+				float xa = (float) (x0 + (double) i * c - ox), xb = (float) (x0 + (double) (i + 1) * c - ox), za = (float) (z0 + (double) j * c - oz), zb = (float) (z0 + (double) (j + 1) * c - oz);
+				float ua = uv(t, true, i * sub, westThere, east), ub = uv(t, true, (i + 1) * sub, westThere, east), va = uv(t, false, j * sub, northThere, south), vb = uv(t, false, (j + 1) * sub, northThere, south);
+				water(bb, xa, ys, za, l, w[a], ua, va);
+				water(bb, xa, ys, zb, l, w[b], ua, vb);
+				water(bb, xb, ys, zb, l, w[e], ub, vb);
+				water(bb, xb, ys, za, l, w[d], ub, va);
+				quads++;
+			}
 		}
 		// skirts: down from the edges where the same tier's tile next to it is not drawn (a ring's end, a tile on its way), lit as
 		// the ground at their top (a darker one showed as a thin dark line along a tier's edge, high up; 11-23)
