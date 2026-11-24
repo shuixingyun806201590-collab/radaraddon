@@ -7,7 +7,6 @@ import com.yourname.radaraddon.bread.hardkill.BreadApsLauncherBlock;
 import com.yourname.radaraddon.bread.hardkill.BreadApsThreats;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
-import com.yourname.radaraddon.destruction.WeaponDestruction;
 import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -130,8 +129,16 @@ public final class ApsGameTest {
 		return EntityType.byString(id).orElseThrow(() -> new IllegalStateException("no entity type " + id));
 	}
 
+	private static long killsMark;
+
+	private static long kills() {
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("kills=(\\d+)").matcher(BreadApsThreats.stats());
+		return m.find() ? Long.parseLong(m.group(1)) : -1;
+	}
+
 	private static boolean hitTerminal(Entity e) {
-		return new ArrayList<>(WeaponDestruction.CALLS).stream().anyMatch(c -> c.startsWith("TERMINAL " + e.getId() + " "));
+		// arrived = its own terminal ran (RPG flag) or it is still flying; an APS kill discards it without the flag
+		return e.getPersistentData().getBoolean("radaraddon_rpg_terminal") || !e.isRemoved();
 	}
 
 	@SubscribeEvent(priority = EventPriority.LOWEST)
@@ -181,7 +188,6 @@ public final class ApsGameTest {
 						check(on(l0, back), "B1 second APS on (for the from-behind shot)");
 						check(!on(l0, wrong), "B1 green launcher on a sand base does not switch on");
 					});
-					WeaponDestruction.CALLS.clear();
 					shots.clear();
 					fired = 0;
 					next = System.currentTimeMillis();
@@ -190,7 +196,7 @@ public final class ApsGameTest {
 				case 1 -> {
 					if (System.currentTimeMillis() < next) return;
 					next = System.currentTimeMillis() + 1000;
-					srv(() -> shoot(l0, MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), new Vec3(10.5, Y + 1.5, 30.5), new Vec3(10.5, Y + 1.5, 60.5), 6.0));
+					srv(() -> shoot(l0, MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), new Vec3(10.5, Y + 3.5, 30.5), new Vec3(10.5, Y + 3.5, 60.5), 6.0));
 					if (++fired == 6) step++;
 				}
 				case 2 -> {
@@ -200,11 +206,11 @@ public final class ApsGameTest {
 						int killed = 0, reached = 0;
 						StringBuilder sb = new StringBuilder();
 						for (Entity s : shots) { boolean term = hitTerminal(s); if (term) reached++; else if (s.isRemoved()) killed++; sb.append(term ? "T" : s.isRemoved() ? "K" : "?"); }
-						check(sb.toString().equals("KKTTTT"), "B1 six RPGs: first two shot down before arriving, last four arrive (" + sb + ")");
+						check(sb.toString().equals("KKTTTT"), "B1 six RPGs aimed 2 blocks over it: first two shot down, last four fly on (K = killed, T = arrived) (" + sb + ")");
 						check(!on(l0, top) && rounds(l0, top) == 0, "B1 out of rounds -> switched itself off");
 					});
 					shots.clear();
-					srv(() -> shoot(l0, MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), new Vec3(40.5, Y + 1.5, 90.5), new Vec3(40.5, Y + 1.5, 60.5), 6.0));
+					srv(() -> shoot(l0, MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), new Vec3(40.5, Y + 3.5, 90.5), new Vec3(40.5, Y + 3.5, 60.5), 6.0));
 					next = System.currentTimeMillis();
 					step++;
 				}
@@ -243,6 +249,7 @@ public final class ApsGameTest {
 					final int i = fired;
 					srv(() -> {
 						BlockPos top = new BlockPos(100, Y + 1, 60);
+						if (i == 0) killsMark = kills();
 						if (i == 0 || i == 3) { // refill to 4 and switch on again between the two kinds
 							BreadApsBlockEntity be = (BreadApsBlockEntity) l0.getBlockEntity(top);
 							be.addRounds(4 - be.rounds());
@@ -255,7 +262,7 @@ public final class ApsGameTest {
 				case 7 -> {
 					if (System.currentTimeMillis() < next + 1500) return;
 					srv(() -> {
-						long killed = shots.stream().filter(s -> s.isRemoved() && !hitTerminal(s)).count();
+						long killed = kills() - killsMark;
 						check(killed == 6, "B2 antitankmissile_5tanshe x3 and farrocketexplosiontanshe x3 -> all intercepted (" + killed + "/6)");
 					});
 					step = 10;
@@ -310,7 +317,7 @@ public final class ApsGameTest {
 						Vector3d o = ship.getTransform().getShipToWorld().transformPosition(new Vector3d(shipAps.getX() + 0.5, shipAps.getY() + 0.5, shipAps.getZ() + 0.5));
 						Vec3 ow = new Vec3(o.x, o.y, o.z);
 						shots.clear();
-						shoot(l0, MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), ow.add(0, 0, -30), ow, 3.0);
+						shoot(l0, MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), ow.add(0, 2.5, -30), ow.add(0, 2.5, 0), 3.0);
 					});
 					next = System.currentTimeMillis();
 					step++;
@@ -325,6 +332,7 @@ public final class ApsGameTest {
 					srv(() -> {
 						for (BlockPos o : new BlockPos[] {new BlockPos(40, Y + 1, 60), new BlockPos(100, Y + 1, 60), shipAps}) // only the 64 below stay on
 							if (l0.getBlockState(o).getBlock() instanceof BreadApsLauncherBlock) l0.setBlock(o, l0.getBlockState(o).setValue(BreadApsLauncherBlock.POWERED, false), 2);
+						for (Entity left : new ArrayList<>(BreadApsThreats.live(l0))) left.discard(); // leftovers from B1/B4 frozen in unloaded chunks
 						for (int i = 0; i < 64; i++) aps(l0, new BlockPos(-30 + (i % 8) * 3, Y, 120 + (i / 8) * 3), MianbaosModernwarfareModBlocks.APS_BASIC_GREEN::get, MianbaosModernwarfareModBlocks.APS_TYPE_2_GREEN::get, Direction.NORTH, 4);
 						BreadApsThreats.resetStats();
 						b5Start = l0.getServer().getTickCount();

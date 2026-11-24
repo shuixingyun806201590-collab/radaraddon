@@ -120,7 +120,7 @@ public final class BreadApsEngage {
 		return best;
 	}
 
-	/** Hard kill: bread's smoke burst, three harmless fragments, a no-block-damage pop, then the CIWS-style end. */
+	/** Hard kill: bread's smoke burst and three harmless fragments (no explosion: review r4, 3.2a item 5), then the CIWS-style end. */
 	public static void kill(ServerLevel level, Entity threat) {
 		Vec3 p = threat.position();
 		Vec3 v = threat.getDeltaMovement();
@@ -136,7 +136,6 @@ public final class BreadApsEngage {
 			s.setDeltaMovement(v.add(level.random.nextDouble() * 4 - 2, level.random.nextDouble() * 4 - 2, level.random.nextDouble() * 4 - 2).scale(0.25));
 			level.addFreshEntity(s);
 		}
-		level.explode(null, p.x, p.y, p.z, 1.0F, Level.ExplosionInteraction.NONE);
 		ActiveMissileIndex.remove(level, threat.getUUID());
 		MissileChaseChunkSupport.notifyDestroyed(level, threat.getId());
 		threat.discard();

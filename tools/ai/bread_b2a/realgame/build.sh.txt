@@ -111,15 +111,6 @@ echo 'public final class MianbaosModernwarfareModParticleTypes { public static f
 grep -E ' (ROCKETMISSILETRAIL_3SMALL|NEWSMOKE_2|EXPLOSIONSMALL|SHRAPNELTRAILPARTICLE_2) =' $J/bread/init/MianbaosModernwarfareModParticleTypes.java
 echo '}'
 } > $P/bread/init/MianbaosModernwarfareModParticleTypes.java
-cat > $P/BreadMissileVsSafety.java <<'JAVA'
-package com.yourname.radaraddon;
-/** Self-test stand-in: no launch-ship collisions to forgive here (the rockets are fired from open ground). */
-public final class BreadMissileVsSafety {
-	private BreadMissileVsSafety() {}
-	public static boolean skipLaunchHit(net.minecraft.world.entity.Entity e, net.minecraft.world.phys.HitResult h) { return false; }
-	public static boolean skipLaunchInGround(net.minecraft.world.entity.projectile.AbstractArrow a) { return false; }
-}
-JAVA
 cat > $P/IffRegistry.java <<'JAVA'
 package com.yourname.radaraddon;
 /** Self-test stand-in: no IFF codes. */
@@ -154,6 +145,24 @@ public final class VS2ReflectionHelper {
 	public static Object getShipManagingPos(Level level, BlockPos pos) { return level == null || pos == null ? null : VSGameUtilsKt.getShipManagingPos(level, pos); }
 	public static long getShipId(Object ship) { return ship instanceof Ship s ? s.getId() : 0L; }
 }
+JAVA
+cat > $P/vs2/VsPhysics.java <<'JAVA'
+package com.yourname.radaraddon.vs2;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+/** Self-test stand-in: the frame helpers RPG / APS use, on VS's own API. */
+public final class VsPhysics { private VsPhysics() {}
+	public static Object shipAt(Level l, BlockPos p) { return VSGameUtilsKt.getShipManagingPos(l, p); }
+	public static long shipId(Object s) { return s instanceof Ship sh ? sh.getId() : 0L; }
+	private static Vec3 v(Vector3d w) { return new Vec3(w.x, w.y, w.z); }
+	public static Vec3 pointToWorld(Object s, Vec3 p, boolean r) { return s instanceof Ship sh ? v(sh.getTransform().getShipToWorld().transformPosition(new Vector3d(p.x, p.y, p.z))) : null; }
+	public static Vec3 pointToLocal(Object s, Vec3 p, boolean r) { return s instanceof Ship sh ? v(sh.getTransform().getWorldToShip().transformPosition(new Vector3d(p.x, p.y, p.z))) : null; }
+	public static Vec3 directionToWorld(Object s, Vec3 d, boolean r) { return s instanceof Ship sh ? v(sh.getTransform().getShipToWorldRotation().transform(new Vector3d(d.x, d.y, d.z))) : null; }
+	public static Vec3 directionToLocal(Object s, Vec3 d, boolean r) { return s instanceof Ship sh ? v(sh.getTransform().getWorldToShip().transformDirection(new Vector3d(d.x, d.y, d.z))) : null; } }
 JAVA
 cat > $P/destruction/BlastWorldPoint.java <<'JAVA'
 package com.yourname.radaraddon.destruction;
@@ -198,9 +207,20 @@ public final class WeaponDestruction {
 JAVA
 cat > $P/destruction/WeaponDestructionService.java <<'JAVA'
 package com.yourname.radaraddon.destruction;
-/** Self-test stand-in: records the ERA cell call. */
+/** Self-test stand-in: mayAlterSurface with the real class's read-only checks that need no other mod code (chunk loaded, hardness). */
 public final class WeaponDestructionService { private WeaponDestructionService() {}
-	public static boolean damageCell(net.minecraft.server.level.ServerLevel l, net.minecraft.core.BlockPos p, double a, boolean i) { WeaponDestruction.CALLS.add("CELL " + p.toShortString() + " " + a); return true; } }
+	public static boolean mayAlterSurface(net.minecraft.server.level.ServerLevel l, net.minecraft.core.BlockPos p) {
+		return l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) != null && l.getBlockState(p).getDestroySpeed(l, p) >= 0; } }
+JAVA
+cat > $P/BreadMissileVsSafety.java <<'JAVA'
+package com.yourname.radaraddon;
+/** Self-test stand-in: no launch-ship collisions or own-ship blasts here (the rockets are fired from open ground). */
+public final class BreadMissileVsSafety {
+	private BreadMissileVsSafety() {}
+	public static boolean skipLaunchHit(net.minecraft.world.entity.Entity e, net.minecraft.world.phys.HitResult h) { return false; }
+	public static boolean skipLaunchInGround(net.minecraft.world.entity.projectile.AbstractArrow a) { return false; }
+	public static boolean isOwnShipBlast(net.minecraft.world.entity.Entity e, net.minecraft.world.phys.Vec3 p) { return false; }
+}
 JAVA
 cat > $P/selftest/RpgClientSetup.java <<'JAVA'
 package com.yourname.radaraddon.selftest;
@@ -239,21 +259,6 @@ cat > $P/MissileChaseChunkSupport.java <<'JAVA'
 package com.yourname.radaraddon;
 /** Self-test stand-in: no chase chunk tickets. */
 public final class MissileChaseChunkSupport { private MissileChaseChunkSupport() {} public static void notifyDestroyed(net.minecraft.server.level.ServerLevel l, int id) {} }
-JAVA
-cat > $P/vs2/VsPhysics.java <<'JAVA'
-package com.yourname.radaraddon.vs2;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3d;
-import org.valkyrienskies.core.api.ships.Ship;
-import org.valkyrienskies.mod.common.VSGameUtilsKt;
-/** Self-test stand-in: the four frame helpers APS uses, on VS's own API. */
-public final class VsPhysics { private VsPhysics() {}
-	public static Object shipAt(Level l, BlockPos p) { return VSGameUtilsKt.getShipManagingPos(l, p); }
-	public static long shipId(Object s) { return s instanceof Ship sh ? sh.getId() : 0L; }
-	public static Vec3 pointToWorld(Object s, Vec3 p, boolean r) { if (!(s instanceof Ship sh)) return null; Vector3d w = sh.getTransform().getShipToWorld().transformPosition(new Vector3d(p.x, p.y, p.z)); return new Vec3(w.x, w.y, w.z); }
-	public static Vec3 directionToWorld(Object s, Vec3 d, boolean r) { if (!(s instanceof Ship sh)) return null; Vector3d w = sh.getTransform().getShipToWorldRotation().transform(new Vector3d(d.x, d.y, d.z)); return new Vec3(w.x, w.y, w.z); } }
 JAVA
 cat > $P/bread/entity/ShrapnelEntity.java <<'JAVA'
 package com.yourname.radaraddon.bread.entity;

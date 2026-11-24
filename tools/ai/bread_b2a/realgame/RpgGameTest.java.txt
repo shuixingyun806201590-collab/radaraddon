@@ -8,7 +8,6 @@ import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
 import com.yourname.radaraddon.bread.rpg.BreadRpgFire;
 import com.yourname.radaraddon.bread.rpg.BreadRpgLoad;
 import com.yourname.radaraddon.bread.rpg.BreadRpgReloadPacket;
-import com.yourname.radaraddon.destruction.WeaponDestruction;
 import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,7 +45,7 @@ import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
 
 /**
  * BREAD-B2A card 4 container items A1, A2, A4 (flight / burst point only), A5 (-Drpg.test=true). Real classes: bread/rpg/*,
- * both rocket entities, both terminals, model + renderer. Stand-ins: WeaponDestruction (records, breaks nothing),
+ * both rocket entities, both terminals, model + renderer. Stand-ins: WeaponDestructionService.mayAlterSurface (chunk + hardness only),
  * BreadMissileVsSafety (never skips), VS2ReflectionHelper / BlastWorldPoint on the VS API, IFF 0. Keys are real X11 events
  * (xdotool) for R; the attack / use keys go through KeyMapping.click like a mouse press. Log: rpg-test.log. Test-only file.
  */
@@ -65,7 +64,42 @@ public final class RpgGameTest {
 	private static int mark;
 	private static float hpA, hpB, hpZ;
 	private static Husk za, zb;
-	private static volatile ServerShip ship;
+	private static volatile ServerShip shipH, shipJ, shipI, lastShip;
+	private static int lastCount;
+	private static final List<Integer> broken = new ArrayList<>();
+
+	/** Static VS hull: a wall x0..x1 wide, y Y+y0..Y+y1, z 40..41. */
+	private static ServerShip hull(ServerLevel l, int x0, int x1, int y0, int y1, net.minecraft.world.level.block.Block block) {
+		DenseBlockPosSet set = new DenseBlockPosSet();
+		for (int x = x0; x <= x1; x++) for (int y = Y + y0; y <= Y + y1; y++) for (int z = 40; z <= 41; z++) {
+			l.setBlock(new BlockPos(x, y, z), block.defaultBlockState(), 3);
+			set.add(x, y, z);
+		}
+		ServerShip s = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos((x0 + x1) / 2, Y + y0, 40), set, l);
+		s.setStatic(true);
+		return s;
+	}
+
+	/** Static VS 5x5x5 cube from x0, front face at z 40. */
+	private static ServerShip cube(ServerLevel l, int x0, net.minecraft.world.level.block.Block block) {
+		DenseBlockPosSet set = new DenseBlockPosSet();
+		for (int x = x0; x < x0 + 5; x++) for (int y = Y; y < Y + 5; y++) for (int z = 40; z < 45; z++) {
+			l.setBlock(new BlockPos(x, y, z), block.defaultBlockState(), 3);
+			set.add(x, y, z);
+		}
+		ServerShip s = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(x0 + 2, Y, 42), set, l);
+		s.setStatic(true);
+		return s;
+	}
+
+	private static int blocks(ServerShip s) {
+		if (s == null) return 0;
+		org.joml.primitives.AABBic b = s.getShipAABB();
+		int n = 0;
+		for (int x = b.minX(); x <= b.maxX(); x++) for (int y = b.minY(); y <= b.maxY(); y++) for (int z = b.minZ(); z <= b.maxZ(); z++)
+			if (!level().getBlockState(new BlockPos(x, y, z)).isAir()) n++;
+		return n;
+	}
 	private static int fired;
 	private static int rawR;
 	private static long fireAt;
@@ -381,67 +415,68 @@ public final class RpgGameTest {
 					run(mc.getSingleplayerServer(), "gamemode creative @p");
 					step++;
 				}
-				// ---------------- A4 (flight part): a static VS hull 30 blocks out, 20 HEAT + 20 HE ----------------
+				// ---------------- A4 + A6 (blocks only): real BreadRpgBlockBreak against static VS hulls ----------------
 				case 36 -> {
 					srv(() -> {
 						ServerLevel l = level();
-						DenseBlockPosSet set = new DenseBlockPosSet();
-						for (int x = 66; x <= 74; x++) for (int y = Y; y <= Y + 4; y++) for (int z = 40; z <= 41; z++) {
-							l.setBlock(new BlockPos(x, y, z), Blocks.OAK_PLANKS.defaultBlockState(), 3);
-							set.add(x, y, z);
-						}
-						ship = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(70, Y, 40), set, l);
-						ship.setStatic(true);
-						say("A4: static ship " + ship.getId() + " (9x5x2 oak planks) at z 40-41");
+						shipH = hull(l, 60, 68, 0, 4, Blocks.OAK_PLANKS);   // 9x5x2 planks: 20 HEAT
+						shipJ = hull(l, 80, 92, 0, 6, Blocks.OAK_PLANKS);   // 13x7x2 planks: 20 HE
+						shipI = cube(l, 110, Blocks.IRON_BLOCK);              // 5x5x5 iron: 1 HEAT + 1 HE
+						say("A4: ships H " + shipH.getId() + " J " + shipJ.getId() + " I " + shipI.getId());
 					});
-					put(70.5, Y, 10.5, 0, -2);
 					fired = 0;
 					mark = ROCKETS.size();
-					WeaponDestruction.CALLS.clear();
 					step++;
 				}
 				case 37 -> {
-					if (t < 40.0) return;
-					if (System.currentTimeMillis() < fireAt) return;
-					fireAt = System.currentTimeMillis() + 150;
+					if (t < 40.0 || System.currentTimeMillis() < fireAt) return;
+					fireAt = System.currentTimeMillis() + 700;
 					final int i = fired;
 					srv(() -> {
+						if (i > 0) broken.add(lastCount - blocks(lastShip));
+						ServerShip target; double tx, ty; BreadRpgLoad load;
+						if (i < 20) { target = shipH; tx = 60.5 + (i % 5) * 2; ty = Y + 0.5 + (i / 5); load = BreadRpgLoad.HEAT; }
+						else if (i < 40) { int k = i - 20; target = shipJ; tx = 80.5 + (k % 5) * 3; ty = Y + 0.5 + (k / 5) * 2; load = BreadRpgLoad.HE; }
+						else if (i == 40) { target = shipI; tx = 112.5; ty = Y + 2.5; load = BreadRpgLoad.HEAT; }
+						else if (i == 41) { target = shipI; tx = 111.5; ty = Y + 0.5; load = BreadRpgLoad.HE; }
+						else { lastShip = null; return; }
+						double sx = Math.floor(tx) + 0.5, sz = 10.5;
 						ServerPlayer p = sp();
-						float yaw = -5 + (i % 20) * 0.5F;
-						p.setYRot(yaw);
-						p.setXRot(-3 + (i % 5));
-						p.setYHeadRot(yaw);
-						BreadRpgFire.fire(p, i < 20 ? BreadRpgLoad.HEAT : BreadRpgLoad.HE);
+						p.teleportTo(level(), sx, Y, sz, 0, 0);
+						Vec3 eye = new Vec3(sx, Y + p.getEyeHeight(), sz);
+						Vec3 d = new Vec3(tx, ty, 40.0).subtract(eye);
+						float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+						float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+						p.setYRot(yaw); p.setXRot(pitch); p.setYHeadRot(yaw);
+						lastShip = target;
+						lastCount = blocks(target);
+						BreadRpgFire.fire(p, load);
 					});
-					if (++fired == 1) shot("rpg-a4-first");
-					if (fired >= 40) step++;
+					if (fired == 0) shot("rpg-a4-first");
+					if (++fired > 42) step++;
 				}
 				case 38 -> {
-					if (System.currentTimeMillis() < fireAt + 4000) return;
 					List<Entity> mine = new ArrayList<>(ROCKETS.subList(mark, ROCKETS.size()));
-					List<String> calls = new ArrayList<>(WeaponDestruction.CALLS);
 					srv(() -> {
-						org.joml.primitives.AABBdc b = ship.getWorldAABB();
-						AABB hull = new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()).inflate(1.0);
-						int atHull = 0, alive = 0, heat = 0, he = 0;
-						for (String c : calls) {
-							String[] s = c.split(" ");
-							if (!s[0].equals("TERMINAL")) continue;
-							Vec3 at = new Vec3(Double.parseDouble(s[2]), Double.parseDouble(s[3]), Double.parseDouble(s[4]));
-							if (hull.contains(at)) atHull++;
+						check(mine.size() == 42, "A4 42 rockets spawned (" + mine.size() + ")");
+						int atHull = 0, alive = 0;
+						for (int i = 0; i < mine.size(); i++) {
+							Entity r = mine.get(i);
+							ServerShip sh = i < 20 ? shipH : i < 40 ? shipJ : shipI;
+							org.joml.primitives.AABBdc b = sh.getWorldAABB();
+							AABB hull = new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()).inflate(1.0);
+							boolean term = r.getPersistentData().getBoolean("radaraddon_rpg_terminal");
+							// burst in the tick it reached the hull: the arrow keeps its pre-hit position, so within one step (6) in front, never behind
+							if (term && hull.inflate(6.5).contains(r.position()) && r.getZ() < b.maxZ()) atHull++;
+							if (!r.isRemoved()) alive++;
 						}
-						for (String c : calls) { if (c.startsWith("DIRECTED")) heat++; if (c.startsWith("HE ")) he++; }
-						for (Entity r : mine) if (!r.isRemoved()) alive++;
-						for (Entity r : mine) {
-							String term = calls.stream().filter(c -> c.startsWith("TERMINAL " + r.getId() + " ")).findFirst().orElse("no terminal");
-							say(f("A4 rocket %d %s removed=%s pos=%.2f %.2f %.2f v=%.2f %.2f %.2f age=%d | %s", r.getId(), r.getType().toShortString(), r.isRemoved(),
-									r.getX(), r.getY(), r.getZ(), r.getDeltaMovement().x, r.getDeltaMovement().y, r.getDeltaMovement().z, r.tickCount, term));
-						}
-						say(f("A4 hull box %.2f %.2f %.2f .. %.2f %.2f %.2f", b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()));
-						say("A4 calls: " + calls.size() + " first: " + (calls.isEmpty() ? "-" : calls.get(0)));
-						check(mine.size() == 40, "A4 40 rockets spawned (" + mine.size() + ")");
-						check(atHull == 40 && alive == 0, f("A4 every rocket burst at the hull (%d / 40 inside the hull box +1), none still flying (%d)", atHull, alive));
-						check(heat == 20 && he == 20, f("A4 HEAT used the directed blast (%d), HE the plain blast (%d)", heat, he));
+						say("A4 blocks broken per shot (HEAT x20 planks, HE x20 planks, HEAT iron, HE iron): " + broken);
+						check(atHull == 42 && alive == 0, f("A4 every rocket burst at its hull (%d / 42: terminal ran within one 6-block step in front of the hull, none behind it), none still flying (%d)", atHull, alive));
+						List<Integer> heat = broken.subList(0, 20), he = broken.subList(20, 40);
+						check(heat.stream().allMatch(n -> n >= 2 && n <= 4), "A4 HEAT on a 2-thick plank wall: 2..4 blocks each along the line " + heat);
+						check(he.stream().allMatch(n -> n >= 1 && n <= 4), "A4 HE on planks: 1..4 blocks each " + he);
+						check(broken.get(40) <= 4 && broken.get(41) <= 4, "A6 (blocks) iron hull: HEAT " + broken.get(40) + ", HE " + broken.get(41) + " iron blocks (each <= 4)");
+						check(broken.get(40) == 4, "A6 (blocks) HEAT into 5-deep iron takes exactly 4 (budget 24 / iron 6)");
 					});
 					shot("rpg-a4-after");
 					say(f("RPG_TEST done: %d pass, %d fail", pass, fail));
