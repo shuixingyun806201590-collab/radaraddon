@@ -1386,6 +1386,16 @@ public final class DhGroundMesh {
 				c.getSource().sendSuccess(() -> Component.literal(h.length() > 600 ? h.substring(0, 600) + "..." : h), false);
 				return 1;
 			}))
+			// (FM2-1a: what Distant Horizons' own terrain data gives here, against the loaded real chunks; DhGroundDhProbe)
+			.then(Commands.literal("dhprobe").executes(c -> {
+				String r = DhGroundDhProbe.start(8);
+				c.getSource().sendSuccess(() -> Component.literal("[DhGround] " + r), false);
+				return 1;
+			}).then(Commands.argument("spacing", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 4096)).executes(c -> {
+				String r = DhGroundDhProbe.start(com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "spacing"));
+				c.getSource().sendSuccess(() -> Component.literal("[DhGround] " + r), false);
+				return 1;
+			})))
 			.then(Commands.literal("resetstats").executes(c -> {
 				DhGroundFrameClock.reset();
 				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH frame and allocation figures started again"), false);
