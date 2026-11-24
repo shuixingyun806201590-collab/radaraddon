@@ -115,15 +115,17 @@ public final class DhGroundTruth {
 
 	private static int sample(ServerLevel level, LevelChunk chunk, BlockPos.MutableBlockPos at, int x, int z, int sea) {
 		int lx = x & 15, lz = z & 15;
-		// (a heightmap gives the first free block over the top: the top block is one under it)
-		int free = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, lx, lz), top = free - 1;
+		// (ChunkAccess.getHeight is the top block itself, the first free one less one; truth6b: read one under the top, dirt
+		// under grass and snow, a snow layer never found)
+		int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, lx, lz), free = top + 1;
 		if (top < sea - 1) return 0;
 		at.set(x, top, z);
 		BlockState s = chunk.getBlockState(at);
-		if (!s.getFluidState().isEmpty()) return 0;
-		int leavesFree = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, lx, lz);
-		if (leavesFree > free) {
-			at.set(x, leavesFree - 1, z);
+		// (open water: so marked, that a frozen sea's rule (floes) does not ice it where the world has it open)
+		if (!s.getFluidState().isEmpty()) return s.getFluidState().is(net.minecraft.tags.FluidTags.WATER) ? DhGroundTile.TRUTH_RGB | MapColor.WATER.col : 0;
+		int leavesTop = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, lx, lz);
+		if (leavesTop > top) {
+			at.set(x, leavesTop, z);
 			if (chunk.getBlockState(at).getBlock() instanceof LeavesBlock) return DhGroundTile.TRUTH_LEAVES;
 		}
 		at.set(x, free, z);
