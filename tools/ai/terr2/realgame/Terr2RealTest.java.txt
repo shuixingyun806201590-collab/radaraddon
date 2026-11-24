@@ -108,6 +108,7 @@ public final class Terr2RealTest {
 		if (PHASE.equals("offgen")) { generate(level, "offbox", d[0] >> 4, d[1] >> 4, 2, true, null); return; }
 		if (PHASE.equals("verify")) { verify(level); generate(level, "newbox", (d[0] >> 4) + 6, d[1] >> 4, 1, false, g); return; }
 		noiseCost(level, g);
+		if (Boolean.getBoolean("terr2.colsOnly")) return;
 		generate(level, "drop", d[0] >> 4, d[1] >> 4, Integer.getInteger("terr2.box", 12), false, g);
 		for (String k : new String[]{"plains", "fjord", "pass"}) {
 			int[] q = poi.get(k);
@@ -147,7 +148,7 @@ public final class Terr2RealTest {
 		p("noise picks outside " + have[0] + ", inside " + have[1] + ", river " + have[2]);
 		Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
 		String[] cn = {"outside", "inside", "river"};
-		int rounds = 9;
+		int rounds = Integer.getInteger("terr2.rounds", 9);
 		double[][] ratio = new double[3][rounds];
 		try (PrintWriter hw = new PrintWriter(new FileWriter("terr2-noise-heights.tsv"))) {
 			for (int round = 0; round < rounds; round++) {
@@ -186,7 +187,9 @@ public final class Terr2RealTest {
 		gen.fillFromNoise(Runnable::run, Blender.empty(), rs, null, c).get();
 		double ms = (System.nanoTime() - t0) / 1e6;
 		if (hw != null) for (int i = 0; i < 16; i++) for (int k = 0; k < 16; k++)
-			hw.println((pk[0] * 16 + i) + "\t" + (pk[1] * 16 + k) + "\t" + c.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, i, k));
+			{ int top = c.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, i, k), x = pk[0] * 16 + i, z = pk[1] * 16 + k;
+				String b = c.getNoiseBiome(x >> 2, Math.max(top, 62) >> 2, z >> 2).unwrapKey().map(kk -> kk.location().getPath()).orElse("?");
+				hw.println(x + "\t" + z + "\t" + top + "\t" + b); }
 		return ms;
 	}
 

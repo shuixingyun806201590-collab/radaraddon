@@ -271,11 +271,13 @@ public class ContinentBench {
 		CHECK("no mushroom fields", st[2] == 0, (int) st[2] + " samples (vanilla " + (int) sv[2] + ")");
 		CHECK("snow below y80 <= vanilla", st[3] <= sv[3], String.format("pack %.2f%%, vanilla %.2f%% of zone land", st[3], sv[3]));
 		CHECK("dry ground: savanna + desert < 1%", st[4] < 1, String.format("%.2f%% of %d dry land samples", st[4], (int) st[6]));
+		CHECK("zone land: savanna + desert + badlands + jungle < 0.5%", st[7] < 0.5, String.format("pack %.2f%%, vanilla %.2f%%", st[7], sv[7]));
 		CHECK("plains >= 35%", st[5] >= 35, String.format("%.1f%% of zone land (vanilla %.1f%%)", st[5], sv[5]));
 	}
 
 	/** {max height, steep %, mushroom samples, snow<80 %, dry hot %, plains %, dry samples} over the zone. */
 	static double[] audit(Map m, ContinentGuide g, String label) {
+		int hot = 0;
 		int land = 0, pairs = 0, steep = 0, mush = 0, snow = 0, dry = 0, dryHot = 0, max = -64;
 		TreeMap<String, Integer> cl = new TreeMap<>();
 		for (int i = 0; i < m.h.length; i++) {
@@ -286,6 +288,7 @@ public class ContinentBench {
 			if (m.h[i] < 63) continue;
 			land++;
 			String c = cls(m.b[i]);
+			if (m.b[i].contains("savanna") || m.b[i].contains("desert") || m.b[i].contains("badlands") || m.b[i].contains("jungle")) hot++;
 			cl.merge(c, 1, Integer::sum);
 			if (SNOWY.contains(m.b[i]) && m.h[i] < 80) snow++;
 			if (g.vegBias(x, z) < ContinentShaping.DRY) { dry++; if (c.equals("steppe") || c.equals("desert")) dryHot++; }
@@ -297,7 +300,7 @@ public class ContinentBench {
 		for (var e : cl.entrySet()) sb.append(String.format(" %s %.1f%%", e.getKey(), e.getValue() * 100.0 / land));
 		out("AUDIT %s: zone land %d samples; max y%d; classes%s", label, land, max, sb);
 		return new double[]{max, steep * 100.0 / Math.max(1, pairs), mush, snow * 100.0 / Math.max(1, land), dryHot * 100.0 / Math.max(1, dry),
-				cl.getOrDefault("plains", 0) * 100.0 / Math.max(1, land), dry};
+				cl.getOrDefault("plains", 0) * 100.0 / Math.max(1, land), dry, hot * 100.0 / Math.max(1, land)};
 	}
 
 	// ------------------------------------------------------------ 3D check
@@ -534,14 +537,18 @@ public class ContinentBench {
 		try (DataInputStream in = new DataInputStream(new BufferedInputStream(new FileInputStream(new File(dir, "guide.bin"))))) { g = ContinentGuide.read(in); }
 		ContinentTerrain.set(g);
 		List<int[]> rows = new ArrayList<>();
+		List<String> bio = new ArrayList<>();
 		try (BufferedReader br = new BufferedReader(new FileReader(tsv))) {
 			for (String l; (l = br.readLine()) != null; ) {
 				String[] p = l.trim().split("\\s+");
-				if (p.length >= 3 && !p[0].startsWith("#")) rows.add(new int[]{Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])});
+				if (p.length >= 3 && !p[0].startsWith("#")) { rows.add(new int[]{Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])}); bio.add(p.length > 3 ? p[3] : null); }
 			}
 		}
-		AtomicInteger diff = new AtomicInteger();
-		IntStream.range(0, rows.size()).parallel().forEach(i -> { int[] q = rows.get(i); if (Z.top(q[0], q[1]) != q[2]) diff.incrementAndGet(); });
+		AtomicInteger diff = new AtomicInteger(), bdiff = new AtomicInteger(), bn = new AtomicInteger(), inZone = new AtomicInteger();
+		IntStream.range(0, rows.size()).parallel().forEach(i -> { int[] q = rows.get(i); if (Z.top(q[0], q[1]) != q[2]) diff.incrementAndGet();
+			if (bio.get(i) != null) { bn.incrementAndGet(); if (TABLE.distance(q[0], q[1]) < 0) inZone.incrementAndGet();
+				if (!Z.biome(q[0], q[2], q[1]).equals(bio.get(i))) bdiff.incrementAndGet(); } });
 		CHECK("real game = offline column heights", diff.get() == 0, rows.size() + " columns, " + diff.get() + " differ");
+		if (bn.get() > 0) CHECK("real game = offline biomes", bdiff.get() == 0, bn.get() + " columns (" + inZone.get() + " in the zone), " + bdiff.get() + " differ");
 	}
 }
