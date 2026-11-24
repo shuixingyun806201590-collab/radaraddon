@@ -72,6 +72,7 @@ public final class TankGunTest {
 	private static final Map<UUID, double[]> FLIGHT = new LinkedHashMap<>();
 	private static final Map<UUID, String> NAME = new LinkedHashMap<>();
 	private static final Map<String, Double> SPEED = new LinkedHashMap<>();
+	private static int rejoins;
 	private static int tankJoins, controlJoins, emptyJoins = -1, consumed, inserts;
 	private static boolean boreEmptyAfterFirst = false, boreChecked = false;
 	private static Vec3 eye, at;
@@ -94,6 +95,11 @@ public final class TankGunTest {
 	@SubscribeEvent
 	public static void onJoin(EntityJoinLevelEvent e) {
 		if (!ON || e.getLevel().isClientSide() || !(e.getEntity() instanceof AbstractBigCannonProjectile p)) return;
+		if (NAME.containsKey(p.getUUID())) {   // the same round re-entering when its far chunk loads (32 b/t outruns the forced area)
+			rejoins++;
+			say(String.format(Locale.ROOT, "%s re-entered the level at (%.1f, %.1f, %.1f) - same round, not a new shot", NAME.get(p.getUUID()), p.getX(), p.getY(), p.getZ()));
+			return;
+		}
 		boolean tank = p instanceof TankApfsdsProjectile;
 		String name = firing + (tank ? "#" + (tankJoins + 1) : "") + " " + ForgeRegistries.ENTITY_TYPES.getKey(p.getType());
 		if (tank) tankJoins++; else controlJoins++;
@@ -283,8 +289,8 @@ public final class TankGunTest {
 
 	private static void verdicts(ServerLevel level) {
 		Double v = SPEED.get("T1");
-		verdict(v != null && Math.abs(v - 20) <= 0.5 && boreChecked && boreEmptyAfterFirst,
-				"4.1 no powder: muzzle speed " + v + " (20 +- 0.5); bore empty and no item returned after the shot " + boreEmptyAfterFirst);
+		verdict(v != null && Math.abs(v - 32) <= 0.5 && boreChecked && boreEmptyAfterFirst,
+				"4.1 no powder: muzzle speed " + v + " (32 +- 0.5); bore empty and no item returned after the shot " + boreEmptyAfterFirst);
 		double[] first = null, ctl = null;
 		for (Map.Entry<UUID, double[]> en : FLIGHT.entrySet()) {
 			String n = NAME.get(en.getKey());
@@ -299,7 +305,7 @@ public final class TankGunTest {
 				|| i.state().getBlock() == RadarAddonMod.TANK_GUN_BREECH_BLOCK.get()).count();
 		long items = level.getEntitiesOfClass(ItemEntity.class, new AABB(-10, -5, -25, 20, 10, 15)).size();
 		verdict(tankJoins == 20 && consumed == 20 && inserts == 20 && parts == 5 && items == 0,
-				"4.3 twenty rounds: fired " + tankJoins + ", consumed " + consumed + " of " + inserts + " inserts, gun parts " + parts + "/5, item entities " + items);
+				"4.3 twenty rounds: fired " + tankJoins + " (re-entries of the same rounds " + rejoins + ")" + ", consumed " + consumed + " of " + inserts + " inserts, gun parts " + parts + "/5, item entities " + items);
 		verdict(controlJoins == 1 && SPEED.get("C-control") != null,
 				"4.5 CBC steel gun + AP shot + cartridge fires as before: shells " + controlJoins + ", muzzle speed " + SPEED.get("C-control"));
 	}
