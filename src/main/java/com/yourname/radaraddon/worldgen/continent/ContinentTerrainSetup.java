@@ -24,7 +24,8 @@ import java.nio.file.Path;
  * {@code radaraddon_continent_terrain} (overrides six overworld density functions and {@code noise_settings/overworld}, where
  * only temperature, vegetation and final_density are wrapped; adds the two features through Forge biome modifiers). Like TERR-1's
  * pack it is a FEATURE source (listed on the create-world screen, never enabled by itself) and only offered with the JVM switch
- * {@code -Dradaraddon.zoneTerrainPack=true}. It replaces TERR-1's pack: enable one of the two, not both.
+ * {@code -Dradaraddon.zoneTerrainPack=true} (TERR-1's pack then is not offered: it needs {@code =terr1}). Both enabled in one
+ * world (an old world that had TERR-1's) is refused at server start: ERROR, no guide.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class ContinentTerrainSetup {
@@ -45,7 +46,7 @@ public final class ContinentTerrainSetup {
 
 	@SubscribeEvent
 	public static void onAddPackFinders(AddPackFindersEvent event) {
-		if (event.getPackType() != PackType.SERVER_DATA || !ZoneTerrainSetup.packSwitchOn()) return;
+		if (event.getPackType() != PackType.SERVER_DATA || !ZoneTerrainSetup.continentSwitchOn()) return;
 		Path root = ModList.get().getModFileById(RadarAddonMod.MOD_ID).getFile().findResource(PACK_DIR.split("/"));
 		if (!Files.isDirectory(root)) return;
 		event.addRepositorySource(consumer -> {

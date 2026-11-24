@@ -27,6 +27,8 @@ public final class ContinentRiverWaterFeature extends Feature<NoneFeatureConfigu
 		ContinentGuide g = ContinentTerrain.guide();
 		if (g == null || !g.hasRivers()) return false;
 		WorldGenLevel level = ctx.level();
+		// review must-do 3: the biome modifier adds this to overworld biomes; another dimension using them gets nothing
+		if (level.getLevel().dimension() != net.minecraft.world.level.Level.OVERWORLD) return false;
 		int cx = ctx.origin().getX() & ~15, cz = ctx.origin().getZ() & ~15;
 		if (!g.nearRiver(cx, cz) && !g.nearRiver(cx + 15, cz) && !g.nearRiver(cx, cz + 15) && !g.nearRiver(cx + 15, cz + 15)) return false;
 		double[] r = new double[3];

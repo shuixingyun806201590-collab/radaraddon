@@ -28,6 +28,8 @@ public final class ContinentFillGapsFeature extends Feature<NoneFeatureConfigura
 		ZoneDistanceTable t = ZoneTerrain.table();
 		if (g == null || t == null) return false;
 		WorldGenLevel level = ctx.level();
+		// review must-do 3: the biome modifier adds this to overworld biomes; another dimension using them gets nothing
+		if (level.getLevel().dimension() != net.minecraft.world.level.Level.OVERWORLD) return false;
 		int cx = ctx.origin().getX() & ~15, cz = ctx.origin().getZ() & ~15;
 		if (t.distance(cx + 8, cz + 8) > 16) return false;        // the whole chunk is outside the zone
 		int minY = level.getMinBuildHeight();

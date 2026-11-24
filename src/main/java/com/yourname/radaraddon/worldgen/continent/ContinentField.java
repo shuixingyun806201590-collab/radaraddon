@@ -43,7 +43,7 @@ public record ContinentField(Role role, DensityFunction input) implements Densit
 		final int[] cx = new int[16], cz = new int[16];
 		final double[] rd = new double[16], rw = new double[16], wl = new double[16];
 		final boolean[] has = new boolean[16], valid = new boolean[16];
-		ContinentGuide owner;
+		long owner;
 	}
 
 	private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
@@ -114,7 +114,7 @@ public record ContinentField(Role role, DensityFunction input) implements Densit
 		ContinentGuide g = ContinentTerrain.guide();
 		if (g == null || !g.nearRiver(x, z)) return v;
 		Scratch s = SCRATCH.get();
-		if (s.owner != g) { java.util.Arrays.fill(s.valid, false); s.owner = g; }
+		if (s.owner != g.id) { java.util.Arrays.fill(s.valid, false); s.owner = g.id; }
 		int slot = (x & 3) | ((z & 3) << 2);
 		if (!s.valid[slot] || s.cx[slot] != x || s.cz[slot] != z) {
 			s.valid[slot] = true; s.cx[slot] = x; s.cz[slot] = z;

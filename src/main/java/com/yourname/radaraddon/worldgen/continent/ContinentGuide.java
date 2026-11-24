@@ -15,7 +15,8 @@ import java.util.Arrays;
  * Saved in {@code data/radaraddon_continent.bin} ({@link #write}/{@link #read}, {@link #VERSION}); once written it never changes.
  */
 public final class ContinentGuide {
-	/** File format and algorithm version: bump when {@link ContinentGuideBuilder} changes (old files keep their own guide). */
+	/** File format and algorithm version: bump when {@link ContinentGuideBuilder} changes. RULE (Fable review 11-24): a bump must
+	 *  keep reading every older version (old worlds keep their own guide; an unreadable version leaves a seam in the zone). */
 	public static final int VERSION = 1;
 	static final int MAGIC = 0x52434731;   // "RCG1"
 	/** River lookup bucket (blocks); the nearest point is searched in the 3 x 3 buckets around a column. */
@@ -25,6 +26,9 @@ public final class ContinentGuide {
 	/** Field values beyond the guide grid: deep sea, plains erosion, no bias, no lift. */
 	static final float OUT_COAST = -5000f, OUT_EROSION = 0.4f;
 
+	private static final java.util.concurrent.atomic.AtomicLong IDS = new java.util.concurrent.atomic.AtomicLong();
+	/** Unique per instance (per-thread caches compare this instead of holding the guide). */
+	public final long id = IDS.incrementAndGet();
 	public final long seed;
 	private final double[] xs, zs;
 	public final double x0, z0;

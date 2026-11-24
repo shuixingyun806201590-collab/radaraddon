@@ -34,7 +34,8 @@ import java.nio.file.StandardCopyOption;
  * server start after ZONE-1 (HIGHEST, zone file) and TERR-1 (HIGH, distance table). Reads {@code data/radaraddon_continent.bin};
  * without it builds the guide (stage 1), samples the ground at each river cell once with the overworld generator and a
  * RandomState of its own (levels do not exist yet; the guide without rivers is live meanwhile), sets the water levels, writes the
- * file and installs the guide. The file is never rewritten: a file of another version keeps its world on TERR-1 shaping.
+ * installs the guide, then writes the file (a failed write only warns: the build is deterministic). The file is never rewritten;
+ * an unreadable one is rebuilt in memory (ERROR); one of another version leaves the zone on TERR-1 shaping (ERROR).
  * <p>Cleared at the start of the next server start, not on stop (like TERR-1: generation threads may outlive the stop).
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
@@ -49,21 +50,29 @@ public final class ContinentTerrainEvents {
 	public static void onAboutToStart(ServerAboutToStartEvent event) {
 		ContinentTerrain.set(null);
 		MinecraftServer server = event.getServer();
-		if (!server.getWorldData().getDataConfiguration().dataPacks().getEnabled().contains(ContinentTerrainSetup.PACK_ID)) return;
+		var enabled = server.getWorldData().getDataConfiguration().dataPacks().getEnabled();
+		if (!enabled.contains(ContinentTerrainSetup.PACK_ID)) return;
+		if (enabled.contains(com.yourname.radaraddon.worldgen.zone.ZoneTerrainSetup.PACK_ID)) {
+			// review must-do 1: both override continents/erosion/offset; with TERR-1's on top the shape would be TERR-1's and the
+			// channels TERR-2's. Refuse: no guide (the continent roles then fall back to TERR-1 shaping, no river cut).
+			LOG.error("[TERR2] both {} and {} are enabled in this world; disable one of them. No continent guide installed", ContinentTerrainSetup.PACK_ID,
+					com.yourname.radaraddon.worldgen.zone.ZoneTerrainSetup.PACK_ID);
+			return;
+		}
 		CampaignZoneSpec.Spec spec = CampaignZoneSpec.current();
 		if (spec == null || ZoneTerrain.table() == null) {
 			LOG.warn("[TERR2] continent pack enabled but no campaign zone table: terrain stays vanilla");
 			return;
 		}
 		Path file = server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(FILE);
-		try {
-			if (Files.isRegularFile(file)) {
-				ContinentGuide g;
-				try (DataInputStream in = new DataInputStream(new BufferedInputStream(Files.newInputStream(file)))) {
-					g = ContinentGuide.read(in);
-				}
+		boolean exists = Files.isRegularFile(file);
+		if (exists) {
+			try (DataInputStream in = new DataInputStream(new BufferedInputStream(Files.newInputStream(file)))) {
+				ContinentGuide g = ContinentGuide.read(in);
 				if (g == null) {
-					LOG.warn("[TERR2] {} is another guide version than {}: kept as is; this world's zone uses TERR-1 shaping", file, ContinentGuide.VERSION);
+					// review must-do 2: a world built by another guide version must not mix algorithms; this build cannot read it
+					LOG.error("[TERR2] {} is another guide version than {} (file kept). No continent guide: chunks generated from now on "
+							+ "in this world's zone use TERR-1 shaping and will not match the ones generated before (a visible seam)", file, ContinentGuide.VERSION);
 					return;
 				}
 				if (!g.matches(spec.seed, spec.xs(), spec.zs()))
@@ -71,23 +80,35 @@ public final class ContinentTerrainEvents {
 				ContinentTerrain.set(g);
 				LOG.info("[TERR2] read {}", g);
 				return;
+			} catch (Exception e) {
+				// review must-do 2: unreadable file: rebuild the same guide in memory from seed + polygon (deterministic), keep the file
+				LOG.error("[TERR2] {} unreadable ({}); rebuilding the guide in memory from the seed and the zone, the file is not overwritten", file, e.toString());
 			}
-			long t0 = System.nanoTime();
-			ContinentGuide g = build(server.registryAccess(), spec.seed, spec.xs(), spec.zs());
-			if (g == null) return;
-			long ms = (System.nanoTime() - t0) / 1_000_000;
+		}
+		ContinentGuide g;
+		long t0 = System.nanoTime();
+		try {
+			g = build(server.registryAccess(), spec.seed, spec.xs(), spec.zs());
+		} catch (Exception e) {
+			ContinentTerrain.set(null);
+			LOG.error("[TERR2] continent guide not built; the zone uses TERR-1 shaping", e);
+			return;
+		}
+		if (g == null) { ContinentTerrain.set(null); return; }
+		long ms = (System.nanoTime() - t0) / 1_000_000;
+		ContinentTerrain.set(g);                                    // installed first: a failed write must not change the terrain
+		if (ms > SLOW_MS) LOG.warn("[TERR2] built {} in {} ms (slow)", g, ms);
+		else LOG.info("[TERR2] built {} in {} ms", g, ms);
+		if (exists) return;
+		try {
 			Files.createDirectories(file.getParent());
 			Path tmp = file.resolveSibling(FILE + ".tmp");
 			try (DataOutputStream o = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))) {
 				g.write(o);
 			}
 			Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-			ContinentTerrain.set(g);
-			if (ms > SLOW_MS) LOG.warn("[TERR2] built {} in {} ms (slow)", g, ms);
-			else LOG.info("[TERR2] built {} in {} ms", g, ms);
 		} catch (Exception e) {
-			ContinentTerrain.set(null);
-			LOG.error("[TERR2] continent guide not available; the zone uses TERR-1 shaping", e);
+			LOG.warn("[TERR2] could not write {} ({}); the guide is in use and is rebuilt identically at the next start", file, e.toString());
 		}
 	}
 

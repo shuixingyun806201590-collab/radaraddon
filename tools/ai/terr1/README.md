@@ -13,5 +13,5 @@
 
 ## 容器真游戏 `realgame/`（`.txt` 后缀，去掉再用）
 - `build.sh`：测试模组 = 真源码（`worldgen/zone/*`、`CampaignSingleZone`、`CampaignZoneSpec`、`CampaignZoneConfig`）+ 数据包 + AT + 主类替身 + 驱动 `Terr1RealTest`。
-- `run.sh <case> <gen|verify> <initial-enabled-packs> [fresh|keep] [c2me] [enable-pack]`；服务端总带 `-Dradaraddon.zoneTerrainPack=true`；`enable-pack` 用 nbtlib 把包从 `DataPacks.Disabled` 挪到 `Enabled`（旧世界后开包）。
+- `run.sh <case> <gen|verify> <initial-enabled-packs> [fresh|keep] [c2me] [enable-pack]`；服务端总带 `-Dradaraddon.zoneTerrainPack=terr1`（TERR-2 起 `=true` 只给 TERR-2 的包）；`enable-pack` 用 nbtlib 把包从 `DataPacks.Disabled` 挪到 `Enabled`（旧世界后开包）。
 - 驱动：沿最靠近原点那条边的中点、垂直边线取原型区块（区外 32、带 40、区内 32）测噪声段三轮并导出高度；以交点为中心 25×25 区块 FULL 逐块生成（哈希、计时、俯视图），再在区内 900 格处生成 17×17。
