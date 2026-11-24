@@ -229,7 +229,8 @@ public final class DhGroundMeshColours {
 				// (flecks, a few per cent lighter or darker by the sample's place in the world; seamless LOD (c), Fable 11-24: with
 				// art the place-made parts (woods or grass, flecks, snowy woods, mottling) the mean over the texel's area, so a coarser
 				// tier's texel is about the mean of the finer ones it stands for, not one point of them)
-				rgb = area(rgb, art && kind == DhGroundColours.GROUND && truth == 0 ? look : null, art, art && look.lift > 0 && truth == 0 && (kind == DhGroundColours.SNOW || kind == DhGroundColours.GROUND && "SNOW".equals(look.material)),
+				// (rgb AREA_GROUND whenever it is still the ground's by place, the world's open water there too (46d: null look, NPE))
+				rgb = area(rgb, rgb == AREA_GROUND ? look : null, art, art && look.lift > 0 && truth == 0 && (kind == DhGroundColours.SNOW || kind == DhGroundColours.GROUND && "SNOW".equals(look.material)),
 					art && kind < DhGroundColours.WATER, kind == DhGroundColours.GROUND && look.lift > 0, kind == DhGroundColours.SNOW || "SNOW".equals(look.material), wx0 + si * sample, wz0 + sj * sample, sample);
 				// (NativeImage is ABGR. The ground's alpha: its baked hill shade, PL-025 §8 ⑦; the water's alpha: what the server
 				// called it, land 255, water 0, for /radar_farmesh debug 3 only)
