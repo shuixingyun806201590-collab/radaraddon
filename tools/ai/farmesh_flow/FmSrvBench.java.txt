@@ -47,13 +47,15 @@ public final class FmSrvBench {
 	public static void started(ServerStartedEvent e) {
 		MinecraftServer server = e.getServer();
 		ServerLevel level = server.overworld();
+		// (FmE2e flies instead)
+		if (System.getProperty("fmb.e2e") != null) return;
 		try {
 			if (!Boolean.getBoolean("fmb.nocoast")) coast(level);
 			String seq = System.getProperty("fmb.seq");
 			if (seq != null) {
 				long[] keys = read(Path.of(seq), Integer.getInteger("fmb.n", 3000));
 				cost(level, keys);
-				biome(level, keys);
+				if (!Boolean.getBoolean("fmb.nobiome")) biome(level, keys);
 			}
 		} catch (Throwable t) {
 			say("FMB FAILED " + t);
@@ -78,7 +80,22 @@ public final class FmSrvBench {
 		return k;
 	}
 
-	static final String[] WAYS = {"rough", "coast", "final"};
+	/** The ways compared: {name, heightsBy, below, above}; -Dfmb.bands="24:24,24:8,24:4" the coast bands tried. */
+	static final List<Object[]> WAYS = new ArrayList<>();
+
+	static {
+		WAYS.add(new Object[] {"rough", DhGroundMaker.HEIGHTS_ROUGH, 0, 0});
+		for (String b : System.getProperty("fmb.bands", "24:24").split(",")) {
+			String[] p = b.split(":");
+			WAYS.add(new Object[] {"coast-" + p[0] + "+" + p[1], DhGroundMaker.HEIGHTS_COAST, Integer.parseInt(p[0]), Integer.parseInt(p[1])});
+		}
+		WAYS.add(new Object[] {"final", DhGroundMaker.HEIGHTS_FINAL, 0, 0});
+	}
+
+	static DhGroundMaker maker(ServerLevel level, int w) {
+		Object[] way = WAYS.get(w);
+		return DhGroundMaker.of(level, (Integer) way[1], DhGroundMaker.CACHE_BITS, (Integer) way[2], (Integer) way[3]);
+	}
 
 	static int truth(ServerLevel level, int x, int z) {
 		var gen = level.getChunkSource().getGenerator();
@@ -103,11 +120,12 @@ public final class FmSrvBench {
 			}
 		}
 		say(String.format(Locale.ROOT, "FMB COAST found %d shore tiles in %.1f s", tiles.size(), (System.nanoTime() - t0) / 1e9));
-		DhGroundMaker[] makers = new DhGroundMaker[3];
-		for (int w = 0; w < 3; w++) makers[w] = DhGroundMaker.of(level, w);
+		int ways = WAYS.size();
+		DhGroundMaker[] makers = new DhGroundMaker[ways];
+		for (int w = 0; w < ways; w++) makers[w] = maker(level, w);
 		List<List<Double>> shift = new ArrayList<>(), shoreErr = new ArrayList<>();
-		long[] landAsSea = new long[3], seaAsLand = new long[3], land = new long[3], seaN = new long[3], cpu = new long[3];
-		for (int w = 0; w < 3; w++) {
+		long[] landAsSea = new long[ways], seaAsLand = new long[ways], land = new long[ways], seaN = new long[ways], cpu = new long[ways];
+		for (int w = 0; w < ways; w++) {
 			shift.add(new ArrayList<>());
 			shoreErr.add(new ArrayList<>());
 		}
@@ -120,7 +138,7 @@ public final class FmSrvBench {
 				real[a * size + b] = top[a * size + b] >= sea;
 			}
 			List<int[]> realShore = shore(real, size);
-			for (int w = 0; w < 3; w++) {
+			for (int w = 0; w < ways; w++) {
 				long c0 = CPU.getCurrentThreadCpuTime();
 				DhGroundTile t = makers[w].make(0, tx, tz, true);
 				cpu[w] += CPU.getCurrentThreadCpuTime() - c0;
@@ -143,9 +161,9 @@ public final class FmSrvBench {
 				}
 			}
 		}
-		for (int w = 0; w < 3; w++) {
+		for (int w = 0; w < ways; w++) {
 			say(String.format(Locale.ROOT, "FMB COAST %s shore shift (blocks) median %.1f p95 %.1f mean %.2f (n %d); land drawn as sea %.1f%%, sea drawn as land %.1f%%; shore height error mean %+.1f p95|.| %.1f; CPU a shore tile %.2f ms",
-				WAYS[w], pct(shift.get(w), 0.5), pct(shift.get(w), 0.95), mean(shift.get(w)), shift.get(w).size(), 100.0 * landAsSea[w] / Math.max(1, land[w]), 100.0 * seaAsLand[w] / Math.max(1, seaN[w]),
+				WAYS.get(w)[0], pct(shift.get(w), 0.5), pct(shift.get(w), 0.95), mean(shift.get(w)), shift.get(w).size(), 100.0 * landAsSea[w] / Math.max(1, land[w]), 100.0 * seaAsLand[w] / Math.max(1, seaN[w]),
 				mean(shoreErr.get(w)), pctAbs(shoreErr.get(w), 0.95), cpu[w] / 1e6 / Math.max(1, tiles.size())));
 		}
 	}
@@ -169,11 +187,11 @@ public final class FmSrvBench {
 
 	// ---------------- COST ----------------
 	static void cost(ServerLevel level, long[] keys) {
-		for (int w = 0; w < 3; w++) {
-			DhGroundMaker m = DhGroundMaker.of(level, w);
+		for (int w = 0; w < WAYS.size(); w++) {
+			DhGroundMaker m = maker(level, w);
 			// (warm-up: the first 50 tiles not counted, the JIT)
 			for (int i = 0; i < Math.min(50, keys.length); i++) m.make(DhGroundTile.keyTier(keys[i]), DhGroundTile.keyX(keys[i]), DhGroundTile.keyZ(keys[i]), true);
-			m = DhGroundMaker.of(level, w);
+			m = maker(level, w);
 			long[] each = new long[keys.length];
 			long[][] byTier = new long[DhGroundTile.TIERS][2];
 			for (int i = 0; i < keys.length; i++) {
@@ -188,14 +206,14 @@ public final class FmSrvBench {
 			Arrays.sort(s);
 			StringBuilder tiers = new StringBuilder();
 			for (int t = 0; t < byTier.length; t++) if (byTier[t][1] > 0) tiers.append(String.format(Locale.ROOT, " t%d %.2f(%d)", t, byTier[t][0] / 1e6 / byTier[t][1], byTier[t][1]));
-			say(String.format(Locale.ROOT, "FMB COST %s %d tiles: CPU a tile mean %.2f ms, median %.2f, p95 %.2f; by tier:%s", WAYS[w], keys.length, Arrays.stream(each).average().orElse(0) / 1e6, s[s.length / 2] / 1e6, s[(int) (s.length * 0.95)] / 1e6, tiers));
+			say(String.format(Locale.ROOT, "FMB COST %s %d tiles: CPU a tile mean %.2f ms, median %.2f, p95 %.2f; by tier:%s", WAYS.get(w)[0], keys.length, Arrays.stream(each).average().orElse(0) / 1e6, s[s.length / 2] / 1e6, s[(int) (s.length * 0.95)] / 1e6, tiers));
 		}
 	}
 
 	// ---------------- BIOME ----------------
 	static void biome(ServerLevel level, long[] keys) {
 		for (int bits : new int[] {18, 20, 22}) {
-			DhGroundMaker m = DhGroundMaker.of(level, DhGroundMaker.HEIGHTS_ROUGH, bits);
+			DhGroundMaker m = DhGroundMaker.of(level, DhGroundMaker.HEIGHTS_ROUGH, bits, 0, 0);
 			Map<Long, Set<Integer>> seen = new HashMap<>();
 			long[] split = new long[2];
 			DhGroundMaker.missed = (qx, qy, qz) -> {

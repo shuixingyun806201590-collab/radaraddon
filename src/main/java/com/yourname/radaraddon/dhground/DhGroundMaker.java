@@ -44,8 +44,9 @@ public final class DhGroundMaker {
 
 	/** How heights are had: the rough guess alone; the final density near the sea only (meshFinalDensityCoast); the final density everywhere (meshFinalDensity). */
 	public static final int HEIGHTS_ROUGH = 0, HEIGHTS_COAST = 1, HEIGHTS_FINAL = 2;
-	/** Blocks about the sea within which (by the rough guess) HEIGHTS_COAST asks the final density. */
-	public static final int COAST_BAND = 24;
+	/** Blocks under and over the sea within which (by the rough guess) HEIGHTS_COAST asks the final density. */
+	public static final int COAST_BELOW = 24, COAST_ABOVE = 24;
+	private final int coastBelow, coastAbove;
 	private final int heightsBy;
 
 	/** The configured way (DhGroundConfig). */
@@ -58,11 +59,13 @@ public final class DhGroundMaker {
 	}
 
 	private DhGroundMaker(ServerLevel level, NoiseBasedChunkGenerator generator, int heightsBy) {
-		this(level, generator, heightsBy, CACHE_BITS);
+		this(level, generator, heightsBy, CACHE_BITS, COAST_BELOW, COAST_ABOVE);
 	}
 
-	private DhGroundMaker(ServerLevel level, NoiseBasedChunkGenerator generator, int heightsBy, int cacheBits) {
+	private DhGroundMaker(ServerLevel level, NoiseBasedChunkGenerator generator, int heightsBy, int cacheBits, int coastBelow, int coastAbove) {
 		this.heightsBy = heightsBy;
+		this.coastBelow = coastBelow;
+		this.coastAbove = coastAbove;
 		this.cacheBits = cacheBits;
 		this.biomeCache = new java.util.concurrent.atomic.AtomicLongArray(1 << cacheBits);
 		this.generator = generator;
@@ -118,14 +121,22 @@ public final class DhGroundMaker {
 		return level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator g ? new DhGroundMaker(level, g, heightsBy) : null;
 	}
 
-	/** The bench: heights had a given way, a biome cache of 2^cacheBits. */
-	static DhGroundMaker of(ServerLevel level, int heightsBy, int cacheBits) {
-		return level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator g ? new DhGroundMaker(level, g, heightsBy, cacheBits) : null;
+	/** The bench: heights had a given way, a biome cache of 2^cacheBits, the coast band from `below` under the sea to `above` over it. */
+	static DhGroundMaker of(ServerLevel level, int heightsBy, int cacheBits, int below, int above) {
+		return level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator g ? new DhGroundMaker(level, g, heightsBy, cacheBits, below, above) : null;
 	}
 
-	/** The final density looked down at this column, by its rough guess? */
-	private boolean finer(int rough) {
-		return finalCached != null && rough != DhGroundTile.NONE && (heightsBy == HEIGHTS_FINAL || Math.abs(rough - sea) <= COAST_BAND);
+	/**
+	 * The column's height by the way set: the rough guess; the final density everywhere; or (HEIGHTS_COAST) the final density
+	 * where the rough guess is from `below` under the sea to `above` over it, the rough guess elsewhere. (Bench 11-24: a probe
+	 * of the sea's level alone, the rest left rough, drew more shore land as sea, 11% against 5: the mesh draws between
+	 * samples, a shallow floor left rough pulls the shore out; and cost as much, the first density asked in a column being
+	 * the dear one.)
+	 */
+	private int finer(DensityFunction rough, DensityFunction fine, int x, int z, int guess) {
+		if (fine == null || guess == DhGroundTile.NONE) return guess;
+		if (heightsBy == HEIGHTS_FINAL || guess >= sea - coastBelow && guess <= sea + coastAbove) return scan(fine, x, z, guess);
+		return guess;
 	}
 
 	public DhGroundTile make(int tx, int tz) {
@@ -402,12 +413,10 @@ public final class DhGroundMaker {
 		long key = (long) x << 32 | (z & 0xFFFFFFFFL);
 		Short was = heights.get(key);
 		if (was != null) return was;
-		int lo = search(density, x, z);
-		if (finer(lo)) lo = scan(finalCached, x, z, lo);
+		int lo = finer(density, finalCached, x, z, search(density, x, z));
 		if (DhGroundConfig.verifyColumnCache()) {
 			COLUMNS_CHECKED.incrementAndGet();
-			int direct = search(plain, x, z);
-			if (finer(direct)) direct = scan(finalPlain, x, z, direct);
+			int direct = finer(plain, finalPlain, x, z, search(plain, x, z));
 			if (direct != lo) {
 				COLUMNS_DIFFERENT.incrementAndGet();
 				TILE_DIFFERS.get()[0] = true;
@@ -430,13 +439,19 @@ public final class DhGroundMaker {
 		return f.compute(new DensityFunction.SinglePointContext(x, y, z));
 	}
 
+	/**
+	 * Blocks over the rough guess the scan starts at (up while solid, down while open, a corner at a time). (Bench 11-24: from 8
+	 * over it, 0.2-0.6 ms a tile less, and 6.0% of shore land drawn as sea against 4.9: an overhang over a lower solid is missed.)
+	 */
+	private static final int SCAN_FROM = 24;
+
 	private int scan(DensityFunction f, int x, int z, int from) {
 		// (profile2b: the ground is mostly 0-13 over the guess. hacc_on 11-24: sample p95 3.0 against the generator with the
 		// density asked a block at a time: vanilla asks it at cell corners (y a multiple of 8 over the floor) and interpolates
 		// between, the column's blocks by that line. Now the same up and down the column: 8 at a time, then where the line
 		// between the last solid and the first open corner crosses 0)
 		int hiCap = Math.min(maxY - 1, from + 64), floor = Math.max(minY + BOTTOM, from - 72);
-		int y = minY + Math.floorDiv(Math.min(hiCap, from + 24) - minY, CELL_Y) * CELL_Y;
+		int y = minY + Math.floorDiv(Math.min(hiCap, from + SCAN_FROM) - minY, CELL_Y) * CELL_Y;
 		double d = density(f, x, y, z);
 		if (d > 0) {
 			while (y + CELL_Y <= hiCap) {

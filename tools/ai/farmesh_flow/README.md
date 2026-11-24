@@ -20,3 +20,4 @@ java -cp $O/out com.yourname.radaraddon.dhground.FlowSim server=new speed=120 he
 - COAST：在 0,0 附近找 40 片岸边 t0 片，逐列比生成器自身高度（getBaseHeight OCEAN_FLOOR_WG − 1）与网格高度（DhGroundColours.height），三种取高法（rough / coast ±24 / final）的岸线水平位移中位与 p95、陆画成海比例、岸上高度误差、每片 CPU。
 - COST：按 FlowSim 的片序逐片做，三种取高法的每片线程 CPU（均值/中位/p95、分档）。
 - BIOME：同片序，群系缓存 2^18/2^20/2^22 的命中率，未命中分"同一列别的高度"与"新列"。
+- E2E（FmE2e，`E2E_ONLY=1 FMB_PROPS="-Dfmb.e2e=60,120,200"`，也能对本分支之前的树编译）：假玩家在海面上方 4 格按各速度各飞 90 s，提问方式与网格客户端相同（真 DhGroundRings / DhGroundCover，每 2 tick 48 个，欠 256 个封顶，4 s 重问），走真 DhGroundServer.asked；服务端自己的片表里做好了就算到（当 tick 就发出）。输出后 60 s 的 near（不含上屏延迟）和 status 行。`SERVER_PREFIX="taskset -c 0"` 把服务端限在一个核上，用来造饱和。

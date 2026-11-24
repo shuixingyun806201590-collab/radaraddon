@@ -1,0 +1,196 @@
+package com.yourname.radaraddon.dhground;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * FAR-MESH server bench, end to end (-Dfmb.e2e=30,60,120; a test mod only, compiles against the tree before
+ * feat/farmesh-srv-throughput too): a fake player flies low over the sea's level at each speed for 90 s (a new place each),
+ * asking as the mesh client does (DhGroundRings, DhGroundCover.byWay / askOrder, 48 an ask every 2 ticks, 256 owed at most,
+ * asked again after 4 s) through the real DhGroundServer.asked; a tile is had once the server's own tile map has it made
+ * (it is sent that tick). Within 1 km, tiers coarser than wanted (the client's near(), no upload delay) over the last 60 s,
+ * and the server's status line. Lines "FMB E2E ..." and -Dfmb.out.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class FmE2e {
+	static final StringBuilder OUT = new StringBuilder();
+
+	static void say(String s) {
+		System.out.println(s);
+		OUT.append(s).append('\n');
+	}
+
+	@SubscribeEvent
+	public static void started(ServerStartedEvent e) {
+		String e2e = System.getProperty("fmb.e2e");
+		if (e2e == null) return;
+		for (String v : e2e.split(",")) FLIGHTS.add(Double.parseDouble(v));
+		flightLevel = e.getServer().overworld();
+	}
+
+	static final List<Double> FLIGHTS = new ArrayList<>();
+	static ServerLevel flightLevel;
+	static net.minecraftforge.common.util.FakePlayer fake;
+	static int flight = -1, ft;
+	static double fx0, fz0, fdx, fdz, fv, nearSum, nearMost;
+	static long nearN;
+	static final List<Double> NEARS = new ArrayList<>();
+	static final Map<Long, Integer> ASKED_AT = new HashMap<>();
+	static Set<Long> fWanted = new HashSet<>(), fSplit = new HashSet<>(), fDrawn = new HashSet<>();
+	static long[] fOrder = new long[0];
+	static int fTop;
+	static long madeAt0;
+
+	@SubscribeEvent
+	public static void tick(net.minecraftforge.event.TickEvent.ServerTickEvent e) {
+		if (e.phase != net.minecraftforge.event.TickEvent.Phase.START || flightLevel == null) return;
+		ServerLevel level = flightLevel;
+		try {
+			if (flight < 0 || ft >= 90 * 20) {
+				if (flight >= 0) endFlight();
+				flight++;
+				if (flight >= FLIGHTS.size()) {
+					flightLevel = null;
+					try {
+						Files.writeString(Path.of(System.getProperty("fmb.out", "fmb.txt")), OUT);
+					} catch (java.io.IOException x) {
+						x.printStackTrace();
+					}
+					say("FMB DONE");
+					level.getServer().halt(false);
+					return;
+				}
+				if (fake == null) fake = net.minecraftforge.common.util.FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(java.util.UUID.fromString("0f0f0f0f-0000-4000-8000-00000000f1a7"), "fmb"));
+				fv = FLIGHTS.get(flight);
+				fx0 = 30000.0 * (flight + 1);
+				fz0 = -20000.0 * (flight + 1);
+				fdx = Math.cos(0.35);
+				fdz = Math.sin(0.35);
+				ft = 0;
+				nearSum = nearMost = 0;
+				nearN = 0;
+				NEARS.clear();
+				ASKED_AT.clear();
+				fDrawn = new HashSet<>();
+				say(String.format(Locale.ROOT, "FMB E2E flight %.0f m/s from %.0f %.0f: %s", fv, fx0, fz0, DhGroundServer.status()));
+			}
+			int sea = level.getSeaLevel();
+			double s = ft / 20.0, cx = fx0 + fdx * fv * s, cz = fz0 + fdz * fv * s, cy = sea + 4;
+			((net.minecraft.world.entity.Entity) fake).setPos(cx, cy, cz);
+			java.util.function.LongPredicate had = k -> {
+				var f = coloured(level).get(k);
+				return f != null && f.isDone() && f.getNow(null) != null;
+			};
+			if (ft % 10 == 0) {
+				int cells = 48, from = 0, top;
+				while (from < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(from) * cells < 2 * 4) from++;
+				top = from;
+				while (top < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(top) * cells < 64000) top++;
+				double[] all = DhGroundRings.radii(top + 1, from, cells);
+				long[] keys = DhGroundRings.tiers(cx, cz, all);
+				Set<Long> nw = new HashSet<>();
+				for (long k : keys) nw.add(k);
+				Set<Long> above = new HashSet<>();
+				for (long k : keys) for (long p = DhGroundTile.parent(k); p != DhGroundTile.NONE_KEY && DhGroundTile.keyTier(p) <= top && above.add(p); p = DhGroundTile.parent(p)) {
+				}
+				ASKED_AT.keySet().removeIf(k -> !nw.contains(k) && !above.contains(k));
+				fWanted = nw;
+				fSplit = above;
+				fTop = top;
+				double lead = Math.min(3.0, all[Math.min(top, from + 2)] / fv);
+				fOrder = DhGroundCover.byWay(keys, cx, cz, fdx * fv, fdz * fv, lead, from + 1);
+				fDrawn = DhGroundCover.drawn(fWanted, fSplit, had, fDrawn, had, fTop);
+				if (ft == 30 * 20) madeAt0 = madeNow();
+				if (ft >= 30 * 20) near(cx, cz, had);
+			}
+			if (ft % 2 == 0) {
+				int owed = 0;
+				for (int at : ASKED_AT.values()) if (ft - at < 80) owed++;
+				if (owed < 256) {
+					long[] next = DhGroundCover.askOrder(fOrder, fWanted, fSplit, had, k -> {
+						Integer at = ASKED_AT.get(k);
+						return at != null && ft - at < 80;
+					}, fTop, Math.min(48, 256 - owed));
+					if (next.length > 0) {
+						for (long k : next) ASKED_AT.put(k, ft);
+						DhGroundServer.asked(fake, next, true, new DhGroundAskPacket(next, true, cx, cy, cz, fdx * fv, fdz * fv));
+					}
+				}
+			}
+			ft++;
+		} catch (Throwable t) {
+			say("FMB E2E FAILED " + t);
+			t.printStackTrace();
+			flightLevel = null;
+			level.getServer().halt(false);
+		}
+	}
+
+	static void near(double cx, double cz, java.util.function.LongPredicate had) {
+		double sum = 0;
+		int n = 0;
+		for (long k : fWanted) {
+			int t = DhGroundTile.keyTier(k);
+			if (Math.max(Math.abs(DhGroundTile.centre(t, DhGroundTile.keyX(k)) - cx), Math.abs(DhGroundTile.centre(t, DhGroundTile.keyZ(k)) - cz)) > 1000) continue;
+			int up = -1;
+			for (long p = k; p != DhGroundTile.NONE_KEY; p = DhGroundTile.parent(p)) if (fDrawn.contains(p)) {
+				up = DhGroundTile.keyTier(p) - t;
+				break;
+			}
+			if (up < 0 && t > 0) for (int c = 0; c < 4; c++) if (fDrawn.contains(DhGroundTile.child(k, c))) up = 0;
+			if (up < 0) continue;
+			sum += up;
+			n++;
+		}
+		if (n == 0) return;
+		double v = sum / n;
+		nearSum += v;
+		nearN++;
+		nearMost = Math.max(nearMost, v);
+		NEARS.add(v);
+	}
+
+	static void endFlight() {
+		say(String.format(Locale.ROOT, "FMB E2E %.0f m/s: within 1 km coarser than wanted %.2f on average, p95 %.2f, at most %.2f (%d looks over 60 s); tiles worked out a second %.1f; %s",
+			fv, nearN == 0 ? -1 : nearSum / nearN, pct(NEARS, 0.95), nearMost, nearN, (madeNow() - madeAt0) / 60.0, DhGroundServer.status()));
+	}
+
+	@SuppressWarnings("unchecked")
+	static Map<Long, java.util.concurrent.CompletableFuture<DhGroundTile>> coloured(ServerLevel level) {
+		try {
+			java.lang.reflect.Field f = DhGroundServer.class.getDeclaredField("WORLDS");
+			f.setAccessible(true);
+			DhGroundWorld w = ((Map<Object, DhGroundWorld>) f.get(null)).get(level.dimension());
+			return w == null ? Map.of() : w.coloured;
+		} catch (ReflectiveOperationException x) {
+			throw new IllegalStateException(x);
+		}
+	}
+
+	static long madeNow() {
+		try {
+			java.lang.reflect.Field f = DhGroundServer.class.getDeclaredField("made");
+			f.setAccessible(true);
+			return ((java.util.concurrent.atomic.AtomicLong) f.get(null)).get();
+		} catch (ReflectiveOperationException x) {
+			throw new IllegalStateException(x);
+		}
+	}
+
+	static double pct(List<Double> v, double p) {
+		if (v.isEmpty()) return Double.NaN;
+		double[] a = v.stream().mapToDouble(Double::doubleValue).sorted().toArray();
+		return a[Math.min(a.length - 1, (int) (a.length * p))];
+	}
+}

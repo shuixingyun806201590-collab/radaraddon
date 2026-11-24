@@ -418,7 +418,7 @@ MUTATIONS = [
     ("a merged box's bottom is its first cell's", "for (int k = j + 1; k < e; k++) low = Math.min(low, bottom[i * n + k]);", "", "DhGroundMerge", "MERGE"),
     ("nothing merged down the rows", "if (how == FULL && b >= 0 && openEnd[j] == e", "if (false && b >= 0 && openEnd[j] == e", "DhGroundMerge", "BOXES"),
     ("queue ranks by the camera itself, not where it is going", "double ax = camX + wayX * LEAD, az = camZ + wayZ * LEAD;", "double ax = camX, az = camZ;", "DhGroundQueue", "QUEUE"),
-    ("queue ranks in blocks, not its tier's tile sizes", "double d = Math.max(Math.abs(cx - ax), Math.abs(cz - az)) / DhGroundTile.size(t);", "double d = Math.max(Math.abs(cx - ax), Math.abs(cz - az));", "DhGroundQueue", "QUEUE"),
+    ("queue ranks in blocks, not its tier's tile sizes", "return Math.max(Math.abs(cx - ax), Math.abs(cz - az)) / DhGroundTile.size(t);", "return Math.max(Math.abs(cx - ax), Math.abs(cz - az));", "DhGroundQueue", "QUEUE"),
     ("tiles left behind kept", "return reach[t] > 0 && away(key, camX, camZ) > reach[t] + DhGroundTile.size(t);", "return false;", "DhGroundQueue", "QUEUE"),
     ("tiles not asked again kept", "if (now - e.getValue().asked > STALE_NS || gone(e.getKey())) {", "if (gone(e.getKey())) {", "DhGroundQueue", "QUEUE"),
     ("asked again, its time not renewed", "			e.asked = now;\n			return;", "			return;", "DhGroundQueue", "QUEUE"),
