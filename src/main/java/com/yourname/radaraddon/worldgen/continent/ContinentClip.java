@@ -25,7 +25,8 @@ import net.minecraft.world.level.levelgen.DensityFunction;
 public record ContinentClip(DensityFunction input, DensityFunction offset, DensityFunction factor, DensityFunction jaggedness,
 		DensityFunction jagged, double clipped) implements DensityFunction {
 	public static final double B3D_BOUND = 2.0, MARGIN = 24.0, FACTOR_MIN = 0.05;
-	public static final boolean ON = !"false".equals(System.getProperty("radaraddon.continentClip"));
+	/** Off with {@code -Dradaraddon.continentClip=false}; volatile so a test driver can alternate it between timing rounds. */
+	public static volatile boolean ON = !"false".equals(System.getProperty("radaraddon.continentClip"));
 
 	public static final MapCodec<ContinentClip> DATA_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
 			DensityFunction.HOLDER_HELPER_CODEC.fieldOf("input").forGetter(ContinentClip::input),
@@ -74,10 +75,23 @@ public record ContinentClip(DensityFunction input, DensityFunction offset, Densi
 		}
 		double cap = ceiling(provider.forIndex(0));
 		if (last.blockY() <= cap) { input.fillArray(values, provider); return; }
-		for (int i = 0; i < n; i++) {
-			FunctionContext c = provider.forIndex(i);
-			values[i] = c.blockY() > cap ? clipped : input.compute(c);
+		// y rises with the index: the unclipped part is a prefix; fill it as one array (vanilla's array path), the rest is constant
+		int k = 0;
+		while (k < n && provider.forIndex(k).blockY() <= cap) k++;
+		if (k > 0) {
+			double[] head = new double[k];
+			input.fillArray(head, new ContextProvider() {
+				@Override
+				public FunctionContext forIndex(int i) { return provider.forIndex(i); }
+
+				@Override
+				public void fillAllDirectly(double[] a, DensityFunction f) {
+					for (int i = 0; i < a.length; i++) a[i] = f.compute(provider.forIndex(i));
+				}
+			});
+			System.arraycopy(head, 0, values, 0, k);
 		}
+		for (int i = k; i < n; i++) values[i] = clipped;
 	}
 
 	@Override
