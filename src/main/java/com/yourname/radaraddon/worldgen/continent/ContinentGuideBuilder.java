@@ -43,7 +43,7 @@ public final class ContinentGuideBuilder {
 	/** Card v2 landmark range (user 11-24 "some snowy mountains as landmarks"): at one end of the island, away from the peninsula
 	 *  and the bay; length RANGE_LEN, half width RANGE_HALF (blocks), v1 core erosion, read "further inland" like v1's ranges. */
 	public static final double RANGE_LEN_MIN = 8000, RANGE_LEN_MAX = 14000, RANGE_W_MIN = 2000, RANGE_W_MAX = 4000, RANGE_AT = 0.55;
-	public static final double HILL_LIFT = 28, HILL_ERO = 0.38 - 0.45, MASSIF_LIFT = 14, TABLE_LIFT = 18, TABLE_SIGMA = 10;
+	public static final double HILL_LIFT = 18, HILL_ERO = 0.38 - 0.30, MASSIF_LIFT = 10, TABLE_LIFT = 18, TABLE_SIGMA = 10;
 	/** Passes of a 1-2-1 average over the bent course (not in guide.py; offline seed 12345 had 7 turns over 90 degrees, card limit 5). */
 	public static final int SMOOTH_PASSES = 4;
 	/** Water level rules (card 2): percentile, radius, drop. */
@@ -372,7 +372,7 @@ public final class ContinentGuideBuilder {
 			double lat = (g.cz(i) - lzMin) / (lzMax - lzMin + 1);
 			double t = -0.22 + 0.45 * lat;
 			// v2: wet north (forest), drying southward (forest steppe, then temperate grassland); the vanilla noise adds the patchwork
-			double v = 0.24 - 0.56 * lat + 0.10 * humF[i] + 0.05 * StrictMath.exp(-Math.max(0, dc[i]) / 3000);
+			double v = 0.06 - 0.50 * lat + 0.10 * humF[i] + 0.04 * StrictMath.exp(-Math.max(0, dc[i]) / 3000);
 			double dry = smoothstep(-0.22, -0.38, v);                  // dry ground stays temperate (user 11-23: temperate grassland)
 			tb[i] = (float) (t * (1 - dry) + Math.min(t, -0.12) * dry);
 			vb[i] = (float) v;
