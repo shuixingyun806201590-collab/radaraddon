@@ -41,3 +41,13 @@
 - 截图：开 BSL，h400 平视 / 下俯，网格出现在原天空像素处，近处光影画面逐像素与关网格时相同（天空以外的像素不变）。
 - 进出本模组 GUI 与原版 GUI 各一次不黑屏；日志无 GL 错误（开 GL debug）；shadow pass 中不画（计数）。
 - 关光影时现有网格画面不变。
+
+## 7 B0 spike 结论（11-24，容器 Oculus 1.8.0 + Embeddium 0.3.31 + BSL v8.4.02.2 + DH 2.4.5，llvmpipe；分支 `feat/farmesh-b0-spike`，`-Dradaraddon.b0=true`）
+图：[四格](img/farmesh/sp-b0-sheet.png)、[h100 平视](img/farmesh/sp-b0-h100.png)。左三分之一绿块 = AFTER_LEVEL 无条件画；中三分之一 = 场景深度且 DH 深度都为远处时洋红，场景远而 DH 有地形时黄；右三分之一 = 只看场景深度为远处时洋红。
+1. **合成后的时点**：Forge `RenderLevelStageEvent.AFTER_LEVEL`（Iris `finalizeLevelRendering` 在 `LevelRenderer.renderLevel` RETURN，AFTER_LEVEL 由 GameRenderer 在其后派发）。此时绑主 RT 画进去的绿块在最终截图里 100% 保留——已在合成之后、手与 GUI 之前。`RenderGuiEvent.Pre` 在台架隐藏 GUI 时不触发，且那时深度已被原版清掉（见 2），不选。
+2. **场景深度**：Iris 的 depthtex0 = `RenderTargets.getDepthTexture()` = 主 RT 的深度纹理（台架 tex 7，`DEPTH_COMPONENT`）。须在 `AFTER_WEATHER`（或 AFTER_LEVEL 之前）拷到自有纹理（`glCopyTexSubImage2D`，DEPTH_COMPONENT32F）：AFTER_LEVEL 之后原版为手/GUI 清深度；且边画主 RT 边采它是反馈环（第 2 轮右三分之一全被判成天空）。悬停 h100 实测场景深度天空 1.8–7%，与画面一致（原版水/地形处不涂）。
+3. **DH 深度不在场景深度里**：Iris 1.8.0 带 DH 兼容，DH 写自己的深度（`pipeline.getDHCompat().getDepthTex()`，DEPTH32F，台架 tex 77–82）。只看场景深度会把 DH 地形当天空涂掉（右三分之一）；两者都为远处才是真天空（中三分之一黄/洋红分界与 DH 地形吻合）。未装 DH 时 `getDHCompat` 不在 → 只用场景深度。
+4. **GUI / GL 错误**：开关聊天后 aftergui 截图不黑（dark 0%）；KHR_debug 同步输出开着，光影开着全程 glGetError 0、debug 错误 0；shadow pass 中未触发（计数 0）。关光影后出现 `GL_INVALID_OPERATION in glBindFramebuffer(non-gen name)`（每次 30 条上限），此时 spike 不画任何东西；疑为 DH 仍绑已销毁的 Iris DH 帧缓冲（未证实，留 B 卡复核：去掉 spike 只留 debug 回调对照）。
+5. **新发现（影响 B 的观感）**：BSL 的体积云只在颜色里、不写深度 → 天空像素补画会盖掉云（图中云被色块盖住）。B 需定：网格只画在云下（按天空色差混合）或接受盖云；另外原版与 DH 之间的低空空洞（中三分之一底部洋红）会被网格补上，这是想要的。
+6. 关光影时 spike 不画，网格画面不变（四格右下）。
+**建议 B 的做法**：AFTER_WEATHER 拷场景深度；AFTER_LEVEL 在自有 FBO 用现有 far_mesh 画网格（自有深度），再全屏合成到主 RT：仅当场景深度与 DH 深度都为远处才写；全程存取 FBO/程序/纹理/视口，不绑 0、不 resize；shadow pass 早退；`meshWithShaders=off|after` 默认 off。

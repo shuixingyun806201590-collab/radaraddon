@@ -136,13 +136,50 @@ public final class DhGroundShaderSpike {
 				sceneH = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
 				GL11.glBindTexture(GL11.GL_TEXTURE_2D, was);
 			}
+			// round 4: at AFTER_LEVEL the depth texture already reads all far; take the copy here
+			if (sceneDepth != 0) {
+				int dr = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING), at = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+				GL13.glActiveTexture(GL13.GL_TEXTURE0);
+				int t0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+				copyDepth(fbo, sceneW, sceneH);
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, t0);
+				GL13.glActiveTexture(at);
+				GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, dr);
+				copiedAt = frames + 1; // AFTER_LEVEL of this frame counts it
+			}
 			if (frames % 600 == 0) RadarAddonMod.LOGGER.info("[B0] AFTER_WEATHER: draw fbo {} (main RT fbo {}), depth attachment type 0x{} name {} {}x{}", fbo, Minecraft.getInstance().getMainRenderTarget().frameBufferId, Integer.toHexString(type), name, sceneW, sceneH);
 			return;
 		}
-		// AFTER_LEVEL: green block straight into the main RT
+		// AFTER_LEVEL: green block straight into the main RT (left third); middle and right thirds where the depth is sky,
+		// read now: vanilla clears the depth buffer before the hand and the GUI, so the post hooks see it all far
 		frames++;
 		postDoneThisFrame = false;
+		irisDepth = irisSceneDepth();
 		if (draw(0)) afterLevelDraws++;
+		long now = System.currentTimeMillis();
+		if (now - lastLevelLog > 3000) {
+			lastLevelLog = now;
+			stats("AFTER_LEVEL");
+		}
+	}
+
+	private static long lastLevelLog;
+	private static int irisDepth;
+
+	/** Iris's RenderTargets.getDepthTexture() (pipeline field renderTargets), or a negative code. */
+	private static int irisSceneDepth() {
+		try {
+			Object pm = Class.forName("net.irisshaders.iris.Iris").getMethod("getPipelineManager").invoke(null);
+			Object p = pm.getClass().getMethod("getPipelineNullable").invoke(pm);
+			if (p == null) return -1;
+			java.lang.reflect.Field f = p.getClass().getDeclaredField("renderTargets");
+			f.setAccessible(true);
+			Object rt = f.get(p);
+			Object t = rt.getClass().getMethod("getDepthTexture").invoke(rt);
+			return t instanceof Integer i ? i : -2;
+		} catch (Throwable t) {
+			return -3;
+		}
 	}
 
 	@SubscribeEvent
@@ -166,18 +203,27 @@ public final class DhGroundShaderSpike {
 		long now = System.currentTimeMillis();
 		if (now - lastLog > 3000 && Minecraft.getInstance().level != null) {
 			lastLog = now;
-			stats();
+			stats("post");
 		}
 	}
 
 	// ---- drawing
 	private static final int[] VIEW = new int[4];
+	/** -Dradaraddon.b0box=lo,hi: the block's rows (0 = bottom of the picture, 1 = top). */
+	private static final float[] BOX = box();
 
-	/** mode 0: green block (left third) unconditionally; mode 1: middle and right thirds where depth is sky. */
+	private static float[] box() {
+		String[] v = System.getProperty("radaraddon.b0box", "0.35,0.65").split(",");
+		return new float[] {Float.parseFloat(v[0]), Float.parseFloat(v[1])};
+	}
+
+	/** mode 0 (AFTER_LEVEL): green block (left third) unconditionally, middle and right thirds where depth is sky; mode 1 (post hooks): the two thirds only. */
 	private static boolean draw(int mode) {
 		if (!ready()) return false;
+		// round 1 showed the post hooks read a cleared depth buffer (all far): they draw only with -Dradaraddon.b0post=true
+		if (mode == 1 && !Boolean.getBoolean("radaraddon.b0post")) return false;
 		var main = Minecraft.getInstance().getMainRenderTarget();
-		if (mode == 1 && sceneDepth == 0) return false;
+		if (sceneDepth == 0) return false;
 		dhDepth = irisDhDepth();
 		// save
 		int drawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING), readFbo = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
@@ -196,6 +242,7 @@ public final class DhGroundShaderSpike {
 		// a depth texture's compare mode would make sampler2D read 0/1: off while we read, put back after
 		int[] cmp = new int[2];
 		try {
+			int src = copiedAt == frames && copyTex != 0 ? copyTex : copyDepth(main.frameBufferId, main.width, main.height);
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
 			GL11.glViewport(0, 0, main.width, main.height);
 			GL11.glDisable(GL11.GL_BLEND);
@@ -207,11 +254,11 @@ public final class DhGroundShaderSpike {
 			GL20.glUseProgram(program);
 			GL30.glBindVertexArray(vao);
 			GL20.glUniform1i(uMode, mode);
-			GL20.glUniform4f(uBox, 0f, 0.35f, 1f, 0.65f);
+			GL20.glUniform4f(uBox, 0f, BOX[0], 1f, BOX[1]);
 			boolean hasDh = dhDepth > 0;
 			GL20.glUniform1i(uHasDh, hasDh ? 1 : 0);
 			GL13.glActiveTexture(GL13.GL_TEXTURE0);
-			GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneDepth);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, src);
 			cmp[0] = GL11.glGetTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE);
 			if (cmp[0] != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
 			GL20.glUniform1i(uScene, 0);
@@ -251,6 +298,28 @@ public final class DhGroundShaderSpike {
 		return true;
 	}
 
+	private static int copyTex, copyW, copyH, copiedAt = -1;
+
+	/**
+	 * The scene's depth (the main RT's depth attachment, Iris's depth texture) copied into a texture of our own: sampling it while
+	 * the FBO it is attached to is bound for drawing is a feedback loop (round 2: the right third read "sky" everywhere).
+	 */
+	private static int copyDepth(int fbo, int w, int h) {
+		GL13.glActiveTexture(GL13.GL_TEXTURE0);
+		if (copyTex == 0) copyTex = GL11.glGenTextures();
+		GL11.glBindTexture(GL11.GL_TEXTURE_2D, copyTex);
+		if (w != copyW || h != copyH) {
+			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_DEPTH_COMPONENT32F, w, h, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, (FloatBuffer) null);
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+			copyW = w;
+			copyH = h;
+		}
+		GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, fbo);
+		GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+		return copyTex;
+	}
+
 	private static void set(int cap, boolean on) {
 		if (on) GL11.glEnable(cap);
 		else GL11.glDisable(cap);
@@ -259,8 +328,7 @@ public final class DhGroundShaderSpike {
 	private static final String VSH = "#version 150\nout vec2 uv;\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.0-1.0,0.0,1.0);}\n";
 	private static final String FSH = "#version 150\nin vec2 uv;\nout vec4 o;\nuniform int Mode;uniform int HasDh;uniform vec4 Box;uniform sampler2D Scene;uniform sampler2D Dh;\n"
 			+ "void main(){\n if(uv.y<Box.y||uv.y>Box.w) discard;\n"
-			+ " if(Mode==0){ if(uv.x>0.333) discard; o=vec4(0.0,1.0,0.0,1.0); return; }\n"
-			+ " if(uv.x<0.333) discard;\n"
+			+ " if(uv.x<0.333){ if(Mode!=0) discard; o=vec4(0.0,1.0,0.0,1.0); return; }\n"
 			+ " bool sky=texture(Scene,uv).r>=0.99999;\n"
 			+ " if(!sky) discard;\n"
 			+ " if(uv.x>0.667){ o=vec4(1.0,0.0,1.0,1.0); return; }\n"
@@ -328,13 +396,13 @@ public final class DhGroundShaderSpike {
 	}
 
 	// ---- depth statistics (every 3 s)
-	private static void stats() {
+	private static void stats(String where) {
 		if (!pack()) return;
-		String scene = sceneDepth == 0 ? "none" : skyShare(sceneDepth);
+		String scene = (sceneDepth == 0 ? "none" : skyShare(sceneDepth)) + " | copy " + (copyTex == 0 ? "none" : skyShare(copyTex));
 		int dh = irisDhDepth();
 		String dhs = dh > 0 ? skyShare(dh) : "none (" + dh + ")";
-		RadarAddonMod.LOGGER.info("[B0] frames {} shadow-pass skips {} | AFTER_LEVEL draws {} | post draws {} (gui pre {}, tick end {}) | scene fbo {} depth tex {} {}x{} sky {} | iris DH depth tex {} sky {} | glGetError {} debug errors {} | screen {}",
-				frames, shadowSkips, afterLevelDraws, postDraws, guiPreFrames, tickEndDraws, sceneFbo, sceneDepth, sceneW, sceneH, scene, dh, dhs, glErrors, debugErrors,
+		RadarAddonMod.LOGGER.info("[B0] at {}: iris RenderTargets depth tex {} | frames {} shadow-pass skips {} | AFTER_LEVEL draws {} | post draws {} (gui pre {}, tick end {}) | scene fbo {} depth tex {} {}x{} sky {} | iris DH depth tex {} sky {} | glGetError {} debug errors {} | screen {}",
+				where, irisDepth, frames, shadowSkips, afterLevelDraws, postDraws, guiPreFrames, tickEndDraws, sceneFbo, sceneDepth, sceneW, sceneH, scene, dh, dhs, glErrors, debugErrors,
 				Minecraft.getInstance().screen == null ? "none" : Minecraft.getInstance().screen.getClass().getSimpleName());
 	}
 
