@@ -402,10 +402,9 @@ public final class VaporClient {
 			aero(a, c, now);
 			VaporAeroResult r = a.aero;
 			if (mode() == MODE_PUFFS) {
-				puffs(a, now, tipAt);
-				return;
-			}
-			for (int side = 0; side < 2; side++) {
+				// sheet: puffs; tips: the VAPOR-2 ribbon below (user 11-24 preferred it to puff ropes)
+				puffs(a, now);
+			} else for (int side = 0; side < 2; side++) {
 				VaporTrail t = a.trails[side];
 				t.prune(now);
 				if (r == null || a.tipPart[side] == null || a.vis <= .02) continue;
@@ -414,7 +413,7 @@ public final class VaporClient {
 				if (VaporAero.tubeRadius(gamma, core, 0) <= 0) continue;
 				t.push(tipAt[side][0], tipAt[side][1], tipAt[side][2], now, TUBE_LIFE, (float) a.vis, (float) gamma, (float) core);
 			}
-			return;
+			if (mode() != MODE_PUFFS) return;
 		}
 		float tip = (float) a.state.tip;
 		for (int side = 0; side < 2; side++) {
@@ -478,10 +477,11 @@ public final class VaporClient {
 	}
 
 	/**
-	 * VAPOR-P emission for one aircraft this tick: sheet puffs from the condensation cells and tip puffs along each tip's path,
-	 * all laid between last tick's pose and this tick's (birth time spread over the tick) so a fast aircraft leaves no gaps.
+	 * VAPOR-P emission for one aircraft this tick: sheet puffs from the condensation cells, laid between last tick's pose and this
+	 * tick's (birth time spread over the tick) so a fast aircraft leaves no gaps. The tips are not puffs: user 11-24 compared the
+	 * stretched-puff ropes with the VAPOR-2 ribbon (thin at the tip, widening and fading, soft edges) and chose the ribbon.
 	 */
-	private static void puffs(VaporAircraft a, long now, double[][] tipAt) {
+	private static void puffs(VaporAircraft a, long now) {
 		VaporAeroResult r = current(a);
 		VaporPart main = a.main;
 		java.util.Random rng = VaporPuffs.rng();
@@ -518,39 +518,6 @@ public final class VaporClient {
 						(.05f + .26f * dens) * (.6f + .6f * rng.nextFloat()) * (float) a.vis, lit, VaporPuffs.SHEET);
 			}
 		}
-		for (int side = 0; side < 2; side++) {
-			boolean ok = a.tipPart[side] != null && r != null && a.vis > .02;
-			if (ok && a.prevTipOk[side]) {
-				double gamma = side == 0 ? r.field.tipGammaLeft : r.field.tipGammaRight;
-				double core = VaporAero.tipCore(Math.max(1, (r.field.nz - 1) * r.field.h - 2) * .5);
-				double r0 = VaporAero.tubeRadius(gamma, core, .1);
-				double cool = VaporAero.tubeCoreCooling(gamma, core, 0);
-				if (r0 > 0) {
-					// lifetime: until the core no longer condenses
-					float life = .6f;
-					while (life < 3f && VaporAero.tubeRadius(gamma, core, life) > 0) life += .1f;
-					float strength = (float) Math.min(1, (cool - VaporAero.DEW) / VaporAero.DEW);
-					double[] p0 = a.prevTip[side], p1 = tipAt[side];
-					double dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2], dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
-					// rope, not beads: each tip puff stretched along the path (about a third of a tick's travel each way)
-					float sk = dl > 1e-6 ? (float) (Math.min(1.5, dl * .35) / dl) : 0;
-					for (int k = 0; k < TIP_PUFFS; k++) {
-						double f = rng.nextDouble();
-						double jr = r0 * .5 * Math.sqrt(rng.nextDouble()), ja = rng.nextDouble() * 6.283;
-						// jitter across the core: any two directions off the path, the path being nearly the flight direction
-						double jx = Math.cos(ja) * jr, jy = Math.sin(ja) * jr;
-						VaporPuffs.add(p0[0] + (p1[0] - p0[0]) * f + jx * a.span[0] + jy * a.up[0],
-								p0[1] + (p1[1] - p0[1]) * f + jx * a.span[1] + jy * a.up[1],
-								p0[2] + (p1[2] - p0[2]) * f + jx * a.span[2] + jy * a.up[2],
-								(rng.nextFloat() - .5f) * 1.2f, (rng.nextFloat() - .5f) * 1.2f - .5f, (rng.nextFloat() - .5f) * 1.2f,
-								(float) dx * sk, (float) dy * sk, (float) dz * sk, now - 1 + f, life * (.75f + .5f * rng.nextFloat()), (float) Math.max(.08, r0 * .3), (float) (r0 * 1.0 + .2),
-								(.26f + .28f * strength) * (float) a.vis, lit, VaporPuffs.TIP);
-					}
-				}
-			}
-			a.prevTipOk[side] = a.tipPart[side] != null;
-			if (a.prevTipOk[side]) System.arraycopy(tipAt[side], 0, a.prevTip[side], 0, 3);
-		}
 		a.prevFrameOk = main != null && main.frameOk;
 		if (a.prevFrameOk) System.arraycopy(main.frame, 0, a.prevFrame, 0, 12);
 	}
@@ -571,6 +538,41 @@ public final class VaporClient {
 		return ((h ^ (h >>> 16)) & 0xffff) / 65535.0;
 	}
 
+	/** Puffs mode: the tip vortices as VAPOR-2 ribbons (noise texture, soft edges), same as flat mode's tips. */
+	private static void ribbons(Minecraft mc, Vec3 cam, float partial, double now, Matrix4f mat, boolean pack, float gain) {
+		if (!MESH.tryEnter()) return;
+		int oldTexture = RenderSystem.getShaderTexture(0);
+		try {
+			RenderSystem.enableBlend();
+			RenderSystem.defaultBlendFunc();
+			RenderSystem.enableDepthTest();
+			RenderSystem.depthMask(false);
+			RenderSystem.disableCull();
+			RenderSystem.setShaderColor(1, 1, 1, 1);
+			RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+			RenderSystem.setShaderTexture(0, NOISE);
+			VaporPreviewMesh mesh = VaporPreviewMesh.begin(MESH.beginWorldTexture(VertexFormat.Mode.QUADS), mat, cam, pack);
+			for (VaporAircraft a : AIRCRAFT.values()) {
+				if (!a.visible()) continue;
+				if (cam.distanceTo(new Vec3(a.centre[0], a.centre[1], a.centre[2])) > TIP_RANGE) continue;
+				mesh.light(light(a, partial));
+				for (int side = 0; side < 2; side++) {
+					VaporPart tp = a.tipPart[side];
+					boolean head = a.active && a.state.tip > .02 && tp != null && tp.geometry != null && VaporFrames.frame(tp, true, partial, RF);
+					if (head) mesh.setFrame(RF);
+					mesh.trail(a.trails[side], head ? a.tipPanel[side] : null, head ? tp.geometry : null, head ? tp.nose : 1, now, gain);
+				}
+			}
+			MESH.drawIfBuilding();
+		} finally {
+			RenderSystem.setShaderTexture(0, oldTexture);
+			RenderSystem.depthMask(true);
+			RenderSystem.enableCull();
+			RenderSystem.disableBlend();
+			MESH.exit();
+		}
+	}
+
 	private static int pick(float[] cumulative, float v) {
 		int lo = 0, hi = cumulative.length - 1;
 		while (lo < hi) {
@@ -582,7 +584,7 @@ public final class VaporClient {
 	}
 
 	/** VAPOR-P budget: sheet puffs per aircraft per tick (cap), per block³ of cloud; tip puffs per side per tick. */
-	static final int PUFFS_PER_TICK = 3600, TIP_PUFFS = 45;
+	static final int PUFFS_PER_TICK = 3600;
 	static final double PUFF_RATE = 54;
 	/** m/s the wake drags fresh vapour along with the aircraft (air just behind a lifting wing moves with it a little). */
 	static final double WAKE = 6;
@@ -648,6 +650,7 @@ public final class VaporClient {
 			Vector3f r = new Vector3f(1, 0, 0).rotate(e.getCamera().rotation()), u = new Vector3f(0, 1, 0).rotate(e.getCamera().rotation());
 			// the aircraft is drawn interpolated between the last two ticks: show puffs born by then
 			VaporPuffs.draw(mat, cam, new Vec3(r.x, r.y, r.z), new Vec3(u.x, u.y, u.z), world.getGameTime() - 1 + partial, pack, gain);
+			if (!AIRCRAFT.isEmpty()) ribbons(mc, cam, partial, now, mat, pack, gain);
 		}
 		if (!AIRCRAFT.isEmpty() && mode != MODE_FLAT && mode != MODE_PUFFS) model(e, mc, cam, partial, now, mat, pack, gain);
 		boolean hybrid = mode == MODE_HYBRID;

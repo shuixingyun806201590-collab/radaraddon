@@ -15,8 +15,8 @@ import java.util.Random;
 /**
  * VAPOR-P (user 11-24, reference: the F-15E photo): condensation as thousands of soft puffs released into the air. Puffs live in
  * world coordinates (the air is still; the aircraft flies out of them, so the curtain behind the wing forms by itself), drift
- * with a little induced flow and turbulence, grow and evaporate. Sheet puffs come from the aero model's condensation cells;
- * tip puffs are laid continuously along each tip's path between ticks and sized by the Lamb–Oseen core. A puff shows only
+ * with a little induced flow and turbulence, grow and evaporate. Puffs come from the aero model's condensation cells (the tip
+ * vortices are drawn as VAPOR-2 ribbons, user 11-24). A puff shows only
  * once the drawn (interpolated) aircraft has passed its birth time, so vapour never sits ahead of the wing.
  * Drawing: without a shader pack a textured soft quad per puff; under a pack (whose entity-solid program keeps vertex alpha but
  * not texture alpha) a small fan opaque in the middle and clear at the rim. Structure-of-arrays, no allocation per puff.
@@ -24,7 +24,7 @@ import java.util.Random;
  */
 final class VaporPuffs {
 	static final int CAP = 32000;
-	static final int SHEET = 0, TIP = 1;
+	static final int SHEET = 0;
 	private static final ResourceLocation PUFF = new ResourceLocation("radaraddon", "textures/misc/vapor_puff.png");
 	private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("vaporPuffs", 262144);
 	private static final double[] x = new double[CAP], y = new double[CAP], z = new double[CAP];
