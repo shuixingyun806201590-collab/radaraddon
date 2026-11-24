@@ -303,23 +303,25 @@ public final class DhGroundMaker {
 			int y = t.tier >= 5 ? sea : Math.max((int) DhGroundColours.height(t, (s + 0.5) / DhGroundColours.SUB, (r + 0.5) / DhGroundColours.SUB), sea);
 			LATTICE_ASKS.incrementAndGet();
 			net.minecraft.world.level.biome.Climate.TargetPoint p = climate.sample(x >> 2, y >> 2, z >> 2);
-			return new double[] {p.temperature(), p.humidity(), p.continentalness(), p.erosion(), p.depth() + (y >> 2 << 2) * DEPTH_K, p.weirdness()};
+			// (lerpcheck2 11-24: 91.6-94.9% a tier with the six values interpolated, the finest worst: the fields are not linear
+			// between nodes (the shifts, the folded weirdness). Now the node's own biome (exact) kept too: a cell whose four corners
+			// agree takes it; one whose corners differ is asked exactly a sample at a time)
+			int own = biomes.getId(multi.getNoiseBiome(p).value());
+			return new double[] {p.temperature(), p.humidity(), p.continentalness(), p.erosion(), p.depth() + (y >> 2 << 2) * DEPTH_K, p.weirdness(), own};
 		});
 		boolean check = DhGroundConfig.meshClimateCheck();
 		return (si, sj) -> {
 			int li = Math.floorDiv(si, sp), lj = Math.floorDiv(sj, sp);
-			double fu = (si - li * (double) sp) / sp, fv = (sj - lj * (double) sp) / sp;
 			double[] a = node.apply(li, lj), b = node.apply(li + 1, lj), c = node.apply(li, lj + 1), d = node.apply(li + 1, lj + 1);
-			long[] v = new long[6];
 			int y = t.tier >= 5 ? sea : Math.max((int) DhGroundColours.height(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB), sea);
-			for (int k = 0; k < 6; k++) {
-				double val = (a[k] * (1 - fu) + b[k] * fu) * (1 - fv) + (c[k] * (1 - fu) + d[k] * fu) * fv;
-				if (k == 4) val -= (y >> 2 << 2) * DEPTH_K;
-				v[k] = Math.round(val);
+			int x = (int) Math.floor(x0 + (si + 0.5) * step), z = (int) Math.floor(z0 + (sj + 0.5) * step);
+			int id;
+			if (a[6] == b[6] && a[6] == c[6] && a[6] == d[6]) id = (int) a[6];
+			else {
+				ASKS.incrementAndGet();
+				id = cachedBiome(x >> 2, y >> 2, z >> 2);
 			}
-			int id = biomes.getId(multi.getNoiseBiome(new net.minecraft.world.level.biome.Climate.TargetPoint(v[0], v[1], v[2], v[3], v[4], v[5])).value());
 			if (check) {
-				int x = (int) Math.floor(x0 + (si + 0.5) * step), z = (int) Math.floor(z0 + (sj + 0.5) * step);
 				int exact = biomes.getId(generator.getBiomeSource().getNoiseBiome(x >> 2, y >> 2, z >> 2, climate).value());
 				CLIMATE_ALL.incrementAndGet();
 				CLIMATE_ALL_T.incrementAndGet(t.tier);
