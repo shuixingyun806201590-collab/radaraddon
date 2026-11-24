@@ -10,6 +10,7 @@ rm -rf $T && mkdir -p $T/src/com/yourname/radaraddon/selftest $T/out $T/jar/META
 cp $H/RadarAddonMod.java.txt $T/src/com/yourname/radaraddon/RadarAddonMod.java
 cp $H/TankGunTest.java.txt $T/src/com/yourname/radaraddon/selftest/TankGunTest.java
 cp $H/TankGunTestClient.java.txt $T/src/com/yourname/radaraddon/selftest/TankGunTestClient.java
+cp $H/TankGunSpeedTest.java.txt $T/src/com/yourname/radaraddon/selftest/TankGunSpeedTest.java
 MODCP=$(ls $S/mods/*.jar $S/modlibs/*.jar | tr '\n' ':')
 javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$(cat $S/cp.txt):$MODCP" -d $T/out $(find $T/src -name "*.java") $J/tankgun/*.java 2>&1 | grep -v "^Note:" || true
 test -f $T/out/com/yourname/radaraddon/selftest/TankGunTest.class
