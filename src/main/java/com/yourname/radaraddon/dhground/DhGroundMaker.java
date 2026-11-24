@@ -31,6 +31,8 @@ public final class DhGroundMaker {
 	private final DensityFunction density, plain;
 	/** meshFinalDensity: the generator's final density, as is and with the column cache (null when off). */
 	private final DensityFunction finalPlain, finalCached;
+	/** The climate sampler for biome asks, its six functions sharing one column cache (Fable 11-24; DhGroundColumnCache.wrapShared). */
+	private final net.minecraft.world.level.biome.Climate.Sampler climate;
 	/** Fable 11-23: the column cache proven the same, column by column, while DhGroundConfig.verifyColumnCache is on (/radar_dhground). */
 	public static final java.util.concurrent.atomic.AtomicLong COLUMNS_CHECKED = new java.util.concurrent.atomic.AtomicLong(), COLUMNS_DIFFERENT = new java.util.concurrent.atomic.AtomicLong(),
 		TILES_CHECKED = new java.util.concurrent.atomic.AtomicLong(), TILES_DIFFERENT = new java.util.concurrent.atomic.AtomicLong();
@@ -56,6 +58,9 @@ public final class DhGroundMaker {
 		this.finalPlain = DhGroundConfig.meshFinalDensity() ? random.router().finalDensity() : null;
 		this.finalCached = finalPlain == null ? null : DhGroundColumnCache.wrap(finalPlain, level.getMinBuildHeight(), level.getMaxBuildHeight());
 		this.biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+		net.minecraft.world.level.biome.Climate.Sampler s = random.sampler();
+		DensityFunction[] c = DhGroundColumnCache.wrapShared(new DensityFunction[] {s.temperature(), s.humidity(), s.continentalness(), s.erosion(), s.depth(), s.weirdness()}, level.getMinBuildHeight(), level.getMaxBuildHeight());
+		this.climate = DhGroundConfig.meshSharedClimate() ? new net.minecraft.world.level.biome.Climate.Sampler(c[0], c[1], c[2], c[3], c[4], c[5], s.spawnTarget()) : s;
 		this.minY = level.getMinBuildHeight();
 		this.maxY = level.getMaxBuildHeight();
 		this.sea = generator.getSeaLevel();
@@ -154,7 +159,8 @@ public final class DhGroundMaker {
 			double fx = si + 0.25 + 0.5 * (k & 1), fz = sj + 0.25 + 0.5 * (k >> 1);
 			return biomeAt(t, quarts, x0 + fx * step, z0 + fz * step, fx / DhGroundColours.SUB, fz / DhGroundColours.SUB, SUB_ASKS);
 		};
-		int[] ids = DhGroundColours.biomes(at, sub, kinds);
+		// (every fourth sample first: Fable 11-24, a coarser edge, kept as a comparison only: meshBiomeLattice4, off)
+		int[] ids = DhGroundConfig.meshBiomeLattice4() ? DhGroundColours.biomes(at, sub, kinds) : DhGroundColours.biomes(at, sub);
 		long c2 = cpu();
 		STAGE[2].addAndGet(c2 - c1);
 		// (Fable 11-24: per biome once a tile: its tags, and from what height it can snow (vanilla: base temperature falling 0.05
@@ -249,7 +255,7 @@ public final class DhGroundMaker {
 		if (id == null) {
 			int top = Math.max((int) DhGroundColours.height(t, fx, fz), sea);
 			count.incrementAndGet();
-			id = biomes.getId(generator.getBiomeSource().getNoiseBiome(x >> 2, top >> 2, z >> 2, random.sampler()).value());
+			id = biomes.getId(generator.getBiomeSource().getNoiseBiome(x >> 2, top >> 2, z >> 2, climate).value());
 			quarts.put(q, id);
 		}
 		return id;

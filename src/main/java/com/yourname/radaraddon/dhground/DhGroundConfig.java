@@ -13,7 +13,7 @@ public final class DhGroundConfig {
 	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS, MESH_PLANET_KM, MESH_CLOUD_Y;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD;
 	private static final ForgeConfigSpec.ConfigValue<String> MESH_WITH_SHADERS, MESH_SHADER_CLOUDS;
-	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY;
+	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4;
 	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION, MESH_SHADER_CONTRAST, MESH_SHADER_WARMTH, MESH_SHADER_SUN, MESH_SHADER_SKY, MESH_SHADER_FLOOR;
 	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM;
 
@@ -27,6 +27,8 @@ public final class DhGroundConfig {
 		THREADS = b.comment("Threads that work them out.").defineInRange("threads", 2, 1, 8);
 		MESH_TRUTH = b.comment("FAR-MESH (Fable 11-24): where the mesh's tiles lie over loaded chunks, their colours are the world's own tops (map colours: snow, ice, stone, sand, what players built; woods by their leaves), read on the server thread within 0.5 ms a tick, never loading a chunk; a tile that gains them is sent again (at most 8 a second a player). Kept while the server runs (bounded): after a restart, or far off, the rules' colours.").define("meshTruth", true);
 		MESH_FINAL_DENSITY = b.comment("FAR-MESH (11-24 height profile: the ground 4-6 blocks low, 13 on coarse points, snowy shores under the sea): the heights from the generator's final density (as chunks are made; slower): looked down from 40 over its rough first guess (the final density has caves: not halved). Off until the bench has the tile time.").define("meshFinalDensity", false);
+		MESH_SHARED_CLIMATE = b.comment("FAR-MESH (Fable 11-24, a biome ask 135 us): the biome asks' climate functions share one column cache (continents, erosion, ridges worked out once a column for all six, as vanilla's chunk making does). Off: the generator's sampler as is.").define("meshSharedClimate", true);
+		MESH_BIOME_LATTICE4 = b.comment("FAR-MESH comparison only (Fable 11-24: a coarser biome edge is a lower setting): biomes asked every fourth sample first. Off.").define("meshBiomeLattice4", false);
 		RANGE = b.comment("A player is answered only for ground within this many blocks of where it (or the ship that carries it) is.").defineInRange("rangeBlocks", 6144, 512, 32768);
 		b.pop();
 		b.push("client");
@@ -172,6 +174,14 @@ public final class DhGroundConfig {
 
 	public static int meshCloudY() {
 		return of(MESH_CLOUD_Y, 192);
+	}
+
+	public static boolean meshSharedClimate() {
+		return on(MESH_SHARED_CLIMATE, true);
+	}
+
+	public static boolean meshBiomeLattice4() {
+		return on(MESH_BIOME_LATTICE4, false);
 	}
 
 	public static boolean meshFinalDensity() {

@@ -31,6 +31,29 @@ public final class DhGroundColumnCache implements DensityFunction {
 		return f.mapAll(g -> g instanceof DensityFunctions.MarkerOrMarked m && column(m) && flat(m.wrapped(), minY, maxY) ? new DhGroundColumnCache(m.wrapped()) : g);
 	}
 
+	/**
+	 * Fable 11-24 (a biome ask 135 us: the climate sampler's six functions each work out continents, erosion and ridges again,
+	 * vanilla's NoiseChunk caches them once a column): `fs` wrapped with one cache a two-dimensional part, shared among them
+	 * where the parts are the same (density functions are records: equal by their parts), so a column's continents are
+	 * worked out once for all six. Each part tried as in {@link #wrap}.
+	 */
+	public static DensityFunction[] wrapShared(DensityFunction[] fs, int minY, int maxY) {
+		java.util.Map<DensityFunction, DensityFunction> shared = new java.util.HashMap<>();
+		DensityFunction[] out = new DensityFunction[fs.length];
+		for (int i = 0; i < fs.length; i++) {
+			out[i] = fs[i].mapAll(g -> {
+				if (!(g instanceof DensityFunctions.MarkerOrMarked m) || !column(m)) return g;
+				DensityFunction inner = m.wrapped();
+				DensityFunction had = shared.get(inner);
+				if (had != null) return had;
+				DensityFunction made = flat(inner, minY, maxY) ? new DhGroundColumnCache(inner) : g;
+				shared.put(inner, made);
+				return made;
+			});
+		}
+		return out;
+	}
+
 	/** 16 columns spread wide, each at two heights: the same? (a part that is not: left alone, said once) */
 	private static boolean flat(DensityFunction part, int minY, int maxY) {
 		for (int k = 0; k < 16; k++) {
