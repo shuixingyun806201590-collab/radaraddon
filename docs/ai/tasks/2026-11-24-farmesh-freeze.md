@@ -40,3 +40,8 @@
 4. 以 250 m/s 以上低空飞 1 分钟。看：前方是否先粗后细可察觉（主观打分）、帧时有无尖峰。
 5. 可选开关逐个试：meshDiskCacheMB=1024（退出再进同一地点，地形应在几秒内齐）、meshCornerCurve=true（山脊更挺，片边无缝）、meshFinalDensity=true（贴地更准，看 CPU）、meshTruth=true（近处颜色更贴真）。
 6. 日志里搜 `DhGround`、`Exception`、`tiles failed`，有就贴出来。
+
+## after-freeze 待办 / 待替换（feat/farmesh-after-freeze）
+- edgeW（f7aaf6330，日落光照回冻结版的渐入权重）：现在按"相机所在区块 ± 视距"方阵到边缘的距离计算，高速时和实际已渲染集合对不上（只是渐变权重，不致命）。**待替换**：改用统一深度嵌合的"实际边界"来源。
+- 0→1 km 渐入在黄昏可能读成一圈亮度坡或光晕：需要 h200 俯视交界并排图确认（AIRC 11-24）。
+- 台架整机临时偏差：canary `mixin.chunk.replace_streams=false`。区块票级相关结论都须注明，配置补齐后重跑。
