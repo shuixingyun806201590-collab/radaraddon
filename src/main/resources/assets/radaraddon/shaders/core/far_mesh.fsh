@@ -92,6 +92,9 @@ void main() {
     // light: red its own (the slope's); green how much the ground's baked hill shade (its texture's alpha) is taken instead
     // (PL-025 §8 ⑦: one kind of light a tier; the near flat tiers their own, the far smooth ones the baked)
     float light = water ? vertexColor.r : mix(vertexColor.r, texel.a, vertexColor.g);
+    // (AO, the stutter/water session's DhGroundMeshBuild 00b69118f: the blue channel the valleys' shade, 1 none, 0.6 at most;
+    // a buffer with 0 there (built before) none)
+    float ao = water || vertexColor.b < 1.0 / 255.0 ? 1.0 : vertexColor.b;
     vec3 colour = texel.rgb;
     if (band > 0.004) {
         // the band toward the next coarser tier (11-23): over into the average of the 2 x 2 texels a coarser texel covers
@@ -115,7 +118,7 @@ void main() {
         // how bright that sky is against noon's (0.7): rain and sunset as dark as the pack's sky, not darker; night dark)
         float skyL = dot(sky, vec3(0.2126, 0.7152, 0.0722));
         vec3 skyLight = max(mix(vec3(skyL), sky, 0.7) * Ambient, AmbientFloor * (skyL / 0.7));
-        vec3 lit = colour * (skyLight + SunColour * max(dot(n, SunDir), 0.0));
+        vec3 lit = colour * (skyLight + SunColour * max(dot(n, SunDir), 0.0)) * ao;
         if (water) {
             vec3 v = normalize(-viewPos);
             float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
@@ -135,7 +138,7 @@ void main() {
         light = dot(dyn, vec3(0.2126, 0.7152, 0.0722));
         colour *= dyn / max(light, 1e-3);
     }
-    vec3 ground = colour * light;
+    vec3 ground = colour * light * ao;
     if (FarArt > 0.5 && FarMode < 0.5) {
         float hc = FarHazeH.x, H = FarHazeH.y, dy = dot(viewPos, normalize(upV));
         float hp = max(hc + dy, -50.0);
@@ -164,7 +167,7 @@ void main() {
             }
             if (wsum > 0.05) colour = mix(colour, sum / wsum, sandy);
         }
-        vec3 g = mix(colour, soft, 1.0 - T) * light;
+        vec3 g = mix(colour, soft, 1.0 - T) * light * ao;
         float gl = dot(g, vec3(0.2126, 0.7152, 0.0722));
         // (round 2: near rich, far pale: a little more colour near, the desaturation only once the air is thick)
         g = mix(vec3(gl), g, 1.0 + 0.15 * T);
