@@ -430,7 +430,10 @@ public final class DhGroundMesh {
 		// fog by the camera's height (7e-3): from twice the height on (at least a third of the way), all fog at the outermost ring's edge
 		edgeDrawn += (edge - edgeDrawn) * 0.08;
 		double reach = edgeDrawn, height = Math.max(0, cam.y - level.getSeaLevel());
-		float fogEnd = (float) (reach * 0.97), fogStart = (float) Math.min(0.9 * fogEnd, Math.max(0.35 * fogEnd, 2 * height));
+		// (⑨ bench 11-24: with the curve, the ground past the horizon (0.9 of the edge) is hidden behind it, so the fog may end past
+		// the edge; ending it at the edge hid the horizon itself in fog, 16 degrees down at 20 000 instead of 10)
+		double fogBend = DhGroundConfig.meshCurvature() ? DhGroundMeshSky.smooth(500, 5000, cam.y - level.getSeaLevel()) : 0;
+		float fogEnd = (float) (reach * (0.97 + 0.33 * fogBend)), fogStart = (float) Math.min(0.9 * fogEnd, Math.max((0.35 + 0.2 * fogBend) * fogEnd, 2 * height));
 		float[] fog = RenderSystem.getShaderFogColor();
 		shader.safeGetUniform("FarFogColor").set(fog[0], fog[1], fog[2], 1f);
 		shader.safeGetUniform("FarFog").set(fogStart, fogEnd);
