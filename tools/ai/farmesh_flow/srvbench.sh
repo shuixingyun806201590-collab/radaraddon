@@ -8,6 +8,7 @@ bash $M/compile_dhground.sh $OUT/classes $R | tail -1
 # (E2E_ONLY=1: the end-to-end flight alone, which compiles against the tree before this branch too)
 [ "${E2E_ONLY:-0}" = 1 ] || cp $D/FmSrvBench.java.txt $OUT/src/com/yourname/radaraddon/dhground/FmSrvBench.java
 cp $D/FmE2e.java.txt $OUT/src/com/yourname/radaraddon/dhground/FmE2e.java
+[ "${E2E_ONLY:-0}" = 1 ] || cp $D/FmFm22.java.txt $OUT/src/com/yourname/radaraddon/dhground/FmFm22.java
 cp $D/FmBenchMod.java.txt $OUT/src/com/yourname/radaraddon/dhground/FmBenchMod.java
 export JAVA_TOOL_OPTIONS=
 javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$(cat $M/cp.txt):$OUT/classes" -d $OUT/classes $OUT/src/com/yourname/radaraddon/dhground/*.java 2>&1 | grep -v "^Note:"

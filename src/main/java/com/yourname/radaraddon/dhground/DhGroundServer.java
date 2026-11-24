@@ -174,6 +174,41 @@ public final class DhGroundServer {
 		wake(world, asker);
 	}
 
+	/** Tiles let go a second at the most when over the bound (a batch: no great part of the heap let go at once). */
+	private static final int TRIM_BATCH = 1024;
+	static long trimmed;
+
+	/**
+	 * Server thread, once a second: over TILES_KEPT, up to TRIM_BATCH of the made tiles farthest (the larger axis) from every
+	 * asker's camera (or player) let go, down to 7/8 of the bound. (Was: every made tile let go at once whenever the bound was
+	 * passed, on a tile thread: some tens of MB of long-lived tiles at a time, and the near ones made again.)
+	 */
+	private static void trim(java.util.Map<Long, CompletableFuture<DhGroundTile>> kept) {
+		int over = kept.size() - DhGroundWorld.TILES_KEPT * 7 / 8;
+		if (kept.size() <= DhGroundWorld.TILES_KEPT || over <= 0) return;
+		List<double[]> at = new ArrayList<>();
+		for (Map.Entry<ServerPlayer, DhGroundAsker> e : ASKERS.entrySet()) {
+			DhGroundAsker a = e.getValue();
+			boolean cam = a.camAt != 0 && System.nanoTime() - a.camAt < 10_000_000_000L;
+			at.add(new double[] {cam ? a.camX : e.getKey().getX(), cam ? a.camZ : e.getKey().getZ()});
+		}
+		List<long[]> far = new ArrayList<>();
+		for (Map.Entry<Long, CompletableFuture<DhGroundTile>> e : kept.entrySet()) {
+			if (!e.getValue().isDone()) continue;
+			long k = e.getKey();
+			int t = DhGroundTile.keyTier(k);
+			double cx = DhGroundTile.centre(t, DhGroundTile.keyX(k)), cz = DhGroundTile.centre(t, DhGroundTile.keyZ(k)), d = at.isEmpty() ? 0 : Double.MAX_VALUE;
+			// (in tile sizes of its own tier: a far coarse tile is as near as a near fine one, as the rings are)
+			for (double[] p : at) d = Math.min(d, Math.max(Math.abs(cx - p[0]), Math.abs(cz - p[1])) / DhGroundTile.size(t));
+			far.add(new long[] {Double.doubleToLongBits(d), k});
+		}
+		far.sort((a, b) -> Double.compare(Double.longBitsToDouble(b[0]), Double.longBitsToDouble(a[0])));
+		for (int i = 0; i < Math.min(Math.min(over, TRIM_BATCH), far.size()); i++) {
+			kept.remove(far.get(i)[1]);
+			trimmed++;
+		}
+	}
+
 	/** Tile `key` being made goes to `asker` when done (once, however often it asks meanwhile). */
 	private static void attach(DhGroundAsker asker, long key, CompletableFuture<DhGroundTile> tile, int of) {
 		if (!asker.awaiting.add(key)) return;
@@ -254,7 +289,6 @@ public final class DhGroundServer {
 					} else attach(asker, key, had, world.name);
 					continue;
 				}
-				if (kept.size() > DhGroundWorld.TILES_KEPT) kept.values().removeIf(CompletableFuture::isDone);
 				attach(asker, key, tile, world.name);
 				waiting.incrementAndGet();
 				// (held here: the server stopping sets the field to null under a thread still at work)
@@ -323,13 +357,7 @@ public final class DhGroundServer {
 			// (only while a tile thread is idle: what is asked for goes first)
 			if (waiting.get() >= threads) break;
 			if (world.coloured.containsKey(key)) continue;
-			if (world.coloured.size() > DhGroundWorld.TILES_KEPT) {
-				// (kept within bounds by distance: the made ones farthest from this player go, nearer ones (and any being made) stay)
-				double px = x, pz = z, keep = Math.max(DhGroundConfig.range(), DhGroundConfig.meshKm() * 1000.0) / 2;
-				world.coloured.entrySet().removeIf(e -> e.getValue().isDone() && Math.max(Math.abs(DhGroundTile.centre(DhGroundTile.keyTier(e.getKey()), DhGroundTile.keyX(e.getKey())) - px),
-					Math.abs(DhGroundTile.centre(DhGroundTile.keyTier(e.getKey()), DhGroundTile.keyZ(e.getKey())) - pz)) > keep);
-				if (world.coloured.size() > DhGroundWorld.TILES_KEPT) world.coloured.values().removeIf(CompletableFuture::isDone);
-			}
+			// (kept within bounds on the server tick: DhGroundServer.trim)
 			make(world, key, true, world.coloured);
 			madeAhead++;
 		}
@@ -479,6 +507,11 @@ public final class DhGroundServer {
 		if (tick % 20 == 0) RATE.sample(System.nanoTime(), made.get(), sent, overBudget + outOfRange);
 		if (tick % 20 == 0) govern(net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer());
 		if (ASKERS.isEmpty()) return;
+		// (the tiles kept, within bounds: the farthest from every asker go first, a batch at a time)
+		if (tick % 20 == 0) for (DhGroundWorld w : WORLDS.values()) {
+			trim(w.coloured);
+			trim(w.tiles);
+		}
 		// (what each asked for and is not made yet: rid of what is no longer wanted, the tile threads set taking from it)
 		long feedAt = System.nanoTime();
 		for (Map.Entry<ServerPlayer, DhGroundAsker> at : new ArrayList<>(ASKERS.entrySet())) if (!at.getKey().hasDisconnected()) feed(at.getKey(), at.getValue(), feedAt);
@@ -645,7 +678,7 @@ public final class DhGroundServer {
 			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", r[0], r[1], r[2], n, n == 0 ? 0 : nanos.get() / 1e6 / n, n == 0 ? 0 : cpuNanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, empty.get(), sent, known.get(), q[0], q[1], q[2], overBudget, outOfRange, outOfRangeRiding, noGround, ASKERS.size())
 			+ (madeAhead > 0 ? "; made ahead of fast mesh clients " + madeAhead : "")
 			+ stages()
-			+ String.format(Locale.ROOT, "; tile threads %d (%d held back while ticks run long); disk cache %s; biome cache %d hits, %d misses; climate lattice asks %d, interpolated agreeing %d of %d checked", poolThreads, heldBack, diskStatus(), DhGroundMaker.CACHE_HITS.get(), DhGroundMaker.CACHE_MISSES.get(), DhGroundMaker.LATTICE_ASKS.get(), DhGroundMaker.CLIMATE_SAME.get(), DhGroundMaker.CLIMATE_ALL.get()) + climateTiers()
+			+ String.format(Locale.ROOT, "; tile threads %d (%d held back while ticks run long); kept tiles let go %d; disk cache %s; biome cache %d hits, %d misses; climate lattice asks %d, interpolated agreeing %d of %d checked", poolThreads, heldBack, trimmed, diskStatus(), DhGroundMaker.CACHE_HITS.get(), DhGroundMaker.CACHE_MISSES.get(), DhGroundMaker.LATTICE_ASKS.get(), DhGroundMaker.CLIMATE_SAME.get(), DhGroundMaker.CLIMATE_ALL.get()) + climateTiers()
 			+ (DhGroundConfig.meshTruth() ? String.format(Locale.ROOT, "; truth (loaded world's tops): read %.3f ms a tick on average, %.3f p99, %.3f at most (%d samples that tick; budget %.1f, %d samples a tick at most); its thread's CPU %.3f / %.3f / %.3f (%d samples that tick; %.0f ns a sample), samples %d, tiles gained %d, sent again %d, left for the next tick %d, kept %d", DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.spentAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.p99() / 1e6, DhGroundTruth.longest / 1e6, DhGroundTruth.longestSamples, DhGroundTruth.BUDGET_NS / 1e6, DhGroundTruth.SAMPLES_TICK, DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.cpuAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.cpuP99() / 1e6, DhGroundTruth.cpuLongest / 1e6, DhGroundTruth.cpuLongestSamples, DhGroundTruth.samples == 0 ? 0 : (double) DhGroundTruth.cpuAll / DhGroundTruth.samples, DhGroundTruth.samples, DhGroundTruth.gained, DhGroundTruth.pushed, DhGroundTruth.deferred, truthKept()) : "")
 			+ (DhGroundMaker.TILES_CHECKED.get() > 0 ? String.format(Locale.ROOT, "; column cache proof: tiles %d checked, %d different; columns %d checked, %d different", DhGroundMaker.TILES_CHECKED.get(), DhGroundMaker.TILES_DIFFERENT.get(), DhGroundMaker.COLUMNS_CHECKED.get(), DhGroundMaker.COLUMNS_DIFFERENT.get()) : "");
 	}

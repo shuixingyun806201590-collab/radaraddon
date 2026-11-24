@@ -48,7 +48,7 @@ public final class FmSrvBench {
 		MinecraftServer server = e.getServer();
 		ServerLevel level = server.overworld();
 		// (FmE2e flies instead)
-		if (System.getProperty("fmb.e2e") != null) return;
+		if (System.getProperty("fmb.e2e") != null || Boolean.getBoolean("fmb.fm22")) return;
 		try {
 			if (!Boolean.getBoolean("fmb.nocoast")) coast(level);
 			String seq = System.getProperty("fmb.seq");

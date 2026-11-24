@@ -44,6 +44,10 @@ public final class DhGroundMaker {
 
 	/** How heights are had: the rough guess alone; the final density near the sea only (meshFinalDensityCoast); the final density everywhere (meshFinalDensity). */
 	public static final int HEIGHTS_ROUGH = 0, HEIGHTS_COAST = 1, HEIGHTS_FINAL = 2;
+	/** FM2-2 bench: the generator's own base column (NoiseBasedChunkGenerator.getBaseHeight, OCEAN_FLOOR_WG: vanilla's interpolation and aquifers), not in the config yet. */
+	public static final int HEIGHTS_BASE = 3;
+	/** For HEIGHTS_BASE: the level (the generator's height accessor). */
+	private final ServerLevel level;
 	/** Blocks under and over the sea within which (by the rough guess) HEIGHTS_COAST asks the final density. */
 	public static final int COAST_BELOW = 24, COAST_ABOVE = 24;
 	private final int coastBelow, coastAbove;
@@ -64,6 +68,7 @@ public final class DhGroundMaker {
 
 	private DhGroundMaker(ServerLevel level, NoiseBasedChunkGenerator generator, int heightsBy, int cacheBits, int coastBelow, int coastAbove) {
 		this.heightsBy = heightsBy;
+		this.level = level;
 		this.coastBelow = coastBelow;
 		this.coastAbove = coastAbove;
 		this.cacheBits = cacheBits;
@@ -80,7 +85,7 @@ public final class DhGroundMaker {
 		this.density = DhGroundColumnCache.wrap(plain, level.getMinBuildHeight(), level.getMaxBuildHeight());
 		// (Fable 11-24: the final density has caves and aquifers, not one way along y: never halved; looked down from over the
 		// rough guess, see ground)
-		this.finalPlain = heightsBy != HEIGHTS_ROUGH ? random.router().finalDensity() : null;
+		this.finalPlain = heightsBy == HEIGHTS_COAST || heightsBy == HEIGHTS_FINAL ? random.router().finalDensity() : null;
 		this.finalCached = finalPlain == null ? null : DhGroundColumnCache.wrap(finalPlain, level.getMinBuildHeight(), level.getMaxBuildHeight());
 		this.biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
 		net.minecraft.world.level.biome.Climate.Sampler s = random.sampler();
@@ -302,8 +307,7 @@ public final class DhGroundMaker {
 	/**
 	 * Fable 11-24 (2 400 biome asks a tile, 15-18 us each): a world's biome asks kept across tiles and tiers, by quart and
 	 * height quart, bounded (2^18 cells, a direct-mapped table: a newer ask takes an older one's cell), lock-free (one long
-	 * a cell: 48 bits of the key's hash, 16 of the biome). From tier 5 up the height asked at is the sea's, the same for
-	 * every such tile (a sample 64 blocks and more: the ground's height hardly changes the biome; more asks met again).
+	 * a cell: 48 bits of the key's hash, 16 of the biome). (Until 11-24 the sea's height from tier 5 up: under land, cave biomes; now the ground's at every tier.)
 	 */
 	static final int CACHE_BITS = 18;
 	/** The cache's size (bits); the bench tries others (cacheBits). */
@@ -361,7 +365,7 @@ public final class DhGroundMaker {
 		java.util.function.BiFunction<Integer, Integer, double[]> node = (li, lj) -> lattice.computeIfAbsent((long) li << 32 | (lj & 0xFFFFFFFFL), k -> {
 			double s = li * (double) sp, r = lj * (double) sp;
 			int x = (int) Math.floor(x0 + (s + 0.5) * step), z = (int) Math.floor(z0 + (r + 0.5) * step);
-			int y = t.tier >= 5 ? sea : Math.max((int) DhGroundColours.height(t, (s + 0.5) / DhGroundColours.SUB, (r + 0.5) / DhGroundColours.SUB), sea);
+			int y = Math.max((int) DhGroundColours.height(t, (s + 0.5) / DhGroundColours.SUB, (r + 0.5) / DhGroundColours.SUB), sea);
 			LATTICE_ASKS.incrementAndGet();
 			net.minecraft.world.level.biome.Climate.TargetPoint p = climate.sample(x >> 2, y >> 2, z >> 2);
 			// (lerpcheck2 11-24: 91.6-94.9% a tier with the six values interpolated, the finest worst: the fields are not linear
@@ -374,7 +378,7 @@ public final class DhGroundMaker {
 		return (si, sj) -> {
 			int li = Math.floorDiv(si, sp), lj = Math.floorDiv(sj, sp);
 			double[] a = node.apply(li, lj), b = node.apply(li + 1, lj), c = node.apply(li, lj + 1), d = node.apply(li + 1, lj + 1);
-			int y = t.tier >= 5 ? sea : Math.max((int) DhGroundColours.height(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB), sea);
+			int y = Math.max((int) DhGroundColours.height(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB), sea);
 			int x = (int) Math.floor(x0 + (si + 0.5) * step), z = (int) Math.floor(z0 + (sj + 0.5) * step);
 			int id;
 			if (a[6] == b[6] && a[6] == c[6] && a[6] == d[6]) id = (int) a[6];
@@ -401,7 +405,9 @@ public final class DhGroundMaker {
 		long q = (long) (x >> 2) << 32 | ((z >> 2) & 0xFFFFFFFFL);
 		Integer id = quarts.get(q);
 		if (id == null) {
-			int top = t.tier >= 5 ? sea : Math.max((int) DhGroundColours.height(t, fx, fz), sea);
+			// (FM2-2 bench 11-24: from tier 5 up this was the sea's level for every sample, under land that is underground: deep_dark,
+			// dripstone and lush caves drawn on the surface, 858 samples in 8 regions at tier 5; now the ground's height at every tier)
+			int top = Math.max((int) DhGroundColours.height(t, fx, fz), sea);
 			count.incrementAndGet();
 			id = cachedBiome(x >> 2, top >> 2, z >> 2);
 			quarts.put(q, id);
@@ -413,7 +419,7 @@ public final class DhGroundMaker {
 		long key = (long) x << 32 | (z & 0xFFFFFFFFL);
 		Short was = heights.get(key);
 		if (was != null) return was;
-		int lo = finer(density, finalCached, x, z, search(density, x, z));
+		int lo = heightsBy == HEIGHTS_BASE ? base(x, z) : finer(density, finalCached, x, z, search(density, x, z));
 		if (DhGroundConfig.verifyColumnCache()) {
 			COLUMNS_CHECKED.incrementAndGet();
 			int direct = finer(plain, finalPlain, x, z, search(plain, x, z));
@@ -478,6 +484,12 @@ public final class DhGroundMaker {
 		return Math.min(cap, Math.max(y, Math.min(y + CELL_Y - 1, top)));
 	}
 
+
+	/** The generator's own top solid block (fluids not counted), or NONE where the world's bottom is open. */
+	private int base(int x, int z) {
+		int y = generator.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, level, random) - 1;
+		return y <= minY + BOTTOM ? DhGroundTile.NONE : y;
+	}
 
 	private static boolean solid(DensityFunction f, int x, int y, int z) {
 		return f.compute(new DensityFunction.SinglePointContext(x, y, z)) > 0;
