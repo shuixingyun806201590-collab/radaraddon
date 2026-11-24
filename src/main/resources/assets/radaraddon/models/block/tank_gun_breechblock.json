@@ -1,85 +1,77 @@
 {
-  "credit": "TKG-1 modern breech, own geometry on Create Big Cannons' textures",
+  "credit": "TKG-1 M256-style breech, own geometry on CBC: Modern Warfare's steel medium-breech texture (CC BY-NC-SA, see textures/block/tank_gun/cbcms/ATTRIBUTION.md)",
   "parent": "minecraft:block/block",
   "render_type": "minecraft:cutout",
   "textures": {
-    "side": "createbigcannons:block/sliding_breech/steel_sliding_breech_side",
-    "hole": "createbigcannons:block/sliding_breech/steel_sliding_breech_hole",
-    "inside": "createbigcannons:block/sliding_breech/steel_sliding_breech_inside",
-    "rod": "createbigcannons:block/cannon_barrel/steel_cannon_barrel_side",
-    "rod_end": "createbigcannons:block/cannon_barrel/steel_cannon_barrel_end",
-    "wedge_side": "createbigcannons:block/sliding_breech/steel_sliding_breech_breechblock_side",
-    "wedge_end": "createbigcannons:block/sliding_breech/steel_sliding_breech_breechblock_end",
-    "wedge_top": "createbigcannons:block/sliding_breech/steel_sliding_breech_breechblock_top",
-    "wedge_bottom": "createbigcannons:block/sliding_breech/steel_sliding_breech_breechblock_bottom",
-    "particle": "createbigcannons:block/sliding_breech/steel_sliding_breech_side"
+    "mb": "radaraddon:block/tank_gun/cbcms/steel_medium_breech",
+    "particle": "radaraddon:block/tank_gun/cbcms/steel_medium_breech"
   },
   "elements": [
     {
       "name": "wedge",
       "from": [
-        4.25,
-        8,
-        2
+        4.1,
+        9,
+        1
       ],
       "to": [
-        11.75,
+        11.9,
         13,
-        11
+        12
       ],
       "faces": {
         "north": {
-          "texture": "#wedge_end",
+          "texture": "#mb",
           "uv": [
-            4.25,
-            3,
-            11.75,
-            8
+            0.5,
+            0.5,
+            3.5,
+            6.5
           ]
         },
         "south": {
-          "texture": "#wedge_end",
+          "texture": "#mb",
           "uv": [
-            4.25,
-            3,
-            11.75,
-            8
+            4.5,
+            1,
+            7.5,
+            5
           ]
         },
         "east": {
-          "texture": "#wedge_side",
+          "texture": "#mb",
           "uv": [
-            5,
-            3,
-            14,
-            8
+            7.5,
+            8,
+            10.25,
+            12.5
           ]
         },
         "west": {
-          "texture": "#wedge_side",
+          "texture": "#mb",
           "uv": [
-            2,
-            3,
-            11,
-            8
+            7.5,
+            8,
+            10.25,
+            12.5
           ]
         },
         "up": {
-          "texture": "#wedge_top",
+          "texture": "#mb",
           "uv": [
-            4.25,
-            2,
-            11.75,
-            11
+            0.5,
+            0.5,
+            3.5,
+            6.5
           ]
         },
         "down": {
-          "texture": "#wedge_bottom",
+          "texture": "#mb",
           "uv": [
-            4.25,
-            5,
-            11.75,
-            14
+            0.5,
+            0.5,
+            3.5,
+            6.5
           ]
         }
       }
