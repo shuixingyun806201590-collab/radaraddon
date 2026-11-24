@@ -199,8 +199,7 @@ void main() {
             // normal, less and less far off (they average out); the sky at the reflected angle (horizon: the fog's colour, up:
             // FarSkyTop, the vanilla sky's own; none set: the haze) by Fresnel; the sun's (or moon's) glint where it is set
             // (FarLight.x). Everything times airW: none at the real chunks (vanilla's water has none of it), all from some 3 km.
-            // Brightness only from this frame's fog and sky, capped at 1.15 times the fog's (DhGroundMeshSky.capped's rule):
-            // never white in rain or at night.
+            // Brightness only from this frame's fog and sky: never white in rain or at night.
             vec3 up = normalize(upV), east = normalize(mat3(ModelViewMat) * vec3(1.0, 0.0, 0.0)), south = normalize(mat3(ModelViewMat) * vec3(0.0, 0.0, 1.0));
             float rip = 1.0 - smoothstep(300.0, 3000.0, vertexDistance);
             vec2 q1 = worldXZ / 9.0, q2 = worldXZ / 45.0 + vec2(31.0, 7.0);
@@ -211,12 +210,17 @@ void main() {
             vec3 n = normalize(up - tilt.x * east - tilt.y * south);
             vec3 r = reflect(-v, n);
             vec3 top = dot(FarSkyTop, FarSkyTop) > 0.0 ? FarSkyTop : FarHazeColor;
+            // (AIRC 11-24, V8: no fixed cap on the reflection: it is the frame's own vanilla sky in the reflected direction (the
+            // horizon's fog colour, the sky's up high), never brighter than that sky, so dark at night and grey in rain; toward
+            // a setting sun as bright as the sky is there. The glint apart: by the sun's height (none under the horizon), the
+            // weather (FarCloud.z, 0 in rain) and the light now (weak by moonlight))
             vec3 skyR = mix(FarFogColor.rgb, top, smoothstep(0.0, 0.35, dot(r, up)));
-            float fogL = dot(FarFogColor.rgb, vec3(0.2126, 0.7152, 0.0722)), skyL = dot(skyR, vec3(0.2126, 0.7152, 0.0722));
-            if (skyL > 1.15 * fogL && skyL > 0.0) skyR *= 1.15 * fogL / skyL;
             float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
             g = mix(g, skyR, fresnel * airW);
-            if (FarLight.x > 0.5) g += SunColour * pow(max(dot(n, normalize(SunDir + v)), 0.0), 300.0) * 0.4 * FarCloud.z * airW;
+            if (FarLight.x > 0.5) {
+                float high = smoothstep(-0.02, 0.12, dot(SunDir, up)), lit = dot(FarWaterLight, vec3(0.2126, 0.7152, 0.0722));
+                g += SunColour * pow(max(dot(n, normalize(SunDir + v)), 0.0), 300.0) * 0.4 * high * FarCloud.z * lit * airW;
+            }
         }
         if (FarCloud.w > 0.0) {
             float n = 0.65 * cloudValue(worldXZ / 3000.0) + 0.35 * cloudValue(worldXZ / 1300.0 + vec2(17.0, 5.0));

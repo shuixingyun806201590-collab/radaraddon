@@ -39,8 +39,6 @@ def shade(texel, h, D, new):
         cosv = h / dist; e = cosv  # the reflected ray's elevation sine equals the view's depression on flat water
         t2 = max(0, min(1, e / 0.35)); s2 = t2 * t2 * (3 - 2 * t2)
         sky = [f + (st - f) * s2 for f, st in zip(FOG, SKY_TOP)]
-        fl = 0.2126 * FOG[0] + 0.7152 * FOG[1] + 0.0722 * FOG[2]; sl = 0.2126 * sky[0] + 0.7152 * sky[1] + 0.0722 * sky[2]
-        if sl > 1.15 * fl: sky = [x * 1.15 * fl / sl for x in sky]
         fres = 0.02 + 0.98 * (1 - cosv) ** 5
         g = [c + (k - c) * fres * airW for c, k in zip(g, sky)]
     else:
