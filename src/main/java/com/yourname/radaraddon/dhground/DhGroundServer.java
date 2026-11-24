@@ -112,7 +112,7 @@ public final class DhGroundServer {
 			sz = ship.z;
 		}
 		// (DH-B2-P2: the far tier reaches farKm ahead; a range set lower in an older file is not to cut it off)
-		double range = Math.max(DhGroundConfig.range(), Math.max(DhGroundConfig.tierAhead(DhGroundTile.BLOCK_TIERS - 1), DhGroundConfig.meshKm() * 1000.0) + DhGroundTile.size(DhGroundTile.TIERS - 1) * 2);
+		double range = Math.max(DhGroundConfig.range(), Math.max(DhGroundConfig.tierAhead(DhGroundTile.BLOCK_TIERS - 1), DhGroundConfig.meshReachKm() * 1000.0) + DhGroundTile.size(DhGroundTile.TIERS - 1) * 2);
 		int perSecond = DhGroundConfig.perSecond(), first = DhGroundConfig.laneTiles();
 		long now = System.nanoTime();
 		for (int k = 0; k < tiles.length; k++) {
@@ -190,7 +190,7 @@ public final class DhGroundServer {
 		double[] cam = asker.camAt != 0 && now - asker.camAt < 2_000_000_000L ? DhGroundAhead.trusted(x, z, asker.camX, asker.camZ, asker.camWayX, asker.camWayZ, DhGroundConfig.range()) : null;
 		if (cam != null) {
 			double cy = Double.isFinite(asker.camY) ? Math.max(level.getMinBuildHeight(), Math.min(level.getMaxBuildHeight() + 4096, asker.camY)) : y;
-			long[] keys = DhGroundAhead.keys(cam[0], cam[1], cam[2], cam[3], cy - level.getSeaLevel(), DhGroundConfig.meshCells(), DhGroundConfig.meshKm());
+			long[] keys = DhGroundAhead.keys(cam[0], cam[1], cam[2], cam[3], cy - level.getSeaLevel(), DhGroundConfig.meshCells(), DhGroundConfig.meshReachKm());
 			makeAhead(world, keys, cam[0], cam[1]);
 			return;
 		}
@@ -203,7 +203,7 @@ public final class DhGroundServer {
 		asker.lastX = x;
 		asker.lastZ = z;
 		asker.lastAt = now;
-		long[] keys = DhGroundAhead.keys(x, z, asker.wayX, asker.wayZ, y - level.getSeaLevel(), DhGroundConfig.meshCells(), DhGroundConfig.meshKm());
+		long[] keys = DhGroundAhead.keys(x, z, asker.wayX, asker.wayZ, y - level.getSeaLevel(), DhGroundConfig.meshCells(), DhGroundConfig.meshReachKm());
 		makeAhead(world, keys, x, z);
 	}
 
@@ -215,7 +215,7 @@ public final class DhGroundServer {
 			if (world.coloured.containsKey(key)) continue;
 			if (world.coloured.size() > DhGroundWorld.TILES_KEPT) {
 				// (kept within bounds by distance: the made ones farthest from this player go, nearer ones (and any being made) stay)
-				double px = x, pz = z, keep = Math.max(DhGroundConfig.range(), DhGroundConfig.meshKm() * 1000.0) / 2;
+				double px = x, pz = z, keep = Math.max(DhGroundConfig.range(), DhGroundConfig.meshReachKm() * 1000.0) / 2;
 				world.coloured.entrySet().removeIf(e -> e.getValue().isDone() && Math.max(Math.abs(DhGroundTile.centre(DhGroundTile.keyTier(e.getKey()), DhGroundTile.keyX(e.getKey())) - px),
 					Math.abs(DhGroundTile.centre(DhGroundTile.keyTier(e.getKey()), DhGroundTile.keyZ(e.getKey())) - pz)) > keep);
 				if (world.coloured.size() > DhGroundWorld.TILES_KEPT) world.coloured.values().removeIf(CompletableFuture::isDone);

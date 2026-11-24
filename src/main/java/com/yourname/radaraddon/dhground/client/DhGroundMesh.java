@@ -159,17 +159,19 @@ public final class DhGroundMesh {
 		groundlessCheck(now);
 	}
 
+	/** The mesh's edge as the rings have it (blocks), and as drawn (smoothed frame by frame: fog and curve do not jump). */
+	private static double edge = com.yourname.radaraddon.dhground.DhGroundReach.MIN_EDGE, edgeDrawn = com.yourname.radaraddon.dhground.DhGroundReach.MIN_EDGE;
+
 	private static void rings(Vec3 cam) {
 		int cells = DhGroundConfig.meshCells();
 		double height = Math.max(1, cam.y - level.getSeaLevel());
 		// (the higher the camera, the coarser the finest tier drawn: a ring at least twice as wide as the camera is high)
-		from = 0;
-		while (from < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(from) * cells < 2 * height) from++;
-		top = from;
-		while (top < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(top) * cells < DhGroundConfig.meshKm() * 1000.0) top++;
-		double[] radius = new double[top + 1];
-		double[] all = DhGroundRings.radii(top + 1, from, cells);
-		System.arraycopy(all, 0, radius, 0, radius.length);
+		// (⑨'s reach, Fable 11-24: out to the horizon at any height, DhGroundReach; the finest and coarsest tiers with a little
+		// hysteresis, so a camera at a tier's edge does not switch every few frames)
+		from = com.yourname.radaraddon.dhground.DhGroundReach.from(height, cells, from);
+		edge = com.yourname.radaraddon.dhground.DhGroundReach.edge(height, DhGroundConfig.meshReachKm() * 1000.0);
+		top = com.yourname.radaraddon.dhground.DhGroundReach.top(edge, cells, from, top);
+		double[] radius = com.yourname.radaraddon.dhground.DhGroundReach.radii(from, top, cells, edge);
 		long[] keys = DhGroundRings.tiers(cam.x, cam.z, radius);
 		Set<Long> now = new HashSet<>(keys.length * 2);
 		for (long k : keys) now.add(k);
@@ -426,14 +428,15 @@ public final class DhGroundMesh {
 		// (texture unit 1 is the game's overlay texture: put back; Sampler1 is the water's colour here)
 		int wasTex1 = RenderSystem.getShaderTexture(1);
 		// fog by the camera's height (7e-3): from twice the height on (at least a third of the way), all fog at the outermost ring's edge
-		double reach = (double) DhGroundTile.cell(top) * DhGroundConfig.meshCells(), height = Math.max(0, cam.y - level.getSeaLevel());
+		edgeDrawn += (edge - edgeDrawn) * 0.08;
+		double reach = edgeDrawn, height = Math.max(0, cam.y - level.getSeaLevel());
 		float fogEnd = (float) (reach * 0.97), fogStart = (float) Math.min(0.9 * fogEnd, Math.max(0.35 * fogEnd, 2 * height));
 		float[] fog = RenderSystem.getShaderFogColor();
 		shader.safeGetUniform("FarFogColor").set(fog[0], fog[1], fog[2], 1f);
 		shader.safeGetUniform("FarFog").set(fogStart, fogEnd);
 		shader.safeGetUniform("FarDebug").set(DhGroundMeshBuild.debug == 3 ? 1f : 0f);
 		// (PL-025 §8 ⑨: the made-up planet's curve, none low down, all from 5000 over the sea)
-		double overSea = cam.y - level.getSeaLevel(), bend = DhGroundConfig.meshCurvature() ? DhGroundMeshSky.smooth(500, 5000, overSea) : 0, planet = DhGroundConfig.meshPlanetKm() * 1000.0;
+		double overSea = cam.y - level.getSeaLevel(), bend = DhGroundConfig.meshCurvature() ? DhGroundMeshSky.smooth(500, 5000, overSea) : 0, planet = com.yourname.radaraddon.dhground.DhGroundReach.radius(Math.max(1, overSea), reach, DhGroundConfig.meshPlanetKm() * 1000.0);
 		shader.safeGetUniform("FarCurve").set((float) (bend / (2 * planet)));
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
@@ -861,7 +864,7 @@ public final class DhGroundMesh {
 			if (VERTICES[t] > 0) by.append(' ').append(DhGroundTile.cell(t)).append("m:").append(VERTICES[t]);
 		}
 		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most: making %.2f, uploading %.2f, unbinding %.2f; %d vertices a part at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (on the render thread %.2f ms each, %.2f ms at most; off it %.2f ms each, %.2f ms at most); texture blocks overwritten while had %d, none free %d; come -> on screen %s; within 1 km coarser than wanted by %.2f tiers now, %.2f on average (%d looks), %.2f at most%s",
-			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
+			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), (int) Math.round(edge / 1000), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
 			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, DhGroundConfig.mesh() && shaderPack() ? "; a shader pack is in use: the boxes (Distant Horizons) are drawn instead" : "");
 	}
 }

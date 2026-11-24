@@ -40,10 +40,8 @@ public final class DhGroundAhead {
 	public static long[] keys(double x, double z, double vx, double vz, double heightOverSea, int cells, double meshKm) {
 		if (Math.hypot(vx, vz) < SLOWEST) return new long[0];
 		double height = Math.max(1, heightOverSea);
-		int from = 0;
-		while (from < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(from) * cells < 2 * height) from++;
-		int top = from;
-		while (top < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(top) * cells < meshKm * 1000.0) top++;
+		int from = DhGroundReach.from(height, cells, -1);
+		int top = DhGroundReach.top(DhGroundReach.edge(height, meshKm * 1000.0), cells, from, -1);
 		int fine = Math.min(top, from + 2);
 		double[] radius = DhGroundRings.radii(fine + 1, from, cells);
 		java.util.LinkedHashSet<Long> out = new java.util.LinkedHashSet<>();

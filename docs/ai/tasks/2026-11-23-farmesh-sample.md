@@ -29,7 +29,7 @@
 
 ## 协议（独立通道 `radaraddon:dh_ground`，主通道不动）
 - 版本 **4**（0.1.6.7 已发布的是 2）：3 = 每片带颜色码（1 字节 0/1+调色板长度、调色板 short、32×32 码）；问片包数量字节最高位 = 要颜色（网格要、方块不要，服务端两份缓存）。4 = 要颜色时数量字节后带镜头 x(double) y(float) z(double) 与速度 x/z(float)；**不可信输入**：非数/离玩家超服务范围→不用，速度截到 2000 格/s（`DhGroundAhead.trusted`）。
-- 新旧互连：只接受同版本（`DhGroundChannelVersion.accepts`）；旧客户端（2/3/无此通道/原版）连新服、或新客户端连旧服 → Forge 握手以通道不符拒连。**两端必须同 jar**（同 0.1.6.7 惯例）。离线 PacketProbe：accepts(4,3,2,absent,vanilla)=true,false,false,false,false；问片/片包往返过。
+- 新旧互连：只接受同版本（`DhGroundChannelVersion.accepts`；⑨ 远铺起 dh_ground v5：TIERS 9→11（4096/8192 m 两档），双端须同 jar，v4 对端被拒）；旧客户端（2/3/无此通道/原版）连新服、或新客户端连旧服 → Forge 握手以通道不符拒连。**两端必须同 jar**（同 0.1.6.7 惯例）。离线 PacketProbe：accepts(4,3,2,absent,vanilla)=true,false,false,false,false；问片/片包往返过。
 - 方块模式（7c）：问片不带颜色位、编码与 3 相同；服务端不算颜色；高度经列缓存逐值相同 → 片与方块不变（台架复跑对比见下）。
 
 ## 运行已验（容器·单人·软件渲染 2–4 fps·一颗 CPU 服务端客户端共用）
@@ -107,3 +107,8 @@
 ### 服务端列缓存（DhGroundColumnCache，Fable 审结构通过 11-23）
 - 生成器里标 flat_cache / cache_2d 的二维部分（大陆/侵蚀/山脊/样条）单点二分查询时每个高度重算；改为按列缓存（同原版 NoiseChunk 做法），只包本模组自己持有的 mapAll 新树，不动 router / RandomState / 区块生成，无 Mixin；ThreadLocal 单列。
 - **前提**（不是无条件成立）：缓存值取该列第一次被问的 y；只有被包部分与 y 无关时才与原路径逐值相同。原版满足；数据包/模组可能不满足 → 包之前逐节点自检（16 列 × 两个 y，不等则不包并记一行日志），并有 verifyColumnCache 校验模式（每列缓存/原版各算一次比对）。**合并前提：≥2000 片逐字节一致**（台架数字待补）。
+
+## ⑨ 远铺（11-24，Fable 审过方案）
+- `DhGroundReach`（纯类）：外缘 E = max(98 km, (2h/tan10°)/0.9)，上限 `meshReachKm`（新键，默认 256，64–512）；R = max(meshPlanetKm, (0.9E)²/2h)（meshPlanetKm 语义改为“最弯上限”）；finest/coarsest 档带 1.15 滞回；顶档环截到 E；绘制时外缘逐帧平滑（雾、远裁剪、曲率随之连续）。
+- 旧键 `meshKm` 不再使用（保留以免旧配置报错，注释已说明）；升级后外缘随高度自动加大，h≤约 9000 时与原来相同（98 km）。
+- 预期（离线 REACH）：h2000/8000/20000 外缘 98/101/252 km，顶档 t8/t9/t10，平视地平线俯角 h8000、h20000 均 10°，地平线恒在外缘 0.9 处以内，爬升 1500→20000 无档位回跳。

@@ -20,10 +20,10 @@ public final class DhGroundTile {
 	/** A height that says: no ground here (nothing solid at the bottom of the world: the void, or under a floating island). Such a cell is not drawn. */
 	public static final short NONE = Short.MIN_VALUE;
 	/**
-	 * Tiers a key and the packets may carry: 0 (finest) to TIERS - 1; nine since FAR-MESH (PL-025 7e: cells of 8 to 2048 blocks).
+	 * Tiers a key and the packets may carry: 0 (finest) to TIERS - 1; nine since FAR-MESH (PL-025 7e: cells of 8 to 2048 blocks), eleven since ⑨'s reach (4096 and 8192, high up).
 	 * The block drawing ({@link DhGroundLane#tiers}, the groups) uses the first BLOCK_TIERS of them.
 	 */
-	public static final int TIERS = 9, BLOCK_TIERS = 4;
+	public static final int TIERS = 11, BLOCK_TIERS = 4;
 	/** The tier of 128-block tiles, the only one before DH-B2-P2. */
 	public static final int LEGACY = 1;
 	/** Tile coordinates fit in this many bits, signed (a world of 30 million blocks needs 19 at tier 0). */

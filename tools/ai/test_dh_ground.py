@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead"]
+NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead", "DhGroundReach"]
 PASS = FAIL = 0
 
 
@@ -155,6 +155,16 @@ public class Probe {
   for(int tt=4;tt<16;tt++) for(int x=-2;x<=2;x++){ long kk=DhGroundTile.key(tt,x*(1<<27)+x,-x*(1<<27)-3); if(DhGroundTile.keyTier(kk)!=tt||DhGroundTile.keyX(kk)!=x*(1<<27)+x||DhGroundTile.keyZ(kk)!=-x*(1<<27)-3) keyBad++; }
   Set<Long> kids=new HashSet<>(); for(int c=0;c<4;c++) kids.add(DhGroundTile.child(DhGroundTile.key(2,-1,3),c));
   System.out.println("TIERKEY bad="+keyBad+" kids="+kids.size()+" top="+(DhGroundTile.parent(DhGroundTile.key(DhGroundTile.TIERS-1,0,0))==DhGroundTile.NONE_KEY&&DhGroundTile.parent(DhGroundTile.key(3,0,0))!=DhGroundTile.NONE_KEY)+" centre="+(int)DhGroundTile.centre(2,-1)+","+(int)DhGroundTile.centre(1,3)+" far="+(int)DhGroundLane.far(DhGroundTile.key(1,2,0),0,100)+","+(int)DhGroundLane.far(DhGroundTile.key(3,-1,-1),-10,-10)+" sizes="+DhGroundTile.size(0)+"/"+DhGroundTile.cell(0)+"/"+DhGroundTile.size(3)+"/"+DhGroundTile.cell(3));
+  // ⑨'s reach (Fable 11-24): the edge by the height, the horizon on the mesh at 10 degrees, the tiers, hysteresis, a climb
+  { double mx=256000, e2=DhGroundReach.edge(2000,mx), e8=DhGroundReach.edge(8000,mx), e20=DhGroundReach.edge(20000,mx);
+    int t2=DhGroundReach.top(e2,48,DhGroundReach.from(2000,48,-1),-1), t8=DhGroundReach.top(e8,48,DhGroundReach.from(8000,48,-1),-1), t20=DhGroundReach.top(e20,48,DhGroundReach.from(20000,48,-1),-1);
+    double r8=DhGroundReach.radius(8000,e8,300000), r20=DhGroundReach.radius(20000,e20,300000), r2=DhGroundReach.radius(2000,e2,300000);
+    double d8=Math.toDegrees(Math.acos(r8/(r8+8000))), d20=Math.toDegrees(Math.acos(r20/(r20+20000)));
+    boolean onMesh=Math.sqrt(2*r8*8000)<=0.9*e8+1 && Math.sqrt(2*r20*20000)<=0.9*e20+1 && Math.sqrt(2*r2*2000)<=0.9*e2+1;
+    int keep=DhGroundReach.top(97000,48,4,9), drop=DhGroundReach.top(80000,48,4,9);
+    int flips=0, last=-1, dir=0, was=-1; for(double h=1500;h<=20000;h+=25){ int t=DhGroundReach.top(DhGroundReach.edge(h,mx),48,DhGroundReach.from(h,48,-1),was); if(was>=0&&t<was) flips++; was=t; }
+    double[] rr=DhGroundReach.radii(7,10,48,e20);
+    System.out.println("REACH edge="+Math.round(e2/1000)+","+Math.round(e8/1000)+","+Math.round(e20/1000)+" top="+t2+","+t8+","+t20+" dip="+Math.round(d8)+","+Math.round(d20)+" onMesh="+onMesh+" hyst="+keep+","+drop+" flips="+flips+" cut="+Math.round(rr[10]/1000)+" planetFloor="+(DhGroundReach.radius(20000,98304,5e6)==5e6)); }
   // the lanes as configured by default: 0.5 x 0.3 km, 12 x 6 tiles of 128, 3.5 x 1.75 km, 7 x 3.5 km
   double[] ah={500,12*128,3500,7000}, hf={300,6*128,1750,3500};
   int twice2=0, overlap=0, holes2=0, multi=0, nearCoarse=0, farFine=0, most2=0; int[] tierN=new int[4]; boolean nearFirst=true;
@@ -448,6 +458,7 @@ def verdicts(out):
         "MESHMATH": f("MESHMATH", "sea") == "63" and f("MESHMATH", "land") == "81" and f("MESHMATH", "none") == "true" and f("MESHMATH", "water") == "true,false" and f("MESHMATH", "light") >= "0.55" and f("MESHMATH", "same") == "true" and f("MESHMATH", "cont") == "true",
         "LATER": f("LATER", "order") == "123" and f("LATER", "size") == "3" and f("LATER", "took") == "1024" and f("LATER", "fresh") == "true" and f("LATER", "stale") == "40",
         "GROUPS": f("GROUPS", "decide") == "02020110111" and f("GROUPS", "ops") == "1210" and f("GROUPS", "cell") == "0,-1,0,1" and num("GROUPS", "cells") <= 64,
+        "REACH": f("REACH", "edge") == "98,101,252" and f("REACH", "top") == "8,9,10" and f("REACH", "dip") == "10,10" and f("REACH", "onMesh") == "true" and f("REACH", "hyst") == "9,8" and f("REACH", "flips") == "0" and f("REACH", "cut") == "252" and f("REACH", "planetFloor") == "true",
         "TIERKEY": f("TIERKEY", "bad") == "0" and f("TIERKEY", "kids") == "4" and f("TIERKEY", "top") == "true" and f("TIERKEY", "centre") == "-128,448" and f("TIERKEY", "far") == "256,0" and f("TIERKEY", "sizes") == "64/8/512/64",
         "TIERS": f("TIERS", "twice") == "0" and f("TIERS", "overlap") == "0" and f("TIERS", "holes") == "0" and f("TIERS", "multi") == "0" and f("TIERS", "nearCoarse") == "0" and f("TIERS", "farFine") == "0"
         and f("TIERS", "nearFirst") == "true" and f("TIERS", "still") == "0",
