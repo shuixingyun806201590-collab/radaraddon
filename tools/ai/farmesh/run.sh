@@ -1,6 +1,6 @@
 #!/bin/bash
 # One FAR-MESH bench run, single player. Usage: run.sh <tag> <jar> ; env: NODH=1 (no Distant Horizons), EXTRA_PROPS (-Dfm.*),
-# MESH (client mesh key, default false), CLOUDS (true; false for flicker checks), PACK (see below), RD (8), RUN_TIMEOUT (900), DISK (horizonDisk, default true; needs the config file from an earlier run). World: /root/bench/srv/world (seed 12345, spawn 0,0) without its forced chunks, fresh each run.
+# MESH (client mesh key, default false), CLOUDS (true; false for flicker checks), PACK (see below), RD (8), RUN_TIMEOUT (900), DISK (horizonDisk, default true; needs the config file from an earlier run). World: /root/bench/srv/world (seed 12345, spawn 0,0) without its forced chunks, fresh each run. MAXFPS (30).
 B=/root/bench; G=$B/client/game-dh; TAG=$1; JAR=$2
 OUT=$B/fm/$TAG; rm -rf $OUT; mkdir -p $OUT $G/mods $G/config
 rm -f $G/mods/*.jar; cp $JAR $G/mods/radaraddon-bench.jar; [ "${NODH:-0}" = 1 ] || cp $B/dl/dh/dh245.jar $G/mods/
@@ -14,7 +14,7 @@ rm -rf $G/saves $G/screenshots && mkdir -p $G/saves && cp -r $B/srv/world $G/sav
 python3 - "$G/options.txt" "${RD:-8}" "${CLOUDS:-true}" <<'PY'
 import sys, os
 p = sys.argv[1]
-want = {'renderClouds': '"%s"' % sys.argv[3], 'renderDistance': sys.argv[2], 'simulationDistance': '5', 'maxFps': '30', 'pauseOnLostFocus': 'false', 'graphicsMode': '0', 'soundCategory_master': '0.0', 'onboardAccessibility': 'false', 'tutorialStep': 'none', 'fov': '0.0'}
+want = {'renderClouds': '"%s"' % sys.argv[3], 'renderDistance': sys.argv[2], 'simulationDistance': '5', 'maxFps': os.environ.get('MAXFPS', '30'), 'pauseOnLostFocus': 'false', 'graphicsMode': '0', 'soundCategory_master': '0.0', 'onboardAccessibility': 'false', 'tutorialStep': 'none', 'fov': '0.0'}
 lines = open(p).read().splitlines() if os.path.exists(p) else []
 seen = set()
 for i, l in enumerate(lines):
