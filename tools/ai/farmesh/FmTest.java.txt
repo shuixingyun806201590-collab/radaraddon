@@ -177,6 +177,8 @@ public final class FmTest {
 		case "hover" -> new String[] {"flyto 100", "cfg MESH_WITH_SHADERS off", "settle", "shot hoff 0", "cfg MESH_WITH_SHADERS after", "full", "shot hafter 0", "cfg MESH_WITH_SHADERS off", "settle", "shot hoff2 0",
 			"shot doff 45", "cfg MESH_WITH_SHADERS after", "full", "shot dafter 45", "cfg MESH_WITH_SHADERS off", "settle", "shot doff2 45", "exit"};
 		case "art" -> new String[] {"hover 100", "shot h100 0", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
+		// (art round 8 on: also from under the cloud layer, 10 degrees up at h100)
+		case "artup" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
 		case "climb" -> new String[] {"at " + System.getProperty("fm.climbfrom", "1500"), "full", "climb", "exit"};
 		case "pack" -> new String[] {"hover 400", "shot level400 0", "shot down45_400 45", "gui", "shot aftergui400 0", "hover 150", "shot level150 0", "shot close150 30", "exit"};
 		default -> new String[] {"hover 400", "shot level400 0", "shot down45_400 45", "stills 0", "hover 150", "shot level150 0", "shot close150 30",
