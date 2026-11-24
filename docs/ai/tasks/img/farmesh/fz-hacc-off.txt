@@ -1,0 +1,122 @@
+== fz_hacc_off: 8958 columns
+  all           
+      mesh-gen        n 8958 mean  -6.8 |mean|  7.7 p95 17.2 max 117.7
+      sample-gen_mid  n 8958 mean  -6.6 |mean|  7.4 p95 15.0 max 101.0
+      mesh-real       n 4173 mean  -7.3 |mean|  8.2 p95 18.9 max  52.5
+  all t0        
+      mesh-gen        n 4194 mean  -6.4 |mean|  7.0 p95 13.0 max  48.6
+      sample-gen_mid  n 4194 mean  -6.3 |mean|  7.0 p95 12.0 max  50.0
+      mesh-real       n 2135 mean  -6.9 |mean|  7.1 p95 13.8 max  27.0
+  all t1        
+      mesh-gen        n 2761 mean  -7.4 |mean|  8.7 p95 21.0 max  61.9
+      sample-gen_mid  n 2761 mean  -6.9 |mean|  8.0 p95 18.0 max  74.0
+      mesh-real       n 2034 mean  -7.8 |mean|  9.3 p95 21.9 max  52.5
+  all t2        
+      mesh-gen        n 1972 mean  -6.8 |mean|  7.8 p95 17.7 max 117.7
+      sample-gen_mid  n 1972 mean  -6.8 |mean|  7.2 p95 14.0 max 101.0
+      mesh-real       n    4 mean -13.1 |mean| 13.1 p95 18.3 max  18.3
+  all t3        
+      mesh-gen        n   31 mean  -5.9 |mean|  7.0 p95 17.3 max  20.8
+      sample-gen_mid  n   31 mean  -7.5 |mean|  7.7 p95 13.0 max  22.0
+  coast         
+      mesh-gen        n  961 mean  -6.4 |mean|  7.6 p95 17.7 max  51.1
+      sample-gen_mid  n  961 mean  -6.4 |mean|  6.7 p95 13.0 max  32.0
+      mesh-real       n    8 mean  -1.4 |mean|  8.8 p95 27.0 max  27.0
+  coast t0      
+      mesh-gen        n   72 mean  -6.1 |mean|  6.9 p95 13.3 max  27.0
+      sample-gen_mid  n   72 mean  -6.2 |mean|  6.4 p95 12.0 max  15.0
+      mesh-real       n    8 mean  -1.4 |mean|  8.8 p95 27.0 max  27.0
+  coast t1      
+      mesh-gen        n  232 mean  -6.8 |mean|  7.2 p95 16.4 max  27.2
+      sample-gen_mid  n  232 mean  -6.4 |mean|  6.7 p95 13.0 max  31.0
+  coast t2      
+      mesh-gen        n  626 mean  -6.4 |mean|  7.8 p95 18.3 max  51.1
+      sample-gen_mid  n  626 mean  -6.3 |mean|  6.7 p95 13.0 max  32.0
+  coast t3      
+      mesh-gen        n   31 mean  -5.9 |mean|  7.0 p95 17.3 max  20.8
+      sample-gen_mid  n   31 mean  -7.5 |mean|  7.7 p95 13.0 max  22.0
+  coast_near    
+      mesh-gen        n 2025 mean  -5.7 |mean|  6.6 p95 12.0 max  31.8
+      sample-gen_mid  n 2025 mean  -5.6 |mean|  6.5 p95 11.0 max  23.0
+      mesh-real       n 1721 mean  -6.6 |mean|  6.9 p95 12.3 max  25.1
+  coast_near t0 
+      mesh-gen        n 2025 mean  -5.7 |mean|  6.6 p95 12.0 max  31.8
+      sample-gen_mid  n 2025 mean  -5.6 |mean|  6.5 p95 11.0 max  23.0
+      mesh-real       n 1721 mean  -6.6 |mean|  6.9 p95 12.3 max  25.1
+  mountain      
+      mesh-gen        n  961 mean  -6.0 |mean|  6.9 p95 15.0 max  61.9
+      sample-gen_mid  n  961 mean  -6.1 |mean|  6.8 p95 14.0 max  74.0
+      mesh-real       n    9 mean  -6.1 |mean|  6.1 p95 25.3 max  25.3
+  mountain t1   
+      mesh-gen        n  288 mean  -5.6 |mean|  7.0 p95 15.2 max  61.9
+      sample-gen_mid  n  288 mean  -5.6 |mean|  7.0 p95 15.0 max  74.0
+      mesh-real       n    9 mean  -6.1 |mean|  6.1 p95 25.3 max  25.3
+  mountain t2   
+      mesh-gen        n  673 mean  -6.2 |mean|  6.9 p95 14.9 max  33.9
+      sample-gen_mid  n  673 mean  -6.3 |mean|  6.7 p95 14.0 max  34.0
+  mountain_near 
+      mesh-gen        n 2025 mean  -7.8 |mean|  9.3 p95 21.9 max  52.5
+      sample-gen_mid  n 2025 mean  -7.2 |mean|  8.4 p95 19.0 max  32.0
+      mesh-real       n 2025 mean  -7.8 |mean|  9.3 p95 21.9 max  52.5
+  mountain_near t1
+      mesh-gen        n 2025 mean  -7.8 |mean|  9.3 p95 21.9 max  52.5
+      sample-gen_mid  n 2025 mean  -7.2 |mean|  8.4 p95 19.0 max  32.0
+      mesh-real       n 2025 mean  -7.8 |mean|  9.3 p95 21.9 max  52.5
+  snow          
+      mesh-gen        n  961 mean  -7.5 |mean|  8.3 p95 18.2 max 117.7
+      sample-gen_mid  n  961 mean  -7.2 |mean|  7.8 p95 16.0 max 101.0
+      mesh-real       n    6 mean -10.6 |mean| 10.6 p95 18.3 max  18.3
+  snow t0       
+      mesh-gen        n   72 mean  -6.3 |mean|  6.4 p95 13.9 max  17.0
+      sample-gen_mid  n   72 mean  -6.3 |mean|  6.4 p95 15.0 max  16.0
+      mesh-real       n    2 mean  -5.6 |mean|  5.6 p95  7.4 max   7.4
+  snow t1       
+      mesh-gen        n  216 mean  -6.8 |mean|  7.3 p95 17.1 max  32.3
+      sample-gen_mid  n  216 mean  -6.4 |mean|  7.1 p95 15.0 max  35.0
+  snow t2       
+      mesh-gen        n  673 mean  -7.9 |mean|  8.7 p95 20.2 max 117.7
+      sample-gen_mid  n  673 mean  -7.6 |mean|  8.2 p95 17.0 max 101.0
+      mesh-real       n    4 mean -13.1 |mean| 13.1 p95 18.3 max  18.3
+  snow_near     
+      mesh-gen        n 2025 mean  -7.1 |mean|  7.4 p95 14.0 max  48.6
+      sample-gen_mid  n 2025 mean  -7.0 |mean|  7.5 p95 14.0 max  50.0
+      mesh-real       n  404 mean  -8.3 |mean|  8.3 p95 16.0 max  17.7
+  snow_near t0  
+      mesh-gen        n 2025 mean  -7.1 |mean|  7.4 p95 14.0 max  48.6
+      sample-gen_mid  n 2025 mean  -7.0 |mean|  7.5 p95 14.0 max  50.0
+      mesh-real       n  404 mean  -8.3 |mean|  8.3 p95 16.0 max  17.7
+  split t0 at the middle
+      mesh-gen        n  264 mean  -6.5 |mean|  6.9 p95 13.0 max  17.4
+      mesh-real       n  137 mean  -7.1 |mean|  7.2 p95 13.7 max  17.4
+  split t0 elsewhere
+      mesh-gen        n 3930 mean  -6.4 |mean|  7.0 p95 13.0 max  48.6
+      mesh-real       n 1998 mean  -6.9 |mean|  7.1 p95 13.8 max  27.0
+  split t0 elsewhere, slope 2..8
+      mesh-gen        n 2316 mean  -6.8 |mean|  6.8 p95 12.7 max  17.7
+      mesh-real       n 1067 mean  -7.0 |mean|  7.0 p95 13.0 max  19.3
+  split t0 elsewhere, slope <2
+      mesh-gen        n  975 mean  -7.0 |mean|  7.0 p95 13.0 max  17.7
+      mesh-real       n  533 mean  -7.1 |mean|  7.1 p95 13.3 max  21.0
+  split t0 elsewhere, slope >8
+      mesh-gen        n  639 mean  -3.9 |mean|  7.4 p95 15.1 max  48.6
+      mesh-real       n  398 mean  -6.3 |mean|  7.6 p95 15.1 max  27.0
+  split t0 middle, slope 2..8
+      mesh-gen        n  149 mean  -6.9 |mean|  7.0 p95 13.6 max  15.6
+      mesh-real       n   72 mean  -7.1 |mean|  7.1 p95 13.0 max  15.6
+  split t0 middle, slope <2
+      mesh-gen        n   65 mean  -6.8 |mean|  6.8 p95 11.2 max  13.5
+      mesh-real       n   33 mean  -7.5 |mean|  7.5 p95 15.7 max  15.8
+  split t0 middle, slope >8
+      mesh-gen        n   50 mean  -4.6 |mean|  6.9 p95 13.7 max  17.4
+      mesh-real       n   32 mean  -6.6 |mean|  7.1 p95 14.3 max  17.4
+  split t0 slope 2..8
+      mesh-gen        n 2465 mean  -6.8 |mean|  6.8 p95 12.8 max  17.7
+      mesh-real       n 1139 mean  -7.0 |mean|  7.0 p95 13.0 max  19.3
+  split t0 slope <2
+      mesh-gen        n 1040 mean  -7.0 |mean|  7.0 p95 12.9 max  17.7
+      mesh-real       n  566 mean  -7.1 |mean|  7.1 p95 13.4 max  21.0
+  split t0 slope >8
+      mesh-gen        n  689 mean  -4.0 |mean|  7.4 p95 15.0 max  48.6
+      mesh-real       n  430 mean  -6.4 |mean|  7.5 p95 15.0 max  27.0
+  tiles worked out 2883 (34.7 ms each, 11.3 ms of its thread's CPU, failed 0, in the making 0, kept 2883, 0 of them with no ground at all: the bottom of the world is not solid there)
+  CPU a coloured tile by stage (ms): heights 1.49 kinds 0.39 biomes 9.29 snow 0.07 rest 0.01
