@@ -367,9 +367,9 @@ public final class VsTerrainAhead {
 
 	private static int status(CommandContext<CommandSourceStack> ctx) {
 		CommandSourceStack src = ctx.getSource();
-		String head = String.format(Locale.ROOT, "[VsAhead] terrain ahead %s (ships from %.0f m/s, %.1f s ahead); riders do not wait %s (from %.0f m/s): %d reads answered without waiting, %d fast players now; requests from other threads out now %d, reads not answered by place because of them %d",
+		String head = String.format(Locale.ROOT, "[VsAhead] terrain ahead %s (ships from %.0f m/s, %.1f s ahead); riders do not wait %s (from %.0f m/s): %d reads answered without waiting, %d fast players now; requests from other threads out now %d, reads not answered by place because of them %d; chunks on their way left to vanilla %d",
 				VsAheadConfig.terrain() ? "on" : "off", VsAheadConfig.onSpeed(), VsAheadConfig.seconds(), VsAheadConfig.riders() ? "on" : "off", VsAheadConfig.riderSpeed(), com.yourname.radaraddon.world.RiderChunkGate.answered(),
-				com.yourname.radaraddon.world.RiderChunkGate.fastPlayers(), com.yourname.radaraddon.world.RiderChunkGate.offThreadNow(), com.yourname.radaraddon.world.RiderChunkGate.offThreadShut());
+				com.yourname.radaraddon.world.RiderChunkGate.fastPlayers(), com.yourname.radaraddon.world.RiderChunkGate.offThreadNow(), com.yourname.radaraddon.world.RiderChunkGate.offThreadShut(), com.yourname.radaraddon.world.RiderChunkGate.onItsWay());
 		src.sendSuccess(() -> Component.literal(head), false);
 		if (WORLDS.isEmpty()) src.sendSuccess(() -> Component.literal("[VsAhead] no world has a fast ship"), false);
 		String demand = com.yourname.radaraddon.world.ChunkDemand.status(src.getLevel());

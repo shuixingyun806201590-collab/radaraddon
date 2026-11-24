@@ -32,6 +32,14 @@ public abstract class MixinServerChunkCacheRiderNoWait {
 			RiderChunkGate.noteWait(x, z);
 			return;
 		}
+		// (user 11-25 crash, CC:Tweaked "Expected MonitorBlockEntity, got null": a chunk with its ticket (hasChunk: loaded as far
+		// as the world can tell, its block entities' ticks still due) but its full stage not yet done again after a level change
+		// was answered with an empty stand-in, its block entities null. Such a chunk is the world's own on its way: vanilla's,
+		// waited for. Only a chunk with no ticket at all (nothing in it is due) gets the stand-in)
+		if (self.hasChunk(x, z)) {
+			RiderChunkGate.onItsWay(x, z);
+			return;
+		}
 		RiderChunkGate.sawHook(8);
 		// (asked only if it is there, at whatever stage: none. The biome of a place is asked this way, and falls back on the generator's.)
 		if (!create) {

@@ -327,27 +327,11 @@ public final class RiderChunkGate {
 				if (STACK[i] == OWN && Math.abs(cx - OWN_X[i]) <= OWN_NEAR && Math.abs(cz - OWN_Z[i]) <= OWN_NEAR) return true;
 			}
 		}
-		// (see offThread; a count that has stood for ten seconds was left by a request that never came back)
-		if (OFF_THREAD.get() > 0) {
-			if (System.nanoTime() - offThreadAt < 10_000_000_000L) {
-				offThreadShut++;
-				return false;
-			}
-			OFF_THREAD.set(0);
-		}
-		int dim = level.dimension().hashCode();
-		// (about a fast ship: whatever keeps chunks about it, an AI's fake player, a mod's tickets, has the world's own
-		// entities ticked there by the ticket alone, before their neighbour chunks are loaded, and each of their reads
-		// of such a neighbour waits for it)
-		int[] hot = HOT;
-		for (int i = 0; i + 2 < hot.length; i += 3) if (hot[i] == dim && Math.abs(cx - hot[i + 1]) <= NEAR_SHIP && Math.abs(cz - hot[i + 2]) <= NEAR_SHIP) return true;
-		if (fastNow == 0) return false;
-		long now = System.nanoTime();
-		for (RiderTrack p : PLAYERS.values()) {
-			if (!gateOn(p, now) || p.dimension != dim) continue;
-			int px = (int) Math.floor(p.x) >> 4, pz = (int) Math.floor(p.z) >> 4;
-			if (Math.abs(cx - px) <= NEAR && Math.abs(cz - pz) <= NEAR) return true;
-		}
+		// (0.1.6.8 field crash, integrate / Fable 11-25: the empty stand-in only for the fast thing's own movement and collisions
+		// (its own tick, depth / ownDepth above). Every other reader, by a fast player or ship (spawners, VS's drag and rays,
+		// other mods' schedulers: CC:Tweaked read a monitor 9 x 11 chunks away and was given an empty chunk), has vanilla's
+		// answer: the real chunk, waited for if need be. Before this the gate was open to any reader within NEAR of a fast
+		// player and NEAR_SHIP of a fast ship)
 		return false;
 	}
 
@@ -395,6 +379,22 @@ public final class RiderChunkGate {
 	 * wait for it, and the gate is shut. Who asks is counted (the frames between the chunk source and the tick), and the
 	 * commonest are said in the log every ten seconds: what else, beside what is carried fast, still makes the server wait.
 	 */
+	/** Reads of a chunk with its ticket but not full yet, left to vanilla (waited for); said now and then with the place. */
+	private static long onItsWay, onItsWaySaid;
+
+	public static void onItsWay(int x, int z) {
+		onItsWay++;
+		long now = System.nanoTime();
+		if (now - onItsWaySaid > 10_000_000_000L) {
+			onItsWaySaid = now;
+			RadarAddonMod.LOGGER.warn("[RiderChunkGate] a chunk on its way ({}, {}: its ticket there, its full stage not yet) read while the gate was open: left to vanilla, waited for ({} so far); not answered empty (its block entities are due)", x, z, onItsWay);
+		}
+	}
+
+	public static long onItsWay() {
+		return onItsWay;
+	}
+
 	public static void noteWait(int x, int z) {
 		if (!TRACE || Thread.currentThread() != server) return;
 		waits++;
