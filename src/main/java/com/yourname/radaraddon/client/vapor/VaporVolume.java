@@ -38,16 +38,15 @@ final class VaporVolume {
 		return !broken && VaporShaders.volume() != null;
 	}
 
-	/** Draws aircraft {@code id}'s field {@code r} placed by the main part's render frame {@code f}. */
-	static void draw(VaporAeroResult r, double[] f, Vec3 cam, Matrix4f pose, float opacity, float light, long id, float seconds, float detail) {
-		VaporField fd = r.field;
-		if (fd.total() <= 0) return;
-		ShaderInstance shader = VaporShaders.volume();
+	/**
+	 * Once per frame before any volume draw: copies the scene depth (review: once a frame, not per aircraft). False when the
+	 * current target is not the main one (a nested render, or Fabulous graphics' particle target): the caller uses mesh then.
+	 */
+	static boolean beginFrame() {
 		Minecraft mc = Minecraft.getInstance();
 		RenderTarget main = mc.getMainRenderTarget();
 		int prevDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING), prevRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
-		// only straight into the main target: a nested render (VS ship view, picture-in-picture) has other depth
-		if (shader == null || main == null || !main.useDepth || prevDraw != main.frameBufferId) return;
+		if (main == null || !main.useDepth || prevDraw != main.frameBufferId) return false;
 		int[] vp = new int[4];
 		GL11.glGetIntegerv(GL11.GL_VIEWPORT, vp);
 		try {
@@ -56,15 +55,30 @@ final class VaporVolume {
 				depth = new TextureTarget(Math.max(1, main.width), Math.max(1, main.height), true, Minecraft.ON_OSX);
 			}
 			depth.copyDepthFrom(main);
+			return true;
 		} catch (Throwable t) {
 			broken = true;
 			WingScan.LOG.warn("[VAPOR] volume mode: cannot copy the scene depth, using mesh mode", t);
-			return;
+			return false;
 		} finally {
 			GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, prevDraw);
 			GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, prevRead);
 			GlStateManager._viewport(vp[0], vp[1], vp[2], vp[3]);
 		}
+	}
+
+	/** Review 3D-4: frees an aircraft's atlas when the aircraft is forgotten. */
+	static void release(long id) {
+		VaporVolumeTexture t = TEXTURES.remove(id);
+		if (t != null) t.close();
+	}
+
+	/** Draws aircraft {@code id}'s field {@code r} placed by the main part's render frame {@code f}. */
+	static void draw(VaporAeroResult r, double[] f, Vec3 cam, Matrix4f pose, float opacity, float light, long id, float seconds, float detail) {
+		VaporField fd = r.field;
+		if (fd.total() <= 0) return;
+		ShaderInstance shader = VaporShaders.volume();
+		if (shader == null || depth == null) return;
 		VaporVolumeTexture tex = TEXTURES.computeIfAbsent(id, k -> new VaporVolumeTexture());
 		tex.update(fd);
 		// grid index -> camera-relative world: origin and one grid step along each aero axis

@@ -65,9 +65,9 @@ void main() {
         if (rho <= 0.002) continue;
         if (Detail > 0.0) {
             // erosion: thin cloud breaks into wisps, the dense core stays; streaks stretched along the flow
-            vec3 q = vec3(g.x * 0.35 + Seconds * 6.0, g.y * 0.9, g.z * 0.9 + Seconds * 0.4);
+            vec3 q = vec3(g.x * 0.55 + Seconds * 9.0, g.y * 1.6, g.z * 1.3 + Seconds * 0.6);
             float n = fbm(q);
-            rho *= mix(1.0, smoothstep(0.15, 0.85, n * 0.9 + rho * 0.8), Detail);
+            rho *= mix(1.0, smoothstep(0.3, 0.8, n + rho * 0.45), Detail);
             if (rho <= 0.002) continue;
         }
         float a = 1.0 - exp(-sigma * rho * dt);

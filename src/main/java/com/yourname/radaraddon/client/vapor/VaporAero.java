@@ -5,7 +5,8 @@ package com.yourname.radaraddon.client.vapor;
  * <ul>
  * <li>Vortex lattice: one horseshoe vortex per strip (bound leg on the quarter chord at the upper surface, trailing legs
  * {@link #TRAIL_CHORDS} chords aft), control point at three quarters chord; flow tangency solved for a unit angle of attack, then
- * scaled to the lift coefficient {@code CL = min(1.6, 0.35 n)}.</li>
+ * scaled to the lift coefficient {@code CL = min(1.6, 0.35 n (60 / V)²)}: the same load needs the same lift whatever the speed
+ * (review 3D-1), so the cooling over the wing follows the load, not the speed.</li>
  * <li>Velocity of the air past the aircraft: free stream (-V, 0, 0) plus Biot–Savart of every leg, regularised by a core
  * radius proportional to the chord.</li>
  * <li>Adiabatic cooling {@code ΔT = (|u|² - V²) / (2 c_p)}; condensation source {@code (ΔT - ΔT_dew) / ΔT_span}, 0..1.</li>
@@ -15,27 +16,34 @@ package com.yourname.radaraddon.client.vapor;
  * reaches the radius where the core's pressure deficit cools the air by {@code ΔT_dew}.</li>
  * </ul>
  * Units: blocks = metres, seconds, kelvin. The dew-point depression is calibrated so that a 60 m/s aircraft starts showing
- * vapour at about 2.2 g (user 11-23 decision); it scales with V² like the real thing.
+ * vapour at about 2.2 g (user 11-23 decision). Costs are capped: at most {@link #MAX_STRIPS} strips (neighbours merged) and
+ * {@link #MAX_POINTS} grid points (spacing grows).
  */
 public final class VaporAero {
 	static final double CP = 1005.0;
 	/** Dew-point depression (K) and the cooling above it that counts as fully condensed. Calibrated: see the class comment. */
-	static final double DEW = .62, DEW_SPAN = .8;
+	static final double DEW = 1.15, DEW_SPAN = 1.4;
 	static final double TRAIL_CHORDS = 30, CORE_CHORDS = .18;
 	/** Evaporation time constant (s) of the droplets carried aft. */
 	static final double EVAPORATE = .07;
 	/** Tip vortex: initial core radius as a share of the half span, eddy viscosity (m²/s), circulation decay time (s). */
-	static final double TIP_CORE = .04, TIP_NU = .05, TIP_DECAY = 3.0;
+	static final double TIP_CORE = .028, TIP_NU = .02, TIP_DECAY = 4.0;
 
 	private VaporAero() {}
 
-	/** Lift coefficient asked of the wing at load factor n. */
-	public static double liftCoefficient(double n) {
-		return Math.max(0, Math.min(1.6, .35 * n));
+	/** Calibration speed (m/s) of the lift-coefficient law, and the cost caps (review 3D-2). */
+	static final double REF_SPEED = 60;
+	static final int MAX_STRIPS = 64, MAX_POINTS = 60_000;
+
+	/** Lift coefficient asked of the wing at load factor n and speed V: lift = n m g is fixed, so CL ∝ n / V². */
+	public static double liftCoefficient(double n, double speed) {
+		double ratio = REF_SPEED / Math.max(1, speed);
+		return Math.max(0, Math.min(1.6, .35 * n * ratio * ratio));
 	}
 
 	/** Circulation per strip (m²/s) for speed V and load factor n. */
 	public static double[] circulation(VaporWing w, double speed, double n) {
+		w = merged(w);
 		int m = w.count;
 		double[] gamma = new double[m];
 		if (m == 0 || speed <= 0) return gamma;
@@ -53,9 +61,40 @@ public final class VaporAero {
 		double lift = 0;
 		for (int j = 0; j < m; j++) lift += unit[j] * 2 * w.halfWidth[j];
 		double area = w.area(), clUnit = area > 0 ? 2 * lift / area : 0;
-		double scale = clUnit > 1e-9 ? liftCoefficient(n) / clUnit * speed : 0;
-		for (int j = 0; j < m; j++) gamma[j] = unit[j] * scale;
+		double scale = clUnit > 1e-9 ? liftCoefficient(n, speed) / clUnit * speed : 0;
+		for (int j = 0; j < m; j++) {
+			// review 3D-3: near-coincident strips (overlapping parts) make the system near singular; a strip cannot carry more
+			// than about CL 3 worth of circulation
+			double g = unit[j] * scale, cap = 1.5 * speed * w.chord(j);
+			gamma[j] = Double.isFinite(g) ? Math.max(-cap, Math.min(cap, g)) : 0;
+		}
 		return gamma;
+	}
+
+	/** At most {@link #MAX_STRIPS} strips: neighbouring strips on the same side merged pairwise until it fits. */
+	static VaporWing merged(VaporWing w) {
+		while (w.count > MAX_STRIPS) {
+			Integer[] order = new Integer[w.count];
+			for (int i = 0; i < w.count; i++) order[i] = i;
+			final VaporWing src = w;
+			java.util.Arrays.sort(order, (a, b) -> src.side[a] != src.side[b] ? src.side[a] - src.side[b] : Double.compare(src.z[a], src.z[b]));
+			java.util.List<int[]> pairs = new java.util.ArrayList<>();
+			for (int i = 0; i < order.length; i++) {
+				if (i + 1 < order.length && w.side[order[i]] == w.side[order[i + 1]]) { pairs.add(new int[]{order[i], order[i + 1]}); i++; }
+				else pairs.add(new int[]{order[i]});
+			}
+			VaporWing out = new VaporWing(pairs.size());
+			for (int k = 0; k < pairs.size(); k++) {
+				int[] p = pairs.get(k);
+				if (p.length == 1) { out.set(k, w.z[p[0]], w.halfWidth[p[0]], w.xLe[p[0]], w.xTe[p[0]], w.y[p[0]], w.side[p[0]]); continue; }
+				int a = p[0], b = p[1];
+				double z0 = Math.min(w.z[a] - w.halfWidth[a], w.z[b] - w.halfWidth[b]), z1 = Math.max(w.z[a] + w.halfWidth[a], w.z[b] + w.halfWidth[b]);
+				out.set(k, (z0 + z1) / 2, (z1 - z0) / 2, (w.xLe[a] + w.xLe[b]) / 2, (w.xTe[a] + w.xTe[b]) / 2, Math.max(w.y[a], w.y[b]), w.side[a]);
+			}
+			if (out.count == w.count) break;
+			w = out;
+		}
+		return w;
 	}
 
 	/** Velocity (m/s) the strip's horseshoe of circulation {@code gamma} induces at (px, py, pz), into {@code out}. */
@@ -85,12 +124,37 @@ public final class VaporAero {
 		out[2] += k * cz;
 	}
 
+	/**
+	 * Thin-airfoil chordwise loading for the field (not the lattice solve): a strip's circulation spread over three bound
+	 * vortices at 6 %, 34 % and 70 % chord with the weights of γ(x) ∝ √((1 - x) / x) integrated over [0, .25], [.25, .6],
+	 * [.6, 1]; lifted a little off the surface, with a small core. The suction then hugs the upper surface and peaks at the
+	 * leading edge, as on a real wing, instead of a cylinder round one quarter-chord line.
+	 */
+	static final double[] CHORD_AT = {.0625, .3375, .7}, CHORD_WEIGHT = {.609, .267, .124};
+	static final double SURFACE_CORE = .07, SURFACE_LIFT = .03;
+
+	/** The field's version of {@link #horseshoe}: the strip's circulation over the three chordwise bound vortices. */
+	static void loaded(VaporWing w, int j, double px, double py, double pz, double gamma, double[] out, double[] tmp) {
+		out[0] = out[1] = out[2] = 0;
+		double c = w.chord(j), y = w.y[j] + SURFACE_LIFT * c, z0 = w.z[j] - w.halfWidth[j], z1 = w.z[j] + w.halfWidth[j];
+		double core = SURFACE_CORE * c;
+		for (int k = 0; k < CHORD_AT.length; k++) {
+			double x = w.xLe[j] - CHORD_AT[k] * c, far = x - TRAIL_CHORDS * c, g = gamma * CHORD_WEIGHT[k];
+			tmp[0] = tmp[1] = tmp[2] = 0;
+			segment(far, y, z0, x, y, z0, px, py, pz, g, core, tmp);
+			segment(x, y, z0, x, y, z1, px, py, pz, g, core, tmp);
+			segment(x, y, z1, far, y, z1, px, py, pz, g, core, tmp);
+			out[0] += tmp[0]; out[1] += tmp[1]; out[2] += tmp[2];
+		}
+	}
+
 	/** Adiabatic cooling (K) at a point: positive where the air runs faster than the free stream. */
 	static double cooling(VaporWing w, double[] gamma, double speed, double px, double py, double pz, double[] tmp) {
 		double ux = -speed, uy = 0, uz = 0;
+		double[] part = new double[3];
 		for (int j = 0; j < w.count; j++) {
 			if (gamma[j] == 0) continue;
-			horseshoe(w, j, px, py, pz, gamma[j], tmp);
+			loaded(w, j, px, py, pz, gamma[j], tmp, part);
 			ux += tmp[0];
 			uy += tmp[1];
 			uz += tmp[2];
@@ -108,6 +172,7 @@ public final class VaporAero {
 	 * along the longest side). Advection is along -x (the grid's x axis is the chord).
 	 */
 	public static VaporField field(VaporWing w, double speed, double n, double h) {
+		w = merged(w);
 		double[] gamma = circulation(w, speed, n);
 		double x0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, y0 = Double.MAX_VALUE, y1 = -Double.MAX_VALUE, z0 = Double.MAX_VALUE,
 				z1 = -Double.MAX_VALUE, chord = 0;
@@ -129,7 +194,14 @@ public final class VaporAero {
 		z0 -= 1;
 		z1 += 1;
 		double longest = Math.max(x1 - x0, Math.max(y1 - y0, z1 - z0));
-		if (h <= 0) h = Math.max(.2, Math.min(.6, longest / 48));
+		if (h <= 0) h = Math.max(.15, Math.min(.6, longest / 64));
+		// review 3D-2: at most MAX_POINTS grid points; the spacing grows instead
+		double volume = (x1 - x0) * (y1 - y0) * (z1 - z0);
+		while (true) {
+			long pts = (long) (Math.ceil((x1 - x0) / h) + 1) * (long) (Math.ceil((y1 - y0) / h) + 1) * (long) (Math.ceil((z1 - z0) / h) + 1);
+			if (pts <= MAX_POINTS) break;
+			h = Math.max(h * 1.1, Math.cbrt(volume / MAX_POINTS));
+		}
 		int nx = (int) Math.ceil((x1 - x0) / h) + 1, ny = (int) Math.ceil((y1 - y0) / h) + 1, nz = (int) Math.ceil((z1 - z0) / h) + 1;
 		float[] d = new float[nx * ny * nz];
 		double[] tmp = new double[3];

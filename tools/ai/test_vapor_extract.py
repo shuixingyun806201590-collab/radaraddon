@@ -136,6 +136,22 @@ public class VaporHarness {
     double r6 = VaporAero.tubeRadius(f6.tipGammaRight, VaporAero.tipCore(9.5), 0), rr1 = VaporAero.tubeRadius(f1.tipGammaRight, VaporAero.tipCore(9.5), 0);
     check("aero: tip tube shrinks with age, gone in finite time, bigger with load, none at n=1", r0 > r1 && r1 > r2 && r5 == 0 && r6 > r0 && rr1 == 0,
         String.format("n4 %.2f/%.2f/%.2f/%.2f n6 %.2f n1 %.2f", r0, r1, r2, r5, r6, rr1));
+    // review 3D-1: lift coefficient falls with V^2, so cooling follows the load, not the speed
+    VaporField fast1 = VaporAero.field(aw, 120, 1, 0), fast4 = VaporAero.field(aw, 120, 4, 0);
+    check("aero: n=1 at 120 m/s no vapour", fast1.total() == 0, String.format("%.2f block3, max cooling %.2f K", fast1.total(), fast1.maxCooling));
+    check("aero: n=4 at 120 m/s same order as at 60", fast4.total() > f4.total() / 4 && fast4.total() < f4.total() * 4,
+        String.format("%.1f vs %.1f block3", fast4.total(), f4.total()));
+    check("aero: low speed big load capped at CL 1.6", Math.abs(VaporAero.liftCoefficient(8, 40) - 1.6) < 1e-9 && VaporAero.liftCoefficient(4, 60) < 1.6, "");
+    // review 3D-3: two coincident strips (overlapping parts) stay bounded
+    VaporWing dup = new VaporWing(2); dup.set(0, 0, .5, 4, 0, 0, 0); dup.set(1, 0, .5, 4, 0, 0, 1);
+    double[] gd = VaporAero.circulation(dup, 60, 4);
+    check("aero: coincident strips give bounded finite circulation", Double.isFinite(gd[0]) && Double.isFinite(gd[1]) && Math.abs(gd[0]) <= 1.5 * 60 * 4 + 1e-9 && Math.abs(gd[1]) <= 1.5 * 60 * 4 + 1e-9,
+        String.format("%.1f %.1f", gd[0], gd[1]));
+    // review 3D-2: caps on strips and grid points
+    VaporWing wide = new VaporWing(180); for (int s2 = 0; s2 < 180; s2++) wide.set(s2, s2 + .5, .5, 6, 0, 0, s2 < 90 ? 0 : 1);
+    VaporField fw = VaporAero.field(wide, 60, 4, 0);
+    check("aero: 180 strips merged to <= 64, grid <= 60000 points", VaporAero.merged(wide).count <= 64 && (long) fw.nx * fw.ny * fw.nz <= 60000,
+        "strips " + VaporAero.merged(wide).count + " points " + ((long) fw.nx * fw.ny * fw.nz));
     VaporMesh mesh = VaporTets.extract(f4, .3f, 100000);
     check("iso-surface: n=4 cloud gives triangles", mesh.triangles > 20, "triangles " + mesh.triangles);
     System.out.println("RESULT " + pass + " passed, " + fail + " failed");

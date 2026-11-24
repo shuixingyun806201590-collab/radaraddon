@@ -54,6 +54,8 @@ public final class VaporClient {
 	/** VAPOR-3D: ticks between aero jobs per aircraft; tip-vortex point life (s; the physics ends the tube sooner). */
 	private static final int AERO_TICKS = 4;
 	private static final float TUBE_LIFE = 4f;
+	/** VAPOR-3D review 3D-2: iso-shell triangles drawn per frame, all aircraft together. */
+	private static final int TRIANGLE_BUDGET = 60_000;
 	/** VAPOR-2 distances (blocks): full sheet and puffs, one-layer sheet, tip vortices. */
 	private static final double NEAR = 160, SHEET_RANGE = 600, TIP_RANGE = 1500;
 	/** VAPOR-2: sheet opacity seen from inside the aircraft. */
@@ -164,7 +166,11 @@ public final class VaporClient {
 				VaporCondition.step(a.state, 1, 0, a.state.clearance, a.state.heightAboveSea, a.overworld, speedOn, VaporConfig.altitudeFade(), DT);
 				a.active = false;
 				for (VaporTrail t : a.trails) t.prune(now);
-				if (!a.visible() || now - a.seenTick > 200) it.remove();
+				if (!a.visible() || now - a.seenTick > 200) {
+					VaporVolume.release(a.id); // review 3D-4
+					if (a.pending != null) a.pending.cancel(false);
+					it.remove();
+				}
 			}
 		}
 		PARTS.values().removeIf(p -> now - p.seenTick > 400);
@@ -624,7 +630,7 @@ public final class VaporClient {
 		Object riding = mc.player == null ? null : VsPhysics.entityShip(mc.player);
 		long ridingId = riding == null ? 0 : VsPhysics.shipId(riding);
 		boolean hybrid = mode() == MODE_HYBRID;
-		boolean volume = (mode() == MODE_VOLUME || hybrid) && !pack && VaporVolume.ready();
+		boolean volume = (mode() == MODE_VOLUME || hybrid) && !pack && VaporVolume.ready() && VaporVolume.beginFrame();
 		if (volume) {
 			for (VaporAircraft a : AIRCRAFT.values()) {
 				VaporAeroResult r = current(a);
@@ -645,14 +651,17 @@ public final class VaporClient {
 			var out = MESH.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 			VaporSolid solid = SOLID.begin(out, mat, gain);
 			float[] l = new float[3];
-			for (VaporAircraft a : AIRCRAFT.values()) {
+			java.util.List<VaporAircraft> order = new ArrayList<>(AIRCRAFT.values());
+			order.sort(java.util.Comparator.comparingDouble(a -> cam.distanceToSqr(a.centre[0], a.centre[1], a.centre[2])));
+			int budget = TRIANGLE_BUDGET;
+			for (VaporAircraft a : order) {
 				if (!a.visible()) continue;
 				if (cam.distanceTo(new Vec3(a.centre[0], a.centre[1], a.centre[2])) > TIP_RANGE) continue;
 				solid.light(light(a, partial));
 				VaporAeroResult r = current(a);
 				if (!volume && r != null && a.vis > .005 && VaporFrames.frame(a.main, true, partial, RF)) {
 					solid.frame(RF, r, cam);
-					solid.shells(r, (float) a.vis * (rides(a, ridingId) ? COCKPIT : 1f));
+					budget -= solid.shells(r, (float) a.vis * (rides(a, ridingId) ? COCKPIT : 1f), budget);
 				}
 				for (int side = 0; side < 2; side++) {
 					VaporPart tp = a.tipPart[side];
@@ -762,6 +771,7 @@ public final class VaporClient {
 	}
 
 	static void clear() {
+		for (VaporAircraft a : AIRCRAFT.values()) if (a.pending != null) a.pending.cancel(false);
 		VaporVolume.clear();
 		SCANS.clear();
 		PARTS.clear();

@@ -38,11 +38,17 @@ final class VaporSolid {
 			m[a * 3 + c] = f[3 + c] * e[a][0] + f[6 + c] * e[a][1] + f[9 + c] * e[a][2];
 	}
 
-	/** The field's shells at visibility {@code vis}. */
-	void shells(VaporAeroResult r, float vis) {
+	/**
+	 * The field's shells at visibility {@code vis}, outermost first, within {@code budget} triangles (review 3D-2: a frame-wide
+	 * budget handed out nearest first, so far aircraft keep only the outer shell or none). Returns the triangles used.
+	 */
+	int shells(VaporAeroResult r, float vis, int budget) {
+		int used = 0;
 		for (int s = 0; s < r.shells.length; s++) {
 			VaporMesh mesh = r.shells[s];
 			if (mesh == null) continue;
+			if (used + mesh.triangles > budget) break;
+			used += mesh.triangles;
 			float base = SHELL_ALPHA[s] * vis * gain;
 			float[] p = mesh.pos, n = mesh.normal;
 			for (int v = 0; v < mesh.triangles * 3; v++) {
@@ -56,6 +62,7 @@ final class VaporSolid {
 				vertex(x, y, z, nx, ny, nz, base);
 			}
 		}
+		return used;
 	}
 
 	/** One shaded vertex: brighter towards the sun, transparent where the surface is seen edge-on (soft silhouette). */
