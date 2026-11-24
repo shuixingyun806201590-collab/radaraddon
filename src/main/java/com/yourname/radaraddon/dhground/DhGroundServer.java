@@ -267,6 +267,7 @@ public final class DhGroundServer {
 	public static void onServerTick(TickEvent.ServerTickEvent e) {
 		if (e.phase != TickEvent.Phase.END) return;
 		tick++;
+		DhGroundTruth.tickStart();
 		// (sampled whether anyone asks: "the last 10 s" goes to nothing when nobody does)
 		if (tick % 20 == 0) RATE.sample(System.nanoTime(), made.get(), sent, overBudget + outOfRange);
 		if (ASKERS.isEmpty()) return;
@@ -303,9 +304,85 @@ public final class DhGroundServer {
 				DhGroundTile t;
 				while (batch.size() < DhGroundTilesPacket.MOST && (t = asker.ready.poll()) != null) batch.add(t);
 				if (asker.world != here) continue;
+				// (FAR-MESH truth: the loaded world's tops on the samples it covers, Fable 11-24)
+				if (p.level() instanceof ServerLevel sl && DhGroundConfig.meshTruth()) {
+					DhGroundWorld w = WORLDS.get(sl.dimension());
+					if (w != null) for (int i = 0; i < batch.size(); i++) batch.set(i, truth(sl, w, p, asker, batch.get(i)));
+				}
 				DhGroundNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new DhGroundTilesPacket(here, batch.toArray(new DhGroundTile[0])));
 				sent += batch.size();
 			}
+		}
+		if (DhGroundConfig.meshTruth()) truthTick();
+	}
+
+	private static int truthKept() {
+		int n = 0;
+		for (DhGroundWorld w : WORLDS.values()) n += w.truth.size();
+		return n;
+	}
+
+	/** Blocks about a player within which chunks may be loaded (its view distance and one more chunk). */
+	private static double loadedReach(ServerLevel level) {
+		return (level.getServer().getPlayerList().getViewDistance() + 1) * 16.0;
+	}
+
+	/** Tile t as sent to p: what of it is read now where near (within the budget), and what is kept, as its truth. */
+	private static DhGroundTile truth(ServerLevel level, DhGroundWorld world, ServerPlayer p, DhGroundAsker asker, DhGroundTile t) {
+		if (t.colours == null) return t;
+		long key = t.key();
+		asker.sent(key);
+		if (DhGroundTruth.near(key, p.getX(), p.getZ(), loadedReach(level)) && world.truth.merge(key, DhGroundTruth.read(level, t))) DhGroundTruth.gained++;
+		int[] kept = world.truth.get(key);
+		return kept == null ? t : t.withTruth(kept.clone());
+	}
+
+	/**
+	 * FAR-MESH truth, after the sending: within what is left of the tick's budget, the tiles each player was sent lately and that
+	 * lie near it read again (in turn, from where the last tick stopped); those that gained truth sent to it again, at most 8 a
+	 * second; every 10 s the kept truth bounded (the farthest go).
+	 */
+	private static void truthTick() {
+		long now = System.nanoTime();
+		for (Map.Entry<ServerPlayer, DhGroundAsker> at : ASKERS.entrySet()) {
+			ServerPlayer p = at.getKey();
+			DhGroundAsker asker = at.getValue();
+			if (p.hasDisconnected() || !(p.level() instanceof ServerLevel level)) continue;
+			DhGroundWorld world = WORLDS.get(level.dimension());
+			if (world == null || world.name != asker.world) continue;
+			double reach = loadedReach(level);
+			// (read again every fifth tick: chunks load slowly; the sending each tick)
+			Long[] keys = tick % 5 == 0 && DhGroundTruth.budget() ? asker.sentColoured.toArray(new Long[0]) : new Long[0];
+			for (int n = 0; n < keys.length && DhGroundTruth.budget(); n++) {
+				int i = (asker.truthCursor + n) % keys.length;
+				long key = keys[i];
+				if (!DhGroundTruth.near(key, p.getX(), p.getZ(), reach)) continue;
+				CompletableFuture<DhGroundTile> made = world.coloured.get(key);
+				DhGroundTile t = made == null || !made.isDone() ? null : made.getNow(null);
+				if (t == null) continue;
+				asker.truthCursor = i + 1;
+				if (world.truth.merge(key, DhGroundTruth.read(level, t))) {
+					DhGroundTruth.gained++;
+					asker.pushes.offer(key);
+				}
+			}
+			for (long key : asker.pushes.take(now)) {
+				CompletableFuture<DhGroundTile> made = world.coloured.get(key);
+				DhGroundTile t = made == null || !made.isDone() ? null : made.getNow(null);
+				int[] kept = world.truth.get(key);
+				if (t == null || kept == null) continue;
+				DhGroundNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new DhGroundTilesPacket(world.name, new DhGroundTile[] {t.withTruth(kept.clone())}));
+				DhGroundTruth.pushed++;
+			}
+		}
+		if (tick % 200 == 0) {
+			List<ServerPlayer> ps = new ArrayList<>(ASKERS.keySet());
+			double[] xs = new double[ps.size()], zs = new double[ps.size()];
+			for (int i = 0; i < xs.length; i++) {
+				xs[i] = ps.get(i).getX();
+				zs[i] = ps.get(i).getZ();
+			}
+			if (xs.length > 0) for (DhGroundWorld w : WORLDS.values()) w.truth.trim(xs, zs);
 		}
 	}
 
@@ -340,6 +417,7 @@ public final class DhGroundServer {
 		return String.format(Locale.ROOT, "[DhGround] %s; last 10 s a second: worked out %.1f, sent %.1f, not answered %.1f; tiles worked out %d (%.1f ms each, failed %d, in the making %d, kept %d, %d of them with no ground at all: the bottom of the world is not solid there); sent %d (%d of them known already); kept for later %d (now %d, dropped as kept too long %d); not answered: over the allowance and the room for later %d, out of range %d (%d of them riding), no ground to be had in that world %d; players asking %d",
 			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", r[0], r[1], r[2], n, n == 0 ? 0 : nanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, empty.get(), sent, known, keptForLater, laterNow(), staleLater[0], overBudget, outOfRange, outOfRangeRiding, noGround, ASKERS.size())
 			+ (madeAhead > 0 ? "; made ahead of fast mesh clients " + madeAhead : "")
+			+ (DhGroundConfig.meshTruth() ? String.format(Locale.ROOT, "; truth (loaded world's tops): read %.3f ms a tick on average, %.3f at most (budget %.1f), samples %d, tiles gained %d, sent again %d, left for the next tick %d, kept %d", DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.spentAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.longest / 1e6, DhGroundTruth.BUDGET_NS / 1e6, DhGroundTruth.samples, DhGroundTruth.gained, DhGroundTruth.pushed, DhGroundTruth.deferred, truthKept()) : "")
 			+ (DhGroundMaker.TILES_CHECKED.get() > 0 ? String.format(Locale.ROOT, "; column cache proof: tiles %d checked, %d different; columns %d checked, %d different", DhGroundMaker.TILES_CHECKED.get(), DhGroundMaker.TILES_DIFFERENT.get(), DhGroundMaker.COLUMNS_CHECKED.get(), DhGroundMaker.COLUMNS_DIFFERENT.get()) : "");
 	}
 }

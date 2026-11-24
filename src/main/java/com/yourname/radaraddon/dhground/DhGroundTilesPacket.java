@@ -4,7 +4,7 @@ import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.NetworkEvent;
 
-/** S2C: tiles of rough ground a client asked for, and the world they are of (a client that has left it drops them). v2 (DH-B2-P2): each with its tier. */
+/** S2C: tiles of rough ground a client asked for, and the world they are of (a client that has left it drops them). v2 (DH-B2-P2): each with its tier; v6: the loaded world's top colours (truth). */
 public final class DhGroundTilesPacket {
 	public static final int MOST = 8;
 	/** The world's name, hashed ({@code dimension().location().hashCode()}). */
@@ -35,6 +35,16 @@ public final class DhGroundTilesPacket {
 				b.writeByte(1 + t.palette.length);
 				for (short k : t.palette) b.writeShort(k);
 				b.writeBytes(t.colours);
+				// v6 (FAR-MESH truth, Fable 11-24): none, or a byte a sample (0 none, 1 map colour, 2 leaves) and 3 bytes of colour after a 1
+				if (t.truth == null) b.writeByte(0);
+				else {
+					b.writeByte(1);
+					for (int v : t.truth) {
+						int kind = v >>> 24;
+						b.writeByte(kind);
+						if (kind == 1) b.writeMedium(v & 0xFFFFFF);
+					}
+				}
 			}
 		}
 	}
@@ -60,7 +70,16 @@ public final class DhGroundTilesPacket {
 				colours = new byte[DhGroundColours.SIDE * DhGroundColours.SIDE];
 				b.readBytes(colours);
 			}
-			tiles[i] = new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours);
+			int[] truth = null;
+			if (colours != null && b.readUnsignedByte() == 1) {
+				truth = new int[DhGroundColours.SIDE * DhGroundColours.SIDE];
+				for (int k = 0; k < truth.length; k++) {
+					int kind = b.readUnsignedByte();
+					if (kind > 2) throw new IllegalArgumentException("rough ground truth " + kind);
+					truth[k] = kind == 0 ? 0 : kind == 2 ? DhGroundTile.TRUTH_LEAVES : DhGroundTile.TRUTH_RGB | b.readUnsignedMedium();
+				}
+			}
+			tiles[i] = new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth);
 		}
 		return new DhGroundTilesPacket(world, tiles);
 	}

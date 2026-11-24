@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead"]
+NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead", "DhGroundTruthCache"]
 PASS = FAIL = 0
 
 
@@ -146,6 +146,20 @@ public class Probe {
   System.out.println("VOID foot="+tv.foot(3,3)+" has="+tv.has(4,3)+","+tv.has(3,3)+" empty="+tv.empty()+" allEmpty="+new DhGroundTile(0,0,(short)63,(short)-64,hn,new short[64]).empty());
   short[] h1=hn.clone(); h1[DhGroundTile.at(0,5)]=70;
   System.out.println("VOID1 empty="+new DhGroundTile(0,0,(short)63,(short)-64,h1,new short[64]).empty());
+  // TRUTHCACHE (Fable 11-24): truth merged a sample at a time (a tile part truth, part rules), never back; bounded, the farthest
+  // first; pushes at most 8 a second, a tile once while waiting; a restart forgets (the rules' colours again)
+  DhGroundTruthCache tc=new DhGroundTruthCache(); int TS=DhGroundColours.SIDE*DhGroundColours.SIDE;
+  int[] f1=new int[TS]; f1[0]=DhGroundTile.TRUTH_RGB|0x707070; boolean tg1=tc.merge(DhGroundTile.key(2,0,0),f1);
+  int[] f2=new int[TS]; f2[5]=DhGroundTile.TRUTH_LEAVES; boolean tg2=tc.merge(DhGroundTile.key(2,0,0),f2);
+  boolean tg3=tc.merge(DhGroundTile.key(2,0,0),new int[TS]);
+  int[] tk=tc.get(DhGroundTile.key(2,0,0)); String tmixed=(tk[0]!=0)+","+(tk[5]!=0)+","+(tk[1]==0);
+  boolean tnone=tc.merge(DhGroundTile.key(2,1,0),new int[TS]);
+  for(int i=0;i<DhGroundTruthCache.MOST+100;i++){ int[] f=new int[TS]; f[0]=DhGroundTile.TRUTH_RGB|1; tc.merge(DhGroundTile.key(0,i,0),f); }
+  int twent=tc.trim(new double[]{0},new double[]{0}); boolean tnear=tc.get(DhGroundTile.key(0,0,0))!=null, tfar=tc.get(DhGroundTile.key(0,DhGroundTruthCache.MOST+99,0))==null;
+  DhGroundTruthCache.Pushes tpu=new DhGroundTruthCache.Pushes(); for(int i=0;i<30;i++) tpu.offer(i%20); long tp0=1_000_000_000L;
+  int tpa=tpu.take(tp0).length, tpb=tpu.take(tp0).length, tpc=tpu.take(tp0+1_000_000_000L).length;
+  tc.clear(); boolean trestart=tc.get(DhGroundTile.key(2,0,0))==null;
+  System.out.println("TRUTHCACHE g="+tg1+","+tg2+","+tg3+" mixed="+tmixed+" none="+tnone+" went="+twent+" near="+tnear+" far="+tfar+" push="+tpa+","+tpb+","+tpc+" merged="+tpu.merged+" restart="+trestart);
   // DH-B2-P2: TIERS (four, PL-025 7c). Keys with a tier there and back; parent and children agree; the middle of a tile of each tier
   int keyBad=0; for(int tt=0;tt<4;tt++) for(int x=-3;x<=3;x++) for(int z=-3;z<=3;z++){ long kk=DhGroundTile.key(tt,x*1000-1,z*77+5);
    if(DhGroundTile.keyTier(kk)!=tt||DhGroundTile.keyX(kk)!=x*1000-1||DhGroundTile.keyZ(kk)!=z*77+5) keyBad++;
@@ -313,6 +327,9 @@ public class Probe {
 """
 
 MUTATIONS = [
+    ("truth goes back to the rules", "if (was[i] == 0 && fresh[i] != 0) {", "if (fresh[i] != was[i]) {", "DhGroundTruthCache", "TRUTHCACHE"),
+    ("pushes not limited", "int n = (int) Math.min(tokens, waiting.size());", "int n = waiting.size();", "DhGroundTruthCache", "TRUTHCACHE"),
+    ("the nearest trimmed first", "(a, b) -> Double.compare(far[b], far[a])", "(a, b) -> Double.compare(far[a], far[b])", "DhGroundTruthCache", "TRUTHCACHE"),
     ("the lane is a tile narrower than asked", "Math.abs(side) > half + 0.5", "Math.abs(side) > half - 0.5", "DhGroundLane", "ASKEW"),
     ("the lane ends a tile short", "along > ahead + 0.5", "along > ahead - 0.5", "DhGroundLane", "ASKEW"),
     ("tiles are not put in order", "java.util.Arrays.sort(ranked, 0, n);", "", "DhGroundLane", "STRAIGHT"),
@@ -454,6 +471,8 @@ def verdicts(out):
         "MERGE": f("MERGE", "bad") == "0" and f("MERGE", "fewer") == "true" and f("MERGE", "one") == "1" and f("MERGE", "round") == "-8,64,1248",
         "BOXES": num("BOXES", "sea") <= 27000 and num("BOXES", "plain") <= 27000 and num("BOXES", "mountains") <= 27000,
         "ONETIER": f("ONETIER", "missing") == "0",
+        "TRUTHCACHE": f("TRUTHCACHE", "g") == "true,true,false" and f("TRUTHCACHE", "mixed") == "true,true,true" and f("TRUTHCACHE", "none") == "false" and f("TRUTHCACHE", "went") == "511"
+        and f("TRUTHCACHE", "near") == "true" and f("TRUTHCACHE", "far") == "true" and f("TRUTHCACHE", "push") == "8,0,8" and f("TRUTHCACHE", "merged") == "10" and f("TRUTHCACHE", "restart") == "true",
         "VOID": f("VOID", "foot") == "68" and f("VOID", "has") == "false,true" and f("VOID", "empty") == "false" and f("VOID", "allEmpty") == "true" and f("VOID1", "empty") == "false",
     }
 
@@ -498,6 +517,7 @@ if out is not None:
         "MERGE": "DH-B2-P2: merged boxes: every cell with ground in exactly one box at its own top, bottom the lowest of its cells, one kind a box; fewer boxes than cells; rounding steps",
         "BOXES": "DH-B2-P2: default lanes, 52 headings, sea / plain / mountains: at most 27 000 boxes after merging, the finest tier along rows only (the same as before P2)",
         "ONETIER": "DH-B2-P2: with the finest lane empty and the coarser no bigger, every tile the one-tier lane had is still had at the 128 tier",
+        "TRUTHCACHE": "FAR-MESH truth kept (Fable 11-24): merged a sample at a time (part truth, part rules), never going back to the rules; bounded, the farthest first; at most 8 tiles a second sent again, each once while waiting; forgotten on a restart",
         "VOID": "a cell without ground is known as such; the one next to it is not drawn down to the world's floor for it; a tile with none at all is empty",
     }
     for k, text in names.items():

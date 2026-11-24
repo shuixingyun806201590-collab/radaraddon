@@ -86,6 +86,23 @@ final class DhGroundPalette {
 		return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
 	}
 
+	/** Woods where the world has leaves (truth): the table's forest with a little of the biome's own colour. */
+	static int woods(DhGroundLook look) {
+		return DhGroundLook.scale(mix(FOREST, look.rgb, BIOME_KEPT), BRIGHT);
+	}
+
+	/**
+	 * A map colour the world has on top (truth, 11-24) in the table's terms: snow, ice, stone and sand as the table has them (a
+	 * map colour is brighter and purer than the far view wants), anything else (built, terracotta, ...) a little toned down.
+	 */
+	static int truth(int rgb) {
+		int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255, hi = Math.max(r, Math.max(g, b)), lo = Math.min(r, Math.min(g, b));
+		if (lo > 200) return snow();
+		if (b > r && lo > 140) return ICE;
+		if (hi - lo < 16) return DhGroundLook.scale(mix(STONE, rgb, 0.3), BRIGHT);
+		return DhGroundLook.scale(mix(rgb, rgb(128, 128, 128), 0.2), BRIGHT);
+	}
+
 	static int mix(int a, int b, double t) {
 		int r = (int) Math.round((a >> 16 & 255) * (1 - t) + (b >> 16 & 255) * t);
 		int g = (int) Math.round((a >> 8 & 255) * (1 - t) + (b >> 8 & 255) * t);

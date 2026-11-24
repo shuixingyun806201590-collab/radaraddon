@@ -173,6 +173,10 @@ public final class DhGroundMeshColours {
 				}
 				// (11-24 truth check: frozen seas and rivers are ice in the world, drawn as open water: where the biome snows at the sea, ice)
 				int water = art && look.snowFrom <= t.sea + 1 ? DhGroundPalette.ICE : art ? DhGroundPalette.water(depth[si * side + sj]) : DhGroundLook.water(look, band * 8 + 4);
+				// (truth, Fable 11-24: the world's own top where the server read it; ground only, the water's face as before but ice)
+				int truth = t.truth == null ? 0 : t.truth[si * side + sj];
+				if (truth != 0 && kind < DhGroundColours.WATER) rgb = truth == DhGroundTile.TRUTH_LEAVES ? (art ? DhGroundPalette.woods(look) : DhGroundLook.scale(look.rgb, 85)) : art ? DhGroundPalette.truth(truth & 0xFFFFFF) : truth & 0xFFFFFF;
+				else if (truth != 0 && (truth & 0xFF000000) == DhGroundTile.TRUTH_RGB) water = art ? DhGroundPalette.truth(truth & 0xFFFFFF) : truth & 0xFFFFFF;
 				// (flecks, a few per cent lighter or darker by the sample's place in the world)
 				int wx = (int) Math.floor(wx0 + si * sample), wz = (int) Math.floor(wz0 + sj * sample);
 				rgb = DhGroundLook.scale(rgb, (int) Math.round(100 + 6 * DhGroundMeshMath.hash(wx, wz)));

@@ -9,6 +9,21 @@ public final class DhGroundAsker {
 	/** Filled by the threads that work tiles out, emptied by the server's tick. */
 	public final ConcurrentLinkedQueue<DhGroundTile> ready = new ConcurrentLinkedQueue<>();
 	public final AtomicInteger waiting = new AtomicInteger();
+	/** FAR-MESH truth: the coloured tiles sent it lately (the latest SENT_KEPT), read again for truth while near; sent again when they gain. Server thread. */
+	public final java.util.LinkedHashSet<Long> sentColoured = new java.util.LinkedHashSet<>();
+	public static final int SENT_KEPT = 4096;
+	public final DhGroundTruthCache.Pushes pushes = new DhGroundTruthCache.Pushes();
+	public int truthCursor;
+
+	public void sent(long key) {
+		sentColoured.remove(key);
+		sentColoured.add(key);
+		if (sentColoured.size() > SENT_KEPT) {
+			java.util.Iterator<Long> it = sentColoured.iterator();
+			it.next();
+			it.remove();
+		}
+	}
 	/** The world (its name, hashed) the tiles in `ready` are of; another world, and they are dropped. */
 	public volatile int world;
 	/** FAR-MESH: whether its client last asked with colour codes (the mesh) or without (the boxes); tiles kept for later go as that. */

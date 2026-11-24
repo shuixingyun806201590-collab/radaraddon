@@ -41,6 +41,13 @@ public final class DhGroundTile {
 	 */
 	public final short[] palette;
 	public final byte[] colours;
+	/**
+	 * FAR-MESH truth (Fable 11-24): per colour sample what the loaded world has on top there, read by the server on its own
+	 * thread ({@link DhGroundTruth}): 0 none (the rules' colour), TRUTH_LEAVES woods (the biome's leaves), else TRUTH_RGB | the
+	 * top block's map colour. Null: none of the tile's samples. Only with colours.
+	 */
+	public final int[] truth;
+	public static final int TRUTH_RGB = 0x01000000, TRUTH_LEAVES = 0x02000000;
 
 	public DhGroundTile(int tx, int tz, short sea, short floor, short[] heights, short[] biomes) {
 		this(LEGACY, tx, tz, sea, floor, heights, biomes);
@@ -51,6 +58,12 @@ public final class DhGroundTile {
 	}
 
 	public DhGroundTile(int tier, int tx, int tz, short sea, short floor, short[] heights, short[] biomes, short[] palette, byte[] colours) {
+		this(tier, tx, tz, sea, floor, heights, biomes, palette, colours, null);
+	}
+
+	public DhGroundTile(int tier, int tx, int tz, short sea, short floor, short[] heights, short[] biomes, short[] palette, byte[] colours, int[] truth) {
+		if (truth != null && (colours == null || truth.length != DhGroundColours.SIDE * DhGroundColours.SIDE)) throw new IllegalArgumentException("rough ground truth");
+		this.truth = truth;
 		if (heights.length != LATTICE * LATTICE || biomes.length != N * N) throw new IllegalArgumentException("rough ground tile " + heights.length + " " + biomes.length);
 		if ((palette == null) != (colours == null) || colours != null && (colours.length != DhGroundColours.SIDE * DhGroundColours.SIDE || palette.length > DhGroundColours.PALETTE))
 			throw new IllegalArgumentException("rough ground colours");
@@ -64,6 +77,11 @@ public final class DhGroundTile {
 		this.floor = floor;
 		this.heights = heights;
 		this.biomes = biomes;
+	}
+
+	/** This tile with `truth` (the same arrays otherwise: tiles are not changed once made). */
+	public DhGroundTile withTruth(int[] truth) {
+		return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth);
 	}
 
 	/** A tile's key of the 128-block tier ({@link #LEGACY}). */
