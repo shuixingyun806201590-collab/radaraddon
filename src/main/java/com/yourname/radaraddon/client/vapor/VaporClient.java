@@ -158,6 +158,7 @@ public final class VaporClient {
 			judge(fresh, mainC, now, speedOn);
 		}
 		WingScan.work(world, SCANS.values(), now);
+		VaporPuffs.prune(now - 1);
 		Iterator<VaporAircraft> it = AIRCRAFT.values().iterator();
 		while (it.hasNext()) {
 			VaporAircraft a = it.next();
@@ -400,6 +401,10 @@ public final class VaporClient {
 		if (model) {
 			aero(a, c, now);
 			VaporAeroResult r = a.aero;
+			if (mode() == MODE_PUFFS) {
+				puffs(a, now, tipAt);
+				return;
+			}
 			for (int side = 0; side < 2; side++) {
 				VaporTrail t = a.trails[side];
 				t.prune(now);
@@ -472,6 +477,87 @@ public final class VaporClient {
 		a.pending = VaporAeroWorker.submit(new VaporAeroJob(wing, c.speed(), a.nSmooth, ex, ey, ez, main.key, main.scan.version));
 	}
 
+	/**
+	 * VAPOR-P emission for one aircraft this tick: sheet puffs from the condensation cells and tip puffs along each tip's path,
+	 * all laid between last tick's pose and this tick's (birth time spread over the tick) so a fast aircraft leaves no gaps.
+	 */
+	private static void puffs(VaporAircraft a, long now, double[][] tipAt) {
+		VaporAeroResult r = current(a);
+		VaporPart main = a.main;
+		java.util.Random rng = VaporPuffs.rng();
+		float lit = light(a, 0);
+		if (r != null && a.vis > .01 && main.frameOk && a.prevFrameOk && r.emitCumulative.length > 0) {
+			float total = r.emitCumulative[r.emitCumulative.length - 1];
+			double cloud = r.field.total();
+			int n = (int) Math.min(PUFFS_PER_TICK, cloud * PUFF_RATE * a.vis);
+			double[] l = new double[3], p0 = new double[3], p1 = new double[3];
+			float h = (float) r.field.h;
+			for (int k = 0; k < n; k++) {
+				int idx = pick(r.emitCumulative, rng.nextFloat() * total);
+				double ax = r.emitPoints[idx * 3] + (rng.nextFloat() - .5f) * h, ay = r.emitPoints[idx * 3 + 1] + (rng.nextFloat() - .5f) * h,
+						az = r.emitPoints[idx * 3 + 2] + (rng.nextFloat() - .5f) * h;
+				float dens = r.emitCumulative[idx] - (idx > 0 ? r.emitCumulative[idx - 1] : 0);
+				for (int q = 0; q < 3; q++) l[q] = r.ex[q] * ax + r.ey[q] * ay + r.ez[q] * az;
+				VaporPart.apply(a.prevFrame, l[0], l[1], l[2], p0);
+				VaporPart.apply(main.frame, l[0], l[1], l[2], p1);
+				double f = rng.nextDouble();
+				float s0 = .18f + h * (.8f + .8f * rng.nextFloat()), life = .1f + .24f * rng.nextFloat() * (.5f + dens);
+				VaporPuffs.add(p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f, p0[2] + (p1[2] - p0[2]) * f,
+						(float) (a.chord[0] * a.nose * WAKE + (rng.nextFloat() - .5f) * 3f), (float) (a.chord[1] * a.nose * WAKE + (rng.nextFloat() - .5f) * 2f - .6f),
+						(float) (a.chord[2] * a.nose * WAKE + (rng.nextFloat() - .5f) * 3f),
+						now - 1 + f, life, s0, s0 * (1.7f + 1.1f * rng.nextFloat()), (.11f + .28f * dens) * (float) a.vis, lit, VaporPuffs.SHEET);
+			}
+		}
+		for (int side = 0; side < 2; side++) {
+			boolean ok = a.tipPart[side] != null && r != null && a.vis > .02;
+			if (ok && a.prevTipOk[side]) {
+				double gamma = side == 0 ? r.field.tipGammaLeft : r.field.tipGammaRight;
+				double core = VaporAero.tipCore(Math.max(1, (r.field.nz - 1) * r.field.h - 2) * .5);
+				double r0 = VaporAero.tubeRadius(gamma, core, .1);
+				double cool = VaporAero.tubeCoreCooling(gamma, core, 0);
+				if (r0 > 0) {
+					// lifetime: until the core no longer condenses
+					float life = .6f;
+					while (life < 3f && VaporAero.tubeRadius(gamma, core, life) > 0) life += .1f;
+					float strength = (float) Math.min(1, (cool - VaporAero.DEW) / VaporAero.DEW);
+					double[] p0 = a.prevTip[side], p1 = tipAt[side];
+					for (int k = 0; k < TIP_PUFFS; k++) {
+						double f = rng.nextDouble();
+						double jr = r0 * .5 * Math.sqrt(rng.nextDouble()), ja = rng.nextDouble() * 6.283;
+						// jitter across the core: any two directions off the path, the path being nearly the flight direction
+						double jx = Math.cos(ja) * jr, jy = Math.sin(ja) * jr;
+						VaporPuffs.add(p0[0] + (p1[0] - p0[0]) * f + jx * a.span[0] + jy * a.up[0],
+								p0[1] + (p1[1] - p0[1]) * f + jx * a.span[1] + jy * a.up[1],
+								p0[2] + (p1[2] - p0[2]) * f + jx * a.span[2] + jy * a.up[2],
+								(rng.nextFloat() - .5f) * 1.2f, (rng.nextFloat() - .5f) * 1.2f - .5f, (rng.nextFloat() - .5f) * 1.2f,
+								now - 1 + f, life * (.75f + .5f * rng.nextFloat()), (float) Math.max(.08, r0 * .3), (float) (r0 * 1.0 + .2),
+								(.26f + .28f * strength) * (float) a.vis, lit, VaporPuffs.TIP);
+					}
+				}
+			}
+			a.prevTipOk[side] = a.tipPart[side] != null;
+			if (a.prevTipOk[side]) System.arraycopy(tipAt[side], 0, a.prevTip[side], 0, 3);
+		}
+		a.prevFrameOk = main != null && main.frameOk;
+		if (a.prevFrameOk) System.arraycopy(main.frame, 0, a.prevFrame, 0, 12);
+	}
+
+	private static int pick(float[] cumulative, float v) {
+		int lo = 0, hi = cumulative.length - 1;
+		while (lo < hi) {
+			int mid = (lo + hi) >>> 1;
+			if (cumulative[mid] < v) lo = mid + 1;
+			else hi = mid;
+		}
+		return lo;
+	}
+
+	/** VAPOR-P budget: sheet puffs per aircraft per tick (cap), per block³ of cloud; tip puffs per side per tick. */
+	static final int PUFFS_PER_TICK = 1400, TIP_PUFFS = 45;
+	static final double PUFF_RATE = 36;
+	/** m/s the wake drags fresh vapour along with the aircraft (air just behind a lifting wing moves with it a little). */
+	static final double WAKE = 6;
+
 	/** World direction → main-part local direction (frames are orthonormal). */
 	private static double[] toLocalDir(double[] f, double x, double y, double z) {
 		double[] out = new double[3];
@@ -489,7 +575,7 @@ public final class VaporClient {
 		out[2] = lx * ez[0] + ly * ez[1] + lz * ez[2];
 	}
 
-	static final int MODE_FLAT = 0, MODE_MESH = 1, MODE_VOLUME = 2, MODE_HYBRID = 3;
+	static final int MODE_FLAT = 0, MODE_MESH = 1, MODE_VOLUME = 2, MODE_HYBRID = 3, MODE_PUFFS = 4;
 	/** Hybrid: the textured surface sheet's share on top of the volume. */
 	static final float HYBRID_SURFACE = .55f;
 
@@ -513,12 +599,12 @@ public final class VaporClient {
 	static int mode() {
 		if (modeOverride >= 0) return modeOverride;
 		String m = VaporConfig.renderMode();
-		return "flat".equals(m) ? MODE_FLAT : "volume".equals(m) ? MODE_VOLUME : "hybrid".equals(m) ? MODE_HYBRID : MODE_MESH;
+		return "flat".equals(m) ? MODE_FLAT : "volume".equals(m) ? MODE_VOLUME : "hybrid".equals(m) ? MODE_HYBRID : "mesh".equals(m) ? MODE_MESH : MODE_PUFFS;
 	}
 
 	@SubscribeEvent
 	public static void render(RenderLevelStageEvent e) {
-		if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || world == null || AIRCRAFT.isEmpty() && !debug) return;
+		if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || world == null || AIRCRAFT.isEmpty() && !debug && VaporPuffs.count() == 0) return;
 		if (!VaporConfig.enabled() || ShaderPipelineCompat.shadowPass() || GpuProbe.off(GpuProbe.AB_VAPOR)) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level != world) return;
@@ -529,7 +615,12 @@ public final class VaporClient {
 		boolean pack = ShaderPipelineCompat.packInUse();
 		float gain = (float) VaporConfig.intensity();
 		int mode = mode();
-		if (!AIRCRAFT.isEmpty() && mode != MODE_FLAT) model(e, mc, cam, partial, now, mat, pack, gain);
+		if (mode == MODE_PUFFS) {
+			Vector3f r = new Vector3f(1, 0, 0).rotate(e.getCamera().rotation()), u = new Vector3f(0, 1, 0).rotate(e.getCamera().rotation());
+			// the aircraft is drawn interpolated between the last two ticks: show puffs born by then
+			VaporPuffs.draw(mat, cam, new Vec3(r.x, r.y, r.z), new Vec3(u.x, u.y, u.z), world.getGameTime() - 1 + partial, pack, gain);
+		}
+		if (!AIRCRAFT.isEmpty() && mode != MODE_FLAT && mode != MODE_PUFFS) model(e, mc, cam, partial, now, mat, pack, gain);
 		boolean hybrid = mode == MODE_HYBRID;
 		// hybrid no longer paints the textured sheet on the wing (it read as a stained wing, user 11-24)
 		if (!AIRCRAFT.isEmpty() && mode == MODE_FLAT && MESH.tryEnter()) {
@@ -790,6 +881,7 @@ public final class VaporClient {
 		for (VaporAircraft a : AIRCRAFT.values()) if (a.pending != null) a.pending.cancel(false);
 		VaporVolume.clear();
 		VaporSlices.clear();
+		VaporPuffs.clear();
 		SCANS.clear();
 		PARTS.clear();
 		AIRCRAFT.clear();

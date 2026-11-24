@@ -34,7 +34,8 @@ public final class VaporDebugCommands {
 						.then(Commands.literal("mesh").executes(ctx -> mode(ctx.getSource(), VaporClient.MODE_MESH)))
 						.then(Commands.literal("volume").executes(ctx -> mode(ctx.getSource(), VaporClient.MODE_VOLUME)))
 						.then(Commands.literal("flat").executes(ctx -> mode(ctx.getSource(), VaporClient.MODE_FLAT)))
-						.then(Commands.literal("hybrid").executes(ctx -> mode(ctx.getSource(), VaporClient.MODE_HYBRID))));
+						.then(Commands.literal("hybrid").executes(ctx -> mode(ctx.getSource(), VaporClient.MODE_HYBRID)))
+						.then(Commands.literal("puffs").executes(ctx -> mode(ctx.getSource(), VaporClient.MODE_PUFFS))));
 		event.getDispatcher().register(root);
 	}
 
@@ -46,7 +47,7 @@ public final class VaporDebugCommands {
 
 	private static int mode(CommandSourceStack src, int mode) {
 		VaporClient.modeOverride = mode;
-		String name = mode == VaporClient.MODE_FLAT ? "flat" : mode == VaporClient.MODE_VOLUME ? "volume" : mode == VaporClient.MODE_HYBRID ? "hybrid" : "mesh";
+		String name = mode == VaporClient.MODE_FLAT ? "flat" : mode == VaporClient.MODE_VOLUME ? "volume" : mode == VaporClient.MODE_HYBRID ? "hybrid" : mode == VaporClient.MODE_PUFFS ? "puffs" : "mesh";
 		src.sendSuccess(() -> Component.literal("[VAPOR] render mode " + name + " (until restart; config renderMode)"), false);
 		return 1;
 	}
