@@ -1,0 +1,157 @@
+package com.yourname.radaraddon.worldgen.continent;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.yourname.radaraddon.worldgen.zone.ZoneDistanceTable;
+import com.yourname.radaraddon.worldgen.zone.ZoneFieldConstants;
+import com.yourname.radaraddon.worldgen.zone.ZoneTerrain;
+import net.minecraft.util.KeyDispatchDataCodec;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.level.levelgen.DensityFunction;
+
+/**
+ * TERR-2 density function {@code radaraddon:continent_field} (card 3.2): wraps one vanilla input (the pack keeps the vanilla cache
+ * markers outermost) and rewrites it per point from the zone distance (TERR-1 table) and the continent guide
+ * ({@link ContinentShaping}). With no table the input is returned untouched; at d &gt;= {@link ZoneFieldConstants#OUTER} too, so
+ * outside the sea band the world is vanilla bit for bit. Role {@code final} wraps the router's final density and cuts the river
+ * channels (only on columns flagged near a river).
+ */
+public record ContinentField(Role role, DensityFunction input) implements DensityFunction {
+	public enum Role implements StringRepresentable {
+		CONTINENTS("continents"), EROSION("erosion"), RIDGES("ridges"), OFFSET("offset"), BASE_3D("base_3d"),
+		ENTRANCES("entrances"), TEMPERATURE("temperature"), VEGETATION("vegetation"), FINAL("final");
+
+		public static final Codec<Role> CODEC = StringRepresentable.fromEnum(Role::values);
+		private final String name;
+
+		Role(String name) { this.name = name; }
+
+		@Override
+		public String getSerializedName() { return name; }
+	}
+
+	public static final MapCodec<ContinentField> DATA_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+			Role.CODEC.fieldOf("role").forGetter(ContinentField::role),
+			DensityFunction.HOLDER_HELPER_CODEC.fieldOf("input").forGetter(ContinentField::input)
+	).apply(i, ContinentField::new));
+	public static final KeyDispatchDataCodec<ContinentField> CODEC = KeyDispatchDataCodec.of(DATA_CODEC);
+
+	/** Per-thread scratch: river lookups and a 16-slot column cache for the final density (one noise cell is 4 x 4 columns). */
+	private static final class Scratch {
+		final double[] r = new double[3];
+		final int[] cx = new int[16], cz = new int[16];
+		final double[] rd = new double[16], rw = new double[16], wl = new double[16];
+		final boolean[] has = new boolean[16], valid = new boolean[16];
+		ContinentGuide owner;
+	}
+
+	private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
+
+	@Override
+	public double compute(FunctionContext ctx) {
+		double v = input.compute(ctx);
+		if (role == Role.FINAL) return carve(v, ctx.blockX(), ctx.blockY(), ctx.blockZ());
+		ZoneDistanceTable t = ZoneTerrain.table();
+		if (t == null) return v;
+		double d = t.distance(ctx.blockX(), ctx.blockZ());
+		if (d >= ZoneFieldConstants.OUTER) return v;
+		return apply(v, d, ctx.blockX(), ctx.blockZ());
+	}
+
+	@Override
+	public void fillArray(double[] values, ContextProvider provider) {
+		input.fillArray(values, provider);
+		int n = values.length;
+		if (n == 0) return;
+		if (role == Role.FINAL) {
+			ContinentGuide g = ContinentTerrain.guide();
+			if (g == null || !g.hasRivers()) return;
+			for (int i = 0; i < n; i++) {
+				FunctionContext c = provider.forIndex(i);
+				values[i] = carve(values[i], c.blockX(), c.blockY(), c.blockZ());
+			}
+			return;
+		}
+		ZoneDistanceTable t = ZoneTerrain.table();
+		if (t == null) return;
+		FunctionContext first = provider.forIndex(0), last = provider.forIndex(n - 1);
+		double reach = ZoneDistanceTable.ARRAY_REACH;
+		if (t.distance(first.blockX(), first.blockZ()) >= ZoneFieldConstants.OUTER + reach
+				&& t.distance(last.blockX(), last.blockZ()) >= ZoneFieldConstants.OUTER + reach
+				&& Math.abs(first.blockX() - last.blockX()) <= reach && Math.abs(first.blockZ() - last.blockZ()) <= reach) return;
+		for (int i = 0; i < n; i++) {
+			FunctionContext c = provider.forIndex(i);
+			double d = t.distance(c.blockX(), c.blockZ());
+			if (d < ZoneFieldConstants.OUTER) values[i] = apply(values[i], d, c.blockX(), c.blockZ());
+		}
+	}
+
+	private double apply(double v, double d, int x, int z) {
+		ContinentGuide g = ContinentTerrain.guide();
+		return switch (role) {
+			case CONTINENTS -> ContinentShaping.continents(v, d, x, z, g);
+			case EROSION -> ContinentShaping.erosion(v, d, x, z, g);
+			case RIDGES -> ContinentShaping.ridges(v, d, x, z, g);
+			case OFFSET -> ContinentShaping.offset(v, d, x, z, g, SCRATCH.get().r);
+			case BASE_3D -> ContinentShaping.base3d(v, d, x, z, g);
+			case ENTRANCES -> ContinentShaping.entrances(v, d, x, z, g);
+			case TEMPERATURE -> ContinentShaping.temperature(v, d, x, z, g);
+			case VEGETATION -> ContinentShaping.vegetation(v, d, x, z, g);
+			case FINAL -> v;
+		};
+	}
+
+	/** The river cut; the zone table is not needed (rivers lie deep inside the zone by construction). */
+	private static double carve(double v, int x, int y, int z) {
+		ContinentGuide g = ContinentTerrain.guide();
+		if (g == null || !g.nearRiver(x, z)) return v;
+		Scratch s = SCRATCH.get();
+		if (s.owner != g) { java.util.Arrays.fill(s.valid, false); s.owner = g; }
+		int slot = (x & 3) | ((z & 3) << 2);
+		if (!s.valid[slot] || s.cx[slot] != x || s.cz[slot] != z) {
+			s.valid[slot] = true; s.cx[slot] = x; s.cz[slot] = z;
+			s.has[slot] = g.river(x, z, s.r);
+			s.rd[slot] = s.r[0]; s.rw[slot] = s.r[1]; s.wl[slot] = s.r[2];
+		}
+		if (!s.has[slot]) return v;
+		return ContinentShaping.finalDensity(v, y, s.rd[slot], s.rw[slot], s.wl[slot]);
+	}
+
+	@Override
+	public DensityFunction mapAll(Visitor visitor) {
+		return visitor.apply(new ContinentField(role, input.mapAll(visitor)));
+	}
+
+	@Override
+	public double minValue() {
+		double lo = input.minValue();
+		return switch (role) {
+			case CONTINENTS -> Math.min(Math.min(lo, ZoneFieldConstants.DEEP), -0.75 + ContinentShaping.CONT_KEEP * Math.min(lo, 0));
+			case EROSION, RIDGES -> Math.min(lo, -1.0);
+			case OFFSET -> Math.min(lo, -1.0);
+			case BASE_3D, ENTRANCES -> lo;
+			case TEMPERATURE, VEGETATION -> Math.min(lo, -1.0) - 1.0;
+			case FINAL -> Math.min(lo, -1.0);
+		};
+	}
+
+	@Override
+	public double maxValue() {
+		double hi = input.maxValue();
+		return switch (role) {
+			case CONTINENTS -> Math.max(Math.max(hi, ZoneFieldConstants.LAND_MAX), 0.5 + ContinentShaping.CONT_KEEP * Math.max(hi, 0));
+			case EROSION, RIDGES -> Math.max(hi, 1.0);
+			case OFFSET -> Math.max(hi, 1.5) + 0.3;
+			case BASE_3D -> hi;
+			case ENTRANCES -> Math.max(hi, ContinentShaping.ENTRANCE_SHUT);
+			case TEMPERATURE, VEGETATION -> Math.max(hi, 1.0) + 1.0;
+			case FINAL -> Math.max(hi, 0.5);
+		};
+	}
+
+	@Override
+	public KeyDispatchDataCodec<? extends DensityFunction> codec() {
+		return CODEC;
+	}
+}

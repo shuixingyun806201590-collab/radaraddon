@@ -1,0 +1,23 @@
+#!/bin/bash
+# TERR-2 one server run. Usage: W=... bash run.sh <case> <phase gen|offgen|verify> <initial-enabled-packs> [fresh|keep] [c2me] [enable-pack]
+#   enable-pack moves radaraddon_continent_terrain from DataPacks.Disabled to Enabled in level.dat (nbtlib) before the start.
+#   POI=<poi.txt from the offline bench> (default $W/out12345/poi.txt). The server always runs with the JVM switch on.
+set -e
+CASE=$1; PHASE=$2; PACKS=$3; FRESH=${4:-fresh}; C2ME=$5; ENABLE=$6
+D=$W/runs/$CASE; mkdir -p $D; POI=${POI:-$W/out12345/poi.txt}
+if [ "$FRESH" = fresh ]; then rm -rf $D/world; fi
+cd $W/srv && rm -rf mods world logs/latest.log && mkdir -p mods && cp $W/terr2mod/terr2.jar mods/
+[ "$C2ME" = c2me ] && cp $W/c2me/*.jar mods/
+[ -d $D/world ] && cp -r $D/world world
+[ "$ENABLE" = enable-pack ] && python3 /home/user/radaraddon/tools/ai/terr1/realgame/enable_pack.py.txt world/level.dat radaraddon_continent_terrain
+[ -f $D/terr2-hashes.tsv ] && cp $D/terr2-hashes.tsv . || rm -f terr2-hashes.tsv
+echo eula=true > eula.txt
+printf 'level-seed=12345\nonline-mode=false\nspawn-protection=0\nmax-tick-time=-1\nview-distance=4\nsimulation-distance=4\ninitial-enabled-packs=%s\nlevel-name=world\n' "$PACKS" > server.properties
+rm -f terr2-real.log
+JAVA_TOOL_OPTIONS= timeout 2400 java -Xmx8g -Dradaraddon.zoneTerrainPack=true -Dterr2.real=true -Dterr2.phase=$PHASE -Dterr2.poi=$POI @libraries/net/minecraftforge/forge/1.20.1-47.2.0/unix_args.txt nogui > $D/server-$PHASE.out 2>&1 || echo "server exit $?"
+cp terr2-real.log $D/terr2-real-$PHASE.log 2>/dev/null || true
+for f in terr2-noise-heights.tsv terr2-hashes.tsv terr2-top-*.png; do [ -f $f ] && mv $f $D/; done
+cp logs/latest.log $D/latest-$PHASE.log
+echo "exceptions/errors in log: $(grep -c 'Exception\|/ERROR\]' $D/latest-$PHASE.log)"
+rm -rf $D/world && mv world $D/world
+cat $D/terr2-real-$PHASE.log

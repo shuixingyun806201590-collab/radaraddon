@@ -1,0 +1,499 @@
+import com.yourname.radaraddon.campaign.CampaignSingleZone;
+import com.yourname.radaraddon.worldgen.continent.*;
+import com.yourname.radaraddon.worldgen.zone.ZoneDistanceTable;
+import com.yourname.radaraddon.worldgen.zone.ZoneTerrain;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.NoiseColumn;
+import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.*;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
+
+/**
+ * TERR-2 offline bench (card 3.4, 4): the repo's real classes (ContinentGuideBuilder, ContinentField, ContinentShaping, the gap
+ * filler, TERR-1's distance table) on the real 1.20.1 generator. The pack is mimicked by rebinding the registry holders of the six
+ * overridden density functions (TK-024: rebinding the Holder.Reference reaches every reference) and a new NoiseRouter for
+ * temperature, vegetation and final density; the JSON pack itself is checked by the real-game run.
+ * <p>{@code java ContinentBench all <seed> <outDir> [grid=40]}: guide build (time, memory), outside/no-guide = vanilla checks,
+ * full map pack + vanilla (audits, images), 3D column check, river checks, two local maps (4 blocks) with images.
+ * {@code java ContinentBench cmp <seed> <outDir> <tsv>}: container column heights against offline.
+ */
+public class ContinentBench {
+	static final LevelHeightAccessor H = LevelHeightAccessor.create(-64, 384);
+	static double[] XS, ZS;
+	static ZoneDistanceTable TABLE;
+	static ContinentGuide GUIDE;
+
+	record Gen(NoiseBasedChunkGenerator gen, RandomState rs, BiomeSource bs) {
+		int top(int x, int z) { return gen.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, H, rs) - 1; }
+		String biome(int x, int y, int z) {
+			return bs.getNoiseBiome(x >> 2, Math.max(y, 62) >> 2, z >> 2, rs.sampler()).unwrapKey().map(k -> k.location().getPath()).orElse("?");
+		}
+	}
+
+	static DensityFunction rewrap(DensityFunction f, ContinentField.Role role) {
+		if (f instanceof DensityFunctions.MarkerOrMarked m) {
+			DensityFunction in = rewrap(m.wrapped(), role);
+			return switch (((Object) m.type()).toString()) {
+				case "FlatCache" -> DensityFunctions.flatCache(in);
+				case "Cache2D" -> DensityFunctions.cache2d(in);
+				case "CacheOnce" -> DensityFunctions.cacheOnce(in);
+				case "CacheAllInCell" -> DensityFunctions.cacheAllInCell(in);
+				case "Interpolated" -> DensityFunctions.interpolated(in);
+				default -> throw new IllegalStateException("marker " + m.type());
+			};
+		}
+		return new ContinentField(role, f);
+	}
+
+	static Gen gen(long seed, boolean pack) throws Exception {
+		HolderLookup.Provider P = VanillaRegistries.createLookup();
+		NoiseGeneratorSettings ow = P.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
+		NoiseGeneratorSettings s = ow;
+		if (pack) {
+			var df = P.lookupOrThrow(Registries.DENSITY_FUNCTION);
+			String[][] bind = {{"overworld/continents", "CONTINENTS"}, {"overworld/erosion", "EROSION"}, {"overworld/ridges", "RIDGES"},
+					{"overworld/offset", "OFFSET"}, {"overworld/base_3d_noise", "BASE_3D"}, {"overworld/caves/entrances", "ENTRANCES"}};
+			java.lang.reflect.Field f = Holder.Reference.class.getDeclaredField("value");
+			f.setAccessible(true);
+			for (String[] b : bind) {
+				Holder.Reference<DensityFunction> h = df.getOrThrow(ResourceKey.create(Registries.DENSITY_FUNCTION, new ResourceLocation(b[0])));
+				f.set(h, rewrap(h.value(), ContinentField.Role.valueOf(b[1])));
+			}
+			NoiseRouter r = ow.noiseRouter();
+			NoiseRouter r2 = new NoiseRouter(r.barrierNoise(), r.fluidLevelFloodednessNoise(), r.fluidLevelSpreadNoise(), r.lavaNoise(),
+					new ContinentField(ContinentField.Role.TEMPERATURE, r.temperature()), new ContinentField(ContinentField.Role.VEGETATION, r.vegetation()),
+					r.continents(), r.erosion(), r.depth(), r.ridges(), r.initialDensityWithoutJaggedness(),
+					new ContinentField(ContinentField.Role.FINAL, r.finalDensity()), r.veinToggle(), r.veinRidged(), r.veinGap());
+			s = new NoiseGeneratorSettings(ow.noiseSettings(), ow.defaultBlock(), ow.defaultFluid(), r2, ow.surfaceRule(), ow.spawnTarget(),
+					ow.seaLevel(), ow.disableMobGeneration(), ow.aquifersEnabled(), ow.oreVeinsEnabled(), ow.useLegacyRandomSource());
+		}
+		RandomState rs = RandomState.create(s, P.lookupOrThrow(Registries.NOISE), seed);
+		BiomeSource bs = MultiNoiseBiomeSource.createFromPreset(P.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST)
+				.getOrThrow(MultiNoiseBiomeSourceParameterLists.OVERWORLD));
+		return new Gen(new NoiseBasedChunkGenerator(bs, Holder.direct(s)), rs, bs);
+	}
+
+	static void out(String fmt, Object... a) { System.out.printf(fmt + "%n", a); }
+
+	static boolean CHECK(String name, boolean ok, String detail) {
+		out("CHECK %s %s: %s", ok ? "PASS" : "FAIL", name, detail);
+		return ok;
+	}
+
+	public static void main(String[] a) throws Exception {
+		SharedConstants.tryDetectVersion();
+		Bootstrap.bootStrap();
+		String mode = a[0];
+		long seed = Long.parseLong(a[1]);
+		File dir = new File(a[2]);
+		dir.mkdirs();
+		var shape = CampaignSingleZone.shape(seed);
+		XS = shape.xs(); ZS = shape.zs();
+		TABLE = ZoneDistanceTable.build(XS, ZS, (x, z) -> CampaignSingleZone.signedDistance(XS, ZS, x, z));
+		Gen V = gen(seed, false), Z = gen(seed, true);
+		ZoneTerrain.set(TABLE);
+		File gf = new File(dir, "guide.bin");
+		if (mode.equals("cmp")) { cmp(seed, dir, a[3], Z, V); return; }
+
+		// ---- guide build: both stages, river ground sampled through the pack generator (as at server start)
+		long mem0 = usedMem();
+		long t0 = System.nanoTime();
+		ContinentGuide g = ContinentGuideBuilder.buildAll(seed, XS, ZS, Z::top);
+		double secs = (System.nanoTime() - t0) / 1e9;
+		ContinentTerrain.set(g);
+		GUIDE = g;
+		long mem1 = usedMem();
+		try (DataOutputStream o = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(gf)))) { g.write(o); }
+		ContinentGuide back;
+		try (DataInputStream in = new DataInputStream(new BufferedInputStream(new FileInputStream(gf)))) { back = ContinentGuide.read(in); }
+		out("GUIDE %s; build incl. ground sampling %.2f s (%d cores); heap delta %.1f MB; file %d bytes", g, secs,
+				Runtime.getRuntime().availableProcessors(), (mem1 - mem0) / 1048576.0, gf.length());
+		CHECK("guide build <= 10 s", secs <= 10, String.format("%.2f s", secs));
+		CHECK("guide memory <= 32 MB", g.bytes() <= 32L << 20, String.format("%.1f MB", g.bytes() / 1048576.0));
+		CHECK("guide file round trip", back != null && back.bytes() == g.bytes() && back.matches(seed, XS, ZS), "read back");
+		ContinentGuide g2 = ContinentGuideBuilder.buildAll(seed, XS, ZS, Z::top);
+		ContinentTerrain.set(g);
+		ByteArrayOutputStream b1 = new ByteArrayOutputStream(), b2 = new ByteArrayOutputStream();
+		g.write(new DataOutputStream(b1)); g2.write(new DataOutputStream(b2));
+		CHECK("guide deterministic", Arrays.equals(b1.toByteArray(), b2.toByteArray()), "two builds bit for bit");
+
+		{   // points of interest for the container run: biggest drop, a plains river, a fjord, a pass of the main range
+			int[] drop = biggestDrop(g), plain = plainsRiver(g);
+			try (PrintWriter pw = new PrintWriter(new File(dir, "poi.txt"))) {
+				if (drop != null) pw.println("drop " + drop[0] + " " + drop[1]);
+				if (plain != null) pw.println("plains " + plain[0] + " " + plain[1]);
+				boolean f = false, pa = false;
+				for (double[] mk : ContinentGuideBuilder.build(seed, XS, ZS).landmarks()) {
+					if (mk[0] == 0 && !f) { pw.println("fjord " + (int) mk[1] + " " + (int) mk[2]); f = true; }
+					if (mk[0] == 1 && !pa) { pw.println("pass " + (int) mk[1] + " " + (int) mk[2]); pa = true; }
+				}
+			}
+			ContinentTerrain.set(g);
+		}
+		if (a.length > 4 && a[4].equals("guideonly")) return;
+		int grid = a.length > 3 ? Integer.parseInt(a[3]) : 40;
+		// ---- outside + no-guide equality, and the full map
+		int fx0 = (int) g.x0, fz0 = (int) g.z0, fnx = (int) (g.nx * g.cell / grid), fnz = (int) (g.nz * g.cell / grid);
+		Map m = map(Z, fx0, fz0, fnx, fnz, grid), mv = map(V, fx0, fz0, fnx, fnz, grid);
+		int outN = 0, outDiffH = 0, outDiffB = 0;
+		for (int i = 0; i < m.h.length; i++) {
+			if (TABLE.distance(m.x(i), m.z(i)) <= 256) continue;
+			outN++;
+			if (m.h[i] != mv.h[i]) outDiffH++;
+			if (!m.b[i].equals(mv.b[i])) outDiffB++;
+		}
+		CHECK("outside (d > 256) heights = vanilla", outDiffH == 0, outN + " columns, " + outDiffH + " differ");
+		CHECK("outside (d > 256) biomes = vanilla", outDiffB == 0, outN + " columns, " + outDiffB + " differ");
+		{   // pack router with no guide and no table = vanilla (pack enabled on a world without a zone)
+			ContinentTerrain.set(null); ZoneTerrain.set(null);
+			Random r = new Random(5);
+			int n = 4000, dh = 0, db = 0;
+			int[] xs = new int[n], zs = new int[n];
+			for (int i = 0; i < n; i++) { xs[i] = fx0 + r.nextInt(fnx * grid); zs[i] = fz0 + r.nextInt(fnz * grid); }
+			int[] hz = new int[n], hv = new int[n];
+			String[] bz = new String[n], bv = new String[n];
+			IntStream.range(0, n).parallel().forEach(i -> { hz[i] = Z.top(xs[i], zs[i]); hv[i] = V.top(xs[i], zs[i]);
+				bz[i] = Z.biome(xs[i], hz[i], zs[i]); bv[i] = V.biome(xs[i], hv[i], zs[i]); });
+			for (int i = 0; i < n; i++) { if (hz[i] != hv[i]) dh++; if (!bz[i].equals(bv[i])) db++; }
+			CHECK("pack without zone = vanilla", dh == 0 && db == 0, n + " columns in the zone window: " + dh + " heights, " + db + " biomes differ");
+			ContinentTerrain.set(g); ZoneTerrain.set(TABLE);
+		}
+		auditMaps(m, mv, g);
+		render(m, g, new File(dir, "full-pack.png"), true);
+		render(mv, g, new File(dir, "full-vanilla.png"), false);
+
+		columns(Z, g, 12000);
+		rivers(Z, g);
+		// two local maps at 4 blocks: the highest river where it drops most (escarpment / falls) and a plains river
+		int[] drop = biggestDrop(g), plain = plainsRiver(g);
+		for (int[] w : new int[][]{drop, plain}) {
+			if (w == null) continue;
+			int s = 4, nn = 200;
+			Map lm = map(Z, w[0] - nn * s / 2, w[1] - nn * s / 2, nn, nn, s);
+			String tag = w == drop ? "zoom-drop" : "zoom-plains";
+			render(lm, g, new File(dir, tag + ".png"), true);
+			out("LOCAL %s at %d %d (%dx%d every %d)", tag, w[0], w[1], nn, nn, s);
+			localRivers(lm, g, tag);
+		}
+	}
+
+	static long usedMem() {
+		Runtime r = Runtime.getRuntime();
+		for (int i = 0; i < 3; i++) System.gc();
+		return r.totalMemory() - r.freeMemory();
+	}
+
+	// ------------------------------------------------------------ maps
+	static final class Map {
+		final int x0, z0, nx, nz, g;
+		final short[] h;
+		final String[] b;
+		Map(int x0, int z0, int nx, int nz, int g) { this.x0 = x0; this.z0 = z0; this.nx = nx; this.nz = nz; this.g = g; h = new short[nx * nz]; b = new String[nx * nz]; }
+		int x(int i) { return x0 + (i % nx) * g; }
+		int z(int i) { return z0 + (i / nx) * g; }
+	}
+
+	static Map map(Gen G, int x0, int z0, int nx, int nz, int g) {
+		Map m = new Map(x0, z0, nx, nz, g);
+		long t0 = System.nanoTime();
+		IntStream.range(0, nx * nz).parallel().forEach(i -> {
+			int x = m.x(i), z = m.z(i);
+			int y = G.top(x, z);
+			m.h[i] = (short) y;
+			m.b[i] = G.biome(x, y, z);
+		});
+		out("map %dx%d every %d in %.0f s", nx, nz, g, (System.nanoTime() - t0) / 1e9);
+		return m;
+	}
+
+	static String cls(String n) {
+		if (n.contains("river")) return "river";
+		if (n.contains("ocean")) return "sea";
+		if (n.equals("plains") || n.equals("sunflower_plains") || n.equals("meadow") || n.equals("cherry_grove")) return "plains";
+		if (n.contains("swamp")) return "marsh";
+		if (n.contains("beach")) return "beach";
+		if (n.equals("stony_shore")) return "mountain";
+		if (n.contains("savanna")) return "steppe";
+		if (n.contains("desert") || n.contains("badlands")) return "desert";
+		if (n.equals("snowy_slopes") || n.equals("frozen_peaks") || n.equals("jagged_peaks") || n.equals("ice_spikes")) return "snowcap";
+		if (n.contains("peaks") || n.contains("windswept") || n.contains("slopes")) return "mountain";
+		if (n.equals("snowy_plains")) return "snowplain";
+		if (n.contains("taiga") || n.equals("grove")) return "taiga";
+		if (n.contains("forest") || n.contains("jungle") || n.contains("bamboo")) return "forest";
+		if (n.equals("mushroom_fields")) return "mushroom";
+		return "plains";
+	}
+
+	static final Set<String> SNOWY = Set.of("snowy_plains", "snowy_taiga", "snowy_slopes", "frozen_peaks", "jagged_peaks", "grove", "ice_spikes", "snowy_beach", "frozen_river");
+
+	static void auditMaps(Map m, Map mv, ContinentGuide g) {
+		// window = the zone (d < 0); land = top >= 63
+		double[] st = audit(m, g, "pack"), sv = audit(mv, g, "vanilla");
+		CHECK("max height <= y300", st[0] <= 300, "pack y" + (int) st[0] + ", vanilla y" + (int) sv[0]);
+		CHECK("steep share <= vanilla", st[1] <= sv[1], String.format("pack %.2f%%, vanilla %.2f%% of zone land pairs", st[1], sv[1]));
+		CHECK("no mushroom fields", st[2] == 0, (int) st[2] + " samples (vanilla " + (int) sv[2] + ")");
+		CHECK("snow below y80 <= vanilla", st[3] <= sv[3], String.format("pack %.2f%%, vanilla %.2f%% of zone land", st[3], sv[3]));
+		CHECK("dry ground: savanna + desert < 1%", st[4] < 1, String.format("%.2f%% of %d dry land samples", st[4], (int) st[6]));
+		CHECK("plains >= 35%", st[5] >= 35, String.format("%.1f%% of zone land (vanilla %.1f%%)", st[5], sv[5]));
+	}
+
+	/** {max height, steep %, mushroom samples, snow<80 %, dry hot %, plains %, dry samples} over the zone. */
+	static double[] audit(Map m, ContinentGuide g, String label) {
+		int land = 0, pairs = 0, steep = 0, mush = 0, snow = 0, dry = 0, dryHot = 0, max = -64;
+		TreeMap<String, Integer> cl = new TreeMap<>();
+		for (int i = 0; i < m.h.length; i++) {
+			int x = m.x(i), z = m.z(i);
+			if (TABLE.distance(x, z) >= 0) continue;
+			max = Math.max(max, m.h[i]);
+			if (m.b[i].equals("mushroom_fields")) mush++;
+			if (m.h[i] < 63) continue;
+			land++;
+			String c = cls(m.b[i]);
+			cl.merge(c, 1, Integer::sum);
+			if (SNOWY.contains(m.b[i]) && m.h[i] < 80) snow++;
+			if (g.vegBias(x, z) < ContinentShaping.DRY) { dry++; if (c.equals("steppe") || c.equals("desert")) dryHot++; }
+			int ix = i % m.nx, iz = i / m.nx;
+			if (ix + 1 < m.nx && m.h[i + 1] >= 63) { pairs++; if (Math.abs(m.h[i + 1] - m.h[i]) > 1.5 * m.g) steep++; }
+			if (iz + 1 < m.nz && m.h[i + m.nx] >= 63) { pairs++; if (Math.abs(m.h[i + m.nx] - m.h[i]) > 1.5 * m.g) steep++; }
+		}
+		StringBuilder sb = new StringBuilder();
+		for (var e : cl.entrySet()) sb.append(String.format(" %s %.1f%%", e.getKey(), e.getValue() * 100.0 / land));
+		out("AUDIT %s: zone land %d samples; max y%d; classes%s", label, land, max, sb);
+		return new double[]{max, steep * 100.0 / Math.max(1, pairs), mush, snow * 100.0 / Math.max(1, land), dryHot * 100.0 / Math.max(1, dry),
+				cl.getOrDefault("plains", 0) * 100.0 / Math.max(1, land), dry};
+	}
+
+	// ------------------------------------------------------------ 3D check
+	static int topOf(NoiseColumn c) {
+		int t = 319;
+		while (t > -64 && c.getBlock(t).isAir()) t--;
+		return t;
+	}
+
+	static void columns(Gen G, ContinentGuide g, int want) {
+		Random rnd = new Random(7);
+		List<int[]> pts = new ArrayList<>();
+		while (pts.size() < want * 3) {
+			int x = (int) (g.x0 + rnd.nextDouble() * g.nx * g.cell), z = (int) (g.z0 + rnd.nextDouble() * g.nz * g.cell);
+			if (TABLE.distance(x, z) < 0 && g.coast(x, z) > 50) pts.add(new int[]{x, z});
+		}
+		AtomicInteger land = new AtomicInteger(), expo = new AtomicInteger(), expoAfter = new AtomicInteger(), filled = new AtomicInteger();
+		List<String> examples = Collections.synchronizedList(new ArrayList<>());
+		IntStream.range(0, pts.size()).parallel().forEach(i -> {
+			if (land.get() >= want) return;
+			int x = pts.get(i)[0], z = pts.get(i)[1];
+			NoiseColumn col = G.gen.getBaseColumn(x, z, H, G.rs);
+			int top = topOf(col);
+			if (top < 63 || !col.getBlock(top).getFluidState().isEmpty()) return;
+			if (land.incrementAndGet() > want) return;
+			int[] tops = new int[4];
+			int[][] nb = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+			for (int q = 0; q < 4; q++) tops[q] = topOf(G.gen.getBaseColumn(x + nb[q][0], z + nb[q][1], H, G.rs));
+			int minTop = Math.min(Math.min(tops[0], tops[1]), Math.min(tops[2], tops[3]));
+			BlockState[] s = new BlockState[384];
+			for (int y = -64; y < 320; y++) s[y + 64] = col.getBlock(y);
+			if (exposed(s, top, minTop)) expo.incrementAndGet();
+			boolean f = GapFill.fillColumn(new GapFill.Column() {
+				public boolean air(int y) { return s[y + 64].isAir(); }
+				public boolean fillable(int y) { return !s[y + 64].isAir() && s[y + 64].getFluidState().isEmpty(); }
+				public void copy(int from, int y) { s[y + 64] = s[from + 64]; }
+			}, top, -64);
+			if (f) filled.incrementAndGet();
+			if (exposed(s, top, minTop)) {
+				expoAfter.incrementAndGet();
+				if (examples.size() < 5) examples.add(x + " " + z + " top " + top + " neighbours " + Arrays.toString(tops));
+			}
+		});
+		int n = Math.min(want, land.get());
+		out("COLUMNS zone land %d: exposed overhang/floating before fill %d (%.2f%%), after %d; columns with a gap filled %d", n, expo.get(),
+				expo.get() * 100.0 / n, expoAfter.get(), filled.get());
+		for (String e : examples) out("   EXPOSED after fill at %s", e);
+		CHECK("no visible floating rock after the gap fill (>= 10000 columns)", n >= 10000 && expoAfter.get() == 0, n + " columns, " + expoAfter.get() + " exposed");
+	}
+
+	/** Card 4: rock with >= 2 air under it above y63, and some neighbour's surface lower than the top of that air. */
+	static boolean exposed(BlockState[] s, int top, int minTop) {
+		int run = 0;
+		for (int y = top - 1; y > 63; y--) {
+			if (s[y + 64].isAir()) run++;
+			else { if (run >= 2 && y + run > minTop) return true; run = 0; }
+		}
+		return false;
+	}
+
+	// ------------------------------------------------------------ rivers
+	static void rivers(Gen G, ContinentGuide g) {
+		int np = g.riverPoints(), reaches = g.reaches();
+		int sharp = 0, rising = 0, above70 = 0;
+		for (int r = 0; r < reaches; r++) {
+			int s = g.reachStart(r), e = g.reachEnd(r);
+			for (int i = s + 1; i < e; i++) if (g.pointLevel(i) > g.pointLevel(i - 1)) rising++;
+			for (int i = s + 1; i + 1 < e; i++) {
+				double ax = g.pointX(i) - g.pointX(i - 1), az = g.pointZ(i) - g.pointZ(i - 1), bx = g.pointX(i + 1) - g.pointX(i), bz = g.pointZ(i + 1) - g.pointZ(i);
+				double la = Math.hypot(ax, az), lb = Math.hypot(bx, bz);
+				if (la <= 1 || lb <= 1 || la >= 8 || lb >= 8) continue;
+				double cos = (ax * bx + az * bz) / (la * lb);
+				if (cos < 0) sharp++;
+			}
+		}
+		for (int i = 0; i < np; i++) if (g.pointLevel(i) > 70) above70++;
+		float maxL = 0;
+		for (int i = 0; i < np; i++) maxL = Math.max(maxL, g.pointLevel(i));
+		out("RIVERS %d points in %d reaches; water level up to y%.0f", np, reaches, maxL);
+		CHECK("turns > 90 deg within a reach <= 5", sharp <= 5, sharp + "");
+		CHECK("water level never rises downstream", rising == 0, rising + " rising steps");
+		CHECK("river points above y70 >= 30%", above70 * 100.0 / np >= 30, String.format("%.1f%%", above70 * 100.0 / np));
+		// every river point: the ground under it below the water (the channel is one continuous cut), and the banks
+		AtomicInteger chan = new AtomicInteger(), dry = new AtomicInteger(), bankN = new AtomicInteger(), bankLow = new AtomicInteger();
+		List<String> ex = Collections.synchronizedList(new ArrayList<>());
+		IntStream.range(0, np).parallel().forEach(i -> {
+			double[] r = new double[3];
+			int x = (int) Math.floor(g.pointX(i)), z = (int) Math.floor(g.pointZ(i));
+			if (!g.river(x + 0.5, z + 0.5, r) || r[0] >= r[1] / 2) return;
+			if (TABLE.distance(x, z) >= -ZONE_INNER) return;
+			int wl = (int) Math.max(63, r[2]);
+			chan.incrementAndGet();
+			int t = G.top(x, z);
+			if (t >= wl) { dry.incrementAndGet(); if (ex.size() < 6) ex.add("channel " + x + " " + z + " top " + t + " water " + wl); }
+			if (i % 4 != 0 || wl <= 63) return;
+			int k = Math.min(i + 1, np - 1), j = Math.max(i - 1, 0);
+			double hx = g.pointX(k) - g.pointX(j), hz = g.pointZ(k) - g.pointZ(j), hl = Math.hypot(hx, hz);
+			if (hl < 1e-6) return;
+			double px = -hz / hl, pz = hx / hl;
+			for (int side = -1; side <= 1; side += 2)
+				for (double off = 0.5; off <= 2.0; off += 1.5) {
+					double d = r[1] / 2 + off;
+					int bx = (int) Math.floor(g.pointX(i) + side * px * d), bz = (int) Math.floor(g.pointZ(i) + side * pz * d);
+					double[] r2 = new double[3];
+					if (g.river(bx + 0.5, bz + 0.5, r2) && r2[0] < r2[1] / 2) continue;     // another channel (confluence)
+					if (!g.river(bx + 0.5, bz + 0.5, r2) || r2[0] > r2[1] / 2 + 2.5 || r2[2] <= 63) continue;
+					bankN.incrementAndGet();
+					int bt = G.top(bx, bz);
+					if (bt < (int) r2[2]) { bankLow.incrementAndGet(); if (ex.size() < 12) ex.add("bank " + bx + " " + bz + " top " + bt + " water " + (int) r2[2]); }
+				}
+		});
+		for (String e : ex) out("   %s", e);
+		CHECK("channel ground below the water at every river point", dry.get() == 0, chan.get() + " points, " + dry.get() + " not below");
+		CHECK("banks within 2 blocks not below the water", bankLow.get() == 0, bankN.get() + " bank columns, " + bankLow.get() + " lower");
+	}
+
+	/** River points closer than this to the border are in the sea band (not checked as channels). */
+	static final double ZONE_INNER = 256;
+
+	static int[] biggestDrop(ContinentGuide g) {
+		float best = 0;
+		int bi = -1;
+		for (int r = 0; r < g.reaches(); r++)
+			for (int i = g.reachStart(r) + 1; i < g.reachEnd(r); i++) {
+				float d = g.pointLevel(i - 1) - g.pointLevel(i);
+				if (d > best) { best = d; bi = i; }
+			}
+		return bi < 0 ? null : new int[]{(int) g.pointX(bi), (int) g.pointZ(bi)};
+	}
+
+	static int[] plainsRiver(ContinentGuide g) {
+		for (int i = g.riverPoints() / 3; i < g.riverPoints(); i += 50) {
+			double x = g.pointX(i), z = g.pointZ(i);
+			if (g.erosion(x, z) > 0.3 && g.lift(x, z) < 1 && g.pointLevel(i) > 63 && TABLE.distance(x, z) < -1500) return new int[]{(int) x, (int) z};
+		}
+		return null;
+	}
+
+	/** Card 4: in the 4-block local map every river is one continuous line: each river point in the window falls in a wet cell. */
+	static void localRivers(Map m, ContinentGuide g, String tag) {
+		int pts = 0, gaps = 0;
+		double[] r = new double[3];
+		for (int i = 0; i < g.riverPoints(); i++) {
+			double x = g.pointX(i), z = g.pointZ(i);
+			int ix = (int) Math.round((x - m.x0) / m.g), iz = (int) Math.round((z - m.z0) / m.g);
+			if (ix < 0 || iz < 0 || ix >= m.nx || iz >= m.nz) continue;
+			if (g.pointWidth(i) < m.g) continue;           // narrower than a sample: the per-point check covers it
+			int k = iz * m.nx + ix;
+			if (!g.river(m.x(k), m.z(k), r) || r[0] >= r[1] / 2) continue;
+			pts++;
+			if (m.h[k] >= Math.max(63, (int) r[2])) gaps++;
+		}
+		CHECK("local map " + tag + ": rivers continuous", pts > 0 && gaps == 0, pts + " river samples, " + gaps + " dry");
+	}
+
+	// ------------------------------------------------------------ images
+	static void render(Map m, ContinentGuide g, File f, boolean rivers) throws IOException {
+		BufferedImage im = new BufferedImage(m.nx, m.nz, BufferedImage.TYPE_INT_RGB);
+		double[] r = new double[3];
+		for (int iz = 0; iz < m.nz; iz++)
+			for (int ix = 0; ix < m.nx; ix++) {
+				int i = iz * m.nx + ix, h = m.h[i];
+				int c;
+				if (h < 63) { int d = Math.max(0, Math.min(60, 63 - h)); c = rgb(40, 90 - d, 170 - d); }
+				else {
+					c = switch (cls(m.b[i])) {
+						case "plains" -> rgb(150, 190, 100);
+						case "forest" -> rgb(60, 120, 60);
+						case "taiga" -> rgb(70, 110, 90);
+						case "mountain" -> rgb(140, 130, 120);
+						case "snowcap", "snowplain" -> rgb(235, 235, 245);
+						case "steppe" -> rgb(200, 180, 90);
+						case "desert" -> rgb(230, 210, 140);
+						case "marsh" -> rgb(90, 120, 80);
+						case "beach" -> rgb(220, 210, 160);
+						case "river" -> rgb(80, 120, 200);
+						default -> rgb(150, 190, 100);
+					};
+					int hw = ix > 0 ? m.h[i - 1] : h, hn = iz > 0 ? m.h[i - m.nx] : h;
+					double shade = 1 + Math.max(-0.45, Math.min(0.45, ((h - hw) + (h - hn)) * 0.6 / m.g * 0.5)) + (h - 100) / 600.0;
+					c = scale(c, shade);
+				}
+				if (rivers && g.river(m.x(i), m.z(i), r) && r[0] < Math.max(r[1] / 2, m.g * 0.6)) {
+					double t = Math.max(0, Math.min(1, (r[2] - 63) / 50));
+					c = rgb((int) (30 + 200 * t), (int) (80 + 60 * (1 - t)), (int) (230 - 150 * t));
+				}
+				if (Math.abs(TABLE.distance(m.x(i), m.z(i))) < m.g * 0.7) c = rgb(255, 0, 0);
+				im.setRGB(ix, iz, c);
+			}
+		ImageIO.write(im, "png", f);
+		out("wrote %s", f);
+	}
+
+	static int rgb(int r, int g, int b) {
+		return (Math.max(0, Math.min(255, r)) << 16) | (Math.max(0, Math.min(255, g)) << 8) | Math.max(0, Math.min(255, b));
+	}
+
+	static int scale(int c, double s) {
+		return rgb((int) (((c >> 16) & 255) * s), (int) (((c >> 8) & 255) * s), (int) ((c & 255) * s));
+	}
+
+	// ------------------------------------------------------------ container comparison
+	/** tsv lines "x z top" (pack world) from the real game: compared column by column with the offline pack generator. */
+	static void cmp(long seed, File dir, String tsv, Gen Z, Gen V) throws Exception {
+		ContinentGuide g;
+		try (DataInputStream in = new DataInputStream(new BufferedInputStream(new FileInputStream(new File(dir, "guide.bin"))))) { g = ContinentGuide.read(in); }
+		ContinentTerrain.set(g);
+		List<int[]> rows = new ArrayList<>();
+		try (BufferedReader br = new BufferedReader(new FileReader(tsv))) {
+			for (String l; (l = br.readLine()) != null; ) {
+				String[] p = l.trim().split("\\s+");
+				if (p.length >= 3 && !p[0].startsWith("#")) rows.add(new int[]{Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])});
+			}
+		}
+		AtomicInteger diff = new AtomicInteger();
+		IntStream.range(0, rows.size()).parallel().forEach(i -> { int[] q = rows.get(i); if (Z.top(q[0], q[1]) != q[2]) diff.incrementAndGet(); });
+		CHECK("real game = offline column heights", diff.get() == 0, rows.size() + " columns, " + diff.get() + " differ");
+	}
+}

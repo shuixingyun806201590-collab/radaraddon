@@ -1,0 +1,146 @@
+package com.yourname.radaraddon.worldgen.continent;
+
+import com.yourname.radaraddon.worldgen.zone.ZoneFieldConstants;
+
+/**
+ * TERR-2 (card 3.2, 3.3): how the guide pushes the vanilla inputs, per point. Pure Java (offline tests call it directly).
+ * <p>d is the signed distance to the zone border (TERR-1 table, outside positive). At d &gt;= -{@link ZoneFieldConstants#CORE}
+ * every role returns exactly what TERR-1 returns (continentalness: the deep-sea band and vanilla beyond it; the rest: the input
+ * untouched), so the area outside the band stays vanilla bit for bit. Inside, the guide value is faded in over the inner half of
+ * the band: weight {@link #weight}(d) = 0 at d = -CORE, 1 at d = -OUTER. The guide coast is 2.9 km inside the border, so the
+ * guide itself is deep sea where it fades in.
+ */
+public final class ContinentShaping {
+	private ContinentShaping() {}
+
+	/** Card 3.2: share of the vanilla value kept on top of the guide target. */
+	public static final double CONT_KEEP = 0.18, ERO_KEEP = 0.22;
+	/** Card 3.2: weirdness kept away from 0 (|w| &gt;= RIDGE_MIN): no vanilla river valleys inside. */
+	public static final double RIDGE_MIN = 0.2;
+	/** Card 3.2: the 3D noise is multiplied by 1 - B3D_CUT on land (0.15 left), faded in over -200..200 blocks of coast distance. */
+	public static final double B3D_CUT = 0.85, LAND_FADE = 200.0;
+	/** Card 3.2: cave entrances lifted to at least this (no mouth at the surface). */
+	public static final double ENTRANCE_SHUT = 1.5;
+	/** Climate: share of the vanilla value kept, and the temperate clamp for dry ground (card 2: -0.12..0.18). */
+	public static final double TEMP_KEEP = 0.5, VEG_KEEP = 0.45, DRY = -0.3, DRY_TMIN = -0.12, DRY_TMAX = 0.18;
+	/** Card 3.3: river bank in the offset: pulled to the water level + 1 within this reach of the channel edge (1.2 w + 20). */
+	public static final double BANK_W = 1.2, BANK_ADD = 20.0;
+	/** Offset units: 128 blocks per 1.0, base height y128 (vanilla overworld depth = offset - y / 128). */
+	public static final double OFFSET_SCALE = 128.0;
+
+	public static double smoothstep(double e0, double e1, double x) {
+		double t = (x - e0) / (e1 - e0);
+		t = t < 0 ? 0 : t > 1 ? 1 : t;
+		return t * t * (3 - 2 * t);
+	}
+
+	private static double lerp(double a, double b, double t) {
+		return a + (b - a) * Math.max(0, Math.min(1, t));
+	}
+
+	/** Weight of the guide at border distance d (0 at -CORE and outward, 1 from -OUTER inward). */
+	public static double weight(double d) {
+		if (d >= -ZoneFieldConstants.CORE) return 0;
+		return ZoneFieldConstants.smoothstep((-ZoneFieldConstants.CORE - d) / (ZoneFieldConstants.OUTER - ZoneFieldConstants.CORE));
+	}
+
+	/** Card 3.2: continentalness target by distance to the guide coast (deep sea -0.75 .. coast -0.08 .. inland 0.5). */
+	public static double continentsTarget(double dc) {
+		if (dc <= -1200) return -0.75;
+		if (dc <= -150) return lerp(-0.75, -0.2, (dc + 1200) / 1050);
+		if (dc <= 0) return lerp(-0.2, -0.08, (dc + 150) / 150);
+		if (dc <= 500) return lerp(-0.08, 0.12, dc / 500);
+		if (dc <= 3000) return lerp(0.12, 0.35, (dc - 500) / 2500);
+		return Math.min(0.5, 0.35 + 0.15 * (dc - 3000) / 5000);
+	}
+
+	public static double continents(double v, double d, double x, double z, ContinentGuide g) {
+		if (d >= -ZoneFieldConstants.CORE || g == null) return ZoneFieldConstants.continents(v, d);
+		double target = continentsTarget(g.coast(x, z)) + CONT_KEEP * v;
+		return ZoneFieldConstants.DEEP + (target - ZoneFieldConstants.DEEP) * weight(d);
+	}
+
+	public static double erosion(double v, double d, double x, double z, ContinentGuide g) {
+		if (g == null) return ZoneFieldConstants.erosion(v, d);
+		double w = weight(d);
+		if (w <= 0) return v;
+		double t = Math.max(-1, Math.min(1, g.erosion(x, z) + ERO_KEEP * v));
+		return v + (t - v) * w;
+	}
+
+	public static double ridges(double v, double d, double x, double z, ContinentGuide g) {
+		double w = g == null ? 0 : weight(d);
+		if (w <= 0) return v;
+		double k = smoothstep(-400, -200, g.coast(x, z));               // vanilla at sea, |w| >= 0.2 on land
+		double t = Math.signum(v) * (RIDGE_MIN + (1 - RIDGE_MIN) * Math.abs(v));
+		return v + (t - v) * k * w;
+	}
+
+	/** Offset: plateau lift, and river banks pulled to the water level + 1 (card 3.3); {@code r} is a scratch array of 3. */
+	public static double offset(double v, double d, double x, double z, ContinentGuide g, double[] r) {
+		if (g == null) return ZoneFieldConstants.offset(v, d);
+		double w = weight(d);
+		if (w <= 0) return v;
+		double t = v + g.lift(x, z) / OFFSET_SCALE;
+		if (g.river(x, z, r)) {
+			double rd = r[0], rw = r[1], wl = Math.max(63, r[2]);
+			double half = rw / 2, bank = BANK_W * rw + BANK_ADD;
+			if (rd < half) t = (bedY(wl, rw) - 128) / OFFSET_SCALE;     // channel floor
+			else if (rd < half + bank) {
+				double s = smoothstep(half, half + bank, rd);
+				t = ((wl + 1 - 128) / OFFSET_SCALE) * (1 - s) + t * s;  // banks: a block above the water, easing back to the land
+			}
+		}
+		return v + (t - v) * w;
+	}
+
+	public static double base3d(double v, double d, double x, double z, ContinentGuide g) {
+		double w = g == null ? 0 : weight(d);
+		if (w <= 0) return v;
+		double k = smoothstep(-LAND_FADE, LAND_FADE, g.coast(x, z)) * w;
+		return v * (1 - B3D_CUT * k);
+	}
+
+	public static double entrances(double v, double d, double x, double z, ContinentGuide g) {
+		double w = g == null ? 0 : weight(d);
+		if (w <= 0) return v;
+		double k = smoothstep(-LAND_FADE, LAND_FADE, g.coast(x, z)) * w;
+		return v + k * Math.max(0, ENTRANCE_SHUT - v);
+	}
+
+	public static double temperature(double v, double d, double x, double z, ContinentGuide g) {
+		double w = g == null ? 0 : weight(d);
+		if (w <= 0) return v;
+		double t = TEMP_KEEP * v + g.tempBias(x, z);
+		if (g.vegBias(x, z) < DRY) t = Math.max(DRY_TMIN, Math.min(DRY_TMAX, t));   // dry ground stays temperate: no savanna, no snow
+		return v + (t - v) * w;
+	}
+
+	public static double vegetation(double v, double d, double x, double z, ContinentGuide g) {
+		double w = g == null ? 0 : weight(d);
+		if (w <= 0) return v;
+		double t = VEG_KEEP * v + g.vegBias(x, z);
+		return v + (t - v) * w;
+	}
+
+	/** Card 3.3: river bed = water level - (1 + round(width / 12)). */
+	public static double bedY(double wl, double width) {
+		return wl - (1 + Math.round(width / 12.0));
+	}
+
+	/**
+	 * Final density with the river cut (card 3.3), for a column whose nearest river point gave {@code rd, rw, wl}: inside the
+	 * channel air above the bed and rock below; on the banks rock up to wl + 1 - (distance from the edge) / 2 (not for rivers at
+	 * sea level). Otherwise v.
+	 */
+	public static double finalDensity(double v, int y, double rd, double rw, double wl) {
+		wl = Math.max(63, wl);
+		double half = rw / 2;
+		if (rd >= half) {
+			if (wl <= 63 || rd >= half + ContinentGuide.BANK_REACH) return v;
+			double top = wl + 1 - (rd - half) * 0.5;
+			return y <= top ? Math.max(v, 0.5) : v;
+		}
+		return y <= bedY(wl, rw) ? Math.max(v, 0.5) : -1.0;
+	}
+}

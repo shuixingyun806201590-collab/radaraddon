@@ -1,0 +1,288 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.campaign.CampaignZoneSpec;
+import com.yourname.radaraddon.worldgen.continent.ContinentGuide;
+import com.yourname.radaraddon.worldgen.continent.ContinentShaping;
+import com.yourname.radaraddon.worldgen.continent.ContinentTerrain;
+import com.yourname.radaraddon.worldgen.zone.ZoneTerrain;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.ProtoChunk;
+import net.minecraft.world.level.chunk.UpgradeData;
+import net.minecraft.world.level.levelgen.*;
+import net.minecraft.world.level.levelgen.blending.Blender;
+import net.minecraft.world.level.levelgen.structure.pools.JigsawJunction;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.server.ServerLifecycleHooks;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+
+/**
+ * TERR-2 real-game driver (dedicated server, -Dterr2.real=true, -Dterr2.phase=gen|offgen|verify, -Dterr2.poi=<poi.txt from the
+ * offline bench>). Judges (card 4), written before the run:
+ *  - no exception in the log (run.sh greps it);
+ *  - noise stage, pack vs vanilla alternating (vanilla = the 1.20.1 registry settings in-process, same chunks), 5 rounds, median
+ *    of the per-round ratio per class (outside d &gt; 279, inside, river chunks); heights of the pack chunks dumped for the
+ *    offline comparison (&gt;= 16384 columns);
+ *  - FULL generation of 25 x 25 chunks round the river's biggest drop, and 9 x 9 at a plains river, a fjord and a pass; top-down
+ *    renders; on channel columns (water above y63) the top water block = the guide's water level;
+ *  - falls: the drop's 3 x 3 chunks forced and ticked 300 ticks, flowing (non-source) water counted, render again;
+ *  - offgen/verify: chunks hashed in a pack-off world are unchanged after the pack is enabled.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class Terr2RealTest {
+	static final boolean ON = Boolean.getBoolean("terr2.real");
+	static final String PHASE = System.getProperty("terr2.phase", "gen");
+	static int ticks;
+	static int stage;
+	static PrintWriter log;
+	static Map<String, int[]> poi = new LinkedHashMap<>();
+	static int forceTick;
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ServerTickEvent e) {
+		if (!ON || e.phase != TickEvent.Phase.END || stage < 0) return;
+		ticks++;
+		MinecraftServer srv = ServerLifecycleHooks.getCurrentServer();
+		try {
+			if (stage == 0 && ticks >= 40) {
+				log = new PrintWriter(new FileWriter("terr2-real.log", true));
+				stage = 1;
+				run(srv);
+				if (PHASE.equals("gen") && poi.containsKey("drop")) { stage = 2; forceTick = ticks; force(srv.overworld(), true); }
+				else stage = 3;
+			} else if (stage == 2 && ticks - forceTick >= 300) {
+				falls(srv.overworld());
+				force(srv.overworld(), false);
+				stage = 3;
+			}
+			if (stage == 3) { stage = -1; log.close(); srv.halt(false); }
+		} catch (Throwable t) {
+			t.printStackTrace();
+			if (log != null) { t.printStackTrace(log); log.close(); }
+			stage = -1;
+			srv.halt(false);
+		}
+	}
+
+	static void p(String s) { log.println(s); log.flush(); System.out.println("[TERR2-TEST] " + s); }
+
+	static CampaignZoneSpec.Spec spec;
+
+	static double sd(double x, double z) { return spec.signedDistance(x, z); }
+
+	static void run(MinecraftServer srv) throws Exception {
+		ServerLevel level = srv.overworld();
+		spec = CampaignZoneSpec.current();
+		ContinentGuide g = ContinentTerrain.guide();
+		p("=== phase " + PHASE + " packs " + srv.getPackRepository().getSelectedIds() + " seed " + level.getSeed());
+		p("zone table " + ZoneTerrain.table() + "; guide " + g + "; temperature " + level.getChunkSource().randomState().router().temperature().getClass().getSimpleName());
+		String pf = System.getProperty("terr2.poi");
+		if (pf != null && Files.exists(Paths.get(pf)))
+			for (String l : Files.readAllLines(Paths.get(pf))) {
+				String[] q = l.trim().split("\\s+");
+				if (q.length == 3) poi.put(q[0], new int[]{Integer.parseInt(q[1]), Integer.parseInt(q[2])});
+			}
+		p("poi " + poi.keySet());
+		int[] d = poi.get("drop");
+		if (PHASE.equals("offgen")) { generate(level, "offbox", d[0] >> 4, d[1] >> 4, 2, true, null); return; }
+		if (PHASE.equals("verify")) { verify(level); generate(level, "newbox", (d[0] >> 4) + 6, d[1] >> 4, 1, false, g); return; }
+		noiseCost(level, g);
+		generate(level, "drop", d[0] >> 4, d[1] >> 4, Integer.getInteger("terr2.box", 12), false, g);
+		for (String k : new String[]{"plains", "fjord", "pass"}) {
+			int[] q = poi.get(k);
+			if (q != null) generate(level, k, q[0] >> 4, q[1] >> 4, 4, false, g);
+		}
+	}
+
+	// ------------------------------------------------------------ noise stage, pack vs vanilla
+	static void noiseCost(ServerLevel level, ContinentGuide g) throws Exception {
+		NoiseBasedChunkGenerator gen = (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
+		RandomState rs = level.getChunkSource().randomState();
+		NoiseGeneratorSettings vs = VanillaRegistries.createLookup().lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
+		NoiseBasedChunkGenerator vgen = new NoiseBasedChunkGenerator(gen.getBiomeSource(), Holder.direct(vs));
+		RandomState vrs = RandomState.create(vs, level.registryAccess().lookupOrThrow(Registries.NOISE), level.getSeed());
+		// picks: outside (d > 279), inside (zone land), river (a river point in the chunk)
+		List<int[]> picks = new ArrayList<>();
+		Random r = new Random(11);
+		double[] xs = spec.xs(), zs = spec.zs();
+		double minX = Arrays.stream(xs).min().getAsDouble(), maxX = Arrays.stream(xs).max().getAsDouble();
+		double minZ = Arrays.stream(zs).min().getAsDouble(), maxZ = Arrays.stream(zs).max().getAsDouble();
+		int[] have = new int[3];
+		Set<Long> seen = new HashSet<>();
+		for (int tries = 0; tries < 200000 && (have[0] < 24 || have[1] < 24); tries++) {
+			int x = (int) (minX - 3000 + r.nextDouble() * (maxX - minX + 6000)), z = (int) (minZ - 3000 + r.nextDouble() * (maxZ - minZ + 6000));
+			double dd = sd((x & ~15) + 8, (z & ~15) + 8);
+			int c = dd > 279 ? 0 : dd < -600 && g != null && g.coast(x, z) > 200 ? 1 : -1;
+			if (c < 0 || have[c] >= 24 || !seen.add(ChunkPos.asLong(x >> 4, z >> 4))) continue;
+			have[c]++;
+			picks.add(new int[]{x >> 4, z >> 4, c});
+		}
+		if (g != null) for (int i = g.riverPoints() / 7; i < g.riverPoints() && have[2] < 24; i += 397) {
+			int x = (int) g.pointX(i), z = (int) g.pointZ(i);
+			if (sd(x, z) > -600 || !seen.add(ChunkPos.asLong(x >> 4, z >> 4))) continue;
+			have[2]++;
+			picks.add(new int[]{x >> 4, z >> 4, 2});
+		}
+		p("noise picks outside " + have[0] + ", inside " + have[1] + ", river " + have[2]);
+		Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+		String[] cn = {"outside", "inside", "river"};
+		int rounds = 5;
+		double[][] ratio = new double[3][rounds];
+		try (PrintWriter hw = new PrintWriter(new FileWriter("terr2-noise-heights.tsv"))) {
+			for (int round = 0; round < rounds; round++) {
+				double[][] ms = new double[2][3];
+				for (int pass = 0; pass < 2; pass++) {              // alternate: pack first on even rounds, vanilla first on odd
+					boolean pack = (pass == 0) == (round % 2 == 0);
+					for (int[] pk : picks) {
+						double t = noiseChunk(level, biomes, pack ? gen : vgen, pack ? rs : vrs, pk, pack && round == rounds - 1 ? hw : null);
+						ms[pack ? 0 : 1][pk[2]] += t;
+					}
+				}
+				StringBuilder sb = new StringBuilder("noise round " + round + ":");
+				for (int k = 0; k < 3; k++) {
+					ratio[k][round] = ms[0][k] / Math.max(1e-9, ms[1][k]);
+					sb.append(String.format(" %s pack %.2f / vanilla %.2f ms (x%.3f)", cn[k], ms[0][k] / Math.max(1, have[k]), ms[1][k] / Math.max(1, have[k]), ratio[k][round]));
+				}
+				p(sb.toString());
+			}
+		}
+		for (int k = 0; k < 3; k++) {
+			double[] rr = ratio[k].clone();
+			Arrays.sort(rr);
+			p(String.format("NOISE median %s x%.3f", cn[k], rr[rounds / 2]));
+		}
+	}
+
+	static double noiseChunk(ServerLevel level, Registry<Biome> biomes, NoiseBasedChunkGenerator gen, RandomState rs, int[] pk, PrintWriter hw) throws Exception {
+		NoiseGeneratorSettings st = gen.generatorSettings().value();
+		Aquifer.FluidStatus lava = new Aquifer.FluidStatus(-54, Blocks.LAVA.defaultBlockState()), water = new Aquifer.FluidStatus(st.seaLevel(), st.defaultFluid());
+		Aquifer.FluidPicker picker = (x, y, zz) -> y < Math.min(-54, st.seaLevel()) ? lava : water;
+		ProtoChunk c = new ProtoChunk(new ChunkPos(pk[0], pk[1]), UpgradeData.EMPTY, level, biomes, null);
+		long t0 = System.nanoTime();
+		c.getOrCreateNoiseChunk(ca -> NoiseChunk.forChunk(ca, rs, new Beardifier(new ObjectArrayList<Beardifier.Rigid>().iterator(),
+				new ObjectArrayList<JigsawJunction>().iterator()), st, picker, Blender.empty()));
+		gen.createBiomes(Runnable::run, rs, Blender.empty(), null, c).get();
+		gen.fillFromNoise(Runnable::run, Blender.empty(), rs, null, c).get();
+		double ms = (System.nanoTime() - t0) / 1e6;
+		if (hw != null) for (int i = 0; i < 16; i++) for (int k = 0; k < 16; k++)
+			hw.println((pk[0] * 16 + i) + "\t" + (pk[1] * 16 + k) + "\t" + (c.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, i, k) - 1));
+		return ms;
+	}
+
+	// ------------------------------------------------------------ FULL generation, water check, render
+	static long hash(LevelChunk c) {
+		long h = 1125899906842597L;
+		for (LevelChunkSection s : c.getSections())
+			for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) for (int zz = 0; zz < 16; zz++) h = h * 31 + Block.getId(s.getBlockState(x, y, zz));
+		return h;
+	}
+
+	static void generate(ServerLevel level, String name, int ccx, int ccz, int rad, boolean hashes, ContinentGuide g) throws IOException {
+		int x0 = ccx - rad, z0 = ccz - rad, x1 = ccx + rad, z1 = ccz + rad;
+		long all0 = System.nanoTime();
+		double inMs = 0, outMs = 0;
+		int inN = 0, outN = 0, chan = 0, match = 0, dry = 0;
+		double[] r = new double[3];
+		List<String> bad = new ArrayList<>();
+		try (PrintWriter hw = hashes ? new PrintWriter(new FileWriter("terr2-hashes.tsv")) : null) {
+			for (int cx = x0; cx <= x1; cx++) for (int cz = z0; cz <= z1; cz++) {
+				boolean loaded = level.getChunkSource().getChunkNow(cx, cz) != null;
+				long t0 = System.nanoTime();
+				LevelChunk c = level.getChunk(cx, cz);
+				double t = (System.nanoTime() - t0) / 1e6;
+				if (!loaded) { if (sd(cx * 16 + 8, cz * 16 + 8) < -279) { inMs += t; inN++; } else { outMs += t; outN++; } }
+				if (hw != null) hw.println(cx + "\t" + cz + "\t" + hash(c));
+				if (g == null) continue;
+				for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
+					int x = cx * 16 + i, z = cz * 16 + j;
+					if (!g.river(x, z, r) || r[0] >= r[1] / 2 || r[2] <= 63) continue;
+					chan++;
+					int wl = (int) Math.floor(r[2]);
+					int y = c.getHeight(Heightmap.Types.WORLD_SURFACE, i, j) - 1;
+					BlockState top = c.getBlockState(new BlockPos(x, y, z));
+					if (!top.getFluidState().is(Fluids.WATER)) { dry++; if (bad.size() < 8) bad.add(x + " " + z + " top " + y + " " + top.getBlock() + " level " + wl); }
+					else if (y == wl) match++;
+					else if (bad.size() < 8) bad.add(x + " " + z + " water top " + y + " level " + wl);
+				}
+			}
+		}
+		p(String.format("%s: %d x %d chunks in %.1f s; FULL per new chunk inside %.1f ms (%d), outside/band %.1f ms (%d)", name, x1 - x0 + 1, z1 - z0 + 1,
+				(System.nanoTime() - all0) / 1e9, inMs / Math.max(1, inN), inN, outMs / Math.max(1, outN), outN));
+		if (g != null) p(String.format("%s WATER channel columns (level > 63) %d: water top = guide level %d, no water %d, other height %d", name, chan, match, dry, chan - match - dry));
+		for (String b : bad) p("   " + b);
+		render(level, name, x0, z0, x1, z1);
+	}
+
+	static void render(ServerLevel level, String name, int x0, int z0, int x1, int z1) throws IOException {
+		int w = (x1 - x0 + 1) * 16, h = (z1 - z0 + 1) * 16;
+		BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+		for (int cx = x0; cx <= x1; cx++) for (int cz = z0; cz <= z1; cz++) {
+			LevelChunk c = level.getChunk(cx, cz);
+			for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) {
+				int x = cx * 16 + i, zz = cz * 16 + j, y = c.getHeight(Heightmap.Types.WORLD_SURFACE, i, j) - 1;
+				BlockPos pos = new BlockPos(x, y, zz);
+				BlockState bs = c.getBlockState(pos);
+				int col = bs.getMapColor(level, pos).col;
+				int yw = i > 0 ? c.getHeight(Heightmap.Types.WORLD_SURFACE, i - 1, j) - 1 : y;
+				double shade = 0.6 + 0.4 * Math.max(0, Math.min(1, (y - 40) / 140.0)) + Math.max(-0.25, Math.min(0.25, (y - yw) * 0.08));
+				if (bs.getFluidState().is(Fluids.FLOWING_WATER)) col = 0x9fd8ff;
+				int rr = (int) Math.min(255, ((col >> 16) & 255) * shade), gg = (int) Math.min(255, ((col >> 8) & 255) * shade), bb = (int) Math.min(255, (col & 255) * shade);
+				img.setRGB(x - x0 * 16, zz - z0 * 16, (rr << 16) | (gg << 8) | bb);
+			}
+		}
+		ImageIO.write(img, "png", new File("terr2-top-" + name + "-" + PHASE + ".png"));
+	}
+
+	static void force(ServerLevel level, boolean on) {
+		int[] d = poi.get("drop");
+		for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) level.setChunkForced((d[0] >> 4) + dx, (d[1] >> 4) + dz, on);
+	}
+
+	static void falls(ServerLevel level) throws IOException {
+		int[] d = poi.get("drop");
+		int flowing = 0, source = 0;
+		for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+			LevelChunk c = level.getChunk((d[0] >> 4) + dx, (d[1] >> 4) + dz);
+			for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) for (int y = 40; y < 200; y++) {
+				var f = c.getFluidState(new BlockPos(c.getPos().getMinBlockX() + i, y, c.getPos().getMinBlockZ() + j));
+				if (f.is(Fluids.FLOWING_WATER)) flowing++;
+				else if (f.is(Fluids.WATER)) source++;
+			}
+		}
+		p(String.format("FALLS after %d ticks in the drop's 3 x 3 chunks: water sources %d, flowing water %d", ticks - forceTick, source, flowing));
+		render(level, "falls", (d[0] >> 4) - 3, (d[1] >> 4) - 3, (d[0] >> 4) + 3, (d[1] >> 4) + 3);
+	}
+
+	static void verify(ServerLevel level) throws IOException {
+		Path f = Paths.get("terr2-hashes.tsv");
+		if (!Files.exists(f)) { p("verify: no hash file"); return; }
+		int same = 0, diff = 0;
+		for (String l : Files.readAllLines(f)) {
+			String[] q = l.split("\t");
+			LevelChunk c = level.getChunk(Integer.parseInt(q[0]), Integer.parseInt(q[1]));
+			if (hash(c) == Long.parseLong(q[2])) same++; else diff++;
+		}
+		p("VERIFY chunks generated before the pack was enabled: unchanged " + same + ", changed " + diff);
+	}
+}

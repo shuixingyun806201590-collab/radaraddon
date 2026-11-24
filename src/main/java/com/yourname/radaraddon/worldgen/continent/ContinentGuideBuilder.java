@@ -1,0 +1,552 @@
+package com.yourname.radaraddon.worldgen.continent;
+
+import com.yourname.radaraddon.campaign.CampaignSingleZone;
+import com.yourname.radaraddon.worldgen.continent.GuideMath.Grid;
+import com.yourname.radaraddon.worldgen.continent.GuideMath.Rng;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.IntStream;
+
+import static com.yourname.radaraddon.worldgen.continent.GuideMath.clamp;
+import static com.yourname.radaraddon.worldgen.continent.GuideMath.smoothstep;
+
+/**
+ * TERR-2 (card 3.1): builds the continent guide map from the world seed and the zone polygon ({@code CampaignZoneSpec}); a port
+ * of {@code tools/ai/terr2/guide.py}. Pure Java, deterministic for a seed (own random numbers). Two stages, because a river's
+ * water level is measured on the real terrain:
+ * <ol><li>{@link #build}: coast, fjords, islands, mountains, passes, wind and climate, plateau, flow directions and the river
+ * cells; {@link Stage1#guideWithoutRivers()} is the guide the generator samples the ground with (no channels cut);</li>
+ * <li>{@link Stage1#finish}: given the ground height at each river cell centre, sets the water levels (the 30th percentile of
+ * the ground within 400 blocks, minus 2, never rising downstream, floored, at least 63) and lays out the river courses.</li></ol>
+ */
+public final class ContinentGuideBuilder {
+	/** Coarse cell of the big picture (blocks); the guide is stored on this grid and read bilinearly. */
+	public static final double C = 32.0;
+	/** Margin around the polygon's bounding box (blocks). */
+	public static final double MARGIN = 1500.0;
+	/** Card 3.1: a cell is a river from this catchment (km2) and below this guide elevation. */
+	public static final double A_MIN = 10.0, GEL_MAX = 140.0;
+	/** Card 3.1: width = W0 + W1 * sqrt(catchment km2) blocks. */
+	public static final double W0 = 6.0, W1 = 3.2;
+	/** Card 3.1: meander amplitude cap (blocks), only on flat guide ground. */
+	public static final double MEANDER = 70.0;
+	/** The std of {@link Grid#fbm}(1500, 2): the meander field is divided by it (so about MEANDER at one std, capped at MEANDER). */
+	static final double MEANDER_FIELD_STD = 0.66;
+	/** River point spacing after the bends (blocks). */
+	public static final double STEP = 4.0;
+	/** Water level rules (card 2): percentile, radius, drop. */
+	public static final double LEVEL_PCT = 30, LEVEL_RADIUS = 400, LEVEL_DROP = 2, SEA = 63;
+
+	private static final int[][] DIRS = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {-1, 1}, {1, -1}, {1, 1}};
+
+	private ContinentGuideBuilder() {}
+
+	/** Stage 1 result: everything except water levels and river courses. */
+	public static final class Stage1 {
+		final long seed;
+		final double[] xs, zs;
+		final Grid g;
+		final Rng rng;
+		final float[] dcOut, ero, vb, tb, lift;
+		final double[] gel, acc;
+		final boolean[] land, riv;
+		final int[] down, order;
+		final int orderLen;
+		final int[] rc;
+		final ContinentGuide noRivers;
+		/** Landmarks for test views: {kind (0 fjord, 1 pass), x, z}. Not part of the guide. */
+		final List<double[]> landmarks = new ArrayList<>();
+
+		Stage1(long seed, double[] xs, double[] zs, Grid g, Rng rng, float[] dcOut, float[] ero, float[] vb, float[] tb, float[] lift,
+				double[] gel, double[] acc, boolean[] land, boolean[] riv, int[] down, int[] order, int orderLen, int[] rc) {
+			this.seed = seed; this.xs = xs; this.zs = zs; this.g = g; this.rng = rng; this.dcOut = dcOut; this.ero = ero; this.vb = vb;
+			this.tb = tb; this.lift = lift; this.gel = gel; this.acc = acc; this.land = land; this.riv = riv; this.down = down;
+			this.order = order; this.orderLen = orderLen; this.rc = rc;
+			this.noRivers = new ContinentGuide(seed, xs, zs, g.x0, g.z0, g.nx, g.nz, (float) g.c, dcOut, ero, vb, tb, lift,
+					new float[0], new float[0], new float[0], new float[0], new int[0]);
+		}
+
+		/** Landmarks for test views (fjords, passes of the main range): {kind 0 fjord / 1 pass, x, z}. */
+		public List<double[]> landmarks() { return landmarks; }
+
+		/** The guide without rivers: the generator samples the ground along the rivers with it. */
+		public ContinentGuide guideWithoutRivers() { return noRivers; }
+
+		/** Number of river cells; their centres are {@link #riverCellX}/{@link #riverCellZ}. */
+		public int riverCells() { return rc.length; }
+		public int riverCellX(int k) { return (int) Math.floor(g.cx(rc[k])); }
+		public int riverCellZ(int k) { return (int) Math.floor(g.cz(rc[k])); }
+
+		/** Stage 2: {@code ground[k]} is the top solid block at river cell k (guide without rivers). */
+		public ContinentGuide finish(int[] ground) {
+			if (ground.length != rc.length) throw new IllegalArgumentException("ground samples " + ground.length + " != river cells " + rc.length);
+			return ContinentGuideBuilder.finish(this, ground);
+		}
+	}
+
+	/** Ground height of the generator (top solid block) with the guide currently installed. */
+	public interface Ground {
+		int top(int x, int z);
+	}
+
+	/**
+	 * Both stages (shared with the offline bench): stage 1, the guide without rivers installed while the ground is sampled at the
+	 * river cells (a few parallel workers), stage 2. Leaves the guide without rivers installed; the caller installs the result.
+	 */
+	public static ContinentGuide buildAll(long seed, double[] xs, double[] zs, Ground ground) {
+		Stage1 s1 = build(seed, xs, zs);
+		ContinentTerrain.set(s1.guideWithoutRivers());
+		int n = s1.riverCells();
+		int[] top = new int[n];
+		java.util.concurrent.ForkJoinPool pool = new java.util.concurrent.ForkJoinPool(Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors())));
+		try {
+			pool.submit(() -> IntStream.range(0, n).parallel().forEach(k -> top[k] = ground.top(s1.riverCellX(k), s1.riverCellZ(k)))).get();
+		} catch (Exception e) {
+			throw new IllegalStateException("river ground sampling failed", e);
+		} finally {
+			pool.shutdown();
+		}
+		return s1.finish(top);
+	}
+
+	/** Stage 1 (see the class comment). {@code xs}/{@code zs}: the zone polygon (CampaignZoneSpec). */
+	public static Stage1 build(long seed, double[] xs, double[] zs) {
+		double minX = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
+		for (int i = 0; i < xs.length; i++) {
+			minX = Math.min(minX, xs[i]); maxX = Math.max(maxX, xs[i]); minZ = Math.min(minZ, zs[i]); maxZ = Math.max(maxZ, zs[i]);
+		}
+		double x0 = Math.floor(minX - MARGIN), z0 = Math.floor(minZ - MARGIN);
+		int nx = (int) ((maxX + MARGIN - x0) / C), nz = (int) ((maxZ + MARGIN - z0) / C);
+		Grid g = new Grid(x0, z0, nx, nz, C);
+		int n = g.n;
+		Rng rng = new Rng(seed * 0x5DEECE66DL + 0x7E2F_C0A5L);
+
+		double[] sd = new double[n];
+		IntStream.range(0, n).parallel().forEach(i -> sd[i] = CampaignSingleZone.signedDistance(xs, zs, g.cx(i), g.cz(i)));
+
+		// ---------------- coast (the game's continentalness noise roughens it further)
+		double[] L = new double[n];
+		{
+			double[] w = g.warp(rng, g.fbm(rng, 7000, 5, 0.55), 1800, 5000);
+			for (int i = 0; i < n; i++) L[i] = (-sd[i] - 2900) / 2600.0 + 0.5 * w[i];
+		}
+		double c0x = 0, c0z = 0;
+		int cnt = 0;
+		for (int i = 0; i < n; i++) if (L[i] > 0) { c0x += g.cx(i); c0z += g.cz(i); cnt++; }
+		if (cnt == 0) throw new IllegalStateException("zone too small for a continent");
+		c0x /= cnt; c0z /= cnt;
+		double thetaA = Math.PI + rng.uniform(-0.6, 0.6);         // the active margin faces the westerlies
+		double uax = StrictMath.cos(thetaA), uaz = StrictMath.sin(thetaA), pex = -uaz, pez = uax;
+		double[] sSide = new double[n];
+		double[] rr = new double[cnt];
+		int ri = 0;
+		for (int i = 0; i < n; i++) {
+			double dx = g.cx(i) - c0x, dz = g.cz(i) - c0z;
+			sSide[i] = StrictMath.cos(StrictMath.atan2(dz, dx) - thetaA);
+			if (L[i] > 0) rr[ri++] = Math.hypot(dx, dz);
+		}
+		double r0 = GuideMath.percentile(rr, cnt, 95);
+		// a long peninsula and a deep bay
+		double[][] pb = {{+1, 1.25, 1700}, {-1, -1.6, 1000}};
+		for (double[] s : pb) {
+			double a = thetaA + Math.PI + s[0] * rng.uniform(0.9, 1.4), amt = s[1], wid = s[2];
+			double ux = StrictMath.cos(a), uz = StrictMath.sin(a);
+			double[] f = new double[n];
+			for (int i = 0; i < n; i++) {
+				double dx = g.cx(i) - c0x, dz = g.cz(i) - c0z;
+				double along = dx * ux + dz * uz, across = -dx * uz + dz * ux;
+				f[i] = StrictMath.exp(-(across / wid) * (across / wid))
+						* clamp((along - r0 * (amt > 0 ? 0.45 : 0.3)) / (r0 * 0.4), 0, 1.4) * (along < r0 + 6000 ? 1 : 0);
+			}
+			double[] w = g.warp(rng, f, 500, 2500);
+			for (int i = 0; i < n; i++) L[i] += amt * w[i];
+		}
+		// fjords: tapering, wandering inlets on the active coast (several, uneven)
+		double[] fj = new double[n];
+		List<double[]> marks = new ArrayList<>();
+		{
+			boolean[] land0 = new boolean[n];
+			for (int i = 0; i < n; i++) land0[i] = L[i] > 0;
+			boolean[] er = g.erode(land0);
+			int[] cand = IntStream.range(0, n).filter(i -> land0[i] && !er[i] && sSide[i] > 0.5 && sd[i] < -900).toArray();
+			int want = rng.nextInt(5, 9);
+			List<double[]> picked = new ArrayList<>();
+			for (int it = 0; it < 80 && picked.size() < want && cand.length > 0; it++) {
+				int c = cand[rng.nextInt(0, cand.length)];
+				double px = g.cx(c), pz = g.cz(c);
+				double sep = rng.uniform(900, 2200);
+				boolean near = false;
+				for (double[] q : picked) if (Math.hypot(px - q[0], pz - q[1]) < sep) { near = true; break; }
+				if (near) continue;
+				picked.add(new double[]{px, pz});
+				double ang = StrictMath.atan2(c0z - pz, c0x - px);
+				int steps = (int) (rng.uniform(1200, 4200) / 30);
+				double scale = 0.8 + 0.4 * rng.nextDouble();
+				List<double[]> pts = new ArrayList<>();   // x, z, taper
+				double qx = px, qz = pz;
+				for (int k = 0; k < steps; k++) {
+					ang += 0.09 * rng.gaussian();
+					qx += 30 * StrictMath.cos(ang); qz += 30 * StrictMath.sin(ang);
+					pts.add(new double[]{qx, qz, 1 - (double) k / steps});
+					if (k > 20 && rng.nextDouble() < 0.02) {                 // side arm
+						double b = ang + (rng.nextDouble() < 0.5 ? -1 : 1) * rng.uniform(0.6, 1.1), ax = qx, az = qz;
+						int arm = (int) rng.uniform(15, 40);
+						for (int kk = 0; kk < arm; kk++) {
+							b += 0.1 * rng.gaussian();
+							ax += 30 * StrictMath.cos(b); az += 30 * StrictMath.sin(b);
+							pts.add(new double[]{ax, az, 0.5 * (1 - (double) k / steps)});
+						}
+					}
+				}
+				double[] mid = pts.get(Math.min(pts.size() - 1, steps / 4));
+				marks.add(new double[]{0, mid[0], mid[1]});
+				for (double[] p : pts) {
+					double w = (60 + 180 * p[2]) * scale;
+					int ix0 = (int) Math.floor((p[0] - w - g.x0) / g.c), ix1 = (int) Math.ceil((p[0] + w - g.x0) / g.c);
+					int iz0 = (int) Math.floor((p[1] - w - g.z0) / g.c), iz1 = (int) Math.ceil((p[1] + w - g.z0) / g.c);
+					for (int z = Math.max(0, iz0); z <= Math.min(g.nz - 1, iz1); z++)
+						for (int x = Math.max(0, ix0); x <= Math.min(g.nx - 1, ix1); x++) {
+							int i = z * g.nx + x;
+							double d = Math.hypot(g.cx(i) - p[0], g.cz(i) - p[1]);
+							fj[i] = Math.max(fj[i], 1 - smoothstep(0.6, 1.0, d / w));
+						}
+				}
+			}
+		}
+		for (int i = 0; i < n; i++) if (fj[i] > 0.5) L[i] = Math.min(L[i], -0.4);
+		boolean[] land = new boolean[n];
+		for (int i = 0; i < n; i++) land[i] = L[i] > 0 && sd[i] < -400;
+		{
+			int[][] sz = new int[1][];
+			int[] lab = g.label(land, sz);
+			double minCells = 0.1e6 / (g.c * g.c);
+			for (int i = 0; i < n; i++) if (land[i] && sz[0][lab[i]] < minCells) land[i] = false;
+		}
+		// a scatter of islands off the active coast (clustered, uneven sizes)
+		{
+			double[] isl = g.warp(rng, g.fbm(rng, 1400, 5, 0.6), 400, 1500);
+			double p93 = GuideMath.percentile(isl, n, 93);
+			boolean[] sea = new boolean[n];
+			for (int i = 0; i < n; i++) sea[i] = !land[i];
+			double[] seaw = g.edt(sea);
+			for (int i = 0; i < n; i++) {
+				double sw = seaw[i] * g.c;
+				if (isl[i] > p93 && sw > 500 && sw < 3500 && sSide[i] > 0.2 && sd[i] < -450) land[i] = true;
+			}
+		}
+		double[] dc = new double[n];
+		{
+			boolean[] sea = new boolean[n];
+			for (int i = 0; i < n; i++) sea[i] = !land[i];
+			double[] in = g.edt(land), out = g.edt(sea);
+			for (int i = 0; i < n; i++) {
+				dc[i] = in[i] * g.c - out[i] * g.c;     // + inland, - at sea
+				if (fj[i] > 0.25) dc[i] = Math.min(dc[i], -1400 * smoothstep(0.25, 0.7, fj[i]));   // fjords stay open water
+			}
+		}
+
+		// ---------------- mountains (erosion low), passes, hills; the game makes the actual peaks
+		double[] ridgy = g.warp(rng, g.fbm(rng, 2500, 4), 600, 3000);
+		for (int i = 0; i < n; i++) ridgy[i] = 0.5 + 0.5 * ridgy[i] / 0.3;
+		double[] coastal = new double[n];
+		for (int i = 0; i < n; i++) {
+			double q = (dc[i] - 1800) / (900 * (0.8 + 0.4 * ridgy[i]));
+			coastal[i] = smoothstep(0.3, 0.7, sSide[i]) * StrictMath.exp(-q * q);
+		}
+		double off = rng.uniform(-0.25, 0.25), ph = rng.uniform(0, 6);
+		int nb = 300;
+		double[] bx = new double[nb], bz = new double[nb];
+		for (int k = 0; k < nb; k++) {
+			double t = -0.9 + 1.8 * k / (nb - 1);
+			double a = t * r0 * 0.95, p = (off + 0.12 * StrictMath.sin(t * 3 + ph)) * r0;
+			bx[k] = c0x + a * uax + p * pex; bz[k] = c0z + a * uaz + p * pez;
+		}
+		double[] pd = new double[n];
+		IntStream.range(0, n).parallel().forEach(i -> {
+			double x = g.cx(i), z = g.cz(i), best = Double.MAX_VALUE;
+			for (int k = 0; k < nb; k++) {
+				double dx = x - bx[k], dz = z - bz[k];
+				best = Math.min(best, dx * dx + dz * dz);
+			}
+			pd[i] = Math.sqrt(best);
+		});
+		double[] dBelt = g.warp(rng, pd, 700, 3000);
+		double[] along = new double[n];
+		for (int i = 0; i < n; i++) along[i] = ((g.cx(i) - c0x) * uax + (g.cz(i) - c0z) * uaz) / r0;
+		double pass1 = rng.uniform(-0.45, -0.15), pass2 = rng.uniform(0.1, 0.4);
+		for (double pass : new double[]{pass1, pass2}) {
+			double t = pass / 0.95, a = t * r0 * 0.95, p = (off + 0.12 * StrictMath.sin(t * 3 + ph)) * r0;
+			marks.add(new double[]{1, c0x + a * uax + p * pex, c0z + a * uaz + p * pez});
+		}
+		double[] massifF = g.warp(rng, g.fbm(rng, 3000, 4), 500, 2000);
+		double[] main = new double[n], mount = new double[n];
+		for (int i = 0; i < n; i++) {
+			double passm = (1 - 0.85 * StrictMath.exp(-sq((along[i] - pass1) / 0.045))) * (1 - 0.85 * StrictMath.exp(-sq((along[i] - pass2) / 0.045)));
+			main[i] = StrictMath.exp(-sq(dBelt[i] / (1500 * (0.7 + 0.6 * ridgy[i])))) * passm
+					* smoothstep(-0.95, -0.6, along[i]) * (1 - smoothstep(0.55, 0.85, along[i]));
+			double massif = Math.max(0, massifF[i] - 0.55) * 2.5 * (Math.abs(along[i]) < 0.5 ? 1 : 0) * (dBelt[i] > 3500 ? 1 : 0);
+			mount[i] = clamp(Math.max(Math.max(main[i], coastal[i]), massif), 0, 1);
+		}
+		double[] eroF = g.fbm(rng, 4000, 3);
+		float[] ero = new float[n];
+		for (int i = 0; i < n; i++) ero[i] = (float) (0.38 - 1.3 * mount[i] + 0.12 * eroF[i] * (1 - mount[i]));   // 0.38 plains .. -0.92 cores
+
+		// ---------------- wind and climate biases (westerlies: wet windward, dry lee)
+		double[] relief = new double[n];
+		for (int i = 0; i < n; i++) relief[i] = 150 * main[i] + 95 * coastal[i];
+		double[] shadow = new double[n];
+		int reach = (int) (9000 / g.c);
+		IntStream.range(0, g.nz).parallel().forEach(z -> {
+			for (int x = 0; x < g.nx; x++) {
+				double lee = 0;
+				for (int s = 1; s < reach && x - s >= 0; s += 3) lee = Math.max(lee, relief[z * g.nx + x - s]);
+				shadow[z * g.nx + x] = clamp((lee - relief[z * g.nx + x]) / 120, 0, 1);
+			}
+		});
+		double lzMin = Double.MAX_VALUE, lzMax = -Double.MAX_VALUE;
+		for (int i = 0; i < n; i++) if (land[i]) { lzMin = Math.min(lzMin, g.cz(i)); lzMax = Math.max(lzMax, g.cz(i)); }
+		float[] tb = new float[n], vb = new float[n];
+		for (int i = 0; i < n; i++) {
+			double lat = (g.cz(i) - lzMin) / (lzMax - lzMin + 1);
+			double t = -0.22 + 0.45 * lat;
+			double v = -0.18 + 0.28 * smoothstep(5, 60, relief[i]) - 0.32 * shadow[i] + 0.08 * StrictMath.exp(-Math.max(0, dc[i]) / 3000);
+			double dry = smoothstep(-0.22, -0.38, v);                  // dry ground stays temperate (user 11-23: temperate grassland)
+			tb[i] = (float) (t * (1 - dry) + Math.min(t, -0.12) * dry);
+			vb[i] = (float) v;
+		}
+
+		// ---------------- an inland plateau in the lee: lifted ground with an escarpment, so rivers run high
+		double[] core = new double[n];
+		for (int i = 0; i < n; i++) core[i] = shadow[i] > 0.25 && dc[i] > 2600 ? 1 : 0;
+		core = g.gaussian(g.warp(rng, core, 900, 4000), 6);
+		double[] plF = g.fbm(rng, 2500, 3);
+		float[] lift = new float[n];
+		for (int i = 0; i < n; i++) lift[i] = (float) (34 * smoothstep(0.35, 0.6, core[i] + 0.15 * plF[i]) * (1 - mount[i]));
+
+		// ---------------- trunk rivers on a guide elevation (tilt to the passive coast + mountains)
+		double[] gelF = g.fbm(rng, 1200, 4);
+		double[] gel = new double[n];
+		for (int i = 0; i < n; i++)
+			gel[i] = 4 + 30 * smoothstep(-1.0, 0.9, along[i]) + 150 * mount[i] + 6 * (1 - StrictMath.exp(-Math.max(0, dc[i]) / 1500))
+					+ 3 * gelF[i] + lift[i];
+		int[] down = new int[n];
+		Arrays.fill(down, -1);
+		boolean[] vis = new boolean[n];
+		for (int i = 0; i < n; i++) vis[i] = !land[i];
+		Heap heap = new Heap(n);
+		for (int i = 0; i < n; i++) {
+			if (!land[i]) continue;
+			int zz = i / g.nx, xx = i % g.nx;
+			for (int[] d : DIRS) {
+				int z2 = zz + d[0], x2 = xx + d[1];
+				if (z2 >= 0 && z2 < g.nz && x2 >= 0 && x2 < g.nx && !land[z2 * g.nx + x2]) {
+					heap.push(gel[i], i); vis[i] = true; down[i] = z2 * g.nx + x2; break;
+				}
+			}
+		}
+		int[] order = new int[n];
+		int on = 0;
+		while (heap.size > 0) {
+			double e = heap.topKey();
+			int i = heap.pop();
+			order[on++] = i;
+			int zz = i / g.nx, xx = i % g.nx;
+			for (int[] d : DIRS) {
+				int z2 = zz + d[0], x2 = xx + d[1];
+				if (z2 >= 0 && z2 < g.nz && x2 >= 0 && x2 < g.nx) {
+					int j = z2 * g.nx + x2;
+					if (!vis[j]) { vis[j] = true; down[j] = i; heap.push(Math.max(gel[j], e + 1e-3), j); }
+				}
+			}
+		}
+		double cellKm2 = g.c * g.c / 1e6;
+		double[] acc = new double[n];
+		for (int i = 0; i < n; i++) acc[i] = (1 + 1.4 * smoothstep(5, 60, relief[i]) - 0.7 * shadow[i]) * cellKm2;
+		for (int k = on - 1; k >= 0; k--) {
+			int i = order[k], j = down[i];
+			if (j >= 0 && land[j]) acc[j] += acc[i];
+		}
+		boolean[] riv = new boolean[n];
+		for (int i = 0; i < n; i++) riv[i] = land[i] && acc[i] >= A_MIN && gel[i] < GEL_MAX;
+		int[] rc = IntStream.range(0, n).filter(i -> riv[i]).toArray();
+
+		float[] dcOut = new float[n];
+		for (int i = 0; i < n; i++) dcOut[i] = (float) (dc[i] + (dc[i] > 300 ? 2500 * mount[i] : 0));   // ranges read far inland: higher peaks
+		Stage1 st = new Stage1(seed, xs.clone(), zs.clone(), g, rng, dcOut, ero, vb, tb, lift, gel, acc, land, riv, down, order, on, rc);
+		st.landmarks.addAll(marks);
+		return st;
+	}
+
+	private static double sq(double v) { return v * v; }
+
+	/** Min-heap on (key, index), ties by index (like Python's tuple heap). */
+	static final class Heap {
+		final double[] k;
+		final int[] v;
+		int size;
+
+		Heap(int cap) { k = new double[cap + 1]; v = new int[cap + 1]; }
+
+		boolean less(int a, int b) { return k[a] < k[b] || (k[a] == k[b] && v[a] < v[b]); }
+
+		void swap(int a, int b) {
+			double t = k[a]; k[a] = k[b]; k[b] = t;
+			int u = v[a]; v[a] = v[b]; v[b] = u;
+		}
+
+		void push(double key, int val) {
+			int i = size++;
+			k[i] = key; v[i] = val;
+			while (i > 0) {
+				int p = (i - 1) >> 1;
+				if (!less(i, p)) break;
+				swap(i, p); i = p;
+			}
+		}
+
+		double topKey() { return k[0]; }
+
+		int pop() {
+			int r = v[0];
+			size--;
+			k[0] = k[size]; v[0] = v[size];
+			int i = 0;
+			while (true) {
+				int l = 2 * i + 1, rr = l + 1, m = i;
+				if (l < size && less(l, m)) m = l;
+				if (rr < size && less(rr, m)) m = rr;
+				if (m == i) break;
+				swap(i, m); i = m;
+			}
+			return r;
+		}
+	}
+
+	static ContinentGuide finish(Stage1 s, int[] ground) {
+		Grid g = s.g;
+		int n = g.n;
+		int[] rc = s.rc;
+		int m = rc.length;
+		// ground along the river, smoothed: the 30th percentile within 400 blocks (one noise dip must not drop a whole river)
+		double[] tc = new double[n];
+		Arrays.fill(tc, 1e9);
+		{
+			int rad = (int) Math.ceil(LEVEL_RADIUS / g.c);
+			int[] where = new int[n];
+			Arrays.fill(where, -1);
+			for (int k = 0; k < m; k++) where[rc[k]] = k;
+			double[] buf = new double[(2 * rad + 1) * (2 * rad + 1)];
+			for (int k = 0; k < m; k++) {
+				int i = rc[k], zz = i / g.nx, xx = i % g.nx, c = 0;
+				for (int dz = -rad; dz <= rad; dz++)
+					for (int dx = -rad; dx <= rad; dx++) {
+						int z2 = zz + dz, x2 = xx + dx;
+						if (z2 < 0 || z2 >= g.nz || x2 < 0 || x2 >= g.nx) continue;
+						int j = z2 * g.nx + x2, q = where[j];
+						if (q < 0) continue;
+						if (Math.hypot(dx * g.c, dz * g.c) > LEVEL_RADIUS) continue;
+						buf[c++] = ground[q];
+					}
+				tc[i] = GuideMath.percentile(buf, c, LEVEL_PCT);
+			}
+		}
+		double[] wc = new double[n], win = new double[n];
+		Arrays.fill(win, 1e9);
+		for (int k = s.orderLen - 1; k >= 0; k--) {          // upstream first: never rising downstream
+			int i = s.order[k];
+			if (!s.riv[i]) continue;
+			wc[i] = Math.max(SEA, Math.floor(Math.min(tc[i] - LEVEL_DROP, win[i])));
+			int j = s.down[i];
+			if (j >= 0 && s.riv[j]) win[j] = Math.min(win[j], wc[i]);
+		}
+		int[] kids = new int[n];
+		for (int i : rc) if (s.down[i] >= 0 && s.riv[s.down[i]]) kids[s.down[i]]++;
+
+		Rng rng = s.rng;
+		double[] wx = g.fbm(rng, 1500, 2), wz = g.fbm(rng, 1500, 2);   // meander warp fields: long, gentle bends
+		List<float[]> reaches = new ArrayList<>();   // per reach: x, z, width, level interleaved
+		for (int i : rc) {
+			if (kids[i] == 1) continue;
+			List<Integer> chain = new ArrayList<>();
+			chain.add(i);
+			int j = s.down[i];
+			boolean broke = false;
+			while (j >= 0 && s.riv[j]) {
+				chain.add(j);
+				if (kids[j] != 1) { broke = true; break; }
+				j = s.down[j];
+			}
+			if (!broke && j >= 0) chain.add(j);                 // the mouth: one cell into the sea
+			int cl = chain.size();
+			double[] px = new double[cl], pz = new double[cl];
+			for (int k = 0; k < cl; k++) { px[k] = g.cx(chain.get(k)); pz[k] = g.cz(chain.get(k)); }
+			if (cl >= 5) {                                        // 7-point moving average, ends pinned (reaches meet at confluences)
+				double[] sx = new double[cl], sz = new double[cl];
+				for (int k = 0; k < cl; k++) {
+					double ax = 0, az = 0;
+					for (int q = -3; q <= 3; q++) { int kk = Math.max(0, Math.min(cl - 1, k + q)); ax += px[kk]; az += pz[kk]; }
+					sx[k] = ax / 7; sz[k] = az / 7;
+				}
+				sx[0] = px[0]; sz[0] = pz[0]; sx[cl - 1] = px[cl - 1]; sz[cl - 1] = pz[cl - 1];
+				px = sx; pz = sz;
+			}
+			// sample every ~4 blocks with width and level of the upstream cell of each step
+			List<double[]> pts = new ArrayList<>();
+			for (int k = 0; k + 1 < cl; k++) {
+				int ca = chain.get(k);
+				double len = Math.hypot(px[k + 1] - px[k], pz[k + 1] - pz[k]);
+				int ns = Math.max(2, (int) (len / STEP));
+				double w = W0 + W1 * Math.sqrt(s.acc[ca]);
+				for (int q = (k == 0 ? 0 : 1); q < ns; q++) {
+					double t = (double) q / (ns - 1);
+					pts.add(new double[]{px[k] + (px[k + 1] - px[k]) * t, pz[k] + (pz[k + 1] - pz[k]) * t, w, wc[ca]});
+				}
+			}
+			if (pts.size() < 2) continue;
+			// meanders: offset from smooth fields sampled continuously; amplitude by position only (reaches bend together where they meet)
+			for (double[] p : pts) {
+				double fz = (p[1] - g.z0) / g.c - 0.5, fx = (p[0] - g.x0) / g.c - 0.5;
+				double amp = MEANDER * (1 - smoothstep(30, 60, g.bilinear(s.gel, fz, fx)));
+				double ox = amp * g.bilinear(wx, fz, fx) / MEANDER_FIELD_STD, oz = amp * g.bilinear(wz, fz, fx) / MEANDER_FIELD_STD;
+				double l = Math.hypot(ox, oz);
+				if (l > amp && l > 0) { ox *= amp / l; oz *= amp / l; }
+				p[0] += ox; p[1] += oz;
+			}
+			// re-densify after the bends: no two neighbours more than STEP apart
+			List<double[]> out = new ArrayList<>();
+			out.add(pts.get(0));
+			for (int k = 1; k < pts.size(); k++) {
+				double[] a = pts.get(k - 1), b = pts.get(k);
+				double gap = Math.hypot(b[0] - a[0], b[1] - a[1]);
+				if (gap > STEP) {
+					int ins = (int) Math.ceil(gap / STEP) - 1;
+					for (int q = 1; q <= ins; q++) {
+						double t = (double) q / (ins + 1);
+						out.add(new double[]{a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, b[2], t < 0.5 ? Math.max(a[3], b[3]) : b[3]});
+					}
+				}
+				out.add(b);
+			}
+			float[] r = new float[out.size() * 4];
+			for (int k = 0; k < out.size(); k++) {
+				double[] p = out.get(k);
+				r[4 * k] = (float) p[0]; r[4 * k + 1] = (float) p[1]; r[4 * k + 2] = (float) p[2]; r[4 * k + 3] = (float) p[3];
+			}
+			reaches.add(r);
+		}
+		int total = 0;
+		for (float[] r : reaches) total += r.length / 4;
+		float[] rx = new float[total], rz = new float[total], rw = new float[total], rl = new float[total];
+		int[] reachStart = new int[reaches.size() + 1];
+		int o = 0;
+		for (int k = 0; k < reaches.size(); k++) {
+			float[] r = reaches.get(k);
+			reachStart[k] = o;
+			for (int q = 0; q < r.length / 4; q++, o++) { rx[o] = r[4 * q]; rz[o] = r[4 * q + 1]; rw[o] = r[4 * q + 2]; rl[o] = r[4 * q + 3]; }
+		}
+		reachStart[reaches.size()] = o;
+		return new ContinentGuide(s.seed, s.xs, s.zs, g.x0, g.z0, g.nx, g.nz, (float) g.c, s.dcOut, s.ero, s.vb, s.tb, s.lift, rx, rz, rw, rl, reachStart);
+	}
+}

@@ -27,7 +27,10 @@ public final class ZoneTerrainEvents {
 	@SubscribeEvent(priority = EventPriority.HIGH)
 	public static void onAboutToStart(ServerAboutToStartEvent event) {
 		ZoneTerrain.set(null);
-		boolean packOn = event.getServer().getWorldData().getDataConfiguration().dataPacks().getEnabled().contains(ZoneTerrainSetup.PACK_ID);
+		var enabled = event.getServer().getWorldData().getDataConfiguration().dataPacks().getEnabled();
+		// TERR-2: its continent pack needs the same table
+		boolean packOn = enabled.contains(ZoneTerrainSetup.PACK_ID)
+				|| enabled.contains(com.yourname.radaraddon.worldgen.continent.ContinentTerrainSetup.PACK_ID);
 		if (!packOn) return;
 		CampaignZoneSpec.Spec spec = CampaignZoneSpec.current();
 		if (spec == null) {

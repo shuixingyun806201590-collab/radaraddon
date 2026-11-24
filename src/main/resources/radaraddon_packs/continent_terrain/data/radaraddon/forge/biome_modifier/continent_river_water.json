@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": "radaraddon:continent_river_water",
+  "step": "fluid_springs"
+}

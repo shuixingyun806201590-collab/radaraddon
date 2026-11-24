@@ -1,0 +1,39 @@
+package com.yourname.radaraddon.worldgen.continent;
+
+/**
+ * TERR-2 (card 3.3) gap filler, per column (pure Java; {@link ContinentFillGapsFeature} runs it on the world, the offline bench on
+ * base columns): air gaps of at most {@link #MAX_GAP} blocks whose top lies within {@link #DEPTH} blocks under the surface are
+ * filled with the block under the gap.
+ */
+public final class GapFill {
+	public static final int DEPTH = 20, MAX_GAP = 12;
+
+	private GapFill() {}
+
+	/** One column as the gap filler sees it (the feature reads the world; the offline bench reads a base column). */
+	public interface Column {
+		boolean air(int y);
+		/** Solid, no fluid: a gap over it may be filled with it. */
+		boolean fillable(int y);
+		void copy(int fromY, int toY);
+	}
+
+	/** Fills the gaps of one land column whose top solid block is {@code top}; true when something was filled. */
+	public static boolean fillColumn(Column c, int top, int minY) {
+		boolean any = false;
+		int y = top - 1;
+		while (y >= top - DEPTH && y > minY) {
+			if (!c.air(y)) { y--; continue; }
+			int runTop = y, bottom = y;
+			while (bottom - 1 > minY && runTop - (bottom - 1) < MAX_GAP + 1 && c.air(bottom - 1)) bottom--;
+			int len = runTop - bottom + 1;
+			if (len <= MAX_GAP && c.fillable(bottom - 1)) {
+				for (int yy = bottom; yy <= runTop; yy++) c.copy(bottom - 1, yy);
+				any = true;
+			}
+			y = bottom - 2;
+		}
+		return any;
+	}
+
+}
