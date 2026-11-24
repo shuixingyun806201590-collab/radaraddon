@@ -231,6 +231,15 @@ public final class CrewSightRules {
         return ageTicks <= (on ? THIRD_HOLD : THIRD_FRESH);           // negative: the server's time sync set the clock back - fresh
     }
 
+    /**
+     * User 11-24 (third person: "未对准不用文字说明，两个圈没重合一看就知道"): a reason worth a word on the bottom line - not
+     * none, laying (the two marks show it) or reloading / autoloading (the centre circle shows it).
+     */
+    public static boolean thirdReasonShown(int reason) {
+        return reason != CrewGunRules.R_NONE && reason != CrewGunRules.R_LAYING && reason != CrewGunRules.R_RELOADING
+                && reason != CrewGunRules.R_AUTOLOAD;
+    }
+
     /** The barrel ring counts as on the centre cross within this many GUI px. */
     public static final double MARK_ON_PX = 2.5;
 

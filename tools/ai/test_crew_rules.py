@@ -903,6 +903,10 @@ public class CrewChecks {
     ok(CrewSightRules.thirdFresh(0, false) && CrewSightRules.thirdFresh(20, false) && !CrewSightRules.thirdFresh(21, false)
             && CrewSightRules.thirdFresh(60, true) && CrewSightRules.thirdFresh(100, true) && !CrewSightRules.thirdFresh(101, true) && CrewSightRules.thirdFresh(-3, true) && CrewSightRules.thirdFresh(-3, false),
             "third person: 20 ticks of status to start, held 100 once on (a lagging server does not drop the camera)");
+    ok(!CrewSightRules.thirdReasonShown(CrewGunRules.R_NONE) && !CrewSightRules.thirdReasonShown(CrewGunRules.R_LAYING)
+            && !CrewSightRules.thirdReasonShown(CrewGunRules.R_RELOADING) && !CrewSightRules.thirdReasonShown(CrewGunRules.R_AUTOLOAD)
+            && CrewSightRules.thirdReasonShown(CrewGunRules.R_REACH) && CrewSightRules.thirdReasonShown(CrewGunRules.R_NO_AMMO),
+            "third person: no word for laying / reloading (the marks show them); other reasons on the bottom line");
     // user 11-24: War Thunder's two marks - the barrel ring on the centre cross, and pinned to the edge when off screen
     ok(CrewSightRules.markOn(320, 180, 320, 180) && CrewSightRules.markOn(322, 181, 320, 180) && !CrewSightRules.markOn(324, 180, 320, 180) && !CrewSightRules.markOn(320, 183, 320, 180)
             && !CrewSightRules.markOn(Double.NaN, 180, 320, 180), "third marks: the barrel ring is on the cross within 2.5 px");
@@ -1648,6 +1652,7 @@ MUTATIONS = [
     ("p3t-seat-ignores-controller", "CrewGunRules.java", "        if (ctl >= 0 && ctl < seats.length) return ctl;\n", ""),
     ("p3t-seat-forgets-last", "CrewGunRules.java", "        if (last >= 0 && last < seats.length) return last;\n", ""),
     ("cam-r-third-negative-stale", "CrewSightRules.java", "        return ageTicks <= (on", "        return ageTicks >= 0 && ageTicks <= (on"),
+    ("cam-r-says-laying", "CrewSightRules.java", "reason != CrewGunRules.R_NONE && reason != CrewGunRules.R_LAYING &&", "reason != CrewGunRules.R_NONE &&"),
     ("cam-r-third-no-hold", "CrewSightRules.java", "(on ? THIRD_HOLD : THIRD_FRESH)", "THIRD_FRESH"),
     ("cam-r-mark-on-loose", "CrewSightRules.java", "Math.hypot(px - cx, py - cy) <= MARK_ON_PX", "Math.abs(px - cx) <= MARK_ON_PX"),
     ("cam-r-mark-edge-never-pins", "CrewSightRules.java", "if (!behind && x >= margin", "if (x >= margin"),

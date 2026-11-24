@@ -222,9 +222,12 @@ public final class CrewGunHud {
         }
         Font f = mc.font;
         boolean he = (s.flags & CrewGunStatusPacket.F_HE) != 0;
-        small(g, f, Component.literal((he ? "HE " : "AP ") + (he ? s.he : s.ap)), cx, cy + RETICLE + 5, solid);
-        if (s.reason != CrewGunRules.R_NONE && s.reason != CrewGunRules.R_RELOADING && s.reason != CrewGunRules.R_AUTOLOAD && !ready)
-            small(g, f, Component.translatable("crew.radaraddon.gun_why." + s.reason), cx, cy + RETICLE + 12, solid);
+        // user 11-24 ("不要有字在准星上，特别挡视野"): no text near the marks - one small line at the bottom centre (the hidden
+        // hotbar's place): round and count, and why it would not fire when that is not shown by the marks themselves
+        Component line = Component.literal((he ? "HE " : "AP ") + (he ? s.he : s.ap));
+        if (CrewSightRules.thirdReasonShown(s.reason))
+            line = line.copy().append("   ").append(Component.translatable("crew.radaraddon.gun_why." + s.reason));
+        small(g, f, line, cx, h - BOTTOM, solid);
     }
 
     /** User 11-24: one light colour for third person's marks (solid when ready, a little fainter otherwise) and the unloaded part. */
@@ -246,6 +249,8 @@ public final class CrewGunHud {
     static final int RETICLE = 7, ARC = 11;
     /** User 11-24: the barrel mark's radius; the edge caret's margin (GUI px). */
     static final int MARK = 3, RING = 7;
+    /** User 11-24: the text line's top above the screen's bottom (the hidden hotbar's place), GUI px. */
+    static final int BOTTOM = 14;
 
     /** A thin ring of radius {@code r} at x, y - the first {@code frac} of it, clockwise from the top. */
     static void ring(GuiGraphics g, int x, int y, int r, double frac, int col) {
