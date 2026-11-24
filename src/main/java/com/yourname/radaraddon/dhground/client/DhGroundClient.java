@@ -116,6 +116,9 @@ public final class DhGroundClient {
 		if (e.phase != TickEvent.Phase.END) return;
 		Minecraft mc = Minecraft.getInstance();
 		DhGroundMesh.fallBack();
+		// (FM2-0 bench 11-24: the self-check runs its course mesh on or off (case A: DH only); it was only ticked with the mesh on, so
+		// with it off it never ended and never wrote its file)
+		if (mc.player != null) DhGroundSelfCheck.clientTick(mc);
 		// FAR-MESH (a sample, off by default): this mod's own far surface instead of Distant Horizons' boxes; needs no DH
 		if (mc.level != null && mc.player != null && DhGroundConfig.client() && DhGroundMesh.on()) {
 			if (level != null) drop();
@@ -123,7 +126,6 @@ public final class DhGroundClient {
 			long t0 = System.nanoTime();
 			DhGroundMesh.tick(mc, camera.isInitialized() ? camera.getPosition() : mc.player.position(), t0);
 			DhGroundSelfCheck.tickTime(System.nanoTime() - t0);
-			DhGroundSelfCheck.clientTick(mc);
 			return;
 		}
 		if (!DhGroundMesh.on() && mc.level == null) DhGroundMesh.forget();
