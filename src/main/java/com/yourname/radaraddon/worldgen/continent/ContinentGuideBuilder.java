@@ -316,7 +316,7 @@ public final class ContinentGuideBuilder {
 			mount[i] = clamp(Math.max(Math.max(main[i], coastal[i]), massif), 0, 1);
 		}
 		// ---------------- the landmark range: the end of the island farthest (in angle) from the peninsula and the bay
-		double[] range = new double[n];
+		double[] range = new double[n], rangeSoft = new double[n];
 		{
 			double[] cand = {thetaA, thetaA + Math.PI, thetaA + Math.PI / 2, thetaA - Math.PI / 2};
 			double bestScore = -1, dir = cand[0];
@@ -350,7 +350,8 @@ public final class ContinentGuideBuilder {
 			double[] rough = g.fbm(rng, 1800, 3);
 			for (int i = 0; i < n; i++) {
 				double w = fhalf * (0.8 + 0.4 * (0.5 + 0.5 * rough[i]));
-				range[i] = dc[i] > 0 ? StrictMath.exp(-sq(sq(rw[i] / w))) : 0;   // flat-topped: a broad high core, foothills outside it
+				range[i] = dc[i] > 0 ? StrictMath.exp(-sq(sq(rw[i] / w))) : 0;   // flat-topped: a broad mountain core (erosion, biomes)
+				rangeSoft[i] = dc[i] > 0 ? StrictMath.exp(-sq(rw[i] / w)) : 0;   // gaussian: lift and top slide (gentler flanks)
 			}
 			marks.add(new double[]{2, cx, cz});
 		}
@@ -398,7 +399,7 @@ public final class ContinentGuideBuilder {
 		float[] lift = new float[n];
 		for (int i = 0; i < n; i++)                                // tableland + the ridge and the swells (all in blocks, read by the offset)
 			lift[i] = (float) (TABLE_LIFT * smoothstep(0.35, 0.6, core[i] + 0.15 * plF[i]) * (1 - mount[i])
-					+ HILL_LIFT * main[i] + MASSIF_LIFT * massifA[i] + RANGE_LIFT * smoothstep(0.4, 1.0, range[i]));
+					+ HILL_LIFT * main[i] + MASSIF_LIFT * massifA[i] + RANGE_LIFT * smoothstep(0.4, 1.0, rangeSoft[i]));
 
 		// ---------------- trunk rivers on a guide elevation (tilt to the passive coast + mountains)
 		double[] gelF = g.fbm(rng, 1200, 4);
@@ -478,7 +479,7 @@ public final class ContinentGuideBuilder {
 		float[] dcOut = new float[n];
 		for (int i = 0; i < n; i++) dcOut[i] = (float) (dc[i] + (dc[i] > 300 ? 2500 * range[i] : 0));   // only the landmark range reads further inland
 		float[] slide = new float[n];
-		for (int i = 0; i < n; i++) slide[i] = (float) (RANGE_SLIDE * smoothstep(0.2, 1.0, range[i]));
+		for (int i = 0; i < n; i++) slide[i] = (float) (RANGE_SLIDE * smoothstep(0.2, 1.0, rangeSoft[i]));
 		Stage1 st = new Stage1(seed, xs.clone(), zs.clone(), g, rng, dcOut, ero, vb, tb, lift, slide, gel, acc, land, riv, down, order, on, rc);
 		st.landmarks.addAll(marks);
 		return st;
