@@ -486,7 +486,7 @@ public final class DhGroundMesh {
 		// (cloud shadows, Fable E: 6 blocks a second east, 3.6 south; the place wrapped at the pattern's period, 64 x 3000 blocks;
 		// 16% dark at most, none in rain)
 		double drift = (level.getGameTime() + e.getPartialTick()) / 20.0, period = 64 * 3000.0;
-		float shadow = art && DhGroundConfig.meshArtCloudShadows() ? 0.16f * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
+		float shadow = art && DhGroundConfig.meshArtCloudShadows() ? 0.18f * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
 		shader.safeGetUniform("FarCloud").set((float) (((cam.x + 6 * drift) % period + period) % period), (float) (((cam.z + 3.6 * drift) % period + period) % period), 0f, shadow);
 		// (PL-025 §8 ⑨: the made-up planet's curve, none low down, all from 5000 over the sea)
 		double overSea = cam.y - level.getSeaLevel(), bend = DhGroundConfig.meshCurvature() ? DhGroundMeshSky.smooth(500, 5000, overSea) : 0, planet = DhGroundConfig.meshPlanetKm() * 1000.0;

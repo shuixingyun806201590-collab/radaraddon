@@ -129,7 +129,8 @@ void main() {
         }
         if (FarCloud.w > 0.0) {
             float n = 0.65 * cloudValue(worldXZ / 3000.0) + 0.35 * cloudValue(worldXZ / 1300.0 + vec2(17.0, 5.0));
-            g *= 1.0 - FarCloud.w * smoothstep(0.52, 0.75, n);
+            // (r10: r7's 0.52-0.75 reached full shadow almost nowhere, two octaves rarely go so high: hardly seen)
+            g *= 1.0 - FarCloud.w * smoothstep(0.44, 0.60, n);
         }
         // (round 3, Fable: sunlit near ground warm, the far cold: a little warmth that the air takes away)
         g *= mix(vec3(1.0), vec3(1.07, 1.0, 0.93), T);
