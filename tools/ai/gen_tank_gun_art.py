@@ -164,9 +164,14 @@ FACE_AXES = {"up": ("x", True, "z", True), "down": ("x", True, "z", False), "nor
 def build_atlas(models, mw):
     """Packs one cell per face (size = the face in model px) into tank_gun_breech.png and writes each face's uv."""
     from PIL import Image
+    # v11 (user 11-24 "贴图棱边颜色过深和炮管的纹理完全不一样"): the breech takes the barrel's own steel - cbcms
+    # steel_medium_barrel, its side strip px 0..16 (along the barrel) x 0..8 (across): rows 2..5 are the steel band,
+    # row 0 its edge colour - which is the outline here too (no darker line, no extra bevel ring)
+    barrel = Image.open(mw / "assets/cbcmodernwarfare/textures/block/mediumcannon/steel_medium_barrel.png").convert("RGBA")
     src = Image.open(mw / "assets/cbcmodernwarfare/textures/block/mediumcannon/steel_medium_breech.png").convert("RGBA")
-    dark = src.crop((2, 1, 14, 13))      # plain dark steel, 12 x 12
     stripe = src.crop((30, 16, 41, 25))  # the striped breechblock, 11 x 9
+    edge_c = barrel.getpixel((0, 0))
+    bore_c = barrel.getpixel((20, 2))
     out = Image.new("RGBA", (ATLAS, ATLAS), (0, 0, 0, 0))
     k = ATLAS / 16.0
     x = y = row = 0
@@ -175,40 +180,39 @@ def build_atlas(models, mw):
     def shade(c, f):
         return tuple(max(0, min(255, int(v * f))) for v in c[:3]) + (255,)
 
+    def steel(along, across):
+        """The barrel's steel at a point: varies along the barrel like the barrel does, across it only between its
+        flank and centre tones (a flat face, not a cylinder)."""
+        return barrel.getpixel((along % 16, 2 + across % 4))
+
     def cell(w, h, role, seed, edges=(True, True, True, True), along_v=False):
-        """edges: outline on (u min, u max, v min, v max) of the cell."""
+        """edges: outline on (u min, u max, v min, v max) of the cell; along_v: the face's v runs along the bore."""
         nonlocal x, y, row
         if x + w > ATLAS:
             x, y, row = 0, y + row, 0
         cx, cy = x, y
         x += w
         row = max(row, h)
-        tile = stripe if role == "stripe" else dark
         for j in range(h):
             for i in range(w):
-                # the source steel shades in horizontal bands; on faces whose v runs along the bore, turn it so the
-                # bands run along the barrel as CBC's do (user 11-24 "方向还是错的" - "贴图")
-                if along_v:
-                    c = tile.getpixel(((j + seed * 3) % tile.width, (i + seed) % tile.height))
+                if role == "stripe":
+                    c = stripe.getpixel(((i + seed * 3) % stripe.width, (j + seed) % stripe.height))
+                elif along_v:
+                    c = steel(j + seed * 5, i)
                 else:
-                    c = tile.getpixel(((i + seed * 3) % tile.width, (j + seed) % tile.height))
-                if role == "lit":
-                    c = shade(c, 1.22)
+                    c = steel(i + seed * 5, j)
                 edge = (i == 0 and edges[0]) or (i == w - 1 and edges[1]) or (j == 0 and edges[2]) or (j == h - 1 and edges[3])
-                inner = ((i == 1 and edges[0]) or (i == w - 2 and edges[1]) or (j == 1 and edges[2]) or (j == h - 2 and edges[3])) and not edge
                 if edge:
-                    c = shade(c, 0.45)
-                elif inner and w > 3 and h > 3:
-                    c = shade(c, 1.18)
+                    c = edge_c
                 if role == "chamber":
                     dx, dy = i - (w - 1) / 2, j - (h - 1) / 2
                     r = max(abs(dx), abs(dy))
                     if r < 2.6:
-                        c = (14, 15, 17, 255)                    # the bore
+                        c = bore_c                               # the bore, as dark as the barrel's
                     elif r < 3.6:
-                        c = shade(dark.getpixel((5, 5)), 1.6)    # the bright chamber ring
+                        c = shade(barrel.getpixel((4, 3)), 1.15)  # the chamber ring, the barrel's brightest steel
                     elif r < 4.4:
-                        c = shade(dark.getpixel((5, 5)), 0.5)
+                        c = edge_c
                 out.putpixel((cx + i, cy + j), c)
         return [cx / k, cy / k, (cx + w) / k, (cy + h) / k]
 
