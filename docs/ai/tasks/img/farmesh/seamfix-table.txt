@@ -1,0 +1,18 @@
+# seamcol.py (middle column 639|640 luminance step > 6, share of rows; vs every other column pair): before = slots without borders, after = 5012cde8a slot borders (fm-art14.jar); h150/h400, debug 0, meshArt off
+seam-dbg0: fm_h150_down45_seam-dbg0.png: rows jumping > 6 across columns 639|640: 13.5%; other column pairs, mean 0.1% (largest 0.7%)
+seam-dbg0: fm_h150_level_seam-dbg0.png: rows jumping > 6 across columns 639|640: 25.3%; other column pairs, mean 0.3% (largest 1.2%)
+seam-dbg0: fm_h400_down45_seam-dbg0.png: rows jumping > 6 across columns 639|640: 27.1%; other column pairs, mean 0.2% (largest 3.3%)
+seam-dbg0: fm_h400_level_seam-dbg0.png: rows jumping > 6 across columns 639|640: 15.0%; other column pairs, mean 0.3% (largest 1.7%)
+seamfix-z0: fm_h150_down45_seamfix-z0.png: rows jumping > 6 across columns 639|640: 0.0%; other column pairs, mean 0.1% (largest 0.8%)
+seamfix-z0: fm_h150_level_seamfix-z0.png: rows jumping > 6 across columns 639|640: 0.3%; other column pairs, mean 0.2% (largest 1.5%)
+seamfix-z0: fm_h400_down45_seamfix-z0.png: rows jumping > 6 across columns 639|640: 0.0%; other column pairs, mean 0.1% (largest 1.8%)
+seamfix-z0: fm_h400_level_seamfix-z0.png: rows jumping > 6 across columns 639|640: 0.7%; other column pairs, mean 0.4% (largest 2.6%)
+seam-z32768: fm_h150_down45_seam-z32768.png: rows jumping > 6 across columns 639|640: 97.1%; other column pairs, mean 0.0% (largest 0.0%)
+seam-z32768: fm_h150_level_seam-z32768.png: rows jumping > 6 across columns 639|640: 43.2%; other column pairs, mean 0.0% (largest 0.1%)
+seam-z32768: fm_h400_down45_seam-z32768.png: rows jumping > 6 across columns 639|640: 56.8%; other column pairs, mean 0.0% (largest 0.0%)
+seam-z32768: fm_h400_level_seam-z32768.png: rows jumping > 6 across columns 639|640: 15.6%; other column pairs, mean 0.1% (largest 0.7%)
+seamfix-z32768: fm_h150_down45_seamfix-z32768.png: rows jumping > 6 across columns 639|640: 0.0%; other column pairs, mean 0.0% (largest 0.3%)
+seamfix-z32768: fm_h150_level_seamfix-z32768.png: rows jumping > 6 across columns 639|640: 0.0%; other column pairs, mean 0.0% (largest 0.3%)
+seamfix-z32768: fm_h400_down45_seamfix-z32768.png: rows jumping > 6 across columns 639|640: 0.0%; other column pairs, mean 0.0% (largest 0.0%)
+seamfix-z32768: fm_h400_level_seamfix-z32768.png: rows jumping > 6 across columns 639|640: 0.0%; other column pairs, mean 0.1% (largest 0.6%)
+# note: seamfix-z32768 'h150 down45' was grabbed one frame before the turn (level view, ~1 fps); h400 down45 is the down view

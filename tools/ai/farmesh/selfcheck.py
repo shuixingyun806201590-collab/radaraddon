@@ -221,3 +221,26 @@ try:
     print(exit_line[:600])
 except NameError:
     print('EXIT line missing (the stills run did not finish)')
+
+# --- with a shader pack (optional third run dir: -Dfm.scplan=pack with PACK=on, MESA_DEBUG=1; Fable 11-24)
+if len(sys.argv) > 3:
+    P = sys.argv[3]
+    plog = open(os.path.join(P, 'fm.log')).read().splitlines()
+    out = open(os.path.join(P, 'out.txt'), errors='replace').read().splitlines() if os.path.exists(os.path.join(P, 'out.txt')) else []
+    gl = [l for l in out if 'Mesa: error' in l or 'Mesa: User error' in l]
+    gl_ours = [l for l in gl if 'glBindFramebuffer(non-gen name)' not in l]
+    print()
+    print('With the shader pack (%s): | view | dark %% | pure black %% | mesh | wanted/come/on screen |' % os.path.basename(P.rstrip('/')))
+    print('|---|---|---|---|---|')
+    skips = '-'
+    for i, line in enumerate(plog):
+        m = re.match(r'CHECK (\S+) camera \S+ (\S+) \S+ yaw \S+ pitch (\S+)', line)
+        if not m: continue
+        st = plog[i + 1] if i + 1 < len(plog) else ''
+        sk = re.search(r'(\d+) shadow-pass skips', st)
+        if sk: skips = sk.group(1)
+        pth = os.path.join(P, m.group(1))
+        d = dark_black(pth, float(m.group(3))) if os.path.exists(pth) else (-1, -1)
+        print('| %s | %.3f | %.3f | %s | %s |' % (m.group(1).split('_')[2], d[0], d[1], (grab(r'FAR-MESH (\w+);', st, str) or ('?',))[0], f(grab(r'wanted (\d+): come (\d+), on screen \(live\) (\d+)', st, int), '%d')))
+    print('GL errors (MESA_DEBUG, out.txt): %d, not counting "glBindFramebuffer(non-gen name)" (Distant Horizons after the pack goes off): %d%s' % (len(gl), len(gl_ours), ('; first: ' + gl_ours[0]) if gl_ours else ''))
+    print('shadow-pass skips (status, last): %s; errors/exceptions logged: %s' % (skips, next((l for l in plog if l.startswith('EXIT')), 'EXIT line missing')[:200]))

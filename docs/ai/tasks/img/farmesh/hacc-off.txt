@@ -1,0 +1,65 @@
+== hacc_off: 2883 columns
+  all           
+      mesh-gen        n 2883 mean  -6.7 |mean|  7.6 p95 17.1 max 117.7
+      sample-gen_mid  n 2883 mean  -6.6 |mean|  7.1 p95 14.0 max 101.0
+      mesh-real       n   23 mean  -5.6 |mean|  8.2 p95 25.3 max  27.0
+  all t0        
+      mesh-gen        n  144 mean  -6.2 |mean|  6.7 p95 13.3 max  27.0
+      sample-gen_mid  n  144 mean  -6.3 |mean|  6.4 p95 13.0 max  16.0
+      mesh-real       n   10 mean  -2.2 |mean|  8.1 p95 27.0 max  27.0
+  all t1        
+      mesh-gen        n  736 mean  -6.3 |mean|  7.2 p95 16.0 max  61.9
+      sample-gen_mid  n  736 mean  -6.1 |mean|  6.9 p95 14.0 max  74.0
+      mesh-real       n    9 mean  -6.1 |mean|  6.1 p95 25.3 max  25.3
+  all t2        
+      mesh-gen        n 1972 mean  -6.8 |mean|  7.8 p95 17.7 max 117.7
+      sample-gen_mid  n 1972 mean  -6.8 |mean|  7.2 p95 14.0 max 101.0
+      mesh-real       n    4 mean -13.1 |mean| 13.1 p95 18.3 max  18.3
+  all t3        
+      mesh-gen        n   31 mean  -5.9 |mean|  7.0 p95 17.3 max  20.8
+      sample-gen_mid  n   31 mean  -7.5 |mean|  7.7 p95 13.0 max  22.0
+  coast         
+      mesh-gen        n  961 mean  -6.4 |mean|  7.6 p95 17.7 max  51.1
+      sample-gen_mid  n  961 mean  -6.4 |mean|  6.7 p95 13.0 max  32.0
+      mesh-real       n    8 mean  -1.4 |mean|  8.8 p95 27.0 max  27.0
+  coast t0      
+      mesh-gen        n   72 mean  -6.1 |mean|  6.9 p95 13.3 max  27.0
+      sample-gen_mid  n   72 mean  -6.2 |mean|  6.4 p95 12.0 max  15.0
+      mesh-real       n    8 mean  -1.4 |mean|  8.8 p95 27.0 max  27.0
+  coast t1      
+      mesh-gen        n  232 mean  -6.8 |mean|  7.2 p95 16.4 max  27.2
+      sample-gen_mid  n  232 mean  -6.4 |mean|  6.7 p95 13.0 max  31.0
+  coast t2      
+      mesh-gen        n  626 mean  -6.4 |mean|  7.8 p95 18.3 max  51.1
+      sample-gen_mid  n  626 mean  -6.3 |mean|  6.7 p95 13.0 max  32.0
+  coast t3      
+      mesh-gen        n   31 mean  -5.9 |mean|  7.0 p95 17.3 max  20.8
+      sample-gen_mid  n   31 mean  -7.5 |mean|  7.7 p95 13.0 max  22.0
+  mountain      
+      mesh-gen        n  961 mean  -6.0 |mean|  6.9 p95 15.0 max  61.9
+      sample-gen_mid  n  961 mean  -6.1 |mean|  6.8 p95 14.0 max  74.0
+      mesh-real       n    9 mean  -6.1 |mean|  6.1 p95 25.3 max  25.3
+  mountain t1   
+      mesh-gen        n  288 mean  -5.6 |mean|  7.0 p95 15.2 max  61.9
+      sample-gen_mid  n  288 mean  -5.6 |mean|  7.0 p95 15.0 max  74.0
+      mesh-real       n    9 mean  -6.1 |mean|  6.1 p95 25.3 max  25.3
+  mountain t2   
+      mesh-gen        n  673 mean  -6.2 |mean|  6.9 p95 14.9 max  33.9
+      sample-gen_mid  n  673 mean  -6.3 |mean|  6.7 p95 14.0 max  34.0
+  snow          
+      mesh-gen        n  961 mean  -7.5 |mean|  8.3 p95 18.2 max 117.7
+      sample-gen_mid  n  961 mean  -7.2 |mean|  7.8 p95 16.0 max 101.0
+      mesh-real       n    6 mean -10.6 |mean| 10.6 p95 18.3 max  18.3
+  snow t0       
+      mesh-gen        n   72 mean  -6.3 |mean|  6.4 p95 13.9 max  17.0
+      sample-gen_mid  n   72 mean  -6.3 |mean|  6.4 p95 15.0 max  16.0
+      mesh-real       n    2 mean  -5.6 |mean|  5.6 p95  7.4 max   7.4
+  snow t1       
+      mesh-gen        n  216 mean  -6.8 |mean|  7.3 p95 17.1 max  32.3
+      sample-gen_mid  n  216 mean  -6.4 |mean|  7.1 p95 15.0 max  35.0
+  snow t2       
+      mesh-gen        n  673 mean  -7.9 |mean|  8.7 p95 20.2 max 117.7
+      sample-gen_mid  n  673 mean  -7.6 |mean|  8.2 p95 17.0 max 101.0
+      mesh-real       n    4 mean -13.1 |mean| 13.1 p95 18.3 max  18.3
+  tiles worked out 2883 (101.0 ms each, 35.4 ms of its thread's CPU, failed 0, in the making 0, kept 2883, 0 of them with no ground at all: the bottom of the world is not solid there)
+  its thread's CPU 0.359 / 0.560 / 0.671 (39 samples that tick

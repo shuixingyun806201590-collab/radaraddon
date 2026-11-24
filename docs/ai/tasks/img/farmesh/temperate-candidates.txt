@@ -1,0 +1,15 @@
+score 7.78  camera 4288 192 (ground 74, taiga)  view x 4288..7360 z -1088..1472: highest 156, cold 0%, hot 4%, rivers 40 cells
+  forest 16%, plains 16%, ocean 15%, river 8%, lukewarm_ocean 6%, old_growth_birch_forest 6%, meadow 5%, birch_forest 4%, beach 4%
+score 7.42  camera 3008 -5440 (ground 42, deep_ocean)  view x 3008..6080 z -6720..-4160: highest 154, cold 1%, hot 9%, rivers 52 cells
+  forest 22%, plains 17%, river 10%, ocean 7%, deep_ocean 7%, birch_forest 6%, savanna 5%, old_growth_birch_forest 5%, dark_forest 3%
+score 7.22  camera -2880 -2880 (ground 48, ocean)  view x -2880..192 z -4160..-1600: highest 167, cold 2%, hot 11%, rivers 29 cells
+  forest 18%, plains 14%, ocean 13%, river 6%, sunflower_plains 5%, windswept_hills 5%, dark_forest 5%, birch_forest 4%, swamp 4%
+
+Mountain sites (highest >= 170, cold <= 12% in view; 11-24):
+M1 camera -3264 6592 (peak frozen_peaks 243 at -2240 7104, 27 deg right): forest 16%, plains 13%, ocean 10%, river 6%, grove 6%, snowy_plains 6%; cold 21%, hot 8%
+M3 camera 4544 3264 (beach; peak stony_peaks 193 at 6592 3520, 2 km ahead, 7 deg right): ocean 18%, forest 15%, plains 9%, savanna 9%, deep_ocean 7%, lukewarm_ocean 7%, beach 5%, river 5%; cold 1%, hot 20%  <- chosen
+(within 8 km the only mountains over 170 are frozen/jagged peaks, except M3's stony_peaks)
+
+Fixed cameras from r15 (coordinator 11-24): ice 1000 700 yaw -90; T1 3988 192 yaw -90 (300 west, over the sea);
+M (M1) -5370 5539 yaw -63.43, 3.5 km before the frozen peak 243 at -2240 7104 (ground on the way at most 113). M3 kept for the record.
+M from r17 (coordinator 11-24): -3403 6523 yaw -63.43, 1.3 km before the peak (243 at -2240 7104); the ground under it about 109, so h100 and h100u10 are 100 over it (-Dfm.relbelow=100); plan artcliffm logs the sight line (SIGHT lines).

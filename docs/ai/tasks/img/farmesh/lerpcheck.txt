@@ -1,0 +1,11 @@
+FAR-MESH climate interpolation check (fm-art41d = a389c9dac + bench; meshClimateLerp=true, meshClimateCheck=true; no pack,
+MAXFPS=5, LP_NUM_THREADS=1, meshFinalDensity=false). Status read at each place (cumulative), increments by subtraction.
+
+place          tiles (cum.)   checked (cum.)   agreeing (cum.)   increment agreeing
+ice 1000 700        1719        1242290           772997          772997 / 1242290 = 62.2%
+T1 3988 192         2268        1529795          1009911          236914 /  287505 = 82.4%
+M -3403 6523        (run timed out at 1100 s before the reading; rerun as lerpm, fm-art43d)
+overall (ice+T1)                                                 1009911 / 1529795 = 66.0%   target >= 99%
+
+cost (check on: each sample also asked exactly, so not the lerp's own cost): 17.1 / 16.3 ms CPU a tile;
+lattice asks 172341 (ice), 220121 cumulative. The lerp's own cost: stage7 (check off).

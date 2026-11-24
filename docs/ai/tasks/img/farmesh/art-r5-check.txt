@@ -1,0 +1,12 @@
+FAR-MESH far-view air and colour check (meshArt, Fable 11-24): python3 artcheck.py <run dir>... [-o out.txt]
+shot                                hrow  horizD | saturation by distance bin 0..9 | contrast by bin 0..9 | half/near sat con, horizon/near sat con, step
+fm_sc_h100_art_r4.png                389    634m | 0.72 0.67 0.48 0.02 0.30 0.41 0.38 0.36 0.34 0.33 |  0.1  0.5  7.1  8.5 20.6  2.0  2.2  2.5  5.1  6.7 | half  57% 3062%, horizon  46% 10029%, step 18.7% misses
+fm_sc_h400_art_r4.png                379   8663m | 0.52 0.56 0.06 0.14 0.24 0.25 0.31 0.30 0.29   -  |  6.4  1.9 20.8 29.7 14.5 14.1  3.0  4.0  6.6   -  | half  49% 220%, horizon   -    - , step 15.1% misses
+fm_sc_h400d30_art_r4.png              88   8747m | 0.48 0.55 0.04 0.15 0.25 0.26 0.30 0.29 0.29   -  |  5.8  2.9 17.9 26.5 12.9 13.6  1.7  3.6  5.9   -  | half  54% 233%, horizon   -    - , step 14.0% misses
+fm_sc_h2000_art_r4.png               460   9860m |   -    -  0.19 0.18 0.19 0.35 0.33 0.30 0.23 0.20 |   -    -  17.7 12.3 12.8  1.4  2.6  1.4  8.1  7.7 | half 183%   8%, horizon 107%  43%, step  8.9% misses
+fm_sc_h8000_art_r4.png               542  22299m |   -    -    -    -    -  0.30 0.27 0.25 0.27 0.25 |   -    -    -    -    -   0.9  3.0  9.0  5.3  4.9 | half 100% 100%, horizon  84% 571%, step 11.0% misses
+fm_sc_h100_art_r5.png                389    634m | 0.71 0.65 0.47 0.08 0.29 0.37 0.34 0.31 0.29 0.29 |  0.1  0.5  7.1  8.5 20.6  2.1  2.2  2.6  5.1  6.7 | half  52% 2999%, horizon  41% 9842%, step 22.6% misses
+fm_sc_h400_art_r5.png                397   4560m |   -  0.52 0.55 0.44 0.05 0.07 0.13 0.25 0.26 0.26 |   -   6.1  1.3  9.9 14.3 18.9 38.5 21.6 12.2 14.7 | half  13% 310%, horizon  51% 240%, step 19.6% misses
+fm_sc_h400d30_art_r5.png             110   4635m | 0.47 0.52 0.54 0.40 0.07 0.05 0.16 0.26 0.25 0.26 |  5.4  6.5  1.4 10.8 15.0 14.5 36.7 19.1 10.4 15.4 | half  11% 269%, horizon  56% 285%, step 24.9% misses
+fm_sc_h2000_art_r5.png               461   9763m |   -    -  0.20 0.18 0.18 0.33 0.31 0.29 0.22 0.18 |   -    -  18.0 12.8 12.9  1.3  2.5  1.5  7.8  7.5 | half 163%   7%, horizon  88%  42%, step 10.8% misses
+fm_sc_h8000_art_r5.png               543  22178m |   -    -    -    -    -  0.28 0.26 0.23 0.26 0.23 |   -    -    -    -    -   0.6  3.0  8.9  5.3  5.4 | half 100% 100%, horizon  83% 869%, step 11.9% misses
