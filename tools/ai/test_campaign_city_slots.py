@@ -97,7 +97,7 @@ def run(mutant=None):
         for name, body in STUB.items():
             p = tmp / Path(name.replace('.', '/') + '.java'); p.parent.mkdir(parents=True, exist_ok=True); p.write_text('package ' + name.rsplit('.', 1)[0] + ';' + body); files.append(p)
         base = ROOT / 'src/main/java/com/yourname/radaraddon/campaign'
-        for n in ('CampaignRoadGround', 'CampaignNatural', 'CampaignRoadJournal', 'CampaignCityWork', 'CampaignCityFelling', 'CampaignCityFellLevel', 'CampaignCityFellWorld', 'CampaignCityData', 'CampaignCityLock'):
+        for n in ('CampaignRoadGround', 'CampaignNatural', 'CampaignRoadJournal', 'CampaignFileWriter', 'CampaignCityWork', 'CampaignCityFelling', 'CampaignCityFellLevel', 'CampaignCityFellWorld', 'CampaignCityData', 'CampaignCityLock'):
             src = (base / (n + '.java')).read_text()
             if mutant and n == 'CampaignCityData':
                 assert MUTANTS[mutant][0] in src, 'mutant ' + mutant + ': its pattern is stale'

@@ -60,6 +60,7 @@ public class StateNamesCheck {
         j.placed.put(p4.asLong(), Block.getId(dirt));                  // nothing recorded before it (prior -1)
         j.dirty = true;
         j.save(l.getServer());
+        CampaignFileWriter.flush();                                     // CAMP-PERF: the write runs on its own thread; a server stop flushes it before any restart
         Block.IDS.add(1, new BlockState(new Block("othermod_a")));
         Block.IDS.add(1, new BlockState(new Block("othermod_b")));
         CampaignRoadJournal k = new CampaignRoadJournal(7);
@@ -78,6 +79,7 @@ public class StateNamesCheck {
         o.load(l);
         boolean read = at(o.prior.get(p1.asLong())) == log && at(o.placed.get(p1.asLong())) == coarse;
         o.save(l.getServer());
+        CampaignFileWriter.flush();
         check(read && version(dir.resolve("zone-8.bin")) == 2, "3 an old file read by its numbers and written anew by name (version " + version(dir.resolve("zone-8.bin")) + ")");
         // 4: a name this game does not know
         try (DataOutputStream out = file(dir.resolve("zone-9.bin"))) {
@@ -116,7 +118,7 @@ def run(mutant=None):
         assert mutant is None or names != (base / 'CampaignStateNames.java').read_text() or journal != (base / 'CampaignRoadJournal.java').read_text(), 'mutant ' + mutant + ' changed nothing'
         for n, text in (('CampaignStateNames', names), ('CampaignRoadJournal', journal)):
             p = tmp / (n + '.java'); p.write_text(text); files.append(p)
-        for n in ('CampaignRoadGround', 'CampaignNatural', 'CampaignCityFelling', 'CampaignCityFellLevel', 'CampaignCityFellWorld', 'CampaignCityWork'):
+        for n in ('CampaignRoadGround', 'CampaignNatural', 'CampaignCityFelling', 'CampaignCityFellLevel', 'CampaignCityFellWorld', 'CampaignCityWork', 'CampaignFileWriter'):
             p = tmp / (n + '.java'); p.write_text((base / (n + '.java')).read_text()); files.append(p)
         p = tmp / 'StateNamesCheck.java'; p.write_text(HARNESS); files.append(p)
         files += sorted((base / 'road').glob('*.java')) + sorted((base / 'city').glob('*.java')) + sorted((base / 'rail').glob('*.java'))
