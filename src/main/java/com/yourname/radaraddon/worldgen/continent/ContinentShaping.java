@@ -26,7 +26,7 @@ public final class ContinentShaping {
 	/** Card 3.2: weirdness kept away from 0 (|w| &gt;= RIDGE_MIN): no vanilla river valleys inside. */
 	public static final double RIDGE_MIN = 0.2;
 	/** Card 3.2: the 3D noise is multiplied by 1 - B3D_CUT on land (0.15 left), faded in over -200..200 blocks of coast distance. */
-	public static final double B3D_CUT = 0.85, LAND_FADE = 200.0;
+	public static final double B3D_CUT = 0.85, LAND_FADE_FROM = -500.0, LAND_FADE_TO = 0.0;   // v2: was -200..200; shore spires up to y175
 	/** Card 3.2: cave entrances lifted to at least this (no mouth at the surface). */
 	public static final double ENTRANCE_SHUT = 1.5;
 	/** Climate: share of the vanilla value kept, and the temperate clamp for dry ground (card 2: -0.12..0.18). */
@@ -123,14 +123,14 @@ public final class ContinentShaping {
 	public static double base3d(double v, double d, double x, double z, ContinentGuide g) {
 		double w = g == null ? 0 : weight(d);
 		if (w <= 0) return v;
-		double k = smoothstep(-LAND_FADE, LAND_FADE, g.coast(x, z)) * w;
+		double k = smoothstep(LAND_FADE_FROM, LAND_FADE_TO, g.coast(x, z)) * w;
 		return v * (1 - B3D_CUT * k);
 	}
 
 	public static double entrances(double v, double d, double x, double z, ContinentGuide g) {
 		double w = g == null ? 0 : weight(d);
 		if (w <= 0) return v;
-		double k = smoothstep(-LAND_FADE, LAND_FADE, g.coast(x, z)) * w;
+		double k = smoothstep(LAND_FADE_FROM, LAND_FADE_TO, g.coast(x, z)) * w;
 		return v + k * Math.max(0, ENTRANCE_SHUT - v);
 	}
 

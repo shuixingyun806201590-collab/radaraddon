@@ -299,6 +299,7 @@ public class ContinentBench {
 	static double[] audit(Map m, ContinentGuide g, String label) {
 		int hot = 0, wind = 0, swamp = 0, peaks = 0, mntIn = 0, mntAll = 0, snowcapN = 0, rangeMax = -64, outMax = -64;
 		List<Integer> outH = new ArrayList<>();
+		int outHigh = 0;
 		List<Integer> hs = new ArrayList<>();
 		List<int[]> ns = new ArrayList<>();   // z, class code
 		int land = 0, pairs = 0, steep = 0, mush = 0, snow = 0, dry = 0, dryHot = 0, max = -64;
@@ -313,7 +314,9 @@ public class ContinentBench {
 			String c = cls(m.b[i]);
 			hs.add((int) m.h[i]);
 			boolean inRange = inRange(x, z);
-			if (inRange) rangeMax = Math.max(rangeMax, m.h[i]); else { outMax = Math.max(outMax, m.h[i]); outH.add((int) m.h[i]); }
+			if (inRange) rangeMax = Math.max(rangeMax, m.h[i]); else {
+				if (m.h[i] > 150 && label.equals("pack") && outHigh++ < 6) out("   HIGH outside the range at %d %d y%d %s: guideEro %.2f lift %.1f coast %.0f", x, z, m.h[i], m.b[i], g.erosion(x, z), g.lift(x, z), g.coast(x, z));
+				outMax = Math.max(outMax, m.h[i]); outH.add((int) m.h[i]); }
 			if (c.equals("mountain") || c.equals("snowcap")) { mntAll++; if (inRange) mntIn++; }
 			if (c.equals("snowcap")) snowcapN++;
 			ns.add(new int[]{z, c.equals("forest") ? 1 : c.equals("plains") ? 2 : 0});
