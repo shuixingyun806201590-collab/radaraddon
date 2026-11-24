@@ -6,7 +6,8 @@ package com.yourname.radaraddon.worldgen.continent;
  * filled with the block under the gap.
  */
 public final class GapFill {
-	public static final int DEPTH = 20, MAX_GAP = 12;
+	/** Card 3.3 start values 20 and 12; MAX_GAP raised to 16 (offline seed 12345: one 6-block ledge over a 13-block gap stayed visible). */
+	public static final int DEPTH = 20, MAX_GAP = 16;
 
 	private GapFill() {}
 

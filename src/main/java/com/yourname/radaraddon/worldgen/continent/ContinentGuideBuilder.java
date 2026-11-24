@@ -36,6 +36,8 @@ public final class ContinentGuideBuilder {
 	static final double MEANDER_FIELD_STD = 0.66;
 	/** River point spacing after the bends (blocks). */
 	public static final double STEP = 4.0;
+	/** Passes of a 1-2-1 average over the bent course (not in guide.py; offline seed 12345 had 7 turns over 90 degrees, card limit 5). */
+	public static final int SMOOTH_PASSES = 4;
 	/** Water level rules (card 2): percentile, radius, drop. */
 	public static final double LEVEL_PCT = 30, LEVEL_RADIUS = 400, LEVEL_DROP = 2, SEA = 63;
 
@@ -528,6 +530,15 @@ public final class ContinentGuideBuilder {
 					}
 				}
 				out.add(b);
+			}
+			// light smoothing of the bent course (ends pinned at the confluences): removes the few kinks over 90 degrees
+			for (int pass = 0; pass < SMOOTH_PASSES; pass++) {
+				double[][] prev = new double[out.size()][];
+				for (int k = 0; k < prev.length; k++) prev[k] = out.get(k).clone();
+				for (int k = 1; k + 1 < prev.length; k++) {
+					out.get(k)[0] = 0.25 * prev[k - 1][0] + 0.5 * prev[k][0] + 0.25 * prev[k + 1][0];
+					out.get(k)[1] = 0.25 * prev[k - 1][1] + 0.5 * prev[k][1] + 0.25 * prev[k + 1][1];
+				}
 			}
 			float[] r = new float[out.size() * 4];
 			for (int k = 0; k < out.size(); k++) {

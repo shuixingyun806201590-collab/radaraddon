@@ -148,7 +148,20 @@ public class ContinentBench {
 			ContinentTerrain.set(g);
 		}
 		if (a.length > 4 && a[4].equals("guideonly")) return;
+		if (a.length > 4 && a[4].equals("probe")) {
+			for (int k = 5; k + 1 < a.length; k += 2) {
+				int x = Integer.parseInt(a[k]), z = Integer.parseInt(a[k + 1]);
+				double[] r = new double[3];
+				boolean has = g.river(x, z, r);
+				NoiseColumn col = Z.gen.getBaseColumn(x, z, H, Z.rs);
+				StringBuilder sb = new StringBuilder();
+				for (int y = Integer.getInteger("probe.top", 75); y >= Integer.getInteger("probe.top", 75) - 40; y--) sb.append(col.getBlock(y).isAir() ? '.' : col.getBlock(y).getFluidState().isEmpty() ? '#' : '~');
+				out("PROBE %d %d river %s rd %.2f w %.2f wl %.1f top %d d %.0f y75..50 %s", x, z, has, r[0], r[1], r[2], Z.top(x, z), TABLE.distance(x, z), sb);
+			}
+			return;
+		}
 		int grid = a.length > 3 ? Integer.parseInt(a[3]) : 40;
+		if (Boolean.getBoolean("bench.quick")) { columns(Z, g, 12000); rivers(Z, g); return; }
 		// ---- outside + no-guide equality, and the full map
 		int fx0 = (int) g.x0, fz0 = (int) g.z0, fnx = (int) (g.nx * g.cell / grid), fnz = (int) (g.nz * g.cell / grid);
 		Map m = map(Z, fx0, fz0, fnx, fnz, grid), mv = map(V, fx0, fz0, fnx, fnz, grid);
@@ -366,7 +379,7 @@ public class ContinentBench {
 		IntStream.range(0, np).parallel().forEach(i -> {
 			double[] r = new double[3];
 			int x = (int) Math.floor(g.pointX(i)), z = (int) Math.floor(g.pointZ(i));
-			if (!g.river(x + 0.5, z + 0.5, r) || r[0] >= r[1] / 2) return;
+			if (!g.river(x, z, r) || r[0] >= r[1] / 2) return;
 			if (TABLE.distance(x, z) >= -ZONE_INNER) return;
 			int wl = (int) Math.max(63, r[2]);
 			chan.incrementAndGet();
@@ -382,8 +395,8 @@ public class ContinentBench {
 					double d = r[1] / 2 + off;
 					int bx = (int) Math.floor(g.pointX(i) + side * px * d), bz = (int) Math.floor(g.pointZ(i) + side * pz * d);
 					double[] r2 = new double[3];
-					if (g.river(bx + 0.5, bz + 0.5, r2) && r2[0] < r2[1] / 2) continue;     // another channel (confluence)
-					if (!g.river(bx + 0.5, bz + 0.5, r2) || r2[0] > r2[1] / 2 + 2.5 || r2[2] <= 63) continue;
+					if (g.river(bx, bz, r2) && r2[0] < r2[1] / 2) continue;     // another channel (confluence)
+					if (!g.river(bx, bz, r2) || r2[0] > r2[1] / 2 + 2.0 || r2[2] <= 63) continue;
 					bankN.incrementAndGet();
 					int bt = G.top(bx, bz);
 					if (bt < (int) r2[2]) { bankLow.incrementAndGet(); if (ex.size() < 12) ex.add("bank " + bx + " " + bz + " top " + bt + " water " + (int) r2[2]); }
