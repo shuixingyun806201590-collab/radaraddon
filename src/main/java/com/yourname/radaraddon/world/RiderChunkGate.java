@@ -314,10 +314,11 @@ public final class RiderChunkGate {
 	}
 
 	/**
-	 * The same, for the chunk (cx, cz) of a world, whoever asks: also when it lies about a player that is carried fast
-	 * (within NEAR chunks). Not only the player's own tick reads the world where the player is: the cat, phantom and
-	 * patrol spawners pick a place by a player, VS drags what stands on a ship and casts rays from it, other mods do
-	 * their own; each such read of a chunk that is not there halted the server just the same (traced in the container).
+	 * The same, for the chunk (cx, cz) of a world: only inside the fast thing's own tick or move (depth), or within
+	 * OWN_NEAR of the thing whose own work is running (ownDepth). Any other reader near a fast player or ship (spawners,
+	 * VS's drag and rays, other mods) is answered as vanilla does: the real chunk, waited for if need be. (Until the
+	 * 0.1.6.8 field crash this also let any reader within NEAR of a fast player through; NEAR, NEAR_SHIP and the fields
+	 * kept for that path may now be unread: see the task card, to be cleaned up.)
 	 */
 	public static boolean open(ServerLevel level, int cx, int cz) {
 		if (Thread.currentThread() != server || strict > 0) return false;
@@ -327,7 +328,7 @@ public final class RiderChunkGate {
 				if (STACK[i] == OWN && Math.abs(cx - OWN_X[i]) <= OWN_NEAR && Math.abs(cz - OWN_Z[i]) <= OWN_NEAR) return true;
 			}
 		}
-		// (0.1.6.8 field crash, integrate / Fable 11-25: the empty stand-in only for the fast thing's own movement and collisions
+		// (0.1.6.8 user field crash 11-25: the empty stand-in only for the fast thing's own movement and collisions
 		// (its own tick, depth / ownDepth above). Every other reader, by a fast player or ship (spawners, VS's drag and rays,
 		// other mods' schedulers: CC:Tweaked read a monitor 9 x 11 chunks away and was given an empty chunk), has vanilla's
 		// answer: the real chunk, waited for if need be. Before this the gate was open to any reader within NEAR of a fast
