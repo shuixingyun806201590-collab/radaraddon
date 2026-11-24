@@ -32,15 +32,56 @@ final class DhGroundPalette {
 		return DhGroundLook.scale(STONE, BRIGHT);
 	}
 
-	/** The ground of a biome: the table's grass or forest (woods), with a little of the biome's own colour. */
+	/**
+	 * The ground of a biome: the table's grass or forest (woods), with a little of the biome's own colour; a snowy, sandy or stony
+	 * biome its own table colour (round 3, Fable: the snow islands of round 1 were the grass of the table, not grey).
+	 */
 	static int ground(DhGroundLook look) {
+		switch (look.material) {
+			case "SNOW": return SNOW;
+			case "SAND": return sand();
+			case "STONE": return stone();
+			default: break;
+		}
 		int to = look.lift > 0 ? FOREST : GRASS;
 		return DhGroundLook.scale(mix(to, look.rgb, BIOME_KEPT), BRIGHT);
 	}
 
-	/** The water by depth band (0 shallow to 3 deep): steel blue, darker with depth. */
-	static int water(int band) {
+	/** The water by depth (0 shallow to 3 deep, fractional: no steps between bands, round 3): steel blue, darker with depth. */
+	static int water(double band) {
 		return DhGroundLook.scale(mix(SHALLOW_SEA, DEEP_SEA, Math.max(0, Math.min(3, band)) / 3.0), BRIGHT);
+	}
+
+	/** Lightness and warmth by place (round 3, Fable: mottled at middle distance): lightness +-LIGHT, warm / cool +-WARM. */
+	static final double LIGHT = 0.12, WARM = 0.06, WOODS_DARK = 0.22;
+
+	/** A land colour varied by its place in the world (blocks): soft patches, woods with darker clumps; snow half as much. */
+	static int varied(int rgb, double wx, double wz, boolean woods, boolean snow) {
+		double k = snow ? 0.5 : 1;
+		double l = 1 + k * LIGHT * noise(wx, wz, 600, 11);
+		if (woods) l *= 1 - WOODS_DARK * Math.max(0, noise(wx, wz, 300, 12));
+		double w = k * WARM * noise(wx, wz, 1500, 13);
+		int r = (int) Math.round(Math.min(255, (rgb >> 16 & 255) * l * (1 + w)));
+		int g = (int) Math.round(Math.min(255, (rgb >> 8 & 255) * l));
+		int b = (int) Math.round(Math.min(255, (rgb & 255) * l * (1 - w)));
+		return r << 16 | g << 8 | b;
+	}
+
+	/** Smooth value noise, -1 to 1, of about `scale` blocks (two octaves). */
+	static double noise(double x, double z, double scale, int seed) {
+		return 0.65 * value(x / scale, z / scale, seed) + 0.35 * value(x / scale * 2.3, z / scale * 2.3, seed + 101);
+	}
+
+	private static double value(double x, double z, int seed) {
+		int ix = (int) Math.floor(x), iz = (int) Math.floor(z);
+		double fx = x - ix, fz = z - iz;
+		fx = fx * fx * (3 - 2 * fx);
+		fz = fz * fz * (3 - 2 * fz);
+		double a = com.yourname.radaraddon.dhground.DhGroundMeshMath.hash(ix + seed * 7919, iz);
+		double b = com.yourname.radaraddon.dhground.DhGroundMeshMath.hash(ix + 1 + seed * 7919, iz);
+		double c = com.yourname.radaraddon.dhground.DhGroundMeshMath.hash(ix + seed * 7919, iz + 1);
+		double d = com.yourname.radaraddon.dhground.DhGroundMeshMath.hash(ix + 1 + seed * 7919, iz + 1);
+		return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
 	}
 
 	static int mix(int a, int b, double t) {

@@ -57,7 +57,7 @@ final class DhGroundMeshSky {
 	}
 
 	/**
-	 * meshArt (Fable 11-24 b): after the mesh, a band from 1 degree under the horizon (`dip` under level) to 1.5 over it, the
+	 * meshArt (Fable 11-24 b): after the mesh, a band from 1.5 degrees under the horizon (`dip` under level) to 5 over it (round 3: brighter than the sky, Fable), the
 	 * haze colour at its foot going clear at its top: no hard line between the ground's end and the sky. Blended, no depth.
 	 */
 	static void hazeBand(Matrix4f pose, Matrix4f projection, double dip, float[] haze) {
@@ -76,7 +76,7 @@ final class DhGroundMeshSky {
 		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 		double h = -Math.toDegrees(dip);
 		ring(bb, pose, 1000f, h - 1.5, h, 2, haze[0], haze[1], haze[2], 0.0f, 1f);
-		ring(bb, pose, 1000f, h, h + 3, 4, haze[0], haze[1], haze[2], 1f, 0f);
+		ring(bb, pose, 1000f, h, h + 5, 6, haze[0], haze[1], haze[2], 1f, 0f);
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();
 		RenderSystem.restoreProjectionMatrix();

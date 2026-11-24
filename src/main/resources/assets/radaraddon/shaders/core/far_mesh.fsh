@@ -89,6 +89,8 @@ void main() {
             vec3 v = normalize(-viewPos);
             g = mix(g, FarHazeColor, pow(1.0 - max(dot(v, normalize(upV)), 0.0), 5.0) * sqrt(1.0 - T));
         }
+        // (round 3, Fable: sunlit near ground warm, the far cold: a little warmth that the air takes away)
+        g *= mix(vec3(1.0), vec3(1.04, 1.0, 0.96), T);
         g = g * T + FarHazeColor * (1.0 - T);
         float fe = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
         // (round 2: the edge goes into the fog's own colour, the sky's at the horizon: no step there)

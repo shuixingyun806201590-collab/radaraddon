@@ -116,6 +116,26 @@ public final class DhGroundMeshColours {
 		// (meshArt, Fable 11-24: the restrained palette, DhGroundPalette)
 		boolean art = com.yourname.radaraddon.dhground.DhGroundConfig.meshArt();
 		double sample = (double) t.cell() / DhGroundColours.SUB, wx0 = (double) t.tx * t.size(), wz0 = (double) t.tz * t.size();
+		// (round 3, Fable: the sea's depth bands were contour lines; the band a soft average of the samples about, within the tile)
+		double[] depth = art ? new double[side * side] : null;
+		if (art) {
+			int[] bands = new int[side * side];
+			for (int i = 0; i < side * side; i++) {
+				int k = t.colours != null ? DhGroundColours.kind(t.colours[i]) : DhGroundColours.GROUND;
+				bands[i] = k >= DhGroundColours.WATER ? k - DhGroundColours.WATER : 0;
+			}
+			for (int a = 0; a < side; a++) for (int b = 0; b < side; b++) {
+				double sum = 0;
+				int n = 0;
+				for (int da = -2; da <= 2; da++) for (int db = -2; db <= 2; db++) {
+					int ia = a + da, ib = b + db;
+					if (ia < 0 || ib < 0 || ia >= side || ib >= side) continue;
+					sum += bands[ia * side + ib];
+					n++;
+				}
+				depth[a * side + b] = sum / n;
+			}
+		}
 		for (int si = 0; si < side; si++) {
 			for (int sj = 0; sj < side; sj++) {
 				int rgb;
@@ -142,10 +162,11 @@ public final class DhGroundMeshColours {
 					case DhGroundColours.GROUND -> rgb = art ? DhGroundPalette.ground(look) : look.lift > 0 ? DhGroundLook.scale(look.rgb, 85) : look.rgb;
 					default -> rgb = BED[band];
 				}
-				int water = art ? DhGroundPalette.water(band) : DhGroundLook.water(look, band * 8 + 4);
+				int water = art ? DhGroundPalette.water(depth[si * side + sj]) : DhGroundLook.water(look, band * 8 + 4);
 				// (flecks, a few per cent lighter or darker by the sample's place in the world)
 				int wx = (int) Math.floor(wx0 + si * sample), wz = (int) Math.floor(wz0 + sj * sample);
 				rgb = DhGroundLook.scale(rgb, (int) Math.round(100 + 6 * DhGroundMeshMath.hash(wx, wz)));
+				if (art && kind < DhGroundColours.WATER) rgb = DhGroundPalette.varied(rgb, wx, wz, kind == DhGroundColours.GROUND && look.lift > 0, kind == DhGroundColours.SNOW || "SNOW".equals(look.material));
 				// (NativeImage is ABGR. The ground's alpha: its baked hill shade, PL-025 §8 ⑦; the water's alpha: what the server
 				// called it, land 255, water 0, for /radar_farmesh debug 3 only)
 				int shade = (int) Math.round(255 * shade(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB));

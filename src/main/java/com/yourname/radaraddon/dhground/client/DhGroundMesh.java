@@ -56,6 +56,9 @@ public final class DhGroundMesh {
 	/** Tiles let go whose colour block waits for their tier's buffer to be replaced (render thread). */
 	private static final Set<Long> RELEASE_LATER = new HashSet<>();
 	private static final float[] HAZE = new float[3];
+	/** meshArt round 3 (Fable): the bright band about the horizon, the fog's colour BAND_WHITE of the way to white. */
+	private static final float[] BAND = new float[3];
+	private static final float BAND_WHITE = 0.22f;
 	/** HAVE's keys, readable from the drawn-tiles thread as they change (Fable 11-23: no copy on the render thread). */
 	private static final Set<Long> HAVE_KEYS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	private static final Map<Long, Long> ASKED = new HashMap<>();
@@ -471,6 +474,7 @@ public final class DhGroundMesh {
 		HAZE[0] = Math.min(1f, (fog[0] + (1 - fog[0]) * 0.08f));
 		HAZE[1] = Math.min(1f, (fog[1] + (1 - fog[1]) * 0.08f));
 		HAZE[2] = Math.min(1f, (fog[2] + (1 - fog[2]) * 0.08f) * 1.05f);
+		for (int i = 0; i < 3; i++) BAND[i] = Math.min(1f, fog[i] + (1 - fog[i]) * BAND_WHITE);
 		shader.safeGetUniform("FarArt").set(art ? 1f : 0f);
 		shader.safeGetUniform("FarHaze").set(hazeL, 1.5f);
 		shader.safeGetUniform("FarHazeColor").set(HAZE[0], HAZE[1], HAZE[2]);
@@ -527,7 +531,7 @@ public final class DhGroundMesh {
 		RenderSystem.setShaderTexture(2, wasTex2);
 		// (meshArt: the horizon no hard line: a band from 1 degree under it (the haze) to 1.5 over it (the sky), over the mesh's
 		// far edge; Fable 11-24 b, ⑨'s band of air taken into it)
-		if (art) DhGroundMeshSky.hazeBand(camView, camProj, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), HAZE);
+		if (art) DhGroundMeshSky.hazeBand(camView, camProj, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), BAND);
 		if (afterPack) {
 			double dip = bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet));
 			DhGroundMeshAfterPack.end(camView, camProj, dip, fog);
