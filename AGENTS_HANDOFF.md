@@ -42,7 +42,7 @@
 - PL-032/Fable：[坦克炮](docs/ai/plans/PL-032-tank-cannon-unitary-20261124.md)待拍板
 
 ## 发布
-- 0.1.6.7 待 Grok 从 `release/0.1.6.7-20261123` 出包：dh_ground 协议 2 双端同 jar；新配置 radaraddon-limb/-zone/-vsr-client.toml；含未编译项（ZONE-1、PA-5、触手等），编译错误报整合会话。
+- 0.1.6.8 待 Grok 从 `release/0.1.6.8-20261124` 出包：先重跑 setup（新 AT）再 reobfJar；双端同 jar（dh_ground 4、bread_mw 3、crew 6）；未编译项多，编译错误报整合会话。
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
 - [构建](AGENTS_DEV_ENV.md)；必须双端同 jar 全退再进。
 - `D:/5-hot352` 禁放主线升协议包；[边界](docs/ai/BOUNDARIES.md)。
