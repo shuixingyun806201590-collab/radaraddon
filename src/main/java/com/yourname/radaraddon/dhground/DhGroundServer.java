@@ -131,7 +131,9 @@ public final class DhGroundServer {
 		}
 		// (DH-B2-P2: the far tier reaches farKm ahead; a range set lower in an older file is not to cut it off)
 		double range = Math.max(DhGroundConfig.range(), Math.max(DhGroundConfig.tierAhead(DhGroundTile.BLOCK_TIERS - 1), DhGroundConfig.meshKm() * 1000.0) + DhGroundTile.size(DhGroundTile.TIERS - 1) * 2);
-		int perSecond = DhGroundConfig.perSecond(), first = DhGroundConfig.laneTiles();
+		// (user 11-24: the mesh's 1200 tiles about a moving player at 60 a second never came near; for the mesh the allowance is at
+		// least 50 a second a tile thread (8 threads: 400), the threads' own pace with 3 ms a tile being some 300 a second each)
+		int perSecond = colours ? Math.max(DhGroundConfig.perSecond(), 50 * DhGroundConfig.threads()) : DhGroundConfig.perSecond(), first = DhGroundConfig.laneTiles();
 		long now = System.nanoTime();
 		for (int k = 0; k < tiles.length; k++) {
 			long key = tiles[k];

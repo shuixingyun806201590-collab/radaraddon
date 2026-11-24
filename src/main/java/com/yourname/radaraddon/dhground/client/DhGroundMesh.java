@@ -495,10 +495,14 @@ public final class DhGroundMesh {
 		// (round 6, Fable A: thicker, sooner: 9.5 km low, the same ratio up as before, 18 km at 8000)
 		// (the far clouds still take a length by the height; the ground's haze is by height in the shader, r10)
 		float hazeL = (float) (9500 + (18000 - 9500) * Math.max(0, Math.min(1, (hazeH - 2000) / 6000)));
-		HAZE[0] = Math.min(1f, (fog[0] + (1 - fog[0]) * 0.12f));
-		HAZE[1] = Math.min(1f, (fog[1] + (1 - fog[1]) * 0.12f));
-		HAZE[2] = Math.min(1f, (fog[2] + (1 - fog[2]) * 0.12f) * 1.05f);
-		for (int i = 0; i < 3; i++) BAND[i] = Math.min(1f, fog[i] + (1 - fog[i]) * BAND_WHITE);
+		// (user 11-24, rain at 706: the horizon white under a grey sky. The haze's whiteness, its blue and the band's whiteness
+		// go with the weather: in full rain or thunder none, the haze and the band the vanilla fog's own colour, never brighter
+		// than the sky's bottom)
+		float dry = 1 - Math.max(level.getRainLevel(e.getPartialTick()), level.getThunderLevel(e.getPartialTick()));
+		HAZE[0] = Math.min(1f, (fog[0] + (1 - fog[0]) * 0.12f * dry));
+		HAZE[1] = Math.min(1f, (fog[1] + (1 - fog[1]) * 0.12f * dry));
+		HAZE[2] = Math.min(1f, (fog[2] + (1 - fog[2]) * 0.12f * dry) * (1 + 0.05f * dry));
+		for (int i = 0; i < 3; i++) BAND[i] = Math.min(1f, fog[i] + (1 - fog[i]) * BAND_WHITE * dry);
 		shader.safeGetUniform("FarArt").set(art ? 1f : 0f);
 		// (round 4: the desaturation sooner from high up: at 2000 m the half way was twice as saturated as near, r2)
 		// (r10: the haze by height, analytic in the shader: 6.5 km long at the sea, its density down by e every 1350 blocks up)
@@ -509,7 +513,7 @@ public final class DhGroundMesh {
 		// 16% dark at most, none in rain)
 		double drift = (level.getGameTime() + e.getPartialTick()) / 20.0, period = 64 * 3000.0;
 		float shadow = art && DhGroundConfig.meshArtCloudShadows() ? 0.18f * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
-		shader.safeGetUniform("FarCloud").set((float) (((cam.x + 6 * drift) % period + period) % period), (float) (((cam.z + 3.6 * drift) % period + period) % period), 0f, shadow);
+		shader.safeGetUniform("FarCloud").set((float) (((cam.x + 6 * drift) % period + period) % period), (float) (((cam.z + 3.6 * drift) % period + period) % period), dry, shadow);
 		// (PL-025 §8 ⑨: the made-up planet's curve, none low down, all from 5000 over the sea)
 		double overSea = cam.y - level.getSeaLevel(), bend = DhGroundConfig.meshCurvature() ? DhGroundMeshSky.smooth(500, 5000, overSea) : 0, planet = DhGroundConfig.meshPlanetKm() * 1000.0;
 		shader.safeGetUniform("FarCurve").set((float) (bend / (2 * planet)));
@@ -531,7 +535,7 @@ public final class DhGroundMesh {
 		if (afterPack) DhGroundMeshAfterPack.light(shader, camView, camProj, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), level, e.getPartialTick(), fog);
 		if (!afterPack && cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk()) drawDisk(e, cam, shader, level);
 		// (⑨: the zenith and the band of air, over the vanilla sky and the disk's edge, under the ground of ours)
-		if (art && DhGroundConfig.meshArtSky() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) DhGroundMeshSky.tint(e.getPoseStack().last().pose(), e.getProjectionMatrix(), bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), fog);
+		if (art && DhGroundConfig.meshArtSky() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) DhGroundMeshSky.tint(e.getPoseStack().last().pose(), e.getProjectionMatrix(), bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), fog, dry);
 		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), art ? HAZE : null);
 		float far = (float) (reach * 1.5), near = 16f;
 		Matrix4f proj = new Matrix4f(camProj);

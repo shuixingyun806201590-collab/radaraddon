@@ -94,9 +94,10 @@ final class DhGroundMeshSky {
 	 * paler low down, a little deeper overhead; `fog` the sky's colour at the horizon (vanilla's fog): weaker the darker the
 	 * sky (night) and the redder (sunrise / sunset: the glow kept). Blended, no depth, the vanilla sky untouched under it.
 	 */
-	static void tint(Matrix4f pose, Matrix4f projection, double dip, float[] fog) {
+	static void tint(Matrix4f pose, Matrix4f projection, double dip, float[] fog, float dry) {
 		float lum = 0.2126f * fog[0] + 0.7152f * fog[1] + 0.0722f * fog[2];
-		float s = (float) (smooth(0.25, 0.6, lum) * (1 - smooth(-0.15, 0.05, fog[0] - fog[2])));
+		// (user 11-24: none in rain or thunder, the sky the vanilla one)
+		float s = (float) (smooth(0.25, 0.6, lum) * (1 - smooth(-0.15, 0.05, fog[0] - fog[2]))) * dry;
 		if (s <= 0.01f) return;
 		float far = 4_000_000f, near = 1f;
 		Matrix4f proj = new Matrix4f(projection);
