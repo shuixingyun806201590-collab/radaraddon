@@ -127,6 +127,10 @@
 ### 6.3 第 7 段未知项的结论
 - `MunitionProbe.readMounted`：现象确认。它只把 `piece.power() > 0` 的药件加进 `chargeSum`，弹丸分支只读重力和阻力，`added_charge_power` 不进；一体弹时 `chargeSum = 0`，退回 `manualFallback`。
 - 存活时间：CBC 大炮弹在 800 格内没有上限问题。各发在 x≈1006 或 1113 处离开，原因为空——是飞出强制加载区（到 x 975）后卸载，没有发现寿命截断。
+- 区块（Fable 审查第 3 条）：
+  - 容器里弹能飞远，靠的是驱动 `setChunkForced` 把场地区块预先加载（卡 4.2 允许），这只是测试手段；同时 CBC 自己的 `projectilesCanChunkload` 也开着，没有关。
+  - 生产上：不登记 `chunkload_weapons.json`，不依赖 CBC 的这个配置；跨未加载区块归 TKG-2（PL-032 9.3，09-03 / 10-24 出过秒级卡顿）。
+  - 给 TKG-2：CBC 5.8.2 的 `CBCCfgMunitions` 默认 `projectilesCanChunkload = true`、`smokeCloudsCanChunkload = true`。开炮时 `fireShot` 末尾调 `RitchiesProjectileLib.queueForceLoad`。
 - 20 格/刻时客户端跳不跳帧、命中会不会漏格：容器是软件渲染看不出来，实机待验。跨未加载区块归 TKG-2。
 
 ### 6.4 实机待验
@@ -136,9 +140,25 @@
 
 ## 7 风险与未知
 - 已知待后续卡处理（本卡只记录现象，不修）：
-  - `firecontrol/MunitionProbe.readMounted` 只累加药包威力，弹丸分支不加 `added_charge_power` → 火控、瞄准镜、第三人称落点环对一体弹会算成初速 0 或回退默认值。执行者顺手确认现象写进第 6 段，修在 TKG-2。
+  - `firecontrol/MunitionProbe.readMounted` 只累加药包威力，弹丸分支不加 `added_charge_power` → 火控、瞄准镜、第三人称落点环对一体弹会算成初速 0 或回退默认值。执行者顺手确认现象写进第 6 段，修在 TKG-5。
   - `campaign/CampaignCbcHits` 对战役载具按弹速扣血（每格/刻 8 点，40–160），20 格/刻每发 160 点，比标准弹多；用户 11-24 已答"打 AI 坦克要有明显血量变化"，所以这是预期，本卡不改，细调在 TKG-3。
   - 装弹机按"弹头 + 药筒"两件走 → TKG-3。
 - 未知：20 格/刻下客户端弹体显示是否跳帧、命中判定是否漏格、CBC 大炮弹的存活时间上限够不够 800 格。实测后写结论。**不要**把本弹加进 `chunkload_weapons.json`，也不要开 CBC 的炮弹强制加载（两者都出过秒级卡顿，见 PL-032 第 9.3 段），跨未加载区块归 TKG-2。
 
 ## 8 审查结论（审查者填）
+Fable（session_01AcTM7QAkfek2GFq23a9QNi）11-24，审 `fe5ae3ed`，只审高风险段：**修后合**。数据改完、复测后不用再送审。
+- 通过：
+  - ① `TankApfsdsProjectile` 继承 `APShotProjectile` + INERT 处理器：现有 CBC 钩子（战役记功、炮塔判穿、命中效果）按父类生效，没有新增同步字段；
+  - ② 扳手 PASS：同意（同 GRP-1 r1-8）。楔块反射进 `CBCBlockPartials` 私有表：同意，只在客户端，失败有日志、退回铸铁楔块，不影响业务路径；
+  - ③ 第 4 段 1、3、4 条证据成立；
+  - ④ `precise_motion` 标签 `replace=false`、只加本弹：同意。`TankGunMaterial` 只在注册 supplier 里首次触碰：对。
+- 必须改：
+  - 1 弹道数据按新卡 3.3 → 已改（`b064b156` / `7002e987`）；
+  - 2 第 4 段 1、2 条按新卡重跑 → 已跑，第 10 轮 6/6，数字见 §6.2；
+  - 3 §6.3 写明区块口径和 CBC 默认值 → 已写。
+- 不挡合并，记入后续卡：
+  - 炮管三种外形 → 本分支已做（`section`），美术定稿仍归 TKG-7；
+  - MunitionProbe 的修复在 TKG-5；
+  - 飞行截图留实机；
+  - 5.8.3edited 的签名待 Grok 编译时核。
+
