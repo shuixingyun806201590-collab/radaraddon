@@ -66,6 +66,7 @@ public final class RpgGameTest {
 	private static Husk za, zb;
 	private static volatile ServerShip shipH, shipJ, shipI, lastShip;
 	private static int lastCount;
+	private static com.yourname.radaraddon.campaign.CampaignUnit guardUnit;
 	private static final List<Integer> broken = new ArrayList<>();
 
 	/** Static VS hull: a wall x0..x1 wide, y Y+y0..Y+y1, z 40..41. */
@@ -479,6 +480,47 @@ public final class RpgGameTest {
 						check(broken.get(40) == 4, "A6 (blocks) HEAT into 5-deep iron takes exactly 4 (budget 24 / iron 6)");
 					});
 					shot("rpg-a4-after");
+					step++;
+				}
+				// ---------------- review r4 guard: a fleet launcher part and a campaign component root are never broken ----------------
+				case 39 -> {
+					srv(() -> {
+						ServerLevel l = level();
+						for (int x = 129; x <= 141; x++) for (int y = Y; y <= Y + 2; y++) l.setBlock(new BlockPos(x, y, 40), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+						l.setBlock(new BlockPos(131, Y + 1, 40), RpgTestBlocks.FLEET_PART.get().defaultBlockState(), 3);
+						l.setBlock(new BlockPos(139, Y + 1, 40), Blocks.IRON_BLOCK.defaultBlockState(), 3);
+						guardUnit = new com.yourname.radaraddon.campaign.CampaignUnit(com.yourname.radaraddon.campaign.CampaignKind.SAM, Vec3.atCenterOf(new BlockPos(139, Y + 1, 40)));
+						com.yourname.radaraddon.campaign.CampaignBases.BLOCKS.put(new BlockPos(139, Y + 1, 40), guardUnit);
+					});
+					fired = 0;
+					step++;
+				}
+				case 40 -> {
+					if (System.currentTimeMillis() < fireAt) return;
+					fireAt = System.currentTimeMillis() + 900;
+					final int i = fired;
+					srv(() -> {
+						if (i >= 4) return;
+						double tx = i < 2 ? 131.5 : 139.5;
+						ServerPlayer p = sp();
+						p.teleportTo(level(), tx, Y, 10.5, 0, 0);
+						Vec3 eye = new Vec3(tx, Y + p.getEyeHeight(), 10.5);
+						Vec3 d = new Vec3(tx, Y + 1.5, 40.0).subtract(eye);
+						float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+						p.setYRot(0); p.setXRot(pitch); p.setYHeadRot(0);
+						BreadRpgFire.fire(p, (i % 2) == 0 ? BreadRpgLoad.HEAT : BreadRpgLoad.HE);
+					});
+					if (++fired > 4) step++;
+				}
+				case 41 -> {
+					srv(() -> {
+						ServerLevel l = level();
+						check(l.getBlockState(new BlockPos(131, Y + 1, 40)).is(RpgTestBlocks.FLEET_PART.get()), "r4 guard: fleet launcher part hit by HEAT then HE -> still there");
+						check(l.getBlockState(new BlockPos(139, Y + 1, 40)).is(Blocks.IRON_BLOCK) && guardUnit.hp == 100, "r4 guard: campaign component root hit by HEAT then HE -> still there, unit hp 100");
+						int planks = 0;
+						for (int x = 129; x <= 141; x++) for (int y = Y; y <= Y + 2; y++) if (l.getBlockState(new BlockPos(x, y, 40)).is(Blocks.OAK_PLANKS)) planks++;
+						say("r4 guard: plank neighbours left " + planks + " of 37 (HE may take neighbours, HEAT stops at the guarded cell)");
+					});
 					say(f("RPG_TEST done: %d pass, %d fail", pass, fail));
 					finished = true;
 					due = System.currentTimeMillis() + 2000;

@@ -32,6 +32,7 @@ public class RadarAddonMod {
 		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.REGISTRY.register(bus);
 		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds.REGISTRY.register(bus);
 		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes.REGISTRY.register(bus);
+		com.yourname.radaraddon.selftest.RpgTestBlocks.REGISTRY.register(bus);
 		com.yourname.radaraddon.bread.rpg.BreadRpgReloadPacket.register();
 	}
 }
@@ -189,6 +190,44 @@ package com.yourname.radaraddon.destruction;
 public final class WeaponDestructionService { private WeaponDestructionService() {}
 	public static boolean mayAlterSurface(net.minecraft.server.level.ServerLevel l, net.minecraft.core.BlockPos p) {
 		return l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) != null && l.getBlockState(p).getDestroySpeed(l, p) >= 0; } }
+JAVA
+mkdir -p $P/fleet $P/campaign
+cat > $P/selftest/RpgTestBlocks.java <<'JAVA'
+package com.yourname.radaraddon.selftest;
+import net.minecraft.world.level.block.Block;
+import net.minecraftforge.registries.*;
+/** The stand-in fleet part block for the review-r4 guard check. */
+public final class RpgTestBlocks { private RpgTestBlocks() {}
+	public static final DeferredRegister<Block> REGISTRY = DeferredRegister.create(ForgeRegistries.BLOCKS, "radaraddon");
+	public static final RegistryObject<Block> FLEET_PART = REGISTRY.register("rpgtest_fleet_part", com.yourname.radaraddon.fleet.FleetPartBlock::new); }
+JAVA
+cat > $P/fleet/FleetPartBlock.java <<'JAVA'
+package com.yourname.radaraddon.fleet;
+/** Self-test stand-in: a fleet launcher part cell (registered as radaraddon:rpgtest_fleet_part). */
+public class FleetPartBlock extends net.minecraft.world.level.block.Block { public FleetPartBlock() { super(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().strength(2.0F, 6.0F)); } }
+JAVA
+cat > $P/fleet/FleetLauncherBlock.java <<'JAVA'
+package com.yourname.radaraddon.fleet;
+/** Self-test stand-in (type check only). */
+public class FleetLauncherBlock extends net.minecraft.world.level.block.Block { public FleetLauncherBlock() { super(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()); } }
+JAVA
+cat > $P/campaign/CampaignKind.java <<'JAVA'
+package com.yourname.radaraddon.campaign;
+/** Self-test stand-in: a fixed and a mobile kind. */
+public enum CampaignKind { SAM(0), TANK(1); private final double speed; CampaignKind(double s) { speed = s; } public boolean mobile() { return speed > 0; } }
+JAVA
+cat > $P/campaign/CampaignUnit.java <<'JAVA'
+package com.yourname.radaraddon.campaign;
+/** Self-test stand-in: the fields BreadRpgBlockBreak reads, plus hp for the before / after check. */
+public final class CampaignUnit { public final CampaignKind kind; public net.minecraft.world.phys.Vec3 pos; public double hp = 100;
+	public CampaignUnit(CampaignKind k, net.minecraft.world.phys.Vec3 p) { kind = k; pos = p; } }
+JAVA
+cat > $P/campaign/CampaignBases.java <<'JAVA'
+package com.yourname.radaraddon.campaign;
+/** Self-test stand-in: CampaignBases.at over a table the test fills (the real one reads CampaignSavedData node blocks). */
+public final class CampaignBases { private CampaignBases() {}
+	public static final java.util.Map<net.minecraft.core.BlockPos, CampaignUnit> BLOCKS = new java.util.concurrent.ConcurrentHashMap<>();
+	public static CampaignUnit at(net.minecraft.world.level.Level w, net.minecraft.core.BlockPos p) { return BLOCKS.get(p); } }
 JAVA
 cat > $P/BreadMissileVsSafety.java <<'JAVA'
 package com.yourname.radaraddon;
