@@ -47,7 +47,7 @@ public final class ContinentGuideBuilder {
 	/** Card v2 landmark range (user 11-24 "some snowy mountains as landmarks"): at one end of the island, away from the peninsula
 	 *  and the bay; length RANGE_LEN, half width RANGE_HALF (blocks), v1 core erosion, read "further inland" like v1's ranges. */
 	/** Card v2 (user 11-24): the landmark range tops out about y300 (world top 320 unchanged): its core is lifted RANGE_LIFT blocks. */
-	public static final double RANGE_LIFT = 48;
+	public static final double RANGE_LIFT = 60;
 	/** ... and the overworld top slide (vanilla: air from y256) is moved up by RANGE_SLIDE blocks over the range core. */
 	public static final double RANGE_SLIDE = 40;
 	public static final double RANGE_LEN_MIN = 11000, RANGE_LEN_MAX = 14000, RANGE_W_MIN = 3000, RANGE_W_MAX = 4000, RANGE_AT = 0.55;
@@ -345,12 +345,14 @@ public final class ContinentGuideBuilder {
 			double[] crx = new double[nc], crz = new double[nc], crH = new double[nc], crW = new double[nc];
 			double bend = rng.uniform(-0.12, 0.12) * len, bendPh = rng.uniform(0, Math.PI);
 			double[] n1 = noise1d(rng, nc, 11), n2 = noise1d(rng, nc, 5), n3 = noise1d(rng, nc, 7);
+			double n1lo = 1e9, n1hi = -1e9;
+			for (double v : n1) { n1lo = Math.min(n1lo, v); n1hi = Math.max(n1hi, v); }
 			for (int k = 0; k < nc; k++) {
 				double t = (double) k / (nc - 1), u = (t - 0.5) * len;
 				double lateral = bend * StrictMath.sin(Math.PI * t + bendPh) + 0.06 * len * n3[k];
 				crx[k] = cx + ax * u + dx0 * lateral; crz[k] = cz + az * u + dz0 * lateral;
 				double env = smoothstep(0, 0.28, Math.min(t, 1 - t));          // ends lower and narrower
-				crH[k] = env * clamp(0.72 + 0.48 * n1[k], 0.30, 1.0);            // peaks and saddles along the crest
+				crH[k] = env * (0.30 + 0.70 * (n1[k] - n1lo) / Math.max(1e-6, n1hi - n1lo));   // normalized: every range has full peaks and real dips            // peaks and saddles along the crest
 				crW[k] = half * (0.7 + 0.7 * env) * (0.85 + 0.35 * n2[k]);      // width varies along the crest
 			}
 			List<double[]> spurs = new ArrayList<>();                          // {x0, z0, x1, z1, height, width}
@@ -393,7 +395,7 @@ public final class ContinentGuideBuilder {
 		float[] ero = new float[n];
 		for (int i = 0; i < n; i++)                                // 0.38 plains .. HILL_ERO on the ridge crest: rounded hills, no peaks
 			ero[i] = (float) Math.min(0.38 - (0.38 - HILL_ERO) * Math.max(main[i], 0.5 * massifA[i]) + 0.12 * eroF[i] * (1 - mount[i]),
-					0.38 - 1.30 * smoothstep(0.15, 0.85, range[i]));   // the landmark range: v1 core erosion -0.92 where the crest is strong
+					0.38 - 1.30 * smoothstep(0.10, 0.55, range[i]));   // the landmark range: v1 core erosion -0.92 where the crest is strong
 
 		// ---------------- wind and climate biases (westerlies: wet windward, dry lee)
 		double[] relief = new double[n];
@@ -432,7 +434,7 @@ public final class ContinentGuideBuilder {
 		float[] lift = new float[n];
 		for (int i = 0; i < n; i++)                                // tableland + the ridge and the swells (all in blocks, read by the offset)
 			lift[i] = (float) (TABLE_LIFT * smoothstep(0.35, 0.6, core[i] + 0.15 * plF[i]) * (1 - mount[i])
-					+ HILL_LIFT * main[i] + MASSIF_LIFT * massifA[i] + RANGE_LIFT * Math.pow(smoothstep(0.3, 1.0, rangeSoft[i]), 1.5));
+					+ HILL_LIFT * main[i] + MASSIF_LIFT * massifA[i] + RANGE_LIFT * Math.pow(smoothstep(0.35, 1.0, rangeSoft[i]), 1.3));
 
 		// ---------------- trunk rivers on a guide elevation (tilt to the passive coast + mountains)
 		double[] gelF = g.fbm(rng, 1200, 4);
