@@ -1,4 +1,13 @@
-# TERR-2 大陆引导图：离线原型台
+# TERR-2 大陆引导图：离线台与容器真游戏
+
+## 现行（11-24 实现，调用仓库真类）
+- `ContinentPackGen.java`：从原版 1.20.1 注册表生成 `src/main/resources/radaraddon_packs/continent_terrain`。
+- `ContinentBench.java`：真生成器 + `worldgen/continent`、`worldgen/zone` 真类（重绑注册表持有者模拟数据包）。准备同 TERR-1 台（`mapped-at.jar` + 服务端 jar 的库）。
+  - `all <种子> <输出目录> [格距=40]`：建引导图（时间、内存、确定性）、区外与无区 = 原版、全图审计与出图、3D 列检查（补洞后）、河的全部检查、两块 4 格局部图；写 `poi.txt`（最大落差、平原河、峡湾、山口）。`-Dbench.quick=true` 只跑列检查和河。
+  - `all <种子> <目录> 40 probe x z ...`：打印列；`... view 名 x z ...`：8 格 200×200 局部图；`cmp <种子> <目录> <tsv>`：真游戏列高度对离线。
+- `realgame/`（`.txt` 后缀）：`build.sh`、`run.sh <case> <gen|offgen|verify> <初始包> [fresh|keep] [c2me] [enable-pack]`（`POI=`、`EXTRA=`），驱动 `Terr2RealTest`。数字见卡 §6，坑见 [TK-025](../../../工作经验/tech/TK-025-continent-guide-rivers.md)。
+
+## 11-23 原型（Python 引导图，留作对照）
 
 卡：[TERR-2](../../../docs/ai/tasks/2026-11-24-terr2-continent-guide.md)；对照图：`docs/ai/previews/terr2/`。
 这是城市会话 11-23 的原型，引导图用 Python 算（`guide.py`），生成用真实 1.20.1 生成器（`GuideBench.java`）。TERR-2 执行时把引导图移植成 Java 真类，再让本台调用真类。

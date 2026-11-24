@@ -42,9 +42,16 @@ public final class ZoneTerrainSetup {
 				h.register(new ResourceLocation(RadarAddonMod.MOD_ID, "in_zone"), InZoneCondition.CODEC.codec()));
 	}
 
-	/** JVM switch for offering the pack (default off). */
+	/** JVM switch for offering TERR-1's pack: {@code -Dradaraddon.zoneTerrainPack=terr1} (default off). Since TERR-2 (Fable review
+	 *  11-24 must-do 1) one switch value offers one pack: {@code =true} offers only TERR-2's continent pack, so the two packs (both
+	 *  override continents/erosion/offset) are never offered together. */
 	public static boolean packSwitchOn() {
-		return Boolean.getBoolean(PACK_SWITCH);
+		return "terr1".equals(System.getProperty(PACK_SWITCH));
+	}
+
+	/** {@code -Dradaraddon.zoneTerrainPack=true}: offer TERR-2's continent pack. */
+	public static boolean continentSwitchOn() {
+		return "true".equals(System.getProperty(PACK_SWITCH));
 	}
 
 	public static final String PACK_SWITCH = "radaraddon.zoneTerrainPack";
