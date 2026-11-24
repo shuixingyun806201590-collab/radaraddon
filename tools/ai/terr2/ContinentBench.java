@@ -148,6 +148,13 @@ public class ContinentBench {
 			ContinentTerrain.set(g);
 		}
 		if (a.length > 4 && a[4].equals("guideonly")) return;
+		if (a.length > 4 && a[4].equals("view")) {          // view <name> <x> <z> ...: 200 x 200 samples every 8 blocks, rendered
+			for (int k = 5; k + 2 < a.length; k += 3) {
+				int x = Integer.parseInt(a[k + 1]), z = Integer.parseInt(a[k + 2]);
+				render(map(Z, x - 800, z - 800, 200, 200, 8), g, new File(dir, "view-" + a[k] + ".png"), true);
+			}
+			return;
+		}
 		if (a.length > 4 && a[4].equals("probe")) {
 			for (int k = 5; k + 1 < a.length; k += 2) {
 				int x = Integer.parseInt(a[k]), z = Integer.parseInt(a[k + 1]);

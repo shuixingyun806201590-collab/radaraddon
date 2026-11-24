@@ -24,6 +24,7 @@
 - LIMB-IK2/Claude(session_01AcTM7SGcCL7iRyVM2SJnE9)：[卡](docs/ai/tasks/2026-11-23-limb-ik2-p0.md)掉帧+P0+P1/P2已推；L爬行偶卡；owner limb/*
 - ZONE-1/Claude（session_01AcTM7Q1pPZt42TiAFSQSZb）：[卡](docs/ai/tasks/2026-11-23-zone1-single-zone.md) v3 已推，未编译，运行待验；owner `campaign/CampaignSingleZone`·`CampaignZone*`；共享：区数判断、RadarAddonMod 注册配置
 - SHIPFPS-1/Claude(session_01AcTM7PRsURAnr8n1xqoDeA)：[卡](docs/ai/tasks/2026-11-23-shipfps1-many-ships.md) 船区块剔面，容器20船87.5→71.9ms，运行待验；owner client/embeddium/ShipFaceCull
+- TERR-2：[卡](docs/ai/tasks/2026-11-24-terr2-continent-guide.md)§6 已验待审
 - TERR-1/Claude(session_01AcTM7QrBjxURtU7gYipebz)：`feat/terr1-zone-terrain` 离线过，未合；owner worldgen/zone/*、radaraddon_packs/zone_terrain；共享新 AT+build.gradle 1 行
 - 机械肢 / Claude 履带会话（session_01VW7xkLwPrwWmSVYrcC7vs3）：LIMB-1–14（含新核心 PL-026、触手、控制站/头盔、爬行、14b/14c）已合 integrate，未审，实机待验；limb_drive 协议 7；owner limb/* 与 `vs2/VsFootInducer`；共享只加 `CranePartRenderer`（改时顺手给炮塔测试台补替身）、`CraneRigServo.revert`、`vsr/ShipChunkGrowthResend`。
 - CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1–P3、P3S、P3T A+B、座椅/下车/攀爬修复、炮塔视点、[PL-027](docs/ai/plans/PL-027-crew-autoloader-loader-20261118.md) L1 自动装弹机已合（实机待验）；L2 装填手取消（用户 11-19）；改 crew/* 须 CREW 同意；端口与殉爆统计归 TURRET，转盘归 CREW。
