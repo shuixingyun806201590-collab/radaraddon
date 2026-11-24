@@ -56,6 +56,13 @@ public final class DhGroundMesh {
 	/** Tiles let go whose colour block waits for their tier's buffer to be replaced (render thread). */
 	private static final Set<Long> RELEASE_LATER = new HashSet<>();
 	private static final float[] HAZE = new float[3];
+	/** Seamless LOD 3 (Fable 11-24): when each tile first went live (tenths of a second, wrapped at 32000), and each tier's buffer. */
+	static final java.util.concurrent.ConcurrentHashMap<Long, Integer> FIRST_LIVE = new java.util.concurrent.ConcurrentHashMap<>();
+	private static final int[] LIVE_AT = new int[DhGroundTile.TIERS];
+
+	static int fadeNow() {
+		return (int) ((System.nanoTime() / 100_000_000L) % 32000);
+	}
 	/** meshArt round 3 (Fable): the bright band about the horizon, the fog's colour BAND_WHITE of the way to white. */
 	private static final float[] BAND = new float[3];
 	private static final float BAND_WHITE = 0.75f;
@@ -524,6 +531,7 @@ public final class DhGroundMesh {
 			// (one matrix kept, set anew each tier: no allocation a tier a frame)
 			Matrix4f mv = MV.set(camView).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
 			shader.safeGetUniform("FarOrigin").set((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
+			shader.safeGetUniform("FarFade").set((float) fadeNow(), (float) LIVE_AT[t], (float) DhGroundConfig.meshFadeSeconds());
 			if (DhGroundMeshBuild.debug == 2 && white != null) {
 				RenderSystem.setShaderTexture(0, white.getId());
 				RenderSystem.setShaderTexture(1, white.getId());
@@ -608,7 +616,7 @@ public final class DhGroundMesh {
 
 	/**
 	 * Tier t's band toward tier t + 1 (none for the coarsest drawn): the box its wanted tiles cover (a ring's outside is a square
-	 * of tier t + 1's tiles), an eighth of its ring's reach wide, and the tier t + 1 tiles there are (a copy: read on the filling
+	 * of tier t + 1's tiles), 35% of its ring's width (half its reach) wide (seamless LOD 2, Fable 11-24: was an eighth of the reach), and the tier t + 1 tiles there are (a copy: read on the filling
 	 * thread).
 	 */
 	private static DhGroundMeshBand band(int t, Set<Long> wanted, int from, int top, boolean low, boolean detail, int cells) {
@@ -625,7 +633,7 @@ public final class DhGroundMesh {
 		Map<Long, DhGroundTile> coarse = new HashMap<>();
 		for (DhGroundTile tile : HAVE.values()) if (tile.tier == t + 1) coarse.put(tile.key(), tile);
 		double size = DhGroundTile.size(t);
-		return new DhGroundMeshBand(minX * size, (maxX + 1) * size, minZ * size, (maxZ + 1) * size, DhGroundTile.cell(t) * cells / 8.0, coarse,
+		return new DhGroundMeshBand(minX * size, (maxX + 1) * size, minZ * size, (maxZ + 1) * size, DhGroundTile.cell(t) * cells * 0.175, coarse,
 			low && t + 1 <= from + 2, detail && t + 1 <= from + 1);
 	}
 
@@ -673,7 +681,7 @@ public final class DhGroundMesh {
 				if (bb == null) bb = new BufferBuilder(1 << 16);
 				bb.begin(VertexFormat.Mode.QUADS, DhGroundMeshShader.FORMAT);
 				try {
-					for (int k = part * PART_TILES; k < Math.min(tiles.size(), (part + 1) * PART_TILES); k++) quads += DhGroundMeshBuild.tile(bb, tiles.get(k), ox, oy, oz, flat, detail, byKey::containsKey, band);
+					for (int k = part * PART_TILES; k < Math.min(tiles.size(), (part + 1) * PART_TILES); k++) quads += DhGroundMeshBuild.tile(bb, tiles.get(k), ox, oy, oz, flat, detail, byKey::containsKey, band, FIRST_LIVE.getOrDefault(tiles.get(k).key(), DhGroundMeshBuild.FADE_NEW));
 				} catch (RuntimeException ex) {
 					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be filled", ex);
 				}
@@ -765,6 +773,9 @@ public final class DhGroundMesh {
 					if (came != null) LAT[latN++ % LAT_KEPT] = seen - came;
 				}
 				LIVE_KEYS[t] = nowLive;
+				int liveNow = fadeNow();
+				LIVE_AT[t] = liveNow;
+				for (long k : nowLive) FIRST_LIVE.putIfAbsent(k, liveNow);
 				// (colour blocks of tiles gone from this tier, kept while its old buffer drew them, given back now)
 				for (Iterator<Long> it = RELEASE_LATER.iterator(); it.hasNext(); ) {
 					long k = it.next();

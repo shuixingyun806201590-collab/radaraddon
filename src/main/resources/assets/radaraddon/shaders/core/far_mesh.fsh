@@ -31,6 +31,7 @@ uniform vec3 Ambient;
 uniform vec3 AmbientFloor;
 uniform sampler2D Sampler2;
 out vec4 fragColor;
+in float fadeV;
 uniform float FarDebug;
 // meshArt cloud shadows (Fable 11-24 E, cheap): soft patches of 2-4 km over the ground, drifting; FarCloud.w how dark (0 off)
 uniform vec4 FarCloud;
@@ -48,6 +49,8 @@ void main() {
     // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)
     bool water = vertexColor.a < 0.5;
     float band = water ? vertexColor.a * 2.0 : (vertexColor.a - 0.5) * 2.0;
+    // (seamless LOD 3: a tile just come shows the coarser look first, over into its own)
+    band = max(band, 1.0 - fadeV);
     // ground or water is the shape's alone (Fable 11-23): the ground its ground colour (the sea bed under water), the water's
     // face its water colour; no colour decides the shore
     vec4 texel = water ? texture(Sampler1, texCoord0) : texture(Sampler0, texCoord0);

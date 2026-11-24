@@ -15,7 +15,7 @@ public final class DhGroundConfig {
 	private static final ForgeConfigSpec.ConfigValue<String> MESH_WITH_SHADERS, MESH_SHADER_CLOUDS;
 	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4, MESH_CLIMATE_LERP, MESH_CLIMATE_CHECK;
 	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION, MESH_SHADER_CONTRAST, MESH_SHADER_WARMTH, MESH_SHADER_SUN, MESH_SHADER_SKY, MESH_SHADER_FLOOR;
-	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM;
+	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM, MESH_FADE_SECONDS;
 
 	static {
 		ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -55,6 +55,7 @@ public final class DhGroundConfig {
 		MESH_WITH_SHADERS = b.comment("FAR-MESH with a shader pack in use (Oculus / Iris; PL-025 §8 ②B): off = the boxes Distant Horizons draws stand in (the pack shades them); after = the mesh put into the sky's pixels after the pack's composite (not lit by the pack). Off by default until tried in game.").defineInList("meshWithShaders", "off", java.util.Arrays.asList("off", "after"));
 		MESH_SHADER_CLOUDS = b.comment("FAR-MESH with a shader pack, after: the pack's clouds have no depth. cover = the mesh over them; horizon = only below the horizon; blend = horizon, and where the picture is brighter than the sky the picture kept in proportion (approximate).").defineInList("meshShaderClouds", "blend", java.util.Arrays.asList("cover", "horizon", "blend"));
 		MESH_ART = b.comment("FAR-MESH: the far view with an artist's air (user 11-24, War Thunder's far views): strong aerial perspective from near on (farther, paler and bluer, less colour and contrast), a haze band at the horizon instead of a hard line, a restrained palette, softer colour edges far off, the sea paler at grazing angles. Off: the look before.").define("meshArt", true);
+		MESH_FADE_SECONDS = b.comment("FAR-MESH (user 11-24: coarse then fine must not be seen): a tile just come grows from the coarser surface and colour into its own over this many seconds (0: at once).").defineInRange("meshFadeSeconds", 1.0, 0.0, 5.0);
 		MESH_ART_SKY = b.comment("FAR-MESH meshArt (Fable 11-24 r6): a light grade over the whole sky, drawn over the vanilla sky (which is untouched): bluer-green, less saturated, paler low down, a little deeper overhead; weaker at sunrise / sunset (the glow kept). Only with meshArt, in the overworld, without a shader pack.").define("meshArtSky", true);
 		MESH_ART_CLOUD_SHADOWS = b.comment("FAR-MESH meshArt (Fable 11-24 E): soft shadows of clouds, 2-4 km, drifting slowly, on the far ground (a made-up pattern, not the sky's clouds); none in rain. Only with meshArt, without a shader pack.").define("meshArtCloudShadows", true);
 		MESH_CLOUDS = b.comment("FAR-MESH ⑩: a far cloud layer of our own past vanilla's clouds out to the mesh's edge (a made-up pattern, drifting, gone into the haze far off). Vanilla's clouds untouched. Off by default until tried. Only with meshArt, without a shader pack.").define("meshClouds", false);
@@ -176,6 +177,14 @@ public final class DhGroundConfig {
 
 	public static int meshCloudY() {
 		return of(MESH_CLOUD_Y, 192);
+	}
+
+	public static double meshFadeSeconds() {
+		try {
+			return MESH_FADE_SECONDS.get();
+		} catch (IllegalStateException e) {
+			return 1.0;
+		}
 	}
 
 	public static boolean meshClimateLerp() {

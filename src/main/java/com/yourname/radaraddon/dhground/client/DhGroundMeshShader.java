@@ -14,7 +14,10 @@ import net.minecraftforge.fml.common.Mod;
 public final class DhGroundMeshShader {
 	private static ShaderInstance shader;
 	/** The mesh's vertex format (SP-B: with a normal, for the lighting after a shader pack). */
-	public static final com.mojang.blaze3d.vertex.VertexFormat FORMAT = DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL;
+	/** Position, uv, colour, normal (SP-B), and UV2 (seamless LOD 3, Fable 11-24): the coarser surface less its own height (quarter blocks) and when its tile first went live (tenths of a second, wrapped). */
+	public static final com.mojang.blaze3d.vertex.VertexFormat FORMAT = new com.mojang.blaze3d.vertex.VertexFormat(com.google.common.collect.ImmutableMap.<String, com.mojang.blaze3d.vertex.VertexFormatElement>builder()
+		.put("Position", DefaultVertexFormat.ELEMENT_POSITION).put("UV0", DefaultVertexFormat.ELEMENT_UV0).put("Color", DefaultVertexFormat.ELEMENT_COLOR)
+		.put("Normal", DefaultVertexFormat.ELEMENT_NORMAL).put("Padding", DefaultVertexFormat.ELEMENT_PADDING).put("UV2", DefaultVertexFormat.ELEMENT_UV2).build());
 
 	private DhGroundMeshShader() {
 	}
