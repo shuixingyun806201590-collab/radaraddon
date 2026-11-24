@@ -48,6 +48,8 @@ in float fadeV;
 uniform float FarDebug;
 // meshArt cloud shadows (Fable 11-24 E, cheap): soft patches of 2-4 km over the ground, drifting; FarCloud.w how dark (0 off)
 uniform vec4 FarCloud;
+// (V8: this frame's sunrise / sunset glow, 0 none, by the weather)
+uniform float FarGlow;
 in vec2 worldXZ;
 float cloudHash(vec2 c) {
     c = mod(c, 64.0);
@@ -186,7 +188,8 @@ void main() {
         // (round 3, Fable: sunlit near ground warm, the far cold: a little warmth that the air takes away)
         // (r14: not on snow: it made the snowfields beige)
         // (user 11-24, rain: the sea a purple grey: not on water (blue less blue, red more), and none in rain (FarCloud.z: 1 dry, 0 wet))
-        if (!water) g *= mix(vec3(1.0), vec3(1.07, 1.0, 0.93), T * FarCloud.z * (1.0 - smoothstep(0.55, 0.8, dot(colour, vec3(0.2126, 0.7152, 0.0722)))));
+        // (V8: at sunset the sea warm as the freeze had it, by the glow (FarGlow); otherwise not on water)
+        g *= mix(vec3(1.0), vec3(1.07, 1.0, 0.93), T * (water ? FarGlow : FarCloud.z) * (1.0 - smoothstep(0.55, 0.8, dot(colour, vec3(0.2126, 0.7152, 0.0722)))));
         // (r10, Fable: bright things (snow) the most glaring: from T 0.8 on they go into the haze faster)
         float bright = smoothstep(0.55, 0.8, dot(colour, vec3(0.2126, 0.7152, 0.0722)));
         float Tb = T < 0.8 ? T * mix(1.0, T / 0.8, bright) : T;

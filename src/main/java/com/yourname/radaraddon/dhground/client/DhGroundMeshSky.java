@@ -114,7 +114,9 @@ final class DhGroundMeshSky {
 		int steps = 24;
 		for (int k = 0; k < steps; k++) {
 			double e0 = h + (90 - h) * k / steps, e1 = h + (90 - h) * (k + 1) / steps;
-			float[] c0 = capped(skyGrade(e0), lum), c1 = capped(skyGrade(e1), lum);
+			// (V8: at sunset the freeze's grade, uncapped, by the glow)
+			float g = DhGroundMesh.SUNSET_GLOW;
+			float[] c0 = mixed(capped(skyGrade(e0), lum), skyGrade(e0), g), c1 = mixed(capped(skyGrade(e1), lum), skyGrade(e1), g);
 			for (int a = 0; a < AROUND; a++) {
 				double t0 = 2 * Math.PI * a / AROUND, t1 = 2 * Math.PI * (a + 1) / AROUND;
 				vertex(bb, pose, 1000f, Math.toRadians(e0), t0, c0[0], c0[1], c0[2], c0[3] * s);
@@ -126,6 +128,10 @@ final class DhGroundMeshSky {
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();
 		RenderSystem.restoreProjectionMatrix();
+	}
+
+	static float[] mixed(float[] a, float[] b, float t) {
+		return new float[] {a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t};
 	}
 
 	/** The most a colour of ours over the sky may be, against the vanilla horizon's (fog's) luminance (user 11-24: white at night). */

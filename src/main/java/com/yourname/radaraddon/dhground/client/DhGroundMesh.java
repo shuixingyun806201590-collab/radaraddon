@@ -89,6 +89,15 @@ public final class DhGroundMesh {
 		return t * t * (3 - 2 * t);
 	}
 
+	/** This frame's sunrise / sunset glow (0 none .. 1), by the weather: the sky's own treatment as the freeze had it (V8). */
+	static float SUNSET_GLOW;
+
+	/** The vanilla sky's sunrise / sunset glow strength now (its colour's alpha, 0 none). */
+	private static float sunsetGlow(float partial) {
+		float[] c = level.effects().getSunriseColor(level.getTimeOfDay(partial), partial);
+		return c == null ? 0f : Math.max(0f, Math.min(1f, c[3]));
+	}
+
 	static int fadeNow() {
 		return (int) fadeClock();
 	}
@@ -568,10 +577,17 @@ public final class DhGroundMesh {
 		for (int i = 0; i < 3; i++) BAND[i] = fog[i] * (1 + (BAND_LIFT - 1) * dry);
 		float fogLum = 0.2126f * fog[0] + 0.7152f * fog[1] + 0.0722f * fog[2];
 		float[] hz = DhGroundMeshSky.capped(new float[] {HAZE[0], HAZE[1], HAZE[2], 1}, fogLum), bd = DhGroundMeshSky.capped(new float[] {BAND[0], BAND[1], BAND[2], 1}, fogLum);
+		// (V8, user 11-24 on the freeze's sunset, "done very well": at sunrise and sunset, by the vanilla sky's own glow there
+		// (DimensionSpecialEffects.getSunriseColor's strength) and the weather, the freeze 777191339's band and haze as they were:
+		// the fog's colour 75% / 12% toward white, the haze's blue a little up; the cap and no lift only at noon, night and rain)
+		float glow = sunsetGlow(e.getPartialTick()) * dry;
 		for (int i = 0; i < 3; i++) {
-			HAZE[i] = Math.min(1f, hz[i]);
-			BAND[i] = Math.min(1f, bd[i]);
+			float freezeHaze = Math.min(1f, (fog[i] + (1 - fog[i]) * 0.12f) * (i == 2 ? 1.05f : 1f)), freezeBand = Math.min(1f, fog[i] + (1 - fog[i]) * 0.75f);
+			HAZE[i] = Math.min(1f, hz[i]) + (freezeHaze - Math.min(1f, hz[i])) * glow;
+			BAND[i] = Math.min(1f, bd[i]) + (freezeBand - Math.min(1f, bd[i])) * glow;
 		}
+		SUNSET_GLOW = glow;
+		shader.safeGetUniform("FarGlow").set(glow);
 		shader.safeGetUniform("FarArt").set(art ? 1f : 0f);
 		if (art && DhGroundConfig.meshArtLight()) artLight(shader, e, fog, dry);
 		else shader.safeGetUniform("FarLight").set(0f, 0f, 0f, 0f);
