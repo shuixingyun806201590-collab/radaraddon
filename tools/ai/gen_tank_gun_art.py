@@ -6,7 +6,8 @@ textures used are copied into radaraddon (licence and origin: textures/block/tan
   - barrel, section=sleeve    <- mediumcannon/barrel          (the plain 8 px tube)
   - barrel, section=evacuator <- mediumcannon/recoil_barrel   (10 px: reads as the fume evacuator)
   - barrel, section=muzzle    <- mediumcannon/barrel_flanged  (the stepped muzzle end)
-  - breech (+ _rotated, item) <- mediumcannon/breech, breech_rotated, breech_item (14 px ring, open slot along z)
+  - breech (+ _rotated, item) <- mediumcannon/breech, breech_rotated, breech_item (their 14 px ring, scaled to 10 px
+                                 across and 3/4 long - user 11-24 "炮栓还是太大了"; open slot along z)
   - wedge partial             <- mediumcannon/falling_breech  (slides along model z, the axis CBC's quick-firing
                                  renderer moves its own wedge - so CBC's renderer opens it)
   - round                     <- cartridge_sabot (case + sabot + long rod, 2 blocks long) with every y halved to fit
@@ -57,6 +58,31 @@ def rebind(m, material):
     return m
 
 
+# breech scale (user 11-24 twice: "炮栓太大了"): cbcms's 14 px ring -> 10 px across the bore (x, z about the centre),
+# 3/4 as long along it (y), its front face (y 16) kept against the barrel
+BREECH_XZ = 10.0 / 14.0
+BREECH_Y = 0.75
+BREECH_MODELS = ("block/tank_gun_breech", "block/tank_gun_breech_rotated", "block/tank_gun_breechblock", "item/tank_gun_breech")
+
+
+def scale_breech(m):
+    def xz(v):
+        return round(8 + (v - 8) * BREECH_XZ, 4)
+
+    def y(v):
+        return round(16 - (16 - v) * BREECH_Y, 4)
+
+    for e in m["elements"]:
+        for k in ("from", "to"):
+            e[k] = [xz(e[k][0]), y(e[k][1]), xz(e[k][2])]
+        r = e.get("rotation")
+        if r and "origin" in r:
+            o = r["origin"]
+            r["origin"] = [xz(o[0]), y(o[1]), xz(o[2])]
+    m["credit"] += ", scaled to 10 px across and 3/4 long"
+    return m
+
+
 def round_model(mw):
     m = copy.deepcopy(load(mw, "cartridge_sabot"))
     for e in m["elements"]:
@@ -102,6 +128,8 @@ def main():
     for ours, theirs in TEXTURES.items():
         shutil.copyfile(mw / "assets/cbcmodernwarfare/textures" / theirs, tdir / (ours + ".png"))
     out = {k: rebind(load(mw, src), mat) for k, (src, mat) in MODELS.items()}
+    for k in BREECH_MODELS:
+        out[k] = scale_breech(out[k])
     out["block/tank_apfsds_round"] = round_model(mw)
     out["item/tank_gun_barrel"] = {"parent": "radaraddon:block/tank_gun_barrel_sleeve"}
     out["item/tank_apfsds_round"] = {"parent": "radaraddon:block/tank_apfsds_round"}
