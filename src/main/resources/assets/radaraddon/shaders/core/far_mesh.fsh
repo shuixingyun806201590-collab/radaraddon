@@ -198,7 +198,7 @@ void main() {
             // (water look 11-24, AIRC task 3, "as Distant Horizons' water"): ripples of two sizes (some 9 and 45 blocks) tilt the
             // normal, less and less far off (they average out); the sky at the reflected angle (horizon: the fog's colour, up:
             // FarSkyTop, the vanilla sky's own; none set: the haze) by Fresnel; the sun's (or moon's) glint where it is set
-            // (FarLight.x). Everything times airW: none at the real chunks (vanilla's water has none of it), all from some 3 km.
+            // (always set now). Everything times airW: none at the real chunks (vanilla's water has none of it), all from some 3 km.
             // Brightness only from this frame's fog and sky: never white in rain or at night.
             vec3 up = normalize(upV), east = normalize(mat3(ModelViewMat) * vec3(1.0, 0.0, 0.0)), south = normalize(mat3(ModelViewMat) * vec3(0.0, 0.0, 1.0));
             float rip = 1.0 - smoothstep(300.0, 3000.0, vertexDistance);
@@ -217,7 +217,8 @@ void main() {
             vec3 skyR = mix(FarFogColor.rgb, top, smoothstep(0.0, 0.35, dot(r, up)));
             float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
             g = mix(g, skyR, fresnel * airW);
-            if (FarLight.x > 0.5) {
+            // (the sky session 01225a490: SunDir / SunColour set every frame now (the moon's, weak and cool, at night))
+            {
                 float high = smoothstep(-0.02, 0.12, dot(SunDir, up)), lit = dot(FarWaterLight, vec3(0.2126, 0.7152, 0.0722));
                 g += SunColour * pow(max(dot(n, normalize(SunDir + v)), 0.0), 300.0) * 0.4 * high * FarCloud.z * lit * airW;
             }
