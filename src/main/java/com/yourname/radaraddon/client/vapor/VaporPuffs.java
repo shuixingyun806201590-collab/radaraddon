@@ -42,6 +42,14 @@ final class VaporPuffs {
 	 */
 	private static final byte[] owner = new byte[CAP];
 	static final int SLOTS = 64;
+	/**
+	 * Under a shader pack (user 11-24 BSL recording: the cloud tuned without a pack became a glowing, opaque white ball): BSL
+	 * lights and blooms the vapour, so it is drawn darker, more transparent and with half the puffs (a little larger to keep the
+	 * coverage).
+	 */
+	static final float PACK_BRIGHT = .68f, PACK_ALPHA = .55f, PACK_SIZE = 1.15f;
+	/** Under a pack, red / green relative to blue: BSL lights the vapour with its warm sun, which turned it yellow; vapour stays white. */
+	static final float PACK_R = .84f, PACK_G = .91f;
 	private static final double[][] FRAMES = new double[SLOTS][12];
 	private static final boolean[] FRAME_OK = new boolean[SLOTS];
 	private static int count;
@@ -136,9 +144,10 @@ final class VaporPuffs {
 				if (age < 0 || age >= life[i]) continue;
 				double f = age / life[i];
 				// fade in over the first 8 %, out with the rest (evaporation), grow from size0 to size1
-				double a = alpha[i] * gain * Math.min(1, f / .08) * (1 - f) * (1 - f);
+				if (pack && (i & 1) == 1) continue;
+				double a = alpha[i] * gain * Math.min(1, f / .08) * (1 - f) * (1 - f) * (pack ? PACK_ALPHA : 1);
 				if (a < .004) continue;
-				double s = size0[i] + (size1[i] - size0[i]) * Math.sqrt(f);
+				double s = (size0[i] + (size1[i] - size0[i]) * Math.sqrt(f)) * (pack ? PACK_SIZE : 1);
 				double px = x[i] + vx[i] * age, py = y[i] + vy[i] * age, pz = z[i] + vz[i] * age;
 				float sxi = ex[i], syi = ey[i], szi = ez[i];
 				int o = owner[i];
@@ -157,8 +166,8 @@ final class VaporPuffs {
 				drawn++;
 				if (o >= 0) drawnRiding++;
 				// older vapour a touch greyer: thinner, less light scattered back
-				float l = light[i] * (float) (1 - .12 * f);
-				int r = (int) (246 * l), g = (int) (249 * l), b = Math.min(255, (int) (255 * l));
+				float l = light[i] * (float) (1 - .12 * f) * (pack ? PACK_BRIGHT : 1f);
+				int r = (int) (246 * l * (pack ? PACK_R : 1f)), g = (int) (249 * l * (pack ? PACK_G : 1f)), b = Math.min(255, (int) (255 * l));
 				int al = (int) (255 * Math.min(1, a));
 				double ax, ay, az, bx, by, bz;
 				double d = sxi * fx + syi * fy + szi * fz;

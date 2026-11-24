@@ -573,13 +573,20 @@ public final class VaporClient {
 			RenderSystem.depthMask(false);
 			RenderSystem.disableCull();
 			RenderSystem.setShaderColor(1, 1, 1, 1);
-			RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-			RenderSystem.setShaderTexture(0, NOISE);
-			VaporPreviewMesh mesh = VaporPreviewMesh.begin(MESH.beginWorldTexture(VertexFormat.Mode.QUADS), mat, cam, pack);
+			VaporPreviewMesh mesh;
+			if (pack) {
+				// soft edges by vertex alpha, untextured (the textured path loses them under a pack)
+				RenderSystem.setShader(GameRenderer::getPositionColorShader);
+				mesh = VaporPreviewMesh.beginColour(MESH.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR), mat, cam);
+			} else {
+				RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+				RenderSystem.setShaderTexture(0, NOISE);
+				mesh = VaporPreviewMesh.begin(MESH.beginWorldTexture(VertexFormat.Mode.QUADS), mat, cam, false);
+			}
 			for (VaporAircraft a : AIRCRAFT.values()) {
 				if (!a.visible()) continue;
 				if (cam.distanceTo(new Vec3(a.centre[0], a.centre[1], a.centre[2])) > TIP_RANGE) continue;
-				mesh.light(light(a, partial));
+				mesh.light(light(a, partial) * (pack ? VaporPuffs.PACK_BRIGHT : 1f));
 				for (int side = 0; side < 2; side++) {
 					VaporPart tp = a.tipPart[side];
 					boolean head = a.active && a.state.tip > .02 && tp != null && tp.geometry != null && VaporFrames.frame(tp, true, partial, RF);
