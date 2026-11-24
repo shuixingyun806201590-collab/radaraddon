@@ -151,6 +151,14 @@ void main() {
     // over noon's (FarWaterLight, DhGroundWaterLight; its own fallback the sky's darkness): one value for both, no line at the
     // shore nor at the real chunks)
     vec3 wl = water || FarLandLit > 0.5 ? FarWaterLight / 0.99 : vec3(1.0);
+    // (V8, bench sunset 11-24: by the light map alone the ground at dusk was half the approved freeze's. At sunset (FarGlow) back to
+    // the freeze's light, by the distance past the loaded square's edge: none at the real chunks (as they are lit), all from 1 km on)
+    float edgeW = 1.0;
+    if (FarVanillaSquare.x > 0.0) {
+        vec2 eq = abs(relXZ - FarVanillaSquare.yz);
+        edgeW = smoothstep(0.0, 1024.0, max(eq.x, eq.y) - FarVanillaSquare.x);
+    }
+    wl = mix(wl, vec3(1.0), FarGlow * edgeW);
     vec3 ground = colour * light * ao * wl;
     if (FarArt > 0.5 && FarMode < 0.5) {
         float hc = FarHazeH.x, H = FarHazeH.y, dy = dot(viewPos, normalize(upV));
@@ -161,8 +169,6 @@ void main() {
         // off: on water the air comes in smoothly, none there, all of it from 1 - T = 0.4 (some 3.5 km low down) on)
         float airW = smoothstep(0.02, 0.4, 1.0 - T);
         if (water) T = mix(1.0, T, airW);
-        // (V8: the land at sunset as the approved freeze had it, far off; at the real chunks as they are: by airW)
-        if (!water && FarLandLit > 0.5) wl = mix(wl, vec3(1.0), FarGlow * airW);
         // (softer colour edges far off: a few taps about the texel, wider the farther, Fable's d)
         vec2 px = clamp((1.0 - T) * 1.0, 0.0, 1.0) / vec2(textureSize(Sampler0, 0));
         vec3 soft = water
@@ -235,9 +241,9 @@ void main() {
         // (round 3, Fable: sunlit near ground warm, the far cold: a little warmth that the air takes away)
         // (r14: not on snow: it made the snowfields beige)
         // (user 11-24, rain: the sea a purple grey: not on water (blue less blue, red more), and none in rain (FarCloud.z: 1 dry, 0 wet))
-        // (V8: at sunset the sea warm as the freeze had it, by the glow (FarGlow), from the real chunks' border in (airW, AIRC: the
+        // (V8: at sunset the sea warm as the freeze had it, by the glow (FarGlow), from the real chunks' border in (edgeW, AIRC: the
         // real water does not warm); otherwise not on water)
-        g *= mix(vec3(1.0), vec3(1.07, 1.0, 0.93), T * (water ? FarGlow * airW : FarCloud.z) * (1.0 - smoothstep(0.55, 0.8, dot(colour, vec3(0.2126, 0.7152, 0.0722)))));
+        g *= mix(vec3(1.0), vec3(1.07, 1.0, 0.93), T * (water ? FarGlow * edgeW : FarCloud.z) * (1.0 - smoothstep(0.55, 0.8, dot(colour, vec3(0.2126, 0.7152, 0.0722)))));
         // (r10, Fable: bright things (snow) the most glaring: from T 0.8 on they go into the haze faster)
         float bright = smoothstep(0.55, 0.8, dot(colour, vec3(0.2126, 0.7152, 0.0722)));
         float Tb = T < 0.8 ? T * mix(1.0, T / 0.8, bright) : T;
