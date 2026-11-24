@@ -191,6 +191,7 @@ public final class FmTest {
 		case "clouds3" -> new String[] {"hover 400", "shot h400 0", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
 		case "heightacc" -> new String[] {"goto 1000 700 150", "hacc snow", "goto 3988 192 150", "hacc coast", "goto -2240 7104 300", "hacc mountain", "exit"};
 		case "shore" -> new String[] {"hover 150", "shot shore 0", "shot shored30 30", "exit"};
+		case "stage" -> new String[] {"hover 150", "tilesmade 800", "exit"};
 		case "artup" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
 		// the drawn ground's look against the real blocks (user 11-24: is the white really snow?), and the biomes in the h400 view
 		case "truth" -> new String[] {"flyto 120", "truth", "stones", "far", "peakfly", "truth", "slope", "stones", "peakshot", "exit"};
@@ -737,6 +738,18 @@ public final class FmTest {
 				}
 				next = true;
 			}
+			case "tilesmade" -> {
+				// (coordinator 11-24, the tile CPU by stage) on once the server has worked out N tiles (its status, every 2 s), or WAIT x 3
+				if (t - lastMadeCheck >= 2 || first) {
+					lastMadeCheck = t;
+					java.util.regex.Matcher m = java.util.regex.Pattern.compile("tiles worked out (\\d+)").matcher(server());
+					int made = m.find() ? Integer.parseInt(m.group(1)) : 0;
+					if (made >= Integer.parseInt(p[1]) || t > 3 * WAIT) {
+						say(String.format("TILESMADE %d after %.0f s", made, t));
+						next = true;
+					}
+				}
+			}
 			case "exit" -> {
 				say("  SERVER " + server());
 				say("EXIT errors " + ErrorCount.count() + " " + ErrorCount.FIRST);
@@ -762,6 +775,7 @@ public final class FmTest {
 	 */
 	private static int peakX, peakZ, peakY;
 	private static int isleX, isleZ, isleTop;
+	private static double lastMadeCheck;
 	private static boolean peakShot;
 	private static int cherrySaid;
 	static final java.util.List<int[]> SHOT_POINTS = new java.util.ArrayList<>();
