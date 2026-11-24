@@ -176,6 +176,25 @@ public final class DhGroundConfig {
 		return on(MESH_ART, true);
 	}
 
+	/** Every value of this config, one "path = value" a line (the self-check's; no paths or names in them). */
+	public static String dump() {
+		StringBuilder b = new StringBuilder();
+		try {
+			dump(SPEC.getValues(), "", b);
+		} catch (RuntimeException e) {
+			b.append("(not to be read: ").append(e).append(')');
+		}
+		return b.toString().trim();
+	}
+
+	private static void dump(com.electronwill.nightconfig.core.UnmodifiableConfig c, String at, StringBuilder b) {
+		for (com.electronwill.nightconfig.core.UnmodifiableConfig.Entry e : c.entrySet()) {
+			Object v = e.getValue();
+			if (v instanceof com.electronwill.nightconfig.core.UnmodifiableConfig sub) dump(sub, at + e.getKey() + ".", b);
+			else if (v instanceof ForgeConfigSpec.ConfigValue<?> cv) b.append(at).append(e.getKey()).append(" = ").append(cv.get()).append('\n');
+		}
+	}
+
 	public static boolean meshDhCover() {
 		return on(MESH_DH_COVER, true);
 	}

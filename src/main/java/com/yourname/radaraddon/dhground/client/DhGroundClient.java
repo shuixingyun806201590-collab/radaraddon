@@ -120,7 +120,10 @@ public final class DhGroundClient {
 		if (mc.level != null && mc.player != null && DhGroundConfig.client() && DhGroundMesh.on()) {
 			if (level != null) drop();
 			Camera camera = mc.gameRenderer.getMainCamera();
-			DhGroundMesh.tick(mc, camera.isInitialized() ? camera.getPosition() : mc.player.position(), System.nanoTime());
+			long t0 = System.nanoTime();
+			DhGroundMesh.tick(mc, camera.isInitialized() ? camera.getPosition() : mc.player.position(), t0);
+			DhGroundSelfCheck.tickTime(System.nanoTime() - t0);
+			DhGroundSelfCheck.clientTick(mc);
 			return;
 		}
 		if (!DhGroundMesh.on() && mc.level == null) DhGroundMesh.forget();

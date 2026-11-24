@@ -51,6 +51,11 @@ public final class DhGroundServer {
 	/** When the tiles being tried again this tick were first kept; dropped for being kept too long. */
 	private static final Map<Long, Long> laterSince = new HashMap<>();
 	private static final long[] staleLater = new long[1];
+
+	/** Tiles dropped for being kept too long, so far (the self-check's "dropped"). */
+	public static long staleDropped() {
+		return staleLater[0];
+	}
 	private static long keptForLater, sent, known, overBudget, outOfRange, outOfRangeRiding, noGround, tick;
 	/** DH-B2-P0: worked out, sent, not answered (over the allowance or out of range), a second over the last ten. */
 	private static final DhGroundRate RATE = new DhGroundRate(3);

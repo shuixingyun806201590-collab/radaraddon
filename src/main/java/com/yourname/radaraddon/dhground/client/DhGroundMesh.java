@@ -334,6 +334,17 @@ public final class DhGroundMesh {
 	 * each with its state and its tiles above: W wanted, S split, A asked ever, H had, D drawn, L live. Logged every 2 s while
 	 * there are any (meshHoleLog) and by /radar_farmesh holes.
 	 */
+	/** For the self-check (DhGroundSelfCheck): holes at the last look, coarser-than-wanted now, wanted / come / live. */
+	static int lastHoles;
+
+	static double coarserNow() {
+		return nearNow;
+	}
+
+	static int[] counts() {
+		return new int[] {wanted.size(), wantedCome(), wantedLive()};
+	}
+
 	static String holes(Vec3 cam, boolean always) {
 		Set<Long> above = new HashSet<>();
 		for (long k : drawn) for (long p = DhGroundTile.parent(k); p != DhGroundTile.NONE_KEY && above.add(p); p = DhGroundTile.parent(p)) {
@@ -345,6 +356,7 @@ public final class DhGroundMesh {
 			double d = Math.max(Math.abs(DhGroundTile.centre(DhGroundTile.keyTier(k), DhGroundTile.keyX(k)) - cam.x), Math.abs(DhGroundTile.centre(DhGroundTile.keyTier(k), DhGroundTile.keyZ(k)) - cam.z));
 			bare.add(new long[] {(long) d, k});
 		}
+		lastHoles = bare.size();
 		if (bare.isEmpty() && !always) return "";
 		bare.sort((a, b) -> Long.compare(a[0], b[0]));
 		StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "[DhGround] FAR-MESH holes: %d wanted tiles not on screen (of %d); late answers dropped %d, tiles let go %d; nearest:", bare.size(), wanted.size(), lateDropped, pruned));
@@ -400,6 +412,15 @@ public final class DhGroundMesh {
 
 	@SubscribeEvent
 	public static void onRender(RenderLevelStageEvent e) {
+		long t0 = System.nanoTime();
+		try {
+			render(e);
+		} finally {
+			DhGroundSelfCheck.renderTime(System.nanoTime() - t0, e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY);
+		}
+	}
+
+	private static void render(RenderLevelStageEvent e) {
 		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
 			frames++;
 			com.yourname.radaraddon.dhground.DhGroundMeshMath.curved = DhGroundConfig.meshCornerCurve();
@@ -1025,7 +1046,7 @@ public final class DhGroundMesh {
 	private static Object packInstance;
 
 	/** Is an Oculus / Iris shader pack in use? (by name; not installed: no) */
-	private static boolean shaderPack() {
+	static boolean shaderPack() {
 		try {
 			if (packApi == null) {
 				Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
@@ -1060,6 +1081,17 @@ public final class DhGroundMesh {
 				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH debug " + DhGroundMeshBuild.debug + " (0 off, 1 full light, 2 no texture, 3 ground the server called water (sea bed above the sea) in red)"), false);
 				return 1;
 			})))
+			.then(Commands.literal("selfcheck")
+				.then(Commands.literal("route").executes(c -> {
+					String r = DhGroundSelfCheck.start(true, 0);
+					c.getSource().sendSuccess(() -> Component.literal(r), false);
+					return 1;
+				}))
+				.then(Commands.literal("watch").then(Commands.argument("minutes", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 60)).executes(c -> {
+					String r = DhGroundSelfCheck.start(false, com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "minutes"));
+					c.getSource().sendSuccess(() -> Component.literal(r), false);
+					return 1;
+				}))))
 			.then(Commands.literal("holes").executes(c -> {
 				Vec3 at = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
 				String h = holes(at, true);
