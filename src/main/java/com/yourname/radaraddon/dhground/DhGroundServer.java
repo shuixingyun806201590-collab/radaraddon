@@ -55,6 +55,12 @@ public final class DhGroundServer {
 	/** DH-B2-P0: worked out, sent, not answered (over the allowance or out of range), a second over the last ten. */
 	private static final DhGroundRate RATE = new DhGroundRate(3);
 	private static ExecutorService pool;
+	/**
+	 * Fable 11-24: as many tiles worked out at once as the pool has threads, fewer while the server's ticks run long: the
+	 * tick thread holds back half the permits over 45 ms an average tick and gives them back under 35.
+	 */
+	private static java.util.concurrent.Semaphore gate;
+	private static int poolThreads, heldBack;
 	private static boolean saidFailed;
 
 	private DhGroundServer() {
@@ -231,6 +237,8 @@ public final class DhGroundServer {
 	private static CompletableFuture<DhGroundTile> make(DhGroundWorld world, long key, boolean colours, java.util.Map<Long, CompletableFuture<DhGroundTile>> into) {
 		if (pool == null) {
 			int threads = DhGroundConfig.threads();
+			poolThreads = threads;
+			gate = new java.util.concurrent.Semaphore(threads);
 			AtomicInteger n = new AtomicInteger();
 			pool = Executors.newFixedThreadPool(threads, r -> {
 				Thread t = new Thread(r, "radaraddon-dh-ground-" + n.incrementAndGet());
@@ -245,6 +253,18 @@ public final class DhGroundServer {
 		into.put(key, tile);
 		waiting.incrementAndGet();
 		pool.execute(() -> {
+			gate.acquireUninterruptibly();
+			try {
+				makeNow(world, key, colours, tile);
+			} finally {
+				gate.release();
+			}
+		});
+		return tile;
+	}
+
+	private static void makeNow(DhGroundWorld world, long key, boolean colours, CompletableFuture<DhGroundTile> tile) {
+		{
 			long t0 = System.nanoTime(), c0 = CPU.isCurrentThreadCpuTimeSupported() ? CPU.getCurrentThreadCpuTime() : -1;
 			DhGroundTile t = null;
 			try {
@@ -263,8 +283,19 @@ public final class DhGroundServer {
 				waiting.decrementAndGet();
 				tile.complete(t);
 			}
-		});
-		return tile;
+		}
+	}
+
+	/** Every second: half the permits held back while the server's average tick is over 45 ms, given back under 35. */
+	private static void govern(net.minecraft.server.MinecraftServer server) {
+		if (gate == null || server == null) return;
+		float mspt = server.getAverageTickTime();
+		int half = poolThreads / 2;
+		if (mspt > 45 && heldBack < half && gate.tryAcquire(half - heldBack)) heldBack = half;
+		else if (mspt < 35 && heldBack > 0) {
+			gate.release(heldBack);
+			heldBack = 0;
+		}
 	}
 
 	@SubscribeEvent
@@ -274,6 +305,7 @@ public final class DhGroundServer {
 		DhGroundTruth.tickStart();
 		// (sampled whether anyone asks: "the last 10 s" goes to nothing when nobody does)
 		if (tick % 20 == 0) RATE.sample(System.nanoTime(), made.get(), sent, overBudget + outOfRange);
+		if (tick % 20 == 0) govern(net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer());
 		if (ASKERS.isEmpty()) return;
 		// (tiles kept for later: as many as there is room for, in the order they were asked)
 		for (Map.Entry<ServerPlayer, DhGroundAsker> at : new ArrayList<>(ASKERS.entrySet())) {
@@ -407,6 +439,8 @@ public final class DhGroundServer {
 		RATE.forget();
 		if (pool != null) pool.shutdownNow();
 		pool = null;
+		gate = null;
+		heldBack = 0;
 	}
 
 	@SubscribeEvent
@@ -432,6 +466,7 @@ public final class DhGroundServer {
 			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", r[0], r[1], r[2], n, n == 0 ? 0 : nanos.get() / 1e6 / n, n == 0 ? 0 : cpuNanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, empty.get(), sent, known, keptForLater, laterNow(), staleLater[0], overBudget, outOfRange, outOfRangeRiding, noGround, ASKERS.size())
 			+ (madeAhead > 0 ? "; made ahead of fast mesh clients " + madeAhead : "")
 			+ stages()
+			+ String.format(Locale.ROOT, "; tile threads %d (%d held back while ticks run long); biome cache %d hits, %d misses", poolThreads, heldBack, DhGroundMaker.CACHE_HITS.get(), DhGroundMaker.CACHE_MISSES.get())
 			+ (DhGroundConfig.meshTruth() ? String.format(Locale.ROOT, "; truth (loaded world's tops): read %.3f ms a tick on average, %.3f p99, %.3f at most (%d samples that tick; budget %.1f, %d samples a tick at most); its thread's CPU %.3f / %.3f / %.3f (%d samples that tick; %.0f ns a sample), samples %d, tiles gained %d, sent again %d, left for the next tick %d, kept %d", DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.spentAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.p99() / 1e6, DhGroundTruth.longest / 1e6, DhGroundTruth.longestSamples, DhGroundTruth.BUDGET_NS / 1e6, DhGroundTruth.SAMPLES_TICK, DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.cpuAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.cpuP99() / 1e6, DhGroundTruth.cpuLongest / 1e6, DhGroundTruth.cpuLongestSamples, DhGroundTruth.samples == 0 ? 0 : (double) DhGroundTruth.cpuAll / DhGroundTruth.samples, DhGroundTruth.samples, DhGroundTruth.gained, DhGroundTruth.pushed, DhGroundTruth.deferred, truthKept()) : "")
 			+ (DhGroundMaker.TILES_CHECKED.get() > 0 ? String.format(Locale.ROOT, "; column cache proof: tiles %d checked, %d different; columns %d checked, %d different", DhGroundMaker.TILES_CHECKED.get(), DhGroundMaker.TILES_DIFFERENT.get(), DhGroundMaker.COLUMNS_CHECKED.get(), DhGroundMaker.COLUMNS_DIFFERENT.get()) : "");
 	}

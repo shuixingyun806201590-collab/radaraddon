@@ -248,15 +248,43 @@ public final class DhGroundMaker {
 		return (a + (b - a) * fu) * (1 - fv) + (c + (d - c) * fu) * fv > 0.55;
 	}
 
+	/**
+	 * Fable 11-24 (2 400 biome asks a tile, 15-18 us each): a world's biome asks kept across tiles and tiers, by quart and
+	 * height quart, bounded (2^18 cells, a direct-mapped table: a newer ask takes an older one's cell), lock-free (one long
+	 * a cell: 48 bits of the key's hash, 16 of the biome). From tier 5 up the height asked at is the sea's, the same for
+	 * every such tile (a sample 64 blocks and more: the ground's height hardly changes the biome; more asks met again).
+	 */
+	private static final int CACHE_BITS = 18;
+	private final java.util.concurrent.atomic.AtomicLongArray biomeCache = new java.util.concurrent.atomic.AtomicLongArray(1 << CACHE_BITS);
+	public static final java.util.concurrent.atomic.AtomicLong CACHE_HITS = new java.util.concurrent.atomic.AtomicLong(), CACHE_MISSES = new java.util.concurrent.atomic.AtomicLong();
+
+	private int cachedBiome(int qx, int qy, int qz) {
+		long h = (qx * 0x9E3779B97F4A7C15L) ^ (qz * 0xC2B2AE3D27D4EB4FL) ^ (qy * 0x165667B19E3779F9L);
+		h ^= h >>> 29;
+		h *= 0xBF58476D1CE4E5B9L;
+		h ^= h >>> 32;
+		int at = (int) (h & ((1 << CACHE_BITS) - 1));
+		long tag = h >>> 16 << 16;
+		long cell = biomeCache.get(at);
+		if (cell != 0 && (cell & ~0xFFFFL) == tag) {
+			CACHE_HITS.incrementAndGet();
+			return (int) (cell & 0xFFFF);
+		}
+		CACHE_MISSES.incrementAndGet();
+		int id = biomes.getId(generator.getBiomeSource().getNoiseBiome(qx, qy, qz, climate).value());
+		if (id >= 0 && id < 0xFFFF) biomeCache.lazySet(at, tag | id);
+		return id;
+	}
+
 	/** The biome number at world place (wx, wz) (tile t's cells fx, fz for the height), once a quart. */
 	private int biomeAt(DhGroundTile t, java.util.HashMap<Long, Integer> quarts, double wx, double wz, double fx, double fz, java.util.concurrent.atomic.AtomicLong count) {
 		int x = (int) Math.floor(wx), z = (int) Math.floor(wz);
 		long q = (long) (x >> 2) << 32 | ((z >> 2) & 0xFFFFFFFFL);
 		Integer id = quarts.get(q);
 		if (id == null) {
-			int top = Math.max((int) DhGroundColours.height(t, fx, fz), sea);
+			int top = t.tier >= 5 ? sea : Math.max((int) DhGroundColours.height(t, fx, fz), sea);
 			count.incrementAndGet();
-			id = biomes.getId(generator.getBiomeSource().getNoiseBiome(x >> 2, top >> 2, z >> 2, climate).value());
+			id = cachedBiome(x >> 2, top >> 2, z >> 2);
 			quarts.put(q, id);
 		}
 		return id;
