@@ -1,0 +1,8 @@
+package com.yourname.radaraddon.dhground;
+
+/** The bench's mod (modid radaraddon, as the real dhground classes' event subscribers name it); FmSrvBench does the work. */
+@net.minecraftforge.fml.common.Mod("radaraddon")
+public final class FmBenchMod {
+	public FmBenchMod() {
+	}
+}
