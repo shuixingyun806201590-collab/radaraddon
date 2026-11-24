@@ -1,7 +1,7 @@
 {
-  "parent": "radaraddon:custom/fan_tan_ke_huo_jian_dan_",
+  "parent": "radaraddon:custom/dan_bing_fan_tan_ke_huo_jian_dan_",
   "textures": {
-    "0": "radaraddon:block/fan_tan_ke_huo_jian_dan_",
-    "particle": "radaraddon:item/fan_tan_ke_huo_jian_dan_"
+    "0": "radaraddon:block/dan_bing_fan_tan_ke_huo_jian_dan_",
+    "particle": "radaraddon:item/dan_bing_fan_tan_ke_huo_jian_dan_"
   }
 }

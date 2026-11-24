@@ -1,0 +1,253 @@
+#!/bin/bash
+# BREAD-B2A real-game self-test mod (rpgtest.jar): the real handheld-RPG sources of a checkout plus the stand-ins below,
+# compiled against the GV-RG bench (tools/ai/ground/realgame/setup.sh: fg/cp.txt official names, official2srg.tsrg, VS jars),
+# renamed to SRG. Env: RG (bench dir, default /home/user/rg), SRC (checkout, default this repo).
+set -e
+export LC_ALL=C.UTF-8 LANG=C.UTF-8
+HERE=$(cd "$(dirname "$0")" && pwd)
+SRC=${SRC:-$(cd "$HERE/../../../.." && pwd)}
+RG=${RG:-/home/user/rg}
+J=$SRC/src/main/java/com/yourname/radaraddon
+R=$SRC/src/main/resources/assets/radaraddon
+T=$RG/rpgmod
+rm -rf $T && mkdir -p $T/out $T/jar/META-INF $T/ann/org/jetbrains/annotations
+P=$T/src/com/yourname/radaraddon
+mkdir -p $P/selftest $P/bread/init $P/bread/procedures $P/vs2 $P/destruction $P/item
+cp $HERE/RpgGameTest.java.txt $P/selftest/RpgGameTest.java
+
+# ---- stand-ins -----------------------------------------------------------------------------------------------------------
+cat > $P/RadarAddonMod.java <<'JAVA'
+package com.yourname.radaraddon;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+/** BREAD-B2A self-test stand-in for the mod class: the stand-in registries (real ids) and the real reload message. */
+@Mod(RadarAddonMod.MOD_ID)
+public class RadarAddonMod {
+	public static final String MOD_ID = "radaraddon";
+	public static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
+	public RadarAddonMod() {
+		IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems.REGISTRY.register(bus);
+		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.REGISTRY.register(bus);
+		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds.REGISTRY.register(bus);
+		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes.REGISTRY.register(bus);
+		com.yourname.radaraddon.bread.rpg.BreadRpgReloadPacket.register();
+	}
+}
+JAVA
+cat > $P/bread/MianbaosModernwarfareMod.java <<'JAVA'
+package com.yourname.radaraddon.bread;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.network.NetworkEvent;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.simple.SimpleChannel;
+/** Self-test stand-in: the bread_mw channel as the real class builds it (protocol copied by build.sh from the real file). */
+public final class MianbaosModernwarfareMod {
+	private static final String PROTOCOL_VERSION = "@PROTO@";
+	public static String protocol() { return PROTOCOL_VERSION; }
+	public static final SimpleChannel PACKET_HANDLER = NetworkRegistry.newSimpleChannel(new ResourceLocation("radaraddon", "bread_mw"), () -> PROTOCOL_VERSION, PROTOCOL_VERSION::equals, PROTOCOL_VERSION::equals);
+	private static int messageID = 0;
+	public static <T> void addNetworkMessage(Class<T> type, BiConsumer<T, FriendlyByteBuf> enc, Function<FriendlyByteBuf, T> dec, BiConsumer<T, Supplier<NetworkEvent.Context>> c) {
+		PACKET_HANDLER.registerMessage(messageID++, type, enc, dec, c);
+	}
+	private MianbaosModernwarfareMod() {}
+}
+JAVA
+PROTO=$(grep -o 'PROTOCOL_VERSION = "[0-9]*"' $J/bread/MianbaosModernwarfareMod.java | grep -o '[0-9]*')
+sed -i "s/@PROTO@/$PROTO/" $P/bread/MianbaosModernwarfareMod.java
+# registries: the RPG lines are copied verbatim from the real init classes
+{
+echo 'package com.yourname.radaraddon.bread.init;'
+echo 'import net.minecraft.world.item.Item; import net.minecraftforge.registries.*;'
+echo 'public final class MianbaosModernwarfareModItems { public static final DeferredRegister<Item> REGISTRY = DeferredRegister.create(ForgeRegistries.ITEMS, "radaraddon");'
+grep -E 'PORTABLE_RPG_ITEM|PORTABLEANTITANKROCKET' $J/bread/init/MianbaosModernwarfareModItems.java
+echo '}'
+} > $P/bread/init/MianbaosModernwarfareModItems.java
+{
+echo 'package com.yourname.radaraddon.bread.init;'
+echo 'import net.minecraft.world.entity.*; import net.minecraftforge.registries.*;'
+echo 'public final class MianbaosModernwarfareModEntities { public static final DeferredRegister<EntityType<?>> REGISTRY = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, "radaraddon");'
+grep -A1 -E '^public static final RegistryObject<EntityType<com.yourname.radaraddon.bread.entity.Portableantitankrockettanshe' $J/bread/init/MianbaosModernwarfareModEntities.java | grep -v '^--$'
+echo 'private static <T extends Entity> RegistryObject<EntityType<T>> register(String n, EntityType.Builder<T> b) { return REGISTRY.register(n, () -> b.build(n)); } }'
+} > $P/bread/init/MianbaosModernwarfareModEntities.java
+{
+echo 'package com.yourname.radaraddon.bread.init;'
+echo 'import net.minecraft.resources.ResourceLocation; import net.minecraft.sounds.SoundEvent; import net.minecraftforge.registries.*;'
+echo 'public final class MianbaosModernwarfareModSounds { public static final DeferredRegister<SoundEvent> REGISTRY = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, "radaraddon");'
+grep -E '"(rocket_pod_fire|rocket_pod_fire_far|new_rocket_explode|explode_far_sound)"' $J/bread/init/MianbaosModernwarfareModSounds.java
+echo '}'
+} > $P/bread/init/MianbaosModernwarfareModSounds.java
+{
+echo 'package com.yourname.radaraddon.bread.init;'
+echo 'import net.minecraft.core.particles.*; import net.minecraftforge.registries.*;'
+echo 'public final class MianbaosModernwarfareModParticleTypes { public static final DeferredRegister<ParticleType<?>> REGISTRY = DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, "radaraddon");'
+grep -E ' (ROCKETMISSILETRAIL_3SMALL|NEWSMOKE_2|EXPLOSIONSMALL|SHRAPNELTRAILPARTICLE_2) =' $J/bread/init/MianbaosModernwarfareModParticleTypes.java
+echo '}'
+} > $P/bread/init/MianbaosModernwarfareModParticleTypes.java
+cat > $P/BreadMissileVsSafety.java <<'JAVA'
+package com.yourname.radaraddon;
+/** Self-test stand-in: no launch-ship collisions to forgive here (the rockets are fired from open ground). */
+public final class BreadMissileVsSafety {
+	private BreadMissileVsSafety() {}
+	public static boolean skipLaunchHit(net.minecraft.world.entity.Entity e, net.minecraft.world.phys.HitResult h) { return false; }
+	public static boolean skipLaunchInGround(net.minecraft.world.entity.projectile.AbstractArrow a) { return false; }
+}
+JAVA
+cat > $P/IffRegistry.java <<'JAVA'
+package com.yourname.radaraddon;
+/** Self-test stand-in: no IFF codes. */
+public final class IffRegistry { private IffRegistry() {} public static int get(net.minecraft.server.level.ServerLevel l, long id) { return 0; } }
+JAVA
+cat > $P/item/LaserPointerOps.java <<'JAVA'
+package com.yourname.radaraddon.item;
+/** Self-test stand-in: the launch-IFF NBT key (real value). */
+public final class LaserPointerOps { private LaserPointerOps() {} public static final String NBT_LAUNCH_IFF = "radaraddon_launch_iff"; }
+JAVA
+cat > $P/bread/procedures/RackVsLaunch.java <<'JAVA'
+package com.yourname.radaraddon.bread.procedures;
+/** Self-test stand-in: firing from open ground, no ship velocity to inherit. */
+public final class RackVsLaunch { private RackVsLaunch() {}
+	public static void stampShipVelocityBeforeSpawn(net.minecraft.world.entity.Entity e, net.minecraft.world.level.Level l, net.minecraft.core.BlockPos p) {} }
+JAVA
+cat > $P/vs2/VS2ReflectionHelper.java <<'JAVA'
+package com.yourname.radaraddon.vs2;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+/** Self-test stand-in: the helpers the RPG uses, on VS's own API (same meaning as the real reflection). */
+public final class VS2ReflectionHelper {
+	private VS2ReflectionHelper() {}
+	public static boolean isLiveMinecraftLevel(Level level) {
+		if (level == null) return false;
+		if (level instanceof ServerLevel) return true;
+		return "net.minecraft.client.multiplayer.ClientLevel".equals(level.getClass().getName());
+	}
+	public static Object getShipManagingPos(Level level, BlockPos pos) { return level == null || pos == null ? null : VSGameUtilsKt.getShipManagingPos(level, pos); }
+	public static long getShipId(Object ship) { return ship instanceof Ship s ? s.getId() : 0L; }
+}
+JAVA
+cat > $P/destruction/BlastWorldPoint.java <<'JAVA'
+package com.yourname.radaraddon.destruction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+/** Self-test stand-in: a shipyard point goes to world, a world point comes back unchanged (VS API). */
+public final class BlastWorldPoint {
+	private BlastWorldPoint() {}
+	public static Vec3 worldOrNull(Level level, Vec3 p) {
+		Ship s = VSGameUtilsKt.getShipManagingPos(level, BlockPos.containing(p));
+		if (s == null) return p;
+		Vector3d w = s.getTransform().getShipToWorld().transformPosition(new Vector3d(p.x, p.y, p.z));
+		return new Vec3(w.x, w.y, w.z);
+	}
+}
+JAVA
+cat > $P/destruction/WeaponDestruction.java <<'JAVA'
+package com.yourname.radaraddon.destruction;
+import java.util.List;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.phys.Vec3;
+/** Self-test stand-in for the destruction boundary: records every call ("KIND id x y z power"), breaks nothing. */
+public final class WeaponDestruction {
+	public static final List<String> CALLS = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+	private WeaponDestruction() {}
+	private static String p(Vec3 v) { return String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f", v.x, v.y, v.z); }
+	public static boolean beginTerminal(Entity source, Vec3 center, double power) {
+		if (center == null) { source.discard(); return false; }
+		if (source.getPersistentData().getBoolean("radaraddon_destruction_terminal")) return false;
+		source.getPersistentData().putBoolean("radaraddon_destruction_terminal", true);
+		CALLS.add("TERMINAL " + source.getId() + " " + p(center) + " " + power);
+		return true;
+	}
+	public static boolean directed(LevelAccessor w, Entity source, Vec3 center, Vec3 dir, double power) { CALLS.add("DIRECTED " + source.getId() + " " + p(center) + " " + power + " dir " + p(dir)); return true; }
+	public static boolean highExplosive(LevelAccessor w, Entity source, double x, double y, double z, double power) { CALLS.add("HE " + source.getId() + " " + p(new Vec3(x, y, z)) + " " + power); return true; }
+}
+JAVA
+cat > $P/destruction/WeaponDestructionService.java <<'JAVA'
+package com.yourname.radaraddon.destruction;
+/** Self-test stand-in: records the ERA cell call. */
+public final class WeaponDestructionService { private WeaponDestructionService() {}
+	public static boolean damageCell(net.minecraft.server.level.ServerLevel l, net.minecraft.core.BlockPos p, double a, boolean i) { WeaponDestruction.CALLS.add("CELL " + p.toShortString() + " " + a); return true; } }
+JAVA
+cat > $P/selftest/RpgClientSetup.java <<'JAVA'
+package com.yourname.radaraddon.selftest;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+/** Self-test stand-in for the client registries: the same lines the real init classes add for the two rockets. */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+public final class RpgClientSetup {
+	private RpgClientSetup() {}
+	@SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+		event.registerEntityRenderer(MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), com.yourname.radaraddon.bread.client.renderer.PortableantitankrockettansheRenderer::new);
+		event.registerEntityRenderer(MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE_2.get(), com.yourname.radaraddon.bread.client.renderer.PortableantitankrockettansheRenderer::new);
+	}
+	@SubscribeEvent public static void layers(EntityRenderersEvent.RegisterLayerDefinitions event) {
+		event.registerLayerDefinition(com.yourname.radaraddon.bread.client.model.Model单兵反坦克火箭弹实体.LAYER_LOCATION, com.yourname.radaraddon.bread.client.model.Model单兵反坦克火箭弹实体::createBodyLayer);
+	}
+}
+JAVA
+
+# ---- real sources under test ---------------------------------------------------------------------------------------------
+REAL="$(ls $J/bread/rpg/*.java) $J/bread/entity/PortableantitankrockettansheEntity.java $J/bread/entity/Portableantitankrockettanshe2Entity.java
+ $J/bread/procedures/PortableRpgHeatExplode.java $J/bread/procedures/PortableRpgHeExplode.java
+ $J/bread/client/model/Model单兵反坦克火箭弹实体.java $J/bread/client/renderer/PortableantitankrockettansheRenderer.java"
+export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
+printf 'package org.jetbrains.annotations;\npublic @interface Nullable {}\n' > $T/ann/org/jetbrains/annotations/Nullable.java
+VSAPI=$(ls $RG/vsx/META-INF/jars/api-*.jar | head -1); PRIM=$(ls $RG/vsx/META-INF/jars/joml-primitives-*.jar | head -1)
+VS=$(ls $RG/modcache/valkyrienskies-*.jar | head -1); KFF=$(ls $RG/modcache/kotlinforforge-*-all.jar | head -1)
+CORE=$(ls $RG/vsx/META-INF/jars/*.jar | paste -sd:)
+CP="$(tr '\n' ':' < $RG/fg/cp.txt):$CORE:$VS:$KFF"
+javac -J-Dsun.jnu.encoding=UTF-8 -J-Dfile.encoding=UTF-8 -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$CP" -d $T/out $(find $T/src $T/ann -name '*.java') $REAL 2>&1 | grep -v '^Note:' | head -${ERRS:-60} || true
+[ -f $T/out/com/yourname/radaraddon/selftest/RpgGameTest.class ] || { echo "COMPILE FAILED"; exit 1; }
+rm -rf $T/out/org/jetbrains
+cp -r $T/out/* $T/jar/
+
+# ---- resources: the real files these classes read -------------------------------------------------------------------------
+A=$T/jar/assets/radaraddon
+mkdir -p $A/textures/entities $A/textures/item $A/textures/block $A/models/item $A/models/custom $A/sounds $A/lang
+cp $R/textures/entities/dan_bing_fan_tan_ke_huo_jian_dan_.png $A/textures/entities/
+for m in portable_rpg_item portable_rpg_item_2 portable_rpg_item_3 portableantitankrocket portableantitankrocket_2; do cp $R/models/item/$m.json $A/models/item/; done
+cp $R/models/custom/dan_bing_rpghuo_jian_tong_*.json $R/models/custom/dan_bing_fan_tan_ke_huo_jian_dan_.json $A/models/custom/
+cp $R/textures/block/dan_bing_rpghuo_jian_tong_.png $R/textures/block/dan_bing_fan_tan_ke_huo_jian_dan_.png $A/textures/block/
+cp $R/textures/item/dan_bing_rpghuo_jian_tong_.png $R/textures/item/dan_bing_fan_tan_ke_huo_jian_dan_.png $A/textures/item/
+python3 - "$R/sounds.json" "$R/sounds" "$A" <<'PY'
+import json, shutil, sys
+src = json.load(open(sys.argv[1], encoding="utf-8"))
+keep = {k: src[k] for k in ("rocket_pod_fire", "rocket_pod_fire_far", "new_rocket_explode", "explode_far_sound")}
+for v in keep.values():
+    for s in v["sounds"]:
+        n = (s["name"] if isinstance(s, dict) else s).split(":", 1)[1]
+        shutil.copy(f"{sys.argv[2]}/{n}.ogg", f"{sys.argv[3]}/sounds/{n}.ogg")
+json.dump(keep, open(f"{sys.argv[3]}/sounds.json", "w"), indent=1)
+PY
+cp $R/lang/en_us.json $R/lang/zh_cn.json $A/lang/
+cat > $T/jar/META-INF/mods.toml <<'TOML'
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="radaraddon"
+version="0.0.0-rpg-selftest"
+displayName="BREAD-B2A RPG self-test"
+description="radaraddon's handheld RPG (real sources) with stand-ins for the rest of the mod"
+TOML
+printf '{"pack":{"description":"rpg self-test","pack_format":15}}\n' > $T/jar/pack.mcmeta
+(cd $T/jar && jar cf ../rpgtest-official.jar .)
+MC=$(grep -m1 "forge-1.20.1-47.2.0_mapped_official" $RG/fg/cp.txt)
+FART=$(ls $RG/client/libraries/net/minecraftforge/ForgeAutoRenamingTool/*/ForgeAutoRenamingTool-*-all.jar | head -1)
+java -jar "$FART" --input $T/rpgtest-official.jar --output $T/rpgtest.jar --names $RG/official2srg.tsrg --lib "$MC" --lib "$VS" > $T/rename.log 2>&1 || { tail $T/rename.log; exit 1; }
+ls -la $T/rpgtest.jar

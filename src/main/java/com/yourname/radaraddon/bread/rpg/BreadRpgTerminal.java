@@ -1,0 +1,62 @@
+package com.yourname.radaraddon.bread.rpg;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.registries.ForgeRegistries;
+
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
+import com.yourname.radaraddon.destruction.BlastWorldPoint;
+
+/**
+ * Pieces both RPG terminals share. Area damage is LivingEntity only (user 11-24 hard rule): no vehicle, ship core or
+ * campaign HP is written here; block / hull damage goes only through WeaponDestruction in the two terminal classes.
+ */
+public final class BreadRpgTerminal {
+	private BreadRpgTerminal() {}
+
+	/** World-space burst point: the hit point (shipyard or world) moved to world, else the rocket's own position. */
+	public static Vec3 worldCenter(ServerLevel level, AbstractArrow rocket, BlockHitResult hit) {
+		Vec3 raw = hit != null ? hit.getLocation() : rocket.position();
+		return BlastWorldPoint.worldOrNull(level, raw);
+	}
+
+	/** Flight direction in world space; falls back to straight down. */
+	public static Vec3 worldDirection(AbstractArrow rocket) {
+		Vec3 v = rocket.getDeltaMovement();
+		return v.lengthSqr() > 1.0e-10 ? v.normalize() : new Vec3(0, -1, 0);
+	}
+
+	public static void hurtLiving(ServerLevel level, AbstractArrow rocket, Vec3 at, double radius, float damage) {
+		double r2 = radius * radius;
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(radius),
+				e -> e.isAlive() && !e.isSpectator())) {
+			if (e.getBoundingBox().getCenter().distanceToSqr(at) > r2 && e.getBoundingBox().distanceToSqr(at) > r2) {
+				continue;
+			}
+			e.hurt(level.damageSources().explosion(rocket, rocket.getOwner()), damage);
+		}
+	}
+
+	public static void effects(ServerLevel level, Vec3 at) {
+		BlockPos pos = BlockPos.containing(at);
+		play(level, pos, "new_rocket_explode", 6.0F);
+		play(level, pos, "explode_far_sound", 24.0F);
+		level.sendParticles(MianbaosModernwarfareModParticleTypes.EXPLOSIONSMALL.get(), at.x, at.y, at.z, 24, 0.6, 0.6, 0.6, 0.05);
+		level.sendParticles(MianbaosModernwarfareModParticleTypes.SHRAPNELTRAILPARTICLE_2.get(), at.x, at.y, at.z, 20, 0.3, 0.3, 0.3, 0.6);
+	}
+
+	private static void play(ServerLevel level, BlockPos pos, String id, float volume) {
+		SoundEvent sound = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon", id));
+		if (sound != null) {
+			level.playSound(null, pos, sound, SoundSource.NEUTRAL, volume, 0.85F + level.random.nextFloat() * 0.2F);
+		}
+	}
+}

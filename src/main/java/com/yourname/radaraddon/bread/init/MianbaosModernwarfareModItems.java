@@ -285,6 +285,12 @@ public class MianbaosModernwarfareModItems {
 			() -> new com.yourname.radaraddon.bread.item.MachinegunNormalAmmunitionItem());
 	public static final RegistryObject<Item> MACHINEGUN_NORMAL_AMMUNITIONCREATE = REGISTRY.register("machinegun_normal_ammunitioncreate",
 			() -> new com.yourname.radaraddon.bread.item.MachinegunNormalAmmunitioncreateItem());
+	// BREAD-B2A handheld RPG: empty / HEAT-loaded / HE-loaded tubes and the two rockets
+	public static final RegistryObject<Item> PORTABLE_RPG_ITEM = REGISTRY.register("portable_rpg_item", () -> new com.yourname.radaraddon.bread.rpg.BreadRpgItem(com.yourname.radaraddon.bread.rpg.BreadRpgLoad.EMPTY));
+	public static final RegistryObject<Item> PORTABLE_RPG_ITEM_2 = REGISTRY.register("portable_rpg_item_2", () -> new com.yourname.radaraddon.bread.rpg.BreadRpgItem(com.yourname.radaraddon.bread.rpg.BreadRpgLoad.HEAT));
+	public static final RegistryObject<Item> PORTABLE_RPG_ITEM_3 = REGISTRY.register("portable_rpg_item_3", () -> new com.yourname.radaraddon.bread.rpg.BreadRpgItem(com.yourname.radaraddon.bread.rpg.BreadRpgLoad.HE));
+	public static final RegistryObject<Item> PORTABLEANTITANKROCKET = REGISTRY.register("portableantitankrocket", () -> new com.yourname.radaraddon.bread.rpg.BreadRpgRocketItem(com.yourname.radaraddon.bread.rpg.BreadRpgLoad.HEAT, "portableantitankrocket"));
+	public static final RegistryObject<Item> PORTABLEANTITANKROCKET_2 = REGISTRY.register("portableantitankrocket_2", () -> new com.yourname.radaraddon.bread.rpg.BreadRpgRocketItem(com.yourname.radaraddon.bread.rpg.BreadRpgLoad.HE, "portableantitankrocket_2"));
 
 	private static RegistryObject<Item> block(RegistryObject<Block> block) {
 		return REGISTRY.register(block.getId().getPath(), () -> new BlockItem(block.get(), new Item.Properties().rarity(Rarity.COMMON)));

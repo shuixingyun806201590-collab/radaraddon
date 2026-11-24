@@ -114,5 +114,6 @@ public class MianbaosModernwarfareModModels {
 		event.registerLayerDefinition(Model迫击炮弹烟雾实体.LAYER_LOCATION, Model迫击炮弹烟雾实体::createBodyLayer);
 		event.registerLayerDefinition(Model迫击炮弹制导实体.LAYER_LOCATION, Model迫击炮弹制导实体::createBodyLayer);
 		event.registerLayerDefinition(com.yourname.radaraddon.bread.client.model.ModelBreadHmgBullet.LAYER_LOCATION, com.yourname.radaraddon.bread.client.model.ModelBreadHmgBullet::createBodyLayer);
+		event.registerLayerDefinition(com.yourname.radaraddon.bread.client.model.Model单兵反坦克火箭弹实体.LAYER_LOCATION, com.yourname.radaraddon.bread.client.model.Model单兵反坦克火箭弹实体::createBodyLayer);
 	}
 }

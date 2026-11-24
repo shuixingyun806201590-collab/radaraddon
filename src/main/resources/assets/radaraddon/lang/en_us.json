@@ -3481,5 +3481,22 @@
   "message.radaraddon.hmg_blocked_by_hull": "Own hull in the line of fire",
   "gui.radaraddon.heavymachinegungui.button_firing": "FIRING FLASH",
   "gui.radaraddon.heavymachinegungui.label_ammo": "AMMO",
-  "key.radaraddon.bread_hmg_reload": "Heavy machine gun: reload"
+  "key.radaraddon.bread_hmg_reload": "Heavy machine gun: reload",
+  "item.radaraddon.portable_rpg_item": "Portable RPG (item)",
+  "item.radaraddon.portable_rpg_item_2": "Portable RPG (HEAT)",
+  "item.radaraddon.portable_rpg_item_3": "Portable RPG (HE)",
+  "item.radaraddon.portable_rpg_item.description_0": "Hold an anti-tank rocket in the off-hand and press R with the empty tube (rebindable; on a turret seat R also raises the hook)",
+  "item.radaraddon.portable_rpg_item.description_1": "Left click to fire once loaded; back-blast about 6 blocks behind you",
+  "item.radaraddon.portableantitankrocket": "Anti-tank rocket (HEAT)",
+  "item.radaraddon.portableantitankrocket.description_0": "self-destructs 5 s after launch",
+  "item.radaraddon.portableantitankrocket.description_1": "shaped-charge jet bores along the flight line",
+  "item.radaraddon.portableantitankrocket_2": "Anti-tank rocket (HE)",
+  "item.radaraddon.portableantitankrocket_2.description_0": "self-destructs 5 s after launch",
+  "entity.radaraddon.portableantitankrockettanshe": "Anti-tank rocket (HEAT)",
+  "entity.radaraddon.portableantitankrockettanshe_2": "Anti-tank rocket (HE)",
+  "key.radaraddon.portable_rpg_reload": "Portable RPG reload",
+  "message.radaraddon.portable_rpg.empty": "Not loaded: hold an anti-tank rocket in the off-hand and press R",
+  "message.radaraddon.portable_rpg.need_rocket": "Off-hand must hold an anti-tank rocket",
+  "message.radaraddon.portable_rpg.too_close": "Too close to fire",
+  "message.radaraddon.portable_rpg.spawn_failed": "Rocket failed to spawn; nothing spent"
 }

@@ -132,5 +132,8 @@ public class MianbaosModernwarfareModEntityRenderers {
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.FIREBALLTANSHE.get(), ThrownItemRenderer::new);
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.BREAD_HMG_SEAT.get(), com.yourname.radaraddon.bread.client.BreadHmgSeatRenderer::new);
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.BREAD_HMG_BULLET.get(), com.yourname.radaraddon.bread.client.renderer.BreadHmgBulletRenderer::new);
+		// BREAD-B2A: both handheld RPG rockets share bread's model and texture
+		event.registerEntityRenderer(MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), com.yourname.radaraddon.bread.client.renderer.PortableantitankrockettansheRenderer::new);
+		event.registerEntityRenderer(MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE_2.get(), com.yourname.radaraddon.bread.client.renderer.PortableantitankrockettansheRenderer::new);
 	}
 }

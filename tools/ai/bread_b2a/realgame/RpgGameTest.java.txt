@@ -1,0 +1,471 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.bread.MianbaosModernwarfareMod;
+import com.yourname.radaraddon.bread.entity.Portableantitankrockettanshe2Entity;
+import com.yourname.radaraddon.bread.entity.PortableantitankrockettansheEntity;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
+import com.yourname.radaraddon.bread.rpg.BreadRpgFire;
+import com.yourname.radaraddon.bread.rpg.BreadRpgLoad;
+import com.yourname.radaraddon.bread.rpg.BreadRpgReloadPacket;
+import com.yourname.radaraddon.destruction.WeaponDestruction;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+/**
+ * BREAD-B2A card 4 container items A1, A2, A4 (flight / burst point only), A5 (-Drpg.test=true). Real classes: bread/rpg/*,
+ * both rocket entities, both terminals, model + renderer. Stand-ins: WeaponDestruction (records, breaks nothing),
+ * BreadMissileVsSafety (never skips), VS2ReflectionHelper / BlastWorldPoint on the VS API, IFF 0. Keys are real X11 events
+ * (xdotool) for R; the attack / use keys go through KeyMapping.click like a mouse press. Log: rpg-test.log. Test-only file.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class RpgGameTest {
+	private static final boolean ON = Boolean.getBoolean("rpg.test");
+	private static final int Y = -60;
+	private static PrintWriter log;
+	private static int pass, fail;
+	private static long start = -1;
+	private static int step;
+	private static boolean finished;
+	private static long due;
+	private static int holdTicks;
+	private static final List<Entity> ROCKETS = java.util.Collections.synchronizedList(new ArrayList<>());
+	private static int mark;
+	private static float hpA, hpB, hpZ;
+	private static Husk za, zb;
+	private static volatile ServerShip ship;
+	private static int fired;
+	private static int rawR;
+	private static long fireAt;
+
+	private RpgGameTest() {}
+
+	private static synchronized void say(String s) {
+		try {
+			if (log == null) log = new PrintWriter(Files.newBufferedWriter(Path.of("rpg-test.log")));
+			log.println(s);
+			log.flush();
+		} catch (Exception ignored) {
+		}
+		RadarAddonMod.LOGGER.info("[RPG test] {}", s);
+	}
+
+	private static synchronized void check(boolean ok, String what) {
+		if (ok) pass++;
+		else fail++;
+		say((ok ? "PASS " : "FAIL ") + what);
+	}
+
+	private static String f(String fmt, Object... a) {
+		return String.format(Locale.ROOT, fmt, a);
+	}
+
+	@SubscribeEvent
+	public static void joined(EntityJoinLevelEvent e) {
+		if (ON && !e.getLevel().isClientSide() && (e.getEntity() instanceof PortableantitankrockettansheEntity || e.getEntity() instanceof Portableantitankrockettanshe2Entity)) {
+			ROCKETS.add(e.getEntity());
+		}
+	}
+
+	private static void srv(Runnable r) {
+		Minecraft.getInstance().getSingleplayerServer().submit(r).join();
+	}
+
+	private static ServerLevel level() {
+		return Minecraft.getInstance().getSingleplayerServer().overworld();
+	}
+
+	private static ServerPlayer sp() {
+		return Minecraft.getInstance().getSingleplayerServer().getPlayerList().getPlayers().get(0);
+	}
+
+	private static Item rpg(int n) {
+		return (n == 1 ? MianbaosModernwarfareModItems.PORTABLE_RPG_ITEM : n == 2 ? MianbaosModernwarfareModItems.PORTABLE_RPG_ITEM_2 : MianbaosModernwarfareModItems.PORTABLE_RPG_ITEM_3).get();
+	}
+
+	private static void hands(Item main, Item off, int offCount) {
+		srv(() -> {
+			ServerPlayer p = sp();
+			p.getInventory().clearContent();
+			p.setItemInHand(InteractionHand.MAIN_HAND, main == null ? ItemStack.EMPTY : new ItemStack(main));
+			p.setItemInHand(InteractionHand.OFF_HAND, off == null ? ItemStack.EMPTY : new ItemStack(off, offCount));
+			p.inventoryMenu.broadcastChanges();
+		});
+	}
+
+	private static void put(double x, double y, double z, float yaw, float pitch) {
+		srv(() -> sp().teleportTo(level(), x, y, z, yaw, pitch));
+	}
+
+	/** Real X11 key press (XTEST) held 0.5 s, run off the render thread so the game keeps polling events meanwhile. */
+	private static void xkey(String k) {
+		try {
+			new ProcessBuilder("sh", "-c", "W=$(xdotool search --name Minecraft | tail -1); xdotool mousemove --window $W 640 360; xdotool windowfocus --sync $W; xdotool keydown " + k + "; sleep 0.5; xdotool keyup " + k)
+					.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+			say("xdotool " + k + " started");
+		} catch (Exception ex) {
+			say("xdotool failed: " + ex);
+		}
+	}
+
+	private static void click(KeyMapping k) {
+		KeyMapping.click(k.getKey());
+	}
+
+	private static void run(IntegratedServer server, String c) {
+		server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), c));
+	}
+
+	private static void shot(String name) {
+		Minecraft mc = Minecraft.getInstance();
+		Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {});
+	}
+
+	private static Husk zombie(double x, double z) {
+		Husk zz = EntityType.HUSK.create(level());
+		zz.moveTo(x, Y, z, 0, 0);
+		zz.setNoAi(true);
+		zz.setSilent(true);
+		level().addFreshEntity(zz);
+		return zz;
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		if (!ON || finished || e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		try {
+			if (start < 0) {
+				if (mc.screen != null && mc.level == null) {
+					for (GuiEventListener l : mc.screen.children()) {
+						if (l instanceof Button b) {
+							String t = b.getMessage().getString();
+							if (t.contains("Know What") || t.contains("Proceed") || t.equals("Yes")) {
+								b.onPress();
+								return;
+							}
+						}
+					}
+				}
+				if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) return;
+				IntegratedServer server = mc.getSingleplayerServer();
+				say("in the world; bread_mw protocol " + MianbaosModernwarfareMod.protocol());
+				run(server, "gamemode survival @p");
+				run(server, "time set noon");
+				run(server, "gamerule doDaylightCycle false");
+				run(server, "gamerule doMobSpawning false");
+				run(server, "difficulty normal");
+				run(server, "gamerule naturalRegeneration false");
+				run(server, "kill @e[type=!player]");
+				run(server, "forceload add 0 0 100 200");
+				start = System.currentTimeMillis() + 6000;
+				return;
+			}
+			double t = (System.currentTimeMillis() - start) / 1000.0;
+			if (t < 0) return;
+			if (com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow().getWindow(), org.lwjgl.glfw.GLFW.GLFW_KEY_R)) rawR++;
+			if (holdTicks > 0) {
+				holdTicks--;
+				click(mc.options.keyAttack);
+			}
+			switch (step) {
+				// ---------------- A1 reload ----------------
+				case 0 -> {
+					put(10.5, Y, 10.5, 0, -10);
+					hands(rpg(1), MianbaosModernwarfareModItems.PORTABLEANTITANKROCKET.get(), 3);
+					step++;
+				}
+				case 1 -> { if (t < 1.5) return; xkey("r"); step++; }
+				case 2 -> {
+					if (t < 2.5) return;
+					srv(() -> {
+						ServerPlayer p = sp();
+						check(p.getMainHandItem().is(rpg(2)) && p.getOffhandItem().getCount() == 2, "A1 R with HEAT in off-hand -> portable_rpg_item_2, off-hand 3 -> " + p.getOffhandItem().getCount() + " (client ticks with R down so far: " + rawR + ")");
+						check(p.getCooldowns().isOnCooldown(rpg(1)) && p.getCooldowns().isOnCooldown(rpg(2)) && p.getCooldowns().isOnCooldown(rpg(3)), "A1 all three RPG items on cooldown");
+					});
+					MianbaosModernwarfareMod.PACKET_HANDLER.sendToServer(new BreadRpgReloadPacket());
+					step++;
+				}
+				case 3 -> {
+					if (t < 3.2) return;
+					srv(() -> check(sp().getMainHandItem().is(rpg(2)) && sp().getOffhandItem().getCount() == 2, "A1 forged reload packet with a loaded tube -> server unchanged"));
+					hands(rpg(1), MianbaosModernwarfareModItems.PORTABLEANTITANKROCKET_2.get(), 2);
+					step++;
+				}
+				case 4 -> { if (t < 4.8) return; xkey("r"); step++; }
+				case 5 -> {
+					if (t < 5.8) return;
+					srv(() -> check(sp().getMainHandItem().is(rpg(3)) && sp().getOffhandItem().getCount() == 1, "A1 R with HE -> portable_rpg_item_3, off-hand 2 -> 1"));
+					hands(rpg(1), null, 0);
+					srv(() -> { sp().getInventory().setItem(5, new ItemStack(MianbaosModernwarfareModItems.PORTABLEANTITANKROCKET.get(), 1)); sp().inventoryMenu.broadcastChanges(); });
+					step++;
+				}
+				case 6 -> { if (t < 8.0) return; xkey("r"); step++; }
+				case 7 -> {
+					if (t < 9.0) return;
+					srv(() -> check(sp().getMainHandItem().is(rpg(1)) && sp().getInventory().getItem(5).getCount() == 1, "A1 rocket only in the backpack -> no reload"));
+					hands(rpg(1), MianbaosModernwarfareModItems.PORTABLEANTITANKROCKET.get(), 1);
+					step++;
+				}
+				case 8 -> {
+					if (t < 9.6) return;
+					mc.setScreen(new InventoryScreen(mc.player));
+					step++;
+				}
+				case 9 -> { if (t < 10.0) return; xkey("r"); step++; }
+				case 10 -> {
+					if (t < 11.0) return;
+					srv(() -> check(sp().getMainHandItem().is(rpg(1)) && sp().getOffhandItem().getCount() == 1, "A1 R with the inventory screen open -> no reload"));
+					mc.setScreen(null);
+					step++;
+				}
+				// ---------------- A2 fire / no dig / no melee ----------------
+				case 11 -> {
+					if (t < 11.5) return;
+					hands(rpg(2), null, 0);
+					mark = ROCKETS.size();
+					step++;
+				}
+				case 12 -> {
+					if (t < 12.0) return;
+					click(mc.options.keyAttack);
+					holdTicks = 40;
+					step++;
+				}
+				case 13 -> {
+					if (t < 15.0 || holdTicks > 0) return;
+					int n = ROCKETS.size() - mark;
+					srv(() -> check(n == 1 && sp().getMainHandItem().is(rpg(1)), "A2 loaded left click (air) + 40 more clicks -> exactly one rocket (" + n + "), tube now empty"));
+					check(n == 1 && ROCKETS.get(mark) instanceof PortableantitankrockettansheEntity, "A2 the HEAT tube fired portableantitankrockettanshe");
+					shot("rpg-a2-flight");
+					step++;
+				}
+				case 14 -> {
+					put(10.5, Y, 10.5, 0, 0);
+					srv(() -> level().setBlock(new BlockPos(10, Y + 1, 11), Blocks.STONE.defaultBlockState(), 3));
+					hands(rpg(2), null, 0);
+					mark = ROCKETS.size();
+					step++;
+				}
+				case 15 -> { if (t < 16.0) return; click(mc.options.keyAttack); step++; }
+				case 16 -> {
+					if (t < 17.0) return;
+					int n = ROCKETS.size() - mark;
+					srv(() -> check(n == 0 && sp().getMainHandItem().is(rpg(2)), "A2 wall 1 block ahead -> no rocket (" + n + "), tube still loaded"));
+					srv(() -> { level().removeBlock(new BlockPos(10, Y + 1, 11), false); level().setBlock(new BlockPos(10, Y + 1, 13), Blocks.GLASS.defaultBlockState(), 3); });
+					hands(rpg(1), null, 0);
+					run(mc.getSingleplayerServer(), "gamemode creative @p");
+					step++;
+				}
+				case 17 -> { if (t < 17.5) return; click(mc.options.keyAttack); holdTicks = 20; step++; }
+				case 18 -> {
+					if (t < 19.0 || holdTicks > 0) return;
+					srv(() -> check(level().getBlockState(new BlockPos(10, Y + 1, 13)).is(Blocks.GLASS), "A2 creative, empty RPG, left click / hold on glass 3 blocks away -> glass stays"));
+					run(mc.getSingleplayerServer(), "gamemode survival @p");
+					step++;
+				}
+				case 19 -> { if (t < 19.5) return; click(mc.options.keyAttack); holdTicks = 40; step++; }
+				case 20 -> {
+					if (t < 22.0 || holdTicks > 0) return;
+					srv(() -> {
+						boolean drops = !level().getEntitiesOfClass(ItemEntity.class, new AABB(new BlockPos(10, Y + 1, 13)).inflate(3)).isEmpty();
+						check(level().getBlockState(new BlockPos(10, Y + 1, 13)).is(Blocks.GLASS) && !drops, "A2 survival, empty RPG, hold left click 2 s on glass -> glass stays, nothing dropped");
+					});
+					srv(() -> { level().removeBlock(new BlockPos(10, Y + 1, 13), false); level().setBlock(new BlockPos(10, Y + 1, 17), Blocks.GLASS.defaultBlockState(), 3); });
+					hands(rpg(2), null, 0);
+					mark = ROCKETS.size();
+					step++;
+				}
+				case 21 -> { if (t < 22.5) return; click(mc.options.keyAttack); step++; }
+				case 22 -> {
+					if (t < 23.5) return;
+					int n = ROCKETS.size() - mark;
+					srv(() -> check(n == 1, "A2 survival, loaded RPG, left click on glass 6 blocks out -> swing reached the server, one rocket (" + n + ")"));
+					srv(() -> { level().removeBlock(new BlockPos(10, Y + 1, 17), false); za = zombie(10.5, 12.5); hpZ = za.getHealth(); sp().setHealth(20); });
+					put(10.5, Y, 10.5, 0, 25);
+					hands(rpg(1), null, 0);
+					step++;
+				}
+				case 23 -> { if (t < 24.5) return; click(mc.options.keyAttack); step++; }
+				case 24 -> {
+					if (t < 25.5) return;
+					srv(() -> check(za.getHealth() == hpZ, "A2 survival, empty RPG, left click on a zombie -> no melee damage (" + za.getHealth() + ")"));
+					run(mc.getSingleplayerServer(), "gamemode creative @p");
+					step++;
+				}
+				case 25 -> { if (t < 26.0) return; click(mc.options.keyAttack); step++; }
+				case 26 -> {
+					if (t < 27.0) return;
+					srv(() -> check(za.getHealth() == hpZ, "A2 creative, empty RPG, left click on a zombie -> no melee damage"));
+					hands(rpg(2), null, 0);
+					mark = ROCKETS.size();
+					step++;
+				}
+				case 27 -> { if (t < 27.5) return; click(mc.options.keyAttack); step++; }
+				case 28 -> {
+					if (t < 28.5) return;
+					int n = ROCKETS.size() - mark;
+					check(n == 1, "A2 loaded RPG, left click on a zombie -> swing reached the server, one rocket (" + n + ")");
+					srv(() -> za.discard());
+					hands(rpg(2), null, 0);
+					mark = ROCKETS.size();
+					step++;
+				}
+				case 29 -> { if (t < 29.0) return; click(mc.options.keyUse); step++; }
+				case 30 -> {
+					if (t < 30.0) return;
+					int n = ROCKETS.size() - mark;
+					srv(() -> check(n == 0 && sp().getMainHandItem().is(rpg(2)), "A2 right click with a loaded RPG -> nothing (" + n + " rockets)"));
+					step++;
+				}
+				// ---------------- A5 back-blast ----------------
+				case 31 -> {
+					run(mc.getSingleplayerServer(), "gamemode survival @p");
+					put(40.5, Y, 10.5, 0, 0);
+					srv(() -> { sp().setHealth(20); za = zombie(40.5, 8.5); zb = zombie(43.5, 10.5); hpA = za.getHealth(); hpB = zb.getHealth(); });
+					hands(rpg(2), null, 0);
+					step++;
+				}
+				case 32 -> { if (t < 31.5) return; click(mc.options.keyAttack); step++; }
+				case 33 -> {
+					if (t < 32.5) return;
+					srv(() -> {
+						check(za.getHealth() < hpA && za.getRemainingFireTicks() > 0, f("A5 zombie 2 blocks straight behind -> hurt and burning (%.1f -> %.1f, fire %d)", hpA, za.getHealth(), za.getRemainingFireTicks()));
+						check(zb.getHealth() == hpB, "A5 zombie 3 blocks to the side -> untouched (" + zb.getHealth() + ")");
+						check(sp().getHealth() == 20.0F, "A5 open space behind -> shooter untouched (" + sp().getHealth() + ")");
+						za.discard();
+						zb.discard();
+						level().setBlock(new BlockPos(40, Y + 1, 8), Blocks.STONE.defaultBlockState(), 3);
+						sp().setHealth(20);
+						sp().invulnerableTime = 0;
+					});
+					hands(rpg(2), null, 0);
+					step++;
+				}
+				case 34 -> { if (t < 35.0) return; click(mc.options.keyAttack); step++; }
+				case 35 -> {
+					if (t < 36.0) return;
+					srv(() -> check(Math.abs(sp().getHealth() - 16.0F) < 0.01F, "A5 wall 2 blocks behind -> shooter takes 4 (" + sp().getHealth() + ")"));
+					run(mc.getSingleplayerServer(), "gamemode creative @p");
+					step++;
+				}
+				// ---------------- A4 (flight part): a static VS hull 30 blocks out, 20 HEAT + 20 HE ----------------
+				case 36 -> {
+					srv(() -> {
+						ServerLevel l = level();
+						DenseBlockPosSet set = new DenseBlockPosSet();
+						for (int x = 66; x <= 74; x++) for (int y = Y; y <= Y + 4; y++) for (int z = 40; z <= 41; z++) {
+							l.setBlock(new BlockPos(x, y, z), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+							set.add(x, y, z);
+						}
+						ship = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(70, Y, 40), set, l);
+						ship.setStatic(true);
+						say("A4: static ship " + ship.getId() + " (9x5x2 oak planks) at z 40-41");
+					});
+					put(70.5, Y, 10.5, 0, -2);
+					fired = 0;
+					mark = ROCKETS.size();
+					WeaponDestruction.CALLS.clear();
+					step++;
+				}
+				case 37 -> {
+					if (t < 40.0) return;
+					if (System.currentTimeMillis() < fireAt) return;
+					fireAt = System.currentTimeMillis() + 150;
+					final int i = fired;
+					srv(() -> {
+						ServerPlayer p = sp();
+						float yaw = -5 + (i % 20) * 0.5F;
+						p.setYRot(yaw);
+						p.setXRot(-3 + (i % 5));
+						p.setYHeadRot(yaw);
+						BreadRpgFire.fire(p, i < 20 ? BreadRpgLoad.HEAT : BreadRpgLoad.HE);
+					});
+					if (++fired == 1) shot("rpg-a4-first");
+					if (fired >= 40) step++;
+				}
+				case 38 -> {
+					if (System.currentTimeMillis() < fireAt + 4000) return;
+					List<Entity> mine = new ArrayList<>(ROCKETS.subList(mark, ROCKETS.size()));
+					List<String> calls = new ArrayList<>(WeaponDestruction.CALLS);
+					srv(() -> {
+						org.joml.primitives.AABBdc b = ship.getWorldAABB();
+						AABB hull = new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()).inflate(1.0);
+						int atHull = 0, alive = 0, heat = 0, he = 0;
+						for (String c : calls) {
+							String[] s = c.split(" ");
+							if (!s[0].equals("TERMINAL")) continue;
+							Vec3 at = new Vec3(Double.parseDouble(s[2]), Double.parseDouble(s[3]), Double.parseDouble(s[4]));
+							if (hull.contains(at)) atHull++;
+						}
+						for (String c : calls) { if (c.startsWith("DIRECTED")) heat++; if (c.startsWith("HE ")) he++; }
+						for (Entity r : mine) if (!r.isRemoved()) alive++;
+						for (Entity r : mine) {
+							String term = calls.stream().filter(c -> c.startsWith("TERMINAL " + r.getId() + " ")).findFirst().orElse("no terminal");
+							say(f("A4 rocket %d %s removed=%s pos=%.2f %.2f %.2f v=%.2f %.2f %.2f age=%d | %s", r.getId(), r.getType().toShortString(), r.isRemoved(),
+									r.getX(), r.getY(), r.getZ(), r.getDeltaMovement().x, r.getDeltaMovement().y, r.getDeltaMovement().z, r.tickCount, term));
+						}
+						say(f("A4 hull box %.2f %.2f %.2f .. %.2f %.2f %.2f", b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()));
+						say("A4 calls: " + calls.size() + " first: " + (calls.isEmpty() ? "-" : calls.get(0)));
+						check(mine.size() == 40, "A4 40 rockets spawned (" + mine.size() + ")");
+						check(atHull == 40 && alive == 0, f("A4 every rocket burst at the hull (%d / 40 inside the hull box +1), none still flying (%d)", atHull, alive));
+						check(heat == 20 && he == 20, f("A4 HEAT used the directed blast (%d), HE the plain blast (%d)", heat, he));
+					});
+					shot("rpg-a4-after");
+					say(f("RPG_TEST done: %d pass, %d fail", pass, fail));
+					finished = true;
+					due = System.currentTimeMillis() + 2000;
+				}
+				default -> {
+				}
+			}
+		} catch (Throwable ex) {
+			say("FAIL exception in step " + step + ": " + ex);
+			RadarAddonMod.LOGGER.error("[RPG test] step {}", step, ex);
+			fail++;
+			say(f("RPG_TEST done: %d pass, %d fail", pass, fail));
+			finished = true;
+			due = System.currentTimeMillis() + 2000;
+		}
+	}
+
+	@SubscribeEvent
+	public static void onEnd(TickEvent.ClientTickEvent e) {
+		if (ON && finished && due > 0 && e.phase == TickEvent.Phase.END && System.currentTimeMillis() > due) {
+			due = 0;
+			Minecraft.getInstance().stop();
+		}
+	}
+}
