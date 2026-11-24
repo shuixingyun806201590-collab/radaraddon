@@ -51,6 +51,14 @@ final class DhGroundMeshClouds {
 		RenderSystem.setProjectionMatrix(projection, VertexSorting.DISTANCE_TO_ORIGIN);
 		RenderSystem.setShader(DEBUG ? GameRenderer::getPositionColorShader : GameRenderer::getPositionTexColorShader);
 		RenderSystem.setShaderTexture(0, cover.getId());
+		// (cloud debug 11-24: the straight-edged sheet lay on the line where v passes 1: the texture held at its edge there, not
+		// repeated; its wrap set again every draw, on unit 0, whatever set it since)
+		RenderSystem.activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
+		RenderSystem.bindTexture(cover.getId());
+		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
+		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
+		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
 		RenderSystem.enableDepthTest();
