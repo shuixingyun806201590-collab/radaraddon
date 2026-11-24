@@ -1,0 +1,6 @@
+score 7.78  camera 4288 192 (ground 74, taiga)  view x 4288..7360 z -1088..1472: highest 156, cold 0%, hot 4%, rivers 40 cells
+  forest 16%, plains 16%, ocean 15%, river 8%, lukewarm_ocean 6%, old_growth_birch_forest 6%, meadow 5%, birch_forest 4%, beach 4%
+score 7.42  camera 3008 -5440 (ground 42, deep_ocean)  view x 3008..6080 z -6720..-4160: highest 154, cold 1%, hot 9%, rivers 52 cells
+  forest 22%, plains 17%, river 10%, ocean 7%, deep_ocean 7%, birch_forest 6%, savanna 5%, old_growth_birch_forest 5%, dark_forest 3%
+score 7.22  camera -2880 -2880 (ground 48, ocean)  view x -2880..192 z -4160..-1600: highest 167, cold 2%, hot 11%, rivers 29 cells
+  forest 18%, plains 14%, ocean 13%, river 6%, sunflower_plains 5%, windswept_hills 5%, dark_forest 5%, birch_forest 4%, swamp 4%

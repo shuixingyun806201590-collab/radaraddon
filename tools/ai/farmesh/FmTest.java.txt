@@ -180,6 +180,10 @@ public final class FmTest {
 		// (art round 8 on: also from under the cloud layer, 10 degrees up at h100)
 		// (round 12 on: also h150 level, the mountain with its cliffs ahead at z 700)
 		case "artcliff" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 150", "shot h150 0", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
+		case "isles" -> new String[] {"biomes", "bgrid",
+			"aimpx isleA 590 427 150", "standtp", "isletop", "shot isleA_stand 0", "islestat isleA", "rise 60", "shot isleA_down 90",
+			"aimpx isleB 720 450 400", "standtp", "isletop", "shot isleB_stand 0", "islestat isleB", "rise 60", "shot isleB_down 90",
+			"aimpx isleC 850 620 150", "standtp", "isletop", "shot isleC_stand 0", "islestat isleC", "rise 60", "shot isleC_down 90", "exit"};
 		case "artup" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
 		// the drawn ground's look against the real blocks (user 11-24: is the white really snow?), and the biomes in the h400 view
 		case "truth" -> new String[] {"flyto 120", "truth", "stones", "far", "peakfly", "truth", "slope", "stones", "peakshot", "exit"};
@@ -538,6 +542,115 @@ public final class FmTest {
 					next = true;
 				}
 			}
+			case "aimpx" -> {
+				// (Fable 11-24, white islands) the ray through pixel (u, v) of a shot from (X, h, Z) looking +x, level, to the generator's
+				// surface (water counts); the hit is where standtp goes
+				int u = Integer.parseInt(p[2]), v = Integer.parseInt(p[3]), h = Integer.parseInt(p[4]);
+				var lvl = mc.getSingleplayerServer().overworld();
+				var gen = lvl.getChunkSource().getGenerator();
+				var rs = lvl.getChunkSource().randomState();
+				double f = (720 / 2.0) / Math.tan(Math.toRadians(mc.options.fov().get() / 2.0));
+				double dy = -(v - 360) / f, dz = (u - 640) / f;
+				isleX = (int) X;
+				isleZ = (int) Z;
+				for (double d = 1; d < 20000; d += 2) {
+					int x = (int) Math.floor(X + d), z = (int) Math.floor(Z + d * dz);
+					if (gen.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, lvl, rs) >= h + d * dy) {
+						isleX = x;
+						isleZ = z;
+						break;
+					}
+				}
+				int sf = gen.getBaseHeight(isleX, isleZ, net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, lvl, rs), fl = gen.getBaseHeight(isleX, isleZ, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, lvl, rs);
+				var b = gen.getBiomeSource().getNoiseBiome(isleX >> 2, Math.max(sf, lvl.getSeaLevel()) >> 2, isleZ >> 2, rs.sampler());
+				say(String.format("ISLEHIT %s pixel %d %d from h %d (fov %d) -> %d %d: surface %d, ocean floor %d, sea %d, biome %s", p[1], u, v, h, mc.options.fov().get(), isleX, isleZ, sf, fl, lvl.getSeaLevel(), b.unwrapKey().map(k -> k.location().toString()).orElse("?")));
+				next = true;
+			}
+			case "standtp" -> {
+				if (first) {
+					mc.setCameraEntity(mc.player);
+					var srv = mc.getSingleplayerServer();
+					String cmd = String.format("tp @a %d %d %d -90 0", isleX, groundFollow0(mc, isleX, isleZ) + 3, isleZ);
+					srv.execute(() -> {
+						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "gamemode creative @a");
+						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), cmd);
+					});
+					say("STANDTP " + cmd);
+					chunksSeen = -1;
+					chunksSince = System.nanoTime();
+				}
+				mc.player.getAbilities().flying = true;
+				mc.player.setDeltaMovement(0, 0, 0);
+				if (Math.abs(mc.player.getX() - isleX) > 4 || Math.abs(mc.player.getZ() - isleZ) > 4) {
+					chunksSince = System.nanoTime();
+					return;
+				}
+				next = chunksSteady(mc, now, t) || t > 120;
+			}
+			case "isletop" -> {
+				// on the real top (leaves, water too), standing, eyes level
+				if (first) {
+					isleTop = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, isleX, isleZ);
+					var srv = mc.getSingleplayerServer();
+					String cmd = String.format("tp @a %d.5 %d %d.5 -90 0", isleX, isleTop, isleZ);
+					srv.execute(() -> srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), cmd));
+					say("ISLETOP " + cmd + " on " + mc.level.getBlockState(new net.minecraft.core.BlockPos(isleX, isleTop - 1, isleZ)));
+				}
+				mc.player.getAbilities().flying = false;
+				next = t > 4;
+			}
+			case "rise" -> {
+				if (first) {
+					var srv = mc.getSingleplayerServer();
+					String cmd = String.format("tp @a %d.5 %d %d.5 -90 90", isleX, isleTop + Integer.parseInt(p[1]), isleZ);
+					srv.execute(() -> srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), cmd));
+					say("RISE " + cmd);
+				}
+				mc.player.getAbilities().flying = true;
+				mc.player.setDeltaMovement(0, 0, 0);
+				next = t > 5;
+			}
+			case "islestat" -> {
+				islestat(mc, p[1]);
+				next = true;
+			}
+			case "biomes" -> {
+				// (Fable 11-24) the cherry groves of r10: the biome at the surface and this jar's look
+				var lvl = mc.getSingleplayerServer().overworld();
+				var gen = lvl.getChunkSource().getGenerator();
+				var rs = lvl.getChunkSource().randomState();
+				var reg = mc.level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
+				for (int[] q : new int[][] {{5000, 700}, {5431, -81}}) {
+					int sf = gen.getBaseHeight(q[0], q[1], net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, lvl, rs);
+					var b = gen.getBiomeSource().getNoiseBiome(q[0] >> 2, (sf + 1) >> 2, q[1] >> 2, rs.sampler());
+					java.util.Map<String, Integer> near = new java.util.TreeMap<>();
+					for (int ox = -64; ox <= 64; ox += 16) for (int oz = -64; oz <= 64; oz += 16) {
+						int g = gen.getBaseHeight(q[0] + ox, q[1] + oz, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, lvl, rs);
+						near.merge(String.valueOf(reg.getKey(gen.getBiomeSource().getNoiseBiome((q[0] + ox) >> 2, (g + 1) >> 2, (q[1] + oz) >> 2, rs.sampler()).value())), 1, Integer::sum);
+					}
+					say(String.format("BIOMEPT %d %d ground %d biome %s look %s; within 64: %s", q[0], q[1], sf, reg.getKey(b.value()), com.yourname.radaraddon.dhground.client.DhGroundLook.of(reg, reg.getId(b.value())).material, near));
+				}
+				next = true;
+			}
+			case "bgrid" -> {
+				// (Fable 11-24, a temperate place) the biome at the surface and the ground every fm.bgstep (128) blocks within fm.bgr (8000) of 0 0, to fm_bgrid.txt
+				var lvl = mc.getSingleplayerServer().overworld();
+				var gen = lvl.getChunkSource().getGenerator();
+				var rs = lvl.getChunkSource().randomState();
+				int st = Integer.getInteger("fm.bgstep", 128), r = Integer.getInteger("fm.bgr", 8000);
+				long t0 = System.nanoTime();
+				try (var w = new java.io.PrintWriter(new java.io.File(mc.gameDirectory, "fm_bgrid.txt"))) {
+					for (int x = -r; x <= r; x += st) for (int z = -r; z <= r; z += st) {
+						int g = gen.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, lvl, rs);
+						var b = gen.getBiomeSource().getNoiseBiome(x >> 2, Math.max(g + 1, lvl.getSeaLevel()) >> 2, z >> 2, rs.sampler());
+						w.println(x + " " + z + " " + g + " " + b.unwrapKey().map(k -> k.location().getPath()).orElse("?"));
+					}
+				} catch (Exception ex) {
+					say("BGRID failed " + ex);
+				}
+				say(String.format("BGRID step %d within %d in %.1f s", st, r, (System.nanoTime() - t0) / 1e9));
+				next = true;
+			}
 			case "exit" -> {
 				say("  SERVER " + server());
 				say("EXIT errors " + ErrorCount.count() + " " + ErrorCount.FIRST);
@@ -562,6 +675,7 @@ public final class FmTest {
 	 * 0.5 to 20 km ahead, 50 degrees either side) with the look each is given.
 	 */
 	private static int peakX, peakZ, peakY;
+	private static int isleX, isleZ, isleTop;
 	private static boolean peakShot;
 	private static int cherrySaid;
 	static final java.util.List<int[]> SHOT_POINTS = new java.util.ArrayList<>();
@@ -831,6 +945,38 @@ public final class FmTest {
 		boolean ok = t > Integer.getInteger("fm.chunkwait", 60) && (now - chunksSince) / 1e9 > 20 || t > Integer.getInteger("fm.chunkmost", 300);
 		if (ok) say(String.format("CHUNKS %d loaded, drawn: %s; steady %.0f s, after %.0f s", nc, drawnNow, (now - chunksSince) / 1e9, t));
 		return ok;
+	}
+
+	/** (Fable 11-24) the top blocks within 32 of the island point, by class, and the biomes there. */
+	private static void islestat(Minecraft mc, String name) {
+		java.util.Map<String, Integer> cls = new java.util.LinkedHashMap<>(), blocks = new java.util.TreeMap<>(), under = new java.util.TreeMap<>(), biomes = new java.util.TreeMap<>();
+		for (String c : new String[] {"snow_block", "snow_layer", "grass", "stone", "sand", "ice", "water", "other"}) cls.put(c, 0);
+		var reg = mc.level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
+		int n = 0;
+		for (int x = isleX - 32; x <= isleX + 32; x++) for (int z = isleZ - 32; z <= isleZ + 32; z++) {
+			int top = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z) - 1;
+			var pos = new net.minecraft.core.BlockPos(x, top, z);
+			var st = mc.level.getBlockState(pos);
+			String b = String.valueOf(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath());
+			blocks.merge(b, 1, Integer::sum);
+			String c;
+			if (b.equals("snow_block") || b.equals("powder_snow")) c = "snow_block";
+			else if (b.equals("snow")) {
+				c = "snow_layer";
+				under.merge(String.valueOf(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(pos.below()).getBlock()).getPath()), 1, Integer::sum);
+			} else if (b.contains("ice")) c = "ice";
+			else if (b.equals("water") || b.equals("kelp_plant") || b.equals("seagrass") || b.equals("tall_seagrass") || b.equals("kelp")) c = "water";
+			else if (b.contains("sand")) c = "sand";
+			else if (b.contains("grass") || b.contains("dirt") || b.contains("podzol") || b.contains("moss") || st.is(net.minecraft.tags.BlockTags.LEAVES) || st.is(net.minecraft.tags.BlockTags.LOGS) || st.is(net.minecraft.tags.BlockTags.FLOWERS)) c = "grass";
+			else if (st.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD) || b.contains("stone") || b.equals("gravel") || b.equals("calcite")) c = "stone";
+			else c = "other";
+			cls.merge(c, 1, Integer::sum);
+			biomes.merge(String.valueOf(reg.getKey(mc.level.getBiome(pos).value())), 1, Integer::sum);
+			n++;
+		}
+		say(String.format("ISLESTAT %s at %d %d top %d, %d columns: %s; under snow layers %s", name, isleX, isleZ, isleTop, n, cls, under));
+		say(String.format("ISLEBLOCKS %s %s", name, blocks));
+		say(String.format("ISLEBIOMES %s %s", name, biomes));
 	}
 
 	private static int groundFollow0(Minecraft mc, double x, double z) {
