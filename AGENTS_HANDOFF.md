@@ -43,7 +43,7 @@
 - PL-032/Fable：[坦克炮](docs/ai/plans/PL-032-tank-cannon-unitary-20261124.md)待拍板
 
 ## 发布
-- 0.1.6.8 待 Grok 从 `release/0.1.6.8-20261124` 出包：先重跑 setup（新 AT）再 reobfJar；双端同 jar（dh_ground 4、bread_mw 3、crew 6）；未编译项多，编译错误报整合会话。
+- 0.1.6.8a 已由本机会话 11-25 03:29 部署海猴（单人包，专服未同步）：CC 崩溃修补，运行待验（整机台架进行中）。用户原则：无大更新不出新包。
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
 - [构建](AGENTS_DEV_ENV.md)；必须双端同 jar 全退再进。
 - `D:/5-hot352` 禁放主线升协议包；[边界](docs/ai/BOUNDARIES.md)。
