@@ -23,7 +23,8 @@ final class DhGroundPalette {
 	 */
 	static int ice(int open, double wx, double wz) {
 		double lead = Math.abs(noise(wx, wz, 90, 21)), pool = noise(wx, wz, 140, 23);
-		double f = Math.min(smooth(0.035, 0.06, lead), 1 - smooth(-0.62, -0.56, pool));
+		// (r16: the pools' term was the wrong way about, water nearly everywhere)
+		double f = Math.min(smooth(0.035, 0.06, lead), smooth(-0.62, -0.56, pool));
 		return mix(scale(mix(SHALLOW_SEA, DEEP_SEA, 0.6)), ICE, f);
 	}
 
@@ -96,7 +97,9 @@ final class DhGroundPalette {
 		double w = k * WARM * noise(wx, wz, 1500, 13);
 		// (r16: dry and wet ground over 1-2 km: lightness +-10%, the hue between yellow-green and olive)
 		l *= 1 + k * 0.10 * noise(wx, wz, 900, 17);
-		double dry = k * noise(wx, wz, 1300, 18);
+		// (r16: no warmth on snow: it stayed beige)
+		double dry = snow ? 0 : noise(wx, wz, 1300, 18);
+		if (snow) w = 0;
 		w += 0.05 * dry;
 		int r = (int) Math.round(Math.min(255, (rgb >> 16 & 255) * l * (1 + w)));
 		int g = (int) Math.round(Math.min(255, (rgb >> 8 & 255) * l));
@@ -143,7 +146,7 @@ final class DhGroundPalette {
 
 	/** Snow in snowy woods: crowns in clumps of some 30 blocks over about half of it, the rest snow between. */
 	static int snowyWoods(int snow, double wx, double wz) {
-		double n = noise(wx, wz, 30, 31), f = Math.max(0, Math.min(1, (n + 0.1) / 0.3));
+		double n = noise(wx, wz, 30, 31), f = Math.max(0, Math.min(1, (n + 0.05) / 0.1));
 		return mix(snow, DhGroundLook.scale(mix(SPRUCE, SNOW, 0.45), BRIGHT), f * f * (3 - 2 * f));
 	}
 
