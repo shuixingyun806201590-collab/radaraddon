@@ -76,20 +76,23 @@ void main() {
     if (FarArt > 0.5 && FarMode < 0.5) {
         float T = exp(-vertexDistance / FarHaze.x);
         // (softer colour edges far off: a few taps about the texel, wider the farther, Fable's d)
-        vec2 px = clamp((1.0 - T) * 2.0, 0.0, 2.0) / vec2(textureSize(Sampler0, 0));
+        vec2 px = clamp((1.0 - T) * 1.0, 0.0, 1.0) / vec2(textureSize(Sampler0, 0));
         vec3 soft = water
             ? (texture(Sampler1, texCoord0 + vec2(px.x, 0.0)).rgb + texture(Sampler1, texCoord0 - vec2(px.x, 0.0)).rgb + texture(Sampler1, texCoord0 + vec2(0.0, px.y)).rgb + texture(Sampler1, texCoord0 - vec2(0.0, px.y)).rgb) * 0.25
             : (texture(Sampler0, texCoord0 + vec2(px.x, 0.0)).rgb + texture(Sampler0, texCoord0 - vec2(px.x, 0.0)).rgb + texture(Sampler0, texCoord0 + vec2(0.0, px.y)).rgb + texture(Sampler0, texCoord0 - vec2(0.0, px.y)).rgb) * 0.25;
         vec3 g = mix(colour, soft, 1.0 - T) * light;
         float gl = dot(g, vec3(0.2126, 0.7152, 0.0722));
+        // (round 2: near rich, far pale: a little more colour near, the desaturation only once the air is thick)
+        g = mix(vec3(gl), g, 1.0 + 0.15 * T);
         g = mix(g, vec3(gl), pow(1.0 - T, FarHaze.y));
         if (water) {
             vec3 v = normalize(-viewPos);
-            g = mix(g, FarHazeColor, pow(1.0 - max(dot(v, normalize(upV)), 0.0), 5.0));
+            g = mix(g, FarHazeColor, pow(1.0 - max(dot(v, normalize(upV)), 0.0), 5.0) * sqrt(1.0 - T));
         }
         g = g * T + FarHazeColor * (1.0 - T);
         float fe = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
-        fragColor = vec4(mix(g, FarHazeColor, fe * fe * (3.0 - 2.0 * fe)), 1.0);
+        // (round 2: the edge goes into the fog's own colour, the sky's at the horizon: no step there)
+        fragColor = vec4(mix(g, FarFogColor.rgb, fe * fe * (3.0 - 2.0 * fe)), 1.0);
         return;
     }
     float f = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);

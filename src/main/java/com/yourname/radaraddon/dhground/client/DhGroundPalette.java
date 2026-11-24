@@ -9,9 +9,9 @@ final class DhGroundPalette {
 	private DhGroundPalette() {
 	}
 
-	/** Round 1 (Fable's starting values), then all times BRIGHT. */
-	static final int DEEP_SEA = rgb(38, 62, 96), SHALLOW_SEA = rgb(70, 108, 140), GRASS = rgb(96, 112, 72), FOREST = rgb(62, 82, 58),
-		SAND = rgb(186, 172, 138), SNOW = rgb(228, 232, 236), STONE = rgb(120, 116, 110);
+	/** Round 1 (Fable's starting values), round 2 seas a little bluer, snow brighter and not dimmed; the rest times BRIGHT. */
+	static final int DEEP_SEA = rgb(30, 62, 110), SHALLOW_SEA = rgb(56, 104, 150), GRASS = rgb(96, 112, 72), FOREST = rgb(62, 82, 58),
+		SAND = rgb(186, 172, 138), SNOW = rgb(236, 240, 246), STONE = rgb(120, 116, 110);
 	static final int BRIGHT = 92;
 	/** How much of a biome's own ground colour is kept under the table's grass / forest (its hue still tells deserts, swamps). */
 	static final double BIOME_KEPT = 0.35;
@@ -25,7 +25,7 @@ final class DhGroundPalette {
 	}
 
 	static int snow() {
-		return DhGroundLook.scale(SNOW, BRIGHT);
+		return SNOW; // (round 2: not dimmed, it went grey-green under the haze)
 	}
 
 	static int stone() {

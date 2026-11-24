@@ -75,8 +75,8 @@ final class DhGroundMeshSky {
 		BufferBuilder bb = Tesselator.getInstance().getBuilder();
 		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 		double h = -Math.toDegrees(dip);
-		ring(bb, pose, 1000f, h - 1, h, 1, haze[0], haze[1], haze[2], 0.0f, 1f);
-		ring(bb, pose, 1000f, h, h + 1.5, 3, haze[0], haze[1], haze[2], 1f, 0f);
+		ring(bb, pose, 1000f, h - 1.5, h, 2, haze[0], haze[1], haze[2], 0.0f, 1f);
+		ring(bb, pose, 1000f, h, h + 3, 4, haze[0], haze[1], haze[2], 1f, 0f);
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();
 		RenderSystem.restoreProjectionMatrix();
