@@ -73,3 +73,6 @@
   - 新增 `hybrid` 模式：体积雾（带随气流后移的 3D 噪声侵蚀）+ 贴面纹理雾片 ×0.55 + 物理翼尖管 + 湍流闪烁（约每秒一次短暂变淡）。
   - 物理改进：场里每条带的环量按薄翼理论沿弦分到 6 % / 34 % / 70 % 三个束缚涡（权重 0.61 / 0.27 / 0.12，略离表面、小涡核）→ 冷区贴着上表面、前缘最强，不再是 1/4 弦处一根“牙膏管”；露点差重标定 1.15 K（n≈2.2 起雾），格距最长边 / 64，翼尖核 0.028 半展、ν 0.02、衰减 4 s（n=4 管 0.6 格、1 s 后 0.41、2 s 内消失）。代价：后台每架约 60–120 ms / 次。
   - 截图：[改前](img/vapor3d/hybrid-r1-before-surface-loading.jpg)、[改后（上 hybrid / 中 volume / 下 n=6.5@100 hybrid）](img/vapor3d/hybrid-r2-surface-loading.jpg)。离线 33/33，变异仍杀。
+- 用户 11-24：“你不能在模拟环境里面测吗？”→ 容器录像（Xvfb + ffmpeg，`tools/ai/vapor/realgame/video.sh.txt`）与容器 BSL 轮（Oculus 1.8.0 + Embeddium 0.3.31 + BSL 8.4.02.2，sha512 已核，`bsl.sh.txt`，跑完移除）。
+  - BSL 首轮：光影生效（`Using shaderpack: BSL_v8.4.02.2.zip`），全部退回 mesh；无纹理的位置颜色几何被 BSL 抬到 ≥ 半透明 → 翼尖管成实心白管、等值面像硬边玻璃。改：mesh 壳与翼尖管改走带纹理路径（流动噪声纹理，透明度不被抬）。
+  - 用户 11-24 截图指出（“你是看不出来有什么问题吗”）：①翼面上那层是贴图，严格裁在翼面轮廓内、没有厚度，像脏翼面；②翼尖涡一出翼尖就是满粗的硬边“塑料管”；③体积雾薄到几乎看不见。执行者之前只看缩小拼图没看出来。改：hybrid 去掉贴面雾片；翼尖管半径在卷起时间 0.25 s 内从细线长到 Lamb-Oseen 半径、透明度随之起、边缘更柔；雾滴蒸发时间 0.07 → 0.16 s、饱和区间 1.4 → 0.7 K（雾更厚、越过后缘向后拖）。[改后全分辨率](img/vapor3d/r2-fullres-rear-and-close.jpg)、[改后录像](img/vapor3d/vapor-modes-container-r2.mp4)、[改前录像](img/vapor3d/vapor-modes-container.mp4)。

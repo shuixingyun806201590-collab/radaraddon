@@ -530,7 +530,8 @@ public final class VaporClient {
 		int mode = mode();
 		if (!AIRCRAFT.isEmpty() && mode != MODE_FLAT) model(e, mc, cam, partial, now, mat, pack, gain);
 		boolean hybrid = mode == MODE_HYBRID;
-		if (!AIRCRAFT.isEmpty() && (mode == MODE_FLAT || hybrid) && MESH.tryEnter()) {
+		// hybrid no longer paints the textured sheet on the wing (it read as a stained wing, user 11-24)
+		if (!AIRCRAFT.isEmpty() && mode == MODE_FLAT && MESH.tryEnter()) {
 			int oldTexture = RenderSystem.getShaderTexture(0);
 			try {
 				RenderSystem.enableBlend();
@@ -640,16 +641,18 @@ public final class VaporClient {
 			}
 		}
 		if (!MESH.tryEnter()) return;
+		int oldTexture = RenderSystem.getShaderTexture(0);
 		try {
 			RenderSystem.enableBlend();
 			RenderSystem.defaultBlendFunc();
 			RenderSystem.enableDepthTest();
 			RenderSystem.depthMask(false);
 			RenderSystem.disableCull();
-			RenderSystem.setShader(GameRenderer::getPositionColorShader);
+			RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
 			RenderSystem.setShaderColor(1, 1, 1, 1);
-			var out = MESH.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-			VaporSolid solid = SOLID.begin(out, mat, gain);
+			RenderSystem.setShaderTexture(0, NOISE);
+			var out = MESH.beginWorldTexture(VertexFormat.Mode.TRIANGLES);
+			VaporSolid solid = SOLID.begin(out, mat, gain, (float) (now / 20.0 % 1000));
 			float[] l = new float[3];
 			java.util.List<VaporAircraft> order = new ArrayList<>(AIRCRAFT.values());
 			order.sort(java.util.Comparator.comparingDouble(a -> cam.distanceToSqr(a.centre[0], a.centre[1], a.centre[2])));
@@ -681,6 +684,7 @@ public final class VaporClient {
 			RenderSystem.depthMask(true);
 			RenderSystem.enableCull();
 			RenderSystem.disableBlend();
+			RenderSystem.setShaderTexture(0, oldTexture);
 			MESH.exit();
 		}
 		drawNanos += System.nanoTime() - t0;
