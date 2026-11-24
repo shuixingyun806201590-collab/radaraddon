@@ -58,8 +58,18 @@ rm -f $G/fm.log
 echo "load at start: $(cat /proc/loadavg)"
 T0=$(date +%s)
 export EXTRA_JVM="-Dfm.on=true -Dfm.tag=$TAG $EXTRA_PROPS"
+# GATE=1 (default): a run whose log shows "DhGroundClientHooks.tiles failed" or an Exception (but the sound's OpenAL one) is
+# stopped at once, the first such line in <out>/gate.txt and on this script's output (coordinator 11-24)
+: > $OUT/out.txt; rm -f $OUT/gate.txt
+if [ "${GATE:-1}" = 1 ]; then
+  ( tail -n +1 -F $OUT/out.txt 2>/dev/null | grep --line-buffered -E 'DhGroundClientHooks\.tiles failed|Exception' | grep --line-buffered -v -E 'OpenAL|LIVEWATCH off' | head -1 > $OUT/gate.txt; [ -s $OUT/gate.txt ] && pkill -9 -f "Dfm.on=" ) &
+  GW=$!
+fi
 (cd $G && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${RUN_TIMEOUT:-900} xvfb-run -a -s "-screen 0 1280x720x24" bash $B/launch-dh.sh > $OUT/out.txt 2>&1)
-echo "run $TAG exit $? after $(( $(date +%s) - T0 )) s"
+RC=$?
+[ -n "$GW" ] && { pkill -P $GW 2>/dev/null; kill $GW 2>/dev/null; }
+[ -s $OUT/gate.txt ] && echo "GATE stopped: $(cut -c1-300 $OUT/gate.txt)"
+echo "run $TAG exit $RC after $(( $(date +%s) - T0 )) s"
 pkill -9 -f "Dfm.on=" 2>/dev/null; sleep 2
 cp $G/fm.log $G/logs/latest.log $OUT/ 2>/dev/null; cp $G/screenshots/*.png $OUT/ 2>/dev/null; cp $C $OUT/ 2>/dev/null
 ls $OUT/*.png 2>/dev/null | wc -l
