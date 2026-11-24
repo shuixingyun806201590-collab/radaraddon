@@ -1,0 +1,65 @@
+package com.yourname.radaraddon.selftest;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** TKG-1 driver, client half: fixed noon / clear weather, GUI hidden (shown for the hand shot), requested screenshots, quits when done. */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class TankGunTestClient {
+	private static final java.util.Queue<String> SHOTS = new java.util.concurrent.ConcurrentLinkedQueue<>();
+	public static volatile boolean DONE, HAND, WATCH;
+	private static boolean setUp;
+	private static long quitAt;
+
+	public static void shot(String name) {
+		SHOTS.add(name);
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		if (!TankGunTest.ON || e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null && mc.screen != null) {
+			for (GuiEventListener l : mc.screen.children()) {
+				if (l instanceof Button b) {
+					String t = b.getMessage().getString();
+					if (t.contains("Know What") || t.contains("Proceed") || t.equals("Yes")) { b.onPress(); return; }
+				}
+			}
+		}
+		if (mc.level == null || mc.player == null) return;
+		if (!setUp) {
+			setUp = true;
+			if (mc.getSingleplayerServer() != null) {
+				var src = mc.getSingleplayerServer().createCommandSourceStack();
+				for (String c : new String[] {"time set noon", "gamerule doDaylightCycle false", "gamerule doMobSpawning false", "weather clear", "gamerule doWeatherCycle false"}) {
+					mc.getSingleplayerServer().getCommands().performPrefixedCommand(src, c);
+				}
+			}
+		}
+		mc.options.hideGui = !HAND;
+		if (WATCH) {   // the in-flight shot: when this client has a tank round 3..40 blocks downrange
+			for (net.minecraft.world.entity.Entity en : mc.level.entitiesForRendering()) {
+				if (en instanceof com.yourname.radaraddon.tankgun.TankApfsdsProjectile && en.getX() > 3 && en.getX() < 40) {
+					WATCH = false;
+					System.out.println("[TKG1] client sees the round at x " + en.getX());
+					SHOTS.add("-");               // one frame drawn with it first, then the shot
+					SHOTS.add("tkg1-flight");
+					break;
+				}
+			}
+		}
+		String shot = SHOTS.poll();
+		if (shot != null && !shot.equals("-")) {
+			Screenshot.grab(mc.gameDirectory, shot + ".png", mc.getMainRenderTarget(), c -> System.out.println("[TKG1] screenshot " + c.getString()));
+		}
+		if (DONE && quitAt == 0) quitAt = System.currentTimeMillis() + 3000;
+		if (quitAt > 0 && System.currentTimeMillis() > quitAt) { quitAt = -1; mc.stop(); }
+	}
+}

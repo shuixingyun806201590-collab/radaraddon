@@ -1,0 +1,407 @@
+package com.yourname.radaraddon.selftest;
+
+import com.simibubi.create.content.contraptions.Contraption;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.tankgun.TankApfsdsProjectile;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
+import rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlock;
+import rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity;
+import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+import rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlock;
+import rbasamoyai.createbigcannons.cannons.big_cannons.IBigCannonBlockEntity;
+import rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.CannonMountPoint;
+import rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlock;
+import rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity;
+import rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile;
+import rbasamoyai.createbigcannons.munitions.big_cannon.propellant.BigCartridgeBlockItem;
+
+/**
+ * TKG-1 container driver (card section 4; -Dtkg1.test=true): on a flat world, at y 0 on a stone pad -
+ * T1 (z 0): CBC mount, tank breech + 4 tank barrels, east; C (z 6): CBC mount, steel quick-firing breech + 4 steel
+ * chamber + 3 steel barrels, east (control); M3 (z -14): tank breech + 3 steel barrels (mixed, must not make a tank gun); a loose tank
+ * barrel against a steel barrel (z -20). T1 fires empty, then 20 rounds loaded through CannonMountPoint.bigCannonInsert
+ * (a copy each time); C fires one AP shot on a power-4 cartridge. Every big-cannon shell is followed for drop at
+ * 100 / 200 / 300 blocks. Log: tkg1.log (lines [TKG1]), screenshots through TankGunTestClient.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class TankGunTest {
+	static final boolean ON = Boolean.getBoolean("tkg1.test");
+	private static final int START = 60;
+	private static final double[] MARKS = {200, 400, 800};   // card 4.2 v2
+	private static int tick = -1;
+	private static PrintWriter out;
+	private static final List<String> VERDICTS = new ArrayList<>();
+	private static int checks, fails;
+	private static final Map<String, BlockPos> MOUNTS = new LinkedHashMap<>();
+	private static String firing = "?";
+	// flights: per shell the launch point, previous point, drops at 100/200/300, its name
+	private static final Map<UUID, double[]> FLIGHT = new LinkedHashMap<>();
+	private static final Map<UUID, String> NAME = new LinkedHashMap<>();
+	private static final Map<String, Double> SPEED = new LinkedHashMap<>();
+	private static int tankJoins, controlJoins, emptyJoins = -1, consumed, inserts;
+	private static boolean boreEmptyAfterFirst = false, boreChecked = false;
+	private static Vec3 eye, at;
+	private static boolean creativeHand;
+
+	private static void say(String s) {
+		String line = "[TKG1] t=" + (tick - START) + " " + s;
+		System.out.println(line);
+		if (out != null) { out.println(line); out.flush(); }
+	}
+
+	private static void verdict(boolean ok, String what) {
+		checks++;
+		if (!ok) fails++;
+		String line = (ok ? "PASS " : "FAIL ") + what;
+		VERDICTS.add(line);
+		say(line);
+	}
+
+	@SubscribeEvent
+	public static void onJoin(EntityJoinLevelEvent e) {
+		if (!ON || e.getLevel().isClientSide() || !(e.getEntity() instanceof AbstractBigCannonProjectile p)) return;
+		boolean tank = p instanceof TankApfsdsProjectile;
+		String name = firing + (tank ? "#" + (tankJoins + 1) : "") + " " + ForgeRegistries.ENTITY_TYPES.getKey(p.getType());
+		if (tank) tankJoins++; else controlJoins++;
+		NAME.put(p.getUUID(), name);
+		FLIGHT.put(p.getUUID(), new double[] {p.getX(), p.getY(), p.getZ(), p.getX(), p.getY(), Double.NaN, Double.NaN, Double.NaN, tick});
+		SPEED.putIfAbsent(firing + (tank ? "" : "-control"), p.getDeltaMovement().length());
+		say(String.format(Locale.ROOT, "%s joined at (%.2f, %.2f, %.2f), velocity (%.3f, %.3f, %.3f) = %.3f blocks/tick", name,
+				p.getX(), p.getY(), p.getZ(), p.getDeltaMovement().x, p.getDeltaMovement().y, p.getDeltaMovement().z, p.getDeltaMovement().length()));
+	}
+
+	@SubscribeEvent
+	public static void onLeave(EntityLeaveLevelEvent e) {
+		if (!ON || e.getLevel().isClientSide() || !(e.getEntity() instanceof AbstractBigCannonProjectile p)) return;
+		double[] f = FLIGHT.get(p.getUUID());
+		if (f == null || tick < 0) return;
+		say(String.format(Locale.ROOT, "%s left at (%.1f, %.1f, %.1f) after %d ticks, %.1f blocks downrange, drop %.2f; reason %s",
+				NAME.get(p.getUUID()), p.getX(), p.getY(), p.getZ(), (int) (tick - f[8]), p.getX() - f[0], f[1] - p.getY(), p.getRemovalReason()));
+	}
+
+	@SubscribeEvent
+	public static void onServerTick(TickEvent.ServerTickEvent e) {
+		if (!ON || e.phase != TickEvent.Phase.END) return;
+		MinecraftServer server = e.getServer();
+		if (server.getPlayerList().getPlayers().isEmpty()) return;
+		tick++;
+		try {
+			if (out == null) out = new PrintWriter(Files.newBufferedWriter(Path.of("tkg1.log")));
+			run(server, server.overworld());
+		} catch (Throwable t) {
+			say("driver error: " + t);
+			t.printStackTrace();
+			finish();
+		}
+	}
+
+	private static Block cbc(String id) {
+		return ForgeRegistries.BLOCKS.getValue(new ResourceLocation("createbigcannons", id));
+	}
+
+	private static void put(ServerLevel level, BlockPos p, BlockState s) {
+		level.setBlock(p, s, 3);
+		if (s.getBlock() instanceof BigCannonBlock) BigCannonBlock.onPlace(level, p);   // TK-013: building by code
+	}
+
+	private static BlockState facing(Block b, Direction d) {
+		return b.defaultBlockState().setValue(BlockStateProperties.FACING, d);
+	}
+
+	private static void run(MinecraftServer server, ServerLevel level) throws Exception {
+		int t = tick - START;
+		camera(server, level);
+		track(level);
+		if (t < 0) return;
+		if (t == 0) build(level);
+		if (t == 20) for (String n : MOUNTS.keySet()) redstone(level, n, false, true);
+		if (t == 30) {
+			for (String n : MOUNTS.keySet()) say(n + " assembled: " + (poce(level, n) != null) + assemblyError(level, n));
+			checkMixed(level);
+		}
+		// art (card 4.6); the client takes each queued shot on its next tick
+		if (t == 40) view(new Vec3(1.5, 3.2, -8.5), new Vec3(1.5, 2.5, 0.5));
+		if (t == 52) TankGunTestClient.shot("tkg1-side");
+		if (t == 56) view(new Vec3(11.0, 2.9, -0.6), new Vec3(3.0, 2.5, 0.5));
+		if (t == 68) TankGunTestClient.shot("tkg1-front");
+		if (t == 72) view(new Vec3(-4.0, 6.0, -5.5), new Vec3(1.5, 2.0, 3.5));
+		if (t == 84) TankGunTestClient.shot("tkg1-beside-cbc");
+		if (t == 86) view(new Vec3(-2.6, 3.4, -2.4), new Vec3(-0.5, 2.5, 0.5));
+		if (t == 98) TankGunTestClient.shot("tkg1-breech-closed");
+		if (t == 100) breechByHand(server, level, "open");
+		if (t == 124) TankGunTestClient.shot("tkg1-breech-open");
+		if (t == 126) view(new Vec3(-1.0, 5.0, 0.5), new Vec3(-0.6, 2.5, 0.52));
+		if (t == 136) TankGunTestClient.shot("tkg1-breech-open-top");
+		if (t == 138) breechByHand(server, level, "close");
+		if (t == 140) { creativeHand = true; TankGunTestClient.HAND = true; view(new Vec3(-3.5, 2.4, 2.5), new Vec3(1.5, 2.0, 0.5)); }
+		if (t == 142) handItem(server);
+		if (t == 156) TankGunTestClient.shot("tkg1-hand");
+		if (t == 162) { creativeHand = false; TankGunTestClient.HAND = false; view(new Vec3(-3.0, 3.6, -2.4), new Vec3(1.5, 2.5, 0.5)); }
+		// 4.4b: fire with an empty bore
+		if (t == 166) { firing = "T1-empty"; redstone(level, "T1", true, true); }
+		if (t == 172) redstone(level, "T1", true, false);
+		if (t == 180) {
+			emptyJoins = tankJoins;
+			verdict(emptyJoins == 0 && poce(level, "T1") != null, "4.4b T1 fired with an empty bore: shells " + emptyJoins + ", gun still assembled " + (poce(level, "T1") != null));
+		}
+		// 4.1 / 4.3: 20 rounds, one copy pushed in each time
+		int k = (t - 200) / 60, ph = (t - 200) % 60;
+		if (t >= 200 && k < 20) {
+			if (ph == 0) insertRound(level, k);
+			if (ph == 5) { firing = "T1"; redstone(level, "T1", true, true); }
+			if (k == 0 && ph == 1) { view(new Vec3(26, 4.0, -17), new Vec3(26, 2.5, 0.5)); TankGunTestClient.WATCH = true; }
+			if (k == 0 && ph == 25) TankGunTestClient.WATCH = false;
+			if (ph == 10) redstone(level, "T1", true, false);
+			if (k == 0 && ph == 15) checkBoreAfterFirst(level);
+			if (k == 0 && ph == 30) view(new Vec3(-3.0, 3.6, -2.4), new Vec3(1.5, 2.5, 0.5));
+		}
+		// 4.2 / 4.5: the CBC control, AP shot on a power-4 cartridge through the steel quick-firing breech
+		if (t == 1420) control(level, true);
+		if (t == 1470) control(level, false);
+		if (t == 1475) { firing = "C"; redstone(level, "C", true, true); }
+		if (t == 1480) redstone(level, "C", true, false);
+		if (t == 1560) verdicts(level);
+		if (t == 1570) finish();
+	}
+
+	private static void build(ServerLevel level) {
+		for (int x = -6; x <= 8; x++) for (int z = -22; z <= 10; z++) level.setBlock(new BlockPos(x, -1, z), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+		Block mount = cbc("cannon_mount");
+		Direction d = Direction.EAST;
+		Object[][] plan = {{"T1", 0}, {"C", 6}, {"M3", -14}};
+		for (Object[] c : plan) {
+			BlockPos m = new BlockPos(0, 0, (int) c[1]);
+			level.setBlock(m, mount.defaultBlockState().setValue(CannonMountBlock.HORIZONTAL_FACING, d), 3);
+			MOUNTS.put((String) c[0], m);
+			BlockPos a = m.above(2);                                           // CBC assembles the cannon two blocks above the mount
+			String n = (String) c[0];
+			Block breech = n.equals("C") ? cbc("steel_quickfiring_breech") : RadarAddonMod.TANK_GUN_BREECH_BLOCK.get();
+			Block barrel = n.equals("T1") ? RadarAddonMod.TANK_GUN_BARREL_BLOCK.get() : cbc("steel_cannon_barrel");
+			put(level, a.relative(d.getOpposite()), facing(breech, d));
+			for (int i = 0; i < (n.equals("M3") ? 3 : 4); i++) {
+				// the control's cartridge ends in the first slot: a steel chamber there, as CBC wants (propellant in a plain
+				// barrel rolls a barrel burst - container run 4 lost the control gun that way)
+				Block b = n.equals("C") && i == 0 ? cbc("steel_cannon_chamber") : barrel;
+				BlockState st = facing(b, d);
+				if (n.equals("T1")) st = st.setValue(com.yourname.radaraddon.tankgun.TankGunBarrelBlock.SECTION,   // M256 order
+						new com.yourname.radaraddon.tankgun.TankGunSection[] {com.yourname.radaraddon.tankgun.TankGunSection.SLEEVE,
+								com.yourname.radaraddon.tankgun.TankGunSection.EVACUATOR, com.yourname.radaraddon.tankgun.TankGunSection.SLEEVE,
+								com.yourname.radaraddon.tankgun.TankGunSection.MUZZLE}[i]);
+				put(level, a.relative(d, i), st);
+			}
+		}
+		// a loose tank barrel against a steel barrel, both placed "by hand" (onPlace), on the pad
+		put(level, new BlockPos(0, 0, -20), facing(RadarAddonMod.TANK_GUN_BARREL_BLOCK.get(), d));
+		put(level, new BlockPos(1, 0, -20), facing(cbc("steel_cannon_barrel"), d));
+		for (int cx = -1; cx <= 60; cx++) for (int cz = -2; cz <= 1; cz++) level.setChunkForced(cx, cz, true);
+		say("built T1 / C / M3 and the loose pair; chunks x -1..60 forced (the range, card 4.2: loaded beforehand)");
+	}
+
+	private static void checkMixed(ServerLevel level) {
+		BlockEntity a = level.getBlockEntity(new BlockPos(0, 0, -20)), b = level.getBlockEntity(new BlockPos(1, 0, -20));
+		boolean ab = a instanceof IBigCannonBlockEntity ca && ca.cannonBehavior().isConnectedTo(Direction.EAST);
+		boolean ba = b instanceof IBigCannonBlockEntity cb && cb.cannonBehavior().isConnectedTo(Direction.WEST);
+		PitchOrientedContraptionEntity m3 = poce(level, "M3");
+		String m3s = m3 == null ? "not assembled" + assemblyError(level, "M3")
+				: "assembled with " + (m3.getContraption() == null ? "?" : m3.getContraption().getBlocks().size()) + " blocks";
+		say("loose pair: tank->steel connected " + ab + ", steel->tank connected " + ba + "; M3 (tank breech + steel barrels): " + m3s);
+		boolean m3NoGun = m3 == null || m3.getContraption() == null || m3.getContraption().getBlocks().values().stream()
+				.noneMatch(i -> i.state().getBlock() == cbc("steel_cannon_barrel"));
+		verdict(!ab && !ba && m3NoGun, "4.4a tank barrel next to a CBC steel barrel does not join; tank breech + steel barrels make no gun (" + m3s + ")");
+	}
+
+	private static MountedBigCannonContraption gun(ServerLevel level, String n) {
+		PitchOrientedContraptionEntity p = poce(level, n);
+		return p != null && p.getContraption() instanceof MountedBigCannonContraption c ? c : null;
+	}
+
+	private static void insertRound(ServerLevel level, int k) {
+		MountedBigCannonContraption c = gun(level, "T1");
+		if (c == null) { say("shot " + (k + 1) + ": T1 not assembled"); return; }
+		ItemStack stack = new ItemStack(RadarAddonMod.TANK_APFSDS_ITEM.get(), 1);
+		ItemStack left = CannonMountPoint.bigCannonInsert(stack.copy(), false, c, poce(level, "T1"));   // TK-013: always a copy
+		inserts++;
+		int used = 1 - left.getCount();
+		consumed += used;
+		BlockEntity first = c.presentBlockEntities.get(c.getStartPos());
+		BlockState held = first instanceof IBigCannonBlockEntity cbe ? cbe.cannonBehavior().block().state() : null;
+		if (k < 2 || used != 1) say("shot " + (k + 1) + ": bigCannonInsert took " + used + ", first barrel holds " + held);
+	}
+
+	private static void checkBoreAfterFirst(ServerLevel level) {
+		MountedBigCannonContraption c = gun(level, "T1");
+		int loaded = 0;
+		if (c != null) for (BlockEntity be : c.presentBlockEntities.values())
+			if (be instanceof IBigCannonBlockEntity cbe && !cbe.cannonBehavior().block().state().isAir()) loaded++;
+		long items = level.getEntitiesOfClass(ItemEntity.class, new AABB(-10, -5, -25, 20, 10, 15)).size();
+		boreChecked = true;
+		boreEmptyAfterFirst = c != null && loaded == 0 && items == 0;
+		say("after shot 1: parts holding something " + loaded + ", item entities near the guns " + items);
+	}
+
+	private static void control(ServerLevel level, boolean shot) {
+		MountedBigCannonContraption c = gun(level, "C");
+		if (c == null) { say("control C not assembled" + assemblyError(level, "C")); return; }
+		ItemStack s = shot ? new ItemStack(cbc("ap_shot").asItem()) : BigCartridgeBlockItem.getWithPower(4);
+		ItemStack left = CannonMountPoint.bigCannonInsert(s.copy(), false, c, poce(level, "C"));
+		say("control: " + (shot ? "AP shot" : "cartridge power " + BigCartridgeBlockItem.getPower(s)) + " -> left " + left.getCount() + " " + left);
+	}
+
+	private static void verdicts(ServerLevel level) {
+		Double v = SPEED.get("T1");
+		verdict(v != null && Math.abs(v - 20) <= 0.5 && boreChecked && boreEmptyAfterFirst,
+				"4.1 no powder: muzzle speed " + v + " (20 +- 0.5); bore empty and no item returned after the shot " + boreEmptyAfterFirst);
+		double[] first = null, ctl = null;
+		for (Map.Entry<UUID, double[]> en : FLIGHT.entrySet()) {
+			String n = NAME.get(en.getKey());
+			if (first == null && n.startsWith("T1#1 ")) first = en.getValue();
+			if (ctl == null && n.startsWith("C ")) ctl = en.getValue();
+		}
+		say(String.format(Locale.ROOT, "4.2 drop at 200/400/800 blocks: tank APFSDS %s; CBC steel + AP shot + cartridge 8: %s",
+				drops(first), drops(ctl)));
+		verdict(first != null && !Double.isNaN(first[7]) && first[7] <= 3, "4.2 tank round drop at 800 blocks " + (first == null ? "?" : first[7]) + " <= 3");
+		MountedBigCannonContraption c = gun(level, "T1");
+		long parts = c == null ? 0 : c.getBlocks().values().stream().filter(i -> i.state().getBlock() == RadarAddonMod.TANK_GUN_BARREL_BLOCK.get()
+				|| i.state().getBlock() == RadarAddonMod.TANK_GUN_BREECH_BLOCK.get()).count();
+		long items = level.getEntitiesOfClass(ItemEntity.class, new AABB(-10, -5, -25, 20, 10, 15)).size();
+		verdict(tankJoins == 20 && consumed == 20 && inserts == 20 && parts == 5 && items == 0,
+				"4.3 twenty rounds: fired " + tankJoins + ", consumed " + consumed + " of " + inserts + " inserts, gun parts " + parts + "/5, item entities " + items);
+		verdict(controlJoins == 1 && SPEED.get("C-control") != null,
+				"4.5 CBC steel gun + AP shot + cartridge fires as before: shells " + controlJoins + ", muzzle speed " + SPEED.get("C-control"));
+	}
+
+	private static String drops(double[] f) {
+		if (f == null) return "no flight";
+		return String.format(Locale.ROOT, "%s / %s / %s", d(f[5]), d(f[6]), d(f[7]));
+	}
+
+	private static String d(double v) {
+		return Double.isNaN(v) ? "-" : String.format(Locale.ROOT, "%.2f", v);
+	}
+
+	/** Each tick: a shell crossing 100 / 200 / 300 blocks downrange (x) gets its drop below the launch height, interpolated. */
+	private static void track(ServerLevel level) {
+		for (Map.Entry<UUID, double[]> en : FLIGHT.entrySet()) {
+			Entity e = level.getEntity(en.getKey());
+			if (e == null) continue;
+			double[] f = en.getValue();
+			double px = f[3] - f[0], nx = e.getX() - f[0];
+			for (int i = 0; i < 3; i++) {
+				double mark = MARKS[i];
+				if (Double.isNaN(f[5 + i]) && px < mark && nx >= mark) {
+					double a = (mark - px) / (nx - px);
+					double y = f[4] + (e.getY() - f[4]) * a;
+					f[5 + i] = f[1] - y;
+					say(String.format(Locale.ROOT, "%s crossed %d blocks: drop %.2f, speed %.3f", NAME.get(en.getKey()), (int) mark, f[5 + i], e.getDeltaMovement().length()));
+				}
+			}
+			f[3] = e.getX();
+			f[4] = e.getY();
+		}
+	}
+
+	private static void breechByHand(MinecraftServer server, ServerLevel level, String what) {
+		PitchOrientedContraptionEntity p = poce(level, "T1");
+		if (p == null || !(p.getContraption() instanceof MountedBigCannonContraption c)) { say("breech " + what + ": T1 not assembled"); return; }
+		ServerPlayer pl = server.getPlayerList().getPlayers().get(0);
+		Direction o = p.getInitialOrientation();
+		BlockPos bpos = c.getStartPos().relative(o.getOpposite());
+		StructureTemplate.StructureBlockInfo info = c.getBlocks().get(bpos);
+		BlockEntity be = c.presentBlockEntities.get(bpos);
+		if (info == null || !(info.state().getBlock() instanceof QuickfiringBreechBlock qf) || !(be instanceof QuickfiringBreechBlockEntity qbe)) {
+			say("breech " + what + ": no quick-firing breech at " + bpos);
+			return;
+		}
+		pl.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		boolean r = qf.onInteractWhileAssembled(pl, bpos, o.getOpposite(), InteractionHand.MAIN_HAND, level, (Contraption) c, be, info, p);
+		say("breech " + what + " by hand -> " + r + ", open " + qbe.isOpen());
+	}
+
+	private static void handItem(MinecraftServer server) {
+		ServerPlayer pl = server.getPlayerList().getPlayers().get(0);
+		pl.setGameMode(GameType.CREATIVE);
+		pl.getInventory().selected = 0;
+		pl.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(RadarAddonMod.TANK_APFSDS_ITEM.get(), 8));
+	}
+
+	private static void view(Vec3 e, Vec3 a) {
+		eye = e;
+		at = a;
+	}
+
+	private static void camera(MinecraftServer server, ServerLevel level) {
+		if (eye == null) { eye = new Vec3(-3.0, 3.6, -2.4); at = new Vec3(1.5, 2.5, 0.5); }
+		double dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
+		float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)), pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			GameType want = creativeHand ? GameType.CREATIVE : GameType.SPECTATOR;
+			if (p.gameMode.getGameModeForPlayer() != want) p.setGameMode(want);
+			if (creativeHand) p.getAbilities().flying = true;
+			p.teleportTo(level, eye.x, eye.y - 1.62, eye.z, yaw, pitch);
+		}
+	}
+
+	private static void redstone(ServerLevel level, String name, boolean fire, boolean on) {
+		BlockPos m = MOUNTS.get(name);
+		Direction f = level.getBlockState(m).getValue(CannonMountBlock.HORIZONTAL_FACING);
+		level.setBlock(m.relative(fire ? f : f.getOpposite()), on ? Blocks.REDSTONE_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+	}
+
+	private static String assemblyError(ServerLevel level, String name) {
+		return level.getBlockEntity(MOUNTS.get(name)) instanceof CannonMountBlockEntity cm && cm.getLastAssemblyException() != null
+				? " - " + cm.getLastAssemblyException().getMessage() : "";
+	}
+
+	private static PitchOrientedContraptionEntity poce(ServerLevel level, String name) {
+		if (!(level.getBlockEntity(MOUNTS.get(name)) instanceof CannonMountBlockEntity cm)) return null;
+		try {
+			java.lang.reflect.Field f = CannonMountBlockEntity.class.getDeclaredField("mountedContraption");
+			f.setAccessible(true);
+			return (PitchOrientedContraptionEntity) f.get(cm);
+		} catch (ReflectiveOperationException e) {
+			say("mountedContraption not reachable: " + e);
+			return null;
+		}
+	}
+
+	private static void finish() {
+		say("SUMMARY " + (checks - fails) + "/" + checks + " passed");
+		for (String v : VERDICTS) say("  " + v);
+		TankGunTestClient.DONE = true;
+		tick = Integer.MIN_VALUE / 2;
+	}
+}

@@ -1,0 +1,33 @@
+#!/bin/bash
+# TKG-1: the real tankgun sources + a stand-in mod class + the driver, official names, renamed to SRG.
+# Env: S = the work dir (Forge client, official2srg.tsrg, mc-forge-official-at.jar, cp.txt, mods/ with Create + CBC);
+#      REPO = the repository. Output: $S/tkb/tkg1.jar
+set -e
+S=${S:-/home/user/tkenv}; REPO=${REPO:-/home/user/radaraddon}; T=$S/tkb
+R=$REPO/src/main/java; J=$R/com/yourname/radaraddon; RES=$REPO/src/main/resources; H=$REPO/tools/ai/tkg1/realgame
+export JAVA_TOOL_OPTIONS=
+rm -rf $T && mkdir -p $T/src/com/yourname/radaraddon/selftest $T/out $T/jar/META-INF
+cp $H/RadarAddonMod.java.txt $T/src/com/yourname/radaraddon/RadarAddonMod.java
+cp $H/TankGunTest.java.txt $T/src/com/yourname/radaraddon/selftest/TankGunTest.java
+cp $H/TankGunTestClient.java.txt $T/src/com/yourname/radaraddon/selftest/TankGunTestClient.java
+MODCP=$(ls $S/mods/*.jar $S/modlibs/*.jar | tr '\n' ':')
+javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$(cat $S/cp.txt):$MODCP" -d $T/out $(find $T/src -name "*.java") $J/tankgun/*.java 2>&1 | grep -v "^Note:" || true
+test -f $T/out/com/yourname/radaraddon/selftest/TankGunTest.class
+cp -r $T/out/* $T/jar/
+cp $H/mods.toml.txt $T/jar/META-INF/mods.toml
+echo '{"pack":{"description":"tkg1 self-test","pack_format":15}}' > $T/jar/pack.mcmeta
+# the tank gun assets and data from the repository
+(cd $RES && find assets/radaraddon data/radaraddon data/ritchiesprojectilelib -type f \( -path '*tank_gun*' -o -path '*tank_apfsds*' -o -name precise_motion.json \)) | while read f; do mkdir -p "$T/jar/$(dirname $f)"; cp "$RES/$f" "$T/jar/$f"; done
+mkdir -p $T/jar/assets/radaraddon/lang
+for l in en_us zh_cn; do python3 - "$RES/assets/radaraddon/lang/$l.json" "$T/jar/assets/radaraddon/lang/$l.json" <<'PY'
+import json, sys
+src = json.load(open(sys.argv[1], encoding="utf-8"))
+json.dump({k: v for k, v in src.items() if "tank_gun" in k or "tank_apfsds" in k}, open(sys.argv[2], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+PY
+done
+printf 'Manifest-Version: 1.0\n' > $T/MANIFEST.MF
+(cd $T/jar && jar cfm ../tkg1-official.jar ../MANIFEST.MF . )
+LIBS=""; for j in $S/mc-forge-official.jar $S/mods/*.jar $S/modlibs/*.jar; do LIBS="$LIBS --lib $j"; done
+java -jar $S/client/libraries/net/minecraftforge/ForgeAutoRenamingTool/0.1.22/ForgeAutoRenamingTool-0.1.22-all.jar --input $T/tkg1-official.jar --output $T/tkg1.jar \
+  --names $S/official2srg.tsrg $LIBS 2>&1 | tail -1
+ls -la $T/tkg1.jar

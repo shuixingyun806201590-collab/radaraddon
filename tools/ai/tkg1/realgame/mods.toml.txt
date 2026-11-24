@@ -1,0 +1,20 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="self-test"
+[[mods]]
+modId="radaraddon"
+version="0.0.0-tkg1-selftest"
+displayName="TKG-1 tank gun self-test"
+description="The tank gun classes of radaraddon on real Create + CBC"
+[[dependencies.radaraddon]]
+modId="create"
+mandatory=true
+versionRange="[0.5.1,)"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.radaraddon]]
+modId="createbigcannons"
+mandatory=true
+versionRange="[5.8,)"
+ordering="AFTER"
+side="BOTH"

@@ -1,0 +1,81 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "radaraddon:block/tank_gun/cyl10",
+    "brp_5_5_3_11_12": "radaraddon:block/tank_gun/brp_5_5_3_11_12",
+    "brp_5_0_3_16_12": "radaraddon:block/tank_gun/brp_5_0_3_16_12",
+    "brp_5_5_0_11_16": "radaraddon:block/tank_gun/brp_5_5_0_11_16"
+  },
+  "elements": [
+    {
+      "name": "wedge",
+      "from": [
+        5.0,
+        4,
+        0
+      ],
+      "to": [
+        11.0,
+        13,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#brp_5_5_3_11_12",
+          "uv": [
+            5.0,
+            3,
+            11.0,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#brp_5_5_3_11_12",
+          "uv": [
+            5.0,
+            3,
+            11.0,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#brp_5_0_3_16_12",
+          "uv": [
+            0,
+            3,
+            16,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#brp_5_0_3_16_12",
+          "uv": [
+            0,
+            3,
+            16,
+            12
+          ]
+        },
+        "up": {
+          "texture": "#brp_5_5_0_11_16",
+          "uv": [
+            5.0,
+            0,
+            11.0,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#brp_5_5_0_11_16",
+          "uv": [
+            5.0,
+            0,
+            11.0,
+            16
+          ]
+        }
+      }
+    }
+  ]
+}
