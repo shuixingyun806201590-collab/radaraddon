@@ -10,10 +10,10 @@ public final class DhGroundConfig {
 	public static final String FILE = "radaraddon-dhground.toml";
 	public static final ForgeConfigSpec SPEC;
 	private static final ForgeConfigSpec.BooleanValue MESH_CURVATURE, MESH_SKY, PREFETCH_AHEAD, MESH_TEXTURE_SLOTS, VERIFY_COLUMN_CACHE, SERVER_ON, CLIENT_ON, CLIENT_LOG, MESH, MESH_DETAIL, HORIZON_DISK, MESH_HOLE_LOG;
-	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS, MESH_PLANET_KM;
+	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS, MESH_PLANET_KM, MESH_CLOUD_Y;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD;
 	private static final ForgeConfigSpec.ConfigValue<String> MESH_WITH_SHADERS, MESH_SHADER_CLOUDS;
-	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS;
+	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS;
 	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION, MESH_SHADER_CONTRAST, MESH_SHADER_WARMTH, MESH_SHADER_SUN, MESH_SHADER_SKY, MESH_SHADER_FLOOR;
 	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM;
 
@@ -51,6 +51,8 @@ public final class DhGroundConfig {
 		MESH_ART = b.comment("FAR-MESH: the far view with an artist's air (user 11-24, War Thunder's far views): strong aerial perspective from near on (farther, paler and bluer, less colour and contrast), a haze band at the horizon instead of a hard line, a restrained palette, softer colour edges far off, the sea paler at grazing angles. Off: the look before.").define("meshArt", true);
 		MESH_ART_SKY = b.comment("FAR-MESH meshArt (Fable 11-24 r6): a light grade over the whole sky, drawn over the vanilla sky (which is untouched): bluer-green, less saturated, paler low down, a little deeper overhead; weaker at sunrise / sunset (the glow kept). Only with meshArt, in the overworld, without a shader pack.").define("meshArtSky", true);
 		MESH_ART_CLOUD_SHADOWS = b.comment("FAR-MESH meshArt (Fable 11-24 E): soft shadows of clouds, 2-4 km, drifting slowly, on the far ground (a made-up pattern, not the sky's clouds); none in rain. Only with meshArt, without a shader pack.").define("meshArtCloudShadows", true);
+		MESH_CLOUDS = b.comment("FAR-MESH ⑩: a far cloud layer of our own past vanilla's clouds out to the mesh's edge (a made-up pattern, drifting, gone into the haze far off). Vanilla's clouds untouched. Off by default until tried. Only with meshArt, without a shader pack.").define("meshClouds", false);
+		MESH_CLOUD_Y = b.comment("FAR-MESH ⑩: the far cloud layer's height (vanilla's clouds are at 192).").defineInRange("meshCloudY", 192, 0, 2000);
 		MESH_SHADER_DIAG = b.comment("FAR-MESH with a shader pack, after: every 4 s read the picture back and log what the mesh covers and which depths are far (bench evidence; stalls the GPU). Off by default.").define("meshShaderDiag", false);
 		MESH_SHADER_BRIGHTNESS = b.comment("FAR-MESH with a shader pack, after: the mesh's brightness times this (the pack's tone mapping is not applied to it).").defineInRange("meshShaderBrightness", 1.0, 0.2, 3.0);
 		MESH_SHADER_SUN = b.comment("FAR-MESH with a shader pack, after: how strong the sun's light on the mesh is (at noon).").defineInRange("meshShaderSun", 0.62, 0.0, 2.0);
@@ -160,6 +162,14 @@ public final class DhGroundConfig {
 
 	public static boolean meshArt() {
 		return on(MESH_ART, true);
+	}
+
+	public static boolean meshClouds() {
+		return on(MESH_CLOUDS, false);
+	}
+
+	public static int meshCloudY() {
+		return of(MESH_CLOUD_Y, 192);
 	}
 
 	public static boolean meshArtCloudShadows() {
