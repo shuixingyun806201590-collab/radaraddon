@@ -15,6 +15,9 @@ P=$T/src/com/yourname/radaraddon
 mkdir -p $P/selftest $P/bread/init $P/bread/procedures $P/vs2 $P/destruction $P/item
 cp $HERE/RpgGameTest.java.txt $P/selftest/RpgGameTest.java
 cp $HERE/ApsGameTest.java.txt $P/selftest/ApsGameTest.java
+cp $HERE/ApsSaveTest.java.txt $P/selftest/ApsSaveTest.java
+# ApsLookTest needs the rounds property (B2A-2); left out when building an older checkout
+grep -q ROUNDS_2 $J/bread/hardkill/BreadApsLauncherBlock.java && cp $HERE/ApsLookTest.java.txt $P/selftest/ApsLookTest.java
 mkdir -p $P/combat $P/bread/entity
 
 # ---- stand-ins -----------------------------------------------------------------------------------------------------------
@@ -374,6 +377,28 @@ for v in keep.values():
 json.dump(keep, open(f"{sys.argv[3]}/sounds.json", "w"), indent=1)
 PY
 cp $R/lang/en_us.json $R/lang/zh_cn.json $A/lang/
+# BREAD-B2A-2: APS block looks (blockstates, wrappers, the custom models and textures they name)
+python3 - "$R" "$A" <<'PY'
+import json, os, shutil, sys, glob
+src, dst = sys.argv[1], sys.argv[2]
+def model(ref):
+    path = ref.split(":", 1)[1]
+    f = f"{src}/models/{path}.json"
+    if not os.path.exists(f): return
+    os.makedirs(os.path.dirname(f"{dst}/models/{path}.json"), exist_ok=True)
+    shutil.copy(f, f"{dst}/models/{path}.json")
+    m = json.load(open(f, encoding="utf-8"))
+    if "parent" in m and m["parent"].startswith("radaraddon:"): model(m["parent"])
+    for t in m.get("textures", {}).values():
+        if isinstance(t, str) and t.startswith("radaraddon:"):
+            p = t.split(":", 1)[1]
+            os.makedirs(os.path.dirname(f"{dst}/textures/{p}.png"), exist_ok=True)
+            if os.path.exists(f"{src}/textures/{p}.png"): shutil.copy(f"{src}/textures/{p}.png", f"{dst}/textures/{p}.png")
+os.makedirs(f"{dst}/blockstates", exist_ok=True)
+for b in glob.glob(f"{src}/blockstates/aps_*.json"):
+    shutil.copy(b, f"{dst}/blockstates/")
+    for v in json.load(open(b, encoding="utf-8"))["variants"].values(): model(v["model"])
+PY
 mkdir -p $T/jar/data/radaraddon/tags/entity_types
 cp $SRC/src/main/resources/data/radaraddon/tags/entity_types/{aps_hardkill_targets,no_effect_by_aps,bomb}.json $T/jar/data/radaraddon/tags/entity_types/
 cat > $T/jar/META-INF/mods.toml <<'TOML'

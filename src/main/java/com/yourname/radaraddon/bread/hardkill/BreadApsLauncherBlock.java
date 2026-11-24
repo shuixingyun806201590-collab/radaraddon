@@ -29,6 +29,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -43,16 +44,35 @@ import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
 public class BreadApsLauncherBlock extends Block implements EntityBlock {
 	public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
 	public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
+	/** BREAD-B2A-2: rounds left, appearance only (the slot stays the truth); 0..2 for types 1 / 3, 0..4 for type 2. */
+	public static final IntegerProperty ROUNDS_2 = IntegerProperty.create("rounds", 0, 2);
+	public static final IntegerProperty ROUNDS_4 = IntegerProperty.create("rounds", 0, 4);
+	/** createBlockStateDefinition runs inside Block's constructor, before our fields: the capacity is handed over here. */
+	private static final ThreadLocal<Integer> BUILDING = new ThreadLocal<>();
 	private final BreadApsColor color;
 	private final int capacity;
 	private final Supplier<? extends BlockEntityType<BreadApsBlockEntity>> entityType;
 
 	public BreadApsLauncherBlock(BreadApsColor color, int capacity, Supplier<? extends BlockEntityType<BreadApsBlockEntity>> entityType) {
-		super(BlockBehaviour.Properties.of().sound(SoundType.METAL).strength(1.0F, 10.0F).noOcclusion().isRedstoneConductor((s, g, p) -> false));
+		super(properties(capacity));
+		BUILDING.remove();
 		this.color = color;
 		this.capacity = capacity;
 		this.entityType = entityType;
-		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(POWERED, false));
+		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(POWERED, false).setValue(roundsProperty(capacity), 0));
+	}
+
+	private static BlockBehaviour.Properties properties(int capacity) {
+		BUILDING.set(capacity);
+		return BlockBehaviour.Properties.of().sound(SoundType.METAL).strength(1.0F, 10.0F).noOcclusion().isRedstoneConductor((s, g, p) -> false);
+	}
+
+	public static IntegerProperty roundsProperty(int capacity) {
+		return capacity > 2 ? ROUNDS_4 : ROUNDS_2;
+	}
+
+	public IntegerProperty roundsProperty() {
+		return roundsProperty(capacity);
 	}
 
 	public BreadApsColor color() {
@@ -65,12 +85,13 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(FACING, POWERED);
+		Integer cap = BUILDING.get();
+		builder.add(FACING, POWERED, roundsProperty(cap == null ? 2 : cap));
 	}
 
 	@Override
 	public BlockState getStateForPlacement(BlockPlaceContext context) {
-		return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite()).setValue(POWERED, false);
+		return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite()).setValue(POWERED, false).setValue(roundsProperty(), 0);
 	}
 
 	@Override

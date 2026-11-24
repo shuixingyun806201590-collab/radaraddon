@@ -103,6 +103,16 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 		stacks = items;
 	}
 
+	/** Hoppers / commands changing the slot also update the look. */
+	@Override
+	public void setChanged() {
+		super.setChanged();
+		if (level != null && !level.isClientSide() && getBlockState().getBlock() instanceof BreadApsLauncherBlock l && getBlockState().hasProperty(l.roundsProperty())
+				&& getBlockState().getValue(l.roundsProperty()) != Math.max(0, Math.min(l.capacity(), rounds()))) {
+			syncLater();
+		}
+	}
+
 	@Override
 	public boolean canPlaceItem(int index, ItemStack stack) {
 		return !(getBlockState().getBlock() instanceof BreadApsLauncherBlock) || stack.is(MianbaosModernwarfareModItems.AP_SAMMO.get());
@@ -128,6 +138,52 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 		return s.is(MianbaosModernwarfareModItems.AP_SAMMO.get()) ? s.getCount() : 0;
 	}
 
+	/**
+	 * BREAD-B2A-2: mirror the slot count into the launcher's "rounds" block state (appearance only). Flag 2: clients only,
+	 * no neighbour updates. Nothing reads the property for behaviour.
+	 */
+	public void syncRounds() {
+		if (level == null || level.isClientSide() || isRemoved() || level.getBlockEntity(worldPosition) != this) {
+			return;
+		}
+		BlockState state = level.getBlockState(worldPosition);
+		if (!(state.getBlock() instanceof BreadApsLauncherBlock launcher)) {
+			return;
+		}
+		net.minecraft.world.level.block.state.properties.IntegerProperty prop = launcher.roundsProperty();
+		if (!state.hasProperty(prop)) {
+			return;
+		}
+		int want = Math.max(0, Math.min(launcher.capacity(), rounds()));
+		if (state.getValue(prop) != want) {
+			level.setBlock(worldPosition, state.setValue(prop, want), 2);
+		}
+	}
+
+	/** Deferred sync: after a chunk load, or after someone else wrote a state with a stale count. */
+	private void syncLater() {
+		if (level instanceof net.minecraft.server.level.ServerLevel server) {
+			server.getServer().execute(this::syncRounds);
+		}
+	}
+
+	@Override
+	public void onLoad() {
+		super.onLoad();
+		syncLater();
+	}
+
+	@Override
+	@SuppressWarnings("deprecation")
+	public void setBlockState(BlockState state) {
+		super.setBlockState(state);
+		// a state written from an older copy (e.g. the auto switch-off after the last round) can carry a stale count
+		if (level != null && !level.isClientSide() && state.getBlock() instanceof BreadApsLauncherBlock launcher && state.hasProperty(launcher.roundsProperty())
+				&& state.getValue(launcher.roundsProperty()) != Math.max(0, Math.min(launcher.capacity(), rounds()))) {
+			syncLater();
+		}
+	}
+
 	public void addRounds(int n) {
 		ItemStack s = stacks.get(0);
 		if (s.isEmpty()) {
@@ -136,6 +192,7 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 			s.grow(n);
 		}
 		setChanged();
+		syncRounds();
 	}
 
 	public boolean spendRound() {
@@ -144,6 +201,7 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 		}
 		stacks.get(0).shrink(1);
 		setChanged();
+		syncRounds();
 		return true;
 	}
 

@@ -8,6 +8,14 @@
 - 准入：能推送 GitHub；能跑 TK-017 容器真客户端并截图
 - 审查：策划会话（Fable）只审 3.2 判定 / 同步 / 性能；外观由整合会话对验收清单
 - 基线：含 B2A 的整合线（`feat/bread-b2a-aps@7eeb99b52` 合入后的提交，开工时写死）｜分支名：`feat/bread-b2a2-aps-models`
+<!-- 实现会话旧版本（rounds 外观，已合 integrate）：
+- 状态：已推待对验收（整合会话）
+- 来源：用户 11-24（B2A 终审后）："有些 aps 模型是可以动的注意哦"。B2A 只接了"开 / 关"两套模型，jar 里另一套会变化的模型没用上
+- 执行：新 Opus 会话（云端）或 B2A 原实现会话；允许替代：无
+- 准入：能推送 GitHub；能跑 TK-017 容器真客户端并截图
+- 审查：整合会话对验收清单（外观卡，策划会话不审）
+- 基线：含 B2A 的整合线 `integrate-20261014@10cd09c57`（开工时写死）｜分支名：`feat/bread-b2a2-aps-models`
+-->
 - 部署：本卡不部署；合线后由 Grok 部署
 - 相关技术卡：TK-ART-001（只看验收方式）；TK-017
 - 不许碰：`BreadApsThreats`、`BreadApsEligibility`、`BreadApsEngage.kill`（一行不改）；`BreadApsRules` / `BreadApsEngage.tick/pick` 只许按 3.2 加"基站式"分支，固定式与单兵型的现有行为和测试不变；不加网络包（转头角度走原版方块实体同步）；方块实体 NBT 键；已有方块状态属性 `facing`、`powered` 的名字与取值；网络协议
@@ -78,13 +86,28 @@
 - [ ] 编译通过；容器截图路径
 - [ ] `BreadApsThreats` / `BreadApsEligibility` / `kill` diff 为空；协议未改；NBT 只新增 `aps_yaw`、`aps_yaw_t`；方块状态属性只新增 `rounds`
 - [ ] 退回两态的型号（若有）与原因
+<!-- 实现会话旧版本（rounds 外观，已合 integrate）：
+- [x] 已推送，提交号：见交付消息
+- [x] 编译通过（容器台 javac）；截图 `docs/ai/tasks/evidence/bread-b2a2/`
+- [x] `不许碰` 列表文件 diff 为空；协议 / NBT 未改；方块状态属性只新增 `rounds`
+- [x] 退回两态的型号：无
+-->
 
 ## 6 结果（执行者填）
+执行：B2A 原实现会话 session_01AcTM7Qutj3gfnbPZcJ9prU，分支 `feat/bread-b2a2-aps-models`。
+**改动**：`BreadApsLauncherBlock` 新增方块状态属性 `rounds`（`ROUNDS_2` 0..2 给一型 / 三型，`ROUNDS_4` 0..4 给二型；属性在 `Block` 构造里建表时还拿不到字段，用 `ThreadLocal` 把容量从构造参数递进去），默认 0，放置时 0。`BreadApsBlockEntity.syncRounds()`：装弹（`addRounds`）、扣弹（`spendRound`）当场把 `rounds` 设成物品栏实际数量（`setBlock(…, 2)`，值不变不设）；`onLoad`、`setChanged`（漏斗 / 命令改槽位）以及"别人用旧副本写了方块状态"（`setBlockState` 覆写里比对）三种情况用 `server.execute` 推迟一拍再对齐——后者是 `BreadApsEngage` 打光后用 tick 开头的旧状态写 `powered=false`，会把 `rounds` 写回旧值，`BreadApsEngage` 在不许碰名单里，所以在方块实体侧纠正。判定代码不读 `rounds`。`BreadApsRules/Engage/Threats/Eligibility` diff 为空；NBT 键、`facing`/`powered`、协议未动。
+**模型**：jar 里细模型没有贴图引用、jar 也没有对应贴图；仓库里此前已有一套 128 像素贴图和 `models/block/aps*_roundson`、`second_aps_*`、`third_aps_*` 包装（他人所做，被本模组自有 APS 用）。为不动别人的文件，新写 38 个包装在 `models/block/bread_aps/t{型}_{色}_r{弹数}[_on].json`（parent 指 `custom/` 细模型，贴图照那套现成包装的配对，`render_type: cutout`），6 个 `blockstates/aps_type_*.json` 改为 `facing × powered × rounds` 全写出（一型 / 三型 24 条、二型 40 条），`rounds=0` 不分开关用无弹模型。物品模型、单兵型、基座不动。碰撞盒没改：细模型最高 14.1–14.6、旧模型 15–18.5，都在整格内，差不明显。没有退回两态的型号。`python tools/ai/check_model_textures.py` → `model textures: ok`。
+**编译通过**：容器台 javac（同 B2A），零错误。整模组未编。
+**运行已验（容器 TK-017）**：`TESTS=-Dapslook.test=true` → `APSLOOK_TEST done: 8 pass, 0 fail`；截图 `docs/ai/tasks/evidence/bread-b2a2/apslook-{t1,t2,t3}_{green,sand}.png`（每张从左到右：关机 0 发、关机满弹、开机满弹、开机满弹后扣 1 发；关机红灯、开机绿灯，无弹空架，满弹 / 少一发可分辨）、`apslook-facings.png`（二型满弹，北 / 东 / 南 / 西，弹口朝向与 `facing` 一致）。同刻更新：放置、装弹、扣弹当刻 `rounds` 与槽位一致（6 型色全过）；打光后旧副本写回 → 下一拍纠正为 0；人为写 `rounds=0` 盖在 2 发上 → 纠正为 2。**旧档**：用 B2A 终版源码（`7eeb99b52`，无 `rounds`）编测试模组写一个世界（六台不同弹数 / 开关），再用本分支读同一存档 → `APSSAVE_READ done: 6 pass, 0 fail`（弹数、开关不变，`rounds` 加载后等于弹数，日志无方块状态解析错误）——同时覆盖"退出重进外观仍对"。**回归**：B2A 容器整套 `APS_TEST done: 15 pass, 0 fail`（含 B1 正面拦 2 发后关机、B4 船上转向）；`BreadApsRulesTest` 27/0、`BreadApsEligibleTest` 14/0 不变。
+**运行待验**：本机实机——BSL 光影下看清弹；VS 船上外观随弹数变（容器 B4 的船上 APS 走同一套同步，但没截图）。容器日志里 `aps_basic_green` 的父模型 `create_no_touching:custom/aps_auto_yaw` 缺失警告是 B2A 前就有的他人文件问题（第 7 段），本卡未动。
 
 ## 7 风险与未知
+- （执行者）`models/custom/apsji_zuo_lu_se_.json`（绿基座）父模型指向未安装的 `create_no_touching:custom/aps_auto_yaw`，容器日志有 `Unable to load model` 警告；元件仍由子模型给出、截图里基座正常显示。他人文件，未改，需要的话另开小卡。
 - 细模型在 jar 里没被引用，可能是作者没做完的稿；以容器里实际样子为准。
 - 转头是 jar 2.7.0 里没有的新行为（原版三个型号逻辑相同、都不转），型号归属是猜的（Q1）。
 - 方块实体渲染器画烘焙方块模型在 VS 船上的光照 / 朝向没实测过；有问题按 HMG 渲染器（`bread/client/renderer` 里按瞄准角画枪的那个）的做法对齐。
 - 基站式全向后，同车多台会抢同一发弹：先 tick 的那台打掉即可，不做分配。
 
 ## 8 审查结论
+
+- 整合会话 11-24：rounds 外观实现（feat/bread-b2a2-aps-models@0d9bba810）细模型实测有贴图、check_model_textures ok、容器外观 8/0，已合 integrate；3.1 不再退回。转头（3.2）按 r3 继续。
