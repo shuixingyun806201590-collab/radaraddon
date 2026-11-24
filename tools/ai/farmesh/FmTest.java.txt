@@ -1254,10 +1254,11 @@ public final class FmTest {
 			f.setAccessible(true);
 			java.util.Map<Long, com.yourname.radaraddon.dhground.DhGroundTile> have = (java.util.Map<Long, com.yourname.radaraddon.dhground.DhGroundTile>) f.get(null);
 			int px = mc.player.getBlockX(), pz = mc.player.getBlockZ(), n = 0;
-			// (and every 8 blocks within 112, the loaded chunks, as <label>_near: the real tops there)
+			// (and every 5 blocks within 112, the loaded chunks, as <label>_near: the real tops there)
 			java.util.List<int[]> cols = new java.util.ArrayList<>();
 			for (int dx = -1440; dx <= 1440; dx += 96) for (int dz = -1440; dz <= 1440; dz += 96) cols.add(new int[] {px + dx, pz + dz, 0});
-			for (int dx = -112; dx <= 112; dx += 8) for (int dz = -112; dz <= 112; dz += 8) cols.add(new int[] {px + dx, pz + dz, 1});
+			// (every 5 blocks, not 8: the columns fall at every place within a cell, Fable 11-24's vertex / edge / inside split)
+			for (int dx = -112; dx <= 112; dx += 5) for (int dz = -112; dz <= 112; dz += 5) cols.add(new int[] {px + dx, pz + dz, 1});
 			for (int[] col : cols) {
 				int x = col[0], z = col[1];
 				String lab = col[2] == 1 ? label + "_near" : label;
@@ -1277,7 +1278,10 @@ public final class FmTest {
 						var ch = lvl.getChunkSource().getChunkNow(fx2 >> 4, fz2 >> 4);
 						return ch == null ? null : ch.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, fx2 & 15, fz2 & 15);
 					}).join();
-					say(String.format("HACC %s %d %d t%d cell %d mesh %.1f sample %d at %d %d gen %d gen_mid %d real %s sea %d", lab, x, z, t, cell, mh, sh, mx, mz, gc, gm, real == null ? "-" : real.toString(), mc.level.getSeaLevel()));
+					int slope = 0;
+					for (int[] o : new int[][] {{8, 0}, {-8, 0}, {0, 8}, {0, -8}}) slope = Math.max(slope, Math.abs(gen.getBaseHeight(x + o[0], z + o[1], net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, lvl, rs) - 1 - gc));
+					say(String.format("HACC %s %d %d t%d cell %d frac %.3f %.3f slope %d mesh %.1f sample %d at %d %d gen %d gen_mid %d real %s sea %d", lab, x, z, t, cell, fx - Math.floor(fx), fz - Math.floor(fz), slope, mh, sh, mx, mz, gc, gm, real == null ? "-" : real.toString(), mc.level.getSeaLevel()));
+					if (false) say(String.format("HACC %s %d %d t%d cell %d mesh %.1f sample %d at %d %d gen %d gen_mid %d real %s sea %d", lab, x, z, t, cell, mh, sh, mx, mz, gc, gm, real == null ? "-" : real.toString(), mc.level.getSeaLevel()));
 					n++;
 					break;
 				}
