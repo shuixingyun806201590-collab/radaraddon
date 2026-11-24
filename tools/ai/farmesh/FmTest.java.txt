@@ -128,6 +128,7 @@ public final class FmTest {
 	private static long joined = -1, stepAt, lastSay, lastMove;
 	private static int step = -1, stage;
 	private static double camX, camY, camZ;
+	private static volatile Double seaX, seaZ;
 	/** -Dfm.yaw (default -90, +x): the selfcheck camera's heading (coordinator 11-24: the mountain camera faces its peak). */
 	private static float yaw = Float.parseFloat(System.getProperty("fm.yaw", "-90")), pitch = 0;
 	private static net.minecraft.world.entity.Entity camera;
@@ -204,6 +205,9 @@ public final class FmTest {
 		case "sky5s" -> new String[] {"flyto 706", "env 6000 clear", "settle", "settle", "settle", "shot sky_h706_noon 0", "shot seam_h706_noon 70", "env 12500 clear", "settle", "settle", "settle", "shot sky_h706_dusk 0", "shot seam_h706_dusk 70", "env 18000 clear", "settle", "settle", "settle", "shot sky_h706_midnight 0", "shot seam_h706_midnight 70", "env 6000 rain", "settle", "settle", "settle", "shot sky_h706_rain 0", "shot seam_h706_rain 70", "env 6000 thunder", "settle", "settle", "settle", "shot sky_h706_thunder 0", "shot seam_h706_thunder 70", "flyto 200", "env 6000 clear", "settle", "settle", "settle", "shot sky_h200_noon 0", "shot seam_h200_noon 45", "env 12500 clear", "settle", "settle", "settle", "shot sky_h200_dusk 0", "shot seam_h200_dusk 45", "env 18000 clear", "settle", "settle", "settle", "shot sky_h200_midnight 0", "shot seam_h200_midnight 45", "env 6000 rain", "settle", "settle", "settle", "shot sky_h200_rain 0", "shot seam_h200_rain 45", "env 6000 thunder", "settle", "settle", "settle", "shot sky_h200_thunder 0", "shot seam_h200_thunder 45", "exit"};
 		case "sky5" -> new String[] {"hover 706", "env 6000 clear", "settle", "settle", "settle", "shot sky_h706_noon 0", "env 12500 clear", "settle", "settle", "settle", "shot sky_h706_dusk 0", "env 18000 clear", "settle", "settle", "settle", "shot sky_h706_midnight 0", "env 6000 rain", "settle", "settle", "settle", "shot sky_h706_rain 0", "env 6000 thunder", "settle", "settle", "settle", "shot sky_h706_thunder 0", "hover 200", "env 6000 clear", "settle", "settle", "settle", "shot sky_h200_noon 0", "env 12500 clear", "settle", "settle", "settle", "shot sky_h200_dusk 0", "env 18000 clear", "settle", "settle", "settle", "shot sky_h200_midnight 0", "env 6000 rain", "settle", "settle", "settle", "shot sky_h200_rain 0", "env 6000 thunder", "settle", "settle", "settle", "shot sky_h200_thunder 0", "exit"};
 		case "dhrepro" -> new String[] {"flyto 191", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "shot dh_level 0", "shot dh_down30 30", "shot dh_down60 60", "exit"};
+		// stutter/water A/B (11-24): over deep sea, seam of the loaded chunks (render distance 12, 192 m) mid-frame: h200 pitch 36, h706 pitch 73
+		case "stw" -> new String[] {"seato 200", "cmd radar_farmesh resetstats", "settle", "settle", "settle", "settle", "settle", "settle", "shot stw_h200 36", "seato 706", "settle", "settle", "settle", "settle", "settle", "settle", "shot stw_h706 73", "seato 200", "settle", "cmd radar_farmesh selfcheck route", "scfile 600", "cmd radar_farmesh status", "status", "wait 5", "exit"};
+		case "stwshot" -> new String[] {"seato 200", "cmd radar_farmesh resetstats", "settle", "settle", "settle", "settle", "settle", "settle", "shot stw_h200 36", "seato 706", "settle", "settle", "settle", "settle", "settle", "settle", "shot stw_h706 73", "cmd radar_farmesh status", "status", "wait 5", "exit"};
 		case "scwatch" -> new String[] {"flyto 150", "cmd radar_farmesh selfcheck watch 1", "wait 75", "exit"};
 		case "scroute" -> new String[] {"flyto 150", "cmd radar_farmesh selfcheck route", "scfile 600", "exit"};
 		case "artup" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
@@ -249,6 +253,13 @@ public final class FmTest {
 		say(String.format("CHECK %s camera %.0f %.0f %.0f yaw %.0f pitch %.0f in %s; in water %s; errors so far %d; fps %d", name, c.getX(), c.getY(), c.getZ(), c.getYRot(), c.getXRot(), mc.level.dimension().location(), mc.level.getFluidState(net.minecraft.core.BlockPos.containing(c.getEyePosition())).is(net.minecraft.tags.FluidTags.WATER), ErrorCount.count(), mc.getFps()));
 		say("  MESH " + status());
 		say("  " + yawCheck(mc));
+		// sky5r (Fable 11-24): the fog colour as last set for the frame (linear 0..1, as the shaders get it) and the level's sky colour
+		float[] fog = com.mojang.blaze3d.systems.RenderSystem.getShaderFogColor();
+		net.minecraft.world.phys.Vec3 sky = mc.level.getSkyColor(mc.gameRenderer.getMainCamera().getPosition(), 1.0f);
+		say(String.format("  FOGCOLOR %.4f %.4f %.4f (x255 %d %d %d); SKYCOLOR %.4f %.4f %.4f (x255 %d %d %d); fog start %.1f end %.1f",
+			fog[0], fog[1], fog[2], Math.round(fog[0] * 255), Math.round(fog[1] * 255), Math.round(fog[2] * 255),
+			sky.x, sky.y, sky.z, Math.round(sky.x * 255), Math.round(sky.y * 255), Math.round(sky.z * 255),
+			com.mojang.blaze3d.systems.RenderSystem.getShaderFogStart(), com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd()));
 		net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), x -> {
 		});
 	}
@@ -499,6 +510,35 @@ public final class FmTest {
 				mc.player.setDeltaMovement(0, 0, 0);
 				mc.player.setYRot(-90);
 				next = chunksSteady(mc, now, t);
+			}
+			case "seato" -> {
+				// stutter/water (11-24): the player over the nearest deep, not frozen, ocean from (X, Z) (the server's biome search,
+				// the same seed so the same place every run), at absolute height p[1], yaw -90, creative and flying; found once, then reused
+				if (first) {
+					mc.setCameraEntity(mc.player);
+					var srv = mc.getSingleplayerServer();
+					String h = p[1];
+					srv.execute(() -> {
+						if (seaX == null) {
+							var found = srv.overworld().findClosestBiome3d(b -> b.unwrapKey().map(k -> k.location().getPath().startsWith("deep_") && !k.location().getPath().contains("frozen")).orElse(false),
+								net.minecraft.core.BlockPos.containing(X, 63, Z), 6400, 32, 64);
+							if (found == null) { say("SEATO no deep ocean within 6400 of " + X + " " + Z); seaX = X; seaZ = Z; }
+							else { seaX = found.getFirst().getX() + 0.5; seaZ = found.getFirst().getZ() + 0.5; say("SEATO found " + found.getSecond().unwrapKey().map(k -> k.location().toString()).orElse("?") + " at " + seaX + " " + seaZ); }
+						}
+						String cmd = String.format("tp @a %.1f %s %.1f -90 0", seaX, h, seaZ);
+						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "gamemode creative @a");
+						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), cmd);
+						say("SEATO " + cmd);
+					});
+				}
+				mc.player.getAbilities().flying = true;
+				mc.player.setDeltaMovement(0, 0, 0);
+				mc.player.setYRot(-90);
+				next = t > 3 && chunksSteady(mc, now, t);
+			}
+			case "status" -> {
+				say("STATUS " + status());
+				next = true;
 			}
 			case "land" -> {
 				// flat land near (X, Z) by the generator (8 blocks about level within 2), the player stood there in survival, bobbing on

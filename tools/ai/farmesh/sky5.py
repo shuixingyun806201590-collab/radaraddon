@@ -28,6 +28,20 @@ def shot(d, h, s):
     return np.asarray(Image.open(p).convert('RGB')) if os.path.exists(p) else None
 
 
+def fogof(d, h, s):
+    """FOGCOLOR x255 logged right after the CHECK line of this shot (FmTest from 8c402ead4 on), else '-'."""
+    p = os.path.join(d, 'fm.log')
+    if not os.path.exists(p): return '-'
+    L = open(p, errors='replace').read().split('\n')
+    for i, l in enumerate(L):
+        if l.startswith('CHECK fm_sc_sky_h%d_%s_' % (h, s)):
+            for m in L[i + 1:i + 6]:
+                if 'FOGCOLOR' in m:
+                    return m.split('(x255 ')[1].split(')')[0].replace(' ', ',')
+    return '-'
+
+
+rgbrows = []
 rows = []
 for h in (706, 200):
     print('== h%d (strip: rows 0..3 degrees over the middle row; ratio gate <= 1.15)' % h)
@@ -49,9 +63,15 @@ for h in (706, 200):
             water = (low[..., 2] > low[..., 0] + 25) & (low[..., 2] >= low[..., 1])
             l = lum(im[H // 2:])
             return l[~water].mean() if (~water).any() else float('nan')
+        rgb = ['%d,%d,%d' % tuple(np.round(im[r0:r1].reshape(-1, 3).mean(0))) if im is not None else '-' for im in ims]
+        rgbrows.append('| %d | %s | %s | %s | %s | %s | %s |' % (h, s, rgb[0], rgb[1], rgb[2], fogof(off, h, s), fogof(on, h, s)))
         print('| %s | %.4f | %.4f | %.3f%s | %.4f | %.3f%s | %.4f | %.4f |' % (
             s, band[0], band[1], band[1] / band[0], ' FAIL' if band[1] / band[0] > 1.15 else '', band[2], band[2] / band[0], ' FAIL' if band[2] / band[0] > 1.15 else '', land(ims[1]), land(ims[2])))
         rows.append((h, s, ims))
+print('== band mean sRGB (0..255) and the fog colour logged at that shot (x255; off run = vanilla fog)')
+print('| height | state | band off | band on | band on+light | fog (off run) | fog (on run) |')
+print('|---|---|---|---|---|---|---|')
+print('\n'.join(rgbrows))
 W, Hh = 480, 270
 for h in (706, 200):
     rr = [r for r in rows if r[0] == h]
