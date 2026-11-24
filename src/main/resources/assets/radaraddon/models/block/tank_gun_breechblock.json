@@ -1,5 +1,5 @@
 {
-  "credit": "CBC: Modern Warfare model (CC BY-NC-SA, see textures/block/tank_gun/cbcms/ATTRIBUTION.md)",
+  "credit": "CBC: Modern Warfare model (CC BY-NC-SA, see textures/block/tank_gun/cbcms/ATTRIBUTION.md), scaled to 10 px across and 3/4 long",
   "parent": "minecraft:block/block",
   "texture_size": [
     64,
@@ -12,22 +12,22 @@
   "elements": [
     {
       "from": [
-        4,
-        4,
-        2
+        5.1429,
+        7.0,
+        3.7143
       ],
       "to": [
-        12,
-        12,
-        13
+        10.8571,
+        13.0,
+        11.5714
       ],
       "rotation": {
         "angle": 0,
         "axis": "y",
         "origin": [
-          8,
-          8,
-          6
+          8.0,
+          10.0,
+          6.5714
         ]
       },
       "faces": {
@@ -93,22 +93,22 @@
     },
     {
       "from": [
-        3,
-        12,
-        2
+        4.4286,
+        13.0,
+        3.7143
       ],
       "to": [
-        13,
-        14,
-        13
+        11.5714,
+        14.5,
+        11.5714
       ],
       "rotation": {
         "angle": 0,
         "axis": "y",
         "origin": [
-          8,
-          8,
-          6
+          8.0,
+          10.0,
+          6.5714
         ]
       },
       "faces": {
@@ -175,22 +175,22 @@
     },
     {
       "from": [
-        3,
-        2,
-        2
+        4.4286,
+        5.5,
+        3.7143
       ],
       "to": [
-        13,
-        4,
-        13
+        11.5714,
+        7.0,
+        11.5714
       ],
       "rotation": {
         "angle": 0,
         "axis": "y",
         "origin": [
-          8,
-          8,
-          6
+          8.0,
+          10.0,
+          6.5714
         ]
       },
       "faces": {
