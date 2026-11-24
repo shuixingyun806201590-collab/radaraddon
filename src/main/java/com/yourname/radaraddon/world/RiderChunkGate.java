@@ -395,6 +395,22 @@ public final class RiderChunkGate {
 	 * wait for it, and the gate is shut. Who asks is counted (the frames between the chunk source and the tick), and the
 	 * commonest are said in the log every ten seconds: what else, beside what is carried fast, still makes the server wait.
 	 */
+	/** Reads of a chunk with its ticket but not full yet, left to vanilla (waited for); said now and then with the place. */
+	private static long onItsWay, onItsWaySaid;
+
+	public static void onItsWay(int x, int z) {
+		onItsWay++;
+		long now = System.nanoTime();
+		if (now - onItsWaySaid > 10_000_000_000L) {
+			onItsWaySaid = now;
+			RadarAddonMod.LOGGER.warn("[RiderChunkGate] a chunk on its way ({}, {}: its ticket there, its full stage not yet) read while the gate was open: left to vanilla, waited for ({} so far); not answered empty (its block entities are due)", x, z, onItsWay);
+		}
+	}
+
+	public static long onItsWay() {
+		return onItsWay;
+	}
+
 	public static void noteWait(int x, int z) {
 		if (!TRACE || Thread.currentThread() != server) return;
 		waits++;
