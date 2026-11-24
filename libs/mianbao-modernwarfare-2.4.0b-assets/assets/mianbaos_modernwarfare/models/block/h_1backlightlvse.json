@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/h1che_wei_deng_zuo_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/che_wei_deng_lu_se_zuo_",
+    "particle": "mianbaos_modernwarfare:block/che_wei_deng_lu_se_zuo_",
+    "0": "mianbaos_modernwarfare:block/che_wei_deng_lu_se_zuo_"
+  },
+  "render_type": "cutout_mipped"
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "EEE",
+    "EEE",
+    "EEE"
+  ],
+  "key": {
+    "E": {
+      "item": "taov_core:emerald_cheque"
+    }
+  },
+  "result": {
+    "count": 1,
+    "item": "taov_core:emerald_cheque_stack"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/h5duo_zhong_pao_she_yan_wu_dan_1sha_se_zuo_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/duo_zhong_pao_she_yan_wu_dan_sha_se_fu_he_",
+    "particle": "mianbaos_modernwarfare:block/duo_zhong_pao_she_yan_wu_dan_sha_se_fu_he_",
+    "0": "mianbaos_modernwarfare:block/duo_zhong_pao_she_yan_wu_dan_sha_se_fu_he_"
+  },
+  "render_type": "solid"
+}

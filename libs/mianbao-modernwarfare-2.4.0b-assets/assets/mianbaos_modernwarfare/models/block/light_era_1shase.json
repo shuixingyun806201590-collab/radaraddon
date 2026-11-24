@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/qing_xing_bao_fan_sha_se_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/qing_xing_bao_fan_sha_se_",
+    "particle": "mianbaos_modernwarfare:block/qing_xing_bao_fan_sha_se_",
+    "1": "mianbaos_modernwarfare:block/qing_xing_bao_fan_sha_se_"
+  },
+  "render_type": "solid"
+}

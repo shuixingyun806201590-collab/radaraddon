@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/liu_dan_ji_pao_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/liu_dan_ji_pao_",
+    "particle": "mianbaos_modernwarfare:block/liu_dan_ji_pao_",
+    "1": "mianbaos_modernwarfare:block/liu_dan_ji_pao_"
+  },
+  "render_type": "solid"
+}

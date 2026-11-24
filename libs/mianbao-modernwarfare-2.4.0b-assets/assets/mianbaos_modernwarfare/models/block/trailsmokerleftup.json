@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/la_yan_qi_zuo_shang_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/la_yan_qi_",
+    "particle": "mianbaos_modernwarfare:block/la_yan_qi_",
+    "0": "mianbaos_modernwarfare:block/la_yan_qi_"
+  },
+  "render_type": "solid"
+}

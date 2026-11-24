@@ -1,0 +1,6 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "mianbaos_modernwarfare:item/jin_fang_pao_xi_tong_tu_biao_"
+  }
+}

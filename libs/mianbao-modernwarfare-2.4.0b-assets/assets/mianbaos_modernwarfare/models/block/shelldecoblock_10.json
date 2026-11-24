@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/pao_dan_dan_ke_10",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/pao_dan_dan_ke_",
+    "particle": "mianbaos_modernwarfare:block/pao_dan_dan_ke_",
+    "1": "mianbaos_modernwarfare:block/pao_dan_dan_ke_"
+  },
+  "render_type": "solid"
+}

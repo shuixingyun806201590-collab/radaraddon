@@ -1,0 +1,10 @@
+Manifest-Version: 1.0
+Specification-Title: taov_core
+Specification-Vendor: Rew1nd, Cainiao1053
+Specification-Version: 1
+Implementation-Title: taovmod
+Implementation-Version: 0.4.19
+Implementation-Vendor: Rew1nd, Cainiao1053
+Implementation-Timestamp: 2026-04-10T12:03:53-0500
+MixinConfigs: mixins.taov.json,mixins.taov.xaero.json
+

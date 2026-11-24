@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/c4wu_pin_",
+  "textures": {
+    "0": "mianbaos_modernwarfare:block/c4wu_pin_",
+    "particle": "mianbaos_modernwarfare:item/c4wu_pin_"
+  }
+}

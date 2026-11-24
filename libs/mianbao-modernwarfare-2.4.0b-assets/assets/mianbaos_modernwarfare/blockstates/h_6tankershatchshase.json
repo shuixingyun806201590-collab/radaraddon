@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mianbaos_modernwarfare:block/h_6tankershatchshase"
+    },
+    "facing=east": {
+      "model": "mianbaos_modernwarfare:block/h_6tankershatchshase",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mianbaos_modernwarfare:block/h_6tankershatchshase",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mianbaos_modernwarfare:block/h_6tankershatchshase",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "gravity": -0.02,
+  "drag": 0.005,
+  "explosive_power": 2.0,
+  "thrust_time": 100,
+  "accel": 0.2
+}

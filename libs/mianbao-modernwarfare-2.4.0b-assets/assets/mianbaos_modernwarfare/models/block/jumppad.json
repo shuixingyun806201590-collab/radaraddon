@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/tiao_ban_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/tiao_ban_",
+    "particle": "mianbaos_modernwarfare:block/tiao_ban_",
+    "0": "mianbaos_modernwarfare:block/tiao_ban_"
+  },
+  "render_type": "solid"
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/sha_dai_20",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/sha_dai_",
+    "particle": "mianbaos_modernwarfare:block/sha_dai_",
+    "1": "mianbaos_modernwarfare:block/sha_dai_"
+  },
+  "render_type": "solid"
+}

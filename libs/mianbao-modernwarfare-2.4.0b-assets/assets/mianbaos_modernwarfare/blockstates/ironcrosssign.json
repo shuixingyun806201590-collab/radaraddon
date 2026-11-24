@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mianbaos_modernwarfare:block/ironcrosssign"
+    },
+    "facing=east": {
+      "model": "mianbaos_modernwarfare:block/ironcrosssign",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mianbaos_modernwarfare:block/ironcrosssign",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mianbaos_modernwarfare:block/ironcrosssign",
+      "y": 270
+    }
+  }
+}

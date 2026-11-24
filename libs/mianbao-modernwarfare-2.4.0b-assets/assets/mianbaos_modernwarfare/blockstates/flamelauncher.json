@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mianbaos_modernwarfare:block/flamelauncher"
+    },
+    "facing=east": {
+      "model": "mianbaos_modernwarfare:block/flamelauncher",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mianbaos_modernwarfare:block/flamelauncher",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mianbaos_modernwarfare:block/flamelauncher",
+      "y": 270
+    }
+  }
+}

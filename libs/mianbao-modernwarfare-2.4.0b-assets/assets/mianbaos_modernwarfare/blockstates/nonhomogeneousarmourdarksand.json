@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mianbaos_modernwarfare:block/nonhomogeneousarmourdarksand"
+    },
+    "facing=east": {
+      "model": "mianbaos_modernwarfare:block/nonhomogeneousarmourdarksand",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mianbaos_modernwarfare:block/nonhomogeneousarmourdarksand",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mianbaos_modernwarfare:block/nonhomogeneousarmourdarksand",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/ji_guang_zhi_dao_dao_dan_",
+  "textures": {
+    "0": "mianbaos_modernwarfare:block/ji_guang_zhi_dao_dao_dan_",
+    "particle": "mianbaos_modernwarfare:item/ji_guang_zhi_dao_dao_dan_"
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "format_version": "1.21.6",
+  "credit": "Made with Blockbench",
+  "elements": [
+    {
+      "from": [
+        0.5,
+        0,
+        1.5
+      ],
+      "to": [
+        15.5,
+        7.5,
+        14.5
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          7,
+          0,
+          7
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            14,
+            0,
+            28,
+            7
+          ],
+          "texture": "#missing"
+        },
+        "east": {
+          "uv": [
+            14,
+            14,
+            26,
+            21
+          ],
+          "texture": "#missing"
+        },
+        "south": {
+          "uv": [
+            14,
+            7,
+            28,
+            14
+          ],
+          "texture": "#missing"
+        },
+        "west": {
+          "uv": [
+            14,
+            21,
+            26,
+            28
+          ],
+          "texture": "#missing"
+        },
+        "up": {
+          "uv": [
+            14,
+            12,
+            0,
+            0
+          ],
+          "texture": "#missing"
+        },
+        "down": {
+          "uv": [
+            14,
+            12,
+            0,
+            24
+          ],
+          "texture": "#missing"
+        }
+      }
+    }
+  ]
+}

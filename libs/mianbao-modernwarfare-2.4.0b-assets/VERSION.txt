@@ -1,0 +1,5 @@
+jar=[面包军火库] mianbao's modernwarfare-2.4.0b-forge-1.20.1.jar
+size=23223567
+sha256=8becacbad9d7d631fb35edbdee320b3a2a45b638033c8bb302a45e03f264280c
+source=海猴 mods 2.4.0b
+contents=models/textures/geo/animations/blockstates/particles

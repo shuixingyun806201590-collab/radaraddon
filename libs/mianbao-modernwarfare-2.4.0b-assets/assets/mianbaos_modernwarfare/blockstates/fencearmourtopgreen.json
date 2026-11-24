@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mianbaos_modernwarfare:block/fencearmourtopgreen"
+    },
+    "facing=east": {
+      "model": "mianbaos_modernwarfare:block/fencearmourtopgreen",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mianbaos_modernwarfare:block/fencearmourtopgreen",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mianbaos_modernwarfare:block/fencearmourtopgreen",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/gua_jia_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/gua_jia_",
+    "particle": "mianbaos_modernwarfare:block/gua_jia_",
+    "0": "mianbaos_modernwarfare:block/gua_jia_"
+  },
+  "render_type": "solid"
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "taov_core:block/application_desk/block",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "taov_core:block/application_desk/block"
+    },
+    "facing=south": {
+      "model": "taov_core:block/application_desk/block",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "taov_core:block/application_desk/block",
+      "y": 270
+    }
+  }
+}

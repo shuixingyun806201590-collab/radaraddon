@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/apsdan_yao_",
+  "textures": {
+    "0": "mianbaos_modernwarfare:block/apsdan_yao_",
+    "particle": "mianbaos_modernwarfare:item/apsdan_yao_"
+  }
+}

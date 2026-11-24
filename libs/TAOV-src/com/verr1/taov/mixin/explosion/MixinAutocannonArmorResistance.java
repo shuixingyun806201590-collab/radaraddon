@@ -1,0 +1,47 @@
+package com.verr1.taov.mixin.explosion;
+
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.verr1.taov.foundation.vs.attachments.AIManagerForceInducer;
+import com.verr1.taov.misc.armor.ScaledBlockArmorPropertiesProvider;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import rbasamoyai.createbigcannons.block_armor_properties.BlockArmorPropertiesProvider;
+import rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile;
+
+@Mixin({AbstractAutocannonProjectile.class})
+public class MixinAutocannonArmorResistance {
+   @WrapOperation(
+      method = {"calculateBlockPenetration"},
+      at = {@At(
+         value = "INVOKE",
+         target = "Lrbasamoyai/createbigcannons/block_armor_properties/BlockArmorPropertiesHandler;getProperties(Lnet/minecraft/world/level/block/state/BlockState;)Lrbasamoyai/createbigcannons/block_armor_properties/BlockArmorPropertiesProvider;"
+      )},
+      remap = false
+   )
+   private BlockArmorPropertiesProvider taovmod$wrapAutocannonArmorProperties(
+      BlockState state, Operation<BlockArmorPropertiesProvider> original, @Local(argsOnly = true) BlockHitResult blockHitResult
+   ) {
+      BlockArmorPropertiesProvider props = (BlockArmorPropertiesProvider)original.call(new Object[]{state});
+      AbstractAutocannonProjectile self = (AbstractAutocannonProjectile)this;
+      if (self.m_9236_().f_46443_) {
+         return props;
+      } else {
+         BlockPos pos = blockHitResult.m_82425_();
+         ServerShip ship = VSGameUtilsKt.getShipManagingPos((ServerLevel)self.m_9236_(), pos);
+         if (ship == null) {
+            return props;
+         } else {
+            double mult = AIManagerForceInducer.getOrCreate(ship).armorResistanceMultiplier();
+            return (BlockArmorPropertiesProvider)(mult == 1.0 ? props : new ScaledBlockArmorPropertiesProvider(props, mult));
+         }
+      }
+   }
+}

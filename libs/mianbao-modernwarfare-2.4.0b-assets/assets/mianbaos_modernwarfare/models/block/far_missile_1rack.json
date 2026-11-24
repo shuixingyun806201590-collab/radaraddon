@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/yuan_ju_chi_kong_kong_dao_dan_gua_jia_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/yuan_ju_chi_kong_kong_dao_dan_gua_jia_",
+    "particle": "mianbaos_modernwarfare:block/yuan_ju_chi_kong_kong_dao_dan_gua_jia_",
+    "2": "mianbaos_modernwarfare:block/yuan_ju_chi_kong_kong_dao_dan_gua_jia_"
+  },
+  "render_type": "solid"
+}

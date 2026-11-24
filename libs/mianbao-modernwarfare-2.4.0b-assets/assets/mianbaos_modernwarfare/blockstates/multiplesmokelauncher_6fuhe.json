@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mianbaos_modernwarfare:block/multiplesmokelauncher_6fuhe"
+    },
+    "facing=east": {
+      "model": "mianbaos_modernwarfare:block/multiplesmokelauncher_6fuhe",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mianbaos_modernwarfare:block/multiplesmokelauncher_6fuhe",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mianbaos_modernwarfare:block/multiplesmokelauncher_6fuhe",
+      "y": 270
+    }
+  }
+}

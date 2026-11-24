@@ -1,0 +1,13 @@
+{
+  "parent": "block/cube",
+  "textures": {
+    "down": "mianbaos_modernwarfare:block/jian_xi_jun_zhi_zhuang_jia_gang_dan_lan_se_",
+    "up": "mianbaos_modernwarfare:block/jian_xi_jun_zhi_zhuang_jia_gang_dan_lan_se_",
+    "north": "mianbaos_modernwarfare:block/jian_xi_jun_zhi_zhuang_jia_gang_dan_lan_se_",
+    "east": "mianbaos_modernwarfare:block/jun_zhi_zhuang_jia_gang_dan_lan_se_",
+    "south": "mianbaos_modernwarfare:block/jian_xi_jun_zhi_zhuang_jia_gang_dan_lan_se_",
+    "west": "mianbaos_modernwarfare:block/jun_zhi_zhuang_jia_gang_dan_lan_se_",
+    "particle": "mianbaos_modernwarfare:block/jian_xi_jun_zhi_zhuang_jia_gang_dan_lan_se_"
+  },
+  "render_type": "solid"
+}

@@ -1,0 +1,16 @@
+{
+  "values": [
+    "taov_core:tau",
+    "taov_core:hell_fire",
+    "taov_core:hispeed",
+    "taov_core:ai_cruiser",
+    "taov_core:ai_jet",
+    "taov_core:ai_monitor",
+    "taov_core:ai_schematic",
+    "taov_core:ai_autocannon",
+    "taov_core:ai_big_cannon",
+    "taov_core:ai_explosive",
+    "taov_core:ai_weight",
+    "taov_core:ai_direct_deployer"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/dian_tai_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/dian_tai_",
+    "particle": "mianbaos_modernwarfare:block/dian_tai_",
+    "1": "mianbaos_modernwarfare:block/dian_tai_"
+  },
+  "render_type": "solid"
+}

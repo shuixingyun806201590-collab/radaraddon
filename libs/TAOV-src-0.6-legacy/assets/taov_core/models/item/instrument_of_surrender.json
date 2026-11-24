@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "taov_core:item/instrument_of_surrender"
+  }
+}

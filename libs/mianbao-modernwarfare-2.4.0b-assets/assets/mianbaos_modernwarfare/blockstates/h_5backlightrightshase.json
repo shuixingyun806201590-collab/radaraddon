@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mianbaos_modernwarfare:block/h_5backlightrightshase"
+    },
+    "facing=east": {
+      "model": "mianbaos_modernwarfare:block/h_5backlightrightshase",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mianbaos_modernwarfare:block/h_5backlightrightshase",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mianbaos_modernwarfare:block/h_5backlightrightshase",
+      "y": 270
+    }
+  }
+}

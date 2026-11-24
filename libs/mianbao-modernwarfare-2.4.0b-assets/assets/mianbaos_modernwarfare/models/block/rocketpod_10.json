@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/huo_jian_chao_10",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/huo_jian_chao_",
+    "particle": "mianbaos_modernwarfare:block/huo_jian_chao_",
+    "0": "mianbaos_modernwarfare:block/huo_jian_chao_"
+  },
+  "render_type": "solid"
+}

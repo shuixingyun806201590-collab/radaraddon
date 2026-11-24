@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mianbaos_modernwarfare:block/jumppad"
+    },
+    "facing=east": {
+      "model": "mianbaos_modernwarfare:block/jumppad",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mianbaos_modernwarfare:block/jumppad",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mianbaos_modernwarfare:block/jumppad",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "mianbaos_modernwarfare:block/jumppad",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "mianbaos_modernwarfare:block/jumppad",
+      "x": 90
+    }
+  }
+}

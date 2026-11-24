@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "refmap": "mixins.taov.refmap.json",
+  "mixins": [
+  ],
+  "package": "com.verr1.taov.compact.xaero.mixin",
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "MixinGuiMap"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mianbaos_modernwarfare:block/bulletshelldeco"
+    },
+    "facing=east": {
+      "model": "mianbaos_modernwarfare:block/bulletshelldeco",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mianbaos_modernwarfare:block/bulletshelldeco",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mianbaos_modernwarfare:block/bulletshelldeco",
+      "y": 270
+    }
+  }
+}

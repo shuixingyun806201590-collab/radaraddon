@@ -1,0 +1,6 @@
+{
+  "append": [
+    "taov_core:items",
+    "taov_core:normal_resources"
+  ]
+}

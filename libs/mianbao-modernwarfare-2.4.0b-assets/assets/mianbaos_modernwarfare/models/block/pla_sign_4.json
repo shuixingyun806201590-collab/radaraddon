@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/ba__jun_hui_3",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/ba__jun_hui_3",
+    "particle": "mianbaos_modernwarfare:block/ba__jun_hui_3",
+    "1": "mianbaos_modernwarfare:block/ba__jun_hui_3"
+  },
+  "render_type": "cutout_mipped"
+}

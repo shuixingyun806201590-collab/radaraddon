@@ -1,0 +1,94 @@
+{
+  "entries": [
+    {
+      "type": "taov_core:destroy_ships",
+      "value": 20,
+      "weight": 5,
+      "requiredLevel": 1,
+      "params": {
+        "destroyRequired": 3,
+        "requiredStrength": 10.0
+      }
+    },
+    {
+      "type": "taov_core:destroy_ships",
+      "value": 40,
+      "weight": 5,
+      "requiredLevel": 1,
+      "params": {
+        "destroyRequired": 3,
+        "requiredStrength": 20.0
+      }
+    },
+    {
+      "type": "taov_core:destroy_ships",
+      "value": 60,
+      "weight": 5,
+      "requiredLevel": 1,
+      "params": {
+        "destroyRequired": 5,
+        "requiredStrength": 30.0
+      }
+    },
+    {
+      "type": "taov_core:destroy_ships",
+      "value": 80,
+      "weight": 5,
+      "requiredLevel": 1,
+      "params": {
+        "destroyRequired": 5,
+        "requiredStrength": 50.0
+      }
+    },
+    {
+      "type": "taov_core:destroy_ships",
+      "value": 100,
+      "weight": 5,
+      "requiredLevel": 1,
+      "params": {
+        "destroyRequired": 3,
+        "requiredStrength": 80.0
+      }
+    },
+    {
+      "type": "taov_core:destroy_ships",
+      "value": 120,
+      "weight": 5,
+      "requiredLevel": 1,
+      "params": {
+        "destroyRequired": 5,
+        "requiredStrength": 80.0
+      }
+    },
+    {
+      "type": "taov_core:destroy_ships",
+      "value": 140,
+      "weight": 5,
+      "requiredLevel": 1,
+      "params": {
+        "destroyRequired": 3,
+        "requiredStrength": 90.0
+      }
+    },
+    {
+      "type": "taov_core:destroy_ships",
+      "value": 160,
+      "weight": 5,
+      "requiredLevel": 1,
+      "params": {
+        "destroyRequired": 5,
+        "requiredStrength": 90.0
+      }
+    },
+    {
+      "type": "taov_core:destroy_ships",
+      "value": 180,
+      "weight": 5,
+      "requiredLevel": 1,
+      "params": {
+        "destroyRequired": 3,
+        "requiredStrength": 120.0
+      }
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "required": false,
+  "refmap": "mixins.taov.refmap.json",
+  "mixins": [
+    "MixinCannonMountBlockEntity",
+    "MixinSchematicTransformation",
+    "MixinVsWatcherHooks",
+    "cursed.MixinChunkMap",
+    "cursed.MixinChunkWatchTaskImpl",
+    "cursed.MixinExplosion",
+    "cursed.MixinKineticBlockEntity",
+    "cursed.MixinRotationPropagator",
+    "cursed.MixinNaturalSpawner",
+    "cursed.MixinPlaceBlock",
+    "cursed.MixinShipObjectServerWorld",
+    "debug.MixinChunkMap",
+    "debug.MixinCustomPayloadPacket",
+    "debug.MixinServerChunkCache",
+    "explosion.MixinAbstractBigCannonProjectile",
+    "explosion.MixinAbstractDualCannonProjectile",
+    "explosion.MixinAbstractCannonProjectile",
+    "explosion.MixinDamageCalculator",
+    "explosion.MixinExplosion",
+    "explosion.MixinExplosionFallback",
+    "explosion.MixinNonLoadingProjectile",
+    "gameplay.MixinAbstractMotor",
+    "track.MixinExplosion",
+    "track.MixinProjectile",
+    "track.MixinShaojectile",
+    "track.MixinWorldEntityHandler"
+  ],
+  "package": "com.verr1.taov.mixin",
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+  ]
+}

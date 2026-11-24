@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/yuan_cheng_lei_da_kong_zhi_qi_",
+  "textures": {
+    "2": "mianbaos_modernwarfare:block/yuan_cheng_lei_da_kong_zhi_qi_5",
+    "particle": "mianbaos_modernwarfare:item/yuan_cheng_lei_da_kong_zhi_qi_5"
+  }
+}

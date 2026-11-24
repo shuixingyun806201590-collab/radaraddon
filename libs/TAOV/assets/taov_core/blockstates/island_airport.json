@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "taov_core:block/island_airport/block",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "taov_core:block/island_airport/block"
+    },
+    "facing=south": {
+      "model": "taov_core:block/island_airport/block",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "taov_core:block/island_airport/block",
+      "y": 270
+    }
+  }
+}

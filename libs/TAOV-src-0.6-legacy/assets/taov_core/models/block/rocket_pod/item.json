@@ -1,0 +1,150 @@
+{
+	"format_version": "1.9.0",
+	"credit": "Made with Blockbench",
+	"parent": "minecraft:block/slab_top",
+	"textures": {
+		"0": "taov_core:block/rocket_pod/he_rocket",
+		"3": "taov_core:block/rocket_pod/rocket_bottom",
+		"particle": "taov_core:block/rocket_pod/he_rocket"
+	},
+	"elements": [
+		{
+			"from": [7.25, 14.25, 17.75],
+			"to": [8.75, 16, 21.75],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 8, 8]},
+			"faces": {
+				"north": {"uv": [0, 0, 4, 1.75], "texture": "#3"},
+				"east": {"uv": [0, 0, 4, 1.75], "texture": "#3"},
+				"south": {"uv": [0, 0, 4, 1.75], "texture": "#3"},
+				"west": {"uv": [0, 0, 4, 1.75], "texture": "#3"},
+				"up": {"uv": [0, 0, 4, 1.75], "texture": "#3"},
+				"down": {"uv": [0, 0, 4, 1.75], "texture": "#3"}
+			}
+		},
+		{
+			"from": [7.25, 13.5, -2.5],
+			"to": [8.75, 16, 0],
+			"rotation": {"angle": 0, "axis": "y", "origin": [7, 14, -10]},
+			"faces": {
+				"north": {"uv": [0, 0, 2.5, 2.5], "texture": "#3"},
+				"east": {"uv": [0, 0, 2.5, 2.5], "texture": "#3"},
+				"south": {"uv": [0, 0, 2.5, 2.5], "texture": "#3"},
+				"west": {"uv": [0, 0, 2.5, 2.5], "texture": "#3"},
+				"up": {"uv": [0, 0, 2.5, 2.5], "texture": "#3"},
+				"down": {"uv": [0, 0, 2.5, 2.5], "texture": "#3"}
+			}
+		},
+		{
+			"from": [7, 13.5, 0],
+			"to": [9, 16, 11],
+			"rotation": {"angle": 0, "axis": "y", "origin": [7, 14, -3]},
+			"faces": {
+				"north": {"uv": [2.25, 0.5, 13.25, 3], "texture": "#3"},
+				"east": {"uv": [2.25, 0.5, 13.25, 3], "texture": "#3"},
+				"south": {"uv": [2.25, 0.5, 13.25, 3], "texture": "#3"},
+				"west": {"uv": [2.25, 0, 13.25, 2.5], "texture": "#3"},
+				"up": {"uv": [13.25, 2.5, 16, 12.5], "texture": "#3"},
+				"down": {"uv": [2.25, 0.5, 13.25, 3], "texture": "#3"}
+			}
+		},
+		{
+			"from": [6, 13, 9.25],
+			"to": [7, 14, 10.5],
+			"rotation": {"angle": 0, "axis": "y", "origin": [5, 13.5, 0.75]},
+			"faces": {
+				"north": {"uv": [0, 8, 1, 10], "texture": "#0"},
+				"east": {"uv": [0, 8, 1, 10], "texture": "#0"},
+				"south": {"uv": [0, 8, 1, 10], "texture": "#0"},
+				"west": {"uv": [0, 8, 1, 10], "texture": "#0"},
+				"up": {"uv": [0, 8, 1, 10], "texture": "#0"},
+				"down": {"uv": [0, 8, 1, 10], "texture": "#0"}
+			}
+		},
+		{
+			"from": [9, 13, 9.25],
+			"to": [10, 14, 10.5],
+			"rotation": {"angle": 0, "axis": "y", "origin": [11, 13.5, 0.75]},
+			"faces": {
+				"north": {"uv": [1, 8, 0, 10], "texture": "#0"},
+				"east": {"uv": [1, 8, 0, 10], "texture": "#0"},
+				"south": {"uv": [1, 8, 0, 10], "texture": "#0"},
+				"west": {"uv": [1, 8, 0, 10], "texture": "#0"},
+				"up": {"uv": [1, 8, 0, 10], "texture": "#0"},
+				"down": {"uv": [1, 8, 0, 10], "texture": "#0"}
+			}
+		},
+		{
+			"from": [6, 13, 2],
+			"to": [7, 14, 3.25],
+			"rotation": {"angle": 0, "axis": "y", "origin": [5, 13.5, -6.5]},
+			"faces": {
+				"north": {"uv": [0, 8, 0.95, 10], "texture": "#0"},
+				"east": {"uv": [0, 8, 0.95, 10], "texture": "#0"},
+				"south": {"uv": [0, 8, 0.95, 10], "texture": "#0"},
+				"west": {"uv": [0, 8, 0.95, 10], "texture": "#0"},
+				"up": {"uv": [0, 8, 0.95, 10], "texture": "#0"},
+				"down": {"uv": [0, 8, 0.95, 10], "texture": "#0"}
+			}
+		},
+		{
+			"from": [9, 13, 2],
+			"to": [10, 14, 3.25],
+			"rotation": {"angle": 0, "axis": "y", "origin": [11, 13.5, -6.5]},
+			"faces": {
+				"north": {"uv": [1, 8, 0, 10], "texture": "#0"},
+				"east": {"uv": [1, 8, 0, 10], "texture": "#0"},
+				"south": {"uv": [1, 8, 0, 10], "texture": "#0"},
+				"west": {"uv": [1, 8, 0, 10], "texture": "#0"},
+				"up": {"uv": [1, 8, 0, 10], "texture": "#0"},
+				"down": {"uv": [1, 8, 0, 10], "texture": "#0"}
+			}
+		},
+		{
+			"from": [7, 14.25, 11],
+			"to": [9, 16, 17.75],
+			"rotation": {"angle": 0, "axis": "y", "origin": [7, 14, -3]},
+			"faces": {
+				"north": {"uv": [0, 0, 6.75, 1.75], "texture": "#3"},
+				"east": {"uv": [0, 0, 6.75, 1.75], "texture": "#3"},
+				"south": {"uv": [0, 0, 6.75, 1.75], "texture": "#3"},
+				"west": {"uv": [0, 0, 6.75, 1.75], "texture": "#3"},
+				"up": {"uv": [3, 1, 9.75, 2.75], "texture": "#3"},
+				"down": {"uv": [0, 0, 6.75, 1.75], "texture": "#3"}
+			}
+		}
+	],
+	"display": {
+		"thirdperson_righthand": {
+			"scale": [0.5, 0.5, 0.5]
+		},
+		"thirdperson_lefthand": {
+			"scale": [0.5, 0.5, 0.5]
+		},
+		"firstperson_righthand": {
+			"scale": [0.5, 0.5, 0.5]
+		},
+		"firstperson_lefthand": {
+			"scale": [0.5, 0.5, 0.5]
+		},
+		"ground": {
+			"translation": [0, 3, 0],
+			"scale": [0.25, 0.25, 0.25]
+		},
+		"gui": {
+			"rotation": [30, -135, 0],
+			"translation": [0, -3.25, 0],
+			"scale": [0.5, 0.5, 0.5]
+		},
+		"fixed": {
+			"scale": [0.5, 0.5, 0.5]
+		}
+	},
+	"groups": [
+		{
+			"name": "Hanging point",
+			"origin": [8, 8, 8],
+			"color": 4,
+			"children": [0, 1, 2, 3, 4, 5, 6, 7]
+		}
+	]
+}

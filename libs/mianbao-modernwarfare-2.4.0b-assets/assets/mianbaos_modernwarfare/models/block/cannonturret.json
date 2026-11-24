@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/ji_pao_diao_cang_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/ji_pao_diao_cang_",
+    "particle": "mianbaos_modernwarfare:block/ji_pao_diao_cang_",
+    "0": "mianbaos_modernwarfare:block/ji_pao_diao_cang_"
+  },
+  "render_type": "solid"
+}

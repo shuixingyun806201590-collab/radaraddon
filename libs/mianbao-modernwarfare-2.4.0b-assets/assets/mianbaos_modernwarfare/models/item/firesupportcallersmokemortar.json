@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/zhi_yuan_hu_jiao_qi_",
+  "textures": {
+    "1": "mianbaos_modernwarfare:block/zhi_yuan_hu_jiao_qi_",
+    "particle": "mianbaos_modernwarfare:item/zhi_yuan_hu_jiao_qi_"
+  }
+}

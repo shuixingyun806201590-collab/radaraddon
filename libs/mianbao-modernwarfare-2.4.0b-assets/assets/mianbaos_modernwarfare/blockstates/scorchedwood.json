@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "mianbaos_modernwarfare:block/scorchedwood",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "mianbaos_modernwarfare:block/scorchedwood"
+    },
+    "axis=z": {
+      "model": "mianbaos_modernwarfare:block/scorchedwood",
+      "x": 90
+    }
+  }
+}

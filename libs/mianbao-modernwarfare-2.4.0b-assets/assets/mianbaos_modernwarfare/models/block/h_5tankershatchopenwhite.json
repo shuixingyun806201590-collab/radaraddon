@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/tan_ke_cang_gai_da_kai_bai_se_h6",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/tan_ke_cang_gai_bai_se_",
+    "particle": "mianbaos_modernwarfare:block/tan_ke_cang_gai_bai_se_",
+    "1": "mianbaos_modernwarfare:block/tan_ke_cang_gai_bai_se_"
+  },
+  "render_type": "solid"
+}

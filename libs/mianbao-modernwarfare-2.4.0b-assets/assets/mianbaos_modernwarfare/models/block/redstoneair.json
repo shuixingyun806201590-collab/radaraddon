@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/hong_shi_kong_qi_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/hong_shi_kong_qi_",
+    "particle": "mianbaos_modernwarfare:block/hong_shi_kong_qi_",
+    "0": "mianbaos_modernwarfare:block/hong_shi_kong_qi_"
+  },
+  "render_type": "cutout"
+}

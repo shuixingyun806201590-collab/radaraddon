@@ -1,0 +1,83 @@
+{
+  "credit": "Made with Blockbench",
+  "elements": [
+    {
+      "name": "octagon",
+      "from": [
+        0.04315,
+        0,
+        0
+      ],
+      "to": [
+        7.95685,
+        8,
+        16
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          4,
+          4,
+          1
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            32,
+            9,
+            35,
+            17
+          ],
+          "texture": "#missing"
+        },
+        "east": {
+          "uv": [
+            0,
+            16,
+            16,
+            24
+          ],
+          "texture": "#missing"
+        },
+        "south": {
+          "uv": [
+            32,
+            17,
+            35,
+            25
+          ],
+          "texture": "#missing"
+        },
+        "west": {
+          "uv": [
+            16,
+            0,
+            32,
+            8
+          ],
+          "texture": "#missing"
+        },
+        "up": {
+          "uv": [
+            19,
+            46,
+            16,
+            30
+          ],
+          "texture": "#missing"
+        },
+        "down": {
+          "uv": [
+            22,
+            30,
+            19,
+            46
+          ],
+          "texture": "#missing"
+        }
+      }
+    }
+  ]
+}

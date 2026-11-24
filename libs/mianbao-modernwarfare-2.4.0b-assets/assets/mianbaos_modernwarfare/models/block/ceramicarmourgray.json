@@ -1,0 +1,13 @@
+{
+  "parent": "block/cube",
+  "textures": {
+    "down": "mianbaos_modernwarfare:block/tao_ci_zhuang_jia_gang_hui_se_",
+    "up": "mianbaos_modernwarfare:block/tao_ci_zhuang_jia_gang_hui_se_",
+    "north": "mianbaos_modernwarfare:block/tao_ci_zhuang_jia_gang_hui_se_",
+    "east": "mianbaos_modernwarfare:block/jun_zhi_zhuang_jia_gang_hui_se_",
+    "south": "mianbaos_modernwarfare:block/tao_ci_zhuang_jia_gang_hui_se_",
+    "west": "mianbaos_modernwarfare:block/jun_zhi_zhuang_jia_gang_hui_se_",
+    "particle": "mianbaos_modernwarfare:block/tao_ci_zhuang_jia_gang_hui_se_"
+  },
+  "render_type": "solid"
+}

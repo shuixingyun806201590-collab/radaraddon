@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/ning_gu_qi_you_dan_",
+  "textures": {
+    "1": "mianbaos_modernwarfare:block/ning_gu_qi_you_dan_",
+    "particle": "mianbaos_modernwarfare:item/ning_gu_qi_you_dan_"
+  }
+}

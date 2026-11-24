@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mianbaos_modernwarfare:block/earthpenetratorbombrack"
+    },
+    "facing=east": {
+      "model": "mianbaos_modernwarfare:block/earthpenetratorbombrack",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mianbaos_modernwarfare:block/earthpenetratorbombrack",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mianbaos_modernwarfare:block/earthpenetratorbombrack",
+      "y": 270
+    }
+  }
+}

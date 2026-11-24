@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/jin_ju_chi_ge_dou_dao_dan_gua_jia_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/jin_ju_chi_ge_dou_dao_dan_gua_jia_",
+    "particle": "mianbaos_modernwarfare:block/jin_ju_chi_ge_dou_dao_dan_gua_jia_",
+    "1": "mianbaos_modernwarfare:block/jin_ju_chi_ge_dou_dao_dan_gua_jia_"
+  },
+  "render_type": "solid"
+}

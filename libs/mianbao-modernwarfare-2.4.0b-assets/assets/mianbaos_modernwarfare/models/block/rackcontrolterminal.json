@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/gua_jia_kong_zhi_zhong_duan_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/gua_jia_kong_zhi_zhong_duan_",
+    "particle": "mianbaos_modernwarfare:block/gua_jia_kong_zhi_zhong_duan_",
+    "1": "mianbaos_modernwarfare:block/gua_jia_kong_zhi_zhong_duan_"
+  },
+  "render_type": "solid"
+}

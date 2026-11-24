@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/zuan_di_dan_gua_jia_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/zuan_di_dan_gua_jia_",
+    "particle": "mianbaos_modernwarfare:block/zuan_di_dan_gua_jia_",
+    "2": "mianbaos_modernwarfare:block/zuan_di_dan_gua_jia_"
+  },
+  "render_type": "solid"
+}

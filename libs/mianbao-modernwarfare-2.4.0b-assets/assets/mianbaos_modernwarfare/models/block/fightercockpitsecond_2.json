@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/zhan_dou_ji_zuo_cang_er_xing_wu_hud",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/zuo_cang_er_xing_",
+    "particle": "mianbaos_modernwarfare:block/zuo_cang_er_xing_",
+    "2": "mianbaos_modernwarfare:block/zuo_cang_er_xing_"
+  },
+  "render_type": "cutout_mipped"
+}

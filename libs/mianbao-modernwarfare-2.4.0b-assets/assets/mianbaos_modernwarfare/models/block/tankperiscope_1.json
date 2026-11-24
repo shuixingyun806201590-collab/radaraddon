@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/tan_ke_qian_wang_jing_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/tan_ke_qian_wang_jing_",
+    "particle": "mianbaos_modernwarfare:block/tan_ke_qian_wang_jing_",
+    "2": "mianbaos_modernwarfare:block/tan_ke_qian_wang_jing_"
+  },
+  "render_type": "solid"
+}

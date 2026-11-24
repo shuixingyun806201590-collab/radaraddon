@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/ji_shu_zha_dan_",
+  "textures": {
+    "1": "mianbaos_modernwarfare:block/ji_shu_zha_dan_",
+    "particle": "mianbaos_modernwarfare:item/ji_shu_zha_dan_"
+  }
+}

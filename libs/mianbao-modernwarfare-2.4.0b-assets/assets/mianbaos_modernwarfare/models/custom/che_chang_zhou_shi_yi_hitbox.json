@@ -1,0 +1,395 @@
+{
+  "credit": "Made with Blockbench",
+  "elements": [
+    {
+      "name": "octagon",
+      "from": [
+        5.51472,
+        0,
+        2
+      ],
+      "to": [
+        10.48528,
+        5,
+        14
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          8,
+          2.5,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            17,
+            37,
+            22,
+            42
+          ],
+          "texture": "#missing"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            12,
+            5
+          ],
+          "texture": "#missing"
+        },
+        "south": {
+          "uv": [
+            37,
+            20,
+            42,
+            25
+          ],
+          "texture": "#missing"
+        },
+        "west": {
+          "uv": [
+            0,
+            5,
+            12,
+            10
+          ],
+          "texture": "#missing"
+        },
+        "up": {
+          "uv": [
+            5,
+            22,
+            0,
+            10
+          ],
+          "texture": "#missing"
+        },
+        "down": {
+          "uv": [
+            10,
+            10,
+            5,
+            22
+          ],
+          "texture": "#missing"
+        }
+      }
+    },
+    {
+      "name": "octagon",
+      "from": [
+        5.51472,
+        0,
+        2
+      ],
+      "to": [
+        10.48528,
+        5,
+        14
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          2.5,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            22,
+            37,
+            27,
+            42
+          ],
+          "texture": "#missing"
+        },
+        "east": {
+          "uv": [
+            10,
+            10,
+            22,
+            15
+          ],
+          "texture": "#missing"
+        },
+        "south": {
+          "uv": [
+            4,
+            39,
+            9,
+            44
+          ],
+          "texture": "#missing"
+        },
+        "west": {
+          "uv": [
+            12,
+            0,
+            24,
+            5
+          ],
+          "texture": "#missing"
+        },
+        "up": {
+          "uv": [
+            15,
+            27,
+            10,
+            15
+          ],
+          "texture": "#missing"
+        },
+        "down": {
+          "uv": [
+            20,
+            15,
+            15,
+            27
+          ],
+          "texture": "#missing"
+        }
+      }
+    },
+    {
+      "name": "octagon",
+      "from": [
+        2,
+        0,
+        5.51472
+      ],
+      "to": [
+        14,
+        5,
+        10.48528
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          8,
+          2.5,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            5,
+            24,
+            10
+          ],
+          "texture": "#missing"
+        },
+        "east": {
+          "uv": [
+            39,
+            14,
+            44,
+            19
+          ],
+          "texture": "#missing"
+        },
+        "south": {
+          "uv": [
+            20,
+            15,
+            32,
+            20
+          ],
+          "texture": "#missing"
+        },
+        "west": {
+          "uv": [
+            33,
+            39,
+            38,
+            44
+          ],
+          "texture": "#missing"
+        },
+        "up": {
+          "uv": [
+            32,
+            25,
+            20,
+            20
+          ],
+          "texture": "#missing"
+        },
+        "down": {
+          "uv": [
+            34,
+            10,
+            22,
+            15
+          ],
+          "texture": "#missing"
+        }
+      }
+    },
+    {
+      "name": "octagon",
+      "from": [
+        2,
+        0,
+        5.51472
+      ],
+      "to": [
+        14,
+        5,
+        10.48528
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          2.5,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            24,
+            0,
+            36,
+            5
+          ],
+          "texture": "#missing"
+        },
+        "east": {
+          "uv": [
+            38,
+            39,
+            43,
+            44
+          ],
+          "texture": "#missing"
+        },
+        "south": {
+          "uv": [
+            24,
+            5,
+            36,
+            10
+          ],
+          "texture": "#missing"
+        },
+        "west": {
+          "uv": [
+            40,
+            25,
+            45,
+            30
+          ],
+          "texture": "#missing"
+        },
+        "up": {
+          "uv": [
+            32,
+            30,
+            20,
+            25
+          ],
+          "texture": "#missing"
+        },
+        "down": {
+          "uv": [
+            12,
+            27,
+            0,
+            32
+          ],
+          "texture": "#missing"
+        }
+      }
+    },
+    {
+      "from": [
+        3.8,
+        5,
+        3.7
+      ],
+      "to": [
+        12.2,
+        11.9,
+        12.2
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          7,
+          5,
+          7
+        ]
+      },
+      "color": 5,
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            9,
+            8.9
+          ],
+          "texture": "#missing"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            9,
+            8.9
+          ],
+          "texture": "#missing"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            9,
+            8.9
+          ],
+          "texture": "#missing"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            9,
+            8.9
+          ],
+          "texture": "#missing"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            9,
+            9
+          ],
+          "texture": "#missing"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            9,
+            9
+          ],
+          "texture": "#missing"
+        }
+      }
+    }
+  ]
+}

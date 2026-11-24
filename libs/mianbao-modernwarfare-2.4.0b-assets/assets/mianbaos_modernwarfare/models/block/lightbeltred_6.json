@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/hong_se_deng_tiao_6",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/hong_se_deng_tiao_",
+    "particle": "mianbaos_modernwarfare:block/hong_se_deng_tiao_",
+    "0": "mianbaos_modernwarfare:block/hong_se_deng_tiao_"
+  },
+  "render_type": "solid"
+}

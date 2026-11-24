@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/zhan_dou_ji_zuo_yi_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/zhan_dou_ji_zuo_yi_",
+    "particle": "mianbaos_modernwarfare:block/zhan_dou_ji_zuo_yi_",
+    "0": "mianbaos_modernwarfare:block/zhan_dou_ji_zuo_yi_"
+  },
+  "render_type": "solid"
+}

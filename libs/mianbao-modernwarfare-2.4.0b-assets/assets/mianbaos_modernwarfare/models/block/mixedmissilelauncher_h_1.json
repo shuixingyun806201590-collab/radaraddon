@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/fu_he_dao_dan_fa_she_qi_h1",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/fu_he_dao_dan_fa_she_qi_",
+    "particle": "mianbaos_modernwarfare:block/fu_he_dao_dan_fa_she_qi_",
+    "0": "mianbaos_modernwarfare:block/fu_he_dao_dan_fa_she_qi_"
+  },
+  "render_type": "solid"
+}

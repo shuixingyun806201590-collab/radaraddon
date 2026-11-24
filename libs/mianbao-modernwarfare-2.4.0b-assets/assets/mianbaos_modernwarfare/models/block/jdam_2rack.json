@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/fu_he_zhi_dao_zha_dan_gua_jia_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/fu_he_zhi_dao_zha_dan_gua_jia_",
+    "particle": "mianbaos_modernwarfare:block/fu_he_zhi_dao_zha_dan_gua_jia_",
+    "2": "mianbaos_modernwarfare:block/fu_he_zhi_dao_zha_dan_gua_jia_"
+  },
+  "render_type": "solid"
+}

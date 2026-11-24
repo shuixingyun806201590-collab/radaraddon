@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/yao_chi_",
+  "textures": {
+    "0": "mianbaos_modernwarfare:block/yao_chi_",
+    "particle": "mianbaos_modernwarfare:item/yao_chi_"
+  }
+}

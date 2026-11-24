@@ -1,0 +1,35 @@
+[
+{
+  "namespace": "taov_core",
+  "name": "poppy",
+  "vehicleType": "taov_core:ship",
+  "profession": "taov_core:normal",
+  "strengthReference": 140,
+  "weight": 7,
+  "generateDistance": 450,
+  "cost": 140,
+  "multiuse": true
+},
+{
+  "namespace": "taov_core",
+  "name": "era",
+  "vehicleType": "taov_core:ship",
+  "profession": "taov_core:normal",
+  "strengthReference": 79,
+  "weight": 7,
+  "generateDistance": 310,
+  "cost": 90,
+  "multiuse": true
+},
+{
+  "namespace": "taov_core",
+  "name": "decisive",
+  "vehicleType": "taov_core:ship",
+  "profession": "taov_core:supership",
+  "strengthReference": 153,
+  "weight": 7,
+  "generateDistance": 450,
+  "cost": 150,
+  "multiuse": true
+}
+]

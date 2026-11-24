@@ -1,0 +1,8 @@
+{
+  "parent": "block/cube_all",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/fei_bao_zha_fan_ying_zhuang_jia_dan_hui_se_",
+    "particle": "mianbaos_modernwarfare:block/fei_bao_zha_fan_ying_zhuang_jia_dan_hui_se_"
+  },
+  "render_type": "solid"
+}

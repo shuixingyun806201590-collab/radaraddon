@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mianbaos_modernwarfare:block/littilebombblock"
+    },
+    "facing=east": {
+      "model": "mianbaos_modernwarfare:block/littilebombblock",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mianbaos_modernwarfare:block/littilebombblock",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mianbaos_modernwarfare:block/littilebombblock",
+      "y": 270
+    }
+  }
+}

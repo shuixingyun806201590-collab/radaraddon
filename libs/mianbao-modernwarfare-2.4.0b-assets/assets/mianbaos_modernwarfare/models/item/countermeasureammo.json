@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/re_you_dan_dan_yao_",
+  "textures": {
+    "missing": "mianbaos_modernwarfare:block/re_you_dan_dan_yao_",
+    "particle": "mianbaos_modernwarfare:item/re_you_dan_dan_yao_"
+  }
+}

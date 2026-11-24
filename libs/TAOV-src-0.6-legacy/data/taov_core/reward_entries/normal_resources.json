@@ -1,0 +1,203 @@
+{
+  "entries": [
+ 
+{
+  "params": {
+"stacks": [
+{
+    "item": "minecraft:copper_ingot",
+    "count": 64
+}
+]
+  },
+  "type": "taov_core:item_stack_reward",
+  "value": 30,
+  "requiredLevel": 1,
+  "weight": 5
+},
+{
+  "params": {
+"stacks": [
+{
+    "item": "minecraft:gold_ingot",
+    "count": 64
+}
+]
+  },
+  "type": "taov_core:item_stack_reward",
+  "value": 65,
+  "requiredLevel": 1,
+  "weight": 3
+},
+{
+  "params": {
+"stacks": [
+{
+    "item": "minecraft:netherite_ingot",
+    "count": 4
+}
+]
+  },
+  "type": "taov_core:item_stack_reward",
+  "value": 80,
+  "requiredLevel": 2,
+  "weight": 2
+},
+{
+  "params": {
+"stacks": [
+{
+    "item": "minecraft:lapis_lazuli",
+    "count": 64
+}
+]
+  },
+  "type": "taov_core:item_stack_reward",
+  "value": 35,
+  "requiredLevel": 1,
+  "weight": 2
+},
+{
+  "params": {
+"stacks": [
+{
+    "item": "minecraft:redstone",
+    "count": 64
+}
+]
+  },
+  "type": "taov_core:item_stack_reward",
+  "value": 25,
+  "requiredLevel": 1,
+  "weight": 3
+},
+{
+  "params": {
+"stacks": [
+{
+    "item": "minecraft:gunpowder",
+    "count": 64
+}
+]
+  },
+  "type": "taov_core:item_stack_reward",
+  "value": 50,
+  "requiredLevel": 1,
+  "weight": 2
+},
+{
+  "params": {
+"stacks": [
+{
+    "item": "minecraft:quartz",
+    "count": 64
+}
+]
+  },
+  "type": "taov_core:item_stack_reward",
+  "value": 55,
+  "requiredLevel": 1,
+  "weight": 3
+},
+{
+  "params": {
+"stacks": [
+{
+    "item": "create:andesite_alloy",
+    "count": 64
+}
+]
+  },
+  "type": "taov_core:item_stack_reward",
+  "value": 30,
+  "requiredLevel": 1,
+  "weight": 3
+},
+{
+  "params": {
+"stacks": [
+{
+    "item": "create:zinc_ingot",
+    "count": 64
+}
+]
+  },
+  "type": "taov_core:item_stack_reward",
+  "value": 35,
+  "requiredLevel": 1,
+  "weight": 3
+},
+{
+  "params": {
+"stacks": [
+{
+    "item": "create:brass_ingot",
+    "count": 64
+}
+]
+  },
+  "type": "taov_core:item_stack_reward",
+  "value": 45,
+  "requiredLevel": 1,
+  "weight": 3
+},
+{
+  "params": {
+"stacks": [
+{
+    "item": "create:precision_mechanism",
+    "count": 4
+}
+]
+  },
+  "type": "taov_core:item_stack_reward",
+  "value": 50,
+  "requiredLevel": 1,
+  "weight": 3
+},
+{
+  "params": {
+"stacks": [
+{
+    "item": "create:blaze_cake",
+    "count": 64
+}
+]
+  },
+  "type": "taov_core:item_stack_reward",
+  "value": 85,
+  "requiredLevel": 2,
+  "weight": 3
+},
+{
+  "params": {
+"stacks": [
+{
+    "item": "create:electron_tube",
+    "count": 8
+}
+]
+  },
+  "type": "taov_core:item_stack_reward",
+  "value": 40,
+  "requiredLevel": 1,
+  "weight": 3
+},
+{
+  "params": {
+"stacks": [
+{
+    "item": "minecraft:iron_ingot",
+    "count": 64
+}
+]
+  },
+  "type": "taov_core:item_stack_reward",
+  "value": 25,
+  "requiredLevel": 1,
+  "weight": 5
+}
+
+
+  ]
+}

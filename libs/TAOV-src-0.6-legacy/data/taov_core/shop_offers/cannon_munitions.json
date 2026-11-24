@@ -1,0 +1,291 @@
+[
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:normal_ap_shot",
+    "count": 64
+  },
+  "stock": 32,
+  "emeraldPrice": 18,
+  "isCharging": true,
+  "requiredLevel": 1,
+  "weight": 12
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:normal_he_shell",
+    "count": 64
+  },
+  "stock": 6,
+  "emeraldPrice": 35,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 4
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:normal_sap_shell",
+    "count": 64
+  },
+  "stock": 15,
+  "emeraldPrice": 30,
+  "isCharging": true,
+  "requiredLevel": 1,
+  "weight": 6
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:normal_ap_shell",
+    "count": 64
+  },
+  "stock": 16,
+  "emeraldPrice": 40,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 6
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:normal_antiair_he_shell",
+    "count": 64,
+    "nbt": "{BlockEntityTag:{Fuze:{Count:1b,id:\"cbcmoreshells:ship_proximity_fuze\",tag:{DetonationDistance:2}},id:\"createbigcannons:fuzed_block\"}}"
+  },
+  "stock": 16,
+  "emeraldPrice": 30,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 8
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:normal_incendiary_he_shell",
+    "count": 64
+  },
+  "stock": 12,
+  "emeraldPrice": 30,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 6
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "createbigcannons:ap_shot",
+    "count": 64
+  },
+  "stock": 32,
+  "emeraldPrice": 27,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 11
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "createbigcannons:he_shell",
+    "count": 64
+  },
+  "stock": 10,
+  "emeraldPrice": 40,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 5
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "createbigcannons:solid_shot",
+    "count": 64
+  },
+  "stock": 12,
+  "emeraldPrice": 16,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 4
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "createbigcannons:ap_shell",
+    "count": 64
+  },
+  "stock": 8,
+  "emeraldPrice": 65,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 5
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:sap_shell",
+    "count": 64
+  },
+  "stock": 10,
+  "emeraldPrice": 55,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 4
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:apbc_shot",
+    "count": 64
+  },
+  "stock": 12,
+  "emeraldPrice": 36,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 6
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:incendiary_he_shell",
+    "count": 64
+  },
+  "stock": 8,
+  "emeraldPrice": 40,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 6
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:inferior_he_shell",
+    "count": 64
+  },
+  "stock": 32,
+  "emeraldPrice": 16,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 3
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "createbigcannons:big_cartridge",
+    "count": 64,
+    "nbt": "{Power:5}"
+  },
+  "stock": 24,
+  "emeraldPrice": 22,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 22
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "createbigcannons:big_cartridge",
+    "count": 64,
+    "nbt": "{Power:6}"
+  },
+  "stock": 16,
+  "emeraldPrice": 28,
+  "isCharging": true,
+  "requiredLevel": 4,
+  "weight": 22
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "createbigcannons:big_cartridge",
+    "count": 64,
+    "nbt": "{Power:7}"
+  },
+  "stock": 12,
+  "emeraldPrice": 48,
+  "isCharging": true,
+  "requiredLevel": 4,
+  "weight": 18
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "createbigcannons:proximity_fuze",
+    "count": 64
+  },
+  "stock": 15,
+  "emeraldPrice": 12,
+  "isCharging": true,
+  "requiredLevel": 1,
+  "weight": 10
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "createbigcannons:timed_fuze",
+    "count": 64
+  },
+  "stock": 15,
+  "emeraldPrice": 10,
+  "isCharging": true,
+  "requiredLevel": 1,
+  "weight": 12
+}
+]

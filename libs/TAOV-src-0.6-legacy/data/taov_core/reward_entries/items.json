@@ -1,0 +1,88 @@
+{
+  "entries": [
+    {
+      "type": "taov_core:item_stack_reward",
+      "value": 30,
+      "weight": 5,
+      "requiredLevel": 1,
+      "params": {
+        "stacks": [
+          {
+            "item": "minecraft:diamond",
+            "count": 3
+          }
+        ]
+      }
+    },
+    {
+      "type": "taov_core:item_stack_reward",
+      "value": 20,
+      "weight": 5,
+      "requiredLevel": 1,
+      "params": {
+        "stacks": [
+          {
+            "item": "cbcmoreshells:steel_ammo_rack",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "taov_core:item_stack_reward",
+      "value": 10,
+      "weight": 5,
+      "requiredLevel": 1,
+      "params": {
+        "stacks": [
+          {
+            "item": "cbcmoreshells:dish_plate",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "taov_core:item_stack_reward",
+      "value": 50,
+      "weight": 5,
+      "requiredLevel": 1,
+      "params": {
+        "stacks": [
+          {
+            "item": "minecraft:iron_ingot",
+            "count": 64
+          }
+        ]
+      }
+    },
+    {
+      "type": "taov_core:item_stack_reward",
+      "value": 65,
+      "weight": 5,
+      "requiredLevel": 1,
+      "params": {
+        "stacks": [
+          {
+            "item": "minecraft:blaze_rod",
+            "count": 64
+          }
+        ]
+      }
+    },
+    {
+      "type": "taov_core:item_stack_reward",
+      "value": 80,
+      "weight": 5,
+      "requiredLevel": 1,
+      "params": {
+        "stacks": [
+          {
+            "item": "minecraft:turtle_helmet",
+            "count": 1
+          }
+        ]
+      }
+    }
+  ]
+}

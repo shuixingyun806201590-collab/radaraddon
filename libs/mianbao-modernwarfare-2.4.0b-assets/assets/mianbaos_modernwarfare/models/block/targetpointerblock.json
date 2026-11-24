@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/mu_biao_zhi_shi_qi_fang_kuai_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/mu_biao_zhi_shi_qi_fang_kuai_",
+    "particle": "mianbaos_modernwarfare:block/mu_biao_zhi_shi_qi_fang_kuai_",
+    "1": "mianbaos_modernwarfare:block/mu_biao_zhi_shi_qi_fang_kuai_"
+  },
+  "render_type": "solid"
+}

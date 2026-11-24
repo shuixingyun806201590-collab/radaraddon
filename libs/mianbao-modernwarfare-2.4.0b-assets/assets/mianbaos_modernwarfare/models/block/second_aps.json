@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/er_xing_apswu_dan_yao_lu_se_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/er_xing_apswu_dan_yao_lu_se__",
+    "particle": "mianbaos_modernwarfare:block/er_xing_apswu_dan_yao_lu_se__",
+    "0": "mianbaos_modernwarfare:block/er_xing_apswu_dan_yao_lu_se__"
+  },
+  "render_type": "solid"
+}

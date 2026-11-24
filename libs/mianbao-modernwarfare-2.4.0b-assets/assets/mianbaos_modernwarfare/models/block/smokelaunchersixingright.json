@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/pao_she_yan_wu_dan_san_xing_you_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/pao_she_yan_wu_dan_san_xing_",
+    "particle": "mianbaos_modernwarfare:block/pao_she_yan_wu_dan_san_xing_",
+    "0": "mianbaos_modernwarfare:block/pao_she_yan_wu_dan_san_xing_"
+  },
+  "render_type": "solid"
+}

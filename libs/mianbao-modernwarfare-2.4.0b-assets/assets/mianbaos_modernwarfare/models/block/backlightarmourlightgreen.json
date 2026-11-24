@@ -1,0 +1,13 @@
+{
+  "parent": "block/cube",
+  "textures": {
+    "down": "mianbaos_modernwarfare:block/liu_jie_jun_zhi_zhuang_jia_gang_liang_lu_se_",
+    "up": "mianbaos_modernwarfare:block/liu_jie_jun_zhi_zhuang_jia_gang_liang_lu_se_",
+    "north": "mianbaos_modernwarfare:block/che_wei_deng_fang_kuai_you_liang_lu_se_",
+    "east": "mianbaos_modernwarfare:block/liu_jie_jun_zhi_zhuang_jia_gang_liang_lu_se_",
+    "south": "mianbaos_modernwarfare:block/che_wei_deng_fang_kuai_zuo_liang_lu_se_",
+    "west": "mianbaos_modernwarfare:block/liu_jie_jun_zhi_zhuang_jia_gang_liang_lu_se_",
+    "particle": "mianbaos_modernwarfare:block/liu_jie_jun_zhi_zhuang_jia_gang_liang_lu_se_"
+  },
+  "render_type": "solid"
+}

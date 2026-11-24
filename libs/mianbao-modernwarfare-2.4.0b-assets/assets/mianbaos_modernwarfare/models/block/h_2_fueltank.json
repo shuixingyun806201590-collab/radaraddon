@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/you_xiang_ban_ge_gao_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/you_xiang_",
+    "particle": "mianbaos_modernwarfare:block/you_xiang_",
+    "0": "mianbaos_modernwarfare:block/you_xiang_"
+  },
+  "render_type": "solid"
+}

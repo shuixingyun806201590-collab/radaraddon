@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/wang_yuan_jing_",
+  "textures": {
+    "1": "mianbaos_modernwarfare:block/wang_yuan_jing_",
+    "particle": "mianbaos_modernwarfare:item/wang_yuan_jing_"
+  }
+}

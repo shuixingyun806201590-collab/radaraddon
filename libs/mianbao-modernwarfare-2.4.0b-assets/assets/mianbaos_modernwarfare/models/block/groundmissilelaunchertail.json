@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/dao_dan_chui_zhi_fa_she_qi_wei_bu_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/dao_dan_chui_zhi_fa_she_qi_wei_bu_",
+    "particle": "mianbaos_modernwarfare:block/dao_dan_chui_zhi_fa_she_qi_wei_bu_",
+    "0": "mianbaos_modernwarfare:block/dao_dan_chui_zhi_fa_she_qi_wei_bu_"
+  },
+  "render_type": "solid"
+}

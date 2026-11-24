@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/ning_gu_qi_you_dan_gua_jia_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/ning_gu_qi_you_dan_gua_jia_",
+    "particle": "mianbaos_modernwarfare:block/ning_gu_qi_you_dan_gua_jia_",
+    "3": "mianbaos_modernwarfare:block/ning_gu_qi_you_dan_gua_jia_"
+  },
+  "render_type": "solid"
+}

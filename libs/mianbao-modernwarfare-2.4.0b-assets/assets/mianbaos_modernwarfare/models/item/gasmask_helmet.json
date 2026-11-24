@@ -1,0 +1,6 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "mianbaos_modernwarfare:item/fang_du_mian_ju_wu_pin_"
+  }
+}

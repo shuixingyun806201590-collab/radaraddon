@@ -1,0 +1,37 @@
+{
+	"format_version": "1.9.0",
+	"credit": "Made with Blockbench",
+	"textures": {
+		"0": "taov_core:block/player_helm_kinetic_portal_side",
+		"1": "taov_core:item/helm_upgrade/helm_upgrade",
+		"particle": "taov_core:block/player_helm_kinetic_portal_side"
+	},
+	"elements": [
+		{
+			"from": [10, 6, 7],
+			"to": [11, 10, 8],
+			"rotation": {"angle": 0, "axis": "y", "origin": [10, 6, 7]},
+			"faces": {
+				"north": {"uv": [6, 0, 10, 1], "rotation": 90, "texture": "#0"},
+				"east": {"uv": [1, 0, 2, 4], "texture": "#missing"},
+				"south": {"uv": [6, 0, 10, 1], "rotation": 90, "texture": "#0"},
+				"west": {"uv": [6, 0, 10, 1], "rotation": 90, "texture": "#0"},
+				"up": {"uv": [6, 0, 7, 1], "texture": "#0"},
+				"down": {"uv": [6, 0, 7, 1], "texture": "#0"}
+			}
+		},
+		{
+			"from": [6, 5, 6],
+			"to": [10, 11, 9],
+			"rotation": {"angle": 0, "axis": "y", "origin": [6, 5, 6]},
+			"faces": {
+				"north": {"uv": [0, 0, 4, 6], "texture": "#1"},
+				"east": {"uv": [8, 0, 11, 6], "texture": "#1"},
+				"south": {"uv": [0, 0, 4, 6], "texture": "#1"},
+				"west": {"uv": [8, 0, 11, 6], "texture": "#1"},
+				"up": {"uv": [4, 0, 8, 3], "texture": "#1"},
+				"down": {"uv": [4, 0, 8, 3], "texture": "#1"}
+			}
+		}
+	]
+}

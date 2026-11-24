@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/bian_xi_fang_kong_xi_tong_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/bian_xi_fang_kong_xi_tong_",
+    "particle": "mianbaos_modernwarfare:block/bian_xi_fang_kong_xi_tong_",
+    "0": "mianbaos_modernwarfare:block/bian_xi_fang_kong_xi_tong_"
+  },
+  "render_type": "solid"
+}

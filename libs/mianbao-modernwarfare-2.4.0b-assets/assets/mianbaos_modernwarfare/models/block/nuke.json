@@ -1,0 +1,13 @@
+{
+  "parent": "block/cube",
+  "textures": {
+    "down": "mianbaos_modernwarfare:block/hong_shi_kong_qi_",
+    "up": "mianbaos_modernwarfare:block/hong_shi_kong_qi_",
+    "north": "mianbaos_modernwarfare:block/hong_shi_kong_qi_",
+    "east": "mianbaos_modernwarfare:block/hong_shi_kong_qi_",
+    "south": "mianbaos_modernwarfare:block/hong_shi_kong_qi_",
+    "west": "mianbaos_modernwarfare:block/hong_shi_kong_qi_",
+    "particle": "mianbaos_modernwarfare:block/hong_shi_kong_qi_"
+  },
+  "render_type": "cutout_mipped"
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mianbaos_modernwarfare:block/antitankmissilelaunchersanxing"
+    },
+    "facing=east": {
+      "model": "mianbaos_modernwarfare:block/antitankmissilelaunchersanxing",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mianbaos_modernwarfare:block/antitankmissilelaunchersanxing",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mianbaos_modernwarfare:block/antitankmissilelaunchersanxing",
+      "y": 270
+    }
+  }
+}

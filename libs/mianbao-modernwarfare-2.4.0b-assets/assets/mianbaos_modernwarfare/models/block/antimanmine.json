@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/fan_bu_bing_di_lei_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/fan_bu_bing_di_lei_",
+    "particle": "mianbaos_modernwarfare:block/fan_bu_bing_di_lei_",
+    "1": "mianbaos_modernwarfare:block/fan_bu_bing_di_lei_"
+  },
+  "render_type": "solid"
+}

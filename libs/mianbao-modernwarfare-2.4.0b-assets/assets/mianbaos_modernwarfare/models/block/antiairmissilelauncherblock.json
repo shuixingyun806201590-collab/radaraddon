@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/fang_kong_dao_dan_fa_she_qi_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/fang_kong_dao_dan_fa_she_qi_",
+    "particle": "mianbaos_modernwarfare:block/fang_kong_dao_dan_fa_she_qi_",
+    "0": "mianbaos_modernwarfare:block/fang_kong_dao_dan_fa_she_qi_"
+  },
+  "render_type": "solid"
+}

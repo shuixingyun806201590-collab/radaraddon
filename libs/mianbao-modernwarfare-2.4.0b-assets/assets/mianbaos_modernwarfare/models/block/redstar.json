@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/hong_xing_biao_zhi_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/hong_xing_",
+    "particle": "mianbaos_modernwarfare:block/hong_xing_",
+    "0": "mianbaos_modernwarfare:block/hong_xing_"
+  },
+  "render_type": "cutout_mipped"
+}

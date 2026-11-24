@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/wu_xian_zhong_duan_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/wu_xian_zhong_duan_",
+    "particle": "mianbaos_modernwarfare:block/wu_xian_zhong_duan_",
+    "0": "mianbaos_modernwarfare:block/wu_xian_zhong_duan_"
+  },
+  "render_type": "solid"
+}

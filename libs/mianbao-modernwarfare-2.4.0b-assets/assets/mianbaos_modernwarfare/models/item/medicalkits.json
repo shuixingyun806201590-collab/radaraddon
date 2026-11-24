@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/yi_liao_xiang_",
+  "textures": {
+    "1": "mianbaos_modernwarfare:block/yi_liao_xiang_",
+    "particle": "mianbaos_modernwarfare:item/yi_liao_xiang_"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/zuan_di_dan_",
+  "textures": {
+    "0": "mianbaos_modernwarfare:block/zuan_di_dan_",
+    "particle": "mianbaos_modernwarfare:item/zuan_di_dan_"
+  }
+}

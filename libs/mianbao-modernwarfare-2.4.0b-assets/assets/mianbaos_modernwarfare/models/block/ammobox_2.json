@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/dan_yao_he_2",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/dan_yao_he_2",
+    "particle": "mianbaos_modernwarfare:block/dan_yao_he_2",
+    "0": "mianbaos_modernwarfare:block/dan_yao_he_2"
+  },
+  "render_type": "solid"
+}

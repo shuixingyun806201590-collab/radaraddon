@@ -1,0 +1,257 @@
+[
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:normal_ap_shot",
+    "count": 64
+  },
+  "stock": 32,
+  "emeraldPrice": 24,
+  "isCharging": true,
+  "requiredLevel": 1,
+  "weight": 15
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "createbigcannons:ap_shot",
+    "count": 64
+  },
+  "stock": 36,
+  "emeraldPrice": 32,
+  "isCharging": true,
+  "requiredLevel": 1,
+  "weight": 15
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:steel_single_cannon_barrel",
+    "count": 1
+  },
+  "stock": 4,
+  "emeraldPrice": 11,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 4
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:steel_single_cannon_chamber",
+    "count": 1
+  },
+  "stock": 2,
+  "emeraldPrice": 11,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 4
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:steel_single_cannon_quickfiring_breech",
+    "count": 1
+  },
+  "stock": 1,
+  "emeraldPrice": 30,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 6
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_cast_iron_single_cannon_barrel",
+    "count": 1
+  },
+  "stock": 8,
+  "emeraldPrice": 6,
+  "isCharging": true,
+  "requiredLevel": 1,
+  "weight": 4
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_cast_iron_single_cannon_chamber",
+    "count": 1
+  },
+  "stock": 4,
+  "emeraldPrice": 6,
+  "isCharging": true,
+  "requiredLevel": 1,
+  "weight": 4
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_cast_iron_single_cannon_quickfiring_breech",
+    "count": 1
+  },
+  "stock": 2,
+  "emeraldPrice": 18,
+  "isCharging": true,
+  "requiredLevel": 1,
+  "weight": 6
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_bronze_single_cannon_barrel",
+    "count": 1
+  },
+  "stock": 8,
+  "emeraldPrice": 8,
+  "isCharging": true,
+  "requiredLevel": 1,
+  "weight": 4
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_bronze_single_cannon_chamber",
+    "count": 1
+  },
+  "stock": 4,
+  "emeraldPrice": 8,
+  "isCharging": true,
+  "requiredLevel": 1,
+  "weight": 4
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_bronze_single_cannon_quickfiring_breech",
+    "count": 1
+  },
+  "stock": 2,
+  "emeraldPrice": 24,
+  "isCharging": true,
+  "requiredLevel": 1,
+  "weight": 6
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_steel_single_cannon_barrel",
+    "count": 1
+  },
+  "stock": 8,
+  "emeraldPrice": 14,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 7
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_steel_single_cannon_chamber",
+    "count": 1
+  },
+  "stock": 4,
+  "emeraldPrice": 14,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 7
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_steel_single_cannon_quickfiring_breech",
+    "count": 1
+  },
+  "stock": 2,
+  "emeraldPrice": 44,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 10
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "createbigcannons:bronze_quickfiring_breech",
+    "count": 1
+  },
+  "stock": 8,
+  "emeraldPrice": 19,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 2
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "createbigcannons:bronze_cannon_chamber",
+    "count": 1
+  },
+  "stock": 4,
+  "emeraldPrice": 19,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 2
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "createbigcannons:bronze_cannon_barrel",
+    "count": 1
+  },
+  "stock": 2,
+  "emeraldPrice": 48,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 3
+}
+]

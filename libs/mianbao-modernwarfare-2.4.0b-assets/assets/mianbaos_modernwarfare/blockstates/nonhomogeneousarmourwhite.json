@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mianbaos_modernwarfare:block/nonhomogeneousarmourwhite"
+    },
+    "facing=east": {
+      "model": "mianbaos_modernwarfare:block/nonhomogeneousarmourwhite",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mianbaos_modernwarfare:block/nonhomogeneousarmourwhite",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mianbaos_modernwarfare:block/nonhomogeneousarmourwhite",
+      "y": 270
+    }
+  }
+}

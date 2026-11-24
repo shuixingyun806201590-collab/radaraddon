@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/fan_tan_ke_huo_jian_tong_",
+  "textures": {
+    "0": "mianbaos_modernwarfare:block/fan_tan_ke_huo_jian_tong_",
+    "particle": "mianbaos_modernwarfare:item/fan_tan_ke_huo_jian_tong_"
+  }
+}

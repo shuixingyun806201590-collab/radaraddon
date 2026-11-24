@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/e_luo_si_guo_qi_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/e_luo_si_guo_qi_",
+    "particle": "mianbaos_modernwarfare:block/e_luo_si_guo_qi_",
+    "0": "mianbaos_modernwarfare:block/e_luo_si_guo_qi_"
+  },
+  "render_type": "cutout_mipped"
+}

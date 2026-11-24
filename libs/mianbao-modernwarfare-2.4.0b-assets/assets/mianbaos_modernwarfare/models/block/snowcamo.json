@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/xue_di_mi_cai_pian_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/xue_di_mi_cai_",
+    "particle": "mianbaos_modernwarfare:block/xue_di_mi_cai_",
+    "0": "mianbaos_modernwarfare:block/xue_di_mi_cai_"
+  },
+  "render_type": "cutout_mipped"
+}

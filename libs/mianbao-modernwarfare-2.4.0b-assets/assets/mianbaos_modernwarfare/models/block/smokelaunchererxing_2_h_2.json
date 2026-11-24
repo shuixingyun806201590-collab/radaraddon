@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/pao_she_yan_wu_dan_er_xing_liang_ge_h2",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/pao_she_yan_wu_dan_er_xing_",
+    "particle": "mianbaos_modernwarfare:block/pao_she_yan_wu_dan_er_xing_",
+    "1": "mianbaos_modernwarfare:block/pao_she_yan_wu_dan_er_xing_"
+  },
+  "render_type": "solid"
+}

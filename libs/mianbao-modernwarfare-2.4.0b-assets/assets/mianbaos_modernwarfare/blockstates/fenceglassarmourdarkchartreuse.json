@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mianbaos_modernwarfare:block/fenceglassarmourdarkchartreuse"
+    },
+    "facing=east": {
+      "model": "mianbaos_modernwarfare:block/fenceglassarmourdarkchartreuse",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mianbaos_modernwarfare:block/fenceglassarmourdarkchartreuse",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mianbaos_modernwarfare:block/fenceglassarmourdarkchartreuse",
+      "y": 270
+    }
+  }
+}

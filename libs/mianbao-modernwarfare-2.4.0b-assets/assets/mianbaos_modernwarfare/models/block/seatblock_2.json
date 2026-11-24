@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/pu_tong_zuo_yi_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/pu_tong_zuo_yi_",
+    "particle": "mianbaos_modernwarfare:block/pu_tong_zuo_yi_",
+    "0": "mianbaos_modernwarfare:block/pu_tong_zuo_yi_"
+  },
+  "render_type": "solid"
+}

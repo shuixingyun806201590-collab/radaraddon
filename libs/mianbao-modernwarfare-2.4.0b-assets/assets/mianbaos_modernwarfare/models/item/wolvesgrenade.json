@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/lang_qun_shou_lei_",
+  "textures": {
+    "0": "mianbaos_modernwarfare:block/lang_qun_shou_lei_",
+    "particle": "mianbaos_modernwarfare:item/lang_qun_shou_lei_"
+  }
+}

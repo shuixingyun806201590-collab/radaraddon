@@ -1,0 +1,13 @@
+{
+  "parent": "block/cube",
+  "textures": {
+    "down": "mianbaos_modernwarfare:block/ge_zha_zhuang_jia_gang_ding_bu_bai_se_",
+    "up": "mianbaos_modernwarfare:block/ge_zha_zhuang_jia_gang_ding_bu_bai_se_",
+    "north": "mianbaos_modernwarfare:block/ge_zha_zhuang_jia_gang_bai_se_",
+    "east": "mianbaos_modernwarfare:block/ge_zha_zhuang_jia_gang_bai_se_",
+    "south": "mianbaos_modernwarfare:block/ge_zha_zhuang_jia_gang_bai_se_",
+    "west": "mianbaos_modernwarfare:block/ge_zha_zhuang_jia_gang_bai_se_",
+    "particle": "mianbaos_modernwarfare:block/ge_zha_zhuang_jia_gang_ding_bu_bai_se_"
+  },
+  "render_type": "cutout_mipped"
+}

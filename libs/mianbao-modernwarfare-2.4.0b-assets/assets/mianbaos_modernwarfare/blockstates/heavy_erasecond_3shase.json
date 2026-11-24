@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mianbaos_modernwarfare:block/heavy_erasecond_3shase"
+    },
+    "facing=east": {
+      "model": "mianbaos_modernwarfare:block/heavy_erasecond_3shase",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mianbaos_modernwarfare:block/heavy_erasecond_3shase",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mianbaos_modernwarfare:block/heavy_erasecond_3shase",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "dead_wisper": {
+    "sounds": [
+      {
+        "type": "file",
+        "name": "taov_core:dead_wisper"
+      }
+    ],
+    "subtitle": "taov_core.subtitle.dead_wisper"
+  },
+  "common_event": {
+    "sounds": [
+      {
+        "type": "file",
+        "name": "taov_core:common_event"
+      }
+    ],
+    "subtitle": "taov_core.subtitle.common_event"
+  },
+  "supership_alarm": {
+    "sounds": [
+      {
+        "type": "file",
+        "name": "taov_core:supership_alarm"
+      }
+    ],
+    "subtitle": "taov_core.subtitle.supership_alarm"
+  },
+  "combat_warning": {
+    "sounds": [
+      {
+        "type": "file",
+        "name": "taov_core:combat_warning"
+      }
+    ],
+    "subtitle": "taov_core.subtitle.combat_warning"
+  }
+}

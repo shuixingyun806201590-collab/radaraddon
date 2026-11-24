@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mianbaos_modernwarfare:block/laserpointerblock"
+    },
+    "facing=east": {
+      "model": "mianbaos_modernwarfare:block/laserpointerblock",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mianbaos_modernwarfare:block/laserpointerblock",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mianbaos_modernwarfare:block/laserpointerblock",
+      "y": 270
+    }
+  }
+}

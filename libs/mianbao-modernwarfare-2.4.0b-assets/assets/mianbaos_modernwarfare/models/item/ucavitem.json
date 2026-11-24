@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/dan_huang_dao_wu_ren_ji_",
+  "textures": {
+    "0": "mianbaos_modernwarfare:block/dan_huang_dao_wu_ren_ji_",
+    "particle": "mianbaos_modernwarfare:item/dan_huang_dao_wu_ren_ji_"
+  }
+}

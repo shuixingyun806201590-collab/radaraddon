@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/pao_jing_1",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/pao_jing_1",
+    "particle": "mianbaos_modernwarfare:block/pao_jing_1",
+    "0": "mianbaos_modernwarfare:block/pao_jing_1"
+  },
+  "render_type": "solid"
+}

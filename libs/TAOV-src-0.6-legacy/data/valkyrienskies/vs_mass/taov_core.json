@@ -1,0 +1,22 @@
+[
+  {
+    "block": "taov_core:counterweight",
+    "mass": 6000.0,
+    "friction": 0.5
+  },
+  {
+    "block": "taov_core:flammable_critical_area",
+    "mass": 3500.0,
+    "friction": 0.5
+  },
+  {
+    "block": "taov_core:ship_stock_container",
+    "mass": 18000.0,
+    "friction": 0.5
+  },
+  {
+    "block": "taov_core:loot_salvager",
+    "mass": 12000.0,
+    "friction": 0.5
+  }
+]

@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/san_luo_de_zi_dan_ke_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/san_luo_de_zi_dan_ke_",
+    "particle": "mianbaos_modernwarfare:block/san_luo_de_zi_dan_ke_",
+    "0": "mianbaos_modernwarfare:block/san_luo_de_zi_dan_ke_"
+  },
+  "render_type": "solid"
+}

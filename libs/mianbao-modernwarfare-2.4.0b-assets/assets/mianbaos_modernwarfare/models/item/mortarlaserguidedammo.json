@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/po_ji_pao_dan_zhi_dao_",
+  "textures": {
+    "0": "mianbaos_modernwarfare:block/po_ji_pao_dan_zhi_dao_",
+    "particle": "mianbaos_modernwarfare:item/po_ji_pao_dan_zhi_dao_"
+  }
+}

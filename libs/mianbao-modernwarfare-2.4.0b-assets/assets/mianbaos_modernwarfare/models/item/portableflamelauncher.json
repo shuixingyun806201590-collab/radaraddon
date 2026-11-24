@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/dan_bing_pen_huo_qi_",
+  "textures": {
+    "0": "mianbaos_modernwarfare:block/dan_bing_pen_huo_qi_",
+    "particle": "mianbaos_modernwarfare:item/dan_bing_pen_huo_qi_"
+  }
+}

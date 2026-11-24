@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "taov_core:block/ai_flight/block",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "taov_core:block/ai_flight/block"
+    },
+    "facing=south": {
+      "model": "taov_core:block/ai_flight/block",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "taov_core:block/ai_flight/block",
+      "y": 270
+    }
+  }
+}

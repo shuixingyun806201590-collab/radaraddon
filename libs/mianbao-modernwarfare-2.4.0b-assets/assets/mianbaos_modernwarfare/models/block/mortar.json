@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/po_ji_pao_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/po_ji_pao_",
+    "particle": "mianbaos_modernwarfare:block/po_ji_pao_",
+    "0": "mianbaos_modernwarfare:block/po_ji_pao_"
+  },
+  "render_type": "solid"
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/fang_beng_luo_nei_chen_heng_zhi_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/fang_beng_luo_nei_chen_",
+    "particle": "mianbaos_modernwarfare:block/fang_beng_luo_nei_chen_",
+    "0": "mianbaos_modernwarfare:block/fang_beng_luo_nei_chen_"
+  },
+  "render_type": "solid"
+}

@@ -1,0 +1,164 @@
+{
+  "entries": [
+    {
+      "type": "taov_core:island_trade",
+      "value": 90,
+      "weight": 2,
+      "requiredLevel": 1,
+      "params": {
+        "item": "taov_core:food_trade_stock",
+        "count": 1
+      }
+    },
+    {
+      "type": "taov_core:island_trade",
+      "value": 70,
+      "weight": 2,
+      "requiredLevel": 1,
+      "params": {
+        "item": "taov_core:building_material_trade_stock",
+        "count": 1
+      }
+    },
+    {
+      "type": "taov_core:island_trade",
+      "value": 80,
+      "weight": 2,
+      "requiredLevel": 1,
+      "params": {
+        "item": "taov_core:ship_steel_trade_stock",
+        "count": 1
+      }
+    },
+    {
+      "type": "taov_core:island_trade",
+      "value": 70,
+      "weight": 2,
+      "requiredLevel": 1,
+      "params": {
+        "item": "taov_core:luxury_trade_stock",
+        "count": 1
+      }
+    },
+    {
+      "type": "taov_core:island_trade",
+      "value": 80,
+      "weight": 2,
+      "requiredLevel": 1,
+      "params": {
+        "item": "taov_core:mechanical_parts_trade_stock",
+        "count": 1
+      }
+    },
+    {
+      "type": "taov_core:island_trade",
+      "value": 110,
+      "weight": 3,
+      "requiredLevel": 2,
+      "params": {
+        "item": "taov_core:food_trade_stock",
+        "count": 1
+      }
+    },
+    {
+      "type": "taov_core:island_trade",
+      "value": 90,
+      "weight": 3,
+      "requiredLevel": 2,
+      "params": {
+        "item": "taov_core:building_material_trade_stock",
+        "count": 1
+      }
+    },
+    {
+      "type": "taov_core:island_trade",
+      "value": 100,
+      "weight": 3,
+      "requiredLevel": 2,
+      "params": {
+        "item": "taov_core:ship_steel_trade_stock",
+        "count": 1
+      }
+    },
+    {
+      "type": "taov_core:island_trade",
+      "value": 90,
+      "weight": 3,
+      "requiredLevel": 2,
+      "params": {
+        "item": "taov_core:luxury_trade_stock",
+        "count": 1
+      }
+    },
+    {
+      "type": "taov_core:island_trade",
+      "value": 100,
+      "weight": 3,
+      "requiredLevel": 2,
+      "params": {
+        "item": "taov_core:mechanical_parts_trade_stock",
+        "count": 1
+      }
+    },
+    {
+      "type": "taov_core:island_trade",
+      "value": 140,
+      "weight": 3,
+      "requiredLevel": 3,
+      "params": {
+        "item": "taov_core:food_trade_stock",
+        "count": 12
+      }
+    },
+    {
+      "type": "taov_core:island_trade",
+      "value": 130,
+      "weight": 3,
+      "requiredLevel": 3,
+      "params": {
+        "item": "taov_core:building_material_trade_stock",
+        "count": 12
+      }
+    },
+    {
+      "type": "taov_core:island_trade",
+      "value": 140,
+      "weight": 3,
+      "requiredLevel": 3,
+      "params": {
+        "item": "taov_core:ship_steel_trade_stock",
+        "count": 12
+      }
+    },
+    {
+      "type": "taov_core:island_trade",
+      "value": 130,
+      "weight": 3,
+      "requiredLevel": 3,
+      "params": {
+        "item": "taov_core:luxury_trade_stock",
+        "count": 12
+      }
+    },
+    {
+      "type": "taov_core:island_trade",
+      "value": 140,
+      "weight": 3,
+      "requiredLevel": 3,
+      "params": {
+        "item": "taov_core:mechanical_parts_trade_stock",
+        "count": 12
+      }
+    },
+    {
+      "type": "taov_core:island_trade",
+      "value": 180,
+      "weight": 3,
+      "requiredLevel": 3,
+      "params": {
+        "item": "taov_core:building_material_trade_stock",
+        "count": 20
+      }
+    }
+  ]
+}

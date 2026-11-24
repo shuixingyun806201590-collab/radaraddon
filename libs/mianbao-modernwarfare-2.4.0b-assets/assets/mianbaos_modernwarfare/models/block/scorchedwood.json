@@ -1,0 +1,11 @@
+{
+  "parent": "block/grass_block",
+  "textures": {
+    "bottom": "mianbaos_modernwarfare:block/jiao_mu_top",
+    "top": "mianbaos_modernwarfare:block/jiao_mu_top",
+    "side": "mianbaos_modernwarfare:block/jiao_mu_side",
+    "overlay": "mianbaos_modernwarfare:block/jiao_mu_side",
+    "particle": "mianbaos_modernwarfare:block/jiao_mu_top"
+  },
+  "render_type": "solid"
+}

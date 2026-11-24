@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/gao_zu_zha_dan_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/gao_zu_zha_dan_",
+    "particle": "mianbaos_modernwarfare:block/gao_zu_zha_dan_",
+    "0": "mianbaos_modernwarfare:block/gao_zu_zha_dan_"
+  },
+  "render_type": "solid"
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/gao_bao_yu_lei_gua_jia_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/gao_bao_yu_lei_gua_jia_",
+    "particle": "mianbaos_modernwarfare:block/gao_bao_yu_lei_gua_jia_",
+    "3": "mianbaos_modernwarfare:block/gao_bao_yu_lei_gua_jia_"
+  },
+  "render_type": "cutout"
+}

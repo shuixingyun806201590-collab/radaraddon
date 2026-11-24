@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/xin_dian_zuan_",
+  "textures": {
+    "0": "mianbaos_modernwarfare:block/xin_dian_zuan_",
+    "particle": "mianbaos_modernwarfare:item/xin_dian_zuan_"
+  }
+}

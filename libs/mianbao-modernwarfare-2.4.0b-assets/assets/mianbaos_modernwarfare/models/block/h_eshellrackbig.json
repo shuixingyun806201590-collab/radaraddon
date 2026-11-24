@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/gao_bao_dan_yao_jia_da_xing_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/gao_bao_dan_yao_jia_",
+    "particle": "mianbaos_modernwarfare:block/gao_bao_dan_yao_jia_",
+    "1": "mianbaos_modernwarfare:block/gao_bao_dan_yao_jia_"
+  },
+  "render_type": "solid"
+}

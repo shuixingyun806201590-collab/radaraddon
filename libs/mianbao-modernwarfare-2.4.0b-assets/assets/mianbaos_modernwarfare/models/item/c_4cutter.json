@@ -1,0 +1,6 @@
+{
+  "parent": "item/handheld",
+  "textures": {
+    "layer0": "mianbaos_modernwarfare:item/jian_xian_qian_"
+  }
+}

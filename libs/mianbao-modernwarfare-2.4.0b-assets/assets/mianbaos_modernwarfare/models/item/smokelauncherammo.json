@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/pao_she_yan_wu_dan_dan_yao_",
+  "textures": {
+    "0": "mianbaos_modernwarfare:block/pao_she_yan_wu_dan_dan_yao_",
+    "particle": "mianbaos_modernwarfare:item/pao_she_yan_wu_dan_dan_yao_"
+  }
+}

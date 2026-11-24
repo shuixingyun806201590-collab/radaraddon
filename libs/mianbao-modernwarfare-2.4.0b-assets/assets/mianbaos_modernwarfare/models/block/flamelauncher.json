@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/huo_yan_pen_she_qi_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/huo_yan_pen_she_qi_",
+    "particle": "mianbaos_modernwarfare:block/huo_yan_pen_she_qi_",
+    "1": "mianbaos_modernwarfare:block/huo_yan_pen_she_qi_"
+  },
+  "render_type": "solid"
+}

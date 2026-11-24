@@ -1,0 +1,23 @@
+{
+  "values": [
+    "taov_core:safe_harbor",
+    "taov_core:ship_stock_container",
+    "taov_core:harbor_shop",
+    "taov_core:trade_center",
+    "taov_core:island_harbor",
+    "taov_core:island_shipdock",
+    "taov_core:island_arsenal",
+    "taov_core:island_factory",
+    "taov_core:tavern",
+    "taov_core:vault_claimer",
+    "taov_core:ai_big_cannon_controller",
+    "taov_core:ai_helm",
+    "taov_core:naval_navigator",
+    "taov_core:ai_manager",
+    "taov_core:anti_boarding_block",
+    "taov_core:ai_flight",
+    "taov_core:ai_spawner",
+    "taov_core:ai_air",
+    "taov_core:ai_weapon"
+  ]
+}

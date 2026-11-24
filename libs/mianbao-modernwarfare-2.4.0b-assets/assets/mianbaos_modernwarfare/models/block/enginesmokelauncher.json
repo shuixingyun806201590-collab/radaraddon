@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/yin_qing_fa_yan_zhuang_zhi_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/yin_qing_fa_yan_zhuang_zhi_",
+    "particle": "mianbaos_modernwarfare:block/yin_qing_fa_yan_zhuang_zhi_",
+    "0": "mianbaos_modernwarfare:block/yin_qing_fa_yan_zhuang_zhi_"
+  },
+  "render_type": "solid"
+}

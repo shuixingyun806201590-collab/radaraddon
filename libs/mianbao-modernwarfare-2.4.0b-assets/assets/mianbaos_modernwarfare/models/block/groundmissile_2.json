@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/di_ji_dao_dan_1",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/di_ji_dao_dan_1",
+    "particle": "mianbaos_modernwarfare:block/di_ji_dao_dan_1",
+    "0": "mianbaos_modernwarfare:block/di_ji_dao_dan_1"
+  },
+  "render_type": "solid"
+}

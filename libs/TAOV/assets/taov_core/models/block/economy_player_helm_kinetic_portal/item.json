@@ -1,0 +1,8 @@
+{
+  "parent": "taov_core:block/kinetic_portal_block",
+  "textures": {
+    "top": "taov_core:block/generic/slatesteel_casing",
+    "particle": "taov_core:block/economy_player_helm_kinetic_portal_side",
+    "side": "taov_core:block/economy_player_helm_kinetic_portal_side"
+  }
+}

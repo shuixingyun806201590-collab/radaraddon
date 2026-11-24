@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "taov_core:primary_player_cannon_controller_kinetic_portal"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "taov_core:blocks/primary_player_cannon_controller_kinetic_portal"
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "taov_core:block/harbor_shop/block",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "taov_core:block/harbor_shop/block"
+    },
+    "facing=south": {
+      "model": "taov_core:block/harbor_shop/block",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "taov_core:block/harbor_shop/block",
+      "y": 270
+    }
+  }
+}

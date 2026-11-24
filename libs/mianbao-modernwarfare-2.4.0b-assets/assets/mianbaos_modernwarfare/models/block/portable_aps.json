@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/dan_bing_bu_shu_xing_aps",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/dan_bing_bu_shu_xing_aps",
+    "particle": "mianbaos_modernwarfare:block/dan_bing_bu_shu_xing_aps",
+    "1": "mianbaos_modernwarfare:block/dan_bing_bu_shu_xing_aps"
+  },
+  "render_type": "solid"
+}

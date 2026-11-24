@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/ran_shao_di_lei_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/ran_shao_di_lei_",
+    "particle": "mianbaos_modernwarfare:block/ran_shao_di_lei_",
+    "0": "mianbaos_modernwarfare:block/ran_shao_di_lei_"
+  },
+  "render_type": "solid"
+}

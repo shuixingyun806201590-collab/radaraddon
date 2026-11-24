@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/zha_yao_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/zha_yao_",
+    "particle": "mianbaos_modernwarfare:block/zha_yao_",
+    "0": "mianbaos_modernwarfare:block/zha_yao_"
+  },
+  "render_type": "solid"
+}

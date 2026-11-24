@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/jun_bei_xiang_2",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/jun_bei_xiang_2",
+    "particle": "mianbaos_modernwarfare:block/jun_bei_xiang_2",
+    "1": "mianbaos_modernwarfare:block/jun_bei_xiang_2"
+  },
+  "render_type": "solid"
+}

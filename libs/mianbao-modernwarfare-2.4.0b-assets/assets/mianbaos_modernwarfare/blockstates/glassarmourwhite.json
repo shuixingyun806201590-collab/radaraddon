@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mianbaos_modernwarfare:block/glassarmourwhite"
+    },
+    "facing=east": {
+      "model": "mianbaos_modernwarfare:block/glassarmourwhite",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mianbaos_modernwarfare:block/glassarmourwhite",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mianbaos_modernwarfare:block/glassarmourwhite",
+      "y": 270
+    }
+  }
+}

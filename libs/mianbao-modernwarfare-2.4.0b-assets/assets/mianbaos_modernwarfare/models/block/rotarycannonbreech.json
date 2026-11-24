@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/xuan_zhuan_ji_pao_pao_shuan_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/xuan_zhuan_ji_pao_pao_shuan_",
+    "particle": "mianbaos_modernwarfare:block/xuan_zhuan_ji_pao_pao_shuan_",
+    "1": "mianbaos_modernwarfare:block/xuan_zhuan_ji_pao_pao_shuan_"
+  },
+  "render_type": "cutout_mipped"
+}

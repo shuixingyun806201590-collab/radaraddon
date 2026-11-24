@@ -1,0 +1,52 @@
+{
+  "jars": [
+    {
+      "identifier": {
+        "group": "com.microsoft.onnxruntime",
+        "artifact": "onnxruntime"
+      },
+      "version": {
+        "range": "[1.24.3,)",
+        "artifactVersion": "1.24.3"
+      },
+      "path": "META-INF/jarjar/onnxruntime-1.24.3.jar",
+      "isObfuscated": false
+    },
+    {
+      "identifier": {
+        "group": "io.github.llamalad7",
+        "artifact": "mixinextras-forge"
+      },
+      "version": {
+        "range": "[0.4.1,)",
+        "artifactVersion": "0.4.1"
+      },
+      "path": "META-INF/jarjar/mixinextras-forge-0.4.1.jar",
+      "isObfuscated": false
+    },
+    {
+      "identifier": {
+        "group": "com.bawnorton.mixinsquared",
+        "artifact": "mixinsquared-forge"
+      },
+      "version": {
+        "range": "[0.2.0-beta.6,)",
+        "artifactVersion": "0.2.0-beta.6"
+      },
+      "path": "META-INF/jarjar/mixinsquared-forge-0.2.0-beta.6.jar",
+      "isObfuscated": false
+    },
+    {
+      "identifier": {
+        "group": "libs",
+        "artifact": "vschem"
+      },
+      "version": {
+        "range": "[0.0,)",
+        "artifactVersion": "1.2"
+      },
+      "path": "META-INF/jarjar/vschem-1.2.jar",
+      "isObfuscated": false
+    }
+  ]
+}

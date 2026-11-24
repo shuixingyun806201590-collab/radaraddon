@@ -1,0 +1,20 @@
+[
+  {
+    "namespace": "taov",
+    "name": "prismarine",
+    "vehicleType": "taov_core:ship",
+    "strengthReference": 14,
+    "profession": "taov_core:normal",
+    "weight": 2,
+    "generateDistance": 150
+  },
+  {
+    "namespace": "taov",
+    "name": "auriferous",
+    "vehicleType": "taov_core:ship",
+    "strengthReference": 41,
+    "profession": "taov_core:normal",
+    "weight": 2,
+    "generateDistance": 150
+  }
+]

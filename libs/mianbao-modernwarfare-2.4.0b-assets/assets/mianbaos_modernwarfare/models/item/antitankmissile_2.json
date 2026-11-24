@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/fan_tan_ke_dao_dan_gong_ding_",
+  "textures": {
+    "0": "mianbaos_modernwarfare:block/fan_tan_ke_dao_dan_gong_ding_",
+    "particle": "mianbaos_modernwarfare:item/fan_tan_ke_dao_dan_gong_ding_"
+  }
+}

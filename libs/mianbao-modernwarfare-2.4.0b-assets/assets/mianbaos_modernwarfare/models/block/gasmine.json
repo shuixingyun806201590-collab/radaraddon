@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/du_qi_di_lei_",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/du_qi_di_lei_",
+    "particle": "mianbaos_modernwarfare:block/du_qi_di_lei_",
+    "0": "mianbaos_modernwarfare:block/du_qi_di_lei_"
+  },
+  "render_type": "solid"
+}

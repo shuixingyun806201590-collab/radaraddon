@@ -1,0 +1,392 @@
+[
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:brass_dual_cannon_barrel",
+    "count": 1
+  },
+  "stock": 12,
+  "emeraldPrice": 10,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 2
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:brass_dual_cannon_chamber",
+    "count": 1
+  },
+  "stock": 8,
+  "emeraldPrice": 10,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 2
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:brass_dual_cannon_quickfiring_breech",
+    "count": 1
+  },
+  "stock": 4,
+  "emeraldPrice": 24,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 3
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_brass_dual_cannon_barrel",
+    "count": 1
+  },
+  "stock": 12,
+  "emeraldPrice": 12,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 3
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_brass_dual_cannon_chamber",
+    "count": 1
+  },
+  "stock": 8,
+  "emeraldPrice": 12,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 3
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_brass_dual_cannon_quickfiring_breech",
+    "count": 1
+  },
+  "stock": 4,
+  "emeraldPrice": 28,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 4
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:tough_steel_dual_cannon_quickfiring_breech",
+    "count": 1
+  },
+  "stock": 12,
+  "emeraldPrice": 14,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 1
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:tough_steel_dual_cannon_chamber",
+    "count": 1
+  },
+  "stock": 8,
+  "emeraldPrice": 14,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 1
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:tough_steel_dual_cannon_barrel",
+    "count": 1
+  },
+  "stock": 4,
+  "emeraldPrice": 38,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 1
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:nether_steel_dual_cannon_quickfiring_breech",
+    "count": 1
+  },
+  "stock": 12,
+  "emeraldPrice": 14,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 1
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:nether_steel_dual_cannon_chamber",
+    "count": 1
+  },
+  "stock": 8,
+  "emeraldPrice": 14,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 1
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:nether_steel_dual_cannon_barrel",
+    "count": 1
+  },
+  "stock": 4,
+  "emeraldPrice": 44,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 1
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:brass_single_cannon_barrel",
+    "count": 1
+  },
+  "stock": 12,
+  "emeraldPrice": 8,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 2
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:brass_single_cannon_chamber",
+    "count": 1
+  },
+  "stock": 8,
+  "emeraldPrice": 8,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 2
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:brass_single_cannon_quickfiring_breech",
+    "count": 1
+  },
+  "stock": 4,
+  "emeraldPrice": 24,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 3
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_brass_single_cannon_barrel",
+    "count": 1
+  },
+  "stock": 12,
+  "emeraldPrice": 11,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 3
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_brass_single_cannon_chamber",
+    "count": 1
+  },
+  "stock": 8,
+  "emeraldPrice": 11,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 3
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_brass_single_cannon_chamber_shielded",
+    "count": 1
+  },
+  "stock": 4,
+  "emeraldPrice": 18,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 2
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_brass_single_cannon_quickfiring_breech",
+    "count": 1
+  },
+  "stock": 4,
+  "emeraldPrice": 28,
+  "isCharging": true,
+  "requiredLevel": 2,
+  "weight": 4
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:slate_alloy_dual_cannon_barrel",
+    "count": 1
+  },
+  "stock": 12,
+  "emeraldPrice": 13,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 2
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:slate_alloy_dual_cannon_chamber",
+    "count": 1
+  },
+  "stock": 8,
+  "emeraldPrice": 13,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 2
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:slate_alloy_dual_cannon_quickfiring_breech",
+    "count": 1
+  },
+  "stock": 4,
+  "emeraldPrice": 42,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 3
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_slate_alloy_dual_cannon_barrel",
+    "count": 1
+  },
+  "stock": 12,
+  "emeraldPrice": 17,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 2
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_slate_alloy_dual_cannon_chamber",
+    "count": 1
+  },
+  "stock": 8,
+  "emeraldPrice": 17,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 2
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_slate_alloy_dual_cannon_chamber_shielded",
+    "count": 1
+  },
+  "stock": 4,
+  "emeraldPrice": 28,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 1
+},
+{
+  "input": {
+    "id": "minecraft:air",
+    "count": 0
+  },
+  "output": {
+    "id": "cbcmoreshells:wide_slate_alloy_dual_cannon_quickfiring_breech",
+    "count": 1
+  },
+  "stock": 4,
+  "emeraldPrice": 58,
+  "isCharging": true,
+  "requiredLevel": 3,
+  "weight": 3
+}
+]

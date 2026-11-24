@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "taov_core:block/flammable_critical_area"
+    }
+  }
+}

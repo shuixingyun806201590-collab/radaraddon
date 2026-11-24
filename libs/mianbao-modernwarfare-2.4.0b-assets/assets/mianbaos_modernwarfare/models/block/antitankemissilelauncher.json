@@ -1,0 +1,9 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/fan_tan_ke_dao_dan_fa_she_qi_zhong_zhi_h1",
+  "textures": {
+    "all": "mianbaos_modernwarfare:block/fan_tan_ke_dao_dan_fa_she_qi_zhong_zhi_",
+    "particle": "mianbaos_modernwarfare:block/fan_tan_ke_dao_dan_fa_she_qi_zhong_zhi_",
+    "1": "mianbaos_modernwarfare:block/fan_tan_ke_dao_dan_fa_she_qi_zhong_zhi_"
+  },
+  "render_type": "solid"
+}

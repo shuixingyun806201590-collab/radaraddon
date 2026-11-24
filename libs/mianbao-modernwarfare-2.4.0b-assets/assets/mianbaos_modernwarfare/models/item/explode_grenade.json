@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/xin_shou_lei_",
+  "textures": {
+    "0": "mianbaos_modernwarfare:block/xin_shou_lei_",
+    "particle": "mianbaos_modernwarfare:item/xin_shou_lei_"
+  }
+}

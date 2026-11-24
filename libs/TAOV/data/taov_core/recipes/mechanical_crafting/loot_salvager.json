@@ -1,0 +1,34 @@
+{
+  "type": "create:mechanical_crafting",
+  "acceptMirrored": false,
+  "key": {
+    "C": {
+      "item": "create:railway_casing"
+    },
+    "P": {
+      "item": "create:precision_mechanism"
+    },
+    "N": {
+      "item": "create:nozzle"
+    },
+    "I": {
+      "item": "create:iron_sheet"
+    },
+    "S": {
+      "item": "create:sturdy_sheet"
+    },
+    "F": {
+      "item": "create:portable_storage_interface"
+    }
+  },
+  "pattern": [
+    " N ",
+    "ICI",
+    "IPF",
+    "SSS"
+  ],
+  "result": {
+    "count": 1,
+    "item": "taov_core:loot_salvager"
+  }
+}

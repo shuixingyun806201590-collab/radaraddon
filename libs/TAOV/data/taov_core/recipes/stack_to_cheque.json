@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "taov_core:emerald_cheque_stack"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "item": "taov_core:emerald_cheque"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "mianbaos_modernwarfare:custom/kong_dui_di_dao_dan_er_xing_",
+  "textures": {
+    "0": "mianbaos_modernwarfare:block/kong_dui_di_dao_dan_er_xing_",
+    "particle": "mianbaos_modernwarfare:item/kong_dui_di_dao_dan_er_xing_"
+  }
+}
