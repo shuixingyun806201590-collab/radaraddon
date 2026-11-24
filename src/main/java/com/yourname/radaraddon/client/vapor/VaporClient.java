@@ -499,10 +499,9 @@ public final class VaporClient {
 		float lit = light(a, 0);
 		if (r != null && a.vis > .01 && main.frameOk && a.prevFrameOk && r.emitCumulative.length > 0) {
 			float total = r.emitCumulative[r.emitCumulative.length - 1];
-			double cloud = r.field.total();
-			int n = (int) Math.min(PUFFS_PER_TICK, cloud * PUFF_RATE * a.vis);
+			int n = (int) Math.min(PUFFS_PER_TICK, PUFF_RATE * r.strength * a.vis);
 			double[] l = new double[3], p0 = new double[3], p1 = new double[3];
-			float h = (float) r.field.h;
+			float h = r.emitSpacing;
 			for (int k = 0; k < n; k++) {
 				int idx = pick(r.emitCumulative, rng.nextFloat() * total);
 				// Gaussian jitter of about a cell: no grid lines in the curtain's edges
@@ -512,20 +511,20 @@ public final class VaporClient {
 				for (int q = 0; q < 3; q++) l[q] = r.ex[q] * ax + r.ey[q] * ay + r.ez[q] * az;
 				// patchy in span and time (gusts, uneven surface): streaks start and stop, so the curtain has no straight edges
 				double f = rng.nextDouble();
-				if (rng.nextFloat() > .25f + .75f * patch(az * .55 + a.seed, (now - 1 + f) * .35)) continue;
-				float s0 = .12f + h * (.5f + .6f * rng.nextFloat()), st = .4f + .9f * rng.nextFloat();
-				float al = (.05f + .26f * dens) * (.6f + .6f * rng.nextFloat()) * (float) a.vis;
+				if (rng.nextFloat() > .5f + .5f * patch(az * .55 + a.seed, (now - 1 + f) * .35)) continue;
+				float s0 = .3f + h * (.8f + 1.2f * rng.nextFloat()), st = .4f + .9f * rng.nextFloat();
+				float al = (.08f + .45f * dens) * (.6f + .6f * rng.nextFloat()) * (float) a.vis;
 				if (r.emitOver[idx] && a.slot >= 0) {
 					// over the wing: rides with the aircraft (main part's local frame = aero frame through ex/ey/ez), streaming slowly
 					// aft and a little sideways; the zone stays on the wing however fast the aircraft flies
 					double sp = rng.nextGaussian() * .6, up = (rng.nextFloat() - .3f) * .8f;
-					float life = .08f + .16f * rng.nextFloat() * (.4f + .8f * dens);
+					float life = .15f + .3f * rng.nextFloat();
 					float[] v = new float[3], s = new float[3];
 					for (int q = 0; q < 3; q++) {
 						v[q] = (float) (-r.ex[q] * RIDE_DRIFT + r.ez[q] * sp + r.ey[q] * up);
 						s[q] = (float) (r.ex[q] * st);
 					}
-					VaporPuffs.add(l[0], l[1], l[2], v[0], v[1], v[2], s[0], s[1], s[2], now - 1 + f, life, s0, s0 * (1.4f + .7f * rng.nextFloat()),
+					VaporPuffs.add(l[0], l[1], l[2], v[0], v[1], v[2], s[0], s[1], s[2], now - 1 + f, life, s0, s0 * (1.4f + .8f * rng.nextFloat()),
 							al, lit, VaporPuffs.SHEET, a.slot);
 					continue;
 				}
@@ -609,8 +608,8 @@ public final class VaporClient {
 	}
 
 	/** VAPOR-P budget: sheet puffs per aircraft per tick (cap), per block³ of cloud; tip puffs per side per tick. */
-	static final int PUFFS_PER_TICK = 3600;
-	static final double PUFF_RATE = 54;
+	static final int PUFFS_PER_TICK = 2600;
+	static final double PUFF_RATE = 1700;
 	/** m/s the wake drags fresh vapour along with the aircraft (air just behind a lifting wing moves with it a little). */
 	static final double WAKE = 6;
 	/** Blocks/s the puffs riding over the wing stream aft in the aircraft frame (the texture moves, the zone stays). */

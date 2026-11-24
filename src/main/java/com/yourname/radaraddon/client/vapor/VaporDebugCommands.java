@@ -109,9 +109,29 @@ public final class VaporDebugCommands {
 		if (r != null) {
 			int tris = 0;
 			for (VaporMesh m : r.shells) if (m != null) tris += m.triangles;
-			out.add(String.format(Locale.ROOT, "[VAPOR] 3d: load %.2f vis %.2f field %dx%dx%d h %.2f max cooling %.2f K cloud %.1f block3 shells %d tris tip circulation %.0f/%.0f m2/s worker %.1f ms",
+			out.add(String.format(Locale.ROOT, "[VAPOR] 3d: load %.2f vis %.2f field %dx%dx%d h %.2f max cooling %.2f K cloud %.1f block3 shells %d tris tip circulation %.0f/%.0f m2/s worker %.1f ms; puffs: strength %.2f emit points %d spacing %.2f slot %d alive %d drawn %d riding %d",
 					a.nSmooth, a.vis, r.field.nx, r.field.ny, r.field.nz, r.field.h, r.field.maxCooling, r.field.total(), tris,
-					r.field.tipGammaLeft, r.field.tipGammaRight, r.millis));
+					r.field.tipGammaLeft, r.field.tipGammaRight, r.millis, r.strength, r.emitCumulative.length, r.emitSpacing, a.slot,
+					VaporPuffs.count(), VaporPuffs.drawn, VaporPuffs.drawnRiding));
+			if (r.emitCumulative.length > 0 && a.main != null && a.main.frameOk) {
+				double[] l = new double[3], wpt = new double[3];
+				int[] probe = {0, r.emitCumulative.length / 2, r.emitCumulative.length - 1};
+				StringBuilder b = new StringBuilder("[VAPOR] emit probe (aero -> world), centre ").append(String.format(Locale.ROOT, "(%.1f %.1f %.1f)", a.centre[0], a.centre[1], a.centre[2]));
+				for (int k : probe) {
+					float ax = r.emitPoints[k * 3], ay = r.emitPoints[k * 3 + 1], az = r.emitPoints[k * 3 + 2];
+					for (int q = 0; q < 3; q++) l[q] = r.ex[q] * ax + r.ey[q] * ay + r.ez[q] * az;
+					VaporPart.apply(a.main.frame, l[0], l[1], l[2], wpt);
+					b.append(String.format(Locale.ROOT, " (%.1f %.1f %.1f)->(%.1f %.1f %.1f)", ax, ay, az, wpt[0], wpt[1], wpt[2]));
+				}
+				float y0 = Float.MAX_VALUE, y1 = -Float.MAX_VALUE, x0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE;
+				for (int k = 0; k < r.emitCumulative.length; k++) {
+					y0 = Math.min(y0, r.emitPoints[k * 3 + 1]); y1 = Math.max(y1, r.emitPoints[k * 3 + 1]);
+					x0 = Math.min(x0, r.emitPoints[k * 3]); x1 = Math.max(x1, r.emitPoints[k * 3]);
+				}
+				b.append(String.format(Locale.ROOT, "; emit x %.1f..%.1f y %.1f..%.1f; field x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f", x0, x1, y0, y1,
+						r.field.ox, r.field.ox + r.field.nx * r.field.h, r.field.oy, r.field.oy + r.field.ny * r.field.h, r.field.oz, r.field.oz + r.field.nz * r.field.h));
+				out.add(b.toString());
+			}
 		}
 		return out.toArray(new String[0]);
 	}

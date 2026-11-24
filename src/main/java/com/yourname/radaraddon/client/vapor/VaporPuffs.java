@@ -51,6 +51,9 @@ final class VaporPuffs {
 
 	static int count() { return count; }
 
+	/** Debug (`/radar_vapor here`): puffs drawn last frame, and of those riding with an aircraft. */
+	static int drawn, drawnRiding;
+
 	static void clear() { count = 0; }
 
 	static Random rng() { return RNG; }
@@ -127,6 +130,7 @@ final class VaporPuffs {
 			double rx = right.x, ry = right.y, rz = right.z, ux = up.x, uy = up.y, uz = up.z;
 			// view axis (sign irrelevant): the stretch is projected onto the screen plane
 			double fx = ry * uz - rz * uy, fy = rz * ux - rx * uz, fz = rx * uy - ry * ux;
+			drawn = drawnRiding = 0;
 			for (int i = 0; i < count; i++) {
 				double age = (shownTick - birth[i]) / 20.0;
 				if (age < 0 || age >= life[i]) continue;
@@ -150,6 +154,8 @@ final class VaporPuffs {
 					szi = (float) (F[5] * ex[i] + F[8] * ey[i] + F[11] * ez[i]);
 				}
 				px -= cam.x; py -= cam.y; pz -= cam.z;
+				drawn++;
+				if (o >= 0) drawnRiding++;
 				// older vapour a touch greyer: thinner, less light scattered back
 				float l = light[i] * (float) (1 - .12 * f);
 				int r = (int) (246 * l), g = (int) (249 * l), b = Math.min(255, (int) (255 * l));
