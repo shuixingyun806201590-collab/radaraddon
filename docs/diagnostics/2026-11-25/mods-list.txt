@@ -1,0 +1,136 @@
+AdvancedPeripherals-1.20.1-0.7.41r.jar	854.6 KB
+AlwaysEat-5.2.jar	11.1 KB
+AsyncParticles-2.4.0-beta.3+1.20.1.jar	1267.1 KB
+Bookshelf-Forge-1.20.1-20.1.10.jar	329.4 KB
+ClockworkAdditions-1.20.1-0.0.6-multiloader.jar	913.4 KB
+Control Craft Forge-1.20.1-2.25.6-all.jar	4600.6 KB
+Crystal-Clear-2.1-Beta-forge.jar	195.4 KB
+CustomSkinLoader_ForgeV2-14.20.jar	143.6 KB
+DistantHorizons-2.4.5-b-1.20.1-fabric-forge.jar	24784.2 KB
+Earlywaring标识音效补充包-2.14.0 (1).jar	3266.8 KB
+EpheroLib-1.20.1-FORGE-1.2.0.jar	739.1 KB
+FarmersDelight-1.20.1-1.2.9.jar	2908.3 KB
+ImmediatelyFast-Forge-1.2.18+1.20.4.jar	422.1 KB
+ImmersiveEngineering-1.20.1-10.1.0-171.jar	11839.2 KB
+InventoryProfilesNext-forge-1.20-1.10.14.jar	1402.8 KB
+Jade-1.20.1-forge-11.8.0.jar	513.4 KB
+Patchouli-1.20.1-84.1-FORGE.jar	627.6 KB
+Ping-Wheel-1.10.1-forge-1.20.1.jar	105.0 KB
+Shao's Projectile Lib Forge-1.20.1-1.6.4-all.jar	673.0 KB
+Spawnless Potion-1.0.17.jar	63.2 KB
+Steam_Rails-1.6.3+forge-mc1.20.1.jar	8859.8 KB
+The Adventure of Valkyrien-Skies Forge-1.20.1-0.7.21-all.jar	60710.3 KB
+VMod-Forge-1.20.1-1.3.0.jar	6572.5 KB
+Valkyirien Manager-Forge-1.20.1-1.3.4.jar	3065.9 KB
+XaerosWorldMap_1.38.8_Forge_1.20.jar	906.4 KB
+Xaeros_Minimap_24.2.0_Forge_1.20.jar	1436.1 KB
+[ewewukek 的火枪模组] musketmod-1.20.1-forge-1.5.4.jar	438.1 KB
+[forge]ctov-3.4.14.jar	6614.0 KB
+[可视性能侦测] observable-4.4.1.jar	462.3 KB
+[机械动力火炮：先进技术] cbc_at_Forge_1.20.1_0.1.3b(create5).jar	1098.0 KB
+[机械动力：推进工程] createpropulsion-0.2.1.jar	554.1 KB
+[森罗物语：厨房] kaleidoscopecookery-1.4.1-forge+mc1.20.1.jar	5062.9 KB
+[森罗物语：酒馆] kaleidoscopetavern-1.2.0-forge+mc1.20.1.jar	1708.8 KB
+[沉浸式奏乐] immersive_melodies-0.6.0+1.20.1-forge.jar	5388.3 KB
+[简单商店] simpleshops-1.2.2.jar	132.4 KB
+[简单登录] SimpleLogin-1.20.1-1.0.2-all.jar	97.4 KB
+[网络音乐机] netmusic-1.20.1-1.1.3.jar	499.4 KB
+[超越维度] beyonddimensions-1.20.1-forge-0.7.12.jar	1494.5 KB
+[铁氧体磁芯] ferritecore-6.0.1-forge.jar	120.2 KB
+[预生成区块] Chunky-1.3.146.jar	333.4 KB
+alltheleaks-0.1.0-beta+1.20.1-forge.jar	477.7 KB
+appleskin-forge-mc1.20.1-2.5.1.jar	46.3 KB
+architectury-9.2.14-forge.jar	567.0 KB
+athena-forge-1.20.1-3.1.2.jar	89.7 KB
+balm-forge-1.20.1-7.3.33-all.jar	582.4 KB
+botarium-forge-1.20.1-2.3.3.jar	153.9 KB
+c2meF-0.2.0+alpha.12a-edited.jar	1796.1 KB
+canary-mc1.20.1-0.3.3.jar	580.3 KB
+casualness_delight-1.20.1-0.4n.jar	228.1 KB
+cbcmoreshells-0.3.7.jar	2440.0 KB
+cc-tweaked-1.20.1-forge-1.115.0.jar	2989.0 KB
+cc_vs-1.20.1-forge-0.1.1.jar	546.1 KB
+chunksending-1.20.1-4.1.jar	29.4 KB
+clockwork-1.20.1-0.1.13-forge-8cf946b78e.jar	3130.2 KB
+cloth-config-11.1.118-forge.jar	1141.0 KB
+configured-forge-1.20.1-2.2.3.jar	409.1 KB
+cookingforblockheads-forge-1.20.1-16.0.4.jar	796.1 KB
+copycats-2.2.1+mc.1.20.1-forge.jar	1883.4 KB
+copyfoxies-1.4.6.jar	336.9 KB
+coroutil-forge-1.20.1-1.3.7.jar	62.7 KB
+create-1.20.1-0.5.1.j.jar	15218.3 KB
+create_central_kitchen-1.20.1-for-create-0.5.1.f-1.3.12.jar	861.2 KB
+create_connected-0.8.2-mc1.20.1-all.jar	6001.3 KB
+create_misc_and_things_ 1.20.1_4.0A.jar	990.6 KB
+create_tweaked_controllers-1.20.1-1.2.4.jar	291.4 KB
+createaddition-1.20.1-1.2.3.jar	1475.9 KB
+createbigcannons-5.8.3edited.jar	3958.8 KB
+createdeco-2.0.2-1.20.1-forge.jar	3873.2 KB
+createdieselgenerators-1.20.1-1.2i.jar	1897.6 KB
+creeper_firework-2.1.0.b.jar	44.2 KB
+cuisinedelight-1.1.16.jar	826.6 KB
+cupboard-1.20.1-4.2.jar	32.6 KB
+curios-forge-5.9.1+1.20.1.jar	374.0 KB
+drivebywire-1.20.1-0.0.10.jar	265.0 KB
+early-warning-0.1.6.8.jar	94170.6 KB
+embeddium-0.3.31+mc1.20.1.jar	1289.7 KB
+embeddiumplus-1.20.1-v1.2.13.jar	874.4 KB
+engineersdecor-1.3.30.jar	1461.8 KB
+eureka-1201-1.5.1-beta.3edited.jar	489.7 KB
+exposure-1.20.1-1.7.2-forge.jar	1254.6 KB
+fancymenu_forge_3.4.6_MC_1.20.1.jar	3161.0 KB
+farmersplus-1.0.3.jar	376.0 KB
+flan-1.20.1-1.11.15-forge.jar	873.7 KB
+flycbc-1.8_seamonkey2.0b.jar	305.6 KB
+ftb-library-forge-2001.2.4.jar	772.6 KB
+ftb-quests-forge-2001.4.8.jar	1154.0 KB
+ftb-teams-forge-2001.3.0.jar	241.9 KB
+ftb-xmod-compat-forge-2.1.3.jar	126.7 KB
+gearwork-1.2.1.jar	116.4 KB
+geckolib-forge-1.20.1-4.7.jar	980.5 KB
+gpumemleakfix-1.20.1-1.8.jar	7.8 KB
+hourglass-1.20-1.2.1.1.jar	229.6 KB
+immersive_aircraft-1.4.0+1.20.1-forge.jar	2371.5 KB
+integrated_api-1.5.3+1.20.1-forge.jar	673.7 KB
+interiors-0.5.3+forge-mc1.20.1.jar	565.1 KB
+item-filters-forge-2001.1.0-build.59.jar	107.6 KB
+jei-1.20.1-forge-15.3.0.4.jar	1101.4 KB
+konkrete_forge_1.8.0_MC_1.20-1.20.1.jar	610.5 KB
+kotlinforforge-4.11.0-all.jar	7025.2 KB
+kubejs-create-forge-2001.2.5-build.2.jar	30.5 KB
+kubejs-forge-2001.6.5-build.7.jar	1613.0 KB
+kubejssync-1.0.2.jar	119.2 KB
+libIPN-forge-1.20-4.0.2.jar	677.1 KB
+lithostitched-forge-1.20.1-1.4.11.jar	465.2 KB
+mcjtylib-1.20-8.0.4.jar	658.7 KB
+melody_forge_1.0.3_MC_1.20.1-1.20.4.jar	36.3 KB
+midnightlib-forge-1.4.2.jar	60.7 KB
+modernfix-forge-5.18.1+mc1.20.1.jar	753.8 KB
+nethersdelight-1.20.1-4.0.jar	357.5 KB
+oculus-flywheel-compat-forge1.20.1+1.1.4fixed.jar	88.1 KB
+oculus-mc1.20.1-1.8.0.jar	2784.3 KB
+paladin-furniture-mod-1.2.1-forge-mc1.20.1.jar	5490.4 KB
+peripheralium-forge-1.20.1-0.7.0.jar	655.7 KB
+peripheralworks-forge-1.20.1-1.4.4.jar	957.4 KB
+polymorph-forge-0.49.3+1.20.1.jar	291.5 KB
+questsadditions-1.4.7.jar	109.4 KB
+resourcefullib-forge-1.20.1-2.1.24.jar	414.3 KB
+rhino-forge-2001.2.2-build.18.jar	1740.5 KB
+ritchiesprojectilelib-2.1.1-mc.1.20.1-forge.jar	76.8 KB
+sliceanddice-forge-3.2.0.jar	218.9 KB
+sophisticatedbackpacks-1.20.1-3.20.5.1044.jar	831.8 KB
+sophisticatedcore-1.20.1-0.6.22.611.jar	1055.2 KB
+spark-1.10.53-forge.jar	3041.6 KB
+toms-peripherals-1.20.1-1.2.1.jar	1303.4 KB
+toms_storage-1.20-1.7.0.jar	507.8 KB
+trackwork-1.20.1-1.1.1b.jar	483.7 KB
+valkyrienskies-120-2.3.0-beta.10.jar	13501.7 KB
+vintagedelight-0.1.5.jar	1079.5 KB
+vs_addition_continue-1.20.1-forge-0.0.10.4+20260209030955.jar	1461.9 KB
+vsafe-forge-1201-1.1.1.jar	283.6 KB
+warfare_wings-1.1.4-1.20.1-forge_seamonkey2.0b.jar	28987.6 KB
+warshiparise-0.1.12.jar	1804.5 KB
+watut-forge-1.20.1-1.2.3.jar	425.3 KB
+waystones-forge-1.20.1-14.1.17.jar	506.1 KB
+worldedit-mod-7.2.15.jar	5688.9 KB
+zstdnet-1.20.1-forge-1.4.7.jar	8521.7 KB

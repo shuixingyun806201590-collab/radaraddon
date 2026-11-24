@@ -1,0 +1,53 @@
+
+[vsahead]
+	#A fast ship's physics is given the ground ahead of it without waiting for the chunks: asked of the world's generator, no chunk is made or loaded. (Valkyrien Skies takes every part of the world it has not been given for solid, and is given a chunk only once that chunk ticks: a ship faster than chunks load runs into that.)
+	terrainAhead = true
+	#Ships at least this fast over the ground (m/s) get terrain ahead.
+	#Range: 1.0 ~ 1000.0
+	onSpeed = 24.0
+	#How far ahead, in seconds of the ship's flight.
+	#Range: 0.5 ~ 30.0
+	aheadSeconds = 4.0
+	#How far ahead at the most, in metres.
+	#Range: 64.0 ~ 8000.0
+	aheadMost = 1600.0
+	#Blocks left over the generator's own ground before the air above it is taken for empty (trees and buildings stand on the ground).
+	#Range: 0 ~ 128
+	groundMargin = 16
+	#At most this many columns are asked for in a tick, all ships together.
+	#Range: 1 ~ 4096
+	columnsPerTick = 96
+	#Threads that work the ground out (they never touch the world). 0: by the machine, a third of its cores, at least 2 and at most 6.
+	#Range: 0 ~ 16
+	threads = 0
+	#Ticks a column that no fast ship needs any more is kept before it is taken out of the physics again.
+	#Range: 20 ~ 6000
+	keepTicks = 200
+	#Whatever is carried fast (a player on a ship, in a plane) does not make the server's thread load or generate the chunk it is in and wait for it: until that chunk is there it reads as air, as it does on a client.
+	ridersDoNotWait = true
+	#Carried about this fast over the ground (m/s) counts for the above: a player from four fifths of it on (its speed is measured over two fifths of a second, and wavers about the true one), a ship from it on. A player that a ship in motion carries does not wait for chunks in its own reads at any speed.
+	#Range: 5.0 ~ 1000.0
+	riderSpeed = 30.0
+	#A player carried too fast for the world to be made about it does not have new chunks generated for its view: only chunks that are already saved are loaded while it is that fast; what was left out is asked for as soon as it slows down. (At 200 m/s a view is left behind before one chunk of it is made, yet every chunk once asked for is made to the end all the same: the work piles up for as long as the flight lasts.) Needs terrainAhead and ridersDoNotWait.
+	noNewChunksWhileFast = true
+	#Carried about this fast over the ground (m/s) counts for the above (a player from four fifths of it on: see riderSpeed); AI aircraft of this mod at least this fast ask for no new chunks either.
+	#Range: 30.0 ~ 1000.0
+	noNewChunksSpeed = 100.0
+	#A player that fast is told to the game's chunk bookkeeping every few chunks instead of at every chunk border (the game works its player distances out anew over 65 x 65 chunks each time; with a dozen such players that alone took most of a tick). Its view is centred up to 2 chunks before or behind it meanwhile. Needs noNewChunksWhileFast.
+	fastPlayersPlacedCoarsely = true
+	#VSPEED-3: chunks that come into the view of a player too fast for new chunks (and for 5 s after it slows down) are sent a few a tick, nearest first, instead of all at once (flying into a base, hundreds arrived in a second or two and the client's frames dropped to single digits). The chunks next to the player are always sent at once; which chunks one sees does not change, only when they are sent.
+	spreadChunkSends = true
+	#Chunks sent a tick to each such player at the most (the ones about it not counted).
+	#Range: 1 ~ 256
+	chunksSentPerTick = 6
+	#VSPEED-3b: a player too fast for new chunks (and for 5 s after) is sent the chunks the server has loaded already ahead of its view, so that its client has them before they come into its render distance; vanilla's own send of them is then spared. Only chunks already loaded; render distance and view distance stay as they are.
+	sendChunksAhead = true
+	#The client of such a player keeps chunks this far (its cache radius, in chunks); at least vanilla's view distance + 2.
+	#Range: 4 ~ 64
+	aheadRadius = 24
+	#Chunks sent ahead to each such player a tick at the most.
+	#Range: 1 ~ 64
+	aheadPerTick = 8
+	#Mod ids of mods that pace chunk sending themselves ("chunksending" is the mod Chunk Sending, read from its mods.toml). With one of them loaded, spreadChunkSends stands aside wholly.
+	yieldToMods = ["chunksending"]
+
