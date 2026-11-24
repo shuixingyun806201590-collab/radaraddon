@@ -721,6 +721,10 @@ public final class DhGroundMesh {
 		shader.safeGetUniform("FarGlow").set(glow);
 		// (user 11-24, night at 578; AIRC: land lit as the water is, by the light map's sky texel (FarWaterLight); meshArtLight has its own)
 		shader.safeGetUniform("FarLandLit").set(DhGroundConfig.meshArtLight() ? 0f : 1f);
+		// (the loaded square about the camera's chunk, for the sunset light's way in past its edge (edgeW))
+		int rdNow = Minecraft.getInstance().options.getEffectiveRenderDistance();
+		double scx = (Math.floor(cam.x / 16) + 0.5) * 16, scz = (Math.floor(cam.z / 16) + 0.5) * 16;
+		shader.safeGetUniform("FarVanillaSquare").set((rdNow + 0.5f) * 16f, (float) (scx - cam.x), (float) (scz - cam.z), 0f);
 		// (the stutter / water session's water (6b049d1ab): the vanilla sky's own colour now, and the sun or moon always)
 		Vec3 skyTop = level.getSkyColor(cam, e.getPartialTick());
 		shader.safeGetUniform("FarSkyTop").set((float) skyTop.x, (float) skyTop.y, (float) skyTop.z);
