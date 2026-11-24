@@ -31,7 +31,7 @@ public final class DhGroundTruth {
 	 */
 	private static final java.lang.management.ThreadMXBean CPU = java.lang.management.ManagementFactory.getThreadMXBean();
 	static long cpuTick, cpuAll, cpuLongest;
-	static int longestSamples;
+	static int longestSamples, cpuLongestSamples;
 	private static final long[] cpuTimes = new long[1200];
 	/** The last TIMES ticks' time spent (ns), for the 99th percentile. */
 	private static final int TIMES = 1200;
@@ -46,6 +46,7 @@ public final class DhGroundTruth {
 		if (spentTick > 0) {
 			cpuTimes[timesAt] = cpuTick;
 			cpuAll += cpuTick;
+			if (cpuTick > cpuLongest) cpuLongestSamples = samplesTick;
 			cpuLongest = Math.max(cpuLongest, cpuTick);
 			if (spentTick > longest) longestSamples = samplesTick;
 			times[timesAt] = spentTick;
