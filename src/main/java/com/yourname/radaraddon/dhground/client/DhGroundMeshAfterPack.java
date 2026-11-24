@@ -9,6 +9,7 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL14;
+import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
@@ -202,6 +203,7 @@ public final class DhGroundMeshAfterPack {
 			GL11.glDepthFunc(GL11.GL_LEQUAL);
 			// (through RenderSystem, so its cached mask agrees: Iris's write lock puts back what is cached at apply())
 			com.mojang.blaze3d.systems.RenderSystem.colorMask(true, true, true, true);
+			queryBegin();
 			if (frames % DIAG_EVERY == 0) RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH with the pack: at AFTER_LEVEL depth func 0x{}, colour mask {}{}{}{}, viewport {} {} {} {}", Integer.toHexString(savedDepthFunc), cm.get(0), cm.get(1), cm.get(2), cm.get(3), SAVED[2], SAVED[3], SAVED[4], SAVED[5]);
 			return true;
 		} finally {
@@ -213,7 +215,10 @@ public final class DhGroundMeshAfterPack {
 
 	private static void restoreTargets() {
 		GL11.glDepthFunc(savedDepthFunc == 0 ? GL11.GL_LEQUAL : savedDepthFunc);
-		if (SAVED_MASK.remaining() == 4) com.mojang.blaze3d.systems.RenderSystem.colorMask(SAVED_MASK.get(0) != 0, SAVED_MASK.get(1) != 0, SAVED_MASK.get(2) != 0, SAVED_MASK.get(3) != 0);
+		if (SAVED_MASK.remaining() == 4) {
+			com.mojang.blaze3d.systems.RenderSystem.colorMask(SAVED_MASK.get(0) != 0, SAVED_MASK.get(1) != 0, SAVED_MASK.get(2) != 0, SAVED_MASK.get(3) != 0);
+			GL11.glColorMask(SAVED_MASK.get(0) != 0, SAVED_MASK.get(1) != 0, SAVED_MASK.get(2) != 0, SAVED_MASK.get(3) != 0);
+		}
 		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, SAVED[0]);
 		GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, SAVED[1]);
 		GL11.glViewport(SAVED[2], SAVED[3], SAVED[4], SAVED[5]);
@@ -315,6 +320,11 @@ public final class DhGroundMeshAfterPack {
 	static void afterTiles(int drawn) {
 		tilesDrawn = drawn;
 		fboAfterTiles = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+		if (querying) {
+			querying = false;
+			GL15.glEndQuery(GL15.GL_SAMPLES_PASSED);
+			samples = GL15.glGetQueryObjecti(query, GL15.GL_QUERY_RESULT);
+		}
 	}
 	static String lastDiag = "-";
 
@@ -348,7 +358,7 @@ public final class DhGroundMeshAfterPack {
 			if (d) dhFar++;
 			if (m && s && d) all++;
 		}
-		lastDiag = String.format(Locale.ROOT, "parts drawn %d, frame buffer after them %d (ours %d), mesh covers %.1f%%, scene far %.1f%%, DH far %s, all three %.1f%%", tilesDrawn, fboAfterTiles, fbo, 100.0 * mesh / n, 100.0 * far / n, dd == null ? "-" : String.format(Locale.ROOT, "%.1f%%", 100.0 * dhFar / n), 100.0 * all / n);
+		lastDiag = String.format(Locale.ROOT, "samples passed %d, %s, parts drawn %d, frame buffer after them %d (ours %d), mesh covers %.1f%%, scene far %.1f%%, DH far %s, all three %.1f%%", samples, stateAtDraw, tilesDrawn, fboAfterTiles, fbo, 100.0 * mesh / n, 100.0 * far / n, dd == null ? "-" : String.format(Locale.ROOT, "%.1f%%", 100.0 * dhFar / n), 100.0 * all / n);
 		RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH with the pack: {}", lastDiag);
 	}
 
@@ -383,8 +393,55 @@ public final class DhGroundMeshAfterPack {
 				lockWay = "Iris write lock could not be lifted (" + t.getClass().getSimpleName() + ")";
 			}
 		}
+		// (whatever was cached or deferred: writes on, as set for the mesh; begin()'s values put back in end())
+		GL11.glColorMask(true, true, true, true);
+		GL11.glDepthMask(true);
+		GL11.glEnable(GL11.GL_DEPTH_TEST);
+		GL11.glDepthFunc(GL11.GL_LEQUAL);
+		// (state another renderer may leave on: clip distances our vertex shader does not write, rasterizer discard, a narrowed
+		// depth range; recorded, switched off for the draw, put back after)
+		int clips = 0;
+		for (int c = 0; c < 8; c++) if (GL11.glIsEnabled(GL30.GL_CLIP_DISTANCE0 + c)) {
+			clips |= 1 << c;
+			GL11.glDisable(GL30.GL_CLIP_DISTANCE0 + c);
+		}
+		boolean discard = GL11.glIsEnabled(GL30.GL_RASTERIZER_DISCARD);
+		if (discard) GL11.glDisable(GL30.GL_RASTERIZER_DISCARD);
+		float[] range = new float[2];
+		GL11.glGetFloatv(GL11.GL_DEPTH_RANGE, range);
+		if (diagNow && !stateLogged) {
+			stateLogged = true;
+			ByteBuffer cm = BufferUtils.createByteBuffer(16);
+			GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, cm);
+			int[] vp = new int[4];
+			GL11.glGetIntegerv(GL11.GL_VIEWPORT, vp);
+			FloatBuffer pm = BufferUtils.createFloatBuffer(16), vm = BufferUtils.createFloatBuffer(16);
+			proj.get(pm);
+			mv.get(vm);
+			stateAtDraw = String.format(Locale.ROOT, "clip distances on 0x%x, rasterizer discard %b, depth range %.3f..%.3f, proj [%.3f %.3f %.3f %.3f | %.3f %.3f], mv row0 [%.3f %.3f %.3f %.3f] t [%.1f %.1f %.1f]; at draw: fbo %d, program %d, mask %d%d%d%d depth mask %b test %b func 0x%x blend %b cull %b viewport %d %d %d %d",
+					clips, discard, range[0], range[1], pm.get(0), pm.get(5), pm.get(10), pm.get(11), pm.get(14), pm.get(15), vm.get(0), vm.get(4), vm.get(8), vm.get(12), vm.get(12), vm.get(13), vm.get(14),
+					GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING), GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM), cm.get(0), cm.get(1), cm.get(2), cm.get(3), GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK),
+					GL11.glIsEnabled(GL11.GL_DEPTH_TEST), GL11.glGetInteger(GL11.GL_DEPTH_FUNC), GL11.glIsEnabled(GL11.GL_BLEND), GL11.glIsEnabled(GL11.GL_CULL_FACE), vp[0], vp[1], vp[2], vp[3]);
+		}
 		buffer.draw();
+		for (int c = 0; c < 8; c++) if ((clips & 1 << c) != 0) GL11.glEnable(GL30.GL_CLIP_DISTANCE0 + c);
+		if (discard) GL11.glEnable(GL30.GL_RASTERIZER_DISCARD);
 		shader.clear();
+	}
+
+	// (evidence: an occlusion query over the tiles on the frames the diagnostics are taken)
+	private static int query;
+	private static boolean diagNow, stateLogged, querying;
+	private static long samples = -1;
+	private static String stateAtDraw = "-";
+
+	private static void queryBegin() {
+		diagNow = System.nanoTime() - lastDiagAt > 4_000_000_000L;
+		stateLogged = false;
+		if (!diagNow) return;
+		if (query == 0) query = GL15.glGenQueries();
+		GL15.glBeginQuery(GL15.GL_SAMPLES_PASSED, query);
+		querying = true;
 	}
 
 	/** Nothing was drawn into our frame buffer after begin(): only the bindings put back. */
