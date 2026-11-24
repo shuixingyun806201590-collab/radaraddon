@@ -302,7 +302,12 @@ public final class DhGroundServer {
 			h = h * 31 + level.getHeight();
 			h = h * 31 + level.getSeaLevel();
 			var biomes = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
-			for (var e : biomes.entrySet()) h = h * 31 + biomes.getId(e.getValue()) * 7919L + e.getKey().location().toString().hashCode();
+			// (diskd2 11-24: no hits on a restart, 42 files stale: the registry's entries are not in the same order from run to run;
+			// by number now)
+			java.util.List<String> named = new java.util.ArrayList<>();
+			for (var e : biomes.entrySet()) named.add(biomes.getId(e.getValue()) + "=" + e.getKey().location());
+			java.util.Collections.sort(named);
+			for (String n : named) h = h * 31 + n.hashCode();
 			java.util.zip.CRC32 code = new java.util.zip.CRC32();
 			for (Class<?> c : new Class<?>[] {DhGroundMaker.class, DhGroundColours.class, DhGroundTile.class, DhGroundColumnCache.class, DhGroundMeshMath.class}) {
 				try (var in = c.getResourceAsStream(c.getSimpleName() + ".class")) {

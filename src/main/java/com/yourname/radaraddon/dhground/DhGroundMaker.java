@@ -295,7 +295,8 @@ public final class DhGroundMaker {
 		// (lerpcheck 11-24: 62% / 82% agreeing with the lattice 4 samples apart however wide (256 blocks a tier 64 a cell): rivers
 		// and the weirdness's edges are narrower. Now 16 blocks apart at the most, and none where a sample is wider than 8)
 		int sp = (int) Math.floor(16 / step);
-		if (sp < 2) return null;
+		// (lerpcheck3 11-24: corners 98.85% on the ice's tier 2 (16 blocks, 2 samples a cell): from 4 samples a cell only)
+		if (sp < 4) return null;
 		java.util.HashMap<Long, double[]> lattice = new java.util.HashMap<>();
 		java.util.function.BiFunction<Integer, Integer, double[]> node = (li, lj) -> lattice.computeIfAbsent((long) li << 32 | (lj & 0xFFFFFFFFL), k -> {
 			double s = li * (double) sp, r = lj * (double) sp;
