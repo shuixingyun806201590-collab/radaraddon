@@ -23,7 +23,7 @@ import java.util.Random;
  * Render / client thread only.
  */
 final class VaporPuffs {
-	static final int CAP = 22000;
+	static final int CAP = 32000;
 	static final int SHEET = 0, TIP = 1;
 	private static final ResourceLocation PUFF = new ResourceLocation("radaraddon", "textures/misc/vapor_puff.png");
 	private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("vaporPuffs", 262144);

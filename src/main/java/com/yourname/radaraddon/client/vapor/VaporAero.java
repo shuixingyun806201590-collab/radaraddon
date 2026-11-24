@@ -43,7 +43,7 @@ public final class VaporAero {
 
 	/** Circulation per strip (m²/s) for speed V and load factor n. */
 	public static double[] circulation(VaporWing w, double speed, double n) {
-		w = merged(w);
+		w = merged(bridged(w));
 		int m = w.count;
 		double[] gamma = new double[m];
 		if (m == 0 || speed <= 0) return gamma;
@@ -69,6 +69,35 @@ public final class VaporAero {
 			gamma[j] = Double.isFinite(g) ? Math.max(-cap, Math.min(cap, g)) : 0;
 		}
 		return gamma;
+	}
+
+	/**
+	 * Lift is carried across the fuselage (user 11-24: two heavy streams by the wing roots, the F-15 reference spreads flat). The
+	 * strips stop at the fuselage, so without this the circulation drops to zero at both roots and two strong root vortices
+	 * condense. The gap between the innermost left and right strips gets virtual strips one block wide, chord and height
+	 * interpolated between them (lattice only; the field's chordwise loading treats them like the others).
+	 */
+	static VaporWing bridged(VaporWing w) {
+		double leftIn = -Double.MAX_VALUE, rightIn = Double.MAX_VALUE;
+		int li = -1, ri = -1;
+		for (int i = 0; i < w.count; i++) {
+			if (w.side[i] == 0 && w.z[i] + w.halfWidth[i] > leftIn) { leftIn = w.z[i] + w.halfWidth[i]; li = i; }
+			if (w.side[i] == 1 && w.z[i] - w.halfWidth[i] < rightIn) { rightIn = w.z[i] - w.halfWidth[i]; ri = i; }
+		}
+		if (li < 0 || ri < 0 || rightIn - leftIn < .5) return w;
+		double gap = rightIn - leftIn, span = 0;
+		for (int i = 0; i < w.count; i++) span = Math.max(span, Math.abs(w.z[i] - (leftIn + rightIn) / 2) + w.halfWidth[i]);
+		if (gap > span) return w; // two separate aircraft-like halves: leave alone
+		int n = (int) Math.ceil(gap);
+		double width = gap / n;
+		VaporWing out = new VaporWing(w.count + n);
+		for (int i = 0; i < w.count; i++) out.set(i, w.z[i], w.halfWidth[i], w.xLe[i], w.xTe[i], w.y[i], w.side[i]);
+		for (int k = 0; k < n; k++) {
+			double t = (k + .5) / n, z = leftIn + (k + .5) * width;
+			out.set(w.count + k, z, width / 2, w.xLe[li] + (w.xLe[ri] - w.xLe[li]) * t, w.xTe[li] + (w.xTe[ri] - w.xTe[li]) * t,
+					w.y[li] + (w.y[ri] - w.y[li]) * t, t < .5 ? 0 : 1);
+		}
+		return out;
 	}
 
 	/** At most {@link #MAX_STRIPS} strips: neighbouring strips on the same side merged pairwise until it fits. */
@@ -172,7 +201,7 @@ public final class VaporAero {
 	 * along the longest side). Advection is along -x (the grid's x axis is the chord).
 	 */
 	public static VaporField field(VaporWing w, double speed, double n, double h) {
-		w = merged(w);
+		w = merged(bridged(w));
 		double[] gamma = circulation(w, speed, n);
 		double x0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, y0 = Double.MAX_VALUE, y1 = -Double.MAX_VALUE, z0 = Double.MAX_VALUE,
 				z1 = -Double.MAX_VALUE, chord = 0;

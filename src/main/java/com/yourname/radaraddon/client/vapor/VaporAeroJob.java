@@ -39,14 +39,15 @@ public final class VaporAeroJob implements Callable<VaporAeroResult> {
 			pts[k * 3] = (float) (f.ox + i * f.h);
 			pts[k * 3 + 1] = (float) (f.oy + j * f.h);
 			pts[k * 3 + 2] = (float) (f.oz + kk * f.h);
-			sum += d;
+			// even out: dense cores no longer win most puffs, so the vapour spreads flat over the wing (F-15 reference)
+			sum += Math.min(d, EMIT_FLAT);
 			cum[k++] = sum;
 		}
 		r.emitPoints = k == n ? pts : java.util.Arrays.copyOf(pts, k * 3);
 		r.emitCumulative = k == n ? cum : java.util.Arrays.copyOf(cum, k);
 	}
 
-	static final float EMIT_MIN = .12f;
+	static final float EMIT_MIN = .12f, EMIT_FLAT = .35f;
 	static final int MAX_EMIT = 6000;
 
 	@Override

@@ -505,7 +505,7 @@ public final class VaporClient {
 				VaporPuffs.add(p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f, p0[2] + (p1[2] - p0[2]) * f,
 						(float) (a.chord[0] * a.nose * WAKE + (rng.nextFloat() - .5f) * 3f), (float) (a.chord[1] * a.nose * WAKE + (rng.nextFloat() - .5f) * 2f - .6f),
 						(float) (a.chord[2] * a.nose * WAKE + (rng.nextFloat() - .5f) * 3f),
-						now - 1 + f, life, s0, s0 * (1.7f + 1.1f * rng.nextFloat()), (.11f + .28f * dens) * (float) a.vis, lit, VaporPuffs.SHEET);
+						now - 1 + f, life, s0, s0 * (1.7f + 1.1f * rng.nextFloat()), (.15f + .3f * dens) * (float) a.vis, lit, VaporPuffs.SHEET);
 			}
 		}
 		for (int side = 0; side < 2; side++) {
@@ -553,7 +553,7 @@ public final class VaporClient {
 	}
 
 	/** VAPOR-P budget: sheet puffs per aircraft per tick (cap), per block³ of cloud; tip puffs per side per tick. */
-	static final int PUFFS_PER_TICK = 1400, TIP_PUFFS = 45;
+	static final int PUFFS_PER_TICK = 2400, TIP_PUFFS = 45;
 	static final double PUFF_RATE = 36;
 	/** m/s the wake drags fresh vapour along with the aircraft (air just behind a lifting wing moves with it a little). */
 	static final double WAKE = 6;
