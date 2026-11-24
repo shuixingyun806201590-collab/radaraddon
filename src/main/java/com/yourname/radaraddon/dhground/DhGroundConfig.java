@@ -14,7 +14,7 @@ public final class DhGroundConfig {
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD;
 	private static final ForgeConfigSpec.ConfigValue<String> MESH_WITH_SHADERS, MESH_SHADER_CLOUDS;
 	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG;
-	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION, MESH_SHADER_CONTRAST, MESH_SHADER_WARMTH;
+	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION, MESH_SHADER_CONTRAST, MESH_SHADER_WARMTH, MESH_SHADER_SUN, MESH_SHADER_SKY, MESH_SHADER_FLOOR;
 	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM;
 
 	static {
@@ -50,6 +50,9 @@ public final class DhGroundConfig {
 		MESH_SHADER_CLOUDS = b.comment("FAR-MESH with a shader pack, after: the pack's clouds have no depth. cover = the mesh over them; horizon = only below the horizon; blend = horizon, and where the picture is brighter than the sky the picture kept in proportion (approximate).").defineInList("meshShaderClouds", "blend", java.util.List.of("cover", "horizon", "blend"));
 		MESH_SHADER_DIAG = b.comment("FAR-MESH with a shader pack, after: every 4 s read the picture back and log what the mesh covers and which depths are far (bench evidence; stalls the GPU). Off by default.").define("meshShaderDiag", false);
 		MESH_SHADER_BRIGHTNESS = b.comment("FAR-MESH with a shader pack, after: the mesh's brightness times this (the pack's tone mapping is not applied to it).").defineInRange("meshShaderBrightness", 1.0, 0.2, 3.0);
+		MESH_SHADER_SUN = b.comment("FAR-MESH with a shader pack, after: how strong the sun's light on the mesh is (at noon).").defineInRange("meshShaderSun", 0.62, 0.0, 2.0);
+		MESH_SHADER_SKY = b.comment("FAR-MESH with a shader pack, after: how much of the sky's colour (taken from the picture) lights the mesh.").defineInRange("meshShaderSky", 0.48, 0.0, 2.0);
+		MESH_SHADER_FLOOR = b.comment("FAR-MESH with a shader pack, after: the least light the mesh has from the sky by day (sunset should be darker and warmer than noon, not overcast).").defineInRange("meshShaderFloor", 0.14, 0.0, 1.0);
 		MESH_SHADER_CONTRAST = b.comment("FAR-MESH with a shader pack, after: the mesh's contrast times this (about mid grey).").defineInRange("meshShaderContrast", 1.0, 0.2, 3.0);
 		MESH_SHADER_WARMTH = b.comment("FAR-MESH with a shader pack, after: warmer (more red, less blue) by this much, negative cooler.").defineInRange("meshShaderWarmth", 0.0, -0.5, 0.5);
 		MESH_SHADER_SATURATION = b.comment("FAR-MESH with a shader pack, after: the mesh's saturation times this (0 grey).").defineInRange("meshShaderSaturation", 1.0, 0.0, 3.0);
@@ -161,6 +164,30 @@ public final class DhGroundConfig {
 			return MESH_SHADER_BRIGHTNESS.get();
 		} catch (IllegalStateException e) {
 			return 1.0;
+		}
+	}
+
+	public static double meshShaderSun() {
+		try {
+			return MESH_SHADER_SUN.get();
+		} catch (IllegalStateException e) {
+			return 0.62;
+		}
+	}
+
+	public static double meshShaderSky() {
+		try {
+			return MESH_SHADER_SKY.get();
+		} catch (IllegalStateException e) {
+			return 0.48;
+		}
+	}
+
+	public static double meshShaderFloor() {
+		try {
+			return MESH_SHADER_FLOOR.get();
+		} catch (IllegalStateException e) {
+			return 0.14;
 		}
 	}
 

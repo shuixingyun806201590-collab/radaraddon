@@ -19,6 +19,7 @@ uniform float FarMode;
 uniform vec3 SunDir;
 uniform vec3 SunColour;
 uniform vec3 Ambient;
+uniform vec3 AmbientFloor;
 uniform sampler2D Sampler2;
 out vec4 fragColor;
 uniform float FarDebug;
@@ -49,7 +50,10 @@ void main() {
     if (FarMode > 0.5) {
         vec3 sky = texture(Sampler2, vec2(0.5)).rgb;
         vec3 n = normalize(water ? upV : normalV);
-        vec3 lit = colour * (sky * Ambient + SunColour * max(dot(n, SunDir), 0.0));
+        // (the sky's light keeps more of its colour than its grey, and never under AmbientFloor by day: Fable 11-24, sunset
+        // was grey-purple, snow brown-grey and grass near black)
+        vec3 skyLight = max(mix(vec3(dot(sky, vec3(0.2126, 0.7152, 0.0722))), sky, 0.7) * Ambient, AmbientFloor);
+        vec3 lit = colour * (skyLight + SunColour * max(dot(n, SunDir), 0.0));
         if (water) {
             vec3 v = normalize(-viewPos);
             float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0);

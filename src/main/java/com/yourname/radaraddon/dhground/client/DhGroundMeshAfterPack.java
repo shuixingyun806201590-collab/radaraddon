@@ -45,6 +45,7 @@ public final class DhGroundMeshAfterPack {
 
 	static long frames, shadowSkips, copies;
 	private static int fbo, colourTex, depthRb, sceneCopy, picCopy, w, h, sceneW, sceneH, picW, picH;
+	private static int uFogSky;
 	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint;
 	private static boolean broken, sceneFresh;
 	/** What the last frame used for "is it sky": "scene+DH", or "scene only (why)". */
@@ -233,10 +234,13 @@ public final class DhGroundMeshAfterPack {
 			}
 			GL13.glActiveTexture(GL13.GL_TEXTURE3);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, mode == 2 ? picCopy : colourTex);
+			GL13.glActiveTexture(GL13.GL_TEXTURE4);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, fogTex != 0 ? fogTex : colourTex);
 			GL20.glUniform1i(uMesh, 0);
 			GL20.glUniform1i(uScene, 1);
 			GL20.glUniform1i(uDh, 2);
 			GL20.glUniform1i(uPic, 3);
+			GL20.glUniform1i(uFogSky, 4);
 			GL20.glUniform1i(uHasDh, dh > 0 ? 1 : 0);
 			GL20.glUniform1i(uClouds, mode);
 			INV.set(proj).mul(view).invert().get(MATRIX);
@@ -339,14 +343,18 @@ public final class DhGroundMeshAfterPack {
 		double th = 2 * Math.PI * l.getTimeOfDay(partial);
 		org.joml.Vector3f sun = new org.joml.Vector3f((float) -Math.sin(th), (float) Math.cos(th), 0f);
 		view.transformDirection(sun).normalize();
-		float up = (float) Math.cos(th), day = smooth(-0.05f, 0.25f, up), warm = 1f - smooth(0.0f, 0.4f, up);
-		day *= 1f - 0.7f * l.getRainLevel(partial);
+		// (Fable 11-24: sunset darker and warmer than noon, not overcast: the sun stays up to the horizon, warm, less dimmed)
+		float up = (float) Math.cos(th), day = smooth(-0.12f, 0.12f, up), warm = 1f - smooth(0.0f, 0.4f, up);
+		float rain = l.getRainLevel(partial);
+		day *= 1f - 0.7f * rain;
 		// (bench spb11: 0.85 sun + 0.62 sky blew sand out to white; about 1 together at noon)
-		float k = 0.62f * day;
+		float k = (float) DhGroundConfig.meshShaderSun() * day * (1f - 0.25f * warm);
 		sh.safeGetUniform("FarMode").set(1f);
 		sh.safeGetUniform("SunDir").set(sun.x, sun.y, sun.z);
-		sh.safeGetUniform("SunColour").set(k * (1.0f + warm * 0.0f), k * (0.97f - warm * 0.35f), k * (0.92f - warm * 0.54f));
-		sh.safeGetUniform("Ambient").set(0.48f, 0.48f, 0.52f);
+		sh.safeGetUniform("SunColour").set(k, k * (0.97f - warm * 0.22f), k * (0.92f - warm * 0.40f));
+		float a = (float) DhGroundConfig.meshShaderSky(), f = (float) DhGroundConfig.meshShaderFloor() * day;
+		sh.safeGetUniform("Ambient").set(a, a, a * 1.08f);
+		sh.safeGetUniform("AmbientFloor").set(f, f * 0.95f, f * 0.88f);
 		com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(2, fogTex != 0 ? fogTex : 0);
 		lightWay = String.format(Locale.ROOT, "sun up %.2f, day %.2f, warm %.2f, sky from %d of 8 places", up, day, warm, n);
 	}
@@ -496,6 +504,17 @@ public final class DhGroundMeshAfterPack {
 					img.setPixelRGBA(x, h - 1 - y, (col.get(i) & 0xFF) | (col.get(i + 1) & 0xFF) << 8 | (col.get(i + 2) & 0xFF) << 16 | 0xFF << 24);
 				}
 				img.writeToFile(Minecraft.getInstance().gameDirectory.toPath().resolve("farmesh-diag-mesh-" + dumped + ".png"));
+				if (picCopy != 0 && picW == w && picH == h) {
+					ByteBuffer pic = BufferUtils.createByteBuffer(n * 4);
+					GL13.glActiveTexture(GL13.GL_TEXTURE0);
+					GL11.glBindTexture(GL11.GL_TEXTURE_2D, picCopy);
+					GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, pic);
+					for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+						int i = (y * w + x) * 4;
+						img.setPixelRGBA(x, h - 1 - y, (pic.get(i) & 0xFF) | (pic.get(i + 1) & 0xFF) << 8 | (pic.get(i + 2) & 0xFF) << 16 | 0xFF << 24);
+					}
+					img.writeToFile(Minecraft.getInstance().gameDirectory.toPath().resolve("farmesh-diag-pic-" + dumped + ".png"));
+				}
 			} catch (Exception ex) {
 				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH with the pack: diagnostics picture not written", ex);
 			}
@@ -584,7 +603,7 @@ public final class DhGroundMeshAfterPack {
 			#version 150
 			in vec2 uv;
 			out vec4 o;
-			uniform sampler2D Mesh; uniform sampler2D Scene; uniform sampler2D Dh; uniform sampler2D Pic;
+			uniform sampler2D Mesh; uniform sampler2D Scene; uniform sampler2D Dh; uniform sampler2D Pic; uniform sampler2D FogSky;
 			uniform int HasDh; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 			void main() {
@@ -608,8 +627,12 @@ public final class DhGroundMeshAfterPack {
 			        // Fable 11-24: no hard cut; over the horizon a cloud is told more readily, under it less (the ground's haze))
 			        float hi = max(pic.r, max(pic.g, pic.b)), sat = hi <= 0.0 ? 0.0 : (hi - min(pic.r, min(pic.g, pic.b))) / hi;
 			        float over = smoothstep(-Dip - 0.02, -Dip + 0.02, elev);
+			        // (Fable 11-24: against the sky as the picture has it near the horizon (the 1 x 1 sky texture): what is close to
+			        // that colour is sky, the mesh drawn; only what is clearly brighter and whiter than it is kept. Bright and grey
+			        // alone took the sunset's glow over the horizon for cloud, a whole round patch of the far view gone)
+			        vec3 base = texture(FogSky, vec2(0.5)).rgb;
 			        float cloud = (1.0 - smoothstep(mix(0.08, 0.18, over), mix(0.24, 0.40, over), sat))
-			            * smoothstep(mix(0.34, 0.22, over), mix(0.58, 0.45, over), lum(pic)) * step(lum(Sky) * 0.6, lum(pic));
+			            * smoothstep(0.08, 0.22, length(pic - base)) * smoothstep(0.03, 0.12, lum(pic) - lum(base));
 			        c = mix(c, pic, cloud);
 			    }
 			    o = vec4(c, 1.0);
@@ -629,6 +652,7 @@ public final class DhGroundMeshAfterPack {
 			GL20.glDeleteShader(fs);
 			if (GL20.glGetProgrami(p, GL20.GL_LINK_STATUS) == 0) throw new IllegalStateException("link: " + GL20.glGetProgramInfoLog(p));
 			uMesh = GL20.glGetUniformLocation(p, "Mesh");
+			uFogSky = GL20.glGetUniformLocation(p, "FogSky");
 			uScene = GL20.glGetUniformLocation(p, "Scene");
 			uDh = GL20.glGetUniformLocation(p, "Dh");
 			uPic = GL20.glGetUniformLocation(p, "Pic");
