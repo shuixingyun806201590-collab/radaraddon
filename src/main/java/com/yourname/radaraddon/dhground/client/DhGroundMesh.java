@@ -595,9 +595,9 @@ public final class DhGroundMesh {
 			for (int k = 0; k < n; k++) {
 				double a0 = 2 * Math.PI * k / n, a1 = 2 * Math.PI * (k + 1) / n;
 				// (a sea grey-blue near by; the fog makes it the sky's colour far off)
-				bb.vertex(0, 0, 0).uv(0, 0).color(255, 0, 0, 255).normal(0f, 1f, 0f).endVertex();
-				bb.vertex((float) (Math.cos(a1) * r), 0, (float) (Math.sin(a1) * r)).uv(0, 0).color(255, 0, 0, 255).normal(0f, 1f, 0f).endVertex();
-				bb.vertex((float) (Math.cos(a0) * r), 0, (float) (Math.sin(a0) * r)).uv(0, 0).color(255, 0, 0, 255).normal(0f, 1f, 0f).endVertex();
+				bb.vertex(0, 0, 0).uv(0, 0).color(255, 0, 0, 255).normal(0f, 1f, 0f).uv2(0, -1).endVertex();
+				bb.vertex((float) (Math.cos(a1) * r), 0, (float) (Math.sin(a1) * r)).uv(0, 0).color(255, 0, 0, 255).normal(0f, 1f, 0f).uv2(0, -1).endVertex();
+				bb.vertex((float) (Math.cos(a0) * r), 0, (float) (Math.sin(a0) * r)).uv(0, 0).color(255, 0, 0, 255).normal(0f, 1f, 0f).uv2(0, -1).endVertex();
 			}
 			// (a white texel: the disk's colour is its own)
 			white = new net.minecraft.client.renderer.texture.DynamicTexture(1, 1, false);

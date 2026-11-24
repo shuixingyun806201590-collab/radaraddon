@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead", "DhGroundTruthCache"]
+NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead", "DhGroundTruthCache", "DhGroundDiskCache"]
 PASS = FAIL = 0
 
 
@@ -336,6 +336,29 @@ public class Probe {
   System.out.println("BIOMES wrong="+bWrong+" asks="+lineAsks+" one="+allOne+" oneAsks="+oneAsks+" allWrong="+allWrong);
   boolean threw=false; try{ new DhGroundTile(0,0,(short)0,(short)0,new short[99],new short[64]); }catch(IllegalArgumentException e){ threw=true; }
   System.out.println("SHAPE threw="+threw);
+  // DISKCACHE (Fable 11-24 D): a tile back the k_same after a close and reopen; another stamp not read; a k_bad file a miss;
+  // over the cap the least lately used file goes; nothing left but .bin files (no .tmp)
+  try {
+   java.nio.file.Path k_dd=java.nio.file.Files.createTempDirectory("dc");
+   short[] k_dh=new short[DhGroundTile.LATTICE*DhGroundTile.LATTICE]; for(int i=0;i<k_dh.length;i++) k_dh[i]=(short)(i*3-40);
+   short[] k_db=new short[64]; for(int i=0;i<64;i++) k_db[i]=(short)(i%5);
+   byte[] k_dcol=new byte[DhGroundColours.SIDE*DhGroundColours.SIDE]; for(int i=0;i<k_dcol.length;i++) k_dcol[i]=(byte)(i%3);
+   DhGroundTile k_dA=new DhGroundTile(3,-33,70,(short)63,(short)-64,k_dh,k_db,new short[]{4,5,6},k_dcol), k_dB=new DhGroundTile(2,5,6,(short)63,(short)-64,k_dh,k_db);
+   DhGroundDiskCache k_c1=new DhGroundDiskCache(k_dd,77,1L<<30,x->{});
+   boolean k_dmiss=k_c1.get(k_dA.key(),true)==null; k_c1.put(k_dA,true); k_c1.put(k_dB,false); k_c1.close();
+   DhGroundDiskCache k_c2=new DhGroundDiskCache(k_dd,77,1L<<30,x->{});
+   DhGroundTile k_gA=k_c2.get(k_dA.key(),true), k_gB=k_c2.get(k_dB.key(),false), k_gX=k_c2.get(k_dA.key(),false);
+   boolean k_same=k_gA!=null&&java.util.Arrays.equals(k_gA.heights,k_dh)&&java.util.Arrays.equals(k_gA.biomes,k_db)&&java.util.Arrays.equals(k_gA.colours,k_dcol)&&java.util.Arrays.equals(k_gA.palette,new short[]{4,5,6})&&k_gA.tier==3&&k_gA.tx==-33&&k_gA.tz==70&&k_gB!=null&&k_gB.colours==null&&k_gX==null;
+   k_c2.close();
+   DhGroundDiskCache k_c3=new DhGroundDiskCache(k_dd,78,1L<<30,x->{}); boolean k_other=k_c3.get(k_dA.key(),true)==null&&k_c3.stale.get()>0; k_c3.close();
+   java.nio.file.Path k_fa=k_dd.resolve(DhGroundDiskCache.region(k_dA.key(),true)); java.nio.file.Files.write(k_fa,new byte[]{1,2,3});
+   DhGroundDiskCache k_c4=new DhGroundDiskCache(k_dd,77,1L<<30,x->{}); boolean k_bad=k_c4.get(k_dA.key(),true)==null; k_c4.close();
+   java.nio.file.Path k_fb=k_dd.resolve(DhGroundDiskCache.region(k_dB.key(),false));
+   java.nio.file.Files.setLastModifiedTime(k_fa,java.nio.file.attribute.FileTime.fromMillis(1000)); java.nio.file.Files.write(k_fa,new byte[5000]); java.nio.file.Files.setLastModifiedTime(k_fa,java.nio.file.attribute.FileTime.fromMillis(1000));
+   DhGroundDiskCache k_c5=new DhGroundDiskCache(k_dd,77,java.nio.file.Files.size(k_fb)+100,x->{}); k_c5.trim(); boolean k_trimmed=!java.nio.file.Files.exists(k_fa)&&java.nio.file.Files.exists(k_fb); k_c5.close();
+   boolean k_clean; try(var k_ls=java.nio.file.Files.list(k_dd)){ k_clean=k_ls.allMatch(k_q->k_q.toString().endsWith(".bin")); }
+   System.out.println("DISKCACHE miss="+k_dmiss+" same="+k_same+" other="+k_other+" bad="+k_bad+" trimmed="+k_trimmed+" clean="+k_clean);
+  } catch(Exception e){ System.out.println("DISKCACHE error="+e); }
  } }
 """
 
@@ -408,6 +431,9 @@ MUTATIONS = [
     ("cells by tile, not by place (tiers apart)", "Math.floorDiv(DhGroundTile.keyX(tile) * size, side), Math.floorDiv(DhGroundTile.keyZ(tile) * size, side)", "Math.floorDiv(DhGroundTile.keyX(tile), 8), Math.floorDiv(DhGroundTile.keyZ(tile), 8)", "DhGroundGroupRule", "GROUPS"),
     ("an idle client saves up without end", "double most = perSecond * 2.0;", "double most = perSecond * 2000.0;", "DhGroundBudget", "BUDGET"),
     ("nothing is taken from the allowance", "have -= 1;", "", "DhGroundBudget", "BUDGET"),
+    ("the stamp not looked at", "in.readLong() != stamp", "in.readLong() == Long.MIN_VALUE", "DhGroundDiskCache", "DISKCACHE"),
+    ("the most lately used trimmed first", "Long.compare(info.get(a)[1], info.get(b)[1])", "Long.compare(info.get(b)[1], info.get(a)[1])", "DhGroundDiskCache", "DISKCACHE"),
+    ("nothing written on close", "					write((String) d[0], r);\n				}\n				trim();", "				}\n				trim();", "DhGroundDiskCache", "DISKCACHE"),
     ("a cell is not drawn down to a lower one next to it (gaps on a slope)", "if (has(i - 1, j)) low = Math.min(low, height(i - 1, j));", "", "DhGroundTile", "TILE"),
     ("a cell is drawn down below the world", "return Math.max(floor, low - 2);", "return low - 2;", "DhGroundTile", "TILE"),
     ("a cell next to the void is drawn down to the world's floor", "if (has(i + 1, j)) low = Math.min(low, height(i + 1, j));", "low = Math.min(low, height(i + 1, j));", "DhGroundTile", "VOID"),
@@ -489,6 +515,7 @@ def verdicts(out):
         "ONETIER": f("ONETIER", "missing") == "0",
         "TRUTHCACHE": f("TRUTHCACHE", "g") == "true,true,false" and f("TRUTHCACHE", "mixed") == "true,true,true" and f("TRUTHCACHE", "none") == "false" and f("TRUTHCACHE", "went") == "511"
         and f("TRUTHCACHE", "near") == "true" and f("TRUTHCACHE", "far") == "true" and f("TRUTHCACHE", "push") == "8,0,8" and f("TRUTHCACHE", "merged") == "10" and f("TRUTHCACHE", "restart") == "true",
+        "DISKCACHE": f("DISKCACHE", "miss") == "true" and f("DISKCACHE", "same") == "true" and f("DISKCACHE", "other") == "true" and f("DISKCACHE", "bad") == "true" and f("DISKCACHE", "trimmed") == "true" and f("DISKCACHE", "clean") == "true",
         "VOID": f("VOID", "foot") == "68" and f("VOID", "has") == "false,true" and f("VOID", "empty") == "false" and f("VOID", "allEmpty") == "true" and f("VOID1", "empty") == "false",
     }
 
@@ -536,6 +563,7 @@ if out is not None:
         "BOXES": "DH-B2-P2: default lanes, 52 headings, sea / plain / mountains: at most 27 000 boxes after merging, the finest tier along rows only (the same as before P2)",
         "ONETIER": "DH-B2-P2: with the finest lane empty and the coarser no bigger, every tile the one-tier lane had is still had at the 128 tier",
         "TRUTHCACHE": "FAR-MESH truth kept (Fable 11-24): merged a sample at a time (part truth, part rules), never going back to the rules; bounded, the farthest first; at most 8 tiles a second sent again, each once while waiting; forgotten on a restart",
+        "DISKCACHE": "FAR-MESH disk cache D (Fable 11-24): a tile back the same after close and reopen, coloured or not apart; another stamp or a bad file not read; over the cap the least lately used file goes; no .tmp left",
         "VOID": "a cell without ground is known as such; the one next to it is not drawn down to the world's floor for it; a tile with none at all is empty",
     }
     for k, text in names.items():

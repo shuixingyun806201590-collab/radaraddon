@@ -10,7 +10,7 @@ public final class DhGroundConfig {
 	public static final String FILE = "radaraddon-dhground.toml";
 	public static final ForgeConfigSpec SPEC;
 	private static final ForgeConfigSpec.BooleanValue MESH_CURVATURE, MESH_SKY, PREFETCH_AHEAD, MESH_TEXTURE_SLOTS, VERIFY_COLUMN_CACHE, SERVER_ON, CLIENT_ON, CLIENT_LOG, MESH, MESH_DETAIL, HORIZON_DISK, MESH_HOLE_LOG;
-	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS, MESH_PLANET_KM, MESH_CLOUD_Y;
+	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS, MESH_PLANET_KM, MESH_CLOUD_Y, MESH_DISK_MB;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD;
 	private static final ForgeConfigSpec.ConfigValue<String> MESH_WITH_SHADERS, MESH_SHADER_CLOUDS;
 	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4, MESH_CLIMATE_LERP, MESH_CLIMATE_CHECK;
@@ -55,6 +55,7 @@ public final class DhGroundConfig {
 		MESH_WITH_SHADERS = b.comment("FAR-MESH with a shader pack in use (Oculus / Iris; PL-025 §8 ②B): off = the boxes Distant Horizons draws stand in (the pack shades them); after = the mesh put into the sky's pixels after the pack's composite (not lit by the pack). Off by default until tried in game.").defineInList("meshWithShaders", "off", java.util.Arrays.asList("off", "after"));
 		MESH_SHADER_CLOUDS = b.comment("FAR-MESH with a shader pack, after: the pack's clouds have no depth. cover = the mesh over them; horizon = only below the horizon; blend = horizon, and where the picture is brighter than the sky the picture kept in proportion (approximate).").defineInList("meshShaderClouds", "blend", java.util.Arrays.asList("cover", "horizon", "blend"));
 		MESH_ART = b.comment("FAR-MESH: the far view with an artist's air (user 11-24, War Thunder's far views): strong aerial perspective from near on (farther, paler and bluer, less colour and contrast), a haze band at the horizon instead of a hard line, a restrained palette, softer colour edges far off, the sea paler at grazing angles. Off: the look before.").define("meshArt", true);
+		MESH_DISK_MB = b.comment("FAR-MESH disk cache (Fable 11-24 D): far ground tiles kept under the world's folder (radaraddon_farmesh), at most this many MB, the least lately used going first (0: none). A world come back to has its far ground at once.").defineInRange("meshDiskCacheMB", 1024, 0, 2048);
 		MESH_FADE_SECONDS = b.comment("FAR-MESH (user 11-24: coarse then fine must not be seen): a tile just come grows from the coarser surface and colour into its own over this many seconds (0: at once).").defineInRange("meshFadeSeconds", 1.0, 0.0, 5.0);
 		MESH_ART_SKY = b.comment("FAR-MESH meshArt (Fable 11-24 r6): a light grade over the whole sky, drawn over the vanilla sky (which is untouched): bluer-green, less saturated, paler low down, a little deeper overhead; weaker at sunrise / sunset (the glow kept). Only with meshArt, in the overworld, without a shader pack.").define("meshArtSky", true);
 		MESH_ART_CLOUD_SHADOWS = b.comment("FAR-MESH meshArt (Fable 11-24 E): soft shadows of clouds, 2-4 km, drifting slowly, on the far ground (a made-up pattern, not the sky's clouds); none in rain. Only with meshArt, without a shader pack.").define("meshArtCloudShadows", true);
@@ -201,6 +202,14 @@ public final class DhGroundConfig {
 
 	public static boolean meshBiomeLattice4() {
 		return on(MESH_BIOME_LATTICE4, false);
+	}
+
+	public static int meshDiskCacheMB() {
+		try {
+			return MESH_DISK_MB.get();
+		} catch (IllegalStateException e) {
+			return 1024;
+		}
 	}
 
 	public static boolean meshFinalDensity() {
