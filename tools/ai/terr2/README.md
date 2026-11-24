@@ -1,0 +1,29 @@
+# TERR-2 大陆引导图：离线原型台
+
+卡：[TERR-2](../../../docs/ai/tasks/2026-11-24-terr2-continent-guide.md)；对照图：`docs/ai/previews/terr2/`。
+这是城市会话 11-23 的原型，引导图用 Python 算（`guide.py`），生成用真实 1.20.1 生成器（`GuideBench.java`）。TERR-2 执行时把引导图移植成 Java 真类，再让本台调用真类。
+
+## 准备
+- 和 [TERR-1 离线台](../terr1/README.md) 一样：官方名 1.20.1 jar（要带 `data/` 和 `assets/`，否则 `Bootstrap` 读语言文件会空指针）加服务端 jar 里 `META-INF/libraries/*` 的库，组成类路径 `$CP`。
+- Python 要 numpy、scipy、Pillow；中文标注用 `/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc`。
+- 所有中间文件放在同一个工作目录（`TERR2_WORK`，默认当前目录）。
+
+## 步骤（在工作目录里跑；种子 12345 为例）
+1. 区的多边形：先编译仓库的 `campaign/CampaignSingleZone.java`，再 `java ZonePoly 12345 > poly12345.txt`。
+2. 引导图第一步（不带水位）：`python3 guide.py 12345 guide.bin`，写出 `guide.bin`、`rivcells.bin`、`rivpts.bin`。
+3. 沿河取地面高度：`java -cp cls:$CP GuideBench 12345 guide.bin levels rivcells.bin rivt.bin`。
+4. 引导图第二步（有 `rivt.bin` 时定水位）：再跑一次 `python3 guide.py 12345 guide.bin`，写出 `profile.json`（最高那条河的纵剖面）。
+5. 取样：`java -cp cls:$CP GuideBench 12345 guide.bin <x0> <z0> <nx> <nz> <格距> out.bin`。全图用格距 40，局部用 4–8。
+   - 原版或数据包对照：`java ETRender <种子> <x0> <z0> <nx> <nz> <格距> out.bin [数据包.zip]`。
+6. 3D 检查：`java ... GuideBench 12345 guide.bin columns 20000 [vanilla]`，看 `EXPOSED` 行（补洞前后两个数）。
+   - `-Db3dCut=0.85`：3D 噪声压掉的比例；`-DnoFloat=0`：不压 3D 噪声、不关洞口（对照用）。
+7. 出图和检查：
+   - `python3 render2.py full.bin zoom.bin`：河按水面高度着色，并画纵剖面；
+   - `python3 compare_h.py`：原版、史诗地形、新做法三联对比，要 `van.bin`、`et.bin`、`hyb3.bin`；
+   - `python3 audit.py x.bin`：陡崖、河岸、群系、高度等统计；
+   - `python3 render_bin.py x.bin`：单张图。
+
+## 坑
+- `GuideBench` 用反射换掉 `VanillaRegistries` 里地形函数持有者的值（同 TERR-1 的台），路由里的温度、湿度、最终密度直接新建 `NoiseRouter`。
+- 河点每 4 格一个；弯曲偏移必须连续取值，再补点，否则河断成虚线（见卡第 2 段）。
+- 旧的"地面下有 4 格以上空气就算悬空"把洞穴也算进去了；看 `EXPOSED`（相邻柱看得见）才是浮空和岩檐。
