@@ -523,7 +523,7 @@ public final class FmTest {
 				next = chunksSteady(mc, now, t);
 			}
 			case "seato" -> {
-				// stutter/water (11-24): the player over the nearest deep, not frozen, ocean from (X, Z) (the server's biome search,
+				// stutter/water (11-24): the player over the nearest deep_*ocean, not frozen (deep_dark is a cave biome: left out, 11-24 sunset run found it), from (X, Z) (the server's biome search,
 				// the same seed so the same place every run), at absolute height p[1], yaw -90, creative and flying; found once, then reused
 				if (first) {
 					mc.setCameraEntity(mc.player);
@@ -531,7 +531,7 @@ public final class FmTest {
 					String h = p[1];
 					srv.execute(() -> {
 						if (seaX == null) {
-							var found = srv.overworld().findClosestBiome3d(b -> b.unwrapKey().map(k -> k.location().getPath().startsWith("deep_") && !k.location().getPath().contains("frozen")).orElse(false),
+							var found = srv.overworld().findClosestBiome3d(b -> b.unwrapKey().map(k -> k.location().getPath().startsWith("deep_") && k.location().getPath().endsWith("ocean") && !k.location().getPath().contains("frozen")).orElse(false),
 								net.minecraft.core.BlockPos.containing(X, 63, Z), 6400, 32, 64);
 							if (found == null) { say("SEATO no deep ocean within 6400 of " + X + " " + Z); seaX = X; seaZ = Z; }
 							else { seaX = found.getFirst().getX() + 0.5; seaZ = found.getFirst().getZ() + 0.5; say("SEATO found " + found.getSecond().unwrapKey().map(k -> k.location().toString()).orElse("?") + " at " + seaX + " " + seaZ); }
