@@ -47,6 +47,10 @@ fi
 for kv in $CFG; do k=${kv%%=*}; v=${kv#*=}
   if [ -f $C ]; then if grep -qE "^\s*$k = " $C; then sed -i -E "s/^(\s*)$k = .*/\1$k = $v/" $C; else sed -i "s/^\[client\]/[client]\n\t$k = $v/" $C; fi; fi
 done
+# SCFG="key=value ...": the same for [server] keys (meshFinalDensity, verifyColumnCache, ...)
+for kv in $SCFG; do k=${kv%%=*}; v=${kv#*=}
+  if [ -f $C ]; then if grep -qE "^\s*$k = " $C; then sed -i -E "s/^(\s*)$k = .*/\1$k = $v/" $C; else sed -i "s/^\[server\]/[server]\n\t$k = $v/" $C; fi; fi
+done
 rm -f $G/fm.log
 T0=$(date +%s)
 export EXTRA_JVM="-Dfm.on=true -Dfm.tag=$TAG $EXTRA_PROPS"
