@@ -67,6 +67,36 @@ public final class CrewImpactMark {
         if (e.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         impact = CrewGunView.active() || CrewGunView.thirdPerson() ? compute(mc, 1f) : null;
+        bore = impact == null && CrewGunView.thirdPerson() ? boreHit(mc) : null;
+    }
+
+    /** Third person without a predicted impact: where the barrel's straight line meets something (else its far end). */
+    @Nullable
+    private static volatile Vec3 bore;
+
+    /**
+     * User 11-24 (War Thunder's gun ring): where the barrel really goes - the predicted impact, else the barrel's straight line
+     * to what it meets; null without the gun entity (never the player's view).
+     */
+    @Nullable
+    public static Vec3 barrelPoint() {
+        Vec3 i = impact;
+        return i != null ? i : bore;
+    }
+
+    /** The barrel's straight line from the gun, {@link com.yourname.radaraddon.crew.CrewSightRules#THIRD_RAY} long, to its first hit. */
+    @Nullable
+    static Vec3 boreHit(Minecraft mc) {
+        CrewGunStatusPacket s = CrewGunView.status();
+        PitchOrientedContraptionEntity poce = CrewGunView.gunEntity(mc);
+        if (s == null || poce == null || mc.level == null || mc.player == null) return null;
+        Vec3 dir = CrewGunView.barrelWorld(mc, 1f);
+        Vec3 from = CrewGunView.gunFrameToWorld(mc, muzzleLocal(poce, 1f));
+        if (from == null) from = CrewGunView.gunFrameToWorld(mc, poce.toGlobalVector(new Vec3(0.5, 0.5, 0.5), 1f));
+        if (dir == null || from == null) return null;
+        Vec3 to = from.add(dir.scale(com.yourname.radaraddon.crew.CrewSightRules.THIRD_RAY));
+        double f = hitFraction(mc, from, to, s.shipId);
+        return Double.isNaN(f) ? to : from.add(to.subtract(from).scale(f));
     }
 
     /** The predicted impact now; null without the gun entity, its ballistics or the ship. */

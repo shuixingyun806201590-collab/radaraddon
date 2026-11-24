@@ -220,6 +220,36 @@ public final class CrewSightRules {
 
     public static final double NEAR_AIM = 6;
 
+    // ------------------------------------------------------------------ user 11-24: War Thunder's two marks in third person -
+    // a fixed centre cross (where we want to hit) and a ring where the barrel really goes (moves with the gun)
+
+    /** The barrel ring counts as on the centre cross within this many GUI px. */
+    public static final double MARK_ON_PX = 2.5;
+
+    /** The barrel ring (screen {@code px, py}) sits on the centre cross ({@code cx, cy}): the gun is on the wanted point. */
+    public static boolean markOn(double px, double py, double cx, double cy) {
+        return Double.isFinite(px) && Double.isFinite(py) && Math.hypot(px - cx, py - cy) <= MARK_ON_PX;
+    }
+
+    /**
+     * Where to draw the barrel ring: on screen {@code {x, y, 0}}; off screen or behind the camera ({@code depth <= 0}) pinned to the
+     * screen's edge ({@code margin} in) on the line from the centre towards it, {@code {x, y, 1}} (an edge caret). Behind the camera
+     * the caller passes the point mirrored in front of it (same side), so x, y already point the right way; straight behind
+     * goes under the reticle. Null for non-finite input.
+     */
+    public static double[] markEdge(double x, double y, double depth, int w, int h, double margin) {
+        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(depth)) return null;
+        double cx = w / 2.0, cy = h / 2.0;
+        boolean behind = depth <= 1e-3;
+        if (!behind && x >= margin && y >= margin && x <= w - margin && y <= h - margin) return new double[]{x, y, 0};
+        double dx = x - cx, dy = y - cy;
+        if (behind && Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) dy = 1;   // straight behind: under the reticle
+        double hx = cx - margin, hy = cy - margin;
+        double k = Math.min(Math.abs(dx) > 1e-9 ? hx / Math.abs(dx) : Double.POSITIVE_INFINITY, Math.abs(dy) > 1e-9 ? hy / Math.abs(dy) : Double.POSITIVE_INFINITY);
+        if (!Double.isFinite(k)) return null;
+        return new double[]{cx + dx * k, cy + dy * k, 1};
+    }
+
     /**
      * User 11-19 ("炮弹没有命中黄色的圈，打高了"): the fire control's ballistics {muzzle b/t, gravity, drag, quadratic 0/1} -
      * the round in the breech when the probe read one ({@code probe} non-null), else the last read, else the gun's fixed spec.
