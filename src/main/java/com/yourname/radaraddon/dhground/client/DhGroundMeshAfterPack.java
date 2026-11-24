@@ -454,6 +454,7 @@ public final class DhGroundMeshAfterPack {
 		}
 	}
 	static String lastDiag = "-";
+	private static boolean dumped;
 
 	/** Evidence (every DIAG_EVERY frames, in the log and status): shares of the picture the mesh covers, the scene's depth and DH's are far, and all three. */
 	private static void diag(int dh) {
@@ -477,6 +478,19 @@ public final class DhGroundMeshAfterPack {
 		}
 		GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, pack);
 		GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, align);
+		// (bench: our frame buffer as drawn, before the composite, once: is a look in the picture ours or put on after)
+		if (!dumped) {
+			dumped = true;
+			try (com.mojang.blaze3d.platform.NativeImage img = new com.mojang.blaze3d.platform.NativeImage(w, h, false)) {
+				for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+					int i = (y * w + x) * 4;
+					img.setPixelRGBA(x, h - 1 - y, (col.get(i) & 0xFF) | (col.get(i + 1) & 0xFF) << 8 | (col.get(i + 2) & 0xFF) << 16 | 0xFF << 24);
+				}
+				img.writeToFile(Minecraft.getInstance().gameDirectory.toPath().resolve("farmesh-diag-mesh.png"));
+			} catch (Exception ex) {
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH with the pack: diagnostics picture not written", ex);
+			}
+		}
 		int mesh = 0, far = 0, dhFar = 0, all = 0;
 		for (int i = 0; i < n; i++) {
 			boolean m = (col.get(i * 4 + 3) & 0xFF) >= 128, s = sc.get(i) >= 0.99999f, d = dd == null || dd.get(i) >= 0.99999f;
