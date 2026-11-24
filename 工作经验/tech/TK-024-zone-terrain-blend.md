@@ -40,4 +40,4 @@
   - 离河距离用 16 格网格会漏掉窄河；
   - 浮空岩石来自 base_3d_noise 和地表洞口；
   - "地面下有空气"的判据会把洞穴算进去，要看邻格看得见的才算。
-- 整合包 lithostitched 1.4.12：`breaks_seed_parity` 只有沉船模板，模组本身不改密度函数（TERR-1 卡 6.3）。要防的是别的模组带 `wrap_density_function` / `wrap_noise_router` 修改器。
+- lithostitched 本身不改密度函数（TERR-1 卡 6.3）。
