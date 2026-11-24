@@ -8,7 +8,8 @@ the name; 1280x720, vertical FOV 70) one line:
   the horizon row (bin 0 = near, bin 9 = at the horizon);
 - per bin: the mean HSV saturation (0..1) and the local contrast (the 7x7 window's luminance standard deviation, 0..255);
 - the ratios: bin 5 (half way) and bin 9 (near the horizon) against the nearest bin with pixels;
-- the luminance step across the horizon: the mean luminance 1 degree above against 1 degree below (relative to the larger).
+- the luminance step across the horizon: the mean luminance 1 degree above against 1 degree below (relative to the larger), in
+  the strip and (round 9 on) with each row's median over the whole width.
 Targets: half way <= 40% of near (saturation and contrast), near the horizon <= 10%, the step <= 5%."""
 import colorsys, math, os, re, statistics, sys
 from PIL import Image
@@ -26,10 +27,10 @@ def lum(c):
 
 for d in args:
     tag = os.path.basename(d.rstrip('/'))
-    for v in ('h100', 'h400', 'h400d30', 'h2000', 'h8000'):
+    for v in ('h100', 'h100u10', 'h400', 'h400d30', 'h2000', 'h8000'):
         p = os.path.join(d, 'fm_sc_%s_%s.png' % (v, tag))
         if not os.path.exists(p): continue
-        m = re.match(r'h(\d+)(?:d(\d+))?', v); y = int(m.group(1)); pitch = float(m.group(2) or 0); hgt = max(1.0, y - SEA)
+        m = re.match(r'h(\d+)(?:([du])(\d+))?', v); y = int(m.group(1)); pitch = (float(m.group(3)) * (1 if m.group(2) == 'd' else -1)) if m.group(2) else 0.0; hgt = max(1.0, y - SEA)
         im = Image.open(p).convert('RGB'); px = im.load(); w, h = im.size
         L = [[lum(px[x, yy]) for x in range(w)] for yy in range(h)]
         geo = int(h / 2 - math.tan(math.radians(pitch)) * F)
@@ -60,13 +61,18 @@ for d in args:
         dy = int(round(F * math.tan(math.radians(1))))
         up = sum(L[max(0, hrow - dy)][X0:X1]) / (X1 - X0); dn = sum(L[min(h - 1, hrow + dy)][X0:X1]) / (X1 - X0)
         stepr = abs(up - dn) / max(up, dn, 1e-6)
+        # (round 9 on, the coordinator's: each row's median over the whole width, so a far island's dark outline in the strip
+        # does not decide it)
+        med = lambda yy: statistics.median(L[min(h - 1, max(0, yy))])
+        mu, md = med(hrow - dy), med(hrow + dy)
+        stepm = abs(mu - md) / max(mu, md, 1e-6)
         f2 = lambda a: ' '.join('%.2f' % v if v is not None else '  - ' for v in a)
         f1 = lambda a: ' '.join('%4.1f' % v if v is not None else '  - ' for v in a)
         fr = lambda v: '%3.0f%%' % (100 * v) if v is not None else '  - '
         rs = [ratio(sat, 5), ratio(con, 5), ratio(sat, 9), ratio(con, 9)]
         ok = all(v is not None for v in rs) and rs[0] <= 0.4 and rs[1] <= 0.4 and rs[2] <= 0.1 and rs[3] <= 0.1 and stepr <= 0.05
-        lines.append('%-34s %5d %6.0fm | %s | %s | half %s %s, horizon %s %s, step %4.1f%% %s' % (
-            os.path.basename(p), hrow, dh, f2(sat), f1(con), fr(rs[0]), fr(rs[1]), fr(rs[2]), fr(rs[3]), 100 * stepr, 'MEETS' if ok else 'misses'))
+        lines.append('%-34s %5d %6.0fm | %s | %s | half %s %s, horizon %s %s, step %4.1f%% (row medians %4.1f%%) %s' % (
+            os.path.basename(p), hrow, dh, f2(sat), f1(con), fr(rs[0]), fr(rs[1]), fr(rs[2]), fr(rs[3]), 100 * stepr, 100 * stepm, 'MEETS' if ok else 'misses'))
 txt = '\n'.join(lines)
 print(txt)
 if out:
