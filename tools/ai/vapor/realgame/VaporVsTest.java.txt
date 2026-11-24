@@ -290,7 +290,7 @@ public final class VaporVsTest {
 			}
 			IntegratedServer server = mc.getSingleplayerServer();
 			double t = (System.currentTimeMillis() - start) / 1000.0;
-			if (t < 61) return;
+			if (t < 0) return;
 			switch (step) {
 				case 0 -> {
 					server.execute(() -> {

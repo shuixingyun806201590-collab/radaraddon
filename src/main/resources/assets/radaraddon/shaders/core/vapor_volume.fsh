@@ -10,7 +10,6 @@ uniform mat3 ToGrid;          // camera-relative world -> grid index space (line
 uniform vec3 GridOrigin;      // camera-relative world position of grid point (0, 0, 0)
 uniform vec3 GridSize;        // nx, ny, nz
 uniform vec2 AtlasTiles;
-uniform float StepBlocks;     // grid spacing, blocks
 uniform float Opacity;
 uniform float Light;
 uniform vec3 SunGrid;         // unit direction to the sun in grid index space

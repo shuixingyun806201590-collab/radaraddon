@@ -85,7 +85,6 @@ final class VaporVolume {
 		shader.safeGetUniform("GridOrigin").set((float) ox, (float) oy, (float) oz);
 		shader.safeGetUniform("GridSize").set((float) fd.nx, (float) fd.ny, (float) fd.nz);
 		shader.safeGetUniform("AtlasTiles").set((float) tex.tilesX, (float) tex.tilesY);
-		shader.safeGetUniform("StepBlocks").set((float) fd.h);
 		shader.safeGetUniform("Opacity").set(opacity);
 		shader.safeGetUniform("Light").set(light);
 		shader.safeGetUniform("SunGrid").set(sun.x, sun.y, sun.z);
