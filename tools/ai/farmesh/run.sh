@@ -1,6 +1,6 @@
 #!/bin/bash
 # One FAR-MESH bench run, single player. Usage: run.sh <tag> <jar> ; env: NODH=1 (no Distant Horizons), EXTRA_PROPS (-Dfm.*),
-# MESH (client mesh key, default false), CLOUDS (true; false for flicker checks), PACK (see below), RD (8), RUN_TIMEOUT (900), DISK (horizonDisk, default true; needs the config file from an earlier run). World: /root/bench/srv/world (seed 12345, spawn 0,0) without its forced chunks, fresh each run. MAXFPS (30).
+# MESH (client mesh key, default false), CLOUDS (true; false for flicker checks), PACK (see below), RD (8), RUN_TIMEOUT (900), DISK (horizonDisk, default true; needs the config file from an earlier run). World: /root/bench/srv/world (seed 12345, spawn 0,0) without its forced chunks, fresh each run. MAXFPS (30, at least 10), KEEPWORLD (0).
 B=/root/bench; G=$B/client/game-dh; TAG=$1; JAR=$2
 OUT=$B/fm/$TAG; rm -rf $OUT; mkdir -p $OUT $G/mods $G/config
 rm -f $G/mods/*.jar; cp $JAR $G/mods/radaraddon-bench.jar; [ "${NODH:-0}" = 1 ] || cp $B/dl/dh/dh245.jar $G/mods/
@@ -10,7 +10,10 @@ if [ -n "$PACK" ]; then
   cp $B/dl/oculus/oculus-mc1.20.1-1.8.0.jar $B/dl/emb/embeddium.jar $G/mods/; mkdir -p $G/shaderpacks && cp $B/dl/oculus/BSL_v8.4.02.2.zip $G/shaderpacks/
   [ $PACK = on ] && E=true || E=false; printf "enableShaders=$E\nshaderPack=BSL_v8.4.02.2.zip\n" > $G/config/oculus.properties
 fi
+# KEEPWORLD=1: the world left as the last run left it (disk cache D's second start); else a fresh copy
+if [ "${KEEPWORLD:-0}" = 1 ] && [ -d $G/saves/dh ]; then rm -rf $G/screenshots; rm -f $G/saves/dh/session.lock; else
 rm -rf $G/saves $G/screenshots && mkdir -p $G/saves && cp -r $B/srv/world $G/saves/dh && rm -f $G/saves/dh/session.lock $G/saves/dh/data/chunks.dat
+fi
 python3 - "$G/options.txt" "${RD:-8}" "${CLOUDS:-true}" <<'PY'
 import sys, os
 p = sys.argv[1]
