@@ -193,11 +193,16 @@ public final class DhGroundMesh {
 			fellBack = true;
 			forget();
 			RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH: a shader pack is in use; the boxes (Distant Horizons) are drawn instead until it is off");
+			// (user 11-24: "with BSL on, mesh on and off are the same": said in the chat too, once)
+			Minecraft mc = Minecraft.getInstance();
+			if (mc.player != null) mc.player.displayClientMessage(Component.literal(PACK_NOTE), false);
 		}
 		if (!now) fellBack = false;
 	}
 
 	private static boolean fellBack;
+	/** Said when a shader pack keeps the mesh from being drawn (user 11-24). */
+	static final String PACK_NOTE = "[DhGround] FAR-MESH: a shader pack is on and the mesh is NOT drawn (meshWithShaders = off); Distant Horizons' boxes stand in. To draw it with the pack: set meshWithShaders = after in config/radaraddon-dhground.toml (光影开启，网格未画：meshWithShaders=off)";
 
 	/** Client tick, when the mesh is on (DhGroundClient hands over). */
 	static void tick(Minecraft mc, Vec3 cam, long now) {
@@ -985,7 +990,7 @@ public final class DhGroundMesh {
 		e.getDispatcher().register(Commands.literal("radar_farmesh")
 			.then(Commands.literal("on").executes(c -> {
 				DhGroundConfig.setMesh(true);
-				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH on (written to the config)"), false);
+				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH on (written to the config)" + (shaderPack() && !DhGroundConfig.meshWithShaders() ? "; " + PACK_NOTE : "")), false);
 				return 1;
 			}))
 			.then(Commands.literal("off").executes(c -> {
@@ -1021,6 +1026,6 @@ public final class DhGroundMesh {
 		}
 		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most: making %.2f, uploading %.2f, unbinding %.2f; %d vertices a part at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (on the render thread %.2f ms each, %.2f ms at most; off it %.2f ms each, %.2f ms at most); texture blocks overwritten while had %d, none free %d; come -> on screen %s; within 1 km coarser than wanted by %.2f tiers now, %.2f on average (%d looks), %.2f at most%s",
 			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
-			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, !DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; a shader pack is in use: the boxes (Distant Horizons) are drawn instead (meshWithShaders = after puts the mesh in after the pack)");
+			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, !DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; " + PACK_NOTE);
 	}
 }
