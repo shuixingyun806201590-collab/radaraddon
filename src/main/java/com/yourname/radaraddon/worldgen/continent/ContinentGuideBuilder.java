@@ -40,6 +40,9 @@ public final class ContinentGuideBuilder {
 	 *  by HILL_LIFT blocks (erosion target not below HILL_ERO), the mid massifs gentle swells of MASSIF_LIFT; the plateau is a
 	 *  tableland of TABLE_LIFT blocks with an edge about TABLE_SIGMA cells of blur wide; humidity wet in the north, dry in the south. */
 	public static final boolean FJORDS = false;
+	/** Card v2 landmark range (user 11-24 "some snowy mountains as landmarks"): at one end of the island, away from the peninsula
+	 *  and the bay; length RANGE_LEN, half width RANGE_HALF (blocks), v1 core erosion, read "further inland" like v1's ranges. */
+	public static final double RANGE_LEN_MIN = 8000, RANGE_LEN_MAX = 14000, RANGE_W_MIN = 2000, RANGE_W_MAX = 4000, RANGE_AT = 0.55;
 	public static final double HILL_LIFT = 28, HILL_ERO = 0.38 - 0.45, MASSIF_LIFT = 14, TABLE_LIFT = 18, TABLE_SIGMA = 10;
 	/** Passes of a 1-2-1 average over the bent course (not in guide.py; offline seed 12345 had 7 turns over 90 degrees, card limit 5). */
 	public static final int SMOOTH_PASSES = 4;
@@ -157,8 +160,11 @@ public final class ContinentGuideBuilder {
 		double r0 = GuideMath.percentile(rr, cnt, 95);
 		// a long peninsula and a deep bay
 		double[][] pb = {{+1, 1.25, 1700}, {-1, -1.6, 1000}};
+		double[] pbAngle = new double[2];
+		int pbi = 0;
 		for (double[] s : pb) {
 			double a = thetaA + Math.PI + s[0] * rng.uniform(0.9, 1.4), amt = s[1], wid = s[2];
+			pbAngle[pbi++] = a;
 			double ux = StrictMath.cos(a), uz = StrictMath.sin(a);
 			double[] f = new double[n];
 			for (int i = 0; i < n; i++) {
@@ -300,10 +306,51 @@ public final class ContinentGuideBuilder {
 			massifA[i] = clamp(massif, 0, 1);
 			mount[i] = clamp(Math.max(Math.max(main[i], coastal[i]), massif), 0, 1);
 		}
+		// ---------------- the landmark range: the end of the island farthest (in angle) from the peninsula and the bay
+		double[] range = new double[n];
+		{
+			double[] cand = {thetaA, thetaA + Math.PI, thetaA + Math.PI / 2, thetaA - Math.PI / 2};
+			double bestScore = -1, dir = cand[0];
+			double jitter = rng.nextDouble();
+			for (int k = 0; k < cand.length; k++) {
+				double sc = Double.MAX_VALUE;
+				for (double pa : pbAngle) sc = Math.min(sc, Math.abs(Math.IEEEremainder(cand[k] - pa, 2 * Math.PI)));
+				sc += 1e-3 * ((k + jitter * 4) % 4);              // the seed breaks ties
+				if (sc > bestScore) { bestScore = sc; dir = cand[k]; }
+			}
+			double dx0 = StrictMath.cos(dir), dz0 = StrictMath.sin(dir);
+			double len = rng.uniform(RANGE_LEN_MIN, RANGE_LEN_MAX), half = rng.uniform(RANGE_W_MIN, RANGE_W_MAX) / 2;
+			// centre: RANGE_AT of the way out, pulled in until it is deep enough inland
+			double at = RANGE_AT * r0, cx = c0x + dx0 * at, cz = c0z + dz0 * at;
+			for (int it = 0; it < 20; it++) {
+				int ix = (int) ((cx - g.x0) / g.c), iz = (int) ((cz - g.z0) / g.c);
+				if (ix >= 0 && iz >= 0 && ix < g.nx && iz < g.nz && dc[iz * g.nx + ix] > half + 1500) break;
+				at *= 0.9; cx = c0x + dx0 * at; cz = c0z + dz0 * at;
+			}
+			double ax = -dz0, az = dx0;                              // the range runs across that end
+			double[] rr = new double[n];
+			final double fcx = cx, fcz = cz, flen = len, fhalf = half;
+			IntStream.range(0, n).parallel().forEach(i -> {
+				double px = g.cx(i) - fcx, pz = g.cz(i) - fcz;
+				double u = px * ax + pz * az, v = px * dx0 + pz * dz0;
+				double cu = Math.max(-flen / 2, Math.min(flen / 2, u));
+				double d = Math.hypot(u - cu, v);                      // distance to the crest line
+				rr[i] = d;
+			});
+			double[] rw = g.warp(rng, rr, 600, 2500);
+			double[] rough = g.fbm(rng, 1800, 3);
+			for (int i = 0; i < n; i++) {
+				double w = fhalf * (0.8 + 0.4 * (0.5 + 0.5 * rough[i]));
+				range[i] = dc[i] > 0 ? StrictMath.exp(-sq(rw[i] / w)) : 0;
+			}
+			marks.add(new double[]{2, cx, cz});
+		}
+		for (int i = 0; i < n; i++) mount[i] = Math.max(mount[i], range[i]);
 		double[] eroF = g.fbm(rng, 4000, 3);
 		float[] ero = new float[n];
 		for (int i = 0; i < n; i++)                                // 0.38 plains .. HILL_ERO on the ridge crest: rounded hills, no peaks
-			ero[i] = (float) (0.38 - (0.38 - HILL_ERO) * Math.max(main[i], 0.5 * massifA[i]) + 0.12 * eroF[i] * (1 - mount[i]));
+			ero[i] = (float) Math.min(0.38 - (0.38 - HILL_ERO) * Math.max(main[i], 0.5 * massifA[i]) + 0.12 * eroF[i] * (1 - mount[i]),
+					0.38 - 1.3 * range[i]);                         // the landmark range: v1 core erosion -0.92
 
 		// ---------------- wind and climate biases (westerlies: wet windward, dry lee)
 		double[] relief = new double[n];
@@ -348,7 +395,7 @@ public final class ContinentGuideBuilder {
 		double[] gelF = g.fbm(rng, 1200, 4);
 		double[] gel = new double[n];
 		for (int i = 0; i < n; i++)
-			gel[i] = 4 + 30 * smoothstep(-1.0, 0.9, along[i]) + 60 * mount[i] + 6 * (1 - StrictMath.exp(-Math.max(0, dc[i]) / 1500))
+			gel[i] = 4 + 30 * smoothstep(-1.0, 0.9, along[i]) + 60 * mount[i] + 90 * range[i] + 6 * (1 - StrictMath.exp(-Math.max(0, dc[i]) / 1500))
 					+ 3 * gelF[i] + lift[i];
 		int[] down = new int[n];
 		Arrays.fill(down, -1);
@@ -392,7 +439,7 @@ public final class ContinentGuideBuilder {
 		int[] rc = IntStream.range(0, n).filter(i -> riv[i]).toArray();
 
 		float[] dcOut = new float[n];
-		for (int i = 0; i < n; i++) dcOut[i] = (float) dc[i];   // v2: no "further inland" push on the ridge (v1 raised peaks with it)
+		for (int i = 0; i < n; i++) dcOut[i] = (float) (dc[i] + (dc[i] > 300 ? 2500 * range[i] : 0));   // only the landmark range reads further inland
 		Stage1 st = new Stage1(seed, xs.clone(), zs.clone(), g, rng, dcOut, ero, vb, tb, lift, gel, acc, land, riv, down, order, on, rc);
 		st.landmarks.addAll(marks);
 		return st;

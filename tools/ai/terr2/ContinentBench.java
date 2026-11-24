@@ -143,6 +143,7 @@ public class ContinentBench {
 				for (double[] mk : ContinentGuideBuilder.build(seed, XS, ZS).landmarks()) {
 					if (mk[0] == 0 && !f) { pw.println("fjord " + (int) mk[1] + " " + (int) mk[2]); f = true; }
 					if (mk[0] == 1 && !pa) { pw.println("pass " + (int) mk[1] + " " + (int) mk[2]); pa = true; }
+					if (mk[0] == 2) pw.println("range " + (int) mk[1] + " " + (int) mk[2]);
 				}
 			}
 			ContinentTerrain.set(g);
@@ -268,6 +269,7 @@ public class ContinentBench {
 
 	static void auditMaps(Map m, Map mv, ContinentGuide g) {
 		// window = the zone (d < 0); land = top >= 63
+		buildRangeMask(g);
 		double[] st = audit(m, g, "pack"), sv = audit(mv, g, "vanilla");
 		CHECK("max height <= y300", st[0] <= 300, "pack y" + (int) st[0] + ", vanilla y" + (int) sv[0]);
 		CHECK("steep share <= vanilla", st[1] <= sv[1], String.format("pack %.2f%%, vanilla %.2f%% of zone land pairs", st[1], sv[1]));
@@ -275,13 +277,14 @@ public class ContinentBench {
 		CHECK("snow below y80 <= vanilla", st[3] <= sv[3], String.format("pack %.2f%%, vanilla %.2f%% of zone land", st[3], sv[3]));
 		CHECK("dry ground: savanna + desert < 1%", st[4] < 1, String.format("%.2f%% of %d dry land samples", st[4], (int) st[6]));
 		CHECK("zone land: savanna + desert + badlands + jungle < 0.5%", st[7] < 0.5, String.format("pack %.2f%%, vanilla %.2f%%", st[7], sv[7]));
-		// card v2 (East European plain)
-		CHECK("v2 max height <= y150", st[0] <= 150, "y" + (int) st[0]);
-		CHECK("v2 zone land height p90 <= y110", st[8] <= 110, "y" + (int) st[8] + " (vanilla y" + (int) sv[8] + ")");
-		CHECK("v2 mountain + snowcap classes <= 4%", st[9] <= 4, String.format("%.2f%% (vanilla %.2f%%)", st[9], sv[9]));
-		CHECK("v2 snowy peaks = 0", st[10] == 0, (int) st[10] + " samples (snowy_slopes, frozen_peaks, jagged_peaks)");
-		CHECK("v2 plains >= 50%", st[5] >= 50, String.format("%.1f%%", st[5]));
-		CHECK("v2 steep <= vanilla / 3", st[1] <= sv[1] / 3, String.format("pack %.3f%%, vanilla %.3f%%", st[1], sv[1]));
+		// card v2 (East European plain + one landmark range, user 11-24)
+		CHECK("v2 landmark range top y200-255", st[15] >= 200 && st[15] <= 255, "y" + (int) st[15]);
+		CHECK("v2 outside the range (+2 km): max <= y150, p90 <= y110", st[16] <= 150 && st[17] <= 110, "max y" + (int) st[16] + ", p90 y" + (int) st[17]);
+		CHECK("v2 mountain + snowcap 5-12%", st[9] >= 5 && st[9] <= 12, String.format("%.2f%% (vanilla %.2f%%)", st[9], sv[9]));
+		CHECK("v2 snowcap >= 1%", st[18] >= 1, String.format("%.2f%% (snowy peaks %d samples)", st[18], (int) st[10]));
+		CHECK("v2 >= 85% of mountain + snowcap in the range (+2 km)", st[19] >= 85, String.format("%.1f%%", st[19]));
+		CHECK("v2 plains >= 45%", st[5] >= 45, String.format("%.1f%%", st[5]));
+		CHECK("v2 steep <= vanilla / 2", st[1] <= sv[1] / 2, String.format("pack %.3f%%, vanilla %.3f%%", st[1], sv[1]));
 		CHECK("v2 north forest > south forest, south plains > north plains", st[11] > st[12] && st[14] > st[13],
 				String.format("forest N %.1f%% S %.1f%%, plains N %.1f%% S %.1f%%", st[11], st[12], st[13], st[14]));
 		CHECK("plains >= 35%", st[5] >= 35, String.format("%.1f%% of zone land (vanilla %.1f%%)", st[5], sv[5]));
@@ -289,7 +292,8 @@ public class ContinentBench {
 
 	/** {max height, steep %, mushroom samples, snow<80 %, dry hot %, plains %, dry samples} over the zone. */
 	static double[] audit(Map m, ContinentGuide g, String label) {
-		int hot = 0, wind = 0, swamp = 0, peaks = 0;
+		int hot = 0, wind = 0, swamp = 0, peaks = 0, mntIn = 0, mntAll = 0, snowcapN = 0, rangeMax = -64, outMax = -64;
+		List<Integer> outH = new ArrayList<>();
 		List<Integer> hs = new ArrayList<>();
 		List<int[]> ns = new ArrayList<>();   // z, class code
 		int land = 0, pairs = 0, steep = 0, mush = 0, snow = 0, dry = 0, dryHot = 0, max = -64;
@@ -303,6 +307,10 @@ public class ContinentBench {
 			land++;
 			String c = cls(m.b[i]);
 			hs.add((int) m.h[i]);
+			boolean inRange = inRange(x, z);
+			if (inRange) rangeMax = Math.max(rangeMax, m.h[i]); else { outMax = Math.max(outMax, m.h[i]); outH.add((int) m.h[i]); }
+			if (c.equals("mountain") || c.equals("snowcap")) { mntAll++; if (inRange) mntIn++; }
+			if (c.equals("snowcap")) snowcapN++;
 			ns.add(new int[]{z, c.equals("forest") ? 1 : c.equals("plains") ? 2 : 0});
 			if (m.b[i].equals("snowy_slopes") || m.b[i].equals("frozen_peaks") || m.b[i].equals("jagged_peaks")) peaks++;
 			if (m.b[i].startsWith("windswept") && !m.b[i].contains("savanna")) wind++;
@@ -331,7 +339,46 @@ public class ContinentBench {
 		double mnt = (cl.getOrDefault("mountain", 0) + cl.getOrDefault("snowcap", 0)) * 100.0 / Math.max(1, land);
 		return new double[]{max, steep * 100.0 / Math.max(1, pairs), mush, snow * 100.0 / Math.max(1, land), dryHot * 100.0 / Math.max(1, dry),
 				cl.getOrDefault("plains", 0) * 100.0 / Math.max(1, land), dry, hot * 100.0 / Math.max(1, land), p90, mnt, peaks,
-				fn[0] * 100 / hn, fn[1] * 100 / hsN, fn[2] * 100 / hn, fn[3] * 100 / hsN};
+				fn[0] * 100 / hn, fn[1] * 100 / hsN, fn[2] * 100 / hn, fn[3] * 100 / hsN,
+				rangeMax, outMax, outH.isEmpty() ? 0 : sortedAt(outH, 0.9), snowcapN * 100.0 / Math.max(1, land), mntAll == 0 ? 100 : mntIn * 100.0 / mntAll};
+	}
+
+	static int sortedAt(List<Integer> l, double q) {
+		List<Integer> c = new ArrayList<>(l);
+		Collections.sort(c);
+		return c.get((int) (c.size() * q));
+	}
+
+	/** v2: the landmark range with 2 km of foothills: guide cells with an erosion target below -0.3, grown by 2 km (chamfer). */
+	static boolean[] RANGE_MASK;
+	static int RMX, RMZ;
+	static double RM_X0, RM_Z0, RM_C;
+
+	static void buildRangeMask(ContinentGuide g) {
+		RM_C = g.cell; RM_X0 = g.x0; RM_Z0 = g.z0; RMX = g.nx; RMZ = g.nz;
+		int n = RMX * RMZ;
+		double[] d = new double[n];
+		for (int k = 0; k < RMZ; k++) for (int i = 0; i < RMX; i++)
+			d[k * RMX + i] = g.erosion(RM_X0 + (i + 0.5) * RM_C, RM_Z0 + (k + 0.5) * RM_C) < -0.3 ? 0 : 1e9;
+		double a = RM_C, b = RM_C * Math.sqrt(2);
+		for (int k = 0; k < RMZ; k++) for (int i = 0; i < RMX; i++) {
+			int o = k * RMX + i;
+			if (i > 0) d[o] = Math.min(d[o], d[o - 1] + a);
+			if (k > 0) { d[o] = Math.min(d[o], d[o - RMX] + a); if (i > 0) d[o] = Math.min(d[o], d[o - RMX - 1] + b); if (i < RMX - 1) d[o] = Math.min(d[o], d[o - RMX + 1] + b); }
+		}
+		for (int k = RMZ - 1; k >= 0; k--) for (int i = RMX - 1; i >= 0; i--) {
+			int o = k * RMX + i;
+			if (i < RMX - 1) d[o] = Math.min(d[o], d[o + 1] + a);
+			if (k < RMZ - 1) { d[o] = Math.min(d[o], d[o + RMX] + a); if (i < RMX - 1) d[o] = Math.min(d[o], d[o + RMX + 1] + b); if (i > 0) d[o] = Math.min(d[o], d[o + RMX - 1] + b); }
+		}
+		RANGE_MASK = new boolean[n];
+		for (int o = 0; o < n; o++) RANGE_MASK[o] = d[o] <= 2000;
+	}
+
+	static boolean inRange(double x, double z) {
+		if (RANGE_MASK == null) return false;
+		int i = (int) Math.floor((x - RM_X0) / RM_C), k = (int) Math.floor((z - RM_Z0) / RM_C);
+		return i >= 0 && k >= 0 && i < RMX && k < RMZ && RANGE_MASK[k * RMX + i];
 	}
 
 	/** Zone land heights of a map (for the histogram): int count, then shorts. */
