@@ -1049,7 +1049,8 @@ public final class FmTest {
 			int n = 0;
 			for (int x = (int) X - r; x <= (int) X + r; x += 2) {
 				boolean loaded = mc.level.hasChunk(x >> 4, z >> 4) && !mc.level.getChunk(x >> 4, z >> 4).isEmpty();
-				int real = loaded ? mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR, x, z) - 1 : gen.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, lvl, rs) - 1;
+				// (the client has no OCEAN_FLOOR heightmap, profile 11-24 read -65: MOTION_BLOCKING, water's face included)
+				int real = loaded ? mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) - 1 : gen.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, lvl, rs) - 1;
 				String mesh = "-", samp = "-";
 				for (int t = 0; t < com.yourname.radaraddon.dhground.DhGroundTile.TIERS; t++) {
 					int size = com.yourname.radaraddon.dhground.DhGroundTile.size(t), tx = Math.floorDiv(x, size), tz = Math.floorDiv(z, size);
