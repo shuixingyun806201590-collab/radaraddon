@@ -9,3 +9,6 @@ Mountain sites (highest >= 170, cold <= 12% in view; 11-24):
 M1 camera -3264 6592 (peak frozen_peaks 243 at -2240 7104, 27 deg right): forest 16%, plains 13%, ocean 10%, river 6%, grove 6%, snowy_plains 6%; cold 21%, hot 8%
 M3 camera 4544 3264 (beach; peak stony_peaks 193 at 6592 3520, 2 km ahead, 7 deg right): ocean 18%, forest 15%, plains 9%, savanna 9%, deep_ocean 7%, lukewarm_ocean 7%, beach 5%, river 5%; cold 1%, hot 20%  <- chosen
 (within 8 km the only mountains over 170 are frozen/jagged peaks, except M3's stony_peaks)
+
+Fixed cameras from r15 (coordinator 11-24): ice 1000 700 yaw -90; T1 3988 192 yaw -90 (300 west, over the sea);
+M (M1) -5370 5539 yaw -63.43, 3.5 km before the frozen peak 243 at -2240 7104 (ground on the way at most 113). M3 kept for the record.

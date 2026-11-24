@@ -128,7 +128,8 @@ public final class FmTest {
 	private static long joined = -1, stepAt, lastSay, lastMove;
 	private static int step = -1, stage;
 	private static double camX, camY, camZ;
-	private static float yaw = -90, pitch = 0;
+	/** -Dfm.yaw (default -90, +x): the selfcheck camera's heading (coordinator 11-24: the mountain camera faces its peak). */
+	private static float yaw = Float.parseFloat(System.getProperty("fm.yaw", "-90")), pitch = 0;
 	private static net.minecraft.world.entity.Entity camera;
 	private static PrintWriter log;
 	private static boolean meshSet;
