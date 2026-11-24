@@ -22,10 +22,10 @@ package com.yourname.radaraddon.client.vapor;
 public final class VaporAero {
 	static final double CP = 1005.0;
 	/** Dew-point depression (K) and the cooling above it that counts as fully condensed. Calibrated: see the class comment. */
-	static final double DEW = 1.15, DEW_SPAN = 1.4;
+	static final double DEW = 1.15, DEW_SPAN = .7;
 	static final double TRAIL_CHORDS = 30, CORE_CHORDS = .18;
 	/** Evaporation time constant (s) of the droplets carried aft. */
-	static final double EVAPORATE = .07;
+	static final double EVAPORATE = .16;
 	/** Tip vortex: initial core radius as a share of the half span, eddy viscosity (m²/s), circulation decay time (s). */
 	static final double TIP_CORE = .028, TIP_NU = .02, TIP_DECAY = 4.0;
 

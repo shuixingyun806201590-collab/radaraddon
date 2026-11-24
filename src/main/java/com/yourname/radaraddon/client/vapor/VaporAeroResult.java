@@ -13,6 +13,8 @@ public final class VaporAeroResult {
 	/** Main part key and its scan version the frame belongs to (a re-scan moves the local origin). */
 	public final long mainKey;
 	public final int mainVersion;
+	/** VAPOR-P: condensation cells to release puffs from (aero x y z triples) and their running density sum (weighted pick). */
+	public float[] emitPoints = new float[0], emitCumulative = new float[0];
 
 	public VaporAeroResult(VaporField field, VaporMesh[] shells, double[] ex, double[] ey, double[] ez, double millis, long mainKey, int mainVersion) {
 		this.field = field;

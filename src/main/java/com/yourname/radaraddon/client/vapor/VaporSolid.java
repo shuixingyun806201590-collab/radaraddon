@@ -7,21 +7,27 @@ import org.joml.Matrix4f;
 /**
  * VAPOR-3D mesh mode (card §2): the condensation field's iso-shells (outer faint, inner dense) shaded by their normals and
  * faded where they turn edge-on to the view, and the tip vortices as 3D tubes of the radius the Lamb–Oseen core gives at each
- * point's age. Triangles, position + colour, camera-relative; one reused instance, render thread only.
+ * point's age. Triangles, position + texture + colour (the flowing noise texture: under a shader pack only textured geometry
+ * keeps its transparency, untextured colour is lifted to at least half opaque), camera-relative; one reused instance, render
+ * thread only.
  */
 final class VaporSolid {
 	static final float[] SHELL_ALPHA = {.16f, .22f, .3f};
 	static final int RING = 10;
+	/** Seconds for the tip vortex to roll up into its full condensed core. */
+	static final double ROLL_UP = .25;
 	private static final double[] SUN = norm(new double[]{.35, .85, .4});
 
 	private VertexConsumer out;
 	private Matrix4f mat;
-	private float light = 1, gain = 1;
+	private float light = 1, gain = 1, seconds;
+	private float tu, tv;
 	/** aero → camera-relative world: origin and the three aero axes in world. */
 	private double ox, oy, oz;
 	private final double[] m = new double[9];
 
-	VaporSolid begin(VertexConsumer out, Matrix4f mat, float gain) {
+	VaporSolid begin(VertexConsumer out, Matrix4f mat, float gain, float seconds) {
+		this.seconds = seconds;
 		this.out = out;
 		this.mat = mat;
 		this.gain = gain;
@@ -56,6 +62,9 @@ final class VaporSolid {
 				double x = ox + m[0] * p[o] + m[3] * p[o + 1] + m[6] * p[o + 2];
 				double y = oy + m[1] * p[o] + m[4] * p[o + 1] + m[7] * p[o + 2];
 				double z = oz + m[2] * p[o] + m[5] * p[o + 1] + m[8] * p[o + 2];
+				// noise pinned to the air: stretched along the chord, flowing aft; each shell its own offset
+				tu = p[o + 2] / 2.5f + s * .31f;
+				tv = (p[o] + p[o + 1] * .6f) / 5f + seconds * (.8f + .25f * s);
 				double nx = m[0] * n[o] + m[3] * n[o + 1] + m[6] * n[o + 2];
 				double ny = m[1] * n[o] + m[4] * n[o + 1] + m[7] * n[o + 2];
 				double nz = m[2] * n[o] + m[5] * n[o + 1] + m[8] * n[o + 2];
@@ -70,10 +79,10 @@ final class VaporSolid {
 		double len = Math.sqrt(x * x + y * y + z * z);
 		double facing = len < 1e-6 ? 1 : Math.abs((nx * x + ny * y + nz * z) / len);
 		double sun = Math.max(0, nx * SUN[0] + ny * SUN[1] + nz * SUN[2]);
-		float a = (float) (base * (.12 + .88 * Math.pow(facing, 1.4)));
+		float a = (float) (base * Math.pow(facing, 2.2));
 		float shade = (float) (light * (.78 + .22 * sun));
 		int r = (int) (250 * shade), g = (int) (252 * shade), b = (int) (255 * shade);
-		out.vertex(mat, (float) x, (float) y, (float) z).color(Math.min(255, r), Math.min(255, g), Math.min(255, b),
+		out.vertex(mat, (float) x, (float) y, (float) z).uv(tu, tv).color(Math.min(255, r), Math.min(255, g), Math.min(255, b),
 				(int) (255 * Math.max(0, Math.min(1, a)))).endVertex();
 	}
 
@@ -82,6 +91,12 @@ final class VaporSolid {
 	 * Radius from {@link VaporAero#tubeRadius} at each point's age; opacity from its core cooling past the dew point.
 	 */
 	void tube(VaporTrail t, double[] head, Vec3 cam, double now, float vis) {
+		// the condensed region is dense in the core and thin at its edge: a faint halo at the full radius, a denser core inside
+		tube(t, head, cam, now, vis, 1, .35f);
+		tube(t, head, cam, now, vis, .45f, 1f);
+	}
+
+	private void tube(VaporTrail t, double[] head, Vec3 cam, double now, float vis, float radiusScale, float alphaScale) {
 		int n = t.count + (head != null ? 1 : 0);
 		if (n < 2) return;
 		double[] px = new double[n], py = new double[n], pz = new double[n], rad = new double[n], al = new double[n];
@@ -89,16 +104,20 @@ final class VaporSolid {
 		if (head != null) {
 			int i = t.at(0);
 			px[0] = head[0]; py[0] = head[1]; pz[0] = head[2];
-			rad[0] = VaporAero.tubeRadius(t.gamma[i], t.core[i], 0);
-			al[0] = alpha(t, i, 0);
+			rad[0] = 0;
+			al[0] = 0;
 			k = 1;
 		}
 		for (int a = 0; a < t.count; a++, k++) {
 			int i = t.at(a);
 			double age = Math.max(0, (now - t.time[i]) / 20.0);
 			px[k] = t.x[i] - cam.x; py[k] = t.y[i] - cam.y; pz[k] = t.z[i] - cam.z;
-			rad[k] = VaporAero.tubeRadius(t.gamma[i], t.core[i], age);
-			al[k] = alpha(t, i, age);
+			// roll-up: the trailing vortex sheet needs about a half span of travel to wind into a core; the condensed thread
+			// starts thin and faint at the tip and swells to the Lamb-Oseen radius
+			double roll = Math.min(1, age / ROLL_UP);
+			roll = roll * roll * (3 - 2 * roll);
+			rad[k] = VaporAero.tubeRadius(t.gamma[i], t.core[i], age) * (.15 + .85 * roll) * radiusScale;
+			al[k] = alpha(t, i, age) * roll * alphaScale;
 		}
 		double[] u = new double[3], w = new double[3], prevU = null;
 		double[][] ringA = new double[RING][6], ringB = new double[RING][6];
@@ -126,15 +145,17 @@ final class VaporSolid {
 			}
 			if (have && (rad[i] > 0 || rad[i - 1] > 0)) {
 				float a0 = (float) (al[i - 1] * vis * gain), a1 = (float) (al[i] * vis * gain);
+				float va = (i - 1) * .35f, vb = i * .35f;
 				for (int r = 0; r < RING; r++) {
 					int r2 = (r + 1) % RING;
+					float ua = r / (float) RING, ub = (r + 1) / (float) RING;
 					double[] p0 = ringA[r], p1 = ringA[r2], p2 = ringB[r2], p3 = ringB[r];
-					vertex(p0[0], p0[1], p0[2], p0[3], p0[4], p0[5], a0);
-					vertex(p1[0], p1[1], p1[2], p1[3], p1[4], p1[5], a0);
-					vertex(p2[0], p2[1], p2[2], p2[3], p2[4], p2[5], a1);
-					vertex(p0[0], p0[1], p0[2], p0[3], p0[4], p0[5], a0);
-					vertex(p2[0], p2[1], p2[2], p2[3], p2[4], p2[5], a1);
-					vertex(p3[0], p3[1], p3[2], p3[3], p3[4], p3[5], a1);
+					tu = ua; tv = va; vertex(p0[0], p0[1], p0[2], p0[3], p0[4], p0[5], a0);
+					tu = ub; tv = va; vertex(p1[0], p1[1], p1[2], p1[3], p1[4], p1[5], a0);
+					tu = ub; tv = vb; vertex(p2[0], p2[1], p2[2], p2[3], p2[4], p2[5], a1);
+					tu = ua; tv = va; vertex(p0[0], p0[1], p0[2], p0[3], p0[4], p0[5], a0);
+					tu = ub; tv = vb; vertex(p2[0], p2[1], p2[2], p2[3], p2[4], p2[5], a1);
+					tu = ua; tv = vb; vertex(p3[0], p3[1], p3[2], p3[3], p3[4], p3[5], a1);
 				}
 			}
 			double[][] tmp = ringA; ringA = ringB; ringB = tmp;
@@ -144,7 +165,7 @@ final class VaporSolid {
 
 	private static double alpha(VaporTrail t, int i, double age) {
 		double core = VaporAero.tubeCoreCooling(t.gamma[i], t.core[i], age);
-		return t.alpha[i] * Math.max(0, Math.min(1, (core - VaporAero.DEW) / VaporAero.DEW)) * .65;
+		return t.alpha[i] * Math.max(0, Math.min(1, (core - VaporAero.DEW) / VaporAero.DEW)) * .45;
 	}
 
 	private static double[] norm(double[] v) {

@@ -44,7 +44,7 @@ public final class VaporVsTest {
 	private static long start = -1, due;
 	private static int step;
 	private static boolean finished;
-	static final String[] NAMES = {"A-block-plane", "F-fuselage", "F-left-wing", "F-right-wing", "G-plane-with-bearing-wing"};
+	static final String[] NAMES = {"N-noxes", "F-fuselage", "F-left-wing", "F-right-wing", "G-plane-with-bearing-wing"};
 	static final ServerShip[] SHIPS = new ServerShip[5];
 	static final VaporVsFlight[] FLIGHTS = new VaporVsFlight[5];
 	private static BlockPos bearingAt;
@@ -96,6 +96,35 @@ public final class VaporVsTest {
 		FLIGHTS[i] = f;
 		say(String.format(Locale.ROOT, "built %s: VS ship %d, %d blocks", NAMES[i], made.getId(), set.size()));
 		return made;
+	}
+
+	/**
+	 * N: the mod's own noxes fighter from its AI schematic (path in -Dvapor.noxes). Blocks of mods the container has (Copycats+,
+	 * Create) are placed as they are, so the wing shapes are the real ones; blocks of mods it lacks are stood in for: ControlCraft
+	 * flaps by iron trapdoors (thin plates), everything else by grey concrete.
+	 */
+	private static void buildN(ServerLevel l, BlockPos o) throws java.io.IOException {
+		net.minecraft.nbt.CompoundTag root = net.minecraft.nbt.NbtIo.readCompressed(new java.io.File(System.getProperty("vapor.noxes")));
+		net.minecraft.nbt.CompoundTag c = root.getCompound("schematicsContent"), pal = c.getCompound("offset_palette"), data = c.getCompound("block_data");
+		DenseBlockPosSet set = new DenseBlockPosSet();
+		var lookup = l.holderLookup(net.minecraft.core.registries.Registries.BLOCK);
+		java.util.Map<String, Integer> stood = new java.util.TreeMap<>();
+		int real = 0;
+		for (String k : data.getAllKeys()) {
+			if (data.getTagType(k) != net.minecraft.nbt.Tag.TAG_COMPOUND) continue;
+			net.minecraft.nbt.CompoundTag b = data.getCompound(k);
+			BlockPos rel = BlockPos.of(b.getLong("pos"));
+			net.minecraft.nbt.CompoundTag st = pal.getCompound(String.valueOf(b.getInt("paletteId")));
+			String name = st.getString("Name");
+			BlockState state = net.minecraft.nbt.NbtUtils.readBlockState(lookup, st);
+			if (state.isAir() && !name.equals("minecraft:air")) {
+				state = name.contains("flap") ? Blocks.IRON_TRAPDOOR.defaultBlockState() : Blocks.GRAY_CONCRETE.defaultBlockState();
+				stood.merge(name, 1, Integer::sum);
+			} else real++;
+			put(set, l, o, rel.getX(), rel.getY(), rel.getZ(), state);
+		}
+		say("noxes: " + real + " real blocks, stand-ins " + stood);
+		assemble(l, set, o.offset(1, 0, 4), 0, new VaporVsFlight());
 	}
 
 	/** A: one-ship block plane (VAPOR-1 regression). */
@@ -295,36 +324,36 @@ public final class VaporVsTest {
 				case 0 -> {
 					server.execute(() -> {
 						ServerLevel l = server.overworld();
-						buildA(l, new BlockPos(0, Y, 40));
+						try {
+							if (System.getProperty("vapor.noxes") != null) buildN(l, new BlockPos(0, Y, 40));
+							else buildA(l, new BlockPos(0, Y, 40));
+						} catch (Exception ex) {
+							say("FAIL building noxes: " + ex);
+						}
 						buildF(l, new BlockPos(0, Y, -40));
 					});
 					fixedEye = new Vec3(9, Y + 20, 20);
 					fixedLook = new Vec3(9, Y, 50);
 					step++;
 				}
-				case 1 -> at(t, 10.0, () -> { follow = 0; chase = new Vec3(0, 12, -22); fly(0, VaporVsFlight.TURN, 60, 4); clientCommand("radar_vapor mode hybrid"); });
-				case 2 -> at(t, 16.0, () -> { here(0); });
-				case 3 -> at(t, 17.0, () -> { clientCommand("radar_vapor mode hybrid"); chase = new Vec3(0, 12, -22); });
-				case 4 -> at(t, 18.5, () -> { shoot("h-hybrid-1-rear-above"); });
-				case 5 -> at(t, 19.0, () -> { chase = new Vec3(0, 16, -3); });
-				case 6 -> at(t, 20.0, () -> { shoot("h-hybrid-2-top"); });
-				case 7 -> at(t, 20.5, () -> { chase = new Vec3(24, 2, 4); });
-				case 8 -> at(t, 21.5, () -> { shoot("h-hybrid-3-side"); });
-				case 9 -> at(t, 22.0, () -> { chase = new Vec3(-4, 6, -9); });
-				case 10 -> at(t, 23.0, () -> { shoot("h-hybrid-4-close"); });
-				case 11 -> at(t, 24.0, () -> { clientCommand("radar_vapor mode volume"); chase = new Vec3(0, 12, -22); });
-				case 12 -> at(t, 25.5, () -> { shoot("h-volume-1-rear-above"); });
-				case 13 -> at(t, 26.0, () -> { chase = new Vec3(0, 16, -3); });
-				case 14 -> at(t, 27.0, () -> { shoot("h-volume-2-top"); });
-				case 15 -> at(t, 27.5, () -> { chase = new Vec3(24, 2, 4); });
-				case 16 -> at(t, 28.5, () -> { shoot("h-volume-3-side"); });
-				case 17 -> at(t, 29.0, () -> { chase = new Vec3(-4, 6, -9); });
-				case 18 -> at(t, 30.0, () -> { shoot("h-volume-4-close"); });
-				case 19 -> at(t, 31.0, () -> { clientCommand("radar_vapor mode hybrid"); chase = new Vec3(-6, 5, -14); fly(0, VaporVsFlight.TURN, 100, 6); });
-				case 20 -> at(t, 36.0, () -> { shoot("h-hybrid-5-100bps-n6"); here(0); });
-				case 21 -> at(t, 36.3, () -> { shoot("h-hybrid-6-100bps-n6-b"); });
+				case 1 -> at(t, 10.0, () -> { say("SEG t=10.0 follow = 0; chase = new Vec3(0, 7, -13); fly(0, VaporVsFlight.TURN, 60, 4); clientCommand(radar_vapor mode puffs);"); follow = 0; chase = new Vec3(0, 7, -13); fly(0, VaporVsFlight.TURN, 60, 4); clientCommand("radar_vapor mode puffs"); });
+				case 2 -> at(t, 17.0, () -> { say("SEG t=17.0 shoot(p-puffs-1-rear-above); here(0);"); shoot("p-puffs-1-rear-above"); here(0); });
+				case 3 -> at(t, 18.0, () -> { say("SEG t=18.0 fly(0, VaporVsFlight.STRAIGHT, 60, 1);"); fly(0, VaporVsFlight.STRAIGHT, 60, 1); });
+				case 4 -> at(t, 21.0, () -> { say("SEG t=21.0 fly(0, VaporVsFlight.TURN, 60, 4);"); fly(0, VaporVsFlight.TURN, 60, 4); });
+				case 5 -> at(t, 25.0, () -> { say("SEG t=25.0 chase = new Vec3(-3, 3.5, -6);"); chase = new Vec3(-3, 3.5, -6); });
+				case 6 -> at(t, 27.0, () -> { say("SEG t=27.0 shoot(p-puffs-2-close);"); shoot("p-puffs-2-close"); });
+				case 7 -> at(t, 29.0, () -> { say("SEG t=29.0 chase = new Vec3(13, 1.5, 3);"); chase = new Vec3(13, 1.5, 3); });
+				case 8 -> at(t, 31.0, () -> { say("SEG t=31.0 shoot(p-puffs-3-side);"); shoot("p-puffs-3-side"); });
+				case 9 -> at(t, 32.0, () -> { say("SEG t=32.0 chase = new Vec3(0, 7, -13); clientCommand(radar_vapor mode volume);"); chase = new Vec3(0, 7, -13); clientCommand("radar_vapor mode volume"); });
+				case 10 -> at(t, 35.0, () -> { say("SEG t=35.0 shoot(p-volume-1-rear-above);"); shoot("p-volume-1-rear-above"); });
+				case 11 -> at(t, 36.0, () -> { say("SEG t=36.0 clientCommand(radar_vapor mode mesh);"); clientCommand("radar_vapor mode mesh"); });
+				case 12 -> at(t, 39.0, () -> { say("SEG t=39.0 shoot(p-mesh-1-rear-above);"); shoot("p-mesh-1-rear-above"); });
+				case 13 -> at(t, 40.0, () -> { say("SEG t=40.0 clientCommand(radar_vapor mode flat);"); clientCommand("radar_vapor mode flat"); });
+				case 14 -> at(t, 43.0, () -> { say("SEG t=43.0 shoot(p-flat-1-rear-above);"); shoot("p-flat-1-rear-above"); });
+				case 15 -> at(t, 44.0, () -> { say("SEG t=44.0 clientCommand(radar_vapor mode puffs); chase = new Vec3(0, 10, -2);"); clientCommand("radar_vapor mode puffs"); chase = new Vec3(0, 10, -2); });
+				case 16 -> at(t, 47.0, () -> { say("SEG t=47.0 shoot(p-puffs-4-top);"); shoot("p-puffs-4-top"); });
 				default -> {
-					if (t < 38) return;
+					if (t < 49) return;
 					for (int i = 0; i < FLIGHTS.length; i++) if (FLIGHTS[i] != null) say(NAMES[i] + " transform provider calls " + FLIGHTS[i].calls);
 					say("VAPOR_VS done");
 					finished = true;

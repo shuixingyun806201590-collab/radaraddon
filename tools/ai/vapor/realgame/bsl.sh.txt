@@ -1,0 +1,12 @@
+#!/bin/bash
+# VAPOR BSL round: Oculus 1.8.0 + Embeddium 0.3.31 + BSL in this round only, removed afterwards
+R=$1; G=$R/client/game; D=$R/../dl/shaders
+cp $D/oculus-mc1.20.1-1.8.0.jar $D/embeddium-0.3.31+mc1.20.1.jar $G/mods/
+mkdir -p $G/shaderpacks $G/config && cp $D/BSL_v8.4.02.2.zip $G/shaderpacks/
+printf 'enableShaders=true\nshaderPack=BSL_v8.4.02.2.zip\n' > $G/config/oculus.properties
+rm -rf $G/saves/vapor && cp -r $R/world-vapor $G/saves/vapor && rm -f $G/saves/vapor/session.lock
+rm -rf $G/screenshots $G/vapor-vs.log $G/config/radaraddon-vapor-client.toml
+cd $G && export JAVA_TOOL_OPTIONS= && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" bash $R/client/launch-bsl.sh > $R/run-bsl.out 2>&1
+echo "rc $?"
+rm -f $G/mods/oculus-mc1.20.1-1.8.0.jar $G/mods/embeddium-0.3.31+mc1.20.1.jar $G/config/oculus.properties
+rm -rf $G/shaderpacks
