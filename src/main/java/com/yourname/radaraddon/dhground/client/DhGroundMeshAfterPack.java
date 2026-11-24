@@ -454,7 +454,7 @@ public final class DhGroundMeshAfterPack {
 		}
 	}
 	static String lastDiag = "-";
-	private static boolean dumped;
+	private static int dumped;
 
 	/** Evidence (every DIAG_EVERY frames, in the log and status): shares of the picture the mesh covers, the scene's depth and DH's are far, and all three. */
 	private static void diag(int dh) {
@@ -478,19 +478,6 @@ public final class DhGroundMeshAfterPack {
 		}
 		GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, pack);
 		GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, align);
-		// (bench: our frame buffer as drawn, before the composite, once: is a look in the picture ours or put on after)
-		if (!dumped) {
-			dumped = true;
-			try (com.mojang.blaze3d.platform.NativeImage img = new com.mojang.blaze3d.platform.NativeImage(w, h, false)) {
-				for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-					int i = (y * w + x) * 4;
-					img.setPixelRGBA(x, h - 1 - y, (col.get(i) & 0xFF) | (col.get(i + 1) & 0xFF) << 8 | (col.get(i + 2) & 0xFF) << 16 | 0xFF << 24);
-				}
-				img.writeToFile(Minecraft.getInstance().gameDirectory.toPath().resolve("farmesh-diag-mesh.png"));
-			} catch (Exception ex) {
-				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH with the pack: diagnostics picture not written", ex);
-			}
-		}
 		int mesh = 0, far = 0, dhFar = 0, all = 0;
 		for (int i = 0; i < n; i++) {
 			boolean m = (col.get(i * 4 + 3) & 0xFF) >= 128, s = sc.get(i) >= 0.99999f, d = dd == null || dd.get(i) >= 0.99999f;
@@ -499,8 +486,21 @@ public final class DhGroundMeshAfterPack {
 			if (d) dhFar++;
 			if (m && s && d) all++;
 		}
+		// (bench: our frame buffer as drawn, before the composite, up to 12, numbered (the log line says which): is a look in the picture ours or put on after)
+		if (dumped < 12 && mesh > n / 4) {
+			dumped++;
+			try (com.mojang.blaze3d.platform.NativeImage img = new com.mojang.blaze3d.platform.NativeImage(w, h, false)) {
+				for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+					int i = (y * w + x) * 4;
+					img.setPixelRGBA(x, h - 1 - y, (col.get(i) & 0xFF) | (col.get(i + 1) & 0xFF) << 8 | (col.get(i + 2) & 0xFF) << 16 | 0xFF << 24);
+				}
+				img.writeToFile(Minecraft.getInstance().gameDirectory.toPath().resolve("farmesh-diag-mesh-" + dumped + ".png"));
+			} catch (Exception ex) {
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH with the pack: diagnostics picture not written", ex);
+			}
+		}
 		lastDiag = String.format(Locale.ROOT, "samples passed %d, parts drawn %d, frame buffer after them %d (ours %d), mesh covers %.1f%%, scene far %.1f%%, DH far %s, all three %.1f%%", samples, tilesDrawn, fboAfterTiles, fbo, 100.0 * mesh / n, 100.0 * far / n, dd == null ? "-" : String.format(Locale.ROOT, "%.1f%%", 100.0 * dhFar / n), 100.0 * all / n);
-		RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH with the pack: {}", lastDiag);
+		RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH with the pack: {} (picture {})", lastDiag, dumped);
 	}
 
 	// ---- the tiles: Iris locks colour and depth writes for every shader not its own while its pipeline runs
