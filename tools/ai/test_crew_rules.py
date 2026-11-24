@@ -919,10 +919,28 @@ public class CrewChecks {
             && CrewDesignateRules.validate(CMD, true, CrewGunRules.OWNER_TAOV, CrewGunRules.TAOV_OWNED, 1) == CrewDesignateRules.R_TAOV
             && CrewDesignateRules.validate(CMD, true, CrewGunRules.OWNER_HAND, CrewGunRules.HAND_OWNED, 1) == CrewDesignateRules.R_HAND
             && CrewDesignateRules.validate(CMD, false, 0, CrewGunRules.NO_GUN, 1) == CrewDesignateRules.R_NO_GUN
-            && CrewDesignateRules.validate(CMD, true, 0, CrewGunRules.NO_GUNNER, 1) == CrewDesignateRules.R_NO_GUNNER
             && CrewDesignateRules.validate(CMD, true, CrewGunRules.OWNER_AI, CrewGunRules.AI_OWNED, 1) == CrewDesignateRules.R_NOT_OURS
             && CrewDesignateRules.validate(CMD, true, 0, CrewGunRules.GUN, 3) == CrewDesignateRules.R_RATE,
-            "designate: refused off the commander's seat, under TAOV / hands, without gun / gunner, not the crew's, a third a tick");
+            "designate: refused off the commander's seat, under TAOV / hands, without a gun, not the crew's, a third a tick");
+    // user 11-24: an empty gunner's seat - the commander takes the gun; a gunner sitting down takes it from him without a release
+    int st0 = CrewDesignateRules.state(true, CrewGunRules.OWNER_FREE, false, false, false, true);
+    int st1 = CrewDesignateRules.state(true, CrewGunRules.OWNER_FREE, false, false, false, false);
+    int stAi = CrewDesignateRules.state(true, CrewGunRules.OWNER_AI, false, false, false, true);
+    int stAi0 = CrewDesignateRules.state(true, CrewGunRules.OWNER_AI, false, false, false, false);
+    int stG = CrewDesignateRules.state(true, CrewGunRules.OWNER_FREE, true, false, false, true);
+    ok(st0 == CrewDesignateRules.CMD_HELD && CrewDesignateRules.holds(st0) && CrewDesignateRules.validate(CMD, true, 0, st0, 1) == CrewDesignateRules.OK
+            && CrewDesignateRules.validate(CMD, true, 0, CrewGunRules.NO_GUNNER, 1) == CrewDesignateRules.OK
+            && stAi == CrewDesignateRules.CMD_HELD && stAi0 == CrewGunRules.AI_OWNED,
+            "takeover: an empty gunner's seat + a designation = the commander holds the gun (an AI's too)");
+    ok(st1 == CrewGunRules.NO_GUNNER && !CrewDesignateRules.holds(st1) && CrewGunRules.stopOnRelease(st1) && !CrewDesignateRules.holds(stAi0)
+            && CrewDesignateRules.state(true, CrewGunRules.OWNER_TAOV, false, false, false, true) == CrewGunRules.TAOV_OWNED
+            && CrewDesignateRules.state(true, CrewGunRules.OWNER_HAND, false, false, false, true) == CrewGunRules.HAND_OWNED
+            && CrewDesignateRules.state(true, CrewGunRules.OWNER_CAMPAIGN, false, false, false, true) == CrewGunRules.CAMPAIGN_OWNED,
+            "takeover: the designation over = released (back to the AI); TAOV / hands / campaign never taken");
+    ok(stG == CrewGunRules.IDLE && CrewDesignateRules.gunnerTookOver(CrewDesignateRules.CMD_HELD, stG) && CrewDesignateRules.holds(stG)
+            && !CrewDesignateRules.gunnerTookOver(CrewDesignateRules.CMD_HELD, CrewDesignateRules.CMD_HELD)
+            && !CrewDesignateRules.gunnerTookOver(CrewDesignateRules.CMD_HELD, CrewGunRules.NO_GUNNER) && !CrewDesignateRules.gunnerTookOver(CrewGunRules.IDLE, CrewGunRules.GUN),
+            "takeover: a gunner sitting down takes the gun straight (still held, no release)");
     double[] dc = CrewDesignateRules.clampRange(new double[]{0, 0, 0}, new double[]{0, 0, 300}, 100);
     double[] dn = CrewDesignateRules.clampRange(new double[]{0, 0, 0}, new double[]{30, 0, 40}, 100);
     ok(dc != null && near(dc[2], 100) && dn != null && near(dn[0], 30) && near(dn[1], 0) && near(dn[2], 40)
@@ -1714,6 +1732,11 @@ MUTATIONS = [
     ("des-no-timeout", "CrewDesignateRules.java", "return now - since > TIMEOUT;", "return false;"),
     ("des-override-anyone", "CrewDesignateRules.java", "return sameCommander && sinceLastTicks >= 0", "return sinceLastTicks >= 0"),
     ("des-override-forever", "CrewDesignateRules.java", "sinceLastTicks <= REFRESH_TICKS;", "true;"),
+    ("des-empty-seat-refused", "CrewDesignateRules.java", "if (!holds(state) && state != CrewGunRules.NO_GUNNER) return R_NOT_OURS;", "if (!holds(state)) return R_NOT_OURS;"),
+    ("des-no-cmd-hold", "CrewDesignateRules.java", "return designating && st == CrewGunRules.NO_GUNNER ? CMD_HELD : st;", "return st;"),
+    ("des-cmd-not-held", "CrewDesignateRules.java", "return CrewGunRules.holdsMount(state) || state == CMD_HELD;", "return CrewGunRules.holdsMount(state);"),
+    ("des-ai-not-taken", "CrewDesignateRules.java", "playerGunner || designating);", "playerGunner);"),
+    ("des-gunner-sit-releases", "CrewDesignateRules.java", "return prev == CMD_HELD && now != CMD_HELD && CrewGunRules.holdsMount(now);", "return false;"),
     ("des-no-clamp", "CrewDesignateRules.java", "if (!(max > 0) || d <= max) return p.clone();", "return p.clone();"),
     ("cam-r-third-no-hold", "CrewSightRules.java", "(on ? THIRD_HOLD : THIRD_FRESH)", "THIRD_FRESH"),
     ("cam-r-mark-on-loose", "CrewSightRules.java", "Math.hypot(px - cx, py - cy) <= MARK_ON_PX", "Math.abs(px - cx) <= MARK_ON_PX"),

@@ -53,6 +53,9 @@ final class CrewGunSession {
     @Nullable UUID designatedBy, designateGunner;
     @Nullable double[] designateLine;
     int designateHeld;
+    /** CREW-DES-1 (user 11-24 commander takeover): last tick's gunner kind (CrewGun.GUNNER_*) and whether someone was at the sight. */
+    int gunnerKind;
+    boolean ctlSeen;
 
     void clearDesignate() {
         designate = null;

@@ -137,15 +137,15 @@ public final class CrewCamProbe {
             boolean ok = CrewSeats.sit(level, CrewP3SScope.cmdYard, player);
             say("player moved driver -> COMMANDER seat: " + ok + " vehicle " + player.getVehicle());
         }
-        if (r == 572) {                                           // CREW-DES-1: an NPC gunner (the player is the commander)
-            desGunner = CrewP3Gun.crew(level, player, 11.5);
-            say("DES npc gunner seated: " + CrewSeats.sit(level, CrewP3SScope.gunnerYard, desGunner));
+        if (r == 572) {                                           // CREW-DES-1 (user 11-24): the gunner's seat EMPTY, the gun our AI's
+            rec.ownerOverride = com.yourname.radaraddon.crew.CrewGunRules.OWNER_AI;
+            say("DES gunner seat empty, owner -> AI");
         }
-        if (r == 720) {
+        if (r == 735) {
             rec.ownerOverride = com.yourname.radaraddon.crew.CrewGunRules.OWNER_TAOV;
             say("DES owner -> TAOV");
         }
-        if (r == 740) {
+        if (r == 746) {
             rec.ownerOverride = com.yourname.radaraddon.crew.CrewGunRules.OWNER_FREE;
             say("DES owner -> free");
         }

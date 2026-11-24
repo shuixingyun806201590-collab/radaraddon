@@ -1,0 +1,34 @@
+[24Nov2026 13:38:01.635] [Server thread/INFO] [radaraddon/]: [P3S] CAM DES gunner seat empty, owner -> AI
+[24Nov2026 13:38:01.635] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: state 2 (gun true, owner 1, gunner 0, sight -)
+[24Nov2026 13:38:05.079] [Render thread/INFO] [radaraddon/]: [CREW] designate sent 495 -47 95
+[24Nov2026 13:38:05.080] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: designate set by Tester at 494.8 -46.9 95.4 (493 blocks)
+[24Nov2026 13:38:05.084] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: commander takes the gun (gunner's seat empty)
+[24Nov2026 13:38:05.084] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: state 8 (gun true, owner 1, gunner 0, sight -)
+[24Nov2026 13:38:06.123] [IO-Worker-4/INFO] [radaraddon/]: [P3S] CAM screenshot cam-des5-designate-turning.png
+[24Nov2026 13:38:07.940] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: designate done (58 ticks, error 0.00 deg)
+[24Nov2026 13:38:07.987] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: state 2 (gun true, owner 1, gunner 0, sight -)
+[24Nov2026 13:38:07.992] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: released (state 2, taken over: nothing written)
+[24Nov2026 13:38:07.992] [Server thread/INFO] [radaraddon/]: CREWP1B [P3] BACKEND let go #2 at t=891 (the AI writes again)
+[24Nov2026 13:38:08.056] [IO-Worker-4/INFO] [radaraddon/]: [P3S] CAM screenshot cam-des5-designate-after.png
+[24Nov2026 13:38:08.412] [Render thread/INFO] [radaraddon/]: [CREW] commander override held
+[24Nov2026 13:38:08.412] [Render thread/INFO] [radaraddon/]: [CREW] designate sent 495 -47 95 (override)
+[24Nov2026 13:38:08.413] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: designate set by Tester at 494.8 -46.9 95.4 (493 blocks)
+[24Nov2026 13:38:08.435] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: commander takes the gun (gunner's seat empty)
+[24Nov2026 13:38:08.435] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: state 8 (gun true, owner 1, gunner 0, sight -)
+[24Nov2026 13:38:09.165] [IO-Worker-4/INFO] [radaraddon/]: [P3S] CAM screenshot cam-des5-override-hold.png
+[24Nov2026 13:38:09.323] [Render thread/INFO] [radaraddon/]: [CREW] commander override released
+[24Nov2026 13:38:09.324] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: designate cancelled by commander Tester
+[24Nov2026 13:38:09.335] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: state 2 (gun true, owner 1, gunner 0, sight -)
+[24Nov2026 13:38:09.335] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: released (state 2, taken over: nothing written)
+[24Nov2026 13:38:09.335] [Server thread/INFO] [radaraddon/]: CREWP1B [P3] BACKEND let go #3 at t=918 (the AI writes again)
+[24Nov2026 13:38:09.784] [Server thread/INFO] [radaraddon/]: [P3S] CAM DES owner -> TAOV
+[24Nov2026 13:38:09.784] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: state 6 (gun true, owner 3, gunner 0, sight -)
+[24Nov2026 13:38:10.096] [Render thread/INFO] [radaraddon/]: [CREW] designate sent 473 -47 -158
+[24Nov2026 13:38:10.096] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: designate refused for Tester (reason 3, role 2, state 6, owner 3)
+[24Nov2026 13:38:10.339] [Server thread/INFO] [radaraddon/]: [P3S] CAM DES owner -> free
+[24Nov2026 13:38:10.340] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: state 4 (gun true, owner 0, gunner 0, sight -)
+[24Nov2026 13:38:10.391] [IO-Worker-4/INFO] [radaraddon/]: [P3S] CAM screenshot cam-des5-designate-taov.png
+[24Nov2026 13:38:10.539] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: state 5 (gun true, owner 0, gunner 2, sight -)
+[24Nov2026 13:38:10.634] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: state 0 (gun true, owner 0, gunner 2, sight Tester)
+[24Nov2026 13:38:12.636] [IO-Worker-10/INFO] [radaraddon/]: [P3S] CAM screenshot cam-des5-designate-third-edge.png
+[24Nov2026 13:38:14.839] [IO-Worker-10/INFO] [radaraddon/]: [P3S] CAM screenshot cam-des5-designate-scope.png

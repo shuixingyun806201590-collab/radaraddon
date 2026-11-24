@@ -61,6 +61,9 @@ public final class CrewDesignateClient {
         boolean cmd = mc.level != null && mc.screen == null && commander(mc);
         boolean hold = cmd && mc.options.keyUse.isDown();
         if (hold != override) RadarAddonMod.LOGGER.info("[CREW] commander override {}", hold ? "held" : "released");
+        if (override && !hold && cmd) {                          // user 11-24: letting go of the override ends it (the gun goes back)
+            CrewNetwork.sendToServer(new CrewDesignatePacket(++seq, 0, 0, 0, true));
+        }
         override = hold;
         heldTicks = hold ? heldTicks + 1 : 0;
         // the override sends its point at once and then every OVERRIDE_EVERY ticks while held; G sends one

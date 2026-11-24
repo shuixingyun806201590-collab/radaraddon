@@ -74,9 +74,18 @@
 - 容器（`tools/ai/crew/realvs/des1/`）：车长 G → 58 刻（2.9 s）对准、"designate done"；TAOV 时拒绝并提示；炮手第三人称屏边三角、炮镜内三角截图（指示点为客户端注入，见 README）。
 - 未在容器验：炮手动鼠标取消（单人台）、装填窗口（台上无装弹机）、100 格实体目标（台上取远点 493 格）——纯测试覆盖；实机待验，含多人两玩家、一船多炮塔。
 - 键位（CREW 11-24）：车长座上按住右键一律走超控/指示；车组指令轮盘（CREW-UI1，对车组成员长按右键）只在不坐车长座时生效（`CrewWheel.onInteract` 车长座直接让出）。
-- 风险 7 的决定：炮手座有 NPC（IDLE）时允许车长代转；**炮手座空（NO_GUNNER）时拒绝**（原因 7“炮手座没有炮手”）；G 和长按右键超控同样适用。原因：会话和租约都在（车长在座即有会话），但 NO_GUNNER 时 `holdsMount` 为假——step 不调 `take`（AI 写炮的不会静默）、每刻走 release、`designateDrop` 立即判“炮非车组”。放开要引入“因指示而接管”的状态，改 decide / holdsMount / release / take 与 AI 交还语义，不是小改。请用户定。
+- 风险 7 的决定（已被 6.1 取代）：炮手座有 NPC（IDLE）时允许车长代转；~~炮手座空（NO_GUNNER）时拒绝~~（原因 7“炮手座没有炮手”）；G 和长按右键超控同样适用。原因：会话和租约都在（车长在座即有会话），但 NO_GUNNER 时 `holdsMount` 为假——step 不调 `take`（AI 写炮的不会静默）、每刻走 release、`designateDrop` 立即判“炮非车组”。放开要引入“因指示而接管”的状态，改 decide / holdsMount / release / take 与 AI 交还语义，不是小改。请用户定。
 - 车长取消键：包有 cancel 位，客户端暂未绑键（再按 G 即重指示）。
 - **车长超控（用户 11-24 直接要求“车长可以长按右键呼出瞄准圈，让炮塔指向瞄准圈处”）**：车长座按住右键（原版“使用”键，车长座上不再触发原版使用/放置）→ 屏幕中心出现 1 px 细圆，每 2 刻把圆心所指点发给服务端，炮塔持续跟随；同一车长 5 刻内的后续包只移动点（不重新开始、不刷日志/提示，超时从最后一包算，`CrewDesignateRules.refresh`）。松开后照常收尾（对准 10 刻完成）。复用 DES-1 的包与协议 6，未加包。测试 528/0，新变异 2/2。容器：按住 18 刻扫 30°，日志“commander override held/released”，截图 `tools/ai/crew/realvs/des1/des3-override.jpg`（左松开、右按住：中心细圆、炮塔跟随）。
+
+
+## 6.1 车长接管（用户 11-24 拍板，经 CREW：“炮手座空着时，车长可以直接接管”）
+- 设计：`CrewDesignateRules.state(...)`：有指示时车长算作“玩家在炮”（AI 持有的炮按玩家炮手接管的规则让位）；炮手座空（原 NO_GUNNER）+ 指示 → 新状态 `CMD_HELD`(8)，`holds()` 为真，走同一条 `b.take()` 路径（首 tick 不写由后端 `mayWrite` 照旧守）。原因 7 不再出现。
+- 退出：指示完成 / 取消 / 超时 / 车长松开超控（客户端松开右键即发 cancel 位）/ 车长离座 → 下一刻状态回到 decide 原值，走现有 release + letGo，炮交还原控制者（AI 接着瞄）。有炮手坐下 → `gunnerTookOver`：指示结束，状态成 IDLE/GUN 仍 holds，不经 release 直接归炮手。
+- 不变：TAOV / HAND / 战役车辆照旧拒绝；车长不开火；装填窗口只转方位。
+- 改动：超控松开改为取消（原为“松开后照常收尾”），按用户退出条件。
+- 测试：531/0；新变异 5 个全杀（含 `des-empty-seat-refused` = 旧代码“空座拒绝”，在新测试下失败）。
+- 容器（`des1/des5-takeover-log.txt`）：炮手座空、炮为 AI 持有 → 按 G：“commander takes the gun”、state 8 → 58 刻“designate done” → state 2 “released (taken over: nothing written)” + “let go (the AI writes again)”；长按右键再次接管，松开“cancelled by commander” → 同样交还；TAOV 时拒绝。台上无真 AI（后端记 let go 即 AI 恢复写炮）；“接管中炮手坐下”只在纯测试覆盖。
 
 ## 7 风险
 - 炮手是 NPC 或空座时：指示由车组后端执行，炮手位空着也能转塔（等于车长代操方位）。是否允许由用户定，先按“允许”做，并写进结果。

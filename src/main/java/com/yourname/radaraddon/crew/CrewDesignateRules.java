@@ -22,8 +22,9 @@ public final class CrewDesignateRules {
 
     /**
      * Whether a designation from a player in a seat of {@code role} (CrewSeatAssign ROLE_*) is taken: a commander's seat; a gun
-     * present; not held by TAOV or a player's own hands (or anyone else); the crew holding it ({@code state} GUN / IDLE - an empty
-     * gunner's seat is NO_GUNNER: refused); at most {@link #MAX_PER_TICK} this tick ({@code sentThisTick} counts this one).
+     * present; not held by TAOV or a player's own hands (or a campaign unit); {@code state} as {@link #state} with him designating
+     * (GUN / IDLE / {@link #CMD_HELD}; user 11-24: an empty gunner's seat is taken by the commander); at most
+     * {@link #MAX_PER_TICK} this tick ({@code sentThisTick} counts this one).
      */
     public static int validate(int role, boolean gunPresent, int owner, int state, int sentThisTick) {
         if (role != CrewSeatAssign.ROLE_COMMANDER) return R_NOT_COMMANDER;
@@ -31,9 +32,31 @@ public final class CrewDesignateRules {
         if (!gunPresent || state == CrewGunRules.NO_GUN) return R_NO_GUN;
         if (owner == CrewGunRules.OWNER_TAOV || state == CrewGunRules.TAOV_OWNED) return R_TAOV;
         if (owner == CrewGunRules.OWNER_HAND || state == CrewGunRules.HAND_OWNED) return R_HAND;
-        if (state == CrewGunRules.NO_GUNNER) return R_NO_GUNNER;
-        if (!CrewGunRules.holdsMount(state)) return R_NOT_OURS;
+        if (!holds(state) && state != CrewGunRules.NO_GUNNER) return R_NOT_OURS;   // user 11-24: an empty gunner's seat - the commander takes it
         return OK;
+    }
+
+    /**
+     * User 11-24 (CREW: "炮手座空着时，车长可以直接接管"): the gun session's state with the commander designating - he counts as a
+     * player at the gun ({@code playerGunner}: an AI-held gun is taken as a player gunner takes it); with nobody in the gunner's
+     * seat the commander holds it himself ({@link #CMD_HELD}). Without a designation it is {@link CrewGunRules#decide} unchanged.
+     */
+    public static int state(boolean gunPresent, int owner, boolean gunnerAlive, boolean controllerPresent, boolean playerGunner, boolean designating) {
+        int st = CrewGunRules.decide(gunPresent, owner, gunnerAlive, controllerPresent, playerGunner || designating);
+        return designating && st == CrewGunRules.NO_GUNNER ? CMD_HELD : st;
+    }
+
+    /** The commander holds the gun (gunner's seat empty, designating) - a state beside CrewGunRules' 0..7. */
+    public static final int CMD_HELD = 8;
+
+    /** The crew holds the mount: GUN / IDLE, or the commander's own hold. */
+    public static boolean holds(int state) {
+        return CrewGunRules.holdsMount(state) || state == CMD_HELD;
+    }
+
+    /** A gunner sat down while the commander held the gun: control goes to him straight away (no release in between). */
+    public static boolean gunnerTookOver(int prev, int now) {
+        return prev == CMD_HELD && now != CMD_HELD && CrewGunRules.holdsMount(now);
     }
 
     /** The point {@code p} held within {@code max} blocks of {@code from} along the same line; null for bad input. */
