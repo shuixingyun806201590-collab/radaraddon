@@ -178,7 +178,14 @@ public final class FmTest {
 			"shot doff 45", "cfg MESH_WITH_SHADERS after", "full", "shot dafter 45", "cfg MESH_WITH_SHADERS off", "settle", "shot doff2 45", "exit"};
 		case "art" -> new String[] {"hover 100", "shot h100 0", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
 		// (art round 8 on: also from under the cloud layer, 10 degrees up at h100)
+		// (round 12 on: also h150 level, the mountain with its cliffs ahead at z 700)
+		case "artcliff" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 150", "shot h150 0", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
 		case "artup" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
+		// the drawn ground's look against the real blocks (user 11-24: is the white really snow?), and the biomes in the h400 view
+		case "truth" -> new String[] {"flyto 120", "truth", "stones", "far", "peakfly", "truth", "slope", "stones", "peakshot", "exit"};
+		// truth in the far view (Fable 11-24): a white concrete and a red wool square 30 a side in the loaded chunks by (fm.x, fm.z),
+		// then the camera 2 km back at h400 (the player stays, so do the chunks), level; with meshTruth as the config has it
+		case "truthbase" -> new String[] {"flyto 120", "fill", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "cam -2000 400", "full", "shot base 0", "shot basedown 8", "exit"};
 		case "climb" -> new String[] {"at " + System.getProperty("fm.climbfrom", "1500"), "full", "climb", "exit"};
 		case "pack" -> new String[] {"hover 400", "shot level400 0", "shot down45_400 45", "gui", "shot aftergui400 0", "hover 150", "shot level150 0", "shot close150 30", "exit"};
 		default -> new String[] {"hover 400", "shot level400 0", "shot down45_400 45", "stills 0", "hover 150", "shot level150 0", "shot close150 30",
@@ -298,6 +305,109 @@ public final class FmTest {
 				next = true;
 			}
 			case "settle" -> next = t > 3;
+			case "truthwait" -> next = chunksSteady(mc, now, t);
+			case "peakfly" -> {
+				// the highest generator ground within 3 km of (fm.x, fm.z) (every 96 blocks), the player 40 over it, chunks in (and the player there)
+				if (first) {
+					var lvl = mc.getSingleplayerServer().overworld();
+					int best = -999;
+					for (int dx = -3000; dx <= 3000; dx += 96) for (int dz = -3000; dz <= 3000; dz += 96) {
+						int g = groundFollow0(mc, X + dx, Z + dz);
+						if (g > best) {
+							best = g;
+							peakX = (int) X + dx;
+							peakZ = (int) Z + dz;
+						}
+					}
+					var srv = mc.getSingleplayerServer();
+					String cmd = String.format("tp @a %d %d %d -90 0", peakX, best + 40, peakZ);
+					srv.execute(() -> srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), cmd));
+					peakY = best;
+					say(String.format("PEAK %d %d ground %d (sea %d): %s", peakX, peakZ, best, mc.level.getSeaLevel(), cmd));
+					chunksSeen = -1;
+					// (the search took a while: the wait starts now; truth2 11-24 went on before the player had moved)
+					planT = System.nanoTime();
+					chunksSince = planT;
+				}
+				if (Math.abs(mc.player.getX() - peakX) > 32 || Math.abs(mc.player.getZ() - peakZ) > 32) {
+					chunksSince = System.nanoTime();
+					return;
+				}
+				mc.player.getAbilities().flying = true;
+				mc.player.setDeltaMovement(0, 0, 0);
+				next = chunksSteady(mc, now, t);
+			}
+			case "slope" -> {
+				slope(mc);
+				next = true;
+			}
+			case "peakshot" -> {
+				// (Fable 11-24: the drawn colour where the points are) the render distance 2 so that the mesh shows past 32 blocks,
+				// the player 200 over the peak looking straight down; a shot, and each SLOPE / STONE point's place in it
+				if (first) {
+					mc.options.renderDistance().set(2);
+					var srv = mc.getSingleplayerServer();
+					String cmd = String.format("tp @a %d %d %d -90 90", peakX, peakY + 200, peakZ);
+					srv.execute(() -> srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), cmd));
+				}
+				mc.player.getAbilities().flying = true;
+				mc.player.setDeltaMovement(0, 0, 0);
+				mc.player.setYRot(-90);
+				mc.player.setXRot(90);
+				if (t > 15 && !peakShot) {
+					peakShot = true;
+					var cam = mc.gameRenderer.getMainCamera();
+					var c = cam.getPosition();
+					String name = "fm_sc_peakdown_" + TAG + ".png";
+					say(String.format("PEAKSHOT %s camera %.2f %.2f %.2f yaw %.2f pitch %.2f fov 70 size %d %d", name, c.x, c.y, c.z, cam.getYRot(), cam.getXRot(), mc.getWindow().getWidth(), mc.getWindow().getHeight()));
+					net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), x -> {
+					});
+					var look = cam.getLookVector();
+					var up = cam.getUpVector();
+					var left = cam.getLeftVector();
+					double f = (mc.getWindow().getHeight() / 2.0) / Math.tan(Math.toRadians(35));
+					for (int[] pt : SHOT_POINTS) {
+						double dx = pt[0] + 0.5 - c.x, dy = pt[1] + 1 - c.y, dz = pt[2] + 0.5 - c.z;
+						double zc = dx * look.x() + dy * look.y() + dz * look.z(), xc = -(dx * left.x() + dy * left.y() + dz * left.z()), yc = dx * up.x() + dy * up.y() + dz * up.z();
+						if (zc <= 0) continue;
+						say(String.format("SHOTPT %d %d %.0f %.0f within %s", pt[0], pt[2], mc.getWindow().getWidth() / 2.0 + xc / zc * f, mc.getWindow().getHeight() / 2.0 - yc / zc * f, Math.max(Math.abs(pt[0] - peakX), Math.abs(pt[2] - peakZ)) <= 40 ? "chunks" : "mesh"));
+					}
+				}
+				next = t > 18;
+			}
+			case "far" -> {
+				farTruth(mc);
+				next = true;
+			}
+			case "fill" -> {
+				var srv = mc.getSingleplayerServer();
+				int x0 = (int) X, z0 = (int) Z + 60, y0 = 100;
+				String a = String.format("fill %d %d %d %d %d %d minecraft:white_concrete", x0, y0, z0, x0 + 29, y0, z0 + 29), b = String.format("fill %d %d %d %d %d %d minecraft:red_wool", x0 + 40, y0, z0, x0 + 69, y0, z0 + 29);
+				srv.execute(() -> {
+					srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), a);
+					srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), b);
+				});
+				say("FILL " + a + "; " + b);
+				next = true;
+			}
+			case "cam" -> {
+				// the armour stand again, fm.x + dx, height h, fm.z (the player stays where it is)
+				mc.setCameraEntity(camera);
+				camX = X + Integer.parseInt(p[1]);
+				camY = Integer.parseInt(p[2]);
+				camZ = Z;
+				yaw = -90;
+				pitch = 0;
+				next = t > 3;
+			}
+			case "stones" -> {
+				stones(mc);
+				next = true;
+			}
+			case "truth" -> {
+				truth(mc);
+				next = true;
+			}
 			case "climb" -> {
 				// up from fm.climbfrom (1500) to fm.climbto (20000) at an even rate over fm.climbs (75) s, level, x fixed; a shot and a
 				// status line at each multiple of fm.climbstep (500) m
@@ -440,6 +550,271 @@ public final class FmTest {
 			planAt++;
 			planT = now;
 			planFirst = true;
+		}
+	}
+
+	/**
+	 * Truth check (user / Fable 11-24): on a grid every 24 blocks about the player (only where the client has the chunk), the real
+	 * top (motion-blocking height: water, leaves, the block, a snow layer on it) in six kinds (snow, ice, sand, stone, green, water)
+	 * against what the mesh draws there (DhGroundLook of the biome and DhGroundLook.near for the generator's height, the sea and
+	 * the steepest rise to the 16-block neighbours), and the biomes in the h400 view (the camera at fm.x, 400, fm.z heading +x:
+	 * 0.5 to 20 km ahead, 50 degrees either side) with the look each is given.
+	 */
+	private static int peakX, peakZ, peakY;
+	private static boolean peakShot;
+	private static int cherrySaid;
+	static final java.util.List<int[]> SHOT_POINTS = new java.util.ArrayList<>();
+
+	/**
+	 * What the mesh draws at (x, z) by the tile the client has (Fable 11-24: the server's DhGroundColours.kinds, not a rule
+	 * copied here): the finest tile in DhGroundMesh.HAVE holding the place with colours, its sample there (si along x, sj along
+	 * z, SIDE a side), the kind (GROUND: the look of the sample's biome, LEAVES / GRASS / SAND / ...; SAND, SNOW, STONE; WATER,
+	 * ICE with -Dfm.meshice where the biome snows at the sea). "t<tier> <material>", or null without such a tile.
+	 */
+	/** The tile's truth for a sample (0 none), by reflection so that the bench builds against trees without it. */
+	private static int truthAt(Object tile, int i) {
+		try {
+			int[] tr = (int[]) tile.getClass().getField("truth").get(tile);
+			return tr == null ? 0 : tr[i];
+		} catch (Throwable notThere) {
+			return 0;
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private static String tileKind(Minecraft mc, net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> reg, int x, int z, int sea, net.minecraft.world.level.biome.Biome here) {
+		try {
+			java.lang.reflect.Field f = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundMesh").getDeclaredField("HAVE");
+			f.setAccessible(true);
+			java.util.Map<Long, com.yourname.radaraddon.dhground.DhGroundTile> have = (java.util.Map<Long, com.yourname.radaraddon.dhground.DhGroundTile>) f.get(null);
+			for (int t = 0; t < com.yourname.radaraddon.dhground.DhGroundTile.TIERS; t++) {
+				int size = com.yourname.radaraddon.dhground.DhGroundTile.size(t), tx = Math.floorDiv(x, size), tz = Math.floorDiv(z, size);
+				var tile = have.get(com.yourname.radaraddon.dhground.DhGroundTile.key(t, tx, tz));
+				if (tile == null || tile.colours == null) continue;
+				int side = com.yourname.radaraddon.dhground.DhGroundColours.SIDE;
+				int si = Math.min(side - 1, (int) Math.floor((x + 0.5 - tx * (double) tile.size()) * com.yourname.radaraddon.dhground.DhGroundColours.SUB / tile.cell())), sj = Math.min(side - 1, (int) Math.floor((z + 0.5 - tz * (double) tile.size()) * com.yourname.radaraddon.dhground.DhGroundColours.SUB / tile.cell()));
+				byte code = tile.colours[si * side + sj];
+				// (a check of the sample's orientation: the tile's own height there, and with si and sj swapped)
+				int sub = com.yourname.radaraddon.dhground.DhGroundColours.SUB;
+				String hh = String.format("[h%.0f,sw%.0f]", com.yourname.radaraddon.dhground.DhGroundColours.height(tile, (si + 0.5) / sub, (sj + 0.5) / sub), com.yourname.radaraddon.dhground.DhGroundColours.height(tile, (sj + 0.5) / sub, (si + 0.5) / sub));
+				// (truth5 on: the sample's truth, when the server read one: the woods, or the top block's map colour)
+				int tr = truthAt(tile, si * side + sj);
+				if (tr != 0 && com.yourname.radaraddon.dhground.DhGroundColours.height(tile, (si + 0.5) / com.yourname.radaraddon.dhground.DhGroundColours.SUB, (sj + 0.5) / com.yourname.radaraddon.dhground.DhGroundColours.SUB) >= tile.sea) {
+					if ((tr & 0x02000000) != 0) return "t" + t + hh + "+truth LEAVES";
+					int r = tr >> 16 & 255, g = tr >> 8 & 255, b = tr & 255;
+					String m = r > 200 && g > 200 && b > 200 ? "SNOW" : b > r + 60 && b > g + 60 ? (r < 100 ? "WATER" : "ICE") : r > 190 && g > 180 && b < 190 ? "SAND" : Math.abs(r - g) < 24 && Math.abs(g - b) < 24 ? "STONE" : g >= r && g >= b ? "GRASS" : "GROUNDBROWN";
+					return "t" + t + hh + "+truth " + m;
+				}
+				int kind = com.yourname.radaraddon.dhground.DhGroundColours.kind(code), pal = com.yourname.radaraddon.dhground.DhGroundColours.palette(code);
+				// (coordinator 11-24: water is the shape, the tile's height under its sea, not the kind; the kind's 4..7 are water
+				// by depth band; ice only the client's shading of water where the biome snows at the sea)
+				double hs = com.yourname.radaraddon.dhground.DhGroundColours.height(tile, (si + 0.5) / sub, (sj + 0.5) / sub);
+				String m;
+				if (hs < tile.sea || kind >= com.yourname.radaraddon.dhground.DhGroundColours.WATER)
+					m = Boolean.getBoolean("fm.meshice") && here.coldEnoughToSnow(new net.minecraft.core.BlockPos(x, sea, z)) ? "ICE" : "WATER";
+				else m = switch (kind) {
+					case com.yourname.radaraddon.dhground.DhGroundColours.SAND -> "SAND";
+					case com.yourname.radaraddon.dhground.DhGroundColours.SNOW -> "SNOW";
+					case com.yourname.radaraddon.dhground.DhGroundColours.STONE -> "STONE";
+					default -> com.yourname.radaraddon.dhground.client.DhGroundLook.of(reg, pal < tile.palette.length ? tile.palette[pal] : -1).material;
+				};
+				return "t" + t + hh + " " + m;
+			}
+		} catch (Throwable ignored) {
+			// no such tile, or an older mesh
+		}
+		return null;
+	}
+	private static final java.util.Set<String> BARE = java.util.Set.of("stone", "andesite", "granite", "diorite", "deepslate", "calcite", "gravel", "tuff", "cobblestone", "mossy_cobblestone", "dripstone_block");
+
+	/**
+	 * Bare stone (user 11-24: "the bare rock is white too"): in the chunks about the player, every 4 blocks out to 120, the
+	 * columns whose real top is bare stone (stone, andesite, granite, diorite, deepslate, calcite, gravel, tuff, ...), at most 40
+	 * spread over them; each with its biome, the real slope (the largest top difference to the columns 4 blocks off), and what
+	 * the mesh draws there (kind, material, and the base colour DhGroundLook gives the vertex, before light and air).
+	 */
+	private static void stones(Minecraft mc) {
+		java.util.List<int[]> found = new java.util.ArrayList<>();
+		int px = mc.player.getBlockX(), pz = mc.player.getBlockZ();
+		for (int dx = -120; dx <= 120; dx += 4) for (int dz = -120; dz <= 120; dz += 4) {
+			int x = px + dx, z = pz + dz;
+			if (!mc.level.hasChunk(x >> 4, z >> 4) || mc.level.getChunk(x >> 4, z >> 4).isEmpty()) continue;
+			int top = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
+			var bp = new net.minecraft.core.BlockPos(x, top, z);
+			String b = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(bp).getBlock()).getPath();
+			if (BARE.contains(b) && !mc.level.getBlockState(bp.above()).is(net.minecraft.world.level.block.Blocks.SNOW)) found.add(new int[] {x, z});
+		}
+		say(String.format("STONES %d bare-stone tops in the chunks about %d %d (every 4 blocks)", found.size(), px, pz));
+		int step = Math.max(1, found.size() / 40);
+		java.util.List<int[]> pick = new java.util.ArrayList<>();
+		for (int i = 0; i < found.size() && pick.size() < 40; i += step) pick.add(found.get(i));
+		truthAt(mc, "STONE", pt -> pick.forEach(pt));
+	}
+
+	/** From the peak down: four lines (+x, -x, +z, -z) every 8 blocks out to 120, each point's real top against the drawn look (SLOPE lines, as TRUTH). */
+	private static void slope(Minecraft mc) {
+		truthAt(mc, "SLOPE", (pt) -> {
+			for (int[] dir : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) for (int r = 0; r <= 120; r += 8) pt.accept(new int[] {peakX + dir[0] * r, peakZ + dir[1] * r});
+		});
+	}
+
+	private static void truth(Minecraft mc) {
+		int px = mc.player.getBlockX(), pz = mc.player.getBlockZ();
+		truthAt(mc, "TRUTH", (pt) -> {
+			for (int dx = -120; dx <= 120; dx += 24) for (int dz = -120; dz <= 120; dz += 24) pt.accept(new int[] {px + dx, pz + dz});
+		});
+	}
+
+	/** The real top's kind at (x, top, z) in a level: {block, kind} (water, ice, snow, sand, green, stone). */
+	static String[] kindOf(net.minecraft.world.level.BlockGetter lv, int x, int top, int z) {
+		net.minecraft.core.BlockPos tp = new net.minecraft.core.BlockPos(x, top, z);
+		var st = lv.getBlockState(tp);
+		var above = lv.getBlockState(tp.above());
+		String block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath();
+		String real;
+		if (!st.getFluidState().isEmpty()) real = "water";
+		else if (block.contains("ice")) real = "ice";
+		else if (above.is(net.minecraft.world.level.block.Blocks.SNOW) || block.contains("snow")) real = "snow";
+		else if (block.contains("sand") || block.equals("gravel")) real = "sand";
+		else if (st.is(net.minecraft.tags.BlockTags.LEAVES) || st.is(net.minecraft.tags.BlockTags.LOGS) || block.contains("grass") || block.contains("dirt") || block.contains("podzol") || block.contains("moss") || block.contains("mycelium") || block.contains("mud")) real = "green";
+		else real = "stone";
+		return new String[] {block, real};
+	}
+
+	/**
+	 * Away from the loaded chunks (truth5, Fable 11-24): points on rings 300 to 900 blocks about the player (8 ways, every 100)
+	 * whose chunks the client has not: first what the mesh draws there (the client's tiles), then, all drawn ones taken, the real
+	 * top from the server (the chunk loaded or made there: after, so that it cannot have fed the mesh's truth). FAR lines.
+	 */
+	private static void farTruth(Minecraft mc) {
+		try {
+			var srv = mc.getSingleplayerServer();
+			var lvl = srv.overworld();
+			var gen = lvl.getChunkSource().getGenerator();
+			var rs = lvl.getChunkSource().randomState();
+			net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> reg = lvl.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
+			int sea = mc.level.getSeaLevel(), px = mc.player.getBlockX(), pz = mc.player.getBlockZ();
+			java.util.List<Object[]> drawn = new java.util.ArrayList<>();
+			for (int r = 300; r <= 900; r += 100) for (int a = 0; a < 360; a += 45) {
+				int x = px + (int) Math.round(r * Math.cos(Math.toRadians(a))), z = pz + (int) Math.round(r * Math.sin(Math.toRadians(a)));
+				if (mc.level.hasChunk(x >> 4, z >> 4) && !mc.level.getChunk(x >> 4, z >> 4).isEmpty()) continue;
+				var bh = lvl.getBiome(new net.minecraft.core.BlockPos(x, gen.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, lvl, rs) + 1, z));
+				String t = tileKind(mc, reg, x, z, sea, bh.value());
+				drawn.add(new Object[] {x, z, t, String.valueOf(reg.getKey(bh.value()))});
+			}
+			int n = 0, agree = 0;
+			java.util.Map<String, Integer> bad = new java.util.TreeMap<>();
+			for (Object[] d : drawn) {
+				int x = (Integer) d[0], z = (Integer) d[1];
+				String[] real = srv.submit(() -> {
+					var ch = lvl.getChunk(x >> 4, z >> 4);
+					int top = ch.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15);
+					String[] k = kindOf(lvl, x, top, z);
+					return new String[] {String.valueOf(top), k[0], k[1]};
+				}).join();
+				String t = (String) d[2];
+				String via = t == null ? "none" : t.substring(0, t.indexOf(' ')), mat = t == null ? "NONE" : t.substring(t.indexOf(' ') + 1);
+				String mesh = switch (mat) {
+					case "ICE" -> "ice";
+					case "WATER" -> "water";
+					case "SNOW" -> "snow";
+					case "SAND" -> "sand";
+					case "STONE", "TERRACOTTA" -> "stone";
+					case "NONE" -> "none";
+					default -> "green";
+				};
+				n++;
+				if (mesh.equals(real[2])) agree++;
+				else bad.merge(d[3] + " (real " + real[2] + ", drawn " + mesh + ")", 1, Integer::sum);
+				say(String.format("FAR %d %d top %s %s -> %s | drawn %s (%s, height 0, steep 0, base rgb 0,0,0, via %s, near -) | %s | real slope 0", x, z, real[0], real[1], real[2], mesh, mat, via, d[3]));
+			}
+			say(String.format("FAR agree %d of %d (%.0f%%); not agreeing: %s", agree, n, n == 0 ? 0 : 100.0 * agree / n, bad));
+		} catch (Throwable ex) {
+			say("FAR failed " + ex);
+		}
+	}
+
+	private static void truthAt(Minecraft mc, String tag, java.util.function.Consumer<java.util.function.Consumer<int[]>> points) {
+		try {
+			var srv = mc.getSingleplayerServer();
+			var lvl = srv.overworld();
+			var gen = lvl.getChunkSource().getGenerator();
+			var rs = lvl.getChunkSource().randomState();
+			net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> reg = lvl.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
+			int sea = mc.level.getSeaLevel();
+			int[] cnt = {0, 0};
+			java.util.Map<String, Integer> bad = new java.util.TreeMap<>();
+			points.accept(pt -> {
+				int x = pt[0], z = pt[1];
+				if (!mc.level.hasChunk(x >> 4, z >> 4) || mc.level.getChunk(x >> 4, z >> 4).isEmpty()) return;
+				int top = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
+				net.minecraft.core.BlockPos tp = new net.minecraft.core.BlockPos(x, top, z);
+				var st = mc.level.getBlockState(tp);
+				var above = mc.level.getBlockState(tp.above());
+				String block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath();
+				String real;
+				if (!st.getFluidState().isEmpty()) real = "water";
+				else if (block.contains("ice")) real = "ice";
+				else if (above.is(net.minecraft.world.level.block.Blocks.SNOW) || block.contains("snow")) real = "snow";
+				else if (block.contains("sand") || block.equals("gravel")) real = "sand";
+				else if (st.is(net.minecraft.tags.BlockTags.LEAVES) || st.is(net.minecraft.tags.BlockTags.LOGS) || block.contains("grass") || block.contains("dirt") || block.contains("podzol") || block.contains("moss") || block.contains("mycelium") || block.contains("mud")) real = "green";
+				else real = "stone";
+				// (the biome at the surface, not inside the hill: dripstone_caves there, truth3)
+				var bh = lvl.getBiome(new net.minecraft.core.BlockPos(x, gen.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, lvl, rs) + 1, z));
+				int id = reg.getId(bh.value());
+				String bname = String.valueOf(reg.getKey(bh.value()));
+				var look = com.yourname.radaraddon.dhground.client.DhGroundLook.of(reg, id);
+				int hgt = gen.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, lvl, rs), steep = 0;
+				for (int[] o : new int[][] {{16, 0}, {-16, 0}, {0, 16}, {0, -16}}) steep = Math.max(steep, Math.abs(gen.getBaseHeight(x + o[0], z + o[1], net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, lvl, rs) - hgt));
+				int[] nr = com.yourname.radaraddon.dhground.client.DhGroundLook.near(look, hgt, sea, steep, 16, false, x, z);
+				String mat = hgt < sea ? "WATER" : nr[2] == 0 ? look.material : com.yourname.radaraddon.dhground.client.DhGroundLook.NEAR_MATERIALS[nr[2]];
+				// (the mesh's sea ice, 1d091b1ad on, -Dfm.meshice=true: water where the biome snows at sea level)
+				boolean frozen = Boolean.getBoolean("fm.meshice") && hgt < sea && bh.value().coldEnoughToSnow(new net.minecraft.core.BlockPos(x, sea, z));
+				if (frozen) mat = "ICE";
+				String via = "rule", nearMat = mat;
+				String fromTile = tileKind(mc, reg, x, z, sea, bh.value());
+				if (fromTile != null) {
+					via = fromTile.substring(0, fromTile.indexOf(' '));
+					mat = fromTile.substring(fromTile.indexOf(' ') + 1);
+				}
+				String mesh = switch (mat) {
+					case "ICE" -> "ice";
+					case "WATER" -> "water";
+					case "SNOW" -> "snow";
+					case "SAND" -> "sand";
+					case "STONE", "TERRACOTTA" -> "stone";
+					default -> "green";
+				};
+				cnt[0]++;
+				if (mesh.equals(real)) cnt[1]++;
+				else bad.merge(bname + " (real " + real + ", drawn " + mesh + ")", 1, Integer::sum);
+				int rslope = 0;
+				for (int[] o : new int[][] {{4, 0}, {-4, 0}, {0, 4}, {0, -4}}) rslope = Math.max(rslope, Math.abs(mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x + o[0], z + o[1]) - 1 - top));
+				int rgb = hgt < sea ? nr[0] : nr[0];
+				say(String.format("%s %d %d top %d %s -> %s | drawn %s (%s, height %d, steep %d, base rgb %d,%d,%d, via %s, near %s) | %s | real slope %d", tag, x, z, top, block, real, mesh, mat, hgt, steep, rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, via, nearMat, bname, rslope));
+				if (!tag.equals("TRUTH")) SHOT_POINTS.add(new int[] {x, top, z});
+			});
+			say(String.format("%s agree %d of %d (%.0f%%); not agreeing: %s", tag, cnt[1], cnt[0], cnt[0] == 0 ? 0 : 100.0 * cnt[1] / cnt[0], bad));
+			if (!tag.equals("TRUTH")) return;
+			// the biomes in the h400 view
+			java.util.Map<String, Integer> seen = new java.util.TreeMap<>();
+			int all = 0;
+			for (int dist = 500; dist <= 20000; dist += 500) for (int a = -50; a <= 50; a += 10) {
+				double rad = Math.toRadians(a);
+				int x = (int) (X + dist * Math.cos(rad)), z = (int) (Z + dist * Math.sin(rad));
+				var b = gen.getBiomeSource().getNoiseBiome(x >> 2, Math.max(mc.level.getSeaLevel(), gen.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, lvl, rs)) >> 2, z >> 2, rs.sampler());
+				int id = reg.getId(b.value());
+				String k = reg.getKey(b.value()) + " -> " + com.yourname.radaraddon.dhground.client.DhGroundLook.of(reg, id).material;
+				if (String.valueOf(reg.getKey(b.value())).contains("cherry") && cherrySaid++ < 12) say(String.format("BIOMEAT %s %d %d (%d m ahead, %d degrees)", reg.getKey(b.value()), x, z, dist, a));
+				seen.merge(k, 1, Integer::sum);
+				all++;
+			}
+			final int total = all;
+			StringBuilder sb = new StringBuilder();
+			seen.entrySet().stream().sorted((p, q) -> q.getValue() - p.getValue()).forEach(e -> sb.append(String.format("%s %.1f%%; ", e.getKey(), 100.0 * e.getValue() / total)));
+			say("VIEWBIOMES h400 view (0.5..20 km ahead, +-50 degrees, at the surface, " + total + " samples): " + sb);
+		} catch (Throwable ex) {
+			say("TRUTH failed " + ex);
 		}
 	}
 
@@ -760,7 +1135,8 @@ public final class FmTest {
 				stage = 2;
 				pitch = 45;
 				stepAt = now;
-			} else if (stage == 2 && t > 1.0) {
+			} else if (stage == 2 && t > Double.parseDouble(System.getProperty("fm.turnwait", "1.0"))) {
+				// (-Dfm.turnwait: at a pack's ~1 fps the frame grabbed 1 s after the turn could still be the level one, seamfix 11-24)
 				shoot(mc, "down45");
 				stage = 3;
 				stepAt = now;
