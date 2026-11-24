@@ -108,6 +108,54 @@ public final class DhGroundColours {
 		return out;
 	}
 
+	/**
+	 * Fable 11-24 (stage timing: biomes 39 of 41 ms CPU a tile, about 135 us an ask): asked first at every fourth sample; a
+	 * 4 x 4 block whose corners agree and whose samples are all land or all water (`kinds`: a river or a shore inside it
+	 * shows) is that biome throughout; any other goes down to blocks of 2 x 2 as {@link #biomes(BiomeAt, SubBiomeAt)}.
+	 */
+	public static int[] biomes(BiomeAt ask, SubBiomeAt sub, int[] kinds) {
+		int l = SIDE + 1;
+		int[] known = new int[l * l], out = new int[SIDE * SIDE];
+		java.util.Arrays.fill(known, Integer.MIN_VALUE);
+		java.util.function.IntBinaryOperator get = (si, sj) -> {
+			int k = si * l + sj;
+			if (known[k] == Integer.MIN_VALUE) known[k] = ask.at(si, sj);
+			return known[k];
+		};
+		for (int a = 0; a < SIDE; a += 4) {
+			for (int b = 0; b < SIDE; b += 4) {
+				int c = get.applyAsInt(a, b);
+				boolean same = c == get.applyAsInt(a + 4, b) && c == get.applyAsInt(a, b + 4) && c == get.applyAsInt(a + 4, b + 4);
+				if (same && kinds != null) {
+					boolean wet = kinds[a * SIDE + b] >= WATER;
+					for (int i = a; i < a + 4 && same; i++) for (int j = b; j < b + 4; j++) if ((kinds[i * SIDE + j] >= WATER) != wet) {
+						same = false;
+						break;
+					}
+				}
+				if (same) {
+					for (int i = a; i < a + 4; i++) for (int j = b; j < b + 4; j++) out[i * SIDE + j] = c;
+					continue;
+				}
+				for (int si = a; si < a + 4; si += 2) {
+					for (int sj = b; sj < b + 4; sj += 2) {
+						int d = get.applyAsInt(si, sj);
+						out[si * SIDE + sj] = d;
+						if (d == get.applyAsInt(si + 2, sj) && d == get.applyAsInt(si, sj + 2) && d == get.applyAsInt(si + 2, sj + 2)) {
+							out[(si + 1) * SIDE + sj] = out[si * SIDE + sj + 1] = out[(si + 1) * SIDE + sj + 1] = d;
+						} else {
+							out[(si + 1) * SIDE + sj] = get.applyAsInt(si + 1, sj);
+							out[si * SIDE + sj + 1] = get.applyAsInt(si, sj + 1);
+							out[(si + 1) * SIDE + sj + 1] = get.applyAsInt(si + 1, sj + 1);
+							if (sub != null) for (int da = 0; da < 2; da++) for (int db = 0; db < 2; db++) out[(si + da) * SIDE + sj + db] = most(out[(si + da) * SIDE + sj + db], si + da, sj + db, sub);
+						}
+					}
+				}
+			}
+		}
+		return out;
+	}
+
 	private static int most(int middle, int si, int sj, SubBiomeAt sub) {
 		int[] v = {middle, sub.at(si, sj, 0), sub.at(si, sj, 1), sub.at(si, sj, 2), sub.at(si, sj, 3)};
 		int best = v[0], bestN = 0;

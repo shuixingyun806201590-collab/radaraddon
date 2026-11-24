@@ -320,6 +320,13 @@ public class Probe {
   // MAJBIOME (⑦): where corners differ, a sample is the most of its middle and quarters; blocks of one biome as before
   { int[] mb=DhGroundColours.biomes((si,sj)->si<16?1:2,(si,sj,kk)->si==14?2:(si<16?1:2)); int[] mu=DhGroundColours.biomes((si,sj)->5,(si,sj,kk)->9);
     boolean uni=true; for(int v:mu) if(v!=5) uni=false; System.out.println("MAJBIOME row14="+mb[14*32+3]+" row13="+mb[13*32+3]+" uniform="+uni); }
+  // BIOMES4 (Fable 11-24): asked every fourth sample first; one biome all land: 81 asks; a river (water) across a block of
+  // like corners still asked through; a straight edge exact
+  int[] b4k=new int[1]; int[] land=new int[1024]; int[] b4one=DhGroundColours.biomes((si,sj)->{b4k[0]++; return 3;}, null, land); int b4oneAsks=b4k[0];
+  int[] riv=new int[1024]; for(int si=0;si<32;si++) for(int sj=0;sj<32;sj++) if(si==6) riv[si*32+sj]=DhGroundColours.WATER;
+  int[] b4r=DhGroundColours.biomes((si,sj)->si==6?8:3, null, riv); int rivWrong=0; for(int sj=0;sj<32;sj++) if(b4r[6*32+sj]!=8) rivWrong++;
+  b4k[0]=0; int[] b4l=DhGroundColours.biomes((si,sj)->{b4k[0]++; return si+2*sj<41?7:9;}, null, land); int b4Wrong=0; for(int si=0;si<32;si++) for(int sj=0;sj<32;sj++) if(b4l[si*32+sj]!=(si+2*sj<41?7:9)) b4Wrong++;
+  System.out.println("BIOMES4 oneAsks="+b4oneAsks+" river="+rivWrong+" line="+b4Wrong+" lineAsks="+b4k[0]);
   System.out.println("BIOMES wrong="+bWrong+" asks="+lineAsks+" one="+allOne+" oneAsks="+oneAsks+" allWrong="+allWrong);
   boolean threw=false; try{ new DhGroundTile(0,0,(short)0,(short)0,new short[99],new short[64]); }catch(IllegalArgumentException e){ threw=true; }
   System.out.println("SHAPE threw="+threw);
@@ -327,6 +334,7 @@ public class Probe {
 """
 
 MUTATIONS = [
+    ("a river inside a block of like corners not looked at", "if ((kinds[i * SIDE + j] >= WATER) != wet) {", "if (false) {", "DhGroundColours", "BIOMES4"),
     ("truth goes back to the rules", "if (was[i] == 0 && fresh[i] != 0) {", "if (fresh[i] != was[i]) {", "DhGroundTruthCache", "TRUTHCACHE"),
     ("pushes not limited", "int n = (int) Math.min(tokens, waiting.size());", "int n = waiting.size();", "DhGroundTruthCache", "TRUTHCACHE"),
     ("the nearest trimmed first", "(a, b) -> Double.compare(far[b], far[a])", "(a, b) -> Double.compare(far[a], far[b])", "DhGroundTruthCache", "TRUTHCACHE"),
@@ -459,6 +467,7 @@ def verdicts(out):
         "COVER": f("COVER", "bare") == "0" and int(f("COVER", "looked") or 0) > 10000 and f("COVER", "settled") == "true",
         "MAJORITY": f("MAJORITY", "bad") == "0" and int(f("MAJORITY", "mixed") or 0) > 4,
         "MAJBIOME": f("MAJBIOME", "uniform") == "true" and f("MAJBIOME", "row13") == "1" and f("MAJBIOME", "row14") == "2",
+        "BIOMES4": f("BIOMES4", "oneAsks") == "81" and f("BIOMES4", "river") == "0" and f("BIOMES4", "line") == "0" and int(f("BIOMES4", "lineAsks") or 9999) < 400,
         "BIOMES": f("BIOMES", "wrong") == "0" and f("BIOMES", "allWrong") == "0" and f("BIOMES", "one") == "true" and f("BIOMES", "oneAsks") == "289" and int(f("BIOMES", "asks") or 9999) < 500,
         "COLOURS": f("COLOURS", "code") == "27,6" and f("COLOURS", "mid") == "65.5,66.0" and f("COLOURS", "torus") == "true" and f("COLOURS", "uv") == "1.0039" and f("COLOURS", "kinds") == "6,1,0,3,0,0",
         "RINGS": f("RINGS", "twice") == "0" and f("RINGS", "over") == "0" and f("RINGS", "holes") == "0" and f("RINGS", "multi") == "0" and f("RINGS", "nearCoarse") == "0" and num("RINGS", "verts") <= 300000 and f("RINGS", "none") == "0" and f("RINGS", "top") == "8" and num("RINGS", "reach") >= 64000,
@@ -506,6 +515,7 @@ if out is not None:
         "COVER": "FAR-MESH (Fable 11-23): flying on and back, tiles and tier buffers late: no place on screen ever goes bare; stopped, exactly the wanted tiles drawn",
         "MAJORITY": "FAR-MESH colour (Fable 11-23): a sample is the most of its 2 x 2 sub-samples (water or land along a diagonal shore; a tie by the middle)",
         "MAJBIOME": "PL-025 ⑦: where biomes meet a sample is the most of its middle and quarters; blocks of one biome untouched",
+        "BIOMES4": "FAR-MESH biomes from every fourth sample (Fable 11-24, 135 us an ask): 81 asks where it is one biome on land; a river across a block of like corners still asked through; a straight edge exact",
         "BIOMES": "FAR-MESH biomes adaptive (Fable 11-23): exact along a biome edge and where every sample differs; 289 asks, not 1024, where it is all one biome",
         "COLOURS": "FAR-MESH colour: codes there and back; heights as the mesh draws them (corners, its two triangles); deep water, shore sand, ground, cliff stone, no snow from height alone; tiles' texture blocks aligned and never shared within 16 tiles",
         "RINGS": "FAR-MESH: rings of 48 cells about the camera (from tier 0, 1, 2) out past 64 km: no tile twice or in another, every place covered once, the finest drawn tier under the camera; at most 300 000 surface vertices (skirts only where a ring ends)",

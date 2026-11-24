@@ -154,7 +154,7 @@ public final class DhGroundMaker {
 			double fx = si + 0.25 + 0.5 * (k & 1), fz = sj + 0.25 + 0.5 * (k >> 1);
 			return biomeAt(t, quarts, x0 + fx * step, z0 + fz * step, fx / DhGroundColours.SUB, fz / DhGroundColours.SUB, SUB_ASKS);
 		};
-		int[] ids = DhGroundColours.biomes(at, sub);
+		int[] ids = DhGroundColours.biomes(at, sub, kinds);
 		long c2 = cpu();
 		STAGE[2].addAndGet(c2 - c1);
 		// (Fable 11-24: per biome once a tile: its tags, and from what height it can snow (vanilla: base temperature falling 0.05
