@@ -160,7 +160,8 @@ public final class DhGroundMaker {
 			return biomeAt(t, quarts, x0 + fx * step, z0 + fz * step, fx / DhGroundColours.SUB, fz / DhGroundColours.SUB, SUB_ASKS);
 		};
 		// (every fourth sample first: Fable 11-24, a coarser edge, kept as a comparison only: meshBiomeLattice4, off)
-		int[] ids = DhGroundConfig.meshBiomeLattice4() ? DhGroundColours.biomes(at, sub, kinds) : DhGroundColours.biomes(at, sub);
+		// (Fable 11-24, a: the coarse tiers' majority from the 3 x 3 samples about, no quarters asked; tier 2 up as ⑦ had it)
+		int[] ids = DhGroundConfig.meshBiomeLattice4() ? DhGroundColours.biomes(at, sub, kinds) : t.tier >= 2 ? DhGroundColours.biomesMajority(at) : DhGroundColours.biomes(at);
 		long c2 = cpu();
 		STAGE[2].addAndGet(c2 - c1);
 		// (Fable 11-24: per biome once a tile: its tags, and from what height it can snow (vanilla: base temperature falling 0.05

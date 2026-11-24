@@ -156,6 +156,64 @@ public final class DhGroundColours {
 		return out;
 	}
 
+	/**
+	 * Fable 11-24 (stage timing: the quarters' majority of ⑦ was 1807 of 2476 asks a tile): the same downsampling from what is
+	 * asked already: where a block's corners differ, each of its samples the biome most of the 3 x 3 samples about it are (a
+	 * tie: its own); about a tile's edge the next tile's samples asked (their places, no seam). No quarters asked. Water and
+	 * land are the shape's, not this.
+	 */
+	public static int[] biomesMajority(BiomeAt ask) {
+		int half = SIDE / 2, l = half + 1;
+		int[] corner = new int[l * l], out = new int[SIDE * SIDE];
+		boolean[] mixed = new boolean[SIDE * SIDE];
+		for (int a = 0; a < l; a++) for (int b = 0; b < l; b++) corner[a * l + b] = ask.at(2 * a, 2 * b);
+		for (int a = 0; a < half; a++) {
+			for (int b = 0; b < half; b++) {
+				int c = corner[a * l + b], si = 2 * a, sj = 2 * b;
+				out[si * SIDE + sj] = c;
+				if (c == corner[(a + 1) * l + b] && c == corner[a * l + b + 1] && c == corner[(a + 1) * l + b + 1]) {
+					out[(si + 1) * SIDE + sj] = out[si * SIDE + sj + 1] = out[(si + 1) * SIDE + sj + 1] = c;
+				} else {
+					out[(si + 1) * SIDE + sj] = ask.at(si + 1, sj);
+					out[si * SIDE + sj + 1] = ask.at(si, sj + 1);
+					out[(si + 1) * SIDE + sj + 1] = ask.at(si + 1, sj + 1);
+					mixed[si * SIDE + sj] = mixed[(si + 1) * SIDE + sj] = mixed[si * SIDE + sj + 1] = mixed[(si + 1) * SIDE + sj + 1] = true;
+				}
+			}
+		}
+		java.util.HashMap<Integer, Integer> outside = new java.util.HashMap<>();
+		int[] res = out.clone(), v = new int[9];
+		for (int si = 0; si < SIDE; si++) {
+			for (int sj = 0; sj < SIDE; sj++) {
+				if (!mixed[si * SIDE + sj]) continue;
+				int n = 0;
+				v[n++] = out[si * SIDE + sj];
+				for (int da = -1; da <= 1; da++) for (int db = -1; db <= 1; db++) {
+					if (da == 0 && db == 0) continue;
+					int a = si + da, b = sj + db;
+					if (a >= 0 && b >= 0 && a < SIDE && b < SIDE) v[n++] = out[a * SIDE + b];
+					else {
+						int key = (a + 1) * (SIDE + 2) + b + 1;
+						Integer had = outside.get(key);
+						if (had == null) outside.put(key, had = ask.at(a, b));
+						v[n++] = had;
+					}
+				}
+				int best = v[0], bestN = 0;
+				for (int i = 0; i < n; i++) {
+					int c = 0;
+					for (int j = 0; j < n; j++) if (v[j] == v[i]) c++;
+					if (c > bestN) {
+						bestN = c;
+						best = v[i];
+					}
+				}
+				res[si * SIDE + sj] = best;
+			}
+		}
+		return res;
+	}
+
 	private static int most(int middle, int si, int sj, SubBiomeAt sub) {
 		int[] v = {middle, sub.at(si, sj, 0), sub.at(si, sj, 1), sub.at(si, sj, 2), sub.at(si, sj, 3)};
 		int best = v[0], bestN = 0;
