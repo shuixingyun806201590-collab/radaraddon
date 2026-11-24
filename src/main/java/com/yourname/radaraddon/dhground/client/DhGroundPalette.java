@@ -13,6 +13,8 @@ final class DhGroundPalette {
 	static final int DEEP_SEA = rgb(30, 62, 110), SHALLOW_SEA = rgb(56, 104, 150), GRASS = rgb(96, 112, 72), FOREST = rgb(62, 82, 58),
 		SAND = rgb(186, 172, 138), SNOW = rgb(236, 240, 246), STONE = rgb(120, 116, 110);
 	static final int BRIGHT = 92;
+	/** Sea ice (frozen ocean / river), a little under the snow. */
+	static final int ICE = rgb(176, 196, 212);
 	/** How much of a biome's own ground colour is kept under the table's grass / forest (its hue still tells deserts, swamps). */
 	static final double BIOME_KEPT = 0.35;
 

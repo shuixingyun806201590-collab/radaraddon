@@ -152,7 +152,8 @@ public final class DhGroundMeshColours {
 					case DhGroundColours.GROUND -> rgb = art ? DhGroundPalette.ground(look) : look.lift > 0 ? DhGroundLook.scale(look.rgb, 85) : look.rgb;
 					default -> rgb = BED[band];
 				}
-				int water = art ? DhGroundPalette.water(depth[si * side + sj]) : DhGroundLook.water(look, band * 8 + 4);
+				// (11-24 truth check: frozen seas and rivers are ice in the world, drawn as open water: where the biome snows at the sea, ice)
+				int water = art && look.snowFrom <= t.sea + 1 ? DhGroundPalette.ICE : art ? DhGroundPalette.water(depth[si * side + sj]) : DhGroundLook.water(look, band * 8 + 4);
 				// (flecks, a few per cent lighter or darker by the sample's place in the world)
 				int wx = (int) Math.floor(wx0 + si * sample), wz = (int) Math.floor(wz0 + sj * sample);
 				rgb = DhGroundLook.scale(rgb, (int) Math.round(100 + 6 * DhGroundMeshMath.hash(wx, wz)));
