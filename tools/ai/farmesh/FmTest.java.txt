@@ -386,14 +386,29 @@ public final class FmTest {
 				next = true;
 			}
 			case "fill" -> {
+				// (coordinator 11-24: on the ground, the top block itself, so that the truth reads the fill) white concrete at
+				// (X..X+29, Z+60..Z+89) and red wool at X+40..X+69, each column's top block replaced (water's too)
 				var srv = mc.getSingleplayerServer();
-				int x0 = (int) X, z0 = (int) Z + 60, y0 = 100;
-				String a = String.format("fill %d %d %d %d %d %d minecraft:white_concrete", x0, y0, z0, x0 + 29, y0, z0 + 29), b = String.format("fill %d %d %d %d %d %d minecraft:red_wool", x0 + 40, y0, z0, x0 + 69, y0, z0 + 29);
-				srv.execute(() -> {
-					srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), a);
-					srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), b);
-				});
-				say("FILL " + a + "; " + b);
+				int x0 = (int) X, z0 = (int) Z + 60;
+				int[] made = new int[3];
+				srv.submit(() -> {
+					var lvl = srv.overworld();
+					for (int x = x0; x < x0 + 70; x++) {
+						if (x >= x0 + 30 && x < x0 + 40) continue;
+						var st = x < x0 + 30 ? net.minecraft.world.level.block.Blocks.WHITE_CONCRETE.defaultBlockState() : net.minecraft.world.level.block.Blocks.RED_WOOL.defaultBlockState();
+						for (int z = z0; z < z0 + 30; z++) {
+							var ch = lvl.getChunk(x >> 4, z >> 4);
+							int top = ch.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15);
+							var at = new net.minecraft.core.BlockPos(x, top, z);
+							lvl.setBlock(at.above(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+							lvl.setBlock(at, st, 2);
+							made[0]++;
+							made[1] = Math.min(made[1] == 0 ? 9999 : made[1], top);
+							made[2] = Math.max(made[2], top);
+						}
+					}
+				}).join();
+				say(String.format("FILL on the ground: %d columns (white concrete x %d..%d, red wool x %d..%d, z %d..%d), tops %d..%d", made[0], x0, x0 + 29, x0 + 40, x0 + 69, z0, z0 + 29, made[1], made[2]));
 				next = true;
 			}
 			case "cam" -> {
