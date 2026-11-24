@@ -49,5 +49,6 @@
 3. **DH 深度不在场景深度里**：Iris 1.8.0 带 DH 兼容，DH 写自己的深度（`pipeline.getDHCompat().getDepthTex()`，DEPTH32F，台架 tex 77–82）。只看场景深度会把 DH 地形当天空涂掉（右三分之一）；两者都为远处才是真天空（中三分之一黄/洋红分界与 DH 地形吻合）。未装 DH 时 `getDHCompat` 不在 → 只用场景深度。
 4. **GUI / GL 错误**：开关聊天后 aftergui 截图不黑（dark 0%）；KHR_debug 同步输出开着，光影开着全程 glGetError 0、debug 错误 0；shadow pass 中未触发（计数 0）。关光影后出现 `GL_INVALID_OPERATION in glBindFramebuffer(non-gen name)`（每次 30 条上限），此时 spike 不画任何东西；疑为 DH 仍绑已销毁的 Iris DH 帧缓冲（未证实，留 B 卡复核：去掉 spike 只留 debug 回调对照）。
 5. **新发现（影响 B 的观感）**：BSL 的体积云只在颜色里、不写深度 → 天空像素补画会盖掉云（图中云被色块盖住）。B 需定：网格只画在云下（按天空色差混合）或接受盖云；另外原版与 DH 之间的低空空洞（中三分之一底部洋红）会被网格补上，这是想要的。
-6. 关光影时 spike 不画，网格画面不变（四格右下）。
+6. **未解释**：h100 下俯 45° 那张整条带都被涂（场景与 DH 深度都判为远处），画面里也看不到原版方块，疑为该帧脚下区块未画（台架飞行起步时）；B 卡验收加一张悬停下俯图复核，不当成结论。
+7. 关光影时 spike 不画，网格画面不变（四格右下）。
 **建议 B 的做法**：AFTER_WEATHER 拷场景深度；AFTER_LEVEL 在自有 FBO 用现有 far_mesh 画网格（自有深度），再全屏合成到主 RT：仅当场景深度与 DH 深度都为远处才写；全程存取 FBO/程序/纹理/视口，不绑 0、不 resize；shadow pass 早退；`meshWithShaders=off|after` 默认 off。
