@@ -23,7 +23,7 @@ public final class TankGunTestClient {
 
 	@SubscribeEvent
 	public static void onTick(TickEvent.ClientTickEvent e) {
-		if (!TankGunTest.ON || e.phase != TickEvent.Phase.END) return;
+		if (!(TankGunTest.ON || TankGunSpeedTest.ON) || e.phase != TickEvent.Phase.END) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null && mc.screen != null) {
 			for (GuiEventListener l : mc.screen.children()) {

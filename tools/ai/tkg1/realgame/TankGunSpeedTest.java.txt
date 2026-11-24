@@ -1,0 +1,414 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.tankgun.TankApfsdsProjectile;
+import java.io.PrintWriter;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
+import rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlock;
+import rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity;
+import rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption;
+import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+import rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlock;
+import rbasamoyai.createbigcannons.cannons.big_cannons.IBigCannonBlockEntity;
+import rbasamoyai.createbigcannons.cannons.autocannon.AutocannonBlock;
+import rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.CannonMountPoint;
+import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
+import rbasamoyai.createbigcannons.munitions.big_cannon.BigCannonMunitionBlock;
+
+/**
+ * TKG-1 speed round (user 11-24 "出速肯定是要比其他cbc火炮要快得多的"; -Dtkg1.speed=true, with VS + KFF in mods/):
+ * A) CBC's fastest guns at their maximum safe load, muzzle speed measured: nethersteel + nethersteel screw breech + 8
+ *    powder charges in 8 chambers (stress 8 = its limit; CBC forbids mixing a cartridge with charges), the steel
+ *    autocannon at its longest (7 barrels), the steel quick-firing breech on a power-4 cartridge.
+ * B) The tank round at its new speed in six lanes, a target 150 blocks out in five of them (between two tick positions):
+ *    obsidian wall 1 thick, bottom smooth-stone slab (y 2..2.5: the round, launched at 2.5, is ~0.03 low by then), a glass-pane wall, an iron golem
+ *    (no AI; a zombie burns in daylight and spoils the hurt count), a plank wall made into a VS ship; lane 0
+ *    flies free (speed, drop at 200 / 400 / 800). A target counts as hit when its block is gone / changed, the zombie
+ *    was hurt, the ship lost blocks, or the round stopped within 3 blocks of it or lost >10 % speed crossing it.
+ * Log: tkg1-speed.log, lines [TKG1S]. VS is reached by reflection only (no compile-time dependency).
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class TankGunSpeedTest {
+	static final boolean ON = Boolean.getBoolean("tkg1.speed");
+	private static final int START = 60;
+	private static final double WALL = 150.0;
+	private static int tick = -1;
+	private static PrintWriter out;
+	private static final List<String> VERDICTS = new ArrayList<>();
+	private static int checks, fails;
+	private static final Map<String, BlockPos> MOUNTS = new LinkedHashMap<>();
+	private static final Map<String, Integer> LANE_Z = new LinkedHashMap<>();
+	private static final Map<String, Double> SPEED = new LinkedHashMap<>();
+	// per round: lane, x0, y0, prev x, prev y, prev speed, speed before wall, speed after wall, removal x, drops 200/400/800
+	private static final Map<UUID, String> LANE = new LinkedHashMap<>();
+	private static final Map<UUID, double[]> F = new LinkedHashMap<>();
+	private static final Map<String, String> RESULT = new LinkedHashMap<>();
+	private static final Map<String, BlockState> TARGET_BEFORE = new LinkedHashMap<>();
+	private static net.minecraft.world.entity.LivingEntity zombie;
+	private static float zombieHurt;
+	private static Object ship;
+	private static int shipBlocksBefore = -1;
+	private static String vsNote = "";
+
+	private static void say(String s) {
+		String line = "[TKG1S] t=" + (tick - START) + " " + s;
+		System.out.println(line);
+		if (out != null) { out.println(line); out.flush(); }
+	}
+
+	private static void verdict(boolean ok, String what) {
+		checks++;
+		if (!ok) fails++;
+		VERDICTS.add((ok ? "PASS " : "FAIL ") + what);
+		say((ok ? "PASS " : "FAIL ") + what);
+	}
+
+	private static String laneOfZ(double z) {
+		for (Map.Entry<String, Integer> e : LANE_Z.entrySet()) if (Math.abs(z - (e.getValue() + 0.5)) < 1.5) return e.getKey();
+		return "?";
+	}
+
+	@SubscribeEvent
+	public static void onJoin(EntityJoinLevelEvent e) {
+		if (!ON || e.getLevel().isClientSide() || !(e.getEntity() instanceof AbstractCannonProjectile p)) return;
+		String lane = laneOfZ(p.getZ());
+		LANE.put(p.getUUID(), lane);
+		double v = p.getDeltaMovement().length();
+		SPEED.putIfAbsent(lane, v);
+		F.put(p.getUUID(), new double[] {p.getX(), p.getY(), p.getX(), p.getY(), v, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN});
+		say(String.format(Locale.ROOT, "%s: %s joined at (%.2f, %.2f, %.2f), speed %.3f blocks/tick", lane,
+				ForgeRegistries.ENTITY_TYPES.getKey(p.getType()), p.getX(), p.getY(), p.getZ(), v));
+	}
+
+	@SubscribeEvent
+	public static void onLeave(EntityLeaveLevelEvent e) {
+		if (!ON || e.getLevel().isClientSide() || tick < 0 || !(e.getEntity() instanceof AbstractCannonProjectile p)) return;
+		double[] f = F.get(p.getUUID());
+		if (f == null) return;
+		if (Double.isNaN(f[7])) f[7] = p.getX();
+		say(String.format(Locale.ROOT, "%s: round left at (%.1f, %.1f, %.1f), reason %s", LANE.get(p.getUUID()), p.getX(), p.getY(), p.getZ(), p.getRemovalReason()));
+	}
+
+	@SubscribeEvent
+	public static void onHurt(LivingHurtEvent e) {
+		if (ON && e.getEntity() == zombie && !e.getSource().is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) {
+			zombieHurt += e.getAmount();
+			say("zombie hurt " + e.getAmount() + " by " + e.getSource().getMsgId());
+		}
+	}
+
+	@SubscribeEvent
+	public static void onServerTick(TickEvent.ServerTickEvent e) {
+		if (!ON || e.phase != TickEvent.Phase.END) return;
+		MinecraftServer server = e.getServer();
+		if (server.getPlayerList().getPlayers().isEmpty()) return;
+		tick++;
+		try {
+			if (out == null) out = new PrintWriter(Files.newBufferedWriter(Path.of("tkg1-speed.log")));
+			run(server, server.overworld());
+		} catch (Throwable t) {
+			say("driver error: " + t);
+			t.printStackTrace();
+			finish();
+		}
+	}
+
+	private static Block cbc(String id) {
+		return ForgeRegistries.BLOCKS.getValue(new ResourceLocation("createbigcannons", id));
+	}
+
+	private static void put(ServerLevel level, BlockPos p, BlockState s) {
+		level.setBlock(p, s, 3);
+		if (s.getBlock() instanceof BigCannonBlock) BigCannonBlock.onPlace(level, p);   // TK-013: building by code
+		if (s.getBlock() instanceof AutocannonBlock) AutocannonBlock.onPlace(level, p);
+	}
+
+	private static BlockState facing(Block b, Direction d) {
+		return b.defaultBlockState().setValue(BlockStateProperties.FACING, d);
+	}
+
+	private static void run(MinecraftServer server, ServerLevel level) throws Exception {
+		int t = tick - START;
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			if (p.gameMode.getGameModeForPlayer() != GameType.SPECTATOR) p.setGameMode(GameType.SPECTATOR);
+			p.teleportTo(level, -6, 8, 50, -90, 20);
+		}
+		track(level);
+		if (t < 0) return;
+		if (t == 0) build(level);
+		if (t == 20) for (String n : MOUNTS.keySet()) redstone(level, n, false, true);
+		if (t == 30) for (String n : MOUNTS.keySet()) say(n + " assembled: " + (poce(level, n) != null) + assemblyError(level, n));
+		if (t == 40) { targets(level); load(level); }
+		if (t == 44) shipCount(level, true);
+		if (t == 45) for (String n : MOUNTS.keySet()) redstone(level, n, true, true);
+		if (t == 50) for (String n : MOUNTS.keySet()) if (!n.contains("autocannon")) redstone(level, n, true, false);
+		if (t == 100) redstone(level, "C-steel-autocannon-7", true, false);
+		if (t == 120) { shipCount(level, false); judge(level); }
+		if (t == 125) finish();
+	}
+
+	private static void build(ServerLevel level) {
+		Direction d = Direction.EAST;
+		Block mount = cbc("cannon_mount");
+		String[] tank = {"T-free", "T-obsidian", "T-slab", "T-pane", "T-golem", "T-vsship"};
+		for (int i = 0; i < tank.length; i++) LANE_Z.put(tank[i], 36 + 4 * i);
+		LANE_Z.put("C-nethersteel-8charges", 64);
+		LANE_Z.put("C-steel-autocannon-7", 68);
+		LANE_Z.put("C-steel-qf-cartridge4", 72);
+		LANE_Z.put("C-nethersteel-empty", 76);   // the same gun, not preloaded: does it assemble at all
+		for (Map.Entry<String, Integer> e : LANE_Z.entrySet()) {
+			String n = e.getKey();
+			BlockPos m = new BlockPos(0, 0, e.getValue());
+			level.setBlock(m, mount.defaultBlockState().setValue(CannonMountBlock.HORIZONTAL_FACING, d), 3);
+			MOUNTS.put(n, m);
+			BlockPos a = m.above(2);
+			if (n.startsWith("T-")) {
+				put(level, a.relative(d.getOpposite()), facing(RadarAddonMod.TANK_GUN_BREECH_BLOCK.get(), d));
+				for (int i = 0; i < 4; i++) put(level, a.relative(d, i), facing(RadarAddonMod.TANK_GUN_BARREL_BLOCK.get(), d));
+			} else if (n.startsWith("C-nethersteel")) {   // breech + 8 chambers + 4 barrels
+				put(level, a.relative(d.getOpposite()), facing(cbc("nethersteel_screw_breech"), d.getOpposite())   // a screw breech faces away from the bore (run s3: facing the bore = "one opening and one closed end")
+						
+						.setValue(rbasamoyai.createbigcannons.cannons.big_cannons.breeches.screw_breech.ScrewBreechBlock.OPEN,
+								rbasamoyai.createbigcannons.cannons.big_cannons.cannon_end.BigCannonEnd.CLOSED));
+				for (int i = 0; i < 8; i++) put(level, a.relative(d, i), facing(cbc("nethersteel_cannon_chamber"), d));
+				for (int i = 8; i < 12; i++) put(level, a.relative(d, i), facing(cbc("nethersteel_cannon_barrel"), d));
+			} else if (n.startsWith("C-steel-autocannon")) {
+				put(level, a.relative(d.getOpposite()), facing(cbc("steel_autocannon_breech"), d));
+				for (int i = 0; i < 7; i++) put(level, a.relative(d, i), facing(cbc("steel_autocannon_barrel"), d));
+			} else {
+				put(level, a.relative(d.getOpposite()), facing(cbc("steel_quickfiring_breech"), d));
+				put(level, a, facing(cbc("steel_cannon_chamber"), d));
+				for (int i = 1; i < 4; i++) put(level, a.relative(d, i), facing(cbc("steel_cannon_barrel"), d));
+			}
+		}
+		// the nethersteel gun is loaded before assembly, as by hand: 8 charges in the chambers, the AP shot in the first barrel
+		BlockPos a = MOUNTS.get("C-nethersteel-8charges").above(2);
+		for (int i = 0; i < 9; i++) {
+			BlockPos p = a.relative(d, i);
+			Block mb = i < 8 ? cbc("powder_charge") : cbc("ap_shot");
+			if (level.getBlockEntity(p) instanceof IBigCannonBlockEntity cbe && mb instanceof BigCannonMunitionBlock mun)
+				cbe.cannonBehavior().loadBlock(mun.getHandloadingInfo(new ItemStack(mb.asItem()), p, d));
+		}
+		for (int i = -1; i < 12; i++) {
+			BlockPos p = a.relative(d, i);
+			say("nethersteel gun " + i + ": " + level.getBlockState(p) + " " + level.getBlockState(p).getBlock().getClass().getSimpleName());
+		}
+		for (int cx = -1; cx <= 60; cx++) for (int cz = 1; cz <= 5; cz++) level.setChunkForced(cx, cz, true);
+		say("built " + MOUNTS.keySet() + "; chunks x -1..60, z 1..5 forced");
+	}
+
+	private static void targets(ServerLevel level) {
+		int w = (int) WALL;
+		int z;
+		z = LANE_Z.get("T-obsidian");
+		for (int y = 0; y <= 5; y++) for (int dz = -2; dz <= 2; dz++) level.setBlock(new BlockPos(w, y, z + dz), Blocks.OBSIDIAN.defaultBlockState(), 3);
+		TARGET_BEFORE.put("T-obsidian", level.getBlockState(new BlockPos(w, 2, z)));
+		z = LANE_Z.get("T-slab");
+		for (int dz = -1; dz <= 1; dz++) level.setBlock(new BlockPos(w, 2, z + dz), Blocks.SMOOTH_STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM), 3);
+		TARGET_BEFORE.put("T-slab", level.getBlockState(new BlockPos(w, 2, z)));
+		z = LANE_Z.get("T-pane");
+		for (int y = 0; y <= 5; y++) for (int dz = -2; dz <= 2; dz++) level.setBlock(new BlockPos(w, y, z + dz), Blocks.GLASS_PANE.defaultBlockState(), 3);
+		TARGET_BEFORE.put("T-pane", level.getBlockState(new BlockPos(w, 2, z)));
+		say("pane at the lane: " + level.getBlockState(new BlockPos(w, 2, z)));
+		z = LANE_Z.get("T-golem");
+		level.setBlock(new BlockPos(w, 0, z), Blocks.STONE.defaultBlockState(), 3);
+		net.minecraft.world.entity.animal.IronGolem g = EntityType.IRON_GOLEM.create(level);
+		if (g != null) {
+			g.moveTo(w + 0.5, 1.0, z + 0.5, 0, 0);
+			g.setNoAi(true);
+			g.setPersistenceRequired();
+			level.addFreshEntity(g);
+			zombie = g;
+		}
+		z = LANE_Z.get("T-vsship");
+		makeShip(level, w, z);
+	}
+
+	/** A 1-thick plank wall (y 0..5, z +-2) turned into a VS ship, by reflection; held static so it does not fall. */
+	private static void makeShip(ServerLevel level, int x, int z) {
+		try {
+			Class<?> setC = Class.forName("org.valkyrienskies.core.util.datastructures.DenseBlockPosSet");
+			Object set = setC.getConstructor().newInstance();
+			Method add = setC.getMethod("add", int.class, int.class, int.class);
+			for (int y = 0; y <= 5; y++) for (int dz = -2; dz <= 2; dz++) {
+				level.setBlock(new BlockPos(x, y, z + dz), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+				add.invoke(set, x, y, z + dz);
+			}
+			Class<?> asm = Class.forName("org.valkyrienskies.mod.common.assembly.ShipAssemblyKt");
+			Method mk = null;
+			for (Method m : asm.getMethods()) if (m.getName().equals("createNewShipWithBlocks") && m.getParameterCount() == 3) mk = m;
+			ship = mk.invoke(null, new BlockPos(x, 2, z), set, level);
+			try {
+				ship.getClass().getMethod("setStatic", boolean.class).invoke(ship, true);
+				vsNote = "static";
+			} catch (ReflectiveOperationException e) {
+				vsNote = "not static (" + e + ")";
+			}
+			say("VS ship made: " + ship + ", " + vsNote);
+		} catch (Throwable e) {
+			say("VS ship not made: " + e);
+		}
+	}
+
+	private static void shipCount(ServerLevel level, boolean before) {
+		if (ship == null) return;
+		try {
+			Object box = ship.getClass().getMethod("getShipAABB").invoke(ship);
+			Class<?> c = box.getClass();
+			int x0 = (int) c.getMethod("minX").invoke(box), y0 = (int) c.getMethod("minY").invoke(box), z0 = (int) c.getMethod("minZ").invoke(box);
+			int x1 = (int) c.getMethod("maxX").invoke(box), y1 = (int) c.getMethod("maxY").invoke(box), z1 = (int) c.getMethod("maxZ").invoke(box);
+			int n = 0;
+			for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int zz = z0; zz <= z1; zz++)
+				if (!level.getBlockState(new BlockPos(x, y, zz)).isAir()) n++;
+			Object pos = ship.getClass().getMethod("getTransform").invoke(ship);
+			Object w = pos.getClass().getMethod("getPositionInWorld").invoke(pos);
+			say("ship blocks " + (before ? "before" : "after") + ": " + n + " (shipyard box " + x0 + "," + y0 + "," + z0 + ".." + x1 + "," + y1 + "," + z1 + "), at " + w);
+			if (before) shipBlocksBefore = n; else RESULT.put("ship-blocks-after", String.valueOf(n));
+		} catch (Throwable e) {
+			say("ship count failed: " + e);
+		}
+	}
+
+	private static void load(ServerLevel level) {
+		for (String n : MOUNTS.keySet()) {
+			PitchOrientedContraptionEntity p = poce(level, n);
+			if (p == null) { say(n + ": not assembled"); continue; }
+			ItemStack left = null;
+			if (n.startsWith("T-") && p.getContraption() instanceof MountedBigCannonContraption c)
+				left = CannonMountPoint.bigCannonInsert(new ItemStack(RadarAddonMod.TANK_APFSDS_ITEM.get()).copy(), false, c, p);
+			else if (n.startsWith("C-steel-qf") && p.getContraption() instanceof MountedBigCannonContraption c) {
+				CannonMountPoint.bigCannonInsert(new ItemStack(cbc("ap_shot").asItem()), false, c, p);
+				resetCooldown(c);
+				left = CannonMountPoint.bigCannonInsert(rbasamoyai.createbigcannons.munitions.big_cannon.propellant.BigCartridgeBlockItem.getWithPower(4), false, c, p);
+			} else if (n.startsWith("C-steel-autocannon") && p.getContraption() instanceof MountedAutocannonContraption c) {
+				// CBC's mount takes only an ammo container; a loader's way in is the breech's input buffer (TK-013)
+				BlockEntity be = c.presentBlockEntities.get(c.getStartPos());
+				if (be instanceof rbasamoyai.createbigcannons.cannons.autocannon.breech.AbstractAutocannonBreechBlockEntity br) {
+					br.getInputBuffer().add(new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation("createbigcannons", "ap_autocannon_round"))));
+					try { br.getClass().getMethod("setFireRate", int.class).invoke(br, 15); } catch (ReflectiveOperationException ex) { say("setFireRate: " + ex); }
+					left = ItemStack.EMPTY;
+				} else say(n + ": no autocannon breech at the start, " + be);
+			}
+			say(n + ": loaded, left " + left);
+		}
+	}
+
+	/** The steel QF breech refuses a second push during its loading cooldown; the test loads shot and cartridge in one tick. */
+	private static void resetCooldown(MountedBigCannonContraption c) {
+		BlockEntity be = c.presentBlockEntities.get(c.getStartPos().relative(c.initialOrientation().getOpposite()));
+		if (be instanceof rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity qbe) qbe.setLoadingCooldown(0);
+	}
+
+	private static void track(ServerLevel level) {
+		double[] marks = {200, 400, 800};
+		for (Map.Entry<UUID, double[]> en : F.entrySet()) {
+			Entity e = level.getEntity(en.getKey());
+			if (e == null) continue;
+			double[] f = en.getValue();
+			double px = f[2], nx = e.getX(), v = e.getDeltaMovement().length();
+			if (Double.isNaN(f[5]) && px < WALL && nx >= WALL) { f[5] = f[4]; f[6] = v; }
+			for (int i = 0; i < 3; i++) {
+				if (Double.isNaN(f[8 + i]) && px - f[0] < marks[i] && nx - f[0] >= marks[i]) {
+					double a = (marks[i] - (px - f[0])) / (nx - px);
+					f[8 + i] = f[1] - (f[3] + (e.getY() - f[3]) * a);
+				}
+			}
+			f[2] = nx;
+			f[3] = e.getY();
+			f[4] = v;
+		}
+	}
+
+	private static void judge(ServerLevel level) {
+		say("muzzle speeds (blocks/tick): " + SPEED);
+		double fastestCbc = 0;
+		for (Map.Entry<String, Double> e : SPEED.entrySet()) if (e.getKey().startsWith("C-")) fastestCbc = Math.max(fastestCbc, e.getValue());
+		Double tankV = SPEED.get("T-free");
+		verdict(tankV != null && fastestCbc > 0 && tankV >= 2 * fastestCbc - 0.5,
+				String.format(Locale.ROOT, "speed: tank APFSDS %.2f vs fastest CBC %.2f (x%.2f, want >= 2)", tankV == null ? 0 : tankV, fastestCbc, tankV == null ? 0 : tankV / fastestCbc));
+		for (Map.Entry<UUID, double[]> en : F.entrySet()) {
+			String lane = LANE.get(en.getKey());
+			double[] f = en.getValue();
+			if ("T-free".equals(lane)) say(String.format(Locale.ROOT, "T-free drop at 200/400/800: %.2f / %.2f / %.2f", f[8], f[9], f[10]));
+			if (lane == null || !lane.startsWith("T-") || lane.equals("T-free")) continue;
+			int z = LANE_Z.get(lane);
+			BlockState now = level.getBlockState(new BlockPos((int) WALL, 2, z));
+			boolean blockChanged = TARGET_BEFORE.containsKey(lane) && now != TARGET_BEFORE.get(lane);
+			boolean stopped = !Double.isNaN(f[7]) && f[7] < WALL + 3;
+			boolean slowed = !Double.isNaN(f[6]) && f[6] < 0.9 * f[5];
+			boolean hurt = lane.equals("T-golem") && zombieHurt > 0;
+			String sb = RESULT.get("ship-blocks-after");
+			boolean shipHit = lane.equals("T-vsship") && sb != null && shipBlocksBefore > 0 && Integer.parseInt(sb) < shipBlocksBefore;
+			String how = String.format(Locale.ROOT, "block %s->%s, stopped at x %s, speed %.2f->%.2f, golem hurt (not fire) %.1f, ship blocks %d->%s",
+					TARGET_BEFORE.get(lane), now, Double.isNaN(f[7]) ? "-" : String.format(Locale.ROOT, "%.1f", f[7]), f[5], f[6], zombieHurt, shipBlocksBefore, sb);
+			verdict(blockChanged || stopped || slowed || hurt || shipHit, "no pass-through at speed, " + lane + ": " + how);
+		}
+		for (String lane : LANE_Z.keySet()) if (lane.startsWith("T-") && !LANE.containsValue(lane)) verdict(false, lane + ": no round fired");
+	}
+
+	private static void redstone(ServerLevel level, String name, boolean fire, boolean on) {
+		BlockPos m = MOUNTS.get(name);
+		Direction f = level.getBlockState(m).getValue(CannonMountBlock.HORIZONTAL_FACING);
+		level.setBlock(m.relative(fire ? f : f.getOpposite()), on ? Blocks.REDSTONE_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+	}
+
+	private static String assemblyError(ServerLevel level, String name) {
+		return level.getBlockEntity(MOUNTS.get(name)) instanceof CannonMountBlockEntity cm && cm.getLastAssemblyException() != null
+				? " - " + cm.getLastAssemblyException().component.getString() : "";
+	}
+
+	private static PitchOrientedContraptionEntity poce(ServerLevel level, String name) {
+		if (!(level.getBlockEntity(MOUNTS.get(name)) instanceof CannonMountBlockEntity cm)) return null;
+		try {
+			java.lang.reflect.Field f = CannonMountBlockEntity.class.getDeclaredField("mountedContraption");
+			f.setAccessible(true);
+			return (PitchOrientedContraptionEntity) f.get(cm);
+		} catch (ReflectiveOperationException e) {
+			say("mountedContraption not reachable: " + e);
+			return null;
+		}
+	}
+
+	private static void finish() {
+		say("SUMMARY " + (checks - fails) + "/" + checks + " passed");
+		for (String v : VERDICTS) say("  " + v);
+		TankGunTestClient.DONE = true;
+		tick = Integer.MIN_VALUE / 2;
+	}
+}
