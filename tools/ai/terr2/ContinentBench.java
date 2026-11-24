@@ -70,8 +70,23 @@ public class ContinentBench {
 		return f;
 	}
 
+	/** Card 3.6 mirror: every interpolated marker's argument wrapped in ContinentClip (as the pack does for final density and noodle). */
+	static DensityFunction wrapClip(DensityFunction f, net.minecraft.core.HolderGetter<DensityFunction> df) {
+		if (f instanceof DensityFunctions.MarkerOrMarked m && ((Object) m.type()).toString().equals("Interpolated") && !(m.wrapped() instanceof ContinentClip)) {
+			java.util.function.Function<String, DensityFunction> ref = k -> new DensityFunctions.HolderHolder(df.getOrThrow(ResourceKey.create(Registries.DENSITY_FUNCTION, new ResourceLocation(k))));
+			HolderLookup.Provider vp = VANILLA;
+			DensityFunction jagged = DensityFunctions.noise(vp.lookupOrThrow(Registries.NOISE).getOrThrow(net.minecraft.world.level.levelgen.Noises.JAGGED), 1500.0, 0.0);
+			return DensityFunctions.interpolated(new ContinentClip(m.wrapped(), ref.apply("overworld/offset"), ref.apply("overworld/factor"),
+					ref.apply("overworld/jaggedness"), jagged, -64.0));
+		}
+		return f;
+	}
+
+	static HolderLookup.Provider VANILLA;
+
 	static Gen gen(long seed, boolean pack) throws Exception {
 		HolderLookup.Provider P = VanillaRegistries.createLookup();
+		VANILLA = P;
 		NoiseGeneratorSettings ow = P.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
 		NoiseGeneratorSettings s = ow;
 		if (pack) {
@@ -89,7 +104,7 @@ public class ContinentBench {
 			NoiseRouter r2 = new NoiseRouter(r.barrierNoise(), r.fluidLevelFloodednessNoise(), r.fluidLevelSpreadNoise(), r.lavaNoise(),
 					new ContinentField(ContinentField.Role.TEMPERATURE, r.temperature(), java.util.Optional.of(r.erosion()), java.util.Optional.of(r.ridges())), new ContinentField(ContinentField.Role.VEGETATION, r.vegetation()),
 					r.continents(), r.erosion(), r.depth(), r.ridges(), r.initialDensityWithoutJaggedness(),
-					new ContinentField(ContinentField.Role.FINAL, r.finalDensity().mapAll(ContinentBench::wrapSlide)), r.veinToggle(), r.veinRidged(), r.veinGap());
+					new ContinentField(ContinentField.Role.FINAL, r.finalDensity().mapAll(ContinentBench::wrapSlide).mapAll(f2 -> wrapClip(f2, df))), r.veinToggle(), r.veinRidged(), r.veinGap());
 			s = new NoiseGeneratorSettings(ow.noiseSettings(), ow.defaultBlock(), ow.defaultFluid(), r2, ow.surfaceRule(), ow.spawnTarget(),
 					ow.seaLevel(), ow.disableMobGeneration(), ow.aquifersEnabled(), ow.oreVeinsEnabled(), ow.useLegacyRandomSource());
 		}
@@ -159,6 +174,28 @@ public class ContinentBench {
 			ContinentTerrain.set(g);
 		}
 		if (a.length > 4 && a[4].equals("guideonly")) return;
+		if (a.length > 4 && a[4].equals("colhash")) {         // colhash <n> <file>: block hash of n columns (zone + band), for clip on/off
+			int nn = Integer.parseInt(a[5]);
+			Random r = new Random(9);
+			StringBuilder sb = new StringBuilder();
+			long t0 = System.nanoTime();
+			int[][] pts = new int[nn][];
+			for (int i = 0; i < nn; ) {
+				int x = (int) (g.x0 + r.nextDouble() * g.nx * g.cell), z = (int) (g.z0 + r.nextDouble() * g.nz * g.cell);
+				if (TABLE.distance(x, z) < 256) pts[i++] = new int[]{x, z};
+			}
+			long[] hs = new long[nn];
+			IntStream.range(0, nn).parallel().forEach(i -> {
+				NoiseColumn col = Z.gen.getBaseColumn(pts[i][0], pts[i][1], H, Z.rs);
+				long h = 1125899906842597L;
+				for (int y = -64; y < 320; y++) h = h * 31 + net.minecraft.world.level.block.Block.getId(col.getBlock(y));
+				hs[i] = h;
+			});
+			for (int i = 0; i < nn; i++) sb.append(pts[i][0]).append(' ').append(pts[i][1]).append(' ').append(hs[i]).append('\n');
+			java.nio.file.Files.writeString(java.nio.file.Path.of(a[6]), sb);
+			out("COLHASH %d columns in %.1f s (clip %s)", nn, (System.nanoTime() - t0) / 1e9, ContinentClip.ON);
+			return;
+		}
 		if (a.length > 4 && a[4].equals("view")) {          // view <name> <x> <z> ...: 200 x 200 samples every 8 blocks, rendered
 			for (int k = 5; k + 2 < a.length; k += 3) {
 				int x = Integer.parseInt(a[k + 1]), z = Integer.parseInt(a[k + 2]);
