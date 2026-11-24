@@ -50,7 +50,7 @@ public final class ContinentGuideBuilder {
 	public static final double RANGE_LIFT = 70;
 	/** ... and the overworld top slide (vanilla: air from y256) is moved up by RANGE_SLIDE blocks over the range core. */
 	public static final double RANGE_SLIDE = 40;
-	public static final double RANGE_LEN_MIN = 11000, RANGE_LEN_MAX = 14000, RANGE_W_MIN = 3000, RANGE_W_MAX = 4000, RANGE_AT = 0.55;
+	public static final double RANGE_LEN_MIN = 11000, RANGE_LEN_MAX = 14000, RANGE_W_MIN = 3000, RANGE_W_MAX = 4000, RANGE_AT = 0.45;
 	public static final double HILL_LIFT = 22, HILL_ERO = 0.38 - 0.30, MASSIF_LIFT = 10, TABLE_LIFT = 18, TABLE_SIGMA = 10;
 	/** Passes of a 1-2-1 average over the bent course (not in guide.py; offline seed 12345 had 7 turns over 90 degrees, card limit 5). */
 	public static final int SMOOTH_PASSES = 4;
@@ -345,14 +345,22 @@ public final class ContinentGuideBuilder {
 			double[] crx = new double[nc], crz = new double[nc], crH = new double[nc], crW = new double[nc];
 			double bend = rng.uniform(-0.12, 0.12) * len, bendPh = rng.uniform(0, Math.PI);
 			double[] n1 = noise1d(rng, nc, 11), n2 = noise1d(rng, nc, 5), n3 = noise1d(rng, nc, 7);
-			double n1lo = 1e9, n1hi = -1e9;
-			for (double v : n1) { n1lo = Math.min(n1lo, v); n1hi = Math.max(n1hi, v); }
+			double[] onLand = new double[nc];
 			for (int k = 0; k < nc; k++) {
 				double t = (double) k / (nc - 1), u = (t - 0.5) * len;
 				double lateral = bend * StrictMath.sin(Math.PI * t + bendPh) + 0.06 * len * n3[k];
 				crx[k] = cx + ax * u + dx0 * lateral; crz[k] = cz + az * u + dz0 * lateral;
-				double env = smoothstep(0, 0.28, Math.min(t, 1 - t));          // ends lower and narrower
-				crH[k] = env * (0.30 + 0.70 * (n1[k] - n1lo) / Math.max(1e-6, n1hi - n1lo));   // normalized: every range has full peaks and real dips            // peaks and saddles along the crest
+				int ix = (int) ((crx[k] - g.x0) / g.c), iz = (int) ((crz[k] - g.z0) / g.c);
+				double dck = ix >= 0 && iz >= 0 && ix < g.nx && iz < g.nz ? dc[iz * g.nx + ix] : -1e4;
+				onLand[k] = smoothstep(600, 1800, dck);                     // the crest fades out before the coast
+			}
+			double n1lo = 1e9, n1hi = -1e9;                                     // normalized over the part on land
+			for (int k = 0; k < nc; k++) if (onLand[k] > 0.5) { n1lo = Math.min(n1lo, n1[k]); n1hi = Math.max(n1hi, n1[k]); }
+			if (n1hi <= n1lo) { n1lo = -1; n1hi = 1; }
+			for (int k = 0; k < nc; k++) {
+				double t = (double) k / (nc - 1);
+				double env = smoothstep(0, 0.28, Math.min(t, 1 - t)) * onLand[k];   // ends (and any part near the coast) lower and narrower
+				crH[k] = env * (0.30 + 0.70 * clamp((n1[k] - n1lo) / Math.max(1e-6, n1hi - n1lo), 0, 1));   // normalized: every range has full peaks and real dips            // peaks and saddles along the crest
 				crW[k] = half * (0.7 + 0.7 * env) * (0.85 + 0.35 * n2[k]);      // width varies along the crest
 			}
 			List<double[]> spurs = new ArrayList<>();                          // {x0, z0, x1, z1, height, width}
@@ -525,9 +533,9 @@ public final class ContinentGuideBuilder {
 	/** Landmark range erosion by crest strength r: plains to vanilla's band 2 (-0.375..-0.2225: forested slopes) over a wide flank,
 	 *  then the v1 core -0.92 (peaks, snow) only where the crest is strong. */
 	static double rangeErosion(double r) {
-		if (r < 0.30) return 0.38 + (-0.26 - 0.38) * smoothstep(0.05, 0.30, r);
-		if (r < 0.60) return -0.26 - 0.10 * (r - 0.30) / 0.30;
-		return -0.36 + (-0.92 + 0.36) * smoothstep(0.60, 0.80, r);
+		if (r < 0.20) return 0.38 + (-0.26 - 0.38) * smoothstep(0.04, 0.20, r);
+		if (r < 0.40) return -0.26 - 0.10 * (r - 0.20) / 0.20;
+		return -0.36 + (-0.92 + 0.36) * smoothstep(0.40, 0.60, r);
 	}
 
 	/** Smooth 1D noise of n samples, about {@code waves} bumps over the length, roughly -1..1 (Catmull-Rom over gaussians). */
