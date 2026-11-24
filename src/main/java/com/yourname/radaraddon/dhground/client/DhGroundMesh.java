@@ -204,7 +204,7 @@ public final class DhGroundMesh {
 		lastAt = t;
 		double speed = Math.hypot(wayX, wayZ), reach = radius[Math.min(top, from + 2)];
 		double lead = speed < 1 ? 0 : Math.min(LEAD, reach / speed);
-		order = com.yourname.radaraddon.dhground.DhGroundCover.byWay(keys, cam.x, cam.z, wayX, wayZ, lead);
+		order = com.yourname.radaraddon.dhground.DhGroundCover.byWay(keys, cam.x, cam.z, wayX, wayZ, lead, from + 1);
 		redrawSoon = true;
 		near(cam);
 		CAME.keySet().retainAll(HAVE.keySet());
@@ -259,7 +259,7 @@ public final class DhGroundMesh {
 			// (the next finer tier's edge meets this one's tiles: DhGroundMeshBand)
 			if (t.tier > 0) DIRTY[t.tier - 1] = true;
 			// (its colours into the tier's texture now: they need no rebuilt buffer)
-			if (level != null) DhGroundMeshColours.put(t, level.registryAccess().registryOrThrow(Registries.BIOME), LOOKS, low() && t.tier <= from + 1, HAVE::containsKey);
+			if (level != null) DhGroundMeshColours.put(t, level.registryAccess().registryOrThrow(Registries.BIOME), LOOKS, low() && t.tier <= from + 2, HAVE::containsKey);
 		}
 		redrawSoon = true;
 	}
@@ -453,7 +453,7 @@ public final class DhGroundMesh {
 				RenderSystem.setShaderTexture(0, white.getId());
 				RenderSystem.setShaderTexture(1, white.getId());
 			}
-			else DhGroundMeshColours.bind(t);
+			else DhGroundMeshColours.bind(t, low() && t <= from + 2);
 			for (DhGroundMeshPart part : LIVE[t]) {
 				part.buffer.bind();
 				part.buffer.drawWithShader(mv, proj, shader);

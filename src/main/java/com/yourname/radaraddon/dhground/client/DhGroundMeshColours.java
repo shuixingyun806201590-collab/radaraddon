@@ -138,11 +138,14 @@ public final class DhGroundMeshColours {
 		img.upload(0, x0, z0, x0, z0, side, side, !sharp, false, false, false);
 		WATER[t.tier].bind();
 		wimg.upload(0, x0, z0, x0, z0, side, side, !sharp, false, false, false);
+		// (the upload set the filter its way: bind sets it again as the camera's height has it)
+		SHARP[t.tier] = null;
 	}
 
 	static void clear() {
 		overwrites = slotsFull = 0;
 		SLOT.clear();
+		java.util.Arrays.fill(SHARP, null);
 		java.util.Arrays.fill(FREE_SLOTS, null);
 		OWNER.clear();
 		for (int t = 0; t < TEXTURES.length; t++) {
@@ -153,7 +156,19 @@ public final class DhGroundMeshColours {
 		}
 	}
 
-	static void bind(int t) {
+	/** The filter each tier's textures were last set to (null: not yet). */
+	private static final Boolean[] SHARP = new Boolean[DhGroundTile.TIERS];
+
+	/**
+	 * `sharp`: NEAREST (hard sample edges) or LINEAR, set here as the camera's height has it now, not by whichever upload came
+	 * last (PL-025 §8 ⑤: low down the three nearest tiers sharp, the stand-ins among them too: their blur was mostly LINEAR).
+	 */
+	static void bind(int t, boolean sharp) {
+		if (TEXTURES[t] != null && !Boolean.valueOf(sharp).equals(SHARP[t])) {
+			TEXTURES[t].setFilter(!sharp, false);
+			if (WATER[t] != null) WATER[t].setFilter(!sharp, false);
+			SHARP[t] = sharp;
+		}
 		RenderSystem.setShaderTexture(0, textureId(t));
 		RenderSystem.setShaderTexture(1, WATER[t] == null ? 0 : WATER[t].getId());
 	}

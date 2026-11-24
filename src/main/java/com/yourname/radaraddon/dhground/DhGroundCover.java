@@ -79,11 +79,25 @@ public final class DhGroundCover {
 	 * what it is leaving behind. Standing still: nearest first to the camera.
 	 */
 	public static long[] byWay(long[] keys, double x, double z, double vx, double vz, double lead) {
-		double ax = x + vx * lead, az = z + vz * lead;
+		return byWay(keys, x, z, vx, vz, lead, -1);
+	}
+
+	/** Blocks in front of the camera within which the finest tiers' tiles come first (PL-025 §8 ⑤, Fable 11-23). */
+	public static final double FRONT = 1000;
+
+	/**
+	 * As above; and the finest tiers (up to `fineTop`) within FRONT blocks of the camera and in front of it (on its way) count
+	 * as half as far: what it is about to fly over is asked for before the rest of the near rings (round 7-9: near ground too
+	 * coarse at speed).
+	 */
+	public static long[] byWay(long[] keys, double x, double z, double vx, double vz, double lead, int fineTop) {
+		double ax = x + vx * lead, az = z + vz * lead, speed = Math.hypot(vx, vz);
 		long[] rank = new long[keys.length];
 		for (int i = 0; i < keys.length; i++) {
 			int t = DhGroundTile.keyTier(keys[i]);
-			double d = Math.max(Math.abs(DhGroundTile.centre(t, DhGroundTile.keyX(keys[i])) - ax), Math.abs(DhGroundTile.centre(t, DhGroundTile.keyZ(keys[i])) - az));
+			double cx = DhGroundTile.centre(t, DhGroundTile.keyX(keys[i])), cz = DhGroundTile.centre(t, DhGroundTile.keyZ(keys[i]));
+			double d = Math.max(Math.abs(cx - ax), Math.abs(cz - az));
+			if (t <= fineTop && speed > 1 && Math.max(Math.abs(cx - x), Math.abs(cz - z)) <= FRONT && (cx - x) * vx + (cz - z) * vz >= 0) d *= 0.5;
 			rank[i] = (long) Math.min(0x7FFFFFFF, d) << 32 | i;
 		}
 		java.util.Arrays.sort(rank);
