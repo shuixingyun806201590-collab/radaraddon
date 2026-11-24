@@ -20,3 +20,8 @@ sphere). The "chunks" side of the strips is BSL's clouds, sky and fog in the mes
 Seen in passing (sky5bsl-seam.jpg, h706 noon): with meshWithShaders after, BSL's clouds under the camera are gone where the mesh is
 drawn (the mesh fills the pack's sky pixels, clouds included).
 Needed: the seam shots from a height where the real chunks are drawn (sea h100 17 down, land h160 30 down, as v3v8).
+
+OPEN ISSUE (11-24, not fixed, cause not checked): BSL with meshWithShaders = after, h706 noon looking down (fm_sc_seam_h706_noon_sky5_bsl.png
+against ..._sky5_bslnomesh.png): the pack's volumetric clouds under the camera are not in the picture where the mesh is drawn;
+the mesh covers them (it is put into the pack's sky pixels after the composite, and the clouds are in those pixels).
+Valid BSL border gate (04-bslv3-after / -off: the v3v8 plan under BSL, f7aaf6330) queued, held with the lane.
