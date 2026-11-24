@@ -238,9 +238,17 @@ public final class DhGroundMesh {
 		}
 		if (!groundWorld(level)) return;
 		tick++;
-		if (tick % 10 == 0) rings(cam);
+		if (tick % 10 == 0) {
+			long r0 = System.nanoTime();
+			rings(cam);
+			DhGroundFrameClock.sub(DhGroundFrameClock.RINGS, System.nanoTime() - r0);
+		}
 		if (tick % 40 == 0 && DhGroundConfig.meshHoleLog()) holes(cam, false);
-		if ((tick & 1) == 0) ask(now);
+		if ((tick & 1) == 0) {
+			long a0 = System.nanoTime();
+			ask(now);
+			DhGroundFrameClock.sub(DhGroundFrameClock.ASK, System.nanoTime() - a0);
+		}
 		groundlessCheck(now);
 	}
 
@@ -298,6 +306,10 @@ public final class DhGroundMesh {
 		redrawSoon = true;
 		near(cam);
 		CAME.keySet().retainAll(HAVE.keySet());
+		// (memory 11-24: these two grew with every tile ever seen, never pruned (FIRST_LIVE not even on leaving the world): kept to
+		// the tiles had, and the asks still wanted or above; a tile had again later fades in again, as a new one)
+		FIRST_LIVE.keySet().retainAll(HAVE.keySet());
+		EVER_ASKED.removeIf(k -> !now.contains(k) && !above.contains(k));
 	}
 
 	private static long[] order = new long[0];
@@ -600,6 +612,7 @@ public final class DhGroundMesh {
 		Vec3 cam = e.getCamera().getPosition();
 		// (Fable 11-23: the drawn tiles are worked out off the render thread, on what there is now (the tiles had as they change;
 		// the other sets are replaced whole, never changed); the answer is taken the next frame it is there. At most ten a second)
+		long cv0 = System.nanoTime();
 		Object[] done = coverDone;
 		if (done != null) {
 			coverDone = null;
@@ -639,6 +652,8 @@ public final class DhGroundMesh {
 			redrawNanos += rt;
 			redrawMost = Math.max(redrawMost, rt);
 		}
+		// (the drawn tiles taken and handed over again: their render-thread time, P2)
+		DhGroundFrameClock.sub(DhGroundFrameClock.COVER, System.nanoTime() - cv0);
 		// out-of-date tiers handed to the filling thread; one finished buffer uploaded a frame
 		for (int t = 0; t < DhGroundTile.TIERS; t++) {
 			if (!DIRTY[t] || BUILDING[t]) continue;
@@ -1012,11 +1027,29 @@ public final class DhGroundMesh {
 		long budget = Math.max(UPLOAD_BUDGET / 4, UPLOAD_BUDGET - DhGroundFrameClock.spent());
 		// (stutter 11-24: the tiles come (their colours into the textures) and the tiers' parts share the budget; one of each at
 		// least, so neither waits on the other)
-		boolean c = colourOne(), p = uploadOne();
+		boolean c = colourTimed(), p = uploadTimed();
 		while ((c || p) && System.nanoTime() - start < budget) {
-			if (c) c = colourOne();
-			if (p && System.nanoTime() - start < budget) p = uploadOne();
+			if (c) c = colourTimed();
+			if (p && System.nanoTime() - start < budget) p = uploadTimed();
 		}
+	}
+
+	private static boolean colourTimed() {
+		long t0 = System.nanoTime();
+		boolean r = colourOne();
+		DhGroundFrameClock.sub(DhGroundFrameClock.COLOURS, System.nanoTime() - t0);
+		return r;
+	}
+
+	private static long swapNow;
+
+	private static boolean uploadTimed() {
+		long t0 = System.nanoTime();
+		swapNow = 0;
+		boolean r = uploadOne();
+		DhGroundFrameClock.sub(DhGroundFrameClock.UPLOAD, System.nanoTime() - t0 - swapNow);
+		if (swapNow > 0) DhGroundFrameClock.sub(DhGroundFrameClock.SWAP, swapNow);
+		return r;
 	}
 
 	/** Parts a side, tiles (PART_TILES a part at most); how far the camera goes from a tier's origin before the origin is moved. */
@@ -1120,6 +1153,7 @@ public final class DhGroundMesh {
 				BUILDING[t] = false;
 				rebuilds++;
 				long st = System.nanoTime() - s0;
+				swapNow += st;
 				swaps++;
 				swapNanos += st;
 				swapMost = Math.max(swapMost, st);
@@ -1209,6 +1243,7 @@ public final class DhGroundMesh {
 		split = new HashSet<>();
 		drawn = new HashSet<>();
 		EVER_ASKED.clear();
+		FIRST_LIVE.clear();
 		groundless = false;
 		worldAsked = worldAnswered = 0;
 		lastCam = null;

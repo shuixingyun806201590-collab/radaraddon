@@ -2,6 +2,7 @@
 # FAR-MESH module bench (stutter/water card 11-24): the dhground sources of the working tree + MC stand-ins (stub/) + harness (h/),
 # no Minecraft needed. Copy this folder somewhere, rename *.java.txt -> *.java, then: bash build.sh <repo>; java -cp out <class>
 #   ...client.RingsSame      the ring walk's output equal to the old one (old/), and its time
+#   ...client.RingsEquivalence [random=100000] [oldEvery=400]   offline assertion: edge + random cases, exit 1 on a difference
 #   ...client.Bench 5        per tile: render-thread colours put, buffer build, KB allocated
 #   ...client.BenchFrames new|old <m/s> <s> <finest tier>   moving camera, 60 fps: this module's render-thread ms a frame
 # (old/ also needs the pre-change DhGroundMeshColours / DhGroundMeshBuild renamed *Old for ColoursSame / BuildSame: git show <base>:...)

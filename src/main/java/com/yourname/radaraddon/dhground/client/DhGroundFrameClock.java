@@ -10,13 +10,17 @@ import java.util.Locale;
  * Top-level (project rule).
  */
 final class DhGroundFrameClock {
+	/** Top-level parts (they make up the frame's total) and the pieces within them (counted apart, not added again). */
 	static final int TICK = 0, ACCEPT = 1, RENDER = 2, PARTS = 3;
-	private static final String[] NAMES = {"tick", "tiles come", "render stage"};
+	static final int RINGS = 3, ASK = 4, COVER = 5, COLOURS = 6, UPLOAD = 7, SWAP = 8, ALL = 9;
+	static final String[] NAMES = {"tick", "tiles come", "render stage", "rings", "asks", "drawn tiles handed over", "colours put in", "parts uploaded", "tiers swapped"};
+	/** Each part since the reset: ns in all, times, the most one time took, the most in one frame. */
+	private static final long[] TOTAL = new long[ALL], COUNT = new long[ALL], ONCE_MOST = new long[ALL];
 	private static final int KEPT = 4096;
 	private static final long[] FRAMES = new long[KEPT];
 	private static int frames;
 	private static long now, most, allocated, since = System.nanoTime();
-	private static final long[] PART_NOW = new long[PARTS], PART_MOST = new long[PARTS];
+	private static final long[] PART_NOW = new long[ALL], PART_MOST = new long[ALL];
 	private static final java.util.concurrent.atomic.AtomicLong WORKER = new java.util.concurrent.atomic.AtomicLong();
 	private static final com.sun.management.ThreadMXBean MX = mx();
 	private static long alloc0;
@@ -59,9 +63,21 @@ final class DhGroundFrameClock {
 	static void end(int part, long t0) {
 		long d = System.nanoTime() - t0;
 		now += d;
-		PART_NOW[part] += d;
+		count(part, d);
 		long a = threadAllocated();
 		if (a >= 0 && alloc0 >= 0) allocated += a - alloc0;
+	}
+
+	/** A piece within a top-level part (rings within the tick, ...): counted for itself, not added to the frame again. */
+	static void sub(int part, long ns) {
+		count(part, ns);
+	}
+
+	private static void count(int part, long ns) {
+		PART_NOW[part] += ns;
+		TOTAL[part] += ns;
+		COUNT[part]++;
+		ONCE_MOST[part] = Math.max(ONCE_MOST[part], ns);
 	}
 
 	/** Render-thread time this module has spent in the frame so far, the part running now not counted (ns). */
@@ -95,7 +111,7 @@ final class DhGroundFrameClock {
 		lastFrame = t;
 		FRAMES[frames++ % KEPT] = now;
 		most = Math.max(most, now);
-		for (int p = 0; p < PARTS; p++) {
+		for (int p = 0; p < ALL; p++) {
 			PART_MOST[p] = Math.max(PART_MOST[p], PART_NOW[p]);
 			PART_NOW[p] = 0;
 		}
@@ -111,6 +127,9 @@ final class DhGroundFrameClock {
 		secondStart = lastFrame = System.nanoTime();
 		WORKER.set(0);
 		java.util.Arrays.fill(PART_MOST, 0);
+		java.util.Arrays.fill(TOTAL, 0);
+		java.util.Arrays.fill(COUNT, 0);
+		java.util.Arrays.fill(ONCE_MOST, 0);
 		since = System.nanoTime();
 	}
 
@@ -121,8 +140,8 @@ final class DhGroundFrameClock {
 		double secs = Math.max(1e-3, (System.nanoTime() - since) / 1e9);
 		StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "; render thread a frame, this mod (last %d frames): median %.2f ms, p99 %.2f ms, at most %.2f ms since reset (",
 			n, a[n / 2] / 1e6, a[Math.min(n - 1, (int) (n * 0.99))] / 1e6, most / 1e6));
-		for (int p = 0; p < PARTS; p++) b.append(p == 0 ? "" : ", ").append(NAMES[p]).append(String.format(Locale.ROOT, " %.2f", PART_MOST[p] / 1e6));
-		b.append(" ms at most); allocated ");
+		for (int p = 0; p < ALL; p++) b.append(p == 0 ? "" : ", ").append(NAMES[p]).append(String.format(Locale.ROOT, " %.2f", PART_MOST[p] / 1e6));
+		b.append(" ms at most in a frame); allocated ");
 		b.append(MX == null ? "? (not known on this JVM)" : String.format(Locale.ROOT, "%.1f MB/s on the render thread, %.1f MB/s on the mesh's own threads over %.0f s", allocated / secs / 1e6, WORKER.get() / secs / 1e6, secs));
 		int w = Math.min(wholeN, KEPT);
 		if (w > 0) {
@@ -133,5 +152,18 @@ final class DhGroundFrameClock {
 		}
 		b.append(" (/radar_farmesh resetstats starts these again)");
 		return b.toString();
+	}
+
+	/**
+	 * Everything kept, for the self-check (DhGroundSelfCheck) and the bench: a copy, safe to keep. Render thread.
+	 */
+	static DhGroundFrameTimes snapshot() {
+		int n = Math.min(frames, KEPT), w = Math.min(wholeN, KEPT);
+		long[] f = new long[n], wh = new long[w];
+		// (oldest first)
+		for (int i = 0; i < n; i++) f[i] = FRAMES[(frames - n + i) % KEPT];
+		for (int i = 0; i < w; i++) wh[i] = WHOLE[(wholeN - w + i) % KEPT];
+		return new DhGroundFrameTimes(NAMES.clone(), TOTAL.clone(), COUNT.clone(), ONCE_MOST.clone(), PART_MOST.clone(), f, wh, most, wholeMost,
+			lowestFps == Double.MAX_VALUE ? -1 : lowestFps, MX == null ? -1 : allocated, MX == null ? -1 : WORKER.get(), (System.nanoTime() - since) / 1e9);
 	}
 }

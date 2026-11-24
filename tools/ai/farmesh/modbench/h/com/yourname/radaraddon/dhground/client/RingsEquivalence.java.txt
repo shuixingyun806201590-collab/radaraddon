@@ -1,0 +1,139 @@
+package com.yourname.radaraddon.dhground.client;
+
+import com.yourname.radaraddon.dhground.DhGroundRings;
+import com.yourname.radaraddon.dhground.DhGroundRingsOld;
+import com.yourname.radaraddon.dhground.DhGroundTile;
+import java.util.Arrays;
+import java.util.SplittableRandom;
+
+/**
+ * Offline assertion (stutter card 11-24, release gate): DhGroundRings.tiers (pruned split) gives exactly the old output.
+ * Three ways compared:
+ *  - REF: the old traversal with split() in closed form: a tile is split iff for some finer tier s the descendant of tier s
+ *    nearest the camera (Chebyshev, its middles clamped to the camera) is within radius[s] - by its definition the old recursion
+ *    ("a child in, or a child split") unrolled. Fast, so it takes every case.
+ *  - OLD: the literal old class (exponential), on the cases whose tree is small enough, and on a sample of full ones.
+ *  - NEW: the class in the tree.
+ * Cases: every from 0..8 x top from..8 x cells {16, 17, 47, 48, 49, 64, 100, 128, 255, 256} x cameras: on tile edges and corners
+ * of every tier (exact, +-1e-9, +-0.5, +-1), placed so a tile middle is exactly at a tier's radius (and +-1, +-1e-9), negative,
+ * near +-3e7; and N random cases. Exit 1 on the first difference, printing it.
+ */
+public class RingsEquivalence {
+	static long cases, oldCases;
+
+	public static void main(String[] a) {
+		int random = a.length > 0 ? Integer.parseInt(a[0]) : 100_000;
+		int oldEvery = a.length > 1 ? Integer.parseInt(a[1]) : 400;
+		int[] cellsSet = {16, 17, 47, 48, 49, 64, 100, 128, 255, 256};
+		SplittableRandom r = new SplittableRandom(20261124);
+		long t0 = System.nanoTime();
+		// edge cases
+		for (int from = 0; from < DhGroundTile.TIERS; from++) for (int top = from; top < DhGroundTile.TIERS; top++) for (int cells : cellsSet) {
+			double[] rad = Arrays.copyOf(DhGroundRings.radii(top + 1, from, cells), top + 1);
+			for (int t = 0; t <= top; t++) {
+				double size = DhGroundTile.size(t);
+				for (double base : new double[] {0, 37 * size, -53 * size, Math.floor(3e7 / size) * size, -Math.floor(3e7 / size) * size})
+					for (double d : new double[] {0, 1e-9, -1e-9, 0.5, -0.5, 1, -1}) {
+						check(base + d, base + d, rad, r, oldEvery);
+						check(base + d, base + size / 2, rad, r, oldEvery);
+						check(base + size / 2 + d, base - d, rad, r, oldEvery);
+					}
+				// a tile middle exactly at tier t's radius (and just in, just out), along x and on a diagonal
+				if (rad[t] > 0) for (double d : new double[] {0, 1, -1, 1e-9, -1e-9, 0.5}) {
+					double c = DhGroundTile.centre(t, 5);
+					check(c - rad[t] + d, DhGroundTile.centre(t, -3), rad, r, oldEvery);
+					check(c + rad[t] + d, c - rad[t] - d, rad, r, oldEvery);
+				}
+			}
+		}
+		long edge = cases;
+		// random: anywhere in the world, any tiers and cells
+		for (int i = 0; i < random; i++) {
+			int from = r.nextInt(DhGroundTile.TIERS), top = from + r.nextInt(DhGroundTile.TIERS - from), cells = 16 + r.nextInt(241);
+			double[] rad = Arrays.copyOf(DhGroundRings.radii(top + 1, from, cells), top + 1);
+			double span = r.nextInt(4) == 0 ? 3e7 : r.nextInt(2) == 0 ? 1e5 : 2e3;
+			check((r.nextDouble() * 2 - 1) * span, (r.nextDouble() * 2 - 1) * span, rad, r, oldEvery);
+		}
+		System.out.printf("RingsEquivalence: %d cases (%d edge, %d random) identical to the closed-form reference; %d of them also to the literal old code; %.1f s%n",
+			cases, edge, cases - edge, oldCases, (System.nanoTime() - t0) / 1e9);
+	}
+
+	static void check(double x, double z, double[] rad, SplittableRandom r, int oldEvery) {
+		long[] n = DhGroundRings.tiers(x, z, rad), ref = Ref.tiers(x, z, rad);
+		if (!Arrays.equals(n, ref)) fail("ref", x, z, rad, ref, n);
+		cases++;
+		// the literal old code where its walk is cheap (top tier 4 or less: at most 4^4 a top tile), and one case in oldEvery otherwise
+		int top = rad.length - 1;
+		if (top <= 4 || r.nextInt(oldEvery) == 0) {
+			long[] o = DhGroundRingsOld.tiers(x, z, rad);
+			if (!Arrays.equals(n, o)) fail("old", x, z, rad, o, n);
+			oldCases++;
+		}
+	}
+
+	static void fail(String what, double x, double z, double[] rad, long[] want, long[] got) {
+		System.out.println("DIFFERENT from " + what + " at " + x + ", " + z + " radii " + Arrays.toString(rad) + ": " + want.length + " vs " + got.length + " tiles");
+		System.exit(1);
+	}
+
+	/** The old DhGroundRings.tiers with split() in closed form (see the class comment). */
+	static final class Ref {
+		static long[] tiers(double x, double z, double[] radius) {
+			int top = Math.min(radius.length, DhGroundTile.TIERS) - 1;
+			if (top < 0 || !(radius[top] > 0)) return new long[0];
+			double size = DhGroundTile.size(top);
+			int reach = (int) Math.ceil(radius[top] / size) + 1, cx = (int) Math.floor(x / size), cz = (int) Math.floor(z / size);
+			long[][] out = {new long[256], new long[256]};
+			int[] n = {0};
+			for (int i = -reach; i <= reach; i++) for (int j = -reach; j <= reach; j++) {
+				long key = DhGroundTile.key(top, cx + i, cz + j);
+				if (in(key, x, z, radius) || split(key, x, z, radius)) emit(key, x, z, radius, out, n);
+			}
+			Arrays.sort(out[1], 0, n[0]);
+			long[] r = new long[n[0]];
+			for (int k = 0; k < n[0]; k++) r[k] = out[0][(int) (out[1][k] & 0xFFFFFFFFL)];
+			return r;
+		}
+
+		static double away(long key, double x, double z) {
+			int t = DhGroundTile.keyTier(key);
+			return Math.max(Math.abs(DhGroundTile.centre(t, DhGroundTile.keyX(key)) - x), Math.abs(DhGroundTile.centre(t, DhGroundTile.keyZ(key)) - z));
+		}
+
+		static boolean in(long key, double x, double z, double[] radius) {
+			return away(key, x, z) <= radius[DhGroundTile.keyTier(key)];
+		}
+
+		/** Some descendant of tier s < t in: the one whose middle is nearest the camera along each axis (they are a grid). */
+		static boolean split(long key, double x, double z, double[] radius) {
+			int t = DhGroundTile.keyTier(key);
+			for (int s = t - 1; s >= 0; s--) {
+				long k = 1L << (t - s);
+				long i0 = (long) DhGroundTile.keyX(key) * k, j0 = (long) DhGroundTile.keyZ(key) * k;
+				double ds = DhGroundTile.size(s);
+				long bi = Math.max(i0, Math.min(i0 + k - 1, (long) Math.floor(x / ds))), bj = Math.max(j0, Math.min(j0 + k - 1, (long) Math.floor(z / ds)));
+				// (the nearest middle along an axis is in the cell the camera is in, clamped; the neighbour cell's middle can tie)
+				double best = Double.MAX_VALUE;
+				for (long ii = Math.max(i0, bi - 1); ii <= Math.min(i0 + k - 1, bi + 1); ii++)
+					for (long jj = Math.max(j0, bj - 1); jj <= Math.min(j0 + k - 1, bj + 1); jj++)
+						best = Math.min(best, Math.max(Math.abs(ii * ds + ds / 2 - x), Math.abs(jj * ds + ds / 2 - z)));
+				if (best <= radius[s]) return true;
+			}
+			return false;
+		}
+
+		static void emit(long key, double x, double z, double[] radius, long[][] out, int[] n) {
+			if (split(key, x, z, radius)) {
+				for (int k = 0; k < 4; k++) emit(DhGroundTile.child(key, k), x, z, radius, out, n);
+				return;
+			}
+			if (n[0] == out[0].length) {
+				out[0] = Arrays.copyOf(out[0], n[0] * 2);
+				out[1] = Arrays.copyOf(out[1], n[0] * 2);
+			}
+			out[0][n[0]] = key;
+			out[1][n[0]] = (long) Math.min(0x7FFFFFF, away(key, x, z)) << 32 | n[0];
+			n[0]++;
+		}
+	}
+}
