@@ -58,7 +58,7 @@ public final class DhGroundMesh {
 	private static final float[] HAZE = new float[3];
 	/** meshArt round 3 (Fable): the bright band about the horizon, the fog's colour BAND_WHITE of the way to white. */
 	private static final float[] BAND = new float[3];
-	private static final float BAND_WHITE = 0.55f;
+	private static final float BAND_WHITE = 0.75f;
 	/** HAVE's keys, readable from the drawn-tiles thread as they change (Fable 11-23: no copy on the render thread). */
 	private static final Set<Long> HAVE_KEYS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	private static final Map<Long, Long> ASKED = new HashMap<>();
