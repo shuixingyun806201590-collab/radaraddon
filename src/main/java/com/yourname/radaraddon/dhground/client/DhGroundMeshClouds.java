@@ -30,6 +30,8 @@ final class DhGroundMeshClouds {
 	static final int SIZE = 256, TEXEL = 96;
 	static final int RINGS = 28, AROUND = 72;
 	private static DynamicTexture cover;
+	/** Bench (r8's straight-edged sheet low down): -Dradaraddon.farmesh.cloudDebug=true draws each vertex in its uv (red, green) and ring (blue), opaque, no texture. */
+	private static final boolean DEBUG = Boolean.getBoolean("radaraddon.farmesh.cloudDebug");
 
 	/** `cloudY` the base; `curve` the mesh's FarCurve (1 / 2R scaled); `reach` the mesh's edge; `haze` its colour, `hazeL` its length. */
 	static void draw(Matrix4f pose, Matrix4f projection, double camX, double camY, double camZ, double cloudY, double curve, double reach,
@@ -47,7 +49,7 @@ final class DhGroundMeshClouds {
 		double y = cloudY - camY, cloudL = 2 * hazeL;
 		RenderSystem.backupProjectionMatrix();
 		RenderSystem.setProjectionMatrix(projection, VertexSorting.DISTANCE_TO_ORIGIN);
-		RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+		RenderSystem.setShader(DEBUG ? GameRenderer::getPositionColorShader : GameRenderer::getPositionTexColorShader);
 		RenderSystem.setShaderTexture(0, cover.getId());
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
@@ -55,7 +57,7 @@ final class DhGroundMeshClouds {
 		RenderSystem.depthMask(false);
 		RenderSystem.disableCull();
 		BufferBuilder bb = Tesselator.getInstance().getBuilder();
-		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+		bb.begin(VertexFormat.Mode.QUADS, DEBUG ? DefaultVertexFormat.POSITION_COLOR : DefaultVertexFormat.POSITION_TEX_COLOR);
 		for (int i = 0; i < RINGS; i++) {
 			double r0 = ring(i, inner, reach), r1 = ring(i + 1, inner, reach);
 			for (int k = 0; k < AROUND; k++) {
@@ -82,6 +84,11 @@ final class DhGroundMeshClouds {
 		double x = Math.cos(a) * r, z = Math.sin(a) * r;
 		float t = (float) Math.exp(-r / cloudL);
 		float alpha = (float) (DhGroundMeshSky.smooth(inner, fadeIn, r) * (1 - DhGroundMeshSky.smooth(0.85 * reach, reach, r)) * Math.min(1, 0.85 + 0.3 * rain));
+		if (DEBUG) {
+			double u = u0 + x / period, v = v0 + z / period;
+			bb.vertex(pose, (float) x, (float) (y - r * r * curve), (float) z).color((float) (u - Math.floor(u)), (float) (v - Math.floor(v)), (float) (Math.log(r / inner) / Math.log(reach / inner)), 1f).endVertex();
+			return;
+		}
 		bb.vertex(pose, (float) x, (float) (y - r * r * curve), (float) z)
 			.uv((float) (u0 + x / period), (float) (v0 + z / period))
 			.color(base * t + haze[0] * (1 - t), base * t + haze[1] * (1 - t), base * t + haze[2] * (1 - t), alpha)
