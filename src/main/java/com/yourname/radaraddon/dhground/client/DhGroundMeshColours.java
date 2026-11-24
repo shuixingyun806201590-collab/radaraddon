@@ -23,6 +23,17 @@ import net.minecraft.world.level.biome.Biome;
 public final class DhGroundMeshColours {
 	public static final int TEX = 1024;
 	private static final int PER = TEX / DhGroundColours.SIDE;
+	/**
+	 * Slots on (11-24, bench seam runs: a brightness step along every tile edge, 97% of the rows at z = 32768, none with slots
+	 * off): each block has a border of B texels about it holding the next tile's edge samples (its own, repeated, while there is
+	 * none), so LINEAR goes over a tile's edge into its neighbour as it did with the toroidal texture. PITCH a block with its
+	 * border, STEX the texture's side then.
+	 */
+	static final int B = 2, PITCH = DhGroundColours.SIDE + 2 * B, STEX = PER * PITCH;
+
+	static int size() {
+		return slots() ? STEX : TEX;
+	}
 	private static final DynamicTexture[] TEXTURES = new DynamicTexture[DhGroundTile.TIERS];
 	/** The water's colour, a tier, the same blocks (Fable 11-23: the ground's texture is ground colour everywhere; the water's face takes its colour from here). */
 	private static final DynamicTexture[] WATER = new DynamicTexture[DhGroundTile.TIERS];
@@ -48,7 +59,7 @@ public final class DhGroundMeshColours {
 		if (slots()) {
 			Integer s = SLOT.get(t.key());
 			int b = s == null ? 0 : s;
-			return (float) (((alongX ? b % PER : b / PER) * DhGroundColours.SIDE + samples) / TEX);
+			return (float) (((alongX ? b % PER : b / PER) * PITCH + B + samples) / STEX);
 		}
 		return DhGroundColours.uv(alongX ? t.tx : t.tz, samples, TEX);
 	}
@@ -88,8 +99,16 @@ public final class DhGroundMeshColours {
 	}
 
 	static void put(DhGroundTile t, Registry<Biome> biomes, Map<Integer, DhGroundLook> looks, boolean sharp, java.util.function.LongPredicate had) {
-		if (TEXTURES[t.tier] == null) TEXTURES[t.tier] = new DynamicTexture(TEX, TEX, false);
-		if (WATER[t.tier] == null) WATER[t.tier] = new DynamicTexture(TEX, TEX, false);
+		int size = size();
+		// (made anew when slots were switched: the texture's side is another then)
+		if (TEXTURES[t.tier] != null && (TEXTURES[t.tier].getPixels() == null || TEXTURES[t.tier].getPixels().getWidth() != size)) {
+			TEXTURES[t.tier].close();
+			TEXTURES[t.tier] = null;
+			if (WATER[t.tier] != null) WATER[t.tier].close();
+			WATER[t.tier] = null;
+		}
+		if (TEXTURES[t.tier] == null) TEXTURES[t.tier] = new DynamicTexture(size, size, false);
+		if (WATER[t.tier] == null) WATER[t.tier] = new DynamicTexture(size, size, false);
 		NativeImage img = TEXTURES[t.tier].getPixels(), wimg = WATER[t.tier].getPixels();
 		if (img == null || wimg == null) return;
 		int side = DhGroundColours.SIDE, x0, z0;
@@ -104,8 +123,8 @@ public final class DhGroundMeshColours {
 				}
 				SLOT.put(t.key(), s = free);
 			}
-			x0 = s % PER * side;
-			z0 = s / PER * side;
+			x0 = s % PER * PITCH + B;
+			z0 = s / PER * PITCH + B;
 		} else {
 			x0 = DhGroundColours.texel(t.tx, TEX);
 			z0 = DhGroundColours.texel(t.tz, TEX);
@@ -166,11 +185,67 @@ public final class DhGroundMeshColours {
 			}
 		}
 		TEXTURES[t.tier].bind();
-		img.upload(0, x0, z0, x0, z0, side, side, !sharp, false, false, false);
-		WATER[t.tier].bind();
-		wimg.upload(0, x0, z0, x0, z0, side, side, !sharp, false, false, false);
+		if (slots()) {
+			borders(t, img, x0, z0, !sharp, TEXTURES[t.tier]);
+			borders(t, wimg, x0, z0, !sharp, WATER[t.tier]);
+			TEXTURES[t.tier].bind();
+			img.upload(0, x0 - B, z0 - B, x0 - B, z0 - B, PITCH, PITCH, !sharp, false, false, false);
+			WATER[t.tier].bind();
+			wimg.upload(0, x0 - B, z0 - B, x0 - B, z0 - B, PITCH, PITCH, !sharp, false, false, false);
+		} else {
+			img.upload(0, x0, z0, x0, z0, side, side, !sharp, false, false, false);
+			WATER[t.tier].bind();
+			wimg.upload(0, x0, z0, x0, z0, side, side, !sharp, false, false, false);
+		}
 		// (the upload set the filter its way: bind sets it again as the camera's height has it)
 		SHARP[t.tier] = null;
+	}
+
+	/**
+	 * Tile t's border (its block at x0, z0) from its four neighbours' edges where they have blocks, and their borders toward it
+	 * from its edges (those strips uploaded); its own edge repeated where there is none; the corners its corner sample.
+	 */
+	private static void borders(DhGroundTile t, NativeImage img, int x0, int z0, boolean blur, DynamicTexture tex) {
+		int side = DhGroundColours.SIDE;
+		for (int d = 0; d < 4; d++) {
+			int dx = d == 0 ? 1 : d == 1 ? -1 : 0, dz = d == 2 ? 1 : d == 3 ? -1 : 0;
+			Integer ns = SLOT.get(DhGroundTile.key(t.tier, t.tx + dx, t.tz + dz));
+			int nx0 = ns == null ? 0 : ns % PER * PITCH + B, nz0 = ns == null ? 0 : ns / PER * PITCH + B;
+			for (int j = 0; j < side; j++) {
+				for (int k = 0; k < B; k++) {
+					// (along the edge j; across it k: our border texel, the neighbour's sample for it, theirs, ours for it)
+					if (dx != 0) {
+						int obx = dx > 0 ? x0 + side + k : x0 - B + k, osx = dx > 0 ? side - B + k : k;
+						int nsx = dx > 0 ? k : side - B + k, nbx = dx > 0 ? nx0 - B + k : nx0 + side + k;
+						int own = img.getPixelRGBA(x0 + osx, z0 + j);
+						img.setPixelRGBA(obx, z0 + j, ns == null ? img.getPixelRGBA(dx > 0 ? x0 + side - 1 : x0, z0 + j) : img.getPixelRGBA(nx0 + nsx, nz0 + j));
+						if (ns != null) img.setPixelRGBA(nbx, nz0 + j, own);
+					} else {
+						int obz = dz > 0 ? z0 + side + k : z0 - B + k, osz = dz > 0 ? side - B + k : k;
+						int nsz = dz > 0 ? k : side - B + k, nbz = dz > 0 ? nz0 - B + k : nz0 + side + k;
+						int own = img.getPixelRGBA(x0 + j, z0 + osz);
+						img.setPixelRGBA(x0 + j, obz, ns == null ? img.getPixelRGBA(x0 + j, dz > 0 ? z0 + side - 1 : z0) : img.getPixelRGBA(nx0 + j, nz0 + nsz));
+						if (ns != null) img.setPixelRGBA(nx0 + j, nbz, own);
+					}
+				}
+			}
+			if (ns != null) {
+				tex.bind();
+				if (dx != 0) {
+					int bx = dx > 0 ? nx0 - B : nx0 + side;
+					img.upload(0, bx, nz0, bx, nz0, B, side, blur, false, false, false);
+				} else {
+					int bz = dz > 0 ? nz0 - B : nz0 + side;
+					img.upload(0, nx0, bz, nx0, bz, side, B, blur, false, false, false);
+				}
+			}
+		}
+		for (int a = 0; a < B; a++) for (int b = 0; b < B; b++) {
+			img.setPixelRGBA(x0 - B + a, z0 - B + b, img.getPixelRGBA(x0, z0));
+			img.setPixelRGBA(x0 + side + a, z0 - B + b, img.getPixelRGBA(x0 + side - 1, z0));
+			img.setPixelRGBA(x0 - B + a, z0 + side + b, img.getPixelRGBA(x0, z0 + side - 1));
+			img.setPixelRGBA(x0 + side + a, z0 + side + b, img.getPixelRGBA(x0 + side - 1, z0 + side - 1));
+		}
 	}
 
 	static void clear() {

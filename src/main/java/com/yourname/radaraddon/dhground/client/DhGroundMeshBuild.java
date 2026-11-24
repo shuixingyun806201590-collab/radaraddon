@@ -31,9 +31,10 @@ public final class DhGroundMeshBuild {
 	 * the side (11-23: dark strips and thin lines along tiles' edges).
 	 */
 	private static float uv(DhGroundTile t, boolean alongX, double samples, boolean prevThere, boolean nextThere) {
-		// (blocks of their own: the next tile's is not beside it, so always held in)
-		if (!nextThere || DhGroundMeshColours.slots()) samples = Math.min(samples, DhGroundColours.SIDE - 0.5);
-		if (!prevThere || DhGroundMeshColours.slots()) samples = Math.max(samples, 0.5);
+		// (slots: each block has a border with the next tile's edge, or its own repeated, DhGroundMeshColours.B: never held in)
+		if (DhGroundMeshColours.slots()) return DhGroundMeshColours.uv(t, alongX, samples);
+		if (!nextThere) samples = Math.min(samples, DhGroundColours.SIDE - 0.5);
+		if (!prevThere) samples = Math.max(samples, 0.5);
 		return DhGroundMeshColours.uv(t, alongX, samples);
 	}
 
