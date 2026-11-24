@@ -60,6 +60,7 @@
   - 新 `yawTo(F, 右, 上, P−O)`：来弹方向在发射器**自身坐标系**里的水平方位角（度，正前 0，−180..180）。船上先用 `VsPhysics.directionToLocal` 把 `P−O` 换到船内再算，所以船怎么转、怎么倾都对。
   - 新 `step(cur, target, 30)`：按最短方向每刻最多转 30°；`aligned(cur, target)`＝偏差 ≤ 15°。
 - 每刻流程（`BreadApsEngage.tick` 的 `ROTATING` 分支）：`pick` 选出候选（照旧：≤32 个环形扫描、敌我过滤、1 次 clip）→ `targetYaw = yawTo(候选)`，`headYaw = step(headYaw, targetYaw)` → 未对准则本刻不掷骰、不扣弹，下刻继续 → 对准后照旧掷骰 / 扣弹 / `kill` / 冷却。没有候选持续 40 刻 → `targetYaw = 0` 慢慢转回。冷却期间也继续转头（只是不开火）。
+- **裁定 r6（11-24，实现会话指出 RPG 6 格/刻、20 格内只有 4 刻，正后来弹转不过来）**：跟踪半径与开火半径分开。`trackRange(speed) = min(64, 20 + 8×speed)`；纯函数 `canTrack`（`|P−O| ≤ trackRange`、`closing`、`rate > 0`）。每刻先找可开火的最近者，没有再找可跟踪的最近者；只可跟踪时只转头，不 clip、不掷骰、不扣弹 / 电；敌我过滤两类都做。开火半径仍 20，clip 仍每台每刻 ≤ 1 且只在开火半径内。同步包预算改为每发来弹 ≤ 4 个。离线加 `trackRange` 两档与 `canTrack` 正反例；容器另记正后来袭 10 发的拦截数。
 - 状态与同步：`BreadApsBlockEntity` 加 `headYaw`、`targetYaw`（float，NBT 追加键 `aps_yaw`、`aps_yaw_t`）。**只在 `targetYaw` 变化 ≥ 5° 或回正时** `sendBlockUpdated`（原版 `getUpdatePacket` / `getUpdateTag`），不每刻发、不每刻 `setChanged`。客户端按同样的 30°/刻自己朝 `targetYaw` 插值。
 - 渲染：基站式方块 `getRenderShape` 改 `ENTITYBLOCK_ANIMATED`，新 `bread/client/renderer/BreadApsHeadRenderer`（`BlockEntityRenderer`，顶层类，只在客户端注册）：按 `facing` 摆正后绕方块中心竖轴转 `headYaw`（帧间插值），用方块渲染器画 3.1 选出的那一个烘焙模型（按当前 `rounds` / `powered` 取）。用渲染器给的 buffer，不自建世界渲染通道。基座是独立方块，不转。固定式仍走普通方块模型，无渲染器。
 - 性能：没有来弹时基站式每刻仍只是判空 + 至多一次"是否需要回正"的整数比较；转头不产生世界查询。64 台基站式空闲时 `stats()` 遍历数、clip 数仍为 0。
