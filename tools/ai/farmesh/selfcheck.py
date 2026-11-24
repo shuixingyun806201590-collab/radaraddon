@@ -10,6 +10,8 @@ One table, then the three newer checks in detail. Criteria (all images 1280x720)
   edges (water: b > r + 25 and b >= g) are matched to the nearest edge on the next row (within 16 px, 5 matches at least: an island top or a new edge is not a shift); the row's median shift is
   compared with the median of the 10 rows about it: the largest excess (px) and its row. A coastline drawn at one place by one
   tier and another by the next shows as a spike there; a smooth coast does not (approximate: shading edges can count);
+- bench camera: every shot/frame/still checks that the render camera's yaw is the heading within 0.5 degrees (else BENCH FAIL);
+- front 1 km: as near-coarseness, only wanted tiles ahead (0..1 km, within 45 degrees of the heading), and the most with nothing on screen;
 - flicker: the still frames (camera fixed, h400 level, clouds off, 0.5 s apart): the share of below-horizon pixels whose
   luminance (0..255) changes by more than 40 from one frame to the next, mean and largest;
 - extremes: each CHECK view (10 above ground, straight down/up, under water, Nether, End): dark/black, the mesh's wanted/on
@@ -138,13 +140,17 @@ views = {c['name'].split('_')[2]: c for c in checks}
 groups = []
 mlog = open(os.path.join(B, 'fm.log')).read().splitlines()
 mesh = ''
+front = {}
+for line in mlog:
+    m = re.match(r'FRONT h (-?\d+) at (\d+) b/s: front 1 km coarser than wanted by ([\d.]+) tiers on average \(\d+ frames\), ([\d.]+) at most; holes there at most (\d+)', line)
+    if m: front[(m.group(1), m.group(2))] = (float(m.group(3)), float(m.group(4)), int(m.group(5)))
 for line in mlog:
     if line.startswith('  MESH'): mesh = line
     if line.startswith('  SERVER'): server = line
     m = re.match(r'MSPT h (-?\d+) at (\d+) b/s: mean of the frames\' 100-tick averages ([\d.]+) ms, longest tick ([\d.]+)', line)
     if m:
         h, sp = m.group(1), m.group(2)
-        frames = sorted(glob.glob(os.path.join(B, 'fm_h%s_motion_*.png' % h)))
+        frames = sorted(glob.glob(os.path.join(B, 'fm_h%s_motion_s%s_*.png' % (h, sp)))) or sorted(glob.glob(os.path.join(B, 'fm_h%s_motion_*.png' % h)))
         vbr = [void_black_red(f) for f in frames]
         groups.append(dict(h=h, sp=sp, mspt=(float(m.group(3)), float(m.group(4))), frames=len(frames),
                            void=max(v[0] for v in vbr) if vbr else -1, black=max(v[1] for v in vbr) if vbr else -1, red=max(v[2] for v in vbr) if vbr else -1,
@@ -174,7 +180,7 @@ print('FAR-MESH self-check: stills %s, motion %s' % (os.path.basename(A.rstrip('
 print('| check | ' + ' | '.join('h%s %s m/s' % (g['h'].replace('-', 'terrain+'), g['sp']) for g in groups) + ' |')
 print('|---|' + '---|' * len(groups))
 rows = [('void max %', lambda g: '%.2f' % g['void']), ('pure black max %', lambda g: '%.2f' % g['black']), ('red max % (debug 3)', lambda g: '%.2f' % g['red']),
-        ('near-coarseness mean/most (tiers)', lambda g: f(g['coarse'])), ('come->on screen median/p95 ms', lambda g: f(g['come'], '%.0f')),
+        ('near-coarseness mean/most (tiers)', lambda g: f(g['coarse'])), ('front 1 km coarseness mean/most, holes at most', lambda g: f(front.get((g['h'], g['sp'])), '%.2f')), ('come->on screen median/p95 ms', lambda g: f(g['come'], '%.0f')),
         ('upload max ms (render thread)', lambda g: f(g['upload'])), ('tier swap max ms', lambda g: f(g['swap'])),
         ('drawn tiles max ms on/off render thread', lambda g: f(g['drawn'])), ('server ms per tile (cumulative)', lambda g: f(g['tile'], '%.1f')),
         ('server MSPT mean/longest', lambda g: f(g['mspt'], '%.1f'))]
@@ -199,6 +205,9 @@ for v, ((st, sy), (dp, dy)) in tier.items():
 for v, ((ex, y, med), n) in coast.items():
     print('coast jump %-9s largest excess %.1f px at row %d (that row\'s median edge shift %.1f px; %d rows with 5+ matched edges)' % (v, ex, y, med, n))
 print('flicker (%d still pairs, |dL| > 40): mean %.3f%%, largest %.3f%%; per pair %s' % (len(fl), statistics.mean(fl) if fl else -1, max(fl) if fl else -1, ' '.join('%.3f' % s for s in fl)))
+fails = sum(l.count('BENCH FAIL') for l in log + mlog)
+checks_n = sum(('render yaw' in l) for l in log + mlog)
+print('bench camera: %s' % ('no yaw checks in the logs (a bench from before the check)' if checks_n == 0 else 'OK, render yaw = heading within 0.5 degrees at all %d checks' % checks_n if fails == 0 else 'BENCH FAIL at %d of %d checks (render yaw off the heading): the figures above are not valid' % (fails, checks_n)))
 print('stills run server: %s' % (grab(r'tiles worked out (\d+) \(([\d.]+) ms each', server_a, str) or '-',))
 try:
     print(exit_line[:600])

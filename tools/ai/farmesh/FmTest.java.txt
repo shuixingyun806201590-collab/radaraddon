@@ -177,6 +177,7 @@ public final class FmTest {
 		var c = mc.getCameraEntity();
 		say(String.format("CHECK %s camera %.0f %.0f %.0f yaw %.0f pitch %.0f in %s; in water %s; errors so far %d; fps %d", name, c.getX(), c.getY(), c.getZ(), c.getYRot(), c.getXRot(), mc.level.dimension().location(), mc.level.getFluidState(net.minecraft.core.BlockPos.containing(c.getEyePosition())).is(net.minecraft.tags.FluidTags.WATER), ErrorCount.count(), mc.getFps()));
 		say("  MESH " + status());
+		say("  " + yawCheck(mc));
 		net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), x -> {
 		});
 	}
@@ -227,6 +228,7 @@ public final class FmTest {
 				if (t > 1.0 + stillN * 0.5) {
 					String name = String.format("fm_sc_still%02d_%s.png", stillN, TAG);
 					var mcam = mc.gameRenderer.getMainCamera();
+					yawCheck(mc);
 					say(String.format("STILL %s t %.2f; render camera %.3f %.3f %.3f yaw %.3f pitch %.3f; fov effect %.3f", name, t, mcam.getPosition().x, mcam.getPosition().y, mcam.getPosition().z, mcam.getYRot(), mcam.getXRot(), mc.player.getFieldOfViewModifier()));
 					net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), x -> {
 					});
@@ -403,6 +405,7 @@ public final class FmTest {
 		String name = "close".equals(view) ? String.format("fm_h%d_close_%s.png", HEIGHTS.get(step), TAG) : String.format("fm_h%d_%s_%s.png", HEIGHTS.get(step), view, TAG);
 		say((round > 1 ? "ROUND" + round + " " : "SHOT ") + name + " camera " + Math.round(camX) + " " + Math.round(camY) + " " + Math.round(camZ) + " yaw " + yaw + " pitch " + pitch + " fps " + mc.getFps());
 		say("  MESH " + status());
+		say("  " + yawCheck(mc));
 		say("  " + reach());
 		if (!MESH || PACK.length > 0) say("  BOXES " + boxes());
 		say("  SERVER " + server());
@@ -510,7 +513,14 @@ public final class FmTest {
 				if (t >= frame * 0.5) {
 					String name = String.format("fm_h%d_motion_%s%02d_%s.png", h, SPEEDS.length == 0 ? "" : "s" + (int) speed() + "_", frame, TAG);
 					java.util.regex.Matcher ov = java.util.regex.Pattern.compile("texture blocks overwritten[^;]*").matcher(status());
-					say(String.format("FRAME %s t %.2f camera %.0f fps %d; %s; %s; %s", name, t, camX, mc.getFps(), ground(mc, camX, camZ, camY), ov.find() ? ov.group() : "-", mspt(mc)));
+					double[] fr = front(camX, camZ);
+					if (fr[0] >= 0) {
+						frontSum += fr[0];
+						frontN++;
+						frontMost = Math.max(frontMost, fr[0]);
+						frontHoles = Math.max(frontHoles, (int) fr[1]);
+					}
+					say(String.format("FRAME %s t %.2f camera %.0f fps %d; %s; %s; %s; %s; front 1 km coarser by %.2f tiers, holes %.0f of %.0f wanted", name, t, camX, mc.getFps(), ground(mc, camX, camZ, camY), ov.find() ? ov.group() : "-", mspt(mc), yawCheck(mc), fr[0], fr[1], fr[2]));
 					net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), c -> {
 					});
 					frame++;
@@ -520,6 +530,9 @@ public final class FmTest {
 					say("  SERVER " + server());
 					mem("after h " + h + " at " + (int) speed() + " b/s");
 					say(String.format("MSPT h %d at %d b/s: mean of the frames' 100-tick averages %.1f ms, longest tick %.1f ms", h, (int) speed(), msptN == 0 ? 0 : msptSum / msptN, msptMax));
+					say(String.format("FRONT h %d at %d b/s: front 1 km coarser than wanted by %.2f tiers on average (%d frames), %.2f at most; holes there at most %d", h, (int) speed(), frontN == 0 ? 0 : frontSum / frontN, frontN, frontMost, frontHoles));
+					frontSum = frontMost = 0;
+					frontN = frontHoles = 0;
 					msptSum = msptMax = 0;
 					msptN = 0;
 					stage = 2;
@@ -646,6 +659,68 @@ public final class FmTest {
 	 * alone left the view at whatever the head had (about +z, drifting a few degrees frame to frame; found 11-23 by the
 	 * self-check's flicker test). Head and body set to the yaw, old and new.
 	 */
+	/**
+	 * Fable 11-23: near-coarseness of the front 1 km: as DhGroundMesh.near() (tiers coarser than wanted, the tile on screen for
+	 * each wanted one), but only the wanted tiles whose middle is ahead along the heading (+x) by 0..1000 m and within 45
+	 * degrees of it. {mean tiers, holes: wanted tiles there with nothing of theirs on screen, wanted tiles there}.
+	 */
+	@SuppressWarnings("unchecked")
+	static double[] front(double cx, double cz) {
+		try {
+			Class<?> m = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundMesh");
+			java.lang.reflect.Field fw = m.getDeclaredField("wanted"), fd = m.getDeclaredField("drawn");
+			fw.setAccessible(true);
+			fd.setAccessible(true);
+			java.lang.reflect.Method live = m.getDeclaredMethod("live", long.class);
+			live.setAccessible(true);
+			java.util.Set<Long> w = new java.util.HashSet<>((java.util.Set<Long>) fw.get(null)), d = new java.util.HashSet<>((java.util.Set<Long>) fd.get(null));
+			double sum = 0;
+			int n = 0, holes = 0, all = 0;
+			for (long k : w) {
+				int t = com.yourname.radaraddon.dhground.DhGroundTile.keyTier(k);
+				double ax = com.yourname.radaraddon.dhground.DhGroundTile.centre(t, com.yourname.radaraddon.dhground.DhGroundTile.keyX(k)) - cx;
+				double az = com.yourname.radaraddon.dhground.DhGroundTile.centre(t, com.yourname.radaraddon.dhground.DhGroundTile.keyZ(k)) - cz;
+				if (ax <= 0 || ax > 1000 || Math.abs(az) > ax) continue;
+				all++;
+				int up = -1;
+				for (long p = k; p != com.yourname.radaraddon.dhground.DhGroundTile.NONE_KEY; p = com.yourname.radaraddon.dhground.DhGroundTile.parent(p)) {
+					if (d.contains(p) && (Boolean) live.invoke(null, p)) {
+						up = com.yourname.radaraddon.dhground.DhGroundTile.keyTier(p) - t;
+						break;
+					}
+				}
+				if (up < 0 && !d.contains(k) && t > 0) for (int c = 0; c < 4 && up < 0; c++) {
+					long ch = com.yourname.radaraddon.dhground.DhGroundTile.child(k, c);
+					if (d.contains(ch) && (Boolean) live.invoke(null, ch)) up = 0;
+				}
+				if (up < 0) {
+					holes++;
+					continue;
+				}
+				sum += up;
+				n++;
+			}
+			return new double[] {n == 0 ? 0 : sum / n, holes, all};
+		} catch (Throwable t) {
+			return new double[] {-1, -1, -1};
+		}
+	}
+
+	private static double frontSum, frontMost;
+	private static int frontN, frontHoles;
+
+	/** Fable 11-23: the render camera's yaw must be the flight heading (the yaw set), within 0.5 degrees; else a BENCH FAIL line (selfcheck.py counts them). */
+	static String yawCheck(Minecraft mc) {
+		float r = mc.gameRenderer.getMainCamera().getYRot();
+		float d = Math.abs(net.minecraft.util.Mth.wrapDegrees(r - yaw));
+		if (d > 0.5f) {
+			String m = String.format("BENCH FAIL render yaw %.2f vs heading %.2f (off by %.2f degrees)", r, yaw, d);
+			say(m);
+			return m;
+		}
+		return String.format("render yaw %.2f = heading", r);
+	}
+
 	private static void aim() {
 		if (camera instanceof net.minecraft.world.entity.LivingEntity le) {
 			le.setYBodyRot(yaw);
