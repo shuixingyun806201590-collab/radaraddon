@@ -26,7 +26,7 @@ public final class DhGroundConfig {
 		PER_SECOND = b.comment("Tiles (8 x 8 cells of any tier, about 350 bytes) worked out and sent to one player in a second at the most.").defineInRange("tilesPerSecond", 100, 4, 400);
 		THREADS = b.comment("Threads that work them out.").defineInRange("threads", 2, 1, 8);
 		MESH_TRUTH = b.comment("FAR-MESH (Fable 11-24): where the mesh's tiles lie over loaded chunks, their colours are the world's own tops (map colours: snow, ice, stone, sand, what players built; woods by their leaves), read on the server thread within 0.5 ms a tick, never loading a chunk; a tile that gains them is sent again (at most 8 a second a player). Kept while the server runs (bounded): after a restart, or far off, the rules' colours.").define("meshTruth", true);
-		MESH_FINAL_DENSITY = b.comment("FAR-MESH (11-24 height profile: the ground 4-6 blocks low, 13 on coarse points, snowy shores under the sea): the heights from the generator's final density (as chunks are made; slower) instead of its rough first guess. Off until the bench has the tile time.").define("meshFinalDensity", false);
+		MESH_FINAL_DENSITY = b.comment("FAR-MESH (11-24 height profile: the ground 4-6 blocks low, 13 on coarse points, snowy shores under the sea): the heights from the generator's final density (as chunks are made; slower): looked down from 40 over its rough first guess (the final density has caves: not halved). Off until the bench has the tile time.").define("meshFinalDensity", false);
 		RANGE = b.comment("A player is answered only for ground within this many blocks of where it (or the ship that carries it) is.").defineInRange("rangeBlocks", 6144, 512, 32768);
 		b.pop();
 		b.push("client");

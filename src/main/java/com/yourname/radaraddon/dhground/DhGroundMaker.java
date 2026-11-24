@@ -29,6 +29,8 @@ public final class DhGroundMaker {
 	private final ChunkGenerator generator;
 	private final RandomState random;
 	private final DensityFunction density, plain;
+	/** meshFinalDensity: the generator's final density, as is and with the column cache (null when off). */
+	private final DensityFunction finalPlain, finalCached;
 	/** Fable 11-23: the column cache proven the same, column by column, while DhGroundConfig.verifyColumnCache is on (/radar_dhground). */
 	public static final java.util.concurrent.atomic.AtomicLong COLUMNS_CHECKED = new java.util.concurrent.atomic.AtomicLong(), COLUMNS_DIFFERENT = new java.util.concurrent.atomic.AtomicLong(),
 		TILES_CHECKED = new java.util.concurrent.atomic.AtomicLong(), TILES_DIFFERENT = new java.util.concurrent.atomic.AtomicLong();
@@ -47,8 +49,12 @@ public final class DhGroundMaker {
 		// (11-24 height profile, bench: the ground 4-6 blocks under the generator's own (13 on a coarser tier's points), the
 		// shore's snow under the sea: initialDensityWithoutJaggedness is vanilla's rough first guess. finalDensity (the real
 		// one, slower) where meshFinalDensity is on)
-		this.plain = DhGroundConfig.meshFinalDensity() ? random.router().finalDensity() : random.router().initialDensityWithoutJaggedness();
+		this.plain = random.router().initialDensityWithoutJaggedness();
 		this.density = DhGroundColumnCache.wrap(plain, level.getMinBuildHeight(), level.getMaxBuildHeight());
+		// (Fable 11-24: the final density has caves and aquifers, not one way along y: never halved; looked down from over the
+		// rough guess, see ground)
+		this.finalPlain = DhGroundConfig.meshFinalDensity() ? random.router().finalDensity() : null;
+		this.finalCached = finalPlain == null ? null : DhGroundColumnCache.wrap(finalPlain, level.getMinBuildHeight(), level.getMaxBuildHeight());
 		this.biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
 		this.minY = level.getMinBuildHeight();
 		this.maxY = level.getMaxBuildHeight();
@@ -212,9 +218,12 @@ public final class DhGroundMaker {
 		Short was = heights.get(key);
 		if (was != null) return was;
 		int lo = search(density, x, z);
+		if (finalCached != null && lo != DhGroundTile.NONE) lo = scan(finalCached, x, z, lo);
 		if (DhGroundConfig.verifyColumnCache()) {
 			COLUMNS_CHECKED.incrementAndGet();
-			if (search(plain, x, z) != lo) {
+			int direct = search(plain, x, z);
+			if (finalPlain != null && direct != DhGroundTile.NONE) direct = scan(finalPlain, x, z, direct);
+			if (direct != lo) {
 				COLUMNS_DIFFERENT.incrementAndGet();
 				TILE_DIFFERS.get()[0] = true;
 			}
@@ -222,6 +231,21 @@ public final class DhGroundMaker {
 		if (heights.size() > HEIGHTS_KEPT) heights.clear();
 		heights.put(key, (short) lo);
 		return (short) lo;
+	}
+
+	/**
+	 * The top solid block's y by the final density `f` (Fable 11-24): from 40 over the rough guess `from` down to 8 under it,
+	 * two at a time, then to the block; the first solid from the top is the ground (a cave under it does not matter, one over
+	 * the guess is not reached from below). None in that span: on down, at most 64 more; then the guess.
+	 */
+	private int scan(DensityFunction f, int x, int z, int from) {
+		int top = Math.min(maxY - 1, from + 40), floor = Math.max(minY + BOTTOM, from - 72);
+		for (int y = top; y >= floor; y -= 2) {
+			if (f.compute(new DensityFunction.SinglePointContext(x, y, z)) > 0) {
+				return y + 1 <= top && f.compute(new DensityFunction.SinglePointContext(x, y + 1, z)) > 0 ? y + 1 : y;
+			}
+		}
+		return from;
 	}
 
 	/** The top solid block's y of column (x, z) by halving (`f`: with or without the column cache), or NONE. */
