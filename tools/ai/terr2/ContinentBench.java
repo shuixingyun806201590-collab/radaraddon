@@ -63,6 +63,13 @@ public class ContinentBench {
 		return new ContinentField(role, f, java.util.Optional.ofNullable(erosion), java.util.Optional.empty());
 	}
 
+	/** The y 240..256 top slide gradient (identified by its value 0.5 at y248) wrapped in role top_slide, as the pack does. */
+	static DensityFunction wrapSlide(DensityFunction f) {
+		if (f.getClass().getSimpleName().equals("YClampedGradient") && Math.abs(f.compute(new DensityFunction.SinglePointContext(0, 248, 0)) - 0.5) < 1e-9)
+			return new ContinentField(ContinentField.Role.TOP_SLIDE, f);
+		return f;
+	}
+
 	static Gen gen(long seed, boolean pack) throws Exception {
 		HolderLookup.Provider P = VanillaRegistries.createLookup();
 		NoiseGeneratorSettings ow = P.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
@@ -76,15 +83,13 @@ public class ContinentBench {
 			for (String[] b : bind) {
 				Holder.Reference<DensityFunction> h = df.getOrThrow(ResourceKey.create(Registries.DENSITY_FUNCTION, new ResourceLocation(b[0])));
 				ContinentField.Role role = ContinentField.Role.valueOf(b[1]);
-				DensityFunction ero = role == ContinentField.Role.RIDGES ? new DensityFunctions.HolderHolder(
-						df.getOrThrow(ResourceKey.create(Registries.DENSITY_FUNCTION, new ResourceLocation("overworld/erosion")))) : null;
-				f.set(h, rewrap(h.value(), role, ero));
+				f.set(h, rewrap(h.value(), role, null));
 			}
 			NoiseRouter r = ow.noiseRouter();
 			NoiseRouter r2 = new NoiseRouter(r.barrierNoise(), r.fluidLevelFloodednessNoise(), r.fluidLevelSpreadNoise(), r.lavaNoise(),
 					new ContinentField(ContinentField.Role.TEMPERATURE, r.temperature(), java.util.Optional.of(r.erosion()), java.util.Optional.of(r.ridges())), new ContinentField(ContinentField.Role.VEGETATION, r.vegetation()),
 					r.continents(), r.erosion(), r.depth(), r.ridges(), r.initialDensityWithoutJaggedness(),
-					new ContinentField(ContinentField.Role.FINAL, r.finalDensity()), r.veinToggle(), r.veinRidged(), r.veinGap());
+					new ContinentField(ContinentField.Role.FINAL, r.finalDensity().mapAll(ContinentBench::wrapSlide)), r.veinToggle(), r.veinRidged(), r.veinGap());
 			s = new NoiseGeneratorSettings(ow.noiseSettings(), ow.defaultBlock(), ow.defaultFluid(), r2, ow.surfaceRule(), ow.spawnTarget(),
 					ow.seaLevel(), ow.disableMobGeneration(), ow.aquifersEnabled(), ow.oreVeinsEnabled(), ow.useLegacyRandomSource());
 		}
@@ -283,7 +288,7 @@ public class ContinentBench {
 		CHECK("dry ground: savanna + desert < 1%", st[4] < 1, String.format("%.2f%% of %d dry land samples", st[4], (int) st[6]));
 		CHECK("zone land: savanna + desert + badlands + jungle < 0.5%", st[7] < 0.5, String.format("pack %.2f%%, vanilla %.2f%%", st[7], sv[7]));
 		// card v2 (East European plain + one landmark range, user 11-24)
-		CHECK("v2 landmark range top y200-255", st[15] >= 200 && st[15] <= 255, "y" + (int) st[15]);
+		CHECK("v2 landmark range top y280-310", st[15] >= 280 && st[15] <= 310, "y" + (int) st[15]);
 		CHECK("v2 outside the range (+2 km): max <= y150, p90 <= y110", st[16] <= 150 && st[17] <= 110, "max y" + (int) st[16] + ", p90 y" + (int) st[17]);
 		CHECK("v2 mountain + snowcap 5-12%", st[9] >= 5 && st[9] <= 12, String.format("%.2f%% (vanilla %.2f%%)", st[9], sv[9]));
 		CHECK("v2 snowcap >= 1%", st[18] >= 1, String.format("%.2f%% (snowy peaks %d samples)", st[18], (int) st[10]));

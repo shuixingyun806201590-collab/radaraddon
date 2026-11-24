@@ -42,6 +42,10 @@ public final class ContinentGuideBuilder {
 	public static final boolean FJORDS = false;
 	/** Card v2 landmark range (user 11-24 "some snowy mountains as landmarks"): at one end of the island, away from the peninsula
 	 *  and the bay; length RANGE_LEN, half width RANGE_HALF (blocks), v1 core erosion, read "further inland" like v1's ranges. */
+	/** Card v2 (user 11-24): the landmark range tops out about y300 (world top 320 unchanged): its core is lifted RANGE_LIFT blocks. */
+	public static final double RANGE_LIFT = 48;
+	/** ... and the overworld top slide (vanilla: air from y256) is moved up by RANGE_SLIDE blocks over the range core. */
+	public static final double RANGE_SLIDE = 40;
 	public static final double RANGE_LEN_MIN = 8000, RANGE_LEN_MAX = 14000, RANGE_W_MIN = 2000, RANGE_W_MAX = 4000, RANGE_AT = 0.55;
 	public static final double HILL_LIFT = 18, HILL_ERO = 0.38 - 0.30, MASSIF_LIFT = 10, TABLE_LIFT = 18, TABLE_SIGMA = 10;
 	/** Passes of a 1-2-1 average over the bent course (not in guide.py; offline seed 12345 had 7 turns over 90 degrees, card limit 5). */
@@ -59,7 +63,7 @@ public final class ContinentGuideBuilder {
 		final double[] xs, zs;
 		final Grid g;
 		final Rng rng;
-		final float[] dcOut, ero, vb, tb, lift;
+		final float[] dcOut, ero, vb, tb, lift, slide;
 		final double[] gel, acc;
 		final boolean[] land, riv;
 		final int[] down, order;
@@ -69,12 +73,13 @@ public final class ContinentGuideBuilder {
 		/** Landmarks for test views: {kind (0 fjord, 1 pass), x, z}. Not part of the guide. */
 		final List<double[]> landmarks = new ArrayList<>();
 
-		Stage1(long seed, double[] xs, double[] zs, Grid g, Rng rng, float[] dcOut, float[] ero, float[] vb, float[] tb, float[] lift,
+		Stage1(long seed, double[] xs, double[] zs, Grid g, Rng rng, float[] dcOut, float[] ero, float[] vb, float[] tb, float[] lift, float[] slide,
 				double[] gel, double[] acc, boolean[] land, boolean[] riv, int[] down, int[] order, int orderLen, int[] rc) {
+			this.slide = slide;
 			this.seed = seed; this.xs = xs; this.zs = zs; this.g = g; this.rng = rng; this.dcOut = dcOut; this.ero = ero; this.vb = vb;
 			this.tb = tb; this.lift = lift; this.gel = gel; this.acc = acc; this.land = land; this.riv = riv; this.down = down;
 			this.order = order; this.orderLen = orderLen; this.rc = rc;
-			this.noRivers = new ContinentGuide(seed, xs, zs, g.x0, g.z0, g.nx, g.nz, (float) g.c, dcOut, ero, vb, tb, lift,
+			this.noRivers = new ContinentGuide(seed, xs, zs, g.x0, g.z0, g.nx, g.nz, (float) g.c, dcOut, ero, vb, tb, lift, slide,
 					new float[0], new float[0], new float[0], new float[0], new int[0]);
 		}
 
@@ -389,7 +394,7 @@ public final class ContinentGuideBuilder {
 		float[] lift = new float[n];
 		for (int i = 0; i < n; i++)                                // tableland + the ridge and the swells (all in blocks, read by the offset)
 			lift[i] = (float) (TABLE_LIFT * smoothstep(0.35, 0.6, core[i] + 0.15 * plF[i]) * (1 - mount[i])
-					+ HILL_LIFT * main[i] + MASSIF_LIFT * massifA[i]);
+					+ HILL_LIFT * main[i] + MASSIF_LIFT * massifA[i] + RANGE_LIFT * smoothstep(0.4, 1.0, range[i]));
 
 		// ---------------- trunk rivers on a guide elevation (tilt to the passive coast + mountains)
 		double[] gelF = g.fbm(rng, 1200, 4);
@@ -440,7 +445,9 @@ public final class ContinentGuideBuilder {
 
 		float[] dcOut = new float[n];
 		for (int i = 0; i < n; i++) dcOut[i] = (float) (dc[i] + (dc[i] > 300 ? 2500 * range[i] : 0));   // only the landmark range reads further inland
-		Stage1 st = new Stage1(seed, xs.clone(), zs.clone(), g, rng, dcOut, ero, vb, tb, lift, gel, acc, land, riv, down, order, on, rc);
+		float[] slide = new float[n];
+		for (int i = 0; i < n; i++) slide[i] = (float) (RANGE_SLIDE * smoothstep(0.2, 1.0, range[i]));
+		Stage1 st = new Stage1(seed, xs.clone(), zs.clone(), g, rng, dcOut, ero, vb, tb, lift, slide, gel, acc, land, riv, down, order, on, rc);
 		st.landmarks.addAll(marks);
 		return st;
 	}
@@ -622,6 +629,6 @@ public final class ContinentGuideBuilder {
 			for (int q = 0; q < r.length / 4; q++, o++) { rx[o] = r[4 * q]; rz[o] = r[4 * q + 1]; rw[o] = r[4 * q + 2]; rl[o] = r[4 * q + 3]; }
 		}
 		reachStart[reaches.size()] = o;
-		return new ContinentGuide(s.seed, s.xs, s.zs, g.x0, g.z0, g.nx, g.nz, (float) g.c, s.dcOut, s.ero, s.vb, s.tb, s.lift, rx, rz, rw, rl, reachStart);
+		return new ContinentGuide(s.seed, s.xs, s.zs, g.x0, g.z0, g.nx, g.nz, (float) g.c, s.dcOut, s.ero, s.vb, s.tb, s.lift, s.slide, rx, rz, rw, rl, reachStart);
 	}
 }

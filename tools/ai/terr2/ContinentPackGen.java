@@ -37,7 +37,6 @@ public class ContinentPackGen {
                 {"overworld/offset", "offset"}, {"overworld/base_3d_noise", "base_3d"}, {"overworld/caves/entrances", "entrances"}};
         for (String[] f : fns) {
             JsonElement w = wrap(enc.apply(f[0]), f[1]);
-            if (f[1].equals("ridges")) field(w).addProperty("erosion", "minecraft:overworld/erosion");   // option D: weirdness flip reads erosion
             json(pack.resolve("data/minecraft/worldgen/density_function/" + f[0] + ".json"), w);
         }
         JsonObject ow = NoiseGeneratorSettings.DIRECT_CODEC.encodeStart(ops, p.lookupOrThrow(Registries.NOISE_SETTINGS)
@@ -48,6 +47,7 @@ public class ContinentPackGen {
         temp.addProperty("ridges", "minecraft:overworld/ridges");
         r.add("temperature", temp);
         r.add("vegetation", wrap(r.get("vegetation"), "vegetation"));
+        wrapTopSlide(r.get("final_density"));
         r.add("final_density", field(r.get("final_density"), "final"));
         json(pack.resolve("data/minecraft/worldgen/noise_settings/overworld.json"), ow);
         for (String[] f : new String[][]{{"continent_river_water", "fluid_springs"}, {"continent_fill_gaps", "raw_generation"}}) {
@@ -81,6 +81,19 @@ public class ContinentPackGen {
             return o;
         }
         return field(e, role);
+    }
+
+    /** Card v2: the top slide gradient (y 240..256) inside final_density wrapped in role top_slide (moved up on the range). */
+    static void wrapTopSlide(JsonElement e) {
+        if (e.isJsonArray()) { for (JsonElement c : e.getAsJsonArray()) wrapTopSlide(c); return; }
+        if (!e.isJsonObject()) return;
+        JsonObject o = e.getAsJsonObject();
+        for (String k : new java.util.ArrayList<>(o.keySet())) {
+            JsonElement c = o.get(k);
+            if (c.isJsonObject() && "minecraft:y_clamped_gradient".equals(c.getAsJsonObject().has("type") ? c.getAsJsonObject().get("type").getAsString() : "")
+                    && c.getAsJsonObject().get("from_y").getAsInt() == 240) { o.add(k, field(c, "top_slide")); System.out.println("top slide wrapped at " + k); }
+            else wrapTopSlide(c);
+        }
     }
 
     /** The continent_field object inside the cache markers. */

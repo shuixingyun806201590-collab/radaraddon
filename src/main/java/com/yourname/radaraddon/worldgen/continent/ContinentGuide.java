@@ -18,7 +18,7 @@ public final class ContinentGuide {
 	/** File format and algorithm version: bump when {@link ContinentGuideBuilder} changes. RULE (Fable review 11-24): a bump must
 	 *  keep reading every older version (old worlds keep their own guide; an unreadable version leaves a seam in the zone). */
 	public static final int VERSION = 2;
-	/** Versions this build reads (same file layout; the data carries the old algorithm's result). */
+	/** Versions this build reads (v1: five fields, v2 adds the slide field; the data carries each algorithm's result). */
 	static boolean readable(int v) { return v == 1 || v == 2; }
 	static final int MAGIC = 0x52434731;   // "RCG1"
 	/** River lookup bucket (blocks); the nearest point is searched in the 3 x 3 buckets around a column. */
@@ -36,7 +36,7 @@ public final class ContinentGuide {
 	public final double x0, z0;
 	public final int nx, nz;
 	public final float cell;
-	private final float[] coast, ero, vb, tb, lift;
+	private final float[] coast, ero, vb, tb, lift, slide;
 	private final float[] rx, rz, rw, rl;
 	private final int[] reachStart;
 	// derived (not saved): river buckets and the "near a river" flag per guide cell
@@ -45,9 +45,9 @@ public final class ContinentGuide {
 	private final boolean[] near;
 
 	ContinentGuide(long seed, double[] xs, double[] zs, double x0, double z0, int nx, int nz, float cell, float[] coast, float[] ero,
-			float[] vb, float[] tb, float[] lift, float[] rx, float[] rz, float[] rw, float[] rl, int[] reachStart) {
+			float[] vb, float[] tb, float[] lift, float[] slide, float[] rx, float[] rz, float[] rw, float[] rl, int[] reachStart) {
 		this.seed = seed; this.xs = xs.clone(); this.zs = zs.clone(); this.x0 = x0; this.z0 = z0; this.nx = nx; this.nz = nz; this.cell = cell;
-		this.coast = coast; this.ero = ero; this.vb = vb; this.tb = tb; this.lift = lift;
+		this.coast = coast; this.ero = ero; this.vb = vb; this.tb = tb; this.lift = lift; this.slide = slide;
 		this.rx = rx; this.rz = rz; this.rw = rw; this.rl = rl; this.reachStart = reachStart.length == 0 ? new int[]{0} : reachStart;
 		bx0 = (int) Math.floor(x0 / BUCKET); bz0 = (int) Math.floor(z0 / BUCKET);
 		bnx = (int) Math.floor((x0 + nx * cell) / BUCKET) - bx0 + 1; bnz = (int) Math.floor((z0 + nz * cell) / BUCKET) - bz0 + 1;
@@ -107,6 +107,9 @@ public final class ContinentGuide {
 	/** Plateau lift in blocks. */
 	public double lift(double x, double z) { return sample(lift, x, z, 0f); }
 
+	/** Card v2: how far up (blocks) the overworld top slide (vanilla y240..256) is moved here: only on the landmark range. */
+	public double slide(double x, double z) { return sample(slide, x, z, 0f); }
+
 	public boolean hasRivers() { return rx.length > 0; }
 
 	/** Fast reject: false when no river channel or bank can reach (x, z). */
@@ -156,7 +159,7 @@ public final class ContinentGuide {
 
 	/** Approximate memory (bytes): fields, river points, buckets and flags. */
 	public long bytes() {
-		return 5L * 4 * coast.length + 16L * rx.length + 4L * (bStart.length + bIdx.length + reachStart.length) + near.length;
+		return 6L * 4 * coast.length + 16L * rx.length + 4L * (bStart.length + bIdx.length + reachStart.length) + near.length;
 	}
 
 	public void write(DataOutputStream o) throws IOException {
@@ -166,7 +169,7 @@ public final class ContinentGuide {
 		o.writeInt(xs.length);
 		for (int i = 0; i < xs.length; i++) { o.writeDouble(xs[i]); o.writeDouble(zs[i]); }
 		o.writeDouble(x0); o.writeDouble(z0); o.writeInt(nx); o.writeInt(nz); o.writeFloat(cell);
-		for (float[] a : new float[][]{coast, ero, vb, tb, lift}) for (float v : a) o.writeFloat(v);
+		for (float[] a : new float[][]{coast, ero, vb, tb, lift, slide}) for (float v : a) o.writeFloat(v);
 		o.writeInt(rx.length);
 		for (int i = 0; i < rx.length; i++) { o.writeFloat(rx[i]); o.writeFloat(rz[i]); o.writeFloat(rw[i]); o.writeFloat(rl[i]); }
 		o.writeInt(reachStart.length);
@@ -187,7 +190,7 @@ public final class ContinentGuide {
 		int nx = in.readInt(), nz = in.readInt();
 		float cell = in.readFloat();
 		if (nx <= 1 || nz <= 1 || (long) nx * nz > 16_000_000L || cell <= 0) throw new IOException("bad grid " + nx + "x" + nz);
-		float[][] f = new float[5][nx * nz];
+		float[][] f = new float[ver >= 2 ? 6 : 5][nx * nz];
 		for (float[] a : f) for (int i = 0; i < a.length; i++) a[i] = in.readFloat();
 		int np = in.readInt();
 		if (np < 0 || np > 4_000_000) throw new IOException("bad river point count " + np);
@@ -197,7 +200,8 @@ public final class ContinentGuide {
 		if (nr < 1 || nr > np + 1) throw new IOException("bad reach count " + nr);
 		int[] rs = new int[nr];
 		for (int i = 0; i < nr; i++) rs[i] = in.readInt();
-		return new ContinentGuide(seed, xs, zs, x0, z0, nx, nz, cell, f[0], f[1], f[2], f[3], f[4], rx, rz, rw, rl, rs);
+		float[] slide = ver >= 2 ? f[5] : new float[nx * nz];   // v1 files: no slide field
+		return new ContinentGuide(seed, xs, zs, x0, z0, nx, nz, cell, f[0], f[1], f[2], f[3], f[4], slide, rx, rz, rw, rl, rs);
 	}
 
 	@Override

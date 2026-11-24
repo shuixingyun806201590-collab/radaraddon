@@ -20,6 +20,8 @@ public final class ContinentShaping {
 	 *  there the temperature is pushed into band 1, so vanilla keeps its middle / windswept-hills choice. Margins: erosion
 	 *  0.44..0.56, weirdness &gt;= -0.02, temperature &lt;= -0.17. */
 	public static final double SAV_ERO_LO = 0.44, SAV_ERO_HI = 0.56, SAV_WEIRD = -0.02, SAV_TMAX = -0.17;
+	/** Option E: erosion cap near the coast, released between COAST_ERO_FROM and COAST_ERO_TO blocks inland. */
+	public static final double COAST_ERO_CAP = 0.44, COAST_ERO_FROM = 700, COAST_ERO_TO = 900;
 	/** Card v2: erosion in the zone not below this, except where the guide itself is lower (the landmark range): erosion bands
 	 *  0..1, below -0.375, carry peaks and snowy slopes. */
 	public static final double ERO_FLOOR = -0.2;
@@ -80,18 +82,10 @@ public final class ContinentShaping {
 		if (w <= 0) return v;
 		double ge = g.erosion(x, z);
 		double t = Math.max(Math.min(ERO_FLOOR, ge), Math.min(1, ge + ERO_KEEP * v));   // v2: no slopes or peaks except the landmark range
+		// option E (designer 11-24): within ~800 blocks of the guide coast (vanilla's coast / near-inland continentalness) vanilla
+		// gives windswept biomes on both weirdness sides in the erosion band 0.45..0.55: erosion capped below it there
+		t = Math.min(t, COAST_ERO_CAP + (1 - COAST_ERO_CAP) * smoothstep(COAST_ERO_FROM, COAST_ERO_TO, g.coast(x, z)));
 		return v + (t - v) * w;
-	}
-
-	/** Option D (designer 11-24): outside the landmark range, where erosion is in WIND_ERO_LO..HI (vanilla's windswept band, swamp
-	 *  above it), weirdness is turned negative (w -&gt; -|w|): windswept biomes need the w &gt;= 0 slice; terrain reads |w| only. */
-	public static final boolean FLIP = "true".equals(System.getProperty("terr2.flip"));   // off: changes terrain, does not remove coastal windswept (11-24 test)
-	public static final double WIND_ERO_LO = 0.42, WIND_ERO_HI = 0.58, RANGE_GUIDE_ERO = 0.2;
-
-	public static double ridges(double v, double d, double x, double z, ContinentGuide g, double erosion) {
-		double r = ridges(v, d, x, z, g);
-		if (!FLIP || g == null || weight(d) <= 0 || !(erosion >= WIND_ERO_LO && erosion <= WIND_ERO_HI) || g.erosion(x, z) < RANGE_GUIDE_ERO) return r;
-		return -Math.abs(r);
 	}
 
 	public static double ridges(double v, double d, double x, double z, ContinentGuide g) {
@@ -154,6 +148,15 @@ public final class ContinentShaping {
 		if (w <= 0) return v;
 		double t = VEG_KEEP * v + g.vegBias(x, z);
 		return v + (t - v) * w;
+	}
+
+	/** Card v2: the top slide (vanilla y_clamped_gradient 240..256, 1 -&gt; 0), moved up by the guide's slide on the range. */
+	public static double topSlide(double v, double d, int y, double x, double z, ContinentGuide g) {
+		if (g == null || weight(d) <= 0) return v;
+		double sh = g.slide(x, z) * weight(d);
+		if (sh <= 0) return v;
+		double t = 1.0 - (y - (240.0 + sh)) / 16.0;
+		return t < 0 ? 0 : t > 1 ? 1 : t;
 	}
 
 	/** Card 3.3: river bed = water level - (1 + round(width / 12)). */
