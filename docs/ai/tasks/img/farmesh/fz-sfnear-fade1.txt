@@ -1,0 +1,17 @@
+== fz_sfnear_fade1 (blocks of 32 x 32, shifts up to +-8 px; threshold 8/255)
+| height | speed | pairs | blocks | share > 8 | p99 | largest |
+|---|---|---|---|---|---|---|
+| 100 | 250 | 60 | 45600 | 1.76% | 9.4 | 39.5 |
+| all | | | 45600 | 1.76% | 9.4 | 39.5 |
+worst five:
+  39.5/255 at h 100 v 250, frames 0 -> 1, block x 1216..1248 y 512..544 (full size)
+      new tiles there: none (not a tile coming: parallax / aliasing, or a tier swap)
+  31.8/255 at h 100 v 250, frames 55 -> 56, block x 256..288 y 416..448 (full size)
+      new tiles there: none (not a tile coming: parallax / aliasing, or a tier swap)
+  30.8/255 at h 100 v 250, frames 6 -> 7, block x 416..448 y 384..416 (full size)
+      new tiles there: none (not a tile coming: parallax / aliasing, or a tier swap)
+  29.7/255 at h 100 v 250, frames 18 -> 19, block x 352..384 y 384..416 (full size)
+      new tiles there: none (not a tile coming: parallax / aliasing, or a tier swap)
+  27.8/255 at h 100 v 250, frames 4 -> 5, block x 352..384 y 416..448 (full size)
+      new tiles there: none (not a tile coming: parallax / aliasing, or a tier swap)
+crops: /home/user/wt-bp/docs/ai/tasks/img/farmesh/fz-sfnear-fade1-worst.png
