@@ -15,6 +15,8 @@ public final class VaporAeroResult {
 	public final int mainVersion;
 	/** VAPOR-P: condensation cells to release puffs from (aero x y z triples) and their running density sum (weighted pick). */
 	public float[] emitPoints = new float[0], emitCumulative = new float[0];
+	/** VAPOR-P: emission point over the wing (at or ahead of the trailing edge): its puffs ride with the aircraft. */
+	public boolean[] emitOver = new boolean[0];
 
 	public VaporAeroResult(VaporField field, VaporMesh[] shells, double[] ex, double[] ey, double[] ez, double millis, long mainKey, int mainVersion) {
 		this.field = field;

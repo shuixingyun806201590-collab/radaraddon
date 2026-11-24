@@ -153,7 +153,10 @@ public final class VaporClient {
 			fresh.parts.addAll(parts);
 			fresh.main = PARTS.get(mainC.id());
 			if (!arrange(fresh)) continue;
-			if (a == null) AIRCRAFT.put(fresh.id, fresh);
+			if (a == null) {
+				fresh.slot = freeSlot();
+				AIRCRAFT.put(fresh.id, fresh);
+			}
 			judged++;
 			judge(fresh, mainC, now, speedOn);
 		}
@@ -171,12 +174,20 @@ public final class VaporClient {
 					VaporVolume.release(a.id); // review 3D-4
 					VaporSlices.release(a.id);
 					if (a.pending != null) a.pending.cancel(false);
+					VaporPuffs.drop(a.slot);
 					it.remove();
 				}
 			}
 		}
 		PARTS.values().removeIf(p -> now - p.seenTick > 400);
 		SCANS.values().removeIf(s -> now - s.seenTick > 400);
+	}
+
+	private static int freeSlot() {
+		boolean[] used = new boolean[VaporPuffs.SLOTS];
+		for (VaporAircraft a : AIRCRAFT.values()) if (a.slot >= 0) used[a.slot] = true;
+		for (int s = 0; s < used.length; s++) if (!used[s]) return s;
+		return -1;
 	}
 
 	private static int find(int[] root, int i) {
@@ -499,14 +510,29 @@ public final class VaporClient {
 						az = r.emitPoints[idx * 3 + 2] + rng.nextGaussian() * h * .8;
 				float dens = r.emitCumulative[idx] - (idx > 0 ? r.emitCumulative[idx - 1] : 0);
 				for (int q = 0; q < 3; q++) l[q] = r.ex[q] * ax + r.ey[q] * ay + r.ez[q] * az;
-				VaporPart.apply(a.prevFrame, l[0], l[1], l[2], p0);
-				VaporPart.apply(main.frame, l[0], l[1], l[2], p1);
 				// patchy in span and time (gusts, uneven surface): streaks start and stop, so the curtain has no straight edges
 				double f = rng.nextDouble();
 				if (rng.nextFloat() > .25f + .75f * patch(az * .55 + a.seed, (now - 1 + f) * .35)) continue;
-				// weights are 0..1: the curtain reaches about a chord behind the trailing edge (F-15 reference), dense parts longer
-				float s0 = .12f + h * (.5f + .6f * rng.nextFloat()), life = .05f + .13f * rng.nextFloat() * (.4f + .8f * dens);
-				float st = .4f + .9f * rng.nextFloat();
+				float s0 = .12f + h * (.5f + .6f * rng.nextFloat()), st = .4f + .9f * rng.nextFloat();
+				float al = (.05f + .26f * dens) * (.6f + .6f * rng.nextFloat()) * (float) a.vis;
+				if (r.emitOver[idx] && a.slot >= 0) {
+					// over the wing: rides with the aircraft (main part's local frame = aero frame through ex/ey/ez), streaming slowly
+					// aft and a little sideways; the zone stays on the wing however fast the aircraft flies
+					double sp = rng.nextGaussian() * .6, up = (rng.nextFloat() - .3f) * .8f;
+					float life = .08f + .16f * rng.nextFloat() * (.4f + .8f * dens);
+					float[] v = new float[3], s = new float[3];
+					for (int q = 0; q < 3; q++) {
+						v[q] = (float) (-r.ex[q] * RIDE_DRIFT + r.ez[q] * sp + r.ey[q] * up);
+						s[q] = (float) (r.ex[q] * st);
+					}
+					VaporPuffs.add(l[0], l[1], l[2], v[0], v[1], v[2], s[0], s[1], s[2], now - 1 + f, life, s0, s0 * (1.4f + .7f * rng.nextFloat()),
+							al, lit, VaporPuffs.SHEET, a.slot);
+					continue;
+				}
+				VaporPart.apply(a.prevFrame, l[0], l[1], l[2], p0);
+				VaporPart.apply(main.frame, l[0], l[1], l[2], p1);
+				// behind the trailing edge: left in the air, the curtain reaches about a chord back (F-15 reference)
+				float life = .05f + .13f * rng.nextFloat() * (.4f + .8f * dens);
 				// spanwise spread varies per puff, so the curtain's side edges fray instead of running straight
 				double sp = rng.nextGaussian() * 1.5;
 				VaporPuffs.add(p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f, p0[2] + (p1[2] - p0[2]) * f,
@@ -514,8 +540,7 @@ public final class VaporClient {
 						(float) (a.chord[1] * a.nose * WAKE + a.span[1] * sp + (rng.nextFloat() - .5f) * 2f - .6f),
 						(float) (a.chord[2] * a.nose * WAKE + a.span[2] * sp + (rng.nextFloat() - .5f) * 2f),
 						(float) (a.chord[0] * st), (float) (a.chord[1] * st), (float) (a.chord[2] * st),
-						now - 1 + f, life, s0, s0 * (1.5f + .9f * rng.nextFloat()),
-						(.05f + .26f * dens) * (.6f + .6f * rng.nextFloat()) * (float) a.vis, lit, VaporPuffs.SHEET);
+						now - 1 + f, life, s0, s0 * (1.5f + .9f * rng.nextFloat()), al, lit, VaporPuffs.SHEET);
 			}
 		}
 		a.prevFrameOk = main != null && main.frameOk;
@@ -588,6 +613,8 @@ public final class VaporClient {
 	static final double PUFF_RATE = 54;
 	/** m/s the wake drags fresh vapour along with the aircraft (air just behind a lifting wing moves with it a little). */
 	static final double WAKE = 6;
+	/** Blocks/s the puffs riding over the wing stream aft in the aircraft frame (the texture moves, the zone stays). */
+	static final double RIDE_DRIFT = 9;
 
 	/** World direction → main-part local direction (frames are orthonormal). */
 	private static double[] toLocalDir(double[] f, double x, double y, double z) {
@@ -648,6 +675,10 @@ public final class VaporClient {
 		int mode = mode();
 		if (mode == MODE_PUFFS) {
 			Vector3f r = new Vector3f(1, 0, 0).rotate(e.getCamera().rotation()), u = new Vector3f(0, 1, 0).rotate(e.getCamera().rotation());
+			// puffs riding with an aircraft are placed through the same VS render transform the ship is drawn with
+			VaporPuffs.clearFrames();
+			for (VaporAircraft a : AIRCRAFT.values())
+				if (a.slot >= 0 && a.main != null) VaporPuffs.frame(a.slot, VaporFrames.frame(a.main, true, partial, RF) ? RF : null);
 			// the aircraft is drawn interpolated between the last two ticks: show puffs born by then
 			VaporPuffs.draw(mat, cam, new Vec3(r.x, r.y, r.z), new Vec3(u.x, u.y, u.z), world.getGameTime() - 1 + partial, pack, gain);
 			if (!AIRCRAFT.isEmpty()) ribbons(mc, cam, partial, now, mat, pack, gain);
