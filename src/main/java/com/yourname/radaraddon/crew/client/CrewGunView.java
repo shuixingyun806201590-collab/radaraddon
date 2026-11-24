@@ -291,7 +291,8 @@ public final class CrewGunView {
         }
         // user 11-19: third person (the sight closed, a detached camera, the gun ours) lays and fires like the sight
         CrewGunStatusPacket st = last;
-        boolean fresh = st != null && mc.level.getGameTime() - lastAt <= STATUS_FRESH;
+        // user 11-24 (bench: a server stall dropped third person for a frame, the view snapped 27 blocks): once on, it holds longer
+        boolean fresh = st != null && CrewSightRules.thirdFresh(mc.level.getGameTime() - lastAt, third);
         boolean want = CrewSightRules.thirdPerson(true, active, mc.screen != null, !mc.options.getCameraType().isFirstPerson(),
                 fresh ? st.state : -1, fresh && (st.flags & CrewGunStatusPacket.F_SIGHT) != 0)
                 && CrewGunnerCam.canOwn(mc);                     // user 11-24: only with our own orbit camera (not the vanilla one over the head)

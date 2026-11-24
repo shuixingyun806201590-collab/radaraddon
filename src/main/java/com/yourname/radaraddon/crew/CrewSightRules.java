@@ -223,6 +223,14 @@ public final class CrewSightRules {
     // ------------------------------------------------------------------ user 11-24: War Thunder's two marks in third person -
     // a fixed centre cross (where we want to hit) and a ring where the barrel really goes (moves with the gun)
 
+    /** Status age (client ticks) that turns third-person control on, and how long it holds once on (a lagging server). */
+    public static final long THIRD_FRESH = 20, THIRD_HOLD = 100;
+
+    /** User 11-24: the gun status is fresh enough for third-person control - {@link #THIRD_FRESH} to start, {@link #THIRD_HOLD} to stay. */
+    public static boolean thirdFresh(long ageTicks, boolean on) {
+        return ageTicks >= 0 && ageTicks <= (on ? THIRD_HOLD : THIRD_FRESH);
+    }
+
     /** The barrel ring counts as on the centre cross within this many GUI px. */
     public static final double MARK_ON_PX = 2.5;
 

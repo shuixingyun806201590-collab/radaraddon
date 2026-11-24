@@ -160,6 +160,9 @@ public final class CrewImpactMark {
     static double hitFraction(Minecraft mc, Vec3 a, Vec3 b, long ownShip) {
         double len = a.distanceTo(b);
         if (!(len > 1e-6)) return Double.NaN;
+        // user 11-24 (bench: aimed over the horizon the prediction fell through unloaded ground to the world's floor): only loaded
+        // chunks are read - the flight ends where it leaves them
+        if (!mc.level.hasChunkAt(BlockPos.containing(b))) return 0;
         Vec3 end = b;
         boolean blocked = false;
         try {

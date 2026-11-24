@@ -228,7 +228,7 @@ public final class CrewGunHud {
     }
 
     /** User 11-24: one light colour for third person's marks (solid when ready, a little fainter otherwise) and the unloaded part. */
-    static final int LIGHT = 0xF0E8FFE8, LIGHT_DIM = 0xC8E8FFE8, LIGHT_FAINT = 0x50E8FFE8;
+    static final int LIGHT = 0xF0B4FFA8, LIGHT_DIM = 0xD0B4FFA8, LIGHT_FAINT = 0x58B4FFA8;
 
     /** A 1 px circle of radius {@code r}: the first {@code frac} (clockwise from the top) in {@code a}, the rest in {@code b}; each pixel once. */
     static void ringSplit(GuiGraphics g, int x, int y, int r, double frac, int a, int b) {
