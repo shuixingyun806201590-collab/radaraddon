@@ -129,12 +129,12 @@ public final class DhGroundMesh {
 	 * pipeline yet (card 2026-11-24-farmesh-shaderpack-plan, B).
 	 */
 	public static boolean on() {
-		return DhGroundConfig.mesh() && !shaderPack();
+		return DhGroundConfig.mesh() && (!shaderPack() || DhGroundConfig.meshWithShaders());
 	}
 
 	/** Client tick: switched on but a shader pack came on: what the mesh had is let go (once), said in the log. */
 	static void fallBack() {
-		boolean now = DhGroundConfig.mesh() && shaderPack();
+		boolean now = DhGroundConfig.mesh() && shaderPack() && !DhGroundConfig.meshWithShaders();
 		if (now && !fellBack) {
 			fellBack = true;
 			forget();
@@ -335,7 +335,23 @@ public final class DhGroundMesh {
 
 	@SubscribeEvent
 	public static void onRender(RenderLevelStageEvent e) {
-		if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
+		// (②B: with a shader pack and meshWithShaders = after, the scene's depth is kept at AFTER_WEATHER and the mesh drawn at
+		// AFTER_LEVEL, after the pack's composite, into the sky's pixels; DhGroundMeshAfterPack)
+		boolean afterPack = DhGroundConfig.mesh() && DhGroundConfig.meshWithShaders() && shaderPack();
+		if (afterPack) {
+			RenderLevelStageEvent.Stage st = e.getStage();
+			if (st != RenderLevelStageEvent.Stage.AFTER_WEATHER && st != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+			if (DhGroundMeshAfterPack.shadowPass()) {
+				DhGroundMeshAfterPack.shadowSkips++;
+				return;
+			}
+			if (level == null || Minecraft.getInstance().level != level || !groundWorld(level)) return;
+			if (st == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+				DhGroundMeshAfterPack.keepDepth();
+				return;
+			}
+		}
+		else if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
 		if (!on()) {
 			// (the boxes: the fog disk alone, against the dark below the horizon past what Distant Horizons draws; user 11-23)
 			ClientLevel l = Minecraft.getInstance().level;
@@ -442,9 +458,14 @@ public final class DhGroundMesh {
 		RenderSystem.disableDepthTest();
 		RenderSystem.depthMask(false);
 		shader.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
-		if (cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk()) drawDisk(e, cam, shader, level);
+		// (with a shader pack the sky is the pack's: no disk, no zenith or band of air; the mesh into our frame buffer)
+		if (afterPack && !DhGroundMeshAfterPack.begin()) {
+			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+			return;
+		}
+		if (!afterPack && cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk()) drawDisk(e, cam, shader, level);
 		// (⑨: the zenith and the band of air, over the vanilla sky and the disk's edge, under the ground of ours)
-		if (DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)));
+		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)));
 		float far = (float) (reach * 1.5), near = 16f;
 		Matrix4f proj = new Matrix4f(e.getProjectionMatrix());
 		proj.m22((far + near) / (near - far));
@@ -471,8 +492,16 @@ public final class DhGroundMesh {
 		}
 		VertexBuffer.unbind();
 		draws = drawn;
+		if (afterPack) {
+			double dip = bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet));
+			DhGroundMeshAfterPack.end(new Matrix4f(e.getPoseStack().last().pose()), e.getProjectionMatrix(), dip, fog);
+		}
 		// (everything drawn after this is drawn over the mesh)
-		RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+		else RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+		restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+	}
+
+	private static void restoreAfterDraw(int wasTex1, boolean wasCull, boolean wasBlend, boolean wasDepthTest, boolean wasMask) {
 		RenderSystem.setShaderTexture(1, wasTex1);
 		if (wasCull) RenderSystem.enableCull();
 		else RenderSystem.disableCull();
@@ -862,6 +891,6 @@ public final class DhGroundMesh {
 		}
 		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most: making %.2f, uploading %.2f, unbinding %.2f; %d vertices a part at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (on the render thread %.2f ms each, %.2f ms at most; off it %.2f ms each, %.2f ms at most); texture blocks overwritten while had %d, none free %d; come -> on screen %s; within 1 km coarser than wanted by %.2f tiers now, %.2f on average (%d looks), %.2f at most%s",
 			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
-			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, DhGroundConfig.mesh() && shaderPack() ? "; a shader pack is in use: the boxes (Distant Horizons) are drawn instead" : "");
+			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, !DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; a shader pack is in use: the boxes (Distant Horizons) are drawn instead (meshWithShaders = after puts the mesh in after the pack)");
 	}
 }
