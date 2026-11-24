@@ -162,7 +162,7 @@ public final class CrewImpactMark {
         if (!(len > 1e-6)) return Double.NaN;
         // user 11-24 (bench: aimed over the horizon the prediction fell through unloaded ground to the world's floor): only loaded
         // chunks are read - the flight ends where it leaves them
-        if (!mc.level.hasChunkAt(BlockPos.containing(b))) return 0;
+        if (!loaded(mc, b)) return 0;
         Vec3 end = b;
         boolean blocked = false;
         try {
@@ -183,6 +183,16 @@ public final class CrewImpactMark {
                 en -> target(mc, en, ownShip), a.distanceToSqr(end));
         if (eh != null) return a.distanceTo(eh.getLocation()) / len;
         return blocked ? a.distanceTo(end) / len : Double.NaN;
+    }
+
+    /**
+     * The client really holds the chunk at {@code p} (container bench 11-24: {@code hasChunkAt} answered true ~190 blocks out,
+     * past the sent chunks, and the prediction fell to the world's floor): the chunk cache's own entry, not the empty stand-in.
+     */
+    static boolean loaded(Minecraft mc, Vec3 p) {
+        net.minecraft.world.level.chunk.LevelChunk c = mc.level.getChunkSource().getChunk(
+                net.minecraft.core.SectionPos.blockToSectionCoord(p.x), net.minecraft.core.SectionPos.blockToSectionCoord(p.z), false);
+        return c != null && !(c instanceof net.minecraft.world.level.chunk.EmptyLevelChunk);
     }
 
     static boolean target(Minecraft mc, Entity e, long ownShip) {
