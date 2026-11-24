@@ -168,6 +168,7 @@ public final class VaporClient {
 				for (VaporTrail t : a.trails) t.prune(now);
 				if (!a.visible() || now - a.seenTick > 200) {
 					VaporVolume.release(a.id); // review 3D-4
+					VaporSlices.release(a.id);
 					if (a.pending != null) a.pending.cancel(false);
 					it.remove();
 				}
@@ -631,7 +632,18 @@ public final class VaporClient {
 		Object riding = mc.player == null ? null : VsPhysics.entityShip(mc.player);
 		long ridingId = riding == null ? 0 : VsPhysics.shipId(riding);
 		boolean hybrid = mode() == MODE_HYBRID;
-		boolean volume = (mode() == MODE_VOLUME || hybrid) && !pack && VaporVolume.ready() && VaporVolume.beginFrame();
+		boolean wantVolume = mode() == MODE_VOLUME || hybrid;
+		boolean volume = wantVolume && !pack && VaporVolume.ready() && VaporVolume.beginFrame();
+		// under a pack (or without the ray-march program) the volume is drawn as textured slices, not as glassy shells
+		boolean slices = wantVolume && !volume;
+		if (slices) {
+			for (VaporAircraft a : AIRCRAFT.values()) {
+				VaporAeroResult r = current(a);
+				if (r == null || a.vis <= .005 || !VaporFrames.frame(a.main, true, partial, RF)) continue;
+				float vis = (float) a.vis * gain * (rides(a, ridingId) ? COCKPIT : 1f) * (hybrid ? flicker(a, now) : 1f);
+				VaporSlices.draw(r, RF, cam, mat, vis, light(a, partial), a.id);
+			}
+		}
 		if (volume) {
 			for (VaporAircraft a : AIRCRAFT.values()) {
 				VaporAeroResult r = current(a);
@@ -662,7 +674,7 @@ public final class VaporClient {
 				if (cam.distanceTo(new Vec3(a.centre[0], a.centre[1], a.centre[2])) > TIP_RANGE) continue;
 				solid.light(light(a, partial));
 				VaporAeroResult r = current(a);
-				if (!volume && r != null && a.vis > .005 && VaporFrames.frame(a.main, true, partial, RF)) {
+				if (!volume && !slices && r != null && a.vis > .005 && VaporFrames.frame(a.main, true, partial, RF)) {
 					solid.frame(RF, r, cam);
 					budget -= solid.shells(r, (float) a.vis * (rides(a, ridingId) ? COCKPIT : 1f), budget);
 				}
@@ -692,7 +704,7 @@ public final class VaporClient {
 		long wall = System.currentTimeMillis();
 		if (wall - drawReport > 10_000 && drawFrames > 0) {
 			WingScan.LOG.info("[VAPOR] 3d mode {}: draw {} ms/frame over {} frames; aero {} ms/job over {} jobs (worker thread)",
-					volume ? "volume" : "mesh", String.format(Locale.ROOT, "%.3f", drawNanos / 1e6 / drawFrames), drawFrames,
+					volume ? "volume" : slices ? "slices" : "mesh", String.format(Locale.ROOT, "%.3f", drawNanos / 1e6 / drawFrames), drawFrames,
 					String.format(Locale.ROOT, "%.2f", aeroJobs == 0 ? 0 : aeroMillis / aeroJobs), aeroJobs);
 			drawReport = wall;
 			drawNanos = 0;
@@ -777,6 +789,7 @@ public final class VaporClient {
 	static void clear() {
 		for (VaporAircraft a : AIRCRAFT.values()) if (a.pending != null) a.pending.cancel(false);
 		VaporVolume.clear();
+		VaporSlices.clear();
 		SCANS.clear();
 		PARTS.clear();
 		AIRCRAFT.clear();

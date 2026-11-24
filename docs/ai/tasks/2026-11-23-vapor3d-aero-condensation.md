@@ -76,3 +76,5 @@
 - 用户 11-24：“你不能在模拟环境里面测吗？”→ 容器录像（Xvfb + ffmpeg，`tools/ai/vapor/realgame/video.sh.txt`）与容器 BSL 轮（Oculus 1.8.0 + Embeddium 0.3.31 + BSL 8.4.02.2，sha512 已核，`bsl.sh.txt`，跑完移除）。
   - BSL 首轮：光影生效（`Using shaderpack: BSL_v8.4.02.2.zip`），全部退回 mesh；无纹理的位置颜色几何被 BSL 抬到 ≥ 半透明 → 翼尖管成实心白管、等值面像硬边玻璃。改：mesh 壳与翼尖管改走带纹理路径（流动噪声纹理，透明度不被抬）。
   - 用户 11-24 截图指出（“你是看不出来有什么问题吗”）：①翼面上那层是贴图，严格裁在翼面轮廓内、没有厚度，像脏翼面；②翼尖涡一出翼尖就是满粗的硬边“塑料管”；③体积雾薄到几乎看不见。执行者之前只看缩小拼图没看出来。改：hybrid 去掉贴面雾片；翼尖管半径在卷起时间 0.25 s 内从细线长到 Lamb-Oseen 半径、透明度随之起、边缘更柔；雾滴蒸发时间 0.07 → 0.16 s、饱和区间 1.4 → 0.7 K（雾更厚、越过后缘向后拖）。[改后全分辨率](img/vapor3d/r2-fullres-rear-and-close.jpg)、[改后录像](img/vapor3d/vapor-modes-container-r2.mp4)、[改前录像](img/vapor3d/vapor-modes-container.mp4)。
+  - BSL 第 2 轮（mesh 壳与翼尖管走纹理）：[图](img/vapor3d/bsl-r2-textured-mesh.jpg) 翼尖管变成细的半透明线（修好）；等值面壳仍是硬边“玻璃板”。
+  - BSL 第 3 轮：光影下 volume/hybrid 改画“体积切片”（按最朝镜头的格轴切片、由远到近、纹理 alpha = 密度，`VaporSlices`）：[图](img/vapor3d/bsl-r3-slices.jpg) 切片四边形成整块半透明矩形（百叶窗状）。**未解决**：判断是光影下 `WorldColorBuffer` 用光影包的实体程序画，纹理的透明度没被用上（之前 flat 模式在 BSL 下也是一整块淡色矩形，同一现象）；未在代码里证实。下一步候选：把密度烘到顶点透明度（切片按格子细分）或给光影走单独的半透明通道。
