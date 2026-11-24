@@ -186,7 +186,7 @@ public final class Terr2RealTest {
 		gen.fillFromNoise(Runnable::run, Blender.empty(), rs, null, c).get();
 		double ms = (System.nanoTime() - t0) / 1e6;
 		if (hw != null) for (int i = 0; i < 16; i++) for (int k = 0; k < 16; k++)
-			hw.println((pk[0] * 16 + i) + "\t" + (pk[1] * 16 + k) + "\t" + (c.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, i, k) - 1));
+			hw.println((pk[0] * 16 + i) + "\t" + (pk[1] * 16 + k) + "\t" + c.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, i, k));
 		return ms;
 	}
 
@@ -220,7 +220,7 @@ public final class Terr2RealTest {
 					chan++;
 					int wl = (int) Math.floor(r[2]);
 					int y = wl + 8;                                   // scan: the heightmap is stale after the feature wrote
-					while (y > wl - 20 && c.getBlockState(new BlockPos(x, y, z)).isAir()) y--;
+					while (y > wl - 20 && skip(c.getBlockState(new BlockPos(x, y, z)))) y--;   // air and tree canopy over the channel
 					BlockState top = c.getBlockState(new BlockPos(x, y, z));
 					if (!top.getFluidState().is(Fluids.WATER)) { dry++; if (bad.size() < 8) bad.add(x + " " + z + " top " + y + " " + top.getBlock() + " level " + wl); }
 					else if (y == wl) match++;
@@ -237,6 +237,10 @@ public final class Terr2RealTest {
 		if (g != null) p(String.format("%s WATER channel columns (level > 63) %d: water top = guide level %d, no water %d, other height %d", name, chan, match, dry, chan - match - dry));
 		for (String b : bad) p("   " + b);
 		render(level, name, x0, z0, x1, z1);
+	}
+
+	static boolean skip(BlockState b) {
+		return b.isAir() || b.is(net.minecraft.tags.BlockTags.LEAVES) || b.is(net.minecraft.tags.BlockTags.LOGS) || b.is(Blocks.VINE);
 	}
 
 	static void render(ServerLevel level, String name, int x0, int z0, int x1, int z1) throws IOException {
