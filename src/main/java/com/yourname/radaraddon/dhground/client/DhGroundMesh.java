@@ -61,8 +61,19 @@ public final class DhGroundMesh {
 	private static final int[] LIVE_AT = new int[DhGroundTile.TIERS];
 
 	static int fadeNow() {
-		return (int) ((System.nanoTime() / 100_000_000L) % 32000);
+		return (int) fadeClock();
 	}
+
+	/**
+	 * The fade's clock, tenths of a second wrapped at 32000: the wall clock; on the bench (-Dradaraddon.fadeFrameClock=true, its
+	 * frames far apart) frames drawn / 6, each frame a 60th of a second, that a fade is seen over its frames as at 60 fps.
+	 */
+	static double fadeClock() {
+		return FRAME_CLOCK ? (frames / 6.0) % 32000 : (System.nanoTime() / 100_000_000L) % 32000;
+	}
+
+	private static final boolean FRAME_CLOCK = Boolean.getBoolean("radaraddon.fadeFrameClock");
+	private static long frames;
 	/** meshArt round 3 (Fable): the bright band about the horizon, the fog's colour BAND_WHITE of the way to white. */
 	private static final float[] BAND = new float[3];
 	private static final float BAND_WHITE = 0.75f;
@@ -356,6 +367,7 @@ public final class DhGroundMesh {
 
 	@SubscribeEvent
 	public static void onRender(RenderLevelStageEvent e) {
+		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) frames++;
 		// (②B: with a shader pack and meshWithShaders = after, the scene's depth is kept at AFTER_WEATHER and the mesh drawn at
 		// AFTER_LEVEL, after the pack's composite, into the sky's pixels; DhGroundMeshAfterPack)
 		boolean afterPack = DhGroundConfig.mesh() && DhGroundConfig.meshWithShaders() && shaderPack();
@@ -531,7 +543,7 @@ public final class DhGroundMesh {
 			// (one matrix kept, set anew each tier: no allocation a tier a frame)
 			Matrix4f mv = MV.set(camView).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
 			shader.safeGetUniform("FarOrigin").set((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
-			shader.safeGetUniform("FarFade").set((float) fadeNow(), (float) LIVE_AT[t], (float) DhGroundConfig.meshFadeSeconds());
+			shader.safeGetUniform("FarFade").set((float) fadeClock(), (float) LIVE_AT[t], (float) DhGroundConfig.meshFadeSeconds());
 			if (DhGroundMeshBuild.debug == 2 && white != null) {
 				RenderSystem.setShaderTexture(0, white.getId());
 				RenderSystem.setShaderTexture(1, white.getId());

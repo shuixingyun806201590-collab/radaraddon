@@ -82,6 +82,50 @@ public final class DhGroundMeshColours {
 		return TEXTURES[t] == null ? 0 : TEXTURES[t].getId();
 	}
 
+	/** In place of the rgb: the ground's own colour by place (DhGroundPalette.ground(look, x, z)), worked out a point at a time in area(). */
+	static final int AREA_GROUND = -1;
+
+	/** Points a side a texel `sample` blocks wide is averaged over (seamless LOD (c)): one up to 16 blocks, then one every 16 or so, at most 6. */
+	static int areaPoints(double sample) {
+		return Math.max(1, Math.min(6, (int) Math.ceil(sample / 16.0)));
+	}
+
+	/**
+	 * A texel's land colour (x0, z0 its corner, `sample` wide): rgb (or, AREA_GROUND, the ground's by place from `ground`) with
+	 * flecks, snowy woods and mottling as asked, the mean over areaPoints^2 points (one point: its corner, as before).
+	 */
+	static int area(int rgb, DhGroundLook ground, boolean art, boolean snowyWoods, boolean varied, boolean woods, boolean snow, double x0, double z0, double sample) {
+		int k = art ? areaPoints(sample) : 1;
+		double r = 0, g = 0, b = 0;
+		for (int a = 0; a < k; a++) for (int c = 0; c < k; c++) {
+			double px = k == 1 ? x0 : x0 + (a + 0.5) * sample / k, pz = k == 1 ? z0 : z0 + (c + 0.5) * sample / k;
+			int wx = (int) Math.floor(px), wz = (int) Math.floor(pz);
+			int v = rgb == AREA_GROUND ? DhGroundPalette.ground(ground, k == 1 ? x0 + 0.5 * sample : px, k == 1 ? z0 + 0.5 * sample : pz) : rgb;
+			v = DhGroundLook.scale(v, (int) Math.round(100 + 6 * DhGroundMeshMath.hash(wx, wz)));
+			if (snowyWoods) v = DhGroundPalette.snowyWoods(v, wx, wz);
+			if (varied) v = DhGroundPalette.varied(v, wx, wz, woods, snow);
+			r += v >> 16 & 255;
+			g += v >> 8 & 255;
+			b += v & 255;
+		}
+		int n = k * k;
+		return (int) Math.round(r / n) << 16 | (int) Math.round(g / n) << 8 | (int) Math.round(b / n);
+	}
+
+	/** The ice over a texel (x0, z0 its corner): the mean of DhGroundPalette.ice over its area as area(). */
+	static int iceArea(int open, double x0, double z0, double sample) {
+		int k = areaPoints(sample);
+		double r = 0, g = 0, b = 0;
+		for (int a = 0; a < k; a++) for (int c = 0; c < k; c++) {
+			int v = DhGroundPalette.ice(open, x0 + (a + 0.5) * sample / k, z0 + (c + 0.5) * sample / k);
+			r += v >> 16 & 255;
+			g += v >> 8 & 255;
+			b += v & 255;
+		}
+		int n = k * k;
+		return (int) Math.round(r / n) << 16 | (int) Math.round(g / n) << 8 | (int) Math.round(b / n);
+	}
+
 	/** Writes tile t's samples into its tier's texture and uploads that block. */
 	/** The light the hill shade is baked by: from the north-west, 45 degrees up (fixed, not the sun's; Fable 11-23). */
 	private static final double SUN_X = -0.5, SUN_Y = Math.sqrt(0.5), SUN_Z = -0.5;
@@ -169,11 +213,11 @@ public final class DhGroundMeshColours {
 					case DhGroundColours.SNOW -> rgb = art ? DhGroundPalette.snow() : 0xF0F5F5;
 					// (r13, Fable: rock in snow low in contrast, snow-grey, not dark specks)
 					case DhGroundColours.STONE -> rgb = art ? (DhGroundColours.height(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB) >= look.snowFrom ? DhGroundPalette.mix(DhGroundPalette.stone(), DhGroundPalette.snow(), 0.5) : DhGroundPalette.stone()) : 0x7A7A7A;
-					case DhGroundColours.GROUND -> rgb = art ? DhGroundPalette.ground(look, wx0 + (si + 0.5) * sample, wz0 + (sj + 0.5) * sample) : look.lift > 0 ? DhGroundLook.scale(look.rgb, 85) : look.rgb;
+					case DhGroundColours.GROUND -> rgb = art ? AREA_GROUND : look.lift > 0 ? DhGroundLook.scale(look.rgb, 85) : look.rgb;
 					default -> rgb = BED[band];
 				}
 				// (11-24 truth check: frozen seas and rivers are ice in the world, drawn as open water: where the biome snows at the sea, ice)
-				int water = art && look.snowFrom <= t.sea + 1 ? DhGroundPalette.ice(DhGroundPalette.water(depth[si * side + sj]), wx0 + (si + 0.5) * sample, wz0 + (sj + 0.5) * sample) : art ? DhGroundPalette.water(depth[si * side + sj]) : DhGroundLook.water(look, band * 8 + 4);
+				int water = art && look.snowFrom <= t.sea + 1 ? iceArea(DhGroundPalette.water(depth[si * side + sj]), wx0 + si * sample, wz0 + sj * sample, sample) : art ? DhGroundPalette.water(depth[si * side + sj]) : DhGroundLook.water(look, band * 8 + 4);
 				// (truth, Fable 11-24: the world's own top where the server read it; ground only, the water's face as before but ice)
 				int truth = t.truth == null ? 0 : t.truth[si * side + sj];
 				boolean openWater = (truth & 0xFFFFFF) == net.minecraft.world.level.material.MapColor.WATER.col && (truth & 0xFF000000) == DhGroundTile.TRUTH_RGB;
@@ -182,11 +226,11 @@ public final class DhGroundMeshColours {
 					if (art) water = DhGroundPalette.water(depth[si * side + sj]);
 				} else if (truth != 0 && kind < DhGroundColours.WATER) rgb = truth == DhGroundTile.TRUTH_LEAVES ? (art ? DhGroundPalette.woods(look) : DhGroundLook.scale(look.rgb, 85)) : art ? DhGroundPalette.truth(truth & 0xFFFFFF) : truth & 0xFFFFFF;
 				else if (truth != 0 && (truth & 0xFF000000) == DhGroundTile.TRUTH_RGB) water = art ? DhGroundPalette.truth(truth & 0xFFFFFF) : truth & 0xFFFFFF;
-				// (flecks, a few per cent lighter or darker by the sample's place in the world)
-				int wx = (int) Math.floor(wx0 + si * sample), wz = (int) Math.floor(wz0 + sj * sample);
-				rgb = DhGroundLook.scale(rgb, (int) Math.round(100 + 6 * DhGroundMeshMath.hash(wx, wz)));
-				if (art && look.lift > 0 && truth == 0 && (kind == DhGroundColours.SNOW || kind == DhGroundColours.GROUND && "SNOW".equals(look.material))) rgb = DhGroundPalette.snowyWoods(rgb, wx, wz);
-				if (art && kind < DhGroundColours.WATER) rgb = DhGroundPalette.varied(rgb, wx, wz, kind == DhGroundColours.GROUND && look.lift > 0, kind == DhGroundColours.SNOW || "SNOW".equals(look.material));
+				// (flecks, a few per cent lighter or darker by the sample's place in the world; seamless LOD (c), Fable 11-24: with
+				// art the place-made parts (woods or grass, flecks, snowy woods, mottling) the mean over the texel's area, so a coarser
+				// tier's texel is about the mean of the finer ones it stands for, not one point of them)
+				rgb = area(rgb, art && kind == DhGroundColours.GROUND && truth == 0 ? look : null, art, art && look.lift > 0 && truth == 0 && (kind == DhGroundColours.SNOW || kind == DhGroundColours.GROUND && "SNOW".equals(look.material)),
+					art && kind < DhGroundColours.WATER, kind == DhGroundColours.GROUND && look.lift > 0, kind == DhGroundColours.SNOW || "SNOW".equals(look.material), wx0 + si * sample, wz0 + sj * sample, sample);
 				// (NativeImage is ABGR. The ground's alpha: its baked hill shade, PL-025 §8 ⑦; the water's alpha: what the server
 				// called it, land 255, water 0, for /radar_farmesh debug 3 only)
 				int shade = (int) Math.round(255 * shade(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB));
