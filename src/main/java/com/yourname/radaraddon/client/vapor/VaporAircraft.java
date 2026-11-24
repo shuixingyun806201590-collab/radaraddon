@@ -34,10 +34,8 @@ public final class VaporAircraft {
 	VaporAeroResult aero;
 	java.util.concurrent.Future<VaporAeroResult> pending;
 	long aeroTick = -1_000_000L;
-	/** VAPOR-P: last tick's main-part frame and tip points, to lay puffs continuously along the path between ticks. */
+	/** VAPOR-P: last tick's main-part frame, to lay puffs continuously along the path between ticks. */
 	final double[] prevFrame = new double[12];
-	final double[][] prevTip = new double[2][3];
-	final boolean[] prevTipOk = new boolean[2];
 	boolean prevFrameOk;
 	final VaporPart[] tipPart = new VaporPart[2];
 	final WingPanel[] tipPanel = new WingPanel[2];
