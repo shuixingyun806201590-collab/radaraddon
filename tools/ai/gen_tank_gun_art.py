@@ -26,6 +26,7 @@ OURS = "radaraddon:block/tank_gun/cbcms/"
 TEXTURES = {  # file here <- path under the mod's assets/cbcmodernwarfare/textures/
     "steel_medium_barrel": "block/mediumcannon/steel_medium_barrel.png",
     "steel_medium_recoil_barrel": "block/mediumcannon/steel_medium_recoil_barrel.png",
+    "steel_medium_breech": "block/mediumcannon/steel_medium_breech.png",
     "sabot_steel": "block/projectile/sabot_steel.png",
     "cartridge": "item/cartridge.png",
 }
@@ -88,32 +89,57 @@ def el(name, a, b, tex):
     return {"name": name, "from": list(a), "to": list(b), "faces": faces}
 
 
+# v8 (user 11-24, with an M256 photo and a GDLS render: "还是丑的要死"): the breech ring as on the real gun - a dark block
+# about twice the barrel, the bore in its upper half, a U-shaped loading notch cut into the upper rear, a vertical slot
+# the wedge drops down through, a small lug on the side. Faces take fixed plain regions of CBC: Modern Warfare's steel
+# medium-breech sheet (64 x 32 px; uv in 1/16 of the sheet: 1 u = 4 px across, 1 v = 2 px down).
+MB = "#mb"
+UV_DARK = [0.5, 0.5, 3.5, 6.5]      # px 2..14 x 1..13: plain dark steel
+UV_LIT = [4.5, 1, 7.5, 5]           # px 18..30 x 2..10: the lit band (top faces)
+UV_CHAMBER = [8, 0, 11.5, 7]        # px 32..46 x 0..14: framed chamber mouth
+UV_STRIPE = [7.5, 8, 10.25, 12.5]   # px 30..41 x 16..25: the striped wedge
+
+
+def box(name, a, b, faces):
+    """faces: {face: uv region} on the sheet; faces left out are not drawn."""
+    return {"name": name, "from": list(a), "to": list(b),
+            "faces": {d: {"texture": MB, "uv": uv} for d, uv in faces.items()}}
+
+
+def solid(name, a, b, skip=()):
+    f = {d: UV_DARK for d in DIRS if d not in skip}
+    if "south" in f:
+        f["south"] = UV_LIT   # model +z = up on a level gun: the lit top
+    return box(name, a, b, f)
+
+
 def ring():
-    """M256 / Rh-120 style (user 11-24 "拿个现实的去比较"), model space: bore along +y at x = z = 8, model -z = down for a
-    level gun. Breech ring 11 px wide (x 2.5..13.5), 13 tall (z 0..13: 5 above the bore, 8 below, the wedge slot runs
-    down through it), 10 long (y 6..16, front face on the barrel); the rear plate is the breech face; two recoil
-    cylinders on top of the ring; the operating crank housing on the right."""
-    T = {"west": "#side", "east": "#side", "north": "#side", "south": "#side", "up": "#side", "down": "#side"}
-    wall = lambda name, a, b, inner: el(name, a, b, dict(T, **{inner: "#inside"}))
+    """Model space: bore along +y at x = z = 8 (8 px barrel x/z 4..12), model +z = up on a level gun.
+    Ring x 2..14, z 0..14 (6 above the bore centre, 8 below), y 5..16. Wedge slot x 4..12, y 9..13, from z 0 to 12."""
     parts = [
-        wall("ring_left", (2.5, 6, 0), (4, 16, 13), "east"),
-        wall("ring_right", (12, 6, 0), (13.5, 16, 13), "west"),
-        el("ring_top", (4, 6, 11), (12, 16, 13), dict(T, north="#inside")),
-        el("ring_front", (4, 13, 0), (12, 16, 11), dict(T, down="#inside")),
-        el("ring_rear", (4, 6, 0), (12, 8, 11), dict(T, up="#inside")),
+        # front plate (y 13..16): its rear face is the chamber mouth, seen through the slot when the wedge is down
+        box("front", (2, 13, 0), (14, 16, 14), {"north": UV_DARK, "south": UV_LIT, "east": UV_DARK, "west": UV_DARK,
+                                                "down": UV_CHAMBER}),
+        # slot cheeks (y 9..13) and the bridge over the wedge (z 12..14)
+        solid("cheek_left", (2, 9, 0), (4, 13, 14)),
+        solid("cheek_right", (12, 9, 0), (14, 13, 14)),
+        solid("bridge", (4, 9, 12), (12, 13, 14)),
+        # rear (y 5..9): full below the notch, two horns either side of it above
+        solid("rear_low", (2, 5, 0), (14, 9, 9)),
+        solid("horn_left", (2, 5, 9), (5, 9, 14)),
+        solid("horn_right", (11, 5, 9), (14, 9, 14)),
+        # the side lug (GDLS render) and a chamfer strip along the top edges
+        solid("lug", (14, 8, 3), (15, 14, 8)),
+        solid("chamfer", (3, 9, 14), (13, 16, 14.5)),
     ]
-    for x0 in (3, 11):   # recoil cylinders along the barrel, on top of the ring
-        parts.append(el("recoil_cylinder", (x0, 6.5, 13), (x0 + 2, 16, 15), {"north": "#rod", "south": "#rod", "east": "#rod",
-                                                                              "west": "#rod", "up": "#rod", "down": "#rod_end"}))
-    parts.append(el("crank_housing", (13.5, 7, 4), (15, 12, 9), T))
-    parts.append(el("crank_arm", (15, 9, 5.5), (16, 10, 7.5), T))
     return parts
 
 
-def wedge(z0=2, z1=11):
-    """The vertical wedge, closed: in the slot behind the bore (y 8..13), 8 wide; it drops along model -z when open."""
-    return [el("wedge", (4.25, 8, z0), (11.75, 13, z1), {"east": "#wedge_side", "west": "#wedge_side", "north": "#wedge_end",
-                                                        "south": "#wedge_end", "up": "#wedge_top", "down": "#wedge_bottom"})]
+def wedge():
+    """The vertical wedge, closed: in the slot (y 9..13), 8 wide, z 1..12 - its rear face is the floor of the notch view;
+    it drops 8 px along model -z when the breech opens (TankGunBreechRenderer.DROP)."""
+    return [box("wedge", (4.1, 9, 1), (11.9, 13, 12), {"north": UV_DARK, "south": UV_LIT, "east": UV_STRIPE, "west": UV_STRIPE,
+                                                        "up": UV_DARK, "down": UV_DARK})]
 
 
 def swap_xz(e):
@@ -124,8 +150,10 @@ def swap_xz(e):
 
 
 def breech_model(elements):
-    return {"credit": "TKG-1 modern breech, own geometry on Create Big Cannons' textures", "parent": "minecraft:block/block",
-            "render_type": "minecraft:cutout", "textures": dict(BT, particle=BT["side"]), "elements": elements}
+    return {"credit": "TKG-1 M256-style breech, own geometry on CBC: Modern Warfare's steel medium-breech texture "
+                      "(CC BY-NC-SA, see textures/block/tank_gun/cbcms/ATTRIBUTION.md)",
+            "parent": "minecraft:block/block", "render_type": "minecraft:cutout",
+            "textures": {"mb": OURS + "steel_medium_breech", "particle": OURS + "steel_medium_breech"}, "elements": elements}
 
 
 def round_model(mw):

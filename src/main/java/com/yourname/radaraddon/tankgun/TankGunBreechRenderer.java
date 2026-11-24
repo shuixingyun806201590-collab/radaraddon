@@ -20,7 +20,7 @@ import rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_bree
  * way the block state turns the ring (x then y, as Minecraft's variant rotation). Top-level class.
  */
 public class TankGunBreechRenderer implements BlockEntityRenderer<QuickfiringBreechBlockEntity> {
-	public static final float DROP = 7.0F;
+	public static final float DROP = 8.0F;
 
 	public TankGunBreechRenderer(BlockEntityRendererProvider.Context context) {
 	}
