@@ -719,11 +719,8 @@ public final class DhGroundMesh {
 		}
 		SUNSET_GLOW = glow;
 		shader.safeGetUniform("FarGlow").set(glow);
-		// (user 11-24, night at 578: the sea bright blue and the islands bright green under a black sky. Vanilla's ground goes
-		// dark by its light map (the sky's darkening); ours the same, by that darkening (0.2 at night .. 1 by day, its light map's
-		// floor 0.05 kept), all but at sunrise / sunset (the glow: V8's reference left as it was); meshArtLight has its own)
-		float day = level.getSkyDarken(e.getPartialTick()) * 0.95f + 0.05f;
-		shader.safeGetUniform("FarDayLight").set(DhGroundConfig.meshArtLight() ? 1f : day + (1 - day) * glow);
+		// (user 11-24, night at 578; AIRC: land lit as the water is, by the light map's sky texel (FarWaterLight); meshArtLight has its own)
+		shader.safeGetUniform("FarLandLit").set(DhGroundConfig.meshArtLight() ? 0f : 1f);
 		// (the stutter / water session's water (6b049d1ab): the vanilla sky's own colour now, and the sun or moon always)
 		Vec3 skyTop = level.getSkyColor(cam, e.getPartialTick());
 		shader.safeGetUniform("FarSkyTop").set((float) skyTop.x, (float) skyTop.y, (float) skyTop.z);
