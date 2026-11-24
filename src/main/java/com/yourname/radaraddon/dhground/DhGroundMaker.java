@@ -68,6 +68,8 @@ public final class DhGroundMaker {
 	public static final java.util.concurrent.atomic.AtomicLong[] STAGE = {new java.util.concurrent.atomic.AtomicLong(), new java.util.concurrent.atomic.AtomicLong(), new java.util.concurrent.atomic.AtomicLong(), new java.util.concurrent.atomic.AtomicLong(), new java.util.concurrent.atomic.AtomicLong()};
 	public static final java.util.concurrent.atomic.AtomicLong STAGED = new java.util.concurrent.atomic.AtomicLong();
 	public static final String[] STAGES = {"heights", "kinds", "biomes", "snow", "rest"};
+	/** Biome asks of the generator (each quart once a tile): at samples, at samples' quarters (the coarse tiers' majority). */
+	public static final java.util.concurrent.atomic.AtomicLong ASKS = new java.util.concurrent.atomic.AtomicLong(), SUB_ASKS = new java.util.concurrent.atomic.AtomicLong();
 	private static final java.lang.management.ThreadMXBean CPU = java.lang.management.ManagementFactory.getThreadMXBean();
 
 	private static long cpu() {
@@ -145,11 +147,12 @@ public final class DhGroundMaker {
 		// a quart, four blocks, as the generator has them, for the finest tier where two samples share one)
 		java.util.HashMap<Long, Integer> quarts = new java.util.HashMap<>();
 		double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size(), step = (double) cell / DhGroundColours.SUB;
-		DhGroundColours.BiomeAt at = (si, sj) -> biomeAt(t, quarts, x0 + (si + 0.5) * step, z0 + (sj + 0.5) * step, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB);
-		// (PL-025 §8 ⑦: from tier 2 up (a sample 8 blocks and more), where biomes meet, a sample the most of its quarters)
-		DhGroundColours.SubBiomeAt sub = t.tier < 2 ? null : (si, sj, k) -> {
+		DhGroundColours.BiomeAt at = (si, sj) -> biomeAt(t, quarts, x0 + (si + 0.5) * step, z0 + (sj + 0.5) * step, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB, ASKS);
+		// (PL-025 §8 ⑦: where biomes meet, a sample the most of its quarters; Fable 11-24, stage timing: biomes 39 of 41 ms a tile:
+		// from tier 3 up only (a sample 16 blocks and more: the fragments seen from high up), not tier 2)
+		DhGroundColours.SubBiomeAt sub = t.tier < 3 ? null : (si, sj, k) -> {
 			double fx = si + 0.25 + 0.5 * (k & 1), fz = sj + 0.25 + 0.5 * (k >> 1);
-			return biomeAt(t, quarts, x0 + fx * step, z0 + fz * step, fx / DhGroundColours.SUB, fz / DhGroundColours.SUB);
+			return biomeAt(t, quarts, x0 + fx * step, z0 + fz * step, fx / DhGroundColours.SUB, fz / DhGroundColours.SUB, SUB_ASKS);
 		};
 		int[] ids = DhGroundColours.biomes(at, sub);
 		long c2 = cpu();
@@ -239,12 +242,13 @@ public final class DhGroundMaker {
 	}
 
 	/** The biome number at world place (wx, wz) (tile t's cells fx, fz for the height), once a quart. */
-	private int biomeAt(DhGroundTile t, java.util.HashMap<Long, Integer> quarts, double wx, double wz, double fx, double fz) {
+	private int biomeAt(DhGroundTile t, java.util.HashMap<Long, Integer> quarts, double wx, double wz, double fx, double fz, java.util.concurrent.atomic.AtomicLong count) {
 		int x = (int) Math.floor(wx), z = (int) Math.floor(wz);
 		long q = (long) (x >> 2) << 32 | ((z >> 2) & 0xFFFFFFFFL);
 		Integer id = quarts.get(q);
 		if (id == null) {
 			int top = Math.max((int) DhGroundColours.height(t, fx, fz), sea);
+			count.incrementAndGet();
 			id = biomes.getId(generator.getBiomeSource().getNoiseBiome(x >> 2, top >> 2, z >> 2, random.sampler()).value());
 			quarts.put(q, id);
 		}

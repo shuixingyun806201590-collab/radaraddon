@@ -326,6 +326,7 @@ public final class DhGroundServer {
 		if (n == 0) return "";
 		StringBuilder b = new StringBuilder("; CPU a coloured tile by stage (ms):");
 		for (int i = 0; i < DhGroundMaker.STAGES.length; i++) b.append(String.format(Locale.ROOT, " %s %.2f", DhGroundMaker.STAGES[i], DhGroundMaker.STAGE[i].get() / 1e6 / n));
+		b.append(String.format(Locale.ROOT, "; biome asks a tile %.0f at samples, %.0f at quarters", (double) DhGroundMaker.ASKS.get() / n, (double) DhGroundMaker.SUB_ASKS.get() / n));
 		return b.toString();
 	}
 
