@@ -193,6 +193,8 @@ public final class FmTest {
 		case "shore" -> new String[] {"hover 150", "shot shore 0", "shot shored30 30", "exit"};
 		case "stage" -> new String[] {"hover 150", "tilesmade 800", "exit"};
 		case "lerpcheck" -> new String[] {"goto 1000 700 150", "tilesmore 700", "srv ice", "goto 3988 192 150", "tilesmore 700", "srv t1", "goto -3403 6523 300", "tilesmore 700", "srv m", "exit"};
+		case "lod3" -> new String[] {"hover 150", "shot h150 0", "hover 400", "shot h400 0", "hover 2000", "shot h2000 0", "exit"};
+		case "stepfly" -> new String[] {"hover 100", "stepfly 100 250", "hover 100", "stepfly 100 400", "hover 400", "stepfly 400 250", "hover 400", "stepfly 400 400", "hover 2000", "stepfly 2000 250", "hover 2000", "stepfly 2000 400", "exit"};
 		case "artup" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
 		// the drawn ground's look against the real blocks (user 11-24: is the white really snow?), and the biomes in the h400 view
 		case "truth" -> new String[] {"flyto 120", "truth", "stones", "far", "peakfly", "truth", "slope", "stones", "peakshot", "exit"};
@@ -768,7 +770,34 @@ public final class FmTest {
 				say("SRV " + p[1] + " " + server());
 				next = true;
 			}
+			case "stepfly" -> {
+				// (coordinator 11-24, seamless LOD acceptance b, bench approximation) +x from fm.x at height h, v/60 blocks a
+				// rendered frame (AFTER_SKY), a shot of every frame, -Dfm.sfframes (60) of them; with -Dradaraddon.fadeFrameClock
+				// the fade's clock is the same frames
+				int h = Integer.parseInt(p[1]), v = Integer.parseInt(p[2]), n = Integer.getInteger("fm.sfframes", 60);
+				if (first) {
+					sfFrame0 = FRAMES;
+					sfShots = 0;
+					camX = X;
+					camZ = Z;
+					camY = h;
+					pitch = 0;
+					say(String.format("STEPFLY h %d v %d: %d frames from x %.0f, %.3f blocks a frame", h, v, n, X, v / 60.0));
+				}
+				long f = FRAMES - sfFrame0;
+				if (f > sfShots && sfShots <= n) {
+					// the frame just drawn was at the place of sfShots frames in: its shot, then the next place
+					String name = String.format("fm_sf_h%d_v%d_%03d_%s.png", h, v, sfShots, TAG);
+					net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), x -> {
+					});
+					say(String.format("SFFRAME %s x %.3f frame %d", name, camX, f));
+					sfShots++;
+					camX = X + sfShots * v / 60.0;
+				}
+				next = sfShots > n;
+			}
 			case "exit" -> {
+				say("  " + liveSummary());
 				say("  SERVER " + server());
 				say("EXIT errors " + ErrorCount.count() + " " + ErrorCount.FIRST);
 				planAt = PLAN.length;
@@ -795,6 +824,9 @@ public final class FmTest {
 	private static int isleX, isleZ, isleTop;
 	private static double lastMadeCheck;
 	private static int madeBase;
+	private static long sfFrame0, sfShots;
+	/** Rendered frames (AFTER_SKY), for stepfly. */
+	static volatile long FRAMES;
 	private static boolean peakShot;
 	private static int cherrySaid;
 	static final java.util.List<int[]> SHOT_POINTS = new java.util.ArrayList<>();
@@ -1399,6 +1431,55 @@ public final class FmTest {
 	}
 
 	@SubscribeEvent
+	public static void onRenderStage(net.minecraftforge.client.event.RenderLevelStageEvent e) {
+		if (ON && e.getStage() == net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_SKY) FRAMES++;
+	}
+
+	private static final java.util.Set<Long> LIVE_SEEN = new java.util.HashSet<>();
+	private static int liveIn, liveOut, liveInNear, liveOutNear;
+	private static final java.util.List<Integer> LIVE_AT = new java.util.ArrayList<>();
+	private static boolean liveFailed;
+
+	/**
+	 * (coordinator 11-24, seamless LOD c) each tick: the tiles newly in DhGroundMesh.FIRST_LIVE (fm-art42 on), whether each
+	 * tile's middle was within the camera's horizontal view (+-51 degrees) as it went live; near: tiers 0..2.
+	 */
+	private static void liveWatch(Minecraft mc) {
+		if (liveFailed) return;
+		try {
+			java.lang.reflect.Field f = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundMesh").getDeclaredField("FIRST_LIVE");
+			f.setAccessible(true);
+			java.util.Map<Long, Integer> live = (java.util.Map<Long, Integer>) f.get(null);
+			var c = mc.getCameraEntity();
+			if (c == null) return;
+			double yaw = Math.toRadians(c.getYRot()), lx = -Math.sin(yaw), lz = Math.cos(yaw);
+			for (var en : live.entrySet()) {
+				if (!LIVE_SEEN.add(en.getKey())) continue;
+				long k = en.getKey();
+				int t = com.yourname.radaraddon.dhground.DhGroundTile.keyTier(k), size = com.yourname.radaraddon.dhground.DhGroundTile.size(t);
+				double mx = (com.yourname.radaraddon.dhground.DhGroundTile.keyX(k) + 0.5) * size - c.getX(), mz = (com.yourname.radaraddon.dhground.DhGroundTile.keyZ(k) + 0.5) * size - c.getZ();
+				double d = Math.hypot(mx, mz);
+				boolean in = d < size || (mx * lx + mz * lz) / d > Math.cos(Math.toRadians(51));
+				if (in) liveIn++;
+				else liveOut++;
+				if (t <= 2) {
+					if (in) liveInNear++;
+					else liveOutNear++;
+				}
+				if (LIVE_AT.size() < 100000) LIVE_AT.add(en.getValue());
+			}
+		} catch (Throwable ex) {
+			liveFailed = true;
+			say("LIVEWATCH off: " + ex);
+		}
+	}
+
+	static String liveSummary() {
+		int all = liveIn + liveOut, near = liveInNear + liveOutNear;
+		return String.format("LIVEWATCH tiles gone live %d: within the view %d (%.1f%%); tiers 0..2 %d: within the view %d (%.1f%%)", all, liveIn, all == 0 ? 0 : 100.0 * liveIn / all, near, liveInNear, near == 0 ? 0 : 100.0 * liveInNear / near);
+	}
+
+	@SubscribeEvent
 	public static void onTick(TickEvent.ClientTickEvent e) {
 		Minecraft mc = Minecraft.getInstance();
 		if (!ON || e.phase != TickEvent.Phase.END || mc.player == null || mc.level == null) return;
@@ -1460,6 +1541,7 @@ public final class FmTest {
 			}
 			say("START mesh " + MESH);
 		}
+		liveWatch(mc);
 		if (SELFCHECK) {
 			selfcheck(mc, now);
 			if (camera != null && mc.getCameraEntity() == camera) {
@@ -1484,6 +1566,7 @@ public final class FmTest {
 			}
 			if ((now - stepAt) / 1e9 > 3) {
 				mem("after round " + round);
+				say("  " + liveSummary());
 				say("EXIT");
 				mc.stop();
 			}
