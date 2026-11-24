@@ -24,59 +24,101 @@ public final class VaporAeroJob implements Callable<VaporAeroResult> {
 	}
 
 	/**
-	 * VAPOR-P: the cells that release puffs, at most {@link #MAX_EMIT} (every k-th when there are more), each weighted by how much
-	 * vapour it should give. User 11-24: the first version cut the cloud with a hard threshold, a flat plateau and box clips (behind
-	 * the trailing edge, inside the span); since puffs stay in the air the aircraft leaves, every straight cut became a straight
-	 * edge of the curtain and the cloud read as rectangles. Every edge is now a ramp: density eased in from {@link #EMIT_MIN} to
-	 * {@link #EMIT_FULL} (compressed, so dense cores do not dominate either), faded out over {@link #AFT_FADE} chords behind the
-	 * trailing edge and over {@link #SPAN_FADE} blocks towards the span ends, and lowered to {@link #BODY} over the fuselage.
+	 * VAPOR-P emission volume (user 11-24, the F-15E photo: "非得是线或者长方形吗……整个机体后半部分都是凝结云"). Emitting from the
+	 * model's coldest cells gave two streaks behind the wing roots; the photo shows one continuous cloud over the whole rear half
+	 * of the aircraft, tip to tip and over the fuselage, starting some way behind the leading edge, thin over the wing (the wing
+	 * shows through) and thicker and denser aft, its back edge a smooth arc that reaches past the tail on the centreline and closes
+	 * in at the tips. So the model now decides only whether and how strongly the air condenses ({@link #strength}, from how far its
+	 * coldest air is past the dew point, which follows load factor and speed); the shape is that envelope built on the wing strips
+	 * (the fuselage gap bridged), and it grows with the strength: more span covered, the front nearer the leading edge, longer and
+	 * thicker aft. Points on a lattice, weighted, at most {@link #MAX_EMIT} (every k-th when there are more); all ride with the
+	 * aircraft.
 	 */
 	static void emission(VaporField f, VaporAeroResult r, VaporWing w) {
-		double xTe = Double.MAX_VALUE, zLo = Double.MAX_VALUE, zHi = -Double.MAX_VALUE, chord = 0;
+		double st = strength(f);
+		r.strength = (float) st;
+		if (st <= .01 || w.count == 0) return;
+		Integer[] order = new Integer[w.count];
+		for (int i = 0; i < w.count; i++) order[i] = i;
+		java.util.Arrays.sort(order, (p, q) -> Double.compare(w.z[p], w.z[q]));
+		double zLo = Double.MAX_VALUE, zHi = -Double.MAX_VALUE, root = 0;
 		for (int i = 0; i < w.count; i++) {
-			xTe = Math.min(xTe, w.xTe[i]);
 			zLo = Math.min(zLo, w.z[i] - w.halfWidth[i]);
 			zHi = Math.max(zHi, w.z[i] + w.halfWidth[i]);
-			chord = Math.max(chord, w.chord(i));
+			root = Math.max(root, w.chord(i));
 		}
-		double aft = Math.max(.5, AFT_FADE * chord);
-		// over the fuselage (span stations no strip covers) the body carries the bridged lift but condenses less than the wing
-		float[] cover = new float[f.nz];
-		for (int k = 0; k < f.nz; k++) {
-			double z = f.oz + k * f.h, gap = Double.MAX_VALUE;
-			for (int i = 0; i < w.count; i++) gap = Math.min(gap, Math.max(0, Math.abs(z - w.z[i]) - w.halfWidth[i]));
-			cover[k] = (float) (BODY + (1 - BODY) * smooth(1 - gap / .75));
+		double half = Math.max(.5, (zHi - zLo) * .5), zc = (zLo + zHi) * .5;
+		double hs = Math.max(.3, Math.max(half * 2, root) / 40);
+		double cover = .45 + .55 * st, front = .3 - .2 * st, aft = (.2 + .6 * st) * root, thick = (.5 + .5 * st) * root;
+		float[] pts = new float[4096 * 3], wts = new float[4096];
+		int n = 0;
+		double[] at = new double[3];
+		for (double z = zLo + hs * .5; z < zHi; z += hs) {
+			double u = Math.abs(z - zc) / half;
+			double ws = smooth((cover + .12 - u) / .3) * Math.pow(Math.max(0, 1 - u * u), .25);
+			if (ws < .02 || !section(w, order, z, at)) continue;
+			double le = at[0], te = at[1], top = at[2], c = le - te;
+			double xf = le - front * c, xb = te - aft * Math.sqrt(Math.max(0, 1 - u * u));
+			if (xf - xb < hs) continue;
+			for (double x = xf; x > xb; x -= hs) {
+				double t = (xf - x) / (xf - xb);
+				double wx = smooth(t / .2) * (x >= te ? 1 : Math.pow(Math.max(0, 1 - (te - x) / Math.max(1e-6, te - xb)), 1.3));
+				double hgt = (.06 + .3 * t) * thick;
+				for (double y = 0; y < hgt; y += hs) {
+					double wt = ws * wx * (1 - .7 * y / hgt) * (.45 + .55 * t);
+					if (wt < .02) continue;
+					if (n == wts.length) {
+						pts = java.util.Arrays.copyOf(pts, pts.length * 2);
+						wts = java.util.Arrays.copyOf(wts, wts.length * 2);
+					}
+					pts[n * 3] = (float) x;
+					pts[n * 3 + 1] = (float) (top + .15 + y);
+					pts[n * 3 + 2] = (float) z;
+					wts[n++] = (float) wt;
+				}
+			}
 		}
-		int dense = 0;
-		for (int k = 0; k < f.nz; k++) for (int j = 0; j < f.ny; j++) for (int i = 0; i < f.nx; i++)
-			if (weight(f, i, j, k, xTe, aft, zLo, zHi) * cover[k] >= .02f) dense++;
-		int step = Math.max(1, (dense + MAX_EMIT - 1) / MAX_EMIT), n = (dense + step - 1) / step, c = 0, seen = 0;
-		float[] pts = new float[n * 3], cum = new float[n];
-		boolean[] over = new boolean[n];
+		int step = Math.max(1, (n + MAX_EMIT - 1) / MAX_EMIT), m = (n + step - 1) / step;
+		float[] p = new float[m * 3], cum = new float[m];
+		boolean[] over = new boolean[m];
 		float sum = 0;
-		for (int k = 0; k < f.nz && c < n; k++) for (int j = 0; j < f.ny && c < n; j++) for (int i = 0; i < f.nx && c < n; i++) {
-			float wt = weight(f, i, j, k, xTe, aft, zLo, zHi) * cover[k];
-			if (wt < .02f || seen++ % step != 0) continue;
-			pts[c * 3] = (float) (f.ox + i * f.h);
-			pts[c * 3 + 1] = (float) (f.oy + j * f.h);
-			pts[c * 3 + 2] = (float) (f.oz + k * f.h);
-			over[c] = f.ox + i * f.h >= xTe;
-			sum += wt;
-			cum[c++] = sum;
+		for (int i = 0, k = 0; i < n && k < m; i += step, k++) {
+			System.arraycopy(pts, i * 3, p, k * 3, 3);
+			sum += wts[i];
+			cum[k] = sum;
+			over[k] = true;
 		}
-		r.emitPoints = c == n ? pts : java.util.Arrays.copyOf(pts, c * 3);
-		r.emitCumulative = c == n ? cum : java.util.Arrays.copyOf(cum, c);
-		r.emitOver = c == n ? over : java.util.Arrays.copyOf(over, c);
+		r.emitPoints = p;
+		r.emitCumulative = cum;
+		r.emitOver = over;
+		r.emitSpacing = (float) hs;
 	}
 
-	/** Emission weight of one cell, 0..1; 0 = releases nothing. */
-	static float weight(VaporField f, int i, int j, int k, double xTe, double aft, double zLo, double zHi) {
-		float d = f.density[f.index(i, j, k)];
-		if (d <= EMIT_MIN) return 0;
-		double x = f.ox + i * f.h, z = f.oz + k * f.h;
-		double fx = smooth((x - (xTe - aft)) / aft), fz = smooth(Math.min(z - zLo, zHi - z) / SPAN_FADE);
-		double wt = Math.pow(smooth((d - EMIT_MIN) / (EMIT_FULL - EMIT_MIN)), .6) * fx * fz;
-		return wt < .02 ? 0 : (float) wt;
+	/** 0..1: how strongly the air condenses, from how far the model's coldest air is past the dew point. */
+	static double strength(VaporField f) {
+		return smooth((f.maxCooling - VaporAero.DEW) / STRENGTH_SPAN);
+	}
+
+	/**
+	 * Leading edge, trailing edge and upper surface of the wing at span station {@code z} into {@code out}; between strips (the
+	 * fuselage gap) interpolated from the nearest strip on each side. False outside the span.
+	 */
+	static boolean section(VaporWing w, Integer[] order, double z, double[] out) {
+		int below = -1, above = -1;
+		for (int k : order) {
+			if (Math.abs(z - w.z[k]) <= w.halfWidth[k]) {
+				out[0] = w.xLe[k]; out[1] = w.xTe[k]; out[2] = w.y[k];
+				return true;
+			}
+			if (w.z[k] < z) below = k;
+			else if (above < 0) above = k;
+		}
+		if (below < 0 || above < 0) return false;
+		double a = w.z[below] + w.halfWidth[below], b = w.z[above] - w.halfWidth[above], t = b > a ? (z - a) / (b - a) : .5;
+		out[0] = w.xLe[below] + (w.xLe[above] - w.xLe[below]) * t;
+		out[1] = w.xTe[below] + (w.xTe[above] - w.xTe[below]) * t;
+		out[2] = w.y[below] + (w.y[above] - w.y[below]) * t;
+		return true;
 	}
 
 	private static double smooth(double t) {
@@ -84,10 +126,8 @@ public final class VaporAeroJob implements Callable<VaporAeroResult> {
 		return t * t * (3 - 2 * t);
 	}
 
-	static final float EMIT_MIN = .04f, EMIT_FULL = .5f;
-	static final double AFT_FADE = .6, SPAN_FADE = 1.5;
-	/** Emission weight over the fuselage relative to the wing. */
-	static final double BODY = .3;
+	/** Kelvin past the dew point for full strength. */
+	static final double STRENGTH_SPAN = 1.2;
 	static final int MAX_EMIT = 6000;
 
 	@Override

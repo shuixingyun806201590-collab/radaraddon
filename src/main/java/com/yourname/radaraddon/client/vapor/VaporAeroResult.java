@@ -17,6 +17,8 @@ public final class VaporAeroResult {
 	public float[] emitPoints = new float[0], emitCumulative = new float[0];
 	/** VAPOR-P: emission point over the wing (at or ahead of the trailing edge): its puffs ride with the aircraft. */
 	public boolean[] emitOver = new boolean[0];
+	/** VAPOR-P: emission lattice spacing (blocks) and condensation strength 0..1. */
+	public float emitSpacing = .5f, strength;
 
 	public VaporAeroResult(VaporField field, VaporMesh[] shells, double[] ex, double[] ey, double[] ez, double millis, long mainKey, int mainVersion) {
 		this.field = field;
