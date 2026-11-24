@@ -38,7 +38,7 @@
 - PA-5/Claude：[卡](docs/ai/tasks/2026-11-23-pa5-transport-para-cas.md)已推待合
 - VAPOR/Claude：[卡](docs/ai/tasks/2026-11-23-vapor2-sheet-vortex-look.md) `feat/vapor-1` 实机待验；owner client/vapor/*
 - B2A/Opus：[卡](docs/ai/tasks/2026-11-24-bread-b2a-rpg-aps.md) `feat/bread-b2a-aps`含RPG,待合;bread_mw升3
-- CREW-CAM-R/Claude(session_01AcTM7PWoeDf9NSX9Viaqtx)：[卡](docs/ai/tasks/2026-11-24-crew-cam-reticle.md) `fix/crew-cam-reticle` 待审（容器已验，实机待验；卡§8 两问待用户）；文件 crew/client/CrewGunnerCam·CrewGunView(third)·CrewGunHud(third)·CrewSightRules(追加)
+- CREW-CAM-R/DES-1/Claude(session_01AcTM7PWoeDf9NSX9Viaqtx)：[CAM-R](docs/ai/tasks/2026-11-24-crew-cam-reticle.md) 已合 integrate@2012bf01；[DES-1](docs/ai/tasks/2026-11-24-crew-cmd-designate.md) `feat/crew-cmd-designate` 待合，crew 协议 6（双端同 jar），容器已验，实机待验
 - LOADER-OPEN-1/Opus(session_01AcTM7PqN6yE5H3AJw9p3Lq)：[卡](docs/ai/tasks/2026-11-23-loader-open-1.md) `feat/loader-open-1`；文件见卡头+CrewAmmoPort、ScopeTaovBridge(+Inner,只追加)、ai/ground GroundTurretMount 1 处、新 CrewLoad*
 - PL-032/Fable：[坦克炮](docs/ai/plans/PL-032-tank-cannon-unitary-20261124.md)待拍板
 
