@@ -97,9 +97,10 @@ public final class BreadApsEngage {
 		} else {
 			be.sawCandidate();
 			Float b = bearing(level, pos, facing, aim.position());
-			if (b == null) return;
-			want = b;
-			be.aimAt(want);
+			if (b != null) { // no frame this tick: keep turning toward the last target (review)
+				want = b;
+				be.aimAt(want);
+			}
 		}
 		be.turnHead();
 		if (shoot == null || be.cooldown() > 0 || !BreadApsRules.aligned(be.headYaw(), want) || !BreadApsPower.canFire(be.energy())) return;
