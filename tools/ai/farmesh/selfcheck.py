@@ -190,15 +190,23 @@ print()
 print('| still view | camera y | dim | dark % | pure black % | disk colour % | mesh | wanted/come/on screen | new errors |')
 print('|---|---|---|---|---|---|---|---|---|')
 prev = 0
+others = []
 for c in checks:
     d = db.get(c['name'], (-1, -1))
     pth = os.path.join(A, c['name'])
-    other = c['dim'] != 'overworld'
-    flag = ' SHOULD BE 0' if other and c['wanted'] and c['wanted'][0] > 0 else ''
     ds = disk_share(pth) if os.path.exists(pth) else -1
-    print('| %s | %s | %s%s | %.3f | %.3f | %.2f%s | %s | %s%s | %d |' % (c['name'].split('_')[2], c['y'], c['dim'], ' (in water)' if c['water'] == 'true' else '', d[0], d[1],
-                                                         ds, ' SHOULD BE 0' if other and ds > 0.5 else '', c['state'][0] if c['state'] else '?', f(c['wanted'], '%d'), flag, c['errors'] - prev))
+    if c['dim'] != 'overworld':
+        # (user 11-24: no tests of their own for the Nether and End; one row: the mesh quit there and left nothing)
+        others.append((c, ds, c['errors'] - prev))
+        prev = c['errors']
+        continue
+    print('| %s | %s | %s%s | %.3f | %.3f | %.2f | %s | %s | %d |' % (c['name'].split('_')[2], c['y'], c['dim'], ' (in water)' if c['water'] == 'true' else '', d[0], d[1],
+                                                         ds, c['state'][0] if c['state'] else '?', f(c['wanted'], '%d'), c['errors'] - prev))
     prev = c['errors']
+if others:
+    ok = all(c['wanted'] is not None and c['wanted'][0] == 0 and ds <= 0.5 and e == 0 for c, ds, e in others)
+    print('| %s | - | - | - | - | %.2f max | - | wanted %d at most | %d | quit, nothing left: %s |' % ('/'.join(c['dim'].replace('the_', '') for c, _, _ in others), max(ds for _, ds, _ in others),
+                                                                     max((c['wanted'] or (0,))[0] for c, _, _ in others), sum(e for _, _, e in others), 'yes' if ok else 'NO'))
 print()
 for v, ((st, sy), (dp, dy)) in tier.items():
     print('tier step %-9s largest row-to-row jump %.1f (row %d), deepest one-row dip %.1f (row %d)' % (v, st, sy, dp, dy))

@@ -43,6 +43,10 @@ fi
 if [ -n "$PREFETCH" ] && [ -f $C ]; then
   if grep -q "prefetchAhead" $C; then sed -i -E "s/prefetchAhead = (true|false)/prefetchAhead = $PREFETCH/" $C; else sed -i "s/^\[server\]/[server]\n\tprefetchAhead = $PREFETCH/" $C; fi
 fi
+# CFG="key=value ...": client keys of the dhground config set (added under [client] if missing), e.g. CFG="meshPlanetKm=150 meshSky=false"
+for kv in $CFG; do k=${kv%%=*}; v=${kv#*=}
+  if [ -f $C ]; then if grep -qE "^\s*$k = " $C; then sed -i -E "s/^(\s*)$k = .*/\1$k = $v/" $C; else sed -i "s/^\[client\]/[client]\n\t$k = $v/" $C; fi; fi
+done
 rm -f $G/fm.log
 T0=$(date +%s)
 export EXTRA_JVM="-Dfm.on=true -Dfm.tag=$TAG $EXTRA_PROPS"
