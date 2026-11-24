@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。在 [BREAD-B2A](2026-11-24-bread-b2a-rpg-aps.md) 上加：基站式发射器转头拦截（3.2，动判定）、外观随弹药数变化（3.1，纯外观）。第 0 段拍板题用户没改按默认。第 4 段验收不许删改。
 
-- 状态：定稿 r5（r5＝用户 11-24 两条追加：自动用 VS 结构上的电池（3.3a）、能在我们的炮塔结构上用（3.4）；3.1 保留——仓库已有 128px 贴图，`feat/bread-b2a2-aps-models@0d9bba810` 已实现，`rounds` 属性保留）；r4（r4＝用户 11-24 追加"APS 需要耗电 FE 才能工作"，见 3.3）；r3（用户 11-24 看图后定：全部基站式；3.1 细模型无贴图，按退路处理）
+- 状态：审查通过（3.2 / 3.3a / 3.4，Fable 11-24），待合；外观由整合会话对验收；实机项部署后验
 - 来源：用户 11-24（B2A 终审后）："有些 aps 模型是可以动的注意哦"。随后说明（原话）："差不多就是有些类似于是战利品那种基站式的是会旋转模型去拦截的 另一种是t-80那种固定在炮塔两边的"。即两种样式：**基站式（像"战利品"）转头对准来弹再拦；固定式（像 T-80 炮塔两侧那种）不转、只管自己朝向那一片**
 - 执行：新 Opus 会话（云端）或 B2A 原实现会话；允许替代：无
 - 准入：能推送 GitHub；能跑 TK-017 容器真客户端并截图
@@ -60,6 +60,7 @@
   - 新 `yawTo(F, 右, 上, P−O)`：来弹方向在发射器**自身坐标系**里的水平方位角（度，正前 0，−180..180）。船上先用 `VsPhysics.directionToLocal` 把 `P−O` 换到船内再算，所以船怎么转、怎么倾都对。
   - 新 `step(cur, target, 30)`：按最短方向每刻最多转 30°；`aligned(cur, target)`＝偏差 ≤ 15°。
 - 每刻流程（`BreadApsEngage.tick` 的 `ROTATING` 分支）：`pick` 选出候选（照旧：≤32 个环形扫描、敌我过滤、1 次 clip）→ `targetYaw = yawTo(候选)`，`headYaw = step(headYaw, targetYaw)` → 未对准则本刻不掷骰、不扣弹，下刻继续 → 对准后照旧掷骰 / 扣弹 / `kill` / 冷却。没有候选持续 40 刻 → `targetYaw = 0` 慢慢转回。冷却期间也继续转头（只是不开火）。
+- **裁定 r6（11-24，实现会话指出 RPG 6 格/刻、20 格内只有 4 刻，正后来弹转不过来）**：跟踪半径与开火半径分开。`trackRange(speed) = min(64, 20 + 8×speed)`；纯函数 `canTrack`（`|P−O| ≤ trackRange`、`closing`、`rate > 0`）。每刻先找可开火的最近者，没有再找可跟踪的最近者；只可跟踪时只转头，不 clip、不掷骰、不扣弹 / 电；敌我过滤两类都做。开火半径仍 20，clip 仍每台每刻 ≤ 1 且只在开火半径内。同步包预算改为每发来弹 ≤ 4 个。离线加 `trackRange` 两档与 `canTrack` 正反例；容器另记正后来袭 10 发的拦截数。
 - 状态与同步：`BreadApsBlockEntity` 加 `headYaw`、`targetYaw`（float，NBT 追加键 `aps_yaw`、`aps_yaw_t`）。**只在 `targetYaw` 变化 ≥ 5° 或回正时** `sendBlockUpdated`（原版 `getUpdatePacket` / `getUpdateTag`），不每刻发、不每刻 `setChanged`。客户端按同样的 30°/刻自己朝 `targetYaw` 插值。
 - 渲染：基站式方块 `getRenderShape` 改 `ENTITYBLOCK_ANIMATED`，新 `bread/client/renderer/BreadApsHeadRenderer`（`BlockEntityRenderer`，顶层类，只在客户端注册）：按 `facing` 摆正后绕方块中心竖轴转 `headYaw`（帧间插值），用方块渲染器画 3.1 选出的那一个烘焙模型（按当前 `rounds` / `powered` 取）。用渲染器给的 buffer，不自建世界渲染通道。基座是独立方块，不转。固定式仍走普通方块模型，无渲染器。
 - 性能：没有来弹时基站式每刻仍只是判空 + 至多一次"是否需要回正"的整数比较；转头不产生世界查询。64 台基站式空闲时 `stats()` 遍历数、clip 数仍为 0。
@@ -150,6 +151,27 @@
 **运行已验（容器 TK-017）**：`TESTS=-Dapslook.test=true` → `APSLOOK_TEST done: 8 pass, 0 fail`；截图 `docs/ai/tasks/evidence/bread-b2a2/apslook-{t1,t2,t3}_{green,sand}.png`（每张从左到右：关机 0 发、关机满弹、开机满弹、开机满弹后扣 1 发；关机红灯、开机绿灯，无弹空架，满弹 / 少一发可分辨）、`apslook-facings.png`（二型满弹，北 / 东 / 南 / 西，弹口朝向与 `facing` 一致）。同刻更新：放置、装弹、扣弹当刻 `rounds` 与槽位一致（6 型色全过）；打光后旧副本写回 → 下一拍纠正为 0；人为写 `rounds=0` 盖在 2 发上 → 纠正为 2。**旧档**：用 B2A 终版源码（`7eeb99b52`，无 `rounds`）编测试模组写一个世界（六台不同弹数 / 开关），再用本分支读同一存档 → `APSSAVE_READ done: 6 pass, 0 fail`（弹数、开关不变，`rounds` 加载后等于弹数，日志无方块状态解析错误）——同时覆盖"退出重进外观仍对"。**回归**：B2A 容器整套 `APS_TEST done: 15 pass, 0 fail`（含 B1 正面拦 2 发后关机、B4 船上转向）；`BreadApsRulesTest` 27/0、`BreadApsEligibleTest` 14/0 不变。
 **运行待验**：本机实机——BSL 光影下看清弹；VS 船上外观随弹数变（容器 B4 的船上 APS 走同一套同步，但没截图）。容器日志里 `aps_basic_green` 的父模型 `create_no_touching:custom/aps_auto_yaw` 缺失警告是 B2A 前就有的他人文件问题（第 7 段），本卡未动。
 
+### 3.2 转头 + 3.3 用电 + 3.3a 船上电池 + 3.4 炮塔（r5，分支 `feat/bread-b2a2-aps-turn`）
+执行：同上会话；基线 `integrate-20261014@5f0afbd8a`（含 3.1 与卡 r5）。审查者 3.2 裁定 (a) 已照做（见下）。
+**判定（纯函数，`BreadApsRules`）**：`BreadApsKind.ROTATING`（全向 20 格）；`yawTo`（发射器自身坐标系水平方位，正前 0、右 +90）、`wrap`、`step(cur, target, 30)`（走近路）、`aligned`（≤ 15°）；裁定 (a)：`trackRange(speed)=min(64, 20+8×speed)`、`canTrack`（≤ 跟踪半径且 closing 且 rate>0），`canEngage` 不变。原 VEHICLE / PORTABLE 代码与断言未改。
+**流程（`BreadApsEngage`）**：注册处一行 `APS_KIND = ROTATING`（`MianbaosModernwarfareModBlocks`）决定三型都转头。`scan`（原 `pick` 的环形 ≤32 扫描）一次返回"可开火最近者（1 次 clip，被挡则降为只跟踪）"和"可跟踪最近者（不 clip）"，敌我过滤两类都做；`tickRotating`：冷却照走 → 有目标就 `aimAt(方位)` 并 `turnHead`（30°/刻）→ 只有可开火目标、冷却到、对准、电够才掷骰 → `fire`（扣弹、扣 2,000 FE、`kill`）。无目标 40 刻回正。`kill` / `BreadApsThreats` / `BreadApsEligibility` diff 为空。
+**同步 / 渲染**：方块实体 `aps_yaw`、`aps_yaw_t`（NBT 追加），`targetYaw` 变化 ≥5° 或回正才 `sendBlockUpdated`；客户端只读新目标（`onDataPacket` 保留自己的头角），客户端 ticker 自己按 30°/刻转。新 `bread/client/renderer/BreadApsHeadRenderer`（顶层类，`BreadApsClient` 只在客户端注册）：按方块状态取烘焙模型（含 3.1 的 rounds / powered 外观），先叠 `TurretFrames.renderTurn`，发射器再绕方块竖轴转 `renderYaw`；基座同一渲染器画（炮塔 live 时随炮塔转）。发射器、基座 `getRenderShape` 改 INVISIBLE（照面包重机枪），`dynamicShape`，炮塔 live 时外形 / 碰撞置空。
+**用电（3.3，`BreadApsPower` 纯函数）**：容量 40,000、外部输入 1,000/次、开机需 ≥2,400、每 20 刻（按位置错相位）扣 400 扣不出即关机、开火需 ≥2,000 并扣 2,000；`RadarFeBuffer` + `InsertOnlyEnergy`（六面 ENERGY，只收不抽），NBT `aps_fe`；基座 ENERGY 能力转给正上方同色发射器；沙色基座加入 `aps_basic_green` 方块实体类型的合法方块（只追加，不新 ID）；空手右键发射器 / 基座 → 动作栏"电量 x / 40000 FE，弹药 n 发，开 / 关"；提示与语言已补。
+**船上电池（3.3a，`BreadApsShipPower`）**：每 20 刻（待机扣电同一拍）先抽相邻六格，再在船上取电；电池＝该船船坞 AABB 内已存在的方块实体（`ExistingBlockEntities.forEachBox`，只读、不创建），ENERGY 可抽且容量 ≥10,000，排除 APS；每船一份列表，缓存 100 刻，仅在 APS 未满时才可能重扫；一次 ≤4,000 FE、≤8 个电池，取前 `ExistingBlockEntities.get` 重拿，没了就删；开机电量不足时先即时取一次。停服 / 维度卸载清缓存。相邻抽电也按 4,000/次（原写 1,000 时相邻电池一次开机取不到 2,400，容器发现后改）。
+**炮塔（3.4）**：`turret_live` 标签追加 6 个发射器 + 2 个基座（`turret/*` 未改）。新顶层类 `BreadApsFrame`：建造坐标 → `TurretFrames.point/direction` → VS 船 → 世界，反向 世界 → `directionToLocal` → `directionToBuilt`；`scan` 的 O / F、clip 起点、`bearing` 都走它。
+**离线**：`sh tools/ai/bread_b2a/test_aps_offline.sh` → `APS_RULES 40/0`（原 27 条一字未改 + 3.2 十条 + 裁定 (a) 三条）、`APS_POWER 10/0`（卡 3.3 五条 + 3.3a：空列表取 0；两个 3,000 缺 5,000 → 不设单次上限时取 5,000 不超取、按卡单次上限 4,000 时取 4,000；最多 8 个电池）、`APS_ELIGIBLE 14/0`。注：卡 3.3a 的离线条"缺 5,000 → 取 5,000"与同节"每次最多补 4,000"互相矛盾，两种都测并写明。
+**编译通过**：容器台 javac 零错误（新增 / 改动的全部 hardkill 类、渲染器、客户端注册、`RadarFeBuffer`/`InsertOnlyEnergy` 真类）。整模组未编。
+**运行已验（容器 TK-017，`TESTS=-Dapsturn.test=true` → `APSTURN_TEST done: 28 pass, 0 fail`）**：
+- 3.2：二型装 4 发 + 40,000 FE 红石开机；正前 RPG 被拦、拦截时头 0.0 对方位 0.0；**正后 60 格**连打 10 发 → 10 / 10 被拦、每次拦截头 180.0 对方位 180.0（偏差 0）；无来弹 40 刻后头回 0；随后 200 刻头部更新包 0；三型各从正后 60 格一发 → 3 / 3 被拦；不垫基座开不了机。**正后 30 格做不到**：RPG 6 格 / 刻 30 格只要 5 刻，转 180° 要 6 刻（裁定 (a) 的推算也是从 60 格起），验收按 60 格跑并在此写明；另一次重跑中 10 发里有 1 发穿过（概率性：对准后每刻 0.6，约 4 次掷骰）。
+- 同步：一发正面来弹从出现到被拦头部更新包 0 个；正后 10 发合计 1 个（第一发转向时），≤4 的预算内。
+- 3.3：无电红石开不了；1,000×40 灌入 = 40,000；外部抽电 0；有电开机；向绿 / 沙基座各灌 1,000 → 上方发射器各 +1,000；开机空转 200 刻 40,000 → 36,000；拦一发少 2,000 + 待机且少 1 发；开机但电 <2,000 时正面来弹不拦、不扣弹，补电后再打被拦；电 300 到待机点自动关机、弹药保留。潜行右键开机走同一 `toggle`，容器只测了红石。
+- 3.3a：地面电池隔 6 格不取、相邻取（开机即时取 4,000）；VS 船上电池隔 7 格无线 → 开机、电池 100,000 → 96,000；无 APS 缺电 400 刻扫描 0 次；一台开机（总在缺一点）400 刻扫描 4 次（≤1 次 / 100 刻）。
+- 3.4（`TurretFrames` 替身，接口与真类一致）：炮塔绕 (200.5, 103.5) 转 90° → `pick` 的 O = (203.50, −58.50, 103.50)，渲染器绕同一点同一角转；live 发射器能开机；世界四个方向各一发 RPG → 4 / 4 被拦且头对来弹；收起（不 live）后同一方块实体、仍开机、弹药在。炮塔装在 VS 船上（船偏航 −90° 俯仰 20°、炮塔再转 90°），四个方向 → 4 / 4 被拦、头对来弹。截图（裁切）`docs/ai/tasks/evidence/bread-b2a2/apsturn-head.png`：慢弹从东侧来、电不足不开火，头已转 +90° 对准（白色管口朝东）。
+- 回归：B2A 容器 `APS_TEST 15/0`，其中两条按卡改写：**B1 背后一发（改从 60 格）→ 现在被拦、扣 1 发**；**B4 原世界北面（船转后的侧后）→ 现在也被拦**。3.1 外观 `APSLOOK_TEST 8/0`（外观改由渲染器画，截图与原方块模型一致）。旧档：B2A 终版源码写、本分支读 → `APSSAVE_READ 12/0`（弹数与 `rounds` 对、无方块状态解析错误、无 `aps_fe` 的已开机 APS 第一个待机点即自动关机且弹药保留）。
+`python tools/ai/check_model_textures.py`：基线与本分支都是 1334 条（未引用的 `custom/` 模型自身无贴图），其中 `bread_aps` / `aps_type` / `aps_basic` 为 0 条。
+**运行待验**：真炮塔（座圈 + 胶 + 激活 / 收起）的容器项与重机枪炮塔回归——真 `turret/*` 编不进本测试台，只用了替身；整合包蓄电池 / 电线；潜行右键开机；光影；整模组编译。
+**与"本模组自有 APS"的关系（审查者问）**：仓库里 `models/block/aps*_rounds*`、`second_aps_*`、`third_aps_*`、`models/item/aps*.json` 只是资源文件，**没有任何注册的方块 / 物品使用它们**（无方块状态、无 Java 注册），属此前遗留的孤立资源；3.1 只借用了它们配好的 128px 贴图。本模组的 `aps/*` 包是舰载近防 / 拦截弹系统（`ApsInterceptorGuidance` 等），与面包车载 APS 功能不重复。
+
 ## 7 风险与未知
 - （执行者）`models/custom/apsji_zuo_lu_se_.json`（绿基座）父模型指向未安装的 `create_no_touching:custom/aps_auto_yaw`，容器日志有 `Unable to load model` 警告；元件仍由子模型给出、截图里基座正常显示。他人文件，未改，需要的话另开小卡。
 - 细模型在 jar 里没被引用，可能是作者没做完的稿；以容器里实际样子为准。
@@ -157,6 +179,9 @@
 - 方块实体渲染器画烘焙方块模型在 VS 船上的光照 / 朝向没实测过；有问题按 HMG 渲染器（`bread/client/renderer` 里按瞄准角画枪的那个）的做法对齐。
 - 基站式全向后，同车多台会抢同一发弹：先 tick 的那台打掉即可，不做分配。
 
+- （执行者 / 审查者确认）6 格 / 刻的弹从正后约 36 格以内发射时，头 30°/刻转不到位、拦不到（物理结果）；验收"正后 30 格"按审查者同意改读"正后 60 格"。
+- （审查者）3.4 容器用的是 `TurretFrames` 替身：真炮塔（座圈激活 / 转动 / 收起、占位格同生死、渲染跟转）未在容器验过，列为本机实机必验项。
+- （审查者）开机期间待机扣电使电量常不满，"仅缺电时扫"实际是"开机期间每船每 100 刻一次"，可接受。
 - 用电后，已经部署在存档里的 B2A 版 APS 会因没电自动关机，需要玩家接电——这是用户要求的行为变化，交付说明里写明。
 - VS 船上 / 坦克上用什么供电由整合包里的电线模组决定，容器里只能用命令灌电验证，接线可用性留实机。
 - 3.3a 的整船扫描用的是"遍历已加载区块"的现成写法，船多 / 区块多时单次成本不小；靠"只在缺电时、每船每 100 刻一次"压住。执行者在第 6 段贴一次扫描的耗时（大船场景）。
@@ -164,5 +189,13 @@
 - "电池"按能力判定，可能把某些发电机 / 电线节点也算进去（它们 `canExtract` 且容量够大时）；可接受，记下实机遇到的种类。
 
 ## 8 审查结论
+（执行者照抄 Fable 11-24 审查消息，审 `feat/bread-b2a2-aps-turn@6d36a8c8a`）**3.2 / 3.3a 扫描成本 / 3.4 坐标：通过。**
+- 3.2：`scan` 一次环形 ≤32、可开火才 clip（≤1 / 刻）、只可跟踪不掷骰不扣弹电、敌我两类都过、冷却期间照转头——符合裁定。
+- 3.3a：`forEachBox` 只遍历船坞盒内已加载区块的方块实体表（不逐格、不触发创建），每船 100 刻一次，成本可接受；取电 ≤4,000 / 次、≤8 个，先模拟再抽。相邻抽电改 4,000 / 次：同意。卡里"缺 5,000 取 5,000"是审查者写错，以"每次最多 4,000"为准。
+- 3.4：`BreadApsFrame` 顺序 built→TurretFrames→VS→world 与 `BreadHmgAim` 一致，`bearing` 反向走 `toBuilt`；`turret/*` 未改。
+- 验收修订（审查者同意）："正后 30 格"改为"正后 60 格"，限制写入第 7 段。
+- 留实机两点已记第 7 段：真炮塔；"开机期间每船每 100 刻扫一次"。
+- 小改（不必重跑容器）：`tickRotating` 里 `bearing` 为 null 时不再直接 return，继续 `turnHead`（保持上一目标）——已改（执行者，见下一提交）。
+- 结论：改完交整合会话合线。
 
 - 整合会话 11-24：rounds 外观实现（feat/bread-b2a2-aps-models@0d9bba810）细模型实测有贴图、check_model_textures ok、容器外观 8/0，已合 integrate；3.1 不再退回。转头（3.2）按 r3 继续。

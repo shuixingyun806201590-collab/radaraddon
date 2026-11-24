@@ -3517,5 +3517,10 @@
   "message.radaraddon.bread_aps.reload_off_first": "Switch it off before reloading",
   "message.radaraddon.bread_aps.no_rounds": "No rounds: cannot switch on",
   "message.radaraddon.bread_aps.no_base": "The launcher must sit right on top of a base of the same colour",
-  "tooltip.radaraddon.bread_aps": "Redstone rising edge or sneak + empty hand toggles it; stops rockets and anti-tank missiles only; does not work on a Create moving structure or turret moving part, works on VS ships"
+  "tooltip.radaraddon.bread_aps": "Redstone rising edge or sneak + empty hand toggles it; stops rockets and anti-tank missiles only; does not work on a Create moving structure or turret moving part, works on VS ships; needs FE power (cable into the launcher or its base); turns its head to the incoming round before firing",
+  "message.radaraddon.bread_aps.no_power": "Not enough power: %s FE (switching on needs %s FE)",
+  "message.radaraddon.bread_aps.status": "Power %s / %s FE, %s rounds, %s",
+  "message.radaraddon.bread_aps.on": "on",
+  "message.radaraddon.bread_aps.off": "off",
+  "message.radaraddon.bread_aps.power_out": "Out of power: switched off"
 }

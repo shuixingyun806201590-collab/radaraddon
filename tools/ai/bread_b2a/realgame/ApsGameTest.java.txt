@@ -100,8 +100,19 @@ public final class ApsGameTest {
 		BlockPos top = base.above();
 		l.setBlock(top, launcher.get().defaultBlockState().setValue(BreadApsLauncherBlock.FACING, facing), 3);
 		((BreadApsBlockEntity) l.getBlockEntity(top)).addRounds(rounds);
+		setEnergy((BreadApsBlockEntity) l.getBlockEntity(top), 40_000); // B2A-2 3.3: launchers need power to switch on
 		l.setBlock(top.relative(facing.getClockWise()), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
 		return top;
+	}
+
+	/** B2A-2 power, by reflection so the same driver also builds against the B2A code (no power there). */
+	static void setEnergy(BreadApsBlockEntity be, int fe) {
+		try {
+			BreadApsBlockEntity.class.getMethod("setEnergy", int.class).invoke(be, fe);
+		} catch (NoSuchMethodException ignored) {
+		} catch (Exception ex) {
+			throw new RuntimeException(ex);
+		}
 	}
 
 	private static boolean on(ServerLevel l, BlockPos top) {
@@ -170,7 +181,7 @@ public final class ApsGameTest {
 				if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) return;
 				IntegratedServer server = mc.getSingleplayerServer();
 				for (String c : new String[] {"gamemode spectator @p", "time set noon", "gamerule doDaylightCycle false", "gamerule doMobSpawning false",
-						"kill @e[type=!player]", "forceload add -40 -40 220 220", "tp @p 60 -40 60"}) run(server, c);
+						"kill @e[type=!player]", "forceload add -40 -40 100 220", "forceload add 101 -40 220 220", "tp @p 60 -40 60"}) run(server, c);
 				start = System.currentTimeMillis() + 6000;
 				return;
 			}
@@ -210,13 +221,13 @@ public final class ApsGameTest {
 						check(!on(l0, top) && rounds(l0, top) == 0, "B1 out of rounds -> switched itself off");
 					});
 					shots.clear();
-					srv(() -> shoot(l0, MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), new Vec3(40.5, Y + 3.5, 90.5), new Vec3(40.5, Y + 3.5, 60.5), 6.0));
+					srv(() -> shoot(l0, MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), new Vec3(40.5, Y + 3.5, 120.5), new Vec3(40.5, Y + 3.5, 60.5), 6.0)); // B2A-2: 60 out (turning 180 deg takes 6 ticks)
 					next = System.currentTimeMillis();
 					step++;
 				}
 				case 3 -> {
 					if (System.currentTimeMillis() < next + 1500) return;
-					srv(() -> check(hitTerminal(shots.get(0)) && rounds(l0, new BlockPos(40, Y + 1, 60)) == 2, "B1 RPG from behind: not engaged, arrives, 2 rounds kept (terminal "
+					srv(() -> check(!hitTerminal(shots.get(0)) && rounds(l0, new BlockPos(40, Y + 1, 60)) == 1, "B1 (changed by B2A-2: all base-station) RPG from behind, 60 out: intercepted, 1 round spent (terminal "
 							+ hitTerminal(shots.get(0)) + ", removed " + shots.get(0).isRemoved() + ", at " + shots.get(0).position() + ", rounds " + rounds(l0, new BlockPos(40, Y + 1, 60)) + ")"));
 					// ---- B2 types ----
 					srv(() -> aps(l0, new BlockPos(100, Y, 60), MianbaosModernwarfareModBlocks.APS_BASIC_GREEN::get, MianbaosModernwarfareModBlocks.APS_TYPE_2_GREEN::get, Direction.NORTH, 4));
@@ -317,14 +328,14 @@ public final class ApsGameTest {
 						Vector3d o = ship.getTransform().getShipToWorld().transformPosition(new Vector3d(shipAps.getX() + 0.5, shipAps.getY() + 0.5, shipAps.getZ() + 0.5));
 						Vec3 ow = new Vec3(o.x, o.y, o.z);
 						shots.clear();
-						shoot(l0, MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), ow.add(0, 2.5, -30), ow.add(0, 2.5, 0), 3.0);
+						shoot(l0, MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), ow.add(0, 2.5, -60), ow.add(0, 2.5, 0), 3.0);
 					});
 					next = System.currentTimeMillis();
 					step++;
 				}
 				case 14 -> {
 					if (System.currentTimeMillis() < next + 2500) return;
-					srv(() -> check(rounds(l0, shipAps) == 3, "B4 from the old world north (now side-rear) -> not engaged (rounds " + rounds(l0, shipAps) + ")"));
+					srv(() -> check(rounds(l0, shipAps) == 2, "B4 (changed by B2A-2: all base-station) from the old world north (now side-rear) -> intercepted too (rounds " + rounds(l0, shipAps) + ")"));
 					step = 20;
 				}
 				// ---- B5: 64 APS on, nothing flying for 200 ticks; then 40 whitelisted rounds in flight ----

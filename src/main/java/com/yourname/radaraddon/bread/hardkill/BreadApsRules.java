@@ -33,6 +33,9 @@ public final class BreadApsRules {
 		if (kind == BreadApsKind.PORTABLE) {
 			return d2 <= PORTABLE_RANGE * PORTABLE_RANGE;
 		}
+		if (kind == BreadApsKind.ROTATING) {
+			return d2 <= VEHICLE_RANGE * VEHICLE_RANGE;
+		}
 		if (d2 > VEHICLE_RANGE * VEHICLE_RANGE) return false;
 		double fl = Math.sqrt(fx * fx + fy * fy + fz * fz);
 		double d = Math.sqrt(d2);
@@ -60,7 +63,7 @@ public final class BreadApsRules {
 	public static boolean sweptIn(double ox, double oy, double oz, double fx, double fy, double fz, double px, double py, double pz,
 			double vx, double vy, double vz, BreadApsKind kind) {
 		if (inVolume(ox, oy, oz, fx, fy, fz, px, py, pz, kind)) return true;
-		double range = kind == BreadApsKind.PORTABLE ? PORTABLE_RANGE : VEHICLE_RANGE;
+		double range = kind == BreadApsKind.PORTABLE ? PORTABLE_RANGE : VEHICLE_RANGE; // ROTATING shares the vehicle range
 		double dx = px - ox, dy = py - oy, dz = pz - oz;
 		return dx * dx + dy * dy + dz * dz > range * range && inVolume(ox, oy, oz, fx, fy, fz, px + vx, py + vy, pz + vz, kind);
 	}
@@ -69,5 +72,52 @@ public final class BreadApsRules {
 			double vx, double vy, double vz, BreadApsKind kind) {
 		double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
 		return rate(speed) > 0 && sweptIn(ox, oy, oz, fx, fy, fz, px, py, pz, vx, vy, vz, kind) && closing(ox, oy, oz, px, py, pz, vx, vy, vz);
+	}
+
+	/** B2A-2 head turn rate (degrees per tick) and the firing tolerance. */
+	public static final double TURN_PER_TICK = 30.0;
+	public static final double ALIGNED_DEG = 15.0;
+
+	/**
+	 * Bearing of direction d in the launcher's own frame: forward f, right r (up is ignored: horizontal only).
+	 * Degrees, 0 = straight ahead, +90 = right, -90 = left, +-180 = behind. Zero vector -> 0.
+	 */
+	public static double yawTo(double fx, double fy, double fz, double rx, double ry, double rz, double dx, double dy, double dz) {
+		double a = dx * fx + dy * fy + dz * fz;
+		double b = dx * rx + dy * ry + dz * rz;
+		if (Math.abs(a) < 1e-12 && Math.abs(b) < 1e-12) return 0.0;
+		return Math.toDegrees(Math.atan2(b, a));
+	}
+
+	/** Wraps to (-180, 180]. */
+	public static double wrap(double deg) {
+		double w = deg % 360.0;
+		if (w > 180.0) w -= 360.0;
+		if (w <= -180.0) w += 360.0;
+		return w;
+	}
+
+	/** One tick of turning from cur toward target, the short way, at most maxStep degrees. */
+	public static double step(double cur, double target, double maxStep) {
+		double d = wrap(target - cur);
+		if (Math.abs(d) <= maxStep) return wrap(target);
+		return wrap(cur + Math.copySign(maxStep, d));
+	}
+
+	public static boolean aligned(double cur, double target) {
+		return Math.abs(wrap(target - cur)) <= ALIGNED_DEG + 1e-9;
+	}
+
+	/** Review (a): a base-station head starts turning this far out, so a round from behind can still be met (cap 64). */
+	public static double trackRange(double speed) {
+		return Math.min(64.0, VEHICLE_RANGE + 8.0 * speed);
+	}
+
+	/** ROTATING: worth turning toward (no shot yet): within the tracking range, closing, and a speed we would ever shoot. */
+	public static boolean canTrack(double ox, double oy, double oz, double px, double py, double pz, double vx, double vy, double vz) {
+		double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+		double dx = px - ox, dy = py - oy, dz = pz - oz;
+		double r = trackRange(speed);
+		return rate(speed) > 0 && dx * dx + dy * dy + dz * dz <= r * r && closing(ox, oy, oz, px, py, pz, vx, vy, vz);
 	}
 }

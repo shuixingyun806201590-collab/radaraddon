@@ -13,6 +13,14 @@
     "radaraddon:crew_autoloader_large",
     "radaraddon:heavymachinegun",
     "radaraddon:heavymachinegun_2",
-    "radaraddon:heavymachinegun_3"
+    "radaraddon:heavymachinegun_3",
+    "radaraddon:aps_basic_green",
+    "radaraddon:aps_basic_sand",
+    "radaraddon:aps_type_1_green",
+    "radaraddon:aps_type_1_sand",
+    "radaraddon:aps_type_2_green",
+    "radaraddon:aps_type_2_sand",
+    "radaraddon:aps_type_3_green",
+    "radaraddon:aps_type_3_sand"
   ]
 }

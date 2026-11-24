@@ -16,6 +16,7 @@ mkdir -p $P/selftest $P/bread/init $P/bread/procedures $P/vs2 $P/destruction $P/
 cp $HERE/RpgGameTest.java.txt $P/selftest/RpgGameTest.java
 cp $HERE/ApsGameTest.java.txt $P/selftest/ApsGameTest.java
 cp $HERE/ApsSaveTest.java.txt $P/selftest/ApsSaveTest.java
+grep -q ROTATING $J/bread/hardkill/BreadApsKind.java && cp $HERE/ApsTurnTest.java.txt $P/selftest/ApsTurnTest.java
 # ApsLookTest needs the rounds property (B2A-2); left out when building an older checkout
 grep -q ROUNDS_2 $J/bread/hardkill/BreadApsLauncherBlock.java && cp $HERE/ApsLookTest.java.txt $P/selftest/ApsLookTest.java
 mkdir -p $P/combat $P/bread/entity
@@ -40,6 +41,7 @@ public class RadarAddonMod {
 		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds.REGISTRY.register(bus);
 		com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes.REGISTRY.register(bus);
 		com.yourname.radaraddon.selftest.RpgTestBlocks.REGISTRY.register(bus);
+		com.yourname.radaraddon.selftest.RpgTestBlocks.BES.register(bus);
 		com.yourname.radaraddon.bread.rpg.BreadRpgReloadPacket.register();
 	}
 }
@@ -80,6 +82,7 @@ echo 'private static RegistryObject<Item> block(RegistryObject<net.minecraft.wor
 echo 'package com.yourname.radaraddon.bread.init;'
 echo 'import net.minecraft.world.level.block.Block; import net.minecraftforge.registries.*;'
 echo 'public final class MianbaosModernwarfareModBlocks { public static final DeferredRegister<Block> REGISTRY = DeferredRegister.create(ForgeRegistries.BLOCKS, "radaraddon");'
+grep -E 'APS_KIND =' $J/bread/init/MianbaosModernwarfareModBlocks.java || true
 grep -E 'REGISTRY\.register\("(aps_|portable_aps)' $J/bread/init/MianbaosModernwarfareModBlocks.java
 echo '}'
 } > $P/bread/init/MianbaosModernwarfareModBlocks.java
@@ -166,6 +169,7 @@ public final class VsPhysics { private VsPhysics() {}
 	public static Vec3 pointToWorld(Object s, Vec3 p, boolean r) { return s instanceof Ship sh ? v(sh.getTransform().getShipToWorld().transformPosition(new Vector3d(p.x, p.y, p.z))) : null; }
 	public static Vec3 pointToLocal(Object s, Vec3 p, boolean r) { return s instanceof Ship sh ? v(sh.getTransform().getWorldToShip().transformPosition(new Vector3d(p.x, p.y, p.z))) : null; }
 	public static Vec3 directionToWorld(Object s, Vec3 d, boolean r) { return s instanceof Ship sh ? v(sh.getTransform().getShipToWorldRotation().transform(new Vector3d(d.x, d.y, d.z))) : null; }
+	public static net.minecraft.world.phys.AABB localBounds(Object s) { if (!(s instanceof Ship sh) || sh.getShipAABB() == null) return null; org.joml.primitives.AABBic b = sh.getShipAABB(); return new net.minecraft.world.phys.AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()); }
 	public static Vec3 directionToLocal(Object s, Vec3 d, boolean r) { return s instanceof Ship sh ? v(sh.getTransform().getWorldToShip().transformDirection(new Vector3d(d.x, d.y, d.z))) : null; } }
 JAVA
 cat > $P/destruction/BlastWorldPoint.java <<'JAVA'
@@ -217,6 +221,77 @@ public final class WeaponDestructionService { private WeaponDestructionService()
 		return l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) != null && l.getBlockState(p).getDestroySpeed(l, p) >= 0; } }
 JAVA
 mkdir -p $P/fleet $P/campaign
+mkdir -p $P/turret $P/world
+cat > $P/turret/TurretFrames.java <<'JAVA'
+package com.yourname.radaraddon.turret;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+/**
+ * Self-test stand-in with the real class's contract: blocks the test registers ride a "turret" turned by YAW degrees
+ * (Minecraft yaw convention, as TurretRingBlockEntity.rotation) about PIVOT; everything else is not live.
+ */
+public final class TurretFrames { private TurretFrames() {}
+	public static final java.util.Set<BlockPos> LIVE = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	public static volatile Vec3 PIVOT = Vec3.ZERO;
+	public static volatile double YAW = 0;
+	public static boolean live(BlockGetter g, BlockPos pos) { return pos != null && LIVE.contains(pos); }
+	private static double[] rot(double x, double z, double deg) { double r = Math.toRadians(-deg), c = Math.cos(r), s = Math.sin(r); return new double[] {x * c + z * s, -x * s + z * c}; }
+	public static Vec3 point(Level l, BlockPos pos, Vec3 built, float pt) { if (built == null || !live(l, pos)) return built; double[] v = rot(built.x - PIVOT.x, built.z - PIVOT.z, YAW); return new Vec3(PIVOT.x + v[0], built.y, PIVOT.z + v[1]); }
+	public static Vec3 direction(Level l, BlockPos pos, Vec3 built, float pt) { if (built == null || !live(l, pos)) return built; double[] v = rot(built.x, built.z, YAW); return new Vec3(v[0], built.y, v[1]); }
+	public static Vec3 directionToBuilt(Level l, BlockPos pos, Vec3 now, float pt) { if (now == null || !live(l, pos)) return now; double[] v = rot(now.x, now.z, -YAW); return new Vec3(v[0], now.y, v[1]); }
+	public static double[] renderTurn(Level l, BlockPos pos, float pt) { if (!live(l, pos)) return null; return new double[] {PIVOT.x - pos.getX(), PIVOT.y - pos.getY(), PIVOT.z - pos.getZ(), YAW}; } }
+JAVA
+cat > $P/selftest/TestBattery.java <<'JAVA'
+package com.yourname.radaraddon.selftest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+/** Stand-in battery block: 100,000 FE, gives energy out to anyone (like a mod's battery). */
+public class TestBattery extends Block implements EntityBlock {
+	public TestBattery() { super(BlockBehaviour.Properties.of().strength(1.0F)); }
+	@Override public BlockEntity newBlockEntity(BlockPos p, BlockState s) { return new TestBatteryBlockEntity(p, s); }
+}
+JAVA
+cat > $P/selftest/TestBatteryBlockEntity.java <<'JAVA'
+package com.yourname.radaraddon.selftest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.energy.EnergyStorage;
+/** 100,000 FE store that lets energy out (stand-in for a mod battery). */
+public class TestBatteryBlockEntity extends BlockEntity {
+	public final EnergyStorage store = new EnergyStorage(100_000, 100_000, 100_000, 100_000);
+	private final LazyOptional<EnergyStorage> cap = LazyOptional.of(() -> store);
+	public TestBatteryBlockEntity(BlockPos p, BlockState s) { super(RpgTestBlocks.BATTERY_BE.get(), p, s); }
+	@Override public <T> LazyOptional<T> getCapability(Capability<T> c, Direction side) { return c == ForgeCapabilities.ENERGY ? cap.cast() : super.getCapability(c, side); }
+}
+JAVA
+# ExistingBlockEntities: the two read-only methods the APS uses, copied verbatim from the real file (the rest needs other mod classes)
+python3 - "$J/world/ExistingBlockEntities.java" "$P/world/ExistingBlockEntities.java" <<'PY'
+import re, sys
+s = open(sys.argv[1], encoding="utf-8").read()
+def method(name):
+    i = s.index("public static " + ("void " if name == "forEachBox" else "BlockEntity ") + name + "(")
+    i = s.rfind("\n", 0, s.rfind("\n", 0, i)) if s[s.rfind("\n", 0, i) + 1:i].strip().startswith("@") else s.rfind("\n", 0, i)
+    depth, j = 0, s.index("{", i)
+    while True:
+        if s[j] == "{": depth += 1
+        elif s[j] == "}":
+            depth -= 1
+            if depth == 0: return s[i:j + 1]
+        j += 1
+out = "package com.yourname.radaraddon.world;\nimport net.minecraft.core.BlockPos;\nimport net.minecraft.world.level.Level;\nimport net.minecraft.world.level.block.entity.BlockEntity;\nimport net.minecraft.world.level.chunk.LevelChunk;\nimport org.jetbrains.annotations.Nullable;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.function.Consumer;\n/** Self-test copy of the real class's forEachBox / get. */\npublic final class ExistingBlockEntities { private ExistingBlockEntities() {}\n" + method("forEachBox") + "\n" + method("get") + "\n}\n"
+open(sys.argv[2], "w", encoding="utf-8").write(out)
+PY
 cat > $P/selftest/RpgTestBlocks.java <<'JAVA'
 package com.yourname.radaraddon.selftest;
 import net.minecraft.world.level.block.Block;
@@ -224,7 +299,11 @@ import net.minecraftforge.registries.*;
 /** The stand-in fleet part block for the review-r4 guard check. */
 public final class RpgTestBlocks { private RpgTestBlocks() {}
 	public static final DeferredRegister<Block> REGISTRY = DeferredRegister.create(ForgeRegistries.BLOCKS, "radaraddon");
-	public static final RegistryObject<Block> FLEET_PART = REGISTRY.register("rpgtest_fleet_part", com.yourname.radaraddon.fleet.FleetPartBlock::new); }
+	public static final RegistryObject<Block> FLEET_PART = REGISTRY.register("rpgtest_fleet_part", com.yourname.radaraddon.fleet.FleetPartBlock::new);
+	public static final RegistryObject<Block> BATTERY = REGISTRY.register("rpgtest_battery", TestBattery::new);
+	public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, "radaraddon");
+	public static final RegistryObject<net.minecraft.world.level.block.entity.BlockEntityType<TestBatteryBlockEntity>> BATTERY_BE = BES.register("rpgtest_battery",
+			() -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(TestBatteryBlockEntity::new, BATTERY.get()).build(null)); }
 JAVA
 cat > $P/fleet/FleetPartBlock.java <<'JAVA'
 package com.yourname.radaraddon.fleet;
@@ -346,15 +425,17 @@ JAVA
 REAL="$(ls $J/bread/rpg/*.java) $J/bread/entity/PortableantitankrockettansheEntity.java $J/bread/entity/Portableantitankrockettanshe2Entity.java
  $J/bread/procedures/PortableRpgHeatExplode.java $J/bread/procedures/PortableRpgHeExplode.java
  $J/bread/client/model/Model单兵反坦克火箭弹实体.java $J/bread/client/renderer/PortableantitankrockettansheRenderer.java
- $(ls $J/bread/hardkill/*.java) $J/bread/procedures/Portable_aps_lifeProcedure.java"
+ $(ls $J/bread/hardkill/*.java) $J/bread/procedures/Portable_aps_lifeProcedure.java
+ $(ls $J/energy/RadarFeBuffer.java $J/energy/InsertOnlyEnergy.java $J/bread/client/renderer/BreadApsHeadRenderer.java $J/bread/client/BreadApsClient.java 2>/dev/null || true)"
 export JAVA_TOOL_OPTIONS= _JAVA_OPTIONS=
 printf 'package org.jetbrains.annotations;\npublic @interface Nullable {}\n' > $T/ann/org/jetbrains/annotations/Nullable.java
 VSAPI=$(ls $RG/vsx/META-INF/jars/api-*.jar | head -1); PRIM=$(ls $RG/vsx/META-INF/jars/joml-primitives-*.jar | head -1)
 VS=$(ls $RG/modcache/valkyrienskies-*.jar | head -1); KFF=$(ls $RG/modcache/kotlinforforge-*-all.jar | head -1)
 CORE=$(ls $RG/vsx/META-INF/jars/*.jar | paste -sd:)
 CP="$(tr '\n' ':' < $RG/fg/cp.txt):$CORE:$VS:$KFF"
-javac -J-Dsun.jnu.encoding=UTF-8 -J-Dfile.encoding=UTF-8 -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$CP" -d $T/out $(find $T/src $T/ann -name '*.java') $REAL 2>&1 | grep -v '^Note:' | head -${ERRS:-60} || true
-[ -f $T/out/com/yourname/radaraddon/selftest/RpgGameTest.class ] || { echo "COMPILE FAILED"; exit 1; }
+javac -J-Dsun.jnu.encoding=UTF-8 -J-Dfile.encoding=UTF-8 -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$CP" -d $T/out $(find $T/src $T/ann -name '*.java') $REAL > $T/javac.log 2>&1 || true
+grep -v '^Note:' $T/javac.log | head -${ERRS:-60}
+if grep -q ' error' $T/javac.log || [ ! -f $T/out/com/yourname/radaraddon/selftest/RpgGameTest.class ]; then echo "COMPILE FAILED"; exit 1; fi
 rm -rf $T/out/org/jetbrains
 cp -r $T/out/* $T/jar/
 

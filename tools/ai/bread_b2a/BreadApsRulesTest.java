@@ -33,6 +33,25 @@ public final class BreadApsRulesTest {
 		ok(!veh(0, 0, -6, 0, 0, 6), "vehicle: from behind, next step lands exactly on the APS -> no (container B1 find)");
 		ok(!veh(0, 0, -3, 0, 0, 6), "vehicle: 3 behind, speed 6 toward O (next step lands 3 in front) -> no (review H3)");
 		ok(veh(0, 0, 23, 0, 0, -6), "vehicle: 23 ahead, speed 6 toward O (steps over the edge) -> engage (review H3)");
+		// B2A-2 3.2 ROTATING (base station): all round, 20 blocks
+		ok(BreadApsRules.canEngage(0, 0, 0, 0, 0, 1, 0, 0, -10, 0, 0, 6, BreadApsKind.ROTATING), "rotating: straight behind 10, head-on -> engage");
+		ok(!BreadApsRules.canEngage(0, 0, 0, 0, 0, 1, 0, 0, 21, 0, 0, -0.9, BreadApsKind.ROTATING), "rotating: 21 out (slow) -> no");
+		// yawTo: forward +Z, right -X (south-facing block: clockwise of south is west)
+		double[][] yaw = {{0, 0, 5, 0}, {-5, 0, 0, 90}, {0, 0, -5, 180}, {5, 0, 0, -90}};
+		for (double[] y : yaw) {
+			double got = BreadApsRules.yawTo(0, 0, 1, -1, 0, 0, y[0], y[1], y[2]);
+			ok(Math.abs(BreadApsRules.wrap(got - y[3])) < 1e-9, "yawTo (" + y[0] + "," + y[2] + ") = " + y[3] + " (" + got + ")");
+		}
+		double c = 0; int n = 0;
+		while (Math.abs(BreadApsRules.wrap(170 - c)) > 1e-9 && n < 20) { double nx = BreadApsRules.step(c, 170, 30); if (n == 0) ok(nx == 30, "step(0,170,30) goes the short way (+30)"); c = nx; n++; }
+		ok(n == 6, "step(0, 170, 30) reaches 170 in 6 ticks (" + n + ")");
+		ok(BreadApsRules.step(170, -170, 30) == -170, "step(170, -170, 30) arrives in one step across +-180 (" + BreadApsRules.step(170, -170, 30) + ")");
+		ok(BreadApsRules.aligned(0, 15) && !BreadApsRules.aligned(0, 15.01) && BreadApsRules.aligned(175, -170), "aligned: 15 deg yes, 15.01 no, across 180 yes");
+		// review (a): tracking range separate from the 20-block firing range
+		ok(BreadApsRules.trackRange(6) == 64 && BreadApsRules.trackRange(2) == 36, "trackRange: speed 6 -> 64 (cap), speed 2 -> 36");
+		ok(BreadApsRules.canTrack(0, 0, 0, 0, 0, -60, 0, 0, 6) && !BreadApsRules.canEngage(0, 0, 0, 0, 0, 1, 0, 0, -60, 0, 0, 6, BreadApsKind.ROTATING),
+				"60 behind, speed 6 toward O: canTrack yes, canEngage no");
+		ok(!BreadApsRules.canTrack(0, 0, 0, 0, 0, -30, 0, 0, -6), "flying away: canTrack no");
 		System.out.println("APS_RULES done: " + pass + " pass, " + fail + " fail");
 		if (fail > 0) System.exit(1);
 	}

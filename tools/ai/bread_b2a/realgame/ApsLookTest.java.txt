@@ -86,6 +86,7 @@ public final class ApsLookTest {
 		BlockPos top = new BlockPos(x, Y + 1, z);
 		l.setBlock(top, launcher(type).defaultBlockState().setValue(BreadApsLauncherBlock.FACING, facing), 3);
 		if (rounds > 0) be(l, top).addRounds(rounds);
+		ApsGameTest.setEnergy(be(l, top), 40_000);
 		if (on) l.setBlock(top, l.getBlockState(top).setValue(BreadApsLauncherBlock.POWERED, true), 3);
 		return top;
 	}
