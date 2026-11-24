@@ -1,0 +1,83 @@
+package com.yourname.radaraddon.dhground.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL30;
+
+import java.nio.ByteBuffer;
+
+/**
+ * FAR-MESH-SP-B (Fable 11-24: the per-frame glGet calls brought to one batch): the GL state the mesh's pass after a shader pack's
+ * composite changes, read once from GL before it and written back once after it. What is read is what GL has, not
+ * RenderSystem's cache (the pack may have set it directly); the colour mask goes back through RenderSystem too so its cache
+ * agrees. Top-level (project rule); one instance, render thread only.
+ */
+final class DhGroundGlState {
+	static final int UNITS = 4;
+	int drawFbo, readFbo, program, vao, activeTexture, depthFunc, clipBits;
+	final int[] viewport = new int[4];
+	final int[] textures = new int[UNITS];
+	boolean blend, depthTest, cull, scissor, depthMask, rasterDiscard;
+	final boolean[] colourMask = new boolean[4];
+	final float[] clearColour = new float[4];
+	private final ByteBuffer mask = BufferUtils.createByteBuffer(16);
+
+	void save() {
+		drawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+		readFbo = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+		GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
+		program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+		vao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+		activeTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		for (int u = 0; u < UNITS; u++) {
+			GL13.glActiveTexture(GL13.GL_TEXTURE0 + u);
+			textures[u] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+		}
+		GL13.glActiveTexture(activeTexture);
+		blend = GL11.glIsEnabled(GL11.GL_BLEND);
+		depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+		cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+		scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
+		depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+		depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+		mask.clear();
+		GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, mask);
+		for (int i = 0; i < 4; i++) colourMask[i] = mask.get(i) != 0;
+		GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, clearColour);
+		clipBits = 0;
+		for (int c = 0; c < 8; c++) if (GL11.glIsEnabled(GL30.GL_CLIP_DISTANCE0 + c)) clipBits |= 1 << c;
+		rasterDiscard = GL11.glIsEnabled(GL30.GL_RASTERIZER_DISCARD);
+	}
+
+	void restore() {
+		GL30.glBindVertexArray(vao);
+		GL20.glUseProgram(program);
+		for (int u = UNITS - 1; u >= 0; u--) {
+			GL13.glActiveTexture(GL13.GL_TEXTURE0 + u);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, textures[u]);
+		}
+		GL13.glActiveTexture(activeTexture);
+		set(GL11.GL_BLEND, blend);
+		set(GL11.GL_DEPTH_TEST, depthTest);
+		set(GL11.GL_CULL_FACE, cull);
+		set(GL11.GL_SCISSOR_TEST, scissor);
+		GL11.glDepthMask(depthMask);
+		GL11.glDepthFunc(depthFunc);
+		RenderSystem.colorMask(colourMask[0], colourMask[1], colourMask[2], colourMask[3]);
+		GL11.glColorMask(colourMask[0], colourMask[1], colourMask[2], colourMask[3]);
+		GL11.glClearColor(clearColour[0], clearColour[1], clearColour[2], clearColour[3]);
+		for (int c = 0; c < 8; c++) set(GL30.GL_CLIP_DISTANCE0 + c, (clipBits & 1 << c) != 0);
+		set(GL30.GL_RASTERIZER_DISCARD, rasterDiscard);
+		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFbo);
+		GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFbo);
+		GL11.glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+	}
+
+	private static void set(int cap, boolean on) {
+		if (on) GL11.glEnable(cap);
+		else GL11.glDisable(cap);
+	}
+}

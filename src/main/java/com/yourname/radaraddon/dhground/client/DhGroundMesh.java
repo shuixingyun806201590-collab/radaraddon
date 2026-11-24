@@ -135,6 +135,8 @@ public final class DhGroundMesh {
 	/** Client tick: switched on but a shader pack came on: what the mesh had is let go (once), said in the log. */
 	static void fallBack() {
 		boolean now = DhGroundConfig.mesh() && shaderPack() && !DhGroundConfig.meshWithShaders();
+		// (②B: not drawn after a pack now: its frame buffer and textures let go; Fable 11-24)
+		if (!(DhGroundConfig.mesh() && DhGroundConfig.meshWithShaders() && shaderPack())) DhGroundMeshAfterPack.release();
 		if (now && !fellBack) {
 			fellBack = true;
 			forget();
@@ -348,6 +350,7 @@ public final class DhGroundMesh {
 			if (level == null || Minecraft.getInstance().level != level || !groundWorld(level)) return;
 			if (st == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
 				DhGroundMeshAfterPack.keepDepth();
+				DhGroundMeshAfterPack.keepView(e.getPoseStack().last().pose(), e.getProjectionMatrix());
 				return;
 			}
 		}
@@ -463,11 +466,12 @@ public final class DhGroundMesh {
 			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
 			return;
 		}
+		Matrix4f camView = afterPack ? DhGroundMeshAfterPack.view() : e.getPoseStack().last().pose(), camProj = afterPack ? DhGroundMeshAfterPack.projection() : e.getProjectionMatrix();
 		if (!afterPack && cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk()) drawDisk(e, cam, shader, level);
 		// (⑨: the zenith and the band of air, over the vanilla sky and the disk's edge, under the ground of ours)
 		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)));
 		float far = (float) (reach * 1.5), near = 16f;
-		Matrix4f proj = new Matrix4f(e.getProjectionMatrix());
+		Matrix4f proj = new Matrix4f(camProj);
 		proj.m22((far + near) / (near - far));
 		proj.m32(2 * far * near / (near - far));
 		RenderSystem.enableDepthTest();
@@ -477,7 +481,7 @@ public final class DhGroundMesh {
 			if (LIVE[t] == null || VERTICES[t] == 0) continue;
 			double[] o = ORIGIN[t];
 			// (one matrix kept, set anew each tier: no allocation a tier a frame)
-			Matrix4f mv = MV.set(afterPack ? cameraView(e) : e.getPoseStack().last().pose()).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
+			Matrix4f mv = MV.set(camView).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
 			shader.safeGetUniform("FarOrigin").set((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
 			if (DhGroundMeshBuild.debug == 2 && white != null) {
 				RenderSystem.setShaderTexture(0, white.getId());
@@ -496,23 +500,12 @@ public final class DhGroundMesh {
 		draws = drawn;
 		if (afterPack) {
 			double dip = bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet));
-			DhGroundMeshAfterPack.end(cameraView(e), e.getProjectionMatrix(), dip, fog);
+			DhGroundMeshAfterPack.end(camView, camProj, dip, fog);
 		}
 		// (everything drawn after this is drawn over the mesh)
 		else RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
 		restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
 	}
-
-	/**
-	 * The camera's rotation as the game sets it before the level (GameRenderer.renderLevel: pitch about x, then yaw + 180 about
-	 * y). At AFTER_LEVEL the event's pose is not it any more (bench spb6-diag 11-24: its first column 0.803 0 0, no rotation; the
-	 * mesh drew no fragment), so with a shader pack (drawn then) it is made from the camera. View bobbing left out.
-	 */
-	private static Matrix4f cameraView(RenderLevelStageEvent e) {
-		return VIEW.identity().rotateX((float) Math.toRadians(e.getCamera().getXRot())).rotateY((float) Math.toRadians(e.getCamera().getYRot() + 180f));
-	}
-
-	private static final Matrix4f VIEW = new Matrix4f();
 
 	private static void restoreAfterDraw(int wasTex1, boolean wasCull, boolean wasBlend, boolean wasDepthTest, boolean wasMask) {
 		RenderSystem.setShaderTexture(1, wasTex1);

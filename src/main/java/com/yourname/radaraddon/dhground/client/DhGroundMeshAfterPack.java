@@ -31,8 +31,8 @@ import java.util.Locale;
  * alone, said in /radar_farmesh status) are both the far plane.</li>
  * </ol>
  * Clouds (Fable 11-24, b+c, approximate): the pack's clouds are in its colour only, not in any depth. meshShaderClouds: cover (the
- * mesh over them), horizon (only below the geometric horizon, ⑨'s dip), blend (horizon, and where the picture is white or grey
- * and bright like a cloud, not blue like the sky, the picture kept in proportion). meshShaderBrightness / meshShaderSaturation tint the mesh (the composite
+ * mesh over them), horizon (only below the geometric horizon, ⑨'s dip), blend (default: no cut; where the picture is white or
+ * grey and bright like a cloud, not blue like the sky, the picture kept in proportion, told more readily over the horizon). meshShaderBrightness / meshShaderSaturation tint the mesh (the composite
  * is after the pack's tone mapping; left at 1 until the user has looked).
  * <p>
  * Rules (client/ShaderPipelineCompat): frame buffer 0 never bound, the main target never resized, every binding and switch
@@ -138,111 +138,70 @@ public final class DhGroundMeshAfterPack {
 	}
 
 	// ---- 2. AFTER_LEVEL: our frame buffer bound for the mesh
-	private static final int[] SAVED = new int[8];
-	private static int savedDepthFunc;
-	private static final ByteBuffer SAVED_MASK = BufferUtils.createByteBuffer(16);
-	private static final float[] CLEAR = new float[4];
+	private static final DhGroundGlState STATE = new DhGroundGlState();
 
-	/** Binds our frame buffer (made or resized to the main target's size), cleared. False: nothing to draw into (then end() is not called). */
+	/**
+	 * The GL state saved (one batch), our frame buffer (made, or remade at the main target's size) bound and cleared, the mesh's
+	 * draw state set. False: nothing to draw into (end() is not called, the state is already put back).
+	 */
 	static boolean begin() {
 		if (broken || !sceneFresh) return false;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-		SAVED[0] = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-		SAVED[1] = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
-		int[] vp = new int[4];
-		GL11.glGetIntegerv(GL11.GL_VIEWPORT, vp);
-		System.arraycopy(vp, 0, SAVED, 2, 4);
-		int active = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-		GL13.glActiveTexture(GL13.GL_TEXTURE0);
-		int tex0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-		try {
-			if (fbo == 0 || main.width != w || main.height != h) {
-				w = main.width;
-				h = main.height;
-				if (fbo == 0) {
-					fbo = GL30.glGenFramebuffers();
-					colourTex = GL11.glGenTextures();
-					depthRb = GL30.glGenRenderbuffers();
-				}
-				GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
-				GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
-				nearest();
-				int rb = GL11.glGetInteger(GL30.GL_RENDERBUFFER_BINDING);
-				GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, depthRb);
-				GL30.glRenderbufferStorage(GL30.GL_RENDERBUFFER, GL30.GL_DEPTH_COMPONENT32F, w, h);
-				GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, rb);
-				GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
-				GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, colourTex, 0);
-				GL30.glFramebufferRenderbuffer(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL30.GL_RENDERBUFFER, depthRb);
-				int st = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER);
-				if (st != GL30.GL_FRAMEBUFFER_COMPLETE) {
-					broken = true;
-					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH with a shader pack: our frame buffer is not complete (0x{}); the mesh is not drawn with the pack", Integer.toHexString(st));
-					restoreTargets();
-					return false;
-				}
+		STATE.save();
+		if (fbo == 0 || main.width != w || main.height != h) {
+			w = main.width;
+			h = main.height;
+			if (fbo == 0) {
+				fbo = GL30.glGenFramebuffers();
+				colourTex = GL11.glGenTextures();
+				depthRb = GL30.glGenRenderbuffers();
 			}
-			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
-			GL11.glViewport(0, 0, w, h);
-			GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, CLEAR);
-			boolean scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST), depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
-			ByteBuffer cm = BufferUtils.createByteBuffer(16);
-			GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, cm);
-			GL11.glDisable(GL11.GL_SCISSOR_TEST);
-			GL11.glDepthMask(true);
-			GL11.glColorMask(true, true, true, true);
-			GL11.glClearColor(0, 0, 0, 0);
-			GL11.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-			GL11.glClearColor(CLEAR[0], CLEAR[1], CLEAR[2], CLEAR[3]);
-			if (scissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
-			GL11.glDepthMask(depthMask);
-			// (the mesh is drawn with the usual depth test and all colours written, whatever the pack left: put back in end())
-			savedDepthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
-			SAVED_MASK.clear();
-			SAVED_MASK.put(cm.get(0)).put(cm.get(1)).put(cm.get(2)).put(cm.get(3)).flip();
-			GL11.glDepthFunc(GL11.GL_LEQUAL);
-			// (through RenderSystem, so its cached mask agrees: Iris's write lock puts back what is cached at apply())
-			com.mojang.blaze3d.systems.RenderSystem.colorMask(true, true, true, true);
-			queryBegin();
-			if (frames % DIAG_EVERY == 0) RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH with the pack: at AFTER_LEVEL depth func 0x{}, colour mask {}{}{}{}, viewport {} {} {} {}", Integer.toHexString(savedDepthFunc), cm.get(0), cm.get(1), cm.get(2), cm.get(3), SAVED[2], SAVED[3], SAVED[4], SAVED[5]);
-			return true;
-		} finally {
 			GL13.glActiveTexture(GL13.GL_TEXTURE0);
-			GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex0);
-			GL13.glActiveTexture(active);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
+			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+			nearest();
+			int rb = GL11.glGetInteger(GL30.GL_RENDERBUFFER_BINDING);
+			GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, depthRb);
+			GL30.glRenderbufferStorage(GL30.GL_RENDERBUFFER, GL30.GL_DEPTH_COMPONENT32F, w, h);
+			GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, rb);
+			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
+			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, colourTex, 0);
+			GL30.glFramebufferRenderbuffer(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL30.GL_RENDERBUFFER, depthRb);
+			int st = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER);
+			if (st != GL30.GL_FRAMEBUFFER_COMPLETE) {
+				broken = true;
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH with a shader pack: our frame buffer is not complete (0x{}); the mesh is not drawn with the pack", Integer.toHexString(st));
+				STATE.restore();
+				return false;
+			}
 		}
-	}
-
-	private static void restoreTargets() {
-		GL11.glDepthFunc(savedDepthFunc == 0 ? GL11.GL_LEQUAL : savedDepthFunc);
-		if (SAVED_MASK.remaining() == 4) {
-			com.mojang.blaze3d.systems.RenderSystem.colorMask(SAVED_MASK.get(0) != 0, SAVED_MASK.get(1) != 0, SAVED_MASK.get(2) != 0, SAVED_MASK.get(3) != 0);
-			GL11.glColorMask(SAVED_MASK.get(0) != 0, SAVED_MASK.get(1) != 0, SAVED_MASK.get(2) != 0, SAVED_MASK.get(3) != 0);
-		}
-		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, SAVED[0]);
-		GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, SAVED[1]);
-		GL11.glViewport(SAVED[2], SAVED[3], SAVED[4], SAVED[5]);
+		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
+		GL11.glViewport(0, 0, w, h);
+		GL11.glDisable(GL11.GL_SCISSOR_TEST);
+		GL11.glDepthMask(true);
+		GL11.glColorMask(true, true, true, true);
+		GL11.glClearColor(0, 0, 0, 0);
+		GL11.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+		// (the mesh drawn with the usual depth test, all colours written (through RenderSystem, so its cache agrees: Iris's write
+		// lock puts back what is cached at apply()), and none of what another renderer may leave on that would drop its
+		// triangles: clip distances its vertex shader does not write, rasterizer discard; all put back in end())
+		GL11.glDepthFunc(GL11.GL_LEQUAL);
+		com.mojang.blaze3d.systems.RenderSystem.colorMask(true, true, true, true);
+		for (int c = 0; c < 8; c++) if ((STATE.clipBits & 1 << c) != 0) GL11.glDisable(GL30.GL_CLIP_DISTANCE0 + c);
+		if (STATE.rasterDiscard) GL11.glDisable(GL30.GL_RASTERIZER_DISCARD);
+		queryBegin();
+		return true;
 	}
 
 	// ---- 3. the mesh put into the main target's sky pixels
 	/**
-	 * After the mesh is drawn into our frame buffer: the full-screen pass into the main target, then every binding put back.
-	 * `view`/`proj`: the camera's (rotation only) and the game's projection, for each pixel's way up or down; `dip`: radians the
+	 * After the mesh is drawn into our frame buffer: the full-screen pass into the main target, then the state saved in begin()
+	 * put back. `view`/`proj`: the camera's as kept at AFTER_WEATHER, for each pixel's way up or down; `dip`: radians the
 	 * geometric horizon lies below level (⑨); `sky`: the sky's base colour (for blend).
 	 */
 	static void end(Matrix4f view, Matrix4f proj, double dip, float[] sky) {
 		frames++;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-		int prog = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM), vaoWas = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING), active = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-		int[] tex = new int[4];
-		for (int u = 0; u < 4; u++) {
-			GL13.glActiveTexture(GL13.GL_TEXTURE0 + u);
-			tex[u] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-		}
-		boolean blend = GL11.glIsEnabled(GL11.GL_BLEND), depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), cull = GL11.glIsEnabled(GL11.GL_CULL_FACE), scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
-		boolean depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
-		ByteBuffer cm = BufferUtils.createByteBuffer(16);
-		GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, cm);
 		int dh = 0, dhCompare = GL11.GL_NONE;
 		try {
 			if (!ready()) return;
@@ -251,9 +210,8 @@ public final class DhGroundMeshAfterPack {
 			// (blend reads the picture: a copy of it, not the target drawn into)
 			if (mode == 2) copyPicture(main);
 			dh = dhDepth();
-			long now = System.nanoTime();
-			if (now - lastDiagAt > 4_000_000_000L) {
-				lastDiagAt = now;
+			if (diagNow) {
+				lastDiagAt = System.nanoTime();
 				diag(dh);
 			}
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
@@ -261,9 +219,7 @@ public final class DhGroundMeshAfterPack {
 			GL11.glDisable(GL11.GL_BLEND);
 			GL11.glDisable(GL11.GL_DEPTH_TEST);
 			GL11.glDisable(GL11.GL_CULL_FACE);
-			GL11.glDisable(GL11.GL_SCISSOR_TEST);
 			GL11.glDepthMask(false);
-			GL11.glColorMask(true, true, true, true);
 			GL20.glUseProgram(program);
 			GL30.glBindVertexArray(vao);
 			GL13.glActiveTexture(GL13.GL_TEXTURE0);
@@ -284,10 +240,8 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1i(uPic, 3);
 			GL20.glUniform1i(uHasDh, dh > 0 ? 1 : 0);
 			GL20.glUniform1i(uClouds, mode);
-			Matrix4f inv = new Matrix4f(proj).mul(view).invert();
-			FloatBuffer m = BufferUtils.createFloatBuffer(16);
-			inv.get(m);
-			GL20.glUniformMatrix4fv(uInv, false, m);
+			INV.set(proj).mul(view).invert().get(MATRIX);
+			GL20.glUniformMatrix4fv(uInv, false, MATRIX);
 			GL20.glUniform1f(uDip, (float) dip);
 			GL20.glUniform3f(uSky, sky[0], sky[1], sky[2]);
 			GL20.glUniform2f(uTint, (float) DhGroundConfig.meshShaderBrightness(), (float) DhGroundConfig.meshShaderSaturation());
@@ -295,31 +249,57 @@ public final class DhGroundMeshAfterPack {
 			if (dh > 0 && dhCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, dhCompare);
 		} finally {
 			sceneFresh = false;
-			GL30.glBindVertexArray(vaoWas);
-			GL20.glUseProgram(prog);
-			for (int u = 3; u >= 0; u--) {
-				GL13.glActiveTexture(GL13.GL_TEXTURE0 + u);
-				GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex[u]);
-			}
-			GL13.glActiveTexture(active);
-			set(GL11.GL_BLEND, blend);
-			set(GL11.GL_DEPTH_TEST, depth);
-			set(GL11.GL_CULL_FACE, cull);
-			set(GL11.GL_SCISSOR_TEST, scissor);
-			GL11.glDepthMask(depthMask);
-			// (frame buffers, viewport, depth func and the pack's colour mask as found at begin())
-			restoreTargets();
+			STATE.restore();
 		}
 	}
+
+	private static final Matrix4f INV = new Matrix4f();
+	private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
+
+	// ---- the camera as it was for the level (Fable 11-24: not made up without the view bobbing): kept at AFTER_WEATHER, used at
+	// AFTER_LEVEL, whose event's pose is not the camera's any more (bench spb6-diag: no fragment drawn with it)
+	private static final Matrix4f KEPT_VIEW = new Matrix4f(), KEPT_PROJ = new Matrix4f();
+
+	static void keepView(Matrix4f pose, Matrix4f projection) {
+		KEPT_VIEW.set(pose);
+		KEPT_PROJ.set(projection);
+	}
+
+	static Matrix4f view() {
+		return KEPT_VIEW;
+	}
+
+	static Matrix4f projection() {
+		return KEPT_PROJ;
+	}
+
+	/** The pack turned off, or meshWithShaders: our frame buffer, textures and program let go (made again when next wanted). */
+	static void release() {
+		if (fbo == 0 && sceneCopy == 0 && program == 0 && picCopy == 0 && query == 0) return;
+		if (fbo != 0) GL30.glDeleteFramebuffers(fbo);
+		if (colourTex != 0) GL11.glDeleteTextures(colourTex);
+		if (depthRb != 0) GL30.glDeleteRenderbuffers(depthRb);
+		if (sceneCopy != 0) GL11.glDeleteTextures(sceneCopy);
+		if (picCopy != 0) GL11.glDeleteTextures(picCopy);
+		if (program != 0) GL20.glDeleteProgram(program);
+		if (vao != 0) GL30.glDeleteVertexArrays(vao);
+		if (query != 0) GL15.glDeleteQueries(query);
+		fbo = colourTex = depthRb = sceneCopy = picCopy = program = vao = query = 0;
+		w = h = sceneW = sceneH = picW = picH = 0;
+		sceneFresh = false;
+		released++;
+	}
+
+	static long released;
 
 	private static final int DIAG_EVERY = 120;
 	private static long lastDiagAt;
 	private static int tilesDrawn, fboAfterTiles;
 
-	/** Right after the tiles are drawn: how many parts, and the frame buffer bound then (ours, unless something rebound it). */
+	/** Right after the tiles are drawn: how many parts, and (diagnostics on) the frame buffer bound then. */
 	static void afterTiles(int drawn) {
 		tilesDrawn = drawn;
-		fboAfterTiles = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+		if (diagNow) fboAfterTiles = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
 		if (querying) {
 			querying = false;
 			GL15.glEndQuery(GL15.GL_SAMPLES_PASSED);
@@ -358,7 +338,7 @@ public final class DhGroundMeshAfterPack {
 			if (d) dhFar++;
 			if (m && s && d) all++;
 		}
-		lastDiag = String.format(Locale.ROOT, "samples passed %d, %s, parts drawn %d, frame buffer after them %d (ours %d), mesh covers %.1f%%, scene far %.1f%%, DH far %s, all three %.1f%%", samples, stateAtDraw, tilesDrawn, fboAfterTiles, fbo, 100.0 * mesh / n, 100.0 * far / n, dd == null ? "-" : String.format(Locale.ROOT, "%.1f%%", 100.0 * dhFar / n), 100.0 * all / n);
+		lastDiag = String.format(Locale.ROOT, "samples passed %d, parts drawn %d, frame buffer after them %d (ours %d), mesh covers %.1f%%, scene far %.1f%%, DH far %s, all three %.1f%%", samples, tilesDrawn, fboAfterTiles, fbo, 100.0 * mesh / n, 100.0 * far / n, dd == null ? "-" : String.format(Locale.ROOT, "%.1f%%", 100.0 * dhFar / n), 100.0 * all / n);
 		RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH with the pack: {}", lastDiag);
 	}
 
@@ -393,62 +373,29 @@ public final class DhGroundMeshAfterPack {
 				lockWay = "Iris write lock could not be lifted (" + t.getClass().getSimpleName() + ")";
 			}
 		}
-		// (whatever was cached or deferred: writes on, as set for the mesh; begin()'s values put back in end())
+		// (whatever the unlock put back from the cache: writes on as set for the mesh; begin()'s state put back in end())
 		GL11.glColorMask(true, true, true, true);
 		GL11.glDepthMask(true);
 		GL11.glEnable(GL11.GL_DEPTH_TEST);
 		GL11.glDepthFunc(GL11.GL_LEQUAL);
-		// (state another renderer may leave on: clip distances our vertex shader does not write, rasterizer discard, a narrowed
-		// depth range; recorded, switched off for the draw, put back after)
-		int clips = 0;
-		for (int c = 0; c < 8; c++) if (GL11.glIsEnabled(GL30.GL_CLIP_DISTANCE0 + c)) {
-			clips |= 1 << c;
-			GL11.glDisable(GL30.GL_CLIP_DISTANCE0 + c);
-		}
-		boolean discard = GL11.glIsEnabled(GL30.GL_RASTERIZER_DISCARD);
-		if (discard) GL11.glDisable(GL30.GL_RASTERIZER_DISCARD);
-		float[] range = new float[2];
-		GL11.glGetFloatv(GL11.GL_DEPTH_RANGE, range);
-		if (diagNow && !stateLogged) {
-			stateLogged = true;
-			ByteBuffer cm = BufferUtils.createByteBuffer(16);
-			GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, cm);
-			int[] vp = new int[4];
-			GL11.glGetIntegerv(GL11.GL_VIEWPORT, vp);
-			FloatBuffer pm = BufferUtils.createFloatBuffer(16), vm = BufferUtils.createFloatBuffer(16);
-			proj.get(pm);
-			mv.get(vm);
-			stateAtDraw = String.format(Locale.ROOT, "clip distances on 0x%x, rasterizer discard %b, depth range %.3f..%.3f, proj [%.3f %.3f %.3f %.3f | %.3f %.3f], mv row0 [%.3f %.3f %.3f %.3f] t [%.1f %.1f %.1f]; at draw: fbo %d, program %d, mask %d%d%d%d depth mask %b test %b func 0x%x blend %b cull %b viewport %d %d %d %d",
-					clips, discard, range[0], range[1], pm.get(0), pm.get(5), pm.get(10), pm.get(11), pm.get(14), pm.get(15), vm.get(0), vm.get(4), vm.get(8), vm.get(12), vm.get(12), vm.get(13), vm.get(14),
-					GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING), GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM), cm.get(0), cm.get(1), cm.get(2), cm.get(3), GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK),
-					GL11.glIsEnabled(GL11.GL_DEPTH_TEST), GL11.glGetInteger(GL11.GL_DEPTH_FUNC), GL11.glIsEnabled(GL11.GL_BLEND), GL11.glIsEnabled(GL11.GL_CULL_FACE), vp[0], vp[1], vp[2], vp[3]);
-		}
 		buffer.draw();
-		for (int c = 0; c < 8; c++) if ((clips & 1 << c) != 0) GL11.glEnable(GL30.GL_CLIP_DISTANCE0 + c);
-		if (discard) GL11.glEnable(GL30.GL_RASTERIZER_DISCARD);
 		shader.clear();
 	}
 
 	// (evidence: an occlusion query over the tiles on the frames the diagnostics are taken)
 	private static int query;
-	private static boolean diagNow, stateLogged, querying;
+	private static boolean diagNow, querying;
 	private static long samples = -1;
-	private static String stateAtDraw = "-";
 
 	private static void queryBegin() {
-		diagNow = System.nanoTime() - lastDiagAt > 4_000_000_000L;
-		stateLogged = false;
+		// (evidence only with meshShaderDiag on (off by default, Fable 11-24): read-backs stall the GPU)
+		diagNow = DhGroundConfig.meshShaderDiag() && System.nanoTime() - lastDiagAt > 4_000_000_000L;
 		if (!diagNow) return;
 		if (query == 0) query = GL15.glGenQueries();
 		GL15.glBeginQuery(GL15.GL_SAMPLES_PASSED, query);
 		querying = true;
 	}
 
-	/** Nothing was drawn into our frame buffer after begin(): only the bindings put back. */
-	static void abandon() {
-		sceneFresh = false;
-		restoreTargets();
-	}
 
 	private static void copyPicture(RenderTarget main) {
 		GL13.glActiveTexture(GL13.GL_TEXTURE3);
@@ -484,17 +431,19 @@ public final class DhGroundMeshAfterPack {
 			    if (texture(Scene, uv).r < 0.99999) discard;
 			    if (HasDh == 1 && texture(Dh, uv).r < 0.99999) discard;
 			    vec3 c = mix(vec3(lum(m.rgb)), m.rgb, Tint.y) * Tint.x;
-			    if (Clouds >= 1) {
-			        vec4 p = Inv * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
-			        vec3 d = normalize(p.xyz / p.w);
-			        if (asin(clamp(d.y, -1.0, 1.0)) > -Dip) discard;
-			    }
+			    vec4 p = Inv * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+			    float elev = asin(clamp(normalize(p.xyz / p.w).y, -1.0, 1.0));
+			    // horizon: a hard cut at the geometric horizon (it flattens far hills over it, bench spb7)
+			    if (Clouds == 1 && elev > -Dip) discard;
 			    if (Clouds == 2) {
 			        vec3 pic = texture(Pic, uv).rgb;
 			        // (a cloud: white or grey, little colour, and not dark; the sky behind it is blue. Brighter than the sky's base
-			        // colour alone did not tell them apart under BSL: its fog colour is about as bright as its clouds, bench spb7)
+			        // colour alone did not tell them apart under BSL: its fog colour is about as bright as its clouds, bench spb7.
+			        // Fable 11-24: no hard cut; over the horizon a cloud is told more readily, under it less (the ground's haze))
 			        float hi = max(pic.r, max(pic.g, pic.b)), sat = hi <= 0.0 ? 0.0 : (hi - min(pic.r, min(pic.g, pic.b))) / hi;
-			        float cloud = (1.0 - smoothstep(0.10, 0.28, sat)) * smoothstep(0.30, 0.55, lum(pic)) * step(lum(Sky) * 0.6, lum(pic));
+			        float over = smoothstep(-Dip - 0.02, -Dip + 0.02, elev);
+			        float cloud = (1.0 - smoothstep(mix(0.08, 0.18, over), mix(0.24, 0.40, over), sat))
+			            * smoothstep(mix(0.34, 0.22, over), mix(0.58, 0.45, over), lum(pic)) * step(lum(Sky) * 0.6, lum(pic));
 			        c = mix(c, pic, cloud);
 			    }
 			    o = vec4(c, 1.0);
@@ -545,7 +494,7 @@ public final class DhGroundMeshAfterPack {
 
 	/** For /radar_farmesh status. */
 	static String status() {
-		return String.format(Locale.ROOT, "; with the shader pack: after its composite (clouds %s, depth %s, %s), %d frames, %d depth copies, %d shadow-pass skips; %s%s",
-				DhGroundConfig.meshShaderClouds(), depthWay, lockWay, frames, copies, shadowSkips, lastDiag, broken ? ", BROKEN (see the log)" : "");
+		return String.format(Locale.ROOT, "; with the shader pack: after its composite (clouds %s, depth %s, %s), %d frames, %d depth copies, %d shadow-pass skips, %d releases%s%s",
+				DhGroundConfig.meshShaderClouds(), depthWay, lockWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
 	}
 }

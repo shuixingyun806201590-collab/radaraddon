@@ -13,6 +13,7 @@ public final class DhGroundConfig {
 	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS, MESH_PLANET_KM;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD;
 	private static final ForgeConfigSpec.ConfigValue<String> MESH_WITH_SHADERS, MESH_SHADER_CLOUDS;
+	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG;
 	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION;
 	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM;
 
@@ -47,6 +48,7 @@ public final class DhGroundConfig {
 		MESH_SKY = b.comment("FAR-MESH (⑨): high up the zenith darkens and a pale blue band of air lies along the horizon, drawn over the vanilla sky (the sky itself untouched). Only with the mesh drawn.").define("meshSky", true);
 		MESH_WITH_SHADERS = b.comment("FAR-MESH with a shader pack in use (Oculus / Iris; PL-025 §8 ②B): off = the boxes Distant Horizons draws stand in (the pack shades them); after = the mesh put into the sky's pixels after the pack's composite (not lit by the pack). Off by default until tried in game.").defineInList("meshWithShaders", "off", java.util.List.of("off", "after"));
 		MESH_SHADER_CLOUDS = b.comment("FAR-MESH with a shader pack, after: the pack's clouds have no depth. cover = the mesh over them; horizon = only below the horizon; blend = horizon, and where the picture is brighter than the sky the picture kept in proportion (approximate).").defineInList("meshShaderClouds", "blend", java.util.List.of("cover", "horizon", "blend"));
+		MESH_SHADER_DIAG = b.comment("FAR-MESH with a shader pack, after: every 4 s read the picture back and log what the mesh covers and which depths are far (bench evidence; stalls the GPU). Off by default.").define("meshShaderDiag", false);
 		MESH_SHADER_BRIGHTNESS = b.comment("FAR-MESH with a shader pack, after: the mesh's brightness times this (the pack's tone mapping is not applied to it).").defineInRange("meshShaderBrightness", 1.0, 0.2, 3.0);
 		MESH_SHADER_SATURATION = b.comment("FAR-MESH with a shader pack, after: the mesh's saturation times this (0 grey).").defineInRange("meshShaderSaturation", 1.0, 0.0, 3.0);
 		CLIENT_LOG = b.comment("Every 10 seconds while flying fast (or while anything was asked or drawn), one line [DhGround] in the log: what was asked, answered, drawn and taken away, and why nothing is asked if so.").define("logSummary", true);
@@ -146,6 +148,10 @@ public final class DhGroundConfig {
 		} catch (IllegalStateException e) {
 			return "blend";
 		}
+	}
+
+	public static boolean meshShaderDiag() {
+		return on(MESH_SHADER_DIAG, false);
 	}
 
 	public static double meshShaderBrightness() {
