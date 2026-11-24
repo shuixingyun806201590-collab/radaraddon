@@ -1,9 +1,11 @@
 #!/bin/bash
 # One FAR-MESH bench run, single player. Usage: run.sh <tag> <jar> ; env: NODH=1 (no Distant Horizons), EXTRA_PROPS (-Dfm.*),
-# MESH (client mesh key, default false), CLOUDS (true; false for flicker checks), PACK (see below), RD (8), RUN_TIMEOUT (900), DISK (horizonDisk, default true; needs the config file from an earlier run). World: /root/bench/srv/world (seed 12345, spawn 0,0) without its forced chunks, fresh each run. MAXFPS (30, at least 10), KEEPWORLD (0).
+# MESH (client mesh key, default false), CLOUDS (true; false for flicker checks), PACK (see below), RD (8), RUN_TIMEOUT (900), DISK (horizonDisk, default true; needs the config file from an earlier run). World: /root/bench/srv/world (seed 12345, spawn 0,0) without its forced chunks, fresh each run. MAXFPS (30, at least 10), KEEPWORLD (0), C2ME (0), WORLD (world: a template under srv/), OLDCFG (a config file to start from).
 B=/root/bench; G=$B/client/game-dh; TAG=$1; JAR=$2
 OUT=$B/fm/$TAG; rm -rf $OUT; mkdir -p $OUT $G/mods $G/config
 rm -f $G/mods/*.jar; cp $JAR $G/mods/radaraddon-bench.jar; [ "${NODH:-0}" = 1 ] || cp $B/dl/dh/dh245.jar $G/mods/
+# C2ME=1: C2ME for Forge (c2mef 0.2.0+alpha.12, Modrinth) in this run's mods too
+if [ "${C2ME:-0}" = 1 ]; then cp $B/dl/c2me/c2meF-0.2.0+alpha.12-all.jar $G/mods/; fi
 # PACK=on|off: Oculus 1.8.0 + Embeddium 0.3.31 + BSL v8.4.02.2 (Modrinth), the pack switched on or off at start (FmTest -Dfm.pack switches it later)
 rm -rf $G/shaderpacks $G/config/oculus.properties
 if [ -n "$PACK" ]; then
@@ -12,7 +14,7 @@ if [ -n "$PACK" ]; then
 fi
 # KEEPWORLD=1: the world left as the last run left it (disk cache D's second start); else a fresh copy
 if [ "${KEEPWORLD:-0}" = 1 ] && [ -d $G/saves/dh ]; then rm -rf $G/screenshots; rm -f $G/saves/dh/session.lock; else
-rm -rf $G/saves $G/screenshots && mkdir -p $G/saves && cp -r $B/srv/world $G/saves/dh && rm -f $G/saves/dh/session.lock $G/saves/dh/data/chunks.dat
+rm -rf $G/saves $G/screenshots && mkdir -p $G/saves && cp -r $B/srv/${WORLD:-world} $G/saves/dh && rm -f $G/saves/dh/session.lock $G/saves/dh/data/chunks.dat
 fi
 python3 - "$G/options.txt" "${RD:-8}" "${CLOUDS:-true}" <<'PY'
 import sys, os
@@ -31,6 +33,8 @@ PY
 C=$G/config/radaraddon-dhground.toml
 # CFGRESET=1: no config file (the mod writes its defaults; nothing below changes them)
 if [ "${CFGRESET:-0}" = 1 ]; then rm -f $C; fi
+# OLDCFG=<file>: this config file as the run's (E2: a config left by an older version)
+if [ -n "$OLDCFG" ]; then cp "$OLDCFG" $C; fi
 [ -f $C ] && sed -i -E "s/rangeBlocks = [0-9]+/rangeBlocks = ${RANGE:-16384}/; s/mesh = (true|false)/mesh = ${MESH:-false}/; s/horizonDisk = (true|false)/horizonDisk = ${DISK:-true}/" $C
 # HOLELOG=true: the client config's meshHoleLog (FAR-MESH hole evidence in the log), added under [client] if the file has no such key yet
 if [ -n "$HOLELOG" ] && [ -f $C ]; then
