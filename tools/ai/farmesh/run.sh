@@ -64,12 +64,13 @@ export EXTRA_JVM="-Dfm.on=true -Dfm.tag=$TAG $EXTRA_PROPS"
 # stopped at once, the first such line in <out>/gate.txt and on this script's output (coordinator 11-24)
 : > $OUT/out.txt; rm -f $OUT/gate.txt
 if [ "${GATE:-1}" = 1 ]; then
-  ( tail -n +1 -F $OUT/out.txt 2>/dev/null | grep --line-buffered -E 'DhGroundClientHooks\.tiles failed|Exception' | grep --line-buffered -v -E 'OpenAL|LIVEWATCH off' | head -1 > $OUT/gate.txt; [ -s $OUT/gate.txt ] && pkill -9 -f "Dfm.on=" ) &
+  # (the check itself every 2 s: a pipe's head ends only when the next line comes, 11-24 hacc49_off hung disconnected)
+  ( while sleep 2; do l=$(grep -E 'DhGroundClientHooks\.tiles failed|Exception' $OUT/out.txt 2>/dev/null | grep -v -E 'OpenAL|LIVEWATCH off' | head -1); if [ -n "$l" ]; then echo "$l" > $OUT/gate.txt; pkill -9 -f "Dfm.on="; break; fi; done ) &
   GW=$!
 fi
 (cd $G && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${RUN_TIMEOUT:-900} xvfb-run -a -s "-screen 0 1280x720x24" bash $B/launch-dh.sh > $OUT/out.txt 2>&1)
 RC=$?
-[ -n "$GW" ] && { pkill -P $GW 2>/dev/null; kill $GW 2>/dev/null; }
+[ -n "$GW" ] && kill $GW 2>/dev/null
 [ -s $OUT/gate.txt ] && echo "GATE stopped: $(cut -c1-300 $OUT/gate.txt)"
 echo "run $TAG exit $RC after $(( $(date +%s) - T0 )) s"
 pkill -9 -f "Dfm.on=" 2>/dev/null; sleep 2
