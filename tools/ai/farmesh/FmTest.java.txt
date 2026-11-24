@@ -697,6 +697,31 @@ public final class FmTest {
 	}
 
 	@SuppressWarnings("unchecked")
+	/** DhGroundMeshColours.texel (b212151a3 on) by reflection, so that older sources still build: 0xRRGGBB, or -1. */
+	private static int texelOf(long key, int si, int sj, boolean water) {
+		try {
+			if (TEXEL == null) TEXEL = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundMeshColours").getMethod("texel", long.class, int.class, int.class, boolean.class);
+			return (Integer) TEXEL.invoke(null, key, si, sj, water);
+		} catch (Throwable ex) {
+			return -1;
+		}
+	}
+	private static java.lang.reflect.Method TEXEL;
+
+	/**
+	 * A drawn colour's class (no light, no air): WATER / ICE (blue over red), SNOW (light, grey), STONE (grey), SAND (warm,
+	 * light), GRASS otherwise (greens and the browns of the ground and the woods). On the water face: WATER or ICE only.
+	 */
+	static String colourClass(int rgb, boolean waterFace) {
+		int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255, mx = Math.max(r, Math.max(g, b)), mn = Math.min(r, Math.min(g, b));
+		if (mn >= 185 && mx - mn <= 40) return waterFace && b > r + 8 && mn < 215 ? "ICE" : "SNOW";
+		if (b > r + 25 && b >= g) return r >= 130 ? "ICE" : "WATER";
+		if (waterFace) return r >= 130 ? "ICE" : "WATER";
+		if (mx - mn <= 22) return "STONE";
+		if (r >= 160 && g >= 130 && r >= g && g > b && b < r - 35) return "SAND";
+		return "GRASS";
+	}
+
 	private static String tileKind(Minecraft mc, net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> reg, int x, int z, int sea, net.minecraft.world.level.biome.Biome here) {
 		try {
 			java.lang.reflect.Field f = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundMesh").getDeclaredField("HAVE");
@@ -714,7 +739,7 @@ public final class FmTest {
 				String hh = String.format("[h%.0f,sw%.0f]", com.yourname.radaraddon.dhground.DhGroundColours.height(tile, (si + 0.5) / sub, (sj + 0.5) / sub), com.yourname.radaraddon.dhground.DhGroundColours.height(tile, (sj + 0.5) / sub, (si + 0.5) / sub));
 				// (truth5 on: the sample's truth, when the server read one: the woods, or the top block's map colour)
 				int tr = truthAt(tile, si * side + sj);
-				if (tr != 0 && com.yourname.radaraddon.dhground.DhGroundColours.height(tile, (si + 0.5) / com.yourname.radaraddon.dhground.DhGroundColours.SUB, (sj + 0.5) / com.yourname.radaraddon.dhground.DhGroundColours.SUB) >= tile.sea) {
+				if (tr != 0 && texelOf(com.yourname.radaraddon.dhground.DhGroundTile.key(t, tx, tz), si, sj, false) < 0 && com.yourname.radaraddon.dhground.DhGroundColours.height(tile, (si + 0.5) / com.yourname.radaraddon.dhground.DhGroundColours.SUB, (sj + 0.5) / com.yourname.radaraddon.dhground.DhGroundColours.SUB) >= tile.sea) {
 					if ((tr & 0x02000000) != 0) return "t" + t + hh + "+truth LEAVES";
 					int r = tr >> 16 & 255, g = tr >> 8 & 255, b = tr & 255;
 					String m = r > 200 && g > 200 && b > 200 ? "SNOW" : b > r + 60 && b > g + 60 ? (r < 100 ? "WATER" : "ICE") : r > 190 && g > 180 && b < 190 ? "SAND" : Math.abs(r - g) < 24 && Math.abs(g - b) < 24 ? "STONE" : g >= r && g >= b ? "GRASS" : "GROUNDBROWN";
@@ -733,6 +758,10 @@ public final class FmTest {
 					case com.yourname.radaraddon.dhground.DhGroundColours.STONE -> "STONE";
 					default -> com.yourname.radaraddon.dhground.client.DhGroundLook.of(reg, pal < tile.palette.length ? tile.palette[pal] : -1).material;
 				};
+				// (coordinator 11-24: the class by the colour drawn, DhGroundMeshColours.texel, b212151a3 on: the truth is in it;
+				// the water face where the shape is water) the kind's class kept after it for comparison
+				int rgb = texelOf(com.yourname.radaraddon.dhground.DhGroundTile.key(t, tx, tz), si, sj, hs < tile.sea);
+				if (rgb >= 0) return String.format("t%d%s+tex#%06x(kind:%s) %s", t, hh, rgb, m, colourClass(rgb, hs < tile.sea));
 				return "t" + t + hh + " " + m;
 			}
 		} catch (Throwable ignored) {
