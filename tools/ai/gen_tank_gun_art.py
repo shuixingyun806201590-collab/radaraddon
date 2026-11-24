@@ -52,7 +52,8 @@ def rebind(m, material):
     return m
 
 
-# ---- the modern breech (user 11-24: "炮栓需要改 改成现代的炮栓 但是cbc的风格依然还在") -------------------------------------
+# ---- the modern breech (user 11-24: "炮栓需要改 改成现代的炮栓 但是cbc的风格依然还在", then "拿个现实的去比较": M256) ---------
+# v7: the geometry below (ring / wedge docstrings); the wedge is drawn by our renderer, dropping 7 px. Older v6 notes:
 # Own geometry, CBC's own textures named in place (CBC is a hard dependency; nothing copied):
 #   breech ring 10 px across (x 3..13), 12 px along the slide (z 2..14), 12 px long (y 4..16, front face on the barrel);
 #   the vertical sliding wedge 6 px thick (y 6..12) through it (x 5..11, z 1..15: 1 px proud each side, so when CBC's
@@ -88,18 +89,31 @@ def el(name, a, b, tex):
 
 
 def ring():
-    wall_l = el("ring_left", (3, 4, 2), (5, 16, 14), {"west": "#side", "east": "#inside", "north": "#side", "south": "#side", "up": "#side", "down": "#side"})
-    wall_r = el("ring_right", (11, 4, 2), (13, 16, 14), {"east": "#side", "west": "#inside", "north": "#side", "south": "#side", "up": "#side", "down": "#side"})
-    front = el("ring_front", (5, 12, 2), (11, 16, 14), {"north": "#side", "south": "#side", "up": "#side", "down": "#inside"})
-    rear = el("ring_rear", (5, 4, 2), (11, 6, 14), {"north": "#side", "south": "#side", "down": "#side", "up": "#inside"})
-    rods = [el("recoil_cylinder", (x0, 5, 7), (x0 + 2, 16, 9), {"north": "#rod", "south": "#rod", "east": "#rod", "west": "#rod", "down": "#rod_end"})
-            for x0 in (1, 13)]
-    return [wall_l, wall_r, front, rear] + rods
+    """M256 / Rh-120 style (user 11-24 "拿个现实的去比较"), model space: bore along +y at x = z = 8, model -z = down for a
+    level gun. Breech ring 11 px wide (x 2.5..13.5), 13 tall (z 0..13: 5 above the bore, 8 below, the wedge slot runs
+    down through it), 10 long (y 6..16, front face on the barrel); the rear plate is the breech face; two recoil
+    cylinders on top of the ring; the operating crank housing on the right."""
+    T = {"west": "#side", "east": "#side", "north": "#side", "south": "#side", "up": "#side", "down": "#side"}
+    wall = lambda name, a, b, inner: el(name, a, b, dict(T, **{inner: "#inside"}))
+    parts = [
+        wall("ring_left", (2.5, 6, 0), (4, 16, 13), "east"),
+        wall("ring_right", (12, 6, 0), (13.5, 16, 13), "west"),
+        el("ring_top", (4, 6, 11), (12, 16, 13), dict(T, north="#inside")),
+        el("ring_front", (4, 13, 0), (12, 16, 11), dict(T, down="#inside")),
+        el("ring_rear", (4, 6, 0), (12, 8, 11), dict(T, up="#inside")),
+    ]
+    for x0 in (3, 11):   # recoil cylinders along the barrel, on top of the ring
+        parts.append(el("recoil_cylinder", (x0, 6.5, 13), (x0 + 2, 16, 15), {"north": "#rod", "south": "#rod", "east": "#rod",
+                                                                              "west": "#rod", "up": "#rod", "down": "#rod_end"}))
+    parts.append(el("crank_housing", (13.5, 7, 4), (15, 12, 9), T))
+    parts.append(el("crank_arm", (15, 9, 5.5), (16, 10, 7.5), T))
+    return parts
 
 
-def wedge(z0=1, z1=15):
-    return [el("wedge", (5.25, 6, z0), (10.75, 12, z1), {"east": "#wedge_side", "west": "#wedge_side", "north": "#wedge_end",
-                                                         "south": "#wedge_end", "up": "#wedge_top", "down": "#wedge_bottom"})]
+def wedge(z0=2, z1=11):
+    """The vertical wedge, closed: in the slot behind the bore (y 8..13), 8 wide; it drops along model -z when open."""
+    return [el("wedge", (4.25, 8, z0), (11.75, 13, z1), {"east": "#wedge_side", "west": "#wedge_side", "north": "#wedge_end",
+                                                        "south": "#wedge_end", "up": "#wedge_top", "down": "#wedge_bottom"})]
 
 
 def swap_xz(e):
@@ -138,14 +152,9 @@ def barrel_states():
 
 
 def breech_states():
-    # same table as CBC's quick-firing breeches (axis_along_first picks the plain or the rotated slot)
-    plain, turned = "radaraddon:block/tank_gun_breech", "radaraddon:block/tank_gun_breech_rotated"
-    v = {}
-    for along in ("false", "true"):
-        for f, r in ROT.items():
-            use_plain = (along == "false") == (f in ("east", "west"))
-            v["axis_along_first=%s,facing=%s" % (along, f)] = dict({"model": plain if use_plain else turned}, **r)
-    return {"variants": v}
+    # one model for both of CBC's slot axes: the wedge is drawn by our own renderer (TankGunBreechRenderer), always down
+    return {"variants": {"axis_along_first=%s,facing=%s" % (along, f): dict({"model": "radaraddon:block/tank_gun_breech"}, **r)
+                         for along in ("false", "true") for f, r in ROT.items()}}
 
 
 def main():
@@ -160,9 +169,8 @@ def main():
         shutil.copyfile(mw / "assets/cbcmodernwarfare/textures" / theirs, tdir / (ours + ".png"))
     out = {k: rebind(load(mw, src), mat) for k, (src, mat) in MODELS.items()}
     out["block/tank_gun_breech"] = breech_model(ring())
-    out["block/tank_gun_breech_rotated"] = breech_model([swap_xz(e) for e in ring()])
     out["block/tank_gun_breechblock"] = breech_model(wedge())
-    out["item/tank_gun_breech"] = breech_model(ring() + wedge(2, 14))
+    out["item/tank_gun_breech"] = breech_model(ring() + wedge())
     out["block/tank_apfsds_round"] = round_model(mw)
     out["item/tank_gun_barrel"] = {"parent": "radaraddon:block/tank_gun_barrel_sleeve"}
     out["item/tank_apfsds_round"] = {"parent": "radaraddon:block/tank_apfsds_round"}
