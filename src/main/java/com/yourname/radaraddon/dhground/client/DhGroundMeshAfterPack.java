@@ -345,14 +345,15 @@ public final class DhGroundMeshAfterPack {
 		view.transformDirection(sun).normalize();
 		// (Fable 11-24: sunset darker and warmer than noon, not overcast: the sun stays up to the horizon, warm, less dimmed)
 		float up = (float) Math.cos(th), day = smooth(-0.12f, 0.12f, up), warm = 1f - smooth(0.0f, 0.4f, up);
-		float rain = l.getRainLevel(partial);
-		day *= 1f - 0.7f * rain;
+		float rain = Math.max(l.getRainLevel(partial), l.getThunderLevel(partial));
+		// (the sun fades with its height and the rain, down to a floor by day: overcast is still lit, just softly)
+		float sunUp = day * Math.max(0.25f, 1f - 0.65f * rain);
 		// (bench spb11: 0.85 sun + 0.62 sky blew sand out to white; about 1 together at noon)
-		float k = (float) DhGroundConfig.meshShaderSun() * day * (1f - 0.25f * warm);
+		float k = (float) DhGroundConfig.meshShaderSun() * sunUp * (1f - 0.2f * warm);
 		sh.safeGetUniform("FarMode").set(1f);
 		sh.safeGetUniform("SunDir").set(sun.x, sun.y, sun.z);
 		sh.safeGetUniform("SunColour").set(k, k * (0.97f - warm * 0.22f), k * (0.92f - warm * 0.40f));
-		float a = (float) DhGroundConfig.meshShaderSky(), f = (float) DhGroundConfig.meshShaderFloor() * day;
+		float a = (float) DhGroundConfig.meshShaderSky(), f = (float) DhGroundConfig.meshShaderFloor();
 		sh.safeGetUniform("Ambient").set(a, a, a * 1.08f);
 		sh.safeGetUniform("AmbientFloor").set(f, f * 0.95f, f * 0.88f);
 		com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(2, fogTex != 0 ? fogTex : 0);
@@ -462,7 +463,60 @@ public final class DhGroundMeshAfterPack {
 			samples = GL15.glGetQueryObjecti(query, GL15.GL_QUERY_RESULT);
 		}
 	}
-	static String lastDiag = "-";
+	static String lastDiag = "-", lastBoundary = "-";
+	private static final int NEAR = 8;
+
+	/**
+	 * Fable 11-24, the look matched by numbers: the mean colour of the pack's own far ground (Distant Horizons' terrain, as the
+	 * picture has it before our pass) within NEAR pixels of the mesh, against the mean colour of the mesh within NEAR pixels of
+	 * it (our frame buffer, before the tone), as luminance, saturation and hue: "target L S H | mesh L S H | dL% dH".
+	 */
+	private static String boundary(ByteBuffer col, FloatBuffer sc, FloatBuffer dd, ByteBuffer pic) {
+		double[] tg = new double[4], ms = new double[4];
+		for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+			int i = y * w + x;
+			boolean isMesh = (col.get(i * 4 + 3) & 0xFF) >= 128 && sc.get(i) >= 0.99999f && dd.get(i) >= 0.99999f;
+			boolean isDh = dd.get(i) < 0.99999f && sc.get(i) >= 0.99999f;
+			if (!isMesh && !isDh) continue;
+			boolean near = false;
+			for (int k = 1; k <= NEAR && !near; k++) for (int[] o : DIRS) {
+				int xx = x + o[0] * k, yy = y + o[1] * k;
+				if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+				int j = yy * w + xx;
+				boolean other = isMesh ? dd.get(j) < 0.99999f && sc.get(j) >= 0.99999f : (col.get(j * 4 + 3) & 0xFF) >= 128 && sc.get(j) >= 0.99999f && dd.get(j) >= 0.99999f;
+				if (other) {
+					near = true;
+					break;
+				}
+			}
+			if (!near) continue;
+			ByteBuffer from = isMesh ? col : pic;
+			double[] to = isMesh ? ms : tg;
+			to[0] += (from.get(i * 4) & 0xFF) / 255.0;
+			to[1] += (from.get(i * 4 + 1) & 0xFF) / 255.0;
+			to[2] += (from.get(i * 4 + 2) & 0xFF) / 255.0;
+			to[3]++;
+		}
+		if (tg[3] < 50 || ms[3] < 50) return String.format(Locale.ROOT, "too few (%d / %d)", (int) tg[3], (int) ms[3]);
+		double[] a = lsh(tg[0] / tg[3], tg[1] / tg[3], tg[2] / tg[3]), b = lsh(ms[0] / ms[3], ms[1] / ms[3], ms[2] / ms[3]);
+		double dHue = Math.abs(a[2] - b[2]);
+		if (dHue > 180) dHue = 360 - dHue;
+		return String.format(Locale.ROOT, "target L %.3f S %.2f H %.0f | mesh L %.3f S %.2f H %.0f | dL %+.0f%% dH %.0f (%d / %d px)", a[0], a[1], a[2], b[0], b[1], b[2], 100 * (b[0] - a[0]) / Math.max(1e-3, a[0]), dHue, (int) tg[3], (int) ms[3]);
+	}
+
+	private static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+	/** Luminance, saturation (HSV) and hue (degrees) of an sRGB colour (0..1). */
+	private static double[] lsh(double r, double g, double b) {
+		double hi = Math.max(r, Math.max(g, b)), lo = Math.min(r, Math.min(g, b)), c = hi - lo, hue = 0;
+		if (c > 1e-6) {
+			if (hi == r) hue = 60 * (((g - b) / c) % 6);
+			else if (hi == g) hue = 60 * ((b - r) / c + 2);
+			else hue = 60 * ((r - g) / c + 4);
+		}
+		if (hue < 0) hue += 360;
+		return new double[] {0.2126 * r + 0.7152 * g + 0.0722 * b, hi <= 0 ? 0 : c / hi, hue};
+	}
 	private static int dumped;
 
 	/** Evidence (every DIAG_EVERY frames, in the log and status): shares of the picture the mesh covers, the scene's depth and DH's are far, and all three. */
@@ -484,6 +538,12 @@ public final class DhGroundMeshAfterPack {
 			int dw = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH), dht = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
 			if (dw == w && dht == h) GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, dd);
 			else dd = null;
+		}
+		ByteBuffer picBuf = null;
+		if (picCopy != 0 && picW == w && picH == h) {
+			picBuf = BufferUtils.createByteBuffer(n * 4);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, picCopy);
+			GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, picBuf);
 		}
 		GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, pack);
 		GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, align);
@@ -519,6 +579,8 @@ public final class DhGroundMeshAfterPack {
 				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH with the pack: diagnostics picture not written", ex);
 			}
 		}
+		lastBoundary = picBuf == null || dd == null ? "-" : boundary(col, sc, dd, picBuf);
+		RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH with the pack: BOUNDARY {}", lastBoundary);
 		lastDiag = String.format(Locale.ROOT, "samples passed %d, parts drawn %d, frame buffer after them %d (ours %d), mesh covers %.1f%%, scene far %.1f%%, DH far %s, all three %.1f%%", samples, tilesDrawn, fboAfterTiles, fbo, 100.0 * mesh / n, 100.0 * far / n, dd == null ? "-" : String.format(Locale.ROOT, "%.1f%%", 100.0 * dhFar / n), 100.0 * all / n);
 		RadarAddonMod.LOGGER.info("[DhGround] FAR-MESH with the pack: {} (picture {})", lastDiag, dumped);
 	}

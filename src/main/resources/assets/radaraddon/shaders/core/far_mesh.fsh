@@ -52,7 +52,10 @@ void main() {
         vec3 n = normalize(water ? upV : normalV);
         // (the sky's light keeps more of its colour than its grey, and never under AmbientFloor by day: Fable 11-24, sunset
         // was grey-purple, snow brown-grey and grass near black)
-        vec3 skyLight = max(mix(vec3(dot(sky, vec3(0.2126, 0.7152, 0.0722))), sky, 0.7) * Ambient, AmbientFloor);
+        // (Fable 11-24: lit by the picture's own sky: the sky's light its colour times Ambient, never under AmbientFloor times
+        // how bright that sky is against noon's (0.7): rain and sunset as dark as the pack's sky, not darker; night dark)
+        float skyL = dot(sky, vec3(0.2126, 0.7152, 0.0722));
+        vec3 skyLight = max(mix(vec3(skyL), sky, 0.7) * Ambient, AmbientFloor * (skyL / 0.7));
         vec3 lit = colour * (skyLight + SunColour * max(dot(n, SunDir), 0.0));
         if (water) {
             vec3 v = normalize(-viewPos);
