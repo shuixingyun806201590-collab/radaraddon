@@ -566,9 +566,8 @@ public final class FmTest {
 			case "dim" -> {
 				if (first) {
 					mc.setCameraEntity(mc.player);
-					var srv = mc.getSingleplayerServer();
 					String cmd = "execute in minecraft:" + p[1] + " run tp @a 0 " + (p[1].equals("the_end") ? 80 : 70) + " 0 -90 0";
-					srv.execute(() -> srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), cmd));
+					runCmd(mc, cmd);
 					say("DIM " + cmd);
 				}
 				if (mc.player != null) {
@@ -1320,6 +1319,12 @@ public final class FmTest {
 	}
 
 	private static int groundFollow0(Minecraft mc, double x, double z) {
+		// (a dedicated server: no generator here; the client's own loaded top, else 100: the generator steps are not
+		// applicable there, E3)
+		if (mc.getSingleplayerServer() == null) {
+			int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+			return mc.level != null && mc.level.hasChunk(bx >> 4, bz >> 4) ? mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, bx, bz) - 1 : 100;
+		}
 		try {
 			var level = mc.getSingleplayerServer().overworld();
 			return level.getChunkSource().getGenerator().getBaseHeight((int) x, (int) z, net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, level, level.getChunkSource().randomState());
@@ -1373,7 +1378,15 @@ public final class FmTest {
 		}
 	}
 
+	/** A command as the server's (single player) or sent by the player (a dedicated server: the player is op there), E3. */
+	static void runCmd(Minecraft mc, String c) {
+		var srv = mc.getSingleplayerServer();
+		if (srv != null) srv.execute(() -> srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), c));
+		else if (mc.player != null) mc.player.connection.sendCommand(c);
+	}
+
 	private static String server() {
+		if (Minecraft.getInstance().getSingleplayerServer() == null) return "dedicated server: its status is in its own log";
 		try {
 			return String.valueOf(Class.forName("com.yourname.radaraddon.dhground.DhGroundServer").getMethod("status").invoke(null));
 		} catch (Throwable t) {
@@ -1555,8 +1568,7 @@ public final class FmTest {
 		long now = System.nanoTime();
 		if (joined < 0) {
 			joined = now;
-			net.minecraft.client.server.IntegratedServer srv = mc.getSingleplayerServer();
-			if (srv != null) srv.execute(() -> srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "gamemode creative @a"));
+			runCmd(mc, "gamemode creative @a");
 			mc.options.hideGui = true;
 			say("JOINED; Distant Horizons " + net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") + "; mesh wanted " + MESH + "; fly " + FLY);
 		}
@@ -1595,17 +1607,14 @@ public final class FmTest {
 			// -Dfm.time=6000 (the day's time, frozen: doDaylightCycle false) and -Dfm.weather=rain|clear|thunder, on the integrated server
 			String tm = System.getProperty("fm.time"), we = System.getProperty("fm.weather");
 			if (tm != null || we != null) {
-				var srv = mc.getSingleplayerServer();
-				srv.execute(() -> {
-					if (tm != null) {
-						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "gamerule doDaylightCycle false");
-						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "time set " + tm);
-					}
-					if (we != null) {
-						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "gamerule doWeatherCycle false");
-						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "weather " + we + " 1000000");
-					}
-				});
+				if (tm != null) {
+					runCmd(mc, "gamerule doDaylightCycle false");
+					runCmd(mc, "time set " + tm);
+				}
+				if (we != null) {
+					runCmd(mc, "gamerule doWeatherCycle false");
+					runCmd(mc, "weather " + we + " 1000000");
+				}
 				say("TIME " + tm + " WEATHER " + we);
 			}
 			say("START mesh " + MESH);

@@ -1,7 +1,7 @@
 #!/bin/bash
 # One FAR-MESH bench run, single player. Usage: run.sh <tag> <jar> ; env: NODH=1 (no Distant Horizons), EXTRA_PROPS (-Dfm.*),
-# MESH (client mesh key, default false), CLOUDS (true; false for flicker checks), PACK (see below), RD (8), RUN_TIMEOUT (900), DISK (horizonDisk, default true; needs the config file from an earlier run). World: /root/bench/srv/world (seed 12345, spawn 0,0) without its forced chunks, fresh each run. MAXFPS (30, at least 10), KEEPWORLD (0), C2ME (0), WORLD (world: a template under srv/), OLDCFG (a config file to start from).
-B=/root/bench; G=$B/client/game-dh; TAG=$1; JAR=$2
+# MESH (client mesh key, default false), CLOUDS (true; false for flicker checks), PACK (see below), RD (8), RUN_TIMEOUT (900), DISK (horizonDisk, default true; needs the config file from an earlier run). World: /root/bench/srv/world (seed 12345, spawn 0,0) without its forced chunks, fresh each run. MAXFPS (30, at least 10), KEEPWORLD (0), GAMEDIR and LAUNCH (a second game directory and its launch script, for a run beside another), C2ME (0), WORLD (world: a template under srv/), OLDCFG (a config file to start from).
+B=/root/bench; G=${GAMEDIR:-$B/client/game-dh}; TAG=$1; JAR=$2
 OUT=$B/fm/$TAG; rm -rf $OUT; mkdir -p $OUT $G/mods $G/config
 rm -f $G/mods/*.jar; cp $JAR $G/mods/radaraddon-bench.jar; [ "${NODH:-0}" = 1 ] || cp $B/dl/dh/dh245.jar $G/mods/
 # C2ME=1: C2ME for Forge (c2mef 0.2.0+alpha.12, Modrinth) in this run's mods too
@@ -69,15 +69,15 @@ export EXTRA_JVM="-Dfm.on=true -Dfm.tag=$TAG $EXTRA_PROPS"
 : > $OUT/out.txt; rm -f $OUT/gate.txt
 if [ "${GATE:-1}" = 1 ]; then
   # (the check itself every 2 s: a pipe's head ends only when the next line comes, 11-24 hacc49_off hung disconnected)
-  ( while sleep 2; do l=$(grep -E 'DhGroundClientHooks\.tiles failed|Exception' $OUT/out.txt 2>/dev/null | grep -v -E 'OpenAL|LIVEWATCH off|Error loading class: ' | head -1); if [ -n "$l" ]; then echo "$l" > $OUT/gate.txt; pkill -9 -f "Dfm.on="; break; fi; done ) &
+  ( while sleep 2; do l=$(grep -E 'DhGroundClientHooks\.tiles failed|Exception' $OUT/out.txt 2>/dev/null | grep -v -E 'OpenAL|LIVEWATCH off|Error loading class: ' | head -1); if [ -n "$l" ]; then echo "$l" > $OUT/gate.txt; pkill -9 -f "Dfm.tag=$TAG( |$)"; break; fi; done ) &
   GW=$!
 fi
-(cd $G && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${RUN_TIMEOUT:-900} xvfb-run -a -s "-screen 0 1280x720x24" bash $B/launch-dh.sh > $OUT/out.txt 2>&1)
+(cd $G && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${RUN_TIMEOUT:-900} xvfb-run -a -s "-screen 0 1280x720x24" bash ${LAUNCH:-$B/launch-dh.sh} > $OUT/out.txt 2>&1)
 RC=$?
 [ -n "$GW" ] && kill $GW 2>/dev/null
 [ -s $OUT/gate.txt ] && echo "GATE stopped: $(cut -c1-300 $OUT/gate.txt)"
 echo "run $TAG exit $RC after $(( $(date +%s) - T0 )) s"
-pkill -9 -f "Dfm.on=" 2>/dev/null; sleep 2
+pkill -9 -f "Dfm.tag=$TAG( |$)" 2>/dev/null; sleep 2
 cp $G/fm.log $G/logs/latest.log $OUT/ 2>/dev/null; cp $G/screenshots/*.png $OUT/ 2>/dev/null; cp $C $OUT/ 2>/dev/null
 ls $OUT/*.png 2>/dev/null | wc -l
 python3 $(dirname "$0")/darkcheck.py $OUT 2>/dev/null
