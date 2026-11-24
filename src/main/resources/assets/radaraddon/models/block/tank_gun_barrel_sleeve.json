@@ -1,0 +1,98 @@
+{
+  "credit": "CBC: Modern Warfare model (CC BY-NC-SA, see textures/block/tank_gun/cbcms/ATTRIBUTION.md)",
+  "parent": "minecraft:block/block",
+  "texture_size": [
+    32,
+    16
+  ],
+  "textures": {
+    "12": "radaraddon:block/tank_gun/cbcms/steel_medium_barrel",
+    "particle": "radaraddon:block/tank_gun/cbcms/steel_medium_barrel"
+  },
+  "elements": [
+    {
+      "name": "barrel",
+      "from": [
+        4,
+        0,
+        4
+      ],
+      "to": [
+        12,
+        16,
+        12
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "z",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            8,
+            0,
+            0
+          ],
+          "rotation": 270,
+          "texture": "#12"
+        },
+        "east": {
+          "uv": [
+            8,
+            8,
+            0,
+            0
+          ],
+          "rotation": 270,
+          "texture": "#12"
+        },
+        "south": {
+          "uv": [
+            8,
+            8,
+            0,
+            0
+          ],
+          "rotation": 270,
+          "texture": "#12"
+        },
+        "west": {
+          "uv": [
+            8,
+            8,
+            0,
+            0
+          ],
+          "rotation": 270,
+          "texture": "#12"
+        },
+        "up": {
+          "uv": [
+            8,
+            0,
+            12,
+            8
+          ],
+          "rotation": 270,
+          "texture": "#12"
+        },
+        "down": {
+          "uv": [
+            8,
+            0,
+            12,
+            8
+          ],
+          "rotation": 270,
+          "texture": "#12"
+        }
+      }
+    }
+  ]
+}

@@ -37,7 +37,9 @@ REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoard
         # CREW-L1 (PL-027): the carousel autoloader's load cycle
         "backend/CrewAutoloaderRules.java",
         # CREW-L1 v3 (user 11-18, T-72 / T-90 reference): where every part is, and the clipping self-check's sample points
-        "backend/CrewAutoloaderGeom.java", "backend/CrewAutoloaderCheck.java"]
+        "backend/CrewAutoloaderGeom.java", "backend/CrewAutoloaderCheck.java",
+        # CREW-DES-1 (user 11-24): the commander's designation
+        "CrewDesignateRules.java"]
 
 HARNESS = r'''
 import com.yourname.radaraddon.crew.*;
@@ -900,6 +902,91 @@ public class CrewChecks {
     ok(CrewSightRules.thirdAimFar(3, 0, -10) && !CrewSightRules.thirdAimFar(50, -5, -10) && CrewSightRules.thirdAimFar(50, -12, -10)
             && !CrewSightRules.thirdAimFar(50, -10.2, -10) && !CrewSightRules.thirdAimFar(50, -20, Double.NaN) && CrewSightRules.thirdAimFar(Double.NaN, 0, -10),
             "third person: next to the gun or below its depression - aim along the camera line instead");
+    ok(CrewSightRules.thirdFresh(0, false) && CrewSightRules.thirdFresh(20, false) && !CrewSightRules.thirdFresh(21, false)
+            && CrewSightRules.thirdFresh(60, true) && CrewSightRules.thirdFresh(100, true) && !CrewSightRules.thirdFresh(101, true) && CrewSightRules.thirdFresh(-3, true) && CrewSightRules.thirdFresh(-3, false),
+            "third person: 20 ticks of status to start, held 100 once on (a lagging server does not drop the camera)");
+    ok(!CrewSightRules.thirdReasonShown(CrewGunRules.R_NONE) && !CrewSightRules.thirdReasonShown(CrewGunRules.R_LAYING)
+            && !CrewSightRules.thirdReasonShown(CrewGunRules.R_RELOADING) && !CrewSightRules.thirdReasonShown(CrewGunRules.R_AUTOLOAD)
+            && CrewSightRules.thirdReasonShown(CrewGunRules.R_REACH) && CrewSightRules.thirdReasonShown(CrewGunRules.R_NO_AMMO),
+            "third person: no word for laying / reloading (the marks show them); other reasons on the bottom line");
+    // CREW-DES-1: commander designation - who may, when the gunner takes it back, when it is done
+    int CMD = CrewSeatAssign.ROLE_COMMANDER;
+    ok(CrewDesignateRules.validate(CMD, true, CrewGunRules.OWNER_FREE, CrewGunRules.GUN, 1) == CrewDesignateRules.OK
+            && CrewDesignateRules.validate(CMD, true, CrewGunRules.OWNER_AI, CrewGunRules.IDLE, 2) == CrewDesignateRules.OK,
+            "designate: a commander, the crew holding the gun (GUN / IDLE), up to 2 a tick");
+    ok(CrewDesignateRules.validate(CrewSeatAssign.ROLE_GUNNER, true, 0, CrewGunRules.GUN, 1) == CrewDesignateRules.R_NOT_COMMANDER
+            && CrewDesignateRules.validate(CrewSeatAssign.ROLE_DRIVER, true, 0, CrewGunRules.GUN, 1) == CrewDesignateRules.R_NOT_COMMANDER
+            && CrewDesignateRules.validate(CMD, true, CrewGunRules.OWNER_TAOV, CrewGunRules.TAOV_OWNED, 1) == CrewDesignateRules.R_TAOV
+            && CrewDesignateRules.validate(CMD, true, CrewGunRules.OWNER_HAND, CrewGunRules.HAND_OWNED, 1) == CrewDesignateRules.R_HAND
+            && CrewDesignateRules.validate(CMD, false, 0, CrewGunRules.NO_GUN, 1) == CrewDesignateRules.R_NO_GUN
+            && CrewDesignateRules.validate(CMD, true, CrewGunRules.OWNER_AI, CrewGunRules.AI_OWNED, 1) == CrewDesignateRules.R_NOT_OURS
+            && CrewDesignateRules.validate(CMD, true, 0, CrewGunRules.GUN, 3) == CrewDesignateRules.R_RATE,
+            "designate: refused off the commander's seat, under TAOV / hands, without a gun, not the crew's, a third a tick");
+    // user 11-24: an empty gunner's seat - the commander takes the gun; a gunner sitting down takes it from him without a release
+    int st0 = CrewDesignateRules.state(true, CrewGunRules.OWNER_FREE, false, false, false, true);
+    int st1 = CrewDesignateRules.state(true, CrewGunRules.OWNER_FREE, false, false, false, false);
+    int stAi = CrewDesignateRules.state(true, CrewGunRules.OWNER_AI, false, false, false, true);
+    int stAi0 = CrewDesignateRules.state(true, CrewGunRules.OWNER_AI, false, false, false, false);
+    int stG = CrewDesignateRules.state(true, CrewGunRules.OWNER_FREE, true, false, false, true);
+    ok(st0 == CrewDesignateRules.CMD_HELD && CrewDesignateRules.holds(st0) && CrewDesignateRules.validate(CMD, true, 0, st0, 1) == CrewDesignateRules.OK
+            && CrewDesignateRules.validate(CMD, true, 0, CrewGunRules.NO_GUNNER, 1) == CrewDesignateRules.OK
+            && stAi == CrewDesignateRules.CMD_HELD && stAi0 == CrewGunRules.AI_OWNED,
+            "takeover: an empty gunner's seat + a designation = the commander holds the gun (an AI's too)");
+    ok(st1 == CrewGunRules.NO_GUNNER && !CrewDesignateRules.holds(st1) && CrewGunRules.stopOnRelease(st1) && !CrewDesignateRules.holds(stAi0)
+            && CrewDesignateRules.state(true, CrewGunRules.OWNER_TAOV, false, false, false, true) == CrewGunRules.TAOV_OWNED
+            && CrewDesignateRules.state(true, CrewGunRules.OWNER_HAND, false, false, false, true) == CrewGunRules.HAND_OWNED
+            && CrewDesignateRules.state(true, CrewGunRules.OWNER_CAMPAIGN, false, false, false, true) == CrewGunRules.CAMPAIGN_OWNED,
+            "takeover: the designation over = released (back to the AI); TAOV / hands / campaign never taken");
+    ok(stG == CrewGunRules.IDLE && CrewDesignateRules.gunnerTookOver(CrewDesignateRules.CMD_HELD, stG) && CrewDesignateRules.holds(stG)
+            && !CrewDesignateRules.gunnerTookOver(CrewDesignateRules.CMD_HELD, CrewDesignateRules.CMD_HELD)
+            && !CrewDesignateRules.gunnerTookOver(CrewDesignateRules.CMD_HELD, CrewGunRules.NO_GUNNER) && !CrewDesignateRules.gunnerTookOver(CrewGunRules.IDLE, CrewGunRules.GUN),
+            "takeover: a gunner sitting down takes the gun straight (still held, no release)");
+    double[] dc = CrewDesignateRules.clampRange(new double[]{0, 0, 0}, new double[]{0, 0, 300}, 100);
+    double[] dn = CrewDesignateRules.clampRange(new double[]{0, 0, 0}, new double[]{30, 0, 40}, 100);
+    ok(dc != null && near(dc[2], 100) && dn != null && near(dn[0], 30) && near(dn[1], 0) && near(dn[2], 40)
+            && CrewDesignateRules.clampRange(new double[]{0, 0, 0}, new double[]{Double.NaN, 0, 0}, 100) == null, "designate: the point held within the gun's range");
+    double[] g0 = CrewGunRules.dir(10, 0), g1 = CrewGunRules.dir(11.2, 0), g2 = CrewGunRules.dir(11.7, 0), g3 = CrewGunRules.dir(10, 1.8);
+    ok(!CrewDesignateRules.gunnerCancels(g0, g1) && CrewDesignateRules.gunnerCancels(g0, g2) && CrewDesignateRules.gunnerCancels(g0, g3)
+            && !CrewDesignateRules.gunnerCancels(null, g2), "designate: the gunner's line moving more than 1.5 deg takes the gun back");
+    int dh = 0;
+    for (int i = 0; i < 9; i++) dh = CrewDesignateRules.onPoint(dh, 0.2, false);
+    boolean nine = !CrewDesignateRules.done(dh);
+    dh = CrewDesignateRules.onPoint(dh, 0.3, false);
+    ok(nine && CrewDesignateRules.done(dh) && CrewDesignateRules.onPoint(7, 0.31, false) == 0 && CrewDesignateRules.onPoint(7, Double.NaN, false) == 0,
+            "designate: done after 10 ticks in a row within 0.3 deg, a miss starts again");
+    ok(CrewDesignateRules.onPoint(7, 0.1, true) == 0 && !CrewDesignateRules.done(CrewDesignateRules.onPoint(9, 0.0, true)),
+            "designate: in a loading window only the traverse follows - never done until the elevation is back");
+    ok(!CrewDesignateRules.timedOut(100, 300) && CrewDesignateRules.timedOut(100, 301), "designate: 200 ticks at most");
+    ok(CrewDesignateRules.refresh(true, 2) && CrewDesignateRules.refresh(true, 5) && !CrewDesignateRules.refresh(true, 6)
+            && !CrewDesignateRules.refresh(false, 2) && !CrewDesignateRules.refresh(true, -1) && CrewDesignateRules.OVERRIDE_EVERY <= CrewDesignateRules.REFRESH_TICKS,
+            "override: the same commander's packets while held only move the point");
+    // user 11-24: a camera per seat - commander orbits, gunner on the turret, driver / others on the hull with a turning head
+    ok(CrewSightRules.seatCam(CrewSeatAssign.ROLE_COMMANDER) == CrewSightRules.CAM_ORBIT && CrewSightRules.seatCam(CrewSeatAssign.ROLE_GUNNER) == CrewSightRules.CAM_TURRET
+            && CrewSightRules.seatCam(CrewSeatAssign.ROLE_DRIVER) == CrewSightRules.CAM_HULL && CrewSightRules.seatCam(CrewSeatAssign.ROLE_OTHER) == CrewSightRules.CAM_HULL,
+            "seat cams: commander orbit, gunner turret, driver and others hull");
+    ok(near(CrewSightRules.wrap180(190), -170) && near(CrewSightRules.wrap180(-190), 170) && near(CrewSightRules.wrap180(540), -180)
+            && near(CrewSightRules.headClamp(75, 60), 60) && near(CrewSightRules.headClamp(-75, 60), -60) && near(CrewSightRules.headClamp(370, 60), 10)
+            && near(CrewSightRules.headClamp(300, 60), -60), "hull cam: the head's turn wrapped and held to +-60");
+    ok(near(CrewSightRules.headReturn(40, 0.3, 0.1), 40) && CrewSightRules.headReturn(40, 0.7, 0.1) < 40 && CrewSightRules.headReturn(40, 0.7, 0.1) > 0
+            && near(CrewSightRules.headReturn(-40, 5, 100), 0) && near(CrewSightRules.headReturn(Double.NaN, 1, 0.1), 0),
+            "hull cam: the head stays while the mouse moves, comes back to the front after 0.6 s rest");
+    double[] orc = CrewSightRules.orbitCam(new double[]{0, 0, 0}, new double[]{0, 0, 1}, 10, CrewSightRules.TURRET_CAM_RISE);
+    ok(near(orc[1], 10 * CrewSightRules.TURRET_CAM_RISE) && near(orc[2], -10) && CrewSightRules.TURRET_CAM_RISE < CrewSightRules.GUNNER_CAM_RISE
+            && CrewSightRules.TURRET_CAM_SHARE < 1 && CrewSightRules.TURRET_PIVOT_UP < CrewSightRules.GUNNER_PIVOT_UP,
+            "turret cam: behind the turret, lower and nearer than the commander's");
+    // user 11-24: War Thunder's two marks - the barrel ring on the centre cross, and pinned to the edge when off screen
+    ok(CrewSightRules.markOn(320, 180, 320, 180) && CrewSightRules.markOn(322, 181, 320, 180) && !CrewSightRules.markOn(324, 180, 320, 180) && !CrewSightRules.markOn(320, 183, 320, 180)
+            && !CrewSightRules.markOn(Double.NaN, 180, 320, 180), "third marks: the barrel ring is on the cross within 2.5 px");
+    double[] me0 = CrewSightRules.markEdge(400, 100, 30, 640, 360, 11);
+    double[] me1 = CrewSightRules.markEdge(900, 180, 30, 640, 360, 11);
+    double[] me2 = CrewSightRules.markEdge(320, 180, -5, 640, 360, 11);
+    double[] me3 = CrewSightRules.markEdge(100, 180, -5, 640, 360, 11);
+    ok(me0 != null && near(me0[0], 400) && near(me0[1], 100) && near(me0[2], 0)
+            && me1 != null && near(me1[0], 629) && near(me1[1], 180) && near(me1[2], 1)
+            && me2 != null && near(me2[0], 320) && near(me2[1], 349) && near(me2[2], 1)
+            && me3 != null && near(me3[0], 11) && near(me3[1], 180) && near(me3[2], 1)
+            && CrewSightRules.markEdge(Double.NaN, 0, 1, 640, 360, 11) == null,
+            "third marks: on screen as is; off screen / behind pinned to the edge towards it (behind straight = under the cross)");
     TurretEyeRules.Solid roof = (x, y, z) -> box.at(x, y, z) || (x >= 2 && x < 3.5 && y >= 0.6 && y < 1.2 && Math.abs(z) < 1);   // a roof over the barrel
     double[] er = TurretEyeRules.eye(e0, ex, ey, 5, roof);
     ok(TurretEyeRules.clear(er, roof) && er[0] >= 3.5 + TurretEyeRules.CLEAR - 1e-9, "turret eye: walks on until clear of a roof over the barrel");
@@ -1631,6 +1718,29 @@ MUTATIONS = [
     ("p3t-ship-first", "backend/TurretCrewRules.java", "        if (inTurret > 0) return SRC_TURRET;\n        return aboard > 0 ? SRC_SHIP : SRC_NONE;", "        if (aboard > 0) return SRC_SHIP;\n        return inTurret > 0 ? SRC_TURRET : SRC_NONE;"),
     ("p3t-seat-ignores-controller", "CrewGunRules.java", "        if (ctl >= 0 && ctl < seats.length) return ctl;\n", ""),
     ("p3t-seat-forgets-last", "CrewGunRules.java", "        if (last >= 0 && last < seats.length) return last;\n", ""),
+    ("cam-r-third-negative-stale", "CrewSightRules.java", "        return ageTicks <= (on", "        return ageTicks >= 0 && ageTicks <= (on"),
+    ("cam-r-says-laying", "CrewSightRules.java", "reason != CrewGunRules.R_NONE && reason != CrewGunRules.R_LAYING &&", "reason != CrewGunRules.R_NONE &&"),
+    ("cam-r-gunner-orbits", "CrewSightRules.java", "role == CrewSeatAssign.ROLE_GUNNER ? CAM_TURRET", "role == CrewSeatAssign.ROLE_GUNNER ? CAM_ORBIT"),
+    ("cam-r-head-returns-at-once", "CrewSightRules.java", "if (!(idle >= HEAD_IDLE)) return off;", ""),
+    ("des-commander-only", "CrewDesignateRules.java", "if (role != CrewSeatAssign.ROLE_COMMANDER) return R_NOT_COMMANDER;", ""),
+    ("des-taov-allowed", "CrewDesignateRules.java", "if (owner == CrewGunRules.OWNER_TAOV || state == CrewGunRules.TAOV_OWNED) return R_TAOV;", ""),
+    ("des-hand-allowed", "CrewDesignateRules.java", "if (owner == CrewGunRules.OWNER_HAND || state == CrewGunRules.HAND_OWNED) return R_HAND;", ""),
+    ("des-no-rate", "CrewDesignateRules.java", "if (sentThisTick > MAX_PER_TICK) return R_RATE;", ""),
+    ("des-cancel-loose", "CrewDesignateRules.java", "> CANCEL_DEG;", "> CANCEL_DEG * 2;"),
+    ("des-done-early", "CrewDesignateRules.java", "return held >= DONE_TICKS;", "return held >= DONE_TICKS - 1;"),
+    ("des-done-in-window", "CrewDesignateRules.java", "if (pitchHeld || !(errDeg <= DONE_DEG)) return 0;", "if (!(errDeg <= DONE_DEG)) return 0;"),
+    ("des-no-timeout", "CrewDesignateRules.java", "return now - since > TIMEOUT;", "return false;"),
+    ("des-override-anyone", "CrewDesignateRules.java", "return sameCommander && sinceLastTicks >= 0", "return sinceLastTicks >= 0"),
+    ("des-override-forever", "CrewDesignateRules.java", "sinceLastTicks <= REFRESH_TICKS;", "true;"),
+    ("des-empty-seat-refused", "CrewDesignateRules.java", "if (!holds(state) && state != CrewGunRules.NO_GUNNER) return R_NOT_OURS;", "if (!holds(state)) return R_NOT_OURS;"),
+    ("des-no-cmd-hold", "CrewDesignateRules.java", "return designating && st == CrewGunRules.NO_GUNNER ? CMD_HELD : st;", "return st;"),
+    ("des-cmd-not-held", "CrewDesignateRules.java", "return CrewGunRules.holdsMount(state) || state == CMD_HELD;", "return CrewGunRules.holdsMount(state);"),
+    ("des-ai-not-taken", "CrewDesignateRules.java", "playerGunner || designating);", "playerGunner);"),
+    ("des-gunner-sit-releases", "CrewDesignateRules.java", "return prev == CMD_HELD && now != CMD_HELD && CrewGunRules.holdsMount(now);", "return false;"),
+    ("des-no-clamp", "CrewDesignateRules.java", "if (!(max > 0) || d <= max) return p.clone();", "return p.clone();"),
+    ("cam-r-third-no-hold", "CrewSightRules.java", "(on ? THIRD_HOLD : THIRD_FRESH)", "THIRD_FRESH"),
+    ("cam-r-mark-on-loose", "CrewSightRules.java", "Math.hypot(px - cx, py - cy) <= MARK_ON_PX", "Math.abs(px - cx) <= MARK_ON_PX"),
+    ("cam-r-mark-edge-never-pins", "CrewSightRules.java", "if (!behind && x >= margin", "if (x >= margin"),
     # LOADER-OPEN-1 (card 4 #5): >= 8 mutations, all must be killed
     ("open-writes-outside-window", "backend/CrewAutoloaderRules.java", "        return phase == TO_ANGLE || raised(phase) || aborted && phase == LOWER_CASSETTE;", "        return phase != IDLE;"),
     ("open-abort-no-resume", "backend/CrewAutoloaderBlockEntity.java", "        if (mode == CrewAutoloaderRules.MODE_OPEN) closeWindow(open, ", "        if (false) closeWindow(open, "),
@@ -1720,6 +1830,28 @@ def stub_consistency():
         else:
             bad.append(stub + " <- " + dec + " /" + rx + "/")
     return f"PASS {ok}/{len(STUB_SIGS)}" if not bad else "FAIL " + "; ".join(bad)
+
+
+def protocol_contract():
+    """CREW-DES-1 acceptance 2: crew protocol 6 (5 = the build before; Forge's PROTOCOL::equals refuses a 5 / 6 mix at login),
+    the designate packet appended as id 6 C2S, ids 0..6 in order, the status packet's designated point written last."""
+    bad = []
+    net = open(os.path.join(PKG, "CrewNetwork.java"), encoding="utf-8").read()
+    m = re.search(r'PROTOCOL\s*=\s*"(\d+)"', net)
+    if not m or m.group(1) != "6":
+        bad.append("protocol is " + (m.group(1) if m else "?") + ", want 6")
+    if "PROTOCOL::equals, PROTOCOL::equals" not in net:
+        bad.append("client / server acceptance is not PROTOCOL::equals")
+    ids = [int(x) for x in re.findall(r"registerMessage\((\d+),", net)]
+    if ids != list(range(len(ids))) or len(ids) != 7:
+        bad.append("message ids " + str(ids))
+    if not re.search(r"registerMessage\(6, CrewDesignatePacket\.class[^;]*PLAY_TO_SERVER", net, re.S):
+        bad.append("id 6 is not CrewDesignatePacket C2S")
+    st = open(os.path.join(PKG, "CrewGunStatusPacket.java"), encoding="utf-8").read()
+    enc = st[st.index("static void encode"):st.index("static CrewGunStatusPacket decode")]
+    if enc.rfind("writeBoolean(p.designated)") < enc.rfind("writeByte(p.reason)"):
+        bad.append("status: the designated point is not written after the old fields")
+    return bad
 
 
 def source_contract():
@@ -1847,6 +1979,9 @@ def main():
     lay = layer_contract()
     print("LAYER crew/ + crew/client/ use track / ground-AI / TAOV types or scope classes beyond the allowed: " + (", ".join(lay) if lay else "none"))
     bad = bad or lay
+    proto = protocol_contract()
+    print("PROTOCOL crew 6, designate id 6 C2S appended, status point last: " + ("; ".join(proto) if proto else "ok"))
+    bad = bad or proto
     stubs = stub_consistency()
     print("STUBS TAOV stand-ins vs decompiled 0.7.21: " + stubs)
     bad = bad or stubs.startswith("FAIL")

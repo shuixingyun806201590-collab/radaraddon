@@ -1,0 +1,108 @@
+{
+  "variants": {
+    "facing=up,section=evacuator": {
+      "model": "radaraddon:block/tank_gun_barrel_evacuator"
+    },
+    "facing=down,section=evacuator": {
+      "model": "radaraddon:block/tank_gun_barrel_evacuator",
+      "x": 180
+    },
+    "facing=north,section=evacuator": {
+      "model": "radaraddon:block/tank_gun_barrel_evacuator",
+      "x": 90
+    },
+    "facing=south,section=evacuator": {
+      "model": "radaraddon:block/tank_gun_barrel_evacuator",
+      "x": 90,
+      "y": 180
+    },
+    "facing=east,section=evacuator": {
+      "model": "radaraddon:block/tank_gun_barrel_evacuator",
+      "x": 90,
+      "y": 90
+    },
+    "facing=west,section=evacuator": {
+      "model": "radaraddon:block/tank_gun_barrel_evacuator",
+      "x": 90,
+      "y": 270
+    },
+    "facing=up,section=muzzle": {
+      "model": "radaraddon:block/tank_gun_barrel_muzzle"
+    },
+    "facing=down,section=muzzle": {
+      "model": "radaraddon:block/tank_gun_barrel_muzzle",
+      "x": 180
+    },
+    "facing=north,section=muzzle": {
+      "model": "radaraddon:block/tank_gun_barrel_muzzle",
+      "x": 90
+    },
+    "facing=south,section=muzzle": {
+      "model": "radaraddon:block/tank_gun_barrel_muzzle",
+      "x": 90,
+      "y": 180
+    },
+    "facing=east,section=muzzle": {
+      "model": "radaraddon:block/tank_gun_barrel_muzzle",
+      "x": 90,
+      "y": 90
+    },
+    "facing=west,section=muzzle": {
+      "model": "radaraddon:block/tank_gun_barrel_muzzle",
+      "x": 90,
+      "y": 270
+    },
+    "facing=up,section=root": {
+      "model": "radaraddon:block/tank_gun_barrel_root"
+    },
+    "facing=down,section=root": {
+      "model": "radaraddon:block/tank_gun_barrel_root",
+      "x": 180
+    },
+    "facing=north,section=root": {
+      "model": "radaraddon:block/tank_gun_barrel_root",
+      "x": 90
+    },
+    "facing=south,section=root": {
+      "model": "radaraddon:block/tank_gun_barrel_root",
+      "x": 90,
+      "y": 180
+    },
+    "facing=east,section=root": {
+      "model": "radaraddon:block/tank_gun_barrel_root",
+      "x": 90,
+      "y": 90
+    },
+    "facing=west,section=root": {
+      "model": "radaraddon:block/tank_gun_barrel_root",
+      "x": 90,
+      "y": 270
+    },
+    "facing=up,section=sleeve": {
+      "model": "radaraddon:block/tank_gun_barrel_sleeve"
+    },
+    "facing=down,section=sleeve": {
+      "model": "radaraddon:block/tank_gun_barrel_sleeve",
+      "x": 180
+    },
+    "facing=north,section=sleeve": {
+      "model": "radaraddon:block/tank_gun_barrel_sleeve",
+      "x": 90
+    },
+    "facing=south,section=sleeve": {
+      "model": "radaraddon:block/tank_gun_barrel_sleeve",
+      "x": 90,
+      "y": 180
+    },
+    "facing=east,section=sleeve": {
+      "model": "radaraddon:block/tank_gun_barrel_sleeve",
+      "x": 90,
+      "y": 90
+    },
+    "facing=west,section=sleeve": {
+      "model": "radaraddon:block/tank_gun_barrel_sleeve",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

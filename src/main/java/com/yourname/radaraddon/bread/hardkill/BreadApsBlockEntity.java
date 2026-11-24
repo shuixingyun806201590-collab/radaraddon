@@ -1,0 +1,359 @@
+package com.yourname.radaraddon.bread.hardkill;
+
+import java.util.stream.IntStream;
+
+import javax.annotation.Nullable;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.WorldlyContainer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
+
+/**
+ * One slot of ap_sammo, in bread 2.7.0's container NBT ("Items", RandomizableContainerBlockEntity), so old saves read as
+ * they are. Shared by the green base and the six launchers. Appended keys only: aps_cd (cooldown ticks left) and
+ * aps_sig (last redstone level, for the rising edge).
+ */
+public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implements WorldlyContainer {
+	private static final int[] SLOTS = IntStream.range(0, 1).toArray();
+	private NonNullList<ItemStack> stacks = NonNullList.withSize(1, ItemStack.EMPTY);
+	private int cooldown;
+	private int signal;
+	// B2A-2 3.2: head bearing relative to facing (degrees, 0 = ahead); NBT aps_yaw / aps_yaw_t
+	private float headYaw;
+	private float targetYaw;
+	private float prevHeadYaw;
+	/** Ticks with no candidate (not saved). */
+	private int idle;
+	/** Debug counter: block-entity update packets sent for the head (B2A-2 acceptance). */
+	public static long yawSyncs;
+	// B2A-2 3.3: launcher power (NBT aps_fe); bases forward their capability to the launcher above
+	private final com.yourname.radaraddon.energy.RadarFeBuffer energy = new com.yourname.radaraddon.energy.RadarFeBuffer(
+			BreadApsPower.CAPACITY, BreadApsPower.MAX_IN, BreadApsPower.CAPACITY, this::setChanged);
+	private final net.minecraftforge.energy.IEnergyStorage insertOnly = new com.yourname.radaraddon.energy.InsertOnlyEnergy(energy);
+	private net.minecraftforge.common.util.LazyOptional<net.minecraftforge.energy.IEnergyStorage> energyCap = net.minecraftforge.common.util.LazyOptional.of(() -> insertOnly);
+
+	public BreadApsBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+		super(type, pos, state);
+	}
+
+	@Override
+	public void load(CompoundTag tag) {
+		super.load(tag);
+		if (!tryLoadLootTable(tag)) {
+			stacks = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
+		}
+		ContainerHelper.loadAllItems(tag, stacks);
+		cooldown = tag.getInt("aps_cd");
+		signal = tag.getInt("aps_sig");
+		headYaw = tag.getFloat("aps_yaw");
+		prevHeadYaw = headYaw;
+		targetYaw = tag.getFloat("aps_yaw_t");
+		energy.setStored(tag.getInt("aps_fe"));
+	}
+
+	@Override
+	protected void saveAdditional(CompoundTag tag) {
+		super.saveAdditional(tag);
+		if (!trySaveLootTable(tag)) {
+			ContainerHelper.saveAllItems(tag, stacks);
+		}
+		tag.putInt("aps_cd", cooldown);
+		tag.putInt("aps_sig", signal);
+		tag.putFloat("aps_yaw", headYaw);
+		tag.putFloat("aps_yaw_t", targetYaw);
+		tag.putInt("aps_fe", energy.getEnergyStored());
+	}
+
+	@Override
+	public ClientboundBlockEntityDataPacket getUpdatePacket() {
+		return ClientboundBlockEntityDataPacket.create(this);
+	}
+
+	@Override
+	public CompoundTag getUpdateTag() {
+		return saveWithFullMetadata();
+	}
+
+	/** Later updates move only the target: the client turns its own head toward it, no jump. */
+	@Override
+	public void onDataPacket(net.minecraft.network.Connection net, ClientboundBlockEntityDataPacket pkt) {
+		CompoundTag tag = pkt.getTag();
+		if (tag == null) return;
+		float head = headYaw, prev = prevHeadYaw;
+		load(tag);
+		headYaw = head;
+		prevHeadYaw = prev;
+	}
+
+	@Override
+	public <T> net.minecraftforge.common.util.LazyOptional<T> getCapability(net.minecraftforge.common.capabilities.Capability<T> cap, @Nullable Direction side) {
+		if (cap == net.minecraftforge.common.capabilities.ForgeCapabilities.ENERGY && !remove) {
+			if (getBlockState().getBlock() instanceof BreadApsLauncherBlock) {
+				return energyCap.cast();
+			}
+			if (getBlockState().getBlock() instanceof BreadApsBaseBlock base && level != null
+					&& level.getBlockState(worldPosition.above()).getBlock() instanceof BreadApsLauncherBlock l && l.color() == base.color()
+					&& level.getBlockEntity(worldPosition.above()) instanceof BreadApsBlockEntity above) {
+				return above.getCapability(cap, Direction.DOWN);
+			}
+			return net.minecraftforge.common.util.LazyOptional.empty();
+		}
+		return super.getCapability(cap, side);
+	}
+
+	@Override
+	public void invalidateCaps() {
+		super.invalidateCaps();
+		energyCap.invalidate();
+	}
+
+	@Override
+	public void reviveCaps() {
+		super.reviveCaps();
+		energyCap = net.minecraftforge.common.util.LazyOptional.of(() -> insertOnly);
+	}
+
+	public int energy() {
+		return energy.getEnergyStored();
+	}
+
+	public void setEnergy(int fe) {
+		energy.setStored(fe);
+		setChanged();
+	}
+
+	public float headYaw() {
+		return headYaw;
+	}
+
+	public float targetYaw() {
+		return targetYaw;
+	}
+
+	/** Interpolated head bearing for the renderer. */
+	public float renderYaw(float partial) {
+		return (float) (prevHeadYaw + BreadApsRules.wrap(headYaw - prevHeadYaw) * partial);
+	}
+
+	/** One tick of head turning toward the target (both sides; the server value is saved with the next setChanged). */
+	public void turnHead() {
+		prevHeadYaw = headYaw;
+		headYaw = (float) BreadApsRules.step(headYaw, targetYaw, BreadApsRules.TURN_PER_TICK);
+	}
+
+	/** New aim. Sent to clients only when it moved by 5 degrees or more, or it is the return to ahead. */
+	public void aimAt(float yaw) {
+		boolean send = Math.abs(BreadApsRules.wrap(yaw - targetYaw)) >= 5.0 || (yaw == 0.0F && targetYaw != 0.0F);
+		targetYaw = yaw;
+		if (send && level != null && !level.isClientSide()) {
+			yawSyncs++;
+			level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
+		}
+	}
+
+	/** Counts ticks without a candidate; after 40 the head goes back to ahead. */
+	public void noCandidate() {
+		if (idle < 40 && ++idle == 40 && targetYaw != 0.0F) {
+			aimAt(0.0F);
+		}
+	}
+
+	public void sawCandidate() {
+		idle = 0;
+	}
+
+	/** Head straight ahead at once (switched off). */
+	public void resetHead() {
+		headYaw = prevHeadYaw = 0.0F;
+		if (targetYaw != 0.0F) aimAt(0.0F);
+		idle = 0;
+	}
+
+	/** Launcher capacity (2 / 4 / 2); the base holds a stack of 64 as in bread. */
+	@Override
+	public int getMaxStackSize() {
+		return getBlockState().getBlock() instanceof BreadApsLauncherBlock l ? l.capacity() : 64;
+	}
+
+	@Override
+	public int getContainerSize() {
+		return stacks.size();
+	}
+
+	@Override
+	public boolean isEmpty() {
+		return stacks.get(0).isEmpty();
+	}
+
+	@Override
+	protected Component getDefaultName() {
+		return Component.literal("APS");
+	}
+
+	@Override
+	protected AbstractContainerMenu createMenu(int id, Inventory inventory) {
+		return null;
+	}
+
+	@Override
+	protected NonNullList<ItemStack> getItems() {
+		return stacks;
+	}
+
+	@Override
+	protected void setItems(NonNullList<ItemStack> items) {
+		stacks = items;
+	}
+
+	/** Hoppers / commands changing the slot also update the look. */
+	@Override
+	public void setChanged() {
+		super.setChanged();
+		if (level != null && !level.isClientSide() && getBlockState().getBlock() instanceof BreadApsLauncherBlock l && getBlockState().hasProperty(l.roundsProperty())
+				&& getBlockState().getValue(l.roundsProperty()) != Math.max(0, Math.min(l.capacity(), rounds()))) {
+			syncLater();
+		}
+	}
+
+	@Override
+	public boolean canPlaceItem(int index, ItemStack stack) {
+		return !(getBlockState().getBlock() instanceof BreadApsLauncherBlock) || stack.is(MianbaosModernwarfareModItems.AP_SAMMO.get());
+	}
+
+	@Override
+	public int[] getSlotsForFace(Direction side) {
+		return SLOTS;
+	}
+
+	@Override
+	public boolean canPlaceItemThroughFace(int index, ItemStack stack, @Nullable Direction direction) {
+		return canPlaceItem(index, stack);
+	}
+
+	@Override
+	public boolean canTakeItemThroughFace(int index, ItemStack stack, Direction direction) {
+		return false;
+	}
+
+	public int rounds() {
+		ItemStack s = stacks.get(0);
+		return s.is(MianbaosModernwarfareModItems.AP_SAMMO.get()) ? s.getCount() : 0;
+	}
+
+	/**
+	 * BREAD-B2A-2: mirror the slot count into the launcher's "rounds" block state (appearance only). Flag 2: clients only,
+	 * no neighbour updates. Nothing reads the property for behaviour.
+	 */
+	public void syncRounds() {
+		if (level == null || level.isClientSide() || isRemoved() || level.getBlockEntity(worldPosition) != this) {
+			return;
+		}
+		BlockState state = level.getBlockState(worldPosition);
+		if (!(state.getBlock() instanceof BreadApsLauncherBlock launcher)) {
+			return;
+		}
+		net.minecraft.world.level.block.state.properties.IntegerProperty prop = launcher.roundsProperty();
+		if (!state.hasProperty(prop)) {
+			return;
+		}
+		int want = Math.max(0, Math.min(launcher.capacity(), rounds()));
+		if (state.getValue(prop) != want) {
+			level.setBlock(worldPosition, state.setValue(prop, want), 2);
+		}
+	}
+
+	/** Deferred sync: after a chunk load, or after someone else wrote a state with a stale count. */
+	private void syncLater() {
+		if (level instanceof net.minecraft.server.level.ServerLevel server) {
+			server.getServer().execute(this::syncRounds);
+		}
+	}
+
+	@Override
+	public void onLoad() {
+		super.onLoad();
+		syncLater();
+		// B2A-2: sand bases had no block entity before; one under a launcher is created now so the client can draw it
+		if (level instanceof net.minecraft.server.level.ServerLevel server && getBlockState().getBlock() instanceof BreadApsLauncherBlock) {
+			BlockPos below = worldPosition.below();
+			server.getServer().execute(() -> {
+				if (server.getBlockState(below).getBlock() instanceof BreadApsBaseBlock && server.isLoaded(below)
+						&& com.yourname.radaraddon.world.ExistingBlockEntities.get(server, below) == null && server.getBlockEntity(below) != null) {
+					server.sendBlockUpdated(below, server.getBlockState(below), server.getBlockState(below), 2);
+				}
+			});
+		}
+	}
+
+	@Override
+	@SuppressWarnings("deprecation")
+	public void setBlockState(BlockState state) {
+		super.setBlockState(state);
+		// a state written from an older copy (e.g. the auto switch-off after the last round) can carry a stale count
+		if (level != null && !level.isClientSide() && state.getBlock() instanceof BreadApsLauncherBlock launcher && state.hasProperty(launcher.roundsProperty())
+				&& state.getValue(launcher.roundsProperty()) != Math.max(0, Math.min(launcher.capacity(), rounds()))) {
+			syncLater();
+		}
+	}
+
+	public void addRounds(int n) {
+		ItemStack s = stacks.get(0);
+		if (s.isEmpty()) {
+			stacks.set(0, new ItemStack(MianbaosModernwarfareModItems.AP_SAMMO.get(), n));
+		} else if (s.is(MianbaosModernwarfareModItems.AP_SAMMO.get())) {
+			s.grow(n);
+		}
+		setChanged();
+		syncRounds();
+	}
+
+	public boolean spendRound() {
+		if (rounds() <= 0) {
+			return false;
+		}
+		stacks.get(0).shrink(1);
+		setChanged();
+		syncRounds();
+		return true;
+	}
+
+	public int cooldown() {
+		return cooldown;
+	}
+
+	public void setCooldown(int ticks) {
+		cooldown = ticks;
+		setChanged();
+	}
+
+	/** One tick off the cooldown; saved with the block entity whenever it is next saved (no setChanged per tick). */
+	public void tickCooldown() {
+		if (cooldown > 0) {
+			cooldown--;
+		}
+	}
+
+	public int signal() {
+		return signal;
+	}
+
+	public void setSignal(int s) {
+		if (s != signal) {
+			signal = s;
+			setChanged();
+		}
+	}
+}

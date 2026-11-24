@@ -1,0 +1,94 @@
+{
+  "variants": {
+    "facing=north,powered=false,rounds=0": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r0"
+    },
+    "facing=north,powered=false,rounds=1": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r1"
+    },
+    "facing=north,powered=false,rounds=2": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r2"
+    },
+    "facing=north,powered=true,rounds=0": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r0"
+    },
+    "facing=north,powered=true,rounds=1": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r1_on"
+    },
+    "facing=north,powered=true,rounds=2": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r2_on"
+    },
+    "facing=east,powered=false,rounds=0": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r0",
+      "y": 90
+    },
+    "facing=east,powered=false,rounds=1": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r1",
+      "y": 90
+    },
+    "facing=east,powered=false,rounds=2": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r2",
+      "y": 90
+    },
+    "facing=east,powered=true,rounds=0": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r0",
+      "y": 90
+    },
+    "facing=east,powered=true,rounds=1": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r1_on",
+      "y": 90
+    },
+    "facing=east,powered=true,rounds=2": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r2_on",
+      "y": 90
+    },
+    "facing=south,powered=false,rounds=0": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r0",
+      "y": 180
+    },
+    "facing=south,powered=false,rounds=1": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r1",
+      "y": 180
+    },
+    "facing=south,powered=false,rounds=2": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r2",
+      "y": 180
+    },
+    "facing=south,powered=true,rounds=0": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r0",
+      "y": 180
+    },
+    "facing=south,powered=true,rounds=1": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r1_on",
+      "y": 180
+    },
+    "facing=south,powered=true,rounds=2": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r2_on",
+      "y": 180
+    },
+    "facing=west,powered=false,rounds=0": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r0",
+      "y": 270
+    },
+    "facing=west,powered=false,rounds=1": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r1",
+      "y": 270
+    },
+    "facing=west,powered=false,rounds=2": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r2",
+      "y": 270
+    },
+    "facing=west,powered=true,rounds=0": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r0",
+      "y": 270
+    },
+    "facing=west,powered=true,rounds=1": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r1_on",
+      "y": 270
+    },
+    "facing=west,powered=true,rounds=2": {
+      "model": "radaraddon:block/bread_aps/t1_sand_r2_on",
+      "y": 270
+    }
+  }
+}

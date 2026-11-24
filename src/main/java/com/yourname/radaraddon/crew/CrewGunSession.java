@@ -44,4 +44,23 @@ final class CrewGunSession {
     boolean m1;
     /** Review 8.6 L2: optics reads in a row that disagree with {@link #m1} (a chunk loading / unloading must not reset it). */
     int m1Flip;
+    /**
+     * CREW-DES-1: the commander's designated point (world; null = none), when it began, who designated, the gunner (controller)
+     * then and his line (null: nobody at the sight), the ticks in a row the gun has been on it. Session-scoped (dropped with it).
+     */
+    @Nullable net.minecraft.world.phys.Vec3 designate;
+    long designatedAt;
+    @Nullable UUID designatedBy, designateGunner;
+    @Nullable double[] designateLine;
+    int designateHeld;
+    /** CREW-DES-1 (user 11-24 commander takeover): last tick's gunner kind (CrewGun.GUNNER_*) and whether someone was at the sight. */
+    int gunnerKind;
+    boolean ctlSeen;
+
+    void clearDesignate() {
+        designate = null;
+        designatedBy = designateGunner = null;
+        designateLine = null;
+        designateHeld = 0;
+    }
 }

@@ -1,0 +1,29 @@
+"""camtable.py <latest.log>: the CAMLOG STEP lines as a short table + jitter stats of the dense (T) lines."""
+import re, sys, math
+L = [l for l in open(sys.argv[1], encoding='utf-8', errors='replace') if 'CAMLOG' in l]
+def g(l, k):
+    m = re.search(r'\b' + re.escape(k) + r'=([^ |]+(?: [^ |=]+)*?)(?= \w+=| \||$)', l)
+    return m.group(1).strip() if m else '?'
+def vec(s):
+    m = re.match(r'\(([-\d.]+),([-\d.]+),([-\d.]+)\)', s or '')
+    return tuple(map(float, m.groups())) if m else None
+print('%-14s %4s %-5s %-5s %-6s %-24s %-24s %6s %6s %6s %-24s %-24s %5s %5s' % ('step', 'r', 'gcam', 'own', 'third', 'mainCam', 'pivot', 'dist', 'aimOff', 'headRay', 'thirdAim', 'impact/barrelPt', 'brl^lk', 'vyaw'))
+for l in L:
+    m = re.search(r'CAMLOG (\w+) r=(\d+) STEP (\S+)', l)
+    if not m: continue
+    imp = g(l, 'impact'); bp = g(l, 'barrelPoint')
+    print('%-14s %4s %-5s %-5s %-6s %-24s %-24s %6s %6s %6s %-24s %-24s %5s %5s' % (m.group(3), m.group(2), g(l, 'gunnerCam.active'), g(l, 'canOwn'), g(l, 'third'),
+          g(l, 'mainCam'), g(l, 'pivot'), g(l, 'dist'), g(l, 'aimOffDeg'), g(l, 'headOffCentreRay'), g(l, 'thirdAim'), imp + ('/' + bp if bp not in ('n/a', '?') else ''), g(l, 'barrelVsLookDeg'),
+          '%.0f' % (float(g(l, 'yaw')) - float(g(l, 'hullYaw'))) if g(l, 'hullYaw') not in ('NaN', '?') else '-'))
+    print('   eye=%s camType=%s vehicle=%s status=%s sight=%s' % (g(l, 'eye'), g(l, 'camType'), g(l, 'vehicle'), g(l, 'status'), g(l, 'sight')))
+for name, lo, hi in (('hullturn', 300, 341), ('hullmove', 360, 401), ('front', 433, 460), ('switch', 476, 510)):
+    rows = []
+    for l in L:
+        m = re.search(r'CAMLOG \w+ r=(\d+) T', l)
+        if m and lo <= int(m.group(1)) <= hi: rows.append((int(m.group(1)), vec(g(l, 'mainCam')), vec(g(l, 'pivot')), vec(g(l, 'eye')), float(g(l, 'camJump')), g(l, 'gunnerCam.active')))
+    if not rows: continue
+    j = [r[4] for r in rows[1:]]
+    # camera-to-eye distance (how far the camera trails the vehicle) and per-sample steps
+    lag = [math.dist(r[1], r[3]) for r in rows if r[1] and r[3]]
+    print('%s: %d samples, cam step mean %.3f max %.3f (r of max %d), cam-eye dist %.2f..%.2f, gcam active %s' % (name, len(rows), sum(j) / max(1, len(j)), max(j or [0]),
+          rows[1 + j.index(max(j))][0] if j else -1, min(lag or [0]), max(lag or [0]), sorted(set(r[5] for r in rows))))

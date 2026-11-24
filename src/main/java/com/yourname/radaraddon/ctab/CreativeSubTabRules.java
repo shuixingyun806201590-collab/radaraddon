@@ -59,6 +59,7 @@ public final class CreativeSubTabRules {
 				"smokelauncherammo");
 		explicit(CreativeSubTab.VEHICLES, "jumppad");
 		explicit(CreativeSubTab.INFANTRY, "weaponbox", "weaponboxlong", "c_4cutter", "dianzuan");
+		explicit(CreativeSubTab.ARMOR, "portable_aps"); // BREAD-B2A: vehicle / infantry protection with the other APS
 		explicit(CreativeSubTab.DECOR, "ds_figurine", "redstoneair", "victory_day_mark");
 
 		// Priority words (part of the explicit table, checked before the category rules below).
@@ -105,7 +106,8 @@ public final class CreativeSubTabRules {
 		section(CreativeSubTab.MISSILES, "rocket", "rocket");
 		section(CreativeSubTab.MISSILES, "naval", "torpedo", "$mine", "#mine", "airmine", "mine_");
 		section(CreativeSubTab.MISSILES, "part", "ordinance", "warhead", "thruster", "fuel_tank", "_update", "canister");
-		section(CreativeSubTab.MISSILES, "shell", "shell", "ammo", "_shot", "charge", "caisson", "#tnt", "detonat", "c4_", "frag");
+		section(CreativeSubTab.MISSILES, "shell", "shell", "ammo", "_shot", "charge", "caisson", "#tnt", "detonat", "c4_", "frag",
+				"apfsds"); // TKG-1 tank round
 		section(CreativeSubTab.MISSILES, "missile", "missile", "^aim", "#kh", "#agm", "^patriot", "^s400", "^sm6", "^spike",
 				"^rim", "^rgm", "^r37", "^p15", "^p800", "vikhr", "^ld", "searam", "sparrow", "^s25");
 		section(CreativeSubTab.LAUNCHERS, "vls", "#vls", "#cell");

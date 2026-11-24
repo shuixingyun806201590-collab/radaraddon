@@ -1,0 +1,134 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.bread.hardkill.BreadApsBlockEntity;
+import com.yourname.radaraddon.bread.hardkill.BreadApsLauncherBlock;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * BREAD-B2A-2 old-save check (-Dapssave.phase=write|read). write runs on the B2A code (no "rounds" property): six launchers
+ * with known rounds / power. read runs on the new code against the same save: slot, power kept; "rounds" equals the slot.
+ * Uses only API both versions have ("rounds" is looked up by name). Log apssave-test.log. Test-only file.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class ApsSaveTest {
+	private static final String PHASE = System.getProperty("apssave.phase", "");
+	private static final int Y = -60;
+	private static PrintWriter log;
+	private static int pass, fail, step;
+	private static long start = -1, due;
+	private static boolean finished;
+	private static final int[] ROUNDS = {0, 2, 1, 4, 2, 1};
+	private static final boolean[] POWER = {false, true, true, false, true, false};
+
+	private ApsSaveTest() {}
+
+	private static synchronized void say(String s) {
+		try {
+			if (log == null) log = new PrintWriter(Files.newBufferedWriter(Path.of("apssave-" + PHASE + ".log")));
+			log.println(s);
+			log.flush();
+		} catch (Exception ignored) {
+		}
+		RadarAddonMod.LOGGER.info("[APSSAVE {}] {}", PHASE, s);
+	}
+
+	private static Block launcher(int i) {
+		return switch (i) {
+			case 0 -> MianbaosModernwarfareModBlocks.APS_TYPE_1_GREEN.get();
+			case 1 -> MianbaosModernwarfareModBlocks.APS_TYPE_1_SAND.get();
+			case 2 -> MianbaosModernwarfareModBlocks.APS_TYPE_2_GREEN.get();
+			case 3 -> MianbaosModernwarfareModBlocks.APS_TYPE_2_SAND.get();
+			case 4 -> MianbaosModernwarfareModBlocks.APS_TYPE_3_GREEN.get();
+			default -> MianbaosModernwarfareModBlocks.APS_TYPE_3_SAND.get();
+		};
+	}
+
+	private static int prop(BlockState s, String name) {
+		for (Property<?> p : s.getProperties()) if (p.getName().equals(name)) return (Integer) s.getValue(p);
+		return -1;
+	}
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		if (PHASE.isEmpty() || finished || e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (start < 0) {
+			if (mc.screen != null && mc.level == null) {
+				for (GuiEventListener g : mc.screen.children()) if (g instanceof Button b) {
+					String t = b.getMessage().getString();
+					if (t.contains("Know What") || t.contains("Proceed") || t.equals("Yes")) { b.onPress(); return; }
+				}
+			}
+			if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) return;
+			start = System.currentTimeMillis() + 5000;
+			return;
+		}
+		if (System.currentTimeMillis() < start) return;
+		ServerLevel l = mc.getSingleplayerServer().overworld();
+		if (step == 0) mc.getSingleplayerServer().submit(() -> {
+			for (int i = 0; i < 6; i++) {
+				BlockPos top = new BlockPos(20 + i * 3, Y + 1, 20);
+				if (PHASE.equals("write")) {
+					l.setBlock(top.below(), (i % 2 == 0 ? MianbaosModernwarfareModBlocks.APS_BASIC_GREEN : MianbaosModernwarfareModBlocks.APS_BASIC_SAND).get().defaultBlockState(), 3);
+					l.setBlock(top, launcher(i).defaultBlockState().setValue(BreadApsLauncherBlock.FACING, Direction.SOUTH), 3);
+					if (ROUNDS[i] > 0) ((BreadApsBlockEntity) l.getBlockEntity(top)).addRounds(ROUNDS[i]);
+					l.setBlock(top, l.getBlockState(top).setValue(BreadApsLauncherBlock.POWERED, POWER[i]), 3);
+					say("wrote " + top.toShortString() + " " + l.getBlockState(top) + " slot " + ROUNDS[i]);
+				} else {
+					BlockState s = l.getBlockState(top);
+					int slot = l.getBlockEntity(top) instanceof BreadApsBlockEntity be ? be.rounds() : -1;
+					// B2A-2 r4: a B2A save has no aps_fe, so a launcher saved as on may already have been switched off by its first standby
+					// charge before this check; the power state is checked in the second step instead
+					boolean ok = s.getBlock() == launcher(i) && slot == ROUNDS[i] && prop(s, "rounds") == ROUNDS[i];
+					if (ok) pass++; else fail++;
+					say((ok ? "PASS " : "FAIL ") + "read " + top.toShortString() + " " + s + " slot " + slot + " (want slot " + ROUNDS[i] + ", rounds " + ROUNDS[i] + "; saved powered " + POWER[i] + ")");
+				}
+			}
+		}).join();
+		if (PHASE.equals("read") && step == 0) {
+			step = 1;
+			start = System.currentTimeMillis() + 3000; // > 20 ticks: every APS has passed a standby point
+			return;
+		}
+		if (PHASE.equals("read") && step == 1) {
+			mc.getSingleplayerServer().submit(() -> {
+				for (int i = 0; i < 6; i++) {
+					BlockPos top = new BlockPos(20 + i * 3, Y + 1, 20);
+					BlockState s = l.getBlockState(top);
+					int slot = l.getBlockEntity(top) instanceof BreadApsBlockEntity be ? be.rounds() : -1;
+					boolean ok = !s.getValue(BreadApsLauncherBlock.POWERED) && slot == ROUNDS[i];
+					if (ok) pass++; else fail++;
+					say((ok ? "PASS " : "FAIL ") + "no aps_fe (B2A save): after a standby point " + top.toShortString() + " powered " + s.getValue(BreadApsLauncherBlock.POWERED) + ", slot " + slot + " (want off, " + ROUNDS[i] + ")");
+				}
+			}).join();
+		}
+		say("APSSAVE_" + PHASE.toUpperCase() + " done: " + pass + " pass, " + fail + " fail");
+		finished = true;
+		due = System.currentTimeMillis() + 1500;
+	}
+
+	@SubscribeEvent
+	public static void onEnd(TickEvent.ClientTickEvent e) {
+		if (!PHASE.isEmpty() && finished && due > 0 && e.phase == TickEvent.Phase.END && System.currentTimeMillis() > due) {
+			due = 0;
+			Minecraft.getInstance().stop();
+		}
+	}
+}

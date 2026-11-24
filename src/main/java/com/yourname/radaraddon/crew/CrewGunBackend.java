@@ -78,6 +78,16 @@ public interface CrewGunBackend {
     /** Fire if laid, loaded and steady; true = a round left the barrel. */
     boolean fire(ServerLevel level, Object ship, long tick);
 
+    /** CREW-DES-1: the gun's laying error now (deg; the fire control's own); NaN when unknown. Read-only. */
+    default double aimErrorDeg(ServerLevel level, Object ship) {
+        return Double.NaN;
+    }
+
+    /** CREW-DES-1 (LOADER-OPEN-1): an autoloader's loading window holds the elevation now (only the traverse follows). Read-only. */
+    default boolean pitchHeld(ServerLevel level, Object ship) {
+        return false;
+    }
+
     /** The next round loaded is HE (true) or AP. */
     void he(ServerLevel level, Object ship, boolean he);
 

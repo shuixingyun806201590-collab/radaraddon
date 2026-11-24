@@ -142,6 +142,27 @@ public final class DhGroundMeshColours {
 		return 0.5 + 0.5 * Math.max(0, Math.min(1, dot / SUN_Y));
 	}
 
+	/** Near land's colour varied by world place (x, z, blocks): the same at a place in every tile and tier that has it. */
+	static int varied(int rgb, int kind, DhGroundLook look, double x, double z) {
+		double n = DhGroundMeshMath.noise(x, z, 12);
+		// three steps of light, 92 / 100 / 108 per cent
+		int step = n < -0.33 ? 92 : n > 0.33 ? 108 : 100;
+		rgb = DhGroundLook.scale(rgb, step);
+		double hue = DhGroundMeshMath.noise(x + 311, z - 173, 40);
+		int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255;
+		// a touch toward yellow (dry) or blue-green (lush), a few per cent
+		if (hue > 0.3) {
+			r = Math.min(255, r + 10);
+			g = Math.min(255, g + 6);
+		} else if (hue < -0.3) {
+			g = Math.min(255, g + 4);
+			b = Math.min(255, b + 8);
+		}
+		rgb = r << 16 | g << 8 | b;
+		if (kind == DhGroundColours.GROUND && look.lift > 0 && DhGroundMeshMath.noise(x - 59, z + 97, 24) > 0.15) rgb = DhGroundLook.scale(rgb, 72);
+		return rgb;
+	}
+
 	static void put(DhGroundTile t, Registry<Biome> biomes, Map<Integer, DhGroundLook> looks, boolean sharp, java.util.function.LongPredicate had) {
 		int size = size();
 		// (made anew when slots were switched: the texture's side is another then)
@@ -232,6 +253,9 @@ public final class DhGroundMeshColours {
 				// (rgb AREA_GROUND whenever it is still the ground's by place, the world's open water there too (46d: null look, NPE))
 				rgb = area(rgb, rgb == AREA_GROUND ? look : null, art, art && look.lift > 0 && truth == 0 && (kind == DhGroundColours.SNOW || kind == DhGroundColours.GROUND && "SNOW".equals(look.material)),
 					art && kind < DhGroundColours.WATER, kind == DhGroundColours.GROUND && look.lift > 0, kind == DhGroundColours.SNOW || "SNOW".equals(look.material), wx0 + si * sample, wz0 + sj * sample, sample);
+				// (PL-025 §8 ⑧ (integrate 9865a4e4d), without meshArt only: the three finest tiers' land varied by place; meshArt has
+				// its own (DhGroundPalette.varied, in area() above))
+				if (!art && t.tier <= 2 && kind < DhGroundColours.WATER) rgb = varied(rgb, kind, look, wx0 + (si + 0.5) * sample, wz0 + (sj + 0.5) * sample);
 				// (NativeImage is ABGR. The ground's alpha: its baked hill shade, PL-025 §8 ⑦; the water's alpha: what the server
 				// called it, land 255, water 0, for /radar_farmesh debug 3 only)
 				int shade = (int) Math.round(255 * shade(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB));

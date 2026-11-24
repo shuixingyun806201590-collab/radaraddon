@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/portable_aps"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/portable_aps",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/portable_aps",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/portable_aps",
+      "y": 270
+    }
+  }
+}

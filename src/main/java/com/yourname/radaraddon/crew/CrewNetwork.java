@@ -19,11 +19,13 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * 16 / 32 / 64 (shot known / shot HE / lead on); 5 = {@link CrewLaseResultPacket} (S2C, the M1 rangefinder's reading).
  * Protocol 5 (user 11-19, "第三人称也支持开炮"): {@link CrewGunPacket}'s flags gain bit 5 = third-person laying (the server lays
  * for the range along the line, as P3's mouse aim, even with an M1 sight).
- * Next free message id: 6.
+ * Protocol 6 (CREW-DES-1, user 11-24 GHPC-style commander designation): 6 = {@link CrewDesignatePacket} (C2S, appended last);
+ * {@link CrewGunStatusPacket} gains the designated point at its end (flag + x, y, z). Both sides must run the same jar.
+ * Next free message id: 7.
  * Changing a packet's fields / ids / meaning on either side raises the protocol. Top-level.
  */
 public final class CrewNetwork {
-    private static final String PROTOCOL = "5";
+    private static final String PROTOCOL = "6";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "crew"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private static boolean ready;
@@ -45,6 +47,8 @@ public final class CrewNetwork {
                 CrewGunZeroPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(5, CrewLaseResultPacket.class, CrewLaseResultPacket::encode, CrewLaseResultPacket::decode,
                 CrewLaseResultPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(6, CrewDesignatePacket.class, CrewDesignatePacket::encode, CrewDesignatePacket::decode,
+                CrewDesignatePacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
 
     public static void sendToServer(Object pkt) {

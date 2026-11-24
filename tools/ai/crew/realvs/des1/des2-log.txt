@@ -1,0 +1,5 @@
+[24Nov2026 13:08:28.402] [Render thread/INFO] [radaraddon/]: [CREW] designate sent 505 -47 91
+[24Nov2026 13:08:28.403] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: designate set by Tester at 504.8 -46.9 91.4 (493 blocks)
+[24Nov2026 13:08:31.261] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: designate done (58 ticks, error 0.00 deg)
+[24Nov2026 13:08:32.637] [Render thread/INFO] [radaraddon/]: [CREW] designate sent 505 -47 91
+[24Nov2026 13:08:32.638] [Server thread/INFO] [radaraddon/]: [CREW] gun ship 3: designate refused for Tester (reason 3, role 2, state 6, owner 3)

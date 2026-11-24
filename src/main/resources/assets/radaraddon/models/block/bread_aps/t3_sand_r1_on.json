@@ -1,0 +1,12 @@
+{
+  "parent": "radaraddon:custom/aps_san_xing__fa_qi_dong_sha_se_",
+  "textures": {
+    "0": "radaraddon:block/apssan_xing_qi_dong_sha_se_",
+    "1": "radaraddon:block/apssan_xing_qi_dong_sha_se_",
+    "2": "radaraddon:block/apssan_xing_qi_dong_sha_se_",
+    "3": "radaraddon:block/apssan_xing_qi_dong_sha_se_",
+    "all": "radaraddon:block/apssan_xing_qi_dong_sha_se_",
+    "particle": "radaraddon:block/apssan_xing_qi_dong_sha_se_"
+  },
+  "render_type": "cutout"
+}

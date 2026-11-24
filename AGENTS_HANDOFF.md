@@ -9,12 +9,8 @@
 - GPT：[吊舱](docs/ai/tasks/2026-11-05-heli-ircm-int.md)/[六发舱](docs/ai/tasks/2026-11-05-model-fit.md)/[特殊弹+FOX2](docs/ai/tasks/2026-11-05-special-bombs-ir.md)/[航弹](docs/ai/tasks/2026-11-05-bomb-fx.md)已合
 - ACM / GPT：[红方不开火/配对选拔](docs/ai/tasks/2026-10-19-acm-training-fairness.md)，aba1e49e已推；31/83/159项等回归通过；只推GitHub，未部署，实机待验。
 - 整合包 / 本会话：三包 SHA `6BA05597…` 59645231 @`9867662c`。合入 Claude ACM `9e499e21`（`/radar_acm` 默认关）、GPT 尾烟 `860fe238`、GPT Oniks VLS `c6478765`；保留 FOX/地形/转弯掉速。seal 过。须双端全退再进。运行待验。专用服未同步。
-- 红外/光电 / Opus：[IR-R1](docs/ai/tasks/2026-10-19-ir-seeker-reset.md)+[R2](docs/ai/tasks/2026-10-19-ir-seeker-r2.md)+[EO-R1](docs/ai/tasks/2026-10-19-eo-reset.md) 待审；旧码 `archive/pre-ir-eo-reset-20261019`。
 - 整合 / Claude：待修[CITY-4](docs/ai/tasks/2026-11-02-city4-dense-harbour.md)M1/M2；[归档](docs/ai/archive/2026-11-02-handoff-archive.md)。
 - 地面 AI / Claude（session_01AcTM7NdPzJfnZQHKZMHdDT）：GV-21、[CZ-G](docs/ai/tasks/2026-11-15-czg-contest-ground.md) 已合，实机待验。[GV-RG](docs/ai/tasks/2026-11-17-gvrg-real-game-tanks.md) 容器真游戏测 AI 坦克 `feat/gvrg-real-game`：S0 已验；等用户 libs / TAOV 链 jar 与建城会话测试图。
-- 已合待验：[EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机BOOM-1–3/KD-1/[LIFT](docs/ai/tasks/2026-11-03-crane-lift.md)、CITY-6–15+RD-7（ext13、event1）；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md) RIG-0–9+P、[PL-015](docs/ai/plans/PL-015-gantry-crane-20261105.md)龙门吊GAN-1/2/4
-- RADIO/Claude：R6/RW/BP-1已合(radionet4)；CBU-AT/[GA-8b](docs/ai/tasks/2026-11-06-ga8b-cbu-release-lag.md)/[CL-OWN](docs/ai/tasks/2026-11-06-cl-own-cluster-carrier.md)已合
-- [PL-016](docs/ai/plans/PL-016-city-siege-20261106.md)S2-5(S5坦克接线)/[S8](docs/ai/tasks/2026-11-06-soldier1-siege-infantry.md)、[PERF-PHYS](docs/ai/tasks/2026-11-06-perf-ship-phys.md)已合;城防视线射线只读已加载区块(spark qShWKCxNww)
 - 伞降 / 吊机会话（session_01AcTM7PBK7ujiyuffYrC6zX，owner：parachute/*、rappel/*、client/Parachute*·StaticLine*·T5Pack*）：PC-1–7（[PC-5](docs/ai/tasks/2026-11-12-pc5-drag-chute.md) 减速伞 r7、PC-6 T-5、[PC-7 NPC 伞降](docs/ai/tasks/2026-11-17-pc7-npc-parachute.md)）、RP-1 绳降 r3、[BOOM-LEN](docs/ai/tasks/2026-11-12-boom-len.md) 已合；PC-7 VS 机身上待验。
 - CVBG / Opus（session_01AcTM7N5CF8tNpLYrLo5bzp）：[RAIL-1](docs/ai/tasks/2026-11-12-cvbg-rail1-slide-rail.md)已合，实机验收11–16待验；[RAIL-2](docs/ai/tasks/2026-11-15-cvbg-rail2-slope.md)（`feat/cvbg-p1-rail2`）过审待合，容器真游戏20/20，实机11–15余项见卡§6.3。P3-1待排期。
 - 光影 / Fable（SHD-2）：[BSL 精进](docs/ai/tasks/2026-11-14-shd2-bsl-polish.md) `feat/shd2-bsl-polish`：第一批已合 integrate；第二批（标记与屏幕 BSL 下自发光）、第三批（全亮烟吃环境光）、第四批（墙屏嵌套渲染诊断日志 `[SHD2-NESTED]`，修复方案在卡 5.6）已推待审。离线替身+变异过，未编译，实机待验。
@@ -24,6 +20,8 @@
 - LIMB-IK2/Claude(session_01AcTM7SGcCL7iRyVM2SJnE9)：[卡](docs/ai/tasks/2026-11-23-limb-ik2-p0.md)掉帧+P0+P1/P2已推；L爬行偶卡；owner limb/*
 - ZONE-1/Claude（session_01AcTM7Q1pPZt42TiAFSQSZb）：[卡](docs/ai/tasks/2026-11-23-zone1-single-zone.md) v3 已推，未编译，运行待验；owner `campaign/CampaignSingleZone`·`CampaignZone*`；共享：区数判断、RadarAddonMod 注册配置
 - SHIPFPS-1/Claude(session_01AcTM7PRsURAnr8n1xqoDeA)：[卡](docs/ai/tasks/2026-11-23-shipfps1-many-ships.md) 船区块剔面，容器20船87.5→71.9ms，运行待验；owner client/embeddium/ShipFaceCull
+- TKG-1/Claude(session_01AcTM7Q6MFsMCnkZaELm8Ec)：[PL-032](docs/ai/plans/PL-032-tank-cannon-unitary-20261124.md) 坦克炮首发已合，未编译；owner tankgun/*
+- TERR-2：[卡](docs/ai/tasks/2026-11-24-terr2-continent-guide.md)§6 已验待审
 - TERR-1/Claude(session_01AcTM7QrBjxURtU7gYipebz)：`feat/terr1-zone-terrain` 离线过，未合；owner worldgen/zone/*、radaraddon_packs/zone_terrain；共享新 AT+build.gradle 1 行
 - 机械肢 / Claude 履带会话（session_01VW7xkLwPrwWmSVYrcC7vs3）：LIMB-1–14（含新核心 PL-026、触手、控制站/头盔、爬行、14b/14c）已合 integrate，未审，实机待验；limb_drive 协议 7；owner limb/* 与 `vs2/VsFootInducer`；共享只加 `CranePartRenderer`（改时顺手给炮塔测试台补替身）、`CraneRigServo.revert`、`vsr/ShipChunkGrowthResend`。
 - CREW/Opus（session_01AcTM7PVjPjDZbNL42FkLrE）：P1–P3、P3S、P3T A+B、座椅/下车/攀爬修复、炮塔视点、[PL-027](docs/ai/plans/PL-027-crew-autoloader-loader-20261118.md) L1 自动装弹机已合（实机待验）；L2 装填手取消（用户 11-19）；改 crew/* 须 CREW 同意；端口与殉爆统计归 TURRET，转盘归 CREW。
@@ -38,7 +36,10 @@
 - ROT-1/2b 转管炮 / Claude（session_01AcTM7RjSDSZTMqMEwsj7fz）：[ROT-2b](docs/ai/tasks/2026-11-17-rot2b-giant-rotary-impl.md) 巨型转管炮与 ROT-1 模型 11-19 已合（用户“现在就合线”，未审、未 Gradle；音效取自他游戏，用户自担风险）；共享只追加 RadarAddonMod 一行、lang、pickaxe、mixins 一项、MountReload 4 行、TAOV 名单一项、sounds.json。
 - PA-5/Claude：[卡](docs/ai/tasks/2026-11-23-pa5-transport-para-cas.md)已推待合
 - VAPOR/Claude：[卡](docs/ai/tasks/2026-11-23-vapor2-sheet-vortex-look.md) `feat/vapor-1` 实机待验；owner client/vapor/*
+- B2A/Opus：[卡](docs/ai/tasks/2026-11-24-bread-b2a-rpg-aps.md) `feat/bread-b2a-aps`含RPG,待合;bread_mw升3
+- CREW-CAM-R/DES-1/Claude(session_01AcTM7PWoeDf9NSX9Viaqtx)：[CAM-R](docs/ai/tasks/2026-11-24-crew-cam-reticle.md) 已合 integrate@2012bf01；[DES-1](docs/ai/tasks/2026-11-24-crew-cmd-designate.md) `feat/crew-cmd-designate` 待合，crew 协议 6（双端同 jar），容器已验，实机待验
 - LOADER-OPEN-1/Opus(session_01AcTM7PqN6yE5H3AJw9p3Lq)：[卡](docs/ai/tasks/2026-11-23-loader-open-1.md) `feat/loader-open-1`；文件见卡头+CrewAmmoPort、ScopeTaovBridge(+Inner,只追加)、ai/ground GroundTurretMount 1 处、新 CrewLoad*
+- PL-032/Fable：[坦克炮](docs/ai/plans/PL-032-tank-cannon-unitary-20261124.md)待拍板
 
 ## 发布
 - 0.1.6.7 待 Grok 从 `release/0.1.6.7-20261123` 出包：dh_ground 协议 2 双端同 jar；新配置 radaraddon-limb/-zone/-vsr-client.toml；含未编译项（ZONE-1、PA-5、触手等），编译错误报整合会话。

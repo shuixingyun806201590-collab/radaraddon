@@ -169,11 +169,58 @@ public final class CrewSightRules {
      * screen and the screen centre (the aim) passes over it to the horizon.
      */
     public static double[] gunnerCam(double[] pivot, double[] look, double dist) {
-        return new double[]{pivot[0] - look[0] * dist, pivot[1] - look[1] * dist + GUNNER_CAM_RISE * dist, pivot[2] - look[2] * dist};
+        return orbitCam(pivot, look, dist, GUNNER_CAM_RISE);
     }
 
-    /** The camera's rise over the orbit line, as a share of the distance (the tank drawn ~1/5 of the height below the centre). */
-    public static final double GUNNER_CAM_RISE = 0.2;
+    // ------------------------------------------------------------------ user 11-24 (third person per seat, "车长可以这样，炮手和
+    // 驾驶员也能拥有一个比较固定的视野"): commander = free orbit; gunner = locked to the turret (behind / above it, lower and
+    // nearer than the commander's), the mouse only gives the wanted direction; driver and every other seat = fixed on the hull at
+    // the seat's hatch, looking forward, the head free within +-60 / +-30 deg and coming back when the mouse rests
+
+    public static final int CAM_ORBIT = 0, CAM_TURRET = 1, CAM_HULL = 2;
+
+    /** The third-person camera for a seat role ({@link CrewSeatAssign} ROLE_*). */
+    public static int seatCam(int role) {
+        return role == CrewSeatAssign.ROLE_COMMANDER ? CAM_ORBIT : role == CrewSeatAssign.ROLE_GUNNER ? CAM_TURRET : CAM_HULL;
+    }
+
+    /** Turret camera: its distance as a share of the commander's default, its rise (share of the distance), the pivot over the roof. */
+    public static final double TURRET_CAM_SHARE = 0.55, TURRET_CAM_RISE = 0.22, TURRET_PIVOT_UP = 0.4;
+    /** Hull camera: the hatch's height over the hull top (blocks); the head's turn limits (deg); rest before it comes back (s); its spring (s). */
+    public static final double HATCH_UP = 0.35, HEAD_YAW = 60, HEAD_PITCH = 30, HEAD_IDLE = 0.6, HEAD_TAU = 0.25;
+
+    /** An angle in degrees wrapped to -180..180. */
+    public static double wrap180(double a) {
+        if (!Double.isFinite(a)) return 0;
+        double r = a % 360;
+        if (r >= 180) r -= 360;
+        if (r < -180) r += 360;
+        return r;
+    }
+
+    /** The head's turn from the hull: {@code off} (deg, wrapped) held to +-{@code lim}. */
+    public static double headClamp(double off, double lim) {
+        double o = wrap180(off);
+        return Math.max(-lim, Math.min(lim, o));
+    }
+
+    /** The head's turn after {@code dt} s with the mouse resting {@code idle} s: unchanged before {@link #HEAD_IDLE}, then back towards 0. */
+    public static double headReturn(double off, double idle, double dt) {
+        if (!Double.isFinite(off)) return 0;
+        if (!(idle >= HEAD_IDLE)) return off;
+        return follow(off, 0, dt, HEAD_TAU);
+    }
+
+    /** {@link #gunnerCam} with its own rise (share of the distance). */
+    public static double[] orbitCam(double[] pivot, double[] look, double dist, double rise) {
+        return new double[]{pivot[0] - look[0] * dist, pivot[1] - look[1] * dist + rise * dist, pivot[2] - look[2] * dist};
+    }
+
+    /**
+     * The camera's rise over the orbit line, as a share of the distance. User 11-24 (answer to card 8.2: "车在画面里压低，约画面下方
+     * 1/3，前方视野更大，接近战雷"): 0.35 - at the default 70 deg FOV the pivot sits ~3/4 down the screen (0.2 put it at ~0.64).
+     */
+    public static final double GUNNER_CAM_RISE = 0.35;
 
     /** How far from the pivot the camera stays (along the line to it, {@code dist} long) when that line meets something {@code hit} out (NaN: clear). */
     public static double gunnerPullIn(double dist, double hit) {
@@ -219,6 +266,53 @@ public final class CrewSightRules {
     }
 
     public static final double NEAR_AIM = 6;
+
+    // ------------------------------------------------------------------ user 11-24: War Thunder's two marks in third person -
+    // a fixed centre cross (where we want to hit) and a ring where the barrel really goes (moves with the gun)
+
+    /** Status age (client ticks) that turns third-person control on, and how long it holds once on (a lagging server). */
+    public static final long THIRD_FRESH = 20, THIRD_HOLD = 100;
+
+    /** User 11-24: the gun status is fresh enough for third-person control - {@link #THIRD_FRESH} to start, {@link #THIRD_HOLD} to stay. */
+    public static boolean thirdFresh(long ageTicks, boolean on) {
+        return ageTicks <= (on ? THIRD_HOLD : THIRD_FRESH);           // negative: the server's time sync set the clock back - fresh
+    }
+
+    /**
+     * User 11-24 (third person: "未对准不用文字说明，两个圈没重合一看就知道"): a reason worth a word on the bottom line - not
+     * none, laying (the two marks show it) or reloading / autoloading (the centre circle shows it).
+     */
+    public static boolean thirdReasonShown(int reason) {
+        return reason != CrewGunRules.R_NONE && reason != CrewGunRules.R_LAYING && reason != CrewGunRules.R_RELOADING
+                && reason != CrewGunRules.R_AUTOLOAD;
+    }
+
+    /** The barrel ring counts as on the centre cross within this many GUI px. */
+    public static final double MARK_ON_PX = 2.5;
+
+    /** The barrel ring (screen {@code px, py}) sits on the centre cross ({@code cx, cy}): the gun is on the wanted point. */
+    public static boolean markOn(double px, double py, double cx, double cy) {
+        return Double.isFinite(px) && Double.isFinite(py) && Math.hypot(px - cx, py - cy) <= MARK_ON_PX;
+    }
+
+    /**
+     * Where to draw the barrel ring: on screen {@code {x, y, 0}}; off screen or behind the camera ({@code depth <= 0}) pinned to the
+     * screen's edge ({@code margin} in) on the line from the centre towards it, {@code {x, y, 1}} (an edge caret). Behind the camera
+     * the caller passes the point mirrored in front of it (same side), so x, y already point the right way; straight behind
+     * goes under the reticle. Null for non-finite input.
+     */
+    public static double[] markEdge(double x, double y, double depth, int w, int h, double margin) {
+        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(depth)) return null;
+        double cx = w / 2.0, cy = h / 2.0;
+        boolean behind = depth <= 1e-3;
+        if (!behind && x >= margin && y >= margin && x <= w - margin && y <= h - margin) return new double[]{x, y, 0};
+        double dx = x - cx, dy = y - cy;
+        if (behind && Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) dy = 1;   // straight behind: under the reticle
+        double hx = cx - margin, hy = cy - margin;
+        double k = Math.min(Math.abs(dx) > 1e-9 ? hx / Math.abs(dx) : Double.POSITIVE_INFINITY, Math.abs(dy) > 1e-9 ? hy / Math.abs(dy) : Double.POSITIVE_INFINITY);
+        if (!Double.isFinite(k)) return null;
+        return new double[]{cx + dx * k, cy + dy * k, 1};
+    }
 
     /**
      * User 11-19 ("炮弹没有命中黄色的圈，打高了"): the fire control's ballistics {muzzle b/t, gravity, drag, quadratic 0/1} -

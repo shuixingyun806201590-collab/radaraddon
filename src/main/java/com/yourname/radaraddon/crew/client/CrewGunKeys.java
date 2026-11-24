@@ -38,6 +38,10 @@ public final class CrewGunKeys {
     public static final KeyMapping LAST_RETURN = new KeyMapping("key.radaraddon.scope_m1_last_return", InputConstants.Type.KEYSYM,
             InputConstants.UNKNOWN.getValue(), "key.categories.radaraddon");
 
+    /** CREW-DES-1 (card 3): the commander designates what he looks at for the gun (default G; commander's seat only). */
+    public static final KeyMapping DESIGNATE = new KeyMapping("key.radaraddon.crew_designate", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G,
+            "key.categories.radaraddon");
+
     @SubscribeEvent
     public static void register(RegisterKeyMappingsEvent e) {
         e.register(VIEW);
@@ -46,5 +50,6 @@ public final class CrewGunKeys {
         e.register(LASE);
         e.register(THERMAL);
         e.register(LAST_RETURN);
+        e.register(DESIGNATE);
     }
 }

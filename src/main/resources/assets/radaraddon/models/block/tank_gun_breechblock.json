@@ -1,0 +1,80 @@
+{
+  "credit": "TKG-1 M256-style breech, own geometry; texture cut 1:1 from CBC: Modern Warfare's steel medium breech (CC BY-NC-SA, see textures/block/tank_gun/cbcms/ATTRIBUTION.md)",
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "mb": "radaraddon:block/tank_gun/tank_gun_breech",
+    "particle": "radaraddon:block/tank_gun/tank_gun_breech"
+  },
+  "elements": [
+    {
+      "name": "wedge",
+      "from": [
+        4.1,
+        12,
+        1
+      ],
+      "to": [
+        11.9,
+        14,
+        12
+      ],
+      "faces": {
+        "north": {
+          "texture": "#mb",
+          "uv": [
+            4.9375,
+            0.875,
+            5.4375,
+            1.0
+          ]
+        },
+        "south": {
+          "texture": "#mb",
+          "uv": [
+            5.4375,
+            0.875,
+            5.9375,
+            1.0
+          ]
+        },
+        "east": {
+          "texture": "#mb",
+          "uv": [
+            5.9375,
+            0.875,
+            6.625,
+            1.0
+          ]
+        },
+        "west": {
+          "texture": "#mb",
+          "uv": [
+            6.625,
+            0.875,
+            7.3125,
+            1.0
+          ]
+        },
+        "up": {
+          "texture": "#mb",
+          "uv": [
+            7.3125,
+            0.875,
+            7.8125,
+            1.5625
+          ]
+        },
+        "down": {
+          "texture": "#mb",
+          "uv": [
+            7.8125,
+            0.875,
+            8.3125,
+            1.5625
+          ]
+        }
+      }
+    }
+  ]
+}

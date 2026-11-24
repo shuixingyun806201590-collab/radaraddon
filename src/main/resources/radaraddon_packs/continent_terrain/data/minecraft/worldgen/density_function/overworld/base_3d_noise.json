@@ -1,0 +1,12 @@
+{
+  "type": "radaraddon:continent_field",
+  "role": "base_3d",
+  "input": {
+    "xz_factor": 80.0,
+    "y_factor": 160.0,
+    "smear_scale_multiplier": 8.0,
+    "xz_scale": 0.25,
+    "y_scale": 0.125,
+    "type": "minecraft:old_blended_noise"
+  }
+}
