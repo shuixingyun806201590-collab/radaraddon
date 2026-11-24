@@ -4,7 +4,7 @@ import os, subprocess, sys
 from PIL import Image, ImageDraw
 n = int(sys.argv[1]); lab = sys.argv[2] if len(sys.argv) > 2 else ''; pv = int(sys.argv[3]) if len(sys.argv) > 3 else n - 1
 here = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(here, '../../../docs/ai/tasks/img/farmesh'); F = '/root/bench/fm'
-views = [v for v in ['h100', 'h100u10', 'h400', 'h400d30', 'h2000', 'h8000'] if os.path.exists('%s/art_r%d/fm_sc_%s_art_r%d.png' % (F, n, v, n))]
+views = [v for v in ['h100', 'h100u10', 'h150', 'h400', 'h400d30', 'h2000', 'h8000'] if os.path.exists('%s/art_r%d/fm_sc_%s_art_r%d.png' % (F, n, v, n))]
 for v in views:
     Image.open('%s/art_r%d/fm_sc_%s_art_r%d.png' % (F, n, v, n)).convert('RGB').quantize(256).save('%s/art-r%d-%s.png' % (D, n, v), optimize=True)
 W, H = 640, 360

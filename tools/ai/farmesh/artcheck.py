@@ -27,7 +27,7 @@ def lum(c):
 
 for d in args:
     tag = os.path.basename(d.rstrip('/'))
-    for v in ('h100', 'h100u10', 'h400', 'h400d30', 'h2000', 'h8000'):
+    for v in ('h100', 'h100u10', 'h150', 'h400', 'h400d30', 'h2000', 'h8000'):
         p = os.path.join(d, 'fm_sc_%s_%s.png' % (v, tag))
         if not os.path.exists(p): continue
         m = re.match(r'h(\d+)(?:([du])(\d+))?', v); y = int(m.group(1)); pitch = (float(m.group(3)) * (1 if m.group(2) == 'd' else -1)) if m.group(2) else 0.0; hgt = max(1.0, y - SEA)

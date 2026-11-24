@@ -263,7 +263,8 @@ public final class FmTest {
 					mc.player.getAbilities().flying = true;
 					mc.player.setDeltaMovement(0, 0, 0);
 				}
-				if (t > 1.5) {
+				// (-Dfm.shotwait, 3 s: at 1 fps a shot 1.5 s after the turn grabbed the frame before it, art r13's h400d30)
+				if (t > Double.parseDouble(System.getProperty("fm.shotwait", "3.0"))) {
 					scShot(mc, p[1]);
 					next = true;
 				}
