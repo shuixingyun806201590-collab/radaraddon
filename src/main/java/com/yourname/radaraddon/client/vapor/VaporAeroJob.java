@@ -52,6 +52,7 @@ public final class VaporAeroJob implements Callable<VaporAeroResult> {
 			if (weight(f, i, j, k, xTe, aft, zLo, zHi) * cover[k] >= .02f) dense++;
 		int step = Math.max(1, (dense + MAX_EMIT - 1) / MAX_EMIT), n = (dense + step - 1) / step, c = 0, seen = 0;
 		float[] pts = new float[n * 3], cum = new float[n];
+		boolean[] over = new boolean[n];
 		float sum = 0;
 		for (int k = 0; k < f.nz && c < n; k++) for (int j = 0; j < f.ny && c < n; j++) for (int i = 0; i < f.nx && c < n; i++) {
 			float wt = weight(f, i, j, k, xTe, aft, zLo, zHi) * cover[k];
@@ -59,11 +60,13 @@ public final class VaporAeroJob implements Callable<VaporAeroResult> {
 			pts[c * 3] = (float) (f.ox + i * f.h);
 			pts[c * 3 + 1] = (float) (f.oy + j * f.h);
 			pts[c * 3 + 2] = (float) (f.oz + k * f.h);
+			over[c] = f.ox + i * f.h >= xTe;
 			sum += wt;
 			cum[c++] = sum;
 		}
 		r.emitPoints = c == n ? pts : java.util.Arrays.copyOf(pts, c * 3);
 		r.emitCumulative = c == n ? cum : java.util.Arrays.copyOf(cum, c);
+		r.emitOver = c == n ? over : java.util.Arrays.copyOf(over, c);
 	}
 
 	/** Emission weight of one cell, 0..1; 0 = releases nothing. */

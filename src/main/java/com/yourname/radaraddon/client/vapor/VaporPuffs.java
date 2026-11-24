@@ -34,6 +34,16 @@ final class VaporPuffs {
 	private static final double[] birth = new double[CAP];
 	private static final float[] life = new float[CAP], size0 = new float[CAP], size1 = new float[CAP], alpha = new float[CAP], light = new float[CAP];
 	private static final byte[] kind = new byte[CAP];
+	/**
+	 * Owner slot of a puff riding with an aircraft, -1 = in the air. User 11-24: vapour fixed in the world slid back over the wing
+	 * as the aircraft flew on ("跟不上 VS 实体") — the condensation over a wing is a standing zone of the pressure field, so those
+	 * puffs keep position, velocity and stretch in the aircraft's local frame and are drawn through the same VS render transform
+	 * as the ship. Only the curtain behind the trailing edge is left in the air.
+	 */
+	private static final byte[] owner = new byte[CAP];
+	static final int SLOTS = 64;
+	private static final double[][] FRAMES = new double[SLOTS][12];
+	private static final boolean[] FRAME_OK = new boolean[SLOTS];
 	private static int count;
 	private static final Random RNG = new Random(20261124);
 
@@ -51,7 +61,14 @@ final class VaporPuffs {
 	 */
 	static void add(double px, double py, double pz, float dvx, float dvy, float dvz, float sx, float sy, float sz, double birthTick,
 			float lifeSeconds, float s0, float s1, float a, float lit, int k) {
+		add(px, py, pz, dvx, dvy, dvz, sx, sy, sz, birthTick, lifeSeconds, s0, s1, a, lit, k, -1);
+	}
+
+	/** As {@link #add}, riding with owner slot {@code slot} (position, velocity, stretch in its local frame) when ≥ 0. */
+	static void add(double px, double py, double pz, float dvx, float dvy, float dvz, float sx, float sy, float sz, double birthTick,
+			float lifeSeconds, float s0, float s1, float a, float lit, int k, int slot) {
 		int i = count < CAP ? count++ : RNG.nextInt(CAP);
+		owner[i] = (byte) slot;
 		x[i] = px; y[i] = py; z[i] = pz; vx[i] = dvx; vy[i] = dvy; vz[i] = dvz; ex[i] = sx; ey[i] = sy; ez[i] = sz;
 		birth[i] = birthTick; life[i] = lifeSeconds; size0[i] = s0; size1[i] = s1; alpha[i] = a; light[i] = lit; kind[i] = (byte) k;
 	}
@@ -64,9 +81,24 @@ final class VaporPuffs {
 			x[i] = x[last]; y[i] = y[last]; z[i] = z[last]; vx[i] = vx[last]; vy[i] = vy[last]; vz[i] = vz[last];
 			ex[i] = ex[last]; ey[i] = ey[last]; ez[i] = ez[last];
 			birth[i] = birth[last]; life[i] = life[last]; size0[i] = size0[last]; size1[i] = size1[last];
-			alpha[i] = alpha[last]; light[i] = light[last]; kind[i] = kind[last];
+			alpha[i] = alpha[last]; light[i] = light[last]; kind[i] = kind[last]; owner[i] = owner[last];
 			i--;
 		}
+	}
+
+	/** Render frame (origin + local axes in world) of owner {@code slot} this frame; null = not drawable. */
+	static void frame(int slot, double[] f) {
+		if (slot < 0 || slot >= SLOTS) return;
+		FRAME_OK[slot] = f != null;
+		if (f != null) System.arraycopy(f, 0, FRAMES[slot], 0, 12);
+	}
+
+	static void clearFrames() { java.util.Arrays.fill(FRAME_OK, false); }
+
+	/** The aircraft in {@code slot} is gone: its riding puffs go too (the slot may be reused). */
+	static void drop(int slot) {
+		if (slot < 0) return;
+		for (int i = 0; i < count; i++) if (owner[i] == slot) life[i] = 0;
 	}
 
 	/**
@@ -103,14 +135,28 @@ final class VaporPuffs {
 				double a = alpha[i] * gain * Math.min(1, f / .08) * (1 - f) * (1 - f);
 				if (a < .004) continue;
 				double s = size0[i] + (size1[i] - size0[i]) * Math.sqrt(f);
-				double px = x[i] + vx[i] * age - cam.x, py = y[i] + vy[i] * age - cam.y, pz = z[i] + vz[i] * age - cam.z;
+				double px = x[i] + vx[i] * age, py = y[i] + vy[i] * age, pz = z[i] + vz[i] * age;
+				float sxi = ex[i], syi = ey[i], szi = ez[i];
+				int o = owner[i];
+				if (o >= 0) {
+					if (!FRAME_OK[o]) continue;
+					double[] F = FRAMES[o];
+					double lx = px, ly = py, lz = pz;
+					px = F[0] + F[3] * lx + F[6] * ly + F[9] * lz;
+					py = F[1] + F[4] * lx + F[7] * ly + F[10] * lz;
+					pz = F[2] + F[5] * lx + F[8] * ly + F[11] * lz;
+					sxi = (float) (F[3] * ex[i] + F[6] * ey[i] + F[9] * ez[i]);
+					syi = (float) (F[4] * ex[i] + F[7] * ey[i] + F[10] * ez[i]);
+					szi = (float) (F[5] * ex[i] + F[8] * ey[i] + F[11] * ez[i]);
+				}
+				px -= cam.x; py -= cam.y; pz -= cam.z;
 				// older vapour a touch greyer: thinner, less light scattered back
 				float l = light[i] * (float) (1 - .12 * f);
 				int r = (int) (246 * l), g = (int) (249 * l), b = Math.min(255, (int) (255 * l));
 				int al = (int) (255 * Math.min(1, a));
 				double ax, ay, az, bx, by, bz;
-				double d = ex[i] * fx + ey[i] * fy + ez[i] * fz;
-				double qx = ex[i] - d * fx, qy = ey[i] - d * fy, qz = ez[i] - d * fz, ql = Math.sqrt(qx * qx + qy * qy + qz * qz);
+				double d = sxi * fx + syi * fy + szi * fz;
+				double qx = sxi - d * fx, qy = syi - d * fy, qz = szi - d * fz, ql = Math.sqrt(qx * qx + qy * qy + qz * qz);
 				if (ql > .02) {
 					// an ellipse along the flow as seen on screen: half-length stretch + size, half-width size
 					double k = (ql + s) / ql;

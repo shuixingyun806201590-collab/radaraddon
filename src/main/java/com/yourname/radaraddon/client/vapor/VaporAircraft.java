@@ -36,6 +36,8 @@ public final class VaporAircraft {
 	long aeroTick = -1_000_000L;
 	/** VAPOR-P: last tick's main-part frame, to lay puffs continuously along the path between ticks. */
 	final double[] prevFrame = new double[12];
+	/** VAPOR-P: this aircraft's slot in {@link VaporPuffs} for the puffs riding with it; -1 = none free. */
+	int slot = -1;
 	boolean prevFrameOk;
 	final VaporPart[] tipPart = new VaporPart[2];
 	final WingPanel[] tipPanel = new WingPanel[2];
