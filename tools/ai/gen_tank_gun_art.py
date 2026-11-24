@@ -175,7 +175,7 @@ def build_atlas(models, mw):
     def shade(c, f):
         return tuple(max(0, min(255, int(v * f))) for v in c[:3]) + (255,)
 
-    def cell(w, h, role, seed, edges=(True, True, True, True)):
+    def cell(w, h, role, seed, edges=(True, True, True, True), along_v=False):
         """edges: outline on (u min, u max, v min, v max) of the cell."""
         nonlocal x, y, row
         if x + w > ATLAS:
@@ -186,7 +186,12 @@ def build_atlas(models, mw):
         tile = stripe if role == "stripe" else dark
         for j in range(h):
             for i in range(w):
-                c = tile.getpixel(((i + seed * 3) % tile.width, (j + seed) % tile.height))
+                # the source steel shades in horizontal bands; on faces whose v runs along the bore, turn it so the
+                # bands run along the barrel as CBC's do (user 11-24 "方向还是错的" - "贴图")
+                if along_v:
+                    c = tile.getpixel(((j + seed * 3) % tile.width, (i + seed) % tile.height))
+                else:
+                    c = tile.getpixel(((i + seed * 3) % tile.width, (j + seed) % tile.height))
                 if role == "lit":
                     c = shade(c, 1.22)
                 edge = (i == 0 and edges[0]) or (i == w - 1 and edges[1]) or (j == 0 and edges[2]) or (j == h - 1 and edges[3])
@@ -224,9 +229,10 @@ def build_atlas(models, mw):
                 umin, umax = (lo[u], hi[u]) if up else (hi[u], lo[u])
                 vmin, vmax = (lo[v], hi[v]) if vp else (hi[v], lo[v])
                 edges = (outer(u, umin), outer(u, umax), outer(v, vmin), outer(v, vmax))
-                key = (w, h, role, n % 4, edges)
+                along = v == "y" and role != "stripe"
+                key = (w, h, role, n % 4, edges, along)
                 if key not in cells:
-                    cells[key] = cell(w, h, role, n % 4, edges)
+                    cells[key] = cell(w, h, role, n % 4, edges, along)
                 f["uv"] = cells[key]
                 n += 1
     out.save(RES / "textures/block/tank_gun/tank_gun_breech.png")
