@@ -115,17 +115,13 @@ public final class DhGroundMaker {
 		// a quart, four blocks, as the generator has them, for the finest tier where two samples share one)
 		java.util.HashMap<Long, Integer> quarts = new java.util.HashMap<>();
 		double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size(), step = (double) cell / DhGroundColours.SUB;
-		int[] ids = DhGroundColours.biomes((si, sj) -> {
-			int x = (int) Math.floor(x0 + (si + 0.5) * step), z = (int) Math.floor(z0 + (sj + 0.5) * step);
-			long q = (long) (x >> 2) << 32 | ((z >> 2) & 0xFFFFFFFFL);
-			Integer id = quarts.get(q);
-			if (id == null) {
-				int top = Math.max((int) DhGroundColours.height(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB), sea);
-				id = biomes.getId(generator.getBiomeSource().getNoiseBiome(x >> 2, top >> 2, z >> 2, random.sampler()).value());
-				quarts.put(q, id);
-			}
-			return id;
-		});
+		DhGroundColours.BiomeAt at = (si, sj) -> biomeAt(t, quarts, x0 + (si + 0.5) * step, z0 + (sj + 0.5) * step, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB);
+		// (PL-025 §8 ⑦: from tier 2 up (a sample 8 blocks and more), where biomes meet, a sample the most of its quarters)
+		DhGroundColours.SubBiomeAt sub = t.tier < 2 ? null : (si, sj, k) -> {
+			double fx = si + 0.25 + 0.5 * (k & 1), fz = sj + 0.25 + 0.5 * (k >> 1);
+			return biomeAt(t, quarts, x0 + fx * step, z0 + fz * step, fx / DhGroundColours.SUB, fz / DhGroundColours.SUB);
+		};
+		int[] ids = DhGroundColours.biomes(at, sub);
 		for (int si = 0; si < side; si++) {
 			for (int sj = 0; sj < side; sj++) {
 				int id = ids[si * side + sj];
@@ -143,6 +139,19 @@ public final class DhGroundMaker {
 		int n = DhGroundTile.N, mid = DhGroundColours.SUB / 2;
 		for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (cells[i * n + j] != -1) cells[i * n + j] = (short) ids[(i * DhGroundColours.SUB + mid) * side + j * DhGroundColours.SUB + mid];
 		return new DhGroundTile(t.tier, t.tx, t.tz, t.sea, t.floor, t.heights, cells, java.util.Arrays.copyOf(palette, used), codes);
+	}
+
+	/** The biome number at world place (wx, wz) (tile t's cells fx, fz for the height), once a quart. */
+	private int biomeAt(DhGroundTile t, java.util.HashMap<Long, Integer> quarts, double wx, double wz, double fx, double fz) {
+		int x = (int) Math.floor(wx), z = (int) Math.floor(wz);
+		long q = (long) (x >> 2) << 32 | ((z >> 2) & 0xFFFFFFFFL);
+		Integer id = quarts.get(q);
+		if (id == null) {
+			int top = Math.max((int) DhGroundColours.height(t, fx, fz), sea);
+			id = biomes.getId(generator.getBiomeSource().getNoiseBiome(x >> 2, top >> 2, z >> 2, random.sampler()).value());
+			quarts.put(q, id);
+		}
+		return id;
 	}
 
 	private short ground(int x, int z) {
