@@ -210,6 +210,9 @@ public final class FmTest {
 		case "stwshot" -> new String[] {"seato 200", "cmd radar_farmesh resetstats", "settle", "settle", "settle", "settle", "settle", "settle", "shot stw_h200 36", "seato 706", "settle", "settle", "settle", "settle", "settle", "settle", "shot stw_h706 73", "cmd radar_farmesh status", "status", "wait 5", "exit"};
 		// V8 sunset baseline (11-24): over the deep sea, dusk 12500 clear, h578 (the user's height) and h200, west (sun) and east, level; west 10 down
 		case "sunset" -> new String[] {"seato 578", "env 12500 clear", "settle", "settle", "settle", "shot sun_h578_west 0 90", "shot sun_h578_westd10 10 90", "shot sun_h578_east 0 -90", "seato 200", "settle", "settle", "settle", "shot sun_h200_west 0 90", "shot sun_h200_westd10 10 90", "shot sun_h200_east 0 -90", "exit"};
+		// night (11-24, FarDayLight): midnight 18000 clear over the deep sea; horizon level and 10 down at h578 and h200, west; and the loaded
+		// chunks' edge (render distance 8, 128 m) mid-frame for the mesh / chunks water luminance: h578 76 down, h200 47 down
+		case "midnight" -> new String[] {"seato 578", "env 18000 clear", "settle", "settle", "settle", "shot mid_h578_west 0 90", "shot mid_h578_westd10 10 90", "shot mid_h578_seam 76 90", "seato 200", "settle", "settle", "settle", "shot mid_h200_west 0 90", "shot mid_h200_westd10 10 90", "shot mid_h200_seam 47 90", "exit"};
 		case "scwatch" -> new String[] {"flyto 150", "cmd radar_farmesh selfcheck watch 1", "wait 75", "exit"};
 		case "scroute" -> new String[] {"flyto 150", "cmd radar_farmesh selfcheck route", "scfile 600", "exit"};
 		case "artup" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
