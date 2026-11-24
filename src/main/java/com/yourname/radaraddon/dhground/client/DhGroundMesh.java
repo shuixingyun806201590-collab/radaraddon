@@ -970,15 +970,6 @@ public final class DhGroundMesh {
 				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH debug " + DhGroundMeshBuild.debug + " (0 off, 1 full light, 2 no texture, 3 ground the server called water (sea bed above the sea) in red)"), false);
 				return 1;
 			})))
-			.then(Commands.literal("dhpause").then(Commands.literal("on").executes(c -> {
-				DhGroundConfig.setMeshPausesDh(true);
-				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH: Distant Horizons paused while the mesh is drawn (its own setting untouched; given back when the mesh is off or the world left)"), false);
-				return 1;
-			})).then(Commands.literal("off").executes(c -> {
-				DhGroundConfig.setMeshPausesDh(false);
-				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH: Distant Horizons drawing again"), false);
-				return 1;
-			})))
 			.then(Commands.literal("holes").executes(c -> {
 				Vec3 at = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
 				String h = holes(at, true);
@@ -1000,6 +991,6 @@ public final class DhGroundMesh {
 		}
 		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most: making %.2f, uploading %.2f, unbinding %.2f; %d vertices a part at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (on the render thread %.2f ms each, %.2f ms at most; off it %.2f ms each, %.2f ms at most); texture blocks overwritten while had %d, none free %d; come -> on screen %s; within 1 km coarser than wanted by %.2f tiers now, %.2f on average (%d looks), %.2f at most%s",
 			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
-			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, (!DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; a shader pack is in use: the boxes (Distant Horizons) are drawn instead (meshWithShaders = after puts the mesh in after the pack)") + "; Distant Horizons: " + DhGroundDhPause.status());
+			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, !DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; a shader pack is in use: the boxes (Distant Horizons) are drawn instead (meshWithShaders = after puts the mesh in after the pack)");
 	}
 }
