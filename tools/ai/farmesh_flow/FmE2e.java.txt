@@ -88,8 +88,10 @@ public final class FmE2e {
 			int sea = level.getSeaLevel();
 			double s = ft / 20.0, cx = fx0 + fdx * fv * s, cz = fz0 + fdz * fv * s, cy = sea + 4;
 			((net.minecraft.world.entity.Entity) fake).setPos(cx, cy, cz);
+			// (the server's tile map once a tick: the driver's own cost kept small and the same however many tiles are missing)
+			Map<Long, java.util.concurrent.CompletableFuture<DhGroundTile>> made = coloured(level);
 			java.util.function.LongPredicate had = k -> {
-				var f = coloured(level).get(k);
+				var f = made.get(k);
 				return f != null && f.isDone() && f.getNow(null) != null;
 			};
 			if (ft % 10 == 0) {
@@ -115,6 +117,8 @@ public final class FmE2e {
 				if (ft >= 30 * 20) near(cx, cz, had);
 			}
 			if (ft % 2 == 0) {
+				// (answered: no longer owed, as DhGroundMesh.accept takes it out of ASKED)
+				ASKED_AT.keySet().removeIf(had::test);
 				int owed = 0;
 				for (int at : ASKED_AT.values()) if (ft - at < 80) owed++;
 				if (owed < 256) {
@@ -128,6 +132,7 @@ public final class FmE2e {
 					}
 				}
 			}
+			if (Boolean.getBoolean("fmb.trace") && ft % 40 == 0) trace();
 			ft++;
 		} catch (Throwable t) {
 			say("FMB E2E FAILED " + t);
@@ -161,17 +166,72 @@ public final class FmE2e {
 		NEARS.add(v);
 	}
 
-	static void endFlight() {
-		say(String.format(Locale.ROOT, "FMB E2E %.0f m/s: within 1 km coarser than wanted %.2f on average, p95 %.2f, at most %.2f (%d looks over 60 s); tiles worked out a second %.1f; %s",
-			fv, nearN == 0 ? -1 : nearSum / nearN, pct(NEARS, 0.95), nearMost, nearN, (madeNow() - madeAt0) / 60.0, DhGroundServer.status()));
+	/** -Dfmb.trace=true: every 2 s the server's own counts (its queue, threads taking, in the making, gate). */
+	static void trace() {
+		try {
+			StringBuilder b = new StringBuilder("FMB TRACE t=" + ft / 20 + "s made=" + madeNow());
+			for (String n : new String[] {"waiting", "gate", "heldBack", "poolThreads"}) {
+				java.lang.reflect.Field f = DhGroundServer.class.getDeclaredField(n);
+				f.setAccessible(true);
+				Object v = f.get(null);
+				b.append(' ').append(n).append('=').append(v instanceof java.util.concurrent.Semaphore sem ? "permits " + sem.availablePermits() + " queued " + sem.getQueueLength() : String.valueOf(v));
+			}
+			java.lang.reflect.Field f = DhGroundServer.class.getDeclaredField("ASKERS");
+			f.setAccessible(true);
+			// (the asker's parts by reflection: the tree before this branch has a line kept for later, this one a queue)
+			for (Object a : ((Map<?, ?>) f.get(null)).values()) {
+				b.append(" |");
+				for (java.lang.reflect.Field af : a.getClass().getDeclaredFields()) {
+					if (java.lang.reflect.Modifier.isStatic(af.getModifiers())) continue;
+					af.setAccessible(true);
+					Object v = af.get(a);
+					String shown = v instanceof java.util.Collection<?> c ? String.valueOf(c.size()) : v instanceof Map<?, ?> m ? String.valueOf(m.size()) : v instanceof java.util.concurrent.atomic.AtomicInteger i ? String.valueOf(i.get()) : null;
+					if (shown == null && v != null && v.getClass().getSimpleName().equals("DhGroundQueue")) shown = String.valueOf(v.getClass().getMethod("size").invoke(v));
+					if (shown != null) b.append(' ').append(af.getName()).append(' ').append(shown);
+				}
+			}
+			b.append(" | CPU ms over 2 s:").append(threadCpu());
+			say(b.toString());
+		} catch (ReflectiveOperationException x) {
+			say("FMB TRACE " + x);
+		}
 	}
+
+	static final Map<Long, Long> CPU_WAS = new HashMap<>();
+
+	/** The busiest threads' CPU since the last call (ms), by name. */
+	static String threadCpu() {
+		var mx = java.lang.management.ManagementFactory.getThreadMXBean();
+		Map<String, Long> by = new HashMap<>();
+		for (long id : mx.getAllThreadIds()) {
+			var info = mx.getThreadInfo(id);
+			long c = mx.getThreadCpuTime(id);
+			if (info == null || c < 0) continue;
+			long was = CPU_WAS.getOrDefault(id, 0L);
+			CPU_WAS.put(id, c);
+			String name = info.getThreadName().replaceAll("[0-9]+$", "#");
+			by.merge(name, (c - was) / 1_000_000, Long::sum);
+		}
+		StringBuilder b = new StringBuilder();
+		by.entrySet().stream().sorted((x, y) -> Long.compare(y.getValue(), x.getValue())).limit(6).forEach(e -> b.append(' ').append(e.getKey()).append('=').append(e.getValue()));
+		return b.toString();
+	}
+
+	static void endFlight() {
+		say(String.format(Locale.ROOT, "FMB E2E %.0f m/s: server tick %.1f ms on average; within 1 km coarser than wanted %.2f on average, p95 %.2f, at most %.2f (%d looks over 60 s); tiles worked out a second %.1f; %s",
+			fv, flightLevel.getServer().getAverageTickTime(), nearN == 0 ? -1 : nearSum / nearN, pct(NEARS, 0.95), nearMost, nearN, (madeNow() - madeAt0) / 60.0, DhGroundServer.status()));
+	}
+
+	static java.lang.reflect.Field worlds;
 
 	@SuppressWarnings("unchecked")
 	static Map<Long, java.util.concurrent.CompletableFuture<DhGroundTile>> coloured(ServerLevel level) {
 		try {
-			java.lang.reflect.Field f = DhGroundServer.class.getDeclaredField("WORLDS");
-			f.setAccessible(true);
-			DhGroundWorld w = ((Map<Object, DhGroundWorld>) f.get(null)).get(level.dimension());
+			if (worlds == null) {
+				worlds = DhGroundServer.class.getDeclaredField("WORLDS");
+				worlds.setAccessible(true);
+			}
+			DhGroundWorld w = ((Map<Object, DhGroundWorld>) worlds.get(null)).get(level.dimension());
 			return w == null ? Map.of() : w.coloured;
 		} catch (ReflectiveOperationException x) {
 			throw new IllegalStateException(x);

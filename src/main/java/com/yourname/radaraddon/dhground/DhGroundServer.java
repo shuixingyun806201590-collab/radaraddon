@@ -220,6 +220,11 @@ public final class DhGroundServer {
 				java.util.Map<Long, CompletableFuture<DhGroundTile>> kept = colours ? world.coloured : world.tiles;
 				CompletableFuture<DhGroundTile> tile = new CompletableFuture<>();
 				CompletableFuture<DhGroundTile> had = kept.putIfAbsent(key, tile);
+				if (had != null && had.isDone() && had.getNow(null) == null) {
+					// (failed last time: once more, as an ask would have it)
+					kept.remove(key, had);
+					had = kept.putIfAbsent(key, tile);
+				}
 				if (had != null) {
 					// (made or being made meanwhile, by another's ask or ahead)
 					DhGroundTile t = had.getNow(null);
@@ -232,11 +237,13 @@ public final class DhGroundServer {
 				if (kept.size() > DhGroundWorld.TILES_KEPT) kept.values().removeIf(CompletableFuture::isDone);
 				attach(asker, key, tile, world.name);
 				waiting.incrementAndGet();
-				gate.acquireUninterruptibly();
+				// (held here: the server stopping sets the field to null under a thread still at work)
+				java.util.concurrent.Semaphore g = gate;
+				if (g != null) g.acquireUninterruptibly();
 				try {
 					makeNow(world, key, colours, tile);
 				} finally {
-					gate.release();
+					if (g != null) g.release();
 				}
 			}
 		} finally {
@@ -320,12 +327,13 @@ public final class DhGroundServer {
 		CompletableFuture<DhGroundTile> tile = new CompletableFuture<>();
 		into.put(key, tile);
 		waiting.incrementAndGet();
+		java.util.concurrent.Semaphore g = gate;
 		pool.execute(() -> {
-			gate.acquireUninterruptibly();
+			g.acquireUninterruptibly();
 			try {
 				makeNow(world, key, colours, tile);
 			} finally {
-				gate.release();
+				g.release();
 			}
 		});
 		return tile;

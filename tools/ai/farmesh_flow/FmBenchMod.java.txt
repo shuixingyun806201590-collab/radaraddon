@@ -4,7 +4,8 @@ package com.yourname.radaraddon.dhground;
 @net.minecraftforge.fml.common.Mod("radaraddon")
 public final class FmBenchMod {
 	public FmBenchMod() {
-		// (the real channel's two messages, as RadarAddonMod registers them: the server's sending goes through it)
+		// (its config and the real channel's two messages, as RadarAddonMod registers them)
+		net.minecraftforge.fml.ModLoadingContext.get().registerConfig(net.minecraftforge.fml.config.ModConfig.Type.COMMON, DhGroundConfig.SPEC, DhGroundConfig.FILE);
 		DhGroundNetwork.init();
 	}
 }

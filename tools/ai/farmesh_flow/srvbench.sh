@@ -11,7 +11,12 @@ cp $D/FmE2e.java.txt $OUT/src/com/yourname/radaraddon/dhground/FmE2e.java
 cp $D/FmBenchMod.java.txt $OUT/src/com/yourname/radaraddon/dhground/FmBenchMod.java
 export JAVA_TOOL_OPTIONS=
 javac -nowarn -encoding UTF-8 --release 17 -proc:none -cp "$(cat $M/cp.txt):$OUT/classes" -d $OUT/classes $OUT/src/com/yourname/radaraddon/dhground/*.java 2>&1 | grep -v "^Note:"
+# (a bench that does not compile is not run: the server would only wait for its timeout)
+[ -f $OUT/classes/com/yourname/radaraddon/dhground/FmE2e.class ] || { echo "BENCH DID NOT COMPILE"; exit 1; }
 bash $M/mkmod.sh $OUT/classes radaraddon $OUT/fmb.jar
+# (the mod's defaults each run: no config file left from before; SCFG="key=value ..." then set in its [server] part)
+rm -f $M/server/config/radaraddon-dhground.toml
+if [ -n "$SCFG" ]; then mkdir -p $M/server/config; printf '[server]\n' > $M/server/config/radaraddon-dhground.toml; for kv in $SCFG; do printf '\t%s = %s\n' "${kv%%=*}" "${kv#*=}" >> $M/server/config/radaraddon-dhground.toml; done; fi
 # (the bench's properties into the server's JVM arguments for this run, the file put back after)
 A=$M/server/user_jvm_args.txt; cp $A $A.bak
 printf "\n-Dfmb.seq=%s -Dfmb.out=%s %s\n" "$SEQ" "$OUT/fmb.txt" "$FMB_PROPS" >> $A
