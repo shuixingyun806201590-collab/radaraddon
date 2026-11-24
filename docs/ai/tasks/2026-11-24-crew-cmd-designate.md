@@ -65,6 +65,16 @@
 - [ ] 与整合线冲突检查（merge-tree）
 
 ## 6 结果（执行者填）
+- 基线 integrate-20261014@2012bf01；分支 feat/crew-cmd-designate。
+- 新增：`CrewDesignateRules`（纯规则）、`CrewDesignatePacket`（id 6 C2S）、`client/CrewDesignateClient`（G 键，车长座；轨道镜头时用 `CrewGunnerCam.commanderLook()`，否则眼睛视线；射线忽略本车）；`CrewGunKeys.DESIGNATE`；后端只读钩子 `aimErrorDeg`/`pitchHeld`（Ground/Turret 实现）。
+- 服务端 `CrewGun.onDesignate`：校验座位/炮/归属/限速，点夹在 `maxRange`；会话追加 designate 字段。GUN 时炮手视线变 >1.5° 取消（"designate cancelled by gunner"）；IDLE（无人在镜）由车组后端直接转塔；≤0.3° 连续 10 刻完成（"designate done"）；超时 200 刻；车长离座/炮手离镜/炮非车组/TAOV/HAND 即丢。装填窗口内后端照旧只让方位跟随、俯仰归装弹机，完成计数清零，窗口后补俯仰（未改装弹机规则）。
+- 显示：状态包末尾追加 designate 点；炮镜与第三人称画 1 px 三角（屏外贴边指向），底行"车长指示"。
+- 协议 crew 5→6（双端同 jar）；存档键/注册 ID 未改；新增 lang 键 9 条（中英）。
+- 测试：test_crew_rules 527/0；designate 变异 9/9 杀；协议契约在旧码（2012bf01）上 4 项失败、新码通过。
+- 容器（`tools/ai/crew/realvs/des1/`）：车长 G → 58 刻（2.9 s）对准、"designate done"；TAOV 时拒绝并提示；炮手第三人称屏边三角、炮镜内三角截图（指示点为客户端注入，见 README）。
+- 未在容器验：炮手动鼠标取消（单人台）、装填窗口（台上无装弹机）、100 格实体目标（台上取远点 493 格）——纯测试覆盖；实机待验，含多人两玩家、一船多炮塔。
+- 风险 7 的决定：炮手座有 NPC（IDLE）时允许车长代转；**炮手座空（NO_GUNNER）时拒绝**（原因 7“炮手座没有炮手”），因为该状态车组不接管炮，放开需改接管语义——请用户定。
+- 车长取消键：包有 cancel 位，客户端暂未绑键（再按 G 即重指示）。
 
 ## 7 风险
 - 炮手是 NPC 或空座时：指示由车组后端执行，炮手位空着也能转塔（等于车长代操方位）。是否允许由用户定，先按“允许”做，并写进结果。

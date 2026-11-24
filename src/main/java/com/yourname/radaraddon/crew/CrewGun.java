@@ -61,6 +61,8 @@ public final class CrewGun {
     /** Review 8.6 L2: an M1 sight is given up only after this many disagreeing optics reads in a row (≈ 3 s, 20-tick cache). */
     static final int M1_FLIP_READS = 60;
     private static long dropped, droppedLogged;
+    /** CREW-DES-1: designate packets per player this tick {tick, count}. */
+    private static final Map<UUID, long[]> DES_TICK = new HashMap<>();
 
     /**
      * Adds a gun back end. Several can be registered (the CBC / TAOV mount one, the turret loader's...): each ship's gun goes to
@@ -232,6 +234,72 @@ public final class CrewGun {
         LASE_RESEND.remove(player);
     }
 
+    /**
+     * CREW-DES-1 (card 3): the commander designates a point - from a commander's seat, the crew holding a gun not held by TAOV /
+     * a player's hands, at most {@link CrewDesignateRules#MAX_PER_TICK} a tick; the point held within the gun's range from the
+     * commander's eye. A refusal tells him why (action bar). {@code cancel} drops his own designation.
+     */
+    public static void onDesignate(ServerPlayer p, CrewDesignatePacket pkt) {
+        if (!p.isAlive() || !(p.getVehicle() instanceof CrewSeatEntity se) || se.seatPos() == null) return;
+        ServerLevel l = p.serverLevel();
+        Object ship = VsPhysics.shipAt(l, se.seatPos());
+        if (ship == null) return;
+        long now = p.server.overworld().getGameTime(), shipId = VsPhysics.shipId(ship);
+        long[] t = DES_TICK.computeIfAbsent(p.getUUID(), k -> new long[]{now, 0});
+        if (t[0] != now) {
+            t[0] = now;
+            t[1] = 0;
+        }
+        t[1]++;
+        BlockState bs = l.getBlockState(se.seatPos());
+        int role = bs.getBlock() instanceof CrewSeatBlock b ? b.role() : CrewSeatAssign.ROLE_OTHER;
+        CrewGunSession s = SESSIONS.get(shipId);
+        String who = p.getGameProfile().getName();
+        if (pkt.cancel) {
+            if (s != null && s.designate != null && p.getUUID().equals(s.designatedBy)) {
+                s.clearDesignate();
+                CrewSeats.log("gun ship %d: designate cancelled by commander %s", shipId, who);
+            }
+            return;
+        }
+        boolean present = s != null && s.backend != CrewGunBackend.NONE && s.level != null && s.ship != null;
+        int owner = present ? s.backend.owner(s.level, s.ship) : CrewGunRules.OWNER_FREE;
+        int state = s == null ? CrewGunRules.NO_GUN : s.lastState;
+        int r = CrewDesignateRules.validate(role, present, owner, state, (int) Math.min(Integer.MAX_VALUE, t[1]));
+        if (r != CrewDesignateRules.OK) {
+            if (r != CrewDesignateRules.R_RATE) {
+                p.displayClientMessage(Component.translatable("crew.radaraddon.designate_refused." + r), true);
+                CrewSeats.log("gun ship %d: designate refused for %s (reason %d, role %d, state %d, owner %d)", shipId, who, r, role, state, owner);
+            }
+            return;
+        }
+        Vec3 eye = p.getEyePosition();
+        double[] pt = CrewDesignateRules.clampRange(new double[]{eye.x, eye.y, eye.z}, new double[]{pkt.x, pkt.y, pkt.z},
+                s.backend.maxRange(s.level, s.ship));
+        if (pt == null || !CrewRules.inWorld(pt[0], pt[2])) return;
+        s.designate = new Vec3(pt[0], pt[1], pt[2]);
+        s.designatedAt = now;
+        s.designatedBy = p.getUUID();
+        s.designateGunner = s.controller;
+        s.designateLine = null;
+        s.designateHeld = 0;
+        p.displayClientMessage(Component.translatable("crew.radaraddon.designate_on"), true);
+        CrewSeats.log("gun ship %d: designate set by %s at %.1f %.1f %.1f (%.0f blocks)", shipId, who, pt[0], pt[1], pt[2],
+                eye.distanceTo(s.designate));
+    }
+
+    /** CREW-DES-1: why a designation stops this tick (null = it goes on) - commander / gunner gone, the gun not the crew's, timeout. */
+    @Nullable
+    private static String designateDrop(CrewGunSession s, List<CrewGunCand> cands, int state, @Nullable CrewGunCand ctl, long now) {
+        boolean cmd = false;
+        for (CrewGunCand c : cands) cmd |= c.player().getUUID().equals(s.designatedBy) && c.role() == CrewSeatAssign.ROLE_COMMANDER;
+        if (!cmd) return "commander left his seat";
+        if (!CrewGunRules.holdsMount(state)) return "gun not the crew's (state " + state + ")";
+        if (s.designateGunner != null && (ctl == null || !ctl.player().getUUID().equals(s.designateGunner))) return "gunner left the sight";
+        if (CrewDesignateRules.timedOut(s.designatedAt, now)) return "timed out";
+        return null;
+    }
+
     public static void tickEnd(MinecraftServer server) {
         long now = server.overworld().getGameTime();
         Map<Long, List<CrewGunCand>> byShip = new HashMap<>();
@@ -255,6 +323,7 @@ public final class CrewGun {
         LASE_PRESS.retainAll(seated);                                         // SCOPE-M1: same exit
         DUMP_PRESS.retainAll(seated);
         LASE_RESEND.retainAll(seated);
+        DES_TICK.keySet().retainAll(seated);
         for (Map.Entry<Long, List<CrewGunCand>> en : byShip.entrySet()) step(en.getKey(), en.getValue(), now);
         SESSIONS.entrySet().removeIf(en -> {
             if (byShip.containsKey(en.getKey())) return false;
@@ -340,14 +409,32 @@ public final class CrewGun {
         } else {
             letGo(s, now);
         }
+        if (s.designate != null) {                                            // CREW-DES-1: does the designation still stand
+            String drop = designateDrop(s, cands, state, ctl, now);
+            if (drop != null) {
+                CrewSeats.log("gun ship %d: designate dropped - %s", shipId, drop);
+                s.clearDesignate();
+            }
+        }
         if (state == CrewGunRules.GUN) {
             s.held = true;
             reason = lay(shipId, s, ctl, rounds, now);
+        } else if (state == CrewGunRules.IDLE && s.designate != null) {     // CREW-DES-1: nobody at the sight - the crew lays it
+            s.held = true;
+            s.controller = null;
+            b.aim(any.level(), any.ship(), s.designate, now);
         } else {
             if (CrewGunRules.holdsMount(state)) s.held = true;
             s.controller = null;
             s.pendingSince = Long.MIN_VALUE;
             if (s.lastState == CrewGunRules.GUN && state == CrewGunRules.NO_GUNNER) tellSeated(cands, "crew.radaraddon.gun_no_gunner");
+        }
+        if (s.designate != null && CrewGunRules.holdsMount(state)) {          // CREW-DES-1: on the point 10 ticks in a row = done
+            s.designateHeld = CrewDesignateRules.onPoint(s.designateHeld, b.aimErrorDeg(any.level(), any.ship()), b.pitchHeld(any.level(), any.ship()));
+            if (CrewDesignateRules.done(s.designateHeld)) {
+                CrewSeats.log("gun ship %d: designate done (%d ticks, error %.2f deg)", shipId, now - s.designatedAt, b.aimErrorDeg(any.level(), any.ship()));
+                s.clearDesignate();
+            }
         }
         boolean changed = state != s.lastState;
         s.lastState = state;
@@ -372,6 +459,18 @@ public final class CrewGun {
         Vec3 origin = local == null ? null : VsPhysics.pointToWorld(ship, local, false);
         double[] dir = CrewGunRules.dir(in.yawDeg(), in.pitchDeg());
         if (origin == null || dir == null || !CrewRules.inWorld(origin.x, origin.z)) return CrewGunRules.R_NO_GUN;
+        if (s.designate != null) {                           // CREW-DES-1: the commander's point until the gunner moves his line
+            if (s.designateLine == null) s.designateLine = dir.clone();
+            else if (CrewDesignateRules.gunnerCancels(s.designateLine, dir)) {
+                CrewSeats.log("gun ship %d: designate cancelled by gunner %s", shipId, ctl.player().getGameProfile().getName());
+                s.clearDesignate();
+            }
+        }
+        if (s.designate != null) {
+            b.aim(level, ship, s.designate, now);
+            s.active = true;
+            return triggerAndAmmo(shipId, s, ctl, in, rounds, now);
+        }
         CrewGunOptics o = s.optics == null ? CrewGunOptics.NONE : s.optics;
         // user 11-19: third person lays for the range under the screen centre's line, as the P3 mouse aim (not the M1's stored range)
         if (o.m1() && !in.third()) return layM1(shipId, s, ctl, in, origin, dir, rounds, now);
@@ -533,7 +632,8 @@ public final class CrewGun {
             if (local != null && c.player().getVehicle() != null) off = local.subtract(Vec3.atLowerCornerOf(c.player().getVehicle().blockPosition()));
             CrewGunStatusPacket pkt = new CrewGunStatusPacket(shipId, (byte) state, (byte) flags, (short) Math.min(rounds[0], Short.MAX_VALUE),
                     (short) Math.min(rounds[1], Short.MAX_VALUE), (short) Math.min(rounds[2], Short.MAX_VALUE),
-                    (float) off.x, (float) off.y, (float) off.z, (byte) why);
+                    (float) off.x, (float) off.y, (float) off.z, (byte) why, s.designate != null,
+                    s.designate == null ? 0 : s.designate.x, s.designate == null ? 0 : s.designate.y, s.designate == null ? 0 : s.designate.z);
             CrewNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(c::player), pkt);
         }
     }
@@ -639,6 +739,7 @@ public final class CrewGun {
         LASE_PRESS.clear();
         DUMP_PRESS.clear();
         LASE_RESEND.clear();
+        DES_TICK.clear();                                                     // CREW-DES-1
         CrewAmmoStore.clear();
         for (CrewGunBackend b : BACKENDS) b.clear();
     }

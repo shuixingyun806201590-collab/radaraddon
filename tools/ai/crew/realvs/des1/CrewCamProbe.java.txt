@@ -1,0 +1,199 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.cannon.CannonScopeAim;
+import com.yourname.radaraddon.crew.CrewGun;
+import com.yourname.radaraddon.crew.CrewGunRules;
+import com.yourname.radaraddon.crew.CrewSeats;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.impl.game.ShipTeleportDataImpl;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+
+import java.util.Locale;
+
+/**
+ * CREW-CAM-R bench (-Dcrew.p3s=cam), server side, after CrewP3SScope's S1 (same tank: CBC mount + cast-iron gun + T0 scope):
+ * the PLAYER sits in the GUNNER seat (driver seat empty), the gun is the recording back end, and this driver turns the CBC mount
+ * toward the crew layer's last aim point at a tank-like rate (1.5 deg/t yaw, 0.75 deg/t pitch) so the barrel marker has to catch
+ * up. A 21 x 13 stone wall 60 blocks ahead of the gun. Schedule (r = ticks after the player sat): hull turned in place 1.5 deg/t
+ * for r 300..340, moved 0.25 b/t along +x for r 360..400 (teleportShip, as P3S's tilt), the player moved to the driver seat at
+ * r 480, end at r 580. The client (CrewCamProbeClient) sets the camera / mouse and logs. Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class CrewCamProbe {
+    private CrewCamProbe() {}
+
+    public static volatile long seatedAt = -1;
+    static com.yourname.radaraddon.crew.CrewMember desGunner;
+    public static volatile long seatedGameTime = -1;
+    static BenchGunBackend rec;
+    static int ys = 1, ps = 1;
+    static double lastYawErr = Double.NaN, lastPitchErr = Double.NaN;
+    public static volatile String phase = "";
+
+    public static boolean on() {
+        return "cam".equals(CrewP3SScope.mode());
+    }
+
+    static void say(String s) {
+        CrewP3SScope.say("CAM " + s);
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (!on() || CrewP3SScope.stopped || e.phase != TickEvent.Phase.END || CrewP3SScope.t0 < 0) return;
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.getPlayerList().getPlayers().isEmpty()) return;
+        ServerLevel level = server.overworld();
+        ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+        long t = level.getGameTime() - CrewP3SScope.t0;
+        if (t <= CrewP3SScope.S1_END) return;
+        try {
+            step(server, level, player, t);
+        } catch (Throwable ex) {
+            say("EXCEPTION t=" + t + ": " + ex);
+            for (StackTraceElement s : ex.getStackTrace()) say("   at " + s);
+            CrewP3SScope.stopped = true;
+            server.halt(false);
+        }
+    }
+
+    static void step(MinecraftServer server, ServerLevel level, ServerPlayer player, long t) throws Exception {
+        Object ship = CrewP3SScope.ship(level);
+        BlockPos mount = CrewP3SScope.mountYard;
+        if (t == CrewP3SScope.S1_END + 5) {
+            rec = new BenchGunBackend();
+            rec.mountYard = mount;
+            CrewGun.setBackend(rec);
+            CrewP3Gun.chestYard = CrewP3SScope.chestYard;
+            CrewP3Gun.fillChest(level);
+            level.setDayTime(5000);
+            level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, server);
+            java.util.List<net.minecraft.world.entity.Entity> slimes = new java.util.ArrayList<>();
+            for (var en : level.getAllEntities()) if (en instanceof net.minecraft.world.entity.monster.Slime) slimes.add(en);
+            slimes.forEach(net.minecraft.world.entity.Entity::discard);
+            Vec3 at = VsPhysics.pointToWorld(ship, Vec3.atCenterOf(CrewP3SScope.gunnerYard).add(0, 1, -3), false);
+            player.teleportTo(level, at.x, at.y, at.z, player.getYRot(), player.getXRot());
+            // the wall: 60 blocks from the mount along the hull's +x (the gun's built direction), 21 wide x 13 high
+            Vec3 m = VsPhysics.pointToWorld(ship, Vec3.atCenterOf(mount), false);
+            Vec3 fwd = VsPhysics.directionToWorld(ship, new Vec3(1, 0, 0), false);
+            fwd = new Vec3(fwd.x, 0, fwd.z).normalize();
+            Vec3 c = m.add(fwd.scale(60));
+            Vec3 side = new Vec3(-fwd.z, 0, fwd.x);
+            int gy = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(c.x), (int) Math.floor(c.z));
+            level.getChunk(((int) Math.floor(c.x)) >> 4, ((int) Math.floor(c.z)) >> 4);
+            for (int a = -10; a <= 10; a++) for (int h = 0; h < 13; h++) {
+                Vec3 p = c.add(side.scale(a));
+                level.setBlock(new BlockPos((int) Math.floor(p.x), gy + h, (int) Math.floor(p.z)), (a + h) % 4 == 0 ? Blocks.RED_WOOL.defaultBlockState() : Blocks.STONE.defaultBlockState(), 3);
+            }
+            say(String.format(Locale.ROOT, "wall 60 blocks ahead: centre (%.1f, %d..%d, %.1f), mount world (%.1f, %.1f, %.1f), hull fwd (%.3f, %.3f)", c.x, gy, gy + 12, c.z, m.x, m.y, m.z, fwd.x, fwd.z));
+        }
+        if (t == CrewP3SScope.S1_END + 20) {
+            boolean ok = CrewSeats.sit(level, CrewP3SScope.gunnerYard, player);
+            say("player seated in the GUNNER seat: " + ok + " vehicle " + player.getVehicle());
+            seatedAt = t;
+            seatedGameTime = level.getGameTime();
+        }
+        if (seatedAt < 0) return;
+        long r = t - seatedAt;
+        turnMount(level, ship, mount, r);
+        if (r % 20 == 0) say(String.format(Locale.ROOT, "r=%d state %d owner %d aims %d lastAim %s", r, CrewGun.state(CrewP3SScope.shipId), rec.owner(level, ship), rec.aims, rec.lastAim));
+        ServerShip s = (ServerShip) ship;
+        if (r == 298) s.setStatic(true);
+        if (r >= 300 && r < 340) {                                // hull turns in place, 1.5 deg/t
+            phase = "hullturn";
+            Quaterniond rot = new Quaterniond().rotateY(Math.toRadians(1.5)).mul(s.getTransform().getShipToWorldRotation());
+            VSGameUtilsKt.getShipObjectWorld(level).teleportShip(s, new ShipTeleportDataImpl(s.getTransform().getPositionInWorld(), rot,
+                    new Vector3d(), new Vector3d(), VSGameUtilsKt.getDimensionId(level), 1.0));
+        }
+        if (r >= 360 && r < 400) {                                // hull moves 0.25 b/t along world +x
+            phase = "hullmove";
+            Vector3d pos = new Vector3d(s.getTransform().getPositionInWorld()).add(0.25, 0, 0);
+            VSGameUtilsKt.getShipObjectWorld(level).teleportShip(s, new ShipTeleportDataImpl(pos, s.getTransform().getShipToWorldRotation(),
+                    new Vector3d(), new Vector3d(), VSGameUtilsKt.getDimensionId(level), 1.0));
+        }
+        if (r == 400) phase = "";
+        if (r == 480) {                                           // seat switch: gunner -> driver
+            player.stopRiding();
+            boolean ok = CrewSeats.sit(level, CrewP3SScope.driverYard, player);
+            say("player moved gunner -> DRIVER seat: " + ok + " vehicle " + player.getVehicle());
+        }
+        if (r == 570) {                                           // seat switch: driver -> commander (user 11-24 per-seat cameras)
+            player.stopRiding();
+            boolean ok = CrewSeats.sit(level, CrewP3SScope.cmdYard, player);
+            say("player moved driver -> COMMANDER seat: " + ok + " vehicle " + player.getVehicle());
+        }
+        if (r == 572) {                                           // CREW-DES-1: an NPC gunner (the player is the commander)
+            desGunner = CrewP3Gun.crew(level, player, 11.5);
+            say("DES npc gunner seated: " + CrewSeats.sit(level, CrewP3SScope.gunnerYard, desGunner));
+        }
+        if (r == 720) {
+            rec.ownerOverride = com.yourname.radaraddon.crew.CrewGunRules.OWNER_TAOV;
+            say("DES owner -> TAOV");
+        }
+        if (r == 740) {
+            rec.ownerOverride = com.yourname.radaraddon.crew.CrewGunRules.OWNER_FREE;
+            say("DES owner -> free");
+        }
+        if (r == 750) {                                           // the player to the gunner's seat (the NPC leaves it)
+            if (desGunner != null) {
+                desGunner.stopRiding();
+                desGunner.discard();
+            }
+            player.stopRiding();
+            say("DES player moved COMMANDER -> GUNNER seat: " + CrewSeats.sit(level, CrewP3SScope.gunnerYard, player));
+        }
+        if (r == 850) {
+            say("END of the camera probe");
+            CrewP3SScope.finish(server);
+        }
+    }
+
+    /** The bench gun turns toward the crew layer's aim (sign found by feedback; CBC's own mount limits apply). */
+    static void turnMount(ServerLevel level, Object ship, BlockPos mount, long r) {
+        Vec3 aim = rec.lastAim;
+        if (aim == null || rec.lastAimTick < level.getGameTime() - 5 || !(level.getBlockEntity(mount) instanceof CannonMountBlockEntity cm)) return;
+        PitchOrientedContraptionEntity poce = CannonScopeAim.contraptionOf(cm);
+        if (poce == null) return;
+        Direction fire = poce.getInitialOrientation();
+        Vec3 fwd = new Vec3(fire.getStepX(), fire.getStepY(), fire.getStepZ());
+        Vec3 bore = poce.applyRotation(fwd, 1f);
+        Vec3 mw = VsPhysics.pointToWorld(ship, poce.position(), false);
+        Vec3 want = VsPhysics.directionToLocal(ship, aim.subtract(mw).normalize(), false);
+        double[] b = CrewGunRules.localAngles(new double[]{bore.x, bore.y, bore.z});
+        double[] w = CrewGunRules.localAngles(new double[]{want.x, want.y, want.z});
+        if (b == null || w == null) return;
+        double ye = wrap(w[0] - b[0]), pe = w[1] - b[1];
+        rec.err = Math.hypot(ye, pe);                            // CREW-DES-1 bench: the laying error the crew layer reads
+        if (Double.isFinite(lastYawErr) && Math.abs(ye) > Math.abs(lastYawErr) + 0.3 && Math.abs(lastYawErr) > 0.5) ys = -ys;
+        if (Double.isFinite(lastPitchErr) && Math.abs(pe) > Math.abs(lastPitchErr) + 0.2 && Math.abs(lastPitchErr) > 0.3) ps = -ps;
+        double dy = Math.max(-1.5, Math.min(1.5, ye)), dp = Math.max(-0.75, Math.min(0.75, pe));
+        if (Math.abs(ye) > 0.05) cm.setYaw(cm.getYawOffset(1f) + (float) (ys * dy));
+        if (Math.abs(pe) > 0.05) cm.setPitch(cm.getPitchOffset(1f) + (float) (ps * dp));
+        cm.sendData();
+        lastYawErr = ye;
+        lastPitchErr = pe;
+        if (r % 10 == 0) say(String.format(Locale.ROOT, "GUN r=%d bore local (%.1f, %.1f) want (%.1f, %.1f) signs %d %d", r, b[0], b[1], w[0], w[1], ys, ps));
+    }
+
+    static double wrap(double a) {
+        a %= 360;
+        if (a > 180) a -= 360;
+        if (a < -180) a += 360;
+        return a;
+    }
+}

@@ -37,7 +37,9 @@ REAL = ["CrewRules.java", "CrewApproach.java", "CrewSeatAssign.java", "CrewBoard
         # CREW-L1 (PL-027): the carousel autoloader's load cycle
         "backend/CrewAutoloaderRules.java",
         # CREW-L1 v3 (user 11-18, T-72 / T-90 reference): where every part is, and the clipping self-check's sample points
-        "backend/CrewAutoloaderGeom.java", "backend/CrewAutoloaderCheck.java"]
+        "backend/CrewAutoloaderGeom.java", "backend/CrewAutoloaderCheck.java",
+        # CREW-DES-1 (user 11-24): the commander's designation
+        "CrewDesignateRules.java"]
 
 HARNESS = r'''
 import com.yourname.radaraddon.crew.*;
@@ -907,6 +909,36 @@ public class CrewChecks {
             && !CrewSightRules.thirdReasonShown(CrewGunRules.R_RELOADING) && !CrewSightRules.thirdReasonShown(CrewGunRules.R_AUTOLOAD)
             && CrewSightRules.thirdReasonShown(CrewGunRules.R_REACH) && CrewSightRules.thirdReasonShown(CrewGunRules.R_NO_AMMO),
             "third person: no word for laying / reloading (the marks show them); other reasons on the bottom line");
+    // CREW-DES-1: commander designation - who may, when the gunner takes it back, when it is done
+    int CMD = CrewSeatAssign.ROLE_COMMANDER;
+    ok(CrewDesignateRules.validate(CMD, true, CrewGunRules.OWNER_FREE, CrewGunRules.GUN, 1) == CrewDesignateRules.OK
+            && CrewDesignateRules.validate(CMD, true, CrewGunRules.OWNER_AI, CrewGunRules.IDLE, 2) == CrewDesignateRules.OK,
+            "designate: a commander, the crew holding the gun (GUN / IDLE), up to 2 a tick");
+    ok(CrewDesignateRules.validate(CrewSeatAssign.ROLE_GUNNER, true, 0, CrewGunRules.GUN, 1) == CrewDesignateRules.R_NOT_COMMANDER
+            && CrewDesignateRules.validate(CrewSeatAssign.ROLE_DRIVER, true, 0, CrewGunRules.GUN, 1) == CrewDesignateRules.R_NOT_COMMANDER
+            && CrewDesignateRules.validate(CMD, true, CrewGunRules.OWNER_TAOV, CrewGunRules.TAOV_OWNED, 1) == CrewDesignateRules.R_TAOV
+            && CrewDesignateRules.validate(CMD, true, CrewGunRules.OWNER_HAND, CrewGunRules.HAND_OWNED, 1) == CrewDesignateRules.R_HAND
+            && CrewDesignateRules.validate(CMD, false, 0, CrewGunRules.NO_GUN, 1) == CrewDesignateRules.R_NO_GUN
+            && CrewDesignateRules.validate(CMD, true, 0, CrewGunRules.NO_GUNNER, 1) == CrewDesignateRules.R_NO_GUNNER
+            && CrewDesignateRules.validate(CMD, true, CrewGunRules.OWNER_AI, CrewGunRules.AI_OWNED, 1) == CrewDesignateRules.R_NOT_OURS
+            && CrewDesignateRules.validate(CMD, true, 0, CrewGunRules.GUN, 3) == CrewDesignateRules.R_RATE,
+            "designate: refused off the commander's seat, under TAOV / hands, without gun / gunner, not the crew's, a third a tick");
+    double[] dc = CrewDesignateRules.clampRange(new double[]{0, 0, 0}, new double[]{0, 0, 300}, 100);
+    double[] dn = CrewDesignateRules.clampRange(new double[]{0, 0, 0}, new double[]{30, 0, 40}, 100);
+    ok(dc != null && near(dc[2], 100) && dn != null && near(dn[0], 30) && near(dn[1], 0) && near(dn[2], 40)
+            && CrewDesignateRules.clampRange(new double[]{0, 0, 0}, new double[]{Double.NaN, 0, 0}, 100) == null, "designate: the point held within the gun's range");
+    double[] g0 = CrewGunRules.dir(10, 0), g1 = CrewGunRules.dir(11.2, 0), g2 = CrewGunRules.dir(11.7, 0), g3 = CrewGunRules.dir(10, 1.8);
+    ok(!CrewDesignateRules.gunnerCancels(g0, g1) && CrewDesignateRules.gunnerCancels(g0, g2) && CrewDesignateRules.gunnerCancels(g0, g3)
+            && !CrewDesignateRules.gunnerCancels(null, g2), "designate: the gunner's line moving more than 1.5 deg takes the gun back");
+    int dh = 0;
+    for (int i = 0; i < 9; i++) dh = CrewDesignateRules.onPoint(dh, 0.2, false);
+    boolean nine = !CrewDesignateRules.done(dh);
+    dh = CrewDesignateRules.onPoint(dh, 0.3, false);
+    ok(nine && CrewDesignateRules.done(dh) && CrewDesignateRules.onPoint(7, 0.31, false) == 0 && CrewDesignateRules.onPoint(7, Double.NaN, false) == 0,
+            "designate: done after 10 ticks in a row within 0.3 deg, a miss starts again");
+    ok(CrewDesignateRules.onPoint(7, 0.1, true) == 0 && !CrewDesignateRules.done(CrewDesignateRules.onPoint(9, 0.0, true)),
+            "designate: in a loading window only the traverse follows - never done until the elevation is back");
+    ok(!CrewDesignateRules.timedOut(100, 300) && CrewDesignateRules.timedOut(100, 301), "designate: 200 ticks at most");
     // user 11-24: a camera per seat - commander orbits, gunner on the turret, driver / others on the hull with a turning head
     ok(CrewSightRules.seatCam(CrewSeatAssign.ROLE_COMMANDER) == CrewSightRules.CAM_ORBIT && CrewSightRules.seatCam(CrewSeatAssign.ROLE_GUNNER) == CrewSightRules.CAM_TURRET
             && CrewSightRules.seatCam(CrewSeatAssign.ROLE_DRIVER) == CrewSightRules.CAM_HULL && CrewSightRules.seatCam(CrewSeatAssign.ROLE_OTHER) == CrewSightRules.CAM_HULL,
@@ -1669,6 +1701,15 @@ MUTATIONS = [
     ("cam-r-says-laying", "CrewSightRules.java", "reason != CrewGunRules.R_NONE && reason != CrewGunRules.R_LAYING &&", "reason != CrewGunRules.R_NONE &&"),
     ("cam-r-gunner-orbits", "CrewSightRules.java", "role == CrewSeatAssign.ROLE_GUNNER ? CAM_TURRET", "role == CrewSeatAssign.ROLE_GUNNER ? CAM_ORBIT"),
     ("cam-r-head-returns-at-once", "CrewSightRules.java", "if (!(idle >= HEAD_IDLE)) return off;", ""),
+    ("des-commander-only", "CrewDesignateRules.java", "if (role != CrewSeatAssign.ROLE_COMMANDER) return R_NOT_COMMANDER;", ""),
+    ("des-taov-allowed", "CrewDesignateRules.java", "if (owner == CrewGunRules.OWNER_TAOV || state == CrewGunRules.TAOV_OWNED) return R_TAOV;", ""),
+    ("des-hand-allowed", "CrewDesignateRules.java", "if (owner == CrewGunRules.OWNER_HAND || state == CrewGunRules.HAND_OWNED) return R_HAND;", ""),
+    ("des-no-rate", "CrewDesignateRules.java", "if (sentThisTick > MAX_PER_TICK) return R_RATE;", ""),
+    ("des-cancel-loose", "CrewDesignateRules.java", "> CANCEL_DEG;", "> CANCEL_DEG * 2;"),
+    ("des-done-early", "CrewDesignateRules.java", "return held >= DONE_TICKS;", "return held >= DONE_TICKS - 1;"),
+    ("des-done-in-window", "CrewDesignateRules.java", "if (pitchHeld || !(errDeg <= DONE_DEG)) return 0;", "if (!(errDeg <= DONE_DEG)) return 0;"),
+    ("des-no-timeout", "CrewDesignateRules.java", "return now - since > TIMEOUT;", "return false;"),
+    ("des-no-clamp", "CrewDesignateRules.java", "if (!(max > 0) || d <= max) return p.clone();", "return p.clone();"),
     ("cam-r-third-no-hold", "CrewSightRules.java", "(on ? THIRD_HOLD : THIRD_FRESH)", "THIRD_FRESH"),
     ("cam-r-mark-on-loose", "CrewSightRules.java", "Math.hypot(px - cx, py - cy) <= MARK_ON_PX", "Math.abs(px - cx) <= MARK_ON_PX"),
     ("cam-r-mark-edge-never-pins", "CrewSightRules.java", "if (!behind && x >= margin", "if (x >= margin"),
@@ -1761,6 +1802,28 @@ def stub_consistency():
         else:
             bad.append(stub + " <- " + dec + " /" + rx + "/")
     return f"PASS {ok}/{len(STUB_SIGS)}" if not bad else "FAIL " + "; ".join(bad)
+
+
+def protocol_contract():
+    """CREW-DES-1 acceptance 2: crew protocol 6 (5 = the build before; Forge's PROTOCOL::equals refuses a 5 / 6 mix at login),
+    the designate packet appended as id 6 C2S, ids 0..6 in order, the status packet's designated point written last."""
+    bad = []
+    net = open(os.path.join(PKG, "CrewNetwork.java"), encoding="utf-8").read()
+    m = re.search(r'PROTOCOL\s*=\s*"(\d+)"', net)
+    if not m or m.group(1) != "6":
+        bad.append("protocol is " + (m.group(1) if m else "?") + ", want 6")
+    if "PROTOCOL::equals, PROTOCOL::equals" not in net:
+        bad.append("client / server acceptance is not PROTOCOL::equals")
+    ids = [int(x) for x in re.findall(r"registerMessage\((\d+),", net)]
+    if ids != list(range(len(ids))) or len(ids) != 7:
+        bad.append("message ids " + str(ids))
+    if not re.search(r"registerMessage\(6, CrewDesignatePacket\.class[^;]*PLAY_TO_SERVER", net, re.S):
+        bad.append("id 6 is not CrewDesignatePacket C2S")
+    st = open(os.path.join(PKG, "CrewGunStatusPacket.java"), encoding="utf-8").read()
+    enc = st[st.index("static void encode"):st.index("static CrewGunStatusPacket decode")]
+    if enc.rfind("writeBoolean(p.designated)") < enc.rfind("writeByte(p.reason)"):
+        bad.append("status: the designated point is not written after the old fields")
+    return bad
 
 
 def source_contract():
@@ -1888,6 +1951,9 @@ def main():
     lay = layer_contract()
     print("LAYER crew/ + crew/client/ use track / ground-AI / TAOV types or scope classes beyond the allowed: " + (", ".join(lay) if lay else "none"))
     bad = bad or lay
+    proto = protocol_contract()
+    print("PROTOCOL crew 6, designate id 6 C2S appended, status point last: " + ("; ".join(proto) if proto else "ok"))
+    bad = bad or proto
     stubs = stub_consistency()
     print("STUBS TAOV stand-ins vs decompiled 0.7.21: " + stubs)
     bad = bad or stubs.startswith("FAIL")
