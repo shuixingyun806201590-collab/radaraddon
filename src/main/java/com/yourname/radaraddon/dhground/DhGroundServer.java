@@ -353,6 +353,16 @@ public final class DhGroundServer {
 	}
 
 	/** The coloured tiles' CPU time a tile by stage (DhGroundMaker.STAGE), ms. */
+	/** The climate check a tier (lerpcheck 11-24): " (tier t agreeing / checked ...)", none if nothing checked. */
+	private static String climateTiers() {
+		StringBuilder b = new StringBuilder();
+		for (int t = 0; t < DhGroundMaker.CLIMATE_ALL_T.length(); t++) {
+			long all = DhGroundMaker.CLIMATE_ALL_T.get(t);
+			if (all > 0) b.append(b.length() == 0 ? " (by tier:" : ",").append(" t").append(t).append(' ').append(DhGroundMaker.CLIMATE_SAME_T.get(t)).append('/').append(all);
+		}
+		return b.length() == 0 ? "" : b.append(')').toString();
+	}
+
 	private static String stages() {
 		long n = DhGroundMaker.STAGED.get();
 		if (n == 0) return "";
@@ -466,7 +476,7 @@ public final class DhGroundServer {
 			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", r[0], r[1], r[2], n, n == 0 ? 0 : nanos.get() / 1e6 / n, n == 0 ? 0 : cpuNanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, empty.get(), sent, known, keptForLater, laterNow(), staleLater[0], overBudget, outOfRange, outOfRangeRiding, noGround, ASKERS.size())
 			+ (madeAhead > 0 ? "; made ahead of fast mesh clients " + madeAhead : "")
 			+ stages()
-			+ String.format(Locale.ROOT, "; tile threads %d (%d held back while ticks run long); biome cache %d hits, %d misses; climate lattice asks %d, interpolated agreeing %d of %d checked", poolThreads, heldBack, DhGroundMaker.CACHE_HITS.get(), DhGroundMaker.CACHE_MISSES.get(), DhGroundMaker.LATTICE_ASKS.get(), DhGroundMaker.CLIMATE_SAME.get(), DhGroundMaker.CLIMATE_ALL.get())
+			+ String.format(Locale.ROOT, "; tile threads %d (%d held back while ticks run long); biome cache %d hits, %d misses; climate lattice asks %d, interpolated agreeing %d of %d checked", poolThreads, heldBack, DhGroundMaker.CACHE_HITS.get(), DhGroundMaker.CACHE_MISSES.get(), DhGroundMaker.LATTICE_ASKS.get(), DhGroundMaker.CLIMATE_SAME.get(), DhGroundMaker.CLIMATE_ALL.get()) + climateTiers()
 			+ (DhGroundConfig.meshTruth() ? String.format(Locale.ROOT, "; truth (loaded world's tops): read %.3f ms a tick on average, %.3f p99, %.3f at most (%d samples that tick; budget %.1f, %d samples a tick at most); its thread's CPU %.3f / %.3f / %.3f (%d samples that tick; %.0f ns a sample), samples %d, tiles gained %d, sent again %d, left for the next tick %d, kept %d", DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.spentAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.p99() / 1e6, DhGroundTruth.longest / 1e6, DhGroundTruth.longestSamples, DhGroundTruth.BUDGET_NS / 1e6, DhGroundTruth.SAMPLES_TICK, DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.cpuAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.cpuP99() / 1e6, DhGroundTruth.cpuLongest / 1e6, DhGroundTruth.cpuLongestSamples, DhGroundTruth.samples == 0 ? 0 : (double) DhGroundTruth.cpuAll / DhGroundTruth.samples, DhGroundTruth.samples, DhGroundTruth.gained, DhGroundTruth.pushed, DhGroundTruth.deferred, truthKept()) : "")
 			+ (DhGroundMaker.TILES_CHECKED.get() > 0 ? String.format(Locale.ROOT, "; column cache proof: tiles %d checked, %d different; columns %d checked, %d different", DhGroundMaker.TILES_CHECKED.get(), DhGroundMaker.TILES_DIFFERENT.get(), DhGroundMaker.COLUMNS_CHECKED.get(), DhGroundMaker.COLUMNS_DIFFERENT.get()) : "");
 	}

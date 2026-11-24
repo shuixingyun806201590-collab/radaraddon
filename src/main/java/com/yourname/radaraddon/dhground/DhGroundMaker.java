@@ -286,11 +286,16 @@ public final class DhGroundMaker {
 	 * own height taken off again. meshClimateCheck: every sample asked exactly too and the agreement counted (bench).
 	 */
 	private static final double DEPTH_K = 10000.0 * 3 / 384;
+	/** The same, a tier. */
+	public static final java.util.concurrent.atomic.AtomicLongArray CLIMATE_SAME_T = new java.util.concurrent.atomic.AtomicLongArray(16), CLIMATE_ALL_T = new java.util.concurrent.atomic.AtomicLongArray(16);
 	public static final java.util.concurrent.atomic.AtomicLong CLIMATE_SAME = new java.util.concurrent.atomic.AtomicLong(), CLIMATE_ALL = new java.util.concurrent.atomic.AtomicLong(), LATTICE_ASKS = new java.util.concurrent.atomic.AtomicLong();
 
 	private DhGroundColours.BiomeAt lerpAsk(DhGroundTile t, double x0, double z0, double step) {
 		if (!(generator.getBiomeSource() instanceof net.minecraft.world.level.biome.MultiNoiseBiomeSource multi)) return null;
-		int sp = Math.max(4, (int) Math.ceil(16 / step));
+		// (lerpcheck 11-24: 62% / 82% agreeing with the lattice 4 samples apart however wide (256 blocks a tier 64 a cell): rivers
+		// and the weirdness's edges are narrower. Now 16 blocks apart at the most, and none where a sample is wider than 8)
+		int sp = (int) Math.floor(16 / step);
+		if (sp < 2) return null;
 		java.util.HashMap<Long, double[]> lattice = new java.util.HashMap<>();
 		java.util.function.BiFunction<Integer, Integer, double[]> node = (li, lj) -> lattice.computeIfAbsent((long) li << 32 | (lj & 0xFFFFFFFFL), k -> {
 			double s = li * (double) sp, r = lj * (double) sp;
@@ -317,7 +322,11 @@ public final class DhGroundMaker {
 				int x = (int) Math.floor(x0 + (si + 0.5) * step), z = (int) Math.floor(z0 + (sj + 0.5) * step);
 				int exact = biomes.getId(generator.getBiomeSource().getNoiseBiome(x >> 2, y >> 2, z >> 2, climate).value());
 				CLIMATE_ALL.incrementAndGet();
-				if (exact == id) CLIMATE_SAME.incrementAndGet();
+				CLIMATE_ALL_T.incrementAndGet(t.tier);
+				if (exact == id) {
+					CLIMATE_SAME.incrementAndGet();
+					CLIMATE_SAME_T.incrementAndGet(t.tier);
+				}
 			}
 			return id;
 		};
