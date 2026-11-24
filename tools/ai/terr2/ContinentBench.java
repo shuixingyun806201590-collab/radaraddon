@@ -327,9 +327,12 @@ public class ContinentBench {
 				public boolean air(int y) { return s[y + 64].isAir(); }
 				public boolean fillable(int y) { return !s[y + 64].isAir() && s[y + 64].getFluidState().isEmpty(); }
 				public void copy(int from, int y) { s[y + 64] = s[from + 64]; }
+				public void clear(int y) { s[y + 64] = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(); }
 			}, top, -64);
 			if (f) filled.incrementAndGet();
-			if (exposed(s, top, minTop)) {
+			int top2 = top;
+			while (top2 > -64 && s[top2 + 64].isAir()) top2--;
+			if (exposed(s, top2, minTop)) {
 				expoAfter.incrementAndGet();
 				if (examples.size() < 5) examples.add(x + " " + z + " top " + top + " neighbours " + Arrays.toString(tops));
 			}

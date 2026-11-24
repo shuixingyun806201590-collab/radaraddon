@@ -46,6 +46,7 @@ public final class ContinentFillGapsFeature extends Feature<NoneFeatureConfigura
 					public boolean air(int y) { return level.getBlockState(p.set(fx, y, fz)).isAir(); }
 					public boolean fillable(int y) { BlockState s = level.getBlockState(p.set(fx, y, fz)); return !s.isAir() && s.getFluidState().isEmpty(); }
 					public void copy(int from, int y) { BlockState s = level.getBlockState(p.set(fx, from, fz)); level.setBlock(p.set(fx, y, fz), s, 2); }
+					public void clear(int y) { level.setBlock(p.set(fx, y, fz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2); }
 				}, top, minY);
 			}
 		return any;

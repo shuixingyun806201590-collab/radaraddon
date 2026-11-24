@@ -8,6 +8,9 @@ package com.yourname.radaraddon.worldgen.continent;
 public final class GapFill {
 	/** Card 3.3 start values 20 and 12; MAX_GAP raised to 16 (offline seed 12345: one 6-block ledge over a 13-block gap stayed visible). */
 	public static final int DEPTH = 20, MAX_GAP = 16;
+	/** A surface cap at most this thick over a gap taller than MAX_GAP is removed (a floating slab; offline seed 42 with the
+	 *  inland tilt: a 1-block slab over 18 blocks of air). */
+	public static final int THIN_CAP = 4;
 
 	private GapFill() {}
 
@@ -17,11 +20,25 @@ public final class GapFill {
 		/** Solid, no fluid: a gap over it may be filled with it. */
 		boolean fillable(int y);
 		void copy(int fromY, int toY);
+		/** Sets air. */
+		void clear(int y);
 	}
 
 	/** Fills the gaps of one land column whose top solid block is {@code top}; true when something was filled. */
 	public static boolean fillColumn(Column c, int top, int minY) {
 		boolean any = false;
+		for (int guard = 0; guard < 8; guard++) {          // thin floating caps: remove, then look again from the new surface
+			int t = 0;
+			while (t <= THIN_CAP && top - t > minY && !c.air(top - t)) t++;
+			if (t > THIN_CAP || !c.fillable(top - t + 1)) break;
+			int gap = 0;
+			while (top - t - gap > minY && c.air(top - t - gap)) gap++;
+			if (gap <= MAX_GAP) break;
+			for (int y = top - t + 1; y <= top; y++) c.clear(y);
+			any = true;
+			top = top - t - gap;
+			if (!c.fillable(top)) return any;
+		}
 		int y = top - 1;
 		while (y >= top - DEPTH && y > minY) {
 			if (!c.air(y)) { y--; continue; }
