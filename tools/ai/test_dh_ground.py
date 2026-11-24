@@ -162,9 +162,9 @@ public class Probe {
     double d8=Math.toDegrees(Math.acos(r8/(r8+8000))), d20=Math.toDegrees(Math.acos(r20/(r20+20000)));
     boolean onMesh=Math.sqrt(2*r8*8000)<=0.9*e8+1 && Math.sqrt(2*r20*20000)<=0.9*e20+1 && Math.sqrt(2*r2*2000)<=0.9*e2+1;
     int keep=DhGroundReach.top(97000,48,4,9), drop=DhGroundReach.top(80000,48,4,9);
-    int flips=0, last=-1, dir=0, was=-1; for(double h=1500;h<=20000;h+=25){ int t=DhGroundReach.top(DhGroundReach.edge(h,mx),48,DhGroundReach.from(h,48,-1),was); if(was>=0&&t<was) flips++; was=t; }
-    double[] rr=DhGroundReach.radii(7,10,48,e20);
-    System.out.println("REACH edge="+Math.round(e2/1000)+","+Math.round(e8/1000)+","+Math.round(e20/1000)+" top="+t2+","+t8+","+t20+" dip="+Math.round(d8)+","+Math.round(d20)+" onMesh="+onMesh+" hyst="+keep+","+drop+" flips="+flips+" cut="+Math.round(rr[10]/1000)+" planetFloor="+(DhGroundReach.radius(20000,98304,5e6)==5e6)); }
+    int flips=0, wasT=-1; for(double hh=1500;hh<=20000;hh+=25){ int tt2=DhGroundReach.top(DhGroundReach.edge(hh,mx),48,DhGroundReach.from(hh,48,-1),wasT); if(wasT>=0&&tt2<wasT) flips++; wasT=tt2; }
+    double[] rrR=DhGroundReach.radii(7,10,48,e20);
+    System.out.println("REACH edge="+Math.round(e2/1000)+","+Math.round(e8/1000)+","+Math.round(e20/1000)+" top="+t2+","+t8+","+t20+" dip="+Math.round(d8)+","+Math.round(d20)+" onMesh="+onMesh+" hyst="+keep+","+drop+" flips="+flips+" cut="+Math.round(rrR[10]/1000)+" planetFloor="+(DhGroundReach.radius(20000,98304,5e6)==5e6)); }
   // the lanes as configured by default: 0.5 x 0.3 km, 12 x 6 tiles of 128, 3.5 x 1.75 km, 7 x 3.5 km
   double[] ah={500,12*128,3500,7000}, hf={300,6*128,1750,3500};
   int twice2=0, overlap=0, holes2=0, multi=0, nearCoarse=0, farFine=0, most2=0; int[] tierN=new int[4]; boolean nearFirst=true;
