@@ -94,6 +94,21 @@ public final class DhGroundMeshBuild {
 		fadeArrival = arrival;
 		fadeTo = to;
 		fadeM = m;
+		// (AO 11-24: valleys darker by the ground's curvature, colour's blue channel; see ao())
+		int[] ao = sc.ao;
+		java.util.Arrays.fill(ao, 255);
+		for (int i = 0; i <= n; i++) for (int j = 0; j <= n; j++) {
+			int k = (i + 1) * m + j + 1;
+			if (Double.isNaN(h[k]) || !Double.isNaN(base[k]) && base[k] <= t.sea + 1e-3) continue;
+			// (by the ground without the near tiers' bumps: the bumps at a tile's outer corners are not the same from both tiles
+			// (module test: 10 of 1089 shared places), the plain corners are; AO is for valleys, not for the bumps)
+			double own = aoOf(laplacian(base, k, m, c));
+			if (w[k] > 0 && band != null) {
+				double co = coarseAo(band, t.tier, x0 + (double) i * c, z0 + (double) j * c);
+				if (!Double.isNaN(co)) own += w[k] * (co - own);
+			}
+			ao[k] = (int) Math.round(255 * own);
+		}
 		// smooth light at every corner 0..N: by the slope of what is drawn (in the band that is the coarser tier's shape already)
 		int[] light = sc.light;
 		// (SP-B: the surface's normal at every corner too, for the lighting after a shader pack; x and z of it, y from them)
@@ -152,10 +167,10 @@ public final class DhGroundMeshBuild {
 					ld = light[i * (n + 1) + j + 1];
 					le = light[(i + 1) * (n + 1) + j + 1];
 				}
-				put(bb, xa, (float) (h[a] - oy), za, la, w[a], baked(flat, band, w[a]), ua, va, nx[a], nz[a], fadeTo[a]);
-				put(bb, xa, (float) (h[d] - oy), zb, ld, w[d], baked(flat, band, w[d]), ua, vb, nx[d], nz[d], fadeTo[d]);
-				put(bb, xb, (float) (h[e] - oy), zb, le, w[e], baked(flat, band, w[e]), ub, vb, nx[e], nz[e], fadeTo[e]);
-				put(bb, xb, (float) (h[b] - oy), za, lb, w[b], baked(flat, band, w[b]), ub, va, nx[b], nz[b], fadeTo[b]);
+				put(bb, xa, (float) (h[a] - oy), za, la, w[a], baked(flat, band, w[a]), ua, va, nx[a], nz[a], fadeTo[a], ao[a]);
+				put(bb, xa, (float) (h[d] - oy), zb, ld, w[d], baked(flat, band, w[d]), ua, vb, nx[d], nz[d], fadeTo[d], ao[d]);
+				put(bb, xb, (float) (h[e] - oy), zb, le, w[e], baked(flat, band, w[e]), ub, vb, nx[e], nz[e], fadeTo[e], ao[e]);
+				put(bb, xb, (float) (h[b] - oy), za, lb, w[b], baked(flat, band, w[b]), ub, va, nx[b], nz[b], fadeTo[b], ao[b]);
 				quads++;
 			}
 		}
@@ -194,6 +209,52 @@ public final class DhGroundMeshBuild {
 			if (!south) quads += skirt(bb, t, h, w, m, ox, oy, oz, k, n, k + 1, n, drop, flat ? faceLight[k * n + n - 1] : light[k * (n + 1) + n], flat ? faceLight[k * n + n - 1] : light[(k + 1) * (n + 1) + n], flat, band);
 		}
 		return quads;
+	}
+
+	/**
+	 * AO 11-24 (agreed with the sky session: the colour's blue channel, 255 none, the shader multiplies the land's light by it):
+	 * a valley darker by how concave the ground is there, the discrete Laplacian of the plain corner heights over 4 cells' width (blocks
+	 * a block, concave positive): 1 - AO_DEPTH smoothstep(AO_FROM, AO_TO, lap), never under 1 - AO_DEPTH. Water 255.
+	 */
+	static final double AO_DEPTH = 0.4, AO_FROM = 0.05, AO_TO = 0.6;
+
+	static double aoOf(double lap) {
+		double x = Math.max(0, Math.min(1, (lap - AO_FROM) / (AO_TO - AO_FROM)));
+		return 1 - AO_DEPTH * x * x * (3 - 2 * x);
+	}
+
+	/** The Laplacian at index k of a corner grid m wide (cells c blocks): no height on a side counts as level with k. */
+	static double laplacian(double[] a, int k, int m, int c) {
+		return (at(a, k + m, k) + at(a, k - m, k) + at(a, k + 1, k) + at(a, k - 1, k) - 4 * a[k]) / (4.0 * c);
+	}
+
+	/**
+	 * The next coarser tier's AO at a place, as that tier draws it: its corners' AO from its own drawn corners (as its own build
+	 * works it out), between them as its quad's two triangles (a d e, e b a) carry a vertex value. NaN: no coarser tile there.
+	 */
+	static double coarseAo(DhGroundMeshBand band, int tier, double wx, double wz) {
+		double size = DhGroundTile.size(tier + 1);
+		DhGroundTile ct = band.coarse.get(DhGroundTile.key(tier + 1, (int) Math.floor(wx / size), (int) Math.floor(wz / size)));
+		if (ct == null) return Double.NaN;
+		int cc = ct.cell(), n = DhGroundTile.N;
+		double fx = (wx - (double) ct.tx * size) / cc, fz = (wz - (double) ct.tz * size) / cc;
+		int i = Math.max(0, Math.min(n - 1, (int) Math.floor(fx))), j = Math.max(0, Math.min(n - 1, (int) Math.floor(fz)));
+		double u = Math.max(0, Math.min(1, fx - i)), v = Math.max(0, Math.min(1, fz - j));
+		double a = cornerAo(ct, i, j), b = cornerAo(ct, i + 1, j), d = cornerAo(ct, i, j + 1), e = cornerAo(ct, i + 1, j + 1);
+		return v >= u ? a + u * (e - d) + v * (d - a) : a + u * (b - a) + v * (e - b);
+	}
+
+	/** Tile ct's AO at its corner (i, j), from its plain corners about it (no height: level), as its own build has it. */
+	static double cornerAo(DhGroundTile ct, int i, int j) {
+		double hc = DhGroundMeshMath.corner(ct, i, j);
+		if (Double.isNaN(hc) || hc <= ct.sea + 1e-3) return 1;
+		double sum = 0;
+		int[][] nb = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+		for (int[] o : nb) {
+			double v = DhGroundMeshMath.corner(ct, i + o[0], j + o[1]);
+			sum += Double.isNaN(v) ? hc : v;
+		}
+		return aoOf((sum - 4 * hc) / (4.0 * ct.cell()));
 	}
 
 	/**
@@ -268,6 +329,7 @@ public final class DhGroundMeshBuild {
 	}
 
 	private static int skirt(BufferBuilder bb, DhGroundTile t, double[] h, double[] w, int m, double ox, double oy, double oz, int i0, int j0, int i1, int j1, float drop, int l0, int l1, boolean flat, DhGroundMeshBand band) {
+		int[] aoTop = DhGroundMeshScratch.current().ao;
 		double y0 = h[(i0 + 1) * m + j0 + 1], y1 = h[(i1 + 1) * m + j1 + 1];
 		if (Double.isNaN(y0) || Double.isNaN(y1)) return 0;
 		int c = t.cell(), sub = DhGroundColours.SUB;
@@ -279,10 +341,12 @@ public final class DhGroundMeshBuild {
 		l0 = Math.max(l0, (int) (255 * DARKEST));
 		l1 = Math.max(l1, (int) (255 * DARKEST));
 		double w0 = w[(i0 + 1) * m + j0 + 1], w1 = w[(i1 + 1) * m + j1 + 1];
-		put(bb, xa, (float) (y0 - oy), za, l0, w0, baked(flat, band, w0), ua, va, 0f, 0f);
-		put(bb, xb, (float) (y1 - oy), zb, l1, w1, baked(flat, band, w1), ub, vb, 0f, 0f);
-		put(bb, xb, (float) (y1 - drop - oy), zb, l1, w1, baked(flat, band, w1), ub, vb, 0f, 0f);
-		put(bb, xa, (float) (y0 - drop - oy), za, l0, w0, baked(flat, band, w0), ua, va, 0f, 0f);
+		// (AO: a skirt as the ground at its top)
+		int ao0 = aoTop[(i0 + 1) * m + j0 + 1], ao1 = aoTop[(i1 + 1) * m + j1 + 1];
+		put(bb, xa, (float) (y0 - oy), za, l0, w0, baked(flat, band, w0), ua, va, 0f, 0f, 0, ao0);
+		put(bb, xb, (float) (y1 - oy), zb, l1, w1, baked(flat, band, w1), ub, vb, 0f, 0f, 0, ao1);
+		put(bb, xb, (float) (y1 - drop - oy), zb, l1, w1, baked(flat, band, w1), ub, vb, 0f, 0f, 0, ao1);
+		put(bb, xa, (float) (y0 - drop - oy), za, l0, w0, baked(flat, band, w0), ua, va, 0f, 0f, 0, ao0);
 		return 1;
 	}
 
@@ -304,22 +368,18 @@ public final class DhGroundMeshBuild {
 	 * Ground. Vertex colour: red its own light (the slope's), green how much of the texture's baked shade is taken instead
 	 * (baked()); alpha 128 and up, ground, its band weight over the rest; under 128, the water's face (far_mesh.fsh).
 	 */
-	private static void put(BufferBuilder bb, float x, float y, float z, int light, double band, double baked, float u, float v, float nx, float nz) {
-		put(bb, x, y, z, light, band, baked, u, v, nx, nz, 0);
-	}
-
-	private static void put(BufferBuilder bb, float x, float y, float z, int light, double band, double baked, float u, float v, float nx, float nz, double dh) {
+	private static void put(BufferBuilder bb, float x, float y, float z, int light, double band, double baked, float u, float v, float nx, float nz, double dh, int ao) {
 		if (debug == 1) {
 			light = 255;
 			baked = 0;
 		}
 		light = Math.max(0, Math.min(255, light));
 		// (DhGroundMeshShader.FORMAT: position, uv, colour, normal; the normal is only read with a shader pack, SP-B)
-		bb.vertex(x, y, z).uv(u, v).color(light, (int) Math.round(255 * Math.max(0, Math.min(1, baked))), 0, 128 + (int) Math.round(127 * Math.max(0, Math.min(1, band)))).normal(nx, (float) Math.sqrt(Math.max(0, 1 - nx * nx - nz * nz)), nz).uv2((int) Math.max(-8000, Math.min(8000, Math.round(dh * 4))), fadeArrival).endVertex();
+		bb.vertex(x, y, z).uv(u, v).color(light, (int) Math.round(255 * Math.max(0, Math.min(1, baked))), Math.max(0, Math.min(255, ao)), 128 + (int) Math.round(127 * Math.max(0, Math.min(1, band)))).normal(nx, (float) Math.sqrt(Math.max(0, 1 - nx * nx - nz * nz)), nz).uv2((int) Math.max(-8000, Math.min(8000, Math.round(dh * 4))), fadeArrival).endVertex();
 	}
 
 	private static void water(BufferBuilder bb, float x, float y, float z, int light, double band, float u, float v) {
 		if (debug == 1) light = 255;
-		bb.vertex(x, y, z).uv(u, v).color(light, 0, 0, (int) Math.round(127 * Math.max(0, Math.min(1, band)))).normal(0f, 1f, 0f).uv2(0, fadeArrival).endVertex();
+		bb.vertex(x, y, z).uv(u, v).color(light, 0, 255, (int) Math.round(127 * Math.max(0, Math.min(1, band)))).normal(0f, 1f, 0f).uv2(0, fadeArrival).endVertex();
 	}
 }

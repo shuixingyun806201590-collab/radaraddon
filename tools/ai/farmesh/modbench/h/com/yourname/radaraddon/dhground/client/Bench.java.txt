@@ -13,11 +13,13 @@ public class Bench {
 		return 62 + 40 * Math.sin(x / 900.0) * Math.cos(z / 700.0) + 25 * Math.sin(x / 210.0 + z / 330.0) + 8 * Math.sin(x / 47.0) * Math.sin(z / 61.0);
 	}
 
+	static java.util.function.DoubleBinaryOperator TERRAIN = Bench::terrain;
+
 	static DhGroundTile tile(int tier, int tx, int tz) {
 		int L = DhGroundTile.LATTICE, n = DhGroundTile.N, c = DhGroundTile.cell(tier);
 		short[] h = new short[L * L];
 		double x0 = (double) tx * DhGroundTile.size(tier), z0 = (double) tz * DhGroundTile.size(tier);
-		for (int i = 0; i < L; i++) for (int j = 0; j < L; j++) h[i * L + j] = (short) Math.round(terrain(x0 + (i - 0.5) * c, z0 + (j - 0.5) * c));
+		for (int i = 0; i < L; i++) for (int j = 0; j < L; j++) h[i * L + j] = (short) Math.round(TERRAIN.applyAsDouble(x0 + (i - 0.5) * c, z0 + (j - 0.5) * c));
 		short[] b = new short[n * n];
 		DhGroundTile t0 = new DhGroundTile(tier, tx, tz, (short) 63, (short) -64, h, b);
 		int[] k = DhGroundColours.kinds(t0);

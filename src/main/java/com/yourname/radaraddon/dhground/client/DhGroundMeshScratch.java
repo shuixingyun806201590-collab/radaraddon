@@ -9,9 +9,14 @@ import com.yourname.radaraddon.dhground.DhGroundTile;
 final class DhGroundMeshScratch {
 	static final int M = DhGroundTile.N + 3, N1 = DhGroundTile.N + 1;
 	final double[] base = new double[M * M], fine = new double[M * M], target = new double[M * M], w = new double[M * M], h = new double[M * M], to = new double[M * M];
-	final int[] light = new int[N1 * N1], faceLight = new int[DhGroundTile.N * DhGroundTile.N];
+	final int[] light = new int[N1 * N1], faceLight = new int[DhGroundTile.N * DhGroundTile.N], ao = new int[M * M];
 	final float[] nx = new float[M * M], nz = new float[M * M];
 	private static final ThreadLocal<DhGroundMeshScratch> MINE = ThreadLocal.withInitial(DhGroundMeshScratch::new);
+
+	/** This thread's set as it is (the tile being built's arrays). */
+	static DhGroundMeshScratch current() {
+		return MINE.get();
+	}
 
 	/** This thread's set; the arrays read before they are written cleared (normals, face light). */
 	static DhGroundMeshScratch get() {
