@@ -6,7 +6,7 @@ set -e
 CASE=$1; PHASE=$2; PACKS=$3; FRESH=${4:-fresh}; C2ME=$5; ENABLE=$6
 D=$W/runs/$CASE; mkdir -p $D; POI=${POI:-$W/out12345/poi.txt}
 if [ "$FRESH" = fresh ]; then rm -rf $D/world; fi
-cd $W/srv && rm -rf mods world logs/latest.log && mkdir -p mods && cp $W/terr2mod/terr2.jar mods/
+cd $W/srv && rm -rf mods world logs/latest.log && mkdir -p mods && cp ${MODJAR:-$W/terr2mod/terr2.jar} mods/
 [ "$C2ME" = c2me ] && cp $W/c2me/*.jar mods/
 [ -d $D/world ] && cp -r $D/world world
 [ "$ENABLE" = enable-pack ] && python3 /home/user/radaraddon/tools/ai/terr1/realgame/enable_pack.py.txt world/level.dat radaraddon_continent_terrain

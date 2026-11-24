@@ -70,18 +70,6 @@ public class ContinentBench {
 		return f;
 	}
 
-	/** Card 3.6 mirror: every interpolated marker's argument wrapped in ContinentClip (as the pack does for final density and noodle). */
-	static DensityFunction wrapClip(DensityFunction f, net.minecraft.core.HolderGetter<DensityFunction> df) {
-		if (f instanceof DensityFunctions.MarkerOrMarked m && ((Object) m.type()).toString().equals("Interpolated") && !(m.wrapped() instanceof ContinentClip)) {
-			java.util.function.Function<String, DensityFunction> ref = k -> new DensityFunctions.HolderHolder(df.getOrThrow(ResourceKey.create(Registries.DENSITY_FUNCTION, new ResourceLocation(k))));
-			HolderLookup.Provider vp = VANILLA;
-			DensityFunction jagged = DensityFunctions.noise(vp.lookupOrThrow(Registries.NOISE).getOrThrow(net.minecraft.world.level.levelgen.Noises.JAGGED), 1500.0, 0.0);
-			return DensityFunctions.interpolated(new ContinentClip(m.wrapped(), ref.apply("overworld/offset"), ref.apply("overworld/factor"),
-					ref.apply("overworld/jaggedness"), jagged, -64.0));
-		}
-		return f;
-	}
-
 	static HolderLookup.Provider VANILLA;
 
 	static Gen gen(long seed, boolean pack) throws Exception {
@@ -104,7 +92,7 @@ public class ContinentBench {
 			NoiseRouter r2 = new NoiseRouter(r.barrierNoise(), r.fluidLevelFloodednessNoise(), r.fluidLevelSpreadNoise(), r.lavaNoise(),
 					new ContinentField(ContinentField.Role.TEMPERATURE, r.temperature(), java.util.Optional.of(r.erosion()), java.util.Optional.of(r.ridges())), new ContinentField(ContinentField.Role.VEGETATION, r.vegetation()),
 					r.continents(), r.erosion(), r.depth(), r.ridges(), r.initialDensityWithoutJaggedness(),
-					new ContinentField(ContinentField.Role.FINAL, r.finalDensity().mapAll(ContinentBench::wrapSlide).mapAll(f2 -> wrapClip(f2, df))), r.veinToggle(), r.veinRidged(), r.veinGap());
+					new ContinentField(ContinentField.Role.FINAL, r.finalDensity().mapAll(ContinentBench::wrapSlide)), r.veinToggle(), r.veinRidged(), r.veinGap());
 			s = new NoiseGeneratorSettings(ow.noiseSettings(), ow.defaultBlock(), ow.defaultFluid(), r2, ow.surfaceRule(), ow.spawnTarget(),
 					ow.seaLevel(), ow.disableMobGeneration(), ow.aquifersEnabled(), ow.oreVeinsEnabled(), ow.useLegacyRandomSource());
 		}
@@ -174,28 +162,6 @@ public class ContinentBench {
 			ContinentTerrain.set(g);
 		}
 		if (a.length > 4 && a[4].equals("guideonly")) return;
-		if (a.length > 4 && a[4].equals("colhash")) {         // colhash <n> <file>: block hash of n columns (zone + band), for clip on/off
-			int nn = Integer.parseInt(a[5]);
-			Random r = new Random(9);
-			StringBuilder sb = new StringBuilder();
-			long tc = System.nanoTime();
-			int[][] pts = new int[nn][];
-			for (int i = 0; i < nn; ) {
-				int x = (int) (g.x0 + r.nextDouble() * g.nx * g.cell), z = (int) (g.z0 + r.nextDouble() * g.nz * g.cell);
-				if (TABLE.distance(x, z) < 256) pts[i++] = new int[]{x, z};
-			}
-			long[] hs = new long[nn];
-			IntStream.range(0, nn).parallel().forEach(i -> {
-				NoiseColumn col = Z.gen.getBaseColumn(pts[i][0], pts[i][1], H, Z.rs);
-				long h = 1125899906842597L;
-				for (int y = -64; y < 320; y++) h = h * 31 + net.minecraft.world.level.block.Block.getId(col.getBlock(y));
-				hs[i] = h;
-			});
-			for (int i = 0; i < nn; i++) sb.append(pts[i][0]).append(' ').append(pts[i][1]).append(' ').append(hs[i]).append('\n');
-			java.nio.file.Files.writeString(java.nio.file.Path.of(a[6]), sb);
-			out("COLHASH %d columns in %.1f s (clip %s)", nn, (System.nanoTime() - tc) / 1e9, ContinentClip.ON);
-			return;
-		}
 		if (a.length > 4 && a[4].equals("view")) {          // view <name> <x> <z> ...: 200 x 200 samples every 8 blocks, rendered
 			for (int k = 5; k + 2 < a.length; k += 3) {
 				int x = Integer.parseInt(a[k + 1]), z = Integer.parseInt(a[k + 2]);
@@ -246,6 +212,7 @@ public class ContinentBench {
 		auditMaps(m, mv, g);
 		dumpHeights(m, new File(dir, "heights-pack.bin")); dumpHeights(mv, new File(dir, "heights-vanilla.bin"));
 		ridgeReport(Z, g, seed, m);
+		rangeShape(Z, g, seed, m);
 		render(m, g, new File(dir, "full-pack.png"), true);
 		render(mv, g, new File(dir, "full-vanilla.png"), false);
 		if (Boolean.getBoolean("bench.mapOnly")) return;
@@ -456,6 +423,63 @@ public class ContinentBench {
 		}
 	}
 
+	/** Card v2 "the look of the landmark range": peaks along the crest, saddles, crest height spread, width ratio, snow share. */
+	static void rangeShape(Gen G, ContinentGuide g, long seed, Map m) {
+		List<double[]> crest = new ArrayList<>();
+		for (double[] mk : ContinentGuideBuilder.build(seed, XS, ZS).landmarks()) if (mk[0] == 3) crest.add(mk);
+		int n = crest.size();
+		double[] top = new double[n];
+		IntStream.range(0, n).parallel().forEach(k -> {
+			double[] c = crest.get(k);
+			int best = -64, r = (int) Math.max(64, c[3] * 0.6);
+			for (int dx = -r; dx <= r; dx += 32) for (int dz = -r; dz <= r; dz += 32) best = Math.max(best, G.top((int) c[1] + dx, (int) c[2] + dz));
+			top[k] = best;
+		});
+		// peaks: local maxima over +-3 crest points at y260+, separated by a saddle at least 40 lower than the lower peak
+		List<Integer> peaks = new ArrayList<>();
+		for (int k = 0; k < n; k++) {
+			if (top[k] < 260) continue;
+			boolean max = true;
+			for (int j = Math.max(0, k - 3); j <= Math.min(n - 1, k + 3); j++) if (top[j] > top[k] || (top[j] == top[k] && j < k)) max = false;
+			if (max) peaks.add(k);
+		}
+		int good = peaks.isEmpty() ? 0 : 1, saddleMin = 999;
+		for (int q = 1; q < peaks.size(); q++) {
+			int a = peaks.get(q - 1), b = peaks.get(q);
+			double sad = 1e9;
+			for (int j = a; j <= b; j++) sad = Math.min(sad, top[j]);
+			double drop = Math.min(top[a], top[b]) - sad;
+			saddleMin = (int) Math.min(saddleMin, drop);
+			if (drop >= 40) good++;
+		}
+		double mean = 0, var = 0;
+		for (double t : top) mean += t / n;
+		for (double t : top) var += (t - mean) * (t - mean) / n;
+		// width across the crest: guide erosion below -0.3 (the mountain core), measured perpendicular to the crest
+		double wmax = 0, wmin = 1e9;
+		for (int k = 1; k + 1 < n; k++) {
+			double[] a = crest.get(k - 1), b = crest.get(k + 1), c = crest.get(k);
+			double ex = b[1] - a[1], ez = b[2] - a[2], l = Math.hypot(ex, ez), px = -ez / l, pz = ex / l;
+			int w = 0;
+			for (int side = -1; side <= 1; side += 2)
+				for (int d = 0; d < 6000; d += 32) { if (g.erosion(c[1] + side * px * d, c[2] + side * pz * d) >= -0.3) break; w += 32; }
+			if (w > 0) { wmax = Math.max(wmax, w); wmin = Math.min(wmin, w); }
+		}
+		int core = 0, snow = 0;
+		for (int i = 0; i < m.h.length; i++) {
+			if (g.erosion(m.x(i), m.z(i)) >= -0.3 || m.h[i] < 63) continue;
+			core++;
+			if (m.b[i].equals("snowy_slopes") || m.b[i].equals("frozen_peaks") || m.b[i].equals("jagged_peaks")) snow++;
+		}
+		StringBuilder prof = new StringBuilder();
+		for (int k = 0; k < n; k += 2) prof.append((int) top[k]).append(' ');
+		out("RANGE crest profile (every ~%d blocks): %s", n > 1 ? (int) Math.hypot(crest.get(1)[1] - crest.get(0)[1], crest.get(1)[2] - crest.get(0)[2]) * 2 : 0, prof);
+		CHECK("range: >= 3 peaks over y260 with saddles >= 40 lower", good >= 3, peaks.size() + " peaks over y260, " + good + " counted; smallest saddle drop " + saddleMin);
+		CHECK("range: crest height std >= 20", Math.sqrt(var) >= 20, String.format("%.1f", Math.sqrt(var)));
+		CHECK("range: width max / min >= 1.6", wmin < 1e9 && wmax / wmin >= 1.6, String.format("%.0f / %.0f = %.2f", wmax, wmin, wmax / wmin));
+		CHECK("range: snowy peaks <= half of the range area", snow * 2 <= core, String.format("%.1f%% of %d range samples", snow * 100.0 / Math.max(1, core), core));
+	}
+
 	/** v2: the watershed ridge (landmarks kind 1 and the belt) against the plains: median top on the crest vs zone land median. */
 	static void ridgeReport(Gen G, ContinentGuide g, long seed, Map m) {
 		List<Integer> land = new ArrayList<>();
@@ -469,7 +493,16 @@ public class ContinentBench {
 			Collections.sort(t);
 			sb.append(String.format(" crest at %.0f %.0f: median y%d max y%d;", mk[1], mk[2], t.get(t.size() / 2), t.get(t.size() - 1)));
 		}
-		out("RIDGE zone land median y%d;%s", land.isEmpty() ? 0 : land.get(land.size() / 2), sb);
+		// the crest itself: guide erosion at the ridge value and lift near the ridge's full lift (tableland and range excluded)
+		List<Integer> crestH = new ArrayList<>();
+		for (int i = 0; i < m.h.length; i++) {
+			double ge = g.erosion(m.x(i), m.z(i)), lf = g.lift(m.x(i), m.z(i));
+			if (Math.abs(ge - ContinentGuideBuilder.HILL_ERO) < 0.06 && lf >= 0.85 * ContinentGuideBuilder.HILL_LIFT && lf <= ContinentGuideBuilder.HILL_LIFT + 3 && m.h[i] >= 63)
+				crestH.add((int) m.h[i]);
+		}
+		Collections.sort(crestH);
+		int lm = land.isEmpty() ? 0 : land.get(land.size() / 2), cm = crestH.isEmpty() ? 0 : crestH.get(crestH.size() / 2);
+		out("RIDGE zone land median y%d; ridge crest samples %d, median y%d (+%d);%s", lm, crestH.size(), cm, cm - lm, sb);
 	}
 
 	// ------------------------------------------------------------ 3D check

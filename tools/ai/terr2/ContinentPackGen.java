@@ -48,10 +48,6 @@ public class ContinentPackGen {
         r.add("temperature", temp);
         r.add("vegetation", wrap(r.get("vegetation"), "vegetation"));
         wrapTopSlide(r.get("final_density"));
-        wrapClip(r.get("final_density"), -64.0);                     // card 3.6: column ceiling inside interpolated
-        JsonElement noodle = enc.apply("overworld/caves/noodle");
-        wrapClip(noodle, -64.0);
-        json(pack.resolve("data/minecraft/worldgen/density_function/overworld/caves/noodle.json"), noodle);
         r.add("final_density", field(r.get("final_density"), "final"));
         json(pack.resolve("data/minecraft/worldgen/noise_settings/overworld.json"), ow);
         for (String[] f : new String[][]{{"continent_river_water", "fluid_springs"}, {"continent_fill_gaps", "raw_generation"}}) {
@@ -98,27 +94,6 @@ public class ContinentPackGen {
                     && c.getAsJsonObject().get("from_y").getAsInt() == 240) { o.add(k, field(c, "top_slide")); System.out.println("top slide wrapped at " + k); }
             else wrapTopSlide(c);
         }
-    }
-
-    /** Card 3.6: the argument of every interpolated marker wrapped in radaraddon:continent_clip. */
-    static void wrapClip(JsonElement e, double clipped) {
-        if (e.isJsonArray()) { for (JsonElement c : e.getAsJsonArray()) wrapClip(c, clipped); return; }
-        if (!e.isJsonObject()) return;
-        JsonObject o = e.getAsJsonObject();
-        if (o.has("type") && "minecraft:interpolated".equals(o.get("type").getAsString())) {
-            JsonObject c = new JsonObject();
-            c.addProperty("type", "radaraddon:continent_clip");
-            c.add("input", o.get("argument"));
-            c.addProperty("offset", "minecraft:overworld/offset");
-            c.addProperty("factor", "minecraft:overworld/factor");
-            c.addProperty("jaggedness", "minecraft:overworld/jaggedness");
-            c.add("jagged", JsonParser.parseString("{\"type\":\"minecraft:noise\",\"noise\":\"minecraft:jagged\",\"xz_scale\":1500.0,\"y_scale\":0.0}"));
-            c.addProperty("clipped", clipped);
-            o.add("argument", c);
-            System.out.println("clip wrapped");
-            return;
-        }
-        for (String k : o.keySet()) wrapClip(o.get(k), clipped);
     }
 
     /** The continent_field object inside the cache markers. */

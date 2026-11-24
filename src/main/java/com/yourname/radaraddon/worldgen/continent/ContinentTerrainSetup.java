@@ -19,8 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * TERR-2 registration (new names only): density function types {@code radaraddon:continent_field} and
- * {@code radaraddon:continent_clip} (card 3.6), features
+ * TERR-2 registration (new names only): density function type {@code radaraddon:continent_field}, features
  * {@code radaraddon:continent_river_water} and {@code radaraddon:continent_fill_gaps}, and the built-in optional data pack
  * {@code radaraddon_continent_terrain} (overrides six overworld density functions and {@code noise_settings/overworld}, where
  * only temperature, vegetation and final_density are wrapped; adds the two features through Forge biome modifiers). Like TERR-1's
@@ -38,10 +37,7 @@ public final class ContinentTerrainSetup {
 	@SubscribeEvent
 	public static void onRegister(RegisterEvent event) {
 		event.register(Registries.DENSITY_FUNCTION_TYPE, h ->
-				{
-					h.register(new ResourceLocation(RadarAddonMod.MOD_ID, "continent_field"), ContinentField.CODEC.codec());
-					h.register(new ResourceLocation(RadarAddonMod.MOD_ID, "continent_clip"), ContinentClip.CODEC.codec());
-				});
+				h.register(new ResourceLocation(RadarAddonMod.MOD_ID, "continent_field"), ContinentField.CODEC.codec()));
 		event.register(Registries.FEATURE, h -> {
 			h.register(new ResourceLocation(RadarAddonMod.MOD_ID, "continent_river_water"), new ContinentRiverWaterFeature());
 			h.register(new ResourceLocation(RadarAddonMod.MOD_ID, "continent_fill_gaps"), new ContinentFillGapsFeature());

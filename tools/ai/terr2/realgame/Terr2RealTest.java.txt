@@ -1,7 +1,6 @@
 package com.yourname.radaraddon.selftest;
 
 import com.yourname.radaraddon.campaign.CampaignZoneSpec;
-import com.yourname.radaraddon.worldgen.continent.ContinentClip;
 import com.yourname.radaraddon.worldgen.continent.ContinentGuide;
 import com.yourname.radaraddon.worldgen.continent.ContinentShaping;
 import com.yourname.radaraddon.worldgen.continent.ContinentTerrain;
@@ -108,7 +107,6 @@ public final class Terr2RealTest {
 		int[] d = poi.get("drop");
 		if (PHASE.equals("offgen")) { generate(level, "offbox", d[0] >> 4, d[1] >> 4, 2, true, null); return; }
 		if (PHASE.equals("verify")) { verify(level); generate(level, "newbox", (d[0] >> 4) + 6, d[1] >> 4, 1, false, g); return; }
-		if (Boolean.getBoolean("terr2.clipTime")) { clipTime(level); return; }
 		noiseCost(level, g);
 		if (Boolean.getBoolean("terr2.colsOnly")) return;
 		generate(level, "drop", d[0] >> 4, d[1] >> 4, Integer.getInteger("terr2.box", 12), false, g);
@@ -177,47 +175,7 @@ public final class Terr2RealTest {
 		for (int k = 0; k < 5; k++) {
 			double[] rr = ratio[k].clone(), pm = packMs[k].clone();
 			Arrays.sort(rr); Arrays.sort(pm);
-			p(String.format("NOISE median %s x%.3f (pack %.2f ms per chunk, clip %s)", cn[k], rr[rounds / 2], pm[rounds / 2], ContinentClip.ON));
-		}
-	}
-
-	/** Card 3.6: clip on / off alternating in one run on the same chunks (pack only), per class, median of per-round ratios. */
-	static void clipTime(ServerLevel level) throws Exception {
-		NoiseBasedChunkGenerator gen = (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
-		RandomState rs = level.getChunkSource().randomState();
-		Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
-		ContinentGuide g = ContinentTerrain.guide();
-		List<int[]> picks = new ArrayList<>();
-		Random r = new Random(13);
-		double[] xs = spec.xs(), zs = spec.zs();
-		double minX = Arrays.stream(xs).min().getAsDouble(), maxX = Arrays.stream(xs).max().getAsDouble();
-		double minZ = Arrays.stream(zs).min().getAsDouble(), maxZ = Arrays.stream(zs).max().getAsDouble();
-		int[] have = new int[3];
-		String[] cn = {"plains", "band", "range"};
-		for (int tries = 0; tries < 400000 && (have[0] < 32 || have[1] < 32 || have[2] < 32); tries++) {
-			int x = (int) (minX - 600 + r.nextDouble() * (maxX - minX + 1200)), z = (int) (minZ - 600 + r.nextDouble() * (maxZ - minZ + 1200));
-			double dd = sd((x & ~15) + 8, (z & ~15) + 8);
-			int c = Math.abs(dd) < 200 ? 1 : dd < -600 && g.erosion(x, z) < -0.3 ? 2 : dd < -600 && g.coast(x, z) > 200 && g.erosion(x, z) > 0.2 ? 0 : -1;
-			if (c < 0 || have[c] >= 32) continue;
-			have[c]++;
-			picks.add(new int[]{x >> 4, z >> 4, c});
-		}
-		int rounds = 10;
-		double[][] ratio = new double[3][rounds / 2];
-		double[][] last = new double[2][3];
-		for (int round = 0; round < rounds; round++) {
-			boolean on = round % 2 == 0;
-			ContinentClip.ON = on;
-			double[] ms = new double[3];
-			for (int[] pk : picks) ms[pk[2]] += noiseChunk(level, biomes, gen, rs, pk, null, null);
-			last[on ? 0 : 1] = ms;
-			if (!on) for (int k = 0; k < 3; k++) ratio[k][round / 2] = last[0][k] / last[1][k];
-		}
-		ContinentClip.ON = true;
-		for (int k = 0; k < 3; k++) {
-			double[] rr = ratio[k].clone();
-			Arrays.sort(rr);
-			p(String.format("CLIPTIME %s (%d chunks): clip on / off median x%.3f (rounds %s)", cn[k], have[k], rr[rr.length / 2], Arrays.toString(ratio[k])));
+			p(String.format("NOISE median %s x%.3f (pack %.2f ms per chunk)", cn[k], rr[rounds / 2], pm[rounds / 2]));
 		}
 	}
 

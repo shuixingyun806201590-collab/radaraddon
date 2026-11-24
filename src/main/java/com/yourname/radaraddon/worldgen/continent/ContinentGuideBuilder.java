@@ -87,7 +87,8 @@ public final class ContinentGuideBuilder {
 					new float[0], new float[0], new float[0], new float[0], new int[0]);
 		}
 
-		/** Landmarks for test views (fjords, passes of the main range): {kind 0 fjord / 1 pass, x, z}. */
+		/** Landmarks for tests and views: {kind, x, z, ...}: 0 fjord (v1), 1 ridge point (v1 pass), 2 landmark range centre,
+		 *  3 landmark range crest point {3, x, z, half width}. */
 		public List<double[]> landmarks() { return landmarks; }
 
 		/** The guide without rivers: the generator samples the ground along the rivers with it. */
@@ -337,22 +338,54 @@ public final class ContinentGuideBuilder {
 				at *= 0.9; cx = c0x + dx0 * at; cz = c0z + dz0 * at;
 			}
 			double ax = -dz0, az = dx0;                              // the range runs across that end
-			double[] rd = new double[n];
-			final double fcx = cx, fcz = cz, flen = len, fhalf = half;
-			IntStream.range(0, n).parallel().forEach(i -> {
-				double px = g.cx(i) - fcx, pz = g.cz(i) - fcz;
-				double u = px * ax + pz * az, v = px * dx0 + pz * dz0;
-				double cu = Math.max(-flen / 2, Math.min(flen / 2, u));
-				double d = Math.hypot(u - cu, v);                      // distance to the crest line
-				rd[i] = d;
-			});
-			double[] rw = g.warp(rng, rd, 600, 2500);
-			double[] rough = g.fbm(rng, 1800, 3);
-			for (int i = 0; i < n; i++) {
-				double w = fhalf * (0.8 + 0.4 * (0.5 + 0.5 * rough[i]));
-				range[i] = dc[i] > 0 ? StrictMath.exp(-sq(sq(rw[i] / w))) : 0;   // flat-topped: a broad mountain core (erosion, biomes)
-				rangeSoft[i] = dc[i] > 0 ? StrictMath.exp(-sq(rw[i] / w)) : 0;   // gaussian: lift and top slide (gentler flanks)
+			// card v2 (11-24 review): not a drawn band. A curved crest line; along it a 1D noise gives peaks and saddles and the width
+			// varies; the ends taper lower and narrower; a few spurs branch off at an angle. The relief itself comes from the
+			// vanilla mountain noise (low erosion + jaggedness); the guide only gives a base that rises and falls along the crest.
+			int nc = 160;
+			double[] crx = new double[nc], crz = new double[nc], crH = new double[nc], crW = new double[nc];
+			double bend = rng.uniform(-0.12, 0.12) * len, bendPh = rng.uniform(0, Math.PI);
+			double[] n1 = noise1d(rng, nc, 9), n2 = noise1d(rng, nc, 5), n3 = noise1d(rng, nc, 7);
+			for (int k = 0; k < nc; k++) {
+				double t = (double) k / (nc - 1), u = (t - 0.5) * len;
+				double lateral = bend * StrictMath.sin(Math.PI * t + bendPh) + 0.06 * len * n3[k];
+				crx[k] = cx + ax * u + dx0 * lateral; crz[k] = cz + az * u + dz0 * lateral;
+				double env = smoothstep(0, 0.28, Math.min(t, 1 - t));          // ends lower and narrower
+				crH[k] = env * clamp(0.62 + 0.42 * n1[k], 0.25, 1.0);            // peaks and saddles along the crest
+				crW[k] = half * (0.45 + 0.55 * env) * (0.78 + 0.32 * n2[k]);     // width varies along the crest
 			}
+			List<double[]> spurs = new ArrayList<>();                          // {x0, z0, x1, z1, height, width}
+			int nsp = rng.nextInt(3, 6);
+			for (int q = 0; q < nsp; q++) {
+				int k = rng.nextInt(nc / 5, nc * 4 / 5);
+				double ang = dir + (rng.nextDouble() < 0.5 ? Math.PI : 0) + rng.uniform(-0.55, 0.55);   // off either flank, at an angle
+				double sl = rng.uniform(1500, 3000);
+				double sx = crx[k] + StrictMath.cos(ang) * sl, sz = crz[k] + StrictMath.sin(ang) * sl;
+				spurs.add(new double[]{crx[k], crz[k], sx, sz, crH[k] * rng.uniform(0.55, 0.8), crW[k] * rng.uniform(0.35, 0.55)});
+			}
+			double[] rr = new double[n], rs = new double[n];
+			IntStream.range(0, n).parallel().forEach(i -> {
+				double x = g.cx(i), z = g.cz(i), best = Double.MAX_VALUE, bh = 0, bw = 1;
+				for (int k = 0; k + 1 < nc; k++) {
+					double ex = crx[k + 1] - crx[k], ez = crz[k + 1] - crz[k], l2 = ex * ex + ez * ez;
+					double tt = l2 <= 0 ? 0 : clamp(((x - crx[k]) * ex + (z - crz[k]) * ez) / l2, 0, 1);
+					double dx = x - crx[k] - tt * ex, dz = z - crz[k] - tt * ez, d2 = dx * dx + dz * dz;
+					if (d2 < best) { best = d2; bh = crH[k] + (crH[k + 1] - crH[k]) * tt; bw = crW[k] + (crW[k + 1] - crW[k]) * tt; }
+				}
+				double r = bh * StrictMath.exp(-best / (bw * bw));
+				for (double[] sp : spurs) {
+					double ex = sp[2] - sp[0], ez = sp[3] - sp[1], l2 = ex * ex + ez * ez;
+					double tt = clamp(((x - sp[0]) * ex + (z - sp[1]) * ez) / l2, 0, 1);
+					double dx = x - sp[0] - tt * ex, dz = z - sp[1] - tt * ez, w = sp[5] * (1 - 0.6 * tt);
+					r = Math.max(r, sp[4] * (1 - 0.7 * tt) * StrictMath.exp(-(dx * dx + dz * dz) / (w * w)));
+				}
+				rr[i] = r;
+			});
+			double[] rw = g.warp(rng, rr, 300, 1500);                // ragged edges
+			for (int i = 0; i < n; i++) {
+				range[i] = dc[i] > 0 ? rw[i] : 0;
+				rangeSoft[i] = range[i];
+			}
+			for (int k = 0; k < nc; k += 4) marks.add(new double[]{3, crx[k], crz[k], crW[k]});   // crest points for the checks
 			marks.add(new double[]{2, cx, cz});
 		}
 		for (int i = 0; i < n; i++) mount[i] = Math.max(mount[i], range[i]);
@@ -360,7 +393,7 @@ public final class ContinentGuideBuilder {
 		float[] ero = new float[n];
 		for (int i = 0; i < n; i++)                                // 0.38 plains .. HILL_ERO on the ridge crest: rounded hills, no peaks
 			ero[i] = (float) Math.min(0.38 - (0.38 - HILL_ERO) * Math.max(main[i], 0.5 * massifA[i]) + 0.12 * eroF[i] * (1 - mount[i]),
-					Math.max(-0.92, 0.38 - 1.6 * range[i]));        // the landmark range: v1 core erosion -0.92, a little wider
+					Math.max(-0.92, 0.38 - 1.7 * range[i]));        // the landmark range: v1 core erosion -0.92 on the high crest
 
 		// ---------------- wind and climate biases (westerlies: wet windward, dry lee)
 		double[] relief = new double[n];
@@ -399,7 +432,7 @@ public final class ContinentGuideBuilder {
 		float[] lift = new float[n];
 		for (int i = 0; i < n; i++)                                // tableland + the ridge and the swells (all in blocks, read by the offset)
 			lift[i] = (float) (TABLE_LIFT * smoothstep(0.35, 0.6, core[i] + 0.15 * plF[i]) * (1 - mount[i])
-					+ HILL_LIFT * main[i] + MASSIF_LIFT * massifA[i] + RANGE_LIFT * smoothstep(0.4, 1.0, rangeSoft[i]));
+					+ HILL_LIFT * main[i] + MASSIF_LIFT * massifA[i] + RANGE_LIFT * smoothstep(0.15, 1.0, rangeSoft[i]));
 
 		// ---------------- trunk rivers on a guide elevation (tilt to the passive coast + mountains)
 		double[] gelF = g.fbm(rng, 1200, 4);
@@ -486,6 +519,21 @@ public final class ContinentGuideBuilder {
 	}
 
 	private static double sq(double v) { return v * v; }
+
+	/** Smooth 1D noise of n samples, about {@code waves} bumps over the length, roughly -1..1 (Catmull-Rom over gaussians). */
+	static double[] noise1d(Rng r, int n, int waves) {
+		double[] lat = new double[waves + 4];
+		for (int i = 0; i < lat.length; i++) lat[i] = r.gaussian() * 0.75;
+		double[] o = new double[n];
+		for (int k = 0; k < n; k++) {
+			double f = 1 + (double) k / (n - 1) * waves;
+			int i = (int) f;
+			double t = f - i, t2 = t * t, t3 = t2 * t;
+			double a = lat[i - 1], b = lat[i], c = lat[i + 1], d = lat[Math.min(i + 2, lat.length - 1)];
+			o[k] = clamp(0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3), -1, 1);
+		}
+		return o;
+	}
 
 	private static boolean[] invert(boolean[] m) {
 		boolean[] o = new boolean[m.length];
