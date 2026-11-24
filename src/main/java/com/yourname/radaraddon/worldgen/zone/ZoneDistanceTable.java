@@ -20,6 +20,9 @@ public final class ZoneDistanceTable {
 	/** TERR-0 zone_blend band when a data file gives none (kept for the registered sample function). */
 	public static final double DEFAULT_BAND = 128.0;
 
+	/** Cap on gridded blocks, about 64 MB of grids (review ②): a zone needing more is not tabulated. */
+	public static final int MAX_GRID_BLOCKS = (int) ((64L << 20) / (SIDE * SIDE * 2L + 16));
+
 	private static final short ALL_OUT = Short.MAX_VALUE, ALL_IN = Short.MIN_VALUE;
 
 	private final int bx0, bz0, nbx, nbz;
@@ -48,6 +51,15 @@ public final class ZoneDistanceTable {
 		int bx0 = Math.floorDiv((int) Math.floor(x0) - FAR, BLOCK), bz0 = Math.floorDiv((int) Math.floor(z0) - FAR, BLOCK);
 		int bx1 = Math.floorDiv((int) Math.ceil(x1) + FAR, BLOCK), bz1 = Math.floorDiv((int) Math.ceil(z1) + FAR, BLOCK);
 		int nbx = bx1 - bx0 + 1, nbz = bz1 - bz0 + 1;
+		double halfDiag0 = BLOCK * Math.sqrt(0.5);
+		long need = 0;
+		for (int i = 0; i < nbx; i++)
+			for (int k = 0; k < nbz; k++) {
+				double c = sd.signedDistance((double) (bx0 + i) * BLOCK + BLOCK / 2.0, (double) (bz0 + k) * BLOCK + BLOCK / 2.0);
+				if (Math.abs(c) <= FAR + halfDiag0) need++;
+			}
+		if (need > MAX_GRID_BLOCKS)
+			throw new IllegalStateException(need + " gridded blocks needed, cap " + MAX_GRID_BLOCKS + " (about 64 MB)");
 		short[][] grids = new short[nbx * nbz][];
 		short[] flags = new short[nbx * nbz];
 		double halfDiag = BLOCK * Math.sqrt(0.5);
