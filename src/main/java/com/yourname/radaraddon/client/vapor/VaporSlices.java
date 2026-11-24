@@ -57,11 +57,12 @@ final class VaporSlices {
 			RenderSystem.depthMask(false);
 			RenderSystem.disableCull();
 			RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionTexColorShader);
-			RenderSystem.setShaderTexture(0, tex.tex[axis].getId());
-			if (pack) {
-				cells(fd, tex, axis, b, c, n, dirSign, m, ox, oy, oz, mat, stepAlpha, shade);
+			if (pack || tex == null) {
+				// no texture under a pack: the density goes into vertex alpha (crash fix: tex is null here, container BSL 11-24)
+				cells(fd, null, axis, b, c, n, dirSign, m, ox, oy, oz, mat, stepAlpha, shade);
 				return;
 			}
+			RenderSystem.setShaderTexture(0, tex.tex[axis].getId());
 			BufferBuilder out = MESH.beginWorldTexture(VertexFormat.Mode.QUADS);
 			int tiles = tex.tilesX[axis], rows = (n[axis] + tiles - 1) / tiles;
 			float tw = 1f / tiles, th = 1f / rows;
