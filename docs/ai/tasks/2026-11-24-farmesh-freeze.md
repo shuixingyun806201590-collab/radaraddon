@@ -18,7 +18,7 @@
 | meshTruth | **false** | 一致率未过 |
 | meshFinalDensity | false | 样本 p95 3.0，未达 ≤2；49 的竖向插值改法待测 |
 | meshCornerCurve（新） | false | 50 的角点改法和起伏收敛未上游戏 |
-| meshDiskCacheMB | **0** | 重启命中的修复（dc1b6db6f）未复测；建议值 1024 |
+| meshDiskCacheMB | **0** | 重启命中的修复（dc1b6db6f）未复测。开启方法见清单第 5 条（填 1024），stamp 不符的旧文件读到即删，关服最多等 5 s |
 | meshClimateLerp | false | t0/t1 已 ≥99.4%，t2 已排除；成本 stage8 未测 |
 | meshWithShaders | off | BSL 下的日落、雨天未调 |
 | meshClouds | false | 云层直边 bug 未确认修好 |
@@ -31,6 +31,7 @@
 - 网格 − 真实区块 p95：t0 约 5，粗档约 12。原因：格角取平均会削峰，近档还叠加细节起伏。修法 b/c 在开关后面，d 为下一批。
 - BSL 下日落和雨天未调；云层直边 bug 未确认修好。
 - 近处原版区块加载时露出石头剖面边墙，这是原版行为，不属于 LOD。
+- 高空时网格够不到地平线（meshCurvature 维持现状；⑨ 远铺未带入本版）。
 
 ## 用户实机清单
 1. 进单人存档。先打开 `config/radaraddon-dhground.toml` 核对：meshTruth=false、meshDiskCacheMB=0、meshCornerCurve=false。

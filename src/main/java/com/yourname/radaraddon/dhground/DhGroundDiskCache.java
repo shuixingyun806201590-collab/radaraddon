@@ -116,7 +116,12 @@ public final class DhGroundDiskCache {
 		Path f = dir.resolve(name);
 		if (Files.isRegularFile(f)) {
 			try (DataInputStream in = new DataInputStream(new InflaterInputStream(new ByteArrayInputStream(Files.readAllBytes(f))))) {
-				if (in.readInt() != MAGIC || in.readInt() != VERSION || in.readLong() != stamp) stale.incrementAndGet();
+				if (in.readInt() != MAGIC || in.readInt() != VERSION || in.readLong() != stamp) {
+					// (Fable 11-24: a file of another stamp gone at once, not left holding room)
+					stale.incrementAndGet();
+					in.close();
+					Files.deleteIfExists(f);
+				}
 				else {
 					int n = in.readInt();
 					if (n < 0 || n > REGION * REGION) throw new IOException("count " + n);
@@ -136,6 +141,11 @@ public final class DhGroundDiskCache {
 			} catch (IOException | RuntimeException e) {
 				r.clear();
 				stale.incrementAndGet();
+				try {
+					Files.deleteIfExists(f);
+				} catch (IOException ignored) {
+					// (written over later)
+				}
 			}
 		}
 		regions.put(name, r);
@@ -255,9 +265,10 @@ public final class DhGroundDiskCache {
 					write((String) d[0], r);
 				}
 				trim();
-			}).get(30, java.util.concurrent.TimeUnit.SECONDS);
+			}).get(5, java.util.concurrent.TimeUnit.SECONDS);
 		} catch (Exception e) {
-			// (what is left is made again next time)
+			// (Fable 11-24: a server stopping waits 5 s at most; what is left is made again next time)
+			say.accept("[DhGround] far ground disk cache: not all written on stopping (" + e.getClass().getSimpleName() + "); the rest is worked out again next time");
 		}
 		writer.shutdown();
 	}
