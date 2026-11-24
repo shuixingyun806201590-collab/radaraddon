@@ -164,10 +164,44 @@ public final class FmTest {
 	static final boolean SELFCHECK = Boolean.getBoolean("fm.selfcheck");
 	static final int STILLS = Integer.getInteger("fm.stills", 8);
 	/** -Dfm.scplan=dims: only the Nether and End views (the mesh must stand down there); else the whole list. */
-	private static final String[] PLAN = "dims".equals(System.getProperty("fm.scplan")) ? new String[] {"dim the_nether", "shot nether 0", "dim the_end", "shot end 0", "exit"} : new String[] {"hover 400", "shot level400 0", "shot down45_400 45", "stills 0", "hover 150", "shot level150 0", "shot close150 30",
+	/**
+	 * -Dfm.scplan: dims (Nether and End only); walk (the player on flat land near fm.x, survival, view bobbing on, walking
+	 * forward once the chunks are in, a shot at 1, 2 and 3 blocks walked: does the mesh keep with the near ground through the bobbing?); hover (the player
+	 * flying still at 100 above fm.x once the chunks there are in (fm.chunkwait, 90 s), shots with meshWithShaders off, after,
+	 * off again from the same pose: hoff/hafter/hoff2 level and doff/dafter/doff2 45 down; off vs off2 is the noise floor); pack (the stills with a shader pack: h400 level/45 down, a
+	 * GUI opened and closed, h400 level again, h150 level/close); else the whole list.
+	 */
+	private static final String[] PLAN = switch (System.getProperty("fm.scplan", "")) {
+		case "dims" -> new String[] {"dim the_nether", "shot nether 0", "dim the_end", "shot end 0", "exit"};
+		case "walk" -> new String[] {"land", "walk", "exit"};
+		case "hover" -> new String[] {"flyto 100", "cfg MESH_WITH_SHADERS off", "settle", "shot hoff 0", "cfg MESH_WITH_SHADERS after", "full", "shot hafter 0", "cfg MESH_WITH_SHADERS off", "settle", "shot hoff2 0",
+			"shot doff 45", "cfg MESH_WITH_SHADERS after", "full", "shot dafter 45", "cfg MESH_WITH_SHADERS off", "settle", "shot doff2 45", "exit"};
+		case "pack" -> new String[] {"hover 400", "shot level400 0", "shot down45_400 45", "gui", "shot aftergui400 0", "hover 150", "shot level150 0", "shot close150 30", "exit"};
+		default -> new String[] {"hover 400", "shot level400 0", "shot down45_400 45", "stills 0", "hover 150", "shot level150 0", "shot close150 30",
 		"ground10", "shot ground10 0", "shot ground10down 45", "at 400", "shot down90 90", "shot up90 -90", "water", "shot underwater 0", "shot underwaterup -30",
 		"dim the_nether", "shot nether 0", "dim the_end", "shot end 0", "exit"};
-	private static int planAt, stillN;
+	};
+	private static int planAt, stillN, chunksSeen = -1;
+	private static String drawnSeen = "";
+	private static int walkSaid = -1;
+	private static float walkYaw = -90;
+
+	/** The first of +x, +z, -x, -z (yaw -90, 0, 90, 180) with 6 blocks of open walking ahead (feet and head clear, ground under, no water). */
+	private static float openWay(Minecraft mc) {
+		net.minecraft.core.BlockPos at = mc.player.blockPosition();
+		for (float y : new float[] {-90, 0, 90, 180}) {
+			int dx = y == -90 ? 1 : y == 90 ? -1 : 0, dz = y == 0 ? 1 : y == 180 ? -1 : 0;
+			boolean ok = true;
+			for (int i = 1; i <= 6 && ok; i++) {
+				net.minecraft.core.BlockPos p = at.offset(dx * i, 0, dz * i);
+				ok = mc.level.getBlockState(p).getCollisionShape(mc.level, p).isEmpty() && mc.level.getBlockState(p.above()).getCollisionShape(mc.level, p.above()).isEmpty()
+					&& !mc.level.getBlockState(p.below()).getCollisionShape(mc.level, p.below()).isEmpty() && mc.level.getFluidState(p).isEmpty();
+			}
+			if (ok) return y;
+		}
+		return -90;
+	}
+	private static long chunksSince;
 	private static long planT;
 	/** The step's first tick (one-off actions: a teleport, a search). */
 	private static boolean planFirst = true;
@@ -235,6 +269,103 @@ public final class FmTest {
 					if (++stillN >= STILLS) next = true;
 				}
 			}
+			case "gui" -> {
+				if (first) {
+					mc.setScreen(new net.minecraft.client.gui.screens.ChatScreen(""));
+					say("GUI opened: " + mc.screen);
+				}
+				if (t > 1.5 && mc.screen != null) {
+					mc.setScreen(null);
+					say("GUI closed");
+				}
+				next = t > 3;
+			}
+			case "cfg" -> {
+				// a dhground config value set as /radar_farmesh would (the field by name, ConfigValue.set)
+				try {
+					java.lang.reflect.Field fl = Class.forName("com.yourname.radaraddon.dhground.DhGroundConfig").getDeclaredField(p[1]);
+					fl.setAccessible(true);
+					Object cv = fl.get(null);
+					cv.getClass().getMethod("set", Object.class).invoke(cv, p[2]);
+					say("CFG " + p[1] + " = " + p[2]);
+				} catch (Throwable ex) {
+					say("CFG failed " + ex);
+				}
+				next = true;
+			}
+			case "settle" -> next = t > 3;
+			case "full" -> {
+				double[] n = tiles();
+				if (t > 3 && n[1] > 0 && n[0] >= FULL * n[1] || t > WAIT) {
+					say(String.format("FULL after %.0f s: tiles %.0f of %.0f", t, n[0], n[1]));
+					next = true;
+				}
+			}
+			case "flyto" -> {
+				// the player itself at (X, h, Z), creative and flying, held there; on once the chunks about it are in (some 25 s)
+				if (first) {
+					mc.setCameraEntity(mc.player);
+					var srv = mc.getSingleplayerServer();
+					String cmd = String.format("tp @a %.1f %s %.1f -90 0", X, p[1], Z);
+					srv.execute(() -> {
+						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "gamemode creative @a");
+						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), cmd);
+					});
+					say("FLYTO " + cmd);
+				}
+				mc.player.getAbilities().flying = true;
+				mc.player.setDeltaMovement(0, 0, 0);
+				mc.player.setYRot(-90);
+				next = chunksSteady(mc, now, t);
+			}
+			case "land" -> {
+				// flat land near (X, Z) by the generator (8 blocks about level within 2), the player stood there in survival, bobbing on
+				if (first) {
+					double[] l = flatLand(mc);
+					mc.setCameraEntity(mc.player);
+					mc.options.bobView().set(true);
+					var srv = mc.getSingleplayerServer();
+					String cmd = String.format("tp @a %.1f %.0f %.1f -90 10", l[0], l[2] + 1, l[1]);
+					srv.execute(() -> {
+						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "gamemode survival @a");
+						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "effect give @a minecraft:resistance 120 4 true");
+						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), cmd);
+					});
+					say(String.format("LAND %.0f %.0f ground %.0f: %s", l[0], l[1], l[2], cmd));
+				}
+				next = chunksSteady(mc, now, t) && mc.player.onGround();
+			}
+			case "walk" -> {
+				// forward (the walk key held, at most 30 s), a shot each time another block is walked (1, 2, 3); bobbing on
+				if (first) {
+					walkYaw = openWay(mc);
+					yaw = walkYaw;
+					say("WALK way: yaw " + walkYaw);
+				}
+				mc.player.setYRot(walkYaw);
+				mc.player.setXRot(10);
+				mc.options.keyUp.setDown(stillN < 3 && t < 30);
+				// (the key alone hardly moved the player at the pack's 0-1 fps: pushed along +x at a walk too, 0.2 a tick)
+				if (stillN < 3 && t < 30 && mc.player.onGround()) {
+					double rad = Math.toRadians(walkYaw);
+					mc.player.setDeltaMovement(-Math.sin(rad) * 0.2, mc.player.getDeltaMovement().y, Math.cos(rad) * 0.2);
+					// (walk4: stopped by a block step after 0.7 blocks; up it, as auto-jump would)
+					if (mc.player.horizontalCollision) mc.player.jumpFromGround();
+				}
+				if ((int) (t * 2) != walkSaid) {
+					walkSaid = (int) (t * 2);
+					say(String.format("WALK t %.1f at %.2f %.2f %.2f on ground %s in water %s paused %s screen %s key %s walked %.2f delta %s bob %.3f", t, mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.onGround(), mc.player.isInWater(), mc.isPaused(), mc.screen, mc.options.keyUp.isDown(), mc.player.walkDist, mc.player.getDeltaMovement(), mc.player.bob));
+				}
+				if (stillN < 3 && mc.player.walkDist >= stillN + 1) {
+					String name = String.format("fm_sc_walk%d_%s.png", ++stillN, TAG);
+					say(String.format("CHECK %s camera %.1f %.1f %.1f yaw %.0f pitch %.0f in %s; in water %s; errors so far %d; fps %d; on ground %s, walked %.2f, bob %s, bob phase %.2f", name, mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(), mc.player.getYRot(), mc.player.getXRot(), mc.level.dimension().location(), mc.player.isInWater(), ErrorCount.count(), mc.getFps(), mc.player.onGround(), mc.player.walkDist, mc.options.bobView().get(), mc.player.bob));
+					say("  MESH " + status());
+					net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), x -> {
+					});
+				}
+				next = stillN >= 3 && t > 1 || t > 32;
+				if (next) mc.options.keyUp.setDown(false);
+			}
 			case "ground10" -> {
 				camY = groundFollow0(mc, camX, camZ) + 10;
 				pitch = 0;
@@ -286,6 +417,20 @@ public final class FmTest {
 		}
 	}
 
+	/** The client's loaded chunks and the chunks drawn (getChunkStatistics) the same for 20 s, at least fm.chunkwait (60) s in, or 300 s. */
+	private static boolean chunksSteady(Minecraft mc, long now, double t) {
+		int nc = mc.level.getChunkSource().getLoadedChunksCount();
+		String drawnNow = mc.levelRenderer.getChunkStatistics();
+		if (nc != chunksSeen || !drawnNow.equals(drawnSeen)) {
+			chunksSeen = nc;
+			drawnSeen = drawnNow;
+			chunksSince = now;
+		}
+		boolean ok = t > Integer.getInteger("fm.chunkwait", 60) && (now - chunksSince) / 1e9 > 20 || t > Integer.getInteger("fm.chunkmost", 300);
+		if (ok) say(String.format("CHUNKS %d loaded, drawn: %s; steady %.0f s, after %.0f s", nc, drawnNow, (now - chunksSince) / 1e9, t));
+		return ok;
+	}
+
 	private static int groundFollow0(Minecraft mc, double x, double z) {
 		try {
 			var level = mc.getSingleplayerServer().overworld();
@@ -293,6 +438,21 @@ public final class FmTest {
 		} catch (Throwable t) {
 			return 100;
 		}
+	}
+
+	/** {x, z, ground}: flat land (ground 3..40 above sea, the 8 blocks about it within 2 of it, 32 ahead along +x too) nearest (X, Z), rings 32 apart out to 3 km. */
+	private static double[] flatLand(Minecraft mc) {
+		int sea = mc.level.getSeaLevel();
+		for (int r = 0; r <= 3000; r += 32) for (int dx = -r; dx <= r; dx += 32) for (int dz = -r; dz <= r; dz += 32) {
+			if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+			double x = X + dx, z = Z + dz;
+			int g = groundFollow0(mc, x, z);
+			if (g < sea + 3 || g > sea + 40) continue;
+			boolean flat = true;
+			for (int ox = -8; ox <= 32 && flat; ox += 8) for (int oz = -8; oz <= 8 && flat; oz += 8) flat = Math.abs(groundFollow0(mc, x + ox, z + oz) - g) <= 2;
+			if (flat) return new double[] {x + 0.5, z + 0.5, g};
+		}
+		return new double[] {X, Z, groundFollow0(mc, X, Z)};
 	}
 
 	/** {x, z, 1}: the nearest column to the player (within 96, every 4) with water at sea level - 4 and - 10 in the loaded chunks; else {player x, z, 0}. */
@@ -459,6 +619,22 @@ public final class FmTest {
 			stage = 0;
 			stepAt = now;
 			lastMove = now;
+			// -Dfm.time=6000 (the day's time, frozen: doDaylightCycle false) and -Dfm.weather=rain|clear|thunder, on the integrated server
+			String tm = System.getProperty("fm.time"), we = System.getProperty("fm.weather");
+			if (tm != null || we != null) {
+				var srv = mc.getSingleplayerServer();
+				srv.execute(() -> {
+					if (tm != null) {
+						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "gamerule doDaylightCycle false");
+						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "time set " + tm);
+					}
+					if (we != null) {
+						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "gamerule doWeatherCycle false");
+						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "weather " + we + " 1000000");
+					}
+				});
+				say("TIME " + tm + " WEATHER " + we);
+			}
 			say("START mesh " + MESH);
 		}
 		if (SELFCHECK) {

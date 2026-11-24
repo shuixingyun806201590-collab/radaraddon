@@ -1,0 +1,50 @@
+# PACKCHECK=1 tools/ai/farmesh/selfcheck.sh /root/bench/src/f65687be1 spb9sc (feat/farmesh-shaderpack-b@f65687be1 + this bench; container, llvmpipe, DH 2.4.5; BSL v8.4.02.2 for the last table) 2026-11-24
+# timing columns (ms, MSPT) disturbed: run beside the coordinator's offline tests (no quiet wait, as asked)
+FAR-MESH self-check: stills spb9sc_sc, motion spb9sc_mo
+| check | h400 250 m/s | hterrain+100 250 m/s | h400 400 m/s | hterrain+100 400 m/s |
+|---|---|---|---|---|
+| void max % | 0.00 | 0.01 | 0.03 | 0.06 |
+| pure black max % | 0.00 | 0.15 | 0.00 | 0.00 |
+| red max % (debug 3) | 0.34 | 0.46 | 0.43 | 0.36 |
+| near-coarseness mean/most (tiers) | 1.25/2.84 | 1.25/2.88 | 1.37/3.21 | 1.56/3.58 |
+| front 1 km coarseness mean/most, holes at most | 1.00/1.86/0.00 | 1.08/2.14/0.00 | 1.03/1.83/0.00 | 1.05/2.50/0.00 |
+| come->on screen median/p95 ms | 5171/13130 | 6549/15342 | 3313/6525 | 5455/9584 |
+| upload max ms (render thread) | 7.44 | 7.44 | 12.11 | 12.11 |
+| tier swap max ms | 0.61 | 0.61 | 8.08 | 8.08 |
+| drawn tiles max ms on/off render thread | 8.83/36.25 | 8.96/36.25 | 8.96/36.25 | 8.96/36.25 |
+| server ms per tile (cumulative) | 136.9 | 86.9 | 76.5 | 71.2 |
+| server MSPT mean/longest | 20.9/96.0 | 14.4/66.9 | 15.1/80.0 | 14.2/398.6 |
+
+| still view | camera y | dim | dark % | pure black % | disk colour % | mesh | wanted/come/on screen | new errors |
+|---|---|---|---|---|---|---|---|---|
+| level400 | 400 | overworld | 0.000 | 0.000 | 0.01 | on | 918/918/918 | 0 |
+| down45 | 400 | overworld | 0.000 | 0.000 | 0.00 | on | 918/918/918 | 0 |
+| level150 | 150 | overworld | 0.000 | 0.000 | 0.03 | on | 1026/1026/1026 | 0 |
+| close150 | 150 | overworld | 0.000 | 0.000 | 0.00 | on | 1026/1026/1026 | 0 |
+| ground10 | 73 | overworld | 0.000 | 0.000 | 0.00 | on | 1026/1026/1026 | 0 |
+| ground10down | 73 | overworld | 0.000 | 0.000 | 0.00 | on | 1026/1026/1026 | 0 |
+| down90 | 400 | overworld | 0.000 | 0.000 | 0.00 | on | 918/918/918 | 0 |
+| up90 | 400 | overworld | 0.000 | 0.000 | 0.00 | on | 918/918/918 | 0 |
+| underwater | 59 | overworld (in water) | 23.098 | 0.000 | 0.00 | on | 1008/1008/866 | 0 |
+| underwaterup | 59 | overworld (in water) | 0.000 | 0.000 | 0.00 | on | 1008/1008/1008 | 0 |
+| nether/end | - | - | - | - | 0.00 max | - | wanted 0 at most | 0 | quit, nothing left: yes |
+
+tier step level400  largest row-to-row jump 21.9 (row 376), deepest one-row dip 18.8 (row 373)
+tier step down45    largest row-to-row jump 9.3 (row 271), deepest one-row dip 5.5 (row 602)
+tier step level150  largest row-to-row jump 30.6 (row 385), deepest one-row dip 13.7 (row 386)
+coast jump down45    largest excess 3.5 px at row 180 (that row's median edge shift 5.5 px; 193 rows with 5+ matched edges)
+coast jump close150  largest excess 6.5 px at row 290 (that row's median edge shift 9.0 px; 123 rows with 5+ matched edges)
+flicker (7 still pairs, |dL| > 40): mean 0.000%, largest 0.000%; per pair 0.000 0.000 0.000 0.000 0.000 0.000 0.000
+bench camera: OK, render yaw = heading within 0.5 degrees at all 172 checks
+stills run server: ('1614', '106.9')
+EXIT errors 0 []
+
+With the shader pack (spb9sc_pk): | view | dark % | pure black % | mesh | wanted/come/on screen |
+|---|---|---|---|---|
+| level400 | 0.000 | 0.000 | on | 918/918/918 |
+| down45 | 0.000 | 0.000 | on | 918/918/918 |
+| aftergui400 | 0.000 | 0.000 | on | 918/918/918 |
+| level150 | 0.000 | 0.000 | on | 1026/1026/1026 |
+| close150 | 0.000 | 0.000 | on | 1026/1026/1026 |
+GL errors (MESA_DEBUG, out.txt): 0, not counting "glBindFramebuffer(non-gen name)" (Distant Horizons after the pack goes off): 0
+shadow-pass skips (status, last): 0; errors/exceptions logged: EXIT errors 0 []
