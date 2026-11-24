@@ -61,12 +61,36 @@ for (h, v) in sorted(groups):
 a = np.concatenate(alljumps) if alljumps else np.zeros(1)
 print('| all | | | %d | %.2f%% | %.1f | %.1f |' % (a.size, 100 * (a > TH).mean(), np.percentile(a, 99), a.max()))
 worst.sort(key=lambda w: -w[0])
+# (SFLIVE lines, fm-art50 bench on: the tiles gone live by each shot, their middle on the screen)
+live = {}
+lp = os.path.join(d, 'fm.log')
+if os.path.exists(lp):
+    for l in open(lp, errors='replace'):
+        m = re.match(r'SFLIVE h(\d+) v(\d+) (\d+) t(\d+) (-?[\d.]+) (-?[\d.]+) ([\d.]+) size (\d+)', l)
+        if m: live.setdefault((int(m.group(1)), int(m.group(2)), int(m.group(3))), []).append((int(m.group(4)), float(m.group(5)), float(m.group(6)), float(m.group(7)), int(m.group(8))))
+
+
+def near_live(h, v, i, x0, y0):
+    # tiles gone live by shot i (or i - 1) whose middle is within a tile's half size on the screen of the block, roughly:
+    # within 96 px, or the block inside the tile's projected square
+    out = []
+    for k in (i - 1, i):
+        for t, sx, sy, dist, size in live.get((h, v, k), []):
+            half = size / 2 / max(dist, 1) * 1100
+            if abs(sx - (x0 + 16)) <= max(96, half) and abs(sy - (y0 + 16)) <= max(96, half):
+                out.append('t%d gone live by shot %d at %.0f %.0f (%.0f m)' % (t, k, sx, sy, dist))
+    return out
+
+
 print('worst five:')
 rows = []
 for w in worst[:5]:
     val, h, v, i, by, bx, f0, f1 = w
     x0, y0 = bx * 32, by * 32
     print('  %.1f/255 at h %d v %d, frames %d -> %d, block x %d..%d y %d..%d (full size)' % (val, h, v, i - 1, i, x0, x0 + 32, y0, y0 + 32))
+    if live:
+        nl = near_live(h, v, i, x0, y0)
+        print('      new tiles there: ' + ('; '.join(nl[:4]) if nl else 'none (not a tile coming: parallax / aliasing, or a tier swap)'))
     box = (max(0, x0 - 32), max(0, y0 - 32), min(1280, x0 + 64), min(720, y0 + 64))
     a0 = Image.open(f0).convert('RGB').crop(box); a1 = Image.open(f1).convert('RGB').crop(box)
     df = Image.fromarray(np.clip(np.abs(np.asarray(a1, np.int16) - np.asarray(a0, np.int16)).max(2) * 4, 0, 255).astype(np.uint8)).convert('RGB')

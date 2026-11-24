@@ -197,6 +197,8 @@ public final class FmTest {
 		case "lerpcheck" -> new String[] {"goto 1000 700 150", "tilesmore 700", "srv ice", "goto 3988 192 150", "tilesmore 700", "srv t1", "goto -3403 6523 300", "tilesmore 700", "srv m", "exit"};
 		case "lod3" -> new String[] {"hover 150", "shot h150 0", "hover 400", "shot h400 0", "hover 2000", "shot h2000 0", "exit"};
 		case "stepfly" -> new String[] {"hover 100", "stepfly 100 250", "hover 100", "stepfly 100 400", "hover 400", "stepfly 400 250", "hover 400", "stepfly 400 400", "hover 2000", "stepfly 2000 250", "hover 2000", "stepfly 2000 400", "exit"};
+		case "stepwarm" -> new String[] {"hover 400", "stepfly 400 250 warm", "stepfly 400 250", "hover 400", "stepfly 400 400 warm", "stepfly 400 400", "exit"};
+		case "stepnear" -> new String[] {"hover 100", "stepfly 100 250", "exit"};
 		case "artup" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
 		// the drawn ground's look against the real blocks (user 11-24: is the white really snow?), and the biomes in the h400 view
 		case "truth" -> new String[] {"flyto 120", "truth", "stones", "far", "peakfly", "truth", "slope", "stones", "peakshot", "exit"};
@@ -775,26 +777,35 @@ public final class FmTest {
 			case "stepfly" -> {
 				// (coordinator 11-24, seamless LOD acceptance b, bench approximation) +x from fm.x at height h, v/60 blocks a
 				// rendered frame (AFTER_SKY), a shot of every frame, -Dfm.sfframes (60) of them; with -Dradaraddon.fadeFrameClock
-				// the fade's clock is the same frames
+				// the fade's clock is the same frames. "warm" as a third word: the same flight with no shots (tiles in first);
+				// h at or under -Dfm.relbelow: h over the generator's ground under the camera, each frame. Each shot also lists
+				// the tiles gone live since the last (SFLIVE: shot, tier, where the tile's middle is on the screen, distance)
 				int h = Integer.parseInt(p[1]), v = Integer.parseInt(p[2]), n = Integer.getInteger("fm.sfframes", 60);
+				boolean warm = p.length > 3 && p[3].equals("warm"), rel = h <= Integer.getInteger("fm.relbelow", -1);
 				if (first) {
 					sfFrame0 = FRAMES;
 					sfShots = 0;
 					camX = X;
 					camZ = Z;
-					camY = h;
+					camY = rel ? h + Math.max(mc.level.getSeaLevel(), groundFollow0(mc, camX, camZ)) : h;
 					pitch = 0;
-					say(String.format("STEPFLY h %d v %d: %d frames from x %.0f, %.3f blocks a frame", h, v, n, X, v / 60.0));
+					sfSeen.clear();
+					sfSeen.addAll(liveKeys());
+					say(String.format("STEPFLY h %d%s v %d%s: %d frames from x %.0f, %.3f blocks a frame", h, rel ? " over the ground" : "", v, warm ? " (warm, no shots)" : "", n, X, v / 60.0));
 				}
 				long f = FRAMES - sfFrame0;
 				if (f > sfShots && sfShots <= n) {
 					// the frame just drawn was at the place of sfShots frames in: its shot, then the next place
-					String name = String.format("fm_sf_h%d_v%d_%03d_%s.png", h, v, sfShots, TAG);
-					net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), x -> {
-					});
-					say(String.format("SFFRAME %s x %.3f frame %d", name, camX, f));
+					if (!warm) {
+						String name = String.format("fm_sf_h%d_v%d_%03d_%s.png", h, v, sfShots, TAG);
+						net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), x -> {
+						});
+						say(String.format("SFFRAME %s x %.3f y %.1f frame %d", name, camX, camY, f));
+						sfLive(mc, h, v, (int) sfShots);
+					}
 					sfShots++;
 					camX = X + sfShots * v / 60.0;
+					if (rel) camY = h + Math.max(mc.level.getSeaLevel(), groundFollow0(mc, camX, camZ));
 				}
 				next = sfShots > n;
 			}
@@ -1442,6 +1453,42 @@ public final class FmTest {
 	}
 
 	private static final java.util.Set<Long> LIVE_SEEN = new java.util.HashSet<>();
+	private static final java.util.Set<Long> sfSeen = new java.util.HashSet<>();
+
+	private static java.util.Set<Long> liveKeys() {
+		try {
+			java.lang.reflect.Field f = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundMesh").getDeclaredField("FIRST_LIVE");
+			f.setAccessible(true);
+			return ((java.util.Map<Long, Integer>) f.get(null)).keySet();
+		} catch (Throwable ex) {
+			return java.util.Set.of();
+		}
+	}
+
+	/** The tiles gone live since the last shot, each tile's middle (at the generator's ground, or the sea) on the screen. */
+	private static void sfLive(Minecraft mc, int h, int v, int shot) {
+		var cam = mc.gameRenderer.getMainCamera();
+		var c = cam.getPosition();
+		var look = cam.getLookVector();
+		var up = cam.getUpVector();
+		var left = cam.getLeftVector();
+		double fpx = (mc.getWindow().getHeight() / 2.0) / Math.tan(Math.toRadians(mc.options.fov().get() / 2.0));
+		int n = 0;
+		for (long k : new java.util.ArrayList<>(liveKeys())) {
+			if (!sfSeen.add(k)) continue;
+			int t = com.yourname.radaraddon.dhground.DhGroundTile.keyTier(k), size = com.yourname.radaraddon.dhground.DhGroundTile.size(t);
+			double mx = (com.yourname.radaraddon.dhground.DhGroundTile.keyX(k) + 0.5) * size, mz = (com.yourname.radaraddon.dhground.DhGroundTile.keyZ(k) + 0.5) * size;
+			double my = Math.max(mc.level.getSeaLevel(), groundFollow0(mc, mx, mz));
+			double dx = mx - c.x, dy = my - c.y, dz = mz - c.z;
+			double zc = dx * look.x() + dy * look.y() + dz * look.z(), xc = -(dx * left.x() + dy * left.y() + dz * left.z()), yc = dx * up.x() + dy * up.y() + dz * up.z();
+			n++;
+			if (zc <= 0) continue;
+			double sx = mc.getWindow().getWidth() / 2.0 + xc / zc * fpx, sy = mc.getWindow().getHeight() / 2.0 - yc / zc * fpx;
+			if (sx < -200 || sx > mc.getWindow().getWidth() + 200 || sy < -200 || sy > mc.getWindow().getHeight() + 200) continue;
+			say(String.format("SFLIVE h%d v%d %d t%d %.0f %.0f %.0f size %d", h, v, shot, t, sx, sy, Math.hypot(dx, dz), size));
+		}
+		if (n > 0) say(String.format("SFLIVES h%d v%d %d: %d tiles gone live since the last shot", h, v, shot, n));
+	}
 	private static int liveIn, liveOut, liveInNear, liveOutNear;
 	private static final java.util.List<Integer> LIVE_AT = new java.util.ArrayList<>();
 	private static boolean liveFailed;
