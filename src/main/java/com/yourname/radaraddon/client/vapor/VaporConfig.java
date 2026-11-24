@@ -27,8 +27,9 @@ public final class VaporConfig {
 		MAX_AIRCRAFT = b.comment("At most this many aircraft (nearest to the camera) are judged and drawn.").defineInRange("maxAircraft", 12, 1, 64);
 		INTENSITY = b.comment("Vapour opacity multiplier.").defineInRange("intensity", 1.0, 0.0, 2.0);
 		RENDER_MODE = b.comment("VAPOR-3D: 'mesh' = iso-surfaces of the aero model's condensation field (works with shader packs),"
-				+ " 'volume' = ray-marched field (falls back to mesh under a shader pack), 'flat' = the VAPOR-2 textured sheet.")
-				.define("renderMode", "mesh", v -> "mesh".equals(v) || "volume".equals(v) || "flat".equals(v));
+				+ " 'volume' = ray-marched field (falls back to mesh under a shader pack), 'flat' = the VAPOR-2 textured sheet, 'hybrid' = volume (mesh under a pack) with flowing-noise erosion"
+				+ " plus the textured surface sheet and a turbulent flicker.")
+				.define("renderMode", "mesh", v -> "mesh".equals(v) || "volume".equals(v) || "flat".equals(v) || "hybrid".equals(v));
 		b.pop();
 		SPEC = b.build();
 	}

@@ -143,6 +143,22 @@
                 1.0,
                 0.0
             ]
+        },
+        {
+            "name": "Seconds",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "Detail",
+            "type": "float",
+            "count": 1,
+            "values": [
+                1.0
+            ]
         }
     ]
 }

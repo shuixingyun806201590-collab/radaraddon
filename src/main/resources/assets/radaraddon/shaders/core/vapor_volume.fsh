@@ -13,6 +13,8 @@ uniform vec2 AtlasTiles;
 uniform float Opacity;
 uniform float Light;
 uniform vec3 SunGrid;         // unit direction to the sun in grid index space
+uniform float Seconds;        // animation clock
+uniform float Detail;         // 0..1: how much the flowing noise erodes the cloud (hybrid mode)
 in vec3 worldRel;
 out vec4 fragColor;
 
@@ -22,6 +24,16 @@ float slice(vec2 xz, float s) {
             / vec2(AtlasTiles.x * GridSize.x, AtlasTiles.y * GridSize.z);
     return texture(Sampler0, uv).a;
 }
+
+// value noise in grid index space; the cloud's detail flows aft (-x) with the air and churns slowly
+float hash(vec3 p) { p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vnoise(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p) { return 0.55 * vnoise(p) + 0.3 * vnoise(p * 2.1 + 7.3) + 0.15 * vnoise(p * 4.3 + 3.1); }
 
 float density(vec3 g) {
     if (any(lessThan(g, vec3(0.0))) || any(greaterThan(g, GridSize - 1.0))) return 0.0;
@@ -51,6 +63,13 @@ void main() {
         vec3 g = o + d * t;
         float rho = density(g);
         if (rho <= 0.002) continue;
+        if (Detail > 0.0) {
+            // erosion: thin cloud breaks into wisps, the dense core stays; streaks stretched along the flow
+            vec3 q = vec3(g.x * 0.35 + Seconds * 6.0, g.y * 0.9, g.z * 0.9 + Seconds * 0.4);
+            float n = fbm(q);
+            rho *= mix(1.0, smoothstep(0.15, 0.85, n * 0.9 + rho * 0.8), Detail);
+            if (rho <= 0.002) continue;
+        }
         float a = 1.0 - exp(-sigma * rho * dt);
         // light: how much cloud lies between this point and the sun (two grid steps away)
         float shadow = density(g + SunGrid * 2.0) * 0.5 + density(g + SunGrid * 4.0) * 0.5;

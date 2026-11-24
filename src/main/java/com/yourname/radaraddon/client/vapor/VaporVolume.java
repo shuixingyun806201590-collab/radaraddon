@@ -39,7 +39,7 @@ final class VaporVolume {
 	}
 
 	/** Draws aircraft {@code id}'s field {@code r} placed by the main part's render frame {@code f}. */
-	static void draw(VaporAeroResult r, double[] f, Vec3 cam, Matrix4f pose, float opacity, float light, long id) {
+	static void draw(VaporAeroResult r, double[] f, Vec3 cam, Matrix4f pose, float opacity, float light, long id, float seconds, float detail) {
 		VaporField fd = r.field;
 		if (fd.total() <= 0) return;
 		ShaderInstance shader = VaporShaders.volume();
@@ -88,6 +88,8 @@ final class VaporVolume {
 		shader.safeGetUniform("Opacity").set(opacity);
 		shader.safeGetUniform("Light").set(light);
 		shader.safeGetUniform("SunGrid").set(sun.x, sun.y, sun.z);
+		shader.safeGetUniform("Seconds").set(seconds % 1000f);
+		shader.safeGetUniform("Detail").set(detail);
 		int oldTex0 = RenderSystem.getShaderTexture(0), oldTex1 = RenderSystem.getShaderTexture(1);
 		try {
 			RenderSystem.setShader(() -> shader);

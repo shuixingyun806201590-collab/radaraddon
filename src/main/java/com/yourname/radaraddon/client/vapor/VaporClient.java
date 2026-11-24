@@ -482,7 +482,22 @@ public final class VaporClient {
 		out[2] = lx * ez[0] + ly * ez[1] + lz * ez[2];
 	}
 
-	static final int MODE_FLAT = 0, MODE_MESH = 1, MODE_VOLUME = 2;
+	static final int MODE_FLAT = 0, MODE_MESH = 1, MODE_VOLUME = 2, MODE_HYBRID = 3;
+	/** Hybrid: the textured surface sheet's share on top of the volume. */
+	static final float HYBRID_SURFACE = .55f;
+
+	/**
+	 * Turbulent flicker 0.7..1 (hybrid): a slow churn plus, about once a second, a brief dip where the vapour thins for a few
+	 * frames, the way real overwing vapour breaks up. Per aircraft phase.
+	 */
+	static float flicker(VaporAircraft a, double tick) {
+		double t = tick / 20.0, ph = (a.id % 97) * .37;
+		double churn = .9 + .1 * Math.sin(t * 2.7 + ph) * Math.sin(t * 7.3 + ph * 1.7);
+		double slot = Math.floor(t * 1.3 + ph), frac = t * 1.3 + ph - slot;
+		double r = Math.abs(Math.sin(slot * 12.9898 + ph) * 43758.5453) % 1;
+		double dip = r < .45 && frac < .12 ? .75 : 1;
+		return (float) (churn * dip);
+	}
 	/** {@code /radar_vapor mode}: -1 = the config's. */
 	static int modeOverride = -1;
 	static double aeroMillis;
@@ -491,7 +506,7 @@ public final class VaporClient {
 	static int mode() {
 		if (modeOverride >= 0) return modeOverride;
 		String m = VaporConfig.renderMode();
-		return "flat".equals(m) ? MODE_FLAT : "volume".equals(m) ? MODE_VOLUME : MODE_MESH;
+		return "flat".equals(m) ? MODE_FLAT : "volume".equals(m) ? MODE_VOLUME : "hybrid".equals(m) ? MODE_HYBRID : MODE_MESH;
 	}
 
 	@SubscribeEvent
@@ -506,9 +521,10 @@ public final class VaporClient {
 		Matrix4f mat = e.getPoseStack().last().pose();
 		boolean pack = ShaderPipelineCompat.packInUse();
 		float gain = (float) VaporConfig.intensity();
-		if (!AIRCRAFT.isEmpty() && mode() != MODE_FLAT) {
-			model(e, mc, cam, partial, now, mat, pack, gain);
-		} else if (!AIRCRAFT.isEmpty() && MESH.tryEnter()) {
+		int mode = mode();
+		if (!AIRCRAFT.isEmpty() && mode != MODE_FLAT) model(e, mc, cam, partial, now, mat, pack, gain);
+		boolean hybrid = mode == MODE_HYBRID;
+		if (!AIRCRAFT.isEmpty() && (mode == MODE_FLAT || hybrid) && MESH.tryEnter()) {
 			int oldTexture = RenderSystem.getShaderTexture(0);
 			try {
 				RenderSystem.enableBlend();
@@ -531,7 +547,7 @@ public final class VaporClient {
 					if (d > TIP_RANGE) continue;
 					mesh.light(light(a, partial));
 					int layers = d < NEAR ? 3 : 1;
-					float sheet = (float) a.state.sheet * gain * (rides(a, ridingId) ? COCKPIT : 1f);
+					float sheet = (float) a.state.sheet * gain * (rides(a, ridingId) ? COCKPIT : 1f) * (hybrid ? HYBRID_SURFACE * flicker(a, now) : 1f);
 					if (a.active && a.state.sheet > .005 && d < SHEET_RANGE) {
 						for (VaporPart p : a.parts) {
 							if (p.geometry == null || p.geometry.isEmpty() || !VaporFrames.frame(p, true, partial, RF)) continue;
@@ -539,7 +555,7 @@ public final class VaporClient {
 							mesh.sheet(p.geometry, p.nose, sheet, seconds, layers);
 						}
 					}
-					for (int side = 0; side < 2; side++) {
+					for (int side = 0; side < 2 && !hybrid; side++) {
 						VaporPart tp = a.tipPart[side];
 						boolean head = a.active && a.state.tip > .02 && tp != null && tp.geometry != null && VaporFrames.frame(tp, true, partial, RF);
 						if (head) mesh.setFrame(RF);
@@ -557,7 +573,7 @@ public final class VaporClient {
 					if (!a.active || a.state.sheet <= .05) continue;
 					if (cam.distanceTo(new Vec3(a.centre[0], a.centre[1], a.centre[2])) > NEAR) continue;
 					mesh.light(light(a, partial));
-					float sheet = (float) a.state.sheet * gain * (rides(a, ridingId) ? COCKPIT : 1f);
+					float sheet = (float) a.state.sheet * gain * (rides(a, ridingId) ? COCKPIT : 1f) * (hybrid ? HYBRID_SURFACE * flicker(a, now) : 1f);
 					for (VaporPart p : a.parts) {
 						if (p.geometry == null || p.geometry.isEmpty() || !VaporFrames.frame(p, true, partial, RF)) continue;
 						mesh.setFrame(RF);
@@ -607,13 +623,14 @@ public final class VaporClient {
 		long t0 = System.nanoTime();
 		Object riding = mc.player == null ? null : VsPhysics.entityShip(mc.player);
 		long ridingId = riding == null ? 0 : VsPhysics.shipId(riding);
-		boolean volume = mode() == MODE_VOLUME && !pack && VaporVolume.ready();
+		boolean hybrid = mode() == MODE_HYBRID;
+		boolean volume = (mode() == MODE_VOLUME || hybrid) && !pack && VaporVolume.ready();
 		if (volume) {
 			for (VaporAircraft a : AIRCRAFT.values()) {
 				VaporAeroResult r = current(a);
 				if (r == null || a.vis <= .005 || !VaporFrames.frame(a.main, true, partial, RF)) continue;
-				float vis = (float) a.vis * gain * (rides(a, ridingId) ? COCKPIT : 1f);
-				VaporVolume.draw(r, RF, cam, mat, vis, light(a, partial), a.id);
+				float vis = (float) a.vis * gain * (rides(a, ridingId) ? COCKPIT : 1f) * (hybrid ? flicker(a, now) : 1f);
+				VaporVolume.draw(r, RF, cam, mat, vis, light(a, partial), a.id, (float) (now / 20.0), hybrid ? 1f : 0f);
 			}
 		}
 		if (!MESH.tryEnter()) return;
