@@ -92,6 +92,10 @@ public final class VaporAeroJob implements Callable<VaporAeroResult> {
 		r.emitCumulative = cum;
 		r.emitOver = over;
 		r.emitSpacing = (float) hs;
+		float y0 = Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
+		for (int k = 0; k < m; k++) { y0 = Math.min(y0, p[k * 3 + 1]); y1 = Math.max(y1, p[k * 3 + 1]); }
+		r.emitYMin = y0;
+		r.emitYMax = y1;
 	}
 
 	/** 0..1: how strongly the air condenses, from how far the model's coldest air is past the dew point. */

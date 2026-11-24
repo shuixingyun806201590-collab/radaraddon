@@ -526,6 +526,8 @@ public final class VaporClient {
 					}
 					VaporPuffs.add(l[0], l[1], l[2], v[0], v[1], v[2], s[0], s[1], s[2], now - 1 + f, life, s0, s0 * (1.4f + .8f * rng.nextFloat()),
 							al, lit, VaporPuffs.SHEET, a.slot);
+					// height in the cloud: the top catches the light, the underside is in the cloud's own shadow
+					VaporPuffs.shadeLast((float) ((ay - r.emitYMin) / Math.max(.3, r.emitYMax - r.emitYMin)));
 					continue;
 				}
 				VaporPart.apply(a.prevFrame, l[0], l[1], l[2], p0);
