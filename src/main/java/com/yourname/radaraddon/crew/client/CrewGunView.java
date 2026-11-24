@@ -295,7 +295,8 @@ public final class CrewGunView {
         boolean fresh = st != null && CrewSightRules.thirdFresh(mc.level.getGameTime() - lastAt, third);
         boolean want = CrewSightRules.thirdPerson(true, active, mc.screen != null, !mc.options.getCameraType().isFirstPerson(),
                 fresh ? st.state : -1, fresh && (st.flags & CrewGunStatusPacket.F_SIGHT) != 0)
-                && CrewGunnerCam.canOwn(mc);                     // user 11-24: only with our own orbit camera (not the vanilla one over the head)
+                && CrewGunnerCam.canOwn(mc)
+                && ((CrewSeatEntity) mc.player.getVehicle()).seatRole() == com.yourname.radaraddon.crew.CrewSeatAssign.ROLE_GUNNER;   // user 11-24: gunner only                     // user 11-24: only with our own orbit camera (not the vanilla one over the head)
         if (want != third) setThird(mc, want);
         if (third) thirdAim = aimUnderCentre(mc);
         boolean control = active() || thirdPerson();

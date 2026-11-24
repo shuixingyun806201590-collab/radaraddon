@@ -97,6 +97,16 @@ public class CrewSeatEntity extends Entity {
         entityData.define(ANCHOR, java.util.Optional.empty());
     }
 
+    /**
+     * User 11-24 ("只有炮手才有这个瞄准圈"): this seat's role from its block ({@link CrewSeatAssign#ROLE_DRIVER} etc.), either side;
+     * {@link CrewSeatAssign#ROLE_OTHER} before binding or when the cell is not a crew seat (an unloaded cell reads as air).
+     */
+    public int seatRole() {
+        BlockPos p = anchor();
+        if (p == null) return CrewSeatAssign.ROLE_OTHER;
+        return level().getBlockState(p).getBlock() instanceof CrewSeatBlock b ? b.role() : CrewSeatAssign.ROLE_OTHER;
+    }
+
     /** The seat's cell: {@link #seatPos} on the server, the synced anchor on the client; null before binding. */
     @Nullable
     BlockPos anchor() {
