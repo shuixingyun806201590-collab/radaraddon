@@ -129,6 +129,9 @@ public final class FmTest {
 	private static int step = -1, stage;
 	private static double camX, camY, camZ;
 	private static volatile Double seaX, seaZ;
+	private static double pfX, pfY, pfZ;
+	private static long pfLast;
+	private static int pfSaid;
 	/** -Dfm.yaw (default -90, +x): the selfcheck camera's heading (coordinator 11-24: the mountain camera faces its peak). */
 	private static float yaw = Float.parseFloat(System.getProperty("fm.yaw", "-90")), pitch = 0;
 	private static net.minecraft.world.entity.Entity camera;
@@ -219,6 +222,15 @@ public final class FmTest {
 		// each then a dusk close-up of the border (sea h120 24 down, land h160 30 down) and the dusk far view (level); and h200 20 down at dusk
 		// (the edge and 1 km past it in the frame: the edgeW ramp's luminance profile)
 		case "v3v8" -> new String[] {"seato 100", "env 6000 clear", "settle", "settle", "settle", "shot v_water_noon 17 90", "env 12500 clear", "settle", "settle", "settle", "shot v_water_dusk 17 90", "env 18000 clear", "settle", "settle", "settle", "shot v_water_midnight 17 90", "env 6000 rain", "settle", "settle", "settle", "shot v_water_rain 17 90", "seato 120", "env 12500 clear", "settle", "settle", "settle", "shot v_water_duskclose 26 90", "shot v_water_duskfar 0 90", "seato 200", "env 12500 clear", "settle", "settle", "settle", "shot v_water_duskprof 20 90", "flyto 160", "env 6000 clear", "settle", "settle", "settle", "shot v_land_noon 30 90", "env 12500 clear", "settle", "settle", "settle", "shot v_land_dusk 30 90", "env 18000 clear", "settle", "settle", "settle", "shot v_land_midnight 30 90", "env 6000 rain", "settle", "settle", "settle", "shot v_land_rain 30 90", "flyto 160", "env 12500 clear", "settle", "settle", "settle", "shot v_land_duskclose 30 90", "shot v_land_duskfar 0 90", "flyto 200", "env 12500 clear", "settle", "settle", "settle", "shot v_land_duskprof 20 90", "exit"};
+		// server throughput (11-24, feat/farmesh-srv-throughput): pass 1, h100 flights from (1000, 0) +x, 90 s; the status and /radar_dhground after
+		case "pf30" -> new String[] {"goto 1000 0 100", "cmd radar_farmesh resetstats", "pfly 100 30 90", "cmd radar_farmesh status", "cmd radar_dhground", "status", "srv end", "wait 3", "exit"};
+		case "pf60" -> new String[] {"goto 1000 0 100", "cmd radar_farmesh resetstats", "pfly 100 60 90", "cmd radar_farmesh status", "cmd radar_dhground", "status", "srv end", "wait 3", "exit"};
+		case "pf120" -> new String[] {"goto 1000 0 100", "cmd radar_farmesh resetstats", "pfly 100 120 90", "cmd radar_farmesh status", "cmd radar_dhground", "status", "srv end", "wait 3", "exit"};
+		case "pfzig" -> new String[] {"goto 1000 0 100", "cmd radar_farmesh resetstats", "pfly 100 120 90 zig", "cmd radar_farmesh status", "cmd radar_dhground", "status", "srv end", "wait 3", "exit"};
+		// pass 2: height accuracy and the coast at (1700, -12500), the nearest beach, the nearest desert and T1 (from fm.x / fm.z)
+		case "srvhacc" -> new String[] {"goto 1700 -12500 150", "full", "hacc isle coast", "biomego beach 150", "full", "hacc beach coast", "biomego desert 150", "full", "hacc desert coast", "goto 3988 192 150", "full", "hacc t1coast coast", "exit"};
+		// pass 3: the same places at h400, level and 45 down
+		case "srvlook" -> new String[] {"goto 1700 -12500 400", "full", "shot isle_h400 0", "shot isle_h400d45 45", "biomego beach 400", "full", "shot beach_h400 0", "shot beach_h400d45 45", "biomego desert 400", "full", "shot desert_h400 0", "shot desert_h400d45 45", "goto 3988 192 400", "full", "shot t1_h400 0", "shot t1_h400d45 45", "exit"};
 		case "scwatch" -> new String[] {"flyto 150", "cmd radar_farmesh selfcheck watch 1", "wait 75", "exit"};
 		case "scroute" -> new String[] {"flyto 150", "cmd radar_farmesh selfcheck route", "scfile 600", "exit"};
 		case "artup" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
@@ -777,7 +789,54 @@ public final class FmTest {
 			}
 			case "hacc" -> {
 				heightAcc(mc, p[1]);
+				// "hacc <label> coast": also every tier's drawn height on a 16-block grid within 1024 (HCOAST; srvhacc.py: land area, coast shift)
+				if (p.length > 2 && p[2].equals("coast")) coastGrid(mc, p[1]);
 				next = true;
+			}
+			case "biomego" -> {
+				// the player over the nearest biome whose id path contains p[1] (from X, Z; the server's search, same seed same place), at p[2]
+				if (first) {
+					mc.setCameraEntity(mc.player);
+					var srv = mc.getSingleplayerServer();
+					String want = p[1], h = p[2];
+					srv.execute(() -> {
+						var found = srv.overworld().findClosestBiome3d(b -> b.unwrapKey().map(k -> k.location().getPath().contains(want)).orElse(false),
+							net.minecraft.core.BlockPos.containing(X, 63, Z), 12800, 32, 64);
+						double bx = found == null ? X : found.getFirst().getX() + 0.5, bz = found == null ? Z : found.getFirst().getZ() + 0.5;
+						say("BIOMEGO " + want + (found == null ? " not found" : " found " + found.getSecond().unwrapKey().map(k -> k.location().toString()).orElse("?")) + " at " + bx + " " + bz);
+						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), "gamemode creative @a");
+						srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack(), String.format("tp @a %.1f %s %.1f -90 0", bx, h, bz));
+					});
+				}
+				mc.player.getAbilities().flying = true;
+				mc.player.setDeltaMovement(0, 0, 0);
+				next = t > 3 && chunksSteady(mc, now, t);
+			}
+			case "pfly" -> {
+				// server throughput (11-24): the player itself flown from where it is, p[1] high (over the generator's ground + 30 where that
+				// is higher, the height eased at 40 m/s at most), p[2] m/s, p[3] s; "zig" as p[4]: the heading 45 degrees left / right of +x,
+				// switched every 10 s. PFLY lines every 10 s.
+				double h = Double.parseDouble(p[1]), v = Double.parseDouble(p[2]), secs = Double.parseDouble(p[3]);
+				boolean zig = p.length > 4 && p[4].equals("zig");
+				long nowN = System.nanoTime();
+				if (first) {
+					mc.setCameraEntity(mc.player);
+					pfX = mc.player.getX(); pfZ = mc.player.getZ(); pfY = mc.player.getY(); pfLast = nowN; pfSaid = -1;
+					say(String.format("PFLY start %.0f %.0f h %.0f v %.0f for %.0f s%s", pfX, pfZ, h, v, secs, zig ? " zigzag" : ""));
+				}
+				double dt = Math.min(0.25, (nowN - pfLast) / 1e9);
+				pfLast = nowN;
+				double ang = zig ? ((int) (t / 10) % 2 == 0 ? Math.PI / 4 : -Math.PI / 4) : 0;
+				pfX += v * dt * Math.cos(ang); pfZ += v * dt * Math.sin(ang);
+				double want = Math.max(h, groundFollow0(mc, pfX, pfZ) + 30);
+				pfY += Math.max(-40 * dt, Math.min(40 * dt, want - pfY));
+				mc.player.getAbilities().flying = true;
+				mc.player.setDeltaMovement(0, 0, 0);
+				mc.player.setPos(pfX, pfY, pfZ);
+				mc.player.setYRot((float) Math.toDegrees(ang) - 90);
+				mc.player.setXRot(10);
+				if ((int) (t / 10) != pfSaid) { pfSaid = (int) (t / 10); say(String.format("PFLY t %.0f at %.0f %.0f %.0f fps %d", t, pfX, pfY, pfZ, mc.getFps())); }
+				next = t > secs;
 			}
 			case "sight" -> {
 				// (coordinator 11-24) from the camera to -Dfm.peak=x,z every 32 blocks: the generator's ground against the sight
@@ -1350,6 +1409,39 @@ public final class FmTest {
 	 * OCEAN_FLOOR_WG top at the column and at the middle, and in loaded chunks the server chunk's MOTION_BLOCKING_NO_LEAVES top.
 	 * HACC lines; heightacc.py makes the tables.
 	 */
+	/** (server throughput pass 2, 11-24) every 16 blocks within 1024: each tier's drawn height there and the generator's top (HCOAST). */
+	private static void coastGrid(Minecraft mc, String label) {
+		try {
+			var srv = mc.getSingleplayerServer();
+			var lvl = srv.overworld();
+			var gen = lvl.getChunkSource().getGenerator();
+			var rs = lvl.getChunkSource().randomState();
+			java.lang.reflect.Field f = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundMesh").getDeclaredField("HAVE");
+			f.setAccessible(true);
+			java.util.Map<Long, com.yourname.radaraddon.dhground.DhGroundTile> have = (java.util.Map<Long, com.yourname.radaraddon.dhground.DhGroundTile>) f.get(null);
+			int px = mc.player.getBlockX(), pz = mc.player.getBlockZ(), n = 0;
+			StringBuilder sb = new StringBuilder();
+			for (int dx = -1024; dx <= 1024; dx += 16) for (int dz = -1024; dz <= 1024; dz += 16) {
+				int x = px + dx, z = pz + dz;
+				int gc = gen.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, lvl, rs) - 1;
+				sb.setLength(0);
+				for (int t = 0; t < com.yourname.radaraddon.dhground.DhGroundTile.TIERS; t++) {
+					int size = com.yourname.radaraddon.dhground.DhGroundTile.size(t), tx = Math.floorDiv(x, size), tz = Math.floorDiv(z, size);
+					var tile = have.get(com.yourname.radaraddon.dhground.DhGroundTile.key(t, tx, tz));
+					if (tile == null) continue;
+					int cell = tile.cell();
+					double fx = (x + 0.5 - tx * (double) size) / cell, fz = (z + 0.5 - tz * (double) size) / cell;
+					sb.append(String.format(" t%d:%d:%.1f", t, cell, com.yourname.radaraddon.dhground.DhGroundColours.height(tile, fx, fz)));
+				}
+				say(String.format("HCOAST %s %d %d gen %d sea %d%s", label, x, z, gc, mc.level.getSeaLevel(), sb));
+				n++;
+			}
+			say(String.format("HCOAST %s done: %d columns about %d %d", label, n, px, pz));
+		} catch (Throwable ex) {
+			say("HCOAST failed " + ex);
+		}
+	}
+
 	private static void heightAcc(Minecraft mc, String label) {
 		try {
 			var srv = mc.getSingleplayerServer();
