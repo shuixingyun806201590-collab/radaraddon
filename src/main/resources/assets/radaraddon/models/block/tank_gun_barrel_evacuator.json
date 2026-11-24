@@ -1,290 +1,96 @@
 {
+  "credit": "CBC: Modern Warfare model (CC BY-NC-SA, see textures/block/tank_gun/cbcms/ATTRIBUTION.md)",
   "parent": "minecraft:block/block",
-  "render_type": "minecraft:cutout",
+  "texture_size": [
+    32,
+    16
+  ],
   "textures": {
-    "particle": "radaraddon:block/tank_gun/cyl6",
-    "cyl6": "radaraddon:block/tank_gun/cyl6",
-    "cyl8": "radaraddon:block/tank_gun/cyl8",
-    "cyl10": "radaraddon:block/tank_gun/cyl10",
-    "strap8": "radaraddon:block/tank_gun/strap8",
-    "end6": "radaraddon:block/tank_gun/end6",
-    "end8": "radaraddon:block/tank_gun/end8",
-    "end10": "radaraddon:block/tank_gun/end10"
+    "4": "radaraddon:block/tank_gun/cbcms/steel_medium_recoil_barrel",
+    "particle": "radaraddon:block/tank_gun/cbcms/steel_medium_recoil_barrel"
   },
   "elements": [
     {
-      "name": "tube",
+      "name": "recoil spring",
       "from": [
-        5.0,
+        3,
         0,
-        5.0
+        3
       ],
       "to": [
-        11.0,
+        13,
         16,
-        11.0
+        13
       ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          -6,
+          -1,
+          31
+        ]
+      },
       "faces": {
         "north": {
-          "texture": "#cyl6",
           "uv": [
-            5.0,
             0,
-            11.0,
-            16
-          ]
-        },
-        "south": {
-          "texture": "#cyl6",
-          "uv": [
-            5.0,
             0,
-            11.0,
-            16
-          ]
+            8,
+            10
+          ],
+          "rotation": 90,
+          "texture": "#4"
         },
         "east": {
-          "texture": "#cyl6",
           "uv": [
-            5.0,
             0,
-            11.0,
-            16
-          ]
-        },
-        "west": {
-          "texture": "#cyl6",
-          "uv": [
-            5.0,
             0,
-            11.0,
-            16
-          ]
-        },
-        "up": {
-          "texture": "#end6",
-          "uv": [
-            5.0,
-            5.0,
-            11.0,
-            11.0
-          ]
-        },
-        "down": {
-          "texture": "#end6",
-          "uv": [
-            5.0,
-            5.0,
-            11.0,
-            11.0
-          ]
-        }
-      }
-    },
-    {
-      "name": "taper",
-      "from": [
-        4.0,
-        1,
-        4.0
-      ],
-      "to": [
-        12.0,
-        3,
-        12.0
-      ],
-      "faces": {
-        "north": {
-          "texture": "#cyl8",
-          "uv": [
-            4.0,
-            13,
-            12.0,
-            15
-          ]
+            8,
+            10
+          ],
+          "rotation": 90,
+          "texture": "#4"
         },
         "south": {
-          "texture": "#cyl8",
           "uv": [
-            4.0,
-            13,
-            12.0,
-            15
-          ]
-        },
-        "east": {
-          "texture": "#cyl8",
-          "uv": [
-            4.0,
-            13,
-            12.0,
-            15
-          ]
+            0,
+            0,
+            8,
+            10
+          ],
+          "rotation": 90,
+          "texture": "#4"
         },
         "west": {
-          "texture": "#cyl8",
           "uv": [
-            4.0,
+            0,
+            0,
+            8,
+            10
+          ],
+          "rotation": 90,
+          "texture": "#4"
+        },
+        "up": {
+          "uv": [
+            8,
+            0,
             13,
-            12.0,
-            15
-          ]
-        },
-        "up": {
-          "texture": "#end8",
-          "uv": [
-            4.0,
-            4.0,
-            12.0,
-            12.0
-          ]
+            10
+          ],
+          "rotation": 90,
+          "texture": "#4"
         },
         "down": {
-          "texture": "#end8",
           "uv": [
-            4.0,
-            4.0,
-            12.0,
-            12.0
-          ]
-        }
-      }
-    },
-    {
-      "name": "drum",
-      "from": [
-        3.0,
-        3,
-        3.0
-      ],
-      "to": [
-        13.0,
-        13,
-        13.0
-      ],
-      "faces": {
-        "north": {
-          "texture": "#cyl10",
-          "uv": [
-            3.0,
-            3,
-            13.0,
-            13
-          ]
-        },
-        "south": {
-          "texture": "#cyl10",
-          "uv": [
-            3.0,
-            3,
-            13.0,
-            13
-          ]
-        },
-        "east": {
-          "texture": "#cyl10",
-          "uv": [
-            3.0,
-            3,
-            13.0,
-            13
-          ]
-        },
-        "west": {
-          "texture": "#cyl10",
-          "uv": [
-            3.0,
-            3,
-            13.0,
-            13
-          ]
-        },
-        "up": {
-          "texture": "#end10",
-          "uv": [
-            3.0,
-            3.0,
-            13.0,
-            13.0
-          ]
-        },
-        "down": {
-          "texture": "#end10",
-          "uv": [
-            3.0,
-            3.0,
-            13.0,
-            13.0
-          ]
-        }
-      }
-    },
-    {
-      "name": "taper",
-      "from": [
-        4.0,
-        13,
-        4.0
-      ],
-      "to": [
-        12.0,
-        15,
-        12.0
-      ],
-      "faces": {
-        "north": {
-          "texture": "#cyl8",
-          "uv": [
-            4.0,
-            1,
-            12.0,
-            3
-          ]
-        },
-        "south": {
-          "texture": "#cyl8",
-          "uv": [
-            4.0,
-            1,
-            12.0,
-            3
-          ]
-        },
-        "east": {
-          "texture": "#cyl8",
-          "uv": [
-            4.0,
-            1,
-            12.0,
-            3
-          ]
-        },
-        "west": {
-          "texture": "#cyl8",
-          "uv": [
-            4.0,
-            1,
-            12.0,
-            3
-          ]
-        },
-        "up": {
-          "texture": "#end8",
-          "uv": [
-            4.0,
-            4.0,
-            12.0,
-            12.0
-          ]
-        },
-        "down": {
-          "texture": "#end8",
-          "uv": [
-            4.0,
-            4.0,
-            12.0,
-            12.0
-          ]
+            8,
+            0,
+            13,
+            10
+          ],
+          "rotation": 90,
+          "texture": "#4"
         }
       }
     }

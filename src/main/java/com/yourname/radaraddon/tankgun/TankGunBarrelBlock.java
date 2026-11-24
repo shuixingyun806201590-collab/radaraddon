@@ -26,11 +26,11 @@ import rbasamoyai.createbigcannons.crafting.casting.CannonCastShape;
 
 /**
  * TKG-1 tank gun barrel: a CBC tube of material {@link TankGunMaterial} in three outer forms ({@link #SECTION}: thermal
- * sleeve, fume evacuator, muzzle - M256 style, PL-032 9.1), all joining each other. The tube itself is 6 px across
- * (user 11-24: thinner than CBC:MW's guns; CBC's standard barrel is 12 px for 203 mm, a 120 mm gun ~7 px); the outline
- * follows each form (card 3.1: collision = the model's outer size). Sneak + empty hand on a placed barrel (not
- * assembled) cycles the form. Model drawn along +y, turned by FACING as CBC's tubes. Its own block entity type (CBC's
- * tube type lists only CBC's blocks). Top-level class.
+ * sleeve, fume evacuator, muzzle - M256 style, PL-032 9.1), all joining each other. Models are CBC: Modern Warfare's
+ * medium-cannon barrel (8 px), recoil barrel (10 px) and flanged barrel (user 11-24: build on CBC / cbcms models);
+ * the outline follows each form (card 3.1: collision = the model's outer size). Sneak + empty hand on a placed barrel
+ * (not assembled) cycles the form. Model drawn along +y, turned by FACING as CBC's tubes. Its own block entity type
+ * (CBC's tube type lists only CBC's blocks). Top-level class.
  */
 public class TankGunBarrelBlock extends BigCannonTubeBlock {
 	public static final EnumProperty<TankGunSection> SECTION = EnumProperty.create("section", TankGunSection.class);

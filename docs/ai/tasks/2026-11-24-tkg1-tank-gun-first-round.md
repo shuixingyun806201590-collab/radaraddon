@@ -92,14 +92,18 @@
   - `data/ritchiesprojectilelib/tags/entity_types/precise_motion.json` 追加本弹。CBC 自家炮弹都在这个标签里，作用是客户端精确同步弹速，**不是**强制加载区块。
   - 没碰 `chunkload_weapons.json`，也没改 CBC 的炮弹强制加载配置。
 - 创造栏：`CreativeSubTabRules` 的炮弹分区加一个词 `apfsds`。`test_ctab1.py` 64/65；唯一失败是 `rotary_giant_*` 等 7 项未分类，基线上同样失败，不是本卡引起的。
-- 美术：`tools/ai/gen_tank_gun_art.py` 生成全部贴图、模型、方块状态，全部自画，不拷 CBC 或 MW 的文件。
-  - 炮管主管 6 px。实测 CBC 标准炮管 12 px、CBC:MW 中口径 8 px；按 12 px = 203 mm 折算，120 mm 约 7 px。用户 11-24："比cbcms的标准炮还要小（标准炮是203 细炮是152）"。
-  - 三种外形照 M256：
-    - 热护套段：主管加两道 8 px 箍带；
-    - 抽烟器段：10 px 鼓体，两端 8 px 锥台；
-    - 炮口段：8 px 校正镜座圈。
-  - 炮闩（用户 11-24："你没发觉炮栓太大了吗"）：不再用 CBC 的 16 px 滑楔闩当父模型。改成 10 px 宽、12 px 深的立楔方盒，6 px 楔块贯穿、两侧各露 2 px。CBC 速射闩渲染器把楔块滑出 13 px，开闩截图已证。
-  - 画法照 CBC：圆柱明暗、1 px 深描边、固定斑点。
+- 美术 v4（用户 11-24 连续四条意见：先是"没有cbc的美术风格""炮管比cbcms标准炮小"，接着"炮栓太大""直接使用cbc和cbcms的材质"，最后"你建模的这个真不行 ……直接从cbc和cbcms的模型基础上搞"）：
+  - 自画的贴图和模型全部删掉。改为照搬 CBC: Modern Warfare 0.0.6c 的模型和贴图：
+    - 热护套段 ← `mediumcannon/barrel`，8 px；
+    - 抽烟器段 ← `recoil_barrel`，10 px；
+    - 炮口段 ← `barrel_flanged`；
+    - 炮闩 ← `breech` / `breech_rotated` / `breech_item`，14 px；
+    - 楔块 ← `falling_breech`。它沿模型 z 方向滑，和 CBC 速射闩渲染器滑楔块的轴一致，开闩截图已证；
+    - 弹 ← `cartridge_sabot`（弹壳 + 弹托 + 长杆弹芯）。原模型 2 格长，y 坐标减半，塞进 1 格。
+  - 拷贝在 `textures/block/tank_gun/cbcms/` 下，`ATTRIBUTION.md` 写明来源和许可（CBC 与 CBC:MW 的代码是 MIT，资源是 CC BY-NC-SA：署名、非商用、相同方式共享）。
+  - `tools/ai/gen_tank_gun_art.py --mw <解压的 jar>` 可以重新生成。
+  - CBC 本体的贴图没有拷，它是硬依赖，模型里直接按名引用即可（本版实际没用到）。
+  - 尺寸：cbcms 中口径炮管 8 px，CBC 标准炮管 12 px（203 mm）。按比例 8 px ≈ 135 mm，比 203 小。用户若还嫌粗，可以把模型 x/z 等比缩到 6–7 px。
 - 测试工具的漏洞：`check_model_textures.py` 查不出"面上直接写贴图路径、不用 `#键`"——那样游戏里是紫黑块（容器第 8 轮踩到）。生成脚本已改成只输出 `#键`。
 - **与卡的偏差（请 Fable 审）**：
   1. 炮闩扳手无效（`onWrenched` / `onSneakWrenched` 返回 PASS）。CBC 的速射闩用扳手会换成滑楔闩，并发一个速射机构；本闩没有滑楔形态，会换成自己，每点一次刷一个机构（同 GRP-1 r1 第 8 条）。
