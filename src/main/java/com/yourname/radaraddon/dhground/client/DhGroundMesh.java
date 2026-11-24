@@ -327,7 +327,7 @@ public final class DhGroundMesh {
 		// (stand-ins first where nothing of any tier is had, then nearest first: DhGroundCover.askOrder)
 		long[] next = com.yourname.radaraddon.dhground.DhGroundCover.askOrder(order, wanted, split, HAVE::containsKey, k -> {
 			// (come, its colours being worked out: not asked again)
-			if (COLOURING.contains(k)) return true;
+			if (COLOURING.containsKey(k)) return true;
 			Long since = ASKED.get(k);
 			return since != null && now - since < ASK_AGAIN;
 		}, top, Math.min(ask.length, OWED - owed));
@@ -349,7 +349,11 @@ public final class DhGroundMesh {
 	 * a second). Now on COLOUR_THREADS of their own (COLOURING: come, being worked out, not asked again); the render thread only
 	 * puts the finished texels into the texture and uploads them, within the frame's upload budget (colourOne()).
 	 */
-	private static final Set<Long> COLOURING = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	private static final java.util.concurrent.ConcurrentHashMap<Long, Long> COLOURING = new java.util.concurrent.ConcurrentHashMap<>();
+	/** Jobs that failed (an exception or an error), colours and tier builds; a failed tile is asked again, a failed tier built again. */
+	private static long colourFailed, buildFailed;
+	/** When each tier's build now being made was handed to the filling thread (ns; 0: none). */
+	private static final long[] BUILD_SINCE = new long[DhGroundTile.TIERS];
 	/** From the colour threads: {tile, int[] texels (null: failed), generation, ns}. */
 	private static final java.util.concurrent.ConcurrentLinkedQueue<Object[]> COLOURED = new java.util.concurrent.ConcurrentLinkedQueue<>();
 	private static java.util.concurrent.ExecutorService colourer;
@@ -380,7 +384,9 @@ public final class DhGroundMesh {
 				continue;
 			}
 			if (level == null) continue;
-			COLOURING.add(key);
+			// (AIRC review 11-24: each entry its own time, so a late result of an earlier one (another generation) never clears it)
+			long since = System.nanoTime();
+			COLOURING.put(key, since);
 			Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
 			int g = generation;
 			if (colourer == null) colourer = java.util.concurrent.Executors.newFixedThreadPool(COLOUR_THREADS, r -> {
@@ -392,13 +398,16 @@ public final class DhGroundMesh {
 			colourer.execute(() -> {
 				long c0 = System.nanoTime(), al = DhGroundFrameClock.threadAllocated();
 				int[] px = null;
+				// (AIRC review 11-24: whatever happens the result is handed back, failed or not: a tile left "being worked out" for
+				// ever would never be asked again, a hole for good)
 				try {
 					px = DhGroundMeshColours.pixels(t, biomes, LOOKS);
-				} catch (RuntimeException ex) {
+				} catch (Throwable ex) {
 					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tile's colours could not be worked out", ex);
+				} finally {
+					DhGroundFrameClock.workerAllocated(al);
+					COLOURED.add(new Object[] {t, px, g, System.nanoTime() - c0, since});
 				}
-				DhGroundFrameClock.workerAllocated(al);
-				COLOURED.add(new Object[] {t, px, g, System.nanoTime() - c0});
 			});
 		}
 	}
@@ -412,16 +421,22 @@ public final class DhGroundMesh {
 		while ((r = COLOURED.peek()) != null) {
 			DhGroundTile t = (DhGroundTile) r[0];
 			if ((Integer) r[2] != generation) {
+				// (another generation's: its entry, if it is still there, cleared; a new one for the same tile is not)
 				COLOURED.poll();
+				COLOURING.remove(t.key(), (Long) r[4]);
 				continue;
 			}
 			boolean make = !DhGroundMeshColours.ready(t.tier);
 			if (make && texturesMade) return false;
 			COLOURED.poll();
 			long key = t.key();
-			COLOURING.remove(key);
+			COLOURING.remove(key, (Long) r[4]);
 			int[] px = (int[]) r[1];
-			if (px == null) continue;
+			if (px == null) {
+				// (failed: asked again in time, ASKED has it no more)
+				colourFailed++;
+				continue;
+			}
 			if (!wanted.contains(key) && !split.contains(key)) {
 				lateDropped++;
 				continue;
@@ -951,6 +966,7 @@ public final class DhGroundMesh {
 		boolean lowNow = low(), detailNow = DhGroundConfig.meshDetail();
 		int g = generation;
 		BUILDING[t] = true;
+		BUILD_SINCE[t] = System.nanoTime();
 		if (filler == null) filler = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
 			Thread th = new Thread(r, "radaraddon-far-mesh");
 			th.setDaemon(true);
@@ -958,6 +974,22 @@ public final class DhGroundMesh {
 			return th;
 		});
 		filler.execute(() -> {
+			// (AIRC review 11-24: an error anywhere in the build hands back a failure, so the tier is never left "being built")
+			try {
+				build(t, d, w, fromNow, topNow, lowNow, detailNow, cells, flat, detail, ox, oy, oz, g);
+			} catch (Throwable ex) {
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be built", ex);
+				READY.add(new Object[] {t, g, FAILED});
+			}
+		});
+	}
+
+	/** A failed build (READY's entry {tier, generation, FAILED}). */
+	private static final Object FAILED = new Object();
+
+	/** Tier t's parts, on the filling thread (fill()). */
+	private static void build(int t, Set<Long> d, Set<Long> w, int fromNow, int topNow, boolean lowNow, boolean detailNow, int cells, boolean flat, boolean detail, double ox, double oy, double oz, int g) {
+		{
 			long al = DhGroundFrameClock.threadAllocated();
 			// (stutter 11-24: parts by place, PART_SIDE x PART_SIDE tiles each, not by the order the set gives: an unchanged place
 			// is an unchanged part, kept on the GPU, and a change goes up as the parts about it, not the whole tier)
@@ -999,7 +1031,7 @@ public final class DhGroundMesh {
 				} else READY.add(new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys, gk, DhGroundMeshPart.hash(done.vertexBuffer())});
 			}
 			DhGroundFrameClock.workerAllocated(al);
-		});
+		}
 	}
 
 	/** One finished part a frame to the GPU (render thread); a tier's parts all up, they replace the ones drawn. */
@@ -1078,6 +1110,20 @@ public final class DhGroundMesh {
 		// (empty parts take no time: on to one with something in it)
 		while ((r = READY.poll()) != null) {
 			int t = (Integer) r[0];
+			if (r.length == 3) {
+				// (a failed build: what of it went up let go (not the parts kept from the live one), the tier built again)
+				if ((Integer) r[1] != generation) continue;
+				buildFailed++;
+				if (STAGING[t] != null) {
+					if (LIVE[t] != null) STAGING[t].removeIf(LIVE[t]::contains);
+					close(STAGING[t]);
+					STAGING[t] = null;
+				}
+				BUILDING[t] = false;
+				BUILD_SINCE[t] = 0;
+				DIRTY[t] = true;
+				continue;
+			}
 			BufferBuilder.RenderedBuffer done = (BufferBuilder.RenderedBuffer) r[1];
 			BufferBuilder bb = (BufferBuilder) r[6];
 			if ((Integer) r[4] != generation) {
@@ -1151,6 +1197,7 @@ public final class DhGroundMesh {
 				VERTICES[t] = vertices;
 				ORIGIN[t] = (double[]) r[2];
 				BUILDING[t] = false;
+				BUILD_SINCE[t] = 0;
 				rebuilds++;
 				long st = System.nanoTime() - s0;
 				swapNow += st;
@@ -1235,6 +1282,7 @@ public final class DhGroundMesh {
 			FREE.add((BufferBuilder) r[6]);
 		}
 		java.util.Arrays.fill(BUILDING, false);
+		java.util.Arrays.fill(BUILD_SINCE, 0);
 		HAVE.clear();
 		HAVE_KEYS.clear();
 		RELEASE_LATER.clear();
@@ -1342,6 +1390,19 @@ public final class DhGroundMesh {
 			})));
 	}
 
+	/** Seconds the oldest of these start times has been waiting (0: none). */
+	private static double oldest(java.util.Collection<Long> since) {
+		long now = System.nanoTime(), most = 0;
+		for (long s : since) most = Math.max(most, now - s);
+		return most / 1e9;
+	}
+
+	private static int building() {
+		int n = 0;
+		for (boolean b : BUILDING) if (b) n++;
+		return n;
+	}
+
 	public static String status() {
 		int verts = 0;
 		StringBuilder by = new StringBuilder();
@@ -1352,8 +1413,8 @@ public final class DhGroundMesh {
 		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most: making %.2f, uploading %.2f, unbinding %.2f; %d vertices a part at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (on the render thread %.2f ms each, %.2f ms at most; off it %.2f ms each, %.2f ms at most); texture blocks overwritten while had %d, none free %d; come -> on screen %s; within 1 km coarser than wanted by %.2f tiers now, %.2f on average (%d looks), %.2f at most%s",
 			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
 			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, (!DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; " + PACK_NOTE) + (net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") ? "; Distant Horizons: " + DhGroundMeshDh.status() : ""))
-			+ String.format(Locale.ROOT, "; colours worked out off the render thread %d (%.2f ms each, %.2f ms at most), put in on it %d (%.2f ms each, %.2f ms at most), waiting %d; parts kept on the GPU unchanged %d",
-				coloured, coloured == 0 ? 0 : colourNanos / 1e6 / coloured, colourMost / 1e6, commits, commits == 0 ? 0 : commitNanos / 1e6 / commits, commitMost / 1e6, COLOURING.size(), partsKept)
+			+ String.format(Locale.ROOT, "; colours worked out off the render thread %d (%.2f ms each, %.2f ms at most), put in on it %d (%.2f ms each, %.2f ms at most), being worked out %d (the longest waiting %.1f s), failed %d; tiers being built %d (the longest waiting %.1f s), builds failed %d; parts kept on the GPU unchanged %d",
+				coloured, coloured == 0 ? 0 : colourNanos / 1e6 / coloured, colourMost / 1e6, commits, commits == 0 ? 0 : commitNanos / 1e6 / commits, commitMost / 1e6, COLOURING.size(), oldest(COLOURING.values()), colourFailed, building(), oldest(java.util.Arrays.stream(BUILD_SINCE).filter(x -> x != 0).boxed().toList()), buildFailed, partsKept)
 			+ DhGroundFrameClock.status();
 	}
 }

@@ -87,4 +87,14 @@
   3. 同时开任务管理器“性能-内存”，记下停顿时“已提交”是否顶到上限；
   4. `/radar_farmesh selfcheck route` 的文件里已有 GC 次数/时间与堆峰值。
 
+### 7.3 审查必修 B/C 与 D 的说明
+- B：取色任务 `catch Throwable` + `finally` 必定交回结果（失败 px=null，计 colourFailed，该片不在 ASKED 也不在 COLOURING，下次照常再问）；建缓冲整段包在 `catch Throwable` 里，失败交回 {tier, generation, FAILED}：渲染线程丢掉该档已上传的新部件（不含沿用的在用部件）、BUILDING=false、该档重建，计 buildFailed。status：being worked out N（最久等待 s）、failed；tiers being built N（最久等待 s）、builds failed。
+- C：`COLOURING` 改为 key → 投递时刻；丢弃（generation 不符）与正常取回都用 `remove(key, 投递时刻)`，只清自己那条，不会误清新一代同 key 的条目；`forget()` 仍整表清空。generation 只在 `forget()` 里变（读码确认）。
+- D1 沿用部件的释放路径（读码逐条核过）：换层：先 `LIVE[t].removeIf(STAGING[t]::contains)` 再 `close(LIVE[t])`，沿用的进新 LIVE；`forget()`（退出/换世界、`/radar_farmesh off`、光影回退、groundless 判定前的世界切换都走它）：先 `STAGING.removeIf(LIVE::contains)` 再分别 close，各释放一次；建缓冲失败：同样先剔除再 close STAGING；generation 中途变化：旧代 READY 只 release RenderedBuffer、不建 VB，`same()` 前先判 generation，旧代不会产生沿用引用；纹理槽开关只动纹理不动 VB；`same()` 只匹配本档 LIVE，同一组键在一次构建里唯一，一个在用部件最多被一个 STAGING 引用。`close()` 进 VB_FREE 带帧号，3 帧后才复用。S1（进出/切维度/开关各 20 次）待整机台架。
+- D2 原点保持的精度（计算）：顶点相对原点最远约 64 km+2 km，float ulp 7.8 mm，与原来（原点=相机）相同；近处顶点离原点最多约 3 km，ulp 0.24 mm（原来近处 <0.06 mm）；平移量 o−cam ≤2048，ulp 0.24 mm。网格最近处在真区块外 ≥200 格，0.24 mm 对应 1.2e-6 rad，1080p 一个像素约 1.3e-3 rad，抖动 <0.001 像素。雾距与曲率用同一视空间位置，量级相同。
+- D3 顶点数：`VERTICES[t]` 在换层时按新 LIVE 全部部件（含沿用）的 `vertices` 求和，沿用部件带原值，status 正确。
+- 泄漏速率估计（计算）：250 m/s、最细 t0、cells 48 时每档前缘每秒新进约 1.5·v/格距 片，九档合计约 94 片/s ≈ 34 万片/小时；FIRST_LIVE（并发表节点+Long+Integer ≈70 B）约 24 MB/h，EVER_ASKED 约 19 MB/h，合计约 40–45 MB/h，表数组扩到 2–4 MB；不到 16 MB 大对象，但长寿进老年代。
+- F：模型 (35,86,119) 与用户截图真区块 (41,95,129) 差约 dE 4–5，来源尚未分开：截图是 WebP 有损、取样点在近处斜视、群系未知（按暖洋估计；温和/海洋混合半径会改色）、水面贴图动画帧。整机截图实测交界前不把它写成已解释。
+- 地面云影：交界处同样会有台阶（地面云影从近处就有，原版地面没有），我没动地面分支；已告知天空会话。
+
 ## 8 审查结论（审查者填）
