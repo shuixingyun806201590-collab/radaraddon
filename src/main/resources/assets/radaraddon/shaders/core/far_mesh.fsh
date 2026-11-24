@@ -96,9 +96,9 @@ void main() {
     if (FarArt > 0.5 && FarLight.x > 0.5 && !water) {
         // (near flat tiers: by their own normal; the far smooth ones keep their baked shade's relief, as a share of its flat value)
         vec3 n = normalize(normalV), up = normalize(upV);
-        float flat = max(dot(up, SunDir), 0.0);
+        float flatSun = max(dot(up, SunDir), 0.0);
         vec3 lit = FarLight.yzw + SunColour * max(dot(n, SunDir), 0.0);
-        vec3 litFlat = FarLight.yzw + SunColour * flat;
+        vec3 litFlat = FarLight.yzw + SunColour * flatSun;
         vec3 dyn = mix(lit, litFlat * (texel.a / 0.93), vertexColor.g);
         light = dot(dyn, vec3(0.2126, 0.7152, 0.0722));
         colour *= dyn / max(light, 1e-3);
