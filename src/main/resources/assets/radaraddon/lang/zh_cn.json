@@ -3578,5 +3578,10 @@
   "message.radaraddon.bread_aps.reload_off_first": "先关机再装填",
   "message.radaraddon.bread_aps.no_rounds": "没有拦截弹，无法开机",
   "message.radaraddon.bread_aps.no_base": "发射器须放在同色基座正上方",
-  "tooltip.radaraddon.bread_aps": "红石上升沿或潜行空手右键开 / 关；只拦火箭弹与反坦克导弹；装在 Create 活动结构或炮塔活动部件上不工作，VS 船上正常"
+  "tooltip.radaraddon.bread_aps": "红石上升沿或潜行空手右键开 / 关；只拦火箭弹与反坦克导弹；装在 Create 活动结构或炮塔活动部件上不工作，VS 船上正常；需要 FE 供电（电线可接发射器或其下的基座），转头对准来弹再拦",
+  "message.radaraddon.bread_aps.no_power": "电量不足：%s FE（开机需 %s FE）",
+  "message.radaraddon.bread_aps.status": "电量 %s / %s FE，弹药 %s 发，%s",
+  "message.radaraddon.bread_aps.on": "开",
+  "message.radaraddon.bread_aps.off": "关",
+  "message.radaraddon.bread_aps.power_out": "电量耗尽，已关机"
 }

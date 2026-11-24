@@ -1,0 +1,510 @@
+package com.yourname.radaraddon.selftest;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.bread.hardkill.BreadApsBlockEntity;
+import com.yourname.radaraddon.bread.hardkill.BreadApsEngage;
+import com.yourname.radaraddon.bread.hardkill.BreadApsFrame;
+import com.yourname.radaraddon.bread.hardkill.BreadApsLauncherBlock;
+import com.yourname.radaraddon.bread.hardkill.BreadApsRules;
+import com.yourname.radaraddon.bread.hardkill.BreadApsShipPower;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
+import com.yourname.radaraddon.turret.TurretFrames;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.energy.IEnergyStorage;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.ServerShip;
+import org.valkyrienskies.core.impl.game.ShipTeleportDataImpl;
+import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import org.valkyrienskies.mod.common.assembly.ShipAssemblyKt;
+
+/**
+ * BREAD-B2A-2 r5 container items for 3.2 (base-station heads), 3.3 (FE), 3.3a (ship batteries), 3.4 (turret frames,
+ * with a TurretFrames stand-in that has the real contract) (-Dapsturn.test=true). Log apsturn-test.log. Test-only file.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class ApsTurnTest {
+	private static final boolean ON = Boolean.getBoolean("apsturn.test");
+	private static final int Y = -60;
+	private static PrintWriter log;
+	private static int pass, fail, step, shots;
+	private static long start = -1, next, due, mark, syncMark, scanMark;
+	private static boolean finished;
+	/** rocket -> launcher it is meant for; filled by the server tick watcher when the rocket is gone. */
+	private static final Map<Entity, BlockPos> WATCH = new ConcurrentHashMap<>();
+	private static final List<String> KILLS = java.util.Collections.synchronizedList(new ArrayList<>());
+	private static final List<Double> ALIGN = java.util.Collections.synchronizedList(new ArrayList<>());
+	private static int killed, arrived;
+	private static volatile ServerShip ship;
+	private static BlockPos shipAps;
+
+	private ApsTurnTest() {}
+
+	private static synchronized void say(String s) {
+		try {
+			if (log == null) log = new PrintWriter(Files.newBufferedWriter(Path.of("apsturn-test.log")));
+			log.println(s);
+			log.flush();
+		} catch (Exception ignored) {
+		}
+		RadarAddonMod.LOGGER.info("[APSTURN test] {}", s);
+	}
+
+	private static synchronized void check(boolean ok, String what) {
+		if (ok) pass++; else fail++;
+		say((ok ? "PASS " : "FAIL ") + what);
+	}
+
+	private static String f(String fmt, Object... a) { return String.format(Locale.ROOT, fmt, a); }
+
+	private static void srv(Runnable r) { Minecraft.getInstance().getSingleplayerServer().submit(r).join(); }
+
+	private static ServerLevel level() { return Minecraft.getInstance().getSingleplayerServer().overworld(); }
+
+	private static BreadApsBlockEntity be(BlockPos p) { return (BreadApsBlockEntity) level().getBlockEntity(p); }
+
+	private static boolean on(BlockPos p) { var s = level().getBlockState(p); return s.hasProperty(BreadApsLauncherBlock.POWERED) && s.getValue(BreadApsLauncherBlock.POWERED); }
+
+	private static Block launcher(int type, boolean sand) {
+		return (switch (type) {
+			case 1 -> sand ? MianbaosModernwarfareModBlocks.APS_TYPE_1_SAND : MianbaosModernwarfareModBlocks.APS_TYPE_1_GREEN;
+			case 2 -> sand ? MianbaosModernwarfareModBlocks.APS_TYPE_2_SAND : MianbaosModernwarfareModBlocks.APS_TYPE_2_GREEN;
+			default -> sand ? MianbaosModernwarfareModBlocks.APS_TYPE_3_SAND : MianbaosModernwarfareModBlocks.APS_TYPE_3_GREEN;
+		}).get();
+	}
+
+	/** Base (unless noBase) + launcher facing north, rounds, energy; returns the launcher. Not switched on. */
+	private static BlockPos place(ServerLevel l, int x, int y, int z, int type, boolean sand, boolean noBase, int rounds, int fe) {
+		if (!noBase) l.setBlock(new BlockPos(x, y, z), (sand ? MianbaosModernwarfareModBlocks.APS_BASIC_SAND : MianbaosModernwarfareModBlocks.APS_BASIC_GREEN).get().defaultBlockState(), 3);
+		BlockPos top = new BlockPos(x, y + 1, z);
+		l.setBlock(top, launcher(type, sand).defaultBlockState().setValue(BreadApsLauncherBlock.FACING, Direction.NORTH), 3);
+		if (rounds > 0) be(top).addRounds(rounds);
+		be(top).setEnergy(fe);
+		return top;
+	}
+
+	/** Redstone rising edge (the real switch path, power gate included): a redstone block east of it, removed first. */
+	private static void pulse(ServerLevel l, BlockPos top) {
+		l.setBlock(top.east(), Blocks.AIR.defaultBlockState(), 3);
+		l.setBlock(top.east(), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+	}
+
+	private static Entity rpg(ServerLevel l, Vec3 from, Vec3 to, BlockPos forAps) {
+		Entity e = MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get().create(l);
+		Vec3 v = to.subtract(from).normalize().scale(6.0);
+		e.moveTo(from.x, from.y, from.z, 0, 0);
+		((net.minecraft.world.entity.projectile.Projectile) e).shoot(v.x, v.y, v.z, 6.0F, 0);
+		e.setNoGravity(true);
+		l.addFreshEntity(e);
+		if (forAps != null) WATCH.put(e, forAps);
+		return e;
+	}
+
+	@SubscribeEvent
+	public static void serverTick(TickEvent.ServerTickEvent e) {
+		if (!ON || e.phase != TickEvent.Phase.END || WATCH.isEmpty() || e.getServer() == null) return;
+		ServerLevel l = e.getServer().overworld();
+		for (var it = WATCH.entrySet().iterator(); it.hasNext(); ) {
+			var en = it.next();
+			Entity r = en.getKey();
+			if (!r.isRemoved()) continue;
+			it.remove();
+			boolean term = r.getPersistentData().getBoolean("radaraddon_rpg_terminal");
+			if (term) {
+				arrived++;
+				BlockPos ap = en.getValue();
+				say(f("ARRIVED rocket age %d at %s; APS %s %s", r.tickCount, r.position(), l.getBlockState(ap),
+						l.getBlockEntity(ap) instanceof BreadApsBlockEntity b ? f("head %.1f target %.1f cd %d rounds %d fe %d", b.headYaw(), b.targetYaw(), b.cooldown(), b.rounds(), b.energy()) : "no BE"));
+				continue;
+			}
+			killed++;
+			BlockPos p = en.getValue();
+			if (l.getBlockEntity(p) instanceof BreadApsBlockEntity b) {
+				Float bearing = BreadApsEngage.bearing(l, p, l.getBlockState(p).getValue(BreadApsLauncherBlock.FACING), r.position());
+				double diff = bearing == null ? 999 : Math.abs(BreadApsRules.wrap(b.headYaw() - bearing));
+				ALIGN.add(diff);
+				KILLS.add(f("kill at %s head %.1f bearing %.1f", r.position(), b.headYaw(), bearing == null ? Double.NaN : bearing));
+			}
+		}
+	}
+
+	private static IEnergyStorage cap(BlockPos p, Direction side) {
+		return level().getBlockEntity(p).getCapability(ForgeCapabilities.ENERGY, side).orElse(null);
+	}
+
+	private static long lastShotTick = -1000;
+
+	/** Shots in a series at least 30 server ticks apart (wall-clock waits bunch them up when the server stalls). */
+	private static boolean ticksSince(ServerLevel l, int n) {
+		if (l.getGameTime() - lastShotTick < n) return true;
+		lastShotTick = l.getGameTime();
+		return false;
+	}
+
+	private static boolean pause(long ms) {
+		if (next == 0) next = System.currentTimeMillis() + ms;
+		if (System.currentTimeMillis() < next) return true;
+		next = 0;
+		return false;
+	}
+
+	private static void resetShots() { WATCH.clear(); KILLS.clear(); ALIGN.clear(); killed = 0; arrived = 0; shots = 0; }
+
+	private static double maxAlign() { return ALIGN.stream().mapToDouble(Double::doubleValue).max().orElse(999); }
+
+	@SubscribeEvent
+	public static void onTick(TickEvent.ClientTickEvent e) {
+		if (!ON || finished || e.phase != TickEvent.Phase.END) return;
+		Minecraft mc = Minecraft.getInstance();
+		try {
+			if (start < 0) {
+				if (mc.screen != null && mc.level == null) {
+					for (GuiEventListener g : mc.screen.children()) if (g instanceof Button b) {
+						String t = b.getMessage().getString();
+						if (t.contains("Know What") || t.contains("Proceed") || t.equals("Yes")) { b.onPress(); return; }
+					}
+				}
+				if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) return;
+				IntegratedServer s = mc.getSingleplayerServer();
+				for (String c : new String[] {"gamemode spectator @p", "time set noon", "gamerule doDaylightCycle false", "gamerule doMobSpawning false", "kill @e[type=!player]",
+						"forceload add -40 0 130 280", "forceload add 131 0 300 280", "tp @p 100 -40 100"})
+					s.execute(() -> s.getCommands().performPrefixedCommand(s.createCommandSourceStack().withSuppressedOutput(), c));
+				start = System.currentTimeMillis() + 20000; // let the force-loaded chunks generate first
+				return;
+			}
+			if (System.currentTimeMillis() < start) return;
+			ServerLevel l = level();
+			BlockPos A = new BlockPos(10, Y + 1, 100);
+			switch (step) {
+				// ---- 3.2 base station on the ground: front, then 10 from straight behind, then back to ahead ----
+				case 0 -> {
+					srv(() -> { place(l, 10, Y, 100, 2, false, false, 4, 40_000); pulse(l, A); });
+					srv(() -> check(on(A), "3.2 type 2 with 4 rounds + 40000 FE switched on by redstone"));
+					resetShots();
+					syncMark = BreadApsBlockEntity.yawSyncs;
+					srv(() -> rpg(l, new Vec3(10.5, Y + 1.5, 70.5), Vec3.atCenterOf(A), A));
+					step++;
+				}
+				case 1 -> {
+					if (pause(1500)) return;
+					long syncs = BreadApsBlockEntity.yawSyncs - syncMark;
+					check(killed == 1 && maxAlign() <= 15, "3.2 RPG from the front -> killed, head within 15 deg of the round (" + KILLS + ")");
+					srv(() -> check(Math.abs(be(A).headYaw()) <= 15, f("3.2 head about 0 after a frontal kill (%.1f)", be(A).headYaw())));
+					say("3.2 front: block-entity head updates for this round: " + syncs);
+					srv(() -> say("state at A: " + l.getBlockState(A) + " below " + l.getBlockState(A.below()) + " be " + l.getBlockEntity(A)));
+					resetShots();
+					step++;
+				}
+				case 2 -> { // ten from straight behind, 1.5 s apart, topped up each time
+					if (shots >= 10) { step++; return; }
+					if (ticksSince(l, 30)) return;
+					final int i = shots++;
+					long before = BreadApsBlockEntity.yawSyncs;
+					srv(() -> { BreadApsBlockEntity b = be(A);
+						if (b == null) { say("A gone: " + l.getBlockState(A) + " / " + l.getBlockState(A.below()) + " at shot " + i + ", kills " + KILLS); return; }
+						b.addRounds(4 - b.rounds()); b.setEnergy(40_000); if (!on(A)) pulse(l, A); });
+					srv(() -> { BreadApsBlockEntity b = be(A); if (b != null) say(f("shot %d at tick %d: head %.1f cd %d on %s fe %d", i, l.getGameTime(), b.headYaw(), b.cooldown(), on(A), b.energy())); rpg(l, new Vec3(10.5, Y + 1.5, 160.5), Vec3.atCenterOf(A), A); });
+					if (i == 0) syncMark = before;
+				}
+				case 3 -> {
+					if (pause(2000)) return;
+					check(killed >= 9, "3.2 ten RPGs from straight behind 60 out -> killed " + killed + " / 10 (arrived " + arrived + "), aligned within 15 deg at every kill (max " + f("%.1f", maxAlign()) + ")");
+					check(maxAlign() <= 15, "3.2 head within 15 deg of the round at each kill from behind");
+					say("3.2 behind: head updates over the ten (first to last): " + (BreadApsBlockEntity.yawSyncs - syncMark) + "; kills " + KILLS);
+					step++;
+				}
+				case 4 -> {
+					if (pause(2500)) return; // > 40 ticks with nothing in flight
+					srv(() -> check(be(A).headYaw() == 0 && be(A).targetYaw() == 0, f("3.2 40+ ticks with no round -> head back to 0 (%.1f / %.1f)", be(A).headYaw(), be(A).targetYaw())));
+					syncMark = BreadApsBlockEntity.yawSyncs;
+					mark = l.getGameTime();
+					step++;
+				}
+				case 5 -> {
+					if (l.getGameTime() - mark < 200) return;
+					check(BreadApsBlockEntity.yawSyncs - syncMark == 0, "3.2 200 ticks with no round -> 0 head updates (" + (BreadApsBlockEntity.yawSyncs - syncMark) + ")");
+					// three types from behind, and no base -> no switch on
+					resetShots();
+					srv(() -> {
+						for (int t = 1; t <= 3; t++) {
+							BlockPos p = place(l, 30 + t * 6, Y, 100, t, t == 2, false, 2, 40_000);
+							pulse(l, p);
+							rpg(l, new Vec3(30.5 + t * 6, Y + 1.5, 160.5), Vec3.atCenterOf(p), p);
+						}
+						BlockPos nb = place(l, 60, Y, 100, 1, false, true, 2, 40_000);
+						pulse(l, nb);
+						check(!on(nb), "3.2 launcher without a base -> does not switch on");
+					});
+					step++;
+				}
+				case 6 -> {
+					if (pause(2000)) return;
+					check(killed == 3, "3.2 types 1 / 2 / 3, one RPG each from straight behind (60 out) -> all killed (" + killed + ", arrived " + arrived + ")");
+					step = 10;
+				}
+				// ---- 3.3 power ----
+				case 10 -> {
+					BlockPos P = new BlockPos(10, Y + 1, 140);
+					srv(() -> {
+						place(l, 10, Y, 140, 2, false, false, 4, 0);
+						pulse(l, P);
+						check(!on(P), "3.3 no power -> redstone does not switch it on");
+						IEnergyStorage c = cap(P, Direction.UP);
+						int in = 0;
+						for (int k = 0; k < 60 && in < 40_000; k++) in += c.receiveEnergy(1_000, false);
+						check(be(P).energy() == 40_000, "3.3 40000 FE into the launcher (1000 a call) -> " + be(P).energy());
+						check(c.extractEnergy(5_000, false) == 0 && be(P).energy() == 40_000, "3.3 taking energy out from outside -> nothing");
+						pulse(l, P);
+						check(on(P), "3.3 with power -> switches on");
+						// bases pass power to the launcher on top (green and sand)
+						BlockPos G = place(l, 20, Y, 140, 1, false, false, 0, 0), S = place(l, 26, Y, 140, 1, true, false, 0, 0);
+						int g = cap(G.below(), Direction.NORTH).receiveEnergy(1_000, false), sa = cap(S.below(), Direction.NORTH).receiveEnergy(1_000, false);
+						check(g == 1_000 && be(G).energy() == 1_000 && sa == 1_000 && be(S).energy() == 1_000, "3.3 1000 FE into the green / sand base -> launcher above +1000 (" + be(G).energy() + ", " + be(S).energy() + ")");
+					});
+					mark = l.getGameTime();
+					step++;
+				}
+				case 11 -> {
+					if (l.getGameTime() - mark < 200) return;
+					BlockPos P = new BlockPos(10, Y + 1, 140);
+					srv(() -> check(be(P).energy() == 36_000, "3.3 on and idle 200 ticks -> 40000 - 4000 = " + be(P).energy()));
+					resetShots();
+					srv(() -> { be(P).setEnergy(10_000); rpg(l, new Vec3(10.5, Y + 1.5, 110.5), Vec3.atCenterOf(P), P); });
+					mark = l.getGameTime();
+					step++;
+				}
+				case 12 -> {
+					if (pause(1500)) return;
+					BlockPos P = new BlockPos(10, Y + 1, 140);
+					long ticks = l.getGameTime() - mark;
+					srv(() -> check(killed == 1 && be(P).rounds() == 3 && be(P).energy() <= 8_000 && be(P).energy() >= 8_000 - 400 * (ticks / 20 + 1),
+							"3.3 one kill -> 1 round and 2000 FE spent (energy " + be(P).energy() + " after " + ticks + " ticks of standby, rounds " + be(P).rounds() + ")"));
+					// on with rounds but under 2000: frontal round not engaged, nothing spent
+					resetShots();
+					srv(() -> { be(P).setEnergy(1_500); rpg(l, new Vec3(10.5, Y + 1.5, 110.5), Vec3.atCenterOf(P).add(0, 2, 0), P); });
+					step++;
+				}
+				case 13 -> {
+					if (pause(1500)) return;
+					BlockPos P = new BlockPos(10, Y + 1, 140);
+					srv(() -> check(killed == 0 && be(P).rounds() == 3, "3.3 on with rounds but under 2000 FE: frontal RPG not engaged, no round spent (killed " + killed + ", rounds " + be(P).rounds() + ")"));
+					resetShots();
+					srv(() -> { be(P).setEnergy(40_000); rpg(l, new Vec3(10.5, Y + 1.5, 110.5), Vec3.atCenterOf(P).add(0, 2, 0), P); });
+					step++;
+				}
+				case 14 -> {
+					if (pause(1500)) return;
+					BlockPos P = new BlockPos(10, Y + 1, 140);
+					check(killed == 1, "3.3 topped up again -> the next frontal RPG is killed");
+					srv(() -> be(P).setEnergy(300));
+					mark = l.getGameTime();
+					step++;
+				}
+				case 15 -> {
+					if (l.getGameTime() - mark < 25) return;
+					BlockPos P = new BlockPos(10, Y + 1, 140);
+					srv(() -> check(!on(P) && be(P).rounds() == 2, "3.3 300 FE left at a standby point -> switched itself off, rounds kept (" + be(P).rounds() + ")"));
+					step = 20;
+				}
+				// ---- 3.3a batteries: ground (6 away no, adjacent yes) and on a VS ship ----
+				case 20 -> {
+					srv(() -> {
+						BlockPos g = place(l, 80, Y, 140, 1, false, false, 2, 0);
+						l.setBlock(new BlockPos(86, Y + 1, 140), RpgTestBlocks.BATTERY.get().defaultBlockState(), 3);
+						pulse(l, g);
+						check(!on(g) && be(g).energy() == 0, "3.3a ground: battery 6 blocks away -> no power drawn, not on");
+						l.setBlock(g.south(), RpgTestBlocks.BATTERY.get().defaultBlockState(), 3);
+						pulse(l, g);
+						check(on(g) && be(g).energy() > 0, "3.3a ground: battery next to it -> drawn at switch-on (" + be(g).energy() + ")");
+						// ship: 9x9 deck, base + launcher at one end, battery 7 blocks away
+						DenseBlockPosSet set = new DenseBlockPosSet();
+						for (int x = 146; x <= 154; x++) for (int z = 136; z <= 144; z++) { l.setBlock(new BlockPos(x, Y + 3, z), Blocks.OAK_PLANKS.defaultBlockState(), 3); set.add(x, Y + 3, z); }
+						BlockPos top = place(l, 147, Y + 4, 137, 2, false, false, 4, 0);
+						l.setBlock(new BlockPos(153, Y + 4, 143), RpgTestBlocks.BATTERY.get().defaultBlockState(), 3);
+						for (BlockPos p : new BlockPos[] {top.below(), top, new BlockPos(153, Y + 4, 143)}) set.add(p.getX(), p.getY(), p.getZ());
+						ship = ShipAssemblyKt.createNewShipWithBlocks(new BlockPos(150, Y + 3, 140), set, l);
+						ship.setStatic(true);
+					});
+					next = 0;
+					step++;
+				}
+				case 21 -> {
+					if (pause(1500)) return;
+					srv(() -> {
+						org.joml.primitives.AABBic b = ship.getShipAABB();
+						BlockPos bat = null;
+						for (int x = b.minX(); x <= b.maxX(); x++) for (int y = b.minY(); y <= b.maxY(); y++) for (int z = b.minZ(); z <= b.maxZ(); z++) {
+							BlockPos p = new BlockPos(x, y, z);
+							if (l.getBlockState(p).getBlock() instanceof BreadApsLauncherBlock) shipAps = p;
+							if (l.getBlockState(p).is(RpgTestBlocks.BATTERY.get())) bat = p;
+						}
+						TestBatteryBlockEntity tb = (TestBatteryBlockEntity) l.getBlockEntity(bat);
+						int before = tb.store.getEnergyStored();
+						scanMark = BreadApsShipPower.scans;
+						pulse(l, shipAps);
+						check(on(shipAps) && tb.store.getEnergyStored() < before, "3.3a ship: battery 7 blocks away on the same ship, no cable -> switched on, battery " + before + " -> " + tb.store.getEnergyStored() + ", APS " + be(shipAps).energy());
+						// off: no scans
+						l.setBlock(shipAps, l.getBlockState(shipAps).setValue(BreadApsLauncherBlock.POWERED, false), 3);
+					});
+					scanMark = BreadApsShipPower.scans;
+					mark = l.getGameTime();
+					step++;
+				}
+				case 22 -> {
+					if (l.getGameTime() - mark < 400) return;
+					check(BreadApsShipPower.scans - scanMark == 0, "3.3a no APS short of power for 400 ticks -> 0 battery scans (" + (BreadApsShipPower.scans - scanMark) + ")");
+					srv(() -> l.setBlock(shipAps, l.getBlockState(shipAps).setValue(BreadApsLauncherBlock.POWERED, true), 3));
+					scanMark = BreadApsShipPower.scans;
+					mark = l.getGameTime();
+					step++;
+				}
+				case 23 -> {
+					if (l.getGameTime() - mark < 400) return;
+					long n = BreadApsShipPower.scans - scanMark;
+					check(n <= 4, "3.3a one APS on (always a little short) for 400 ticks -> battery scans " + n + " (<= 1 per 100 ticks)");
+					srv(() -> say("3.3a ship APS energy after 400 ticks on: " + be(shipAps).energy()));
+					step = 30;
+				}
+				// ---- 3.4 turret (TurretFrames stand-in with the real contract), then turret on a turned ship ----
+				case 30 -> {
+					BlockPos T = new BlockPos(200, Y + 1, 100);
+					srv(() -> {
+						place(l, 200, Y, 100, 2, false, false, 4, 40_000);
+						TurretFrames.LIVE.add(T);
+						TurretFrames.LIVE.add(T.below());
+						TurretFrames.PIVOT = new Vec3(200.5, Y, 103.5);
+						TurretFrames.YAW = 90;
+						pulse(l, T);
+						Vec3 o = BreadApsFrame.worldPoint(l, T, Vec3.atCenterOf(T));
+						double[] turn = TurretFrames.renderTurn(l, T, 1.0F);
+						say(f("3.4 turret yaw 90 about (200.5, %d, 103.5): pick O = %.2f %.2f %.2f; renderer turns about (%.1f %.1f %.1f) by %.0f -> same point", Y, o.x, o.y, o.z, turn[0], turn[1], turn[2], turn[3]));
+						check(on(T) && Math.abs(o.x - 203.5) < 1e-6 && Math.abs(o.z - 103.5) < 1e-6, "3.4 live launcher still switches on; O turned 90 deg about the pivot -> (203.5, 103.5)");
+					});
+					resetShots();
+					step++;
+				}
+				case 31 -> {
+					if (shots >= 4) { step++; return; }
+					if (ticksSince(l, 30)) return;
+					final int i = shots++;
+					BlockPos T = new BlockPos(200, Y + 1, 100);
+					srv(() -> {
+						BreadApsBlockEntity b = be(T); b.addRounds(4 - b.rounds());
+						Vec3 o = BreadApsFrame.worldPoint(l, T, Vec3.atCenterOf(T));
+						double a = Math.toRadians(i * 90);
+						rpg(l, o.add(Math.sin(a) * 60, 0, Math.cos(a) * 60), o, T);
+					});
+				}
+				case 32 -> {
+					if (pause(2000)) return;
+					check(killed == 4 && maxAlign() <= 15, "3.4 on a turret turned 90 deg: one RPG from each of the four world sides -> all killed, head on the round (" + killed + ", arrived " + arrived + ", max " + f("%.1f", maxAlign()) + ") " + KILLS);
+					TurretFrames.LIVE.clear();
+					TurretFrames.YAW = 0;
+					srv(() -> check(on(new BlockPos(200, Y + 1, 100)) && be(new BlockPos(200, Y + 1, 100)).rounds() > 0, "3.4 turret stowed (not live) -> same block entity, still on, rounds kept"));
+					// turret on a VS ship: ship turned 90 deg and pitched 20, turret 90 more
+					srv(() -> {
+						Vector3d pos = new Vector3d(ship.getTransform().getPositionInWorld());
+						Quaterniond rot = new Quaterniond().rotateY(Math.toRadians(-90)).rotateX(Math.toRadians(20));
+						VSGameUtilsKt.getShipObjectWorld(l).teleportShip(ship, new ShipTeleportDataImpl(pos, rot, new Vector3d(), new Vector3d(), VSGameUtilsKt.getDimensionId(l), 1.0));
+					});
+					resetShots();
+					step++;
+				}
+				case 33 -> {
+					if (pause(1500)) return;
+					srv(() -> {
+						TurretFrames.LIVE.add(shipAps);
+						TurretFrames.LIVE.add(shipAps.below());
+						TurretFrames.PIVOT = Vec3.atBottomCenterOf(shipAps).add(2, 0, 2);
+						TurretFrames.YAW = 90;
+						BreadApsBlockEntity b = be(shipAps); b.addRounds(4 - b.rounds()); b.setEnergy(40_000);
+						if (!on(shipAps)) l.setBlock(shipAps, l.getBlockState(shipAps).setValue(BreadApsLauncherBlock.POWERED, true), 3);
+					});
+					step++;
+				}
+				case 34 -> {
+					if (shots >= 4) { step++; return; }
+					if (ticksSince(l, 30)) return;
+					final int i = shots++;
+					srv(() -> {
+						BreadApsBlockEntity b = be(shipAps); b.addRounds(4 - b.rounds()); b.setEnergy(40_000);
+						Vec3 o = BreadApsFrame.worldPoint(l, shipAps, Vec3.atCenterOf(shipAps));
+						double a = Math.toRadians(i * 90 + 45);
+						rpg(l, o.add(Math.sin(a) * 60, 2, Math.cos(a) * 60), o, shipAps);
+						if (i == 0) say(f("3.4 ship+turret: APS world O %.2f %.2f %.2f", o.x, o.y, o.z));
+					});
+				}
+				case 35 -> {
+					if (pause(2000)) return;
+					check(killed == 4 && maxAlign() <= 15, "3.4 turret on a VS ship (ship -90 yaw / 20 pitch, turret +90): four world sides -> all killed, head on the round (" + killed + ", max " + f("%.1f", maxAlign()) + ") " + KILLS);
+					TurretFrames.LIVE.clear();
+					// screenshot: a slow round 10 blocks east of a north-facing APS that has too little power to shoot -> head turned to it
+					srv(() -> {
+						BlockPos v = place(l, 120, Y, 200, 2, false, false, 4, 40_000);
+						pulse(l, v);
+						be(v).setEnergy(1_500);
+						Entity r = EntityType.byString("radaraddon:farrocketexplosiontanshe").get().create(l);
+						r.moveTo(130.5, Y + 1.5, 200.5, 0, 0);
+						((net.minecraft.world.entity.projectile.Projectile) r).shoot(-1, 0, 0, 0.6F, 0);
+						r.setNoGravity(true);
+						l.addFreshEntity(r);
+						l.getServer().getPlayerList().getPlayers().get(0).teleportTo(l, 118.5, Y + 3.0, 204.5, 210, 25);
+					});
+					step++;
+				}
+				case 36 -> {
+					if (pause(700)) return;
+					srv(() -> say(f("3.2 screenshot: head %.1f target %.1f (round to the east = right of a north-facing launcher = +90)", be(new BlockPos(120, Y + 1, 200)).headYaw(), be(new BlockPos(120, Y + 1, 200)).targetYaw())));
+					Screenshot.grab(mc.gameDirectory, "apsturn-head.png", mc.getMainRenderTarget(), c -> {});
+					say(f("APSTURN_TEST done: %d pass, %d fail", pass, fail));
+					finished = true;
+					due = System.currentTimeMillis() + 2000;
+				}
+				default -> {}
+			}
+		} catch (Throwable ex) {
+			say("FAIL exception in step " + step + ": " + ex);
+			RadarAddonMod.LOGGER.error("[APSTURN test]", ex);
+			fail++;
+			say(f("APSTURN_TEST done: %d pass, %d fail", pass, fail));
+			finished = true;
+			due = System.currentTimeMillis() + 2000;
+		}
+	}
+
+	@SubscribeEvent
+	public static void onEnd(TickEvent.ClientTickEvent e) {
+		if (ON && finished && due > 0 && e.phase == TickEvent.Phase.END && System.currentTimeMillis() > due) {
+			due = 0;
+			Minecraft.getInstance().stop();
+		}
+	}
+}

@@ -52,19 +52,22 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 	private final BreadApsColor color;
 	private final int capacity;
 	private final Supplier<? extends BlockEntityType<BreadApsBlockEntity>> entityType;
+	private final BreadApsKind kind;
 
-	public BreadApsLauncherBlock(BreadApsColor color, int capacity, Supplier<? extends BlockEntityType<BreadApsBlockEntity>> entityType) {
+	/** {@code kind}: ROTATING (base station, turns its head; all three types since B2A-2 r3) or VEHICLE (fixed cone). */
+	public BreadApsLauncherBlock(BreadApsColor color, int capacity, BreadApsKind kind, Supplier<? extends BlockEntityType<BreadApsBlockEntity>> entityType) {
 		super(properties(capacity));
 		BUILDING.remove();
 		this.color = color;
 		this.capacity = capacity;
 		this.entityType = entityType;
+		this.kind = kind;
 		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(POWERED, false).setValue(roundsProperty(capacity), 0));
 	}
 
 	private static BlockBehaviour.Properties properties(int capacity) {
 		BUILDING.set(capacity);
-		return BlockBehaviour.Properties.of().sound(SoundType.METAL).strength(1.0F, 10.0F).noOcclusion().isRedstoneConductor((s, g, p) -> false);
+		return BlockBehaviour.Properties.of().sound(SoundType.METAL).strength(1.0F, 10.0F).noOcclusion().dynamicShape().isRedstoneConductor((s, g, p) -> false);
 	}
 
 	public static IntegerProperty roundsProperty(int capacity) {
@@ -81,6 +84,16 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 
 	public int capacity() {
 		return capacity;
+	}
+
+	public BreadApsKind kind() {
+		return kind;
+	}
+
+	/** Drawn by BreadApsHeadRenderer (head turn, and the turret turn when live); a fixed launcher's head just stays at 0. */
+	@Override
+	public net.minecraft.world.level.block.RenderShape getRenderShape(BlockState state) {
+		return net.minecraft.world.level.block.RenderShape.INVISIBLE;
 	}
 
 	@Override
@@ -102,6 +115,12 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 	@Override
 	public BlockState mirror(BlockState state, Mirror mirror) {
 		return state.rotate(mirror.getRotation(state.getValue(FACING)));
+	}
+
+	/** B2A-2 3.4: empty on a live turret (the placeholder cell collides); a full cube otherwise, as before. */
+	@Override
+	public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+		return com.yourname.radaraddon.turret.TurretFrames.live(level, pos) ? Shapes.empty() : Shapes.block();
 	}
 
 	@Override
@@ -127,8 +146,12 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 	@Override
 	@SuppressWarnings("unchecked")
 	public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-		if (level.isClientSide() || !state.getValue(POWERED) || type != entityType.get()) {
+		if (!state.getValue(POWERED) || type != entityType.get()) {
 			return null;
+		}
+		if (level.isClientSide()) {
+			// the client turns its own head toward the synced target (no per-tick packets)
+			return kind == BreadApsKind.ROTATING ? (l, p, s, be) -> ((BreadApsBlockEntity) be).turnHead() : null;
 		}
 		return (l, p, s, be) -> BreadApsEngage.tick(l, p, s, (BreadApsBlockEntity) be);
 	}
@@ -155,6 +178,12 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 		ItemStack held = player.getItemInHand(hand);
 		boolean ammo = held.is(MianbaosModernwarfareModItems.AP_SAMMO.get());
 		boolean toggleBySneak = held.isEmpty() && player.isShiftKeyDown();
+		if (held.isEmpty() && !player.isShiftKeyDown()) {
+			if (!level.isClientSide() && level.getBlockEntity(pos) instanceof BreadApsBlockEntity be) {
+				status(player, state, be);
+			}
+			return InteractionResult.sidedSuccess(level.isClientSide());
+		}
 		if (!ammo && !toggleBySneak) {
 			return InteractionResult.PASS;
 		}
@@ -191,7 +220,17 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 	void toggle(ServerLevel level, BlockPos pos, BlockState state, BreadApsBlockEntity be, Player player) {
 		if (state.getValue(POWERED)) {
 			level.setBlock(pos, state.setValue(POWERED, false), 3);
+			be.resetHead();
 			BreadApsEngage.play(level, pos, "aps_off", 1.0F);
+			return;
+		}
+		if (!BreadApsPower.canStart(be.energy())) {
+			BreadApsShipPower.refill(level, pos, be); // 3.3a: try neighbours / ship batteries at once before refusing
+		}
+		if (!BreadApsPower.canStart(be.energy())) {
+			if (player != null) {
+				player.displayClientMessage(Component.translatable("message.radaraddon.bread_aps.no_power", be.energy(), BreadApsPower.START_MIN), true);
+			}
 			return;
 		}
 		boolean base = level.getBlockState(pos.below()).getBlock() instanceof BreadApsBaseBlock b && b.color() == color;
@@ -203,6 +242,12 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 		}
 		level.setBlock(pos, state.setValue(POWERED, true), 3);
 		BreadApsEngage.play(level, pos, "aps_on", 1.0F);
+	}
+
+	/** Action bar: "power x / 40000 FE, n rounds, on / off". */
+	public static void status(Player player, BlockState state, BreadApsBlockEntity be) {
+		player.displayClientMessage(Component.translatable("message.radaraddon.bread_aps.status", be.energy(), BreadApsPower.CAPACITY, be.rounds(),
+				Component.translatable(state.getValue(POWERED) ? "message.radaraddon.bread_aps.on" : "message.radaraddon.bread_aps.off")), true);
 	}
 
 	@Override

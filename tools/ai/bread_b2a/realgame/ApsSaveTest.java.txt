@@ -82,7 +82,7 @@ public final class ApsSaveTest {
 		}
 		if (System.currentTimeMillis() < start) return;
 		ServerLevel l = mc.getSingleplayerServer().overworld();
-		mc.getSingleplayerServer().submit(() -> {
+		if (step == 0) mc.getSingleplayerServer().submit(() -> {
 			for (int i = 0; i < 6; i++) {
 				BlockPos top = new BlockPos(20 + i * 3, Y + 1, 20);
 				if (PHASE.equals("write")) {
@@ -94,12 +94,31 @@ public final class ApsSaveTest {
 				} else {
 					BlockState s = l.getBlockState(top);
 					int slot = l.getBlockEntity(top) instanceof BreadApsBlockEntity be ? be.rounds() : -1;
-					boolean ok = s.getBlock() == launcher(i) && slot == ROUNDS[i] && s.getValue(BreadApsLauncherBlock.POWERED) == POWER[i] && prop(s, "rounds") == ROUNDS[i];
+					// B2A-2 r4: a B2A save has no aps_fe, so a launcher saved as on may already have been switched off by its first standby
+					// charge before this check; the power state is checked in the second step instead
+					boolean ok = s.getBlock() == launcher(i) && slot == ROUNDS[i] && prop(s, "rounds") == ROUNDS[i];
 					if (ok) pass++; else fail++;
-					say((ok ? "PASS " : "FAIL ") + "read " + top.toShortString() + " " + s + " slot " + slot + " (want slot " + ROUNDS[i] + ", powered " + POWER[i] + ", rounds " + ROUNDS[i] + ")");
+					say((ok ? "PASS " : "FAIL ") + "read " + top.toShortString() + " " + s + " slot " + slot + " (want slot " + ROUNDS[i] + ", rounds " + ROUNDS[i] + "; saved powered " + POWER[i] + ")");
 				}
 			}
 		}).join();
+		if (PHASE.equals("read") && step == 0) {
+			step = 1;
+			start = System.currentTimeMillis() + 3000; // > 20 ticks: every APS has passed a standby point
+			return;
+		}
+		if (PHASE.equals("read") && step == 1) {
+			mc.getSingleplayerServer().submit(() -> {
+				for (int i = 0; i < 6; i++) {
+					BlockPos top = new BlockPos(20 + i * 3, Y + 1, 20);
+					BlockState s = l.getBlockState(top);
+					int slot = l.getBlockEntity(top) instanceof BreadApsBlockEntity be ? be.rounds() : -1;
+					boolean ok = !s.getValue(BreadApsLauncherBlock.POWERED) && slot == ROUNDS[i];
+					if (ok) pass++; else fail++;
+					say((ok ? "PASS " : "FAIL ") + "no aps_fe (B2A save): after a standby point " + top.toShortString() + " powered " + s.getValue(BreadApsLauncherBlock.POWERED) + ", slot " + slot + " (want off, " + ROUNDS[i] + ")");
+				}
+			}).join();
+		}
 		say("APSSAVE_" + PHASE.toUpperCase() + " done: " + pass + " pass, " + fail + " fail");
 		finished = true;
 		due = System.currentTimeMillis() + 1500;

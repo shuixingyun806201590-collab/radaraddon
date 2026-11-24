@@ -31,6 +31,19 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 	private NonNullList<ItemStack> stacks = NonNullList.withSize(1, ItemStack.EMPTY);
 	private int cooldown;
 	private int signal;
+	// B2A-2 3.2: head bearing relative to facing (degrees, 0 = ahead); NBT aps_yaw / aps_yaw_t
+	private float headYaw;
+	private float targetYaw;
+	private float prevHeadYaw;
+	/** Ticks with no candidate (not saved). */
+	private int idle;
+	/** Debug counter: block-entity update packets sent for the head (B2A-2 acceptance). */
+	public static long yawSyncs;
+	// B2A-2 3.3: launcher power (NBT aps_fe); bases forward their capability to the launcher above
+	private final com.yourname.radaraddon.energy.RadarFeBuffer energy = new com.yourname.radaraddon.energy.RadarFeBuffer(
+			BreadApsPower.CAPACITY, BreadApsPower.MAX_IN, BreadApsPower.CAPACITY, this::setChanged);
+	private final net.minecraftforge.energy.IEnergyStorage insertOnly = new com.yourname.radaraddon.energy.InsertOnlyEnergy(energy);
+	private net.minecraftforge.common.util.LazyOptional<net.minecraftforge.energy.IEnergyStorage> energyCap = net.minecraftforge.common.util.LazyOptional.of(() -> insertOnly);
 
 	public BreadApsBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -45,6 +58,10 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 		ContainerHelper.loadAllItems(tag, stacks);
 		cooldown = tag.getInt("aps_cd");
 		signal = tag.getInt("aps_sig");
+		headYaw = tag.getFloat("aps_yaw");
+		prevHeadYaw = headYaw;
+		targetYaw = tag.getFloat("aps_yaw_t");
+		energy.setStored(tag.getInt("aps_fe"));
 	}
 
 	@Override
@@ -55,6 +72,9 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 		}
 		tag.putInt("aps_cd", cooldown);
 		tag.putInt("aps_sig", signal);
+		tag.putFloat("aps_yaw", headYaw);
+		tag.putFloat("aps_yaw_t", targetYaw);
+		tag.putInt("aps_fe", energy.getEnergyStored());
 	}
 
 	@Override
@@ -65,6 +85,101 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 	@Override
 	public CompoundTag getUpdateTag() {
 		return saveWithFullMetadata();
+	}
+
+	/** Later updates move only the target: the client turns its own head toward it, no jump. */
+	@Override
+	public void onDataPacket(net.minecraft.network.Connection net, ClientboundBlockEntityDataPacket pkt) {
+		CompoundTag tag = pkt.getTag();
+		if (tag == null) return;
+		float head = headYaw, prev = prevHeadYaw;
+		load(tag);
+		headYaw = head;
+		prevHeadYaw = prev;
+	}
+
+	@Override
+	public <T> net.minecraftforge.common.util.LazyOptional<T> getCapability(net.minecraftforge.common.capabilities.Capability<T> cap, @Nullable Direction side) {
+		if (cap == net.minecraftforge.common.capabilities.ForgeCapabilities.ENERGY && !remove) {
+			if (getBlockState().getBlock() instanceof BreadApsLauncherBlock) {
+				return energyCap.cast();
+			}
+			if (getBlockState().getBlock() instanceof BreadApsBaseBlock base && level != null
+					&& level.getBlockState(worldPosition.above()).getBlock() instanceof BreadApsLauncherBlock l && l.color() == base.color()
+					&& level.getBlockEntity(worldPosition.above()) instanceof BreadApsBlockEntity above) {
+				return above.getCapability(cap, Direction.DOWN);
+			}
+			return net.minecraftforge.common.util.LazyOptional.empty();
+		}
+		return super.getCapability(cap, side);
+	}
+
+	@Override
+	public void invalidateCaps() {
+		super.invalidateCaps();
+		energyCap.invalidate();
+	}
+
+	@Override
+	public void reviveCaps() {
+		super.reviveCaps();
+		energyCap = net.minecraftforge.common.util.LazyOptional.of(() -> insertOnly);
+	}
+
+	public int energy() {
+		return energy.getEnergyStored();
+	}
+
+	public void setEnergy(int fe) {
+		energy.setStored(fe);
+		setChanged();
+	}
+
+	public float headYaw() {
+		return headYaw;
+	}
+
+	public float targetYaw() {
+		return targetYaw;
+	}
+
+	/** Interpolated head bearing for the renderer. */
+	public float renderYaw(float partial) {
+		return (float) (prevHeadYaw + BreadApsRules.wrap(headYaw - prevHeadYaw) * partial);
+	}
+
+	/** One tick of head turning toward the target (both sides; the server value is saved with the next setChanged). */
+	public void turnHead() {
+		prevHeadYaw = headYaw;
+		headYaw = (float) BreadApsRules.step(headYaw, targetYaw, BreadApsRules.TURN_PER_TICK);
+	}
+
+	/** New aim. Sent to clients only when it moved by 5 degrees or more, or it is the return to ahead. */
+	public void aimAt(float yaw) {
+		boolean send = Math.abs(BreadApsRules.wrap(yaw - targetYaw)) >= 5.0 || (yaw == 0.0F && targetYaw != 0.0F);
+		targetYaw = yaw;
+		if (send && level != null && !level.isClientSide()) {
+			yawSyncs++;
+			level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
+		}
+	}
+
+	/** Counts ticks without a candidate; after 40 the head goes back to ahead. */
+	public void noCandidate() {
+		if (idle < 40 && ++idle == 40 && targetYaw != 0.0F) {
+			aimAt(0.0F);
+		}
+	}
+
+	public void sawCandidate() {
+		idle = 0;
+	}
+
+	/** Head straight ahead at once (switched off). */
+	public void resetHead() {
+		headYaw = prevHeadYaw = 0.0F;
+		if (targetYaw != 0.0F) aimAt(0.0F);
+		idle = 0;
 	}
 
 	/** Launcher capacity (2 / 4 / 2); the base holds a stack of 64 as in bread. */
@@ -171,6 +286,16 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 	public void onLoad() {
 		super.onLoad();
 		syncLater();
+		// B2A-2: sand bases had no block entity before; one under a launcher is created now so the client can draw it
+		if (level instanceof net.minecraft.server.level.ServerLevel server && getBlockState().getBlock() instanceof BreadApsLauncherBlock) {
+			BlockPos below = worldPosition.below();
+			server.getServer().execute(() -> {
+				if (server.getBlockState(below).getBlock() instanceof BreadApsBaseBlock && server.isLoaded(below)
+						&& com.yourname.radaraddon.world.ExistingBlockEntities.get(server, below) == null && server.getBlockEntity(below) != null) {
+					server.sendBlockUpdated(below, server.getBlockState(below), server.getBlockState(below), 2);
+				}
+			});
+		}
 	}
 
 	@Override
