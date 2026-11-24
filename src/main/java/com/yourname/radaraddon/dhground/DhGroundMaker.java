@@ -44,7 +44,10 @@ public final class DhGroundMaker {
 		// (its two-dimensional parts once a column, not once a height: DhGroundColumnCache; the same values)
 		// (a copy of the router's function for this class's own asking only: the router, the random state and chunk making
 		// are not touched)
-		this.plain = random.router().initialDensityWithoutJaggedness();
+		// (11-24 height profile, bench: the ground 4-6 blocks under the generator's own (13 on a coarser tier's points), the
+		// shore's snow under the sea: initialDensityWithoutJaggedness is vanilla's rough first guess. finalDensity (the real
+		// one, slower) where meshFinalDensity is on)
+		this.plain = DhGroundConfig.meshFinalDensity() ? random.router().finalDensity() : random.router().initialDensityWithoutJaggedness();
 		this.density = DhGroundColumnCache.wrap(plain, level.getMinBuildHeight(), level.getMaxBuildHeight());
 		this.biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
 		this.minY = level.getMinBuildHeight();
@@ -225,7 +228,8 @@ public final class DhGroundMaker {
 	private int search(DensityFunction f, int x, int z) {
 		int lo = minY, hi = maxY - 1;
 		if (!(f.compute(new DensityFunction.SinglePointContext(x, minY + BOTTOM, z)) > 0)) return DhGroundTile.NONE;
-		while (hi - lo > 2) {
+		// (to the block: the top solid one; 11-24, it stopped 2 short)
+		while (hi - lo > 1) {
 			int m = (lo + hi) >> 1;
 			if (f.compute(new DensityFunction.SinglePointContext(x, m, z)) > 0) lo = m;
 			else hi = m;
