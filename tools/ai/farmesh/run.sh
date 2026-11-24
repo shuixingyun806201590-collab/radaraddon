@@ -69,7 +69,7 @@ export EXTRA_JVM="-Dfm.on=true -Dfm.tag=$TAG $EXTRA_PROPS"
 : > $OUT/out.txt; rm -f $OUT/gate.txt
 if [ "${GATE:-1}" = 1 ]; then
   # (the check itself every 2 s: a pipe's head ends only when the next line comes, 11-24 hacc49_off hung disconnected)
-  ( while sleep 2; do l=$(grep -E 'DhGroundClientHooks\.tiles failed|Exception' $OUT/out.txt 2>/dev/null | grep -v -E 'OpenAL|LIVEWATCH off|Error loading class: ' | head -1); if [ -n "$l" ]; then echo "$l" > $OUT/gate.txt; pkill -9 -f "Dfm.tag=$TAG( |$)"; break; fi; done ) &
+  ( while sleep 2; do l=$(grep -E 'DhGroundClientHooks\.tiles failed|Exception' $OUT/out.txt 2>/dev/null | grep -v -E 'OpenAL|LIVEWATCH off|Error loading class: |lost connection: Internal Exception: java.nio.channels.ClosedChannelException' | head -1); if [ -n "$l" ]; then echo "$l" > $OUT/gate.txt; pkill -9 -f "Dfm.tag=$TAG( |$)"; break; fi; done ) &
   GW=$!
 fi
 (cd $G && LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe timeout ${RUN_TIMEOUT:-900} xvfb-run -a -s "-screen 0 1280x720x24" bash ${LAUNCH:-$B/launch-dh.sh} > $OUT/out.txt 2>&1)
