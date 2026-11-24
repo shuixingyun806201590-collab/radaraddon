@@ -160,6 +160,8 @@ public final class DhGroundMaker {
 			return biomeAt(t, quarts, x0 + fx * step, z0 + fz * step, fx / DhGroundColours.SUB, fz / DhGroundColours.SUB, SUB_ASKS);
 		};
 		// (every fourth sample first: Fable 11-24, a coarser edge, kept as a comparison only: meshBiomeLattice4, off)
+		DhGroundColours.BiomeAt lerp = DhGroundConfig.meshClimateLerp() ? lerpAsk(t, x0, z0, step) : null;
+		if (lerp != null) at = lerp;
 		// (Fable 11-24, a: the coarse tiers' majority from the 3 x 3 samples about, no quarters asked; tier 2 up as ⑦ had it)
 		int[] ids = DhGroundConfig.meshBiomeLattice4() ? DhGroundColours.biomes(at, sub, kinds) : t.tier >= 2 ? DhGroundColours.biomesMajority(at) : DhGroundColours.biomes(at);
 		long c2 = cpu();
@@ -274,6 +276,51 @@ public final class DhGroundMaker {
 		int id = biomes.getId(generator.getBiomeSource().getNoiseBiome(qx, qy, qz, climate).value());
 		if (id >= 0 && id < 0xFFFF) biomeCache.lazySet(at, tag | id);
 		return id;
+	}
+
+	/**
+	 * Fable 11-24 (a climate sample 16 us, the six fields smooth over hundreds of blocks): meshClimateLerp: the sampler run on a
+	 * lattice only (every `sp` samples, sp = max(16 blocks, 4 samples) apart, a ring past the tile), each sample's six values
+	 * interpolated (bilinear) from it, its biome looked up from them in the parameter table (cheap). Depth goes with height:
+	 * interpolated as depth + y k (vanilla's depth falls 3 over 384 blocks: k = 78.125 in the table's units) and the sample's
+	 * own height taken off again. meshClimateCheck: every sample asked exactly too and the agreement counted (bench).
+	 */
+	private static final double DEPTH_K = 10000.0 * 3 / 384;
+	public static final java.util.concurrent.atomic.AtomicLong CLIMATE_SAME = new java.util.concurrent.atomic.AtomicLong(), CLIMATE_ALL = new java.util.concurrent.atomic.AtomicLong(), LATTICE_ASKS = new java.util.concurrent.atomic.AtomicLong();
+
+	private DhGroundColours.BiomeAt lerpAsk(DhGroundTile t, double x0, double z0, double step) {
+		if (!(generator.getBiomeSource() instanceof net.minecraft.world.level.biome.MultiNoiseBiomeSource multi)) return null;
+		int sp = Math.max(4, (int) Math.ceil(16 / step));
+		java.util.HashMap<Long, double[]> lattice = new java.util.HashMap<>();
+		java.util.function.BiFunction<Integer, Integer, double[]> node = (li, lj) -> lattice.computeIfAbsent((long) li << 32 | (lj & 0xFFFFFFFFL), k -> {
+			double s = li * (double) sp, r = lj * (double) sp;
+			int x = (int) Math.floor(x0 + (s + 0.5) * step), z = (int) Math.floor(z0 + (r + 0.5) * step);
+			int y = t.tier >= 5 ? sea : Math.max((int) DhGroundColours.height(t, (s + 0.5) / DhGroundColours.SUB, (r + 0.5) / DhGroundColours.SUB), sea);
+			LATTICE_ASKS.incrementAndGet();
+			net.minecraft.world.level.biome.Climate.TargetPoint p = climate.sample(x >> 2, y >> 2, z >> 2);
+			return new double[] {p.temperature(), p.humidity(), p.continentalness(), p.erosion(), p.depth() + (y >> 2 << 2) * DEPTH_K, p.weirdness()};
+		});
+		boolean check = DhGroundConfig.meshClimateCheck();
+		return (si, sj) -> {
+			int li = Math.floorDiv(si, sp), lj = Math.floorDiv(sj, sp);
+			double fu = (si - li * (double) sp) / sp, fv = (sj - lj * (double) sp) / sp;
+			double[] a = node.apply(li, lj), b = node.apply(li + 1, lj), c = node.apply(li, lj + 1), d = node.apply(li + 1, lj + 1);
+			long[] v = new long[6];
+			int y = t.tier >= 5 ? sea : Math.max((int) DhGroundColours.height(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB), sea);
+			for (int k = 0; k < 6; k++) {
+				double val = (a[k] * (1 - fu) + b[k] * fu) * (1 - fv) + (c[k] * (1 - fu) + d[k] * fu) * fv;
+				if (k == 4) val -= (y >> 2 << 2) * DEPTH_K;
+				v[k] = Math.round(val);
+			}
+			int id = biomes.getId(multi.getNoiseBiome(new net.minecraft.world.level.biome.Climate.TargetPoint(v[0], v[1], v[2], v[3], v[4], v[5])).value());
+			if (check) {
+				int x = (int) Math.floor(x0 + (si + 0.5) * step), z = (int) Math.floor(z0 + (sj + 0.5) * step);
+				int exact = biomes.getId(generator.getBiomeSource().getNoiseBiome(x >> 2, y >> 2, z >> 2, climate).value());
+				CLIMATE_ALL.incrementAndGet();
+				if (exact == id) CLIMATE_SAME.incrementAndGet();
+			}
+			return id;
+		};
 	}
 
 	/** The biome number at world place (wx, wz) (tile t's cells fx, fz for the height), once a quart. */
