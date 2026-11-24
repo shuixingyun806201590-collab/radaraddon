@@ -47,7 +47,7 @@ public final class ContinentGuideBuilder {
 	/** Card v2 landmark range (user 11-24 "some snowy mountains as landmarks"): at one end of the island, away from the peninsula
 	 *  and the bay; length RANGE_LEN, half width RANGE_HALF (blocks), v1 core erosion, read "further inland" like v1's ranges. */
 	/** Card v2 (user 11-24): the landmark range tops out about y300 (world top 320 unchanged): its core is lifted RANGE_LIFT blocks. */
-	public static final double RANGE_LIFT = 70;
+	public static final double RANGE_LIFT = 80;
 	/** ... and the overworld top slide (vanilla: air from y256) is moved up by RANGE_SLIDE blocks over the range core. */
 	public static final double RANGE_SLIDE = 40;
 	public static final double RANGE_LEN_MIN = 11000, RANGE_LEN_MAX = 14000, RANGE_W_MIN = 3000, RANGE_W_MAX = 4000, RANGE_AT = 0.45;
@@ -533,9 +533,9 @@ public final class ContinentGuideBuilder {
 	/** Landmark range erosion by crest strength r: plains to vanilla's band 2 (-0.375..-0.2225: forested slopes) over a wide flank,
 	 *  then the v1 core -0.92 (peaks, snow) only where the crest is strong. */
 	static double rangeErosion(double r) {
-		if (r < 0.20) return 0.38 + (-0.26 - 0.38) * smoothstep(0.04, 0.20, r);
-		if (r < 0.40) return -0.26 - 0.10 * (r - 0.20) / 0.20;
-		return -0.36 + (-0.92 + 0.36) * smoothstep(0.40, 0.60, r);
+		if (r < 0.12) return 0.38 + (-0.26 - 0.38) * smoothstep(0.02, 0.12, r);
+		if (r < 0.28) return -0.26 - 0.10 * (r - 0.12) / 0.16;
+		return -0.36 + (-0.92 + 0.36) * smoothstep(0.28, 0.45, r);
 	}
 
 	/** Smooth 1D noise of n samples, about {@code waves} bumps over the length, roughly -1..1 (Catmull-Rom over gaussians). */
