@@ -192,7 +192,7 @@ public final class FmTest {
 		case "truth" -> new String[] {"flyto 120", "truth", "stones", "far", "peakfly", "truth", "slope", "stones", "peakshot", "exit"};
 		// truth in the far view (Fable 11-24): a white concrete and a red wool square 30 a side in the loaded chunks by (fm.x, fm.z),
 		// then the camera 2 km back at h400 (the player stays, so do the chunks), level; with meshTruth as the config has it
-		case "truthbase" -> new String[] {"flyto 120", "fill", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "cam -2000 400", "full", "shot base 0", "shot basedown 8", "exit"};
+		case "truthbase" -> new String[] {"flyto 120", "fill", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "cam -2000 400", "full", "shot base 0", "shot basedown 8", "tierpts", "exit"};
 		case "climb" -> new String[] {"at " + System.getProperty("fm.climbfrom", "1500"), "full", "climb", "exit"};
 		case "pack" -> new String[] {"hover 400", "shot level400 0", "shot down45_400 45", "gui", "shot aftergui400 0", "hover 150", "shot level150 0", "shot close150 30", "exit"};
 		default -> new String[] {"hover 400", "shot level400 0", "shot down45_400 45", "stills 0", "hover 150", "shot level150 0", "shot close150 30",
@@ -416,8 +416,9 @@ public final class FmTest {
 			case "cam" -> {
 				// the armour stand again, fm.x + dx, height h, fm.z (the player stays where it is)
 				mc.setCameraEntity(camera);
-				camX = X + Integer.parseInt(p[1]);
-				camY = Integer.parseInt(p[2]);
+				// (-Dfm.camdx / -Dfm.camh over the plan's, coordinator 11-24: the base 400 before the fill at 150)
+				camX = X + Integer.getInteger("fm.camdx", Integer.parseInt(p[1]));
+				camY = Integer.getInteger("fm.camh", Integer.parseInt(p[2]));
 				camZ = Z;
 				yaw = -90;
 				pitch = 0;
@@ -671,6 +672,10 @@ public final class FmTest {
 			}
 			case "profile" -> {
 				profile(mc);
+				next = true;
+			}
+			case "tierpts" -> {
+				tierPoints(mc);
 				next = true;
 			}
 			case "exit" -> {
@@ -1075,6 +1080,35 @@ public final class FmTest {
 			if (n > 0) say(String.format("PROFILE mean over %d points: real %.1f, mesh %.1f, sample %.1f (sea %d)", n, sr / n, sm / n, ss / n, mc.level.getSeaLevel()));
 		} catch (Throwable ex) {
 			say("PROFILE failed " + ex);
+		}
+	}
+
+	/**
+	 * (coordinator 11-24) the fill's two middles (white concrete X+15 Z+75, red wool X+55 Z+75), every tier: the tile over it in
+	 * the client's HAVE (or none), the sample (si, sj), the colour in the tier's texture (DhGroundMeshColours.texel, ground and
+	 * water face) and the tile's truth there.
+	 */
+	private static void tierPoints(Minecraft mc) {
+		try {
+			java.lang.reflect.Field f = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundMesh").getDeclaredField("HAVE");
+			f.setAccessible(true);
+			java.util.Map<Long, com.yourname.radaraddon.dhground.DhGroundTile> have = (java.util.Map<Long, com.yourname.radaraddon.dhground.DhGroundTile>) f.get(null);
+			int side = com.yourname.radaraddon.dhground.DhGroundColours.SIDE, sub = com.yourname.radaraddon.dhground.DhGroundColours.SUB;
+			for (Object[] q : new Object[][] {{"white", (int) X + 15}, {"red", (int) X + 55}}) {
+				int x = (Integer) q[1], z = (int) Z + 75;
+				for (int t = 0; t < com.yourname.radaraddon.dhground.DhGroundTile.TIERS; t++) {
+					int size = com.yourname.radaraddon.dhground.DhGroundTile.size(t), cell = com.yourname.radaraddon.dhground.DhGroundTile.cell(t), tx = Math.floorDiv(x, size), tz = Math.floorDiv(z, size);
+					long key = com.yourname.radaraddon.dhground.DhGroundTile.key(t, tx, tz);
+					int si = Math.min(side - 1, (int) Math.floor((x + 0.5 - tx * (double) size) * sub / cell)), sj = Math.min(side - 1, (int) Math.floor((z + 0.5 - tz * (double) size) * sub / cell));
+					var tile = have.get(key);
+					int tr = tile == null ? 0 : truthAt(tile, si * side + sj);
+					int g = texelOf(key, si, sj, false), w = texelOf(key, si, sj, true);
+					say(String.format("TIERPT %s %d %d t%d (tile %d %d, sample %d m) %s si %d sj %d: ground %s water %s; truth %s", q[0], x, z, t, tx, tz, cell / sub, tile == null ? "not had" : "had" + (tile.truth == null ? " (no truth array)" : ""), si, sj, g < 0 ? "-" : String.format("#%06x", g), w < 0 ? "-" : String.format("#%06x", w),
+						tr == 0 ? "none" : (tr & 0x02000000) != 0 ? "leaves" : String.format("rgb #%06x", tr & 0xFFFFFF)));
+				}
+			}
+		} catch (Throwable ex) {
+			say("TIERPT failed " + ex);
 		}
 	}
 
