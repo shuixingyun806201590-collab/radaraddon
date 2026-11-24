@@ -45,3 +45,14 @@
   - 2：[三种云处理对比](img/farmesh/sp-b-clouds.png)（cover / horizon / blend；h100 平视云在上、h400 下俯云在下；飞行台架机位各趟略有不同）。horizon 会把高出几何地平线的远山削平（h100 图中雪山顶），blend 在云下方以“低饱和且亮”认云并保留。
   - 3：三趟 aftergui dark 0%；光影开时 Mesa GL 错误 0（cover 那趟 1 条在关光影后，即上条已知）；shadow pass 计数 0。
   - 运行中（容器）：飞行台架 250 m/s 时原版区块未加载，近处也是网格；悬停对比与“非天空像素差 < 1%”待做。
+
+## 6 Fable 11-24 六条与配光：结果（台架 feat/farmesh-bench-pack@91a6d6ccc，图在其 docs/ai/tasks/img/farmesh/）
+- 1 视图：AFTER_WEATHER 存当帧 pose/投影（含视角晃动），AFTER_LEVEL 用（f65687be1）。`sp-b-view-spb9.png` 位置无偏、GL 错误 0。行走+晃动：容器 BSL fps≈0，6 趟才拍到且落点在林中看不到网格 → **运行待验（用户实机）**（`sp-b-walk.png`）。
+- 2 诊断默认关（meshShaderDiag）；每帧状态一次批量存取（DhGroundGlState）。
+- 3 云默认 blend、无硬地平线裁切，地平线上放宽判云、下收紧；三模式保留。
+- 4 悬停判定（`sp-b-hover-cmp.png`）：区块稳定后 off→after→off2；只看 off 与 off2 一致的像素，after 差异 平视 0.30%、下45 0.41%（<1%，通过）。直接比“非天空像素”不可行：BSL 水面帧间自身就变（off→off2 34%）。B0 那张“h100 下俯整条带判天空”：悬停时不复现，为飞行中脚下区块未画所致。
+- 5 自检“光影开”栏（`sp-b-selfcheck.txt`）：dark/纯黑 0、GUI 开关后 0、GL 错误 0、shadow pass 0。shadow pass 恒 0 的原因：Iris 的阴影 pass 不派发 Forge RenderLevelStageEvent，我们的代码在其中根本不运行（佐证：深度拷贝次数 = 帧数）。
+- 6 FBO/纹理随主 RT 尺寸重建，光影关或 meshWithShaders 关时释放（release，status 计数）。
+- 关光影画面（`sp-b-off-unchanged.png`）：远处网格逐像素相同；h150 雪山 1.27% 为两次运行之间近档的两种随机状态（同 jar 重跑也在两态间变），与本卡无关。
+- 配光（0dbc06314）：`sp-b-light-{noon,sunset,night,rain}.png` 三联（关光影 / 平涂 / 配光）。网格随 BSL 天色变暗、偏色，水面映天色。tone 四系数仍默认 1/1/1/0，**边界配色定默认未做**。
+- 已知：① 日落 h400 平涂与配光版海面有弯曲浅色细线（关光影无），疑为 blend 判云把底图混入，待查；② 屏幕中线四象限缝 = 世界 z=0 的瓦片交界（台架相机沿 z=0 飞；z=700 机位无缝；**关光影也有**，属网格原有问题，另开）；③ 关光影时网格夜里不变暗（原有行为）；④ 太阳方向与 BSL sunPathRotation 有夹角，不追求一致。
