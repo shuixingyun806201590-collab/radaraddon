@@ -56,6 +56,47 @@ public final class DhGroundMeshMath {
 	 * the four cells' own ground about it (the sea bed under water); NaN where none has ground.
 	 */
 	public static double corner(DhGroundTile t, int i, int j) {
+		// (hacc 11-24, Fable b: the mean of the 4 cells about a corner is the samples smoothed once, peaks and valleys cut down
+		// (t0 mesh p95 5.3 against the sample's 3). Within the tile: Catmull-Rom through the cells, a line of 4 each way (on a
+		// tile's edge row, the 2 there only, across the edge: both tiles have the same 2 cells there, the same corner), kept
+		// within the 16 cells' range; any cell without ground: the mean as before)
+		if (!curved || i < 0 || i > DhGroundTile.N || j < 0 || j > DhGroundTile.N) return cornerMean(t, i, j);
+		double[] wi = i == 0 || i == DhGroundTile.N ? LINE : CURVE, wj = j == 0 || j == DhGroundTile.N ? LINE : CURVE;
+		double sum = 0, lo = Double.MAX_VALUE, hi = -Double.MAX_VALUE;
+		for (int a = 0; a < 4; a++) for (int b = 0; b < 4; b++) {
+			double w = wi[a] * wj[b];
+			if (w == 0) continue;
+			double h = ground(t, i - 2 + a, j - 2 + b);
+			if (Double.isNaN(h)) return cornerMean(t, i, j);
+			sum += w * h;
+			lo = Math.min(lo, h);
+			hi = Math.max(hi, h);
+		}
+		return Math.max(lo, Math.min(hi, sum));
+	}
+
+	/** meshCornerCurve (freeze 11-24: not yet seen in a game, off by default): corners curved and the bumps by slope; set by the server and the client from the config. */
+	public static volatile boolean curved;
+
+	private static final double[] LINE = {0, 0.5, 0.5, 0}, CURVE = {-1 / 16.0, 9 / 16.0, 9 / 16.0, -1 / 16.0};
+
+	/** The cells about corner (i, j): highest less lowest (0 with fewer than 2 with ground); the same from either tile on an edge. */
+	public static double slope(DhGroundTile t, int i, int j) {
+		double lo = Double.MAX_VALUE, hi = -Double.MAX_VALUE;
+		int k = 0;
+		for (int di = -1; di <= 0; di++) for (int dj = -1; dj <= 0; dj++) {
+			int a = Math.max(-1, Math.min(DhGroundTile.N, i + di)), b = Math.max(-1, Math.min(DhGroundTile.N, j + dj));
+			double h = ground(t, a, b);
+			if (Double.isNaN(h)) continue;
+			lo = Math.min(lo, h);
+			hi = Math.max(hi, h);
+			k++;
+		}
+		return k < 2 ? 0 : hi - lo;
+	}
+
+	/** The mean of the 4 cells about corner (i, j) with ground (NaN: none). */
+	static double cornerMean(DhGroundTile t, int i, int j) {
 		double sum = 0;
 		int k = 0;
 		for (int di = -1; di <= 0; di++) for (int dj = -1; dj <= 0; dj++) {
@@ -69,9 +110,13 @@ public final class DhGroundMeshMath {
 	}
 
 	/** A height with the near tiers' detail bumps at world place (x, z), for a tier `cell` blocks a cell (none at sea level). */
-	public static double bumped(double h, double sea, double x, double z, int cell) {
+	public static double bumped(double h, double sea, double x, double z, int cell, double slope) {
 		if (Double.isNaN(h) || !(h > sea + 0.5)) return h;
-		return h + 2.0 * noise(x, z, cell) * Math.min(1, Math.max(0.3, (h - sea) / 40.0));
+		// (Fable c 11-24: on gentle ground only, less on coarser tiers (none from half a cell's rise between the cells about it);
+		// never pushed down to the sea)
+		if (!curved) return h + 2.0 * noise(x, z, cell) * Math.min(1, Math.max(0.3, (h - sea) / 40.0));
+		double amp = 2.0 * Math.min(1, 8.0 / cell) * Math.max(0, 1 - slope / (0.5 * cell));
+		return Math.max(sea + 0.6, h + amp * noise(x, z, cell) * Math.min(1, Math.max(0.3, (h - sea) / 40.0)));
 	}
 
 	/**
@@ -101,7 +146,7 @@ public final class DhGroundMeshMath {
 	/** Corner (i, j) of tile t as it is drawn (with detail if its tier has it). */
 	public static double drawn(DhGroundTile t, int i, int j, boolean detail) {
 		double h = corner(t, i, j);
-		return detail ? bumped(h, t.sea, (double) t.tx * t.size() + (double) i * t.cell(), (double) t.tz * t.size() + (double) j * t.cell(), t.cell()) : h;
+		return detail ? bumped(h, t.sea, (double) t.tx * t.size() + (double) i * t.cell(), (double) t.tz * t.size() + (double) j * t.cell(), t.cell(), slope(t, i, j)) : h;
 	}
 
 	/** Light 0.55 to 1 for a slope (rise per block along x and z), against a sun high in the south-east (as {@link #light}). */

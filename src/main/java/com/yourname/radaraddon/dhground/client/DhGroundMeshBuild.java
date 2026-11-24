@@ -31,9 +31,10 @@ public final class DhGroundMeshBuild {
 	 * the side (11-23: dark strips and thin lines along tiles' edges).
 	 */
 	private static float uv(DhGroundTile t, boolean alongX, double samples, boolean prevThere, boolean nextThere) {
-		// (blocks of their own: the next tile's is not beside it, so always held in)
-		if (!nextThere || DhGroundMeshColours.slots()) samples = Math.min(samples, DhGroundColours.SIDE - 0.5);
-		if (!prevThere || DhGroundMeshColours.slots()) samples = Math.max(samples, 0.5);
+		// (slots: each block has a border with the next tile's edge, or its own repeated, DhGroundMeshColours.B: never held in)
+		if (DhGroundMeshColours.slots()) return DhGroundMeshColours.uv(t, alongX, samples);
+		if (!nextThere) samples = Math.min(samples, DhGroundColours.SIDE - 0.5);
+		if (!prevThere) samples = Math.max(samples, 0.5);
 		return DhGroundMeshColours.uv(t, alongX, samples);
 	}
 
@@ -42,7 +43,17 @@ public final class DhGroundMeshBuild {
 	 * strong contrast (0.45 back-lit to 1.15 sun-lit, never below DARKEST); otherwise lit smoothly by the corners' slopes.
 	 * `band`: null for the coarsest tier.
 	 */
+	/** The tile being written's fade (Fable 11-24, seamless LOD 3): when it first went live (tenths of a second, wrapped), FADE_NEW for not yet; each vertex's coarser surface less its own height, quarter blocks. */
+	static final int FADE_NEW = 32767;
+	private static int fadeArrival;
+	private static double[] fadeTo;
+	private static int fadeM;
+
 	static int tile(BufferBuilder bb, DhGroundTile t, double ox, double oy, double oz, boolean flat, boolean detail, java.util.function.LongPredicate there, DhGroundMeshBand band) {
+		return tile(bb, t, ox, oy, oz, flat, detail, there, band, 0);
+	}
+
+	static int tile(BufferBuilder bb, DhGroundTile t, double ox, double oy, double oz, boolean flat, boolean detail, java.util.function.LongPredicate there, DhGroundMeshBand band, int arrival) {
 		int n = DhGroundTile.N, c = t.cell(), sub = DhGroundColours.SUB, quads = 0, m = n + 3;
 		double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
 		boolean east = there.test(DhGroundTile.key(t.tier, t.tx + 1, t.tz)), south = there.test(DhGroundTile.key(t.tier, t.tx, t.tz + 1));
@@ -53,7 +64,7 @@ public final class DhGroundMeshBuild {
 			for (int j = -1; j <= n + 1; j++) {
 				int k = (i + 1) * m + j + 1;
 				base[k] = DhGroundMeshMath.corner(t, i, j);
-				fine[k] = detail ? DhGroundMeshMath.bumped(base[k], t.sea, x0 + (double) i * c, z0 + (double) j * c, c) : base[k];
+				fine[k] = detail ? DhGroundMeshMath.bumped(base[k], t.sea, x0 + (double) i * c, z0 + (double) j * c, c, DhGroundMeshMath.slope(t, i, j)) : base[k];
 			}
 		}
 		for (int i = -1; i <= n + 1; i++) {
@@ -71,8 +82,20 @@ public final class DhGroundMeshBuild {
 				h[k] = fine[k] + wt * (tg - fine[k]);
 			}
 		}
+		// (seamless LOD 3: where it was before it came: the coarser tier's surface by this tile's own corners, every second one)
+		double[] to = new double[m * m];
+		for (int i = -1; i <= n + 1; i++) for (int j = -1; j <= n + 1; j++) {
+			int k = (i + 1) * m + j + 1;
+			double v = i < 0 || j < 0 || i > n || j > n ? Double.NaN : coarseOwn(t, base, i, j, m);
+			to[k] = Double.isNaN(v) || Double.isNaN(h[k]) ? 0 : v - h[k];
+		}
+		fadeArrival = arrival;
+		fadeTo = to;
+		fadeM = m;
 		// smooth light at every corner 0..N: by the slope of what is drawn (in the band that is the coarser tier's shape already)
 		int[] light = new int[(n + 1) * (n + 1)];
+		// (SP-B: the surface's normal at every corner too, for the lighting after a shader pack; x and z of it, y from them)
+		float[] nx = new float[m * m], nz = new float[m * m];
 		for (int i = 0; i <= n; i++) {
 			for (int j = 0; j <= n; j++) {
 				int k = (i + 1) * m + j + 1;
@@ -82,6 +105,11 @@ public final class DhGroundMeshBuild {
 				}
 				double hx = at(h, k + m, k) - at(h, k - m, k), hz = at(h, k + 1, k) - at(h, k - 1, k);
 				light[i * (n + 1) + j] = (int) (255 * DhGroundMeshMath.slopeLight(hx / (2.0 * c), hz / (2.0 * c)));
+				double sx = hx / (2.0 * c), sz = hz / (2.0 * c), len = Math.sqrt(sx * sx + 1 + sz * sz);
+				if (Double.isFinite(len)) {
+					nx[k] = (float) (-sx / len);
+					nz[k] = (float) (-sz / len);
+				}
 			}
 		}
 		int[] faceLight = new int[n * n];
@@ -104,16 +132,28 @@ public final class DhGroundMeshBuild {
 					lb = mix(l, coarse, w[b], light[(i + 1) * (n + 1) + j]);
 					ld = mix(l, coarse, w[d], light[i * (n + 1) + j + 1]);
 					le = mix(l, coarse, w[e], light[(i + 1) * (n + 1) + j + 1]);
+					// (Fable 11-24, r14t: cliffs read as a row of brown teeth, each cell its own flat light: on steep faces (meshArt)
+					// the light goes over to the smooth one by the corners, so a cliff reads as one slope)
+					if (com.yourname.radaraddon.dhground.DhGroundConfig.meshArt() && !water) {
+						double sx = ((h[b] + h[e]) - (h[a] + h[d])) / (2.0 * c), sz = ((h[d] + h[e]) - (h[a] + h[b])) / (2.0 * c);
+						double steep = Math.max(0, Math.min(1, (Math.sqrt(sx * sx + sz * sz) - 0.6) / 0.6));
+						if (steep > 0) {
+							la = (int) Math.round(la + steep * (light[i * (n + 1) + j] - la));
+							lb = (int) Math.round(lb + steep * (light[(i + 1) * (n + 1) + j] - lb));
+							ld = (int) Math.round(ld + steep * (light[i * (n + 1) + j + 1] - ld));
+							le = (int) Math.round(le + steep * (light[(i + 1) * (n + 1) + j + 1] - le));
+						}
+					}
 				} else {
 					la = light[i * (n + 1) + j];
 					lb = light[(i + 1) * (n + 1) + j];
 					ld = light[i * (n + 1) + j + 1];
 					le = light[(i + 1) * (n + 1) + j + 1];
 				}
-				put(bb, xa, (float) (h[a] - oy), za, la, w[a], baked(flat, band, w[a]), ua, va);
-				put(bb, xa, (float) (h[d] - oy), zb, ld, w[d], baked(flat, band, w[d]), ua, vb);
-				put(bb, xb, (float) (h[e] - oy), zb, le, w[e], baked(flat, band, w[e]), ub, vb);
-				put(bb, xb, (float) (h[b] - oy), za, lb, w[b], baked(flat, band, w[b]), ub, va);
+				put(bb, xa, (float) (h[a] - oy), za, la, w[a], baked(flat, band, w[a]), ua, va, nx[a], nz[a], fadeTo[a]);
+				put(bb, xa, (float) (h[d] - oy), zb, ld, w[d], baked(flat, band, w[d]), ua, vb, nx[d], nz[d], fadeTo[d]);
+				put(bb, xb, (float) (h[e] - oy), zb, le, w[e], baked(flat, band, w[e]), ub, vb, nx[e], nz[e], fadeTo[e]);
+				put(bb, xb, (float) (h[b] - oy), za, lb, w[b], baked(flat, band, w[b]), ub, va, nx[b], nz[b], fadeTo[b]);
 				quads++;
 			}
 		}
@@ -125,14 +165,22 @@ public final class DhGroundMeshBuild {
 			// (at DhGroundColours.waterFace: the server's own rule for water, one constant, so the face covers exactly the ground it
 			// calls water and never land's. A face under the sea's number showed every ground right at the sea as sea bed sand:
 			// round 7, a whole shallow drawn as a beach)
-			float ys = (float) (DhGroundColours.waterFace(t.sea) - oy), xa = (float) (x0 - ox), xb = (float) (x0 + (double) n * c - ox), za = (float) (z0 - oz), zb = (float) (z0 + (double) n * c - oz);
-			float ua = uv(t, true, 0, westThere, east), ub = uv(t, true, n * sub, westThere, east), va = uv(t, false, 0, northThere, south), vb = uv(t, false, n * sub, northThere, south);
+			// (PL-025 §8 ⑨ bench 11-24: one quad over the whole tile was a chord under the made-up planet's curve, the sea bed's
+			// sand showing through it far off; so one quad a cell, over the cells with water at any corner)
+			float ys = (float) (DhGroundColours.waterFace(t.sea) - oy);
 			int l = DhGroundMeshMath.WATER_LIGHT;
-			water(bb, xa, ys, za, l, w[m + 1], ua, va);
-			water(bb, xa, ys, zb, l, w[m + n + 1], ua, vb);
-			water(bb, xb, ys, zb, l, w[(n + 1) * m + n + 1], ub, vb);
-			water(bb, xb, ys, za, l, w[(n + 1) * m + 1], ub, va);
-			quads++;
+			double face = DhGroundColours.waterFace(t.sea);
+			for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {
+				int a = (i + 1) * m + j + 1, b = a + 1, d = a + m, e = d + 1;
+				if (!(h[a] < face || h[b] < face || h[d] < face || h[e] < face)) continue;
+				float xa = (float) (x0 + (double) i * c - ox), xb = (float) (x0 + (double) (i + 1) * c - ox), za = (float) (z0 + (double) j * c - oz), zb = (float) (z0 + (double) (j + 1) * c - oz);
+				float ua = uv(t, true, i * sub, westThere, east), ub = uv(t, true, (i + 1) * sub, westThere, east), va = uv(t, false, j * sub, northThere, south), vb = uv(t, false, (j + 1) * sub, northThere, south);
+				water(bb, xa, ys, za, l, w[a], ua, va);
+				water(bb, xa, ys, zb, l, w[b], ua, vb);
+				water(bb, xb, ys, zb, l, w[e], ub, vb);
+				water(bb, xb, ys, za, l, w[d], ub, va);
+				quads++;
+			}
 		}
 		// skirts: down from the edges where the same tier's tile next to it is not drawn (a ring's end, a tile on its way), lit as
 		// the ground at their top (a darker one showed as a thin dark line along a tier's edge, high up; 11-23)
@@ -170,7 +218,17 @@ public final class DhGroundMeshBuild {
 		else if (oddI && !oddJ) v = mean(base, m, i - 1, j, i + 1, j);
 		else if (!oddI) v = mean(base, m, i, j - 1, i, j + 1);
 		else v = (mean(base, m, i - 1, j - 1, i + 1, j + 1) + mean(base, m, i + 1, j - 1, i - 1, j + 1)) / 2;
-		return band.coarseDetail ? DhGroundMeshMath.bumped(v, t.sea, wx, wz, cc) : v;
+		return band.coarseDetail ? DhGroundMeshMath.bumped(v, t.sea, wx, wz, cc, DhGroundMeshMath.slope(t, i, j) * cc / (double) t.cell()) : v;
+	}
+
+	/** The coarser tier's height at corner (i, j) of tile t from its own corners alone (every second one, straight between). */
+	private static double coarseOwn(DhGroundTile t, double[] base, int i, int j, int m) {
+		int n = DhGroundTile.N;
+		boolean oddI = Math.floorMod(t.tx * n + i, 2) == 1, oddJ = Math.floorMod(t.tz * n + j, 2) == 1;
+		if (!oddI && !oddJ) return base[(i + 1) * m + j + 1];
+		if (oddI && !oddJ) return mean(base, m, i - 1, j, i + 1, j);
+		if (!oddI) return mean(base, m, i, j - 1, i, j + 1);
+		return (mean(base, m, i - 1, j - 1, i + 1, j + 1) + mean(base, m, i + 1, j - 1, i - 1, j + 1)) / 2;
 	}
 
 	private static double mean(double[] a, int m, int i0, int j0, int i1, int j1) {
@@ -219,10 +277,10 @@ public final class DhGroundMeshBuild {
 		l0 = Math.max(l0, (int) (255 * DARKEST));
 		l1 = Math.max(l1, (int) (255 * DARKEST));
 		double w0 = w[(i0 + 1) * m + j0 + 1], w1 = w[(i1 + 1) * m + j1 + 1];
-		put(bb, xa, (float) (y0 - oy), za, l0, w0, baked(flat, band, w0), ua, va);
-		put(bb, xb, (float) (y1 - oy), zb, l1, w1, baked(flat, band, w1), ub, vb);
-		put(bb, xb, (float) (y1 - drop - oy), zb, l1, w1, baked(flat, band, w1), ub, vb);
-		put(bb, xa, (float) (y0 - drop - oy), za, l0, w0, baked(flat, band, w0), ua, va);
+		put(bb, xa, (float) (y0 - oy), za, l0, w0, baked(flat, band, w0), ua, va, 0f, 0f);
+		put(bb, xb, (float) (y1 - oy), zb, l1, w1, baked(flat, band, w1), ub, vb, 0f, 0f);
+		put(bb, xb, (float) (y1 - drop - oy), zb, l1, w1, baked(flat, band, w1), ub, vb, 0f, 0f);
+		put(bb, xa, (float) (y0 - drop - oy), za, l0, w0, baked(flat, band, w0), ua, va, 0f, 0f);
 		return 1;
 	}
 
@@ -244,17 +302,22 @@ public final class DhGroundMeshBuild {
 	 * Ground. Vertex colour: red its own light (the slope's), green how much of the texture's baked shade is taken instead
 	 * (baked()); alpha 128 and up, ground, its band weight over the rest; under 128, the water's face (far_mesh.fsh).
 	 */
-	private static void put(BufferBuilder bb, float x, float y, float z, int light, double band, double baked, float u, float v) {
+	private static void put(BufferBuilder bb, float x, float y, float z, int light, double band, double baked, float u, float v, float nx, float nz) {
+		put(bb, x, y, z, light, band, baked, u, v, nx, nz, 0);
+	}
+
+	private static void put(BufferBuilder bb, float x, float y, float z, int light, double band, double baked, float u, float v, float nx, float nz, double dh) {
 		if (debug == 1) {
 			light = 255;
 			baked = 0;
 		}
 		light = Math.max(0, Math.min(255, light));
-		bb.vertex(x, y, z).color(light, (int) Math.round(255 * Math.max(0, Math.min(1, baked))), 0, 128 + (int) Math.round(127 * Math.max(0, Math.min(1, band)))).uv(u, v).endVertex();
+		// (DhGroundMeshShader.FORMAT: position, uv, colour, normal; the normal is only read with a shader pack, SP-B)
+		bb.vertex(x, y, z).uv(u, v).color(light, (int) Math.round(255 * Math.max(0, Math.min(1, baked))), 0, 128 + (int) Math.round(127 * Math.max(0, Math.min(1, band)))).normal(nx, (float) Math.sqrt(Math.max(0, 1 - nx * nx - nz * nz)), nz).uv2((int) Math.max(-8000, Math.min(8000, Math.round(dh * 4))), fadeArrival).endVertex();
 	}
 
 	private static void water(BufferBuilder bb, float x, float y, float z, int light, double band, float u, float v) {
 		if (debug == 1) light = 255;
-		bb.vertex(x, y, z).color(light, 0, 0, (int) Math.round(127 * Math.max(0, Math.min(1, band)))).uv(u, v).endVertex();
+		bb.vertex(x, y, z).uv(u, v).color(light, 0, 0, (int) Math.round(127 * Math.max(0, Math.min(1, band)))).normal(0f, 1f, 0f).uv2(0, fadeArrival).endVertex();
 	}
 }

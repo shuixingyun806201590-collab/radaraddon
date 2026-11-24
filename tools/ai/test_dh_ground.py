@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead"]
+NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead", "DhGroundTruthCache", "DhGroundDiskCache"]
 PASS = FAIL = 0
 
 
@@ -72,6 +72,7 @@ public class Probe {
  static boolean has(long[] a,int x,int z){ for(long k:a) if(k==DhGroundTile.key(x,z)) return true; return false; }
  static int at(long[] a,int x,int z){ for(int i=0;i<a.length;i++) if(a[i]==DhGroundTile.key(x,z)) return i; return -1; }
  public static void main(String[] a){
+  DhGroundMeshMath.curved=true; // (meshCornerCurve on: the new corners checked; off, they are the mean, as before)
   // LANE, straight along +x from the middle of tile (0,0): rows -1..2, one to either side
   long[] l=DhGroundLane.wanted(64,64,250,0,1,2);
   Set<Long> s=new HashSet<>(); for(long k:l) s.add(k);
@@ -146,6 +147,20 @@ public class Probe {
   System.out.println("VOID foot="+tv.foot(3,3)+" has="+tv.has(4,3)+","+tv.has(3,3)+" empty="+tv.empty()+" allEmpty="+new DhGroundTile(0,0,(short)63,(short)-64,hn,new short[64]).empty());
   short[] h1=hn.clone(); h1[DhGroundTile.at(0,5)]=70;
   System.out.println("VOID1 empty="+new DhGroundTile(0,0,(short)63,(short)-64,h1,new short[64]).empty());
+  // TRUTHCACHE (Fable 11-24): truth merged a sample at a time (a tile part truth, part rules), never back; bounded, the farthest
+  // first; pushes at most 8 a second, a tile once while waiting; a restart forgets (the rules' colours again)
+  DhGroundTruthCache tc=new DhGroundTruthCache(); int TS=DhGroundColours.SIDE*DhGroundColours.SIDE;
+  int[] f1=new int[TS]; f1[0]=DhGroundTile.TRUTH_RGB|0x707070; boolean tg1=tc.merge(DhGroundTile.key(2,0,0),f1);
+  int[] f2=new int[TS]; f2[5]=DhGroundTile.TRUTH_LEAVES; boolean tg2=tc.merge(DhGroundTile.key(2,0,0),f2);
+  boolean tg3=tc.merge(DhGroundTile.key(2,0,0),new int[TS]);
+  int[] tk=tc.get(DhGroundTile.key(2,0,0)); String tmixed=(tk[0]!=0)+","+(tk[5]!=0)+","+(tk[1]==0);
+  boolean tnone=tc.merge(DhGroundTile.key(2,1,0),new int[TS]);
+  for(int i=0;i<DhGroundTruthCache.MOST+100;i++){ int[] f=new int[TS]; f[0]=DhGroundTile.TRUTH_RGB|1; tc.merge(DhGroundTile.key(0,i,0),f); }
+  int twent=tc.trim(new double[]{0},new double[]{0}); boolean tnear=tc.get(DhGroundTile.key(0,0,0))!=null, tfar=tc.get(DhGroundTile.key(0,DhGroundTruthCache.MOST+99,0))==null;
+  DhGroundTruthCache.Pushes tpu=new DhGroundTruthCache.Pushes(); for(int i=0;i<30;i++) tpu.offer(i%20); long tp0=1_000_000_000L;
+  int tpa=tpu.take(tp0).length, tpb=tpu.take(tp0).length, tpc=tpu.take(tp0+1_000_000_000L).length;
+  tc.clear(); boolean trestart=tc.get(DhGroundTile.key(2,0,0))==null;
+  System.out.println("TRUTHCACHE g="+tg1+","+tg2+","+tg3+" mixed="+tmixed+" none="+tnone+" went="+twent+" near="+tnear+" far="+tfar+" push="+tpa+","+tpb+","+tpc+" merged="+tpu.merged+" restart="+trestart);
   // DH-B2-P2: TIERS (four, PL-025 7c). Keys with a tier there and back; parent and children agree; the middle of a tile of each tier
   int keyBad=0; for(int tt=0;tt<4;tt++) for(int x=-3;x<=3;x++) for(int z=-3;z<=3;z++){ long kk=DhGroundTile.key(tt,x*1000-1,z*77+5);
    if(DhGroundTile.keyTier(kk)!=tt||DhGroundTile.keyX(kk)!=x*1000-1||DhGroundTile.keyZ(kk)!=z*77+5) keyBad++;
@@ -233,10 +248,14 @@ public class Probe {
   double nmin=9,nmax=-9; boolean nsame=true; for(int i=0;i<2000;i++){ double nx=i*13.7-9000, nz=i*-7.1+300, v=DhGroundMeshMath.noise(nx,nz,32); nmin=Math.min(nmin,v); nmax=Math.max(nmax,v); if(v!=DhGroundMeshMath.noise(nx,nz,32)) nsame=false; }
   double cont=Math.abs(DhGroundMeshMath.noise(1024.0-1e-4,500.3,16)-DhGroundMeshMath.noise(1024.0+1e-4,500.3,16));
   System.out.println(String.format(Locale.ROOT,"MESHMATH sea=%.0f land=%.0f none=%s water=%s light=%.2f..%.2f flat=%.2f noise=%.2f..%.2f same=%s cont=%s", DhGroundMeshMath.height(mt,2,2), DhGroundMeshMath.height(mt,0,0), Double.isNaN(DhGroundMeshMath.height(mt,5,5)), DhGroundMeshMath.water(mt,2,2)+","+DhGroundMeshMath.water(mt,0,0), lmin, lmax, DhGroundMeshMath.light(mt,7,7), nmin, nmax, nsame, cont<1e-3));
-  // FAR-MESH colour: codes there and back; heights between cell middles (exact at a middle); kinds: water by depth band, stone on a cliff, snow high, sand by the water, ground
+  // FAR-MESH colour: codes there and back; heights between cell middles (exact at a middle); kinds: water by depth band, stone on a cliff, sand by the water, ground; high ground ground (11-24: snow is the biome's, on the server, not a height)
   byte cd=DhGroundColours.code(27,6); short[] ch=new short[100]; for(int i=-1;i<=8;i++) for(int j=-1;j<=8;j++) ch[DhGroundTile.at(i,j)]=(short)(i<=1?40:i==2?64:i<=4?66:i==5?120:200);
   DhGroundTile ct=new DhGroundTile(1,0,0,(short)63,(short)-64,ch,new short[64]); int[] kd=DhGroundColours.kinds(ct); int CS=DhGroundColours.SIDE;
-  String kinds=kd[0*CS+16]+","+kd[(2*4+3)*CS+16]+","+kd[(3*4+2)*CS+16]+","+kd[(4*4+2)*CS+16]+","+kd[(7*4+1)*CS+16]+","+kd[(7*4+2)*CS+2];
+  // (sand: the first land sample off the water of a gentle shore, 3 blocks a 16-block cell; Fable b 11-24: with the corners curved
+  // the steep shore above (24 blocks in a cell) is drawn steep, too steep for a beach)
+  short[] sh=new short[100]; for(int i=-1;i<=8;i++) for(int j=-1;j<=8;j++) sh[DhGroundTile.at(i,j)]=(short)(52+3*i);
+  int[] skd=DhGroundColours.kinds(new DhGroundTile(1,0,0,(short)63,(short)-64,sh,new short[64])); int firstLand=0; while(firstLand<CS-1 && skd[firstLand*CS+16]>=DhGroundColours.WATER) firstLand++;
+  String kinds=kd[0*CS+16]+","+skd[firstLand*CS+16]+","+kd[(3*4+2)*CS+16]+","+kd[(4*4+2)*CS+16]+","+kd[(7*4+1)*CS+16]+","+kd[(7*4+2)*CS+2];
   boolean tor=true; for(int tx=-40;tx<40;tx++){ int b0=DhGroundColours.texel(tx,512); if(b0%32!=0||b0+32>512) tor=false; for(int tx2=tx+1;tx2<tx+16;tx2++) if(DhGroundColours.texel(tx2,512)==b0) tor=false; }
   // the most of 2 x 2 sub-samples (a diagonal shore): water exactly where most sub-samples are under the sea (a tie: the middle)
   short[] dh=new short[100]; for(int i=-1;i<=8;i++) for(int j=-1;j<=8;j++) dh[DhGroundTile.at(i,j)]=(short)(i+j<=7?40:66);
@@ -250,8 +269,12 @@ public class Probe {
   for(int j=0;j<=8;j++) seam=Math.max(seam,Math.abs(DhGroundMeshMath.corner(ta,8,j)-DhGroundMeshMath.corner(tb3,0,j)));
   double bEdge=DhGroundMeshMath.band(0,50,0,1000,0,1000,100), bIn=DhGroundMeshMath.band(150,500,0,1000,0,1000,100), bMid=DhGroundMeshMath.band(950,500,0,1000,0,1000,100);
   double sc=Math.abs(DhGroundMeshMath.surface(ta,3*16,5*16,false)-DhGroundMeshMath.corner(ta,3,5)), sl=Math.abs(DhGroundMeshMath.surface(ta,3*16+8,0,false)-(DhGroundMeshMath.corner(ta,3,0)+DhGroundMeshMath.corner(ta,4,0))/2);
-  double cm=Math.abs(DhGroundMeshMath.corner(ta,3,5)-((fh.apply(2,4)+1)+(fh.apply(3,4)+1)+(fh.apply(2,5)+1)+(fh.apply(3,5)+1))/4.0); // (the sea bed under water: the water is its own flat face)
-  System.out.println(String.format(Locale.ROOT,"SEAM same=%.4f edge=%.2f in=%.2f mid=%.2f corner=%.4f line=%.4f mean=%.4f",seam,bEdge,bIn,bMid,sc,sl,cm));
+  // (Fable b 11-24: a tile's corner (0, 0) the mean of its 4 cells (edge rows straight across); inside, Catmull-Rom through 4 x 4, within their range)
+  double cm=Math.abs(DhGroundMeshMath.corner(ta,0,0)-((fh.apply(-1,-1)+1)+(fh.apply(0,-1)+1)+(fh.apply(-1,0)+1)+(fh.apply(0,0)+1))/4.0); // (the sea bed under water: the water is its own flat face)
+  double[] crw={-1/16.0,9/16.0,9/16.0,-1/16.0}; double crs=0, crlo=1e9, crhi=-1e9;
+  for(int a1=0;a1<4;a1++) for(int b1=0;b1<4;b1++){ double crv=fh.apply(1+a1,3+b1)+1; crs+=crw[a1]*crw[b1]*crv; crlo=Math.min(crlo,crv); crhi=Math.max(crhi,crv); }
+  double ccr=Math.abs(DhGroundMeshMath.corner(ta,3,5)-Math.max(crlo,Math.min(crhi,crs)));
+  System.out.println(String.format(Locale.ROOT,"SEAM same=%.4f edge=%.2f in=%.2f mid=%.2f corner=%.4f line=%.4f mean=%.4f curve=%.4f",seam,bEdge,bIn,bMid,sc,sl,cm,ccr));
   double[] pxPrev=new double[400], pzPrev=new double[400];
   // COVER (Fable 11-23 invariant): flying on and back (splits ahead, merges behind), tiles late in any order, tier buffers up late:
   // a place on screen never goes bare; stopped, what is drawn is exactly what is wanted
@@ -306,13 +329,53 @@ public class Probe {
   // MAJBIOME (⑦): where corners differ, a sample is the most of its middle and quarters; blocks of one biome as before
   { int[] mb=DhGroundColours.biomes((si,sj)->si<16?1:2,(si,sj,kk)->si==14?2:(si<16?1:2)); int[] mu=DhGroundColours.biomes((si,sj)->5,(si,sj,kk)->9);
     boolean uni=true; for(int v:mu) if(v!=5) uni=false; System.out.println("MAJBIOME row14="+mb[14*32+3]+" row13="+mb[13*32+3]+" uniform="+uni); }
+  // BIOMES4 (Fable 11-24): asked every fourth sample first; one biome all land: 81 asks; a river (water) across a block of
+  // like corners still asked through; a straight edge exact
+  int[] b4k=new int[1]; int[] land=new int[1024]; int[] b4one=DhGroundColours.biomes((si,sj)->{b4k[0]++; return 3;}, null, land); int b4oneAsks=b4k[0];
+  int[] riv=new int[1024]; for(int si=0;si<32;si++) for(int sj=0;sj<32;sj++) if(si==6) riv[si*32+sj]=DhGroundColours.WATER;
+  int[] b4r=DhGroundColours.biomes((si,sj)->si==6?8:3, null, riv); int rivWrong=0; for(int sj=0;sj<32;sj++) if(b4r[6*32+sj]!=8) rivWrong++;
+  b4k[0]=0; int[] b4l=DhGroundColours.biomes((si,sj)->{b4k[0]++; return si+2*sj<41?7:9;}, null, land); int b4Wrong=0; for(int si=0;si<32;si++) for(int sj=0;sj<32;sj++) if(b4l[si*32+sj]!=(si+2*sj<41?7:9)) b4Wrong++;
+  System.out.println("BIOMES4 oneAsks="+b4oneAsks+" river="+rivWrong+" line="+b4Wrong+" lineAsks="+b4k[0]);
+  // MAJ3 (Fable 11-24): the majority from the 3 x 3 samples asked already, none at quarters: a one-sample fragment in a
+  // mixed block goes; a straight edge stays where it is; neighbours over the tile's edge asked (a seam would not be)
+  int[] mj=DhGroundColours.biomesMajority((si,sj)->si==8&&sj==8?5:si+2*sj<41?7:9); int mjFrag=mj[8*32+8]==5?1:0, mjEdge=0;
+  for(int si=0;si<32;si++) for(int sj=0;sj<32;sj++){ int want=si+2*sj<41?7:9; if(Math.abs(si+2*sj-41)>3 && mj[si*32+sj]!=want) mjEdge++; }
+  int[] mjAsk=new int[1]; DhGroundColours.biomesMajority((si,sj)->{ mjAsk[0]++; return si<0||si>=32?2:1; }); 
+  System.out.println("MAJ3 frag="+mjFrag+" edge="+mjEdge+" asks="+mjAsk[0]);
   System.out.println("BIOMES wrong="+bWrong+" asks="+lineAsks+" one="+allOne+" oneAsks="+oneAsks+" allWrong="+allWrong);
   boolean threw=false; try{ new DhGroundTile(0,0,(short)0,(short)0,new short[99],new short[64]); }catch(IllegalArgumentException e){ threw=true; }
   System.out.println("SHAPE threw="+threw);
+  // DISKCACHE (Fable 11-24 D): a tile back the k_same after a close and reopen; another stamp not read; a k_bad file a miss;
+  // over the cap the least lately used file goes; nothing left but .bin files (no .tmp)
+  try {
+   java.nio.file.Path k_dd=java.nio.file.Files.createTempDirectory("dc");
+   short[] k_dh=new short[DhGroundTile.LATTICE*DhGroundTile.LATTICE]; for(int i=0;i<k_dh.length;i++) k_dh[i]=(short)(i*3-40);
+   short[] k_db=new short[64]; for(int i=0;i<64;i++) k_db[i]=(short)(i%5);
+   byte[] k_dcol=new byte[DhGroundColours.SIDE*DhGroundColours.SIDE]; for(int i=0;i<k_dcol.length;i++) k_dcol[i]=(byte)(i%3);
+   DhGroundTile k_dA=new DhGroundTile(3,-33,70,(short)63,(short)-64,k_dh,k_db,new short[]{4,5,6},k_dcol), k_dB=new DhGroundTile(2,5,6,(short)63,(short)-64,k_dh,k_db);
+   DhGroundDiskCache k_c1=new DhGroundDiskCache(k_dd,77,1L<<30,x->{});
+   boolean k_dmiss=k_c1.get(k_dA.key(),true)==null; k_c1.put(k_dA,true); k_c1.put(k_dB,false); k_c1.close();
+   DhGroundDiskCache k_c2=new DhGroundDiskCache(k_dd,77,1L<<30,x->{});
+   DhGroundTile k_gA=k_c2.get(k_dA.key(),true), k_gB=k_c2.get(k_dB.key(),false), k_gX=k_c2.get(k_dA.key(),false);
+   boolean k_same=k_gA!=null&&java.util.Arrays.equals(k_gA.heights,k_dh)&&java.util.Arrays.equals(k_gA.biomes,k_db)&&java.util.Arrays.equals(k_gA.colours,k_dcol)&&java.util.Arrays.equals(k_gA.palette,new short[]{4,5,6})&&k_gA.tier==3&&k_gA.tx==-33&&k_gA.tz==70&&k_gB!=null&&k_gB.colours==null&&k_gX==null;
+   k_c2.close();
+   DhGroundDiskCache k_c3=new DhGroundDiskCache(k_dd,78,1L<<30,x->{}); boolean k_other=k_c3.get(k_dA.key(),true)==null&&k_c3.stale.get()>0; k_c3.close();
+   java.nio.file.Path k_fa=k_dd.resolve(DhGroundDiskCache.region(k_dA.key(),true)); java.nio.file.Files.write(k_fa,new byte[]{1,2,3});
+   DhGroundDiskCache k_c4=new DhGroundDiskCache(k_dd,77,1L<<30,x->{}); boolean k_bad=k_c4.get(k_dA.key(),true)==null; k_c4.close();
+   java.nio.file.Path k_fb=k_dd.resolve(DhGroundDiskCache.region(k_dB.key(),false));
+   java.nio.file.Files.setLastModifiedTime(k_fa,java.nio.file.attribute.FileTime.fromMillis(1000)); java.nio.file.Files.write(k_fa,new byte[5000]); java.nio.file.Files.setLastModifiedTime(k_fa,java.nio.file.attribute.FileTime.fromMillis(1000));
+   DhGroundDiskCache k_c5=new DhGroundDiskCache(k_dd,77,java.nio.file.Files.size(k_fb)+100,x->{}); k_c5.trim(); boolean k_trimmed=!java.nio.file.Files.exists(k_fa)&&java.nio.file.Files.exists(k_fb); k_c5.close();
+   boolean k_clean; try(var k_ls=java.nio.file.Files.list(k_dd)){ k_clean=k_ls.allMatch(k_q->k_q.toString().endsWith(".bin")); }
+   System.out.println("DISKCACHE miss="+k_dmiss+" same="+k_same+" other="+k_other+" bad="+k_bad+" trimmed="+k_trimmed+" clean="+k_clean);
+  } catch(Exception e){ System.out.println("DISKCACHE error="+e); }
  } }
 """
 
 MUTATIONS = [
+    ("a river inside a block of like corners not looked at", "if ((kinds[i * SIDE + j] >= WATER) != wet) {", "if (false) {", "DhGroundColours", "BIOMES4"),
+    ("truth goes back to the rules", "if (was[i] == 0 && fresh[i] != 0) {", "if (fresh[i] != was[i]) {", "DhGroundTruthCache", "TRUTHCACHE"),
+    ("pushes not limited", "int n = (int) Math.min(tokens, waiting.size());", "int n = waiting.size();", "DhGroundTruthCache", "TRUTHCACHE"),
+    ("the nearest trimmed first", "(a, b) -> Double.compare(far[b], far[a])", "(a, b) -> Double.compare(far[a], far[b])", "DhGroundTruthCache", "TRUTHCACHE"),
     ("the lane is a tile narrower than asked", "Math.abs(side) > half + 0.5", "Math.abs(side) > half - 0.5", "DhGroundLane", "ASKEW"),
     ("the lane ends a tile short", "along > ahead + 0.5", "along > ahead - 0.5", "DhGroundLane", "ASKEW"),
     ("tiles are not put in order", "java.util.Arrays.sort(ranked, 0, n);", "", "DhGroundLane", "STRAIGHT"),
@@ -365,7 +428,8 @@ MUTATIONS = [
     # (no mutation for "a split tile does not stand in": a split tile had was drawn before, and the leaving rule keeps it the same)
     ("live not asked: data there is enough", "if (d.contains(p) && live.test(p)) return true;", "if (d.contains(p)) return true;", "DhGroundCover", "COVER"),
     ("the band the wrong way round", "return Math.max(0, Math.min(1, 1 - e / width));", "return Math.max(0, Math.min(1, e / width));", "DhGroundMeshMath", "SEAM"),
-    ("a corner not the mean of its four cells", "for (int di = -1; di <= 0; di++) for (int dj = -1; dj <= 0; dj++) {\n			int a = Math.max", "for (int di = -1; di <= -1; di++) for (int dj = -1; dj <= 0; dj++) {\n			int a = Math.max", "DhGroundMeshMath", "SEAM"),
+    ("a corner not the mean of its four cells", "double sum = 0;\n		int k = 0;\n		for (int di = -1; di <= 0; di++)", "double sum = 0;\n		int k = 0;\n		for (int di = -1; di <= -1; di++)", "DhGroundMeshMath", "SEAM"),
+    ("corners inside not curved", "double[] wi = i == 0 || i == DhGroundTile.N ? LINE : CURVE", "double[] wi = LINE", "DhGroundMeshMath", "SEAM"),
     ("a sample is its middle sub-sample, not the most of its 2 x 2", "if (2 * wet > all || 2 * wet == all && water(height(t, (si + 0.5) / SUB, (sj + 0.5) / SUB), t.sea)) best = WATER;", "if (wet > 0) best = WATER;", "DhGroundColours", "MAJORITY"),
     ("texture blocks not aligned to tiles", "return Math.floorMod(tileCoord * SIDE, tex);", "return Math.floorMod(tileCoord * SIDE + 7, tex);", "DhGroundColours", "COLOURS"),
     ("a block with unlike corners is not asked through", "out[(si + 1) * SIDE + sj] = ask.at(si + 1, sj);", "out[(si + 1) * SIDE + sj] = c;", "DhGroundColours", "BIOMES"),
@@ -377,6 +441,9 @@ MUTATIONS = [
     ("cells by tile, not by place (tiers apart)", "Math.floorDiv(DhGroundTile.keyX(tile) * size, side), Math.floorDiv(DhGroundTile.keyZ(tile) * size, side)", "Math.floorDiv(DhGroundTile.keyX(tile), 8), Math.floorDiv(DhGroundTile.keyZ(tile), 8)", "DhGroundGroupRule", "GROUPS"),
     ("an idle client saves up without end", "double most = perSecond * 2.0;", "double most = perSecond * 2000.0;", "DhGroundBudget", "BUDGET"),
     ("nothing is taken from the allowance", "have -= 1;", "", "DhGroundBudget", "BUDGET"),
+    ("the stamp not looked at", "in.readLong() != stamp", "in.readLong() == Long.MIN_VALUE", "DhGroundDiskCache", "DISKCACHE"),
+    ("the most lately used trimmed first", "Long.compare(info.get(a)[1], info.get(b)[1])", "Long.compare(info.get(b)[1], info.get(a)[1])", "DhGroundDiskCache", "DISKCACHE"),
+    ("nothing written on close", "					write((String) d[0], r);\n				}\n				trim();", "				}\n				trim();", "DhGroundDiskCache", "DISKCACHE"),
     ("a cell is not drawn down to a lower one next to it (gaps on a slope)", "if (has(i - 1, j)) low = Math.min(low, height(i - 1, j));", "", "DhGroundTile", "TILE"),
     ("a cell is drawn down below the world", "return Math.max(floor, low - 2);", "return low - 2;", "DhGroundTile", "TILE"),
     ("a cell next to the void is drawn down to the world's floor", "if (has(i + 1, j)) low = Math.min(low, height(i + 1, j));", "low = Math.min(low, height(i + 1, j));", "DhGroundTile", "VOID"),
@@ -433,7 +500,7 @@ def verdicts(out):
         "TILE": f("TILE", "x") == "-5" and f("TILE", "z") == "7" and f("TILE", "x2") == "-536870912" and f("TILE", "z2") == "536870911" and f("TILE", "key") == "true"
         and f("TILE", "middle") == "-632,376,-8" and f("TILE", "foot") == "38,-64,28,68" and f("TILE", "slots") == "3" and f("TILE", "last") == "99",
         "SHAPE": f("SHAPE", "threw") == "true",
-        "SEAM": f("SEAM", "same") == "0.0000" and f("SEAM", "edge") == "1.00" and f("SEAM", "in") == "0.00" and f("SEAM", "mid") == "0.50" and f("SEAM", "corner") == "0.0000" and f("SEAM", "line") == "0.0000" and f("SEAM", "mean") == "0.0000",
+        "SEAM": f("SEAM", "same") == "0.0000" and f("SEAM", "edge") == "1.00" and f("SEAM", "in") == "0.00" and f("SEAM", "mid") == "0.50" and f("SEAM", "corner") == "0.0000" and f("SEAM", "line") == "0.0000" and f("SEAM", "mean") == "0.0000" and f("SEAM", "curve") == "0.0000",
         "COVERFAST": f("COVERFAST", "bare") == "0",
         "WATERFACE": f("WATERFACE", "all62") == "1024" and f("WATERFACE", "all63") == "0" and f("WATERFACE", "under") == "true" and f("WATERFACE", "over") == "true" and f("WATERFACE", "rule") == "true",
         "AHEADTRUST": f("AHEADTRUST", "r") == "cut,true,true,true",
@@ -442,8 +509,10 @@ def verdicts(out):
         "COVER": f("COVER", "bare") == "0" and int(f("COVER", "looked") or 0) > 10000 and f("COVER", "settled") == "true",
         "MAJORITY": f("MAJORITY", "bad") == "0" and int(f("MAJORITY", "mixed") or 0) > 4,
         "MAJBIOME": f("MAJBIOME", "uniform") == "true" and f("MAJBIOME", "row13") == "1" and f("MAJBIOME", "row14") == "2",
+        "BIOMES4": f("BIOMES4", "oneAsks") == "81" and f("BIOMES4", "river") == "0" and f("BIOMES4", "line") == "0" and int(f("BIOMES4", "lineAsks") or 9999) < 400,
+        "MAJ3": f("MAJ3", "frag") == "0" and f("MAJ3", "edge") == "0" and int(f("MAJ3", "asks") or 0) >= 289,
         "BIOMES": f("BIOMES", "wrong") == "0" and f("BIOMES", "allWrong") == "0" and f("BIOMES", "one") == "true" and f("BIOMES", "oneAsks") == "289" and int(f("BIOMES", "asks") or 9999) < 500,
-        "COLOURS": f("COLOURS", "code") == "27,6" and f("COLOURS", "mid") == "65.5,66.0" and f("COLOURS", "torus") == "true" and f("COLOURS", "uv") == "1.0039" and f("COLOURS", "kinds") == "6,1,0,3,2,2",
+        "COLOURS": f("COLOURS", "code") == "27,6" and f("COLOURS", "mid") == "65.0,64.0" and f("COLOURS", "torus") == "true" and f("COLOURS", "uv") == "1.0039" and f("COLOURS", "kinds") == "6,1,0,3,0,0",
         "RINGS": f("RINGS", "twice") == "0" and f("RINGS", "over") == "0" and f("RINGS", "holes") == "0" and f("RINGS", "multi") == "0" and f("RINGS", "nearCoarse") == "0" and num("RINGS", "verts") <= 300000 and f("RINGS", "none") == "0" and f("RINGS", "top") == "8" and num("RINGS", "reach") >= 64000,
         "MESHMATH": f("MESHMATH", "sea") == "63" and f("MESHMATH", "land") == "81" and f("MESHMATH", "none") == "true" and f("MESHMATH", "water") == "true,false" and f("MESHMATH", "light") >= "0.55" and f("MESHMATH", "same") == "true" and f("MESHMATH", "cont") == "true",
         "LATER": f("LATER", "order") == "123" and f("LATER", "size") == "3" and f("LATER", "took") == "1024" and f("LATER", "fresh") == "true" and f("LATER", "stale") == "40",
@@ -454,6 +523,9 @@ def verdicts(out):
         "MERGE": f("MERGE", "bad") == "0" and f("MERGE", "fewer") == "true" and f("MERGE", "one") == "1" and f("MERGE", "round") == "-8,64,1248",
         "BOXES": num("BOXES", "sea") <= 27000 and num("BOXES", "plain") <= 27000 and num("BOXES", "mountains") <= 27000,
         "ONETIER": f("ONETIER", "missing") == "0",
+        "TRUTHCACHE": f("TRUTHCACHE", "g") == "true,true,false" and f("TRUTHCACHE", "mixed") == "true,true,true" and f("TRUTHCACHE", "none") == "false" and f("TRUTHCACHE", "went") == "511"
+        and f("TRUTHCACHE", "near") == "true" and f("TRUTHCACHE", "far") == "true" and f("TRUTHCACHE", "push") == "8,0,8" and f("TRUTHCACHE", "merged") == "10" and f("TRUTHCACHE", "restart") == "true",
+        "DISKCACHE": f("DISKCACHE", "miss") == "true" and f("DISKCACHE", "same") == "true" and f("DISKCACHE", "other") == "true" and f("DISKCACHE", "bad") == "true" and f("DISKCACHE", "trimmed") == "true" and f("DISKCACHE", "clean") == "true",
         "VOID": f("VOID", "foot") == "68" and f("VOID", "has") == "false,true" and f("VOID", "empty") == "false" and f("VOID", "allEmpty") == "true" and f("VOID1", "empty") == "false",
     }
 
@@ -478,7 +550,7 @@ if out is not None:
         "BUDGET": "a second's worth at once, then at the rate, never more than two seconds' worth saved up; a clock that steps back gives nothing",
         "TILE": "tile keys there and back (negative, extreme), the middle of a cell, how far down a cell is drawn (never below the world)",
         "SHAPE": "a tile of the wrong size is refused",
-        "SEAM": "FAR-MESH tiers edge to edge (11-23): tiles side by side agree on shared corners; the band 1 on the edge, 0 from its width in; the coarser surface through its corners, straight between",
+        "SEAM": "FAR-MESH tiers edge to edge (11-23): tiles side by side agree on shared corners; a tile corner the mean of its 4 cells, inside Catmull-Rom (Fable b 11-24); the band 1 on the edge, 0 from its width in; the coarser surface through its corners, straight between",
         "FRONT": "PL-025 ⑤: the finest tiers' tiles within 1 km in front of the camera come before nearer ones behind it",
         "AHEADTRUST": "a told camera is untrusted (Fable 11-23): out of range or not a number is ignored, the way cut to 2000 blocks a second",
         "AHEADKEYS": "server prefetch: nothing when slow; fast, only the finest three tiers, about where it will be 2 and 4 s on, the sooner first",
@@ -487,8 +559,10 @@ if out is not None:
         "COVER": "FAR-MESH (Fable 11-23): flying on and back, tiles and tier buffers late: no place on screen ever goes bare; stopped, exactly the wanted tiles drawn",
         "MAJORITY": "FAR-MESH colour (Fable 11-23): a sample is the most of its 2 x 2 sub-samples (water or land along a diagonal shore; a tie by the middle)",
         "MAJBIOME": "PL-025 ⑦: where biomes meet a sample is the most of its middle and quarters; blocks of one biome untouched",
+        "BIOMES4": "FAR-MESH biomes from every fourth sample (Fable 11-24, 135 us an ask): 81 asks where it is one biome on land; a river across a block of like corners still asked through; a straight edge exact",
+        "MAJ3": "FAR-MESH coarse tiers' biome majority from the 3 x 3 samples asked already (Fable 11-24): a one-sample fragment goes, an edge stays, no quarters asked",
         "BIOMES": "FAR-MESH biomes adaptive (Fable 11-23): exact along a biome edge and where every sample differs; 289 asks, not 1024, where it is all one biome",
-        "COLOURS": "FAR-MESH colour: codes there and back; heights as the mesh draws them (corners, its two triangles); deep water, shore sand, ground, cliff stone, snow; tiles' texture blocks aligned and never shared within 16 tiles",
+        "COLOURS": "FAR-MESH colour: codes there and back; heights as the mesh draws them (corners, its two triangles); deep water, shore sand, ground, cliff stone, no snow from height alone; tiles' texture blocks aligned and never shared within 16 tiles",
         "RINGS": "FAR-MESH: rings of 48 cells about the camera (from tier 0, 1, 2) out past 64 km: no tile twice or in another, every place covered once, the finest drawn tier under the camera; at most 300 000 surface vertices (skirts only where a ring ends)",
         "MESHMATH": "FAR-MESH: water at sea level, ground a block over its top, none where there is no ground; noise the same at the same place and continuous",
         "LATER": "DH-B2-P2: tiles with no room now are kept in the order asked, put back at the front in order, once each, at most 1024",
@@ -498,6 +572,8 @@ if out is not None:
         "MERGE": "DH-B2-P2: merged boxes: every cell with ground in exactly one box at its own top, bottom the lowest of its cells, one kind a box; fewer boxes than cells; rounding steps",
         "BOXES": "DH-B2-P2: default lanes, 52 headings, sea / plain / mountains: at most 27 000 boxes after merging, the finest tier along rows only (the same as before P2)",
         "ONETIER": "DH-B2-P2: with the finest lane empty and the coarser no bigger, every tile the one-tier lane had is still had at the 128 tier",
+        "TRUTHCACHE": "FAR-MESH truth kept (Fable 11-24): merged a sample at a time (part truth, part rules), never going back to the rules; bounded, the farthest first; at most 8 tiles a second sent again, each once while waiting; forgotten on a restart",
+        "DISKCACHE": "FAR-MESH disk cache D (Fable 11-24): a tile back the same after close and reopen, coloured or not apart; another stamp or a bad file not read; over the cap the least lately used file goes; no .tmp left",
         "VOID": "a cell without ground is known as such; the one next to it is not drawn down to the world's floor for it; a tile with none at all is empty",
     }
     for k, text in names.items():

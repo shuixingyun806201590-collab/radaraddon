@@ -53,6 +53,30 @@ import org.lwjgl.opengl.GL11;
 public final class DhGroundMesh {
 	/** Tiles had; read by the filling thread too (⑥ Fable 11-23: the render thread hands a tier over, it does not gather it). */
 	private static final Map<Long, DhGroundTile> HAVE = new java.util.concurrent.ConcurrentHashMap<>();
+	/** Tiles let go whose colour block waits for their tier's buffer to be replaced (render thread). */
+	private static final Set<Long> RELEASE_LATER = new HashSet<>();
+	private static final float[] HAZE = new float[3];
+	/** Seamless LOD 3 (Fable 11-24): when each tile first went live (tenths of a second, wrapped at 32000), and each tier's buffer. */
+	static final java.util.concurrent.ConcurrentHashMap<Long, Integer> FIRST_LIVE = new java.util.concurrent.ConcurrentHashMap<>();
+	private static final int[] LIVE_AT = new int[DhGroundTile.TIERS];
+
+	static int fadeNow() {
+		return (int) fadeClock();
+	}
+
+	/**
+	 * The fade's clock, tenths of a second wrapped at 32000: the wall clock; on the bench (-Dradaraddon.fadeFrameClock=true, its
+	 * frames far apart) frames drawn / 6, each frame a 60th of a second, that a fade is seen over its frames as at 60 fps.
+	 */
+	static double fadeClock() {
+		return FRAME_CLOCK ? (frames / 6.0) % 32000 : (System.nanoTime() / 100_000_000L) % 32000;
+	}
+
+	private static final boolean FRAME_CLOCK = Boolean.getBoolean("radaraddon.fadeFrameClock");
+	private static long frames;
+	/** meshArt round 3 (Fable): the bright band about the horizon, the fog's colour BAND_WHITE of the way to white. */
+	private static final float[] BAND = new float[3];
+	private static final float BAND_WHITE = 0.75f;
 	/** HAVE's keys, readable from the drawn-tiles thread as they change (Fable 11-23: no copy on the render thread). */
 	private static final Set<Long> HAVE_KEYS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	private static final Map<Long, Long> ASKED = new HashMap<>();
@@ -129,12 +153,14 @@ public final class DhGroundMesh {
 	 * pipeline yet (card 2026-11-24-farmesh-shaderpack-plan, B).
 	 */
 	public static boolean on() {
-		return DhGroundConfig.mesh() && !shaderPack();
+		return DhGroundConfig.mesh() && (!shaderPack() || DhGroundConfig.meshWithShaders());
 	}
 
 	/** Client tick: switched on but a shader pack came on: what the mesh had is let go (once), said in the log. */
 	static void fallBack() {
-		boolean now = DhGroundConfig.mesh() && shaderPack();
+		boolean now = DhGroundConfig.mesh() && shaderPack() && !DhGroundConfig.meshWithShaders();
+		// (②B: not drawn after a pack now: its frame buffer and textures let go; Fable 11-24)
+		if (!(DhGroundConfig.mesh() && DhGroundConfig.meshWithShaders() && shaderPack())) DhGroundMeshAfterPack.release();
 		if (now && !fellBack) {
 			fellBack = true;
 			forget();
@@ -184,7 +210,12 @@ public final class DhGroundMesh {
 			if (now.contains(e.getKey()) || above.contains(e.getKey()) || drawn.contains(e.getKey())) continue;
 			pruned++;
 			HAVE_KEYS.remove(e.getKey());
-			DhGroundMeshColours.release(e.getKey());
+			// (Fable 11-24, "same input, same picture": a tile still in its tier's buffer on the GPU keeps its colour block until
+			// that buffer is replaced; given back at once, the block went to another tile and the old buffer drew this place in
+			// that tile's colours till the swap, a near tile showing one of two looks by when the picture was taken)
+			Set<Long> inLive = LIVE_KEYS[DhGroundTile.keyTier(e.getKey())];
+			if (inLive != null && inLive.contains(e.getKey())) RELEASE_LATER.add(e.getKey());
+			else DhGroundMeshColours.release(e.getKey());
 			DIRTY[DhGroundTile.keyTier(e.getKey())] = true;
 			it.remove();
 		}
@@ -252,14 +283,15 @@ public final class DhGroundMesh {
 				lateDropped++;
 				continue;
 			}
+			// (its colours into the tier's texture first, then had: a tier filled in between never finds it without its block)
+			RELEASE_LATER.remove(key);
+			if (level != null) DhGroundMeshColours.put(t, level.registryAccess().registryOrThrow(Registries.BIOME), LOOKS, low() && t.tier <= from + 2, HAVE::containsKey);
 			HAVE.put(key, t);
 			HAVE_KEYS.add(key);
 			CAME.put(key, System.nanoTime());
 			DIRTY[t.tier] = true;
 			// (the next finer tier's edge meets this one's tiles: DhGroundMeshBand)
 			if (t.tier > 0) DIRTY[t.tier - 1] = true;
-			// (its colours into the tier's texture now: they need no rebuilt buffer)
-			if (level != null) DhGroundMeshColours.put(t, level.registryAccess().registryOrThrow(Registries.BIOME), LOOKS, low() && t.tier <= from + 2, HAVE::containsKey);
 		}
 		redrawSoon = true;
 	}
@@ -335,7 +367,28 @@ public final class DhGroundMesh {
 
 	@SubscribeEvent
 	public static void onRender(RenderLevelStageEvent e) {
-		if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
+		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
+			frames++;
+			com.yourname.radaraddon.dhground.DhGroundMeshMath.curved = DhGroundConfig.meshCornerCurve();
+		}
+		// (②B: with a shader pack and meshWithShaders = after, the scene's depth is kept at AFTER_WEATHER and the mesh drawn at
+		// AFTER_LEVEL, after the pack's composite, into the sky's pixels; DhGroundMeshAfterPack)
+		boolean afterPack = DhGroundConfig.mesh() && DhGroundConfig.meshWithShaders() && shaderPack();
+		if (afterPack) {
+			RenderLevelStageEvent.Stage st = e.getStage();
+			if (st != RenderLevelStageEvent.Stage.AFTER_WEATHER && st != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+			if (DhGroundMeshAfterPack.shadowPass()) {
+				DhGroundMeshAfterPack.shadowSkips++;
+				return;
+			}
+			if (level == null || Minecraft.getInstance().level != level || !groundWorld(level)) return;
+			if (st == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+				DhGroundMeshAfterPack.keepDepth();
+				DhGroundMeshAfterPack.keepView(e.getPoseStack().last().pose(), e.getProjectionMatrix());
+				return;
+			}
+		}
+		else if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
 		if (!on()) {
 			// (the boxes: the fog disk alone, against the dark below the horizon past what Distant Horizons draws; user 11-23)
 			ClientLevel l = Minecraft.getInstance().level;
@@ -347,6 +400,10 @@ public final class DhGroundMesh {
 			sh.safeGetUniform("FarFogColor").set(fog[0], fog[1], fog[2], 1f);
 			float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
 			sh.safeGetUniform("FarFog").set(view, view * 4);
+			sh.safeGetUniform("FarCurve").set(0f);
+			sh.safeGetUniform("FarMode").set(0f);
+			sh.safeGetUniform("FarArt").set(0f);
+			sh.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
 			boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
 			int wasTex1 = RenderSystem.getShaderTexture(1);
 			RenderSystem.disableDepthTest();
@@ -430,15 +487,54 @@ public final class DhGroundMesh {
 		shader.safeGetUniform("FarFogColor").set(fog[0], fog[1], fog[2], 1f);
 		shader.safeGetUniform("FarFog").set(fogStart, fogEnd);
 		shader.safeGetUniform("FarDebug").set(DhGroundMeshBuild.debug == 3 ? 1f : 0f);
+		shader.safeGetUniform("FarMode").set(0f);
+		// (meshArt, Fable 11-24 round 1: aerial perspective L 14 km up to 500 over the sea, 60 km at 8000 and on; the haze the
+		// horizon's sky 15 % toward white, a little bluer; desaturation (1 - T)^0.7)
+		boolean art = DhGroundConfig.meshArt() && !afterPack;
+		double hazeH = Math.max(0, cam.y - level.getSeaLevel());
+		// (round 6, Fable A: thicker, sooner: 9.5 km low, the same ratio up as before, 18 km at 8000)
+		// (the far clouds still take a length by the height; the ground's haze is by height in the shader, r10)
+		float hazeL = (float) (9500 + (18000 - 9500) * Math.max(0, Math.min(1, (hazeH - 2000) / 6000)));
+		HAZE[0] = Math.min(1f, (fog[0] + (1 - fog[0]) * 0.12f));
+		HAZE[1] = Math.min(1f, (fog[1] + (1 - fog[1]) * 0.12f));
+		HAZE[2] = Math.min(1f, (fog[2] + (1 - fog[2]) * 0.12f) * 1.05f);
+		for (int i = 0; i < 3; i++) BAND[i] = Math.min(1f, fog[i] + (1 - fog[i]) * BAND_WHITE);
+		shader.safeGetUniform("FarArt").set(art ? 1f : 0f);
+		// (round 4: the desaturation sooner from high up: at 2000 m the half way was twice as saturated as near, r2)
+		// (r10: the haze by height, analytic in the shader: 6.5 km long at the sea, its density down by e every 1350 blocks up)
+		shader.safeGetUniform("FarHazeH").set((float) hazeH, 1350f);
+		shader.safeGetUniform("FarHaze").set(6500f, (float) (1.5 - 0.9 * Math.max(0, Math.min(1, (hazeH - 500) / 1500))));
+		shader.safeGetUniform("FarHazeColor").set(HAZE[0], HAZE[1], HAZE[2]);
+		// (cloud shadows, Fable E: 6 blocks a second east, 3.6 south; the place wrapped at the pattern's period, 64 x 3000 blocks;
+		// 16% dark at most, none in rain)
+		double drift = (level.getGameTime() + e.getPartialTick()) / 20.0, period = 64 * 3000.0;
+		float shadow = art && DhGroundConfig.meshArtCloudShadows() ? 0.18f * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
+		shader.safeGetUniform("FarCloud").set((float) (((cam.x + 6 * drift) % period + period) % period), (float) (((cam.z + 3.6 * drift) % period + period) % period), 0f, shadow);
+		// (PL-025 §8 ⑨: the made-up planet's curve, none low down, all from 5000 over the sea)
+		double overSea = cam.y - level.getSeaLevel(), bend = DhGroundConfig.meshCurvature() ? DhGroundMeshSky.smooth(500, 5000, overSea) : 0, planet = DhGroundConfig.meshPlanetKm() * 1000.0;
+		shader.safeGetUniform("FarCurve").set((float) (bend / (2 * planet)));
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
 		// first a disk at sea level far past the rings, all fog: high up, below the horizon past the rings the vanilla sky's dark
 		// lower half showed (a dark band, a black frame); depth neither tested nor written
 		RenderSystem.disableDepthTest();
 		RenderSystem.depthMask(false);
-		if (cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk()) drawDisk(e, cam, shader, level);
+		shader.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
+		// (with a shader pack the sky is the pack's: no disk, no zenith or band of air; the mesh into our frame buffer)
+		if (afterPack && !DhGroundMeshAfterPack.begin()) {
+			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+			return;
+		}
+		Matrix4f camView = afterPack ? DhGroundMeshAfterPack.view() : e.getPoseStack().last().pose(), camProj = afterPack ? DhGroundMeshAfterPack.projection() : e.getProjectionMatrix();
+		int wasTex2 = RenderSystem.getShaderTexture(2);
+		// (SP-B: lit like the pack: the sun, the sky's colour from the picture; FarMode 1)
+		if (afterPack) DhGroundMeshAfterPack.light(shader, camView, camProj, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), level, e.getPartialTick(), fog);
+		if (!afterPack && cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk()) drawDisk(e, cam, shader, level);
+		// (⑨: the zenith and the band of air, over the vanilla sky and the disk's edge, under the ground of ours)
+		if (art && DhGroundConfig.meshArtSky() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) DhGroundMeshSky.tint(e.getPoseStack().last().pose(), e.getProjectionMatrix(), bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), fog);
+		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), art ? HAZE : null);
 		float far = (float) (reach * 1.5), near = 16f;
-		Matrix4f proj = new Matrix4f(e.getProjectionMatrix());
+		Matrix4f proj = new Matrix4f(camProj);
 		proj.m22((far + near) / (near - far));
 		proj.m32(2 * far * near / (near - far));
 		RenderSystem.enableDepthTest();
@@ -448,7 +544,9 @@ public final class DhGroundMesh {
 			if (LIVE[t] == null || VERTICES[t] == 0) continue;
 			double[] o = ORIGIN[t];
 			// (one matrix kept, set anew each tier: no allocation a tier a frame)
-			Matrix4f mv = MV.set(e.getPoseStack().last().pose()).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
+			Matrix4f mv = MV.set(camView).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
+			shader.safeGetUniform("FarOrigin").set((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
+			shader.safeGetUniform("FarFade").set((float) fadeClock(), (float) LIVE_AT[t], (float) DhGroundConfig.meshFadeSeconds());
 			if (DhGroundMeshBuild.debug == 2 && white != null) {
 				RenderSystem.setShaderTexture(0, white.getId());
 				RenderSystem.setShaderTexture(1, white.getId());
@@ -456,14 +554,30 @@ public final class DhGroundMesh {
 			else DhGroundMeshColours.bind(t, low() && t <= from + 2);
 			for (DhGroundMeshPart part : LIVE[t]) {
 				part.buffer.bind();
-				part.buffer.drawWithShader(mv, proj, shader);
+				if (afterPack) DhGroundMeshAfterPack.draw(part.buffer, mv, proj, shader);
+				else part.buffer.drawWithShader(mv, proj, shader);
 				drawn++;
 			}
 		}
+		if (afterPack) DhGroundMeshAfterPack.afterTiles(drawn);
 		VertexBuffer.unbind();
 		draws = drawn;
+		RenderSystem.setShaderTexture(2, wasTex2);
+		// (meshArt: the horizon no hard line: a band from 1 degree under it (the haze) to 1.5 over it (the sky), over the mesh's
+		// far edge; Fable 11-24 b, ⑨'s band of air taken into it)
+		if (art) DhGroundMeshSky.hazeBand(camView, proj, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), BAND, reach * 0.5);
+		// (⑩: the far cloud layer, after the mesh, against its depth)
+		if (art && DhGroundConfig.meshClouds()) DhGroundMeshClouds.draw(camView, proj, cam.x, cam.y, cam.z, DhGroundConfig.meshCloudY(), bend / (2 * planet), reach, fog, HAZE, hazeL, (level.getGameTime() + e.getPartialTick()) / 20.0, level.getRainLevel(e.getPartialTick()));
+		if (afterPack) {
+			double dip = bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet));
+			DhGroundMeshAfterPack.end(camView, camProj, dip, fog);
+		}
 		// (everything drawn after this is drawn over the mesh)
-		RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+		else RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+		restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+	}
+
+	private static void restoreAfterDraw(int wasTex1, boolean wasCull, boolean wasBlend, boolean wasDepthTest, boolean wasMask) {
 		RenderSystem.setShaderTexture(1, wasTex1);
 		if (wasCull) RenderSystem.enableCull();
 		else RenderSystem.disableCull();
@@ -478,15 +592,15 @@ public final class DhGroundMesh {
 	private static void drawDisk(RenderLevelStageEvent e, Vec3 cam, ShaderInstance shader, ClientLevel on) {
 		if (disk == null) {
 			BufferBuilder bb = new BufferBuilder(1 << 12);
-			bb.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_TEX);
+			bb.begin(VertexFormat.Mode.TRIANGLES, DhGroundMeshShader.FORMAT);
 			int n = 64;
 			float r = 2_000_000f;
 			for (int k = 0; k < n; k++) {
 				double a0 = 2 * Math.PI * k / n, a1 = 2 * Math.PI * (k + 1) / n;
 				// (a sea grey-blue near by; the fog makes it the sky's colour far off)
-				bb.vertex(0, 0, 0).color(255, 0, 0, 255).uv(0, 0).endVertex();
-				bb.vertex((float) (Math.cos(a1) * r), 0, (float) (Math.sin(a1) * r)).color(255, 0, 0, 255).uv(0, 0).endVertex();
-				bb.vertex((float) (Math.cos(a0) * r), 0, (float) (Math.sin(a0) * r)).color(255, 0, 0, 255).uv(0, 0).endVertex();
+				bb.vertex(0, 0, 0).uv(0, 0).color(255, 0, 0, 255).normal(0f, 1f, 0f).uv2(0, -1).endVertex();
+				bb.vertex((float) (Math.cos(a1) * r), 0, (float) (Math.sin(a1) * r)).uv(0, 0).color(255, 0, 0, 255).normal(0f, 1f, 0f).uv2(0, -1).endVertex();
+				bb.vertex((float) (Math.cos(a0) * r), 0, (float) (Math.sin(a0) * r)).uv(0, 0).color(255, 0, 0, 255).normal(0f, 1f, 0f).uv2(0, -1).endVertex();
 			}
 			// (a white texel: the disk's colour is its own)
 			white = new net.minecraft.client.renderer.texture.DynamicTexture(1, 1, false);
@@ -517,7 +631,7 @@ public final class DhGroundMesh {
 
 	/**
 	 * Tier t's band toward tier t + 1 (none for the coarsest drawn): the box its wanted tiles cover (a ring's outside is a square
-	 * of tier t + 1's tiles), an eighth of its ring's reach wide, and the tier t + 1 tiles there are (a copy: read on the filling
+	 * of tier t + 1's tiles), 35% of its ring's width (half its reach) wide (seamless LOD 2, Fable 11-24: was an eighth of the reach), and the tier t + 1 tiles there are (a copy: read on the filling
 	 * thread).
 	 */
 	private static DhGroundMeshBand band(int t, Set<Long> wanted, int from, int top, boolean low, boolean detail, int cells) {
@@ -534,7 +648,7 @@ public final class DhGroundMesh {
 		Map<Long, DhGroundTile> coarse = new HashMap<>();
 		for (DhGroundTile tile : HAVE.values()) if (tile.tier == t + 1) coarse.put(tile.key(), tile);
 		double size = DhGroundTile.size(t);
-		return new DhGroundMeshBand(minX * size, (maxX + 1) * size, minZ * size, (maxZ + 1) * size, DhGroundTile.cell(t) * cells / 8.0, coarse,
+		return new DhGroundMeshBand(minX * size, (maxX + 1) * size, minZ * size, (maxZ + 1) * size, DhGroundTile.cell(t) * cells * 0.175, coarse,
 			low && t + 1 <= from + 2, detail && t + 1 <= from + 1);
 	}
 
@@ -580,9 +694,9 @@ public final class DhGroundMesh {
 				int quads = 0;
 				BufferBuilder bb = FREE.poll();
 				if (bb == null) bb = new BufferBuilder(1 << 16);
-				bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
+				bb.begin(VertexFormat.Mode.QUADS, DhGroundMeshShader.FORMAT);
 				try {
-					for (int k = part * PART_TILES; k < Math.min(tiles.size(), (part + 1) * PART_TILES); k++) quads += DhGroundMeshBuild.tile(bb, tiles.get(k), ox, oy, oz, flat, detail, byKey::containsKey, band);
+					for (int k = part * PART_TILES; k < Math.min(tiles.size(), (part + 1) * PART_TILES); k++) quads += DhGroundMeshBuild.tile(bb, tiles.get(k), ox, oy, oz, flat, detail, byKey::containsKey, band, FIRST_LIVE.getOrDefault(tiles.get(k).key(), DhGroundMeshBuild.FADE_NEW));
 				} catch (RuntimeException ex) {
 					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be filled", ex);
 				}
@@ -674,6 +788,16 @@ public final class DhGroundMesh {
 					if (came != null) LAT[latN++ % LAT_KEPT] = seen - came;
 				}
 				LIVE_KEYS[t] = nowLive;
+				int liveNow = fadeNow();
+				LIVE_AT[t] = liveNow;
+				for (long k : nowLive) FIRST_LIVE.putIfAbsent(k, liveNow);
+				// (colour blocks of tiles gone from this tier, kept while its old buffer drew them, given back now)
+				for (Iterator<Long> it = RELEASE_LATER.iterator(); it.hasNext(); ) {
+					long k = it.next();
+					if (DhGroundTile.keyTier(k) != t || nowLive.contains(k)) continue;
+					it.remove();
+					if (!HAVE.containsKey(k)) DhGroundMeshColours.release(k);
+				}
 				// (tiles waiting for this tier's to be live may leave now)
 				redrawSoon = true;
 				VERTICES[t] = vertices;
@@ -762,6 +886,7 @@ public final class DhGroundMesh {
 		java.util.Arrays.fill(BUILDING, false);
 		HAVE.clear();
 		HAVE_KEYS.clear();
+		RELEASE_LATER.clear();
 		ASKED.clear();
 		wanted = new HashSet<>();
 		split = new HashSet<>();
@@ -853,6 +978,6 @@ public final class DhGroundMesh {
 		}
 		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most: making %.2f, uploading %.2f, unbinding %.2f; %d vertices a part at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (on the render thread %.2f ms each, %.2f ms at most; off it %.2f ms each, %.2f ms at most); texture blocks overwritten while had %d, none free %d; come -> on screen %s; within 1 km coarser than wanted by %.2f tiers now, %.2f on average (%d looks), %.2f at most%s",
 			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
-			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, DhGroundConfig.mesh() && shaderPack() ? "; a shader pack is in use: the boxes (Distant Horizons) are drawn instead" : "");
+			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, !DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; a shader pack is in use: the boxes (Distant Horizons) are drawn instead (meshWithShaders = after puts the mesh in after the pack)");
 	}
 }

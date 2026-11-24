@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.dhground;
 
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
@@ -28,6 +29,10 @@ public final class DhGroundMaker {
 	private final ChunkGenerator generator;
 	private final RandomState random;
 	private final DensityFunction density, plain;
+	/** meshFinalDensity: the generator's final density, as is and with the column cache (null when off). */
+	private final DensityFunction finalPlain, finalCached;
+	/** The climate sampler for biome asks, its six functions sharing one column cache (Fable 11-24; DhGroundColumnCache.wrapShared). */
+	private final net.minecraft.world.level.biome.Climate.Sampler climate;
 	/** Fable 11-23: the column cache proven the same, column by column, while DhGroundConfig.verifyColumnCache is on (/radar_dhground). */
 	public static final java.util.concurrent.atomic.AtomicLong COLUMNS_CHECKED = new java.util.concurrent.atomic.AtomicLong(), COLUMNS_DIFFERENT = new java.util.concurrent.atomic.AtomicLong(),
 		TILES_CHECKED = new java.util.concurrent.atomic.AtomicLong(), TILES_DIFFERENT = new java.util.concurrent.atomic.AtomicLong();
@@ -43,12 +48,37 @@ public final class DhGroundMaker {
 		// (its two-dimensional parts once a column, not once a height: DhGroundColumnCache; the same values)
 		// (a copy of the router's function for this class's own asking only: the router, the random state and chunk making
 		// are not touched)
+		// (11-24 height profile, bench: the ground 4-6 blocks under the generator's own (13 on a coarser tier's points), the
+		// shore's snow under the sea: initialDensityWithoutJaggedness is vanilla's rough first guess. finalDensity (the real
+		// one, slower) where meshFinalDensity is on)
 		this.plain = random.router().initialDensityWithoutJaggedness();
 		this.density = DhGroundColumnCache.wrap(plain, level.getMinBuildHeight(), level.getMaxBuildHeight());
+		// (Fable 11-24: the final density has caves and aquifers, not one way along y: never halved; looked down from over the
+		// rough guess, see ground)
+		this.finalPlain = DhGroundConfig.meshFinalDensity() ? random.router().finalDensity() : null;
+		this.finalCached = finalPlain == null ? null : DhGroundColumnCache.wrap(finalPlain, level.getMinBuildHeight(), level.getMaxBuildHeight());
 		this.biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+		net.minecraft.world.level.biome.Climate.Sampler s = random.sampler();
+		DensityFunction[] c = DhGroundColumnCache.wrapShared(new DensityFunction[] {s.temperature(), s.humidity(), s.continentalness(), s.erosion(), s.depth(), s.weirdness()}, level.getMinBuildHeight(), level.getMaxBuildHeight());
+		this.climate = DhGroundConfig.meshSharedClimate() ? new net.minecraft.world.level.biome.Climate.Sampler(c[0], c[1], c[2], c[3], c[4], c[5], s.spawnTarget()) : s;
 		this.minY = level.getMinBuildHeight();
 		this.maxY = level.getMaxBuildHeight();
 		this.sea = generator.getSeaLevel();
+	}
+
+	/**
+	 * Fable 11-24 (33 ms of CPU a tile against 17 earlier): each stage's CPU time over all tiles made with colours (ns):
+	 * heights, kinds (from the heights), biomes, snow and rock, the rest (codes, palette, tile).
+	 */
+	public static final java.util.concurrent.atomic.AtomicLong[] STAGE = {new java.util.concurrent.atomic.AtomicLong(), new java.util.concurrent.atomic.AtomicLong(), new java.util.concurrent.atomic.AtomicLong(), new java.util.concurrent.atomic.AtomicLong(), new java.util.concurrent.atomic.AtomicLong()};
+	public static final java.util.concurrent.atomic.AtomicLong STAGED = new java.util.concurrent.atomic.AtomicLong();
+	public static final String[] STAGES = {"heights", "kinds", "biomes", "snow", "rest"};
+	/** Biome asks of the generator (each quart once a tile): at samples, at samples' quarters (the coarse tiers' majority). */
+	public static final java.util.concurrent.atomic.AtomicLong ASKS = new java.util.concurrent.atomic.AtomicLong(), SUB_ASKS = new java.util.concurrent.atomic.AtomicLong();
+	private static final java.lang.management.ThreadMXBean CPU = java.lang.management.ManagementFactory.getThreadMXBean();
+
+	private static long cpu() {
+		return CPU.isCurrentThreadCpuTimeSupported() ? CPU.getCurrentThreadCpuTime() : System.nanoTime();
 	}
 
 	/** How far above the world's lowest y a column is looked at for being solid at the bottom. */
@@ -83,6 +113,7 @@ public final class DhGroundMaker {
 	private DhGroundTile makeTile(int tier, int tx, int tz, boolean colours) {
 		int n = DhGroundTile.N;
 		short[] h = new short[DhGroundTile.LATTICE * DhGroundTile.LATTICE], b = new short[n * n];
+		long c0 = cpu();
 		for (int i = -1; i <= n; i++) for (int j = -1; j <= n; j++) h[DhGroundTile.at(i, j)] = ground(DhGroundTile.middle(tier, tx, i), DhGroundTile.middle(tier, tz, j));
 		for (int i = 0; i < n; i++) {
 			for (int j = 0; j < n; j++) {
@@ -98,7 +129,10 @@ public final class DhGroundMaker {
 			}
 		}
 		DhGroundTile plain = new DhGroundTile(tier, tx, tz, (short) sea, (short) minY, h, b);
-		return colours ? colours(plain) : plain;
+		if (!colours) return plain;
+		STAGE[0].addAndGet(cpu() - c0);
+		STAGED.incrementAndGet();
+		return colours(plain);
 	}
 
 	/**
@@ -107,7 +141,10 @@ public final class DhGroundMaker {
 	 */
 	private DhGroundTile colours(DhGroundTile t) {
 		int side = DhGroundColours.SIDE, cell = t.cell();
+		long c0 = cpu();
 		int[] kinds = DhGroundColours.kinds(t);
+		long c1 = cpu();
+		STAGE[1].addAndGet(c1 - c0);
 		byte[] codes = new byte[side * side];
 		short[] palette = new short[DhGroundColours.PALETTE];
 		int used = 0;
@@ -115,13 +152,73 @@ public final class DhGroundMaker {
 		// a quart, four blocks, as the generator has them, for the finest tier where two samples share one)
 		java.util.HashMap<Long, Integer> quarts = new java.util.HashMap<>();
 		double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size(), step = (double) cell / DhGroundColours.SUB;
-		DhGroundColours.BiomeAt at = (si, sj) -> biomeAt(t, quarts, x0 + (si + 0.5) * step, z0 + (sj + 0.5) * step, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB);
-		// (PL-025 §8 ⑦: from tier 2 up (a sample 8 blocks and more), where biomes meet, a sample the most of its quarters)
-		DhGroundColours.SubBiomeAt sub = t.tier < 2 ? null : (si, sj, k) -> {
+		DhGroundColours.BiomeAt at = (si, sj) -> biomeAt(t, quarts, x0 + (si + 0.5) * step, z0 + (sj + 0.5) * step, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB, ASKS);
+		// (PL-025 §8 ⑦: where biomes meet, a sample the most of its quarters; Fable 11-24, stage timing: biomes 39 of 41 ms a tile:
+		// from tier 3 up only (a sample 16 blocks and more: the fragments seen from high up), not tier 2)
+		DhGroundColours.SubBiomeAt sub = t.tier < 3 ? null : (si, sj, k) -> {
 			double fx = si + 0.25 + 0.5 * (k & 1), fz = sj + 0.25 + 0.5 * (k >> 1);
-			return biomeAt(t, quarts, x0 + fx * step, z0 + fz * step, fx / DhGroundColours.SUB, fz / DhGroundColours.SUB);
+			return biomeAt(t, quarts, x0 + fx * step, z0 + fz * step, fx / DhGroundColours.SUB, fz / DhGroundColours.SUB, SUB_ASKS);
 		};
-		int[] ids = DhGroundColours.biomes(at, sub);
+		// (every fourth sample first: Fable 11-24, a coarser edge, kept as a comparison only: meshBiomeLattice4, off)
+		DhGroundColours.BiomeAt lerp = DhGroundConfig.meshClimateLerp() ? lerpAsk(t, x0, z0, step) : null;
+		if (lerp != null) at = lerp;
+		// (Fable 11-24, a: the coarse tiers' majority from the 3 x 3 samples about, no quarters asked; tier 2 up as ⑦ had it)
+		int[] ids = DhGroundConfig.meshBiomeLattice4() ? DhGroundColours.biomes(at, sub, kinds) : t.tier >= 2 ? DhGroundColours.biomesMajority(at) : DhGroundColours.biomes(at);
+		long c2 = cpu();
+		STAGE[2].addAndGet(c2 - c1);
+		// (Fable 11-24: per biome once a tile: its tags, and from what height it can snow (vanilla: base temperature falling 0.05
+		// a 40 blocks over 80, snow under 0.15); coldEnoughToSnow asked only within 24 blocks of that line, else the line decides)
+		java.util.HashMap<Integer, Object[]> per = new java.util.HashMap<>();
+		// (snow where vanilla would snow: the sample's biome cold enough at its ground's height (it cools with height: a snow line
+		// on temperate mountains, none on warm ones however high); user / Fable 11-24: no fixed height over the sea. Truth check
+		// 11-24 (frozen peaks, groves: snowed steep slopes drawn as stone, bare stone drawn as snow): where it snows, stone only
+		// past a slope of 2 (63 degrees), between 1 and 2 still snow; on mountain slopes / peaks about 15% bare rock in patches,
+		// by the world's place (the same at every tier); warm ground keeps stone past 1)
+		BlockPos.MutableBlockPos at2 = new BlockPos.MutableBlockPos();
+		double half = 0.5 / DhGroundColours.SUB;
+		for (int si = 0; si < side; si++) for (int sj = 0; sj < side; sj++) {
+			int k = si * side + sj;
+			if (kinds[k] != DhGroundColours.GROUND && kinds[k] != DhGroundColours.STONE && kinds[k] != DhGroundColours.SAND) continue;
+			Object[] pb = per.computeIfAbsent(ids[k], id -> {
+				Biome bb = biomes.byId(id);
+				Holder<Biome> hh = biomes.getHolder(id).orElse(null);
+				if (bb == null) return new Object[] {null};
+				float temp = bb.getBaseTemperature();
+				double line = temp < 0.15f ? Double.NEGATIVE_INFINITY : 80 + (temp - 0.15) * 800;
+				boolean woods = hh != null && (hh.is(net.minecraft.tags.BiomeTags.IS_FOREST) || hh.is(net.minecraft.tags.BiomeTags.IS_TAIGA) || hh.is(net.minecraft.tags.BiomeTags.IS_JUNGLE));
+				boolean mountain = hh != null && (hh.is(net.minecraftforge.common.Tags.Biomes.IS_SLOPE) || hh.is(net.minecraftforge.common.Tags.Biomes.IS_PEAK));
+				return new Object[] {bb, line, woods, mountain};
+			});
+			Biome b = (Biome) pb[0];
+			if (b == null) continue;
+			double fx = (si + 0.5) / DhGroundColours.SUB, fz = (sj + 0.5) / DhGroundColours.SUB;
+			double y = DhGroundColours.height(t, fx, fz);
+			double wx = x0 + (si + 0.5) * step, wz = z0 + (sj + 0.5) * step;
+			at2.set((int) Math.floor(wx), (int) Math.floor(y) + 1, (int) Math.floor(wz));
+			double line = (Double) pb[1];
+			boolean woodsB = (Boolean) pb[2], mountainB = (Boolean) pb[3];
+			double slope = 0;
+			if (kinds[k] == DhGroundColours.STONE) {
+				double gx = (DhGroundColours.height(t, fx + half, fz) - DhGroundColours.height(t, fx - half, fz)) / step;
+				double gz = (DhGroundColours.height(t, fx, fz + half) - DhGroundColours.height(t, fx, fz - half)) / step;
+				slope = Math.sqrt(gx * gx + gz * gz);
+			}
+			boolean snows = Math.abs(y - line) < 24 ? b.coldEnoughToSnow(at2) : y > line;
+			if (!snows) {
+				// (Fable 11-24, truth6: woods' slopes drawn as stone: in woods rock only past 2 as where it snows)
+				if (woodsB && kinds[k] == DhGroundColours.STONE && slope <= 2.0) kinds[k] = DhGroundColours.GROUND;
+				continue;
+			}
+			// (r13, Fable: a snowy beach is snow over sand, a white rim, not a sand one)
+			if (kinds[k] == DhGroundColours.SAND) {
+				kinds[k] = DhGroundColours.SNOW;
+				continue;
+			}
+			if (kinds[k] == DhGroundColours.STONE && slope > 2.0) continue;
+			kinds[k] = mountainB && rock(wx, wz) ? DhGroundColours.STONE : DhGroundColours.SNOW;
+		}
+		long c3 = cpu();
+		STAGE[3].addAndGet(c3 - c2);
 		for (int si = 0; si < side; si++) {
 			for (int sj = 0; sj < side; sj++) {
 				int id = ids[si * side + sj];
@@ -138,17 +235,115 @@ public final class DhGroundMaker {
 		short[] cells = t.biomes.clone();
 		int n = DhGroundTile.N, mid = DhGroundColours.SUB / 2;
 		for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (cells[i * n + j] != -1) cells[i * n + j] = (short) ids[(i * DhGroundColours.SUB + mid) * side + j * DhGroundColours.SUB + mid];
+		STAGE[4].addAndGet(cpu() - c3);
 		return new DhGroundTile(t.tier, t.tx, t.tz, t.sea, t.floor, t.heights, cells, java.util.Arrays.copyOf(palette, used), codes);
 	}
 
+	/** About 15% of a mountain's snow bare rock, in patches of some 24 blocks, by the world's place (smooth value noise). */
+	static boolean rock(double x, double z) {
+		double u = x / 24, v = z / 24;
+		int i = (int) Math.floor(u), j = (int) Math.floor(v);
+		double fu = u - i, fv = v - j;
+		fu = fu * fu * (3 - 2 * fu);
+		fv = fv * fv * (3 - 2 * fv);
+		double a = DhGroundMeshMath.hash(i + 7001, j), b = DhGroundMeshMath.hash(i + 7002, j), c = DhGroundMeshMath.hash(i + 7001, j + 1), d = DhGroundMeshMath.hash(i + 7002, j + 1);
+		return (a + (b - a) * fu) * (1 - fv) + (c + (d - c) * fu) * fv > 0.55;
+	}
+
+	/**
+	 * Fable 11-24 (2 400 biome asks a tile, 15-18 us each): a world's biome asks kept across tiles and tiers, by quart and
+	 * height quart, bounded (2^18 cells, a direct-mapped table: a newer ask takes an older one's cell), lock-free (one long
+	 * a cell: 48 bits of the key's hash, 16 of the biome). From tier 5 up the height asked at is the sea's, the same for
+	 * every such tile (a sample 64 blocks and more: the ground's height hardly changes the biome; more asks met again).
+	 */
+	private static final int CACHE_BITS = 18;
+	private final java.util.concurrent.atomic.AtomicLongArray biomeCache = new java.util.concurrent.atomic.AtomicLongArray(1 << CACHE_BITS);
+	public static final java.util.concurrent.atomic.AtomicLong CACHE_HITS = new java.util.concurrent.atomic.AtomicLong(), CACHE_MISSES = new java.util.concurrent.atomic.AtomicLong();
+
+	private int cachedBiome(int qx, int qy, int qz) {
+		long h = (qx * 0x9E3779B97F4A7C15L) ^ (qz * 0xC2B2AE3D27D4EB4FL) ^ (qy * 0x165667B19E3779F9L);
+		h ^= h >>> 29;
+		h *= 0xBF58476D1CE4E5B9L;
+		h ^= h >>> 32;
+		int at = (int) (h & ((1 << CACHE_BITS) - 1));
+		long tag = h >>> 16 << 16;
+		long cell = biomeCache.get(at);
+		if (cell != 0 && (cell & ~0xFFFFL) == tag) {
+			CACHE_HITS.incrementAndGet();
+			return (int) (cell & 0xFFFF);
+		}
+		CACHE_MISSES.incrementAndGet();
+		int id = biomes.getId(generator.getBiomeSource().getNoiseBiome(qx, qy, qz, climate).value());
+		if (id >= 0 && id < 0xFFFF) biomeCache.lazySet(at, tag | id);
+		return id;
+	}
+
+	/**
+	 * Fable 11-24 (a climate sample 16 us, the six fields smooth over hundreds of blocks): meshClimateLerp: the sampler run on a
+	 * lattice only (every `sp` samples, sp = max(16 blocks, 4 samples) apart, a ring past the tile), each sample's six values
+	 * interpolated (bilinear) from it, its biome looked up from them in the parameter table (cheap). Depth goes with height:
+	 * interpolated as depth + y k (vanilla's depth falls 3 over 384 blocks: k = 78.125 in the table's units) and the sample's
+	 * own height taken off again. meshClimateCheck: every sample asked exactly too and the agreement counted (bench).
+	 */
+	private static final double DEPTH_K = 10000.0 * 3 / 384;
+	/** The same, a tier. */
+	public static final java.util.concurrent.atomic.AtomicLongArray CLIMATE_SAME_T = new java.util.concurrent.atomic.AtomicLongArray(16), CLIMATE_ALL_T = new java.util.concurrent.atomic.AtomicLongArray(16);
+	public static final java.util.concurrent.atomic.AtomicLong CLIMATE_SAME = new java.util.concurrent.atomic.AtomicLong(), CLIMATE_ALL = new java.util.concurrent.atomic.AtomicLong(), LATTICE_ASKS = new java.util.concurrent.atomic.AtomicLong();
+
+	private DhGroundColours.BiomeAt lerpAsk(DhGroundTile t, double x0, double z0, double step) {
+		if (!(generator.getBiomeSource() instanceof net.minecraft.world.level.biome.MultiNoiseBiomeSource multi)) return null;
+		// (lerpcheck 11-24: 62% / 82% agreeing with the lattice 4 samples apart however wide (256 blocks a tier 64 a cell): rivers
+		// and the weirdness's edges are narrower. Now 16 blocks apart at the most, and none where a sample is wider than 8)
+		int sp = (int) Math.floor(16 / step);
+		// (lerpcheck3 11-24: corners 98.85% on the ice's tier 2 (16 blocks, 2 samples a cell): from 4 samples a cell only)
+		if (sp < 4) return null;
+		java.util.HashMap<Long, double[]> lattice = new java.util.HashMap<>();
+		java.util.function.BiFunction<Integer, Integer, double[]> node = (li, lj) -> lattice.computeIfAbsent((long) li << 32 | (lj & 0xFFFFFFFFL), k -> {
+			double s = li * (double) sp, r = lj * (double) sp;
+			int x = (int) Math.floor(x0 + (s + 0.5) * step), z = (int) Math.floor(z0 + (r + 0.5) * step);
+			int y = t.tier >= 5 ? sea : Math.max((int) DhGroundColours.height(t, (s + 0.5) / DhGroundColours.SUB, (r + 0.5) / DhGroundColours.SUB), sea);
+			LATTICE_ASKS.incrementAndGet();
+			net.minecraft.world.level.biome.Climate.TargetPoint p = climate.sample(x >> 2, y >> 2, z >> 2);
+			// (lerpcheck2 11-24: 91.6-94.9% a tier with the six values interpolated, the finest worst: the fields are not linear
+			// between nodes (the shifts, the folded weirdness). Now the node's own biome (exact) kept too: a cell whose four corners
+			// agree takes it; one whose corners differ is asked exactly a sample at a time)
+			int own = biomes.getId(multi.getNoiseBiome(p).value());
+			return new double[] {p.temperature(), p.humidity(), p.continentalness(), p.erosion(), p.depth() + (y >> 2 << 2) * DEPTH_K, p.weirdness(), own};
+		});
+		boolean check = DhGroundConfig.meshClimateCheck();
+		return (si, sj) -> {
+			int li = Math.floorDiv(si, sp), lj = Math.floorDiv(sj, sp);
+			double[] a = node.apply(li, lj), b = node.apply(li + 1, lj), c = node.apply(li, lj + 1), d = node.apply(li + 1, lj + 1);
+			int y = t.tier >= 5 ? sea : Math.max((int) DhGroundColours.height(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB), sea);
+			int x = (int) Math.floor(x0 + (si + 0.5) * step), z = (int) Math.floor(z0 + (sj + 0.5) * step);
+			int id;
+			if (a[6] == b[6] && a[6] == c[6] && a[6] == d[6]) id = (int) a[6];
+			else {
+				ASKS.incrementAndGet();
+				id = cachedBiome(x >> 2, y >> 2, z >> 2);
+			}
+			if (check) {
+				int exact = biomes.getId(generator.getBiomeSource().getNoiseBiome(x >> 2, y >> 2, z >> 2, climate).value());
+				CLIMATE_ALL.incrementAndGet();
+				CLIMATE_ALL_T.incrementAndGet(t.tier);
+				if (exact == id) {
+					CLIMATE_SAME.incrementAndGet();
+					CLIMATE_SAME_T.incrementAndGet(t.tier);
+				}
+			}
+			return id;
+		};
+	}
+
 	/** The biome number at world place (wx, wz) (tile t's cells fx, fz for the height), once a quart. */
-	private int biomeAt(DhGroundTile t, java.util.HashMap<Long, Integer> quarts, double wx, double wz, double fx, double fz) {
+	private int biomeAt(DhGroundTile t, java.util.HashMap<Long, Integer> quarts, double wx, double wz, double fx, double fz, java.util.concurrent.atomic.AtomicLong count) {
 		int x = (int) Math.floor(wx), z = (int) Math.floor(wz);
 		long q = (long) (x >> 2) << 32 | ((z >> 2) & 0xFFFFFFFFL);
 		Integer id = quarts.get(q);
 		if (id == null) {
-			int top = Math.max((int) DhGroundColours.height(t, fx, fz), sea);
-			id = biomes.getId(generator.getBiomeSource().getNoiseBiome(x >> 2, top >> 2, z >> 2, random.sampler()).value());
+			int top = t.tier >= 5 ? sea : Math.max((int) DhGroundColours.height(t, fx, fz), sea);
+			count.incrementAndGet();
+			id = cachedBiome(x >> 2, top >> 2, z >> 2);
 			quarts.put(q, id);
 		}
 		return id;
@@ -159,9 +354,12 @@ public final class DhGroundMaker {
 		Short was = heights.get(key);
 		if (was != null) return was;
 		int lo = search(density, x, z);
+		if (finalCached != null && lo != DhGroundTile.NONE) lo = scan(finalCached, x, z, lo);
 		if (DhGroundConfig.verifyColumnCache()) {
 			COLUMNS_CHECKED.incrementAndGet();
-			if (search(plain, x, z) != lo) {
+			int direct = search(plain, x, z);
+			if (finalPlain != null && direct != DhGroundTile.NONE) direct = scan(finalPlain, x, z, direct);
+			if (direct != lo) {
 				COLUMNS_DIFFERENT.incrementAndGet();
 				TILE_DIFFERS.get()[0] = true;
 			}
@@ -171,11 +369,63 @@ public final class DhGroundMaker {
 		return (short) lo;
 	}
 
+	/**
+	 * The top solid block's y by the final density `f` (Fable 11-24): from 40 over the rough guess `from` down to 8 under it,
+	 * two at a time, then to the block; the first solid from the top is the ground (a cave under it does not matter, one over
+	 * the guess is not reached from below). None in that span: on down, at most 64 more; then the guess.
+	 */
+	/** The generator's cell height (vanilla interpolates the density linearly between y a multiple of it over the floor). */
+	private static final int CELL_Y = 8;
+
+	private static double density(DensityFunction f, int x, int y, int z) {
+		return f.compute(new DensityFunction.SinglePointContext(x, y, z));
+	}
+
+	private int scan(DensityFunction f, int x, int z, int from) {
+		// (profile2b: the ground is mostly 0-13 over the guess. hacc_on 11-24: sample p95 3.0 against the generator with the
+		// density asked a block at a time: vanilla asks it at cell corners (y a multiple of 8 over the floor) and interpolates
+		// between, the column's blocks by that line. Now the same up and down the column: 8 at a time, then where the line
+		// between the last solid and the first open corner crosses 0)
+		int hiCap = Math.min(maxY - 1, from + 64), floor = Math.max(minY + BOTTOM, from - 72);
+		int y = minY + Math.floorDiv(Math.min(hiCap, from + 24) - minY, CELL_Y) * CELL_Y;
+		double d = density(f, x, y, z);
+		if (d > 0) {
+			while (y + CELL_Y <= hiCap) {
+				double up = density(f, x, y + CELL_Y, z);
+				if (up <= 0) return cross(y, d, up, hiCap);
+				y += CELL_Y;
+				d = up;
+			}
+			return Math.min(hiCap, y);
+		}
+		double open = d;
+		for (y -= CELL_Y; y >= floor; y -= CELL_Y) {
+			double here = density(f, x, y, z);
+			if (here > 0) return cross(y, here, open, hiCap);
+			open = here;
+		}
+		return from;
+	}
+
+	/** The top solid block between corner y (density solid > 0) and y + CELL_Y (open <= 0), the line between them as vanilla's. */
+	static int cross(int y, double solid, double open, int cap) {
+		double t = solid / (solid - open);
+		int top = y + (int) Math.ceil(CELL_Y * t) - 1;
+		return Math.min(cap, Math.max(y, Math.min(y + CELL_Y - 1, top)));
+	}
+
+
+	private static boolean solid(DensityFunction f, int x, int y, int z) {
+		return f.compute(new DensityFunction.SinglePointContext(x, y, z)) > 0;
+	}
+
+
 	/** The top solid block's y of column (x, z) by halving (`f`: with or without the column cache), or NONE. */
 	private int search(DensityFunction f, int x, int z) {
 		int lo = minY, hi = maxY - 1;
 		if (!(f.compute(new DensityFunction.SinglePointContext(x, minY + BOTTOM, z)) > 0)) return DhGroundTile.NONE;
-		while (hi - lo > 2) {
+		// (to the block: the top solid one; 11-24, it stopped 2 short)
+		while (hi - lo > 1) {
 			int m = (lo + hi) >> 1;
 			if (f.compute(new DensityFunction.SinglePointContext(x, m, z)) > 0) lo = m;
 			else hi = m;

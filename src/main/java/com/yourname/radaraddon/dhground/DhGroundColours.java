@@ -35,7 +35,7 @@ public final class DhGroundColours {
 	}
 
 	/** Blocks over the sea from which it is snow (as the boxes have it); blocks over the sea up to which a shore is sand. */
-	public static final int SNOW_LINE = 100, BEACH = 2;
+	public static final int BEACH = 2;
 
 	private DhGroundColours() {
 	}
@@ -108,6 +108,112 @@ public final class DhGroundColours {
 		return out;
 	}
 
+	/**
+	 * Fable 11-24 (stage timing: biomes 39 of 41 ms CPU a tile, about 135 us an ask): asked first at every fourth sample; a
+	 * 4 x 4 block whose corners agree and whose samples are all land or all water (`kinds`: a river or a shore inside it
+	 * shows) is that biome throughout; any other goes down to blocks of 2 x 2 as {@link #biomes(BiomeAt, SubBiomeAt)}.
+	 */
+	public static int[] biomes(BiomeAt ask, SubBiomeAt sub, int[] kinds) {
+		int l = SIDE + 1;
+		int[] known = new int[l * l], out = new int[SIDE * SIDE];
+		java.util.Arrays.fill(known, Integer.MIN_VALUE);
+		java.util.function.IntBinaryOperator get = (si, sj) -> {
+			int k = si * l + sj;
+			if (known[k] == Integer.MIN_VALUE) known[k] = ask.at(si, sj);
+			return known[k];
+		};
+		for (int a = 0; a < SIDE; a += 4) {
+			for (int b = 0; b < SIDE; b += 4) {
+				int c = get.applyAsInt(a, b);
+				boolean same = c == get.applyAsInt(a + 4, b) && c == get.applyAsInt(a, b + 4) && c == get.applyAsInt(a + 4, b + 4);
+				if (same && kinds != null) {
+					boolean wet = kinds[a * SIDE + b] >= WATER;
+					for (int i = a; i < a + 4 && same; i++) for (int j = b; j < b + 4; j++) if ((kinds[i * SIDE + j] >= WATER) != wet) {
+						same = false;
+						break;
+					}
+				}
+				if (same) {
+					for (int i = a; i < a + 4; i++) for (int j = b; j < b + 4; j++) out[i * SIDE + j] = c;
+					continue;
+				}
+				for (int si = a; si < a + 4; si += 2) {
+					for (int sj = b; sj < b + 4; sj += 2) {
+						int d = get.applyAsInt(si, sj);
+						out[si * SIDE + sj] = d;
+						if (d == get.applyAsInt(si + 2, sj) && d == get.applyAsInt(si, sj + 2) && d == get.applyAsInt(si + 2, sj + 2)) {
+							out[(si + 1) * SIDE + sj] = out[si * SIDE + sj + 1] = out[(si + 1) * SIDE + sj + 1] = d;
+						} else {
+							out[(si + 1) * SIDE + sj] = get.applyAsInt(si + 1, sj);
+							out[si * SIDE + sj + 1] = get.applyAsInt(si, sj + 1);
+							out[(si + 1) * SIDE + sj + 1] = get.applyAsInt(si + 1, sj + 1);
+							if (sub != null) for (int da = 0; da < 2; da++) for (int db = 0; db < 2; db++) out[(si + da) * SIDE + sj + db] = most(out[(si + da) * SIDE + sj + db], si + da, sj + db, sub);
+						}
+					}
+				}
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Fable 11-24 (stage timing: the quarters' majority of ⑦ was 1807 of 2476 asks a tile): the same downsampling from what is
+	 * asked already: where a block's corners differ, each of its samples the biome most of the 3 x 3 samples about it are (a
+	 * tie: its own); about a tile's edge the next tile's samples asked (their places, no seam). No quarters asked. Water and
+	 * land are the shape's, not this.
+	 */
+	public static int[] biomesMajority(BiomeAt ask) {
+		int half = SIDE / 2, l = half + 1;
+		int[] corner = new int[l * l], out = new int[SIDE * SIDE];
+		boolean[] mixed = new boolean[SIDE * SIDE];
+		for (int a = 0; a < l; a++) for (int b = 0; b < l; b++) corner[a * l + b] = ask.at(2 * a, 2 * b);
+		for (int a = 0; a < half; a++) {
+			for (int b = 0; b < half; b++) {
+				int c = corner[a * l + b], si = 2 * a, sj = 2 * b;
+				out[si * SIDE + sj] = c;
+				if (c == corner[(a + 1) * l + b] && c == corner[a * l + b + 1] && c == corner[(a + 1) * l + b + 1]) {
+					out[(si + 1) * SIDE + sj] = out[si * SIDE + sj + 1] = out[(si + 1) * SIDE + sj + 1] = c;
+				} else {
+					out[(si + 1) * SIDE + sj] = ask.at(si + 1, sj);
+					out[si * SIDE + sj + 1] = ask.at(si, sj + 1);
+					out[(si + 1) * SIDE + sj + 1] = ask.at(si + 1, sj + 1);
+					mixed[si * SIDE + sj] = mixed[(si + 1) * SIDE + sj] = mixed[si * SIDE + sj + 1] = mixed[(si + 1) * SIDE + sj + 1] = true;
+				}
+			}
+		}
+		java.util.HashMap<Integer, Integer> outside = new java.util.HashMap<>();
+		int[] res = out.clone(), v = new int[9];
+		for (int si = 0; si < SIDE; si++) {
+			for (int sj = 0; sj < SIDE; sj++) {
+				if (!mixed[si * SIDE + sj]) continue;
+				int n = 0;
+				v[n++] = out[si * SIDE + sj];
+				for (int da = -1; da <= 1; da++) for (int db = -1; db <= 1; db++) {
+					if (da == 0 && db == 0) continue;
+					int a = si + da, b = sj + db;
+					if (a >= 0 && b >= 0 && a < SIDE && b < SIDE) v[n++] = out[a * SIDE + b];
+					else {
+						int key = (a + 1) * (SIDE + 2) + b + 1;
+						Integer had = outside.get(key);
+						if (had == null) outside.put(key, had = ask.at(a, b));
+						v[n++] = had;
+					}
+				}
+				int best = v[0], bestN = 0;
+				for (int i = 0; i < n; i++) {
+					int c = 0;
+					for (int j = 0; j < n; j++) if (v[j] == v[i]) c++;
+					if (c > bestN) {
+						bestN = c;
+						best = v[i];
+					}
+				}
+				res[si * SIDE + sj] = best;
+			}
+		}
+		return res;
+	}
+
 	private static int most(int middle, int si, int sj, SubBiomeAt sub) {
 		int[] v = {middle, sub.at(si, sj, 0), sub.at(si, sj, 1), sub.at(si, sj, 2), sub.at(si, sj, 3)};
 		int best = v[0], bestN = 0;
@@ -152,8 +258,8 @@ public final class DhGroundColours {
 
 	/**
 	 * The kinds of a tile's SIDE x SIDE samples (index si * SIDE + sj), from its heights: each sample's 2 x 2 sub-samples are
-	 * worked out (water below the sea; bare stone where the ground rises more than a block a block; snow from SNOW_LINE over the
-	 * sea; sand up to BEACH over the sea within two samples of water; the biome's own ground otherwise) and the sample is the kind
+	 * worked out (water below the sea; bare stone where the ground rises more than a block a block; snow is
+	 * the biome's, DhGroundMaker, 11-24, not from a height; sand up to BEACH over the sea within two samples of water; the biome's own ground otherwise) and the sample is the kind
 	 * most of them are: water if most are (half: if its middle is), else the land kind most are; water by the sub-samples' mean depth.
 	 */
 	public static int[] kinds(DhGroundTile t) {
@@ -197,7 +303,6 @@ public final class DhGroundColours {
 		if (water(h, t.sea)) return WATER;
 		double gx = (hs[(a + 1) * wide + b] - hs[(a - 1) * wide + b]) / (2 * blocks), gz = (hs[a * wide + b + 1] - hs[a * wide + b - 1]) / (2 * blocks);
 		if (Math.sqrt(gx * gx + gz * gz) > 1.0) return STONE;
-		if (h >= t.sea + SNOW_LINE) return SNOW;
 		if (h <= t.sea + BEACH) {
 			// (water within two samples)
 			int r = 2 * SUBS;

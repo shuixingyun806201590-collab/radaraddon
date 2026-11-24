@@ -13,6 +13,12 @@ public final class DhGroundWorld {
 	/** FAR-MESH: the same with colour codes (asked by the mesh only: working them out takes about twice the time of the rest). */
 	public final ConcurrentHashMap<Long, CompletableFuture<DhGroundTile>> coloured = new ConcurrentHashMap<>();
 
+	/** FAR-MESH disk cache D (null: none, or it could not be had). */
+	public volatile DhGroundDiskCache disk;
+
+	/** FAR-MESH truth kept (DhGroundTruthCache): server thread only. */
+	public final DhGroundTruthCache truth = new DhGroundTruthCache();
+
 	public DhGroundWorld(int name, DhGroundMaker maker) {
 		this.name = name;
 		this.maker = maker;

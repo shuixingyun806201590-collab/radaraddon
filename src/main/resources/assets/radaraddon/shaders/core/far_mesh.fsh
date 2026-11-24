@@ -9,12 +9,48 @@ uniform vec2 FarFog;
 in vec4 vertexColor;
 in vec2 texCoord0;
 in float vertexDistance;
+in vec3 normalV;
+in vec3 upV;
+in vec3 viewPos;
+// SP-B (Fable 11-24, "lit like the pack"): FarMode 1 = after a shader pack: lit by the sun (SunDir, view space; SunColour) and
+// the sky (its colour from the picture times Ambient), fogged into the sky's colour as the picture has it (Sampler2, 1 x 1, DhGroundMeshAfterPack), the water a
+// sky reflection and a sun glint; no own slope light, no baked shade. FarMode 0: as before, unchanged.
+uniform float FarMode;
+// meshArt (user / Fable 11-24, War Thunder's far views): FarArt 1 = aerial perspective from near on, T = exp(-d / FarHaze.x): the
+// ground desaturated by (1 - T)^FarHaze.y and gone over into FarHazeColor (the horizon's sky, paler); the sea paler at grazing
+// angles; colour edges softer far off. Without a pack only (FarMode 0)
+uniform float FarArt;
+uniform vec2 FarHaze;
+// (r10, Fable: haze thick low down: density exp(-y / H) over the sea, FarHazeH = (camera's height over the sea, H); FarHaze.x
+// the length at the sea; T the analytic integral along the ray)
+uniform vec2 FarHazeH;
+uniform vec3 FarHazeColor;
+uniform vec3 SunDir;
+uniform vec3 SunColour;
+uniform vec3 Ambient;
+uniform vec3 AmbientFloor;
+uniform sampler2D Sampler2;
 out vec4 fragColor;
+in float fadeV;
 uniform float FarDebug;
+// meshArt cloud shadows (Fable 11-24 E, cheap): soft patches of 2-4 km over the ground, drifting; FarCloud.w how dark (0 off)
+uniform vec4 FarCloud;
+in vec2 worldXZ;
+float cloudHash(vec2 c) {
+    c = mod(c, 64.0);
+    return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+}
+float cloudValue(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 void main() {
     // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)
     bool water = vertexColor.a < 0.5;
     float band = water ? vertexColor.a * 2.0 : (vertexColor.a - 0.5) * 2.0;
+    // (seamless LOD 3: a tile just come shows the coarser look first, over into its own)
+    band = max(band, 1.0 - fadeV);
     // ground or water is the shape's alone (Fable 11-23): the ground its ground colour (the sea bed under water), the water's
     // face its water colour; no colour decides the shore
     vec4 texel = water ? texture(Sampler1, texCoord0) : texture(Sampler0, texCoord0);
@@ -35,7 +71,82 @@ void main() {
     }
     // FarDebug 1 (/radar_farmesh debug 3): ground the server called water, now shown as ground above the sea, in red (bench)
     if (!water && FarDebug > 0.5 && texture(Sampler1, texCoord0).a < 0.5) colour = vec3(1.0, 0.0, 0.0);
+    if (FarMode > 0.5) {
+        vec3 sky = texture(Sampler2, vec2(0.5)).rgb;
+        vec3 n = normalize(water ? upV : normalV);
+        // (the sky's light keeps more of its colour than its grey, and never under AmbientFloor by day: Fable 11-24, sunset
+        // was grey-purple, snow brown-grey and grass near black)
+        // (Fable 11-24: lit by the picture's own sky: the sky's light its colour times Ambient, never under AmbientFloor times
+        // how bright that sky is against noon's (0.7): rain and sunset as dark as the pack's sky, not darker; night dark)
+        float skyL = dot(sky, vec3(0.2126, 0.7152, 0.0722));
+        vec3 skyLight = max(mix(vec3(skyL), sky, 0.7) * Ambient, AmbientFloor * (skyL / 0.7));
+        vec3 lit = colour * (skyLight + SunColour * max(dot(n, SunDir), 0.0));
+        if (water) {
+            vec3 v = normalize(-viewPos);
+            float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
+            lit = mix(lit, sky, fresnel) + SunColour * pow(max(dot(n, normalize(SunDir + v)), 0.0), 400.0) * 0.35;
+        }
+        float fa = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
+        fragColor = vec4(mix(lit, sky, fa * fa * (3.0 - 2.0 * fa)), 1.0);
+        return;
+    }
     vec3 ground = colour * light;
+    if (FarArt > 0.5 && FarMode < 0.5) {
+        float hc = FarHazeH.x, H = FarHazeH.y, dy = dot(viewPos, normalize(upV));
+        float hp = max(hc + dy, -50.0);
+        float k = abs(hp - hc) < 1.0 ? exp(-hc / H) : H * (exp(-hc / H) - exp(-hp / H)) / (hp - hc);
+        float T = exp(-vertexDistance * k / FarHaze.x);
+        // (softer colour edges far off: a few taps about the texel, wider the farther, Fable's d)
+        vec2 px = clamp((1.0 - T) * 1.0, 0.0, 1.0) / vec2(textureSize(Sampler0, 0));
+        vec3 soft = water
+            ? (texture(Sampler1, texCoord0 + vec2(px.x, 0.0)).rgb + texture(Sampler1, texCoord0 - vec2(px.x, 0.0)).rgb + texture(Sampler1, texCoord0 + vec2(0.0, px.y)).rgb + texture(Sampler1, texCoord0 - vec2(0.0, px.y)).rgb) * 0.25
+            : (texture(Sampler0, texCoord0 + vec2(px.x, 0.0)).rgb + texture(Sampler0, texCoord0 - vec2(px.x, 0.0)).rgb + texture(Sampler0, texCoord0 + vec2(0.0, px.y)).rgb + texture(Sampler0, texCoord0 - vec2(0.0, px.y)).rgb) * 0.25;
+        // (round 6, Fable D: the even sand rim about every island read as a map's outline far off: from T 0.6 on the sand goes
+        // over into the land about it, the land texels (Sampler1's alpha 1) not sand 2 texels around (a block's border, DhGroundMeshColours.B); near it is kept)
+        float rim = water ? 0.0 : clamp((0.75 - T) / 0.35, 0.0, 1.0);
+        const vec3 SAND = vec3(0.671, 0.620, 0.498);
+        float sandy = rim * (1.0 - smoothstep(0.08, 0.16, distance(colour, SAND)));
+        if (sandy > 0.01) {
+            vec2 q = 2.0 / vec2(textureSize(Sampler0, 0));
+            vec3 sum = vec3(0.0);
+            float wsum = 0.0;
+            for (int i = 0; i < 8; i++) {
+                vec2 at = texCoord0 + vec2(cos(float(i) * 0.785398), sin(float(i) * 0.785398)) * q;
+                vec3 c = texture(Sampler0, at).rgb;
+                float w = smoothstep(0.08, 0.16, distance(c, SAND)) * texture(Sampler1, at).a;
+                sum += c * w;
+                wsum += w;
+            }
+            if (wsum > 0.05) colour = mix(colour, sum / wsum, sandy);
+        }
+        vec3 g = mix(colour, soft, 1.0 - T) * light;
+        float gl = dot(g, vec3(0.2126, 0.7152, 0.0722));
+        // (round 2: near rich, far pale: a little more colour near, the desaturation only once the air is thick)
+        g = mix(vec3(gl), g, 1.0 + 0.15 * T);
+        g = mix(g, vec3(gl), pow(1.0 - T, FarHaze.y));
+        if (water) {
+            vec3 v = normalize(-viewPos);
+            // (round 4: by the angle alone, as the sky's reflection is: r2's fading it out near left a dark blue strip under the
+            // horizon looking level from low, 43% step; looking down the near sea stays its own blue)
+            g = mix(g, FarHazeColor, pow(1.0 - max(dot(v, normalize(upV)), 0.0), 8.0));
+        }
+        if (FarCloud.w > 0.0) {
+            float n = 0.65 * cloudValue(worldXZ / 3000.0) + 0.35 * cloudValue(worldXZ / 1300.0 + vec2(17.0, 5.0));
+            // (r10: r7's 0.52-0.75 reached full shadow almost nowhere, two octaves rarely go so high: hardly seen)
+            g *= 1.0 - FarCloud.w * smoothstep(0.44, 0.60, n);
+        }
+        // (round 3, Fable: sunlit near ground warm, the far cold: a little warmth that the air takes away)
+        // (r14: not on snow: it made the snowfields beige)
+        g *= mix(vec3(1.0), vec3(1.07, 1.0, 0.93), T * (1.0 - smoothstep(0.55, 0.8, dot(colour, vec3(0.2126, 0.7152, 0.0722)))));
+        // (r10, Fable: bright things (snow) the most glaring: from T 0.8 on they go into the haze faster)
+        float bright = smoothstep(0.55, 0.8, dot(colour, vec3(0.2126, 0.7152, 0.0722)));
+        float Tb = T < 0.8 ? T * mix(1.0, T / 0.8, bright) : T;
+        g = g * Tb + FarHazeColor * (1.0 - Tb);
+        float fe = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
+        // (round 2: the edge goes into the fog's own colour, the sky's at the horizon: no step there)
+        fragColor = vec4(mix(g, FarFogColor.rgb, fe * fe * (3.0 - 2.0 * fe)), 1.0);
+        return;
+    }
     float f = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
     float s = f * f * (3.0 - 2.0 * f);
     // (bluer on the way only: at the end exactly the fog's colour, which the sky has at the horizon; a constant blue tint left a
