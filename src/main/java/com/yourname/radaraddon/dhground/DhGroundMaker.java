@@ -61,6 +61,19 @@ public final class DhGroundMaker {
 		this.sea = generator.getSeaLevel();
 	}
 
+	/**
+	 * Fable 11-24 (33 ms of CPU a tile against 17 earlier): each stage's CPU time over all tiles made with colours (ns):
+	 * heights, kinds (from the heights), biomes, snow and rock, the rest (codes, palette, tile).
+	 */
+	public static final java.util.concurrent.atomic.AtomicLong[] STAGE = {new java.util.concurrent.atomic.AtomicLong(), new java.util.concurrent.atomic.AtomicLong(), new java.util.concurrent.atomic.AtomicLong(), new java.util.concurrent.atomic.AtomicLong(), new java.util.concurrent.atomic.AtomicLong()};
+	public static final java.util.concurrent.atomic.AtomicLong STAGED = new java.util.concurrent.atomic.AtomicLong();
+	public static final String[] STAGES = {"heights", "kinds", "biomes", "snow", "rest"};
+	private static final java.lang.management.ThreadMXBean CPU = java.lang.management.ManagementFactory.getThreadMXBean();
+
+	private static long cpu() {
+		return CPU.isCurrentThreadCpuTimeSupported() ? CPU.getCurrentThreadCpuTime() : System.nanoTime();
+	}
+
 	/** How far above the world's lowest y a column is looked at for being solid at the bottom. */
 	private static final int BOTTOM = 8;
 
@@ -93,6 +106,7 @@ public final class DhGroundMaker {
 	private DhGroundTile makeTile(int tier, int tx, int tz, boolean colours) {
 		int n = DhGroundTile.N;
 		short[] h = new short[DhGroundTile.LATTICE * DhGroundTile.LATTICE], b = new short[n * n];
+		long c0 = cpu();
 		for (int i = -1; i <= n; i++) for (int j = -1; j <= n; j++) h[DhGroundTile.at(i, j)] = ground(DhGroundTile.middle(tier, tx, i), DhGroundTile.middle(tier, tz, j));
 		for (int i = 0; i < n; i++) {
 			for (int j = 0; j < n; j++) {
@@ -108,7 +122,10 @@ public final class DhGroundMaker {
 			}
 		}
 		DhGroundTile plain = new DhGroundTile(tier, tx, tz, (short) sea, (short) minY, h, b);
-		return colours ? colours(plain) : plain;
+		if (!colours) return plain;
+		STAGE[0].addAndGet(cpu() - c0);
+		STAGED.incrementAndGet();
+		return colours(plain);
 	}
 
 	/**
@@ -117,7 +134,10 @@ public final class DhGroundMaker {
 	 */
 	private DhGroundTile colours(DhGroundTile t) {
 		int side = DhGroundColours.SIDE, cell = t.cell();
+		long c0 = cpu();
 		int[] kinds = DhGroundColours.kinds(t);
+		long c1 = cpu();
+		STAGE[1].addAndGet(c1 - c0);
 		byte[] codes = new byte[side * side];
 		short[] palette = new short[DhGroundColours.PALETTE];
 		int used = 0;
@@ -132,6 +152,11 @@ public final class DhGroundMaker {
 			return biomeAt(t, quarts, x0 + fx * step, z0 + fz * step, fx / DhGroundColours.SUB, fz / DhGroundColours.SUB);
 		};
 		int[] ids = DhGroundColours.biomes(at, sub);
+		long c2 = cpu();
+		STAGE[2].addAndGet(c2 - c1);
+		// (Fable 11-24: per biome once a tile: its tags, and from what height it can snow (vanilla: base temperature falling 0.05
+		// a 40 blocks over 80, snow under 0.15); coldEnoughToSnow asked only within 24 blocks of that line, else the line decides)
+		java.util.HashMap<Integer, Object[]> per = new java.util.HashMap<>();
 		// (snow where vanilla would snow: the sample's biome cold enough at its ground's height (it cools with height: a snow line
 		// on temperate mountains, none on warm ones however high); user / Fable 11-24: no fixed height over the sea. Truth check
 		// 11-24 (frozen peaks, groves: snowed steep slopes drawn as stone, bare stone drawn as snow): where it snows, stone only
@@ -142,23 +167,34 @@ public final class DhGroundMaker {
 		for (int si = 0; si < side; si++) for (int sj = 0; sj < side; sj++) {
 			int k = si * side + sj;
 			if (kinds[k] != DhGroundColours.GROUND && kinds[k] != DhGroundColours.STONE && kinds[k] != DhGroundColours.SAND) continue;
-			Biome b = biomes.byId(ids[k]);
+			Object[] pb = per.computeIfAbsent(ids[k], id -> {
+				Biome bb = biomes.byId(id);
+				Holder<Biome> hh = biomes.getHolder(id).orElse(null);
+				if (bb == null) return new Object[] {null};
+				float temp = bb.getBaseTemperature();
+				double line = temp < 0.15f ? Double.NEGATIVE_INFINITY : 80 + (temp - 0.15) * 800;
+				boolean woods = hh != null && (hh.is(net.minecraft.tags.BiomeTags.IS_FOREST) || hh.is(net.minecraft.tags.BiomeTags.IS_TAIGA) || hh.is(net.minecraft.tags.BiomeTags.IS_JUNGLE));
+				boolean mountain = hh != null && (hh.is(net.minecraftforge.common.Tags.Biomes.IS_SLOPE) || hh.is(net.minecraftforge.common.Tags.Biomes.IS_PEAK));
+				return new Object[] {bb, line, woods, mountain};
+			});
+			Biome b = (Biome) pb[0];
 			if (b == null) continue;
 			double fx = (si + 0.5) / DhGroundColours.SUB, fz = (sj + 0.5) / DhGroundColours.SUB;
 			double y = DhGroundColours.height(t, fx, fz);
 			double wx = x0 + (si + 0.5) * step, wz = z0 + (sj + 0.5) * step;
 			at2.set((int) Math.floor(wx), (int) Math.floor(y) + 1, (int) Math.floor(wz));
-			Holder<Biome> h = biomes.getHolder(ids[k]).orElse(null);
+			double line = (Double) pb[1];
+			boolean woodsB = (Boolean) pb[2], mountainB = (Boolean) pb[3];
 			double slope = 0;
 			if (kinds[k] == DhGroundColours.STONE) {
 				double gx = (DhGroundColours.height(t, fx + half, fz) - DhGroundColours.height(t, fx - half, fz)) / step;
 				double gz = (DhGroundColours.height(t, fx, fz + half) - DhGroundColours.height(t, fx, fz - half)) / step;
 				slope = Math.sqrt(gx * gx + gz * gz);
 			}
-			if (!b.coldEnoughToSnow(at2)) {
+			boolean snows = Math.abs(y - line) < 24 ? b.coldEnoughToSnow(at2) : y > line;
+			if (!snows) {
 				// (Fable 11-24, truth6: woods' slopes drawn as stone: in woods rock only past 2 as where it snows)
-				boolean woods = h != null && (h.is(net.minecraft.tags.BiomeTags.IS_FOREST) || h.is(net.minecraft.tags.BiomeTags.IS_TAIGA) || h.is(net.minecraft.tags.BiomeTags.IS_JUNGLE));
-				if (woods && kinds[k] == DhGroundColours.STONE && slope <= 2.0) kinds[k] = DhGroundColours.GROUND;
+				if (woodsB && kinds[k] == DhGroundColours.STONE && slope <= 2.0) kinds[k] = DhGroundColours.GROUND;
 				continue;
 			}
 			// (r13, Fable: a snowy beach is snow over sand, a white rim, not a sand one)
@@ -167,9 +203,10 @@ public final class DhGroundMaker {
 				continue;
 			}
 			if (kinds[k] == DhGroundColours.STONE && slope > 2.0) continue;
-			boolean mountain = h != null && (h.is(net.minecraftforge.common.Tags.Biomes.IS_SLOPE) || h.is(net.minecraftforge.common.Tags.Biomes.IS_PEAK));
-			kinds[k] = mountain && rock(wx, wz) ? DhGroundColours.STONE : DhGroundColours.SNOW;
+			kinds[k] = mountainB && rock(wx, wz) ? DhGroundColours.STONE : DhGroundColours.SNOW;
 		}
+		long c3 = cpu();
+		STAGE[3].addAndGet(c3 - c2);
 		for (int si = 0; si < side; si++) {
 			for (int sj = 0; sj < side; sj++) {
 				int id = ids[si * side + sj];
@@ -186,6 +223,7 @@ public final class DhGroundMaker {
 		short[] cells = t.biomes.clone();
 		int n = DhGroundTile.N, mid = DhGroundColours.SUB / 2;
 		for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (cells[i * n + j] != -1) cells[i * n + j] = (short) ids[(i * DhGroundColours.SUB + mid) * side + j * DhGroundColours.SUB + mid];
+		STAGE[4].addAndGet(cpu() - c3);
 		return new DhGroundTile(t.tier, t.tx, t.tz, t.sea, t.floor, t.heights, cells, java.util.Arrays.copyOf(palette, used), codes);
 	}
 
