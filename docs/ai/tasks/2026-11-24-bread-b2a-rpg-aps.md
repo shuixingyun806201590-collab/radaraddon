@@ -4,7 +4,7 @@
 > 第 0 段拍板题用户没改时按默认做。分两段交付：**A＝手持 RPG**，**B＝APS**；先 A 后 B（B 的验收要用 A 的火箭弹），各推一个分支。
 > 用户 token 紧：不开审卡，测试只跑第 4 段列的，不扩。
 
-- 状态：草稿（用户 11-24 四题已答，见来源；第 0 段 4 题按默认）
+- 状态：草稿 r2（用户 11-24 四题已答 + 硬约束"对 AI 船 / 坦克无额外伤害、单发 ≤ 3–4 铁块、无血量债"已写入；第 0 段 4 题整合会话在问用户，未答按默认）
 - 来源：用户 11-24："面包军火库还有玩家手持 rpg、aps 没做，都做了"。已定：①先 RPG + APS，实机验完再补 B2 其余 / B3 / B4；②接入我们的体系（弹体走已有火箭实体写法与破坏管线，能打坏 VS 船，能被雷达 / IFF / 反导识别），外观数值参考面包（同 [HMG-2](2026-11-23-bread-hmg-2-rework.md)）；③APS 只拦火箭弹 / 反坦克导弹，不拦防空 / 空空导弹、CBC 炮弹、手雷；④RPG 单发、要火箭弹物品装填、有后喷危险区。总卡 [BREAD-FULL](2026-11-18-bread-full-port.md)。
 - 执行：新 Opus 会话（云端）；允许替代：无
 - 准入：能推送 GitHub；能跑离线测试和 TK-017 容器真客户端。进不了整合包，实机项留给部署后本机验
@@ -13,6 +13,7 @@
 - 部署：本卡不部署；合线后由 Grok 构建部署并做第 4 段"本机实机"
 - 相关技术卡：TK-013（弹体不 pin）、TK-017（容器真游戏）；已查索引，无 APS / 单兵武器专卡
 - 不许碰：主通道协议与包编号；`BreadMissileVsSafety`、`RwrScan`、`MissileGuidanceSystem`、`IncomingMunitionFilter`、`ApsInterceptorGuidance`、`EcsThreatClassifier`、`destruction/*`、`aps/*`（本模组已有的"舰载反导"，与面包车载 APS 不是一回事）只调用不修改；`MunitionTypes.CATALOG` 不加条目（所以不触发 EW-10 前置）；已有 Registry ID / NBT / SavedData 只追加；`origin/vendor/mianbao-2.7.0` 不合并，反编译输出放仓库外
+- **用户 11-24 硬约束（原话）**："切记rpg对ai船和ai坦克不要有任何额外伤害 差不多就是打船顶多摧毁三四个铁方块 不会有任何血量债"。不变量：RPG 命中 VS 船（含 AI 船、AI 坦克 / TAOV 载具）**只走方块破坏**，单发最多约 3–4 个铁块当量；不调用、不新增任何载具血量 / HP / 伤害累计（"血量债"）接口，不给 AI 船 / 坦克任何额外伤害
 - 要动的共享文件（开工前向整合会话登记）：`bread/init/MianbaosModernwarfareMod{Blocks,Items,Entities,BlockEntities,EntityRenderers,Models,Sounds}.java`、`bread/MianbaoMissingMappings.java` 与方块实体别名表、`assets/radaraddon/sounds.json`、两个语言文件、`ctab/CreativeSubTabRules.java`、`docs/ai/evidence/bread-full/inventory.csv`
 
 ## 0 拍板题（不答按默认做）
@@ -87,6 +88,8 @@
 - `bread/procedures/PortableRpgHeatExplode`：`WeaponDestruction.beginTerminal(e, 爆心, 2)` 不过就返回；命中方块在 `radaraddon:era` → 只拆这块 ERA（`WeaponDestructionService.damageCell` 或现有 ERA 处理，执行者查到哪个用哪个，写进第 6 段），不穿；在 `fencearmor` → 不穿、只做 `highExplosive(…, 1)`；否则 `WeaponDestruction.directed(level, e, 爆心, 速度单位向量, 2)`。3.5 格内实体 20 点（用 `WeaponDestruction.withEntityDamage` 若它的语义就是"爆破 + 实体伤害"，否则单独一次范围伤害；二选一写进第 6 段）。
 - `bread/procedures/PortableRpgHeExplode`：`beginTerminal(e, 爆心, 3)` → `highExplosive(…, 3)`；5.5 格内 35 点。
 - 两者的声音同面包；粒子 `explosionsmall` ≤ 24 个、`shrapneltrailparticle_2` ≤ 20 个，`sendParticles`。**不调原版 `level.explode(…BLOCK)`**，方块 / 船体破坏只走 `WeaponDestruction`。
+- **破坏上限（用户硬约束）**：单发对铁块（`minecraft:iron_block`）船体最多拆 4 块——破甲沿弹道 2–4 块，高爆表面 ≤ 4 块；软方块（木、玻璃）可以更多。上面写的威力 2 / 3 是起点，执行者在容器里对铁块靶标定，超了就降威力，数字写进第 6 段。`WeaponDestruction.submit` 里有按来源加穿深（`WeaponDestruction.java:95`）和 `StrikeHooks.blast` 计分（`:111`）两处副作用，确认 RPG 弹不会因名字被加穿深、不触发轰炸计分；会触发就换不带该副作用的入口，不改 `destruction/*`。
+- **不碰载具生命值**：范围伤害只打 `LivingEntity`；不向战役载具（`CampaignVehicleBlockEntity` 等）、AI 船 / 坦克核心、致命打击 / 舰队结算写任何血量、伤害累计或"欠账"字段。执行者开工先 grep 列出 AI 船 / AI 坦克 / TAOV 载具上所有血量类字段与写入口（写进第 6 段），证明 RPG 路径一个都不经过；发现 `WeaponDestruction` 自身会写，就停下来在第 7 段报告，不自行绕。
 - 速度 6 格/刻比远火火箭（`RackMunitionLaunch` 里 2.0）快三倍：执行者在容器里对 VS 船实测 20 发（验收 A4）。有穿船不炸的，**不许**加 pin / 回拉，把初速降到实测不穿的最大值（下限 3.0），数字写进第 6 段。
 
 ### 3.3 B 段：APS 判定（审查重点）
@@ -144,7 +147,8 @@
 - A1 空筒 + 副手破甲弹，右键 → 主手变 `portable_rpg_item_2`、弹少 1、有冷却；背包里只有高爆弹 → 变 `_3`；没弹 → 不变、有提示。
 - A2 已装右键 → 世界里出现对应弹体，主手变空筒；面前 1 格是墙 → 不发、筒不变。
 - A3 弹体 `getPersistentData` 有发射方 / IFF 记号（站在有 IFF 码的船上发）；`/radar_munition status` 或 RWR 能看到它。
-- A4 对静止 VS 船 30 格外各打 20 发破甲、20 发高爆：全部在船体处起爆（0 发穿过不炸）；破甲沿弹道拆掉 ≥ 2 格船体方块，高爆拆出坑；站在自己船上往外打不炸本船。日志无 `own_hull` 误判、无异常。
+- A4 对静止 VS 船 30 格外各打 20 发破甲、20 发高爆：全部在船体处起爆（0 发穿过不炸）；破甲沿弹道拆掉 ≥ 2 格船体方块，高爆拆出坑（靶为木 / 玻璃等软方块；铁块靶的上限见 A6）；站在自己船上往外打不炸本船。日志无 `own_hull` 误判、无异常。
+- A6（用户硬约束）对 AI 坦克、AI 船（各用一台现成 AI 载具，铁块船体）各打 1 发破甲、1 发高爆：每发前后方块差 ≤ 4 个铁块当量；第 6 段列出的所有血量 / HP / 伤害累计字段前后**逐字段相同**（贴前后 dump）；载具没有因这一发被判击毁 / 结算。回归：把威力调回面包原值（破甲 `explode 2.0` + 穿 2 格、高爆 `explode 3.0`）时"≤ 4 铁块"这条的结果也贴出来对比。
 - A5 后喷：射手正后 2 格放僵尸 → 掉血且着火；正后 2 格放墙 → 射手掉 4 点；侧面的僵尸不掉血。
 - B1 地面：基座 + 一型（装 2 发、开机）正前 30 格外朝它打 RPG 6 发（间隔 1 秒）：前 2 发在到达前被打爆（方块无损），弹药到 0 自动关机，后 4 发命中。背后打来的不拦。
 - B2 类型：同一台 APS 前方飞过 CBC 炮弹、`antiairmissiletanshe`、手雷 / 雪球各 5 发 → 0 次开火、0 发弹药消耗；`antitankmissile_5tanshe`、远火火箭各 3 发 → 被拦。
@@ -176,7 +180,8 @@
 
 ## 7 风险与未知
 - 6 格/刻的弹对 VS 船的命中判定没实测过（3.2 末条有处理规则）。
-- `WeaponDestruction.directed` 威力 2 对船体的实际穿深没核过；验收 A4 要求 ≥ 2 格，达不到就调威力（上限 4）并记数字，不许改 `destruction/*`。
+- `WeaponDestruction.directed` 威力 2 对船体的实际穿深没核过；A4 要求软方块 ≥ 2 格、A6 要求铁块 ≤ 4 块，两头按容器实测标定威力并记数字，不许改 `destruction/*`。
+- 没按名字搜到现成的"血量债"类（`Debt` / `hpDebt` 无命中）；AI 船 / 坦克的血量字段在哪、叫什么由执行者 grep 确认（3.2 已要求），本卡只保证 RPG 路径不写它们。
 - `antitankmissile_1..4/7tanshe`、重型火箭等尚未移植，白名单里是预留（`required:false`）；它们移植后速度若 ≥ 12，拦截率只有 0.1，到时按实测再议。
 - `agm_*` 若是逻辑弹（无实体阶段）则那段 APS 看不到；只在有实体时可拦。
 - `EntityLeaveLevelEvent` 在区块卸载时也会触发，弹重新加载会再走 Join（`loadedFromDisk`），表不会漏；执行者在 B8 顺带确认。
