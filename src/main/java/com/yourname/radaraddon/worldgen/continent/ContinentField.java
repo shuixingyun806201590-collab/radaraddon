@@ -17,7 +17,13 @@ import net.minecraft.world.level.levelgen.DensityFunction;
  * outside the sea band the world is vanilla bit for bit. Role {@code final} wraps the router's final density and cuts the river
  * channels (only on columns flagged near a river).
  */
-public record ContinentField(Role role, DensityFunction input) implements DensityFunction {
+public record ContinentField(Role role, DensityFunction input, java.util.Optional<DensityFunction> erosion,
+		java.util.Optional<DensityFunction> ridges) implements DensityFunction {
+	/** Without the optional inputs (only {@code temperature} uses them: the windswept savanna guard). */
+	public ContinentField(Role role, DensityFunction input) {
+		this(role, input, java.util.Optional.empty(), java.util.Optional.empty());
+	}
+
 	public enum Role implements StringRepresentable {
 		CONTINENTS("continents"), EROSION("erosion"), RIDGES("ridges"), OFFSET("offset"), BASE_3D("base_3d"),
 		ENTRANCES("entrances"), TEMPERATURE("temperature"), VEGETATION("vegetation"), FINAL("final");
@@ -33,7 +39,9 @@ public record ContinentField(Role role, DensityFunction input) implements Densit
 
 	public static final MapCodec<ContinentField> DATA_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
 			Role.CODEC.fieldOf("role").forGetter(ContinentField::role),
-			DensityFunction.HOLDER_HELPER_CODEC.fieldOf("input").forGetter(ContinentField::input)
+			DensityFunction.HOLDER_HELPER_CODEC.fieldOf("input").forGetter(ContinentField::input),
+			DensityFunction.HOLDER_HELPER_CODEC.optionalFieldOf("erosion").forGetter(ContinentField::erosion),
+			DensityFunction.HOLDER_HELPER_CODEC.optionalFieldOf("ridges").forGetter(ContinentField::ridges)
 	).apply(i, ContinentField::new));
 	public static final KeyDispatchDataCodec<ContinentField> CODEC = KeyDispatchDataCodec.of(DATA_CODEC);
 
@@ -56,7 +64,7 @@ public record ContinentField(Role role, DensityFunction input) implements Densit
 		if (t == null) return v;
 		double d = t.distance(ctx.blockX(), ctx.blockZ());
 		if (d >= ZoneFieldConstants.OUTER) return v;
-		return apply(v, d, ctx.blockX(), ctx.blockZ());
+		return apply(v, d, ctx.blockX(), ctx.blockZ(), ctx);
 	}
 
 	@Override
@@ -90,11 +98,11 @@ public record ContinentField(Role role, DensityFunction input) implements Densit
 		for (int i = 0; i < n; i++) {
 			FunctionContext c = provider.forIndex(i);
 			double d = t.distance(c.blockX(), c.blockZ());
-			if (d < ZoneFieldConstants.OUTER) values[i] = apply(values[i], d, c.blockX(), c.blockZ());
+			if (d < ZoneFieldConstants.OUTER) values[i] = apply(values[i], d, c.blockX(), c.blockZ(), c);
 		}
 	}
 
-	private double apply(double v, double d, int x, int z) {
+	private double apply(double v, double d, int x, int z, FunctionContext ctx) {
 		ContinentGuide g = ContinentTerrain.guide();
 		return switch (role) {
 			case CONTINENTS -> ContinentShaping.continents(v, d, x, z, g);
@@ -103,7 +111,10 @@ public record ContinentField(Role role, DensityFunction input) implements Densit
 			case OFFSET -> ContinentShaping.offset(v, d, x, z, g, SCRATCH.get().r);
 			case BASE_3D -> ContinentShaping.base3d(v, d, x, z, g);
 			case ENTRANCES -> ContinentShaping.entrances(v, d, x, z, g);
-			case TEMPERATURE -> ContinentShaping.temperature(v, d, x, z, g);
+			case TEMPERATURE -> {
+				if (g == null || ContinentShaping.weight(d) <= 0 || erosion.isEmpty() || ridges.isEmpty()) yield ContinentShaping.temperature(v, d, x, z, g);
+				yield ContinentShaping.temperature(v, d, x, z, g, erosion.get().compute(ctx), ridges.get().compute(ctx));
+			}
 			case VEGETATION -> ContinentShaping.vegetation(v, d, x, z, g);
 			case FINAL -> v;
 		};
@@ -127,7 +138,7 @@ public record ContinentField(Role role, DensityFunction input) implements Densit
 
 	@Override
 	public DensityFunction mapAll(Visitor visitor) {
-		return visitor.apply(new ContinentField(role, input.mapAll(visitor)));
+		return visitor.apply(new ContinentField(role, input.mapAll(visitor), erosion.map(f -> f.mapAll(visitor)), ridges.map(f -> f.mapAll(visitor))));
 	}
 
 	@Override

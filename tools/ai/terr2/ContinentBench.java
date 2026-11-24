@@ -78,7 +78,7 @@ public class ContinentBench {
 			}
 			NoiseRouter r = ow.noiseRouter();
 			NoiseRouter r2 = new NoiseRouter(r.barrierNoise(), r.fluidLevelFloodednessNoise(), r.fluidLevelSpreadNoise(), r.lavaNoise(),
-					new ContinentField(ContinentField.Role.TEMPERATURE, r.temperature()), new ContinentField(ContinentField.Role.VEGETATION, r.vegetation()),
+					new ContinentField(ContinentField.Role.TEMPERATURE, r.temperature(), java.util.Optional.of(r.erosion()), java.util.Optional.of(r.ridges())), new ContinentField(ContinentField.Role.VEGETATION, r.vegetation()),
 					r.continents(), r.erosion(), r.depth(), r.ridges(), r.initialDensityWithoutJaggedness(),
 					new ContinentField(ContinentField.Role.FINAL, r.finalDensity()), r.veinToggle(), r.veinRidged(), r.veinGap());
 			s = new NoiseGeneratorSettings(ow.noiseSettings(), ow.defaultBlock(), ow.defaultFluid(), r2, ow.surfaceRule(), ow.spawnTarget(),
@@ -277,7 +277,7 @@ public class ContinentBench {
 
 	/** {max height, steep %, mushroom samples, snow<80 %, dry hot %, plains %, dry samples} over the zone. */
 	static double[] audit(Map m, ContinentGuide g, String label) {
-		int hot = 0;
+		int hot = 0, wind = 0, swamp = 0;
 		int land = 0, pairs = 0, steep = 0, mush = 0, snow = 0, dry = 0, dryHot = 0, max = -64;
 		TreeMap<String, Integer> cl = new TreeMap<>();
 		for (int i = 0; i < m.h.length; i++) {
@@ -288,6 +288,8 @@ public class ContinentBench {
 			if (m.h[i] < 63) continue;
 			land++;
 			String c = cls(m.b[i]);
+			if (m.b[i].startsWith("windswept") && !m.b[i].contains("savanna")) wind++;
+			if (m.b[i].contains("swamp")) swamp++;
 			if (m.b[i].contains("savanna") || m.b[i].contains("desert") || m.b[i].contains("badlands") || m.b[i].contains("jungle")) {
 				if (hot++ < 6 && label.equals("pack")) out("   HOT %s at %d %d y%d d %.0f coast %.0f tempBias %.2f vegBias %.2f", m.b[i], x, z, m.h[i], TABLE.distance(x, z), g.coast(x, z), g.tempBias(x, z), g.vegBias(x, z));
 			}
@@ -300,7 +302,7 @@ public class ContinentBench {
 		}
 		StringBuilder sb = new StringBuilder();
 		for (var e : cl.entrySet()) sb.append(String.format(" %s %.1f%%", e.getKey(), e.getValue() * 100.0 / land));
-		out("AUDIT %s: zone land %d samples; max y%d; classes%s", label, land, max, sb);
+		out("AUDIT %s: zone land %d samples; max y%d; classes%s; windswept hills/forest/gravelly %.1f%%, swamp %.1f%%", label, land, max, sb, wind * 100.0 / Math.max(1, land), swamp * 100.0 / Math.max(1, land));
 		return new double[]{max, steep * 100.0 / Math.max(1, pairs), mush, snow * 100.0 / Math.max(1, land), dryHot * 100.0 / Math.max(1, dry),
 				cl.getOrDefault("plains", 0) * 100.0 / Math.max(1, land), dry, hot * 100.0 / Math.max(1, land)};
 	}
