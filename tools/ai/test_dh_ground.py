@@ -363,10 +363,10 @@ public class Probe {
    java.nio.file.Path k_fa=k_dd.resolve(DhGroundDiskCache.region(k_dA.key(),true)); java.nio.file.Files.write(k_fa,new byte[]{1,2,3});
    DhGroundDiskCache k_c4=new DhGroundDiskCache(k_dd,77,1L<<30,x->{}); boolean k_bad=k_c4.get(k_dA.key(),true)==null; k_c4.close();
    java.nio.file.Path k_fb=k_dd.resolve(DhGroundDiskCache.region(k_dB.key(),false));
-   java.nio.file.Files.setLastModifiedTime(k_fa,java.nio.file.attribute.FileTime.fromMillis(1000)); java.nio.file.Files.write(k_fa,new byte[5000]); java.nio.file.Files.setLastModifiedTime(k_fa,java.nio.file.attribute.FileTime.fromMillis(1000));
+   boolean k_gone=!java.nio.file.Files.exists(k_fa); java.nio.file.Files.write(k_fa,new byte[5000]); java.nio.file.Files.setLastModifiedTime(k_fa,java.nio.file.attribute.FileTime.fromMillis(1000));
    DhGroundDiskCache k_c5=new DhGroundDiskCache(k_dd,77,java.nio.file.Files.size(k_fb)+100,x->{}); k_c5.trim(); boolean k_trimmed=!java.nio.file.Files.exists(k_fa)&&java.nio.file.Files.exists(k_fb); k_c5.close();
    boolean k_clean; try(var k_ls=java.nio.file.Files.list(k_dd)){ k_clean=k_ls.allMatch(k_q->k_q.toString().endsWith(".bin")); }
-   System.out.println("DISKCACHE miss="+k_dmiss+" same="+k_same+" other="+k_other+" bad="+k_bad+" trimmed="+k_trimmed+" clean="+k_clean);
+   System.out.println("DISKCACHE miss="+k_dmiss+" same="+k_same+" other="+k_other+" bad="+k_bad+" trimmed="+k_trimmed+" clean="+k_clean+" gone="+k_gone);
   } catch(Exception e){ System.out.println("DISKCACHE error="+e); }
  } }
 """
@@ -525,7 +525,7 @@ def verdicts(out):
         "ONETIER": f("ONETIER", "missing") == "0",
         "TRUTHCACHE": f("TRUTHCACHE", "g") == "true,true,false" and f("TRUTHCACHE", "mixed") == "true,true,true" and f("TRUTHCACHE", "none") == "false" and f("TRUTHCACHE", "went") == "511"
         and f("TRUTHCACHE", "near") == "true" and f("TRUTHCACHE", "far") == "true" and f("TRUTHCACHE", "push") == "8,0,8" and f("TRUTHCACHE", "merged") == "10" and f("TRUTHCACHE", "restart") == "true",
-        "DISKCACHE": f("DISKCACHE", "miss") == "true" and f("DISKCACHE", "same") == "true" and f("DISKCACHE", "other") == "true" and f("DISKCACHE", "bad") == "true" and f("DISKCACHE", "trimmed") == "true" and f("DISKCACHE", "clean") == "true",
+        "DISKCACHE": f("DISKCACHE", "miss") == "true" and f("DISKCACHE", "same") == "true" and f("DISKCACHE", "other") == "true" and f("DISKCACHE", "bad") == "true" and f("DISKCACHE", "trimmed") == "true" and f("DISKCACHE", "clean") == "true" and f("DISKCACHE", "gone") == "true",
         "VOID": f("VOID", "foot") == "68" and f("VOID", "has") == "false,true" and f("VOID", "empty") == "false" and f("VOID", "allEmpty") == "true" and f("VOID1", "empty") == "false",
     }
 
@@ -573,7 +573,7 @@ if out is not None:
         "BOXES": "DH-B2-P2: default lanes, 52 headings, sea / plain / mountains: at most 27 000 boxes after merging, the finest tier along rows only (the same as before P2)",
         "ONETIER": "DH-B2-P2: with the finest lane empty and the coarser no bigger, every tile the one-tier lane had is still had at the 128 tier",
         "TRUTHCACHE": "FAR-MESH truth kept (Fable 11-24): merged a sample at a time (part truth, part rules), never going back to the rules; bounded, the farthest first; at most 8 tiles a second sent again, each once while waiting; forgotten on a restart",
-        "DISKCACHE": "FAR-MESH disk cache D (Fable 11-24): a tile back the same after close and reopen, coloured or not apart; another stamp or a bad file not read; over the cap the least lately used file goes; no .tmp left",
+        "DISKCACHE": "FAR-MESH disk cache D (Fable 11-24): a tile back the same after close and reopen, coloured or not apart; another stamp or a bad file not read and deleted (Fable 11-24); over the cap the least lately used file goes; no .tmp left",
         "VOID": "a cell without ground is known as such; the one next to it is not drawn down to the world's floor for it; a tile with none at all is empty",
     }
     for k, text in names.items():
