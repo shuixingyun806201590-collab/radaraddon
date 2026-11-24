@@ -186,6 +186,7 @@ public final class FmTest {
 			"aimpx isleB 720 450 400", "standtp", "isletop", "shot isleB_stand 0", "islestat isleB", "rise 60", "shot isleB_down 90",
 			"aimpx isleC 850 620 150", "standtp", "isletop", "shot isleC_stand 0", "islestat isleC", "rise 60", "shot isleC_down 90", "exit"};
 		case "profile" -> new String[] {"flyto 120", "profile", "exit"};
+		case "clouddbg" -> new String[] {"hover 400", "shot h400 0", "shot h400d30 30", "exit"};
 		case "artup" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
 		// the drawn ground's look against the real blocks (user 11-24: is the white really snow?), and the biomes in the h400 view
 		case "truth" -> new String[] {"flyto 120", "truth", "stones", "far", "peakfly", "truth", "slope", "stones", "peakshot", "exit"};
