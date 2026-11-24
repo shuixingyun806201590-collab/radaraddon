@@ -35,7 +35,6 @@ TEXTURES = {  # file here <- path under the mod's assets/cbcmodernwarfare/textur
 MODELS = {
     "block/tank_gun_barrel_sleeve": ("mediumcannon/barrel", "steel_medium_barrel"),
     "block/tank_gun_barrel_evacuator": ("mediumcannon/recoil_barrel", "steel_medium_recoil_barrel"),
-    "block/tank_gun_barrel_muzzle": ("mediumcannon/barrel_flanged", "steel_medium_barrel"),
 }
 CREDIT = "CBC: Modern Warfare model (CC BY-NC-SA, see textures/block/tank_gun/cbcms/ATTRIBUTION.md)"
 
@@ -117,31 +116,29 @@ def solid(name, a, b, skip=()):
 
 
 def ring():
-    """Model space: bore along +y at x = z = 8 (8 px barrel x/z 4..12), model +z = up on a level gun.
-    Ring x 2..14, z 0..14 (6 above the bore centre, 8 below), y 5..16. Wedge slot x 4..12, y 9..13, from z 0 to 12."""
-    parts = [
-        # front plate (y 13..16): its rear face is the chamber mouth, seen through the slot when the wedge is down
-        box("front", (2, 13, 0), (14, 16, 14), {"north": UV_DARK, "south": UV_LIT, "east": UV_DARK, "west": UV_DARK,
+    """v12 (user 11-24, GDLS render): model space bore along +y at x = z = 8, model +z = up on a level gun. Ring x 2..14,
+    z 0..14, y 4..16. The U loading notch is cut deep - down to the bore (z 8) and back from the rear to y 12 -, its
+    front wall the wedge's face; the wedge rides in a vertical slot y 12..14 just behind the chamber (the front plate's
+    rear face) and drops out of the bottom; an L lug on the right, the recoil boss under the front."""
+    return [
+        box("front", (2, 14, 0), (14, 16, 14), {"north": UV_DARK, "south": UV_LIT, "east": UV_DARK, "west": UV_DARK,
                                                 "down": UV_CHAMBER}),
-        # slot cheeks (y 9..13) and the bridge over the wedge (z 12..14)
-        solid("cheek_left", (2, 9, 0), (4, 13, 14)),
-        solid("cheek_right", (12, 9, 0), (14, 13, 14)),
-        solid("bridge", (4, 9, 12), (12, 13, 14)),
-        # rear (y 5..9): full below the notch, two horns either side of it above
-        solid("rear_low", (2, 5, 0), (14, 9, 9)),
-        solid("horn_left", (2, 5, 9), (5, 9, 14)),
-        solid("horn_right", (11, 5, 9), (14, 9, 14)),
-        # the side lug (GDLS render) and a chamfer strip along the top edges
-        solid("lug", (14, 8, 3), (15, 14, 8)),
-        solid("chamfer", (3, 9, 14), (13, 16, 14.5)),
+        solid("cheek_left", (2, 12, 0), (4, 14, 14)),
+        solid("cheek_right", (12, 12, 0), (14, 14, 14)),
+        solid("bridge", (4, 12, 12), (12, 14, 14)),
+        solid("rear_low", (2, 4, 0), (14, 12, 8)),
+        solid("horn_left", (2, 4, 8), (5, 12, 14)),
+        solid("horn_right", (11, 4, 8), (14, 12, 14)),
+        solid("lug", (14, 5, 1), (15, 11, 6)),
+        solid("lug_foot", (14, 5, 1), (16, 7, 6)),
+        solid("boss", (6, 12, -1.5), (10, 16, 0)),
     ]
-    return parts
 
 
 def wedge():
-    """The vertical wedge, closed: in the slot (y 9..13), 8 wide, z 1..12 - its rear face is the floor of the notch view;
-    it drops 8 px along model -z when the breech opens (TankGunBreechRenderer.DROP)."""
-    return [box("wedge", (4.1, 9, 1), (11.9, 13, 12), {"north": UV_DARK, "south": UV_LIT, "east": UV_STRIPE, "west": UV_STRIPE,
+    """The vertical wedge, closed: in the slot (y 12..14), 8 wide, z 1..12 - its rear face is the front wall of the
+    notch; it drops 8 px along model -z when the breech opens (TankGunBreechRenderer.DROP)."""
+    return [box("wedge", (4.1, 12, 1), (11.9, 14, 12), {"north": UV_DARK, "south": UV_LIT, "east": UV_STRIPE, "west": UV_STRIPE,
                                                         "up": UV_DARK, "down": UV_DARK})]
 
 
@@ -155,7 +152,7 @@ def swap_xz(e):
 ATLAS = 256   # px; uv unit = ATLAS / 16 px
 # the ring is one forged block: its sub-boxes draw an outline only on the block's own outer edges, not on the seams
 RING_PARTS = {"front", "cheek_left", "cheek_right", "bridge", "rear_low", "horn_left", "horn_right"}
-RING_BOUNDS = {"x": (2, 14), "y": (5, 16), "z": (0, 14)}
+RING_BOUNDS = {"x": (2, 14), "y": (4, 16), "z": (0, 14)}
 # face -> (u axis, u grows with the coordinate?, v axis, v grows with the coordinate?) (Minecraft's own face UVs)
 FACE_AXES = {"up": ("x", True, "z", True), "down": ("x", True, "z", False), "north": ("x", False, "y", False),
              "south": ("x", True, "y", False), "west": ("z", True, "y", False), "east": ("z", False, "y", False)}
@@ -181,9 +178,11 @@ def build_atlas(models, mw):
         return tuple(max(0, min(255, int(v * f))) for v in c[:3]) + (255,)
 
     def steel(along, across):
-        """The barrel's steel at a point: varies along the barrel like the barrel does, across it only between its
-        flank and centre tones (a flat face, not a cylinder)."""
-        return barrel.getpixel((along % 16, 2 + across % 4))
+        """v12 (user 11-24 "颜色改深色哑光"): the barrel's grain, contrast flattened and darkened to the breech's matte
+        black of the photo."""
+        c = barrel.getpixel((along % 16, 2 + across % 4))
+        mean = 96
+        return tuple(max(0, min(255, int((mean + (v - mean) * 0.45) * 0.42))) for v in c[:3]) + (255,)
 
     def cell(w, h, role, seed, edges=(True, True, True, True), along_v=False):
         """edges: outline on (u min, u max, v min, v max) of the cell; along_v: the face's v runs along the bore."""
@@ -201,9 +200,13 @@ def build_atlas(models, mw):
                     c = steel(j + seed * 5, i)
                 else:
                     c = steel(i + seed * 5, j)
+                if role == "lit":
+                    c = shade(c, 1.25)
+                elif role == "stripe":
+                    c = shade(c, 0.55)
                 edge = (i == 0 and edges[0]) or (i == w - 1 and edges[1]) or (j == 0 and edges[2]) or (j == h - 1 and edges[3])
                 if edge:
-                    c = edge_c
+                    c = shade(c, 1.35)   # a worn, slightly lighter edge on matte black (not a dark line)
                 if role == "chamber":
                     dx, dy = i - (w - 1) / 2, j - (h - 1) / 2
                     r = max(abs(dx), abs(dy))
@@ -251,6 +254,22 @@ def breech_model(elements):
             "elements": elements}
 
 
+def tube_steps(steps, extra=()):
+    """A tapering tube along +y on cbcms's barrel texture: steps = [(width px, y0, y1)], centred on the bore. Side faces
+    take the slice of the barrel strip for their length (uv as cbcms's barrel: rotated 270), ends its end patch."""
+    els = []
+    for w, y0, y1 in list(steps) + list(extra):
+        c0, c1 = 8 - w / 2.0, 8 + w / 2.0
+        side = {"uv": [y1 / 2.0, 8, y0 / 2.0, 0], "rotation": 270, "texture": "#12"}
+        f = {d: dict(side) for d in ("north", "south", "east", "west")}
+        f["up"] = {"uv": [8, 0, 12, 8], "rotation": 270, "texture": "#12"}
+        f["down"] = {"uv": [8, 0, 12, 8], "rotation": 270, "texture": "#12"}
+        els.append({"name": "tube", "from": [c0, y0, c0], "to": [c1, y1, c1], "faces": f})
+    return {"credit": CREDIT + ", stepped taper (user 11-24 \"炮管加锥度\")", "parent": "minecraft:block/block",
+            "render_type": "minecraft:cutout", "textures": {"12": OURS + "steel_medium_barrel", "particle": OURS + "steel_medium_barrel"},
+            "elements": els}
+
+
 def round_model(mw):
     m = copy.deepcopy(load(mw, "cartridge_sabot"))
     for e in m["elements"]:
@@ -271,7 +290,7 @@ ROT = {"up": {}, "down": {"x": 180}, "north": {"x": 90}, "south": {"x": 90, "y":
 
 def barrel_states():
     return {"variants": {"facing=%s,section=%s" % (f, s): dict({"model": "radaraddon:block/tank_gun_barrel_" + s}, **r)
-                         for s in ("evacuator", "muzzle", "sleeve") for f, r in ROT.items()}}
+                         for s in ("evacuator", "muzzle", "root", "sleeve") for f, r in ROT.items()}}
 
 
 def breech_states():
@@ -295,6 +314,9 @@ def main():
     out["block/tank_gun_breechblock"] = breech_model(wedge())
     out["item/tank_gun_breech"] = breech_model(ring() + wedge())
     out["block/tank_apfsds_round"] = round_model(mw)
+    # M256 / GDLS render: thick at the breech end, tapering; thin towards the muzzle (half-pixel steps)
+    out["block/tank_gun_barrel_root"] = tube_steps([(10, 0, 4), (9.5, 4, 8), (9, 8, 12), (8.5, 12, 16)])
+    out["block/tank_gun_barrel_muzzle"] = tube_steps([(8, 0, 5), (7.5, 5, 10), (7, 10, 13), (8, 13, 15), (7, 15, 16)])
     out["item/tank_gun_barrel"] = {"parent": "radaraddon:block/tank_gun_barrel_sleeve"}
     out["item/tank_apfsds_round"] = {"parent": "radaraddon:block/tank_apfsds_round"}
     print("breech atlas cells", build_atlas([out[k] for k in ("block/tank_gun_breech", "block/tank_gun_breechblock", "item/tank_gun_breech")], mw))
