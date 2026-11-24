@@ -6,10 +6,9 @@ textures used are copied into radaraddon (licence and origin: textures/block/tan
   - barrel, section=sleeve    <- mediumcannon/barrel          (the plain 8 px tube)
   - barrel, section=evacuator <- mediumcannon/recoil_barrel   (10 px: reads as the fume evacuator)
   - barrel, section=muzzle    <- mediumcannon/barrel_flanged  (the stepped muzzle end)
-  - breech (+ _rotated, item) <- mediumcannon/breech, breech_rotated, breech_item (their 14 px ring, scaled to 10 px
-                                 across and 3/4 long - user 11-24 "炮栓还是太大了"; open slot along z)
-  - wedge partial             <- mediumcannon/falling_breech  (slides along model z, the axis CBC's quick-firing
-                                 renderer moves its own wedge - so CBC's renderer opens it)
+  - breech (+ _rotated, item, wedge partial): a modern vertical-sliding-wedge breech, own geometry on CBC's own steel
+                                 breech / barrel textures (see "the modern breech" below); the wedge slides along model
+                                 z, the axis CBC's quick-firing renderer moves its own wedge
   - round                     <- cartridge_sabot (case + sabot + long rod, 2 blocks long) with every y halved to fit
                                  one block (card 3.1: 8 x 8 px, 16 long)
 Run: python3 tools/ai/gen_tank_gun_art.py --mw /path/to/unzipped/cbcmodernwarfare
@@ -27,7 +26,6 @@ OURS = "radaraddon:block/tank_gun/cbcms/"
 TEXTURES = {  # file here <- path under the mod's assets/cbcmodernwarfare/textures/
     "steel_medium_barrel": "block/mediumcannon/steel_medium_barrel.png",
     "steel_medium_recoil_barrel": "block/mediumcannon/steel_medium_recoil_barrel.png",
-    "steel_medium_breech": "block/mediumcannon/steel_medium_breech.png",
     "sabot_steel": "block/projectile/sabot_steel.png",
     "cartridge": "item/cartridge.png",
 }
@@ -37,10 +35,6 @@ MODELS = {
     "block/tank_gun_barrel_sleeve": ("mediumcannon/barrel", "steel_medium_barrel"),
     "block/tank_gun_barrel_evacuator": ("mediumcannon/recoil_barrel", "steel_medium_recoil_barrel"),
     "block/tank_gun_barrel_muzzle": ("mediumcannon/barrel_flanged", "steel_medium_barrel"),
-    "block/tank_gun_breech": ("mediumcannon/breech", "steel_medium_breech"),
-    "block/tank_gun_breech_rotated": ("mediumcannon/breech_rotated", "steel_medium_breech"),
-    "block/tank_gun_breechblock": ("mediumcannon/falling_breech", "steel_medium_breech"),
-    "item/tank_gun_breech": ("mediumcannon/breech_item", "steel_medium_breech"),
 }
 CREDIT = "CBC: Modern Warfare model (CC BY-NC-SA, see textures/block/tank_gun/cbcms/ATTRIBUTION.md)"
 
@@ -58,29 +52,66 @@ def rebind(m, material):
     return m
 
 
-# breech scale (user 11-24 twice: "炮栓太大了"): cbcms's 14 px ring -> 10 px across the bore (x, z about the centre),
-# 3/4 as long along it (y), its front face (y 16) kept against the barrel
-BREECH_XZ = 10.0 / 14.0
-BREECH_Y = 0.75
-BREECH_MODELS = ("block/tank_gun_breech", "block/tank_gun_breech_rotated", "block/tank_gun_breechblock", "item/tank_gun_breech")
+# ---- the modern breech (user 11-24: "炮栓需要改 改成现代的炮栓 但是cbc的风格依然还在") -------------------------------------
+# Own geometry, CBC's own textures named in place (CBC is a hard dependency; nothing copied):
+#   breech ring 10 px across (x 3..13), 12 px along the slide (z 2..14), 12 px long (y 4..16, front face on the barrel);
+#   the vertical sliding wedge 6 px thick (y 6..12) through it (x 5..11, z 1..15: 1 px proud each side, so when CBC's
+#   quick-firing renderer slides it 13 px along model z it still touches the ring); two recoil cylinders (2 px) along
+#   the barrel on both sides of the ring; the rear face is CBC's breech face with the bore.
+CBC = "createbigcannons:block/"
+BT = {"side": CBC + "sliding_breech/steel_sliding_breech_side", "hole": CBC + "sliding_breech/steel_sliding_breech_hole",
+      "inside": CBC + "sliding_breech/steel_sliding_breech_inside", "rod": CBC + "cannon_barrel/steel_cannon_barrel_side",
+      "rod_end": CBC + "cannon_barrel/steel_cannon_barrel_end",
+      "wedge_side": CBC + "sliding_breech/steel_sliding_breech_breechblock_side",
+      "wedge_end": CBC + "sliding_breech/steel_sliding_breech_breechblock_end",
+      "wedge_top": CBC + "sliding_breech/steel_sliding_breech_breechblock_top",
+      "wedge_bottom": CBC + "sliding_breech/steel_sliding_breech_breechblock_bottom"}
+DIRS = ("north", "south", "east", "west", "up", "down")
 
 
-def scale_breech(m):
-    def xz(v):
-        return round(8 + (v - 8) * BREECH_XZ, 4)
+def auto_uv(d, a, b):
+    x0, y0, z0 = a
+    x1, y1, z1 = b
+    return {"up": [x0, z0, x1, z1], "down": [x0, 16 - z1, x1, 16 - z0],
+            "north": [16 - x1, 16 - y1, 16 - x0, 16 - y0], "south": [x0, 16 - y1, x1, 16 - y0],
+            "west": [z0, 16 - y1, z1, 16 - y0], "east": [16 - z1, 16 - y1, 16 - z0, 16 - y0]}[d]
 
-    def y(v):
-        return round(16 - (16 - v) * BREECH_Y, 4)
 
-    for e in m["elements"]:
-        for k in ("from", "to"):
-            e[k] = [xz(e[k][0]), y(e[k][1]), xz(e[k][2])]
-        r = e.get("rotation")
-        if r and "origin" in r:
-            o = r["origin"]
-            r["origin"] = [xz(o[0]), y(o[1]), xz(o[2])]
-    m["credit"] += ", scaled to 10 px across and 3/4 long"
-    return m
+def el(name, a, b, tex):
+    """tex: one '#key' for every face, or {face: '#key'} (faces missing are left out)."""
+    faces = {}
+    for d in DIRS:
+        t = tex.get(d) if isinstance(tex, dict) else tex
+        if t:
+            faces[d] = {"texture": t, "uv": auto_uv(d, a, b)}
+    return {"name": name, "from": list(a), "to": list(b), "faces": faces}
+
+
+def ring():
+    wall_l = el("ring_left", (3, 4, 2), (5, 16, 14), {"west": "#side", "east": "#inside", "north": "#side", "south": "#side", "up": "#side", "down": "#side"})
+    wall_r = el("ring_right", (11, 4, 2), (13, 16, 14), {"east": "#side", "west": "#inside", "north": "#side", "south": "#side", "up": "#side", "down": "#side"})
+    front = el("ring_front", (5, 12, 2), (11, 16, 14), {"north": "#side", "south": "#side", "up": "#side", "down": "#inside"})
+    rear = el("ring_rear", (5, 4, 2), (11, 6, 14), {"north": "#side", "south": "#side", "down": "#hole", "up": "#inside"})
+    rods = [el("recoil_cylinder", (x0, 5, 7), (x0 + 2, 16, 9), {"north": "#rod", "south": "#rod", "east": "#rod", "west": "#rod", "down": "#rod_end"})
+            for x0 in (1, 13)]
+    return [wall_l, wall_r, front, rear] + rods
+
+
+def wedge(z0=1, z1=15):
+    return [el("wedge", (5.25, 6, z0), (10.75, 12, z1), {"east": "#wedge_side", "west": "#wedge_side", "north": "#wedge_end",
+                                                         "south": "#wedge_end", "up": "#wedge_top", "down": "#wedge_bottom"})]
+
+
+def swap_xz(e):
+    a, b = e["from"], e["to"]
+    m = {"north": "west", "south": "east", "west": "north", "east": "south", "up": "up", "down": "down"}
+    return {"name": e["name"], "from": [a[2], a[1], a[0]], "to": [b[2], b[1], b[0]],
+            "faces": {m[d]: dict(f) for d, f in e["faces"].items()}}
+
+
+def breech_model(elements):
+    return {"credit": "TKG-1 modern breech, own geometry on Create Big Cannons' textures", "parent": "minecraft:block/block",
+            "render_type": "minecraft:cutout", "textures": dict(BT, particle=BT["side"]), "elements": elements}
 
 
 def round_model(mw):
@@ -128,8 +159,10 @@ def main():
     for ours, theirs in TEXTURES.items():
         shutil.copyfile(mw / "assets/cbcmodernwarfare/textures" / theirs, tdir / (ours + ".png"))
     out = {k: rebind(load(mw, src), mat) for k, (src, mat) in MODELS.items()}
-    for k in BREECH_MODELS:
-        out[k] = scale_breech(out[k])
+    out["block/tank_gun_breech"] = breech_model(ring())
+    out["block/tank_gun_breech_rotated"] = breech_model([swap_xz(e) for e in ring()])
+    out["block/tank_gun_breechblock"] = breech_model(wedge())
+    out["item/tank_gun_breech"] = breech_model(ring() + wedge(2, 14))
     out["block/tank_apfsds_round"] = round_model(mw)
     out["item/tank_gun_barrel"] = {"parent": "radaraddon:block/tank_gun_barrel_sleeve"}
     out["item/tank_apfsds_round"] = {"parent": "radaraddon:block/tank_apfsds_round"}
