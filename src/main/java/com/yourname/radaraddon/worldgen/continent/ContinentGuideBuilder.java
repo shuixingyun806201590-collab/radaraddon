@@ -50,7 +50,7 @@ public final class ContinentGuideBuilder {
 	public static final double RANGE_LIFT = 48;
 	/** ... and the overworld top slide (vanilla: air from y256) is moved up by RANGE_SLIDE blocks over the range core. */
 	public static final double RANGE_SLIDE = 40;
-	public static final double RANGE_LEN_MIN = 8000, RANGE_LEN_MAX = 14000, RANGE_W_MIN = 2000, RANGE_W_MAX = 4000, RANGE_AT = 0.55;
+	public static final double RANGE_LEN_MIN = 11000, RANGE_LEN_MAX = 14000, RANGE_W_MIN = 3000, RANGE_W_MAX = 4000, RANGE_AT = 0.55;
 	public static final double HILL_LIFT = 18, HILL_ERO = 0.38 - 0.30, MASSIF_LIFT = 10, TABLE_LIFT = 18, TABLE_SIGMA = 10;
 	/** Passes of a 1-2-1 average over the bent course (not in guide.py; offline seed 12345 had 7 turns over 90 degrees, card limit 5). */
 	public static final int SMOOTH_PASSES = 4;
@@ -350,7 +350,7 @@ public final class ContinentGuideBuilder {
 			double[] rough = g.fbm(rng, 1800, 3);
 			for (int i = 0; i < n; i++) {
 				double w = fhalf * (0.8 + 0.4 * (0.5 + 0.5 * rough[i]));
-				range[i] = dc[i] > 0 ? StrictMath.exp(-sq(rw[i] / w)) : 0;
+				range[i] = dc[i] > 0 ? StrictMath.exp(-sq(sq(rw[i] / w))) : 0;   // flat-topped: a broad high core, foothills outside it
 			}
 			marks.add(new double[]{2, cx, cz});
 		}
@@ -359,7 +359,7 @@ public final class ContinentGuideBuilder {
 		float[] ero = new float[n];
 		for (int i = 0; i < n; i++)                                // 0.38 plains .. HILL_ERO on the ridge crest: rounded hills, no peaks
 			ero[i] = (float) Math.min(0.38 - (0.38 - HILL_ERO) * Math.max(main[i], 0.5 * massifA[i]) + 0.12 * eroF[i] * (1 - mount[i]),
-					0.38 - 1.3 * range[i]);                         // the landmark range: v1 core erosion -0.92
+					Math.max(-0.92, 0.38 - 1.6 * range[i]));        // the landmark range: v1 core erosion -0.92, a little wider
 
 		// ---------------- wind and climate biases (westerlies: wet windward, dry lee)
 		double[] relief = new double[n];
