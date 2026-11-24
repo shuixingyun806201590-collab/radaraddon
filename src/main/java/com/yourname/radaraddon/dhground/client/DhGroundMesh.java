@@ -58,7 +58,7 @@ public final class DhGroundMesh {
 	private static final float[] HAZE = new float[3];
 	/** meshArt round 3 (Fable): the bright band about the horizon, the fog's colour BAND_WHITE of the way to white. */
 	private static final float[] BAND = new float[3];
-	private static final float BAND_WHITE = 0.22f;
+	private static final float BAND_WHITE = 0.25f;
 	/** HAVE's keys, readable from the drawn-tiles thread as they change (Fable 11-23: no copy on the render thread). */
 	private static final Set<Long> HAVE_KEYS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	private static final Map<Long, Long> ASKED = new HashMap<>();
@@ -471,9 +471,9 @@ public final class DhGroundMesh {
 		boolean art = DhGroundConfig.meshArt() && !afterPack;
 		double hazeH = Math.max(0, cam.y - level.getSeaLevel());
 		float hazeL = (float) (16000 + (30000 - 16000) * Math.max(0, Math.min(1, (hazeH - 2000) / 6000)));
-		HAZE[0] = Math.min(1f, (fog[0] + (1 - fog[0]) * 0.08f));
-		HAZE[1] = Math.min(1f, (fog[1] + (1 - fog[1]) * 0.08f));
-		HAZE[2] = Math.min(1f, (fog[2] + (1 - fog[2]) * 0.08f) * 1.05f);
+		HAZE[0] = Math.min(1f, (fog[0] + (1 - fog[0]) * 0.12f));
+		HAZE[1] = Math.min(1f, (fog[1] + (1 - fog[1]) * 0.12f));
+		HAZE[2] = Math.min(1f, (fog[2] + (1 - fog[2]) * 0.12f) * 1.05f);
 		for (int i = 0; i < 3; i++) BAND[i] = Math.min(1f, fog[i] + (1 - fog[i]) * BAND_WHITE);
 		shader.safeGetUniform("FarArt").set(art ? 1f : 0f);
 		// (round 4: the desaturation sooner from high up: at 2000 m the half way was twice as saturated as near, r2)

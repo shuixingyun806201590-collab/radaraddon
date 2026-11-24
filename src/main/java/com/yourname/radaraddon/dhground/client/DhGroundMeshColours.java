@@ -116,7 +116,7 @@ public final class DhGroundMeshColours {
 		// (meshArt, Fable 11-24: the restrained palette, DhGroundPalette)
 		boolean art = com.yourname.radaraddon.dhground.DhGroundConfig.meshArt();
 		double sample = (double) t.cell() / DhGroundColours.SUB, wx0 = (double) t.tx * t.size(), wz0 = (double) t.tz * t.size();
-		// (round 3, Fable: the sea's depth bands were contour lines; the band a soft average of the samples about, within the tile)
+		// (round 3, Fable: the sea's depth bands were contour lines; the band a soft average of the samples about (7x7, round 5), within the tile)
 		double[] depth = art ? new double[side * side] : null;
 		if (art) {
 			int[] bands = new int[side * side];
@@ -127,7 +127,7 @@ public final class DhGroundMeshColours {
 			for (int a = 0; a < side; a++) for (int b = 0; b < side; b++) {
 				double sum = 0;
 				int n = 0;
-				for (int da = -2; da <= 2; da++) for (int db = -2; db <= 2; db++) {
+				for (int da = -3; da <= 3; da++) for (int db = -3; db <= 3; db++) {
 					int ia = a + da, ib = b + db;
 					if (ia < 0 || ib < 0 || ia >= side || ib >= side) continue;
 					sum += bands[ia * side + ib];
