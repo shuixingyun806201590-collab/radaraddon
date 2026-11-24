@@ -45,7 +45,10 @@ public final class CrewCamProbeClient {
             {458, Double.NaN, Double.NaN, 474, "back-again"},
             {-1, Double.NaN, Double.NaN, 483, "switch"},
             {-1, Double.NaN, Double.NaN, 520, "driver"},
-            {525, 90.0, 0.0, 560, "driver-yaw90"},
+            {525, 90.0, 0.0, 545, "driver-yaw90"},
+            {-1, Double.NaN, Double.NaN, 566, "driver-return"},
+            {575, 0.0, 0.0, 605, "commander"},
+            {610, 70.0, 0.0, 630, "commander-yaw70"},
     };
     static final boolean[] acted = new boolean[STEPS.length], shot = new boolean[STEPS.length];
     static Vec3 prevCam;

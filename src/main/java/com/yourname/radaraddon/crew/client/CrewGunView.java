@@ -295,7 +295,8 @@ public final class CrewGunView {
         boolean fresh = st != null && CrewSightRules.thirdFresh(mc.level.getGameTime() - lastAt, third);
         boolean want = CrewSightRules.thirdPerson(true, active, mc.screen != null, !mc.options.getCameraType().isFirstPerson(),
                 fresh ? st.state : -1, fresh && (st.flags & CrewGunStatusPacket.F_SIGHT) != 0)
-                && CrewGunnerCam.canOwn(mc);                     // user 11-24: only with our own orbit camera (not the vanilla one over the head)
+                && CrewGunnerCam.canOwn(mc)
+                && ((CrewSeatEntity) mc.player.getVehicle()).seatRole() == com.yourname.radaraddon.crew.CrewSeatAssign.ROLE_GUNNER;   // user 11-24: gunner only                     // user 11-24: only with our own orbit camera (not the vanilla one over the head)
         if (want != third) setThird(mc, want);
         if (third) thirdAim = aimUnderCentre(mc);
         boolean control = active() || thirdPerson();
@@ -347,6 +348,9 @@ public final class CrewGunView {
         Vec3 from = cam.getPosition();
         org.joml.Vector3f lv = cam.getLookVector();
         Vec3 look = new Vec3(lv.x(), lv.y(), lv.z());
+        // user 11-24: on the turret camera the camera follows the real turret - what is wanted is the mouse's line from the camera
+        if (CrewGunnerCam.mode() == CrewSightRules.CAM_TURRET) look = Vec3.directionFromRotation(
+                (float) CrewSightRules.gunnerPitch(mc.player.getViewXRot(1f)), mc.player.getViewYRot(1f));
         if (look.lengthSqr() < 1e-8) return null;
         Vec3 to = from.add(look.normalize().scale(CrewSightRules.THIRD_RAY));
         Vec3 hit = to;

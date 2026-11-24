@@ -131,7 +131,12 @@ public final class CrewCamProbe {
             boolean ok = CrewSeats.sit(level, CrewP3SScope.driverYard, player);
             say("player moved gunner -> DRIVER seat: " + ok + " vehicle " + player.getVehicle());
         }
-        if (r == 580) {
+        if (r == 570) {                                           // seat switch: driver -> commander (user 11-24 per-seat cameras)
+            player.stopRiding();
+            boolean ok = CrewSeats.sit(level, CrewP3SScope.cmdYard, player);
+            say("player moved driver -> COMMANDER seat: " + ok + " vehicle " + player.getVehicle());
+        }
+        if (r == 640) {
             say("END of the camera probe");
             CrewP3SScope.finish(server);
         }

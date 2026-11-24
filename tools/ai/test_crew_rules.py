@@ -907,6 +907,20 @@ public class CrewChecks {
             && !CrewSightRules.thirdReasonShown(CrewGunRules.R_RELOADING) && !CrewSightRules.thirdReasonShown(CrewGunRules.R_AUTOLOAD)
             && CrewSightRules.thirdReasonShown(CrewGunRules.R_REACH) && CrewSightRules.thirdReasonShown(CrewGunRules.R_NO_AMMO),
             "third person: no word for laying / reloading (the marks show them); other reasons on the bottom line");
+    // user 11-24: a camera per seat - commander orbits, gunner on the turret, driver / others on the hull with a turning head
+    ok(CrewSightRules.seatCam(CrewSeatAssign.ROLE_COMMANDER) == CrewSightRules.CAM_ORBIT && CrewSightRules.seatCam(CrewSeatAssign.ROLE_GUNNER) == CrewSightRules.CAM_TURRET
+            && CrewSightRules.seatCam(CrewSeatAssign.ROLE_DRIVER) == CrewSightRules.CAM_HULL && CrewSightRules.seatCam(CrewSeatAssign.ROLE_OTHER) == CrewSightRules.CAM_HULL,
+            "seat cams: commander orbit, gunner turret, driver and others hull");
+    ok(near(CrewSightRules.wrap180(190), -170) && near(CrewSightRules.wrap180(-190), 170) && near(CrewSightRules.wrap180(540), -180)
+            && near(CrewSightRules.headClamp(75, 60), 60) && near(CrewSightRules.headClamp(-75, 60), -60) && near(CrewSightRules.headClamp(370, 60), 10)
+            && near(CrewSightRules.headClamp(300, 60), -60), "hull cam: the head's turn wrapped and held to +-60");
+    ok(near(CrewSightRules.headReturn(40, 0.3, 0.1), 40) && CrewSightRules.headReturn(40, 0.7, 0.1) < 40 && CrewSightRules.headReturn(40, 0.7, 0.1) > 0
+            && near(CrewSightRules.headReturn(-40, 5, 100), 0) && near(CrewSightRules.headReturn(Double.NaN, 1, 0.1), 0),
+            "hull cam: the head stays while the mouse moves, comes back to the front after 0.6 s rest");
+    double[] orc = CrewSightRules.orbitCam(new double[]{0, 0, 0}, new double[]{0, 0, 1}, 10, CrewSightRules.TURRET_CAM_RISE);
+    ok(near(orc[1], 10 * CrewSightRules.TURRET_CAM_RISE) && near(orc[2], -10) && CrewSightRules.TURRET_CAM_RISE < CrewSightRules.GUNNER_CAM_RISE
+            && CrewSightRules.TURRET_CAM_SHARE < 1 && CrewSightRules.TURRET_PIVOT_UP < CrewSightRules.GUNNER_PIVOT_UP,
+            "turret cam: behind the turret, lower and nearer than the commander's");
     // user 11-24: War Thunder's two marks - the barrel ring on the centre cross, and pinned to the edge when off screen
     ok(CrewSightRules.markOn(320, 180, 320, 180) && CrewSightRules.markOn(322, 181, 320, 180) && !CrewSightRules.markOn(324, 180, 320, 180) && !CrewSightRules.markOn(320, 183, 320, 180)
             && !CrewSightRules.markOn(Double.NaN, 180, 320, 180), "third marks: the barrel ring is on the cross within 2.5 px");
@@ -1653,6 +1667,8 @@ MUTATIONS = [
     ("p3t-seat-forgets-last", "CrewGunRules.java", "        if (last >= 0 && last < seats.length) return last;\n", ""),
     ("cam-r-third-negative-stale", "CrewSightRules.java", "        return ageTicks <= (on", "        return ageTicks >= 0 && ageTicks <= (on"),
     ("cam-r-says-laying", "CrewSightRules.java", "reason != CrewGunRules.R_NONE && reason != CrewGunRules.R_LAYING &&", "reason != CrewGunRules.R_NONE &&"),
+    ("cam-r-gunner-orbits", "CrewSightRules.java", "role == CrewSeatAssign.ROLE_GUNNER ? CAM_TURRET", "role == CrewSeatAssign.ROLE_GUNNER ? CAM_ORBIT"),
+    ("cam-r-head-returns-at-once", "CrewSightRules.java", "if (!(idle >= HEAD_IDLE)) return off;", ""),
     ("cam-r-third-no-hold", "CrewSightRules.java", "(on ? THIRD_HOLD : THIRD_FRESH)", "THIRD_FRESH"),
     ("cam-r-mark-on-loose", "CrewSightRules.java", "Math.hypot(px - cx, py - cy) <= MARK_ON_PX", "Math.abs(px - cx) <= MARK_ON_PX"),
     ("cam-r-mark-edge-never-pins", "CrewSightRules.java", "if (!behind && x >= margin", "if (x >= margin"),
