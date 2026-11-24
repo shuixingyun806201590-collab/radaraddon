@@ -40,6 +40,8 @@ uniform vec2 FarHazeH;
 uniform vec3 FarHazeColor;
 // (water look 11-24: the vanilla sky's own colour this frame, up high; 0: not set, the haze stands in)
 uniform vec3 FarSkyTop;
+// (water at night 11-24: the light map's texel for full sky light this frame, DhGroundWaterLight; the water's texels are noon's, 0.99)
+uniform vec3 FarWaterLight;
 uniform mat4 ModelViewMat;
 uniform vec3 SunDir;
 uniform vec3 SunColour;
@@ -145,7 +147,10 @@ void main() {
         light = dot(dyn, vec3(0.2126, 0.7152, 0.0722));
         colour *= dyn / max(light, 1e-3);
     }
-    vec3 ground = colour * light * ao * FarDayLight;
+    // (water at night 11-24: the water's texel is noon's: times the real water's light now over noon's, the light map's own
+    // texel (FarWaterLight, DhGroundWaterLight), not FarDayLight: the real water next to it is lit exactly so; land by FarDayLight)
+    vec3 wl = water ? FarWaterLight / 0.99 : vec3(FarDayLight);
+    vec3 ground = colour * light * ao * wl;
     if (FarArt > 0.5 && FarMode < 0.5) {
         float hc = FarHazeH.x, H = FarHazeH.y, dy = dot(viewPos, normalize(upV));
         float hp = max(hc + dy, -50.0);
@@ -178,7 +183,7 @@ void main() {
             }
             if (wsum > 0.05) colour = mix(colour, sum / wsum, sandy);
         }
-        vec3 g = mix(colour, soft, 1.0 - T) * light * ao * FarDayLight;
+        vec3 g = mix(colour, soft, 1.0 - T) * light * ao * wl;
         float gl = dot(g, vec3(0.2126, 0.7152, 0.0722));
         // (round 2: near rich, far pale: a little more colour near, the desaturation only once the air is thick)
         // (water 11-24: not on water: its texel is vanilla's own colour, matched to the real chunks at the border)

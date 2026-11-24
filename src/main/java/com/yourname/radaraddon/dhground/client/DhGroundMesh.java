@@ -1055,6 +1055,12 @@ public final class DhGroundMesh {
 	private static void upload() {
 		long start = System.nanoTime();
 		texturesMade = false;
+		// (water at night 11-24: the real water's light this frame, for the shader: DhGroundWaterLight)
+		ShaderInstance sh = DhGroundMeshShader.get();
+		if (sh != null) {
+			float[] wl = DhGroundWaterLight.now(Minecraft.getInstance(), Minecraft.getInstance().getFrameTime());
+			sh.safeGetUniform("FarWaterLight").set(wl[0], wl[1], wl[2]);
+		}
 		// (what the frame has spent already, its tick (the rings) above all, comes off the budget; a quarter of it at least)
 		long budget = Math.max(UPLOAD_BUDGET / 4, UPLOAD_BUDGET - DhGroundFrameClock.spent());
 		// (stutter 11-24: the tiles come (their colours into the textures) and the tiers' parts share the budget; one of each at
