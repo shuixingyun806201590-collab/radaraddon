@@ -21,6 +21,6 @@ for d in sys.argv[1:]:
     us = '-'
     if st and a and int(a.group(1)) + int(a.group(2)) > 0:
         us = '%.1f' % (1000 * float(st.group(3)) / (int(a.group(1)) + int(a.group(2))))
-    print('| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |' % (
+    print('| %s | %s | %s | %s | %s | %s | %s | %s | %s |' % (
         os.path.basename(d), load, t.group(1) if t else '-', t.group(2) if t else '-', (t.group(3) or '-') if t else '-',
         ' | '.join(st.groups()) if st else '- | - | - | - | -', a.group(1) if a else '-', a.group(2) if a else '-', us))
