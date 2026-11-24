@@ -1,0 +1,3 @@
+package net.minecraft.tags;
+import net.minecraft.world.level.biome.Biome;
+public class BiomeTags { public static final TagKey<Biome> IS_OCEAN=new TagKey<>(),IS_RIVER=new TagKey<>(),IS_FOREST=new TagKey<>(),IS_TAIGA=new TagKey<>(),IS_JUNGLE=new TagKey<>(),IS_BEACH=new TagKey<>(),IS_BADLANDS=new TagKey<>(); }

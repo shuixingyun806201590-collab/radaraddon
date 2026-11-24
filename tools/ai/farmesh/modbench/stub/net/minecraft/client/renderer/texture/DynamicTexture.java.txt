@@ -1,0 +1,3 @@
+package net.minecraft.client.renderer.texture;
+public class DynamicTexture { com.mojang.blaze3d.platform.NativeImage img; public DynamicTexture(int w,int h,boolean c){img=new com.mojang.blaze3d.platform.NativeImage(w,h);}
+ public com.mojang.blaze3d.platform.NativeImage getPixels(){return img;} public void bind(){} public void close(){} public int getId(){return 1;} public void setFilter(boolean a,boolean b){} public void upload(){} }

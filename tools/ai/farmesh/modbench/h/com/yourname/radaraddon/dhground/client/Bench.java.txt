@@ -1,0 +1,68 @@
+package com.yourname.radaraddon.dhground.client;
+
+import com.yourname.radaraddon.dhground.*;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import java.util.*;
+
+/** Module bench: the client's per-tile costs on the thread they run on, with allocation (ThreadMXBean). */
+public class Bench {
+	static final com.sun.management.ThreadMXBean MX = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+	static long alloc() { return MX.getThreadAllocatedBytes(Thread.currentThread().getId()); }
+
+	static double terrain(double x, double z) {
+		return 62 + 40 * Math.sin(x / 900.0) * Math.cos(z / 700.0) + 25 * Math.sin(x / 210.0 + z / 330.0) + 8 * Math.sin(x / 47.0) * Math.sin(z / 61.0);
+	}
+
+	static DhGroundTile tile(int tier, int tx, int tz) {
+		int L = DhGroundTile.LATTICE, n = DhGroundTile.N, c = DhGroundTile.cell(tier);
+		short[] h = new short[L * L];
+		double x0 = (double) tx * DhGroundTile.size(tier), z0 = (double) tz * DhGroundTile.size(tier);
+		for (int i = 0; i < L; i++) for (int j = 0; j < L; j++) h[i * L + j] = (short) Math.round(terrain(x0 + (i - 0.5) * c, z0 + (j - 0.5) * c));
+		short[] b = new short[n * n];
+		DhGroundTile t0 = new DhGroundTile(tier, tx, tz, (short) 63, (short) -64, h, b);
+		int[] k = DhGroundColours.kinds(t0);
+		byte[] col = new byte[k.length];
+		for (int q = 0; q < k.length; q++) col[q] = DhGroundColours.code(q % 3, Math.min(7, k[q]));
+		return new DhGroundTile(tier, tx, tz, (short) 63, (short) -64, h, b, new short[] {0, 1, 2}, col);
+	}
+
+	public static void main(String[] a) throws Exception {
+		net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> reg = new net.minecraft.core.Registry<>();
+		for (int i = 0; i < 3; i++) {
+			net.minecraft.world.level.biome.Biome bi = new net.minecraft.world.level.biome.Biome();
+			net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> ho = new net.minecraft.core.Holder<>();
+			if (i == 1) ho.tags.add(net.minecraft.tags.BiomeTags.IS_FOREST);
+			if (i == 2) { ho.tags.add(net.minecraft.tags.BiomeTags.IS_OCEAN); bi.water = 0x45ADF2; }
+			reg.by.put(i, bi); reg.hs.put(i, ho);
+		}
+		Map<Integer, DhGroundLook> looks = new HashMap<>();
+		int reps = Integer.parseInt(a.length > 0 ? a[0] : "3");
+		System.out.println("tier | render thread colours.put(texels) ms (mean / max) KB alloc | MeshBuild.tile ms (mean / max) KB alloc | verts/tile");
+		for (int tier = 0; tier < DhGroundTile.TIERS; tier++) {
+			List<DhGroundTile> ts = new ArrayList<>();
+			for (int i = 0; i < 12; i++) for (int j = 0; j < 12; j++) ts.add(tile(tier, i - 6, j - 6));
+			Set<Long> keys = new HashSet<>();
+			for (DhGroundTile t : ts) keys.add(t.key());
+			double pm = 0, px = 0, bm = 0, bx = 0; long pa = 0, ba = 0, vt = 0; int cnt = 0;
+			BufferBuilder bb = new BufferBuilder(1 << 16);
+			for (int r = 0; r < reps; r++) {
+				DhGroundMeshColours.clear();
+				for (DhGroundTile t : ts) {
+					int[] tex = DhGroundMeshColours.pixels(t, reg, looks);
+					long a0 = alloc(), t0 = System.nanoTime();
+					DhGroundMeshColours.put(t, tex, tier <= 2, keys::contains);
+					long t1 = System.nanoTime(), a1 = alloc();
+					bb.begin(null, null);
+					DhGroundMeshBuild.tile(bb, t, 0, 63, 0, tier <= 2, tier <= 1, keys::contains, null, 0);
+					long t2 = System.nanoTime(), a2 = alloc();
+					if (r == reps - 1) {
+						pm += (t1 - t0) / 1e6; px = Math.max(px, (t1 - t0) / 1e6); pa += a1 - a0;
+						bm += (t2 - t1) / 1e6; bx = Math.max(bx, (t2 - t1) / 1e6); ba += a2 - a1; vt += bb.vertices(); cnt++;
+					}
+				}
+			}
+			System.out.printf(Locale.ROOT, "t%d | %.2f / %.2f  %d | %.3f / %.3f  %d | %d%n", tier, pm / cnt, px, pa / cnt / 1024, bm / cnt, bx, ba / cnt / 1024, vt / cnt);
+		}
+		System.out.println("texture uploads " + com.mojang.blaze3d.platform.NativeImage.uploads);
+	}
+}

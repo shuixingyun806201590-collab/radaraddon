@@ -148,6 +148,10 @@ void main() {
         float hp = max(hc + dy, -50.0);
         float k = abs(hp - hc) < 1.0 ? exp(-hc / H) : H * (exp(-hc / H) - exp(-hp / H)) / (hp - hc);
         float T = exp(-vertexDistance * k / FarHaze.x);
+        // (water 11-24, user: no line at the real chunks, which show vanilla's water with no air over it a few hundred blocks
+        // off: on water the air comes in smoothly, none there, all of it from 1 - T = 0.35 (some 3 km low down) on)
+        float airW = smoothstep(0.0, 0.35, 1.0 - T);
+        if (water) T = mix(1.0, T, airW);
         // (softer colour edges far off: a few taps about the texel, wider the farther, Fable's d)
         vec2 px = clamp((1.0 - T) * 1.0, 0.0, 1.0) / vec2(textureSize(Sampler0, 0));
         vec3 soft = water
@@ -174,18 +178,22 @@ void main() {
         vec3 g = mix(colour, soft, 1.0 - T) * light * ao * FarDayLight;
         float gl = dot(g, vec3(0.2126, 0.7152, 0.0722));
         // (round 2: near rich, far pale: a little more colour near, the desaturation only once the air is thick)
-        g = mix(vec3(gl), g, 1.0 + 0.15 * T);
+        // (water 11-24: not on water: its texel is vanilla's own colour, matched to the real chunks at the border)
+        if (!water) g = mix(vec3(gl), g, 1.0 + 0.15 * T);
         g = mix(g, vec3(gl), pow(1.0 - T, FarHaze.y));
         if (water) {
             vec3 v = normalize(-viewPos);
             // (round 4: by the angle alone, as the sky's reflection is: r2's fading it out near left a dark blue strip under the
             // horizon looking level from low, 43% step; looking down the near sea stays its own blue)
-            g = mix(g, FarHazeColor, pow(1.0 - max(dot(v, normalize(upV)), 0.0), 8.0));
+            // (water 11-24, user: no border line: vanilla's water has no sky in it, so the sky comes in with the air, none
+            // at the real chunks a few hundred blocks off, all of it from some 3 km on: airW)
+            g = mix(g, FarHazeColor, pow(1.0 - max(dot(v, normalize(upV)), 0.0), 8.0) * airW);
         }
         if (FarCloud.w > 0.0) {
             float n = 0.65 * cloudValue(worldXZ / 3000.0) + 0.35 * cloudValue(worldXZ / 1300.0 + vec2(17.0, 5.0));
             // (r10: r7's 0.52-0.75 reached full shadow almost nowhere, two octaves rarely go so high: hardly seen)
-            g *= 1.0 - FarCloud.w * smoothstep(0.44, 0.60, n);
+            // (water 11-24: on water the shadows come in with the air as the sky does: vanilla's water next to it has none)
+            g *= 1.0 - FarCloud.w * smoothstep(0.44, 0.60, n) * (water ? airW : 1.0);
         }
         // (round 3, Fable: sunlit near ground warm, the far cold: a little warmth that the air takes away)
         // (r14: not on snow: it made the snowfields beige)

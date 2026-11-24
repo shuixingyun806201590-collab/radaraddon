@@ -37,6 +37,8 @@ public final class DhGroundRings {
 	private static final class Rings {
 		final double x, z;
 		final double[] radius;
+		/** The largest radius of the tiers finer than t (stutter 11-24: split() was a walk of the whole tree under a tile, 4^8 tiles for each of the top tier's, some 200 ms every half second on the client thread). */
+		final double[] finer;
 		long[] keys = new long[256], ranked = new long[256];
 		int n;
 
@@ -44,6 +46,8 @@ public final class DhGroundRings {
 			this.x = x;
 			this.z = z;
 			this.radius = radius;
+			finer = new double[radius.length + 1];
+			for (int t = 1; t <= radius.length; t++) finer[t] = Math.max(finer[t - 1], radius[t - 1]);
 		}
 
 		double away(long key) {
@@ -56,7 +60,13 @@ public final class DhGroundRings {
 		}
 
 		boolean split(long key) {
-			if (DhGroundTile.keyTier(key) == 0) return false;
+			int t = DhGroundTile.keyTier(key);
+			if (t == 0) return false;
+			// (no tile under this one can be in: every middle under it is inside its square, and the square is farther from the
+			// camera than any finer tier reaches; exact, the same tiles as the full walk)
+			double size = DhGroundTile.size(t), sx = DhGroundTile.keyX(key) * size, sz = DhGroundTile.keyZ(key) * size;
+			double dx = Math.max(0, Math.max(sx - x, x - (sx + size))), dz = Math.max(0, Math.max(sz - z, z - (sz + size)));
+			if (Math.max(dx, dz) > finer[Math.min(t, radius.length)]) return false;
 			for (int k = 0; k < 4; k++) {
 				long c = DhGroundTile.child(key, k);
 				if (in(c) || split(c)) return true;

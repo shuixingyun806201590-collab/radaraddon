@@ -59,7 +59,9 @@ public final class DhGroundMeshBuild {
 		boolean east = there.test(DhGroundTile.key(t.tier, t.tx + 1, t.tz)), south = there.test(DhGroundTile.key(t.tier, t.tx, t.tz + 1));
 		boolean westThere = there.test(DhGroundTile.key(t.tier, t.tx - 1, t.tz)), northThere = there.test(DhGroundTile.key(t.tier, t.tx, t.tz - 1));
 		// corners -1 .. N + 1 (the outer ones for slopes): plain, as drawn by this tier, the coarser tier's, the band, as drawn now
-		double[] base = new double[m * m], fine = new double[m * m], target = new double[m * m], w = new double[m * m], h = new double[m * m];
+		// (stutter 11-24: the working arrays this thread's own, used again: DhGroundMeshScratch)
+		DhGroundMeshScratch sc = DhGroundMeshScratch.get();
+		double[] base = sc.base, fine = sc.fine, target = sc.target, w = sc.w, h = sc.h;
 		for (int i = -1; i <= n + 1; i++) {
 			for (int j = -1; j <= n + 1; j++) {
 				int k = (i + 1) * m + j + 1;
@@ -83,7 +85,7 @@ public final class DhGroundMeshBuild {
 			}
 		}
 		// (seamless LOD 3: where it was before it came: the coarser tier's surface by this tile's own corners, every second one)
-		double[] to = new double[m * m];
+		double[] to = sc.to;
 		for (int i = -1; i <= n + 1; i++) for (int j = -1; j <= n + 1; j++) {
 			int k = (i + 1) * m + j + 1;
 			double v = i < 0 || j < 0 || i > n || j > n ? Double.NaN : coarseOwn(t, base, i, j, m);
@@ -93,9 +95,9 @@ public final class DhGroundMeshBuild {
 		fadeTo = to;
 		fadeM = m;
 		// smooth light at every corner 0..N: by the slope of what is drawn (in the band that is the coarser tier's shape already)
-		int[] light = new int[(n + 1) * (n + 1)];
+		int[] light = sc.light;
 		// (SP-B: the surface's normal at every corner too, for the lighting after a shader pack; x and z of it, y from them)
-		float[] nx = new float[m * m], nz = new float[m * m];
+		float[] nx = sc.nx, nz = sc.nz;
 		for (int i = 0; i <= n; i++) {
 			for (int j = 0; j <= n; j++) {
 				int k = (i + 1) * m + j + 1;
@@ -112,7 +114,7 @@ public final class DhGroundMeshBuild {
 				}
 			}
 		}
-		int[] faceLight = new int[n * n];
+		int[] faceLight = sc.faceLight;
 		for (int i = 0; i < n; i++) {
 			for (int j = 0; j < n; j++) {
 				int a = (i + 1) * m + j + 1, b = a + m, d = a + 1, e = a + m + 1;

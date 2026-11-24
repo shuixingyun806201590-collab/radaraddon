@@ -221,8 +221,17 @@ public final class DhGroundMesh {
 	/** Said when a shader pack keeps the mesh from being drawn (user 11-24). */
 	static final String PACK_NOTE = "[DhGround] FAR-MESH: a shader pack is on and the mesh is NOT drawn (meshWithShaders = off); Distant Horizons' boxes stand in. To draw it with the pack: set meshWithShaders = after in config/radaraddon-dhground.toml (光影开启，网格未画：meshWithShaders=off)";
 
-	/** Client tick, when the mesh is on (DhGroundClient hands over). */
+	/** Client tick, when the mesh is on (DhGroundClient hands over); timed for the frame clock. */
 	static void tick(Minecraft mc, Vec3 cam, long now) {
+		long t0 = DhGroundFrameClock.start();
+		try {
+			tick0(mc, cam, now);
+		} finally {
+			DhGroundFrameClock.end(DhGroundFrameClock.TICK, t0);
+		}
+	}
+
+	private static void tick0(Minecraft mc, Vec3 cam, long now) {
 		if (mc.level != level) {
 			forget();
 			level = mc.level;
@@ -305,6 +314,8 @@ public final class DhGroundMesh {
 		if (owed >= OWED) return;
 		// (stand-ins first where nothing of any tier is had, then nearest first: DhGroundCover.askOrder)
 		long[] next = com.yourname.radaraddon.dhground.DhGroundCover.askOrder(order, wanted, split, HAVE::containsKey, k -> {
+			// (come, its colours being worked out: not asked again)
+			if (COLOURING.contains(k)) return true;
 			Long since = ASKED.get(k);
 			return since != null && now - since < ASK_AGAIN;
 		}, top, Math.min(ask.length, OWED - owed));
@@ -321,8 +332,31 @@ public final class DhGroundMesh {
 			: new DhGroundAskPacket(java.util.Arrays.copyOf(ask, n), true, lastCam.x, lastCam.y, lastCam.z, wayX, wayZ));
 	}
 
-	/** The server's answer (client thread). */
+	/**
+	 * Stutter 11-24: a tile's colours were worked out here, on the client thread (a coarse tile 6-7 ms, up to 19; up to 200 tiles
+	 * a second). Now on COLOUR_THREADS of their own (COLOURING: come, being worked out, not asked again); the render thread only
+	 * puts the finished texels into the texture and uploads them, within the frame's upload budget (colourOne()).
+	 */
+	private static final Set<Long> COLOURING = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	/** From the colour threads: {tile, int[] texels (null: failed), generation, ns}. */
+	private static final java.util.concurrent.ConcurrentLinkedQueue<Object[]> COLOURED = new java.util.concurrent.ConcurrentLinkedQueue<>();
+	private static java.util.concurrent.ExecutorService colourer;
+	private static final int COLOUR_THREADS = Math.max(1, Math.min(3, Runtime.getRuntime().availableProcessors() / 8));
+	private static long coloured, colourNanos, colourMost, commits, commitNanos, commitMost;
+	/** A tier's two textures made this frame already (each some MB; at most one tier's a frame). */
+	private static boolean texturesMade;
+
+	/** The server's answer (client thread): its colours handed to the colour threads. */
 	static void accept(DhGroundTile[] tiles) {
+		long a0 = DhGroundFrameClock.start();
+		try {
+			accept0(tiles);
+		} finally {
+			DhGroundFrameClock.end(DhGroundFrameClock.ACCEPT, a0);
+		}
+	}
+
+	private static void accept0(DhGroundTile[] tiles) {
 		for (DhGroundTile t : tiles) {
 			answered++;
 			worldAnswered++;
@@ -333,17 +367,74 @@ public final class DhGroundMesh {
 				lateDropped++;
 				continue;
 			}
-			// (its colours into the tier's texture first, then had: a tier filled in between never finds it without its block)
+			if (level == null) continue;
+			COLOURING.add(key);
+			Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+			int g = generation;
+			if (colourer == null) colourer = java.util.concurrent.Executors.newFixedThreadPool(COLOUR_THREADS, r -> {
+				Thread th = new Thread(r, "radaraddon-far-mesh-colour");
+				th.setDaemon(true);
+				th.setPriority(Thread.NORM_PRIORITY - 1);
+				return th;
+			});
+			colourer.execute(() -> {
+				long c0 = System.nanoTime(), al = DhGroundFrameClock.threadAllocated();
+				int[] px = null;
+				try {
+					px = DhGroundMeshColours.pixels(t, biomes, LOOKS);
+				} catch (RuntimeException ex) {
+					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tile's colours could not be worked out", ex);
+				}
+				DhGroundFrameClock.workerAllocated(al);
+				COLOURED.add(new Object[] {t, px, g, System.nanoTime() - c0});
+			});
+		}
+	}
+
+	/**
+	 * One tile's worked-out colours into its tier's texture, then had (the old accept()'s order: its colours first, so a tier
+	 * filled in between never finds it without its block). False: nothing to do now.
+	 */
+	private static boolean colourOne() {
+		Object[] r;
+		while ((r = COLOURED.peek()) != null) {
+			DhGroundTile t = (DhGroundTile) r[0];
+			if ((Integer) r[2] != generation) {
+				COLOURED.poll();
+				continue;
+			}
+			boolean make = !DhGroundMeshColours.ready(t.tier);
+			if (make && texturesMade) return false;
+			COLOURED.poll();
+			long key = t.key();
+			COLOURING.remove(key);
+			int[] px = (int[]) r[1];
+			if (px == null) continue;
+			if (!wanted.contains(key) && !split.contains(key)) {
+				lateDropped++;
+				continue;
+			}
+			long s0 = System.nanoTime();
+			texturesMade |= make;
 			RELEASE_LATER.remove(key);
-			if (level != null) DhGroundMeshColours.put(t, level.registryAccess().registryOrThrow(Registries.BIOME), LOOKS, low() && t.tier <= from + 2, HAVE::containsKey);
+			DhGroundMeshColours.put(t, px, low() && t.tier <= from + 2, HAVE::containsKey);
 			HAVE.put(key, t);
 			HAVE_KEYS.add(key);
 			CAME.put(key, System.nanoTime());
 			DIRTY[t.tier] = true;
 			// (the next finer tier's edge meets this one's tiles: DhGroundMeshBand)
 			if (t.tier > 0) DIRTY[t.tier - 1] = true;
+			redrawSoon = true;
+			long took = System.nanoTime() - s0;
+			coloured++;
+			colourNanos += (Long) r[3];
+			colourMost = Math.max(colourMost, (Long) r[3]);
+			commits++;
+			commitNanos += took;
+			commitMost = Math.max(commitMost, took);
+			return true;
 		}
-		redrawSoon = true;
+		return false;
 	}
 
 	/**
@@ -429,11 +520,15 @@ public final class DhGroundMesh {
 
 	@SubscribeEvent
 	public static void onRender(RenderLevelStageEvent e) {
-		long t0 = System.nanoTime();
+		// (stutter 11-24: each frame's own cost, from one AFTER_SKY to the next, for status and the self-check; DhGroundFrameClock)
+		RenderLevelStageEvent.Stage st = e.getStage();
+		if (st == RenderLevelStageEvent.Stage.AFTER_SKY) DhGroundFrameClock.frame();
+		long t0 = DhGroundFrameClock.start();
 		try {
 			render(e);
 		} finally {
-			DhGroundSelfCheck.renderTime(System.nanoTime() - t0, e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY);
+			DhGroundFrameClock.end(DhGroundFrameClock.RENDER, t0);
+			DhGroundSelfCheck.renderTime(System.nanoTime() - t0, st == RenderLevelStageEvent.Stage.AFTER_SKY);
 		}
 	}
 
@@ -826,7 +921,11 @@ public final class DhGroundMesh {
 
 	/** Tier t's buffer anew, from the tiles of it there are, filled on the filling thread (vertices relative to an origin near the camera: floats). */
 	private static void fill(int t, Vec3 cam) {
-		double ox = Math.floor(cam.x), oy = level.getSeaLevel(), oz = Math.floor(cam.z);
+		// (stutter 11-24: the tier's origin kept while the camera is within ORIGIN_KEEP of it, so a part whose tiles did not change
+		// comes out the same bytes and its buffer on the GPU is kept: uploadOne(); floats stay finer than a millimetre out there)
+		double[] was = ORIGIN[t];
+		boolean keep = was != null && was[1] == level.getSeaLevel() && Math.abs(was[0] - cam.x) < ORIGIN_KEEP && Math.abs(was[2] - cam.z) < ORIGIN_KEEP;
+		double ox = keep ? was[0] : Math.floor(cam.x), oy = level.getSeaLevel(), oz = keep ? was[2] : Math.floor(cam.z);
 		// (the three nearest drawn tiers: a face a cell, strong slope light; the rest smooth; user 11-23)
 		// (Fable 11-23: high up the nearest tiers are the coarsest, a face a 512-block cell is a field of hard squares; the colour is
 		// the texture's now, so up there it is all smooth, the texture LINEAR)
@@ -844,36 +943,47 @@ public final class DhGroundMesh {
 			return th;
 		});
 		filler.execute(() -> {
-			java.util.List<DhGroundTile> tiles = new java.util.ArrayList<>();
+			long al = DhGroundFrameClock.threadAllocated();
+			// (stutter 11-24: parts by place, PART_SIDE x PART_SIDE tiles each, not by the order the set gives: an unchanged place
+			// is an unchanged part, kept on the GPU, and a change goes up as the parts about it, not the whole tier)
+			Map<Long, java.util.List<DhGroundTile>> groups = new java.util.LinkedHashMap<>();
 			Map<Long, DhGroundTile> byKey = new HashMap<>();
 			for (long key : d) {
 				DhGroundTile tile = HAVE.get(key);
 				if (tile == null || tile.tier != t) continue;
-				tiles.add(tile);
+				groups.computeIfAbsent(group(tile.tx, tile.tz), k -> new java.util.ArrayList<>()).add(tile);
 				byKey.put(tile.key(), tile);
 			}
 			Set<Long> keys = new HashSet<>(byKey.keySet());
 			DhGroundMeshBand band = band(t, w, fromNow, topNow, lowNow, detailNow, cells);
-			int parts = Math.max(1, (tiles.size() + PART_TILES - 1) / PART_TILES);
+			int parts = Math.max(1, groups.size());
 			double[] origin = {ox, oy, oz};
+			java.util.Iterator<Map.Entry<Long, java.util.List<DhGroundTile>>> each = groups.entrySet().iterator();
 			for (int part = 0; part < parts; part++) {
 				long t0 = System.nanoTime();
 				int quads = 0;
+				Map.Entry<Long, java.util.List<DhGroundTile>> grp = each.hasNext() ? each.next() : null;
 				BufferBuilder bb = FREE.poll();
 				if (bb == null) bb = new BufferBuilder(1 << 16);
 				bb.begin(VertexFormat.Mode.QUADS, DhGroundMeshShader.FORMAT);
 				try {
-					for (int k = part * PART_TILES; k < Math.min(tiles.size(), (part + 1) * PART_TILES); k++) quads += DhGroundMeshBuild.tile(bb, tiles.get(k), ox, oy, oz, flat, detail, byKey::containsKey, band, FIRST_LIVE.getOrDefault(tiles.get(k).key(), DhGroundMeshBuild.FADE_NEW));
+					// (the same order within a part every time: the same bytes for the same tiles)
+					if (grp != null) {
+						grp.getValue().sort(java.util.Comparator.comparingLong(DhGroundTile::key));
+						for (DhGroundTile tile : grp.getValue()) quads += DhGroundMeshBuild.tile(bb, tile, ox, oy, oz, flat, detail, byKey::containsKey, band, FIRST_LIVE.getOrDefault(tile.key(), DhGroundMeshBuild.FADE_NEW));
+					}
 				} catch (RuntimeException ex) {
 					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be filled", ex);
 				}
 				BufferBuilder.RenderedBuffer done = bb.end();
+				long gk = grp == null ? Long.MIN_VALUE : grp.getKey();
 				if (quads == 0) {
 					// (nothing in it: no buffer to upload; the part is still counted, so the tier swaps when the rest are up)
 					done.release();
-					READY.add(new Object[] {t, null, origin, 0, g, System.nanoTime() - t0, bb, parts, keys});
-				} else READY.add(new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys});
+					READY.add(new Object[] {t, null, origin, 0, g, System.nanoTime() - t0, bb, parts, keys, gk, 0L});
+				} else READY.add(new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys, gk, DhGroundMeshPart.hash(done.vertexBuffer())});
 			}
+			DhGroundFrameClock.workerAllocated(al);
 		});
 	}
 
@@ -897,8 +1007,35 @@ public final class DhGroundMesh {
 	/** Finished parts to the GPU within UPLOAD_BUDGET (at least one); a tier's parts all up, they replace the ones drawn. */
 	private static void upload() {
 		long start = System.nanoTime();
-		while (uploadOne() && System.nanoTime() - start < UPLOAD_BUDGET) {
+		texturesMade = false;
+		// (what the frame has spent already, its tick (the rings) above all, comes off the budget; a quarter of it at least)
+		long budget = Math.max(UPLOAD_BUDGET / 4, UPLOAD_BUDGET - DhGroundFrameClock.spent());
+		// (stutter 11-24: the tiles come (their colours into the textures) and the tiers' parts share the budget; one of each at
+		// least, so neither waits on the other)
+		boolean c = colourOne(), p = uploadOne();
+		while ((c || p) && System.nanoTime() - start < budget) {
+			if (c) c = colourOne();
+			if (p && System.nanoTime() - start < budget) p = uploadOne();
 		}
+	}
+
+	/** Parts a side, tiles (PART_TILES a part at most); how far the camera goes from a tier's origin before the origin is moved. */
+	private static final int PART_SIDE = 4;
+	private static final double ORIGIN_KEEP = 2048;
+	/** Frames a swapped-out buffer waits before it is filled again (stutter 11-24: one the GPU may still be drawing from). */
+	private static final int VB_WAIT = 3;
+	private static final java.util.ArrayDeque<Long> VB_FREE_AT = new java.util.ArrayDeque<>();
+	private static long partsKept;
+
+	private static long group(int tx, int tz) {
+		return (long) Math.floorDiv(tx, PART_SIDE) << 32 | Math.floorDiv(tz, PART_SIDE) & 0xFFFFFFFFL;
+	}
+
+	/** The live part of tier t at place `group` whose bytes were `hash`, drawn from `origin`; null if none. */
+	private static DhGroundMeshPart same(int t, long group, long hash, double[] origin) {
+		if (LIVE[t] == null || ORIGIN[t] == null || !java.util.Arrays.equals(ORIGIN[t], origin)) return null;
+		for (DhGroundMeshPart p : LIVE[t]) if (p.group == group && p.hash == hash) return p;
+		return null;
 	}
 
 	/** One part up (empty ones on the way take no time). False: nothing was waiting. */
@@ -916,10 +1053,19 @@ public final class DhGroundMesh {
 				continue;
 			}
 			if (STAGING[t] == null) STAGING[t] = new java.util.ArrayList<>();
-			if (done != null) {
+			DhGroundMeshPart kept = done == null ? null : same(t, (Long) r[9], (Long) r[10], (double[]) r[2]);
+			if (kept != null) {
+				// (the same bytes as the part drawn there now: that buffer goes on, nothing uploaded)
+				done.release();
+				done = null;
+				STAGING[t].add(kept);
+				partsKept++;
+			} else if (done != null) {
 				// (each step timed: where the upload's longest frames go, round 7: 8 ms at most)
 				long p0 = System.nanoTime();
-				VertexBuffer vb = VB_FREE.isEmpty() ? new VertexBuffer(VertexBuffer.Usage.STATIC) : VB_FREE.poll();
+				VertexBuffer vb = !VB_FREE.isEmpty() && frames - VB_FREE_AT.peek() >= VB_WAIT ? VB_FREE.poll() : null;
+				if (vb != null) VB_FREE_AT.poll();
+				else vb = new VertexBuffer(VertexBuffer.Usage.STATIC);
 				long p1 = System.nanoTime();
 				vb.bind();
 				vb.upload(done);
@@ -930,13 +1076,15 @@ public final class DhGroundMesh {
 				STEP_MOST[1] = Math.max(STEP_MOST[1], p2 - p1);
 				STEP_MOST[2] = Math.max(STEP_MOST[2], p3 - p2);
 				STEP_MOST[3] = Math.max(STEP_MOST[3], (long) done.drawState().vertexCount());
-				STAGING[t].add(new DhGroundMeshPart(vb, (Integer) r[3] * 4));
+				STAGING[t].add(new DhGroundMeshPart(vb, (Integer) r[3] * 4, (Long) r[9], (Long) r[10]));
 			} else STAGING[t].add(null);
 			FREE.add(bb);
 			rebuildNanos += (Long) r[5];
 			rebuildMost = Math.max(rebuildMost, (Long) r[5]);
 			if (STAGING[t].size() == (Integer) r[7]) {
 				long s0 = System.nanoTime();
+				// (the parts kept on in the new build are not let go)
+				if (LIVE[t] != null) LIVE[t].removeIf(STAGING[t]::contains);
 				close(LIVE[t]);
 				java.util.List<DhGroundMeshPart> up = new java.util.ArrayList<>();
 				int vertices = 0;
@@ -1038,8 +1186,10 @@ public final class DhGroundMesh {
 		if (parts == null) return;
 		for (DhGroundMeshPart p : parts) {
 			if (p == null) continue;
-			if (VB_FREE.size() < 64) VB_FREE.add(p.buffer);
-			else p.buffer.close();
+			if (VB_FREE.size() < 64) {
+				VB_FREE.add(p.buffer);
+				VB_FREE_AT.add(frames);
+			} else p.buffer.close();
 		}
 	}
 
@@ -1067,6 +1217,9 @@ public final class DhGroundMesh {
 		coverDone = null;
 		coverBusy = false;
 		while (!VB_FREE.isEmpty()) VB_FREE.poll().close();
+		VB_FREE_AT.clear();
+		COLOURED.clear();
+		COLOURING.clear();
 		CAME.clear();
 		latN = 0;
 		nearNow = nearSum = nearMost = 0;
@@ -1075,6 +1228,8 @@ public final class DhGroundMesh {
 		LOOKS.clear();
 		DhGroundMeshColours.clear();
 		for (int t = 0; t < DhGroundTile.TIERS; t++) {
+			// (a part kept on from the live build is in both: let go once)
+			if (STAGING[t] != null && LIVE[t] != null) STAGING[t].removeIf(LIVE[t]::contains);
 			close(LIVE[t]);
 			close(STAGING[t]);
 			LIVE[t] = STAGING[t] = null;
@@ -1141,6 +1296,11 @@ public final class DhGroundMesh {
 				c.getSource().sendSuccess(() -> Component.literal(h.length() > 600 ? h.substring(0, 600) + "..." : h), false);
 				return 1;
 			}))
+			.then(Commands.literal("resetstats").executes(c -> {
+				DhGroundFrameClock.reset();
+				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH frame and allocation figures started again"), false);
+				return 1;
+			}))
 			.then(Commands.literal("status").executes(c -> {
 				c.getSource().sendSuccess(() -> Component.literal(status()), false);
 				return 1;
@@ -1156,6 +1316,9 @@ public final class DhGroundMesh {
 		}
 		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most: making %.2f, uploading %.2f, unbinding %.2f; %d vertices a part at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (on the render thread %.2f ms each, %.2f ms at most; off it %.2f ms each, %.2f ms at most); texture blocks overwritten while had %d, none free %d; come -> on screen %s; within 1 km coarser than wanted by %.2f tiers now, %.2f on average (%d looks), %.2f at most%s",
 			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
-			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, (!DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; " + PACK_NOTE) + (net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") ? "; Distant Horizons: " + DhGroundMeshDh.status() : ""));
+			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, (!DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; " + PACK_NOTE) + (net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") ? "; Distant Horizons: " + DhGroundMeshDh.status() : ""))
+			+ String.format(Locale.ROOT, "; colours worked out off the render thread %d (%.2f ms each, %.2f ms at most), put in on it %d (%.2f ms each, %.2f ms at most), waiting %d; parts kept on the GPU unchanged %d",
+				coloured, coloured == 0 ? 0 : colourNanos / 1e6 / coloured, colourMost / 1e6, commits, commits == 0 ? 0 : commitNanos / 1e6 / commits, commitMost / 1e6, COLOURING.size(), partsKept)
+			+ DhGroundFrameClock.status();
 	}
 }

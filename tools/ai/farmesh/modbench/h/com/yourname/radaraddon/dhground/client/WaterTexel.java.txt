@@ -1,0 +1,15 @@
+package com.yourname.radaraddon.dhground.client;
+import com.yourname.radaraddon.dhground.*;
+public class WaterTexel { public static void main(String[] a) {
+ net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> reg = new net.minecraft.core.Registry<>();
+ for (int i = 0; i < 3; i++) { net.minecraft.world.level.biome.Biome b = new net.minecraft.world.level.biome.Biome(); b.water = 0x45ADF2; reg.by.put(i, b); net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> h = new net.minecraft.core.Holder<>(); h.tags.add(net.minecraft.tags.BiomeTags.IS_OCEAN); reg.hs.put(i, h); }
+ java.util.Map<Integer, DhGroundLook> looks = new java.util.concurrent.ConcurrentHashMap<>();
+ for (int tier : new int[] {0, 4, 8}) {
+  DhGroundTile t = Bench.tile(tier, 3, -2);
+  int[] px = DhGroundMeshColours.pixels(t, reg, looks); int side = DhGroundColours.SIDE;
+  int deepest = -1; double dmax = -1;
+  for (int q = 0; q < side * side; q++) { double d = t.sea - DhGroundColours.height(t, (q / side + 0.5) / 4, (q % side + 0.5) / 4); if (d > dmax) { dmax = d; deepest = q; } }
+  int w = px[side * side + deepest];
+  System.out.printf("t%d deepest %.0f blocks: water texel rgb (%d,%d,%d) -> drawn x0.92 (%d,%d,%d)%n", tier, dmax, w & 255, w >> 8 & 255, w >> 16 & 255, Math.round((w & 255) * 0.9216), Math.round((w >> 8 & 255) * 0.9216), Math.round((w >> 16 & 255) * 0.9216));
+ }
+}}

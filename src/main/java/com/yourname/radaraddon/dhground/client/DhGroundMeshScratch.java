@@ -1,0 +1,24 @@
+package com.yourname.radaraddon.dhground.client;
+
+import com.yourname.radaraddon.dhground.DhGroundTile;
+
+/**
+ * FAR-MESH stutter 11-24: DhGroundMeshBuild.tile()'s working arrays, one set a thread, used again for every tile (they were made
+ * anew a tile, some 20 KB each). Top-level (project rule).
+ */
+final class DhGroundMeshScratch {
+	static final int M = DhGroundTile.N + 3, N1 = DhGroundTile.N + 1;
+	final double[] base = new double[M * M], fine = new double[M * M], target = new double[M * M], w = new double[M * M], h = new double[M * M], to = new double[M * M];
+	final int[] light = new int[N1 * N1], faceLight = new int[DhGroundTile.N * DhGroundTile.N];
+	final float[] nx = new float[M * M], nz = new float[M * M];
+	private static final ThreadLocal<DhGroundMeshScratch> MINE = ThreadLocal.withInitial(DhGroundMeshScratch::new);
+
+	/** This thread's set; the arrays read before they are written cleared (normals, face light). */
+	static DhGroundMeshScratch get() {
+		DhGroundMeshScratch s = MINE.get();
+		java.util.Arrays.fill(s.nx, 0f);
+		java.util.Arrays.fill(s.nz, 0f);
+		java.util.Arrays.fill(s.faceLight, 0);
+		return s;
+	}
+}

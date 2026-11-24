@@ -1,0 +1,5 @@
+package com.mojang.blaze3d.platform;
+public class NativeImage { final int w,h; final int[] px; public static long uploadedTexels, uploads;
+ public NativeImage(int w,int h){this.w=w;this.h=h;px=new int[w*h];}
+ public int getWidth(){return w;} public void setPixelRGBA(int x,int y,int c){px[y*w+x]=c;} public int getPixelRGBA(int x,int y){return px[y*w+x];}
+ public void upload(int l,int a,int b,int c,int d,int ww,int hh,boolean bl,boolean cl,boolean mm,boolean close){uploads++;uploadedTexels+=(long)ww*hh;} }

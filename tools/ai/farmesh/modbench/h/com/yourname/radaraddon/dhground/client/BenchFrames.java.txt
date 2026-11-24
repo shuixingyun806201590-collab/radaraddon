@@ -1,0 +1,86 @@
+package com.yourname.radaraddon.dhground.client;
+import com.yourname.radaraddon.dhground.*;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import java.util.*;
+import java.util.concurrent.*;
+/**
+ * Moving-camera frames (module level): 60 fps, the camera at `speed` m/s for `secs` s; each frame on this thread what the mesh
+ * does on the render thread: its tick every 3rd frame (rings every 10th tick, asks every 2nd), the tiles that came (up to
+ * tilesPerSecond, the newly wanted ones). OLD: colours worked out here and the old ring walk; NEW: colours on 2 worker threads,
+ * texels put in within the 1.5 ms budget. Buffers built on a worker (both). GL uploads and draws are not in it (no GL here).
+ */
+public class BenchFrames {
+	public static void main(String[] a) throws Exception {
+		boolean old = a[0].equals("old");
+		double speed = Double.parseDouble(a[1]), secs = Double.parseDouble(a[2]);
+		int perSecond = 200, cells = 48, from = Integer.parseInt(a.length > 3 ? a[3] : "0");
+		net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> reg = new net.minecraft.core.Registry<>();
+		for (int i = 0; i < 3; i++) { reg.by.put(i, new net.minecraft.world.level.biome.Biome()); reg.hs.put(i, new net.minecraft.core.Holder<>()); }
+		Map<Integer, DhGroundLook> looks = new ConcurrentHashMap<>();
+		ExecutorService colourer = Executors.newFixedThreadPool(2), filler = Executors.newSingleThreadExecutor();
+		ConcurrentLinkedQueue<Object[]> coloured = new ConcurrentLinkedQueue<>();
+		Set<Long> have = new HashSet<>(), pending = new HashSet<>();
+		ArrayDeque<Long> inbound = new ArrayDeque<>();
+		int frames = (int) (secs * 60);
+		long[] ft = new long[frames];
+		long allocBefore = Bench.MX.getCurrentThreadAllocatedBytes(), w0 = System.nanoTime();
+		int commitsNow = 0; long slowest = 0;
+		double budgetTiles = 0; long madeAlloc = 0;
+		int top = from; while (top < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(top) * cells < 64000) top++;
+		double[] rad = Arrays.copyOf(DhGroundRings.radii(top + 1, from, cells), top + 1);
+		long[] wanted = new long[0];
+		for (int f = 0; f < frames; f++) {
+			long t0 = System.nanoTime(), made = 0;
+			double cx = speed * f / 60.0, cz = 0.3 * speed * f / 60.0;
+			long k0 = System.nanoTime();
+			if (f % 3 == 0) {
+				int tick = f / 3;
+				if (tick % 10 == 0) {
+					wanted = old ? DhGroundRingsOld.tiers(cx, cz, rad) : DhGroundRings.tiers(cx, cz, rad);
+					Set<Long> now = new HashSet<>(); for (long k : wanted) now.add(k);
+					have.retainAll(now);
+					long[] order = DhGroundCover.byWay(wanted, cx, cz, speed, 0.3 * speed, 3, from + 1);
+					for (long k : order) if (!have.contains(k) && !pending.contains(k)) { pending.add(k); inbound.add(k); }
+				}
+			}
+			long kt = System.nanoTime() - k0; 
+			long ma0 = Bench.MX.getCurrentThreadAllocatedBytes();
+			// the server's answers, perSecond at most
+			budgetTiles += perSecond / 60.0;
+			while (budgetTiles >= 1 && !inbound.isEmpty()) {
+				budgetTiles--;
+				long k = inbound.poll();
+				// (made by the server and decoded off the render thread: not counted)
+				long m0 = System.nanoTime();
+				DhGroundTile t = Bench.tile(DhGroundTile.keyTier(k), DhGroundTile.keyX(k), DhGroundTile.keyZ(k));
+				made += System.nanoTime() - m0;
+				madeAlloc += Bench.MX.getCurrentThreadAllocatedBytes() - ma0; ma0 = Bench.MX.getCurrentThreadAllocatedBytes();
+				if (old) { DhGroundMeshColours.put(t, reg, looks, t.tier <= 2, have::contains); have.add(k); pending.remove(k); }
+				else colourer.execute(() -> coloured.add(new Object[] {t, DhGroundMeshColours.pixels(t, reg, looks)}));
+			}
+			if (!old) {
+				long s = System.nanoTime(); Object[] r; commitsNow = 0; slowest = 0;
+				while ((r = coloured.poll()) != null) {
+					DhGroundTile t = (DhGroundTile) r[0];
+					long p0 = System.nanoTime();
+					DhGroundMeshColours.put(t, (int[]) r[1], t.tier <= 2, have::contains); have.add(t.key()); pending.remove(t.key());
+					commitsNow++; slowest = Math.max(slowest, System.nanoTime() - p0);
+					if (System.nanoTime() - s > Math.max(375_000, 1_500_000 - kt)) break;
+				}
+			}
+			ft[f] = System.nanoTime() - t0 - made;
+			// the rest of the frame (16.7 ms) is the game's: wait it out so the workers run as they would
+			long left = 16_666_667 - (System.nanoTime() - t0);
+			if (left > 0) Thread.sleep(left / 1_000_000, (int) (left % 1_000_000));
+		}
+		double wall = (System.nanoTime() - w0) / 1e9;
+		long alloc = Bench.MX.getCurrentThreadAllocatedBytes() - allocBefore - madeAlloc;
+		long[] s = ft.clone(); Arrays.sort(s);
+		int warm = 0;
+		System.out.printf(Locale.ROOT, "%s %.0f m/s %ds from t%d: frame ms median %.3f p99 %.3f max %.2f; frames >4 ms %d, >16 ms %d; this thread allocated %.1f MB/s; tiles had %d%n",
+			a[0], speed, (int) secs, from, s[frames / 2] / 1e6, s[(int) (frames * 0.99)] / 1e6, s[frames - 1] / 1e6, Arrays.stream(ft).filter(x -> x > 4_000_000).count(), Arrays.stream(ft).filter(x -> x > 16_000_000).count(), alloc / wall / 1e6, have.size());
+		long[] w = Arrays.copyOfRange(ft, 300, frames); Arrays.sort(w); int m = w.length;
+		System.out.printf(Locale.ROOT, "   after the first 5 s: median %.3f p99 %.3f max %.2f; >2 ms %d, >4 ms %d of %d%n", w[m / 2] / 1e6, w[(int) (m * 0.99)] / 1e6, w[m - 1] / 1e6, Arrays.stream(w).filter(x -> x > 2_000_000).count(), Arrays.stream(w).filter(x -> x > 4_000_000).count(), m);
+		colourer.shutdownNow(); filler.shutdownNow();
+	}
+}

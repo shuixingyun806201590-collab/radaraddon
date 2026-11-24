@@ -112,6 +112,17 @@ public final class DhGroundMeshColours {
 		return (int) Math.round(r / n) << 16 | (int) Math.round(g / n) << 8 | (int) Math.round(b / n);
 	}
 
+	/**
+	 * A water texel: vanilla's water seen from above (DhGroundPalette.vanillaWater) for the biome, `depth8` (depth / 8 blocks, as
+	 * depth[] holds it) over the sea bed of depth band `band`, divided by the water face's own light (DhGroundMeshMath.WATER_LIGHT,
+	 * which the shader multiplies it by), so that the face drawn is vanilla's colour.
+	 */
+	static int seenWater(DhGroundLook look, double depth8, int band) {
+		int v = DhGroundPalette.vanillaWater(look.waterTint, depth8 * 8, BED[Math.max(0, Math.min(3, band))]);
+		double k = 255.0 / DhGroundMeshMath.WATER_LIGHT;
+		return (int) Math.min(255, Math.round((v >> 16 & 255) * k)) << 16 | (int) Math.min(255, Math.round((v >> 8 & 255) * k)) << 8 | (int) Math.min(255, Math.round((v & 255) * k));
+	}
+
 	/** The ice over a texel (x0, z0 its corner): the mean of DhGroundPalette.ice over its area as area(). */
 	static int iceArea(int open, double x0, double z0, double sample) {
 		int k = areaPoints(sample);
@@ -164,46 +175,31 @@ public final class DhGroundMeshColours {
 	}
 
 	static void put(DhGroundTile t, Registry<Biome> biomes, Map<Integer, DhGroundLook> looks, boolean sharp, java.util.function.LongPredicate had) {
+		put(t, pixels(t, biomes, looks), sharp, had);
+	}
+
+	/** Are tier t's two textures there (at the side slots on/off asks for)? Render thread. */
+	static boolean ready(int tier) {
 		int size = size();
-		// (made anew when slots were switched: the texture's side is another then)
-		if (TEXTURES[t.tier] != null && (TEXTURES[t.tier].getPixels() == null || TEXTURES[t.tier].getPixels().getWidth() != size)) {
-			TEXTURES[t.tier].close();
-			TEXTURES[t.tier] = null;
-			if (WATER[t.tier] != null) WATER[t.tier].close();
-			WATER[t.tier] = null;
-		}
-		if (TEXTURES[t.tier] == null) TEXTURES[t.tier] = new DynamicTexture(size, size, false);
-		if (WATER[t.tier] == null) WATER[t.tier] = new DynamicTexture(size, size, false);
-		NativeImage img = TEXTURES[t.tier].getPixels(), wimg = WATER[t.tier].getPixels();
-		if (img == null || wimg == null) return;
-		int side = DhGroundColours.SIDE, x0, z0;
-		if (slots()) {
-			Integer s = SLOT.get(t.key());
-			if (s == null) {
-				Integer free = slotsOf(t.tier).poll();
-				if (free == null) {
-					// (all taken: should not be; counted, and the first block written over)
-					slotsFull++;
-					free = 0;
-				}
-				SLOT.put(t.key(), s = free);
-			}
-			x0 = s % PER * PITCH + B;
-			z0 = s / PER * PITCH + B;
-		} else {
-			x0 = DhGroundColours.texel(t.tx, TEX);
-			z0 = DhGroundColours.texel(t.tz, TEX);
-			int block = t.tier << 20 | (x0 / side) << 10 | z0 / side;
-			Long was = OWNER.put(block, t.key());
-			if (was != null && was != t.key() && had.test(was)) overwrites++;
-		}
+		return TEXTURES[tier] != null && TEXTURES[tier].getPixels() != null && TEXTURES[tier].getPixels().getWidth() == size && WATER[tier] != null;
+	}
+
+	/**
+	 * Tile t's samples worked out (stutter 11-24: done in put() on the client thread, a coarse tile 6-7 ms and up to 19, up to 200
+	 * tiles a second): SIDE x SIDE ground texels (ABGR, alpha its baked hill shade) then as many water texels. No game state but
+	 * the biomes (read only) and `looks` (concurrent): any thread.
+	 */
+	static int[] pixels(DhGroundTile t, Registry<Biome> biomes, Map<Integer, DhGroundLook> looks) {
+		int side = DhGroundColours.SIDE;
+		int[] out = new int[2 * side * side];
 		// (meshArt, Fable 11-24: the restrained palette, DhGroundPalette)
 		boolean art = com.yourname.radaraddon.dhground.DhGroundConfig.meshArt();
 		double sample = (double) t.cell() / DhGroundColours.SUB, wx0 = (double) t.tx * t.size(), wz0 = (double) t.tz * t.size();
 		// (r10, Fable: r3's average within the tile broke at tile edges, squares on the sea: the depth now from the ground's
 		// height as the mesh draws it (its corners shared with the tiles about), 3 x 3 a sample, by 8 blocks a band, fractional)
-		double[] depth = art ? new double[side * side] : null;
-		if (art) {
+		// (water 11-24: the depth is the vanilla water's too (its bed's light), with art or without)
+		double[] depth = new double[side * side];
+		{
 			for (int a = 0; a < side; a++) for (int b = 0; b < side; b++) {
 				double sum = 0;
 				for (int da = -1; da <= 1; da++) for (int db = -1; db <= 1; db++) sum += t.sea - DhGroundColours.height(t, (a + 0.5 + da) / DhGroundColours.SUB, (b + 0.5 + db) / DhGroundColours.SUB);
@@ -238,13 +234,17 @@ public final class DhGroundMeshColours {
 					default -> rgb = BED[band];
 				}
 				// (11-24 truth check: frozen seas and rivers are ice in the world, drawn as open water: where the biome snows at the sea, ice)
-				int water = art && look.snowFrom <= t.sea + 1 ? iceArea(DhGroundPalette.water(depth[si * side + sj]), wx0 + si * sample, wz0 + sj * sample, sample) : art ? DhGroundPalette.water(depth[si * side + sj]) : DhGroundLook.water(look, band * 8 + 4);
+				// (water 11-24, user: "the border line must go": the water as vanilla's real chunks show it from above (the biome's
+				// water colour through the water texture over the lit bed, DhGroundPalette.vanillaWater), not the art's own steel
+				// blue; the air over it in the shader as before. Ice where the biome freezes at the sea, its leads this water)
+				int open = seenWater(look, depth[si * side + sj], band);
+				int water = art && look.snowFrom <= t.sea + 1 ? iceArea(open, wx0 + si * sample, wz0 + sj * sample, sample) : open;
 				// (truth, Fable 11-24: the world's own top where the server read it; ground only, the water's face as before but ice)
 				int truth = t.truth == null ? 0 : t.truth[si * side + sj];
 				boolean openWater = (truth & 0xFFFFFF) == net.minecraft.world.level.material.MapColor.WATER.col && (truth & 0xFF000000) == DhGroundTile.TRUTH_RGB;
 				if (openWater) {
 					// (the world's open water there: no floe; the land colour left to the rules)
-					if (art) water = DhGroundPalette.water(depth[si * side + sj]);
+					water = open;
 				} else if (truth != 0 && kind < DhGroundColours.WATER) rgb = truth == DhGroundTile.TRUTH_LEAVES ? (art ? DhGroundPalette.woods(look) : DhGroundLook.scale(look.rgb, 85)) : art ? DhGroundPalette.truth(truth & 0xFFFFFF) : truth & 0xFFFFFF;
 				else if (truth != 0 && (truth & 0xFF000000) == DhGroundTile.TRUTH_RGB) water = art ? DhGroundPalette.truth(truth & 0xFFFFFF) : truth & 0xFFFFFF;
 				// (flecks, a few per cent lighter or darker by the sample's place in the world; seamless LOD (c), Fable 11-24: with
@@ -259,9 +259,54 @@ public final class DhGroundMeshColours {
 				// (NativeImage is ABGR. The ground's alpha: its baked hill shade, PL-025 §8 ⑦; the water's alpha: what the server
 				// called it, land 255, water 0, for /radar_farmesh debug 3 only)
 				int shade = (int) Math.round(255 * shade(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB));
-				img.setPixelRGBA(x0 + si, z0 + sj, shade << 24 | (rgb & 0xFF) << 16 | (rgb & 0xFF00) | (rgb >> 16 & 0xFF));
-				wimg.setPixelRGBA(x0 + si, z0 + sj, (kind >= DhGroundColours.WATER ? 0 : 0xFF000000) | (water & 0xFF) << 16 | (water & 0xFF00) | (water >> 16 & 0xFF));
+				out[si * side + sj] = shade << 24 | (rgb & 0xFF) << 16 | (rgb & 0xFF00) | (rgb >> 16 & 0xFF);
+				out[side * side + si * side + sj] = (kind >= DhGroundColours.WATER ? 0 : 0xFF000000) | (water & 0xFF) << 16 | (water & 0xFF00) | (water >> 16 & 0xFF);
 			}
+		}
+		return out;
+	}
+
+	/**
+	 * Tile t's worked-out samples (pixels()) into its block of its tier's textures, the borders, uploaded. Render thread; its
+	 * textures made here if they are not there (ready()).
+	 */
+	static void put(DhGroundTile t, int[] px, boolean sharp, java.util.function.LongPredicate had) {
+		int size = size();
+		// (made anew when slots were switched: the texture's side is another then)
+		if (TEXTURES[t.tier] != null && (TEXTURES[t.tier].getPixels() == null || TEXTURES[t.tier].getPixels().getWidth() != size)) {
+			TEXTURES[t.tier].close();
+			TEXTURES[t.tier] = null;
+			if (WATER[t.tier] != null) WATER[t.tier].close();
+			WATER[t.tier] = null;
+		}
+		if (TEXTURES[t.tier] == null) TEXTURES[t.tier] = new DynamicTexture(size, size, false);
+		if (WATER[t.tier] == null) WATER[t.tier] = new DynamicTexture(size, size, false);
+		NativeImage img = TEXTURES[t.tier].getPixels(), wimg = WATER[t.tier].getPixels();
+		if (img == null || wimg == null) return;
+		int side = DhGroundColours.SIDE, x0, z0;
+		if (slots()) {
+			Integer s = SLOT.get(t.key());
+			if (s == null) {
+				Integer free = slotsOf(t.tier).poll();
+				if (free == null) {
+					// (all taken: should not be; counted, and the first block written over)
+					slotsFull++;
+					free = 0;
+				}
+				SLOT.put(t.key(), s = free);
+			}
+			x0 = s % PER * PITCH + B;
+			z0 = s / PER * PITCH + B;
+		} else {
+			x0 = DhGroundColours.texel(t.tx, TEX);
+			z0 = DhGroundColours.texel(t.tz, TEX);
+			int block = t.tier << 20 | (x0 / side) << 10 | z0 / side;
+			Long was = OWNER.put(block, t.key());
+			if (was != null && was != t.key() && had.test(was)) overwrites++;
+		}
+		for (int si = 0; si < side; si++) for (int sj = 0; sj < side; sj++) {
+			img.setPixelRGBA(x0 + si, z0 + sj, px[si * side + sj]);
+			wimg.setPixelRGBA(x0 + si, z0 + sj, px[side * side + si * side + sj]);
 		}
 		TEXTURES[t.tier].bind();
 		if (slots()) {

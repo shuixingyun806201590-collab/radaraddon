@@ -25,7 +25,8 @@ final class DhGroundPalette {
 		double lead = Math.abs(noise(wx, wz, 90, 21)), pool = noise(wx, wz, 140, 23);
 		// (r16: the pools' term was the wrong way about, water nearly everywhere)
 		double f = Math.min(smooth(0.035, 0.06, lead), smooth(-0.62, -0.56, pool));
-		return mix(scale(mix(SHALLOW_SEA, DEEP_SEA, 0.6)), ICE, f);
+		// (water 11-24: the leads the biome's own water, vanilla's, as the open sea next to it; was a fixed steel blue)
+		return mix(open, ICE, f);
 	}
 
 	private static int scale(int rgb) {
@@ -84,6 +85,35 @@ final class DhGroundPalette {
 	/** The water by depth (0 shallow to 3 deep, fractional: no steps between bands, round 3): steel blue, darker with depth. */
 	static int water(double band) {
 		return DhGroundLook.scale(mix(SHALLOW_SEA, DEEP_SEA, Math.max(0, Math.min(3, band)) / 3.0), BRIGHT);
+	}
+
+	/**
+	 * FAR-MESH water (user 11-24: "the border line must go"; the mesh's steel blue against vanilla's cyan water was a hard line at
+	 * the real chunks): vanilla's water as seen from above at noon in clear weather, the colour the real chunks show next to the
+	 * mesh. Vanilla draws the water's top face with its texture (1.20.1 water_still: grey 0.694, alpha 0.706 on average) tinted
+	 * by the biome's water colour, full light, blended over the bed below it, which is lit by the sky light left after the water
+	 * (one level less a block of it) as the light map has it. So: A T tint + (1 - A) bed light(depth). `tint` and `bed` 0xRRGGBB,
+	 * `depth` blocks of water over the bed. Only the biome's own colour and the texture: no art (no warmth, no darkening), so it
+	 * keeps the biome's hue, never purple unless the biome's water is.
+	 */
+	static int vanillaWater(int tint, double depth, int bed) {
+		double a = WATER_ALPHA, k = a * WATER_GREY, b = (1 - a) * skyLight(15 - (int) Math.ceil(Math.max(0, depth)));
+		int r = (int) Math.round(Math.min(255, k * (tint >> 16 & 255) + b * (bed >> 16 & 255)));
+		int g = (int) Math.round(Math.min(255, k * (tint >> 8 & 255) + b * (bed >> 8 & 255)));
+		int bl = (int) Math.round(Math.min(255, k * (tint & 255) + b * (bed & 255)));
+		return r << 16 | g << 8 | bl;
+	}
+
+	/** Vanilla's water texture (block/water_still.png, 1.20.1): its mean alpha and mean grey, measured from the game's own file. */
+	static final double WATER_ALPHA = 0.706, WATER_GREY = 0.694;
+
+	/**
+	 * The light map's brightness for sky light `level` at noon (LightTexture, 1.20.1, overworld): l / (4 - 3 l), half way to its
+	 * gamma-lifted 1 - (1 - x)^4 (the default brightness 0.5), 4% toward 0.75.
+	 */
+	static double skyLight(int level) {
+		double l = Math.max(0, Math.min(15, level)) / 15.0, f = l / (4 - 3 * l), lifted = 1 - Math.pow(1 - f, 4);
+		return 0.96 * (f + 0.5 * (lifted - f)) + 0.04 * 0.75;
 	}
 
 	/** Lightness and warmth by place (round 3, Fable: mottled at middle distance): lightness +-LIGHT, warm / cool +-WARM. */
