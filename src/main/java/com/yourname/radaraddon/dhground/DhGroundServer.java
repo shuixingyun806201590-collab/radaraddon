@@ -53,12 +53,12 @@ public final class DhGroundServer {
 	private static long sent, overBudget, outOfRange, outOfRangeRiding, noGround, tick;
 	/** DH-B2-P0: worked out, sent, not answered (over the allowance or out of range), a second over the last ten. */
 	private static final DhGroundRate RATE = new DhGroundRate(3);
-	private static ExecutorService pool;
+	private static volatile ExecutorService pool;
 	/**
 	 * Fable 11-24: as many tiles worked out at once as the pool has threads, fewer while the server's ticks run long: the
 	 * tick thread holds back half the permits over 45 ms an average tick and gives them back under 35.
 	 */
-	private static java.util.concurrent.Semaphore gate;
+	private static volatile java.util.concurrent.Semaphore gate;
 	private static int poolThreads, heldBack;
 	private static boolean saidFailed;
 
@@ -170,6 +170,8 @@ public final class DhGroundServer {
 			asker.queue.ask(key, now);
 			if (asker.queue.overflow != before) overBudget++;
 		}
+		allowance(asker);
+		wake(world, asker);
 	}
 
 	/** Tile `key` being made goes to `asker` when done (once, however often it asks meanwhile). */
@@ -183,39 +185,57 @@ public final class DhGroundServer {
 		});
 	}
 
-	/** Tiles one tile thread takes from a queue in one go before it lets another queue's turn come (fair among players). */
+	/** Tiles one tile thread takes from a queue in one go before it goes to the back of the pool's line (fair among players). */
 	private static final int TAKES_A_TURN = 8;
 
 	/**
-	 * Server tick: each asker's queue rid of what is no longer wanted, its allowance set, and tile threads set taking from it
-	 * (as many as the pool has, while it has tiles waiting). A thread takes the best ranked tile when it is free (not when the
-	 * tile was asked for), works it out, and takes the next.
+	 * Server tick: each asker's queue rid of what is no longer wanted, its allowance set, its tile threads woken. A thread takes
+	 * the best ranked tile when it is free (not when the tile was asked for), works it out, and takes the next.
 	 */
 	private static void feed(ServerPlayer player, DhGroundAsker asker, long now) {
 		if (!(player.level() instanceof ServerLevel level)) return;
 		DhGroundWorld world = WORLDS.get(level.dimension());
 		asker.queue.tick(now);
 		if (world == null || world.maker == null || world.name != asker.world) return;
+		allowance(asker);
+		wake(world, asker);
+	}
+
+	private static void allowance(DhGroundAsker asker) {
 		// (user 11-24: the mesh's 1200 tiles about a moving player at 60 a second never came near; for the mesh the allowance is at
 		// least 50 a second a tile thread (8 threads: 400), the threads' own pace with 3 ms a tile being some 300 a second each)
 		asker.queue.perSecond = asker.colours ? Math.max(DhGroundConfig.perSecond(), 50 * DhGroundConfig.threads()) : DhGroundConfig.perSecond();
 		asker.queue.first = Math.max(asker.queue.perSecond, DhGroundConfig.laneTiles());
+	}
+
+	/**
+	 * As many tile threads taking from its queue as the pool has, while it has tiles waiting: at once when asked (not at the
+	 * tick's end), and every tick (the allowance refilled). (Container end-to-end bench 11-24, one tile thread: woken only at the
+	 * tick's end and leaving after a turn, the thread stood idle four tenths of the time: 49 tiles a second against 110.)
+	 */
+	private static void wake(DhGroundWorld world, DhGroundAsker asker) {
 		if (asker.queue.size() == 0) return;
 		ensurePool();
-		int most = poolThreads;
-		while (asker.takers.get() < most && asker.waiting.get() < WAITING_EACH && waiting.get() < WAITING) {
+		while (asker.takers.get() < poolThreads && asker.waiting.get() < WAITING_EACH && waiting.get() < WAITING) {
 			asker.takers.incrementAndGet();
-			pool.execute(() -> takeTurn(world, asker));
+			ExecutorService p = pool;
+			p.execute(() -> takeTurn(p, world, asker));
 		}
 	}
 
-	/** On a tile thread: up to TAKES_A_TURN tiles of this asker's queue, best first; then, if more wait, its turn again at the back. */
-	private static void takeTurn(DhGroundWorld world, DhGroundAsker asker) {
+	/**
+	 * On a tile thread: up to TAKES_A_TURN tiles of this asker's queue, best first; all of them taken and more waiting, its next
+	 * turn goes straight to the back of the pool's line (another player's turn may come first); else it ends (woken again by the
+	 * next ask or tick).
+	 */
+	private static void takeTurn(ExecutorService p, DhGroundWorld world, DhGroundAsker asker) {
+		boolean more = false;
 		try {
-			for (int n = 0; n < TAKES_A_TURN; n++) {
-				if (asker.world != world.name || asker.waiting.get() >= WAITING_EACH || waiting.get() >= WAITING) return;
+			int n = 0;
+			for (; n < TAKES_A_TURN; n++) {
+				if (asker.world != world.name || asker.waiting.get() >= WAITING_EACH || waiting.get() >= WAITING) break;
 				long key = asker.queue.take(System.nanoTime());
-				if (key == DhGroundQueue.NONE) return;
+				if (key == DhGroundQueue.NONE) break;
 				boolean colours = asker.colours;
 				java.util.Map<Long, CompletableFuture<DhGroundTile>> kept = colours ? world.coloured : world.tiles;
 				CompletableFuture<DhGroundTile> tile = new CompletableFuture<>();
@@ -246,8 +266,18 @@ public final class DhGroundServer {
 					if (g != null) g.release();
 				}
 			}
+			more = n == TAKES_A_TURN && asker.queue.size() > 0;
 		} finally {
-			asker.takers.decrementAndGet();
+			boolean again = false;
+			if (more && !p.isShutdown()) {
+				try {
+					p.execute(() -> takeTurn(p, world, asker));
+					again = true;
+				} catch (java.util.concurrent.RejectedExecutionException stopped) {
+					// (the server stopping: the pool takes nothing more; this turn simply ends)
+				}
+			}
+			if (!again) asker.takers.decrementAndGet();
 		}
 	}
 
