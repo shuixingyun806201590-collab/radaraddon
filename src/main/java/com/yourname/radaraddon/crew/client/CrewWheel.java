@@ -90,6 +90,8 @@ public final class CrewWheel {
             return;
         }
         if (!e.isUseItem()) return;
+        // CREW-DES-1 (CREW 11-24): in the commander's seat the right button is the commander's override - never the wheel
+        if (CrewDesignateClient.commander(mc)) return;
         if (armed) {
             e.setCanceled(true);
             e.setSwingHand(false);
