@@ -56,3 +56,4 @@
 - `静力绳 俯冲出门 不解锁 VS拖带20tick 甲板没记下 删船摘钩`→[静力绳俯冲](lessons/static-line-dive-exit.md)；真 VS 已验
 - `粒子 公告板 quadSize 半宽 硬边矩形 加色 白天看不见 火花太细`→[公告板与混合](lessons/particle-billboard-blend.md)；容器真游戏已验
 - `远景网格 瓦片边 亮度台阶 z=0 接缝 纹理槽 LINEAR`→[槽接缝](lessons/farmesh-slot-seam.md)；容器台架已验
+- `远景网格 顶点格式 UV2 漏写 Not filled all elements 哨兵 AREA_GROUND 空指针 丢整包`→[格式与哨兵](lessons/farmesh-vertex-sentinel.md)；台架真游戏发现
