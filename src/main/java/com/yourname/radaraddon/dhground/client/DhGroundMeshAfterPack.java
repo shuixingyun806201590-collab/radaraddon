@@ -724,13 +724,58 @@ public final class DhGroundMeshAfterPack {
 			uniform sampler2D Mesh; uniform sampler2D Scene; uniform sampler2D Dh; uniform sampler2D Pic; uniform sampler2D FogSky;
 			uniform int HasDh; uniform int Primed; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint; uniform vec4 PackFog; uniform float EdgeFar; uniform float EdgeReach;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+			// (the border's blur from the pack's side too, user 11-25: a mesh pixel elsewhere on the screen as this pass shows
+			// it, without the clouds' part: its tone and the pack's haze by its own dip)
+			vec3 meshShown(vec2 p) {
+			    vec3 q = (texture(Mesh, p).rgb - 0.5) * Tint.z + 0.5;
+			    q = mix(vec3(lum(q)), q, Tint.y);
+			    q = max(q * vec3(1.0 + Tint.w, 1.0, 1.0 - Tint.w) * Tint.x, 0.0);
+			    vec4 pp = Inv * vec4(p * 2.0 - 1.0, 1.0, 1.0);
+			    float e = asin(clamp(normalize(pp.xyz / pp.w).y, -1.0, 1.0));
+			    float hf = e < -0.0005 ? min(PackFog.z / tan(-e), 60000.0) : 60000.0;
+			    float x = hf / 1024.0 * PackFog.x;
+			    x = min(x, (x - 0.8) * 0.25 + 0.8);
+			    return mix(q, texture(Pic, p).rgb, min(1.0 - exp(-2.0 * pow(max(x, 0.0), PackFog.y)), PackFog.w));
+			}
+			// (is the mesh shown at p: drawn there, and the pack and Distant Horizons drew nothing)
+			bool meshAt(vec2 p) {
+			    return p.x >= 0.0 && p.x <= 1.0 && p.y >= 0.0 && p.y <= 1.0 && texture(Mesh, p).a >= 0.5
+			        && texture(Scene, p).r >= 0.99999 && !(HasDh == 1 && texture(Dh, p).r < 0.99999);
+			}
 			void main() {
 			    vec4 m = texture(Mesh, uv);
-			    if (m.a < 0.5) discard;
 			    // (unified composite: primed, the mesh is already only where it is nearer than the scene and DH, per pixel; not
 			    // primed, as before: only where both are the far plane, the sky's pixels)
-			    if (Primed == 0 && texture(Scene, uv).r < 0.99999) discard;
-			    if (Primed == 0 && HasDh == 1 && texture(Dh, uv).r < 0.99999) discard;
+			    float sdHere = texture(Scene, uv).r;
+			    bool dhHere = HasDh == 1 && texture(Dh, uv).r < 0.99999;
+			    if (m.a < 0.5 || (Primed == 0 && (sdHere < 0.99999 || dhHere))) {
+			        // (bench B 11-25: blurred on the mesh's side alone the border stayed half a step however wide the disc (4 % and
+			        // 10 % of the height the same jump): the line itself keeps half. So the pack's far terrain by the border is
+			        // blurred too: such a pixel (scene depth past EdgeFar, or Distant Horizons') with the mesh within the disc
+			        // takes the Gaussian of the picture and the mesh as shown. Near things and the sky are never written)
+			        bool farTerrain = Primed == 0 && Clouds == 2 && PackFog.w > 0.0 && EdgeReach > 0.0
+			            && ((sdHere < 0.99999 && sdHere >= EdgeFar) || (sdHere >= 0.99999 && dhHere));
+			        if (!farTerrain) discard;
+			        vec2 px = 1.0 / vec2(textureSize(Scene, 0));
+			        float reach = EdgeReach / px.y;
+			        bool nearMesh = false;
+			        for (int k = 0; k < 12 && !nearMesh; k++) {
+			            float a = float(k) * 1.0471976, r = k < 6 ? reach : reach * 0.5;
+			            nearMesh = meshAt(uv + vec2(cos(a), sin(a)) * r * px);
+			        }
+			        if (!nearMesh) discard;
+			        vec3 acc = vec3(0.0);
+			        float sum = 0.0;
+			        for (int k = 0; k < 64; k++) {
+			            float t = (float(k) + 0.5) / 64.0, r = sqrt(t) * reach, a = float(k) * 2.39996323;
+			            vec2 at = clamp(uv + vec2(cos(a), sin(a)) * r * px, vec2(0.0), vec2(1.0));
+			            float wgt = exp(-3.0 * t);
+			            acc += wgt * (meshAt(at) ? meshShown(at) : texture(Pic, at).rgb);
+			            sum += wgt;
+			        }
+			        o = vec4(acc / sum, 1.0);
+			        return;
+			    }
 			    // tone (SP-B): contrast about mid grey, saturation, warmth, brightness (meshShader*; defaults from the bench, not
 			    // worked out while playing: that would flicker)
 			    vec3 c = (m.rgb - 0.5) * Tint.z + 0.5;
