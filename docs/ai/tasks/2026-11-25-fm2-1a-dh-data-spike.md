@@ -28,7 +28,7 @@
 - 失效：`DhApiChunkModifiedEvent(level, chunkX, chunkZ)` 在 DH 把**真实区块**的更新存盘后触发（`AbstractDhLevel.onDataSourceSaveAsync`），可用作“这块的 DH 数据变了”；DH 自己生成的新数据走内部 `addDataSourceUpdateListener`（非公开），公开 API 收不到。
 
 ## 4 本次产出（编译通过，运行待验）
-- `DhGroundDhTerrain`：只读适配器（反射，DH 不是编译依赖；名字全部对 2.4.5-b jar 用独立程序逐一解析通过）；`column(level, x, z, cache)` 返回 `DhGroundDhColumn`：found、顶面（最高非空气段顶）、固体顶（最高固体段顶）、顶是否液体、顶方块串、群系名、段数。**未接入网格**。
+- `DhGroundDhTerrain`：只读适配器（反射，DH 不是编译依赖；~~名字全部对 2.4.5-b jar 用独立程序逐一解析通过~~ **更正 11-25：此说不实**——当时核对的是手抄名单而非源码，源码里 `getDhGroundDhColumnDataAtBlockPos` 是错名（全局改名误伤），台架 C 整机发现；26dbdadaa 修，6b1f8e240 起 `reflect_check.py` 读源码对 jar 逐一解析、进 `workspace.py check`）；`column(level, x, z, cache)` 返回 `DhGroundDhColumn`：found、顶面（最高非空气段顶）、固体顶（最高固体段顶）、顶是否液体、顶方块串、群系名、段数。**未接入网格**。
 - `/radar_farmesh dhprobe [间距=8]`（`DhGroundDhProbe`）：以玩家为中心取最近 16/64/256 列，在自己的线程上读 DH，冷/热缓存各一遍计时；对已加载区块的列在客户端线程读真值（WORLD_SURFACE、OCEAN_FLOOR、顶方块、是否流体）并对照：顶面差/海床差的中位/p95/最大、水面一致率、顶方块一致率；结果进聊天与日志。
 
 ## 5 台架请求（交远景主线）
