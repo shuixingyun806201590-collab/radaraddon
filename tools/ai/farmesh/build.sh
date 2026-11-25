@@ -13,7 +13,8 @@ $M/compile.sh $T/out $(find $T/pkg -name "*.java") $(find $R/dhground -name "*.j
 [ -f $T/out/com/yourname/radaraddon/dhground/client/DhGroundClient.class ] && [ -f $T/out/com/yourname/radaraddon/selftest/FmTest.class ] || { echo "BUILD FAILED"; exit 1; }
 cp -r $T/out/* $T/jar/
 # a tree from before FAR-MESH (boxes only, e.g. integrate-20261014) has no mesh shaders
-ls $W/src/main/resources/assets/radaraddon/shaders/core/far_mesh.* >/dev/null 2>&1 && cp $W/src/main/resources/assets/radaraddon/shaders/core/far_mesh.* $T/jar/assets/radaraddon/shaders/core/ || echo "no far_mesh shaders (boxes-only tree)"
+# every far_* core shader (far_mesh; far_cloud from the clouds branch on: 11-25 the jar without it crashed at load)
+ls $W/src/main/resources/assets/radaraddon/shaders/core/far_* >/dev/null 2>&1 && cp $W/src/main/resources/assets/radaraddon/shaders/core/far_* $T/jar/assets/radaraddon/shaders/core/ || echo "no far_* shaders (boxes-only tree)"
 printf 'modLoader="javafml"\nloaderVersion="[47,)"\nlicense="self-test"\n[[mods]]\nmodId="radaraddon"\nversion="0.0.0-farmesh-bench"\ndisplayName="FAR-MESH bench"\ndescription="real dhground sources, stand-in main class"\n' > $T/jar/META-INF/mods.toml
 printf '{"pack":{"description":"farmesh bench","pack_format":15}}' > $T/jar/pack.mcmeta
 (cd $T/jar && jar cf ../official.jar .)
