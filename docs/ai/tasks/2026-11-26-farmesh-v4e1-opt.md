@@ -41,3 +41,6 @@
 
 ## 6. OPT-3 candidate — rolled-camera horizon sampling
 - Found deterministic assumption: old horizonPoints brackets increasing screen Y only, and regionalAir offsets +Y and weights along X regardless of roll. For upside-down/side-on cameras old probes can vanish or sample wrong sky. New dependency-free sampler estimates projected world-up from elevation gradient, scans clipped lines perpendicular to horizon tangent, and bisects target elevation. Regional offset uses projected up, locality uses tangent. No atmospheric strength, fog curve, distance, new render targets or textures changed. Degenerate/nonfinite gradients use zero probes and existing sky fallback. A/B -Dradar.farmesh.opt.noRolledHorizon=true; upright synthetic tests and actual BSL GL regression still required. This fixes a mathematical assumption, not proof FOG-WALL is solved. Added offline Java test script. Not deployed.
+
+## 7. 本轮独立回归记录
+- OpenJDK 21.0.12.1 本地 javac/java 实际执行：test_farmesh_landing_pacer.py 6962 断言通过；test_farmesh_rolled_horizon.py 17415 断言通过（roll -180..180，每度、三个目标仰角的合成透视射线；边界、误差、非有限输入）。本地四个文件 git blob SHA 与 OPT-3 提交逐一匹配。仅独立纯 Java 类，非整个 Forge 构建或 GL/实机验收。Frame guard 仅源码检查。Spark D5oxLQgFNO 与 raw=1 本轮再访问失败。冻结版/FCL 未改；不部署。下一步集中测真实 VS 滚转/降落、加载队列延迟、GL shader/正常机位回归，确认帧事件顺序。
