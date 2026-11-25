@@ -36,12 +36,53 @@ public final class DhGroundTruthHeights {
 	record Kept(int ground, int water, int flags, long at) {
 	}
 
-	/** The world's columns by place (x << 32 | z). */
+	/** A column had from disk: read again as soon as its chunk is loaded. */
+	static final long FROM_DISK = Long.MIN_VALUE / 4;
+	/** Columns read and not yet handed to the disk (its region still loading) at the most. */
+	static final int UNSAVED_MOST = 65_536;
+
+	/** The world's columns by place (x << 32 | z), and on disk (null: none) behind them. */
 	static final class Store {
 		final Map<Long, Kept> columns = new HashMap<>();
+		volatile DhGroundTruthDisk disk;
+		/** Read, changed, not yet taken by the disk (its region was loading). */
+		final LinkedHashSet<Long> unsaved = new LinkedHashSet<>();
 
+		/** Column (x, z) as kept: in memory, else on disk (then kept in memory too, to be read again when loaded), else null. */
 		Kept get(int x, int z) {
-			return columns.get(key(x, z));
+			long k = key(x, z);
+			Kept c = columns.get(k);
+			if (c != null || disk == null) return c;
+			int[] d = disk.get(x, z);
+			if (d == null) return null;
+			c = new Kept(d[0], d[1], d[2], FROM_DISK);
+			columns.put(k, c);
+			return c;
+		}
+
+		/** Column read now: kept in memory and handed to the disk. */
+		void put(long k, Kept c) {
+			columns.put(k, c);
+			if (disk == null) return;
+			if (!disk.put((int) (k >> 32), (int) k, c.ground(), c.water(), c.flags())) {
+				unsaved.add(k);
+				if (unsaved.size() > UNSAVED_MOST) {
+					var it = unsaved.iterator();
+					it.next();
+					it.remove();
+				}
+			}
+		}
+
+		/** Server tick: what the disk could not take before, handed to it again (its regions loaded meanwhile). */
+		void flush() {
+			if (disk == null || unsaved.isEmpty()) return;
+			int tries = 0;
+			for (var it = unsaved.iterator(); it.hasNext() && tries < 1024; tries++) {
+				long k = it.next();
+				Kept c = columns.get(k);
+				if (c == null || disk.put((int) (k >> 32), (int) k, c.ground(), c.water(), c.flags())) it.remove();
+			}
 		}
 	}
 
@@ -53,6 +94,11 @@ public final class DhGroundTruthHeights {
 	static int[] read(ServerLevel level, int x, int z) {
 		LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
 		if (chunk == null) return null;
+		return read(level, chunk, x, z);
+	}
+
+	/** Column (x, z) of `chunk` (that has it) read now. */
+	static int[] read(ServerLevel level, LevelChunk chunk, int x, int z) {
 		int top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15), floor = Math.max(level.getMinBuildHeight(), top - SCAN);
 		int[] bottom = new int[24], tops = new int[24], kind = new int[24];
 		int n = 0;
@@ -105,18 +151,19 @@ public final class DhGroundTruthHeights {
 				if (!DhGroundTruth.budget()) return false;
 				int x = tx * size + i * cell + off, z = tz * size + j * cell + off;
 				long k = key(x, z);
-				Kept was = store.columns.get(k);
+				Kept was = store.get(x, z);
 				if (was != null && tick - was.at() < REREAD_TICKS) continue;
 				long t0 = System.nanoTime();
 				int[] c = read(level, x, z);
 				DhGroundTruth.spentTick += System.nanoTime() - t0;
 				DhGroundTruth.samplesTick++;
 				if (c == null) continue;
-				store.columns.put(k, new Kept(c[0], c[1], c[2], tick));
+				Kept now = new Kept(c[0], c[1], c[2], tick);
 				if (was == null || was.ground() != c[0] || was.water() != c[1]) {
 					changed++;
 					changedOut.add(k);
-				}
+					store.put(k, now);
+				} else store.columns.put(k, now);
 			}
 		}
 		return true;
@@ -124,7 +171,7 @@ public final class DhGroundTruthHeights {
 
 	/** Tile t with the kept columns at its samples laid in (as L0), or t as it is where there are none. */
 	static DhGroundTile overlay(Store store, DhGroundTile t) {
-		if (store.columns.isEmpty() || t.tier > 2) return t;
+		if (store.columns.isEmpty() && store.disk == null || t.tier > 2) return t;
 		List<DhGroundTruthApply.Column> cols = new ArrayList<>();
 		int size = t.size(), cell = t.cell(), n = DhGroundTile.N;
 		for (int i = -1; i <= n + 1; i++) for (int j = -1; j <= n + 1; j++) add(store, cols, t.tx * size + i * cell, t.tz * size + j * cell);
@@ -138,6 +185,33 @@ public final class DhGroundTruthHeights {
 		Kept c = store.get(x, z);
 		if (c != null && c.ground() != DhGroundSurfaceRule.NO_WATER) cols.add(new DhGroundTruthApply.Column(x, z, c.ground(), c.water(), DhGroundTruthApply.L0));
 	}
+
+	/**
+	 * A chunk being unloaded (server thread): its sample columns kept read once more before it goes, within DhGroundTruth's
+	 * budget (over it: they keep what was read at most REREAD_TICKS ago), so what was built or dug there lately is on disk.
+	 */
+	static void readChunk(ServerLevel level, Store store, LevelChunk chunk, long tick) {
+		int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
+		for (int off = 0; off < DhGroundTruthDisk.LATTICE; off += DhGroundTruthDisk.LATTICE / 2)
+			for (int x = x0 + off; x < x0 + 16; x += DhGroundTruthDisk.LATTICE) for (int z = z0 + off; z < z0 + 16; z += DhGroundTruthDisk.LATTICE) {
+				long k = key(x, z);
+				Kept was = store.columns.get(k);
+				if (was == null || was.at() == FROM_DISK) continue;
+				if (!DhGroundTruth.budget()) return;
+				long t0 = System.nanoTime();
+				int[] c = read(level, chunk, x, z);
+				DhGroundTruth.spentTick += System.nanoTime() - t0;
+				DhGroundTruth.samplesTick++;
+				unloadRead++;
+				Kept now = new Kept(c[0], c[1], c[2], tick);
+				if (was.ground() != c[0] || was.water() != c[1]) {
+					changed++;
+					store.put(k, now);
+				} else store.columns.put(k, now);
+			}
+	}
+
+	static long unloadRead;
 
 	/** Every 10 s or so: over KEPT, the columns farthest from every player let go (a batch). */
 	static void trim(Store store, double[] xs, double[] zs) {

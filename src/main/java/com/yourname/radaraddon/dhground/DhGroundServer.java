@@ -119,6 +119,7 @@ public final class DhGroundServer {
 		if (world == null) {
 			WORLDS.put(level.dimension(), world = new DhGroundWorld(level.dimension().location().hashCode(), DhGroundMaker.of(level)));
 			if (world.maker != null) world.disk = disk(level);
+			if (world.maker != null && DhGroundConfig.meshTruthHeights()) world.heights.disk = truthDisk(level);
 		}
 		if (world.maker == null) {
 			noGround += tiles.length;
@@ -431,6 +432,12 @@ public final class DhGroundServer {
 	 * the height range and sea, the biome numbers (in order), the rules' code (the classes' bytes) and the settings that change
 	 * a tile; another stamp, the files are not read.
 	 */
+	private static String truthDiskStatus() {
+		StringBuilder b = new StringBuilder();
+		for (DhGroundWorld w : WORLDS.values()) if (w.heights.disk != null) b.append(b.length() == 0 ? "" : " / ").append(w.heights.disk.status());
+		return b.length() == 0 ? "off" : b.toString();
+	}
+
 	private static String diskStatus() {
 		long hits = 0, misses = 0, written = 0, files = 0, stale = 0, dropped = 0;
 		boolean any = false;
@@ -481,6 +488,49 @@ public final class DhGroundServer {
 			RadarAddonMod.LOGGER.warn("[DhGround] far ground disk cache not had: {}", e.toString());
 			return null;
 		}
+	}
+
+	/** True heights on disk kept at the most. */
+	static final long TRUTH_DISK_BYTES = 512L * 1024 * 1024;
+
+	/**
+	 * FM2-1b: level's true columns on disk (DhGroundTruthDisk), under radaraddon_farmesh/<dim>/truth, or null (no folder). Its
+	 * stamp: the seed, the generator and its settings, the height range and sea, and the surface rule's code (another stamp:
+	 * the files are not read).
+	 */
+	private static DhGroundTruthDisk truthDisk(ServerLevel level) {
+		try {
+			long h = level.getSeed();
+			h = h * 31 + level.getChunkSource().getGenerator().getClass().getName().hashCode();
+			if (level.getChunkSource().getGenerator() instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator g)
+				h = h * 31 + g.generatorSettings().unwrapKey().map(k -> k.location().toString()).orElse("?").hashCode();
+			h = h * 31 + level.getMinBuildHeight();
+			h = h * 31 + level.getHeight();
+			h = h * 31 + level.getSeaLevel();
+			java.util.zip.CRC32 code = new java.util.zip.CRC32();
+			for (Class<?> c : new Class<?>[] {DhGroundSurfaceRule.class, DhGroundTruthHeights.class}) {
+				try (var in = c.getResourceAsStream(c.getSimpleName() + ".class")) {
+					if (in != null) code.update(in.readAllBytes());
+				}
+			}
+			h = h * 31 + code.getValue();
+			String dim = level.dimension().location().toString().replaceAll("[^a-zA-Z0-9_.-]", "_");
+			java.nio.file.Path dir = level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("radaraddon_farmesh").resolve(dim).resolve("truth");
+			return new DhGroundTruthDisk(dir, h, TRUTH_DISK_BYTES, RadarAddonMod.LOGGER::warn);
+		} catch (RuntimeException | java.io.IOException e) {
+			RadarAddonMod.LOGGER.warn("[DhGround] true heights on disk not had: {}", e.toString());
+			return null;
+		}
+	}
+
+	/** FM2-1b: a chunk going: its kept sample columns read once more (DhGroundTruthHeights.readChunk). */
+	@SubscribeEvent
+	public static void onChunkUnload(net.minecraftforge.event.level.ChunkEvent.Unload e) {
+		if (!DhGroundConfig.meshTruthHeights() || !(e.getLevel() instanceof ServerLevel level) || !(e.getChunk() instanceof net.minecraft.world.level.chunk.LevelChunk chunk)) return;
+		if (!level.getServer().isSameThread()) return;
+		DhGroundWorld w = WORLDS.get(level.dimension());
+		if (w == null || w.heights.columns.isEmpty()) return;
+		DhGroundTruthHeights.readChunk(level, w.heights, chunk, tick);
 	}
 
 	private static void makeNow(DhGroundWorld world, long key, boolean colours, CompletableFuture<DhGroundTile> tile) {
@@ -590,6 +640,7 @@ public final class DhGroundServer {
 	 * for every player of that world near them, and up to DhGroundTruthPacket.MOST a tick sent to each.
 	 */
 	private static void heightsTick() {
+		for (DhGroundWorld w : WORLDS.values()) w.heights.flush();
 		for (Map.Entry<ServerPlayer, DhGroundAsker> at : ASKERS.entrySet()) {
 			ServerPlayer p = at.getKey();
 			DhGroundAsker asker = at.getValue();
@@ -740,7 +791,10 @@ public final class DhGroundServer {
 
 	@SubscribeEvent
 	public static void onServerStopped(ServerStoppedEvent e) {
-		for (DhGroundWorld w : WORLDS.values()) if (w.disk != null) w.disk.close();
+		for (DhGroundWorld w : WORLDS.values()) {
+			if (w.disk != null) w.disk.close();
+			if (w.heights.disk != null) w.heights.disk.close();
+		}
 		ASKERS.clear();
 		WORLDS.clear();
 		RATE.forget();
@@ -779,7 +833,7 @@ public final class DhGroundServer {
 			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", r[0], r[1], r[2], n, n == 0 ? 0 : nanos.get() / 1e6 / n, n == 0 ? 0 : cpuNanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, empty.get(), sent, known.get(), q[0], q[1], q[2], overBudget, outOfRange, outOfRangeRiding, noGround, ASKERS.size())
 			+ (madeAhead > 0 ? "; made ahead of fast mesh clients " + madeAhead : "")
 			+ stages()
-			+ String.format(Locale.ROOT, "; tile threads %d (%d held back while ticks run long); kept tiles let go %d; true heights: columns read %d, changed %d, sent %d; disk cache %s; biome cache %d hits, %d misses; climate lattice asks %d, interpolated agreeing %d of %d checked", poolThreads, heldBack, trimmed, DhGroundTruthHeights.read, DhGroundTruthHeights.changed, columnsSent, diskStatus(), DhGroundMaker.CACHE_HITS.get(), DhGroundMaker.CACHE_MISSES.get(), DhGroundMaker.LATTICE_ASKS.get(), DhGroundMaker.CLIMATE_SAME.get(), DhGroundMaker.CLIMATE_ALL.get()) + climateTiers()
+			+ String.format(Locale.ROOT, "; tile threads %d (%d held back while ticks run long); kept tiles let go %d; true heights: columns read %d (%d as chunks went), changed %d, sent %d, on disk %s; disk cache %s; biome cache %d hits, %d misses; climate lattice asks %d, interpolated agreeing %d of %d checked", poolThreads, heldBack, trimmed, DhGroundTruthHeights.read, DhGroundTruthHeights.unloadRead, DhGroundTruthHeights.changed, columnsSent, truthDiskStatus(), diskStatus(), DhGroundMaker.CACHE_HITS.get(), DhGroundMaker.CACHE_MISSES.get(), DhGroundMaker.LATTICE_ASKS.get(), DhGroundMaker.CLIMATE_SAME.get(), DhGroundMaker.CLIMATE_ALL.get()) + climateTiers()
 			+ (DhGroundConfig.meshTruth() ? String.format(Locale.ROOT, "; truth (loaded world's tops): read %.3f ms a tick on average, %.3f p99, %.3f at most (%d samples that tick; budget %.1f, %d samples a tick at most); its thread's CPU %.3f / %.3f / %.3f (%d samples that tick; %.0f ns a sample), samples %d, tiles gained %d, sent again %d, left for the next tick %d, kept %d", DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.spentAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.p99() / 1e6, DhGroundTruth.longest / 1e6, DhGroundTruth.longestSamples, DhGroundTruth.BUDGET_NS / 1e6, DhGroundTruth.SAMPLES_TICK, DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.cpuAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.cpuP99() / 1e6, DhGroundTruth.cpuLongest / 1e6, DhGroundTruth.cpuLongestSamples, DhGroundTruth.samples == 0 ? 0 : (double) DhGroundTruth.cpuAll / DhGroundTruth.samples, DhGroundTruth.samples, DhGroundTruth.gained, DhGroundTruth.pushed, DhGroundTruth.deferred, truthKept()) : "")
 			+ (DhGroundMaker.TILES_CHECKED.get() > 0 ? String.format(Locale.ROOT, "; column cache proof: tiles %d checked, %d different; columns %d checked, %d different", DhGroundMaker.TILES_CHECKED.get(), DhGroundMaker.TILES_DIFFERENT.get(), DhGroundMaker.COLUMNS_CHECKED.get(), DhGroundMaker.COLUMNS_DIFFERENT.get()) : "");
 	}
