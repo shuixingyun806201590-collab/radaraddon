@@ -29,9 +29,15 @@ final class DhGroundMeshClouds {
 	private static double cachedInner=Double.NaN,cachedReach=Double.NaN;
 	private static final boolean VBO_CACHE=!Boolean.getBoolean("radar.farmesh.opt.noCloudVbo");
 	private static final DhGroundCloudKey LIVE_KEY=new DhGroundCloudKey(), PREVIOUS_KEY=new DhGroundCloudKey();
-	private static VertexBuffer cached;
+	private static VertexBuffer cached, dynamic;
+	static final boolean DYNAMIC_GPU=Boolean.getBoolean("radar.farmesh.opt.cloudGpu");
+	private static double dynamicInner=Double.NaN,dynamicReach=Double.NaN;
+	private static final float[] ROW_UNIFORMS=new float[(RINGS+1)*2];
+	private static ShaderInstance dynamicUniformShader;
+	private static int uRows;
+	private static long dynamicDraws,dynamicBuilds;
 	private static long hits,builds,streamed;
-	static String status() { return "; cloud VBO hits/builds/streamed " + hits + "/" + builds + "/" + streamed; }
+	static String status() { return "; cloud VBO hits/builds/streamed " + hits + "/" + builds + "/" + streamed + "; cloud GPU experiment " + DYNAMIC_GPU + ", draws/builds " + dynamicDraws + "/" + dynamicBuilds; }
 	static {
 		for(int k=0;k<=AROUND;k++) { double a=2*Math.PI*k/AROUND; ACOS[k]=Math.cos(a); ASIN[k]=Math.sin(a); }
 	}
@@ -52,7 +58,9 @@ final class DhGroundMeshClouds {
 	/** `cloudY` the base; `curve` the mesh's FarCurve (1 / 2R scaled); `reach` the mesh's edge; `haze` its colour, `hazeL` its length. */
 	static void draw(Matrix4f pose, Matrix4f projection, double camX, double camY, double camZ, double cloudY, double curve, double reach,
 		float[] fog, float[] haze, double hazeL, double time, float rain) {
-		ShaderInstance sh = DhGroundMeshShader.cloud();
+		ShaderInstance gpu=DhGroundMeshShader.cloudDynamic();
+		boolean parametric=DYNAMIC_GPU && gpu!=null;
+		ShaderInstance sh=parametric?gpu:DhGroundMeshShader.cloud();
 		var level = Minecraft.getInstance().level;
 		if (sh == null || level == null) return;
 		double inner = Math.max(256, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0), fadeIn = inner * 1.4;
@@ -78,10 +86,11 @@ final class DhGroundMeshClouds {
 		// Promote only a repeated exact geometry key. During a descent or
 		// continuously changing weather use the original streaming path;
 		// never re-upload a persistent VBO every frame just to call it a cache.
-		boolean hit=VBO_CACHE && cached!=null && LIVE_KEY.matches(inner,reach,y,curve,curveFrom,rain);
-		boolean promote=VBO_CACHE && !hit && PREVIOUS_KEY.matches(inner,reach,y,curve,curveFrom,rain);
+		boolean hit=!parametric && VBO_CACHE && cached!=null && LIVE_KEY.matches(inner,reach,y,curve,curveFrom,rain);
+		boolean promote=!parametric && VBO_CACHE && !hit && PREVIOUS_KEY.matches(inner,reach,y,curve,curveFrom,rain);
 		BufferBuilder.RenderedBuffer data=null;
-		if(!hit) {
+		if(parametric) prepare(inner,fadeIn,reach,y,curve,rain);
+		else if(!hit) {
 			BufferBuilder bb=Tesselator.getInstance().getBuilder();
 			bb.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
 			prepare(inner,fadeIn,reach,y,curve,rain);
@@ -97,7 +106,9 @@ final class DhGroundMeshClouds {
 		mvs.pushPose();
 		mvs.mulPoseMatrix(pose);
 		RenderSystem.applyModelViewMatrix();
-		if(hit || promote) {
+		try {
+		if(parametric) drawDynamic(sh,projection,inner,reach);
+		else if(hit || promote) {
 			if(promote) {
 				if(cached==null) cached=new VertexBuffer(VertexBuffer.Usage.STATIC);
 				cached.bind();
@@ -111,12 +122,50 @@ final class DhGroundMeshClouds {
 			BufferUploader.drawWithShader(data);
 			streamed++;
 		}
-		mvs.popPose();
-		RenderSystem.applyModelViewMatrix();
-		RenderSystem.depthMask(true);
-		RenderSystem.disableBlend();
-		RenderSystem.enableCull();
-		RenderSystem.restoreProjectionMatrix();
+		} finally {
+			mvs.popPose();
+			RenderSystem.applyModelViewMatrix();
+			RenderSystem.depthMask(true);
+			RenderSystem.disableBlend();
+			RenderSystem.enableCull();
+			RenderSystem.restoreProjectionMatrix();
+		}
+	}
+
+	/** Static X/Z plus radial-row index; update only 29 exact Y/alpha pairs.
+	 * CPU computes legacy byte alpha, preserving its quantization.
+	 */
+	private static void drawDynamic(ShaderInstance sh,Matrix4f projection,double inner,double reach) {
+		if(dynamic==null || dynamicInner!=inner || dynamicReach!=reach) {
+			BufferBuilder bb=Tesselator.getInstance().getBuilder();
+			bb.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
+			for(int i=0;i<RINGS;i++) for(int k=0;k<AROUND;k++) {
+				rowVertex(bb,i,k); rowVertex(bb,i+1,k); rowVertex(bb,i+1,k+1); rowVertex(bb,i,k+1);
+			}
+			if(dynamic==null) dynamic=new VertexBuffer(VertexBuffer.Usage.STATIC);
+			dynamic.bind(); dynamic.upload(bb.end());
+			dynamicInner=inner; dynamicReach=reach; dynamicBuilds++;
+		} else dynamic.bind();
+		for(int i=0;i<=RINGS;i++) {
+			ROW_UNIFORMS[2*i]=Y[i];
+			ROW_UNIFORMS[2*i+1]=((int)(ALPHA[i]*255f)&255)/255f;
+		}
+		try {
+			if(sh.MODEL_VIEW_MATRIX!=null) sh.MODEL_VIEW_MATRIX.set(RenderSystem.getModelViewMatrix());
+			if(sh.PROJECTION_MATRIX!=null) sh.PROJECTION_MATRIX.set(projection);
+			sh.apply();
+			if(dynamicUniformShader!=sh) {
+				int program=org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL20.GL_CURRENT_PROGRAM);
+				uRows=org.lwjgl.opengl.GL20.glGetUniformLocation(program,"CloudRows[0]");
+				dynamicUniformShader=sh;
+			}
+			org.lwjgl.opengl.GL20.glUniform2fv(uRows,ROW_UNIFORMS);
+			dynamic.draw(); dynamicDraws++;
+		} finally { sh.clear(); VertexBuffer.unbind(); }
+	}
+	private static void rowVertex(BufferBuilder bb,int i,int k) {
+		int at=i*(AROUND+1)+k;
+		bb.vertex(X[at],i,Z[at]).color(255,255,255,255).endVertex();
 	}
 
 	/** Ring radii, closer together near (geometric from `inner` to `reach`). */
@@ -140,6 +189,9 @@ final class DhGroundMeshClouds {
 
 	static void release() {
 		if(cached!=null) { cached.close(); cached=null; }
+		if(dynamic!=null) { dynamic.close(); dynamic=null; }
+		dynamicInner=dynamicReach=Double.NaN; dynamicUniformShader=null;
+		dynamicDraws=dynamicBuilds=0;
 		LIVE_KEY.clear(); PREVIOUS_KEY.clear();
 		cachedInner=cachedReach=Double.NaN;
 		hits=builds=streamed=0;
