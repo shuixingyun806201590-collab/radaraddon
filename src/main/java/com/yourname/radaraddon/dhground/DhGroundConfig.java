@@ -64,7 +64,7 @@ public final class DhGroundConfig {
 		MESH_ART_SKY = b.comment("FAR-MESH meshArt (Fable 11-24 r6): a light grade over the whole sky, drawn over the vanilla sky (which is untouched): bluer-green, less saturated, paler low down, a little deeper overhead; weaker at sunrise / sunset (the glow kept). Only with meshArt, in the overworld, without a shader pack.").define("meshArtSky", true);
 		MESH_ART_CLOUD_SHADOWS = b.comment("FAR-MESH meshArt (Fable 11-24 E): soft shadows of clouds, 2-4 km, drifting slowly, on the far ground (a made-up pattern, not the sky's clouds); none in rain. Only with meshArt, without a shader pack.").define("meshArtCloudShadows", true);
 		MESH_DH_COVER = b.comment("FAR-MESH with Distant Horizons (Fable 11-24 (2)): after the solid blocks the mesh drawn again where DH's sections show their walls under our ground (DH's own depth compared), so those walls are covered; DH's terrain over ours and vanilla's blocks are left as they are. Only while DH draws with a depth texture.").define("meshDhCover", true);
-		MESH_COMPOSITE = b.comment("FAR-MESH unified depth composite (11-25): the mesh's ground drawn after vanilla's solid/cutout layers and Distant Horizons, its water after vanilla's translucent layer, each pixel kept only where it is nearer than vanilla's and DH's depth; false: the old single pass after the sky. Off until the full-client bench has verified it; /radar_farmesh status says which way each frame went and why.").define("meshComposite", false);
+		MESH_COMPOSITE = b.comment("FAR-MESH unified depth composite (11-25): the mesh's ground drawn after vanilla's solid/cutout layers and Distant Horizons, its water after vanilla's translucent layer, each pixel kept only where it is nearer than vanilla's and DH's depth; false: the old single pass after the sky. On by default from 0.1.6.9 (user 11-25; verified on the full-client bench standing still and for each fallback, not yet in fast flight); /radar_farmesh status says which way each frame went and why.").define("meshComposite", true);
 		MESH_PUT_QUOTA = b.comment("FAR-MESH (11-25): tiles put into the textures by a quota of time a second (as many as come, the backlog in about 2 s), wanted tiles before stand-ins; the frame's cap kept (2 ms under 50 ms frames, else max(4 ms, 2 % of the frame), 20 ms at most). false: as before, a fixed time a frame and in the order they came.").define("meshPutQuota", true);
 		MESH_BATCH_UPLOAD = b.comment("FAR-MESH (11-25): the tiles put in a frame sent to the GPU together at its end, one upload for blocks near each other in a row of the texture, not up to ten a tile (slow drivers pay a lot an upload). false: each tile's at once, as before.").define("meshBatchUpload", true);
 		MESH_ART_AO = b.comment("FAR-MESH: valleys darker by the ground's curvature (ambient occlusion). Not yet verified in a full game; off for this version.").define("meshArtAo", false);
@@ -219,7 +219,7 @@ public final class DhGroundConfig {
 	}
 
 	public static boolean meshComposite() {
-		return on(MESH_COMPOSITE, false);
+		return on(MESH_COMPOSITE, true);
 	}
 
 	public static boolean meshDhCover() {
