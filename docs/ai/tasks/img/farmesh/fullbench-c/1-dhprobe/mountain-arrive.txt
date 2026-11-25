@@ -1,0 +1,9 @@
+arrive 2026-11-25T05:02:15Z rows 22654
+fresh-start 2026-11-25T05:10:21Z +486s rows 24680
+settle +1335s rows 28539 (prev 25773)
+settle +1936s rows 31353 (prev 28539)
+settle +2537s rows 34037 (prev 31353)
+settle +3137s rows 36725 (prev 34037)
+settle +3738s rows 39331 (prev 36725)
+settled-by 60min
+done 2026-11-25T06:08:43Z +3988s rows 40356

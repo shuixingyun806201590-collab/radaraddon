@@ -1,0 +1,7 @@
+start 2026-11-25T06:17:18Z rows 42413
+idle-sampled 2026-11-25T06:17:59Z rows 42582
+probe0 s8 done 2026-11-25T06:18:30Z rows 42722
+probe1 s8 done 2026-11-25T06:18:44Z rows 42780
+probe2 s512 done 2026-11-25T06:19:45Z rows 43074
+probe3 s512 done 2026-11-25T06:20:00Z rows 43093
+end 2026-11-25T06:21:18Z rows 43424
