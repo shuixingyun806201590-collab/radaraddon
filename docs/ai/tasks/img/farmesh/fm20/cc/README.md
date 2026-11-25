@@ -6,3 +6,5 @@
 | 组 | jar | 时长 | 结果 |
 |---|---|---|---|
 | A | 0.1.6.8 原版 810e3b9b09b9 | 20 min | **未崩，复现未达成**。门控只在第一趟触发（2688 reads answered without waiting, 1 fast player），之后计数不再增加；Overall tick 5.4–19.4 ms，TPS 20；无 HITCH/stall |
+| A（作废） | 0.1.6.8 | — | 显示器在世界出生点（-200,64,-600）的出生区块内，常驻加载，窗口不可达。datapack bench_dp |
+| A2 | 0.1.6.8 原版 810e3b9b09b9 | 20.5 min | **未崩，复现未达成**。datapack bench_dp2：显示器 2800,100,-600（离出生点约 3 km），玩家 y700、60 m/s、x 1300↔4300 往返。`execute if loaded` 探针（probe.txt，每秒一次）显示显示器区块重新加载 25 次；只有玩家在 ±100–200 m 内时为 1。CC 每次重新加载都重启并刷新显示器（bench.log：03:11 改日志后 19 次 boot、139 条 draw 记录）。门控 answered without waiting：0→18524→36355→37079，之后 15 分钟只 +48、+48（37175）；fast players 全程 1。Overall tick 6.8–14.9 ms，TPS 20；无 HITCH/stall/MonitorBlockEntity |
