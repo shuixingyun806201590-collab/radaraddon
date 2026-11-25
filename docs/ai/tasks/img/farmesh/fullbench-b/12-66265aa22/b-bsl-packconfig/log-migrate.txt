@@ -1,0 +1,1 @@
+[25Nov2026 10:08:58.124] [Render thread/INFO] [radaraddon/]: [DhGround] config brought up to its new defaults (client): threads 2 -> 0 (by the machine) tilesPerSecond 60 -> 200 meshFinalDensity false -> true (the heights from the generator's final density) meshClouds false -> true (the far cloud layer) meshWithShaders off -> after (the mesh drawn with a shader pack)
