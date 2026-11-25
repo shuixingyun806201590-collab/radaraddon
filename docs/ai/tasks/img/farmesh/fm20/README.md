@@ -47,3 +47,13 @@
 - 原版加载区内有黑色方洞，在 mesh=false 的预热中也出现，不是本模组造成的。
 - B 的结束画面中，加载区边界处有细白线（`B-end-view-north.png`）。
 - 加载区边缘的原版石质截面墙（A 类）出现在初始朝南画面中。
+
+## 追加组（同一 jar 25df9cabd，fb2，stationary 起点）
+| 组 | 起始 → 结束（wanted/come/live） | frames | 中位/P99 ms | 本模组每帧均值（render stage）ms | 其余 |
+|---|---|---|---|---|---|
+| A-turn（DH，mesh off，xdrive 匀速转 yaw 约 6°/s） | 0/0/0 | 430 | 400/1655 | 0.16（0.16） | GC 16 次 877 ms；局部尖峰 16 个，间隔中位 1.69 s（转向时 DH 在加载新方向） |
+| B-turn（DH + mesh，同样转向） | 1119/1119/1119 → 同（暖） | 360 | 520/698 | 163.1（158.0） | tick 2.3、rings 1.2、asks 1.2；asks/uploads 并没有因为转向而上升（网格瓦片与视角方向无关） |
+| B-cold（DH + mesh，进世界 20 s 就开始） | 1119/431/278 → 1119/1119/1119（冷） | 370 | 507/717 | 167.2（161.8） | parts uploaded 0.22，最多 36.0；colours put in 0.07；tier 换入 0.02 |
+
+- B-cold 和 D2 才构成冷启动的一对；D2-warm 已作废（容器重启），会重跑。
+- 作废记录：B-cold 第一次因 SETTLE=0，按键在聊天框打开前就进了游戏，`selfcheck` 里的 k 触发 Oculus 切换光影；现在脚本在 selfcheck 没启动时直接判作废并退出。
