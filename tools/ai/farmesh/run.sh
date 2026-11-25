@@ -32,7 +32,9 @@ PY
 [ -f $G/config/DistantHorizons.toml ] && sed -i -E "s/enableCloudRendering = (true|false)/enableCloudRendering = ${CLOUDS:-true}/" $G/config/DistantHorizons.toml
 C=$G/config/radaraddon-dhground.toml
 # CFGRESET=1: no config file (the mod writes its defaults; nothing below changes them)
-if [ "${CFGRESET:-0}" = 1 ]; then rm -f $C; fi
+# (11-25: with no file the CFG / SCFG keys below were never written, so every CFGRESET run ran on the defaults: now a file with
+# only the two section heads; the keys below go in, and the mod fills in the rest with its defaults when it loads)
+if [ "${CFGRESET:-0}" = 1 ]; then rm -f $C; printf '[server]\n\n[client]\n\tmesh = %s\n' "${MESH:-false}" > $C; fi
 # OLDCFG=<file>: this config file as the run's (E2: a config left by an older version)
 if [ -n "$OLDCFG" ]; then cp "$OLDCFG" $C; fi
 [ -f $C ] && sed -i -E "s/rangeBlocks = [0-9]+/rangeBlocks = ${RANGE:-16384}/; s/mesh = (true|false)/mesh = ${MESH:-false}/; s/horizonDisk = (true|false)/horizonDisk = ${DISK:-true}/" $C
