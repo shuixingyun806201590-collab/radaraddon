@@ -123,6 +123,18 @@ public final class IslandCanopyProbe {
         check(DhGroundCanopy.at(seam.get(left.key()),8,2)==22,"reconstructed boundary uses both sides");
         for(int j=0;j<=32;j++) check(DhGroundCanopy.at(seam.get(left.key()),8,j/4.0)==DhGroundCanopy.at(seam.get(rr.key()),0,j/4.0),"sparse halo edge "+j);
         check(DhGroundCanopy.blended(sparse,band,2,2,0)==22,"coarse fallback does not add two canopy heights");
+        double[] flatRoof={20,20,20,20,20}, oldRoof={16,16,16,16,16};
+        check(DhGroundCanopy.diagonal(flatRoof,oldRoof),"flat roof can use two triangles");
+        oldRoof[4]=16.25;
+        check(!DhGroundCanopy.diagonal(flatRoof,oldRoof),"old shape prevents unsafe topology collapse");
+        check(!DhGroundCanopy.visibleTriangle(new double[]{.1,.1,.1},new double[]{.1,.1,.1},0,1,2),"subquantum triangle omitted");
+        check(DhGroundCanopy.visibleTriangle(new double[]{0,0,0},new double[]{0,.25,0},0,1,2),"fading old triangle retained");
+        final DhGroundTile midSeed=tile(0,0,0);
+        DhGroundTile midL0=DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(4,4,70,X,DhGroundTruthApply.L0,DhGroundTruthApply.CROWN_PRESENT_UNKNOWN)),k->k==midSeed.key()?midSeed:null,0).get(midSeed.key());
+        DhGroundTile midL1=DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(4,4,70,X,DhGroundTruthApply.L1,90)),k->k==midL0.key()?midL0:null,0).get(midL0.key());
+        check(midL1.heightFrom[DhGroundTile.at(0,0)]==DhGroundTruthApply.L0 && DhGroundCanopy.middle(midL1,0,0)==20,"L1 supplements matching L0 center");
+        DhGroundTile midWet=DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(4,4,70,75,DhGroundTruthApply.L0)),k->k==midL1.key()?midL1:null,0).get(midL1.key());
+        check(DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(4,4,70,X,DhGroundTruthApply.L1,90)),k->k==midWet.key()?midWet:null,0).isEmpty(),"wet L0 center vetoes stale L1");
         System.out.println("PASS total "+count);
     }
 }

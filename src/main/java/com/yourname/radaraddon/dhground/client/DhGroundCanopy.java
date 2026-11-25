@@ -206,6 +206,16 @@ final class DhGroundCanopy {
 	/** Current and prior lifts are packed as quarter blocks in vertex G/B.
 	 * The marked UV2.x carries only the original bare-surface morph delta.
 	 */
+	/** Match the GPU byte encoding exactly: a zero-quantized primitive
+	 * cannot become visible even while its two snapshots morph. */
+	static boolean visibleTriangle(double[] now,double[] old,int a,int b,int c) {
+		return (encode(now[a])|encode(now[b])|encode(now[c])|encode(old[a])|encode(old[b])|encode(old[c]))!=0;
+	}
+	static boolean diagonal(double[] now,double[] old) {
+		return 2*encode(now[4])==encode(now[0])+encode(now[2])
+			&& 2*encode(old[4])==encode(old[0])+encode(old[2]);
+	}
+
 	static int encode(double lift) { return (int)Math.round(Math.max(0,Math.min(63.75,lift))*4); }
 	static int markedDelta(double dh) { return MARKER+(int)Math.max(-8000,Math.min(8000,Math.round(dh*4))); }
 }

@@ -177,7 +177,7 @@ public final class DhGroundMeshBuild {
 						vert(sc,4,(xa+xb)/2,hm-oy,(za+zb)/2,(la+lb+ld+le)/4,wm,(ua+ub)/2,(va+vb)/2,
 							(nx[a]+nx[b]+nx[d]+nx[e])/4,(nz[a]+nz[b]+nz[d]+nz[e])/4,dm,255);
 					}
-					verts += crownFan(bb,t,morph,band,sc,i,j);
+					verts += crownFan(bb,t,morph,band,sc,i,j,!fanNew && !fanOld);
 				}
 				cells++;
 			}
@@ -419,15 +419,19 @@ public final class DhGroundMeshBuild {
 		// unsplit fan. The lift field is evaluated at these same coordinates.
 		if (crownPossible) {
 			double[] lift=sc.crownFine, prior=sc.crownFineOld;
+			int crownVisited=0;
 			for(int k=0;k<tr.length;k+=2) {
 				int u=tr[k],v=tr[k+1],at=u*5+v;
+				int bit=1<<at;
+				if((crownVisited&bit)!=0) continue;
+				crownVisited|=bit;
 				double fx=i+u/4.0,fz=j+v/4.0;
 				lift[at]=DhGroundCanopy.blended(t,band,fx,fz,plW[at]);
 				prior[at]=crownOld(t,morph,band,fx,fz,plW[at]);
 			}
 			for(int k=0;k+5<tr.length;k+=6) {
 				int a=tr[k]*5+tr[k+1],b=tr[k+2]*5+tr[k+3],c=tr[k+4]*5+tr[k+5];
-				if(lift[a]+lift[b]+lift[c]+prior[a]+prior[b]+prior[c]<=0) continue;
+				if(!DhGroundCanopy.visibleTriangle(lift,prior,a,b,c)) continue;
 				for(int p=0;p<3;p++) {
 					int u=tr[k+p*2],v=tr[k+p*2+1],at=u*5+v;
 					double fu=u/4.0,fv=v/4.0;
@@ -458,7 +462,7 @@ public final class DhGroundMeshBuild {
 	}
 
 	private static final int[] CROWN_X={0,0,2,2,1}, CROWN_Z={0,2,2,0,1};
-	private static int crownFan(BufferBuilder bb,DhGroundTile t,DhGroundMeshMorph morph,DhGroundMeshBand band,DhGroundMeshScratch sc,int i,int j) {
+	private static int crownFan(BufferBuilder bb,DhGroundTile t,DhGroundMeshMorph morph,DhGroundMeshBand band,DhGroundMeshScratch sc,int i,int j,boolean bareTwo) {
 		double[] lift=sc.crown, old=sc.crownOld;
 		boolean any=false;
 		for(int k=0;k<5;k++) {
@@ -469,11 +473,14 @@ public final class DhGroundMeshBuild {
 		}
 		if(!any) return 0;
 		int n=0;
-		for(int k=0;k<FAN.length;k+=3) {
-			int a=FAN[k],b=FAN[k+1],c=FAN[k+2];
-			if(lift[a]+lift[b]+lift[c]+old[a]+old[b]+old[c]<=0) continue;
+		// Collapse only when both encoded endpoint surfaces are exactly planar
+		// on the ground diagonal; otherwise the center is geometrically needed.
+		int[] topology=bareTwo && DhGroundCanopy.diagonal(lift,old) ? TWO : FAN;
+		for(int k=0;k<topology.length;k+=3) {
+			int a=topology[k],b=topology[k+1],c=topology[k+2];
+			if(!DhGroundCanopy.visibleTriangle(lift,old,a,b,c)) continue;
 			for(int q=k;q<k+3;q++) {
-				int v=FAN[q];
+				int v=topology[q];
 				crownPut(bb,sc.vx[v],sc.vy[v],sc.vz[v],sc.vl[v],sc.vw[v],sc.vu[v],sc.vv[v],sc.vnx[v],sc.vnz[v],sc.vdh[v],lift[v],old[v]);
 				n++;
 			}

@@ -106,7 +106,7 @@ public final class DhGroundTruthApply {
 
 		/** No invented vegetation, no wet surface or unsupported height. */
 		private static short canopy(Column c) {
-			if (c.from() == L0) return c.canopy() == DhGroundSurfaceRule.NO_WATER ? DhGroundTile.NO_CROWN : DhGroundTile.NONE;
+			if (c.from() == L0) return c.water()!=DhGroundSurfaceRule.NO_WATER || c.canopy()==DhGroundSurfaceRule.NO_WATER ? DhGroundTile.NO_CROWN : DhGroundTile.NONE;
 			if (c.from() != L1 || c.canopy() == CROWN_UNKNOWN || c.canopy() == CROWN_PRESENT_UNKNOWN) return DhGroundTile.NONE;
 			long lift = (long)c.canopy() - c.ground();
 			return c.water() == DhGroundSurfaceRule.NO_WATER && lift >= 1 && lift <= 64
@@ -160,7 +160,20 @@ public final class DhGroundTruthApply {
 
 		void middle(int i, int j, Column c) {
 			int k = DhGroundTile.at(i, j);
-			if (c.from() > heightFrom[k]) return;
+			if (c.from() > heightFrom[k]) {
+				// Matched L1 crown evidence may supplement an authoritative L0
+				// center, just as at corners. L0 wet/clear is a hard veto.
+				if(heightFrom[k]==L0 && c.from()==L1 && heights[k]==c.ground()
+					&& c.water()==DhGroundSurfaceRule.NO_WATER && c.canopy()!=CROWN_UNKNOWN
+					&& (heightCanopy==null || heightCanopy[k]!=DhGroundTile.NO_CROWN)) {
+					short value=canopy(c);
+					if((heightCanopy==null?DhGroundTile.NONE:heightCanopy[k])!=value) {
+						heightCanopy=crowns(heightCanopy,heights.length,k,value);
+						changed=true;
+					}
+				}
+				return;
+			}
 			boolean keep = c.from()==L0 && c.canopy()==CROWN_PRESENT_UNKNOWN && c.ground()==heights[k] && c.water()==DhGroundSurfaceRule.NO_WATER
 				&& heightCanopy!=null && heightCanopy[k]>DhGroundTile.NO_CROWN;
 			short previous=heightCanopy==null?DhGroundTile.NONE:heightCanopy[k];
