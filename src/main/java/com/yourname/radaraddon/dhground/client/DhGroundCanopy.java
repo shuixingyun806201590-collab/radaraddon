@@ -52,12 +52,13 @@ final class DhGroundCanopy {
 	private static double knownCorner(DhGroundTile t,int i,int j) {
 		if(t.corners==null) return 0;
 		int k=(i+1)*DhGroundTile.CORNERS+j+1;
-		return t.corners[k]!=DhGroundTile.NONE && DhGroundColours.water(t.corners[k],t.sea) ||
+		return t.corners[k]==DhGroundTile.NONE || DhGroundColours.water(t.corners[k],t.sea) ||
+			t.cornerWater!=null && t.cornerWater[k]!=DhGroundTile.NO_WATER ||
 			t.cornerCanopy!=null && t.cornerCanopy[k]!=DhGroundTile.NONE ? 1 : 0;
 	}
 	private static double knownMiddle(DhGroundTile t,int i,int j) {
 		int k=DhGroundTile.at(i,j);
-		return t.heights[k]!=DhGroundTile.NONE && DhGroundColours.water(t.heights[k],t.sea) ||
+		return t.heights[k]==DhGroundTile.NONE || DhGroundColours.water(t.heights[k],t.sea) ||
 			t.heightCanopy!=null && t.heightCanopy[k]!=DhGroundTile.NONE ? 1 : 0;
 	}
 
@@ -73,20 +74,73 @@ final class DhGroundCanopy {
 		return Math.max(0,Math.min(1,DhGroundMeshMath.fan(u,v,a,b,d,e,knownMiddle(t,i,j))));
 	}
 
-	/** Same piecewise-linear field in every tile; exact corner, edge and center samples.
-	 * Missing crown is conservatively zero, not a fabricated biome height.
+	/** Half-cell lattice: even/even corners, odd/odd centers. NaN = absent
+	 * evidence, zero = measured clear/wet. The one-cell halo is shared by
+	 * adjacent tiles, so each stencil uses identical world samples at edges.
+	 */
+	private static double sample(DhGroundTile t,int x,int z) {
+		if ((x&1)!=(z&1)) return Double.NaN;
+		int i=Math.floorDiv(x,2),j=Math.floorDiv(z,2);
+		boolean center=(x&1)!=0;
+		if(i < -1 || j < -1 || i > DhGroundTile.N+(center?0:1) || j > DhGroundTile.N+(center?0:1)) return Double.NaN;
+		if(!center && t.corners==null) return Double.NaN;
+		int k=center?DhGroundTile.at(i,j):(i+1)*DhGroundTile.CORNERS+j+1;
+		int ground=center?t.heights[k]:t.corners[k];
+		if(ground==DhGroundTile.NONE) return 0;
+		if(DhGroundColours.water(ground,t.sea) || !center && t.cornerWater!=null && t.cornerWater[k]!=DhGroundTile.NO_WATER) return 0;
+		short[] crowns=center?t.heightCanopy:t.cornerCanopy;
+		if(crowns==null || crowns[k]==DhGroundTile.NONE) return Double.NaN;
+		return lift(t,ground,crowns[k]);
+	}
+
+	/** Reconstruct an aggregate roof from nearby measured foliage, rather than
+	 * treating missing columns as holes. Explicitly clear/wet nodes are hard
+	 * constraints. A lone positive measurement cannot expand into unknown
+	 * neighbors. Positive heights are smoothed only with local corroboration.
+	 * No biome-derived or random height; no reads outside the one-cell halo.
+	 */
+	private static double roof(DhGroundTile t,int x,int z) {
+		double own=sample(t,x,z);
+		if(own==0) return 0;
+		double positive=0,known=0,sum=0;
+		int count=0;
+		for(int dx=-2;dx<=2;dx++) for(int dz=-2;dz<=2;dz++) {
+			int d=dx*dx+dz*dz;
+			if(d==0 || d>4) continue;
+			double h=sample(t,x+dx,z+dz);
+			if(!Double.isFinite(h)) continue;
+			double w=1.0/d;
+			known+=w;
+			if(h>0) { positive+=w; sum+=w*h; count++; }
+		}
+		if(Double.isFinite(own)) {
+			if(count<2 || positive*3<known*2) return own;
+			return (2*own+sum)/(2+positive);
+		}
+		if(count<2 || positive*3<known*2) return 0;
+		return sum/positive;
+	}
+
+	/** Reconstructed crown surface, interpolated with the same triangle
+	 * topology as the emitted roof. Known-clear vertices remain zero.
 	 */
 	static double at(DhGroundTile t, double fx, double fz) {
 		if (!has(t) || fx < 0 || fz < 0 || fx > DhGroundTile.N || fz > DhGroundTile.N) return 0;
 		int i = Math.min(DhGroundTile.N-1,(int)Math.floor(fx)), j = Math.min(DhGroundTile.N-1,(int)Math.floor(fz));
 		double u=fx-i,v=fz-j;
-		double a=corner(t,i,j), b=corner(t,i+1,j), d=corner(t,i,j+1), e=corner(t,i+1,j+1);
-		// Explicit edge interpolation ensures shared points are evaluated identically.
-		if (u==0) return a+v*(d-a);
-		if (u==1) return b+v*(e-b);
-		if (v==0) return a+u*(b-a);
-		if (v==1) return d+u*(e-d);
-		return Math.max(0,DhGroundMeshMath.fan(u,v,a,b,d,e,middle(t,i,j)));
+		int x=2*i,z=2*j;
+		// Evaluate only the needed nodes on shared edges and exact vertices.
+		if(u==0 && v==0) return roof(t,x,z);
+		if(u==1 && v==0) return roof(t,x+2,z);
+		if(u==0 && v==1) return roof(t,x,z+2);
+		if(u==1 && v==1) return roof(t,x+2,z+2);
+		if(u==0) { double a=roof(t,x,z); return a+v*(roof(t,x,z+2)-a); }
+		if(u==1) { double b=roof(t,x+2,z); return b+v*(roof(t,x+2,z+2)-b); }
+		if(v==0) { double a=roof(t,x,z); return a+u*(roof(t,x+2,z)-a); }
+		if(v==1) { double d=roof(t,x,z+2); return d+u*(roof(t,x+2,z+2)-d); }
+		if(u==0.5 && v==0.5) return roof(t,x+1,z+1);
+		double a=roof(t,x,z), b=roof(t,x+2,z), d=roof(t,x,z+2), e=roof(t,x+2,z+2);
+		return Math.max(0,DhGroundMeshMath.fan(u,v,a,b,d,e,roof(t,x+1,z+1)));
 	}
 
 	/** Sample the actual coarser tile on the ring's outside, not a separately
@@ -106,7 +160,9 @@ final class DhGroundCanopy {
 		int tx=(int)Math.floor(sx/size), tz=(int)Math.floor(sz/size);
 		DhGroundTile ct=band.coarse.get(DhGroundTile.key(t.tier+1,tx,tz));
 		if(ct==null) return Double.NaN;
-		return at(ct,(wx-tx*size)/cell,(wz-tz*size)/cell);
+		double x=(wx-tx*size)/cell,z=(wz-tz*size)/cell;
+		double h=at(ct,x,z);
+		return h>0 || coverage(ct,x,z)>0 ? h : Double.NaN;
 	}
 
 	static double blended(DhGroundTile t, DhGroundMeshBand band, double fx, double fz, double weight) {
@@ -118,7 +174,9 @@ final class DhGroundCanopy {
 		// Explicitly measured treeless points stay zero; only missing
 		// evidence may inherit measured coarser foliage. At the ring edge
 		// the coarse field itself remains authoritative.
-		own += (1-coverage(t,fx,fz))*coarse;
+		// Reconstructed fine evidence and coarse fallback describe the same roof;
+		// adding them would double-count foliage where fine samples are sparse.
+		own = Math.max(own,(1-coverage(t,fx,fz))*coarse);
 		return own+(coarse-own)*Math.max(0,Math.min(1,weight));
 	}
 

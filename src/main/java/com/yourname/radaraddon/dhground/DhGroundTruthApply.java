@@ -138,7 +138,7 @@ public final class DhGroundTruthApply {
 					cornerWater[k] == DhGroundTile.NO_WATER && c.water() == DhGroundSurfaceRule.NO_WATER &&
 					c.canopy() != CROWN_UNKNOWN && (cornerCanopy == null || cornerCanopy[k] != DhGroundTile.NO_CROWN)) {
 					short value = canopy(c);
-					if (cornerCanopy == null || cornerCanopy[k] != value) {
+					if ((cornerCanopy == null ? DhGroundTile.NONE : cornerCanopy[k]) != value) {
 						cornerCanopy = crowns(cornerCanopy,corners.length,k,value);
 						changed = true;
 					}
@@ -147,10 +147,14 @@ public final class DhGroundTruthApply {
 			}
 			boolean keep = c.from()==L0 && c.canopy()==CROWN_PRESENT_UNKNOWN && c.ground()==corners[k] && c.water()==DhGroundSurfaceRule.NO_WATER
 				&& cornerWater[k]==DhGroundTile.NO_WATER && cornerCanopy!=null && cornerCanopy[k]>DhGroundTile.NO_CROWN;
+			short water=c.water()==DhGroundSurfaceRule.NO_WATER?DhGroundTile.NO_WATER:(short)c.water();
+			short previous=cornerCanopy==null?DhGroundTile.NONE:cornerCanopy[k];
+			short next=keep?previous:canopy(c);
+			if(corners[k]==c.ground() && cornerFrom[k]==c.from() && cornerWater[k]==water && previous==next) return;
 			corners[k] = (short) c.ground();
 			cornerFrom[k] = c.from();
-			cornerWater[k] = c.water() == DhGroundSurfaceRule.NO_WATER ? DhGroundTile.NO_WATER : (short) c.water();
-			if (!keep) cornerCanopy = crowns(cornerCanopy, corners.length, k, canopy(c));
+			cornerWater[k] = water;
+			if (previous!=next) cornerCanopy = crowns(cornerCanopy, corners.length, k, next);
 			changed = true;
 		}
 
@@ -159,9 +163,12 @@ public final class DhGroundTruthApply {
 			if (c.from() > heightFrom[k]) return;
 			boolean keep = c.from()==L0 && c.canopy()==CROWN_PRESENT_UNKNOWN && c.ground()==heights[k] && c.water()==DhGroundSurfaceRule.NO_WATER
 				&& heightCanopy!=null && heightCanopy[k]>DhGroundTile.NO_CROWN;
+			short previous=heightCanopy==null?DhGroundTile.NONE:heightCanopy[k];
+			short next=keep?previous:canopy(c);
+			if(heights[k]==c.ground() && heightFrom[k]==c.from() && previous==next) return;
 			heights[k] = (short) c.ground();
 			heightFrom[k] = c.from();
-			if (!keep) heightCanopy = crowns(heightCanopy, heights.length, k, canopy(c));
+			if (previous!=next) heightCanopy = crowns(heightCanopy, heights.length, k, next);
 			changed = true;
 		}
 

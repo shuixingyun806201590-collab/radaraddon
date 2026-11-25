@@ -94,6 +94,35 @@ public final class IslandCanopyProbe {
         check(DhGroundCanopy.markedDelta(3.25)-DhGroundCanopy.MARKER==13,"bare morph delta remains exact");
         check(DhGroundCanopy.at(fine,-1,0)==0,"outside tile lookup rejected");
         check(!DhGroundCanopy.actual(noTree),"known treeless tile avoids overlay work");
+        // Sparse centers/corners of a dense stand: missing is not a zero-height hole.
+        DhGroundTile sparse=tile(0,0,0);
+        List<DhGroundTruthApply.Column> patch=List.of(
+            new DhGroundTruthApply.Column(12,12,70,X,DhGroundTruthApply.L1,90),
+            new DhGroundTruthApply.Column(20,12,70,X,DhGroundTruthApply.L1,90),
+            new DhGroundTruthApply.Column(12,20,70,X,DhGroundTruthApply.L1,90),
+            new DhGroundTruthApply.Column(20,20,70,X,DhGroundTruthApply.L1,90));
+        final DhGroundTile seed=sparse;
+        sparse=DhGroundTruthApply.apply(patch,k->k==seed.key()?seed:null,0).get(seed.key());
+        check(DhGroundCanopy.at(sparse,2,2)==20,"four measured crowns reconstruct missing interior corner");
+        check(DhGroundCanopy.at(sparse,2,1.5)>15,"sparse dense stand stays continuous");
+        final DhGroundTile once=sparse;
+        check(DhGroundTruthApply.apply(patch,k->k==once.key()?once:null,0).isEmpty(),"identical foliage batch does not rebuild tile");
+        DhGroundTile cleared=DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(16,16,70,X,DhGroundTruthApply.L1,X)),k->k==once.key()?once:null,0).get(once.key());
+        check(DhGroundCanopy.at(cleared,2,2)==0,"measured clearing is not filled by neighbors");
+        DhGroundTile wet=DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(16,16,70,75,DhGroundTruthApply.L1,90)),k->k==once.key()?once:null,0).get(once.key());
+        check(DhGroundCanopy.at(wet,2,2)==0,"explicit water vetoes reconstruction");
+        Map<Long,DhGroundTile> seam=new HashMap<>();
+        DhGroundTile left=tile(0,0,0), rr=tile(0,1,0);
+        seam.put(left.key(),left); seam.put(rr.key(),rr);
+        List<DhGroundTruthApply.Column> edge=List.of(
+            new DhGroundTruthApply.Column(60,12,70,X,DhGroundTruthApply.L1,90),
+            new DhGroundTruthApply.Column(68,12,70,X,DhGroundTruthApply.L1,94),
+            new DhGroundTruthApply.Column(60,20,70,X,DhGroundTruthApply.L1,90),
+            new DhGroundTruthApply.Column(68,20,70,X,DhGroundTruthApply.L1,94));
+        seam.putAll(DhGroundTruthApply.apply(edge,seam::get,0));
+        check(DhGroundCanopy.at(seam.get(left.key()),8,2)==22,"reconstructed boundary uses both sides");
+        for(int j=0;j<=32;j++) check(DhGroundCanopy.at(seam.get(left.key()),8,j/4.0)==DhGroundCanopy.at(seam.get(rr.key()),0,j/4.0),"sparse halo edge "+j);
+        check(DhGroundCanopy.blended(sparse,band,2,2,0)==22,"coarse fallback does not add two canopy heights");
         System.out.println("PASS total "+count);
     }
 }

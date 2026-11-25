@@ -97,3 +97,10 @@ python tools/ai/test_farmesh_island_gl.py &&
 python tools/ai/test_dh_ground.py
 ```
 GL 脚本需 libEGL/libGL，浅克隆缺旧 commit 可用 --skip-baseline（不计48组对照）。如失败先提交完整报错，不开始反复截图。通过后构建一次，按原 §5 固定机位/配置测 default 与 noCanopy（基线已存，可复用）；只回报高度比、宽度比、面积比、海岸最大偏差、无树岛、LOD、V8 天空/水面、GPU frame time 及 FARMESH-ISLAND-SUMMARY。必要时附一张近/远拼图及密集采样日志路径。不要重新解释已通过的独立测试。真实沙嘴修复等诊断分层结果，禁止凭猜测整岛扩张或抬高。
+
+
+## 8. Forest Canopy LOD V2 — 阶段 A（2026-11-26）
+- 基于台架 B [29-island-fix-2cf111957](img/farmesh/fullbench-b/29-island-fix-2cf111957/README.md) 反馈：远处视高比约 0.83，近处约差 1.5 格；面积 0.892，岸偏 98；尖锥、静止跳变未验收。原 §5 不改。
+- 范围：本独立岛屿分支 DhGroundCanopy / TruthApply / 专项测试。FCL-A 用共享半格角点/中心与一格 halo 重建冠高场：缺测 NaN、明确无冠/水/无地为零；至少两个正证据且正权重占已知权重 2/3 才填未知，实测正冠高度仅在同样支持下做有界平滑。粗档与重建细档不叠加；无已知粗档证据不强制清空细档。保留原地面、适配模板、着色器与现有 morph。不是完整体积重建，不表示森林边缘绝无尖刺。
+- TruthApply 对完全一致的样本提前返回；原 MeshTruthLay 已有最终 same 检查，因此此改动主要避免无效结果构造，不应宣称已解决静止跳变。新增稀疏冠层、明确清场/水 veto、共享 halo、重复样本、粗档叠加测试。尚未实际跑完整 checkout；不部署。原 noCanopy 可关闭。
+- 阶段 B 待实现：独立实测冠底/覆盖率/颜色与可靠快照、跨档批量稳定发布及实际 morph 时间日志，独立冠层法线/侧面；在非冠层渲染不变前提下优化。沙嘴：1449 采样中 92 个无水 Y=62 被旧 dryDH 统计排除；须按最终绘制三角形/水面遮挡查证，不改海平面判定来猜测修复。V8 需重复帧比对。
