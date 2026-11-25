@@ -406,6 +406,17 @@ public final class DhGroundMaker {
 	}
 
 	/** The biome number at world place (wx, wz) (tile t's cells fx, fz for the height), once a quart. */
+	/** The highest top block among the samples of the cell at (fx, fz) (its corners and middle; NONE where none). */
+	static double cellTop(DhGroundTile t, double fx, double fz) {
+		int i = Math.max(0, Math.min(DhGroundTile.N - 1, (int) Math.floor(fx))), j = Math.max(0, Math.min(DhGroundTile.N - 1, (int) Math.floor(fz)));
+		double top = t.has(i, j) ? t.height(i, j) : DhGroundTile.NONE;
+		if (t.corners != null) for (int a = 0; a <= 1; a++) for (int b = 0; b <= 1; b++) {
+			int c = t.corner(i + a, j + b);
+			if (c != DhGroundTile.NONE) top = Math.max(top, c);
+		}
+		return top;
+	}
+
 	private int biomeAt(DhGroundTile t, java.util.HashMap<Long, Integer> quarts, double wx, double wz, double fx, double fz, java.util.concurrent.atomic.AtomicLong count) {
 		int x = (int) Math.floor(wx), z = (int) Math.floor(wz);
 		long q = (long) (x >> 2) << 32 | ((z >> 2) & 0xFFFFFFFFL);
@@ -413,7 +424,9 @@ public final class DhGroundMaker {
 		if (id == null) {
 			// (FM2-2 bench 11-24: from tier 5 up this was the sea's level for every sample, under land that is underground: deep_dark,
 			// dripstone and lush caves drawn on the surface, 858 samples in 8 regions at tier 5; now the ground's height at every tier)
-			int top = Math.max((int) DhGroundColours.height(t, fx, fz), sea);
+			// (11-25, v7 bench: on steep cells the drawn surface is up to 10-20 blocks under the real one: still 120 cave samples at
+			// tier 0 on ridges; a biome asked over the ground is the surface's, under it a cave's: the highest of the cell's samples)
+			int top = Math.max((int) Math.max(DhGroundColours.height(t, fx, fz), cellTop(t, fx, fz)), sea);
 			count.incrementAndGet();
 			id = cachedBiome(x >> 2, top >> 2, z >> 2);
 			quarts.put(q, id);

@@ -128,13 +128,16 @@ public final class DhGroundMeshMath {
 
 	/**
 	 * Is cell (i, j) (0 to N - 1) drawn as four triangles about its middle? With corners, where its middle is more than FAN_EPS
-	 * (times cell / 8) off its four corners' mean; else two triangles, a-d-e and e-b-a (a (i, j), b (i+1, j), d (i, j+1), e
+	 * (times cell / 8) off its four corners' mean and not all five are under the sea; else two triangles, a-d-e and e-b-a (a (i, j), b (i+1, j), d (i, j+1), e
 	 * (i+1, j+1)), as before.
 	 */
 	public static boolean fan(DhGroundTile t, int i, int j) {
 		if (t.corners == null || i < 0 || i >= DhGroundTile.N || j < 0 || j >= DhGroundTile.N) return false;
 		double m = mid(t, i, j), a = corner(t, i, j), b = corner(t, i + 1, j), d = corner(t, i, j + 1), e = corner(t, i + 1, j + 1);
 		if (Double.isNaN(m) || Double.isNaN(a) || Double.isNaN(b) || Double.isNaN(d) || Double.isNaN(e)) return false;
+		// (all five under the sea: the water's flat face is what is seen there, DhGroundMeshBuild)
+		double sea = t.sea + DhGroundColours.FACE_OVER;
+		if (m < sea && a < sea && b < sea && d < sea && e < sea) return false;
 		return Math.abs(m - (a + b + d + e) / 4) > FAN_EPS * t.cell() / 8.0;
 	}
 
