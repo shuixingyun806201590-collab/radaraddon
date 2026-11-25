@@ -809,7 +809,8 @@ public class ContinentBench {
 			}
 		}
 		AtomicInteger diff = new AtomicInteger(), bdiff = new AtomicInteger(), bn = new AtomicInteger(), inZone = new AtomicInteger();
-		IntStream.range(0, rows.size()).parallel().forEach(i -> { int[] q = rows.get(i); if (Z.top(q[0], q[1]) != q[2]) diff.incrementAndGet();
+		IntStream.range(0, rows.size()).parallel().forEach(i -> { int[] q = rows.get(i); int zt = Z.top(q[0], q[1]); if (zt != q[2] && diff.incrementAndGet() <= 14)
+				out("  DIFF %d %d real y%d offline y%d d %.0f slide %.1f nearRiver %b", q[0], q[1], q[2], zt, TABLE.distance(q[0], q[1]), g.slide(q[0], q[1]), g.nearRiver(q[0], q[1]));
 			if (bio.get(i) != null) { bn.incrementAndGet(); if (TABLE.distance(q[0], q[1]) < 0) inZone.incrementAndGet();
 				if (!Z.biome(q[0], q[2], q[1]).equals(bio.get(i))) bdiff.incrementAndGet(); } });
 		CHECK("real game = offline column heights", diff.get() == 0, rows.size() + " columns, " + diff.get() + " differ");
