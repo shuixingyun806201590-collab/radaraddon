@@ -79,6 +79,7 @@ final class DhGroundSkyGpu {
     private static void draw(ShaderInstance sh,Matrix4f pose,Matrix4f proj,boolean haze) {
         boolean depth=GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
         if(haze) { RenderSystem.enableDepthTest(); RenderSystem.depthMask(false); }
+        RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionColorShader);
         RenderSystem.enableBlend(); RenderSystem.defaultBlendFunc();
         try {
             VertexBuffer v=haze?hazeVbo:tintVbo;

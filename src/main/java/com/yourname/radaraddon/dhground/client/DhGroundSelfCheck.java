@@ -71,6 +71,7 @@ public final class DhGroundSelfCheck {
 	static String start(boolean byRoute, int minutes) {
 		Minecraft mc = Minecraft.getInstance();
 		if (running) return "[DhGround] self-check already running";
+		if(DhGroundFrameTrace.manual()) return "[DhGround] stop manual trace first (/radar_farmesh trace stop)";
 		if (mc.player == null) return "[DhGround] self-check: not in a world";
 		if (byRoute && !mc.hasSingleplayerServer()) return "[DhGround] self-check route: single player only (on a server the player is not moved): use /radar_farmesh selfcheck watch <minutes>";
 		route = byRoute;

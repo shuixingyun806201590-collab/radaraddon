@@ -153,6 +153,7 @@ final class DhGroundFrameClock {
 				secondFrames = 0;
 			}
 		} else {
+			lastWholeNs=0;
 			secondStart = t;
 			secondFrames = 0;
 		}
@@ -180,6 +181,7 @@ final class DhGroundFrameClock {
 		uploadsNow = backlogMost = 0;
 		swapN = 0;
 		wholeN = secondFrames = 0;
+		lastWholeNs=0;
 		wholeMost = 0;
 		lowestFps = Double.MAX_VALUE;
 		secondStart = lastFrame = System.nanoTime();

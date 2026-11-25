@@ -351,7 +351,16 @@ public final class DhGroundMesh {
 	private static final boolean LAND_PACER=!Boolean.getBoolean("radar.farmesh.opt.noLandingPacer");
 	private static long landingUntil, pressuredFrames;
 	private static int uploadLane;
-	private static boolean uploadPressure;
+	private static boolean uploadPressure, tracePaced;
+	private static int traceBacklog;
+	/** Trace-only snapshot: estimated speed and height, no absolute coordinates. */
+	static void landingTrace(long[] rows,int offset) {
+		rows[offset]=Math.round(Math.hypot(wayX,wayZ)*1000);
+		rows[offset+1]=lastCam==null||level==null?Long.MIN_VALUE:Math.round((lastCam.y-level.getSeaLevel())*1000);
+		rows[offset+2]=from; rows[offset+3]=top;
+		rows[offset+4]=traceBacklog; rows[offset+5]=tracePaced?1:0;
+		rows[offset+6]=lastPartDraws; rows[offset+7]=lastShaderApplies;
+	}
 	private static Vec3 lastCam;
 	private static long lastAt;
 	private static final double LEAD = 3.0;
@@ -1446,6 +1455,7 @@ public final class DhGroundMesh {
 		if (whole >= 50_000_000L) budget = Math.max(UPLOAD_BUDGET, Math.min(UPLOAD_SLOW_MOST, whole / 50));
 		budget = quota(budget, whole);
 		uploadPressure=LAND_PACER && DhGroundUploadPacer.pressured(DhGroundFrameClock.lastWhole(),whole,start<landingUntil);
+		tracePaced=uploadPressure;
 		if(uploadPressure) { budget=DhGroundUploadPacer.budget(budget,DhGroundFrameClock.spent()); pressuredFrames++; }
 		// (stutter 11-24: the tiles come (their colours into the textures) and the tiers' parts share the budget; one of each at
 		// least, so neither waits on the other)
@@ -1480,7 +1490,8 @@ public final class DhGroundMesh {
 		// (FM2-0 §2: what is still waiting at the frame's end)
 		int dirty = 0;
 		for (boolean d : DIRTY) if (d) dirty++;
-		DhGroundFrameClock.backlog(READY.size() + COLOURED.size() + TO_PUT.size() + COLOURING.size() + dirty);
+		traceBacklog=READY.size()+COLOURED.size()+TO_PUT.size()+COLOURING.size()+dirty;
+		DhGroundFrameClock.backlog(traceBacklog);
 	}
 
 	private static boolean colourTimed() {
@@ -1769,6 +1780,7 @@ public final class DhGroundMesh {
 		lastCam = null;
 		wayX = wayZ = 0;
 		landingUntil=0; uploadLane=0; uploadPressure=false; pressuredFrames=0;
+		tracePaced=false; traceBacklog=0;
 		java.util.Arrays.fill(LIVE_KEYS, null);
 		coverDone = null;
 		coverBusy = false;
@@ -1915,6 +1927,17 @@ public final class DhGroundMesh {
 					c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH composite top faces: the mesh kept only " + DhGroundComposite.topFloor + " blocks over them (vertically) and " + DhGroundComposite.topRel + " x distance nearer"), false);
 					return 1;
 				})))))
+			.then(Commands.literal("trace")
+				.then(Commands.literal("start").executes(c -> {
+					String r=DhGroundFrameTrace.startManual();
+					c.getSource().sendSuccess(()->Component.literal(r),false);
+					return 1;
+				}))
+				.then(Commands.literal("stop").executes(c -> {
+					String r=DhGroundFrameTrace.stopManual();
+					c.getSource().sendSuccess(()->Component.literal(r),false);
+					return 1;
+				})))
 			.then(Commands.literal("resetstats").executes(c -> {
 				DhGroundFrameClock.reset();
 				for (int dt = 0; dt < DhGroundTile.TIERS; dt++) { DhGroundMeshColours.WATER_TEXELS.set(dt, 0); DhGroundMeshColours.UNKNOWN_TEXELS.set(dt, 0); DhGroundMeshColours.GUESSED_TEXELS.set(dt, 0); }
