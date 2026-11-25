@@ -39,6 +39,7 @@ public final class DhGroundL1Feed {
 	// Enabled with the experimental crown renderer; noCanopy is the A/B control.
 	private static final boolean CANOPY_EVIDENCE = DhGroundCanopy.ENABLED || ISLAND_PROBE || Boolean.getBoolean("radar.farmesh.canopyEvidence");
 	private static int probeRows, denseAt, denseMissing, denseDry, denseLost, denseNoMesh;
+	private static long denseReadyAt;
 	private static volatile long canopyFound;
 	private static final int PROBE_MAX = 4096;
 	private static boolean said;
@@ -80,7 +81,7 @@ public final class DhGroundL1Feed {
 		if (world != seenWorld || SEEN.size() > KEPT_MOST) {
 			SEEN.clear();
 			SEEN_MASK.clear();
-			if (world != seenWorld) { probeRows=0; denseAt=0; denseMissing=0; denseDry=0; denseLost=0; denseNoMesh=0; }
+			if (world != seenWorld) { probeRows=0; denseAt=0; denseMissing=0; denseDry=0; denseLost=0; denseNoMesh=0; denseReadyAt=0; }
 			seenWorld = world;
 		}
 		Object level = DhGroundDhTerrain.level(dimension);
@@ -88,7 +89,7 @@ public final class DhGroundL1Feed {
 		Object cache = DhGroundDhTerrain.cache();
 		int did = 0, scanned = 0;
 		try {
-			if (ISLAND_PROBE && Math.abs(cx-3834)<5000 && Math.abs(cz+746)<5000) did += denseProbe(level,cache,t0);
+			if (ISLAND_PROBE && Math.abs(cx-3834)<5000 && Math.abs(cz+746)<5000 && denseReady()) did += denseProbe(level,cache,t0);
 			for (int t = 0; t <= Math.min(TOP_TIER, DhGroundTile.TIERS - 1); t++) {
 				// (the tier's ring is cells of its cells each way (DhGroundRings), two more for the tiles' outer corners; not past
 				// what Distant Horizons can hold)
@@ -138,6 +139,23 @@ public final class DhGroundL1Feed {
 		}
 	}
 
+	/** Let the target actually arrive before starting the one-shot survey. */
+	private static boolean denseReady() {
+		if (liveAt(3834,-746)==null) {denseReadyAt=0;return false;}
+		long now=System.nanoTime();
+		if(denseReadyAt==0) denseReadyAt=now;
+		return now-denseReadyAt>=10_000_000_000L;
+	}
+
+	private static DhGroundTile liveAt(int x,int z) {
+		for(int t=0;t<DhGroundTile.TIERS;t++) {
+			int size=DhGroundTile.size(t);
+			DhGroundTile tile=DhGroundMeshTruth.LIVE_TILE.get(DhGroundTile.key(t,Math.floorDiv(x,size),Math.floorDiv(z,size)));
+			if(tile!=null) return tile;
+		}
+		return null;
+	}
+
 	/** Bounded opt-in dense DH survey of the east spit; does not offer
 	 * samples or change world geometry. The live tile surface is only a
 	 * v7 approximation (no current band/adaptive/morph); log both values.
@@ -149,12 +167,7 @@ public final class DhGroundL1Feed {
 			int x=3888+(denseAt/nz)*8,z=-992+(denseAt%nz)*8;
 			denseAt++; did++;
 			int[] s=DhGroundDhTerrain.surfaceWithCanopy(level,x,z,cache);
-			DhGroundTile tile=null;
-			for(int t=0;t<DhGroundTile.TIERS;t++) {
-				int size=DhGroundTile.size(t);
-				tile=DhGroundMeshTruth.LIVE_TILE.get(DhGroundTile.key(t,Math.floorDiv(x,size),Math.floorDiv(z,size)));
-				if(tile!=null) break;
-			}
+			DhGroundTile tile=liveAt(x,z);
 			double bare=tile==null?Double.NaN:com.yourname.radaraddon.dhground.DhGroundMeshMath.surfaceAt(tile,
 				(x-(double)tile.tx*tile.size())/tile.cell(),(z-(double)tile.tz*tile.size())/tile.cell());
 			if(s==null) denseMissing++;
