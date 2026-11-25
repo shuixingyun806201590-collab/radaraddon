@@ -1,0 +1,6 @@
+[DhGround] V4f requested debug=0, land=true (next composite; session only), last field=current field generated
+[DhGround] V4f requested debug=0, land=false (next composite; session only), last field=current field generated
+[DhGround] V4f requested debug=0, land=true (next composite; session only), last field=off
+[DhGround] V4f requested debug=0, land=false (next composite; session only), last field=current field generated
+[DhGround] V4f requested debug=0, land=true (next composite; session only), last field=off
+[DhGround] V4f requested debug=1, land=true (next composite; session only), last field=current field generated
