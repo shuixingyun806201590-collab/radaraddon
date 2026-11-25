@@ -842,7 +842,8 @@ public final class FmTest {
 					pfX = mc.player.getX(); pfZ = mc.player.getZ(); pfY = mc.player.getY(); pfLast = nowN; pfSaid = -1;
 					say(String.format("PFLY start %.0f %.0f h %.0f v %.0f for %.0f s%s", pfX, pfZ, h, v, secs, zig ? " zigzag" : ""));
 				}
-				double dt = Math.min(0.25, (nowN - pfLast) / 1e9);
+				// (dt up to 1 s: at the bench's 1-2 fps with DH a 0.25 s cap flew 30 m/s as 14-25, smoke test 11-25)
+				double dt = Math.min(1.0, (nowN - pfLast) / 1e9);
 				pfLast = nowN;
 				double ang = zig ? ((int) (t / 10) % 2 == 0 ? Math.PI / 4 : -Math.PI / 4) : 0;
 				pfX += v * dt * Math.cos(ang); pfZ += v * dt * Math.sin(ang);
