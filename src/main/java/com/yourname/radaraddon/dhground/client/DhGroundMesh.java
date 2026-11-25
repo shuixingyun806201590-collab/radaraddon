@@ -969,7 +969,11 @@ public final class DhGroundMesh {
 	 */
 	private static void compositePass(RenderLevelStageEvent e, boolean water) {
 		// (bench B 11-25: Iris's shadow pass dispatches the solid / cutout / translucent stages too, before AFTER_SKY: never there)
-		if (!compFrame || !DhGroundComposite.composite() || DhGroundMeshAfterPack.shadowPass()) return;
+		if (DhGroundMeshAfterPack.shadowPass()) {
+			if (compFrame) DhGroundMeshAfterPack.shadowSkips++;
+			return;
+		}
+		if (!compFrame || !DhGroundComposite.composite()) return;
 		// (W ends the frame's composite: nothing of it carried into stages dispatched before the next AFTER_SKY)
 		if (water) compFrame = false;
 		ShaderInstance shader = DhGroundMeshShader.get();
