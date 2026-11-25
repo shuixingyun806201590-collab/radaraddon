@@ -48,13 +48,14 @@ public final class DhGroundTile {
 	 */
 	public final int[] truth;
 	/**
-	 * FAR-MESH corner sampling (v7, 11-25): CORNERS x CORNERS, corner (i, j) at (tx size + i cell, tz size + j cell), i and j 0 to
+	 * FAR-MESH corner sampling (v7, 11-25): CORNERS x CORNERS, corner (i, j) at (tx size + i cell, tz size + j cell), i and j -1 to
 	 * N: the highest solid y there as {@link #heights} has it at the cells' middles (NONE: no ground). The same world place in
 	 * every tile and tier that has it, worked out the same way: neighbouring tiles share their edge's corners bit for bit. Null:
 	 * not worked out (the boxes' tiles; DhGroundMeshMath then takes the four cells' mean, as before v7).
 	 */
 	public final short[] corners;
-	public static final int CORNERS = N + 1;
+	/** Corners a side: 0 to N, and a ring about them (-1 and N + 1: the neighbours' first inner corners, for the client's corner curvature (AO) on a tile's edge, the same from either side). */
+	public static final int CORNERS = N + 3;
 	public static final int TRUTH_RGB = 0x01000000, TRUTH_LEAVES = 0x02000000;
 
 	public DhGroundTile(int tx, int tz, short sea, short floor, short[] heights, short[] biomes) {
@@ -103,9 +104,9 @@ public final class DhGroundTile {
 		return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth, corners);
 	}
 
-	/** Corner (i, j)'s sample, i and j 0 to N (NONE: no ground). Only with corners. */
+	/** Corner (i, j)'s sample, i and j -1 to N + 1 (NONE: no ground). Only with corners. */
 	public int corner(int i, int j) {
-		return corners[i * CORNERS + j];
+		return corners[(i + 1) * CORNERS + j + 1];
 	}
 
 	/** A tile's key of the 128-block tier ({@link #LEGACY}). */

@@ -83,6 +83,25 @@ public final class FmFm22 {
 		// (C4, by reading: the generator and its settings as the server has them)
 		var gen = level.getChunkSource().getGenerator();
 		say("FMB FM22 generator " + gen.getClass().getName() + (gen instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator g ? " settings " + g.generatorSettings().unwrapKey().map(k -> k.location().toString()).orElse("(inline)") : "") + " sea " + sea + " seed " + level.getSeed());
+		// (v7 ring: a tile's ring corners against its neighbours' inner ones, the real maker, final heights, 200 pairs over tiers)
+		{
+			DhGroundMaker m = DhGroundMaker.of(level, DhGroundMaker.HEIGHTS_FINAL);
+			java.util.Random r = new java.util.Random(3);
+			int bad = 0, checked = 0;
+			for (int q = 0; q < 200; q++) {
+				int t = r.nextInt(6), tx = r.nextInt(40) - 20, tz = r.nextInt(40) - 20;
+				DhGroundTile a = m.make(t, tx, tz, true), b = m.make(t, tx + 1, tz, true), c = m.make(t, tx, tz + 1, true);
+				for (int k = -1; k <= DhGroundTile.N + 1; k++) {
+					checked += 4;
+					if (a.corner(DhGroundTile.N + 1, k) != b.corner(1, k)) bad++;
+					if (a.corner(DhGroundTile.N - 1, k) != b.corner(-1, k)) bad++;
+					if (a.corner(k, DhGroundTile.N + 1) != c.corner(k, 1)) bad++;
+					if (a.corner(k, DhGroundTile.N) != c.corner(k, 0)) bad++;
+				}
+			}
+			say(String.format(Locale.ROOT, "FMB FM22 ring: %d of %d shared corners differ between neighbouring tiles (real maker)", bad, checked));
+			if (Boolean.getBoolean("fmb.ringOnly")) return;
+		}
 		int want = Integer.getInteger("fmb.perKind", 2);
 		List<int[]> regions = new ArrayList<>();
 		int[] found = new int[KINDS.length];
