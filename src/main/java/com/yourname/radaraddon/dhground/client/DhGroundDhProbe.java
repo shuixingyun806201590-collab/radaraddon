@@ -57,6 +57,9 @@ public final class DhGroundDhProbe {
 			int x = sorted[k][0], z = sorted[k][1];
 			if (!level.hasChunk(x >> 4, z >> 4)) continue;
 			int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), bed = level.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z);
+			// (bench C 11-25: far columns came as "loaded" with the world's bottom as their top (127 off at 512 spacing): an empty
+			// chunk the client holds. Not real ground: left out)
+			if (top <= level.getMinBuildHeight()) continue;
 			BlockState s = level.getBlockState(new BlockPos(x, top - 1, z));
 			real[k] = new double[] {top, bed, s.getFluidState().isEmpty() ? 0 : 1};
 			realBlock[k] = BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString();
@@ -87,7 +90,9 @@ public final class DhGroundDhProbe {
 							boolean dhWater = got[k].liquidTop, realWater = real[k][2] > 0;
 							if (dhWater == realWater) waterSame++;
 							if (got[k].block.startsWith(realBlock[k])) blockSame++;
-							if (!Double.isNaN(got[k].solidTop)) dBed[nb++] = Math.abs(got[k].solidTop - real[k][1]);
+							// (bench C 11-25: the bed only where both have water; on land DH's isSolid (a collision shape, none for a snow
+							// layer, powder snow, grass) took a run deep under the top, 108 off as a median on a dry mountain)
+							if (dhWater && realWater && !Double.isNaN(got[k].solidTop)) dBed[nb++] = Math.abs(got[k].solidTop - real[k][1]);
 							compared++;
 						}
 						out.append(String.format(Locale.ROOT, " | %d cols %s: %.1f ms (%.3f a col), found %d", n, pass == 0 ? "cold" : "warm", ns / 1e6, ns / 1e6 / n, found));
@@ -95,7 +100,7 @@ public final class DhGroundDhProbe {
 							double[] a = Arrays.copyOf(dTop, compared), b = Arrays.copyOf(dBed, nb);
 							Arrays.sort(a);
 							Arrays.sort(b);
-							out.append(String.format(Locale.ROOT, "; against %d loaded: top off median %.0f p95 %.0f most %.0f, bed off median %.0f p95 %.0f, water same %d%%, top block same %d%%",
+							out.append(String.format(Locale.ROOT, "; against %d loaded: top off median %.0f p95 %.0f most %.0f, bed off (water both) median %.0f p95 %.0f, water same %d%%, top block same %d%%",
 								compared, a[compared / 2], a[Math.min(compared - 1, (int) (compared * 0.95))], a[compared - 1], nb == 0 ? Double.NaN : b[nb / 2], nb == 0 ? Double.NaN : b[Math.min(nb - 1, (int) (nb * 0.95))], 100 * waterSame / compared, 100 * blockSame / compared));
 						}
 					}

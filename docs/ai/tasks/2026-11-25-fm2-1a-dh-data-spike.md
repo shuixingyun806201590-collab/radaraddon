@@ -79,3 +79,11 @@
 - 下一步（等 dhprobe 三处数字 + AIRC 放行）：DhGroundDhTerrain 出段→surface→Column→`DhGroundTruthApply.apply`→换入 HAVE、标脏、dh 属性 geomorph、颜色 8 步淡入、积压进 status。
 - 已知边界（服务端 §3e，d4cb2ece3）：1–2 格厚、下有 ≥8 格空气的天然洞顶按悬空处理（L0 对 FULL 不一致 0.4%），L1 同规则同表现，不调参。
 - L1 接入接口（客户端网格构建会话 feat/farmesh-client-adaptive@28dd6b82c 定）：`DhGroundMeshTruth.offer(int world, DhGroundTruthApply.Column c)`，world = `level.dimension().location().hashCode()`，from=L1，任意线程可调，队列满（32768）返回 false 自己计数；仅 meshTruthHeights 开时消费，逐点 L0>L1>L2。本卡只负责投列（DhGroundDhTerrain→DhGroundL1→offer），等台架 C dhprobe 数字与 AIRC 放行。
+
+### 7.8 dhprobe 整机数字（台架C，jar 26dbdadaa，整机台架已验）
+- 山地 jagged_peaks 8896,-7920（离到访点 ≥7.6 km）：
+  - 到达 8 分钟：dhprobe 8 找到 256/256，256 列冷 63/42 ms、热 8.7/5.9 ms；对已加载：顶面差中位 0 / p95 1 / 最大 9，水面一致 97%，顶方块一致 94%。dhprobe 512 找到 16/25/52；256 列冷约 1.5 ms/列。
+  - 60 分钟（DH 库仍在长）：dhprobe 512 找到 16/64/252；256 列冷 1.8 s（7 ms/列，DH 后台生成争用，比刚到慢 4 倍），热 0.5 ms。
+  - 找到率随距离（DH SQLite）：8 分钟 0–1024 100%、1024–1280 74%、1280–1536 18%、更远约 0–14%；60 分钟 0–4096 每档 100%。任何时刻“仅粗档”为 0%：公开 API 的覆盖等于 DH 已生成的范围。
+- 探针两处统计缺陷（已修，本提交）：① 海床差在无水山地中位 108：DH 的 isSolid 是“碰撞箱非空”（javap 核过：`!getCollisionShape(EmptyBlockGetter, ORIGIN).isEmpty()`），雪层、细雪、草等为非实心，solidTop 取到深处；海床差现只在两边都有水时统计。② dhprobe 512 把客户端持有的空区块当已加载（顶面 = 世界底，差 127）：顶面 ≤ 最低建筑高度的列跳过。
+- 对 L1 的含义（待海岸、建筑两处数字齐后定稿）：读取要放在工作线程并限速（生成争用时 7 ms/列）；只在 DH 已生成范围内用（找到即用，找不到不计）；DhGroundL1.kind 只对 ≤1 格的非实心段按空气处理，厚段一律按实心，不受 isSolid 的雪层问题影响。
