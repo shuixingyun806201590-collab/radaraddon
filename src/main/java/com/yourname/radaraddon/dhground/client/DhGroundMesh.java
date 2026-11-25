@@ -716,7 +716,10 @@ public final class DhGroundMesh {
 		// (V8, user 11-24 on the freeze's sunset, "done very well": at sunrise and sunset, by the vanilla sky's own glow there
 		// (DimensionSpecialEffects.getSunriseColor's strength) and the weather, the freeze 777191339's band and haze as they were:
 		// the fog's colour 75% / 12% toward white, the haze's blue a little up; the cap and no lift only at noon, night and rain)
-		float glow = sunsetGlow(e.getPartialTick()) * dry;
+		// (sunset2 / pixdiff 11-25: vanilla's glow is some 0.9 at the sun's setting (12500: 0.906), the freeze's look restored only
+		// that far: the band 8% short of the approved freeze facing west, a quarter of its pixels over 2% darker. Full from 0.5 up,
+		// smoothly from none)
+		float glow = (float) DhGroundMeshSky.smooth(0, 0.5, sunsetGlow(e.getPartialTick())) * dry;
 		for (int i = 0; i < 3; i++) {
 			float freezeHaze = Math.min(1f, (fog[i] + (1 - fog[i]) * 0.12f) * (i == 2 ? 1.05f : 1f)), freezeBand = Math.min(1f, fog[i] + (1 - fog[i]) * 0.75f);
 			HAZE[i] = Math.min(1f, hz[i]) + (freezeHaze - Math.min(1f, hz[i])) * glow;
