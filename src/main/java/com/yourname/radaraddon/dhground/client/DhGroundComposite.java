@@ -58,8 +58,20 @@ public final class DhGroundComposite {
 		way = decide0(on, shaderOk);
 		WAY_FRAMES[way]++;
 		if (way != NONE) lastLegacy = way;
+		// (AIRC 11-25 b: every change of way between frames kept with the wall-clock time, to set beside the user's reports)
+		if (way != lastDecided) {
+			SWITCHES[switchN % SWITCHES.length] = new long[] {System.currentTimeMillis(), lastDecided, way};
+			switchN++;
+			lastDecided = way;
+		}
 		return way;
 	}
+
+	private static int lastDecided = -1;
+	private static final long[][] SWITCHES = new long[16][];
+	private static int switchN;
+	/** AIRC 11-25 a: a pass failing after the frame was decided for the composite (the mesh missing that frame): a bug, 0 in normal play. */
+	static long midframeFailures;
 
 	private static int decide0(boolean on, boolean shaderOk) {
 		if (forced > 0) return forced;
@@ -83,7 +95,10 @@ public final class DhGroundComposite {
 
 	/** A pass could not be drawn: the rest of this frame without the mesh, the next frames legacy. */
 	static void failed(String what) {
-		if (way == NONE) RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH composite: {} failed; the legacy way for {} frames", what, HOLD);
+		if (way == NONE) {
+			midframeFailures++;
+			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH composite: {} failed mid-frame (the mesh missing this frame: a bug); the legacy way for {} frames", what, HOLD);
+		}
 		way = FAILED;
 		holdLeft = HOLD;
 	}
@@ -249,6 +264,120 @@ public final class DhGroundComposite {
 		return was;
 	}
 
+	// ---- water owner mask (debug, default off; for the water session's owner view): what the scene has in each pixel
+	/** On: at G the main depth kept (R32F), at W the owner code written (R8, sampler FarOwner of far_mesh). */
+	static boolean owner;
+	private static int ownProgram, ownFbo, gTex, ownerTex, ownW, ownH, uOMc, uOG, uODh, uOMode, uOScene;
+	private static final String OWN_MAIN = """
+			uniform sampler2D Mc; uniform sampler2D G; uniform sampler2D Dh; uniform int Mode; uniform vec4 FarScene;
+			out vec4 o;
+			void main() {
+			    ivec2 p = ivec2(gl_FragCoord.xy);
+			    float d = texelFetch(Mc, p, 0).r;
+			    if (Mode == 0) { o = vec4(d); return; }
+			    float g = texelFetch(G, p, 0).r;
+			    int c = 0;
+			    // bit 0: vanilla drew something between G and W here (its water; also glass, ice: any translucent), nearer by 0.05 block
+			    if (d < g && (g >= 1.0 || farLinear(g, FarScene.x, FarScene.y) - farLinear(d, FarScene.x, FarScene.y) > 0.05)) c += 1;
+			    // bit 1: DH drew here nearer than vanilla's solid and cutout
+			    if (FarScene.z > 0.0) {
+			        ivec2 ms = textureSize(Mc, 0), ds = textureSize(Dh, 0);
+			        float dd = texelFetch(Dh, clamp(p * ds / ms, ivec2(0), ds - 1), 0).r;
+			        if (dd < 1.0 && (g >= 1.0 || farLinear(dd, FarScene.z, FarScene.w) < farLinear(g, FarScene.x, FarScene.y))) c += 2;
+			    }
+			    o = vec4(float(c) / 255.0);
+			}
+			""";
+
+	/** The owner mask's texture (0: none yet): R8, the code times 1/255: bit 0 vanilla's translucent (water), bit 1 DH. */
+	static int ownerTexture() {
+		return owner ? ownerTex : 0;
+	}
+
+	/** Mode 0 (at G, after its prime): the main depth kept; 1 (at W, before its prime): the owner code. Ours bound again after. */
+	static void ownerPass(int mode, int mcDepth, float mcNear, float mcFar, int dhDepth, float dhNear, float dhFar) {
+		if (!owner || !ownerReady()) return;
+		GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, ownFbo);
+		GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, mode == 0 ? gTex : ownerTex, 0);
+		GL11.glViewport(0, 0, ownW, ownH);
+		GL11.glDisable(GL11.GL_DEPTH_TEST);
+		GL11.glDisable(GL11.GL_BLEND);
+		GL11.glColorMask(true, true, true, true);
+		org.lwjgl.opengl.GL20.glUseProgram(ownProgram);
+		GL30.glBindVertexArray(vao);
+		com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
+		com.mojang.blaze3d.platform.GlStateManager._bindTexture(mcDepth);
+		int mcCompare = noCompare();
+		com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE1);
+		com.mojang.blaze3d.platform.GlStateManager._bindTexture(gTex);
+		com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE2);
+		com.mojang.blaze3d.platform.GlStateManager._bindTexture(dhDepth > 0 ? dhDepth : mcDepth);
+		int dhCompare = dhDepth > 0 ? noCompare() : GL11.GL_NONE;
+		org.lwjgl.opengl.GL20.glUniform1i(uOMc, 0);
+		org.lwjgl.opengl.GL20.glUniform1i(uOG, 1);
+		org.lwjgl.opengl.GL20.glUniform1i(uODh, 2);
+		org.lwjgl.opengl.GL20.glUniform1i(uOMode, mode);
+		org.lwjgl.opengl.GL20.glUniform4f(uOScene, mcNear, mcFar, dhDepth > 0 ? dhNear : 0f, dhFar);
+		GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+		if (dhCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL14.GL_TEXTURE_COMPARE_MODE, dhCompare);
+		com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
+		if (mcCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL14.GL_TEXTURE_COMPARE_MODE, mcCompare);
+		bind(false);
+	}
+
+	private static boolean ownerReady() {
+		if (program == 0) return false;
+		if (ownProgram == 0) {
+			String cover;
+			try (java.io.InputStream in = DhGroundComposite.class.getResourceAsStream("/assets/radaraddon/shaders/include/far_cover.glsl")) {
+				if (in == null) return false;
+				cover = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+			} catch (java.io.IOException e) {
+				return false;
+			}
+			int vs = shader(org.lwjgl.opengl.GL20.GL_VERTEX_SHADER, PRIME_VSH), fs = shader(org.lwjgl.opengl.GL20.GL_FRAGMENT_SHADER, "#version 150\n" + cover + "\n" + OWN_MAIN);
+			if (vs == 0 || fs == 0) {
+				owner = false;
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH composite: the owner mask's shader not to be had ({}); off", programError);
+				return false;
+			}
+			int p = org.lwjgl.opengl.GL20.glCreateProgram();
+			org.lwjgl.opengl.GL20.glAttachShader(p, vs);
+			org.lwjgl.opengl.GL20.glAttachShader(p, fs);
+			org.lwjgl.opengl.GL20.glLinkProgram(p);
+			org.lwjgl.opengl.GL20.glDeleteShader(vs);
+			org.lwjgl.opengl.GL20.glDeleteShader(fs);
+			ownProgram = p;
+			uOMc = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "Mc");
+			uOG = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "G");
+			uODh = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "Dh");
+			uOMode = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "Mode");
+			uOScene = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "FarScene");
+		}
+		if (ownFbo == 0 || ownW != fboW || ownH != fboH) {
+			if (ownFbo == 0) {
+				ownFbo = GL30.glGenFramebuffers();
+				gTex = GL11.glGenTextures();
+				ownerTex = GL11.glGenTextures();
+			}
+			ownW = fboW;
+			ownH = fboH;
+			com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
+			com.mojang.blaze3d.platform.GlStateManager._bindTexture(gTex);
+			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_R32F, ownW, ownH, 0, GL11.GL_RED, GL11.GL_FLOAT, (java.nio.FloatBuffer) null);
+			nearest();
+			com.mojang.blaze3d.platform.GlStateManager._bindTexture(ownerTex);
+			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_R8, ownW, ownH, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, (java.nio.ByteBuffer) null);
+			nearest();
+		}
+		return true;
+	}
+
+	private static void nearest() {
+		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+	}
+
 	/** Bias (design v1 §5): max(floor, rel x distance); the top-face one switchable (AIRC 2: off by default until shown worth it). */
 	static double biasFloor = 1.5, biasRel = 0.002, topFloor = 4, topRel = 0.005;
 	static boolean topFace;
@@ -320,6 +449,15 @@ public final class DhGroundComposite {
 		if (way != NONE || lastLegacy != OFF) b.append("; last legacy reason: ").append(REASONS[lastLegacy]);
 		b.append("; frames by way:");
 		for (int i = 0; i < REASONS.length; i++) if (WAY_FRAMES[i] > 0) b.append(' ').append(i == 0 ? "composite" : i < FORCE_NAMES.length ? FORCE_NAMES[i] : "forced").append('=').append(WAY_FRAMES[i]);
+		b.append("; composite midframe failures ").append(midframeFailures);
+		if (switchN > 0) {
+			b.append("; way switches (last ").append(Math.min(switchN, SWITCHES.length)).append(" of ").append(switchN).append("):");
+			java.time.format.DateTimeFormatter t = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss.SSS").withZone(java.time.ZoneId.systemDefault());
+			for (int i = Math.max(0, switchN - SWITCHES.length); i < switchN; i++) {
+				long[] w = SWITCHES[i % SWITCHES.length];
+				b.append(' ').append(t.format(java.time.Instant.ofEpochMilli(w[0]))).append(' ').append(w[1] < 0 ? "start" : w[1] == 0 ? "composite" : FORCE_NAMES[(int) Math.min(w[1], FORCE_NAMES.length - 1)]).append("->").append(w[2] == 0 ? "composite" : FORCE_NAMES[(int) Math.min(w[2], FORCE_NAMES.length - 1)]);
+			}
+		}
 		String[] names = {"G", "W"};
 		for (int p = 0; p < PASSES; p++)
 			b.append(String.format(Locale.ROOT, "; %s cpu avg %.3f max %.3f ms, gpu last %.3f avg %.3f max %.3f ms (%d)", names[p], CPU_N[p] == 0 ? 0 : CPU_SUM[p] / CPU_N[p], CPU_MOST[p], GPU_LAST[p], GPU_N[p] == 0 ? 0 : GPU_SUM[p] / GPU_N[p], GPU_MOST[p], GPU_N[p]));
@@ -336,6 +474,11 @@ public final class DhGroundComposite {
 		if (fbo != 0) GL30.glDeleteFramebuffers(fbo);
 		if (depthRb != 0) GL30.glDeleteRenderbuffers(depthRb);
 		fbo = depthRb = 0;
+		if (ownProgram != 0) org.lwjgl.opengl.GL20.glDeleteProgram(ownProgram);
+		if (ownFbo != 0) GL30.glDeleteFramebuffers(ownFbo);
+		if (gTex != 0) GL11.glDeleteTextures(gTex);
+		if (ownerTex != 0) GL11.glDeleteTextures(ownerTex);
+		ownProgram = ownFbo = gTex = ownerTex = ownW = ownH = 0;
 		if (program != 0) org.lwjgl.opengl.GL20.glDeleteProgram(program);
 		if (vao != 0) GL30.glDeleteVertexArrays(vao);
 		program = vao = 0;

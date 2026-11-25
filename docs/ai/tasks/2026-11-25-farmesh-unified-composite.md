@@ -27,6 +27,8 @@
 - ✔ 计时：CPU 进 `DhGroundFrameClock.COMP_G/COMP_W`；GPU `glQueryCounter` 时间戳 4 帧环，可用才读。
 - ✔ 回退（status 写原因，`/radar_farmesh composite force <none|off|fabulous|fbo|depth|shader|failed>` 强制）：配置关/着色器或 prime 程序失败/主深度纹理无/FBO 不完整/Fabulous 无 translucentTarget → 整帧旧路径；遍中途异常 → 本帧余下无网格、后 40 帧旧路径。
 - ✔ 调参命令：`composite bias <floor> <rel>`、`composite topface <bool>`、`composite topbias <floor> <rel>`；配置 `meshComposite`（默认 false，台架验证后改默认）。
+- ✔ AIRC 11-25 收紧：帧中途失败计数 `composite midframe failures`（正常运行须 0，出现即 bug），进 status 与自检文件；每次新/旧路切换记墙钟时间（最近 16 条）；预检覆盖窗口尺寸（主颜色纹理 id/尺寸变化即重建 FBO）、光影包开关（光影下不走合成）、切维度/进出世界（非开阔地世界不进 decide，且 fallBack 释放资源）。
+- ✔ 水面归属掩码（调试，默认关，`composite owner <bool>`）：G 后存主深度（R32F），W 前写 R8 码（sampler `FarOwner`：bit0 原版半透明=水/玻璃/冰，bit1 DH 比原版实心近），水色会话在 json 与 far_water.glsl 自行声明使用。
 - 待做：AfterPack 改用 prime（替换「场景==1」）；V7 定位后修；FarWaterOwner 调试视图接口（水色会话着色）。
 - 明确不做：降距离/降画质/关 DH/加雾；改协议。
 
