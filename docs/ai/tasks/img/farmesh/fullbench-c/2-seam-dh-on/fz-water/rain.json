@@ -1,0 +1,79 @@
+{
+ "kind": "water",
+ "columns_scanned": 768,
+ "hole_px_in_view": 2014,
+ "RM_columns": 12,
+ "RM_ratio_col_median": 0.956,
+ "RM_ratio_col_p10_p90": [
+  0.916,
+  2.13
+ ],
+ "RM_ratio_pooled": 0.996,
+ "RM_Y_outer_inner": [
+  0.0307,
+  0.0309
+ ],
+ "RM_Y_inner_meshoff": 0.0297,
+ "RM_seam_row_median": 654.0,
+ "RD_columns": 484,
+ "RD_ratio_col_median": 0.793,
+ "RD_ratio_col_p10_p90": [
+  0.772,
+  1.232
+ ],
+ "RD_ratio_pooled": 0.793,
+ "RD_Y_outer_inner": [
+  0.0376,
+  0.0474
+ ],
+ "RD_Y_inner_meshoff": 0.0474,
+ "RD_seam_row_median": 370.0,
+ "DM_columns": 3,
+ "DM_ratio_col_median": 1.382,
+ "DM_ratio_col_p10_p90": [
+  1.304,
+  1.426
+ ],
+ "DM_ratio_pooled": 1.385,
+ "DM_Y_outer_inner": [
+  0.052,
+  0.0376
+ ],
+ "DM_seam_row_median": 254.0,
+ "RMb_columns": 1,
+ "RMb_ratio_col_median": 1.1,
+ "RMb_ratio_col_p10_p90": [
+  1.1,
+  1.1
+ ],
+ "RMb_ratio_pooled": 1.1,
+ "RMb_Y_outer_inner": [
+  0.0317,
+  0.0289
+ ],
+ "srgb_outer": [
+  29,
+  52,
+  106
+ ],
+ "srgb_inner": [
+  32,
+  58,
+  121
+ ],
+ "srgb_inner_beyond_band": [
+  26,
+  46,
+  91
+ ],
+ "srgb_DM_mesh": [
+  41,
+  68,
+  82
+ ],
+ "srgb_DM_dh": [
+  29,
+  52,
+  106
+ ]
+}

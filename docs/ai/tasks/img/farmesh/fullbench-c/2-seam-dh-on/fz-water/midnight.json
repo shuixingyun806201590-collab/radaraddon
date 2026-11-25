@@ -1,0 +1,52 @@
+{
+ "kind": "water",
+ "columns_scanned": 768,
+ "hole_px_in_view": 158054,
+ "RM_columns": 0,
+ "RD_columns": 470,
+ "RD_ratio_col_median": 0.883,
+ "RD_ratio_col_p10_p90": [
+  0.883,
+  1.179
+ ],
+ "RD_ratio_pooled": 0.916,
+ "RD_Y_outer_inner": [
+  0.01,
+  0.0109
+ ],
+ "RD_Y_inner_meshoff": 0.0107,
+ "RD_seam_row_median": 370.0,
+ "DM_columns": 14,
+ "DM_ratio_col_median": 2.179,
+ "DM_ratio_col_p10_p90": [
+  1.903,
+  2.187
+ ],
+ "DM_ratio_pooled": 2.179,
+ "DM_Y_outer_inner": [
+  0.0217,
+  0.01
+ ],
+ "DM_seam_row_median": 231.0,
+ "RMb_columns": 0,
+ "srgb_outer": [
+  13,
+  22,
+  61
+ ],
+ "srgb_inner": [
+  13,
+  23,
+  67
+ ],
+ "srgb_DM_mesh": [
+  39,
+  40,
+  49
+ ],
+ "srgb_DM_dh": [
+  13,
+  22,
+  61
+ ]
+}

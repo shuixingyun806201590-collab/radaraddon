@@ -1,0 +1,6 @@
+			rendererMode = "DEFAULT"
+				overdrawPrevention = "-1.0"
+				earthCurveRatio = 0
+				lodChunkRenderDistanceRadius = 256
+				transparency = "FAKE"
+				enableVanillaFog = false

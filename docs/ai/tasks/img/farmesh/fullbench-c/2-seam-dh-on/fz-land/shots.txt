@@ -1,0 +1,10 @@
+noon-on 2026-11-25T03:55:57Z
+dusk-on 2026-11-25T03:56:51Z
+midnight-on 2026-11-25T03:57:44Z
+rain-on 2026-11-25T03:58:47Z
+thunder-on 2026-11-25T03:59:51Z
+noon-off 2026-11-25T04:01:25Z
+dusk-off 2026-11-25T04:02:18Z
+midnight-off 2026-11-25T04:03:12Z
+rain-off 2026-11-25T04:04:15Z
+thunder-off 2026-11-25T04:05:20Z

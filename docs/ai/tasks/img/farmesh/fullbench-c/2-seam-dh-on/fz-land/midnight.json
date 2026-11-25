@@ -1,0 +1,31 @@
+{
+ "kind": "land",
+ "columns_scanned": 768,
+ "hole_px_in_view": 63669,
+ "RM_columns": 316,
+ "RM_ratio_col_median": 13.675,
+ "RM_ratio_col_p10_p90": [
+  4.35,
+  46.613
+ ],
+ "RM_ratio_pooled": 7.577,
+ "RM_Y_outer_inner": [
+  0.0538,
+  0.0071
+ ],
+ "RM_Y_inner_meshoff": 0.0071,
+ "RM_seam_row_median": 163.0,
+ "RD_columns": 0,
+ "DM_columns": 0,
+ "RMb_columns": 0,
+ "srgb_outer": [
+  48,
+  72,
+  40
+ ],
+ "srgb_inner": [
+  13,
+  22,
+  12
+ ]
+}
