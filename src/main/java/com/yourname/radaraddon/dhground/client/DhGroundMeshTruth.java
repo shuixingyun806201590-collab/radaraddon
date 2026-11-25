@@ -255,6 +255,17 @@ public final class DhGroundMeshTruth {
 			DhGroundMeshMorph m = MORPH.get(e.getKey());
 			if (m != null && m.now == e.getValue() && m.since == DhGroundMeshMorph.UNSET) m.since = liveNow;
 		}
+		// (bench B 11-25, with a shader pack: 7 morphs never started, their tier taking no batch from then on and the columns
+		// waiting for good. A morph not yet started whose tile this tier's new buffer does not draw at all (covered by a finer
+		// tier now, or out of the rings) would never start: let go, the tile is as corrected when it is next drawn)
+		for (Iterator<Map.Entry<Long, DhGroundMeshMorph>> it = MORPH.entrySet().iterator(); it.hasNext(); ) {
+			Map.Entry<Long, DhGroundMeshMorph> e = it.next();
+			DhGroundMeshMorph m = e.getValue();
+			if (m.now.tier == t && m.since == DhGroundMeshMorph.UNSET && !drew.containsKey(e.getKey())) {
+				it.remove();
+				morphsLost++;
+			}
+		}
 	}
 
 	/**
