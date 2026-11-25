@@ -90,10 +90,14 @@ final class DhGroundCanopy {
 	}
 
 	/** Sample the actual coarser tile on the ring's outside, not a separately
-	 * guessed forest height. A missing tile returns zero (fade in as it arrives).
+	 * guessed forest height. A missing tile returns zero for arrival fade only; final blend retains measured fine evidence.
 	 */
 	static double coarse(DhGroundTile t, DhGroundMeshBand band, double fx, double fz) {
-		if (band == null || t.tier+1 >= DhGroundTile.TIERS) return 0;
+		double v=coarseOrMissing(t,band,fx,fz);
+		return Double.isFinite(v)?v:0;
+	}
+	private static double coarseOrMissing(DhGroundTile t, DhGroundMeshBand band, double fx, double fz) {
+		if (band == null || t.tier+1 >= DhGroundTile.TIERS) return Double.NaN;
 		double wx=(double)t.tx*t.size()+fx*t.cell(), wz=(double)t.tz*t.size()+fz*t.cell();
 		double size=DhGroundTile.size(t.tier+1), cell=DhGroundTile.cell(t.tier+1);
 		double epsilon=t.cell()*1e-5;
@@ -101,14 +105,16 @@ final class DhGroundCanopy {
 		double sz=Math.abs(wz-band.z0)<epsilon ? wz-epsilon : wz;
 		int tx=(int)Math.floor(sx/size), tz=(int)Math.floor(sz/size);
 		DhGroundTile ct=band.coarse.get(DhGroundTile.key(t.tier+1,tx,tz));
-		if(ct==null) return 0;
+		if(ct==null) return Double.NaN;
 		return at(ct,(wx-tx*size)/cell,(wz-tz*size)/cell);
 	}
 
 	static double blended(DhGroundTile t, DhGroundMeshBand band, double fx, double fz, double weight) {
 		double own=at(t,fx,fz);
 		if (band==null) return own;
-		double coarse=coarse(t,band,fx,fz);
+		double coarse=coarseOrMissing(t,band,fx,fz);
+		// No actual adjacent coarse tile: do not erase a measured crown.
+		if (!Double.isFinite(coarse)) return own;
 		// Explicitly measured treeless points stay zero; only missing
 		// evidence may inherit measured coarser foliage. At the ring edge
 		// the coarse field itself remains authoritative.
