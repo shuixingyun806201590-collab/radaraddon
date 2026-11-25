@@ -44,3 +44,7 @@
 
 ## 7. 本轮独立回归记录
 - OpenJDK 21.0.12.1 本地 javac/java 实际执行：test_farmesh_landing_pacer.py 6962 断言通过；test_farmesh_rolled_horizon.py 17415 断言通过（roll -180..180，每度、三个目标仰角的合成透视射线；边界、误差、非有限输入）。本地四个文件 git blob SHA 与 OPT-3 提交逐一匹配。仅独立纯 Java 类，非整个 Forge 构建或 GL/实机验收。Frame guard 仅源码检查。Spark D5oxLQgFNO 与 raw=1 本轮再访问失败。冻结版/FCL 未改；不部署。下一步集中测真实 VS 滚转/降落、加载队列延迟、GL shader/正常机位回归，确认帧事件顺序。
+
+## 8. Spark 分析交接（用户 2026-11-26 指定）
+- 两份原始链接：[A：实机整体性能](https://spark.lucko.me/YWgUV5BEvK)、[B：减速/降落加载掉帧](https://spark.lucko.me/D5oxLQgFNO)。GPT 此前无法读取报告数据。由 Claude 在可访问环境中分析原报告，不要求重新跑游戏或修改代码。
+- 统一输出位置：[Spark 分析交接及回填模板](2026-11-26-farmesh-spark-analysis.md)。Claude 将结果提交至本分支（或已有台架报告分支并提供具体提交链接），再交给 GPT 根据证据继续优化。不要将两份报告当成同场景严格 A/B。
