@@ -765,39 +765,28 @@ public final class DhGroundMeshAfterPack {
 			        float fx = hazeFar / 1024.0 * PackFog.x;
 			        fx = min(fx, (fx - 0.8) * 0.25 + 0.8);
 			        c = mix(c, pic, (1.0 - cloud) * min(1.0 - exp(-2.0 * pow(max(fx, 0.0), PackFog.y)), PackFog.w));
-			        // (user 11-25: the stepped border between the pack's terrain and the mesh softened. Where the pack's terrain (a
-			        // pixel with scene depth) lies within a few dozen pixels of this mesh pixel, below or beside it, the mesh takes
-			        // the pack's colour there, the more the nearer: a band of the mesh's side going over into the pack's terrain,
-			        // nothing of the pack's own pixels touched. Only with the haze on)
+			        // (user 11-25: the stepped border between the pack's terrain and the mesh softened; "not that blur, it looks
+			        // like seeing double: a Gaussian one". A Gaussian over a disc about this mesh pixel (32 places on a spiral,
+			        // weights by the distance, sigma a third of the reach): where a place is the pack's far terrain (scene depth
+			        // past EdgeFar, about 96 blocks, or what Distant Horizons drew) the picture's colour there, anywhere else this
+			        // pixel's own. So the mesh goes over into the pack's terrain by how much of the disc the terrain covers, the
+			        // same in every direction: no copies of the outline. Near things (trees, the ground by the camera) count as
+			        // this pixel's own. Only the mesh's side is changed. With the haze on)
 			        if (PackFog.w > 0.0) {
 			            vec2 px = 1.0 / vec2(textureSize(Scene, 0));
-			            float reach = 0.045 / px.y, best = 0.0;
-			            vec3 edge = c;
-			            // (bench B 11-25: four radii gave four copies of the stepped outline, and near things (trees, the ground
-			            // under the camera) counted as the border: the mesh by them went dark and green. Twelve steps a way, the
-			            // weight by the distance itself; only the pack's terrain far off counts (scene depth past EdgeFar, about
-			            // 96 blocks, or what Distant Horizons drew))
-			            for (int d = 0; d < 5; d++) {
-			                vec2 dir = d == 0 ? vec2(0.0, -1.0) : d == 1 ? vec2(-0.71, -0.71) : d == 2 ? vec2(0.71, -0.71) : d == 3 ? vec2(-1.0, 0.0) : vec2(1.0, 0.0);
-			                for (int k = 1; k <= 12; k++) {
-			                    float r = reach * float(k) / 12.0;
-			                    vec2 at = uv + dir * r * px;
-			                    if (at.x < 0.0 || at.x > 1.0 || at.y < 0.0) break;
-			                    float sd = texture(Scene, at).r;
-			                    bool dhHit = HasDh == 1 && texture(Dh, at).r < 0.99999;
-			                    if (sd < 0.99999 || dhHit) {
-			                        // (something near in the way: not the border, and nothing past it looked at)
-			                        if (sd < EdgeFar) break;
-			                        float wgt = 1.0 - (float(k) - 0.5) / 12.0;
-			                        if (wgt > best) {
-			                            best = wgt;
-			                            edge = texture(Pic, at + dir * 2.0 * px).rgb;
-			                        }
-			                        break;
-			                    }
-			                }
+			            float reach = 0.04 / px.y, sum = 0.0;
+			            vec3 acc = vec3(0.0);
+			            for (int k = 0; k < 32; k++) {
+			                float t = (float(k) + 0.5) / 32.0, r = sqrt(t) * reach, a = float(k) * 2.39996323;
+			                vec2 at = uv + vec2(cos(a), sin(a)) * r * px;
+			                float wgt = exp(-4.5 * t);
+			                float sd = texture(Scene, at).r;
+			                bool terrain = at.x >= 0.0 && at.x <= 1.0 && at.y >= 0.0 && at.y <= 1.0
+			                    && ((sd < 0.99999 && sd >= EdgeFar) || (sd >= 0.99999 && HasDh == 1 && texture(Dh, at).r < 0.99999));
+			                acc += wgt * (terrain ? texture(Pic, at).rgb : c);
+			                sum += wgt;
 			            }
-			            c = mix(c, edge, best * best * 0.9);
+			            c = acc / sum;
 			        }
 			    }
 			    o = vec4(c, 1.0);
