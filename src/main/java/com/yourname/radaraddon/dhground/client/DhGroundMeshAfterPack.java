@@ -586,7 +586,7 @@ public final class DhGroundMeshAfterPack {
 						packWaterWay = "geometric fallback (DH depth size mismatch)";
 					}
 				}
-				if (V4_HYBRID || V4_DEBUG == 2 || V6_LAND) {
+				if (V4_HYBRID || V4_DEBUG == 2) {
 					int sceneCandidate = sceneOpaqueDepth(main);
 					if (sceneCandidate > 0 && sceneCandidate != dh && sceneCandidate != opaque) {
 						GL13.glActiveTexture(GL13.GL_TEXTURE0 + 9);
@@ -1826,7 +1826,16 @@ public final class DhGroundMeshAfterPack {
 			    vec3 delta = clamp(air-oldAir(p),vec3(-0.12),vec3(0.12));
 			    // Use only a bounded regional residual. No cloud blur or land
 			    // albedo replacement; leave the water path byte-for-byte intact.
-			    return clamp(original+0.40*RegionalStrength*haze*delta,0.0,1.0);
+			    // Match meshShown's cloud exclusion: do not recolour a cloud
+			    // merely because a land pixel is underneath it.
+			    vec3 pic=oldAir(p), base=texture(FogSky,vec2(0.5)).rgb;
+			    bool behind=Primed==1 && (texture(Scene,p).r<0.99999 || dhAt(p));
+			    float hi=max(pic.r,max(pic.g,pic.b));
+			    float sat=hi<=0.0?0.0:(hi-min(pic.r,min(pic.g,pic.b)))/hi;
+			    float over=smoothstep(-Dip-0.02,-Dip+0.02,elevation(p));
+			    float cloud=behind?0.0:(1.0-smoothstep(mix(0.08,0.18,over),mix(0.24,0.40,over),sat))
+			        *smoothstep(0.08,0.22,length(pic-base))*smoothstep(0.03,0.12,lum(pic)-lum(base));
+			    return clamp(original+0.40*RegionalStrength*haze*(1.0-cloud)*delta,0.0,1.0);
 			}
 			vec3 landResidual(vec3 mesh, vec3 pack) {
 			    vec3 d=pack-mesh;
@@ -1860,7 +1869,8 @@ public final class DhGroundMeshAfterPack {
 			    float z=terrainDepth(p,1);
 			    float receiver=landReceiver(p,z);
 			    if(receiver<=0.0) return vec4(0.0);
-			    vec3 m=landBase(p,clamp(meshShown(p,elevation(p)),0.0,1.0),z);
+			    vec3 raw=clamp(meshShown(p,elevation(p)),0.0,1.0);
+			    vec3 m=mix(raw,landBase(p,raw,z),receiver);
 			    vec3 sum=vec3(0.0); float wsum=0.0,support=0.0;
 			    // Same-ray evidence is preferred; screen neighbours help where
 			    // there is no overlap. Fixed, bounded stencil, no dynamic loop.
@@ -1874,7 +1884,8 @@ public final class DhGroundMeshAfterPack {
 			        float angle=float(k)*0.7853981634;
 			        vec2 dir=vec2(cos(angle),sin(angle));
 			        addLandReference(p,z,m,p+dir*px*min(8.0,reach),0.65*ringWeight,sum,wsum,support);
-			        if(reach>8.5) addLandReference(p,z,m,p+dir*px*reach,0.25*ringWeight,sum,wsum,support);
+			        float outer=0.25*ringWeight*smoothstep(8.0,16.0,reach);
+			        if(outer>0.0001) addLandReference(p,z,m,p+dir*px*reach,outer,sum,wsum,support);
 			    }
 			    if (wsum<=0.0001) return vec4(0.0);
 			    // Shrink unreliable/isolated matches towards zero. Premultiply
