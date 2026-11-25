@@ -757,7 +757,10 @@ public final class DhGroundMeshAfterPack {
 			            && ((sdHere < 0.99999 && sdHere >= EdgeFar) || (sdHere >= 0.99999 && dhHere));
 			        if (!farTerrain) discard;
 			        vec2 px = 1.0 / vec2(textureSize(Scene, 0));
-			        float reach = EdgeReach / px.y;
+			        // (bench B 11-25: with the whole reach on the pack's side a mesa and a clump of trees Distant Horizons drew,
+			        // smaller than the disc, went grey-green all over and the pack's water under the border pale: on this side a
+			        // third of the reach, the line softened and the pack's shapes kept)
+			        float reach = EdgeReach / px.y * 0.35;
 			        bool nearMesh = false;
 			        for (int k = 0; k < 12 && !nearMesh; k++) {
 			            float a = float(k) * 1.0471976, r = k < 6 ? reach : reach * 0.5;
