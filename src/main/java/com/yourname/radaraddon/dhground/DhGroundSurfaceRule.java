@@ -42,6 +42,30 @@ public final class DhGroundSurfaceRule {
 		return from(bottom, top, kind, n, 0, NO_WATER, 0);
 	}
 
+	/**
+	 * Visual foliage evidence, separate from the bare ground and water rule.
+	 * Returns {ground, water, flags, canopyTop}. No canopy is NO_WATER.
+	 * A leaf run must actually exist above dry ground; logs alone, snow,
+	 * underwater vegetation, and an overhang are not evidence of a crown.
+	 * Keep the original three-element surface() API for L0/disk/network callers.
+	 */
+	public static int[] surfaceWithCanopy(int[] bottom, int[] top, int[] kind, int n) {
+		int[] base = surface(bottom, top, kind, n);
+		int canopy = NO_WATER;
+		if (base[0] != NO_WATER && base[1] == NO_WATER && (base[2] & F_OVERHANG) == 0 && (base[2] & F_LEAVES) != 0) {
+			for (int k = 0; k < n; k++) {
+				if (top[k] <= base[0]) break;
+				if (kind[k] == LEAVES && top[k] >= bottom[k]) {
+					// Bound the separate evidence to a plausible tree, not
+					// an unrelated floating leaf structure high above ground.
+					long lift = (long) top[k] - base[0];
+					if (lift >= 1 && lift <= 64) canopy = Math.max(canopy, top[k]);
+				}
+			}
+		}
+		return new int[] {base[0], base[1], base[2], canopy};
+	}
+
 	private static int[] from(int[] bottom, int[] top, int[] kind, int n, int k, int water, int flags) {
 		boolean first = true;
 		for (; k < n; k++) {
