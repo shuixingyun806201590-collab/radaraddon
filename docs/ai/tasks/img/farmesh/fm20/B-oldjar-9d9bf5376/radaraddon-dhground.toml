@@ -1,0 +1,135 @@
+
+[server]
+	#The server works out rough ground (a height and a biome every 16 blocks, straight from the world generator; no chunks are made or loaded) for clients that ask for it. Off: it answers nothing.
+	enabled = true
+	#Tiles (8 x 8 cells of any tier, about 350 bytes) worked out and sent to one player in a second at the most.
+	#Range: 4 ~ 400
+	tilesPerSecond = 60
+	#Threads that work them out; 0 = by the machine (Fable 11-24): a quarter of its cores, at least 2, at most 8. While the server's ticks run long (over 45 ms on average) half of them wait, back when under 35.
+	#Range: 0 ~ 8
+	threads = 2
+	#A player is answered only for ground within this many blocks of where it (or the ship that carries it) is.
+	#Range: 512 ~ 32768
+	rangeBlocks = 6144
+	#Proof mode (Fable 11-23): every height worked out twice, with and without the column cache, and compared (/radar_dhground counts columns and tiles that differ; any at all and the cache goes). Slower; off by default.
+	verifyColumnCache = false
+	#FAR-MESH: for a fast player whose client draws the mesh, the tiles about where it will be 2 and 4 s on (its finest three tiers) are made while the tile threads are idle, before it asks; nothing more is sent. Off by default: on the container bench (one CPU shared by server and client) it made tiles 30% slower and nothing nearer sharper (round 9); to be tried on a machine with cores to spare.
+	prefetchAhead = false
+	#FAR-MESH (Fable 11-24): where the mesh's tiles lie over loaded chunks, their colours are the world's own tops (map colours: snow, ice, stone, sand, what players built; woods by their leaves), read on the server thread within 0.5 ms a tick, never loading a chunk; a tile that gains them is sent again (at most 8 a second a player). Kept while the server runs (bounded): after a restart, or far off, the rules' colours.
+	meshTruth = false
+	#FAR-MESH (11-24 height profile: the ground 4-6 blocks low, 13 on coarse points, snowy shores under the sea): the heights from the generator's final density (as chunks are made; slower): looked down from 40 over its rough first guess (the final density has caves: not halved). Off until the bench has the tile time.
+	meshFinalDensity = false
+	#FAR-MESH (Fable 11-24, a biome ask 135 us): the biome asks' climate functions share one column cache (continents, erosion, ridges worked out once a column for all six, as vanilla's chunk making does). Off: the generator's sampler as is. Off by default: the bench (11-24) saw no gain (18.1 against 17.4 us an ask).
+	meshSharedClimate = false
+	#FAR-MESH comparison only (Fable 11-24: a coarser biome edge is a lower setting): biomes asked every fourth sample first. Off.
+	meshBiomeLattice4 = false
+	#FAR-MESH (Fable 11-24): the climate sampler run on a sparse lattice a tile, each colour sample's six climate values interpolated from it and its biome looked up from them (each sample its own biome; a sample's edge moves far less than a sample). Off until the bench has the agreement.
+	meshClimateLerp = false
+	#FAR-MESH bench: with meshClimateLerp, every sample asked exactly too and the agreement counted in /radar_dhground (slow).
+	meshClimateCheck = false
+	#Which defaults this file was last brought up to (user 11-24: a file from before kept threads 2 and tilesPerSecond 60, the far mesh starved). Under 2: threads 2 becomes 0 (by the machine) and tilesPerSecond 60 or 100 becomes 200, once, then 2. A value you set yourself otherwise is kept.
+	#Range: 0 ~ 1000
+	configVersion = 0
+	#FAR-MESH (11-24: low flat islands sank under the sea with the rough guess): the final density looked down from over the rough guess only where that guess is within 24 blocks of the sea (shores, low islands, beaches), the rough guess elsewhere. Of no effect while meshFinalDensity is on (that does every column).
+	meshFinalDensityCoast = false
+
+[client]
+	#With Distant Horizons installed: flying faster than minSpeed, the ground ahead is asked of the server and drawn by Distant Horizons as plain coloured blocks 16 wide, where neither chunks nor Distant Horizons' own far terrain are there yet. Off: nothing is asked or drawn.
+	enabled = true
+	#Speed over the ground (blocks a second) from which that happens.
+	#Range: 0 ~ 1000
+	minSpeed = 30
+	#The near tier (tiles of 128 blocks, cells of 16): tiles to either side of the way one flies.
+	#Range: 1 ~ 16
+	halfWidthTiles = 6
+	#The near tier: tiles ahead.
+	#Range: 2 ~ 32
+	aheadTiles = 14
+	#DH-B2-P2: the finest tier (tiles of 64 blocks, cells of 8, under and just ahead) reaches this many km ahead.
+	#Range: 0.1 ~ 2.0
+	fineKm = 0.5
+	#DH-B2-P2: the finest tier reaches this many km to either side.
+	#Range: 0.05 ~ 1.0
+	fineSideKm = 0.3
+	#DH-B2-P2: the coarse tier (tiles of 512 blocks, cells of 64) reaches this many km ahead; the tier between (256, cells of 32) half as far. The server answers that far whatever rangeBlocks says.
+	#Range: 2.0 ~ 12.0
+	farKm = 7.0
+	#DH-B2-P2: the coarse tier reaches this many km to either side; the tier between half as far. (3.0, not 3.5: over real land the boxes came to 31 700 at 3.5, over the 27 000 they may be; PL-025 7c says the coarse tier gives way first.)
+	#Range: 1.0 ~ 6.0
+	sideKm = 3.0
+	#FAR-MESH (PL-025 7d, a sample): the rough ground drawn by this mod itself as one sloped surface in rings about the camera, far out (meshKm), behind everything else (Distant Horizons and real chunks are drawn over it); instead of the boxes Distant Horizons draws. Off by default; /radar_farmesh on|off|status.
+	mesh = true
+	#FAR-MESH: km out to which the rings reach (the server answers that far).
+	#Range: 4 ~ 128
+	meshKm = 64
+	#FAR-MESH: each tier's ring reaches this many of its own cells from the camera.
+	#Range: 16 ~ 256
+	meshCells = 48
+	#A sea-coloured disk at sea level far out, fading into the sky's colour, drawn right after the sky (everything else is drawn over it): the dark lower half of the vanilla sky no longer shows below the horizon past the far terrain (user 11-23). With the boxes and with the mesh.
+	horizonDisk = true
+	#FAR-MESH evidence: every 2 s while wanted tiles are not on screen, log them with their state (also /radar_farmesh holes). Off by default.
+	meshHoleLog = false
+	#FAR-MESH: each tile a colour block of its own (on), or by its place modulo the texture (off: the old way; two tiles could share a block and one show the other's colours, e.g. sea up a mountain; /radar_farmesh status counts it). For the bench.
+	meshTextureSlots = true
+	#FAR-MESH: the two nearest tiers get small bumps and colour flecks of their own (by biome), worked out on the client.
+	meshDetail = true
+	#FAR-MESH (PL-025 §8 ⑨): the far ground bends down like a small planet's (meshPlanetKm), more the higher the camera (none under 500 over the sea, all from 5000): a curved horizon high up. Only with the mesh drawn.
+	meshCurvature = true
+	#FAR-MESH: the made-up planet's radius for meshCurvature, km (the real Earth's, 6400, bends nothing a 100 km mesh can show; 300 puts the horizon at 20 000 up about 110 km off).
+	#Range: 50 ~ 20000
+	meshPlanetKm = 300
+	#FAR-MESH (⑨): high up the zenith darkens and a pale blue band of air lies along the horizon, drawn over the vanilla sky (the sky itself untouched). Only with the mesh drawn.
+	meshSky = true
+	#FAR-MESH with a shader pack in use (Oculus / Iris; PL-025 §8 ②B): off = the boxes Distant Horizons draws stand in (the pack shades them); after = the mesh put into the sky's pixels after the pack's composite (not lit by the pack). Off by default until tried in game.
+	meshWithShaders = "off"
+	#FAR-MESH with a shader pack, after: the pack's clouds have no depth. cover = the mesh over them; horizon = only below the horizon; blend = horizon, and where the picture is brighter than the sky the picture kept in proportion (approximate).
+	meshShaderClouds = "blend"
+	#FAR-MESH: the far view with an artist's air (user 11-24, War Thunder's far views): strong aerial perspective from near on (farther, paler and bluer, less colour and contrast), a haze band at the horizon instead of a hard line, a restrained palette, softer colour edges far off, the sea paler at grazing angles. Off: the look before.
+	meshArt = true
+	#FAR-MESH (Fable b/c 11-24, not yet seen in a game): the mesh's corners curved through the cells about them (Catmull-Rom) instead of their mean, peaks and valleys less cut down; the near tiers' bumps on gentle ground only. Server and client both.
+	meshCornerCurve = false
+	#FAR-MESH disk cache (Fable 11-24 D): far ground tiles kept under the world's folder (radaraddon_farmesh), at most this many MB, the least lately used going first (0: none; freeze 11-24: off until its restart check; 1024 suggested). A world come back to has its far ground at once.
+	#Range: 0 ~ 2048
+	meshDiskCacheMB = 0
+	#FAR-MESH (user 11-24: coarse then fine must not be seen): a tile just come grows from the coarser surface and colour into its own over this many seconds (0: at once).
+	#Range: 0.0 ~ 5.0
+	meshFadeSeconds = 1.0
+	#FAR-MESH meshArt (Fable 11-24 r6): a light grade over the whole sky, drawn over the vanilla sky (which is untouched): bluer-green, less saturated, paler low down, a little deeper overhead; weaker at sunrise / sunset (the glow kept). Only with meshArt, in the overworld, without a shader pack.
+	meshArtSky = true
+	#FAR-MESH meshArt (Fable 11-24 E): soft shadows of clouds, 2-4 km, drifting slowly, on the far ground (a made-up pattern, not the sky's clouds); none in rain. Only with meshArt, without a shader pack.
+	meshArtCloudShadows = true
+	#FAR-MESH ⑩: a far cloud layer of our own past vanilla's clouds out to the mesh's edge (a made-up pattern, drifting, gone into the haze far off). Vanilla's clouds untouched. Off by default until tried. Only with meshArt, without a shader pack.
+	meshClouds = false
+	#FAR-MESH ⑩: the far cloud layer's height (vanilla's clouds are at 192).
+	#Range: 0 ~ 2000
+	meshCloudY = 192
+	#FAR-MESH with a shader pack, after: every 4 s read the picture back and log what the mesh covers and which depths are far (bench evidence; stalls the GPU). Off by default.
+	meshShaderDiag = false
+	#FAR-MESH with a shader pack, after: the mesh's brightness times this (the pack's tone mapping is not applied to it).
+	#Range: 0.2 ~ 3.0
+	meshShaderBrightness = 1.0
+	#FAR-MESH with a shader pack, after: how strong the sun's light on the mesh is (at noon).
+	#Range: 0.0 ~ 2.0
+	meshShaderSun = 0.62
+	#FAR-MESH with a shader pack, after: how much of the sky's colour (taken from the picture) lights the mesh.
+	#Range: 0.0 ~ 2.0
+	meshShaderSky = 0.48
+	#FAR-MESH with a shader pack, after: the least light the mesh has from the sky by day (sunset should be darker and warmer than noon, not overcast).
+	#Range: 0.0 ~ 1.0
+	meshShaderFloor = 0.14
+	#FAR-MESH with a shader pack, after: the mesh's contrast times this (about mid grey).
+	#Range: 0.2 ~ 3.0
+	meshShaderContrast = 1.0
+	#FAR-MESH with a shader pack, after: warmer (more red, less blue) by this much, negative cooler.
+	#Range: -0.5 ~ 0.5
+	meshShaderWarmth = 0.0
+	#FAR-MESH with a shader pack, after: the mesh's saturation times this (0 grey).
+	#Range: 0.0 ~ 3.0
+	meshShaderSaturation = 1.0
+	#Every 10 seconds while flying fast (or while anything was asked or drawn), one line [DhGround] in the log: what was asked, answered, drawn and taken away, and why nothing is asked if so.
+	logSummary = true
+	#FAR-MESH with Distant Horizons (Fable 11-24 (2)): after the solid blocks the mesh drawn again where DH's sections show their walls under our ground (DH's own depth compared), so those walls are covered; DH's terrain over ours and vanilla's blocks are left as they are. Only while DH draws with a depth texture.
+	meshDhCover = true
+	#FAR-MESH meshArt (Fable 11-24 item 2, not yet seen in a game): the land lit by the frame's own sun or moon and the sky's light (dark at night, warm low sun), not a sun fixed in the south-east.
+	meshArtLight = false
+

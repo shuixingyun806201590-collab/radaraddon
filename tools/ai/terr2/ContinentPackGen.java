@@ -35,7 +35,10 @@ public class ContinentPackGen {
         Path pack = Path.of(a[0]);
         String[][] fns = {{"overworld/continents", "continents"}, {"overworld/erosion", "erosion"}, {"overworld/ridges", "ridges"},
                 {"overworld/offset", "offset"}, {"overworld/base_3d_noise", "base_3d"}, {"overworld/caves/entrances", "entrances"}};
-        for (String[] f : fns) json(pack.resolve("data/minecraft/worldgen/density_function/" + f[0] + ".json"), wrap(enc.apply(f[0]), f[1]));
+        for (String[] f : fns) {
+            JsonElement w = wrap(enc.apply(f[0]), f[1]);
+            json(pack.resolve("data/minecraft/worldgen/density_function/" + f[0] + ".json"), w);
+        }
         JsonObject ow = NoiseGeneratorSettings.DIRECT_CODEC.encodeStart(ops, p.lookupOrThrow(Registries.NOISE_SETTINGS)
                 .getOrThrow(NoiseGeneratorSettings.OVERWORLD).value()).getOrThrow(false, System.err::println).getAsJsonObject();
         JsonObject r = ow.getAsJsonObject("noise_router");
@@ -44,6 +47,7 @@ public class ContinentPackGen {
         temp.addProperty("ridges", "minecraft:overworld/ridges");
         r.add("temperature", temp);
         r.add("vegetation", wrap(r.get("vegetation"), "vegetation"));
+        wrapTopSlide(r.get("final_density"));
         r.add("final_density", field(r.get("final_density"), "final"));
         json(pack.resolve("data/minecraft/worldgen/noise_settings/overworld.json"), ow);
         for (String[] f : new String[][]{{"continent_river_water", "fluid_springs"}, {"continent_fill_gaps", "raw_generation"}}) {
@@ -77,6 +81,26 @@ public class ContinentPackGen {
             return o;
         }
         return field(e, role);
+    }
+
+    /** Card v2: the top slide gradient (y 240..256) inside final_density wrapped in role top_slide (moved up on the range). */
+    static void wrapTopSlide(JsonElement e) {
+        if (e.isJsonArray()) { for (JsonElement c : e.getAsJsonArray()) wrapTopSlide(c); return; }
+        if (!e.isJsonObject()) return;
+        JsonObject o = e.getAsJsonObject();
+        for (String k : new java.util.ArrayList<>(o.keySet())) {
+            JsonElement c = o.get(k);
+            if (c.isJsonObject() && "minecraft:y_clamped_gradient".equals(c.getAsJsonObject().has("type") ? c.getAsJsonObject().get("type").getAsString() : "")
+                    && c.getAsJsonObject().get("from_y").getAsInt() == 240) { o.add(k, field(c, "top_slide")); System.out.println("top slide wrapped at " + k); }
+            else wrapTopSlide(c);
+        }
+    }
+
+    /** The continent_field object inside the cache markers. */
+    static JsonObject field(JsonElement e) {
+        JsonObject o = e.getAsJsonObject();
+        while (MARKERS.contains(o.get("type").getAsString())) o = o.getAsJsonObject("argument");
+        return o;
     }
 
     static JsonObject field(JsonElement in, String role) {

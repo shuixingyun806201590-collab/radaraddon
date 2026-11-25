@@ -1,0 +1,271 @@
+radaraddon FAR-MESH self-check
+mode: watch (3 min, the player's own flight)
+game: single player; shader pack in use: true; meshWithShaders: after
+Distant Horizons: no DH (0 passes)
+cores 4, max heap 6144 MB
+
+== status at the start ==
+[DhGround] FAR-MESH on; tiers 0..8 (cells 8..2048 m), out to 64 km; wanted 1119: come 1119, on screen (live) 971; tiles had 1397 (stand-ins and leaving ones too); asked 1435, answered 1397; vertices 540084 (8m:87680 16m:54404 32m:56832 64m:57436 128m:57436 256m:45088 512m:63004 1024m:60608 2048m:57596); draw calls 122; buffers filled off the render thread 274 (10.20 ms each, 39.83 ms at most), uploaded on it 1316 (20.53 ms each, 74.19 ms at most: making 0.14, uploading 74.19, unbinding 0.21; 8512 vertices a part at most); tiers swapped 274 (0.10 ms each, 6.26 ms at most); drawn tiles worked out 1178 times (on the render thread 0.17 ms each, 9.26 ms at most; off it 1.50 ms each, 27.25 ms at most); texture blocks overwritten while had 0, none free 0; come -> on screen median 117379 ms, p95 948752 ms; within 1 km coarser than wanted by 0.15 tiers now, 0.57 on average (1172 looks), 1.30 at most; with the shader pack: after its composite (clouds blend, depth scene+DH, Iris write lock lifted, light: sun up 0.99, day 1.00, warm 0.00, sky from 8 of 8 places), 1179 frames, 1179 depth copies, 0 shadow-pass skips, 0 releases; Distant Horizons: no DH (0 passes); colours worked out off the render thread 1397 (2.90 ms each, 47.03 ms at most), put in on it 1397 (0.16 ms each, 17.11 ms at most), being worked out 0 (the longest waiting 0.0 s), failed 0; tiers being built 8 (the longest waiting 120.8 s), builds failed 0; parts kept on the GPU unchanged 351; render thread a frame, this mod (last 1179 frames): median 273.04 ms, p99 393.10 ms, at most 451.35 ms since reset (tick 59.46, tiles come 3.71, render stage 448.62, rings 57.66, asks 33.74, drawn tiles handed over 54.14, colours put in 17.24, parts uploaded 74.32, tiers swapped 6.26 ms at most in a frame); allocated 1.0 MB/s on the render thread, 0.2 MB/s on the mesh's own threads over 2057 s; whole frame (mesh on or off): lowest fps over a second 1, longest frame 2000.0 ms, p99 1995.7 ms, median 1037.1 ms (/radar_farmesh resetstats starts these again)
+[DhGround] on; last 10 s a second: worked out 0.0, sent 0.0, not answered 0.0; tiles worked out 1397 (11.5 ms each, 5.1 ms of its thread's CPU, failed 0, in the making 0, kept 1397, 0 of them with no ground at all: the bottom of the world is not solid there); sent 1397 (0 of them known already); kept for later 1397 (now 0, dropped as kept too long 0: taken off when no longer wanted instead, 0 so); not answered: no room left in the queue 0, out of range 0 (0 of them riding), no ground to be had in that world 0; players asking 1; CPU a coloured tile by stage (ms): heights 0.67 kinds 0.31 biomes 4.09 snow 0.01 rest 0.01; biome asks a tile 703 at samples, 0 at quarters; tile threads 2 (0 held back while ticks run long); disk cache off; biome cache 354327 hits, 627766 misses; climate lattice asks 0, interpolated agreeing 0 of 0 checked
+
+== results (12.6 min) ==
+[all] P1 coarser than wanted within 1 km: mean 0.01, most 0.15; C5 holes most 0; wanted/come/live at its end 1119/1119/1119; frames 358: frame p50 2120.3 ms p99 2483.8 ms most 2502.5 ms; P2 this mod on the render thread a frame p50 322.11 ms p99 418.25 ms most 489.94 ms
+[all] P2 this mod on the client tick p50 0.25 ms p99 4.75 ms most 48.91 ms (3599 ticks)
+P1 dropped as kept too long: 0 (0.0 a minute)
+P3 heap used at most 5334 MB; collections 306, 11197 ms in all; render thread allocated 1104 MB (1.5 MB/s) (all of it, not only this mod's)
+
+== FM2-0 frame times (every frame, monotonic clock; CPU on the render thread, not GPU) ==
+frames 69 over 128.4 s; mean 1861.23 ms (0.5 fps); median 1925.58; P95 1996.47; P99 1998.32; P99.9 1998.32; most 1998.32 ms
+1% low 0.5 fps, 0.1% low 0.5 fps (1000 / the mean of the slowest 1% / 0.1% frames' ms); lowest whole-second fps 0.5
+spikes: >33 ms 69, >50 ms 69, >100 ms 69; longest run of frames over 33 ms 128425 ms
+slowest 20 (t s from start, whole ms | sky>solid(incl. DH) solid>transl transl>end, ms | this mod: tick, tiles come, render stage, rings, asks, drawn tiles handed over, colours put in, parts uploaded, tiers swapped ms | GC n/ms | server tick ms | mesh):
+    386.49  1998.3 | 401.8 503.3 639.4 end 453.8 | 2.46 0.00 323.19 1.05 1.40 0.26 0.00 0.01 0.00 | 0/0 | 6.9 | on
+    507.15  1997.7 | 384.6 559.3 626.8 end 427.0 | 2.49 0.00 288.72 1.09 1.39 1.27 0.00 0.00 0.00 | 2/78 | 7.1 | on
+    318.15  1997.4 | 415.9 457.5 605.8 end 518.3 | 2.60 0.00 321.12 1.00 1.59 0.43 0.00 0.01 0.00 | 11/399 | 7.9 | on
+    378.62  1996.5 | 349.7 583.8 632.6 end 430.4 | 2.67 0.00 335.05 1.22 1.44 0.24 0.00 0.01 0.00 | 4/142 | 6.9 | on
+    384.49  1995.3 | 547.7 438.1 560.6 end 448.9 | 3.40 0.00 289.73 1.46 1.94 0.21 0.00 0.01 0.00 | 2/47 | 5.4 | on
+    138.57  1995.0 | 436.0 475.7 613.5 end 469.8 | 2.71 0.00 347.91 1.39 1.32 0.20 0.00 39.73 0.00 | 7/261 | 3.0 | on
+    483.23  1994.3 | 442.7 476.8 586.2 end 488.6 | 5.97 0.00 298.06 4.36 1.61 0.43 0.00 0.00 0.00 | 9/329 | 2.5 | on
+     89.56  1994.2 | 401.2 510.9 578.7 end 503.4 | 3.26 0.00 265.37 1.40 1.85 0.23 0.00 26.79 0.00 | 7/238 | 4.0 | on
+    457.56  1992.7 | 439.5 435.7 598.1 end 519.5 | 2.92 0.00 311.41 1.31 1.60 0.31 0.00 0.01 0.00 | 10/332 | 3.2 | on
+    292.74  1988.7 | 494.8 372.5 629.1 end 492.3 | 4.04 0.00 332.88 1.37 2.66 2.00 0.00 0.01 0.00 | 8/289 | 8.3 | on
+    705.76  1988.2 | 523.5 414.1 596.0 end 454.5 | 2.44 0.00 272.48 1.06 1.37 0.21 0.00 0.00 0.00 | 8/299 | 8.4 | on
+    160.01  1987.2 | 345.0 653.9 513.7 end 474.6 | 8.66 0.00 256.60 1.06 7.60 0.30 0.00 25.68 0.00 | 9/399 | 4.8 | on
+    401.91  1986.2 | 385.9 598.0 608.3 end 394.0 | 2.61 0.00 342.97 1.16 1.45 0.42 0.00 0.01 0.00 | 6/185 | 2.8 | on
+    528.34  1986.2 | 414.2 511.4 607.0 end 453.7 | 10.97 0.00 287.56 1.20 9.77 0.19 0.00 0.00 0.00 | 2/64 | 9.9 | on
+    336.67  1975.2 | 489.2 478.7 526.0 end 481.3 | 2.58 0.00 235.07 1.14 1.44 0.25 0.00 0.01 0.00 | 4/179 | 2.6 | on
+    429.65  1973.1 | 493.3 397.6 593.2 end 489.0 | 2.46 0.00 283.51 0.94 1.52 1.84 0.00 0.01 0.00 | 11/428 | 4.9 | on
+    680.75  1972.2 | 510.8 436.1 576.1 end 449.3 | 2.36 0.00 274.36 1.02 1.34 0.27 0.00 0.00 0.00 | 4/129 | 3.8 | on
+    363.75  1971.2 | 291.7 645.5 564.8 end 469.2 | 2.60 0.00 272.05 1.19 1.41 0.26 0.00 0.01 0.00 | 1/33 | 7.8 | on
+    461.57  1961.0 | 438.8 546.6 569.5 end 406.1 | 3.07 0.00 273.99 1.32 1.74 0.23 0.00 0.01 0.00 | 2/113 | 6.0 | on
+    577.44  1960.2 | 474.2 407.2 502.7 end 576.1 | 2.78 0.00 288.17 1.22 1.55 0.25 0.00 0.00 0.00 | 2/82 | 3.1 | on
+
+== status at the end ==
+[DhGround] FAR-MESH on; tiers 0..8 (cells 8..2048 m), out to 64 km; wanted 1119: come 1119, on screen (live) 1119; tiles had 1397 (stand-ins and leaving ones too); asked 1435, answered 1397; vertices 591552 (8m:102144 16m:62292 32m:66432 64m:66844 128m:66672 256m:54464 512m:57508 1024m:57600 2048m:57596); draw calls 133; buffers filled off the render thread 294 (11.48 ms each, 39.83 ms at most), uploaded on it 1448 (20.75 ms each, 74.19 ms at most: making 0.14, uploading 74.19, unbinding 26.02; 8512 vertices a part at most); tiers swapped 294 (0.10 ms each, 6.26 ms at most); drawn tiles worked out 1537 times (on the render thread 0.17 ms each, 9.26 ms at most; off it 1.76 ms each, 40.54 ms at most); texture blocks overwritten while had 0, none free 0; come -> on screen median 168318 ms, p95 1352248 ms; within 1 km coarser than wanted by 0.00 tiers now, 0.44 on average (1532 looks), 1.30 at most; with the shader pack: after its composite (clouds blend, depth scene+DH, Iris write lock lifted, light: sun up 0.99, day 1.00, warm 0.00, sky from 8 of 8 places), 1538 frames, 1538 depth copies, 0 shadow-pass skips, 0 releases; Distant Horizons: no DH (0 passes); colours worked out off the render thread 1397 (2.90 ms each, 47.03 ms at most), put in on it 1397 (0.16 ms each, 17.11 ms at most), being worked out 0 (the longest waiting 0.0 s), failed 0; tiers being built 0 (the longest waiting 0.0 s), builds failed 0; parts kept on the GPU unchanged 496; render thread a frame, this mod (last 1538 frames): median 288.07 ms, p99 407.55 ms, at most 494.43 ms since reset (tick 59.46, tiles come 3.71, render stage 489.93, rings 57.66, asks 50.27, drawn tiles handed over 54.14, colours put in 17.24, parts uploaded 74.32, tiers swapped 6.26 ms at most in a frame); allocated 0.9 MB/s on the render thread, 0.2 MB/s on the mesh's own threads over 2814 s; whole frame (mesh on or off): lowest fps over a second 1, longest frame 2000.0 ms, p99 1997.4 ms, median 1061.0 ms (/radar_farmesh resetstats starts these again)
+[DhGround] on; last 10 s a second: worked out 0.0, sent 0.0, not answered 0.0; tiles worked out 1397 (11.5 ms each, 5.1 ms of its thread's CPU, failed 0, in the making 0, kept 1397, 0 of them with no ground at all: the bottom of the world is not solid there); sent 1397 (0 of them known already); kept for later 1397 (now 0, dropped as kept too long 0: taken off when no longer wanted instead, 0 so); not answered: no room left in the queue 0, out of range 0 (0 of them riding), no ground to be had in that world 0; players asking 1; CPU a coloured tile by stage (ms): heights 0.67 kinds 0.31 biomes 4.09 snow 0.01 rest 0.01; biome asks a tile 703 at samples, 0 at quarters; tile threads 2 (0 held back while ticks run long); disk cache off; biome cache 354327 hits, 627766 misses; climate lattice asks 0, interpolated agreeing 0 of 0 checked
+
+== config (radaraddon-dhground) ==
+server.enabled = true
+server.verifyColumnCache = false
+server.prefetchAhead = false
+server.tilesPerSecond = 200
+server.configVersion = 2
+server.threads = 0
+server.meshTruth = false
+server.meshFinalDensity = false
+server.meshFinalDensityCoast = false
+server.meshSharedClimate = false
+server.meshBiomeLattice4 = false
+server.meshClimateLerp = false
+server.meshClimateCheck = false
+server.rangeBlocks = 6144
+client.enabled = true
+client.minSpeed = 30
+client.halfWidthTiles = 6
+client.aheadTiles = 14
+client.fineKm = 0.5
+client.fineSideKm = 0.3
+client.farKm = 7.0
+client.sideKm = 3.0
+client.mesh = true
+client.meshKm = 64
+client.meshCells = 48
+client.horizonDisk = true
+client.meshHoleLog = false
+client.meshTextureSlots = true
+client.meshDetail = true
+client.meshCurvature = true
+client.meshPlanetKm = 300
+client.meshSky = true
+client.meshWithShaders = after
+client.meshShaderClouds = blend
+client.meshArt = true
+client.meshCornerCurve = false
+client.meshDiskCacheMB = 0
+client.meshFadeSeconds = 1.0
+client.meshArtSky = true
+client.meshArtCloudShadows = true
+client.meshDhCover = true
+client.meshArtLight = false
+client.meshClouds = false
+client.meshCloudY = 192
+client.meshShaderDiag = false
+client.meshShaderBrightness = 1.0
+client.meshShaderSun = 0.62
+client.meshShaderSky = 0.48
+client.meshShaderFloor = 0.14
+client.meshShaderContrast = 1.0
+client.meshShaderWarmth = 0.0
+client.meshShaderSaturation = 1.0
+client.logSummary = true
+
+== mods ==
+c2me_fixes_worldgen_threading_issues 0.2.0+alpha.12a
+createdeco 2.0.2-1.20.1-forge
+botarium 2.3.3
+shaolib 1.6.4
+c2me_rewrites_chunk_serializer 0.2.0+alpha.12a
+hourglass 1.2.1.1
+c2me_fixes_general_threading_issues 0.2.0+alpha.12a
+modernfix 5.18.1+mc1.20.1
+creeper_firework 2.1.0.b
+createdieselgenerators 1.20.1-1.2i
+c2me 0.2.0+alpha.12a
+balm 7.3.33
+c2me_base 0.2.0+alpha.12a
+exposure 1.7.2
+cloth_config 11.1.118
+ctov 3.4.14
+embeddium 0.3.31+mc1.20.1
+rubidium 0.7.1
+athena 3.1.2
+vintagedelight 0.1.5
+spark 1.10.53
+curios 5.9.1+1.20.1
+oculus 1.8.0
+worldedit 7.2.15+6463-5ca4dff
+conditional_mixin 0.6.2
+l2library 2.4.14
+toms_storage 1.7.0
+sliceanddice 3.2.0
+create_tweaked_controllers 1.20.1-1.2.4
+salwayseat 5.2
+createbigcannons 5.8.3
+c2me_threading_lighting 0.2.0+alpha.12a
+customskinloader 14.20
+jei 15.3.0.4
+lithostitched 1.4.11
+integrated_api 1.5.3+1.20.1-forge
+epherolib 0.1.2
+midnightlib 1.4.2
+questsadditions 1.4.7
+vscontrolcraft 2.25.6
+forge 47.3.32
+c2me_opts_worldgen_vanilla 0.2.0+alpha.12a
+c2me_opts_scheduling 0.2.0+alpha.12a
+kubejssync 1.0.2
+minecraft 1.20.1
+spawnless_potion 1.0.17
+immersiveengineering 1.20.1-10.1.0-171
+alltheleaks 0.1.0-beta+1.20.1-forge
+spectrelib 0.13.15+1.20.1
+simplelogin 1.0.1
+kotlinforforge 4.11.0
+flywheel 0.6.11-13
+xaerominimap 24.2.0
+toms_peripherals 1.2.1
+polymorph 0.49.3+1.20.1
+c2me_notickvd 0.2.0+alpha.12a
+canary 0.3.3
+immediatelyfast 1.2.18+1.20.4
+c2me_threading_worldgen 0.2.0+alpha.12a
+appleskin 2.5.1+mc1.20.1
+cbc_at 0.1.2b-1.20.1
+valkyrienskies 2.3.0-beta.10
+immersive_melodies 0.6.0+1.20.1
+chunksending 1.20.1-4.1
+kuma_api 20.1.10
+create_things_and_misc 1.0.0
+embeddiumplus 1.2.13
+advancedperipherals 0.7.41r
+geckolib 4.7
+zstdnet 1.4.7
+immersive_aircraft 1.4.0+1.20.1
+sophisticatedcore 0.6.22.611
+gpumemleakfix 1.20.1-1.8
+netmusic 0.0NONE
+vs_eureka 1.5.1-beta.3
+kaleidoscope_tavern 1.2.0-forge+mc1.20.1
+ritchiesprojectilelib 2.1.1
+xaeroworldmap 1.38.8
+cookingforblockheads 16.0.4
+bookshelf 20.1.10
+musketmod 1.5.4
+sophisticatedbackpacks 3.20.5.1044
+c2me_opts_math 0.2.0+alpha.12a
+create_dragon_lib 1.4.3
+railways 1.6.3+forge-mc1.20.1
+melody 1.0.2
+interiors 0.5.3+forge-mc1.20.1
+pfm 1.2.1
+c2me_fixes_worldgen_vanilla_bugs 0.2.0+alpha.12a
+farmersplus 1.0.3
+konkrete 1.8.0
+create_connected 0.8.2-mc1.20.1
+farmersdelight 1.20.1-1.2.9
+casualness_delight 1.20.1-0.4n
+cuisinedelight 1.1.16
+c2me_fixes_chunkio_threading_issues 0.2.0+alpha.12a
+simpleshops 1.2.2
+c2me_client_uncapvd 0.2.0+alpha.12a
+chunky 1.3.146
+gearwork 1.2.1
+clockworkadditions 1.20.1-0.0.6
+patchouli 1.20.1-84.1-FORGE
+flan 1.20.1-1.11.15
+cc_vs 1.20.1-forge-0.1.1
+resourcefullib 2.1.24
+warfare_wings 1.1.4
+inventoryprofilesnext 1.10.14
+architectury 9.2.14
+the_vmod 1.3.0
+ftblibrary 2001.2.4
+valkyrienmanager 1.3.4
+ftbteams 2001.3.0
+computercraft 1.115.0
+createpropulsion 0.2.1
+cupboard 1.20.1-4.2
+c2me_rewrites_chunkio 0.2.0+alpha.12a
+beyonddimensions 0.7.12
+peripheralium 0.7.0
+observable 4.4.1
+forgeextendedasm 3.2.5
+c2me_opts_allocs 0.2.0+alpha.12a
+rhino 2001.2.2-build.18
+kubejs 2001.6.5-build.7
+asyncparticles 2.4.0-beta.3
+irisflw 1.1.4
+copycats 2.2.1+mc.1.20.1-forge
+itemfilters 2001.1.0-build.59
+ftbquests 2001.4.8
+ftbxmodcompat 2.1.3
+pingwheel 1.10.1
+create 0.5.1.j
+copyfoxies 1.4.6
+kubejs_create 2001.2.5-build.2
+crystal_clear 2.1-Beta
+create_central_kitchen 1.3.12
+vs_clockwork 1.20.1-0.1.13-forge-8cf946b78e
+vs_addition 1.20.1-forge-0.0.10.4+20260209030955
+warshiparise 0.1.12-1.20.1
+trackwork 1.1.1b
+waystones 14.1.17
+c2me_threading_chunkio 0.2.0+alpha.12a
+configured 2.2.3
+peripheralworks 1.4.4
+lingua_bib 1.20.1-1.0.6
+mcjtylib 1.20-8.0.4
+distanthorizons 2.4.5-b
+valkyrien_ship_schematics 1.20.1-1.2
+drivebywire 0.0.10
+watut 1.20.1-1.2.3
+c2me_opts_chunk_access 0.2.0+alpha.12a
+vsafe 1.1.1
+libipn 4.0.2
+mixinsquared 0.2.0-beta.6
+jade 11.8.0
+c2me_server_utils 0.2.0+alpha.12a
+nethersdelight 1.20.1-4.0
+c2me_opts_worldgen_general 0.2.0+alpha.12a
+c2me_opts_chunkio 0.2.0+alpha.12a
+fancymenu 3.4.6
+coroutil 1.20.1-1.3.7
+engineersdecor 1.3.30
+ferritecore 6.0.1
+cbcmoreshells 0.3.7-1.20.1
+taov_core 0.7.21
+flycbc 1.8
+radaraddon 0.1.6.7
+ewextra 2.14.0
+kaleidoscope_cookery 1.4.1-forge+mc1.20.1
+createaddition 1.20.1-1.2.3

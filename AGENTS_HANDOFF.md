@@ -7,7 +7,6 @@
 - PBL / Claude：[物理基准](docs/ai/tasks/2026-11-20-pbl-physics-benchmark.md) `feat/pbl`，独立 `pbl/`，不进 radaraddon 构建、不部署。
 - [GPT/BSL](docs/ai/tasks/bsl84.md)
 - 回放 / GPT：[OBS-09](docs/ai/tasks/2026-11-07-replay-battle-view.md) 战地录像库补绘/种子采样，20km粗图，实机待验。
-- GPT：[吊舱](docs/ai/tasks/2026-11-05-heli-ircm-int.md)/[六发舱](docs/ai/tasks/2026-11-05-model-fit.md)/[特殊弹+FOX2](docs/ai/tasks/2026-11-05-special-bombs-ir.md)/[航弹](docs/ai/tasks/2026-11-05-bomb-fx.md)已合
 - ACM / GPT：[红方不开火/配对选拔](docs/ai/tasks/2026-10-19-acm-training-fairness.md)，aba1e49e已推；31/83/159项等回归通过；只推GitHub，未部署，实机待验。
 - 整合包 / 本会话：三包 SHA `6BA05597…` 59645231 @`9867662c`。合入 Claude ACM `9e499e21`（`/radar_acm` 默认关）、GPT 尾烟 `860fe238`、GPT Oniks VLS `c6478765`；保留 FOX/地形/转弯掉速。seal 过。须双端全退再进。运行待验。专用服未同步。
 - 整合 / Claude：待修[CITY-4](docs/ai/tasks/2026-11-02-city4-dense-harbour.md)M1/M2；[归档](docs/ai/archive/2026-11-02-handoff-archive.md)。
@@ -40,10 +39,10 @@
 - B2A/Opus：[卡](docs/ai/tasks/2026-11-24-bread-b2a-rpg-aps.md) `feat/bread-b2a-aps`含RPG,待合;bread_mw升3
 - CREW-CAM-R/DES-1/Claude(session_01AcTM7PWoeDf9NSX9Viaqtx)：[CAM-R](docs/ai/tasks/2026-11-24-crew-cam-reticle.md) 已合 integrate@2012bf01；[DES-1](docs/ai/tasks/2026-11-24-crew-cmd-designate.md) `feat/crew-cmd-designate` 待合，crew 协议 6（双端同 jar），容器已验，实机待验
 - LOADER-OPEN-1/Opus(session_01AcTM7PqN6yE5H3AJw9p3Lq)：[卡](docs/ai/tasks/2026-11-23-loader-open-1.md) `feat/loader-open-1`；文件见卡头+CrewAmmoPort、ScopeTaovBridge(+Inner,只追加)、ai/ground GroundTurretMount 1 处、新 CrewLoad*
-- PL-032/Fable：[坦克炮](docs/ai/plans/PL-032-tank-cannon-unitary-20261124.md)待拍板
+- FARMESH-CLIENT/Claude(session_01AcTM7NcPTthpqXCgiyGoEq)：[卡](docs/ai/tasks/2026-11-25-farmesh-client-adaptive.md) `feat/farmesh-client-adaptive`@e19963fc1，两键默认关，模块台架已测；owner client/DhGroundMeshTruth*·MeshSplit/Morph/Blend/Wait/Laid
 
 ## 发布
-- 0.1.6.8 待 Grok 从 `release/0.1.6.8-20261124` 出包：先重跑 setup（新 AT）再 reobfJar；双端同 jar（dh_ground 4、bread_mw 3、crew 6）；未编译项多，编译错误报整合会话。
+- 0.1.6.9：`release/0.1.6.9-20261125` 自 integrate（farmesh-unified-composite@f9a9cdb30 + farmesh-0169-adaptive@66265aa22 + atmosphere-v4@e57698384，默认全开；dh_ground 8 双端同换），待本地 Windows 构建部署。
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
 - [构建](AGENTS_DEV_ENV.md)；必须双端同 jar 全退再进。
 - `D:/5-hot352` 禁放主线升协议包；[边界](docs/ai/BOUNDARIES.md)。
@@ -52,7 +51,7 @@
 `RadarAddonNetwork`、`SearchRadarBlockEntity`/`AntennaBindOps`/`AntennaIndex`(PL-008)、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
 
 ## 最近结果（最多 3 条）
-- 城市（CITY-33–46，规划 v40–v51）已合 integrate，实机待验；明细见[交接归档](docs/ai/archive/2026-11-02-handoff-archive.md)（11-18 移出）。
+- 城市 CITY-33–46 已合，实机待验：见[交接归档](docs/ai/archive/2026-11-02-handoff-archive.md)。
 
 ## 索引
 - [经验](工作经验/INDEX.md) · [旧交接](docs/ai/ARCHIVE.md)。

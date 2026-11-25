@@ -1,0 +1,17 @@
+package com.yourname.radaraddon.dhground.client;
+import com.yourname.radaraddon.dhground.*;
+import java.util.*;
+public class BenchTick2 { public static void main(String[] a) {
+ int from = 0, top = 8; double[] rad = Arrays.copyOf(DhGroundRings.radii(top + 1, from, 48), top + 1);
+ long tt = 0, tb = 0, ts = 0; int n = 0;
+ for (int rep = 0; rep < 400; rep++) {
+  double cx = rep * 133.3, cz = rep * 40.0;
+  long t0 = System.nanoTime(); long[] keys = DhGroundRings.tiers(cx, cz, rad); long t1 = System.nanoTime();
+  long[] order = DhGroundCover.byWay(keys, cx, cz, 250, 75, 3, 1); long t2 = System.nanoTime();
+  Set<Long> now = new HashSet<>(keys.length * 2); for (long k : keys) now.add(k);
+  Set<Long> above = new HashSet<>(); for (long k : keys) for (long p = DhGroundTile.parent(k); p != DhGroundTile.NONE_KEY && DhGroundTile.keyTier(p) <= top && above.add(p); p = DhGroundTile.parent(p)) {}
+  long t3 = System.nanoTime();
+  if (rep >= 200) { tt += t1 - t0; tb += t2 - t1; ts += t3 - t2; n++; }
+ }
+ System.out.printf("tiers %.3f ms, byWay %.3f ms, sets %.3f ms%n", tt / 1e6 / n, tb / 1e6 / n, ts / 1e6 / n);
+}}

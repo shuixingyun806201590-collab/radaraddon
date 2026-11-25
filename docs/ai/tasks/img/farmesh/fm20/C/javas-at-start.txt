@@ -1,0 +1,1 @@
+root      8022  314 59.0 14845096 9722520 ?    Sl   23:22  13:53 /usr/lib/jvm/java-17-openjdk-amd64/bin/java -Xmx6G -XX:+UseG1GC -Djava.net.preferIPv6Addresses=

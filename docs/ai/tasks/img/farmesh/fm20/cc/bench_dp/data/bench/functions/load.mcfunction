@@ -1,0 +1,3 @@
+scoreboard objectives add bench dummy
+scoreboard players add #on bench 0
+scoreboard players add #t bench 0

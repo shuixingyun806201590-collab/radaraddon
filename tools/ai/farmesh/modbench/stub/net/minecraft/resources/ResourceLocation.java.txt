@@ -1,0 +1,2 @@
+package net.minecraft.resources;
+public class ResourceLocation { String s; public ResourceLocation(String s){this.s=s;} public String toString(){return s;} }

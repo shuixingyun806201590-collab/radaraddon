@@ -1,0 +1,2 @@
+package net.minecraft.world.level.material;
+public class MapColor { public final int col; MapColor(int c){col=c;} public static final MapColor WATER=new MapColor(0x4040FF); }

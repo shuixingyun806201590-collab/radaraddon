@@ -1,0 +1,302 @@
+package com.yourname.radaraddon.dhground.client;
+
+import com.yourname.radaraddon.dhground.*;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import java.nio.*;
+import java.util.*;
+
+/**
+ * FM2-1b truth morph, module test (client side of true columns; DhGroundMeshTruthLay, DhGroundMeshBuild with a DhGroundMeshMorph,
+ * DhGroundMeshBlend). Exit 1 on any failure. Checks:
+ *  A tiles(): the tiles DhGroundTruthApply touches for a column, per tier, exactly;
+ *  B laid with some tiles busy: every sample place has one value in all tiles that have it (seams bit for bit), busy tiles untouched;
+ *  C a morph's surface at the fade's start is the old drawing (within the dh attribute's quarter block), at its end the new one,
+ *    sampled inside every triangle (not only at vertices: a cell fanned on one side only);
+ *  D shared edges one height at any moment of the fade (the shader's own float sum), with and without the band;
+ *  E lights: step 0 the old ones, step 8 the new ones, no step more than an eighth of the change (+1 rounding);
+ *  F water: every cell wet before or after has its water face while it morphs;
+ *  G arrival: FADE_NEW until the live time is known, then that time;
+ *  H blends: no step over 8/255 a channel, ends exactly on the new texels;
+ *  I priority: an L2 column never overwrites an L0 sample, an L0 one overwrites L1.
+ */
+public class TruthTest {
+	static int fails;
+	static final int OY = 63;
+
+	static void check(boolean ok, String msg) {
+		System.out.println((ok ? "ok   " : "FAIL ") + msg);
+		if (!ok) fails++;
+	}
+
+	/** x y z, light, ao, alpha, dh, arrival. */
+	static float[][] verts(BufferBuilder bb) {
+		ByteBuffer b = bb.end().vertexBuffer().order(ByteOrder.BIG_ENDIAN);
+		float[][] o = new float[b.limit() / 32][];
+		for (int v = 0, q = 0; v + 32 <= b.limit(); v += 32, q++)
+			o[q] = new float[] {b.getFloat(v), b.getFloat(v + 4), b.getFloat(v + 8), b.get(v + 20) & 255, b.get(v + 22) & 255, b.get(v + 23) & 255, b.getShort(v + 28), b.getShort(v + 30)};
+		return o;
+	}
+
+	static float[][] build(DhGroundTile t, Set<Long> keys, DhGroundMeshBand band, DhGroundMeshMorph m, boolean flat) {
+		BufferBuilder bb = new BufferBuilder(1 << 12);
+		bb.begin(null, null);
+		DhGroundMeshBuild.tile(bb, t, 0, OY, 0, flat, false, keys::contains, band, 0, m);
+		return verts(bb);
+	}
+
+	/** The sample (corner or middle) of tile t at world column (x, z), or null if t has none there. */
+	static Integer sample(DhGroundTile t, int x, int z) {
+		int c = t.cell(), n = DhGroundTile.N, x0 = t.tx * t.size(), z0 = t.tz * t.size();
+		if (Math.floorMod(x - x0, c) == 0 && Math.floorMod(z - z0, c) == 0) {
+			int i = Math.floorDiv(x - x0, c), j = Math.floorDiv(z - z0, c);
+			if (i >= -1 && i <= n + 1 && j >= -1 && j <= n + 1) return t.corner(i, j);
+		}
+		if (Math.floorMod(x - x0 - c / 2, c) == 0 && Math.floorMod(z - z0 - c / 2, c) == 0) {
+			int i = Math.floorDiv(x - x0 - c / 2, c), j = Math.floorDiv(z - z0 - c / 2, c);
+			if (i >= -1 && i <= n && j >= -1 && j <= n) return (int) t.height(i, j);
+		}
+		return null;
+	}
+
+	static List<DhGroundTruthApply.Column> columns(Random r, int tier, int lo, int hi, int count, byte from) {
+		List<DhGroundTruthApply.Column> cs = new ArrayList<>();
+		int c = DhGroundTile.cell(tier), size = DhGroundTile.size(tier);
+		for (int q = 0; q < count; q++) {
+			int gx = lo * size / c + r.nextInt((hi - lo) * size / c + 1), gz = lo * size / c + r.nextInt((hi - lo) * size / c + 1);
+			boolean mid = r.nextBoolean();
+			int x = gx * c + (mid ? c / 2 : 0), z = gz * c + (mid ? c / 2 : 0);
+			int g = (int) Math.round(Bench.terrain(x, z)) - 1 + (r.nextInt(25) - 12);
+			cs.add(new DhGroundTruthApply.Column(x, z, g, r.nextInt(4) == 0 ? 63 : DhGroundSurfaceRule.NO_WATER, from));
+		}
+		return cs;
+	}
+
+	public static void main(String[] a) {
+		Random rnd = new Random(Long.getLong("truth.seed", 7));
+		for (int tier : new int[] {0, 1, 3}) {
+			boolean flat = tier <= 2;
+			Map<Long, DhGroundTile> had = new HashMap<>();
+			for (int i = -3; i < 3; i++) for (int j = -3; j < 3; j++) {
+				DhGroundTile t = Bench.tile(tier, i, j);
+				had.put(t.key(), t);
+			}
+			Set<Long> keys = had.keySet();
+			List<DhGroundTruthApply.Column> cols = columns(rnd, tier, -3, 3, 1500, DhGroundTruthApply.L0);
+			// A
+			int aDiffer = 0;
+			for (DhGroundTruthApply.Column c : cols) {
+				Set<Long> mine = new TreeSet<>(), theirs = new TreeSet<>();
+				DhGroundMeshTruthLay.tiles(c, tier, mine::add);
+				DhGroundTruthApply.apply(List.of(c), k -> {
+					if (DhGroundTile.keyTier(k) == tier) theirs.add(k);
+					return null;
+				}, tier);
+				if (!mine.equals(theirs)) aDiffer++;
+			}
+			check(aDiffer == 0, "A t" + tier + ": " + cols.size() + " columns, tiles() differs from DhGroundTruthApply's for " + aDiffer);
+			// B: some tiles busy
+			Set<Long> busy = new HashSet<>();
+			for (long k : keys) if (rnd.nextInt(5) == 0) busy.add(k);
+			List<DhGroundMeshWait> waits = new ArrayList<>();
+			for (DhGroundTruthApply.Column c : cols) waits.add(new DhGroundMeshWait(c, (1 << DhGroundTile.TIERS) - 1));
+			List<DhGroundMeshLaid> laid = DhGroundMeshTruthLay.lay(waits, tier, new boolean[DhGroundTile.TIERS], had::get, busy::contains);
+			Map<Long, DhGroundTile> now = new HashMap<>(had), was = new HashMap<>();
+			int changed = 0;
+			for (DhGroundMeshLaid l : laid) for (int q = 0; q < l.keys.length; q++) {
+				now.put(l.keys[q], l.now[q]);
+				was.put(l.keys[q], l.from[q]);
+				changed++;
+			}
+			int places = 0, twoValues = 0, busyTouched = 0, kept = 0;
+			for (long k : busy) if (was.containsKey(k)) busyTouched++;
+			for (DhGroundMeshWait w : waits) if ((w.tiers & 1 << tier) != 0) kept++;
+			for (DhGroundTruthApply.Column c : cols) {
+				Set<Integer> vals = new HashSet<>();
+				for (DhGroundTile t : now.values()) {
+					Integer s = sample(t, c.x(), c.z());
+					if (s != null) vals.add(s);
+				}
+				places++;
+				if (vals.size() > 1) twoValues++;
+			}
+			check(changed > 0 && twoValues == 0 && busyTouched == 0 && kept > 0, "B t" + tier + ": " + changed + " tiles changed, " + busy.size() + " busy (touched " + busyTouched + "), columns kept waiting " + kept + "; " + places + " sample places, " + twoValues + " with two values");
+			// C, E, F, G: every changed tile, as a morph from the old one
+			double startMost = 0, endMost = 0;
+			int lightOff0 = 0, lightOff8 = 0, stepOver = 0, wetLost = 0, cellsFannedOneSide = 0, arrivalWrong = 0, points = 0;
+			for (Map.Entry<Long, DhGroundTile> e : was.entrySet()) {
+				DhGroundTile o = e.getValue(), n = now.get(e.getKey());
+				DhGroundMeshMorph m = new DhGroundMeshMorph(o, n);
+				float[][] mv = build(n, keys, null, m, flat);
+				for (float[] v : mv) if (v[7] != DhGroundMeshBuild.FADE_NEW) arrivalWrong++;
+				for (int i = 0; i < DhGroundTile.N; i++) for (int j = 0; j < DhGroundTile.N; j++) if (DhGroundMeshMath.fan(o, i, j) != DhGroundMeshMath.fan(n, i, j)) cellsFannedOneSide++;
+				double x0 = (double) n.tx * n.size(), z0 = (double) n.tz * n.size();
+				for (int q = 0; q + 2 < mv.length; q += 3) {
+					float[] p = mv[q], r = mv[q + 1], s = mv[q + 2];
+					if (p[5] < 128) continue; // water
+					double area = (r[0] - p[0]) * (s[2] - p[2]) - (s[0] - p[0]) * (r[2] - p[2]);
+					if (Math.abs(area) < 1e-6) continue; // skirts: upright
+					for (double[] bc : new double[][] {{1 / 3.0, 1 / 3.0}, {0.1, 0.1}, {0.8, 0.1}, {0.1, 0.8}, {0.45, 0.45}}) {
+						double u = bc[0], w = bc[1], x = p[0] + u * (r[0] - p[0]) + w * (s[0] - p[0]), z = p[2] + u * (r[2] - p[2]) + w * (s[2] - p[2]);
+						double y0 = eff(p, 0) + u * (eff(r, 0) - eff(p, 0)) + w * (eff(s, 0) - eff(p, 0)), y1 = eff(p, 1) + u * (eff(r, 1) - eff(p, 1)) + w * (eff(s, 1) - eff(p, 1));
+						double fx = (x - x0) / n.cell(), fz = (z - z0) / n.cell();
+						startMost = Math.max(startMost, Math.abs(y0 - (DhGroundMeshMath.surfaceAt(o, fx, fz) - OY)));
+						endMost = Math.max(endMost, Math.abs(y1 - (DhGroundMeshMath.surfaceAt(n, fx, fz) - OY)));
+						points++;
+					}
+				}
+				// E: lights at the corners (x, z) of the morph at steps 0..8 against the old and new plain drawings
+				Map<String, Integer> lo = cornerLights(build(o, keys, null, null, flat), n), ln = cornerLights(build(n, keys, null, null, flat), n);
+				Map<String, Integer> prev = null;
+				for (int st = 0; st <= DhGroundMeshMorph.STEPS; st++) {
+					m.step = st;
+					Map<String, Integer> l = cornerLights(build(n, keys, null, m, flat), n);
+					for (Map.Entry<String, Integer> c : l.entrySet()) {
+						Integer ov = lo.get(c.getKey()), nv = ln.get(c.getKey());
+						if (ov == null || nv == null) continue;
+						if (st == 0 && !c.getValue().equals(ov)) lightOff0++;
+						if (st == DhGroundMeshMorph.STEPS && !c.getValue().equals(nv)) lightOff8++;
+						if (prev != null && prev.containsKey(c.getKey()) && Math.abs(c.getValue() - prev.get(c.getKey())) > (Math.abs(nv - ov) + 7) / 8 + 1) stepOver++;
+					}
+					prev = l;
+				}
+				// F: water faces (a cell's first water vertex) of both plain drawings in the morph's
+				Set<Long> mw = water(mv);
+				for (long k : water(build(o, keys, null, null, flat))) if (!mw.contains(k)) wetLost++;
+				for (long k : water(build(n, keys, null, null, flat))) if (!mw.contains(k)) wetLost++;
+				// G
+				m.since = 1234;
+				for (float[] v : build(n, keys, null, m, flat)) if (v[5] >= 128 && v[7] != 1234) arrivalWrong++;
+			}
+			check(startMost <= 0.126 && endMost < 1e-3, String.format(Locale.ROOT, "C t%d: %d points in %d morphing tiles (%d cells fanned on one side only): most off the old surface at the start %.4f (dh in quarter blocks: <= 0.125), off the new at the end %.5f", tier, points, was.size(), cellsFannedOneSide, startMost, endMost));
+			check(lightOff0 == 0 && lightOff8 == 0 && stepOver == 0, "E t" + tier + ": corner lights off the old at step 0 " + lightOff0 + ", off the new at step 8 " + lightOff8 + ", steps over an eighth " + stepOver);
+			check(wetLost == 0, "F t" + tier + ": water faces of the old or new drawing missing while morphing " + wetLost);
+			check(arrivalWrong == 0, "G t" + tier + ": vertices with the wrong fade start " + arrivalWrong);
+			// D: seams at any moment, all tiles (morphing ones with their morph, the rest plain), without and with the band
+			Map<Long, DhGroundTile> coarse = new HashMap<>();
+			for (int i = -2; i < 2; i++) for (int j = -2; j < 2; j++) {
+				DhGroundTile t = Bench.tile(tier + 1, i, j);
+				coarse.put(t.key(), t);
+			}
+			double sz = DhGroundTile.size(tier);
+			DhGroundMeshBand band = new DhGroundMeshBand(-3 * sz, 3 * sz, -3 * sz, 3 * sz, DhGroundTile.cell(tier) * 48 * 0.175, coarse, false, false);
+			for (DhGroundMeshBand bd : new DhGroundMeshBand[] {null, band}) {
+				int differ = 0, edgePlaces = 0;
+				for (float f : new float[] {0f, 0.25f, 0.5f, 0.73f, 1f}) {
+					Map<Long, Set<Float>> edge = new HashMap<>();
+					for (DhGroundTile t : now.values()) {
+						DhGroundTile o = was.get(t.key());
+						// (a loaded area over part of the grid, the same for the batch: J below; the seams must hold across its edge too)
+						DhGroundMeshMorph m = o == null ? null : new DhGroundMeshMorph(o, t, -1.5 * sz, 0.75 * sz, -2.25 * sz, 1.5 * sz);
+						if (m != null) m.since = 100;
+						double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
+						float[][] vs = build(t, keys, bd, m, flat);
+						for (int q = 0; q + 2 < vs.length; q += 3) for (int e3 = 0; e3 < 3; e3++) {
+							float[] v = vs[q + e3], p = vs[q], r = vs[q + 1], s = vs[q + 2];
+							if (v[5] < 128) continue;
+							// (skirts: upright triangles, not the surface)
+							if (Math.abs((r[0] - p[0]) * (s[2] - p[2]) - (s[0] - p[0]) * (r[2] - p[2])) < 1e-6) continue;
+							double fx = (v[0] - x0) / t.cell(), fz = (v[2] - z0) / t.cell();
+							if (!(fx == 0 || fx == DhGroundTile.N || fz == 0 || fz == DhGroundTile.N)) continue;
+							// (a plain tile is past its own first fade: its dh weighs nothing)
+							float y = m == null ? v[1] : v[1] + (1f - f) * v[6] / 4f;
+							edge.computeIfAbsent((long) Math.round(v[0]) << 32 | (Math.round(v[2]) & 0xFFFFFFFFL), k -> new HashSet<>()).add(y);
+						}
+					}
+					edgePlaces += edge.size();
+					for (Set<Float> s : edge.values()) if (s.size() > 1) differ++;
+				}
+				check(differ == 0, "D t" + tier + (bd == null ? "" : " (band)") + ": tile edge places over 5 moments " + edgePlaces + ", with two heights " + differ);
+			}
+		}
+		// J: in the loaded area a morph never draws the ground above where it ends (the world's blocks are there; AIRC 11-25)
+		{
+			int tier = 0, above = 0, inside = 0, lowered = 0, outsideKept = 0;
+			Map<Long, DhGroundTile> had = new HashMap<>();
+			for (int i = -3; i < 3; i++) for (int j = -3; j < 3; j++) { DhGroundTile t = Bench.tile(tier, i, j); had.put(t.key(), t); }
+			List<DhGroundMeshWait> waits = new ArrayList<>();
+			for (DhGroundTruthApply.Column c : columns(new Random(11), tier, -3, 3, 1500, DhGroundTruthApply.L0)) waits.add(new DhGroundMeshWait(c, 1));
+			double sz = DhGroundTile.size(tier), bx0 = -2 * sz, bx1 = sz, bz0 = -sz, bz1 = 2 * sz;
+			for (DhGroundMeshLaid l : DhGroundMeshTruthLay.lay(waits, tier, new boolean[DhGroundTile.TIERS], had::get, k -> false)) for (int q = 0; q < l.keys.length; q++) {
+				DhGroundMeshMorph m = new DhGroundMeshMorph(l.from[q], l.now[q], bx0, bx1, bz0, bz1);
+				for (float[] v : build(l.now[q], had.keySet(), null, m, true)) {
+					if (v[5] < 128) continue;
+					boolean in = v[0] >= bx0 && v[0] <= bx1 && v[2] >= bz0 && v[2] <= bz1;
+					if (in) {
+						inside++;
+						if (v[6] > 0) above++;
+						if (v[6] < 0) lowered++;
+					} else if (v[6] > 0) outsideKept++;
+				}
+			}
+			check(above == 0 && inside > 0 && lowered > 0 && outsideKept > 0, "J loaded area: " + inside + " vertices inside, " + above + " drawn above their end while morphing (rises morphing there " + lowered + ", lowerings morphing outside " + outsideKept + ")");
+		}
+		// H blends
+		{
+			Random r = new Random(3);
+			int over = 0, endOff = 0, startOff = 0;
+			for (int q = 0; q < 2000; q++) {
+				int[] x = new int[64], y = new int[64];
+				for (int i = 0; i < 64; i++) {
+					x[i] = r.nextInt();
+					y[i] = q % 3 == 0 ? x[i] ^ r.nextInt(16) : r.nextInt();
+				}
+				int steps = DhGroundMeshBlend.steps(x, y);
+				int[] prev = x;
+				for (int k = 1; k <= steps; k++) {
+					int[] c = DhGroundMeshBlend.at(x, y, k, steps);
+					for (int i = 0; i < 64; i++) for (int s = 0; s < 32; s += 8) if (Math.abs((c[i] >>> s & 255) - (prev[i] >>> s & 255)) > 8) over++;
+					prev = c;
+				}
+				if (!Arrays.equals(prev, y)) endOff++;
+				if (!Arrays.equals(DhGroundMeshBlend.at(x, y, 0, steps), x)) startOff++;
+			}
+			check(over == 0 && endOff == 0 && startOff == 0, "H blends: 2000, channel steps over 8/255 " + over + ", not ending on the new " + endOff + ", not starting on the old " + startOff);
+		}
+		// I priority
+		{
+			DhGroundTile t = Bench.tile(0, 0, 0);
+			int c = t.cell();
+			DhGroundTile l1 = DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(c, c, 500, DhGroundSurfaceRule.NO_WATER, DhGroundTruthApply.L1)), k -> k == t.key() ? t : null, 0).get(t.key());
+			DhGroundTile l2 = DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(c, c, 10, DhGroundSurfaceRule.NO_WATER, DhGroundTruthApply.L2)), k -> k == l1.key() ? l1 : null, 0).get(l1.key());
+			DhGroundTile l0 = DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(c, c, 77, DhGroundSurfaceRule.NO_WATER, DhGroundTruthApply.L0)), k -> k == l1.key() ? l1 : null, 0).get(l1.key());
+			DhGroundTile l1b = l0 == null ? null : DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(c, c, 99, DhGroundSurfaceRule.NO_WATER, DhGroundTruthApply.L1)), k -> k == l0.key() ? l0 : null, 0).get(l0.key());
+			check(l1.corner(1, 1) == 500 && (l2 == null || l2.corner(1, 1) == 500) && l0 != null && l0.corner(1, 1) == 77 && (l1b == null || l1b.corner(1, 1) == 77), "I priority: L1 laid " + l1.corner(1, 1) + ", then L2 " + (l2 == null ? "not laid" : l2.corner(1, 1)) + ", then L0 " + (l0 == null ? "-" : l0.corner(1, 1)) + ", then L1 " + (l1b == null ? "not laid" : l1b.corner(1, 1)));
+		}
+		System.out.println(fails == 0 ? "TRUTH all passed" : "TRUTH " + fails + " failed");
+		System.exit(fails == 0 ? 0 : 1);
+	}
+
+	/** A vertex's height as the shader draws it at fade f (0 start, 1 end), its morph's dh in quarter blocks. */
+	static double eff(float[] v, float f) {
+		return v[1] + (1f - f) * v[6] / 4f;
+	}
+
+	/** Each ground triangle's corner vertices' lights, by the cell they are drawn for (from the triangle's middle) and the place (a cell's middle left out). */
+	static Map<String, Integer> cornerLights(float[][] vs, DhGroundTile t) {
+		Map<String, Integer> o = new HashMap<>();
+		double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
+		for (int q = 0; q + 2 < vs.length; q += 3) {
+			float[] p = vs[q], r = vs[q + 1], s = vs[q + 2];
+			if (p[5] < 128) continue; // water
+			if (Math.abs((r[0] - p[0]) * (s[2] - p[2]) - (s[0] - p[0]) * (r[2] - p[2])) < 1e-6) continue; // skirts: upright
+			int ci = (int) Math.floor(((p[0] + r[0] + s[0]) / 3 - x0) / t.cell()), cj = (int) Math.floor(((p[2] + r[2] + s[2]) / 3 - z0) / t.cell());
+			for (float[] v : new float[][] {p, r, s}) {
+				double fx = (v[0] - x0) / t.cell(), fz = (v[2] - z0) / t.cell();
+				if (fx != Math.rint(fx) || fz != Math.rint(fz)) continue;
+				o.put(ci + "," + cj + "," + (int) fx + "," + (int) fz, (int) v[3]);
+			}
+		}
+		return o;
+	}
+
+	static Set<Long> water(float[][] vs) {
+		Set<Long> o = new HashSet<>();
+		for (int q = 0; q + 5 < vs.length; ) {
+			if (vs[q][5] < 128) {
+				o.add((long) Math.round(vs[q][0]) << 32 | (Math.round(vs[q][2]) & 0xFFFFFFFFL));
+				q += 6;
+			} else q++;
+		}
+		return o;
+	}
+}

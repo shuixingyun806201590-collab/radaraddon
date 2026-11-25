@@ -19,6 +19,9 @@ public final class DhGroundWorld {
 	/** FAR-MESH truth kept (DhGroundTruthCache): server thread only. */
 	public final DhGroundTruthCache truth = new DhGroundTruthCache();
 
+	/** FM2-1b true heights (L0) of the mesh's sample columns: server thread only. */
+	final DhGroundTruthHeights.Store heights = new DhGroundTruthHeights.Store();
+
 	public DhGroundWorld(int name, DhGroundMaker maker) {
 		this.name = name;
 		this.maker = maker;

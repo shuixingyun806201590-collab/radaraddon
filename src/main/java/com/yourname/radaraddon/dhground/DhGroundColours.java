@@ -241,6 +241,11 @@ public final class DhGroundColours {
 	 * sea) and a tier's band are not in it.
 	 */
 	public static double height(DhGroundTile t, double fx, double fz) {
+		// (v7: with corners, the surface exactly as drawn, two or four triangles a cell (DhGroundMeshMath.surfaceAt); the top block, not its top)
+		if (t.corners != null) {
+			double h = DhGroundMeshMath.surfaceAt(t, fx, fz);
+			return Double.isNaN(h) ? t.sea - 32 : h - 1;
+		}
 		int i = (int) Math.floor(fx), j = (int) Math.floor(fz);
 		double u = fx - i, v = fz - j;
 		double a = top(t, i, j), b = top(t, i + 1, j), d = top(t, i, j + 1), e = top(t, i + 1, j + 1);

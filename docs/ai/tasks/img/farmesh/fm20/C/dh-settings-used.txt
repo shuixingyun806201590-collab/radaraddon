@@ -1,0 +1,4 @@
+141:		numberOfThreads = 16
+378:		enableDistantGeneration = false
+415:			rendererMode = "DISABLED"
+916:				lodChunkRenderDistanceRadius = 256

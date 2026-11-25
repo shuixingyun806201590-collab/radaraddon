@@ -358,6 +358,17 @@ def check(_args):
         sys.stderr.write(guard.stderr)
     if guard.returncode != 0:
         failures.append('ai sense guard')
+    # (FM2-1a, 11-25: every name the source reaches in Distant Horizons by reflection resolved against DH's jar; a rename once
+    # broke one and nothing else could see it)
+    dh = subprocess.run(
+        [sys.executable, str(ROOT / 'tools/ai/farmesh/dhcheck/reflect_check.py'), '--auto'],
+        capture_output=True, text=True)
+    if dh.returncode == 2:
+        print('DH reflection: NOT RUN (no DH jar: set DH_JAR or run tools/ai/farmesh/dhcheck/reflect_check.py --fetch)')
+    else:
+        sys.stdout.write(''.join(l + '\n' for l in dh.stdout.splitlines() if 'MISSING' in l or l.startswith('DH reflection')))
+        if dh.returncode != 0:
+            failures.append('DH reflection names')
     for failure in failures:
         print('FAIL ' + failure)
     print(f'check={"FAIL" if failures else "PASS"}; historical archives excluded from budgets and link checks')
