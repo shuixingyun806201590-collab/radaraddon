@@ -458,8 +458,23 @@ public final class DhGroundMesh {
 		return (wanted.contains(t.key()) ? 0 : 1L << 8) + t.tier;
 	}
 
+	/** The wanted set TO_PUT was ranked by (rings replace it whole: another object, ranks again; AIRC review 11-25). */
+	private static Set<Long> rankedBy;
+
 	private static boolean colourOne() {
 		colourCallAt = System.nanoTime();
+		if (rankedBy != wanted) {
+			// (the rings moved: a stand-in may be wanted now, a wanted one a stand-in: every waiting result ranked again)
+			rankedBy = wanted;
+			if (!TO_PUT.isEmpty()) {
+				Object[][] all = TO_PUT.toArray(new Object[0][]);
+				TO_PUT.clear();
+				for (Object[] e : all) {
+					e[5] = need((DhGroundTile) e[0]);
+					TO_PUT.add(e);
+				}
+			}
+		}
 		for (Object[] in; (in = COLOURED.poll()) != null;) {
 			Object[] e = java.util.Arrays.copyOf(in, 7);
 			e[5] = need((DhGroundTile) in[0]);
@@ -494,6 +509,8 @@ public final class DhGroundMesh {
 			texturesMade |= make;
 			RELEASE_LATER.remove(key);
 			DhGroundMeshColours.put(t, px, low() && t.tier <= from + 2, HAVE::containsKey);
+			// (meshBatchUpload off: put() sent it at once; its bytes counted here, flush() at the frame's end has none left)
+			if (!DhGroundConfig.meshBatchUpload()) DhGroundFrameClock.uploaded(DhGroundMeshColours.lastFlushBytes);
 			putThisFrame++;
 			HAVE.put(key, t);
 			HAVE_KEYS.add(key);
