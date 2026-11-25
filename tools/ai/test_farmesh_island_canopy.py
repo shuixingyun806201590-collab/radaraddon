@@ -149,6 +149,19 @@ public final class IslandCanopyProbe {
         check(!DhGroundCanopy.needsRelight(sameCrownBase,changedCrown),"crown-only update does not require intermediate CPU light steps");
         DhGroundTile changedGround=DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(4,4,71,X,DhGroundTruthApply.L0)),k->k==sameCrownBase.key()?sameCrownBase:null,0).get(sameCrownBase.key());
         check(DhGroundCanopy.needsRelight(sameCrownBase,changedGround),"changed ground retains light steps");
+        short pp=DhGroundTruthApply.packCrownProfile(70,92,85,6);
+        check(DhGroundTruthApply.crownBottom(pp)==15 && DhGroundTruthApply.crownOccupied(pp)==6,"profile encoding round trip");
+        check(DhGroundTruthApply.packCrownProfile(70,92,85,9)==0,"impossible occupancy rejected");
+        final DhGroundTile profileSeed=tile(0,0,0);
+        DhGroundTile profiled=DhGroundTruthApply.apply(List.of(DhGroundL1.column(4,4,profile)),k->k==profileSeed.key()?profileSeed:null,0).get(profileSeed.key());
+        int mk=DhGroundTile.at(0,0);
+        check(profiled.heightCrownProfile[mk]==pp && profiled.heightCanopy[mk]==92,"DH profile stored in immutable tile");
+        check(profiled.withFine(null).heightCrownProfile==profiled.heightCrownProfile,"fine snapshot preserves profile");
+        DhGroundTile profileL0=DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(4,4,70,X,DhGroundTruthApply.L0,DhGroundTruthApply.CROWN_PRESENT_UNKNOWN)),k->k==profiled.key()?profiled:null,0).get(profiled.key());
+        check(profileL0.heightCrownProfile[mk]==pp,"matched L0 foliage keeps measured profile");
+        DhGroundTile profileClear=DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(4,4,70,X,DhGroundTruthApply.L0,X)),k->k==profileL0.key()?profileL0:null,0).get(profileL0.key());
+        check(profileClear.heightCrownProfile[mk]==0 && profileClear.heightCanopy[mk]==DhGroundTile.NO_CROWN,"clear L0 removes measured profile");
+        check(DhGroundTruthApply.apply(List.of(DhGroundL1.column(4,4,profile)),k->k==profiled.key()?profiled:null,0).isEmpty(),"duplicate profile is a no-op");
         System.out.println("PASS total "+count);
     }
 }

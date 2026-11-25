@@ -94,6 +94,7 @@ public final class DhGroundL1 {
 	/** The truth-apply column for a sample point at (x, z) from its surface (sample()), as L1. */
 	public static DhGroundTruthApply.Column column(int x, int z, int[] surface) {
 		return new DhGroundTruthApply.Column(x, z, surface[0], surface[1], DhGroundTruthApply.L1,
-			surface.length >= 4 ? surface[3] : DhGroundTruthApply.CROWN_UNKNOWN);
+			surface.length >= 4 ? surface[3] : DhGroundTruthApply.CROWN_UNKNOWN,
+			surface.length>=6?DhGroundTruthApply.packCrownProfile(surface[0],surface[3],surface[4],surface[5]):(short)0);
 	}
 }

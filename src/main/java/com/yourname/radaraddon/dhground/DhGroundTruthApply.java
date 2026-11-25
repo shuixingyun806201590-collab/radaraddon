@@ -22,12 +22,25 @@ public final class DhGroundTruthApply {
 	public static final int CROWN_UNKNOWN = Integer.MIN_VALUE + 1;
 	/** L0 flags confirm foliage presence, but the packet has no crown height. */
 	public static final int CROWN_PRESENT_UNKNOWN = Integer.MIN_VALUE + 2;
-	public record Column(int x, int z, int ground, int water, byte from, int canopy) {
+	public record Column(int x, int z, int ground, int water, byte from, int canopy, short crownProfile) {
+		public Column(int x,int z,int ground,int water,byte from,int canopy) {
+			this(x,z,ground,water,from,canopy,(short)0);
+		}
 		/** Existing L0/network/disk callers remain source compatible. */
 		public Column(int x, int z, int ground, int water, byte from) {
 			this(x, z, ground, water, from, CROWN_UNKNOWN);
 		}
 	}
+
+	/** Pack only a physically possible measured profile. Relative bottom
+	 * and occupancy each fit in 7 bits; zero denotes unavailable evidence. */
+	public static short packCrownProfile(int ground,int top,int bottom,int occupied) {
+		long hi=(long)top-ground,lo=(long)bottom-ground;
+		if(hi<1 || hi>64 || lo<1 || lo>hi || occupied<1 || occupied>hi-lo+1) return 0;
+		return (short)((lo<<7)|occupied);
+	}
+	public static int crownBottom(short profile) { return (profile&0xffff)>>>7; }
+	public static int crownOccupied(short profile) { return profile&127; }
 
 	/** The tiles changed by `columns` among those `had` gives (null: not had), tiers 0 to `top`: key to the new tile. */
 	public static Map<Long, DhGroundTile> apply(Iterable<Column> columns, LongFunction<DhGroundTile> had, int top) {
@@ -87,7 +100,7 @@ public final class DhGroundTruthApply {
 	private static final class Work {
 		final DhGroundTile tile;
 		final short[] heights, corners, cornerWater;
-		short[] cornerCanopy, heightCanopy;
+		short[] cornerCanopy, heightCanopy, cornerCrownProfile, heightCrownProfile;
 		final byte[] heightFrom, cornerFrom;
 		boolean changed;
 
@@ -102,6 +115,8 @@ public final class DhGroundTruthApply {
 			cornerWater = w;
 			cornerCanopy = t.cornerCanopy == null ? null : t.cornerCanopy.clone();
 			heightCanopy = t.heightCanopy == null ? null : t.heightCanopy.clone();
+			cornerCrownProfile=t.cornerCrownProfile==null?null:t.cornerCrownProfile.clone();
+			heightCrownProfile=t.heightCrownProfile==null?null:t.heightCrownProfile.clone();
 		}
 
 		/** No invented vegetation, no wet surface or unsupported height. */
@@ -123,6 +138,21 @@ public final class DhGroundTruthApply {
 			return a;
 		}
 
+		private static short profileAt(short[] a,int k) { return a==null?0:a[k]; }
+		private static short[] profilePut(short[] a,int n,int k,short v) {
+			if(a==null) { if(v==0) return null; a=new short[n]; }
+			a[k]=v;
+			return a;
+		}
+		private static short nextProfile(Column c,short crown,short previous,int oldGround,short oldTop) {
+			if(crown<=DhGroundTile.NO_CROWN) return 0;
+			short p=c.crownProfile();
+			if(c.from()==L1 && p!=0) {
+				return packCrownProfile(c.ground(),crown,c.ground()+crownBottom(p),crownOccupied(p));
+			}
+			return c.ground()==oldGround && crown==oldTop?previous:0;
+		}
+
 		static byte[] filled(int n) {
 			byte[] b = new byte[n];
 			java.util.Arrays.fill(b, L2);
@@ -138,9 +168,13 @@ public final class DhGroundTruthApply {
 					cornerWater[k] == DhGroundTile.NO_WATER && c.water() == DhGroundSurfaceRule.NO_WATER &&
 					c.canopy() != CROWN_UNKNOWN && (cornerCanopy == null || cornerCanopy[k] != DhGroundTile.NO_CROWN)) {
 					short value = canopy(c);
-					if ((cornerCanopy == null ? DhGroundTile.NONE : cornerCanopy[k]) != value) {
-						cornerCanopy = crowns(cornerCanopy,corners.length,k,value);
-						changed = true;
+					short oldTop=cornerCanopy==null?DhGroundTile.NONE:cornerCanopy[k];
+					short oldProfile=profileAt(cornerCrownProfile,k);
+					short p=nextProfile(c,value,oldProfile,corners[k],oldTop);
+					if(oldTop!=value || oldProfile!=p) {
+						if(oldTop!=value) cornerCanopy=crowns(cornerCanopy,corners.length,k,value);
+						if(oldProfile!=p) cornerCrownProfile=profilePut(cornerCrownProfile,corners.length,k,p);
+						changed=true;
 					}
 				}
 				return;
@@ -150,11 +184,14 @@ public final class DhGroundTruthApply {
 			short water=c.water()==DhGroundSurfaceRule.NO_WATER?DhGroundTile.NO_WATER:(short)c.water();
 			short previous=cornerCanopy==null?DhGroundTile.NONE:cornerCanopy[k];
 			short next=keep?previous:canopy(c);
-			if(corners[k]==c.ground() && cornerFrom[k]==c.from() && cornerWater[k]==water && previous==next) return;
+			short oldProfile=profileAt(cornerCrownProfile,k);
+			short p=nextProfile(c,next,oldProfile,corners[k],previous);
+			if(corners[k]==c.ground() && cornerFrom[k]==c.from() && cornerWater[k]==water && previous==next && oldProfile==p) return;
 			corners[k] = (short) c.ground();
 			cornerFrom[k] = c.from();
 			cornerWater[k] = water;
 			if (previous!=next) cornerCanopy = crowns(cornerCanopy, corners.length, k, next);
+			if(oldProfile!=p) cornerCrownProfile=profilePut(cornerCrownProfile,corners.length,k,p);
 			changed = true;
 		}
 
@@ -167,8 +204,12 @@ public final class DhGroundTruthApply {
 					&& c.water()==DhGroundSurfaceRule.NO_WATER && c.canopy()!=CROWN_UNKNOWN
 					&& (heightCanopy==null || heightCanopy[k]!=DhGroundTile.NO_CROWN)) {
 					short value=canopy(c);
-					if((heightCanopy==null?DhGroundTile.NONE:heightCanopy[k])!=value) {
-						heightCanopy=crowns(heightCanopy,heights.length,k,value);
+					short oldTop=heightCanopy==null?DhGroundTile.NONE:heightCanopy[k];
+					short oldProfile=profileAt(heightCrownProfile,k);
+					short p=nextProfile(c,value,oldProfile,heights[k],oldTop);
+					if(oldTop!=value || oldProfile!=p) {
+						if(oldTop!=value) heightCanopy=crowns(heightCanopy,heights.length,k,value);
+						if(oldProfile!=p) heightCrownProfile=profilePut(heightCrownProfile,heights.length,k,p);
 						changed=true;
 					}
 				}
@@ -178,15 +219,18 @@ public final class DhGroundTruthApply {
 				&& heightCanopy!=null && heightCanopy[k]>DhGroundTile.NO_CROWN;
 			short previous=heightCanopy==null?DhGroundTile.NONE:heightCanopy[k];
 			short next=keep?previous:canopy(c);
-			if(heights[k]==c.ground() && heightFrom[k]==c.from() && previous==next) return;
+			short oldProfile=profileAt(heightCrownProfile,k);
+			short p=nextProfile(c,next,oldProfile,heights[k],previous);
+			if(heights[k]==c.ground() && heightFrom[k]==c.from() && previous==next && oldProfile==p) return;
 			heights[k] = (short) c.ground();
 			heightFrom[k] = c.from();
 			if (previous!=next) heightCanopy = crowns(heightCanopy, heights.length, k, next);
+			if(oldProfile!=p) heightCrownProfile=profilePut(heightCrownProfile,heights.length,k,p);
 			changed = true;
 		}
 
 		DhGroundTile build() {
-			return tile.withSamples(heights, corners, heightFrom, cornerFrom, cornerWater, cornerCanopy, heightCanopy);
+			return tile.withSamples(heights, corners, heightFrom, cornerFrom, cornerWater, cornerCanopy, heightCanopy,cornerCrownProfile,heightCrownProfile);
 		}
 	}
 }

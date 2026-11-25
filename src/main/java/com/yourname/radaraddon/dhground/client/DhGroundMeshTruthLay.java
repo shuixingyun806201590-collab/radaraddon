@@ -106,6 +106,7 @@ final class DhGroundMeshTruthLay {
 		return a != null && b != null && Arrays.equals(a.heights, b.heights) && Arrays.equals(a.corners, b.corners)
 			&& Arrays.equals(a.heightFrom, b.heightFrom) && Arrays.equals(a.cornerFrom, b.cornerFrom)
 			&& Arrays.equals(a.cornerWater, b.cornerWater)
-			&& Arrays.equals(a.cornerCanopy, b.cornerCanopy) && Arrays.equals(a.heightCanopy, b.heightCanopy);
+			&& Arrays.equals(a.cornerCanopy, b.cornerCanopy) && Arrays.equals(a.heightCanopy, b.heightCanopy)
+			&& Arrays.equals(a.cornerCrownProfile,b.cornerCrownProfile) && Arrays.equals(a.heightCrownProfile,b.heightCrownProfile);
 	}
 }
