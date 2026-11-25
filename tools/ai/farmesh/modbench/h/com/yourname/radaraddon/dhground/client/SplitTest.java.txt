@@ -32,9 +32,18 @@ public class SplitTest {
 		return (int) Math.round(Bench.TERRAIN.applyAsDouble(x, z)) - 1;
 	}
 
+	/**
+	 * The flags by the server's own rule (AIRC 11-25: follow the server's head): DhGroundFine.make with the edge rule
+	 * (DhGroundSplit.splitByEdges, its shore test near the sea) as DhGroundMaker makes them, its edge threshold
+	 * ADAPTIVE_EDGE_OFF 1.0 (DhGroundMaker.java:520) unless the test asks for another; -Dsplit.full=true: the full rule instead.
+	 */
+	static final boolean EDGES = !Boolean.getBoolean("split.full");
+	/** The server's edge threshold; the tests' threshold 2 (the full rule's T) maps onto it. */
+	static final double SERVER_EDGE_T = 1.0;
+
 	static DhGroundTile tile(int tier, int tx, int tz, double threshold, boolean shore) {
 		DhGroundTile t = Bench.tile(tier, tx, tz);
-		return t.withFine(DhGroundFine.make(SplitTest::ground, t, threshold, shore));
+		return t.withFine(DhGroundFine.make(SplitTest::ground, t, EDGES ? threshold * SERVER_EDGE_T / 2 : threshold, shore, EDGES));
 	}
 
 	static float[][] verts(BufferBuilder bb) {

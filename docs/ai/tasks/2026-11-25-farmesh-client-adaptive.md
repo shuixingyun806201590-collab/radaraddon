@@ -4,7 +4,7 @@
 - 来源：AIRC 派单（11-25，原排给卡顿与水色会话，负载已满转本会话）
 - 执行：Claude Opus 5.5 / 高（本会话 session_01AcTM7NcPTthpqXCgiyGoEq）
 - 审查：AIRC（session_01AcTM7RwTmU4xiUJQxVQZV1）
-- 基线：`feat/farmesh-unified-composite@7b931e4b`，已合候选 `b6a0f6dad` 与服务端 `feat/farmesh-srv-throughput@db8880902`｜分支 `feat/farmesh-client-adaptive`
+- 基线：`feat/farmesh-unified-composite@7b931e4b`，已合候选 `b6a0f6dad` 与服务端 `feat/farmesh-srv-throughput@32f28de68`（边规则+岸线判据）｜分支 `feat/farmesh-client-adaptive`
 - 部署：本卡不部署，不开 PR
 - 相关会话：服务端出片 session_01AcTM7RK1HCgM1513LXwKSx（片格式 v8、DhGroundSplit/DhGroundFine）；卡顿与水色 session_01AcTM7PC9UbiSKdzuscoaGb（到达预算、L1 接入）
 - 不许碰：服务端类（DhGroundServer/Maker/Truth*/Fine/Split/Tile/TilesPacket/Network）、Registry ID、NBT、SavedData、vs2 下哈希锁定类
@@ -47,7 +47,7 @@
 11. 自适应顶点都落在样本位置且取该位置应画的值 → 偏离 0 → `SplitTest` A：7452/9070 顶点，0/0。
 12. 共享边无 T 形顶点、无缝（邻片齐全、缺一片、降级不一致三种） → 双值 0、单侧绘制 0、掩码不一致 0 → `SplitTest` B/D/E。
 13. 格覆盖完整 → 三角面积合计=格面积 → `SplitTest` C：异常 0。
-14. 随机 1e5 条共享格边两侧逐位一致 → 中点有无/取值/掩码位全同 → `SplitTest` H：92328 条（1e5 抽样落在网格内的），三项均 0。
+14. （以下 11–16 的旗标来源为服务端现行规则：`DhGroundFine.make(..., edges=true)` 即 `DhGroundSplit.splitByEdges` 加岸线判据，阈值 `ADAPTIVE_EDGE_OFF`=1.0；`-Dsplit.full=true` 用全规则复跑同样全过）随机 1e5 条共享格边两侧逐位一致 → 中点有无/取值/掩码位全同 → `SplitTest` H：92328 条（1e5 抽样落在网格内的），三项均 0。
 15. 未分裂格保持 v7 表面 → 扇形中心=对角中点或自身格心 → `SplitTest` I：1536 个中心，偏离 0。
 16. 分裂格形变起点/终点 → 同第 3 条 → `SplitTest` F：1684–2068 点，0.0000/0.00000。
 17. 回归：无形变、无细样本时顶点字节与基线逐位相同 → `BuildDump` 对 7b931e4b 的输出 diff 为空（5 档 × 平/滑 × 有/无带，16.7 MB）。
@@ -77,7 +77,7 @@
 
 ## 7 风险与未知
 - **过渡带缺口（首版已知，AIRC 已接受）**：修正落在 t+1 档且该处在 t 档过渡带内时，t 档带内顶点首版不形变（L0 只在已加载区内，带在 250 m 外，影响小）。L1 接线前必须补。
-- 自适应代价只有容器单线程数字（4 核、无 GPU、时间抖动大）；上传与帧时需台架 D。分裂比例 31%（服务端实测真地形）下的顶点数为估计区间 956–2059 之间，未实测该比例。
+- 自适应代价只有容器单线程数字（4 核、无 GPU、时间抖动大）；上传与帧时需台架 D。边规则下 t0 每片：3% 分裂 858 顶点（×1.09）、23% 分裂 1280（×1.65，构建 67→89 µs）、74% 分裂 1953（×2.52）。服务端真地形 31% 那一点未在客户端实测，按此插值约 1400 顶点。
 - `DhGroundMesh` 未经真实编译，`loadedBox()` 用 `mc.options.getEffectiveRenderDistance()`，与服务端实际已加载半径可能不同（偏小则盒外按正常形变，不影响接缝）。
 - 降级级别不同的相邻片，邻片到达后需重建一次（服务端滞回 10 s）；客户端已按"只信每片自身旗标"处理，实机未验。
 - 多玩家、专用服、光影下均未验。
