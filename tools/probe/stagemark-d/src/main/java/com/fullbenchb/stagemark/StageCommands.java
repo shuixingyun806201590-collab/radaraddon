@@ -34,6 +34,12 @@ public final class StageCommands {
 				c.getSource().sendSuccess(() -> Component.literal("[stagemark] veil dump armed: " + VeilDump.tag), false);
 				return 1;
 			})))
+			.then(Commands.literal("glstate").then(Commands.argument("tag", com.mojang.brigadier.arguments.StringArgumentType.word()).then(Commands.argument("frames", IntegerArgumentType.integer(1, 20)).executes(c -> {
+				GlStateDump.tag = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "tag");
+				GlStateDump.frames = IntegerArgumentType.getInteger(c, "frames");
+				c.getSource().sendSuccess(() -> Component.literal("[stagemark] glstate armed: " + GlStateDump.tag), false);
+				return 1;
+			}))))
 			.then(Commands.literal("apfield").then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word()).then(Commands.argument("v", IntegerArgumentType.integer(0, 1)).executes(c -> {
 				String n = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "name");
 				int v = IntegerArgumentType.getInteger(c, "v");

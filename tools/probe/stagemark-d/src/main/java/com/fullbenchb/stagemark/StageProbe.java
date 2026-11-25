@@ -47,6 +47,7 @@ public final class StageProbe {
 			KHRDebug.glDebugMessageInsert(KHRDebug.GL_DEBUG_SOURCE_APPLICATION, KHRDebug.GL_DEBUG_TYPE_MARKER, 0x5300, KHRDebug.GL_DEBUG_SEVERITY_NOTIFICATION, m);
 		}
 		VeilDump.at(stage, prio);
+		GlStateDump.at(stage, prio);
 		if (frames <= 0) return;
 		try {
 			sample(stage, prio);
