@@ -1760,6 +1760,13 @@ public final class DhGroundMeshAfterPack {
 			// V4f: a separate, one-way land residual field. Water/land reference
 			// fields never share samples. Pack and DH vegetation are only inferred
 			// from geometry and opacity; no claim of a material ID.
+			// Land depth samples must not interpolate across silhouettes or use
+			// the pack's texture filtering state. Leave legacy water helpers alone.
+			float landDepthPixel(sampler2D depthTex,vec2 p) {
+			    ivec2 sz=textureSize(depthTex,0);
+			    if(any(lessThanEqual(sz,ivec2(0)))) return 1.0;
+			    return texelFetch(depthTex,clamp(ivec2(p*vec2(sz)),ivec2(0),sz-ivec2(1)),0).r;
+			}
 			float landHeight(vec2 p, float z) {
 			    return V6CameraHeight + z * rayLength(p) * sin(elevation(p));
 			}
@@ -1775,7 +1782,7 @@ public final class DhGroundMeshAfterPack {
 			    // as an elevated land colour reference.
 			    int own=owner(p);
 			    if(own==0 || (own==1 && meshWater(p))) return 0.0;
-			    float front = texture(Scene,p).r;
+			    float front = landDepthPixel(Scene,p);
 			    float back = 1.0;
 			    vec2 planes;
 			    bool paired;
@@ -1783,16 +1790,17 @@ public final class DhGroundMeshAfterPack {
 			        if (front < EdgeFar) return 0.0;
 			        planes = DepthPlanes.xy;
 			        paired = HasSceneOpaque != 0;
-			        if (paired) back = texture(SceneOpaque,p).r;
+			        if (paired) back = landDepthPixel(SceneOpaque,p);
 			    } else {
-			        if (!dhAt(p)) return 0.0;
-			        front = texture(Dh,p).r;
+			        if (HasDh==0) return 0.0;
+			        front = landDepthPixel(Dh,p);
+			        if(!(front>=0.0 && front<0.99999)) return 0.0;
 			        planes = DepthPlanes.zw;
 			        paired = HasDhOpaque != 0;
-			        if (paired) back = texture(DhOpaque,p).r;
+			        if (paired) back = landDepthPixel(DhOpaque,p);
 			    }
 			    float z = axialDepth(front,planes);
-			    if (!(z > 0.0)) return 0.0;
+			    if (!(z > 0.0) || isnan(z) || isinf(z)) return 0.0;
 			    float h = landHeight(p,z);
 			    // Strictly elevated for unpaired data; do not treat a sea
 			    // plane or nearby transparent water as a land reference.
@@ -1855,7 +1863,7 @@ public final class DhGroundMeshAfterPack {
 			    return chroma+vec3(clamp(y,-0.12,0.10));
 			}
 			float landReceiver(vec2 p,float z);
-			void addLandReference(vec2 p,float z,vec3 m,vec2 q,float radial,inout vec3 sum,inout float wsum,inout float support) {
+			void addLandReference(vec2 p,float z,vec3 m,vec2 q,float radial,inout vec3 sum,inout float wsum,inout float support,inout float energy) {
 			    float evidence;
 			    float zb=opaqueLandDepth(q,evidence);
 			    float w=radial*evidence*landAgreement(p,z,q,zb);
@@ -1882,7 +1890,9 @@ public final class DhGroundMeshAfterPack {
 			    }
 			    w*=1.0-smoothstep(0.30,0.70,length(b-localMesh));
 			    if (w<=0.0001) return;
-			    sum+=landResidual(localMesh,b)*w;
+			    vec3 d=landResidual(localMesh,b);
+			    sum+=d*w;
+			    energy+=dot(d,d)*w;
 			    wsum+=w;
 			    support=max(support,w);
 			}
@@ -1901,10 +1911,10 @@ public final class DhGroundMeshAfterPack {
 			    if(receiver<=0.0) return vec4(0.0);
 			    vec3 raw=clamp(meshShown(p,elevation(p)),0.0,1.0);
 			    vec3 m=mix(raw,landBase(p,raw,z),receiver);
-			    vec3 sum=vec3(0.0); float wsum=0.0,support=0.0;
+			    vec3 sum=vec3(0.0); float wsum=0.0,support=0.0,energy=0.0;
 			    // Same-ray evidence is preferred; screen neighbours help where
 			    // there is no overlap. Fixed, bounded stencil, no dynamic loop.
-			    addLandReference(p,z,m,p,1.0,sum,wsum,support);
+			    addLandReference(p,z,m,p,1.0,sum,wsum,support,energy);
 			    vec2 px=1.0/vec2(textureSize(Scene,0));
 			    float reach=clamp(EdgeReach*float(textureSize(Scene,0).y),8.0,48.0);
 			    // With reliable same-ray evidence there is no need for a ring
@@ -1913,15 +1923,20 @@ public final class DhGroundMeshAfterPack {
 			    if(ringWeight>0.0) for (int k=0;k<8;k++) {
 			        float angle=float(k)*0.7853981634;
 			        vec2 dir=vec2(cos(angle),sin(angle));
-			        addLandReference(p,z,m,p+dir*px*min(8.0,reach),0.65*ringWeight,sum,wsum,support);
+			        addLandReference(p,z,m,p+dir*px*min(8.0,reach),0.65*ringWeight,sum,wsum,support,energy);
 			        float outer=0.25*ringWeight*smoothstep(8.0,16.0,reach);
-			        if(outer>0.0001) addLandReference(p,z,m,p+dir*px*reach,outer,sum,wsum,support);
+			        if(outer>0.0001) addLandReference(p,z,m,p+dir*px*reach,outer,sum,wsum,support,energy);
 			    }
 			    if (wsum<=0.0001) return vec4(0.0);
 			    // Shrink unreliable/isolated matches towards zero. Premultiply
 			    // before storage; empty cells remain exact zero.
-			    float confidence=smoothstep(0.18,1.0,wsum)*support*receiver;
-			    return vec4((sum/wsum)*confidence,confidence);
+			    vec3 mean=sum/wsum;
+			    // Weighted RMS disagreement. A mixed mountain/shadow/forest
+			    // stencil is not evidence of a single atmosphere transfer.
+			    float variance=max(0.0,energy/wsum-dot(mean,mean));
+			    float consensus=1.0-smoothstep(0.035,0.16,sqrt(variance));
+			    float confidence=smoothstep(0.18,1.0,wsum)*support*receiver*consensus;
+			    return vec4(mean*confidence,confidence);
 			}
 			vec3 applyLand(vec2 p, vec3 original, out float confidence) {
 			    confidence=0.0;
