@@ -1,0 +1,59 @@
+# FM-COMP 远景网格统一深度合成（地面遍 G + 水面遍 W）
+
+- 状态：进行中（首版已接线，配置默认关；未编译整包、未运行）
+- 来源：门槛卡 `2026-11-24-farmesh-release-gate` V4/V6/V7、执行卡 `2026-11-25-farmesh2-execution`「兜底：统一深度合成」；AIRC 设计 v1 11-25 批准
+- 执行：统一深度合成会话（session_01AcTM7Ncg5XZxvMLJZWFRax）；审查：AIRC（session_01AcTM7RwTmU4xiUJQxVQZV1）
+- 准入：推 GitHub；整包编译与运行交台架会话（容器无 MC 依赖）
+- 基线：`feat/farmesh-after-freeze@6031e333` + 合入 `feat/farmesh-client-stutter-water@e58b98616`｜分支：`feat/farmesh-unified-composite`
+- 部署：本卡不部署，不开 PR
+- 不许碰：vs2/ 哈希锁定类、Registry/NBT/SavedData、协议；天空/霾带取值（DhGroundMeshSky 的 BAND/HAZE、sunNow、sunsetGlow、V8 glow）归原实现会话；水面/海床着色、far_water.glsl、waterdiag 归水色会话
+
+## 1 目标
+网格不再是 AFTER_SKY 画完即清深度的背景：地面（含海床）在原版实心+cutout 与 DH 之后画，水面在原版半透明之后画，逐像素只在「网格比原版与 DH 都近 bias 以上」处保留。去掉：网格海面上的 DH/原版地底侧墙、原版水下透出网格水面（水色两遍、十字格线、已加载区外缘浅色水带）。
+
+## 2 已证事实（读码，除注明外）
+- 旧流程：`DhGroundMesh.render` AFTER_SKY 画 tiers→hazeBand→云→`RenderSystem.clear(DEPTH)`；AFTER_SOLID_BLOCKS `dhPass` 用 `FarVanillaSquare` 方阵+DH 深度再画一遍（98a90b9e7、241e58a48）。方阵判定违反设计约束 5，新路径不用。
+- DH 2.4.5-b 注入（原实现会话 javap）：solid HEAD `renderLods`（含 transparency=FAKE 的水）、cutout HEAD `renderFadeOpaque`、translucent HEAD 仅光影延迟。故 AFTER_CUTOUT_BLOCKS 时 DH 不透明与淡入都已画完（读码，待台架B 抓帧）。
+- 光影路径 `DhGroundMeshAfterPack`：AFTER_WEATHER 拷主深度、AFTER_LEVEL 合成，只在场景深度与 DH 深度都为 1 处放网格（`FSH` 第 673–675 行）。
+- V7 蓝白纱：冻结版即有，只在 meshWithShaders=after 且网格开时出现（模块台架，原实现会话）。根因未知，见 §7。
+
+## 3 设计（已实现部分标 ✔）
+- ✔ `shaders/include/far_cover.glsl`：唯一判定。`farSceneZ`（原版/DH 深度按各自平面线性化取 min，空=1e30）、`farTopFace`（4 邻深度重建法线，深度跳变 >2% 视为顶面）、`farLimitZ` = 场景距离 − max(floor, rel·d)（顶面开关开时再取顶面 bias）。
+- ✔ 深度预填（prime）：`DhGroundComposite.prime` 全屏一遍把 `farLimitZ` 按网格投影写进自有深度（GL_LESS；W 保留 G 的网格深度）。之后网格、霾带、远云都只靠普通深度测试——光影/无光影可共用同一判定（光影路径接入待做）。
+- ✔ AFTER_SKY：照旧算 uniform、画雾盘/tint/天空带；`DhGroundComposite.decide` 一次定本帧走新/旧路；新路则不画 tiers/hazeBand/云、不清深度，只记下视图/投影/参数。
+- ✔ G（AFTER_CUTOUT_BLOCKS）：bind(清自有深度)→prime(主深度+DH)→`FarPass=1` 画 tiers（片元丢水面）。
+- ✔ W（AFTER_TRANSLUCENT_BLOCKS）：bind(保留深度)→prime(主深度，Fabulous 用 translucentTarget 深度)→`FarPass=2` 画 tiers（只水面）→hazeBand→远云。
+- ✔ FBO：主颜色纹理 + 自有 DEPTH24 渲染缓冲；主深度/DH 深度只采样。前后 `DhGroundGlState.save/restore/syncCaches`（GlStateManager 纹理/混合/深度函数缓存同步），prime 后 `shader.clear()` 让 ShaderInstance 程序缓存失效。
+- ✔ 计时：CPU 进 `DhGroundFrameClock.COMP_G/COMP_W`；GPU `glQueryCounter` 时间戳 4 帧环，可用才读。
+- ✔ 回退（status 写原因，`/radar_farmesh composite force <none|off|fabulous|fbo|depth|shader|failed>` 强制）：配置关/着色器或 prime 程序失败/主深度纹理无/FBO 不完整/Fabulous 无 translucentTarget → 整帧旧路径；遍中途异常 → 本帧余下无网格、后 40 帧旧路径。
+- ✔ 调参命令：`composite bias <floor> <rel>`、`composite topface <bool>`、`composite topbias <floor> <rel>`；配置 `meshComposite`（默认 false，台架验证后改默认）。
+- 待做：AfterPack 改用 prime（替换「场景==1」）；V7 定位后修；FarWaterOwner 调试视图接口（水色会话着色）。
+- 明确不做：降距离/降画质/关 DH/加雾；改协议。
+
+## 4 验收（不许删改）
+- 修前：整机台架复现用户构型（dhsparse × 无光影/BSL × 网格关/开 四态；斜视越界浅色水带、十字格线、边墙），有修前截图与数值。
+- V4/V6：DH 与原版边墙在网格地表/海面以下不可见；DH 高于网格部分保留；关网格（及 meshComposite=false）画面与未装本功能一致。
+- V3/水：同一像素水面只一个着色责任方（水色会话 water owner 视图证明）；越界斜视有海床，无浅色带、无十字格线。
+- V7：BSL+网格开，近处真实区块无任何覆层（先定位根因）。
+- V8：hazeBand/云挪动后朝落日逐像素对比冻结版 @777191339 不退步；夜晚无白带、正午无白带。
+- bias：岸线被吃 vs 顶面花斑两头逐场景截图；topface 关/开并排图与像素统计；山区如实截图（山脊 C3 p95 8.9）。
+- 回退：每条强制触发后画面=旧路径，status 显示原因；无混合帧。
+- 性能：G/W 的 CPU 进 status；GPU 计时异步；不引入周期性卡顿。
+- 稳定：进出世界/切维度/开关网格各 20 次无泄漏（`releases` 计数）无 GL 错误。
+
+## 5 自检
+- [x] 已推送（提交号见交接消息）
+- [x] 模块级：`DhGroundComposite`/`DhGroundGlState` 对 LWJGL 3.3.1 + 替身类 javac 通过；`DhGroundMesh`/`DhGroundFrameClock` 仅语法解析通过（无 MC 依赖）
+- [x] glslang：far_mesh.fsh、prime（far_cover + main）通过
+- [ ] 整包 compileJava / reobfJar（台架）
+- [ ] 运行：全部待台架
+
+## 6 台架请求（已发台架B session_01AcTM7QjcLsJSFaMuJHsBPg）
+A 各 RenderLevelStage 主深度/DH 深度内容、DH 水是否在 DH 深度、DH 是否写主深度；VS 船体、Flywheel、本模组热成像/遮罩/AIRC 干舱遮罩所在阶段；Embeddium 下 AFTER_CUTOUT_BLOCKS / AFTER_TRANSLUCENT_BLOCKS 是否照常触发。B 修前四态与 V8 基准。C V7 定位（见 §7）。
+
+## 7 未证与残余
+- V7 假设（未证实）：纱的半透明形态与 AfterPack blend 模式 `mix(c,pic,cloud)` 吻合；网格盖住相机下方 BSL 体积云——都指向 AFTER_WEATHER 拷到的深度不含地形（Iris 自有 depthtex 或 D24S8→D32F 拷贝失败）。鉴别：meshShaderDiag 三比例、拷贝后 glGetError、附件格式与 depthtex0 id、cover/horizon/blend 三张。
+- 实体/方块实体在 G 之后画且只测主深度：网格若在其前会被它们盖住（几何上罕见，台架看）。
+- 遍中途失败的那一帧网格缺失（AFTER_SKY 已不画，无法回补），已报 AIRC 判定。
+- 光影路径：真实水下海床插不到光影包水下（合成在包之后），写进 status。
+- edgeW（着色权重）仍用 FarVanillaSquare，归远景主线；交界处须为 0。

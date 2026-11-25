@@ -27,6 +27,11 @@ uniform vec4 FarLight;
 // planes; w how much farther (relative) DH's fragment must be. Kept only where no vanilla block is (McDepth 1) and DH drew
 // something (DhDepth under 1) farther off than this surface: DH's walls under our ground covered
 uniform vec4 FarDh;
+// (unified composite, feat/farmesh-unified-composite: 0 the old single pass after the sky (and its FarDh cover pass); 1 the
+// ground pass after vanilla's cutout layer (the ground and the sea bed, the water's face left out); 2 the water pass after
+// vanilla's translucent layer (the water's face alone). What is kept over the scene is decided before, per pixel, by the depth
+// prime into our own depth (far_cover.glsl, DhGroundComposite): here only the plain depth test)
+uniform float FarPass;
 uniform sampler2D DhDepth;
 uniform sampler2D McDepth;
 // (the cover pass, vanilla: x the loaded square's half side (blocks, 0 none), yz its middle against the camera; vanilla's near and far planes)
@@ -70,6 +75,9 @@ float cloudValue(vec2 p) {
     return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 void main() {
+    // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)
+    bool water = vertexColor.a < 0.5;
+    if (FarPass > 0.5 && (FarPass < 1.5) == water) discard;
     if (FarDh.x > 0.5) {
         // the cover pass: kept only over what lies farther than our surface, where it should not show: vanilla's loaded
         // square's edge walls (only from outside the square: inside it vanilla's own ground is the truth), and DH's sections
@@ -92,8 +100,6 @@ void main() {
         }
         if (!cover) discard;
     }
-    // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)
-    bool water = vertexColor.a < 0.5;
     float band = water ? vertexColor.a * 2.0 : (vertexColor.a - 0.5) * 2.0;
     // (seamless LOD 3: a tile just come shows the coarser look first, over into its own)
     band = max(band, 1.0 - fadeV);

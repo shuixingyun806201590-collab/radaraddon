@@ -1,29 +1,40 @@
 // FAR-MESH unified depth composite (feat/farmesh-unified-composite): the one decision "is the mesh's fragment to be kept over
-// what the scene has here", shared by the plain passes (far_mesh, FarPass 1 ground / 2 water) and the shader-pack composite
-// (DhGroundMeshAfterPack, the same source put in front of its program). Per pixel only: no square about the camera, no
-// "chunk data has come"; an empty scene (depth 1 in both) always keeps the mesh.
+// what the scene has here". Used by the depth-prime pass (DhGroundComposite: a full-screen pass writing, per pixel, the
+// nearest distance the mesh may be drawn at into the mesh's own depth buffer, in the mesh's own projection) before the
+// ground pass, before the water pass, and before the shader-pack path's mesh; everything of ours drawn after it (the mesh,
+// the haze band, the far clouds) is then kept by the plain depth test against it. Per pixel only: no square about the
+// camera, no "chunk data has come"; an empty scene (depth 1 in both) leaves the pixel at the far plane: the mesh kept.
 //
-// Depths compared as eye-space distance along the view axis (blocks, positive): the mesh's from its own view position, the
-// scene's from its depth textures by their own planes (vanilla: this frame's projection; Distant Horizons: its near / far).
+// Depths compared as eye-space distance along the view axis (blocks, positive): the scene's from its depth textures by their
+// own planes (vanilla: this frame's projection; Distant Horizons: its near / far).
 //
 // FarScene: x, y vanilla's near and far planes; z, w Distant Horizons' (z 0: no DH depth this frame).
 // FarBias:  x the floor (blocks), y relative to the distance (0.002 = 0.2 %); z, w the same for a scene fragment on a level top
 //           face (top-face bias, off while z is 0). The mesh is kept only where it lies nearer than the scene by more than this.
-// FarProj:  x, y the projection's [0][0] and [1][1] (eye position from depth for the top-face test); z, w unused.
-// FarUp:    the world's up in eye space (xyz); w unused.
+// FarProj:  x, y the scene projection's [0][0] and [1][1] (eye position from depth, for the top-face test); z, w the mesh
+//           projection's near and far (the depth written).
+// FarUp:    the world's up in eye space.
 
 float farLinear(float d, float n, float f) {
     return 2.0 * n * f / ((f + n) - (2.0 * d - 1.0) * (f - n));
 }
 
-// eye-space distance of the scene at pixel p (integer coordinates), vanilla and DH both; 1e30 where neither drew
+// window depth [0, 1] of eye distance z in a perspective projection with planes n, f (the inverse of farLinear)
+float farDepthFor(float z, float n, float f) {
+    float ndc = (f + n) / (f - n) - 2.0 * f * n / ((f - n) * z);
+    return clamp(ndc * 0.5 + 0.5, 0.0, 1.0);
+}
+
+// eye-space distance of the scene at pixel p (integer coordinates of the vanilla depth texture), vanilla and DH both; 1e30
+// where neither drew
 float farSceneZ(sampler2D mc, sampler2D dh, ivec2 p, vec4 scene) {
     float z = 1e30;
-    float vd = texelFetch(mc, clamp(p, ivec2(0), textureSize(mc, 0) - 1), 0).r;
+    ivec2 ms = textureSize(mc, 0);
+    float vd = texelFetch(mc, clamp(p, ivec2(0), ms - 1), 0).r;
     if (vd < 1.0) z = farLinear(vd, scene.x, scene.y);
     if (scene.z > 0.0) {
         ivec2 ds = textureSize(dh, 0);
-        float dd = texelFetch(dh, clamp(p * ds / textureSize(mc, 0), ivec2(0), ds - 1), 0).r;
+        float dd = texelFetch(dh, clamp(p * ds / ms, ivec2(0), ds - 1), 0).r;
         if (dd < 1.0) z = min(z, farLinear(dd, scene.z, scene.w));
     }
     return z;
@@ -36,7 +47,7 @@ vec3 farEyePos(ivec2 p, vec2 vp, float z, vec4 proj) {
 }
 
 // the scene's fragment at p is on a level top face (its normal near the world's up). Across a depth step (leaf edge, a ship's
-// side, the loaded edge's wall top) the nearer-agreeing neighbour of each axis is taken; where both neighbours of an axis step
+// side, the loaded edge's wall top) the nearer-agreeing neighbour of each axis is taken; where on an axis both neighbours step
 // away by more than 2 % the face is not known and taken as a top face (the larger bias: the mesh not drawn over it)
 bool farTopFace(sampler2D mc, sampler2D dh, ivec2 p, float z, vec4 scene, vec4 proj, vec3 up) {
     vec2 vp = vec2(textureSize(mc, 0));
@@ -53,12 +64,12 @@ bool farTopFace(sampler2D mc, sampler2D dh, ivec2 p, float z, vec4 scene, vec4 p
     return abs(dot(n, up)) > 0.7;
 }
 
-// keep the mesh's fragment at distance meshZ over the scene at p
-bool farKeep(sampler2D mc, sampler2D dh, ivec2 p, float meshZ, vec4 scene, vec4 bias, vec4 proj, vec3 up) {
+// the nearest eye distance the mesh may be kept at, at p: the scene's less the bias (by the scene's distance: the mesh's own
+// differs from it by under the bias, so b(sceneZ) and b(meshZ) differ by under 0.2 % of 0.2 %); 1e30: no scene, all kept
+float farLimitZ(sampler2D mc, sampler2D dh, ivec2 p, vec4 scene, vec4 bias, vec4 proj, vec3 up) {
     float sz = farSceneZ(mc, dh, p, scene);
-    if (sz >= 1e29) return true;
-    float b = max(bias.x, bias.y * meshZ);
-    if (meshZ + b >= sz) return false;
-    if (bias.z > 0.0 && farTopFace(mc, dh, p, sz, scene, proj, up)) b = max(bias.z, bias.w * meshZ);
-    return meshZ + b < sz;
+    if (sz >= 1e29) return 1e30;
+    float b = max(bias.x, bias.y * sz);
+    if (bias.z > 0.0 && farTopFace(mc, dh, p, sz, scene, proj, up)) b = max(b, max(bias.z, bias.w * sz));
+    return sz - b;
 }

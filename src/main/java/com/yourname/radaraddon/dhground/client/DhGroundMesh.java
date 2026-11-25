@@ -211,6 +211,10 @@ public final class DhGroundMesh {
 		boolean now = DhGroundConfig.mesh() && shaderPack() && !DhGroundConfig.meshWithShaders();
 		// (②B: not drawn after a pack now: its frame buffer and textures let go; Fable 11-24)
 		if (!(DhGroundConfig.mesh() && DhGroundConfig.meshWithShaders() && shaderPack())) DhGroundMeshAfterPack.release();
+		// (unified composite: its frame buffer, prime program and queries let go when not drawn: the mesh off, the composite off,
+		// a pack in use, no world or one without open ground (leaving, another dimension); each enter / leave counted, S1)
+		ClientLevel cl = Minecraft.getInstance().level;
+		if (!(DhGroundConfig.mesh() && DhGroundConfig.meshComposite() && !shaderPack() && cl != null && groundWorld(cl))) DhGroundComposite.release();
 		if (now && !fellBack) {
 			fellBack = true;
 			forget();
@@ -570,6 +574,8 @@ public final class DhGroundMesh {
 	private static void render(RenderLevelStageEvent e) {
 		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
 			frames++;
+			compFrame = false;
+			DhGroundComposite.frameStart();
 			com.yourname.radaraddon.dhground.DhGroundMeshMath.curved = DhGroundConfig.meshCornerCurve();
 		}
 		// (②B: with a shader pack and meshWithShaders = after, the scene's depth is kept at AFTER_WEATHER and the mesh drawn at
@@ -591,6 +597,15 @@ public final class DhGroundMesh {
 		}
 		else if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS) {
 			dhPass(e);
+			return;
+		}
+		// (unified composite: the ground pass after vanilla's cutout layer, the water pass after its translucent one; DhGroundComposite)
+		else if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) {
+			compositePass(e, false);
+			return;
+		}
+		else if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+			compositePass(e, true);
 			return;
 		}
 		else if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
@@ -781,6 +796,28 @@ public final class DhGroundMesh {
 		Matrix4f proj = new Matrix4f(camProj);
 		proj.m22((far + near) / (near - far));
 		proj.m32(2 * far * near / (near - far));
+		// (unified composite: decided once a frame here; the tiers, the haze band and the far clouds then drawn in the two passes
+		// after vanilla's layers, against the scene's depth per pixel; nothing of the mesh here and no depth cleared)
+		compFrame = !afterPack && DhGroundComposite.decide(true, true) == DhGroundComposite.NONE;
+		if (compFrame) {
+			COMP_VIEW.set(camView);
+			COMP_PROJ.set(proj);
+			compCam = cam;
+			compNear = near;
+			compFar = far;
+			compDip = bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet));
+			compReach = reach;
+			compCurve = bend / (2 * planet);
+			compArt = art;
+			compHazeL = hazeL;
+			compTime = (level.getGameTime() + e.getPartialTick()) / 20.0;
+			compRain = level.getRainLevel(e.getPartialTick());
+			System.arraycopy(fog, 0, COMP_FOG, 0, Math.min(fog.length, COMP_FOG.length));
+			dhFrame = false;
+			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+			RenderSystem.setShaderTexture(2, wasTex2);
+			return;
+		}
 		RenderSystem.enableDepthTest();
 		RenderSystem.depthMask(true);
 		int drawn = drawTiers(shader, camView, proj, cam, afterPack);
@@ -880,6 +917,87 @@ public final class DhGroundMesh {
 			DhGroundMeshDh.end();
 			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
 		}
+	}
+
+	/** Unified composite: this frame goes the two-pass way; what AFTER_SKY worked out for the passes. */
+	private static boolean compFrame, compArt;
+	private static final Matrix4f COMP_VIEW = new Matrix4f(), COMP_PROJ = new Matrix4f();
+	private static final float[] COMP_FOG = new float[4];
+	private static Vec3 compCam;
+	private static float compNear, compFar, compHazeL, compRain;
+	private static double compDip, compReach, compCurve, compTime;
+	private static final DhGroundGlState COMP_STATE = new DhGroundGlState();
+	private static final org.joml.Vector3f COMP_UP = new org.joml.Vector3f();
+
+	/**
+	 * Unified composite, pass G (water false, after vanilla's cutout layer: the ground and the sea bed) or W (after its
+	 * translucent layer: the water's face, then the haze band and the far clouds). Into our frame buffer (the main colour, our
+	 * depth): first the depth prime (the scene's depth, vanilla's and DH's, less the bias, DhGroundComposite.prime), then the
+	 * mesh by the plain depth test. The main depth only sampled. Any failure: the rest of the frame without the mesh, then legacy.
+	 */
+	private static void compositePass(RenderLevelStageEvent e, boolean water) {
+		if (!compFrame || !DhGroundComposite.composite()) return;
+		ShaderInstance shader = DhGroundMeshShader.get();
+		if (shader == null || compCam == null) {
+			DhGroundComposite.failed(water ? "water pass (no shader)" : "ground pass (no shader)");
+			return;
+		}
+		long t0 = System.nanoTime();
+		int pass = water ? DhGroundComposite.PASS_W : DhGroundComposite.PASS_G;
+		Minecraft mc = Minecraft.getInstance();
+		// (the scene's depth: the main target's; with Fabulous at W the translucent target's, which has vanilla's water in it)
+		int sceneDepth = mc.getMainRenderTarget().getDepthTextureId();
+		if (water && DhGroundComposite.fabulousWater) {
+			com.mojang.blaze3d.pipeline.RenderTarget tt = mc.levelRenderer.getTranslucentTarget();
+			if (tt != null && tt.getDepthTextureId() > 0) sceneDepth = tt.getDepthTextureId();
+			else DhGroundComposite.fabulousNoTarget++;
+		}
+		boolean dh = DhGroundMeshDh.ready(e.getPartialTick());
+		Matrix4f vp = e.getProjectionMatrix();
+		float m22 = vp.m22(), m32 = vp.m32();
+		COMP_VIEW.transformDirection(COMP_UP.set(0, 1, 0));
+		boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasBlend = GL11.glIsEnabled(GL11.GL_BLEND), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+		int wasTex1 = RenderSystem.getShaderTexture(1), wasTex2 = RenderSystem.getShaderTexture(2);
+		COMP_STATE.save();
+		boolean ok = false;
+		try {
+			DhGroundComposite.gpuBegin(pass);
+			DhGroundComposite.bind(!water);
+			DhGroundComposite.prime(sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), vp.m00(), vp.m11(), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far, compNear, compFar, COMP_UP.x, COMP_UP.y, COMP_UP.z);
+			// (the prime's program and textures were bound past the game's caches: those told to bind afresh)
+			shader.clear();
+			VertexBuffer.unbind();
+			RenderSystem.disableCull();
+			RenderSystem.disableBlend();
+			RenderSystem.enableDepthTest();
+			RenderSystem.depthFunc(GL11.GL_LEQUAL);
+			RenderSystem.depthMask(true);
+			shader.safeGetUniform("FarPass").set(water ? 2f : 1f);
+			shader.safeGetUniform("FarDh").set(0f, 0f, 0f, 0f);
+			drawTiers(shader, COMP_VIEW, COMP_PROJ, compCam, false);
+			VertexBuffer.unbind();
+			shader.safeGetUniform("FarPass").set(0f);
+			if (water && compArt) {
+				// (the band over the mesh's far edge and the far clouds: our depth has the scene's in it now, so a nearer hill of
+				// vanilla's or DH's stands in front of them as one of ours does)
+				DhGroundMeshSky.hazeBand(COMP_VIEW, COMP_PROJ, compDip, BAND, BAND_BASE, sunSideX, compReach * 0.5);
+				if (DhGroundConfig.meshClouds()) DhGroundMeshClouds.draw(COMP_VIEW, COMP_PROJ, compCam.x, compCam.y, compCam.z, DhGroundConfig.meshCloudY(), compCurve, compReach, COMP_FOG, HAZE, compHazeL, compTime, compRain);
+			}
+			DhGroundComposite.gpuEnd(pass);
+			ok = true;
+		} catch (RuntimeException ex) {
+			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH composite: {} pass threw {}", water ? "water" : "ground", ex.toString());
+		} finally {
+			shader.safeGetUniform("FarPass").set(0f);
+			COMP_STATE.restore();
+			COMP_STATE.syncCaches();
+			RenderSystem.setShaderTexture(2, wasTex2);
+			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+			long ns = System.nanoTime() - t0;
+			DhGroundComposite.cpu(pass, ns);
+			DhGroundFrameClock.sub(water ? DhGroundFrameClock.COMP_W : DhGroundFrameClock.COMP_G, ns);
+		}
+		if (!ok) DhGroundComposite.failed(water ? "water pass" : "ground pass");
 	}
 
 	private static void restoreAfterDraw(int wasTex1, boolean wasCull, boolean wasBlend, boolean wasDepthTest, boolean wasMask) {
@@ -1427,6 +1545,31 @@ public final class DhGroundMesh {
 				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH waterdiag " + waterDiag + " (0 off; 1 the mesh's water magenta; 2 the mesh's water left out; 3 the mesh's water black; 4 the mesh's sea bed cyan; 5 the mesh's sea bed left out)"), false);
 				return 1;
 			})))
+			// (unified composite: force a legacy reason for its test (none: lift it); the top-face bias on / off; the bias)
+			.then(Commands.literal("composite")
+				.then(Commands.literal("force").then(Commands.argument("reason", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c -> {
+					String r = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "reason");
+					boolean known = DhGroundComposite.force(r);
+					c.getSource().sendSuccess(() -> Component.literal(known ? "[DhGround] FAR-MESH composite forced: " + r : "[DhGround] FAR-MESH composite: no such reason (" + String.join(", ", DhGroundComposite.FORCE_NAMES) + ")"), false);
+					return known ? 1 : 0;
+				})))
+				.then(Commands.literal("topface").then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> {
+					DhGroundComposite.topFace = com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "on");
+					c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH composite top-face bias " + (DhGroundComposite.topFace ? "on" : "off")), false);
+					return 1;
+				})))
+				.then(Commands.literal("bias").then(Commands.argument("floor", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 64)).then(Commands.argument("rel", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 0.1)).executes(c -> {
+					DhGroundComposite.biasFloor = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "floor");
+					DhGroundComposite.biasRel = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "rel");
+					c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH composite bias max(" + DhGroundComposite.biasFloor + ", " + DhGroundComposite.biasRel + " x distance)"), false);
+					return 1;
+				}))))
+				.then(Commands.literal("topbias").then(Commands.argument("floor", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 64)).then(Commands.argument("rel", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 0.1)).executes(c -> {
+					DhGroundComposite.topFloor = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "floor");
+					DhGroundComposite.topRel = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "rel");
+					c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH composite top-face bias max(" + DhGroundComposite.topFloor + ", " + DhGroundComposite.topRel + " x distance)"), false);
+					return 1;
+				})))))
 			.then(Commands.literal("resetstats").executes(c -> {
 				DhGroundFrameClock.reset();
 				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH frame and allocation figures started again"), false);
@@ -1460,7 +1603,7 @@ public final class DhGroundMesh {
 		}
 		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most: making %.2f, uploading %.2f, unbinding %.2f; %d vertices a part at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (on the render thread %.2f ms each, %.2f ms at most; off it %.2f ms each, %.2f ms at most); texture blocks overwritten while had %d, none free %d; come -> on screen %s; within 1 km coarser than wanted by %.2f tiers now, %.2f on average (%d looks), %.2f at most%s",
 			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
-			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, (!DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; " + PACK_NOTE) + (net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") ? "; Distant Horizons: " + DhGroundMeshDh.status() : ""))
+			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, (!DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; " + PACK_NOTE) + (net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") ? "; Distant Horizons: " + DhGroundMeshDh.status() : "") + "; " + DhGroundComposite.status())
 			+ String.format(Locale.ROOT, "; colours worked out off the render thread %d (%.2f ms each, %.2f ms at most), put in on it %d (%.2f ms each, %.2f ms at most), being worked out %d (the longest waiting %.1f s), failed %d; tiers being built %d (the longest waiting %.1f s), builds failed %d; parts kept on the GPU unchanged %d",
 				coloured, coloured == 0 ? 0 : colourNanos / 1e6 / coloured, colourMost / 1e6, commits, commits == 0 ? 0 : commitNanos / 1e6 / commits, commitMost / 1e6, COLOURING.size(), oldest(COLOURING.values()), colourFailed, building(), oldest(java.util.Arrays.stream(BUILD_SINCE).filter(x -> x != 0).boxed().toList()), buildFailed, partsKept)
 			+ DhGroundFrameClock.status();
