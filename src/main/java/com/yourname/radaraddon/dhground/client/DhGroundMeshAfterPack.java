@@ -53,7 +53,7 @@ public final class DhGroundMeshAfterPack {
 	private static int uV4Region, uV4Seam, uHorizonPts, uHorizonCount, uRegionalStrength, uV5Reconstruct;
 	private static int uLandField, uV6Land, uV6LandReady, uV6CameraHeight;
 	private static final boolean V6_LAND = !Boolean.getBoolean("radar.farmesh.v4f.noLand");
-	private static boolean landUnavailable;
+	private static boolean landUnavailable, landPictureFresh;
 	private static final boolean V5_RECONSTRUCT = !Boolean.getBoolean("radar.farmesh.v4e.noReconstruct");
 	private static final boolean V4_REGION = !Boolean.getBoolean("radar.farmesh.v4d.noRegion");
 	private static final boolean V4_SEAM = !Boolean.getBoolean("radar.farmesh.v4d.noSeam");
@@ -276,6 +276,7 @@ public final class DhGroundMeshAfterPack {
 	 * draw state set. False: nothing to draw into (end() is not called, the state is already put back).
 	 */
 	static boolean begin() {
+		landPictureFresh = false;
 		if (broken || !sceneFresh) return false;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
 		STATE.save();
@@ -399,6 +400,7 @@ public final class DhGroundMeshAfterPack {
 					GL11.glDeleteTextures(landTex);
 					landTex = 0;
 					landUnavailable = true;
+					GL20.glUniform1i(uV6Land, 0);
 					GL20.glDrawBuffers(new int[]{GL30.GL_COLOR_ATTACHMENT0, GL30.GL_COLOR_ATTACHMENT1});
 					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH V4f land field unavailable; retaining V4e.1 water field");
 				}
@@ -492,7 +494,7 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1i(uV4Seam, V4_SEAM ? 1 : 0);
 			GL20.glUniform1i(uV5Reconstruct, V5_RECONSTRUCT ? 1 : 0);
 			GL20.glUniform1i(uLandField, 10);
-			GL20.glUniform1i(uV6Land, mode == 2 && V6_LAND && !landUnavailable ? 1 : 0);
+			GL20.glUniform1i(uV6Land, mode == 2 && V6_LAND && !landUnavailable && landPictureFresh && sceneFresh && picW == main.width && picH == main.height && validPlanes(meshNear, meshFar) ? 1 : 0);
 			GL20.glUniform1i(uV6LandReady, 0);
 			GL20.glUniform1i(uHorizonCount, horizonCount);
 			GL20.glUniform2fv(uHorizonPts, PTS);
@@ -680,6 +682,7 @@ public final class DhGroundMeshAfterPack {
 		if (landTex != 0) GL11.glDeleteTextures(landTex);
 		edgeFbo = edgeTex = edgePackTex = landTex = edgeW = edgeH = 0;
 		landUnavailable = false;
+		landPictureFresh = false;
 		edgeBroken = false;
 		if (fbo != 0) GL30.glDeleteFramebuffers(fbo);
 		if (colourTex != 0) GL11.glDeleteTextures(colourTex);
@@ -1061,6 +1064,7 @@ public final class DhGroundMeshAfterPack {
 		}
 		GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
 		GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, picW, picH);
+		landPictureFresh = true;
 	}
 
 	private static void set(int cap, boolean on) {
@@ -1764,7 +1768,8 @@ public final class DhGroundMeshAfterPack {
 			}
 			// Return pack geometry even behind the mesh if the actual depth
 			// agrees. The near scene, water-height surfaces and sky are excluded.
-			float opaqueLandDepth(vec2 p) {
+			float opaqueLandDepth(vec2 p, out float evidence) {
+			    evidence=0.0;
 			    if (!inside(p)) return 0.0;
 			    float front = texture(Scene,p).r;
 			    float back = 1.0;
@@ -1787,12 +1792,18 @@ public final class DhGroundMeshAfterPack {
 			    float h = landHeight(p,z);
 			    // Strictly elevated for unpaired data; do not treat a sea
 			    // plane or nearby transparent water as a land reference.
-			    if (h <= clamp(z*0.002, 3.0, 16.0) * (paired ? 1.0 : 1.75)) return 0.0;
-			    if (paired) {
-			        float zb = axialDepth(back,planes);
-			        if (!(zb > 0.0) || abs(zb-z) > max(1.5,z*0.002)) return 0.0;
+			    float margin=clamp(z*0.002,3.0,16.0)*(paired?1.0:1.75);
+			    float heightSupport=smoothstep(margin,margin*2.0,h);
+			    if(heightSupport<=0.0) return 0.0;
+			    float opacity=0.55;
+			    if(paired) {
+			        float zb=axialDepth(back,planes);
+			        if(!(zb>0.0)) return 0.0;
+			        float tol=max(1.5,z*0.002);
+			        opacity=1.0-smoothstep(tol*0.5,tol,abs(zb-z));
 			    }
-			    return z;
+			    evidence=heightSupport*opacity;
+			    return evidence>0.0?z:0.0;
 			}
 			float landAgreement(vec2 p, float z, vec2 q, float zb) {
 			    if (!(z>0.0 && zb>0.0)) return 0.0;
@@ -1805,10 +1816,14 @@ public final class DhGroundMeshAfterPack {
 			// Share the already fitted atmosphere curve and sky probes, not
 			// the water tone. Preserve the current material's high frequency detail.
 			vec3 landBase(vec2 p, vec3 original, float z) {
-			    if (V6Land == 0 || V6CameraHeight <= 8.0 || z <= 0.0 || RegionalStrength <= 0.0) return original;
+			    if (V6Land == 0 || V4Region == 0 || V6CameraHeight <= 8.0 || z <= 0.0 || RegionalStrength <= 0.0) return original;
 			    float haze = 1.0-atmosphereT(z*rayLength(p));
 			    if (haze <= 0.01) return original;
-			    vec3 delta = clamp(regionalAir(p)-oldAir(p),vec3(-0.12),vec3(0.12));
+			    // The existing fog texture is temporally smoothed; prefer it to
+			    // single-frame horizon probes for the land path. No history
+			    // reprojection of the geometry-dependent residual is attempted.
+			    vec3 air=mix(clamp(texture(FogSky,vec2(0.5)).rgb,0.0,1.0),regionalAir(p),0.35);
+			    vec3 delta = clamp(air-oldAir(p),vec3(-0.12),vec3(0.12));
 			    // Use only a bounded regional residual. No cloud blur or land
 			    // albedo replacement; leave the water path byte-for-byte intact.
 			    return clamp(original+0.40*RegionalStrength*haze*delta,0.0,1.0);
@@ -1822,8 +1837,9 @@ public final class DhGroundMeshAfterPack {
 			    return chroma+vec3(clamp(y,-0.12,0.10));
 			}
 			void addLandReference(vec2 p,float z,vec3 m,vec2 q,float radial,inout vec3 sum,inout float wsum,inout float support) {
-			    float zb=opaqueLandDepth(q);
-			    float w=radial*landAgreement(p,z,q,zb);
+			    float evidence;
+			    float zb=opaqueLandDepth(q,evidence);
+			    float w=radial*evidence*landAgreement(p,z,q,zb);
 			    if (w<=0.0001) return;
 			    vec3 b=texture(Pic,q).rgb;
 			    // Extremely different colours are often a different material,
@@ -1834,10 +1850,16 @@ public final class DhGroundMeshAfterPack {
 			    wsum+=w;
 			    support=max(support,w);
 			}
+			float landReceiver(vec2 p,float z) {
+			    if(!(z>0.0)) return 0.0;
+			    float m=clamp(z*0.001,2.0,12.0);
+			    return smoothstep(m,m*2.0,landHeight(p,z))*smoothstep(8.0,24.0,V6CameraHeight);
+			}
 			vec4 buildLand(vec2 p) {
 			    if (V6Land==0 || V6CameraHeight<=8.0 || !meshLand(p)) return vec4(0.0);
 			    float z=terrainDepth(p,1);
-			    if (!(z>0.0) || landHeight(p,z)<=clamp(z*0.001,2.0,12.0)) return vec4(0.0);
+			    float receiver=landReceiver(p,z);
+			    if(receiver<=0.0) return vec4(0.0);
 			    vec3 m=landBase(p,clamp(meshShown(p,elevation(p)),0.0,1.0),z);
 			    vec3 sum=vec3(0.0); float wsum=0.0,support=0.0;
 			    // Same-ray evidence is preferred; screen neighbours help where
@@ -1845,24 +1867,29 @@ public final class DhGroundMeshAfterPack {
 			    addLandReference(p,z,m,p,1.0,sum,wsum,support);
 			    vec2 px=1.0/vec2(textureSize(Scene,0));
 			    float reach=clamp(EdgeReach*float(textureSize(Scene,0).y),8.0,48.0);
-			    for (int k=0;k<8;k++) {
+			    // With reliable same-ray evidence there is no need for a ring
+			    // search. Fade neighbour weight to zero continuously first.
+			    float ringWeight=1.0-smoothstep(0.50,0.95,support);
+			    if(ringWeight>0.0) for (int k=0;k<8;k++) {
 			        float angle=float(k)*0.7853981634;
 			        vec2 dir=vec2(cos(angle),sin(angle));
-			        addLandReference(p,z,m,p+dir*px*min(8.0,reach),0.65,sum,wsum,support);
-			        addLandReference(p,z,m,p+dir*px*reach,0.25,sum,wsum,support);
+			        addLandReference(p,z,m,p+dir*px*min(8.0,reach),0.65*ringWeight,sum,wsum,support);
+			        if(reach>8.5) addLandReference(p,z,m,p+dir*px*reach,0.25*ringWeight,sum,wsum,support);
 			    }
 			    if (wsum<=0.0001) return vec4(0.0);
 			    // Shrink unreliable/isolated matches towards zero. Premultiply
 			    // before storage; empty cells remain exact zero.
-			    float confidence=smoothstep(0.18,1.25,wsum)*support;
+			    float confidence=smoothstep(0.18,1.0,wsum)*support*receiver;
 			    return vec4((sum/wsum)*confidence,confidence);
 			}
 			vec3 applyLand(vec2 p, vec3 original, out float confidence) {
 			    confidence=0.0;
 			    if (V6Land==0 || V6LandReady==0 || V6CameraHeight<=8.0 || !meshLand(p)) return original;
 			    float z=terrainDepth(p,1);
-			    if (!(z>0.0) || landHeight(p,z)<=clamp(z*0.001,2.0,12.0)) return original;
-			    vec3 c=landBase(p,original,z);
+			    float receiver=landReceiver(p,z);
+			    if(receiver<=0.0) return original;
+			    vec3 c=mix(original,landBase(p,original,z),receiver);
+			    if(texture(LandField,p).a<=0.0001) return c;
 			    // Read the low-resolution field with a full-resolution material,
 			    // depth and colour guide. Never normalize sparse support to 1.
 			    ivec2 sz=textureSize(LandField,0);
@@ -1882,7 +1909,8 @@ public final class DhGroundMeshAfterPack {
 			        w*=1.0-smoothstep(0.12,0.38,length(meshTone(u)-raw));
 			        sum+=t.rgb*w; confidence+=t.a*w;
 			    }
-			    vec3 corrected=clamp(c+0.85*sum,0.0,1.0);
+			    confidence*=receiver;
+			    vec3 corrected=clamp(c+0.85*receiver*sum,0.0,1.0);
 			    return luminanceBudget(original,corrected,0.12,0.12);
 			}
 			// Debug modes may overwrite pack pixels, but only when explicitly enabled.
@@ -1891,7 +1919,11 @@ public final class DhGroundMeshAfterPack {
 			    if (V4Debug >= 16) {
 			        if (V4Debug==16) {
 			            if (kind==1) return meshWater(p)?vec3(0.1,0.5,1.0):vec3(0.8,0.5,0.1);
-			            if (kind==2) return opaqueLandDepth(p)>0.0?vec3(0.2,0.8,0.3):vec3(0.7,0.15,0.6);
+			            if (kind==2) {
+			                float evidence;
+			                float z=opaqueLandDepth(p,evidence);
+			                return z>0.0?mix(vec3(0.7,0.15,0.6),vec3(0.2,0.8,0.3),evidence):vec3(0.7,0.15,0.6);
+			            }
 			            return vec3(0.06);
 			        }
 			        if (kind!=1 || meshWater(p)) return texture(Pic,p).rgb*0.25;
