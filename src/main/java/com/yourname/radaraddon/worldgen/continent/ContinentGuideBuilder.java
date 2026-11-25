@@ -400,6 +400,7 @@ public final class ContinentGuideBuilder {
 				}
 			}
 			double[] rangeRaw = new double[n];
+			double[] flankN = g.fbm(sr, 900, 3);                  // the flank width varies across the range too, not only along it
 			IntStream.range(0, n).parallel().forEach(i -> {
 				double x = g.cx(i), z = g.cz(i), best = Double.MAX_VALUE, bh = 0, bw = 1;
 				for (int k = 0; k + 1 < nc; k++) {
@@ -408,6 +409,7 @@ public final class ContinentGuideBuilder {
 					double dx = x - crx[k] - tt * ex, dz = z - crz[k] - tt * ez, d2 = dx * dx + dz * dz;
 					if (d2 < best) { best = d2; bh = crH[k] + (crH[k + 1] - crH[k]) * tt; bw = crW[k] + (crW[k + 1] - crW[k]) * tt; }
 				}
+				bw *= clamp(1 + 0.45 * flankN[i], 0.55, 1.45);
 				double r = bh * StrictMath.exp(-best / (bw * bw));
 				for (int q = 0; q < nsp; q++)
 					for (int j = 0; j + 1 < sp; j++) {
@@ -450,6 +452,10 @@ public final class ContinentGuideBuilder {
 		for (int i = 0; i < n; i++) if (land[i]) { lzMin = Math.min(lzMin, g.cz(i)); lzMax = Math.max(lzMax, g.cz(i)); }
 		float[] tb = new float[n], vb = new float[n];
 		double[] humF = g.fbm(rng, 5000, 3);
+		{   // designer 11-25: a value-noise extremum gives a round plains / forest patch; warp it (own generator: other draws stay put)
+			Rng hr = new Rng(seed * 0xA24BAED4963EE407L + 0x40_3B1DL);
+			humF = g.warp(hr, g.warp(hr, humF, 700, 2600), 220, 700);
+		}
 		for (int i = 0; i < n; i++) {
 			double lat = (g.cz(i) - lzMin) / (lzMax - lzMin + 1);
 			double t = -0.22 + 0.45 * lat;

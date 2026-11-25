@@ -110,20 +110,21 @@ public final class ContinentShaping {
 	}
 
 	/**
-	 * Landmark range only (designer 11-25): where the weirdness is read, as a block offset {x, z}. Vanilla's valleys follow the
-	 * closed loops of the weirdness noise, which on the high range drew near-perfect rings; a two-scale warp, fading in with the
-	 * range's top-slide shift, bends them into irregular valleys. Zero off the range.
+	 * Designer 11-25: where the weirdness is read, as a block offset {x, z}. Vanilla's valleys follow the closed loops of the
+	 * weirdness noise, which drew near-perfect rings (most on the high range); a two-scale warp bends them into irregular
+	 * valleys. Fades out with the zone weight, so outside the zone nothing changes.
 	 */
-	public static boolean rangeWarp(double x, double z, ContinentGuide g, double[] out) {
+	public static boolean rangeWarp(double x, double z, double d, ContinentGuide g, double[] out) {
 		if (g == null) return false;
-		double a = smoothstep(0, 20, g.slide(x, z));
+		double a = weight(d) * (0.6 + 0.4 * smoothstep(0, 20, g.slide(x, z)));   // the whole zone (rings on the plains too), most on the range
 		if (a <= 0) return false;
-		out[0] = a * (RW_AMP * vnoise(x / RW_SCALE, z / RW_SCALE, 11) + 0.3 * RW_AMP * vnoise(x / (RW_SCALE * 0.4), z / (RW_SCALE * 0.4), 13));
-		out[1] = a * (RW_AMP * vnoise(x / RW_SCALE, z / RW_SCALE, 17) + 0.3 * RW_AMP * vnoise(x / (RW_SCALE * 0.4), z / (RW_SCALE * 0.4), 19));
+		out[0] = a * (RW_AMP * vnoise(x / RW_SCALE, z / RW_SCALE, 11) + RW_AMP2 * vnoise(x / RW_SCALE2, z / RW_SCALE2, 13));
+		out[1] = a * (RW_AMP * vnoise(x / RW_SCALE, z / RW_SCALE, 17) + RW_AMP2 * vnoise(x / RW_SCALE2, z / RW_SCALE2, 19));
 		return true;
 	}
 
-	public static final double RW_AMP = 140, RW_SCALE = 600;
+	/** Warp amplitudes / scales (blocks): the summed slope stays below 1 (quintic fade peaks at 1.875 / scale), so it never folds. */
+	public static final double RW_AMP = 130, RW_SCALE = 500, RW_AMP2 = 50, RW_SCALE2 = 200;
 
 	/** Smooth value noise in [-1, 1] on a unit lattice (deterministic hash, quintic fade). */
 	static double vnoise(double x, double z, int salt) {

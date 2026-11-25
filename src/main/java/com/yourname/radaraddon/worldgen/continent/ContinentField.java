@@ -115,7 +115,7 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 			case BIOME_EROSION -> ContinentShaping.biomeErosion(v, d, x, z, g);
 			case RIDGES -> {
 				double[] r = SCRATCH.get().r;
-				if (ContinentShaping.rangeWarp(x, z, g, r))
+				if (ContinentShaping.rangeWarp(x, z, d, g, r))
 					v = input.compute(new DensityFunction.SinglePointContext((int) Math.round(x + r[0]), ctx.blockY(), (int) Math.round(z + r[1])));
 				yield ContinentShaping.ridges(v, d, x, z, g);
 			}
@@ -123,7 +123,12 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 			case BASE_3D -> ContinentShaping.base3d(v, d, x, z, g);
 			case ENTRANCES -> ContinentShaping.entrances(v, d, x, z, g);
 			case TEMPERATURE -> ContinentShaping.temperature(v, d, x, z, g);   // optional erosion / ridges inputs: read, no longer used
-			case VEGETATION -> ContinentShaping.vegetation(v, d, x, z, g);
+			case VEGETATION -> {                                         // same warp as the weirdness: no round plains / forest patches
+				double[] r = SCRATCH.get().r;
+				if (ContinentShaping.rangeWarp(x, z, d, g, r))
+					v = input.compute(new DensityFunction.SinglePointContext((int) Math.round(x + r[0]), ctx.blockY(), (int) Math.round(z + r[1])));
+				yield ContinentShaping.vegetation(v, d, x, z, g);
+			}
 			case FINAL, TOP_SLIDE -> v;
 		};
 	}
