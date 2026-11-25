@@ -1,0 +1,1 @@
+[25Nov2026 18:55:27.315] [Render thread/WARN] [net.minecraft.client.renderer.ShaderInstance/]: Shader rendertype_entity_translucent_emissive could not find sampler named Sampler2 in the specified shader program.
