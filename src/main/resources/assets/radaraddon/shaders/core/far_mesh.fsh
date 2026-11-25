@@ -41,6 +41,9 @@ uniform sampler2D McDepth;
 uniform vec4 FarVanillaSquare;
 uniform vec2 FarVanillaPlanes;
 in vec2 relXZ;
+flat in int crownV;
+in float crownLiftV;
+in float crownBaseV;
 uniform vec2 FarHaze;
 // (r10, Fable: haze thick low down: density exp(-y / H) over the sea, FarHazeH = (camera's height over the sea, H); FarHaze.x
 // the length at the sea; T the analytic integral along the ray)
@@ -98,6 +101,11 @@ float cloudCover(vec2 w) {
 void main() {
     // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)
     bool water = vertexColor.a < 0.5;
+    bool crown = crownV == 1;
+    if (crown) {
+        vec2 eq = abs(relXZ - FarVanillaSquare.yz);
+        if (FarVanillaSquare.x <= 0.0 || max(eq.x,eq.y) <= FarVanillaSquare.x+16.0 || crownLiftV < 0.25 || crownBaseV+FarVanillaSquare.w <= 0.05) discard;
+    }
     if (FarPass > 0.5 && (FarPass < 1.5) == water) discard;
     if (FarDh.x > 0.5) {
         // the cover pass: kept only over what lies farther than our surface, where it should not show: vanilla's loaded
@@ -139,7 +147,7 @@ void main() {
             if (FarWaterDiag < 3.5) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
             // (6, owner view with /radar_farmesh composite owner: the mesh's own water as drawn, blue)
             if (FarWaterDiag > 5.5) { fragColor = vec4(0.0, 0.4, 1.0, 1.0); return; }
-        } else if (FarWaterDiag > 3.5 && texture(Sampler1, texCoord0).a < 0.5) {
+        } else if (!crown && FarWaterDiag > 3.5 && texture(Sampler1, texCoord0).a < 0.5) {
             // (4 the sea bed cyan; 5 the sea bed left out: the ground where the server called it water, the same texels as 4's)
             // (4, and 6 the owner view: the mesh's sea bed cyan; 5 it left out)
             if (FarWaterDiag < 4.5 || FarWaterDiag > 5.5) { fragColor = vec4(0.0, 1.0, 1.0, 1.0); return; }
@@ -148,11 +156,12 @@ void main() {
     }
     // light: red its own (the slope's); green how much the ground's baked hill shade (its texture's alpha) is taken instead
     // (PL-025 §8 ⑦: one kind of light a tier; the near flat tiers their own, the far smooth ones the baked)
-    float light = water ? vertexColor.r : mix(vertexColor.r, texel.a, vertexColor.g);
+    float bakedWeight = crown ? 0.0 : vertexColor.g;
+    float light = water ? vertexColor.r : mix(vertexColor.r, texel.a, bakedWeight);
     // (AO, the stutter/water session's DhGroundMeshBuild 00b69118f: the blue channel the valleys' shade, 1 none, 0.6 at most;
     // a buffer with 0 there (built before) none)
     // (candidate 11-25, AIRC: AO not in this version unless meshArtAo: FarAo 0 none)
-    float ao = water || FarAo < 0.5 || vertexColor.b < 1.0 / 255.0 ? 1.0 : vertexColor.b;
+    float ao = crown || water || FarAo < 0.5 || vertexColor.b < 1.0 / 255.0 ? 1.0 : vertexColor.b;
     // (WATER-1, FM-WATER 11-25: the sea bed (ground where the server called it water) lit as vanilla lights a block under
     // water, by sky light 15 - depth over full sky light (its depth in the water texel's alpha, DhGroundMeshColours.depthAlpha,
     // 6 to a block, fractional (smooth, as vanilla's smooth light); nearest so the shore's land 255 is not mixed in; 0 not known,
@@ -161,7 +170,7 @@ void main() {
     // face showed there, 1.58 times too light); FarWaterLight below as on the water, so night as the water's. Deep: sky light 0,
     // the light map's floor (0.03 of noon's), dark but never black, the same at every depth past 15.)
     float bedLight = 1.0;
-    if (!water) {
+    if (!water && !crown) {
         float wa = texelFetch(Sampler1, ivec2(texCoord0 * vec2(textureSize(Sampler1, 0))), 0).a * 255.0;
         if (wa < 127.5) {
             const float DEPTH_UNKNOWN = 3.0;
@@ -182,8 +191,9 @@ void main() {
                 + texelFetch(Sampler0, ((b + ivec2(0, 1)) % size + size) % size, 0).rgb + texelFetch(Sampler0, ((b + ivec2(1, 1)) % size + size) % size, 0).rgb) * 0.25;
         colour = mix(colour, avg, band);
     }
+    if (crown) colour = mix(colour, vec3(0.22,0.36,0.14),0.55);
     // FarDebug 1 (/radar_farmesh debug 3): ground the server called water, now shown as ground above the sea, in red (bench)
-    if (!water && FarDebug > 0.5 && texture(Sampler1, texCoord0).a < 0.5) colour = vec3(1.0, 0.0, 0.0);
+    if (!water && !crown && FarDebug > 0.5 && texture(Sampler1, texCoord0).a < 0.5) colour = vec3(1.0, 0.0, 0.0);
     if (FarMode > 0.5) {
         vec3 sky = texture(Sampler2, vec2(0.5)).rgb;
         vec3 n = normalize(water ? upV : normalV);
@@ -209,7 +219,7 @@ void main() {
         float flatSun = max(dot(up, SunDir), 0.0);
         vec3 lit = FarLight.yzw + SunColour * max(dot(n, SunDir), 0.0);
         vec3 litFlat = FarLight.yzw + SunColour * flatSun;
-        vec3 dyn = mix(lit, litFlat * (texel.a / 0.93), vertexColor.g);
+        vec3 dyn = mix(lit, litFlat * (texel.a / 0.93), bakedWeight);
         light = dot(dyn, vec3(0.2126, 0.7152, 0.0722));
         colour *= dyn / max(light, 1e-3);
     }
@@ -242,7 +252,8 @@ void main() {
             : (texture(Sampler0, texCoord0 + vec2(px.x, 0.0)).rgb + texture(Sampler0, texCoord0 - vec2(px.x, 0.0)).rgb + texture(Sampler0, texCoord0 + vec2(0.0, px.y)).rgb + texture(Sampler0, texCoord0 - vec2(0.0, px.y)).rgb) * 0.25;
         // (round 6, Fable D: the even sand rim about every island read as a map's outline far off: from T 0.6 on the sand goes
         // over into the land about it, the land texels (Sampler1's alpha 1) not sand 2 texels around (a block's border, DhGroundMeshColours.B); near it is kept)
-        float rim = water ? 0.0 : clamp((0.75 - T) / 0.35, 0.0, 1.0);
+        if (crown) soft = mix(soft,vec3(0.22,0.36,0.14),0.55);
+        float rim = water || crown ? 0.0 : clamp((0.75 - T) / 0.35, 0.0, 1.0);
         const vec3 SAND = vec3(0.671, 0.620, 0.498);
         float sandy = rim * (1.0 - smoothstep(0.08, 0.16, distance(colour, SAND)));
         if (sandy > 0.01) {
