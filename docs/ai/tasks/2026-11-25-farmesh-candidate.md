@@ -87,6 +87,7 @@
 | 自适应三角化 | 服务端 + 新会话 | 604ed8435（**dh_ground 协议 7→8**，meshAdaptive 默认关）未并入本轮；并入时六文件整体取，双端同 jar、全退再进 |
 
 ## 候选提交
+- **拟锁定 `d4fd3c865`**（待 AIRC 批）= e6a7ae359 + 光影路径 prime 改开关 `composite packprime` 默认关（台架D b8402：BSL+after+meshComposite 时 prime 后无网格片元，根因待验；读码推断空深度非精确 1.0，开关开时 1e-5 内视为空）。无光影路径不变。
 - **锁定候选（AIRC 11-25）：`e6a7ae359`**（= b33ddf1d9 + 天空 fd8ad09c2 + composite yield 开关默认关；台架B jar 0802077d…04cf2ea2）。回退/动态在默认配置下验。
 - **候选锁定版：`b33ddf1d9`**（= 46d45a3fa + 水色 e7cf518af：换 wanted 后 TO_PUT 重排、合批关时上传字节计数；46d45a3fa 为 = 754b023ca + 慢帧下限恢复在配额之前，部件上传也用；754b023ca 为 = 5b7f40bef + 水色 9312070c0 按需放入/到片率配额/合批上传，meshPutQuota/meshBatchUpload 默认开；预算统一为一套：旧下限经 quota 抬升，上限 <50 ms 2 ms、≥50 ms clamp(中位数×2%,4,20) ms）。此前锁定 `5b7f40bef`（AIRC 读码复审通过：远云两条阻断解除——meshClouds=false 时云影与 7b931e4bc 逐字相同；云顶点经 ModelViewMat）。`786a14bbb` 上已开跑的到齐时间与海床三张结论沿用（不涉云影）；回退逐条、动态 a/b、V8（meshClouds=false）在 5b7f40bef 上做。
 - 已编译成功（台架B，reobfJar+sealCores，0 编译错误，BENCHKEY 不可部署）：`73f7cd450`（306ff26d…）、`f85da94a9`（c36a2563…）、`7b931e4bc`（c95896b7…）、**`786a14bbb`（620ab59d…ea9569e7）** — 编译通过，运行待验
