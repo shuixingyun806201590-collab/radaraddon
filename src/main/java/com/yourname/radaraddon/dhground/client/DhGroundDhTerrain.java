@@ -145,6 +145,15 @@ public final class DhGroundDhTerrain {
 	 * runs), or null: nothing there in DH's data (no section, or no ground). BLOCKS on DH's disk read: never on the render thread.
 	 */
 	public static int[] surface(Object level, int x, int z, Object cache) {
+		return readSurface(level, x, z, cache, false);
+	}
+
+	/** Same read with measured crown height attached; no additional DH query. */
+	public static int[] surfaceWithCanopy(Object level, int x, int z, Object cache) {
+		return readSurface(level, x, z, cache, true);
+	}
+
+	private static int[] readSurface(Object level, int x, int z, Object cache, boolean canopy) {
 		if (level == null || !available()) return null;
 		try {
 			Object result = mDhGroundDhColumn.invoke(repo, level, x, z, cache);
@@ -168,7 +177,9 @@ public final class DhGroundDhTerrain {
 			}
 			if (n == 0) return null;
 			int[][] runs = DhGroundL1.runs(bottom, top, kind, n);
-			int[] out = com.yourname.radaraddon.dhground.DhGroundSurfaceRule.surface(runs[0], runs[1], runs[2], runs[2].length);
+			int[] out = canopy
+				? com.yourname.radaraddon.dhground.DhGroundSurfaceRule.surfaceWithCanopy(runs[0], runs[1], runs[2], runs[2].length)
+				: com.yourname.radaraddon.dhground.DhGroundSurfaceRule.surface(runs[0], runs[1], runs[2], runs[2].length);
 			return out == null || out[0] == com.yourname.radaraddon.dhground.DhGroundSurfaceRule.NO_WATER ? null : out;
 		} catch (Throwable e) {
 			// (not "nothing there": counted for the status, the first said in the log)
