@@ -1,0 +1,429 @@
+package com.yourname.radaraddon.dhground;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * FM2-2 base benchmark (-Dfmb.fm22=true; a test mod only). Regions of 256 x 256 blocks near 0, 0 by kind: low flat coast,
+ * desert by the sea, river, ridge. Truth: the region's chunks generated to NOISE status (terrain and aquifers, before surface
+ * rules, carvers and features), the top solid non-fluid block of each column. For each way of having heights (rough, coast,
+ * final, base = NoiseBasedChunkGenerator.getBaseHeight) and each tier 0..5:
+ * <ul>
+ * <li>A: the tile's own samples against the base API at the same column;</li>
+ * <li>B: the base API against the generated chunks, every column (once, not by way);</li>
+ * <li>C: the mesh as drawn (DhGroundColours.height) against the chunks, every column: |error| p95, and where the slope (the
+ * largest top difference to the columns 8 blocks off) is over 8;</li>
+ * <li>land area drawn / real (land: top at or over the sea), shore shift median / p95 against the tier's cell, samples whose
+ * biome is a cave biome (deep_dark, dripstone_caves, lush_caves), CPU a tile.</li>
+ * </ul>
+ * Lines "FMB FM22 ..." and -Dfmb.out.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class FmFm22 {
+	static final StringBuilder OUT = new StringBuilder();
+	static final java.lang.management.ThreadMXBean CPU = java.lang.management.ManagementFactory.getThreadMXBean();
+	static final String[] KINDS = {"lowflat", "desert", "river", "ridge"};
+	static final String[] WAYS = {"rough", "coast", "final", "base"};
+	static final int[] WAY_IDS = {DhGroundMaker.HEIGHTS_ROUGH, DhGroundMaker.HEIGHTS_COAST, DhGroundMaker.HEIGHTS_FINAL, DhGroundMaker.HEIGHTS_BASE};
+	static final int R = 256, TOP_TIER = 5;
+
+	static void say(String s) {
+		System.out.println(s);
+		OUT.append(s).append('\n');
+	}
+
+	@SubscribeEvent
+	public static void started(ServerStartedEvent e) {
+		if (!Boolean.getBoolean("fmb.fm22")) return;
+		ServerLevel level = e.getServer().overworld();
+		try {
+			run(level);
+		} catch (Throwable t) {
+			say("FMB FM22 FAILED " + t);
+			t.printStackTrace();
+		}
+		try {
+			Files.writeString(Path.of(System.getProperty("fmb.out", "fmb.txt")), OUT);
+		} catch (java.io.IOException x) {
+			x.printStackTrace();
+		}
+		say("FMB DONE");
+		e.getServer().halt(false);
+	}
+
+	static int base(ServerLevel level, int x, int z) {
+		return level.getChunkSource().getGenerator().getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, level.getChunkSource().randomState()) - 1;
+	}
+
+	static String biomeAt(ServerLevel level, int x, int y, int z) {
+		Holder<Biome> h = level.getChunkSource().getGenerator().getBiomeSource().getNoiseBiome(x >> 2, y >> 2, z >> 2, level.getChunkSource().randomState().sampler());
+		return h.unwrapKey().map(k -> k.location().getPath()).orElse("?");
+	}
+
+	static void run(ServerLevel level) {
+		int sea = level.getChunkSource().getGenerator().getSeaLevel();
+		// (C4, by reading: the generator and its settings as the server has them)
+		var gen = level.getChunkSource().getGenerator();
+		say("FMB FM22 generator " + gen.getClass().getName() + (gen instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator g ? " settings " + g.generatorSettings().unwrapKey().map(k -> k.location().toString()).orElse("(inline)") : "") + " sea " + sea + " seed " + level.getSeed());
+		int want = Integer.getInteger("fmb.perKind", 2);
+		List<int[]> regions = new ArrayList<>();
+		int[] found = new int[KINDS.length];
+		long t0 = System.nanoTime();
+		outer:
+		for (int r = 0; r <= 24; r++) for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) {
+			if (Math.max(Math.abs(i), Math.abs(j)) != r) continue;
+			int x0 = i * 3 * R, z0 = j * 3 * R;
+			int kind = classify(level, x0, z0, sea);
+			if (kind >= 0 && found[kind] < want) {
+				found[kind]++;
+				regions.add(new int[] {x0, z0, kind});
+				say(String.format(Locale.ROOT, "FMB FM22 region %s at %d %d", KINDS[kind], x0, z0));
+			}
+			boolean all = true;
+			for (int f : found) all &= f >= want;
+			if (all) break outer;
+		}
+		say(String.format(Locale.ROOT, "FMB FM22 found %s in %.0f s", Arrays.toString(found), (System.nanoTime() - t0) / 1e9));
+		DhGroundMaker[] makers = new DhGroundMaker[WAYS.length];
+		for (int w = 0; w < WAYS.length; w++) makers[w] = DhGroundMaker.of(level, WAY_IDS[w]);
+		var biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+		java.util.Set<Integer> cave = new java.util.HashSet<>();
+		for (String c : new String[] {"deep_dark", "dripstone_caves", "lush_caves"}) {
+			Biome b = biomes.get(new ResourceLocation("minecraft", c));
+			if (b != null) cave.add(biomes.getId(b));
+		}
+		// aggregates [kind][way][tier]
+		Map<String, Agg> agg = new HashMap<>();
+		List<Double> bErr = new ArrayList<>();
+		long baseNanos = 0, baseCount = 0;
+		for (int[] reg : regions) {
+			int x0 = reg[0], z0 = reg[1];
+			String kind = KINDS[reg[2]];
+			// truth: chunks generated to NOISE
+			int[] truth = new int[R * R];
+			for (int cx = x0 >> 4; cx < (x0 + R) >> 4; cx++) for (int cz = z0 >> 4; cz < (z0 + R) >> 4; cz++) {
+				ChunkAccess ch = level.getChunkSource().getChunk(cx, cz, ChunkStatus.NOISE, true);
+				for (int a = 0; a < 16; a++) for (int b = 0; b < 16; b++) {
+					int x = (cx << 4) + a, z = (cz << 4) + b;
+					truth[(x - x0) * R + (z - z0)] = top(ch, x, z, level);
+				}
+			}
+			int[] slope = new int[R * R];
+			for (int a = 0; a < R; a++) for (int b = 0; b < R; b++) {
+				int h = truth[a * R + b], m = 0;
+				for (int[] d : new int[][] {{8, 0}, {-8, 0}, {0, 8}, {0, -8}}) {
+					int aa = a + d[0], bb = b + d[1];
+					if (aa >= 0 && aa < R && bb >= 0 && bb < R) m = Math.max(m, Math.abs(truth[aa * R + bb] - h));
+				}
+				slope[a * R + b] = m;
+			}
+			// B: base API against the chunks, every 4th column both ways (cost)
+			Map<Long, Integer> baseCache = new HashMap<>();
+			for (int a = 0; a < R; a += 4) for (int b = 0; b < R; b += 4) {
+				long c0 = System.nanoTime();
+				int bh = base(level, x0 + a, z0 + b);
+				baseNanos += System.nanoTime() - c0;
+				baseCount++;
+				baseCache.put((long) (x0 + a) << 32 | ((z0 + b) & 0xFFFFFFFFL), bh);
+				bErr.add((double) (bh - truth[a * R + b]));
+			}
+			boolean[] realLand = new boolean[R * R];
+			for (int k = 0; k < R * R; k++) realLand[k] = truth[k] >= sea;
+			List<int[]> realShore = FmSrvBench.shore(realLand, R);
+			for (int w = 0; w < WAYS.length; w++) for (int t = 0; t <= TOP_TIER; t++) {
+				Agg g = agg.computeIfAbsent(kind + " " + WAYS[w] + " t" + t, k -> new Agg());
+				Agg all = agg.computeIfAbsent("all " + WAYS[w] + " t" + t, k -> new Agg());
+				int size = DhGroundTile.size(t), cell = DhGroundTile.cell(t);
+				double[] mesh = new double[R * R];
+				for (int tx = Math.floorDiv(x0, size); tx * size < x0 + R; tx++) for (int tz = Math.floorDiv(z0, size); tz * size < z0 + R; tz++) {
+					long c0 = CPU.getCurrentThreadCpuTime();
+					DhGroundTile tile = makers[w].make(t, tx, tz, true);
+					long cpu = CPU.getCurrentThreadCpuTime() - c0;
+					g.cpu += cpu;
+					g.tiles++;
+					all.cpu += cpu;
+					all.tiles++;
+					// A: samples within the region against the base API there
+					for (int i = 0; i < DhGroundTile.N; i++) for (int j = 0; j < DhGroundTile.N; j++) {
+						int sx = DhGroundTile.middle(t, tx, i), sz = DhGroundTile.middle(t, tz, j);
+						if (sx < x0 || sx >= x0 + R || sz < z0 || sz >= z0 + R) continue;
+						int h = tile.height(i, j);
+						if (h == DhGroundTile.NONE) continue;
+						int bh = baseCache.computeIfAbsent((long) sx << 32 | (sz & 0xFFFFFFFFL), k -> base(level, sx, sz));
+						g.a.add((double) (h - bh));
+						all.a.add((double) (h - bh));
+					}
+					// (v7: cells drawn as four triangles, and the tile's bytes on the wire with its corners and without)
+					for (int i = 0; i < DhGroundTile.N; i++) for (int j = 0; j < DhGroundTile.N; j++) {
+						g.cells++;
+						all.cells++;
+						if (DhGroundMeshMath.fan(tile, i, j)) {
+							g.fans++;
+							all.fans++;
+						}
+					}
+					int with = bytes(tile), without = bytes(tile.withCorners(null));
+					g.bytes += with;
+					g.bytesBefore += without;
+					all.bytes += with;
+					all.bytesBefore += without;
+					// cave biomes among the colour samples
+					if (tile.colours != null) for (byte c : tile.colours) {
+						int p = DhGroundColours.palette(c);
+						if (p >= 0 && p < tile.palette.length && cave.contains((int) tile.palette[p])) {
+							g.cave++;
+							all.cave++;
+						}
+					}
+					int ax = Math.max(x0, tx * size), az = Math.max(z0, tz * size), bx = Math.min(x0 + R, (tx + 1) * size), bz = Math.min(z0 + R, (tz + 1) * size);
+					for (int x = ax; x < bx; x++) for (int z = az; z < bz; z++) mesh[(x - x0) * R + (z - z0)] = DhGroundColours.height(tile, (x + 0.5 - tx * size) / cell, (z + 0.5 - tz * size) / cell);
+				}
+				boolean[] drawnLand = new boolean[R * R];
+				for (int k = 0; k < R * R; k++) {
+					drawnLand[k] = !DhGroundColours.water(mesh[k], sea);
+					if (realLand[k]) {
+						g.realLand++;
+						all.realLand++;
+					}
+					if (drawnLand[k]) {
+						g.drawnLand++;
+						all.drawnLand++;
+					}
+					double err = mesh[k] - truth[k];
+					// (height error on land and shore only: under the sea the drawn surface is the water's)
+					if (realLand[k] || drawnLand[k]) {
+						g.c.add(err);
+						all.c.add(err);
+						if (slope[k] > 8) {
+							g.cSteep.add(err);
+							all.cSteep.add(err);
+						}
+					}
+				}
+				List<int[]> drawnShore = FmSrvBench.shore(drawnLand, R);
+				// (shore shift on a subsample: every 4th shore column each way, the nearest of the whole other shore)
+				for (int q = 0; q < drawnShore.size(); q += 4) {
+					double s = nearest(drawnShore.get(q), realShore);
+					g.shift.add(s);
+					all.shift.add(s);
+				}
+				for (int q = 0; q < realShore.size(); q += 4) {
+					double s = nearest(realShore.get(q), drawnShore);
+					g.shift.add(s);
+					all.shift.add(s);
+				}
+			}
+			// (corner sampling prototype: heights sampled at the cells' corners (and middles), the final density's, drawn straight between
+			// them, no mean, no bumps)
+			if (Boolean.getBoolean("fmb.corner")) for (int pw = 0; pw < 2; pw++) for (int t = 0; t <= TOP_TIER; t++) {
+				String name = pw == 0 ? "corner" : "corner+mid";
+				Agg g = agg.computeIfAbsent(kind + " " + name + " t" + t, k -> new Agg());
+				Agg all = agg.computeIfAbsent("all " + name + " t" + t, k -> new Agg());
+				DhGroundMaker m = makers[2];
+				int cell = DhGroundTile.cell(t);
+				double[] mesh = new double[R * R];
+				for (int a = 0; a < R; a++) for (int b = 0; b < R; b++) {
+					int x = x0 + a, z = z0 + b, X = Math.floorDiv(x, cell) * cell, Z = Math.floorDiv(z, cell) * cell;
+					double u = (x + 0.5 - X) / cell, v = (z + 0.5 - Z) / cell;
+					double ca = m.heightAt(X, Z), cb = m.heightAt(X + cell, Z), cd = m.heightAt(X, Z + cell), ce = m.heightAt(X + cell, Z + cell);
+					if (pw == 0) mesh[a * R + b] = v >= u ? ca + u * (ce - cd) + v * (cd - ca) : ca + u * (cb - ca) + v * (ce - cb);
+					else {
+						double cm = m.heightAt(X + cell / 2, Z + cell / 2);
+						mesh[a * R + b] = fan(u, v, ca, cb, cd, ce, cm);
+					}
+				}
+				boolean[] drawnLand = new boolean[R * R];
+				for (int k = 0; k < R * R; k++) {
+					drawnLand[k] = !DhGroundColours.water(mesh[k], sea);
+					if (realLand[k]) {
+						g.realLand++;
+						all.realLand++;
+					}
+					if (drawnLand[k]) {
+						g.drawnLand++;
+						all.drawnLand++;
+					}
+					double err = mesh[k] - truth[k];
+					if (realLand[k] || drawnLand[k]) {
+						g.c.add(err);
+						all.c.add(err);
+						if (slope[k] > 8) {
+							g.cSteep.add(err);
+							all.cSteep.add(err);
+						}
+					}
+				}
+				List<int[]> drawnShore = FmSrvBench.shore(drawnLand, R);
+				for (int q = 0; q < drawnShore.size(); q += 4) {
+					double sh = nearest(drawnShore.get(q), realShore);
+					g.shift.add(sh);
+					all.shift.add(sh);
+				}
+				for (int q = 0; q < realShore.size(); q += 4) {
+					double sh = nearest(realShore.get(q), drawnShore);
+					g.shift.add(sh);
+					all.shift.add(sh);
+				}
+			}
+			// (the truth itself: NOISE against FULL, the same columns: the top solid block, leaves, logs, plants and fluids not counted)
+			if (Boolean.getBoolean("fmb.full")) {
+				for (int cx = x0 >> 4; cx < (x0 + R) >> 4; cx++) for (int cz = z0 >> 4; cz < (z0 + R) >> 4; cz++) {
+					ChunkAccess ch = level.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, true);
+					for (int a = 0; a < 16; a++) for (int b = 0; b < 16; b++) {
+						int x = (cx << 4) + a, z = (cz << 4) + b, k = (x - x0) * R + (z - z0);
+						int full = groundTop(ch, x, z, level);
+						fullDiff.add((double) (full - truth[k]));
+						if ((full >= sea) != realLand[k]) fullLandFlip++;
+						fullCols++;
+					}
+				}
+			}
+			say(String.format(Locale.ROOT, "FMB FM22 region %s %d %d done: real land %.1f%%, shore columns %d", kind, x0, z0, 100.0 * count(realLand) / (R * R), realShore.size()));
+		}
+		if (fullCols > 0) say(String.format(Locale.ROOT, "FMB FM22 FULL-NOISE ground top: n %d mean %+.2f median %+.1f p95|.| %.1f p99|.| %.1f max|.| %.0f; changed %.1f%% of columns; land/sea flipped %.2f%%", fullCols, mean(fullDiff), pct(fullDiff, 0.5), pctAbs(fullDiff, 0.95), pctAbs(fullDiff, 0.99), pctAbs(fullDiff, 1.0), 100.0 * fullDiff.stream().filter(d -> d != 0).count() / fullCols, 100.0 * fullLandFlip / fullCols));
+		say(String.format(Locale.ROOT, "FMB FM22 B base API vs generated chunks: n %d mean %+.2f p95|.| %.1f max|.| %.0f; base API %.3f ms a column", bErr.size(), mean(bErr), pctAbs(bErr, 0.95), pctAbs(bErr, 1.0), baseCount == 0 ? 0 : baseNanos / 1e6 / baseCount));
+		List<String> keys = new ArrayList<>(agg.keySet());
+		java.util.Collections.sort(keys);
+		for (String k : keys) {
+			Agg g = agg.get(k);
+			int t = Integer.parseInt(k.substring(k.lastIndexOf('t') + 1));
+			int cell = DhGroundTile.cell(t);
+			say(String.format(Locale.ROOT, "FMB FM22 %s: A sample-base mean %+.2f p95|.| %.1f; C mesh-real p95|.| %.1f (slope>8 %.1f, n %d); land area %.3f; shore shift median %.1f p95 %.1f (cell %d: gate %.1f / %d); cave-biome samples %d; CPU a tile %.2f ms; four-triangle cells %.1f%%; bytes a tile %.0f (without corners %.0f)",
+				k, mean(g.a), pctAbs(g.a, 0.95), pctAbs(g.c, 0.95), pctAbs(g.cSteep, 0.95), g.cSteep.size(), g.realLand == 0 ? Double.NaN : (double) g.drawnLand / g.realLand, pct(g.shift, 0.5), pct(g.shift, 0.95), cell, cell / 2.0, cell, g.cave, g.tiles == 0 ? 0 : g.cpu / 1e6 / g.tiles, g.cells == 0 ? 0 : 100.0 * g.fans / g.cells, g.tiles == 0 ? 0 : (double) g.bytes / g.tiles, g.tiles == 0 ? 0 : (double) g.bytesBefore / g.tiles));
+		}
+	}
+
+	static final List<Double> fullDiff = new ArrayList<>();
+	static long fullCols, fullLandFlip;
+
+	/** A full chunk's ground: the top block that blocks motion and is not leaves, logs or fluid (trees, plants, water not ground). */
+	static int groundTop(ChunkAccess ch, int x, int z, ServerLevel level) {
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, 0, z);
+		int start = ch.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15) + 1;
+		for (int y = Math.min(level.getMaxBuildHeight() - 1, start); y > level.getMinBuildHeight(); y--) {
+			p.setY(y);
+			var st = ch.getBlockState(p);
+			if (st.isAir() || !st.getFluidState().isEmpty() || !st.blocksMotion() || st.is(net.minecraft.tags.BlockTags.LEAVES) || st.is(net.minecraft.tags.BlockTags.LOGS)) continue;
+			return y;
+		}
+		return level.getMinBuildHeight();
+	}
+
+	/** Height at (u, v) of a cell drawn as four triangles about its middle m: a (0,0), b (1,0), d (0,1), e (1,1). */
+	static double fan(double u, double v, double a, double b, double d, double e, double m) {
+		// (which of the four: by the two diagonals)
+		double p, q, h1, h2;
+		if (v <= u && u + v <= 1) { // bottom: a, b, m
+			return tri(u, v, 0, 0, a, 1, 0, b, 0.5, 0.5, m);
+		} else if (v <= u) { // right: b, e, m
+			return tri(u, v, 1, 0, b, 1, 1, e, 0.5, 0.5, m);
+		} else if (u + v > 1) { // top: e, d, m
+			return tri(u, v, 1, 1, e, 0, 1, d, 0.5, 0.5, m);
+		}
+		return tri(u, v, 0, 1, d, 0, 0, a, 0.5, 0.5, m);
+	}
+
+	static double tri(double x, double y, double x1, double y1, double h1, double x2, double y2, double h2, double x3, double y3, double h3) {
+		double det = (y2 - y3) * (x1 - x3) + (x3 - x2) * (y1 - y3);
+		double l1 = ((y2 - y3) * (x - x3) + (x3 - x2) * (y - y3)) / det, l2 = ((y3 - y1) * (x - x3) + (x1 - x3) * (y - y3)) / det;
+		return l1 * h1 + l2 * h2 + (1 - l1 - l2) * h3;
+	}
+
+	static final class Agg {
+		final List<Double> a = new ArrayList<>(), c = new ArrayList<>(), cSteep = new ArrayList<>(), shift = new ArrayList<>();
+		long realLand, drawnLand, cave, cpu, tiles, cells, fans, bytes, bytesBefore;
+	}
+
+	static int bytes(DhGroundTile t) {
+		net.minecraft.network.FriendlyByteBuf b = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+		DhGroundTilesPacket.encode(new DhGroundTilesPacket(0, new DhGroundTile[] {t}), b);
+		return b.writerIndex();
+	}
+
+	static int count(boolean[] b) {
+		int n = 0;
+		for (boolean v : b) if (v) n++;
+		return n;
+	}
+
+	/** Top solid non-fluid block of a column of a NOISE chunk. */
+	static int top(ChunkAccess ch, int x, int z, ServerLevel level) {
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, 0, z);
+		int start = ch.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x & 15, z & 15) + 1;
+		for (int y = Math.min(level.getMaxBuildHeight() - 1, start); y > level.getMinBuildHeight(); y--) {
+			p.setY(y);
+			var st = ch.getBlockState(p);
+			if (!st.isAir() && st.getFluidState().isEmpty()) return y;
+		}
+		return level.getMinBuildHeight();
+	}
+
+	/** -1 none; else the index in KINDS: from the base API on a 16-block grid and the surface biome. */
+	static int classify(ServerLevel level, int x0, int z0, int sea) {
+		int n = 0, land = 0, lowLand = 0, desert = 0, river = 0, high = 0, steep = 0;
+		int[][] h = new int[16][16];
+		for (int a = 0; a < 16; a++) for (int b = 0; b < 16; b++) {
+			int x = x0 + a * 16 + 8, z = z0 + b * 16 + 8;
+			int y = base(level, x, z);
+			h[a][b] = y;
+			n++;
+			if (y >= sea) {
+				land++;
+				if (y <= sea + 6) lowLand++;
+				if (y >= sea + 60) high++;
+			}
+			if ((a + b) % 3 == 0) {
+				String bi = biomeAt(level, x, Math.max(y, sea), z);
+				if (bi.equals("desert") || bi.equals("beach")) desert++;
+				if (bi.contains("river")) river++;
+			}
+		}
+		for (int a = 0; a < 15; a++) for (int b = 0; b < 15; b++) if (Math.abs(h[a + 1][b] - h[a][b]) > 24 || Math.abs(h[a][b + 1] - h[a][b]) > 24) steep++;
+		double lf = (double) land / n;
+		if (lf > 0.15 && lf < 0.85 && desert >= 6) return 1;
+		if (lf > 0.15 && lf < 0.85 && lowLand >= 0.6 * land) return 0;
+		if (river >= 4 && lf > 0.5) return 2;
+		if (high >= 20 && steep >= 4) return 3;
+		return -1;
+	}
+
+	static double nearest(int[] p, List<int[]> of) {
+		double best = R;
+		for (int[] q : of) best = Math.min(best, Math.hypot(p[0] - q[0], p[1] - q[1]));
+		return best;
+	}
+
+	static double pct(List<Double> v, double p) {
+		if (v.isEmpty()) return Double.NaN;
+		double[] a = v.stream().mapToDouble(Double::doubleValue).sorted().toArray();
+		return a[Math.min(a.length - 1, (int) (a.length * p))];
+	}
+
+	static double pctAbs(List<Double> v, double p) {
+		if (v.isEmpty()) return Double.NaN;
+		double[] a = v.stream().mapToDouble(d -> Math.abs(d)).sorted().toArray();
+		return a[Math.min(a.length - 1, (int) (a.length * p))];
+	}
+
+	static double mean(List<Double> v) {
+		return v.stream().mapToDouble(Double::doubleValue).average().orElse(Double.NaN);
+	}
+}

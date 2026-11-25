@@ -47,6 +47,14 @@ public final class DhGroundTile {
 	 * top block's map colour. Null: none of the tile's samples. Only with colours.
 	 */
 	public final int[] truth;
+	/**
+	 * FAR-MESH corner sampling (v7, 11-25): CORNERS x CORNERS, corner (i, j) at (tx size + i cell, tz size + j cell), i and j 0 to
+	 * N: the highest solid y there as {@link #heights} has it at the cells' middles (NONE: no ground). The same world place in
+	 * every tile and tier that has it, worked out the same way: neighbouring tiles share their edge's corners bit for bit. Null:
+	 * not worked out (the boxes' tiles; DhGroundMeshMath then takes the four cells' mean, as before v7).
+	 */
+	public final short[] corners;
+	public static final int CORNERS = N + 1;
 	public static final int TRUTH_RGB = 0x01000000, TRUTH_LEAVES = 0x02000000;
 
 	public DhGroundTile(int tx, int tz, short sea, short floor, short[] heights, short[] biomes) {
@@ -62,6 +70,12 @@ public final class DhGroundTile {
 	}
 
 	public DhGroundTile(int tier, int tx, int tz, short sea, short floor, short[] heights, short[] biomes, short[] palette, byte[] colours, int[] truth) {
+		this(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth, null);
+	}
+
+	public DhGroundTile(int tier, int tx, int tz, short sea, short floor, short[] heights, short[] biomes, short[] palette, byte[] colours, int[] truth, short[] corners) {
+		if (corners != null && corners.length != CORNERS * CORNERS) throw new IllegalArgumentException("rough ground corners " + corners.length);
+		this.corners = corners;
 		if (truth != null && (colours == null || truth.length != DhGroundColours.SIDE * DhGroundColours.SIDE)) throw new IllegalArgumentException("rough ground truth");
 		this.truth = truth;
 		if (heights.length != LATTICE * LATTICE || biomes.length != N * N) throw new IllegalArgumentException("rough ground tile " + heights.length + " " + biomes.length);
@@ -81,7 +95,17 @@ public final class DhGroundTile {
 
 	/** This tile with `truth` (the same arrays otherwise: tiles are not changed once made). */
 	public DhGroundTile withTruth(int[] truth) {
-		return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth);
+		return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth, corners);
+	}
+
+	/** This tile with corner samples (CORNERS x CORNERS). */
+	public DhGroundTile withCorners(short[] corners) {
+		return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth, corners);
+	}
+
+	/** Corner (i, j)'s sample, i and j 0 to N (NONE: no ground). Only with corners. */
+	public int corner(int i, int j) {
+		return corners[i * CORNERS + j];
 	}
 
 	/** A tile's key of the 128-block tier ({@link #LEGACY}). */

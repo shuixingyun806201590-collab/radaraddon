@@ -17,6 +17,8 @@ public final class DhGroundTilesPacket {
 	}
 
 	public static void encode(DhGroundTilesPacket m, FriendlyByteBuf b) {
+		// (v7: the layout's number first: a later layout is skipped, never read as this one)
+		b.writeByte(DhGroundNetwork.FORMAT);
 		b.writeInt(m.world);
 		int n = Math.min(MOST, m.tiles.length);
 		b.writeByte(n);
@@ -46,10 +48,28 @@ public final class DhGroundTilesPacket {
 					}
 				}
 			}
+			// v7 (corner sampling, 11-25): none, or 1 and the corners' heights, each as its difference from the cells' mean about it
+			// (a signed byte where it fits, else -128 and the short; mostly small: about 90 bytes a tile against 162 raw)
+			if (t.corners == null) b.writeByte(0);
+			else {
+				b.writeByte(1);
+				for (int ci = 0; ci < DhGroundTile.CORNERS; ci++) for (int cj = 0; cj < DhGroundTile.CORNERS; cj++) {
+					int d = t.corner(ci, cj) - predict(t.heights, ci, cj);
+					if (d > -128 && d < 128) b.writeByte(d);
+					else {
+						b.writeByte(-128);
+						b.writeShort(t.corner(ci, cj));
+					}
+				}
+			}
 		}
 	}
 
 	public static DhGroundTilesPacket decode(FriendlyByteBuf b) {
+		if (!DhGroundNetwork.sameFormat(b.readUnsignedByte(), "tiles")) {
+			b.skipBytes(b.readableBytes());
+			return new DhGroundTilesPacket(0, new DhGroundTile[0]);
+		}
 		int world = b.readInt(), n = b.readUnsignedByte();
 		if (n > MOST) throw new IllegalArgumentException("rough ground tiles sent " + n);
 		DhGroundTile[] tiles = new DhGroundTile[n];
@@ -79,9 +99,29 @@ public final class DhGroundTilesPacket {
 					truth[k] = kind == 0 ? 0 : kind == 2 ? DhGroundTile.TRUTH_LEAVES : DhGroundTile.TRUTH_RGB | b.readUnsignedMedium();
 				}
 			}
-			tiles[i] = new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth);
+			short[] corners = null;
+			if (b.readUnsignedByte() == 1) {
+				corners = new short[DhGroundTile.CORNERS * DhGroundTile.CORNERS];
+				for (int ci = 0; ci < DhGroundTile.CORNERS; ci++) for (int cj = 0; cj < DhGroundTile.CORNERS; cj++) {
+					int d = b.readByte();
+					corners[ci * DhGroundTile.CORNERS + cj] = d == -128 ? b.readShort() : (short) (predict(heights, ci, cj) + d);
+				}
+			}
+			tiles[i] = new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth, corners);
 		}
 		return new DhGroundTilesPacket(world, tiles);
+	}
+
+	/** The rounded mean of the cells with ground about corner (ci, cj) (0 with none): what a corner is sent as a difference from. */
+	static int predict(short[] heights, int ci, int cj) {
+		int sum = 0, n = 0;
+		for (int a = ci - 1; a <= ci; a++) for (int c = cj - 1; c <= cj; c++) {
+			short h = heights[DhGroundTile.at(a, c)];
+			if (h == DhGroundTile.NONE) continue;
+			sum += h;
+			n++;
+		}
+		return n == 0 ? 0 : Math.round(sum / (float) n);
 	}
 
 	public static void handle(DhGroundTilesPacket m, Supplier<NetworkEvent.Context> ctx) {

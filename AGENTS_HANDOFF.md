@@ -41,6 +41,7 @@
 - LOADER-OPEN-1/Opus(session_01AcTM7PqN6yE5H3AJw9p3Lq)：[卡](docs/ai/tasks/2026-11-23-loader-open-1.md) `feat/loader-open-1`；文件见卡头+CrewAmmoPort、ScopeTaovBridge(+Inner,只追加)、ai/ground GroundTurretMount 1 处、新 CrewLoad*
 - FARMESH 卡顿/水色/Claude(session_01AcTM7PC9UbiSKdzuscoaGb)：[卡](docs/ai/tasks/2026-11-24-farmesh-client-stutter-water.md) `feat/farmesh-client-stutter-water` 待审，dhground 包编译过，运行待验
 - PL-032/Fable：[坦克炮](docs/ai/plans/PL-032-tank-cannon-unitary-20261124.md)待拍板
+- FARMESH-SRV(session_01AcTM7RK1HCgM1513LXwKSx)：[卡](docs/ai/tasks/2026-11-24-farmesh-srv-throughput.md) v7格角，容器已验
 
 ## 发布
 - 0.1.6.7 待 Grok 从 `release/0.1.6.7-20261123` 出包：dh_ground 协议 2 双端同 jar；新配置 radaraddon-limb/-zone/-vsr-client.toml；含未编译项（ZONE-1、PA-5、触手等），编译错误报整合会话。

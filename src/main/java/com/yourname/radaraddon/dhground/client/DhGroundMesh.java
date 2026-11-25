@@ -1176,11 +1176,11 @@ public final class DhGroundMesh {
 			java.util.Iterator<Map.Entry<Long, java.util.List<DhGroundTile>>> each = groups.entrySet().iterator();
 			for (int part = 0; part < parts; part++) {
 				long t0 = System.nanoTime();
-				int quads = 0;
+				int quads = 0; // (vertices since v7's triangles)
 				Map.Entry<Long, java.util.List<DhGroundTile>> grp = each.hasNext() ? each.next() : null;
 				BufferBuilder bb = FREE.poll();
 				if (bb == null) bb = new BufferBuilder(1 << 16);
-				bb.begin(VertexFormat.Mode.QUADS, DhGroundMeshShader.FORMAT);
+				bb.begin(VertexFormat.Mode.TRIANGLES, DhGroundMeshShader.FORMAT);
 				try {
 					// (the same order within a part every time: the same bytes for the same tiles)
 					if (grp != null) {
@@ -1264,7 +1264,8 @@ public final class DhGroundMesh {
 	}
 
 	/** Parts a side, tiles (PART_TILES a part at most); how far the camera goes from a tier's origin before the origin is moved. */
-	private static final int PART_SIDE = 4;
+	/** v7 (11-25): parts 2 x 4 tiles (triangles, some fans: about three times the vertices a tile), so one upload stays as small as before. */
+	private static final int PART_SIDE = 4, PART_SIDE_X = 2;
 	private static final double ORIGIN_KEEP = 2048;
 	/** Frames a swapped-out buffer waits before it is filled again (stutter 11-24: one the GPU may still be drawing from). */
 	private static final int VB_WAIT = 3;
@@ -1272,7 +1273,7 @@ public final class DhGroundMesh {
 	private static long partsKept;
 
 	private static long group(int tx, int tz) {
-		return (long) Math.floorDiv(tx, PART_SIDE) << 32 | Math.floorDiv(tz, PART_SIDE) & 0xFFFFFFFFL;
+		return (long) Math.floorDiv(tx, PART_SIDE_X) << 32 | Math.floorDiv(tz, PART_SIDE) & 0xFFFFFFFFL;
 	}
 
 	/** The live part of tier t at place `group` whose bytes were `hash`, drawn from `origin`; null if none. */
@@ -1337,7 +1338,7 @@ public final class DhGroundMesh {
 				STEP_MOST[1] = Math.max(STEP_MOST[1], p2 - p1);
 				STEP_MOST[2] = Math.max(STEP_MOST[2], p3 - p2);
 				STEP_MOST[3] = Math.max(STEP_MOST[3], (long) done.drawState().vertexCount());
-				STAGING[t].add(new DhGroundMeshPart(vb, (Integer) r[3] * 4, (Long) r[9], (Long) r[10]));
+				STAGING[t].add(new DhGroundMeshPart(vb, (Integer) r[3], (Long) r[9], (Long) r[10]));
 			} else STAGING[t].add(null);
 			FREE.add(bb);
 			rebuildNanos += (Long) r[5];
@@ -1648,6 +1649,7 @@ public final class DhGroundMesh {
 			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, (!DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; " + PACK_NOTE) + (net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") ? "; Distant Horizons: " + DhGroundMeshDh.status() : "") + "; " + DhGroundComposite.status())
 			+ String.format(Locale.ROOT, "; colours worked out off the render thread %d (%.2f ms each, %.2f ms at most), put in on it %d (%.2f ms each, %.2f ms at most), being worked out %d (the longest waiting %.1f s), failed %d; tiers being built %d (the longest waiting %.1f s), builds failed %d; parts kept on the GPU unchanged %d",
 				coloured, coloured == 0 ? 0 : colourNanos / 1e6 / coloured, colourMost / 1e6, commits, commits == 0 ? 0 : commitNanos / 1e6 / commits, commitMost / 1e6, COLOURING.size(), oldest(COLOURING.values()), colourFailed, building(), oldest(java.util.Arrays.stream(BUILD_SINCE).filter(x -> x != 0).boxed().toList()), buildFailed, partsKept)
+			+ String.format(Locale.ROOT, "; v7 cells built %d, as four triangles %d (%.1f%%)", DhGroundMeshBuild.CELLS.get(), DhGroundMeshBuild.FANNED.get(), DhGroundMeshBuild.CELLS.get() == 0 ? 0 : 100.0 * DhGroundMeshBuild.FANNED.get() / DhGroundMeshBuild.CELLS.get())
 			+ DhGroundFrameClock.status();
 	}
 }

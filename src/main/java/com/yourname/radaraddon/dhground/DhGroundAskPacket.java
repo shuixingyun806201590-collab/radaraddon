@@ -32,6 +32,7 @@ public final class DhGroundAskPacket {
 	}
 
 	public static void encode(DhGroundAskPacket m, FriendlyByteBuf b) {
+		b.writeByte(DhGroundNetwork.FORMAT);
 		int n = Math.min(MOST, m.tiles.length);
 		b.writeByte(n | (m.colours ? 0x80 : 0));
 		if (m.colours) {
@@ -49,6 +50,10 @@ public final class DhGroundAskPacket {
 	}
 
 	public static DhGroundAskPacket decode(FriendlyByteBuf b) {
+		if (!DhGroundNetwork.sameFormat(b.readUnsignedByte(), "asks")) {
+			b.skipBytes(b.readableBytes());
+			return new DhGroundAskPacket(new long[0], false);
+		}
 		int head = b.readUnsignedByte(), n = head & 0x7F;
 		boolean colours = (head & 0x80) != 0;
 		double cx = 0, cy = 0, cz = 0, vx = 0, vz = 0;
@@ -74,7 +79,8 @@ public final class DhGroundAskPacket {
 	public static void handle(DhGroundAskPacket m, Supplier<NetworkEvent.Context> ctx) {
 		ctx.get().enqueueWork(() -> {
 			ServerPlayer p = ctx.get().getSender();
-			if (p != null) DhGroundServer.asked(p, m.tiles, m.colours, m);
+			// (none: a layout this side cannot read, skipped; not to be taken as an ask without colours)
+			if (p != null && m.tiles.length > 0) DhGroundServer.asked(p, m.tiles, m.colours, m);
 		});
 		ctx.get().setPacketHandled(true);
 	}
