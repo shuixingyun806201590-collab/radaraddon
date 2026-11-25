@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundQueue", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead", "DhGroundTruthCache", "DhGroundDiskCache", "DhGroundSurfaceRule", "DhGroundTruthApply"]
+NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundQueue", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead", "DhGroundTruthCache", "DhGroundDiskCache", "DhGroundSurfaceRule", "DhGroundTruthApply", "DhGroundTruthDisk"]
 PASS = FAIL = 0
 
 
@@ -63,6 +63,31 @@ public class Probe {
   List<DhGroundTruthApply.Column> worse=new ArrayList<>(); for(DhGroundTruthApply.Column c:cols) worse.add(new DhGroundTruthApply.Column(c.x(),c.z(),c.ground()+5,c.water(),DhGroundTruthApply.L1));
   Map<Long,DhGroundTile> out2=DhGroundTruthApply.apply(worse, had::get, 3);
   System.out.println("TRUTH rule="+rule+" laid="+(laid>1000)+" notLaid="+notLaid+" edgeAfter="+edgeAfter+" changed="+(out.size()>50)+" worse="+out2.size());
+ }
+ // TRUTHDISK (FM2-1b): true columns on disk: not had until their region is loaded (off the caller's thread); back the same
+ // after a close and reopen (water none kept as none, negative places, tier 0's middles); off the lattice not kept; another
+ // stamp not read and the file gone; no .tmp left
+ static void truthDiskTest(){
+  try{
+   java.nio.file.Path dir=java.nio.file.Files.createTempDirectory("truthdisk");
+   DhGroundTruthDisk d=new DhGroundTruthDisk(dir,7L,1L<<30,x->{});
+   boolean first=d.get(8,16)==null, early=d.put(8,16,70,62,1); d.get(-8,-16); d.get(-4,-516);
+   d.settle();
+   d.put(8,16,70,62,1); d.put(12,20,50,DhGroundSurfaceRule.NO_WATER,4); d.put(-8,-16,33,DhGroundSurfaceRule.NO_WATER,0); d.put(-4,-516,-40,-41,2); d.put(9,16,99,99,0);
+   boolean off=DhGroundTruthDisk.slot(9,16)==-1 && d.get(9,16)==null;
+   d.close();
+   DhGroundTruthDisk e=new DhGroundTruthDisk(dir,7L,1L<<30,x->{});
+   boolean lazy=e.get(8,16)==null; e.get(-8,-16); e.get(-4,-516); e.settle();
+   StringBuilder back=new StringBuilder();
+   for(int[] at:new int[][]{{8,16},{12,20},{-8,-16},{-4,-516}}){ int[] c=e.get(at[0],at[1]); back.append(back.length()==0?"":",").append(c==null?"null":c[0]+"/"+(c[1]==DhGroundSurfaceRule.NO_WATER?"none":""+c[1])+"/"+c[2]); }
+   e.close();
+   DhGroundTruthDisk o=new DhGroundTruthDisk(dir,8L,1L<<30,x->{});
+   o.get(8,16); o.settle();
+   boolean other=o.get(8,16)==null && !java.nio.file.Files.exists(dir.resolve(DhGroundTruthDisk.name(8,16)));
+   o.close();
+   long tmp; try(var st=java.nio.file.Files.list(dir)){ tmp=st.filter(q->q.toString().endsWith(".tmp")).count(); }
+   System.out.println("TRUTHDISK first="+first+" early="+early+" back="+back+" off="+off+" lazy="+lazy+" other="+other+" tmp="+tmp);
+  } catch(Exception ex){ System.out.println("TRUTHDISK error="+ex); }
  }
  static int run(int seed, int CS, int ASKS){
    Random rnd=new Random(seed); int top=5; double[] rad=DhGroundRings.radii(top+1,0,48);
@@ -298,6 +323,7 @@ public class Probe {
   System.out.println("CORNERS edgeBad="+edgeBad+" ringBad="+ringBad+" tierBad="+tierBad+" vertBad="+vertBad+" midBad="+midBad+" fans="+(fans>0)+" flatFans="+flatFans);
   }
   truthTest();
+  truthDiskTest();
   // FAR-MESH: RINGS about the camera, 64 cells a ring: none twice, none in another, every place out to the top ring once, the finest ring finest; a camera high up starts coarser
   int rTwice=0, rOver=0, rHole=0, rMulti=0, rNearCoarse=0, rMost=0; double cxm=-1234.5, czm=8765.4;
   int RC=48; int rTop=0; while(rTop<DhGroundTile.TIERS-1 && (double)DhGroundTile.cell(rTop)*RC<64000) rTop++;
@@ -522,6 +548,12 @@ MUTATIONS = [
     ("an idle client saves up without end", "double most = perSecond * 2.0;", "double most = perSecond * 2000.0;", "DhGroundBudget", "BUDGET"),
     ("nothing is taken from the allowance", "have -= 1;", "", "DhGroundBudget", "BUDGET"),
     ("the stamp not looked at", "in.readLong() != stamp", "in.readLong() == Long.MIN_VALUE", "DhGroundDiskCache", "DISKCACHE"),
+    ("true heights: the stamp not looked at", "in.readInt() != VERSION || in.readLong() != stamp) {\n\t\t\t\t\tstale", "in.readInt() != VERSION) {\n\t\t\t\t\tstale", "DhGroundTruthDisk", "TRUTHDISK"),
+    ("true heights: no water read back as a water face", "r.water[s] == Short.MIN_VALUE ? DhGroundSurfaceRule.NO_WATER : r.water[s]", "r.water[s]", "DhGroundTruthDisk", "TRUTHDISK"),
+    ("true heights: the kept mark left on the flags read back", "r.flags[s] & 0x7F}", "r.flags[s] & ~KEPT}", "DhGroundTruthDisk", "TRUTHDISK"),
+    ("true heights: tier 0's middles not kept", "if (ax % LATTICE == h && az % LATTICE == h)", "if (false)", "DhGroundTruthDisk", "TRUTHDISK"),
+    ("true heights: nothing written on close", "				for (Object[] d : due) write((String) d[0], (byte[]) d[1]);\n				trim();", "				trim();", "DhGroundTruthDisk", "TRUTHDISK"),
+    ("true heights: a region read on the caller's thread", "worker.execute(() -> load(name));\n\t\t\t\t\t} catch (java.util.concurrent.RejectedExecutionException e) {\n\t\t\t\t\t\tloading.remove(name);\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\treturn null;", "worker.execute(() -> load(name));\n\t\t\t\t\t} catch (java.util.concurrent.RejectedExecutionException e) {\n\t\t\t\t\t\tloading.remove(name);\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\ttry { wait(50); } catch (InterruptedException ie) {}\n\t\t\t\tr = regions.get(name);\n\t\t\t\tif (r == null) return null;", "DhGroundTruthDisk", "TRUTHDISK"),
     ("the most lately used trimmed first", "Long.compare(info.get(a)[1], info.get(b)[1])", "Long.compare(info.get(b)[1], info.get(a)[1])", "DhGroundDiskCache", "DISKCACHE"),
     ("nothing written on close", "					write((String) d[0], r);\n				}\n				trim();", "				}\n				trim();", "DhGroundDiskCache", "DISKCACHE"),
     ("a cell is not drawn down to a lower one next to it (gaps on a slope)", "if (has(i - 1, j)) low = Math.min(low, height(i - 1, j));", "", "DhGroundTile", "TILE"),
@@ -608,6 +640,7 @@ def verdicts(out):
         "ONETIER": f("ONETIER", "missing") == "0",
         "TRUTHCACHE": f("TRUTHCACHE", "g") == "true,true,false" and f("TRUTHCACHE", "mixed") == "true,true,true" and f("TRUTHCACHE", "none") == "false" and f("TRUTHCACHE", "went") == "511"
         and f("TRUTHCACHE", "near") == "true" and f("TRUTHCACHE", "far") == "true" and f("TRUTHCACHE", "push") == "8,0,8" and f("TRUTHCACHE", "merged") == "10" and f("TRUTHCACHE", "restart") == "true",
+        "TRUTHDISK": f("TRUTHDISK", "first") == "true" and f("TRUTHDISK", "early") == "false" and f("TRUTHDISK", "back") == "70/62/1,50/none/4,33/none/0,-40/-41/2" and f("TRUTHDISK", "off") == "true" and f("TRUTHDISK", "lazy") == "true" and f("TRUTHDISK", "other") == "true" and f("TRUTHDISK", "tmp") == "0",
         "DISKCACHE": f("DISKCACHE", "miss") == "true" and f("DISKCACHE", "same") == "true" and f("DISKCACHE", "other") == "true" and f("DISKCACHE", "bad") == "true" and f("DISKCACHE", "trimmed") == "true" and f("DISKCACHE", "clean") == "true" and f("DISKCACHE", "gone") == "true",
         "VOID": f("VOID", "foot") == "68" and f("VOID", "has") == "false,true" and f("VOID", "empty") == "false" and f("VOID", "allEmpty") == "true" and f("VOID1", "empty") == "false",
     }
@@ -658,6 +691,7 @@ if out is not None:
         "BOXES": "DH-B2-P2: default lanes, 52 headings, sea / plain / mountains: at most 27 000 boxes after merging, the finest tier along rows only (the same as before P2)",
         "ONETIER": "DH-B2-P2: with the finest lane empty and the coarser no bigger, every tile the one-tier lane had is still had at the 128 tier",
         "TRUTHCACHE": "FAR-MESH truth kept (Fable 11-24): merged a sample at a time (part truth, part rules), never going back to the rules; bounded, the farthest first; at most 8 tiles a second sent again, each once while waiting; forgotten on a restart",
+        "TRUTHDISK": "FM2-1b (11-25): true columns on disk: not had (and not taken) until their region is loaded off the caller's thread; back the same after close and reopen (no water kept as none; negative places; tier 0's middles); off the sample lattice not kept; another stamp not read and its file deleted; no .tmp left",
         "DISKCACHE": "FAR-MESH disk cache D (Fable 11-24): a tile back the same after close and reopen, coloured or not apart; another stamp or a bad file not read and deleted (Fable 11-24); over the cap the least lately used file goes; no .tmp left",
         "VOID": "a cell without ground is known as such; the one next to it is not drawn down to the world's floor for it; a tile with none at all is empty",
     }
