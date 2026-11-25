@@ -120,11 +120,19 @@ final class DhGroundFrameClock {
 	}
 
 	/** The frame before is over (AFTER_SKY): its total kept. */
+	/** The last whole frame's length (ns; 0 none yet, or after a pause): the tiles' arrival budget scales with it (low frame rates). */
+	private static long lastWholeNs;
+
+	static long lastWhole() {
+		return lastWholeNs;
+	}
+
 	static void frame() {
 		long t = System.nanoTime();
 		DhGroundFrameTrace.frame(t, PART_NOW, lastFrame == 0 || t - lastFrame >= PAUSED);
 		if (lastFrame != 0 && t - lastFrame < PAUSED) {
 			long d = t - lastFrame;
+			lastWholeNs = d;
 			WHOLE[wholeN++ % KEPT] = d;
 			wholeMost = Math.max(wholeMost, d);
 			secondFrames++;

@@ -1234,7 +1234,7 @@ public final class DhGroundMesh {
 
 	/** One finished part a frame to the GPU (render thread); a tier's parts all up, they replace the ones drawn. */
 	/** Render-thread time a frame for uploads (Fable 11-23: as many as fit, at least one; a real card at 60+ fps takes many). */
-	private static final long UPLOAD_BUDGET = 1_500_000L;
+	private static final long UPLOAD_BUDGET = 1_500_000L, UPLOAD_SLOW_MOST = 3_000_000L;
 	private static final Matrix4f MV = new Matrix4f();
 	/** Longest: buffer made or reused, bound and uploaded, unbound (ns); most vertices in one part. */
 	private static final long[] STEP_MOST = new long[4];
@@ -1262,6 +1262,10 @@ public final class DhGroundMesh {
 		}
 		// (what the frame has spent already, its tick (the rings) above all, comes off the budget; a quarter of it at least)
 		long budget = Math.max(UPLOAD_BUDGET / 4, UPLOAD_BUDGET - DhGroundFrameClock.spent());
+		// (bench D 11-25, candidate blocker A: at 0.4 fps (llvmpipe + BSL) one tile a frame came in, 187 in 8 min, all stand-ins,
+		// none of the wanted; the freeze coloured them as they came. The budget also by the frame's length: 1 % of the last whole
+		// frame, at most UPLOAD_SLOW_MOST (the gate's 4 ms a frame kept): unchanged at 60 fps (0.17 ms), 3 ms a frame at 1 fps)
+		budget = Math.max(budget, Math.min(UPLOAD_SLOW_MOST, DhGroundFrameClock.lastWhole() / 100));
 		// (stutter 11-24: the tiles come (their colours into the textures) and the tiers' parts share the budget; one of each at
 		// least, so neither waits on the other)
 		boolean c = colourTimed(), p = uploadTimed();
