@@ -1427,6 +1427,9 @@ public final class DhGroundMeshAfterPack {
 			    if (kind == 0) discard;
 			    if (kind == 2) {
 			        if (V4Hybrid == 0 || Clouds != 2 || EdgeReady == 0) discard;
+			        // The alpha difference encodes the narrow reverse band. Outside
+			        // it, avoid four-tap reconstruction and all receiver depth checks.
+			        if (texture(EdgePackField, uv).a - texture(EdgeField, uv).a <= 0.0001) discard;
 			        vec3 pic = texture(Pic, uv).rgb;
 			        vec3 corrected = harmonizeWater(uv, pic, 2);
 			        if (all(equal(corrected, pic))) discard;
