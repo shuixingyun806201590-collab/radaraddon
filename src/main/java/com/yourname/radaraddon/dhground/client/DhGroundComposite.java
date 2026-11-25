@@ -267,12 +267,20 @@ public final class DhGroundComposite {
 	// ---- water owner mask (debug, default off; for the water session's owner view): what the scene has in each pixel
 	/** On: at G the main depth kept (R32F), at W the owner code written (R8, sampler FarOwner of far_mesh). */
 	static boolean owner;
-	private static int ownProgram, ownFbo, gTex, ownerTex, ownW, ownH, uOMc, uOG, uODh, uOMode, uOScene;
+	private static int ownProgram, ownFbo, gTex, ownerTex, ownW, ownH, uOMc, uOG, uODh, uOOwn, uOMode, uOScene;
 	private static final String OWN_MAIN = """
-			uniform sampler2D Mc; uniform sampler2D G; uniform sampler2D Dh; uniform int Mode; uniform vec4 FarScene;
+			uniform sampler2D Mc; uniform sampler2D G; uniform sampler2D Dh; uniform sampler2D Own; uniform int Mode; uniform vec4 FarScene;
 			out vec4 o;
 			void main() {
 			    ivec2 p = ivec2(gl_FragCoord.xy);
+			    if (Mode == 2) {
+			        // the overlay (water session's colours, half over the picture): vanilla's water with no vanilla sea bed magenta,
+			        // with one green; DH in front yellow; nothing: untouched (the mesh's own water / sea bed: far_water.glsl)
+			        int k = int(texelFetch(Own, p, 0).r * 255.0 + 0.5);
+			        if (k % 4 >= 2) { o = vec4(1.0, 1.0, 0.0, 0.5); return; }
+			        if (k % 2 == 1) { o = k >= 4 ? vec4(1.0, 0.0, 1.0, 0.5) : vec4(0.0, 1.0, 0.0, 0.5); return; }
+			        discard;
+			    }
 			    float d = texelFetch(Mc, p, 0).r;
 			    if (Mode == 0) { o = vec4(d); return; }
 			    float g = texelFetch(G, p, 0).r;
@@ -285,11 +293,13 @@ public final class DhGroundComposite {
 			        float dd = texelFetch(Dh, clamp(p * ds / ms, ivec2(0), ds - 1), 0).r;
 			        if (dd < 1.0 && (g >= 1.0 || farLinear(dd, FarScene.z, FarScene.w) < farLinear(g, FarScene.x, FarScene.y))) c += 2;
 			    }
+			    // bit 2: vanilla had nothing here at G (no sea bed of its own under its water)
+			    if (g >= 1.0) c += 4;
 			    o = vec4(float(c) / 255.0);
 			}
 			""";
 
-	/** The owner mask's texture (0: none yet): R8, the code times 1/255: bit 0 vanilla's translucent (water), bit 1 DH. */
+	/** The owner mask's texture (0: none yet): R8, the code times 1/255: bit 0 vanilla's translucent (water), bit 1 DH, bit 2 vanilla empty at G. */
 	static int ownerTexture() {
 		return owner ? ownerTex : 0;
 	}
@@ -325,6 +335,27 @@ public final class DhGroundComposite {
 		bind(false);
 	}
 
+	/**
+	 * At the end of W (ours bound, the caller's state saved): the owner view over the picture, blended half, no depth. Vanilla's
+	 * water is in the picture by then (not with Fabulous: composited later, over this).
+	 */
+	static void ownerOverlay() {
+		if (!owner || ownProgram == 0 || ownerTex == 0) return;
+		org.lwjgl.opengl.GL20.glUseProgram(ownProgram);
+		GL30.glBindVertexArray(vao);
+		GL11.glDisable(GL11.GL_DEPTH_TEST);
+		GL11.glDepthMask(false);
+		GL11.glEnable(GL11.GL_BLEND);
+		org.lwjgl.opengl.GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE);
+		GL11.glColorMask(true, true, true, true);
+		com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE3);
+		com.mojang.blaze3d.platform.GlStateManager._bindTexture(ownerTex);
+		org.lwjgl.opengl.GL20.glUniform1i(uOOwn, 3);
+		org.lwjgl.opengl.GL20.glUniform1i(uOMode, 2);
+		GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+		com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
+	}
+
 	private static boolean ownerReady() {
 		if (program == 0) return false;
 		if (ownProgram == 0) {
@@ -352,6 +383,7 @@ public final class DhGroundComposite {
 			uOG = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "G");
 			uODh = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "Dh");
 			uOMode = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "Mode");
+			uOOwn = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "Own");
 			uOScene = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "FarScene");
 		}
 		if (ownFbo == 0 || ownW != fboW || ownH != fboH) {

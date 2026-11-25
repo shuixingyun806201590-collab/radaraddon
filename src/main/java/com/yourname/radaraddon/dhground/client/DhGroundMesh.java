@@ -1019,6 +1019,7 @@ public final class DhGroundMesh {
 				DhGroundMeshSky.hazeBand(COMP_VIEW, COMP_PROJ, compDip, BAND, BAND_BASE, sunSideX, compReach * 0.5);
 				if (DhGroundConfig.meshClouds()) DhGroundMeshClouds.draw(COMP_VIEW, COMP_PROJ, compCam.x, compCam.y, compCam.z, DhGroundConfig.meshCloudY(), compCurve, compReach, COMP_FOG, HAZE, compHazeL, compTime, compRain);
 			}
+			if (water) DhGroundComposite.ownerOverlay();
 			DhGroundComposite.gpuEnd(pass);
 			ok = true;
 		} catch (RuntimeException ex) {
@@ -1602,7 +1603,7 @@ public final class DhGroundMesh {
 				}))))
 				.then(Commands.literal("owner").then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> {
 					DhGroundComposite.owner = com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "on");
-					c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH composite water owner mask " + (DhGroundComposite.owner ? "on (sampler FarOwner: bit 0 vanilla's translucent, bit 1 DH)" : "off")), false);
+					c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH composite water owner mask " + (DhGroundComposite.owner ? "on (overlay: magenta vanilla water, no vanilla sea bed; green with one; yellow DH in front. Sampler FarOwner: bit 0 vanilla translucent, bit 1 DH, bit 2 vanilla empty at G)" : "off")), false);
 					return 1;
 				})))
 				.then(Commands.literal("topbias").then(Commands.argument("floor", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 64)).then(Commands.argument("rel", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 0.1)).executes(c -> {
