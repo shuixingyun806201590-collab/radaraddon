@@ -24,7 +24,7 @@ public final class DhGroundConfig {
 		VERIFY_COLUMN_CACHE = b.comment("Proof mode (Fable 11-23): every height worked out twice, with and without the column cache, and compared (/radar_dhground counts columns and tiles that differ; any at all and the cache goes). Slower; off by default.").define("verifyColumnCache", false);
 		PREFETCH_AHEAD = b.comment("FAR-MESH: for a fast player whose client draws the mesh, the tiles about where it will be 2 and 4 s on (its finest three tiers) are made while the tile threads are idle, before it asks; nothing more is sent. Off by default: on the container bench (one CPU shared by server and client) it made tiles 30% slower and nothing nearer sharper (round 9); to be tried on a machine with cores to spare.").define("prefetchAhead", false);
 		PER_SECOND = b.comment("Tiles (8 x 8 cells of any tier, about 350 bytes) worked out and sent to one player in a second at the most.").defineInRange("tilesPerSecond", 200, 4, 400);
-		CONFIG_VERSION = b.comment("Which defaults this file was last brought up to (user 11-24: a file from before kept threads 2 and tilesPerSecond 60, the far mesh starved). Under 2: threads 2 becomes 0 (by the machine) and tilesPerSecond 60 or 100 becomes 200; under 3 (11-25): meshFinalDensity false becomes true; once each, then 3. A value you set yourself otherwise is kept.").defineInRange("configVersion", 0, 0, 1000);
+		CONFIG_VERSION = b.comment("Which defaults this file was last brought up to (user 11-24: a file from before kept threads 2 and tilesPerSecond 60, the far mesh starved). Under 2: threads 2 becomes 0 (by the machine) and tilesPerSecond 60 or 100 becomes 200; under 3 (11-25): meshFinalDensity false becomes true; under 4 (0.1.6.9): meshClouds false becomes true; once each, then 4. A value you set yourself otherwise is kept.").defineInRange("configVersion", 0, 0, 1000);
 		THREADS = b.comment("Threads that work them out; 0 = by the machine (Fable 11-24): a quarter of its cores, at least 2, at most 8. While the server's ticks run long (over 45 ms on average) half of them wait, back when under 35.").defineInRange("threads", 0, 0, 8);
 		MESH_TRUTH = b.comment("FAR-MESH (Fable 11-24): where the mesh's tiles lie over loaded chunks, their colours are the world's own tops (map colours: snow, ice, stone, sand, what players built; woods by their leaves), read on the server thread within 0.5 ms a tick, never loading a chunk; a tile that gains them is sent again (at most 8 a second a player). Kept while the server runs (bounded): after a restart, or far off, the rules' colours.").define("meshTruth", false);
 		MESH_FINAL_DENSITY = b.comment("FAR-MESH (11-24 height profile: the ground 4-6 blocks low, 13 on coarse points, snowy shores under the sea): the heights from the generator's final density (as chunks are made; slower): looked down from 40 over its rough first guess (the final density has caves: not halved). On since 11-25 (v7 corner sampling, FM2-2 bench: a tile 12.0 ms against 11.5 with the coast band only, t0 mesh height p95 on ridges 8.9 against 20.8, river valleys 2.4 against 10.3); off: the coast band (meshFinalDensityCoast) or the rough guess.").define("meshFinalDensity", true);
@@ -67,10 +67,10 @@ public final class DhGroundConfig {
 		MESH_COMPOSITE = b.comment("FAR-MESH unified depth composite (11-25): the mesh's ground drawn after vanilla's solid/cutout layers and Distant Horizons, its water after vanilla's translucent layer, each pixel kept only where it is nearer than vanilla's and DH's depth; false: the old single pass after the sky. On by default from 0.1.6.9 (user 11-25; verified on the full-client bench standing still and for each fallback, not yet in fast flight); /radar_farmesh status says which way each frame went and why.").define("meshComposite", true);
 		MESH_PUT_QUOTA = b.comment("FAR-MESH (11-25): tiles put into the textures by a quota of time a second (as many as come, the backlog in about 2 s), wanted tiles before stand-ins; the frame's cap kept (2 ms under 50 ms frames, else max(4 ms, 2 % of the frame), 20 ms at most). false: as before, a fixed time a frame and in the order they came.").define("meshPutQuota", true);
 		MESH_BATCH_UPLOAD = b.comment("FAR-MESH (11-25): the tiles put in a frame sent to the GPU together at its end, one upload for blocks near each other in a row of the texture, not up to ten a tile (slow drivers pay a lot an upload). false: each tile's at once, as before.").define("meshBatchUpload", true);
-		MESH_ART_AO = b.comment("FAR-MESH: valleys darker by the ground's curvature (ambient occlusion). Not yet verified in a full game; off for this version.").define("meshArtAo", false);
-		MESH_WATER_OPTICS = b.comment("FAR-MESH meshArt: the far water's optics (ripples, the sky reflected by Fresnel, the sun's glint). Not yet verified in a full game; off for this version: the water as the approved 11-24 freeze had it. Biome water colours and the sea bed's shading are not affected.").define("meshWaterOptics", false);
+		MESH_ART_AO = b.comment("FAR-MESH: valleys darker by the ground's curvature (ambient occlusion). On by default from 0.1.6.9 (user 11-25); not yet verified in a full game.").define("meshArtAo", true);
+		MESH_WATER_OPTICS = b.comment("FAR-MESH meshArt: the far water's optics (ripples, the sky reflected by Fresnel, the sun's glint). On by default from 0.1.6.9 (user 11-25), not yet verified in a full game; false: the water as the approved 11-24 freeze had it. Biome water colours and the sea bed's shading are not affected.").define("meshWaterOptics", true);
 		MESH_ART_LIGHT = b.comment("FAR-MESH meshArt (Fable 11-24 item 2, not yet seen in a game): the land lit by the frame's own sun or moon and the sky's light (dark at night, warm low sun), not a sun fixed in the south-east.").define("meshArtLight", false);
-		MESH_CLOUDS = b.comment("FAR-MESH ⑩: a far cloud layer of our own past vanilla's clouds out to the mesh's edge (a made-up pattern, drifting, gone into the haze far off). Vanilla's clouds untouched. Off by default until tried. Only with meshArt, without a shader pack.").define("meshClouds", false);
+		MESH_CLOUDS = b.comment("FAR-MESH ⑩: a far cloud layer of our own past vanilla's clouds out to the mesh's edge (a made-up pattern, drifting, gone into the haze far off). Vanilla's clouds untouched. On by default from 0.1.6.9 (user 11-25), not yet verified in a full game. Only with meshArt, without a shader pack.").define("meshClouds", true);
 		MESH_CLOUD_Y = b.comment("FAR-MESH ⑩: the far cloud layer's height (vanilla's clouds are at 192).").defineInRange("meshCloudY", 192, 0, 2000);
 		MESH_SHADER_DIAG = b.comment("FAR-MESH with a shader pack, after: every 4 s read the picture back and log what the mesh covers and which depths are far (bench evidence; stalls the GPU). Off by default.").define("meshShaderDiag", false);
 		MESH_SHADER_BRIGHTNESS = b.comment("FAR-MESH with a shader pack, after: the mesh's brightness times this (the pack's tone mapping is not applied to it).").defineInRange("meshShaderBrightness", 1.0, 0.2, 3.0);
@@ -211,11 +211,11 @@ public final class DhGroundConfig {
 	}
 
 	public static boolean meshArtAo() {
-		return on(MESH_ART_AO, false);
+		return on(MESH_ART_AO, true);
 	}
 
 	public static boolean meshWaterOptics() {
-		return on(MESH_WATER_OPTICS, false);
+		return on(MESH_WATER_OPTICS, true);
 	}
 
 	public static boolean meshComposite() {
@@ -231,7 +231,7 @@ public final class DhGroundConfig {
 	}
 
 	public static boolean meshClouds() {
-		return on(MESH_CLOUDS, false);
+		return on(MESH_CLOUDS, true);
 	}
 
 	public static int meshCloudY() {
@@ -435,7 +435,7 @@ public final class DhGroundConfig {
 	}
 
 	/** The defaults this file is brought up to (CONFIG_VERSION). */
-	public static final int CONFIG_NOW = 3;
+	public static final int CONFIG_NOW = 4;
 
 	/**
 	 * Once, on the server, a file from before CONFIG_NOW brought up: threads 2 (the old default) to 0, tilesPerSecond 60 or 100
@@ -458,6 +458,11 @@ public final class DhGroundConfig {
 			if (CONFIG_VERSION.get() < 3 && !MESH_FINAL_DENSITY.get()) {
 				MESH_FINAL_DENSITY.set(true);
 				done.append(" meshFinalDensity false -> true (the heights from the generator's final density)");
+			}
+			// (4, 0.1.6.9, user 11-25: the far clouds on by default; a file from before has the old default false written in it)
+			if (CONFIG_VERSION.get() < 4 && !MESH_CLOUDS.get()) {
+				MESH_CLOUDS.set(true);
+				done.append(" meshClouds false -> true (the far cloud layer)");
 			}
 			CONFIG_VERSION.set(CONFIG_NOW);
 			SPEC.save();
