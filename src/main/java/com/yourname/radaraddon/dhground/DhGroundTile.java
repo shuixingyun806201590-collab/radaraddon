@@ -63,6 +63,8 @@ public final class DhGroundTile {
 	public final short[] cornerWater;
 	/** Client-only measured L1 crown tops (inclusive block y), NONE where unavailable. Not terrain or water and never serialized. */
 	public final short[] cornerCanopy, heightCanopy;
+	/** A successful dry/wet sample with no leaf crown, distinct from missing evidence (NONE). */
+	public static final short NO_CROWN = Short.MIN_VALUE + 1;
 	/** FM2-1b adaptive cells (11-25; meshAdaptive, tier 0): split flags and the samples they need (DhGroundFine); null: none. */
 	public final DhGroundFine fine;
 	public static final short NO_WATER = Short.MIN_VALUE;
