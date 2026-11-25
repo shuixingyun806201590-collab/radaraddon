@@ -763,6 +763,32 @@ public final class DhGroundMeshAfterPack {
 			        float fx = hazeFar / 1024.0 * PackFog.x;
 			        fx = min(fx, (fx - 0.8) * 0.25 + 0.8);
 			        c = mix(c, pic, (1.0 - cloud) * min(1.0 - exp(-2.0 * pow(max(fx, 0.0), PackFog.y)), PackFog.w));
+			        // (user 11-25: the stepped border between the pack's terrain and the mesh softened. Where the pack's terrain (a
+			        // pixel with scene depth) lies within a few dozen pixels of this mesh pixel, below or beside it, the mesh takes
+			        // the pack's colour there, the more the nearer: a band of the mesh's side going over into the pack's terrain,
+			        // nothing of the pack's own pixels touched. Only with the haze on)
+			        if (PackFog.w > 0.0) {
+			            vec2 px = 1.0 / vec2(textureSize(Scene, 0));
+			            float reach = 0.045 / px.y, best = 0.0;
+			            vec3 edge = c;
+			            for (int d = 0; d < 5; d++) {
+			                vec2 dir = d == 0 ? vec2(0.0, -1.0) : d == 1 ? vec2(-0.71, -0.71) : d == 2 ? vec2(0.71, -0.71) : d == 3 ? vec2(-1.0, 0.0) : vec2(1.0, 0.0);
+			                for (int k = 1; k <= 4; k++) {
+			                    float r = reach * float(k) / 4.0;
+			                    vec2 at = uv + dir * r * px;
+			                    if (at.x < 0.0 || at.x > 1.0 || at.y < 0.0) break;
+			                    if (texture(Scene, at).r < 0.99999) {
+			                        float wgt = 1.0 - (float(k) - 0.5) / 4.0;
+			                        if (wgt > best) {
+			                            best = wgt;
+			                            edge = texture(Pic, at).rgb;
+			                        }
+			                        break;
+			                    }
+			                }
+			            }
+			            c = mix(c, edge, best * best * 0.9);
+			        }
 			    }
 			    o = vec4(c, 1.0);
 			}
