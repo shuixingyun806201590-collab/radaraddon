@@ -1,0 +1,57 @@
+[25Nov2026 07:38:21.626] [modloading-worker-0/WARN] [net.minecraftforge.common.ForgeConfigSpec/CORE]: Configuration file /root/fullbench/game/config/radaraddon-dhground.toml is not correct. Correcting
+[25Nov2026 07:38:43.765] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p51d_scheme3!
+[25Nov2026 07:38:43.765] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p51d_scheme3!
+[25Nov2026 07:38:43.770] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:a6m!
+[25Nov2026 07:38:43.771] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:a6m!
+[25Nov2026 07:38:43.877] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p51d_scheme2!
+[25Nov2026 07:38:43.877] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p51d_scheme2!
+[25Nov2026 07:38:43.884] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p51d_scheme1!
+[25Nov2026 07:38:43.884] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p51d_scheme1!
+[25Nov2026 07:38:44.090] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:a6m_scheme1!
+[25Nov2026 07:38:44.091] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:a6m_scheme1!
+[25Nov2026 07:38:44.130] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:a6m_scheme2!
+[25Nov2026 07:38:44.130] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:a6m_scheme2!
+[25Nov2026 07:38:44.144] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p40e_scheme3!
+[25Nov2026 07:38:44.145] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p40e_scheme3!
+[25Nov2026 07:38:44.156] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p40e_scheme2!
+[25Nov2026 07:38:44.156] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p40e_scheme2!
+[25Nov2026 07:38:44.173] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p40e_scheme1!
+[25Nov2026 07:38:44.173] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p40e_scheme1!
+[25Nov2026 07:38:44.193] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:a6m_scheme3!
+[25Nov2026 07:38:44.194] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:a6m_scheme3!
+[25Nov2026 07:38:44.567] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:mig21!
+[25Nov2026 07:38:44.567] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:mig21!
+[25Nov2026 07:38:44.567] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:mig21!
+[25Nov2026 07:38:44.567] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:mig21!
+[25Nov2026 07:38:44.609] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p51d!
+[25Nov2026 07:38:44.609] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p51d!
+[25Nov2026 07:38:44.685] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: immersive_aircraft:ww_usbomber!
+[25Nov2026 07:38:44.685] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: immersive_aircraft:ww_usbomber!
+[25Nov2026 07:38:44.705] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p40e!
+[25Nov2026 07:38:44.705] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p40e!
+[25Nov2026 07:38:44.755] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: immersive_aircraft:ww_bomb!
+[25Nov2026 07:38:44.937] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: immersive_aircraft:ww_bomb_us!
+[25Nov2026 07:38:49.321] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/portableantimissileradar
+[25Nov2026 07:38:49.370] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/antitankemissilelauncherh_2
+[25Nov2026 07:38:49.376] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/torpedolaunchertail
+[25Nov2026 07:38:49.518] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/mixedmissilelauncher_h_2
+[25Nov2026 07:38:49.523] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/antitankmissilelaunchersanxing
+[25Nov2026 07:38:49.530] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/nuclearbomb
+[25Nov2026 07:38:49.538] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/medium_bomb
+[25Nov2026 07:38:49.588] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/bomb
+[25Nov2026 07:38:49.590] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/earthpenetratorbomb
+[25Nov2026 07:38:49.602] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/portableantimissilesystem
+[25Nov2026 07:38:49.611] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/highresistancebombblock
+[25Nov2026 07:38:49.622] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/countermeasurelauncher_2
+[25Nov2026 07:38:49.624] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/torpedolauncherhead
+[25Nov2026 07:38:49.649] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/missilelauncher
+[25Nov2026 07:38:49.697] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/highexplosivetorpedorack
+[25Nov2026 07:38:49.717] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/adventure_floater
+[25Nov2026 07:38:49.721] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/portableantimissilesystemon
+[25Nov2026 07:38:49.727] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/highexplosiveguidedtorpedorack
+[25Nov2026 07:38:49.729] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/mediumrocketslauncher
+[25Nov2026 07:38:49.752] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/portableantimissileradaron
+[25Nov2026 07:38:49.769] [Worker-ResourceReload-1/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/mediumrocketslaunchertail
+[25Nov2026 07:40:16.648] [Server thread/WARN] [radaraddon/]: [TAOV] inFluid field not found, falling back to numeric detection
+[25Nov2026 07:40:23.086] [Render thread/WARN] [Embeddium-MixinTaintDetector/]: Mod(s) [valkyrienskies, radaraddon, oculus] are modifying Embeddium class me.jellysquid.mods.sodium.client.render.chunk.RenderSectionManager, which may cause instability.
+[25Nov2026 07:40:23.163] [Render thread/WARN] [Embeddium-MixinTaintDetector/]: Mod(s) [valkyrienskies, radaraddon, oculus, vs_addition] are modifying Embeddium class me.jellysquid.mods.sodium.client.render.chunk.DefaultChunkRenderer, which may cause instability.
