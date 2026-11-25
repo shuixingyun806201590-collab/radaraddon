@@ -81,6 +81,21 @@ final class DhGroundGlState {
 		GL11.glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
 	}
 
+	/**
+	 * After {@link #restore}: the game's own caches (GlStateManager's texture bindings and active unit, its blend function and
+	 * depth function) told what GL now has, for what was changed through them in between; each call there is skipped only
+	 * where its cache already holds the value GL was put back to.
+	 */
+	void syncCaches() {
+		for (int u = UNITS - 1; u >= 0; u--) {
+			com.mojang.blaze3d.platform.GlStateManager._activeTexture(GL13.GL_TEXTURE0 + u);
+			com.mojang.blaze3d.platform.GlStateManager._bindTexture(textures[u]);
+		}
+		com.mojang.blaze3d.platform.GlStateManager._activeTexture(activeTexture);
+		RenderSystem.blendFuncSeparate(blendSrcRgb, blendDstRgb, blendSrcAlpha, blendDstAlpha);
+		RenderSystem.depthFunc(depthFunc);
+	}
+
 	private static void set(int cap, boolean on) {
 		if (on) GL11.glEnable(cap);
 		else GL11.glDisable(cap);

@@ -1,0 +1,15 @@
+package com.yourname.radaraddon.dhground.client;
+import com.yourname.radaraddon.dhground.*;
+public class RingsSame { public static void main(String[] a) {
+ java.util.Random r = new java.util.Random(7); int cases = 0; long oldNs = 0, newNs = 0, most = 0;
+ for (int from = 0; from <= 6; from++) for (int cells : new int[] {16, 48, 100}) for (int rep = 0; rep < 6; rep++) {
+  int top = from; while (top < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(top) * cells < 64000) top++;
+  double[] rad = java.util.Arrays.copyOf(DhGroundRings.radii(top + 1, from, cells), top + 1);
+  double x = (r.nextDouble() - 0.5) * 2e6, z = (r.nextDouble() - 0.5) * 2e6;
+  if (rep == 0) { x = 0; z = 0; } if (rep == 1) { x = 512; z = -1024; }
+  long t0 = System.nanoTime(); long[] o = DhGroundRingsOld.tiers(x, z, rad); long t1 = System.nanoTime(); long[] n = DhGroundRings.tiers(x, z, rad); long t2 = System.nanoTime();
+  if (!java.util.Arrays.equals(o, n)) throw new AssertionError("differ from " + from + " cells " + cells + " at " + x + "," + z + ": " + o.length + " vs " + n.length);
+  cases++; oldNs += t1 - t0; newNs += t2 - t1; most = Math.max(most, t2 - t1);
+ }
+ System.out.printf("identical in %d cases; old %.1f ms mean, new %.3f ms mean, new %.3f ms most%n", cases, oldNs / 1e6 / cases, newNs / 1e6 / cases, most / 1e6);
+}}

@@ -1,0 +1,2 @@
+package net.minecraft.core;
+public class Holder<T> { public java.util.Set<Object> tags=new java.util.HashSet<>(); public boolean is(net.minecraft.tags.TagKey<T> k){return tags.contains(k);} }

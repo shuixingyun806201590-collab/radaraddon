@@ -35,44 +35,15 @@ public final class DhGroundAsker {
 	public long camAt;
 	public long lastAt;
 	/**
-	 * DH-B2-P2 (container diagnosis 11-23): tiles asked for over the allowance or the room for tiles in the making, kept in the
-	 * order asked and worked out as soon as there is room (server thread). They were dropped, and the client asked again only
-	 * four seconds later: a strip of land a kilometre long where only that tile was to be drawn stayed bare meanwhile.
+	 * FAR-MESH throughput (11-24): what it asked for and is not being made yet, best first by where its camera is now
+	 * ({@link DhGroundQueue}; it replaces the first-in first-out line of tiles kept for later, DH-B2-P2).
 	 */
-	public final java.util.ArrayDeque<Long> later = new java.util.ArrayDeque<>();
-	/** Tile key to when it was first kept (ns). */
-	public final java.util.HashMap<Long, Long> laterKeys = new java.util.HashMap<>();
-	public static final int LATER_MOST = 1024;
-	/**
-	 * ns: kept longer than this, a tile is dropped when its turn comes (AIRC review 11-23: first in, first out, a server that
-	 * falls behind would work out what was asked first, by then behind a fast aircraft, before what is near it now; the client
-	 * asks again, by the lane it has then).
-	 */
-	public static final long LATER_LONGEST = 3_000_000_000L;
-
-	/** Kept for later; false when that is full (dropped, as before). */
-	public boolean later(long key, boolean front, long now) {
-		if (laterKeys.containsKey(key)) return true;
-		if (laterKeys.size() >= LATER_MOST) return false;
-		laterKeys.put(key, now);
-		if (front) this.later.addFirst(key);
-		else this.later.addLast(key);
-		return true;
-	}
-
-	/** The next tiles to try again, up to `n`, those kept too long left out (counted in `stale[0]`). */
-	public long[] next(int n, long now, long[] stale) {
-		long[] out = new long[n];
-		int k = 0;
-		while (k < n && !this.later.isEmpty()) {
-			long key = this.later.pollFirst();
-			Long since = laterKeys.remove(key);
-			if (since != null && now - since > LATER_LONGEST) {
-				stale[0]++;
-				continue;
-			}
-			out[k++] = key;
-		}
-		return java.util.Arrays.copyOf(out, k);
-	}
+	public final DhGroundQueue queue = new DhGroundQueue();
+	/** Tiles being made that are to go to it when done (one answer each, however often it asks meanwhile). */
+	public final java.util.Set<Long> awaiting = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	/** Tile threads now taking from its queue (at most the pool's threads). */
+	public final AtomicInteger takers = new AtomicInteger();
+	/** FM2-1b: true columns to send it (by place), oldest first; where its lately sent tiles' columns are read from next. Server thread. */
+	public final java.util.LinkedHashSet<Long> columnsToSend = new java.util.LinkedHashSet<>();
+	public int heightCursor;
 }

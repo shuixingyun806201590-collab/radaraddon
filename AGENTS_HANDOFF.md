@@ -40,10 +40,9 @@
 - B2A/Opus：[卡](docs/ai/tasks/2026-11-24-bread-b2a-rpg-aps.md) `feat/bread-b2a-aps`含RPG,待合;bread_mw升3
 - CREW-CAM-R/DES-1/Claude(session_01AcTM7PWoeDf9NSX9Viaqtx)：[CAM-R](docs/ai/tasks/2026-11-24-crew-cam-reticle.md) 已合 integrate@2012bf01；[DES-1](docs/ai/tasks/2026-11-24-crew-cmd-designate.md) `feat/crew-cmd-designate` 待合，crew 协议 6（双端同 jar），容器已验，实机待验
 - LOADER-OPEN-1/Opus(session_01AcTM7PqN6yE5H3AJw9p3Lq)：[卡](docs/ai/tasks/2026-11-23-loader-open-1.md) `feat/loader-open-1`；文件见卡头+CrewAmmoPort、ScopeTaovBridge(+Inner,只追加)、ai/ground GroundTurretMount 1 处、新 CrewLoad*
-- PL-032/Fable：[坦克炮](docs/ai/plans/PL-032-tank-cannon-unitary-20261124.md)待拍板
 
 ## 发布
-- 0.1.6.8a 已由本机会话 11-25 03:29 部署海猴（单人包，专服未同步）：CC 崩溃修补，运行待验（整机台架进行中）。用户原则：无大更新不出新包。
+- 0.1.6.9：`release/0.1.6.9-20261125` 自 integrate（合 farmesh-unified-composite@d28c87917，新开关默认关；dh_ground 7），待本地 Windows 构建部署；0.1.6.8a 语义保留。
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
 - [构建](AGENTS_DEV_ENV.md)；必须双端同 jar 全退再进。
 - `D:/5-hot352` 禁放主线升协议包；[边界](docs/ai/BOUNDARIES.md)。

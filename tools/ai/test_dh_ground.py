@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead", "DhGroundTruthCache", "DhGroundDiskCache"]
+NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundQueue", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead", "DhGroundTruthCache", "DhGroundDiskCache", "DhGroundSurfaceRule", "DhGroundTruthApply", "DhGroundTruthDisk", "DhGroundSplit"]
 PASS = FAIL = 0
 
 
@@ -30,6 +30,103 @@ import java.util.*;
 public class Probe {
  // COVERFAST: the client as it is (asks a few a step, answers late and dropped when no longer wanted, a tier's buffer from a snapshot
  // going up some steps later), flying fast; returns how often a place about the camera had no live tile of any tier
+ static int cornerF(int x,int z,boolean flat){ if(flat) return 70; return 64+(int)Math.floor(20*Math.sin(x*0.013)+15*Math.cos(z*0.021)+8*Math.sin((x+z)*0.05)+3*Math.sin(x*0.31)*Math.cos(z*0.27)); }
+ static DhGroundTile cornerTile(int t,int tx,int tz,boolean flat){ int n=DhGroundTile.N, size=DhGroundTile.size(t), cell=DhGroundTile.cell(t);
+  short[] h=new short[DhGroundTile.LATTICE*DhGroundTile.LATTICE]; for(int i=-1;i<=n;i++) for(int j=-1;j<=n;j++) h[DhGroundTile.at(i,j)]=(short)cornerF(DhGroundTile.middle(t,tx,i),DhGroundTile.middle(t,tz,j),flat);
+  short[] c=new short[DhGroundTile.CORNERS*DhGroundTile.CORNERS]; for(int i=-1;i<=n+1;i++) for(int j=-1;j<=n+1;j++) c[(i+1)*DhGroundTile.CORNERS+j+1]=(short)cornerF(tx*size+i*cell,tz*size+j*cell,flat);
+  return new DhGroundTile(t,tx,tz,(short)63,(short)-64,h,new short[n*n],null,null,null,c); }
+ // TRUTH (FM2-1b): the surface rule on columns of runs; true columns laid into every tile that has them as a sample, the shared
+ // edges still the same bits, a worse source not over a better one
+ static void truthTest(){
+  int A=DhGroundSurfaceRule.AIR, Lq=DhGroundSurfaceRule.LIQUID, Lv=DhGroundSurfaceRule.LEAVES, Lg=DhGroundSurfaceRule.LOG, Sn=DhGroundSurfaceRule.SNOW, So=DhGroundSurfaceRule.SOLID;
+  int[] grass=DhGroundSurfaceRule.surface(new int[]{71,-64}, new int[]{319,70}, new int[]{A,So}, 2);
+  int[] tree=DhGroundSurfaceRule.surface(new int[]{80,75,71,-64}, new int[]{319,79,74,70}, new int[]{A,Lv,Lg,So}, 4);
+  int[] snow=DhGroundSurfaceRule.surface(new int[]{72,71,-64}, new int[]{319,71,70}, new int[]{A,Sn,So}, 3);
+  int[] lake=DhGroundSurfaceRule.surface(new int[]{64,58,-64}, new int[]{319,63,57}, new int[]{A,Lq,So}, 3);
+  int[] bridge=DhGroundSurfaceRule.surface(new int[]{81,80,64,50,-64}, new int[]{319,80,79,63,49}, new int[]{A,So,A,Lq,So}, 5);
+  int[] isle=DhGroundSurfaceRule.surface(new int[]{161,159,71,-64}, new int[]{319,160,158,70}, new int[]{A,So,A,So}, 4);
+  int[] snowLeaves=DhGroundSurfaceRule.surface(new int[]{159,158,156,148,-64}, new int[]{319,158,157,155,147}, new int[]{A,Sn,Lv,A,So}, 5);
+  int[] cave=DhGroundSurfaceRule.surface(new int[]{71,61,41,-64}, new int[]{319,70,60,40}, new int[]{A,So,A,So}, 4);
+  int[] ledge=DhGroundSurfaceRule.surface(new int[]{86,84,77,-64}, new int[]{319,85,83,76}, new int[]{A,So,A,So}, 4);
+  String rule=grass[0]+","+tree[0]+"/"+tree[2]+","+snow[0]+"/"+snow[2]+","+lake[0]+"/"+lake[1]+"/"+lake[2]+","+bridge[0]+"/"+bridge[1]+"/"+bridge[2]+","+isle[0]+"/"+isle[2]+","+ledge[0]+"/"+ledge[2]+","+cave[0]+"/"+cave[2]+","+snowLeaves[0]+"/"+snowLeaves[2];
+  Random r=new Random(11); Map<Long,DhGroundTile> had=new HashMap<>();
+  for(int t=0;t<=3;t++) for(int a=-3;a<=3;a++) for(int b=-3;b<=3;b++){ DhGroundTile x=cornerTile(t,a,b,false); had.put(x.key(),x); }
+  List<DhGroundTruthApply.Column> cols=new ArrayList<>(); Map<Long,Integer> want=new HashMap<>();
+  for(int q=0;q<3000;q++){ int t=r.nextInt(4), cell=DhGroundTile.cell(t); int x=(r.nextInt(40)-20)*cell+(q%2==0?0:cell/2), z=(r.nextInt(40)-20)*cell+(q%2==0?0:cell/2);
+   long ck=(long)x<<32|(z&0xFFFFFFFFL); if(want.containsKey(ck)) continue; int g=40+r.nextInt(60); want.put(ck,g); cols.add(new DhGroundTruthApply.Column(x,z,g,q%7==0?63:DhGroundSurfaceRule.NO_WATER,DhGroundTruthApply.L0)); }
+  Map<Long,DhGroundTile> out=DhGroundTruthApply.apply(cols, had::get, 3); had.putAll(out);
+  int notLaid=0, edgeAfter=0, laid=0;
+  for(DhGroundTile x:had.values()){ int n=DhGroundTile.N, size=x.size(), cell=x.cell();
+   for(int i=-1;i<=n+1;i++) for(int j=-1;j<=n+1;j++){ long ck=(long)(x.tx*size+i*cell)<<32|((x.tz*size+j*cell)&0xFFFFFFFFL); Integer g=want.get(ck); if(g==null) continue; laid++; if(x.corner(i,j)!=g) notLaid++; }
+   for(int i=-1;i<=n;i++) for(int j=-1;j<=n;j++){ long ck=(long)(DhGroundTile.middle(x.tier,x.tx,i))<<32|(DhGroundTile.middle(x.tier,x.tz,j)&0xFFFFFFFFL); Integer g=want.get(ck); if(g==null) continue; laid++; if(x.height(i,j)!=g) notLaid++; }
+   DhGroundTile nb=had.get(DhGroundTile.key(x.tier,x.tx+1,x.tz)); if(nb!=null) for(int w=0;w<=40;w++){ double v=w*DhGroundTile.N/40.0; if(Double.doubleToLongBits(DhGroundMeshMath.surfaceAt(x,DhGroundTile.N,v))!=Double.doubleToLongBits(DhGroundMeshMath.surfaceAt(nb,0,v))) edgeAfter++; } }
+  List<DhGroundTruthApply.Column> worse=new ArrayList<>(); for(DhGroundTruthApply.Column c:cols) worse.add(new DhGroundTruthApply.Column(c.x(),c.z(),c.ground()+5,c.water(),DhGroundTruthApply.L1));
+  Map<Long,DhGroundTile> out2=DhGroundTruthApply.apply(worse, had::get, 3);
+  System.out.println("TRUTH rule="+rule+" laid="+(laid>1000)+" notLaid="+notLaid+" edgeAfter="+edgeAfter+" changed="+(out.size()>50)+" worse="+out2.size());
+ }
+ // TRUTHDISK (FM2-1b): true columns on disk: not had until their region is loaded (off the caller's thread); back the same
+ // after a close and reopen (water none kept as none, negative places, tier 0's middles); off the lattice not kept; another
+ // stamp not read and the file gone; no .tmp left
+ static void truthDiskTest(){
+  try{
+   java.nio.file.Path dir=java.nio.file.Files.createTempDirectory("truthdisk");
+   DhGroundTruthDisk d=new DhGroundTruthDisk(dir,7L,1L<<30,x->{});
+   boolean first=d.get(8,16)==null, early=d.put(8,16,70,62,1); d.get(-8,-16); d.get(-4,-516);
+   d.settle();
+   d.put(8,16,70,62,1); d.put(12,20,50,DhGroundSurfaceRule.NO_WATER,4); d.put(-8,-16,33,DhGroundSurfaceRule.NO_WATER,0); d.put(-4,-516,-40,-41,2); d.put(9,16,99,99,0);
+   boolean off=DhGroundTruthDisk.slot(9,16)==-1 && d.get(9,16)==null;
+   d.close();
+   DhGroundTruthDisk e=new DhGroundTruthDisk(dir,7L,1L<<30,x->{});
+   boolean lazy=e.get(8,16)==null; e.get(-8,-16); e.get(-4,-516); e.settle();
+   StringBuilder back=new StringBuilder();
+   for(int[] at:new int[][]{{8,16},{12,20},{-8,-16},{-4,-516}}){ int[] c=e.get(at[0],at[1]); back.append(back.length()==0?"":",").append(c==null?"null":c[0]+"/"+(c[1]==DhGroundSurfaceRule.NO_WATER?"none":""+c[1])+"/"+c[2]); }
+   e.close();
+   DhGroundTruthDisk o=new DhGroundTruthDisk(dir,8L,1L<<30,x->{});
+   o.get(8,16); o.settle();
+   boolean other=o.get(8,16)==null && !java.nio.file.Files.exists(dir.resolve(DhGroundTruthDisk.name(8,16)));
+   o.close();
+   long tmp; try(var st=java.nio.file.Files.list(dir)){ tmp=st.filter(q->q.toString().endsWith(".tmp")).count(); }
+   System.out.println("TRUTHDISK first="+first+" early="+early+" back="+back+" off="+off+" lazy="+lazy+" other="+other+" tmp="+tmp);
+  } catch(Exception ex){ System.out.println("TRUTHDISK error="+ex); }
+ }
+ // SPLIT (FM2-1b adaptive cells): every template covers its cell once (twice-area 32 in quarter units, all counter-clockwise,
+ // no vertex inside another's edge); 1e5 random shared cell edges carry the same vertices from both sides (no T-vertex)
+ static int hSplit(int x, int z){ int k=x*73856093^z*19349663; k^=k>>>13; return 64+(int)Math.round(18*Math.sin(x/37.0)+12*Math.cos(z/23.0)+6*Math.sin((x+z)/9.0))+Math.floorMod(k,3)-1; }
+ static boolean fanAt(int x0,int z0,int c){ double a=hSplit(x0,z0),b=hSplit(x0+c,z0),d=hSplit(x0,z0+c),e=hSplit(x0+c,z0+c),m=hSplit(x0+c/2,z0+c/2); return Math.abs(m-(a+b+d+e)/4)>DhGroundMeshMath.FAN_EPS*c/8.0; }
+ static java.util.Set<Long> edgeVerts(int gx,int gz,int side,java.util.Map<Long,Boolean> fl){
+  final int C=8,q=C/4; java.util.function.BiFunction<Integer,Integer,Boolean> f=(a,b)->fl.computeIfAbsent((long)a<<32|(b&0xFFFFFFFFL),k->DhGroundSplit.split(Probe::hSplit,a,b,C,2.0,true,63));
+  boolean self=f.apply(gx,gz); int mask=DhGroundSplit.mask(self,f.apply(gx,gz-1),f.apply(gx+1,gz),f.apply(gx,gz+1),f.apply(gx-1,gz));
+  int sub=0; for(int k=0;k<4;k++) if(fanAt(gx*C+(k&1)*4,gz*C+(k>>1)*4,4)) sub|=1<<k;
+  int[] t=DhGroundSplit.triangles(self,mask,fanAt(gx*C,gz*C,C),sub); java.util.Set<Long> out=new java.util.TreeSet<>();
+  for(int i=0;i<t.length;i+=2){ int u=t[i],v=t[i+1]; boolean on= side==0? v==0 : side==1? u==4 : side==2? v==4 : u==0; if(on) out.add((long)(gx*C+u*q)<<32|((gz*C+v*q)&0xFFFFFFFFL)); }
+  return out; }
+ static void splitTest(){
+  int bad=0, neg=0, inner=0, n=0;
+  for(int split=0;split<2;split++) for(int mask=0;mask<16;mask++) for(int fan=0;fan<2;fan++) for(int sub=0;sub<16;sub++){
+   if(split==1&&mask!=15) continue; if(split==0&&sub!=0) continue; if(mask!=0&&fan!=0) continue;
+   int[] t=DhGroundSplit.triangles(split==1,mask,fan==1,sub); long area=0; n++;
+   java.util.Set<Long> vs=new java.util.HashSet<>(); for(int i=0;i<t.length;i+=2) vs.add((long)t[i]<<32|t[i+1]);
+   for(int i=0;i<t.length;i+=6){ long cr=(long)(t[i+2]-t[i])*(t[i+5]-t[i+1])-(long)(t[i+4]-t[i])*(t[i+3]-t[i+1]); if(cr<=0) neg++; area+=cr;
+    for(int e=0;e<3;e++){ int ax=t[i+2*e],ay=t[i+2*e+1],bx=t[i+(2*e+2)%6],by=t[i+(2*e+3)%6];
+     for(long v:vs){ int px=(int)(v>>32),py=(int)v; if((px==ax&&py==ay)||(px==bx&&py==by)) continue; long c2=(long)(bx-ax)*(py-ay)-(long)(by-ay)*(px-ax); if(c2!=0) continue; if(Math.min(ax,bx)<=px&&px<=Math.max(ax,bx)&&Math.min(ay,by)<=py&&py<=Math.max(ay,by)) inner++; } } }
+   if(area!=32) bad++; }
+  java.util.Map<Long,Boolean> fl=new java.util.HashMap<>(); Random r=new Random(17); int differ=0, withMid=0;
+  for(int k=0;k<100000;k++){ int gx=r.nextInt(4000)-2000, gz=r.nextInt(4000)-2000; boolean east=r.nextBoolean();
+   java.util.Set<Long> a=edgeVerts(gx,gz,east?1:2,fl), b=east? edgeVerts(gx+1,gz,3,fl) : edgeVerts(gx,gz+1,0,fl);
+   if(!a.equals(b)) differ++; if(a.size()>2) withMid++; }
+  // a tile's border drawn from its ring flags (the neighbour not yet had) against the same border once the neighbour's own
+  // flags are had: for every border cell of 300 random tile pairs, the edge mask from the ring and from the neighbour the same
+  int ringDiffer=0, n8=DhGroundTile.N;
+  for(int k=0;k<300;k++){ int tx=r.nextInt(400)-200, tz=r.nextInt(400)-200;
+   boolean[] A=DhGroundSplit.flags(Probe::hSplit,tx,tz,n8,8,2.0,true,63), B=DhGroundSplit.flags(Probe::hSplit,tx+1,tz,n8,8,2.0,true,63), Cn=DhGroundSplit.flags(Probe::hSplit,tx,tz+1,n8,8,2.0,true,63);
+   for(int j=-1;j<=n8;j++){ if(DhGroundSplit.flag(A,n8,n8,j)!=DhGroundSplit.flag(B,n8,0,j)) ringDiffer++; if(DhGroundSplit.flag(A,n8,n8-1,j)!=DhGroundSplit.flag(B,n8,-1,j)) ringDiffer++; }
+   for(int i=-1;i<=n8;i++){ if(DhGroundSplit.flag(A,n8,i,n8)!=DhGroundSplit.flag(Cn,n8,i,0)) ringDiffer++; if(DhGroundSplit.flag(A,n8,i,n8-1)!=DhGroundSplit.flag(Cn,n8,i,-1)) ringDiffer++; }
+   for(int j=0;j<n8;j++){ int fromRing=DhGroundSplit.mask(DhGroundSplit.flag(A,n8,n8-1,j),DhGroundSplit.flag(A,n8,n8-1,j-1),DhGroundSplit.flag(A,n8,n8,j),DhGroundSplit.flag(A,n8,n8-1,j+1),DhGroundSplit.flag(A,n8,n8-2,j));
+    int fromNb=DhGroundSplit.mask(DhGroundSplit.flag(A,n8,n8-1,j),DhGroundSplit.flag(A,n8,n8-1,j-1),DhGroundSplit.flag(B,n8,0,j),DhGroundSplit.flag(A,n8,n8-1,j+1),DhGroundSplit.flag(A,n8,n8-2,j));
+    if(fromRing!=fromNb) ringDiffer++; } }
+  long splitN=fl.values().stream().filter(x->x).count();
+  System.out.println("SPLIT templates="+n+" badArea="+bad+" neg="+neg+" inner="+inner+" edges=100000 differ="+differ+" midShare="+(withMid>5000&&withMid<95000)+" splitShare="+(100*splitN/fl.size())+" ringDiffer="+ringDiffer);
+ }
  static int run(int seed, int CS, int ASKS){
    Random rnd=new Random(seed); int top=5; double[] rad=DhGroundRings.radii(top+1,0,48);
    Set<Long> have=new HashSet<>(), drawn=new HashSet<>(); List<Set<Long>> live=new ArrayList<>(); for(int t=0;t<=top;t++) live.add(new HashSet<>());
@@ -227,13 +324,45 @@ public class Probe {
    for(long kk:DhGroundLane.tiers(-777.3+deg*13,4321.9-deg*7,250*ux,250*uz,ah,hf)) cells.add(DhGroundGroupRule.cell(kk)); mostCells=Math.max(mostCells,cells.size()); }
   System.out.println("GROUPS decide="+gr+" ops="+DhGroundGroupRule.ops(2,true)+DhGroundGroupRule.ops(1,true)+DhGroundGroupRule.ops(1,false)+DhGroundGroupRule.ops(0,true)
    +" cell="+DhGroundTile.keyX(c0)+","+DhGroundTile.keyZ(c0)+","+DhGroundTile.keyX(c2)+","+DhGroundTile.keyZ(c2)+" cells="+mostCells);
-  // LATER: tiles with no room now are kept in order, back to the front in order, once each, at most LATER_MOST
-  long S2=1_000_000_000L; DhGroundAsker ak=new DhGroundAsker(); ak.later(1,false,0); ak.later(2,false,0); ak.later(3,false,0); ak.later(2,false,0); long[] st0={0}; long[] two=ak.next(2,S2,st0);
-  ak.later(two[1],true,0); ak.later(two[0],true,0); StringBuilder lo=new StringBuilder(); for(long v:ak.later) lo.append(v);
-  DhGroundAsker full=new DhGroundAsker(); int took=0; for(int i=0;i<DhGroundAsker.LATER_MOST+5;i++) if(full.later(i,false,0)) took++;
-  // old asks do not hold up new near ones: kept 3 s and more, dropped when their turn comes; the new ones behind them are tried
-  DhGroundAsker old=new DhGroundAsker(); for(int i=0;i<40;i++) old.later(100+i,false,0); old.later(7,false,4*S2); old.later(8,false,4*S2); long[] st2={0}; long[] got=old.next(32,5*S2,st2);
-  System.out.println("LATER order="+lo+" size="+ak.laterKeys.size()+" took="+took+" fresh="+(got.length==2&&got[0]==7&&got[1]==8)+" stale="+st2[0]);
+  // QUEUE (FAR-MESH throughput 11-24): best first by where the camera is now (its way looked ahead, in tile sizes), withdrawn when left behind or not asked again for 10 s, the allowance spent when taken, bounded
+  long S2=1_000_000_000L;
+  DhGroundQueue qu1=new DhGroundQueue(); qu1.perSecond=qu1.first=1000; qu1.camera(-588,-512,100,0,0);
+  long qFront=DhGroundTile.key(4,0,-1), qBehind=DhGroundTile.key(4,-2,-1); qu1.ask(qBehind,0); qu1.ask(qFront,0); boolean way=qu1.take(0)==qFront;
+  DhGroundQueue qu2=new DhGroundQueue(); qu2.perSecond=qu2.first=1000; qu2.camera(0,0,0,0,0);
+  long qFine=DhGroundTile.key(0,4,0), qCoarse=DhGroundTile.key(4,1,0); qu2.ask(qFine,0); qu2.ask(qCoarse,0); boolean sizes=qu2.take(0)==qCoarse;
+  DhGroundQueue qu3=new DhGroundQueue(); qu3.perSecond=qu3.first=1000; qu3.camera(0,0,100,0,0);
+  long qAhead=DhGroundTile.key(0,4,0), qBack=DhGroundTile.key(0,-6,0); qu3.ask(qBack,0); qu3.ask(qAhead,0); boolean nearFront=qu3.take(0)==qAhead;
+  DhGroundQueue qu4=new DhGroundQueue(); qu4.perSecond=qu4.first=1000; qu4.camera(0,0,0,0,0);
+  for(int i=-3;i<3;i++) for(int j=-3;j<3;j++) qu4.ask(DhGroundTile.key(0,i,j),0); int before4=qu4.size(); qu4.camera(5000,0,0,0,S2); qu4.tick(S2); int left=qu4.size();
+  DhGroundQueue qu5=new DhGroundQueue(); qu5.camera(0,0,0,0,0); qu5.ask(DhGroundTile.key(0,0,0),0); qu5.ask(DhGroundTile.key(0,1,0),0); qu5.ask(DhGroundTile.key(0,1,0),8*S2); qu5.tick(11*S2);
+  boolean stale=!qu5.has(DhGroundTile.key(0,0,0)) && qu5.has(DhGroundTile.key(0,1,0));
+  DhGroundQueue qu6=new DhGroundQueue(); qu6.perSecond=qu6.first=10; qu6.camera(0,0,0,0,0); for(int i=0;i<40;i++) qu6.ask(DhGroundTile.key(0,i,0),0);
+  int t0=0; while(qu6.take(0)!=DhGroundQueue.NONE) t0++; int t1=0; while(qu6.take(S2)!=DhGroundQueue.NONE) t1++;
+  DhGroundQueue qu7=new DhGroundQueue(); qu7.camera(0,0,0,0,0); for(int i=0;i<DhGroundQueue.MOST+5;i++) qu7.ask(DhGroundTile.key(0,i%100-50,i/100-25),0); qu7.ask(DhGroundTile.key(0,0,0),0);
+  DhGroundQueue qu8=new DhGroundQueue(); qu8.camera(0,0,0,0,0); long qFar=DhGroundTile.key(1,5,0); qu8.ask(qFar,0); for(int i=0;i<400;i++) qu8.ask(DhGroundTile.key(1,i%2-1,(i/2)%2-1),0); qu8.tick(S2);
+  System.out.println("QUEUE way="+way+" sizes="+sizes+" nearFront="+nearFront+" before="+before4+" left="+left+" stale="+stale+" took="+t0+","+t1+" most="+qu7.size()+" nearKept="+qu7.has(DhGroundTile.key(0,0,0))+" reach="+qu8.has(qFar));
+  {
+  // CORNERS (v7 corner sampling, 11-25): tiles as the server makes them from one height function; 1e5 random shared tile edges
+  // the same bits from both sides; a coarse tile's corners the same as the fine tile's at the same place; the surface at a corner
+  // its sample and (four triangles) at a middle its middle; flat ground never four triangles
+  Random cr=new Random(7); int edgeBad=0, ringBad=0, tierBad=0, vertBad=0, midBad=0, fans=0, flatFans=0;
+  for(int cq=0;cq<100000;cq++){ int ct=cr.nextInt(9), tx=cr.nextInt(2000)-1000, tz=cr.nextInt(2000)-1000; boolean alongX=cr.nextBoolean();
+   DhGroundTile cl=cornerTile(ct,tx,tz,false), cr2=alongX?cornerTile(ct,tx+1,tz,false):cornerTile(ct,tx,tz+1,false);
+   double w=cq%4==0?cr.nextInt(DhGroundTile.N+1):cr.nextDouble()*DhGroundTile.N;
+   double hl=alongX?DhGroundMeshMath.surfaceAt(cl,DhGroundTile.N,w):DhGroundMeshMath.surfaceAt(cl,w,DhGroundTile.N), hr=alongX?DhGroundMeshMath.surfaceAt(cr2,0,w):DhGroundMeshMath.surfaceAt(cr2,w,0);
+   if(Double.doubleToLongBits(hl)!=Double.doubleToLongBits(hr)) edgeBad++;
+   for(int rk=-1;rk<=DhGroundTile.N+1;rk++){ if(alongX){ if(cl.corner(DhGroundTile.N+1,rk)!=cr2.corner(1,rk) || cl.corner(DhGroundTile.N-1,rk)!=cr2.corner(-1,rk)) ringBad++; } else { if(cl.corner(rk,DhGroundTile.N+1)!=cr2.corner(rk,1) || cl.corner(rk,DhGroundTile.N-1)!=cr2.corner(rk,-1)) ringBad++; } }
+   if(ct<8 && cq%10==0){ DhGroundTile p=cornerTile(ct+1,Math.floorDiv(tx,2),Math.floorDiv(tz,2),false); int ox=Math.floorMod(tx,2)*DhGroundTile.N/2, oz=Math.floorMod(tz,2)*DhGroundTile.N/2;
+    for(int i=0;i<=DhGroundTile.N;i+=2) for(int j=0;j<=DhGroundTile.N;j+=2) if(DhGroundMeshMath.corner(cl,i,j)!=DhGroundMeshMath.corner(p,ox+i/2,oz+j/2)) tierBad++; }
+   if(cq%10==0){ for(int i=0;i<=DhGroundTile.N;i++) for(int j=0;j<=DhGroundTile.N;j++) if(DhGroundMeshMath.surfaceAt(cl,i,j)!=cl.corner(i,j)+1) vertBad++;
+    for(int i=0;i<DhGroundTile.N;i++) for(int j=0;j<DhGroundTile.N;j++) if(DhGroundMeshMath.fan(cl,i,j)){ fans++; if(Math.abs(DhGroundMeshMath.surfaceAt(cl,i+0.5,j+0.5)-DhGroundMeshMath.mid(cl,i,j))>1e-9) midBad++; }
+    DhGroundTile f=cornerTile(ct,tx,tz,true); for(int i=0;i<DhGroundTile.N;i++) for(int j=0;j<DhGroundTile.N;j++) if(DhGroundMeshMath.fan(f,i,j)) flatFans++; }
+  }
+  System.out.println("CORNERS edgeBad="+edgeBad+" ringBad="+ringBad+" tierBad="+tierBad+" vertBad="+vertBad+" midBad="+midBad+" fans="+(fans>0)+" flatFans="+flatFans);
+  }
+  truthTest();
+  truthDiskTest();
+  splitTest();
   // FAR-MESH: RINGS about the camera, 64 cells a ring: none twice, none in another, every place out to the top ring once, the finest ring finest; a camera high up starts coarser
   int rTwice=0, rOver=0, rHole=0, rMulti=0, rNearCoarse=0, rMost=0; double cxm=-1234.5, czm=8765.4;
   int RC=48; int rTop=0; while(rTop<DhGroundTile.TIERS-1 && (double)DhGroundTile.cell(rTop)*RC<64000) rTop++;
@@ -407,9 +536,25 @@ MUTATIONS = [
     ("a row's box goes on under a run of another span", "if (how == FULL && b >= 0 && openEnd[j] == e && out[6 * b + 4] == top[c]", "if (how == FULL && b >= 0 && out[6 * b + 4] == top[c]", "DhGroundMerge", "MERGE"),
     ("a merged box's bottom is its first cell's", "for (int k = j + 1; k < e; k++) low = Math.min(low, bottom[i * n + k]);", "", "DhGroundMerge", "MERGE"),
     ("nothing merged down the rows", "if (how == FULL && b >= 0 && openEnd[j] == e", "if (false && b >= 0 && openEnd[j] == e", "DhGroundMerge", "BOXES"),
-    ("kept tiles named twice", "if (laterKeys.containsKey(key)) return true;", "", "DhGroundAsker", "LATER"),
-    ("tiles kept too long are tried all the same", "if (since != null && now - since > LATER_LONGEST) {", "if (false) {", "DhGroundAsker", "LATER"),
-    ("no bound on tiles kept", "if (laterKeys.size() >= LATER_MOST) return false;", "", "DhGroundAsker", "LATER"),
+    ("queue ranks by the camera itself, not where it is going", "double ax = camX + wayX * LEAD, az = camZ + wayZ * LEAD;", "double ax = camX, az = camZ;", "DhGroundQueue", "QUEUE"),
+    ("queue ranks in blocks, not its tier's tile sizes", "return Math.max(Math.abs(cx - ax), Math.abs(cz - az)) / DhGroundTile.size(t);", "return Math.max(Math.abs(cx - ax), Math.abs(cz - az));", "DhGroundQueue", "QUEUE"),
+    ("tiles left behind kept", "return reach[t] > 0 && away(key, camX, camZ) > reach[t] + DhGroundTile.size(t);", "return false;", "DhGroundQueue", "QUEUE"),
+    ("tiles not asked again kept", "if (now - e.getValue().asked > STALE_NS || gone(e.getKey())) {", "if (gone(e.getKey())) {", "DhGroundQueue", "QUEUE"),
+    ("asked again, its time not renewed", "			e.asked = now;\n			return;", "			return;", "DhGroundQueue", "QUEUE"),
+    ("no allowance", "if (pending.isEmpty() || !budget.take(now, perSecond, first)) return NONE;", "if (pending.isEmpty()) return NONE;", "DhGroundQueue", "QUEUE"),
+    ("no bound on tiles kept", "if (pending.size() >= MOST && !dropWorst(key)) {", "if (false) {", "DhGroundQueue", "QUEUE"),
+    ("a tier's reach shrunk by its stand-ins asked near", "reach[t] = Math.max(d, reach[t]);", "reach[t] = Math.max(d, reach[t] * 0.98);", "DhGroundQueue", "QUEUE"),
+    ("an edge worked out by another formula on one side", "if (u == 0) return lerp(a, d, v);", "if (u == 0) return d + (1 - v) * (a - d);", "DhGroundMeshMath", "CORNERS"),
+    ("corners the four cells' mean, not sampled", "		if (t.corners != null && i >= -1 && i <= DhGroundTile.N + 1 && j >= -1 && j <= DhGroundTile.N + 1) {", "		if (false) {", "DhGroundMeshMath", "CORNERS"),
+    ("four triangles where the middle is near the mean", "return Math.abs(m - (a + b + d + e) / 4) > FAN_EPS * t.cell() / 8.0;", "return Math.abs(m - (a + b + d + e) / 4) < FAN_EPS * t.cell() / 8.0;", "DhGroundMeshMath", "CORNERS"),
+    ("four triangles not through the middle", "if (v <= u && u + v <= 1) return a + (b - a) * (u - v) + (m - a) * 2 * v;", "if (v <= u && u + v <= 1) return a + (b - a) * (u - v) + (m - a) * v;", "DhGroundMeshMath", "CORNERS"),
+    ("leaves taken for the ground", "			if (kd == LEAVES || kd == LOG) {", "			if (kd == LOG) {", "DhGroundSurfaceRule", "TRUTH"),
+    ("snow on a canopy taken for the ground", "				if (under == LEAVES || under == LOG) continue;", "", "DhGroundSurfaceRule", "TRUTH"),
+    ("a bridge taken for the ground", "if (air < n && kind[air] == AIR && top[air] - bottom[air] + 1 >= OVERHANG_AIR && air + 1 < n && ", "if (false && ", "DhGroundSurfaceRule", "TRUTH"),
+    ("the ground over a cave taken for a bridge", "&& top[k] - bottom[last] + 1 <= OVERHANG_THICK) {", ") {", "DhGroundSurfaceRule", "TRUTH"),
+    ("a ledge over a little air taken off the ground", "top[air] - bottom[air] + 1 >= OVERHANG_AIR", "top[air] - bottom[air] + 1 >= 2", "DhGroundSurfaceRule", "TRUTH"),
+    ("a corner's ring not laid", "						if (i < -1 || i > n + 1) continue;", "						if (i < 0 || i > n) continue;", "DhGroundTruthApply", "TRUTH"),
+    ("a worse source over a better one", "			if (c.from() > cornerFrom[k]) return;", "", "DhGroundTruthApply", "TRUTH"),
     ("rings never split", "				if (in(c) || split(c)) return true;", "				if (false) return true;", "DhGroundRings", "RINGS"),
     ("rings by the true distance, not the larger axis (corners left bare)", "return Math.max(Math.abs(DhGroundTile.centre(t, DhGroundTile.keyX(key)) - x), Math.abs(DhGroundTile.centre(t, DhGroundTile.keyZ(key)) - z));", "return Math.hypot(DhGroundTile.centre(t, DhGroundTile.keyX(key)) - x, DhGroundTile.centre(t, DhGroundTile.keyZ(key)) - z);", "DhGroundRings", "RINGS"),
     ("noise not smoothed (steps at every lattice point)", "double fx = x - ix, fz = z - iz, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);", "double fx = x - ix, fz = z - iz, sx = 0, sz = 0;", "DhGroundMeshMath", "MESHMATH"),
@@ -442,6 +587,17 @@ MUTATIONS = [
     ("an idle client saves up without end", "double most = perSecond * 2.0;", "double most = perSecond * 2000.0;", "DhGroundBudget", "BUDGET"),
     ("nothing is taken from the allowance", "have -= 1;", "", "DhGroundBudget", "BUDGET"),
     ("the stamp not looked at", "in.readLong() != stamp", "in.readLong() == Long.MIN_VALUE", "DhGroundDiskCache", "DISKCACHE"),
+    ("true heights: the stamp not looked at", "in.readInt() != VERSION || in.readLong() != stamp) {\n\t\t\t\t\tstale", "in.readInt() != VERSION) {\n\t\t\t\t\tstale", "DhGroundTruthDisk", "TRUTHDISK"),
+    ("true heights: no water read back as a water face", "r.water[s] == Short.MIN_VALUE ? DhGroundSurfaceRule.NO_WATER : r.water[s]", "r.water[s]", "DhGroundTruthDisk", "TRUTHDISK"),
+    ("split: a tile's ring flags one cell off", "split(h, tx * n + i, tz * n + j, cell, t, shore, sea)", "split(h, tx * n + i + (i < 0 ? 1 : 0), tz * n + j, cell, t, shore, sea)", "DhGroundSplit", "SPLIT"),
+    ("split: an edge's middle only for the cell's own split", "		return (south ? S : 0) | (east ? E : 0) | (north ? N : 0) | (west ? W : 0);", "		return 0;", "DhGroundSplit", "SPLIT"),
+    ("split: a split cell's edges not all with middles", "		if (self) return S | E | N | W;", "		if (self) return S | E;", "DhGroundSplit", "SPLIT"),
+    ("split: the fan's loop not closed", "			int r = (q + 1) % m;", "			int r = Math.min(q + 1, m - 1);", "DhGroundSplit", "SPLIT"),
+    ("split: a fan cell's triangle turned the other way", "u1, v0, u1, v1, um, vm, u1, v1, u0, v1, um, vm", "u1, v1, u1, v0, um, vm, u1, v1, u0, v1, um, vm", "DhGroundSplit", "SPLIT"),
+    ("true heights: the kept mark left on the flags read back", "r.flags[s] & 0x7F}", "r.flags[s] & ~KEPT}", "DhGroundTruthDisk", "TRUTHDISK"),
+    ("true heights: tier 0's middles not kept", "if (ax % LATTICE == h && az % LATTICE == h)", "if (false)", "DhGroundTruthDisk", "TRUTHDISK"),
+    ("true heights: nothing written on close", "				for (Object[] d : due) write((String) d[0], (byte[]) d[1]);\n				trim();", "				trim();", "DhGroundTruthDisk", "TRUTHDISK"),
+    ("true heights: a region read on the caller's thread", "worker.execute(() -> load(name));\n\t\t\t\t\t} catch (java.util.concurrent.RejectedExecutionException e) {\n\t\t\t\t\t\tloading.remove(name);\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\treturn null;", "worker.execute(() -> load(name));\n\t\t\t\t\t} catch (java.util.concurrent.RejectedExecutionException e) {\n\t\t\t\t\t\tloading.remove(name);\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\ttry { wait(50); } catch (InterruptedException ie) {}\n\t\t\t\tr = regions.get(name);\n\t\t\t\tif (r == null) return null;", "DhGroundTruthDisk", "TRUTHDISK"),
     ("the most lately used trimmed first", "Long.compare(info.get(a)[1], info.get(b)[1])", "Long.compare(info.get(b)[1], info.get(a)[1])", "DhGroundDiskCache", "DISKCACHE"),
     ("nothing written on close", "					write((String) d[0], r);\n				}\n				trim();", "				}\n				trim();", "DhGroundDiskCache", "DISKCACHE"),
     ("a cell is not drawn down to a lower one next to it (gaps on a slope)", "if (has(i - 1, j)) low = Math.min(low, height(i - 1, j));", "", "DhGroundTile", "TILE"),
@@ -515,7 +671,10 @@ def verdicts(out):
         "COLOURS": f("COLOURS", "code") == "27,6" and f("COLOURS", "mid") == "65.0,64.0" and f("COLOURS", "torus") == "true" and f("COLOURS", "uv") == "1.0039" and f("COLOURS", "kinds") == "6,1,0,3,0,0",
         "RINGS": f("RINGS", "twice") == "0" and f("RINGS", "over") == "0" and f("RINGS", "holes") == "0" and f("RINGS", "multi") == "0" and f("RINGS", "nearCoarse") == "0" and num("RINGS", "verts") <= 300000 and f("RINGS", "none") == "0" and f("RINGS", "top") == "8" and num("RINGS", "reach") >= 64000,
         "MESHMATH": f("MESHMATH", "sea") == "63" and f("MESHMATH", "land") == "81" and f("MESHMATH", "none") == "true" and f("MESHMATH", "water") == "true,false" and f("MESHMATH", "light") >= "0.55" and f("MESHMATH", "same") == "true" and f("MESHMATH", "cont") == "true",
-        "LATER": f("LATER", "order") == "123" and f("LATER", "size") == "3" and f("LATER", "took") == "1024" and f("LATER", "fresh") == "true" and f("LATER", "stale") == "40",
+        "CORNERS": f("CORNERS", "edgeBad") == "0" and f("CORNERS", "ringBad") == "0" and f("CORNERS", "tierBad") == "0" and f("CORNERS", "vertBad") == "0" and f("CORNERS", "midBad") == "0" and f("CORNERS", "fans") == "true" and f("CORNERS", "flatFans") == "0",
+        "TRUTH": f("TRUTH", "rule") == "70,70/2,70/8,57/63/1,49/63/5,70/4,85/0,70/0,147/2" and f("TRUTH", "laid") == "true" and f("TRUTH", "notLaid") == "0" and f("TRUTH", "edgeAfter") == "0" and f("TRUTH", "changed") == "true" and f("TRUTH", "worse") == "0",
+        "QUEUE": f("QUEUE", "way") == "true" and f("QUEUE", "sizes") == "true" and f("QUEUE", "nearFront") == "true" and f("QUEUE", "before") == "36" and f("QUEUE", "left") == "0"
+        and f("QUEUE", "stale") == "true" and f("QUEUE", "took") == "10,10" and f("QUEUE", "most") == "4096" and f("QUEUE", "nearKept") == "true" and f("QUEUE", "reach") == "true",
         "GROUPS": f("GROUPS", "decide") == "02020110111" and f("GROUPS", "ops") == "1210" and f("GROUPS", "cell") == "0,-1,0,1" and num("GROUPS", "cells") <= 64,
         "TIERKEY": f("TIERKEY", "bad") == "0" and f("TIERKEY", "kids") == "4" and f("TIERKEY", "top") == "true" and f("TIERKEY", "centre") == "-128,448" and f("TIERKEY", "far") == "256,0" and f("TIERKEY", "sizes") == "64/8/512/64",
         "TIERS": f("TIERS", "twice") == "0" and f("TIERS", "overlap") == "0" and f("TIERS", "holes") == "0" and f("TIERS", "multi") == "0" and f("TIERS", "nearCoarse") == "0" and f("TIERS", "farFine") == "0"
@@ -525,6 +684,8 @@ def verdicts(out):
         "ONETIER": f("ONETIER", "missing") == "0",
         "TRUTHCACHE": f("TRUTHCACHE", "g") == "true,true,false" and f("TRUTHCACHE", "mixed") == "true,true,true" and f("TRUTHCACHE", "none") == "false" and f("TRUTHCACHE", "went") == "511"
         and f("TRUTHCACHE", "near") == "true" and f("TRUTHCACHE", "far") == "true" and f("TRUTHCACHE", "push") == "8,0,8" and f("TRUTHCACHE", "merged") == "10" and f("TRUTHCACHE", "restart") == "true",
+        "SPLIT": f("SPLIT", "badArea") == "0" and f("SPLIT", "neg") == "0" and f("SPLIT", "inner") == "0" and f("SPLIT", "differ") == "0" and f("SPLIT", "ringDiffer") == "0" and f("SPLIT", "midShare") == "true" and f("SPLIT", "templates") == "33",
+        "TRUTHDISK": f("TRUTHDISK", "first") == "true" and f("TRUTHDISK", "early") == "false" and f("TRUTHDISK", "back") == "70/62/1,50/none/4,33/none/0,-40/-41/2" and f("TRUTHDISK", "off") == "true" and f("TRUTHDISK", "lazy") == "true" and f("TRUTHDISK", "other") == "true" and f("TRUTHDISK", "tmp") == "0",
         "DISKCACHE": f("DISKCACHE", "miss") == "true" and f("DISKCACHE", "same") == "true" and f("DISKCACHE", "other") == "true" and f("DISKCACHE", "bad") == "true" and f("DISKCACHE", "trimmed") == "true" and f("DISKCACHE", "clean") == "true" and f("DISKCACHE", "gone") == "true",
         "VOID": f("VOID", "foot") == "68" and f("VOID", "has") == "false,true" and f("VOID", "empty") == "false" and f("VOID", "allEmpty") == "true" and f("VOID1", "empty") == "false",
     }
@@ -565,7 +726,9 @@ if out is not None:
         "COLOURS": "FAR-MESH colour: codes there and back; heights as the mesh draws them (corners, its two triangles); deep water, shore sand, ground, cliff stone, no snow from height alone; tiles' texture blocks aligned and never shared within 16 tiles",
         "RINGS": "FAR-MESH: rings of 48 cells about the camera (from tier 0, 1, 2) out past 64 km: no tile twice or in another, every place covered once, the finest drawn tier under the camera; at most 300 000 surface vertices (skirts only where a ring ends)",
         "MESHMATH": "FAR-MESH: water at sea level, ground a block over its top, none where there is no ground; noise the same at the same place and continuous",
-        "LATER": "DH-B2-P2: tiles with no room now are kept in the order asked, put back at the front in order, once each, at most 1024",
+        "CORNERS": "FAR-MESH v7 corner sampling (11-25): 1e5 random shared tile edges the same bits from both tiles; a coarse tile's corners those of the fine tile at the same place; the surface at a corner its sample, at a four-triangle cell's middle its middle; flat ground never four triangles",
+        "TRUTH": "FM2-1b (11-25): the surface rule (grass, a tree, a snow layer, a lake, a bridge over water, a floating island, a 2-block ledge over 7 blocks of air not over the ground); true columns laid into every tile that has them as a corner (ring too) or a cell's middle, at every tier; the shared edges the same bits after; a worse source (L1) not over L0",
+        "QUEUE": "FAR-MESH throughput (11-24): asked tiles worked out best first by where the camera is going, in tile sizes; left behind or not asked again for 10 s taken off; the allowance spent when taken; at most 4096, the worst ranked dropped; a tier's reach not shrunk by stand-ins asked near",
         "GROUPS": "DH-B2-P1/P2: a group is made when full or 1 s on, at once when smaller; taken away (and kept away) where chunks are loaded; costs; cells of 1024 blocks across tiers; at most 64 groups (52 headings)",
         "TIERKEY": "DH-B2-P2: keys with a tier there and back (negative too); parent of each child; tile middles and distance to a tile of each tier",
         "TIERS": "DH-B2-P2: four tiers, 52 headings: no tile twice, none inside another, every place of the far lane covered exactly once, the finest lane all finest, beyond the third lane all coarsest; nearest (finest) first",
@@ -573,6 +736,8 @@ if out is not None:
         "BOXES": "DH-B2-P2: default lanes, 52 headings, sea / plain / mountains: at most 27 000 boxes after merging, the finest tier along rows only (the same as before P2)",
         "ONETIER": "DH-B2-P2: with the finest lane empty and the coarser no bigger, every tile the one-tier lane had is still had at the 128 tier",
         "TRUTHCACHE": "FAR-MESH truth kept (Fable 11-24): merged a sample at a time (part truth, part rules), never going back to the rules; bounded, the farthest first; at most 8 tiles a second sent again, each once while waiting; forgotten on a restart",
+        "SPLIT": "FM2-1b adaptive cells (11-25, prototype): every template (split with its sub-cells' fans, 16 edge masks, v7 two or four) covers its cell exactly once, counter-clockwise, with no vertex inside another triangle's edge; 1e5 random shared cell edges carry the same vertices from both sides (no T-vertex), edge middles present on some and not all; a tile's ring flags the neighbouring tile's own (a border drawn before the neighbour comes the same as after)",
+        "TRUTHDISK": "FM2-1b (11-25): true columns on disk: not had (and not taken) until their region is loaded off the caller's thread; back the same after close and reopen (no water kept as none; negative places; tier 0's middles); off the sample lattice not kept; another stamp not read and its file deleted; no .tmp left",
         "DISKCACHE": "FAR-MESH disk cache D (Fable 11-24): a tile back the same after close and reopen, coloured or not apart; another stamp or a bad file not read and deleted (Fable 11-24); over the cap the least lately used file goes; no .tmp left",
         "VOID": "a cell without ground is known as such; the one next to it is not drawn down to the world's floor for it; a tile with none at all is empty",
     }

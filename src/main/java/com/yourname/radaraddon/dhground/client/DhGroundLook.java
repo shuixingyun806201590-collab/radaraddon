@@ -12,15 +12,18 @@ import net.minecraft.world.level.biome.Biome;
 public final class DhGroundLook {
 	public static final DhGroundLook UNKNOWN = new DhGroundLook(0x79C05A, "GRASS", 0, 0x274A8D);
 	public final int rgb, lift, water;
+	/** The biome's own water colour, the tint vanilla puts over the water texture (FAR-MESH water 11-24: DhGroundPalette.vanillaWater). */
+	public final int waterTint;
 	/** From what height the biome has snow, vanilla's way (11-24): its base temperature falls 0.05 a 40 blocks over 80, snow under 0.15. */
 	public final double snowFrom;
 	public final String material;
 
 	private DhGroundLook(int rgb, String material, int lift, int water) {
-		this(rgb, material, lift, water, Double.POSITIVE_INFINITY);
+		this(rgb, material, lift, water, Double.POSITIVE_INFINITY, 0x3F76E4);
 	}
 
-	private DhGroundLook(int rgb, String material, int lift, int water, double snowFrom) {
+	private DhGroundLook(int rgb, String material, int lift, int water, double snowFrom, int waterTint) {
+		this.waterTint = waterTint;
 		this.snowFrom = snowFrom;
 		this.rgb = rgb;
 		this.material = material;
@@ -54,7 +57,7 @@ public final class DhGroundLook {
 		DhGroundLook l = by0(biome, h, water);
 		float t = biome.getBaseTemperature();
 		double from = t < 0.15f ? Double.NEGATIVE_INFINITY : 80 + (t - 0.15) * 800;
-		return new DhGroundLook(l.rgb, l.material, l.lift, l.water, from);
+		return new DhGroundLook(l.rgb, l.material, l.lift, l.water, from, biome.getWaterColor() & 0xFFFFFF);
 	}
 
 	private static DhGroundLook by0(Biome biome, net.minecraft.core.Holder<Biome> h, int water) {

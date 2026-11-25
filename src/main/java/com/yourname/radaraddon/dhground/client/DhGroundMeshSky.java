@@ -60,7 +60,7 @@ final class DhGroundMeshSky {
 	 * meshArt (Fable 11-24 b): after the mesh, a band from 3 degrees under the horizon (`dip` under level) to 9 over it (round 3 / 6: brighter than the sky, Fable), the
 	 * haze colour at its foot going clear at its top: no hard line between the ground's end and the sky. Blended, no depth.
 	 */
-	static void hazeBand(Matrix4f pose, Matrix4f projection, double dip, float[] haze, double radius) {
+	static void hazeBand(Matrix4f pose, Matrix4f projection, double dip, float[] haze, float[] away, float sunX, double radius) {
 		// (r14t, bench: drawn without depth it lay over a near hill taller than the camera, a white stripe across it; now at
 		// `radius` (half the reach: nearer ground in front of it, the far ground about the horizon behind it) with the mesh's own projection, tested against its depth: what of ours is nearer
 		// stays in front. Not written to depth)
@@ -76,11 +76,14 @@ final class DhGroundMeshSky {
 		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 		double h = -Math.toDegrees(dip);
 		float r = (float) radius;
-		ring(bb, pose, r, h - 3, h, 4, haze[0], haze[1], haze[2], 0.0f, 1f);
+		// (sky5r 11-24, AIRC: the sunset's restore (V8) on the sun's side only, as vanilla's glow; away from it the band as it is
+		// without (`away`): 2.5 times vanilla's fog facing east at dusk otherwise)
+		SIDE_X = sunX;
+		ring(bb, pose, r, h - 3, h, 4, haze, away, 0.0f, 1f);
 		// (round 6, Fable B: up to 9 degrees, fading on a smooth curve)
 		for (int s = 0; s < 12; s++) {
 			double e0 = h + 9.0 * s / 12, e1 = h + 9.0 * (s + 1) / 12;
-			ring(bb, pose, r, e0, e1, 1, haze[0], haze[1], haze[2], 1f - (float) smooth(0, 1, s / 12.0), 1f - (float) smooth(0, 1, (s + 1) / 12.0));
+			ring(bb, pose, r, e0, e1, 1, haze, away, 1f - (float) smooth(0, 1, s / 12.0), 1f - (float) smooth(0, 1, (s + 1) / 12.0));
 		}
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();
@@ -94,9 +97,10 @@ final class DhGroundMeshSky {
 	 * paler low down, a little deeper overhead; `fog` the sky's colour at the horizon (vanilla's fog): weaker the darker the
 	 * sky (night) and the redder (sunrise / sunset: the glow kept). Blended, no depth, the vanilla sky untouched under it.
 	 */
-	static void tint(Matrix4f pose, Matrix4f projection, double dip, float[] fog) {
+	static void tint(Matrix4f pose, Matrix4f projection, double dip, float[] fog, float dry) {
 		float lum = 0.2126f * fog[0] + 0.7152f * fog[1] + 0.0722f * fog[2];
-		float s = (float) (smooth(0.25, 0.6, lum) * (1 - smooth(-0.15, 0.05, fog[0] - fog[2])));
+		// (user 11-24: none in rain or thunder, the sky the vanilla one)
+		float s = (float) (smooth(0.25, 0.6, lum) * (1 - smooth(-0.15, 0.05, fog[0] - fog[2]))) * dry;
 		if (s <= 0.01f) return;
 		float far = 4_000_000f, near = 1f;
 		Matrix4f proj = new Matrix4f(projection);
@@ -113,7 +117,9 @@ final class DhGroundMeshSky {
 		int steps = 24;
 		for (int k = 0; k < steps; k++) {
 			double e0 = h + (90 - h) * k / steps, e1 = h + (90 - h) * (k + 1) / steps;
-			float[] c0 = skyGrade(e0), c1 = skyGrade(e1);
+			// (V8: at sunset the freeze's grade, uncapped, by the glow)
+			float g = DhGroundMesh.SUNSET_GLOW;
+			float[] c0 = mixed(capped(skyGrade(e0), lum), skyGrade(e0), g), c1 = mixed(capped(skyGrade(e1), lum), skyGrade(e1), g);
 			for (int a = 0; a < AROUND; a++) {
 				double t0 = 2 * Math.PI * a / AROUND, t1 = 2 * Math.PI * (a + 1) / AROUND;
 				vertex(bb, pose, 1000f, Math.toRadians(e0), t0, c0[0], c0[1], c0[2], c0[3] * s);
@@ -125,6 +131,20 @@ final class DhGroundMeshSky {
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();
 		RenderSystem.restoreProjectionMatrix();
+	}
+
+	static float[] mixed(float[] a, float[] b, float t) {
+		return new float[] {a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t};
+	}
+
+	/** The most a colour of ours over the sky may be, against the vanilla horizon's (fog's) luminance (user 11-24: white at night). */
+	static final float CAP = 1.0f;
+
+	/** Colour c (rgb, then strength) scaled down where its luminance is over CAP times `lum` (the vanilla horizon's). */
+	static float[] capped(float[] c, float lum) {
+		float l = 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2];
+		float k = l <= 0 ? 1 : Math.min(1, CAP * lum / l);
+		return new float[] {c[0] * k, c[1] * k, c[2] * k, c[3]};
 	}
 
 	/** The grade's colour and strength at an elevation (degrees): near white low, natural sky blue, a deeper blue overhead. */
@@ -149,6 +169,33 @@ final class DhGroundMeshSky {
 				vertex(bb, pose, r, e1, t0, red, green, blue, a1);
 				vertex(bb, pose, r, e1, t1, red, green, blue, a1);
 				vertex(bb, pose, r, e0, t1, red, green, blue, a0);
+			}
+		}
+	}
+
+	private static float SIDE_X;
+
+	/** The sun's side's weight at azimuth t (world x = cos t): 1 within some 70° of the sun, 0 from 120° away on. */
+	static float sunSide(double t, float sunX) {
+		// (bench D 11-25, V8 pixdiff: smooth(-0.2, 0.8) left the frame's sides facing the sun (±51° at FOV 70, 16:9) at 0.92: the
+		// band 5.7-8% of pixels over 2% darker than the freeze there. Full now from 70° either side of the sun, none from 120° on)
+		return (float) smooth(-0.5, 0.35, Math.cos(t) * Math.signum(sunX));
+	}
+
+	/** A ring coloured `sun` toward the sun's side (SIDE_X) and `away` from it. */
+	private static void ring(BufferBuilder bb, Matrix4f pose, float r, double lo, double hi, int steps, float[] sun, float[] away, float aLo, float aHi) {
+		for (int s = 0; s < steps; s++) {
+			double e0 = Math.toRadians(lo + (hi - lo) * s / steps), e1 = Math.toRadians(lo + (hi - lo) * (s + 1) / steps);
+			float a0 = aLo + (aHi - aLo) * s / steps, a1 = aLo + (aHi - aLo) * (s + 1) / steps;
+			for (int k = 0; k < AROUND; k++) {
+				double t0 = 2 * Math.PI * k / AROUND, t1 = 2 * Math.PI * (k + 1) / AROUND;
+				float w0 = sunSide(t0, SIDE_X), w1 = sunSide(t1, SIDE_X);
+				float r0 = away[0] + (sun[0] - away[0]) * w0, g0 = away[1] + (sun[1] - away[1]) * w0, b0 = away[2] + (sun[2] - away[2]) * w0;
+				float r1 = away[0] + (sun[0] - away[0]) * w1, g1 = away[1] + (sun[1] - away[1]) * w1, b1 = away[2] + (sun[2] - away[2]) * w1;
+				vertex(bb, pose, r, e0, t0, r0, g0, b0, a0);
+				vertex(bb, pose, r, e1, t0, r0, g0, b0, a1);
+				vertex(bb, pose, r, e1, t1, r1, g1, b1, a1);
+				vertex(bb, pose, r, e0, t1, r1, g1, b1, a0);
 			}
 		}
 	}

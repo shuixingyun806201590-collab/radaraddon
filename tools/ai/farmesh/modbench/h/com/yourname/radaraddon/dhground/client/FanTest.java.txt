@@ -1,0 +1,47 @@
+package com.yourname.radaraddon.dhground.client;
+import com.yourname.radaraddon.dhground.*;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import java.nio.*;
+import java.util.*;
+/**
+ * v7 fan (11-25) module test: every ground vertex at the height DhGroundMeshMath.surfaceAt gives there (no band); shared tile
+ * edges one height (bit for bit); the share of fanned cells and vertices a tile, by tier. Exit 1 on failure.
+ */
+public class FanTest {
+	public static void main(String[] a) {
+		int fails = 0;
+		for (int tier = 0; tier < DhGroundTile.TIERS; tier++) {
+			List<DhGroundTile> ts = new ArrayList<>(); Set<Long> keys = new HashSet<>();
+			for (int i = -3; i < 3; i++) for (int j = -3; j < 3; j++) { DhGroundTile t = Bench.tile(tier, i, j); ts.add(t); keys.add(t.key()); }
+			long c0 = DhGroundMeshBuild.CELLS.get(), f0 = DhGroundMeshBuild.FANNED.get(), verts = 0;
+			Map<Long, Set<Float>> edge = new HashMap<>();
+			double worst = 0; int checked = 0;
+			for (DhGroundTile t : ts) {
+				BufferBuilder bb = new BufferBuilder(1 << 12); bb.begin(null, null);
+				int n = DhGroundMeshBuild.tile(bb, t, 0, 63, 0, tier <= 2, false, keys::contains, null, 0);
+				verts += n;
+				ByteBuffer b = bb.end().vertexBuffer().order(ByteOrder.BIG_ENDIAN);
+				if (b.limit() / 32 != n) { System.out.println("FAIL t" + tier + ": " + b.limit() / 32 + " vertices written, " + n + " said"); fails++; }
+				double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
+				for (int v = 0; v + 32 <= b.limit(); v += 32) {
+					float x = b.getFloat(v), y = b.getFloat(v + 4), z = b.getFloat(v + 8); int alpha = b.get(v + 23) & 255;
+					if (alpha < 128) continue; // water face
+					double fx = (x - x0) / t.cell(), fz = (z - z0) / t.cell();
+					if (fx < 0 || fx > DhGroundTile.N || fz < 0 || fz > DhGroundTile.N) continue;
+					// (skirts hang below the surface: only vertices at or above it are the surface's)
+					double want = DhGroundMeshMath.surfaceAt(t, fx, fz) - 63;
+					if (y < want - 1e-3) continue;
+					worst = Math.max(worst, Math.abs(y - want)); checked++;
+					if (fx == 0 || fx == DhGroundTile.N || fz == 0 || fz == DhGroundTile.N) edge.computeIfAbsent((long) Math.round(x) << 32 | (Math.round(z) & 0xFFFFFFFFL), k -> new HashSet<>()).add(y);
+				}
+			}
+			long differ = edge.values().stream().filter(s -> s.size() > 1).count();
+			long cells = DhGroundMeshBuild.CELLS.get() - c0, fanned = DhGroundMeshBuild.FANNED.get() - f0;
+			boolean ok = worst < 1e-3 && differ == 0;
+			if (!ok) fails++;
+			System.out.printf(Locale.ROOT, "%s t%d: %d vertices on the surface, most off surfaceAt %.4f; %d edge places, %d with two heights; fanned %d of %d cells (%.0f%%); %.0f vertices a tile%n",
+				ok ? "ok  " : "FAIL", tier, checked, worst, edge.size(), differ, fanned, cells, 100.0 * fanned / Math.max(1, cells), (double) verts / ts.size());
+		}
+		System.exit(fails == 0 ? 0 : 1);
+	}
+}

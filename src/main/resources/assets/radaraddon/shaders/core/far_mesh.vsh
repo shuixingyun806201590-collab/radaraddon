@@ -18,9 +18,14 @@ uniform mat4 ProjMat;
 // (1 / 2R, scaled by the camera's height: none low down); FarOrigin is where Position is measured from, less the camera
 uniform vec3 FarOrigin;
 uniform float FarCurve;
+// (unified composite, AIRC 11-25 (1): the curve starts this far out (blocks, level distance): within it the mesh is flat like
+// vanilla's and DH's geometry it is compared with; 0: from the camera, as before)
+uniform float FarCurveFrom;
 // meshArt cloud shadows (Fable 11-24 E): the camera's place plus the clouds' drift, wrapped (x, z), see far_mesh.fsh
 uniform vec4 FarCloud;
 out vec2 worldXZ;
+// (the place against the camera, x and z: the cover pass's loaded square)
+out vec2 relXZ;
 out vec4 vertexColor;
 out vec2 texCoord0;
 out float vertexDistance;
@@ -39,7 +44,8 @@ void main() {
         fadeV = fadeV * fadeV * (3.0 - 2.0 * fadeV);
         p.y += (1.0 - fadeV) * float(UV2.x) / 4.0;
     }
-    p.y -= (rel.x * rel.x + rel.z * rel.z) * FarCurve;
+    float past = max(length(rel.xz) - FarCurveFrom, 0.0);
+    p.y -= (FarCurveFrom > 0.0 ? past * past : rel.x * rel.x + rel.z * rel.z) * FarCurve;
     vec4 view = ModelViewMat * vec4(p, 1.0);
     gl_Position = ProjMat * view;
     vertexDistance = length(view.xyz);
@@ -47,6 +53,7 @@ void main() {
     upV = mat3(ModelViewMat) * vec3(0.0, 1.0, 0.0);
     viewPos = view.xyz;
     worldXZ = rel.xz + FarCloud.xy;
+    relXZ = rel.xz;
     vertexColor = Color;
     texCoord0 = UV0;
 }

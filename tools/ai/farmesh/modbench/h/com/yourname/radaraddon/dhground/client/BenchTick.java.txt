@@ -1,0 +1,29 @@
+package com.yourname.radaraddon.dhground.client;
+import com.yourname.radaraddon.dhground.*;
+import java.util.*;
+/** The client tick's own share: rings (every 10 ticks) and the asks (every 2) at their real sizes. */
+public class BenchTick {
+	public static void main(String[] a) {
+		for (int from : new int[] {0, 3}) {
+			double mostR = 0, sumR = 0, mostA = 0, sumA = 0; int n = 0, wantedN = 0;
+			for (int rep = 0; rep < 60; rep++) {
+				double cx = rep * 4000.0 / 3, cz = rep * 17.0;
+				long t0 = System.nanoTime();
+				int top = from; while (top < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(top) * 48 < 64000) top++;
+				double[] all = DhGroundRings.radii(top + 1, from, 48);
+				long[] keys = DhGroundRings.tiers(cx, cz, Arrays.copyOf(all, top + 1));
+				Set<Long> now = new HashSet<>(keys.length * 2); for (long k : keys) now.add(k);
+				Set<Long> above = new HashSet<>();
+				for (long k : keys) for (long p = DhGroundTile.parent(k); p != DhGroundTile.NONE_KEY && DhGroundTile.keyTier(p) <= top && above.add(p); p = DhGroundTile.parent(p)) {}
+				long[] order = DhGroundCover.byWay(keys, cx, cz, 250, 0, 3, from + 1);
+				long t1 = System.nanoTime();
+				Set<Long> have = new HashSet<>(); int q = 0; for (long k : keys) if ((q++ & 1) == 0) have.add(k);
+				long t2 = System.nanoTime();
+				DhGroundCover.askOrder(order, now, above, have::contains, k -> false, top, 48);
+				long t3 = System.nanoTime();
+				if (rep >= 20) { n++; sumR += (t1 - t0) / 1e6; mostR = Math.max(mostR, (t1 - t0) / 1e6); sumA += (t3 - t2) / 1e6; mostA = Math.max(mostA, (t3 - t2) / 1e6); wantedN = keys.length; }
+			}
+			System.out.printf(Locale.ROOT, "from t%d: wanted %d; rings %.2f ms mean %.2f max; askOrder %.2f mean %.2f max%n", from, wantedN, sumR / n, mostR, sumA / n, mostA);
+		}
+	}
+}

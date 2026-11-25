@@ -20,11 +20,39 @@ uniform float FarMode;
 // ground desaturated by (1 - T)^FarHaze.y and gone over into FarHazeColor (the horizon's sky, paler); the sea paler at grazing
 // angles; colour edges softer far off. Without a pack only (FarMode 0)
 uniform float FarArt;
+// meshArtLight (Fable 11-24 item 2): FarLight.x 1 on; the land lit by the frame's own sun / moon (SunDir, view space; SunColour)
+// and the sky's light (FarLight.yzw: its colour times its brightness), not the baked light of a sun fixed in the south-east
+uniform vec4 FarLight;
+// (2) with Distant Horizons (DhGroundMeshDh): FarDh.x 1 in the second pass after the solid blocks; y, z DH's near and far
+// planes; w how much farther (relative) DH's fragment must be. Kept only where no vanilla block is (McDepth 1) and DH drew
+// something (DhDepth under 1) farther off than this surface: DH's walls under our ground covered
+uniform vec4 FarDh;
+// (unified composite, feat/farmesh-unified-composite: 0 the old single pass after the sky (and its FarDh cover pass); 1 the
+// ground pass after vanilla's cutout layer (the ground and the sea bed, the water's face left out); 2 the water pass after
+// vanilla's translucent layer (the water's face alone). What is kept over the scene is decided before, per pixel, by the depth
+// prime into our own depth (far_cover.glsl, DhGroundComposite): here only the plain depth test)
+uniform float FarPass;
+// (candidate 11-25: meshArtAo / meshWaterOptics, both off by default)
+uniform float FarAo;
+uniform float FarOptics;
+uniform sampler2D DhDepth;
+uniform sampler2D McDepth;
+// (the cover pass, vanilla: x the loaded square's half side (blocks, 0 none), yz its middle against the camera; vanilla's near and far planes)
+uniform vec4 FarVanillaSquare;
+uniform vec2 FarVanillaPlanes;
+in vec2 relXZ;
 uniform vec2 FarHaze;
 // (r10, Fable: haze thick low down: density exp(-y / H) over the sea, FarHazeH = (camera's height over the sea, H); FarHaze.x
 // the length at the sea; T the analytic integral along the ray)
 uniform vec2 FarHazeH;
 uniform vec3 FarHazeColor;
+// (water look 11-24: the vanilla sky's own colour this frame, up high; 0: not set, the haze stands in)
+uniform vec3 FarSkyTop;
+// (water at night 11-24: the light map's texel for full sky light this frame, DhGroundWaterLight; the water's texels are noon's, 0.99)
+uniform vec3 FarWaterLight;
+// (WATER-0 diagnostics, 0 off; DhGroundMesh.waterDiag)
+uniform float FarWaterDiag;
+uniform mat4 ModelViewMat;
 uniform vec3 SunDir;
 uniform vec3 SunColour;
 uniform vec3 Ambient;
@@ -35,7 +63,19 @@ in float fadeV;
 uniform float FarDebug;
 // meshArt cloud shadows (Fable 11-24 E, cheap): soft patches of 2-4 km over the ground, drifting; FarCloud.w how dark (0 off)
 uniform vec4 FarCloud;
+// (far clouds 11-25: sun's world x / y and z / y, the cloud base over the sea, the shadows' weight by the sun's height)
+uniform vec4 FarCloudSun;
+// (V8: this frame's sunrise / sunset glow, 0 none, by the weather)
+uniform float FarGlow;
+// (1: the land lit by the light map's sky texel as the water is; 0: meshArtLight's own light, already dark at night)
+uniform float FarLandLit;
 in vec2 worldXZ;
+// (WATER-1: the light map's brightness for sky light `level` at noon, DhGroundPalette.skyLight: l / (4 - 3 l), half way to its
+// gamma lift, 4% toward 0.75)
+float skyLightOf(float level) {
+    float l = clamp(level, 0.0, 15.0) / 15.0, f = l / (4.0 - 3.0 * l), lifted = 1.0 - pow(1.0 - f, 4.0);
+    return 0.96 * (f + 0.5 * (lifted - f)) + 0.03;
+}
 float cloudHash(vec2 c) {
     c = mod(c, 64.0);
     return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
@@ -45,18 +85,91 @@ float cloudValue(vec2 p) {
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+// (far clouds 11-25: the cloud layer's own cover, kept the same as far_cloud.fsh's: a shadow lies under its cloud)
+float cloudValueQ(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float cloudCover(vec2 w) {
+    float n = 0.62 * cloudValueQ(w / 3000.0) + 0.30 * cloudValueQ(w / 1300.0 + vec2(17.0, 5.0)) + 0.08 * cloudValueQ(w / 420.0 + vec2(3.0, 11.0));
+    return smoothstep(0.44, 0.60, n);
+}
 void main() {
     // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)
     bool water = vertexColor.a < 0.5;
+    if (FarPass > 0.5 && (FarPass < 1.5) == water) discard;
+    if (FarDh.x > 0.5) {
+        // the cover pass: kept only over what lies farther than our surface, where it should not show: vanilla's loaded
+        // square's edge walls (only from outside the square: inside it vanilla's own ground is the truth), and DH's sections
+        float ours = -viewPos.z;
+        float vd = texture(McDepth, gl_FragCoord.xy / vec2(textureSize(McDepth, 0))).r;
+        bool cover = false;
+        if (vd < 1.0) {
+            vec2 q = abs(relXZ - FarVanillaSquare.yz);
+            if (FarVanillaSquare.x > 0.0 && max(q.x, q.y) > FarVanillaSquare.x) {
+                float vn = FarVanillaPlanes.x, vf = FarVanillaPlanes.y;
+                float vDist = 2.0 * vn * vf / ((vf + vn) - (2.0 * vd - 1.0) * (vf - vn));
+                cover = vDist > ours * (1.0 + FarDh.w);
+            }
+        } else if (FarDh.y > 0.0) {
+            float d = texture(DhDepth, gl_FragCoord.xy / vec2(textureSize(DhDepth, 0))).r;
+            if (d < 1.0) {
+                float n = FarDh.y, f = FarDh.z;
+                cover = 2.0 * n * f / ((f + n) - (2.0 * d - 1.0) * (f - n)) > ours * (1.0 + FarDh.w);
+            }
+        }
+        if (!cover) discard;
+    }
     float band = water ? vertexColor.a * 2.0 : (vertexColor.a - 0.5) * 2.0;
     // (seamless LOD 3: a tile just come shows the coarser look first, over into its own)
     band = max(band, 1.0 - fadeV);
     // ground or water is the shape's alone (Fable 11-23): the ground its ground colour (the sea bed under water), the water's
     // face its water colour; no colour decides the shore
     vec4 texel = water ? texture(Sampler1, texCoord0) : texture(Sampler0, texCoord0);
+    // (WATER-0, FM-WATER plan, default off: where does the mesh's water show? /radar_farmesh waterdiag n: 1 the mesh's water face
+    // magenta (seen straight, or through vanilla's half clear water: doubled water colour); 2 the mesh's water face left out;
+    // 3 the mesh's water face black (what a dark sea bed under vanilla's water would give); 4 the mesh's ground under its water
+    // (the sea bed) cyan; 5 that sea bed left out; 6 the owner view's own part: the mesh's water blue, its sea bed cyan (the
+    // composite session's overlay, /radar_farmesh composite owner true, colours vanilla's and DH's))
+    if (FarWaterDiag > 0.5) {
+        if (water) {
+            if (FarWaterDiag < 1.5) { fragColor = vec4(1.0, 0.0, 1.0, 1.0); return; }
+            if (FarWaterDiag < 2.5) discard;
+            if (FarWaterDiag < 3.5) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+            // (6, owner view with /radar_farmesh composite owner: the mesh's own water as drawn, blue)
+            if (FarWaterDiag > 5.5) { fragColor = vec4(0.0, 0.4, 1.0, 1.0); return; }
+        } else if (FarWaterDiag > 3.5 && texture(Sampler1, texCoord0).a < 0.5) {
+            // (4 the sea bed cyan; 5 the sea bed left out: the ground where the server called it water, the same texels as 4's)
+            // (4, and 6 the owner view: the mesh's sea bed cyan; 5 it left out)
+            if (FarWaterDiag < 4.5 || FarWaterDiag > 5.5) { fragColor = vec4(0.0, 1.0, 1.0, 1.0); return; }
+            discard;
+        }
+    }
     // light: red its own (the slope's); green how much the ground's baked hill shade (its texture's alpha) is taken instead
     // (PL-025 §8 ⑦: one kind of light a tier; the near flat tiers their own, the far smooth ones the baked)
     float light = water ? vertexColor.r : mix(vertexColor.r, texel.a, vertexColor.g);
+    // (AO, the stutter/water session's DhGroundMeshBuild 00b69118f: the blue channel the valleys' shade, 1 none, 0.6 at most;
+    // a buffer with 0 there (built before) none)
+    // (candidate 11-25, AIRC: AO not in this version unless meshArtAo: FarAo 0 none)
+    float ao = water || FarAo < 0.5 || vertexColor.b < 1.0 / 255.0 ? 1.0 : vertexColor.b;
+    // (WATER-1, FM-WATER 11-25: the sea bed (ground where the server called it water) lit as vanilla lights a block under
+    // water, by sky light 15 - depth over full sky light (its depth in the water texel's alpha, DhGroundMeshColours.depthAlpha,
+    // 6 to a block, fractional (smooth, as vanilla's smooth light); nearest so the shore's land 255 is not mixed in; 0 not known,
+    // which the client fills from the tile's known depths before: DEPTH_UNKNOWN blocks only as a last fallback). It shows only through
+    // vanilla's water where vanilla's own bed is not loaded (the composite's ground pass; WATER-0: else the mesh's own water
+    // face showed there, 1.58 times too light); FarWaterLight below as on the water, so night as the water's. Deep: sky light 0,
+    // the light map's floor (0.03 of noon's), dark but never black, the same at every depth past 15.)
+    float bedLight = 1.0;
+    if (!water) {
+        float wa = texelFetch(Sampler1, ivec2(texCoord0 * vec2(textureSize(Sampler1, 0))), 0).a * 255.0;
+        if (wa < 127.5) {
+            const float DEPTH_UNKNOWN = 3.0;
+            float d = wa < 0.5 ? DEPTH_UNKNOWN : wa / 6.0;
+            bedLight = skyLightOf(15.0 - d) / skyLightOf(15.0);
+        }
+    }
+    ao *= bedLight;
     vec3 colour = texel.rgb;
     if (band > 0.004) {
         // the band toward the next coarser tier (11-23): over into the average of the 2 x 2 texels a coarser texel covers
@@ -80,7 +193,7 @@ void main() {
         // how bright that sky is against noon's (0.7): rain and sunset as dark as the pack's sky, not darker; night dark)
         float skyL = dot(sky, vec3(0.2126, 0.7152, 0.0722));
         vec3 skyLight = max(mix(vec3(skyL), sky, 0.7) * Ambient, AmbientFloor * (skyL / 0.7));
-        vec3 lit = colour * (skyLight + SunColour * max(dot(n, SunDir), 0.0));
+        vec3 lit = colour * (skyLight + SunColour * max(dot(n, SunDir), 0.0)) * ao;
         if (water) {
             vec3 v = normalize(-viewPos);
             float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
@@ -90,12 +203,38 @@ void main() {
         fragColor = vec4(mix(lit, sky, fa * fa * (3.0 - 2.0 * fa)), 1.0);
         return;
     }
-    vec3 ground = colour * light;
+    if (FarArt > 0.5 && FarLight.x > 0.5 && !water) {
+        // (near flat tiers: by their own normal; the far smooth ones keep their baked shade's relief, as a share of its flat value)
+        vec3 n = normalize(normalV), up = normalize(upV);
+        float flatSun = max(dot(up, SunDir), 0.0);
+        vec3 lit = FarLight.yzw + SunColour * max(dot(n, SunDir), 0.0);
+        vec3 litFlat = FarLight.yzw + SunColour * flatSun;
+        vec3 dyn = mix(lit, litFlat * (texel.a / 0.93), vertexColor.g);
+        light = dot(dyn, vec3(0.2126, 0.7152, 0.0722));
+        colour *= dyn / max(light, 1e-3);
+    }
+    // (night 11-24, AIRC: land and water lit as the real chunks are this frame, the light map's texel for full sky light
+    // over noon's (FarWaterLight, DhGroundWaterLight; its own fallback the sky's darkness): one value for both, no line at the
+    // shore nor at the real chunks)
+    vec3 wl = water || FarLandLit > 0.5 ? FarWaterLight / 0.99 : vec3(1.0);
+    // (V8, bench sunset 11-24: by the light map alone the ground at dusk was half the approved freeze's. At sunset (FarGlow) back to
+    // the freeze's light, by the distance past the loaded square's edge: none at the real chunks (as they are lit), all from 1 km on)
+    float edgeW = 1.0;
+    if (FarVanillaSquare.x > 0.0) {
+        vec2 eq = abs(relXZ - FarVanillaSquare.yz);
+        edgeW = smoothstep(0.0, 1024.0, max(eq.x, eq.y) - FarVanillaSquare.x);
+    }
+    wl = mix(wl, vec3(1.0), FarGlow * edgeW);
+    vec3 ground = colour * light * ao * wl;
     if (FarArt > 0.5 && FarMode < 0.5) {
         float hc = FarHazeH.x, H = FarHazeH.y, dy = dot(viewPos, normalize(upV));
         float hp = max(hc + dy, -50.0);
         float k = abs(hp - hc) < 1.0 ? exp(-hc / H) : H * (exp(-hc / H) - exp(-hp / H)) / (hp - hc);
         float T = exp(-vertexDistance * k / FarHaze.x);
+        // (water 11-24, user: no line at the real chunks, which show vanilla's water with no air over it a few hundred blocks
+        // off: on water the air comes in smoothly, none there, all of it from 1 - T = 0.4 (some 3.5 km low down) on)
+        float airW = smoothstep(0.02, 0.4, 1.0 - T);
+        if (water) T = mix(1.0, T, airW);
         // (softer colour edges far off: a few taps about the texel, wider the farther, Fable's d)
         vec2 px = clamp((1.0 - T) * 1.0, 0.0, 1.0) / vec2(textureSize(Sampler0, 0));
         vec3 soft = water
@@ -113,31 +252,78 @@ void main() {
             for (int i = 0; i < 8; i++) {
                 vec2 at = texCoord0 + vec2(cos(float(i) * 0.785398), sin(float(i) * 0.785398)) * q;
                 vec3 c = texture(Sampler0, at).rgb;
-                float w = smoothstep(0.08, 0.16, distance(c, SAND)) * texture(Sampler1, at).a;
+                float w = smoothstep(0.08, 0.16, distance(c, SAND)) * step(0.5, texture(Sampler1, at).a);
                 sum += c * w;
                 wsum += w;
             }
             if (wsum > 0.05) colour = mix(colour, sum / wsum, sandy);
         }
-        vec3 g = mix(colour, soft, 1.0 - T) * light;
+        vec3 g = mix(colour, soft, 1.0 - T) * light * ao * wl;
         float gl = dot(g, vec3(0.2126, 0.7152, 0.0722));
         // (round 2: near rich, far pale: a little more colour near, the desaturation only once the air is thick)
-        g = mix(vec3(gl), g, 1.0 + 0.15 * T);
+        // (water 11-24: not on water: its texel is vanilla's own colour, matched to the real chunks at the border)
+        if (!water) g = mix(vec3(gl), g, 1.0 + 0.15 * T);
         g = mix(g, vec3(gl), pow(1.0 - T, FarHaze.y));
-        if (water) {
+        if (water && FarOptics < 0.5) {
+            // (candidate 11-25, AIRC: the water's optics (ripples, Fresnel sky, glint) not in this version unless meshWaterOptics:
+            // the freeze 777191339's water, the user's approved look: the haze toward grazing angles)
+            vec3 v = normalize(-viewPos);
+            g = mix(g, FarHazeColor, pow(1.0 - max(dot(v, normalize(upV)), 0.0), 8.0));
+        } else if (water) {
             vec3 v = normalize(-viewPos);
             // (round 4: by the angle alone, as the sky's reflection is: r2's fading it out near left a dark blue strip under the
             // horizon looking level from low, 43% step; looking down the near sea stays its own blue)
-            g = mix(g, FarHazeColor, pow(1.0 - max(dot(v, normalize(upV)), 0.0), 8.0));
+            // (water 11-24, user: no border line: vanilla's water has no sky in it, so the sky comes in with the air, none
+            // at the real chunks a few hundred blocks off, all of it from some 3 km on: airW)
+            // (water look 11-24, AIRC task 3, "as Distant Horizons' water"): ripples of two sizes (some 9 and 45 blocks) tilt the
+            // normal, less and less far off (they average out); the sky at the reflected angle (horizon: the fog's colour, up:
+            // FarSkyTop, the vanilla sky's own; none set: the haze) by Fresnel; the sun's (or moon's) glint where it is set
+            // (always set now). Everything times airW: none at the real chunks (vanilla's water has none of it), all from some 3 km.
+            // Brightness only from this frame's fog and sky: never white in rain or at night.
+            vec3 up = normalize(upV), east = normalize(mat3(ModelViewMat) * vec3(1.0, 0.0, 0.0)), south = normalize(mat3(ModelViewMat) * vec3(0.0, 0.0, 1.0));
+            float rip = 1.0 - smoothstep(300.0, 3000.0, vertexDistance);
+            vec2 q1 = worldXZ / 9.0, q2 = worldXZ / 45.0 + vec2(31.0, 7.0);
+            float e1 = 0.2;
+            vec2 d1 = vec2(cloudValue(q1 + vec2(e1, 0.0)) - cloudValue(q1 - vec2(e1, 0.0)), cloudValue(q1 + vec2(0.0, e1)) - cloudValue(q1 - vec2(0.0, e1))) / (2.0 * e1);
+            vec2 d2 = vec2(cloudValue(q2 + vec2(e1, 0.0)) - cloudValue(q2 - vec2(e1, 0.0)), cloudValue(q2 + vec2(0.0, e1)) - cloudValue(q2 - vec2(0.0, e1))) / (2.0 * e1);
+            vec2 tilt = (0.05 * d1 + 0.08 * d2) * rip;
+            vec3 n = normalize(up - tilt.x * east - tilt.y * south);
+            vec3 r = reflect(-v, n);
+            vec3 top = dot(FarSkyTop, FarSkyTop) > 0.0 ? FarSkyTop : FarHazeColor;
+            // (AIRC 11-24, V8: no fixed cap on the reflection: it is the frame's own vanilla sky in the reflected direction (the
+            // horizon's fog colour, the sky's up high), never brighter than that sky, so dark at night and grey in rain; toward
+            // a setting sun as bright as the sky is there. The glint apart: by the sun's height (none under the horizon), the
+            // weather (FarCloud.z, 0 in rain) and the light now (weak by moonlight))
+            vec3 skyR = mix(FarFogColor.rgb, top, smoothstep(0.0, 0.35, dot(r, up)));
+            float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
+            g = mix(g, skyR, fresnel * airW);
+            // (the sky session 01225a490: SunDir / SunColour set every frame now (the moon's, weak and cool, at night))
+            {
+                float high = smoothstep(-0.02, 0.12, dot(SunDir, up)), lit = dot(FarWaterLight, vec3(0.2126, 0.7152, 0.0722));
+                g += SunColour * pow(max(dot(n, normalize(SunDir + v)), 0.0), 300.0) * 0.4 * high * FarCloud.z * lit * airW;
+            }
         }
         if (FarCloud.w > 0.0) {
-            float n = 0.65 * cloudValue(worldXZ / 3000.0) + 0.35 * cloudValue(worldXZ / 1300.0 + vec2(17.0, 5.0));
-            // (r10: r7's 0.52-0.75 reached full shadow almost nowhere, two octaves rarely go so high: hardly seen)
-            g *= 1.0 - FarCloud.w * smoothstep(0.44, 0.60, n);
+            // (AIRC review 11-25: meshClouds off (FarCloudSun.w < 0) the shadows exactly as before (the approved freeze, V8): two
+            // octaves of cloudValue, no sun offset. Only with the far clouds on, each shadow under its cloud along the sun)
+            if (FarCloudSun.w < 0.0) {
+                float n = 0.65 * cloudValue(worldXZ / 3000.0) + 0.35 * cloudValue(worldXZ / 1300.0 + vec2(17.0, 5.0));
+                // (water 11-24: on water the shadows come in with the air as the sky does: vanilla's water next to it has none)
+                g *= 1.0 - FarCloud.w * smoothstep(0.44, 0.60, n) * (water ? airW : 1.0);
+            } else {
+                // (the cloud overhead along the sun: this point's height over the sea up to the cloud base (FarCloudSun.z), across
+                // by the sun's slope (FarCloudSun.xy); FarCloudSun.w the sun high enough (0 low / night))
+                float hSea = FarHazeH.x + dot(viewPos, normalize(upV));
+                vec2 under = worldXZ + FarCloudSun.xy * max(FarCloudSun.z - hSea, 0.0);
+                g *= 1.0 - FarCloud.w * FarCloudSun.w * cloudCover(under) * (water ? airW : 1.0);
+            }
         }
         // (round 3, Fable: sunlit near ground warm, the far cold: a little warmth that the air takes away)
         // (r14: not on snow: it made the snowfields beige)
-        g *= mix(vec3(1.0), vec3(1.07, 1.0, 0.93), T * (1.0 - smoothstep(0.55, 0.8, dot(colour, vec3(0.2126, 0.7152, 0.0722)))));
+        // (user 11-24, rain: the sea a purple grey: not on water (blue less blue, red more), and none in rain (FarCloud.z: 1 dry, 0 wet))
+        // (V8: at sunset the sea warm as the freeze had it, by the glow (FarGlow), from the real chunks' border in (edgeW, AIRC: the
+        // real water does not warm); otherwise not on water)
+        g *= mix(vec3(1.0), vec3(1.07, 1.0, 0.93), T * (water ? FarGlow * edgeW : FarCloud.z) * (1.0 - smoothstep(0.55, 0.8, dot(colour, vec3(0.2126, 0.7152, 0.0722)))));
         // (r10, Fable: bright things (snow) the most glaring: from T 0.8 on they go into the haze faster)
         float bright = smoothstep(0.55, 0.8, dot(colour, vec3(0.2126, 0.7152, 0.0722)));
         float Tb = T < 0.8 ? T * mix(1.0, T / 0.8, bright) : T;
@@ -151,6 +337,7 @@ void main() {
     float s = f * f * (3.0 - 2.0 * f);
     // (bluer on the way only: at the end exactly the fog's colour, which the sky has at the horizon; a constant blue tint left a
     // pale band with a hard top edge between the disk and the sky high up, Fable 11-23)
-    vec3 haze = mix(FarFogColor.rgb, vec3(0.55, 0.68, 0.92), 0.25 * (1.0 - s));
+    // (user 11-24: a fixed light blue lifted the night horizon: bluer by the fog's own colour, multiplied)
+    vec3 haze = FarFogColor.rgb * mix(vec3(1.0), vec3(0.95, 1.0, 1.12), 0.25 * (1.0 - s));
     fragColor = vec4(mix(ground, haze, s), 1.0);
 }

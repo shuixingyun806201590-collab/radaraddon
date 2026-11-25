@@ -1,0 +1,3 @@
+package com.yourname.radaraddon.dhground;
+/** Bench stand-in: the defaults. */
+public final class DhGroundConfig { public static boolean meshArt(){return true;} public static boolean meshTextureSlots(){return true;} public static boolean meshBatchUpload(){return !"false".equals(System.getProperty("batch"));} }

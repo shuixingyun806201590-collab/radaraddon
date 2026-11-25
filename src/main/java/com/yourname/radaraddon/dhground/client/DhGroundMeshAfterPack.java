@@ -46,7 +46,10 @@ public final class DhGroundMeshAfterPack {
 	static long frames, shadowSkips, copies;
 	private static int fbo, colourTex, depthRb, sceneCopy, picCopy, w, h, sceneW, sceneH, picW, picH;
 	private static int uFogSky;
-	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint;
+	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed;
+	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
+	private static boolean primed;
+	static long primes;
 	private static boolean broken, sceneFresh;
 	/** What the last frame used for "is it sky": "scene+DH", or "scene only (why)". */
 	static String depthWay = "-";
@@ -200,6 +203,33 @@ public final class DhGroundMeshAfterPack {
 	 * put back. `view`/`proj`: the camera's as kept at AFTER_WEATHER, for each pixel's way up or down; `dip`: radians the
 	 * geometric horizon lies below level (⑨); `sky`: the sky's base colour (for blend).
 	 */
+	/**
+	 * Unified composite with a shader pack (0.1.6.9, user: the mesh under a pack): after begin(), before the tiles, the scene's
+	 * depth kept at AFTER_WEATHER (the pack's gbuffer depth, its translucent water in it) and Iris's DH depth, less the bias, into
+	 * our depth (DhGroundComposite.prime, far_cover.glsl): the tiles then kept only where nearer, as without a pack, and the
+	 * full-screen pass no longer limited to the sky's pixels. Our frame buffer stays bound; false: not primed (the old way).
+	 */
+	static boolean prime(float meshNear, float meshFar, Matrix4f view, boolean dhReady, float dhNear, float dhFar) {
+		if (broken || !sceneFresh || sceneCopy == 0 || !DhGroundComposite.primeReady()) return false;
+		int dh = dhReady ? dhDepth() : 0;
+		float m22 = KEPT_PROJ.m22(), m32 = KEPT_PROJ.m32();
+		org.joml.Vector3f up = view.transformDirection(new org.joml.Vector3f(0, 1, 0));
+		DhGroundComposite.emptyGap = 1e-5f;
+		try {
+			DhGroundComposite.prime(sceneCopy, m32 / (m22 - 1f), m32 / (m22 + 1f), KEPT_PROJ.m00(), KEPT_PROJ.m11(), dh, dhNear, dhFar, meshNear, meshFar, up.x, up.y, up.z, false);
+		} finally {
+			DhGroundComposite.emptyGap = 0f;
+		}
+		// (begin()'s draw state for the tiles back: depth test LEQUAL with writes, all colours)
+		GL11.glEnable(GL11.GL_DEPTH_TEST);
+		GL11.glDepthMask(true);
+		GL11.glDepthFunc(GL11.GL_LEQUAL);
+		com.mojang.blaze3d.systems.RenderSystem.colorMask(true, true, true, true);
+		primed = true;
+		primes++;
+		return true;
+	}
+
 	static void end(Matrix4f view, Matrix4f proj, double dip, float[] sky) {
 		frames++;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
@@ -242,6 +272,7 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1i(uPic, 3);
 			GL20.glUniform1i(uFogSky, 4);
 			GL20.glUniform1i(uHasDh, dh > 0 ? 1 : 0);
+			GL20.glUniform1i(uPrimed, primed ? 1 : 0);
 			GL20.glUniform1i(uClouds, mode);
 			INV.set(proj).mul(view).invert().get(MATRIX);
 			GL20.glUniformMatrix4fv(uInv, false, MATRIX);
@@ -252,6 +283,7 @@ public final class DhGroundMeshAfterPack {
 			if (dh > 0 && dhCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, dhCompare);
 		} finally {
 			sceneFresh = false;
+			primed = false;
 			STATE.restore();
 		}
 	}
@@ -666,13 +698,15 @@ public final class DhGroundMeshAfterPack {
 			in vec2 uv;
 			out vec4 o;
 			uniform sampler2D Mesh; uniform sampler2D Scene; uniform sampler2D Dh; uniform sampler2D Pic; uniform sampler2D FogSky;
-			uniform int HasDh; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint;
+			uniform int HasDh; uniform int Primed; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 			void main() {
 			    vec4 m = texture(Mesh, uv);
 			    if (m.a < 0.5) discard;
-			    if (texture(Scene, uv).r < 0.99999) discard;
-			    if (HasDh == 1 && texture(Dh, uv).r < 0.99999) discard;
+			    // (unified composite: primed, the mesh is already only where it is nearer than the scene and DH, per pixel; not
+			    // primed, as before: only where both are the far plane, the sky's pixels)
+			    if (Primed == 0 && texture(Scene, uv).r < 0.99999) discard;
+			    if (Primed == 0 && HasDh == 1 && texture(Dh, uv).r < 0.99999) discard;
 			    // tone (SP-B): contrast about mid grey, saturation, warmth, brightness (meshShader*; defaults from the bench, not
 			    // worked out while playing: that would flicker)
 			    vec3 c = (m.rgb - 0.5) * Tint.z + 0.5;
@@ -719,6 +753,7 @@ public final class DhGroundMeshAfterPack {
 			uDh = GL20.glGetUniformLocation(p, "Dh");
 			uPic = GL20.glGetUniformLocation(p, "Pic");
 			uHasDh = GL20.glGetUniformLocation(p, "HasDh");
+			uPrimed = GL20.glGetUniformLocation(p, "Primed");
 			uClouds = GL20.glGetUniformLocation(p, "Clouds");
 			uInv = GL20.glGetUniformLocation(p, "Inv");
 			uDip = GL20.glGetUniformLocation(p, "Dip");
