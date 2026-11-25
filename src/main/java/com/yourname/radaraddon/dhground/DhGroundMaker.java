@@ -192,7 +192,7 @@ public final class DhGroundMaker {
 		plain = plain.withCorners(corners);
 		// (FM2-1b adaptive cells, card §3h: tier 0, while the server is not too busy (DhGroundServer.adaptiveLevel); the split
 		// decided and the samples taken by the same column heights as the corners, so a cell is split the same in every tile)
-		DhGroundFine fine = tier == 0 && DhGroundConfig.meshAdaptive() && DhGroundServer.adaptiveLevel() >= 2 ? DhGroundFine.make(this::ground, plain, ADAPTIVE_OFF, true) : null;
+		DhGroundFine fine = tier == 0 && DhGroundConfig.meshAdaptive() && DhGroundServer.adaptiveLevel() >= 2 ? DhGroundFine.make(this::ground, plain, ADAPTIVE_EDGE_OFF, true, true) : null;
 		STAGE[0].addAndGet(cpu() - c0);
 		STAGED.incrementAndGet();
 		DhGroundTile coloured = colours(plain);
@@ -515,6 +515,8 @@ public final class DhGroundMaker {
 
 	/** Adaptive cells: a cell split where its surface is off the ground by more than this (blocks), card §3h. */
 	static final double ADAPTIVE_OFF = 2.0;
+	/** The server's split rule (DhGroundSplit.splitByEdges): an edge's middle this far off its straight line (blocks). */
+	static final double ADAPTIVE_EDGE_OFF = 1.0;
 	static final java.util.concurrent.atomic.AtomicLong ADAPTIVE_TILES = new java.util.concurrent.atomic.AtomicLong(), ADAPTIVE_CELLS = new java.util.concurrent.atomic.AtomicLong();
 
 	/** The bench (corner sampling prototype): column (x, z)'s top solid block as this maker has heights, cached as tiles are. */

@@ -111,6 +111,39 @@ public final class DhGroundSplit {
 		return out;
 	}
 
+	/** {@link #flags} by the edge rule ({@link #splitByEdges}), what the server uses. */
+	public static boolean[] flagsByEdges(java.util.function.IntBinaryOperator h, int tx, int tz, int n, int cell, double te, int sea) {
+		boolean[] out = new boolean[(n + 2) * (n + 2)];
+		for (int i = -1; i <= n; i++) for (int j = -1; j <= n; j++) out[(i + 1) * (n + 2) + j + 1] = splitByEdges(h, tx * n + i, tz * n + j, cell, te, sea);
+		return out;
+	}
+
+	/**
+	 * The server's rule (11-25, AIRC: at most twice a tile's cost): world cell (gx, gz) split where its edges' middles say so,
+	 * the only samples it takes besides the corners and middle (shared by the cells on each edge): an edge's middle more than
+	 * `te` off its edge's straight line, or land and sea both among the corners, middle and edge middles. Card §3h: with te 1
+	 * the mesh is as near the ground as with {@link #split} (p95 1.1 / 1.0 / 1.5 / 2.0 blocks low flat / desert / river /
+	 * ridge, 12 regions), the low flat shore p95 3.6 against 3.2; more cells split (47 to 59%).
+	 */
+	public static boolean splitByEdges(java.util.function.IntBinaryOperator h, int gx, int gz, int cell, double te, int sea) {
+		int x0 = gx * cell, z0 = gz * cell, half = cell / 2;
+		int a = h.applyAsInt(x0, z0), b = h.applyAsInt(x0 + cell, z0), d = h.applyAsInt(x0, z0 + cell), e = h.applyAsInt(x0 + cell, z0 + cell), m = h.applyAsInt(x0 + half, z0 + half);
+		if (a == DhGroundTile.NONE || b == DhGroundTile.NONE || d == DhGroundTile.NONE || e == DhGroundTile.NONE || m == DhGroundTile.NONE) return false;
+		int s = h.applyAsInt(x0 + half, z0), east = h.applyAsInt(x0 + cell, z0 + half), north = h.applyAsInt(x0 + half, z0 + cell), west = h.applyAsInt(x0, z0 + half);
+		int lo = Math.min(Math.min(Math.min(a, b), Math.min(d, e)), m), hi = Math.max(Math.max(Math.max(a, b), Math.max(d, e)), m);
+		for (int v : new int[] {s, east, north, west}) {
+			if (v == DhGroundTile.NONE) continue;
+			lo = Math.min(lo, v);
+			hi = Math.max(hi, v);
+		}
+		if (lo < sea && hi >= sea) return true;
+		return off(s, a, b, te) || off(east, b, e, te) || off(north, d, e, te) || off(west, a, d, te);
+	}
+
+	private static boolean off(int mid, int p, int q, double te) {
+		return mid != DhGroundTile.NONE && Math.abs(mid - (p + q) / 2.0) > te;
+	}
+
 	/** Flag (i, j), -1 to n, of a tile's flags. */
 	public static boolean flag(boolean[] flags, int n, int i, int j) {
 		return flags[(i + 1) * (n + 2) + j + 1];

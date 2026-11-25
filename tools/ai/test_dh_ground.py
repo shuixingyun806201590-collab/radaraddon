@@ -130,10 +130,11 @@ public class Probe {
  // FINE (FM2-1b adaptive cells' tile data): made from the column heights, the flags DhGroundSplit's; written and read back the
  // same (big differences escaped); two neighbouring tiles agree on their shared edge's middles (had or not, and the value);
  // the adaptive level down at once, up after CALM seconds
- static DhGroundTile fineTile(int tx,int tz){ int n=DhGroundTile.N, size=DhGroundTile.size(0), cell=DhGroundTile.cell(0);
+ static DhGroundTile fineTile(int tx,int tz){ return fineTile(tx,tz,false); }
+ static DhGroundTile fineTile(int tx,int tz,boolean edges){ int n=DhGroundTile.N, size=DhGroundTile.size(0), cell=DhGroundTile.cell(0);
   short[] h=new short[DhGroundTile.LATTICE*DhGroundTile.LATTICE]; for(int i=-1;i<=n;i++) for(int j=-1;j<=n;j++) h[DhGroundTile.at(i,j)]=(short)hSplit(DhGroundTile.middle(0,tx,i),DhGroundTile.middle(0,tz,j));
   short[] c=new short[DhGroundTile.CORNERS*DhGroundTile.CORNERS]; for(int i=-1;i<=n+1;i++) for(int j=-1;j<=n+1;j++) c[(i+1)*DhGroundTile.CORNERS+j+1]=(short)hSplit(tx*size+i*cell,tz*size+j*cell);
-  DhGroundTile t=new DhGroundTile(0,tx,tz,(short)63,(short)-64,h,new short[n*n],null,null,null,c); return t.withFine(DhGroundFine.make(Probe::hSplit,t,2.0,true)); }
+  DhGroundTile t=new DhGroundTile(0,tx,tz,(short)63,(short)-64,h,new short[n*n],null,null,null,c); return t.withFine(edges? DhGroundFine.make(Probe::hSplit,t,1.0,true,true) : DhGroundFine.make(Probe::hSplit,t,2.0,true)); }
  static void fineTest(){
   int n=DhGroundTile.N, bad=0, edgeBad=0, flagBad=0, had=0; Random r=new Random(23); long bytes=0;
   for(int q=0;q<200;q++){ int tx=r.nextInt(300)-150, tz=r.nextInt(300)-150; DhGroundTile t=fineTile(tx,tz), e=fineTile(tx+1,tz);
@@ -145,10 +146,16 @@ public class Probe {
    } catch(Exception ex){ bad++; }
    boolean[] fl=DhGroundSplit.flags(Probe::hSplit,tx,tz,n,8,2.0,true,63); if(!java.util.Arrays.equals(fl,t.fine.split)) flagBad++;
    for(int j=0;j<n;j++){ boolean a=t.fine.hasEdgeZ(n,j), b=e.fine.hasEdgeZ(0,j); if(a!=b) edgeBad++; if(a&&b){ had++; if(t.fine.edgeZ[DhGroundFine.edgeZAt(n,j)]!=e.fine.edgeZ[DhGroundFine.edgeZAt(0,j)]) edgeBad++; } } }
+  // the server's edge rule: flags as flagsByEdges, two tiles side by side agree on their shared edge, some cells split, not all
+  int edgeRuleBad=0, edgeSplit=0, edgeCells=0;
+  for(int q=0;q<200;q++){ int tx=r.nextInt(300)-150, tz=r.nextInt(300)-150; DhGroundTile t=fineTile(tx,tz,true), e=fineTile(tx,tz+1,true);
+   if(!java.util.Arrays.equals(t.fine.split,DhGroundSplit.flagsByEdges(Probe::hSplit,tx,tz,n,8,1.0,63))) edgeRuleBad++;
+   for(int i=0;i<n;i++){ boolean a=t.fine.hasEdgeX(i,n), b=e.fine.hasEdgeX(i,0); if(a!=b) edgeRuleBad++; if(a&&b&&t.fine.edgeX[DhGroundFine.edgeXAt(i,n)]!=e.fine.edgeX[DhGroundFine.edgeXAt(i,0)]) edgeRuleBad++; }
+   edgeSplit+=t.fine.splitCells(); edgeCells+=n*n; }
   // the level: busy 90% -> 0 at once; calm 9 s still 0, the 10th 2; 70% -> 1
   int[] lv={2,0}; lv=DhGroundSplit.nextLevel(lv[0],lv[1],0.9,20); int down=lv[0]; for(int s2=0;s2<9;s2++) lv=DhGroundSplit.nextLevel(lv[0],lv[1],0.3,20); int at9=lv[0]; lv=DhGroundSplit.nextLevel(lv[0],lv[1],0.3,20); int at10=lv[0];
   int mid=DhGroundSplit.nextLevel(2,0,0.7,20)[0], tick=DhGroundSplit.nextLevel(2,0,0.3,50)[0];
-  System.out.println("FINE roundTrip="+bad+" flags="+flagBad+" edge="+edgeBad+" shared="+(had>50)+" bytes="+(bytes/200)+" level="+down+","+at9+","+at10+","+mid+","+tick);
+  System.out.println("FINE roundTrip="+bad+" flags="+flagBad+" edge="+edgeBad+" shared="+(had>50)+" bytes="+(bytes/200)+" level="+down+","+at9+","+at10+","+mid+","+tick+" edgeRule="+edgeRuleBad+" edgeSome="+(edgeSplit>edgeCells/10&&edgeSplit<edgeCells*9/10));
  }
  static int run(int seed, int CS, int ASKS){
    Random rnd=new Random(seed); int top=5; double[] rad=DhGroundRings.radii(top+1,0,48);
@@ -615,6 +622,8 @@ MUTATIONS = [
     ("true heights: no water read back as a water face", "r.water[s] == Short.MIN_VALUE ? DhGroundSurfaceRule.NO_WATER : r.water[s]", "r.water[s]", "DhGroundTruthDisk", "TRUTHDISK"),
     ("fine: an edge's middle had by the cell north of it only", "		return split(i, j) || split(i, j - 1);", "		return split(i, j);", "DhGroundFine", "FINE"),
     ("fine: a far sample not escaped", "if (v != DhGroundTile.NONE && d > -128 && d < 128) out.writeByte(d);", "if (v != DhGroundTile.NONE) out.writeByte(d);", "DhGroundFine", "FINE"),
+    ("fine: the edge rule's shore not looked at", "		if (lo < sea && hi >= sea) return true;", "", "DhGroundSplit", "FINE"),
+    ("fine: the edge rule's ring one cell off", "splitByEdges(h, tx * n + i, tz * n + j, cell, te, sea);", "splitByEdges(h, tx * n + i, tz * n + j + (j < 0 ? 1 : 0), cell, te, sea);", "DhGroundSplit", "FINE"),
     ("fine: the level up at once", "return ++calm >= CALM ? new int[] {want, 0} : new int[] {level, calm};", "return new int[] {want, 0};", "DhGroundSplit", "FINE"),
     ("split: a tile's ring flags one cell off", "split(h, tx * n + i, tz * n + j, cell, t, shore, sea)", "split(h, tx * n + i + (i < 0 ? 1 : 0), tz * n + j, cell, t, shore, sea)", "DhGroundSplit", "SPLIT"),
     ("split: an edge's middle only for the cell's own split", "		return (south ? S : 0) | (east ? E : 0) | (north ? N : 0) | (west ? W : 0);", "		return 0;", "DhGroundSplit", "SPLIT"),
@@ -711,7 +720,7 @@ def verdicts(out):
         "ONETIER": f("ONETIER", "missing") == "0",
         "TRUTHCACHE": f("TRUTHCACHE", "g") == "true,true,false" and f("TRUTHCACHE", "mixed") == "true,true,true" and f("TRUTHCACHE", "none") == "false" and f("TRUTHCACHE", "went") == "511"
         and f("TRUTHCACHE", "near") == "true" and f("TRUTHCACHE", "far") == "true" and f("TRUTHCACHE", "push") == "8,0,8" and f("TRUTHCACHE", "merged") == "10" and f("TRUTHCACHE", "restart") == "true",
-        "FINE": f("FINE", "roundTrip") == "0" and f("FINE", "flags") == "0" and f("FINE", "edge") == "0" and f("FINE", "shared") == "true" and f("FINE", "level") == "0,0,2,1,0",
+        "FINE": f("FINE", "roundTrip") == "0" and f("FINE", "flags") == "0" and f("FINE", "edge") == "0" and f("FINE", "shared") == "true" and f("FINE", "level") == "0,0,2,1,0" and f("FINE", "edgeRule") == "0" and f("FINE", "edgeSome") == "true",
         "SPLIT": f("SPLIT", "badArea") == "0" and f("SPLIT", "neg") == "0" and f("SPLIT", "inner") == "0" and f("SPLIT", "differ") == "0" and f("SPLIT", "ringDiffer") == "0" and f("SPLIT", "selfMask") == "15" and f("SPLIT", "midShare") == "true" and f("SPLIT", "templates") == "33",
         "TRUTHDISK": f("TRUTHDISK", "first") == "true" and f("TRUTHDISK", "early") == "false" and f("TRUTHDISK", "back") == "70/62/1,50/none/4,33/none/0,-40/-41/2" and f("TRUTHDISK", "off") == "true" and f("TRUTHDISK", "lazy") == "true" and f("TRUTHDISK", "other") == "true" and f("TRUTHDISK", "tmp") == "0",
         "DISKCACHE": f("DISKCACHE", "miss") == "true" and f("DISKCACHE", "same") == "true" and f("DISKCACHE", "other") == "true" and f("DISKCACHE", "bad") == "true" and f("DISKCACHE", "trimmed") == "true" and f("DISKCACHE", "clean") == "true" and f("DISKCACHE", "gone") == "true",

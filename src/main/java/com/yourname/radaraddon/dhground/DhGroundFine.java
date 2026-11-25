@@ -127,13 +127,18 @@ public final class DhGroundFine {
 	}
 
 	/**
-	 * Tile t's fine samples worked out: its flags (DhGroundSplit.flags on `h`, the column heights the corners were sampled
+	 * Tile t's fine samples worked out: its flags (DhGroundSplit.flags or flagsByEdges on `h`, the column heights the corners were sampled
 	 * with), the edge middles and sub-cell middles they need, from `h`. Places: edge (i, j)-(i+1, j)'s middle at
 	 * (x0 + i c + c/2, z0 + j c); sub-cell k of cell (i, j) at (x0 + i c + c/4 + (k&1) c/2, z0 + j c + c/4 + (k>>1) c/2).
 	 */
 	public static DhGroundFine make(java.util.function.IntBinaryOperator h, DhGroundTile t, double threshold, boolean shore) {
+		return make(h, t, threshold, shore, false);
+	}
+
+	/** `edges`: by DhGroundSplit's edge rule (the server's; threshold the edge middles' offset), else its full rule. */
+	public static DhGroundFine make(java.util.function.IntBinaryOperator h, DhGroundTile t, double threshold, boolean shore, boolean edges) {
 		int c = t.cell(), x0 = t.tx * t.size(), z0 = t.tz * t.size();
-		boolean[] split = DhGroundSplit.flags(h, t.tx, t.tz, N, c, threshold, shore, t.sea);
+		boolean[] split = edges ? DhGroundSplit.flagsByEdges(h, t.tx, t.tz, N, c, threshold, t.sea) : DhGroundSplit.flags(h, t.tx, t.tz, N, c, threshold, shore, t.sea);
 		short[] ex = filled(N * (N + 1)), ez = filled((N + 1) * N), sub = filled(N * N * 4);
 		DhGroundFine f = new DhGroundFine(split, ex, ez, sub);
 		for (int i = 0; i < N; i++) for (int j = 0; j <= N; j++) if (f.hasEdgeX(i, j)) ex[edgeXAt(i, j)] = (short) h.applyAsInt(x0 + i * c + c / 2, z0 + j * c);
