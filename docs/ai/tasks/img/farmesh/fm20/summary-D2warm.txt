@@ -1,0 +1,7 @@
+== D2-warm: radaraddon-selfcheck-20261125-022327-frames.csv
+frames 69 over 128.4 s; median 1925.6 P95 1996.5 P99 1998.3 P99.9 1998.3 max 1998.3 ms; 1% low 0.50 fps, 0.1% low 0.50 fps; >33 69 >50 69 >100 69; longest run >33 ms 128.4 s
+this mod per frame (mean / P99 / max ms): tick 4.23/51.20/51.20; tiles_come 0.00/0.00/0.00; render_stage 276.07/347.91/347.91; rings 1.42/5.72/5.72; asks 2.81/50.27/50.27; drawn_tiles_handed_over 0.48/2.75/2.75; colours_put_in 0.00/0.00/0.00; parts_uploaded 6.48/39.73/39.73; tiers_swapped 0.01/0.12/0.12
+this mod sum: mean 291.50 median 298.89 P99 393.25 max 393.25 ms; share of frame time 15.66%
+GC in frames: 305 collections, 11165 ms; server tick ms median 6.3 max 14.0; mesh on in 69/69 frames
+periodicity [whole frame] local spikes 0; interval median None s; share of intervals in 0.9-1.1 s None; autocorr peak 0.2-3 s at 0.20 s r=0.971
+periodicity [this mod sum] local spikes 0; interval median None s; share of intervals in 0.9-1.1 s None; autocorr peak 0.2-3 s at 0.20 s r=0.983
