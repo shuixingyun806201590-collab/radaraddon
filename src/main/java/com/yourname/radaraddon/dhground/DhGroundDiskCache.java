@@ -289,6 +289,9 @@ public final class DhGroundDiskCache {
 			for (short k : t.palette) out.writeShort(k);
 			out.write(t.colours);
 		}
+		// (11-25, corner sampling: none, or the corners' heights)
+		out.writeBoolean(t.corners != null);
+		if (t.corners != null) for (short h : t.corners) out.writeShort(h);
 		return bytes.toByteArray();
 	}
 
@@ -300,12 +303,20 @@ public final class DhGroundDiskCache {
 		for (int i = 0; i < heights.length; i++) heights[i] = in.readShort();
 		for (int i = 0; i < biomes.length; i++) biomes[i] = in.readShort();
 		int p = in.readShort();
-		if (p < 0) return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes);
-		if (p > DhGroundColours.PALETTE) throw new IOException("palette " + p);
-		short[] palette = new short[p];
-		for (int i = 0; i < p; i++) palette[i] = in.readShort();
-		byte[] colours = new byte[DhGroundColours.SIDE * DhGroundColours.SIDE];
-		in.readFully(colours);
-		return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours);
+		short[] palette = null;
+		byte[] colours = null;
+		if (p >= 0) {
+			if (p > DhGroundColours.PALETTE) throw new IOException("palette " + p);
+			palette = new short[p];
+			for (int i = 0; i < p; i++) palette[i] = in.readShort();
+			colours = new byte[DhGroundColours.SIDE * DhGroundColours.SIDE];
+			in.readFully(colours);
+		}
+		short[] corners = null;
+		if (in.readBoolean()) {
+			corners = new short[DhGroundTile.CORNERS * DhGroundTile.CORNERS];
+			for (int i = 0; i < corners.length; i++) corners[i] = in.readShort();
+		}
+		return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, null, corners);
 	}
 }

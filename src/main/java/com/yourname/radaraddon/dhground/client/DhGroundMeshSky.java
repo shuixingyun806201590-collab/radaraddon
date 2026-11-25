@@ -60,7 +60,7 @@ final class DhGroundMeshSky {
 	 * meshArt (Fable 11-24 b): after the mesh, a band from 3 degrees under the horizon (`dip` under level) to 9 over it (round 3 / 6: brighter than the sky, Fable), the
 	 * haze colour at its foot going clear at its top: no hard line between the ground's end and the sky. Blended, no depth.
 	 */
-	static void hazeBand(Matrix4f pose, Matrix4f projection, double dip, float[] haze, double radius) {
+	static void hazeBand(Matrix4f pose, Matrix4f projection, double dip, float[] haze, float[] away, float sunX, double radius) {
 		// (r14t, bench: drawn without depth it lay over a near hill taller than the camera, a white stripe across it; now at
 		// `radius` (half the reach: nearer ground in front of it, the far ground about the horizon behind it) with the mesh's own projection, tested against its depth: what of ours is nearer
 		// stays in front. Not written to depth)
@@ -76,11 +76,14 @@ final class DhGroundMeshSky {
 		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 		double h = -Math.toDegrees(dip);
 		float r = (float) radius;
-		ring(bb, pose, r, h - 3, h, 4, haze[0], haze[1], haze[2], 0.0f, 1f);
+		// (sky5r 11-24, AIRC: the sunset's restore (V8) on the sun's side only, as vanilla's glow; away from it the band as it is
+		// without (`away`): 2.5 times vanilla's fog facing east at dusk otherwise)
+		SIDE_X = sunX;
+		ring(bb, pose, r, h - 3, h, 4, haze, away, 0.0f, 1f);
 		// (round 6, Fable B: up to 9 degrees, fading on a smooth curve)
 		for (int s = 0; s < 12; s++) {
 			double e0 = h + 9.0 * s / 12, e1 = h + 9.0 * (s + 1) / 12;
-			ring(bb, pose, r, e0, e1, 1, haze[0], haze[1], haze[2], 1f - (float) smooth(0, 1, s / 12.0), 1f - (float) smooth(0, 1, (s + 1) / 12.0));
+			ring(bb, pose, r, e0, e1, 1, haze, away, 1f - (float) smooth(0, 1, s / 12.0), 1f - (float) smooth(0, 1, (s + 1) / 12.0));
 		}
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();
@@ -166,6 +169,31 @@ final class DhGroundMeshSky {
 				vertex(bb, pose, r, e1, t0, red, green, blue, a1);
 				vertex(bb, pose, r, e1, t1, red, green, blue, a1);
 				vertex(bb, pose, r, e0, t1, red, green, blue, a0);
+			}
+		}
+	}
+
+	private static float SIDE_X;
+
+	/** The sun's side's weight at azimuth t (world x = cos t): 1 toward the sun, 0 from straight across on away. */
+	static float sunSide(double t, float sunX) {
+		return (float) smooth(-0.2, 0.8, Math.cos(t) * Math.signum(sunX));
+	}
+
+	/** A ring coloured `sun` toward the sun's side (SIDE_X) and `away` from it. */
+	private static void ring(BufferBuilder bb, Matrix4f pose, float r, double lo, double hi, int steps, float[] sun, float[] away, float aLo, float aHi) {
+		for (int s = 0; s < steps; s++) {
+			double e0 = Math.toRadians(lo + (hi - lo) * s / steps), e1 = Math.toRadians(lo + (hi - lo) * (s + 1) / steps);
+			float a0 = aLo + (aHi - aLo) * s / steps, a1 = aLo + (aHi - aLo) * (s + 1) / steps;
+			for (int k = 0; k < AROUND; k++) {
+				double t0 = 2 * Math.PI * k / AROUND, t1 = 2 * Math.PI * (k + 1) / AROUND;
+				float w0 = sunSide(t0, SIDE_X), w1 = sunSide(t1, SIDE_X);
+				float r0 = away[0] + (sun[0] - away[0]) * w0, g0 = away[1] + (sun[1] - away[1]) * w0, b0 = away[2] + (sun[2] - away[2]) * w0;
+				float r1 = away[0] + (sun[0] - away[0]) * w1, g1 = away[1] + (sun[1] - away[1]) * w1, b1 = away[2] + (sun[2] - away[2]) * w1;
+				vertex(bb, pose, r, e0, t0, r0, g0, b0, a0);
+				vertex(bb, pose, r, e1, t0, r0, g0, b0, a1);
+				vertex(bb, pose, r, e1, t1, r1, g1, b1, a1);
+				vertex(bb, pose, r, e0, t1, r1, g1, b1, a0);
 			}
 		}
 	}

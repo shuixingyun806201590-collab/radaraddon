@@ -56,6 +56,12 @@ public final class DhGroundMeshMath {
 	 * the four cells' own ground about it (the sea bed under water); NaN where none has ground.
 	 */
 	public static double corner(DhGroundTile t, int i, int j) {
+		// (v7, 11-25, corner sampling: sampled at the corner itself, not smoothed; FM2-2 bench: t0 shore shift p95 10.8 -> 4.2,
+		// land area 1.01-1.04 on tiers 0-4. Outside 0..N (the tile's ring, for slopes) and on tiles without corners: as before)
+		if (t.corners != null && i >= 0 && i <= DhGroundTile.N && j >= 0 && j <= DhGroundTile.N) {
+			int c = t.corner(i, j);
+			return c == DhGroundTile.NONE ? Double.NaN : c + 1;
+		}
 		// (hacc 11-24, Fable b: the mean of the 4 cells about a corner is the samples smoothed once, peaks and valleys cut down
 		// (t0 mesh p95 5.3 against the sample's 3). Within the tile: Catmull-Rom through the cells, a line of 4 each way (on a
 		// tile's edge row, the 2 there only, across the edge: both tiles have the same 2 cells there, the same corner), kept
@@ -109,8 +115,73 @@ public final class DhGroundMeshMath {
 		return k == 0 ? Double.NaN : sum / k;
 	}
 
-	/** A height with the near tiers' detail bumps at world place (x, z), for a tier `cell` blocks a cell (none at sea level). */
+	/**
+	 * Cell (i, j)'s middle, its own sample (the ground's top, the sea bed under water); NaN without ground. With corners, the fifth
+	 * vertex of a cell drawn as four triangles about it ({@link #fan}).
+	 */
+	public static double mid(DhGroundTile t, int i, int j) {
+		return ground(t, i, j);
+	}
+
+	/** Blocks a middle may be off the mean of its cell's four corners, on tier 0 (8-block cells), before the cell is drawn as four triangles about it; scaled with the cell. */
+	public static final double FAN_EPS = 0.5;
+
+	/**
+	 * Is cell (i, j) (0 to N - 1) drawn as four triangles about its middle? With corners, where its middle is more than FAN_EPS
+	 * (times cell / 8) off its four corners' mean and not all five are under the sea; else two triangles, a-d-e and e-b-a (a (i, j), b (i+1, j), d (i, j+1), e
+	 * (i+1, j+1)), as before.
+	 */
+	public static boolean fan(DhGroundTile t, int i, int j) {
+		if (t.corners == null || i < 0 || i >= DhGroundTile.N || j < 0 || j >= DhGroundTile.N) return false;
+		double m = mid(t, i, j), a = corner(t, i, j), b = corner(t, i + 1, j), d = corner(t, i, j + 1), e = corner(t, i + 1, j + 1);
+		if (Double.isNaN(m) || Double.isNaN(a) || Double.isNaN(b) || Double.isNaN(d) || Double.isNaN(e)) return false;
+		// (all five under the sea: the water's flat face is what is seen there, DhGroundMeshBuild)
+		double sea = t.sea + DhGroundColours.FACE_OVER;
+		if (m < sea && a < sea && b < sea && d < sea && e < sea) return false;
+		return Math.abs(m - (a + b + d + e) / 4) > FAN_EPS * t.cell() / 8.0;
+	}
+
+	/**
+	 * The surface as drawn at (fx, fz), in cells from the tile's corner (0 to N; a little past for slopes): the cell's two
+	 * triangles a-d-e and e-b-a, or ({@link #fan}) its four about the middle; the ground's top (+1 over the top block). NaN
+	 * where a corner it needs has no ground.
+	 */
+	public static double surfaceAt(DhGroundTile t, double fx, double fz) {
+		int i = Math.max(0, Math.min(DhGroundTile.N - 1, (int) Math.floor(fx))), j = Math.max(0, Math.min(DhGroundTile.N - 1, (int) Math.floor(fz)));
+		double u = fx - i, v = fz - j;
+		double a = corner(t, i, j), b = corner(t, i + 1, j), d = corner(t, i, j + 1), e = corner(t, i + 1, j + 1);
+		// (on a cell's edge: that edge's two corners only, one formula: the tile on the other side of a tile's edge works out the
+		// very same bits there)
+		if (u == 0) return lerp(a, d, v);
+		if (u == 1) return lerp(b, e, v);
+		if (v == 0) return lerp(a, b, u);
+		if (v == 1) return lerp(d, e, u);
+		if (fan(t, i, j)) return fan(u, v, a, b, d, e, mid(t, i, j));
+		return v >= u ? a + u * (e - d) + v * (d - a) : a + u * (b - a) + v * (e - b);
+	}
+
+	private static double lerp(double p, double q, double s) {
+		return p + s * (q - p);
+	}
+
+	/** Height at (u, v) of a cell drawn as four triangles about its middle m (0.5, 0.5): a (0, 0), b (1, 0), d (0, 1), e (1, 1). */
+	public static double fan(double u, double v, double a, double b, double d, double e, double m) {
+		if (v <= u && u + v <= 1) return a + (b - a) * (u - v) + (m - a) * 2 * v; // a, b, m
+		if (v <= u) return b + (e - b) * (u + v - 1) + (m - b) * 2 * (1 - u); // b, e, m
+		if (u + v > 1) return e + (d - e) * (v - u) + (m - e) * 2 * (1 - v); // e, d, m
+		return d + (a - d) * (1 - u - v) + (m - d) * 2 * u; // d, a, m
+	}
+
+	/**
+	 * A height with the near tiers' detail bumps: none since v7 (11-25, AIRC: no made-up relief; the corners are sampled where
+	 * they are). Kept for the callers until the client's build no longer asks.
+	 */
 	public static double bumped(double h, double sea, double x, double z, int cell, double slope) {
+		return h;
+	}
+
+	/** The bumps as they were before v7 (comparisons only). */
+	static double bumpedBefore(double h, double sea, double x, double z, int cell, double slope) {
 		if (Double.isNaN(h) || !(h > sea + 0.5)) return h;
 		// (Fable c 11-24: on gentle ground only, less on coarser tiers (none from half a cell's rise between the cells about it);
 		// never pushed down to the sea)

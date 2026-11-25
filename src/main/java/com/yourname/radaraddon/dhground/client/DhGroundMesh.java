@@ -69,6 +69,7 @@ public final class DhGroundMesh {
 	private static void sunNow(ShaderInstance shader, RenderLevelStageEvent e, float dry) {
 		float partial = e.getPartialTick();
 		double th = 2 * Math.PI * level.getTimeOfDay(partial);
+		sunSideX = (float) -Math.sin(th);
 		float up = (float) Math.cos(th);
 		org.joml.Vector3f dir = new org.joml.Vector3f((float) -Math.sin(th), up, 0f);
 		boolean moon = up < -0.05f;
@@ -120,6 +121,10 @@ public final class DhGroundMesh {
 	private static long frames;
 	/** meshArt round 3 (Fable): the bright band about the horizon, the fog's colour lifted BAND_LIFT times (user 11-24: not toward white), capped. */
 	private static final float[] BAND = new float[3];
+	/** The band without the sunset's restore (BAND has it): away from the sun the band is this (sky5r 11-24: 2.5 times vanilla facing east at dusk). */
+	private static final float[] BAND_BASE = new float[3];
+	/** The sun's side, in world x (+1 east .. -1 west): the sunset's restore of the band only on that side, as vanilla's glow. */
+	static float sunSideX;
 	/** (sky5 11-24: the band 1.30 times the vanilla horizon at noon and dusk with 1.15 here: the fog colour is already over the vanilla 0-3 degrees; now none) */
 	private static final float BAND_LIFT = 1.0f;
 	/** HAVE's keys, readable from the drawn-tiles thread as they change (Fable 11-23: no copy on the render thread). */
@@ -714,11 +719,15 @@ public final class DhGroundMesh {
 		// (V8, user 11-24 on the freeze's sunset, "done very well": at sunrise and sunset, by the vanilla sky's own glow there
 		// (DimensionSpecialEffects.getSunriseColor's strength) and the weather, the freeze 777191339's band and haze as they were:
 		// the fog's colour 75% / 12% toward white, the haze's blue a little up; the cap and no lift only at noon, night and rain)
-		float glow = sunsetGlow(e.getPartialTick()) * dry;
+		// (sunset2 / pixdiff 11-25: vanilla's glow is some 0.9 at the sun's setting (12500: 0.906), the freeze's look restored only
+		// that far: the band 8% short of the approved freeze facing west, a quarter of its pixels over 2% darker. Full from 0.5 up,
+		// smoothly from none)
+		float glow = (float) DhGroundMeshSky.smooth(0, 0.5, sunsetGlow(e.getPartialTick())) * dry;
 		for (int i = 0; i < 3; i++) {
 			float freezeHaze = Math.min(1f, (fog[i] + (1 - fog[i]) * 0.12f) * (i == 2 ? 1.05f : 1f)), freezeBand = Math.min(1f, fog[i] + (1 - fog[i]) * 0.75f);
 			HAZE[i] = Math.min(1f, hz[i]) + (freezeHaze - Math.min(1f, hz[i])) * glow;
-			BAND[i] = Math.min(1f, bd[i]) + (freezeBand - Math.min(1f, bd[i])) * glow;
+			BAND_BASE[i] = Math.min(1f, bd[i]);
+			BAND[i] = BAND_BASE[i] + (freezeBand - BAND_BASE[i]) * glow;
 		}
 		SUNSET_GLOW = glow;
 		shader.safeGetUniform("FarGlow").set(glow);
@@ -790,7 +799,7 @@ public final class DhGroundMesh {
 		RenderSystem.setShaderTexture(2, wasTex2);
 		// (meshArt: the horizon no hard line: a band from 1 degree under it (the haze) to 1.5 over it (the sky), over the mesh's
 		// far edge; Fable 11-24 b, ⑨'s band of air taken into it)
-		if (art) DhGroundMeshSky.hazeBand(camView, proj, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), BAND, reach * 0.5);
+		if (art) DhGroundMeshSky.hazeBand(camView, proj, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), BAND, BAND_BASE, sunSideX, reach * 0.5);
 		// (⑩: the far cloud layer, after the mesh, against its depth)
 		if (art && DhGroundConfig.meshClouds()) DhGroundMeshClouds.draw(camView, proj, cam.x, cam.y, cam.z, DhGroundConfig.meshCloudY(), bend / (2 * planet), reach, fog, HAZE, hazeL, (level.getGameTime() + e.getPartialTick()) / 20.0, level.getRainLevel(e.getPartialTick()));
 		if (afterPack) {
