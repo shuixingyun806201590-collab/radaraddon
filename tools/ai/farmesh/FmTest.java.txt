@@ -236,6 +236,10 @@ public final class FmTest {
 		// clouds (feat/farmesh-clouds-soft, 11-25): 1) h900 over T1, 60 and 90 down looking north (east = right), noon and 10000
 		case "cloudalign" -> new String[] {"flyto 900", "groundinfo", "env 6000 clear", "settle", "settle", "settle", "shot cl_noon_d60 60 180", "shot cl_noon_d90 90 180", "env 10000 clear", "settle", "settle", "settle", "shot cl_t10000_d60 60 180", "shot cl_t10000_d90 90 180", "exit"};
 		// 2) soft edges: h300 level and 20 up, noon, looking north
+		// clouds fixed to the ground under a head turn: h900, 60 down, noon, yaw 0 / 90 / 180 / 270 (cloudturn.py: the same world points)
+		case "cloudturn" -> new String[] {"flyto 900", "groundinfo", "env 6000 clear", "settle", "settle", "settle", "shot cl_turn_y0 60 0", "shot cl_turn_y90 60 90", "shot cl_turn_y180 60 180", "shot cl_turn_y270 60 270", "exit"};
+		// the clouds on the sun's side of their shadows: 10000 (sun 30 up in the west), straight down from h900 looking north
+		case "cloudsun" -> new String[] {"flyto 900", "groundinfo", "env 10000 clear", "settle", "settle", "settle", "shot cl_t10000_d90 90 180", "shot cl_t10000_d60 60 180", "exit"};
 		case "cloudsoft" -> new String[] {"flyto 300", "env 6000 clear", "settle", "settle", "settle", "shot cl_h300_level 0 180", "shot cl_h300_up20 -20 180", "exit"};
 		// 3) night and rain: h300 level looking north
 		case "cloudnight" -> new String[] {"flyto 300", "env 18000 clear", "settle", "settle", "settle", "shot cl_night_level 0 180", "shot cl_night_up20 -20 180", "env 6000 rain", "settle", "settle", "settle", "shot cl_rain_level 0 180", "shot cl_rain_up20 -20 180", "exit"};
