@@ -8,6 +8,8 @@ uniform vec4 FarCloud;
 uniform vec3 CloudLight;
 uniform vec3 CloudHaze;
 uniform vec2 CloudHazeL;
+// (bench: 1 the pattern's place as colour (fract of worldXZ / 3000, red / green), the cover blue, opaque)
+uniform float CloudDebug;
 in vec2 worldXZ;
 in float distXZ;
 in float fadeA;
@@ -28,6 +30,10 @@ float cloudCover(vec2 w) {
 }
 void main() {
     float c = cloudCover(worldXZ);
+    if (CloudDebug > 0.5) {
+        fragColor = vec4(fract(worldXZ / 3000.0), c, 1.0);
+        return;
+    }
     float a = c * 0.9 * fadeA;
     if (a < 0.004) discard;
     // (thicker in the middle a little darker underneath, the rims lighter)
