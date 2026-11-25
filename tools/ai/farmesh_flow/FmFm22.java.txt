@@ -83,6 +83,25 @@ public final class FmFm22 {
 		// (C4, by reading: the generator and its settings as the server has them)
 		var gen = level.getChunkSource().getGenerator();
 		say("FMB FM22 generator " + gen.getClass().getName() + (gen instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator g ? " settings " + g.generatorSettings().unwrapKey().map(k -> k.location().toString()).orElse("(inline)") : "") + " sea " + sea + " seed " + level.getSeed());
+		// (v7 ring: a tile's ring corners against its neighbours' inner ones, the real maker, final heights, 200 pairs over tiers)
+		{
+			DhGroundMaker m = DhGroundMaker.of(level, DhGroundMaker.HEIGHTS_FINAL);
+			java.util.Random r = new java.util.Random(3);
+			int bad = 0, checked = 0;
+			for (int q = 0; q < 200; q++) {
+				int t = r.nextInt(6), tx = r.nextInt(40) - 20, tz = r.nextInt(40) - 20;
+				DhGroundTile a = m.make(t, tx, tz, true), b = m.make(t, tx + 1, tz, true), c = m.make(t, tx, tz + 1, true);
+				for (int k = -1; k <= DhGroundTile.N + 1; k++) {
+					checked += 4;
+					if (a.corner(DhGroundTile.N + 1, k) != b.corner(1, k)) bad++;
+					if (a.corner(DhGroundTile.N - 1, k) != b.corner(-1, k)) bad++;
+					if (a.corner(k, DhGroundTile.N + 1) != c.corner(k, 1)) bad++;
+					if (a.corner(k, DhGroundTile.N) != c.corner(k, 0)) bad++;
+				}
+			}
+			say(String.format(Locale.ROOT, "FMB FM22 ring: %d of %d shared corners differ between neighbouring tiles (real maker)", bad, checked));
+			if (Boolean.getBoolean("fmb.ringOnly")) return;
+		}
 		int want = Integer.getInteger("fmb.perKind", 2);
 		List<int[]> regions = new ArrayList<>();
 		int[] found = new int[KINDS.length];
@@ -296,6 +315,7 @@ public final class FmFm22 {
 					}
 				}
 			}
+			if (Boolean.getBoolean("fmb.l0")) l0(level, x0, z0, kind, sea, makers[2]);
 			say(String.format(Locale.ROOT, "FMB FM22 region %s %d %d done: real land %.1f%%, shore columns %d", kind, x0, z0, 100.0 * count(realLand) / (R * R), realShore.size()));
 		}
 		if (fullCols > 0) say(String.format(Locale.ROOT, "FMB FM22 FULL-NOISE ground top: n %d mean %+.2f median %+.1f p95|.| %.1f p99|.| %.1f max|.| %.0f; changed %.1f%% of columns; land/sea flipped %.2f%%", fullCols, mean(fullDiff), pct(fullDiff, 0.5), pctAbs(fullDiff, 0.95), pctAbs(fullDiff, 0.99), pctAbs(fullDiff, 1.0), 100.0 * fullDiff.stream().filter(d -> d != 0).count() / fullCols, 100.0 * fullLandFlip / fullCols));
@@ -311,6 +331,70 @@ public final class FmFm22 {
 		}
 	}
 
+	/**
+	 * FM2-1b L0: the region's chunks generated in full, the sample columns of its tiles (tiers 0 to 2) read by DhGroundTruthHeights
+	 * (no budget here: the time a column counted), laid into final-height tiles; the mesh against the full chunks' ground
+	 * (groundTop) before and after; samples against the columns read (0: every sample laid).
+	 */
+	static void l0(ServerLevel level, int x0, int z0, String kind, int sea, DhGroundMaker maker) {
+		for (int cx = x0 >> 4; cx < (x0 + R) >> 4; cx++) for (int cz = z0 >> 4; cz < (z0 + R) >> 4; cz++) level.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, true);
+		int[] real = new int[R * R];
+		for (int a = 0; a < R; a++) for (int b = 0; b < R; b++) {
+			int x = x0 + a, z = z0 + b;
+			real[a * R + b] = groundTop(level.getChunkSource().getChunk(x >> 4, z >> 4, ChunkStatus.FULL, true), x, z, level);
+		}
+		DhGroundTruthHeights.Store store = new DhGroundTruthHeights.Store();
+		java.util.LinkedHashSet<Long> changed = new java.util.LinkedHashSet<>();
+		long nanos = 0, cols = 0;
+		for (int t = 0; t <= 2; t++) {
+			int size = DhGroundTile.size(t), cell = DhGroundTile.cell(t);
+			List<Double> before = new ArrayList<>(), after = new ArrayList<>(), steepB = new ArrayList<>(), steepA = new ArrayList<>();
+			int sampleBad = 0, samples = 0;
+			for (int tx = Math.floorDiv(x0, size); tx * size < x0 + R; tx++) for (int tz = Math.floorDiv(z0, size); tz * size < z0 + R; tz++) {
+				long key = DhGroundTile.key(t, tx, tz);
+				DhGroundTruth.tickStart();
+				long c0 = System.nanoTime(), r0 = DhGroundTruthHeights.read;
+				while (!DhGroundTruthHeights.readTile(level, store, key, 0, changed)) DhGroundTruth.tickStart();
+				nanos += System.nanoTime() - c0;
+				cols += DhGroundTruthHeights.read - r0;
+				DhGroundTile plain = maker.make(t, tx, tz, true), laid = DhGroundTruthHeights.overlay(store, plain);
+				for (int i = 0; i <= DhGroundTile.N; i++) for (int j = 0; j <= DhGroundTile.N; j++) {
+					DhGroundTruthHeights.Kept k = store.get(tx * size + i * cell, tz * size + j * cell);
+					if (k == null || k.ground() == DhGroundSurfaceRule.NO_WATER) continue;
+					samples++;
+					if (laid.corner(i, j) != k.ground()) sampleBad++;
+					int sx = tx * size + i * cell, sz = tz * size + j * cell;
+					if (sx >= x0 && sx < x0 + R && sz >= z0 && sz < z0 + R) {
+						int r = real[(sx - x0) * R + (sz - z0)];
+						if (r != k.ground()) {
+							readOff++;
+							if (readOffSaid++ < 6) {
+								StringBuilder col = new StringBuilder();
+								var ch = level.getChunkSource().getChunk(sx >> 4, sz >> 4, ChunkStatus.FULL, true);
+								for (int y = Math.max(r, k.ground()) + 3; y >= Math.min(r, k.ground()) - 2; y--) col.append(' ').append(y).append('=').append(ch.getBlockState(new BlockPos(sx, y, sz)).getBlock().builtInRegistryHolder().key().location().getPath());
+								say(String.format(Locale.ROOT, "FMB FM22 L0 %s column %d %d: read %d (flags %d) real %d:%s", kind, sx, sz, k.ground(), k.flags(), r, col));
+							}
+						} else readSame++;
+					}
+				}
+				int ax = Math.max(x0, tx * size), az = Math.max(z0, tz * size), bx = Math.min(x0 + R, (tx + 1) * size), bz = Math.min(z0 + R, (tz + 1) * size);
+				for (int x = ax; x < bx; x++) for (int z = az; z < bz; z++) {
+					double fx = (x + 0.5 - tx * size) / cell, fz = (z + 0.5 - tz * size) / cell;
+					int r = real[(x - x0) * R + (z - z0)];
+					if (r < sea) continue;
+					double eb = DhGroundColours.height(plain, fx, fz) - r, ea = DhGroundColours.height(laid, fx, fz) - r;
+					before.add(eb);
+					after.add(ea);
+				}
+			}
+			say(String.format(Locale.ROOT, "FMB FM22 L0 %s t%d: mesh-real(FULL) on land p95|.| before %.1f after %.1f, mean %+.2f -> %+.2f; samples laid %d, differing from the column read %d", kind, t, pctAbs(before, 0.95), pctAbs(after, 0.95), mean(before), mean(after), samples, sampleBad));
+		}
+		say(String.format(Locale.ROOT, "FMB FM22 L0 %s: samples read against the full chunks' ground: same %d, different %d", kind, readSame, readOff));
+		readSame = readOff = readOffSaid = 0;
+		say(String.format(Locale.ROOT, "FMB FM22 L0 %s: %d columns read, %.1f us a column (server thread, no budget here)", kind, cols, cols == 0 ? 0 : nanos / 1e3 / cols));
+	}
+
+	static int readSame, readOff, readOffSaid;
 	static final List<Double> fullDiff = new ArrayList<>();
 	static long fullCols, fullLandFlip;
 

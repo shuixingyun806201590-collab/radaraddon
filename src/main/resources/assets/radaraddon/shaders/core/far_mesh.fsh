@@ -65,6 +65,12 @@ uniform float FarGlow;
 // (1: the land lit by the light map's sky texel as the water is; 0: meshArtLight's own light, already dark at night)
 uniform float FarLandLit;
 in vec2 worldXZ;
+// (WATER-1: the light map's brightness for sky light `level` at noon, DhGroundPalette.skyLight: l / (4 - 3 l), half way to its
+// gamma lift, 4% toward 0.75)
+float skyLightOf(float level) {
+    float l = clamp(level, 0.0, 15.0) / 15.0, f = l / (4.0 - 3.0 * l), lifted = 1.0 - pow(1.0 - f, 4.0);
+    return 0.96 * (f + 0.5 * (lifted - f)) + 0.03;
+}
 float cloudHash(vec2 c) {
     c = mod(c, 64.0);
     return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
@@ -131,6 +137,23 @@ void main() {
     // (AO, the stutter/water session's DhGroundMeshBuild 00b69118f: the blue channel the valleys' shade, 1 none, 0.6 at most;
     // a buffer with 0 there (built before) none)
     float ao = water || vertexColor.b < 1.0 / 255.0 ? 1.0 : vertexColor.b;
+    // (WATER-1, FM-WATER 11-25: the sea bed (ground where the server called it water) lit as vanilla lights a block under
+    // water, by sky light 15 - depth over full sky light (its depth in the water texel's alpha, DhGroundMeshColours.depthAlpha,
+    // 6 to a block, fractional (smooth, as vanilla's smooth light); nearest so the shore's land 255 is not mixed in; 0 not known,
+    // which the client fills from the tile's known depths before: DEPTH_UNKNOWN blocks only as a last fallback). It shows only through
+    // vanilla's water where vanilla's own bed is not loaded (the composite's ground pass; WATER-0: else the mesh's own water
+    // face showed there, 1.58 times too light); FarWaterLight below as on the water, so night as the water's. Deep: sky light 0,
+    // the light map's floor (0.03 of noon's), dark but never black, the same at every depth past 15.)
+    float bedLight = 1.0;
+    if (!water) {
+        float wa = texelFetch(Sampler1, ivec2(texCoord0 * vec2(textureSize(Sampler1, 0))), 0).a * 255.0;
+        if (wa < 127.5) {
+            const float DEPTH_UNKNOWN = 3.0;
+            float d = wa < 0.5 ? DEPTH_UNKNOWN : wa / 6.0;
+            bedLight = skyLightOf(15.0 - d) / skyLightOf(15.0);
+        }
+    }
+    ao *= bedLight;
     vec3 colour = texel.rgb;
     if (band > 0.004) {
         // the band toward the next coarser tier (11-23): over into the average of the 2 x 2 texels a coarser texel covers
@@ -213,7 +236,7 @@ void main() {
             for (int i = 0; i < 8; i++) {
                 vec2 at = texCoord0 + vec2(cos(float(i) * 0.785398), sin(float(i) * 0.785398)) * q;
                 vec3 c = texture(Sampler0, at).rgb;
-                float w = smoothstep(0.08, 0.16, distance(c, SAND)) * texture(Sampler1, at).a;
+                float w = smoothstep(0.08, 0.16, distance(c, SAND)) * step(0.5, texture(Sampler1, at).a);
                 sum += c * w;
                 wsum += w;
             }

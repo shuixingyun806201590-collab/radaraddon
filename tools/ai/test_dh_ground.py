@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundQueue", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead", "DhGroundTruthCache", "DhGroundDiskCache"]
+NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundQueue", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead", "DhGroundTruthCache", "DhGroundDiskCache", "DhGroundSurfaceRule", "DhGroundTruthApply"]
 PASS = FAIL = 0
 
 
@@ -33,8 +33,37 @@ public class Probe {
  static int cornerF(int x,int z,boolean flat){ if(flat) return 70; return 64+(int)Math.floor(20*Math.sin(x*0.013)+15*Math.cos(z*0.021)+8*Math.sin((x+z)*0.05)+3*Math.sin(x*0.31)*Math.cos(z*0.27)); }
  static DhGroundTile cornerTile(int t,int tx,int tz,boolean flat){ int n=DhGroundTile.N, size=DhGroundTile.size(t), cell=DhGroundTile.cell(t);
   short[] h=new short[DhGroundTile.LATTICE*DhGroundTile.LATTICE]; for(int i=-1;i<=n;i++) for(int j=-1;j<=n;j++) h[DhGroundTile.at(i,j)]=(short)cornerF(DhGroundTile.middle(t,tx,i),DhGroundTile.middle(t,tz,j),flat);
-  short[] c=new short[DhGroundTile.CORNERS*DhGroundTile.CORNERS]; for(int i=0;i<=n;i++) for(int j=0;j<=n;j++) c[i*DhGroundTile.CORNERS+j]=(short)cornerF(tx*size+i*cell,tz*size+j*cell,flat);
+  short[] c=new short[DhGroundTile.CORNERS*DhGroundTile.CORNERS]; for(int i=-1;i<=n+1;i++) for(int j=-1;j<=n+1;j++) c[(i+1)*DhGroundTile.CORNERS+j+1]=(short)cornerF(tx*size+i*cell,tz*size+j*cell,flat);
   return new DhGroundTile(t,tx,tz,(short)63,(short)-64,h,new short[n*n],null,null,null,c); }
+ // TRUTH (FM2-1b): the surface rule on columns of runs; true columns laid into every tile that has them as a sample, the shared
+ // edges still the same bits, a worse source not over a better one
+ static void truthTest(){
+  int A=DhGroundSurfaceRule.AIR, Lq=DhGroundSurfaceRule.LIQUID, Lv=DhGroundSurfaceRule.LEAVES, Lg=DhGroundSurfaceRule.LOG, Sn=DhGroundSurfaceRule.SNOW, So=DhGroundSurfaceRule.SOLID;
+  int[] grass=DhGroundSurfaceRule.surface(new int[]{71,-64}, new int[]{319,70}, new int[]{A,So}, 2);
+  int[] tree=DhGroundSurfaceRule.surface(new int[]{80,75,71,-64}, new int[]{319,79,74,70}, new int[]{A,Lv,Lg,So}, 4);
+  int[] snow=DhGroundSurfaceRule.surface(new int[]{72,71,-64}, new int[]{319,71,70}, new int[]{A,Sn,So}, 3);
+  int[] lake=DhGroundSurfaceRule.surface(new int[]{64,58,-64}, new int[]{319,63,57}, new int[]{A,Lq,So}, 3);
+  int[] bridge=DhGroundSurfaceRule.surface(new int[]{81,80,64,50,-64}, new int[]{319,80,79,63,49}, new int[]{A,So,A,Lq,So}, 5);
+  int[] isle=DhGroundSurfaceRule.surface(new int[]{161,159,71,-64}, new int[]{319,160,158,70}, new int[]{A,So,A,So}, 4);
+  int[] snowLeaves=DhGroundSurfaceRule.surface(new int[]{159,158,156,148,-64}, new int[]{319,158,157,155,147}, new int[]{A,Sn,Lv,A,So}, 5);
+  int[] cave=DhGroundSurfaceRule.surface(new int[]{71,61,41,-64}, new int[]{319,70,60,40}, new int[]{A,So,A,So}, 4);
+  int[] ledge=DhGroundSurfaceRule.surface(new int[]{86,80,77,-64}, new int[]{319,85,79,76}, new int[]{A,So,A,So}, 4);
+  String rule=grass[0]+","+tree[0]+"/"+tree[2]+","+snow[0]+"/"+snow[2]+","+lake[0]+"/"+lake[1]+"/"+lake[2]+","+bridge[0]+"/"+bridge[1]+"/"+bridge[2]+","+isle[0]+"/"+isle[2]+","+ledge[0]+"/"+ledge[2]+","+cave[0]+"/"+cave[2]+","+snowLeaves[0]+"/"+snowLeaves[2];
+  Random r=new Random(11); Map<Long,DhGroundTile> had=new HashMap<>();
+  for(int t=0;t<=3;t++) for(int a=-3;a<=3;a++) for(int b=-3;b<=3;b++){ DhGroundTile x=cornerTile(t,a,b,false); had.put(x.key(),x); }
+  List<DhGroundTruthApply.Column> cols=new ArrayList<>(); Map<Long,Integer> want=new HashMap<>();
+  for(int q=0;q<3000;q++){ int t=r.nextInt(4), cell=DhGroundTile.cell(t); int x=(r.nextInt(40)-20)*cell+(q%2==0?0:cell/2), z=(r.nextInt(40)-20)*cell+(q%2==0?0:cell/2);
+   long ck=(long)x<<32|(z&0xFFFFFFFFL); if(want.containsKey(ck)) continue; int g=40+r.nextInt(60); want.put(ck,g); cols.add(new DhGroundTruthApply.Column(x,z,g,q%7==0?63:DhGroundSurfaceRule.NO_WATER,DhGroundTruthApply.L0)); }
+  Map<Long,DhGroundTile> out=DhGroundTruthApply.apply(cols, had::get, 3); had.putAll(out);
+  int notLaid=0, edgeAfter=0, laid=0;
+  for(DhGroundTile x:had.values()){ int n=DhGroundTile.N, size=x.size(), cell=x.cell();
+   for(int i=-1;i<=n+1;i++) for(int j=-1;j<=n+1;j++){ long ck=(long)(x.tx*size+i*cell)<<32|((x.tz*size+j*cell)&0xFFFFFFFFL); Integer g=want.get(ck); if(g==null) continue; laid++; if(x.corner(i,j)!=g) notLaid++; }
+   for(int i=-1;i<=n;i++) for(int j=-1;j<=n;j++){ long ck=(long)(DhGroundTile.middle(x.tier,x.tx,i))<<32|(DhGroundTile.middle(x.tier,x.tz,j)&0xFFFFFFFFL); Integer g=want.get(ck); if(g==null) continue; laid++; if(x.height(i,j)!=g) notLaid++; }
+   DhGroundTile nb=had.get(DhGroundTile.key(x.tier,x.tx+1,x.tz)); if(nb!=null) for(int w=0;w<=40;w++){ double v=w*DhGroundTile.N/40.0; if(Double.doubleToLongBits(DhGroundMeshMath.surfaceAt(x,DhGroundTile.N,v))!=Double.doubleToLongBits(DhGroundMeshMath.surfaceAt(nb,0,v))) edgeAfter++; } }
+  List<DhGroundTruthApply.Column> worse=new ArrayList<>(); for(DhGroundTruthApply.Column c:cols) worse.add(new DhGroundTruthApply.Column(c.x(),c.z(),c.ground()+5,c.water(),DhGroundTruthApply.L1));
+  Map<Long,DhGroundTile> out2=DhGroundTruthApply.apply(worse, had::get, 3);
+  System.out.println("TRUTH rule="+rule+" laid="+(laid>1000)+" notLaid="+notLaid+" edgeAfter="+edgeAfter+" changed="+(out.size()>50)+" worse="+out2.size());
+ }
  static int run(int seed, int CS, int ASKS){
    Random rnd=new Random(seed); int top=5; double[] rad=DhGroundRings.radii(top+1,0,48);
    Set<Long> have=new HashSet<>(), drawn=new HashSet<>(); List<Set<Long>> live=new ArrayList<>(); for(int t=0;t<=top;t++) live.add(new HashSet<>());
@@ -253,20 +282,22 @@ public class Probe {
   // CORNERS (v7 corner sampling, 11-25): tiles as the server makes them from one height function; 1e5 random shared tile edges
   // the same bits from both sides; a coarse tile's corners the same as the fine tile's at the same place; the surface at a corner
   // its sample and (four triangles) at a middle its middle; flat ground never four triangles
-  Random cr=new Random(7); int edgeBad=0, tierBad=0, vertBad=0, midBad=0, fans=0, flatFans=0;
+  Random cr=new Random(7); int edgeBad=0, ringBad=0, tierBad=0, vertBad=0, midBad=0, fans=0, flatFans=0;
   for(int cq=0;cq<100000;cq++){ int ct=cr.nextInt(9), tx=cr.nextInt(2000)-1000, tz=cr.nextInt(2000)-1000; boolean alongX=cr.nextBoolean();
    DhGroundTile cl=cornerTile(ct,tx,tz,false), cr2=alongX?cornerTile(ct,tx+1,tz,false):cornerTile(ct,tx,tz+1,false);
    double w=cq%4==0?cr.nextInt(DhGroundTile.N+1):cr.nextDouble()*DhGroundTile.N;
    double hl=alongX?DhGroundMeshMath.surfaceAt(cl,DhGroundTile.N,w):DhGroundMeshMath.surfaceAt(cl,w,DhGroundTile.N), hr=alongX?DhGroundMeshMath.surfaceAt(cr2,0,w):DhGroundMeshMath.surfaceAt(cr2,w,0);
    if(Double.doubleToLongBits(hl)!=Double.doubleToLongBits(hr)) edgeBad++;
+   for(int rk=-1;rk<=DhGroundTile.N+1;rk++){ if(alongX){ if(cl.corner(DhGroundTile.N+1,rk)!=cr2.corner(1,rk) || cl.corner(DhGroundTile.N-1,rk)!=cr2.corner(-1,rk)) ringBad++; } else { if(cl.corner(rk,DhGroundTile.N+1)!=cr2.corner(rk,1) || cl.corner(rk,DhGroundTile.N-1)!=cr2.corner(rk,-1)) ringBad++; } }
    if(ct<8 && cq%10==0){ DhGroundTile p=cornerTile(ct+1,Math.floorDiv(tx,2),Math.floorDiv(tz,2),false); int ox=Math.floorMod(tx,2)*DhGroundTile.N/2, oz=Math.floorMod(tz,2)*DhGroundTile.N/2;
     for(int i=0;i<=DhGroundTile.N;i+=2) for(int j=0;j<=DhGroundTile.N;j+=2) if(DhGroundMeshMath.corner(cl,i,j)!=DhGroundMeshMath.corner(p,ox+i/2,oz+j/2)) tierBad++; }
    if(cq%10==0){ for(int i=0;i<=DhGroundTile.N;i++) for(int j=0;j<=DhGroundTile.N;j++) if(DhGroundMeshMath.surfaceAt(cl,i,j)!=cl.corner(i,j)+1) vertBad++;
     for(int i=0;i<DhGroundTile.N;i++) for(int j=0;j<DhGroundTile.N;j++) if(DhGroundMeshMath.fan(cl,i,j)){ fans++; if(Math.abs(DhGroundMeshMath.surfaceAt(cl,i+0.5,j+0.5)-DhGroundMeshMath.mid(cl,i,j))>1e-9) midBad++; }
     DhGroundTile f=cornerTile(ct,tx,tz,true); for(int i=0;i<DhGroundTile.N;i++) for(int j=0;j<DhGroundTile.N;j++) if(DhGroundMeshMath.fan(f,i,j)) flatFans++; }
   }
-  System.out.println("CORNERS edgeBad="+edgeBad+" tierBad="+tierBad+" vertBad="+vertBad+" midBad="+midBad+" fans="+(fans>0)+" flatFans="+flatFans);
+  System.out.println("CORNERS edgeBad="+edgeBad+" ringBad="+ringBad+" tierBad="+tierBad+" vertBad="+vertBad+" midBad="+midBad+" fans="+(fans>0)+" flatFans="+flatFans);
   }
+  truthTest();
   // FAR-MESH: RINGS about the camera, 64 cells a ring: none twice, none in another, every place out to the top ring once, the finest ring finest; a camera high up starts coarser
   int rTwice=0, rOver=0, rHole=0, rMulti=0, rNearCoarse=0, rMost=0; double cxm=-1234.5, czm=8765.4;
   int RC=48; int rTop=0; while(rTop<DhGroundTile.TIERS-1 && (double)DhGroundTile.cell(rTop)*RC<64000) rTop++;
@@ -449,9 +480,16 @@ MUTATIONS = [
     ("no bound on tiles kept", "if (pending.size() >= MOST && !dropWorst(key)) {", "if (false) {", "DhGroundQueue", "QUEUE"),
     ("a tier's reach shrunk by its stand-ins asked near", "reach[t] = Math.max(d, reach[t]);", "reach[t] = Math.max(d, reach[t] * 0.98);", "DhGroundQueue", "QUEUE"),
     ("an edge worked out by another formula on one side", "if (u == 0) return lerp(a, d, v);", "if (u == 0) return d + (1 - v) * (a - d);", "DhGroundMeshMath", "CORNERS"),
-    ("corners the four cells' mean, not sampled", "		if (t.corners != null && i >= 0 && i <= DhGroundTile.N && j >= 0 && j <= DhGroundTile.N) {", "		if (false) {", "DhGroundMeshMath", "CORNERS"),
+    ("corners the four cells' mean, not sampled", "		if (t.corners != null && i >= -1 && i <= DhGroundTile.N + 1 && j >= -1 && j <= DhGroundTile.N + 1) {", "		if (false) {", "DhGroundMeshMath", "CORNERS"),
     ("four triangles where the middle is near the mean", "return Math.abs(m - (a + b + d + e) / 4) > FAN_EPS * t.cell() / 8.0;", "return Math.abs(m - (a + b + d + e) / 4) < FAN_EPS * t.cell() / 8.0;", "DhGroundMeshMath", "CORNERS"),
     ("four triangles not through the middle", "if (v <= u && u + v <= 1) return a + (b - a) * (u - v) + (m - a) * 2 * v;", "if (v <= u && u + v <= 1) return a + (b - a) * (u - v) + (m - a) * v;", "DhGroundMeshMath", "CORNERS"),
+    ("leaves taken for the ground", "			if (kd == LEAVES || kd == LOG) {", "			if (kd == LOG) {", "DhGroundSurfaceRule", "TRUTH"),
+    ("snow on a canopy taken for the ground", "				if (under == LEAVES || under == LOG) continue;", "", "DhGroundSurfaceRule", "TRUTH"),
+    ("a bridge taken for the ground", "if (air < n && kind[air] == AIR && top[air] - bottom[air] + 1 >= OVERHANG_AIR && air + 1 < n) {", "if (false) {", "DhGroundSurfaceRule", "TRUTH"),
+    ("the ground over a cave taken for a bridge", "&& top[k] - bottom[last] + 1 <= OVERHANG_THICK) {", ") {", "DhGroundSurfaceRule", "TRUTH"),
+    ("a ledge over a little air taken off the ground", "top[air] - bottom[air] + 1 >= OVERHANG_AIR", "top[air] - bottom[air] + 1 >= 2", "DhGroundSurfaceRule", "TRUTH"),
+    ("a corner's ring not laid", "						if (i < -1 || i > n + 1) continue;", "						if (i < 0 || i > n) continue;", "DhGroundTruthApply", "TRUTH"),
+    ("a worse source over a better one", "			if (c.from() > cornerFrom[k]) return;", "", "DhGroundTruthApply", "TRUTH"),
     ("rings never split", "				if (in(c) || split(c)) return true;", "				if (false) return true;", "DhGroundRings", "RINGS"),
     ("rings by the true distance, not the larger axis (corners left bare)", "return Math.max(Math.abs(DhGroundTile.centre(t, DhGroundTile.keyX(key)) - x), Math.abs(DhGroundTile.centre(t, DhGroundTile.keyZ(key)) - z));", "return Math.hypot(DhGroundTile.centre(t, DhGroundTile.keyX(key)) - x, DhGroundTile.centre(t, DhGroundTile.keyZ(key)) - z);", "DhGroundRings", "RINGS"),
     ("noise not smoothed (steps at every lattice point)", "double fx = x - ix, fz = z - iz, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);", "double fx = x - ix, fz = z - iz, sx = 0, sz = 0;", "DhGroundMeshMath", "MESHMATH"),
@@ -557,7 +595,8 @@ def verdicts(out):
         "COLOURS": f("COLOURS", "code") == "27,6" and f("COLOURS", "mid") == "65.0,64.0" and f("COLOURS", "torus") == "true" and f("COLOURS", "uv") == "1.0039" and f("COLOURS", "kinds") == "6,1,0,3,0,0",
         "RINGS": f("RINGS", "twice") == "0" and f("RINGS", "over") == "0" and f("RINGS", "holes") == "0" and f("RINGS", "multi") == "0" and f("RINGS", "nearCoarse") == "0" and num("RINGS", "verts") <= 300000 and f("RINGS", "none") == "0" and f("RINGS", "top") == "8" and num("RINGS", "reach") >= 64000,
         "MESHMATH": f("MESHMATH", "sea") == "63" and f("MESHMATH", "land") == "81" and f("MESHMATH", "none") == "true" and f("MESHMATH", "water") == "true,false" and f("MESHMATH", "light") >= "0.55" and f("MESHMATH", "same") == "true" and f("MESHMATH", "cont") == "true",
-        "CORNERS": f("CORNERS", "edgeBad") == "0" and f("CORNERS", "tierBad") == "0" and f("CORNERS", "vertBad") == "0" and f("CORNERS", "midBad") == "0" and f("CORNERS", "fans") == "true" and f("CORNERS", "flatFans") == "0",
+        "CORNERS": f("CORNERS", "edgeBad") == "0" and f("CORNERS", "ringBad") == "0" and f("CORNERS", "tierBad") == "0" and f("CORNERS", "vertBad") == "0" and f("CORNERS", "midBad") == "0" and f("CORNERS", "fans") == "true" and f("CORNERS", "flatFans") == "0",
+        "TRUTH": f("TRUTH", "rule") == "70,70/2,70/8,57/63/1,49/63/5,70/4,85/0,70/0,147/2" and f("TRUTH", "laid") == "true" and f("TRUTH", "notLaid") == "0" and f("TRUTH", "edgeAfter") == "0" and f("TRUTH", "changed") == "true" and f("TRUTH", "worse") == "0",
         "QUEUE": f("QUEUE", "way") == "true" and f("QUEUE", "sizes") == "true" and f("QUEUE", "nearFront") == "true" and f("QUEUE", "before") == "36" and f("QUEUE", "left") == "0"
         and f("QUEUE", "stale") == "true" and f("QUEUE", "took") == "10,10" and f("QUEUE", "most") == "4096" and f("QUEUE", "nearKept") == "true" and f("QUEUE", "reach") == "true",
         "GROUPS": f("GROUPS", "decide") == "02020110111" and f("GROUPS", "ops") == "1210" and f("GROUPS", "cell") == "0,-1,0,1" and num("GROUPS", "cells") <= 64,
@@ -610,6 +649,7 @@ if out is not None:
         "RINGS": "FAR-MESH: rings of 48 cells about the camera (from tier 0, 1, 2) out past 64 km: no tile twice or in another, every place covered once, the finest drawn tier under the camera; at most 300 000 surface vertices (skirts only where a ring ends)",
         "MESHMATH": "FAR-MESH: water at sea level, ground a block over its top, none where there is no ground; noise the same at the same place and continuous",
         "CORNERS": "FAR-MESH v7 corner sampling (11-25): 1e5 random shared tile edges the same bits from both tiles; a coarse tile's corners those of the fine tile at the same place; the surface at a corner its sample, at a four-triangle cell's middle its middle; flat ground never four triangles",
+        "TRUTH": "FM2-1b (11-25): the surface rule (grass, a tree, a snow layer, a lake, a bridge over water, a floating island, a ledge over 3 blocks of air not over the ground); true columns laid into every tile that has them as a corner (ring too) or a cell's middle, at every tier; the shared edges the same bits after; a worse source (L1) not over L0",
         "QUEUE": "FAR-MESH throughput (11-24): asked tiles worked out best first by where the camera is going, in tile sizes; left behind or not asked again for 10 s taken off; the allowance spent when taken; at most 4096, the worst ranked dropped; a tier's reach not shrunk by stand-ins asked near",
         "GROUPS": "DH-B2-P1/P2: a group is made when full or 1 s on, at once when smaller; taken away (and kept away) where chunks are loaded; costs; cells of 1024 blocks across tiers; at most 64 groups (52 headings)",
         "TIERKEY": "DH-B2-P2: keys with a tier there and back (negative too); parent of each child; tile middles and distance to a tile of each tier",

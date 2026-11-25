@@ -190,6 +190,80 @@ public final class DhGroundMeshColours {
 	}
 
 	/**
+	 * WATER-1 (FM-WATER, 11-25): a water texel's alpha, its depth for the sea bed's light in the ground pass (far_mesh.fsh, the
+	 * bed seen through vanilla's water where its own bed is not loaded: lit by sky light 15 - depth as vanilla lights it).
+	 * DEPTH_STEP to a block, fractional (AIRC 11-25: no steps on a shallow slope; vanilla's smooth light is not stepped either),
+	 * DEPTH_STEP to DEPTH_MAX blocks (past 15 sky light 0 anyway); 0 depth not known, never written once pixels() has filled
+	 * it (depthKnown). At most 96, under 0.4: land stays 255, water under 0.5.
+	 */
+	static final int DEPTH_STEP = 6;
+	static final double DEPTH_MAX = 16;
+
+	static int depthAlpha(double depth) {
+		return (int) Math.round(DEPTH_STEP * Math.max(1.0 / DEPTH_STEP, Math.min(DEPTH_MAX, depth)));
+	}
+
+	/**
+	 * A water texel's depth not known: its 3 x 3 ground and its own over the sea's level (t.sea), so water up high (a river, a
+	 * lake, a swamp over the sea's level; the tile has the sea's level only, not each water's own; a shore texel at the sea's
+	 * level is taken as shallow before). Filled (AIRC 11-25: not a fixed guess, which was too light over a deep sea) with the median of the tile's known
+	 * water depths within RING texels, wider until one is found; none in the whole tile: DEPTH_UNKNOWN blocks (as the shader's
+	 * own fallback). Counted a tier for status (UNKNOWN_*: water texels, those not known, those not filled from near ones).
+	 */
+	static final double DEPTH_UNKNOWN = 3;
+	static final int RING = 2;
+	static final java.util.concurrent.atomic.AtomicLongArray WATER_TEXELS = new java.util.concurrent.atomic.AtomicLongArray(DhGroundTile.TIERS),
+		UNKNOWN_TEXELS = new java.util.concurrent.atomic.AtomicLongArray(DhGroundTile.TIERS), GUESSED_TEXELS = new java.util.concurrent.atomic.AtomicLongArray(DhGroundTile.TIERS);
+
+	/** `depth` (blocks, 0 not known) at the water texels (`isWater`) of a side x side tile, the unknown ones filled. */
+	static void depthKnown(double[] depth, boolean[] isWater, int side, int tier) {
+		int waterN = 0, unknownN = 0, guessed = 0;
+		double[] near = new double[side * side];
+		for (int k = 0; k < side * side; k++) {
+			if (!isWater[k]) continue;
+			waterN++;
+			if (depth[k] > 0) continue;
+			unknownN++;
+			int a = k / side, b = k % side;
+			double got = -1;
+			for (int r = RING; r <= side && got < 0; r *= 2) {
+				int n = 0;
+				for (int da = -r; da <= r; da++) for (int db = -r; db <= r; db++) {
+					int x = a + da, z = b + db;
+					if (x < 0 || z < 0 || x >= side || z >= side) continue;
+					int q = x * side + z;
+					if (isWater[q] && depth[q] > 0) near[n++] = depth[q];
+				}
+				if (n > 0) {
+					java.util.Arrays.sort(near, 0, n);
+					got = near[(n - 1) / 2];
+				}
+			}
+			if (got < 0) {
+				got = DEPTH_UNKNOWN;
+				guessed++;
+			}
+			// (written as negative so later texels see only the tile's own known depths)
+			depth[k] = -got;
+		}
+		for (int k = 0; k < side * side; k++) if (depth[k] < 0) depth[k] = -depth[k];
+		WATER_TEXELS.addAndGet(tier, waterN);
+		UNKNOWN_TEXELS.addAndGet(tier, unknownN);
+		GUESSED_TEXELS.addAndGet(tier, guessed);
+	}
+
+	/** For status: a tier's water texels whose depth was not known, and those filled by DEPTH_UNKNOWN (no known one in the tile). */
+	static String depthStatus() {
+		StringBuilder b = new StringBuilder("water texels' depth not known (filled from near / guessed), a tier:");
+		for (int t = 0; t < DhGroundTile.TIERS; t++) {
+			long w = WATER_TEXELS.get(t);
+			if (w == 0) continue;
+			b.append(String.format(java.util.Locale.ROOT, " t%d %.1f%% (%.1f%%)", t, 100.0 * UNKNOWN_TEXELS.get(t) / w, 100.0 * GUESSED_TEXELS.get(t) / w));
+		}
+		return b.toString();
+	}
+
+	/**
 	 * Tile t's samples worked out (stutter 11-24: done in put() on the client thread, a coarse tile 6-7 ms and up to 19, up to 200
 	 * tiles a second): SIDE x SIDE ground texels (ABGR, alpha its baked hill shade) then as many water texels. No game state but
 	 * the biomes (read only) and `looks` (concurrent): any thread.
@@ -210,6 +284,21 @@ public final class DhGroundMeshColours {
 				for (int da = -1; da <= 1; da++) for (int db = -1; db <= 1; db++) sum += t.sea - DhGroundColours.height(t, (a + 0.5 + da) / DhGroundColours.SUB, (b + 0.5 + db) / DhGroundColours.SUB);
 				depth[a * side + b] = Math.max(0, sum / 9) / 8.0;
 			}
+		}
+		// (WATER-1: the bed's depth in blocks at the water texels, unknown ones filled from the tile's known ones)
+		double[] bedDepth = new double[side * side];
+		{
+			boolean[] isWater = new boolean[side * side];
+			for (int k = 0; k < side * side; k++) {
+				isWater[k] = (t.colours != null ? DhGroundColours.kind(t.colours[k]) : DhGroundColours.GROUND) >= DhGroundColours.WATER;
+				bedDepth[k] = depth[k] * 8;
+				// (a shore texel: its 3 x 3 about it higher, itself at the sea's level or under: shallow, known, not filled)
+				if (isWater[k] && !(bedDepth[k] > 0)) {
+					double h = DhGroundColours.height(t, (k / side + 0.5) / DhGroundColours.SUB, (k % side + 0.5) / DhGroundColours.SUB);
+					if (h < t.sea + 1) bedDepth[k] = Math.max(0.5, t.sea - h);
+				}
+			}
+			depthKnown(bedDepth, isWater, side, t.tier);
 		}
 		for (int si = 0; si < side; si++) {
 			for (int sj = 0; sj < side; sj++) {
@@ -262,10 +351,10 @@ public final class DhGroundMeshColours {
 				// its own (DhGroundPalette.varied, in area() above))
 				if (!art && t.tier <= 2 && kind < DhGroundColours.WATER) rgb = varied(rgb, kind, look, wx0 + (si + 0.5) * sample, wz0 + (sj + 0.5) * sample);
 				// (NativeImage is ABGR. The ground's alpha: its baked hill shade, PL-025 §8 ⑦; the water's alpha: what the server
-				// called it, land 255, water 0, for /radar_farmesh debug 3 only)
+				// called it, land 255, water under 0.4 (WATER-1: its depth, depthAlpha), so under 0.5 is water as before)
 				int shade = (int) Math.round(255 * shade(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB));
 				out[si * side + sj] = shade << 24 | (rgb & 0xFF) << 16 | (rgb & 0xFF00) | (rgb >> 16 & 0xFF);
-				out[side * side + si * side + sj] = (kind >= DhGroundColours.WATER ? 0 : 0xFF000000) | (water & 0xFF) << 16 | (water & 0xFF00) | (water >> 16 & 0xFF);
+				out[side * side + si * side + sj] = (kind >= DhGroundColours.WATER ? depthAlpha(bedDepth[si * side + sj]) << 24 : 0xFF000000) | (water & 0xFF) << 16 | (water & 0xFF00) | (water >> 16 & 0xFF);
 			}
 		}
 		return out;

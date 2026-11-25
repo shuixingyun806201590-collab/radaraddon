@@ -28,7 +28,7 @@
 - 失效：`DhApiChunkModifiedEvent(level, chunkX, chunkZ)` 在 DH 把**真实区块**的更新存盘后触发（`AbstractDhLevel.onDataSourceSaveAsync`），可用作“这块的 DH 数据变了”；DH 自己生成的新数据走内部 `addDataSourceUpdateListener`（非公开），公开 API 收不到。
 
 ## 4 本次产出（编译通过，运行待验）
-- `DhGroundDhTerrain`：只读适配器（反射，DH 不是编译依赖；名字全部对 2.4.5-b jar 用独立程序逐一解析通过）；`column(level, x, z, cache)` 返回 `DhGroundDhColumn`：found、顶面（最高非空气段顶）、固体顶（最高固体段顶）、顶是否液体、顶方块串、群系名、段数。**未接入网格**。
+- `DhGroundDhTerrain`：只读适配器（反射，DH 不是编译依赖；~~名字全部对 2.4.5-b jar 用独立程序逐一解析通过~~ **更正 11-25：此说不实**——当时核对的是手抄名单而非源码，源码里 `getDhGroundDhColumnDataAtBlockPos` 是错名（全局改名误伤），台架 C 整机发现；26dbdadaa 修，6b1f8e240 起 `reflect_check.py` 读源码对 jar 逐一解析、进 `workspace.py check`）；`column(level, x, z, cache)` 返回 `DhGroundDhColumn`：found、顶面（最高非空气段顶）、固体顶（最高固体段顶）、顶是否液体、顶方块串、群系名、段数。**未接入网格**。
 - `/radar_farmesh dhprobe [间距=8]`（`DhGroundDhProbe`）：以玩家为中心取最近 16/64/256 列，在自己的线程上读 DH，冷/热缓存各一遍计时；对已加载区块的列在客户端线程读真值（WORLD_SURFACE、OCEAN_FLOOR、顶方块、是否流体）并对照：顶面差/海床差的中位/p95/最大、水面一致率、顶方块一致率；结果进聊天与日志。
 
 ## 5 台架请求（交远景主线）
@@ -72,3 +72,9 @@
 - **差值即数据**：修正层每片记录 L1−L2/L3 的高度差分布（中位/p95/最大，分“陆地/水/岸线（掩码边界 2 采样内）”三类）与水陆判定不一致率；进 status 与自检文件（DhGroundFrameTimes 旁加一个 DhGroundDhStats 快照）。这是“服务端预测 vs DH”的实机误差统计，也给统一深度合成定 bias（例：预测系统性偏低 4–13 格的问题在这里直接量出）。
 - **到达后修正不能跳**：修正后的瓦片重建时，把“修正前所画的高度 − 修正后高度”写进顶点已有的 dh 属性（uv2.x，现用于粗档→本档的 geomorph），并把该片的 arrival 设为当前时刻：着色器按 meshFadeSeconds（1 s）从旧高度连续形变到新高度——与“片晚到淡入”同一机制，几何无跳变。颜色：不能用现有“淡入=粗档 2×2 均值”的路子（那会先糊一下）；改为 CPU 侧把该片纹理块在 1 s 内分 8 步从旧 texel 线性过渡到新 texel（每步一次 12 KB 子图上传，走帧预算），视觉上连续。判据沿用无感切换卡：静态差值图与运动序列 >8/255 跳变事件为 0。
 - **2×2 中位 vs 单列（窄岸线）**：例：t0 每采样点 2 格见方 = 2×2 列；一道 1 格宽的沙嘴，四列顶面 {64 沙, 62 水, 62 水, 62 水}。纯高度中位 = 62 → 沙嘴消失；单列取样则随对齐时有时无（档间闪烁）。取舍：**先按类别多数（水/陆）定该点属性，平局取采样点中心那列的类别**，再在该类别内取高度中位——上例 1:3 → 水，沙嘴在该档消失但不闪；2 格宽沙嘴 2:2 平局 → 看中心列，稳定保留或稳定消失。比采样更窄的地物在几何上必然丢失（不同档一致地丢），颜色纹理在更细档仍有该 texel 的多数色（与现有颜色分辨率规则一致：几何可粗，颜色不粗）。不对段做平均：悬崖两侧不会被拉成坡。
+
+### 7.7 FM2-1b L1 适配器（11-25，b17cda02a，未接渲染）
+- `client/DhGroundL1`：`runs()` 把 DH 段（顺序不定、顶不含）转成 `DhGroundSurfaceRule.surface()` 的自上而下段，空隙补 AIR；`kind()` id→6 类；`sample()` 水陆多数（平票取中间柱）+ 同类下中位数（不取平均）→ `Column(from=L1)`。
+- 证据：编译通过；模块离线 `tools/ai/farmesh/modbench/L1Test.java.txt` 11 项全过（含 §7.6 沙嘴、平票、中位）；运行待验。
+- 下一步（等 dhprobe 三处数字 + AIRC 放行）：DhGroundDhTerrain 出段→surface→Column→`DhGroundTruthApply.apply`→换入 HAVE、标脏、dh 属性 geomorph、颜色 8 步淡入、积压进 status。
+- 已知边界（服务端 §3e，d4cb2ece3）：1–2 格厚、下有 ≥8 格空气的天然洞顶按悬空处理（L0 对 FULL 不一致 0.4%），L1 同规则同表现，不调参。

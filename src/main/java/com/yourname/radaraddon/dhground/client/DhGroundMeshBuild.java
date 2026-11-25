@@ -268,16 +268,14 @@ public final class DhGroundMeshBuild {
 	}
 
 	/**
-	 * v7 (11-25): the Laplacian at corner (i, j) of a tile, from its own sampled corners only, so that two tiles work out the same
-	 * value at a corner they share (the ring outside 0..N is not sampled, a cell mean; with it a shared edge's AO differed: module
-	 * test, 23 of 1448 places): inside, all four neighbours; on an edge, along the edge only (doubled, as if the same across); a
-	 * tile's corner none (level).
+	 * v7 (11-25): the Laplacian at corner (i, j) of a tile. With corners sampled 0..N only, the ring outside was a cell mean and a
+	 * shared edge's AO differed (module test, 23 of 1448 places); an along-the-edge rule fixed that but lost the AO across a valley
+	 * lying on a tile's edge. The server now samples the ring too: the full four-way Laplacian, the same from both tiles.
 	 */
 	static double edgeLaplacian(double[] a, int k, int m, int c, int i, int j, int n) {
-		boolean edgeI = i == 0 || i == n, edgeJ = j == 0 || j == n;
-		if (edgeI && edgeJ) return 0;
-		if (edgeI) return (at(a, k + 1, k) + at(a, k - 1, k) - 2 * a[k]) / (2.0 * c);
-		if (edgeJ) return (at(a, k + m, k) + at(a, k - m, k) - 2 * a[k]) / (2.0 * c);
+		// (v7 with the outer ring (srv 1896fe5e, 11-25): corners -1..N+1 are all real samples, a tile's N+1 row its neighbour's 1:
+		// the full Laplacian everywhere is the same from both tiles; the edge rule above is kept for old tiles without corners,
+		// whose ring is a cell mean (their four-way Laplacian was symmetric already: the means are shared))
 		return laplacian(a, k, m, c);
 	}
 
@@ -302,15 +300,11 @@ public final class DhGroundMeshBuild {
 		return v >= u ? a + u * (e - d) + v * (d - a) : a + u * (b - a) + v * (e - b);
 	}
 
-	/** Tile ct's AO at its corner (i, j), from its plain corners about it (no height: level), as its own build has it (edgeLaplacian's rule). */
+	/** Tile ct's AO at its corner (i, j), from its plain corners about it (no height: level), as its own build has it (the full Laplacian). */
 	static double cornerAo(DhGroundTile ct, int i, int j) {
 		double hc = DhGroundMeshMath.corner(ct, i, j);
 		if (Double.isNaN(hc) || hc <= ct.sea + 1e-3) return 1;
-		int n = DhGroundTile.N, c = ct.cell();
-		boolean edgeI = i == 0 || i == n, edgeJ = j == 0 || j == n;
-		if (edgeI && edgeJ) return aoOf(0);
-		if (edgeI) return aoOf((near(ct, i, j + 1, hc) + near(ct, i, j - 1, hc) - 2 * hc) / (2.0 * c));
-		if (edgeJ) return aoOf((near(ct, i + 1, j, hc) + near(ct, i - 1, j, hc) - 2 * hc) / (2.0 * c));
+		int c = ct.cell();
 		return aoOf((near(ct, i + 1, j, hc) + near(ct, i - 1, j, hc) + near(ct, i, j + 1, hc) + near(ct, i, j - 1, hc) - 4 * hc) / (4.0 * c));
 	}
 

@@ -53,7 +53,7 @@ public final class DhGroundTilesPacket {
 			if (t.corners == null) b.writeByte(0);
 			else {
 				b.writeByte(1);
-				for (int ci = 0; ci < DhGroundTile.CORNERS; ci++) for (int cj = 0; cj < DhGroundTile.CORNERS; cj++) {
+				for (int ci = -1; ci <= DhGroundTile.N + 1; ci++) for (int cj = -1; cj <= DhGroundTile.N + 1; cj++) {
 					int d = t.corner(ci, cj) - predict(t.heights, ci, cj);
 					if (d > -128 && d < 128) b.writeByte(d);
 					else {
@@ -102,9 +102,9 @@ public final class DhGroundTilesPacket {
 			short[] corners = null;
 			if (b.readUnsignedByte() == 1) {
 				corners = new short[DhGroundTile.CORNERS * DhGroundTile.CORNERS];
-				for (int ci = 0; ci < DhGroundTile.CORNERS; ci++) for (int cj = 0; cj < DhGroundTile.CORNERS; cj++) {
+				for (int ci = -1; ci <= DhGroundTile.N + 1; ci++) for (int cj = -1; cj <= DhGroundTile.N + 1; cj++) {
 					int d = b.readByte();
-					corners[ci * DhGroundTile.CORNERS + cj] = d == -128 ? b.readShort() : (short) (predict(heights, ci, cj) + d);
+					corners[(ci + 1) * DhGroundTile.CORNERS + cj + 1] = d == -128 ? b.readShort() : (short) (predict(heights, ci, cj) + d);
 				}
 			}
 			tiles[i] = new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth, corners);
@@ -115,7 +115,8 @@ public final class DhGroundTilesPacket {
 	/** The rounded mean of the cells with ground about corner (ci, cj) (0 with none): what a corner is sent as a difference from. */
 	static int predict(short[] heights, int ci, int cj) {
 		int sum = 0, n = 0;
-		for (int a = ci - 1; a <= ci; a++) for (int c = cj - 1; c <= cj; c++) {
+		// (the ring's corners -1 and N + 1: the cells within the tile's own ring, -1 to N)
+		for (int a = Math.max(-1, ci - 1); a <= Math.min(DhGroundTile.N, ci); a++) for (int c = Math.max(-1, cj - 1); c <= Math.min(DhGroundTile.N, cj); c++) {
 			short h = heights[DhGroundTile.at(a, c)];
 			if (h == DhGroundTile.NONE) continue;
 			sum += h;
