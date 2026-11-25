@@ -20,10 +20,16 @@ public final class ContinentShaping {
 	 *  there the temperature is pushed into band 1, so vanilla keeps its middle / windswept-hills choice. Margins: erosion
 	 *  0.44..0.56, weirdness &gt;= -0.02, temperature &lt;= -0.17. */
 	public static final double SAV_ERO_LO = 0.44, SAV_ERO_HI = 0.56, SAV_WEIRD = -0.02, SAV_TMAX = -0.17;
+	/** Option G: erosion cap off the landmark range (guide erosion &gt;= RANGE_GUIDE_ERO); wetlands (guide erosion above WET_FROM)
+	 *  follow the guide, with WET_KEEP of the vanilla value once at WET_FULL. */
+	public static final double ERO_CAP = 0.44, RANGE_GUIDE_ERO = 0.2, WET_FROM = 0.40, WET_FULL = 0.60, WET_KEEP = 0.04;
+	/** Card v2: erosion in the zone not below this, except where the guide itself is lower (the landmark range): erosion bands
+	 *  0..1, below -0.375, carry peaks and snowy slopes. */
+	public static final double ERO_FLOOR = -0.2;
 	/** Card 3.2: weirdness kept away from 0 (|w| &gt;= RIDGE_MIN): no vanilla river valleys inside. */
 	public static final double RIDGE_MIN = 0.2;
 	/** Card 3.2: the 3D noise is multiplied by 1 - B3D_CUT on land (0.15 left), faded in over -200..200 blocks of coast distance. */
-	public static final double B3D_CUT = 0.85, LAND_FADE = 200.0;
+	public static final double B3D_CUT = 0.85, LAND_FADE_FROM = -500.0, LAND_FADE_TO = 0.0;   // v2: was -200..200; shore spires up to y175
 	/** Card 3.2: cave entrances lifted to at least this (no mouth at the surface). */
 	public static final double ENTRANCE_SHUT = 1.5;
 	/** Climate: share of the vanilla value kept, and the temperate clamp for dry ground (card 2: -0.12..0.18). */
@@ -75,7 +81,16 @@ public final class ContinentShaping {
 		if (g == null) return ZoneFieldConstants.erosion(v, d);
 		double w = weight(d);
 		if (w <= 0) return v;
-		double t = Math.max(-1, Math.min(1, g.erosion(x, z) + ERO_KEEP * v));
+		double ge = g.erosion(x, z);
+		double t = Math.max(Math.min(ERO_FLOOR, ge), Math.min(1, ge + ERO_KEEP * v));   // v2: no slopes or peaks except the landmark range
+		// option G (designer 11-24): vanilla gives windswept biomes in the erosion band 0.45..0.55 whatever the temperature or the
+		// weirdness sign, so off the landmark range erosion stays below it (cap), except in the guide's wetlands (target ~0.62,
+		// erosion follows the guide with little noise, so the band is only the wetland's thin edge)
+		if (ge >= RANGE_GUIDE_ERO) {
+			double capped = Math.min(t, ERO_CAP);
+			double wet = ge + WET_KEEP * v * smoothstep(ERO_CAP, WET_FULL, ge);
+			t = capped + (wet - capped) * smoothstep(WET_FROM, ERO_CAP + 0.02, ge);
+		}
 		return v + (t - v) * w;
 	}
 
@@ -108,14 +123,14 @@ public final class ContinentShaping {
 	public static double base3d(double v, double d, double x, double z, ContinentGuide g) {
 		double w = g == null ? 0 : weight(d);
 		if (w <= 0) return v;
-		double k = smoothstep(-LAND_FADE, LAND_FADE, g.coast(x, z)) * w;
+		double k = smoothstep(LAND_FADE_FROM, LAND_FADE_TO, g.coast(x, z)) * w;
 		return v * (1 - B3D_CUT * k);
 	}
 
 	public static double entrances(double v, double d, double x, double z, ContinentGuide g) {
 		double w = g == null ? 0 : weight(d);
 		if (w <= 0) return v;
-		double k = smoothstep(-LAND_FADE, LAND_FADE, g.coast(x, z)) * w;
+		double k = smoothstep(LAND_FADE_FROM, LAND_FADE_TO, g.coast(x, z)) * w;
 		return v + k * Math.max(0, ENTRANCE_SHUT - v);
 	}
 
@@ -139,6 +154,15 @@ public final class ContinentShaping {
 		if (w <= 0) return v;
 		double t = VEG_KEEP * v + g.vegBias(x, z);
 		return v + (t - v) * w;
+	}
+
+	/** Card v2: the top slide (vanilla y_clamped_gradient 240..256, 1 -&gt; 0), moved up by the guide's slide on the range. */
+	public static double topSlide(double v, double d, int y, double x, double z, ContinentGuide g) {
+		if (g == null || weight(d) <= 0) return v;
+		double sh = g.slide(x, z) * weight(d);
+		if (sh <= 0) return v;
+		double t = 1.0 - (y - (240.0 + sh)) / 16.0;
+		return t < 0 ? 0 : t > 1 ? 1 : t;
 	}
 
 	/** Card 3.3: river bed = water level - (1 + round(width / 12)). */

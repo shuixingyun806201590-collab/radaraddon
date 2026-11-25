@@ -4,7 +4,7 @@
 # AT-applied official server jar, renamed to SRG with ForgeAutoRenamingTool. Usage: W=<work dir: dl/ (mapped-at.jar,
 # official2srg.tsrg) and srv/> bash build.sh
 set -e
-R=/home/user/radaraddon; T=$W/terr2mod; rm -rf $T && mkdir -p $T/src/com/yourname/radaraddon/selftest $T/out $T/jar/META-INF
+R=${R:-/home/user/radaraddon}; T=${T:-$W/terr2mod}; rm -rf $T && mkdir -p $T/src/com/yourname/radaraddon/selftest $T/out $T/jar/META-INF
 cp $R/tools/ai/terr1/realgame/RadarAddonMod.java.txt $T/src/com/yourname/radaraddon/RadarAddonMod.java
 cp $R/tools/ai/terr2/realgame/Terr2RealTest.java.txt $T/src/com/yourname/radaraddon/selftest/Terr2RealTest.java
 C=$R/src/main/java/com/yourname/radaraddon/campaign

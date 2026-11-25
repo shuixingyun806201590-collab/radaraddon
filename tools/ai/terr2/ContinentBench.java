@@ -38,6 +38,7 @@ public class ContinentBench {
 	static final LevelHeightAccessor H = LevelHeightAccessor.create(-64, 384);
 	static double[] XS, ZS;
 	static ZoneDistanceTable TABLE;
+	static NoiseRouter ROUTER;
 	static ContinentGuide GUIDE;
 
 	record Gen(NoiseBasedChunkGenerator gen, RandomState rs, BiomeSource bs) {
@@ -47,9 +48,9 @@ public class ContinentBench {
 		}
 	}
 
-	static DensityFunction rewrap(DensityFunction f, ContinentField.Role role) {
+	static DensityFunction rewrap(DensityFunction f, ContinentField.Role role, DensityFunction erosion) {
 		if (f instanceof DensityFunctions.MarkerOrMarked m) {
-			DensityFunction in = rewrap(m.wrapped(), role);
+			DensityFunction in = rewrap(m.wrapped(), role, erosion);
 			return switch (((Object) m.type()).toString()) {
 				case "FlatCache" -> DensityFunctions.flatCache(in);
 				case "Cache2D" -> DensityFunctions.cache2d(in);
@@ -59,11 +60,21 @@ public class ContinentBench {
 				default -> throw new IllegalStateException("marker " + m.type());
 			};
 		}
-		return new ContinentField(role, f);
+		return new ContinentField(role, f, java.util.Optional.ofNullable(erosion), java.util.Optional.empty());
 	}
+
+	/** The y 240..256 top slide gradient (identified by its value 0.5 at y248) wrapped in role top_slide, as the pack does. */
+	static DensityFunction wrapSlide(DensityFunction f) {
+		if (f.getClass().getSimpleName().equals("YClampedGradient") && Math.abs(f.compute(new DensityFunction.SinglePointContext(0, 248, 0)) - 0.5) < 1e-9)
+			return new ContinentField(ContinentField.Role.TOP_SLIDE, f);
+		return f;
+	}
+
+	static HolderLookup.Provider VANILLA;
 
 	static Gen gen(long seed, boolean pack) throws Exception {
 		HolderLookup.Provider P = VanillaRegistries.createLookup();
+		VANILLA = P;
 		NoiseGeneratorSettings ow = P.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
 		NoiseGeneratorSettings s = ow;
 		if (pack) {
@@ -74,13 +85,14 @@ public class ContinentBench {
 			f.setAccessible(true);
 			for (String[] b : bind) {
 				Holder.Reference<DensityFunction> h = df.getOrThrow(ResourceKey.create(Registries.DENSITY_FUNCTION, new ResourceLocation(b[0])));
-				f.set(h, rewrap(h.value(), ContinentField.Role.valueOf(b[1])));
+				ContinentField.Role role = ContinentField.Role.valueOf(b[1]);
+				f.set(h, rewrap(h.value(), role, null));
 			}
 			NoiseRouter r = ow.noiseRouter();
 			NoiseRouter r2 = new NoiseRouter(r.barrierNoise(), r.fluidLevelFloodednessNoise(), r.fluidLevelSpreadNoise(), r.lavaNoise(),
 					new ContinentField(ContinentField.Role.TEMPERATURE, r.temperature(), java.util.Optional.of(r.erosion()), java.util.Optional.of(r.ridges())), new ContinentField(ContinentField.Role.VEGETATION, r.vegetation()),
 					r.continents(), r.erosion(), r.depth(), r.ridges(), r.initialDensityWithoutJaggedness(),
-					new ContinentField(ContinentField.Role.FINAL, r.finalDensity()), r.veinToggle(), r.veinRidged(), r.veinGap());
+					new ContinentField(ContinentField.Role.FINAL, r.finalDensity().mapAll(ContinentBench::wrapSlide)), r.veinToggle(), r.veinRidged(), r.veinGap());
 			s = new NoiseGeneratorSettings(ow.noiseSettings(), ow.defaultBlock(), ow.defaultFluid(), r2, ow.surfaceRule(), ow.spawnTarget(),
 					ow.seaLevel(), ow.disableMobGeneration(), ow.aquifersEnabled(), ow.oreVeinsEnabled(), ow.useLegacyRandomSource());
 		}
@@ -108,6 +120,7 @@ public class ContinentBench {
 		XS = shape.xs(); ZS = shape.zs();
 		TABLE = ZoneDistanceTable.build(XS, ZS, (x, z) -> CampaignSingleZone.signedDistance(XS, ZS, x, z));
 		Gen V = gen(seed, false), Z = gen(seed, true);
+		ROUTER = Z.rs.router();
 		ZoneTerrain.set(TABLE);
 		File gf = new File(dir, "guide.bin");
 		if (mode.equals("cmp")) { cmp(seed, dir, a[3], Z, V); return; }
@@ -143,11 +156,38 @@ public class ContinentBench {
 				for (double[] mk : ContinentGuideBuilder.build(seed, XS, ZS).landmarks()) {
 					if (mk[0] == 0 && !f) { pw.println("fjord " + (int) mk[1] + " " + (int) mk[2]); f = true; }
 					if (mk[0] == 1 && !pa) { pw.println("pass " + (int) mk[1] + " " + (int) mk[2]); pa = true; }
+					if (mk[0] == 2) pw.println("range " + (int) mk[1] + " " + (int) mk[2]);
 				}
 			}
 			ContinentTerrain.set(g);
 		}
 		if (a.length > 4 && a[4].equals("guideonly")) return;
+		if (a.length > 4 && a[4].equals("otime")) {          // outside-zone overhead: column heights, pack vs vanilla alternating
+			Random r = new Random(17);
+			int nn = 2000, rounds = 20;
+			int[][] pts = new int[nn][];
+			for (int i = 0; i < nn; ) {
+				int x = (int) (g.x0 - 4000 + r.nextDouble() * (g.nx * g.cell + 8000)), z = (int) (g.z0 - 4000 + r.nextDouble() * (g.nz * g.cell + 8000));
+				if (TABLE.distance(x, z) > 300) pts[i++] = new int[]{x, z};
+			}
+			double[] ratio = new double[rounds];
+			long sink = 0;
+			for (int rd = 0; rd < rounds; rd++) {
+				long[] t = new long[2];
+				for (int pass = 0; pass < 2; pass++) {
+					boolean pack = (pass == 0) == (rd % 2 == 0);
+					Gen G = pack ? Z : V;
+					long tt = System.nanoTime();
+					for (int[] q : pts) sink += G.top(q[0], q[1]);
+					t[pack ? 0 : 1] = System.nanoTime() - tt;
+				}
+				ratio[rd] = (double) t[0] / t[1];
+			}
+			double[] srt = ratio.clone();
+			Arrays.sort(srt);
+			out("OTIME outside columns: pack / vanilla median x%.3f over %d rounds (rounds 0-3 warm-up included: %s) %d", srt[rounds / 2], rounds, Arrays.toString(Arrays.copyOf(ratio, 6)), sink % 2);
+			return;
+		}
 		if (a.length > 4 && a[4].equals("view")) {          // view <name> <x> <z> ...: 200 x 200 samples every 8 blocks, rendered
 			for (int k = 5; k + 2 < a.length; k += 3) {
 				int x = Integer.parseInt(a[k + 1]), z = Integer.parseInt(a[k + 2]);
@@ -196,8 +236,12 @@ public class ContinentBench {
 			ContinentTerrain.set(g); ZoneTerrain.set(TABLE);
 		}
 		auditMaps(m, mv, g);
+		dumpHeights(m, new File(dir, "heights-pack.bin")); dumpHeights(mv, new File(dir, "heights-vanilla.bin"));
+		ridgeReport(Z, g, seed, m);
+		rangeShape(Z, g, seed, m);
 		render(m, g, new File(dir, "full-pack.png"), true);
 		render(mv, g, new File(dir, "full-vanilla.png"), false);
+		if (Boolean.getBoolean("bench.mapOnly")) return;
 
 		columns(Z, g, 12000);
 		rivers(Z, g);
@@ -265,6 +309,7 @@ public class ContinentBench {
 
 	static void auditMaps(Map m, Map mv, ContinentGuide g) {
 		// window = the zone (d < 0); land = top >= 63
+		buildRangeMask(g);
 		double[] st = audit(m, g, "pack"), sv = audit(mv, g, "vanilla");
 		CHECK("max height <= y300", st[0] <= 300, "pack y" + (int) st[0] + ", vanilla y" + (int) sv[0]);
 		CHECK("steep share <= vanilla", st[1] <= sv[1], String.format("pack %.2f%%, vanilla %.2f%% of zone land pairs", st[1], sv[1]));
@@ -272,12 +317,27 @@ public class ContinentBench {
 		CHECK("snow below y80 <= vanilla", st[3] <= sv[3], String.format("pack %.2f%%, vanilla %.2f%% of zone land", st[3], sv[3]));
 		CHECK("dry ground: savanna + desert < 1%", st[4] < 1, String.format("%.2f%% of %d dry land samples", st[4], (int) st[6]));
 		CHECK("zone land: savanna + desert + badlands + jungle < 0.5%", st[7] < 0.5, String.format("pack %.2f%%, vanilla %.2f%%", st[7], sv[7]));
+		// card v2 (East European plain + one landmark range, user 11-24)
+		CHECK("v2 landmark range top y280-310", st[15] >= 280 && st[15] <= 310, "y" + (int) st[15]);
+		CHECK("v2 outside the range (+2 km): max <= y150, p90 <= y110", st[16] <= 150 && st[17] <= 110, "max y" + (int) st[16] + ", p90 y" + (int) st[17]);
+		CHECK("v2 mountain + snowcap 2.5-12%", st[9] >= 2.5 && st[9] <= 12, String.format("%.2f%% (vanilla %.2f%%)", st[9], sv[9]));
+		CHECK("v2 snowcap >= 1%", st[18] >= 1, String.format("%.2f%% (snowy peaks %d samples)", st[18], (int) st[10]));
+		CHECK("v2 >= 85% of mountain + snowcap in the range (+2 km)", st[19] >= 85, String.format("%.1f%%", st[19]));
+		CHECK("v2 plains >= 45%", st[5] >= 45, String.format("%.1f%%", st[5]));
+		CHECK("v2 steep <= vanilla / 2", st[1] <= sv[1] / 2, String.format("pack %.3f%%, vanilla %.3f%%", st[1], sv[1]));
+		CHECK("v2 north forest > south forest, south plains > north plains", st[11] > st[12] && st[14] > st[13],
+				String.format("forest N %.1f%% S %.1f%%, plains N %.1f%% S %.1f%%", st[11], st[12], st[13], st[14]));
 		CHECK("plains >= 35%", st[5] >= 35, String.format("%.1f%% of zone land (vanilla %.1f%%)", st[5], sv[5]));
 	}
 
 	/** {max height, steep %, mushroom samples, snow<80 %, dry hot %, plains %, dry samples} over the zone. */
 	static double[] audit(Map m, ContinentGuide g, String label) {
-		int hot = 0, wind = 0, swamp = 0;
+		int wetN = 0, wetLow = 0, wetEdge = 0, windOut = 0, windEdge = 0;
+		int hot = 0, wind = 0, swamp = 0, peaks = 0, mntIn = 0, mntAll = 0, snowcapN = 0, rangeMax = -64, outMax = -64;
+		List<Integer> outH = new ArrayList<>();
+		int outHigh = 0;
+		List<Integer> hs = new ArrayList<>();
+		List<int[]> ns = new ArrayList<>();   // z, class code
 		int land = 0, pairs = 0, steep = 0, mush = 0, snow = 0, dry = 0, dryHot = 0, max = -64;
 		TreeMap<String, Integer> cl = new TreeMap<>();
 		for (int i = 0; i < m.h.length; i++) {
@@ -288,8 +348,29 @@ public class ContinentBench {
 			if (m.h[i] < 63) continue;
 			land++;
 			String c = cls(m.b[i]);
-			if (m.b[i].startsWith("windswept") && !m.b[i].contains("savanna")) wind++;
+			hs.add((int) m.h[i]);
+			boolean inRange = inRange(x, z);
+			if (inRange) rangeMax = Math.max(rangeMax, m.h[i]); else {
+				if (m.h[i] > 150 && label.equals("pack") && outHigh++ < 6) out("   HIGH outside the range at %d %d y%d %s: guideEro %.2f lift %.1f coast %.0f", x, z, m.h[i], m.b[i], g.erosion(x, z), g.lift(x, z), g.coast(x, z));
+				outMax = Math.max(outMax, m.h[i]); outH.add((int) m.h[i]); }
+			if (c.equals("mountain") || c.equals("snowcap")) { mntAll++; if (inRange) mntIn++; }
+			if (c.equals("snowcap")) snowcapN++;
+			ns.add(new int[]{z, c.equals("forest") ? 1 : c.equals("plains") ? 2 : 0});
+			if (m.b[i].equals("snowy_slopes") || m.b[i].equals("frozen_peaks") || m.b[i].equals("jagged_peaks")) peaks++;
+			if (m.b[i].startsWith("windswept") && !m.b[i].contains("savanna")) {
+				if (wind++ < 8 && label.equals("pack") && ROUTER != null) {
+					var ctx = new DensityFunction.SinglePointContext(x, m.h[i], z);
+					var r = ROUTER;
+					out("   WIND %s at %d %d y%d: cont %.3f ero %.3f weird %.3f temp %.3f veg %.3f guideEro %.2f inRange %b", m.b[i], x, z, m.h[i],
+							r.continents().compute(ctx), r.erosion().compute(ctx), r.ridges().compute(ctx), r.temperature().compute(ctx), r.vegetation().compute(ctx),
+							g.erosion(x, z), inRange(x, z));
+				}
+			}
 			if (m.b[i].contains("swamp")) swamp++;
+			double ge = g.erosion(x, z);
+			if (ge > 0.56) { wetN++; if (m.h[i] < 63) wetLow++; }
+			if (ge > 0.40 && ge <= 0.56) wetEdge++;
+			if (m.b[i].startsWith("windswept") && !m.b[i].contains("savanna") && !inRange(x, z)) { windOut++; if (ge > 0.40) windEdge++; }
 			if (m.b[i].contains("savanna") || m.b[i].contains("desert") || m.b[i].contains("badlands") || m.b[i].contains("jungle")) {
 				if (hot++ < 6 && label.equals("pack")) out("   HOT %s at %d %d y%d d %.0f coast %.0f tempBias %.2f vegBias %.2f", m.b[i], x, z, m.h[i], TABLE.distance(x, z), g.coast(x, z), g.tempBias(x, z), g.vegBias(x, z));
 			}
@@ -302,9 +383,152 @@ public class ContinentBench {
 		}
 		StringBuilder sb = new StringBuilder();
 		for (var e : cl.entrySet()) sb.append(String.format(" %s %.1f%%", e.getKey(), e.getValue() * 100.0 / land));
+		out("WETLAND %s: wetland %.2f%% of zone land, edge ring %.2f%%, ground below y63 in the wetland %.1f%%; windswept off the range %.2f%% of land, of it at a wetland edge %d of %d",
+				label, wetN * 100.0 / Math.max(1, land), wetEdge * 100.0 / Math.max(1, land), wetLow * 100.0 / Math.max(1, wetN), windOut * 100.0 / Math.max(1, land), windEdge, windOut);
 		out("AUDIT %s: zone land %d samples; max y%d; classes%s; windswept hills/forest/gravelly %.1f%%, swamp %.1f%%", label, land, max, sb, wind * 100.0 / Math.max(1, land), swamp * 100.0 / Math.max(1, land));
+		Collections.sort(hs);
+		double p90 = hs.isEmpty() ? 0 : hs.get((int) (hs.size() * 0.9));
+		ns.sort(Comparator.comparingInt(q -> q[0]));
+		int half = ns.size() / 2;
+		double[] fn = new double[4];   // forest N, forest S, plains N, plains S
+		for (int k = 0; k < ns.size(); k++) { int c = ns.get(k)[1]; boolean north = k < half;
+			if (c == 1) fn[north ? 0 : 1]++; if (c == 2) fn[north ? 2 : 3]++; }
+		double hn = Math.max(1, half), hsN = Math.max(1, ns.size() - half);
+		double mnt = (cl.getOrDefault("mountain", 0) + cl.getOrDefault("snowcap", 0)) * 100.0 / Math.max(1, land);
 		return new double[]{max, steep * 100.0 / Math.max(1, pairs), mush, snow * 100.0 / Math.max(1, land), dryHot * 100.0 / Math.max(1, dry),
-				cl.getOrDefault("plains", 0) * 100.0 / Math.max(1, land), dry, hot * 100.0 / Math.max(1, land)};
+				cl.getOrDefault("plains", 0) * 100.0 / Math.max(1, land), dry, hot * 100.0 / Math.max(1, land), p90, mnt, peaks,
+				fn[0] * 100 / hn, fn[1] * 100 / hsN, fn[2] * 100 / hn, fn[3] * 100 / hsN,
+				rangeMax, outMax, outH.isEmpty() ? 0 : sortedAt(outH, 0.9), snowcapN * 100.0 / Math.max(1, land), mntAll == 0 ? 100 : mntIn * 100.0 / mntAll};
+	}
+
+	static int sortedAt(List<Integer> l, double q) {
+		List<Integer> c = new ArrayList<>(l);
+		Collections.sort(c);
+		return c.get((int) (c.size() * q));
+	}
+
+	/** v2: the landmark range with 2 km of foothills: guide cells with an erosion target below -0.3, grown by 2 km (chamfer). */
+	static boolean[] RANGE_MASK;
+	static int RMX, RMZ;
+	static double RM_X0, RM_Z0, RM_C;
+
+	static void buildRangeMask(ContinentGuide g) {
+		RM_C = g.cell; RM_X0 = g.x0; RM_Z0 = g.z0; RMX = g.nx; RMZ = g.nz;
+		int n = RMX * RMZ;
+		double[] d = new double[n];
+		for (int k = 0; k < RMZ; k++) for (int i = 0; i < RMX; i++)
+			d[k * RMX + i] = g.erosion(RM_X0 + (i + 0.5) * RM_C, RM_Z0 + (k + 0.5) * RM_C) < -0.3 ? 0 : 1e9;
+		double a = RM_C, b = RM_C * Math.sqrt(2);
+		for (int k = 0; k < RMZ; k++) for (int i = 0; i < RMX; i++) {
+			int o = k * RMX + i;
+			if (i > 0) d[o] = Math.min(d[o], d[o - 1] + a);
+			if (k > 0) { d[o] = Math.min(d[o], d[o - RMX] + a); if (i > 0) d[o] = Math.min(d[o], d[o - RMX - 1] + b); if (i < RMX - 1) d[o] = Math.min(d[o], d[o - RMX + 1] + b); }
+		}
+		for (int k = RMZ - 1; k >= 0; k--) for (int i = RMX - 1; i >= 0; i--) {
+			int o = k * RMX + i;
+			if (i < RMX - 1) d[o] = Math.min(d[o], d[o + 1] + a);
+			if (k < RMZ - 1) { d[o] = Math.min(d[o], d[o + RMX] + a); if (i < RMX - 1) d[o] = Math.min(d[o], d[o + RMX + 1] + b); if (i > 0) d[o] = Math.min(d[o], d[o + RMX - 1] + b); }
+		}
+		RANGE_MASK = new boolean[n];
+		for (int o = 0; o < n; o++) RANGE_MASK[o] = d[o] <= 2000;
+	}
+
+	static boolean inRange(double x, double z) {
+		if (RANGE_MASK == null) return false;
+		int i = (int) Math.floor((x - RM_X0) / RM_C), k = (int) Math.floor((z - RM_Z0) / RM_C);
+		return i >= 0 && k >= 0 && i < RMX && k < RMZ && RANGE_MASK[k * RMX + i];
+	}
+
+	/** Zone land heights of a map (for the histogram): int count, then shorts. */
+	static void dumpHeights(Map m, File f) throws IOException {
+		List<Short> l = new ArrayList<>();
+		for (int i = 0; i < m.h.length; i++) if (TABLE.distance(m.x(i), m.z(i)) < 0 && m.h[i] >= 63) l.add(m.h[i]);
+		try (DataOutputStream o = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(f)))) {
+			o.writeInt(l.size());
+			for (short v : l) o.writeShort(v);
+		}
+	}
+
+	/** Card v2 "the look of the landmark range": peaks along the crest, saddles, crest height spread, width ratio, snow share. */
+	static void rangeShape(Gen G, ContinentGuide g, long seed, Map m) {
+		List<double[]> crest = new ArrayList<>();
+		for (double[] mk : ContinentGuideBuilder.build(seed, XS, ZS).landmarks()) if (mk[0] == 3) crest.add(mk);
+		int n = crest.size();
+		double[] top = new double[n];
+		IntStream.range(0, n).parallel().forEach(k -> {
+			double[] c = crest.get(k);
+			int best = -64, r = 128;                                   // the crest line itself (a wide max hides the saddles)
+			for (int dx = -r; dx <= r; dx += 32) for (int dz = -r; dz <= r; dz += 32) best = Math.max(best, G.top((int) c[1] + dx, (int) c[2] + dz));
+			top[k] = best;
+		});
+		// peaks: local maxima over +-3 crest points at y260+, separated by a saddle at least 40 lower than the lower peak
+		List<Integer> peaks = new ArrayList<>();
+		for (int k = 0; k < n; k++) {
+			if (top[k] < 260) continue;
+			boolean max = true;
+			for (int j = Math.max(0, k - 3); j <= Math.min(n - 1, k + 3); j++) if (top[j] > top[k] || (top[j] == top[k] && j < k)) max = false;
+			if (max) peaks.add(k);
+		}
+		int good = peaks.isEmpty() ? 0 : 1, saddleMin = 999;
+		for (int q = 1; q < peaks.size(); q++) {
+			int a = peaks.get(q - 1), b = peaks.get(q);
+			double sad = 1e9;
+			for (int j = a; j <= b; j++) sad = Math.min(sad, top[j]);
+			double drop = Math.min(top[a], top[b]) - sad;
+			saddleMin = (int) Math.min(saddleMin, drop);
+			if (drop >= 40) good++;
+		}
+		double mean = 0, var = 0;
+		for (double t : top) mean += t / n;
+		for (double t : top) var += (t - mean) * (t - mean) / n;
+		// width across the crest: guide erosion below -0.3 (the mountain core), measured perpendicular to the crest
+		double wmax = 0, wmin = 1e9;
+		for (int k = 1; k + 1 < n; k++) {
+			double[] a = crest.get(k - 1), b = crest.get(k + 1), c = crest.get(k);
+			double ex = b[1] - a[1], ez = b[2] - a[2], l = Math.hypot(ex, ez), px = -ez / l, pz = ex / l;
+			int w = 0;
+			for (int side = -1; side <= 1; side += 2)
+				for (int d = 0; d < 6000; d += 32) { if (g.erosion(c[1] + side * px * d, c[2] + side * pz * d) >= -0.3) break; w += 32; }
+			if (w > 0) { wmax = Math.max(wmax, w); wmin = Math.min(wmin, w); }
+		}
+		int core = 0, snow = 0;
+		for (int i = 0; i < m.h.length; i++) {
+			if (g.erosion(m.x(i), m.z(i)) >= -0.3 || m.h[i] < 63) continue;
+			core++;
+			if (m.b[i].equals("snowy_slopes") || m.b[i].equals("frozen_peaks") || m.b[i].equals("jagged_peaks")) snow++;
+		}
+		StringBuilder prof = new StringBuilder();
+		for (int k = 0; k < n; k += 2) prof.append((int) top[k]).append(' ');
+		out("RANGE crest profile (every ~%d blocks): %s", n > 1 ? (int) Math.hypot(crest.get(1)[1] - crest.get(0)[1], crest.get(1)[2] - crest.get(0)[2]) * 2 : 0, prof);
+		CHECK("range: >= 3 peaks over y260 with saddles >= 40 lower", good >= 3, peaks.size() + " peaks over y260, " + good + " counted; smallest saddle drop " + saddleMin);
+		CHECK("range: crest height std >= 20", Math.sqrt(var) >= 20, String.format("%.1f", Math.sqrt(var)));
+		CHECK("range: width max / min >= 1.6", wmin < 1e9 && wmax / wmin >= 1.6, String.format("%.0f / %.0f = %.2f", wmax, wmin, wmax / wmin));
+		CHECK("range: snowy peaks <= half of the range area", snow * 2 <= core, String.format("%.1f%% of %d range samples", snow * 100.0 / Math.max(1, core), core));
+	}
+
+	/** v2: the watershed ridge (landmarks kind 1 and the belt) against the plains: median top on the crest vs zone land median. */
+	static void ridgeReport(Gen G, ContinentGuide g, long seed, Map m) {
+		List<Integer> land = new ArrayList<>();
+		for (int i = 0; i < m.h.length; i++) if (TABLE.distance(m.x(i), m.z(i)) < -1000 && m.h[i] >= 63) land.add((int) m.h[i]);
+		Collections.sort(land);
+		StringBuilder sb = new StringBuilder();
+		for (double[] mk : ContinentGuideBuilder.build(seed, XS, ZS).landmarks()) {
+			if (mk[0] != 1) continue;
+			List<Integer> t = new ArrayList<>();
+			for (int dx = -200; dx <= 200; dx += 40) for (int dz = -200; dz <= 200; dz += 40) t.add(G.top((int) mk[1] + dx, (int) mk[2] + dz));
+			Collections.sort(t);
+			sb.append(String.format(" crest at %.0f %.0f: median y%d max y%d;", mk[1], mk[2], t.get(t.size() / 2), t.get(t.size() - 1)));
+		}
+		// the crest itself: guide erosion at the ridge value and lift near the ridge's full lift (tableland and range excluded)
+		List<Integer> crestH = new ArrayList<>();
+		for (int i = 0; i < m.h.length; i++) {
+			double ge = g.erosion(m.x(i), m.z(i)), lf = g.lift(m.x(i), m.z(i));
+			if (Math.abs(ge - ContinentGuideBuilder.HILL_ERO) < 0.06 && lf >= 0.85 * ContinentGuideBuilder.HILL_LIFT && lf <= ContinentGuideBuilder.HILL_LIFT + 3 && m.h[i] >= 63)
+				crestH.add((int) m.h[i]);
+		}
+		Collections.sort(crestH);
+		int lm = land.isEmpty() ? 0 : land.get(land.size() / 2), cm = crestH.isEmpty() ? 0 : crestH.get(crestH.size() / 2);
+		out("RIDGE zone land median y%d; ridge crest samples %d, median y%d (+%d);%s", lm, crestH.size(), cm, cm - lm, sb);
 	}
 
 	// ------------------------------------------------------------ 3D check
