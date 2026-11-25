@@ -35,3 +35,6 @@
 
 ## 4. OPT-1 candidate (2026-11-26)
 - 用户要求开始实施。P0 landing：默认启用候选 pacing（JVM -Dradar.farmesh.opt.noLandingPacer=true 精确恢复原调度路径）。高度细档切换或估算水平速度从 >=40 降低至少25% 标记2s过渡；过渡时慢帧或明显帧时尖峰触发 0.25–1ms 软预算。旧稳态慢机吞吐预算保留。三类上传压力时轮转、至少一类有机会；颜色结果入口每调用最多64，未消费结果保留。未改变 LOD 请求/覆盖规则、纹理槽、协议、距离或视觉。单次 GL 上传、纹理 flush、优先队列全量重排、fill/原版 chunk 等仍可能超预算；需监测延迟与积压，不能声称解决卡顿。status 加 pressured frames。新增纯 Java 真实源码测试工具，待执行。
+
+## 5. OPT-2 candidate — current-frame scene depth guard
+- Existing sceneFresh is cleared on end/release but not unconditionally at render-tick start. If AFTER_LEVEL consumption is skipped, earlier evidence can remain marked fresh. Reset on RenderTick START (not AFTER_SKY, which may be dispatched by another pass); invalidate before copy, reject invalid dimensions/depth/target, record FBO and level identity, reject changed dimensions/FBO/level before begin. No new texture or synchronous readback. Diagnostic stale scene skips in status. A/B -Dradar.farmesh.opt.noFrameGuard=true. Guard applies only to shader pack after-path, not proven to fix VS-GHOST. Failed frame deliberately leaves pack image intact, must verify no normal-frame misses or flashing on target hardware. No game compile/run yet.

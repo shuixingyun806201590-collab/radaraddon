@@ -71,6 +71,13 @@ public final class DhGroundMeshAfterPack {
 	private static boolean primed;
 	static long primes;
 	private static boolean broken, sceneFresh;
+	private static final boolean FRAME_GUARD=!Boolean.getBoolean("radar.farmesh.opt.noFrameGuard");
+	private static int capturedFbo=-1;
+	private static Object capturedLevel;
+	static long staleSceneSkips;
+	static void frameStart() {
+		if(FRAME_GUARD) { sceneFresh=false; capturedFbo=-1; capturedLevel=null; }
+	}
 	/** What the last frame used for "is it sky": "scene+DH", or "scene only (why)". */
 	static String depthWay = "-";
 	// These planes belong to the pack's DH depth returned by getDepthTex(),
@@ -235,6 +242,10 @@ public final class DhGroundMeshAfterPack {
 	// ---- 1. AFTER_WEATHER: the scene's depth kept
 	static void keepDepth() {
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+		if(FRAME_GUARD) {
+			sceneFresh=false;
+			if(main.width<=0 || main.height<=0 || main.frameBufferId<=0 || main.getDepthTextureId()<=0) return;
+		}
 		int read = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING), active = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
 		GL13.glActiveTexture(GL13.GL_TEXTURE0);
 		int tex0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
@@ -249,6 +260,8 @@ public final class DhGroundMeshAfterPack {
 			}
 			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
 			GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, sceneW, sceneH);
+			capturedFbo=main.frameBufferId;
+			capturedLevel=Minecraft.getInstance().level;
 			sceneFresh = true;
 			copies++;
 		} finally {
@@ -273,8 +286,12 @@ public final class DhGroundMeshAfterPack {
 	 * draw state set. False: nothing to draw into (end() is not called, the state is already put back).
 	 */
 	static boolean begin() {
-		if (broken || !sceneFresh) return false;
+		if (broken) return false;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+		if (!sceneFresh || FRAME_GUARD && (capturedFbo!=main.frameBufferId || capturedLevel!=Minecraft.getInstance().level || sceneW!=main.width || sceneH!=main.height)) {
+			if(FRAME_GUARD) { staleSceneSkips++; sceneFresh=false; }
+			return false;
+		}
 		STATE.save();
 		if (fbo == 0 || main.width != w || main.height != h) {
 			w = main.width;
@@ -666,6 +683,7 @@ public final class DhGroundMeshAfterPack {
 		fbo = colourTex = meshDepthTex = sceneCopy = picCopy = program = vao = query = 0;
 		w = h = sceneW = sceneH = picW = picH = 0;
 		sceneFresh = false;
+		capturedFbo=-1; capturedLevel=null;
 		released++;
 	}
 
