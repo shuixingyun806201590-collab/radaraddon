@@ -259,6 +259,11 @@ public final class DhGroundMesh {
 			DhGroundFrameClock.sub(DhGroundFrameClock.ASK, System.nanoTime() - a0);
 		}
 		groundlessCheck(now);
+		// (tiles coloured but nothing has taken them in for 5 s: the render stage that does it not reached; said once a minute)
+		if (!COLOURED.isEmpty() && now - colourCallAt > 5_000_000_000L && now - stallSaidAt > 60_000_000_000L) {
+			stallSaidAt = now;
+			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: {} tiles coloured and waiting, none taken in for {} s (frames {}, shader pack {}, after-pack frames {}, shadow-pass skips {}, composite {})", COLOURED.size(), (now - colourCallAt) / 1_000_000_000L, frames, shaderPack(), DhGroundMeshAfterPack.frames, DhGroundMeshAfterPack.shadowSkips, DhGroundComposite.status());
+		}
 	}
 
 	private static void rings(Vec3 cam) {
@@ -427,7 +432,11 @@ public final class DhGroundMesh {
 	 * One tile's worked-out colours into its tier's texture, then had (the old accept()'s order: its colours first, so a tier
 	 * filled in between never finds it without its block). False: nothing to do now.
 	 */
+	/** When colourOne last ran (the only way tiles count as come); the client tick logs a stall (server session 11-25). */
+	private static long colourCallAt = System.nanoTime(), stallSaidAt;
+
 	private static boolean colourOne() {
+		colourCallAt = System.nanoTime();
 		Object[] r;
 		while ((r = COLOURED.peek()) != null) {
 			DhGroundTile t = (DhGroundTile) r[0];
@@ -780,7 +789,8 @@ public final class DhGroundMesh {
 		// compared with their geometry, which does not bend: on composite frames the curve starts only past that reach (curveFrom),
 		// the horizon's dip worked out for that shape (dipFor; with no offset exactly the old value). Legacy frames as before)
 		boolean compNow = !afterPack && DhGroundComposite.decide(true, true) == DhGroundComposite.NONE;
-		double curveFrom = compNow && bend > 0 ? curveFrom(e.getPartialTick()) : 0;
+		boolean packPrime = afterPack && DhGroundConfig.meshComposite() && DhGroundComposite.primeReady();
+		double curveFrom = (compNow || packPrime) && bend > 0 ? curveFrom(e.getPartialTick()) : 0;
 		shader.safeGetUniform("FarCurveFrom").set((float) curveFrom);
 		DhGroundMeshClouds.curveFrom = curveFrom;
 		double dipNow = dipFor(overSea, bend, planet, curveFrom);
@@ -829,6 +839,12 @@ public final class DhGroundMesh {
 			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
 			RenderSystem.setShaderTexture(2, wasTex2);
 			return;
+		}
+		// (0.1.6.9, the mesh under a shader pack: the same per-pixel decision as without one, into our frame buffer's depth; with
+		// meshComposite only, the old sky-pixels-only way otherwise)
+		if (packPrime && DhGroundMeshAfterPack.prime(near, far, camView, DhGroundMeshDh.ready(e.getPartialTick()), DhGroundMeshDh.near, DhGroundMeshDh.far)) {
+			shader.clear();
+			VertexBuffer.unbind();
 		}
 		RenderSystem.enableDepthTest();
 		RenderSystem.depthMask(true);
