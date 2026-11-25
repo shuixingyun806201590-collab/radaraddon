@@ -110,6 +110,7 @@ public final class DhGroundMeshBuild {
 		}
 		int[] q = sc.quad;
 		boolean adaptive = DhGroundMeshSplit.on(t);
+		boolean crownPossible = DhGroundCanopy.possible(t,morph == null ? null : morph.was(),band);
 		for (int i = 0; i < n; i++) {
 			for (int j = 0; j < n; j++) {
 				int a = (i + 1) * m + j + 1, b = a + m, d = a + 1, e = a + m + 1;
@@ -132,7 +133,7 @@ public final class DhGroundMeshBuild {
 				if (adaptive) {
 					int packed = DhGroundMeshSplit.cell(t, i, j, tiles);
 					if (packed != 0) {
-						int got = adaptiveCell(bb, t, sc, was, morph, i, j, packed, xa, xb, za, zb, ua, ub, va, vb, la, lb, ld, le, flat, band, oy, s, oldCell, tiles);
+						int got = adaptiveCell(bb, t, sc, was, morph, i, j, packed, xa, xb, za, zb, ua, ub, va, vb, la, lb, ld, le, flat, band, oy, s, oldCell, tiles, crownPossible);
 						if (got > 0) {
 							verts += got;
 							cells++;
@@ -166,7 +167,7 @@ public final class DhGroundMeshBuild {
 					for (int qq : TWO) emit(bb, sc, qq, flat, band);
 					verts += 6;
 				}
-				if (DhGroundCanopy.ENABLED && (DhGroundCanopy.has(t) || DhGroundCanopy.has(morph == null ? null : morph.was()) || band != null)) {
+				if (crownPossible) {
 					// The canopy is a separate fan over the exact bare surface.
 					// When ground uses two triangles the fan center lies on its diagonal.
 					if (!fanNew && !fanOld) {
@@ -372,14 +373,17 @@ public final class DhGroundMeshBuild {
 	 */
 	private static int adaptiveCell(BufferBuilder bb, DhGroundTile t, DhGroundMeshScratch sc, DhGroundMeshScratch was, DhGroundMeshMorph morph, int i, int j, int packed,
 		float xa, float xb, float za, float zb, float ua, float ub, float va, float vb, int la, int lb, int ld, int le, boolean flat, DhGroundMeshBand band, double oy, double s, boolean oldCell,
-		java.util.function.LongFunction<DhGroundTile> tiles) {
+		java.util.function.LongFunction<DhGroundTile> tiles, boolean crownPossible) {
 		DhGroundTile old = oldCell ? morph.was() : null;
 		boolean split = DhGroundMeshSplit.split(packed);
 		int mask = DhGroundMeshSplit.mask(packed), subNew = DhGroundMeshSplit.subFans(packed), subOld = 0;
 		if (old != null && split && old.fine != null) for (int k = 0; k < 4; k++) if (DhGroundMeshSplit.subFan(old, old.fine, i, j, k)) subOld |= 1 << k;
 		int subs = subNew | subOld;
 		boolean fanNew = DhGroundMeshMath.fan(t, i, j), fanOld = old != null && DhGroundMeshMath.fan(old, i, j);
-		int[] tr = com.yourname.radaraddon.dhground.DhGroundSplit.triangles(split, mask, split || fanNew || fanOld, subs);
+		// A center-only tree sample still needs a vertex. place() keeps the
+		// extra vertex on the original diagonal when the ground itself is flat.
+		boolean crownCenter = crownPossible && (DhGroundCanopy.middle(t,i,j)>0 || DhGroundCanopy.middle(old,i,j)>0);
+		int[] tr = com.yourname.radaraddon.dhground.DhGroundSplit.triangles(split, mask, split || fanNew || fanOld || crownCenter, subs);
 		double[] pl = sc.pl, plWas = sc.plWas, plW = sc.plW, plDh = sc.plDh;
 		// (the places the template uses, each worked out once; a place with no ground sends the cell back to the v7 path)
 		java.util.Arrays.fill(plW, Double.NaN);
@@ -414,7 +418,7 @@ public final class DhGroundMeshBuild {
 		}
 		// Adaptive templates must use their exact ground vertices, not the
 		// unsplit fan. The lift field is evaluated at these same coordinates.
-		if (DhGroundCanopy.ENABLED && (DhGroundCanopy.has(t) || DhGroundCanopy.has(morph == null ? null : morph.was()) || band != null)) {
+		if (crownPossible) {
 			double[] lift=sc.crownFine, prior=sc.crownFineOld;
 			for(int k=0;k<tr.length;k+=2) {
 				int u=tr[k],v=tr[k+1],at=u*5+v;
