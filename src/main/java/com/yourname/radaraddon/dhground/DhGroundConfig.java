@@ -14,7 +14,7 @@ public final class DhGroundConfig {
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD, CONFIG_VERSION;
 	private static final ForgeConfigSpec.ConfigValue<String> MESH_WITH_SHADERS, MESH_SHADER_CLOUDS;
 	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_FINAL_DENSITY_COAST, MESH_TRUTH_HEIGHTS, MESH_ADAPTIVE, MESH_DH_DATA, MESH_SHADER_WEATHER_TONE, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4, MESH_CLIMATE_LERP, MESH_CLIMATE_CHECK, MESH_CORNER_CURVE, MESH_ART_LIGHT, MESH_DH_COVER, MESH_COMPOSITE, MESH_ART_AO, MESH_WATER_OPTICS, MESH_PUT_QUOTA, MESH_BATCH_UPLOAD;
-	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION, MESH_SHADER_CONTRAST, MESH_SHADER_WARMTH, MESH_SHADER_SUN, MESH_SHADER_SKY, MESH_SHADER_FLOOR;
+	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION, MESH_SHADER_CONTRAST, MESH_SHADER_WARMTH, MESH_SHADER_SUN, MESH_SHADER_SKY, MESH_SHADER_FLOOR, MESH_SHADER_HAZE;
 	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM, MESH_FADE_SECONDS;
 
 	static {
@@ -75,6 +75,7 @@ public final class DhGroundConfig {
 		MESH_CLOUDS = b.comment("FAR-MESH ⑩: a far cloud layer of our own past vanilla's clouds out to the mesh's edge (a made-up pattern, drifting, gone into the haze far off). Vanilla's clouds untouched. On by default from 0.1.6.9 (user 11-25), not yet verified in a full game. Only with meshArt, without a shader pack.").define("meshClouds", true);
 		MESH_CLOUD_Y = b.comment("FAR-MESH ⑩: the far cloud layer's height (vanilla's clouds are at 192).").defineInRange("meshCloudY", 192, 0, 2000);
 		MESH_SHADER_WEATHER_TONE = b.comment("FAR-MESH with a shader pack (0.1.6.9): the mesh's brightness and saturation brought to the pack's terrain by the hour and the weather (measured against BSL 8.4.02.2: more saturation in the sunset's glow, brighter at night and in rain, less saturation in rain). false: meshShaderBrightness / meshShaderSaturation alone.").define("meshShaderWeatherTone", true);
+		MESH_SHADER_HAZE = b.comment("FAR-MESH with a shader pack (0.1.6.9): how far at the most the mesh goes into the pack's own haze by distance (the curve of BSL's distance fog; 0 none, 1 as the pack's terrain would: nearly all haze past 4 km). Needs meshShaderClouds = blend and meshShaderWeatherTone.").defineInRange("meshShaderHaze", 0.8, 0.0, 1.0);
 		MESH_SHADER_DIAG = b.comment("FAR-MESH with a shader pack, after: every 4 s read the picture back and log what the mesh covers and which depths are far (bench evidence; stalls the GPU). Off by default.").define("meshShaderDiag", false);
 		MESH_SHADER_BRIGHTNESS = b.comment("FAR-MESH with a shader pack, after: the mesh's brightness times this (the pack's tone mapping is not applied to it).").defineInRange("meshShaderBrightness", 1.0, 0.2, 3.0);
 		MESH_SHADER_SUN = b.comment("FAR-MESH with a shader pack, after: how strong the sun's light on the mesh is (at noon).").defineInRange("meshShaderSun", 0.62, 0.0, 2.0);
@@ -163,6 +164,14 @@ public final class DhGroundConfig {
 
 	public static int meshPlanetKm() {
 		return of(MESH_PLANET_KM, 300);
+	}
+
+	public static double meshShaderHaze() {
+		try {
+			return MESH_SHADER_HAZE.get();
+		} catch (IllegalStateException e) {
+			return 0.8;
+		}
 	}
 
 	public static boolean meshShaderWeatherTone() {
