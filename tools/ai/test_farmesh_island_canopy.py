@@ -53,12 +53,45 @@ public final class IslandCanopyProbe {
         m.putAll(DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(64,0,70,X,DhGroundTruthApply.L0)),m::get,1));
         check(!DhGroundMeshTruthLay.same(old,m.get(a.key())) && m.get(a.key()).cornerCanopy[k(8,0)]==DhGroundTile.NONE,"L0 clears stale crown even with same ground");
         m.putAll(DhGroundTruthApply.apply(List.of(col),m::get,1));
-        check(m.get(a.key()).cornerFrom[k(8,0)]==DhGroundTruthApply.L0 && m.get(a.key()).cornerCanopy[k(8,0)]==DhGroundTile.NONE,"L1 cannot replace L0");
+        check(m.get(a.key()).cornerFrom[k(8,0)]==DhGroundTruthApply.L0 && m.get(a.key()).corner(8,0)==70 && m.get(a.key()).cornerCanopy[k(8,0)]==90,"L1 can attach matched evidence without replacing L0 ground");
+        m.putAll(DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(64,0,70,X,DhGroundTruthApply.L0,DhGroundTruthApply.CROWN_PRESENT_UNKNOWN)),m::get,1));
+        check(m.get(a.key()).cornerCanopy[k(8,0)]==90,"L0 foliage flag preserves matched crown");
+        m.putAll(DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(64,0,70,X,DhGroundTruthApply.L0,X)),m::get,1));
+        m.putAll(DhGroundTruthApply.apply(List.of(col),m::get,1));
+        check(m.get(a.key()).cornerCanopy[k(8,0)]==DhGroundTile.NO_CROWN,"confirmed treeless L0 vetoes stale DH foliage");
         old=m.get(a.key());
         m.putAll(DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(64,0,70,75,DhGroundTruthApply.L0)),m::get,1));
         check(!DhGroundMeshTruthLay.same(old,m.get(a.key())) && m.get(a.key()).cornerWater[k(8,0)]==75,"water-only correction retained");
         m.putAll(DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(4,4,70,X,DhGroundTruthApply.L1,90)),m::get,1));
         check(m.get(a.key()).heightCanopy[DhGroundTile.at(0,0)]==90,"cell middle carries canopy");
+        DhGroundTile f=m.get(a.key());
+        check(DhGroundCanopy.middle(f,0,0)==20 && DhGroundCanopy.at(f,0.5,0.5)==20,"center-only crown is not lost on flat ground");
+        check(DhGroundCanopy.at(f,0,0)==0,"unknown crown is not invented at a corner");
+        check(DhGroundCanopy.coverage(f,0.5,0.5)==1 && DhGroundCanopy.coverage(f,0,0)==0,"known versus unknown evidence separated");
+        Map<Long,DhGroundTile> g=new HashMap<>();
+        DhGroundTile fine=tile(0,0,0), right=tile(0,1,0), coarse=tile(1,0,0);
+        for(DhGroundTile v:List.of(fine,right,coarse))g.put(v.key(),v);
+        List<DhGroundTruthApply.Column> forest=new ArrayList<>();
+        for(int x=0;x<=128;x+=4) for(int z=0;z<=128;z+=4)
+            forest.add(new DhGroundTruthApply.Column(x,z,70,X,DhGroundTruthApply.L1,92));
+        g.putAll(DhGroundTruthApply.apply(forest,g::get,1));
+        fine=g.get(fine.key());right=g.get(right.key());coarse=g.get(coarse.key());
+        check(DhGroundCanopy.actual(fine) && DhGroundCanopy.at(fine,2.25,3.75)==22,"constant forest height preserved across triangles");
+        for(int j=0;j<=32;j++) {
+            double z=j/4.0;
+            check(DhGroundCanopy.at(fine,8,z)==DhGroundCanopy.at(right,0,z),"shared crown edge "+j);
+        }
+        DhGroundMeshBand band=new DhGroundMeshBand(0,64,0,64,16,Map.of(coarse.key(),coarse),false,false);
+        DhGroundTile unknown=tile(0,0,0);
+        check(DhGroundCanopy.blended(unknown,band,2,2,0)==22,"unknown fine evidence inherits measured coarse crown");
+        DhGroundTile noTree=DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(16,16,70,X,DhGroundTruthApply.L1,X)),k->k==unknown.key()?unknown:null,0).get(unknown.key());
+        check(DhGroundCanopy.blended(noTree,band,2,2,0)==0,"confirmed no-crown does not inherit forest");
+        check(DhGroundCanopy.blended(noTree,band,2,2,1)==22,"coarse field authoritative at full band weight");
+        check(DhGroundCanopy.encode(0)==0 && DhGroundCanopy.encode(64)==255 && DhGroundCanopy.encode(22)==88,"quarter-block encoding fits unsigned byte");
+        check(DhGroundCanopy.markedDelta(-99999)==12000 && DhGroundCanopy.markedDelta(99999)==28000,"crown marker is disjoint from bare signed-short delta");
+        check(DhGroundCanopy.markedDelta(3.25)-DhGroundCanopy.MARKER==13,"bare morph delta remains exact");
+        check(DhGroundCanopy.at(fine,-1,0)==0,"outside tile lookup rejected");
+        check(!DhGroundCanopy.actual(noTree),"known treeless tile avoids overlay work");
         System.out.println("PASS total "+count);
     }
 }
@@ -68,7 +101,7 @@ def main():
         d = Path(d)
         test = d / "IslandCanopyProbe.java"
         test.write_text(JAVA, encoding="utf-8")
-        sources = [PKG / p for p in ("DhGroundSurfaceRule.java", "DhGroundTile.java", "DhGroundTruthApply.java", "client/DhGroundL1.java", "client/DhGroundMeshTruthLay.java")]
+        sources = [PKG / p for p in ("DhGroundSurfaceRule.java", "DhGroundTile.java", "DhGroundTruthApply.java", "client/DhGroundL1.java", "client/DhGroundMeshTruthLay.java", "client/DhGroundCanopy.java")]
         subprocess.run(["javac", "-encoding", "UTF-8", "-proc:none", "-sourcepath", str(SRC), "-d", str(d)] + [str(p) for p in sources] + [str(test)], check=True)
         subprocess.run(["java", "-cp", str(d), "com.yourname.radaraddon.dhground.client.IslandCanopyProbe"], check=True)
 if __name__ == "__main__":
