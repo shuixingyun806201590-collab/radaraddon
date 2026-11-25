@@ -1,0 +1,7 @@
+rows on/off 90 90 | rows with glError != 0: 0
+== AFTER_LEVEL/last samples on/off 3 3 | varies within a state: -
+   on/off differences: none
+   on  sample: beq=32774 bfunc=770/771/1/0 blend=false clip=0 cmask=1111 cull=true dfunc=515 dmask=false drawFb=2 dtest=true err=0x0 gsmDtest=? prog=0 rdiscard=false readFb=2 scissor=false tex=0:0:0:0:0:0:0:0 unit=0 vao=0 vp=0:0:1280:720
+== next AFTER_SKY/first samples on/off 3 3 | varies within a state: -
+   on/off differences: none
+   on  sample: beq=32774 bfunc=770/771/1/0 blend=false clip=0 cmask=1111 cull=true dfunc=515 dmask=true drawFb=2 dtest=true err=0x0 gsmDtest=? prog=321 rdiscard=false readFb=2 scissor=false tex=86:0:0:0:0:0:0:0 unit=0 vao=7 vp=0:0:1280:720
