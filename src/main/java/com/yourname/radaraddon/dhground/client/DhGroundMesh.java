@@ -997,7 +997,7 @@ public final class DhGroundMesh {
 			DhGroundComposite.bind(!water);
 			// (water owner mask, debug: W's code from the main depth now against G's kept one, before W's prime)
 			if (water) DhGroundComposite.ownerPass(1, sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far);
-			DhGroundComposite.prime(sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), vp.m00(), vp.m11(), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far, compNear, compFar, COMP_UP.x, COMP_UP.y, COMP_UP.z);
+			DhGroundComposite.prime(sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), vp.m00(), vp.m11(), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far, compNear, compFar, COMP_UP.x, COMP_UP.y, COMP_UP.z, water);
 			if (!water) DhGroundComposite.ownerPass(0, sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far);
 			if (DhGroundComposite.ownerTexture() != 0) shader.setSampler("FarOwner", DhGroundComposite.ownerTexture());
 			// (the prime's program and textures were bound past the game's caches: those told to bind afresh)
@@ -1602,6 +1602,11 @@ public final class DhGroundMesh {
 					c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH composite bias max(" + DhGroundComposite.biasFloor + ", " + DhGroundComposite.biasRel + " x distance)"), false);
 					return 1;
 				}))))
+				.then(Commands.literal("waterclear").then(Commands.argument("blocks", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 16)).executes(c -> {
+					DhGroundComposite.waterClear = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "blocks");
+					c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH composite: the mesh's water kept only " + DhGroundComposite.waterClear + " blocks or more over the scene"), false);
+					return 1;
+				})))
 				.then(Commands.literal("owner").then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> {
 					DhGroundComposite.owner = com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "on");
 					c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH composite water owner mask " + (DhGroundComposite.owner ? "on (overlay: magenta vanilla water, no vanilla sea bed; green with one; yellow DH in front. Sampler FarOwner: bit 0 vanilla translucent, bit 1 DH, bit 2 vanilla empty at G)" : "off")), false);
@@ -1610,7 +1615,7 @@ public final class DhGroundMesh {
 				.then(Commands.literal("topbias").then(Commands.argument("floor", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 64)).then(Commands.argument("rel", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 0.1)).executes(c -> {
 					DhGroundComposite.topFloor = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "floor");
 					DhGroundComposite.topRel = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "rel");
-					c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH composite top-face bias max(" + DhGroundComposite.topFloor + ", " + DhGroundComposite.topRel + " x distance)"), false);
+					c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH composite top faces: the mesh kept only " + DhGroundComposite.topFloor + " blocks over them (vertically) and " + DhGroundComposite.topRel + " x distance nearer"), false);
 					return 1;
 				})))))
 			.then(Commands.literal("resetstats").executes(c -> {

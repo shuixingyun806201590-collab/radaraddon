@@ -9,11 +9,12 @@
 // own planes (vanilla: this frame's projection; Distant Horizons: its near / far).
 //
 // FarScene: x, y vanilla's near and far planes; z, w Distant Horizons' (z 0: no DH depth this frame).
-// FarBias:  x the floor (blocks), y relative to the distance (0.002 = 0.2 %); z, w the same for a scene fragment on a level top
-//           face (top-face bias, off while z is 0). The mesh is kept only where it lies nearer than the scene by more than this.
+// FarBias:  x the floor (blocks), y relative to the distance (0.002 = 0.2 %); for a scene fragment on a level top face (off
+//           while z is 0) also z the height the mesh must stand over it (blocks, vertical), w relative to the distance.
+//           The mesh is kept only where it lies nearer than the scene by more than this.
 // FarProj:  x, y the scene projection's [0][0] and [1][1] (eye position from depth, for the top-face test); z, w the mesh
 //           projection's near and far (the depth written).
-// FarUp:    the world's up in eye space.
+// FarUp:    xyz the world's up in eye space; w the height the mesh must stand over any scene fragment (0 off; the water pass).
 
 float farLinear(float d, float n, float f) {
     return 2.0 * n * f / ((f + n) - (2.0 * d - 1.0) * (f - n));
@@ -84,11 +85,19 @@ bool farTopFace(sampler2D mc, sampler2D dh, ivec2 p, float z, vec4 scene, vec4 p
 
 // the nearest eye distance the mesh may be kept at, at p: the scene's less the bias (by the scene's distance: the mesh's own
 // differs from it by under the bias, so b(sceneZ) and b(meshZ) differ by under 0.2 % of 0.2 %); 1e30: no scene, all kept
-float farLimitZ(sampler2D mc, sampler2D dh, ivec2 p, vec4 scene, vec4 bias, vec4 proj, vec3 up) {
+float farLimitZ(sampler2D mc, sampler2D dh, ivec2 p, vec4 scene, vec4 bias, vec4 proj, vec4 up) {
     float sn;
     float sz = farSceneZN(mc, dh, p, scene, sn);
     if (sz >= 1e29) return 1e30;
-    float b = max(bias.x, bias.y * sz) + farQuant(sz, sn);
-    if (bias.z > 0.0 && farTopFace(mc, dh, p, sz, scene, proj, up)) b = max(b, max(bias.z, bias.w * sz) + farQuant(sz, sn));
+    float q = farQuant(sz, sn);
+    float b = max(bias.x, bias.y * sz) + q;
+    // vertical clearance (server session 11-25: the mesh's water face lies 0.05 over the sea, vanilla's water surface some 0.11
+    // under it; the mesh's ground coplanar with vanilla's top faces at its samples): between two near level surfaces a height
+    // gap h is h / down in eye depth (down: the ray's fall per unit of eye depth), unbounded at grazing angles where a
+    // distance bias is not. up.w: for every pixel (the water pass: the mesh's water is a level plane); bias.z: top faces only
+    vec3 r = farEyePos(p, vec2(textureSize(mc, 0)), 1.0, proj);
+    float down = -dot(r, up.xyz);
+    if (up.w > 0.0) b = max(b, (down > 1e-4 ? up.w / down : 1e30) + q);
+    if (bias.z > 0.0 && farTopFace(mc, dh, p, sz, scene, proj, up.xyz)) b = max(b, max(down > 1e-4 ? bias.z / down : 1e30, bias.w * sz) + q);
     return sz - b;
 }
