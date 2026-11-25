@@ -43,7 +43,7 @@ public final class FmFm22 {
 	static final String[] KINDS = {"lowflat", "desert", "river", "ridge"};
 	static final String[] WAYS = {"rough", "coast", "final", "base"};
 	static final int[] WAY_IDS = {DhGroundMaker.HEIGHTS_ROUGH, DhGroundMaker.HEIGHTS_COAST, DhGroundMaker.HEIGHTS_FINAL, DhGroundMaker.HEIGHTS_BASE};
-	static final int R = 256, TOP_TIER = 5;
+	static final int R = 256, TOP_TIER = 5, DUMP_MARGIN = 64;
 
 	static void say(String s) {
 		System.out.println(s);
@@ -136,6 +136,26 @@ public final class FmFm22 {
 		for (int[] reg : regions) {
 			int x0 = reg[0], z0 = reg[1];
 			String kind = KINDS[reg[2]];
+			// (grid study, 11-25: the full chunks' ground (groundTop) of the region and a DUMP_MARGIN band round it, to a file for
+			// tools/ai/farmesh_flow/gridstudy.py; little-endian: int R, int margin, int sea, then shorts x-major)
+			String dump = System.getProperty("fmb.dump");
+			if (dump != null) {
+				int M = DUMP_MARGIN, W = R + 2 * M;
+				java.nio.ByteBuffer buf = java.nio.ByteBuffer.allocate(12 + 2 * W * W).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+				buf.putInt(R).putInt(M).putInt(sea);
+				for (int a = 0; a < W; a++) for (int b = 0; b < W; b++) {
+					int x = x0 - M + a, z = z0 - M + b;
+					buf.putShort((short) groundTop(level.getChunkSource().getChunk(x >> 4, z >> 4, ChunkStatus.FULL, true), x, z, level));
+				}
+				try {
+					java.nio.file.Files.createDirectories(java.nio.file.Path.of(dump));
+					java.nio.file.Files.write(java.nio.file.Path.of(dump, kind + "_" + x0 + "_" + z0 + ".bin"), buf.array());
+				} catch (java.io.IOException ex) {
+					throw new java.io.UncheckedIOException(ex);
+				}
+				say(String.format(Locale.ROOT, "FMB FM22 dumped %s %d %d", kind, x0, z0));
+				if (Boolean.getBoolean("fmb.dumpOnly")) continue;
+			}
 			// truth: chunks generated to NOISE
 			int[] truth = new int[R * R];
 			for (int cx = x0 >> 4; cx < (x0 + R) >> 4; cx++) for (int cz = z0 >> 4; cz < (z0 + R) >> 4; cz++) {
@@ -344,6 +364,18 @@ public final class FmFm22 {
 			real[a * R + b] = groundTop(level.getChunkSource().getChunk(x >> 4, z >> 4, ChunkStatus.FULL, true), x, z, level);
 		}
 		DhGroundTruthHeights.Store store = new DhGroundTruthHeights.Store();
+		// (FM2-1b disk, -Dfmb.l0disk: the columns read also kept on disk; afterwards a store with nothing in memory overlays the
+		// same tiles from disk only, which must come out the same bits)
+		java.nio.file.Path diskDir = null;
+		if (Boolean.getBoolean("fmb.l0disk")) {
+			try {
+				diskDir = Files.createTempDirectory("fmb-truthdisk");
+			} catch (java.io.IOException ex) {
+				throw new java.io.UncheckedIOException(ex);
+			}
+			store.disk = new DhGroundTruthDisk(diskDir, 42L, 1L << 30, FmFm22::say);
+		}
+		List<long[]> laidTiles = new ArrayList<>();
 		java.util.LinkedHashSet<Long> changed = new java.util.LinkedHashSet<>();
 		long nanos = 0, cols = 0;
 		for (int t = 0; t <= 2; t++) {
@@ -358,6 +390,7 @@ public final class FmFm22 {
 				nanos += System.nanoTime() - c0;
 				cols += DhGroundTruthHeights.read - r0;
 				DhGroundTile plain = maker.make(t, tx, tz, true), laid = DhGroundTruthHeights.overlay(store, plain);
+				laidTiles.add(new long[] {key});
 				for (int i = 0; i <= DhGroundTile.N; i++) for (int j = 0; j <= DhGroundTile.N; j++) {
 					DhGroundTruthHeights.Kept k = store.get(tx * size + i * cell, tz * size + j * cell);
 					if (k == null || k.ground() == DhGroundSurfaceRule.NO_WATER) continue;
@@ -392,6 +425,39 @@ public final class FmFm22 {
 		say(String.format(Locale.ROOT, "FMB FM22 L0 %s: samples read against the full chunks' ground: same %d, different %d", kind, readSame, readOff));
 		readSame = readOff = readOffSaid = 0;
 		say(String.format(Locale.ROOT, "FMB FM22 L0 %s: %d columns read, %.1f us a column (server thread, no budget here)", kind, cols, cols == 0 ? 0 : nanos / 1e3 / cols));
+		if (store.disk != null) {
+			try {
+				// (what the disk could not take while its regions loaded, handed again until all is taken)
+				for (int q = 0; q < 100 && !store.unsaved.isEmpty(); q++) {
+					store.disk.settle();
+					store.flush();
+				}
+				int unsaved = store.unsaved.size();
+				store.disk.close();
+				DhGroundTruthHeights.Store again = new DhGroundTruthHeights.Store();
+				again.disk = new DhGroundTruthDisk(diskDir, 42L, 1L << 30, FmFm22::say);
+				// (first pass asks the regions in; the second overlays)
+				for (long[] k : laidTiles) DhGroundTruthHeights.overlay(again, maker.make(DhGroundTile.keyTier(k[0]), DhGroundTile.keyX(k[0]), DhGroundTile.keyZ(k[0]), true));
+				again.disk.settle();
+				again.columns.clear();
+				int same = 0, differ = 0;
+				for (long[] k : laidTiles) {
+					DhGroundTile plain = maker.make(DhGroundTile.keyTier(k[0]), DhGroundTile.keyX(k[0]), DhGroundTile.keyZ(k[0]), true);
+					DhGroundTile a = DhGroundTruthHeights.overlay(store, plain), b = DhGroundTruthHeights.overlay(again, plain);
+					boolean eq = java.util.Arrays.equals(a.corners, b.corners) && java.util.Arrays.equals(a.heights, b.heights);
+					if (eq) same++;
+					else differ++;
+				}
+				long bytes;
+				try (var st = Files.list(diskDir)) {
+					bytes = st.mapToLong(q -> q.toFile().length()).sum();
+				}
+				say(String.format(Locale.ROOT, "FMB FM22 L0 %s disk: %d tiles from disk alone the same as from memory, %d differ; unsaved %d; %s; %d bytes on disk", kind, same, differ, unsaved, again.disk.status(), bytes));
+				again.disk.close();
+			} catch (Exception ex) {
+				throw new RuntimeException(ex);
+			}
+		}
 	}
 
 	static int readSame, readOff, readOffSaid;
