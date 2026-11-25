@@ -1,0 +1,13 @@
+[25Nov2026 04:10:44.137] [Render thread/ERROR] [Embeddium-MixinTaintDetector/]: Mod mixin into Embeddium internals detected. This instance is now tainted. The Embeddium team does not provide any guarantee of support for issues encountered while such mods are installed.
+[25Nov2026 04:11:13.242] [Render thread/INFO] [radaraddon/]: [CREW] TAOV crew bridge installed (NPC tool on crew seats, boarding goal on TAOV crew)
+[25Nov2026 04:12:49.628] [Server thread/INFO] [radaraddon/]: [ChunkSendSpread] chunksending is installed and paces chunk sending itself: chunks to fast players are left to it
+[25Nov2026 04:14:35.942] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] MPHASE ii start
+[25Nov2026 04:19:53.217] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] MPHASE i start
+[25Nov2026 04:19:57.884] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 4666ms or 93 ticks behind
+[25Nov2026 04:20:50.805] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 3186ms or 63 ticks behind
+[25Nov2026 04:21:35.444] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 2826ms or 56 ticks behind
+[25Nov2026 04:21:56.263] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 3645ms or 72 ticks behind
+[25Nov2026 04:22:19.598] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 2679ms or 53 ticks behind
+[25Nov2026 04:24:21.728] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 107159ms or 2143 ticks behind
+[25Nov2026 04:25:09.988] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] MPHASE stop
+[25Nov2026 04:25:18.687] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 6968ms or 139 ticks behind

@@ -1,0 +1,22 @@
+[25Nov2026 04:14:01.718] [Render thread/mponent/]: [System] [CHAT] Overall: Mean tick time: 5.772 ms. Mean TPS: 20.000
+[25Nov2026 04:14:17.514] [Render thread/mponent/]: [System] [CHAT] [VsAhead] terrain ahead on (ships from 24 m/s, 4.0 s ahead); riders do not wait on (from 30 m/s): 0 reads answered without waiting, 0 fast players now; requests from other threads out now 0, reads not answered by place because of them 0
+[25Nov2026 04:14:35.942] [Render thread/mponent/]: [System] [CHAT] MPHASE ii start
+[25Nov2026 04:15:36.167] [Render thread/mponent/]: [System] [CHAT] Overall: Mean tick time: 10.513 ms. Mean TPS: 20.000
+[25Nov2026 04:15:52.663] [Render thread/mponent/]: [System] [CHAT] [VsAhead] terrain ahead on (ships from 24 m/s, 4.0 s ahead); riders do not wait on (from 30 m/s): 0 reads answered without waiting, 1 fast players now; requests from other threads out now 0, reads not answered by place because of them 0
+[25Nov2026 04:16:50.942] [Render thread/mponent/]: [System] [CHAT] Overall: Mean tick time: 13.501 ms. Mean TPS: 20.000
+[25Nov2026 04:17:07.541] [Render thread/mponent/]: [System] [CHAT] [VsAhead] terrain ahead on (ships from 24 m/s, 4.0 s ahead); riders do not wait on (from 30 m/s): 0 reads answered without waiting, 1 fast players now; requests from other threads out now 0, reads not answered by place because of them 0
+[25Nov2026 04:18:06.088] [Render thread/mponent/]: [System] [CHAT] Overall: Mean tick time: 10.103 ms. Mean TPS: 20.000
+[25Nov2026 04:18:22.181] [Render thread/mponent/]: [System] [CHAT] [VsAhead] terrain ahead on (ships from 24 m/s, 4.0 s ahead); riders do not wait on (from 30 m/s): 0 reads answered without waiting, 1 fast players now; requests from other threads out now 0, reads not answered by place because of them 0
+[25Nov2026 04:19:20.685] [Render thread/mponent/]: [System] [CHAT] Overall: Mean tick time: 9.796 ms. Mean TPS: 20.000
+[25Nov2026 04:19:37.212] [Render thread/mponent/]: [System] [CHAT] [VsAhead] terrain ahead on (ships from 24 m/s, 4.0 s ahead); riders do not wait on (from 30 m/s): 0 reads answered without waiting, 1 fast players now; requests from other threads out now 0, reads not answered by place because of them 0
+[25Nov2026 04:19:53.217] [Render thread/mponent/]: [System] [CHAT] MPHASE i start
+[25Nov2026 04:20:53.965] [Render thread/mponent/]: [System] [CHAT] Overall: Mean tick time: 42.561 ms. Mean TPS: 20.000
+[25Nov2026 04:21:10.462] [Render thread/mponent/]: [System] [CHAT] [VsAhead] terrain ahead on (ships from 24 m/s, 4.0 s ahead); riders do not wait on (from 30 m/s): 58870 reads answered without waiting, 1 fast players now; requests from other threads out now 0, reads not answered by place because of them 0
+[25Nov2026 04:22:09.144] [Render thread/mponent/]: [System] [CHAT] Overall: Mean tick time: 38.900 ms. Mean TPS: 20.000
+[25Nov2026 04:22:29.909] [Render thread/mponent/]: [System] [CHAT] [VsAhead] terrain ahead on (ships from 24 m/s, 4.0 s ahead); riders do not wait on (from 30 m/s): 115797 reads answered without waiting, 1 fast players now; requests from other threads out now 0, reads not answered by place because of them 0
+[25Nov2026 04:24:08.367] [Render thread/mponent/]: [System] [CHAT] Overall: Mean tick time: 1040.141 ms. Mean TPS: 0.961
+[25Nov2026 04:24:08.368] [Render thread/mponent/]: [System] [CHAT] [VsAhead] terrain ahead on (ships from 24 m/s, 4.0 s ahead); riders do not wait on (from 30 m/s): 116290 reads answered without waiting, 0 fast players now; requests from other threads out now 0, reads not answered by place because of them 0
+[25Nov2026 04:24:38.973] [Render thread/mponent/]: [System] [CHAT] Overall: Mean tick time: 10.643 ms. Mean TPS: 20.000
+[25Nov2026 04:24:55.647] [Render thread/mponent/]: [System] [CHAT] [VsAhead] terrain ahead on (ships from 24 m/s, 4.0 s ahead); riders do not wait on (from 30 m/s): 149848 reads answered without waiting, 1 fast players now; requests from other threads out now 0, reads not answered by place because of them 0
+[25Nov2026 04:25:09.988] [Render thread/mponent/]: [System] [CHAT] MPHASE stop
+[25Nov2026 04:25:23.374] [Render thread/mponent/]: [System] [CHAT] [VsAhead] terrain ahead on (ships from 24 m/s, 4.0 s ahead); riders do not wait on (from 30 m/s): 162263 reads answered without waiting, 0 fast players now; requests from other threads out now 0, reads not answered by place because of them 0
