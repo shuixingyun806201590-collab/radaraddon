@@ -534,6 +534,9 @@ public final class DhGroundMaker {
 	/** The bench (FM2-1b (b)): column (x, z) by the final density's scan from `seed` (no rough search), uncached. */
 	int groundSeeded(int x, int z, int seed) {
 		if (finalCached == null || seed == DhGroundTile.NONE) return groundFresh(x, z);
+		// (the rough density still solid where the scan would start: the ground is higher than the seed (a ravine's floor at both
+		// ends of an edge, the land between): the full search's answer; bench seeded3 11-25)
+		if (density.compute(new DensityFunction.SinglePointContext(x, Math.min(maxY - 1, seed + SCAN_FROM), z)) > 0) return groundFresh(x, z);
 		int r = scan(finalCached, x, z, seed);
 		// (far from its seed: a different surface (a river's bed by its bank, a ledge): the full search's answer)
 		return Math.abs(r - seed) > SEED_GUARD ? groundFresh(x, z) : r;
