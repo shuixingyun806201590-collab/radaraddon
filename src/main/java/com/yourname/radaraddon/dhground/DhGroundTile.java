@@ -61,6 +61,8 @@ public final class DhGroundTile {
 	 */
 	public final byte[] cornerFrom, heightFrom;
 	public final short[] cornerWater;
+	/** Client-only measured L1 crown tops (inclusive block y), NONE where unavailable. Not terrain or water and never serialized. */
+	public final short[] cornerCanopy, heightCanopy;
 	/** FM2-1b adaptive cells (11-25; meshAdaptive, tier 0): split flags and the samples they need (DhGroundFine); null: none. */
 	public final DhGroundFine fine;
 	public static final short NO_WATER = Short.MIN_VALUE;
@@ -93,6 +95,14 @@ public final class DhGroundTile {
 	}
 
 	public DhGroundTile(int tier, int tx, int tz, short sea, short floor, short[] heights, short[] biomes, short[] palette, byte[] colours, int[] truth, short[] corners, byte[] cornerFrom, byte[] heightFrom, short[] cornerWater, DhGroundFine fine) {
+		this(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth, corners, cornerFrom, heightFrom, cornerWater, fine, null, null);
+	}
+
+	public DhGroundTile(int tier, int tx, int tz, short sea, short floor, short[] heights, short[] biomes, short[] palette, byte[] colours, int[] truth, short[] corners, byte[] cornerFrom, byte[] heightFrom, short[] cornerWater, DhGroundFine fine, short[] cornerCanopy, short[] heightCanopy) {
+		if (cornerCanopy != null && (corners == null || cornerCanopy.length != corners.length) || heightCanopy != null && heightCanopy.length != LATTICE * LATTICE)
+			throw new IllegalArgumentException("rough ground canopy samples");
+		this.cornerCanopy = cornerCanopy;
+		this.heightCanopy = heightCanopy;
 		if (fine != null && corners == null) throw new IllegalArgumentException("rough ground fine samples without corners");
 		this.fine = fine;
 		if (cornerFrom != null && (corners == null || cornerFrom.length != corners.length) || heightFrom != null && heightFrom.length != LATTICE * LATTICE || cornerWater != null && (corners == null || cornerWater.length != corners.length))
@@ -121,22 +131,28 @@ public final class DhGroundTile {
 
 	/** This tile with `truth` (the same arrays otherwise: tiles are not changed once made). */
 	public DhGroundTile withTruth(int[] truth) {
-		return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth, corners, cornerFrom, heightFrom, cornerWater, fine);
+		return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth, corners, cornerFrom, heightFrom, cornerWater, fine, cornerCanopy, heightCanopy);
 	}
 
 	/** This tile with its samples (and their sources and water) replaced (DhGroundTruthApply). */
 	public DhGroundTile withSamples(short[] heights, short[] corners, byte[] heightFrom, byte[] cornerFrom, short[] cornerWater) {
-		return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth, corners, cornerFrom, heightFrom, cornerWater, fine);
+		// Callers replacing ground without crown evidence must not leave stale
+		// canopy attached to a changed sample. TruthApply uses the overload.
+		return withSamples(heights, corners, heightFrom, cornerFrom, cornerWater, null, null);
+	}
+
+	public DhGroundTile withSamples(short[] heights, short[] corners, byte[] heightFrom, byte[] cornerFrom, short[] cornerWater, short[] cornerCanopy, short[] heightCanopy) {
+		return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth, corners, cornerFrom, heightFrom, cornerWater, fine, cornerCanopy, heightCanopy);
 	}
 
 	/** This tile with corner samples (CORNERS x CORNERS); without corners, no fine samples either. */
 	public DhGroundTile withCorners(short[] corners) {
-		return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth, corners, cornerFrom, heightFrom, cornerWater, corners == null ? null : fine);
+		return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth, corners, cornerFrom, heightFrom, cornerWater, corners == null ? null : fine, corners == this.corners ? cornerCanopy : null, heightCanopy);
 	}
 
 	/** This tile with fine samples (DhGroundFine; null: none). */
 	public DhGroundTile withFine(DhGroundFine fine) {
-		return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth, corners, cornerFrom, heightFrom, cornerWater, fine);
+		return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth, corners, cornerFrom, heightFrom, cornerWater, fine, cornerCanopy, heightCanopy);
 	}
 
 	/** Corner (i, j)'s sample, i and j -1 to N + 1 (NONE: no ground). Only with corners. */
