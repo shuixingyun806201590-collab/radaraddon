@@ -34,6 +34,15 @@ public final class MeshPix {
 			Field wf = c.getDeclaredField("depthWay");
 			wf.setAccessible(true);
 			String way = String.valueOf(wf.get(null));
+			String meshDh = "?";
+			try {
+				Class<?> mc = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundMeshDh");
+				Field df = mc.getDeclaredField("depthTex");
+				df.setAccessible(true);
+				meshDh = String.valueOf(df.getInt(null));
+			} catch (Throwable t) {
+				meshDh = "n/a (" + t.getClass().getSimpleName() + ")";
+			}
 			int active = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
 			GL13.glActiveTexture(GL13.GL_TEXTURE0);
 			int tex0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
@@ -67,7 +76,7 @@ public final class MeshPix {
 			int ww = net.minecraft.client.Minecraft.getInstance().getWindow().getWidth();
 			int wh = net.minecraft.client.Minecraft.getInstance().getWindow().getHeight();
 			StringBuilder s = new StringBuilder();
-			s.append(String.format("stage %s window %dx%d mesh %dx%d scene %dx%d dh tex %d %dx%d depthWay '%s'", stage, ww, wh, w, h, sw, sh, dh, dw, dhh, way));
+			s.append(String.format("stage %s window %dx%d mesh %dx%d scene %dx%d dh tex %d %dx%d DhGroundMeshDh.depthTex %s depthWay '%s'", stage, ww, wh, w, h, sw, sh, dh, dw, dhh, meshDh, way));
 			for (int[] p : points) {
 				s.append(String.format(" | pt %d,%d:", p[0], p[1]));
 				if (col != null) {
