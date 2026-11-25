@@ -1,0 +1,3 @@
+package net.minecraftforge.common;
+import net.minecraft.tags.TagKey; import net.minecraft.world.level.biome.Biome;
+public class Tags { public static class Biomes { public static final TagKey<Biome> IS_DESERT=new TagKey<>(),IS_PEAK=new TagKey<>(); } }

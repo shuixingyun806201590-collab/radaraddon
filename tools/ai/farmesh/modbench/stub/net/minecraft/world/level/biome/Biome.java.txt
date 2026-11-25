@@ -1,0 +1,3 @@
+package net.minecraft.world.level.biome;
+public class Biome { public int water=0x3F76E4, grass=0x79C05A, foliage=0x59AE30; public float temp=0.8f;
+ public int getWaterColor(){return water;} public float getBaseTemperature(){return temp;} public int getFoliageColor(){return foliage;} public int getGrassColor(double x,double z){return grass;} }

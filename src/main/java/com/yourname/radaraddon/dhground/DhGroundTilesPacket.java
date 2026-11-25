@@ -17,6 +17,8 @@ public final class DhGroundTilesPacket {
 	}
 
 	public static void encode(DhGroundTilesPacket m, FriendlyByteBuf b) {
+		// (v7: the layout's number first: a later layout is skipped, never read as this one)
+		b.writeByte(DhGroundNetwork.FORMAT);
 		b.writeInt(m.world);
 		int n = Math.min(MOST, m.tiles.length);
 		b.writeByte(n);
@@ -64,6 +66,10 @@ public final class DhGroundTilesPacket {
 	}
 
 	public static DhGroundTilesPacket decode(FriendlyByteBuf b) {
+		if (!DhGroundNetwork.sameFormat(b.readUnsignedByte(), "tiles")) {
+			b.skipBytes(b.readableBytes());
+			return new DhGroundTilesPacket(0, new DhGroundTile[0]);
+		}
 		int world = b.readInt(), n = b.readUnsignedByte();
 		if (n > MOST) throw new IllegalArgumentException("rough ground tiles sent " + n);
 		DhGroundTile[] tiles = new DhGroundTile[n];

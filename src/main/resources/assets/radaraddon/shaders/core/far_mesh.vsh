@@ -21,6 +21,8 @@ uniform float FarCurve;
 // meshArt cloud shadows (Fable 11-24 E): the camera's place plus the clouds' drift, wrapped (x, z), see far_mesh.fsh
 uniform vec4 FarCloud;
 out vec2 worldXZ;
+// (the place against the camera, x and z: the cover pass's loaded square)
+out vec2 relXZ;
 out vec4 vertexColor;
 out vec2 texCoord0;
 out float vertexDistance;
@@ -47,6 +49,7 @@ void main() {
     upV = mat3(ModelViewMat) * vec3(0.0, 1.0, 0.0);
     viewPos = view.xyz;
     worldXZ = rel.xz + FarCloud.xy;
+    relXZ = rel.xz;
     vertexColor = Color;
     texCoord0 = UV0;
 }

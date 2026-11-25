@@ -16,6 +16,23 @@ public final class DhGroundNetwork {
 	private DhGroundNetwork() {
 	}
 
+	/**
+	 * v7 on: each packet starts with its layout's number (AIRC 11-25: room for a later version to connect, skip what it cannot
+	 * read and say so, instead of Forge turning the connection away). Today another channel version is still turned away.
+	 */
+	public static final int FORMAT = 7;
+	private static volatile boolean saidFormat;
+
+	/** Is `format` this layout? Else said once in the log, and the packet is skipped. */
+	static boolean sameFormat(int format, String what) {
+		if (format == FORMAT) return true;
+		if (!saidFormat) {
+			saidFormat = true;
+			com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[DhGround] the other side sends far ground {} in layout {}, this side reads {}: radaraddon differs between server and client; far ground skipped (both need the same radaraddon jar)", what, format, FORMAT);
+		}
+		return false;
+	}
+
 	public static void init() {
 		CHANNEL.registerMessage(0, DhGroundAskPacket.class, DhGroundAskPacket::encode, DhGroundAskPacket::decode, DhGroundAskPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
 		CHANNEL.registerMessage(1, DhGroundTilesPacket.class, DhGroundTilesPacket::encode, DhGroundTilesPacket::decode, DhGroundTilesPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));

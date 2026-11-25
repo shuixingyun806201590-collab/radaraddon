@@ -13,7 +13,7 @@ public final class DhGroundConfig {
 	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS, MESH_PLANET_KM, MESH_CLOUD_Y, MESH_DISK_MB;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD, CONFIG_VERSION;
 	private static final ForgeConfigSpec.ConfigValue<String> MESH_WITH_SHADERS, MESH_SHADER_CLOUDS;
-	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_FINAL_DENSITY_COAST, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4, MESH_CLIMATE_LERP, MESH_CLIMATE_CHECK, MESH_CORNER_CURVE;
+	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_FINAL_DENSITY_COAST, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4, MESH_CLIMATE_LERP, MESH_CLIMATE_CHECK, MESH_CORNER_CURVE, MESH_ART_LIGHT, MESH_DH_COVER;
 	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION, MESH_SHADER_CONTRAST, MESH_SHADER_WARMTH, MESH_SHADER_SUN, MESH_SHADER_SKY, MESH_SHADER_FLOOR;
 	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM, MESH_FADE_SECONDS;
 
@@ -24,10 +24,10 @@ public final class DhGroundConfig {
 		VERIFY_COLUMN_CACHE = b.comment("Proof mode (Fable 11-23): every height worked out twice, with and without the column cache, and compared (/radar_dhground counts columns and tiles that differ; any at all and the cache goes). Slower; off by default.").define("verifyColumnCache", false);
 		PREFETCH_AHEAD = b.comment("FAR-MESH: for a fast player whose client draws the mesh, the tiles about where it will be 2 and 4 s on (its finest three tiers) are made while the tile threads are idle, before it asks; nothing more is sent. Off by default: on the container bench (one CPU shared by server and client) it made tiles 30% slower and nothing nearer sharper (round 9); to be tried on a machine with cores to spare.").define("prefetchAhead", false);
 		PER_SECOND = b.comment("Tiles (8 x 8 cells of any tier, about 350 bytes) worked out and sent to one player in a second at the most.").defineInRange("tilesPerSecond", 200, 4, 400);
-		CONFIG_VERSION = b.comment("Which defaults this file was last brought up to (user 11-24: a file from before kept threads 2 and tilesPerSecond 60, the far mesh starved). Under 2: threads 2 becomes 0 (by the machine) and tilesPerSecond 60 or 100 becomes 200, once, then 2. A value you set yourself otherwise is kept.").defineInRange("configVersion", 0, 0, 1000);
+		CONFIG_VERSION = b.comment("Which defaults this file was last brought up to (user 11-24: a file from before kept threads 2 and tilesPerSecond 60, the far mesh starved). Under 2: threads 2 becomes 0 (by the machine) and tilesPerSecond 60 or 100 becomes 200; under 3 (11-25): meshFinalDensity false becomes true; once each, then 3. A value you set yourself otherwise is kept.").defineInRange("configVersion", 0, 0, 1000);
 		THREADS = b.comment("Threads that work them out; 0 = by the machine (Fable 11-24): a quarter of its cores, at least 2, at most 8. While the server's ticks run long (over 45 ms on average) half of them wait, back when under 35.").defineInRange("threads", 0, 0, 8);
 		MESH_TRUTH = b.comment("FAR-MESH (Fable 11-24): where the mesh's tiles lie over loaded chunks, their colours are the world's own tops (map colours: snow, ice, stone, sand, what players built; woods by their leaves), read on the server thread within 0.5 ms a tick, never loading a chunk; a tile that gains them is sent again (at most 8 a second a player). Kept while the server runs (bounded): after a restart, or far off, the rules' colours.").define("meshTruth", false);
-		MESH_FINAL_DENSITY = b.comment("FAR-MESH (11-24 height profile: the ground 4-6 blocks low, 13 on coarse points, snowy shores under the sea): the heights from the generator's final density (as chunks are made; slower): looked down from 40 over its rough first guess (the final density has caves: not halved). Off until the bench has the tile time.").define("meshFinalDensity", false);
+		MESH_FINAL_DENSITY = b.comment("FAR-MESH (11-24 height profile: the ground 4-6 blocks low, 13 on coarse points, snowy shores under the sea): the heights from the generator's final density (as chunks are made; slower): looked down from 40 over its rough first guess (the final density has caves: not halved). On since 11-25 (v7 corner sampling, FM2-2 bench: a tile 12.0 ms against 11.5 with the coast band only, t0 mesh height p95 on ridges 8.9 against 20.8, river valleys 2.4 against 10.3); off: the coast band (meshFinalDensityCoast) or the rough guess.").define("meshFinalDensity", true);
 		MESH_FINAL_DENSITY_COAST = b.comment("FAR-MESH (11-24: low flat islands sank under the sea with the rough guess): the final density looked down from over the rough guess only where that guess is within 24 blocks of the sea (shores, low islands, shallow sea), the rough guess elsewhere. Of no effect while meshFinalDensity is on (that does every column). Bench 11-24 (seed 12345, 40 shore tiles): shore land drawn as sea 43% -> 5%, the shore's shift median 5.8 -> 1.4 blocks, p95 64 -> 7.6 (the same as meshFinalDensity); CPU a tile on a 120 m/s flight +2.3 ms (meshFinalDensity +3.5).").define("meshFinalDensityCoast", true);
 		MESH_SHARED_CLIMATE = b.comment("FAR-MESH (Fable 11-24, a biome ask 135 us): the biome asks' climate functions share one column cache (continents, erosion, ridges worked out once a column for all six, as vanilla's chunk making does). Off: the generator's sampler as is. Off by default: the bench (11-24) saw no gain (18.1 against 17.4 us an ask).").define("meshSharedClimate", false);
 		MESH_BIOME_LATTICE4 = b.comment("FAR-MESH comparison only (Fable 11-24: a coarser biome edge is a lower setting): biomes asked every fourth sample first. Off.").define("meshBiomeLattice4", false);
@@ -62,6 +62,8 @@ public final class DhGroundConfig {
 		MESH_FADE_SECONDS = b.comment("FAR-MESH (user 11-24: coarse then fine must not be seen): a tile just come grows from the coarser surface and colour into its own over this many seconds (0: at once).").defineInRange("meshFadeSeconds", 1.0, 0.0, 5.0);
 		MESH_ART_SKY = b.comment("FAR-MESH meshArt (Fable 11-24 r6): a light grade over the whole sky, drawn over the vanilla sky (which is untouched): bluer-green, less saturated, paler low down, a little deeper overhead; weaker at sunrise / sunset (the glow kept). Only with meshArt, in the overworld, without a shader pack.").define("meshArtSky", true);
 		MESH_ART_CLOUD_SHADOWS = b.comment("FAR-MESH meshArt (Fable 11-24 E): soft shadows of clouds, 2-4 km, drifting slowly, on the far ground (a made-up pattern, not the sky's clouds); none in rain. Only with meshArt, without a shader pack.").define("meshArtCloudShadows", true);
+		MESH_DH_COVER = b.comment("FAR-MESH with Distant Horizons (Fable 11-24 (2)): after the solid blocks the mesh drawn again where DH's sections show their walls under our ground (DH's own depth compared), so those walls are covered; DH's terrain over ours and vanilla's blocks are left as they are. Only while DH draws with a depth texture.").define("meshDhCover", true);
+		MESH_ART_LIGHT = b.comment("FAR-MESH meshArt (Fable 11-24 item 2, not yet seen in a game): the land lit by the frame's own sun or moon and the sky's light (dark at night, warm low sun), not a sun fixed in the south-east.").define("meshArtLight", false);
 		MESH_CLOUDS = b.comment("FAR-MESH ⑩: a far cloud layer of our own past vanilla's clouds out to the mesh's edge (a made-up pattern, drifting, gone into the haze far off). Vanilla's clouds untouched. Off by default until tried. Only with meshArt, without a shader pack.").define("meshClouds", false);
 		MESH_CLOUD_Y = b.comment("FAR-MESH ⑩: the far cloud layer's height (vanilla's clouds are at 192).").defineInRange("meshCloudY", 192, 0, 2000);
 		MESH_SHADER_DIAG = b.comment("FAR-MESH with a shader pack, after: every 4 s read the picture back and log what the mesh covers and which depths are far (bench evidence; stalls the GPU). Off by default.").define("meshShaderDiag", false);
@@ -175,6 +177,33 @@ public final class DhGroundConfig {
 		return on(MESH_ART, true);
 	}
 
+	/** Every value of this config, one "path = value" a line (the self-check's; no paths or names in them). */
+	public static String dump() {
+		StringBuilder b = new StringBuilder();
+		try {
+			dump(SPEC.getValues(), "", b);
+		} catch (RuntimeException e) {
+			b.append("(not to be read: ").append(e).append(')');
+		}
+		return b.toString().trim();
+	}
+
+	private static void dump(com.electronwill.nightconfig.core.UnmodifiableConfig c, String at, StringBuilder b) {
+		for (com.electronwill.nightconfig.core.UnmodifiableConfig.Entry e : c.entrySet()) {
+			Object v = e.getValue();
+			if (v instanceof com.electronwill.nightconfig.core.UnmodifiableConfig sub) dump(sub, at + e.getKey() + ".", b);
+			else if (v instanceof ForgeConfigSpec.ConfigValue<?> cv) b.append(at).append(e.getKey()).append(" = ").append(cv.get()).append('\n');
+		}
+	}
+
+	public static boolean meshDhCover() {
+		return on(MESH_DH_COVER, true);
+	}
+
+	public static boolean meshArtLight() {
+		return on(MESH_ART_LIGHT, false);
+	}
+
 	public static boolean meshClouds() {
 		return on(MESH_CLOUDS, false);
 	}
@@ -220,7 +249,7 @@ public final class DhGroundConfig {
 	}
 
 	public static boolean meshFinalDensity() {
-		return on(MESH_FINAL_DENSITY, false);
+		return on(MESH_FINAL_DENSITY, true);
 	}
 
 	public static boolean meshFinalDensityCoast() {
@@ -376,7 +405,7 @@ public final class DhGroundConfig {
 	}
 
 	/** The defaults this file is brought up to (CONFIG_VERSION). */
-	public static final int CONFIG_NOW = 2;
+	public static final int CONFIG_NOW = 3;
 
 	/**
 	 * Once, on the server, a file from before CONFIG_NOW brought up: threads 2 (the old default) to 0, tilesPerSecond 60 or 100
@@ -386,14 +415,19 @@ public final class DhGroundConfig {
 		try {
 			if (CONFIG_VERSION.get() >= CONFIG_NOW) return "";
 			StringBuilder done = new StringBuilder();
-			if (THREADS.get() == 2) {
+			if (CONFIG_VERSION.get() < 2 && THREADS.get() == 2) {
 				THREADS.set(0);
 				done.append(" threads 2 -> 0 (by the machine)");
 			}
 			int per = PER_SECOND.get();
-			if (per == 60 || per == 100) {
+			if (CONFIG_VERSION.get() < 2 && (per == 60 || per == 100)) {
 				PER_SECOND.set(200);
 				done.append(" tilesPerSecond ").append(per).append(" -> 200");
+			}
+			// (3, 11-25: meshFinalDensity's default became true; a file from before has the old default false written in it)
+			if (CONFIG_VERSION.get() < 3 && !MESH_FINAL_DENSITY.get()) {
+				MESH_FINAL_DENSITY.set(true);
+				done.append(" meshFinalDensity false -> true (the heights from the generator's final density)");
 			}
 			CONFIG_VERSION.set(CONFIG_NOW);
 			SPEC.save();

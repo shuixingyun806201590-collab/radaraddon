@@ -1,0 +1,14 @@
+package com.mojang.blaze3d.vertex;
+/** Bench stand-in: writes the same bytes the real one does (position 12, uv 8, colour 4, normal 4 (3+pad), uv2 4 = 32). */
+public class BufferBuilder { java.nio.ByteBuffer b; int n; public BufferBuilder(int cap){b=java.nio.ByteBuffer.allocateDirect(cap*4);}
+ public void begin(Object mode,Object fmt){b.clear();n=0;}
+ void grow(){ if(b.remaining()<64){ java.nio.ByteBuffer nb=java.nio.ByteBuffer.allocateDirect(b.capacity()*2); b.flip(); nb.put(b); b=nb; } }
+ public BufferBuilder vertex(float x,float y,float z){grow();b.putFloat(x).putFloat(y).putFloat(z);return this;}
+ public BufferBuilder uv(float u,float v){b.putFloat(u).putFloat(v);return this;}
+ public BufferBuilder color(int r,int g,int bl,int a){b.put((byte)r).put((byte)g).put((byte)bl).put((byte)a);return this;}
+ public BufferBuilder normal(float x,float y,float z){b.put((byte)(x*127)).put((byte)(y*127)).put((byte)(z*127)).put((byte)0);return this;}
+ public BufferBuilder uv2(int u,int v){b.putShort((short)u).putShort((short)v);return this;}
+ public void endVertex(){n++;}
+ public int vertices(){return n;}
+ public static class RenderedBuffer{ final java.nio.ByteBuffer bytes; RenderedBuffer(java.nio.ByteBuffer b){bytes=b;} public void release(){} public java.nio.ByteBuffer vertexBuffer(){return bytes;} }
+ public RenderedBuffer end(){ java.nio.ByteBuffer d=b.duplicate(); d.flip(); return new RenderedBuffer(d.slice());} }

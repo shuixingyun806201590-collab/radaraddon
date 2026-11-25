@@ -51,6 +51,17 @@ public final class DhGroundServer {
 	/** Known already when asked (or when a tile thread came to it): counted on the server thread and the tile threads. */
 	private static final AtomicLong known = new AtomicLong();
 	private static long sent, overBudget, outOfRange, outOfRangeRiding, noGround, tick;
+	/**
+	 * Tiles asked for and let go without being worked out while still asked: since DhGroundQueue none is dropped for waiting
+	 * (it is taken off when the client no longer wants it); only those dropped for want of room in a queue (past
+	 * DhGroundQueue.MOST, the worst ranked) count. Read from the client thread by the self-check.
+	 */
+	private static final AtomicLong droppedUnmade = new AtomicLong();
+
+	/** Tiles dropped without being worked out while still asked, so far (the self-check's "dropped as kept too long"; DhGroundQueue: for want of room only). */
+	public static long staleDropped() {
+		return droppedUnmade.get();
+	}
 	/** DH-B2-P0: worked out, sent, not answered (over the allowance or out of range), a second over the last ten. */
 	private static final DhGroundRate RATE = new DhGroundRate(3);
 	private static volatile ExecutorService pool;
@@ -168,7 +179,10 @@ public final class DhGroundServer {
 			}
 			long before = asker.queue.overflow;
 			asker.queue.ask(key, now);
-			if (asker.queue.overflow != before) overBudget++;
+			if (asker.queue.overflow != before) {
+				overBudget++;
+				droppedUnmade.addAndGet(asker.queue.overflow - before);
+			}
 		}
 		allowance(asker);
 		wake(world, asker);

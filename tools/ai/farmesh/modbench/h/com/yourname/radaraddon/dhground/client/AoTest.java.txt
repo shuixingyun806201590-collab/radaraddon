@@ -1,0 +1,76 @@
+package com.yourname.radaraddon.dhground.client;
+import com.yourname.radaraddon.dhground.*;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import java.nio.*;
+import java.util.*;
+/** AO 11-24 module test: flat none; a valley darker at its bottom, never under 1 - AO_DEPTH; the same at a shared corner from either tile; at the band's outer edge the coarser tier's own. Exit 1 on failure. */
+public class AoTest {
+	static int fails;
+	static void ok(boolean c, String what) { System.out.println((c ? "ok   " : "FAIL ") + what); if (!c) fails++; }
+	/** world (x, z) -> blue of every land vertex there (x, y, z relative to origin 0, 63, 0), as built. */
+	static Map<Long, List<Integer>> build(List<DhGroundTile> ts, DhGroundMeshBand band, boolean flat, boolean detail) {
+		Set<Long> keys = new HashSet<>(); for (DhGroundTile t : ts) keys.add(t.key());
+		Map<Long, List<Integer>> out = new HashMap<>();
+		for (DhGroundTile t : ts) {
+			BufferBuilder bb = new BufferBuilder(1 << 12); bb.begin(null, null);
+			DhGroundMeshBuild.tile(bb, t, 0, 63, 0, flat, detail, keys::contains, band, 0);
+			ByteBuffer b = bb.end().vertexBuffer().order(ByteOrder.BIG_ENDIAN);
+			for (int v = 0; v + 32 <= b.limit(); v += 32) {
+				float x = b.getFloat(v), z = b.getFloat(v + 8); int blue = b.get(v + 22) & 255, alpha = b.get(v + 23) & 255;
+				if (alpha < 128) continue; // water face
+				out.computeIfAbsent((long) Math.round(x) << 32 | (Math.round(z) & 0xFFFFFFFFL), k -> new ArrayList<>()).add(blue);
+			}
+		}
+		return out;
+	}
+	public static void main(String[] a) {
+		// flat land over the sea
+		Bench.TERRAIN = (x, z) -> 100;
+		List<DhGroundTile> ts = new ArrayList<>(); for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) ts.add(Bench.tile(0, i, j));
+		Map<Long, List<Integer>> m = build(ts, null, true, false);
+		ok(m.values().stream().flatMap(List::stream).allMatch(v -> v == 255), "flat: every land vertex 255 (" + m.size() + " places)");
+		// a V valley along z at x = 64 (tier 0: cells of 8), 1.5 blocks a block each side
+		Bench.TERRAIN = (x, z) -> 100 + 1.5 * Math.abs(x - 64);
+		ts.clear(); for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) ts.add(Bench.tile(0, i, j));
+		m = build(ts, null, true, false);
+		int bottom = m.entrySet().stream().filter(e -> (int) (e.getKey() >> 32) == 64).flatMap(e -> e.getValue().stream()).min(Integer::compare).orElse(-1);
+		int side = m.entrySet().stream().filter(e -> (int) (e.getKey() >> 32) == 32).flatMap(e -> e.getValue().stream()).min(Integer::compare).orElse(-1);
+		int least = m.values().stream().flatMap(List::stream).min(Integer::compare).orElse(-1);
+		ok(bottom < 255 && side == 255, "valley: bottom " + bottom + " < 255, its side (x 32) " + side);
+		ok(least >= Math.round(255 * (1 - DhGroundMeshBuild.AO_DEPTH)) - 1, "never darker than 1 - AO_DEPTH: least " + least);
+		// shared corners: every place drawn by more than one tile, one value
+		Bench.TERRAIN = Bench::terrain;
+		ts.clear(); for (int i = -2; i < 2; i++) for (int j = -2; j < 2; j++) ts.add(Bench.tile(0, i, j));
+		for (boolean detail : new boolean[] {false, true}) {
+			m = build(ts, null, true, detail);
+			long shared = 0, differ = 0;
+			for (List<Integer> v : m.values()) { if (new HashSet<>(v).size() > 1) differ++; if (v.size() > 1) shared++; }
+			ok(differ == 0, "tile edges (detail " + detail + "): " + shared + " places drawn more than once, " + differ + " with two values");
+		}
+		// the band: tier 0 tiles in [-128, 128)^2, the band all of it (wide), at its outer edge the coarser tier's own
+		ts.clear(); for (int i = -2; i < 2; i++) for (int j = -2; j < 2; j++) ts.add(Bench.tile(0, i, j));
+		Map<Long, DhGroundTile> coarse = new HashMap<>(); List<DhGroundTile> cs = new ArrayList<>();
+		for (int i = -2; i < 2; i++) for (int j = -2; j < 2; j++) { DhGroundTile c = Bench.tile(1, i, j); coarse.put(c.key(), c); cs.add(c); }
+		DhGroundMeshBand band = new DhGroundMeshBand(-128, 128, -128, 128, 48, coarse, false, false);
+		Map<Long, List<Integer>> fine = build(ts, band, true, false), own = build(cs, null, false, false);
+		int checked = 0, worst = 0;
+		for (Map.Entry<Long, List<Integer>> e : fine.entrySet()) {
+			int x = (int) (e.getKey() >> 32), z = (int) (long) e.getKey().intValue();
+			if (Math.abs(x) != 128 && Math.abs(z) != 128) continue;
+			// the coarse tile's own vertex there (even places), or between its two (odd places on its edges)
+			List<Integer> c = own.get(e.getKey());
+			double want;
+			if (c != null) want = c.get(0);
+			else {
+				boolean alongX = Math.abs(z) == 128 && Math.floorMod(x, 16) == 8;
+				List<Integer> p = own.get((long) (alongX ? x - 8 : x) << 32 | ((alongX ? z : z - 8) & 0xFFFFFFFFL)), q = own.get((long) (alongX ? x + 8 : x) << 32 | ((alongX ? z : z + 8) & 0xFFFFFFFFL));
+				if (p == null || q == null) continue;
+				want = (p.get(0) + q.get(0)) / 2.0;
+			}
+			for (int v : e.getValue()) worst = (int) Math.max(worst, Math.abs(v - want));
+			checked++;
+		}
+		ok(checked > 0 && worst <= 1, "band's outer edge: " + checked + " places, most off the coarser tier's own " + worst + " (/255)");
+		System.exit(fails == 0 ? 0 : 1);
+	}
+}

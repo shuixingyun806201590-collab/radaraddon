@@ -1,0 +1,4 @@
+package net.minecraft.core;
+public class Registry<T> { public java.util.Map<Integer,T> by=new java.util.HashMap<>(); public java.util.Map<Integer,Holder<T>> hs=new java.util.HashMap<>();
+ public T byId(int id){return by.get(id);} public net.minecraft.resources.ResourceLocation getKey(T t){return new net.minecraft.resources.ResourceLocation("x");}
+ public java.util.Optional<Holder<T>> getHolder(int id){return java.util.Optional.ofNullable(hs.get(id));} }
