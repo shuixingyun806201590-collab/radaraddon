@@ -64,7 +64,7 @@
 - [x] 开关默认 false（`meshTruthHeights`、`meshAdaptive`）；协议未改（v8 来自服务端）
 
 ## 6 整机台架请求（待排队）
-- jar 提交号：`e19963fc1`（分支 `feat/farmesh-client-adaptive`），需与服务端同一 jar（dh_ground 通道 8）
+- jar 提交号：`45d337603`（分支 `feat/farmesh-client-adaptive`，含服务端 32f28de68），双端同一 jar（dh_ground 通道 8）；优先级低于候选锁定版（AIRC 11-25：台架 B 接在候选回退/动态之后，台架 D 接在光影第一组之后）
 - 配置键全集：`meshTruthHeights=true`、`meshAdaptive=true`（服务端同开）、其余保持候选默认（`meshPutQuota=true`、`meshBatchUpload=true`、`meshCells=48`、`meshFadeSeconds=1`、`meshArtAo`/`meshWaterOptics` 按候选卡）；对照组两个新键都 false
 - 机位：台架 B（光影 + 低帧率，验到达不卡死）、台架 D（GPU 上传与帧时）；容器专用服出片
 - 指标：`/radar_farmesh status` 的 `true columns:` 段与 `adaptive cells drawn by a template`、`DhGroundFrameClock` 的 `true columns taken and laid in`、`true columns' colour steps`、每档顶点数、到片速率、`come -> on screen` p95
