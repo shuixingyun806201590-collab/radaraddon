@@ -1,5 +1,7 @@
 # FAR-MESH 候选版交付卡（11-25）
 
+> 出包：`release/0.1.6.9-20261125`（基于 d28c87917 + AIRC 8ab82518a/f9a9cdb30 默认值）。meshComposite/meshWaterOptics/meshArtAo/meshClouds 默认开 = 用户 11-25 当面指示；后三项未过台架门槛，已如实告知并写入发布说明。自适应加密另备 `feat/farmesh-0169-adaptive`（协议 8），待台架B 与用户决定。
+
 - 状态：候选中（未出包）；负责人：统一深度合成会话（AIRC 指派）；审查：AIRC
 - 分支：`feat/farmesh-unified-composite`（候选基线；提交号以本卡末「候选提交」为准）
 - 合入：水色/卡顿 `2bc02d69c`、服务端 `9859a528f`、`test/fm2-0-baseline`（FrameTrace、自检）、原实现会话天空修正（`faaab531b` 已在基线）
@@ -14,13 +16,14 @@
 | 键 | 默认 | 说明 |
 |---|---|---|
 | client.mesh | false | 总开关；用户自己的配置已是 true；服务器其他玩家默认由用户定 |
-| client.meshComposite | false → 过门槛改 true | 两遍深度合成；false 为旧路径（AFTER_SKY 单遍 + meshDhCover） |
+| client.meshComposite | **true**（用户 11-25 指示，AIRC 8ab82518a） | 两遍深度合成；false 为旧路径（AFTER_SKY 单遍 + meshDhCover） |
 | client.meshWithShaders | off | 光影下网格不画（DH 盒子替），聊天/status 有提示 |
 | client.meshDhCover | true | 旧路径的 DH 覆盖遍（回退时用） |
 | client.meshArt / meshArtSky / meshArtCloudShadows | true | V8 霾带、天空着色、云影 |
-| client.meshArtAo | false | 新增；AO 不进本版 |
-| client.meshWaterOptics | false | 新增；水面涟漪/菲涅尔/高光不进本版，关时为冻结版水面算式 |
-| client.meshArtLight / meshClouds | false | 不进本版 |
+| client.meshArtAo | **true**（用户 11-25 指示「默认开启」，AIRC f9a9cdb30；未过门槛，发布说明已写明） |
+| client.meshWaterOptics | **true**（同上；未过门槛，已写进发布说明；关时为冻结版水面算式） |
+| client.meshArtLight | false | |
+| client.meshClouds | **true**（同上；configVersion 4 把旧 false 改 true；未过门槛，已写进发布说明） |
 | client.meshCurvature / meshPlanetKm | true / 300 | 合成帧上曲率在原版/DH 范围外才开始 |
 | client.meshCells / meshKm | 48 / 64 | 不改 |
 | client.meshCornerCurve | false | |
