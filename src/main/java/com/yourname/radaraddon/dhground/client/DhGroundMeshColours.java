@@ -415,7 +415,7 @@ public final class DhGroundMeshColours {
 		}
 		BLUR[t.tier] = !sharp;
 		// (meshBatchUpload off: at once, as before)
-		if (!com.yourname.radaraddon.dhground.DhGroundConfig.meshBatchUpload()) flush();
+		if (!com.yourname.radaraddon.dhground.DhGroundConfig.meshBatchUpload()) lastFlushBytes = flush();
 	}
 
 	/**
@@ -429,6 +429,8 @@ public final class DhGroundMeshColours {
 	private static final int GAP = 2 * PITCH;
 	/** Uploads and bytes flush() sent, since the reset (status). */
 	static long flushes, flushUploads, flushBytes;
+	/** Bytes the last put() sent itself (meshBatchUpload off), for the frame's count. */
+	static long lastFlushBytes;
 
 	private static void dirty(int tier, int tex, int x, int z, int w, int h) {
 		int k = tier * 2 + tex;
