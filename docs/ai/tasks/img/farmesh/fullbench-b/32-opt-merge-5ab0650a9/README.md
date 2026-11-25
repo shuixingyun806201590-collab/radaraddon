@@ -14,3 +14,16 @@
 - 三次运行：GL debug 0；"tiles coloured and waiting" 0；FAR-MESH 无新增 ERROR/WARN。
   - 日志里匹配 "GL error" 的 1 行是 DH 的 INFO "Creating GLProxy… If this is the last message you see there must have been an OpenGL error"，三次都有，不是错误。
   - 异常相关行三次都是 4250 行，相同，来自其他模组。
+
+## 补拍：基线对基线、候选关"每档一次 apply"（-Dradar.farmesh.opt.noTierBatch=true）
+| 对比（都对基线第 1 次） | 远景网格带行 345–419：差值大于 8 的像素 / 最大差 | 差值大于 60 的像素 |
+|---|---|---|
+| 候选 | 6951 / 140 | 44 |
+| 基线第 2 次 | 2136 / 64 | 4 |
+| 候选 noTierBatch | 4685 / 139 | 44 |
+
+- noTierBatch 时 status 为 tier draws/applies 412/412（开 tier batch 时 412/18），stale scene skips 0。
+- 三张差图（farband-diff-cand-base2-ntb-vs-base.png，上 → 下：候选、基线第 2 次、候选 noTierBatch）都是同一种形态：DH/网格阶梯交界线上的亮段，加远海水面细碎差。基线对基线也有交界线段，只是更少。
+- 候选关不关 tier batch，差值大于 60 的像素都是 44。所以差异**不是**"每档只 apply 一次"造成的。
+- 倾向于交界线位置随 DH 加载状态逐次变化；但候选的最大差（140）高于这一次基线对基线（64），只有一次重复，不能完全排除候选其他改动的影响。
+- 基线第 2 次在远景带以外差值大于 8 的像素 15241（最大 181），是近处区块加载不同。
