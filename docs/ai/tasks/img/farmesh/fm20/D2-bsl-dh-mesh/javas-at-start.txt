@@ -1,0 +1,1 @@
+root     11726  332 61.9 15651852 10202288 ?   Sl   23:42  14:24 /usr/lib/jvm/java-17-openjdk-amd64/bin/java -Xmx6G -XX:+UseG1GC -Djava.net.preferIPv6Addresses=

@@ -91,9 +91,14 @@ public final class DhGroundSelfCheck {
 		alloc0 = 0;
 		dropped0 = mc.hasSingleplayerServer() ? DhGroundServer.staleDropped() : -1;
 		startNanos = System.nanoTime();
+		DhGroundFrameTrace.start();
 		out.append("radaraddon FAR-MESH self-check\nmode: ").append(route ? "route (moved by the server: 30/60/120 m/s at 200 and 706, 60 s each)" : "watch (" + minutes + " min, the player's own flight)").append('\n');
 		out.append("game: ").append(mc.hasSingleplayerServer() ? "single player" : "on a server").append("; shader pack in use: ").append(DhGroundMesh.shaderPack()).append("; meshWithShaders: ").append(DhGroundConfig.meshWithShaders() ? "after" : "off").append('\n');
-		out.append("Distant Horizons: ").append(net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") ? DhGroundMeshDh.status() : "not installed").append('\n');
+		// (FM2-0 bench: the second pass's state says nothing of DH itself with the mesh off ("no DH (0 passes)" while DH drew): DH's
+		// own version apart, the second pass's state only with the mesh on)
+		var dh = net.minecraftforge.fml.ModList.get().getModContainerById("distanthorizons");
+		out.append("Distant Horizons: ").append(dh.isEmpty() ? "not installed" : "installed " + dh.get().getModInfo().getVersion()
+			+ (DhGroundConfig.mesh() ? "; mesh's second pass: " + DhGroundMeshDh.status() : "; mesh off (no second pass)")).append('\n');
 		out.append("cores ").append(Runtime.getRuntime().availableProcessors()).append(", max heap ").append(Runtime.getRuntime().maxMemory() >> 20).append(" MB\n");
 		out.append("\n== status at the start ==\n").append(DhGroundMesh.status()).append('\n');
 		if (mc.hasSingleplayerServer()) out.append(DhGroundServer.status()).append('\n');
@@ -131,6 +136,7 @@ public final class DhGroundSelfCheck {
 
 	private static void finish(Minecraft mc) {
 		running = false;
+		DhGroundFrameTrace.stop();
 		double minutes = (System.nanoTime() - startNanos) / 60e9;
 		out.append("\n== results (").append(String.format(Locale.ROOT, "%.1f", minutes)).append(" min) ==\n");
 		if (route) for (int l = 0; l < LEGS.length; l++) part(String.format(Locale.ROOT, "h%.0f %.0f m/s", LEGS[l][0], LEGS[l][1]), l);
@@ -140,6 +146,7 @@ public final class DhGroundSelfCheck {
 		long alloc = renderThreadId == 0 ? -1 : allocated(renderThreadId) - alloc0;
 		out.append(String.format(Locale.ROOT, "P3 heap used at most %d MB; collections %d, %d ms in all; render thread allocated %s (all of it, not only this mod's)\n", heapMost >> 20, gcCount() - gcCount0, gcTime() - gcTime0,
 			alloc < 0 ? "n/a" : String.format(Locale.ROOT, "%.0f MB (%.1f MB/s)", alloc / 1048576.0, alloc / 1048576.0 / Math.max(1e-6, minutes * 60))));
+		out.append(DhGroundFrameTrace.report());
 		out.append("\n== status at the end ==\n").append(DhGroundMesh.status()).append('\n');
 		if (mc.hasSingleplayerServer()) out.append(DhGroundServer.status()).append('\n');
 		out.append("\n== config (radaraddon-dhground) ==\n").append(DhGroundConfig.dump()).append('\n');
@@ -148,7 +155,8 @@ public final class DhGroundSelfCheck {
 		String name = "radaraddon-selfcheck-" + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".txt";
 		try {
 			Files.writeString(mc.gameDirectory.toPath().resolve(name), out.toString());
-			say(mc, "[DhGround] self-check done: " + name + " in the game's folder (no names, paths or addresses in it); send that file");
+			Files.writeString(mc.gameDirectory.toPath().resolve(name.replace(".txt", "-frames.csv")), DhGroundFrameTrace.csv());
+			say(mc, "[DhGround] self-check done: " + name + " in the game's folder (no names, paths or addresses in it); send that file and the -frames.csv next to it");
 		} catch (java.io.IOException e) {
 			RadarAddonMod.LOGGER.warn("[DhGround] self-check: could not write {}: {}", name, e.toString());
 			say(mc, "[DhGround] self-check done but not written: " + e.getMessage());

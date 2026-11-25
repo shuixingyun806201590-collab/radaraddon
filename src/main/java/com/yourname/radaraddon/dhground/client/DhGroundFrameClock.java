@@ -122,6 +122,7 @@ final class DhGroundFrameClock {
 	/** The frame before is over (AFTER_SKY): its total kept. */
 	static void frame() {
 		long t = System.nanoTime();
+		DhGroundFrameTrace.frame(t, PART_NOW, lastFrame == 0 || t - lastFrame >= PAUSED);
 		if (lastFrame != 0 && t - lastFrame < PAUSED) {
 			long d = t - lastFrame;
 			WHOLE[wholeN++ % KEPT] = d;

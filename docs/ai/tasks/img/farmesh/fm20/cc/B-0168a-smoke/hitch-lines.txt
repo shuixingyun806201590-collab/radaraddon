@@ -1,0 +1,8 @@
+[25Nov2026 03:29:39.152] [Render thread/ERROR] [Embeddium-MixinTaintDetector/]: Mod mixin into Embeddium internals detected. This instance is now tainted. The Embeddium team does not provide any guarantee of support for issues encountered while such mods are installed.
+[25Nov2026 03:30:07.750] [Render thread/INFO] [radaraddon/]: [CREW] TAOV crew bridge installed (NPC tool on crew seats, boarding goal on TAOV crew)
+[25Nov2026 03:31:56.217] [Server thread/INFO] [radaraddon/]: [ChunkSendSpread] chunksending is installed and paces chunk sending itself: chunks to fast players are left to it
+[25Nov2026 03:31:56.667] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 2298ms or 45 ticks behind
+[25Nov2026 03:36:03.652] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 2082ms or 41 ticks behind
+[25Nov2026 03:36:31.876] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 13256ms or 265 ticks behind
+[25Nov2026 03:37:07.908] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 2088ms or 41 ticks behind
+[25Nov2026 03:37:29.630] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 6761ms or 135 ticks behind

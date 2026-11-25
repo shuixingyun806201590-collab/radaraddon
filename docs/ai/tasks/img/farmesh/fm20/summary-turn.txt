@@ -1,0 +1,14 @@
+== A-turn: radaraddon-selfcheck-20261125-000443-frames.csv
+frames 430 over 203.3 s; median 399.5 P95 890.6 P99 1654.9 P99.9 1956.0 max 1956.0 ms; 1% low 0.55 fps, 0.1% low 0.51 fps; >33 430 >50 430 >100 430; longest run >33 ms 203.3 s
+this mod per frame (mean / P99 / max ms): tick 0.00/0.00/0.00; tiles_come 0.00/0.00/0.00; render_stage 0.16/0.26/1.40; rings 0.00/0.00/0.00; asks 0.00/0.00/0.00; drawn_tiles_handed_over 0.00/0.00/0.00; colours_put_in 0.00/0.00/0.00; parts_uploaded 0.00/0.00/0.00; tiers_swapped 0.00/0.00/0.00
+this mod sum: mean 0.16 median 0.15 P99 0.26 max 1.40 ms; share of frame time 0.03%
+GC in frames: 16 collections, 877 ms; server tick ms median 3.2 max 14.1; mesh on in 0/430 frames
+periodicity [whole frame] local spikes 16; interval median 1.69 s; share of intervals in 0.9-1.1 s 0.07; autocorr peak 0.2-3 s at 0.20 s r=0.979
+periodicity [this mod sum] local spikes 0; interval median None s; share of intervals in 0.9-1.1 s None; autocorr peak 0.2-3 s at 0.20 s r=0.461
+== B-turn: radaraddon-selfcheck-20261125-001232-frames.csv
+frames 360 over 192.2 s; median 520.1 P95 635.9 P99 697.5 P99.9 1030.5 max 1030.5 ms; 1% low 1.13 fps, 0.1% low 0.97 fps; >33 360 >50 360 >100 360; longest run >33 ms 192.2 s
+this mod per frame (mean / P99 / max ms): tick 2.33/3.44/24.14; tiles_come 0.00/0.00/0.00; render_stage 157.98/223.41/303.03; rings 1.15/1.99/22.91; asks 1.16/1.65/2.09; drawn_tiles_handed_over 0.49/2.05/3.06; colours_put_in 0.00/0.00/0.02; parts_uploaded 0.00/0.00/0.02; tiers_swapped 0.00/0.00/0.00
+this mod sum: mean 163.11 median 159.41 P99 236.98 max 307.60 ms; share of frame time 30.55%
+GC in frames: 6 collections, 144 ms; server tick ms median 2.3 max 9.7; mesh on in 360/360 frames
+periodicity [whole frame] local spikes 0; interval median None s; share of intervals in 0.9-1.1 s None; autocorr peak 0.2-3 s at 0.20 s r=0.908
+periodicity [this mod sum] local spikes 0; interval median None s; share of intervals in 0.9-1.1 s None; autocorr peak 0.2-3 s at 0.20 s r=0.858

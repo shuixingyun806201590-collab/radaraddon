@@ -562,6 +562,7 @@ public final class DhGroundMesh {
 		// (stutter 11-24: each frame's own cost, from one AFTER_SKY to the next, for status and the self-check; DhGroundFrameClock)
 		RenderLevelStageEvent.Stage st = e.getStage();
 		if (st == RenderLevelStageEvent.Stage.AFTER_SKY) DhGroundFrameClock.frame();
+		else DhGroundFrameTrace.stage(st);
 		long t0 = DhGroundFrameClock.start();
 		try {
 			render(e);
