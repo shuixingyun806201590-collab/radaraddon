@@ -57,8 +57,8 @@ public final class DhGroundMeshMath {
 	 */
 	public static double corner(DhGroundTile t, int i, int j) {
 		// (v7, 11-25, corner sampling: sampled at the corner itself, not smoothed; FM2-2 bench: t0 shore shift p95 10.8 -> 4.2,
-		// land area 1.01-1.04 on tiers 0-4. Outside 0..N (the tile's ring, for slopes) and on tiles without corners: as before)
-		if (t.corners != null && i >= 0 && i <= DhGroundTile.N && j >= 0 && j <= DhGroundTile.N) {
+		// land area 1.01-1.04 on tiers 0-4; the ring -1 and N + 1 sampled too. Tiles without corners: as before)
+		if (t.corners != null && i >= -1 && i <= DhGroundTile.N + 1 && j >= -1 && j <= DhGroundTile.N + 1) {
 			int c = t.corner(i, j);
 			return c == DhGroundTile.NONE ? Double.NaN : c + 1;
 		}

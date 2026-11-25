@@ -188,7 +188,7 @@ public final class DhGroundMaker {
 		// tiles have none: they draw cells)
 		short[] corners = new short[DhGroundTile.CORNERS * DhGroundTile.CORNERS];
 		int size = DhGroundTile.size(tier), cell = DhGroundTile.cell(tier);
-		for (int i = 0; i <= n; i++) for (int j = 0; j <= n; j++) corners[i * DhGroundTile.CORNERS + j] = ground(tx * size + i * cell, tz * size + j * cell);
+		for (int i = -1; i <= n + 1; i++) for (int j = -1; j <= n + 1; j++) corners[(i + 1) * DhGroundTile.CORNERS + j + 1] = ground(tx * size + i * cell, tz * size + j * cell);
 		plain = plain.withCorners(corners);
 		STAGE[0].addAndGet(cpu() - c0);
 		STAGED.incrementAndGet();
