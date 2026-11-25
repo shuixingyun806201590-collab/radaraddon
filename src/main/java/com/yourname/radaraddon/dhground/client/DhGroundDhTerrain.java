@@ -47,7 +47,7 @@ public final class DhGroundDhTerrain {
 			Class<?> repoIf = Class.forName("com.seibel.distanthorizons.api.interfaces.data.IDhApiTerrainDataRepo");
 			Class<?> levelCl = Class.forName("com.seibel.distanthorizons.api.interfaces.world.IDhApiLevelWrapper");
 			Class<?> cacheCl = Class.forName("com.seibel.distanthorizons.api.interfaces.data.IDhApiTerrainDataCache");
-			mDhGroundDhColumn = repoIf.getMethod("getDhGroundDhColumnDataAtBlockPos", levelCl, int.class, int.class, cacheCl);
+			mDhGroundDhColumn = repoIf.getMethod("getColumnDataAtBlockPos", levelCl, int.class, int.class, cacheCl);
 			mCreateCache = repoIf.getMethod("createSoftCache");
 			mCacheClear = cacheCl.getMethod("clear");
 			Class<?> proxyIf = Class.forName("com.seibel.distanthorizons.api.interfaces.world.IDhApiWorldProxy");

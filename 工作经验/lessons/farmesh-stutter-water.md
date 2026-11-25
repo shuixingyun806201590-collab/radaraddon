@@ -25,3 +25,9 @@
 
 ## 定位入口
 `DhGroundRings.Rings.split`、`DhGroundMesh.accept/colourOne/upload/uploadOne/fill`、`DhGroundMeshColours.pixels/put/seenWater`、`DhGroundPalette.vanillaWater`、`DhGroundFrameClock`、`far_mesh.fsh`（airW）。
+
+## FM2-1a dhprobe 反射名被全局改名误伤（11-25，台架 C 整机发现）
+- 现象：`dhprobe` 回 "terrain data API not usable"，日志 NoSuchMethodException `getDhGroundDhColumnDataAtBlockPos`；DH 2.4.5-b 真名 `getColumnDataAtBlockPos`。
+- 根因：引入提交 37cb4c87a 时把类 Column 全局改名 DhGroundDhColumn，替换波及了反射字符串；编译与离线 dhcheck 都看不到（dhcheck 自己抄了一份正确名字）。
+- 修复：改回真名；新增 `tools/ai/farmesh/dhcheck/names.py`，从源码抽出全部 forName/getMethod/getField 名字，必须都在对 jar 核过的 Check.java.txt 里（旧码会被它拦下）。
+- 教训：反射名的检查必须读源码本身，不能另写一份；全局改名后 grep 字符串字面量。
