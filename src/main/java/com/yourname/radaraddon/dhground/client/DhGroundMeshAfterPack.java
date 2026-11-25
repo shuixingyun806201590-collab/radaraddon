@@ -989,6 +989,12 @@ public final class DhGroundMeshAfterPack {
 
 	/** One tile part into our frame buffer (bound): as VertexBuffer.drawWithShader, with Iris's write lock lifted. */
 	static void draw(com.mojang.blaze3d.vertex.VertexBuffer buffer, Matrix4f mv, Matrix4f proj, net.minecraft.client.renderer.ShaderInstance shader) {
+		beginTier(mv,proj,shader);
+		try { buffer.draw(); } finally { shader.clear(); }
+	}
+
+	/** Set the tier-constant shader inputs and lift Iris's write lock once. */
+	static void beginTier(Matrix4f mv,Matrix4f proj,net.minecraft.client.renderer.ShaderInstance shader) {
 		// The mesh uses its own perspective near/far planes, not the pack's.
 		if (meshFar == 0f) {
 			meshNear = proj.m32() / (proj.m22() - 1f);
@@ -1021,8 +1027,6 @@ public final class DhGroundMeshAfterPack {
 		GL11.glDepthMask(true);
 		GL11.glEnable(GL11.GL_DEPTH_TEST);
 		GL11.glDepthFunc(GL11.GL_LEQUAL);
-		buffer.draw();
-		shader.clear();
 	}
 
 	// (evidence: an occlusion query over the tiles on the frames the diagnostics are taken)

@@ -48,3 +48,7 @@
 ## 8. Spark 分析交接（用户 2026-11-26 指定）
 - 两份原始链接：[A：实机整体性能](https://spark.lucko.me/YWgUV5BEvK)、[B：减速/降落加载掉帧](https://spark.lucko.me/D5oxLQgFNO)。GPT 此前无法读取报告数据。由 Claude 在可访问环境中分析原报告，不要求重新跑游戏或修改代码。
 - 统一输出位置：[Spark 分析交接及回填模板](2026-11-26-farmesh-spark-analysis.md)。Claude 将结果提交至本分支（或已有台架报告分支并提供具体提交链接），再交给 GPT 根据证据继续优化。不要将两份报告当成同场景严格 A/B。
+
+## 9. OPT-4 — Spark 证据驱动的档级 shader 批处理
+- Claude 回填 14abbb4ea：无光影逐 part apply/clear 8.42%、有光影 5.65%（渲染线程 CPU 采样占比；非 FPS/GPU）。按同档固定的 MV/proj/FarOrigin/FarFade/纹理，改为每档每绘制 pass 一次 apply/clear，part 仍原顺序 bind/draw；单 part 与 JVM -Dradar.farmesh.opt.noTierBatch=true 走旧路径。仅固定 far_mesh shader，当前 JSON 标准输入仅 ModelViewMat/ProjMat + Sampler0..2，保留其余命名 sampler/uniform；Iris 的 apply/解写锁/深度状态移到 beginTier，档末 clear。status 加上一完整 render tick 的 part draws/applies（不含 disk/天空等）。不改变几何、LOD、纹理、V4e.1 shader 或上传颗粒。未做 Forge/GL 验证；需两条路径逐像素与 GL state 回归、统计实际 apply 降幅与 FPS。未修改冻结分支。
+- 暂不继续加码 OPT-1；B 的上传占比低且加载窗更低，无法确定单帧根因。保留开关待配对。后续优先天空/云顶点缓存和减少 draw call，但后者需避免大 VBO 加重上传尖峰。GC/换页、Xaero/DH/区块线程需独立诊断。
