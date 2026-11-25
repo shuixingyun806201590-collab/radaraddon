@@ -120,10 +120,30 @@ final class DhGroundFrameClock {
 	}
 
 	/** The frame before is over (AFTER_SKY): its total kept. */
+	/** The last whole frame's length (ns; 0 none yet, or after a pause): the tiles' arrival budget scales with it (low frame rates). */
+	private static long lastWholeNs;
+
+	static long lastWhole() {
+		return lastWholeNs;
+	}
+
+	private static final long[] MEDIAN = new long[8];
+
+	/** The median of the last 8 whole frames (ns; 0 too few yet): the arrival budget's frame length (AIRC 11-25, no feedback). */
+	static long wholeMedian() {
+		int n = Math.min(wholeN, MEDIAN.length);
+		if (n < 3) return lastWholeNs;
+		for (int i = 0; i < n; i++) MEDIAN[i] = WHOLE[(wholeN - 1 - i) % KEPT];
+		java.util.Arrays.sort(MEDIAN, 0, n);
+		return MEDIAN[n / 2];
+	}
+
 	static void frame() {
 		long t = System.nanoTime();
+		DhGroundFrameTrace.frame(t, PART_NOW, lastFrame == 0 || t - lastFrame >= PAUSED);
 		if (lastFrame != 0 && t - lastFrame < PAUSED) {
 			long d = t - lastFrame;
+			lastWholeNs = d;
 			WHOLE[wholeN++ % KEPT] = d;
 			wholeMost = Math.max(wholeMost, d);
 			secondFrames++;

@@ -1,0 +1,3 @@
+[25Nov2026 03:00:36.674] [Render thread/ERROR] [Embeddium-MixinTaintDetector/]: Mod mixin into Embeddium internals detected. This instance is now tainted. The Embeddium team does not provide any guarantee of support for issues encountered while such mods are installed.
+[25Nov2026 03:01:03.607] [Render thread/INFO] [radaraddon/]: [CREW] TAOV crew bridge installed (NPC tool on crew seats, boarding goal on TAOV crew)
+[25Nov2026 03:02:43.463] [Server thread/INFO] [radaraddon/]: [ChunkSendSpread] chunksending is installed and paces chunk sending itself: chunks to fast players are left to it

@@ -1,0 +1,215 @@
+package com.yourname.radaraddon.dhground.client;
+
+import java.lang.management.GarbageCollectorMXBean;
+import java.lang.management.ManagementFactory;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.client.Minecraft;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+
+/**
+ * FM2-0 (docs/ai/plans/2026-11-25-farmesh2-hybrid-terrain-streaming.md §2): every frame's raw time and what happened in it, on
+ * one monotonic clock (System.nanoTime), while the self-check runs: the whole frame (AFTER_SKY to AFTER_SKY); the render
+ * stages' times within it (sky to solid blocks: vanilla's solid layer and Distant Horizons', which it draws at that layer's
+ * head; solid to translucent; translucent to the level's end); this mod's parts (DhGroundFrameClock: tick, tiles come, render
+ * stage, rings, asks, cover, colours, upload, swap); collections and their ms in the frame; the integrated server's last tick;
+ * whether the mesh was on. CPU times on the render thread as the stages were reached, not the GPU's. Kept in arrays made at
+ * the start (no allocation a frame); report(): the distribution, lows, spikes and the slowest 20 frames with what was in them;
+ * csv(): every frame. Render thread. Top-level (project rule).
+ */
+final class DhGroundFrameTrace {
+	private DhGroundFrameTrace() {
+	}
+
+	static final int CAP = 1 << 16;
+	/** Stage stamps kept: sky (start), solid, translucent, level end. */
+	private static final int S_SOLID = 0, S_TRANS = 1, S_LEVEL = 2, STAGES = 3;
+	private static final int C_START = 0, C_WHOLE = 1, C_STAGE = 2, C_PART = C_STAGE + STAGES, C_GC_N = C_PART + DhGroundFrameClock.ALL, C_GC_MS = C_GC_N + 1,
+		C_SERVER = C_GC_MS + 1, C_MESH = C_SERVER + 1, W = C_MESH + 1;
+	private static long[] rows;
+	private static int n;
+	private static boolean on;
+	private static long t0, frameStart, gcN, gcMs;
+	private static final long[] STAMP = new long[STAGES];
+	private static List<GarbageCollectorMXBean> gcs;
+
+	static void start() {
+		if (rows == null) rows = new long[CAP * W];
+		n = 0;
+		frameStart = 0;
+		gcs = ManagementFactory.getGarbageCollectorMXBeans();
+		gcN = gcCount();
+		gcMs = gcTime();
+		t0 = System.nanoTime();
+		java.util.Arrays.fill(STAMP, -1);
+		on = true;
+	}
+
+	static void stop() {
+		on = false;
+	}
+
+	static int frames() {
+		return Math.min(n, CAP);
+	}
+
+	/** A render stage reached (before this mod's own work in it). */
+	static void stage(RenderLevelStageEvent.Stage st) {
+		if (!on || frameStart == 0) return;
+		int s = st == RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS ? S_SOLID : st == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS ? S_TRANS : st == RenderLevelStageEvent.Stage.AFTER_LEVEL ? S_LEVEL : -1;
+		if (s >= 0 && STAMP[s] < 0) STAMP[s] = System.nanoTime() - frameStart;
+	}
+
+	/** AFTER_SKY: the frame before is over (its parts in partNow, before DhGroundFrameClock clears them); t is now. */
+	static void frame(long t, long[] partNow, boolean paused) {
+		if (!on) return;
+		if (frameStart != 0 && !paused) {
+			int o = (n % CAP) * W;
+			rows[o + C_START] = frameStart - t0;
+			rows[o + C_WHOLE] = t - frameStart;
+			for (int s = 0; s < STAGES; s++) rows[o + C_STAGE + s] = STAMP[s];
+			System.arraycopy(partNow, 0, rows, o + C_PART, DhGroundFrameClock.ALL);
+			long g = gcCount(), gm = gcTime();
+			rows[o + C_GC_N] = g - gcN;
+			rows[o + C_GC_MS] = gm - gcMs;
+			gcN = g;
+			gcMs = gm;
+			rows[o + C_SERVER] = serverTick();
+			rows[o + C_MESH] = DhGroundConfig_mesh() ? 1 : 0;
+			n++;
+		}
+		frameStart = t;
+		java.util.Arrays.fill(STAMP, -1);
+	}
+
+	private static boolean DhGroundConfig_mesh() {
+		try {
+			return com.yourname.radaraddon.dhground.DhGroundConfig.mesh();
+		} catch (RuntimeException notLoaded) {
+			return false;
+		}
+	}
+
+	/** The integrated server's last tick (ns), -1 on a server. */
+	private static long serverTick() {
+		Minecraft mc = Minecraft.getInstance();
+		var s = mc == null ? null : mc.getSingleplayerServer();
+		if (s == null) return -1;
+		try {
+			int i = s.getTickCount() - 1;
+			return i < 0 ? -1 : s.tickTimes[i % s.tickTimes.length];
+		} catch (RuntimeException racing) {
+			return -1;
+		}
+	}
+
+	private static long gcCount() {
+		long c = 0;
+		for (GarbageCollectorMXBean b : gcs) c += Math.max(0, b.getCollectionCount());
+		return c;
+	}
+
+	private static long gcTime() {
+		long c = 0;
+		for (GarbageCollectorMXBean b : gcs) c += Math.max(0, b.getCollectionTime());
+		return c;
+	}
+
+	private static long at(int i, int c) {
+		return rows[((n - frames() + i) % CAP) * W + c];
+	}
+
+	/** The distribution and the slowest frames, as text for the self-check's file. */
+	static String report() {
+		int m = frames();
+		StringBuilder b = new StringBuilder("\n== FM2-0 frame times (every frame, monotonic clock; CPU on the render thread, not GPU) ==\n");
+		if (m == 0) return b.append("no frames\n").toString();
+		long[] w = new long[m];
+		for (int i = 0; i < m; i++) w[i] = at(i, C_WHOLE);
+		long[] s = w.clone();
+		java.util.Arrays.sort(s);
+		double sum = 0;
+		for (long x : s) sum += x;
+		int over33 = 0, over50 = 0, over100 = 0;
+		long run = 0, longestRun = 0;
+		for (long x : w) {
+			if (x > 33_000_000L) over33++;
+			if (x > 50_000_000L) over50++;
+			if (x > 100_000_000L) over100++;
+			run = x > 33_000_000L ? run + x : 0;
+			longestRun = Math.max(longestRun, run);
+		}
+		b.append(String.format(Locale.ROOT, "frames %d over %.1f s; mean %.2f ms (%.1f fps); median %.2f; P95 %.2f; P99 %.2f; P99.9 %.2f; most %.2f ms\n", m, sum / 1e9, sum / m / 1e6, m / (sum / 1e9),
+			q(s, 0.5), q(s, 0.95), q(s, 0.99), q(s, 0.999), s[m - 1] / 1e6));
+		b.append(String.format(Locale.ROOT, "1%% low %.1f fps, 0.1%% low %.1f fps (1000 / the mean of the slowest 1%% / 0.1%% frames' ms); lowest whole-second fps %.1f\n", low(s, 0.01), low(s, 0.001), lowestSecond(w)));
+		b.append(String.format(Locale.ROOT, "spikes: >33 ms %d, >50 ms %d, >100 ms %d; longest run of frames over 33 ms %.0f ms\n", over33, over50, over100, longestRun / 1e6));
+		b.append("slowest 20 (t s from start, whole ms | sky>solid(incl. DH) solid>transl transl>end, ms | this mod: ");
+		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(p == 0 ? "" : ", ").append(DhGroundFrameClock.NAMES[p]);
+		b.append(" ms | GC n/ms | server tick ms | mesh):\n");
+		Integer[] idx = new Integer[m];
+		for (int i = 0; i < m; i++) idx[i] = i;
+		java.util.Arrays.sort(idx, (x, y) -> Long.compare(w[y], w[x]));
+		for (int k = 0; k < Math.min(20, m); k++) {
+			int i = idx[k];
+			b.append(String.format(Locale.ROOT, "  %8.2f %7.1f |", at(i, C_START) / 1e9, w[i] / 1e6));
+			long prev = 0;
+			for (int st = 0; st < STAGES; st++) {
+				long v = at(i, C_STAGE + st);
+				b.append(v < 0 ? " -" : String.format(Locale.ROOT, " %.1f", (v - prev) / 1e6));
+				if (v >= 0) prev = v;
+			}
+			b.append(String.format(Locale.ROOT, " end %.1f |", (w[i] - prev) / 1e6));
+			for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(String.format(Locale.ROOT, " %.2f", at(i, C_PART + p) / 1e6));
+			long sv = at(i, C_SERVER);
+			b.append(String.format(Locale.ROOT, " | %d/%d | %s | %s\n", at(i, C_GC_N), at(i, C_GC_MS), sv < 0 ? "-" : String.format(Locale.ROOT, "%.1f", sv / 1e6), at(i, C_MESH) == 1 ? "on" : "off"));
+		}
+		return b.toString();
+	}
+
+	/** Every frame, one line each, for the bench and the user to send back. */
+	static String csv() {
+		StringBuilder b = new StringBuilder("t_ms,whole_ms,solid_ms,transl_ms,level_ms");
+		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(',').append(DhGroundFrameClock.NAMES[p].replace(' ', '_')).append("_ms");
+		b.append(",gc_n,gc_ms,server_tick_ms,mesh\n");
+		int m = frames();
+		for (int i = 0; i < m; i++) {
+			b.append(String.format(Locale.ROOT, "%.3f,%.3f", at(i, C_START) / 1e6, at(i, C_WHOLE) / 1e6));
+			for (int st = 0; st < STAGES; st++) {
+				long v = at(i, C_STAGE + st);
+				b.append(',').append(v < 0 ? "" : String.format(Locale.ROOT, "%.3f", v / 1e6));
+			}
+			for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(String.format(Locale.ROOT, ",%.3f", at(i, C_PART + p) / 1e6));
+			long sv = at(i, C_SERVER);
+			b.append(',').append(at(i, C_GC_N)).append(',').append(at(i, C_GC_MS)).append(',').append(sv < 0 ? "" : String.format(Locale.ROOT, "%.3f", sv / 1e6)).append(',').append(at(i, C_MESH)).append('\n');
+		}
+		return b.toString();
+	}
+
+	private static double q(long[] sorted, double p) {
+		int i = (int) Math.ceil(p * sorted.length) - 1;
+		return sorted[Math.max(0, Math.min(sorted.length - 1, i))] / 1e6;
+	}
+
+	/** 1000 / the mean ms of the slowest share of frames (at least one). */
+	private static double low(long[] sorted, double share) {
+		int k = Math.max(1, (int) Math.round(sorted.length * share));
+		double sum = 0;
+		for (int i = sorted.length - k; i < sorted.length; i++) sum += sorted[i];
+		return 1e9 / (sum / k);
+	}
+
+	private static double lowestSecond(long[] w) {
+		double lowest = Double.MAX_VALUE, acc = 0;
+		int c = 0;
+		for (long x : w) {
+			acc += x;
+			c++;
+			if (acc >= 1e9) {
+				lowest = Math.min(lowest, c / (acc / 1e9));
+				acc = 0;
+				c = 0;
+			}
+		}
+		return lowest == Double.MAX_VALUE ? -1 : lowest;
+	}
+}

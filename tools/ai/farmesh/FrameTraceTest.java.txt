@@ -1,0 +1,21 @@
+package com.yourname.radaraddon.dhground.client;
+public class FrameTraceTest {
+	public static void main(String[] a) {
+		DhGroundFrameTrace.start();
+		long t = 1_000_000_000L;
+		long[] parts = new long[DhGroundFrameClock.ALL];
+		DhGroundFrameTrace.frame(t, parts, true);
+		// 990 frames of 10 ms, 9 of 40 ms, 1 of 120 ms (two consecutive 40s at the end + the 120)
+		for (int i = 0; i < 1000; i++) {
+			long d = i < 990 ? 10_000_000L : i < 999 ? 40_000_000L : 120_000_000L;
+			parts[DhGroundFrameClock.UPLOAD] = i == 999 ? 5_000_000L : 0;
+			t += d;
+			DhGroundFrameTrace.frame(t, parts, false);
+		}
+		DhGroundFrameTrace.stop();
+		String r = DhGroundFrameTrace.report();
+		System.out.println(r);
+		String csv = DhGroundFrameTrace.csv();
+		System.out.println(csv.lines().count() + " csv lines; last: " + csv.lines().reduce((x, y) -> y).get());
+	}
+}

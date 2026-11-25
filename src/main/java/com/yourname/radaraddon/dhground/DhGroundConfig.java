@@ -13,7 +13,7 @@ public final class DhGroundConfig {
 	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS, MESH_PLANET_KM, MESH_CLOUD_Y, MESH_DISK_MB;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD, CONFIG_VERSION;
 	private static final ForgeConfigSpec.ConfigValue<String> MESH_WITH_SHADERS, MESH_SHADER_CLOUDS;
-	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_FINAL_DENSITY_COAST, MESH_TRUTH_HEIGHTS, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4, MESH_CLIMATE_LERP, MESH_CLIMATE_CHECK, MESH_CORNER_CURVE, MESH_ART_LIGHT, MESH_DH_COVER, MESH_COMPOSITE;
+	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_FINAL_DENSITY_COAST, MESH_TRUTH_HEIGHTS, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4, MESH_CLIMATE_LERP, MESH_CLIMATE_CHECK, MESH_CORNER_CURVE, MESH_ART_LIGHT, MESH_DH_COVER, MESH_COMPOSITE, MESH_ART_AO, MESH_WATER_OPTICS;
 	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION, MESH_SHADER_CONTRAST, MESH_SHADER_WARMTH, MESH_SHADER_SUN, MESH_SHADER_SKY, MESH_SHADER_FLOOR;
 	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM, MESH_FADE_SECONDS;
 
@@ -65,6 +65,8 @@ public final class DhGroundConfig {
 		MESH_ART_CLOUD_SHADOWS = b.comment("FAR-MESH meshArt (Fable 11-24 E): soft shadows of clouds, 2-4 km, drifting slowly, on the far ground (a made-up pattern, not the sky's clouds); none in rain. Only with meshArt, without a shader pack.").define("meshArtCloudShadows", true);
 		MESH_DH_COVER = b.comment("FAR-MESH with Distant Horizons (Fable 11-24 (2)): after the solid blocks the mesh drawn again where DH's sections show their walls under our ground (DH's own depth compared), so those walls are covered; DH's terrain over ours and vanilla's blocks are left as they are. Only while DH draws with a depth texture.").define("meshDhCover", true);
 		MESH_COMPOSITE = b.comment("FAR-MESH unified depth composite (11-25): the mesh's ground drawn after vanilla's solid/cutout layers and Distant Horizons, its water after vanilla's translucent layer, each pixel kept only where it is nearer than vanilla's and DH's depth; false: the old single pass after the sky. Off until the full-client bench has verified it; /radar_farmesh status says which way each frame went and why.").define("meshComposite", false);
+		MESH_ART_AO = b.comment("FAR-MESH: valleys darker by the ground's curvature (ambient occlusion). Not yet verified in a full game; off for this version.").define("meshArtAo", false);
+		MESH_WATER_OPTICS = b.comment("FAR-MESH meshArt: the far water's optics (ripples, the sky reflected by Fresnel, the sun's glint). Not yet verified in a full game; off for this version: the water as the approved 11-24 freeze had it. Biome water colours and the sea bed's shading are not affected.").define("meshWaterOptics", false);
 		MESH_ART_LIGHT = b.comment("FAR-MESH meshArt (Fable 11-24 item 2, not yet seen in a game): the land lit by the frame's own sun or moon and the sky's light (dark at night, warm low sun), not a sun fixed in the south-east.").define("meshArtLight", false);
 		MESH_CLOUDS = b.comment("FAR-MESH ⑩: a far cloud layer of our own past vanilla's clouds out to the mesh's edge (a made-up pattern, drifting, gone into the haze far off). Vanilla's clouds untouched. Off by default until tried. Only with meshArt, without a shader pack.").define("meshClouds", false);
 		MESH_CLOUD_Y = b.comment("FAR-MESH ⑩: the far cloud layer's height (vanilla's clouds are at 192).").defineInRange("meshCloudY", 192, 0, 2000);
@@ -196,6 +198,14 @@ public final class DhGroundConfig {
 			if (v instanceof com.electronwill.nightconfig.core.UnmodifiableConfig sub) dump(sub, at + e.getKey() + ".", b);
 			else if (v instanceof ForgeConfigSpec.ConfigValue<?> cv) b.append(at).append(e.getKey()).append(" = ").append(cv.get()).append('\n');
 		}
+	}
+
+	public static boolean meshArtAo() {
+		return on(MESH_ART_AO, false);
+	}
+
+	public static boolean meshWaterOptics() {
+		return on(MESH_WATER_OPTICS, false);
 	}
 
 	public static boolean meshComposite() {

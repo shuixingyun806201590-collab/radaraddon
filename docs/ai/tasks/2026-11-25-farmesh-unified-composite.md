@@ -14,6 +14,7 @@
 ## 2 已证事实（读码，除注明外）
 - 旧流程：`DhGroundMesh.render` AFTER_SKY 画 tiers→hazeBand→云→`RenderSystem.clear(DEPTH)`；AFTER_SOLID_BLOCKS `dhPass` 用 `FarVanillaSquare` 方阵+DH 深度再画一遍（98a90b9e7、241e58a48）。方阵判定违反设计约束 5，新路径不用。
 - DH 2.4.5-b 注入（原实现会话 javap）：solid HEAD `renderLods`（含 transparency=FAKE 的水）、cutout HEAD `renderFadeOpaque`、translucent HEAD 仅光影延迟。故 AFTER_CUTOUT_BLOCKS 时 DH 不透明与淡入都已画完（读码，待台架B 抓帧）。
+- 整机台架已验（台架B，bench/fullbench-b-results@a20c80b14 `docs/ai/tasks/img/farmesh/fullbench-b/1-frame-order/`，无光影两态）：旧路径主深度在 AFTER_SKY 末被网格清空；DH 在 AFTER_SKY 后、AFTER_SOLID 事件前画进自有 FBO（深度 32F，FAKE 水第二遍写进 DH 深度），合成进主帧时深度测试关、不写主深度；Embeddium 的 solid+cutout 都在 AFTER_SOLID 事件前画完；Flywheel 在 AFTER_SOLID 事件（最后监听者）中画；原版水在 AFTER_TRANSLUCENT 前画且写主深度；DH 近 18.35 / 远 9216；DH earthCurveRatio=0。⇒ G（AFTER_CUTOUT_BLOCKS）时 min(主深度, DH 深度) 即完整不透明场景（含 Flywheel、DH 水），W 时主深度含原版水：与设计一致。DH 深度 32F、近 18.35，farQuant 按 24 位估算偏保守。VS 船、本模组热成像/遮罩：场景无，未覆盖。补（t2-nooculus-order.txt）：Embeddium 下 AFTER_CUTOUT_MIPPED / AFTER_CUTOUT / AFTER_TRANSLUCENT 三事件均派发；Flywheel 在 AFTER_SOLID/last 之后、AFTER_CUTOUT_MIPPED/first 之前画且写主深度 ⇒ G 时已在深度里。DH FAKE 水写 DH 深度 ⇒ DH 水处 G 的场景是 DH 水面：网格海床不在 DH 水下画（FAKE 水不透明，无需），W 的网格水由竖直间隙让位于 DH 水。
 - 光影路径 `DhGroundMeshAfterPack`：AFTER_WEATHER 拷主深度、AFTER_LEVEL 合成，只在场景深度与 DH 深度都为 1 处放网格（`FSH` 第 673–675 行）。
 - V7 蓝白纱：冻结版即有，只在 meshWithShaders=after 且网格开时出现（模块台架，原实现会话）。根因未知，见 §7。
 
@@ -70,10 +71,49 @@ DH 近平面实际值与 DH 深度纹理格式（24 位/32F）待台架读出；
 - V8：同机位（808/-223，h578/h200，朝西平视与朝西俯 10°，时间 12500，晴，无 DH）合成路径对冻结版逐像素对比，口径 `feat/farmesh-bench-pack` 的 pixdiff.py，朝西不退步。
 - hazeBand（radius=reach×0.5）与近处高山的前后遮挡（r14t 白条）在合成路径与高空下复查。
 
+## 6.2b 竖直间隙（服务端约定 11-25，读码）
+样本=顶块方块 y，网格顶点=样本+1（与原版方块顶面共面）；网格水面=sea+0.05，原版水面≈sea−0.11（静水 8/9 高），网格水比原版水高约 0.16。两近水平面之间的竖直差 h 在眼深度上是 h/down（down=视线每单位眼深度的下降），掠射角下无界，按距离的 bias 管不住：例如相机高 10、看 200 格外水面（约 2.9°），0.16 的竖直差在眼深度上 ≈3.2 格 > bias 1.5，旧式会让网格水盖在原版水上。故：W 遍对所有像素加竖直间隙 waterClear（默认 0.5 格，`composite waterclear`）；G 遍顶面开关开时顶面改为竖直间隙 topFloor（默认 4 格，`composite topbias`）。W 遍里网格水是水平面，竖直判定几何上精确（场景点在水面以下 waterClear 以上才画网格水）。
+
+## 6.3 bias 与网格高度误差（服务端 v7，模块台架已测，feat/farmesh-srv-throughput@53d90a24 §3c）
+| 档 | 格距 | 环外缘(48 格) | 外缘处 bias(0.2%) | 网格−真实 p95 |
+|---|---|---|---|---|
+| t0 | 8 | 384 | 1.5 | 3.4（低平 1.9 / 山脊 8.9） |
+| t1 | 16 | 768 | 1.5 | 5.8 |
+| t2 | 32 | 1.5 km | 3.1 | 9.2 |
+| t3 | 64 | 3.1 km | 6.1 | 15.1 |
+| t4 | 128 | 6.1 km | 12.3 | 22.3 |
+| t5 | 256 | 12.3 km | 24.6 | 38.8 |
+高度误差 p95 为外缘 bias 的 1.5–2.3 倍（档内缘处 bias 减半，约 3–4.6 倍），且斜视时竖直误差沿视线放大 1/tanθ。故 bias 不能也不应吸收网格高度误差（AIRC：不许用加大 bias 掩盖）：网格高于真实处会盖住 DH/原版顶面（花斑），低于处侧墙露出约 δh。根治在 FM2-1b（已加载区样本=真实高度）与 L1（DH 数据进网格）；本卡只保证判定逐像素正确，误差的可见后果在台架逐档如实截图。
+
+## 6.4 V7 鉴别进展（整机台架已验，bench/fullbench-b-results@4f57f4709 1-frame-order 态 T3）
+- BSL 下 Iris gbuffer FBO 的深度附件就是主 FBO 深度 tex7；AFTER_WEATHER 的 keepDepth 从主 FBO 拷出的深度已含原版地形与水（探针 0.9992–0.9997，均 < 合成判定阈 0.99999）。⇒ 我先前的假设「拷到的深度不含地形」**被否定**；纱的来源另查（等陆地三张截图与 diag 比例）。
+- DH 在 Iris 下画进自己的 gbuffer（DH 深度 tex87），不在 tex7。
+- Iris 阴影遍也派发 SOLID/CUTOUT/TRANSLUCENT 阶段事件（在 AFTER_SKY 之前）：G/W 已加阴影遍排除，且 W 结束即清本帧合成标志（不带入下一帧 AFTER_SKY 前的事件）。光影下本就不走合成路径，此为防御。
+
+## 6.5 V7 下一批假设（未验，按台架读数逐一排除，不先改代码）
+1. 合成 pass 的混合/写掩码：`FSH` 输出 `o=vec4(c,1)` 而 blend 关；若 Iris 在 AFTER_LEVEL 后仍对主目标做一次以 alpha 为权的合成，或 Clouds=blend 时 `mix(c,pic,cloud)` 在近处亮灰像素给出部分权重——前/后读数会显示合成 pass 改了该像素。
+2. ~~AFTER_SKY 的 tint/天空带/雾盘在光影下仍画~~（台架B 排除：BSL 帧 AFTER_SKY 首尾标记间我方 draw=0，t3-bsl-order.txt 9457509/9457510）（`on()` 为真时 meshSky/tint 的条件是 `!afterPack` 与 `art`）：若某条在 afterPack 下仍执行，会写进 Iris 的天空 gbuffer，被包当作雾/天空色混到近处。核对：光影下 AFTER_SKY 我方 draw call 数应为 0。
+3. `DhGroundMeshAfterPack.draw` 解锁 DepthColorStorage 后未复锁：其后 Iris 自己的 pass 写颜色/深度的掩码异常。核对：AFTER_LEVEL 后 GL 颜色/深度写掩码与 Iris 期望值。
+4. （部分排除：Scene 拷贝与主目标、AfterPack 视口均 1280×720；Mesh 纹理尺寸待报）合成 pass 的 Scene 采样与 Mesh 纹理尺寸不一致（窗口缩放、Iris 的分辨率倍率）导致 uv 错位：近处地形边缘出现网格色。核对：Scene/Mesh/主目标三者尺寸。
+5. 光影路径的网格本身画到近处（自有 FBO 深度清为 1、网格近平面 16）：合成判定只看场景深度阈 0.99999——若纱区像素的场景深度读数 ≥0.99999（远处地形或 Iris 改过投影 near），判定会放行。核对：纱像素的 Scene 读数。
+
+## 6.6 证据与「改默认开」门槛（AIRC 11-25 定）
+- ✅ 整机台架已验：WATER-0 B 组，meshComposite=true 时外缘浅色带消失（带内 0.0434 对网格关 0.0432），737 帧 midframe failures 0（单机位、DH 开、深海、无光影）。
+- meshComposite 改默认 true 的门槛（全过才改；改后旧路径只作回退，不以关闭状态交付）：
+
+| # | 项 | 台架 | 状态 |
+|---|---|---|---|
+| 1 | 侧墙三构型（已加载区外缘、高速后零散区块、DH 稀疏段）新旧并排：海面/地表下侧墙不可见，真实与 DH 顶面保留，无新增花斑 | B | 待测 |
+| 2 | WATER-0 余组：NODH、浅水、平海床、h60/h140，带内亮度比 0.9–1.1 | B | 待测 |
+| 3 | 回退逐条强制：不比现状差、status 明示原因；全部用例 midframe failures=0 | B | 待测 |
+| 4 | V8 朝落日逐像素不退步；夜晚/正午无白带 | D | 待测 |
+| a | 动态：高速飞行边加载边飞录像，逐帧看未构网空洞的补位/让位有无闪烁、黑块 | B | 待测 |
+| b | 动态：进出世界、切维度、开关网格、窗口缩放各若干次（releases、GL 错误） | B | 待测 |
+
 ## 7 未证与残余
-- 已知限制：与 DH 的逐像素比较精度受 DH 深度格式与近平面限制；近平面 0.5、24 位时 8 km 处步长 7.6 格（已计入 bias，但比较本身粗），待台架读实际值后定。
+- ~~DH 比较精度~~：整机台架读得 DH 深度 32F、近平面 18.35，8 km 处步长 <0.3 格（按 24 位上界估算 0.21），远小于 bias；原担心不成立。
 - 曲率起点 from 用 DH 远平面，可能远于 DH 实际已生成范围；高空观感待看。
-- V7 假设（未证实）：纱的半透明形态与 AfterPack blend 模式 `mix(c,pic,cloud)` 吻合；网格盖住相机下方 BSL 体积云——都指向 AFTER_WEATHER 拷到的深度不含地形（Iris 自有 depthtex 或 D24S8→D32F 拷贝失败）。鉴别：meshShaderDiag 三比例、拷贝后 glGetError、附件格式与 depthtex0 id、cover/horizon/blend 三张。
+- V7 假设（已被台架否定，见 §6.4）：纱的半透明形态与 AfterPack blend 模式 `mix(c,pic,cloud)` 吻合；网格盖住相机下方 BSL 体积云——都指向 AFTER_WEATHER 拷到的深度不含地形（Iris 自有 depthtex 或 D24S8→D32F 拷贝失败）。鉴别：meshShaderDiag 三比例、拷贝后 glGetError、附件格式与 depthtex0 id、cover/horizon/blend 三张。
 - 实体/方块实体在 G 之后画且只测主深度：网格若在其前会被它们盖住（几何上罕见，台架看）。
 - 遍中途失败的那一帧网格缺失（AFTER_SKY 已不画，无法回补），已报 AIRC 判定。
 - 光影路径：真实水下海床插不到光影包水下（合成在包之后），写进 status。

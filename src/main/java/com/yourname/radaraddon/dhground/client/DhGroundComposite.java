@@ -157,7 +157,7 @@ public final class DhGroundComposite {
 	private static final String PRIME_VSH = "#version 150\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.0-1.0,0.0,1.0);}\n";
 	private static final String PRIME_MAIN = """
 			uniform sampler2D Mc; uniform sampler2D Dh;
-			uniform vec4 FarScene; uniform vec4 FarBias; uniform vec4 FarProj; uniform vec3 FarUp;
+			uniform vec4 FarScene; uniform vec4 FarBias; uniform vec4 FarProj; uniform vec4 FarUp;
 			void main() {
 			    float z = farLimitZ(Mc, Dh, ivec2(gl_FragCoord.xy), FarScene, FarBias, FarProj, FarUp);
 			    if (z >= 1e29) discard;
@@ -225,7 +225,7 @@ public final class DhGroundComposite {
 	 * what is there (GL_LESS: pass W keeps pass G's mesh), in the mesh projection's planes meshNear / meshFar. Colour untouched.
 	 * The caller has saved the GL state and puts it back.
 	 */
-	static void prime(int mcDepth, float mcNear, float mcFar, float p00, float p11, int dhDepth, float dhNear, float dhFar, float meshNear, float meshFar, float upX, float upY, float upZ) {
+	static void prime(int mcDepth, float mcNear, float mcFar, float p00, float p11, int dhDepth, float dhNear, float dhFar, float meshNear, float meshFar, float upX, float upY, float upZ, boolean water) {
 		org.lwjgl.opengl.GL20.glUseProgram(program);
 		GL30.glBindVertexArray(vao);
 		GL11.glDisable(GL11.GL_BLEND);
@@ -247,7 +247,7 @@ public final class DhGroundComposite {
 		org.lwjgl.opengl.GL20.glUniform4f(uScene, mcNear, mcFar, dhDepth > 0 ? dhNear : 0f, dhFar);
 		org.lwjgl.opengl.GL20.glUniform4f(uBias, (float) biasFloor, (float) biasRel, topFace ? (float) topFloor : 0f, (float) topRel);
 		org.lwjgl.opengl.GL20.glUniform4f(uProj, p00, p11, meshNear, meshFar);
-		org.lwjgl.opengl.GL20.glUniform3f(uUp, upX, upY, upZ);
+		org.lwjgl.opengl.GL20.glUniform4f(uUp, upX, upY, upZ, water ? (float) waterClear : 0f);
 		GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 		if (dhCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL14.GL_TEXTURE_COMPARE_MODE, dhCompare);
 		com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
@@ -411,8 +411,10 @@ public final class DhGroundComposite {
 	}
 
 	/** Bias (design v1 §5): max(floor, rel x distance); the top-face one switchable (AIRC 2: off by default until shown worth it). */
-	static double biasFloor = 1.5, biasRel = 0.002, topFloor = 4, topRel = 0.005;
+	static double biasFloor = 1.5, biasRel = 0.002, topFloor = 4, topRel = 0.002;
 	static boolean topFace;
+	/** The water pass: how far (blocks, vertically) the mesh's water must lie over what the scene has (vanilla's water 0.16 under it). */
+	static double waterClear = 0.5;
 
 	// ---- GPU time: GL_TIMESTAMP pairs per pass, a ring of frames, read when available
 	static final int PASS_G = 0, PASS_W = 1, PASSES = 2, RING = 4;

@@ -1,0 +1,14 @@
+== D1-bsl-dh: radaraddon-selfcheck-20261124-234146-frames.csv
+frames 306 over 317.9 s; median 1013.1 P95 1184.1 P99 1952.1 P99.9 1990.4 max 1990.4 ms; 1% low 0.51 fps, 0.1% low 0.50 fps; >33 306 >50 306 >100 306; longest run >33 ms 317.9 s
+this mod per frame (mean / P99 / max ms): tick 0.00/0.00/0.00; tiles_come 0.00/0.00/0.00; render_stage 0.03/0.09/0.27; rings 0.00/0.00/0.00; asks 0.00/0.00/0.00; drawn_tiles_handed_over 0.00/0.00/0.00; colours_put_in 0.00/0.00/0.00; parts_uploaded 0.00/0.00/0.00; tiers_swapped 0.00/0.00/0.00
+this mod sum: mean 0.03 median 0.03 P99 0.09 max 0.27 ms; share of frame time 0.00%
+GC in frames: 45 collections, 1913 ms; server tick ms median 2.8 max 13.9; mesh on in 0/306 frames
+periodicity [whole frame] local spikes 0; interval median None s; share of intervals in 0.9-1.1 s None; autocorr peak 0.2-3 s at 0.20 s r=0.985
+periodicity [this mod sum] local spikes 0; interval median None s; share of intervals in 0.9-1.1 s None; autocorr peak 0.2-3 s at 0.20 s r=0.801
+== D2-bsl-dh-mesh: radaraddon-selfcheck-20261124-235503-frames.csv
+frames 294 over 318.4 s; median 1060.3 P95 1221.1 P99 1699.1 P99.9 1957.1 max 1957.1 ms; 1% low 0.55 fps, 0.1% low 0.51 fps; >33 294 >50 294 >100 294; longest run >33 ms 318.4 s
+this mod per frame (mean / P99 / max ms): tick 3.17/6.46/18.53; tiles_come 0.00/0.00/0.00; render_stage 143.39/218.67/249.91; rings 0.93/1.86/16.64; asks 2.23/4.03/6.30; drawn_tiles_handed_over 0.16/0.91/1.01; colours_put_in 0.15/0.69/1.74; parts_uploaded 13.47/22.47/29.13; tiers_swapped 0.02/0.13/0.19
+this mod sum: mean 163.50 median 161.33 P99 253.00 max 276.04 ms; share of frame time 15.10%
+GC in frames: 28 collections, 1318 ms; server tick ms median 2.8 max 12.0; mesh on in 294/294 frames
+periodicity [whole frame] local spikes 0; interval median None s; share of intervals in 0.9-1.1 s None; autocorr peak 0.2-3 s at 0.20 s r=0.943
+periodicity [this mod sum] local spikes 0; interval median None s; share of intervals in 0.9-1.1 s None; autocorr peak 0.2-3 s at 0.20 s r=0.912
