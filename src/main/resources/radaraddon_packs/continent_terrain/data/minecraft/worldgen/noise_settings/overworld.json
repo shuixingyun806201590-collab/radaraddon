@@ -275,7 +275,11 @@
       "y_scale": 1.0,
       "type": "minecraft:noise"
     },
-    "erosion": "minecraft:overworld/erosion",
+    "erosion": {
+      "type": "radaraddon:continent_field",
+      "role": "biome_erosion",
+      "input": "minecraft:overworld/erosion"
+    },
     "depth": "minecraft:overworld/depth",
     "ridges": "minecraft:overworld/ridges",
     "initial_density_without_jaggedness": {

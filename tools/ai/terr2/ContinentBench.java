@@ -90,8 +90,8 @@ public class ContinentBench {
 			}
 			NoiseRouter r = ow.noiseRouter();
 			NoiseRouter r2 = new NoiseRouter(r.barrierNoise(), r.fluidLevelFloodednessNoise(), r.fluidLevelSpreadNoise(), r.lavaNoise(),
-					new ContinentField(ContinentField.Role.TEMPERATURE, r.temperature(), java.util.Optional.of(r.erosion()), java.util.Optional.of(r.ridges())), new ContinentField(ContinentField.Role.VEGETATION, r.vegetation()),
-					r.continents(), r.erosion(), r.depth(), r.ridges(), r.initialDensityWithoutJaggedness(),
+					new ContinentField(ContinentField.Role.TEMPERATURE, r.temperature()), new ContinentField(ContinentField.Role.VEGETATION, r.vegetation()),
+					r.continents(), new ContinentField(ContinentField.Role.BIOME_EROSION, r.erosion()), r.depth(), r.ridges(), r.initialDensityWithoutJaggedness(),
 					new ContinentField(ContinentField.Role.FINAL, r.finalDensity().mapAll(ContinentBench::wrapSlide)), r.veinToggle(), r.veinRidged(), r.veinGap());
 			s = new NoiseGeneratorSettings(ow.noiseSettings(), ow.defaultBlock(), ow.defaultFluid(), r2, ow.surfaceRule(), ow.spawnTarget(),
 					ow.seaLevel(), ow.disableMobGeneration(), ow.aquifersEnabled(), ow.oreVeinsEnabled(), ow.useLegacyRandomSource());
@@ -192,6 +192,39 @@ public class ContinentBench {
 			for (int k = 5; k + 2 < a.length; k += 3) {
 				int x = Integer.parseInt(a[k + 1]), z = Integer.parseInt(a[k + 2]);
 				render(map(Z, x - 800, z - 800, 200, 200, 8), g, new File(dir, "view-" + a[k] + ".png"), true);
+			}
+			return;
+		}
+		if (a.length > 4 && a[4].equals("climate")) {       // climate <x> <z>: 200 x 200 every 8, one grey image per climate parameter
+			int cx = Integer.parseInt(a[5]), cz = Integer.parseInt(a[6]), n = 200;
+			double[][] v = new double[15][n * n];
+			String[] nm = {"temperature", "humidity", "continents", "erosion", "depth", "weirdness", "height", "g-erosion", "g-lift", "g-slide", "g-coast", "zone-d", "offset", "v-offset", "v-height"};
+			java.util.Map<String, Integer> names = new java.util.TreeMap<>();
+			String[] bn = new String[n * n];
+			IntStream.range(0, n * n).parallel().forEach(i -> {
+				int x = cx - 800 + (i % n) * 8, z = cz - 800 + (i / n) * 8, y = Math.max(Z.top(x, z), 62);
+				net.minecraft.world.level.biome.Climate.TargetPoint t = Z.rs().sampler().sample(x >> 2, y >> 2, z >> 2);
+				v[0][i] = t.temperature() / 10000.0; v[1][i] = t.humidity() / 10000.0; v[2][i] = t.continentalness() / 10000.0;
+				v[3][i] = t.erosion() / 10000.0; v[4][i] = t.depth() / 10000.0; v[5][i] = t.weirdness() / 10000.0; v[6][i] = y;
+				v[7][i] = g.erosion(x, z); v[8][i] = g.lift(x, z); v[9][i] = g.slide(x, z); v[10][i] = g.coast(x, z); v[11][i] = TABLE.distance(x, z);
+				v[12][i] = ROUTER.depth().compute(new net.minecraft.world.level.levelgen.DensityFunction.SinglePointContext(x, 64, z)) - 0.5;
+				v[13][i] = V.rs().router().depth().compute(new net.minecraft.world.level.levelgen.DensityFunction.SinglePointContext(x, 64, z)) - 0.5; v[14][i] = V.top(x, z);
+				String b = Z.biome(x, y, z);
+				bn[i] = b;
+				synchronized (names) { names.merge(b, 1, Integer::sum); }
+			});
+			out("CLIMATE biomes %s", names);
+			try (java.io.PrintWriter pw = new java.io.PrintWriter(new File(dir, "climate.tsv"))) {
+				pw.println(String.join("\t", nm));
+				for (int i = 0; i < n * n; i++) { StringBuilder sb = new StringBuilder(); for (int k = 0; k < nm.length; k++) sb.append(k > 0 ? "\t" : "").append((float) v[k][i]); sb.append("\t").append(bn[i]); pw.println(sb); }
+			}
+			for (int k = 0; k < nm.length; k++) {
+				double lo = Double.MAX_VALUE, hi = -Double.MAX_VALUE;
+				for (double q : v[k]) { lo = Math.min(lo, q); hi = Math.max(hi, q); }
+				BufferedImage im = new BufferedImage(n, n, BufferedImage.TYPE_INT_RGB);
+				for (int i = 0; i < n * n; i++) { int c = (int) (255 * (v[k][i] - lo) / Math.max(1e-9, hi - lo)); im.setRGB(i % n, i / n, rgb(c, c, c)); }
+				ImageIO.write(im, "png", new File(dir, "climate-" + nm[k] + ".png"));
+				out("CLIMATE %s %.3f..%.3f", nm[k], lo, hi);
 			}
 			return;
 		}
@@ -370,7 +403,7 @@ public class ContinentBench {
 			double ge = g.erosion(x, z);
 			if (ge > 0.56) { wetN++; if (m.h[i] < 63) wetLow++; }
 			if (ge > 0.40 && ge <= 0.56) wetEdge++;
-			if (m.b[i].startsWith("windswept") && !m.b[i].contains("savanna") && !inRange(x, z)) { windOut++; if (ge > 0.40) windEdge++; }
+			if (m.b[i].startsWith("windswept") && !inRange(x, z)) { windOut++; if (ge > 0.40) windEdge++; }
 			if (m.b[i].contains("savanna") || m.b[i].contains("desert") || m.b[i].contains("badlands") || m.b[i].contains("jungle")) {
 				if (hot++ < 6 && label.equals("pack")) out("   HOT %s at %d %d y%d d %.0f coast %.0f tempBias %.2f vegBias %.2f", m.b[i], x, z, m.h[i], TABLE.distance(x, z), g.coast(x, z), g.tempBias(x, z), g.vegBias(x, z));
 			}
@@ -385,6 +418,8 @@ public class ContinentBench {
 		for (var e : cl.entrySet()) sb.append(String.format(" %s %.1f%%", e.getKey(), e.getValue() * 100.0 / land));
 		out("WETLAND %s: wetland %.2f%% of zone land, edge ring %.2f%%, ground below y63 in the wetland %.1f%%; windswept off the range %.2f%% of land, of it at a wetland edge %d of %d",
 				label, wetN * 100.0 / Math.max(1, land), wetEdge * 100.0 / Math.max(1, land), wetLow * 100.0 / Math.max(1, wetN), windOut * 100.0 / Math.max(1, land), windEdge, windOut);
+		if (label.equals("pack")) CHECK("v2 windswept off the landmark range < 0.05% (incl. wetland edges)", windOut * 100.0 / Math.max(1, land) < 0.05,
+				String.format("%.3f%% (%d of %d land samples)", windOut * 100.0 / Math.max(1, land), windOut, land));
 		out("AUDIT %s: zone land %d samples; max y%d; classes%s; windswept hills/forest/gravelly %.1f%%, swamp %.1f%%", label, land, max, sb, wind * 100.0 / Math.max(1, land), swamp * 100.0 / Math.max(1, land));
 		Collections.sort(hs);
 		double p90 = hs.isEmpty() ? 0 : hs.get((int) (hs.size() * 0.9));

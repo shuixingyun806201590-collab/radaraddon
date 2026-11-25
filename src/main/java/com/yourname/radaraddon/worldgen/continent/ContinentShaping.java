@@ -19,9 +19,9 @@ public final class ContinentShaping {
 	 *  temperature band &gt; 1 (&gt;= -0.15), humidity band &lt; 4, weirdness slice max &gt;= 0, called for the erosion band 0.45..0.55):
 	 *  there the temperature is pushed into band 1, so vanilla keeps its middle / windswept-hills choice. Margins: erosion
 	 *  0.44..0.56, weirdness &gt;= -0.02, temperature &lt;= -0.17. */
-	public static final double SAV_ERO_LO = 0.44, SAV_ERO_HI = 0.56, SAV_WEIRD = -0.02, SAV_TMAX = -0.17;
 	/** Option G: erosion cap off the landmark range (guide erosion &gt;= RANGE_GUIDE_ERO); wetlands (guide erosion above WET_FROM)
 	 *  follow the guide, with WET_KEEP of the vanilla value once at WET_FULL. */
+	public static final double BAND_LO = 0.44, BAND_HI = 0.56;
 	public static final double ERO_CAP = 0.44, RANGE_GUIDE_ERO = 0.2, WET_FROM = 0.40, WET_FULL = 0.60, WET_KEEP = 0.04;
 	/** Card v2: erosion in the zone not below this, except where the guide itself is lower (the landmark range): erosion bands
 	 *  0..1, below -0.375, carry peaks and snowy slopes. */
@@ -94,6 +94,52 @@ public final class ContinentShaping {
 		return v + (t - v) * w;
 	}
 
+	/**
+	 * Biome-only erosion (router erosion slot, designer 11-25): {@code v} is the terrain erosion; off the landmark range a value in
+	 * vanilla's windswept band 0.45..0.55 is pushed to its nearer side (wetland edge: 0.56 swamp side, otherwise 0.44), so no thin
+	 * windswept (gravel / stone) ring is left. Heights never read this slot; the aquifer only compares it with -0.225, untouched here.
+	 */
+	public static double biomeErosion(double v, double d, double x, double z, ContinentGuide g) {
+		if (g == null || weight(d) <= 0 || v <= BAND_LO || v >= BAND_HI) return v;
+		if (g.erosion(x, z) < RANGE_GUIDE_ERO) return v;
+		return v < 0.5 ? BAND_LO : BAND_HI;
+	}
+
+	/**
+	 * Landmark range only (designer 11-25): where the weirdness is read, as a block offset {x, z}. Vanilla's valleys follow the
+	 * closed loops of the weirdness noise, which on the high range drew near-perfect rings; a two-scale warp, fading in with the
+	 * range's top-slide shift, bends them into irregular valleys. Zero off the range.
+	 */
+	public static boolean rangeWarp(double x, double z, ContinentGuide g, double[] out) {
+		if (g == null) return false;
+		double a = smoothstep(0, 20, g.slide(x, z));
+		if (a <= 0) return false;
+		out[0] = a * (RW_AMP * vnoise(x / RW_SCALE, z / RW_SCALE, 11) + 0.3 * RW_AMP * vnoise(x / (RW_SCALE * 0.4), z / (RW_SCALE * 0.4), 13));
+		out[1] = a * (RW_AMP * vnoise(x / RW_SCALE, z / RW_SCALE, 17) + 0.3 * RW_AMP * vnoise(x / (RW_SCALE * 0.4), z / (RW_SCALE * 0.4), 19));
+		return true;
+	}
+
+	public static final double RW_AMP = 140, RW_SCALE = 600;
+
+	/** Smooth value noise in [-1, 1] on a unit lattice (deterministic hash, quintic fade). */
+	static double vnoise(double x, double z, int salt) {
+		double fx = Math.floor(x), fz = Math.floor(z);
+		long ix = (long) fx, iz = (long) fz;
+		double u = fade(x - fx), w = fade(z - fz);
+		double a = lat(ix, iz, salt), b = lat(ix + 1, iz, salt), c = lat(ix, iz + 1, salt), e = lat(ix + 1, iz + 1, salt);
+		return (a + (b - a) * u) * (1 - w) + (c + (e - c) * u) * w;
+	}
+
+	private static double fade(double t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+
+	private static double lat(long x, long z, int salt) {
+		long h = x * 0x9E3779B97F4A7C15L ^ z * 0xC2B2AE3D27D4EB4FL ^ salt * 0x165667B19E3779F9L;
+		h = (h ^ (h >>> 30)) * 0xBF58476D1CE4E5B9L;
+		h = (h ^ (h >>> 27)) * 0x94D049BB133111EBL;
+		h ^= h >>> 31;
+		return (h >>> 11) * 0x1.0p-53 * 2 - 1;
+	}
+
 	public static double ridges(double v, double d, double x, double z, ContinentGuide g) {
 		double w = g == null ? 0 : weight(d);
 		if (w <= 0) return v;
@@ -134,17 +180,12 @@ public final class ContinentShaping {
 		return v + k * Math.max(0, ENTRANCE_SHUT - v);
 	}
 
+	/** Round 3: the windswept-savanna guard is gone (biome erosion never reaches the windswept band off the range). */
 	public static double temperature(double v, double d, double x, double z, ContinentGuide g) {
-		return temperature(v, d, x, z, g, Double.NaN, Double.NaN);
-	}
-
-	/** {@code erosion}/{@code weirdness}: the router's values at the point (NaN when not wired: no savanna guard). */
-	public static double temperature(double v, double d, double x, double z, ContinentGuide g, double erosion, double weirdness) {
 		double w = g == null ? 0 : weight(d);
 		if (w <= 0) return v;
 		double t = TEMP_KEEP * v + g.tempBias(x, z);
 		t = Math.min(TEMP_MAX, t);                                                    // temperate everywhere: no hot biomes
-		if (erosion >= SAV_ERO_LO && erosion <= SAV_ERO_HI && weirdness >= SAV_WEIRD) t = Math.min(SAV_TMAX, t);   // no windswept savanna
 		if (g.vegBias(x, z) < DRY) t = Math.max(DRY_TMIN, Math.min(DRY_TMAX, t));   // dry ground: no snow fields on the plateau either
 		return v + (t - v) * w;
 	}

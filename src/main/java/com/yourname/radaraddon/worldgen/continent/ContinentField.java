@@ -26,7 +26,9 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 
 	public enum Role implements StringRepresentable {
 		CONTINENTS("continents"), EROSION("erosion"), RIDGES("ridges"), OFFSET("offset"), BASE_3D("base_3d"),
-		ENTRANCES("entrances"), TEMPERATURE("temperature"), VEGETATION("vegetation"), FINAL("final"), TOP_SLIDE("top_slide");
+		ENTRANCES("entrances"), TEMPERATURE("temperature"), VEGETATION("vegetation"), FINAL("final"), TOP_SLIDE("top_slide"),
+		/** v2 round 3: the router's erosion slot (biomes and the aquifer only); input is the terrain erosion */
+		BIOME_EROSION("biome_erosion");
 
 		public static final Codec<Role> CODEC = StringRepresentable.fromEnum(Role::values);
 		private final String name;
@@ -110,14 +112,17 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 		return switch (role) {
 			case CONTINENTS -> ContinentShaping.continents(v, d, x, z, g);
 			case EROSION -> ContinentShaping.erosion(v, d, x, z, g);
-			case RIDGES -> ContinentShaping.ridges(v, d, x, z, g);
+			case BIOME_EROSION -> ContinentShaping.biomeErosion(v, d, x, z, g);
+			case RIDGES -> {
+				double[] r = SCRATCH.get().r;
+				if (ContinentShaping.rangeWarp(x, z, g, r))
+					v = input.compute(new DensityFunction.SinglePointContext((int) Math.round(x + r[0]), ctx.blockY(), (int) Math.round(z + r[1])));
+				yield ContinentShaping.ridges(v, d, x, z, g);
+			}
 			case OFFSET -> ContinentShaping.offset(v, d, x, z, g, SCRATCH.get().r);
 			case BASE_3D -> ContinentShaping.base3d(v, d, x, z, g);
 			case ENTRANCES -> ContinentShaping.entrances(v, d, x, z, g);
-			case TEMPERATURE -> {
-				if (g == null || ContinentShaping.weight(d) <= 0 || erosion.isEmpty() || ridges.isEmpty()) yield ContinentShaping.temperature(v, d, x, z, g);
-				yield ContinentShaping.temperature(v, d, x, z, g, erosion.get().compute(ctx), ridges.get().compute(ctx));
-			}
+			case TEMPERATURE -> ContinentShaping.temperature(v, d, x, z, g);   // optional erosion / ridges inputs: read, no longer used
 			case VEGETATION -> ContinentShaping.vegetation(v, d, x, z, g);
 			case FINAL, TOP_SLIDE -> v;
 		};
@@ -149,7 +154,7 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 		double lo = input.minValue();
 		return switch (role) {
 			case CONTINENTS -> Math.min(Math.min(lo, ZoneFieldConstants.DEEP), -0.75 + ContinentShaping.CONT_KEEP * Math.min(lo, 0));
-			case EROSION, RIDGES -> Math.min(lo, -1.0);
+			case EROSION, RIDGES, BIOME_EROSION -> Math.min(lo, -1.0);
 			case OFFSET -> Math.min(lo, -1.0);
 			case BASE_3D, ENTRANCES -> lo;
 			case TOP_SLIDE -> Math.min(lo, 0);
@@ -163,7 +168,7 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 		double hi = input.maxValue();
 		return switch (role) {
 			case CONTINENTS -> Math.max(Math.max(hi, ZoneFieldConstants.LAND_MAX), 0.5 + ContinentShaping.CONT_KEEP * Math.max(hi, 0));
-			case EROSION, RIDGES -> Math.max(hi, 1.0);
+			case EROSION, RIDGES, BIOME_EROSION -> Math.max(hi, 1.0);
 			case OFFSET -> Math.max(hi, 1.5) + 0.3;
 			case BASE_3D -> hi;
 			case TOP_SLIDE -> Math.max(hi, 1);

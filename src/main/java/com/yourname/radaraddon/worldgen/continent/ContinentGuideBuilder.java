@@ -380,14 +380,24 @@ public final class ContinentGuideBuilder {
 				crH[k] = env * clamp(0.36 + 0.64 * bump + 0.06 * n1[k], 0.2, 1.0);   // peaks and saddles by construction            // peaks and saddles along the crest
 				crW[k] = half * (0.9 + 0.85 * env) * (0.85 + 0.35 * n2[k]);      // width varies along the crest
 			}
-			List<double[]> spurs = new ArrayList<>();                          // {x0, z0, x1, z1, height, width}
-			int nsp = rng.nextInt(3, 6);
+			// spurs (designer 11-25: no straight segments): each a bent polyline whose heading drifts, height and width tapering
+			// with noise along it; drawn with its own generator so the rest of the guide keeps its random draws
+			Rng sr = new Rng(seed * 0x9E3779B97F4A7C15L + 0x5B0B_5EEDL);
+			int nsp = rng.nextInt(3, 6), sp = 10;
+			double[][] spX = new double[nsp][sp], spZ = new double[nsp][sp], spH = new double[nsp][sp], spW = new double[nsp][sp];
 			for (int q = 0; q < nsp; q++) {
 				int k = rng.nextInt(nc / 5, nc * 4 / 5);
 				double ang = dir + (rng.nextDouble() < 0.5 ? Math.PI : 0) + rng.uniform(-0.55, 0.55);   // off either flank, at an angle
-				double sl = rng.uniform(1500, 3000);
-				double sx = crx[k] + StrictMath.cos(ang) * sl, sz = crz[k] + StrictMath.sin(ang) * sl;
-				spurs.add(new double[]{crx[k], crz[k], sx, sz, crH[k] * rng.uniform(0.55, 0.8), crW[k] * rng.uniform(0.35, 0.55)});
+				double sl = rng.uniform(1500, 3000), h0 = crH[k] * rng.uniform(0.55, 0.8), w0 = crW[k] * rng.uniform(0.35, 0.55);
+				double turn = sr.uniform(-0.5, 0.5), x = crx[k], z = crz[k];
+				for (int j = 0; j < sp; j++) {
+					double t = (double) j / (sp - 1);
+					spX[q][j] = x; spZ[q][j] = z;
+					spH[q][j] = h0 * (1 - 0.7 * t) * sr.uniform(0.85, 1.1);
+					spW[q][j] = w0 * (1 - 0.55 * t) * sr.uniform(0.7, 1.25);
+					ang += turn / sp + sr.uniform(-0.35, 0.35);
+					x += StrictMath.cos(ang) * sl / (sp - 1); z += StrictMath.sin(ang) * sl / (sp - 1);
+				}
 			}
 			double[] rangeRaw = new double[n];
 			IntStream.range(0, n).parallel().forEach(i -> {
@@ -399,15 +409,17 @@ public final class ContinentGuideBuilder {
 					if (d2 < best) { best = d2; bh = crH[k] + (crH[k + 1] - crH[k]) * tt; bw = crW[k] + (crW[k + 1] - crW[k]) * tt; }
 				}
 				double r = bh * StrictMath.exp(-best / (bw * bw));
-				for (double[] sp : spurs) {
-					double ex = sp[2] - sp[0], ez = sp[3] - sp[1], l2 = ex * ex + ez * ez;
-					double tt = clamp(((x - sp[0]) * ex + (z - sp[1]) * ez) / l2, 0, 1);
-					double dx = x - sp[0] - tt * ex, dz = z - sp[1] - tt * ez, w = sp[5] * (1 - 0.6 * tt);
-					r = Math.max(r, sp[4] * (1 - 0.7 * tt) * StrictMath.exp(-(dx * dx + dz * dz) / (w * w)));
-				}
+				for (int q = 0; q < nsp; q++)
+					for (int j = 0; j + 1 < sp; j++) {
+						double ex = spX[q][j + 1] - spX[q][j], ez = spZ[q][j + 1] - spZ[q][j], l2 = ex * ex + ez * ez;
+						double tt = clamp(((x - spX[q][j]) * ex + (z - spZ[q][j]) * ez) / l2, 0, 1);
+						double dx = x - spX[q][j] - tt * ex, dz = z - spZ[q][j] - tt * ez;
+						double w = spW[q][j] + (spW[q][j + 1] - spW[q][j]) * tt, h = spH[q][j] + (spH[q][j + 1] - spH[q][j]) * tt;
+						r = Math.max(r, h * StrictMath.exp(-(dx * dx + dz * dz) / (w * w)));
+					}
 				rangeRaw[i] = r;
 			});
-			double[] rw = g.warp(rng, rangeRaw, 300, 1500);          // ragged edges
+			double[] rw = g.warp(sr, g.warp(rng, rangeRaw, 300, 1500), 140, 500);   // ragged edges, two scales (no straight contours)
 			for (int i = 0; i < n; i++) {
 				range[i] = dc[i] > 0 ? rw[i] : 0;
 				rangeSoft[i] = range[i];
