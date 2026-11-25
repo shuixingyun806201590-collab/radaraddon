@@ -233,6 +233,12 @@ public final class FmTest {
 		case "srvlook" -> new String[] {"goto 1700 -12500 400", "full", "shot isle_h400 0", "shot isle_h400d45 45", "biomego beach 400", "full", "shot beach_h400 0", "shot beach_h400d45 45", "biomego desert 400", "full", "shot desert_h400 0", "shot desert_h400d45 45", "goto 3988 192 400", "full", "shot t1_h400 0", "shot t1_h400d45 45", "exit"};
 		// DH LOD template for v3v8 with DH on (11-25): some 6 min over the v3v8 sea place and 6 min over T1, then the world is kept
 		case "dhprep" -> new String[] {"seato 100", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "srv sea", "flyto 160", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "settle", "srv t1", "exit"};
+		// clouds (feat/farmesh-clouds-soft, 11-25): 1) h900 over T1, 60 and 90 down looking north (east = right), noon and 10000
+		case "cloudalign" -> new String[] {"flyto 900", "groundinfo", "env 6000 clear", "settle", "settle", "settle", "shot cl_noon_d60 60 180", "shot cl_noon_d90 90 180", "env 10000 clear", "settle", "settle", "settle", "shot cl_t10000_d60 60 180", "shot cl_t10000_d90 90 180", "exit"};
+		// 2) soft edges: h300 level and 20 up, noon, looking north
+		case "cloudsoft" -> new String[] {"flyto 300", "env 6000 clear", "settle", "settle", "settle", "shot cl_h300_level 0 180", "shot cl_h300_up20 -20 180", "exit"};
+		// 3) night and rain: h300 level looking north
+		case "cloudnight" -> new String[] {"flyto 300", "env 18000 clear", "settle", "settle", "settle", "shot cl_night_level 0 180", "shot cl_night_up20 -20 180", "env 6000 rain", "settle", "settle", "settle", "shot cl_rain_level 0 180", "shot cl_rain_up20 -20 180", "exit"};
 		case "scwatch" -> new String[] {"flyto 150", "cmd radar_farmesh selfcheck watch 1", "wait 75", "exit"};
 		case "scroute" -> new String[] {"flyto 150", "cmd radar_farmesh selfcheck route", "scfile 600", "exit"};
 		case "artup" -> new String[] {"hover 100", "shot h100 0", "shot h100u10 -10", "hover 400", "shot h400 0", "shot h400d30 30", "hover 2000", "shot h2000 0", "hover 8000", "shot h8000 0", "exit"};
@@ -539,7 +545,8 @@ public final class FmTest {
 				next = chunksSteady(mc, now, t);
 			}
 			case "seato" -> {
-				// stutter/water (11-24): the player over the nearest deep_*ocean, not frozen (deep_dark is a cave biome: left out, 11-24 sunset run found it), from (X, Z) (the server's biome search,
+				// stutter/water (11-24): the player over the nearest deep_*ocean, not frozen (-Dfm.seaold: the first predicate, deep_* not frozen, which
+				// matched deep_dark at 808 -223: the sunset place of the V8 runs) (deep_dark is a cave biome: left out, 11-24 sunset run found it), from (X, Z) (the server's biome search,
 				// the same seed so the same place every run), at absolute height p[1], yaw -90, creative and flying; found once, then reused
 				if (first) {
 					mc.setCameraEntity(mc.player);
@@ -547,7 +554,7 @@ public final class FmTest {
 					String h = p[1];
 					srv.execute(() -> {
 						if (seaX == null) {
-							var found = srv.overworld().findClosestBiome3d(b -> b.unwrapKey().map(k -> k.location().getPath().startsWith("deep_") && k.location().getPath().endsWith("ocean") && !k.location().getPath().contains("frozen")).orElse(false),
+							var found = srv.overworld().findClosestBiome3d(b -> b.unwrapKey().map(k -> (Boolean.getBoolean("fm.seaold") ? k.location().getPath().startsWith("deep_") : k.location().getPath().startsWith("deep_") && k.location().getPath().endsWith("ocean")) && !k.location().getPath().contains("frozen")).orElse(false),
 								net.minecraft.core.BlockPos.containing(X, 63, Z), 6400, 32, 64);
 							if (found == null) { say("SEATO no deep ocean within 6400 of " + X + " " + Z); seaX = X; seaZ = Z; }
 							else { seaX = found.getFirst().getX() + 0.5; seaZ = found.getFirst().getZ() + 0.5; say("SEATO found " + found.getSecond().unwrapKey().map(k -> k.location().toString()).orElse("?") + " at " + seaX + " " + seaZ); }
@@ -577,6 +584,16 @@ public final class FmTest {
 					String biome = lvl.getBiome(new net.minecraft.core.BlockPos(bx, Math.max(floor, lvl.getSeaLevel()), bz)).unwrapKey().map(k -> k.location().toString()).orElse("?");
 					say(String.format("BORDER %s at %d %d (render distance %d): biome %s, floor %d, surface %d, sea %d, water depth %d", p.length > 1 ? p[1] : "", bx, bz, rd, biome, floor, surf, lvl.getSeaLevel(), Math.max(0, lvl.getSeaLevel() - 1 - floor)));
 				});
+				next = true;
+			}
+			case "groundinfo" -> {
+				// (clouds 11-25) the generator's ground under the camera and its mean / min / max every 32 blocks within 512
+				int cx = mc.player.getBlockX(), cz = mc.player.getBlockZ(), g0 = groundFollow0(mc, cx, cz);
+				long sum = 0; int n = 0, lo = 9999, hi = -9999;
+				for (int dx = -512; dx <= 512; dx += 32) for (int dz = -512; dz <= 512; dz += 32) {
+					int g = Math.max(mc.level.getSeaLevel(), groundFollow0(mc, cx + dx, cz + dz)); sum += g; n++; lo = Math.min(lo, g); hi = Math.max(hi, g);
+				}
+				say(String.format("GROUND under %d %d: %d; within 512 (sea level as the floor): mean %.1f min %d max %d; camera y %.1f", cx, cz, g0, sum / (double) n, lo, hi, mc.player.getY()));
 				next = true;
 			}
 			case "status" -> {
