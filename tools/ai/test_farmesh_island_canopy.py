@@ -87,6 +87,8 @@ public final class IslandCanopyProbe {
         DhGroundTile noTree=DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(16,16,70,X,DhGroundTruthApply.L1,X)),k->k==unknown.key()?unknown:null,0).get(unknown.key());
         check(DhGroundCanopy.blended(noTree,band,2,2,0)==0,"confirmed no-crown does not inherit forest");
         check(DhGroundCanopy.blended(noTree,band,2,2,1)==22,"coarse field authoritative at full band weight");
+        DhGroundMeshBand missingBand=new DhGroundMeshBand(0,64,0,64,16,Map.of(),false,false);
+        check(DhGroundCanopy.blended(fine,missingBand,2,2,1)==22,"missing coarse tile does not erase measured fine crown");
         check(DhGroundCanopy.encode(0)==0 && DhGroundCanopy.encode(64)==255 && DhGroundCanopy.encode(22)==88,"quarter-block encoding fits unsigned byte");
         check(DhGroundCanopy.markedDelta(-99999)==12000 && DhGroundCanopy.markedDelta(99999)==28000,"crown marker is disjoint from bare signed-short delta");
         check(DhGroundCanopy.markedDelta(3.25)-DhGroundCanopy.MARKER==13,"bare morph delta remains exact");
