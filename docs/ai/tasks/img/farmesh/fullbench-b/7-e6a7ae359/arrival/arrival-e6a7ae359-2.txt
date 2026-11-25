@@ -1,0 +1,3 @@
+tag e6a7ae359-2 jar 0802077dbf6ebb1e start->join 160 s
+15 s after tp: wanted 1215: come 1215, on screen (live) 1215
+ALL LIVE 15 s after tp
