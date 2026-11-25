@@ -7,6 +7,7 @@ import com.yourname.radaraddon.dhground.DhGroundTile;
  * anew a tile, some 20 KB each). Top-level (project rule).
  */
 final class DhGroundMeshScratch {
+	final double[] crown=new double[5], crownOld=new double[5], crownFine=new double[25], crownFineOld=new double[25];
 	static final int M = DhGroundTile.N + 3, N1 = DhGroundTile.N + 1;
 	final double[] base = new double[M * M], fine = new double[M * M], target = new double[M * M], w = new double[M * M], h = new double[M * M], to = new double[M * M];
 	final int[] light = new int[N1 * N1], faceLight = new int[DhGroundTile.N * DhGroundTile.N], ao = new int[M * M];
