@@ -1,12 +1,4 @@
 #!/bin/bash
-# FAR-MESH module bench (stutter/water card 11-24): the dhground sources of the working tree + MC stand-ins (stub/) + harness (h/),
-# no Minecraft needed. Copy this folder somewhere, rename *.java.txt -> *.java, then: bash build.sh <repo>; java -cp out <class>
-#   ...client.RingsSame      the ring walk's output equal to the old one (old/), and its time
-#   ...client.RingsEquivalence [random=100000] [oldEvery=400]   offline assertion: edge + random cases, exit 1 on a difference
-#   ...client.AoTest     AO in the colour's blue: flat none, valley darker, one value at shared corners, band edge = coarser tier (exit 1 on failure)
-#   ...client.FanTest    v7 fan: every ground vertex on surfaceAt, shared edges bit for bit, fanned share and vertices a tile by tier (exit 1 on failure)
-#   ...client.Bench 5        per tile: render-thread colours put, buffer build, KB allocated
-#   ...client.BenchFrames new|old <m/s> <s> <finest tier>   moving camera, 60 fps: this module's render-thread ms a frame
-# (old/ also needs the pre-change DhGroundMeshColours / DhGroundMeshBuild renamed *Old for ColoursSame / BuildSame: git show <base>:...)
-R=${1:-/home/user/radaraddon}; SRC=$R/src/main/java/com/yourname/radaraddon/dhground; cd "$(dirname "$0")" && rm -rf out && mkdir out
-javac -nowarn -d out $(find stub old h -name '*.java') $SRC/DhGroundTile.java $SRC/DhGroundColours.java $SRC/DhGroundMeshMath.java $SRC/DhGroundRings.java $SRC/DhGroundCover.java $SRC/client/DhGroundMeshColours.java $SRC/client/DhGroundPalette.java $SRC/client/DhGroundLook.java $SRC/client/DhGroundMeshBuild.java $SRC/client/DhGroundMeshBand.java $SRC/client/DhGroundMeshScratch.java
+# Module bench build: real dhground sources (the working tree) + stand-ins + old copies + harness
+S=$(dirname $0); cd $S && O=${OUT:-out}; rm -rf $O && mkdir $O && SRC=/home/user/radaraddon/src/main/java/com/yourname/radaraddon/dhground
+javac -nowarn -d $O $(find stub -name '*.java') $SRC/DhGroundTile.java $SRC/DhGroundColours.java $SRC/DhGroundMeshMath.java $SRC/DhGroundRings.java $SRC/DhGroundCover.java $SRC/client/DhGroundMeshColours.java $SRC/client/DhGroundPalette.java $SRC/client/DhGroundLook.java $SRC/client/DhGroundMeshBuild.java $SRC/client/DhGroundMeshBand.java $SRC/client/DhGroundMeshScratch.java $SRC/DhGroundSurfaceRule.java $SRC/DhGroundTruthApply.java $SRC/client/DhGroundL1.java $(find old -name '*.java') $(find h -name '*.java') "$@" 2>&1 | grep -v 'Note\|Picked'
