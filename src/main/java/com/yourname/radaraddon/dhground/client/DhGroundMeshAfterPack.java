@@ -44,15 +44,82 @@ public final class DhGroundMeshAfterPack {
 	}
 
 	static long frames, shadowSkips, copies;
-	private static int fbo, colourTex, depthRb, sceneCopy, picCopy, w, h, sceneW, sceneH, picW, picH;
+	private static int fbo, colourTex, meshDepthTex, sceneCopy, picCopy, w, h, sceneW, sceneH, picW, picH;
 	private static int uFogSky;
-	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog;
+	// Experimental low-frequency correction, not a blur of the final scene.
+	private static int edgeFbo, edgeTex, edgePackTex, edgeW, edgeH, uEdgePass, uEdgeField, uEdgePackField, uEdgeReady;
+	private static boolean edgeBroken;
+	private static int uMeshDepth, uDepthPlanes, uMeshPlanes, uProjScale, uDhOpaque, uHasDhOpaque, uV4Debug, uV4Transport, uV4Geometry, uSceneOpaque, uHasSceneOpaque, uV4Hybrid;
+	private static int uV4Region, uV4Seam, uHorizonPts, uHorizonCount, uRegionalStrength, uV5Reconstruct;
+	private static final boolean V5_RECONSTRUCT = !Boolean.getBoolean("radar.farmesh.v4e.noReconstruct");
+	private static final boolean V4_REGION = !Boolean.getBoolean("radar.farmesh.v4d.noRegion");
+	private static final boolean V4_SEAM = !Boolean.getBoolean("radar.farmesh.v4d.noSeam");
+	private static int horizonCount;
+	// Startup-only experimental controls; normal rendering is mode 0.
+	private static final int V4_DEBUG = Math.max(0, Math.min(15, Integer.getInteger("radar.farmesh.v4e.debug", Integer.getInteger("radar.farmesh.v4d.debug", Integer.getInteger("radar.farmesh.v4c.debug", 0)))));
+	private static final boolean V4_TRANSPORT = !Boolean.getBoolean("radar.farmesh.v4c.noTransport");
+	private static final boolean V4_GEOMETRY = Boolean.getBoolean("radar.farmesh.v4c.geometryFallback");
+	private static final boolean V4_HYBRID = !Boolean.getBoolean("radar.farmesh.v4c.noHybrid");
+	private static String sceneWaterWay = "unavailable";
+	private static Class<?> sceneTargetsClass;
+	private static java.lang.reflect.Field sceneTargetsField;
+	private static Object packDhCompat;
+	private static String packWaterWay = "geometric fallback (not sampled)";
+	private static float meshNear, meshFar;
+	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog, uEdgeFar, uEdgeReach;
 	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
 	private static boolean primed;
 	static long primes;
 	private static boolean broken, sceneFresh;
 	/** What the last frame used for "is it sky": "scene+DH", or "scene only (why)". */
 	static String depthWay = "-";
+	// These planes belong to the pack's DH depth returned by getDepthTex(),
+	// not necessarily to DH's native renderProxy texture. Never retain old
+	// planes after the texture or pipeline stops being available.
+	private static float packDhNear, packDhFar;
+	private static Class<?> packDhClass;
+	private static java.lang.reflect.Method packNearMethod, packFarMethod;
+	private static String packDhGuide = "unavailable";
+	private static boolean validPlanes(float n, float f) {
+		return Float.isFinite(n) && Float.isFinite(f) && n > 0f && f > n;
+	}
+
+	private static void packDhPlanes(Object compat, int texture) {
+		try {
+			Class<?> cls = compat.getClass();
+			if (packDhClass != cls || packNearMethod == null || packFarMethod == null) {
+				packNearMethod = cls.getMethod("getNearPlane");
+				packFarMethod = cls.getMethod("getFarPlane");
+				packDhClass = cls;
+			}
+			// Oculus 1.20.1-new DHCompat.getProjection() uses precisely these
+			// two values for the dhProjection uniform. The methods are static
+			// in that implementation; Method.invoke also supports instance methods.
+			Object n = packNearMethod.invoke(compat), f = packFarMethod.invoke(compat);
+			if (n instanceof Number nn && f instanceof Number ff) {
+				float near = nn.floatValue(), far = ff.floatValue();
+				if (validPlanes(near, far)) {
+					packDhNear = near;
+					packDhFar = far;
+					packDhGuide = "pack DH planes";
+					return;
+				}
+			}
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+			// Optional compatibility: no guessed projection on failure.
+		}
+		// For a different pack version, native planes are only a fallback when
+		// the actual sampled texture is the native texture.
+		if (DhGroundMeshDh.ready(Minecraft.getInstance().getFrameTime())
+				&& DhGroundMeshDh.depthTex == texture
+				&& validPlanes(DhGroundMeshDh.near, DhGroundMeshDh.far)) {
+			packDhNear = DhGroundMeshDh.near;
+			packDhFar = DhGroundMeshDh.far;
+			packDhGuide = "native matching texture";
+		} else {
+			packDhGuide = "unavailable (DH depth present, no matching planes)";
+		}
+	}
 
 	// ---- Iris by reflection
 	private static Object api;
@@ -79,6 +146,9 @@ public final class DhGroundMeshAfterPack {
 
 	/** Iris's DH depth texture, or 0 with depthWay saying why not. */
 	private static int dhDepth() {
+		packDhNear = packDhFar = 0f;
+		packDhCompat = null;
+		packDhGuide = "unavailable (no pack DH depth)";
 		if (!net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons")) {
 			depthWay = "scene only (no Distant Horizons)";
 			return 0;
@@ -98,6 +168,8 @@ public final class DhGroundMeshAfterPack {
 			Object t = dh.getClass().getMethod("getDepthTex").invoke(dh);
 			if (t instanceof Integer i && i > 0 && GL11.glIsTexture(i)) {
 				depthWay = "scene+DH";
+				packDhPlanes(dh, i);
+				packDhCompat = dh;
 				return i;
 			}
 			depthWay = "scene only (no DH depth texture)";
@@ -106,6 +178,58 @@ public final class DhGroundMeshAfterPack {
 			depthWay = "scene only (Iris has no DH depth here: " + t.getClass().getSimpleName() + ")";
 			return 0;
 		}
+	}
+
+	// Oculus 1.20.1-new exposes the depth copy made immediately before its DH
+	// transparent pass. It is borrowed, not owned by FAR-MESH. A depth change
+	// is evidence of a nearer translucent surface, NOT a water material ID.
+	// Require the separate water framebuffer: without it Oculus does not copy
+	// the opaque depth. Never use the texture from a previous pipeline lookup.
+	private static int dhOpaqueDepth(int fullDepth) {
+		packWaterWay = "geometric fallback (no compatible DH depth pair)";
+		Object compat = packDhCompat;
+		if (compat == null || fullDepth <= 0 || !validPlanes(packDhNear, packDhFar)) return 0;
+		try {
+			if (!Boolean.TRUE.equals(compat.getClass().getMethod("hasRenderingEnabled").invoke(compat))) return 0;
+			Object internal = compat.getClass().getMethod("getInstance").invoke(compat);
+			if (internal == null || internal.getClass().getMethod("getTranslucentFB").invoke(internal) == null) return 0;
+			Object value = compat.getClass().getMethod("getDepthTexNoTranslucent").invoke(compat);
+			if (value instanceof Integer id && id > 0 && id != fullDepth && GL11.glIsTexture(id)) return id;
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+			// Optional API; do not break the base compositor if unavailable.
+		}
+		return 0;
+	}
+
+	// Oculus 1.20.1-new IrisRenderingPipeline copies depthtex1 in
+	// beginTranslucents(). Its RenderTargets field is private. Borrow the
+	// texture only for this frame; any incompatible implementation fails closed.
+	private static int sceneOpaqueDepth(RenderTarget main) {
+		if (!sceneFresh || sceneW != main.width || sceneH != main.height) return 0;
+		try {
+			Object pm = Class.forName("net.irisshaders.iris.Iris").getMethod("getPipelineManager").invoke(null);
+			Object pipeline = pm.getClass().getMethod("getPipelineNullable").invoke(pm);
+			if (pipeline == null) return 0;
+			Class<?> cls = pipeline.getClass();
+			if (sceneTargetsClass != cls) {
+				sceneTargetsClass = cls;
+				sceneTargetsField = null;
+				try {
+					java.lang.reflect.Field field = cls.getDeclaredField("renderTargets");
+					if (field.trySetAccessible()) sceneTargetsField = field;
+				} catch (ReflectiveOperationException | RuntimeException ignored) { }
+			}
+			if (sceneTargetsField == null) return 0;
+			Object targets = sceneTargetsField.get(pipeline);
+			if (targets == null) return 0;
+			Object full = targets.getClass().getMethod("getDepthTexture").invoke(targets);
+			if (!(full instanceof Integer fullId) || fullId != main.getDepthTextureId()) return 0;
+			Object depth = targets.getClass().getMethod("getDepthTextureNoTranslucents").invoke(targets);
+			if (depth == null) return 0;
+			Object value = depth.getClass().getMethod("getTextureId").invoke(depth);
+			if (value instanceof Integer id && id > 0 && id != fullId && id != sceneCopy && GL11.glIsTexture(id)) return id;
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) { }
+		return 0;
 	}
 
 	// ---- 1. AFTER_WEATHER: the scene's depth kept
@@ -158,19 +282,19 @@ public final class DhGroundMeshAfterPack {
 			if (fbo == 0) {
 				fbo = GL30.glGenFramebuffers();
 				colourTex = GL11.glGenTextures();
-				depthRb = GL30.glGenRenderbuffers();
+				meshDepthTex = GL11.glGenTextures();
 			}
 			GL13.glActiveTexture(GL13.GL_TEXTURE0);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
 			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
 			nearest();
-			int rb = GL11.glGetInteger(GL30.GL_RENDERBUFFER_BINDING);
-			GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, depthRb);
-			GL30.glRenderbufferStorage(GL30.GL_RENDERBUFFER, GL30.GL_DEPTH_COMPONENT32F, w, h);
-			GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, rb);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, meshDepthTex);
+			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_DEPTH_COMPONENT32F, w, h, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, (FloatBuffer) null);
+			nearest();
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
 			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, colourTex, 0);
-			GL30.glFramebufferRenderbuffer(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL30.GL_RENDERBUFFER, depthRb);
+			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, meshDepthTex, 0);
 			int st = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER);
 			if (st != GL30.GL_FRAMEBUFFER_COMPLETE) {
 				broken = true;
@@ -179,6 +303,7 @@ public final class DhGroundMeshAfterPack {
 				return false;
 			}
 		}
+		meshNear = meshFar = 0f;
 		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
 		GL11.glViewport(0, 0, w, h);
 		GL11.glDisable(GL11.GL_SCISSOR_TEST);
@@ -211,12 +336,17 @@ public final class DhGroundMeshAfterPack {
 	 */
 	static boolean prime(float meshNear, float meshFar, Matrix4f view, boolean dhReady, float dhNear, float dhFar) {
 		if (broken || !sceneFresh || sceneCopy == 0 || !DhGroundComposite.primeReady()) return false;
-		int dh = dhReady ? dhDepth() : 0;
+		int dh = dhDepth();
+		// The prime compares depths numerically too; feeding it native DH
+		// planes for an unrelated pack texture would be just as unsafe.
+		// If DH is expected but its pack depth/planes are unavailable, keep
+		// the existing sky-only composite instead of covering unknown geometry.
+		if ((dh > 0 && !validPlanes(packDhNear, packDhFar)) || (dhReady && dh == 0)) return false;
 		float m22 = KEPT_PROJ.m22(), m32 = KEPT_PROJ.m32();
 		org.joml.Vector3f up = view.transformDirection(new org.joml.Vector3f(0, 1, 0));
 		DhGroundComposite.emptyGap = 1e-5f;
 		try {
-			DhGroundComposite.prime(sceneCopy, m32 / (m22 - 1f), m32 / (m22 + 1f), KEPT_PROJ.m00(), KEPT_PROJ.m11(), dh, dhNear, dhFar, meshNear, meshFar, up.x, up.y, up.z, false);
+			DhGroundComposite.prime(sceneCopy, m32 / (m22 - 1f), m32 / (m22 + 1f), KEPT_PROJ.m00(), KEPT_PROJ.m11(), dh, packDhNear, packDhFar, meshNear, meshFar, up.x, up.y, up.z, false);
 		} finally {
 			DhGroundComposite.emptyGap = 0f;
 		}
@@ -230,10 +360,69 @@ public final class DhGroundMeshAfterPack {
 		return true;
 	}
 
+	/**
+	 * V3: one MRT pass at quarter dimensions. Two premultiplied local colour
+	 * estimates share the same spatial confidence. No per-frame FBO attachment
+	 * changes, synchronous readback, or wait for GPU completion.
+	 */
+	private static boolean edgeField(RenderTarget main) {
+		if (edgeBroken || main.width <= 0 || main.height <= 0) return false;
+		int ew = Math.max(1, (main.width + 3) / 4), eh = Math.max(1, (main.height + 3) / 4);
+		GL13.glActiveTexture(GL13.GL_TEXTURE0 + 5);
+		if (edgeFbo == 0) {
+			edgeFbo = GL30.glGenFramebuffers();
+			edgeTex = GL11.glGenTextures();
+			edgePackTex = GL11.glGenTextures();
+		}
+		if (ew != edgeW || eh != edgeH) {
+			for (int side = 0; side < 2; side++) {
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, side == 0 ? edgeTex : edgePackTex);
+				GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, ew, eh, 0, GL11.GL_RGBA, GL11.GL_FLOAT, (FloatBuffer) null);
+				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL13.GL_CLAMP_TO_EDGE);
+				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL13.GL_CLAMP_TO_EDGE);
+			}
+			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, edgeFbo);
+			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, edgeTex, 0);
+			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT1, GL11.GL_TEXTURE_2D, edgePackTex, 0);
+			GL20.glDrawBuffers(new int[]{GL30.GL_COLOR_ATTACHMENT0, GL30.GL_COLOR_ATTACHMENT1});
+			if (GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
+				edgeBroken = true;
+				GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH V3 edge MRT unavailable; using unfiltered composite");
+				return false;
+			}
+			edgeW = ew;
+			edgeH = eh;
+		}
+		// Neither colour output is sampled while attached to the draw FBO.
+		GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
+		GL13.glActiveTexture(GL13.GL_TEXTURE0 + 6);
+		GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
+		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, edgeFbo);
+		GL11.glViewport(0, 0, ew, eh);
+		GL20.glUniform1i(uEdgePass, 1);
+		GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+		GL20.glUniform1i(uEdgePass, 0);
+		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
+		GL11.glViewport(0, 0, main.width, main.height);
+		GL13.glActiveTexture(GL13.GL_TEXTURE0 + 5);
+		GL11.glBindTexture(GL11.GL_TEXTURE_2D, edgeTex);
+		GL13.glActiveTexture(GL13.GL_TEXTURE0 + 6);
+		GL11.glBindTexture(GL11.GL_TEXTURE_2D, edgePackTex);
+		return true;
+	}
+
 	static void end(Matrix4f view, Matrix4f proj, double dip, float[] sky) {
 		frames++;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-		int dh = 0, dhCompare = GL11.GL_NONE;
+		int dh = 0, dhCompare = GL11.GL_NONE, oldEdgeBinding = -1, oldPackEdgeBinding = -1, oldDepthBinding = -1;
+		int opaque = 0, opaqueCompare = GL11.GL_NONE, oldOpaqueBinding = -1;
+		int sceneOpaque = 0, sceneOpaqueCompare = GL11.GL_NONE, oldSceneOpaqueBinding = -1;
+		sceneWaterWay = "unavailable";
+		packWaterWay = "geometric fallback (not sampled)";
 		try {
 			if (!ready()) return;
 			String clouds = DhGroundConfig.meshShaderClouds();
@@ -271,6 +460,30 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1i(uDh, 2);
 			GL20.glUniform1i(uPic, 3);
 			GL20.glUniform1i(uFogSky, 4);
+			GL20.glUniform1i(uEdgeField, 5);
+			GL20.glUniform1i(uEdgePackField, 6);
+			GL20.glUniform1i(uMeshDepth, 7);
+			GL20.glUniform1i(uDhOpaque, 8);
+			GL20.glUniform1i(uHasDhOpaque, 0);
+			GL20.glUniform1i(uV4Debug, mode == 2 ? V4_DEBUG : 0);
+			GL20.glUniform1i(uV4Transport, V4_TRANSPORT ? 1 : 0);
+			GL20.glUniform1i(uV4Geometry, V4_GEOMETRY ? 1 : 0);
+			GL20.glUniform1i(uV4Hybrid, V4_HYBRID ? 1 : 0);
+			GL20.glUniform1i(uV4Region, V4_REGION ? 1 : 0);
+			GL20.glUniform1i(uV4Seam, V4_SEAM ? 1 : 0);
+			GL20.glUniform1i(uV5Reconstruct, V5_RECONSTRUCT ? 1 : 0);
+			GL20.glUniform1i(uHorizonCount, horizonCount);
+			GL20.glUniform2fv(uHorizonPts, PTS);
+			GL20.glUniform1i(uSceneOpaque, 9);
+			GL20.glUniform1i(uHasSceneOpaque, 0);
+			float mn = KEPT_PROJ.m32() / (KEPT_PROJ.m22() - 1f);
+			float mf = KEPT_PROJ.m32() / (KEPT_PROJ.m22() + 1f);
+			// dhDepth() resolved the projection of the actual sampled pack texture.
+			GL20.glUniform4f(uDepthPlanes, mn, mf, packDhNear, packDhFar);
+			GL20.glUniform2f(uMeshPlanes, meshNear, meshFar);
+			GL20.glUniform2f(uProjScale, KEPT_PROJ.m00(), KEPT_PROJ.m11());
+			GL20.glUniform1i(uEdgePass, 0);
+			GL20.glUniform1i(uEdgeReady, 0);
 			GL20.glUniform1i(uHasDh, dh > 0 ? 1 : 0);
 			GL20.glUniform1i(uPrimed, primed ? 1 : 0);
 			GL20.glUniform1i(uClouds, mode);
@@ -281,11 +494,13 @@ public final class DhGroundMeshAfterPack {
 			// (0.1.6.9, bench D 11-25, BSL 8.4.02.2 against the pack's own terrain at the border: at noon the mesh matched (0.975 /
 			// 0.974); at dusk its saturation was 0.456 of the pack's, at midnight and in rain its brightness 0.80, in rain its
 			// saturation 1.23. Brought to the pack's by how much of each the frame has: the sunset's glow, the night, the rain)
-			float toneB = 1f, toneS = 1f, hazeDensity = 1f, hazeExp = 1.6f, hazeHeight = 64f, hazeMost = 0f;
+			float toneB = 1f, toneS = 1f, hazeDensity = 1f, hazeExp = 1.6f, hazeHeight = 64f, hazeMost = 0f, regionalStrength = 0f;
 			net.minecraft.client.multiplayer.ClientLevel lv = Minecraft.getInstance().level;
 			if (lv != null && DhGroundConfig.meshShaderWeatherTone()) {
 				float pt = Minecraft.getInstance().getFrameTime(), rain = lv.getRainLevel(pt);
 				double sunY = Math.cos(2 * Math.PI * lv.getTimeOfDay(pt));
+				// Preserve the verified noon look; fade the experimental regional sky in at twilight.
+				regionalStrength = (1f - smooth(0.12f, 0.40f, (float) Math.abs(sunY))) * (1f - 0.65f * rain);
 				float night = (float) Math.max(0, Math.min(1, (-sunY - 0.05) / 0.25));
 				toneB = 1f + 0.256f * Math.max(night, rain);
 				// (the pack's haze: its "clear day" from the sun's height and the rain, as BSL has them)
@@ -298,11 +513,108 @@ public final class DhGroundMeshAfterPack {
 				// bright yellow against the pack's orange haze: a hue apart, not too little colour; the dusk left as it was)
 				toneS = 1f - 0.188f * rain;
 			}
+			// (the scene's depth at 96 blocks, by the projection kept with the depth: nearer things are not the border)
+			GL20.glUniform1f(uEdgeFar, (-KEPT_PROJ.m22() + KEPT_PROJ.m32() / 96f) * 0.5f + 0.5f);
+			GL20.glUniform1f(uEdgeReach, (float) DhGroundConfig.meshShaderEdgeBlur());
 			GL20.glUniform4f(uPackFog, hazeDensity, hazeExp, hazeHeight, mode == 2 ? hazeMost : 0f);
+			GL20.glUniform1f(uRegionalStrength, mode == 2 && fogFresh ? regionalStrength : 0f);
 			GL20.glUniform4f(uTint, (float) DhGroundConfig.meshShaderBrightness() * toneB, (float) DhGroundConfig.meshShaderSaturation() * toneS, (float) DhGroundConfig.meshShaderContrast(), (float) DhGroundConfig.meshShaderWarmth());
+			// EdgeReach=0 is a true off switch for the extra pass.
+			GL13.glActiveTexture(GL13.GL_TEXTURE0 + 5);
+			oldEdgeBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
+			GL13.glActiveTexture(GL13.GL_TEXTURE0 + 6);
+			oldPackEdgeBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
+			GL13.glActiveTexture(GL13.GL_TEXTURE0 + 7);
+			oldDepthBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, meshDepthTex);
+			// Unit 8 borrows the pre-translucent DH depth only while the existing
+			// edge pass is enabled. No new framebuffer, texture allocation or copy.
+			GL13.glActiveTexture(GL13.GL_TEXTURE0 + 8);
+			oldOpaqueBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopy);
+			GL13.glActiveTexture(GL13.GL_TEXTURE0 + 9);
+			oldSceneOpaqueBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopy);
+			if (mode == 2 && hazeMost > 0f && DhGroundConfig.meshShaderEdgeBlur() > 0.0) {
+				int candidate = dhOpaqueDepth(dh);
+				if (candidate > 0) {
+					GL13.glActiveTexture(GL13.GL_TEXTURE2);
+					int dw = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
+					int dhh = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
+					GL13.glActiveTexture(GL13.GL_TEXTURE0 + 8);
+					GL11.glBindTexture(GL11.GL_TEXTURE_2D, candidate);
+					int ow = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
+					int oh = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
+					if (dw == ow && dhh == oh && dw == main.width && dhh == main.height && dw > 0 && dhh > 0) {
+						opaque = candidate;
+						opaqueCompare = GL11.glGetTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE);
+						if (opaqueCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
+						GL20.glUniform1i(uHasDhOpaque, 1);
+						packWaterWay = "DH dual-depth candidate (scene geometric; not material ID)";
+					} else {
+						GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopy);
+						packWaterWay = "geometric fallback (DH depth size mismatch)";
+					}
+				}
+				if (V4_HYBRID || V4_DEBUG == 2) {
+					int sceneCandidate = sceneOpaqueDepth(main);
+					if (sceneCandidate > 0 && sceneCandidate != dh && sceneCandidate != opaque) {
+						GL13.glActiveTexture(GL13.GL_TEXTURE0 + 9);
+						GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCandidate);
+						int sw = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
+						int sh = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
+						if (sw == main.width && sh == main.height && sw > 0 && sh > 0) {
+							sceneOpaque = sceneCandidate;
+							sceneOpaqueCompare = GL11.glGetTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE);
+							if (sceneOpaqueCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
+							GL20.glUniform1i(uHasSceneOpaque, 1);
+							sceneWaterWay = "depthtex1 candidate";
+						} else {
+							GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopy);
+							sceneWaterWay = "size mismatch";
+						}
+					}
+				}
+				if (edgeField(main)) GL20.glUniform1i(uEdgeReady, 1);
+			}
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
-			if (dh > 0 && dhCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, dhCompare);
 		} finally {
+			if (oldSceneOpaqueBinding >= 0) {
+				GL13.glActiveTexture(GL13.GL_TEXTURE0 + 9);
+				if (sceneOpaque > 0 && sceneOpaqueCompare != GL11.GL_NONE) {
+					GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneOpaque);
+					GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, sceneOpaqueCompare);
+				}
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldSceneOpaqueBinding);
+			}
+			if (oldOpaqueBinding >= 0) {
+				GL13.glActiveTexture(GL13.GL_TEXTURE0 + 8);
+				if (opaque > 0 && opaqueCompare != GL11.GL_NONE) {
+					GL11.glBindTexture(GL11.GL_TEXTURE_2D, opaque);
+					GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, opaqueCompare);
+				}
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldOpaqueBinding);
+			}
+			if (oldDepthBinding >= 0) {
+				GL13.glActiveTexture(GL13.GL_TEXTURE0 + 7);
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldDepthBinding);
+			}
+			if (oldPackEdgeBinding >= 0) {
+				GL13.glActiveTexture(GL13.GL_TEXTURE0 + 6);
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldPackEdgeBinding);
+			}
+			if (oldEdgeBinding >= 0) {
+				GL13.glActiveTexture(GL13.GL_TEXTURE0 + 5);
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldEdgeBinding);
+			}
+			// Restore the compare mode on DH's actual binding, not the active sampler.
+			if (dh > 0 && dhCompare != GL11.GL_NONE) {
+				GL13.glActiveTexture(GL13.GL_TEXTURE2);
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, dh);
+				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, dhCompare);
+			}
 			sceneFresh = false;
 			primed = false;
 			STATE.restore();
@@ -331,10 +643,15 @@ public final class DhGroundMeshAfterPack {
 
 	/** The pack turned off, or meshWithShaders: our frame buffer, textures and program let go (made again when next wanted). */
 	static void release() {
-		if (fbo == 0 && sceneCopy == 0 && program == 0 && picCopy == 0 && query == 0) return;
+		if (fbo == 0 && sceneCopy == 0 && program == 0 && picCopy == 0 && query == 0 && edgeFbo == 0) return;
+		if (edgeFbo != 0) GL30.glDeleteFramebuffers(edgeFbo);
+		if (edgeTex != 0) GL11.glDeleteTextures(edgeTex);
+		if (edgePackTex != 0) GL11.glDeleteTextures(edgePackTex);
+		edgeFbo = edgeTex = edgePackTex = edgeW = edgeH = 0;
+		edgeBroken = false;
 		if (fbo != 0) GL30.glDeleteFramebuffers(fbo);
 		if (colourTex != 0) GL11.glDeleteTextures(colourTex);
-		if (depthRb != 0) GL30.glDeleteRenderbuffers(depthRb);
+		if (meshDepthTex != 0) GL11.glDeleteTextures(meshDepthTex);
 		if (sceneCopy != 0) GL11.glDeleteTextures(sceneCopy);
 		if (picCopy != 0) GL11.glDeleteTextures(picCopy);
 		if (program != 0) GL20.glDeleteProgram(program);
@@ -345,7 +662,8 @@ public final class DhGroundMeshAfterPack {
 		if (fogProgram != 0) GL20.glDeleteProgram(fogProgram);
 		fogFbo = fogTex = fogProgram = 0;
 		fogFresh = false;
-		fbo = colourTex = depthRb = sceneCopy = picCopy = program = vao = query = 0;
+		horizonCount = 0;
+		fbo = colourTex = meshDepthTex = sceneCopy = picCopy = program = vao = query = 0;
 		w = h = sceneW = sceneH = picW = picH = 0;
 		sceneFresh = false;
 		released++;
@@ -369,6 +687,7 @@ public final class DhGroundMeshAfterPack {
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
 		copyPicture(main);
 		int n = horizonPoints(view, proj, dip);
+		horizonCount = n;
 		if (fogReady()) {
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fogFbo);
 			GL11.glViewport(0, 0, 1, 1);
@@ -647,6 +966,11 @@ public final class DhGroundMeshAfterPack {
 
 	/** One tile part into our frame buffer (bound): as VertexBuffer.drawWithShader, with Iris's write lock lifted. */
 	static void draw(com.mojang.blaze3d.vertex.VertexBuffer buffer, Matrix4f mv, Matrix4f proj, net.minecraft.client.renderer.ShaderInstance shader) {
+		// The mesh uses its own perspective near/far planes, not the pack's.
+		if (meshFar == 0f) {
+			meshNear = proj.m32() / (proj.m22() - 1f);
+			meshFar = proj.m32() / (proj.m22() + 1f);
+		}
 		for (int i = 0; i < 3; i++) shader.setSampler("Sampler" + i, com.mojang.blaze3d.systems.RenderSystem.getShaderTexture(i));
 		if (shader.MODEL_VIEW_MATRIX != null) shader.MODEL_VIEW_MATRIX.set(mv);
 		if (shader.PROJECTION_MATRIX != null) shader.PROJECTION_MATRIX.set(proj);
@@ -717,52 +1041,769 @@ public final class DhGroundMeshAfterPack {
 	private static final String FSH = """
 			#version 150
 			in vec2 uv;
-			out vec4 o;
+			out vec4 o; out vec4 oPack;
 			uniform sampler2D Mesh; uniform sampler2D Scene; uniform sampler2D Dh; uniform sampler2D Pic; uniform sampler2D FogSky;
-			uniform int HasDh; uniform int Primed; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint; uniform vec4 PackFog;
+			uniform sampler2D EdgeField; uniform sampler2D EdgePackField; uniform sampler2D MeshDepth;
+			uniform sampler2D DhOpaque; uniform int HasDhOpaque;
+			uniform int V4Debug; uniform int V4Transport; uniform int V4Geometry;
+			uniform int V4Region; uniform int V4Seam; uniform int V5Reconstruct;
+			uniform vec2 HorizonPts[8]; uniform int HorizonCount; uniform float RegionalStrength;
+			uniform sampler2D SceneOpaque; uniform int HasSceneOpaque; uniform int V4Hybrid;
+			uniform vec4 DepthPlanes; uniform vec2 MeshPlanes; uniform vec2 ProjScale;
+			uniform int HasDh; uniform int Primed; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint; uniform vec4 PackFog; uniform float EdgeFar; uniform float EdgeReach;
+			uniform int EdgePass; uniform int EdgeReady;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
-			void main() {
-			    vec4 m = texture(Mesh, uv);
-			    if (m.a < 0.5) discard;
-			    // (unified composite: primed, the mesh is already only where it is nearer than the scene and DH, per pixel; not
-			    // primed, as before: only where both are the far plane, the sky's pixels)
-			    if (Primed == 0 && texture(Scene, uv).r < 0.99999) discard;
-			    if (Primed == 0 && HasDh == 1 && texture(Dh, uv).r < 0.99999) discard;
-			    // tone (SP-B): contrast about mid grey, saturation, warmth, brightness (meshShader*; defaults from the bench, not
-			    // worked out while playing: that would flicker)
-			    vec3 c = (m.rgb - 0.5) * Tint.z + 0.5;
+			bool inside(vec2 p) { return all(greaterThanEqual(p, vec2(0.0))) && all(lessThanEqual(p, vec2(1.0))); }
+			bool dhAt(vec2 p) { return HasDh == 1 && texture(Dh, p).r < 0.99999; }
+			// One owner classification for the correction field and final composite.
+			// 0: protected near geometry or sky, 1: mesh, 2: pack/DH far terrain.
+			int owner(vec2 p) {
+			    if (!inside(p)) return 0;
+			    float sd = texture(Scene, p).r;
+			    bool dh = dhAt(p);
+			    if (texture(Mesh, p).a >= 0.5 && (Primed == 1 || (sd >= 0.99999 && !dh))) return 1;
+			    if ((sd < 0.99999 && sd >= EdgeFar) || (sd >= 0.99999 && dh)) return 2;
+			    return 0;
+			}
+			// The private mesh FBO retains the actual generated water-face tag.
+			// It is NOT a claim that predicted water exists in the real world.
+			bool meshWater(vec2 p) {
+			    float tag = texture(Mesh, p).a;
+			    return tag > 0.60 && tag < 0.90;
+			}
+			float elevation(vec2 p) {
+			    vec4 q = Inv * vec4(p * 2.0 - 1.0, 1.0, 1.0);
+			    return asin(clamp(normalize(q.xyz / q.w).y, -1.0, 1.0));
+			}
+			// Perspective depth in block units. Return 0 when the projection is not known.
+			float axialDepth(float d, vec2 planes) {
+			    if (!(planes.x > 0.0 && planes.y > planes.x && d >= 0.0 && d < 1.0)) return 0.0;
+			    return planes.x * planes.y / max(planes.y * (1.0 - d) + planes.x * d, 0.00001);
+			}
+			float terrainDepth(vec2 p, int kind) {
+			    if (kind == 1) return axialDepth(texture(MeshDepth, p).r, MeshPlanes);
+			    float sd = texture(Scene, p).r;
+			    if (sd < 0.99999) return axialDepth(sd, DepthPlanes.xy);
+			    if (dhAt(p)) return axialDepth(texture(Dh, p).r, DepthPlanes.zw);
+			    return 0.0;
+			}
+			float rayLength(vec2 p) {
+			    vec2 q = (p * 2.0 - 1.0) / max(abs(ProjScale), vec2(0.00001));
+			    return length(vec3(q, 1.0));
+			}
+			vec3 meshTone(vec2 p) {
+			    vec3 c = (texture(Mesh, p).rgb - 0.5) * Tint.z + 0.5;
 			    c = mix(vec3(lum(c)), c, Tint.y);
-			    c = max(c * vec3(1.0 + Tint.w, 1.0, 1.0 - Tint.w) * Tint.x, 0.0);
-			    vec4 p = Inv * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
-			    float elev = asin(clamp(normalize(p.xyz / p.w).y, -1.0, 1.0));
-			    // horizon: a hard cut at the geometric horizon (it flattens far hills over it, bench spb7)
-			    if (Clouds == 1 && elev > -Dip) discard;
-			    if (Clouds == 2) {
+			    return max(c * vec3(1.0 + Tint.w, 1.0, 1.0 - Tint.w) * Tint.x, 0.0);
+			}
+			// Effective display-space transmittance: preserve V4b's weather-calibrated
+			// optical depth and haze cap. This is NOT BSL's physical scattering LUT.
+			float atmosphereT(float distance) {
+			    float fx = clamp(distance, 0.0, 60000.0) / 1024.0 * PackFog.x;
+			    fx = min(fx, (fx - 0.8) * 0.25 + 0.8);
+			    return 1.0 - min(1.0 - exp(-2.0 * pow(max(fx, 0.0), PackFog.y)), PackFog.w);
+			}
+			float meshDistance(vec2 p, float elev) {
+			    float z = terrainDepth(p, 1);
+			    return z > 0.0 ? min(z * rayLength(p), 60000.0)
+			        : (elev < -0.0005 ? min(PackFog.z / tan(-elev), 60000.0) : 60000.0);
+			}
+			// Sample the nearby azimuth along the pre-existing horizon probes.
+			// Accept only depth-clear sky, not an island or DH/scene water surface.
+			// Smooth spatial weights and the temporal global sky limit flicker.
+			vec3 regionalAir(vec2 p) {
+			    vec3 base = clamp(texture(FogSky, vec2(0.5)).rgb, 0.0, 1.0);
+			    vec3 sum = base * 0.45;
+			    float count = 0.45;
+			    for (int k = 0; k < 8; k++) {
+			        if (k >= HorizonCount) break;
+			        vec2 at = HorizonPts[k] + vec2(0.0, 0.025);
+			        if (!inside(at) || texture(Scene, at).r < 0.99999 || dhAt(at)) continue;
+			        float w = 1.0 - smoothstep(0.0, 0.32, abs(at.x - p.x));
+			        if (w <= 0.0) continue;
+			        vec3 c = texture(Pic, at).rgb;
+			        // Bound each probe against the temporally smoothed sky
+			        // to avoid a sun disc or cloud defining a whole region.
+			        c = base + clamp(c - base, vec3(-0.18), vec3(0.18));
+			        sum += c * w;
+			        count += w;
+			    }
+			    return clamp(sum / count, 0.0, 1.0);
+			}
+			vec3 oldAir(vec2 p) {
+			    bool behindTerrain = Primed == 1 && (texture(Scene, p).r < 0.99999 || dhAt(p));
+			    return behindTerrain ? texture(FogSky, vec2(0.5)).rgb : texture(Pic, p).rgb;
+			}
+			vec3 waterAir(vec2 p, vec3 old) {
+			    if (V4Region == 0 || RegionalStrength <= 0.0 || !meshWater(p)) return old;
+			    vec3 air = regionalAir(p);
+			    // Only change the haze source; leave base water shading and
+			    // atmosphereT's weather/distance curve untouched. A broad,
+			    // bounded twilight correction applies before seam matching.
+			    float w = 0.75 * RegionalStrength * smoothstep(0.025, 0.22, length(air - old));
+			    return clamp(old + w * clamp(air - old, vec3(-0.20), vec3(0.20)), 0.0, 1.0);
+			}
+			// Use the drawn mesh's depth; retain the old sea-plane estimate only as fallback.
+			// In the primed path a terrain pixel behind mesh is not a sky reference.
+			vec3 meshShown(vec2 p, float elev) {
+			    vec3 c = meshTone(p);
+			    if (Clouds != 2) return c;
+			    vec3 pic = texture(Pic, p).rgb;
+			    vec3 base = texture(FogSky, vec2(0.5)).rgb;
+			    bool behindTerrain = Primed == 1 && (texture(Scene, p).r < 0.99999 || dhAt(p));
+			    if (behindTerrain) pic = base;
+			    float hi = max(pic.r, max(pic.g, pic.b));
+			    float sat = hi <= 0.0 ? 0.0 : (hi - min(pic.r, min(pic.g, pic.b))) / hi;
+			    float over = smoothstep(-Dip - 0.02, -Dip + 0.02, elev);
+			    float cloud = behindTerrain ? 0.0 : (1.0 - smoothstep(mix(0.08, 0.18, over), mix(0.24, 0.40, over), sat))
+			        * smoothstep(0.08, 0.22, length(pic - base)) * smoothstep(0.03, 0.12, lum(pic) - lum(base));
+			    c = mix(c, pic, cloud);
+			    float hazeFar = meshDistance(p, elev);
+			    // Do not change the cloud detection or the land path.
+			    return mix(c, waterAir(p, pic), (1.0 - cloud) * (1.0 - atmosphereT(hazeFar)));
+			}
+			// Depth guide is deliberately soft: a mismatch can be an actual cliff,
+			// or a prediction error. No claim of true land/water material IDs.
+			float depthGuide(float a, float b) {
+			    // Unknown depth cannot justify mixing potentially unrelated surfaces.
+			    // Fail closed; report the missing projection in status().
+			    if (a <= 0.0 || b <= 0.0) return 0.0;
+			    return 1.0 - smoothstep(0.28, 1.25, abs(log(a / b)));
+			}
+			// Approximate sea-relative height from the actual depth and view ray.
+			// This is a geometric confidence, not a water/material ID. The existing
+			// haze height is clamped to >= 8, so low/underwater cameras fail closed.
+			float surfaceHeight(vec2 p, float z) {
+			    return PackFog.z + z * rayLength(p) * sin(elevation(p));
+			}
+			float seaConfidence(vec2 p, float z) {
+			    if (!(z > 0.0 && PackFog.z > 8.0)) return 0.0;
+			    float h = abs(surfaceHeight(p, z));
+			    // Allow depth quantization and moderate projection error, but
+			    // do not classify high plateaus as open water.
+			    float tolerance = clamp(z * 0.003, 4.0, 18.0);
+			    return 1.0 - smoothstep(tolerance, tolerance * 2.0, h);
+			}
+			// Depth differences are translucent-surface evidence, never a true
+			// material ID. Scene uses depthtex1; DH uses its own opaque snapshot.
+			bool dualWaterCandidate(vec2 p) {
+			    float front = texture(Scene, p).r;
+			    float back;
+			    vec2 planes;
+			    if (front < 0.99999) {
+			        if (HasSceneOpaque == 0) return false;
+			        ivec2 sz = textureSize(Scene, 0);
+			        ivec2 at = clamp(ivec2(p * vec2(sz)), ivec2(0), sz - ivec2(1));
+			        front = texelFetch(Scene, at, 0).r;
+			        back = texelFetch(SceneOpaque, at, 0).r;
+			        planes = DepthPlanes.xy;
+			    } else {
+			        if (HasDhOpaque == 0 || HasDh == 0) return false;
+			        ivec2 sz = textureSize(Dh, 0);
+			        ivec2 at = clamp(ivec2(p * vec2(sz)), ivec2(0), sz - ivec2(1));
+			        front = texelFetch(Dh, at, 0).r;
+			        back = texelFetch(DhOpaque, at, 0).r;
+			        planes = DepthPlanes.zw;
+			    }
+			    if (!(front >= 0.0 && front < 0.99999 && back <= 1.0 && back - front > 0.0000002)) return false;
+			    float z = axialDepth(front, planes);
+			    if (z <= 0.0 || seaConfidence(p, z) <= 0.0) return false;
+			    if (back == 1.0) return true;
+			    float zb = axialDepth(back, planes);
+			    return zb > z + max(0.5, z * 0.001);
+			}
+			bool packWaterCandidate(vec2 p) {
+			    // Keep V4b's one-way reference fallback on scene-owned pixels.
+			    // The reverse correction below NEVER uses this weaker fallback.
+			    if (texture(Scene, p).r < 0.99999 || HasDhOpaque == 0) return true;
+			    return dualWaterCandidate(p);
+			}
+			// Apply the same filter to anchor, ring search, refinement and mean.
+			int waterPairOwner(vec2 p) {
+			    int kind = owner(p);
+			    if (kind == 1 && !meshWater(p)) return 0;
+			    if (kind == 2 && !packWaterCandidate(p)) {
+			        // Opt-in A/B only: V4b geometry with reduced weight, never a material ID.
+			        if (V4Geometry == 0 || seaConfidence(p, terrainDepth(p, 2)) <= 0.0) return 0;
+			    }
+			    return kind;
+			}
+			// Test local relief in world height, not raw screen depth: even flat
+			// sea has a steep depth gradient near the horizon. Only same-owner
+			// samples participate, so the owner transition itself is not a cliff.
+			float smoothSurface(vec2 p, int kind, float z) {
+			    if (z <= 0.0) return 0.0;
+			    float h = surfaceHeight(p, z);
+			    vec2 px = 4.0 / vec2(textureSize(Scene, 0));
+			    float relief = 0.0;
+			    for (int k = 0; k < 4; k++) {
+			        vec2 dir = k == 0 ? vec2(1,0) : k == 1 ? vec2(-1,0)
+			                 : k == 2 ? vec2(0,1) : vec2(0,-1);
+			        vec2 at = p + dir * px;
+			        if (owner(at) != kind) continue;
+			        float zd = terrainDepth(at, kind);
+			        if (zd <= 0.0) continue;
+			        relief = max(relief, abs(surfaceHeight(at, zd) - h));
+			    }
+			    float tolerance = clamp(z * 0.002, 2.0, 12.0);
+			    return 1.0 - smoothstep(tolerance, tolerance * 3.0, relief);
+			}
+			// Full-resolution pack-write guard. Require a strong dual-depth
+			// candidate at the receiver and coherent same-source water neighbours.
+			// A nearby pack land/foliage sample vetoes the write, not just its weight.
+			float packWriteConfidence(vec2 p) {
+			    if (V4Hybrid == 0 || owner(p) != 2 || !dualWaterCandidate(p)) return 0.0;
+			    float z = terrainDepth(p, 2);
+			    float sea = seaConfidence(p, z);
+			    if (sea < 0.85) return 0.0;
+			    float h = surfaceHeight(p, z);
+			    bool scene = texture(Scene, p).r < 0.99999;
+			    vec2 px = 2.0 / vec2(textureSize(Scene, 0));
+			    int support = 0;
+			    for (int k = 0; k < 4; k++) {
+			        vec2 dir = k == 0 ? vec2(1,0) : k == 1 ? vec2(-1,0) : k == 2 ? vec2(0,1) : vec2(0,-1);
+			        vec2 at = p + dir * px;
+			        int kind = owner(at);
+			        if (V4Seam != 0 && (kind == 0 || (kind == 1 && !meshWater(at)))) return 0.0;
+			        if (kind != 2) continue;
+			        if ((texture(Scene, at).r < 0.99999) != scene || !dualWaterCandidate(at)) return 0.0;
+			        float zd = terrainDepth(at, 2);
+			        if (zd <= 0.0 || seaConfidence(at, zd) < 0.85 || abs(surfaceHeight(at, zd) - h) > clamp(z * 0.001, 1.5, 6.0)) return 0.0;
+			        support++;
+			    }
+			    if (support < 2) return 0.0;
+			    if (V4Seam != 0) {
+			        // Diagonal neighbours catch thin treetops missed by the
+			        // cardinal cross. Mesh land and protected geometry veto
+			        // reverse writes near silhouettes. No new write authority.
+			        for (int k = 0; k < 4; k++) {
+			            vec2 dir = vec2(k % 2 == 0 ? -1.0 : 1.0, k < 2 ? -1.0 : 1.0);
+			            vec2 at = p + dir * px * 1.5;
+			            int kind = owner(at);
+			            if (kind == 0 || (kind == 1 && !meshWater(at))) return 0.0;
+			            if (kind != 2) continue;
+			            if ((texture(Scene, at).r < 0.99999) != scene || !dualWaterCandidate(at)) return 0.0;
+			            float zd = terrainDepth(at, 2);
+			            if (zd <= 0.0 || seaConfidence(at, zd) < 0.85 || abs(surfaceHeight(at, zd) - h) > clamp(z * 0.001, 1.5, 6.0)) return 0.0;
+			        }
+			    }
+			    return sea * smoothSurface(p, 2, z);
+			}
+			vec3 sourceColour(vec2 p, int kind) {
+			    return clamp(kind == 1 ? meshShown(p, elevation(p)) : texture(Pic, p).rgb, 0.0, 1.0);
+			}
+			// Directional, inward half-disc avoids sampling across the seam.
+			// Mesh samples require their generated water-face tag; pack samples
+			// require the depth candidate (or explicitly enabled geometric A/B).
+			vec3 localMean(vec2 p, int kind, vec2 radius, vec2 inward) {
+			    vec3 anchor = sourceColour(p, kind);
+			    float z = terrainDepth(p, kind);
+			    float h = kind == 2 ? surfaceHeight(p, z) : 0.0;
+			    vec3 sum = anchor * 2.0;
+			    float count = 2.0;
+			    for (int k = 0; k < 8; k++) {
+			        float angle = float(k) * 0.7853981634;
+			        vec2 dir = vec2(cos(angle), sin(angle));
+			        if (dot(dir, inward) < -0.05) continue;
+			        vec2 at = p + dir * radius;
+			        if (waterPairOwner(at) != kind) continue;
+			        float zd = terrainDepth(at, kind);
+			        float guide = depthGuide(z, zd);
+			        if (kind == 2 && z > 0.0 && zd > 0.0) {
+			            float tol = clamp(z * 0.004, 5.0, 24.0);
+			            guide *= seaConfidence(at, zd);
+			            if (!packWaterCandidate(at)) guide *= 0.35;
+			            guide *= 1.0 - smoothstep(tol, tol * 3.0, abs(surfaceHeight(at, zd) - h));
+			        }
+			        if (guide <= 0.0) continue;
+			        vec3 c = sourceColour(at, kind);
+			        float w = guide * (1.0 - 0.85 * smoothstep(0.08, 0.35, length(c - anchor)));
+			        sum += c * w;
+			        count += w;
+			    }
+			    return sum / count;
+			}
+			// Reproject the observed pack tone over the SMALL difference in path
+			// length. C = T*surface + (1-T)*air; transport only a bounded local
+			// residual in display RGB, because Pic is already tone-mapped by BSL.
+			vec3 transportReference(vec3 b, vec2 pm, vec2 pb, float zm, float zb) {
+			    if (V4Transport == 0 || zm <= 0.0 || zb <= 0.0) return b;
+			    float tm = atmosphereT(zm * rayLength(pm));
+			    float tb = atmosphereT(zb * rayLength(pb));
+			    if (tb < 0.12) return b; // inversion ill-conditioned in dense fog
+			    float ratio = clamp(tm / tb, 0.80, 1.25);
+			    vec3 air = V4Region != 0 && RegionalStrength > 0.0
+			        ? mix(clamp(texture(FogSky, vec2(0.5)).rgb, 0.0, 1.0), regionalAir(pm), RegionalStrength)
+			        : clamp(texture(FogSky, vec2(0.5)).rgb, 0.0, 1.0);
+			    vec3 transported = air + (b - air) * ratio;
+			    return clamp(b + 0.5 * clamp(transported - b, vec3(-0.06), vec3(0.06)), 0.0, 1.0);
+			}
+			// Refine the actual owner transition, not the material-candidate edge.
+			// Called only for hits on the first successful ring.
+			float refineOwner(vec2 p, vec2 hit, int here) {
+			    float lo = 0.0, hi = 1.0;
+			    for (int k = 0; k < 5; k++) {
+			        float t = (lo + hi) * 0.5;
+			        if (owner(mix(p, hit, t)) == here) lo = t;
+			        else hi = t;
+			    }
+			    return (lo + hi) * 0.5;
+			}
+			// Seek an inset water reference, away from the mixed silhouette pixel.
+			// If thin or discontinuous water prevents an inset, keep the verified hit.
+			vec2 insetReference(vec2 boundary, vec2 inward, vec2 pixel, int kind, vec2 fallback) {
+			    for (int k = 0; k < 3; k++) {
+			        vec2 at = boundary + inward * pixel * (2.0 + 3.0 * float(k));
+			        if (waterPairOwner(at) == kind) return at;
+			    }
+			    return fallback;
+			}
+			// V4c hybrid: directional asymmetric matching with a shared effective atmosphere.
+			// Reuses both quarter-size MRT targets; no depth writes.
+			// Independent ownership hint: populate even when colour pairing fails.
+			// This avoids starving the full-resolution search precisely where the
+			// legacy field cannot find a suitable reference. Hint-only texels
+			// carry zero mesh alpha and are ignored by colour reconstruction.
+			float coarseSearchHint(vec2 p) {
+			    int kind = owner(p);
+			    if (kind == 0 || (kind == 1 && !meshWater(p))) return 0.0;
+			    if (kind == 2 && V4Hybrid == 0) return 0.0;
+			    vec2 px = 1.0 / vec2(textureSize(Scene, 0));
+			    float reach = min(24.0, EdgeReach * float(textureSize(Scene,0).y) + 4.0);
+			    if (reach < 2.0) return 0.0;
+			    for (int k = 0; k < 8; k++) {
+			        float angle = float(k) * 0.7853981634;
+			        vec2 dir = vec2(cos(angle), sin(angle));
+			        if (owner(p + dir * px * min(6.0, reach)) == 3-kind ||
+			            owner(p + dir * px * reach) == 3-kind) return 0.25;
+			    }
+			    return 0.0;
+			}
+			void buildEdge(vec2 p) {
+			    o = vec4(0.0); oPack = vec4(0.0);
+			    float geometryHint = V5Reconstruct != 0 ? coarseSearchHint(p) : 0.0;
+			    oPack.a = geometryHint;
+			    int here = waterPairOwner(p);
+			    if (here == 0) return;
+			    if (here == 2 && seaConfidence(p, terrainDepth(p, 2)) <= 0.0) return;
+			    vec2 size = vec2(textureSize(Scene, 0));
+			    vec2 radius = EdgeReach * vec2(size.y / size.x, 1.0);
+			    vec2 hit = p;
+			    float best = 2.0, boundaryT = 0.0;
+			    int wanted = here == 1 ? 2 : 1;
+			    float inner = clamp(4.0 / max(EdgeReach * size.y, 1.0), 0.035, 0.25);
+			    for (int ring = 0; ring < 4; ring++) {
+			        float r = ring == 0 ? inner : (ring == 1 ? max(inner, 0.22) : (ring == 2 ? 0.55 : 1.0));
+			        for (int k = 0; k < 8; k++) {
+			            float angle = (float(k) + float(ring % 2) * 0.5) * 0.7853981634;
+			            vec2 at = p + vec2(cos(angle), sin(angle)) * radius * r;
+			            if (waterPairOwner(at) != wanted) continue;
+			            float t = refineOwner(p, at, here);
+			            if (r * t < best) { best = r * t; hit = at; boundaryT = t; }
+			        }
+			        if (best <= 1.0) break;
+			    }
+			    if (best > 1.0) return;
+			    // The ray may leave one owner and cross sky/land before the hit.
+			    // Refuse a discontinuous crossing rather than mixing distant islands.
+			    bool crossed = false;
+			    for (int k = 1; k <= 5; k++) {
+			        int along = owner(mix(p, hit, float(k) / 6.0));
+			        if (along == 0 || (crossed && along == here)) return;
+			        if (along == wanted) crossed = true;
+			    }
+			    vec2 dir = normalize((hit - p) * size);
+			    vec2 boundary = mix(p, hit, boundaryT);
+			    vec2 meshIn = here == 1 ? -dir : dir;
+			    vec2 pm = insetReference(boundary, meshIn, 1.0 / size, 1, here == 1 ? p : hit);
+			    vec2 pb = insetReference(boundary, -meshIn, 1.0 / size, 2, here == 2 ? p : hit);
+			    // Reject paths crossing a protected gap: the endpoints must remain near
+			    // the same interface, rather than jumping across an island/sky pixel.
+			    if (length((pm - pb) * size) > max(24.0, EdgeReach * size.y * 0.35)) return;
+			    float zm = terrainDepth(pm, 1), zb = terrainDepth(pb, 2);
+			    float open = seaConfidence(pb, zb);
+			    if (open <= 0.0) return;
+			    open *= smoothSurface(pb, 2, zb);
+			    float compatibility = depthGuide(zm, zb);
+			    if (!packWaterCandidate(pb)) compatibility *= 0.35;
+			    // Narrow the correction on uncertain references, not on valid open sea.
+			    float reach = mix(0.45, 1.0, clamp(compatibility * open, 0.0, 1.0));
+			    float fade = 1.0 - smoothstep(0.04, reach, best);
+			    float weight = fade * compatibility * open;
+			    if (weight <= 0.00001) return;
+			    vec2 localRadius = min(radius * 0.12, 12.0 / size);
+			    vec3 m = localMean(pm, 1, localRadius, meshIn);
+			    vec3 b = localMean(pb, 2, localRadius, -meshIn);
+			    // Fade transport out exactly at the seam: the observed reference is
+			    // authoritative there, even when the fitted atmosphere is imperfect.
+			    // Keep the shared seam reference in observed display RGB in V4d.
+			    // Transport used to vary with ring distance and could form a second
+			    // contour. Regional air now acts upstream on the mesh instead.
+			    if (V4Seam == 0) b = mix(b, transportReference(b, pm, pb, zm, zb), smoothstep(0.04, 0.45, best));
+			    // Asymmetric shared target: the pack contributes at most 30%
+			    // of the adjustment, only within a narrow, verified water strip.
+			    // Encode the share in the ratio of the two existing MRT alphas.
+			    float seamPixels = best * EdgeReach * size.y;
+			    float share = 0.0;
+			    if (V5Reconstruct == 0 && V4Hybrid != 0 && seamPixels < 14.0) {
+			        float budget = 0.30;
+			        // Use the same luminance budget on both sides of the
+			        // shared target; do not demand a dark pack-side strip.
+			        if (V4Seam != 0) budget = min(budget, 0.012 / max(lum(b - m), 0.00001));
+			        share = budget * packWriteConfidence(pb) * (1.0 - smoothstep(2.0, 14.0, seamPixels));
+			    }
+			    // V4e uses the spare alpha ratio for a padded spatial search hint,
+			    // not a reverse-write share. The full-res owner test is authoritative.
+			    float nearHint = 0.5 * (1.0 - smoothstep(18.0, 28.0, seamPixels));
+			    float packAlpha = V5Reconstruct != 0
+			        ? weight + max(geometryHint, weight * nearHint)
+			        : weight * (1.0 + share);
+			    o = vec4(m * weight, weight);
+			    oPack = vec4(b * packAlpha, packAlpha);
+			}
+			// Explicit four-tap reconstruction. Reject unrelated local mesh tones
+			// before combining corrections; do not amplify sparse field coverage.
+			void sampleEdge(vec2 p, vec3 original, int kind, out vec3 mm, out vec3 bb, out float w, out float share) {
+			    ivec2 sz = textureSize(EdgeField, 0);
+			    vec2 q = p * vec2(sz) - 0.5;
+			    ivec2 base = ivec2(floor(q));
+			    vec2 f = fract(q);
+			    mm = vec3(0.0); bb = vec3(0.0); w = 0.0; share = 0.0;
+			    for (int k = 0; k < 4; k++) {
+			        ivec2 off = ivec2(k % 2, k / 2);
+			        ivec2 at = clamp(base + off, ivec2(0), sz - ivec2(1));
+			        float bilinear = (off.x == 0 ? 1.0-f.x : f.x) * (off.y == 0 ? 1.0-f.y : f.y);
+			        vec4 m = texelFetch(EdgeField, at, 0), b = texelFetch(EdgePackField, at, 0);
+			        float a = m.a;
+			        if (a <= 0.00001 || b.a <= 0.00001 || bilinear <= 0.0) continue;
+			        vec3 mc = m.rgb / m.a, bc = b.rgb / b.a;
+			        float similar = mix(0.25, 1.0, 1.0 - smoothstep(0.10, 0.40, length((kind == 1 ? mc : bc) - original)));
+			        if (V4Seam != 0) {
+			            // A pack texel from a different material cannot drive
+			            // a strong correction through quarter-size interpolation.
+			            float error = length((kind == 1 ? mc : bc) - original);
+			            similar = mix(0.10, 1.0, 1.0 - smoothstep(0.12, 0.38, error));
+			        }
+			        float kWeight = bilinear * a * similar;
+			        mm += mc * kWeight; bb += bc * kWeight; w += kWeight;
+			        if (V5Reconstruct == 0) share += clamp(b.a / m.a - 1.0, 0.0, 0.30) * kWeight;
+			    }
+			    if (w > 0.00001) { mm /= w; bb /= w; share /= w; }
+			}
+			// Limit luminance after the actual per-channel target-envelope clamp.
+			// Scale the entire correction toward zero, rather than clipping
+			// channels independently again (which could add colour fringes).
+			vec3 luminanceBudget(vec3 original, vec3 corrected, float dark, float light) {
+			    float dy = lum(corrected - original);
+			    float factor = dy < 0.0 ? min(1.0, dark / max(-dy, 0.000001)) : min(1.0, light / max(dy, 0.000001));
+			    return mix(original, corrected, factor);
+			}
+			vec3 harmonizeWater(vec2 p, vec3 original, int kind) {
+			    vec3 mm, bb; float w, share;
+			    sampleEdge(p, original, kind, mm, bb, w, share);
+			    if (w <= 0.00001) return original;
+			    vec3 target = mix(bb, mm, share);
+			    if (kind == 2) {
+			        if (share <= 0.00001) return original;
+			        float guard = packWriteConfidence(p);
+			        if (guard <= 0.0) return original;
+			        // Only the water receiver is changed; preserve its residual,
+			        // with a hard cap of 0.06 (about 15/255) in display RGB.
+			        vec3 delta = clamp(w * guard * (target - bb), vec3(-0.06), vec3(0.06));
+			        vec3 corrected = clamp(clamp(original + delta, min(original, target), max(original, target)), 0.0, 1.0);
+			        return V4Seam == 0 ? corrected : luminanceBudget(original, corrected, 0.012, 0.025);
+			    }
+			    vec3 delta = clamp(target - mm, vec3(-0.35), vec3(0.35));
+			    vec3 corrected = original + w * delta;
+			    // Recover V3.2's gentle shared-tone convergence only on the mesh.
+			    // The receiver's original/target interval prevents added overshoot.
+			    float damping = V4Hybrid == 0 ? 0.0 : 0.20 * smoothstep(0.65, 0.98, w);
+			    if (V4Seam != 0) {
+			        // Avoid a second narrow damping contour; use a continuous
+			        // weight from zero, with less suppression of water detail.
+			        damping = V4Hybrid == 0 ? 0.0 : 0.12 * w * w;
+			    }
+			    corrected = mix(corrected, target, damping);
+			    corrected = clamp(clamp(corrected, min(original, target), max(original, target)), 0.0, 1.0);
+			    // Mesh may still need a genuine broad negative correction.
+			    // Cap only excessive darkening; scale with the field support.
+			    return V4Seam == 0 ? corrected : luminanceBudget(original, corrected, 0.09 * w, 0.24 * w);
+			}
+			// V4e: coarse MRT provides broad mesh-only matching and an optional
+			// search hint. The inner seam is evaluated at actual screen pixels.
+			// This is a bounded directional distance estimate, not a global SDF.
+			bool nearOwnerEdge(vec2 p, int kind, vec2 px) {
+			    for (int k = 0; k < 8; k++) {
+			        float angle = float(k) * 0.7853981634;
+			        vec2 dir = vec2(cos(angle), sin(angle));
+			        if (owner(p + px * dir) == 3-kind || owner(p + 4.0 * px * dir) == 3-kind) return true;
+			    }
+			    return false;
+			}
+			// Use the same water predicates on both sides. The pack geometry
+			// fallback is a reference only; it cannot authorize a reverse write.
+			bool seamWater(vec2 p, int kind) {
+			    if (owner(p) != kind) return false;
+			    if (kind == 1) return meshWater(p);
+			    // When a scene depth pair is present, demand its evidence here
+			    // just as for DH. Geometry-only references remain available
+			    // through the broad fallback, not the fine seam search.
+			    if (texture(Scene,p).r < 0.99999 && HasSceneOpaque != 0 && !dualWaterCandidate(p)) return false;
+			    if (!packWaterCandidate(p)) return false;
+			    return seaConfidence(p, terrainDepth(p, 2)) > 0.35;
+			}
+			bool seamAnchor(vec2 boundary, vec2 inward, vec2 px, int kind, out vec2 at) {
+			    for (int k = 0; k < 3; k++) {
+			        at = boundary + inward * px * (1.5 + 2.0 * float(k));
+			        if (seamWater(at, kind)) return true;
+			        // Never skip across an unrelated silhouette.
+			        if (owner(at) == kind || owner(at) == 0) return false;
+			    }
+			    return false;
+			}
+			// A symmetric tangent filter, measured at the screen resolution.
+			// The central sample remains authoritative; reject dissimilar
+			// world heights and colors rather than importing an island's tone.
+			vec3 seamTone(vec2 at, vec2 tangent, vec2 px, int kind) {
+			    vec3 center = sourceColour(at, kind);
+			    float z = terrainDepth(at, kind);
+			    float h = surfaceHeight(at, z);
+			    vec3 sum = center * 2.0;
+			    float total = 2.0;
+			    for (int k = 0; k < 2; k++) {
+			        float t = k == 0 ? -2.5 : 2.5;
+			        vec2 q = at + tangent * px * t;
+			        if (!seamWater(q, kind)) continue;
+			        float zd = terrainDepth(q, kind);
+			        if (zd <= 0.0 || z <= 0.0) continue;
+			        if (abs(surfaceHeight(q, zd) - h) > clamp(z * 0.002, 2.0, 10.0)) continue;
+			        vec3 c = sourceColour(q, kind);
+			        float w = depthGuide(z, zd) * (1.0 - smoothstep(0.09, 0.27, length(c-center)));
+			        sum += c * w;
+			        total += w;
+			    }
+			    return sum / total;
+			}
+			// Locate a nearby actual owner transition, refine it on the ray,
+			// then use inset water samples on its two sides. At most four
+			// eight-direction rings; only run near an existing coarse field
+			// or a real nearby transition (fills small coarse-field holes).
+			bool localSeam(vec2 p, int kind, out float signedDistance, out vec3 m, out vec3 b, out float confidence, out float share) {
+			    signedDistance = kind == 1 ? 18.0 : -18.0;
+			    m = vec3(0.0); b = vec3(0.0); confidence = 0.0; share = 0.0;
+			    if (kind == 2 && V4Hybrid == 0) return false;
+			    vec2 size = vec2(textureSize(Scene, 0));
+			    vec2 px = 1.0 / size;
+			    float reach = min(18.0, EdgeReach * size.y);
+			    if (reach < 1.0) return false;
+			    float hint = texture(EdgePackField, p).a - texture(EdgeField, p).a;
+			    if (hint <= 0.0001 && !nearOwnerEdge(p, kind, px)) return false;
+			    // Only after the cheap spatial gate do material/depth tests.
+			    if (!seamWater(p, kind)) return false;
+			    if (kind == 2 && !dualWaterCandidate(p)) return false;
+			    int wanted = 3-kind;
+			    float best = reach + 1.0;
+			    vec2 bestHit = p;
+			    float bestT = 0.0;
+			    for (int ring = 0; ring < 4; ring++) {
+			        float radius = min(reach, ring == 0 ? 2.0 : ring == 1 ? 5.0 : ring == 2 ? 10.0 : 18.0);
+			        for (int k = 0; k < 8; k++) {
+			            float angle = float(k) * 0.7853981634;
+			            vec2 dir = vec2(cos(angle), sin(angle));
+			            vec2 hit = p + dir * px * radius;
+			            if (owner(hit) != wanted || !seamWater(hit, wanted)) continue;
+			            float t = refineOwner(p, hit, kind);
+			            float d = radius * t;
+			            if (d >= best) continue;
+			            // Check material continuity along the search segment.
+			            // A rejected island/sky/land crossing is not a seam.
+			            bool valid = true, crossed = false;
+			            for (int j = 1; j <= 4; j++) {
+			                vec2 q = mix(p, hit, float(j)/5.0);
+			                int own = owner(q);
+			                if (own == 0 || (crossed && own == kind) || !seamWater(q, own)) { valid = false; break; }
+			                if (own == wanted) crossed = true;
+			            }
+			            if (!valid) continue;
+			            best = d; bestHit = hit; bestT = t;
+			        }
+			        // A grazing hit at the edge of a ring can be farther than a
+			        // hit on the next ring at another direction. Check one more
+			        // ring in that case; never go beyond configured reach.
+			        if (best <= radius * 0.85 || radius >= reach) break;
+			    }
+			    if (best > reach) return false;
+			    vec2 dir = normalize((bestHit-p)*size);
+			    vec2 boundary = mix(p, bestHit, bestT);
+			    vec2 rayIn = kind == 1 ? -dir : dir;
+			    vec2 meshIn = rayIn;
+			    // Estimate the normal from a symmetric full-resolution owner
+			    // stencil. It is stable across oblique seams; fall back to ray.
+			    vec2 grad = vec2(0.0);
+			    for (int k = 0; k < 8; k++) {
+			        float angle = float(k) * 0.7853981634;
+			        vec2 d = vec2(cos(angle), sin(angle));
+			        int own = owner(boundary + d * px * 2.0);
+			        if (own == 1) grad += d;
+			        else if (own == 2) grad -= d;
+			    }
+			    if (length(grad) > 0.5 && dot(normalize(grad), rayIn) > 0.70) meshIn = normalize(grad);
+			    vec2 pm, pb;
+			    bool meshOK = seamAnchor(boundary, meshIn, px, 1, pm);
+			    bool packOK = seamAnchor(boundary, -meshIn, px, 2, pb);
+			    if (!meshOK || !packOK) {
+			        // At a stair corner the stencil normal may point into land.
+			        // Retry the verified search ray before giving up.
+			        meshIn = rayIn;
+			        meshOK = seamAnchor(boundary, meshIn, px, 1, pm);
+			        packOK = seamAnchor(boundary, -meshIn, px, 2, pb);
+			        if (!meshOK || !packOK) return false;
+			    }
+			    float zm = terrainDepth(pm, 1), zb = terrainDepth(pb, 2);
+			    float compat = depthGuide(zm, zb);
+			    float sea = seaConfidence(pb, zb);
+			    float relief = smoothSurface(pb, 2, zb);
+			    confidence = compat * sea * relief;
+			    if (confidence <= 0.00001) return false;
+			    vec2 tangent = vec2(-meshIn.y, meshIn.x);
+			    m = seamTone(pm, tangent, px, 1);
+			    b = seamTone(pb, tangent, px, 2);
+			    // Distance along the estimated normal, in actual screen pixels.
+			    // Clamp to the ray distance and retain its sign for diagnostics.
+			    float normalDistance = clamp(abs(dot((p-boundary)*size, meshIn)), 0.70 * best, best);
+			    signedDistance = kind == 1 ? normalDistance : -normalDistance;
+			    // Keep V4d's pack luminance protection. Make the target reachable
+			    // by the pack before sharing it with the mesh.
+			    if (V4Hybrid != 0)
+			        share = 0.30 * packWriteConfidence(pb);
+			    return true;
+			}
+			// Shared seam target with no added luma extrema relative to the
+			// paired reference colors; actual receiver correction is bounded too.
+			vec3 seamTarget(vec3 m, vec3 b, float share) {
+			    vec3 t = b + clamp(share * (m-b), vec3(-0.035), vec3(0.035));
+			    return luminanceBudget(b, t, 0.012, 0.025);
+			}
+			vec3 reconstructWater(vec2 p, vec3 original, int kind, out float distance, out float blend) {
+			    distance = kind == 1 ? 18.0 : -18.0;
+			    blend = 0.0;
+			    // The old broad field is a mesh-only colour prior. In V4e
+			    // buildEdge no longer encodes a reverse share in that field.
+			    vec3 broad = kind == 1 ? harmonizeWater(p, original, 1) : original;
+			    // Guard receiver before the expensive local search; do not
+			    // allow a valid remote anchor to authorize a pack receiver.
+			    if (kind == 2 && texture(EdgePackField,p).a - texture(EdgeField,p).a <= 0.0001 &&
+			        !nearOwnerEdge(p, kind, 1.0 / vec2(textureSize(Scene,0)))) return original;
+			    float receiverGuard = kind == 2 ? packWriteConfidence(p) : 1.0;
+			    if (receiverGuard <= 0.0) return original;
+			    vec3 m, b; float conf, share;
+			    if (!localSeam(p, kind, distance, m, b, conf, share)) return broad;
+			    float reach = min(18.0, EdgeReach * float(textureSize(Scene,0).y));
+			    float d = abs(distance);
+			    // One distance-based smooth falloff instead of multiplying
+			    // a narrow share band by an independent low-res field fade.
+			    blend = (1.0 - smoothstep(0.5, reach, d)) * smoothstep(0.05, 0.75, conf);
+			    vec3 target = seamTarget(m, b, share);
+			    if (kind == 2) {
+			        if (share <= 0.00001) { blend = 0.0; return original; }
+			        blend *= receiverGuard;
+			        // Preserve local water texture, but converge its mean at
+			        // the seam. Never exceed V4d's receiver luminance budget.
+			        vec3 c = original + blend * clamp(target - b, vec3(-0.035), vec3(0.035));
+			        c = clamp(c, min(original,target), max(original,target));
+			        return luminanceBudget(original, c, 0.012, 0.025);
+			    }
+			    // At the innermost seam converge toward the shared tone,
+			    // preserving more of the local residual away from the edge.
+			    float detail = smoothstep(0.5, 6.0, d);
+			    vec3 local = target + clamp(original - m, vec3(-0.12), vec3(0.12)) * detail;
+			    local = clamp(local, min(original,target), max(original,target));
+			    return clamp(mix(broad, local, blend), 0.0, 1.0);
+			}
+			// Debug modes may overwrite pack pixels, but only when explicitly enabled.
+			vec3 diagnostic(vec2 p) {
+			    int kind = owner(p);
+			    if (V4Debug == 1) return kind == 0 ? vec3(0.06) : (kind == 1 ? (meshWater(p) ? vec3(0.1,0.6,1.0) : vec3(0.6,0.4,0.1)) : vec3(0.7,0.25,0.7));
+			    if (V4Debug == 2) {
+			        if (kind != 2) return vec3(0.06);
+			        bool available = texture(Scene,p).r < 0.99999 ? HasSceneOpaque != 0 : HasDhOpaque != 0;
+			        if (!available) return vec3(0.8,0.6,0.1);
+			        return dualWaterCandidate(p) ? vec3(0.1,0.9,0.3) : vec3(0.8,0.1,0.1);
+			    }
+			    if (V4Debug >= 5 && V4Debug <= 9) {
+			        if (kind != 1 || !meshWater(p)) return texture(Pic, p).rgb * 0.25;
+			        float elev = elevation(p);
+			        if (V4Debug == 5) return clamp(meshTone(p), 0.0, 1.0);
+			        if (V4Debug == 6) return vec3(log(1.0 + meshDistance(p, elev)) / log(60001.0));
+			        if (V4Debug == 7) return vec3(1.0 - atmosphereT(meshDistance(p, elev)));
+			        if (V4Debug == 8) return waterAir(p, oldAir(p));
+			        return clamp(meshShown(p, elev), 0.0, 1.0);
+			    }
+			    if (kind == 0 || (kind == 1 && !meshWater(p)) || EdgeReady == 0) return vec3(0.06);
+			    vec3 c = kind == 1 ? clamp(meshShown(p, elevation(p)), 0.0, 1.0) : texture(Pic,p).rgb;
+			    if (V5Reconstruct != 0 && (V4Debug == 4 || V4Debug == 10 || V4Debug == 11 || V4Debug >= 13)) {
+			        if (V4Debug == 11) {
+			            float a = texture(EdgeField,p).a, b = texture(EdgePackField,p).a;
+			            return vec3(clamp(4.0*(b-a),0.0,1.0));
+			        }
+			        float sd, blend;
+			        vec3 result = reconstructWater(p, c, kind, sd, blend);
+			        if (V4Debug == 13) {
+			            float d = 1.0 - clamp(abs(sd)/18.0, 0.0, 1.0);
+			            return kind == 1 ? vec3(0.0, d, d) : vec3(d, 0.0, d);
+			        }
+			        if (V4Debug == 14) return vec3(blend);
+			        if (V4Debug == 10 || V4Debug == 15) {
+			            float dy = lum(result-c);
+			            return vec3(clamp(-dy*12.0,0.0,1.0), clamp(dy*12.0,0.0,1.0),0.0);
+			        }
+			        return min(abs(result-c)*4.0, vec3(1.0));
+			    }
+			    if (V4Debug >= 13) return vec3(0.06);
+			    vec3 mm, bb; float w, share;
+			    sampleEdge(p, c, kind, mm, bb, w, share);
+			    if (V4Debug == 3) return kind == 1 ? vec3(w) : vec3(w * share * packWriteConfidence(p), 0.0, 0.0);
+			    bool packBand = kind != 2 || (V4Hybrid != 0 && texture(EdgePackField, p).a - texture(EdgeField, p).a > 0.0001);
+			    vec3 delta = packBand ? harmonizeWater(p, c, kind) - c : vec3(0.0);
+			    if (V4Debug == 10) {
+			        float dy = lum(delta);
+			        return vec3(clamp(-dy * 12.0, 0.0, 1.0), clamp(dy * 12.0, 0.0, 1.0), 0.0);
+			    }
+			    if (V4Debug == 11) return vec3(share / 0.30);
+			    if (V4Debug == 12) return kind == 2 ? vec3(packWriteConfidence(p)) : vec3(0.06);
+			    return min(abs(delta) * 4.0, vec3(1.0));
+			}
+			void main() {
+			    if (EdgePass != 0) {
+			        buildEdge(uv);
+			        return;
+			    }
+			    oPack = vec4(0.0);
+			    if (V4Debug != 0) { o = vec4(diagnostic(uv), 1.0); return; }
+			    // Sky and near geometry are never written in normal mode.
+			    int kind = owner(uv);
+			    if (kind == 0) discard;
+			    if (kind == 2) {
+			        if (V4Hybrid == 0 || Clouds != 2 || EdgeReady == 0) discard;
+			        // The alpha difference encodes the narrow reverse band. Outside
+			        // it, avoid four-tap reconstruction and all receiver depth checks.
+			        if (V5Reconstruct == 0 && texture(EdgePackField, uv).a - texture(EdgeField, uv).a <= 0.0001) discard;
 			        vec3 pic = texture(Pic, uv).rgb;
-			        // (a cloud: white or grey, little colour, and not dark; the sky behind it is blue. Brighter than the sky's base
-			        // colour alone did not tell them apart under BSL: its fog colour is about as bright as its clouds, bench spb7.
-			        // Fable 11-24: no hard cut; over the horizon a cloud is told more readily, under it less (the ground's haze))
-			        float hi = max(pic.r, max(pic.g, pic.b)), sat = hi <= 0.0 ? 0.0 : (hi - min(pic.r, min(pic.g, pic.b))) / hi;
-			        float over = smoothstep(-Dip - 0.02, -Dip + 0.02, elev);
-			        // (Fable 11-24: against the sky as the picture has it near the horizon (the 1 x 1 sky texture): what is close to
-			        // that colour is sky, the mesh drawn; only what is clearly brighter and whiter than it is kept. Bright and grey
-			        // alone took the sunset's glow over the horizon for cloud, a whole round patch of the far view gone)
-			        vec3 base = texture(FogSky, vec2(0.5)).rgb;
-			        float cloud = (1.0 - smoothstep(mix(0.08, 0.18, over), mix(0.24, 0.40, over), sat))
-			            * smoothstep(0.08, 0.22, length(pic - base)) * smoothstep(0.03, 0.12, lum(pic) - lum(base));
-			        c = mix(c, pic, cloud);
-			        // (0.1.6.9, user 11-25: "read how BSL does it". BSL's terrain goes into its haze by distance alone (its
-			        // lib/atmospherics/fog.glsl, read 11-25: x = distance / 1024 times a density (1 by clear day, 4 at night, 1.5
-			        // in rain), eased past 0.8, the haze 1 - exp(-2 x^e), e 1.6 by clear day to 1.25: 90 % at 2 km, 98 % at 4 km
-			        // at noon), the same curve written here for the mesh. The mesh is put only where the pack drew its sky, so the
-			        // picture's pixel there is the pack's haze in that direction: mixed toward it. The distance from the pixel's
-			        // dip under level and the camera's height over the sea (the mesh's depth is not kept as a texture): right for
-			        // the sea and low ground, a little far for mountains. PackFog: density, exponent, height, the most (the
-			        // mesh's shapes kept past where BSL would have them all haze))
-			        float hazeFar = elev < -0.0005 ? min(PackFog.z / tan(-elev), 60000.0) : 60000.0;
-			        float fx = hazeFar / 1024.0 * PackFog.x;
-			        fx = min(fx, (fx - 0.8) * 0.25 + 0.8);
-			        c = mix(c, pic, (1.0 - cloud) * min(1.0 - exp(-2.0 * pow(max(fx, 0.0), PackFog.y)), PackFog.w));
+			        float sd, blend;
+			        vec3 corrected;
+			        if (V5Reconstruct != 0) corrected = reconstructWater(uv, pic, 2, sd, blend);
+			        else corrected = harmonizeWater(uv, pic, 2);
+			        if (all(equal(corrected, pic))) discard;
+			        o = vec4(corrected, 1.0);
+			        return;
+			    }
+			    float elev = elevation(uv);
+			    if (Clouds == 1 && elev > -Dip) discard;
+			    vec3 c = clamp(meshShown(uv, elev), 0.0, 1.0);
+			    if (Clouds == 2 && EdgeReady == 1 && meshWater(uv)) {
+			        float sd, blend;
+			        if (V5Reconstruct != 0) c = reconstructWater(uv, c, 1, sd, blend);
+			        else c = harmonizeWater(uv, c, 1);
 			    }
 			    o = vec4(c, 1.0);
 			}
@@ -776,6 +1817,8 @@ public final class DhGroundMeshAfterPack {
 			int p = GL20.glCreateProgram();
 			GL20.glAttachShader(p, vs);
 			GL20.glAttachShader(p, fs);
+			GL30.glBindFragDataLocation(p, 0, "o");
+			GL30.glBindFragDataLocation(p, 1, "oPack");
 			GL20.glLinkProgram(p);
 			GL20.glDeleteShader(vs);
 			GL20.glDeleteShader(fs);
@@ -793,6 +1836,30 @@ public final class DhGroundMeshAfterPack {
 			uSky = GL20.glGetUniformLocation(p, "Sky");
 			uTint = GL20.glGetUniformLocation(p, "Tint");
 			uPackFog = GL20.glGetUniformLocation(p, "PackFog");
+			uEdgeFar = GL20.glGetUniformLocation(p, "EdgeFar");
+			uEdgeReach = GL20.glGetUniformLocation(p, "EdgeReach");
+			uEdgePass = GL20.glGetUniformLocation(p, "EdgePass");
+			uEdgeReady = GL20.glGetUniformLocation(p, "EdgeReady");
+			uEdgeField = GL20.glGetUniformLocation(p, "EdgeField");
+			uEdgePackField = GL20.glGetUniformLocation(p, "EdgePackField");
+			uMeshDepth = GL20.glGetUniformLocation(p, "MeshDepth");
+			uDhOpaque = GL20.glGetUniformLocation(p, "DhOpaque");
+			uHasDhOpaque = GL20.glGetUniformLocation(p, "HasDhOpaque");
+			uV4Debug = GL20.glGetUniformLocation(p, "V4Debug");
+			uV4Transport = GL20.glGetUniformLocation(p, "V4Transport");
+			uV4Geometry = GL20.glGetUniformLocation(p, "V4Geometry");
+			uV4Hybrid = GL20.glGetUniformLocation(p, "V4Hybrid");
+			uV4Region = GL20.glGetUniformLocation(p, "V4Region");
+			uV4Seam = GL20.glGetUniformLocation(p, "V4Seam");
+			uV5Reconstruct = GL20.glGetUniformLocation(p, "V5Reconstruct");
+			uHorizonPts = GL20.glGetUniformLocation(p, "HorizonPts[0]");
+			uHorizonCount = GL20.glGetUniformLocation(p, "HorizonCount");
+			uRegionalStrength = GL20.glGetUniformLocation(p, "RegionalStrength");
+			uSceneOpaque = GL20.glGetUniformLocation(p, "SceneOpaque");
+			uHasSceneOpaque = GL20.glGetUniformLocation(p, "HasSceneOpaque");
+			uDepthPlanes = GL20.glGetUniformLocation(p, "DepthPlanes");
+			uMeshPlanes = GL20.glGetUniformLocation(p, "MeshPlanes");
+			uProjScale = GL20.glGetUniformLocation(p, "ProjScale");
 			int was = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
 			vao = GL30.glGenVertexArrays();
 			GL30.glBindVertexArray(was);
@@ -816,6 +1883,6 @@ public final class DhGroundMeshAfterPack {
 	/** For /radar_farmesh status. */
 	static String status() {
 		return String.format(Locale.ROOT, "; with the shader pack: after its composite (clouds %s, depth %s, %s, light: %s), %d frames, %d depth copies, %d shadow-pass skips, %d releases%s%s",
-				DhGroundConfig.meshShaderClouds(), depthWay, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
+				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar +  "], V4e.1 mesh-water tag / " + packWaterWay + " / scene " + sceneWaterWay + " / hybrid " + V4_HYBRID + " / atmosphere " + (V4_TRANSPORT ? "on" : "off") + " / regional " + V4_REGION + " / seam guard " + V4_SEAM + " / full-res seam " + V5_RECONSTRUCT + " / geometry AB " + V4_GEOMETRY + " / debug " + V4_DEBUG, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
 	}
 }

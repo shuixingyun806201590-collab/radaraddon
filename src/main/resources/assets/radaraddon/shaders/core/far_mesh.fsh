@@ -200,7 +200,10 @@ void main() {
             lit = mix(lit, sky, fresnel) + SunColour * pow(max(dot(n, normalize(SunDir + v)), 0.0), 400.0) * 0.35;
         }
         float fa = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
-        fragColor = vec4(mix(lit, sky, fa * fa * (3.0 - 2.0 * fa)), 1.0);
+        // FarMode=1 is the private after-pack FBO, not a transparent surface.
+        // Alpha is coverage plus material: 0 empty, 0.75 water face, 1 ground.
+        // The final compositor still emits opaque alpha. Other paths stay unchanged.
+        fragColor = vec4(mix(lit, sky, fa * fa * (3.0 - 2.0 * fa)), water ? 0.75 : 1.0);
         return;
     }
     if (FarArt > 0.5 && FarLight.x > 0.5 && !water) {
