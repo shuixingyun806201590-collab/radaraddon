@@ -34,8 +34,11 @@ public final class DhGroundL1Feed {
 	private static volatile int seenWorld;
 	static volatile long read, found, offered, refused, passes, passNanos, passMost;
 	private static final boolean ISLAND_PROBE = Boolean.getBoolean("radar.farmesh.islandProbe");
+	// Opt in until a separate visual canopy renderer is ready; metadata-only
+	// updates can otherwise cause needless tile rebuilds in normal play.
+	private static final boolean CANOPY_EVIDENCE = ISLAND_PROBE || Boolean.getBoolean("radar.farmesh.canopyEvidence");
 	private static int probeRows;
-	private static int probeWorld;
+	private static volatile long canopyFound;
 	private static final int PROBE_MAX = 4096;
 	private static boolean said;
 
@@ -75,6 +78,7 @@ public final class DhGroundL1Feed {
 	private static void pass(String dimension, int world, int cx, int cz, int loadedBlocks, int cells, long t0) {
 		if (world != seenWorld || SEEN.size() > KEPT_MOST) {
 			SEEN.clear();
+			if (world != seenWorld) probeRows = 0;
 			seenWorld = world;
 		}
 		Object level = DhGroundDhTerrain.level(dimension);
@@ -100,7 +104,8 @@ public final class DhGroundL1Feed {
 							long key = (long) x << 32 | z & 0xFFFFFFFFL, now = System.nanoTime();
 							Long seen = SEEN.get(key);
 							if (seen != null && (seen > 0 ? now - seen < AGAIN_NS : now + seen < MISSED_NS)) continue;
-							int[] s = DhGroundDhTerrain.surfaceWithCanopy(level, x, z, cache);
+							int[] s = CANOPY_EVIDENCE ? DhGroundDhTerrain.surfaceWithCanopy(level, x, z, cache) : DhGroundDhTerrain.surface(level, x, z, cache);
+							if (s != null && s.length >= 4 && s[3] != com.yourname.radaraddon.dhground.DhGroundSurfaceRule.NO_WATER) canopyFound++;
 							if (ISLAND_PROBE) probe(world, t, x, z, s);
 							read++;
 							did++;
@@ -132,7 +137,6 @@ public final class DhGroundL1Feed {
 	 * is NOT evidence of water. Capture in a fresh game with islandProbe=true.
 	 */
 	private static void probe(int world, int tier, int x, int z, int[] s) {
-		if (probeWorld != world) { probeWorld = world; probeRows = 0; }
 		if (probeRows >= PROBE_MAX || x < 3616 || x > 4064 || z < -992 || z > -496) return;
 		int cell = DhGroundTile.cell(tier), half = cell / 2;
 		boolean corner = Math.floorMod(x, cell) == 0 && Math.floorMod(z, cell) == 0;
@@ -162,6 +166,7 @@ public final class DhGroundL1Feed {
 
 	static String status() {
 		return String.format(java.util.Locale.ROOT, "Distant Horizons' data (L1): %s; columns read %d, found %d, offered %d, passes %d (%.0f ms each, %.0f ms at most), stopped full %d, read errors %d",
-			!DhGroundConfig.meshDhData() ? "off (meshDhData)" : DhGroundDhTerrain.available() ? "on" : "not there", read, found, offered, passes, passes == 0 ? 0 : passNanos / 1e6 / passes, passMost / 1e6, refused, DhGroundDhTerrain.surfaceErrors);
+			!DhGroundConfig.meshDhData() ? "off (meshDhData)" : DhGroundDhTerrain.available() ? "on" : "not there", read, found, offered, passes, passes == 0 ? 0 : passNanos / 1e6 / passes, passMost / 1e6, refused, DhGroundDhTerrain.surfaceErrors)
+			+ (CANOPY_EVIDENCE ? "; canopy evidence columns " + canopyFound + (ISLAND_PROBE ? "; island probe enabled" : "") : "");
 	}
 }
