@@ -44,11 +44,13 @@ public final class DhGroundMeshAfterPack {
 	}
 
 	static long frames, shadowSkips, copies;
-	private static int fbo, colourTex, depthRb, sceneCopy, picCopy, w, h, sceneW, sceneH, picW, picH;
+	private static int fbo, colourTex, meshDepthTex, sceneCopy, picCopy, w, h, sceneW, sceneH, picW, picH;
 	private static int uFogSky;
 	// Experimental low-frequency correction, not a blur of the final scene.
 	private static int edgeFbo, edgeTex, edgePackTex, edgeW, edgeH, uEdgePass, uEdgeField, uEdgePackField, uEdgeReady;
 	private static boolean edgeBroken;
+	private static int uMeshDepth, uDepthPlanes, uMeshPlanes, uProjScale;
+	private static float meshNear, meshFar;
 	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog, uEdgeFar, uEdgeReach;
 	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
 	private static boolean primed;
@@ -161,19 +163,19 @@ public final class DhGroundMeshAfterPack {
 			if (fbo == 0) {
 				fbo = GL30.glGenFramebuffers();
 				colourTex = GL11.glGenTextures();
-				depthRb = GL30.glGenRenderbuffers();
+				meshDepthTex = GL11.glGenTextures();
 			}
 			GL13.glActiveTexture(GL13.GL_TEXTURE0);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
 			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
 			nearest();
-			int rb = GL11.glGetInteger(GL30.GL_RENDERBUFFER_BINDING);
-			GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, depthRb);
-			GL30.glRenderbufferStorage(GL30.GL_RENDERBUFFER, GL30.GL_DEPTH_COMPONENT32F, w, h);
-			GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, rb);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, meshDepthTex);
+			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_DEPTH_COMPONENT32F, w, h, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, (FloatBuffer) null);
+			nearest();
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
 			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, colourTex, 0);
-			GL30.glFramebufferRenderbuffer(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL30.GL_RENDERBUFFER, depthRb);
+			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, meshDepthTex, 0);
 			int st = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER);
 			if (st != GL30.GL_FRAMEBUFFER_COMPLETE) {
 				broken = true;
@@ -182,6 +184,7 @@ public final class DhGroundMeshAfterPack {
 				return false;
 			}
 		}
+		meshNear = meshFar = 0f;
 		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
 		GL11.glViewport(0, 0, w, h);
 		GL11.glDisable(GL11.GL_SCISSOR_TEST);
@@ -234,10 +237,9 @@ public final class DhGroundMeshAfterPack {
 	}
 
 	/**
-	 * Two owner-separated, premultiplied low-frequency fields. Keep colour
-	 * numerator and sample coverage together through bilinear upsampling.
-	 * Units 5 and 6 are saved separately from DhGroundGlState (0..4).
-	 * The two passes reuse one FBO; neither samples its own attachment.
+	 * V3: one MRT pass at quarter dimensions. Two premultiplied local colour
+	 * estimates share the same spatial confidence. No per-frame FBO attachment
+	 * changes, synchronous readback, or wait for GPU completion.
 	 */
 	private static boolean edgeField(RenderTarget main) {
 		if (edgeBroken || main.width <= 0 || main.height <= 0) return false;
@@ -257,30 +259,31 @@ public final class DhGroundMeshAfterPack {
 				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL13.GL_CLAMP_TO_EDGE);
 				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL13.GL_CLAMP_TO_EDGE);
 			}
+			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, edgeFbo);
+			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, edgeTex, 0);
+			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT1, GL11.GL_TEXTURE_2D, edgePackTex, 0);
+			GL20.glDrawBuffers(new int[]{GL30.GL_COLOR_ATTACHMENT0, GL30.GL_COLOR_ATTACHMENT1});
+			if (GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
+				edgeBroken = true;
+				GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH V3 edge MRT unavailable; using unfiltered composite");
+				return false;
+			}
 			edgeW = ew;
 			edgeH = eh;
 		}
+		// Neither colour output is sampled while attached to the draw FBO.
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + 6);
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
 		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, edgeFbo);
 		GL11.glViewport(0, 0, ew, eh);
-		for (int side = 1; side <= 2; side++) {
-			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, side == 1 ? edgeTex : edgePackTex, 0);
-			if (GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
-				edgeBroken = true;
-				break;
-			}
-			GL20.glUniform1i(uEdgePass, side);
-			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
-		}
+		GL20.glUniform1i(uEdgePass, 1);
+		GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 		GL20.glUniform1i(uEdgePass, 0);
 		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
 		GL11.glViewport(0, 0, main.width, main.height);
-		if (edgeBroken) {
-			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH guided edge fields unavailable; using unfiltered composite");
-			return false;
-		}
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + 5);
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, edgeTex);
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + 6);
@@ -291,7 +294,7 @@ public final class DhGroundMeshAfterPack {
 	static void end(Matrix4f view, Matrix4f proj, double dip, float[] sky) {
 		frames++;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-		int dh = 0, dhCompare = GL11.GL_NONE, oldEdgeBinding = -1, oldPackEdgeBinding = -1;
+		int dh = 0, dhCompare = GL11.GL_NONE, oldEdgeBinding = -1, oldPackEdgeBinding = -1, oldDepthBinding = -1;
 		try {
 			if (!ready()) return;
 			String clouds = DhGroundConfig.meshShaderClouds();
@@ -331,6 +334,14 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1i(uFogSky, 4);
 			GL20.glUniform1i(uEdgeField, 5);
 			GL20.glUniform1i(uEdgePackField, 6);
+			GL20.glUniform1i(uMeshDepth, 7);
+			float mn = KEPT_PROJ.m32() / (KEPT_PROJ.m22() - 1f);
+			float mf = KEPT_PROJ.m32() / (KEPT_PROJ.m22() + 1f);
+			// DH's planes are trusted only for the matching depth texture.
+			boolean dhGuide = dh > 0 && DhGroundMeshDh.ready(Minecraft.getInstance().getFrameTime()) && DhGroundMeshDh.depthTex == dh;
+			GL20.glUniform4f(uDepthPlanes, mn, mf, dhGuide ? DhGroundMeshDh.near : 0f, dhGuide ? DhGroundMeshDh.far : 0f);
+			GL20.glUniform2f(uMeshPlanes, meshNear, meshFar);
+			GL20.glUniform2f(uProjScale, KEPT_PROJ.m00(), KEPT_PROJ.m11());
 			GL20.glUniform1i(uEdgePass, 0);
 			GL20.glUniform1i(uEdgeReady, 0);
 			GL20.glUniform1i(uHasDh, dh > 0 ? 1 : 0);
@@ -372,11 +383,18 @@ public final class DhGroundMeshAfterPack {
 			GL13.glActiveTexture(GL13.GL_TEXTURE0 + 6);
 			oldPackEdgeBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
+			GL13.glActiveTexture(GL13.GL_TEXTURE0 + 7);
+			oldDepthBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, meshDepthTex);
 			if (mode == 2 && hazeMost > 0f && DhGroundConfig.meshShaderEdgeBlur() > 0.0 && edgeField(main)) {
 				GL20.glUniform1i(uEdgeReady, 1);
 			}
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 		} finally {
+			if (oldDepthBinding >= 0) {
+				GL13.glActiveTexture(GL13.GL_TEXTURE0 + 7);
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldDepthBinding);
+			}
 			if (oldPackEdgeBinding >= 0) {
 				GL13.glActiveTexture(GL13.GL_TEXTURE0 + 6);
 				GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldPackEdgeBinding);
@@ -427,7 +445,7 @@ public final class DhGroundMeshAfterPack {
 		edgeBroken = false;
 		if (fbo != 0) GL30.glDeleteFramebuffers(fbo);
 		if (colourTex != 0) GL11.glDeleteTextures(colourTex);
-		if (depthRb != 0) GL30.glDeleteRenderbuffers(depthRb);
+		if (meshDepthTex != 0) GL11.glDeleteTextures(meshDepthTex);
 		if (sceneCopy != 0) GL11.glDeleteTextures(sceneCopy);
 		if (picCopy != 0) GL11.glDeleteTextures(picCopy);
 		if (program != 0) GL20.glDeleteProgram(program);
@@ -438,7 +456,7 @@ public final class DhGroundMeshAfterPack {
 		if (fogProgram != 0) GL20.glDeleteProgram(fogProgram);
 		fogFbo = fogTex = fogProgram = 0;
 		fogFresh = false;
-		fbo = colourTex = depthRb = sceneCopy = picCopy = program = vao = query = 0;
+		fbo = colourTex = meshDepthTex = sceneCopy = picCopy = program = vao = query = 0;
 		w = h = sceneW = sceneH = picW = picH = 0;
 		sceneFresh = false;
 		released++;
@@ -740,6 +758,11 @@ public final class DhGroundMeshAfterPack {
 
 	/** One tile part into our frame buffer (bound): as VertexBuffer.drawWithShader, with Iris's write lock lifted. */
 	static void draw(com.mojang.blaze3d.vertex.VertexBuffer buffer, Matrix4f mv, Matrix4f proj, net.minecraft.client.renderer.ShaderInstance shader) {
+		// The mesh uses its own perspective near/far planes, not the pack's.
+		if (meshFar == 0f) {
+			meshNear = proj.m32() / (proj.m22() - 1f);
+			meshFar = proj.m32() / (proj.m22() + 1f);
+		}
 		for (int i = 0; i < 3; i++) shader.setSampler("Sampler" + i, com.mojang.blaze3d.systems.RenderSystem.getShaderTexture(i));
 		if (shader.MODEL_VIEW_MATRIX != null) shader.MODEL_VIEW_MATRIX.set(mv);
 		if (shader.PROJECTION_MATRIX != null) shader.PROJECTION_MATRIX.set(proj);
@@ -810,9 +833,10 @@ public final class DhGroundMeshAfterPack {
 	private static final String FSH = """
 			#version 150
 			in vec2 uv;
-			out vec4 o;
+			out vec4 o; out vec4 oPack;
 			uniform sampler2D Mesh; uniform sampler2D Scene; uniform sampler2D Dh; uniform sampler2D Pic; uniform sampler2D FogSky;
-			uniform sampler2D EdgeField; uniform sampler2D EdgePackField;
+			uniform sampler2D EdgeField; uniform sampler2D EdgePackField; uniform sampler2D MeshDepth;
+			uniform vec4 DepthPlanes; uniform vec2 MeshPlanes; uniform vec2 ProjScale;
 			uniform int HasDh; uniform int Primed; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint; uniform vec4 PackFog; uniform float EdgeFar; uniform float EdgeReach;
 			uniform int EdgePass; uniform int EdgeReady;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -832,12 +856,28 @@ public final class DhGroundMeshAfterPack {
 			    vec4 q = Inv * vec4(p * 2.0 - 1.0, 1.0, 1.0);
 			    return asin(clamp(normalize(q.xyz / q.w).y, -1.0, 1.0));
 			}
+			// Perspective depth in block units. Return 0 when the projection is not known.
+			float axialDepth(float d, vec2 planes) {
+			    if (!(planes.x > 0.0 && planes.y > planes.x && d >= 0.0 && d < 1.0)) return 0.0;
+			    return planes.x * planes.y / max(planes.y * (1.0 - d) + planes.x * d, 0.00001);
+			}
+			float terrainDepth(vec2 p, int kind) {
+			    if (kind == 1) return axialDepth(texture(MeshDepth, p).r, MeshPlanes);
+			    float sd = texture(Scene, p).r;
+			    if (sd < 0.99999) return axialDepth(sd, DepthPlanes.xy);
+			    if (dhAt(p)) return axialDepth(texture(Dh, p).r, DepthPlanes.zw);
+			    return 0.0;
+			}
+			float rayLength(vec2 p) {
+			    vec2 q = (p * 2.0 - 1.0) / max(abs(ProjScale), vec2(0.00001));
+			    return length(vec3(q, 1.0));
+			}
 			vec3 meshTone(vec2 p) {
 			    vec3 c = (texture(Mesh, p).rgb - 0.5) * Tint.z + 0.5;
 			    c = mix(vec3(lum(c)), c, Tint.y);
 			    return max(c * vec3(1.0 + Tint.w, 1.0, 1.0 - Tint.w) * Tint.x, 0.0);
 			}
-			// Keep the existing haze approximation, isolating this experiment to compositing.
+			// Use the drawn mesh's depth; retain the old sea-plane estimate only as fallback.
 			// In the primed path a terrain pixel behind mesh is not a sky reference.
 			vec3 meshShown(vec2 p, float elev) {
 			    vec3 c = meshTone(p);
@@ -852,59 +892,99 @@ public final class DhGroundMeshAfterPack {
 			    float cloud = behindTerrain ? 0.0 : (1.0 - smoothstep(mix(0.08, 0.18, over), mix(0.24, 0.40, over), sat))
 			        * smoothstep(0.08, 0.22, length(pic - base)) * smoothstep(0.03, 0.12, lum(pic) - lum(base));
 			    c = mix(c, pic, cloud);
-			    float hazeFar = elev < -0.0005 ? min(PackFog.z / tan(-elev), 60000.0) : 60000.0;
+			    float z = terrainDepth(p, 1);
+			    float hazeFar = z > 0.0 ? min(z * rayLength(p), 60000.0)
+			        : (elev < -0.0005 ? min(PackFog.z / tan(-elev), 60000.0) : 60000.0);
 			    float fx = hazeFar / 1024.0 * PackFog.x;
 			    fx = min(fx, (fx - 0.8) * 0.25 + 0.8);
 			    return mix(c, pic, (1.0 - cloud) * min(1.0 - exp(-2.0 * pow(max(fx, 0.0), PackFog.y)), PackFog.w));
 			}
-			// Each pass computes a weighted colour numerator and coverage for ONE owner.
-			// Do not gate the field by the centre pixel's owner; that creates a second edge.
-			// Bilinear filtering premultiplied values before normalization avoids dark halos
-			// at unsupported texels. The same normalized kernel is used on both sides.
-			vec4 ownerField(vec2 p, int wanted) {
+			// Depth guide is deliberately soft: a mismatch can be an actual cliff,
+			// or a prediction error. No claim of true land/water material IDs.
+			float depthGuide(float a, float b) {
+			    if (a <= 0.0 || b <= 0.0) return 0.75;
+			    return 1.0 - smoothstep(0.28, 1.25, abs(log(a / b)));
+			}
+			vec3 sourceColour(vec2 p, int kind) {
+			    return clamp(kind == 1 ? meshShown(p, elevation(p)) : texture(Pic, p).rgb, 0.0, 1.0);
+			}
+			// Local, same-owner estimate around the nearest sampled point. Small radius
+			// compared with the correction band; bilateral depth and colour weights
+			// prevent bright reflections or dark cliffs dominating the opposite side.
+			vec3 localMean(vec2 p, int kind, vec2 radius) {
+			    vec3 anchor = sourceColour(p, kind);
+			    float z = terrainDepth(p, kind);
+			    vec3 sum = anchor * 2.0;
+			    float count = 2.0;
+			    for (int k = 0; k < 8; k++) {
+			        float angle = float(k) * 0.7853981634;
+			        vec2 at = p + vec2(cos(angle), sin(angle)) * radius;
+			        if (owner(at) != kind) continue;
+			        vec3 c = sourceColour(at, kind);
+			        float guide = depthGuide(z, terrainDepth(at, kind));
+			        float w = guide * (1.0 - 0.85 * smoothstep(0.08, 0.35, length(c - anchor)));
+			        sum += c * w;
+			        count += w;
+			    }
+			    return sum / count;
+			}
+			// Bounded approximate distance transform: search four concentric rings for
+			// the nearest point of each owner. This is NOT an exact Euclidean SDF.
+			// Fixed work, no colour or haze calculations unless both owners are found.
+			void buildEdge(vec2 p) {
+			    o = vec4(0.0); oPack = vec4(0.0);
 			    vec2 size = vec2(textureSize(Scene, 0));
 			    vec2 radius = EdgeReach * vec2(size.y / size.x, 1.0);
-			    vec3 numerator = vec3(0.0);
-			    float support = 0.0, total = 0.0;
-			    for (int k = 0; k < 32; k++) {
-			        float t = (float(k) + 0.5) / 32.0;
-			        float angle = float(k) * 2.39996323;
-			        vec2 at = p + vec2(cos(angle), sin(angle)) * sqrt(t) * radius;
-			        float w = exp(-2.0 * t);
-			        total += w;
-			        if (owner(at) != wanted) continue;
-			        vec3 c = wanted == 1 ? meshShown(at, elevation(at)) : texture(Pic, at).rgb;
-			        numerator += w * clamp(c, 0.0, 1.0);
-			        support += w;
+			    int here = owner(p);
+			    float dm = here == 1 ? 0.0 : 2.0;
+			    float db = here == 2 ? 0.0 : 2.0;
+			    vec2 pm = p, pb = p;
+			    // Start close to the seam at roughly one quarter-resolution texel.
+			    float inner = clamp(4.0 / max(EdgeReach * size.y, 1.0), 0.035, 0.25);
+			    for (int ring = 0; ring < 4; ring++) {
+			        float r = ring == 0 ? inner : (ring == 1 ? max(inner, 0.22) : (ring == 2 ? 0.55 : 1.0));
+			        for (int k = 0; k < 8; k++) {
+			            float angle = (float(k) + float(ring % 2) * 0.5) * 0.7853981634;
+			            vec2 at = p + vec2(cos(angle), sin(angle)) * radius * r;
+			            int kind = owner(at);
+			            if (kind == 1 && r < dm) { dm = r; pm = at; }
+			            if (kind == 2 && r < db) { db = r; pb = at; }
+			        }
+			        // First hit on each side is a bounded estimate of distance to it.
+			        if (dm <= 1.0 && db <= 1.0) break;
 			    }
-			    return vec4(numerator, support) / total;
+			    if (dm > 1.0 || db > 1.0) return;
+			    float distanceToPair = max(dm, db);
+			    float fade = 1.0 - smoothstep(0.08, 1.0, distanceToPair);
+			    float compatibility = depthGuide(terrainDepth(pm, 1), terrainDepth(pb, 2));
+			    float weight = fade * compatibility;
+			    if (weight <= 0.0) return;
+			    vec2 localRadius = min(radius * 0.12, 12.0 / size);
+			    vec3 m = localMean(pm, 1, localRadius);
+			    vec3 b = localMean(pb, 2, localRadius);
+			    // Store both weighted means, not an unweighted colour in empty texels.
+			    o = vec4(m * weight, weight);
+			    oPack = vec4(b * weight, weight);
 			}
-			// A continuous, bounded low-frequency correction. Both sides approach a
-			// common colour near a well-supported seam, then retain progressively more of
-			// their original full-resolution residual. No hard minimum sample-count test.
+			// Colour-only correction by default. At the immediate seam remove at most
+			// 25% of the local residual; do not flatten terrain to the neighbourhood mean.
 			vec3 harmonize(vec2 p, vec3 original, int kind) {
 			    vec4 m = texture(EdgeField, p), b = texture(EdgePackField, p);
-			    float total = m.a + b.a;
-			    float minority = min(m.a, b.a);
-			    float balance = minority / max(total, 0.00001);
-			    float support = smoothstep(0.0, 0.10, minority) * smoothstep(0.04, 0.30, total);
-			    vec3 common = (m.rgb + b.rgb) / max(total, 0.00001);
-			    vec4 own = kind == 1 ? m : b;
-			    vec3 ownMean = own.rgb / max(own.a, 0.00001);
-			    // Bound mean-shift to the interval between the actual pixel and the shared
-			    // tone. An additive signed delta alone can overshoot and make a bright rim.
-			    vec3 shift = clamp(common - ownMean, min(vec3(0.0), common - original), max(vec3(0.0), common - original));
-			    vec3 corrected = original + support * shift;
-			    // Near the seam, taper the high-frequency residual as well. Away from the
-			    // seam, this is zero, so the original detail and colour survive.
-			    float seam = support * smoothstep(0.16, 0.36, balance);
-			    return clamp(mix(corrected, common, seam), 0.0, 1.0);
+			    float w = min(m.a, b.a);
+			    if (w <= 0.00001) return original;
+			    vec3 own = (kind == 1 ? m.rgb : b.rgb) / max(w, 0.00001);
+			    vec3 common = (m.rgb + b.rgb) / max(2.0 * w, 0.00001);
+			    vec3 corrected = original + w * (common - own);
+			    float residualDamping = 0.25 * smoothstep(0.85, 1.0, w);
+			    return clamp(mix(corrected, common, residualDamping), 0.0, 1.0);
 			}
 			void main() {
 			    if (EdgePass != 0) {
-			        o = ownerField(uv, EdgePass);
+			        buildEdge(uv);
 			        return;
 			    }
+			    // Only attachment zero exists on the game's main target.
+			    oPack = vec4(0.0);
 			    int kind = owner(uv);
 			    if (kind == 0) discard;
 			    if (kind == 2) {
@@ -931,6 +1011,8 @@ public final class DhGroundMeshAfterPack {
 			int p = GL20.glCreateProgram();
 			GL20.glAttachShader(p, vs);
 			GL20.glAttachShader(p, fs);
+			GL30.glBindFragDataLocation(p, 0, "o");
+			GL30.glBindFragDataLocation(p, 1, "oPack");
 			GL20.glLinkProgram(p);
 			GL20.glDeleteShader(vs);
 			GL20.glDeleteShader(fs);
@@ -954,6 +1036,10 @@ public final class DhGroundMeshAfterPack {
 			uEdgeReady = GL20.glGetUniformLocation(p, "EdgeReady");
 			uEdgeField = GL20.glGetUniformLocation(p, "EdgeField");
 			uEdgePackField = GL20.glGetUniformLocation(p, "EdgePackField");
+			uMeshDepth = GL20.glGetUniformLocation(p, "MeshDepth");
+			uDepthPlanes = GL20.glGetUniformLocation(p, "DepthPlanes");
+			uMeshPlanes = GL20.glGetUniformLocation(p, "MeshPlanes");
+			uProjScale = GL20.glGetUniformLocation(p, "ProjScale");
 			int was = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
 			vao = GL30.glGenVertexArrays();
 			GL30.glBindVertexArray(was);
