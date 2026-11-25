@@ -777,7 +777,9 @@ public final class DhGroundMeshAfterPack {
 			                    float r = reach * float(k) / 4.0;
 			                    vec2 at = uv + dir * r * px;
 			                    if (at.x < 0.0 || at.x > 1.0 || at.y < 0.0) break;
-			                    if (texture(Scene, at).r < 0.99999) {
+			                    // (bench B 11-25: with the scene's depth alone nothing changed: the border in that picture is the edge of
+			                    // what Distant Horizons drew through the pack, and that is in DH's depth, not the scene's)
+			                    if (texture(Scene, at).r < 0.99999 || (HasDh == 1 && texture(Dh, at).r < 0.99999)) {
 			                        float wgt = 1.0 - (float(k) - 0.5) / 4.0;
 			                        if (wgt > best) {
 			                            best = wgt;
