@@ -1771,6 +1771,10 @@ public final class DhGroundMeshAfterPack {
 			float opaqueLandDepth(vec2 p, out float evidence) {
 			    evidence=0.0;
 			    if (!inside(p)) return 0.0;
+			    // Never use a protected scene or a water-owned mesh pixel
+			    // as an elevated land colour reference.
+			    int own=owner(p);
+			    if(own==0 || (own==1 && meshWater(p))) return 0.0;
 			    float front = texture(Scene,p).r;
 			    float back = 1.0;
 			    vec2 planes;
@@ -1792,7 +1796,9 @@ public final class DhGroundMeshAfterPack {
 			    float h = landHeight(p,z);
 			    // Strictly elevated for unpaired data; do not treat a sea
 			    // plane or nearby transparent water as a land reference.
-			    float margin=clamp(z*0.002,3.0,16.0)*(paired?1.0:1.75);
+			    // Actual opaque agreement allows low islands to participate.
+			    // Without it, retain the original conservative elevated fallback.
+			    float margin=paired?clamp(z*0.0007,1.0,5.0):clamp(z*0.002,3.0,16.0)*1.75;
 			    float heightSupport=smoothstep(margin,margin*2.0,h);
 			    if(heightSupport<=0.0) return 0.0;
 			    float opacity=0.55;
@@ -1826,16 +1832,19 @@ public final class DhGroundMeshAfterPack {
 			    vec3 delta = clamp(air-oldAir(p),vec3(-0.12),vec3(0.12));
 			    // Use only a bounded regional residual. No cloud blur or land
 			    // albedo replacement; leave the water path byte-for-byte intact.
-			    // Match meshShown's cloud exclusion: do not recolour a cloud
-			    // merely because a land pixel is underneath it.
-			    vec3 pic=oldAir(p), base=texture(FogSky,vec2(0.5)).rgb;
-			    bool behind=Primed==1 && (texture(Scene,p).r<0.99999 || dhAt(p));
+			    return clamp(original+0.40*RegionalStrength*haze*delta,0.0,1.0);
+			}
+			// Match meshShown's cloud gate for BOTH correction layers, not
+			// only the regional sky term. Reuse the existing heuristic.
+			float landCloudSupport(vec2 p) {
+			    if (Primed==1 && (texture(Scene,p).r<0.99999 || dhAt(p))) return 1.0;
+			    vec3 pic=texture(Pic,p).rgb, base=texture(FogSky,vec2(0.5)).rgb;
 			    float hi=max(pic.r,max(pic.g,pic.b));
 			    float sat=hi<=0.0?0.0:(hi-min(pic.r,min(pic.g,pic.b)))/hi;
 			    float over=smoothstep(-Dip-0.02,-Dip+0.02,elevation(p));
-			    float cloud=behind?0.0:(1.0-smoothstep(mix(0.08,0.18,over),mix(0.24,0.40,over),sat))
+			    float cloud=(1.0-smoothstep(mix(0.08,0.18,over),mix(0.24,0.40,over),sat))
 			        *smoothstep(0.08,0.22,length(pic-base))*smoothstep(0.03,0.12,lum(pic)-lum(base));
-			    return clamp(original+0.40*RegionalStrength*haze*(1.0-cloud)*delta,0.0,1.0);
+			    return 1.0-cloud;
 			}
 			vec3 landResidual(vec3 mesh, vec3 pack) {
 			    vec3 d=pack-mesh;
@@ -1845,24 +1854,45 @@ public final class DhGroundMeshAfterPack {
 			    vec3 chroma=clamp(d-vec3(y),vec3(-0.14),vec3(0.14));
 			    return chroma+vec3(clamp(y,-0.12,0.10));
 			}
+			float landReceiver(vec2 p,float z);
 			void addLandReference(vec2 p,float z,vec3 m,vec2 q,float radial,inout vec3 sum,inout float wsum,inout float support) {
 			    float evidence;
 			    float zb=opaqueLandDepth(q,evidence);
 			    float w=radial*evidence*landAgreement(p,z,q,zb);
 			    if (w<=0.0001) return;
 			    vec3 b=texture(Pic,q).rgb;
-			    // Extremely different colours are often a different material,
-			    // a shadow edge or unmatched vegetation. Reject gradually.
-			    w*=1.0-smoothstep(0.30,0.70,length(b-m));
+			    vec3 localMesh=m;
+			    // A real matched overlap at q estimates the local transfer
+			    // instead of imprinting q's albedo/shadow on the receiver p.
+			    // A visible pack-only neighbour remains a weaker fallback.
+			    if (all(equal(p,q))) {
+			        // p's mesh depth, material and cloud support already gated.
+			    } else if (meshLand(q)) {
+			        float zm=terrainDepth(q,1);
+			        w*=landAgreement(q,zm,q,zb);
+			        if(w<=0.0001) return;
+			        float qr=landReceiver(q,zm);
+			        if(qr<=0.0) return;
+			        vec3 raw=clamp(meshShown(q,elevation(q)),0.0,1.0);
+			        localMesh=mix(raw,landBase(q,raw,zm),qr);
+			        // Different mesh materials should not share residuals.
+			        w*=qr*(1.0-smoothstep(0.12,0.36,length(localMesh-m)));
+			    } else {
+			        w*=0.55;
+			    }
+			    w*=1.0-smoothstep(0.30,0.70,length(b-localMesh));
 			    if (w<=0.0001) return;
-			    sum+=landResidual(m,b)*w;
+			    sum+=landResidual(localMesh,b)*w;
 			    wsum+=w;
 			    support=max(support,w);
 			}
 			float landReceiver(vec2 p,float z) {
 			    if(!(z>0.0)) return 0.0;
-			    float m=clamp(z*0.001,2.0,12.0);
-			    return smoothstep(m,m*2.0,landHeight(p,z))*smoothstep(8.0,24.0,V6CameraHeight);
+			    // The receiver already has a real mesh land tag. Lower the
+			    // geometric margin, but never admit sea-level or submerged land.
+			    // Low references still require the paired opaque gate above.
+			    float m=clamp(z*0.0006,1.0,6.0);
+			    return smoothstep(m,m*2.0,landHeight(p,z))*smoothstep(8.0,24.0,V6CameraHeight)*landCloudSupport(p);
 			}
 			vec4 buildLand(vec2 p) {
 			    if (V6Land==0 || V6CameraHeight<=8.0 || !meshLand(p)) return vec4(0.0);
@@ -1939,9 +1969,9 @@ public final class DhGroundMeshAfterPack {
 			        }
 			        if (kind!=1 || meshWater(p)) return texture(Pic,p).rgb*0.25;
 			        vec3 c=clamp(meshShown(p,elevation(p)),0.0,1.0);
+			        if (V4Debug==17) return c;
 			        float confidence;
 			        vec3 result=applyLand(p,c,confidence);
-			        if (V4Debug==17) return c;
 			        if (V4Debug==18) return vec3(confidence);
 			        if (V4Debug==19) return min(abs(result-c)*4.0,vec3(1.0));
 			        return result;
