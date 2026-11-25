@@ -20,6 +20,8 @@ public final class DhGroundTruthApply {
 
 	/** One column: where, its ground (the top block's y), its water's top (DhGroundSurfaceRule.NO_WATER: none) and its source. */
 	public static final int CROWN_UNKNOWN = Integer.MIN_VALUE + 1;
+	/** L0 flags confirm foliage presence, but the packet has no crown height. */
+	public static final int CROWN_PRESENT_UNKNOWN = Integer.MIN_VALUE + 2;
 	public record Column(int x, int z, int ground, int water, byte from, int canopy) {
 		/** Existing L0/network/disk callers remain source compatible. */
 		public Column(int x, int z, int ground, int water, byte from) {
@@ -104,7 +106,8 @@ public final class DhGroundTruthApply {
 
 		/** No invented vegetation, no wet surface or unsupported height. */
 		private static short canopy(Column c) {
-			if (c.from() != L1 || c.canopy() == CROWN_UNKNOWN) return DhGroundTile.NONE;
+			if (c.from() == L0) return c.canopy() == DhGroundSurfaceRule.NO_WATER ? DhGroundTile.NO_CROWN : DhGroundTile.NONE;
+			if (c.from() != L1 || c.canopy() == CROWN_UNKNOWN || c.canopy() == CROWN_PRESENT_UNKNOWN) return DhGroundTile.NONE;
 			long lift = (long)c.canopy() - c.ground();
 			return c.water() == DhGroundSurfaceRule.NO_WATER && lift >= 1 && lift <= 64
 				&& c.canopy() > DhGroundTile.NO_CROWN && c.canopy() <= Short.MAX_VALUE ? (short)c.canopy() : DhGroundTile.NO_CROWN;
@@ -133,7 +136,7 @@ public final class DhGroundTruthApply {
 				// evidence if the exact ground and dry classification agree.
 				if (cornerFrom[k] == L0 && c.from() == L1 && c.ground() == corners[k] &&
 					cornerWater[k] == DhGroundTile.NO_WATER && c.water() == DhGroundSurfaceRule.NO_WATER &&
-					c.canopy() != CROWN_UNKNOWN) {
+					c.canopy() != CROWN_UNKNOWN && (cornerCanopy == null || cornerCanopy[k] != DhGroundTile.NO_CROWN)) {
 					short value = canopy(c);
 					if (cornerCanopy == null || cornerCanopy[k] != value) {
 						cornerCanopy = crowns(cornerCanopy,corners.length,k,value);
@@ -142,19 +145,23 @@ public final class DhGroundTruthApply {
 				}
 				return;
 			}
+			boolean keep = c.from()==L0 && c.canopy()==CROWN_PRESENT_UNKNOWN && c.ground()==corners[k] && c.water()==DhGroundSurfaceRule.NO_WATER
+				&& cornerWater[k]==DhGroundTile.NO_WATER && cornerCanopy!=null && cornerCanopy[k]>DhGroundTile.NO_CROWN;
 			corners[k] = (short) c.ground();
 			cornerFrom[k] = c.from();
 			cornerWater[k] = c.water() == DhGroundSurfaceRule.NO_WATER ? DhGroundTile.NO_WATER : (short) c.water();
-			cornerCanopy = crowns(cornerCanopy, corners.length, k, canopy(c));
+			if (!keep) cornerCanopy = crowns(cornerCanopy, corners.length, k, canopy(c));
 			changed = true;
 		}
 
 		void middle(int i, int j, Column c) {
 			int k = DhGroundTile.at(i, j);
 			if (c.from() > heightFrom[k]) return;
+			boolean keep = c.from()==L0 && c.canopy()==CROWN_PRESENT_UNKNOWN && c.ground()==heights[k] && c.water()==DhGroundSurfaceRule.NO_WATER
+				&& heightCanopy!=null && heightCanopy[k]>DhGroundTile.NO_CROWN;
 			heights[k] = (short) c.ground();
 			heightFrom[k] = c.from();
-			heightCanopy = crowns(heightCanopy, heights.length, k, canopy(c));
+			if (!keep) heightCanopy = crowns(heightCanopy, heights.length, k, canopy(c));
 			changed = true;
 		}
 
