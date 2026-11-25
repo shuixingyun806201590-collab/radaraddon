@@ -77,3 +77,4 @@
 - `client/DhGroundL1`：`runs()` 把 DH 段（顺序不定、顶不含）转成 `DhGroundSurfaceRule.surface()` 的自上而下段，空隙补 AIR；`kind()` id→6 类；`sample()` 水陆多数（平票取中间柱）+ 同类下中位数（不取平均）→ `Column(from=L1)`。
 - 证据：编译通过；模块离线 `tools/ai/farmesh/modbench/L1Test.java.txt` 11 项全过（含 §7.6 沙嘴、平票、中位）；运行待验。
 - 下一步（等 dhprobe 三处数字 + AIRC 放行）：DhGroundDhTerrain 出段→surface→Column→`DhGroundTruthApply.apply`→换入 HAVE、标脏、dh 属性 geomorph、颜色 8 步淡入、积压进 status。
+- 已知边界（服务端 §3e，d4cb2ece3）：1–2 格厚、下有 ≥8 格空气的天然洞顶按悬空处理（L0 对 FULL 不一致 0.4%），L1 同规则同表现，不调参。
