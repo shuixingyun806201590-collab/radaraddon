@@ -19,10 +19,11 @@ public final class DhGroundTruthApply {
 	public static final byte L0 = 0, L1 = 1, L2 = 2;
 
 	/** One column: where, its ground (the top block's y), its water's top (DhGroundSurfaceRule.NO_WATER: none) and its source. */
+	public static final int CROWN_UNKNOWN = Integer.MIN_VALUE + 1;
 	public record Column(int x, int z, int ground, int water, byte from, int canopy) {
 		/** Existing L0/network/disk callers remain source compatible. */
 		public Column(int x, int z, int ground, int water, byte from) {
-			this(x, z, ground, water, from, DhGroundSurfaceRule.NO_WATER);
+			this(x, z, ground, water, from, CROWN_UNKNOWN);
 		}
 	}
 
@@ -103,9 +104,10 @@ public final class DhGroundTruthApply {
 
 		/** No invented vegetation, no wet surface or unsupported height. */
 		private static short canopy(Column c) {
+			if (c.from() != L1 || c.canopy() == CROWN_UNKNOWN) return DhGroundTile.NONE;
 			long lift = (long)c.canopy() - c.ground();
-			return c.from() == L1 && c.water() == DhGroundSurfaceRule.NO_WATER && lift >= 1 && lift <= 64
-				&& c.canopy() > Short.MIN_VALUE && c.canopy() <= Short.MAX_VALUE ? (short)c.canopy() : DhGroundTile.NONE;
+			return c.water() == DhGroundSurfaceRule.NO_WATER && lift >= 1 && lift <= 64
+				&& c.canopy() > DhGroundTile.NO_CROWN && c.canopy() <= Short.MAX_VALUE ? (short)c.canopy() : DhGroundTile.NO_CROWN;
 		}
 
 		private static short[] crowns(short[] a, int n, int k, short value) {
@@ -126,7 +128,20 @@ public final class DhGroundTruthApply {
 
 		void corner(int i, int j, Column c) {
 			int k = (i + 1) * DhGroundTile.CORNERS + j + 1;
-			if (c.from() > cornerFrom[k]) return;
+			if (c.from() > cornerFrom[k]) {
+				// L0 ground is authoritative. Only attach independent L1 foliage
+				// evidence if the exact ground and dry classification agree.
+				if (cornerFrom[k] == L0 && c.from() == L1 && c.ground() == corners[k] &&
+					cornerWater[k] == DhGroundTile.NO_WATER && c.water() == DhGroundSurfaceRule.NO_WATER &&
+					c.canopy() != CROWN_UNKNOWN) {
+					short value = canopy(c);
+					if (cornerCanopy == null || cornerCanopy[k] != value) {
+						cornerCanopy = crowns(cornerCanopy,corners.length,k,value);
+						changed = true;
+					}
+				}
+				return;
+			}
 			corners[k] = (short) c.ground();
 			cornerFrom[k] = c.from();
 			cornerWater[k] = c.water() == DhGroundSurfaceRule.NO_WATER ? DhGroundTile.NO_WATER : (short) c.water();
