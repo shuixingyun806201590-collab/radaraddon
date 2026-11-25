@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * </ul>
  * Top-level (project rule). Client thread and render thread (the same thread), its worker, the colour threads.
  */
-final class DhGroundMeshTruth {
+public final class DhGroundMeshTruth {
 	private DhGroundMeshTruth() {
 	}
 
@@ -54,9 +54,21 @@ final class DhGroundMeshTruth {
 	private static int generation;
 	static long taken, otherWorld, dropped, batches, laidTiers, putTiers, putBack, corrected, morphs, morphsDone, morphsLost, blends, blendSteps, plainColours, workNanos, workMost;
 
-	/** A column from elsewhere (L1, Distant Horizons) for this world (its name's hash): laid as the server's are. Client thread. */
-	static void offer(DhGroundTruthApply.Column c) {
-		waitFor(c);
+	/** Columns offered from elsewhere (L1), {world, Column}, taken on the client tick with the server's. */
+	private static final ConcurrentLinkedQueue<Object[]> OFFERED = new ConcurrentLinkedQueue<>();
+	private static final java.util.concurrent.atomic.AtomicInteger OFFERED_N = new java.util.concurrent.atomic.AtomicInteger();
+
+	/**
+	 * A column from elsewhere (L1: Distant Horizons, Column.from() L1) for world `world` (its dimension name's hash): laid exactly as
+	 * the server's are (sources best first per sample). Any thread; at most WAITING_MOST waiting here (past it refused: false).
+	 */
+	public static boolean offer(int world, DhGroundTruthApply.Column c) {
+		if (OFFERED_N.incrementAndGet() > WAITING_MOST) {
+			OFFERED_N.decrementAndGet();
+			return false;
+		}
+		OFFERED.add(new Object[] {world, c});
+		return true;
 	}
 
 	private static void waitFor(DhGroundTruthApply.Column c) {
@@ -83,7 +95,7 @@ final class DhGroundMeshTruth {
 	private static void take(int world, long t0) {
 		Object[] c;
 		int n = 0;
-		while (n < BATCH && System.nanoTime() - t0 < TAKE_NS && (c = DhGroundTruthClient.next()) != null) {
+		while (n < BATCH && System.nanoTime() - t0 < TAKE_NS && ((c = DhGroundTruthClient.next()) != null || (c = offered()) != null)) {
 			n++;
 			if ((Integer) c[0] != world) {
 				otherWorld++;
@@ -92,6 +104,12 @@ final class DhGroundMeshTruth {
 			taken++;
 			waitFor((DhGroundTruthApply.Column) c[1]);
 		}
+	}
+
+	private static Object[] offered() {
+		Object[] c = OFFERED.poll();
+		if (c != null) OFFERED_N.decrementAndGet();
+		return c;
 	}
 
 	private static void hand(int top) {
@@ -167,12 +185,13 @@ final class DhGroundMeshTruth {
 				for (DhGroundTruthApply.Column c : l.columns) WAITING.add(new DhGroundMeshWait(c, 1 << l.tier));
 				continue;
 			}
+			double[] box = DhGroundMesh.loadedBox();
 			for (int q = 0; q < l.keys.length; q++) {
 				if (!DhGroundMesh.replaceHad(l.keys[q], l.from[q], l.now[q])) continue;
 				corrected++;
 				DhGroundTile live = LIVE_TILE.get(l.keys[q]);
 				if (live != null) {
-					MORPH.put(l.keys[q], new DhGroundMeshMorph(live, l.now[q]));
+					MORPH.put(l.keys[q], new DhGroundMeshMorph(live, l.now[q], box[0], box[1], box[2], box[3]));
 					morphs++;
 				}
 				DhGroundMesh.recolour(l.now[q]);
@@ -287,6 +306,8 @@ final class DhGroundMeshTruth {
 		TO_PUT.clear();
 		RECOLOURED.clear();
 		BLENDS.clear();
+		OFFERED.clear();
+		OFFERED_N.set(0);
 		DhGroundTruthClient.clear();
 	}
 

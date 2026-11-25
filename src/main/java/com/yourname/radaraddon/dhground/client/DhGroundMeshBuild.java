@@ -85,7 +85,10 @@ public final class DhGroundMeshBuild {
 				to[k] = Double.isNaN(v) || Double.isNaN(h[k]) ? 0 : v - h[k];
 			}
 		} else {
-			for (int k = 0; k < m * m; k++) to[k] = Double.isNaN(was.h[k]) || Double.isNaN(h[k]) ? 0 : was.h[k] - h[k];
+			for (int i = -1; i <= n + 1; i++) for (int j = -1; j <= n + 1; j++) {
+				int k = (i + 1) * m + j + 1;
+				to[k] = Double.isNaN(was.h[k]) || Double.isNaN(h[k]) ? 0 : morph.dh(x0 + (double) i * c, z0 + (double) j * c, was.h[k] - h[k]);
+			}
 		}
 		fadeArrival = was == null ? arrival : morph.arrival();
 		fadeTo = to;
@@ -135,6 +138,7 @@ public final class DhGroundMeshBuild {
 					double wm = (w[a] + w[b] + w[d] + w[e]) / 4, hm = middle(t, sc, i, j, fanNew);
 					double dm = was == null ? (fadeTo[a] + fadeTo[b] + fadeTo[d] + fadeTo[e]) / 4 : oldCell ? middle(morph.was(), was, i, j, fanOld) - hm : (fadeTo[a] + fadeTo[e]) / 2;
 					if (Double.isNaN(dm)) dm = 0;
+					if (was != null) dm = morph.dh(x0 + (i + 0.5) * c, z0 + (j + 0.5) * c, dm);
 					vert(sc, 4, (xa + xb) / 2, hm - oy, (za + zb) / 2, (int) Math.round((la + lb + ld + le) / 4.0), wm, (ua + ub) / 2, (va + vb) / 2,
 						(nx[a] + nx[b] + nx[d] + nx[e]) / 4, (nz[a] + nz[b] + nz[d] + nz[e]) / 4, dm, (int) Math.round((ao[a] + ao[b] + ao[d] + ao[e]) / 4.0));
 					for (int qq : FAN) emit(bb, sc, qq, flat, band);

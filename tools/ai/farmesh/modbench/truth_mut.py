@@ -17,7 +17,7 @@ HARNESS = ['Bench', 'TruthTest']
 # (file, old, new, what it breaks)
 MUTATIONS = [
     ('client/DhGroundMeshBuild.java', 'fanOld = oldCell && DhGroundMeshMath.fan(morph.was(), i, j)', 'fanOld = false', 'a cell fanned only before the correction drawn plain while it morphs (C: the start is not the old surface)'),
-    ('client/DhGroundMeshBuild.java', 'to[k] = Double.isNaN(was.h[k]) || Double.isNaN(h[k]) ? 0 : was.h[k] - h[k];', 'to[k] = Double.isNaN(was.h[k]) || Double.isNaN(h[k]) ? 0 : h[k] - was.h[k];', 'dh the wrong way (C)'),
+    ('client/DhGroundMeshBuild.java', 'z0 + (double) j * c, was.h[k] - h[k]);', 'z0 + (double) j * c, h[k] - was.h[k]);', 'dh the wrong way (C)'),
     ('client/DhGroundMeshBuild.java', 'return (h[a] + h[e]) / 2;', 'return (h[a] + h[b] + h[d] + h[e]) / 4;', 'a plain cell\'s middle off its diagonal (C)'),
     ('client/DhGroundMeshBuild.java', '!(hw != null && (hw[a] < face', '!(false && (hw[a] < face', 'water only where the new drawing has it (F)'),
     ('client/DhGroundMeshBuild.java', 'if (oldCell && s < 1) {', 'if (false) {', 'lights not stepped (E)'),
@@ -26,6 +26,8 @@ MUTATIONS = [
     ('client/DhGroundMeshTruthLay.java', 'if (i < -1 || i > n + 1) continue;', 'if (i < -1 || i > n) continue;', 'tiles() without the ring (A)'),
     ('client/DhGroundMeshBlend.java', 'return Math.max(MIN, Math.min(MAX, (most + 7) / 8));', 'return MIN;', 'blends always 8 steps (H: steps over 8/255)'),
     ('client/DhGroundMeshMorph.java', 'return s == UNSET ? DhGroundMeshBuild.FADE_NEW : s;', 'return s;', 'no FADE_NEW before the live time (G)'),
+    ('client/DhGroundMeshMorph.java', 'return dh > 0 && x >= x0', 'return dh > 1e9 && x >= x0', 'lowerings morph in the loaded area too (J: the mesh over the world\'s blocks)'),
+    ('client/DhGroundMeshBuild.java', 'if (was != null) dm = morph.dh(', 'if (false) dm = morph.dh(', 'a cell middle not held in the loaded area (J)'),
 ]
 
 

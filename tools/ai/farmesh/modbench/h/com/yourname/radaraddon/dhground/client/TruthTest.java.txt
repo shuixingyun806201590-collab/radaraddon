@@ -185,7 +185,8 @@ public class TruthTest {
 					Map<Long, Set<Float>> edge = new HashMap<>();
 					for (DhGroundTile t : now.values()) {
 						DhGroundTile o = was.get(t.key());
-						DhGroundMeshMorph m = o == null ? null : new DhGroundMeshMorph(o, t);
+						// (a loaded area over part of the grid, the same for the batch: J below; the seams must hold across its edge too)
+						DhGroundMeshMorph m = o == null ? null : new DhGroundMeshMorph(o, t, -1.5 * sz, 0.75 * sz, -2.25 * sz, 1.5 * sz);
 						if (m != null) m.since = 100;
 						double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
 						float[][] vs = build(t, keys, bd, m, flat);
@@ -206,6 +207,28 @@ public class TruthTest {
 				}
 				check(differ == 0, "D t" + tier + (bd == null ? "" : " (band)") + ": tile edge places over 5 moments " + edgePlaces + ", with two heights " + differ);
 			}
+		}
+		// J: in the loaded area a morph never draws the ground above where it ends (the world's blocks are there; AIRC 11-25)
+		{
+			int tier = 0, above = 0, inside = 0, lowered = 0, outsideKept = 0;
+			Map<Long, DhGroundTile> had = new HashMap<>();
+			for (int i = -3; i < 3; i++) for (int j = -3; j < 3; j++) { DhGroundTile t = Bench.tile(tier, i, j); had.put(t.key(), t); }
+			List<DhGroundMeshWait> waits = new ArrayList<>();
+			for (DhGroundTruthApply.Column c : columns(new Random(11), tier, -3, 3, 1500, DhGroundTruthApply.L0)) waits.add(new DhGroundMeshWait(c, 1));
+			double sz = DhGroundTile.size(tier), bx0 = -2 * sz, bx1 = sz, bz0 = -sz, bz1 = 2 * sz;
+			for (DhGroundMeshLaid l : DhGroundMeshTruthLay.lay(waits, tier, new boolean[DhGroundTile.TIERS], had::get, k -> false)) for (int q = 0; q < l.keys.length; q++) {
+				DhGroundMeshMorph m = new DhGroundMeshMorph(l.from[q], l.now[q], bx0, bx1, bz0, bz1);
+				for (float[] v : build(l.now[q], had.keySet(), null, m, true)) {
+					if (v[5] < 128) continue;
+					boolean in = v[0] >= bx0 && v[0] <= bx1 && v[2] >= bz0 && v[2] <= bz1;
+					if (in) {
+						inside++;
+						if (v[6] > 0) above++;
+						if (v[6] < 0) lowered++;
+					} else if (v[6] > 0) outsideKept++;
+				}
+			}
+			check(above == 0 && inside > 0 && lowered > 0 && outsideKept > 0, "J loaded area: " + inside + " vertices inside, " + above + " drawn above their end while morphing (rises morphing there " + lowered + ", lowerings morphing outside " + outsideKept + ")");
 		}
 		// H blends
 		{
