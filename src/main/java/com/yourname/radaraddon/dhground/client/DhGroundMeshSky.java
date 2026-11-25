@@ -175,9 +175,11 @@ final class DhGroundMeshSky {
 
 	private static float SIDE_X;
 
-	/** The sun's side's weight at azimuth t (world x = cos t): 1 toward the sun, 0 from straight across on away. */
+	/** The sun's side's weight at azimuth t (world x = cos t): 1 within some 70° of the sun, 0 from 120° away on. */
 	static float sunSide(double t, float sunX) {
-		return (float) smooth(-0.2, 0.8, Math.cos(t) * Math.signum(sunX));
+		// (bench D 11-25, V8 pixdiff: smooth(-0.2, 0.8) left the frame's sides facing the sun (±51° at FOV 70, 16:9) at 0.92: the
+		// band 5.7-8% of pixels over 2% darker than the freeze there. Full now from 70° either side of the sun, none from 120° on)
+		return (float) smooth(-0.5, 0.35, Math.cos(t) * Math.signum(sunX));
 	}
 
 	/** A ring coloured `sun` toward the sun's side (SIDE_X) and `away` from it. */
