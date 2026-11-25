@@ -18,6 +18,18 @@ final class DhGroundFrameClock {
 	private static final long[] TOTAL = new long[ALL], COUNT = new long[ALL], ONCE_MOST = new long[ALL];
 	private static final int KEPT = 4096;
 	private static final long[] FRAMES = new long[KEPT];
+	/**
+	 * FM2-0 §2: each frame's bytes sent to the GPU (vertex parts and colour texels), how many uploads, and the backlog at its end
+	 * (parts built and waiting, tiles' colours worked out or being worked out, tiers to build); the tier swaps as events.
+	 */
+	private static final long[] FRAME_BYTES = new long[KEPT];
+	private static final int[] FRAME_UPLOADS = new int[KEPT], FRAME_BACKLOG = new int[KEPT];
+	private static long bytesNow, bytesMost;
+	private static int uploadsNow, backlogNow, backlogMost;
+	/** Swap events, the last SWAPS_KEPT: {ns since reset, tier, parts, parts kept, vertices, ns the swap took}. */
+	private static final int SWAPS_KEPT = 64;
+	private static final long[][] SWAPS = new long[SWAPS_KEPT][];
+	private static int swapN;
 	private static int frames;
 	private static long now, most, allocated, since = System.nanoTime();
 	private static final long[] PART_NOW = new long[ALL], PART_MOST = new long[ALL];
@@ -80,6 +92,22 @@ final class DhGroundFrameClock {
 		ONCE_MOST[part] = Math.max(ONCE_MOST[part], ns);
 	}
 
+	/** Bytes sent to the GPU in one upload this frame (a part's vertices, a tile's texels). */
+	static void uploaded(long bytes) {
+		bytesNow += bytes;
+		uploadsNow++;
+	}
+
+	/** The backlog now (the last said in a frame is its end's). */
+	static void backlog(int n) {
+		backlogNow = n;
+	}
+
+	/** A tier's buffer swapped: its parts, those kept unchanged, its vertices, the swap's ns. */
+	static void swapped(int tier, int parts, int kept, int vertices, long ns) {
+		SWAPS[swapN++ % SWAPS_KEPT] = new long[] {System.nanoTime() - since, tier, parts, kept, vertices, ns};
+	}
+
 	/** Render-thread time this module has spent in the frame so far, the part running now not counted (ns). */
 	static long spent() {
 		return now;
@@ -109,6 +137,13 @@ final class DhGroundFrameClock {
 			secondFrames = 0;
 		}
 		lastFrame = t;
+		FRAME_BYTES[frames % KEPT] = bytesNow;
+		FRAME_UPLOADS[frames % KEPT] = uploadsNow;
+		FRAME_BACKLOG[frames % KEPT] = backlogNow;
+		bytesMost = Math.max(bytesMost, bytesNow);
+		backlogMost = Math.max(backlogMost, backlogNow);
+		bytesNow = 0;
+		uploadsNow = 0;
 		FRAMES[frames++ % KEPT] = now;
 		most = Math.max(most, now);
 		for (int p = 0; p < ALL; p++) {
@@ -121,6 +156,9 @@ final class DhGroundFrameClock {
 	static void reset() {
 		frames = 0;
 		most = allocated = 0;
+		bytesNow = bytesMost = 0;
+		uploadsNow = backlogMost = 0;
+		swapN = 0;
 		wholeN = secondFrames = 0;
 		wholeMost = 0;
 		lowestFps = Double.MAX_VALUE;
@@ -150,6 +188,10 @@ final class DhGroundFrameClock {
 			b.append(String.format(Locale.ROOT, "; whole frame (mesh on or off): lowest fps over a second %s, longest frame %.1f ms, p99 %.1f ms, median %.1f ms",
 				lowestFps == Double.MAX_VALUE ? "-" : String.format(Locale.ROOT, "%.0f", lowestFps), wholeMost / 1e6, f[Math.min(w - 1, (int) (w * 0.99))] / 1e6, f[w / 2] / 1e6));
 		}
+		long[] by = java.util.Arrays.copyOf(FRAME_BYTES, n);
+		java.util.Arrays.sort(by);
+		b.append(String.format(Locale.ROOT, "; uploaded a frame: median %.0f KB, p99 %.0f KB, at most %.0f KB; backlog at most %d, now %d; tier swaps %d",
+			by[n / 2] / 1024.0, by[Math.min(n - 1, (int) (n * 0.99))] / 1024.0, bytesMost / 1024.0, backlogMost, backlogNow, swapN));
 		b.append(" (/radar_farmesh resetstats starts these again)");
 		return b.toString();
 	}
@@ -163,7 +205,18 @@ final class DhGroundFrameClock {
 		// (oldest first)
 		for (int i = 0; i < n; i++) f[i] = FRAMES[(frames - n + i) % KEPT];
 		for (int i = 0; i < w; i++) wh[i] = WHOLE[(wholeN - w + i) % KEPT];
+		long[] fb = new long[n];
+		int[] fu = new int[n], fl = new int[n];
+		for (int i = 0; i < n; i++) {
+			int at = (frames - n + i) % KEPT;
+			fb[i] = FRAME_BYTES[at];
+			fu[i] = FRAME_UPLOADS[at];
+			fl[i] = FRAME_BACKLOG[at];
+		}
+		int sw = Math.min(swapN, SWAPS_KEPT);
+		long[][] swaps = new long[sw][];
+		for (int i = 0; i < sw; i++) swaps[i] = SWAPS[(swapN - sw + i) % SWAPS_KEPT].clone();
 		return new DhGroundFrameTimes(NAMES.clone(), TOTAL.clone(), COUNT.clone(), ONCE_MOST.clone(), PART_MOST.clone(), f, wh, most, wholeMost,
-			lowestFps == Double.MAX_VALUE ? -1 : lowestFps, MX == null ? -1 : allocated, MX == null ? -1 : WORKER.get(), (System.nanoTime() - since) / 1e9);
+			lowestFps == Double.MAX_VALUE ? -1 : lowestFps, MX == null ? -1 : allocated, MX == null ? -1 : WORKER.get(), (System.nanoTime() - since) / 1e9, fb, fu, fl, swaps);
 	}
 }

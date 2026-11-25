@@ -1,0 +1,15 @@
+import java.net.*;
+public class Check { public static void main(String[] a) throws Exception {
+ ClassLoader l = new URLClassLoader(new URL[]{new java.io.File(a[0]).toURI().toURL()}, null);
+ java.util.function.Function<String, Class<?>> c = n -> { try { return Class.forName(n, false, l); } catch (Exception e) { throw new RuntimeException(e); } };
+ Class<?> delayed = c.apply("com.seibel.distanthorizons.api.DhApi$Delayed");
+ delayed.getField("terrainRepo"); delayed.getField("worldProxy");
+ Class<?> repoIf = c.apply("com.seibel.distanthorizons.api.interfaces.data.IDhApiTerrainDataRepo"), levelCl = c.apply("com.seibel.distanthorizons.api.interfaces.world.IDhApiLevelWrapper"), cacheCl = c.apply("com.seibel.distanthorizons.api.interfaces.data.IDhApiTerrainDataCache");
+ repoIf.getMethod("getColumnDataAtBlockPos", levelCl, int.class, int.class, cacheCl); repoIf.getMethod("createSoftCache"); cacheCl.getMethod("clear");
+ Class<?> proxyIf = c.apply("com.seibel.distanthorizons.api.interfaces.world.IDhApiWorldProxy"); proxyIf.getMethod("getAllLoadedLevelWrappers"); proxyIf.getMethod("getSinglePlayerLevel"); levelCl.getMethod("getDimensionName");
+ Class<?> bsw = c.apply("com.seibel.distanthorizons.api.interfaces.block.IDhApiBlockStateWrapper"); for (String m : new String[]{"isAir","isLiquid","isSolid","getSerialString"}) bsw.getMethod(m);
+ c.apply("com.seibel.distanthorizons.api.interfaces.block.IDhApiBiomeWrapper").getMethod("getName");
+ Class<?> r = c.apply("com.seibel.distanthorizons.api.objects.DhApiResult"); r.getField("success"); r.getField("payload");
+ Class<?> pt = c.apply("com.seibel.distanthorizons.api.objects.data.DhApiTerrainDataPoint"); for (String f : new String[]{"bottomYBlockPos","topYBlockPos","blockStateWrapper","biomeWrapper"}) pt.getField(f);
+ System.out.println("all reflected names resolve in " + a[0]);
+}}

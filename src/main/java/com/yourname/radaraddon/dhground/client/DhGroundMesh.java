@@ -366,6 +366,8 @@ public final class DhGroundMesh {
 	private static long coloured, colourNanos, colourMost, commits, commitNanos, commitMost;
 	/** A tier's two textures made this frame already (each some MB; at most one tier's a frame). */
 	private static boolean texturesMade;
+	/** WATER-0 diagnostics (/radar_farmesh waterdiag; 0 off, not kept). */
+	static volatile int waterDiag;
 
 	/** The server's answer (client thread): its colours handed to the colour threads. */
 	static void accept(DhGroundTile[] tiles) {
@@ -450,6 +452,7 @@ public final class DhGroundMesh {
 			texturesMade |= make;
 			RELEASE_LATER.remove(key);
 			DhGroundMeshColours.put(t, px, low() && t.tier <= from + 2, HAVE::containsKey);
+			DhGroundFrameClock.uploaded(DhGroundMeshColours.uploadBytes());
 			HAVE.put(key, t);
 			HAVE_KEYS.add(key);
 			CAME.put(key, System.nanoTime());
@@ -1070,6 +1073,7 @@ public final class DhGroundMesh {
 		if (sh != null) {
 			float[] wl = DhGroundWaterLight.now(Minecraft.getInstance(), Minecraft.getInstance().getFrameTime());
 			sh.safeGetUniform("FarWaterLight").set(wl[0], wl[1], wl[2]);
+			sh.safeGetUniform("FarWaterDiag").set((float) waterDiag);
 		}
 		// (what the frame has spent already, its tick (the rings) above all, comes off the budget; a quarter of it at least)
 		long budget = Math.max(UPLOAD_BUDGET / 4, UPLOAD_BUDGET - DhGroundFrameClock.spent());
@@ -1080,6 +1084,10 @@ public final class DhGroundMesh {
 			if (c) c = colourTimed();
 			if (p && System.nanoTime() - start < budget) p = uploadTimed();
 		}
+		// (FM2-0 §2: what is still waiting at the frame's end)
+		int dirty = 0;
+		for (boolean d : DIRTY) if (d) dirty++;
+		DhGroundFrameClock.backlog(READY.size() + COLOURED.size() + COLOURING.size() + dirty);
 	}
 
 	private static boolean colourTimed() {
@@ -1163,7 +1171,10 @@ public final class DhGroundMesh {
 				else vb = new VertexBuffer(VertexBuffer.Usage.STATIC);
 				long p1 = System.nanoTime();
 				vb.bind();
+				// (FM2-0 §2: the bytes sent, counted before the upload lets the buffer go)
+				long bytes = done.vertexBuffer().remaining();
 				vb.upload(done);
+				DhGroundFrameClock.uploaded(bytes);
 				long p2 = System.nanoTime();
 				VertexBuffer.unbind();
 				long p3 = System.nanoTime();
@@ -1179,7 +1190,11 @@ public final class DhGroundMesh {
 			if (STAGING[t].size() == (Integer) r[7]) {
 				long s0 = System.nanoTime();
 				// (the parts kept on in the new build are not let go)
-				if (LIVE[t] != null) LIVE[t].removeIf(STAGING[t]::contains);
+				int keptParts = 0;
+				if (LIVE[t] != null) {
+					for (DhGroundMeshPart p : STAGING[t]) if (p != null && LIVE[t].contains(p)) keptParts++;
+					LIVE[t].removeIf(STAGING[t]::contains);
+				}
 				close(LIVE[t]);
 				java.util.List<DhGroundMeshPart> up = new java.util.ArrayList<>();
 				int vertices = 0;
@@ -1220,6 +1235,7 @@ public final class DhGroundMesh {
 				swaps++;
 				swapNanos += st;
 				swapMost = Math.max(swapMost, st);
+				DhGroundFrameClock.swapped(t, up.size(), keptParts, vertices, st);
 				// (not the upload's: counted apart)
 				t0 += st;
 			}
@@ -1395,6 +1411,22 @@ public final class DhGroundMesh {
 				c.getSource().sendSuccess(() -> Component.literal(h.length() > 600 ? h.substring(0, 600) + "..." : h), false);
 				return 1;
 			}))
+			// (FM2-1a: what Distant Horizons' own terrain data gives here, against the loaded real chunks; DhGroundDhProbe)
+			.then(Commands.literal("dhprobe").executes(c -> {
+				String r = DhGroundDhProbe.start(8);
+				c.getSource().sendSuccess(() -> Component.literal("[DhGround] " + r), false);
+				return 1;
+			}).then(Commands.argument("spacing", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 4096)).executes(c -> {
+				String r = DhGroundDhProbe.start(com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "spacing"));
+				c.getSource().sendSuccess(() -> Component.literal("[DhGround] " + r), false);
+				return 1;
+			})))
+			// (WATER-0: where the mesh's water shows; 0 off, see far_mesh.fsh FarWaterDiag)
+			.then(Commands.literal("waterdiag").then(Commands.argument("mode", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 5)).executes(c -> {
+				waterDiag = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "mode");
+				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH waterdiag " + waterDiag + " (0 off; 1 the mesh's water magenta; 2 the mesh's water left out; 3 the mesh's water black; 4 the mesh's sea bed cyan; 5 the mesh's sea bed left out)"), false);
+				return 1;
+			})))
 			.then(Commands.literal("resetstats").executes(c -> {
 				DhGroundFrameClock.reset();
 				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH frame and allocation figures started again"), false);

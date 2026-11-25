@@ -42,6 +42,8 @@ uniform vec3 FarHazeColor;
 uniform vec3 FarSkyTop;
 // (water at night 11-24: the light map's texel for full sky light this frame, DhGroundWaterLight; the water's texels are noon's, 0.99)
 uniform vec3 FarWaterLight;
+// (WATER-0 diagnostics, 0 off; DhGroundMesh.waterDiag)
+uniform float FarWaterDiag;
 uniform mat4 ModelViewMat;
 uniform vec3 SunDir;
 uniform vec3 SunColour;
@@ -98,6 +100,21 @@ void main() {
     // ground or water is the shape's alone (Fable 11-23): the ground its ground colour (the sea bed under water), the water's
     // face its water colour; no colour decides the shore
     vec4 texel = water ? texture(Sampler1, texCoord0) : texture(Sampler0, texCoord0);
+    // (WATER-0, FM-WATER plan, default off: where does the mesh's water show? /radar_farmesh waterdiag n: 1 the mesh's water face
+    // magenta (seen straight, or through vanilla's half clear water: doubled water colour); 2 the mesh's water face left out;
+    // 3 the mesh's water face black (what a dark sea bed under vanilla's water would give); 4 the mesh's ground under its water
+    // (the sea bed) cyan; 5 that sea bed left out)
+    if (FarWaterDiag > 0.5) {
+        if (water) {
+            if (FarWaterDiag < 1.5) { fragColor = vec4(1.0, 0.0, 1.0, 1.0); return; }
+            if (FarWaterDiag < 2.5) discard;
+            if (FarWaterDiag < 3.5) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+        } else if (FarWaterDiag > 3.5 && texture(Sampler1, texCoord0).a < 0.5) {
+            // (4 the sea bed cyan; 5 the sea bed left out: the ground where the server called it water, the same texels as 4's)
+            if (FarWaterDiag < 4.5) { fragColor = vec4(0.0, 1.0, 1.0, 1.0); return; }
+            discard;
+        }
+    }
     // light: red its own (the slope's); green how much the ground's baked hill shade (its texture's alpha) is taken instead
     // (PL-025 §8 ⑦: one kind of light a tier; the near flat tiers their own, the far smooth ones the baked)
     float light = water ? vertexColor.r : mix(vertexColor.r, texel.a, vertexColor.g);
