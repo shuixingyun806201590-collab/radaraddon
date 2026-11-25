@@ -1,0 +1,66 @@
+# FAR-MESH 候选版交付卡（11-25）
+
+- 状态：候选中（未出包）；负责人：统一深度合成会话（AIRC 指派）；审查：AIRC
+- 分支：`feat/farmesh-unified-composite`（候选基线；提交号以本卡末「候选提交」为准）
+- 合入：水色/卡顿 `2bc02d69c`、服务端 `9859a528f`、`test/fm2-0-baseline`（FrameTrace、自检）、原实现会话天空修正（`faaab531b` 已在基线）
+- 门槛：`2026-11-24-farmesh-release-gate`（不删改）；合成路径细节见 `2026-11-25-farmesh-unified-composite`
+- 部署：本卡不部署；出包由集成会话按 AGENTS_DEV_ENV
+
+## 1 范围（AIRC 11-25 冻结）
+收：卡顿修复（rings 剪枝、取色出线程、分帧上传）；服务端队列改写、final 高度默认开、格角采样 v7、configVersion 升级；两遍深度合成；群系水色 + WATER-1 海床着色；夜/雨/正午白带修正与黄昏方位加权（V8 不退步）；光影开而网格未画的提示；自检命令与逐帧取证。
+不收（默认关或不合入）：t0 自适应加密、meshCells 改动、L0 真实高度与落盘（meshTruthHeights=false）、DH 数据 L1 接入（dhprobe 只留命令）、水面光学 / AO / 远云 / meshArtLight、光影路径改 prime；meshWithShaders=off。
+
+## 2 默认值表（config/radaraddon-dhground.toml）
+| 键 | 默认 | 说明 |
+|---|---|---|
+| client.mesh | false | 总开关；用户自己的配置已是 true；服务器其他玩家默认由用户定 |
+| client.meshComposite | false → 过门槛改 true | 两遍深度合成；false 为旧路径（AFTER_SKY 单遍 + meshDhCover） |
+| client.meshWithShaders | off | 光影下网格不画（DH 盒子替），聊天/status 有提示 |
+| client.meshDhCover | true | 旧路径的 DH 覆盖遍（回退时用） |
+| client.meshArt / meshArtSky / meshArtCloudShadows | true | V8 霾带、天空着色、云影 |
+| client.meshArtAo | false | 新增；AO 不进本版 |
+| client.meshWaterOptics | false | 新增；水面涟漪/菲涅尔/高光不进本版，关时为冻结版水面算式 |
+| client.meshArtLight / meshClouds | false | 不进本版 |
+| client.meshCurvature / meshPlanetKm | true / 300 | 合成帧上曲率在原版/DH 范围外才开始 |
+| client.meshCells / meshKm | 48 / 64 | 不改 |
+| client.meshCornerCurve | false | |
+| client.horizonDisk / meshSky | true | |
+| server.meshFinalDensity / meshFinalDensityCoast | true / true | final 高度 |
+| server.meshTruth / meshTruthHeights | false / false | L0 不进本版 |
+| server.tilesPerSecond / threads | 200 / 0 | configVersion 升级把旧值 60/2 改到此 |
+
+## 3 相对冻结版 @777191339 的行为变化
+1. 网格在原版 cutout 层后（地面/海床）与半透明层后（水面）逐像素合成：DH/原版侧墙在网格地表/海面以下不再露出；原版水下不再透出网格水面（外缘浅色带、十字格线消失——整机台架已验，WATER-0 B）。仅 meshComposite=true。
+2. 曲率起点：合成帧上在 max(原版视距×16×√2, DH 远平面) 之外开始（高空地平线位置略变）。
+3. 群系水色、WATER-1 海床按原版水下光照着色。
+4. 夜/雨/正午白带修正；黄昏按太阳方位加权恢复冻结版亮带（V8）。
+5. 取色在线程池；放入纹理/上传按帧预算（低帧率下按帧长放宽，见 §5）。
+6. 服务端：最优先队列、final 高度、v7 格角采样；协议见服务端卡。
+7. 新增命令：/radar_farmesh composite …、waterdiag、selfcheck、FrameTrace。
+8. GL 状态恢复改为强制落到 GL（修 AFTER_LEVEL 后 DEPTH_TEST 被留关）。
+
+## 4 阻塞项（meshComposite 改默认与出包前）
+| 项 | 台架 | 状态 |
+|---|---|---|
+| 回退逐条强制、midframe=0 | B | 待测 |
+| V8 逐像素 + 夜/正午白带 | D | 进行中 |
+| 动态：高速边加载边飞、进出世界/切维度/开关/缩放 | B | 待测 |
+| 瓦片到齐时间（00173fd90 / f85da94a9 / 候选，BSL 与无光影） | B、D | 待测 |
+| G/W 后 GL 状态与网格关逐项一致 | D | 待测 |
+| 整包 reobfJar + 冒烟 | B | 待测 |
+
+## 5 低帧率放入吞吐（读码推断，待台架实测每片耗时 c）
+预算：帧 <50 ms 时 = max(0.375, 1.5 − 本帧已花) ms（与旧版逐位同）；帧 ≥50 ms 时 = clamp(帧长×1%, 1.5, 4) ms，不再扣已花。放入与上传共用预算，每帧至少各 1 片。每秒可放入片数 ≈ fps × max(1, ⌊预算/c⌋)（上限，未扣上传）：
+
+| fps | 预算 ms | c=0.05 ms | c=0.2 ms | c=1 ms |
+|---|---|---|---|---|
+| 1 | 4.0 | 79 | 19 | 4 |
+| 5 | 2.0 | 195 | 45 | 10 |
+| 10 | 1.5 | 290 | 70 | 10 |
+| 20 | 1.5 | 580 | 140 | 20 |
+| 60 | 1.5（最坏 0.375） | 1740（最坏 420） | 420（最坏 60） | 60 |
+
+结论：守 4 ms/帧时，c≥0.2 ms（llvmpipe 量级）在 ≤10 fps 下达不到 200 片/s，正常帧率下"本帧已花多"时也可低到 60 片/s。根治需降 c（同档多片合批上传，水色会话承接）与放入顺序按需要程度（wanted 近档先于替身，水色会话承接）；是否在 <20 fps 时放宽 4 ms，请 AIRC 定。
+
+## 候选提交
+（编译通过后填）

@@ -32,6 +32,9 @@ uniform vec4 FarDh;
 // vanilla's translucent layer (the water's face alone). What is kept over the scene is decided before, per pixel, by the depth
 // prime into our own depth (far_cover.glsl, DhGroundComposite): here only the plain depth test)
 uniform float FarPass;
+// (candidate 11-25: meshArtAo / meshWaterOptics, both off by default)
+uniform float FarAo;
+uniform float FarOptics;
 uniform sampler2D DhDepth;
 uniform sampler2D McDepth;
 // (the cover pass, vanilla: x the loaded square's half side (blocks, 0 none), yz its middle against the camera; vanilla's near and far planes)
@@ -136,7 +139,8 @@ void main() {
     float light = water ? vertexColor.r : mix(vertexColor.r, texel.a, vertexColor.g);
     // (AO, the stutter/water session's DhGroundMeshBuild 00b69118f: the blue channel the valleys' shade, 1 none, 0.6 at most;
     // a buffer with 0 there (built before) none)
-    float ao = water || vertexColor.b < 1.0 / 255.0 ? 1.0 : vertexColor.b;
+    // (candidate 11-25, AIRC: AO not in this version unless meshArtAo: FarAo 0 none)
+    float ao = water || FarAo < 0.5 || vertexColor.b < 1.0 / 255.0 ? 1.0 : vertexColor.b;
     // (WATER-1, FM-WATER 11-25: the sea bed (ground where the server called it water) lit as vanilla lights a block under
     // water, by sky light 15 - depth over full sky light (its depth in the water texel's alpha, DhGroundMeshColours.depthAlpha,
     // 6 to a block, fractional (smooth, as vanilla's smooth light); nearest so the shore's land 255 is not mixed in; 0 not known,
@@ -248,7 +252,12 @@ void main() {
         // (water 11-24: not on water: its texel is vanilla's own colour, matched to the real chunks at the border)
         if (!water) g = mix(vec3(gl), g, 1.0 + 0.15 * T);
         g = mix(g, vec3(gl), pow(1.0 - T, FarHaze.y));
-        if (water) {
+        if (water && FarOptics < 0.5) {
+            // (candidate 11-25, AIRC: the water's optics (ripples, Fresnel sky, glint) not in this version unless meshWaterOptics:
+            // the freeze 777191339's water, the user's approved look: the haze toward grazing angles)
+            vec3 v = normalize(-viewPos);
+            g = mix(g, FarHazeColor, pow(1.0 - max(dot(v, normalize(upV)), 0.0), 8.0));
+        } else if (water) {
             vec3 v = normalize(-viewPos);
             // (round 4: by the angle alone, as the sky's reflection is: r2's fading it out near left a dark blue strip under the
             // horizon looking level from low, 43% step; looking down the near sea stays its own blue)
