@@ -102,7 +102,29 @@ void main() {
     // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)
     bool water = vertexColor.a < 0.5;
     bool crown = crownV == 1;
+    vec3 crownNormal = normalV;
+    float crownTone = 1.0;
     if (crown) {
+        // Derivatives before any discard: the actual lifted/morphed roof,
+        // not the old bare-ground slope. Keep a diffuse upward component
+        // to avoid turning individual leaf faces into dark rock facets.
+        vec3 up = normalize(upV);
+        vec3 g = cross(dFdx(viewPos), dFdy(viewPos));
+        float g2 = dot(g,g);
+        if (g2 > 1e-12) {
+            g *= inversesqrt(g2);
+            if (dot(g,up) < 0.0) g = -g;
+            crownNormal = normalize(mix(up,g,0.65));
+        } else crownNormal = up;
+        // Stable world-space variation, faded before undersampling;
+        // no frame-time seed, no geometry displacement, no added texture.
+        float footprint = max(fwidth(worldXZ.x), fwidth(worldXZ.y));
+        float detail = (1.0-smoothstep(4.0,16.0,footprint)) *
+                       (1.0-smoothstep(1000.0,5000.0,vertexDistance));
+        if (detail > 0.01) {
+            float n = cloudValue(worldXZ / 24.0);
+            crownTone += (n-0.5)*0.22*detail;
+        }
         vec2 eq = abs(relXZ - FarVanillaSquare.yz);
         if (FarVanillaSquare.x <= 0.0 || max(eq.x,eq.y) <= FarVanillaSquare.x+16.0 || crownLiftV < 0.25 || crownBaseV+FarVanillaSquare.w <= 0.05) discard;
     }
@@ -191,12 +213,12 @@ void main() {
                 + texelFetch(Sampler0, ((b + ivec2(0, 1)) % size + size) % size, 0).rgb + texelFetch(Sampler0, ((b + ivec2(1, 1)) % size + size) % size, 0).rgb) * 0.25;
         colour = mix(colour, avg, band);
     }
-    if (crown) colour = mix(colour, vec3(0.22,0.36,0.14),0.55);
+    if (crown) colour = mix(colour, vec3(0.22,0.36,0.14),0.55)*crownTone;
     // FarDebug 1 (/radar_farmesh debug 3): ground the server called water, now shown as ground above the sea, in red (bench)
     if (!water && !crown && FarDebug > 0.5 && texture(Sampler1, texCoord0).a < 0.5) colour = vec3(1.0, 0.0, 0.0);
     if (FarMode > 0.5) {
         vec3 sky = texture(Sampler2, vec2(0.5)).rgb;
-        vec3 n = normalize(water ? upV : normalV);
+        vec3 n = normalize(water ? upV : crown ? crownNormal : normalV);
         // (the sky's light keeps more of its colour than its grey, and never under AmbientFloor by day: Fable 11-24, sunset
         // was grey-purple, snow brown-grey and grass near black)
         // (Fable 11-24: lit by the picture's own sky: the sky's light its colour times Ambient, never under AmbientFloor times
@@ -215,7 +237,7 @@ void main() {
     }
     if (FarArt > 0.5 && FarLight.x > 0.5 && !water) {
         // (near flat tiers: by their own normal; the far smooth ones keep their baked shade's relief, as a share of its flat value)
-        vec3 n = normalize(normalV), up = normalize(upV);
+        vec3 n = normalize(crown ? crownNormal : normalV), up = normalize(upV);
         float flatSun = max(dot(up, SunDir), 0.0);
         vec3 lit = FarLight.yzw + SunColour * max(dot(n, SunDir), 0.0);
         vec3 litFlat = FarLight.yzw + SunColour * flatSun;
@@ -252,7 +274,7 @@ void main() {
             : (texture(Sampler0, texCoord0 + vec2(px.x, 0.0)).rgb + texture(Sampler0, texCoord0 - vec2(px.x, 0.0)).rgb + texture(Sampler0, texCoord0 + vec2(0.0, px.y)).rgb + texture(Sampler0, texCoord0 - vec2(0.0, px.y)).rgb) * 0.25;
         // (round 6, Fable D: the even sand rim about every island read as a map's outline far off: from T 0.6 on the sand goes
         // over into the land about it, the land texels (Sampler1's alpha 1) not sand 2 texels around (a block's border, DhGroundMeshColours.B); near it is kept)
-        if (crown) soft = mix(soft,vec3(0.22,0.36,0.14),0.55);
+        if (crown) soft = mix(soft,vec3(0.22,0.36,0.14),0.55)*crownTone;
         float rim = water || crown ? 0.0 : clamp((0.75 - T) / 0.35, 0.0, 1.0);
         const vec3 SAND = vec3(0.671, 0.620, 0.498);
         float sandy = rim * (1.0 - smoothstep(0.08, 0.16, distance(colour, SAND)));
