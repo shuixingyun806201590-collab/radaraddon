@@ -268,6 +268,8 @@ public final class DhGroundMesh {
 		}
 		// (FM2-1b: true columns laid into the tiles; DhGroundMeshTruth)
 		if (DhGroundConfig.meshTruthHeights() && on()) DhGroundMeshTruth.tick(level.dimension().location().hashCode(), top);
+		// (L1: Distant Horizons' stored columns past the loaded chunks, offered to the same; DhGroundL1Feed)
+		if (DhGroundConfig.meshTruthHeights() && DhGroundConfig.meshDhData() && on()) DhGroundL1Feed.tick(level.dimension().location().toString(), level.dimension().location().hashCode(), cam.x, cam.z, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16);
 	}
 
 	private static void rings(Vec3 cam) {
@@ -1684,6 +1686,7 @@ public final class DhGroundMesh {
 		EVER_ASKED.clear();
 		FIRST_LIVE.clear();
 		DhGroundMeshTruth.forget();
+		DhGroundL1Feed.forget();
 		groundless = false;
 		worldAsked = worldAnswered = 0;
 		lastCam = null;
@@ -1873,7 +1876,7 @@ public final class DhGroundMesh {
 			+ String.format(Locale.ROOT, "; v7 cells built %d, as four triangles %d (%.1f%%)", DhGroundMeshBuild.CELLS.get(), DhGroundMeshBuild.FANNED.get(), DhGroundMeshBuild.CELLS.get() == 0 ? 0 : 100.0 * DhGroundMeshBuild.FANNED.get() / DhGroundMeshBuild.CELLS.get())
 			+ (!DhGroundConfig.meshAdaptive() ? "" : String.format(Locale.ROOT, "; adaptive cells drawn by a template %d (%.1f%% of the cells built), tiles with fine samples %d of %d",
 				DhGroundMeshBuild.SPLIT_CELLS.get(), DhGroundMeshBuild.CELLS.get() == 0 ? 0 : 100.0 * DhGroundMeshBuild.SPLIT_CELLS.get() / DhGroundMeshBuild.CELLS.get(), fineTiles(), HAVE.size()))
-			+ (DhGroundConfig.meshTruthHeights() ? "; " + DhGroundMeshTruth.status() : "")
+			+ (DhGroundConfig.meshTruthHeights() ? "; " + DhGroundMeshTruth.status() + "; " + DhGroundL1Feed.status() : "")
 			+ DhGroundFrameClock.status();
 	}
 

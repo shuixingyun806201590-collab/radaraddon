@@ -13,7 +13,7 @@ public final class DhGroundConfig {
 	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS, MESH_PLANET_KM, MESH_CLOUD_Y, MESH_DISK_MB;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD, CONFIG_VERSION;
 	private static final ForgeConfigSpec.ConfigValue<String> MESH_WITH_SHADERS, MESH_SHADER_CLOUDS;
-	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_FINAL_DENSITY_COAST, MESH_TRUTH_HEIGHTS, MESH_ADAPTIVE, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4, MESH_CLIMATE_LERP, MESH_CLIMATE_CHECK, MESH_CORNER_CURVE, MESH_ART_LIGHT, MESH_DH_COVER, MESH_COMPOSITE, MESH_ART_AO, MESH_WATER_OPTICS, MESH_PUT_QUOTA, MESH_BATCH_UPLOAD;
+	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_FINAL_DENSITY_COAST, MESH_TRUTH_HEIGHTS, MESH_ADAPTIVE, MESH_DH_DATA, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4, MESH_CLIMATE_LERP, MESH_CLIMATE_CHECK, MESH_CORNER_CURVE, MESH_ART_LIGHT, MESH_DH_COVER, MESH_COMPOSITE, MESH_ART_AO, MESH_WATER_OPTICS, MESH_PUT_QUOTA, MESH_BATCH_UPLOAD;
 	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION, MESH_SHADER_CONTRAST, MESH_SHADER_WARMTH, MESH_SHADER_SUN, MESH_SHADER_SKY, MESH_SHADER_FLOOR;
 	private static final ForgeConfigSpec.DoubleValue FAR_KM, SIDE_KM, FINE_KM, FINE_SIDE_KM, MESH_FADE_SECONDS;
 
@@ -24,12 +24,13 @@ public final class DhGroundConfig {
 		VERIFY_COLUMN_CACHE = b.comment("Proof mode (Fable 11-23): every height worked out twice, with and without the column cache, and compared (/radar_dhground counts columns and tiles that differ; any at all and the cache goes). Slower; off by default.").define("verifyColumnCache", false);
 		PREFETCH_AHEAD = b.comment("FAR-MESH: for a fast player whose client draws the mesh, the tiles about where it will be 2 and 4 s on (its finest three tiers) are made while the tile threads are idle, before it asks; nothing more is sent. Off by default: on the container bench (one CPU shared by server and client) it made tiles 30% slower and nothing nearer sharper (round 9); to be tried on a machine with cores to spare.").define("prefetchAhead", false);
 		PER_SECOND = b.comment("Tiles (8 x 8 cells of any tier, about 350 bytes) worked out and sent to one player in a second at the most.").defineInRange("tilesPerSecond", 200, 4, 400);
-		CONFIG_VERSION = b.comment("Which defaults this file was last brought up to (user 11-24: a file from before kept threads 2 and tilesPerSecond 60, the far mesh starved). Under 2: threads 2 becomes 0 (by the machine) and tilesPerSecond 60 or 100 becomes 200; under 3 (11-25): meshFinalDensity false becomes true; under 4 (0.1.6.9): meshClouds false becomes true; once each, then 4. A value you set yourself otherwise is kept.").defineInRange("configVersion", 0, 0, 1000);
+		CONFIG_VERSION = b.comment("Which defaults this file was last brought up to (user 11-24: a file from before kept threads 2 and tilesPerSecond 60, the far mesh starved). Under 2: threads 2 becomes 0 (by the machine) and tilesPerSecond 60 or 100 becomes 200; under 3 (11-25): meshFinalDensity false becomes true; under 4 (0.1.6.9): meshClouds false becomes true; under 5 (0.1.6.9): meshTruthHeights and meshAdaptive false become true; once each, then 5. A value you set yourself otherwise is kept.").defineInRange("configVersion", 0, 0, 1000);
 		THREADS = b.comment("Threads that work them out; 0 = by the machine (Fable 11-24): a quarter of its cores, at least 2, at most 8. While the server's ticks run long (over 45 ms on average) half of them wait, back when under 35.").defineInRange("threads", 0, 0, 8);
 		MESH_TRUTH = b.comment("FAR-MESH (Fable 11-24): where the mesh's tiles lie over loaded chunks, their colours are the world's own tops (map colours: snow, ice, stone, sand, what players built; woods by their leaves), read on the server thread within 0.5 ms a tick, never loading a chunk; a tile that gains them is sent again (at most 8 a second a player). Kept while the server runs (bounded): after a restart, or far off, the rules' colours.").define("meshTruth", false);
 		MESH_FINAL_DENSITY = b.comment("FAR-MESH (11-24 height profile: the ground 4-6 blocks low, 13 on coarse points, snowy shores under the sea): the heights from the generator's final density (as chunks are made; slower): looked down from 40 over its rough first guess (the final density has caves: not halved). On since 11-25 (v7 corner sampling, FM2-2 bench: a tile 12.0 ms against 11.5 with the coast band only, t0 mesh height p95 on ridges 8.9 against 20.8, river valleys 2.4 against 10.3); off: the coast band (meshFinalDensityCoast) or the rough guess.").define("meshFinalDensity", true);
-		MESH_TRUTH_HEIGHTS = b.comment("FAR-MESH FM2-1b (11-25): where chunks are loaded, the mesh's sample columns' true ground and water (trees passed over, bridges and floating islands not taken for the ground) read on the server thread within the truth budget (0.5 ms a tick), never loading a chunk; laid into the tiles sent and sent as columns to the clients that have those tiles. Off until the bench has it.").define("meshTruthHeights", false);
-		MESH_ADAPTIVE = b.comment("FAR-MESH FM2-1b adaptive cells (11-25): the finest tier's cells split in four where the ground is more than 2 blocks off them or land and sea meet in them, drawn without cracks (DhGroundSplit); the server does it only while not too busy (status: adaptive cells). Needs the same mod on both sides. Off until the bench has it.").define("meshAdaptive", false);
+		MESH_TRUTH_HEIGHTS = b.comment("FAR-MESH FM2-1b (11-25): where chunks are loaded, the mesh's sample columns' true ground and water (trees passed over, bridges and floating islands not taken for the ground) read on the server thread within the truth budget (0.5 ms a tick), never loading a chunk; laid into the tiles sent and sent as columns to the clients that have those tiles. Off until the bench has it.").define("meshTruthHeights", true);
+		MESH_ADAPTIVE = b.comment("FAR-MESH FM2-1b adaptive cells (11-25): the finest tier's cells split in four where the ground is more than 2 blocks off them or land and sea meet in them, drawn without cracks (DhGroundSplit); the server does it only while not too busy (status: adaptive cells). Needs the same mod on both sides. Off until the bench has it.").define("meshAdaptive", true);
+		MESH_DH_DATA = b.comment("FAR-MESH FM2-1b, Distant Horizons' data (0.1.6.9): past the loaded chunks the mesh's sample columns' ground and water read from what Distant Horizons has stored there (its own data, by its public API, on a thread of its own; nothing generated for it), under the loaded world's true columns and over the worked-out noise. Client side; only with meshTruthHeights and Distant Horizons installed. Not yet verified in a full game.").define("meshDhData", true);
 		MESH_FINAL_DENSITY_COAST = b.comment("FAR-MESH (11-24: low flat islands sank under the sea with the rough guess): the final density looked down from over the rough guess only where that guess is within 24 blocks of the sea (shores, low islands, shallow sea), the rough guess elsewhere. Of no effect while meshFinalDensity is on (that does every column). Bench 11-24 (seed 12345, 40 shore tiles): shore land drawn as sea 43% -> 5%, the shore's shift median 5.8 -> 1.4 blocks, p95 64 -> 7.6 (the same as meshFinalDensity); CPU a tile on a 120 m/s flight +2.3 ms (meshFinalDensity +3.5).").define("meshFinalDensityCoast", true);
 		MESH_SHARED_CLIMATE = b.comment("FAR-MESH (Fable 11-24, a biome ask 135 us): the biome asks' climate functions share one column cache (continents, erosion, ridges worked out once a column for all six, as vanilla's chunk making does). Off: the generator's sampler as is. Off by default: the bench (11-24) saw no gain (18.1 against 17.4 us an ask).").define("meshSharedClimate", false);
 		MESH_BIOME_LATTICE4 = b.comment("FAR-MESH comparison only (Fable 11-24: a coarser biome edge is a lower setting): biomes asked every fourth sample first. Off.").define("meshBiomeLattice4", false);
@@ -283,12 +284,16 @@ public final class DhGroundConfig {
 		return on(MESH_FINAL_DENSITY_COAST, true);
 	}
 
+	public static boolean meshDhData() {
+		return on(MESH_DH_DATA, true);
+	}
+
 	public static boolean meshAdaptive() {
-		return on(MESH_ADAPTIVE, false);
+		return on(MESH_ADAPTIVE, true);
 	}
 
 	public static boolean meshTruthHeights() {
-		return on(MESH_TRUTH_HEIGHTS, false);
+		return on(MESH_TRUTH_HEIGHTS, true);
 	}
 
 	public static boolean meshTruth() {
@@ -440,7 +445,7 @@ public final class DhGroundConfig {
 	}
 
 	/** The defaults this file is brought up to (CONFIG_VERSION). */
-	public static final int CONFIG_NOW = 4;
+	public static final int CONFIG_NOW = 5;
 
 	/**
 	 * Once, on the server, a file from before CONFIG_NOW brought up: threads 2 (the old default) to 0, tilesPerSecond 60 or 100
@@ -468,6 +473,15 @@ public final class DhGroundConfig {
 			if (CONFIG_VERSION.get() < 4 && !MESH_CLOUDS.get()) {
 				MESH_CLOUDS.set(true);
 				done.append(" meshClouds false -> true (the far cloud layer)");
+			}
+			// (5, 0.1.6.9, user 11-25: true heights and adaptive cells on by default; a file from before may have false written in it)
+			if (CONFIG_VERSION.get() < 5 && !MESH_TRUTH_HEIGHTS.get()) {
+				MESH_TRUTH_HEIGHTS.set(true);
+				done.append(" meshTruthHeights false -> true");
+			}
+			if (CONFIG_VERSION.get() < 5 && !MESH_ADAPTIVE.get()) {
+				MESH_ADAPTIVE.set(true);
+				done.append(" meshAdaptive false -> true");
 			}
 			CONFIG_VERSION.set(CONFIG_NOW);
 			SPEC.save();

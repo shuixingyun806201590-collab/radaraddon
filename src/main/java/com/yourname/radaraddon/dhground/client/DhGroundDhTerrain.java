@@ -137,4 +137,38 @@ public final class DhGroundDhTerrain {
 		}
 		return c;
 	}
+	/**
+	 * Column (x, z)'s ground and water as DhGroundSurfaceRule has them from DH's runs ({ground, water, flags}; DhGroundL1.kind and
+	 * runs), or null: nothing there in DH's data (no section, or no ground). BLOCKS on DH's disk read: never on the render thread.
+	 */
+	public static int[] surface(Object level, int x, int z, Object cache) {
+		if (level == null || !available()) return null;
+		try {
+			Object result = mDhGroundDhColumn.invoke(repo, level, x, z, cache);
+			if (result == null || !(Boolean) fSuccess.get(result)) return null;
+			Object payload = fPayload.get(result);
+			if (!(payload instanceof Object[] points) || points.length == 0) return null;
+			int[] bottom = new int[points.length], top = new int[points.length], kind = new int[points.length];
+			int n = 0;
+			for (Object p : points) {
+				if (p == null) continue;
+				Object block = fBlock.get(p);
+				int b = fBottomY.getInt(p), t = fTopY.getInt(p);
+				if (block == null || t <= b) continue;
+				boolean air = (Boolean) mIsAir.invoke(block);
+				if (air) continue;
+				boolean liquid = (Boolean) mIsLiquid.invoke(block), solid = !liquid && (Boolean) mIsSolid.invoke(block);
+				bottom[n] = b;
+				top[n] = t;
+				kind[n] = DhGroundL1.kind(false, liquid, solid, String.valueOf(mSerial.invoke(block)), t - b);
+				n++;
+			}
+			if (n == 0) return null;
+			int[][] runs = DhGroundL1.runs(bottom, top, kind, n);
+			int[] out = com.yourname.radaraddon.dhground.DhGroundSurfaceRule.surface(runs[0], runs[1], runs[2], runs[2].length);
+			return out == null || out[0] == com.yourname.radaraddon.dhground.DhGroundSurfaceRule.NO_WATER ? null : out;
+		} catch (Throwable e) {
+			return null;
+		}
+	}
 }
