@@ -54,6 +54,16 @@ public final class DhGroundMeshBuild {
 	}
 
 	static int tile(BufferBuilder bb, DhGroundTile t, double ox, double oy, double oz, boolean flat, boolean detail, java.util.function.LongPredicate there, DhGroundMeshBand band, int arrival) {
+		return tile(bb, t, ox, oy, oz, flat, detail, there, band, arrival, null);
+	}
+
+	/**
+	 * `morph` (FM2-1b, DhGroundMeshTruth; null: none, the tile as before, bit for bit): the tile's samples were corrected by true
+	 * columns after it went live. Its vertices start where `morph.was()` drew them and go over to this tile's own surface over the
+	 * fade (each vertex's dh the old height less the new, from `morph.arrival()`: the fade the first arrival has, the same shader
+	 * path); its lights, AO and normals `morph.step()` of the way from the old ones to the new (built again a step at a time).
+	 */
+	static int tile(BufferBuilder bb, DhGroundTile t, double ox, double oy, double oz, boolean flat, boolean detail, java.util.function.LongPredicate there, DhGroundMeshBand band, int arrival, DhGroundMeshMorph morph) {
 		int n = DhGroundTile.N, c = t.cell(), sub = DhGroundColours.SUB, verts = 0, cells = 0, fanned = 0, m = n + 3;
 		double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
 		boolean east = there.test(DhGroundTile.key(t.tier, t.tx + 1, t.tz)), south = there.test(DhGroundTile.key(t.tier, t.tx, t.tz + 1));
@@ -61,6 +71,141 @@ public final class DhGroundMeshBuild {
 		// corners -1 .. N + 1 (the outer ones for slopes): plain, as drawn by this tier, the coarser tier's, the band, as drawn now
 		// (stutter 11-24: the working arrays this thread's own, used again: DhGroundMeshScratch)
 		DhGroundMeshScratch sc = DhGroundMeshScratch.get();
+		shape(t, sc, detail, band);
+		double[] base = sc.base, target = sc.target, w = sc.w, h = sc.h;
+		// (FM2-1b: the tile as it was drawn before the correction, worked out the same way)
+		DhGroundMeshScratch was = morph == null ? null : sc.prior();
+		if (was != null) shape(morph.was(), was, detail, band);
+		double[] to = sc.to;
+		if (was == null) {
+			// (seamless LOD 3: where it was before it came: the coarser tier's surface by this tile's own corners, every second one)
+			for (int i = -1; i <= n + 1; i++) for (int j = -1; j <= n + 1; j++) {
+				int k = (i + 1) * m + j + 1;
+				double v = i < 0 || j < 0 || i > n || j > n ? Double.NaN : coarseOwn(t, base, i, j, m);
+				to[k] = Double.isNaN(v) || Double.isNaN(h[k]) ? 0 : v - h[k];
+			}
+		} else {
+			for (int k = 0; k < m * m; k++) to[k] = Double.isNaN(was.h[k]) || Double.isNaN(h[k]) ? 0 : was.h[k] - h[k];
+		}
+		fadeArrival = was == null ? arrival : morph.arrival();
+		fadeTo = to;
+		fadeM = m;
+		// (FM2-1b: the lights a step of the way from the old to the new; a step at a time, never more than 1/8 of the change)
+		double s = was == null ? 1 : Math.max(0, Math.min(1, morph.step()));
+		int[] ao = sc.ao, light = sc.light;
+		float[] nx = sc.nx, nz = sc.nz;
+		if (was != null && s < 1) {
+			for (int k = 0; k < m * m; k++) {
+				ao[k] = (int) Math.round(was.ao[k] + s * (ao[k] - was.ao[k]));
+				nx[k] = (float) (was.nx[k] + s * (nx[k] - was.nx[k]));
+				nz[k] = (float) (was.nz[k] + s * (nz[k] - was.nz[k]));
+			}
+		}
+		int[] q = sc.quad;
+		for (int i = 0; i < n; i++) {
+			for (int j = 0; j < n; j++) {
+				int a = (i + 1) * m + j + 1, b = a + m, d = a + 1, e = a + m + 1;
+				if (!t.has(i, j) || Double.isNaN(h[a]) || Double.isNaN(h[b]) || Double.isNaN(h[d]) || Double.isNaN(h[e])) continue;
+				float xa = (float) (x0 + (double) i * c - ox), xb = (float) (x0 + (double) (i + 1) * c - ox), za = (float) (z0 + (double) j * c - oz), zb = (float) (z0 + (double) (j + 1) * c - oz);
+				float ua = uv(t, true, i * sub, westThere, east), ub = uv(t, true, (i + 1) * sub, westThere, east);
+				float va = uv(t, false, j * sub, northThere, south), vb = uv(t, false, (j + 1) * sub, northThere, south);
+				lights(t, sc, i, j, flat, band, q);
+				int la = q[0], lb = q[1], ld = q[2], le = q[3];
+				boolean oldCell = was != null && morph.was().has(i, j) && !Double.isNaN(was.h[a]) && !Double.isNaN(was.h[b]) && !Double.isNaN(was.h[d]) && !Double.isNaN(was.h[e]);
+				if (oldCell && s < 1) {
+					int[] p = was.quad;
+					lights(morph.was(), was, i, j, flat, band, p);
+					la = (int) Math.round(p[0] + s * (la - p[0]));
+					lb = (int) Math.round(p[1] + s * (lb - p[1]));
+					ld = (int) Math.round(p[2] + s * (ld - p[2]));
+					le = (int) Math.round(p[3] + s * (le - p[3]));
+				}
+				// (v7, 11-25: triangles; a cell the server's samples call uneven (DhGroundMeshMath.fan) four about its middle, the
+				// others two along a-e, exactly as DhGroundMeshMath.surfaceAt draws them)
+				vert(sc, 0, xa, h[a] - oy, za, la, w[a], ua, va, nx[a], nz[a], fadeTo[a], ao[a]);
+				vert(sc, 1, xa, h[d] - oy, zb, ld, w[d], ua, vb, nx[d], nz[d], fadeTo[d], ao[d]);
+				vert(sc, 2, xb, h[e] - oy, zb, le, w[e], ub, vb, nx[e], nz[e], fadeTo[e], ao[e]);
+				vert(sc, 3, xb, h[b] - oy, za, lb, w[b], ub, va, nx[b], nz[b], fadeTo[b], ao[b]);
+				boolean fanNew = DhGroundMeshMath.fan(t, i, j), fanOld = oldCell && DhGroundMeshMath.fan(morph.was(), i, j);
+				if (fanNew || fanOld) {
+					// (the middle: its own sample; in the band toward the coarser tier's surface there (the four corners' mean of
+					// it), by the band's weight there (the corners' mean); light, normal, AO and fade the corners' mean)
+					// (FM2-1b: a cell fanned before the correction or after it is fanned while it morphs; the side that was not has its
+					// middle on the diagonal a-e, the very surface of its two triangles, so neither end shows a step)
+					double wm = (w[a] + w[b] + w[d] + w[e]) / 4, hm = middle(t, sc, i, j, fanNew);
+					double dm = was == null ? (fadeTo[a] + fadeTo[b] + fadeTo[d] + fadeTo[e]) / 4 : oldCell ? middle(morph.was(), was, i, j, fanOld) - hm : (fadeTo[a] + fadeTo[e]) / 2;
+					if (Double.isNaN(dm)) dm = 0;
+					vert(sc, 4, (xa + xb) / 2, hm - oy, (za + zb) / 2, (int) Math.round((la + lb + ld + le) / 4.0), wm, (ua + ub) / 2, (va + vb) / 2,
+						(nx[a] + nx[b] + nx[d] + nx[e]) / 4, (nz[a] + nz[b] + nz[d] + nz[e]) / 4, dm, (int) Math.round((ao[a] + ao[b] + ao[d] + ao[e]) / 4.0));
+					for (int qq : FAN) emit(bb, sc, qq, flat, band);
+					verts += 12;
+					fanned++;
+				} else {
+					for (int qq : TWO) emit(bb, sc, qq, flat, band);
+					verts += 6;
+				}
+				cells++;
+			}
+		}
+		int[] faceLight = sc.faceLight;
+		// the water: its own flat face at sea level over the whole tile, wherever the ground goes under the sea (user 11-23: "why
+		// does the sea rise and fall"); the shore is where the ground comes out of it, flat in every tier, stand-in or not
+		// (FM2-1b: while a correction morphs, water where it was or where it will be: the sea bed never shows through for a second)
+		double[] hw = was == null ? null : was.h;
+		boolean wet = false;
+		for (int i = 0; i <= n && !wet; i++) for (int j = 0; j <= n && !wet; j++) wet = h[(i + 1) * m + j + 1] < DhGroundColours.waterFace(t.sea) || hw != null && hw[(i + 1) * m + j + 1] < DhGroundColours.waterFace(t.sea);
+		if (wet) {
+			// (at DhGroundColours.waterFace: the server's own rule for water, one constant, so the face covers exactly the ground it
+			// calls water and never land's. A face under the sea's number showed every ground right at the sea as sea bed sand:
+			// round 7, a whole shallow drawn as a beach)
+			// (PL-025 §8 ⑨ bench 11-24: one quad over the whole tile was a chord under the made-up planet's curve, the sea bed's
+			// sand showing through it far off; so one quad a cell, over the cells with water at any corner)
+			float ys = (float) (DhGroundColours.waterFace(t.sea) - oy);
+			int l = DhGroundMeshMath.WATER_LIGHT;
+			double face = DhGroundColours.waterFace(t.sea);
+			for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {
+				int a = (i + 1) * m + j + 1, b = a + 1, d = a + m, e = d + 1;
+				if (!(h[a] < face || h[b] < face || h[d] < face || h[e] < face) && !(hw != null && (hw[a] < face || hw[b] < face || hw[d] < face || hw[e] < face))) continue;
+				float xa = (float) (x0 + (double) i * c - ox), xb = (float) (x0 + (double) (i + 1) * c - ox), za = (float) (z0 + (double) j * c - oz), zb = (float) (z0 + (double) (j + 1) * c - oz);
+				float ua = uv(t, true, i * sub, westThere, east), ub = uv(t, true, (i + 1) * sub, westThere, east), va = uv(t, false, j * sub, northThere, south), vb = uv(t, false, (j + 1) * sub, northThere, south);
+				// (two triangles: 0 1 2, 2 3 0, as the quad was split)
+				water(bb, xa, ys, za, l, w[a], ua, va);
+				water(bb, xa, ys, zb, l, w[b], ua, vb);
+				water(bb, xb, ys, zb, l, w[e], ub, vb);
+				water(bb, xb, ys, zb, l, w[e], ub, vb);
+				water(bb, xb, ys, za, l, w[d], ub, va);
+				water(bb, xa, ys, za, l, w[a], ua, va);
+				verts += 6;
+			}
+		}
+		// skirts: down from the edges where the same tier's tile next to it is not drawn (a ring's end, a tile on its way), lit as
+		// the ground at their top (a darker one showed as a thin dark line along a tier's edge, high up; 11-23)
+		// (FM2-1b: a morphing tile's skirts morph with its edge)
+		double[] sk = was == null ? null : to;
+		if (was != null && s < 1) {
+			// (and their lights a step of the way, as the cells' (a cell the old tile did not draw keeps its new light))
+			for (int k = 0; k < light.length; k++) light[k] = (int) Math.round(was.light[k] + s * (light[k] - was.light[k]));
+			for (int k = 0; k < faceLight.length; k++) if (was.faceLight[k] != 0) faceLight[k] = (int) Math.round(was.faceLight[k] + s * (faceLight[k] - was.faceLight[k]));
+		}
+		float drop = 2f * c;
+		for (int k = 0; k < n; k++) {
+			if (!westThere) verts += skirt(bb, t, h, w, m, ox, oy, oz, 0, k, 0, k + 1, drop, flat ? faceLight[k] : light[k], flat ? faceLight[k] : light[k + 1], flat, band, sk);
+			if (!east) verts += skirt(bb, t, h, w, m, ox, oy, oz, n, k, n, k + 1, drop, flat ? faceLight[(n - 1) * n + k] : light[n * (n + 1) + k], flat ? faceLight[(n - 1) * n + k] : light[n * (n + 1) + k + 1], flat, band, sk);
+			if (!northThere) verts += skirt(bb, t, h, w, m, ox, oy, oz, k, 0, k + 1, 0, drop, flat ? faceLight[k * n] : light[k * (n + 1)], flat ? faceLight[k * n] : light[(k + 1) * (n + 1)], flat, band, sk);
+			if (!south) verts += skirt(bb, t, h, w, m, ox, oy, oz, k, n, k + 1, n, drop, flat ? faceLight[k * n + n - 1] : light[k * (n + 1) + n], flat ? faceLight[k * n + n - 1] : light[(k + 1) * (n + 1) + n], flat, band, sk);
+		}
+		CELLS.addAndGet(cells);
+		FANNED.addAndGet(fanned);
+		return verts;
+	}
+
+	/**
+	 * Tile t's corners as drawn into `sc` (FM2-1b: lifted out of tile() unchanged, so a corrected tile's old drawing is worked out
+	 * the very same way): base, fine, target, the band's weight w, the drawn height h, AO, the smooth light and the normals.
+	 */
+	private static void shape(DhGroundTile t, DhGroundMeshScratch sc, boolean detail, DhGroundMeshBand band) {
+		int n = DhGroundTile.N, c = t.cell(), m = n + 3;
+		double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
 		double[] base = sc.base, fine = sc.fine, target = sc.target, w = sc.w, h = sc.h;
 		for (int i = -1; i <= n + 1; i++) {
 			for (int j = -1; j <= n + 1; j++) {
@@ -84,16 +229,6 @@ public final class DhGroundMeshBuild {
 				h[k] = fine[k] + wt * (tg - fine[k]);
 			}
 		}
-		// (seamless LOD 3: where it was before it came: the coarser tier's surface by this tile's own corners, every second one)
-		double[] to = sc.to;
-		for (int i = -1; i <= n + 1; i++) for (int j = -1; j <= n + 1; j++) {
-			int k = (i + 1) * m + j + 1;
-			double v = i < 0 || j < 0 || i > n || j > n ? Double.NaN : coarseOwn(t, base, i, j, m);
-			to[k] = Double.isNaN(v) || Double.isNaN(h[k]) ? 0 : v - h[k];
-		}
-		fadeArrival = arrival;
-		fadeTo = to;
-		fadeM = m;
 		// (AO 11-24: valleys darker by the ground's curvature, colour's blue channel; see ao())
 		int[] ao = sc.ao;
 		java.util.Arrays.fill(ao, 255);
@@ -129,107 +264,60 @@ public final class DhGroundMeshBuild {
 				}
 			}
 		}
-		int[] faceLight = sc.faceLight;
-		for (int i = 0; i < n; i++) {
-			for (int j = 0; j < n; j++) {
-				int a = (i + 1) * m + j + 1, b = a + m, d = a + 1, e = a + m + 1;
-				if (!t.has(i, j) || Double.isNaN(h[a]) || Double.isNaN(h[b]) || Double.isNaN(h[d]) || Double.isNaN(h[e])) continue;
-				float xa = (float) (x0 + (double) i * c - ox), xb = (float) (x0 + (double) (i + 1) * c - ox), za = (float) (z0 + (double) j * c - oz), zb = (float) (z0 + (double) (j + 1) * c - oz);
-				float ua = uv(t, true, i * sub, westThere, east), ub = uv(t, true, (i + 1) * sub, westThere, east);
-				float va = uv(t, false, j * sub, northThere, south), vb = uv(t, false, (j + 1) * sub, northThere, south);
-				int la, lb, ld, le;
-				if (flat) {
-					boolean water = DhGroundMeshMath.water(t, i, j);
-					int l = water ? DhGroundMeshMath.WATER_LIGHT : faceLight(h[a], h[b], h[d], h[e], c);
-					faceLight[i * n + j] = l;
-					// (in the band: over into the coarser tier's light, a face a coarse cell if it is flat too, else smooth)
-					int coarse = l;
-					if (band != null && !water && (w[a] > 0 || w[b] > 0 || w[d] > 0 || w[e] > 0)) coarse = band.coarseFlat ? blockLight(t, target, base, i, j, m, c) : -1;
-					la = mix(l, coarse, w[a], light[i * (n + 1) + j]);
-					lb = mix(l, coarse, w[b], light[(i + 1) * (n + 1) + j]);
-					ld = mix(l, coarse, w[d], light[i * (n + 1) + j + 1]);
-					le = mix(l, coarse, w[e], light[(i + 1) * (n + 1) + j + 1]);
-					// (Fable 11-24, r14t: cliffs read as a row of brown teeth, each cell its own flat light: on steep faces (meshArt)
-					// the light goes over to the smooth one by the corners, so a cliff reads as one slope)
-					if (com.yourname.radaraddon.dhground.DhGroundConfig.meshArt() && !water) {
-						double sx = ((h[b] + h[e]) - (h[a] + h[d])) / (2.0 * c), sz = ((h[d] + h[e]) - (h[a] + h[b])) / (2.0 * c);
-						double steep = Math.max(0, Math.min(1, (Math.sqrt(sx * sx + sz * sz) - 0.6) / 0.6));
-						if (steep > 0) {
-							la = (int) Math.round(la + steep * (light[i * (n + 1) + j] - la));
-							lb = (int) Math.round(lb + steep * (light[(i + 1) * (n + 1) + j] - lb));
-							ld = (int) Math.round(ld + steep * (light[i * (n + 1) + j + 1] - ld));
-							le = (int) Math.round(le + steep * (light[(i + 1) * (n + 1) + j + 1] - le));
-						}
-					}
-				} else {
-					la = light[i * (n + 1) + j];
-					lb = light[(i + 1) * (n + 1) + j];
-					ld = light[i * (n + 1) + j + 1];
-					le = light[(i + 1) * (n + 1) + j + 1];
+	}
+
+	/** Cell (i, j)'s four corner lights as drawn (a, b, d, e into `out`), its flat face's light into sc.faceLight (lifted out of tile() unchanged). */
+	private static void lights(DhGroundTile t, DhGroundMeshScratch sc, int i, int j, boolean flat, DhGroundMeshBand band, int[] out) {
+		int n = DhGroundTile.N, m = n + 3, c = t.cell();
+		double[] h = sc.h, w = sc.w, target = sc.target, base = sc.base;
+		int[] light = sc.light, faceLight = sc.faceLight;
+		int a = (i + 1) * m + j + 1, b = a + m, d = a + 1, e = a + m + 1;
+		int la, lb, ld, le;
+		if (flat) {
+			boolean water = DhGroundMeshMath.water(t, i, j);
+			int l = water ? DhGroundMeshMath.WATER_LIGHT : faceLight(h[a], h[b], h[d], h[e], c);
+			faceLight[i * n + j] = l;
+			// (in the band: over into the coarser tier's light, a face a coarse cell if it is flat too, else smooth)
+			int coarse = l;
+			if (band != null && !water && (w[a] > 0 || w[b] > 0 || w[d] > 0 || w[e] > 0)) coarse = band.coarseFlat ? blockLight(t, target, base, i, j, m, c) : -1;
+			la = mix(l, coarse, w[a], light[i * (n + 1) + j]);
+			lb = mix(l, coarse, w[b], light[(i + 1) * (n + 1) + j]);
+			ld = mix(l, coarse, w[d], light[i * (n + 1) + j + 1]);
+			le = mix(l, coarse, w[e], light[(i + 1) * (n + 1) + j + 1]);
+			// (Fable 11-24, r14t: cliffs read as a row of brown teeth, each cell its own flat light: on steep faces (meshArt)
+			// the light goes over to the smooth one by the corners, so a cliff reads as one slope)
+			if (com.yourname.radaraddon.dhground.DhGroundConfig.meshArt() && !water) {
+				double sx = ((h[b] + h[e]) - (h[a] + h[d])) / (2.0 * c), sz = ((h[d] + h[e]) - (h[a] + h[b])) / (2.0 * c);
+				double steep = Math.max(0, Math.min(1, (Math.sqrt(sx * sx + sz * sz) - 0.6) / 0.6));
+				if (steep > 0) {
+					la = (int) Math.round(la + steep * (light[i * (n + 1) + j] - la));
+					lb = (int) Math.round(lb + steep * (light[(i + 1) * (n + 1) + j] - lb));
+					ld = (int) Math.round(ld + steep * (light[i * (n + 1) + j + 1] - ld));
+					le = (int) Math.round(le + steep * (light[(i + 1) * (n + 1) + j + 1] - le));
 				}
-				// (v7, 11-25: triangles; a cell the server's samples call uneven (DhGroundMeshMath.fan) four about its middle, the
-				// others two along a-e, exactly as DhGroundMeshMath.surfaceAt draws them)
-				vert(sc, 0, xa, h[a] - oy, za, la, w[a], ua, va, nx[a], nz[a], fadeTo[a], ao[a]);
-				vert(sc, 1, xa, h[d] - oy, zb, ld, w[d], ua, vb, nx[d], nz[d], fadeTo[d], ao[d]);
-				vert(sc, 2, xb, h[e] - oy, zb, le, w[e], ub, vb, nx[e], nz[e], fadeTo[e], ao[e]);
-				vert(sc, 3, xb, h[b] - oy, za, lb, w[b], ub, va, nx[b], nz[b], fadeTo[b], ao[b]);
-				if (DhGroundMeshMath.fan(t, i, j)) {
-					// (the middle: its own sample; in the band toward the coarser tier's surface there (the four corners' mean of
-					// it), by the band's weight there (the corners' mean); light, normal, AO and fade the corners' mean)
-					double wm = (w[a] + w[b] + w[d] + w[e]) / 4, own = DhGroundMeshMath.mid(t, i, j), tg = (target[a] + target[b] + target[d] + target[e]) / 4;
-					double hm = Double.isNaN(tg) ? own : own + wm * (tg - own);
-					vert(sc, 4, (xa + xb) / 2, hm - oy, (za + zb) / 2, (int) Math.round((la + lb + ld + le) / 4.0), wm, (ua + ub) / 2, (va + vb) / 2,
-						(nx[a] + nx[b] + nx[d] + nx[e]) / 4, (nz[a] + nz[b] + nz[d] + nz[e]) / 4, (fadeTo[a] + fadeTo[b] + fadeTo[d] + fadeTo[e]) / 4, (int) Math.round((ao[a] + ao[b] + ao[d] + ao[e]) / 4.0));
-					for (int q : FAN) emit(bb, sc, q, flat, band);
-					verts += 12;
-					fanned++;
-				} else {
-					for (int q : TWO) emit(bb, sc, q, flat, band);
-					verts += 6;
-				}
-				cells++;
 			}
+		} else {
+			la = light[i * (n + 1) + j];
+			lb = light[(i + 1) * (n + 1) + j];
+			ld = light[i * (n + 1) + j + 1];
+			le = light[(i + 1) * (n + 1) + j + 1];
 		}
-		// the water: its own flat face at sea level over the whole tile, wherever the ground goes under the sea (user 11-23: "why
-		// does the sea rise and fall"); the shore is where the ground comes out of it, flat in every tier, stand-in or not
-		boolean wet = false;
-		for (int i = 0; i <= n && !wet; i++) for (int j = 0; j <= n && !wet; j++) wet = h[(i + 1) * m + j + 1] < DhGroundColours.waterFace(t.sea);
-		if (wet) {
-			// (at DhGroundColours.waterFace: the server's own rule for water, one constant, so the face covers exactly the ground it
-			// calls water and never land's. A face under the sea's number showed every ground right at the sea as sea bed sand:
-			// round 7, a whole shallow drawn as a beach)
-			// (PL-025 §8 ⑨ bench 11-24: one quad over the whole tile was a chord under the made-up planet's curve, the sea bed's
-			// sand showing through it far off; so one quad a cell, over the cells with water at any corner)
-			float ys = (float) (DhGroundColours.waterFace(t.sea) - oy);
-			int l = DhGroundMeshMath.WATER_LIGHT;
-			double face = DhGroundColours.waterFace(t.sea);
-			for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {
-				int a = (i + 1) * m + j + 1, b = a + 1, d = a + m, e = d + 1;
-				if (!(h[a] < face || h[b] < face || h[d] < face || h[e] < face)) continue;
-				float xa = (float) (x0 + (double) i * c - ox), xb = (float) (x0 + (double) (i + 1) * c - ox), za = (float) (z0 + (double) j * c - oz), zb = (float) (z0 + (double) (j + 1) * c - oz);
-				float ua = uv(t, true, i * sub, westThere, east), ub = uv(t, true, (i + 1) * sub, westThere, east), va = uv(t, false, j * sub, northThere, south), vb = uv(t, false, (j + 1) * sub, northThere, south);
-				// (two triangles: 0 1 2, 2 3 0, as the quad was split)
-				water(bb, xa, ys, za, l, w[a], ua, va);
-				water(bb, xa, ys, zb, l, w[b], ua, vb);
-				water(bb, xb, ys, zb, l, w[e], ub, vb);
-				water(bb, xb, ys, zb, l, w[e], ub, vb);
-				water(bb, xb, ys, za, l, w[d], ub, va);
-				water(bb, xa, ys, za, l, w[a], ua, va);
-				verts += 6;
-			}
-		}
-		// skirts: down from the edges where the same tier's tile next to it is not drawn (a ring's end, a tile on its way), lit as
-		// the ground at their top (a darker one showed as a thin dark line along a tier's edge, high up; 11-23)
-		float drop = 2f * c;
-		for (int k = 0; k < n; k++) {
-			if (!westThere) verts += skirt(bb, t, h, w, m, ox, oy, oz, 0, k, 0, k + 1, drop, flat ? faceLight[k] : light[k], flat ? faceLight[k] : light[k + 1], flat, band);
-			if (!east) verts += skirt(bb, t, h, w, m, ox, oy, oz, n, k, n, k + 1, drop, flat ? faceLight[(n - 1) * n + k] : light[n * (n + 1) + k], flat ? faceLight[(n - 1) * n + k] : light[n * (n + 1) + k + 1], flat, band);
-			if (!northThere) verts += skirt(bb, t, h, w, m, ox, oy, oz, k, 0, k + 1, 0, drop, flat ? faceLight[k * n] : light[k * (n + 1)], flat ? faceLight[k * n] : light[(k + 1) * (n + 1)], flat, band);
-			if (!south) verts += skirt(bb, t, h, w, m, ox, oy, oz, k, n, k + 1, n, drop, flat ? faceLight[k * n + n - 1] : light[k * (n + 1) + n], flat ? faceLight[k * n + n - 1] : light[(k + 1) * (n + 1) + n], flat, band);
-		}
-		CELLS.addAndGet(cells);
-		FANNED.addAndGet(fanned);
-		return verts;
+		out[0] = la;
+		out[1] = lb;
+		out[2] = ld;
+		out[3] = le;
+	}
+
+	/**
+	 * Cell (i, j)'s middle as drawn: fanned, its own sample (in the band toward the coarser tier's surface, by the corners' mean
+	 * weight); not, the middle of the diagonal a-e (on its two triangles' surface: FM2-1b, a morph between a fanned and a plain cell).
+	 */
+	private static double middle(DhGroundTile t, DhGroundMeshScratch sc, int i, int j, boolean fanned) {
+		int m = DhGroundTile.N + 3, a = (i + 1) * m + j + 1, b = a + m, d = a + 1, e = a + m + 1;
+		double[] h = sc.h, w = sc.w, target = sc.target;
+		if (!fanned) return (h[a] + h[e]) / 2;
+		double wm = (w[a] + w[b] + w[d] + w[e]) / 4, own = DhGroundMeshMath.mid(t, i, j), tg = (target[a] + target[b] + target[d] + target[e]) / 4;
+		return Double.isNaN(tg) ? own : own + wm * (tg - own);
 	}
 
 	/** v7 fan (11-25): cells built and those drawn as four triangles, since the start (the bench's and status's share). */
@@ -384,7 +472,7 @@ public final class DhGroundMeshBuild {
 		return (int) Math.round(own + wt * (to - own));
 	}
 
-	private static int skirt(BufferBuilder bb, DhGroundTile t, double[] h, double[] w, int m, double ox, double oy, double oz, int i0, int j0, int i1, int j1, float drop, int l0, int l1, boolean flat, DhGroundMeshBand band) {
+	private static int skirt(BufferBuilder bb, DhGroundTile t, double[] h, double[] w, int m, double ox, double oy, double oz, int i0, int j0, int i1, int j1, float drop, int l0, int l1, boolean flat, DhGroundMeshBand band, double[] dh) {
 		int[] aoTop = DhGroundMeshScratch.current().ao;
 		double y0 = h[(i0 + 1) * m + j0 + 1], y1 = h[(i1 + 1) * m + j1 + 1];
 		if (Double.isNaN(y0) || Double.isNaN(y1)) return 0;
@@ -399,13 +487,15 @@ public final class DhGroundMeshBuild {
 		double w0 = w[(i0 + 1) * m + j0 + 1], w1 = w[(i1 + 1) * m + j1 + 1];
 		// (AO: a skirt as the ground at its top)
 		int ao0 = aoTop[(i0 + 1) * m + j0 + 1], ao1 = aoTop[(i1 + 1) * m + j1 + 1];
+		// (FM2-1b: a morphing tile's skirt moves with its edge, top and foot alike; else none, as before)
+		double d0 = dh == null ? 0 : dh[(i0 + 1) * m + j0 + 1], d1 = dh == null ? 0 : dh[(i1 + 1) * m + j1 + 1];
 		// (two triangles: top a, top b, foot b; foot b, foot a, top a)
-		put(bb, xa, (float) (y0 - oy), za, l0, w0, baked(flat, band, w0), ua, va, 0f, 0f, 0, ao0);
-		put(bb, xb, (float) (y1 - oy), zb, l1, w1, baked(flat, band, w1), ub, vb, 0f, 0f, 0, ao1);
-		put(bb, xb, (float) (y1 - drop - oy), zb, l1, w1, baked(flat, band, w1), ub, vb, 0f, 0f, 0, ao1);
-		put(bb, xb, (float) (y1 - drop - oy), zb, l1, w1, baked(flat, band, w1), ub, vb, 0f, 0f, 0, ao1);
-		put(bb, xa, (float) (y0 - drop - oy), za, l0, w0, baked(flat, band, w0), ua, va, 0f, 0f, 0, ao0);
-		put(bb, xa, (float) (y0 - oy), za, l0, w0, baked(flat, band, w0), ua, va, 0f, 0f, 0, ao0);
+		put(bb, xa, (float) (y0 - oy), za, l0, w0, baked(flat, band, w0), ua, va, 0f, 0f, d0, ao0);
+		put(bb, xb, (float) (y1 - oy), zb, l1, w1, baked(flat, band, w1), ub, vb, 0f, 0f, d1, ao1);
+		put(bb, xb, (float) (y1 - drop - oy), zb, l1, w1, baked(flat, band, w1), ub, vb, 0f, 0f, d1, ao1);
+		put(bb, xb, (float) (y1 - drop - oy), zb, l1, w1, baked(flat, band, w1), ub, vb, 0f, 0f, d1, ao1);
+		put(bb, xa, (float) (y0 - drop - oy), za, l0, w0, baked(flat, band, w0), ua, va, 0f, 0f, d0, ao0);
+		put(bb, xa, (float) (y0 - oy), za, l0, w0, baked(flat, band, w0), ua, va, 0f, 0f, d0, ao0);
 		return 6;
 	}
 

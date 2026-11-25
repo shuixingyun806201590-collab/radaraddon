@@ -489,6 +489,33 @@ public final class DhGroundMeshColours {
 		return (abgr & 0xFF) << 16 | (abgr & 0xFF00) | (abgr >> 16 & 0xFF);
 	}
 
+	/**
+	 * FM2-1b (11-25): tile t's texels as they are in its tier's textures now, as pixels() makes them (SIDE x SIDE ground, then as
+	 * many water; ABGR as NativeImage keeps them), for a corrected tile's blend (DhGroundMeshTruth); null if it has no block. Render thread.
+	 */
+	static int[] read(DhGroundTile t) {
+		NativeImage img = TEXTURES[t.tier] == null ? null : TEXTURES[t.tier].getPixels(), wimg = WATER[t.tier] == null ? null : WATER[t.tier].getPixels();
+		if (img == null || wimg == null) return null;
+		int side = DhGroundColours.SIDE, x0, z0;
+		if (slots()) {
+			Integer s = SLOT.get(t.key());
+			if (s == null) return null;
+			x0 = s % PER * PITCH + B;
+			z0 = s / PER * PITCH + B;
+		} else {
+			x0 = DhGroundColours.texel(t.tx, TEX);
+			z0 = DhGroundColours.texel(t.tz, TEX);
+			Long owner = OWNER.get(t.tier << 20 | (x0 / side) << 10 | z0 / side);
+			if (owner == null || owner != t.key()) return null;
+		}
+		int[] out = new int[2 * side * side];
+		for (int si = 0; si < side; si++) for (int sj = 0; sj < side; sj++) {
+			out[si * side + sj] = img.getPixelRGBA(x0 + si, z0 + sj);
+			out[side * side + si * side + sj] = wimg.getPixelRGBA(x0 + si, z0 + sj);
+		}
+		return out;
+	}
+
 	static void clear() {
 		overwrites = slotsFull = 0;
 		SLOT.clear();

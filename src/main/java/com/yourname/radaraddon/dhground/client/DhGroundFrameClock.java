@@ -12,8 +12,8 @@ import java.util.Locale;
 final class DhGroundFrameClock {
 	/** Top-level parts (they make up the frame's total) and the pieces within them (counted apart, not added again). */
 	static final int TICK = 0, ACCEPT = 1, RENDER = 2, PARTS = 3;
-	static final int RINGS = 3, ASK = 4, COVER = 5, COLOURS = 6, UPLOAD = 7, SWAP = 8, COMP_G = 9, COMP_W = 10, ALL = 11;
-	static final String[] NAMES = {"tick", "tiles come", "render stage", "rings", "asks", "drawn tiles handed over", "colours put in", "parts uploaded", "tiers swapped", "composite ground pass", "composite water pass"};
+	static final int RINGS = 3, ASK = 4, COVER = 5, COLOURS = 6, UPLOAD = 7, SWAP = 8, COMP_G = 9, COMP_W = 10, TRUTH = 11, TRUTH_TEX = 12, ALL = 13;
+	static final String[] NAMES = {"tick", "tiles come", "render stage", "rings", "asks", "drawn tiles handed over", "colours put in", "parts uploaded", "tiers swapped", "composite ground pass", "composite water pass", "true columns taken and laid in", "true columns' colour steps"};
 	/** Each part since the reset: ns in all, times, the most one time took, the most in one frame. */
 	private static final long[] TOTAL = new long[ALL], COUNT = new long[ALL], ONCE_MOST = new long[ALL];
 	private static final int KEPT = 4096;
