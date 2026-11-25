@@ -166,6 +166,18 @@ public final class DhGroundMeshBuild {
 					for (int qq : TWO) emit(bb, sc, qq, flat, band);
 					verts += 6;
 				}
+				if (DhGroundCanopy.ENABLED && (DhGroundCanopy.has(t) || DhGroundCanopy.has(morph == null ? null : morph.was()) || band != null)) {
+					// The canopy is a separate fan over the exact bare surface.
+					// When ground uses two triangles the fan center lies on its diagonal.
+					if (!fanNew && !fanOld) {
+						double wm = (w[a]+w[b]+w[d]+w[e])/4;
+						double hm = (h[a]+h[e])/2;
+						double dm = (fadeTo[a]+fadeTo[e])/2;
+						vert(sc,4,(xa+xb)/2,hm-oy,(za+zb)/2,(la+lb+ld+le)/4,wm,(ua+ub)/2,(va+vb)/2,
+							(nx[a]+nx[b]+nx[d]+nx[e])/4,(nz[a]+nz[b]+nz[d]+nz[e])/4,dm,255);
+					}
+					verts += crownFan(bb,t,morph,band,sc,i,j);
+				}
 				cells++;
 			}
 		}
@@ -400,7 +412,70 @@ public final class DhGroundMeshBuild {
 				verts++;
 			}
 		}
+		// Adaptive templates must use their exact ground vertices, not the
+		// unsplit fan. The lift field is evaluated at these same coordinates.
+		if (DhGroundCanopy.ENABLED && (DhGroundCanopy.has(t) || DhGroundCanopy.has(morph == null ? null : morph.was()) || band != null)) {
+			double[] lift=sc.crownFine, prior=sc.crownFineOld;
+			for(int k=0;k<tr.length;k+=2) {
+				int u=tr[k],v=tr[k+1],at=u*5+v;
+				double fx=i+u/4.0,fz=j+v/4.0;
+				lift[at]=DhGroundCanopy.blended(t,band,fx,fz,plW[at]);
+				prior[at]=crownOld(t,morph,band,fx,fz,plW[at]);
+			}
+			for(int k=0;k+5<tr.length;k+=6) {
+				int a=tr[k]*5+tr[k+1],b=tr[k+2]*5+tr[k+3],c=tr[k+4]*5+tr[k+5];
+				if(lift[a]+lift[b]+lift[c]+prior[a]+prior[b]+prior[c]<=0) continue;
+				for(int p=0;p<3;p++) {
+					int u=tr[k+p*2],v=tr[k+p*2+1],at=u*5+v;
+					double fu=u/4.0,fv=v/4.0;
+					int m=DhGroundTile.N+3,ca=(i+1)*m+j+1,cb=ca+m,cd=ca+1,ce=cb+1;
+					int l=(int)Math.round(bilinear(la,lb,ld,le,fu,fv));
+					float nx=(float)bilinear(sc.nx[ca],sc.nx[cb],sc.nx[cd],sc.nx[ce],fu,fv),nz=(float)bilinear(sc.nz[ca],sc.nz[cb],sc.nz[cd],sc.nz[ce],fu,fv);
+					crownPut(bb,(float)(xa+fu*(xb-xa)),(float)(pl[at]-oy),(float)(za+fv*(zb-za)),l,plW[at],
+						(float)(ua+fu*(ub-ua)),(float)(va+fv*(vb-va)),nx,nz,plDh[at],lift[at],prior[at]);
+					verts++;
+				}
+			}
+		}
 		return verts;
+	}
+
+	/** Separate crown vertices; their G/B store new/old lift, UV2.x marks
+	 * the primitive without changing the shared vertex format. All geometry
+	 * stays on the original ground until the vertex shader adds crown lift.
+	 */
+	private static void crownPut(BufferBuilder bb,float x,float y,float z,int light,double band,float u,float v,float nx,float nz,double dh,double lift,double old) {
+		if (debug == 1) light=255;
+		bb.vertex(x,y,z).uv(u,v).color(Math.max(0,Math.min(255,light)),DhGroundCanopy.encode(lift),DhGroundCanopy.encode(old),128+(int)Math.round(127*Math.max(0,Math.min(1,band))))
+			.normal(nx,(float)Math.sqrt(Math.max(0,1-nx*nx-nz*nz)),nz).uv2(DhGroundCanopy.markedDelta(dh),fadeArrival).endVertex();
+	}
+
+	private static double crownOld(DhGroundTile t,DhGroundMeshMorph morph,DhGroundMeshBand band,double fx,double fz,double w) {
+		return morph == null ? DhGroundCanopy.coarse(t,band,fx,fz) : DhGroundCanopy.blended(morph.was(),band,fx,fz,w);
+	}
+
+	private static final int[] CROWN_X={0,0,2,2,1}, CROWN_Z={0,2,2,0,1};
+	private static int crownFan(BufferBuilder bb,DhGroundTile t,DhGroundMeshMorph morph,DhGroundMeshBand band,DhGroundMeshScratch sc,int i,int j) {
+		double[] lift=sc.crown, old=sc.crownOld;
+		boolean any=false;
+		for(int k=0;k<5;k++) {
+			double fx=i+CROWN_X[k]*0.5, fz=j+CROWN_Z[k]*0.5;
+			lift[k]=DhGroundCanopy.blended(t,band,fx,fz,sc.vw[k]);
+			old[k]=crownOld(t,morph,band,fx,fz,sc.vw[k]);
+			any |= DhGroundCanopy.encode(lift[k])>0 || DhGroundCanopy.encode(old[k])>0;
+		}
+		if(!any) return 0;
+		int n=0;
+		for(int k=0;k<FAN.length;k+=3) {
+			int a=FAN[k],b=FAN[k+1],c=FAN[k+2];
+			if(lift[a]+lift[b]+lift[c]+old[a]+old[b]+old[c]<=0) continue;
+			for(int q=k;q<k+3;q++) {
+				int v=FAN[q];
+				crownPut(bb,sc.vx[v],sc.vy[v],sc.vz[v],sc.vl[v],sc.vw[v],sc.vu[v],sc.vv[v],sc.vnx[v],sc.vnz[v],sc.vdh[v],lift[v],old[v]);
+				n++;
+			}
+		}
+		return n;
 	}
 
 	/** FM2-1b: has cell (i, j) a fine sample under the water's face (a dip between its corners)? */
