@@ -539,7 +539,14 @@ public final class DhGroundMaker {
 		if (density.compute(new DensityFunction.SinglePointContext(x, Math.min(maxY - 1, seed + SCAN_FROM), z)) > 0) return groundFresh(x, z);
 		int r = scan(finalCached, x, z, seed);
 		// (far from its seed: a different surface (a river's bed by its bank, a ledge): the full search's answer)
-		return Math.abs(r - seed) > SEED_GUARD ? groundFresh(x, z) : r;
+		if (Math.abs(r - seed) > SEED_GUARD) return groundFresh(x, z);
+		// (solid again one or two of the generator's cells over what was found: ground over a hollow (a bank over the river's
+		// bed): the full search's answer; bench seeded4 11-25)
+		for (int up = 1; up <= 2; up++) {
+			int y = r + up * CELL_Y;
+			if (y < maxY && density(finalCached, x, y, z) > 0) return groundFresh(x, z);
+		}
+		return r;
 	}
 
 	/** The bench (corner sampling prototype): column (x, z)'s top solid block as this maker has heights, cached as tiles are. */
