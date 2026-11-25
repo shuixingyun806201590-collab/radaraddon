@@ -41,6 +41,7 @@ final class DhGroundMeshClouds {
 		sh.safeGetUniform("CloudLight").set((float) lit.x, (float) lit.y, (float) lit.z);
 		sh.safeGetUniform("CloudHaze").set(haze[0], haze[1], haze[2]);
 		sh.safeGetUniform("CloudHazeL").set((float) cloudL, 0f);
+		sh.safeGetUniform("CloudDebug").set(Boolean.getBoolean("radaraddon.farmesh.cloudDebug") ? 1f : 0f);
 		RenderSystem.backupProjectionMatrix();
 		RenderSystem.setProjectionMatrix(projection, VertexSorting.DISTANCE_TO_ORIGIN);
 		RenderSystem.setShader(() -> sh);
