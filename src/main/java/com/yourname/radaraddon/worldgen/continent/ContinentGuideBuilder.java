@@ -43,7 +43,7 @@ public final class ContinentGuideBuilder {
 	/** Card v2 4b wetlands: share of land, erosion target, rules (blocks from the coast, from a river, guide-elevation
 	 *  percentile), and the edge half-width in noise units (the guide grid and its bilinear read make the edge about one cell). */
 	public static final boolean WETLANDS = !"false".equals(System.getProperty("terr2.wetlands"));
-	public static final double WET_SHARE = 0.02, WET_ERO = 0.62, WET_COAST = 1000, WET_RIVER = 1500, WET_GEL_PCT = 45, WET_EDGE = 0.01, WET_GUIDE_MAX = 0.40;
+	public static final double WET_SHARE = 0.02, WET_ERO = 0.62, WET_COAST = 1000, WET_RIVER = 1500, WET_GEL_PCT = 45, WET_EDGE = 0.06, WET_GUIDE_MAX = 0.40;
 	/** Card v2 landmark range (user 11-24 "some snowy mountains as landmarks"): at one end of the island, away from the peninsula
 	 *  and the bay; length RANGE_LEN, half width RANGE_HALF (blocks), v1 core erosion, read "further inland" like v1's ranges. */
 	/** Card v2 (user 11-24): the landmark range tops out about y300 (world top 320 unchanged): its core is lifted RANGE_LIFT blocks. */
@@ -529,11 +529,20 @@ public final class ContinentGuideBuilder {
 			int ln = 0;
 			for (int i = 0; i < n; i++) if (land[i]) lowGel[ln++] = gel[i];
 			double gelP = GuideMath.percentile(lowGel, ln, WET_GEL_PCT);
+			// soft footprint (designer 11-25: no straight edges, right angles or even-width bands): the river and coast distances are
+			// cut at a noisy distance, then blurred, warped at two scales and the cut moved by noise; own generator so the other
+			// draws stay put
+			Rng wr = new Rng(seed * 0xD1B54A32D192ED03L + 0x7E7_1A4DL);
+			double[] reachN = g.fbm(wr, 1800, 3), cutN = g.fbm(wr, 700, 3);
 			double[] cand = new double[n];
-			for (int i = 0; i < n; i++)
-				cand[i] = land[i] && dc[i] > WET_COAST && mount[i] < 0.05 && lift[i] < 2 && gel[i] < gelP && toRiver[i] * g.c < WET_RIVER ? 1 : 0;
-			cand = g.gaussian(cand, 3);                              // soft footprint (no straight cut along the criteria)
-			double[] wf = g.warp(rng, g.fbm(rng, 1400, 4, 0.55), 350, 1600);
+			for (int i = 0; i < n; i++) {
+				double k = 0.65 + 1.4 * reachN[i];                 // the river reach varies 0.25..1 x WET_RIVER (card: <= 1.5 km)
+				cand[i] = land[i] && dc[i] > WET_COAST * (1 + Math.max(0, reachN[i])) && mount[i] < 0.05 && lift[i] < 2 && gel[i] < gelP
+						&& toRiver[i] * g.c < WET_RIVER * clamp(k, 0.25, 1.0) ? 1 : 0;
+			}
+			cand = g.warp(wr, g.warp(wr, g.gaussian(cand, 4), 260, 1400), 110, 450);
+			for (int i = 0; i < n; i++) cand[i] = clamp(cand[i] + 0.18 * cutN[i], 0, 1);
+			double[] wf = g.warp(wr, g.warp(rng, g.fbm(rng, 1400, 4, 0.55), 350, 1600), 300, 900);   // second warp: no lattice blobs
 			double[] score = new double[n];
 			int cn = 0;
 			for (int i = 0; i < n; i++) if (cand[i] > 0.5) score[cn++] = wf[i];
@@ -542,7 +551,7 @@ public final class ContinentGuideBuilder {
 				double share = Math.min(1.0, WET_SHARE * ln / cn);
 				double thr = GuideMath.percentile(score, cn, 100 * (1 - share));
 				for (int i = 0; i < n; i++) {
-					double wet = smoothstep(thr - WET_EDGE, thr + WET_EDGE, wf[i]) * smoothstep(0.4, 0.6, cand[i]);
+					double wet = smoothstep(thr - WET_EDGE, thr + WET_EDGE, wf[i]) * smoothstep(0.25, 0.75, cand[i]);   // wide: the biome cut reads a smooth field
 					if (wet > 0) ero[i] = (float) (ero[i] + (WET_ERO - ero[i]) * wet);
 				}
 			}

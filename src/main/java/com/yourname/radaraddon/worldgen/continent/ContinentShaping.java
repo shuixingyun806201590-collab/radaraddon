@@ -19,10 +19,9 @@ public final class ContinentShaping {
 	 *  temperature band &gt; 1 (&gt;= -0.15), humidity band &lt; 4, weirdness slice max &gt;= 0, called for the erosion band 0.45..0.55):
 	 *  there the temperature is pushed into band 1, so vanilla keeps its middle / windswept-hills choice. Margins: erosion
 	 *  0.44..0.56, weirdness &gt;= -0.02, temperature &lt;= -0.17. */
-	/** Option G: erosion cap off the landmark range (guide erosion &gt;= RANGE_GUIDE_ERO); wetlands (guide erosion above WET_FROM)
-	 *  follow the guide, with WET_KEEP of the vanilla value once at WET_FULL. */
-	public static final double BAND_LO = 0.44, BAND_HI = 0.56;
-	public static final double ERO_CAP = 0.44, RANGE_GUIDE_ERO = 0.2, WET_FROM = 0.40, WET_FULL = 0.60, WET_KEEP = 0.04;
+	/** Option G: terrain erosion cap off the landmark range (guide erosion &gt;= RANGE_GUIDE_ERO), wetlands included (round 3). */
+	public static final double BAND_LO = 0.44, BAND_HI = 0.56, WET_CUT = 0.5;
+	public static final double ERO_CAP = 0.44, RANGE_GUIDE_ERO = 0.2;
 	/** Card v2: erosion in the zone not below this, except where the guide itself is lower (the landmark range): erosion bands
 	 *  0..1, below -0.375, carry peaks and snowy slopes. */
 	public static final double ERO_FLOOR = -0.2;
@@ -86,23 +85,28 @@ public final class ContinentShaping {
 		// option G (designer 11-24): vanilla gives windswept biomes in the erosion band 0.45..0.55 whatever the temperature or the
 		// weirdness sign, so off the landmark range erosion stays below it (cap), except in the guide's wetlands (target ~0.62,
 		// erosion follows the guide with little noise, so the band is only the wetland's thin edge)
-		if (ge >= RANGE_GUIDE_ERO) {
-			double capped = Math.min(t, ERO_CAP);
-			double wet = ge + WET_KEEP * v * smoothstep(ERO_CAP, WET_FULL, ge);
-			t = capped + (wet - capped) * smoothstep(WET_FROM, ERO_CAP + 0.02, ge);
-		}
+		// round 3 (designer 11-25): off the landmark range the terrain erosion stays below vanilla's windswept band everywhere, the
+		// wetlands included (a terrain erosion crossing 0.45..0.55 raised a rim round each wetland); the swamp comes from the
+		// biome-only erosion below
+		if (ge >= RANGE_GUIDE_ERO) t = Math.min(t, ERO_CAP);
 		return v + (t - v) * w;
 	}
 
 	/**
-	 * Biome-only erosion (router erosion slot, designer 11-25): {@code v} is the terrain erosion; off the landmark range a value in
-	 * vanilla's windswept band 0.45..0.55 is pushed to its nearer side (wetland edge: 0.56 swamp side, otherwise 0.44), so no thin
-	 * windswept (gravel / stone) ring is left. Heights never read this slot; the aquifer only compares it with -0.225, untouched here.
+	 * Biome-only erosion (router erosion slot, designer 11-25): {@code v} is the terrain erosion. Off the landmark range the
+	 * guide's wetlands (guide erosion &gt;= WET_CUT, a smooth warped field) read the swamp band, everything else stays below
+	 * vanilla's windswept band 0.45..0.55, so no windswept (gravel / stone) ring is left. Heights never read this slot; the aquifer only compares it with -0.225, untouched here.
 	 */
 	public static double biomeErosion(double v, double d, double x, double z, ContinentGuide g) {
-		if (g == null || weight(d) <= 0 || v <= BAND_LO || v >= BAND_HI) return v;
-		if (g.erosion(x, z) < RANGE_GUIDE_ERO) return v;
-		return v < 0.5 ? BAND_LO : BAND_HI;
+		if (g == null) return v;
+		double w = weight(d);
+		if (w <= 0) return v;
+		double ge = g.erosion(x, z);
+		if (ge < RANGE_GUIDE_ERO) return v;                                         // the landmark range: as the terrain
+		double cut = ge + 0.09 * vnoise(x / 170, z / 170, 23) + 0.05 * vnoise(x / 70, z / 70, 29);   // ragged edge, not the grid's contour
+		double t = cut >= WET_CUT ? Math.max(BAND_HI, ge) : Math.min(v, BAND_LO);    // wetland: swamp band; elsewhere below windswept
+		double e = v + (t - v) * w;
+		return e > BAND_LO && e < BAND_HI ? (e < 0.5 ? BAND_LO : BAND_HI) : e;
 	}
 
 	/**
