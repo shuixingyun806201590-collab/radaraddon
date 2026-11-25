@@ -46,7 +46,7 @@ public final class DhGroundMeshAfterPack {
 	static long frames, shadowSkips, copies;
 	private static int fbo, colourTex, depthRb, sceneCopy, picCopy, w, h, sceneW, sceneH, picW, picH;
 	private static int uFogSky;
-	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed;
+	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog;
 	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
 	private static boolean primed;
 	static long primes;
@@ -281,17 +281,19 @@ public final class DhGroundMeshAfterPack {
 			// (0.1.6.9, bench D 11-25, BSL 8.4.02.2 against the pack's own terrain at the border: at noon the mesh matched (0.975 /
 			// 0.974); at dusk its saturation was 0.456 of the pack's, at midnight and in rain its brightness 0.80, in rain its
 			// saturation 1.23. Brought to the pack's by how much of each the frame has: the sunset's glow, the night, the rain)
-			float toneB = 1f, toneS = 1f;
+			float toneB = 1f, toneS = 1f, packFog = 0f;
 			net.minecraft.client.multiplayer.ClientLevel lv = Minecraft.getInstance().level;
 			if (lv != null && DhGroundConfig.meshShaderWeatherTone()) {
 				float pt = Minecraft.getInstance().getFrameTime(), rain = lv.getRainLevel(pt);
 				double sunY = Math.cos(2 * Math.PI * lv.getTimeOfDay(pt));
 				float night = (float) Math.max(0, Math.min(1, (-sunY - 0.05) / 0.25));
 				toneB = 1f + 0.256f * Math.max(night, rain);
+				packFog = Math.max(0.85f * Math.max(0f, Math.min(1f, DhGroundMesh.SUNSET_GLOW)), Math.max(0.5f * rain, 0.3f * night));
 				// (bench B 11-25, the same build in a game: with the saturation raised in the sunset's glow the far band came out a
 				// bright yellow against the pack's orange haze: a hue apart, not too little colour; the dusk left as it was)
 				toneS = 1f - 0.188f * rain;
 			}
+			GL20.glUniform1f(uPackFog, mode == 2 ? packFog : 0f);
 			GL20.glUniform4f(uTint, (float) DhGroundConfig.meshShaderBrightness() * toneB, (float) DhGroundConfig.meshShaderSaturation() * toneS, (float) DhGroundConfig.meshShaderContrast(), (float) DhGroundConfig.meshShaderWarmth());
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 			if (dh > 0 && dhCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, dhCompare);
@@ -712,7 +714,7 @@ public final class DhGroundMeshAfterPack {
 			in vec2 uv;
 			out vec4 o;
 			uniform sampler2D Mesh; uniform sampler2D Scene; uniform sampler2D Dh; uniform sampler2D Pic; uniform sampler2D FogSky;
-			uniform int HasDh; uniform int Primed; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint;
+			uniform int HasDh; uniform int Primed; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint; uniform float PackFog;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 			void main() {
 			    vec4 m = texture(Mesh, uv);
@@ -744,6 +746,12 @@ public final class DhGroundMeshAfterPack {
 			        float cloud = (1.0 - smoothstep(mix(0.08, 0.18, over), mix(0.24, 0.40, over), sat))
 			            * smoothstep(0.08, 0.22, length(pic - base)) * smoothstep(0.03, 0.12, lum(pic) - lum(base));
 			        c = mix(c, pic, cloud);
+			        // (0.1.6.9, user 11-25, BSL at dusk: the pack's own terrain goes into its orange haze by the loaded edge, the
+			        // mesh past it stood out grey-green with a stepped border, far islands black strips on the horizon. The mesh is
+			        // put only where the pack drew its sky: that pixel of the picture is the pack's haze in that direction, so the
+			        // mesh goes into it as the pack's terrain does, more toward the horizon; PackFog by the hour and the weather,
+			        // none at noon, where the border already matched)
+			        c = mix(c, pic, (1.0 - cloud) * PackFog * mix(0.82, 1.0, smoothstep(-0.30, -Dip, elev)));
 			    }
 			    o = vec4(c, 1.0);
 			}
@@ -773,6 +781,7 @@ public final class DhGroundMeshAfterPack {
 			uDip = GL20.glGetUniformLocation(p, "Dip");
 			uSky = GL20.glGetUniformLocation(p, "Sky");
 			uTint = GL20.glGetUniformLocation(p, "Tint");
+			uPackFog = GL20.glGetUniformLocation(p, "PackFog");
 			int was = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
 			vao = GL30.glGenVertexArrays();
 			GL30.glBindVertexArray(was);
