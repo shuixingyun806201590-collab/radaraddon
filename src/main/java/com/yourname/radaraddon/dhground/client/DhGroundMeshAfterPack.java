@@ -49,7 +49,9 @@ public final class DhGroundMeshAfterPack {
 	// Experimental low-frequency correction, not a blur of the final scene.
 	private static int edgeFbo, edgeTex, edgePackTex, edgeW, edgeH, uEdgePass, uEdgeField, uEdgePackField, uEdgeReady;
 	private static boolean edgeBroken;
-	private static int uMeshDepth, uDepthPlanes, uMeshPlanes, uProjScale;
+	private static int uMeshDepth, uDepthPlanes, uMeshPlanes, uProjScale, uDhOpaque, uHasDhOpaque;
+	private static Object packDhCompat;
+	private static String packWaterWay = "geometric fallback (not sampled)";
 	private static float meshNear, meshFar;
 	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog, uEdgeFar, uEdgeReach;
 	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
@@ -132,6 +134,7 @@ public final class DhGroundMeshAfterPack {
 	/** Iris's DH depth texture, or 0 with depthWay saying why not. */
 	private static int dhDepth() {
 		packDhNear = packDhFar = 0f;
+		packDhCompat = null;
 		packDhGuide = "unavailable (no pack DH depth)";
 		if (!net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons")) {
 			depthWay = "scene only (no Distant Horizons)";
@@ -153,6 +156,7 @@ public final class DhGroundMeshAfterPack {
 			if (t instanceof Integer i && i > 0 && GL11.glIsTexture(i)) {
 				depthWay = "scene+DH";
 				packDhPlanes(dh, i);
+				packDhCompat = dh;
 				return i;
 			}
 			depthWay = "scene only (no DH depth texture)";
@@ -161,6 +165,27 @@ public final class DhGroundMeshAfterPack {
 			depthWay = "scene only (Iris has no DH depth here: " + t.getClass().getSimpleName() + ")";
 			return 0;
 		}
+	}
+
+	// Oculus 1.20.1-new exposes the depth copy made immediately before its DH
+	// transparent pass. It is borrowed, not owned by FAR-MESH. A depth change
+	// is evidence of a nearer translucent surface, NOT a water material ID.
+	// Require the separate water framebuffer: without it Oculus does not copy
+	// the opaque depth. Never use the texture from a previous pipeline lookup.
+	private static int dhOpaqueDepth(int fullDepth) {
+		packWaterWay = "geometric fallback (no compatible DH depth pair)";
+		Object compat = packDhCompat;
+		if (compat == null || fullDepth <= 0 || !validPlanes(packDhNear, packDhFar)) return 0;
+		try {
+			if (!Boolean.TRUE.equals(compat.getClass().getMethod("hasRenderingEnabled").invoke(compat))) return 0;
+			Object internal = compat.getClass().getMethod("getInstance").invoke(compat);
+			if (internal == null || internal.getClass().getMethod("getTranslucentFB").invoke(internal) == null) return 0;
+			Object value = compat.getClass().getMethod("getDepthTexNoTranslucent").invoke(compat);
+			if (value instanceof Integer id && id > 0 && id != fullDepth && GL11.glIsTexture(id)) return id;
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+			// Optional API; do not break the base compositor if unavailable.
+		}
+		return 0;
 	}
 
 	// ---- 1. AFTER_WEATHER: the scene's depth kept
@@ -350,6 +375,8 @@ public final class DhGroundMeshAfterPack {
 		frames++;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
 		int dh = 0, dhCompare = GL11.GL_NONE, oldEdgeBinding = -1, oldPackEdgeBinding = -1, oldDepthBinding = -1;
+		int opaque = 0, opaqueCompare = GL11.GL_NONE, oldOpaqueBinding = -1;
+		packWaterWay = "geometric fallback (not sampled)";
 		try {
 			if (!ready()) return;
 			String clouds = DhGroundConfig.meshShaderClouds();
@@ -390,6 +417,8 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1i(uEdgeField, 5);
 			GL20.glUniform1i(uEdgePackField, 6);
 			GL20.glUniform1i(uMeshDepth, 7);
+			GL20.glUniform1i(uDhOpaque, 8);
+			GL20.glUniform1i(uHasDhOpaque, 0);
 			float mn = KEPT_PROJ.m32() / (KEPT_PROJ.m22() - 1f);
 			float mf = KEPT_PROJ.m32() / (KEPT_PROJ.m22() + 1f);
 			// dhDepth() resolved the projection of the actual sampled pack texture.
@@ -440,11 +469,44 @@ public final class DhGroundMeshAfterPack {
 			GL13.glActiveTexture(GL13.GL_TEXTURE0 + 7);
 			oldDepthBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, meshDepthTex);
-			if (mode == 2 && hazeMost > 0f && DhGroundConfig.meshShaderEdgeBlur() > 0.0 && edgeField(main)) {
-				GL20.glUniform1i(uEdgeReady, 1);
+			// Unit 8 borrows the pre-translucent DH depth only while the existing
+			// edge pass is enabled. No new framebuffer, texture allocation or copy.
+			GL13.glActiveTexture(GL13.GL_TEXTURE0 + 8);
+			oldOpaqueBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopy);
+			if (mode == 2 && hazeMost > 0f && DhGroundConfig.meshShaderEdgeBlur() > 0.0) {
+				int candidate = dhOpaqueDepth(dh);
+				if (candidate > 0) {
+					GL13.glActiveTexture(GL13.GL_TEXTURE2);
+					int dw = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
+					int dhh = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
+					GL13.glActiveTexture(GL13.GL_TEXTURE0 + 8);
+					GL11.glBindTexture(GL11.GL_TEXTURE_2D, candidate);
+					int ow = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
+					int oh = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
+					if (dw == ow && dhh == oh && dw == main.width && dhh == main.height && dw > 0 && dhh > 0) {
+						opaque = candidate;
+						opaqueCompare = GL11.glGetTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE);
+						if (opaqueCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
+						GL20.glUniform1i(uHasDhOpaque, 1);
+						packWaterWay = "DH dual-depth candidate (scene geometric; not material ID)";
+					} else {
+						GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopy);
+						packWaterWay = "geometric fallback (DH depth size mismatch)";
+					}
+				}
+				if (edgeField(main)) GL20.glUniform1i(uEdgeReady, 1);
 			}
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 		} finally {
+			if (oldOpaqueBinding >= 0) {
+				GL13.glActiveTexture(GL13.GL_TEXTURE0 + 8);
+				if (opaque > 0 && opaqueCompare != GL11.GL_NONE) {
+					GL11.glBindTexture(GL11.GL_TEXTURE_2D, opaque);
+					GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, opaqueCompare);
+				}
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldOpaqueBinding);
+			}
 			if (oldDepthBinding >= 0) {
 				GL13.glActiveTexture(GL13.GL_TEXTURE0 + 7);
 				GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldDepthBinding);
@@ -890,6 +952,7 @@ public final class DhGroundMeshAfterPack {
 			out vec4 o; out vec4 oPack;
 			uniform sampler2D Mesh; uniform sampler2D Scene; uniform sampler2D Dh; uniform sampler2D Pic; uniform sampler2D FogSky;
 			uniform sampler2D EdgeField; uniform sampler2D EdgePackField; uniform sampler2D MeshDepth;
+			uniform sampler2D DhOpaque; uniform int HasDhOpaque;
 			uniform vec4 DepthPlanes; uniform vec2 MeshPlanes; uniform vec2 ProjScale;
 			uniform int HasDh; uniform int Primed; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint; uniform vec4 PackFog; uniform float EdgeFar; uniform float EdgeReach;
 			uniform int EdgePass; uniform int EdgeReady;
@@ -911,11 +974,6 @@ public final class DhGroundMeshAfterPack {
 			bool meshWater(vec2 p) {
 			    float tag = texture(Mesh, p).a;
 			    return tag > 0.60 && tag < 0.90;
-			}
-			// Field search accepts mesh water only; opaque mesh land is protected.
-			int waterPairOwner(vec2 p) {
-			    int kind = owner(p);
-			    return kind == 1 && !meshWater(p) ? 0 : kind;
 			}
 			float elevation(vec2 p) {
 			    vec4 q = Inv * vec4(p * 2.0 - 1.0, 1.0, 1.0);
@@ -986,6 +1044,30 @@ public final class DhGroundMeshAfterPack {
 			    float tolerance = clamp(z * 0.003, 4.0, 18.0);
 			    return 1.0 - smoothstep(tolerance, tolerance * 2.0, h);
 			}
+			// A DH-only pixel has no vanilla scene depth. Both DH depths use the
+			// same projection and dimensions, validated on the Java side.
+			// An opaque sample, invalid/reversed depth or sub-precision delta
+			// cannot serve as a water reference when the pair is available.
+			bool packWaterCandidate(vec2 p) {
+			    if (HasDhOpaque == 0 || texture(Scene, p).r < 0.99999) return true;
+			    ivec2 sz = textureSize(Dh, 0);
+			    ivec2 at = clamp(ivec2(p * vec2(sz)), ivec2(0), sz - ivec2(1));
+			    float front = texelFetch(Dh, at, 0).r;
+			    float back = texelFetch(DhOpaque, at, 0).r;
+			    if (!(front >= 0.0 && front < 0.99999 && back <= 1.0 && back - front > 0.0000002)) return false;
+			    float z = axialDepth(front, DepthPlanes.zw);
+			    if (z <= 0.0 || seaConfidence(p, z) <= 0.0) return false;
+			    if (back == 1.0) return true;
+			    float zb = axialDepth(back, DepthPlanes.zw);
+			    return zb > z + max(0.5, z * 0.001);
+			}
+			// Apply the same filter to anchor, ring search, refinement and mean.
+			int waterPairOwner(vec2 p) {
+			    int kind = owner(p);
+			    if (kind == 1 && !meshWater(p)) return 0;
+			    if (kind == 2 && !packWaterCandidate(p)) return 0;
+			    return kind;
+			}
 			// Test local relief in world height, not raw screen depth: even flat
 			// sea has a steep depth gradient near the horizon. Only same-owner
 			// samples participate, so the owner transition itself is not a cliff.
@@ -1037,7 +1119,7 @@ public final class DhGroundMeshAfterPack {
 			    }
 			    return sum / count;
 			}
-			// V4a: water-only, single-direction calibration. The two existing MRT
+			// V4b: water-only, single-direction calibration; DH dual-depth candidate. The two existing MRT
 			// targets carry premultiplied water means; no additional target or pass.
 			// Keep both sides of the field populated for interpolation across the seam,
 			// but never write a corrected colour to the pack's original pixels.
@@ -1151,6 +1233,8 @@ public final class DhGroundMeshAfterPack {
 			uEdgeField = GL20.glGetUniformLocation(p, "EdgeField");
 			uEdgePackField = GL20.glGetUniformLocation(p, "EdgePackField");
 			uMeshDepth = GL20.glGetUniformLocation(p, "MeshDepth");
+			uDhOpaque = GL20.glGetUniformLocation(p, "DhOpaque");
+			uHasDhOpaque = GL20.glGetUniformLocation(p, "HasDhOpaque");
 			uDepthPlanes = GL20.glGetUniformLocation(p, "DepthPlanes");
 			uMeshPlanes = GL20.glGetUniformLocation(p, "MeshPlanes");
 			uProjScale = GL20.glGetUniformLocation(p, "ProjScale");
@@ -1177,6 +1261,6 @@ public final class DhGroundMeshAfterPack {
 	/** For /radar_farmesh status. */
 	static String status() {
 		return String.format(Locale.ROOT, "; with the shader pack: after its composite (clouds %s, depth %s, %s, light: %s), %d frames, %d depth copies, %d shadow-pass skips, %d releases%s%s",
-				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar + "], V4a mesh-water tag / pack geometric reference / one-way", lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
+				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar +  "], V4b mesh-water tag / " + packWaterWay + " / one-way", lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
 	}
 }
