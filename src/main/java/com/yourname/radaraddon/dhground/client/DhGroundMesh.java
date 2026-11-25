@@ -361,6 +361,8 @@ public final class DhGroundMesh {
 	private static long coloured, colourNanos, colourMost, commits, commitNanos, commitMost;
 	/** A tier's two textures made this frame already (each some MB; at most one tier's a frame). */
 	private static boolean texturesMade;
+	/** WATER-0 diagnostics (/radar_farmesh waterdiag; 0 off, not kept). */
+	static volatile int waterDiag;
 
 	/** The server's answer (client thread): its colours handed to the colour threads. */
 	static void accept(DhGroundTile[] tiles) {
@@ -1062,6 +1064,7 @@ public final class DhGroundMesh {
 		if (sh != null) {
 			float[] wl = DhGroundWaterLight.now(Minecraft.getInstance(), Minecraft.getInstance().getFrameTime());
 			sh.safeGetUniform("FarWaterLight").set(wl[0], wl[1], wl[2]);
+			sh.safeGetUniform("FarWaterDiag").set((float) waterDiag);
 		}
 		// (what the frame has spent already, its tick (the rings) above all, comes off the budget; a quarter of it at least)
 		long budget = Math.max(UPLOAD_BUDGET / 4, UPLOAD_BUDGET - DhGroundFrameClock.spent());
@@ -1407,6 +1410,12 @@ public final class DhGroundMesh {
 			}).then(Commands.argument("spacing", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 4096)).executes(c -> {
 				String r = DhGroundDhProbe.start(com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "spacing"));
 				c.getSource().sendSuccess(() -> Component.literal("[DhGround] " + r), false);
+				return 1;
+			})))
+			// (WATER-0: where the mesh's water shows; 0 off, see far_mesh.fsh FarWaterDiag)
+			.then(Commands.literal("waterdiag").then(Commands.argument("mode", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 4)).executes(c -> {
+				waterDiag = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "mode");
+				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH waterdiag " + waterDiag + " (0 off; 1 the mesh's water magenta; 2 the mesh's water left out; 3 the mesh's water black; 4 the mesh's sea bed cyan)"), false);
 				return 1;
 			})))
 			.then(Commands.literal("resetstats").executes(c -> {
