@@ -1262,6 +1262,7 @@ public final class DhGroundMeshAfterPack {
 			        vec2 dir = k == 0 ? vec2(1,0) : k == 1 ? vec2(-1,0) : k == 2 ? vec2(0,1) : vec2(0,-1);
 			        vec2 at = p + dir * px;
 			        int kind = owner(at);
+			        if (V4Seam != 0 && (kind == 0 || (kind == 1 && !meshWater(at)))) return 0.0;
 			        if (kind != 2) continue;
 			        if ((texture(Scene, at).r < 0.99999) != scene || !dualWaterCandidate(at)) return 0.0;
 			        float zd = terrainDepth(at, 2);
@@ -1524,7 +1525,8 @@ public final class DhGroundMeshAfterPack {
 			    vec3 mm, bb; float w, share;
 			    sampleEdge(p, c, kind, mm, bb, w, share);
 			    if (V4Debug == 3) return kind == 1 ? vec3(w) : vec3(w * share * packWriteConfidence(p), 0.0, 0.0);
-			    vec3 delta = harmonizeWater(p, c, kind) - c;
+			    bool packBand = kind != 2 || (V4Hybrid != 0 && texture(EdgePackField, p).a - texture(EdgeField, p).a > 0.0001);
+			    vec3 delta = packBand ? harmonizeWater(p, c, kind) - c : vec3(0.0);
 			    if (V4Debug == 10) {
 			        float dy = lum(delta);
 			        return vec3(clamp(-dy * 12.0, 0.0, 1.0), clamp(dy * 12.0, 0.0, 1.0), 0.0);
