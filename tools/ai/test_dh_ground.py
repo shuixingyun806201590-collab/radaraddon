@@ -136,6 +136,36 @@ public class Probe {
   short[] h=new short[DhGroundTile.LATTICE*DhGroundTile.LATTICE]; for(int i=-1;i<=n;i++) for(int j=-1;j<=n;j++) h[DhGroundTile.at(i,j)]=(short)hSplit(DhGroundTile.middle(0,tx,i),DhGroundTile.middle(0,tz,j));
   short[] c=new short[DhGroundTile.CORNERS*DhGroundTile.CORNERS]; for(int i=-1;i<=n+1;i++) for(int j=-1;j<=n+1;j++) c[(i+1)*DhGroundTile.CORNERS+j+1]=(short)hSplit(tx*size+i*cell,tz*size+j*cell);
   DhGroundTile t=new DhGroundTile(0,tx,tz,(short)63,(short)-64,h,new short[n*n],null,null,null,c); return t.withFine(edges? DhGroundFine.make(Probe::hSplit,t,1.0,true,true) : DhGroundFine.make(Probe::hSplit,t,2.0,true)); }
+ // Exact, independent cases rather than depending on random tiles containing
+ // a suitable split. Use both signs around the reserved -128 escape code.
+ static boolean fineExact(){
+  int n=DhGroundFine.N, f=DhGroundFine.F;
+  boolean[] neighbour=new boolean[f*f];
+  neighbour[f]=true; // cell (0,-1), south of edgeX(0,0)
+  neighbour[1]=true; // cell (-1,0), west of edgeZ(0,0)
+  DhGroundFine borders=new DhGroundFine(neighbour,DhGroundFine.filled(n*(n+1)),DhGroundFine.filled((n+1)*n),DhGroundFine.filled(n*n*4));
+  if(!borders.hasEdgeX(0,0)||!borders.hasEdgeZ(0,0)||borders.hasEdgeX(1,1)||borders.hasEdgeZ(1,1)) return false;
+  boolean[] flags=new boolean[f*f]; flags[f+1]=true;
+  short[] ex=DhGroundFine.filled(n*(n+1)), ez=DhGroundFine.filled((n+1)*n), sub=DhGroundFine.filled(n*n*4);
+  DhGroundTile t=cornerTile(0,0,0,true);
+  ex[DhGroundFine.edgeXAt(0,0)]=(short)(DhGroundFine.guessEdgeX(t,0,0)-129);
+  ex[DhGroundFine.edgeXAt(0,1)]=(short)(DhGroundFine.guessEdgeX(t,0,1)+129);
+  ez[DhGroundFine.edgeZAt(0,0)]=(short)DhGroundFine.guessEdgeZ(t,0,0);
+  // The other required edge is deliberately NONE.
+  int[] deltas={-128,-127,127,128};
+  for(int k=0;k<4;k++) sub[DhGroundFine.subAt(0,0,k)]=(short)(DhGroundFine.guessSub(t,0,0,k)+deltas[k]);
+  t=t.withFine(new DhGroundFine(flags,ex,ez,sub));
+  try{
+   java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+   DhGroundFine.write(new java.io.DataOutputStream(bytes),t);
+   // 4 edge samples + 4 sub samples: escaped 5 times, one-byte 3 times.
+   if(bytes.size()!=(f*f+7)/8+18) return false;
+   java.io.ByteArrayInputStream input=new java.io.ByteArrayInputStream(bytes.toByteArray());
+   DhGroundFine back=DhGroundFine.read(new java.io.DataInputStream(input),t);
+   return input.available()==0 && Arrays.equals(back.split,flags) && Arrays.equals(back.edgeX,ex)
+     && Arrays.equals(back.edgeZ,ez) && Arrays.equals(back.sub,sub);
+  }catch(Exception e){return false;}
+ }
  static void fineTest(){
   int n=DhGroundTile.N, bad=0, edgeBad=0, flagBad=0, had=0; Random r=new Random(23); long bytes=0;
   for(int q=0;q<200;q++){ int tx=r.nextInt(300)-150, tz=r.nextInt(300)-150; DhGroundTile t=fineTile(tx,tz), e=fineTile(tx+1,tz);
@@ -182,7 +212,7 @@ public class Probe {
   // the level: busy 90% -> 0 at once; calm 9 s still 0, the 10th 2; 70% -> 1
   int[] lv={2,0}; lv=DhGroundSplit.nextLevel(lv[0],lv[1],0.9,20); int down=lv[0]; for(int s2=0;s2<9;s2++) lv=DhGroundSplit.nextLevel(lv[0],lv[1],0.3,20); int at9=lv[0]; lv=DhGroundSplit.nextLevel(lv[0],lv[1],0.3,20); int at10=lv[0];
   int mid=DhGroundSplit.nextLevel(2,0,0.7,20)[0], tick=DhGroundSplit.nextLevel(2,0,0.3,50)[0];
-  System.out.println("FINE roundTrip="+bad+" flags="+flagBad+" edge="+edgeBad+" shared="+(had>50)+" bytes="+(bytes/200)+" level="+down+","+at9+","+at10+","+mid+","+tick+" edgeRule="+edgeRuleBad+" edgeSome="+(edgeSplit>edgeCells/10&&edgeSplit<edgeCells*9/10)+" cache="+cacheBad+" insideShore="+inside+" needMissing="+needMissing+" cornerWet="+cornerWet+" ringOracle="+ringOracle);
+  System.out.println("FINE roundTrip="+bad+" flags="+flagBad+" edge="+edgeBad+" shared="+(had>50)+" bytes="+(bytes/200)+" level="+down+","+at9+","+at10+","+mid+","+tick+" edgeRule="+edgeRuleBad+" edgeSome="+(edgeSplit>edgeCells/10&&edgeSplit<edgeCells*9/10)+" cache="+cacheBad+" insideShore="+inside+" needMissing="+needMissing+" cornerWet="+cornerWet+" ringOracle="+ringOracle+" exact="+fineExact());
  }
  static int run(int seed, int CS, int ASKS){
    Random rnd=new Random(seed); int top=5; double[] rad=DhGroundRings.radii(top+1,0,48);
@@ -762,7 +792,7 @@ def verdicts(out, only=None):
         "ONETIER": lambda: f("ONETIER", "missing") == "0",
         "TRUTHCACHE": lambda: f("TRUTHCACHE", "g") == "true,true,false" and f("TRUTHCACHE", "mixed") == "true,true,true" and f("TRUTHCACHE", "none") == "false" and f("TRUTHCACHE", "went") == "511"
         and f("TRUTHCACHE", "near") == "true" and f("TRUTHCACHE", "far") == "true" and f("TRUTHCACHE", "push") == "8,0,8" and f("TRUTHCACHE", "merged") == "10" and f("TRUTHCACHE", "restart") == "true",
-        "FINE": lambda: f("FINE", "roundTrip") == "0" and f("FINE", "flags") == "0" and f("FINE", "edge") == "0" and f("FINE", "shared") == "true" and f("FINE", "level") == "0,0,2,1,0" and f("FINE", "edgeRule") == "0" and f("FINE", "edgeSome") == "true" and f("FINE", "cache") == "0" and f("FINE", "needMissing") == "0" and f("FINE", "insideShore") == "true" and f("FINE", "cornerWet") == "true" and f("FINE", "ringOracle") == "true",
+        "FINE": lambda: f("FINE", "roundTrip") == "0" and f("FINE", "flags") == "0" and f("FINE", "edge") == "0" and f("FINE", "shared") == "true" and f("FINE", "level") == "0,0,2,1,0" and f("FINE", "edgeRule") == "0" and f("FINE", "edgeSome") == "true" and f("FINE", "cache") == "0" and f("FINE", "needMissing") == "0" and f("FINE", "insideShore") == "true" and f("FINE", "cornerWet") == "true" and f("FINE", "ringOracle") == "true" and f("FINE", "exact") == "true",
         "SPLIT": lambda: f("SPLIT", "badArea") == "0" and f("SPLIT", "neg") == "0" and f("SPLIT", "inner") == "0" and f("SPLIT", "differ") == "0" and f("SPLIT", "ringDiffer") == "0" and f("SPLIT", "selfMask") == "15" and f("SPLIT", "midShare") == "true" and f("SPLIT", "templates") == "33",
         "TRUTHDISK": lambda: f("TRUTHDISK", "first") == "true" and f("TRUTHDISK", "early") == "false" and f("TRUTHDISK", "back") == "70/62/1,50/none/4,33/none/0,-40/-41/2" and f("TRUTHDISK", "off") == "true" and f("TRUTHDISK", "lazy") == "true" and f("TRUTHDISK", "other") == "true" and f("TRUTHDISK", "tmp") == "0",
         "DISKCACHE": lambda: f("DISKCACHE", "miss") == "true" and f("DISKCACHE", "same") == "true" and f("DISKCACHE", "other") == "true" and f("DISKCACHE", "bad") == "true" and f("DISKCACHE", "trimmed") == "true" and f("DISKCACHE", "clean") == "true" and f("DISKCACHE", "gone") == "true",
