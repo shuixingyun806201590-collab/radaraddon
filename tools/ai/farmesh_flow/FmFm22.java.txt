@@ -495,13 +495,21 @@ public final class FmFm22 {
 				if (full != seed) {
 					differ++;
 					most = Math.max(most, Math.abs(full - seed));
+					// (which is right: the full chunk's ground there)
+					ServerLevel lv = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer().overworld();
+					int real = groundTop(lv.getChunkSource().getChunk(p[0] >> 4, p[1] >> 4, ChunkStatus.FULL, true), p[0], p[1], lv);
+					if (Math.abs(seed - real) < Math.abs(full - real)) seededCloser++;
+					else if (Math.abs(seed - real) > Math.abs(full - real)) fullCloser++;
+					say(String.format(Locale.ROOT, "FMB FM22 seeded %s column %d %d: full %d seeded %d (seed %d) real %d", kind, p[0], p[1], full, seed, (p[2] + p[3]) / 2, real));
 				}
 			}
 		}
+		say(String.format(Locale.ROOT, "FMB FM22 seeded so far: nearer the full chunks' ground seeded %d, full %d", seededCloser, fullCloser));
 		say(String.format(Locale.ROOT, "FMB FM22 seeded %s: %d columns, differing %d (%.3f%%), most %d blocks; full %.1f us, seeded %.1f us a column", kind, n, differ, 100.0 * differ / Math.max(1, n), most, nf / 1e3 / Math.max(1, n), ns / 1e3 / Math.max(1, n)));
 	}
 
 	static int readSame, readOff, readOffSaid;
+	static long seededCloser, fullCloser;
 	static long fineTiles, fineCells, fineBytes, fineBad;
 	static final List<Double> fullDiff = new ArrayList<>();
 	static long fullCols, fullLandFlip;
