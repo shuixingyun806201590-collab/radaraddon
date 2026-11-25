@@ -354,13 +354,30 @@ public final class ContinentGuideBuilder {
 				double dck = ix >= 0 && iz >= 0 && ix < g.nx && iz < g.nz ? dc[iz * g.nx + ix] : -1e4;
 				onLand[k] = smoothstep(600, 1800, dck);                     // the crest fades out before the coast
 			}
-			double n1lo = 1e9, n1hi = -1e9;                                     // normalized over the part on land
-			for (int k = 0; k < nc; k++) if (onLand[k] > 0.5) { n1lo = Math.min(n1lo, n1[k]); n1hi = Math.max(n1hi, n1[k]); }
-			if (n1hi <= n1lo) { n1lo = -1; n1hi = 1; }
+			// peaks by construction (designer 11-25): 3-5 peak sites along the high, on-land part of the crest, random spacing and
+			// height, saddles between them; a light 1D noise on top
+			int lo = -1, hi = -1;
+			for (int k = 0; k < nc; k++) {
+				double t = (double) k / (nc - 1);
+				if (onLand[k] * smoothstep(0, 0.28, Math.min(t, 1 - t)) > 0.85) { if (lo < 0) lo = k; hi = k; }
+			}
+			if (lo < 0) { lo = nc / 4; hi = nc * 3 / 4; }
+			int npk = rng.nextInt(3, 6);
+			double[] pkAt = new double[npk], pkH = new double[npk];
+			{
+				double span = hi - lo, gap = span / npk;
+				for (int q = 0; q < npk; q++) {
+					pkAt[q] = lo + gap * (q + 0.5) + rng.uniform(-0.25, 0.25) * gap;   // spacing random, never closer than half a gap
+					pkH[q] = rng.uniform(0.85, 1.0);
+				}
+			}
+			double pkSigma = Math.max(2.0, (hi - lo) / (double) npk * 0.28);
 			for (int k = 0; k < nc; k++) {
 				double t = (double) k / (nc - 1);
 				double env = smoothstep(0, 0.28, Math.min(t, 1 - t)) * onLand[k];   // ends (and any part near the coast) lower and narrower
-				crH[k] = env * (0.30 + 0.70 * clamp((n1[k] - n1lo) / Math.max(1e-6, n1hi - n1lo), 0, 1));   // normalized: every range has full peaks and real dips            // peaks and saddles along the crest
+				double bump = 0;
+				for (int q = 0; q < npk; q++) bump = Math.max(bump, pkH[q] * StrictMath.exp(-sq((k - pkAt[q]) / pkSigma)));
+				crH[k] = env * clamp(0.32 + 0.68 * bump + 0.06 * n1[k], 0.2, 1.0);   // peaks and saddles by construction            // peaks and saddles along the crest
 				crW[k] = half * (0.9 + 0.85 * env) * (0.85 + 0.35 * n2[k]);      // width varies along the crest
 			}
 			List<double[]> spurs = new ArrayList<>();                          // {x0, z0, x1, z1, height, width}

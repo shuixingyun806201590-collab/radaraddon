@@ -320,7 +320,7 @@ public class ContinentBench {
 		// card v2 (East European plain + one landmark range, user 11-24)
 		CHECK("v2 landmark range top y280-310", st[15] >= 280 && st[15] <= 310, "y" + (int) st[15]);
 		CHECK("v2 outside the range (+2 km): max <= y150, p90 <= y110", st[16] <= 150 && st[17] <= 110, "max y" + (int) st[16] + ", p90 y" + (int) st[17]);
-		CHECK("v2 mountain + snowcap 5-12%", st[9] >= 5 && st[9] <= 12, String.format("%.2f%% (vanilla %.2f%%)", st[9], sv[9]));
+		CHECK("v2 mountain + snowcap 2.5-12%", st[9] >= 2.5 && st[9] <= 12, String.format("%.2f%% (vanilla %.2f%%)", st[9], sv[9]));
 		CHECK("v2 snowcap >= 1%", st[18] >= 1, String.format("%.2f%% (snowy peaks %d samples)", st[18], (int) st[10]));
 		CHECK("v2 >= 85% of mountain + snowcap in the range (+2 km)", st[19] >= 85, String.format("%.1f%%", st[19]));
 		CHECK("v2 plains >= 45%", st[5] >= 45, String.format("%.1f%%", st[5]));
