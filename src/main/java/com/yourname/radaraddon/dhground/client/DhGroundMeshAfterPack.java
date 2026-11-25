@@ -1431,7 +1431,10 @@ public final class DhGroundMeshAfterPack {
 			        if (V4Seam != 0) budget = min(budget, 0.012 / max(lum(b - m), 0.00001));
 			        share = budget * packWriteConfidence(pb) * (1.0 - smoothstep(2.0, 14.0, seamPixels));
 			    }
-			    float packAlpha = weight * (1.0 + share);
+			    // V4e uses the spare alpha ratio for a padded spatial search hint,
+			    // not a reverse-write share. The full-res owner test is authoritative.
+			    float nearHint = 0.5 * (1.0 - smoothstep(18.0, 28.0, seamPixels));
+			    float packAlpha = weight * (1.0 + (V5Reconstruct != 0 ? nearHint : share));
 			    o = vec4(m * weight, weight);
 			    oPack = vec4(b * packAlpha, packAlpha);
 			}
@@ -1460,7 +1463,7 @@ public final class DhGroundMeshAfterPack {
 			        }
 			        float kWeight = bilinear * a * similar;
 			        mm += mc * kWeight; bb += bc * kWeight; w += kWeight;
-			        share += clamp(b.a / m.a - 1.0, 0.0, 0.30) * kWeight;
+			        if (V5Reconstruct == 0) share += clamp(b.a / m.a - 1.0, 0.0, 0.30) * kWeight;
 			    }
 			    if (w > 0.00001) { mm /= w; bb /= w; share /= w; }
 			}
@@ -1539,8 +1542,8 @@ public final class DhGroundMeshAfterPack {
 			    float h = surfaceHeight(at, z);
 			    vec3 sum = center * 2.0;
 			    float total = 2.0;
-			    for (int k = 0; k < 4; k++) {
-			        float t = k == 0 ? -2.0 : k == 1 ? 2.0 : k == 2 ? -4.0 : 4.0;
+			    for (int k = 0; k < 2; k++) {
+			        float t = k == 0 ? -2.5 : 2.5;
 			        vec2 q = at + tangent * px * t;
 			        if (!seamWater(q, kind)) continue;
 			        float zd = terrainDepth(q, kind);
@@ -1560,14 +1563,16 @@ public final class DhGroundMeshAfterPack {
 			bool localSeam(vec2 p, int kind, out float signedDistance, out vec3 m, out vec3 b, out float confidence, out float share) {
 			    signedDistance = kind == 1 ? 18.0 : -18.0;
 			    m = vec3(0.0); b = vec3(0.0); confidence = 0.0; share = 0.0;
-			    if (!seamWater(p, kind)) return false;
 			    if (kind == 2 && V4Hybrid == 0) return false;
 			    vec2 size = vec2(textureSize(Scene, 0));
 			    vec2 px = 1.0 / size;
 			    float reach = min(18.0, EdgeReach * size.y);
 			    if (reach < 1.0) return false;
-			    float hint = texture(EdgeField, p).a;
-			    if (hint <= 0.00001 && !nearOwnerEdge(p, kind, px)) return false;
+			    float hint = texture(EdgePackField, p).a - texture(EdgeField, p).a;
+			    if (hint <= 0.0001 && !nearOwnerEdge(p, kind, px)) return false;
+			    // Only after the cheap spatial gate do material/depth tests.
+			    if (!seamWater(p, kind)) return false;
+			    if (kind == 2 && !dualWaterCandidate(p)) return false;
 			    int wanted = 3-kind;
 			    float best = reach + 1.0;
 			    vec2 bestHit = p;
@@ -1690,7 +1695,7 @@ public final class DhGroundMeshAfterPack {
 			    }
 			    if (kind == 0 || (kind == 1 && !meshWater(p)) || EdgeReady == 0) return vec3(0.06);
 			    vec3 c = kind == 1 ? clamp(meshShown(p, elevation(p)), 0.0, 1.0) : texture(Pic,p).rgb;
-			    if (V5Reconstruct != 0 && (V4Debug == 4 || V4Debug == 10 || V4Debug >= 13)) {
+			    if (V5Reconstruct != 0 && (V4Debug == 4 || V4Debug == 10 || V4Debug == 11 || V4Debug >= 13)) {
 			        float sd, blend;
 			        vec3 result = reconstructWater(p, c, kind, sd, blend);
 			        if (V4Debug == 13) {
@@ -1698,6 +1703,11 @@ public final class DhGroundMeshAfterPack {
 			            return kind == 1 ? vec3(0.0, d, d) : vec3(d, 0.0, d);
 			        }
 			        if (V4Debug == 14) return vec3(blend);
+			        if (V4Debug == 11) {
+			            // Alpha ratio is now a spatial search hint, not a share.
+			            float a = texture(EdgeField,p).a, b = texture(EdgePackField,p).a;
+			            return vec3(clamp(2.0*(b-a)/max(a,0.00001),0.0,1.0));
+			        }
 			        if (V4Debug == 10 || V4Debug == 15) {
 			            float dy = lum(result-c);
 			            return vec3(clamp(-dy*12.0,0.0,1.0), clamp(dy*12.0,0.0,1.0),0.0);
@@ -1735,7 +1745,9 @@ public final class DhGroundMeshAfterPack {
 			        if (V5Reconstruct == 0 && texture(EdgePackField, uv).a - texture(EdgeField, uv).a <= 0.0001) discard;
 			        vec3 pic = texture(Pic, uv).rgb;
 			        float sd, blend;
-			        vec3 corrected = V5Reconstruct != 0 ? reconstructWater(uv, pic, 2, sd, blend) : harmonizeWater(uv, pic, 2);
+			        vec3 corrected;
+			        if (V5Reconstruct != 0) corrected = reconstructWater(uv, pic, 2, sd, blend);
+			        else corrected = harmonizeWater(uv, pic, 2);
 			        if (all(equal(corrected, pic))) discard;
 			        o = vec4(corrected, 1.0);
 			        return;
