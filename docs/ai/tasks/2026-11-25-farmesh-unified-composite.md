@@ -92,9 +92,9 @@ DH 近平面实际值与 DH 深度纹理格式（24 位/32F）待台架读出；
 
 ## 6.5 V7 下一批假设（未验，按台架读数逐一排除，不先改代码）
 1. 合成 pass 的混合/写掩码：`FSH` 输出 `o=vec4(c,1)` 而 blend 关；若 Iris 在 AFTER_LEVEL 后仍对主目标做一次以 alpha 为权的合成，或 Clouds=blend 时 `mix(c,pic,cloud)` 在近处亮灰像素给出部分权重——前/后读数会显示合成 pass 改了该像素。
-2. AFTER_SKY 的 tint/天空带/雾盘在光影下仍画（`on()` 为真时 meshSky/tint 的条件是 `!afterPack` 与 `art`）：若某条在 afterPack 下仍执行，会写进 Iris 的天空 gbuffer，被包当作雾/天空色混到近处。核对：光影下 AFTER_SKY 我方 draw call 数应为 0。
+2. ~~AFTER_SKY 的 tint/天空带/雾盘在光影下仍画~~（台架B 排除：BSL 帧 AFTER_SKY 首尾标记间我方 draw=0，t3-bsl-order.txt 9457509/9457510）（`on()` 为真时 meshSky/tint 的条件是 `!afterPack` 与 `art`）：若某条在 afterPack 下仍执行，会写进 Iris 的天空 gbuffer，被包当作雾/天空色混到近处。核对：光影下 AFTER_SKY 我方 draw call 数应为 0。
 3. `DhGroundMeshAfterPack.draw` 解锁 DepthColorStorage 后未复锁：其后 Iris 自己的 pass 写颜色/深度的掩码异常。核对：AFTER_LEVEL 后 GL 颜色/深度写掩码与 Iris 期望值。
-4. 合成 pass 的 Scene 采样与 Mesh 纹理尺寸不一致（窗口缩放、Iris 的分辨率倍率）导致 uv 错位：近处地形边缘出现网格色。核对：Scene/Mesh/主目标三者尺寸。
+4. （部分排除：Scene 拷贝与主目标、AfterPack 视口均 1280×720；Mesh 纹理尺寸待报）合成 pass 的 Scene 采样与 Mesh 纹理尺寸不一致（窗口缩放、Iris 的分辨率倍率）导致 uv 错位：近处地形边缘出现网格色。核对：Scene/Mesh/主目标三者尺寸。
 5. 光影路径的网格本身画到近处（自有 FBO 深度清为 1、网格近平面 16）：合成判定只看场景深度阈 0.99999——若纱区像素的场景深度读数 ≥0.99999（远处地形或 Iris 改过投影 near），判定会放行。核对：纱像素的 Scene 读数。
 
 ## 7 未证与残余
