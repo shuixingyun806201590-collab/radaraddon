@@ -110,7 +110,7 @@ public final class Terr2RealTest {
 		noiseCost(level, g);
 		if (Boolean.getBoolean("terr2.colsOnly")) return;
 		generate(level, "drop", d[0] >> 4, d[1] >> 4, Integer.getInteger("terr2.box", 12), false, g);
-		for (String k : new String[]{"plains", "range", "pass"}) {
+		for (String k : new String[]{"plains", "range", "pass", "wetland"}) {
 			int[] q = poi.get(k);
 			if (q != null) generate(level, k, q[0] >> 4, q[1] >> 4, 4, false, g);
 		}

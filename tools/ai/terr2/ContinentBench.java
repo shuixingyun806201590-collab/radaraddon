@@ -191,7 +191,8 @@ public class ContinentBench {
 		if (a.length > 4 && a[4].equals("view")) {          // view <name> <x> <z> ...: 200 x 200 samples every 8 blocks, rendered
 			for (int k = 5; k + 2 < a.length; k += 3) {
 				int x = Integer.parseInt(a[k + 1]), z = Integer.parseInt(a[k + 2]);
-				render(map(Z, x - 800, z - 800, 200, 200, 8), g, new File(dir, "view-" + a[k] + ".png"), true);
+				int st = Integer.getInteger("bench.viewStep", 8);
+				render(map(Z, x - 100 * st, z - 100 * st, 200, 200, st), g, new File(dir, "view-" + a[k] + ".png"), true);
 			}
 			return;
 		}
