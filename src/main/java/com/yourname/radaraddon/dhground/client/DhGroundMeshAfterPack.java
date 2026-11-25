@@ -46,6 +46,9 @@ public final class DhGroundMeshAfterPack {
 	static long frames, shadowSkips, copies;
 	private static int fbo, colourTex, depthRb, sceneCopy, picCopy, w, h, sceneW, sceneH, picW, picH;
 	private static int uFogSky;
+	// Experimental low-frequency correction, not a blur of the final scene.
+	private static int edgeFbo, edgeTex, edgeW, edgeH, uEdgePass, uEdgeField, uEdgeReady;
+	private static boolean edgeBroken;
 	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog, uEdgeFar, uEdgeReach;
 	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
 	private static boolean primed;
@@ -230,10 +233,55 @@ public final class DhGroundMeshAfterPack {
 		return true;
 	}
 
+	/**
+	 * Build a signed colour correction field at 1/4 width and height.
+	 * Unit 5 is saved separately: DhGroundGlState owns units 0..4.
+	 * No CPU readback; resources are allocated only on size changes.
+	 */
+	private static boolean edgeField(RenderTarget main) {
+		if (edgeBroken || main.width <= 0 || main.height <= 0) return false;
+		int ew = Math.max(1, (main.width + 3) / 4), eh = Math.max(1, (main.height + 3) / 4);
+		GL13.glActiveTexture(GL13.GL_TEXTURE0 + 5);
+		if (edgeFbo == 0) {
+			edgeFbo = GL30.glGenFramebuffers();
+			edgeTex = GL11.glGenTextures();
+		}
+		if (ew != edgeW || eh != edgeH) {
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, edgeTex);
+			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, ew, eh, 0, GL11.GL_RGBA, GL11.GL_FLOAT, (FloatBuffer) null);
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL13.GL_CLAMP_TO_EDGE);
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL13.GL_CLAMP_TO_EDGE);
+			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, edgeFbo);
+			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, edgeTex, 0);
+			if (GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
+				edgeBroken = true;
+				GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH guided edge field unavailable; using unfiltered composite");
+				return false;
+			}
+			edgeW = ew;
+			edgeH = eh;
+		}
+		// Never sample the attachment of the current draw framebuffer.
+		GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
+		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, edgeFbo);
+		GL11.glViewport(0, 0, ew, eh);
+		GL20.glUniform1i(uEdgePass, 1);
+		GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+		GL20.glUniform1i(uEdgePass, 0);
+		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
+		GL11.glViewport(0, 0, main.width, main.height);
+		GL11.glBindTexture(GL11.GL_TEXTURE_2D, edgeTex);
+		return true;
+	}
+
 	static void end(Matrix4f view, Matrix4f proj, double dip, float[] sky) {
 		frames++;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-		int dh = 0, dhCompare = GL11.GL_NONE;
+		int dh = 0, dhCompare = GL11.GL_NONE, oldEdgeBinding = -1;
 		try {
 			if (!ready()) return;
 			String clouds = DhGroundConfig.meshShaderClouds();
@@ -271,6 +319,9 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1i(uDh, 2);
 			GL20.glUniform1i(uPic, 3);
 			GL20.glUniform1i(uFogSky, 4);
+			GL20.glUniform1i(uEdgeField, 5);
+			GL20.glUniform1i(uEdgePass, 0);
+			GL20.glUniform1i(uEdgeReady, 0);
 			GL20.glUniform1i(uHasDh, dh > 0 ? 1 : 0);
 			GL20.glUniform1i(uPrimed, primed ? 1 : 0);
 			GL20.glUniform1i(uClouds, mode);
@@ -303,9 +354,25 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1f(uEdgeReach, (float) DhGroundConfig.meshShaderEdgeBlur());
 			GL20.glUniform4f(uPackFog, hazeDensity, hazeExp, hazeHeight, mode == 2 ? hazeMost : 0f);
 			GL20.glUniform4f(uTint, (float) DhGroundConfig.meshShaderBrightness() * toneB, (float) DhGroundConfig.meshShaderSaturation() * toneS, (float) DhGroundConfig.meshShaderContrast(), (float) DhGroundConfig.meshShaderWarmth());
+			// EdgeReach=0 is a true off switch for the extra pass.
+			GL13.glActiveTexture(GL13.GL_TEXTURE0 + 5);
+			oldEdgeBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
+			if (mode == 2 && hazeMost > 0f && DhGroundConfig.meshShaderEdgeBlur() > 0.0 && edgeField(main)) {
+				GL20.glUniform1i(uEdgeReady, 1);
+			}
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
-			if (dh > 0 && dhCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, dhCompare);
 		} finally {
+			if (oldEdgeBinding >= 0) {
+				GL13.glActiveTexture(GL13.GL_TEXTURE0 + 5);
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldEdgeBinding);
+			}
+			// Restore the compare mode on DH's actual binding, not the active sampler.
+			if (dh > 0 && dhCompare != GL11.GL_NONE) {
+				GL13.glActiveTexture(GL13.GL_TEXTURE2);
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, dh);
+				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, dhCompare);
+			}
 			sceneFresh = false;
 			primed = false;
 			STATE.restore();
@@ -334,7 +401,11 @@ public final class DhGroundMeshAfterPack {
 
 	/** The pack turned off, or meshWithShaders: our frame buffer, textures and program let go (made again when next wanted). */
 	static void release() {
-		if (fbo == 0 && sceneCopy == 0 && program == 0 && picCopy == 0 && query == 0) return;
+		if (fbo == 0 && sceneCopy == 0 && program == 0 && picCopy == 0 && query == 0 && edgeFbo == 0) return;
+		if (edgeFbo != 0) GL30.glDeleteFramebuffers(edgeFbo);
+		if (edgeTex != 0) GL11.glDeleteTextures(edgeTex);
+		edgeFbo = edgeTex = edgeW = edgeH = 0;
+		edgeBroken = false;
 		if (fbo != 0) GL30.glDeleteFramebuffers(fbo);
 		if (colourTex != 0) GL11.glDeleteTextures(colourTex);
 		if (depthRb != 0) GL30.glDeleteRenderbuffers(depthRb);
@@ -722,136 +793,101 @@ public final class DhGroundMeshAfterPack {
 			in vec2 uv;
 			out vec4 o;
 			uniform sampler2D Mesh; uniform sampler2D Scene; uniform sampler2D Dh; uniform sampler2D Pic; uniform sampler2D FogSky;
+			uniform sampler2D EdgeField;
 			uniform int HasDh; uniform int Primed; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint; uniform vec4 PackFog; uniform float EdgeFar; uniform float EdgeReach;
+			uniform int EdgePass; uniform int EdgeReady;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
-			// (the border's blur from the pack's side too, user 11-25: a mesh pixel elsewhere on the screen as this pass shows
-			// it, without the clouds' part: its tone and the pack's haze by its own dip)
-			vec3 meshShown(vec2 p) {
-			    vec3 q = (texture(Mesh, p).rgb - 0.5) * Tint.z + 0.5;
-			    q = mix(vec3(lum(q)), q, Tint.y);
-			    q = max(q * vec3(1.0 + Tint.w, 1.0, 1.0 - Tint.w) * Tint.x, 0.0);
-			    vec4 pp = Inv * vec4(p * 2.0 - 1.0, 1.0, 1.0);
-			    float e = asin(clamp(normalize(pp.xyz / pp.w).y, -1.0, 1.0));
-			    float hf = e < -0.0005 ? min(PackFog.z / tan(-e), 60000.0) : 60000.0;
-			    float x = hf / 1024.0 * PackFog.x;
-			    x = min(x, (x - 0.8) * 0.25 + 0.8);
-			    return mix(q, texture(Pic, p).rgb, min(1.0 - exp(-2.0 * pow(max(x, 0.0), PackFog.y)), PackFog.w));
+			bool inside(vec2 p) { return all(greaterThanEqual(p, vec2(0.0))) && all(lessThanEqual(p, vec2(1.0))); }
+			bool dhAt(vec2 p) { return HasDh == 1 && texture(Dh, p).r < 0.99999; }
+			// One owner classification for the correction field and final composite.
+			// 0: protected near geometry or sky, 1: mesh, 2: pack/DH far terrain.
+			int owner(vec2 p) {
+			    if (!inside(p)) return 0;
+			    float sd = texture(Scene, p).r;
+			    bool dh = dhAt(p);
+			    if (texture(Mesh, p).a >= 0.5 && (Primed == 1 || (sd >= 0.99999 && !dh))) return 1;
+			    if ((sd < 0.99999 && sd >= EdgeFar) || (sd >= 0.99999 && dh)) return 2;
+			    return 0;
 			}
-			// (is the mesh shown at p: drawn there, and the pack and Distant Horizons drew nothing)
-			bool meshAt(vec2 p) {
-			    return p.x >= 0.0 && p.x <= 1.0 && p.y >= 0.0 && p.y <= 1.0 && texture(Mesh, p).a >= 0.5
-			        && texture(Scene, p).r >= 0.99999 && !(HasDh == 1 && texture(Dh, p).r < 0.99999);
+			float elevation(vec2 p) {
+			    vec4 q = Inv * vec4(p * 2.0 - 1.0, 1.0, 1.0);
+			    return asin(clamp(normalize(q.xyz / q.w).y, -1.0, 1.0));
+			}
+			vec3 meshTone(vec2 p) {
+			    vec3 c = (texture(Mesh, p).rgb - 0.5) * Tint.z + 0.5;
+			    c = mix(vec3(lum(c)), c, Tint.y);
+			    return max(c * vec3(1.0 + Tint.w, 1.0, 1.0 - Tint.w) * Tint.x, 0.0);
+			}
+			// Keep the existing haze approximation, isolating this experiment to compositing.
+			// In the primed path a terrain pixel behind mesh is not a sky reference.
+			vec3 meshShown(vec2 p, float elev) {
+			    vec3 c = meshTone(p);
+			    if (Clouds != 2) return c;
+			    vec3 pic = texture(Pic, p).rgb;
+			    vec3 base = texture(FogSky, vec2(0.5)).rgb;
+			    bool behindTerrain = Primed == 1 && (texture(Scene, p).r < 0.99999 || dhAt(p));
+			    if (behindTerrain) pic = base;
+			    float hi = max(pic.r, max(pic.g, pic.b));
+			    float sat = hi <= 0.0 ? 0.0 : (hi - min(pic.r, min(pic.g, pic.b))) / hi;
+			    float over = smoothstep(-Dip - 0.02, -Dip + 0.02, elev);
+			    float cloud = behindTerrain ? 0.0 : (1.0 - smoothstep(mix(0.08, 0.18, over), mix(0.24, 0.40, over), sat))
+			        * smoothstep(0.08, 0.22, length(pic - base)) * smoothstep(0.03, 0.12, lum(pic) - lum(base));
+			    c = mix(c, pic, cloud);
+			    float hazeFar = elev < -0.0005 ? min(PackFog.z / tan(-elev), 60000.0) : 60000.0;
+			    float fx = hazeFar / 1024.0 * PackFog.x;
+			    fx = min(fx, (fx - 0.8) * 0.25 + 0.8);
+			    return mix(c, pic, (1.0 - cloud) * min(1.0 - exp(-2.0 * pow(max(fx, 0.0), PackFog.y)), PackFog.w));
+			}
+			// Signed low-frequency offset, not an averaged final image.
+			// Equal-radius sampling on both sides; exclude sky and nearby geometry.
+			// 24 samples per low-resolution pixel, instead of 64 full-resolution taps.
+			vec4 correctionField(vec2 p) {
+			    if (owner(p) == 0 || EdgeReach <= 0.0) return vec4(0.0);
+			    vec2 size = vec2(textureSize(Scene, 0));
+			    vec2 radius = EdgeReach * vec2(size.y / size.x, 1.0);
+			    vec3 meshSum = vec3(0.0), packSum = vec3(0.0);
+			    float meshWeight = 0.0, packWeight = 0.0;
+			    for (int k = 0; k < 24; k++) {
+			        float t = (float(k) + 0.5) / 24.0;
+			        float a = float(k) * 2.39996323;
+			        vec2 at = p + vec2(cos(a), sin(a)) * sqrt(t) * radius;
+			        int kind = owner(at);
+			        float weight = exp(-2.0 * t);
+			        if (kind == 1) {
+			            meshSum += weight * meshShown(at, elevation(at));
+			            meshWeight += weight;
+			        } else if (kind == 2) {
+			            packSum += weight * texture(Pic, at).rgb;
+			            packWeight += weight;
+			        }
+			    }
+			    if (meshWeight < 0.5 || packWeight < 0.5) return vec4(0.0);
+			    float ratio = min(meshWeight, packWeight) / (meshWeight + packWeight);
+			    // Both sides approach the same mean at the seam. Away from it the offset fades.
+			    float strength = smoothstep(0.03, 0.40, ratio);
+			    vec3 delta = packSum / packWeight - meshSum / meshWeight;
+			    return vec4(clamp(delta * (0.5 * strength), vec3(-0.25), vec3(0.25)), strength);
 			}
 			void main() {
-			    vec4 m = texture(Mesh, uv);
-			    // (unified composite: primed, the mesh is already only where it is nearer than the scene and DH, per pixel; not
-			    // primed, as before: only where both are the far plane, the sky's pixels)
-			    float sdHere = texture(Scene, uv).r;
-			    bool dhHere = HasDh == 1 && texture(Dh, uv).r < 0.99999;
-			    if (m.a < 0.5 || (Primed == 0 && (sdHere < 0.99999 || dhHere))) {
-			        // (bench B 11-25: blurred on the mesh's side alone the border stayed half a step however wide the disc (4 % and
-			        // 10 % of the height the same jump): the line itself keeps half. So the pack's far terrain by the border is
-			        // blurred too: such a pixel (scene depth past EdgeFar, or Distant Horizons') with the mesh within the disc
-			        // takes the Gaussian of the picture and the mesh as shown. Near things and the sky are never written)
-			        bool farTerrain = Primed == 0 && Clouds == 2 && PackFog.w > 0.0 && EdgeReach > 0.0
-			            && ((sdHere < 0.99999 && sdHere >= EdgeFar) || (sdHere >= 0.99999 && dhHere));
-			        if (!farTerrain) discard;
-			        vec2 px = 1.0 / vec2(textureSize(Scene, 0));
-			        // (bench B 11-25: with the whole reach on the pack's side a mesa and a clump of trees Distant Horizons drew,
-			        // smaller than the disc, went grey-green all over and the pack's water under the border pale: on this side a
-			        // third of the reach, the line softened and the pack's shapes kept)
-			        float reach = EdgeReach / px.y * 0.35;
-			        bool nearMesh = false;
-			        for (int k = 0; k < 12 && !nearMesh; k++) {
-			            float a = float(k) * 1.0471976, r = k < 6 ? reach : reach * 0.5;
-			            nearMesh = meshAt(uv + vec2(cos(a), sin(a)) * r * px);
-			        }
-			        if (!nearMesh) discard;
-			        vec3 acc = vec3(0.0);
-			        float sum = 0.0;
-			        for (int k = 0; k < 64; k++) {
-			            float t = (float(k) + 0.5) / 64.0, r = sqrt(t) * reach, a = float(k) * 2.39996323;
-			            vec2 at = clamp(uv + vec2(cos(a), sin(a)) * r * px, vec2(0.0), vec2(1.0));
-			            float wgt = exp(-3.0 * t);
-			            acc += wgt * (meshAt(at) ? meshShown(at) : texture(Pic, at).rgb);
-			            sum += wgt;
-			        }
-			        o = vec4(acc / sum, 1.0);
+			    if (EdgePass == 1) {
+			        o = correctionField(uv);
 			        return;
 			    }
-			    // tone (SP-B): contrast about mid grey, saturation, warmth, brightness (meshShader*; defaults from the bench, not
-			    // worked out while playing: that would flicker)
-			    vec3 c = (m.rgb - 0.5) * Tint.z + 0.5;
-			    c = mix(vec3(lum(c)), c, Tint.y);
-			    c = max(c * vec3(1.0 + Tint.w, 1.0, 1.0 - Tint.w) * Tint.x, 0.0);
-			    vec4 p = Inv * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
-			    float elev = asin(clamp(normalize(p.xyz / p.w).y, -1.0, 1.0));
-			    // horizon: a hard cut at the geometric horizon (it flattens far hills over it, bench spb7)
-			    if (Clouds == 1 && elev > -Dip) discard;
-			    if (Clouds == 2) {
-			        vec3 pic = texture(Pic, uv).rgb;
-			        // (a cloud: white or grey, little colour, and not dark; the sky behind it is blue. Brighter than the sky's base
-			        // colour alone did not tell them apart under BSL: its fog colour is about as bright as its clouds, bench spb7.
-			        // Fable 11-24: no hard cut; over the horizon a cloud is told more readily, under it less (the ground's haze))
-			        float hi = max(pic.r, max(pic.g, pic.b)), sat = hi <= 0.0 ? 0.0 : (hi - min(pic.r, min(pic.g, pic.b))) / hi;
-			        float over = smoothstep(-Dip - 0.02, -Dip + 0.02, elev);
-			        // (Fable 11-24: against the sky as the picture has it near the horizon (the 1 x 1 sky texture): what is close to
-			        // that colour is sky, the mesh drawn; only what is clearly brighter and whiter than it is kept. Bright and grey
-			        // alone took the sunset's glow over the horizon for cloud, a whole round patch of the far view gone)
-			        vec3 base = texture(FogSky, vec2(0.5)).rgb;
-			        float cloud = (1.0 - smoothstep(mix(0.08, 0.18, over), mix(0.24, 0.40, over), sat))
-			            * smoothstep(0.08, 0.22, length(pic - base)) * smoothstep(0.03, 0.12, lum(pic) - lum(base));
-			        c = mix(c, pic, cloud);
-			        // (0.1.6.9, user 11-25: "read how BSL does it". BSL's terrain goes into its haze by distance alone (its
-			        // lib/atmospherics/fog.glsl, read 11-25: x = distance / 1024 times a density (1 by clear day, 4 at night, 1.5
-			        // in rain), eased past 0.8, the haze 1 - exp(-2 x^e), e 1.6 by clear day to 1.25: 90 % at 2 km, 98 % at 4 km
-			        // at noon), the same curve written here for the mesh. The mesh is put only where the pack drew its sky, so the
-			        // picture's pixel there is the pack's haze in that direction: mixed toward it. The distance from the pixel's
-			        // dip under level and the camera's height over the sea (the mesh's depth is not kept as a texture): right for
-			        // the sea and low ground, a little far for mountains. PackFog: density, exponent, height, the most (the
-			        // mesh's shapes kept past where BSL would have them all haze))
-			        float hazeFar = elev < -0.0005 ? min(PackFog.z / tan(-elev), 60000.0) : 60000.0;
-			        float fx = hazeFar / 1024.0 * PackFog.x;
-			        fx = min(fx, (fx - 0.8) * 0.25 + 0.8);
-			        c = mix(c, pic, (1.0 - cloud) * min(1.0 - exp(-2.0 * pow(max(fx, 0.0), PackFog.y)), PackFog.w));
-			        // (user 11-25: the stepped border between the pack's terrain and the mesh softened; "not that blur, it looks
-			        // like seeing double: a Gaussian one". A Gaussian over a disc about this mesh pixel (32 places on a spiral,
-			        // weights by the distance, sigma a third of the reach): where a place is the pack's far terrain (scene depth
-			        // past EdgeFar, about 96 blocks, or what Distant Horizons drew) the picture's colour there, anywhere else this
-			        // pixel's own. So the mesh goes over into the pack's terrain by how much of the disc the terrain covers, the
-			        // same in every direction: no copies of the outline. Near things (trees, the ground by the camera) count as
-			        // this pixel's own. Only the mesh's side is changed. With the haze on)
-			        if (PackFog.w > 0.0) {
-			            vec2 px = 1.0 / vec2(textureSize(Scene, 0));
-			            // (user 11-25: "still a clear trace of the border: a wider blur". The disc's reach from 4 % to PackFog-free
-			            // EdgeReach of the screen's height (meshShaderEdgeBlur, 0.10), 64 places. A wide disc on every mesh pixel
-			            // would cost: twelve places on two rings looked at first, and the disc only where one of them is terrain)
-			            float reach = EdgeReach / px.y, sum = 0.0;
-			            vec3 acc = vec3(0.0);
-			            bool nearBorder = false;
-			            for (int k = 0; k < 12 && !nearBorder; k++) {
-			                float a = float(k) * 1.0471976, r = k < 6 ? reach : reach * 0.5;
-			                vec2 at = uv + vec2(cos(a), sin(a)) * r * px;
-			                float sd = texture(Scene, at).r;
-			                nearBorder = at.x >= 0.0 && at.x <= 1.0 && at.y >= 0.0 && at.y <= 1.0
-			                    && ((sd < 0.99999 && sd >= EdgeFar) || (sd >= 0.99999 && HasDh == 1 && texture(Dh, at).r < 0.99999));
-			            }
-			            if (nearBorder && reach > 0.5) {
-			                for (int k = 0; k < 64; k++) {
-			                    float t = (float(k) + 0.5) / 64.0, r = sqrt(t) * reach, a = float(k) * 2.39996323;
-			                    vec2 at = uv + vec2(cos(a), sin(a)) * r * px;
-			                    float wgt = exp(-3.0 * t);
-			                    float sd = texture(Scene, at).r;
-			                    bool terrain = at.x >= 0.0 && at.x <= 1.0 && at.y >= 0.0 && at.y <= 1.0
-			                        && ((sd < 0.99999 && sd >= EdgeFar) || (sd >= 0.99999 && HasDh == 1 && texture(Dh, at).r < 0.99999));
-			                    acc += wgt * (terrain ? texture(Pic, at).rgb : c);
-			                    sum += wgt;
-			                }
-			                c = acc / sum;
-			            }
-			        }
+			    int kind = owner(uv);
+			    if (kind == 0) discard;
+			    if (kind == 2) {
+			        // Preserve full-resolution source colour/detail; apply only low-frequency delta.
+			        if (Clouds != 2 || EdgeReady == 0) discard;
+			        vec3 delta = texture(EdgeField, uv).rgb;
+			        if (dot(abs(delta), vec3(1.0)) < 0.0001) discard;
+			        o = vec4(clamp(texture(Pic, uv).rgb - delta, 0.0, 1.0), 1.0);
+			        return;
 			    }
-			    o = vec4(c, 1.0);
+			    float elev = elevation(uv);
+			    if (Clouds == 1 && elev > -Dip) discard;
+			    vec3 c = meshShown(uv, elev);
+			    if (Clouds == 2 && EdgeReady == 1) c += texture(EdgeField, uv).rgb;
+			    o = vec4(clamp(c, 0.0, 1.0), 1.0);
 			}
 			""";
 
@@ -882,6 +918,9 @@ public final class DhGroundMeshAfterPack {
 			uPackFog = GL20.glGetUniformLocation(p, "PackFog");
 			uEdgeFar = GL20.glGetUniformLocation(p, "EdgeFar");
 			uEdgeReach = GL20.glGetUniformLocation(p, "EdgeReach");
+			uEdgePass = GL20.glGetUniformLocation(p, "EdgePass");
+			uEdgeReady = GL20.glGetUniformLocation(p, "EdgeReady");
+			uEdgeField = GL20.glGetUniformLocation(p, "EdgeField");
 			int was = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
 			vao = GL30.glGenVertexArrays();
 			GL30.glBindVertexArray(was);
