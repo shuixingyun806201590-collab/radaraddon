@@ -209,7 +209,17 @@ public final class DhGroundMesh {
 	}
 
 	/** Client tick: switched on but a shader pack came on: what the mesh had is let go (once), said in the log. */
+	private static boolean migratedHere;
+
 	static void fallBack() {
+		// (bench B 11-25: the file was brought up to its new defaults only when the server was first asked for a tile; with a
+		// shader pack on and meshWithShaders still off from an older file no tile is ever asked, so it stayed off for good. Once
+		// a session, in a world, on the client too; nothing done when it is up to date)
+		if (!migratedHere && Minecraft.getInstance().level != null) {
+			migratedHere = true;
+			String m = DhGroundConfig.migrate();
+			if (!m.isEmpty()) RadarAddonMod.LOGGER.info("[DhGround] config brought up to its new defaults (client):{}", m);
+		}
 		boolean now = DhGroundConfig.mesh() && shaderPack() && !DhGroundConfig.meshWithShaders();
 		// (②B: not drawn after a pack now: its frame buffer and textures let go; Fable 11-24)
 		if (!(DhGroundConfig.mesh() && DhGroundConfig.meshWithShaders() && shaderPack())) DhGroundMeshAfterPack.release();
