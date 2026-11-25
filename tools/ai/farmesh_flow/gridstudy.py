@@ -219,5 +219,101 @@ def main():
                 print(f"{test:4s} T {T:.0f} {kind:8s} p95 {pct(e, 95):5.1f}  steep {pct(es, 95):5.1f}  shore {np.median(sh):4.1f} / {np.percentile(sh, 95):4.1f}  8-cells split {100 * g[4] / g[3]:5.1f}%  4-cells split {100 * g[5] / (4 * g[3]):5.1f}%  samples x{g[6] / (2 * g[3]):.2f} of uniform 8 (uniform 4 x4, 2 x16)")
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and not os.environ.get("PROTO"):
     main()
+
+
+# ---- FM2-1b prototype rule (DhGroundSplit, card §3h): one level 8 -> 4, edge middles where either cell is split, a cell not
+# split with edge middles drawn as a fan about its middle over its boundary
+def split_flags(h, m, r, sea, cell, T, shore, test):
+    """Split flags over the dump's cells (W/cell squared): 'half' the sub-cells' corners and middles off by more than T (what
+    DhGroundSplit.split does), 'all' any column; shore: land and sea both among corners, middle, edge middles, sub-middles."""
+    W = h.shape[0]
+    n = W // cell
+    flags = np.zeros((n, n), bool)
+    sea_face = sea + FACE_OVER
+    for ci in range(n - 1):
+        for cj in range(n - 1):
+            X, Z = ci * cell, cj * cell
+            plain, _ = cell_surface(h, X, Z, cell, sea_face, None)
+            real = h[X:X + cell, Z:Z + cell]
+            if test == "all":
+                off = np.abs(plain - real).max()
+            else:
+                q = cell // 4
+                pts = [(u, v) for u in range(0, 4) for v in range(0, 4) if (u % 2 == v % 2) and (u or v)]
+                off = max(abs(plain[u * q, v * q] - real[u * q, v * q]) for u, v in pts)
+            s = off > T
+            if shore and not s:
+                q = cell // 4
+                vals = [h[X + u * q, Z + v * q] for u in range(5) for v in range(5) if (u % 2 == v % 2)]
+                s = min(vals) < sea <= max(vals)
+            flags[ci, cj] = s
+    return flags
+
+
+def fan_loop(h, X, Z, cell, mask):
+    q = cell // 4
+    at = [(0, 0), (2, 0), (4, 0), (4, 2), (4, 4), (2, 4), (0, 4), (0, 2)]
+    bit = [0, 1, 0, 2, 0, 4, 0, 8]
+    loop = [p for p, b in zip(at, bit) if b == 0 or mask & b]
+    k = np.arange(cell)
+    U = ((k + 0.5) / q)[:, None] * np.ones((1, cell))
+    V = np.ones((cell, 1)) * ((k + 0.5) / q)[None, :]
+    out = np.full((cell, cell), np.nan)
+    hv = lambda p: h[X + p[0] * q, Z + p[1] * q] + 1
+    c = (2, 2)
+    hc = hv(c)
+    for i in range(len(loop)):
+        p1, p2 = loop[i], loop[(i + 1) % len(loop)]
+        # barycentric in (centre, p1, p2)
+        x1, y1, x2, y2 = p1[0] - 2, p1[1] - 2, p2[0] - 2, p2[1] - 2
+        det = x1 * y2 - x2 * y1
+        du, dv = U - 2, V - 2
+        l1 = (du * y2 - dv * x2) / det
+        l2 = (x1 * dv - y1 * du) / det
+        l0 = 1 - l1 - l2
+        inside = (l0 >= -1e-9) & (l1 >= -1e-9) & (l2 >= -1e-9) & np.isnan(out)
+        out = np.where(inside, l0 * hc + l1 * hv(p1) + l2 * hv(p2), out)
+    return out - 1
+
+
+def proto_surface(h, m, r, sea, cell, flags):
+    out = np.empty((r, r))
+    sea_face = sea + FACE_OVER
+    refine = {cell: flags}
+    for ci in range(m // cell, (m + r) // cell):
+        for cj in range(m // cell, (m + r) // cell):
+            X, Z = ci * cell, cj * cell
+            if flags[ci, cj]:
+                f, _ = cell_surface(h, X, Z, cell, sea_face, refine)
+            else:
+                mask = (1 if flags[ci, cj - 1] else 0) | (2 if flags[ci + 1, cj] else 0) | (4 if flags[ci, cj + 1] else 0) | (8 if flags[ci - 1, cj] else 0)
+                f = fan_loop(h, X, Z, cell, mask) if mask else cell_surface(h, X, Z, cell, sea_face, None)[0]
+            out[X - m:X + cell - m, Z - m:Z + cell - m] = f
+    return out
+
+
+def proto_main(dump):
+    files = sorted(glob.glob(os.path.join(dump, "*.bin")))
+    data = [(os.path.basename(f).split("_")[0], *load(f)) for f in files]
+    kinds = [k for k in ("lowflat", "desert", "river", "ridge") if any(d[0] == k for d in data)]
+    print("# prototype DhGroundSplit rule, one level 8 -> 4, T 2 (stitched: edge middles, fans on unsplit neighbours)")
+    for test in ("half", "all"):
+        for shore in (False, True):
+            res = {}
+            for kind, r, m, sea, h in data:
+                flags = split_flags(h, m, r, sea, 8, 2.0, shore, test)
+                mesh = proto_surface(h, m, r, sea, 8, flags)
+                e, es, sh = measure(h, m, r, sea, mesh)
+                inner = flags[m // 8:(m + r) // 8, m // 8:(m + r) // 8]
+                g = res.setdefault(kind, [[], [], [], 0, 0])
+                g[0].append(e); g[1].append(es); g[2].append(sh); g[3] += inner.size; g[4] += inner.sum()
+            for kind in kinds:
+                g = res[kind]
+                e, es, sh = np.concatenate(g[0]), np.concatenate(g[1]), np.concatenate(g[2])
+                print(f"{test:4s} shore {int(shore)} {kind:8s} p95 {pct(e, 95):4.1f} ({pct(e, 95) / 192 * 1080 / np.radians(70):4.1f} px @192)  steep {pct(es, 95):4.1f}  shore {np.median(sh):4.1f} / {np.percentile(sh, 95):4.1f} ({np.percentile(sh, 95) / 192 * 1080 / np.radians(70):4.0f} px)  split {100 * g[4] / g[3]:4.1f}%  samples x{(2 * g[3] + 6 * g[4]) / (2 * g[3]):.2f}")
+
+
+if __name__ == "__main__" and os.environ.get("PROTO"):
+    proto_main(sys.argv[1])

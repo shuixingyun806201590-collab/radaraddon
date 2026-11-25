@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "src/main/java/com/yourname/radaraddon/dhground"
-NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundQueue", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead", "DhGroundTruthCache", "DhGroundDiskCache", "DhGroundSurfaceRule", "DhGroundTruthApply", "DhGroundTruthDisk"]
+NAMES = ["DhGroundLane", "DhGroundMotion", "DhGroundBudget", "DhGroundTile", "DhGroundQuiet", "DhGroundRate", "DhGroundGroupRule", "DhGroundMerge", "DhGroundAsker", "DhGroundQueue", "DhGroundRings", "DhGroundMeshMath", "DhGroundColours", "DhGroundCover", "DhGroundAhead", "DhGroundTruthCache", "DhGroundDiskCache", "DhGroundSurfaceRule", "DhGroundTruthApply", "DhGroundTruthDisk", "DhGroundSplit"]
 PASS = FAIL = 0
 
 
@@ -88,6 +88,34 @@ public class Probe {
    long tmp; try(var st=java.nio.file.Files.list(dir)){ tmp=st.filter(q->q.toString().endsWith(".tmp")).count(); }
    System.out.println("TRUTHDISK first="+first+" early="+early+" back="+back+" off="+off+" lazy="+lazy+" other="+other+" tmp="+tmp);
   } catch(Exception ex){ System.out.println("TRUTHDISK error="+ex); }
+ }
+ // SPLIT (FM2-1b adaptive cells): every template covers its cell once (twice-area 32 in quarter units, all counter-clockwise,
+ // no vertex inside another's edge); 1e5 random shared cell edges carry the same vertices from both sides (no T-vertex)
+ static int hSplit(int x, int z){ int k=x*73856093^z*19349663; k^=k>>>13; return 64+(int)Math.round(18*Math.sin(x/37.0)+12*Math.cos(z/23.0)+6*Math.sin((x+z)/9.0))+Math.floorMod(k,3)-1; }
+ static boolean fanAt(int x0,int z0,int c){ double a=hSplit(x0,z0),b=hSplit(x0+c,z0),d=hSplit(x0,z0+c),e=hSplit(x0+c,z0+c),m=hSplit(x0+c/2,z0+c/2); return Math.abs(m-(a+b+d+e)/4)>DhGroundMeshMath.FAN_EPS*c/8.0; }
+ static java.util.Set<Long> edgeVerts(int gx,int gz,int side,java.util.Map<Long,Boolean> fl){
+  final int C=8,q=C/4; java.util.function.BiFunction<Integer,Integer,Boolean> f=(a,b)->fl.computeIfAbsent((long)a<<32|(b&0xFFFFFFFFL),k->DhGroundSplit.split(Probe::hSplit,a,b,C,2.0,true,63));
+  boolean self=f.apply(gx,gz); int mask=DhGroundSplit.mask(self,f.apply(gx,gz-1),f.apply(gx+1,gz),f.apply(gx,gz+1),f.apply(gx-1,gz));
+  int sub=0; for(int k=0;k<4;k++) if(fanAt(gx*C+(k&1)*4,gz*C+(k>>1)*4,4)) sub|=1<<k;
+  int[] t=DhGroundSplit.triangles(self,mask,fanAt(gx*C,gz*C,C),sub); java.util.Set<Long> out=new java.util.TreeSet<>();
+  for(int i=0;i<t.length;i+=2){ int u=t[i],v=t[i+1]; boolean on= side==0? v==0 : side==1? u==4 : side==2? v==4 : u==0; if(on) out.add((long)(gx*C+u*q)<<32|((gz*C+v*q)&0xFFFFFFFFL)); }
+  return out; }
+ static void splitTest(){
+  int bad=0, neg=0, inner=0, n=0;
+  for(int split=0;split<2;split++) for(int mask=0;mask<16;mask++) for(int fan=0;fan<2;fan++) for(int sub=0;sub<16;sub++){
+   if(split==1&&mask!=15) continue; if(split==0&&sub!=0) continue; if(mask!=0&&fan!=0) continue;
+   int[] t=DhGroundSplit.triangles(split==1,mask,fan==1,sub); long area=0; n++;
+   java.util.Set<Long> vs=new java.util.HashSet<>(); for(int i=0;i<t.length;i+=2) vs.add((long)t[i]<<32|t[i+1]);
+   for(int i=0;i<t.length;i+=6){ long cr=(long)(t[i+2]-t[i])*(t[i+5]-t[i+1])-(long)(t[i+4]-t[i])*(t[i+3]-t[i+1]); if(cr<=0) neg++; area+=cr;
+    for(int e=0;e<3;e++){ int ax=t[i+2*e],ay=t[i+2*e+1],bx=t[i+(2*e+2)%6],by=t[i+(2*e+3)%6];
+     for(long v:vs){ int px=(int)(v>>32),py=(int)v; if((px==ax&&py==ay)||(px==bx&&py==by)) continue; long c2=(long)(bx-ax)*(py-ay)-(long)(by-ay)*(px-ax); if(c2!=0) continue; if(Math.min(ax,bx)<=px&&px<=Math.max(ax,bx)&&Math.min(ay,by)<=py&&py<=Math.max(ay,by)) inner++; } } }
+   if(area!=32) bad++; }
+  java.util.Map<Long,Boolean> fl=new java.util.HashMap<>(); Random r=new Random(17); int differ=0, withMid=0;
+  for(int k=0;k<100000;k++){ int gx=r.nextInt(4000)-2000, gz=r.nextInt(4000)-2000; boolean east=r.nextBoolean();
+   java.util.Set<Long> a=edgeVerts(gx,gz,east?1:2,fl), b=east? edgeVerts(gx+1,gz,3,fl) : edgeVerts(gx,gz+1,0,fl);
+   if(!a.equals(b)) differ++; if(a.size()>2) withMid++; }
+  long splitN=fl.values().stream().filter(x->x).count();
+  System.out.println("SPLIT templates="+n+" badArea="+bad+" neg="+neg+" inner="+inner+" edges=100000 differ="+differ+" midShare="+(withMid>5000&&withMid<95000)+" splitShare="+(100*splitN/fl.size()));
  }
  static int run(int seed, int CS, int ASKS){
    Random rnd=new Random(seed); int top=5; double[] rad=DhGroundRings.radii(top+1,0,48);
@@ -324,6 +352,7 @@ public class Probe {
   }
   truthTest();
   truthDiskTest();
+  splitTest();
   // FAR-MESH: RINGS about the camera, 64 cells a ring: none twice, none in another, every place out to the top ring once, the finest ring finest; a camera high up starts coarser
   int rTwice=0, rOver=0, rHole=0, rMulti=0, rNearCoarse=0, rMost=0; double cxm=-1234.5, czm=8765.4;
   int RC=48; int rTop=0; while(rTop<DhGroundTile.TIERS-1 && (double)DhGroundTile.cell(rTop)*RC<64000) rTop++;
@@ -550,6 +579,10 @@ MUTATIONS = [
     ("the stamp not looked at", "in.readLong() != stamp", "in.readLong() == Long.MIN_VALUE", "DhGroundDiskCache", "DISKCACHE"),
     ("true heights: the stamp not looked at", "in.readInt() != VERSION || in.readLong() != stamp) {\n\t\t\t\t\tstale", "in.readInt() != VERSION) {\n\t\t\t\t\tstale", "DhGroundTruthDisk", "TRUTHDISK"),
     ("true heights: no water read back as a water face", "r.water[s] == Short.MIN_VALUE ? DhGroundSurfaceRule.NO_WATER : r.water[s]", "r.water[s]", "DhGroundTruthDisk", "TRUTHDISK"),
+    ("split: an edge's middle only for the cell's own split", "		return (south ? S : 0) | (east ? E : 0) | (north ? N : 0) | (west ? W : 0);", "		return 0;", "DhGroundSplit", "SPLIT"),
+    ("split: a split cell's edges not all with middles", "		if (self) return S | E | N | W;", "		if (self) return S | E;", "DhGroundSplit", "SPLIT"),
+    ("split: the fan's loop not closed", "			int r = (q + 1) % m;", "			int r = Math.min(q + 1, m - 1);", "DhGroundSplit", "SPLIT"),
+    ("split: a fan cell's triangle turned the other way", "u1, v0, u1, v1, um, vm, u1, v1, u0, v1, um, vm", "u1, v1, u1, v0, um, vm, u1, v1, u0, v1, um, vm", "DhGroundSplit", "SPLIT"),
     ("true heights: the kept mark left on the flags read back", "r.flags[s] & 0x7F}", "r.flags[s] & ~KEPT}", "DhGroundTruthDisk", "TRUTHDISK"),
     ("true heights: tier 0's middles not kept", "if (ax % LATTICE == h && az % LATTICE == h)", "if (false)", "DhGroundTruthDisk", "TRUTHDISK"),
     ("true heights: nothing written on close", "				for (Object[] d : due) write((String) d[0], (byte[]) d[1]);\n				trim();", "				trim();", "DhGroundTruthDisk", "TRUTHDISK"),
@@ -640,6 +673,7 @@ def verdicts(out):
         "ONETIER": f("ONETIER", "missing") == "0",
         "TRUTHCACHE": f("TRUTHCACHE", "g") == "true,true,false" and f("TRUTHCACHE", "mixed") == "true,true,true" and f("TRUTHCACHE", "none") == "false" and f("TRUTHCACHE", "went") == "511"
         and f("TRUTHCACHE", "near") == "true" and f("TRUTHCACHE", "far") == "true" and f("TRUTHCACHE", "push") == "8,0,8" and f("TRUTHCACHE", "merged") == "10" and f("TRUTHCACHE", "restart") == "true",
+        "SPLIT": f("SPLIT", "badArea") == "0" and f("SPLIT", "neg") == "0" and f("SPLIT", "inner") == "0" and f("SPLIT", "differ") == "0" and f("SPLIT", "midShare") == "true" and f("SPLIT", "templates") == "33",
         "TRUTHDISK": f("TRUTHDISK", "first") == "true" and f("TRUTHDISK", "early") == "false" and f("TRUTHDISK", "back") == "70/62/1,50/none/4,33/none/0,-40/-41/2" and f("TRUTHDISK", "off") == "true" and f("TRUTHDISK", "lazy") == "true" and f("TRUTHDISK", "other") == "true" and f("TRUTHDISK", "tmp") == "0",
         "DISKCACHE": f("DISKCACHE", "miss") == "true" and f("DISKCACHE", "same") == "true" and f("DISKCACHE", "other") == "true" and f("DISKCACHE", "bad") == "true" and f("DISKCACHE", "trimmed") == "true" and f("DISKCACHE", "clean") == "true" and f("DISKCACHE", "gone") == "true",
         "VOID": f("VOID", "foot") == "68" and f("VOID", "has") == "false,true" and f("VOID", "empty") == "false" and f("VOID", "allEmpty") == "true" and f("VOID1", "empty") == "false",
@@ -691,6 +725,7 @@ if out is not None:
         "BOXES": "DH-B2-P2: default lanes, 52 headings, sea / plain / mountains: at most 27 000 boxes after merging, the finest tier along rows only (the same as before P2)",
         "ONETIER": "DH-B2-P2: with the finest lane empty and the coarser no bigger, every tile the one-tier lane had is still had at the 128 tier",
         "TRUTHCACHE": "FAR-MESH truth kept (Fable 11-24): merged a sample at a time (part truth, part rules), never going back to the rules; bounded, the farthest first; at most 8 tiles a second sent again, each once while waiting; forgotten on a restart",
+        "SPLIT": "FM2-1b adaptive cells (11-25, prototype): every template (split with its sub-cells' fans, 16 edge masks, v7 two or four) covers its cell exactly once, counter-clockwise, with no vertex inside another triangle's edge; 1e5 random shared cell edges carry the same vertices from both sides (no T-vertex), edge middles present on some and not all",
         "TRUTHDISK": "FM2-1b (11-25): true columns on disk: not had (and not taken) until their region is loaded off the caller's thread; back the same after close and reopen (no water kept as none; negative places; tier 0's middles); off the sample lattice not kept; another stamp not read and its file deleted; no .tmp left",
         "DISKCACHE": "FAR-MESH disk cache D (Fable 11-24): a tile back the same after close and reopen, coloured or not apart; another stamp or a bad file not read and deleted (Fable 11-24); over the cap the least lately used file goes; no .tmp left",
         "VOID": "a cell without ground is known as such; the one next to it is not drawn down to the world's floor for it; a tile with none at all is empty",
