@@ -528,10 +528,15 @@ public final class DhGroundMaker {
 		return heightsBy == HEIGHTS_BASE ? base(x, z) : finer(density, finalCached, x, z, search(density, x, z));
 	}
 
+	/** Seeded scan: further than this from its seed, the full search is asked instead (blocks). */
+	static final int SEED_GUARD = 16;
+
 	/** The bench (FM2-1b (b)): column (x, z) by the final density's scan from `seed` (no rough search), uncached. */
 	int groundSeeded(int x, int z, int seed) {
 		if (finalCached == null || seed == DhGroundTile.NONE) return groundFresh(x, z);
-		return scan(finalCached, x, z, seed);
+		int r = scan(finalCached, x, z, seed);
+		// (far from its seed: a different surface (a river's bed by its bank, a ledge): the full search's answer)
+		return Math.abs(r - seed) > SEED_GUARD ? groundFresh(x, z) : r;
 	}
 
 	/** The bench (corner sampling prototype): column (x, z)'s top solid block as this maker has heights, cached as tiles are. */
