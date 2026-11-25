@@ -29,6 +29,12 @@ public class L1Test {
 		// a bridge over the sea: deck 81..82 (2 thick: OVERHANG_THICK), a gap (no run: air) 63..80, water 40..62, bed -> overhang, water 62, ground 39
 		g = col(new int[] {-64, 40, SOLID}, new int[] {40, 63, LIQUID}, new int[] {81, 83, SOLID});
 		ok(g[0] == 39 && g[1] == 62 && (g[2] & F_OVERHANG) != 0, "bridge over the sea: ground " + g[0] + " water " + g[1] + " flags " + g[2]);
+		// kelp from the bed to the surface (non-solid, 22 high): the bed is the ground, the water's top the water
+		g = col(new int[] {-64, 40, SOLID}, new int[] {40, 63, LIQUID}, new int[] {40, 62, DhGroundL1.kind(false, false, false, "minecraft:kelp_plant", 22)});
+		ok(g[0] == 39 && g[1] == 62, "a kelp forest: ground the bed 39, water 62: " + g[0] + " / " + g[1]);
+		// tall grass (non-solid, 2 high) on grass at 70: the ground stays 70
+		g = col(new int[] {-64, 71, SOLID}, new int[] {71, 73, DhGroundL1.kind(false, false, false, "minecraft:tall_grass", 2)});
+		ok(g[0] == 70, "tall grass is not ground: " + g[0]);
 		// a 3-thick natural crust over a cave (3bfdc0795: thicker than OVERHANG_THICK): the crust is the ground
 		g = col(new int[] {-64, 60, SOLID}, new int[] {80, 83, SOLID});
 		ok(g[0] == 82 && (g[2] & F_OVERHANG) == 0, "crust over a cave is the ground 82: " + g[0]);

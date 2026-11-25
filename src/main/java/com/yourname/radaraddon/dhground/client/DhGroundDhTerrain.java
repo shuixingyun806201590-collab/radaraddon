@@ -24,6 +24,9 @@ public final class DhGroundDhTerrain {
 	private static Method mDhGroundDhColumn, mCreateCache, mCacheClear, mAllLevels, mSingleLevel, mDimName, mIsAir, mIsLiquid, mIsSolid, mSerial, mBiomeName;
 	private static Field fSuccess, fPayload, fBottomY, fTopY, fBlock, fBiome;
 
+	/** Reads by surface() that threw (not "no data"). */
+	public static volatile long surfaceErrors;
+
 	private DhGroundDhTerrain() {
 	}
 
@@ -168,6 +171,8 @@ public final class DhGroundDhTerrain {
 			int[] out = com.yourname.radaraddon.dhground.DhGroundSurfaceRule.surface(runs[0], runs[1], runs[2], runs[2].length);
 			return out == null || out[0] == com.yourname.radaraddon.dhground.DhGroundSurfaceRule.NO_WATER ? null : out;
 		} catch (Throwable e) {
+			// (not "nothing there": counted for the status, the first said in the log)
+			if (surfaceErrors++ == 0) com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: reading a column of Distant Horizons' data failed ({}); counted from here on", e.toString());
 			return null;
 		}
 	}

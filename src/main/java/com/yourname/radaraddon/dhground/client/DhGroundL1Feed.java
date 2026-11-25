@@ -20,8 +20,8 @@ public final class DhGroundL1Feed {
 	}
 
 	/** A pass at the most: this long on the worker, this many columns read. */
-	static final long PASS_NS = 250_000_000L, EVERY_NS = 1_000_000_000L, AGAIN_NS = 120_000_000_000L, MISSED_NS = 30_000_000_000L;
-	static final int PASS_COLUMNS = 4096, KEPT_MOST = 400_000;
+	static final long PASS_NS = 250_000_000L, EVERY_NS = 1_000_000_000L, AGAIN_NS = 300_000_000_000L, MISSED_NS = 30_000_000_000L;
+	static final int PASS_COLUMNS = 4096, KEPT_MOST = 600_000, REACH_MOST = 4608;
 	/** Tiers read (cells of 8 to 256 blocks: out to about what Distant Horizons holds). */
 	static final int TOP_TIER = 5;
 	private static volatile boolean busy;
@@ -77,33 +77,39 @@ public final class DhGroundL1Feed {
 		int did = 0;
 		try {
 			for (int t = 0; t <= Math.min(TOP_TIER, DhGroundTile.TIERS - 1); t++) {
-				int cell = DhGroundTile.cell(t), half = cell / 2, reach = (cells / 2 + 2) * cell;
-				// (corners at the multiples of the cell, middles half a cell off both ways: every half cell, the mixed ones left out)
-				int x0 = Math.floorDiv(cx - reach, half) * half, z0 = Math.floorDiv(cz - reach, half) * half;
-				for (int z = z0; z <= cz + reach; z += half) {
-					boolean zc = Math.floorMod(z, cell) == 0;
-					for (int x = x0; x <= cx + reach; x += half) {
-						if ((Math.floorMod(x, cell) == 0) != zc) continue;
-						// (inside the loaded chunks the server's true columns come: L0, better than these)
-						if (Math.abs(x - cx) < loadedBlocks && Math.abs(z - cz) < loadedBlocks) continue;
-						long key = (long) x << 32 | z & 0xFFFFFFFFL, now = System.nanoTime();
-						Long seen = SEEN.get(key);
-						if (seen != null && (seen > 0 ? now - seen < AGAIN_NS : now + seen < MISSED_NS)) continue;
-						int[] s = DhGroundDhTerrain.surface(level, x, z, cache);
-						read++;
-						did++;
-						if (s == null) SEEN.put(key, -now);
-						else {
-							found++;
-							if (!DhGroundMeshTruth.offer(world, DhGroundL1.column(x, z, s))) {
-								// (the mesh has enough waiting: the rest the next pass)
-								refused++;
-								return;
+				// (the tier's ring is cells of its cells each way (DhGroundRings), two more for the tiles' outer corners; not past
+				// what Distant Horizons can hold)
+				int cell = DhGroundTile.cell(t), half = cell / 2, reach = Math.min((cells + 2) * cell, REACH_MOST);
+				int bx = Math.floorDiv(cx, half) * half, bz = Math.floorDiv(cz, half) * half, shells = reach / half;
+				// (corners at the multiples of the cell, middles half a cell off both ways: every half cell, the mixed ones left
+				// out; shell by shell outward from the camera, so what is near comes first when a pass is cut short)
+				for (int d = 0; d <= shells; d++) {
+					for (int i = -d; i <= d; i++) {
+						boolean edge = i == -d || i == d;
+						for (int j = -d; j <= d; j += edge || d == 0 ? 1 : 2 * d) {
+							int x = bx + i * half, z = bz + j * half;
+							if ((Math.floorMod(x, cell) == 0) != (Math.floorMod(z, cell) == 0)) continue;
+							// (inside the loaded chunks the server's true columns come: L0, better than these)
+							if (Math.abs(x - cx) < loadedBlocks && Math.abs(z - cz) < loadedBlocks) continue;
+							long key = (long) x << 32 | z & 0xFFFFFFFFL, now = System.nanoTime();
+							Long seen = SEEN.get(key);
+							if (seen != null && (seen > 0 ? now - seen < AGAIN_NS : now + seen < MISSED_NS)) continue;
+							int[] s = DhGroundDhTerrain.surface(level, x, z, cache);
+							read++;
+							did++;
+							if (s == null) SEEN.put(key, -now);
+							else {
+								found++;
+								if (!DhGroundMeshTruth.offer(world, DhGroundL1.column(x, z, s))) {
+									// (the mesh has enough waiting: the rest the next pass)
+									refused++;
+									return;
+								}
+								offered++;
+								SEEN.put(key, now);
 							}
-							offered++;
-							SEEN.put(key, now);
+							if (did >= PASS_COLUMNS || System.nanoTime() - t0 > PASS_NS) return;
 						}
-						if (did >= PASS_COLUMNS || System.nanoTime() - t0 > PASS_NS) return;
 					}
 				}
 			}
@@ -119,7 +125,7 @@ public final class DhGroundL1Feed {
 	}
 
 	static String status() {
-		return String.format(java.util.Locale.ROOT, "Distant Horizons' data (L1): %s; columns read %d, found %d, offered %d, passes %d (%.0f ms each, %.0f ms at most), stopped full %d",
-			!DhGroundConfig.meshDhData() ? "off (meshDhData)" : DhGroundDhTerrain.available() ? "on" : "not there", read, found, offered, passes, passes == 0 ? 0 : passNanos / 1e6 / passes, passMost / 1e6, refused);
+		return String.format(java.util.Locale.ROOT, "Distant Horizons' data (L1): %s; columns read %d, found %d, offered %d, passes %d (%.0f ms each, %.0f ms at most), stopped full %d, read errors %d",
+			!DhGroundConfig.meshDhData() ? "off (meshDhData)" : DhGroundDhTerrain.available() ? "on" : "not there", read, found, offered, passes, passes == 0 ? 0 : passNanos / 1e6 / passes, passMost / 1e6, refused, DhGroundDhTerrain.surfaceErrors);
 	}
 }
