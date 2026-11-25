@@ -1,0 +1,6 @@
+renderDistance:10
+guiScale:2
+bobView:false
+fovEffectScale:0.0
+renderClouds:"false"
+fov:0.0
