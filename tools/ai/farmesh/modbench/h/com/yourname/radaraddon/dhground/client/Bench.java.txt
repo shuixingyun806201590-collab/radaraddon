@@ -14,6 +14,8 @@ public class Bench {
 	}
 
 	static java.util.function.DoubleBinaryOperator TERRAIN = Bench::terrain;
+	/** Tiles with v7 corners (default; -Dbench.v7=false for the old cell-mean corners). */
+	static boolean V7 = !"false".equals(System.getProperty("bench.v7"));
 
 	static DhGroundTile tile(int tier, int tx, int tz) {
 		int L = DhGroundTile.LATTICE, n = DhGroundTile.N, c = DhGroundTile.cell(tier);
@@ -25,7 +27,13 @@ public class Bench {
 		int[] k = DhGroundColours.kinds(t0);
 		byte[] col = new byte[k.length];
 		for (int q = 0; q < k.length; q++) col[q] = DhGroundColours.code(q % 3, Math.min(7, k[q]));
-		return new DhGroundTile(tier, tx, tz, (short) 63, (short) -64, h, b, new short[] {0, 1, 2}, col);
+		DhGroundTile out = new DhGroundTile(tier, tx, tz, (short) 63, (short) -64, h, b, new short[] {0, 1, 2}, col);
+		if (!V7) return out;
+		// (v7: the corners sampled where they are, the top block = the ground's top - 1)
+		int C = DhGroundTile.N + 1;
+		short[] cs = new short[C * C];
+		for (int i = 0; i < C; i++) for (int j = 0; j < C; j++) cs[i * C + j] = (short) (Math.round(TERRAIN.applyAsDouble(x0 + i * c, z0 + j * c)) - 1);
+		return out.withCorners(cs);
 	}
 
 	public static void main(String[] a) throws Exception {

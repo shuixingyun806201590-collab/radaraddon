@@ -11,6 +11,10 @@ final class DhGroundMeshScratch {
 	final double[] base = new double[M * M], fine = new double[M * M], target = new double[M * M], w = new double[M * M], h = new double[M * M], to = new double[M * M];
 	final int[] light = new int[N1 * N1], faceLight = new int[DhGroundTile.N * DhGroundTile.N], ao = new int[M * M];
 	final float[] nx = new float[M * M], nz = new float[M * M];
+	/** v7 fan (11-25): one cell's five vertices before they are written as triangles: 0 a, 1 d, 2 e, 3 b, 4 the middle. */
+	final float[] vx = new float[5], vy = new float[5], vz = new float[5], vu = new float[5], vv = new float[5], vnx = new float[5], vnz = new float[5];
+	final int[] vl = new int[5], vao = new int[5];
+	final double[] vw = new double[5], vdh = new double[5];
 	private static final ThreadLocal<DhGroundMeshScratch> MINE = ThreadLocal.withInitial(DhGroundMeshScratch::new);
 
 	/** This thread's set as it is (the tile being built's arrays). */
