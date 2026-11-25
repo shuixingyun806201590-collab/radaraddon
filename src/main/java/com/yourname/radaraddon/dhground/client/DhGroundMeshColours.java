@@ -190,6 +190,20 @@ public final class DhGroundMeshColours {
 	}
 
 	/**
+	 * WATER-1 (FM-WATER, 11-25): a water texel's alpha, its depth for the sea bed's light in the ground pass (far_mesh.fsh, the
+	 * bed seen through vanilla's water where its own bed is not loaded: lit by sky light 15 - depth as vanilla lights it, the
+	 * same ceil(depth) as vanillaWater). DEPTH_STEP a block, 1 to 16 blocks (16: 15 and deeper, sky light 0); 0 depth not known
+	 * (the water's face over the sea's level: a river or lake up high, whose own level the tile has not), which the shader takes
+	 * as DEPTH_UNKNOWN blocks, not as none. At most 16 DEPTH_STEP = 96, under 0.4: land stays 255, water under 0.5.
+	 */
+	static final int DEPTH_STEP = 6;
+
+	static int depthAlpha(double depth) {
+		if (!(depth > 0)) return 0;
+		return DEPTH_STEP * Math.max(1, Math.min(16, (int) Math.ceil(depth)));
+	}
+
+	/**
 	 * Tile t's samples worked out (stutter 11-24: done in put() on the client thread, a coarse tile 6-7 ms and up to 19, up to 200
 	 * tiles a second): SIDE x SIDE ground texels (ABGR, alpha its baked hill shade) then as many water texels. No game state but
 	 * the biomes (read only) and `looks` (concurrent): any thread.
@@ -262,10 +276,10 @@ public final class DhGroundMeshColours {
 				// its own (DhGroundPalette.varied, in area() above))
 				if (!art && t.tier <= 2 && kind < DhGroundColours.WATER) rgb = varied(rgb, kind, look, wx0 + (si + 0.5) * sample, wz0 + (sj + 0.5) * sample);
 				// (NativeImage is ABGR. The ground's alpha: its baked hill shade, PL-025 §8 ⑦; the water's alpha: what the server
-				// called it, land 255, water 0, for /radar_farmesh debug 3 only)
+				// called it, land 255, water under 0.4 (WATER-1: its depth, depthAlpha), so under 0.5 is water as before)
 				int shade = (int) Math.round(255 * shade(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB));
 				out[si * side + sj] = shade << 24 | (rgb & 0xFF) << 16 | (rgb & 0xFF00) | (rgb >> 16 & 0xFF);
-				out[side * side + si * side + sj] = (kind >= DhGroundColours.WATER ? 0 : 0xFF000000) | (water & 0xFF) << 16 | (water & 0xFF00) | (water >> 16 & 0xFF);
+				out[side * side + si * side + sj] = (kind >= DhGroundColours.WATER ? depthAlpha(depth[si * side + sj] * 8) << 24 : 0xFF000000) | (water & 0xFF) << 16 | (water & 0xFF00) | (water >> 16 & 0xFF);
 			}
 		}
 		return out;
