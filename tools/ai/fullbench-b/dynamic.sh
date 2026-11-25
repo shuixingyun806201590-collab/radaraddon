@@ -14,7 +14,7 @@ gl0=$(grep -c "OpenGL debug message" $LOG)
 st start
 $XD cmd "radar_farmesh composite owner true"; $XD cmd "radar_farmesh waterdiag 6"
 $XD cmd "tp @s 8000 120 -2000 270 20"; sleep 30
-for i in $(seq -w 0 29); do $XD cmd "tp @s $((8000 + 10#$i * 50)) 120 -2000 270 20"; shot "$O/a1/hop$i.png"; done
+for i in $(seq -w 0 29); do CHAT_WAIT=10 $XD cmd "tp @s $((8000 + 10#$i * 50)) 120 -2000 270 20"; sleep 1; r=$(grep "\[CHAT\]" $LOG | tail -1 | sed "s/.*\[CHAT\] //"); echo "$i $r" >> "$O/a1/chat.txt"; case "$r" in *Incorrect*|*Unknown*) DISPLAY=:77 /root/fullbench/tools/venv/bin/python /root/fullbench/tools/xdrive.py key Escape;; esac; sleep 1; shot "$O/a1/hop$i.png"; done   # a failed (mangled) command leaves the chat open: closed with Escape only then; replies kept to check every hop landed
 st after-a1
 $XD cmd "tp @s 12000 120 -6000 270 20"
 for i in $(seq -w 0 19); do sleep 3; shot "$O/a2/t$i.png"; done
