@@ -4,6 +4,7 @@
 DhGroundLane (which tiles, in what order), DhGroundMotion (speed by the clock), DhGroundBudget (what a client may
 cost the server), DhGroundTile (keys, how far down a cell is drawn). With mutations: each must be noticed.
 """
+import argparse
 import shutil
 import subprocess
 import sys
@@ -161,10 +162,27 @@ public class Probe {
   // a shore inside a cell (a sub-cell's middle across the sea, the nine points on one side, near it): split
   java.util.function.IntBinaryOperator lake=(x,z)-> (x==2&&z==2)? 62 : 64;
   boolean inside=DhGroundSplit.splitByEdges(lake,0,0,8,1.0,63);
+  // A shore at ONE corner: no edge deviation above 1 and no wet quarter
+  // center. Only the explicit corner/edge water transition rule can split.
+  java.util.function.IntBinaryOperator cornerShore=(x,z)->x==0&&z==0?62: x==4&&z==0||x==0&&z==4?63:64;
+  boolean cornerWet=DhGroundSplit.splitByEdges(cornerShore,0,0,8,1.0,63);
+  // Independent world-coordinate oracle for BOTH cached and uncached rings.
+  // Flat 70 except a single raised edge midpoint in world cell (0,-1).
+  // Both tiles containing that world cell must agree with splitByEdges itself.
+  java.util.function.IntBinaryOperator ringHeight=(x,z)->x==4&&z==-8?90:70;
+  boolean[] ringRaw=DhGroundSplit.flagsByEdges(ringHeight,0,0,n,8,1.0,63);
+  java.util.Map<Long,Boolean> ringCache=new java.util.HashMap<>();
+  boolean[] ringCached=DhGroundSplit.flagsByEdges(ringHeight,0,0,n,8,1.0,63,ringCache);
+  boolean ringOracle=DhGroundSplit.splitByEdges(ringHeight,0,-1,8,1.0,63)
+    && !DhGroundSplit.splitByEdges(ringHeight,0,0,8,1.0,63);
+  for(int i=-1;i<=n;i++) for(int j=-1;j<=n;j++){
+   boolean expected=DhGroundSplit.splitByEdges(ringHeight,i,j,8,1.0,63);
+   ringOracle &= DhGroundSplit.flag(ringRaw,n,i,j)==expected && DhGroundSplit.flag(ringCached,n,i,j)==expected;
+  }
   // the level: busy 90% -> 0 at once; calm 9 s still 0, the 10th 2; 70% -> 1
   int[] lv={2,0}; lv=DhGroundSplit.nextLevel(lv[0],lv[1],0.9,20); int down=lv[0]; for(int s2=0;s2<9;s2++) lv=DhGroundSplit.nextLevel(lv[0],lv[1],0.3,20); int at9=lv[0]; lv=DhGroundSplit.nextLevel(lv[0],lv[1],0.3,20); int at10=lv[0];
   int mid=DhGroundSplit.nextLevel(2,0,0.7,20)[0], tick=DhGroundSplit.nextLevel(2,0,0.3,50)[0];
-  System.out.println("FINE roundTrip="+bad+" flags="+flagBad+" edge="+edgeBad+" shared="+(had>50)+" bytes="+(bytes/200)+" level="+down+","+at9+","+at10+","+mid+","+tick+" edgeRule="+edgeRuleBad+" edgeSome="+(edgeSplit>edgeCells/10&&edgeSplit<edgeCells*9/10)+" cache="+cacheBad+" insideShore="+inside+" needMissing="+needMissing);
+  System.out.println("FINE roundTrip="+bad+" flags="+flagBad+" edge="+edgeBad+" shared="+(had>50)+" bytes="+(bytes/200)+" level="+down+","+at9+","+at10+","+mid+","+tick+" edgeRule="+edgeRuleBad+" edgeSome="+(edgeSplit>edgeCells/10&&edgeSplit<edgeCells*9/10)+" cache="+cacheBad+" insideShore="+inside+" needMissing="+needMissing+" cornerWet="+cornerWet+" ringOracle="+ringOracle);
  }
  static int run(int seed, int CS, int ASKS){
    Random rnd=new Random(seed); int top=5; double[] rad=DhGroundRings.radii(top+1,0,48);
@@ -617,8 +635,8 @@ MUTATIONS = [
     ("corners inside not curved", "double[] wi = i == 0 || i == DhGroundTile.N ? LINE : CURVE", "double[] wi = LINE", "DhGroundMeshMath", "SEAM"),
     ("a sample is its middle sub-sample, not the most of its 2 x 2", "if (2 * wet > all || 2 * wet == all && water(height(t, (si + 0.5) / SUB, (sj + 0.5) / SUB), t.sea)) best = WATER;", "if (wet > 0) best = WATER;", "DhGroundColours", "MAJORITY"),
     ("texture blocks not aligned to tiles", "return Math.floorMod(tileCoord * SIDE, tex);", "return Math.floorMod(tileCoord * SIDE + 7, tex);", "DhGroundColours", "COLOURS"),
-    ("a block with unlike corners is not asked through", "out[(si + 1) * SIDE + sj] = ask.at(si + 1, sj);", "out[(si + 1) * SIDE + sj] = c;", "DhGroundColours", "BIOMES"),
-    ("a block filled though its corners differ", "if (c == corner[(a + 1) * l + b] && c == corner[a * l + b + 1] && c == corner[(a + 1) * l + b + 1]) {", "if (c == corner[(a + 1) * l + b] || c == corner[a * l + b + 1]) {", "DhGroundColours", "BIOMES"),
+    ("a block with unlike corners is not asked through", "if (c == corner[(a + 1) * l + b] && c == corner[a * l + b + 1] && c == corner[(a + 1) * l + b + 1]) {\n\t\t\t\t\tout[(si + 1) * SIDE + sj] = out[si * SIDE + sj + 1] = out[(si + 1) * SIDE + sj + 1] = c;\n\t\t\t\t} else {\n\t\t\t\t\tout[(si + 1) * SIDE + sj] = ask.at(si + 1, sj);\n\t\t\t\t\tout[si * SIDE + sj + 1] = ask.at(si, sj + 1);\n\t\t\t\t\tout[(si + 1) * SIDE + sj + 1] = ask.at(si + 1, sj + 1);\n\t\t\t\t\tif (sub != null)", "if (c == corner[(a + 1) * l + b] && c == corner[a * l + b + 1] && c == corner[(a + 1) * l + b + 1]) {\n\t\t\t\t\tout[(si + 1) * SIDE + sj] = out[si * SIDE + sj + 1] = out[(si + 1) * SIDE + sj + 1] = c;\n\t\t\t\t} else {\n\t\t\t\t\tout[(si + 1) * SIDE + sj] = c;\n\t\t\t\t\tout[si * SIDE + sj + 1] = ask.at(si, sj + 1);\n\t\t\t\t\tout[(si + 1) * SIDE + sj + 1] = ask.at(si + 1, sj + 1);\n\t\t\t\t\tif (sub != null)", "DhGroundColours", "BIOMES"),
+    ("a block filled though its corners differ", "if (c == corner[(a + 1) * l + b] && c == corner[a * l + b + 1] && c == corner[(a + 1) * l + b + 1]) {\n\t\t\t\t\tout[(si + 1) * SIDE + sj] = out[si * SIDE + sj + 1] = out[(si + 1) * SIDE + sj + 1] = c;\n\t\t\t\t} else {\n\t\t\t\t\tout[(si + 1) * SIDE + sj] = ask.at(si + 1, sj);\n\t\t\t\t\tout[si * SIDE + sj + 1] = ask.at(si, sj + 1);\n\t\t\t\t\tout[(si + 1) * SIDE + sj + 1] = ask.at(si + 1, sj + 1);\n\t\t\t\t\tif (sub != null)", "if (c == corner[(a + 1) * l + b] || c == corner[a * l + b + 1]) {\n\t\t\t\t\tout[(si + 1) * SIDE + sj] = out[si * SIDE + sj + 1] = out[(si + 1) * SIDE + sj + 1] = c;\n\t\t\t\t} else {\n\t\t\t\t\tout[(si + 1) * SIDE + sj] = ask.at(si + 1, sj);\n\t\t\t\t\tout[si * SIDE + sj + 1] = ask.at(si, sj + 1);\n\t\t\t\t\tout[(si + 1) * SIDE + sj + 1] = ask.at(si + 1, sj + 1);\n\t\t\t\t\tif (sub != null)", "DhGroundColours", "BIOMES"),
     ("a group is made before it is full or the time is up", "if (pending > 0 && now - dirtySince < HOLD) return NOTHING;", "", "DhGroundGroupRule", "GROUPS"),
     ("loaded chunks under a group do not take it away", "if (loaded >= LOADED || now < awayUntil) return drawn ? TAKE_AWAY : NOTHING;", "if (now < awayUntil) return drawn ? TAKE_AWAY : NOTHING;", "DhGroundGroupRule", "GROUPS"),
     ("no hysteresis: made again at once after being taken away", "if (loaded >= LOADED || now < awayUntil)", "if (loaded >= LOADED)", "DhGroundGroupRule", "GROUPS"),
@@ -632,7 +650,7 @@ MUTATIONS = [
     ("fine: an edge's middle had by the cell north of it only", "		return split(i, j) || split(i, j - 1);", "		return split(i, j);", "DhGroundFine", "FINE"),
     ("fine: a far sample not escaped", "if (v != DhGroundTile.NONE && d > -128 && d < 128) out.writeByte(d);", "if (v != DhGroundTile.NONE) out.writeByte(d);", "DhGroundFine", "FINE"),
     ("fine: the edge rule's shore not looked at", "		if (lo < sea && hi >= sea) return true;", "", "DhGroundSplit", "FINE"),
-    ("fine: the edge rule's ring one cell off", "splitByEdges(h, tx * n + i, tz * n + j, cell, te, sea);", "splitByEdges(h, tx * n + i, tz * n + j + (j < 0 ? 1 : 0), cell, te, sea);", "DhGroundSplit", "FINE"),
+    ("fine: the edge rule's ring one cell off", "int gx = tx * n + i, gz = tz * n + j;", "int gx = tx * n + i, gz = tz * n + j + (j < 0 ? 1 : 0);", "DhGroundSplit", "FINE"),
     ("fine: the shore inside a cell not asked", "		if (lo > sea + SHORE_NEAR || hi < sea - SHORE_NEAR) return false;", "		if (true) return false;", "DhGroundSplit", "FINE"),
     ("fine: a cached answer of another cell", "			long k = (long) gx << 32 | (gz & 0xFFFFFFFFL);", "			long k = (long) gx << 32;", "DhGroundSplit", "FINE"),
     ("fine: the level up at once", "return ++calm >= CALM ? new int[] {want, 0} : new int[] {level, calm};", "return new int[] {want, 0};", "DhGroundSplit", "FINE"),
@@ -731,7 +749,7 @@ def verdicts(out):
         "ONETIER": f("ONETIER", "missing") == "0",
         "TRUTHCACHE": f("TRUTHCACHE", "g") == "true,true,false" and f("TRUTHCACHE", "mixed") == "true,true,true" and f("TRUTHCACHE", "none") == "false" and f("TRUTHCACHE", "went") == "511"
         and f("TRUTHCACHE", "near") == "true" and f("TRUTHCACHE", "far") == "true" and f("TRUTHCACHE", "push") == "8,0,8" and f("TRUTHCACHE", "merged") == "10" and f("TRUTHCACHE", "restart") == "true",
-        "FINE": f("FINE", "roundTrip") == "0" and f("FINE", "flags") == "0" and f("FINE", "edge") == "0" and f("FINE", "shared") == "true" and f("FINE", "level") == "0,0,2,1,0" and f("FINE", "edgeRule") == "0" and f("FINE", "edgeSome") == "true" and f("FINE", "cache") == "0" and f("FINE", "needMissing") == "0" and f("FINE", "insideShore") == "true",
+        "FINE": f("FINE", "roundTrip") == "0" and f("FINE", "flags") == "0" and f("FINE", "edge") == "0" and f("FINE", "shared") == "true" and f("FINE", "level") == "0,0,2,1,0" and f("FINE", "edgeRule") == "0" and f("FINE", "edgeSome") == "true" and f("FINE", "cache") == "0" and f("FINE", "needMissing") == "0" and f("FINE", "insideShore") == "true" and f("FINE", "cornerWet") == "true" and f("FINE", "ringOracle") == "true",
         "SPLIT": f("SPLIT", "badArea") == "0" and f("SPLIT", "neg") == "0" and f("SPLIT", "inner") == "0" and f("SPLIT", "differ") == "0" and f("SPLIT", "ringDiffer") == "0" and f("SPLIT", "selfMask") == "15" and f("SPLIT", "midShare") == "true" and f("SPLIT", "templates") == "33",
         "TRUTHDISK": f("TRUTHDISK", "first") == "true" and f("TRUTHDISK", "early") == "false" and f("TRUTHDISK", "back") == "70/62/1,50/none/4,33/none/0,-40/-41/2" and f("TRUTHDISK", "off") == "true" and f("TRUTHDISK", "lazy") == "true" and f("TRUTHDISK", "other") == "true" and f("TRUTHDISK", "tmp") == "0",
         "DISKCACHE": f("DISKCACHE", "miss") == "true" and f("DISKCACHE", "same") == "true" and f("DISKCACHE", "other") == "true" and f("DISKCACHE", "bad") == "true" and f("DISKCACHE", "trimmed") == "true" and f("DISKCACHE", "clean") == "true" and f("DISKCACHE", "gone") == "true",
@@ -739,8 +757,33 @@ def verdicts(out):
     }
 
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--anchor-only", action="store_true", help="check every mutation anchor without compiling")
+parser.add_argument("--baseline-only", action="store_true", help="run unmodified Java probe only")
+parser.add_argument("--mutation", action="append", default=[], help="only run mutations matching any case-insensitive name/group substring")
+parser.add_argument("--list-mutations", action="store_true")
+args = parser.parse_args()
 sources = {n: (DIR / (n + ".java")).read_text(encoding="utf-8") for n in NAMES}
+selected = [m for m in MUTATIONS if not args.mutation or any(q.lower() in (m[0]+" "+m[3]+" "+m[4]).lower() for q in args.mutation)]
+if not selected:
+    parser.error("no mutations matched")
+if args.list_mutations:
+    for what, _, _, name, line in selected: print(name, line, what)
+    sys.exit(0)
+if args.anchor_only:
+    for what, old, new, name, line in selected:
+        count = sources[name].count(old)
+        check(count == 1 and old != new, f"mutation '{what}': anchor count {count}, expected 1 and changed replacement")
+    print(("PASS" if FAIL == 0 else "FAIL"), "mutation anchors", PASS, "passed,", FAIL, "failed")
+    sys.exit(1 if FAIL else 0)
 out = run(sources)
+if out is None:
+    print("FAIL baseline: Java JDK is required")
+    sys.exit(1)
+if out.startswith("COMPILE") or "\nRUN " in out:
+    print(out)
+    print("FAIL baseline compilation or execution")
+    sys.exit(1)
 if out is not None:
     print(out)
     check(not out.startswith("COMPILE") and "\nRUN " not in out, "the classes compile on their own (no game types) and the probe runs")
@@ -792,14 +835,18 @@ if out is not None:
     }
     for k, text in names.items():
         check(v.get(k), text)
-    if all(v.values()):
-        for what, old, new, name, line in MUTATIONS:
+    if all(v.values()) and not args.baseline_only:
+        for what, old, new, name, line in selected:
             if sources[name].count(old) != 1:
                 check(False, f"mutation '{what}': its place in the source was not found exactly once")
                 continue
             m = run({**sources, name: sources[name].replace(old, new)})
-            bad = m is None or m.startswith("COMPILE") or "\nRUN " in m or not verdicts(m).get(line)
-            check(bad, f"mutation '{what}' goes unnoticed by {line}")
+            if m is None or m.startswith("COMPILE") or "\nRUN " in m:
+                # An invalid mutant is not evidence that its intended assertion
+                # detected the bug. Report separately rather than false PASS.
+                check(False, f"mutation '{what}': compiler/runtime failure, not a verified behavioural kill: {str(m)[-500:]}")
+                continue
+            check(not verdicts(m).get(line), f"mutation '{what}' goes unnoticed by {line}")
 
 print(("PASS" if FAIL == 0 else "FAIL"), "dh_ground", PASS, "passed,", FAIL, "failed")
 sys.exit(1 if FAIL else 0)
