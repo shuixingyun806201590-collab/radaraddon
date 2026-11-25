@@ -85,10 +85,15 @@ DH 近平面实际值与 DH 深度纹理格式（24 位/32F）待台架读出；
 | t5 | 256 | 12.3 km | 24.6 | 38.8 |
 高度误差 p95 为外缘 bias 的 1.5–2.3 倍（档内缘处 bias 减半，约 3–4.6 倍），且斜视时竖直误差沿视线放大 1/tanθ。故 bias 不能也不应吸收网格高度误差（AIRC：不许用加大 bias 掩盖）：网格高于真实处会盖住 DH/原版顶面（花斑），低于处侧墙露出约 δh。根治在 FM2-1b（已加载区样本=真实高度）与 L1（DH 数据进网格）；本卡只保证判定逐像素正确，误差的可见后果在台架逐档如实截图。
 
+## 6.4 V7 鉴别进展（整机台架已验，bench/fullbench-b-results@4f57f4709 1-frame-order 态 T3）
+- BSL 下 Iris gbuffer FBO 的深度附件就是主 FBO 深度 tex7；AFTER_WEATHER 的 keepDepth 从主 FBO 拷出的深度已含原版地形与水（探针 0.9992–0.9997，均 < 合成判定阈 0.99999）。⇒ 我先前的假设「拷到的深度不含地形」**被否定**；纱的来源另查（等陆地三张截图与 diag 比例）。
+- DH 在 Iris 下画进自己的 gbuffer（DH 深度 tex87），不在 tex7。
+- Iris 阴影遍也派发 SOLID/CUTOUT/TRANSLUCENT 阶段事件（在 AFTER_SKY 之前）：G/W 已加阴影遍排除，且 W 结束即清本帧合成标志（不带入下一帧 AFTER_SKY 前的事件）。光影下本就不走合成路径，此为防御。
+
 ## 7 未证与残余
 - ~~DH 比较精度~~：整机台架读得 DH 深度 32F、近平面 18.35，8 km 处步长 <0.3 格（按 24 位上界估算 0.21），远小于 bias；原担心不成立。
 - 曲率起点 from 用 DH 远平面，可能远于 DH 实际已生成范围；高空观感待看。
-- V7 假设（未证实）：纱的半透明形态与 AfterPack blend 模式 `mix(c,pic,cloud)` 吻合；网格盖住相机下方 BSL 体积云——都指向 AFTER_WEATHER 拷到的深度不含地形（Iris 自有 depthtex 或 D24S8→D32F 拷贝失败）。鉴别：meshShaderDiag 三比例、拷贝后 glGetError、附件格式与 depthtex0 id、cover/horizon/blend 三张。
+- V7 假设（已被台架否定，见 §6.4）：纱的半透明形态与 AfterPack blend 模式 `mix(c,pic,cloud)` 吻合；网格盖住相机下方 BSL 体积云——都指向 AFTER_WEATHER 拷到的深度不含地形（Iris 自有 depthtex 或 D24S8→D32F 拷贝失败）。鉴别：meshShaderDiag 三比例、拷贝后 glGetError、附件格式与 depthtex0 id、cover/horizon/blend 三张。
 - 实体/方块实体在 G 之后画且只测主深度：网格若在其前会被它们盖住（几何上罕见，台架看）。
 - 遍中途失败的那一帧网格缺失（AFTER_SKY 已不画，无法回补），已报 AIRC 判定。
 - 光影路径：真实水下海床插不到光影包水下（合成在包之后），写进 status。
