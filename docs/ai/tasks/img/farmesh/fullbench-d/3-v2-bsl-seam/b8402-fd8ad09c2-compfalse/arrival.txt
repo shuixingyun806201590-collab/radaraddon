@@ -1,0 +1,17 @@
+06:29:12 noon wanted 1119: come 1119, on screen (live) 1119 holes 0
+06:32:01 dusk wanted 1119: come 1083, on screen (live) 695 holes 424
+06:32:43 1083 wanted 1119: come 1106, on screen (live) 777 holes 334
+06:33:25 1106 wanted 1119: come 1119, on screen (live) 1119 holes 0
+06:36:14 midnight wanted 1119: come 1044, on screen (live) 682 holes 437
+06:36:56 1044 wanted 1119: come 1119, on screen (live) 1074 holes 45
+06:37:38 1119 wanted 1119: come 1119, on screen (live) 1119 holes 0
+06:40:29 rain wanted 1119: come 1119, on screen (live) 777 holes 342
+06:41:10 1119 wanted 1119: come 1119, on screen (live) 777 holes 342
+06:41:52 1119 wanted 1119: come 1119, on screen (live) 885 holes 234
+06:42:34 1119 wanted 1119: come 1119, on screen (live) 885 holes 234
+06:43:16 1119 wanted 1119: come 1119, on screen (live) 1119 holes 0
+06:46:06 thunder wanted 1119: come 1119, on screen (live) 682 holes 437
+06:46:47 1119 wanted 1119: come 1119, on screen (live) 777 holes 342
+06:47:29 1119 wanted 1119: come 1119, on screen (live) 777 holes 342
+06:48:11 1119 wanted 1119: come 1119, on screen (live) 885 holes 0
+06:48:53 1119 wanted 1119: come 1119, on screen (live) 1119 holes 0

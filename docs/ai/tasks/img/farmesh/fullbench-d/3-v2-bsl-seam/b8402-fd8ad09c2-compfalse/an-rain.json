@@ -1,0 +1,46 @@
+{
+ "M_px": 51721,
+ "P_px": 564610,
+ "all": {
+  "n_mesh": 10534,
+  "n_pack": 10661,
+  "lum_ratio": 0.797,
+  "hue_diff": 1.2,
+  "sat_ratio": 1.231,
+  "pass": false
+ },
+ "left": {
+  "n_mesh": 3520,
+  "n_pack": 3624,
+  "lum_ratio": 0.851,
+  "hue_diff": 1.1,
+  "sat_ratio": 1.226,
+  "pass": false
+ },
+ "mid": {
+  "n_mesh": 3598,
+  "n_pack": 3621,
+  "lum_ratio": 0.747,
+  "hue_diff": 1.3,
+  "sat_ratio": 1.228,
+  "pass": false
+ },
+ "right": {
+  "n_mesh": 3416,
+  "n_pack": 3416,
+  "lum_ratio": 0.803,
+  "hue_diff": 1.3,
+  "sat_ratio": 1.24,
+  "pass": false
+ },
+ "v7": {
+  "T_px": 463080,
+  "eps": 6.0,
+  "V_px": 1136,
+  "V_share_T": 0.00245,
+  "MT_px": 0,
+  "MT_share_T": 0.0,
+  "MT_within_eps_share": null,
+  "verdict": "no overlay"
+ }
+}
