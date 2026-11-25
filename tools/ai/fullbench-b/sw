@@ -1,0 +1,3 @@
+#!/bin/bash
+# sw <seconds> <name> : wait for the slow client, then screenshot to shots/<name>.png
+sleep "$1"; DISPLAY=:77 /root/fullbench/tools/venv/bin/python /root/fullbench/tools/xdrive.py shot /root/fullbench/shots/$2.png

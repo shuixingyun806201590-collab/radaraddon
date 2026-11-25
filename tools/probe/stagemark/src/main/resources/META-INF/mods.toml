@@ -1,0 +1,9 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All Rights Reserved"
+[[mods]]
+modId="stagemark"
+version="0.1"
+displayName="Stage marker (bench only)"
+description="Bench-only: GL markers at each RenderLevelStageEvent stage and depth samples."
+displayTest="IGNORE_ALL_VERSION"

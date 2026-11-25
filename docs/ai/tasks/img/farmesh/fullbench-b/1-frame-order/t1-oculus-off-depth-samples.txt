@@ -1,0 +1,177 @@
+# 71 frames in file; showing #68; points: c=(640,360) tl=(320,180) tr=(960,180) bl=(320,540) br=(960,540) cUp=(640,288) cDown=(640,432)
+after_sky                   first fb=2 dt=f dm=t df=515 bl=f dhTex=-3
+    c      main d=1.000000 rgb=(180,208,255)  dh d=
+    tl     main d=1.000000 rgb=(120,167,255)  dh d=
+    tr     main d=1.000000 rgb=(120,167,255)  dh d=
+    bl     main d=1.000000 rgb=(180,208,255)  dh d=
+    br     main d=1.000000 rgb=(180,208,255)  dh d=
+    cUp    main d=1.000000 rgb=(180,208,255)  dh d=
+    cDown  main d=1.000000 rgb=(180,208,255)  dh d=
+after_sky                   last  fb=2 dt=f dm=t df=515 bl=f dhTex=-3
+    c      main d=1.000000 rgb=(146,126, 93)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=1.000000 rgb=( 78,105, 85)  dh d=
+    br     main d=1.000000 rgb=( 78,105, 85)  dh d=
+    cUp    main d=1.000000 rgb=( 34,106,118)  dh d=
+    cDown  main d=1.000000 rgb=( 72,101, 82)  dh d=
+after_solid_blocks          first fb=2 dt=t dm=t df=515 bl=f dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_solid_blocks          last  fb=2 dt=t dm=t df=515 bl=f dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_cutout_mipped_blocks  first fb=2 dt=t dm=t df=515 bl=f dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_cutout_mipped_blocks  last  fb=2 dt=t dm=t df=515 bl=f dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_cutout_blocks         first fb=2 dt=t dm=t df=515 bl=f dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_cutout_blocks         last  fb=2 dt=t dm=t df=515 bl=f dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_entities              first fb=2 dt=f dm=t df=515 bl=f dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_entities              last  fb=2 dt=f dm=t df=515 bl=f dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_block_entities        first fb=2 dt=f dm=t df=515 bl=f dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_block_entities        last  fb=2 dt=f dm=t df=515 bl=f dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_translucent_blocks    first fb=2 dt=t dm=t df=515 bl=t dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_translucent_blocks    last  fb=2 dt=t dm=t df=515 bl=f dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_tripwire_blocks       first fb=2 dt=t dm=t df=515 bl=t dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_tripwire_blocks       last  fb=2 dt=t dm=t df=515 bl=t dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_particles             first fb=2 dt=t dm=t df=515 bl=f dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_particles             last  fb=2 dt=t dm=t df=515 bl=f dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_weather               first fb=2 dt=t dm=f df=515 bl=f dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_weather               last  fb=2 dt=t dm=f df=515 bl=f dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_level                 first fb=2 dt=t dm=t df=515 bl=f dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=
+after_level                 last  fb=2 dt=t dm=t df=515 bl=f dhTex=-3
+    c      main d=0.999538 rgb=( 32, 39,  8)  dh d=
+    tl     main d=1.000000 rgb=(173,202,247)  dh d=
+    tr     main d=1.000000 rgb=(173,202,247)  dh d=
+    bl     main d=0.998825 rgb=( 46, 58, 13)  dh d=
+    br     main d=0.999200 rgb=( 50, 53, 27)  dh d=
+    cUp    main d=1.000000 rgb=( 39,114,126)  dh d=
+    cDown  main d=0.999079 rgb=( 38, 48, 10)  dh d=

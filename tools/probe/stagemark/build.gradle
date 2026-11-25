@@ -1,0 +1,15 @@
+// Bench-only client probe (台架B): marks every RenderLevelStageEvent stage in the GL stream (KHR_debug marker, seen by
+// apitrace) and, on demand, samples depth/FBO state at each stage. Not part of the mod; never deployed.
+// Build: <repo>/gradlew -p tools/probe/stagemark reobfJar
+plugins {
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+version = '0.1'
+group = 'com.fullbenchb'
+base { archivesName = 'stagemark-bench' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+minecraft { mappings channel: 'official', version: '1.20.1' }
+repositories { mavenCentral() }
+dependencies { minecraft 'net.minecraftforge:forge:1.20.1-47.2.0' }
+tasks.named('jar').configure { finalizedBy('reobfJar') }

@@ -1,0 +1,122 @@
+# frame 3252 of 3258 frames (marked kept: [3247, 3248, 3249, 3250, 3251, 3252]); calls 18333268..18340885
+    18333268 CLEAR GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT fbo=0 dm=1 cmask=1111
+    18333269 bind GL_FRAMEBUFFER=2
+    18333295 CLEAR GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT fbo=2 dm=1 cmask=1111
+    18333296 bind GL_FRAMEBUFFER=2
+    18333308-18333308   DRAW x1     prog=34    fbo=2    dt=0 dm=0 df=GL_LEQUAL blend=0 cmask=1111 vp=0,0,1280,720
+    18333326-18333341   DRAW x2     prog=49    fbo=2    dt=0 dm=0 df=GL_LEQUAL blend=1 cmask=1111 vp=0,0,1280,720
+  18333347 ==== SM>minecraft:after_sky/first f0
+    18333454-18333454   DRAW x1     prog=250   fbo=2    dt=0 dm=0 df=GL_LEQUAL blend=0 cmask=1111 vp=0,0,1280,720
+    18333479-18333479   DRAW x1     prog=37    fbo=2    dt=0 dm=0 df=GL_LEQUAL blend=1 cmask=1111 vp=0,0,1280,720
+    18333529-18336055   DRAW x46    prog=250   fbo=2    dt=1 dm=1 df=GL_LEQUAL blend=0 cmask=1111 vp=0,0,1280,720
+    18336082-18336082   DRAW x1     prog=37    fbo=2    dt=1 dm=0 df=GL_LEQUAL blend=1 cmask=1111 vp=0,0,1280,720
+    18336086 CLEAR GL_DEPTH_BUFFER_BIT fbo=2 dm=1 cmask=1111
+  18336089 ==== SM>minecraft:after_sky/last f0
+    18336134 bind GL_FRAMEBUFFER=1
+    18336135 bind GL_FRAMEBUFFER=1
+    18336165 CLEAR GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT fbo=1 dm=1 cmask=1111
+    18336179-18336410   DRAW x34    prog=3     fbo=1    dt=1 dm=1 df=GL_LESS blend=0 cmask=1111 vp=0,0,1280,720
+    18336478 bind GL_FRAMEBUFFER=8
+    18336479 bind GL_FRAMEBUFFER=8
+    18336491-18336491   DRAW x1     prog=288   fbo=8    dt=0 dm=1 df=GL_LESS blend=0 cmask=1111 vp=0,0,1280,720
+    18336513 bind GL_READ_FRAMEBUFFER=8
+    18336514 bind GL_READ_FRAMEBUFFER=8
+    18336515 bind GL_DRAW_FRAMEBUFFER=1
+    18336516 bind GL_DRAW_FRAMEBUFFER=1
+    18336520-18336520   DRAW x1     prog=291   fbo=1    dt=0 dm=1 df=GL_LESS blend=1 cmask=1111 vp=0,0,1280,720
+    18336522 bind GL_FRAMEBUFFER=0
+    18336523 bind GL_FRAMEBUFFER=0
+    18336525 bind GL_FRAMEBUFFER=1
+    18336526 bind GL_FRAMEBUFFER=1
+    18336551 ATTACH fbo 1 GL_COLOR_ATTACHMENT0 <- 61
+    18336552 ATTACH fbo 1 GL_COLOR_ATTACHMENT1 <- 0
+    18336553 ATTACH fbo 1 GL_DEPTH_ATTACHMENT <- 60
+    18336640-18336871   DRAW x34    prog=3     fbo=1    dt=1 dm=1 df=GL_LESS blend=1 cmask=1111 vp=0,0,1280,720
+    18336930 bind GL_FRAMEBUFFER=2
+    18336931 bind GL_FRAMEBUFFER=2
+    18336935-18336935   DRAW x1     prog=294   fbo=2    dt=0 dm=1 df=GL_LESS blend=0 cmask=1111 vp=0,0,1280,720
+    18336936 bind GL_FRAMEBUFFER=0
+    18336937 bind GL_FRAMEBUFFER=0
+    18336939 bind GL_FRAMEBUFFER=1
+    18336940 bind GL_FRAMEBUFFER=1
+    18336966 ATTACH fbo 1 GL_COLOR_ATTACHMENT0 <- 61
+    18336967 ATTACH fbo 1 GL_COLOR_ATTACHMENT1 <- 0
+    18336968 ATTACH fbo 1 GL_DEPTH_ATTACHMENT <- 60
+    18336990 bind GL_FRAMEBUFFER=2
+    18336991 bind GL_FRAMEBUFFER=2
+    18337020-18337040   DRAW x6     prog=299   fbo=2    dt=1 dm=1 df=GL_LEQUAL blend=0 cmask=1111 vp=0,0,1280,720
+    18337064-18337084   DRAW x6     prog=302   fbo=2    dt=1 dm=1 df=GL_LEQUAL blend=0 cmask=1111 vp=0,0,1280,720
+  18337095 ==== SM>minecraft:after_solid_blocks/first f0
+    18337100 bind GL_FRAMEBUFFER=14
+    18337103 CLEAR GL_DEPTH_BUFFER_BIT fbo=14 dm=1 cmask=1111
+    18337152-18339852   DRAW x46    prog=250   fbo=14   dt=1 dm=1 df=GL_LEQUAL blend=0 cmask=1111 vp=0,0,1280,720
+    18339866 bind GL_FRAMEBUFFER=2
+  18339869 ==== SM>minecraft:after_solid_blocks/last f0
+  18339881 ==== SM>minecraft:after_cutout_mipped_blocks/first f0
+  18339882 ==== SM>minecraft:after_cutout_mipped_blocks/last f0
+  18339893 ==== SM>minecraft:after_cutout_blocks/first f0
+  18339894 ==== SM>minecraft:after_cutout_blocks/last f0
+    18339920 bind GL_FRAMEBUFFER=5
+    18339924 CLEAR GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT fbo=5 dm=1 cmask=1111
+    18339925 bind GL_FRAMEBUFFER=0
+    18339926 bind GL_FRAMEBUFFER=2
+  18339927 ==== SM>minecraft:after_entities/first f0
+  18339928 ==== SM>minecraft:after_entities/last f0
+  18339929 ==== SM>minecraft:after_block_entities/first f0
+  18339932 ==== SM>minecraft:after_block_entities/last f0
+    18339967-18339971   DRAW x2     prog=305   fbo=2    dt=1 dm=1 df=GL_LEQUAL blend=1 cmask=1111 vp=0,0,1280,720
+  18339986 ==== SM>minecraft:after_translucent_blocks/first f0
+  18340012 ==== SM>minecraft:after_translucent_blocks/last f0
+  18340022 ==== SM>minecraft:after_tripwire_blocks/first f0
+  18340023 ==== SM>minecraft:after_tripwire_blocks/last f0
+  18340037 ==== SM>minecraft:after_particles/first f0
+  18340048 ==== SM>minecraft:after_particles/last f0
+  18340050 ==== SM>minecraft:after_weather/first f0
+  18340053 ==== SM>minecraft:after_weather/last f0
+  18340055 ==== SM>minecraft:after_level/first f0
+  18340057 ==== SM>minecraft:after_level/last f0
+    18340058 CLEAR GL_DEPTH_BUFFER_BIT fbo=2 dm=1 cmask=1111
+    18340079-18340079   DRAW x1     prog=4     fbo=2    dt=0 dm=0 df=GL_LEQUAL blend=1 cmask=1110 vp=0,0,1280,720
+    18340086 bind GL_FRAMEBUFFER=2
+    18340088 CLEAR GL_DEPTH_BUFFER_BIT fbo=2 dm=1 cmask=1111
+    18340123-18340123   DRAW x1     prog=160   fbo=2    dt=1 dm=1 df=GL_LEQUAL blend=1 cmask=1111 vp=0,0,1280,720
+    18340150-18340150   DRAW x1     prog=49    fbo=2    dt=0 dm=0 df=GL_LEQUAL blend=1 cmask=1111 vp=0,0,1280,720
+    18340157 CLEAR GL_DEPTH_BUFFER_BIT fbo=2 dm=1 cmask=1111
+    18340170 bind GL_FRAMEBUFFER=9
+    18340172 CLEAR GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT fbo=9 dm=1 cmask=1111
+    18340173 CLEAR GL_DEPTH_BUFFER_BIT fbo=9 dm=1 cmask=1111
+    18340187-18340187   DRAW x1     prog=194   fbo=9    dt=1 dm=1 df=GL_LEQUAL blend=1 cmask=1111 vp=0,0,512,512
+    18340234-18340411   DRAW x20    prog=269   fbo=9    dt=1 dm=1 df=GL_LEQUAL blend=1 cmask=1111 vp=0,0,512,512
+    18340425 bind GL_FRAMEBUFFER=0
+    18340426 bind GL_FRAMEBUFFER=10
+    18340427 CLEAR GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT fbo=10 dm=1 cmask=1111
+    18340445-18340445   DRAW x1     prog=264   fbo=10   dt=0 dm=1 df=GL_LEQUAL blend=0 cmask=1111 vp=0,0,512,512
+    18340479 bind GL_FRAMEBUFFER=0
+    18340480 bind GL_FRAMEBUFFER=2
+    18340481 bind GL_FRAMEBUFFER=2
+    18340499-18340499   DRAW x1     prog=264   fbo=2    dt=0 dm=1 df=GL_LEQUAL blend=1 cmask=1111 vp=0,0,1280,720
+    18340514-18340514   DRAW x1     prog=49    fbo=2    dt=0 dm=1 df=GL_LEQUAL blend=1 cmask=1111 vp=0,0,1280,720
+    18340599-18340599   DRAW x1     prog=160   fbo=2    dt=1 dm=1 df=GL_LEQUAL blend=1 cmask=1111 vp=0,0,1280,720
+    18340625-18340625   DRAW x1     prog=23    fbo=2    dt=1 dm=1 df=GL_LEQUAL blend=1 cmask=1111 vp=0,0,1280,720
+    18340649-18340746   DRAW x7     prog=34    fbo=2    dt=0 dm=1 df=GL_LEQUAL blend=1 cmask=1111 vp=0,0,1280,720
+    18340767-18340767   DRAW x1     prog=26    fbo=2    dt=1 dm=1 df=GL_GREATER blend=1 cmask=0000 vp=0,0,1280,720
+    18340807-18340807   DRAW x1     prog=160   fbo=2    dt=1 dm=1 df=GL_LEQUAL blend=1 cmask=1111 vp=0,0,1280,720
+    18340850 CLEAR GL_DEPTH_BUFFER_BIT fbo=2 dm=1 cmask=1111
+    18340866 bind GL_FRAMEBUFFER=0
+    18340885-18340885   DRAW x1     prog=4     fbo=0    dt=0 dm=0 df=GL_LEQUAL blend=0 cmask=1110 vp=0,0,1280,720
+
+# FBO attachments seen (whole trace, last value)
+  fbo 1: GL_COLOR_ATTACHMENT0=61, GL_DEPTH_ATTACHMENT=60, GL_COLOR_ATTACHMENT1=0
+  fbo 2: GL_COLOR_ATTACHMENT0=6, GL_DEPTH_ATTACHMENT=7, GL_STENCIL_ATTACHMENT=7
+  fbo 3: GL_COLOR_ATTACHMENT0=22, GL_DEPTH_ATTACHMENT=23, GL_STENCIL_ATTACHMENT=23
+  fbo 4: GL_COLOR_ATTACHMENT0=41, GL_DEPTH_ATTACHMENT=42, GL_STENCIL_ATTACHMENT=42
+  fbo 5: GL_COLOR_ATTACHMENT0=43, GL_DEPTH_ATTACHMENT=44, GL_STENCIL_ATTACHMENT=44
+  fbo 6: GL_COLOR_ATTACHMENT0=45, GL_DEPTH_ATTACHMENT=46
+  fbo 7: GL_COLOR_ATTACHMENT0=47, GL_DEPTH_ATTACHMENT=48
+  fbo 8: GL_COLOR_ATTACHMENT0=63
+  fbo 9: GL_COLOR_ATTACHMENT0=65
+  fbo 10: GL_COLOR_ATTACHMENT0=66, GL_DEPTH_ATTACHMENT=1
+  fbo 11: GL_COLOR_ATTACHMENT0=67, GL_DEPTH_ATTACHMENT=2
+  fbo 12: GL_COLOR_ATTACHMENT0=68
+  fbo 13: GL_COLOR_ATTACHMENT0=69
+  fbo 14: GL_COLOR_ATTACHMENT0=6, GL_DEPTH_ATTACHMENT=3
