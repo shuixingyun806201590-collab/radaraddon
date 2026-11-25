@@ -216,6 +216,22 @@ final class DhGroundCanopy {
 			&& 2*encode(old[4])==encode(old[0])+encode(old[2]);
 	}
 
+	/** The CPU's light steps depend on bare geometry, not canopy arrays.
+	 * Keep the morph (GPU crown lift still needs it), but avoid rebuilding
+	 * a whole tier eight times when only the independent crown changed.
+	 * Be conservative for all other fields and adaptive topology.
+	 */
+	static boolean needsRelight(DhGroundTile a,DhGroundTile b) {
+		return a==null || b==null || a.tier!=b.tier || a.tx!=b.tx || a.tz!=b.tz ||
+			a.sea!=b.sea || a.floor!=b.floor || a.fine!=b.fine ||
+			!java.util.Arrays.equals(a.heights,b.heights) ||
+			!java.util.Arrays.equals(a.corners,b.corners) ||
+			!java.util.Arrays.equals(a.cornerWater,b.cornerWater) ||
+			!java.util.Arrays.equals(a.cornerFrom,b.cornerFrom) ||
+			!java.util.Arrays.equals(a.heightFrom,b.heightFrom) ||
+			a.colours!=b.colours || a.truth!=b.truth || a.biomes!=b.biomes || a.palette!=b.palette;
+	}
+
 	static int encode(double lift) { return (int)Math.round(Math.max(0,Math.min(63.75,lift))*4); }
 	static int markedDelta(double dh) { return MARKER+(int)Math.max(-8000,Math.min(8000,Math.round(dh*4))); }
 }

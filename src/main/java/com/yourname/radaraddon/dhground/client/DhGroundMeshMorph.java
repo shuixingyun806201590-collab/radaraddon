@@ -13,6 +13,7 @@ final class DhGroundMeshMorph {
 	/** Light steps over the fade: each at most an eighth of the change (the no-visible-switch rule's 8/255 for a change up to 64/255). */
 	static final int STEPS = 8;
 	final DhGroundTile was, now;
+	final boolean relight;
 	/**
 	 * The loaded area when the batch went in (blocks; x0 &gt; x1: none): there the mesh lies under the world's own blocks, and a
 	 * morph that lowered the ground would show the old, higher surface over them for a second (AIRC 11-25), so there a lowering
@@ -29,6 +30,7 @@ final class DhGroundMeshMorph {
 	DhGroundMeshMorph(DhGroundTile was, DhGroundTile now, double x0, double x1, double z0, double z1) {
 		this.was = was;
 		this.now = now;
+		relight = DhGroundCanopy.needsRelight(was,now);
 		this.x0 = x0;
 		this.x1 = x1;
 		this.z0 = z0;

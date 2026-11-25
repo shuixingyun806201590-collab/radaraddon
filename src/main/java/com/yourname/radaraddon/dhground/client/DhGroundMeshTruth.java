@@ -234,7 +234,7 @@ public final class DhGroundMeshTruth {
 				DhGroundMesh.truthStep(m.now.tier);
 			} else if (step != m.step) {
 				m.step = step;
-				DhGroundMesh.truthStep(m.now.tier);
+				if(m.relight) DhGroundMesh.truthStep(m.now.tier);
 			}
 		}
 	}

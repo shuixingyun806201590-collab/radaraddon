@@ -125,3 +125,7 @@ GL 脚本需 libEGL/libGL，浅克隆缺旧 commit 可用 --skip-baseline（不�
 ## 12. FCL-B.1 — 实测冠层垂直剖面
 - DH 同一次列查询提取六字段：原 ground/water/flags/top 不变，加最低实际叶块 Y 和 64 格范围内实际叶块占用数；64-bit 位集去重重叠叶区段，空气间隔不计入占用。兼容旧 surfaceWithCanopy 四字段方法，Column 仍只消费原字段，不改网络/磁盘。
 - L1 状态加入累计 span 与 occupied；原密集日志仍打印四字段，另加 opt-in FARMESH-ISLAND-CROWN 行。不是水平覆盖率；剖面尚未写入瓦片或绘制立体网格。新增五条源码专项测试，尚未执行完整 checkout。旧 §11 的 39000 独立测试声明本次未能核验，不能当作本轮通过证据。
+
+## 13. FCL-B.2 — 纯冠层 morph 的 CPU 成本
+- 当新旧 tile 的裸地/水/来源数组完全相等、fine 和颜色等引用一致时，跳过该 morph 的中间 CPU light step 重建；GPU 仍用旧/新冠高平滑过渡，首帧与结束清理仍触发原构建，不改变 tier busy 或回收。其他变化继续原八档灯光过渡。多个 morph 同档时仍可能由其他 morph 触发重建，实际节省不外推。新增纯冠层/裸地变化两项断言。未运行完整 checkout。
+- 本轮实际本地 OpenJDK 21 验证 B.1 采用的 64-bit 区段掩码与 top/bottom/count 公式：10000 组随机区段，用 boolean[65] 逐层独立求并集作对照，30003 断言通过（包含三个极限掩码）；仅验证位集公式，不是 DH adapter 或游戏测试。

@@ -144,6 +144,11 @@ public final class IslandCanopyProbe {
         check(Arrays.equals(Arrays.copyOf(profile,4),DhGroundSurfaceRule.surfaceWithCanopy(new int[]{90,85,71,-64},new int[]{92,87,84,70},new int[]{L,L,G,S},4)),"legacy four fields remain equal");
         int[] wetProfile=DhGroundSurfaceRule.surfaceWithCanopyProfile(new int[]{80,64,-64},new int[]{90,79,63},new int[]{L,W,S},3);
         check(wetProfile[3]==X && wetProfile[4]==X && wetProfile[5]==0,"wet profile has no foliage");
+        DhGroundTile sameCrownBase=midL1;
+        DhGroundTile changedCrown=DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(4,4,70,X,DhGroundTruthApply.L1,92)),k->k==sameCrownBase.key()?sameCrownBase:null,0).get(sameCrownBase.key());
+        check(!DhGroundCanopy.needsRelight(sameCrownBase,changedCrown),"crown-only update does not require intermediate CPU light steps");
+        DhGroundTile changedGround=DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(4,4,71,X,DhGroundTruthApply.L0)),k->k==sameCrownBase.key()?sameCrownBase:null,0).get(sameCrownBase.key());
+        check(DhGroundCanopy.needsRelight(sameCrownBase,changedGround),"changed ground retains light steps");
         System.out.println("PASS total "+count);
     }
 }
