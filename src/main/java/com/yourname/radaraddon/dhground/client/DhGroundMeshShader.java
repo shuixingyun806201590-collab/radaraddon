@@ -12,7 +12,7 @@ import net.minecraftforge.fml.common.Mod;
 /** FAR-MESH: the mesh's own shader (assets/radaraddon/shaders/core/far_mesh.*): position, light, colour texture, fog by distance. */
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class DhGroundMeshShader {
-	private static ShaderInstance shader;
+	private static ShaderInstance shader, cloud;
 	/** The mesh's vertex format (SP-B: with a normal, for the lighting after a shader pack). */
 	/** Position, uv, colour, normal (SP-B), and UV2 (seamless LOD 3, Fable 11-24): the coarser surface less its own height (quarter blocks) and when its tile first went live (tenths of a second, wrapped). */
 	public static final com.mojang.blaze3d.vertex.VertexFormat FORMAT = new com.mojang.blaze3d.vertex.VertexFormat(com.google.common.collect.ImmutableMap.<String, com.mojang.blaze3d.vertex.VertexFormatElement>builder()
@@ -26,8 +26,14 @@ public final class DhGroundMeshShader {
 		return shader;
 	}
 
+	/** The far clouds' shader (far_cloud.*): position and colour (alpha the ring's fade), the cover per pixel. */
+	public static ShaderInstance cloud() {
+		return cloud;
+	}
+
 	@SubscribeEvent
 	public static void register(RegisterShadersEvent e) throws IOException {
 		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_mesh"), FORMAT), s -> shader = s);
+		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_cloud"), DefaultVertexFormat.POSITION_COLOR), s -> cloud = s);
 	}
 }

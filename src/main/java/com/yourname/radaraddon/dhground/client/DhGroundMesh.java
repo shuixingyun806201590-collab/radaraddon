@@ -98,6 +98,8 @@ public final class DhGroundMesh {
 
 	/** This frame's sunrise / sunset glow (0 none .. 1), by the weather: the sky's own treatment as the freeze had it (V8). */
 	static float SUNSET_GLOW;
+	/** The cloud pattern's place this frame (FarCloud.xy): the far clouds (DhGroundMeshClouds) use the same, so clouds and shadows agree. */
+	static float CLOUD_X, CLOUD_Z;
 
 	/** The vanilla sky's sunrise / sunset glow strength now (its colour's alpha, 0 none). */
 	private static float sunsetGlow(float partial) {
@@ -731,7 +733,17 @@ public final class DhGroundMesh {
 		// 16% dark at most, none in rain)
 		double drift = (level.getGameTime() + e.getPartialTick()) / 20.0, period = 64 * 3000.0;
 		float shadow = art && DhGroundConfig.meshArtCloudShadows() ? 0.18f * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
-		shader.safeGetUniform("FarCloud").set((float) (((cam.x + 6 * drift) % period + period) % period), (float) (((cam.z + 3.6 * drift) % period + period) % period), dry, shadow);
+		CLOUD_X = (float) (((cam.x + 6 * drift) % period + period) % period);
+		CLOUD_Z = (float) (((cam.z + 3.6 * drift) % period + period) % period);
+		shader.safeGetUniform("FarCloud").set(CLOUD_X, CLOUD_Z, dry, shadow);
+		// (far clouds 11-25: each shadow under its cloud along the sun (vanilla's sun crosses east-west: world x only); faded
+		// out with the sun low (the offset grows without bound) and at night)
+		{
+			double th = 2 * Math.PI * level.getTimeOfDay(e.getPartialTick());
+			double sx = -Math.sin(th), sy = Math.cos(th);
+			float w = (float) DhGroundMeshSky.smooth(0.12, 0.35, sy);
+			shader.safeGetUniform("FarCloudSun").set(sy > 0.05 ? (float) (sx / sy) : 0f, 0f, (float) (DhGroundConfig.meshCloudY() - level.getSeaLevel()), w);
+		}
 		// (PL-025 §8 ⑨: the made-up planet's curve, none low down, all from 5000 over the sea)
 		double overSea = cam.y - level.getSeaLevel(), bend = DhGroundConfig.meshCurvature() ? DhGroundMeshSky.smooth(500, 5000, overSea) : 0, planet = DhGroundConfig.meshPlanetKm() * 1000.0;
 		shader.safeGetUniform("FarCurve").set((float) (bend / (2 * planet)));
