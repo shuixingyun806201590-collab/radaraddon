@@ -1,0 +1,29 @@
+package com.yourname.radaraddon.dhground.client;
+
+import com.yourname.radaraddon.dhground.*;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import java.util.*;
+
+/** Module bench: a CRC of every tile's vertex bytes, tiers 0..4, flat or not, with and without the band (two builds of the same sources must print the same; FM2-1b: no morph = the base's bytes). */
+public class BuildDump {
+	public static void main(String[] a) {
+		for (int tier = 0; tier <= 4; tier++) {
+			java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+			Set<Long> keys = new HashSet<>();
+			List<DhGroundTile> ts = new ArrayList<>();
+			for (int i = -3; i < 3; i++) for (int j = -3; j < 3; j++) { DhGroundTile t = Bench.tile(tier, i, j); ts.add(t); if ((i + j & 3) != 0) keys.add(t.key()); }
+			Map<Long, DhGroundTile> coarse = new HashMap<>();
+			for (int i = -2; i < 2; i++) for (int j = -2; j < 2; j++) { DhGroundTile t = Bench.tile(tier + 1, i, j); coarse.put(t.key(), t); }
+			double sz = DhGroundTile.size(tier);
+			DhGroundMeshBand band = new DhGroundMeshBand(-3 * sz, 3 * sz, -3 * sz, 3 * sz, DhGroundTile.cell(tier) * 48 * 0.175, coarse, tier % 2 == 0, false);
+			long bytes = 0;
+			for (boolean flat : new boolean[] {false, true}) for (DhGroundMeshBand bd : new DhGroundMeshBand[] {null, band}) for (DhGroundTile t : ts) {
+				BufferBuilder bb = new BufferBuilder(1 << 12); bb.begin(null, null);
+				DhGroundMeshBuild.tile(bb, t, 3.5, 63, -7.25, flat, false, keys::contains, bd, (t.tx * 7 + t.tz) & 1023);
+				java.nio.ByteBuffer b = bb.end().vertexBuffer();
+				byte[] x = new byte[b.remaining()]; b.get(x); crc.update(x); bytes += x.length;
+			}
+			System.out.printf("t%d %d bytes crc %08x%n", tier, bytes, crc.getValue());
+		}
+	}
+}

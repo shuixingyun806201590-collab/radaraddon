@@ -85,6 +85,21 @@ public final class DhGroundSplit {
 		return c;
 	}
 
+	/** Seconds calm before the adaptive level goes up again. */
+	public static final int CALM = 10;
+
+	/**
+	 * The server's adaptive level a second on (card §3h): 2 split where the ground asks, 1 only where whole columns are known, 0
+	 * none. Down at once: the tile threads over 80% busy or ticks over 45 ms, 0; over 60% busy, 1. Up only after CALM seconds in
+	 * a row of wanting it (under 60% and 35 ms for 2). Returns {level, calm seconds counted}.
+	 */
+	public static int[] nextLevel(int level, int calm, double busy, double mspt) {
+		int want = busy > 0.8 || mspt > 45 ? 0 : busy > 0.6 ? 1 : mspt < 35 ? 2 : level;
+		if (want < level) return new int[] {want, 0};
+		if (want > level) return ++calm >= CALM ? new int[] {want, 0} : new int[] {level, calm};
+		return new int[] {level, 0};
+	}
+
 	/**
 	 * A tile's split flags (what the server sends): cells -1 to n both ways ((n + 2)^2, the ring included), flag (i, j) at
 	 * (i + 1) (n + 2) + j + 1; each by {@link #split} on its world cell, so a ring flag is the very flag the neighbouring tile
@@ -94,6 +109,71 @@ public final class DhGroundSplit {
 		boolean[] out = new boolean[(n + 2) * (n + 2)];
 		for (int i = -1; i <= n; i++) for (int j = -1; j <= n; j++) out[(i + 1) * (n + 2) + j + 1] = split(h, tx * n + i, tz * n + j, cell, t, shore, sea);
 		return out;
+	}
+
+	/** {@link #flags} by the edge rule ({@link #splitByEdges}), what the server uses. */
+	public static boolean[] flagsByEdges(java.util.function.IntBinaryOperator h, int tx, int tz, int n, int cell, double te, int sea) {
+		return flagsByEdges(h, tx, tz, n, cell, te, sea, null);
+	}
+
+	/**
+	 * The same, each world cell's answer kept in `cache` (key gx << 32 | gz; null: none) and taken from it when there: the ring
+	 * cells are the neighbouring tiles' own, worked out once (the answer is the cell's alone, so the same either way).
+	 */
+	public static boolean[] flagsByEdges(java.util.function.IntBinaryOperator h, int tx, int tz, int n, int cell, double te, int sea, java.util.Map<Long, Boolean> cache) {
+		boolean[] out = new boolean[(n + 2) * (n + 2)];
+		for (int i = -1; i <= n; i++) for (int j = -1; j <= n; j++) {
+			int gx = tx * n + i, gz = tz * n + j;
+			if (cache == null) {
+				out[(i + 1) * (n + 2) + j + 1] = splitByEdges(h, gx, gz, cell, te, sea);
+				continue;
+			}
+			long k = (long) gx << 32 | (gz & 0xFFFFFFFFL);
+			Boolean was = cache.get(k);
+			boolean v = was != null ? was : splitByEdges(h, gx, gz, cell, te, sea);
+			if (was == null) cache.put(k, v);
+			out[(i + 1) * (n + 2) + j + 1] = v;
+		}
+		return out;
+	}
+
+	/**
+	 * The server's rule (11-25, AIRC: at most twice a tile's cost): world cell (gx, gz) split where its edges' middles say so,
+	 * the only samples it takes besides the corners and middle (shared by the cells on each edge): an edge's middle more than
+	 * `te` off its edge's straight line, or land and sea both among the corners, middle and edge middles. Card §3h: with te 1
+	 * the mesh is as near the ground as with {@link #split} (p95 1.1 / 1.0 / 1.5 / 2.0 blocks low flat / desert / river /
+	 * ridge, 12 regions), the low flat shore p95 3.6 against 3.2; more cells split (47 to 59%).
+	 */
+	public static boolean splitByEdges(java.util.function.IntBinaryOperator h, int gx, int gz, int cell, double te, int sea) {
+		int x0 = gx * cell, z0 = gz * cell, half = cell / 2;
+		int a = h.applyAsInt(x0, z0), b = h.applyAsInt(x0 + cell, z0), d = h.applyAsInt(x0, z0 + cell), e = h.applyAsInt(x0 + cell, z0 + cell), m = h.applyAsInt(x0 + half, z0 + half);
+		if (a == DhGroundTile.NONE || b == DhGroundTile.NONE || d == DhGroundTile.NONE || e == DhGroundTile.NONE || m == DhGroundTile.NONE) return false;
+		int s = h.applyAsInt(x0 + half, z0), east = h.applyAsInt(x0 + cell, z0 + half), north = h.applyAsInt(x0 + half, z0 + cell), west = h.applyAsInt(x0, z0 + half);
+		int lo = Math.min(Math.min(Math.min(a, b), Math.min(d, e)), m), hi = Math.max(Math.max(Math.max(a, b), Math.max(d, e)), m);
+		for (int v : new int[] {s, east, north, west}) {
+			if (v == DhGroundTile.NONE) continue;
+			lo = Math.min(lo, v);
+			hi = Math.max(hi, v);
+		}
+		if (lo < sea && hi >= sea) return true;
+		if (off(s, a, b, te) || off(east, b, e, te) || off(north, d, e, te) || off(west, a, d, te)) return true;
+		// (AIRC 11-25, shore <= 15 px: within SHORE_NEAR of the sea, the sub-cells' middles asked too, a shore through the cell's
+		// inside split it (12 regions: low flat shore p95 3.6 -> 3.2 blocks, 0.77 columns more a cell))
+		if (lo > sea + SHORE_NEAR || hi < sea - SHORE_NEAR) return false;
+		int q = cell / 4;
+		for (int k = 0; k < 4; k++) {
+			int v = h.applyAsInt(x0 + q + (k & 1) * half, z0 + q + (k >> 1) * half);
+			if (v == DhGroundTile.NONE) continue;
+			if ((v >= sea) != (hi >= sea)) return true;
+		}
+		return false;
+	}
+
+	/** Blocks from the sea within which a cell's sub-cells' middles are asked for a shore (splitByEdges). */
+	public static final int SHORE_NEAR = 2;
+
+	private static boolean off(int mid, int p, int q, double te) {
+		return mid != DhGroundTile.NONE && Math.abs(mid - (p + q) / 2.0) > te;
 	}
 
 	/** Flag (i, j), -1 to n, of a tile's flags. */
@@ -110,6 +190,8 @@ public final class DhGroundSplit {
 	public static boolean split(java.util.function.IntBinaryOperator h, int gx, int gz, int cell, double t, boolean shore, int sea) {
 		int x0 = gx * cell, z0 = gz * cell, q = cell / 4;
 		double a = h.applyAsInt(x0, z0), b = h.applyAsInt(x0 + cell, z0), d = h.applyAsInt(x0, z0 + cell), e = h.applyAsInt(x0 + cell, z0 + cell), m = h.applyAsInt(x0 + 2 * q, z0 + 2 * q);
+		// (a cell with no ground at a corner or its middle (the void): never split)
+		if (a == DhGroundTile.NONE || b == DhGroundTile.NONE || d == DhGroundTile.NONE || e == DhGroundTile.NONE || m == DhGroundTile.NONE) return false;
 		boolean fan = Math.abs(m - (a + b + d + e) / 4) > DhGroundMeshMath.FAN_EPS * cell / 8.0;
 		boolean land = false, water = false;
 		for (int u = 0; u <= 4; u++) for (int v = 0; v <= 4; v++) {
@@ -118,12 +200,14 @@ public final class DhGroundSplit {
 			if (!sub || corner) {
 				if (corner) {
 					int g = h.applyAsInt(x0 + u * q, z0 + v * q);
+				if (g == DhGroundTile.NONE) continue;
 					land |= g >= sea;
 					water |= g < sea;
 				}
 				continue;
 			}
 			int g = h.applyAsInt(x0 + u * q, z0 + v * q);
+				if (g == DhGroundTile.NONE) continue;
 			land |= g >= sea;
 			water |= g < sea;
 			double s = fan ? DhGroundMeshMath.fan(u / 4.0, v / 4.0, a, b, d, e, m) : v >= u ? a + u / 4.0 * (e - d) + v / 4.0 * (d - a) : a + u / 4.0 * (b - a) + v / 4.0 * (e - b);

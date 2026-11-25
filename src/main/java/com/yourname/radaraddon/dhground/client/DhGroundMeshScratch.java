@@ -15,7 +15,21 @@ final class DhGroundMeshScratch {
 	final float[] vx = new float[5], vy = new float[5], vz = new float[5], vu = new float[5], vv = new float[5], vnx = new float[5], vnz = new float[5];
 	final int[] vl = new int[5], vao = new int[5];
 	final double[] vw = new double[5], vdh = new double[5];
+	/** FM2-1b truth morph: a cell's four corner lights as drawn (la, lb, ld, le). */
+	final int[] quad = new int[4];
+	/** FM2-1b adaptive cells: one cell's thirteen places (u, v quarter cells, at u * 5 + v): the height drawn now, before a correction, the band's weight, dh. */
+	final double[] pl = new double[25], plWas = new double[25], plW = new double[25], plDh = new double[25];
+	private DhGroundMeshScratch prior;
 	private static final ThreadLocal<DhGroundMeshScratch> MINE = ThreadLocal.withInitial(DhGroundMeshScratch::new);
+
+	/** FM2-1b truth morph: a second set, for the tile as it was drawn before its samples were corrected (DhGroundMeshTruth); cleared as get() clears. */
+	DhGroundMeshScratch prior() {
+		if (prior == null) prior = new DhGroundMeshScratch();
+		java.util.Arrays.fill(prior.nx, 0f);
+		java.util.Arrays.fill(prior.nz, 0f);
+		java.util.Arrays.fill(prior.faceLight, 0);
+		return prior;
+	}
 
 	/** This thread's set as it is (the tile being built's arrays). */
 	static DhGroundMeshScratch current() {

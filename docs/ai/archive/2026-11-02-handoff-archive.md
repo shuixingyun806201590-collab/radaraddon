@@ -53,3 +53,6 @@
 - FARMESH 卡顿/水色/Claude(session_01AcTM7PC9UbiSKdzuscoaGb)：[卡](docs/ai/tasks/2026-11-24-farmesh-client-stutter-water.md) `feat/farmesh-client-stutter-water` 待审，dhground 包编译过，运行待验
 - PL-032/Fable：[坦克炮](docs/ai/plans/PL-032-tank-cannon-unitary-20261124.md)待拍板
 - FARMESH-SRV(session_01AcTM7RK1HCgM1513LXwKSx)：[卡](docs/ai/tasks/2026-11-24-farmesh-srv-throughput.md) v7格角，容器已验
+
+## 11-25 从交接移出（已合，无待办；FARMESH-CLIENT 按 AIRC 裁定归档）
+- GPT：[吊舱](docs/ai/tasks/2026-11-05-heli-ircm-int.md)/[六发舱](docs/ai/tasks/2026-11-05-model-fit.md)/[特殊弹+FOX2](docs/ai/tasks/2026-11-05-special-bombs-ir.md)/[航弹](docs/ai/tasks/2026-11-05-bomb-fx.md)已合

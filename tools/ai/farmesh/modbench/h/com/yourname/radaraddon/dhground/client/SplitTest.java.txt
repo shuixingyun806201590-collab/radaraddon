@@ -1,0 +1,412 @@
+package com.yourname.radaraddon.dhground.client;
+
+import com.yourname.radaraddon.dhground.*;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import java.nio.*;
+import java.util.*;
+
+/**
+ * FM2-1b adaptive cells, client module test (DhGroundMeshSplit, DhGroundMeshBuild's template path). Exit 1 on failure.
+ *  A every drawn ground vertex sits on a sample place (a corner, an edge middle, the cell's middle or a sub-cell's) and at the
+ *    sample's own height, so the fine samples are what is drawn;
+ *  B shared tile edges: the vertices along them are the same set, bit for bit, from either tile (no T-vertex, no seam), with
+ *    neighbours there and with a neighbour missing (the ring flags and the skirt);
+ *  C the cells cover the tile: every cell's triangles have twice its area, no overlaps counted twice;
+ *  D a neighbour that has no fine samples (or none arrived) leaves the edge sound: the edge vertices still agree where both
+ *    tiles draw them, and a missing neighbour is skirted;
+ *  E degrade: two tiles whose flags disagree on a shared cell (a level switch) still share every edge vertex;
+ *  F while a correction morphs, a split cell starts on the old surface and ends on the new (as TruthTest C, inside the cell);
+ *  G vertices and cost against the plain v7 path.
+ */
+public class SplitTest {
+	static int fails;
+	static final int OY = 63, SEA = 63;
+
+	static void check(boolean ok, String msg) {
+		System.out.println((ok ? "ok   " : "FAIL ") + msg);
+		if (!ok) fails++;
+	}
+
+	/** The world's ground (the top block's y) as the bench's terrain, at half-cell places too. */
+	static int ground(int x, int z) {
+		return (int) Math.round(Bench.TERRAIN.applyAsDouble(x, z)) - 1;
+	}
+
+	/**
+	 * The flags by the server's own rule (AIRC 11-25: follow the server's head): DhGroundFine.make with the edge rule
+	 * (DhGroundSplit.splitByEdges, its shore test near the sea) as DhGroundMaker makes them, its edge threshold
+	 * ADAPTIVE_EDGE_OFF 1.0 (DhGroundMaker.java:520) unless the test asks for another; -Dsplit.full=true: the full rule instead.
+	 */
+	static final boolean EDGES = !Boolean.getBoolean("split.full");
+	/** The server's edge threshold; the tests' threshold 2 (the full rule's T) maps onto it. */
+	static final double SERVER_EDGE_T = 1.0;
+
+	static DhGroundTile tile(int tier, int tx, int tz, double threshold, boolean shore) {
+		DhGroundTile t = Bench.tile(tier, tx, tz);
+		return t.withFine(DhGroundFine.make(SplitTest::ground, t, EDGES ? threshold * SERVER_EDGE_T / 2 : threshold, shore, EDGES));
+	}
+
+	static float[][] verts(BufferBuilder bb) {
+		ByteBuffer b = bb.end().vertexBuffer().order(ByteOrder.BIG_ENDIAN);
+		float[][] o = new float[b.limit() / 32][];
+		for (int v = 0, q = 0; v + 32 <= b.limit(); v += 32, q++)
+			o[q] = new float[] {b.getFloat(v), b.getFloat(v + 4), b.getFloat(v + 8), b.get(v + 20) & 255, b.get(v + 22) & 255, b.get(v + 23) & 255, b.getShort(v + 28), b.getShort(v + 30)};
+		return o;
+	}
+
+	static float[][] build(DhGroundTile t, Map<Long, DhGroundTile> had, DhGroundMeshBand band, DhGroundMeshMorph m, boolean flat) {
+		BufferBuilder bb = new BufferBuilder(1 << 13);
+		bb.begin(null, null);
+		DhGroundMeshBuild.tile(bb, t, 0, OY, 0, flat, false, had::containsKey, band, 0, m, had::get);
+		return verts(bb);
+	}
+
+	/** Is a ground triangle upright (a skirt), not the surface? */
+	static boolean skirt(float[] p, float[] r, float[] s) {
+		return Math.abs((r[0] - p[0]) * (s[2] - p[2]) - (s[0] - p[0]) * (r[2] - p[2])) < 1e-6;
+	}
+
+	public static void main(String[] a) {
+		if (!DhGroundConfig.meshAdaptive()) {
+			// (the switch off: the build draws every cell the v7 way, which FanTest and AoTest cover; nothing here to check)
+			System.out.println("SPLIT-CLIENT skipped: meshAdaptive off");
+			return;
+		}
+		double T = 2;
+		for (boolean shore : new boolean[] {false, true}) {
+			Map<Long, DhGroundTile> had = new HashMap<>();
+			for (int i = -2; i < 2; i++) for (int j = -2; j < 2; j++) {
+				DhGroundTile t = tile(0, i, j, T, shore);
+				had.put(t.key(), t);
+			}
+			int splitCells = 0, cells = 0;
+			for (DhGroundTile t : had.values()) {
+				splitCells += t.fine.splitCells();
+				cells += DhGroundTile.N * DhGroundTile.N;
+			}
+			// A: every ground vertex on a sample place, at the sample's height
+			int offPlace = 0, offHeight = 0, checked = 0;
+			double worst = 0;
+			for (DhGroundTile t : had.values()) {
+				double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
+				float[][] vs = build(t, had, null, null, true);
+				for (int q = 0; q + 2 < vs.length; q += 3) {
+					if (vs[q][5] < 128 || skirt(vs[q], vs[q + 1], vs[q + 2])) continue;
+					for (int p = 0; p < 3; p++) {
+						float[] v = vs[q + p];
+						double fu = (v[0] - x0) / t.cell() * 4, fv = (v[2] - z0) / t.cell() * 4;
+						if (Math.abs(fu - Math.rint(fu)) > 1e-4 || Math.abs(fv - Math.rint(fv)) > 1e-4) {
+							offPlace++;
+							continue;
+						}
+						int qu = (int) Math.rint(fu), qv = (int) Math.rint(fv);
+						int ci = Math.floorDiv(qu, 4), cj = Math.floorDiv(qv, 4);
+						if (ci < 0 || ci >= DhGroundTile.N || cj < 0 || cj >= DhGroundTile.N) continue;
+						// (a place is drawn where DhGroundMeshSplit.drawn says: its sample, or on a diagonal where the v7 rule does not fan)
+						double want = DhGroundMeshSplit.drawn(t, ci, cj, DhGroundMeshSplit.cell(t, ci, cj, had::get), qu - ci * 4, qv - cj * 4);
+						if (Double.isNaN(want)) continue;
+						checked++;
+						double off = Math.abs(v[1] - (want - OY));
+						worst = Math.max(worst, off);
+						if (off > 1e-3) offHeight++;
+					}
+				}
+			}
+			check(offPlace == 0 && offHeight == 0, String.format(Locale.ROOT, "A shore=%b: %d of %d cells split (%.0f%%); %d vertices checked, off a sample place %d, off its sample's height %d (most %.4f)",
+				shore, splitCells, cells, 100.0 * splitCells / cells, checked, offPlace, offHeight, worst));
+			// B/D: shared edges, all neighbours there, and with one tile missing
+			for (boolean whole : new boolean[] {true, false}) {
+				Map<Long, DhGroundTile> use = new HashMap<>(had);
+				if (!whole) use.remove(DhGroundTile.key(0, 0, 0));
+				Map<Long, Set<Long>> edge = new HashMap<>();
+				for (DhGroundTile t : use.values()) {
+					double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
+					float[][] vs = build(t, use, null, null, true);
+					for (int q = 0; q + 2 < vs.length; q += 3) {
+						if (vs[q][5] < 128 || skirt(vs[q], vs[q + 1], vs[q + 2])) continue;
+						for (int p = 0; p < 3; p++) {
+							float[] v = vs[q + p];
+							double fx = (v[0] - x0) / t.cell(), fz = (v[2] - z0) / t.cell();
+							if (!(near(fx, 0) || near(fx, DhGroundTile.N) || near(fz, 0) || near(fz, DhGroundTile.N))) continue;
+							long where = (long) Math.round(v[0] * 2) << 32 | (Math.round(v[2] * 2) & 0xFFFFFFFFL);
+							edge.computeIfAbsent(where, k -> new HashSet<>()).add((long) (Double.doubleToLongBits(v[1])));
+						}
+					}
+				}
+				int two = 0;
+				for (Set<Long> s : edge.values()) if (s.size() > 1) two++;
+				// (a T-vertex: a place on a tile's edge drawn by one tile only, while the tile across it is there and draws that edge)
+				int tVert = 0;
+				for (Map.Entry<Long, Set<Long>> e : edge.entrySet()) {
+					double x = (e.getKey() >> 32) / 2.0, z = (int) (long) e.getKey() / 2.0;
+					int sides = 0;
+					for (DhGroundTile t : use.values()) {
+						double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
+						if (x >= x0 && x <= x0 + t.size() && z >= z0 && z <= z0 + t.size()) sides++;
+					}
+					if (sides < 2) continue;
+					int drew = drewAt(use, x, z);
+					if (drew != sides) tVert++;
+				}
+				check(two == 0 && tVert == 0 && edge.size() > 100, "B" + (whole ? "" : "/D one tile missing") + " shore=" + shore + ": " + edge.size() + " places on tile edges, with two heights " + two + ", drawn by one side only (T-vertex) " + tVert);
+			}
+			// C: the cells covered exactly (twice the cell's area over its triangles)
+			int badArea = 0;
+			for (DhGroundTile t : had.values()) {
+				double[] area = new double[DhGroundTile.N * DhGroundTile.N];
+				double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
+				float[][] vs = build(t, had, null, null, true);
+				for (int q = 0; q + 2 < vs.length; q += 3) {
+					if (vs[q][5] < 128 || skirt(vs[q], vs[q + 1], vs[q + 2])) continue;
+					double cx = (vs[q][0] + vs[q + 1][0] + vs[q + 2][0]) / 3, cz = (vs[q][2] + vs[q + 1][2] + vs[q + 2][2]) / 3;
+					int ci = (int) Math.floor((cx - x0) / t.cell()), cj = (int) Math.floor((cz - z0) / t.cell());
+					if (ci < 0 || ci >= DhGroundTile.N || cj < 0 || cj >= DhGroundTile.N) continue;
+					area[ci * DhGroundTile.N + cj] += Math.abs((vs[q + 1][0] - vs[q][0]) * (vs[q + 2][2] - vs[q][2]) - (vs[q + 2][0] - vs[q][0]) * (vs[q + 1][2] - vs[q][2])) / 2;
+				}
+				for (int k = 0; k < area.length; k++) {
+					int ci = k / DhGroundTile.N, cj = k % DhGroundTile.N;
+					if (!t.has(ci, cj)) continue;
+					if (Math.abs(area[k] - (double) t.cell() * t.cell()) > 1e-3) badArea++;
+				}
+			}
+			check(badArea == 0, "C shore=" + shore + ": cells whose triangles do not cover it exactly " + badArea);
+		}
+		// E: two tiles that disagree on a shared cell's flag (a degrade switch): the edges must still agree
+		{
+			DhGroundTile left = tile(0, 0, 0, 2, true), right = tile(0, 1, 0, 2, true);
+			boolean[] f = right.fine.split.clone();
+			int n = DhGroundTile.N;
+			// (the right tile's ring toward the left tile set, as a tile made at another adaptive level would have it: its own view of
+			// the left tile's cells says "split" where the left tile says otherwise, so it would put a middle on every shared edge)
+			for (int j = -1; j <= n; j++) f[0 * DhGroundFine.F + j + 1] = true;
+			DhGroundTile odd = right.withFine(new DhGroundFine(f, right.fine.edgeX, right.fine.edgeZ, right.fine.sub));
+			Map<Long, DhGroundTile> use = new HashMap<>();
+			use.put(left.key(), left);
+			use.put(odd.key(), odd);
+			Map<Long, Set<Long>> edge = new HashMap<>();
+			for (DhGroundTile t : use.values()) {
+				double x0 = (double) t.tx * t.size();
+				float[][] vs = build(t, use, null, null, true);
+				for (int q = 0; q + 2 < vs.length; q += 3) {
+					if (vs[q][5] < 128 || skirt(vs[q], vs[q + 1], vs[q + 2])) continue;
+					for (int p = 0; p < 3; p++) {
+						float[] v = vs[q + p];
+						if (!near((v[0] - x0) / t.cell(), t.tx == 0 ? DhGroundTile.N : 0)) continue;
+						edge.computeIfAbsent((long) Math.round(v[0] * 2) << 32 | (Math.round(v[2] * 2) & 0xFFFFFFFFL), k -> new HashSet<>()).add(Double.doubleToLongBits(v[1]));
+					}
+				}
+			}
+			int two = 0, tVert = 0, maskDiffer = 0;
+			for (Set<Long> s : edge.values()) if (s.size() > 1) two++;
+			// (the rule itself across the boundary: the left tile's E bit for its cell (N-1, j) is the right tile's W bit for its (0, j))
+			for (int j = 0; j < n; j++) {
+				boolean mLeft = (DhGroundMeshSplit.mask(DhGroundMeshSplit.cell(left, n - 1, j, use::get)) & DhGroundSplit.E) != 0;
+				boolean mRight = (DhGroundMeshSplit.mask(DhGroundMeshSplit.cell(odd, 0, j, use::get)) & DhGroundSplit.W) != 0;
+				if (mLeft != mRight) maskDiffer++;
+			}
+			for (Long k : edge.keySet()) {
+				double x = (k >> 32) / 2.0, z = (int) (long) k / 2.0;
+				if (drewAt(use, x, z) != 2) tVert++;
+			}
+			check(two == 0 && tVert == 0 && maskDiffer == 0 && edge.size() > 8, "E degrade: the shared edge's places " + edge.size() + ", with two heights " + two + ", drawn by one side only " + tVert + ", the edge's mask bit differently " + maskDiffer);
+		}
+		// F: a split cell morphing starts on the old surface, ends on the new
+		{
+			Map<Long, DhGroundTile> had = new HashMap<>();
+			for (int i = -1; i < 1; i++) for (int j = -1; j < 1; j++) {
+				DhGroundTile t = tile(0, i, j, 2, true);
+				had.put(t.key(), t);
+			}
+			List<DhGroundMeshWait> waits = new ArrayList<>();
+			for (DhGroundTruthApply.Column c : TruthTest.columns(new Random(21), 0, -1, 1, 900, DhGroundTruthApply.L0)) waits.add(new DhGroundMeshWait(c, 1));
+			double startMost = 0, endMost = 0;
+			int points = 0, tiles = 0, fineKept = 0;
+			for (DhGroundMeshLaid l : DhGroundMeshTruthLay.lay(waits, 0, new boolean[DhGroundTile.TIERS], had::get, k -> false)) for (int q = 0; q < l.keys.length; q++) {
+				DhGroundTile o = l.from[q], nw = l.now[q];
+				if (nw.fine == o.fine) fineKept++;
+				tiles++;
+				Map<Long, DhGroundTile> use = new HashMap<>(had);
+				use.put(l.keys[q], nw);
+				DhGroundMeshMorph m = new DhGroundMeshMorph(o, nw);
+				float[][] vs = build(nw, use, null, m, true);
+				double x0 = (double) nw.tx * nw.size(), z0 = (double) nw.tz * nw.size();
+				for (int k = 0; k + 2 < vs.length; k += 3) {
+					if (vs[k][5] < 128 || skirt(vs[k], vs[k + 1], vs[k + 2])) continue;
+					float[] p = vs[k], r = vs[k + 1], s = vs[k + 2];
+					for (double[] bc : new double[][] {{1 / 3.0, 1 / 3.0}, {0.15, 0.15}, {0.7, 0.15}, {0.15, 0.7}}) {
+						double u = bc[0], w = bc[1];
+						double x = p[0] + u * (r[0] - p[0]) + w * (s[0] - p[0]), z = p[2] + u * (r[2] - p[2]) + w * (s[2] - p[2]);
+						double y0 = TruthTest.eff(p, 0) + u * (TruthTest.eff(r, 0) - TruthTest.eff(p, 0)) + w * (TruthTest.eff(s, 0) - TruthTest.eff(p, 0));
+						double y1 = TruthTest.eff(p, 1) + u * (TruthTest.eff(r, 1) - TruthTest.eff(p, 1)) + w * (TruthTest.eff(s, 1) - TruthTest.eff(p, 1));
+						int ci = (int) Math.floor((x - x0) / nw.cell()), cj = (int) Math.floor((z - z0) / nw.cell());
+						if (ci < 0 || ci >= DhGroundTile.N || cj < 0 || cj >= DhGroundTile.N) continue;
+						double fu = (x - x0) / nw.cell() * 4 - ci * 4, fv = (z - z0) / nw.cell() * 4 - cj * 4;
+						int packedOld = DhGroundMeshSplit.cell(o, ci, cj, use::get), packedNew = DhGroundMeshSplit.cell(nw, ci, cj, use::get);
+						// (the split flag and the edge mask must match; the sub-cells' fans may differ, and that is what the union handles)
+						if (packedNew == 0 || packedOld == 0 || (packedOld & 31) != (packedNew & 31)) continue;
+						double wantOld = DhGroundMeshSplit.surfaceAt(o, ci, cj, packedOld, fu, fv), wantNew = DhGroundMeshSplit.surfaceAt(nw, ci, cj, packedNew, fu, fv);
+						if (Double.isNaN(wantOld) || Double.isNaN(wantNew)) continue;
+						points++;
+						startMost = Math.max(startMost, Math.abs(y0 - (wantOld - OY)));
+						endMost = Math.max(endMost, Math.abs(y1 - (wantNew - OY)));
+					}
+				}
+			}
+			check(points > 0 && startMost <= 0.3 && endMost < 1e-3 && fineKept == tiles, String.format(Locale.ROOT, "F morph in split cells: %d points in %d tiles (fine samples kept %d), most off the old surface at the start %.4f, off the new at the end %.5f", points, tiles, fineKept, startMost, endMost));
+		}
+		// I: a cell not split keeps its v7 surface at its middle: the fan centre on the a-e diagonal where the v7 rule does not fan
+		// it, at its own middle sample where it does (checked against the corners and mid(), not against the rule under test)
+		{
+			Map<Long, DhGroundTile> had = new HashMap<>();
+			for (int i = -2; i < 2; i++) for (int j = -2; j < 2; j++) {
+				DhGroundTile t = tile(0, i, j, 0.75, true);
+				had.put(t.key(), t);
+			}
+			int checked = 0, off = 0;
+			for (DhGroundTile t : had.values()) {
+				double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
+				float[][] vs = build(t, had, null, null, true);
+				for (int q = 0; q + 2 < vs.length; q += 3) {
+					if (vs[q][5] < 128 || skirt(vs[q], vs[q + 1], vs[q + 2])) continue;
+					for (int p = 0; p < 3; p++) {
+						float[] v = vs[q + p];
+						double fu = (v[0] - x0) / t.cell() * 4, fv = (v[2] - z0) / t.cell() * 4;
+						int qu = (int) Math.rint(fu), qv = (int) Math.rint(fv);
+						if (Math.abs(fu - qu) > 1e-4 || Math.abs(fv - qv) > 1e-4) continue;
+						int ci = Math.floorDiv(qu, 4), cj = Math.floorDiv(qv, 4);
+						if (ci < 0 || ci >= DhGroundTile.N || cj < 0 || cj >= DhGroundTile.N) continue;
+						if (qu - ci * 4 != 2 || qv - cj * 4 != 2 || t.fine.split(ci, cj)) continue;
+						double ha = DhGroundMeshMath.corner(t, ci, cj), he = DhGroundMeshMath.corner(t, ci + 1, cj + 1);
+						double want = DhGroundMeshMath.fan(t, ci, cj) ? DhGroundMeshMath.mid(t, ci, cj) : (ha + he) / 2;
+						if (Double.isNaN(want)) continue;
+						checked++;
+						if (Math.abs(v[1] + OY - want) > 1e-3) off++;
+					}
+				}
+			}
+			check(checked > 50 && off == 0, "I a cell not split: " + checked + " fan centres checked, off its v7 surface " + off);
+		}
+		// H: 1e5 random shared cell edges over a grid of tiles: the edge's middle (had or not, and its value) and the mask bit for
+		// that edge are the same from either tile, bit for bit; and the two tiles' vertices along the edge are one set
+		{
+			int side = 14, n = DhGroundTile.N;
+			Map<Long, DhGroundTile> grid = new HashMap<>();
+			for (int i = 0; i < side; i++) for (int j = 0; j < side; j++) {
+				DhGroundTile t = tile(0, i - side / 2, j - side / 2, 0.75, true);
+				grid.put(t.key(), t);
+			}
+			Random r = new Random(99);
+			int edges = 100000, hadDiffer = 0, valueDiffer = 0, maskDiffer = 0, done = 0;
+			for (int q = 0; q < edges; q++) {
+				boolean alongX = r.nextBoolean();
+				// (a cell edge that lies on a tile's edge: the cell on either side belongs to a different tile)
+				int tx = r.nextInt(side - 1) - side / 2, tz = r.nextInt(side - 1) - side / 2, k = r.nextInt(n);
+				DhGroundTile t1, t2;
+				int i1, j1, i2, j2;
+				if (alongX) {
+					// the edge from corner (k, 0) to (k + 1, 0) of tile (tx, tz): cell (k, 0) of it, cell (k, N - 1) of (tx, tz - 1)
+					t1 = grid.get(DhGroundTile.key(0, tx, tz));
+					t2 = grid.get(DhGroundTile.key(0, tx, tz - 1));
+					i1 = k;
+					j1 = 0;
+					i2 = k;
+					j2 = n;
+				} else {
+					t1 = grid.get(DhGroundTile.key(0, tx, tz));
+					t2 = grid.get(DhGroundTile.key(0, tx - 1, tz));
+					i1 = 0;
+					j1 = k;
+					i2 = n;
+					j2 = k;
+				}
+				if (t1 == null || t2 == null) continue;
+				done++;
+				boolean h1 = alongX ? t1.fine.hasEdgeX(i1, j1) : t1.fine.hasEdgeZ(i1, j1);
+				boolean h2 = alongX ? t2.fine.hasEdgeX(i2, j2) : t2.fine.hasEdgeZ(i2, j2);
+				if (h1 != h2) hadDiffer++;
+				short v1 = alongX ? t1.fine.edgeX[DhGroundFine.edgeXAt(i1, j1)] : t1.fine.edgeZ[DhGroundFine.edgeZAt(i1, j1)];
+				short v2 = alongX ? t2.fine.edgeX[DhGroundFine.edgeXAt(i2, j2)] : t2.fine.edgeZ[DhGroundFine.edgeZAt(i2, j2)];
+				if (v1 != v2) valueDiffer++;
+				// the mask bit for this edge, from each side's own cell
+				int c1 = DhGroundMeshSplit.cell(t1, alongX ? i1 : 0, alongX ? 0 : j1, grid::get);
+				int c2 = DhGroundMeshSplit.cell(t2, alongX ? i2 : n - 1, alongX ? n - 1 : j2, grid::get);
+				boolean m1 = (DhGroundMeshSplit.mask(c1) & (alongX ? DhGroundSplit.S : DhGroundSplit.W)) != 0;
+				boolean m2 = (DhGroundMeshSplit.mask(c2) & (alongX ? DhGroundSplit.N : DhGroundSplit.E)) != 0;
+				if (m1 != m2) maskDiffer++;
+			}
+			check(done > 90000 && hadDiffer == 0 && valueDiffer == 0 && maskDiffer == 0,
+				"H " + done + " shared cell edges: middle had differently " + hadDiffer + ", its value differently " + valueDiffer + ", the edge's mask bit differently " + maskDiffer);
+			int sp = 0, all = 0;
+			for (DhGroundTile t : grid.values()) {
+				sp += t.fine.splitCells();
+				all += n * n;
+			}
+			System.out.printf(Locale.ROOT, "H split share at threshold 0.75: %.0f%% of %d cells%n", 100.0 * sp / all, all);
+		}
+		// G: vertices and cost, adaptive against plain, over the bench's terrain and a rough one (the server measured 31 % of t0
+		// cells split on real ground: this reaches that share by making the terrain rough at the cell's scale)
+		for (int pass = 0; pass < 2; pass++) {
+			java.util.function.DoubleBinaryOperator was = Bench.TERRAIN;
+			if (pass == 1) Bench.TERRAIN = (x, z) -> Bench.terrain(x, z) + 6 * Math.sin(x / 11.0) * Math.cos(z / 9.0) + 3 * Math.sin(x / 5.0 + z / 7.0);
+			Map<Long, DhGroundTile> had = new HashMap<>(), plain = new HashMap<>();
+			double thr = Double.parseDouble(System.getProperty("split.t", "0.75"));
+			for (int i = -3; i < 3; i++) for (int j = -3; j < 3; j++) {
+				DhGroundTile t = tile(0, i, j, thr, true);
+				had.put(t.key(), t);
+				plain.put(t.key(), Bench.tile(0, i, j));
+			}
+			int sp = 0;
+			for (DhGroundTile t : had.values()) sp += t.fine.splitCells();
+			long pv = 0, av = 0, pn = 0, an = 0, pm = 0, am = 0;
+			int reps = 25, cnt = 0;
+			for (int r = 0; r < reps; r++) for (long k : had.keySet()) {
+				BufferBuilder bb = new BufferBuilder(1 << 14);
+				bb.begin(null, null);
+				long s0 = System.nanoTime();
+				int v0 = DhGroundMeshBuild.tile(bb, plain.get(k), 0, OY, 0, true, false, plain::containsKey, null, 0, null, plain::get);
+				long d0 = System.nanoTime() - s0;
+				bb.end();
+				bb.begin(null, null);
+				long s1 = System.nanoTime();
+				int v1 = DhGroundMeshBuild.tile(bb, had.get(k), 0, OY, 0, true, false, had::containsKey, null, 0, null, had::get);
+				long d1 = System.nanoTime() - s1;
+				bb.end();
+				if (r > 4) {
+					pv += v0;
+					av += v1;
+					pn += d0;
+					an += d1;
+					pm = Math.max(pm, d0);
+					am = Math.max(am, d1);
+					cnt++;
+				}
+			}
+			Bench.TERRAIN = was;
+			System.out.printf(Locale.ROOT, "G t0 a tile (threshold %.2f, %.0f%% of cells split): plain %.0f vertices, %.1f us (most %.0f); adaptive %.0f vertices (x%.2f), %.1f us (most %.0f, x%.2f)%n",
+				thr, 100.0 * sp / (had.size() * DhGroundTile.N * DhGroundTile.N), (double) pv / cnt, pn / 1e3 / cnt, pm / 1e3, (double) av / cnt, (double) av / pv, an / 1e3 / cnt, am / 1e3, (double) an / pn);
+		}
+		System.out.println(fails == 0 ? "SPLIT-CLIENT all passed" : "SPLIT-CLIENT " + fails + " failed");
+		System.exit(fails == 0 ? 0 : 1);
+	}
+
+	static boolean near(double a, double b) {
+		return Math.abs(a - b) < 1e-6;
+	}
+
+	/** How many of the tiles that have (x, z) on their edge drew a vertex there. */
+	static int drewAt(Map<Long, DhGroundTile> use, double x, double z) {
+		int drew = 0;
+		for (DhGroundTile t : use.values()) {
+			double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
+			if (!(x >= x0 && x <= x0 + t.size() && z >= z0 && z <= z0 + t.size())) continue;
+			float[][] vs = build(t, use, null, null, true);
+			boolean found = false;
+			for (int q = 0; q + 2 < vs.length && !found; q += 3) {
+				if (vs[q][5] < 128 || skirt(vs[q], vs[q + 1], vs[q + 2])) continue;
+				for (int p = 0; p < 3; p++) if (near(vs[q + p][0], x) && near(vs[q + p][2], z)) found = true;
+			}
+			if (found) drew++;
+		}
+		return drew;
+	}
+}

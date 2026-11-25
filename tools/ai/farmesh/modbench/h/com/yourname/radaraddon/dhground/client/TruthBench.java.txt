@@ -1,0 +1,42 @@
+package com.yourname.radaraddon.dhground.client;
+
+import com.yourname.radaraddon.dhground.*;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import java.util.*;
+
+/** FM2-1b module bench: a tile's build plain and morphing (us, vertices), a batch laid (ms), a blend step's texels (us). One thread, no GPU. */
+public class TruthBench {
+	public static void main(String[] a) {
+		int reps = Integer.parseInt(a.length > 0 ? a[0] : "20");
+		for (int tier : new int[] {0, 1, 3}) {
+			Map<Long, DhGroundTile> had = new HashMap<>();
+			for (int i = -6; i < 6; i++) for (int j = -6; j < 6; j++) { DhGroundTile t = Bench.tile(tier, i, j); had.put(t.key(), t); }
+			Set<Long> keys = had.keySet();
+			List<DhGroundTruthApply.Column> cols = TruthTest.columns(new Random(5), tier, -6, 6, 4096, DhGroundTruthApply.L0);
+			long l0 = 0, lm = 0; List<DhGroundMeshLaid> laid = null;
+			for (int r = 0; r < reps; r++) {
+				List<DhGroundMeshWait> w = new ArrayList<>();
+				for (DhGroundTruthApply.Column c : cols) w.add(new DhGroundMeshWait(c, (1 << DhGroundTile.TIERS) - 1));
+				long s = System.nanoTime();
+				laid = DhGroundMeshTruthLay.lay(w, tier, new boolean[DhGroundTile.TIERS], had::get, k -> false);
+				long d = System.nanoTime() - s; if (r > 2) { l0 += d; lm = Math.max(lm, d); }
+			}
+			DhGroundMeshLaid l = laid.get(0);
+			BufferBuilder bb = new BufferBuilder(1 << 14);
+			long pn = 0, mn = 0, pmost = 0, mmost = 0, pv = 0, mv = 0; int cnt = 0;
+			for (int r = 0; r < reps; r++) for (int q = 0; q < l.keys.length; q++) {
+				DhGroundMeshMorph m = new DhGroundMeshMorph(l.from[q], l.now[q]); m.step = 3;
+				bb.begin(null, null); long s = System.nanoTime(); int v = DhGroundMeshBuild.tile(bb, l.now[q], 0, 63, 0, tier <= 2, false, keys::contains, null, 0, null); long d = System.nanoTime() - s; bb.end();
+				bb.begin(null, null); long s2 = System.nanoTime(); int v2 = DhGroundMeshBuild.tile(bb, l.now[q], 0, 63, 0, tier <= 2, false, keys::contains, null, 0, m); long d2 = System.nanoTime() - s2; bb.end();
+				if (r > 2) { pn += d; mn += d2; pmost = Math.max(pmost, d); mmost = Math.max(mmost, d2); pv += v; mv += v2; cnt++; }
+			}
+			System.out.printf(Locale.ROOT, "t%d: %d columns over %d tiles laid in %.2f ms (most %.2f), %d tiles changed; build a tile plain %.1f us (most %.0f), %.0f vertices; morphing %.1f us (most %.0f), %.0f vertices%n",
+				tier, cols.size(), had.size(), l0 / 1e6 / (reps - 3), lm / 1e6, l.keys.length, pn / 1e3 / cnt, pmost / 1e3, (double) pv / cnt, mn / 1e3 / cnt, mmost / 1e3, (double) mv / cnt);
+		}
+		int[] x = new int[2 * DhGroundColours.SIDE * DhGroundColours.SIDE], y = new int[x.length]; Random r = new Random(1);
+		for (int i = 0; i < x.length; i++) { x[i] = r.nextInt(); y[i] = r.nextInt(); }
+		long s = 0; int n = 0;
+		for (int q = 0; q < 2000; q++) { long t0 = System.nanoTime(); DhGroundMeshBlend.at(x, y, q % 31 + 1, 32); long d = System.nanoTime() - t0; if (q > 200) { s += d; n++; } }
+		System.out.printf(Locale.ROOT, "blend step texels (%d ints): %.1f us each%n", x.length, s / 1e3 / n);
+	}
+}

@@ -5,7 +5,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.NetworkEvent;
 
 /**
- * S2C (dh_ground v7, message 2; FM2-1b): true columns (L0) of a world: x, z, the ground's top block, the water's top
+ * S2C (dh_ground v8, message 2; FM2-1b): true columns (L0) of a world: x, z, the ground's top block, the water's top
  * (DhGroundSurfaceRule.NO_WATER as Short.MIN_VALUE: none), flags (DhGroundSurfaceRule.F_*). The client lays them into every tile
  * that has them as a sample (DhGroundTruthApply, from L0).
  */
