@@ -1768,6 +1768,26 @@ public final class DhGroundMesh {
 				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH debug " + DhGroundMeshBuild.debug + " (0 off, 1 full light, 2 no texture, 3 ground the server called water (sea bed above the sea) in red)"), false);
 				return 1;
 			})))
+			.then(Commands.literal("atmosphere")
+				.executes(c -> {
+					c.getSource().sendSuccess(() -> Component.literal(DhGroundMeshAfterPack.atmosphereSettings()), false);
+					return 1;
+				})
+				.then(Commands.literal("debug").then(Commands.argument("mode", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 23)).executes(c -> {
+					String msg = DhGroundMeshAfterPack.atmosphereDebug(com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"mode"));
+					c.getSource().sendSuccess(() -> Component.literal(msg), false);
+					return 1;
+				})))
+				.then(Commands.literal("land").then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> {
+					String msg = DhGroundMeshAfterPack.atmosphereLand(com.mojang.brigadier.arguments.BoolArgumentType.getBool(c,"on"));
+					c.getSource().sendSuccess(() -> Component.literal(msg), false);
+					return 1;
+				})))
+				.then(Commands.literal("reset").executes(c -> {
+					String msg = DhGroundMeshAfterPack.atmosphereReset();
+					c.getSource().sendSuccess(() -> Component.literal(msg), false);
+					return 1;
+				})))
 			.then(Commands.literal("selfcheck")
 				.then(Commands.literal("route").executes(c -> {
 					String r = DhGroundSelfCheck.start(true, 0);
