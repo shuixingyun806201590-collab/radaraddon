@@ -1360,8 +1360,29 @@ public final class DhGroundMeshAfterPack {
 			}
 			// V4c hybrid: directional asymmetric matching with a shared effective atmosphere.
 			// Reuses both quarter-size MRT targets; no depth writes.
+			// Independent ownership hint: populate even when colour pairing fails.
+			// This avoids starving the full-resolution search precisely where the
+			// legacy field cannot find a suitable reference. Hint-only texels
+			// carry zero mesh alpha and are ignored by colour reconstruction.
+			float coarseSearchHint(vec2 p) {
+			    int kind = owner(p);
+			    if (kind == 0 || (kind == 1 && !meshWater(p))) return 0.0;
+			    if (kind == 2 && V4Hybrid == 0) return 0.0;
+			    vec2 px = 1.0 / vec2(textureSize(Scene, 0));
+			    float reach = min(24.0, EdgeReach * float(textureSize(Scene,0).y) + 4.0);
+			    if (reach < 2.0) return 0.0;
+			    for (int k = 0; k < 8; k++) {
+			        float angle = float(k) * 0.7853981634;
+			        vec2 dir = vec2(cos(angle), sin(angle));
+			        if (owner(p + dir * px * min(6.0, reach)) == 3-kind ||
+			            owner(p + dir * px * reach) == 3-kind) return 0.25;
+			    }
+			    return 0.0;
+			}
 			void buildEdge(vec2 p) {
 			    o = vec4(0.0); oPack = vec4(0.0);
+			    float geometryHint = V5Reconstruct != 0 ? coarseSearchHint(p) : 0.0;
+			    oPack.a = geometryHint;
 			    int here = waterPairOwner(p);
 			    if (here == 0) return;
 			    if (here == 2 && seaConfidence(p, terrainDepth(p, 2)) <= 0.0) return;
@@ -1434,7 +1455,9 @@ public final class DhGroundMeshAfterPack {
 			    // V4e uses the spare alpha ratio for a padded spatial search hint,
 			    // not a reverse-write share. The full-res owner test is authoritative.
 			    float nearHint = 0.5 * (1.0 - smoothstep(18.0, 28.0, seamPixels));
-			    float packAlpha = weight * (1.0 + (V5Reconstruct != 0 ? nearHint : share));
+			    float packAlpha = V5Reconstruct != 0
+			        ? weight + max(geometryHint, weight * nearHint)
+			        : weight * (1.0 + share);
 			    o = vec4(m * weight, weight);
 			    oPack = vec4(b * packAlpha, packAlpha);
 			}
@@ -1510,9 +1533,10 @@ public final class DhGroundMeshAfterPack {
 			// search hint. The inner seam is evaluated at actual screen pixels.
 			// This is a bounded directional distance estimate, not a global SDF.
 			bool nearOwnerEdge(vec2 p, int kind, vec2 px) {
-			    for (int k = 0; k < 4; k++) {
-			        vec2 dir = k == 0 ? vec2(1,0) : k == 1 ? vec2(-1,0) : k == 2 ? vec2(0,1) : vec2(0,-1);
-			        if (owner(p + 4.0 * px * dir) == 3-kind) return true;
+			    for (int k = 0; k < 8; k++) {
+			        float angle = float(k) * 0.7853981634;
+			        vec2 dir = vec2(cos(angle), sin(angle));
+			        if (owner(p + px * dir) == 3-kind || owner(p + 4.0 * px * dir) == 3-kind) return true;
 			    }
 			    return false;
 			}
@@ -1521,6 +1545,10 @@ public final class DhGroundMeshAfterPack {
 			bool seamWater(vec2 p, int kind) {
 			    if (owner(p) != kind) return false;
 			    if (kind == 1) return meshWater(p);
+			    // When a scene depth pair is present, demand its evidence here
+			    // just as for DH. Geometry-only references remain available
+			    // through the broad fallback, not the fine seam search.
+			    if (texture(Scene,p).r < 0.99999 && HasSceneOpaque != 0 && !dualWaterCandidate(p)) return false;
 			    if (!packWaterCandidate(p)) return false;
 			    return seaConfidence(p, terrainDepth(p, 2)) > 0.35;
 			}
@@ -1583,7 +1611,7 @@ public final class DhGroundMeshAfterPack {
 			            float angle = float(k) * 0.7853981634;
 			            vec2 dir = vec2(cos(angle), sin(angle));
 			            vec2 hit = p + dir * px * radius;
-			            if (owner(hit) != wanted) continue;
+			            if (owner(hit) != wanted || !seamWater(hit, wanted)) continue;
 			            float t = refineOwner(p, hit, kind);
 			            float d = radius * t;
 			            if (d >= best) continue;
@@ -1593,18 +1621,22 @@ public final class DhGroundMeshAfterPack {
 			            for (int j = 1; j <= 4; j++) {
 			                vec2 q = mix(p, hit, float(j)/5.0);
 			                int own = owner(q);
-			                if (own == 0 || (crossed && own == kind) || (own == 1 && !meshWater(q))) { valid = false; break; }
+			                if (own == 0 || (crossed && own == kind) || !seamWater(q, own)) { valid = false; break; }
 			                if (own == wanted) crossed = true;
 			            }
 			            if (!valid) continue;
 			            best = d; bestHit = hit; bestT = t;
 			        }
-			        if (best <= radius || radius >= reach) break;
+			        // A grazing hit at the edge of a ring can be farther than a
+			        // hit on the next ring at another direction. Check one more
+			        // ring in that case; never go beyond configured reach.
+			        if (best <= radius * 0.85 || radius >= reach) break;
 			    }
 			    if (best > reach) return false;
 			    vec2 dir = normalize((bestHit-p)*size);
 			    vec2 boundary = mix(p, bestHit, bestT);
-			    vec2 meshIn = kind == 1 ? -dir : dir;
+			    vec2 rayIn = kind == 1 ? -dir : dir;
+			    vec2 meshIn = rayIn;
 			    // Estimate the normal from a symmetric full-resolution owner
 			    // stencil. It is stable across oblique seams; fall back to ray.
 			    vec2 grad = vec2(0.0);
@@ -1615,9 +1647,18 @@ public final class DhGroundMeshAfterPack {
 			        if (own == 1) grad += d;
 			        else if (own == 2) grad -= d;
 			    }
-			    if (length(grad) > 0.5 && dot(normalize(grad), meshIn) > 0.45) meshIn = normalize(grad);
+			    if (length(grad) > 0.5 && dot(normalize(grad), rayIn) > 0.70) meshIn = normalize(grad);
 			    vec2 pm, pb;
-			    if (!seamAnchor(boundary, meshIn, px, 1, pm) || !seamAnchor(boundary, -meshIn, px, 2, pb)) return false;
+			    bool meshOK = seamAnchor(boundary, meshIn, px, 1, pm);
+			    bool packOK = seamAnchor(boundary, -meshIn, px, 2, pb);
+			    if (!meshOK || !packOK) {
+			        // At a stair corner the stencil normal may point into land.
+			        // Retry the verified search ray before giving up.
+			        meshIn = rayIn;
+			        meshOK = seamAnchor(boundary, meshIn, px, 1, pm);
+			        packOK = seamAnchor(boundary, -meshIn, px, 2, pb);
+			        if (!meshOK || !packOK) return false;
+			    }
 			    float zm = terrainDepth(pm, 1), zb = terrainDepth(pb, 2);
 			    float compat = depthGuide(zm, zb);
 			    float sea = seaConfidence(pb, zb);
@@ -1629,7 +1670,7 @@ public final class DhGroundMeshAfterPack {
 			    b = seamTone(pb, tangent, px, 2);
 			    // Distance along the estimated normal, in actual screen pixels.
 			    // Clamp to the ray distance and retain its sign for diagnostics.
-			    float normalDistance = min(best, abs(dot((p-boundary)*size, meshIn)));
+			    float normalDistance = clamp(abs(dot((p-boundary)*size, meshIn)), 0.70 * best, best);
 			    signedDistance = kind == 1 ? normalDistance : -normalDistance;
 			    // Keep V4d's pack luminance protection. Make the target reachable
 			    // by the pack before sharing it with the mesh.
@@ -1649,6 +1690,12 @@ public final class DhGroundMeshAfterPack {
 			    // The old broad field is a mesh-only colour prior. In V4e
 			    // buildEdge no longer encodes a reverse share in that field.
 			    vec3 broad = kind == 1 ? harmonizeWater(p, original, 1) : original;
+			    // Guard receiver before the expensive local search; do not
+			    // allow a valid remote anchor to authorize a pack receiver.
+			    if (kind == 2 && texture(EdgePackField,p).a - texture(EdgeField,p).a <= 0.0001 &&
+			        !nearOwnerEdge(p, kind, 1.0 / vec2(textureSize(Scene,0)))) return original;
+			    float receiverGuard = kind == 2 ? packWriteConfidence(p) : 1.0;
+			    if (receiverGuard <= 0.0) return original;
 			    vec3 m, b; float conf, share;
 			    if (!localSeam(p, kind, distance, m, b, conf, share)) return broad;
 			    float reach = min(18.0, EdgeReach * float(textureSize(Scene,0).y));
@@ -1658,9 +1705,8 @@ public final class DhGroundMeshAfterPack {
 			    blend = (1.0 - smoothstep(0.5, reach, d)) * smoothstep(0.05, 0.75, conf);
 			    vec3 target = seamTarget(m, b, share);
 			    if (kind == 2) {
-			        float guard = packWriteConfidence(p);
-			        if (guard <= 0.0 || share <= 0.00001) { blend = 0.0; return original; }
-			        blend *= guard;
+			        if (share <= 0.00001) { blend = 0.0; return original; }
+			        blend *= receiverGuard;
 			        // Preserve local water texture, but converge its mean at
 			        // the seam. Never exceed V4d's receiver luminance budget.
 			        vec3 c = original + blend * clamp(target - b, vec3(-0.035), vec3(0.035));
@@ -1696,6 +1742,10 @@ public final class DhGroundMeshAfterPack {
 			    if (kind == 0 || (kind == 1 && !meshWater(p)) || EdgeReady == 0) return vec3(0.06);
 			    vec3 c = kind == 1 ? clamp(meshShown(p, elevation(p)), 0.0, 1.0) : texture(Pic,p).rgb;
 			    if (V5Reconstruct != 0 && (V4Debug == 4 || V4Debug == 10 || V4Debug == 11 || V4Debug >= 13)) {
+			        if (V4Debug == 11) {
+			            float a = texture(EdgeField,p).a, b = texture(EdgePackField,p).a;
+			            return vec3(clamp(4.0*(b-a),0.0,1.0));
+			        }
 			        float sd, blend;
 			        vec3 result = reconstructWater(p, c, kind, sd, blend);
 			        if (V4Debug == 13) {
@@ -1703,11 +1753,6 @@ public final class DhGroundMeshAfterPack {
 			            return kind == 1 ? vec3(0.0, d, d) : vec3(d, 0.0, d);
 			        }
 			        if (V4Debug == 14) return vec3(blend);
-			        if (V4Debug == 11) {
-			            // Alpha ratio is now a spatial search hint, not a share.
-			            float a = texture(EdgeField,p).a, b = texture(EdgePackField,p).a;
-			            return vec3(clamp(2.0*(b-a)/max(a,0.00001),0.0,1.0));
-			        }
 			        if (V4Debug == 10 || V4Debug == 15) {
 			            float dy = lum(result-c);
 			            return vec3(clamp(-dy*12.0,0.0,1.0), clamp(dy*12.0,0.0,1.0),0.0);
@@ -1838,6 +1883,6 @@ public final class DhGroundMeshAfterPack {
 	/** For /radar_farmesh status. */
 	static String status() {
 		return String.format(Locale.ROOT, "; with the shader pack: after its composite (clouds %s, depth %s, %s, light: %s), %d frames, %d depth copies, %d shadow-pass skips, %d releases%s%s",
-				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar +  "], V4e mesh-water tag / " + packWaterWay + " / scene " + sceneWaterWay + " / hybrid " + V4_HYBRID + " / atmosphere " + (V4_TRANSPORT ? "on" : "off") + " / regional " + V4_REGION + " / seam guard " + V4_SEAM + " / full-res seam " + V5_RECONSTRUCT + " / geometry AB " + V4_GEOMETRY + " / debug " + V4_DEBUG, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
+				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar +  "], V4e.1 mesh-water tag / " + packWaterWay + " / scene " + sceneWaterWay + " / hybrid " + V4_HYBRID + " / atmosphere " + (V4_TRANSPORT ? "on" : "off") + " / regional " + V4_REGION + " / seam guard " + V4_SEAM + " / full-res seam " + V5_RECONSTRUCT + " / geometry AB " + V4_GEOMETRY + " / debug " + V4_DEBUG, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
 	}
 }
