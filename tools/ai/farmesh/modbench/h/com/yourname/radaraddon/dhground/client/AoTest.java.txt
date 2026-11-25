@@ -29,11 +29,11 @@ public class AoTest {
 		List<DhGroundTile> ts = new ArrayList<>(); for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) ts.add(Bench.tile(0, i, j));
 		Map<Long, List<Integer>> m = build(ts, null, true, false);
 		ok(m.values().stream().flatMap(List::stream).allMatch(v -> v == 255), "flat: every land vertex 255 (" + m.size() + " places)");
-		// a V valley along z at x = 96 (inside a tile: on a tile edge v7 has no AO across it, see edgeLaplacian) (tier 0: cells of 8), 1.5 blocks a block each side
-		Bench.TERRAIN = (x, z) -> 100 + 1.5 * Math.abs(x - 96);
+		// a V valley along z at x = 64, on a tile edge (v7 with the outer ring: AO across it too) (tier 0: cells of 8), 1.5 blocks a block each side
+		Bench.TERRAIN = (x, z) -> 100 + 1.5 * Math.abs(x - 64);
 		ts.clear(); for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) ts.add(Bench.tile(0, i, j));
 		m = build(ts, null, true, false);
-		int bottom = m.entrySet().stream().filter(e -> (int) (e.getKey() >> 32) == 96).flatMap(e -> e.getValue().stream()).min(Integer::compare).orElse(-1);
+		int bottom = m.entrySet().stream().filter(e -> (int) (e.getKey() >> 32) == 64).flatMap(e -> e.getValue().stream()).min(Integer::compare).orElse(-1);
 		int side = m.entrySet().stream().filter(e -> (int) (e.getKey() >> 32) == 40).flatMap(e -> e.getValue().stream()).min(Integer::compare).orElse(-1);
 		int least = m.values().stream().flatMap(List::stream).min(Integer::compare).orElse(-1);
 		ok(bottom < 255 && side == 255, "valley: bottom " + bottom + " < 255, its side (x 40) " + side);
