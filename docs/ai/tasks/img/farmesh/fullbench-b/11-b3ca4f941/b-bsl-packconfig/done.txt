@@ -1,0 +1,1 @@
+aborted at 10:04 for the 66265aa22 build (AIRC); server status command was wrong (radar_dhground takes no 'status'); 6-min status not taken
