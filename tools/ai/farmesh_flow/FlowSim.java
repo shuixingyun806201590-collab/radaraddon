@@ -16,6 +16,8 @@ public final class FlowSim {
 	static final long TICK = 50_000_000L;
 	// parameters
 	double speed = 60, height = 4, costMs = 3.1, liveMs = 500, heading = 0.35;
+	/** A tier's own cost a tile (ms; 0 or none: costMs), "tierCost=0:55,1:15" (grid study 11-25: a finer or adaptive tier). */
+	double[] tierCost;
 	int perSecond = 400, threads = 8, seconds = 240, warm = 60, cells = 48, km = 64;
 	boolean newServer;
 
@@ -282,7 +284,8 @@ public final class FlowSim {
 				key = j[0];
 			}
 			if (newServer) made.put(key, Long.MAX_VALUE);
-			double cost = costMs * 1e6;
+			int tier = DhGroundTile.keyTier(key);
+			double cost = (tierCost != null && tier < tierCost.length && tierCost[tier] > 0 ? tierCost[tier] : costMs) * 1e6;
 			free[th] = start + cost;
 			workedOut++;
 			madeKeys.add(key);
@@ -412,6 +415,11 @@ public final class FlowSim {
 					s.dump = new StringBuilder();
 				}
 				case "climb" -> s.climb = p[1];
+				case "cells" -> s.cells = Integer.parseInt(p[1]);
+				case "tierCost" -> {
+					s.tierCost = new double[DhGroundTile.TIERS];
+					for (String tc : p[1].split(",")) s.tierCost[Integer.parseInt(tc.split(":")[0])] = Double.parseDouble(tc.split(":")[1]);
+				}
 				default -> throw new IllegalArgumentException(kv);
 			}
 		}

@@ -1,0 +1,39 @@
+package com.yourname.radaraddon.dhground.client;
+import com.yourname.radaraddon.dhground.*;
+import com.mojang.blaze3d.platform.NativeImage;
+import java.util.*;
+/** Candidate blocker A: batched upload. Tiles put in random order, a few a frame, flush() each frame: the GPU's copy the same as the image everywhere after each flush; uploads a frame against one-by-one. Exit 1 on failure. */
+public class BatchTest {
+	public static void main(String[] a) throws Exception {
+		net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> reg = new net.minecraft.core.Registry<>();
+		for (int i = 0; i < 3; i++) { net.minecraft.world.level.biome.Biome bi = new net.minecraft.world.level.biome.Biome(); net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> ho = new net.minecraft.core.Holder<>(); if (i == 2) { ho.tags.add(net.minecraft.tags.BiomeTags.IS_OCEAN); bi.water = 0x45ADF2; } reg.by.put(i, bi); reg.hs.put(i, ho); }
+		Map<Integer, DhGroundLook> looks = new HashMap<>();
+		java.lang.reflect.Field tf = DhGroundMeshColours.class.getDeclaredField("TEXTURES"), wf = DhGroundMeshColours.class.getDeclaredField("WATER");
+		tf.setAccessible(true); wf.setAccessible(true);
+		Random rnd = new Random(7);
+		int fails = 0;
+		for (int per : new int[] {1, 4, 16}) {
+			DhGroundMeshColours.clear();
+			long up0 = NativeImage.uploads, tx0 = NativeImage.uploadedTexels, frames = 0, puts = 0;
+			for (int tier : new int[] {0, 3, 8}) {
+				List<DhGroundTile> ts = new ArrayList<>();
+				for (int i = 0; i < 10; i++) for (int j = 0; j < 10; j++) ts.add(Bench.tile(tier, i - 5, j - 5));
+				Collections.shuffle(ts, rnd);
+				Set<Long> had = new HashSet<>();
+				for (int k = 0; k < ts.size(); k += per) {
+					for (int q = k; q < Math.min(ts.size(), k + per); q++) { DhGroundTile t = ts.get(q); DhGroundMeshColours.put(t, DhGroundMeshColours.pixels(t, reg, looks), true, had::contains); had.add(t.key()); puts++; }
+					DhGroundMeshColours.flush(); frames++;
+					for (Object o : new Object[] {((Object[]) tf.get(null))[tier], ((Object[]) wf.get(null))[tier]}) {
+						NativeImage img = ((net.minecraft.client.renderer.texture.DynamicTexture) o).getPixels();
+						java.lang.reflect.Field pf = NativeImage.class.getDeclaredField("px"); pf.setAccessible(true);
+						if (!Arrays.equals((int[]) pf.get(img), img.gpu)) { fails++; System.out.println("FAIL per " + per + " t" + tier + " frame " + frames + ": the GPU's copy differs from the image"); }
+					}
+				}
+			}
+			long ups = NativeImage.uploads - up0;
+			System.out.printf(Locale.ROOT, "%2d tiles a frame: %.1f uploads a frame (%.2f a tile; one by one 2 + strips, up to 10 a tile), %.0f KB a tile%n", per, ups / (double) frames, ups / (double) puts, (NativeImage.uploadedTexels - tx0) * 4 / 1024.0 / puts);
+		}
+		System.out.println(fails == 0 ? "ok   the GPU's copy is the image after every flush" : "FAIL " + fails);
+		System.exit(fails == 0 ? 0 : 1);
+	}
+}

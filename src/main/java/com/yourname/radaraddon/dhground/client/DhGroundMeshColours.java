@@ -402,28 +402,99 @@ public final class DhGroundMeshColours {
 			img.setPixelRGBA(x0 + si, z0 + sj, px[si * side + sj]);
 			wimg.setPixelRGBA(x0 + si, z0 + sj, px[side * side + si * side + sj]);
 		}
-		TEXTURES[t.tier].bind();
+		// (candidate blocker A, AIRC 11-25: not uploaded here; the blocks and strips put this frame go up together in flush(),
+		// one upload a row of blocks a texture, so a slow driver (llvmpipe) pays its per-upload cost once a row, not ten times a tile)
 		if (slots()) {
-			borders(t, img, x0, z0, !sharp, TEXTURES[t.tier]);
-			borders(t, wimg, x0, z0, !sharp, WATER[t.tier]);
-			TEXTURES[t.tier].bind();
-			img.upload(0, x0 - B, z0 - B, x0 - B, z0 - B, PITCH, PITCH, !sharp, false, false, false);
-			WATER[t.tier].bind();
-			wimg.upload(0, x0 - B, z0 - B, x0 - B, z0 - B, PITCH, PITCH, !sharp, false, false, false);
+			borders(t, img, x0, z0, 0);
+			borders(t, wimg, x0, z0, 1);
+			dirty(t.tier, 0, x0 - B, z0 - B, PITCH, PITCH);
+			dirty(t.tier, 1, x0 - B, z0 - B, PITCH, PITCH);
 		} else {
-			img.upload(0, x0, z0, x0, z0, side, side, !sharp, false, false, false);
-			WATER[t.tier].bind();
-			wimg.upload(0, x0, z0, x0, z0, side, side, !sharp, false, false, false);
+			dirty(t.tier, 0, x0, z0, side, side);
+			dirty(t.tier, 1, x0, z0, side, side);
 		}
-		// (the upload set the filter its way: bind sets it again as the camera's height has it)
-		SHARP[t.tier] = null;
+		BLUR[t.tier] = !sharp;
+		// (meshBatchUpload off: at once, as before)
+		if (!com.yourname.radaraddon.dhground.DhGroundConfig.meshBatchUpload()) flush();
+	}
+
+	/**
+	 * Candidate blocker A (AIRC 11-25, batched upload): texels written by put() since the last flush, a tier and texture (0 ground,
+	 * 1 water): per row of blocks (z / the block's pitch) boxes {x0, z0, x1, z1}, one box for those at most GAP texels apart
+	 * along the row (a slot's neighbours may be anywhere in the texture: one box a row sent 9 times the bytes). Render thread.
+	 */
+	@SuppressWarnings("unchecked")
+	private static final java.util.Map<Integer, java.util.List<int[]>>[] DIRTY = new java.util.Map[2 * DhGroundTile.TIERS];
+	private static final boolean[] BLUR = new boolean[DhGroundTile.TIERS];
+	private static final int GAP = 2 * PITCH;
+	/** Uploads and bytes flush() sent, since the reset (status). */
+	static long flushes, flushUploads, flushBytes;
+
+	private static void dirty(int tier, int tex, int x, int z, int w, int h) {
+		int k = tier * 2 + tex;
+		if (DIRTY[k] == null) DIRTY[k] = new java.util.HashMap<>();
+		java.util.List<int[]> row = DIRTY[k].computeIfAbsent(Math.floorDiv(z, slots() ? PITCH : DhGroundColours.SIDE), b -> new java.util.ArrayList<>());
+		int[] r = {x, z, x + w, z + h};
+		// (taken into every box it comes within GAP of, those boxes into one)
+		for (int i = row.size() - 1; i >= 0; i--) {
+			int[] q = row.get(i);
+			if (q[0] - GAP <= r[2] && r[0] <= q[2] + GAP) {
+				r[0] = Math.min(r[0], q[0]);
+				r[1] = Math.min(r[1], q[1]);
+				r[2] = Math.max(r[2], q[2]);
+				r[3] = Math.max(r[3], q[3]);
+				row.remove(i);
+			}
+		}
+		row.add(r);
+	}
+
+	/** Is anything put and not yet uploaded? */
+	static boolean dirty() {
+		for (java.util.Map<Integer, java.util.List<int[]>> m : DIRTY) if (m != null && !m.isEmpty()) return true;
+		return false;
+	}
+
+	/**
+	 * What put() wrote since the last flush to the GPU: one upload a box (dirty(): a row's blocks and strips near each other;
+	 * what lies between them is the image's own, unchanged, so sending it again is harmless). Bytes sent. Render thread.
+	 */
+	static long flush() {
+		long bytes = 0;
+		for (int tier = 0; tier < DhGroundTile.TIERS; tier++) {
+			boolean any = false;
+			for (int tex = 0; tex < 2; tex++) {
+				java.util.Map<Integer, java.util.List<int[]>> m = DIRTY[tier * 2 + tex];
+				if (m == null || m.isEmpty()) continue;
+				DynamicTexture dt = tex == 0 ? TEXTURES[tier] : WATER[tier];
+				NativeImage img = dt == null ? null : dt.getPixels();
+				if (img != null) {
+					dt.bind();
+					int side = img.getWidth(), high = img.getHeight();
+					for (java.util.List<int[]> row : m.values()) for (int[] r : row) {
+						int x0 = Math.max(0, r[0]), z0 = Math.max(0, r[1]), x1 = Math.min(side, r[2]), z1 = Math.min(high, r[3]);
+						if (x1 <= x0 || z1 <= z0) continue;
+						img.upload(0, x0, z0, x0, z0, x1 - x0, z1 - z0, BLUR[tier], false, false, false);
+						bytes += 4L * (x1 - x0) * (z1 - z0);
+						flushUploads++;
+					}
+					any = true;
+				}
+				m.clear();
+			}
+			// (the upload set the filter its way: bind sets it again as the camera's height has it)
+			if (any) SHARP[tier] = null;
+		}
+		if (bytes > 0) flushes++;
+		flushBytes += bytes;
+		return bytes;
 	}
 
 	/**
 	 * Tile t's border (its block at x0, z0) from its four neighbours' edges where they have blocks, and their borders toward it
 	 * from its edges (those strips uploaded); its own edge repeated where there is none; the corners its corner sample.
 	 */
-	private static void borders(DhGroundTile t, NativeImage img, int x0, int z0, boolean blur, DynamicTexture tex) {
+	private static void borders(DhGroundTile t, NativeImage img, int x0, int z0, int tex) {
 		int side = DhGroundColours.SIDE;
 		for (int d = 0; d < 4; d++) {
 			int dx = d == 0 ? 1 : d == 1 ? -1 : 0, dz = d == 2 ? 1 : d == 3 ? -1 : 0;
@@ -448,14 +519,8 @@ public final class DhGroundMeshColours {
 				}
 			}
 			if (ns != null) {
-				tex.bind();
-				if (dx != 0) {
-					int bx = dx > 0 ? nx0 - B : nx0 + side;
-					img.upload(0, bx, nz0, bx, nz0, B, side, blur, false, false, false);
-				} else {
-					int bz = dz > 0 ? nz0 - B : nz0 + side;
-					img.upload(0, nx0, bz, nx0, bz, side, B, blur, false, false, false);
-				}
+				if (dx != 0) dirty(t.tier, tex, dx > 0 ? nx0 - B : nx0 + side, nz0, B, side);
+				else dirty(t.tier, tex, nx0, dz > 0 ? nz0 - B : nz0 + side, side, B);
 			}
 		}
 		for (int a = 0; a < B; a++) for (int b = 0; b < B; b++) {
@@ -491,6 +556,7 @@ public final class DhGroundMeshColours {
 
 	static void clear() {
 		overwrites = slotsFull = 0;
+		for (java.util.Map<Integer, java.util.List<int[]>> m : DIRTY) if (m != null) m.clear();
 		SLOT.clear();
 		java.util.Arrays.fill(SHARP, null);
 		java.util.Arrays.fill(FREE_SLOTS, null);

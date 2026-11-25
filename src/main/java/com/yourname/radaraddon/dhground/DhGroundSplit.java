@@ -1,0 +1,134 @@
+package com.yourname.radaraddon.dhground;
+
+/**
+ * FM2-1b adaptive cells (11-25, prototype; not wired yet): a cell of the finest tier split into four of half its size where
+ * the ground is off its two or four triangles, drawn without T-vertices against the cells beside it.
+ * <p>
+ * The rule (card §3h):
+ * <ul>
+ * <li>Whether a cell is split is a function of the world cell alone (its samples), so every tile that has the cell (its own,
+ * or a neighbour's ring) gets the same answer; the server sends it as a flag a cell, the ring (-1 and N) included.</li>
+ * <li>An edge has a middle vertex iff either cell on it is split ({@link #mask}): both sides see the same two flags, so they
+ * agree, and the vertex is the world column at the edge's middle, one sample, the same bits on both sides.</li>
+ * <li>A split cell: four sub-cells, each with its corners (the cell's corner, two edge middles, the cell's middle) and its own
+ * middle, drawn as two triangles or four about its middle (the v7 rule at half the cell).</li>
+ * <li>A cell not split, no edge middles (mask 0): as v7 (two triangles a-d-e, e-b-a, or four about its middle).</li>
+ * <li>A cell not split with edge middles (mask 1 to 15): a fan about its middle over its boundary: the corners and the
+ * middles of the edges in the mask; 4 + bitCount(mask) triangles. These are the client's 15 new templates (with mask 0,
+ * 16).</li>
+ * </ul>
+ * Places are in quarter cells within the cell: corners (0,0) (4,0) (0,4) (4,4), edge middles (2,0) S (4,2) E (2,4) N
+ * (0,2) W, the middle (2,2), the sub-cells' middles (1,1) (3,1) (1,3) (3,3). No game types (tested offline).
+ */
+public final class DhGroundSplit {
+	private DhGroundSplit() {
+	}
+
+	/** Edge bits: S (v = 0), E (u = 4), N (v = 4), W (u = 0). */
+	public static final int S = 1, E = 2, N = 4, W = 8;
+
+	/** The edges of a cell with a middle vertex: those it shares with a split cell, or all four when it is split itself. */
+	public static int mask(boolean self, boolean south, boolean east, boolean north, boolean west) {
+		if (self) return S | E | N | W;
+		return (south ? S : 0) | (east ? E : 0) | (north ? N : 0) | (west ? W : 0);
+	}
+
+	/**
+	 * The cell's triangles as places (u, v in quarter cells), three a triangle, counter-clockwise (u east, v north):
+	 * split, its sub-cells' four-triangle flags (bit k for sub-cell k: 0 SW, 1 SE, 2 NW, 3 NE); not split, mask and whether
+	 * it is drawn as four (mask 0 only).
+	 */
+	public static int[] triangles(boolean split, int mask, boolean fan, int subFans) {
+		if (split) {
+			int[] out = new int[0];
+			for (int k = 0; k < 4; k++) {
+				int u0 = (k & 1) * 2, v0 = (k >> 1) * 2;
+				out = concat(out, cell(u0, v0, 2, (subFans >> k & 1) != 0));
+			}
+			return out;
+		}
+		if (mask == 0) return cell(0, 0, 4, fan);
+		// (the boundary counter-clockwise from the SW corner, edge middles where the mask has them; a fan about the middle)
+		int[] loop = new int[16];
+		int n = 0;
+		int[][] at = {{0, 0}, {2, 0}, {4, 0}, {4, 2}, {4, 4}, {2, 4}, {0, 4}, {0, 2}};
+		int[] bit = {0, S, 0, E, 0, N, 0, W};
+		for (int q = 0; q < 8; q++) {
+			if (bit[q] != 0 && (mask & bit[q]) == 0) continue;
+			loop[n++] = at[q][0];
+			loop[n++] = at[q][1];
+		}
+		int m = n / 2;
+		int[] out = new int[m * 6];
+		for (int q = 0; q < m; q++) {
+			int r = (q + 1) % m;
+			out[q * 6] = loop[q * 2];
+			out[q * 6 + 1] = loop[q * 2 + 1];
+			out[q * 6 + 2] = loop[r * 2];
+			out[q * 6 + 3] = loop[r * 2 + 1];
+			out[q * 6 + 4] = 2;
+			out[q * 6 + 5] = 2;
+		}
+		return out;
+	}
+
+	/** A square of side s (quarter cells) at (u0, v0): two triangles a-d-e, e-b-a (as v7), or four about its middle. */
+	private static int[] cell(int u0, int v0, int s, boolean fan) {
+		int u1 = u0 + s, v1 = v0 + s, um = u0 + s / 2, vm = v0 + s / 2;
+		if (!fan) return new int[] {u0, v0, u1, v1, u0, v1, u1, v1, u0, v0, u1, v0};
+		return new int[] {u0, v0, u1, v0, um, vm, u1, v0, u1, v1, um, vm, u1, v1, u0, v1, um, vm, u0, v1, u0, v0, um, vm};
+	}
+
+	private static int[] concat(int[] a, int[] b) {
+		int[] c = java.util.Arrays.copyOf(a, a.length + b.length);
+		System.arraycopy(b, 0, c, a.length, b.length);
+		return c;
+	}
+
+	/**
+	 * A tile's split flags (what the server sends): cells -1 to n both ways ((n + 2)^2, the ring included), flag (i, j) at
+	 * (i + 1) (n + 2) + j + 1; each by {@link #split} on its world cell, so a ring flag is the very flag the neighbouring tile
+	 * has for that cell as its own.
+	 */
+	public static boolean[] flags(java.util.function.IntBinaryOperator h, int tx, int tz, int n, int cell, double t, boolean shore, int sea) {
+		boolean[] out = new boolean[(n + 2) * (n + 2)];
+		for (int i = -1; i <= n; i++) for (int j = -1; j <= n; j++) out[(i + 1) * (n + 2) + j + 1] = split(h, tx * n + i, tz * n + j, cell, t, shore, sea);
+		return out;
+	}
+
+	/** Flag (i, j), -1 to n, of a tile's flags. */
+	public static boolean flag(boolean[] flags, int n, int i, int j) {
+		return flags[(i + 1) * (n + 2) + j + 1];
+	}
+
+	/**
+	 * Whether world cell (gx, gz) of `cell` blocks is split: its surface (v7: corners, middle, two or four triangles) more
+	 * than `t` off the ground at the sub-cells' corners and middles (the samples the server takes to decide), or land and sea
+	 * both among its corners, middle and edge middles (the shore rule) when `shore`. `h` gives the ground at a world column;
+	 * `sea` the water's face.
+	 */
+	public static boolean split(java.util.function.IntBinaryOperator h, int gx, int gz, int cell, double t, boolean shore, int sea) {
+		int x0 = gx * cell, z0 = gz * cell, q = cell / 4;
+		double a = h.applyAsInt(x0, z0), b = h.applyAsInt(x0 + cell, z0), d = h.applyAsInt(x0, z0 + cell), e = h.applyAsInt(x0 + cell, z0 + cell), m = h.applyAsInt(x0 + 2 * q, z0 + 2 * q);
+		boolean fan = Math.abs(m - (a + b + d + e) / 4) > DhGroundMeshMath.FAN_EPS * cell / 8.0;
+		boolean land = false, water = false;
+		for (int u = 0; u <= 4; u++) for (int v = 0; v <= 4; v++) {
+			boolean corner = (u == 0 || u == 4) && (v == 0 || v == 4);
+			boolean sub = u % 2 == 0 && v % 2 == 0 || u % 2 == 1 && v % 2 == 1;
+			if (!sub || corner) {
+				if (corner) {
+					int g = h.applyAsInt(x0 + u * q, z0 + v * q);
+					land |= g >= sea;
+					water |= g < sea;
+				}
+				continue;
+			}
+			int g = h.applyAsInt(x0 + u * q, z0 + v * q);
+			land |= g >= sea;
+			water |= g < sea;
+			double s = fan ? DhGroundMeshMath.fan(u / 4.0, v / 4.0, a, b, d, e, m) : v >= u ? a + u / 4.0 * (e - d) + v / 4.0 * (d - a) : a + u / 4.0 * (b - a) + v / 4.0 * (e - b);
+			if (Math.abs(g - s) > t) return true;
+		}
+		return shore && land && water;
+	}
+}
