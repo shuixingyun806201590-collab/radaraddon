@@ -36,7 +36,7 @@ public final class DhGroundL1Feed {
 	private static final boolean ISLAND_PROBE = Boolean.getBoolean("radar.farmesh.islandProbe");
 	// Opt in until a separate visual canopy renderer is ready; metadata-only
 	// updates can otherwise cause needless tile rebuilds in normal play.
-	private static final boolean CANOPY_EVIDENCE = ISLAND_PROBE || Boolean.getBoolean("radar.farmesh.canopyEvidence");
+	private static final boolean CANOPY_EVIDENCE = DhGroundCanopy.ENABLED || ISLAND_PROBE || Boolean.getBoolean("radar.farmesh.canopyEvidence");
 	private static int probeRows;
 	private static volatile long canopyFound;
 	private static final int PROBE_MAX = 4096;
