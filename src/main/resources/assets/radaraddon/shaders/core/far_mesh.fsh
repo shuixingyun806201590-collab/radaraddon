@@ -304,12 +304,19 @@ void main() {
             }
         }
         if (FarCloud.w > 0.0) {
-            // (far clouds 11-25: the cloud overhead along the sun: this point's height over the sea up to the cloud base
-            // (FarCloudSun.z), across by the sun's slope (FarCloudSun.xy); FarCloudSun.w the sun high enough (0 low / night))
-            float hSea = FarHazeH.x + dot(viewPos, normalize(upV));
-            vec2 under = worldXZ + FarCloudSun.xy * max(FarCloudSun.z - hSea, 0.0);
-            // (water 11-24: on water the shadows come in with the air as the sky does: vanilla's water next to it has none)
-            g *= 1.0 - FarCloud.w * FarCloudSun.w * cloudCover(under) * (water ? airW : 1.0);
+            // (AIRC review 11-25: meshClouds off (FarCloudSun.w < 0) the shadows exactly as before (the approved freeze, V8): two
+            // octaves of cloudValue, no sun offset. Only with the far clouds on, each shadow under its cloud along the sun)
+            if (FarCloudSun.w < 0.0) {
+                float n = 0.65 * cloudValue(worldXZ / 3000.0) + 0.35 * cloudValue(worldXZ / 1300.0 + vec2(17.0, 5.0));
+                // (water 11-24: on water the shadows come in with the air as the sky does: vanilla's water next to it has none)
+                g *= 1.0 - FarCloud.w * smoothstep(0.44, 0.60, n) * (water ? airW : 1.0);
+            } else {
+                // (the cloud overhead along the sun: this point's height over the sea up to the cloud base (FarCloudSun.z), across
+                // by the sun's slope (FarCloudSun.xy); FarCloudSun.w the sun high enough (0 low / night))
+                float hSea = FarHazeH.x + dot(viewPos, normalize(upV));
+                vec2 under = worldXZ + FarCloudSun.xy * max(FarCloudSun.z - hSea, 0.0);
+                g *= 1.0 - FarCloud.w * FarCloudSun.w * cloudCover(under) * (water ? airW : 1.0);
+            }
         }
         // (round 3, Fable: sunlit near ground warm, the far cold: a little warmth that the air takes away)
         // (r14: not on snow: it made the snowfields beige)

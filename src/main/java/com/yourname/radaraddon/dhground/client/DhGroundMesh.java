@@ -742,7 +742,9 @@ public final class DhGroundMesh {
 			double th = 2 * Math.PI * level.getTimeOfDay(e.getPartialTick());
 			double sx = -Math.sin(th), sy = Math.cos(th);
 			float w = (float) DhGroundMeshSky.smooth(0.12, 0.35, sy);
-			shader.safeGetUniform("FarCloudSun").set(sy > 0.05 ? (float) (sx / sy) : 0f, 0f, (float) (DhGroundConfig.meshCloudY() - level.getSeaLevel()), w);
+			// (meshClouds off: w -1, the shadows as the freeze has them (AIRC review 11-25))
+			if (!DhGroundConfig.meshClouds()) shader.safeGetUniform("FarCloudSun").set(0f, 0f, 0f, -1f);
+			else shader.safeGetUniform("FarCloudSun").set(sy > 0.05 ? (float) (sx / sy) : 0f, 0f, (float) (DhGroundConfig.meshCloudY() - level.getSeaLevel()), w);
 		}
 		// (PL-025 §8 ⑨: the made-up planet's curve, none low down, all from 5000 over the sea)
 		double overSea = cam.y - level.getSeaLevel(), bend = DhGroundConfig.meshCurvature() ? DhGroundMeshSky.smooth(500, 5000, overSea) : 0, planet = DhGroundConfig.meshPlanetKm() * 1000.0;

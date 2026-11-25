@@ -61,7 +61,15 @@ final class DhGroundMeshClouds {
 				vertex(bb, pose, r0, a1, y, curve, inner, fadeIn, reach, rain);
 			}
 		}
+		// (AIRC review 11-25: the vertices camera-relative in world axes (far_cloud.vsh adds FarCloud.xy to Position.xz for the
+		// pattern), the view's turn in the model-view matrix, not on the CPU: the pattern then stays on the world as the head turns)
+		var mvs = RenderSystem.getModelViewStack();
+		mvs.pushPose();
+		mvs.mulPoseMatrix(pose);
+		RenderSystem.applyModelViewMatrix();
 		BufferUploader.drawWithShader(bb.end());
+		mvs.popPose();
+		RenderSystem.applyModelViewMatrix();
 		RenderSystem.depthMask(true);
 		RenderSystem.disableBlend();
 		RenderSystem.enableCull();
@@ -87,7 +95,7 @@ final class DhGroundMeshClouds {
 		// (the ring's fade: in past vanilla's clouds, out before the mesh's edge; a little more cover in rain)
 		float alpha = (float) (DhGroundMeshSky.smooth(inner, fadeIn, r) * (1 - DhGroundMeshSky.smooth(0.85 * reach, reach, r)) * Math.min(1, 0.85 + 0.3 * rain));
 		// (Position camera-relative: far_cloud.vsh adds FarCloud.xy for the pattern's place)
-		bb.vertex(pose, (float) x, (float) (y - sink(r) * curve), (float) z).color(1f, 1f, 1f, alpha).endVertex();
+		bb.vertex((float) x, (float) (y - sink(r) * curve), (float) z).color(1f, 1f, 1f, alpha).endVertex();
 	}
 
 	static void release() {
