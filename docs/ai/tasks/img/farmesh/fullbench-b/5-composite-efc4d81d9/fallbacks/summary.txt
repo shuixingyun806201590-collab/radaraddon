@@ -42,3 +42,7 @@ composite: the main depth texture not to be had [forced depth]; last legacy reas
 composite: the mesh's or the depth prime's shader not loaded [forced shader]; last legacy reason: the mesh's or the depth prime's shader not loaded; frames by way: composite=583 off=65 fabulous=79 fbo=82 depth=83 shader=67 failed=44; composite midframe failures 0
 [DhGround] FAR-MESH composite forced: failed
 == walls failed
+composite: a pass failed this frame (held legacy) [forced failed]; last legacy reason: a pass failed this frame (held legacy); frames by way: composite=583 off=65 fabulous=79 fbo=82 depth=83 shader=83 failed=67; composite midframe failures 0
+[DhGround] FAR-MESH composite forced: none
+== walls none
+composite: composite; last legacy reason: a pass failed this frame (held legacy); frames by way: composite=610 off=65 fabulous=79 fbo=82 depth=83 shader=83 failed=84; composite midframe failures 0
