@@ -1,0 +1,80 @@
+[25Nov2026 07:19:23.325] [main/WARN] [mixin/]: Reference map 'mixins.radaraddon.refmap.json' for mixins.radaraddon.json could not be read. If this is a development environment you can ignore this message
+[25Nov2026 07:19:54.008] [modloading-worker-0/WARN] [net.minecraftforge.common.ForgeConfigSpec/CORE]: Configuration file /root/fullbench/game/config/radaraddon-dhground.toml is not correct. Correcting
+[25Nov2026 07:19:55.095] [Worker-ResourceReload-0/WARN] [net.minecraft.client.sounds.SoundManager/]: File radaraddon:sounds/2yue_22ri_.ogg does not exist, cannot add it to event radaraddon:antimangrenadelaunher
+[25Nov2026 07:19:55.096] [Worker-ResourceReload-0/WARN] [net.minecraft.client.sounds.SoundManager/]: File radaraddon:sounds/ni_de_yi_xiang_lai_liao_.ogg does not exist, cannot add it to event radaraddon:medical_kits
+[25Nov2026 07:19:55.096] [Worker-ResourceReload-0/WARN] [net.minecraft.client.sounds.SoundManager/]: File radaraddon:sounds/2yue_22ri_1.ogg does not exist, cannot add it to event radaraddon:medical_pack
+[25Nov2026 07:19:55.096] [Worker-ResourceReload-0/WARN] [net.minecraft.client.sounds.SoundManager/]: File radaraddon:sounds/ji_pao_yuan_chu_.ogg does not exist, cannot add it to event radaraddon:autocannonfire_far_sound
+[25Nov2026 07:19:55.096] [Worker-ResourceReload-0/WARN] [net.minecraft.client.sounds.SoundManager/]: File radaraddon:sounds/pao_ta_shou_sun_.ogg does not exist, cannot add it to event radaraddon:turret_damage
+[25Nov2026 07:19:55.096] [Worker-ResourceReload-0/WARN] [net.minecraft.client.sounds.SoundManager/]: File radaraddon:sounds/wu_ren_ji_kong_xian_.ogg does not exist, cannot add it to event radaraddon:drone_serching
+[25Nov2026 07:19:55.096] [Worker-ResourceReload-0/WARN] [net.minecraft.client.sounds.SoundManager/]: File radaraddon:sounds/wu_ren_ji_jing_bao_.ogg does not exist, cannot add it to event radaraddon:drone_alerm
+[25Nov2026 07:19:55.096] [Worker-ResourceReload-0/WARN] [net.minecraft.client.sounds.SoundManager/]: File radaraddon:sounds/wu_ren_ji_hu_jiao_.ogg does not exist, cannot add it to event radaraddon:drone_call
+[25Nov2026 07:19:55.096] [Worker-ResourceReload-0/WARN] [net.minecraft.client.sounds.SoundManager/]: File radaraddon:sounds/ji_pao_yuan_chu_kai_huo_.ogg does not exist, cannot add it to event radaraddon:new_cannonfire_far
+[25Nov2026 07:19:55.096] [Worker-ResourceReload-0/WARN] [net.minecraft.client.sounds.SoundManager/]: File radaraddon:sounds/zhi_sheng_ji_yuan_chu_2.ogg does not exist, cannot add it to event radaraddon:helicopter_engin_far
+[25Nov2026 07:19:55.096] [Worker-ResourceReload-0/WARN] [net.minecraft.client.sounds.SoundManager/]: File radaraddon:sounds/zhi_sheng_ji_yin_qing_2.ogg does not exist, cannot add it to event radaraddon:helicopter_engin
+[25Nov2026 07:19:55.096] [Worker-ResourceReload-0/WARN] [net.minecraft.client.sounds.SoundManager/]: File radaraddon:sounds/yin_qing_qi_dong_.ogg does not exist, cannot add it to event radaraddon:helicopter_engin_start
+[25Nov2026 07:19:55.096] [Worker-ResourceReload-0/WARN] [net.minecraft.client.sounds.SoundManager/]: File radaraddon:sounds/da_xing_wu_ren_ji_xing_zou_.ogg does not exist, cannot add it to event radaraddon:drone_walking
+[25Nov2026 07:19:55.096] [Worker-ResourceReload-0/WARN] [net.minecraft.client.sounds.SoundManager/]: File radaraddon:sounds/da_xing_wu_ren_ji_xing_zou_1.ogg does not exist, cannot add it to event radaraddon:drone_walking2
+[25Nov2026 07:19:55.096] [Worker-ResourceReload-0/WARN] [net.minecraft.client.sounds.SoundManager/]: File radaraddon:sounds/da_xing_wu_ren_ji_yin_qing_.ogg does not exist, cannot add it to event radaraddon:drone_engine
+[25Nov2026 07:19:59.630] [Worker-ResourceReload-1/WARN] [net.minecraft.client.renderer.texture.SpriteLoader/]: Texture radaraddon:block/jin_ju_chi_ge_dou_dao_dan_gua_jia_ with size 66x131 limits mip level from 2 to 0
+[25Nov2026 07:20:13.822] [Worker-ResourceReload-0/WARN] [net.minecraft.client.resources.model.ModelManager/]: Missing textures in model radaraddon:o25_launcher#inventory:
+[25Nov2026 07:20:13.822] [Worker-ResourceReload-0/WARN] [net.minecraft.client.resources.model.ModelManager/]: Missing textures in model radaraddon:s25o#inventory:
+[25Nov2026 07:20:13.822] [Worker-ResourceReload-0/WARN] [net.minecraft.client.resources.model.ModelManager/]: Missing textures in model radaraddon:ur77_line_charge#inventory:
+[25Nov2026 07:20:13.823] [Worker-ResourceReload-0/WARN] [net.minecraft.client.resources.model.ModelManager/]: Missing textures in model radaraddon:o25_launcher#ammo=10,facing=north:
+[25Nov2026 07:20:13.823] [Worker-ResourceReload-0/WARN] [net.minecraft.client.resources.model.ModelManager/]: Missing textures in model radaraddon:ur77_launcher#facing=south,loaded=true,part=back:
+[25Nov2026 07:20:13.824] [Worker-ResourceReload-0/WARN] [net.minecraft.client.resources.model.ModelManager/]: Missing textures in model radaraddon:ur77_launcher#inventory:
+[25Nov2026 07:20:19.216] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p51d_scheme3!
+[25Nov2026 07:20:19.216] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p51d_scheme3!
+[25Nov2026 07:20:19.225] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:a6m!
+[25Nov2026 07:20:19.226] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:a6m!
+[25Nov2026 07:20:19.297] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p51d_scheme2!
+[25Nov2026 07:20:19.297] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p51d_scheme2!
+[25Nov2026 07:20:19.311] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p51d_scheme1!
+[25Nov2026 07:20:19.312] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p51d_scheme1!
+[25Nov2026 07:20:19.795] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:a6m_scheme1!
+[25Nov2026 07:20:19.795] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:a6m_scheme1!
+[25Nov2026 07:20:19.839] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:a6m_scheme2!
+[25Nov2026 07:20:19.839] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:a6m_scheme2!
+[25Nov2026 07:20:19.850] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p40e_scheme3!
+[25Nov2026 07:20:19.850] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p40e_scheme3!
+[25Nov2026 07:20:19.859] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p40e_scheme2!
+[25Nov2026 07:20:19.859] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p40e_scheme2!
+[25Nov2026 07:20:19.874] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p40e_scheme1!
+[25Nov2026 07:20:19.874] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p40e_scheme1!
+[25Nov2026 07:20:19.889] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:a6m_scheme3!
+[25Nov2026 07:20:19.889] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:a6m_scheme3!
+[25Nov2026 07:20:20.236] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:mig21!
+[25Nov2026 07:20:20.236] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:mig21!
+[25Nov2026 07:20:20.236] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:mig21!
+[25Nov2026 07:20:20.236] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:mig21!
+[25Nov2026 07:20:20.273] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p51d!
+[25Nov2026 07:20:20.273] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p51d!
+[25Nov2026 07:20:20.333] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: immersive_aircraft:ww_usbomber!
+[25Nov2026 07:20:20.334] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: immersive_aircraft:ww_usbomber!
+[25Nov2026 07:20:20.351] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p40e!
+[25Nov2026 07:20:20.351] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: warfare_wings:p40e!
+[25Nov2026 07:20:20.390] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: immersive_aircraft:ww_bomb!
+[25Nov2026 07:20:20.544] [Render thread/WARN] [radaraddon/]: Non-quad face found in model: immersive_aircraft:ww_bomb_us!
+[25Nov2026 07:20:24.773] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/portableantimissileradar
+[25Nov2026 07:20:24.810] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/antitankemissilelauncherh_2
+[25Nov2026 07:20:24.816] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/torpedolaunchertail
+[25Nov2026 07:20:24.889] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/mixedmissilelauncher_h_2
+[25Nov2026 07:20:24.892] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/antitankmissilelaunchersanxing
+[25Nov2026 07:20:24.899] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/nuclearbomb
+[25Nov2026 07:20:24.913] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/medium_bomb
+[25Nov2026 07:20:25.062] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/bomb
+[25Nov2026 07:20:25.065] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/earthpenetratorbomb
+[25Nov2026 07:20:25.081] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/portableantimissilesystem
+[25Nov2026 07:20:25.089] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/highresistancebombblock
+[25Nov2026 07:20:25.103] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/countermeasurelauncher_2
+[25Nov2026 07:20:25.104] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/torpedolauncherhead
+[25Nov2026 07:20:25.119] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/missilelauncher
+[25Nov2026 07:20:25.173] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/highexplosivetorpedorack
+[25Nov2026 07:20:25.191] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/adventure_floater
+[25Nov2026 07:20:25.195] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/portableantimissilesystemon
+[25Nov2026 07:20:25.201] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/highexplosiveguidedtorpedorack
+[25Nov2026 07:20:25.203] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/mediumrocketslauncher
+[25Nov2026 07:20:25.227] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/portableantimissileradaron
+[25Nov2026 07:20:25.244] [Worker-ResourceReload-0/ERROR] [net.minecraftforge.common.ForgeHooks/]: Couldn't parse element loot_tables:radaraddon:blocks/mediumrocketslaunchertail
+[25Nov2026 07:21:58.146] [Server thread/WARN] [radaraddon/]: [TAOV] inFluid field not found, falling back to numeric detection
+[25Nov2026 07:22:01.421] [Render thread/WARN] [Embeddium-MixinTaintDetector/]: Mod(s) [valkyrienskies, radaraddon, oculus] are modifying Embeddium class me.jellysquid.mods.sodium.client.render.chunk.RenderSectionManager, which may cause instability.
+[25Nov2026 07:22:01.461] [Render thread/WARN] [Embeddium-MixinTaintDetector/]: Mod(s) [valkyrienskies, radaraddon, oculus, vs_addition] are modifying Embeddium class me.jellysquid.mods.sodium.client.render.chunk.DefaultChunkRenderer, which may cause instability.

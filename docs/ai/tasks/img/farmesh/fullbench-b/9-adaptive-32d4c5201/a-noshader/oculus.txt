@@ -1,0 +1,2 @@
+shaderPack=BSL_v8.4.zip
+enableShaders=false
