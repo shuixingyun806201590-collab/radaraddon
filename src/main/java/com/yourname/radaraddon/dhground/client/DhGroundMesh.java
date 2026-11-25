@@ -1356,15 +1356,11 @@ public final class DhGroundMesh {
 		}
 		// (what the frame has spent already, its tick (the rings) above all, comes off the budget; a quarter of it at least)
 		long budget = Math.max(UPLOAD_BUDGET / 4, UPLOAD_BUDGET - DhGroundFrameClock.spent());
-		// (bench D 11-25, candidate blocker A: at 0.4 fps (llvmpipe + BSL) one tile a frame came in, 187 in 8 min, all stand-ins,
-		// none of the wanted; the freeze coloured them as they came. Frames of 50 ms and more (under 20 fps): 2 % of the frame,
-		// not less than UPLOAD_BUDGET, at most UPLOAD_SLOW_MOST, the frame's other spending not taken off (several client ticks a
-		// frame spent it all there, leaving the floor: one tile). Faster frames: as before, bit for bit)
-		// (AIRC 11-25: P2 now max(4 ms, 2 % of the frame), 20 ms at most; by the median of the last 8 frames, not one frame, so a
-		// single long frame does not make the next one work more and grow longer)
-		long whole = DhGroundFrameClock.wholeMedian();
-		if (whole >= 50_000_000L) budget = Math.max(UPLOAD_BUDGET, Math.min(UPLOAD_SLOW_MOST, whole / 50));
-		budget = quota(budget, whole);
+		// (candidate blocker A, AIRC 11-25: one budget. The quota by time (quota(): as many a second as come, the backlog in
+		// about 2 s, by the measured cost of a put) raises the floor above to what is needed, up to the frame's cap: frames under
+		// 50 ms 2 ms; from 50 ms max(4 ms, 2 % of the median of the last 8 frames), 20 ms at most. meshPutQuota off: the floor
+		// alone, as before the candidate)
+		budget = quota(budget, DhGroundFrameClock.wholeMedian());
 		// (stutter 11-24: the tiles come (their colours into the textures) and the tiers' parts share the budget; one of each at
 		// least, so neither waits on the other)
 		putThisFrame = 0;
