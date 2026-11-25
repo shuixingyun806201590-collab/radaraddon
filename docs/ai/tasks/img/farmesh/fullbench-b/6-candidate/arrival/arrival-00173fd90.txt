@@ -1,3 +1,4 @@
 tag 00173fd90 jar bae52ac92efada9b start->join 160 s
 14 s after tp: wanted 1215: come 56, on screen (live) 40
 41 s after tp: wanted 1215: come 385, on screen (live) 256
+68 s after tp: wanted 1215: come 745, on screen (live) 529
