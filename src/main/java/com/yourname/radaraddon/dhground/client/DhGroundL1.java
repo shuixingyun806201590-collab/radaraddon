@@ -22,8 +22,10 @@ public final class DhGroundL1 {
 		if (s.contains("_log") || s.contains("_wood") || s.contains("_stem") || s.contains("hyphae")) return DhGroundSurfaceRule.LOG;
 		// (a snow layer, or powder snow one block: snow; a snow block run thicker than THIN is ground of snow too)
 		if (s.contains("snow")) return DhGroundSurfaceRule.SNOW;
-		// (DH calls grass, flowers and the like not solid: a thin non-solid run is passed over as air would be)
-		if (!solid && height <= DhGroundSurfaceRule.THIN) return DhGroundSurfaceRule.AIR;
+		// (DH's isSolid is a collision shape (javap, 2.4.5-b): grass, flowers, tall grass and large ferns (2 high), sugar cane
+		// (3), kelp and seagrass under water (up to the surface), vines, cobwebs have none: passed over as air at any height, so
+		// a kelp forest is not the sea bed nor a field of tall grass ground 2 blocks up; snow is taken above)
+		if (!solid) return DhGroundSurfaceRule.AIR;
 		return DhGroundSurfaceRule.SOLID;
 	}
 

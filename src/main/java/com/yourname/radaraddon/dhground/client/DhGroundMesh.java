@@ -209,7 +209,17 @@ public final class DhGroundMesh {
 	}
 
 	/** Client tick: switched on but a shader pack came on: what the mesh had is let go (once), said in the log. */
+	private static boolean migratedHere;
+
 	static void fallBack() {
+		// (bench B 11-25: the file was brought up to its new defaults only when the server was first asked for a tile; with a
+		// shader pack on and meshWithShaders still off from an older file no tile is ever asked, so it stayed off for good. Once
+		// a session, in a world, on the client too; nothing done when it is up to date)
+		if (!migratedHere && Minecraft.getInstance().level != null) {
+			migratedHere = true;
+			String m = DhGroundConfig.migrate();
+			if (!m.isEmpty()) RadarAddonMod.LOGGER.info("[DhGround] config brought up to its new defaults (client):{}", m);
+		}
 		boolean now = DhGroundConfig.mesh() && shaderPack() && !DhGroundConfig.meshWithShaders();
 		// (②B: not drawn after a pack now: its frame buffer and textures let go; Fable 11-24)
 		if (!(DhGroundConfig.mesh() && DhGroundConfig.meshWithShaders() && shaderPack())) DhGroundMeshAfterPack.release();
@@ -266,6 +276,10 @@ public final class DhGroundMesh {
 			stallSaidAt = now;
 			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: {} tiles coloured and waiting, none taken in for {} s (frames {}, shader pack {}, after-pack frames {}, shadow-pass skips {}, composite {})", COLOURED.size(), (now - colourCallAt) / 1_000_000_000L, frames, shaderPack(), DhGroundMeshAfterPack.frames, DhGroundMeshAfterPack.shadowSkips, DhGroundComposite.status());
 		}
+		// (FM2-1b: true columns laid into the tiles; DhGroundMeshTruth)
+		if (DhGroundConfig.meshTruthHeights() && on()) DhGroundMeshTruth.tick(level.dimension().location().hashCode(), top);
+		// (L1: Distant Horizons' stored columns past the loaded chunks, offered to the same; DhGroundL1Feed)
+		if (DhGroundConfig.meshTruthHeights() && DhGroundConfig.meshDhData() && on()) DhGroundL1Feed.tick(level.dimension().location().toString(), level.dimension().location().hashCode(), cam.x, cam.z, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16);
 	}
 
 	private static void rings(Vec3 cam) {
@@ -1329,7 +1343,7 @@ public final class DhGroundMesh {
 					// (the same order within a part every time: the same bytes for the same tiles)
 					if (grp != null) {
 						grp.getValue().sort(java.util.Comparator.comparingLong(DhGroundTile::key));
-						for (DhGroundTile tile : grp.getValue()) quads += DhGroundMeshBuild.tile(bb, tile, ox, oy, oz, flat, detail, byKey::containsKey, band, FIRST_LIVE.getOrDefault(tile.key(), DhGroundMeshBuild.FADE_NEW));
+						for (DhGroundTile tile : grp.getValue()) quads += DhGroundMeshBuild.tile(bb, tile, ox, oy, oz, flat, detail, byKey::containsKey, band, FIRST_LIVE.getOrDefault(tile.key(), DhGroundMeshBuild.FADE_NEW), DhGroundMeshTruth.morph(tile), byKey::get);
 					}
 				} catch (RuntimeException ex) {
 					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be filled", ex);
@@ -1339,8 +1353,8 @@ public final class DhGroundMesh {
 				if (quads == 0) {
 					// (nothing in it: no buffer to upload; the part is still counted, so the tier swaps when the rest are up)
 					done.release();
-					READY.add(new Object[] {t, null, origin, 0, g, System.nanoTime() - t0, bb, parts, keys, gk, 0L});
-				} else READY.add(new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys, gk, DhGroundMeshPart.hash(done.vertexBuffer())});
+					READY.add(new Object[] {t, null, origin, 0, g, System.nanoTime() - t0, bb, parts, keys, gk, 0L, byKey});
+				} else READY.add(new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys, gk, DhGroundMeshPart.hash(done.vertexBuffer()), byKey});
 			}
 			DhGroundFrameClock.workerAllocated(al);
 		}
@@ -1389,9 +1403,12 @@ public final class DhGroundMesh {
 		putThisFrame = 0;
 		long c0 = System.nanoTime();
 		boolean c = colourTimed(), p = uploadTimed();
-		while ((c || p) && System.nanoTime() - start < budget) {
+		// (FM2-1b: corrected tiles' colour steps share the same time, at least one a frame while there are any; DhGroundMeshTruth)
+		boolean x = DhGroundMeshTruth.colourStep();
+		while ((c || p || x) && System.nanoTime() - start < budget) {
 			if (c) c = colourTimed();
 			if (p && System.nanoTime() - start < budget) p = uploadTimed();
+			if (x && System.nanoTime() - start < budget) x = DhGroundMeshTruth.colourStep();
 		}
 		// (candidate blocker A: this frame's puts to the GPU at once, a row of blocks an upload; counted with the colours)
 		long f0 = System.nanoTime();
@@ -1566,6 +1583,10 @@ public final class DhGroundMesh {
 				int liveNow = fadeNow();
 				LIVE_AT[t] = liveNow;
 				for (long k : nowLive) FIRST_LIVE.putIfAbsent(k, liveNow);
+				// (FM2-1b: the tiles this buffer drew, and the morphs it carries, from now; DhGroundMeshTruth)
+				@SuppressWarnings("unchecked")
+				Map<Long, DhGroundTile> drew = (Map<Long, DhGroundTile>) r[11];
+				DhGroundMeshTruth.swapped(t, drew, liveNow);
 				// (colour blocks of tiles gone from this tier, kept while its old buffer drew them, given back now)
 				for (Iterator<Long> it = RELEASE_LATER.iterator(); it.hasNext(); ) {
 					long k = it.next();
@@ -1674,6 +1695,8 @@ public final class DhGroundMesh {
 		drawn = new HashSet<>();
 		EVER_ASKED.clear();
 		FIRST_LIVE.clear();
+		DhGroundMeshTruth.forget();
+		DhGroundL1Feed.forget();
 		groundless = false;
 		worldAsked = worldAnswered = 0;
 		lastCam = null;
@@ -1861,6 +1884,92 @@ public final class DhGroundMesh {
 			+ String.format(Locale.ROOT, "; colours worked out off the render thread %d (%.2f ms each, %.2f ms at most), put in on it %d (%.2f ms each, %.2f ms at most), being worked out %d (the longest waiting %.1f s), failed %d; tiers being built %d (the longest waiting %.1f s), builds failed %d; parts kept on the GPU unchanged %d",
 				coloured, coloured == 0 ? 0 : colourNanos / 1e6 / coloured, colourMost / 1e6, commits, commits == 0 ? 0 : commitNanos / 1e6 / commits, commitMost / 1e6, COLOURING.size(), oldest(COLOURING.values()), colourFailed, building(), oldest(java.util.Arrays.stream(BUILD_SINCE).filter(x -> x != 0).boxed().toList()), buildFailed, partsKept)
 			+ String.format(Locale.ROOT, "; v7 cells built %d, as four triangles %d (%.1f%%)", DhGroundMeshBuild.CELLS.get(), DhGroundMeshBuild.FANNED.get(), DhGroundMeshBuild.CELLS.get() == 0 ? 0 : 100.0 * DhGroundMeshBuild.FANNED.get() / DhGroundMeshBuild.CELLS.get())
+			+ (!DhGroundConfig.meshAdaptive() ? "" : String.format(Locale.ROOT, "; adaptive cells drawn by a template %d (%.1f%% of the cells built), tiles with fine samples %d of %d",
+				DhGroundMeshBuild.SPLIT_CELLS.get(), DhGroundMeshBuild.CELLS.get() == 0 ? 0 : 100.0 * DhGroundMeshBuild.SPLIT_CELLS.get() / DhGroundMeshBuild.CELLS.get(), fineTiles(), HAVE.size()))
+			+ (DhGroundConfig.meshTruthHeights() ? "; " + DhGroundMeshTruth.status() + "; " + DhGroundL1Feed.status() : "")
 			+ DhGroundFrameClock.status();
+	}
+
+	// FM2-1b (11-25): what DhGroundMeshTruth needs of the mesh (client and render thread, but had() and firstLive(): any thread)
+
+	/** The tile had for key k (null: none). */
+	static DhGroundTile had(long k) {
+		return HAVE.get(k);
+	}
+
+	/** Tile `was` replaced by `now` in HAVE if it is still the one had. */
+	static boolean replaceHad(long k, DhGroundTile was, DhGroundTile now) {
+		return HAVE.replace(k, was, now);
+	}
+
+	/** Tier t built again (and the finer one, whose band meets it). */
+	static void truthChanged(int t) {
+		changed(t);
+	}
+
+	/** Tier t built again for a morph's next light step or its end (its tiles' samples as they were: the finer tier's band unchanged). */
+	static void truthStep(int t) {
+		DIRTY[t] = true;
+	}
+
+	/** Tiles had that carry fine samples (adaptive cells; status). */
+	private static int fineTiles() {
+		int n = 0;
+		for (DhGroundTile t : HAVE.values()) if (t.fine != null) n++;
+		return n;
+	}
+
+	/** The loaded chunks' area about the camera now, blocks {x0, x1, z0, z1} (the client's view distance in whole chunks). */
+	static double[] loadedBox() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.gameRenderer == null || mc.gameRenderer.getMainCamera() == null) return new double[] {1, 0, 1, 0};
+		Vec3 c = mc.gameRenderer.getMainCamera().getPosition();
+		int rd = mc.options.getEffectiveRenderDistance(), cx = (int) Math.floor(c.x / 16), cz = (int) Math.floor(c.z / 16);
+		return new double[] {(cx - rd) * 16.0, (cx + rd + 1) * 16.0, (cz - rd) * 16.0, (cz + rd + 1) * 16.0};
+	}
+
+	/** When tile k first went live (fade clock), null: not yet. */
+	static Integer firstLive(long k) {
+		return FIRST_LIVE.get(k);
+	}
+
+	/** Is tier t being built (its buffer not swapped yet)? */
+	static boolean building(int t) {
+		return BUILDING[t];
+	}
+
+	/** A corrected tile's colours worked out on the colour threads, handed back to DhGroundMeshTruth.RECOLOURED ({tile, texels or null, its generation}). */
+	static void recolour(DhGroundTile t) {
+		if (level == null) return;
+		Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+		int g = DhGroundMeshTruth.generation();
+		colourPool().execute(() -> {
+			long al = DhGroundFrameClock.threadAllocated();
+			int[] px = null;
+			try {
+				px = DhGroundMeshColours.pixels(t, biomes, LOOKS);
+			} catch (Throwable ex) {
+				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a corrected tile's colours could not be worked out", ex);
+			} finally {
+				DhGroundFrameClock.workerAllocated(al);
+				DhGroundMeshTruth.RECOLOURED.add(new Object[] {t, px, g});
+			}
+		});
+	}
+
+	/** Texels into tile t's block (render thread), as a tile's arrival puts them (sent with the frame's flush, meshBatchUpload). */
+	static void putColours(DhGroundTile t, int[] px) {
+		DhGroundMeshColours.put(t, px, low() && t.tier <= from + 2, HAVE::containsKey);
+		if (!DhGroundConfig.meshBatchUpload()) DhGroundFrameClock.uploaded(DhGroundMeshColours.lastFlushBytes);
+	}
+
+	private static java.util.concurrent.ExecutorService colourPool() {
+		if (colourer == null) colourer = java.util.concurrent.Executors.newFixedThreadPool(COLOUR_THREADS, r -> {
+			Thread th = new Thread(r, "radaraddon-far-mesh-colour");
+			th.setDaemon(true);
+			th.setPriority(Thread.NORM_PRIORITY - 1);
+			return th;
+		});
+		return colourer;
 	}
 }

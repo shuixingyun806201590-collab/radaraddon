@@ -46,7 +46,7 @@ public final class DhGroundMeshAfterPack {
 	static long frames, shadowSkips, copies;
 	private static int fbo, colourTex, depthRb, sceneCopy, picCopy, w, h, sceneW, sceneH, picW, picH;
 	private static int uFogSky;
-	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed;
+	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog;
 	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
 	private static boolean primed;
 	static long primes;
@@ -278,7 +278,28 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniformMatrix4fv(uInv, false, MATRIX);
 			GL20.glUniform1f(uDip, (float) dip);
 			GL20.glUniform3f(uSky, sky[0], sky[1], sky[2]);
-			GL20.glUniform4f(uTint, (float) DhGroundConfig.meshShaderBrightness(), (float) DhGroundConfig.meshShaderSaturation(), (float) DhGroundConfig.meshShaderContrast(), (float) DhGroundConfig.meshShaderWarmth());
+			// (0.1.6.9, bench D 11-25, BSL 8.4.02.2 against the pack's own terrain at the border: at noon the mesh matched (0.975 /
+			// 0.974); at dusk its saturation was 0.456 of the pack's, at midnight and in rain its brightness 0.80, in rain its
+			// saturation 1.23. Brought to the pack's by how much of each the frame has: the sunset's glow, the night, the rain)
+			float toneB = 1f, toneS = 1f, hazeDensity = 1f, hazeExp = 1.6f, hazeHeight = 64f, hazeMost = 0f;
+			net.minecraft.client.multiplayer.ClientLevel lv = Minecraft.getInstance().level;
+			if (lv != null && DhGroundConfig.meshShaderWeatherTone()) {
+				float pt = Minecraft.getInstance().getFrameTime(), rain = lv.getRainLevel(pt);
+				double sunY = Math.cos(2 * Math.PI * lv.getTimeOfDay(pt));
+				float night = (float) Math.max(0, Math.min(1, (-sunY - 0.05) / 0.25));
+				toneB = 1f + 0.256f * Math.max(night, rain);
+				// (the pack's haze: its "clear day" from the sun's height and the rain, as BSL has them)
+				float sunVis = (float) Math.max(0, Math.min(0.1, sunY + 0.05)) * 10f, clear = sunVis * (1 - rain);
+				hazeDensity = (1f + 0.5f * rain) / (0.25f + 0.75f * clear);
+				hazeExp = 1.25f + 0.35f * clear;
+				hazeHeight = (float) Math.max(8, Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().y - lv.getSeaLevel());
+				hazeMost = (float) DhGroundConfig.meshShaderHaze();
+				// (bench B 11-25, the same build in a game: with the saturation raised in the sunset's glow the far band came out a
+				// bright yellow against the pack's orange haze: a hue apart, not too little colour; the dusk left as it was)
+				toneS = 1f - 0.188f * rain;
+			}
+			GL20.glUniform4f(uPackFog, hazeDensity, hazeExp, hazeHeight, mode == 2 ? hazeMost : 0f);
+			GL20.glUniform4f(uTint, (float) DhGroundConfig.meshShaderBrightness() * toneB, (float) DhGroundConfig.meshShaderSaturation() * toneS, (float) DhGroundConfig.meshShaderContrast(), (float) DhGroundConfig.meshShaderWarmth());
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 			if (dh > 0 && dhCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, dhCompare);
 		} finally {
@@ -698,7 +719,7 @@ public final class DhGroundMeshAfterPack {
 			in vec2 uv;
 			out vec4 o;
 			uniform sampler2D Mesh; uniform sampler2D Scene; uniform sampler2D Dh; uniform sampler2D Pic; uniform sampler2D FogSky;
-			uniform int HasDh; uniform int Primed; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint;
+			uniform int HasDh; uniform int Primed; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint; uniform vec4 PackFog;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 			void main() {
 			    vec4 m = texture(Mesh, uv);
@@ -730,6 +751,18 @@ public final class DhGroundMeshAfterPack {
 			        float cloud = (1.0 - smoothstep(mix(0.08, 0.18, over), mix(0.24, 0.40, over), sat))
 			            * smoothstep(0.08, 0.22, length(pic - base)) * smoothstep(0.03, 0.12, lum(pic) - lum(base));
 			        c = mix(c, pic, cloud);
+			        // (0.1.6.9, user 11-25: "read how BSL does it". BSL's terrain goes into its haze by distance alone (its
+			        // lib/atmospherics/fog.glsl, read 11-25: x = distance / 1024 times a density (1 by clear day, 4 at night, 1.5
+			        // in rain), eased past 0.8, the haze 1 - exp(-2 x^e), e 1.6 by clear day to 1.25: 90 % at 2 km, 98 % at 4 km
+			        // at noon), the same curve written here for the mesh. The mesh is put only where the pack drew its sky, so the
+			        // picture's pixel there is the pack's haze in that direction: mixed toward it. The distance from the pixel's
+			        // dip under level and the camera's height over the sea (the mesh's depth is not kept as a texture): right for
+			        // the sea and low ground, a little far for mountains. PackFog: density, exponent, height, the most (the
+			        // mesh's shapes kept past where BSL would have them all haze))
+			        float hazeFar = elev < -0.0005 ? min(PackFog.z / tan(-elev), 60000.0) : 60000.0;
+			        float fx = hazeFar / 1024.0 * PackFog.x;
+			        fx = min(fx, (fx - 0.8) * 0.25 + 0.8);
+			        c = mix(c, pic, (1.0 - cloud) * min(1.0 - exp(-2.0 * pow(max(fx, 0.0), PackFog.y)), PackFog.w));
 			    }
 			    o = vec4(c, 1.0);
 			}
@@ -759,6 +792,7 @@ public final class DhGroundMeshAfterPack {
 			uDip = GL20.glGetUniformLocation(p, "Dip");
 			uSky = GL20.glGetUniformLocation(p, "Sky");
 			uTint = GL20.glGetUniformLocation(p, "Tint");
+			uPackFog = GL20.glGetUniformLocation(p, "PackFog");
 			int was = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
 			vao = GL30.glGenVertexArrays();
 			GL30.glBindVertexArray(was);
