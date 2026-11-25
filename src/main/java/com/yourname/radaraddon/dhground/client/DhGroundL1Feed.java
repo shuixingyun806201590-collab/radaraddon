@@ -21,7 +21,9 @@ public final class DhGroundL1Feed {
 
 	/** A pass at the most: this long on the worker, this many columns read. */
 	static final long PASS_NS = 250_000_000L, EVERY_NS = 1_000_000_000L, AGAIN_NS = 300_000_000_000L, MISSED_NS = 30_000_000_000L;
-	static final int PASS_COLUMNS = 4096, KEPT_MOST = 600_000, REACH_MOST = 4608;
+	/** The mesh's backlog of columns past which no pass is started and a running one stops (the server's true columns first). */
+	static final int HOLD_AT = 4096;
+	static final int PASS_COLUMNS = 1024, KEPT_MOST = 600_000, REACH_MOST = 4608;
 	/** Tiers read (cells of 8 to 256 blocks: out to about what Distant Horizons holds). */
 	static final int TOP_TIER = 5;
 	private static volatile boolean busy;
@@ -35,7 +37,7 @@ public final class DhGroundL1Feed {
 
 	/** Client tick (meshTruthHeights and meshDhData on, the mesh drawn): a pass started when none is running. */
 	static void tick(String dimension, int world, double camX, double camZ, int loadedBlocks) {
-		if (busy || !DhGroundDhTerrain.available()) return;
+		if (busy || !DhGroundDhTerrain.available() || DhGroundMeshTruth.backlog() > HOLD_AT) return;
 		long now = System.nanoTime();
 		if (now - lastPass < EVERY_NS) return;
 		lastPass = now;
@@ -108,7 +110,7 @@ public final class DhGroundL1Feed {
 								offered++;
 								SEEN.put(key, now);
 							}
-							if (did >= PASS_COLUMNS || System.nanoTime() - t0 > PASS_NS) return;
+							if (did >= PASS_COLUMNS || System.nanoTime() - t0 > PASS_NS || DhGroundMeshTruth.backlog() > HOLD_AT) return;
 						}
 					}
 				}

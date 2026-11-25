@@ -286,9 +286,11 @@ public final class DhGroundMeshAfterPack {
 			if (lv != null && DhGroundConfig.meshShaderWeatherTone()) {
 				float pt = Minecraft.getInstance().getFrameTime(), rain = lv.getRainLevel(pt);
 				double sunY = Math.cos(2 * Math.PI * lv.getTimeOfDay(pt));
-				float night = (float) Math.max(0, Math.min(1, (-sunY - 0.05) / 0.25)), dusk = Math.max(0f, Math.min(1f, DhGroundMesh.SUNSET_GLOW));
+				float night = (float) Math.max(0, Math.min(1, (-sunY - 0.05) / 0.25));
 				toneB = 1f + 0.256f * Math.max(night, rain);
-				toneS = (1f + 1.19f * dusk * (1 - rain)) * (1f - 0.188f * rain);
+				// (bench B 11-25, the same build in a game: with the saturation raised in the sunset's glow the far band came out a
+				// bright yellow against the pack's orange haze: a hue apart, not too little colour; the dusk left as it was)
+				toneS = 1f - 0.188f * rain;
 			}
 			GL20.glUniform4f(uTint, (float) DhGroundConfig.meshShaderBrightness() * toneB, (float) DhGroundConfig.meshShaderSaturation() * toneS, (float) DhGroundConfig.meshShaderContrast(), (float) DhGroundConfig.meshShaderWarmth());
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);

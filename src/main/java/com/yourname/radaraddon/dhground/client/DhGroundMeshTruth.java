@@ -71,7 +71,18 @@ public final class DhGroundMeshTruth {
 		return true;
 	}
 
+	/** Columns waiting here or offered and not yet taken (any thread; a plain read, near enough): DhGroundL1Feed holds back by it. */
+	static int backlog() {
+		return OFFERED_N.get() + WAITING.size();
+	}
+
 	private static void waitFor(DhGroundTruthApply.Column c) {
+		// (bench B 11-25, with Distant Horizons' columns coming by the thousand: the queue full, the oldest pushed out, the
+		// server's true columns among them. A column of DH's does not push anything out: it is read again later)
+		if (WAITING.size() >= WAITING_MOST && c.from() != DhGroundTruthApply.L0) {
+			dropped++;
+			return;
+		}
 		if (WAITING.size() >= WAITING_MOST) {
 			WAITING.poll();
 			dropped++;
