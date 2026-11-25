@@ -171,6 +171,20 @@ public final class FmFm22 {
 						g.a.add((double) (h - bh));
 						all.a.add((double) (h - bh));
 					}
+					// (v7: cells drawn as four triangles, and the tile's bytes on the wire with its corners and without)
+					for (int i = 0; i < DhGroundTile.N; i++) for (int j = 0; j < DhGroundTile.N; j++) {
+						g.cells++;
+						all.cells++;
+						if (DhGroundMeshMath.fan(tile, i, j)) {
+							g.fans++;
+							all.fans++;
+						}
+					}
+					int with = bytes(tile), without = bytes(tile.withCorners(null));
+					g.bytes += with;
+					g.bytesBefore += without;
+					all.bytes += with;
+					all.bytesBefore += without;
 					// cave biomes among the colour samples
 					if (tile.colours != null) for (byte c : tile.colours) {
 						int p = DhGroundColours.palette(c);
@@ -292,8 +306,8 @@ public final class FmFm22 {
 			Agg g = agg.get(k);
 			int t = Integer.parseInt(k.substring(k.lastIndexOf('t') + 1));
 			int cell = DhGroundTile.cell(t);
-			say(String.format(Locale.ROOT, "FMB FM22 %s: A sample-base mean %+.2f p95|.| %.1f; C mesh-real p95|.| %.1f (slope>8 %.1f, n %d); land area %.3f; shore shift median %.1f p95 %.1f (cell %d: gate %.1f / %d); cave-biome samples %d; CPU a tile %.2f ms",
-				k, mean(g.a), pctAbs(g.a, 0.95), pctAbs(g.c, 0.95), pctAbs(g.cSteep, 0.95), g.cSteep.size(), g.realLand == 0 ? Double.NaN : (double) g.drawnLand / g.realLand, pct(g.shift, 0.5), pct(g.shift, 0.95), cell, cell / 2.0, cell, g.cave, g.tiles == 0 ? 0 : g.cpu / 1e6 / g.tiles));
+			say(String.format(Locale.ROOT, "FMB FM22 %s: A sample-base mean %+.2f p95|.| %.1f; C mesh-real p95|.| %.1f (slope>8 %.1f, n %d); land area %.3f; shore shift median %.1f p95 %.1f (cell %d: gate %.1f / %d); cave-biome samples %d; CPU a tile %.2f ms; four-triangle cells %.1f%%; bytes a tile %.0f (without corners %.0f)",
+				k, mean(g.a), pctAbs(g.a, 0.95), pctAbs(g.c, 0.95), pctAbs(g.cSteep, 0.95), g.cSteep.size(), g.realLand == 0 ? Double.NaN : (double) g.drawnLand / g.realLand, pct(g.shift, 0.5), pct(g.shift, 0.95), cell, cell / 2.0, cell, g.cave, g.tiles == 0 ? 0 : g.cpu / 1e6 / g.tiles, g.cells == 0 ? 0 : 100.0 * g.fans / g.cells, g.tiles == 0 ? 0 : (double) g.bytes / g.tiles, g.tiles == 0 ? 0 : (double) g.bytesBefore / g.tiles));
 		}
 	}
 
@@ -335,7 +349,13 @@ public final class FmFm22 {
 
 	static final class Agg {
 		final List<Double> a = new ArrayList<>(), c = new ArrayList<>(), cSteep = new ArrayList<>(), shift = new ArrayList<>();
-		long realLand, drawnLand, cave, cpu, tiles;
+		long realLand, drawnLand, cave, cpu, tiles, cells, fans, bytes, bytesBefore;
+	}
+
+	static int bytes(DhGroundTile t) {
+		net.minecraft.network.FriendlyByteBuf b = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+		DhGroundTilesPacket.encode(new DhGroundTilesPacket(0, new DhGroundTile[] {t}), b);
+		return b.writerIndex();
 	}
 
 	static int count(boolean[] b) {

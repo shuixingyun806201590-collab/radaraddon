@@ -184,6 +184,12 @@ public final class DhGroundMaker {
 		}
 		DhGroundTile plain = new DhGroundTile(tier, tx, tz, (short) sea, (short) minY, h, b);
 		if (!colours) return plain;
+		// (11-25, corner sampling: the mesh's vertices are the cells' corners, sampled there, not the four cells' mean; the boxes'
+		// tiles have none: they draw cells)
+		short[] corners = new short[DhGroundTile.CORNERS * DhGroundTile.CORNERS];
+		int size = DhGroundTile.size(tier), cell = DhGroundTile.cell(tier);
+		for (int i = 0; i <= n; i++) for (int j = 0; j <= n; j++) corners[i * DhGroundTile.CORNERS + j] = ground(tx * size + i * cell, tz * size + j * cell);
+		plain = plain.withCorners(corners);
 		STAGE[0].addAndGet(cpu() - c0);
 		STAGED.incrementAndGet();
 		return colours(plain);
@@ -290,7 +296,7 @@ public final class DhGroundMaker {
 		int n = DhGroundTile.N, mid = DhGroundColours.SUB / 2;
 		for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (cells[i * n + j] != -1) cells[i * n + j] = (short) ids[(i * DhGroundColours.SUB + mid) * side + j * DhGroundColours.SUB + mid];
 		STAGE[4].addAndGet(cpu() - c3);
-		return new DhGroundTile(t.tier, t.tx, t.tz, t.sea, t.floor, t.heights, cells, java.util.Arrays.copyOf(palette, used), codes);
+		return new DhGroundTile(t.tier, t.tx, t.tz, t.sea, t.floor, t.heights, cells, java.util.Arrays.copyOf(palette, used), codes, null, t.corners);
 	}
 
 	/** About 15% of a mountain's snow bare rock, in patches of some 24 blocks, by the world's place (smooth value noise). */

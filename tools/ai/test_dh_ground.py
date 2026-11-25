@@ -30,6 +30,11 @@ import java.util.*;
 public class Probe {
  // COVERFAST: the client as it is (asks a few a step, answers late and dropped when no longer wanted, a tier's buffer from a snapshot
  // going up some steps later), flying fast; returns how often a place about the camera had no live tile of any tier
+ static int cornerF(int x,int z,boolean flat){ if(flat) return 70; return 64+(int)Math.floor(20*Math.sin(x*0.013)+15*Math.cos(z*0.021)+8*Math.sin((x+z)*0.05)+3*Math.sin(x*0.31)*Math.cos(z*0.27)); }
+ static DhGroundTile cornerTile(int t,int tx,int tz,boolean flat){ int n=DhGroundTile.N, size=DhGroundTile.size(t), cell=DhGroundTile.cell(t);
+  short[] h=new short[DhGroundTile.LATTICE*DhGroundTile.LATTICE]; for(int i=-1;i<=n;i++) for(int j=-1;j<=n;j++) h[DhGroundTile.at(i,j)]=(short)cornerF(DhGroundTile.middle(t,tx,i),DhGroundTile.middle(t,tz,j),flat);
+  short[] c=new short[DhGroundTile.CORNERS*DhGroundTile.CORNERS]; for(int i=0;i<=n;i++) for(int j=0;j<=n;j++) c[i*DhGroundTile.CORNERS+j]=(short)cornerF(tx*size+i*cell,tz*size+j*cell,flat);
+  return new DhGroundTile(t,tx,tz,(short)63,(short)-64,h,new short[n*n],null,null,null,c); }
  static int run(int seed, int CS, int ASKS){
    Random rnd=new Random(seed); int top=5; double[] rad=DhGroundRings.radii(top+1,0,48);
    Set<Long> have=new HashSet<>(), drawn=new HashSet<>(); List<Set<Long>> live=new ArrayList<>(); for(int t=0;t<=top;t++) live.add(new HashSet<>());
@@ -244,6 +249,24 @@ public class Probe {
   DhGroundQueue qu7=new DhGroundQueue(); qu7.camera(0,0,0,0,0); for(int i=0;i<DhGroundQueue.MOST+5;i++) qu7.ask(DhGroundTile.key(0,i%100-50,i/100-25),0); qu7.ask(DhGroundTile.key(0,0,0),0);
   DhGroundQueue qu8=new DhGroundQueue(); qu8.camera(0,0,0,0,0); long qFar=DhGroundTile.key(1,5,0); qu8.ask(qFar,0); for(int i=0;i<400;i++) qu8.ask(DhGroundTile.key(1,i%2-1,(i/2)%2-1),0); qu8.tick(S2);
   System.out.println("QUEUE way="+way+" sizes="+sizes+" nearFront="+nearFront+" before="+before4+" left="+left+" stale="+stale+" took="+t0+","+t1+" most="+qu7.size()+" nearKept="+qu7.has(DhGroundTile.key(0,0,0))+" reach="+qu8.has(qFar));
+  {
+  // CORNERS (v7 corner sampling, 11-25): tiles as the server makes them from one height function; 1e5 random shared tile edges
+  // the same bits from both sides; a coarse tile's corners the same as the fine tile's at the same place; the surface at a corner
+  // its sample and (four triangles) at a middle its middle; flat ground never four triangles
+  Random cr=new Random(7); int edgeBad=0, tierBad=0, vertBad=0, midBad=0, fans=0, flatFans=0;
+  for(int cq=0;cq<100000;cq++){ int ct=cr.nextInt(9), tx=cr.nextInt(2000)-1000, tz=cr.nextInt(2000)-1000; boolean alongX=cr.nextBoolean();
+   DhGroundTile cl=cornerTile(ct,tx,tz,false), cr2=alongX?cornerTile(ct,tx+1,tz,false):cornerTile(ct,tx,tz+1,false);
+   double w=cq%4==0?cr.nextInt(DhGroundTile.N+1):cr.nextDouble()*DhGroundTile.N;
+   double hl=alongX?DhGroundMeshMath.surfaceAt(cl,DhGroundTile.N,w):DhGroundMeshMath.surfaceAt(cl,w,DhGroundTile.N), hr=alongX?DhGroundMeshMath.surfaceAt(cr2,0,w):DhGroundMeshMath.surfaceAt(cr2,w,0);
+   if(Double.doubleToLongBits(hl)!=Double.doubleToLongBits(hr)) edgeBad++;
+   if(ct<8 && cq%10==0){ DhGroundTile p=cornerTile(ct+1,Math.floorDiv(tx,2),Math.floorDiv(tz,2),false); int ox=Math.floorMod(tx,2)*DhGroundTile.N/2, oz=Math.floorMod(tz,2)*DhGroundTile.N/2;
+    for(int i=0;i<=DhGroundTile.N;i+=2) for(int j=0;j<=DhGroundTile.N;j+=2) if(DhGroundMeshMath.corner(cl,i,j)!=DhGroundMeshMath.corner(p,ox+i/2,oz+j/2)) tierBad++; }
+   if(cq%10==0){ for(int i=0;i<=DhGroundTile.N;i++) for(int j=0;j<=DhGroundTile.N;j++) if(DhGroundMeshMath.surfaceAt(cl,i,j)!=cl.corner(i,j)+1) vertBad++;
+    for(int i=0;i<DhGroundTile.N;i++) for(int j=0;j<DhGroundTile.N;j++) if(DhGroundMeshMath.fan(cl,i,j)){ fans++; if(Math.abs(DhGroundMeshMath.surfaceAt(cl,i+0.5,j+0.5)-DhGroundMeshMath.mid(cl,i,j))>1e-9) midBad++; }
+    DhGroundTile f=cornerTile(ct,tx,tz,true); for(int i=0;i<DhGroundTile.N;i++) for(int j=0;j<DhGroundTile.N;j++) if(DhGroundMeshMath.fan(f,i,j)) flatFans++; }
+  }
+  System.out.println("CORNERS edgeBad="+edgeBad+" tierBad="+tierBad+" vertBad="+vertBad+" midBad="+midBad+" fans="+(fans>0)+" flatFans="+flatFans);
+  }
   // FAR-MESH: RINGS about the camera, 64 cells a ring: none twice, none in another, every place out to the top ring once, the finest ring finest; a camera high up starts coarser
   int rTwice=0, rOver=0, rHole=0, rMulti=0, rNearCoarse=0, rMost=0; double cxm=-1234.5, czm=8765.4;
   int RC=48; int rTop=0; while(rTop<DhGroundTile.TIERS-1 && (double)DhGroundTile.cell(rTop)*RC<64000) rTop++;
@@ -425,6 +448,10 @@ MUTATIONS = [
     ("no allowance", "if (pending.isEmpty() || !budget.take(now, perSecond, first)) return NONE;", "if (pending.isEmpty()) return NONE;", "DhGroundQueue", "QUEUE"),
     ("no bound on tiles kept", "if (pending.size() >= MOST && !dropWorst(key)) {", "if (false) {", "DhGroundQueue", "QUEUE"),
     ("a tier's reach shrunk by its stand-ins asked near", "reach[t] = Math.max(d, reach[t]);", "reach[t] = Math.max(d, reach[t] * 0.98);", "DhGroundQueue", "QUEUE"),
+    ("an edge worked out by another formula on one side", "if (u == 0) return lerp(a, d, v);", "if (u == 0) return d + (1 - v) * (a - d);", "DhGroundMeshMath", "CORNERS"),
+    ("corners the four cells' mean, not sampled", "		if (t.corners != null && i >= 0 && i <= DhGroundTile.N && j >= 0 && j <= DhGroundTile.N) {", "		if (false) {", "DhGroundMeshMath", "CORNERS"),
+    ("four triangles where the middle is near the mean", "return Math.abs(m - (a + b + d + e) / 4) > FAN_EPS * t.cell() / 8.0;", "return Math.abs(m - (a + b + d + e) / 4) < FAN_EPS * t.cell() / 8.0;", "DhGroundMeshMath", "CORNERS"),
+    ("four triangles not through the middle", "if (v <= u && u + v <= 1) return a + (b - a) * (u - v) + (m - a) * 2 * v;", "if (v <= u && u + v <= 1) return a + (b - a) * (u - v) + (m - a) * v;", "DhGroundMeshMath", "CORNERS"),
     ("rings never split", "				if (in(c) || split(c)) return true;", "				if (false) return true;", "DhGroundRings", "RINGS"),
     ("rings by the true distance, not the larger axis (corners left bare)", "return Math.max(Math.abs(DhGroundTile.centre(t, DhGroundTile.keyX(key)) - x), Math.abs(DhGroundTile.centre(t, DhGroundTile.keyZ(key)) - z));", "return Math.hypot(DhGroundTile.centre(t, DhGroundTile.keyX(key)) - x, DhGroundTile.centre(t, DhGroundTile.keyZ(key)) - z);", "DhGroundRings", "RINGS"),
     ("noise not smoothed (steps at every lattice point)", "double fx = x - ix, fz = z - iz, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);", "double fx = x - ix, fz = z - iz, sx = 0, sz = 0;", "DhGroundMeshMath", "MESHMATH"),
@@ -530,6 +557,7 @@ def verdicts(out):
         "COLOURS": f("COLOURS", "code") == "27,6" and f("COLOURS", "mid") == "65.0,64.0" and f("COLOURS", "torus") == "true" and f("COLOURS", "uv") == "1.0039" and f("COLOURS", "kinds") == "6,1,0,3,0,0",
         "RINGS": f("RINGS", "twice") == "0" and f("RINGS", "over") == "0" and f("RINGS", "holes") == "0" and f("RINGS", "multi") == "0" and f("RINGS", "nearCoarse") == "0" and num("RINGS", "verts") <= 300000 and f("RINGS", "none") == "0" and f("RINGS", "top") == "8" and num("RINGS", "reach") >= 64000,
         "MESHMATH": f("MESHMATH", "sea") == "63" and f("MESHMATH", "land") == "81" and f("MESHMATH", "none") == "true" and f("MESHMATH", "water") == "true,false" and f("MESHMATH", "light") >= "0.55" and f("MESHMATH", "same") == "true" and f("MESHMATH", "cont") == "true",
+        "CORNERS": f("CORNERS", "edgeBad") == "0" and f("CORNERS", "tierBad") == "0" and f("CORNERS", "vertBad") == "0" and f("CORNERS", "midBad") == "0" and f("CORNERS", "fans") == "true" and f("CORNERS", "flatFans") == "0",
         "QUEUE": f("QUEUE", "way") == "true" and f("QUEUE", "sizes") == "true" and f("QUEUE", "nearFront") == "true" and f("QUEUE", "before") == "36" and f("QUEUE", "left") == "0"
         and f("QUEUE", "stale") == "true" and f("QUEUE", "took") == "10,10" and f("QUEUE", "most") == "4096" and f("QUEUE", "nearKept") == "true" and f("QUEUE", "reach") == "true",
         "GROUPS": f("GROUPS", "decide") == "02020110111" and f("GROUPS", "ops") == "1210" and f("GROUPS", "cell") == "0,-1,0,1" and num("GROUPS", "cells") <= 64,
@@ -581,6 +609,7 @@ if out is not None:
         "COLOURS": "FAR-MESH colour: codes there and back; heights as the mesh draws them (corners, its two triangles); deep water, shore sand, ground, cliff stone, no snow from height alone; tiles' texture blocks aligned and never shared within 16 tiles",
         "RINGS": "FAR-MESH: rings of 48 cells about the camera (from tier 0, 1, 2) out past 64 km: no tile twice or in another, every place covered once, the finest drawn tier under the camera; at most 300 000 surface vertices (skirts only where a ring ends)",
         "MESHMATH": "FAR-MESH: water at sea level, ground a block over its top, none where there is no ground; noise the same at the same place and continuous",
+        "CORNERS": "FAR-MESH v7 corner sampling (11-25): 1e5 random shared tile edges the same bits from both tiles; a coarse tile's corners those of the fine tile at the same place; the surface at a corner its sample, at a four-triangle cell's middle its middle; flat ground never four triangles",
         "QUEUE": "FAR-MESH throughput (11-24): asked tiles worked out best first by where the camera is going, in tile sizes; left behind or not asked again for 10 s taken off; the allowance spent when taken; at most 4096, the worst ranked dropped; a tier's reach not shrunk by stand-ins asked near",
         "GROUPS": "DH-B2-P1/P2: a group is made when full or 1 s on, at once when smaller; taken away (and kept away) where chunks are loaded; costs; cells of 1024 blocks across tiers; at most 64 groups (52 headings)",
         "TIERKEY": "DH-B2-P2: keys with a tier there and back (negative too); parent of each child; tile middles and distance to a tile of each tier",
