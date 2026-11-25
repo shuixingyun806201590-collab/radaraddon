@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -23,11 +24,43 @@ final class DhGroundMeshClouds {
 	}
 
 	static final int RINGS = 28, AROUND = 72;
+	private static final double[] RADII=new double[RINGS+1], ACOS=new double[AROUND+1], ASIN=new double[AROUND+1];
+	private static final float[] X=new float[(RINGS+1)*(AROUND+1)], Z=X.clone(), Y=new float[RINGS+1], ALPHA=Y.clone();
+	private static double cachedInner=Double.NaN,cachedReach=Double.NaN;
+	private static final boolean VBO_CACHE=!Boolean.getBoolean("radar.farmesh.opt.noCloudVbo");
+	private static final DhGroundCloudKey LIVE_KEY=new DhGroundCloudKey(), PREVIOUS_KEY=new DhGroundCloudKey();
+	private static VertexBuffer cached, dynamic;
+	static final boolean DYNAMIC_GPU=Boolean.getBoolean("radar.farmesh.opt.cloudGpu");
+	private static double dynamicInner=Double.NaN,dynamicReach=Double.NaN;
+	private static final float[] ROW_UNIFORMS=new float[(RINGS+1)*2];
+	private static ShaderInstance dynamicUniformShader;
+	private static int uRows;
+	private static long dynamicDraws,dynamicBuilds;
+	private static long hits,builds,streamed;
+	static String status() { return "; cloud VBO hits/builds/streamed " + hits + "/" + builds + "/" + streamed + "; cloud GPU experiment " + DYNAMIC_GPU + ", draws/builds " + dynamicDraws + "/" + dynamicBuilds; }
+	static {
+		for(int k=0;k<=AROUND;k++) { double a=2*Math.PI*k/AROUND; ACOS[k]=Math.cos(a); ASIN[k]=Math.sin(a); }
+	}
+	private static void prepare(double inner,double fadeIn,double reach,double y,double curve,float rain) {
+		if(inner!=cachedInner || reach!=cachedReach) {
+			for(int i=0;i<=RINGS;i++) {
+				double r=RADII[i]=ring(i,inner,reach);
+				for(int k=0;k<=AROUND;k++) { int at=i*(AROUND+1)+k; X[at]=(float)(ACOS[k]*r); Z[at]=(float)(ASIN[k]*r); }
+			}
+			cachedInner=inner; cachedReach=reach;
+		}
+		for(int i=0;i<=RINGS;i++) {
+			double r=RADII[i]; Y[i]=(float)(y-sink(r)*curve);
+			ALPHA[i]=(float)(DhGroundMeshSky.smooth(inner,fadeIn,r)*(1-DhGroundMeshSky.smooth(0.85*reach,reach,r))*Math.min(1,0.85+0.3*rain));
+		}
+	}
 
 	/** `cloudY` the base; `curve` the mesh's FarCurve (1 / 2R scaled); `reach` the mesh's edge; `haze` its colour, `hazeL` its length. */
 	static void draw(Matrix4f pose, Matrix4f projection, double camX, double camY, double camZ, double cloudY, double curve, double reach,
 		float[] fog, float[] haze, double hazeL, double time, float rain) {
-		ShaderInstance sh = DhGroundMeshShader.cloud();
+		ShaderInstance gpu=DhGroundMeshShader.cloudDynamic();
+		boolean parametric=DYNAMIC_GPU && gpu!=null;
+		ShaderInstance sh=parametric?gpu:DhGroundMeshShader.cloud();
 		var level = Minecraft.getInstance().level;
 		if (sh == null || level == null) return;
 		double inner = Math.max(256, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0), fadeIn = inner * 1.4;
@@ -50,31 +83,89 @@ final class DhGroundMeshClouds {
 		RenderSystem.enableDepthTest();
 		RenderSystem.depthMask(false);
 		RenderSystem.disableCull();
-		BufferBuilder bb = Tesselator.getInstance().getBuilder();
-		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-		for (int i = 0; i < RINGS; i++) {
-			double r0 = ring(i, inner, reach), r1 = ring(i + 1, inner, reach);
-			for (int k = 0; k < AROUND; k++) {
-				double a0 = 2 * Math.PI * k / AROUND, a1 = 2 * Math.PI * (k + 1) / AROUND;
-				vertex(bb, pose, r0, a0, y, curve, inner, fadeIn, reach, rain);
-				vertex(bb, pose, r1, a0, y, curve, inner, fadeIn, reach, rain);
-				vertex(bb, pose, r1, a1, y, curve, inner, fadeIn, reach, rain);
-				vertex(bb, pose, r0, a1, y, curve, inner, fadeIn, reach, rain);
+		// Promote only a repeated exact geometry key. During a descent or
+		// continuously changing weather use the original streaming path;
+		// never re-upload a persistent VBO every frame just to call it a cache.
+		boolean hit=!parametric && VBO_CACHE && cached!=null && LIVE_KEY.matches(inner,reach,y,curve,curveFrom,rain);
+		boolean promote=!parametric && VBO_CACHE && !hit && PREVIOUS_KEY.matches(inner,reach,y,curve,curveFrom,rain);
+		BufferBuilder.RenderedBuffer data=null;
+		if(parametric) prepare(inner,fadeIn,reach,y,curve,rain);
+		else if(!hit) {
+			BufferBuilder bb=Tesselator.getInstance().getBuilder();
+			bb.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
+			prepare(inner,fadeIn,reach,y,curve,rain);
+			for(int i=0;i<RINGS;i++) for(int k=0;k<AROUND;k++) {
+				vertex(bb,i,k); vertex(bb,i+1,k); vertex(bb,i+1,k+1); vertex(bb,i,k+1);
 			}
+			data=bb.end();
 		}
+		PREVIOUS_KEY.set(inner,reach,y,curve,curveFrom,rain);
 		// (AIRC review 11-25: the vertices camera-relative in world axes (far_cloud.vsh adds FarCloud.xy to Position.xz for the
 		// pattern), the view's turn in the model-view matrix, not on the CPU: the pattern then stays on the world as the head turns)
 		var mvs = RenderSystem.getModelViewStack();
 		mvs.pushPose();
 		mvs.mulPoseMatrix(pose);
 		RenderSystem.applyModelViewMatrix();
-		BufferUploader.drawWithShader(bb.end());
-		mvs.popPose();
-		RenderSystem.applyModelViewMatrix();
-		RenderSystem.depthMask(true);
-		RenderSystem.disableBlend();
-		RenderSystem.enableCull();
-		RenderSystem.restoreProjectionMatrix();
+		try {
+		if(parametric) drawDynamic(sh,projection,inner,reach);
+		else if(hit || promote) {
+			if(promote) {
+				if(cached==null) cached=new VertexBuffer(VertexBuffer.Usage.STATIC);
+				cached.bind();
+				cached.upload(data);
+				LIVE_KEY.set(inner,reach,y,curve,curveFrom,rain);
+				builds++;
+			} else { cached.bind(); hits++; }
+			try { cached.drawWithShader(RenderSystem.getModelViewMatrix(),projection,sh); }
+			finally { VertexBuffer.unbind(); }
+		} else {
+			BufferUploader.drawWithShader(data);
+			streamed++;
+		}
+		} finally {
+			mvs.popPose();
+			RenderSystem.applyModelViewMatrix();
+			RenderSystem.depthMask(true);
+			RenderSystem.disableBlend();
+			RenderSystem.enableCull();
+			RenderSystem.restoreProjectionMatrix();
+		}
+	}
+
+	/** Static X/Z plus radial-row index; update only 29 exact Y/alpha pairs.
+	 * CPU computes legacy byte alpha, preserving its quantization.
+	 */
+	private static void drawDynamic(ShaderInstance sh,Matrix4f projection,double inner,double reach) {
+		if(dynamic==null || dynamicInner!=inner || dynamicReach!=reach) {
+			BufferBuilder bb=Tesselator.getInstance().getBuilder();
+			bb.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
+			for(int i=0;i<RINGS;i++) for(int k=0;k<AROUND;k++) {
+				rowVertex(bb,i,k); rowVertex(bb,i+1,k); rowVertex(bb,i+1,k+1); rowVertex(bb,i,k+1);
+			}
+			if(dynamic==null) dynamic=new VertexBuffer(VertexBuffer.Usage.STATIC);
+			dynamic.bind(); dynamic.upload(bb.end());
+			dynamicInner=inner; dynamicReach=reach; dynamicBuilds++;
+		} else dynamic.bind();
+		for(int i=0;i<=RINGS;i++) {
+			ROW_UNIFORMS[2*i]=Y[i];
+			ROW_UNIFORMS[2*i+1]=((int)(ALPHA[i]*255f)&255)/255f;
+		}
+		try {
+			if(sh.MODEL_VIEW_MATRIX!=null) sh.MODEL_VIEW_MATRIX.set(RenderSystem.getModelViewMatrix());
+			if(sh.PROJECTION_MATRIX!=null) sh.PROJECTION_MATRIX.set(projection);
+			sh.apply();
+			if(dynamicUniformShader!=sh) {
+				int program=org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL20.GL_CURRENT_PROGRAM);
+				uRows=org.lwjgl.opengl.GL20.glGetUniformLocation(program,"CloudRows[0]");
+				dynamicUniformShader=sh;
+			}
+			org.lwjgl.opengl.GL20.glUniform2fv(uRows,ROW_UNIFORMS);
+			dynamic.draw(); dynamicDraws++;
+		} finally { sh.clear(); VertexBuffer.unbind(); }
+	}
+	private static void rowVertex(BufferBuilder bb,int i,int k) {
+		int at=i*(AROUND+1)+k;
+		bb.vertex(X[at],i,Z[at]).color(255,255,255,255).endVertex();
 	}
 
 	/** Ring radii, closer together near (geometric from `inner` to `reach`). */
@@ -91,15 +182,18 @@ final class DhGroundMeshClouds {
 		return past * past;
 	}
 
-	private static void vertex(BufferBuilder bb, Matrix4f pose, double r, double a, double y, double curve, double inner, double fadeIn, double reach, float rain) {
-		double x = Math.cos(a) * r, z = Math.sin(a) * r;
-		// (the ring's fade: in past vanilla's clouds, out before the mesh's edge; a little more cover in rain)
-		float alpha = (float) (DhGroundMeshSky.smooth(inner, fadeIn, r) * (1 - DhGroundMeshSky.smooth(0.85 * reach, reach, r)) * Math.min(1, 0.85 + 0.3 * rain));
-		// (Position camera-relative: far_cloud.vsh adds FarCloud.xy for the pattern's place)
-		bb.vertex((float) x, (float) (y - sink(r) * curve), (float) z).color(1f, 1f, 1f, alpha).endVertex();
+	private static void vertex(BufferBuilder bb,int i,int k) {
+		int at=i*(AROUND+1)+k;
+		bb.vertex(X[at],Y[i],Z[at]).color(1f,1f,1f,ALPHA[i]).endVertex();
 	}
 
 	static void release() {
-		// (nothing held: the cover is worked out per pixel)
+		if(cached!=null) { cached.close(); cached=null; }
+		if(dynamic!=null) { dynamic.close(); dynamic=null; }
+		dynamicInner=dynamicReach=Double.NaN; dynamicUniformShader=null;
+		dynamicDraws=dynamicBuilds=0;
+		LIVE_KEY.clear(); PREVIOUS_KEY.clear();
+		cachedInner=cachedReach=Double.NaN;
+		hits=builds=streamed=0;
 	}
 }

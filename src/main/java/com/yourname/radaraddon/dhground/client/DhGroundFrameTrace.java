@@ -25,10 +25,28 @@ final class DhGroundFrameTrace {
 	/** Stage stamps kept: sky (start), solid, translucent, level end. */
 	private static final int S_SOLID = 0, S_TRANS = 1, S_LEVEL = 2, STAGES = 3;
 	private static final int C_START = 0, C_WHOLE = 1, C_STAGE = 2, C_PART = C_STAGE + STAGES, C_GC_N = C_PART + DhGroundFrameClock.ALL, C_GC_MS = C_GC_N + 1,
-		C_SERVER = C_GC_MS + 1, C_MESH = C_SERVER + 1, W = C_MESH + 1;
+		C_SERVER = C_GC_MS + 1, C_MESH = C_SERVER + 1, C_LANDING=C_MESH+1, W=C_LANDING+8;
 	private static long[] rows;
 	private static int n;
-	private static boolean on;
+	private static boolean on, manual;
+	static boolean manual() { return manual; }
+	static String startManual() {
+		if(on || DhGroundSelfCheck.running()) return "[DhGround] a frame trace is already running";
+		if(Minecraft.getInstance().level==null) return "[DhGround] enter a world before tracing";
+		start(); manual=true;
+		return "[DhGround] frame trace started; fly normally, then /radar_farmesh trace stop";
+	}
+	static String stopManual() {
+		if(!manual) return "[DhGround] no manual trace running";
+		stop(); manual=false;
+		String name="farmesh-flight-"+System.currentTimeMillis();
+		try {
+			var dir=Minecraft.getInstance().gameDirectory.toPath();
+			java.nio.file.Files.writeString(dir.resolve(name+".txt"),report());
+			java.nio.file.Files.writeString(dir.resolve(name+"-frames.csv"),csv());
+			return "[DhGround] saved "+name+".txt and "+name+"-frames.csv ("+frames()+" frames)";
+		} catch(java.io.IOException e) { return "[DhGround] trace save failed: "+e.getClass().getSimpleName(); }
+	}
 	private static long t0, frameStart, gcN, gcMs;
 	private static final long[] STAMP = new long[STAGES];
 	private static List<GarbageCollectorMXBean> gcs;
@@ -76,7 +94,10 @@ final class DhGroundFrameTrace {
 			gcMs = gm;
 			rows[o + C_SERVER] = serverTick();
 			rows[o + C_MESH] = DhGroundConfig_mesh() ? 1 : 0;
+			DhGroundMesh.landingTrace(rows,o+C_LANDING);
 			n++;
+		} else if(paused) {
+			gcN=gcCount(); gcMs=gcTime();
 		}
 		frameStart = t;
 		java.util.Arrays.fill(STAMP, -1);
@@ -170,7 +191,7 @@ final class DhGroundFrameTrace {
 	static String csv() {
 		StringBuilder b = new StringBuilder("t_ms,whole_ms,solid_ms,transl_ms,level_ms");
 		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(',').append(DhGroundFrameClock.NAMES[p].replace(' ', '_')).append("_ms");
-		b.append(",gc_n,gc_ms,server_tick_ms,mesh\n");
+		b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies\n");
 		int m = frames();
 		for (int i = 0; i < m; i++) {
 			b.append(String.format(Locale.ROOT, "%.3f,%.3f", at(i, C_START) / 1e6, at(i, C_WHOLE) / 1e6));
@@ -180,7 +201,11 @@ final class DhGroundFrameTrace {
 			}
 			for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(String.format(Locale.ROOT, ",%.3f", at(i, C_PART + p) / 1e6));
 			long sv = at(i, C_SERVER);
-			b.append(',').append(at(i, C_GC_N)).append(',').append(at(i, C_GC_MS)).append(',').append(sv < 0 ? "" : String.format(Locale.ROOT, "%.3f", sv / 1e6)).append(',').append(at(i, C_MESH)).append('\n');
+			b.append(',').append(at(i, C_GC_N)).append(',').append(at(i, C_GC_MS)).append(',').append(sv < 0 ? "" : String.format(Locale.ROOT, "%.3f", sv / 1e6)).append(',').append(at(i, C_MESH));
+			long h=at(i,C_LANDING+1);
+			b.append(String.format(Locale.ROOT,",%.3f,%s",at(i,C_LANDING)/1000.0,h==Long.MIN_VALUE?"":String.format(Locale.ROOT,"%.3f",h/1000.0)));
+			for(int k=2;k<8;k++) b.append(',').append(at(i,C_LANDING+k));
+			b.append('\n');
 		}
 		return b.toString();
 	}

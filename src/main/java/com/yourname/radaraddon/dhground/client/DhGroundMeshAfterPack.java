@@ -54,7 +54,9 @@ public final class DhGroundMeshAfterPack {
 	private static final boolean V5_RECONSTRUCT = !Boolean.getBoolean("radar.farmesh.v4e.noReconstruct");
 	private static final boolean V4_REGION = !Boolean.getBoolean("radar.farmesh.v4d.noRegion");
 	private static final boolean V4_SEAM = !Boolean.getBoolean("radar.farmesh.v4d.noSeam");
-	private static int horizonCount;
+	private static int horizonCount, uHorizonUp;
+	private static final boolean ROLLED_HORIZON=!Boolean.getBoolean("radar.farmesh.opt.noRolledHorizon");
+	private static final float[] HORIZON_UP={0,1};
 	// Startup-only experimental controls; normal rendering is mode 0.
 	private static final int V4_DEBUG = Math.max(0, Math.min(15, Integer.getInteger("radar.farmesh.v4e.debug", Integer.getInteger("radar.farmesh.v4d.debug", Integer.getInteger("radar.farmesh.v4c.debug", 0)))));
 	private static final boolean V4_TRANSPORT = !Boolean.getBoolean("radar.farmesh.v4c.noTransport");
@@ -71,6 +73,13 @@ public final class DhGroundMeshAfterPack {
 	private static boolean primed;
 	static long primes;
 	private static boolean broken, sceneFresh;
+	private static final boolean FRAME_GUARD=!Boolean.getBoolean("radar.farmesh.opt.noFrameGuard");
+	private static int capturedFbo=-1;
+	private static Object capturedLevel;
+	static long staleSceneSkips;
+	static void frameStart() {
+		if(FRAME_GUARD) { sceneFresh=false; capturedFbo=-1; capturedLevel=null; }
+	}
 	/** What the last frame used for "is it sky": "scene+DH", or "scene only (why)". */
 	static String depthWay = "-";
 	// These planes belong to the pack's DH depth returned by getDepthTex(),
@@ -235,6 +244,10 @@ public final class DhGroundMeshAfterPack {
 	// ---- 1. AFTER_WEATHER: the scene's depth kept
 	static void keepDepth() {
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+		if(FRAME_GUARD) {
+			sceneFresh=false;
+			if(main.width<=0 || main.height<=0 || main.frameBufferId<=0 || main.getDepthTextureId()<=0) return;
+		}
 		int read = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING), active = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
 		GL13.glActiveTexture(GL13.GL_TEXTURE0);
 		int tex0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
@@ -249,6 +262,8 @@ public final class DhGroundMeshAfterPack {
 			}
 			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
 			GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, sceneW, sceneH);
+			capturedFbo=main.frameBufferId;
+			capturedLevel=Minecraft.getInstance().level;
 			sceneFresh = true;
 			copies++;
 		} finally {
@@ -273,8 +288,12 @@ public final class DhGroundMeshAfterPack {
 	 * draw state set. False: nothing to draw into (end() is not called, the state is already put back).
 	 */
 	static boolean begin() {
-		if (broken || !sceneFresh) return false;
+		if (broken) return false;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+		if (!sceneFresh || FRAME_GUARD && (capturedFbo!=main.frameBufferId || capturedLevel!=Minecraft.getInstance().level || sceneW!=main.width || sceneH!=main.height)) {
+			if(FRAME_GUARD) { staleSceneSkips++; sceneFresh=false; }
+			return false;
+		}
 		STATE.save();
 		if (fbo == 0 || main.width != w || main.height != h) {
 			w = main.width;
@@ -474,6 +493,7 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1i(uV5Reconstruct, V5_RECONSTRUCT ? 1 : 0);
 			GL20.glUniform1i(uHorizonCount, horizonCount);
 			GL20.glUniform2fv(uHorizonPts, PTS);
+			GL20.glUniform2f(uHorizonUp,HORIZON_UP[0],HORIZON_UP[1]);
 			GL20.glUniform1i(uSceneOpaque, 9);
 			GL20.glUniform1i(uHasSceneOpaque, 0);
 			float mn = KEPT_PROJ.m32() / (KEPT_PROJ.m22() - 1f);
@@ -666,6 +686,7 @@ public final class DhGroundMeshAfterPack {
 		fbo = colourTex = meshDepthTex = sceneCopy = picCopy = program = vao = query = 0;
 		w = h = sceneW = sceneH = picW = picH = 0;
 		sceneFresh = false;
+		capturedFbo=-1; capturedLevel=null;
 		released++;
 	}
 
@@ -741,6 +762,8 @@ public final class DhGroundMeshAfterPack {
 	private static int horizonPoints(Matrix4f view, Matrix4f proj, double dip) {
 		INV.set(proj).mul(view).invert();
 		double target = -dip + Math.toRadians(1);
+		if(ROLLED_HORIZON) return DhGroundHorizonSampler.sample((x,y)->elevation((float)x,(float)y),target,PTS,HORIZON_UP);
+		HORIZON_UP[0]=0; HORIZON_UP[1]=1;
 		int n = 0;
 		for (int i = 0; i < 8; i++) {
 			float x = -0.875f + 0.25f * i;
@@ -966,6 +989,12 @@ public final class DhGroundMeshAfterPack {
 
 	/** One tile part into our frame buffer (bound): as VertexBuffer.drawWithShader, with Iris's write lock lifted. */
 	static void draw(com.mojang.blaze3d.vertex.VertexBuffer buffer, Matrix4f mv, Matrix4f proj, net.minecraft.client.renderer.ShaderInstance shader) {
+		beginTier(mv,proj,shader);
+		try { buffer.draw(); } finally { shader.clear(); }
+	}
+
+	/** Set the tier-constant shader inputs and lift Iris's write lock once. */
+	static void beginTier(Matrix4f mv,Matrix4f proj,net.minecraft.client.renderer.ShaderInstance shader) {
 		// The mesh uses its own perspective near/far planes, not the pack's.
 		if (meshFar == 0f) {
 			meshNear = proj.m32() / (proj.m22() - 1f);
@@ -998,8 +1027,6 @@ public final class DhGroundMeshAfterPack {
 		GL11.glDepthMask(true);
 		GL11.glEnable(GL11.GL_DEPTH_TEST);
 		GL11.glDepthFunc(GL11.GL_LEQUAL);
-		buffer.draw();
-		shader.clear();
 	}
 
 	// (evidence: an occlusion query over the tiles on the frames the diagnostics are taken)
@@ -1048,6 +1075,7 @@ public final class DhGroundMeshAfterPack {
 			uniform int V4Debug; uniform int V4Transport; uniform int V4Geometry;
 			uniform int V4Region; uniform int V4Seam; uniform int V5Reconstruct;
 			uniform vec2 HorizonPts[8]; uniform int HorizonCount; uniform float RegionalStrength;
+			uniform vec2 HorizonUp;
 			uniform sampler2D SceneOpaque; uniform int HasSceneOpaque; uniform int V4Hybrid;
 			uniform vec4 DepthPlanes; uniform vec2 MeshPlanes; uniform vec2 ProjScale;
 			uniform int HasDh; uniform int Primed; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint; uniform vec4 PackFog; uniform float EdgeFar; uniform float EdgeReach;
@@ -1117,9 +1145,10 @@ public final class DhGroundMeshAfterPack {
 			    float count = 0.45;
 			    for (int k = 0; k < 8; k++) {
 			        if (k >= HorizonCount) break;
-			        vec2 at = HorizonPts[k] + vec2(0.0, 0.025);
+			        vec2 up = dot(HorizonUp,HorizonUp)>0.5 ? normalize(HorizonUp) : vec2(0.0,1.0);
+			        vec2 at = HorizonPts[k] + up * 0.025;
 			        if (!inside(at) || texture(Scene, at).r < 0.99999 || dhAt(at)) continue;
-			        float w = 1.0 - smoothstep(0.0, 0.32, abs(at.x - p.x));
+			        float w = 1.0 - smoothstep(0.0, 0.32, abs(dot(at-p,vec2(up.y,-up.x))));
 			        if (w <= 0.0) continue;
 			        vec3 c = texture(Pic, at).rgb;
 			        // Bound each probe against the temporally smoothed sky
@@ -1854,6 +1883,7 @@ public final class DhGroundMeshAfterPack {
 			uV5Reconstruct = GL20.glGetUniformLocation(p, "V5Reconstruct");
 			uHorizonPts = GL20.glGetUniformLocation(p, "HorizonPts[0]");
 			uHorizonCount = GL20.glGetUniformLocation(p, "HorizonCount");
+			uHorizonUp = GL20.glGetUniformLocation(p, "HorizonUp");
 			uRegionalStrength = GL20.glGetUniformLocation(p, "RegionalStrength");
 			uSceneOpaque = GL20.glGetUniformLocation(p, "SceneOpaque");
 			uHasSceneOpaque = GL20.glGetUniformLocation(p, "HasSceneOpaque");
