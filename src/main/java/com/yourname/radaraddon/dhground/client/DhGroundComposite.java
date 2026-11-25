@@ -323,6 +323,7 @@ public final class DhGroundComposite {
 		String[] names = {"G", "W"};
 		for (int p = 0; p < PASSES; p++)
 			b.append(String.format(Locale.ROOT, "; %s cpu avg %.3f max %.3f ms, gpu last %.3f avg %.3f max %.3f ms (%d)", names[p], CPU_N[p] == 0 ? 0 : CPU_SUM[p] / CPU_N[p], CPU_MOST[p], GPU_LAST[p], GPU_N[p] == 0 ? 0 : GPU_SUM[p] / GPU_N[p], GPU_MOST[p], GPU_N[p]));
+		b.append("; ").append(releases).append(" releases");
 		b.append("; with a shader pack the real sea bed under the pack's own water is not drawn (the composite is after the pack's water)");
 		return b.toString();
 	}
