@@ -33,6 +33,10 @@ public final class DhGroundL1Feed {
 	private static final HashMap<Long, Long> SEEN = new HashMap<>();
 	private static volatile int seenWorld;
 	static volatile long read, found, offered, refused, passes, passNanos, passMost;
+	private static final boolean ISLAND_PROBE = Boolean.getBoolean("radar.farmesh.islandProbe");
+	private static int probeRows;
+	private static int probeWorld;
+	private static final int PROBE_MAX = 4096;
 	private static boolean said;
 
 	/** Client tick (meshTruthHeights and meshDhData on, the mesh drawn): a pass started when none is running. */
@@ -96,7 +100,8 @@ public final class DhGroundL1Feed {
 							long key = (long) x << 32 | z & 0xFFFFFFFFL, now = System.nanoTime();
 							Long seen = SEEN.get(key);
 							if (seen != null && (seen > 0 ? now - seen < AGAIN_NS : now + seen < MISSED_NS)) continue;
-							int[] s = DhGroundDhTerrain.surface(level, x, z, cache);
+							int[] s = ISLAND_PROBE ? DhGroundDhTerrain.surfaceWithCanopy(level, x, z, cache) : DhGroundDhTerrain.surface(level, x, z, cache);
+							if (ISLAND_PROBE) probe(world, t, x, z, s);
 							read++;
 							did++;
 							if (s == null) SEEN.put(key, -now);
@@ -118,6 +123,35 @@ public final class DhGroundL1Feed {
 		} finally {
 			DhGroundDhTerrain.clear(cache);
 		}
+	}
+
+	/**
+	 * Opt-in evidence only; on the existing DH worker and no extra reads.
+	 * The bounds are the task-card island plus a margin for the missing spit.
+	 * Rows describe sampled coordinates, not a dense survey; absence of a row
+	 * is NOT evidence of water. Capture in a fresh game with islandProbe=true.
+	 */
+	private static void probe(int world, int tier, int x, int z, int[] s) {
+		if (probeWorld != world) { probeWorld = world; probeRows = 0; }
+		if (probeRows >= PROBE_MAX || x < 3616 || x > 4064 || z < -992 || z > -496) return;
+		int cell = DhGroundTile.cell(tier), half = cell / 2;
+		boolean corner = Math.floorMod(x, cell) == 0 && Math.floorMod(z, cell) == 0;
+		int tx = Math.floorDiv(x, DhGroundTile.size(tier)), tz = Math.floorDiv(z, DhGroundTile.size(tier));
+		DhGroundTile tile = DhGroundMesh.had(DhGroundTile.key(tier, tx, tz));
+		String prior = "no-tile";
+		if (tile != null) {
+			int i = Math.floorMod(x, tile.size()) / cell, j = Math.floorMod(z, tile.size()) / cell;
+			if (corner && tile.corners != null) {
+				int k = (i + 1) * DhGroundTile.CORNERS + j + 1;
+				prior = tile.corners[k] + "/" + (tile.cornerFrom == null ? 2 : tile.cornerFrom[k]) + "/" + (tile.cornerWater == null ? "unknown" : Short.toString(tile.cornerWater[k]));
+			} else if (!corner && Math.floorMod(x,cell) == half && Math.floorMod(z,cell) == half) {
+				int k = DhGroundTile.at(i,j);
+				prior = tile.heights[k] + "/" + (tile.heightFrom == null ? 2 : tile.heightFrom[k]) + "/n/a";
+			} else prior = "no-corner";
+		}
+		probeRows++;
+		RadarAddonMod.LOGGER.info("[FARMESH-ISLAND] world={} tier={} x={} z={} sample={} dh={} prior={}",
+			world, tier, x, z, corner ? "corner" : "middle", s == null ? "missing" : java.util.Arrays.toString(s), prior);
 	}
 
 	/** The world left or the mesh let go: a pass running ends by itself; what was seen is dropped at the next. */
