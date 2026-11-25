@@ -684,11 +684,14 @@ def run(sources):
         for name, text in sources.items():
             (d / (name + ".java")).write_text(text, encoding="utf-8")
         (d / "Probe.java").write_text(PROBE, encoding="utf-8")
-        r = subprocess.run([javac, "-encoding", "UTF-8", "-proc:none", "-nowarn", "-d", str(t / "out")] + [str(x) for x in d.glob("*.java")], capture_output=True, text=True)
-        if r.returncode != 0:
-            return "COMPILE " + r.stderr[-2000:]
-        r = subprocess.run([java, "-cp", str(t / "out"), "com.yourname.radaraddon.dhground.Probe"], capture_output=True, text=True, timeout=120)
-        return r.stdout + ("\nRUN " + r.stderr[-1500:] if r.returncode != 0 else "")
+        try:
+            r = subprocess.run([javac, "-encoding", "UTF-8", "-proc:none", "-nowarn", "-d", str(t / "out")] + [str(x) for x in d.glob("*.java")], capture_output=True, text=True, timeout=120)
+            if r.returncode != 0:
+                return "COMPILE " + r.stderr[-2000:]
+            r = subprocess.run([java, "-cp", str(t / "out"), "com.yourname.radaraddon.dhground.Probe"], capture_output=True, text=True, timeout=120)
+            return r.stdout + ("\nRUN " + r.stderr[-1500:] if r.returncode != 0 else "")
+        except subprocess.TimeoutExpired as exc:
+            return "\nRUN timeout in " + str(exc.cmd[0])
 
 
 def field(out, line, key):
@@ -846,7 +849,14 @@ if out is not None:
                 # detected the bug. Report separately rather than false PASS.
                 check(False, f"mutation '{what}': compiler/runtime failure, not a verified behavioural kill: {str(m)[-500:]}")
                 continue
-            check(not verdicts(m).get(line), f"mutation '{what}' goes unnoticed by {line}")
+            try:
+                detected = not verdicts(m).get(line)
+            except (TypeError, ValueError, OverflowError) as exc:
+                check(False, f"mutation '{what}': malformed probe output: {exc}")
+                continue
+            check(detected, f"mutation '{what}' goes unnoticed by {line}")
+            if detected:
+                print(f"KILLED {name}/{line}: {what}", flush=True)
 
 print(("PASS" if FAIL == 0 else "FAIL"), "dh_ground", PASS, "passed,", FAIL, "failed")
 sys.exit(1 if FAIL else 0)
