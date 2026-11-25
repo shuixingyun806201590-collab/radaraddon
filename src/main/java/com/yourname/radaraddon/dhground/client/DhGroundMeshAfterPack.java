@@ -214,7 +214,12 @@ public final class DhGroundMeshAfterPack {
 		int dh = dhReady ? dhDepth() : 0;
 		float m22 = KEPT_PROJ.m22(), m32 = KEPT_PROJ.m32();
 		org.joml.Vector3f up = view.transformDirection(new org.joml.Vector3f(0, 1, 0));
-		DhGroundComposite.prime(sceneCopy, m32 / (m22 - 1f), m32 / (m22 + 1f), KEPT_PROJ.m00(), KEPT_PROJ.m11(), dh, dhNear, dhFar, meshNear, meshFar, up.x, up.y, up.z, false);
+		DhGroundComposite.emptyGap = 1e-5f;
+		try {
+			DhGroundComposite.prime(sceneCopy, m32 / (m22 - 1f), m32 / (m22 + 1f), KEPT_PROJ.m00(), KEPT_PROJ.m11(), dh, dhNear, dhFar, meshNear, meshFar, up.x, up.y, up.z, false);
+		} finally {
+			DhGroundComposite.emptyGap = 0f;
+		}
 		// (begin()'s draw state for the tiles back: depth test LEQUAL with writes, all colours)
 		GL11.glEnable(GL11.GL_DEPTH_TEST);
 		GL11.glDepthMask(true);

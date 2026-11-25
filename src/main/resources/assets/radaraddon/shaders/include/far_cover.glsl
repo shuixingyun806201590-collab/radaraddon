@@ -28,16 +28,20 @@ float farDepthFor(float z, float n, float f) {
 
 // eye-space distance of the scene at pixel p (integer coordinates of the vanilla depth texture), vanilla and DH both; 1e30
 // where neither drew. n: the near plane of the one that won (its depth's step there, farQuant)
+// FarEmptyGap: depths within it of 1 taken as nothing drawn (0: exactly 1 only; the shader-pack prime: 1e-5, as its
+// composite's own sky test, a pack's copy or DH depth not always cleared to exactly 1)
+uniform float FarEmptyGap;
+
 float farSceneZN(sampler2D mc, sampler2D dh, ivec2 p, vec4 scene, out float n) {
     float z = 1e30;
     n = scene.x;
     ivec2 ms = textureSize(mc, 0);
     float vd = texelFetch(mc, clamp(p, ivec2(0), ms - 1), 0).r;
-    if (vd < 1.0) z = farLinear(vd, scene.x, scene.y);
+    if (vd < 1.0 - FarEmptyGap) z = farLinear(vd, scene.x, scene.y);
     if (scene.z > 0.0) {
         ivec2 ds = textureSize(dh, 0);
         float dd = texelFetch(dh, clamp(p * ds / ms, ivec2(0), ds - 1), 0).r;
-        if (dd < 1.0) {
+        if (dd < 1.0 - FarEmptyGap) {
             float zd = farLinear(dd, scene.z, scene.w);
             if (zd < z) {
                 z = zd;

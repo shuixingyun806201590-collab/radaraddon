@@ -151,7 +151,7 @@ public final class DhGroundComposite {
 	}
 
 	// ---- the depth prime: the scene's depth, less the bias, into the mesh's own depth (far_cover.glsl farLimitZ)
-	private static int program, vao, uMc, uDh, uScene, uBias, uProj, uUp, uYield;
+	private static int program, vao, uMc, uDh, uScene, uBias, uProj, uUp, uYield, uGap;
 	private static boolean programBroken;
 	private static String programError = "";
 	private static final String PRIME_VSH = "#version 150\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.0-1.0,0.0,1.0);}\n";
@@ -214,6 +214,7 @@ public final class DhGroundComposite {
 		uProj = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "FarProj");
 		uUp = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "FarUp");
 		uYield = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "FarYield");
+		uGap = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "FarEmptyGap");
 		return true;
 	}
 
@@ -246,6 +247,9 @@ public final class DhGroundComposite {
 		prime(mcDepth, mcNear, mcFar, p00, p11, dhDepth, dhNear, dhFar, meshNear, meshFar, upX, upY, upZ, water, 0f, 0f, 0f, 0f);
 	}
 
+	/** Depths within this of 1 taken as nothing drawn by the next prime (the shader-pack path: 1e-5), then 0 again. */
+	static float emptyGap;
+
 	/** As above; eastX/Y/Z the world's east in eye space and half the loaded square's side (blocks, 0: no loaded yield). */
 	static void prime(int mcDepth, float mcNear, float mcFar, float p00, float p11, int dhDepth, float dhNear, float dhFar, float meshNear, float meshFar, float upX, float upY, float upZ, boolean water, float eastX, float eastY, float eastZ, float loadedHalf) {
 		org.lwjgl.opengl.GL20.glUseProgram(program);
@@ -271,6 +275,7 @@ public final class DhGroundComposite {
 		org.lwjgl.opengl.GL20.glUniform4f(uProj, p00, p11, meshNear, meshFar);
 		org.lwjgl.opengl.GL20.glUniform4f(uUp, upX, upY, upZ, water ? (float) waterClear : 0f);
 		org.lwjgl.opengl.GL20.glUniform4f(uYield, eastX, eastY, eastZ, loadedHalf);
+		org.lwjgl.opengl.GL20.glUniform1f(uGap, emptyGap);
 		GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 		if (dhCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL14.GL_TEXTURE_COMPARE_MODE, dhCompare);
 		com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
@@ -440,6 +445,8 @@ public final class DhGroundComposite {
 	static double waterClear = 0.5;
 	/** Pass G: the mesh gives way to vanilla's ground anywhere in the loaded square (no distance test there); off: by distance. */
 	static boolean loadedYield;
+	/** With a shader pack (meshWithShaders after): the same prime there (off: the pack's sky pixels only, as before; bench D 11-25 b8402: primed, no mesh drawn, cause open). */
+	static boolean packPrime;
 
 	// ---- GPU time: GL_TIMESTAMP pairs per pass, a ring of frames, read when available
 	static final int PASS_G = 0, PASS_W = 1, PASSES = 2, RING = 4;
@@ -509,7 +516,7 @@ public final class DhGroundComposite {
 		b.append("; frames by way:");
 		for (int i = 0; i < REASONS.length; i++) if (WAY_FRAMES[i] > 0) b.append(' ').append(i == 0 ? "composite" : i < FORCE_NAMES.length ? FORCE_NAMES[i] : "forced").append('=').append(WAY_FRAMES[i]);
 		b.append("; composite midframe failures ").append(midframeFailures);
-		b.append("; loaded yield ").append(loadedYield ? "on" : "off");
+		b.append("; loaded yield ").append(loadedYield ? "on" : "off").append("; shader-pack prime ").append(packPrime ? "on" : "off");
 		if (switchN > 0) {
 			b.append("; way switches (last ").append(Math.min(switchN, SWITCHES.length)).append(" of ").append(switchN).append("):");
 			java.time.format.DateTimeFormatter t = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss.SSS").withZone(java.time.ZoneId.systemDefault());

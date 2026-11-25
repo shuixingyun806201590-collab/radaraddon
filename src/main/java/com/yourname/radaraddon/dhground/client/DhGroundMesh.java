@@ -797,7 +797,7 @@ public final class DhGroundMesh {
 		// compared with their geometry, which does not bend: on composite frames the curve starts only past that reach (curveFrom),
 		// the horizon's dip worked out for that shape (dipFor; with no offset exactly the old value). Legacy frames as before)
 		boolean compNow = !afterPack && DhGroundComposite.decide(true, true) == DhGroundComposite.NONE;
-		boolean packPrime = afterPack && DhGroundConfig.meshComposite() && DhGroundComposite.primeReady();
+		boolean packPrime = afterPack && DhGroundConfig.meshComposite() && DhGroundComposite.packPrime && DhGroundComposite.primeReady();
 		double curveFrom = (compNow || packPrime) && bend > 0 ? curveFrom(e.getPartialTick()) : 0;
 		shader.safeGetUniform("FarCurveFrom").set((float) curveFrom);
 		DhGroundMeshClouds.curveFrom = curveFrom;
@@ -1797,6 +1797,11 @@ public final class DhGroundMesh {
 					c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH composite bias max(" + DhGroundComposite.biasFloor + ", " + DhGroundComposite.biasRel + " x distance)"), false);
 					return 1;
 				}))))
+				.then(Commands.literal("packprime").then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> {
+					DhGroundComposite.packPrime = com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "on");
+					c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH composite with a shader pack: " + (DhGroundComposite.packPrime ? "primed (per pixel against the pack's depth and DH's)" : "the pack's sky pixels only (as before)")), false);
+					return 1;
+				})))
 				.then(Commands.literal("yield").then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> {
 					DhGroundComposite.loadedYield = com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "on");
 					c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH composite loaded yield " + (DhGroundComposite.loadedYield ? "on (pass G: the mesh gives way to vanilla's ground in the loaded square whatever its height)" : "off (by distance)")), false);
