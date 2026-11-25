@@ -89,6 +89,56 @@ def seam(a, b, m, left, right):
             'fraction_improved': round(float(np.mean(eb < ea - .5)), 4) if ea.size else None}
 
 
+def multiscale(a, b, m, left, right, scales=(4, 16, 48)):
+    # Axis crossing, not Euclidean normal distance. Require continuous
+    # ownership on both sides. Each band is the outer half of its radius.
+    # Outer bands at twice the radius estimate a local background slope.
+    result = {}
+    for d in scales:
+        width = max(1, d // 2)
+        raw_a, raw_b, ex_a, ex_b = [], [], [], []
+        total = 0
+        for axis in (0, 1):
+            aa, bb, mm = (np.swapaxes(v, 0, axis) for v in (a, b, m))
+            u, v = mm[:-1], mm[1:]
+            x, y = np.nonzero(((u == left) & (v == right)) | ((u == right) & (v == left)))
+            total += x.size
+            def supported(radius):
+                keep = (x >= radius - 1) & (x + radius < mm.shape[0])
+                xx, yy = x[keep], y[keep]
+                good = np.ones(xx.size, dtype=bool)
+                l, r = mm[xx, yy], mm[xx+1, yy]
+                for k in range(1, radius):
+                    good &= (mm[xx-k, yy] == l) & (mm[xx+1+k, yy] == r)
+                return xx[good], yy[good]
+            def bands(im, xx, yy, radius):
+                lo = np.zeros((xx.size, 3), dtype=np.float64)
+                hi = np.zeros_like(lo)
+                for k in range(radius-width, radius):
+                    lo += im[xx-k, yy]
+                    hi += im[xx+1+k, yy]
+                return lo/width, hi/width
+            xx, yy = supported(d)
+            xo, yo = supported(2*d)
+            for im, raw, excess in ((aa, raw_a, ex_a), (bb, raw_b, ex_b)):
+                l, r = bands(im, xx, yy, d)
+                raw.append(dist(r-l))
+                l, r = bands(im, xo, yo, d)
+                lo, ro = bands(im, xo, yo, 2*d)
+                slope = ((l-lo)+(ro-r))/(2*d)
+                excess.append(dist((r-l)-slope*(2*d-width)))
+        ra, rb, ea, eb = [np.concatenate(v) for v in (raw_a, raw_b, ex_a, ex_b)]
+        result[str(d)] = {
+            'axis_crossings': int(total), 'band_supported': int(ra.size),
+            'detrended_supported': int(ea.size),
+            'band_coverage': round(ra.size/total, 4) if total else None,
+            'detrended_coverage': round(ea.size/total, 4) if total else None,
+            'band_A': stats(ra), 'band_B': stats(rb), 'band_B_minus_A': stats(rb-ra),
+            'detrended_A': stats(ea), 'detrended_B': stats(eb),
+            'detrended_B_minus_A': stats(eb-ea)}
+    return result
+
+
 def changes(a, b, mask):
     v = np.max(np.abs(a - b), axis=-1)[mask]
     result = stats(v)
@@ -99,6 +149,7 @@ def changes(a, b, mask):
 
 def region(a, b, m):
     return {'water_seam': seam(a, b, m, 1, 2), 'land_seam': seam(a, b, m, 3, 4),
+            'water_multiscale': multiscale(a,b,m,1,2), 'land_multiscale': multiscale(a,b,m,3,4),
             'AB_max_channel_change': {k: changes(a, b, sel) for k, sel in {
                 'mesh_water': m == 1, 'pack_water_candidate': m == 2, 'mesh_land': m == 3,
                 'pack_land_candidate': m == 4, 'protected_sky_near': m == 5,
@@ -128,6 +179,23 @@ def self_test():
     got, conflicts = masks(own, d2, d16)
     assert got.tolist() == [[1,3,2,4,5,0,6]] and conflicts == 1
     got, _ = masks(own); assert got.tolist() == [[1,3,6,6,5,0,6]]
+    # Wide transition, no single hard edge: 40 code change across 32 pixels.
+    x = np.arange(256, dtype=np.float32)
+    natural = np.broadcast_to((30 + .4*x)[None,:,None],(12,256,3)).copy()
+    wide = natural + 40*np.clip((x-112)/32,0,1)[None,:,None]
+    mm = np.ones((12,256),np.uint8); mm[:,128:] = 2
+    q = multiscale(wide,natural,mm,1,2)
+    assert q['48']['detrended_A']['median'] > 39.9 and q['48']['detrended_B']['median'] < .0001
+    assert q['4']['detrended_A']['median'] < 0.001
+    assert q['48']['band_supported'] == q['48']['detrended_supported'] == 12
+    assert q['48']['band_B']['median'] > 0
+    qt = multiscale(wide.transpose(1,0,2),natural.transpose(1,0,2),mm.T,1,2)
+    assert qt == q
+    broken = mm.copy(); broken[:,95] = 0
+    q = multiscale(wide,natural,broken,1,2)
+    assert q['48']['band_supported'] == 0 and q['48']['band_A']['median'] is None
+    assert q['4']['band_supported'] == 12
+    print('PASS wide band, detrended ramp, rotated axis and missing support')
     print('PASS synthetic ramps, artificial seam, both axes, sparse masks, protection and debug decoding')
 
 
@@ -159,6 +227,7 @@ def main():
               'warnings': ['Frozen aligned lossless captures required; dimensions/ownership alone do not prove alignment.',
                            'Pack material labels are candidates, not ground truth. Missing labels yield no seam score.',
                            'Excess gradient rejects local linear ramps, not all natural nonlinear shading; inspect images.',
+                           'Multiscale band distances are screen-axis pixels; outer slope needs twice the radius of continuous ownership. Empty support is not a pass.',
                            'AB changes are not causally attributed; compare noLand vs default with identical settings.'],
               'regions': {'full': region(a,b,m)}}
     if mismatch: report['warnings'].append('Ownership changed; excluded these pixels. Verify camera and capture timing before interpreting scores.')
