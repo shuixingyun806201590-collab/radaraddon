@@ -6,7 +6,6 @@
 ## 当前任务与范围
 - [GPT/BSL](docs/ai/tasks/bsl84.md)
 - 回放 / GPT：[OBS-09](docs/ai/tasks/2026-11-07-replay-battle-view.md) 战地录像库补绘/种子采样，20km粗图，实机待验。
-- GPT：[吊舱](docs/ai/tasks/2026-11-05-heli-ircm-int.md)/[六发舱](docs/ai/tasks/2026-11-05-model-fit.md)/[特殊弹+FOX2](docs/ai/tasks/2026-11-05-special-bombs-ir.md)/[航弹](docs/ai/tasks/2026-11-05-bomb-fx.md)已合
 - ACM / GPT：[红方不开火/配对选拔](docs/ai/tasks/2026-10-19-acm-training-fairness.md)，aba1e49e已推；31/83/159项等回归通过；只推GitHub，未部署，实机待验。
 - 整合包 / 本会话：三包 SHA `6BA05597…` 59645231 @`9867662c`。合入 Claude ACM `9e499e21`（`/radar_acm` 默认关）、GPT 尾烟 `860fe238`、GPT Oniks VLS `c6478765`；保留 FOX/地形/转弯掉速。seal 过。须双端全退再进。运行待验。专用服未同步。
 - 整合 / Claude：待修[CITY-4](docs/ai/tasks/2026-11-02-city4-dense-harbour.md)M1/M2；[归档](docs/ai/archive/2026-11-02-handoff-archive.md)。
