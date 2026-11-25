@@ -388,3 +388,11 @@
 - CC修补任务卡 docs/ai/tasks/2026-11-25-rider-empty-chunk.md：实机 A（高速CC显示器刷新）、C（Create/漏斗物品及转速）、D（VSPEED高速停顿统计），以及riders关闭对照组均运行待验。本次构建不代替以上游戏验证。无票区块替身与AIRC遗留按原卡保留。
 - 构建源码 9e247b14ac4389d6920afeffd62e70dd30197a1d；完整离线 reobfJar 与 sealCores 通过，2m39s，证据 D:/5-package-20261125-v0168a-build.log。包内0.1.6.8a版本/提交/dirty=false、CRC、三核封存与安装哈希通过。产物 build/release-candidates/0.1.6.8a-9e247b14a/early-warning-0.1.6.8a.jar，96430783字节，SHA256 06A4A8BF9CBA7262C5E021C411F43DAF3D4AE262CEE05066847F5E0D9CC208DA。
 - 2026-11-25 03:29:19+08:00已备份并直接原子覆盖海猴，旧0.1.6.8备份 radaraddon-backups/20261125-032918，旧哈希 9A293EE29112C20C365500C2E573059D49D7257F59BC9D86DDA63B23BC4B550F；mods仅一份0.1.6.8a。不改存档、配置、训练记录，不终止游戏。专服未同步，各端同jar重启生效；上述A/C/D及对照组仍待实测。jar未加入Git。
+
+
+## 11-26 整合 44085d449，海猴 0.1.6.9
+
+- Owner 本会话 GPT；工作树 D:/5-package-20261021，release/0.1.6.9-20261126。合入最新origin/integrate-20261014@44085d449；唯一冲突是build.gradle版本0.1.6.8a/0.1.6.9，按用户指定取0.1.6.9，保留双方其他改动。构建源码 d830a68478b8823df4f9b037da8813e4a682c039。
+- 完整离线 reobfJar 与 sealCores 通过，2m37s，证据 D:/5-package-20261126-v0169-build.log。包内版本/提交/dirty=false、CRC、三核封存及安装哈希通过。产物 build/release-candidates/0.1.6.9-d830a6847/early-warning-0.1.6.9.jar，96625684字节，SHA256 F737B46359B573F31DE019872E5E681B90AC06C9F58C51C753BE4E2F3A1079DA。
+- 2026-11-26 05:29:59+08:00按授权备份后直接原子覆盖海猴，旧0.1.6.8a备份 radaraddon-backups/20261126-052959，旧哈希 06A4A8BF9CBA7262C5E021C411F43DAF3D4AE262CEE05066847F5E0D9CC208DA；mods仅一份0.1.6.9。配置、存档、训练和其他会话工作未动，未杀/启动游戏。
+- 包含V4e.1，不含V4f。dh_ground FORMAT=8，与旧版不同，各端需同jar全退重启。专服未同步。本轮未运行游戏实测；正午/夜晚/雨天、动态镜头、无光影路径及真显卡开销待验；test_dh_ground.py原卡143过5败未重审，新区域生成停顿等已知问题见 docs/ai/releases/0.1.6.9-20261125.md，未称已修复。
