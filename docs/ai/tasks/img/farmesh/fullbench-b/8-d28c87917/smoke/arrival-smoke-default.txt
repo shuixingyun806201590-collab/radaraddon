@@ -1,0 +1,4 @@
+tag smoke-default jar 9c8c12e850b61ac2 start->join 155 s
+15 s after tp: wanted 1215: come 1215, on screen (live) 714
+41 s after tp: wanted 1215: come 1215, on screen (live) 1215
+ALL LIVE 41 s after tp
