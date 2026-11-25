@@ -1,0 +1,6 @@
+tag f85da94a9 jar c36a2563ca69f9ab start->join 155 s
+14 s after tp: wanted 1215: come 105, on screen (live) 48
+41 s after tp: wanted 1215: come 558, on screen (live) 374
+68 s after tp: wanted 1215: come 1026, on screen (live) 797
+94 s after tp: wanted 1215: come 1215, on screen (live) 1215
+ALL LIVE 94 s after tp
