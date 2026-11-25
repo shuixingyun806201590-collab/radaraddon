@@ -485,6 +485,11 @@ public final class DhGroundMaker {
 	}
 
 
+	/** The bench (corner sampling prototype): column (x, z)'s top solid block as this maker has heights, cached as tiles are. */
+	int heightAt(int x, int z) {
+		return ground(x, z);
+	}
+
 	/** The generator's own top solid block (fluids not counted), or NONE where the world's bottom is open. */
 	private int base(int x, int z) {
 		int y = generator.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, level, random) - 1;

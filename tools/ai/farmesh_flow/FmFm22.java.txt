@@ -217,8 +217,74 @@ public final class FmFm22 {
 					all.shift.add(s);
 				}
 			}
+			// (corner sampling prototype: heights sampled at the cells' corners (and middles), the final density's, drawn straight between
+			// them, no mean, no bumps)
+			if (Boolean.getBoolean("fmb.corner")) for (int pw = 0; pw < 2; pw++) for (int t = 0; t <= TOP_TIER; t++) {
+				String name = pw == 0 ? "corner" : "corner+mid";
+				Agg g = agg.computeIfAbsent(kind + " " + name + " t" + t, k -> new Agg());
+				Agg all = agg.computeIfAbsent("all " + name + " t" + t, k -> new Agg());
+				DhGroundMaker m = makers[2];
+				int cell = DhGroundTile.cell(t);
+				double[] mesh = new double[R * R];
+				for (int a = 0; a < R; a++) for (int b = 0; b < R; b++) {
+					int x = x0 + a, z = z0 + b, X = Math.floorDiv(x, cell) * cell, Z = Math.floorDiv(z, cell) * cell;
+					double u = (x + 0.5 - X) / cell, v = (z + 0.5 - Z) / cell;
+					double ca = m.heightAt(X, Z), cb = m.heightAt(X + cell, Z), cd = m.heightAt(X, Z + cell), ce = m.heightAt(X + cell, Z + cell);
+					if (pw == 0) mesh[a * R + b] = v >= u ? ca + u * (ce - cd) + v * (cd - ca) : ca + u * (cb - ca) + v * (ce - cb);
+					else {
+						double cm = m.heightAt(X + cell / 2, Z + cell / 2);
+						mesh[a * R + b] = fan(u, v, ca, cb, cd, ce, cm);
+					}
+				}
+				boolean[] drawnLand = new boolean[R * R];
+				for (int k = 0; k < R * R; k++) {
+					drawnLand[k] = !DhGroundColours.water(mesh[k], sea);
+					if (realLand[k]) {
+						g.realLand++;
+						all.realLand++;
+					}
+					if (drawnLand[k]) {
+						g.drawnLand++;
+						all.drawnLand++;
+					}
+					double err = mesh[k] - truth[k];
+					if (realLand[k] || drawnLand[k]) {
+						g.c.add(err);
+						all.c.add(err);
+						if (slope[k] > 8) {
+							g.cSteep.add(err);
+							all.cSteep.add(err);
+						}
+					}
+				}
+				List<int[]> drawnShore = FmSrvBench.shore(drawnLand, R);
+				for (int q = 0; q < drawnShore.size(); q += 4) {
+					double sh = nearest(drawnShore.get(q), realShore);
+					g.shift.add(sh);
+					all.shift.add(sh);
+				}
+				for (int q = 0; q < realShore.size(); q += 4) {
+					double sh = nearest(realShore.get(q), drawnShore);
+					g.shift.add(sh);
+					all.shift.add(sh);
+				}
+			}
+			// (the truth itself: NOISE against FULL, the same columns: the top solid block, leaves, logs, plants and fluids not counted)
+			if (Boolean.getBoolean("fmb.full")) {
+				for (int cx = x0 >> 4; cx < (x0 + R) >> 4; cx++) for (int cz = z0 >> 4; cz < (z0 + R) >> 4; cz++) {
+					ChunkAccess ch = level.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, true);
+					for (int a = 0; a < 16; a++) for (int b = 0; b < 16; b++) {
+						int x = (cx << 4) + a, z = (cz << 4) + b, k = (x - x0) * R + (z - z0);
+						int full = groundTop(ch, x, z, level);
+						fullDiff.add((double) (full - truth[k]));
+						if ((full >= sea) != realLand[k]) fullLandFlip++;
+						fullCols++;
+					}
+				}
+			}
 			say(String.format(Locale.ROOT, "FMB FM22 region %s %d %d done: real land %.1f%%, shore columns %d", kind, x0, z0, 100.0 * count(realLand) / (R * R), realShore.size()));
 		}
+		if (fullCols > 0) say(String.format(Locale.ROOT, "FMB FM22 FULL-NOISE ground top: n %d mean %+.2f median %+.1f p95|.| %.1f p99|.| %.1f max|.| %.0f; changed %.1f%% of columns; land/sea flipped %.2f%%", fullCols, mean(fullDiff), pct(fullDiff, 0.5), pctAbs(fullDiff, 0.95), pctAbs(fullDiff, 0.99), pctAbs(fullDiff, 1.0), 100.0 * fullDiff.stream().filter(d -> d != 0).count() / fullCols, 100.0 * fullLandFlip / fullCols));
 		say(String.format(Locale.ROOT, "FMB FM22 B base API vs generated chunks: n %d mean %+.2f p95|.| %.1f max|.| %.0f; base API %.3f ms a column", bErr.size(), mean(bErr), pctAbs(bErr, 0.95), pctAbs(bErr, 1.0), baseCount == 0 ? 0 : baseNanos / 1e6 / baseCount));
 		List<String> keys = new ArrayList<>(agg.keySet());
 		java.util.Collections.sort(keys);
@@ -229,6 +295,42 @@ public final class FmFm22 {
 			say(String.format(Locale.ROOT, "FMB FM22 %s: A sample-base mean %+.2f p95|.| %.1f; C mesh-real p95|.| %.1f (slope>8 %.1f, n %d); land area %.3f; shore shift median %.1f p95 %.1f (cell %d: gate %.1f / %d); cave-biome samples %d; CPU a tile %.2f ms",
 				k, mean(g.a), pctAbs(g.a, 0.95), pctAbs(g.c, 0.95), pctAbs(g.cSteep, 0.95), g.cSteep.size(), g.realLand == 0 ? Double.NaN : (double) g.drawnLand / g.realLand, pct(g.shift, 0.5), pct(g.shift, 0.95), cell, cell / 2.0, cell, g.cave, g.tiles == 0 ? 0 : g.cpu / 1e6 / g.tiles));
 		}
+	}
+
+	static final List<Double> fullDiff = new ArrayList<>();
+	static long fullCols, fullLandFlip;
+
+	/** A full chunk's ground: the top block that blocks motion and is not leaves, logs or fluid (trees, plants, water not ground). */
+	static int groundTop(ChunkAccess ch, int x, int z, ServerLevel level) {
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, 0, z);
+		int start = ch.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15) + 1;
+		for (int y = Math.min(level.getMaxBuildHeight() - 1, start); y > level.getMinBuildHeight(); y--) {
+			p.setY(y);
+			var st = ch.getBlockState(p);
+			if (st.isAir() || !st.getFluidState().isEmpty() || !st.blocksMotion() || st.is(net.minecraft.tags.BlockTags.LEAVES) || st.is(net.minecraft.tags.BlockTags.LOGS)) continue;
+			return y;
+		}
+		return level.getMinBuildHeight();
+	}
+
+	/** Height at (u, v) of a cell drawn as four triangles about its middle m: a (0,0), b (1,0), d (0,1), e (1,1). */
+	static double fan(double u, double v, double a, double b, double d, double e, double m) {
+		// (which of the four: by the two diagonals)
+		double p, q, h1, h2;
+		if (v <= u && u + v <= 1) { // bottom: a, b, m
+			return tri(u, v, 0, 0, a, 1, 0, b, 0.5, 0.5, m);
+		} else if (v <= u) { // right: b, e, m
+			return tri(u, v, 1, 0, b, 1, 1, e, 0.5, 0.5, m);
+		} else if (u + v > 1) { // top: e, d, m
+			return tri(u, v, 1, 1, e, 0, 1, d, 0.5, 0.5, m);
+		}
+		return tri(u, v, 0, 1, d, 0, 0, a, 0.5, 0.5, m);
+	}
+
+	static double tri(double x, double y, double x1, double y1, double h1, double x2, double y2, double h2, double x3, double y3, double h3) {
+		double det = (y2 - y3) * (x1 - x3) + (x3 - x2) * (y1 - y3);
+		double l1 = ((y2 - y3) * (x - x3) + (x3 - x2) * (y - y3)) / det, l2 = ((y3 - y1) * (x - x3) + (x1 - x3) * (y - y3)) / det;
+		return l1 * h1 + l2 * h2 + (1 - l1 - l2) * h3;
 	}
 
 	static final class Agg {

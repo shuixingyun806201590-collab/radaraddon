@@ -138,7 +138,7 @@ public final class DhGroundServer {
 		if (colours && asker.camAt != 0 && now - asker.camAt < 2_000_000_000L) asker.queue.camera(asker.camX, asker.camZ, asker.camWayX, asker.camWayZ, now);
 		else asker.queue.camera(sx, sz, 0, 0, now);
 		// (DH-B2-P2: the far tier reaches farKm ahead; a range set lower in an older file is not to cut it off)
-		double range = Math.max(DhGroundConfig.range(), Math.max(DhGroundConfig.tierAhead(DhGroundTile.BLOCK_TIERS - 1), DhGroundConfig.meshKm() * 1000.0) + DhGroundTile.size(DhGroundTile.TIERS - 1) * 2);
+		double range = Math.max(DhGroundConfig.range(), Math.max(DhGroundConfig.tierAhead(DhGroundTile.BLOCK_TIERS - 1), meshReach()) + DhGroundTile.size(DhGroundTile.TIERS - 1) * 2);
 		for (int k = 0; k < tiles.length; k++) {
 			long key = tiles[k];
 			int tier = DhGroundTile.keyTier(key);
@@ -207,6 +207,17 @@ public final class DhGroundServer {
 			kept.remove(far.get(i)[1]);
 			trimmed++;
 		}
+	}
+
+	/**
+	 * Blocks the mesh client's rings reach: its coarsest tier's ring, cells x meshCells (DhGroundMesh.rings: the first tier whose
+	 * ring reaches meshKm), not meshKm itself. (11-24, user status "out of range 136": with 48 cells and 64 km the coarsest ring
+	 * reaches 98 km, the range was 64 + 2 x 16 = 97 km: its corner tiles were never answered.)
+	 */
+	static double meshReach() {
+		int cells = DhGroundConfig.meshCells(), top = 0;
+		while (top < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(top) * cells < DhGroundConfig.meshKm() * 1000.0) top++;
+		return Math.max(DhGroundConfig.meshKm() * 1000.0, (double) DhGroundTile.cell(top) * cells);
 	}
 
 	/** Tile `key` being made goes to `asker` when done (once, however often it asks meanwhile). */
