@@ -1328,7 +1328,7 @@ public final class DhGroundMesh {
 					// (the same order within a part every time: the same bytes for the same tiles)
 					if (grp != null) {
 						grp.getValue().sort(java.util.Comparator.comparingLong(DhGroundTile::key));
-						for (DhGroundTile tile : grp.getValue()) quads += DhGroundMeshBuild.tile(bb, tile, ox, oy, oz, flat, detail, byKey::containsKey, band, FIRST_LIVE.getOrDefault(tile.key(), DhGroundMeshBuild.FADE_NEW), DhGroundMeshTruth.morph(tile));
+						for (DhGroundTile tile : grp.getValue()) quads += DhGroundMeshBuild.tile(bb, tile, ox, oy, oz, flat, detail, byKey::containsKey, band, FIRST_LIVE.getOrDefault(tile.key(), DhGroundMeshBuild.FADE_NEW), DhGroundMeshTruth.morph(tile), byKey::get);
 					}
 				} catch (RuntimeException ex) {
 					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be filled", ex);
@@ -1858,6 +1858,8 @@ public final class DhGroundMesh {
 			+ String.format(Locale.ROOT, "; colours worked out off the render thread %d (%.2f ms each, %.2f ms at most), put in on it %d (%.2f ms each, %.2f ms at most), being worked out %d (the longest waiting %.1f s), failed %d; tiers being built %d (the longest waiting %.1f s), builds failed %d; parts kept on the GPU unchanged %d",
 				coloured, coloured == 0 ? 0 : colourNanos / 1e6 / coloured, colourMost / 1e6, commits, commits == 0 ? 0 : commitNanos / 1e6 / commits, commitMost / 1e6, COLOURING.size(), oldest(COLOURING.values()), colourFailed, building(), oldest(java.util.Arrays.stream(BUILD_SINCE).filter(x -> x != 0).boxed().toList()), buildFailed, partsKept)
 			+ String.format(Locale.ROOT, "; v7 cells built %d, as four triangles %d (%.1f%%)", DhGroundMeshBuild.CELLS.get(), DhGroundMeshBuild.FANNED.get(), DhGroundMeshBuild.CELLS.get() == 0 ? 0 : 100.0 * DhGroundMeshBuild.FANNED.get() / DhGroundMeshBuild.CELLS.get())
+			+ (!DhGroundConfig.meshAdaptive() ? "" : String.format(Locale.ROOT, "; adaptive cells drawn by a template %d (%.1f%% of the cells built), tiles with fine samples %d of %d",
+				DhGroundMeshBuild.SPLIT_CELLS.get(), DhGroundMeshBuild.CELLS.get() == 0 ? 0 : 100.0 * DhGroundMeshBuild.SPLIT_CELLS.get() / DhGroundMeshBuild.CELLS.get(), fineTiles(), HAVE.size()))
 			+ (DhGroundConfig.meshTruthHeights() ? "; " + DhGroundMeshTruth.status() : "")
 			+ DhGroundFrameClock.status();
 	}
@@ -1882,6 +1884,13 @@ public final class DhGroundMesh {
 	/** Tier t built again for a morph's next light step or its end (its tiles' samples as they were: the finer tier's band unchanged). */
 	static void truthStep(int t) {
 		DIRTY[t] = true;
+	}
+
+	/** Tiles had that carry fine samples (adaptive cells; status). */
+	private static int fineTiles() {
+		int n = 0;
+		for (DhGroundTile t : HAVE.values()) if (t.fine != null) n++;
+		return n;
 	}
 
 	/** The loaded chunks' area about the camera now, blocks {x0, x1, z0, z1} (the client's view distance in whole chunks). */

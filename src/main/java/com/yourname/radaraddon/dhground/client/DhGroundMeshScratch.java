@@ -17,6 +17,8 @@ final class DhGroundMeshScratch {
 	final double[] vw = new double[5], vdh = new double[5];
 	/** FM2-1b truth morph: a cell's four corner lights as drawn (la, lb, ld, le). */
 	final int[] quad = new int[4];
+	/** FM2-1b adaptive cells: one cell's thirteen places (u, v quarter cells, at u * 5 + v): the height drawn now, before a correction, the band's weight, dh. */
+	final double[] pl = new double[25], plWas = new double[25], plW = new double[25], plDh = new double[25];
 	private DhGroundMeshScratch prior;
 	private static final ThreadLocal<DhGroundMeshScratch> MINE = ThreadLocal.withInitial(DhGroundMeshScratch::new);
 

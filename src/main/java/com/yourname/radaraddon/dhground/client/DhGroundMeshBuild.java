@@ -54,7 +54,11 @@ public final class DhGroundMeshBuild {
 	}
 
 	static int tile(BufferBuilder bb, DhGroundTile t, double ox, double oy, double oz, boolean flat, boolean detail, java.util.function.LongPredicate there, DhGroundMeshBand band, int arrival) {
-		return tile(bb, t, ox, oy, oz, flat, detail, there, band, arrival, null);
+		return tile(bb, t, ox, oy, oz, flat, detail, there, band, arrival, null, null);
+	}
+
+	static int tile(BufferBuilder bb, DhGroundTile t, double ox, double oy, double oz, boolean flat, boolean detail, java.util.function.LongPredicate there, DhGroundMeshBand band, int arrival, DhGroundMeshMorph morph) {
+		return tile(bb, t, ox, oy, oz, flat, detail, there, band, arrival, morph, null);
 	}
 
 	/**
@@ -63,7 +67,7 @@ public final class DhGroundMeshBuild {
 	 * fade (each vertex's dh the old height less the new, from `morph.arrival()`: the fade the first arrival has, the same shader
 	 * path); its lights, AO and normals `morph.step()` of the way from the old ones to the new (built again a step at a time).
 	 */
-	static int tile(BufferBuilder bb, DhGroundTile t, double ox, double oy, double oz, boolean flat, boolean detail, java.util.function.LongPredicate there, DhGroundMeshBand band, int arrival, DhGroundMeshMorph morph) {
+	static int tile(BufferBuilder bb, DhGroundTile t, double ox, double oy, double oz, boolean flat, boolean detail, java.util.function.LongPredicate there, DhGroundMeshBand band, int arrival, DhGroundMeshMorph morph, java.util.function.LongFunction<DhGroundTile> tiles) {
 		int n = DhGroundTile.N, c = t.cell(), sub = DhGroundColours.SUB, verts = 0, cells = 0, fanned = 0, m = n + 3;
 		double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
 		boolean east = there.test(DhGroundTile.key(t.tier, t.tx + 1, t.tz)), south = there.test(DhGroundTile.key(t.tier, t.tx, t.tz + 1));
@@ -105,6 +109,7 @@ public final class DhGroundMeshBuild {
 			}
 		}
 		int[] q = sc.quad;
+		boolean adaptive = DhGroundMeshSplit.on(t);
 		for (int i = 0; i < n; i++) {
 			for (int j = 0; j < n; j++) {
 				int a = (i + 1) * m + j + 1, b = a + m, d = a + 1, e = a + m + 1;
@@ -122,6 +127,19 @@ public final class DhGroundMeshBuild {
 					lb = (int) Math.round(p[1] + s * (lb - p[1]));
 					ld = (int) Math.round(p[2] + s * (ld - p[2]));
 					le = (int) Math.round(p[3] + s * (le - p[3]));
+				}
+				// (FM2-1b adaptive cells: a cell split, or beside a split one, by its own and its neighbours' flags; DhGroundMeshSplit)
+				if (adaptive) {
+					int packed = DhGroundMeshSplit.cell(t, i, j, tiles);
+					if (packed != 0) {
+						int got = adaptiveCell(bb, t, sc, was, morph, i, j, packed, xa, xb, za, zb, ua, ub, va, vb, la, lb, ld, le, flat, band, oy, s, oldCell, tiles);
+						if (got > 0) {
+							verts += got;
+							cells++;
+							SPLIT_CELLS.incrementAndGet();
+							continue;
+						}
+					}
 				}
 				// (v7, 11-25: triangles; a cell the server's samples call uneven (DhGroundMeshMath.fan) four about its middle, the
 				// others two along a-e, exactly as DhGroundMeshMath.surfaceAt draws them)
@@ -158,6 +176,9 @@ public final class DhGroundMeshBuild {
 		double[] hw = was == null ? null : was.h;
 		boolean wet = false;
 		for (int i = 0; i <= n && !wet; i++) for (int j = 0; j <= n && !wet; j++) wet = h[(i + 1) * m + j + 1] < DhGroundColours.waterFace(t.sea) || hw != null && hw[(i + 1) * m + j + 1] < DhGroundColours.waterFace(t.sea);
+		// (FM2-1b: a split cell may dip under the sea between its corners: its fine samples count as wet too)
+		if (!wet && adaptive) for (int k = 0; k < t.fine.edgeX.length && !wet; k++) wet = t.fine.edgeX[k] != DhGroundTile.NONE && t.fine.edgeX[k] + 1 < DhGroundColours.waterFace(t.sea);
+		if (!wet && adaptive) for (int k = 0; k < t.fine.sub.length && !wet; k++) wet = t.fine.sub[k] != DhGroundTile.NONE && t.fine.sub[k] + 1 < DhGroundColours.waterFace(t.sea);
 		if (wet) {
 			// (at DhGroundColours.waterFace: the server's own rule for water, one constant, so the face covers exactly the ground it
 			// calls water and never land's. A face under the sea's number showed every ground right at the sea as sea bed sand:
@@ -169,7 +190,8 @@ public final class DhGroundMeshBuild {
 			double face = DhGroundColours.waterFace(t.sea);
 			for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {
 				int a = (i + 1) * m + j + 1, b = a + 1, d = a + m, e = d + 1;
-				if (!(h[a] < face || h[b] < face || h[d] < face || h[e] < face) && !(hw != null && (hw[a] < face || hw[b] < face || hw[d] < face || hw[e] < face))) continue;
+				if (!(h[a] < face || h[b] < face || h[d] < face || h[e] < face) && !(hw != null && (hw[a] < face || hw[b] < face || hw[d] < face || hw[e] < face))
+					&& !(adaptive && fineWet(t, i, j, face))) continue;
 				float xa = (float) (x0 + (double) i * c - ox), xb = (float) (x0 + (double) (i + 1) * c - ox), za = (float) (z0 + (double) j * c - oz), zb = (float) (z0 + (double) (j + 1) * c - oz);
 				float ua = uv(t, true, i * sub, westThere, east), ub = uv(t, true, (i + 1) * sub, westThere, east), va = uv(t, false, j * sub, northThere, south), vb = uv(t, false, (j + 1) * sub, northThere, south);
 				// (two triangles: 0 1 2, 2 3 0, as the quad was split)
@@ -323,6 +345,136 @@ public final class DhGroundMeshBuild {
 		double wm = (w[a] + w[b] + w[d] + w[e]) / 4, own = DhGroundMeshMath.mid(t, i, j), tg = (target[a] + target[b] + target[d] + target[e]) / 4;
 		return Double.isNaN(tg) ? own : own + wm * (tg - own);
 	}
+
+	/**
+	 * FM2-1b adaptive cells: cell (i, j) drawn by its template (DhGroundSplit.triangles over the places DhGroundMeshSplit gives),
+	 * the vertices written as the v7 path writes them: the heights the samples at those places (in the band toward the coarser
+	 * tier's surface, an edge middle by its two ends, a sub-cell middle by the cell's), light, AO, normal and texture place within
+	 * the cell from its corners, and while a correction morphs (`morph`) each place's old height less its new one in dh — the
+	 * sub-cells fanned in either drawing fanned in both, the other side's middle on its diagonal, as the plain cells do.
+	 * <p>
+	 * The winding is the templates' own (counter-clockwise in u, v): the mesh is drawn with culling off, as the v7 path's two
+	 * triangles and its fan already differ in theirs.
+	 * <p>
+	 * The vertices written (0: the cell has a place with no ground, nothing written and the caller draws it as v7).
+	 */
+	private static int adaptiveCell(BufferBuilder bb, DhGroundTile t, DhGroundMeshScratch sc, DhGroundMeshScratch was, DhGroundMeshMorph morph, int i, int j, int packed,
+		float xa, float xb, float za, float zb, float ua, float ub, float va, float vb, int la, int lb, int ld, int le, boolean flat, DhGroundMeshBand band, double oy, double s, boolean oldCell,
+		java.util.function.LongFunction<DhGroundTile> tiles) {
+		DhGroundTile old = oldCell ? morph.was() : null;
+		boolean split = DhGroundMeshSplit.split(packed);
+		int mask = DhGroundMeshSplit.mask(packed), subNew = DhGroundMeshSplit.subFans(packed), subOld = 0;
+		if (old != null && split && old.fine != null) for (int k = 0; k < 4; k++) if (DhGroundMeshSplit.subFan(old, old.fine, i, j, k)) subOld |= 1 << k;
+		int subs = subNew | subOld;
+		boolean fanNew = DhGroundMeshMath.fan(t, i, j), fanOld = old != null && DhGroundMeshMath.fan(old, i, j);
+		int[] tr = com.yourname.radaraddon.dhground.DhGroundSplit.triangles(split, mask, split || fanNew || fanOld, subs);
+		double[] pl = sc.pl, plWas = sc.plWas, plW = sc.plW, plDh = sc.plDh;
+		// (the places the template uses, each worked out once; a place with no ground sends the cell back to the v7 path)
+		java.util.Arrays.fill(plW, Double.NaN);
+		for (int k = 0; k < tr.length; k += 2) {
+			int u = tr[k], v = tr[k + 1], at = u * 5 + v;
+			if (!Double.isNaN(plW[at])) continue;
+			double hNew = place(t, t.fine, sc, i, j, u, v, split ? subNew : 0, split || fanNew, split, band, tiles);
+			if (Double.isNaN(hNew)) return 0;
+			pl[at] = hNew;
+			plW[at] = bandWeight(t, sc, i, j, u, v);
+			double dh = 0;
+			if (old != null) {
+				double hOld = place(old, old.fine != null ? old.fine : t.fine, was, i, j, u, v, split ? subOld : 0, split || fanOld, split, band, tiles);
+				plWas[at] = hOld;
+				if (!Double.isNaN(hOld)) dh = morph.dh(((double) t.tx * t.size()) + (i + u / 4.0) * t.cell(), ((double) t.tz * t.size()) + (j + v / 4.0) * t.cell(), hOld - hNew);
+			}
+			plDh[at] = dh;
+		}
+		int verts = 0;
+		for (int k = 0; k + 5 < tr.length; k += 6) {
+			for (int p = 0; p < 3; p++) {
+				int u = tr[k + p * 2], v = tr[k + p * 2 + 1], at = u * 5 + v;
+				double fu = u / 4.0, fv = v / 4.0;
+				int m = DhGroundTile.N + 3, ca = (i + 1) * m + j + 1, cb = ca + m, cd = ca + 1, ce = ca + m + 1;
+				int light = (int) Math.round(bilinear(la, lb, ld, le, fu, fv));
+				int ao = (int) Math.round(bilinear(sc.ao[ca], sc.ao[cb], sc.ao[cd], sc.ao[ce], fu, fv));
+				float nx = (float) bilinear(sc.nx[ca], sc.nx[cb], sc.nx[cd], sc.nx[ce], fu, fv), nz = (float) bilinear(sc.nz[ca], sc.nz[cb], sc.nz[cd], sc.nz[ce], fu, fv);
+				put(bb, (float) (xa + fu * (xb - xa)), (float) (pl[at] - oy), (float) (za + fv * (zb - za)), light, plW[at], baked(flat, band, plW[at]),
+					(float) (ua + fu * (ub - ua)), (float) (va + fv * (vb - va)), nx, nz, plDh[at], ao);
+				verts++;
+			}
+		}
+		return verts;
+	}
+
+	/** FM2-1b: has cell (i, j) a fine sample under the water's face (a dip between its corners)? */
+	private static boolean fineWet(DhGroundTile t, int i, int j, double face) {
+		com.yourname.radaraddon.dhground.DhGroundFine f = t.fine;
+		for (int k = 0; k < 4; k++) if (f.split(i, j) && f.sub[com.yourname.radaraddon.dhground.DhGroundFine.subAt(i, j, k)] != DhGroundTile.NONE && f.sub[com.yourname.radaraddon.dhground.DhGroundFine.subAt(i, j, k)] + 1 < face) return true;
+		for (int d = 0; d < 2; d++) {
+			if (f.hasEdgeX(i, j + d) && f.edgeX[com.yourname.radaraddon.dhground.DhGroundFine.edgeXAt(i, j + d)] != DhGroundTile.NONE && f.edgeX[com.yourname.radaraddon.dhground.DhGroundFine.edgeXAt(i, j + d)] + 1 < face) return true;
+			if (f.hasEdgeZ(i + d, j) && f.edgeZ[com.yourname.radaraddon.dhground.DhGroundFine.edgeZAt(i + d, j)] != DhGroundTile.NONE && f.edgeZ[com.yourname.radaraddon.dhground.DhGroundFine.edgeZAt(i + d, j)] + 1 < face) return true;
+		}
+		return false;
+	}
+
+	/** A value at (fu, fv) in a cell from its four corners (a (0,0), b (1,0) along x, d (0,1) along z, e (1,1)). */
+	private static double bilinear(double a, double b, double d, double e, double fu, double fv) {
+		return a + fu * (b - a) + fv * (d - a) + fu * fv * (a - b - d + e);
+	}
+
+	/**
+	 * Place (u, v) of cell (i, j) as tile tt (its corners in `ss`) draws it: the sample there (DhGroundMeshSplit.at), in the band
+	 * toward the coarser tier's surface by the band's weight there — an edge middle's target its two ends' mean, a sub-cell
+	 * middle's the cell's middle's, as agreed with the server session (card §3h). `fanned`: the cell's middle is its own sample (a split
+	 * cell's always is, its four sub-cells meet there; a cell not split only where the v7 rule fans it), else it sits on the cell's
+	 * diagonal, where the fan's triangles lie in the two the v7 path would draw. A sub-cell middle whose sub-cell is not fanned
+	 * here (`subs` without its bit) sits on its sub-cell's diagonal the same way.
+	 */
+	private static double place(DhGroundTile tt, com.yourname.radaraddon.dhground.DhGroundFine f, DhGroundMeshScratch ss, int i, int j, int u, int v, int subs, boolean fanned, boolean split, DhGroundMeshBand band,
+		java.util.function.LongFunction<DhGroundTile> tiles) {
+		int m = DhGroundTile.N + 3;
+		double[] h = ss.h, target = ss.target, w = ss.w;
+		int ca = (i + 1) * m + j + 1, cb = ca + m, cd = ca + 1, ce = ca + m + 1;
+		if (u % 4 == 0 && v % 4 == 0) return h[(i + 1 + u / 4) * m + j + 1 + v / 4];
+		// (DhGroundMeshSplit.kind: the one rule for what a place is drawn at, the offline tests read the same)
+		int kind = DhGroundMeshSplit.kind(u, v, split, subs, fanned);
+		if (kind != DhGroundMeshSplit.SAMPLE) {
+			int[] d = DhGroundMeshSplit.diagonal(kind);
+			double p = place(tt, f, ss, i, j, d[0], d[1], subs, fanned, split, band, tiles), q = place(tt, f, ss, i, j, d[2], d[3], subs, fanned, split, band, tiles);
+			return (p + q) / 2;
+		}
+		if (u == 2 && v == 2 || u % 2 == 1 && v % 2 == 1) {
+			// (the cell's middle, or a sub-cell's: inside the cell, never shared, so the cell's own weight and target)
+			double own = u == 2 && v == 2 ? DhGroundMeshMath.mid(tt, i, j) : DhGroundMeshSplit.at(tt, f, i, j, u, v, tiles);
+			if (Double.isNaN(own)) return Double.NaN;
+			double wm = (w[ca] + w[cb] + w[cd] + w[ce]) / 4, tg = (target[ca] + target[cb] + target[cd] + target[ce]) / 4;
+			return Double.isNaN(tg) ? own : own + wm * (tg - own);
+		}
+		double own = DhGroundMeshSplit.at(tt, f, i, j, u, v, tiles);
+		if (Double.isNaN(own)) return Double.NaN;
+		// (an edge middle: its two ends' band weight and target, so both tiles on a shared edge work out the very same bits)
+		int e0, e1;
+		if (v % 4 == 0 && u == 2) {
+			e0 = v == 0 ? ca : cd;
+			e1 = v == 0 ? cb : ce;
+		} else {
+			e0 = u == 0 ? ca : cb;
+			e1 = u == 0 ? cd : ce;
+		}
+		double tg = (target[e0] + target[e1]) / 2, wm = (w[e0] + w[e1]) / 2;
+		return Double.isNaN(tg) ? own : own + wm * (tg - own);
+	}
+
+	/** The band's weight at place (u, v) of cell (i, j): its corners' (an edge middle its two ends'), as place() takes the target. */
+	private static double bandWeight(DhGroundTile t, DhGroundMeshScratch sc, int i, int j, int u, int v) {
+		int m = DhGroundTile.N + 3;
+		double[] w = sc.w;
+		int ca = (i + 1) * m + j + 1, cb = ca + m, cd = ca + 1, ce = ca + m + 1;
+		if (u % 4 == 0 && v % 4 == 0) return w[(i + 1 + u / 4) * m + j + 1 + v / 4];
+		if (v % 4 == 0 && u == 2) return (v == 0 ? w[ca] + w[cb] : w[cd] + w[ce]) / 2;
+		if (u % 4 == 0 && v == 2) return (u == 0 ? w[ca] + w[cd] : w[cb] + w[ce]) / 2;
+		return (w[ca] + w[cb] + w[cd] + w[ce]) / 4;
+	}
+
+	/** FM2-1b: cells drawn by an adaptive template since the start (status and the bench). */
+	static final java.util.concurrent.atomic.AtomicLong SPLIT_CELLS = new java.util.concurrent.atomic.AtomicLong();
 
 	/** v7 fan (11-25): cells built and those drawn as four triangles, since the start (the bench's and status's share). */
 	static final java.util.concurrent.atomic.AtomicLong CELLS = new java.util.concurrent.atomic.AtomicLong(), FANNED = new java.util.concurrent.atomic.AtomicLong();

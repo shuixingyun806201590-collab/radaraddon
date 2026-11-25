@@ -11,8 +11,8 @@ DH = os.path.join(REPO, 'src', 'main', 'java', 'com', 'yourname', 'radaraddon', 
 SRC = ['DhGroundTile.java', 'DhGroundColours.java', 'DhGroundMeshMath.java', 'DhGroundRings.java', 'DhGroundCover.java', 'DhGroundSurfaceRule.java', 'DhGroundTruthApply.java',
        'client/DhGroundMeshColours.java', 'client/DhGroundPalette.java', 'client/DhGroundLook.java', 'client/DhGroundMeshBuild.java', 'client/DhGroundMeshBand.java',
        'client/DhGroundMeshScratch.java', 'client/DhGroundL1.java', 'client/DhGroundMeshMorph.java', 'client/DhGroundMeshWait.java', 'client/DhGroundMeshBlend.java',
-       'client/DhGroundMeshTruthLay.java', 'client/DhGroundMeshLaid.java']
-HARNESS = ['Bench', 'TruthTest']
+       'client/DhGroundMeshTruthLay.java', 'client/DhGroundMeshLaid.java', 'DhGroundFine.java', 'DhGroundSplit.java', 'client/DhGroundMeshSplit.java']
+HARNESS = ['Bench', 'TruthTest', 'SplitTest']
 
 # (file, old, new, what it breaks)
 MUTATIONS = [
@@ -31,7 +31,7 @@ MUTATIONS = [
 ]
 
 
-def stage(root, mutate=None):
+def stage(root, mutate=None, test='TruthTest'):
     out = os.path.join(root, 'out')
     os.makedirs(out)
     files = []
@@ -60,27 +60,40 @@ def stage(root, mutate=None):
     r = subprocess.run(['javac', '-nowarn', '-d', out] + files, capture_output=True, text=True)
     if r.returncode != 0:
         return None, r.stderr
-    r = subprocess.run(['java', '-cp', out, 'com.yourname.radaraddon.dhground.client.TruthTest'], capture_output=True, text=True)
+    r = subprocess.run(['java', '-cp', out, 'com.yourname.radaraddon.dhground.client.' + test], capture_output=True, text=True)
     return r.returncode, r.stdout
 
 
+SPLIT_MUTATIONS = [
+    ('client/DhGroundMeshSplit.java', 'if (tiles != null) {', 'if (false) {', "a neighbour's own flag not taken for a ring cell (B/E: the shared edge differs)"),
+    ('client/DhGroundMeshSplit.java', 'return SAMPLE;\n\t}', 'return DIAGONAL;\n\t}', 'every place on a diagonal (A: not at its sample)'),
+    ('client/DhGroundMeshSplit.java', 'return split || fan ? SAMPLE : DIAGONAL;', 'return SAMPLE;', "a non-split cell's fan centre at its middle sample (A/C: its v7 surface moved)"),
+    ('client/DhGroundMeshBuild.java', 'int mask = DhGroundMeshSplit.mask(packed), subNew', 'int mask = 0, subNew', 'the edge middles left out of the template (B: a T-vertex)'),
+    ('client/DhGroundMeshBuild.java', 'int subs = subNew | subOld;', 'int subs = subNew & subOld;', 'sub-cells fanned on one side only not fanned while morphing (F)'),
+    ('DhGroundFine.java', 'return split(i, j) || split(i, j - 1);', 'return split(i, j);', 'an edge middle only on its own cell (H: the two sides disagree)'),
+]
+
+
 def main():
-    with tempfile.TemporaryDirectory() as t:
-        code, out = stage(os.path.join(t, 'base'))
-        print(out.strip())
-        if code != 0:
-            print('TRUTH-MUT: the unmutated sources fail')
-            return 1
-    caught = 0
-    for m in MUTATIONS:
+    for test in ('TruthTest', 'SplitTest'):
         with tempfile.TemporaryDirectory() as t:
-            code, out = stage(os.path.join(t, 'm'), m)
+            code, out = stage(os.path.join(t, 'base'), None, test)
+            print(out.strip())
+            if code != 0:
+                print('MUT: the unmutated sources fail (%s)' % test)
+                return 1
+    caught = 0
+    for m in MUTATIONS + [(a, b, c, d) for a, b, c, d in SPLIT_MUTATIONS]:
+        test = 'SplitTest' if m in SPLIT_MUTATIONS else 'TruthTest'
+        with tempfile.TemporaryDirectory() as t:
+            code, out = stage(os.path.join(t, 'm'), m, test)
             ok = code is not None and code != 0
             caught += ok
             fails = [l for l in (out or '').splitlines() if l.startswith('FAIL')]
             print(('caught   ' if ok else 'MISSED   ') + m[3] + ('' if code is not None else ' (did not compile)') + (': ' + fails[0][5:60] if fails else ''))
-    print('TRUTH-MUT %d of %d mutations caught' % (caught, len(MUTATIONS)))
-    return 0 if caught == len(MUTATIONS) else 1
+    total = len(MUTATIONS) + len(SPLIT_MUTATIONS)
+    print('MUT %d of %d mutations caught' % (caught, total))
+    return 0 if caught == total else 1
 
 
 if __name__ == '__main__':
