@@ -292,6 +292,9 @@ public final class DhGroundDiskCache {
 		// (11-25, corner sampling: none, or the corners' heights)
 		out.writeBoolean(t.corners != null);
 		if (t.corners != null) for (short h : t.corners) out.writeShort(h);
+		// (FM2-1b adaptive cells: none, or the fine samples)
+		out.writeBoolean(t.fine != null);
+		if (t.fine != null) DhGroundFine.write(out, t);
 		return bytes.toByteArray();
 	}
 
@@ -317,6 +320,8 @@ public final class DhGroundDiskCache {
 			corners = new short[DhGroundTile.CORNERS * DhGroundTile.CORNERS];
 			for (int i = 0; i < corners.length; i++) corners[i] = in.readShort();
 		}
-		return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, null, corners);
+		DhGroundTile t = new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, null, corners);
+		if (corners != null && in.readBoolean()) t = t.withFine(DhGroundFine.read(in, t));
+		return t;
 	}
 }
