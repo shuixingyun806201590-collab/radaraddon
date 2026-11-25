@@ -377,7 +377,7 @@ public final class ContinentGuideBuilder {
 				double env = smoothstep(0, 0.28, Math.min(t, 1 - t)) * onLand[k];   // ends (and any part near the coast) lower and narrower
 				double bump = 0;
 				for (int q = 0; q < npk; q++) bump = Math.max(bump, pkH[q] * StrictMath.exp(-sq((k - pkAt[q]) / pkSigma)));
-				crH[k] = env * clamp(0.36 + 0.64 * bump + 0.06 * n1[k], 0.2, 1.0);   // peaks and saddles by construction            // peaks and saddles along the crest
+				crH[k] = env * clamp(0.30 + 0.70 * bump + 0.06 * n1[k], 0.2, 1.0);   // peaks and saddles by construction            // peaks and saddles along the crest
 				crW[k] = half * (0.9 + 0.85 * env) * (0.85 + 0.35 * n2[k]);      // width varies along the crest
 			}
 			// spurs (designer 11-25: no straight segments): each a bent polyline whose heading drifts, height and width tapering
