@@ -47,7 +47,7 @@ public class Probe {
   int[] isle=DhGroundSurfaceRule.surface(new int[]{161,159,71,-64}, new int[]{319,160,158,70}, new int[]{A,So,A,So}, 4);
   int[] snowLeaves=DhGroundSurfaceRule.surface(new int[]{159,158,156,148,-64}, new int[]{319,158,157,155,147}, new int[]{A,Sn,Lv,A,So}, 5);
   int[] cave=DhGroundSurfaceRule.surface(new int[]{71,61,41,-64}, new int[]{319,70,60,40}, new int[]{A,So,A,So}, 4);
-  int[] ledge=DhGroundSurfaceRule.surface(new int[]{86,80,77,-64}, new int[]{319,85,79,76}, new int[]{A,So,A,So}, 4);
+  int[] ledge=DhGroundSurfaceRule.surface(new int[]{86,84,77,-64}, new int[]{319,85,83,76}, new int[]{A,So,A,So}, 4);
   String rule=grass[0]+","+tree[0]+"/"+tree[2]+","+snow[0]+"/"+snow[2]+","+lake[0]+"/"+lake[1]+"/"+lake[2]+","+bridge[0]+"/"+bridge[1]+"/"+bridge[2]+","+isle[0]+"/"+isle[2]+","+ledge[0]+"/"+ledge[2]+","+cave[0]+"/"+cave[2]+","+snowLeaves[0]+"/"+snowLeaves[2];
   Random r=new Random(11); Map<Long,DhGroundTile> had=new HashMap<>();
   for(int t=0;t<=3;t++) for(int a=-3;a<=3;a++) for(int b=-3;b<=3;b++){ DhGroundTile x=cornerTile(t,a,b,false); had.put(x.key(),x); }
@@ -485,7 +485,7 @@ MUTATIONS = [
     ("four triangles not through the middle", "if (v <= u && u + v <= 1) return a + (b - a) * (u - v) + (m - a) * 2 * v;", "if (v <= u && u + v <= 1) return a + (b - a) * (u - v) + (m - a) * v;", "DhGroundMeshMath", "CORNERS"),
     ("leaves taken for the ground", "			if (kd == LEAVES || kd == LOG) {", "			if (kd == LOG) {", "DhGroundSurfaceRule", "TRUTH"),
     ("snow on a canopy taken for the ground", "				if (under == LEAVES || under == LOG) continue;", "", "DhGroundSurfaceRule", "TRUTH"),
-    ("a bridge taken for the ground", "if (air < n && kind[air] == AIR && top[air] - bottom[air] + 1 >= OVERHANG_AIR && air + 1 < n) {", "if (false) {", "DhGroundSurfaceRule", "TRUTH"),
+    ("a bridge taken for the ground", "if (air < n && kind[air] == AIR && top[air] - bottom[air] + 1 >= OVERHANG_AIR && air + 1 < n && ", "if (false && ", "DhGroundSurfaceRule", "TRUTH"),
     ("the ground over a cave taken for a bridge", "&& top[k] - bottom[last] + 1 <= OVERHANG_THICK) {", ") {", "DhGroundSurfaceRule", "TRUTH"),
     ("a ledge over a little air taken off the ground", "top[air] - bottom[air] + 1 >= OVERHANG_AIR", "top[air] - bottom[air] + 1 >= 2", "DhGroundSurfaceRule", "TRUTH"),
     ("a corner's ring not laid", "						if (i < -1 || i > n + 1) continue;", "						if (i < 0 || i > n) continue;", "DhGroundTruthApply", "TRUTH"),
@@ -649,7 +649,7 @@ if out is not None:
         "RINGS": "FAR-MESH: rings of 48 cells about the camera (from tier 0, 1, 2) out past 64 km: no tile twice or in another, every place covered once, the finest drawn tier under the camera; at most 300 000 surface vertices (skirts only where a ring ends)",
         "MESHMATH": "FAR-MESH: water at sea level, ground a block over its top, none where there is no ground; noise the same at the same place and continuous",
         "CORNERS": "FAR-MESH v7 corner sampling (11-25): 1e5 random shared tile edges the same bits from both tiles; a coarse tile's corners those of the fine tile at the same place; the surface at a corner its sample, at a four-triangle cell's middle its middle; flat ground never four triangles",
-        "TRUTH": "FM2-1b (11-25): the surface rule (grass, a tree, a snow layer, a lake, a bridge over water, a floating island, a ledge over 3 blocks of air not over the ground); true columns laid into every tile that has them as a corner (ring too) or a cell's middle, at every tier; the shared edges the same bits after; a worse source (L1) not over L0",
+        "TRUTH": "FM2-1b (11-25): the surface rule (grass, a tree, a snow layer, a lake, a bridge over water, a floating island, a 2-block ledge over 7 blocks of air not over the ground); true columns laid into every tile that has them as a corner (ring too) or a cell's middle, at every tier; the shared edges the same bits after; a worse source (L1) not over L0",
         "QUEUE": "FAR-MESH throughput (11-24): asked tiles worked out best first by where the camera is going, in tile sizes; left behind or not asked again for 10 s taken off; the allowance spent when taken; at most 4096, the worst ranked dropped; a tier's reach not shrunk by stand-ins asked near",
         "GROUPS": "DH-B2-P1/P2: a group is made when full or 1 s on, at once when smaller; taken away (and kept away) where chunks are loaded; costs; cells of 1024 blocks across tiers; at most 64 groups (52 headings)",
         "TIERKEY": "DH-B2-P2: keys with a tier there and back (negative too); parent of each child; tile middles and distance to a tile of each tier",
