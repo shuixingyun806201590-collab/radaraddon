@@ -53,13 +53,14 @@ public final class DhGroundMeshAfterPack {
 	private static int uV4Region, uV4Seam, uHorizonPts, uHorizonCount, uRegionalStrength, uV5Reconstruct;
 	private static int uLandField, uV6Land, uV6LandReady, uV6CameraHeight;
 	private static final boolean V6_LAND = !Boolean.getBoolean("radar.farmesh.v4f.noLand");
-	private static boolean landUnavailable, landPictureFresh;
+	private static boolean landUnavailable, landPictureFresh, landFrameEnabled;
+	private static String landFrameState = "not drawn";
 	private static final boolean V5_RECONSTRUCT = !Boolean.getBoolean("radar.farmesh.v4e.noReconstruct");
 	private static final boolean V4_REGION = !Boolean.getBoolean("radar.farmesh.v4d.noRegion");
 	private static final boolean V4_SEAM = !Boolean.getBoolean("radar.farmesh.v4d.noSeam");
 	private static int horizonCount;
 	// Startup-only experimental controls; normal rendering is mode 0.
-	private static final int V4_DEBUG = Math.max(0, Math.min(20, Integer.getInteger("radar.farmesh.v4f.debug", Integer.getInteger("radar.farmesh.v4e.debug", Integer.getInteger("radar.farmesh.v4d.debug", Integer.getInteger("radar.farmesh.v4c.debug", 0))))));
+	private static final int V4_DEBUG = Math.max(0, Math.min(23, Integer.getInteger("radar.farmesh.v4f.debug", Integer.getInteger("radar.farmesh.v4e.debug", Integer.getInteger("radar.farmesh.v4d.debug", Integer.getInteger("radar.farmesh.v4c.debug", 0))))));
 	private static final boolean V4_TRANSPORT = !Boolean.getBoolean("radar.farmesh.v4c.noTransport");
 	private static final boolean V4_GEOMETRY = Boolean.getBoolean("radar.farmesh.v4c.geometryFallback");
 	private static final boolean V4_HYBRID = !Boolean.getBoolean("radar.farmesh.v4c.noHybrid");
@@ -277,6 +278,8 @@ public final class DhGroundMeshAfterPack {
 	 */
 	static boolean begin() {
 		landPictureFresh = false;
+		landFrameEnabled = false;
+		landFrameState = "no current field";
 		if (broken || !sceneFresh) return false;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
 		STATE.save();
@@ -400,6 +403,8 @@ public final class DhGroundMeshAfterPack {
 					GL11.glDeleteTextures(landTex);
 					landTex = 0;
 					landUnavailable = true;
+					landFrameEnabled = false;
+					landFrameState = "MRT fallback";
 					GL20.glUniform1i(uV6Land, 0);
 					GL20.glDrawBuffers(new int[]{GL30.GL_COLOR_ATTACHMENT0, GL30.GL_COLOR_ATTACHMENT1});
 					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH V4f land field unavailable; retaining V4e.1 water field");
@@ -432,7 +437,8 @@ public final class DhGroundMeshAfterPack {
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, edgePackTex);
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + 10);
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, landTex != 0 ? landTex : colourTex);
-		GL20.glUniform1i(uV6LandReady, landTex != 0 ? 1 : 0);
+		GL20.glUniform1i(uV6LandReady, landTex != 0 && landFrameEnabled ? 1 : 0);
+		if (landFrameEnabled) landFrameState = landTex != 0 ? "current field generated" : "no land texture";
 		return true;
 	}
 
@@ -494,7 +500,14 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1i(uV4Seam, V4_SEAM ? 1 : 0);
 			GL20.glUniform1i(uV5Reconstruct, V5_RECONSTRUCT ? 1 : 0);
 			GL20.glUniform1i(uLandField, 10);
-			GL20.glUniform1i(uV6Land, mode == 2 && V6_LAND && !landUnavailable && landPictureFresh && sceneFresh && picW == main.width && picH == main.height && validPlanes(meshNear, meshFar) ? 1 : 0);
+			landFrameEnabled = mode == 2 && V6_LAND && !landUnavailable && landPictureFresh && sceneFresh
+				&& picW == main.width && picH == main.height && sceneW == main.width && sceneH == main.height
+				&& w == main.width && h == main.height && validPlanes(meshNear, meshFar)
+				&& Float.isFinite(KEPT_PROJ.m00()) && Float.isFinite(KEPT_PROJ.m11())
+				&& Math.abs(KEPT_PROJ.m00()) > 1e-5f && Math.abs(KEPT_PROJ.m11()) > 1e-5f;
+			landFrameState = !V6_LAND ? "off" : landUnavailable ? "MRT fallback" :
+				landFrameEnabled ? "waiting for edge pass" : "frame/projection unavailable";
+			GL20.glUniform1i(uV6Land, landFrameEnabled ? 1 : 0);
 			GL20.glUniform1i(uV6LandReady, 0);
 			GL20.glUniform1i(uHorizonCount, horizonCount);
 			GL20.glUniform2fv(uHorizonPts, PTS);
@@ -544,7 +557,13 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1f(uEdgeFar, (-KEPT_PROJ.m22() + KEPT_PROJ.m32() / 96f) * 0.5f + 0.5f);
 			GL20.glUniform1f(uEdgeReach, (float) DhGroundConfig.meshShaderEdgeBlur());
 			GL20.glUniform4f(uPackFog, hazeDensity, hazeExp, hazeHeight, mode == 2 ? hazeMost : 0f);
-			GL20.glUniform1f(uV6CameraHeight, lv == null ? -1f : (float)(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().y - lv.getSeaLevel()));
+			float landCamera = lv == null ? -1f : (float)(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().y - lv.getSeaLevel());
+			GL20.glUniform1f(uV6CameraHeight, Float.isFinite(landCamera) ? landCamera : -1f);
+			if (landFrameEnabled && !(landCamera > 8f && Float.isFinite(landCamera))) {
+				landFrameEnabled = false;
+				landFrameState = "low/invalid camera";
+				GL20.glUniform1i(uV6Land, 0);
+			}
 			GL20.glUniform1f(uRegionalStrength, mode == 2 && fogFresh ? regionalStrength : 0f);
 			GL20.glUniform4f(uTint, (float) DhGroundConfig.meshShaderBrightness() * toneB, (float) DhGroundConfig.meshShaderSaturation() * toneS, (float) DhGroundConfig.meshShaderContrast(), (float) DhGroundConfig.meshShaderWarmth());
 			// EdgeReach=0 is a true off switch for the extra pass.
@@ -606,6 +625,7 @@ public final class DhGroundMeshAfterPack {
 					}
 				}
 				if (edgeField(main)) GL20.glUniform1i(uEdgeReady, 1);
+				else if (landFrameEnabled) landFrameState = "edge field failed";
 			}
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 		} finally {
@@ -683,6 +703,8 @@ public final class DhGroundMeshAfterPack {
 		edgeFbo = edgeTex = edgePackTex = landTex = edgeW = edgeH = 0;
 		landUnavailable = false;
 		landPictureFresh = false;
+		landFrameEnabled = false;
+		landFrameState = "released";
 		edgeBroken = false;
 		if (fbo != 0) GL30.glDeleteFramebuffers(fbo);
 		if (colourTex != 0) GL11.glDeleteTextures(colourTex);
@@ -2002,6 +2024,13 @@ public final class DhGroundMeshAfterPack {
 			        if (kind!=1 || meshWater(p)) return texture(Pic,p).rgb*0.25;
 			        vec3 c=clamp(meshShown(p,elevation(p)),0.0,1.0);
 			        if (V4Debug==17) return c;
+			        if (V4Debug==21) return vec3(landReceiver(p,terrainDepth(p,1)));
+			        if (V4Debug==22) {
+			            float evidence;
+			            float zb=opaqueLandDepth(p,evidence);
+			            return vec3(evidence*landAgreement(p,terrainDepth(p,1),p,zb));
+			        }
+			        if (V4Debug==23) return vec3(V6LandReady!=0?texture(LandField,p).a:0.0);
 			        float confidence;
 			        vec3 result=applyLand(p,c,confidence);
 			        if (V4Debug==18) return vec3(confidence);
@@ -2178,6 +2207,6 @@ public final class DhGroundMeshAfterPack {
 	/** For /radar_farmesh status. */
 	static String status() {
 		return String.format(Locale.ROOT, "; with the shader pack: after its composite (clouds %s, depth %s, %s, light: %s), %d frames, %d depth copies, %d shadow-pass skips, %d releases%s%s",
-				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar +  "], V4f mesh-water tag / " + packWaterWay + " / scene " + sceneWaterWay + " / hybrid " + V4_HYBRID + " / atmosphere " + (V4_TRANSPORT ? "on" : "off") + " / regional " + V4_REGION + " / seam guard " + V4_SEAM + " / full-res seam " + V5_RECONSTRUCT + " / land field " + (V6_LAND ? (landUnavailable ? "unavailable" : (landTex != 0 ? "ready" : "pending")) : "off") + " / geometry AB " + V4_GEOMETRY + " / debug " + V4_DEBUG, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
+				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar +  "], V4f mesh-water tag / " + packWaterWay + " / scene " + sceneWaterWay + " / hybrid " + V4_HYBRID + " / atmosphere " + (V4_TRANSPORT ? "on" : "off") + " / regional " + V4_REGION + " / seam guard " + V4_SEAM + " / full-res seam " + V5_RECONSTRUCT + " / land field " + landFrameState + " / geometry AB " + V4_GEOMETRY + " / debug " + V4_DEBUG, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
 	}
 }
