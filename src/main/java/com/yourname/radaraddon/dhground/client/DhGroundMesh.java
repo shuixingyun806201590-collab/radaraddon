@@ -986,7 +986,7 @@ public final class DhGroundMesh {
 	private static float compNear, compFar, compHazeL, compRain;
 	private static double compDip, compReach, compCurve, compTime;
 	private static final DhGroundGlState COMP_STATE = new DhGroundGlState();
-	private static final org.joml.Vector3f COMP_UP = new org.joml.Vector3f();
+	private static final org.joml.Vector3f COMP_UP = new org.joml.Vector3f(), COMP_EAST = new org.joml.Vector3f();
 
 	/**
 	 * Unified composite, pass G (water false, after vanilla's cutout layer: the ground and the sea bed) or W (after its
@@ -1031,7 +1031,10 @@ public final class DhGroundMesh {
 			DhGroundComposite.bind(!water);
 			// (water owner mask, debug: W's code from the main depth now against G's kept one, before W's prime)
 			if (water) DhGroundComposite.ownerPass(1, sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far);
-			DhGroundComposite.prime(sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), vp.m00(), vp.m11(), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far, compNear, compFar, COMP_UP.x, COMP_UP.y, COMP_UP.z, water);
+			// (loaded yield: at G only; W keeps G's depth, so the mesh's water gives way there too, vanilla's own water being there)
+			float loadedHalf = !water && DhGroundComposite.loadedYield ? mc.options.getEffectiveRenderDistance() * 16f : 0f;
+			COMP_VIEW.transformDirection(COMP_EAST.set(1, 0, 0));
+			DhGroundComposite.prime(sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), vp.m00(), vp.m11(), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far, compNear, compFar, COMP_UP.x, COMP_UP.y, COMP_UP.z, water, COMP_EAST.x, COMP_EAST.y, COMP_EAST.z, loadedHalf);
 			if (!water) DhGroundComposite.ownerPass(0, sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far);
 			if (DhGroundComposite.ownerTexture() != 0) shader.setSampler("FarOwner", DhGroundComposite.ownerTexture());
 			// (the prime's program and textures were bound past the game's caches: those told to bind afresh)
@@ -1794,6 +1797,11 @@ public final class DhGroundMesh {
 					c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH composite bias max(" + DhGroundComposite.biasFloor + ", " + DhGroundComposite.biasRel + " x distance)"), false);
 					return 1;
 				}))))
+				.then(Commands.literal("yield").then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> {
+					DhGroundComposite.loadedYield = com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "on");
+					c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH composite loaded yield " + (DhGroundComposite.loadedYield ? "on (pass G: the mesh gives way to vanilla's ground in the loaded square whatever its height)" : "off (by distance)")), false);
+					return 1;
+				})))
 				.then(Commands.literal("waterclear").then(Commands.argument("blocks", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 16)).executes(c -> {
 					DhGroundComposite.waterClear = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "blocks");
 					c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH composite: the mesh's water kept only " + DhGroundComposite.waterClear + " blocks or more over the scene"), false);
