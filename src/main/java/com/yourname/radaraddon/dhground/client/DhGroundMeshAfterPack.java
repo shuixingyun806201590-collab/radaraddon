@@ -278,7 +278,19 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniformMatrix4fv(uInv, false, MATRIX);
 			GL20.glUniform1f(uDip, (float) dip);
 			GL20.glUniform3f(uSky, sky[0], sky[1], sky[2]);
-			GL20.glUniform4f(uTint, (float) DhGroundConfig.meshShaderBrightness(), (float) DhGroundConfig.meshShaderSaturation(), (float) DhGroundConfig.meshShaderContrast(), (float) DhGroundConfig.meshShaderWarmth());
+			// (0.1.6.9, bench D 11-25, BSL 8.4.02.2 against the pack's own terrain at the border: at noon the mesh matched (0.975 /
+			// 0.974); at dusk its saturation was 0.456 of the pack's, at midnight and in rain its brightness 0.80, in rain its
+			// saturation 1.23. Brought to the pack's by how much of each the frame has: the sunset's glow, the night, the rain)
+			float toneB = 1f, toneS = 1f;
+			net.minecraft.client.multiplayer.ClientLevel lv = Minecraft.getInstance().level;
+			if (lv != null && DhGroundConfig.meshShaderWeatherTone()) {
+				float pt = Minecraft.getInstance().getFrameTime(), rain = lv.getRainLevel(pt);
+				double sunY = Math.cos(2 * Math.PI * lv.getTimeOfDay(pt));
+				float night = (float) Math.max(0, Math.min(1, (-sunY - 0.05) / 0.25)), dusk = Math.max(0f, Math.min(1f, DhGroundMesh.SUNSET_GLOW));
+				toneB = 1f + 0.256f * Math.max(night, rain);
+				toneS = (1f + 1.19f * dusk * (1 - rain)) * (1f - 0.188f * rain);
+			}
+			GL20.glUniform4f(uTint, (float) DhGroundConfig.meshShaderBrightness() * toneB, (float) DhGroundConfig.meshShaderSaturation() * toneS, (float) DhGroundConfig.meshShaderContrast(), (float) DhGroundConfig.meshShaderWarmth());
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 			if (dh > 0 && dhCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, dhCompare);
 		} finally {
