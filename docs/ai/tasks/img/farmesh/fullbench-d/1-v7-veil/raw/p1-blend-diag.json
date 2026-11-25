@@ -1,0 +1,42 @@
+{
+ "T_px": 463706,
+ "eps_p99": 10.0,
+ "V_px": 165,
+ "V_share_of_T": 0.000355828908834477,
+ "any_change_in_T_share": 0.00882455693909503,
+ "H1_changed_by_composite_share": 0.0,
+ "H1_present_before_composite_share": 1.0,
+ "H5_scene_far_share": 0.0,
+ "H5_scene_far_and_mesh_a_share": 0.0,
+ "H5_scene_depth_p50_p99": [
+  0.9996005296707153,
+  0.9997757077217102
+ ],
+ "V_dh_far_share": 0.22424242424242424,
+ "V_mean_rgb_S": [
+  86.6,
+  123.8,
+  141.6
+ ],
+ "V_mean_rgb_R0": [
+  80.0,
+  115.0,
+  130.2
+ ],
+ "V_bbox_xy": [
+  15,
+  296,
+  1242,
+  656
+ ],
+ "V_rows_quartiles_y": [
+  315,
+  425,
+  452,
+  474,
+  616
+ ],
+ "composite_changed_px": 52355,
+ "composite_changed_in_T_px": 0,
+ "scene_vs_wdepth_maxabs_diff": 0.0
+}

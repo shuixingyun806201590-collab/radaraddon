@@ -1,0 +1,15 @@
+main fbo 2 colourTex 6 depthTex 7 size 1280x720 colourTexSize 1280x720 fmt 0x8058 depthTexSize 1280x720 fmt 0x8cad
+camera 3632.50 111.62 -363.50 yaw -90.00 pitch 15.00 time 6000
+w-last state: drawFb 2 readFb 2 colorMask 1111 depthMask false depthTest true blend false irisDepthColorLocked false glError 0x0
+w-last main 1280x720
+l-first state: drawFb 2 readFb 2 colorMask 1111 depthMask false depthTest true blend false irisDepthColorLocked false glError 0x0
+l-first main 1280x720
+l-last state: drawFb 2 readFb 2 colorMask 1111 depthMask false depthTest false blend false irisDepthColorLocked false glError 0x0
+l-last main 1280x720
+mod fbo 183 colourTex 95 (1280x720 fmt 0x8058) sceneCopy 94 (1280x720 fmt 0x8cac) picCopy 96 (1280x720 fmt 0x8058) w 1280 h 720 sceneW 1280 sceneH 720 frames 182 copies 182
+depthWay scene+DH
+irisDhDepth 87 (1280x720 fmt 0x8cac)
+mod-mesh-rgba8.bin 1280x720
+mod-scene-f32.bin 1280x720
+mod-pic-rgba8.bin 1280x720
+iris-dh-f32.bin 1280x720
