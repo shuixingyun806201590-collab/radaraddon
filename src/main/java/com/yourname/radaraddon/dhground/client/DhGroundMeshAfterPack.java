@@ -49,11 +49,15 @@ public final class DhGroundMeshAfterPack {
 	// Experimental low-frequency correction, not a blur of the final scene.
 	private static int edgeFbo, edgeTex, edgePackTex, edgeW, edgeH, uEdgePass, uEdgeField, uEdgePackField, uEdgeReady;
 	private static boolean edgeBroken;
-	private static int uMeshDepth, uDepthPlanes, uMeshPlanes, uProjScale, uDhOpaque, uHasDhOpaque, uV4Debug, uV4Transport, uV4Geometry;
+	private static int uMeshDepth, uDepthPlanes, uMeshPlanes, uProjScale, uDhOpaque, uHasDhOpaque, uV4Debug, uV4Transport, uV4Geometry, uSceneOpaque, uHasSceneOpaque, uV4Hybrid;
 	// Startup-only experimental controls; normal rendering is mode 0.
 	private static final int V4_DEBUG = Math.max(0, Math.min(4, Integer.getInteger("radar.farmesh.v4c.debug", 0)));
 	private static final boolean V4_TRANSPORT = !Boolean.getBoolean("radar.farmesh.v4c.noTransport");
 	private static final boolean V4_GEOMETRY = Boolean.getBoolean("radar.farmesh.v4c.geometryFallback");
+	private static final boolean V4_HYBRID = !Boolean.getBoolean("radar.farmesh.v4c.noHybrid");
+	private static String sceneWaterWay = "unavailable";
+	private static Class<?> sceneTargetsClass;
+	private static java.lang.reflect.Field sceneTargetsField;
 	private static Object packDhCompat;
 	private static String packWaterWay = "geometric fallback (not sampled)";
 	private static float meshNear, meshFar;
@@ -189,6 +193,37 @@ public final class DhGroundMeshAfterPack {
 		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
 			// Optional API; do not break the base compositor if unavailable.
 		}
+		return 0;
+	}
+
+	// Oculus 1.20.1-new IrisRenderingPipeline copies depthtex1 in
+	// beginTranslucents(). Its RenderTargets field is private. Borrow the
+	// texture only for this frame; any incompatible implementation fails closed.
+	private static int sceneOpaqueDepth(RenderTarget main) {
+		if (!sceneFresh || sceneW != main.width || sceneH != main.height) return 0;
+		try {
+			Object pm = Class.forName("net.irisshaders.iris.Iris").getMethod("getPipelineManager").invoke(null);
+			Object pipeline = pm.getClass().getMethod("getPipelineNullable").invoke(pm);
+			if (pipeline == null) return 0;
+			Class<?> cls = pipeline.getClass();
+			if (sceneTargetsClass != cls) {
+				sceneTargetsClass = cls;
+				sceneTargetsField = null;
+				try {
+					java.lang.reflect.Field field = cls.getDeclaredField("renderTargets");
+					if (field.trySetAccessible()) sceneTargetsField = field;
+				} catch (ReflectiveOperationException | RuntimeException ignored) { }
+			}
+			if (sceneTargetsField == null) return 0;
+			Object targets = sceneTargetsField.get(pipeline);
+			if (targets == null) return 0;
+			Object full = targets.getClass().getMethod("getDepthTexture").invoke(targets);
+			if (!(full instanceof Integer fullId) || fullId != main.getDepthTextureId()) return 0;
+			Object depth = targets.getClass().getMethod("getDepthTextureNoTranslucents").invoke(targets);
+			if (depth == null) return 0;
+			Object value = depth.getClass().getMethod("getTextureId").invoke(depth);
+			if (value instanceof Integer id && id > 0 && id != fullId && id != sceneCopy && GL11.glIsTexture(id)) return id;
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) { }
 		return 0;
 	}
 
@@ -380,6 +415,8 @@ public final class DhGroundMeshAfterPack {
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
 		int dh = 0, dhCompare = GL11.GL_NONE, oldEdgeBinding = -1, oldPackEdgeBinding = -1, oldDepthBinding = -1;
 		int opaque = 0, opaqueCompare = GL11.GL_NONE, oldOpaqueBinding = -1;
+		int sceneOpaque = 0, sceneOpaqueCompare = GL11.GL_NONE, oldSceneOpaqueBinding = -1;
+		sceneWaterWay = "unavailable";
 		packWaterWay = "geometric fallback (not sampled)";
 		try {
 			if (!ready()) return;
@@ -426,6 +463,9 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1i(uV4Debug, mode == 2 ? V4_DEBUG : 0);
 			GL20.glUniform1i(uV4Transport, V4_TRANSPORT ? 1 : 0);
 			GL20.glUniform1i(uV4Geometry, V4_GEOMETRY ? 1 : 0);
+			GL20.glUniform1i(uV4Hybrid, V4_HYBRID ? 1 : 0);
+			GL20.glUniform1i(uSceneOpaque, 9);
+			GL20.glUniform1i(uHasSceneOpaque, 0);
 			float mn = KEPT_PROJ.m32() / (KEPT_PROJ.m22() - 1f);
 			float mf = KEPT_PROJ.m32() / (KEPT_PROJ.m22() + 1f);
 			// dhDepth() resolved the projection of the actual sampled pack texture.
@@ -481,6 +521,9 @@ public final class DhGroundMeshAfterPack {
 			GL13.glActiveTexture(GL13.GL_TEXTURE0 + 8);
 			oldOpaqueBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopy);
+			GL13.glActiveTexture(GL13.GL_TEXTURE0 + 9);
+			oldSceneOpaqueBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopy);
 			if (mode == 2 && hazeMost > 0f && DhGroundConfig.meshShaderEdgeBlur() > 0.0) {
 				int candidate = dhOpaqueDepth(dh);
 				if (candidate > 0) {
@@ -502,10 +545,37 @@ public final class DhGroundMeshAfterPack {
 						packWaterWay = "geometric fallback (DH depth size mismatch)";
 					}
 				}
+				if (V4_HYBRID || V4_DEBUG == 2) {
+					int sceneCandidate = sceneOpaqueDepth(main);
+					if (sceneCandidate > 0 && sceneCandidate != dh && sceneCandidate != opaque) {
+						GL13.glActiveTexture(GL13.GL_TEXTURE0 + 9);
+						GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCandidate);
+						int sw = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
+						int sh = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
+						if (sw == main.width && sh == main.height && sw > 0 && sh > 0) {
+							sceneOpaque = sceneCandidate;
+							sceneOpaqueCompare = GL11.glGetTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE);
+							if (sceneOpaqueCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
+							GL20.glUniform1i(uHasSceneOpaque, 1);
+							sceneWaterWay = "depthtex1 candidate";
+						} else {
+							GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopy);
+							sceneWaterWay = "size mismatch";
+						}
+					}
+				}
 				if (edgeField(main)) GL20.glUniform1i(uEdgeReady, 1);
 			}
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 		} finally {
+			if (oldSceneOpaqueBinding >= 0) {
+				GL13.glActiveTexture(GL13.GL_TEXTURE0 + 9);
+				if (sceneOpaque > 0 && sceneOpaqueCompare != GL11.GL_NONE) {
+					GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneOpaque);
+					GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, sceneOpaqueCompare);
+				}
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldSceneOpaqueBinding);
+			}
 			if (oldOpaqueBinding >= 0) {
 				GL13.glActiveTexture(GL13.GL_TEXTURE0 + 8);
 				if (opaque > 0 && opaqueCompare != GL11.GL_NONE) {
@@ -961,6 +1031,7 @@ public final class DhGroundMeshAfterPack {
 			uniform sampler2D EdgeField; uniform sampler2D EdgePackField; uniform sampler2D MeshDepth;
 			uniform sampler2D DhOpaque; uniform int HasDhOpaque;
 			uniform int V4Debug; uniform int V4Transport; uniform int V4Geometry;
+			uniform sampler2D SceneOpaque; uniform int HasSceneOpaque; uniform int V4Hybrid;
 			uniform vec4 DepthPlanes; uniform vec2 MeshPlanes; uniform vec2 ProjScale;
 			uniform int HasDh; uniform int Primed; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint; uniform vec4 PackFog; uniform float EdgeFar; uniform float EdgeReach;
 			uniform int EdgePass; uniform int EdgeReady;
@@ -1057,22 +1128,39 @@ public final class DhGroundMeshAfterPack {
 			    float tolerance = clamp(z * 0.003, 4.0, 18.0);
 			    return 1.0 - smoothstep(tolerance, tolerance * 2.0, h);
 			}
-			// A DH-only pixel has no vanilla scene depth. Both DH depths use the
-			// same projection and dimensions, validated on the Java side.
-			// An opaque sample, invalid/reversed depth or sub-precision delta
-			// cannot serve as a water reference when the pair is available.
-			bool packWaterCandidate(vec2 p) {
-			    if (HasDhOpaque == 0 || texture(Scene, p).r < 0.99999) return true;
-			    ivec2 sz = textureSize(Dh, 0);
-			    ivec2 at = clamp(ivec2(p * vec2(sz)), ivec2(0), sz - ivec2(1));
-			    float front = texelFetch(Dh, at, 0).r;
-			    float back = texelFetch(DhOpaque, at, 0).r;
+			// Depth differences are translucent-surface evidence, never a true
+			// material ID. Scene uses depthtex1; DH uses its own opaque snapshot.
+			bool dualWaterCandidate(vec2 p) {
+			    float front = texture(Scene, p).r;
+			    float back;
+			    vec2 planes;
+			    if (front < 0.99999) {
+			        if (HasSceneOpaque == 0) return false;
+			        ivec2 sz = textureSize(Scene, 0);
+			        ivec2 at = clamp(ivec2(p * vec2(sz)), ivec2(0), sz - ivec2(1));
+			        front = texelFetch(Scene, at, 0).r;
+			        back = texelFetch(SceneOpaque, at, 0).r;
+			        planes = DepthPlanes.xy;
+			    } else {
+			        if (HasDhOpaque == 0 || HasDh == 0) return false;
+			        ivec2 sz = textureSize(Dh, 0);
+			        ivec2 at = clamp(ivec2(p * vec2(sz)), ivec2(0), sz - ivec2(1));
+			        front = texelFetch(Dh, at, 0).r;
+			        back = texelFetch(DhOpaque, at, 0).r;
+			        planes = DepthPlanes.zw;
+			    }
 			    if (!(front >= 0.0 && front < 0.99999 && back <= 1.0 && back - front > 0.0000002)) return false;
-			    float z = axialDepth(front, DepthPlanes.zw);
+			    float z = axialDepth(front, planes);
 			    if (z <= 0.0 || seaConfidence(p, z) <= 0.0) return false;
 			    if (back == 1.0) return true;
-			    float zb = axialDepth(back, DepthPlanes.zw);
+			    float zb = axialDepth(back, planes);
 			    return zb > z + max(0.5, z * 0.001);
+			}
+			bool packWaterCandidate(vec2 p) {
+			    // Keep V4b's one-way reference fallback on scene-owned pixels.
+			    // The reverse correction below NEVER uses this weaker fallback.
+			    if (texture(Scene, p).r < 0.99999 || HasDhOpaque == 0) return true;
+			    return dualWaterCandidate(p);
 			}
 			// Apply the same filter to anchor, ring search, refinement and mean.
 			int waterPairOwner(vec2 p) {
@@ -1103,6 +1191,31 @@ public final class DhGroundMeshAfterPack {
 			    }
 			    float tolerance = clamp(z * 0.002, 2.0, 12.0);
 			    return 1.0 - smoothstep(tolerance, tolerance * 3.0, relief);
+			}
+			// Full-resolution pack-write guard. Require a strong dual-depth
+			// candidate at the receiver and coherent same-source water neighbours.
+			// A nearby pack land/foliage sample vetoes the write, not just its weight.
+			float packWriteConfidence(vec2 p) {
+			    if (V4Hybrid == 0 || owner(p) != 2 || !dualWaterCandidate(p)) return 0.0;
+			    float z = terrainDepth(p, 2);
+			    float sea = seaConfidence(p, z);
+			    if (sea < 0.85) return 0.0;
+			    float h = surfaceHeight(p, z);
+			    bool scene = texture(Scene, p).r < 0.99999;
+			    vec2 px = 2.0 / vec2(textureSize(Scene, 0));
+			    int support = 0;
+			    for (int k = 0; k < 4; k++) {
+			        vec2 dir = k == 0 ? vec2(1,0) : k == 1 ? vec2(-1,0) : k == 2 ? vec2(0,1) : vec2(0,-1);
+			        vec2 at = p + dir * px;
+			        int kind = owner(at);
+			        if (kind != 2) continue;
+			        if ((texture(Scene, at).r < 0.99999) != scene || !dualWaterCandidate(at)) return 0.0;
+			        float zd = terrainDepth(at, 2);
+			        if (zd <= 0.0 || seaConfidence(at, zd) < 0.85 || abs(surfaceHeight(at, zd) - h) > clamp(z * 0.001, 1.5, 6.0)) return 0.0;
+			        support++;
+			    }
+			    if (support < 2) return 0.0;
+			    return sea * smoothSurface(p, 2, z);
 			}
 			vec3 sourceColour(vec2 p, int kind) {
 			    return clamp(kind == 1 ? meshShown(p, elevation(p)) : texture(Pic, p).rgb, 0.0, 1.0);
@@ -1171,8 +1284,8 @@ public final class DhGroundMeshAfterPack {
 			    }
 			    return fallback;
 			}
-			// V4c: directional one-way matching with a shared effective atmosphere.
-			// Reuses both quarter-size MRT targets and writes neither pack colour nor depth.
+			// V4c hybrid: directional asymmetric matching with a shared effective atmosphere.
+			// Reuses both quarter-size MRT targets; no depth writes.
 			void buildEdge(vec2 p) {
 			    o = vec4(0.0); oPack = vec4(0.0);
 			    int here = waterPairOwner(p);
@@ -1196,6 +1309,14 @@ public final class DhGroundMeshAfterPack {
 			        if (best <= 1.0) break;
 			    }
 			    if (best > 1.0) return;
+			    // The ray may leave one owner and cross sky/land before the hit.
+			    // Refuse a discontinuous crossing rather than mixing distant islands.
+			    bool crossed = false;
+			    for (int k = 1; k <= 5; k++) {
+			        int along = owner(mix(p, hit, float(k) / 6.0));
+			        if (along == 0 || (crossed && along == here)) return;
+			        if (along == wanted) crossed = true;
+			    }
 			    vec2 dir = normalize((hit - p) * size);
 			    vec2 boundary = mix(p, hit, boundaryT);
 			    vec2 meshIn = here == 1 ? -dir : dir;
@@ -1221,54 +1342,78 @@ public final class DhGroundMeshAfterPack {
 			    // Fade transport out exactly at the seam: the observed reference is
 			    // authoritative there, even when the fitted atmosphere is imperfect.
 			    b = mix(b, transportReference(b, pm, pb, zm, zb), smoothstep(0.04, 0.45, best));
+			    // Asymmetric shared target: the pack contributes at most 30%
+			    // of the adjustment, only within a narrow, verified water strip.
+			    // Encode the share in the ratio of the two existing MRT alphas.
+			    float seamPixels = best * EdgeReach * size.y;
+			    float share = 0.0;
+			    if (V4Hybrid != 0 && seamPixels < 14.0)
+			        share = 0.30 * packWriteConfidence(pb) * (1.0 - smoothstep(2.0, 14.0, seamPixels));
+			    float packAlpha = weight * (1.0 + share);
 			    o = vec4(m * weight, weight);
-			    oPack = vec4(b * weight, weight);
+			    oPack = vec4(b * packAlpha, packAlpha);
 			}
 			// Explicit four-tap reconstruction. Reject unrelated local mesh tones
 			// before combining corrections; do not amplify sparse field coverage.
-			void sampleEdge(vec2 p, vec3 original, out vec3 mm, out vec3 bb, out float w) {
+			void sampleEdge(vec2 p, vec3 original, int kind, out vec3 mm, out vec3 bb, out float w, out float share) {
 			    ivec2 sz = textureSize(EdgeField, 0);
 			    vec2 q = p * vec2(sz) - 0.5;
 			    ivec2 base = ivec2(floor(q));
 			    vec2 f = fract(q);
-			    mm = vec3(0.0); bb = vec3(0.0); w = 0.0;
+			    mm = vec3(0.0); bb = vec3(0.0); w = 0.0; share = 0.0;
 			    for (int k = 0; k < 4; k++) {
 			        ivec2 off = ivec2(k % 2, k / 2);
 			        ivec2 at = clamp(base + off, ivec2(0), sz - ivec2(1));
 			        float bilinear = (off.x == 0 ? 1.0-f.x : f.x) * (off.y == 0 ? 1.0-f.y : f.y);
 			        vec4 m = texelFetch(EdgeField, at, 0), b = texelFetch(EdgePackField, at, 0);
-			        float a = min(m.a, b.a);
-			        if (a <= 0.00001 || bilinear <= 0.0) continue;
+			        float a = m.a;
+			        if (a <= 0.00001 || b.a <= 0.00001 || bilinear <= 0.0) continue;
 			        vec3 mc = m.rgb / m.a, bc = b.rgb / b.a;
-			        float similar = mix(0.25, 1.0, 1.0 - smoothstep(0.10, 0.40, length(mc - original)));
+			        float similar = mix(0.25, 1.0, 1.0 - smoothstep(0.10, 0.40, length((kind == 1 ? mc : bc) - original)));
 			        float kWeight = bilinear * a * similar;
 			        mm += mc * kWeight; bb += bc * kWeight; w += kWeight;
+			        share += clamp(b.a / m.a - 1.0, 0.0, 0.30) * kWeight;
 			    }
-			    if (w > 0.00001) { mm /= w; bb /= w; }
+			    if (w > 0.00001) { mm /= w; bb /= w; share /= w; }
 			}
-			vec3 harmonizeWater(vec2 p, vec3 original) {
-			    vec3 mm, bb; float w;
-			    sampleEdge(p, original, mm, bb, w);
+			vec3 harmonizeWater(vec2 p, vec3 original, int kind) {
+			    vec3 mm, bb; float w, share;
+			    sampleEdge(p, original, kind, mm, bb, w, share);
 			    if (w <= 0.00001) return original;
-			    vec3 delta = clamp(bb - mm, vec3(-0.35), vec3(0.35));
-			    // Keep most local detail, but do not ADD to an existing overshoot.
-			    // Limit correction channel-wise to the interval from original to target
-			    // (original is always allowed, preserving a genuine specular glint).
+			    vec3 target = mix(bb, mm, share);
+			    if (kind == 2) {
+			        if (share <= 0.00001) return original;
+			        float guard = packWriteConfidence(p);
+			        if (guard <= 0.0) return original;
+			        // Only the water receiver is changed; preserve its residual,
+			        // with a hard cap of 0.06 (about 15/255) in display RGB.
+			        vec3 delta = clamp(w * guard * (target - bb), vec3(-0.06), vec3(0.06));
+			        return clamp(clamp(original + delta, min(original, target), max(original, target)), 0.0, 1.0);
+			    }
+			    vec3 delta = clamp(target - mm, vec3(-0.35), vec3(0.35));
 			    vec3 corrected = original + w * delta;
-			    return clamp(clamp(corrected, min(original, bb), max(original, bb)), 0.0, 1.0);
+			    // Recover V3.2's gentle shared-tone convergence only on the mesh.
+			    // The receiver's original/target interval prevents added overshoot.
+			    float damping = V4Hybrid == 0 ? 0.0 : 0.20 * smoothstep(0.65, 0.98, w);
+			    corrected = mix(corrected, target, damping);
+			    return clamp(clamp(corrected, min(original, target), max(original, target)), 0.0, 1.0);
 			}
-			// Debug views are intentionally opt-in and may replace pack pixels.
-			// Normal rendering below retains the strict owner discard.
+			// Debug modes may overwrite pack pixels, but only when explicitly enabled.
 			vec3 diagnostic(vec2 p) {
 			    int kind = owner(p);
 			    if (V4Debug == 1) return kind == 0 ? vec3(0.06) : (kind == 1 ? (meshWater(p) ? vec3(0.1,0.6,1.0) : vec3(0.6,0.4,0.1)) : vec3(0.7,0.25,0.7));
-			    if (V4Debug == 2) return kind != 2 ? vec3(0.06) : (texture(Scene,p).r < 0.99999 || HasDhOpaque == 0 ? vec3(0.8,0.6,0.1) : (packWaterCandidate(p) ? vec3(0.1,0.9,0.3) : vec3(0.8,0.1,0.1)));
-			    if (kind != 1 || !meshWater(p) || EdgeReady == 0) return vec3(0.06);
-			    vec3 c = clamp(meshShown(p, elevation(p)), 0.0, 1.0);
-			    vec3 mm, bb; float w;
-			    sampleEdge(p, c, mm, bb, w);
-			    if (V4Debug == 3) return vec3(w);
-			    return min(abs(harmonizeWater(p, c) - c) * 4.0, vec3(1.0));
+			    if (V4Debug == 2) {
+			        if (kind != 2) return vec3(0.06);
+			        bool available = texture(Scene,p).r < 0.99999 ? HasSceneOpaque != 0 : HasDhOpaque != 0;
+			        if (!available) return vec3(0.8,0.6,0.1);
+			        return dualWaterCandidate(p) ? vec3(0.1,0.9,0.3) : vec3(0.8,0.1,0.1);
+			    }
+			    if (kind == 0 || (kind == 1 && !meshWater(p)) || EdgeReady == 0) return vec3(0.06);
+			    vec3 c = kind == 1 ? clamp(meshShown(p, elevation(p)), 0.0, 1.0) : texture(Pic,p).rgb;
+			    vec3 mm, bb; float w, share;
+			    sampleEdge(p, c, kind, mm, bb, w, share);
+			    if (V4Debug == 3) return kind == 1 ? vec3(w) : vec3(w * share * packWriteConfidence(p), 0.0, 0.0);
+			    return min(abs(harmonizeWater(p, c, kind) - c) * 4.0, vec3(1.0));
 			}
 			void main() {
 			    if (EdgePass != 0) {
@@ -1277,13 +1422,21 @@ public final class DhGroundMeshAfterPack {
 			    }
 			    oPack = vec4(0.0);
 			    if (V4Debug != 0) { o = vec4(diagnostic(uv), 1.0); return; }
-			    // The pack's existing colour/depth is authoritative. No overwrite of
-			    // owner 0 or 2, even at a seam; protection is structural, not a threshold.
-			    if (owner(uv) != 1) discard;
+			    // Sky and near geometry are never written in normal mode.
+			    int kind = owner(uv);
+			    if (kind == 0) discard;
+			    if (kind == 2) {
+			        if (V4Hybrid == 0 || Clouds != 2 || EdgeReady == 0) discard;
+			        vec3 pic = texture(Pic, uv).rgb;
+			        vec3 corrected = harmonizeWater(uv, pic, 2);
+			        if (all(equal(corrected, pic))) discard;
+			        o = vec4(corrected, 1.0);
+			        return;
+			    }
 			    float elev = elevation(uv);
 			    if (Clouds == 1 && elev > -Dip) discard;
 			    vec3 c = clamp(meshShown(uv, elev), 0.0, 1.0);
-			    if (Clouds == 2 && EdgeReady == 1 && meshWater(uv)) c = harmonizeWater(uv, c);
+			    if (Clouds == 2 && EdgeReady == 1 && meshWater(uv)) c = harmonizeWater(uv, c, 1);
 			    o = vec4(c, 1.0);
 			}
 			""";
@@ -1327,6 +1480,9 @@ public final class DhGroundMeshAfterPack {
 			uV4Debug = GL20.glGetUniformLocation(p, "V4Debug");
 			uV4Transport = GL20.glGetUniformLocation(p, "V4Transport");
 			uV4Geometry = GL20.glGetUniformLocation(p, "V4Geometry");
+			uV4Hybrid = GL20.glGetUniformLocation(p, "V4Hybrid");
+			uSceneOpaque = GL20.glGetUniformLocation(p, "SceneOpaque");
+			uHasSceneOpaque = GL20.glGetUniformLocation(p, "HasSceneOpaque");
 			uDepthPlanes = GL20.glGetUniformLocation(p, "DepthPlanes");
 			uMeshPlanes = GL20.glGetUniformLocation(p, "MeshPlanes");
 			uProjScale = GL20.glGetUniformLocation(p, "ProjScale");
@@ -1353,6 +1509,6 @@ public final class DhGroundMeshAfterPack {
 	/** For /radar_farmesh status. */
 	static String status() {
 		return String.format(Locale.ROOT, "; with the shader pack: after its composite (clouds %s, depth %s, %s, light: %s), %d frames, %d depth copies, %d shadow-pass skips, %d releases%s%s",
-				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar +  "], V4c mesh-water tag / " + packWaterWay + " / directional one-way / atmosphere " + (V4_TRANSPORT ? "on" : "off") + " / geometry AB " + V4_GEOMETRY + " / debug " + V4_DEBUG, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
+				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar +  "], V4c mesh-water tag / " + packWaterWay + " / scene " + sceneWaterWay + " / hybrid " + V4_HYBRID + " / atmosphere " + (V4_TRANSPORT ? "on" : "off") + " / geometry AB " + V4_GEOMETRY + " / debug " + V4_DEBUG, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
 	}
 }
