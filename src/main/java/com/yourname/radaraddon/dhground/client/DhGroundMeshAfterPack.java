@@ -954,6 +954,22 @@ public final class DhGroundMeshAfterPack {
 			        if (dm <= 1.0 && db <= 1.0) break;
 			    }
 			    if (dm > 1.0 || db > 1.0) return;
+			    // Refine the first hit along its ray; using just the four ring radii
+			    // would produce another visible series of discrete correction bands.
+			    // Keep a confirmed same-owner endpoint; protected/sky pixels do
+			    // not count as hits. This is bounded, not a global exact SDF.
+			    if (here == 1 || here == 2) {
+			        vec2 hit = here == 1 ? pb : pm;
+			        int wanted = here == 1 ? 2 : 1;
+			        float lo = 0.0, hi = 1.0;
+			        for (int k = 0; k < 5; k++) {
+			            float t = (lo + hi) * 0.5;
+			            if (owner(mix(p, hit, t)) == wanted) hi = t;
+			            else lo = t;
+			        }
+			        if (here == 1) { pb = mix(p, hit, hi); db *= hi; }
+			        else { pm = mix(p, hit, hi); dm *= hi; }
+			    }
 			    float distanceToPair = max(dm, db);
 			    float fade = 1.0 - smoothstep(0.08, 1.0, distanceToPair);
 			    float compatibility = depthGuide(terrainDepth(pm, 1), terrainDepth(pb, 2));
@@ -972,8 +988,12 @@ public final class DhGroundMeshAfterPack {
 			    vec4 m = texture(EdgeField, p), b = texture(EdgePackField, p);
 			    float w = min(m.a, b.a);
 			    if (w <= 0.00001) return original;
-			    vec3 own = (kind == 1 ? m.rgb : b.rgb) / max(w, 0.00001);
-			    vec3 common = (m.rgb + b.rgb) / max(2.0 * w, 0.00001);
+			    // Normalize each field by its own interpolated alpha, rather than
+			    // magnifying its mean if floating-point rounding differs.
+			    vec3 mm = m.rgb / max(m.a, 0.00001);
+			    vec3 bb = b.rgb / max(b.a, 0.00001);
+			    vec3 own = kind == 1 ? mm : bb;
+			    vec3 common = (mm + bb) * 0.5;
 			    vec3 corrected = original + w * (common - own);
 			    float residualDamping = 0.25 * smoothstep(0.85, 1.0, w);
 			    return clamp(mix(corrected, common, residualDamping), 0.0, 1.0);
