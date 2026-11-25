@@ -1,0 +1,2331 @@
+{
+  "resolution": [
+    1280,
+    720
+  ],
+  "label_counts": {
+    "0": 0,
+    "1": 52762,
+    "2": 224756,
+    "3": 5287,
+    "4": 193743,
+    "5": 425817,
+    "6": 19235
+  },
+  "conflicting_pack_candidates": 509,
+  "owner_B_mismatch_pixels": null,
+  "warnings": [
+    "Frozen aligned lossless captures required; dimensions/ownership alone do not prove alignment.",
+    "Pack material labels are candidates, not ground truth. Missing labels yield no seam score.",
+    "Excess gradient rejects local linear ramps, not all natural nonlinear shading; inspect images.",
+    "Multiscale band distances are screen-axis pixels; outer slope needs twice the radius of continuous ownership. Empty support is not a pass.",
+    "AB changes are not causally attributed; compare noLand vs default with identical settings."
+  ],
+  "regions": {
+    "full": {
+      "water_seam": {
+        "all_candidate_axis_crossings": 1334,
+        "supported_crossings": 1303,
+        "coverage": 0.9768,
+        "raw_A": {
+          "n": 1303,
+          "median": 0.5774,
+          "p90": 1.4142,
+          "p95": 1.8257,
+          "max": 4.5461
+        },
+        "raw_B": {
+          "n": 1303,
+          "median": 0.5774,
+          "p90": 1.4142,
+          "p95": 2.3805,
+          "max": 7.4386
+        },
+        "excess_A": {
+          "n": 1303,
+          "median": 0.6292,
+          "p90": 1.2059,
+          "p95": 1.4208,
+          "max": 4.7302
+        },
+        "excess_B": {
+          "n": 1303,
+          "median": 0.736,
+          "p90": 1.6137,
+          "p95": 2.6984,
+          "max": 10.3491
+        },
+        "paired_excess_B_minus_A": {
+          "n": 1303,
+          "median": 0.0851,
+          "p90": 0.9299,
+          "p95": 1.9531,
+          "max": 9.6517
+        },
+        "fraction_improved": 0.109
+      },
+      "land_seam": {
+        "all_candidate_axis_crossings": 0,
+        "supported_crossings": 0,
+        "coverage": null,
+        "raw_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "raw_B": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "excess_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "excess_B": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "paired_excess_B_minus_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "fraction_improved": null
+      },
+      "water_multiscale": {
+        "4": {
+          "axis_crossings": 1334,
+          "band_supported": 1262,
+          "detrended_supported": 1211,
+          "band_coverage": 0.946,
+          "detrended_coverage": 0.9078,
+          "band_A": {
+            "n": 1262,
+            "median": 2.1213,
+            "p90": 3.9221,
+            "p95": 5.2333,
+            "max": 10.3963
+          },
+          "band_B": {
+            "n": 1262,
+            "median": 1.6833,
+            "p90": 2.9011,
+            "p95": 3.3912,
+            "max": 8.4113
+          },
+          "band_B_minus_A": {
+            "n": 1262,
+            "median": -0.2355,
+            "p90": 0.6612,
+            "p95": 0.891,
+            "max": 8.3166
+          },
+          "detrended_A": {
+            "n": 1211,
+            "median": 1.0358,
+            "p90": 4.5489,
+            "p95": 7.1956,
+            "max": 18.0793
+          },
+          "detrended_B": {
+            "n": 1211,
+            "median": 1.5495,
+            "p90": 4.0013,
+            "p95": 4.7184,
+            "max": 12.3197
+          },
+          "detrended_B_minus_A": {
+            "n": 1211,
+            "median": 0.3355,
+            "p90": 3.1188,
+            "p95": 3.8453,
+            "max": 10.8046
+          }
+        },
+        "16": {
+          "axis_crossings": 1334,
+          "band_supported": 1043,
+          "detrended_supported": 226,
+          "band_coverage": 0.7819,
+          "detrended_coverage": 0.1694,
+          "band_A": {
+            "n": 1043,
+            "median": 6.4425,
+            "p90": 10.2659,
+            "p95": 10.5574,
+            "max": 12.6068
+          },
+          "band_B": {
+            "n": 1043,
+            "median": 5.7545,
+            "p90": 7.4381,
+            "p95": 8.0975,
+            "max": 12.2818
+          },
+          "band_B_minus_A": {
+            "n": 1043,
+            "median": -1.2652,
+            "p90": 1.4645,
+            "p95": 1.757,
+            "max": 5.3156
+          },
+          "detrended_A": {
+            "n": 226,
+            "median": 4.0746,
+            "p90": 6.3155,
+            "p95": 6.8273,
+            "max": 15.3186
+          },
+          "detrended_B": {
+            "n": 226,
+            "median": 4.0783,
+            "p90": 4.618,
+            "p95": 4.8785,
+            "max": 9.2195
+          },
+          "detrended_B_minus_A": {
+            "n": 226,
+            "median": -0.378,
+            "p90": 0.9021,
+            "p95": 1.1769,
+            "max": 6.7244
+          }
+        },
+        "48": {
+          "axis_crossings": 1334,
+          "band_supported": 44,
+          "detrended_supported": 43,
+          "band_coverage": 0.033,
+          "detrended_coverage": 0.0322,
+          "band_A": {
+            "n": 44,
+            "median": 3.723,
+            "p90": 8.2144,
+            "p95": 9.3941,
+            "max": 10.5378
+          },
+          "band_B": {
+            "n": 44,
+            "median": 5.3565,
+            "p90": 7.1124,
+            "p95": 7.296,
+            "max": 8.0254
+          },
+          "band_B_minus_A": {
+            "n": 44,
+            "median": 0.186,
+            "p90": 3.9885,
+            "p95": 4.3306,
+            "max": 6.0119
+          },
+          "detrended_A": {
+            "n": 43,
+            "median": 3.6823,
+            "p90": 7.8551,
+            "p95": 10.4028,
+            "max": 14.4543
+          },
+          "detrended_B": {
+            "n": 43,
+            "median": 3.6213,
+            "p90": 6.9879,
+            "p95": 7.4839,
+            "max": 12.0032
+          },
+          "detrended_B_minus_A": {
+            "n": 43,
+            "median": -0.1587,
+            "p90": 4.2391,
+            "p95": 5.0153,
+            "max": 6.5914
+          }
+        }
+      },
+      "land_multiscale": {
+        "4": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        },
+        "16": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        },
+        "48": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        }
+      },
+      "AB_max_channel_change": {
+        "mesh_water": {
+          "n": 52762,
+          "median": 4.0,
+          "p90": 12.0,
+          "p95": 15.0,
+          "max": 18.0,
+          "fraction_gt_0": 0.984364,
+          "fraction_gt_1": 0.836378,
+          "fraction_gt_3": 0.588056,
+          "fraction_gt_8": 0.199234
+        },
+        "pack_water_candidate": {
+          "n": 224756,
+          "median": 1.0,
+          "p90": 4.0,
+          "p95": 7.0,
+          "max": 50.0,
+          "fraction_gt_0": 0.890922,
+          "fraction_gt_1": 0.418743,
+          "fraction_gt_3": 0.124046,
+          "fraction_gt_8": 0.041556
+        },
+        "mesh_land": {
+          "n": 5287,
+          "median": 0.0,
+          "p90": 0.0,
+          "p95": 1.0,
+          "max": 2.0,
+          "fraction_gt_0": 0.096463,
+          "fraction_gt_1": 0.000189,
+          "fraction_gt_3": 0.0,
+          "fraction_gt_8": 0.0
+        },
+        "pack_land_candidate": {
+          "n": 193743,
+          "median": 0.0,
+          "p90": 1.0,
+          "p95": 2.0,
+          "max": 35.0,
+          "fraction_gt_0": 0.430534,
+          "fraction_gt_1": 0.068348,
+          "fraction_gt_3": 0.003701,
+          "fraction_gt_8": 0.001187
+        },
+        "protected_sky_near": {
+          "n": 425817,
+          "median": 17.0,
+          "p90": 58.0,
+          "p95": 64.0,
+          "max": 81.0,
+          "fraction_gt_0": 0.914548,
+          "fraction_gt_1": 0.843595,
+          "fraction_gt_3": 0.788402,
+          "fraction_gt_8": 0.699206
+        },
+        "other_pack": {
+          "n": 19235,
+          "median": 1.0,
+          "p90": 2.0,
+          "p95": 2.0,
+          "max": 37.0,
+          "fraction_gt_0": 0.54562,
+          "fraction_gt_1": 0.133715,
+          "fraction_gt_3": 0.025162,
+          "fraction_gt_8": 0.012529
+        },
+        "all_pack": {
+          "n": 437734,
+          "median": 1.0,
+          "p90": 3.0,
+          "p95": 4.0,
+          "max": 50.0,
+          "fraction_gt_0": 0.671979,
+          "fraction_gt_1": 0.251132,
+          "fraction_gt_3": 0.066435,
+          "fraction_gt_8": 0.022413
+        }
+      }
+    },
+    "left_mesa": {
+      "water_seam": {
+        "all_candidate_axis_crossings": 47,
+        "supported_crossings": 20,
+        "coverage": 0.4255,
+        "raw_A": {
+          "n": 20,
+          "median": 0.8165,
+          "p90": 1.291,
+          "p95": 1.2972,
+          "max": 1.4142
+        },
+        "raw_B": {
+          "n": 20,
+          "median": 0.8165,
+          "p90": 1.1807,
+          "p95": 1.4142,
+          "max": 1.4142
+        },
+        "excess_A": {
+          "n": 20,
+          "median": 0.808,
+          "p90": 1.3422,
+          "p95": 1.6998,
+          "max": 2.4875
+        },
+        "excess_B": {
+          "n": 20,
+          "median": 0.677,
+          "p90": 1.4778,
+          "p95": 1.7263,
+          "max": 3.0173
+        },
+        "paired_excess_B_minus_A": {
+          "n": 20,
+          "median": 0.0,
+          "p90": 0.5358,
+          "p95": 0.6113,
+          "max": 1.0247
+        },
+        "fraction_improved": 0.15
+      },
+      "land_seam": {
+        "all_candidate_axis_crossings": 0,
+        "supported_crossings": 0,
+        "coverage": null,
+        "raw_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "raw_B": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "excess_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "excess_B": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "paired_excess_B_minus_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "fraction_improved": null
+      },
+      "water_multiscale": {
+        "4": {
+          "axis_crossings": 47,
+          "band_supported": 9,
+          "detrended_supported": 5,
+          "band_coverage": 0.1915,
+          "detrended_coverage": 0.1064,
+          "band_A": {
+            "n": 9,
+            "median": 0.8165,
+            "p90": 3.3516,
+            "p95": 3.3714,
+            "max": 3.3912
+          },
+          "band_B": {
+            "n": 9,
+            "median": 0.6455,
+            "p90": 3.2395,
+            "p95": 3.3153,
+            "max": 3.3912
+          },
+          "band_B_minus_A": {
+            "n": 9,
+            "median": 0.0,
+            "p90": 0.2369,
+            "p95": 0.288,
+            "max": 0.3392
+          },
+          "detrended_A": {
+            "n": 5,
+            "median": 0.7217,
+            "p90": 0.7885,
+            "p95": 0.8025,
+            "max": 0.8165
+          },
+          "detrended_B": {
+            "n": 5,
+            "median": 0.869,
+            "p90": 0.9846,
+            "p95": 1.0,
+            "max": 1.0155
+          },
+          "detrended_B_minus_A": {
+            "n": 5,
+            "median": 0.2195,
+            "p90": 0.3932,
+            "p95": 0.4263,
+            "max": 0.4595
+          }
+        },
+        "16": {
+          "axis_crossings": 47,
+          "band_supported": 4,
+          "detrended_supported": 2,
+          "band_coverage": 0.0851,
+          "detrended_coverage": 0.0426,
+          "band_A": {
+            "n": 4,
+            "median": 0.3328,
+            "p90": 2.4149,
+            "p95": 2.8536,
+            "max": 3.2922
+          },
+          "band_B": {
+            "n": 4,
+            "median": 0.3944,
+            "p90": 0.8442,
+            "p95": 0.935,
+            "max": 1.0257
+          },
+          "band_B_minus_A": {
+            "n": 4,
+            "median": -0.0203,
+            "p90": 0.2231,
+            "p95": 0.2445,
+            "max": 0.2659
+          },
+          "detrended_A": {
+            "n": 2,
+            "median": 3.8268,
+            "p90": 6.0589,
+            "p95": 6.3379,
+            "max": 6.6169
+          },
+          "detrended_B": {
+            "n": 2,
+            "median": 1.0279,
+            "p90": 1.6037,
+            "p95": 1.6756,
+            "max": 1.7476
+          },
+          "detrended_B_minus_A": {
+            "n": 2,
+            "median": -2.7989,
+            "p90": -1.1425,
+            "p95": -0.9355,
+            "max": -0.7285
+          }
+        },
+        "48": {
+          "axis_crossings": 47,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": 0.0,
+          "detrended_coverage": 0.0,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        }
+      },
+      "land_multiscale": {
+        "4": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        },
+        "16": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        },
+        "48": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        }
+      },
+      "AB_max_channel_change": {
+        "mesh_water": {
+          "n": 131,
+          "median": 1.0,
+          "p90": 2.0,
+          "p95": 2.0,
+          "max": 2.0,
+          "fraction_gt_0": 1.0,
+          "fraction_gt_1": 0.442748,
+          "fraction_gt_3": 0.0,
+          "fraction_gt_8": 0.0
+        },
+        "pack_water_candidate": {
+          "n": 1079,
+          "median": 1.0,
+          "p90": 4.0,
+          "p95": 17.0,
+          "max": 21.0,
+          "fraction_gt_0": 0.905468,
+          "fraction_gt_1": 0.415199,
+          "fraction_gt_3": 0.109361,
+          "fraction_gt_8": 0.058387
+        },
+        "mesh_land": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null,
+          "fraction_gt_0": null,
+          "fraction_gt_1": null,
+          "fraction_gt_3": null,
+          "fraction_gt_8": null
+        },
+        "pack_land_candidate": {
+          "n": 4495,
+          "median": 0.0,
+          "p90": 1.0,
+          "p95": 2.0,
+          "max": 23.0,
+          "fraction_gt_0": 0.416018,
+          "fraction_gt_1": 0.060734,
+          "fraction_gt_3": 0.019355,
+          "fraction_gt_8": 0.013126
+        },
+        "protected_sky_near": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null,
+          "fraction_gt_0": null,
+          "fraction_gt_1": null,
+          "fraction_gt_3": null,
+          "fraction_gt_8": null
+        },
+        "other_pack": {
+          "n": 295,
+          "median": 1.0,
+          "p90": 12.6,
+          "p95": 19.0,
+          "max": 33.0,
+          "fraction_gt_0": 0.684746,
+          "fraction_gt_1": 0.345763,
+          "fraction_gt_3": 0.149153,
+          "fraction_gt_8": 0.105085
+        },
+        "all_pack": {
+          "n": 5869,
+          "median": 1.0,
+          "p90": 2.0,
+          "p95": 3.0,
+          "max": 33.0,
+          "fraction_gt_0": 0.519509,
+          "fraction_gt_1": 0.140228,
+          "fraction_gt_3": 0.042426,
+          "fraction_gt_8": 0.026069
+        }
+      }
+    },
+    "right_trees_islet": {
+      "water_seam": {
+        "all_candidate_axis_crossings": 0,
+        "supported_crossings": 0,
+        "coverage": null,
+        "raw_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "raw_B": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "excess_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "excess_B": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "paired_excess_B_minus_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "fraction_improved": null
+      },
+      "land_seam": {
+        "all_candidate_axis_crossings": 0,
+        "supported_crossings": 0,
+        "coverage": null,
+        "raw_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "raw_B": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "excess_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "excess_B": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "paired_excess_B_minus_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "fraction_improved": null
+      },
+      "water_multiscale": {
+        "4": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        },
+        "16": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        },
+        "48": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        }
+      },
+      "land_multiscale": {
+        "4": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        },
+        "16": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        },
+        "48": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        }
+      },
+      "AB_max_channel_change": {
+        "mesh_water": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null,
+          "fraction_gt_0": null,
+          "fraction_gt_1": null,
+          "fraction_gt_3": null,
+          "fraction_gt_8": null
+        },
+        "pack_water_candidate": {
+          "n": 2109,
+          "median": 1.0,
+          "p90": 24.0,
+          "p95": 26.0,
+          "max": 31.0,
+          "fraction_gt_0": 0.890469,
+          "fraction_gt_1": 0.49834,
+          "fraction_gt_3": 0.207207,
+          "fraction_gt_8": 0.156472
+        },
+        "mesh_land": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null,
+          "fraction_gt_0": null,
+          "fraction_gt_1": null,
+          "fraction_gt_3": null,
+          "fraction_gt_8": null
+        },
+        "pack_land_candidate": {
+          "n": 5597,
+          "median": 1.0,
+          "p90": 1.0,
+          "p95": 1.0,
+          "max": 11.0,
+          "fraction_gt_0": 0.513847,
+          "fraction_gt_1": 0.040021,
+          "fraction_gt_3": 0.001072,
+          "fraction_gt_8": 0.000179
+        },
+        "protected_sky_near": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null,
+          "fraction_gt_0": null,
+          "fraction_gt_1": null,
+          "fraction_gt_3": null,
+          "fraction_gt_8": null
+        },
+        "other_pack": {
+          "n": 794,
+          "median": 1.0,
+          "p90": 2.0,
+          "p95": 3.0,
+          "max": 30.0,
+          "fraction_gt_0": 0.584383,
+          "fraction_gt_1": 0.202771,
+          "fraction_gt_3": 0.041562,
+          "fraction_gt_8": 0.012594
+        },
+        "all_pack": {
+          "n": 8500,
+          "median": 1.0,
+          "p90": 2.0,
+          "p95": 4.0,
+          "max": 31.0,
+          "fraction_gt_0": 0.613882,
+          "fraction_gt_1": 0.168941,
+          "fraction_gt_3": 0.056,
+          "fraction_gt_8": 0.040118
+        }
+      }
+    },
+    "mid_seam": {
+      "water_seam": {
+        "all_candidate_axis_crossings": 396,
+        "supported_crossings": 396,
+        "coverage": 1.0,
+        "raw_A": {
+          "n": 396,
+          "median": 0.5774,
+          "p90": 1.1547,
+          "p95": 1.4142,
+          "max": 4.5461
+        },
+        "raw_B": {
+          "n": 396,
+          "median": 0.8165,
+          "p90": 2.5812,
+          "p95": 2.8284,
+          "max": 7.4386
+        },
+        "excess_A": {
+          "n": 396,
+          "median": 0.6124,
+          "p90": 1.0557,
+          "p95": 1.3385,
+          "max": 4.7302
+        },
+        "excess_B": {
+          "n": 396,
+          "median": 0.866,
+          "p90": 3.315,
+          "p95": 3.586,
+          "max": 10.3491
+        },
+        "paired_excess_B_minus_A": {
+          "n": 396,
+          "median": 0.3087,
+          "p90": 2.4412,
+          "p95": 2.9938,
+          "max": 9.6517
+        },
+        "fraction_improved": 0.0808
+      },
+      "land_seam": {
+        "all_candidate_axis_crossings": 0,
+        "supported_crossings": 0,
+        "coverage": null,
+        "raw_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "raw_B": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "excess_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "excess_B": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "paired_excess_B_minus_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "fraction_improved": null
+      },
+      "water_multiscale": {
+        "4": {
+          "axis_crossings": 396,
+          "band_supported": 395,
+          "detrended_supported": 395,
+          "band_coverage": 0.9975,
+          "detrended_coverage": 0.9975,
+          "band_A": {
+            "n": 395,
+            "median": 1.8484,
+            "p90": 3.1517,
+            "p95": 4.0617,
+            "max": 7.4498
+          },
+          "band_B": {
+            "n": 395,
+            "median": 1.7078,
+            "p90": 2.4152,
+            "p95": 2.5868,
+            "max": 5.7591
+          },
+          "band_B_minus_A": {
+            "n": 395,
+            "median": -0.2428,
+            "p90": 0.6372,
+            "p95": 0.8054,
+            "max": 4.3448
+          },
+          "detrended_A": {
+            "n": 395,
+            "median": 0.9843,
+            "p90": 3.2844,
+            "p95": 4.7888,
+            "max": 13.5852
+          },
+          "detrended_B": {
+            "n": 395,
+            "median": 1.2416,
+            "p90": 3.3067,
+            "p95": 4.0838,
+            "max": 9.4742
+          },
+          "detrended_B_minus_A": {
+            "n": 395,
+            "median": 0.217,
+            "p90": 2.1587,
+            "p95": 3.0233,
+            "max": 8.8747
+          }
+        },
+        "16": {
+          "axis_crossings": 396,
+          "band_supported": 393,
+          "detrended_supported": 0,
+          "band_coverage": 0.9924,
+          "detrended_coverage": 0.0,
+          "band_A": {
+            "n": 393,
+            "median": 4.1546,
+            "p90": 9.1783,
+            "p95": 9.5416,
+            "max": 10.2026
+          },
+          "band_B": {
+            "n": 393,
+            "median": 5.3293,
+            "p90": 6.7446,
+            "p95": 7.4303,
+            "max": 8.3492
+          },
+          "band_B_minus_A": {
+            "n": 393,
+            "median": 0.4194,
+            "p90": 1.7756,
+            "p95": 2.0747,
+            "max": 3.5465
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        },
+        "48": {
+          "axis_crossings": 396,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": 0.0,
+          "detrended_coverage": 0.0,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        }
+      },
+      "land_multiscale": {
+        "4": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        },
+        "16": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        },
+        "48": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        }
+      },
+      "AB_max_channel_change": {
+        "mesh_water": {
+          "n": 7117,
+          "median": 3.0,
+          "p90": 7.0,
+          "p95": 9.0,
+          "max": 17.0,
+          "fraction_gt_0": 0.991007,
+          "fraction_gt_1": 0.891527,
+          "fraction_gt_3": 0.44204,
+          "fraction_gt_8": 0.063369
+        },
+        "pack_water_candidate": {
+          "n": 20403,
+          "median": 2.0,
+          "p90": 6.0,
+          "p95": 8.0,
+          "max": 29.0,
+          "fraction_gt_0": 0.919277,
+          "fraction_gt_1": 0.630888,
+          "fraction_gt_3": 0.281233,
+          "fraction_gt_8": 0.047297
+        },
+        "mesh_land": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null,
+          "fraction_gt_0": null,
+          "fraction_gt_1": null,
+          "fraction_gt_3": null,
+          "fraction_gt_8": null
+        },
+        "pack_land_candidate": {
+          "n": 1577,
+          "median": 1.0,
+          "p90": 1.0,
+          "p95": 1.0,
+          "max": 3.0,
+          "fraction_gt_0": 0.52695,
+          "fraction_gt_1": 0.03551,
+          "fraction_gt_3": 0.0,
+          "fraction_gt_8": 0.0
+        },
+        "protected_sky_near": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null,
+          "fraction_gt_0": null,
+          "fraction_gt_1": null,
+          "fraction_gt_3": null,
+          "fraction_gt_8": null
+        },
+        "other_pack": {
+          "n": 153,
+          "median": 1.0,
+          "p90": 3.0,
+          "p95": 4.0,
+          "max": 7.0,
+          "fraction_gt_0": 0.686275,
+          "fraction_gt_1": 0.352941,
+          "fraction_gt_3": 0.078431,
+          "fraction_gt_8": 0.0
+        },
+        "all_pack": {
+          "n": 22133,
+          "median": 2.0,
+          "p90": 5.0,
+          "p95": 8.0,
+          "max": 29.0,
+          "fraction_gt_0": 0.889712,
+          "fraction_gt_1": 0.586545,
+          "fraction_gt_3": 0.259793,
+          "fraction_gt_8": 0.0436
+        }
+      }
+    },
+    "right_seam": {
+      "water_seam": {
+        "all_candidate_axis_crossings": 359,
+        "supported_crossings": 346,
+        "coverage": 0.9638,
+        "raw_A": {
+          "n": 346,
+          "median": 0.8165,
+          "p90": 1.7321,
+          "p95": 2.0817,
+          "max": 2.4495
+        },
+        "raw_B": {
+          "n": 346,
+          "median": 0.5774,
+          "p90": 1.291,
+          "p95": 1.8926,
+          "max": 2.6458
+        },
+        "excess_A": {
+          "n": 346,
+          "median": 0.677,
+          "p90": 1.295,
+          "p95": 1.427,
+          "max": 2.5495
+        },
+        "excess_B": {
+          "n": 346,
+          "median": 0.6535,
+          "p90": 1.0704,
+          "p95": 1.303,
+          "max": 2.7914
+        },
+        "paired_excess_B_minus_A": {
+          "n": 346,
+          "median": -0.0597,
+          "p90": 0.586,
+          "p95": 0.7178,
+          "max": 2.1962
+        },
+        "fraction_improved": 0.1532
+      },
+      "land_seam": {
+        "all_candidate_axis_crossings": 0,
+        "supported_crossings": 0,
+        "coverage": null,
+        "raw_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "raw_B": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "excess_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "excess_B": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "paired_excess_B_minus_A": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null
+        },
+        "fraction_improved": null
+      },
+      "water_multiscale": {
+        "4": {
+          "axis_crossings": 359,
+          "band_supported": 313,
+          "detrended_supported": 312,
+          "band_coverage": 0.8719,
+          "detrended_coverage": 0.8691,
+          "band_A": {
+            "n": 313,
+            "median": 1.8484,
+            "p90": 5.3177,
+            "p95": 7.077,
+            "max": 9.815
+          },
+          "band_B": {
+            "n": 313,
+            "median": 1.472,
+            "p90": 2.6358,
+            "p95": 3.2404,
+            "max": 4.1433
+          },
+          "band_B_minus_A": {
+            "n": 313,
+            "median": -0.3673,
+            "p90": 0.576,
+            "p95": 0.912,
+            "max": 2.095
+          },
+          "detrended_A": {
+            "n": 312,
+            "median": 1.9005,
+            "p90": 6.1909,
+            "p95": 8.3619,
+            "max": 14.8131
+          },
+          "detrended_B": {
+            "n": 312,
+            "median": 1.8243,
+            "p90": 3.1865,
+            "p95": 3.6839,
+            "max": 6.1939
+          },
+          "detrended_B_minus_A": {
+            "n": 312,
+            "median": -0.0345,
+            "p90": 1.9281,
+            "p95": 2.6167,
+            "max": 5.6121
+          }
+        },
+        "16": {
+          "axis_crossings": 359,
+          "band_supported": 246,
+          "detrended_supported": 14,
+          "band_coverage": 0.6852,
+          "detrended_coverage": 0.039,
+          "band_A": {
+            "n": 246,
+            "median": 7.1016,
+            "p90": 9.657,
+            "p95": 10.3264,
+            "max": 11.7238
+          },
+          "band_B": {
+            "n": 246,
+            "median": 5.8845,
+            "p90": 7.193,
+            "p95": 7.7377,
+            "max": 8.722
+          },
+          "band_B_minus_A": {
+            "n": 246,
+            "median": -1.3389,
+            "p90": 0.6958,
+            "p95": 0.9811,
+            "max": 3.5904
+          },
+          "detrended_A": {
+            "n": 14,
+            "median": 3.3228,
+            "p90": 7.1742,
+            "p95": 7.7698,
+            "max": 8.5814
+          },
+          "detrended_B": {
+            "n": 14,
+            "median": 1.2798,
+            "p90": 2.5149,
+            "p95": 3.1258,
+            "max": 3.5223
+          },
+          "detrended_B_minus_A": {
+            "n": 14,
+            "median": -2.0651,
+            "p90": 0.5592,
+            "p95": 1.1648,
+            "max": 2.2149
+          }
+        },
+        "48": {
+          "axis_crossings": 359,
+          "band_supported": 12,
+          "detrended_supported": 6,
+          "band_coverage": 0.0334,
+          "detrended_coverage": 0.0167,
+          "band_A": {
+            "n": 12,
+            "median": 3.8664,
+            "p90": 7.5975,
+            "p95": 8.3573,
+            "max": 9.1664
+          },
+          "band_B": {
+            "n": 12,
+            "median": 6.068,
+            "p90": 7.3038,
+            "p95": 7.5956,
+            "max": 7.9333
+          },
+          "band_B_minus_A": {
+            "n": 12,
+            "median": 1.8335,
+            "p90": 4.3328,
+            "p95": 4.3896,
+            "max": 4.4539
+          },
+          "detrended_A": {
+            "n": 6,
+            "median": 9.4629,
+            "p90": 12.6895,
+            "p95": 13.5719,
+            "max": 14.4543
+          },
+          "detrended_B": {
+            "n": 6,
+            "median": 3.0549,
+            "p90": 3.8697,
+            "p95": 3.9938,
+            "max": 4.118
+          },
+          "detrended_B_minus_A": {
+            "n": 6,
+            "median": -6.4719,
+            "p90": -2.4215,
+            "p95": -1.4594,
+            "max": -0.4973
+          }
+        }
+      },
+      "land_multiscale": {
+        "4": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        },
+        "16": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        },
+        "48": {
+          "axis_crossings": 0,
+          "band_supported": 0,
+          "detrended_supported": 0,
+          "band_coverage": null,
+          "detrended_coverage": null,
+          "band_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "band_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          },
+          "detrended_B_minus_A": {
+            "n": 0,
+            "median": null,
+            "p90": null,
+            "p95": null,
+            "max": null
+          }
+        }
+      },
+      "AB_max_channel_change": {
+        "mesh_water": {
+          "n": 7281,
+          "median": 7.0,
+          "p90": 15.0,
+          "p95": 16.0,
+          "max": 18.0,
+          "fraction_gt_0": 0.993545,
+          "fraction_gt_1": 0.922813,
+          "fraction_gt_3": 0.747974,
+          "fraction_gt_8": 0.323857
+        },
+        "pack_water_candidate": {
+          "n": 13172,
+          "median": 3.0,
+          "p90": 15.0,
+          "p95": 18.0,
+          "max": 28.0,
+          "fraction_gt_0": 0.948148,
+          "fraction_gt_1": 0.693972,
+          "fraction_gt_3": 0.398876,
+          "fraction_gt_8": 0.235651
+        },
+        "mesh_land": {
+          "n": 180,
+          "median": 0.0,
+          "p90": 1.0,
+          "p95": 1.0,
+          "max": 1.0,
+          "fraction_gt_0": 0.105556,
+          "fraction_gt_1": 0.0,
+          "fraction_gt_3": 0.0,
+          "fraction_gt_8": 0.0
+        },
+        "pack_land_candidate": {
+          "n": 8876,
+          "median": 1.0,
+          "p90": 1.0,
+          "p95": 1.0,
+          "max": 11.0,
+          "fraction_gt_0": 0.517463,
+          "fraction_gt_1": 0.042587,
+          "fraction_gt_3": 0.008224,
+          "fraction_gt_8": 0.001239
+        },
+        "protected_sky_near": {
+          "n": 0,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "max": null,
+          "fraction_gt_0": null,
+          "fraction_gt_1": null,
+          "fraction_gt_3": null,
+          "fraction_gt_8": null
+        },
+        "other_pack": {
+          "n": 1091,
+          "median": 1.0,
+          "p90": 3.0,
+          "p95": 6.0,
+          "max": 21.0,
+          "fraction_gt_0": 0.63428,
+          "fraction_gt_1": 0.234647,
+          "fraction_gt_3": 0.081577,
+          "fraction_gt_8": 0.031164
+        },
+        "all_pack": {
+          "n": 23139,
+          "median": 1.0,
+          "p90": 13.0,
+          "p95": 16.0,
+          "max": 28.0,
+          "fraction_gt_0": 0.76814,
+          "fraction_gt_1": 0.422447,
+          "fraction_gt_3": 0.234064,
+          "fraction_gt_8": 0.136091
+        }
+      }
+    }
+  }
+}
