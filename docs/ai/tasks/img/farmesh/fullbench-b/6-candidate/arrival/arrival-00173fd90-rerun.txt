@@ -1,0 +1,6 @@
+tag 00173fd90-rerun jar bae52ac92efada9b start->join 155 s
+15 s after tp: wanted 1215: come 36, on screen (live) 24
+42 s after tp: wanted 1215: come 518, on screen (live) 385
+68 s after tp: wanted 1215: come 1175, on screen (live) 987
+95 s after tp: wanted 1215: come 1215, on screen (live) 1215
+ALL LIVE 95 s after tp

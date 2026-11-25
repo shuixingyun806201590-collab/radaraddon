@@ -22,3 +22,12 @@ jar `feat/farmesh-unified-composite@e6a7ae359`，reobfJar+sealCores 成功，0 �
 ## 回退逐条（`composite yield true`，`fallbacks-yield/`）
 - 两机位 × none→off→fabulous→fbo→depth→shader→failed→none2：每条 status 明示原因 + `[forced …]`，**midframe failures 全程 0**；status 含 `loaded yield on`。
 - 首末两次 none（`none-montage.png`）画面一致：海山完整；WATER-0 带处为网格海床补位（平、与真水同亮）；旧路径（off）同处为透出的网格水带 + 海草剪影。侧墙机位无墙。
+
+## 动态 a/b（`composite yield true`，参考组，`dynamic-yield/`；脚本 `tools/ai/fullbench-b/dynamic.sh`）
+- a1 tp 跳跃 30 次 × 50 m（约一帧一跳，llvmpipe 下≈33 m/s 等效，**不等价于连续飞行**），owner 叠层 + waterdiag 6 开：30 跳全部落地（`a1/chat.txt`），黑像素（max<12）每帧 0，owner 洋红每帧中位 1 px（最大 306）。
+- a2 到新地点 12000,-6000 后固定机位每 3 s 截一张共 20 张：黑像素 0；"变化后又恢复"的闪烁像素每帧 0–5 个。
+- b 下界往返 ×3、开关网格 ×5：status `releases` 0 → 3（往返后）→ 8（开关后），与操作次数一一对应；全程 composite midframe failures 0；本次日志 OpenGL debug message 0 条（options glDebugVerbosity:1）。到达各阶段 wanted=come=live（1119/1179/1215/1215）。
+- **未覆盖**：进出世界（退出到标题再进）与窗口缩放，本脚本没做。
+
+## 到齐顺序效应复核
+- 00173fd90 在流程最后补跑一次：tp 后 95 s 全部 live（首次 121 s）⇒ 顺序/缓存效应约 26 s；锁定版 b6a0f6dad 15 s、e6a7ae359 14 s，改善远大于该效应。

@@ -21,6 +21,7 @@
 | 73f7cd450 | 150 s | 68 s |
 | 786a14bbb | 146 s | **41 s** |
 
+- 补跑：00173fd90 最后一次 95 s（首次 121 s），b6a0f6dad 15 s，e6a7ae359 14 s。
 - **注意顺序效应**：四次按表中顺序串行跑，时间随运行顺序单调下降；DH 数据库与区块文件、OS 页缓存越往后越热，可能混入差异。待锁定版跑完后补跑一次 00173fd90 检验。采样粒度约 27 s。
 - 各版 status 全文 `arrival/status-*.txt`（00173fd90/f85da94a9/73f7cd450 无 put cost / come rate / flushes / arrival 段；786a14bbb 有 arrival 段：`0 coloured waiting … 0 frames by the render tick (no drawing stage reached)`）。
 
