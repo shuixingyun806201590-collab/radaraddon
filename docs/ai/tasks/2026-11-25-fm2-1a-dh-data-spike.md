@@ -78,3 +78,4 @@
 - 证据：编译通过；模块离线 `tools/ai/farmesh/modbench/L1Test.java.txt` 11 项全过（含 §7.6 沙嘴、平票、中位）；运行待验。
 - 下一步（等 dhprobe 三处数字 + AIRC 放行）：DhGroundDhTerrain 出段→surface→Column→`DhGroundTruthApply.apply`→换入 HAVE、标脏、dh 属性 geomorph、颜色 8 步淡入、积压进 status。
 - 已知边界（服务端 §3e，d4cb2ece3）：1–2 格厚、下有 ≥8 格空气的天然洞顶按悬空处理（L0 对 FULL 不一致 0.4%），L1 同规则同表现，不调参。
+- L1 接入接口（客户端网格构建会话 feat/farmesh-client-adaptive@28dd6b82c 定）：`DhGroundMeshTruth.offer(int world, DhGroundTruthApply.Column c)`，world = `level.dimension().location().hashCode()`，from=L1，任意线程可调，队列满（32768）返回 false 自己计数；仅 meshTruthHeights 开时消费，逐点 L0>L1>L2。本卡只负责投列（DhGroundDhTerrain→DhGroundL1→offer），等台架 C dhprobe 数字与 AIRC 放行。
