@@ -54,3 +54,10 @@
 - 朝落日 U' 对 F（`pixdiff-Uc-vs-F.md`）：h578 west p5 0.976 / 暗>2% 5.6%；westd10 0.973 / 6.6%；h200 west 0.973 / 6.2%；westd10 0.965 / 7.5% ⇒ **不过（4/4）**，与 U 同一位置（霾带左右两侧）。
 - U' 对 U（`pixdiff-Uc-vs-U.md`）：h578 west 最大通道差 8、h200 west 35（差在网格地平线附近），比值中位/p5 均 1.000。
 - 白带比值（`ratio-F-U-Uc.md`）：U' 与 U 全 24 张逐项相同到小数点后三位 ⇒ 第 2 节结论同样适用于 U'。
+
+## 第三批：A = feat/farmesh-after-freeze@6031e333b（meshComposite=false）
+- 到齐：两档 holes 0（`arrival-A.txt`）。
+- 朝落日 A 对 F（`pixdiff-A-vs-F.md`）：h578 west p5 0.975 / 暗>2% 5.7%；westd10 0.973 / 6.8%；h200 west 0.973 / 6.6%；westd10 0.969 / 8.0% ⇒ **不过（4/4）**；最大通道差 12–39（U 为 87–103）。
+- 白带比值（`ratio-all.md`）：A 与 U、U' 全 24 张逐项相同。
+- U 对 A（`pixdiff-U-vs-A.md`）见文件。
+- **读数含义（不是根因结论）**：霾带两侧变暗在 after-freeze（6031e333b）就已存在，统一深度合成（U/U'）没有再加重它；U 与 A 的差只在网格地平线一带的几何（最大通道差大）。V8 的退步要在 777191339 → 6031e333b 之间的天空/霾带改动里找。
