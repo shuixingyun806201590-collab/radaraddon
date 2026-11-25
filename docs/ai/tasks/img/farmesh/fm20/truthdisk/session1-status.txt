@@ -1,0 +1,4 @@
+true heights: columns read 6605 (0 as chunks went), changed 3795, sent 3795, on disk 0 columns read, 72 regions in memory, 0 files read, 2 written, 0 stale; adaptive cells off
+true heights: columns read 9359 (0 as chunks went), changed 3795, sent 3795, on disk 0 columns read, 72 regions in memory, 0 files read, 2 written, 0 stale; adaptive cells off
+true heights: columns read 13893 (376 as chunks went), changed 4235, sent 4235, on disk 0 columns read, 144 regions in memory, 0 files read, 12 written, 0 stale; adaptive cells off
+Overall: Mean tick time: 8.040 ms. Mean TPS: 20.000

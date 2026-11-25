@@ -1,0 +1,13 @@
+true heights: columns read 145 (0 as chunks went), changed 138, sent 138, on disk 364 columns read, 64 regions in memory, 7 files read, 3 written, 0 stale; adaptive cells off
+true heights: columns read 4742 (2287 as chunks went), changed 1013, sent 1013, on disk 693 columns read, 120 regions in memory, 9 files read, 30 written, 0 stale; adaptive cells off
+true heights: columns read 5536 (2379 as chunks went), changed 1613, sent 1613, on disk 1514 columns read, 151 regions in memory, 9 files read, 33 written, 0 stale; adaptive cells off
+true heights: columns read 5692 (2433 as chunks went), changed 1613, sent 1613, on disk 1514 columns read, 151 regions in memory, 9 files read, 33 written, 0 stale; adaptive cells off
+true heights: columns read 5766 (2462 as chunks went), changed 1658, sent 1658, on disk 1514 columns read, 157 regions in memory, 9 files read, 34 written, 0 stale; adaptive cells off
+true heights: columns read 15858 (2490 as chunks went), changed 4586, sent 4586, on disk 1514 columns read, 157 regions in memory, 9 files read, 42 written, 0 stale; adaptive cells off
+Overall: Mean tick time: 12.174 ms. Mean TPS: 20.000
+4003 reads answered without waiting, 1 fast
+Overall: Mean tick time: 15.145 ms. Mean TPS: 20.000
+7210 reads answered without waiting, 1 fast
+Overall: Mean tick time: 13.364 ms. Mean TPS: 20.000
+11395 reads answered without waiting, 1 fast
+true heights: columns read 27556 (6310 as chunks went), changed 4816, sent 4816, on disk 1514 columns read, 157 regions in memory, 9 files read, 49 written, 0 stale; adaptive cells off

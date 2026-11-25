@@ -1,0 +1,24 @@
+total 92
+drwxr-xr-x 2 root root 4096 Nov 25 06:20 .
+drwxr-xr-x 3 root root 4096 Nov 25 05:50 ..
+-rw-r--r-- 1 root root  985 Nov 25 06:03 t.-1.-1.bin
+-rw-r--r-- 1 root root 2098 Nov 25 06:03 t.-1.-2.bin
+-rw-r--r-- 1 root root  445 Nov 25 06:16 t.0.-2.bin
+-rw-r--r-- 1 root root 1471 Nov 25 06:16 t.0.-3.bin
+-rw-r--r-- 1 root root  460 Nov 25 06:16 t.1.-2.bin
+-rw-r--r-- 1 root root 1705 Nov 25 06:17 t.1.-3.bin
+-rw-r--r-- 1 root root  138 Nov 25 06:19 t.2.-1.bin
+-rw-r--r-- 1 root root  524 Nov 25 06:19 t.2.-2.bin
+-rw-r--r-- 1 root root  143 Nov 25 06:03 t.3.-1.bin
+-rw-r--r-- 1 root root  491 Nov 25 06:05 t.3.-2.bin
+-rw-r--r-- 1 root root  141 Nov 25 06:00 t.4.-1.bin
+-rw-r--r-- 1 root root  484 Nov 25 06:19 t.4.-2.bin
+-rw-r--r-- 1 root root  147 Nov 25 06:19 t.5.-1.bin
+-rw-r--r-- 1 root root  499 Nov 25 06:20 t.5.-2.bin
+-rw-r--r-- 1 root root  145 Nov 25 06:03 t.6.-1.bin
+-rw-r--r-- 1 root root  535 Nov 25 06:04 t.6.-2.bin
+-rw-r--r-- 1 root root  191 Nov 25 06:13 t.6.-3.bin
+-rw-r--r-- 1 root root  139 Nov 25 06:04 t.7.-1.bin
+-rw-r--r-- 1 root root  651 Nov 25 06:04 t.7.-2.bin
+-rw-r--r-- 1 root root  117 Nov 25 06:04 t.8.-1.bin
+-rw-r--r-- 1 root root  368 Nov 25 06:18 t.8.-2.bin
