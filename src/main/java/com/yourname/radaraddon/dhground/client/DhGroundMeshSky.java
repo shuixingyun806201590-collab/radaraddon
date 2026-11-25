@@ -65,6 +65,7 @@ final class DhGroundMeshSky {
 	 * haze colour at its foot going clear at its top: no hard line between the ground's end and the sky. Blended, no depth.
 	 */
 	static void hazeBand(Matrix4f pose, Matrix4f projection, double dip, float[] haze, float[] away, float sunX, double radius) {
+		if(DhGroundSkyGpu.haze(pose,projection,dip,haze,away,sunX,radius)) return;
 		// (r14t, bench: drawn without depth it lay over a near hill taller than the camera, a white stripe across it; now at
 		// `radius` (half the reach: nearer ground in front of it, the far ground about the horizon behind it) with the mesh's own projection, tested against its depth: what of ours is nearer
 		// stays in front. Not written to depth)
@@ -106,6 +107,7 @@ final class DhGroundMeshSky {
 		// (user 11-24: none in rain or thunder, the sky the vanilla one)
 		float s = (float) (smooth(0.25, 0.6, lum) * (1 - smooth(-0.15, 0.05, fog[0] - fog[2]))) * dry;
 		if (s <= 0.01f) return;
+		if(DhGroundSkyGpu.tint(pose,projection,dip,lum,s,DhGroundMesh.SUNSET_GLOW)) return;
 		float far = 4_000_000f, near = 1f;
 		Matrix4f proj = new Matrix4f(projection);
 		proj.m22((far + near) / (near - far));
@@ -155,7 +157,7 @@ final class DhGroundMeshSky {
 	}
 
 	/** The grade's colour and strength at an elevation (degrees): near white low, natural sky blue, a deeper blue overhead. */
-	private static float[] skyGrade(double e) {
+	static float[] skyGrade(double e) {
 		float low = (float) (1 - smooth(0, 25, e)), high = (float) smooth(40, 90, e);
 		float r = 0.84f * low + 0.44f * (1 - low), g = 0.92f * low + 0.74f * (1 - low), b = 0.97f * low + 0.92f * (1 - low);
 		r += (0.32f - r) * high;
