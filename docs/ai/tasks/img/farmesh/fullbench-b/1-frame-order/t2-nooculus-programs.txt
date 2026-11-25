@@ -1,0 +1,110 @@
+## program 34: 8 draws in frame; uniforms: ModelViewMat ProjMat ColorModulator FogStart FogEnd FogColor FogShape
+   shader 33:
+      ?
+   shader 32:
+      ?
+## program 49: 4 draws in frame; uniforms: Sampler0 ModelViewMat ProjMat ColorModulator
+   shader 48:
+      ?
+   shader 47:
+      ?
+## program 250: 125 draws in frame; uniforms: Sampler0 Sampler1 Sampler2 DhDepth McDepth ModelViewMat ProjMat FarFogColor FarFog FarDebug FarOrigin FarArt FarLight FarDh FarPass FarGlow FarLandLit FarSkyTop FarVanillaSquare FarVanillaPlanes FarHaze FarHazeH FarHazeColor FarWaterLight FarWaterDiag FarMode SunDir SunColour Ambient AmbientFloor FarCurve FarCurveFrom FarCloud FarFade
+   shader 249:
+      ?
+   shader 248:
+      ?
+## program 37: 2 draws in frame; uniforms: ModelViewMat ProjMat ColorModulator
+   shader 36:
+      ?
+   shader 35:
+      ?
+## program 3: 419 draws in frame; uniforms: uCombinedMatrix uModelOffset uWorldYOffset uDitherDhRendering uMircoOffset uEarthRadius uLightMap uClipDistance uNoiseEnabled uNoiseSteps uNoiseIntensity uNoiseDropoff uIsWhiteWorld
+   shader 280:
+      ?
+   shader 281:
+      ?
+## program 288: 1 draws in frame; uniforms: uProj uInvProj uSampleCount uRadius uStrength uMinLight uBias uDepthMap uFadeDistanceInBlocks
+   shader 289:
+      ?
+   shader 290:
+      ?
+## program 291: 1 draws in frame; uniforms: gSSAOMap gDepthMap gViewSize gBlurRadius gNear gFar
+   shader 292:
+      ?
+   shader 293:
+      ?
+## program 294: 1 draws in frame; uniforms: uDhInvMvmProj uDhDepthTexture uMcColorTexture uDhColorTexture uStartFadeBlockDistance uEndFadeBlockDistance
+   shader 295:
+      ?
+   shader 296:
+      ?
+## program 297: 1 draws in frame; uniforms: uFadeColorTextureUniform
+   shader 298:
+      ?
+   shader 299:
+      ?
+## program 300: 1 draws in frame; uniforms: gDhColorTexture gDhDepthTexture
+   shader 301:
+      ?
+   shader 302:
+      ?
+## program 305: 6 draws in frame; uniforms: u_ModelViewMatrix u_ProjectionMatrix u_RegionOffset u_BlockTex u_LightTex u_FogColor u_FogShape u_FogStart u_FogEnd
+   shader 303:
+      ?
+   shader 304:
+      ?
+## program 308: 6 draws in frame; uniforms: u_ModelViewMatrix u_ProjectionMatrix u_RegionOffset u_BlockTex u_LightTex u_FogColor u_FogShape u_FogStart u_FogEnd
+   shader 306:
+      ?
+   shader 307:
+      ?
+## program 320: 1 draws in frame; uniforms: uTime uViewProjection uCameraPos uWindowSize uFogColor uFogRange uBlockAtlas uLightMap
+   shader 321:
+      ?
+   shader 322:
+      ?
+## program 323: 1 draws in frame; uniforms: uTime uViewProjection uCameraPos uWindowSize uFogColor uFogRange uBlockAtlas uLightMap
+   shader 324:
+      ?
+   shader 322:
+      ?
+## program 311: 6 draws in frame; uniforms: u_ModelViewMatrix u_ProjectionMatrix u_RegionOffset u_BlockTex u_LightTex u_FogColor u_FogShape u_FogStart u_FogEnd
+   shader 309:
+      ?
+   shader 310:
+      ?
+## program 4: 2 draws in frame; uniforms: DiffuseSampler ModelViewMat ProjMat ColorModulator
+   shader 2:
+      ?
+   shader 1:
+      ?
+## program 160: 3 draws in frame; uniforms: Sampler0 Sampler2 ModelViewMat ProjMat IViewRotMat ColorModulator FogStart FogEnd FogColor FogShape
+   shader 159:
+      ?
+   shader 158:
+      ?
+## program 194: 1 draws in frame; uniforms: ModelViewMat ProjMat ColorModulator
+   shader 193:
+      ?
+   shader 192:
+      ?
+## program 269: 24 draws in frame; uniforms: Sampler0 ModelViewMat ProjMat Brightness WithLight
+   shader 268:
+      ?
+   shader 267:
+      ?
+## program 264: 2 draws in frame; uniforms: Sampler0 ModelViewMat ProjMat ColorModulator DiscardAlpha
+   shader 263:
+      ?
+   shader 262:
+      ?
+## program 23: 1 draws in frame; uniforms: ModelViewMat ProjMat ColorModulator
+   shader 22:
+      ?
+   shader 21:
+      ?
+## program 26: 1 draws in frame; uniforms: ModelViewMat ProjMat ColorModulator
+   shader 25:
+      ?
+   shader 24:
+      ?
