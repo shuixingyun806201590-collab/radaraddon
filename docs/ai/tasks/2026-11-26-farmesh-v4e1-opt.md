@@ -58,3 +58,5 @@
 
 ## 11. OPT-5b — exact-key cloud VBO reuse
 - One persistent VBO, promoted only after two consecutive matching finite geometry inputs (inner/reach/cloudY-camY/curve/curveFrom/rain; exact bits). Misses during continuous descent stream the same geometry as 5a, rather than repeatedly rewriting the persistent VBO. Camera rotation, horizontal motion, time/color changes and texture drift do not invalidate unchanged geometry; original shader uniforms updated each draw. No new shader or LOD; release on forget; hit/build/stream counters in status. -Dradar.farmesh.opt.noCloudVbo=true retains 5a streaming. New pure-Java exact key test; full Forge/GL and V8 pixel comparisons pending. Benefits depend on level-flight/steady weather hit ratio; do not claim elimination of all cloud CPU costs or sky VBO caching yet.
+
+- 实际本地 OpenJDK 21.0.12.1 执行 `tools/ai/test_farmesh_cloud_key.py`：7003 assertions PASS；源文件 blob e512a3a63001387542faa546d595fb48290fa2c0，测试脚本 blob cb350db38f7e44e7834fae9201cd14ae3a2db5f0 均与 OPT-5b GitHub 文件相同。仅验证缓存键、非有限输入、清理与每项几何参数失效，不验证 GPU/渲染/性能。天空/霾仍逐顶点提交，仅数学计算去重；后续需真正的参数化 VBO。未构建完整项目、未部署，冻结版未动。
