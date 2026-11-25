@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -26,6 +27,11 @@ final class DhGroundMeshClouds {
 	private static final double[] RADII=new double[RINGS+1], ACOS=new double[AROUND+1], ASIN=new double[AROUND+1];
 	private static final float[] X=new float[(RINGS+1)*(AROUND+1)], Z=X.clone(), Y=new float[RINGS+1], ALPHA=Y.clone();
 	private static double cachedInner=Double.NaN,cachedReach=Double.NaN;
+	private static final boolean VBO_CACHE=!Boolean.getBoolean("radar.farmesh.opt.noCloudVbo");
+	private static final DhGroundCloudKey LIVE_KEY=new DhGroundCloudKey(), PREVIOUS_KEY=new DhGroundCloudKey();
+	private static VertexBuffer cached;
+	private static long hits,builds,streamed;
+	static String status() { return "; cloud VBO hits/builds/streamed " + hits + "/" + builds + "/" + streamed; }
 	static {
 		for(int k=0;k<=AROUND;k++) { double a=2*Math.PI*k/AROUND; ACOS[k]=Math.cos(a); ASIN[k]=Math.sin(a); }
 	}
@@ -69,19 +75,42 @@ final class DhGroundMeshClouds {
 		RenderSystem.enableDepthTest();
 		RenderSystem.depthMask(false);
 		RenderSystem.disableCull();
-		BufferBuilder bb = Tesselator.getInstance().getBuilder();
-		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-		prepare(inner,fadeIn,reach,y,curve,rain);
-		for(int i=0;i<RINGS;i++) for(int k=0;k<AROUND;k++) {
-			vertex(bb,i,k); vertex(bb,i+1,k); vertex(bb,i+1,k+1); vertex(bb,i,k+1);
+		// Promote only a repeated exact geometry key. During a descent or
+		// continuously changing weather use the original streaming path;
+		// never re-upload a persistent VBO every frame just to call it a cache.
+		boolean hit=VBO_CACHE && cached!=null && LIVE_KEY.matches(inner,reach,y,curve,curveFrom,rain);
+		boolean promote=VBO_CACHE && !hit && PREVIOUS_KEY.matches(inner,reach,y,curve,curveFrom,rain);
+		BufferBuilder.RenderedBuffer data=null;
+		if(!hit) {
+			BufferBuilder bb=Tesselator.getInstance().getBuilder();
+			bb.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
+			prepare(inner,fadeIn,reach,y,curve,rain);
+			for(int i=0;i<RINGS;i++) for(int k=0;k<AROUND;k++) {
+				vertex(bb,i,k); vertex(bb,i+1,k); vertex(bb,i+1,k+1); vertex(bb,i,k+1);
+			}
+			data=bb.end();
 		}
+		PREVIOUS_KEY.set(inner,reach,y,curve,curveFrom,rain);
 		// (AIRC review 11-25: the vertices camera-relative in world axes (far_cloud.vsh adds FarCloud.xy to Position.xz for the
 		// pattern), the view's turn in the model-view matrix, not on the CPU: the pattern then stays on the world as the head turns)
 		var mvs = RenderSystem.getModelViewStack();
 		mvs.pushPose();
 		mvs.mulPoseMatrix(pose);
 		RenderSystem.applyModelViewMatrix();
-		BufferUploader.drawWithShader(bb.end());
+		if(hit || promote) {
+			if(promote) {
+				if(cached==null) cached=new VertexBuffer(VertexBuffer.Usage.STATIC);
+				cached.bind();
+				cached.upload(data);
+				LIVE_KEY.set(inner,reach,y,curve,curveFrom,rain);
+				builds++;
+			} else { cached.bind(); hits++; }
+			try { cached.drawWithShader(RenderSystem.getModelViewMatrix(),projection,sh); }
+			finally { VertexBuffer.unbind(); }
+		} else {
+			BufferUploader.drawWithShader(data);
+			streamed++;
+		}
 		mvs.popPose();
 		RenderSystem.applyModelViewMatrix();
 		RenderSystem.depthMask(true);
@@ -110,6 +139,9 @@ final class DhGroundMeshClouds {
 	}
 
 	static void release() {
-		// (nothing held: the cover is worked out per pixel)
+		if(cached!=null) { cached.close(); cached=null; }
+		LIVE_KEY.clear(); PREVIOUS_KEY.clear();
+		cachedInner=cachedReach=Double.NaN;
+		hits=builds=streamed=0;
 	}
 }
