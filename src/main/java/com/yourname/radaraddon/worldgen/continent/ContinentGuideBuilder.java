@@ -551,8 +551,8 @@ public final class ContinentGuideBuilder {
 	 *  then the v1 core -0.92 (peaks, snow) only where the crest is strong. */
 	static double rangeErosion(double r) {
 		if (r < 0.12) return 0.38 + (-0.26 - 0.38) * smoothstep(0.02, 0.12, r);
-		if (r < 0.28) return -0.26 - 0.10 * (r - 0.12) / 0.16;
-		return -0.36 + (-0.92 + 0.36) * smoothstep(0.28, 0.45, r);
+		if (r < 0.25) return -0.26 - 0.10 * (r - 0.12) / 0.13;
+		return -0.36 + (-0.92 + 0.36) * smoothstep(0.25, 0.42, r);
 	}
 
 	/** Smooth 1D noise of n samples, about {@code waves} bumps over the length, roughly -1..1 (Catmull-Rom over gaussians). */
