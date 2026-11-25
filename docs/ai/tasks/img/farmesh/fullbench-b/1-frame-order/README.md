@@ -50,4 +50,22 @@
 ## 未覆盖
 - VS 船体、热成像/遮罩/AIRC 干舱遮罩：本帧场景里没有，未定位（需要现场物体，排在后面）。
 - 粒子、天气、云：本帧无绘制。
-- 态 T3（BSL）：进行中。
+
+## 态 T3：BSL（Oculus 1.8.0 + BSL v8.4.02.2，以用户文件名 BSL_v8.4.zip 放入；无用户光影设置文件），meshWithShaders="after"、meshShaderDiag=true
+机位同 T2（4848.5,100,-1356.5 deep_ocean 朝西俯 17°）。帧 3146。原始：`t3-bsl-order.txt`、`t3-bsl-programs.txt`、`t3-bsl-depth-samples.txt`、`t3-bsl-status.txt`、`t3-view.png`。网格状态为冷启动（wanted 1215 / come 0 / live 0，画的是替身与旧档 102 片）。
+
+| # | 位置 | 内容 | 目标 |
+|---|---|---|---|
+| 0 | 帧首 | Iris 清各 colortex | Iris fbo |
+| 1 | **Iris 阴影遍**（2048²，fbo148） | 地形阴影 499/502；**阴影遍里也派发了 AFTER_SOLID / AFTER_CUTOUT / AFTER_CUTOUT_MIPPED / AFTER_TRANSLUCENT 事件**（标记在 AFTER_SKY 之前出现，顺序甚至是 SOLID→CUTOUT→CUTOUT_MIPPED）；网格 status 报 0 shadow-pass skips | fbo148 |
+| 2 | AFTER_SKY | 无网格绘制（after 模式） | — |
+| 3 | AFTER_SKY 之后 | **DH 不透明 LOD 画进 Iris 的 DH gbuffer fbo26（颜色 tex1、深度 tex 87 = DH 深度纹理，32F）** | fbo26 |
+| 4 | AFTER_SOLID 事件前 | Embeddium solid/cutout（505/508）画进 Iris gbuffer **fbo149：颜色 tex1、深度/模板 = tex 7（= 主 fbo2 的深度附件）** | fbo149 |
+| 5 | AFTER_BLOCK_ENTITIES 后 | Iris deferred（282/283）→ **DH 水**（295，混合，写 DH 深度 87，fbo25）→ Embeddium translucent（511，fbo151，**深度 tex 7**，写深度） | fbo25 / fbo151 |
+| 6 | **AFTER_WEATHER**（我们） | **keepDepth：`glCopyTexSubImage2D` 读 fbo2（深度附件 tex 7）→ 本模组纹理 94**，1280×720 | fbo2 → tex94 |
+| 7 | AFTER_WEATHER 后 | Iris composite 284…290 → 最终写主颜色 fbo22(tex6) | Iris |
+| 8 | **AFTER_LEVEL**（我们） | 清自有 fbo183 → 再拷一次 fbo2 深度到 tex96 → 1×1 取光（526，8 个采样点）→ **网格 26 次画进 fbo183（自有颜色+深度）** → 合成程序 523 画进主 fbo2（深度测试关） | fbo183 → fbo2 |
+
+逐像素（探针，主 fbo2 = 深度 tex 7）：AFTER_TRANSLUCENT/last 与 AFTER_WEATHER/first 时 c/bl/br/cDown 主深度 0.9992–0.9997（原版水面），tl/tr/cUp 为 1.0（天空/已加载区外）；主颜色在 composite 前是天空色（Iris 不往 fbo2 颜色写地形）。DH 深度（tex 87）在 c 0.903、cUp 0.934，在 bl/br/cDown 为 1.0（BSL 下 DH 在已加载区内这些像素没有写）。
+
+**对 V7（蓝白纱）首项鉴别的直接读数**：AFTER_WEATHER 的 keepDepth 拷贝源是 fbo2，其深度附件 tex 7 正是 Iris gbuffer（fbo149/151）写地形与原版水的深度 ⇒ 本帧拷到的深度**含**原版地形/水（采样点非 1.0）。"keepDepth 拷到的不是含地形的深度"这一假设在本帧**不成立**。本帧是海面、近处无陆地真区块；对准近处陆地的 V7 截图（meshShaderClouds cover/horizon/blend 三张）另做。glGetError/附件格式查询未在本帧做（需要模组内代码，探针只读了 fbo2 深度附件：COMPONENT_TYPE 0x1406 FLOAT、32 位，见 depth-samples 的 drawDepthType/Bits 列）。

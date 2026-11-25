@@ -1,0 +1,177 @@
+# 3 frames in file; showing #2; points: c=(640,360) tl=(320,180) tr=(960,180) bl=(320,540) br=(960,540) cUp=(640,288) cDown=(640,432)
+after_sky                   first fb=2 dt=t dm=t df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=1.000000 rgb=(181,207,255)  dh d=0.9031128
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    br     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.9350283
+    cDown  main d=1.000000 rgb=(181,207,255)  dh d=1.0
+after_sky                   last  fb=2 dt=t dm=t df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=1.000000 rgb=(181,207,255)  dh d=0.9031128
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    br     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.9350283
+    cDown  main d=1.000000 rgb=(181,207,255)  dh d=1.0
+after_solid_blocks          first fb=2 dt=t dm=t df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=1.000000 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    br     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.93687993
+    cDown  main d=1.000000 rgb=(181,207,255)  dh d=1.0
+after_solid_blocks          last  fb=2 dt=t dm=t df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=1.000000 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    br     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.93687993
+    cDown  main d=1.000000 rgb=(181,207,255)  dh d=1.0
+after_cutout_mipped_blocks  first fb=2 dt=t dm=t df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=1.000000 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    br     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.93687993
+    cDown  main d=1.000000 rgb=(181,207,255)  dh d=1.0
+after_cutout_mipped_blocks  last  fb=2 dt=t dm=t df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=1.000000 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    br     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.93687993
+    cDown  main d=1.000000 rgb=(181,207,255)  dh d=1.0
+after_cutout_blocks         first fb=2 dt=t dm=t df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=1.000000 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    br     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.93687993
+    cDown  main d=1.000000 rgb=(181,207,255)  dh d=1.0
+after_cutout_blocks         last  fb=2 dt=t dm=t df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=1.000000 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    br     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.93687993
+    cDown  main d=1.000000 rgb=(181,207,255)  dh d=1.0
+after_entities              first fb=2 dt=f dm=t df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=1.000000 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    br     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.93687993
+    cDown  main d=1.000000 rgb=(181,207,255)  dh d=1.0
+after_entities              last  fb=2 dt=f dm=t df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=1.000000 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    br     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.93687993
+    cDown  main d=1.000000 rgb=(181,207,255)  dh d=1.0
+after_block_entities        first fb=2 dt=f dm=t df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=1.000000 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    br     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.93687993
+    cDown  main d=1.000000 rgb=(181,207,255)  dh d=1.0
+after_block_entities        last  fb=2 dt=f dm=t df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=1.000000 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    br     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.93687993
+    cDown  main d=1.000000 rgb=(181,207,255)  dh d=1.0
+after_translucent_blocks    first fb=2 dt=t dm=t df=515 bl=t dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=0.999698 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=0.999208 rgb=(181,207,255)  dh d=1.0
+    br     main d=0.999207 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.9343994
+    cDown  main d=0.999502 rgb=(181,207,255)  dh d=1.0
+after_translucent_blocks    last  fb=2 dt=t dm=t df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=0.999698 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=0.999208 rgb=(181,207,255)  dh d=1.0
+    br     main d=0.999207 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.9343994
+    cDown  main d=0.999502 rgb=(181,207,255)  dh d=1.0
+after_tripwire_blocks       first fb=2 dt=t dm=t df=515 bl=t dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=0.999698 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=0.999208 rgb=(181,207,255)  dh d=1.0
+    br     main d=0.999207 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.9343994
+    cDown  main d=0.999502 rgb=(181,207,255)  dh d=1.0
+after_tripwire_blocks       last  fb=2 dt=t dm=t df=515 bl=t dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=0.999698 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=0.999208 rgb=(181,207,255)  dh d=1.0
+    br     main d=0.999207 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.9343994
+    cDown  main d=0.999502 rgb=(181,207,255)  dh d=1.0
+after_particles             first fb=2 dt=t dm=t df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=0.999698 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=0.999208 rgb=(181,207,255)  dh d=1.0
+    br     main d=0.999207 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.9343994
+    cDown  main d=0.999502 rgb=(181,207,255)  dh d=1.0
+after_particles             last  fb=2 dt=t dm=t df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=0.999698 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=0.999208 rgb=(181,207,255)  dh d=1.0
+    br     main d=0.999207 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.9343994
+    cDown  main d=0.999502 rgb=(181,207,255)  dh d=1.0
+after_weather               first fb=2 dt=t dm=f df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=0.999698 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=0.999208 rgb=(181,207,255)  dh d=1.0
+    br     main d=0.999207 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.9343994
+    cDown  main d=0.999502 rgb=(181,207,255)  dh d=1.0
+after_weather               last  fb=2 dt=t dm=f df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=0.999698 rgb=(181,207,255)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    tr     main d=1.000000 rgb=(181,207,255)  dh d=1.0
+    bl     main d=0.999208 rgb=(181,207,255)  dh d=1.0
+    br     main d=0.999207 rgb=(181,207,255)  dh d=1.0
+    cUp    main d=1.000000 rgb=(181,207,255)  dh d=0.9343994
+    cDown  main d=0.999502 rgb=(181,207,255)  dh d=1.0
+after_level                 first fb=2 dt=t dm=f df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=0.999698 rgb=( 81,117,158)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(158,201,231)  dh d=1.0
+    tr     main d=1.000000 rgb=(156,199,230)  dh d=1.0
+    bl     main d=0.999208 rgb=( 49, 80,114)  dh d=1.0
+    br     main d=0.999207 rgb=( 48, 79,114)  dh d=1.0
+    cUp    main d=1.000000 rgb=(127,174,216)  dh d=0.9343994
+    cDown  main d=0.999502 rgb=( 68,103,143)  dh d=1.0
+after_level                 last  fb=2 dt=f dm=f df=515 bl=f dhTex=87 fmt=8cac near 18.353708 override -1.0 far 9216
+    c      main d=0.999698 rgb=( 81,117,158)  dh d=0.9031549
+    tl     main d=1.000000 rgb=(158,201,231)  dh d=1.0
+    tr     main d=1.000000 rgb=(156,199,230)  dh d=1.0
+    bl     main d=0.999208 rgb=( 49, 80,114)  dh d=1.0
+    br     main d=0.999207 rgb=( 48, 79,114)  dh d=1.0
+    cUp    main d=1.000000 rgb=(127,174,216)  dh d=0.9343994
+    cDown  main d=0.999502 rgb=( 68,103,143)  dh d=1.0
