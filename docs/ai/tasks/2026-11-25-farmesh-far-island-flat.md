@@ -3,7 +3,7 @@
 - 提出：用户，11-24 起多次（"一个超级大岛可能在网格上被削减了85%的面积"、"网格画地形和实际地形相差甚远"）
 - 写卡：AIRC，11-25；执行者：GPT（独立问题分支，数据阶段）；范围：dhground 的 surface/L1/truth tile 数据与本卡、专项测试；审查：AIRC
 - 基点：`feat/farmesh-0169-adaptive@acd5aecb8`（发布分支 `release/0.1.6.9-20261125@f5f6563ac` 的地形部分与之相同）
-- 状态：**树冠数据阶段已实现，视觉层未实现，沙嘴缺失待定位；原验收全部待复测**
+- 状态：**树冠几何与数据层候选已实现，独立 Java/GL 测试通过；沙嘴缺失已增加密集诊断，原整机验收待复测**
 
 ## 1. 现象与实测（整机台架已验）
 
@@ -70,3 +70,30 @@
 - 实际执行：独立 javac/java 对从提交复制的 SurfaceRule 方法体运行 10 个列测试（丛林、裸树干、裸地、水、悬空叶、积雪冠、积雪地面、无地、悬垂和 64 格边界）通过；11 项提交源码静态检查通过。未在本地完整仓库执行新增 `python tools/ai/test_farmesh_island_canopy.py`（15 项 actual-source probe）、Gradle 或整机。证据等级：独立 Java 规则测试及读码检查，不是完整模块台架或实机。
 - 下一步：先在台架 B 同机位开启 islandProbe，跑专项测试、原 test_dh_ground.py 和构建；等 L1 覆盖稳定后提交日志及沙嘴局部数据。独立冠层几何须使用上述共享世界坐标样本，处理 LOD 插值/渐变、缺测和已加载区逐像素保护；颜色独立于水/裸地，不能直接篡改裸地高度。不得用群系整岛抬升替代真数据。先以证据确认 2.5km 岛屿的 L1 冠高覆盖率；若 L0 优先导致冠数据不足，设计独立 L0 冠字段并按原协议约束升级，或经可靠匹配单独融合，不可覆盖真实地面。
 - 当前 MeshBuild 与 shader 未改，**不能声称岛屿已经恢复高度或任何 §5 验收通过**。沙嘴未修复。保留原 §5 全部验收。
+
+
+## 7. GPT 连续迭代候选（2026-11-26）
+代码与新增 GL 测试截至 `cd7d6aa8b822ef6629bfb9a3eb9b454f671624a8`，独立问题分支。以下覆盖 §6 的“未绘制”状态；§5 原验收不变。
+
+### 实现
+- 独立冠层几何：真实 DH 树冠高与裸地分开，使用现有地面三角形/中心 fan 和 adaptive 模板的确切底面；覆盖网格额外顶点带冠层标记，沿用原 vertex format、纹理与渲染 Pass。当前/旧冠高为 quarter-block G/B，UV2.x 12000..28000 标记，裸地的 ±8000 morph delta 不重叠；64 格上限编码为 63.75。树冠使用独立叶色混合和原大气光照，冠层法线目前沿用裸地法线。
+- 顶点距加载区 16..128 格渐升，片元再裁剪加载方形 +16 格、零高和海平面以下；FarVanillaSquare.w 传 signed cameraY-sea。加载保护按项目现有摄像机中心方形估算，不是逐块实测；已加载区断言 J 必须在实际台架重测。
+- 缺测与明确无冠区分：NONE / NO_CROWN。缺测允许继承粗档真实冠高；明确无冠在本档权重 0 时不继承，LOD 边界权重 1 取粗档。没有粗档瓦片时保留已有细档冠高。跨档同世界坐标样本共享，旧/新冠层随既有 FarFade morph；仍需真实移动机位验证无裂缝/闪烁。
+- 使用 L0 包现有 flags：明确无树/水面 veto 旧 DH 冠；确认叶/干存在但无冠高时仅在相同干地高度保留已有冠证据；L1 可在相同 L0 干地角点补独立冠证据，不改 L0 地面/水位/来源。L0 中心尚无独立真实冠高补录，L2/L3 也无冠高数据。没有修改协议、缓存磁盘格式、Registry、SavedData、光影 V4e.1 或主发布线。
+- L1 feed 仅在有接收瓦片时采样；成功读取缓存有接收 tier mask，首次出现的新 tier 不等旧 5min 缓存。仍可能在同 tier 瓦片替换后需要重新读取，缓存/采样性能待测。默认启用冠层；`-Dradar.farmesh.noCanopy=true` 重启可关闭冠层（但仍保留本分支原 water/source 修复，并非完全等同旧 jar）。
+- 沙嘴探针：`-Dradar.farmesh.islandProbe=true`，岛中心 live 后连续约10秒启动，东段 x3888..4064,z-992..-496、8格步长，共1449点；每轮最多64列/50ms（DH 单次阻塞可能超时），只读不改地形。输出 `[FARMESH-ISLAND-DENSE]` 和 `[FARMESH-ISLAND-SUMMARY]`；live tile 裸地高度是 v7 未带当前 band/adaptive/morph 的估计，不是实际截图。诊断缺失 DH、真实干地但 mesh 估计低于海面及无 mesh。沙嘴不能在证据出来前宣称修好。
+
+### 已执行的检查及证据
+- 20,044 个独立 Java 断言通过：当前 DhGroundCanopy 与 DhGroundTruthApply 核心实现转录，最小依赖替身；包含 10,000 组随机插值和 10,000 组编码断言，以及 L0 veto、shared samples、缺测、missing coarse fallback。不是完整项目编译，也不是 20,044 个不同游戏场景。
+- Mesa 25.0.7 / llvmpipe / OpenGL 4.5：完整 far_mesh.vsh / fsh 去注释空白后，与提交源码长度及 FNV-1a 一致（1739 / d92fc510；11049 / c8af56a5），顶点、片元编译及链接成功。11 个实际离屏合成像素断言通过：树冠上抬、零冠裁剪、加载区裁剪、海下裁剪、G/W pass、morph 起止、普通 marker 边界。20 格冠高的合成轮廓平均像素 y 上移10像素，符合投影比例。
+- 48 组非冠层合成像素缓冲与基线 `290397ae` 完全相同（两种 FarArt、两种 FarMode、陆/水、两种 FarGlow、三种 fade），验证该输入下旧 shader 路径未变；不是 V8 实机天空逐像素验收。
+- 本轮 15 项源码静态检查通过。没有完整 Forge Gradle 构建、真实 BSL/DH 游戏、性能或 §5 验收。当前环境无法直接 clone 私有仓库；新增实际源码测试脚本尚未在完整 checkout 上执行。
+
+### 一次集中验收（节省 Claude token）
+先在本分支 checkout（Linux EGL 或台架容器）执行：
+```sh
+python tools/ai/test_farmesh_island_canopy.py &&
+python tools/ai/test_farmesh_island_gl.py &&
+python tools/ai/test_dh_ground.py
+```
+GL 脚本需 libEGL/libGL，浅克隆缺旧 commit 可用 --skip-baseline（不计48组对照）。如失败先提交完整报错，不开始反复截图。通过后构建一次，按原 §5 固定机位/配置测 default 与 noCanopy（基线已存，可复用）；只回报高度比、宽度比、面积比、海岸最大偏差、无树岛、LOD、V8 天空/水面、GPU frame time 及 FARMESH-ISLAND-SUMMARY。必要时附一张近/远拼图及密集采样日志路径。不要重新解释已通过的独立测试。真实沙嘴修复等诊断分层结果，禁止凭猜测整岛扩张或抬高。
