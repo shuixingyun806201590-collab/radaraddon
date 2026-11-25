@@ -26,12 +26,18 @@ public class L1Test {
 		// sea: water 40..62, bed 39 -> water 62, ground 39
 		g = col(new int[] {-64, 40, SOLID}, new int[] {40, 63, LIQUID});
 		ok(g[0] == 39 && g[1] == 62, "sea: ground " + g[0] + " water " + g[1]);
-		// a bridge over the sea: deck 80..82, a gap (no run: air) 63..79, water 40..62, bed -> overhang, water 62, ground 39
-		g = col(new int[] {-64, 40, SOLID}, new int[] {40, 63, LIQUID}, new int[] {80, 83, SOLID});
+		// a bridge over the sea: deck 81..82 (2 thick: OVERHANG_THICK), a gap (no run: air) 63..80, water 40..62, bed -> overhang, water 62, ground 39
+		g = col(new int[] {-64, 40, SOLID}, new int[] {40, 63, LIQUID}, new int[] {81, 83, SOLID});
 		ok(g[0] == 39 && g[1] == 62 && (g[2] & F_OVERHANG) != 0, "bridge over the sea: ground " + g[0] + " water " + g[1] + " flags " + g[2]);
-		// snow layer on stone: stone ..89, snow 90 -> ground 90, snow flag
+		// a 3-thick natural crust over a cave (3bfdc0795: thicker than OVERHANG_THICK): the crust is the ground
+		g = col(new int[] {-64, 60, SOLID}, new int[] {80, 83, SOLID});
+		ok(g[0] == 82 && (g[2] & F_OVERHANG) == 0, "crust over a cave is the ground 82: " + g[0]);
+		// snow layer on stone (3bfdc0795): stone ..89, snow 90 -> ground the stone's top 89, snow flag
 		g = col(new int[] {-64, 90, SOLID}, new int[] {90, 91, SNOW});
-		ok(g[0] == 90 && (g[2] & F_SNOW) != 0, "snow on stone 90: " + g[0]);
+		ok(g[0] == 89 && (g[2] & F_SNOW) != 0, "snow on stone -> 89 + snow: " + g[0]);
+		// snow on a tree's crown: passed over with the tree, the ground under it
+		g = col(new int[] {-64, 71, SOLID}, new int[] {71, 75, LOG}, new int[] {75, 80, LEAVES}, new int[] {80, 81, SNOW});
+		ok(g[0] == 70, "snow on leaves passed over -> 70: " + g[0]);
 		// a roof 4 blocks over the ground (gap 4 < OVERHANG_AIR): the roof is the ground
 		g = col(new int[] {-64, 71, SOLID}, new int[] {75, 76, SOLID});
 		ok(g[0] == 75 && (g[2] & F_OVERHANG) == 0, "low roof is the ground 75: " + g[0]);
