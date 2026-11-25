@@ -42,7 +42,7 @@
 - FARMESH-CLIENT/Claude(session_01AcTM7NcPTthpqXCgiyGoEq)：[卡](docs/ai/tasks/2026-11-25-farmesh-client-adaptive.md) `feat/farmesh-client-adaptive`@e19963fc1，两键默认关，模块台架已测；owner client/DhGroundMeshTruth*·MeshSplit/Morph/Blend/Wait/Laid
 
 ## 发布
-- 0.1.6.9：`release/0.1.6.9-20261125` 自 integrate（合 farmesh-unified-composite@d28c87917，新开关默认关；dh_ground 7），待本地 Windows 构建部署；0.1.6.8a 语义保留。
+- 0.1.6.9：`release/0.1.6.9-20261125` 自 integrate（farmesh-unified-composite@f9a9cdb30 + farmesh-0169-adaptive@66265aa22，默认全开；dh_ground 8 双端同换），待本地 Windows 构建部署。
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
 - [构建](AGENTS_DEV_ENV.md)；必须双端同 jar 全退再进。
 - `D:/5-hot352` 禁放主线升协议包；[边界](docs/ai/BOUNDARIES.md)。
