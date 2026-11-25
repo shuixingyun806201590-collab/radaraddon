@@ -109,15 +109,19 @@ void main() {
     // (WATER-0, FM-WATER plan, default off: where does the mesh's water show? /radar_farmesh waterdiag n: 1 the mesh's water face
     // magenta (seen straight, or through vanilla's half clear water: doubled water colour); 2 the mesh's water face left out;
     // 3 the mesh's water face black (what a dark sea bed under vanilla's water would give); 4 the mesh's ground under its water
-    // (the sea bed) cyan; 5 that sea bed left out)
+    // (the sea bed) cyan; 5 that sea bed left out; 6 the owner view's own part: the mesh's water blue, its sea bed cyan (the
+    // composite session's overlay, /radar_farmesh composite owner true, colours vanilla's and DH's))
     if (FarWaterDiag > 0.5) {
         if (water) {
             if (FarWaterDiag < 1.5) { fragColor = vec4(1.0, 0.0, 1.0, 1.0); return; }
             if (FarWaterDiag < 2.5) discard;
             if (FarWaterDiag < 3.5) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+            // (6, owner view with /radar_farmesh composite owner: the mesh's own water as drawn, blue)
+            if (FarWaterDiag > 5.5) { fragColor = vec4(0.0, 0.4, 1.0, 1.0); return; }
         } else if (FarWaterDiag > 3.5 && texture(Sampler1, texCoord0).a < 0.5) {
             // (4 the sea bed cyan; 5 the sea bed left out: the ground where the server called it water, the same texels as 4's)
-            if (FarWaterDiag < 4.5) { fragColor = vec4(0.0, 1.0, 1.0, 1.0); return; }
+            // (4, and 6 the owner view: the mesh's sea bed cyan; 5 it left out)
+            if (FarWaterDiag < 4.5 || FarWaterDiag > 5.5) { fragColor = vec4(0.0, 1.0, 1.0, 1.0); return; }
             discard;
         }
     }

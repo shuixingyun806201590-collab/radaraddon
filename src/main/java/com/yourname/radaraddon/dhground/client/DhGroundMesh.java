@@ -1578,9 +1578,9 @@ public final class DhGroundMesh {
 				return 1;
 			})))
 			// (WATER-0: where the mesh's water shows; 0 off, see far_mesh.fsh FarWaterDiag)
-			.then(Commands.literal("waterdiag").then(Commands.argument("mode", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 5)).executes(c -> {
+			.then(Commands.literal("waterdiag").then(Commands.argument("mode", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 6)).executes(c -> {
 				waterDiag = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "mode");
-				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH waterdiag " + waterDiag + " (0 off; 1 the mesh's water magenta; 2 the mesh's water left out; 3 the mesh's water black; 4 the mesh's sea bed cyan; 5 the mesh's sea bed left out)"), false);
+				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH waterdiag " + waterDiag + " (0 off; 1 the mesh's water magenta; 2 the mesh's water left out; 3 the mesh's water black; 4 the mesh's sea bed cyan; 5 the mesh's sea bed left out; 6 owner view: the mesh's water blue, its sea bed cyan, with /radar_farmesh composite owner true)"), false);
 				return 1;
 			})))
 			// (unified composite: force a legacy reason for its test (none: lift it); the top-face bias on / off; the bias)
