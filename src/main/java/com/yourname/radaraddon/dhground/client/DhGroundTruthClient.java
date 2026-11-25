@@ -2,6 +2,7 @@ package com.yourname.radaraddon.dhground.client;
 
 import com.yourname.radaraddon.dhground.DhGroundTruthApply;
 import com.yourname.radaraddon.dhground.DhGroundTruthPacket;
+import com.yourname.radaraddon.dhground.DhGroundSurfaceRule;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
@@ -26,7 +27,12 @@ public final class DhGroundTruthClient {
 				waiting--;
 				droppedOver++;
 			}
-			PENDING.add(new Object[] {m.world, new DhGroundTruthApply.Column(m.x[i], m.z[i], m.ground[i], m.water[i], DhGroundTruthApply.L0)});
+			// Use already-transmitted flags, no protocol change. A confirmed
+			// treeless or wet L0 column vetoes a stale DH crown at that point.
+			int crown = !DhGroundCanopy.ENABLED ? DhGroundTruthApply.CROWN_UNKNOWN :
+				(m.water[i] != DhGroundSurfaceRule.NO_WATER || (m.flags[i] & DhGroundSurfaceRule.F_LEAVES)==0)
+				? DhGroundSurfaceRule.NO_WATER : DhGroundTruthApply.CROWN_PRESENT_UNKNOWN;
+			PENDING.add(new Object[] {m.world, new DhGroundTruthApply.Column(m.x[i], m.z[i], m.ground[i], m.water[i], DhGroundTruthApply.L0,crown)});
 			waiting++;
 			received++;
 		}
