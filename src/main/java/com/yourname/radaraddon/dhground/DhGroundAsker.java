@@ -43,4 +43,7 @@ public final class DhGroundAsker {
 	public final java.util.Set<Long> awaiting = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	/** Tile threads now taking from its queue (at most the pool's threads). */
 	public final AtomicInteger takers = new AtomicInteger();
+	/** FM2-1b: true columns to send it (by place), oldest first; where its lately sent tiles' columns are read from next. Server thread. */
+	public final java.util.LinkedHashSet<Long> columnsToSend = new java.util.LinkedHashSet<>();
+	public int heightCursor;
 }

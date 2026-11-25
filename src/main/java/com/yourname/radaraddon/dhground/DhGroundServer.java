@@ -128,6 +128,7 @@ public final class DhGroundServer {
 		if (asker == null) ASKERS.put(player, asker = new DhGroundAsker());
 		if (asker.world != world.name) {
 			asker.ready.clear();
+			asker.columnsToSend.clear();
 			asker.queue.clear();
 			asker.world = world.name;
 		}
@@ -565,12 +566,87 @@ public final class DhGroundServer {
 					DhGroundWorld w = WORLDS.get(sl.dimension());
 					if (w != null) for (int i = 0; i < batch.size(); i++) batch.set(i, truth(sl, w, p, asker, batch.get(i)));
 				}
+				// (FM2-1b: the true columns kept laid into the tiles sent; the tiles remembered, their columns read as they come near)
+				if (p.level() instanceof ServerLevel sl2 && DhGroundConfig.meshTruthHeights()) {
+					DhGroundWorld w = WORLDS.get(sl2.dimension());
+					if (w != null) for (int i = 0; i < batch.size(); i++) {
+						DhGroundTile b = batch.get(i);
+						if (b.colours == null) continue;
+						asker.sent(b.key());
+						batch.set(i, DhGroundTruthHeights.overlay(w.heights, b));
+					}
+				}
 				DhGroundNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new DhGroundTilesPacket(here, batch.toArray(new DhGroundTile[0])));
 				sent += batch.size();
 			}
 		}
 		if (DhGroundConfig.meshTruth()) truthTick();
+		if (DhGroundConfig.meshTruthHeights()) heightsTick();
 	}
+
+	/**
+	 * FM2-1b, after the sending, within what is left of the truth budget: each player's lately sent tiles near it (in turn, from
+	 * where the last tick stopped), their sample columns read where loaded (DhGroundTruthHeights); columns that changed queued
+	 * for every player of that world near them, and up to DhGroundTruthPacket.MOST a tick sent to each.
+	 */
+	private static void heightsTick() {
+		for (Map.Entry<ServerPlayer, DhGroundAsker> at : ASKERS.entrySet()) {
+			ServerPlayer p = at.getKey();
+			DhGroundAsker asker = at.getValue();
+			if (p.hasDisconnected() || !(p.level() instanceof ServerLevel level)) continue;
+			DhGroundWorld world = WORLDS.get(level.dimension());
+			if (world == null || world.name != asker.world) continue;
+			double reach = loadedReach(level);
+			if (DhGroundTruth.budget() && !asker.sentColoured.isEmpty()) {
+				Long[] keys = asker.sentColoured.toArray(new Long[0]);
+				java.util.LinkedHashSet<Long> changed = new java.util.LinkedHashSet<>();
+				for (int q = 0; q < keys.length && DhGroundTruth.budget(); q++) {
+					int i = (asker.heightCursor + q) % keys.length;
+					if (!DhGroundTruth.near(keys[i], p.getX(), p.getZ(), reach)) continue;
+					asker.heightCursor = i;
+					if (!DhGroundTruthHeights.readTile(level, world.heights, keys[i], tick, changed)) break;
+				}
+				// (to every player of this world within twice its loaded reach of the column)
+				if (!changed.isEmpty()) for (Map.Entry<ServerPlayer, DhGroundAsker> o : ASKERS.entrySet()) {
+					if (o.getValue().world != world.name || o.getKey().level() != level) continue;
+					for (long k : changed) {
+						int x = (int) (k >> 32), z = (int) k;
+						if (Math.max(Math.abs(x - o.getKey().getX()), Math.abs(z - o.getKey().getZ())) <= 2 * reach) o.getValue().columnsToSend.add(k);
+					}
+				}
+			}
+			if (asker.columnsToSend.isEmpty()) continue;
+			int n = Math.min(DhGroundTruthPacket.MOST, asker.columnsToSend.size());
+			int[] xs = new int[n], zs = new int[n], g = new int[n], w = new int[n], f = new int[n];
+			int k = 0;
+			for (java.util.Iterator<Long> it = asker.columnsToSend.iterator(); it.hasNext() && k < n; ) {
+				long c = it.next();
+				it.remove();
+				DhGroundTruthHeights.Kept kept = world.heights.columns.get(c);
+				if (kept == null) continue;
+				xs[k] = (int) (c >> 32);
+				zs[k] = (int) c;
+				g[k] = kept.ground();
+				w[k] = kept.water();
+				f[k] = kept.flags();
+				k++;
+			}
+			if (k == 0) continue;
+			DhGroundNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new DhGroundTruthPacket(world.name, java.util.Arrays.copyOf(xs, k), java.util.Arrays.copyOf(zs, k), java.util.Arrays.copyOf(g, k), java.util.Arrays.copyOf(w, k), java.util.Arrays.copyOf(f, k)));
+			columnsSent += k;
+		}
+		if (tick % 200 == 0) {
+			List<ServerPlayer> ps = new ArrayList<>(ASKERS.keySet());
+			double[] xs = new double[ps.size()], zs = new double[ps.size()];
+			for (int i = 0; i < xs.length; i++) {
+				xs[i] = ps.get(i).getX();
+				zs[i] = ps.get(i).getZ();
+			}
+			if (xs.length > 0) for (DhGroundWorld w : WORLDS.values()) DhGroundTruthHeights.trim(w.heights, xs, zs);
+		}
+	}
+
+	private static long columnsSent;
 
 	/** The coloured tiles' CPU time a tile by stage (DhGroundMaker.STAGE), ms. */
 	/** The climate check a tier (lerpcheck 11-24): " (tier t agreeing / checked ...)", none if nothing checked. */
@@ -703,7 +779,7 @@ public final class DhGroundServer {
 			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", r[0], r[1], r[2], n, n == 0 ? 0 : nanos.get() / 1e6 / n, n == 0 ? 0 : cpuNanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, empty.get(), sent, known.get(), q[0], q[1], q[2], overBudget, outOfRange, outOfRangeRiding, noGround, ASKERS.size())
 			+ (madeAhead > 0 ? "; made ahead of fast mesh clients " + madeAhead : "")
 			+ stages()
-			+ String.format(Locale.ROOT, "; tile threads %d (%d held back while ticks run long); kept tiles let go %d; disk cache %s; biome cache %d hits, %d misses; climate lattice asks %d, interpolated agreeing %d of %d checked", poolThreads, heldBack, trimmed, diskStatus(), DhGroundMaker.CACHE_HITS.get(), DhGroundMaker.CACHE_MISSES.get(), DhGroundMaker.LATTICE_ASKS.get(), DhGroundMaker.CLIMATE_SAME.get(), DhGroundMaker.CLIMATE_ALL.get()) + climateTiers()
+			+ String.format(Locale.ROOT, "; tile threads %d (%d held back while ticks run long); kept tiles let go %d; true heights: columns read %d, changed %d, sent %d; disk cache %s; biome cache %d hits, %d misses; climate lattice asks %d, interpolated agreeing %d of %d checked", poolThreads, heldBack, trimmed, DhGroundTruthHeights.read, DhGroundTruthHeights.changed, columnsSent, diskStatus(), DhGroundMaker.CACHE_HITS.get(), DhGroundMaker.CACHE_MISSES.get(), DhGroundMaker.LATTICE_ASKS.get(), DhGroundMaker.CLIMATE_SAME.get(), DhGroundMaker.CLIMATE_ALL.get()) + climateTiers()
 			+ (DhGroundConfig.meshTruth() ? String.format(Locale.ROOT, "; truth (loaded world's tops): read %.3f ms a tick on average, %.3f p99, %.3f at most (%d samples that tick; budget %.1f, %d samples a tick at most); its thread's CPU %.3f / %.3f / %.3f (%d samples that tick; %.0f ns a sample), samples %d, tiles gained %d, sent again %d, left for the next tick %d, kept %d", DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.spentAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.p99() / 1e6, DhGroundTruth.longest / 1e6, DhGroundTruth.longestSamples, DhGroundTruth.BUDGET_NS / 1e6, DhGroundTruth.SAMPLES_TICK, DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.cpuAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.cpuP99() / 1e6, DhGroundTruth.cpuLongest / 1e6, DhGroundTruth.cpuLongestSamples, DhGroundTruth.samples == 0 ? 0 : (double) DhGroundTruth.cpuAll / DhGroundTruth.samples, DhGroundTruth.samples, DhGroundTruth.gained, DhGroundTruth.pushed, DhGroundTruth.deferred, truthKept()) : "")
 			+ (DhGroundMaker.TILES_CHECKED.get() > 0 ? String.format(Locale.ROOT, "; column cache proof: tiles %d checked, %d different; columns %d checked, %d different", DhGroundMaker.TILES_CHECKED.get(), DhGroundMaker.TILES_DIFFERENT.get(), DhGroundMaker.COLUMNS_CHECKED.get(), DhGroundMaker.COLUMNS_DIFFERENT.get()) : "");
 	}

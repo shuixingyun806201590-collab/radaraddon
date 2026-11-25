@@ -44,9 +44,11 @@ public class Probe {
   int[] snow=DhGroundSurfaceRule.surface(new int[]{72,71,-64}, new int[]{319,71,70}, new int[]{A,Sn,So}, 3);
   int[] lake=DhGroundSurfaceRule.surface(new int[]{64,58,-64}, new int[]{319,63,57}, new int[]{A,Lq,So}, 3);
   int[] bridge=DhGroundSurfaceRule.surface(new int[]{81,80,64,50,-64}, new int[]{319,80,79,63,49}, new int[]{A,So,A,Lq,So}, 5);
-  int[] isle=DhGroundSurfaceRule.surface(new int[]{161,150,71,-64}, new int[]{319,160,149,70}, new int[]{A,So,A,So}, 4);
+  int[] isle=DhGroundSurfaceRule.surface(new int[]{161,159,71,-64}, new int[]{319,160,158,70}, new int[]{A,So,A,So}, 4);
+  int[] snowLeaves=DhGroundSurfaceRule.surface(new int[]{159,158,156,148,-64}, new int[]{319,158,157,155,147}, new int[]{A,Sn,Lv,A,So}, 5);
+  int[] cave=DhGroundSurfaceRule.surface(new int[]{71,61,41,-64}, new int[]{319,70,60,40}, new int[]{A,So,A,So}, 4);
   int[] ledge=DhGroundSurfaceRule.surface(new int[]{86,80,77,-64}, new int[]{319,85,79,76}, new int[]{A,So,A,So}, 4);
-  String rule=grass[0]+","+tree[0]+"/"+tree[2]+","+snow[0]+"/"+snow[2]+","+lake[0]+"/"+lake[1]+"/"+lake[2]+","+bridge[0]+"/"+bridge[1]+"/"+bridge[2]+","+isle[0]+"/"+isle[2]+","+ledge[0]+"/"+ledge[2];
+  String rule=grass[0]+","+tree[0]+"/"+tree[2]+","+snow[0]+"/"+snow[2]+","+lake[0]+"/"+lake[1]+"/"+lake[2]+","+bridge[0]+"/"+bridge[1]+"/"+bridge[2]+","+isle[0]+"/"+isle[2]+","+ledge[0]+"/"+ledge[2]+","+cave[0]+"/"+cave[2]+","+snowLeaves[0]+"/"+snowLeaves[2];
   Random r=new Random(11); Map<Long,DhGroundTile> had=new HashMap<>();
   for(int t=0;t<=3;t++) for(int a=-3;a<=3;a++) for(int b=-3;b<=3;b++){ DhGroundTile x=cornerTile(t,a,b,false); had.put(x.key(),x); }
   List<DhGroundTruthApply.Column> cols=new ArrayList<>(); Map<Long,Integer> want=new HashMap<>();
@@ -482,7 +484,9 @@ MUTATIONS = [
     ("four triangles where the middle is near the mean", "return Math.abs(m - (a + b + d + e) / 4) > FAN_EPS * t.cell() / 8.0;", "return Math.abs(m - (a + b + d + e) / 4) < FAN_EPS * t.cell() / 8.0;", "DhGroundMeshMath", "CORNERS"),
     ("four triangles not through the middle", "if (v <= u && u + v <= 1) return a + (b - a) * (u - v) + (m - a) * 2 * v;", "if (v <= u && u + v <= 1) return a + (b - a) * (u - v) + (m - a) * v;", "DhGroundMeshMath", "CORNERS"),
     ("leaves taken for the ground", "			if (kd == LEAVES || kd == LOG) {", "			if (kd == LOG) {", "DhGroundSurfaceRule", "TRUTH"),
+    ("snow on a canopy taken for the ground", "				if (under == LEAVES || under == LOG) continue;", "", "DhGroundSurfaceRule", "TRUTH"),
     ("a bridge taken for the ground", "if (air < n && kind[air] == AIR && top[air] - bottom[air] + 1 >= OVERHANG_AIR && air + 1 < n) {", "if (false) {", "DhGroundSurfaceRule", "TRUTH"),
+    ("the ground over a cave taken for a bridge", "&& top[k] - bottom[last] + 1 <= OVERHANG_THICK) {", ") {", "DhGroundSurfaceRule", "TRUTH"),
     ("a ledge over a little air taken off the ground", "top[air] - bottom[air] + 1 >= OVERHANG_AIR", "top[air] - bottom[air] + 1 >= 2", "DhGroundSurfaceRule", "TRUTH"),
     ("a corner's ring not laid", "						if (i < -1 || i > n + 1) continue;", "						if (i < 0 || i > n) continue;", "DhGroundTruthApply", "TRUTH"),
     ("a worse source over a better one", "			if (c.from() > cornerFrom[k]) return;", "", "DhGroundTruthApply", "TRUTH"),
@@ -592,7 +596,7 @@ def verdicts(out):
         "RINGS": f("RINGS", "twice") == "0" and f("RINGS", "over") == "0" and f("RINGS", "holes") == "0" and f("RINGS", "multi") == "0" and f("RINGS", "nearCoarse") == "0" and num("RINGS", "verts") <= 300000 and f("RINGS", "none") == "0" and f("RINGS", "top") == "8" and num("RINGS", "reach") >= 64000,
         "MESHMATH": f("MESHMATH", "sea") == "63" and f("MESHMATH", "land") == "81" and f("MESHMATH", "none") == "true" and f("MESHMATH", "water") == "true,false" and f("MESHMATH", "light") >= "0.55" and f("MESHMATH", "same") == "true" and f("MESHMATH", "cont") == "true",
         "CORNERS": f("CORNERS", "edgeBad") == "0" and f("CORNERS", "ringBad") == "0" and f("CORNERS", "tierBad") == "0" and f("CORNERS", "vertBad") == "0" and f("CORNERS", "midBad") == "0" and f("CORNERS", "fans") == "true" and f("CORNERS", "flatFans") == "0",
-        "TRUTH": f("TRUTH", "rule") == "70,70/2,71/8,57/63/1,49/63/5,70/4,85/0" and f("TRUTH", "laid") == "true" and f("TRUTH", "notLaid") == "0" and f("TRUTH", "edgeAfter") == "0" and f("TRUTH", "changed") == "true" and f("TRUTH", "worse") == "0",
+        "TRUTH": f("TRUTH", "rule") == "70,70/2,70/8,57/63/1,49/63/5,70/4,85/0,70/0,147/2" and f("TRUTH", "laid") == "true" and f("TRUTH", "notLaid") == "0" and f("TRUTH", "edgeAfter") == "0" and f("TRUTH", "changed") == "true" and f("TRUTH", "worse") == "0",
         "QUEUE": f("QUEUE", "way") == "true" and f("QUEUE", "sizes") == "true" and f("QUEUE", "nearFront") == "true" and f("QUEUE", "before") == "36" and f("QUEUE", "left") == "0"
         and f("QUEUE", "stale") == "true" and f("QUEUE", "took") == "10,10" and f("QUEUE", "most") == "4096" and f("QUEUE", "nearKept") == "true" and f("QUEUE", "reach") == "true",
         "GROUPS": f("GROUPS", "decide") == "02020110111" and f("GROUPS", "ops") == "1210" and f("GROUPS", "cell") == "0,-1,0,1" and num("GROUPS", "cells") <= 64,
