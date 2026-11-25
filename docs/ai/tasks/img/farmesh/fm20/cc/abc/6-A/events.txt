@@ -1,0 +1,14 @@
+[25Nov2026 05:28:25.613] [Render thread/ERROR] [Embeddium-MixinTaintDetector/]: Mod mixin into Embeddium internals detected. This instance is now tainted. The Embeddium team does not provide any guarantee of support for issues encountered while such mods are installed.
+[25Nov2026 05:28:53.984] [Render thread/INFO] [radaraddon/]: [CREW] TAOV crew bridge installed (NPC tool on crew seats, boarding goal on TAOV crew)
+[25Nov2026 05:30:30.545] [Server thread/INFO] [radaraddon/]: [ChunkSendSpread] chunksending is installed and paces chunk sending itself: chunks to fast players are left to it
+[25Nov2026 05:32:18.124] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] MPHASE ii start
+[25Nov2026 05:37:34.676] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] MPHASE i start
+[25Nov2026 05:37:36.935] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 2006ms or 40 ticks behind
+[25Nov2026 05:38:20.344] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 3215ms or 64 ticks behind
+[25Nov2026 05:39:09.845] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 2766ms or 55 ticks behind
+[25Nov2026 05:39:30.170] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 2441ms or 48 ticks behind
+[25Nov2026 05:39:48.559] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 2730ms or 54 ticks behind
+[25Nov2026 05:40:09.190] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 4360ms or 87 ticks behind
+[25Nov2026 05:42:32.391] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 128211ms or 2564 ticks behind
+[25Nov2026 05:42:51.905] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] MPHASE stop
+[25Nov2026 05:42:59.635] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 5656ms or 113 ticks behind
