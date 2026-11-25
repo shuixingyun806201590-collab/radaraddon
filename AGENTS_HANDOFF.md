@@ -42,6 +42,7 @@
 - FARMESH 卡顿/水色/Claude(session_01AcTM7PC9UbiSKdzuscoaGb)：[卡](docs/ai/tasks/2026-11-24-farmesh-client-stutter-water.md) `feat/farmesh-client-stutter-water` 待审，dhground 包编译过，运行待验
 - PL-032/Fable：[坦克炮](docs/ai/plans/PL-032-tank-cannon-unitary-20261124.md)待拍板
 - FARMESH-SRV(session_01AcTM7RK1HCgM1513LXwKSx)：[卡](docs/ai/tasks/2026-11-24-farmesh-srv-throughput.md) v7格角，容器已验
+- FARMESH-CLIENT/Claude(session_01AcTM7NcPTthpqXCgiyGoEq)：[卡](docs/ai/tasks/2026-11-25-farmesh-client-adaptive.md) `feat/farmesh-client-adaptive`@e19963fc1，两键默认关，模块台架已测；owner client/DhGroundMeshTruth*·MeshSplit/Morph/Blend/Wait/Laid
 
 ## 发布
 - 0.1.6.7 待 Grok 从 `release/0.1.6.7-20261123` 出包：dh_ground 协议 2 双端同 jar；新配置 radaraddon-limb/-zone/-vsr-client.toml；含未编译项（ZONE-1、PA-5、触手等），编译错误报整合会话。
@@ -53,7 +54,7 @@
 `RadarAddonNetwork`、`SearchRadarBlockEntity`/`AntennaBindOps`/`AntennaIndex`(PL-008)、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
 
 ## 最近结果（最多 3 条）
-- 城市（CITY-33–46，规划 v40–v51）已合 integrate，实机待验；明细见[交接归档](docs/ai/archive/2026-11-02-handoff-archive.md)（11-18 移出）。
+- 城市 CITY-33–46 已合，实机待验：见[交接归档](docs/ai/archive/2026-11-02-handoff-archive.md)。
 
 ## 索引
 - [经验](工作经验/INDEX.md) · [旧交接](docs/ai/ARCHIVE.md)。
