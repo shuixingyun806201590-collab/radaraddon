@@ -31,3 +31,7 @@ jar `feat/farmesh-unified-composite@e6a7ae359`，reobfJar+sealCores 成功，0 �
 
 ## 到齐顺序效应复核
 - 00173fd90 在流程最后补跑一次：tp 后 95 s 全部 live（首次 121 s）⇒ 顺序/缓存效应约 26 s；锁定版 b6a0f6dad 15 s、e6a7ae359 14 s，改善远大于该效应。
+
+## 回退逐条（默认 `composite yield false`，`fallbacks-default/`）与中止说明
+- 冷启动（`arrival/arrival-e6a7ae359-2.txt`）tp 后 15 s 全部 live；两机位 × 8 次 force：16 次 status 全部 `composite midframe failures 0`，原因与 `[forced …]` 逐条明示。
+- 用户经 AIRC 指示"停掉无关紧要的测试"，yield false 下的动态 a/b 在开头被中止（目录已删，无结论）；改为在 d28c87917 上只跑高速 a，合成开/关各一遍（见 `../8-d28c87917/`）。
