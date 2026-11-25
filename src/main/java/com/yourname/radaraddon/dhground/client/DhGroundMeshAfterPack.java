@@ -47,16 +47,19 @@ public final class DhGroundMeshAfterPack {
 	private static int fbo, colourTex, meshDepthTex, sceneCopy, picCopy, w, h, sceneW, sceneH, picW, picH;
 	private static int uFogSky;
 	// Experimental low-frequency correction, not a blur of the final scene.
-	private static int edgeFbo, edgeTex, edgePackTex, edgeW, edgeH, uEdgePass, uEdgeField, uEdgePackField, uEdgeReady;
+	private static int edgeFbo, edgeTex, edgePackTex, landTex, edgeW, edgeH, uEdgePass, uEdgeField, uEdgePackField, uEdgeReady;
 	private static boolean edgeBroken;
 	private static int uMeshDepth, uDepthPlanes, uMeshPlanes, uProjScale, uDhOpaque, uHasDhOpaque, uV4Debug, uV4Transport, uV4Geometry, uSceneOpaque, uHasSceneOpaque, uV4Hybrid;
 	private static int uV4Region, uV4Seam, uHorizonPts, uHorizonCount, uRegionalStrength, uV5Reconstruct;
+	private static int uLandField, uV6Land, uV6LandReady, uV6CameraHeight;
+	private static final boolean V6_LAND = !Boolean.getBoolean("radar.farmesh.v4f.noLand");
+	private static boolean landUnavailable;
 	private static final boolean V5_RECONSTRUCT = !Boolean.getBoolean("radar.farmesh.v4e.noReconstruct");
 	private static final boolean V4_REGION = !Boolean.getBoolean("radar.farmesh.v4d.noRegion");
 	private static final boolean V4_SEAM = !Boolean.getBoolean("radar.farmesh.v4d.noSeam");
 	private static int horizonCount;
 	// Startup-only experimental controls; normal rendering is mode 0.
-	private static final int V4_DEBUG = Math.max(0, Math.min(15, Integer.getInteger("radar.farmesh.v4e.debug", Integer.getInteger("radar.farmesh.v4d.debug", Integer.getInteger("radar.farmesh.v4c.debug", 0)))));
+	private static final int V4_DEBUG = Math.max(0, Math.min(20, Integer.getInteger("radar.farmesh.v4f.debug", Integer.getInteger("radar.farmesh.v4e.debug", Integer.getInteger("radar.farmesh.v4d.debug", Integer.getInteger("radar.farmesh.v4c.debug", 0))))));
 	private static final boolean V4_TRANSPORT = !Boolean.getBoolean("radar.farmesh.v4c.noTransport");
 	private static final boolean V4_GEOMETRY = Boolean.getBoolean("radar.farmesh.v4c.geometryFallback");
 	private static final boolean V4_HYBRID = !Boolean.getBoolean("radar.farmesh.v4c.noHybrid");
@@ -373,10 +376,11 @@ public final class DhGroundMeshAfterPack {
 			edgeFbo = GL30.glGenFramebuffers();
 			edgeTex = GL11.glGenTextures();
 			edgePackTex = GL11.glGenTextures();
+			if (V6_LAND && !landUnavailable) landTex = GL11.glGenTextures();
 		}
 		if (ew != edgeW || eh != edgeH) {
-			for (int side = 0; side < 2; side++) {
-				GL11.glBindTexture(GL11.GL_TEXTURE_2D, side == 0 ? edgeTex : edgePackTex);
+			for (int side = 0; side < (landTex != 0 ? 3 : 2); side++) {
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, side == 0 ? edgeTex : side == 1 ? edgePackTex : landTex);
 				GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, ew, eh, 0, GL11.GL_RGBA, GL11.GL_FLOAT, (FloatBuffer) null);
 				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
 				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
@@ -387,6 +391,18 @@ public final class DhGroundMeshAfterPack {
 			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, edgeTex, 0);
 			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT1, GL11.GL_TEXTURE_2D, edgePackTex, 0);
 			GL20.glDrawBuffers(new int[]{GL30.GL_COLOR_ATTACHMENT0, GL30.GL_COLOR_ATTACHMENT1});
+			if (landTex != 0) {
+				GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT2, GL11.GL_TEXTURE_2D, landTex, 0);
+				GL20.glDrawBuffers(new int[]{GL30.GL_COLOR_ATTACHMENT0, GL30.GL_COLOR_ATTACHMENT1, GL30.GL_COLOR_ATTACHMENT2});
+				if (GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
+					GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT2, GL11.GL_TEXTURE_2D, 0, 0);
+					GL11.glDeleteTextures(landTex);
+					landTex = 0;
+					landUnavailable = true;
+					GL20.glDrawBuffers(new int[]{GL30.GL_COLOR_ATTACHMENT0, GL30.GL_COLOR_ATTACHMENT1});
+					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH V4f land field unavailable; retaining V4e.1 water field");
+				}
+			}
 			if (GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
 				edgeBroken = true;
 				GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
@@ -412,6 +428,9 @@ public final class DhGroundMeshAfterPack {
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, edgeTex);
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + 6);
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, edgePackTex);
+		GL13.glActiveTexture(GL13.GL_TEXTURE0 + 10);
+		GL11.glBindTexture(GL11.GL_TEXTURE_2D, landTex != 0 ? landTex : colourTex);
+		GL20.glUniform1i(uV6LandReady, landTex != 0 ? 1 : 0);
 		return true;
 	}
 
@@ -420,7 +439,7 @@ public final class DhGroundMeshAfterPack {
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
 		int dh = 0, dhCompare = GL11.GL_NONE, oldEdgeBinding = -1, oldPackEdgeBinding = -1, oldDepthBinding = -1;
 		int opaque = 0, opaqueCompare = GL11.GL_NONE, oldOpaqueBinding = -1;
-		int sceneOpaque = 0, sceneOpaqueCompare = GL11.GL_NONE, oldSceneOpaqueBinding = -1;
+		int sceneOpaque = 0, sceneOpaqueCompare = GL11.GL_NONE, oldSceneOpaqueBinding = -1, oldLandBinding = -1;
 		sceneWaterWay = "unavailable";
 		packWaterWay = "geometric fallback (not sampled)";
 		try {
@@ -472,10 +491,16 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1i(uV4Region, V4_REGION ? 1 : 0);
 			GL20.glUniform1i(uV4Seam, V4_SEAM ? 1 : 0);
 			GL20.glUniform1i(uV5Reconstruct, V5_RECONSTRUCT ? 1 : 0);
+			GL20.glUniform1i(uLandField, 10);
+			GL20.glUniform1i(uV6Land, mode == 2 && V6_LAND && !landUnavailable ? 1 : 0);
+			GL20.glUniform1i(uV6LandReady, 0);
 			GL20.glUniform1i(uHorizonCount, horizonCount);
 			GL20.glUniform2fv(uHorizonPts, PTS);
 			GL20.glUniform1i(uSceneOpaque, 9);
 			GL20.glUniform1i(uHasSceneOpaque, 0);
+			GL13.glActiveTexture(GL13.GL_TEXTURE0 + 10);
+			oldLandBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
 			float mn = KEPT_PROJ.m32() / (KEPT_PROJ.m22() - 1f);
 			float mf = KEPT_PROJ.m32() / (KEPT_PROJ.m22() + 1f);
 			// dhDepth() resolved the projection of the actual sampled pack texture.
@@ -517,6 +542,7 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1f(uEdgeFar, (-KEPT_PROJ.m22() + KEPT_PROJ.m32() / 96f) * 0.5f + 0.5f);
 			GL20.glUniform1f(uEdgeReach, (float) DhGroundConfig.meshShaderEdgeBlur());
 			GL20.glUniform4f(uPackFog, hazeDensity, hazeExp, hazeHeight, mode == 2 ? hazeMost : 0f);
+			GL20.glUniform1f(uV6CameraHeight, lv == null ? -1f : (float)(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().y - lv.getSeaLevel()));
 			GL20.glUniform1f(uRegionalStrength, mode == 2 && fogFresh ? regionalStrength : 0f);
 			GL20.glUniform4f(uTint, (float) DhGroundConfig.meshShaderBrightness() * toneB, (float) DhGroundConfig.meshShaderSaturation() * toneS, (float) DhGroundConfig.meshShaderContrast(), (float) DhGroundConfig.meshShaderWarmth());
 			// EdgeReach=0 is a true off switch for the extra pass.
@@ -558,7 +584,7 @@ public final class DhGroundMeshAfterPack {
 						packWaterWay = "geometric fallback (DH depth size mismatch)";
 					}
 				}
-				if (V4_HYBRID || V4_DEBUG == 2) {
+				if (V4_HYBRID || V4_DEBUG == 2 || V6_LAND) {
 					int sceneCandidate = sceneOpaqueDepth(main);
 					if (sceneCandidate > 0 && sceneCandidate != dh && sceneCandidate != opaque) {
 						GL13.glActiveTexture(GL13.GL_TEXTURE0 + 9);
@@ -581,6 +607,10 @@ public final class DhGroundMeshAfterPack {
 			}
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 		} finally {
+			if (oldLandBinding >= 0) {
+				GL13.glActiveTexture(GL13.GL_TEXTURE0 + 10);
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldLandBinding);
+			}
 			if (oldSceneOpaqueBinding >= 0) {
 				GL13.glActiveTexture(GL13.GL_TEXTURE0 + 9);
 				if (sceneOpaque > 0 && sceneOpaqueCompare != GL11.GL_NONE) {
@@ -647,7 +677,9 @@ public final class DhGroundMeshAfterPack {
 		if (edgeFbo != 0) GL30.glDeleteFramebuffers(edgeFbo);
 		if (edgeTex != 0) GL11.glDeleteTextures(edgeTex);
 		if (edgePackTex != 0) GL11.glDeleteTextures(edgePackTex);
-		edgeFbo = edgeTex = edgePackTex = edgeW = edgeH = 0;
+		if (landTex != 0) GL11.glDeleteTextures(landTex);
+		edgeFbo = edgeTex = edgePackTex = landTex = edgeW = edgeH = 0;
+		landUnavailable = false;
 		edgeBroken = false;
 		if (fbo != 0) GL30.glDeleteFramebuffers(fbo);
 		if (colourTex != 0) GL11.glDeleteTextures(colourTex);
@@ -1041,12 +1073,13 @@ public final class DhGroundMeshAfterPack {
 	private static final String FSH = """
 			#version 150
 			in vec2 uv;
-			out vec4 o; out vec4 oPack;
+			out vec4 o; out vec4 oPack; out vec4 oLand;
 			uniform sampler2D Mesh; uniform sampler2D Scene; uniform sampler2D Dh; uniform sampler2D Pic; uniform sampler2D FogSky;
 			uniform sampler2D EdgeField; uniform sampler2D EdgePackField; uniform sampler2D MeshDepth;
 			uniform sampler2D DhOpaque; uniform int HasDhOpaque;
 			uniform int V4Debug; uniform int V4Transport; uniform int V4Geometry;
 			uniform int V4Region; uniform int V4Seam; uniform int V5Reconstruct;
+			uniform sampler2D LandField; uniform int V6Land; uniform int V6LandReady; uniform float V6CameraHeight;
 			uniform vec2 HorizonPts[8]; uniform int HorizonCount; uniform float RegionalStrength;
 			uniform sampler2D SceneOpaque; uniform int HasSceneOpaque; uniform int V4Hybrid;
 			uniform vec4 DepthPlanes; uniform vec2 MeshPlanes; uniform vec2 ProjScale;
@@ -1720,9 +1753,156 @@ public final class DhGroundMeshAfterPack {
 			    local = clamp(local, min(original,target), max(original,target));
 			    return clamp(mix(broad, local, blend), 0.0, 1.0);
 			}
+			// V4f: a separate, one-way land residual field. Water/land reference
+			// fields never share samples. Pack and DH vegetation are only inferred
+			// from geometry and opacity; no claim of a material ID.
+			float landHeight(vec2 p, float z) {
+			    return V6CameraHeight + z * rayLength(p) * sin(elevation(p));
+			}
+			bool meshLand(vec2 p) {
+			    return owner(p) == 1 && !meshWater(p);
+			}
+			// Return pack geometry even behind the mesh if the actual depth
+			// agrees. The near scene, water-height surfaces and sky are excluded.
+			float opaqueLandDepth(vec2 p) {
+			    if (!inside(p)) return 0.0;
+			    float front = texture(Scene,p).r;
+			    float back = 1.0;
+			    vec2 planes;
+			    bool paired;
+			    if (front < 0.99999) {
+			        if (front < EdgeFar) return 0.0;
+			        planes = DepthPlanes.xy;
+			        paired = HasSceneOpaque != 0;
+			        if (paired) back = texture(SceneOpaque,p).r;
+			    } else {
+			        if (!dhAt(p)) return 0.0;
+			        front = texture(Dh,p).r;
+			        planes = DepthPlanes.zw;
+			        paired = HasDhOpaque != 0;
+			        if (paired) back = texture(DhOpaque,p).r;
+			    }
+			    float z = axialDepth(front,planes);
+			    if (!(z > 0.0)) return 0.0;
+			    float h = landHeight(p,z);
+			    // Strictly elevated for unpaired data; do not treat a sea
+			    // plane or nearby transparent water as a land reference.
+			    if (h <= clamp(z*0.002, 3.0, 16.0) * (paired ? 1.0 : 1.75)) return 0.0;
+			    if (paired) {
+			        float zb = axialDepth(back,planes);
+			        if (!(zb > 0.0) || abs(zb-z) > max(1.5,z*0.002)) return 0.0;
+			    }
+			    return z;
+			}
+			float landAgreement(vec2 p, float z, vec2 q, float zb) {
+			    if (!(z>0.0 && zb>0.0)) return 0.0;
+			    // Screen distance alone is not proof that two mountains
+			    // represent the same ground; require comparable depth and height.
+			    float dw = 1.0-smoothstep(0.035,0.16,abs(log(z/zb)));
+			    float ht = clamp(max(z,zb)*0.007,6.0,45.0);
+			    return dw*(1.0-smoothstep(ht,ht*2.0,abs(landHeight(p,z)-landHeight(q,zb))));
+			}
+			// Share the already fitted atmosphere curve and sky probes, not
+			// the water tone. Preserve the current material's high frequency detail.
+			vec3 landBase(vec2 p, vec3 original, float z) {
+			    if (V6Land == 0 || V6CameraHeight <= 8.0 || z <= 0.0 || RegionalStrength <= 0.0) return original;
+			    float haze = 1.0-atmosphereT(z*rayLength(p));
+			    if (haze <= 0.01) return original;
+			    vec3 delta = clamp(regionalAir(p)-oldAir(p),vec3(-0.12),vec3(0.12));
+			    // Use only a bounded regional residual. No cloud blur or land
+			    // albedo replacement; leave the water path byte-for-byte intact.
+			    return clamp(original+0.40*RegionalStrength*haze*delta,0.0,1.0);
+			}
+			vec3 landResidual(vec3 mesh, vec3 pack) {
+			    vec3 d=pack-mesh;
+			    float y=lum(d);
+			    // Separate chromatic and luminance residual. Land materials may
+			    // differ, so never directly copy a reference pixel onto terrain.
+			    vec3 chroma=clamp(d-vec3(y),vec3(-0.14),vec3(0.14));
+			    return chroma+vec3(clamp(y,-0.12,0.10));
+			}
+			void addLandReference(vec2 p,float z,vec3 m,vec2 q,float radial,inout vec3 sum,inout float wsum,inout float support) {
+			    float zb=opaqueLandDepth(q);
+			    float w=radial*landAgreement(p,z,q,zb);
+			    if (w<=0.0001) return;
+			    vec3 b=texture(Pic,q).rgb;
+			    // Extremely different colours are often a different material,
+			    // a shadow edge or unmatched vegetation. Reject gradually.
+			    w*=1.0-smoothstep(0.30,0.70,length(b-m));
+			    if (w<=0.0001) return;
+			    sum+=landResidual(m,b)*w;
+			    wsum+=w;
+			    support=max(support,w);
+			}
+			vec4 buildLand(vec2 p) {
+			    if (V6Land==0 || V6CameraHeight<=8.0 || !meshLand(p)) return vec4(0.0);
+			    float z=terrainDepth(p,1);
+			    if (!(z>0.0) || landHeight(p,z)<=clamp(z*0.001,2.0,12.0)) return vec4(0.0);
+			    vec3 m=landBase(p,clamp(meshShown(p,elevation(p)),0.0,1.0),z);
+			    vec3 sum=vec3(0.0); float wsum=0.0,support=0.0;
+			    // Same-ray evidence is preferred; screen neighbours help where
+			    // there is no overlap. Fixed, bounded stencil, no dynamic loop.
+			    addLandReference(p,z,m,p,1.0,sum,wsum,support);
+			    vec2 px=1.0/vec2(textureSize(Scene,0));
+			    float reach=clamp(EdgeReach*float(textureSize(Scene,0).y),8.0,48.0);
+			    for (int k=0;k<8;k++) {
+			        float angle=float(k)*0.7853981634;
+			        vec2 dir=vec2(cos(angle),sin(angle));
+			        addLandReference(p,z,m,p+dir*px*min(8.0,reach),0.65,sum,wsum,support);
+			        addLandReference(p,z,m,p+dir*px*reach,0.25,sum,wsum,support);
+			    }
+			    if (wsum<=0.0001) return vec4(0.0);
+			    // Shrink unreliable/isolated matches towards zero. Premultiply
+			    // before storage; empty cells remain exact zero.
+			    float confidence=smoothstep(0.18,1.25,wsum)*support;
+			    return vec4((sum/wsum)*confidence,confidence);
+			}
+			vec3 applyLand(vec2 p, vec3 original, out float confidence) {
+			    confidence=0.0;
+			    if (V6Land==0 || V6LandReady==0 || V6CameraHeight<=8.0 || !meshLand(p)) return original;
+			    float z=terrainDepth(p,1);
+			    if (!(z>0.0) || landHeight(p,z)<=clamp(z*0.001,2.0,12.0)) return original;
+			    vec3 c=landBase(p,original,z);
+			    // Read the low-resolution field with a full-resolution material,
+			    // depth and colour guide. Never normalize sparse support to 1.
+			    ivec2 sz=textureSize(LandField,0);
+			    vec2 q=p*vec2(sz)-0.5;
+			    ivec2 at0=ivec2(floor(q)); vec2 f=fract(q);
+			    vec3 sum=vec3(0.0);
+			    vec3 raw=meshTone(p);
+			    for(int k=0;k<4;k++) {
+			        ivec2 off=ivec2(k%2,k/2);
+			        ivec2 at=clamp(at0+off,ivec2(0),sz-ivec2(1));
+			        vec4 t=texelFetch(LandField,at,0);
+			        if(t.a<=0.0001) continue;
+			        vec2 u=(vec2(at)+0.5)/vec2(sz);
+			        if(!meshLand(u)) continue;
+			        float w=(off.x==0?1.0-f.x:f.x)*(off.y==0?1.0-f.y:f.y);
+			        w*=landAgreement(p,z,u,terrainDepth(u,1));
+			        w*=1.0-smoothstep(0.12,0.38,length(meshTone(u)-raw));
+			        sum+=t.rgb*w; confidence+=t.a*w;
+			    }
+			    vec3 corrected=clamp(c+0.85*sum,0.0,1.0);
+			    return luminanceBudget(original,corrected,0.12,0.12);
+			}
 			// Debug modes may overwrite pack pixels, but only when explicitly enabled.
 			vec3 diagnostic(vec2 p) {
 			    int kind = owner(p);
+			    if (V4Debug >= 16) {
+			        if (V4Debug==16) {
+			            if (kind==1) return meshWater(p)?vec3(0.1,0.5,1.0):vec3(0.8,0.5,0.1);
+			            if (kind==2) return opaqueLandDepth(p)>0.0?vec3(0.2,0.8,0.3):vec3(0.7,0.15,0.6);
+			            return vec3(0.06);
+			        }
+			        if (kind!=1 || meshWater(p)) return texture(Pic,p).rgb*0.25;
+			        vec3 c=clamp(meshShown(p,elevation(p)),0.0,1.0);
+			        float confidence;
+			        vec3 result=applyLand(p,c,confidence);
+			        if (V4Debug==17) return c;
+			        if (V4Debug==18) return vec3(confidence);
+			        if (V4Debug==19) return min(abs(result-c)*4.0,vec3(1.0));
+			        return result;
+			    }
 			    if (V4Debug == 1) return kind == 0 ? vec3(0.06) : (kind == 1 ? (meshWater(p) ? vec3(0.1,0.6,1.0) : vec3(0.6,0.4,0.1)) : vec3(0.7,0.25,0.7));
 			    if (V4Debug == 2) {
 			        if (kind != 2) return vec3(0.06);
@@ -1774,8 +1954,10 @@ public final class DhGroundMeshAfterPack {
 			    return min(abs(delta) * 4.0, vec3(1.0));
 			}
 			void main() {
+			    oLand=vec4(0.0);
 			    if (EdgePass != 0) {
 			        buildEdge(uv);
+			        if(V6Land!=0) oLand=buildLand(uv);
 			        return;
 			    }
 			    oPack = vec4(0.0);
@@ -1804,6 +1986,9 @@ public final class DhGroundMeshAfterPack {
 			        float sd, blend;
 			        if (V5Reconstruct != 0) c = reconstructWater(uv, c, 1, sd, blend);
 			        else c = harmonizeWater(uv, c, 1);
+			    } else if (Clouds == 2 && V6LandReady != 0 && !meshWater(uv)) {
+			        float confidence;
+			        c = applyLand(uv,c,confidence);
 			    }
 			    o = vec4(c, 1.0);
 			}
@@ -1819,6 +2004,7 @@ public final class DhGroundMeshAfterPack {
 			GL20.glAttachShader(p, fs);
 			GL30.glBindFragDataLocation(p, 0, "o");
 			GL30.glBindFragDataLocation(p, 1, "oPack");
+			GL30.glBindFragDataLocation(p, 2, "oLand");
 			GL20.glLinkProgram(p);
 			GL20.glDeleteShader(vs);
 			GL20.glDeleteShader(fs);
@@ -1852,6 +2038,10 @@ public final class DhGroundMeshAfterPack {
 			uV4Region = GL20.glGetUniformLocation(p, "V4Region");
 			uV4Seam = GL20.glGetUniformLocation(p, "V4Seam");
 			uV5Reconstruct = GL20.glGetUniformLocation(p, "V5Reconstruct");
+			uLandField = GL20.glGetUniformLocation(p, "LandField");
+			uV6Land = GL20.glGetUniformLocation(p, "V6Land");
+			uV6LandReady = GL20.glGetUniformLocation(p, "V6LandReady");
+			uV6CameraHeight = GL20.glGetUniformLocation(p, "V6CameraHeight");
 			uHorizonPts = GL20.glGetUniformLocation(p, "HorizonPts[0]");
 			uHorizonCount = GL20.glGetUniformLocation(p, "HorizonCount");
 			uRegionalStrength = GL20.glGetUniformLocation(p, "RegionalStrength");
@@ -1883,6 +2073,6 @@ public final class DhGroundMeshAfterPack {
 	/** For /radar_farmesh status. */
 	static String status() {
 		return String.format(Locale.ROOT, "; with the shader pack: after its composite (clouds %s, depth %s, %s, light: %s), %d frames, %d depth copies, %d shadow-pass skips, %d releases%s%s",
-				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar +  "], V4e.1 mesh-water tag / " + packWaterWay + " / scene " + sceneWaterWay + " / hybrid " + V4_HYBRID + " / atmosphere " + (V4_TRANSPORT ? "on" : "off") + " / regional " + V4_REGION + " / seam guard " + V4_SEAM + " / full-res seam " + V5_RECONSTRUCT + " / geometry AB " + V4_GEOMETRY + " / debug " + V4_DEBUG, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
+				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar +  "], V4f mesh-water tag / " + packWaterWay + " / scene " + sceneWaterWay + " / hybrid " + V4_HYBRID + " / atmosphere " + (V4_TRANSPORT ? "on" : "off") + " / regional " + V4_REGION + " / seam guard " + V4_SEAM + " / full-res seam " + V5_RECONSTRUCT + " / land field " + (V6_LAND ? (landUnavailable ? "unavailable" : (landTex != 0 ? "ready" : "pending")) : "off") + " / geometry AB " + V4_GEOMETRY + " / debug " + V4_DEBUG, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
 	}
 }
