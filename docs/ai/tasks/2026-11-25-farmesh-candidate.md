@@ -24,6 +24,7 @@
 | client.meshCurvature / meshPlanetKm | true / 300 | 合成帧上曲率在原版/DH 范围外才开始 |
 | client.meshCells / meshKm | 48 / 64 | 不改 |
 | client.meshCornerCurve | false | |
+| client.meshPutQuota / meshBatchUpload | true / true | 到片率配额放入、合批上传。注意：慢帧 2% 下限不受 meshPutQuota 控制，故 meshPutQuota=false 的对照组**不是**候选前行为 |
 | client.horizonDisk / meshSky | true | |
 | server.meshFinalDensity / meshFinalDensityCoast | true / true | final 高度 |
 | server.meshTruth / meshTruthHeights | false / false | L0 不进本版 |
@@ -62,5 +63,27 @@
 
 结论：守 4 ms/帧时，c≥0.2 ms（llvmpipe 量级）在 ≤10 fps 下达不到 200 片/s，正常帧率下"本帧已花多"时也可低到 60 片/s。根治需降 c（同档多片合批上传，水色会话承接）与放入顺序按需要程度（wanted 近档先于替身，水色会话承接）；是否在 <20 fps 时放宽 4 ms，请 AIRC 定。
 
+## 5.1 AIRC 复审 754b023ca 非阻断项（读码，水色会话顺手处理 / 台架记录）
+1. need() 只在入队时算：rings 换 wanted 后 TO_PUT 优先级不更新（高速时替身转正仍排后）——每次换 wanted 重算或出队复核（水色）。
+2. meshBatchUpload=false 时 put() 内即时 flush，upload() 末尾 flush 返回 0，FrameClock.uploaded 丢字节——对照前修（水色）。
+3. <50 ms 帧上限可由"1.5 ms−已花"抬到 2 ms（默认开）：60 fps 的 P1/P2 须在台架B 用 754b023ca 重测，不沿用旧数。
+4. flush 在预算循环外：台架D 报 flush 单次最长耗时。
+5. putCost 测得前沿用旧预算：冷启动第一帧行为如实记。
+
+## 5.2 运行待验（出包说明须逐条列出）
+- P1/P2（60 fps 卡顿）两段：①台架（llvmpipe）给各段每帧 ms 上界与"0 个归因到网格的 >100 ms 尖峰"，数据只作归因、不可外推；②真 GPU 数字由用户装上 0.1.6.9 后 `/radar_farmesh selfcheck` 回传（不为此单发测试包）。
+- 其余见 §4 阻塞项与各台架报告。
+
+## 6 线二（0.1.6.9 扩大范围，AIRC 11-25：各自开关默认关，过门槛才改默认）
+| 项 | 归属 | 状态 |
+|---|---|---|
+| 光影下画网格 | 合成会话 | 已在候选（meshWithShaders=after + meshComposite），台架D BSL 第一组待出 |
+| 水面光学 / AO | 水色 | 代码在候选，开关 meshWaterOptics / meshArtAo 默认关 |
+| 远云 | 原实现 | f26256385 已合（786a14bbb），meshClouds 默认关；合成路径在 W 遍按合成深度遮挡 |
+| DH 数据 L1 | 水色 | 适配器在，未接线 |
+| 真实高度落盘 | 服务端 | 9859a528f 在候选，默认关 |
+| 自适应三角化 | 服务端 + 新会话 | 604ed8435（**dh_ground 协议 7→8**，meshAdaptive 默认关）未并入本轮；并入时六文件整体取，双端同 jar、全退再进 |
+
 ## 候选提交
-（编译通过后填）
+- **候选锁定版：`b33ddf1d9`**（= 46d45a3fa + 水色 e7cf518af：换 wanted 后 TO_PUT 重排、合批关时上传字节计数；46d45a3fa 为 = 754b023ca + 慢帧下限恢复在配额之前，部件上传也用；754b023ca 为 = 5b7f40bef + 水色 9312070c0 按需放入/到片率配额/合批上传，meshPutQuota/meshBatchUpload 默认开；预算统一为一套：旧下限经 quota 抬升，上限 <50 ms 2 ms、≥50 ms clamp(中位数×2%,4,20) ms）。此前锁定 `5b7f40bef`（AIRC 读码复审通过：远云两条阻断解除——meshClouds=false 时云影与 7b931e4bc 逐字相同；云顶点经 ModelViewMat）。`786a14bbb` 上已开跑的到齐时间与海床三张结论沿用（不涉云影）；回退逐条、动态 a/b、V8（meshClouds=false）在 5b7f40bef 上做。
+- 已编译成功（台架B，reobfJar+sealCores，0 编译错误，BENCHKEY 不可部署）：`73f7cd450`（306ff26d…）、`f85da94a9`（c36a2563…）、`7b931e4bc`（c95896b7…）、**`786a14bbb`（620ab59d…ea9569e7）** — 编译通过，运行待验

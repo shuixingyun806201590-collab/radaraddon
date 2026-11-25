@@ -63,6 +63,8 @@ in float fadeV;
 uniform float FarDebug;
 // meshArt cloud shadows (Fable 11-24 E, cheap): soft patches of 2-4 km over the ground, drifting; FarCloud.w how dark (0 off)
 uniform vec4 FarCloud;
+// (far clouds 11-25: sun's world x / y and z / y, the cloud base over the sea, the shadows' weight by the sun's height)
+uniform vec4 FarCloudSun;
 // (V8: this frame's sunrise / sunset glow, 0 none, by the weather)
 uniform float FarGlow;
 // (1: the land lit by the light map's sky texel as the water is; 0: meshArtLight's own light, already dark at night)
@@ -82,6 +84,16 @@ float cloudValue(vec2 p) {
     vec2 i = floor(p), f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// (far clouds 11-25: the cloud layer's own cover, kept the same as far_cloud.fsh's: a shadow lies under its cloud)
+float cloudValueQ(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float cloudCover(vec2 w) {
+    float n = 0.62 * cloudValueQ(w / 3000.0) + 0.30 * cloudValueQ(w / 1300.0 + vec2(17.0, 5.0)) + 0.08 * cloudValueQ(w / 420.0 + vec2(3.0, 11.0));
+    return smoothstep(0.44, 0.60, n);
 }
 void main() {
     // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)
@@ -292,10 +304,19 @@ void main() {
             }
         }
         if (FarCloud.w > 0.0) {
-            float n = 0.65 * cloudValue(worldXZ / 3000.0) + 0.35 * cloudValue(worldXZ / 1300.0 + vec2(17.0, 5.0));
-            // (r10: r7's 0.52-0.75 reached full shadow almost nowhere, two octaves rarely go so high: hardly seen)
-            // (water 11-24: on water the shadows come in with the air as the sky does: vanilla's water next to it has none)
-            g *= 1.0 - FarCloud.w * smoothstep(0.44, 0.60, n) * (water ? airW : 1.0);
+            // (AIRC review 11-25: meshClouds off (FarCloudSun.w < 0) the shadows exactly as before (the approved freeze, V8): two
+            // octaves of cloudValue, no sun offset. Only with the far clouds on, each shadow under its cloud along the sun)
+            if (FarCloudSun.w < 0.0) {
+                float n = 0.65 * cloudValue(worldXZ / 3000.0) + 0.35 * cloudValue(worldXZ / 1300.0 + vec2(17.0, 5.0));
+                // (water 11-24: on water the shadows come in with the air as the sky does: vanilla's water next to it has none)
+                g *= 1.0 - FarCloud.w * smoothstep(0.44, 0.60, n) * (water ? airW : 1.0);
+            } else {
+                // (the cloud overhead along the sun: this point's height over the sea up to the cloud base (FarCloudSun.z), across
+                // by the sun's slope (FarCloudSun.xy); FarCloudSun.w the sun high enough (0 low / night))
+                float hSea = FarHazeH.x + dot(viewPos, normalize(upV));
+                vec2 under = worldXZ + FarCloudSun.xy * max(FarCloudSun.z - hSea, 0.0);
+                g *= 1.0 - FarCloud.w * FarCloudSun.w * cloudCover(under) * (water ? airW : 1.0);
+            }
         }
         // (round 3, Fable: sunlit near ground warm, the far cold: a little warmth that the air takes away)
         // (r14: not on snow: it made the snowfields beige)

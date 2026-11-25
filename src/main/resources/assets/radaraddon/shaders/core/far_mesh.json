@@ -34,6 +34,7 @@
     {"name":"FarCurve","type":"float","count":1,"values":[0.0]},
     {"name":"FarCurveFrom","type":"float","count":1,"values":[0.0]},
     {"name":"FarCloud","type":"float","count":4,"values":[0.0,0.0,0.0,0.0]},
+    {"name":"FarCloudSun","type":"float","count":4,"values":[0.0,0.0,0.0,-1.0]},
     {"name":"FarFade","type":"float","count":3,"values":[0.0,0.0,0.0]}
   ]
 }

@@ -1,5 +1,7 @@
 package com.mojang.blaze3d.platform;
-public class NativeImage { final int w,h; final int[] px; public static long uploadedTexels, uploads;
- public NativeImage(int w,int h){this.w=w;this.h=h;px=new int[w*h];}
- public int getWidth(){return w;} public void setPixelRGBA(int x,int y,int c){px[y*w+x]=c;} public int getPixelRGBA(int x,int y){return px[y*w+x];}
- public void upload(int l,int a,int b,int c,int d,int ww,int hh,boolean bl,boolean cl,boolean mm,boolean close){uploads++;uploadedTexels+=(long)ww*hh;} }
+public class NativeImage { final int w,h; final int[] px; public final int[] gpu; public static long uploadedTexels, uploads;
+ public NativeImage(int w,int h){this.w=w;this.h=h;px=new int[w*h];gpu=new int[w*h];}
+ public int getWidth(){return w;} public int getHeight(){return h;} public void setPixelRGBA(int x,int y,int c){px[y*w+x]=c;} public int getPixelRGBA(int x,int y){return px[y*w+x];}
+ /** As GL: the w x h rectangle at (c, d) of the image to (a, b) of the texture (the GPU's copy here). */
+ public void upload(int l,int a,int b,int c,int d,int ww,int hh,boolean bl,boolean cl,boolean mm,boolean close){uploads++;uploadedTexels+=(long)ww*hh;
+  for(int y=0;y<hh;y++)for(int x=0;x<ww;x++)gpu[(b+y)*w+a+x]=px[(d+y)*w+c+x];} }
