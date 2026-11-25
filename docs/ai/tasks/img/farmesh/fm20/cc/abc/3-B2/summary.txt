@@ -1,0 +1,5 @@
+== 3-B2; monitor reloads (probe 0->1) 7; CC boots 7
+[before] Can't keep up 0 (behind 0.0 s total, most 0.0 s); TPS min 20.0 mean 20.0; tick mean 5.6 max 5.6 ms (1 samples); reads answered without waiting +0 (now 0); on their way left to vanilla 0; [RiderChunkGate] lines 0; HITCH lines 0; CC exceptions 0
+[ii] Can't keep up 0 (behind 0.0 s total, most 0.0 s); TPS min 20.0 mean 20.0; tick mean 10.5 max 14.0 ms (4 samples); reads answered without waiting +1 (now 1); on their way left to vanilla 0; [RiderChunkGate] lines 0; HITCH lines 0; CC exceptions 0
+[i] Can't keep up 14 (behind 115.8 s total, most 16.9 s); TPS min 10.4 mean 16.1; tick mean 65.9 max 96.2 ms (4 samples); reads answered without waiting +471 (now 472); on their way left to vanilla 0; [RiderChunkGate] lines 0; HITCH lines 0; CC exceptions 0
+[after] Can't keep up 0 (behind 0.0 s total, most 0.0 s); TPS min nan mean nan; tick mean nan max nan ms (0 samples); reads answered without waiting +20 (now 492); on their way left to vanilla 0; [RiderChunkGate] lines 0; HITCH lines 0; CC exceptions 0
