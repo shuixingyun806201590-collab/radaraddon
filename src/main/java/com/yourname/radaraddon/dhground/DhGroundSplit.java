@@ -113,8 +113,27 @@ public final class DhGroundSplit {
 
 	/** {@link #flags} by the edge rule ({@link #splitByEdges}), what the server uses. */
 	public static boolean[] flagsByEdges(java.util.function.IntBinaryOperator h, int tx, int tz, int n, int cell, double te, int sea) {
+		return flagsByEdges(h, tx, tz, n, cell, te, sea, null);
+	}
+
+	/**
+	 * The same, each world cell's answer kept in `cache` (key gx << 32 | gz; null: none) and taken from it when there: the ring
+	 * cells are the neighbouring tiles' own, worked out once (the answer is the cell's alone, so the same either way).
+	 */
+	public static boolean[] flagsByEdges(java.util.function.IntBinaryOperator h, int tx, int tz, int n, int cell, double te, int sea, java.util.Map<Long, Boolean> cache) {
 		boolean[] out = new boolean[(n + 2) * (n + 2)];
-		for (int i = -1; i <= n; i++) for (int j = -1; j <= n; j++) out[(i + 1) * (n + 2) + j + 1] = splitByEdges(h, tx * n + i, tz * n + j, cell, te, sea);
+		for (int i = -1; i <= n; i++) for (int j = -1; j <= n; j++) {
+			int gx = tx * n + i, gz = tz * n + j;
+			if (cache == null) {
+				out[(i + 1) * (n + 2) + j + 1] = splitByEdges(h, gx, gz, cell, te, sea);
+				continue;
+			}
+			long k = (long) gx << 32 | (gz & 0xFFFFFFFFL);
+			Boolean was = cache.get(k);
+			boolean v = was != null ? was : splitByEdges(h, gx, gz, cell, te, sea);
+			if (was == null) cache.put(k, v);
+			out[(i + 1) * (n + 2) + j + 1] = v;
+		}
 		return out;
 	}
 
@@ -137,8 +156,21 @@ public final class DhGroundSplit {
 			hi = Math.max(hi, v);
 		}
 		if (lo < sea && hi >= sea) return true;
-		return off(s, a, b, te) || off(east, b, e, te) || off(north, d, e, te) || off(west, a, d, te);
+		if (off(s, a, b, te) || off(east, b, e, te) || off(north, d, e, te) || off(west, a, d, te)) return true;
+		// (AIRC 11-25, shore <= 15 px: within SHORE_NEAR of the sea, the sub-cells' middles asked too, a shore through the cell's
+		// inside split it (12 regions: low flat shore p95 3.6 -> 3.2 blocks, 0.77 columns more a cell))
+		if (lo > sea + SHORE_NEAR || hi < sea - SHORE_NEAR) return false;
+		int q = cell / 4;
+		for (int k = 0; k < 4; k++) {
+			int v = h.applyAsInt(x0 + q + (k & 1) * half, z0 + q + (k >> 1) * half);
+			if (v == DhGroundTile.NONE) continue;
+			if ((v >= sea) != (hi >= sea)) return true;
+		}
+		return false;
 	}
+
+	/** Blocks from the sea within which a cell's sub-cells' middles are asked for a shore (splitByEdges). */
+	public static final int SHORE_NEAR = 2;
 
 	private static boolean off(int mid, int p, int q, double te) {
 		return mid != DhGroundTile.NONE && Math.abs(mid - (p + q) / 2.0) > te;

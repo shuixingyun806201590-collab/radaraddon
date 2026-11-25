@@ -137,8 +137,13 @@ public final class DhGroundFine {
 
 	/** `edges`: by DhGroundSplit's edge rule (the server's; threshold the edge middles' offset), else its full rule. */
 	public static DhGroundFine make(java.util.function.IntBinaryOperator h, DhGroundTile t, double threshold, boolean shore, boolean edges) {
+		return make(h, t, threshold, shore, edges, null);
+	}
+
+	/** With the edge rule's answers kept across tiles in `cache` (DhGroundSplit.flagsByEdges). */
+	public static DhGroundFine make(java.util.function.IntBinaryOperator h, DhGroundTile t, double threshold, boolean shore, boolean edges, java.util.Map<Long, Boolean> cache) {
 		int c = t.cell(), x0 = t.tx * t.size(), z0 = t.tz * t.size();
-		boolean[] split = edges ? DhGroundSplit.flagsByEdges(h, t.tx, t.tz, N, c, threshold, t.sea) : DhGroundSplit.flags(h, t.tx, t.tz, N, c, threshold, shore, t.sea);
+		boolean[] split = edges ? DhGroundSplit.flagsByEdges(h, t.tx, t.tz, N, c, threshold, t.sea, cache) : DhGroundSplit.flags(h, t.tx, t.tz, N, c, threshold, shore, t.sea);
 		short[] ex = filled(N * (N + 1)), ez = filled((N + 1) * N), sub = filled(N * N * 4);
 		DhGroundFine f = new DhGroundFine(split, ex, ez, sub);
 		for (int i = 0; i < N; i++) for (int j = 0; j <= N; j++) if (f.hasEdgeX(i, j)) ex[edgeXAt(i, j)] = (short) h.applyAsInt(x0 + i * c + c / 2, z0 + j * c);

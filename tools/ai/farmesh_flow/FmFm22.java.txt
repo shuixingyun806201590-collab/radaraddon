@@ -346,6 +346,7 @@ public final class FmFm22 {
 				}
 			}
 			if (Boolean.getBoolean("fmb.l0")) l0(level, x0, z0, kind, sea, makers[2]);
+			if (Boolean.getBoolean("fmb.seeded")) seeded(x0, z0, kind, makers[2]);
 			say(String.format(Locale.ROOT, "FMB FM22 region %s %d %d done: real land %.1f%%, shore columns %d", kind, x0, z0, 100.0 * count(realLand) / (R * R), realShore.size()));
 		}
 		if (fullCols > 0) say(String.format(Locale.ROOT, "FMB FM22 FULL-NOISE ground top: n %d mean %+.2f median %+.1f p95|.| %.1f p99|.| %.1f max|.| %.0f; changed %.1f%% of columns; land/sea flipped %.2f%%", fullCols, mean(fullDiff), pct(fullDiff, 0.5), pctAbs(fullDiff, 0.95), pctAbs(fullDiff, 0.99), pctAbs(fullDiff, 1.0), 100.0 * fullDiff.stream().filter(d -> d != 0).count() / fullCols, 100.0 * fullLandFlip / fullCols));
@@ -469,6 +470,35 @@ public final class FmFm22 {
 				throw new RuntimeException(ex);
 			}
 		}
+	}
+
+	/**
+	 * FM2-1b (b): the edge middles and sub-cells' middles of the region's tier-0 cells by the full search (rough guess, then the
+	 * final density's scan) and by the scan seeded from the edge's ends' mean (no rough search): how many differ, by how much,
+	 * and the time of each a column.
+	 */
+	static void seeded(int x0, int z0, String kind, DhGroundMaker m) {
+		long nf = 0, ns = 0, n = 0, differ = 0, most = 0;
+		for (int x = x0; x < x0 + R; x += 8) for (int z = z0; z < z0 + R; z += 8) {
+			int a = m.heightAt(x, z), b = m.heightAt(x + 8, z), d = m.heightAt(x, z + 8), e = m.heightAt(x + 8, z + 8);
+			int[][] pts = {{x + 4, z, a, b}, {x, z + 4, a, d}, {x + 2, z + 2, a, e}, {x + 6, z + 2, b, d}, {x + 2, z + 6, d, b}, {x + 6, z + 6, e, a}};
+			for (int[] p : pts) {
+				if (p[2] == DhGroundTile.NONE || p[3] == DhGroundTile.NONE) continue;
+				long t0 = System.nanoTime();
+				int full = m.groundFresh(p[0], p[1]);
+				long t1 = System.nanoTime();
+				int seed = m.groundSeeded(p[0], p[1], Math.floorDiv(p[2] + p[3], 2));
+				long t2 = System.nanoTime();
+				nf += t1 - t0;
+				ns += t2 - t1;
+				n++;
+				if (full != seed) {
+					differ++;
+					most = Math.max(most, Math.abs(full - seed));
+				}
+			}
+		}
+		say(String.format(Locale.ROOT, "FMB FM22 seeded %s: %d columns, differing %d (%.3f%%), most %d blocks; full %.1f us, seeded %.1f us a column", kind, n, differ, 100.0 * differ / Math.max(1, n), most, nf / 1e3 / Math.max(1, n), ns / 1e3 / Math.max(1, n)));
 	}
 
 	static int readSame, readOff, readOffSaid;

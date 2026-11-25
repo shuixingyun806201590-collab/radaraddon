@@ -192,7 +192,8 @@ public final class DhGroundMaker {
 		plain = plain.withCorners(corners);
 		// (FM2-1b adaptive cells, card §3h: tier 0, while the server is not too busy (DhGroundServer.adaptiveLevel); the split
 		// decided and the samples taken by the same column heights as the corners, so a cell is split the same in every tile)
-		DhGroundFine fine = tier == 0 && DhGroundConfig.meshAdaptive() && DhGroundServer.adaptiveLevel() >= 2 ? DhGroundFine.make(this::ground, plain, ADAPTIVE_EDGE_OFF, true, true) : null;
+		DhGroundFine fine = tier == 0 && DhGroundConfig.meshAdaptive() && DhGroundServer.adaptiveLevel() >= 2 ? DhGroundFine.make(this::ground, plain, ADAPTIVE_EDGE_OFF, true, true, splits) : null;
+		if (splits.size() > SPLITS_KEPT) splits.clear();
 		STAGE[0].addAndGet(cpu() - c0);
 		STAGED.incrementAndGet();
 		DhGroundTile coloured = colours(plain);
@@ -517,7 +518,21 @@ public final class DhGroundMaker {
 	static final double ADAPTIVE_OFF = 2.0;
 	/** The server's split rule (DhGroundSplit.splitByEdges): an edge's middle this far off its straight line (blocks). */
 	static final double ADAPTIVE_EDGE_OFF = 1.0;
+	/** The edge rule's answers by world cell, across tiles (a tile's ring is its neighbours' own cells): at most this many. */
+	private static final int SPLITS_KEPT = 200_000;
+	private final ConcurrentHashMap<Long, Boolean> splits = new ConcurrentHashMap<>();
 	static final java.util.concurrent.atomic.AtomicLong ADAPTIVE_TILES = new java.util.concurrent.atomic.AtomicLong(), ADAPTIVE_CELLS = new java.util.concurrent.atomic.AtomicLong();
+
+	/** The bench (FM2-1b (b)): column (x, z) worked out afresh (no cache), as ground() does. */
+	int groundFresh(int x, int z) {
+		return heightsBy == HEIGHTS_BASE ? base(x, z) : finer(density, finalCached, x, z, search(density, x, z));
+	}
+
+	/** The bench (FM2-1b (b)): column (x, z) by the final density's scan from `seed` (no rough search), uncached. */
+	int groundSeeded(int x, int z, int seed) {
+		if (finalCached == null || seed == DhGroundTile.NONE) return groundFresh(x, z);
+		return scan(finalCached, x, z, seed);
+	}
 
 	/** The bench (corner sampling prototype): column (x, z)'s top solid block as this maker has heights, cached as tiles are. */
 	int heightAt(int x, int z) {
