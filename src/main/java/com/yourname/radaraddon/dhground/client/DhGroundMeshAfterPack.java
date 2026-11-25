@@ -58,6 +58,53 @@ public final class DhGroundMeshAfterPack {
 	private static boolean broken, sceneFresh;
 	/** What the last frame used for "is it sky": "scene+DH", or "scene only (why)". */
 	static String depthWay = "-";
+	// These planes belong to the pack's DH depth returned by getDepthTex(),
+	// not necessarily to DH's native renderProxy texture. Never retain old
+	// planes after the texture or pipeline stops being available.
+	private static float packDhNear, packDhFar;
+	private static Class<?> packDhClass;
+	private static java.lang.reflect.Method packNearMethod, packFarMethod;
+	private static String packDhGuide = "unavailable";
+	private static boolean validPlanes(float n, float f) {
+		return Float.isFinite(n) && Float.isFinite(f) && n > 0f && f > n;
+	}
+
+	private static void packDhPlanes(Object compat, int texture) {
+		try {
+			Class<?> cls = compat.getClass();
+			if (packDhClass != cls || packNearMethod == null || packFarMethod == null) {
+				packNearMethod = cls.getMethod("getNearPlane");
+				packFarMethod = cls.getMethod("getFarPlane");
+				packDhClass = cls;
+			}
+			// Oculus 1.20.1-new DHCompat.getProjection() uses precisely these
+			// two values for the dhProjection uniform. The methods are static
+			// in that implementation; Method.invoke also supports instance methods.
+			Object n = packNearMethod.invoke(compat), f = packFarMethod.invoke(compat);
+			if (n instanceof Number nn && f instanceof Number ff) {
+				float near = nn.floatValue(), far = ff.floatValue();
+				if (validPlanes(near, far)) {
+					packDhNear = near;
+					packDhFar = far;
+					packDhGuide = "pack DH planes";
+					return;
+				}
+			}
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+			// Optional compatibility: no guessed projection on failure.
+		}
+		// For a different pack version, native planes are only a fallback when
+		// the actual sampled texture is the native texture.
+		if (DhGroundMeshDh.ready(Minecraft.getInstance().getFrameTime())
+				&& DhGroundMeshDh.depthTex == texture
+				&& validPlanes(DhGroundMeshDh.near, DhGroundMeshDh.far)) {
+			packDhNear = DhGroundMeshDh.near;
+			packDhFar = DhGroundMeshDh.far;
+			packDhGuide = "native matching texture";
+		} else {
+			packDhGuide = "unavailable (DH depth present, no matching planes)";
+		}
+	}
 
 	// ---- Iris by reflection
 	private static Object api;
@@ -84,6 +131,8 @@ public final class DhGroundMeshAfterPack {
 
 	/** Iris's DH depth texture, or 0 with depthWay saying why not. */
 	private static int dhDepth() {
+		packDhNear = packDhFar = 0f;
+		packDhGuide = "unavailable (no pack DH depth)";
 		if (!net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons")) {
 			depthWay = "scene only (no Distant Horizons)";
 			return 0;
@@ -103,6 +152,7 @@ public final class DhGroundMeshAfterPack {
 			Object t = dh.getClass().getMethod("getDepthTex").invoke(dh);
 			if (t instanceof Integer i && i > 0 && GL11.glIsTexture(i)) {
 				depthWay = "scene+DH";
+				packDhPlanes(dh, i);
 				return i;
 			}
 			depthWay = "scene only (no DH depth texture)";
@@ -217,12 +267,17 @@ public final class DhGroundMeshAfterPack {
 	 */
 	static boolean prime(float meshNear, float meshFar, Matrix4f view, boolean dhReady, float dhNear, float dhFar) {
 		if (broken || !sceneFresh || sceneCopy == 0 || !DhGroundComposite.primeReady()) return false;
-		int dh = dhReady ? dhDepth() : 0;
+		int dh = dhDepth();
+		// The prime compares depths numerically too; feeding it native DH
+		// planes for an unrelated pack texture would be just as unsafe.
+		// If DH is expected but its pack depth/planes are unavailable, keep
+		// the existing sky-only composite instead of covering unknown geometry.
+		if ((dh > 0 && !validPlanes(packDhNear, packDhFar)) || (dhReady && dh == 0)) return false;
 		float m22 = KEPT_PROJ.m22(), m32 = KEPT_PROJ.m32();
 		org.joml.Vector3f up = view.transformDirection(new org.joml.Vector3f(0, 1, 0));
 		DhGroundComposite.emptyGap = 1e-5f;
 		try {
-			DhGroundComposite.prime(sceneCopy, m32 / (m22 - 1f), m32 / (m22 + 1f), KEPT_PROJ.m00(), KEPT_PROJ.m11(), dh, dhNear, dhFar, meshNear, meshFar, up.x, up.y, up.z, false);
+			DhGroundComposite.prime(sceneCopy, m32 / (m22 - 1f), m32 / (m22 + 1f), KEPT_PROJ.m00(), KEPT_PROJ.m11(), dh, packDhNear, packDhFar, meshNear, meshFar, up.x, up.y, up.z, false);
 		} finally {
 			DhGroundComposite.emptyGap = 0f;
 		}
@@ -337,9 +392,8 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1i(uMeshDepth, 7);
 			float mn = KEPT_PROJ.m32() / (KEPT_PROJ.m22() - 1f);
 			float mf = KEPT_PROJ.m32() / (KEPT_PROJ.m22() + 1f);
-			// DH's planes are trusted only for the matching depth texture.
-			boolean dhGuide = dh > 0 && DhGroundMeshDh.ready(Minecraft.getInstance().getFrameTime()) && DhGroundMeshDh.depthTex == dh;
-			GL20.glUniform4f(uDepthPlanes, mn, mf, dhGuide ? DhGroundMeshDh.near : 0f, dhGuide ? DhGroundMeshDh.far : 0f);
+			// dhDepth() resolved the projection of the actual sampled pack texture.
+			GL20.glUniform4f(uDepthPlanes, mn, mf, packDhNear, packDhFar);
 			GL20.glUniform2f(uMeshPlanes, meshNear, meshFar);
 			GL20.glUniform2f(uProjScale, KEPT_PROJ.m00(), KEPT_PROJ.m11());
 			GL20.glUniform1i(uEdgePass, 0);
@@ -902,7 +956,9 @@ public final class DhGroundMeshAfterPack {
 			// Depth guide is deliberately soft: a mismatch can be an actual cliff,
 			// or a prediction error. No claim of true land/water material IDs.
 			float depthGuide(float a, float b) {
-			    if (a <= 0.0 || b <= 0.0) return 0.75;
+			    // Unknown depth cannot justify mixing potentially unrelated surfaces.
+			    // Fail closed; report the missing projection in status().
+			    if (a <= 0.0 || b <= 0.0) return 0.0;
 			    return 1.0 - smoothstep(0.28, 1.25, abs(log(a / b)));
 			}
 			vec3 sourceColour(vec2 p, int kind) {
@@ -1083,6 +1139,6 @@ public final class DhGroundMeshAfterPack {
 	/** For /radar_farmesh status. */
 	static String status() {
 		return String.format(Locale.ROOT, "; with the shader pack: after its composite (clouds %s, depth %s, %s, light: %s), %d frames, %d depth copies, %d shadow-pass skips, %d releases%s%s",
-				DhGroundConfig.meshShaderClouds(), depthWay, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
+				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar + "]", lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
 	}
 }
