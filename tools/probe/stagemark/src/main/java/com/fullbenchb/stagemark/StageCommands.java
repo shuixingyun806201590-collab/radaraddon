@@ -28,6 +28,12 @@ public final class StageCommands {
 				c.getSource().sendSuccess(() -> Component.literal("[stagemark] markers " + StageProbe.markers), false);
 				return 1;
 			})))
+			.then(Commands.literal("meshpix").executes(c -> {
+				MeshPix.points = new int[][] {{230, 420}, {235, 400}, {222, 440}, {820, 405}, {640, 380}, {1000, 445}, {1000, 470}, {640, 150}};
+				MeshPix.left = 4;
+				c.getSource().sendSuccess(() -> Component.literal("[stagemark] meshpix: 4 reads -> log"), false);
+				return 1;
+			}))
 			.then(Commands.literal("off").executes(c -> {
 				StageProbe.frames = 0;
 				c.getSource().sendSuccess(() -> Component.literal("[stagemark] off"), false);

@@ -11,5 +11,6 @@ public final class StageLast {
 	@SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
 	public static void stage(RenderLevelStageEvent e) {
 		StageProbe.at(e.getStage().toString(), "last");
+		MeshPix.at(e.getStage().toString());
 	}
 }
