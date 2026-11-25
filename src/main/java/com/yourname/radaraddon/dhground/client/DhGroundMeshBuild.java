@@ -475,7 +475,12 @@ public final class DhGroundMeshBuild {
 		int n=0;
 		// Collapse only when both encoded endpoint surfaces are exactly planar
 		// on the ground diagonal; otherwise the center is geometrically needed.
-		int[] topology=bareTwo && DhGroundCanopy.diagonal(lift,old) ? TWO : FAN;
+		// Keep the denser topology near the camera and where the center's
+		// lighting/band differs from the diagonal. NearFade is evaluated at
+		// each vertex in GLSL, so the near ring must not be simplified.
+		boolean sameLight=2*sc.vl[4]==sc.vl[0]+sc.vl[2];
+		boolean sameBand=2*Math.round(127*sc.vw[4])==Math.round(127*sc.vw[0])+Math.round(127*sc.vw[2]);
+		int[] topology=t.tier>=2 && bareTwo && sameLight && sameBand && DhGroundCanopy.diagonal(lift,old) ? TWO : FAN;
 		for(int k=0;k<topology.length;k+=3) {
 			int a=topology[k],b=topology[k+1],c=topology[k+2];
 			if(!DhGroundCanopy.visibleTriangle(lift,old,a,b,c)) continue;

@@ -73,6 +73,7 @@ uniform float FarGlow;
 // (1: the land lit by the light map's sky texel as the water is; 0: meshArtLight's own light, already dark at night)
 uniform float FarLandLit;
 in vec2 worldXZ;
+uniform vec2 FarCanopyOffset;
 // (WATER-1: the light map's brightness for sky light `level` at noon, DhGroundPalette.skyLight: l / (4 - 3 l), half way to its
 // gamma lift, 4% toward 0.75)
 float skyLightOf(float level) {
@@ -118,11 +119,12 @@ void main() {
         } else crownNormal = up;
         // Stable world-space variation, faded before undersampling;
         // no frame-time seed, no geometry displacement, no added texture.
-        float footprint = max(fwidth(worldXZ.x), fwidth(worldXZ.y));
+        vec2 canopyXZ = relXZ + FarCanopyOffset;
+        float footprint = max(fwidth(canopyXZ.x), fwidth(canopyXZ.y));
         float detail = (1.0-smoothstep(4.0,16.0,footprint)) *
                        (1.0-smoothstep(1000.0,5000.0,vertexDistance));
         if (detail > 0.01) {
-            float n = cloudValue(worldXZ / 24.0);
+            float n = cloudValue(canopyXZ / 24.0);
             crownTone += (n-0.5)*0.22*detail;
         }
         vec2 eq = abs(relXZ - FarVanillaSquare.yz);

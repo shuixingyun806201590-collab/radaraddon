@@ -900,6 +900,9 @@ public final class DhGroundMesh {
 
 	/** The live tiers drawn (one matrix kept, set anew each tier: no allocation a tier a frame); the parts drawn. */
 	private static int drawTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack) {
+		// Crown noise repeats every 64*24 blocks. Camera modulo in double
+		// precision avoids both origin-rebase jumps and FarCloud's time drift.
+		shader.safeGetUniform("FarCanopyOffset").set((float)(cam.x%1536.0),(float)(cam.z%1536.0));
 		int drawn = 0;
 		for (int t = 0; t < DhGroundTile.TIERS; t++) {
 			if (LIVE[t] == null || VERTICES[t] == 0) continue;

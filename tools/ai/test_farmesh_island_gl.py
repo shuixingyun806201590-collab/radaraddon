@@ -107,8 +107,18 @@ def worker(mode):
                             print("PIX",art,shader_mode,water,glow,fade,render(mark=0,lift=32,old=255,water=water,fade=fade)[2])
         return
     base=render(mark=0,lift=0); crown=render()
+    # The crown texture must not follow cloud drift. Exercise the near
+    # texture path and a whole noise period at a stationary synthetic camera.
+    uf4(loc(p,b"FarCloud"),123.,456.,0.,0.)
+    drifted=render()
+    uf4(loc(p,b"FarCloud"),0.,0.,0.,0.)
+    uf2(loc(p,b"FarCanopyOffset"),1536.,-1536.)
+    periodic=render()
+    uf2(loc(p,b"FarCanopyOffset"),0.,0.)
     checks=[
         ("crown raises synthetic silhouette",base[0]>0 and crown[0]>0 and crown[1]-base[1]>8),
+        ("crown color independent of cloud drift",drifted[2]==crown[2]),
+        ("crown noise periodic under camera offset wrapping",periodic[2]==crown[2]),
         ("zero lift culled",render(lift=0)[0]==0),
         ("loaded square culled",render(x=0)[0]==0),
         ("subsea base culled",render(y=-25)[0]==0),
