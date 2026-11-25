@@ -137,4 +137,9 @@
 - **未解决：雨天网格水比真实水暗约 27%（带外 0.73），其余时段 0.99–1.06。** sRGB 看是等比变暗非色相偏移 ⇒ 疑在每帧乘的 FarWaterLight（光照图“天光15/方块光0”那格）与原版雨天平滑光照的减光曲线不同。已加诊断 4fee783aa：status 输出 `water light now r g b (noon 0.99), rain, thunder, sky darken`；待台架 C 补雨/正午各一次 status + F3 天光等级后定修法。
 - 冻结组“DH/网格 4.16 倍、网格灰霾”是冻结版问题，after 同处 0.82–0.86，不再追。两次 DH 状态不同（冻结外侧是 DH 水、after 是雾）**未查明**，留观察。
 
+### 7.12 发版前范围（用户经 AIRC，11-25）
+- 候选锁定 d28c87917，feat/farmesh-unified-composite 冻结；出包前只保留：B 编译+冒烟、B 高速飞行动态 a、D 光影开 + meshWithShaders=off 的 GL 状态。
+- 挪到发版后（已通知台架撤回）：光学水面/AO 验证（台架D）、meshPutQuota/meshBatchUpload=false 对照（台架D）、dhprobe 海岸/建筑两处与雨天 water light 小测（台架C）、DH L1 接入。
+- 发版后待办：雨天网格水偏暗 27%（7.11）；L1 接入（FM2-1a §7.8 初步结论）；光学水面/AO 默认值。后续改动只推本分支。
+
 ## 8 审查结论（审查者填）
