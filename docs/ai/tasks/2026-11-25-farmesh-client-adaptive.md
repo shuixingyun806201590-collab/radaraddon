@@ -63,7 +63,7 @@
 - [x] 回归测试在旧代码上失败：`fm21b_mut.py` 每个变异都贴出失败项
 - [x] 开关默认 false（`meshTruthHeights`、`meshAdaptive`）；协议未改（v8 来自服务端）
 
-## 6 整机台架请求（待排队）
+## 6 整机台架请求（11-25 用户经 AIRC 指示：挪到发版后，已从台架 B/D 撤回；候选锁定 d28c87917 并冻结，本卡工作留在本分支，两键默认关）
 - jar 提交号：`45d337603`（分支 `feat/farmesh-client-adaptive`，含服务端 32f28de68），双端同一 jar（dh_ground 通道 8）；优先级低于候选锁定版（AIRC 11-25：台架 B 接在候选回退/动态之后，台架 D 接在光影第一组之后）
 - 配置键全集：`meshTruthHeights=true`、`meshAdaptive=true`（服务端同开）、其余保持候选默认（`meshPutQuota=true`、`meshBatchUpload=true`、`meshCells=48`、`meshFadeSeconds=1`、`meshArtAo`/`meshWaterOptics` 按候选卡）；对照组两个新键都 false
 - 机位：台架 B（光影 + 低帧率，验到达不卡死）、台架 D（GPU 上传与帧时）；容器专用服出片
