@@ -147,7 +147,7 @@ def main():
     kinds = [k for k in ("lowflat", "desert", "river", "ridge") if any(d[0] == k for d in data)]
     print("regions", len(data), {k: sum(1 for d in data if d[0] == k) for k in kinds})
     rows = {}
-    for cell in (2, 4, 8, 16, 32):
+    for cell in (2, 4, 8, 16, 32, 64):
         for kind, r, m, sea, h in data:
             mesh, fans, cells = surface(h, m, r, sea, cell)
             e, es, sh = measure(h, m, r, sea, mesh)
@@ -158,11 +158,33 @@ def main():
             g[3] += fans
             g[4] += cells
     print("\n# uniform cells: p95|err| all / slope>8 (n), shore shift median / p95, four-triangle cells")
-    for cell in (2, 4, 8, 16, 32):
+    for cell in (2, 4, 8, 16, 32, 64):
         for kind in kinds:
             g = rows[(kind, cell)]
             e, es, sh = np.concatenate(g[0]), np.concatenate(g[1]), np.concatenate(g[2])
             print(f"cell {cell:2d} {kind:8s} p95 {pct(e, 95):5.1f}  steep {pct(es, 95):5.1f} (n {len(es):6d})  shore {np.median(sh):4.1f} / {np.percentile(sh, 95):4.1f}  fans {100 * g[3] / g[4]:4.1f}%")
+    # adaptive, one level: 8-block cells over T split to 4 only (the cost of deciding: the 4-block grid's samples)
+    print("\n# adaptive 8 -> 4 only (one level)")
+    for test in ("half", "all"):
+        for T in (2.0,):
+            res = {}
+            for kind, r, m, sea, h in data:
+                base, _, _ = surface(h, m, r, sea, 8)
+                ref8 = cell_err(h, m, r, sea, base, 8, test) > T
+                refine = {8: np.zeros(((r + 2 * m) // 8, (r + 2 * m) // 8), bool)}
+                refine[8][m // 8:(m + r) // 8, m // 8:(m + r) // 8] = ref8
+                fin, _, _ = surface(h, m, r, sea, 8, refine)
+                e, es, sh = measure(h, m, r, sea, fin)
+                g = res.setdefault(kind, [[], [], [], 0, 0])
+                g[0].append(e)
+                g[1].append(es)
+                g[2].append(sh)
+                g[3] += ref8.size
+                g[4] += ref8.sum()
+            for kind in kinds:
+                g = res[kind]
+                e, es, sh = np.concatenate(g[0]), np.concatenate(g[1]), np.concatenate(g[2])
+                print(f"{test:4s} T {T:.0f} {kind:8s} p95 {pct(e, 95):5.1f}  steep {pct(es, 95):5.1f}  shore {np.median(sh):4.1f} / {np.percentile(sh, 95):4.1f}  8-cells split {100 * g[4] / g[3]:5.1f}%  samples x{(2 * g[3] + 6 * g[4]) / (2 * g[3]):.2f} of uniform 8")
     # adaptive: 8-block cells, refined to 4 where off by more than T at the test points, those to 2 the same way
     print("\n# adaptive from 8: cells over T at the test points split to 4, those again to 2 (test 'half': the server samples the half cells' corners and middles to decide; 'all': every column known, as L0/DH)")
     for test in ("half", "all"):
