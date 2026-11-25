@@ -42,7 +42,7 @@ def main():
         old=subprocess.check_output(["git","show",BASE+":"+SOURCE],cwd=ROOT,text=True)
         ov,of=shaders(old)
         # All pre-existing water helpers must be identical, not just similar.
-        assert norm(f[f.index("float lum(vec3"):f.index("float landHeight")])==norm(of[of.index("float lum(vec3"):of.index("// Debug modes may overwrite")])
+        assert norm(f[f.index("float lum(vec3"):f.index("float landDepthPixel")])==norm(of[of.index("float lum(vec3"):of.index("// Debug modes may overwrite")])
         assert current.count("GL11.glDrawArrays(")==old.count("GL11.glDrawArrays(")
         assert current.count("glGetTexImage(")==old.count("glGetTexImage(")
         print("PASS original water helpers and draw/readback call counts")
