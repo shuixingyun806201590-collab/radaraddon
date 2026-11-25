@@ -961,6 +961,40 @@ public final class DhGroundMeshAfterPack {
 			    if (a <= 0.0 || b <= 0.0) return 0.0;
 			    return 1.0 - smoothstep(0.28, 1.25, abs(log(a / b)));
 			}
+			// Approximate sea-relative height from the actual depth and view ray.
+			// This is a geometric confidence, not a water/material ID. The existing
+			// haze height is clamped to >= 8, so low/underwater cameras fail closed.
+			float surfaceHeight(vec2 p, float z) {
+			    return PackFog.z + z * rayLength(p) * sin(elevation(p));
+			}
+			float seaConfidence(vec2 p, float z) {
+			    if (!(z > 0.0 && PackFog.z > 8.0)) return 0.0;
+			    float h = abs(surfaceHeight(p, z));
+			    // Allow depth quantization and moderate projection error, but
+			    // do not classify high plateaus as open water.
+			    float tolerance = clamp(z * 0.003, 4.0, 18.0);
+			    return 1.0 - smoothstep(tolerance, tolerance * 2.0, h);
+			}
+			// Test local relief in world height, not raw screen depth: even flat
+			// sea has a steep depth gradient near the horizon. Only same-owner
+			// samples participate, so the owner transition itself is not a cliff.
+			float smoothSurface(vec2 p, int kind, float z) {
+			    if (z <= 0.0) return 0.0;
+			    float h = surfaceHeight(p, z);
+			    vec2 px = 4.0 / vec2(textureSize(Scene, 0));
+			    float relief = 0.0;
+			    for (int k = 0; k < 4; k++) {
+			        vec2 dir = k == 0 ? vec2(1,0) : k == 1 ? vec2(-1,0)
+			                 : k == 2 ? vec2(0,1) : vec2(0,-1);
+			        vec2 at = p + dir * px;
+			        if (owner(at) != kind) continue;
+			        float zd = terrainDepth(at, kind);
+			        if (zd <= 0.0) continue;
+			        relief = max(relief, abs(surfaceHeight(at, zd) - h));
+			    }
+			    float tolerance = clamp(z * 0.002, 2.0, 12.0);
+			    return 1.0 - smoothstep(tolerance, tolerance * 3.0, relief);
+			}
 			vec3 sourceColour(vec2 p, int kind) {
 			    return clamp(kind == 1 ? meshShown(p, elevation(p)) : texture(Pic, p).rgb, 0.0, 1.0);
 			}
@@ -977,7 +1011,15 @@ public final class DhGroundMeshAfterPack {
 			        vec2 at = p + vec2(cos(angle), sin(angle)) * radius;
 			        if (owner(at) != kind) continue;
 			        vec3 c = sourceColour(at, kind);
-			        float guide = depthGuide(z, terrainDepth(at, kind));
+			        float zd = terrainDepth(at, kind);
+			        float guide = depthGuide(z, zd);
+			        // Keep the existing wide depth guide on coherent water. Reject
+			        // high-relief neighbours when estimating the pack colour.
+			        if (kind == 2 && z > 0.0 && zd > 0.0) {
+			            float hdiff = abs(surfaceHeight(at, zd) - surfaceHeight(p, z));
+			            float tol = clamp(z * 0.004, 5.0, 24.0);
+			            guide *= 1.0 - smoothstep(tol, tol * 3.0, hdiff);
+			        }
 			        float w = guide * (1.0 - 0.85 * smoothstep(0.08, 0.35, length(c - anchor)));
 			        sum += c * w;
 			        count += w;
@@ -1028,7 +1070,16 @@ public final class DhGroundMeshAfterPack {
 			    }
 			    float distanceToPair = max(dm, db);
 			    float fade = 1.0 - smoothstep(0.08, 1.0, distanceToPair);
-			    float compatibility = depthGuide(terrainDepth(pm, 1), terrainDepth(pb, 2));
+			    float zm = terrainDepth(pm, 1), zb = terrainDepth(pb, 2);
+			    float compatibility = depthGuide(zm, zb);
+			    // Tighten cross-source pairing on raised/rough pack terrain,
+			    // rather than globally reducing the successful V3.1 water blend.
+			    float open = seaConfidence(pb, zb);
+			    if (open > 0.0) open *= smoothSurface(pb, 2, zb);
+			    if (zm > 0.0 && zb > 0.0) {
+			        float strictGuide = 1.0 - smoothstep(0.08, 0.40, abs(log(zm / zb)));
+			        compatibility = mix(compatibility * strictGuide, compatibility, open);
+			    }
 			    float weight = fade * compatibility;
 			    if (weight <= 0.0) return;
 			    vec2 localRadius = min(radius * 0.12, 12.0 / size);
@@ -1038,8 +1089,9 @@ public final class DhGroundMeshAfterPack {
 			    o = vec4(m * weight, weight);
 			    oPack = vec4(b * weight, weight);
 			}
-			// Colour-only correction by default. At the immediate seam remove at most
-			// 25% of the local residual; do not flatten terrain to the neighbourhood mean.
+			// Preserve the V3.1 blend on plausible open water. Protect pack land
+			// at full resolution, after upsampling the low-resolution fields,
+			// so a field texel on the water cannot wash out a mountain silhouette.
 			vec3 harmonize(vec2 p, vec3 original, int kind) {
 			    vec4 m = texture(EdgeField, p), b = texture(EdgePackField, p);
 			    float w = min(m.a, b.a);
@@ -1049,10 +1101,17 @@ public final class DhGroundMeshAfterPack {
 			    vec3 mm = m.rgb / max(m.a, 0.00001);
 			    vec3 bb = b.rgb / max(b.a, 0.00001);
 			    vec3 own = kind == 1 ? mm : bb;
-			    vec3 common = (mm + bb) * 0.5;
-			    vec3 corrected = original + w * (common - own);
-			    float residualDamping = 0.25 * smoothstep(0.85, 1.0, w);
-			    return clamp(mix(corrected, common, residualDamping), 0.0, 1.0);
+			    vec3 sharedTone = (mm + bb) * 0.5;
+			    float z = terrainDepth(p, kind);
+			    float open = seaConfidence(p, z);
+			    if (open > 0.0) open *= smoothSurface(p, kind, z);
+			    // Pack terrain is the reference. On non-water-like geometry,
+			    // cap the mean-shift to 12% of the V3.1 correction and preserve
+			    // its pixel residual. Do not alter the coverage or alpha.
+			    float strength = kind == 2 ? mix(0.12, 1.0, open) : 1.0;
+			    vec3 corrected = original + w * strength * (sharedTone - own);
+			    float residualDamping = 0.25 * smoothstep(0.85, 1.0, w) * open;
+			    return clamp(mix(corrected, sharedTone, residualDamping), 0.0, 1.0);
 			}
 			void main() {
 			    if (EdgePass != 0) {
