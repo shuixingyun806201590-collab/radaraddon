@@ -51,6 +51,10 @@ uniform sampler2D Sampler2;
 out vec4 fragColor;
 in float fadeV;
 uniform float FarDebug;
+// (reserved, FM2 water coverage: FarPass 0 the one pass (now), 1 ground pass, 2 water pass; FarOwnerView: the water owner debug
+// view (water session). Both 0: no effect yet)
+uniform float FarPass;
+uniform float FarOwnerView;
 // meshArt cloud shadows (Fable 11-24 E, cheap): soft patches of 2-4 km over the ground, drifting; FarCloud.w how dark (0 off)
 uniform vec4 FarCloud;
 // (V8: this frame's sunrise / sunset glow, 0 none, by the weather)
@@ -117,7 +121,11 @@ void main() {
         colour = mix(colour, avg, band);
     }
     // FarDebug 1 (/radar_farmesh debug 3): ground the server called water, now shown as ground above the sea, in red (bench)
-    if (!water && FarDebug > 0.5 && texture(Sampler1, texCoord0).a < 0.5) colour = vec3(1.0, 0.0, 0.0);
+    if (!water && FarDebug > 0.5 && FarDebug < 1.5 && texture(Sampler1, texCoord0).a < 0.5) colour = vec3(1.0, 0.0, 0.0);
+    // WATER-0 (plan 2026-11-25-farmesh-water-coverage-and-seabed, diagnosis): FarDebug 4 the mesh's water surface left out, 5 its
+    // ground under the sea (the sea bed) left out (/radar_farmesh debug 4 / 5)
+    if (FarDebug > 3.5 && FarDebug < 4.5 && water) discard;
+    if (FarDebug > 4.5 && !water && FarHazeH.x + dot(viewPos, normalize(upV)) < -0.5) discard;
     if (FarMode > 0.5) {
         vec3 sky = texture(Sampler2, vec2(0.5)).rgb;
         vec3 n = normalize(water ? upV : normalV);

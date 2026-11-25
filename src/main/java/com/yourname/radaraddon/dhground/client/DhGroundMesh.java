@@ -687,7 +687,7 @@ public final class DhGroundMesh {
 		float[] fog = RenderSystem.getShaderFogColor();
 		shader.safeGetUniform("FarFogColor").set(fog[0], fog[1], fog[2], 1f);
 		shader.safeGetUniform("FarFog").set(fogStart, fogEnd);
-		shader.safeGetUniform("FarDebug").set(DhGroundMeshBuild.debug == 3 ? 1f : 0f);
+		shader.safeGetUniform("FarDebug").set(DhGroundMeshBuild.debug == 3 ? 1f : DhGroundMeshBuild.debug >= 4 ? DhGroundMeshBuild.debug : 0f);
 		shader.safeGetUniform("FarMode").set(0f);
 		// (meshArt, Fable 11-24 round 1: aerial perspective L 14 km up to 500 over the sea, 60 km at 8000 and on; the haze the
 		// horizon's sky 15 % toward white, a little bluer; desaturation (1 - T)^0.7)
@@ -1364,10 +1364,10 @@ public final class DhGroundMesh {
 				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH off (written to the config)"), false);
 				return 1;
 			}))
-			.then(Commands.literal("debug").then(Commands.argument("mode", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 3)).executes(c -> {
+			.then(Commands.literal("debug").then(Commands.argument("mode", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 5)).executes(c -> {
 				DhGroundMeshBuild.debug = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "mode");
 				java.util.Arrays.fill(DIRTY, true);
-				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH debug " + DhGroundMeshBuild.debug + " (0 off, 1 full light, 2 no texture, 3 ground the server called water (sea bed above the sea) in red)"), false);
+				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH debug " + DhGroundMeshBuild.debug + " (0 off, 1 full light, 2 no texture, 3 ground the server called water (sea bed above the sea) in red, 4 no mesh water surface, 5 no mesh sea bed: WATER-0)"), false);
 				return 1;
 			})))
 			.then(Commands.literal("selfcheck")
