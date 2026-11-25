@@ -17,6 +17,10 @@ uniform mat4 ProjMat;
 // PL-025 §8 ⑨: a made-up planet's curve: a vertex sinks by its level distance from the camera squared times FarCurve
 // (1 / 2R, scaled by the camera's height: none low down); FarOrigin is where Position is measured from, less the camera
 uniform vec3 FarOrigin;
+uniform vec4 FarVanillaSquare;
+flat out int crownV;
+out float crownLiftV;
+out float crownBaseV;
 uniform float FarCurve;
 // (unified composite, AIRC 11-25 (1): the curve starts this far out (blocks, level distance): within it the mesh is flat like
 // vanilla's and DH's geometry it is compared with; 0: from the camera, as before)
@@ -35,6 +39,8 @@ out vec3 viewPos;
 void main() {
     vec3 rel = Position + FarOrigin;
     vec3 p = Position;
+    crownV = UV2.x > 10000 ? 1 : 0;
+    int delta = crownV == 1 ? UV2.x - 20000 : UV2.x;
     fadeV = 1.0;
     // (UV2.y -1: never faded, the horizon disk)
     if (FarFade.z > 0.0 && UV2.y != -1) {
@@ -42,7 +48,16 @@ void main() {
         float age = mod(FarFade.x - since + 32000.0, 32000.0) / 10.0;
         fadeV = clamp(age / FarFade.z, 0.0, 1.0);
         fadeV = fadeV * fadeV * (3.0 - 2.0 * fadeV);
-        p.y += (1.0 - fadeV) * float(UV2.x) / 4.0;
+        p.y += (1.0 - fadeV) * float(delta) / 4.0;
+    }
+    crownBaseV = p.y + FarOrigin.y;
+    crownLiftV = 0.0;
+    if (crownV == 1) {
+        vec2 eq = abs(rel.xz - FarVanillaSquare.yz);
+        float outside = max(eq.x,eq.y) - FarVanillaSquare.x;
+        float nearFade = FarVanillaSquare.x > 0.0 ? smoothstep(16.0,128.0,outside) : 0.0;
+        crownLiftV = mix(Color.b,Color.g,fadeV)*63.75*nearFade;
+        p.y += crownLiftV;
     }
     float past = max(length(rel.xz) - FarCurveFrom, 0.0);
     p.y -= (FarCurveFrom > 0.0 ? past * past : rel.x * rel.x + rel.z * rel.z) * FarCurve;
