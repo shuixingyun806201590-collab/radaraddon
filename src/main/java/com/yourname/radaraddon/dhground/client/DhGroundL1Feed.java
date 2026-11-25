@@ -100,7 +100,7 @@ public final class DhGroundL1Feed {
 							long key = (long) x << 32 | z & 0xFFFFFFFFL, now = System.nanoTime();
 							Long seen = SEEN.get(key);
 							if (seen != null && (seen > 0 ? now - seen < AGAIN_NS : now + seen < MISSED_NS)) continue;
-							int[] s = ISLAND_PROBE ? DhGroundDhTerrain.surfaceWithCanopy(level, x, z, cache) : DhGroundDhTerrain.surface(level, x, z, cache);
+							int[] s = DhGroundDhTerrain.surfaceWithCanopy(level, x, z, cache);
 							if (ISLAND_PROBE) probe(world, t, x, z, s);
 							read++;
 							did++;
