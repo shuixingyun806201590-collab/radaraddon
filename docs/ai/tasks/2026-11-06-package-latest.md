@@ -396,3 +396,10 @@
 - 完整离线 reobfJar 与 sealCores 通过，2m37s，证据 D:/5-package-20261126-v0169-build.log。包内版本/提交/dirty=false、CRC、三核封存及安装哈希通过。产物 build/release-candidates/0.1.6.9-d830a6847/early-warning-0.1.6.9.jar，96625684字节，SHA256 F737B46359B573F31DE019872E5E681B90AC06C9F58C51C753BE4E2F3A1079DA。
 - 2026-11-26 05:29:59+08:00按授权备份后直接原子覆盖海猴，旧0.1.6.8a备份 radaraddon-backups/20261126-052959，旧哈希 06A4A8BF9CBA7262C5E021C411F43DAF3D4AE262CEE05066847F5E0D9CC208DA；mods仅一份0.1.6.9。配置、存档、训练和其他会话工作未动，未杀/启动游戏。
 - 包含V4e.1，不含V4f。dh_ground FORMAT=8，与旧版不同，各端需同jar全退重启。专服未同步。本轮未运行游戏实测；正午/夜晚/雨天、动态镜头、无光影路径及真显卡开销待验；test_dh_ground.py原卡143过5败未重审，新区域生成停顿等已知问题见 docs/ai/releases/0.1.6.9-20261125.md，未称已修复。
+
+
+## 11-26 再次拉取并重编 0.1.6.9
+
+- 最新远端整合线仍44085d449，没有新提交；本轮重新构建源码 46f8b85c32089aa4bbc0b8a725d6973258202834（比上轮仅新增发布记录）。工作区干净，版本保持0.1.6.9，未变更生产代码。完整离线 reobfJar+sealCores 通过，2m32s，证据 D:/5-package-20261126-v0169-r2-build.log。
+- 包内版本/提交/dirty=false、CRC、封存和安装哈希通过。产物 build/release-candidates/0.1.6.9-46f8b85c3/early-warning-0.1.6.9.jar，96625685字节，SHA256 1D2397632D5B2C69DE8FCB45BA452A732CCAE0D9F7FB1FF890F25499608A692D。2026-11-26 07:53:23+08:00直接原子覆盖海猴，旧F737B463包备份 radaraddon-backups/20261126-075323；未改配置/存档/训练、未终止进程。
+- 运行待验、既有已知问题和协议要求与上轮一致；未新增游戏实测，专服未同步，双端同包重启。
