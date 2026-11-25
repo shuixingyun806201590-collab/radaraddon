@@ -220,6 +220,16 @@ public final class FmFm22 {
 						}
 					}
 					int with = bytes(tile), without = bytes(tile.withCorners(null));
+					// (FM2-1b adaptive cells: the real packet there and back keeps the fine samples)
+					if (tile.fine != null) {
+						fineTiles++;
+						fineCells += tile.fine.splitCells();
+						fineBytes += with - bytes(tile.withFine(null));
+						net.minecraft.network.FriendlyByteBuf fb = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+						DhGroundTilesPacket.encode(new DhGroundTilesPacket(0, new DhGroundTile[] {tile}), fb);
+						DhGroundTile back = DhGroundTilesPacket.decode(fb).tiles[0];
+						if (back.fine == null || !Arrays.equals(back.fine.split, tile.fine.split) || !Arrays.equals(back.fine.edgeX, tile.fine.edgeX) || !Arrays.equals(back.fine.edgeZ, tile.fine.edgeZ) || !Arrays.equals(back.fine.sub, tile.fine.sub)) fineBad++;
+					}
 					g.bytes += with;
 					g.bytesBefore += without;
 					all.bytes += with;
@@ -339,6 +349,7 @@ public final class FmFm22 {
 			say(String.format(Locale.ROOT, "FMB FM22 region %s %d %d done: real land %.1f%%, shore columns %d", kind, x0, z0, 100.0 * count(realLand) / (R * R), realShore.size()));
 		}
 		if (fullCols > 0) say(String.format(Locale.ROOT, "FMB FM22 FULL-NOISE ground top: n %d mean %+.2f median %+.1f p95|.| %.1f p99|.| %.1f max|.| %.0f; changed %.1f%% of columns; land/sea flipped %.2f%%", fullCols, mean(fullDiff), pct(fullDiff, 0.5), pctAbs(fullDiff, 0.95), pctAbs(fullDiff, 0.99), pctAbs(fullDiff, 1.0), 100.0 * fullDiff.stream().filter(d -> d != 0).count() / fullCols, 100.0 * fullLandFlip / fullCols));
+		if (fineTiles > 0) say(String.format(Locale.ROOT, "FMB FM22 adaptive: %d tiles with fine samples, cells split %.1f%%, fine bytes a tile %.0f, packet round trip differing %d", fineTiles, 100.0 * fineCells / (fineTiles * DhGroundTile.N * DhGroundTile.N), (double) fineBytes / fineTiles, fineBad));
 		say(String.format(Locale.ROOT, "FMB FM22 B base API vs generated chunks: n %d mean %+.2f p95|.| %.1f max|.| %.0f; base API %.3f ms a column", bErr.size(), mean(bErr), pctAbs(bErr, 0.95), pctAbs(bErr, 1.0), baseCount == 0 ? 0 : baseNanos / 1e6 / baseCount));
 		List<String> keys = new ArrayList<>(agg.keySet());
 		java.util.Collections.sort(keys);
@@ -461,6 +472,7 @@ public final class FmFm22 {
 	}
 
 	static int readSame, readOff, readOffSaid;
+	static long fineTiles, fineCells, fineBytes, fineBad;
 	static final List<Double> fullDiff = new ArrayList<>();
 	static long fullCols, fullLandFlip;
 

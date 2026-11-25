@@ -190,9 +190,18 @@ public final class DhGroundMaker {
 		int size = DhGroundTile.size(tier), cell = DhGroundTile.cell(tier);
 		for (int i = -1; i <= n + 1; i++) for (int j = -1; j <= n + 1; j++) corners[(i + 1) * DhGroundTile.CORNERS + j + 1] = ground(tx * size + i * cell, tz * size + j * cell);
 		plain = plain.withCorners(corners);
+		// (FM2-1b adaptive cells, card §3h: tier 0, while the server is not too busy (DhGroundServer.adaptiveLevel); the split
+		// decided and the samples taken by the same column heights as the corners, so a cell is split the same in every tile)
+		DhGroundFine fine = tier == 0 && DhGroundConfig.meshAdaptive() && DhGroundServer.adaptiveLevel() >= 2 ? DhGroundFine.make(this::ground, plain, ADAPTIVE_OFF, true) : null;
 		STAGE[0].addAndGet(cpu() - c0);
 		STAGED.incrementAndGet();
-		return colours(plain);
+		DhGroundTile coloured = colours(plain);
+		if (fine != null) {
+			ADAPTIVE_TILES.incrementAndGet();
+			ADAPTIVE_CELLS.addAndGet(fine.splitCells());
+			coloured = coloured.withFine(fine);
+		}
+		return coloured;
 	}
 
 	/**
@@ -503,6 +512,10 @@ public final class DhGroundMaker {
 		return Math.min(cap, Math.max(y, Math.min(y + CELL_Y - 1, top)));
 	}
 
+
+	/** Adaptive cells: a cell split where its surface is off the ground by more than this (blocks), card §3h. */
+	static final double ADAPTIVE_OFF = 2.0;
+	static final java.util.concurrent.atomic.AtomicLong ADAPTIVE_TILES = new java.util.concurrent.atomic.AtomicLong(), ADAPTIVE_CELLS = new java.util.concurrent.atomic.AtomicLong();
 
 	/** The bench (corner sampling prototype): column (x, z)'s top solid block as this maker has heights, cached as tiles are. */
 	int heightAt(int x, int z) {

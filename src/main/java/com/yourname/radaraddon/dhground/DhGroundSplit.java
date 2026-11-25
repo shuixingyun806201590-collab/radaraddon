@@ -85,6 +85,21 @@ public final class DhGroundSplit {
 		return c;
 	}
 
+	/** Seconds calm before the adaptive level goes up again. */
+	public static final int CALM = 10;
+
+	/**
+	 * The server's adaptive level a second on (card §3h): 2 split where the ground asks, 1 only where whole columns are known, 0
+	 * none. Down at once: the tile threads over 80% busy or ticks over 45 ms, 0; over 60% busy, 1. Up only after CALM seconds in
+	 * a row of wanting it (under 60% and 35 ms for 2). Returns {level, calm seconds counted}.
+	 */
+	public static int[] nextLevel(int level, int calm, double busy, double mspt) {
+		int want = busy > 0.8 || mspt > 45 ? 0 : busy > 0.6 ? 1 : mspt < 35 ? 2 : level;
+		if (want < level) return new int[] {want, 0};
+		if (want > level) return ++calm >= CALM ? new int[] {want, 0} : new int[] {level, calm};
+		return new int[] {level, 0};
+	}
+
 	/**
 	 * A tile's split flags (what the server sends): cells -1 to n both ways ((n + 2)^2, the ring included), flag (i, j) at
 	 * (i + 1) (n + 2) + j + 1; each by {@link #split} on its world cell, so a ring flag is the very flag the neighbouring tile
@@ -110,6 +125,8 @@ public final class DhGroundSplit {
 	public static boolean split(java.util.function.IntBinaryOperator h, int gx, int gz, int cell, double t, boolean shore, int sea) {
 		int x0 = gx * cell, z0 = gz * cell, q = cell / 4;
 		double a = h.applyAsInt(x0, z0), b = h.applyAsInt(x0 + cell, z0), d = h.applyAsInt(x0, z0 + cell), e = h.applyAsInt(x0 + cell, z0 + cell), m = h.applyAsInt(x0 + 2 * q, z0 + 2 * q);
+		// (a cell with no ground at a corner or its middle (the void): never split)
+		if (a == DhGroundTile.NONE || b == DhGroundTile.NONE || d == DhGroundTile.NONE || e == DhGroundTile.NONE || m == DhGroundTile.NONE) return false;
 		boolean fan = Math.abs(m - (a + b + d + e) / 4) > DhGroundMeshMath.FAN_EPS * cell / 8.0;
 		boolean land = false, water = false;
 		for (int u = 0; u <= 4; u++) for (int v = 0; v <= 4; v++) {
@@ -118,12 +135,14 @@ public final class DhGroundSplit {
 			if (!sub || corner) {
 				if (corner) {
 					int g = h.applyAsInt(x0 + u * q, z0 + v * q);
+				if (g == DhGroundTile.NONE) continue;
 					land |= g >= sea;
 					water |= g < sea;
 				}
 				continue;
 			}
 			int g = h.applyAsInt(x0 + u * q, z0 + v * q);
+				if (g == DhGroundTile.NONE) continue;
 			land |= g >= sea;
 			water |= g < sea;
 			double s = fan ? DhGroundMeshMath.fan(u / 4.0, v / 4.0, a, b, d, e, m) : v >= u ? a + u / 4.0 * (e - d) + v / 4.0 * (d - a) : a + u / 4.0 * (b - a) + v / 4.0 * (e - b);

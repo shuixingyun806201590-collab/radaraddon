@@ -61,6 +61,16 @@ public final class DhGroundTilesPacket {
 						b.writeShort(t.corner(ci, cj));
 					}
 				}
+				// v8 (FM2-1b adaptive cells, 11-25): none, or 1 and the split flags and fine samples (DhGroundFine.write)
+				if (t.fine == null) b.writeByte(0);
+				else {
+					b.writeByte(1);
+					try {
+						DhGroundFine.write(new io.netty.buffer.ByteBufOutputStream(b), t);
+					} catch (java.io.IOException e) {
+						throw new java.io.UncheckedIOException(e);
+					}
+				}
 			}
 		}
 	}
@@ -108,6 +118,13 @@ public final class DhGroundTilesPacket {
 				}
 			}
 			tiles[i] = new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth, corners);
+			if (corners != null && b.readUnsignedByte() == 1) {
+				try {
+					tiles[i] = tiles[i].withFine(DhGroundFine.read(new io.netty.buffer.ByteBufInputStream(b), tiles[i]));
+				} catch (java.io.IOException e) {
+					throw new IllegalArgumentException("rough ground fine samples", e);
+				}
+			}
 		}
 		return new DhGroundTilesPacket(world, tiles);
 	}
