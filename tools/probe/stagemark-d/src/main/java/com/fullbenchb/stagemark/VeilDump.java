@@ -146,6 +146,23 @@ final class VeilDump {
 		tex(sceneCopy, "mod-scene-f32.bin", true);
 		tex(picCopy, "mod-pic-rgba8.bin", false);
 		tex(dh, "iris-dh-f32.bin", true);
+		// (台架D, AIRC 11-25: our frame buffer's depth after the prime and the tiles: all near would mean the prime yielded everything)
+		if (fbo > 0 && GL30.glIsFramebuffer(fbo)) {
+			int rf = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, fbo);
+			int fw = field(c, "w"), fh = field(c, "h");
+			if (fw > 0 && fh > 0) {
+				ByteBuffer d = BufferUtils.createByteBuffer(fw * fh * 4);
+				GL11.glReadPixels(0, 0, fw, fh, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, d);
+				write("mod-fbo-depth-f32.bin", d);
+				meta.println("mod-fbo-depth-f32.bin " + fw + "x" + fh + " glError 0x" + Integer.toHexString(GL11.glGetError()));
+			}
+			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, rf);
+		}
+		for (String n : new String[] {"primes", "packPrimes", "primed"}) {
+			long v = lfield(c, n);
+			if (v >= 0) meta.println("field " + n + " " + v);
+		}
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, prev);
 		GL13.glActiveTexture(active);
 		GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, pack);

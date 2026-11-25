@@ -8,4 +8,4 @@ sed -i 's/^\(\s*meshWithShaders\s*=\s*\).*/\1"after"/; s/^\(\s*meshShaderClouds\
 grep -qE '^\s*meshComposite\s*=' $f && sed -i 's/^\(\s*meshComposite\s*=\s*\).*/\1true/' $f || sed -i 's/^\[client\]$/[client]\n\tmeshComposite = true/' $f
 sed -i 's/^bobView:.*/bobView:true/; s/^fovEffectScale:.*/fovEffectScale:1.0/; s/^renderClouds:.*/renderClouds:"true"/' game/options.txt
 grep -E "meshWithShaders|meshComposite|meshShaderClouds" $f | grep "="; grep -E "shaderPack|enableShaders" game/config/oculus.properties; ls game/mods | grep -c Distant
-tools/restart.sh cand
+tools/restart.sh ${2:-cand}
