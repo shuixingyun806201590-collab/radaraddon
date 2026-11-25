@@ -31,11 +31,12 @@ public final class DhGroundL1Feed {
 	private static java.util.concurrent.ExecutorService worker;
 	/** Worker thread only: a column (x, z packed) to when it was last read (found: the time; not found: minus the time). */
 	private static final HashMap<Long, Long> SEEN = new HashMap<>();
+	/** Tiers with a receiving tile at the successful read, same worker only. */
+	private static final HashMap<Long, Integer> SEEN_MASK = new HashMap<>();
 	private static volatile int seenWorld;
 	static volatile long read, found, offered, refused, passes, passNanos, passMost;
 	private static final boolean ISLAND_PROBE = Boolean.getBoolean("radar.farmesh.islandProbe");
-	// Opt in until a separate visual canopy renderer is ready; metadata-only
-	// updates can otherwise cause needless tile rebuilds in normal play.
+	// Enabled with the experimental crown renderer; noCanopy is the A/B control.
 	private static final boolean CANOPY_EVIDENCE = DhGroundCanopy.ENABLED || ISLAND_PROBE || Boolean.getBoolean("radar.farmesh.canopyEvidence");
 	private static int probeRows;
 	private static volatile long canopyFound;
@@ -78,13 +79,14 @@ public final class DhGroundL1Feed {
 	private static void pass(String dimension, int world, int cx, int cz, int loadedBlocks, int cells, long t0) {
 		if (world != seenWorld || SEEN.size() > KEPT_MOST) {
 			SEEN.clear();
+			SEEN_MASK.clear();
 			if (world != seenWorld) probeRows = 0;
 			seenWorld = world;
 		}
 		Object level = DhGroundDhTerrain.level(dimension);
 		if (level == null) return;
 		Object cache = DhGroundDhTerrain.cache();
-		int did = 0;
+		int did = 0, scanned = 0;
 		try {
 			for (int t = 0; t <= Math.min(TOP_TIER, DhGroundTile.TIERS - 1); t++) {
 				// (the tier's ring is cells of its cells each way (DhGroundRings), two more for the tiles' outer corners; not past
@@ -97,13 +99,15 @@ public final class DhGroundL1Feed {
 					for (int i = -d; i <= d; i++) {
 						boolean edge = i == -d || i == d;
 						for (int j = -d; j <= d; j += edge || d == 0 ? 1 : 2 * d) {
+							if ((scanned++ & 255)==0 && System.nanoTime()-t0>PASS_NS) return;
 							int x = bx + i * half, z = bz + j * half;
 							if ((Math.floorMod(x, cell) == 0) != (Math.floorMod(z, cell) == 0)) continue;
 							// (inside the loaded chunks the server's true columns come: L0, better than these)
 							if (Math.abs(x - cx) < loadedBlocks && Math.abs(z - cz) < loadedBlocks) continue;
 							long key = (long) x << 32 | z & 0xFFFFFFFFL, now = System.nanoTime();
 							Long seen = SEEN.get(key);
-							if (seen != null && (seen > 0 ? now - seen < AGAIN_NS : now + seen < MISSED_NS)) continue;
+							if (seen != null && (seen > 0 ? now - seen < AGAIN_NS && (SEEN_MASK.getOrDefault(key,0)&(1<<t))!=0 : now + seen < MISSED_NS)) continue;
+							if (!hasReceiver(t,x,z)) continue;
 							int[] s = CANOPY_EVIDENCE ? DhGroundDhTerrain.surfaceWithCanopy(level, x, z, cache) : DhGroundDhTerrain.surface(level, x, z, cache);
 							if (s != null && s.length >= 4 && s[3] != com.yourname.radaraddon.dhground.DhGroundSurfaceRule.NO_WATER) canopyFound++;
 							if (ISLAND_PROBE) probe(world, t, x, z, s);
@@ -119,6 +123,9 @@ public final class DhGroundL1Feed {
 								}
 								offered++;
 								SEEN.put(key, now);
+								int mask=0;
+								for(int tier=0;tier<=TOP_TIER;tier++) if(hasReceiver(tier,x,z)) mask|=1<<tier;
+								SEEN_MASK.put(key,mask);
 							}
 							if (did >= PASS_COLUMNS || System.nanoTime() - t0 > PASS_NS || DhGroundMeshTruth.backlog() > HOLD_AT) return;
 						}
@@ -128,6 +135,23 @@ public final class DhGroundL1Feed {
 		} finally {
 			DhGroundDhTerrain.clear(cache);
 		}
+	}
+
+	/** A column should not be read/cached as offered when no current tile
+	 * contains the sample. Include neighbour ring samples and all tiers. */
+	private static boolean hasReceiver(int tier,int x,int z) {
+		int cell=DhGroundTile.cell(tier),half=cell/2, size=DhGroundTile.size(tier);
+		boolean corner=Math.floorMod(x,cell)==0 && Math.floorMod(z,cell)==0;
+		boolean mid=Math.floorMod(x,cell)==half && Math.floorMod(z,cell)==half;
+		if(!corner && !mid) return false;
+		int tx=Math.floorDiv(x,size),tz=Math.floorDiv(z,size),n=DhGroundTile.N;
+		for(int a=-1;a<=1;a++) for(int b=-1;b<=1;b++) {
+			int i=Math.floorDiv(x-(tx+a)*size,cell),j=Math.floorDiv(z-(tz+b)*size,cell);
+			if(i< -1 || j< -1 || i>n+(corner?1:0) || j>n+(corner?1:0)) continue;
+			DhGroundTile tile=DhGroundMesh.had(DhGroundTile.key(tier,tx+a,tz+b));
+			if(tile!=null && (!corner || tile.corners!=null)) return true;
+		}
+		return false;
 	}
 
 	/**
