@@ -18,6 +18,10 @@ import org.joml.Matrix4f;
  */
 final class DhGroundMeshSky {
 	private static final int AROUND = 48;
+	private static final double[] AZ_COS=new double[AROUND+1], AZ_SIN=new double[AROUND+1];
+	static {
+		for(int i=0;i<=AROUND;i++) { double t=2*Math.PI*i/AROUND; AZ_COS[i]=Math.cos(t); AZ_SIN[i]=Math.sin(t); }
+	}
 
 	private DhGroundMeshSky() {
 	}
@@ -119,13 +123,16 @@ final class DhGroundMeshSky {
 			double e0 = h + (90 - h) * k / steps, e1 = h + (90 - h) * (k + 1) / steps;
 			// (V8: at sunset the freeze's grade, uncapped, by the glow)
 			float g = DhGroundMesh.SUNSET_GLOW;
-			float[] c0 = mixed(capped(skyGrade(e0), lum), skyGrade(e0), g), c1 = mixed(capped(skyGrade(e1), lum), skyGrade(e1), g);
+			float[] grade0=skyGrade(e0),grade1=skyGrade(e1);
+			float[] c0=mixed(capped(grade0,lum),grade0,g),c1=mixed(capped(grade1,lum),grade1,g);
+			double el0=Math.toRadians(e0),el1=Math.toRadians(e1);
+			float cos0=(float)Math.cos(el0),cos1=(float)Math.cos(el1);
+			double sin0=Math.sin(el0),sin1=Math.sin(el1);
 			for (int a = 0; a < AROUND; a++) {
-				double t0 = 2 * Math.PI * a / AROUND, t1 = 2 * Math.PI * (a + 1) / AROUND;
-				vertex(bb, pose, 1000f, Math.toRadians(e0), t0, c0[0], c0[1], c0[2], c0[3] * s);
-				vertex(bb, pose, 1000f, Math.toRadians(e1), t0, c1[0], c1[1], c1[2], c1[3] * s);
-				vertex(bb, pose, 1000f, Math.toRadians(e1), t1, c1[0], c1[1], c1[2], c1[3] * s);
-				vertex(bb, pose, 1000f, Math.toRadians(e0), t1, c0[0], c0[1], c0[2], c0[3] * s);
+				vertex(bb,pose,1000f,cos0,sin0,a,c0[0],c0[1],c0[2],c0[3]*s);
+				vertex(bb,pose,1000f,cos1,sin1,a,c1[0],c1[1],c1[2],c1[3]*s);
+				vertex(bb,pose,1000f,cos1,sin1,a+1,c1[0],c1[1],c1[2],c1[3]*s);
+				vertex(bb,pose,1000f,cos0,sin0,a+1,c0[0],c0[1],c0[2],c0[3]*s);
 			}
 		}
 		BufferUploader.drawWithShader(bb.end());
@@ -163,12 +170,13 @@ final class DhGroundMeshSky {
 		for (int s = 0; s < steps; s++) {
 			double e0 = Math.toRadians(lo + (hi - lo) * s / steps), e1 = Math.toRadians(lo + (hi - lo) * (s + 1) / steps);
 			float a0 = aLo + (aHi - aLo) * s / steps, a1 = aLo + (aHi - aLo) * (s + 1) / steps;
+			float cos0=(float)Math.cos(e0),cos1=(float)Math.cos(e1);
+			double sin0=Math.sin(e0),sin1=Math.sin(e1);
 			for (int k = 0; k < AROUND; k++) {
-				double t0 = 2 * Math.PI * k / AROUND, t1 = 2 * Math.PI * (k + 1) / AROUND;
-				vertex(bb, pose, r, e0, t0, red, green, blue, a0);
-				vertex(bb, pose, r, e1, t0, red, green, blue, a1);
-				vertex(bb, pose, r, e1, t1, red, green, blue, a1);
-				vertex(bb, pose, r, e0, t1, red, green, blue, a0);
+				vertex(bb,pose,r,cos0,sin0,k,red,green,blue,a0);
+				vertex(bb,pose,r,cos1,sin1,k,red,green,blue,a1);
+				vertex(bb,pose,r,cos1,sin1,k+1,red,green,blue,a1);
+				vertex(bb,pose,r,cos0,sin0,k+1,red,green,blue,a0);
 			}
 		}
 	}
@@ -187,22 +195,22 @@ final class DhGroundMeshSky {
 		for (int s = 0; s < steps; s++) {
 			double e0 = Math.toRadians(lo + (hi - lo) * s / steps), e1 = Math.toRadians(lo + (hi - lo) * (s + 1) / steps);
 			float a0 = aLo + (aHi - aLo) * s / steps, a1 = aLo + (aHi - aLo) * (s + 1) / steps;
+			float cos0=(float)Math.cos(e0),cos1=(float)Math.cos(e1);
+			double sin0=Math.sin(e0),sin1=Math.sin(e1);
 			for (int k = 0; k < AROUND; k++) {
-				double t0 = 2 * Math.PI * k / AROUND, t1 = 2 * Math.PI * (k + 1) / AROUND;
-				float w0 = sunSide(t0, SIDE_X), w1 = sunSide(t1, SIDE_X);
+				float w0=(float)smooth(-0.5,0.35,AZ_COS[k]*Math.signum(SIDE_X)),w1=(float)smooth(-0.5,0.35,AZ_COS[k+1]*Math.signum(SIDE_X));
 				float r0 = away[0] + (sun[0] - away[0]) * w0, g0 = away[1] + (sun[1] - away[1]) * w0, b0 = away[2] + (sun[2] - away[2]) * w0;
 				float r1 = away[0] + (sun[0] - away[0]) * w1, g1 = away[1] + (sun[1] - away[1]) * w1, b1 = away[2] + (sun[2] - away[2]) * w1;
-				vertex(bb, pose, r, e0, t0, r0, g0, b0, a0);
-				vertex(bb, pose, r, e1, t0, r0, g0, b0, a1);
-				vertex(bb, pose, r, e1, t1, r1, g1, b1, a1);
-				vertex(bb, pose, r, e0, t1, r1, g1, b1, a0);
+				vertex(bb,pose,r,cos0,sin0,k,r0,g0,b0,a0);
+				vertex(bb,pose,r,cos1,sin1,k,r0,g0,b0,a1);
+				vertex(bb,pose,r,cos1,sin1,k+1,r1,g1,b1,a1);
+				vertex(bb,pose,r,cos0,sin0,k+1,r1,g1,b1,a0);
 			}
 		}
 	}
 
-	private static void vertex(BufferBuilder bb, Matrix4f pose, float r, double e, double t, float red, float green, float blue, float alpha) {
-		float c = (float) Math.cos(e);
-		bb.vertex(pose, (float) (Math.cos(t) * c * r), (float) (Math.sin(e) * r), (float) (Math.sin(t) * c * r)).color(red, green, blue, Math.max(0, Math.min(1, alpha))).endVertex();
+	private static void vertex(BufferBuilder bb, Matrix4f pose, float r, float c, double s, int az, float red, float green, float blue, float alpha) {
+		bb.vertex(pose,(float)(AZ_COS[az]*c*r),(float)(s*r),(float)(AZ_SIN[az]*c*r)).color(red,green,blue,Math.max(0,Math.min(1,alpha))).endVertex();
 	}
 
 	static double smooth(double a, double b, double x) {

@@ -23,6 +23,25 @@ final class DhGroundMeshClouds {
 	}
 
 	static final int RINGS = 28, AROUND = 72;
+	private static final double[] RADII=new double[RINGS+1], ACOS=new double[AROUND+1], ASIN=new double[AROUND+1];
+	private static final float[] X=new float[(RINGS+1)*(AROUND+1)], Z=X.clone(), Y=new float[RINGS+1], ALPHA=Y.clone();
+	private static double cachedInner=Double.NaN,cachedReach=Double.NaN;
+	static {
+		for(int k=0;k<=AROUND;k++) { double a=2*Math.PI*k/AROUND; ACOS[k]=Math.cos(a); ASIN[k]=Math.sin(a); }
+	}
+	private static void prepare(double inner,double fadeIn,double reach,double y,double curve,float rain) {
+		if(inner!=cachedInner || reach!=cachedReach) {
+			for(int i=0;i<=RINGS;i++) {
+				double r=RADII[i]=ring(i,inner,reach);
+				for(int k=0;k<=AROUND;k++) { int at=i*(AROUND+1)+k; X[at]=(float)(ACOS[k]*r); Z[at]=(float)(ASIN[k]*r); }
+			}
+			cachedInner=inner; cachedReach=reach;
+		}
+		for(int i=0;i<=RINGS;i++) {
+			double r=RADII[i]; Y[i]=(float)(y-sink(r)*curve);
+			ALPHA[i]=(float)(DhGroundMeshSky.smooth(inner,fadeIn,r)*(1-DhGroundMeshSky.smooth(0.85*reach,reach,r))*Math.min(1,0.85+0.3*rain));
+		}
+	}
 
 	/** `cloudY` the base; `curve` the mesh's FarCurve (1 / 2R scaled); `reach` the mesh's edge; `haze` its colour, `hazeL` its length. */
 	static void draw(Matrix4f pose, Matrix4f projection, double camX, double camY, double camZ, double cloudY, double curve, double reach,
@@ -52,15 +71,9 @@ final class DhGroundMeshClouds {
 		RenderSystem.disableCull();
 		BufferBuilder bb = Tesselator.getInstance().getBuilder();
 		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-		for (int i = 0; i < RINGS; i++) {
-			double r0 = ring(i, inner, reach), r1 = ring(i + 1, inner, reach);
-			for (int k = 0; k < AROUND; k++) {
-				double a0 = 2 * Math.PI * k / AROUND, a1 = 2 * Math.PI * (k + 1) / AROUND;
-				vertex(bb, pose, r0, a0, y, curve, inner, fadeIn, reach, rain);
-				vertex(bb, pose, r1, a0, y, curve, inner, fadeIn, reach, rain);
-				vertex(bb, pose, r1, a1, y, curve, inner, fadeIn, reach, rain);
-				vertex(bb, pose, r0, a1, y, curve, inner, fadeIn, reach, rain);
-			}
+		prepare(inner,fadeIn,reach,y,curve,rain);
+		for(int i=0;i<RINGS;i++) for(int k=0;k<AROUND;k++) {
+			vertex(bb,i,k); vertex(bb,i+1,k); vertex(bb,i+1,k+1); vertex(bb,i,k+1);
 		}
 		// (AIRC review 11-25: the vertices camera-relative in world axes (far_cloud.vsh adds FarCloud.xy to Position.xz for the
 		// pattern), the view's turn in the model-view matrix, not on the CPU: the pattern then stays on the world as the head turns)
@@ -91,12 +104,9 @@ final class DhGroundMeshClouds {
 		return past * past;
 	}
 
-	private static void vertex(BufferBuilder bb, Matrix4f pose, double r, double a, double y, double curve, double inner, double fadeIn, double reach, float rain) {
-		double x = Math.cos(a) * r, z = Math.sin(a) * r;
-		// (the ring's fade: in past vanilla's clouds, out before the mesh's edge; a little more cover in rain)
-		float alpha = (float) (DhGroundMeshSky.smooth(inner, fadeIn, r) * (1 - DhGroundMeshSky.smooth(0.85 * reach, reach, r)) * Math.min(1, 0.85 + 0.3 * rain));
-		// (Position camera-relative: far_cloud.vsh adds FarCloud.xy for the pattern's place)
-		bb.vertex((float) x, (float) (y - sink(r) * curve), (float) z).color(1f, 1f, 1f, alpha).endVertex();
+	private static void vertex(BufferBuilder bb,int i,int k) {
+		int at=i*(AROUND+1)+k;
+		bb.vertex(X[at],Y[i],Z[at]).color(1f,1f,1f,ALPHA[i]).endVertex();
 	}
 
 	static void release() {
