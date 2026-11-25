@@ -114,8 +114,18 @@ public class Probe {
   for(int k=0;k<100000;k++){ int gx=r.nextInt(4000)-2000, gz=r.nextInt(4000)-2000; boolean east=r.nextBoolean();
    java.util.Set<Long> a=edgeVerts(gx,gz,east?1:2,fl), b=east? edgeVerts(gx+1,gz,3,fl) : edgeVerts(gx,gz+1,0,fl);
    if(!a.equals(b)) differ++; if(a.size()>2) withMid++; }
+  // a tile's border drawn from its ring flags (the neighbour not yet had) against the same border once the neighbour's own
+  // flags are had: for every border cell of 300 random tile pairs, the edge mask from the ring and from the neighbour the same
+  int ringDiffer=0, n8=DhGroundTile.N;
+  for(int k=0;k<300;k++){ int tx=r.nextInt(400)-200, tz=r.nextInt(400)-200;
+   boolean[] A=DhGroundSplit.flags(Probe::hSplit,tx,tz,n8,8,2.0,true,63), B=DhGroundSplit.flags(Probe::hSplit,tx+1,tz,n8,8,2.0,true,63), Cn=DhGroundSplit.flags(Probe::hSplit,tx,tz+1,n8,8,2.0,true,63);
+   for(int j=-1;j<=n8;j++){ if(DhGroundSplit.flag(A,n8,n8,j)!=DhGroundSplit.flag(B,n8,0,j)) ringDiffer++; if(DhGroundSplit.flag(A,n8,n8-1,j)!=DhGroundSplit.flag(B,n8,-1,j)) ringDiffer++; }
+   for(int i=-1;i<=n8;i++){ if(DhGroundSplit.flag(A,n8,i,n8)!=DhGroundSplit.flag(Cn,n8,i,0)) ringDiffer++; if(DhGroundSplit.flag(A,n8,i,n8-1)!=DhGroundSplit.flag(Cn,n8,i,-1)) ringDiffer++; }
+   for(int j=0;j<n8;j++){ int fromRing=DhGroundSplit.mask(DhGroundSplit.flag(A,n8,n8-1,j),DhGroundSplit.flag(A,n8,n8-1,j-1),DhGroundSplit.flag(A,n8,n8,j),DhGroundSplit.flag(A,n8,n8-1,j+1),DhGroundSplit.flag(A,n8,n8-2,j));
+    int fromNb=DhGroundSplit.mask(DhGroundSplit.flag(A,n8,n8-1,j),DhGroundSplit.flag(A,n8,n8-1,j-1),DhGroundSplit.flag(B,n8,0,j),DhGroundSplit.flag(A,n8,n8-1,j+1),DhGroundSplit.flag(A,n8,n8-2,j));
+    if(fromRing!=fromNb) ringDiffer++; } }
   long splitN=fl.values().stream().filter(x->x).count();
-  System.out.println("SPLIT templates="+n+" badArea="+bad+" neg="+neg+" inner="+inner+" edges=100000 differ="+differ+" midShare="+(withMid>5000&&withMid<95000)+" splitShare="+(100*splitN/fl.size()));
+  System.out.println("SPLIT templates="+n+" badArea="+bad+" neg="+neg+" inner="+inner+" edges=100000 differ="+differ+" midShare="+(withMid>5000&&withMid<95000)+" splitShare="+(100*splitN/fl.size())+" ringDiffer="+ringDiffer);
  }
  static int run(int seed, int CS, int ASKS){
    Random rnd=new Random(seed); int top=5; double[] rad=DhGroundRings.radii(top+1,0,48);
@@ -579,6 +589,7 @@ MUTATIONS = [
     ("the stamp not looked at", "in.readLong() != stamp", "in.readLong() == Long.MIN_VALUE", "DhGroundDiskCache", "DISKCACHE"),
     ("true heights: the stamp not looked at", "in.readInt() != VERSION || in.readLong() != stamp) {\n\t\t\t\t\tstale", "in.readInt() != VERSION) {\n\t\t\t\t\tstale", "DhGroundTruthDisk", "TRUTHDISK"),
     ("true heights: no water read back as a water face", "r.water[s] == Short.MIN_VALUE ? DhGroundSurfaceRule.NO_WATER : r.water[s]", "r.water[s]", "DhGroundTruthDisk", "TRUTHDISK"),
+    ("split: a tile's ring flags one cell off", "split(h, tx * n + i, tz * n + j, cell, t, shore, sea)", "split(h, tx * n + i + (i < 0 ? 1 : 0), tz * n + j, cell, t, shore, sea)", "DhGroundSplit", "SPLIT"),
     ("split: an edge's middle only for the cell's own split", "		return (south ? S : 0) | (east ? E : 0) | (north ? N : 0) | (west ? W : 0);", "		return 0;", "DhGroundSplit", "SPLIT"),
     ("split: a split cell's edges not all with middles", "		if (self) return S | E | N | W;", "		if (self) return S | E;", "DhGroundSplit", "SPLIT"),
     ("split: the fan's loop not closed", "			int r = (q + 1) % m;", "			int r = Math.min(q + 1, m - 1);", "DhGroundSplit", "SPLIT"),
@@ -673,7 +684,7 @@ def verdicts(out):
         "ONETIER": f("ONETIER", "missing") == "0",
         "TRUTHCACHE": f("TRUTHCACHE", "g") == "true,true,false" and f("TRUTHCACHE", "mixed") == "true,true,true" and f("TRUTHCACHE", "none") == "false" and f("TRUTHCACHE", "went") == "511"
         and f("TRUTHCACHE", "near") == "true" and f("TRUTHCACHE", "far") == "true" and f("TRUTHCACHE", "push") == "8,0,8" and f("TRUTHCACHE", "merged") == "10" and f("TRUTHCACHE", "restart") == "true",
-        "SPLIT": f("SPLIT", "badArea") == "0" and f("SPLIT", "neg") == "0" and f("SPLIT", "inner") == "0" and f("SPLIT", "differ") == "0" and f("SPLIT", "midShare") == "true" and f("SPLIT", "templates") == "33",
+        "SPLIT": f("SPLIT", "badArea") == "0" and f("SPLIT", "neg") == "0" and f("SPLIT", "inner") == "0" and f("SPLIT", "differ") == "0" and f("SPLIT", "ringDiffer") == "0" and f("SPLIT", "midShare") == "true" and f("SPLIT", "templates") == "33",
         "TRUTHDISK": f("TRUTHDISK", "first") == "true" and f("TRUTHDISK", "early") == "false" and f("TRUTHDISK", "back") == "70/62/1,50/none/4,33/none/0,-40/-41/2" and f("TRUTHDISK", "off") == "true" and f("TRUTHDISK", "lazy") == "true" and f("TRUTHDISK", "other") == "true" and f("TRUTHDISK", "tmp") == "0",
         "DISKCACHE": f("DISKCACHE", "miss") == "true" and f("DISKCACHE", "same") == "true" and f("DISKCACHE", "other") == "true" and f("DISKCACHE", "bad") == "true" and f("DISKCACHE", "trimmed") == "true" and f("DISKCACHE", "clean") == "true" and f("DISKCACHE", "gone") == "true",
         "VOID": f("VOID", "foot") == "68" and f("VOID", "has") == "false,true" and f("VOID", "empty") == "false" and f("VOID", "allEmpty") == "true" and f("VOID1", "empty") == "false",
@@ -725,7 +736,7 @@ if out is not None:
         "BOXES": "DH-B2-P2: default lanes, 52 headings, sea / plain / mountains: at most 27 000 boxes after merging, the finest tier along rows only (the same as before P2)",
         "ONETIER": "DH-B2-P2: with the finest lane empty and the coarser no bigger, every tile the one-tier lane had is still had at the 128 tier",
         "TRUTHCACHE": "FAR-MESH truth kept (Fable 11-24): merged a sample at a time (part truth, part rules), never going back to the rules; bounded, the farthest first; at most 8 tiles a second sent again, each once while waiting; forgotten on a restart",
-        "SPLIT": "FM2-1b adaptive cells (11-25, prototype): every template (split with its sub-cells' fans, 16 edge masks, v7 two or four) covers its cell exactly once, counter-clockwise, with no vertex inside another triangle's edge; 1e5 random shared cell edges carry the same vertices from both sides (no T-vertex), edge middles present on some and not all",
+        "SPLIT": "FM2-1b adaptive cells (11-25, prototype): every template (split with its sub-cells' fans, 16 edge masks, v7 two or four) covers its cell exactly once, counter-clockwise, with no vertex inside another triangle's edge; 1e5 random shared cell edges carry the same vertices from both sides (no T-vertex), edge middles present on some and not all; a tile's ring flags the neighbouring tile's own (a border drawn before the neighbour comes the same as after)",
         "TRUTHDISK": "FM2-1b (11-25): true columns on disk: not had (and not taken) until their region is loaded off the caller's thread; back the same after close and reopen (no water kept as none; negative places; tier 0's middles); off the sample lattice not kept; another stamp not read and its file deleted; no .tmp left",
         "DISKCACHE": "FAR-MESH disk cache D (Fable 11-24): a tile back the same after close and reopen, coloured or not apart; another stamp or a bad file not read and deleted (Fable 11-24); over the cap the least lately used file goes; no .tmp left",
         "VOID": "a cell without ground is known as such; the one next to it is not drawn down to the world's floor for it; a tile with none at all is empty",

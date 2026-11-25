@@ -86,6 +86,22 @@ public final class DhGroundSplit {
 	}
 
 	/**
+	 * A tile's split flags (what the server sends): cells -1 to n both ways ((n + 2)^2, the ring included), flag (i, j) at
+	 * (i + 1) (n + 2) + j + 1; each by {@link #split} on its world cell, so a ring flag is the very flag the neighbouring tile
+	 * has for that cell as its own.
+	 */
+	public static boolean[] flags(java.util.function.IntBinaryOperator h, int tx, int tz, int n, int cell, double t, boolean shore, int sea) {
+		boolean[] out = new boolean[(n + 2) * (n + 2)];
+		for (int i = -1; i <= n; i++) for (int j = -1; j <= n; j++) out[(i + 1) * (n + 2) + j + 1] = split(h, tx * n + i, tz * n + j, cell, t, shore, sea);
+		return out;
+	}
+
+	/** Flag (i, j), -1 to n, of a tile's flags. */
+	public static boolean flag(boolean[] flags, int n, int i, int j) {
+		return flags[(i + 1) * (n + 2) + j + 1];
+	}
+
+	/**
 	 * Whether world cell (gx, gz) of `cell` blocks is split: its surface (v7: corners, middle, two or four triangles) more
 	 * than `t` off the ground at the sub-cells' corners and middles (the samples the server takes to decide), or land and sea
 	 * both among its corners, middle and edge middles (the shore rule) when `shore`. `h` gives the ground at a world column;
