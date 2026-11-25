@@ -1049,10 +1049,10 @@ public final class DhGroundMeshAfterPack {
 			    vec3 mm = m.rgb / max(m.a, 0.00001);
 			    vec3 bb = b.rgb / max(b.a, 0.00001);
 			    vec3 own = kind == 1 ? mm : bb;
-			    vec3 common = (mm + bb) * 0.5;
-			    vec3 corrected = original + w * (common - own);
+			    vec3 meet = (mm + bb) * 0.5;
+			    vec3 corrected = original + w * (meet - own);
 			    float residualDamping = 0.25 * smoothstep(0.85, 1.0, w);
-			    return clamp(mix(corrected, common, residualDamping), 0.0, 1.0);
+			    return clamp(mix(corrected, meet, residualDamping), 0.0, 1.0);
 			}
 			void main() {
 			    if (EdgePass != 0) {
