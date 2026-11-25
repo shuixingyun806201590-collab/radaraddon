@@ -1,0 +1,3 @@
+[DhGround] FAR-MESH composite top-face bias on
+[DhGround] FAR-MESH composite top-face bias off
+[DhGround] FAR-MESH composite top-face bias off

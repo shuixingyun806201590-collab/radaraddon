@@ -9,10 +9,10 @@ st() { $XD cmd "radar_farmesh status"; sleep 3; grep "\[CHAT\]" $LOG | tail -1 |
 for cam in "water 4848.5 100 -1356.5 180 17" "walls 4848.5 300 -2200.5 0 30"; do
   set -- $cam; C=$1
   $XD cmd "tp @s $2 $3 $4 $5 $6"; sleep "${LOADWAIT:-60}"
-  for r in none off fabulous fbo depth shader failed none; do
+  for r in none off fabulous fbo depth shader failed none2; do r0=$r; r=${r%2};
     $XD cmd "radar_farmesh composite force $r"; sleep 2
     grep "\[CHAT\]" $LOG | tail -1 | sed 's/.*\[CHAT\] //' >> "$O/summary.txt"
-    sh "$C-force-$r"; echo "== $C $r" >> "$O/summary.txt"; st "$C-$r"
+    sh "$C-force-$r0"; echo "== $C $r0" >> "$O/summary.txt"; st "$C-$r0"
   done
 done
 $XD cmd "radar_farmesh composite force none"
