@@ -286,6 +286,8 @@ public final class DhGroundMesh {
 		int cells = DhGroundConfig.meshCells();
 		double height = Math.max(1, cam.y - level.getSeaLevel());
 		// (the higher the camera, the coarser the finest tier drawn: a ring at least twice as wide as the camera is high)
+		int previousFrom=from;
+		double previousSpeed=Math.hypot(wayX,wayZ);
 		from = 0;
 		while (from < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(from) * cells < 2 * height) from++;
 		top = from;
@@ -328,6 +330,7 @@ public final class DhGroundMesh {
 			wayX = jump ? 0 : 0.5 * wayX + 0.5 * dx / dt;
 			wayZ = jump ? 0 : 0.5 * wayZ + 0.5 * dz / dt;
 		}
+		if(lastCam!=null && DhGroundUploadPacer.transition(previousFrom,from,previousSpeed,Math.hypot(wayX,wayZ))) landingUntil=t+DhGroundUploadPacer.TRANSITION_NS;
 		lastCam = cam;
 		lastAt = t;
 		double speed = Math.hypot(wayX, wayZ), reach = radius[Math.min(top, from + 2)];
@@ -345,6 +348,10 @@ public final class DhGroundMesh {
 	private static long[] order = new long[0];
 	/** The camera's way (blocks a second), from its place at each ring update; how far on the asks look (s). */
 	private static double wayX, wayZ;
+	private static final boolean LAND_PACER=!Boolean.getBoolean("radar.farmesh.opt.noLandingPacer");
+	private static long landingUntil, pressuredFrames;
+	private static int uploadLane;
+	private static boolean uploadPressure;
 	private static Vec3 lastCam;
 	private static long lastAt;
 	private static final double LEAD = 3.0;
@@ -489,7 +496,10 @@ public final class DhGroundMesh {
 				}
 			}
 		}
-		for (Object[] in; (in = COLOURED.poll()) != null;) {
+		// Bound queue intake during a pressured frame; remaining entries stay queued.
+		for (int intake=0; !uploadPressure || intake<64; intake++) {
+			Object[] in=COLOURED.poll();
+			if(in==null) break;
 			Object[] e = java.util.Arrays.copyOf(in, 7);
 			e[5] = need((DhGroundTile) in[0]);
 			e[6] = putOrder++;
@@ -1398,18 +1408,30 @@ public final class DhGroundMesh {
 		long whole = DhGroundFrameClock.wholeMedian();
 		if (whole >= 50_000_000L) budget = Math.max(UPLOAD_BUDGET, Math.min(UPLOAD_SLOW_MOST, whole / 50));
 		budget = quota(budget, whole);
+		uploadPressure=LAND_PACER && DhGroundUploadPacer.pressured(DhGroundFrameClock.lastWhole(),whole,start<landingUntil);
+		if(uploadPressure) { budget=DhGroundUploadPacer.budget(budget,DhGroundFrameClock.spent()); pressuredFrames++; }
 		// (stutter 11-24: the tiles come (their colours into the textures) and the tiers' parts share the budget; one of each at
 		// least, so neither waits on the other)
 		putThisFrame = 0;
-		long c0 = System.nanoTime();
-		boolean c = colourTimed(), p = uploadTimed();
-		// (FM2-1b: corrected tiles' colour steps share the same time, at least one a frame while there are any; DhGroundMeshTruth)
-		boolean x = DhGroundMeshTruth.colourStep();
-		while ((c || p || x) && System.nanoTime() - start < budget) {
-			if (c) c = colourTimed();
-			if (p && System.nanoTime() - start < budget) p = uploadTimed();
-			if (x && System.nanoTime() - start < budget) x = DhGroundMeshTruth.colourStep();
+		if(uploadPressure) {
+			// Fair rotation: at least one lane per frame, but not three
+			// unconditional costly operations when landing work is already late.
+			int misses=0;
+			do {
+				int lane=uploadLane;
+				uploadLane=DhGroundUploadPacer.next(uploadLane);
+				boolean did=lane==0?colourTimed():lane==1?uploadTimed():DhGroundMeshTruth.colourStep();
+				misses=did?0:misses+1;
+			} while(misses<3 && System.nanoTime()-start<budget);
+		} else {
+			boolean c=colourTimed(), p=uploadTimed(), x=DhGroundMeshTruth.colourStep();
+			while((c||p||x) && System.nanoTime()-start<budget) {
+				if(c) c=colourTimed();
+				if(p && System.nanoTime()-start<budget) p=uploadTimed();
+				if(x && System.nanoTime()-start<budget) x=DhGroundMeshTruth.colourStep();
+			}
 		}
+		uploadPressure=false;
 		// (candidate blocker A: this frame's puts to the GPU at once, a row of blocks an upload; counted with the colours)
 		long f0 = System.nanoTime();
 		long bytes = DhGroundMeshColours.flush();
@@ -1701,6 +1723,7 @@ public final class DhGroundMesh {
 		worldAsked = worldAnswered = 0;
 		lastCam = null;
 		wayX = wayZ = 0;
+		landingUntil=0; uploadLane=0; uploadPressure=false; pressuredFrames=0;
 		java.util.Arrays.fill(LIVE_KEYS, null);
 		coverDone = null;
 		coverBusy = false;
@@ -1880,7 +1903,7 @@ public final class DhGroundMesh {
 		}
 		return String.format(Locale.ROOT, "[DhGround] FAR-MESH %s; tiers %d..%d (cells %d..%d m), out to %d km; wanted %d: come %d, on screen (live) %d; tiles had %d (stand-ins and leaving ones too); asked %d, answered %d; vertices %d (%s); draw calls %d; buffers filled off the render thread %d (%.2f ms each, %.2f ms at most), uploaded on it %d (%.2f ms each, %.2f ms at most: making %.2f, uploading %.2f, unbinding %.2f; %d vertices a part at most); tiers swapped %d (%.2f ms each, %.2f ms at most); drawn tiles worked out %d times (on the render thread %.2f ms each, %.2f ms at most; off it %.2f ms each, %.2f ms at most); texture blocks overwritten while had %d, none free %d; come -> on screen %s; within 1 km coarser than wanted by %.2f tiers now, %.2f on average (%d looks), %.2f at most%s",
 			on() ? "on" : "off", from, top, DhGroundTile.cell(from), DhGroundTile.cell(top), DhGroundConfig.meshKm(), wanted.size(), wantedCome(), wantedLive(), HAVE.size(), asked, answered, verts, by.toString().trim(), draws,
-			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, (!DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; " + PACK_NOTE) + (net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") ? "; Distant Horizons: " + DhGroundMeshDh.status() : "") + "; " + DhGroundComposite.status() + "; " + DhGroundMeshColours.depthStatus() + String.format(Locale.ROOT, "; arrival: %d coloured waiting (%d to put, wanted first), last taken in %.1f s ago, %d frames by the render tick (no drawing stage reached); put quota: a put %.3f ms with its share of the flush, %.0f tiles a second coming, %d flushes in %d uploads %.1f MB", COLOURED.size(), TO_PUT.size(), (System.nanoTime() - colourCallAt) / 1e9, arriveFallbacks, putCost / 1e6, comeRate, DhGroundMeshColours.flushes, DhGroundMeshColours.flushUploads, DhGroundMeshColours.flushBytes / 1e6))
+			rebuilds, rebuilds == 0 ? 0 : rebuildNanos / 1e6 / rebuilds, rebuildMost / 1e6, uploads, uploads == 0 ? 0 : uploadNanos / 1e6 / uploads, uploadMost / 1e6, STEP_MOST[0] / 1e6, STEP_MOST[1] / 1e6, STEP_MOST[2] / 1e6, STEP_MOST[3], swaps, swaps == 0 ? 0 : swapNanos / 1e6 / swaps, swapMost / 1e6, redraws, redraws == 0 ? 0 : redrawNanos / 1e6 / redraws, redrawMost / 1e6, redraws == 0 ? 0 : coverWorkNanos / 1e6 / redraws, coverWorkMost / 1e6, DhGroundMeshColours.overwrites, DhGroundMeshColours.slotsFull, latency() == null ? "-" : String.format(Locale.ROOT, "median %.0f ms, p95 %.0f ms", latency()[0], latency()[1]), nearNow, nearSamples == 0 ? 0 : nearSum / nearSamples, nearSamples, nearMost, (!DhGroundConfig.mesh() || !shaderPack() ? "" : DhGroundConfig.meshWithShaders() ? DhGroundMeshAfterPack.status() : "; " + PACK_NOTE) + (net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") ? "; Distant Horizons: " + DhGroundMeshDh.status() : "") + "; " + DhGroundComposite.status() + "; " + DhGroundMeshColours.depthStatus() + String.format(Locale.ROOT, "; arrival: %d coloured waiting (%d to put, wanted first), last taken in %.1f s ago, %d frames by the render tick (no drawing stage reached); put quota: a put %.3f ms with its share of the flush, %.0f tiles a second coming, %d flushes in %d uploads %.1f MB", COLOURED.size(), TO_PUT.size(), (System.nanoTime() - colourCallAt) / 1e9, arriveFallbacks, putCost / 1e6, comeRate, DhGroundMeshColours.flushes, DhGroundMeshColours.flushUploads, DhGroundMeshColours.flushBytes / 1e6) + "; landing pacer pressured frames " + pressuredFrames)
 			+ String.format(Locale.ROOT, "; colours worked out off the render thread %d (%.2f ms each, %.2f ms at most), put in on it %d (%.2f ms each, %.2f ms at most), being worked out %d (the longest waiting %.1f s), failed %d; tiers being built %d (the longest waiting %.1f s), builds failed %d; parts kept on the GPU unchanged %d",
 				coloured, coloured == 0 ? 0 : colourNanos / 1e6 / coloured, colourMost / 1e6, commits, commits == 0 ? 0 : commitNanos / 1e6 / commits, commitMost / 1e6, COLOURING.size(), oldest(COLOURING.values()), colourFailed, building(), oldest(java.util.Arrays.stream(BUILD_SINCE).filter(x -> x != 0).boxed().toList()), buildFailed, partsKept)
 			+ String.format(Locale.ROOT, "; v7 cells built %d, as four triangles %d (%.1f%%)", DhGroundMeshBuild.CELLS.get(), DhGroundMeshBuild.FANNED.get(), DhGroundMeshBuild.CELLS.get() == 0 ? 0 : 100.0 * DhGroundMeshBuild.FANNED.get() / DhGroundMeshBuild.CELLS.get())
