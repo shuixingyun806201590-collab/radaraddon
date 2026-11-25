@@ -474,13 +474,13 @@ public final class DhGroundServer {
 			java.util.Collections.sort(named);
 			for (String n : named) h = h * 31 + n.hashCode();
 			java.util.zip.CRC32 code = new java.util.zip.CRC32();
-			for (Class<?> c : new Class<?>[] {DhGroundMaker.class, DhGroundColours.class, DhGroundTile.class, DhGroundColumnCache.class, DhGroundMeshMath.class}) {
+			for (Class<?> c : new Class<?>[] {DhGroundMaker.class, DhGroundColours.class, DhGroundTile.class, DhGroundColumnCache.class, DhGroundMeshMath.class, DhGroundFine.class, DhGroundSplit.class}) {
 				try (var in = c.getResourceAsStream(c.getSimpleName() + ".class")) {
 					if (in != null) code.update(in.readAllBytes());
 				}
 			}
 			h = h * 31 + code.getValue();
-			h = h * 31 + (DhGroundConfig.meshFinalDensity() ? 1 : 0) + (DhGroundConfig.meshClimateLerp() ? 2 : 0) + (DhGroundConfig.meshBiomeLattice4() ? 4 : 0) + (DhGroundConfig.meshSharedClimate() ? 8 : 0) + (DhGroundConfig.meshCornerCurve() ? 16 : 0) + (DhGroundMaker.heightsConfigured() == DhGroundMaker.HEIGHTS_COAST ? 32 : 0);
+			h = h * 31 + (DhGroundConfig.meshFinalDensity() ? 1 : 0) + (DhGroundConfig.meshClimateLerp() ? 2 : 0) + (DhGroundConfig.meshBiomeLattice4() ? 4 : 0) + (DhGroundConfig.meshSharedClimate() ? 8 : 0) + (DhGroundConfig.meshCornerCurve() ? 16 : 0) + (DhGroundMaker.heightsConfigured() == DhGroundMaker.HEIGHTS_COAST ? 32 : 0) + (DhGroundConfig.meshAdaptive() ? 64 : 0);
 			String dim = level.dimension().location().toString().replaceAll("[^a-zA-Z0-9_.-]", "_");
 			java.nio.file.Path dir = level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("radaraddon_farmesh").resolve(dim);
 			return new DhGroundDiskCache(dir, h, mb * 1024L * 1024L, RadarAddonMod.LOGGER::warn);
@@ -562,10 +562,42 @@ public final class DhGroundServer {
 		}
 	}
 
+	/**
+	 * FM2-1b adaptive cells (card §3h): 2 split where the ground asks for it, 1 (until DH columns are wired: as 0) only where whole
+	 * columns are known, 0 none. Down at once while the tile threads are busy (over 80%: 0, over 60%: 1) or ticks run long (over
+	 * 45 ms: 0); up again after ADAPTIVE_CALM seconds under 60% and 35 ms. Only the splitting goes, never a tile.
+	 */
+	private static volatile int adaptiveLevel = 2;
+	private static long adaptiveLastCpu, adaptiveSwitches;
+	private static int adaptiveCalm;
+	private static double adaptiveBusy, adaptiveMspt;
+	static int adaptiveLevel() {
+		return adaptiveLevel;
+	}
+
+	/** Every second: the tile threads' busy share (their CPU over the last second) and the tick time, to the adaptive level. */
+	static void adaptiveTick(double busy, double mspt) {
+		adaptiveBusy = busy;
+		adaptiveMspt = mspt;
+		int[] lc = DhGroundSplit.nextLevel(adaptiveLevel, adaptiveCalm, busy, mspt);
+		if (lc[0] != adaptiveLevel) adaptiveSwitches++;
+		adaptiveLevel = lc[0];
+		adaptiveCalm = lc[1];
+	}
+
+	private static String adaptiveStatus() {
+		if (!DhGroundConfig.meshAdaptive()) return "off";
+		long tiles = DhGroundMaker.ADAPTIVE_TILES.get();
+		return String.format(Locale.ROOT, "level %d (tile threads busy %.0f%%, tick %.1f ms; %d switches), tiles made with it %d, their cells split %.1f%%", adaptiveLevel, 100 * adaptiveBusy, adaptiveMspt, adaptiveSwitches, tiles, tiles == 0 ? 0 : 100.0 * DhGroundMaker.ADAPTIVE_CELLS.get() / (tiles * DhGroundTile.N * DhGroundTile.N));
+	}
+
 	/** Every second: half the permits held back while the server's average tick is over 45 ms, given back under 35. */
 	private static void govern(net.minecraft.server.MinecraftServer server) {
 		if (gate == null || server == null) return;
 		float mspt = server.getAverageTickTime();
+		long cpuNow = cpuNanos.get();
+		adaptiveTick(poolThreads <= 0 ? 0 : (cpuNow - adaptiveLastCpu) / (poolThreads * 1e9), mspt);
+		adaptiveLastCpu = cpuNow;
 		int half = poolThreads / 2;
 		if (mspt > 45 && heldBack < half && gate.tryAcquire(half - heldBack)) heldBack = half;
 		else if (mspt < 35 && heldBack > 0) {
@@ -833,7 +865,7 @@ public final class DhGroundServer {
 			DhGroundConfig.server() ? "on" : "off (server.enabled = false)", r[0], r[1], r[2], n, n == 0 ? 0 : nanos.get() / 1e6 / n, n == 0 ? 0 : cpuNanos.get() / 1e6 / n, failed.get(), waiting.get(), kept, empty.get(), sent, known.get(), q[0], q[1], q[2], overBudget, outOfRange, outOfRangeRiding, noGround, ASKERS.size())
 			+ (madeAhead > 0 ? "; made ahead of fast mesh clients " + madeAhead : "")
 			+ stages()
-			+ String.format(Locale.ROOT, "; tile threads %d (%d held back while ticks run long); kept tiles let go %d; true heights: columns read %d (%d as chunks went), changed %d, sent %d, on disk %s; disk cache %s; biome cache %d hits, %d misses; climate lattice asks %d, interpolated agreeing %d of %d checked", poolThreads, heldBack, trimmed, DhGroundTruthHeights.read, DhGroundTruthHeights.unloadRead, DhGroundTruthHeights.changed, columnsSent, truthDiskStatus(), diskStatus(), DhGroundMaker.CACHE_HITS.get(), DhGroundMaker.CACHE_MISSES.get(), DhGroundMaker.LATTICE_ASKS.get(), DhGroundMaker.CLIMATE_SAME.get(), DhGroundMaker.CLIMATE_ALL.get()) + climateTiers()
+			+ String.format(Locale.ROOT, "; tile threads %d (%d held back while ticks run long); kept tiles let go %d; true heights: columns read %d (%d as chunks went), changed %d, sent %d, on disk %s; adaptive cells %s; disk cache %s; biome cache %d hits, %d misses; climate lattice asks %d, interpolated agreeing %d of %d checked", poolThreads, heldBack, trimmed, DhGroundTruthHeights.read, DhGroundTruthHeights.unloadRead, DhGroundTruthHeights.changed, columnsSent, truthDiskStatus(), adaptiveStatus(), diskStatus(), DhGroundMaker.CACHE_HITS.get(), DhGroundMaker.CACHE_MISSES.get(), DhGroundMaker.LATTICE_ASKS.get(), DhGroundMaker.CLIMATE_SAME.get(), DhGroundMaker.CLIMATE_ALL.get()) + climateTiers()
 			+ (DhGroundConfig.meshTruth() ? String.format(Locale.ROOT, "; truth (loaded world's tops): read %.3f ms a tick on average, %.3f p99, %.3f at most (%d samples that tick; budget %.1f, %d samples a tick at most); its thread's CPU %.3f / %.3f / %.3f (%d samples that tick; %.0f ns a sample), samples %d, tiles gained %d, sent again %d, left for the next tick %d, kept %d", DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.spentAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.p99() / 1e6, DhGroundTruth.longest / 1e6, DhGroundTruth.longestSamples, DhGroundTruth.BUDGET_NS / 1e6, DhGroundTruth.SAMPLES_TICK, DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.cpuAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.cpuP99() / 1e6, DhGroundTruth.cpuLongest / 1e6, DhGroundTruth.cpuLongestSamples, DhGroundTruth.samples == 0 ? 0 : (double) DhGroundTruth.cpuAll / DhGroundTruth.samples, DhGroundTruth.samples, DhGroundTruth.gained, DhGroundTruth.pushed, DhGroundTruth.deferred, truthKept()) : "")
 			+ (DhGroundMaker.TILES_CHECKED.get() > 0 ? String.format(Locale.ROOT, "; column cache proof: tiles %d checked, %d different; columns %d checked, %d different", DhGroundMaker.TILES_CHECKED.get(), DhGroundMaker.TILES_DIFFERENT.get(), DhGroundMaker.COLUMNS_CHECKED.get(), DhGroundMaker.COLUMNS_DIFFERENT.get()) : "");
 	}
