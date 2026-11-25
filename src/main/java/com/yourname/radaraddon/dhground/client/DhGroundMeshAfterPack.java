@@ -46,7 +46,7 @@ public final class DhGroundMeshAfterPack {
 	static long frames, shadowSkips, copies;
 	private static int fbo, colourTex, depthRb, sceneCopy, picCopy, w, h, sceneW, sceneH, picW, picH;
 	private static int uFogSky;
-	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog, uEdgeFar;
+	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog, uEdgeFar, uEdgeReach;
 	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
 	private static boolean primed;
 	static long primes;
@@ -300,6 +300,7 @@ public final class DhGroundMeshAfterPack {
 			}
 			// (the scene's depth at 96 blocks, by the projection kept with the depth: nearer things are not the border)
 			GL20.glUniform1f(uEdgeFar, (-KEPT_PROJ.m22() + KEPT_PROJ.m32() / 96f) * 0.5f + 0.5f);
+			GL20.glUniform1f(uEdgeReach, (float) DhGroundConfig.meshShaderEdgeBlur());
 			GL20.glUniform4f(uPackFog, hazeDensity, hazeExp, hazeHeight, mode == 2 ? hazeMost : 0f);
 			GL20.glUniform4f(uTint, (float) DhGroundConfig.meshShaderBrightness() * toneB, (float) DhGroundConfig.meshShaderSaturation() * toneS, (float) DhGroundConfig.meshShaderContrast(), (float) DhGroundConfig.meshShaderWarmth());
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
@@ -721,7 +722,7 @@ public final class DhGroundMeshAfterPack {
 			in vec2 uv;
 			out vec4 o;
 			uniform sampler2D Mesh; uniform sampler2D Scene; uniform sampler2D Dh; uniform sampler2D Pic; uniform sampler2D FogSky;
-			uniform int HasDh; uniform int Primed; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint; uniform vec4 PackFog; uniform float EdgeFar;
+			uniform int HasDh; uniform int Primed; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint; uniform vec4 PackFog; uniform float EdgeFar; uniform float EdgeReach;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 			void main() {
 			    vec4 m = texture(Mesh, uv);
@@ -774,19 +775,32 @@ public final class DhGroundMeshAfterPack {
 			        // this pixel's own. Only the mesh's side is changed. With the haze on)
 			        if (PackFog.w > 0.0) {
 			            vec2 px = 1.0 / vec2(textureSize(Scene, 0));
-			            float reach = 0.04 / px.y, sum = 0.0;
+			            // (user 11-25: "still a clear trace of the border: a wider blur". The disc's reach from 4 % to PackFog-free
+			            // EdgeReach of the screen's height (meshShaderEdgeBlur, 0.10), 64 places. A wide disc on every mesh pixel
+			            // would cost: twelve places on two rings looked at first, and the disc only where one of them is terrain)
+			            float reach = EdgeReach / px.y, sum = 0.0;
 			            vec3 acc = vec3(0.0);
-			            for (int k = 0; k < 32; k++) {
-			                float t = (float(k) + 0.5) / 32.0, r = sqrt(t) * reach, a = float(k) * 2.39996323;
+			            bool nearBorder = false;
+			            for (int k = 0; k < 12 && !nearBorder; k++) {
+			                float a = float(k) * 1.0471976, r = k < 6 ? reach : reach * 0.5;
 			                vec2 at = uv + vec2(cos(a), sin(a)) * r * px;
-			                float wgt = exp(-4.5 * t);
 			                float sd = texture(Scene, at).r;
-			                bool terrain = at.x >= 0.0 && at.x <= 1.0 && at.y >= 0.0 && at.y <= 1.0
+			                nearBorder = at.x >= 0.0 && at.x <= 1.0 && at.y >= 0.0 && at.y <= 1.0
 			                    && ((sd < 0.99999 && sd >= EdgeFar) || (sd >= 0.99999 && HasDh == 1 && texture(Dh, at).r < 0.99999));
-			                acc += wgt * (terrain ? texture(Pic, at).rgb : c);
-			                sum += wgt;
 			            }
-			            c = acc / sum;
+			            if (nearBorder && reach > 0.5) {
+			                for (int k = 0; k < 64; k++) {
+			                    float t = (float(k) + 0.5) / 64.0, r = sqrt(t) * reach, a = float(k) * 2.39996323;
+			                    vec2 at = uv + vec2(cos(a), sin(a)) * r * px;
+			                    float wgt = exp(-3.0 * t);
+			                    float sd = texture(Scene, at).r;
+			                    bool terrain = at.x >= 0.0 && at.x <= 1.0 && at.y >= 0.0 && at.y <= 1.0
+			                        && ((sd < 0.99999 && sd >= EdgeFar) || (sd >= 0.99999 && HasDh == 1 && texture(Dh, at).r < 0.99999));
+			                    acc += wgt * (terrain ? texture(Pic, at).rgb : c);
+			                    sum += wgt;
+			                }
+			                c = acc / sum;
+			            }
 			        }
 			    }
 			    o = vec4(c, 1.0);
@@ -819,6 +833,7 @@ public final class DhGroundMeshAfterPack {
 			uTint = GL20.glGetUniformLocation(p, "Tint");
 			uPackFog = GL20.glGetUniformLocation(p, "PackFog");
 			uEdgeFar = GL20.glGetUniformLocation(p, "EdgeFar");
+			uEdgeReach = GL20.glGetUniformLocation(p, "EdgeReach");
 			int was = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
 			vao = GL30.glGenVertexArrays();
 			GL30.glBindVertexArray(was);
