@@ -125,7 +125,7 @@ public class Probe {
     int fromNb=DhGroundSplit.mask(DhGroundSplit.flag(A,n8,n8-1,j),DhGroundSplit.flag(A,n8,n8-1,j-1),DhGroundSplit.flag(B,n8,0,j),DhGroundSplit.flag(A,n8,n8-1,j+1),DhGroundSplit.flag(A,n8,n8-2,j));
     if(fromRing!=fromNb) ringDiffer++; } }
   long splitN=fl.values().stream().filter(x->x).count();
-  System.out.println("SPLIT templates="+n+" badArea="+bad+" neg="+neg+" inner="+inner+" edges=100000 differ="+differ+" midShare="+(withMid>5000&&withMid<95000)+" splitShare="+(100*splitN/fl.size())+" ringDiffer="+ringDiffer);
+  System.out.println("SPLIT templates="+n+" badArea="+bad+" neg="+neg+" inner="+inner+" edges=100000 differ="+differ+" midShare="+(withMid>5000&&withMid<95000)+" splitShare="+(100*splitN/fl.size())+" ringDiffer="+ringDiffer+" selfMask="+DhGroundSplit.mask(true,false,false,false,false));
  }
  // FINE (FM2-1b adaptive cells' tile data): made from the column heights, the flags DhGroundSplit's; written and read back the
  // same (big differences escaped); two neighbouring tiles agree on their shared edge's middles (had or not, and the value);
@@ -712,7 +712,7 @@ def verdicts(out):
         "TRUTHCACHE": f("TRUTHCACHE", "g") == "true,true,false" and f("TRUTHCACHE", "mixed") == "true,true,true" and f("TRUTHCACHE", "none") == "false" and f("TRUTHCACHE", "went") == "511"
         and f("TRUTHCACHE", "near") == "true" and f("TRUTHCACHE", "far") == "true" and f("TRUTHCACHE", "push") == "8,0,8" and f("TRUTHCACHE", "merged") == "10" and f("TRUTHCACHE", "restart") == "true",
         "FINE": f("FINE", "roundTrip") == "0" and f("FINE", "flags") == "0" and f("FINE", "edge") == "0" and f("FINE", "shared") == "true" and f("FINE", "level") == "0,0,2,1,0",
-        "SPLIT": f("SPLIT", "badArea") == "0" and f("SPLIT", "neg") == "0" and f("SPLIT", "inner") == "0" and f("SPLIT", "differ") == "0" and f("SPLIT", "ringDiffer") == "0" and f("SPLIT", "midShare") == "true" and f("SPLIT", "templates") == "33",
+        "SPLIT": f("SPLIT", "badArea") == "0" and f("SPLIT", "neg") == "0" and f("SPLIT", "inner") == "0" and f("SPLIT", "differ") == "0" and f("SPLIT", "ringDiffer") == "0" and f("SPLIT", "selfMask") == "15" and f("SPLIT", "midShare") == "true" and f("SPLIT", "templates") == "33",
         "TRUTHDISK": f("TRUTHDISK", "first") == "true" and f("TRUTHDISK", "early") == "false" and f("TRUTHDISK", "back") == "70/62/1,50/none/4,33/none/0,-40/-41/2" and f("TRUTHDISK", "off") == "true" and f("TRUTHDISK", "lazy") == "true" and f("TRUTHDISK", "other") == "true" and f("TRUTHDISK", "tmp") == "0",
         "DISKCACHE": f("DISKCACHE", "miss") == "true" and f("DISKCACHE", "same") == "true" and f("DISKCACHE", "other") == "true" and f("DISKCACHE", "bad") == "true" and f("DISKCACHE", "trimmed") == "true" and f("DISKCACHE", "clean") == "true" and f("DISKCACHE", "gone") == "true",
         "VOID": f("VOID", "foot") == "68" and f("VOID", "has") == "false,true" and f("VOID", "empty") == "false" and f("VOID", "allEmpty") == "true" and f("VOID1", "empty") == "false",
