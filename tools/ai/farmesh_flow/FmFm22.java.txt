@@ -43,7 +43,7 @@ public final class FmFm22 {
 	static final String[] KINDS = {"lowflat", "desert", "river", "ridge"};
 	static final String[] WAYS = {"rough", "coast", "final", "base"};
 	static final int[] WAY_IDS = {DhGroundMaker.HEIGHTS_ROUGH, DhGroundMaker.HEIGHTS_COAST, DhGroundMaker.HEIGHTS_FINAL, DhGroundMaker.HEIGHTS_BASE};
-	static final int R = 256, TOP_TIER = 5;
+	static final int R = 256, TOP_TIER = 5, DUMP_MARGIN = 64;
 
 	static void say(String s) {
 		System.out.println(s);
@@ -136,6 +136,26 @@ public final class FmFm22 {
 		for (int[] reg : regions) {
 			int x0 = reg[0], z0 = reg[1];
 			String kind = KINDS[reg[2]];
+			// (grid study, 11-25: the full chunks' ground (groundTop) of the region and a DUMP_MARGIN band round it, to a file for
+			// tools/ai/farmesh_flow/gridstudy.py; little-endian: int R, int margin, int sea, then shorts x-major)
+			String dump = System.getProperty("fmb.dump");
+			if (dump != null) {
+				int M = DUMP_MARGIN, W = R + 2 * M;
+				java.nio.ByteBuffer buf = java.nio.ByteBuffer.allocate(12 + 2 * W * W).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+				buf.putInt(R).putInt(M).putInt(sea);
+				for (int a = 0; a < W; a++) for (int b = 0; b < W; b++) {
+					int x = x0 - M + a, z = z0 - M + b;
+					buf.putShort((short) groundTop(level.getChunkSource().getChunk(x >> 4, z >> 4, ChunkStatus.FULL, true), x, z, level));
+				}
+				try {
+					java.nio.file.Files.createDirectories(java.nio.file.Path.of(dump));
+					java.nio.file.Files.write(java.nio.file.Path.of(dump, kind + "_" + x0 + "_" + z0 + ".bin"), buf.array());
+				} catch (java.io.IOException ex) {
+					throw new java.io.UncheckedIOException(ex);
+				}
+				say(String.format(Locale.ROOT, "FMB FM22 dumped %s %d %d", kind, x0, z0));
+				if (Boolean.getBoolean("fmb.dumpOnly")) continue;
+			}
 			// truth: chunks generated to NOISE
 			int[] truth = new int[R * R];
 			for (int cx = x0 >> 4; cx < (x0 + R) >> 4; cx++) for (int cz = z0 >> 4; cz < (z0 + R) >> 4; cz++) {
