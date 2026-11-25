@@ -32,7 +32,7 @@ done
 echo "$NAME: $RESULT after $(( $(date +%s) - T1 )) s of flight"
 $X shot $OUT/end.png 2>/dev/null
 $X cmd "function bench:stop" 2>/dev/null; sleep 5; $X cmd "radar_vsahead" 2>/dev/null; sleep 8
-cp $G/logs/latest.log $OUT/; cp $G/out.txt $OUT/ 2>/dev/null
+cp $G/logs/latest.log $OUT/; cp $W/computercraft/computer/0/bench.log $OUT/ 2>/dev/null; cp $G/out.txt $OUT/ 2>/dev/null
 ls $G/crash-reports/ > $OUT/crash-after.txt 2>/dev/null
 for c in $(comm -13 $OUT/crash-before.txt $OUT/crash-after.txt); do cp $G/crash-reports/$c $OUT/; done
 $F/launch.sh stop >/dev/null 2>&1; sleep 3
