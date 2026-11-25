@@ -139,7 +139,8 @@ void main() {
     float ao = water || vertexColor.b < 1.0 / 255.0 ? 1.0 : vertexColor.b;
     // (WATER-1, FM-WATER 11-25: the sea bed (ground where the server called it water) lit as vanilla lights a block under
     // water, by sky light 15 - depth over full sky light (its depth in the water texel's alpha, DhGroundMeshColours.depthAlpha,
-    // nearest so the shore's land 255 is not mixed in; 0 not known: DEPTH_UNKNOWN blocks, not none). It shows only through
+    // 6 to a block, fractional (smooth, as vanilla's smooth light); nearest so the shore's land 255 is not mixed in; 0 not known,
+    // which the client fills from the tile's known depths before: DEPTH_UNKNOWN blocks only as a last fallback). It shows only through
     // vanilla's water where vanilla's own bed is not loaded (the composite's ground pass; WATER-0: else the mesh's own water
     // face showed there, 1.58 times too light); FarWaterLight below as on the water, so night as the water's. Deep: sky light 0,
     // the light map's floor (0.03 of noon's), dark but never black, the same at every depth past 15.)
@@ -148,7 +149,7 @@ void main() {
         float wa = texelFetch(Sampler1, ivec2(texCoord0 * vec2(textureSize(Sampler1, 0))), 0).a * 255.0;
         if (wa < 127.5) {
             const float DEPTH_UNKNOWN = 3.0;
-            float d = wa < 3.0 ? DEPTH_UNKNOWN : floor(wa / 6.0 + 0.5);
+            float d = wa < 0.5 ? DEPTH_UNKNOWN : wa / 6.0;
             bedLight = skyLightOf(15.0 - d) / skyLightOf(15.0);
         }
     }
