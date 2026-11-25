@@ -6,7 +6,8 @@ the 12 px over it (mesh side) and the 12 px under it (chunk side) are the two st
 largest channel and HSV saturation > 0.3; snow and grey rock stay in). Ratio = mean linear luminance mesh side / chunk side,
 target 0.9..1.1, for every state x height, for each mesh-on run given. Usage: ground.py off_dir on_dir [light_dir ...]
 Env: FM_SHOTS (comma list of shot names, default the sky5s seam_h<706|200>_<state>), FM_STRIP (px each side, 12),
-FM_CLASS (land: water left out; water: only water; all), FM_YMIN (first row searched, 16), FM_INNER (a,b: the real side as rows a..b under the edge and both sides by their median)."""
+FM_CLASS (land: water left out; water: only water; all), FM_YMIN (first row searched, 16), FM_INNER (a,b: the real side as rows a..b under the edge and both sides by their median), FM_COLMED=1 (each column's
+medians, class pixels only, then the median over the columns; sRGB median triples)."""
 import os, sys
 import numpy as np
 
@@ -69,6 +70,20 @@ for on in ons:
                         break
             if n < 20:
                 print('| %s | %s | %d | (no seam found) |||| ? |' % (run, shot, n)); continue
+            if os.environ.get('FM_COLMED'):
+                # per column: each side's median (class pixels only), then the median over the columns (water session 11-25)
+                cu, cl, ru, rl = [], [], [], []
+                for u, l in zip(up, lo):
+                    u, l = land(u), land(l)
+                    if len(u) < 3 or len(l) < 3: continue
+                    cu.append(np.median(lum_px(u))); cl.append(np.median(lum_px(l))); ru.append(np.median(u, 0)); rl.append(np.median(l, 0))
+                if len(cu) < 20:
+                    print('| %s | %s | %d | %d columns with both sides (too few) |||| ? |' % (run, shot, n, len(cu))); continue
+                lu, ll = float(np.median(cu)), float(np.median(cl))
+                r = lu / max(ll, 1e-9)
+                mu, ml = np.median(np.array(ru), 0), np.median(np.array(rl), 0)
+                print('| %s | %s | %d | %d columns | %.4f (%d,%d,%d) | %.4f (%d,%d,%d) | %.3f | %s |' % (run, shot, n, len(cu), lu, *mu, ll, *ml, r, 'pass' if 0.9 <= r <= 1.1 else 'FAIL'))
+                continue
             U, L = land(np.concatenate(up)), land(np.concatenate(lo))
             if len(U) < 100 or len(L) < 100:
                 print('| %s | %s | %d | %d / %d (too little land) |||| ? |' % (run, shot, n, len(U), len(L))); continue

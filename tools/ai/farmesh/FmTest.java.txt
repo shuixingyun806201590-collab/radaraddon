@@ -221,7 +221,7 @@ public final class FmTest {
 		// so the sea from h100 17 down (edge ~120 m), the land from h160 30 down: over the deep sea (mesh water by real water), then over the land by (X, Z) (mesh land by real land); noon, dusk, midnight, rain;
 		// each then a dusk close-up of the border (sea h120 24 down, land h160 30 down) and the dusk far view (level); and h200 20 down at dusk
 		// (the edge and 1 km past it in the frame: the edgeW ramp's luminance profile)
-		case "v3v8" -> new String[] {"seato 100", "env 6000 clear", "settle", "settle", "settle", "shot v_water_noon 17 90", "env 12500 clear", "settle", "settle", "settle", "shot v_water_dusk 17 90", "env 18000 clear", "settle", "settle", "settle", "shot v_water_midnight 17 90", "env 6000 rain", "settle", "settle", "settle", "shot v_water_rain 17 90", "seato 120", "env 12500 clear", "settle", "settle", "settle", "shot v_water_duskclose 26 90", "shot v_water_duskfar 0 90", "seato 200", "env 12500 clear", "settle", "settle", "settle", "shot v_water_duskprof 20 90", "flyto 160", "env 6000 clear", "settle", "settle", "settle", "shot v_land_noon 30 90", "env 12500 clear", "settle", "settle", "settle", "shot v_land_dusk 30 90", "env 18000 clear", "settle", "settle", "settle", "shot v_land_midnight 30 90", "env 6000 rain", "settle", "settle", "settle", "shot v_land_rain 30 90", "flyto 160", "env 12500 clear", "settle", "settle", "settle", "shot v_land_duskclose 30 90", "shot v_land_duskfar 0 90", "flyto 200", "env 12500 clear", "settle", "settle", "settle", "shot v_land_duskprof 20 90", "exit"};
+		case "v3v8" -> new String[] {"seato 100", "borderinfo sea", "env 6000 clear", "settle", "settle", "settle", "shot v_water_noon 17 90", "env 12500 clear", "settle", "settle", "settle", "shot v_water_dusk 17 90", "env 18000 clear", "settle", "settle", "settle", "shot v_water_midnight 17 90", "env 6000 rain", "settle", "settle", "settle", "shot v_water_rain 17 90", "seato 120", "env 12500 clear", "settle", "settle", "settle", "shot v_water_duskclose 26 90", "shot v_water_duskfar 0 90", "seato 200", "env 12500 clear", "settle", "settle", "settle", "shot v_water_duskprof 20 90", "flyto 160", "borderinfo land", "env 6000 clear", "settle", "settle", "settle", "shot v_land_noon 30 90", "env 12500 clear", "settle", "settle", "settle", "shot v_land_dusk 30 90", "env 18000 clear", "settle", "settle", "settle", "shot v_land_midnight 30 90", "env 6000 rain", "settle", "settle", "settle", "shot v_land_rain 30 90", "flyto 160", "env 12500 clear", "settle", "settle", "settle", "shot v_land_duskclose 30 90", "shot v_land_duskfar 0 90", "flyto 200", "env 12500 clear", "settle", "settle", "settle", "shot v_land_duskprof 20 90", "exit"};
 		// server throughput (11-24, feat/farmesh-srv-throughput): pass 1, h100 flights from (1000, 0) +x, 90 s; the status and /radar_dhground after
 		case "pf30" -> new String[] {"goto 1000 0 100", "cmd radar_farmesh resetstats", "pfly 100 30 90", "cmd radar_farmesh status", "cmd radar_dhground", "status", "srv end", "wait 3", "exit"};
 		case "pf60" -> new String[] {"goto 1000 0 100", "cmd radar_farmesh resetstats", "pfly 100 60 90", "cmd radar_farmesh status", "cmd radar_dhground", "status", "srv end", "wait 3", "exit"};
@@ -562,6 +562,22 @@ public final class FmTest {
 				mc.player.setDeltaMovement(0, 0, 0);
 				mc.player.setYRot(-90);
 				next = t > 3 && chunksSteady(mc, now, t);
+			}
+			case "borderinfo" -> {
+				// (v3v8 with DH on, 11-25) the point where the camera's west view meets the loaded square's west edge (render distance from
+				// the options): its biome, the generator's sea floor and surface there, the water depth (sea level - floor)
+				var srv = mc.getSingleplayerServer();
+				int rd = mc.options.renderDistance().get(), cx = mc.player.getBlockX() >> 4, bx = (cx - rd) * 16, bz = mc.player.getBlockZ();
+				srv.execute(() -> {
+					var lvl = srv.overworld();
+					var gen = lvl.getChunkSource().getGenerator();
+					var rs = lvl.getChunkSource().randomState();
+					int floor = gen.getBaseHeight(bx, bz, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, lvl, rs) - 1;
+					int surf = gen.getBaseHeight(bx, bz, net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, lvl, rs) - 1;
+					String biome = lvl.getBiome(new net.minecraft.core.BlockPos(bx, Math.max(floor, lvl.getSeaLevel()), bz)).unwrapKey().map(k -> k.location().toString()).orElse("?");
+					say(String.format("BORDER %s at %d %d (render distance %d): biome %s, floor %d, surface %d, sea %d, water depth %d", p.length > 1 ? p[1] : "", bx, bz, rd, biome, floor, surf, lvl.getSeaLevel(), Math.max(0, lvl.getSeaLevel() - 1 - floor)));
+				});
+				next = true;
 			}
 			case "status" -> {
 				say("STATUS " + status());
