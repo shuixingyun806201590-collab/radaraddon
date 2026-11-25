@@ -52,7 +52,8 @@ public final class DhGroundMeshAfterPack {
 	private static int uMeshDepth, uDepthPlanes, uMeshPlanes, uProjScale, uDhOpaque, uHasDhOpaque, uV4Debug, uV4Transport, uV4Geometry, uSceneOpaque, uHasSceneOpaque, uV4Hybrid;
 	private static int uV4Region, uV4Seam, uHorizonPts, uHorizonCount, uRegionalStrength, uV5Reconstruct;
 	private static int uLandField, uV6Land, uV6LandReady, uV6CameraHeight;
-	private static final boolean V6_LAND = !Boolean.getBoolean("radar.farmesh.v4f.noLand");
+	private static final boolean V6_LAND_DEFAULT = !Boolean.getBoolean("radar.farmesh.v4f.noLand");
+	private static boolean V6_LAND = V6_LAND_DEFAULT;
 	private static boolean landUnavailable, landPictureFresh, landFrameEnabled;
 	private static String landFrameState = "not drawn";
 	private static final boolean V5_RECONSTRUCT = !Boolean.getBoolean("radar.farmesh.v4e.noReconstruct");
@@ -60,7 +61,7 @@ public final class DhGroundMeshAfterPack {
 	private static final boolean V4_SEAM = !Boolean.getBoolean("radar.farmesh.v4d.noSeam");
 	private static int horizonCount;
 	// Startup-only experimental controls; normal rendering is mode 0.
-	private static final int V4_DEBUG = Math.max(0, Math.min(23, Integer.getInteger("radar.farmesh.v4f.debug", Integer.getInteger("radar.farmesh.v4e.debug", Integer.getInteger("radar.farmesh.v4d.debug", Integer.getInteger("radar.farmesh.v4c.debug", 0))))));
+	private static final int V4_DEBUG_DEFAULT = Math.max(0, Math.min(23, Integer.getInteger("radar.farmesh.v4f.debug", Integer.getInteger("radar.farmesh.v4e.debug", Integer.getInteger("radar.farmesh.v4d.debug", Integer.getInteger("radar.farmesh.v4c.debug", 0))))));
 	private static final boolean V4_TRANSPORT = !Boolean.getBoolean("radar.farmesh.v4c.noTransport");
 	private static final boolean V4_GEOMETRY = Boolean.getBoolean("radar.farmesh.v4c.geometryFallback");
 	private static final boolean V4_HYBRID = !Boolean.getBoolean("radar.farmesh.v4c.noHybrid");
@@ -372,6 +373,26 @@ public final class DhGroundMeshAfterPack {
 	 * estimates share the same spatial confidence. No per-frame FBO attachment
 	 * changes, synchronous readback, or wait for GPU completion.
 	 */
+	// Called exclusively by client commands on the client thread. No GL
+	// work here; the next normal render consumes the requested settings.
+	private static int V4_DEBUG = V4_DEBUG_DEFAULT;
+	static String atmosphereDebug(int mode) {
+		V4_DEBUG = Math.max(0,Math.min(23,mode));
+		return atmosphereSettings();
+	}
+	static String atmosphereLand(boolean on) {
+		V6_LAND = on;
+		return atmosphereSettings();
+	}
+	static String atmosphereReset() {
+		V4_DEBUG = V4_DEBUG_DEFAULT;
+		V6_LAND = V6_LAND_DEFAULT;
+		return atmosphereSettings();
+	}
+	static String atmosphereSettings() {
+		return "[DhGround] V4f requested debug=" + V4_DEBUG + ", land=" + V6_LAND
+			+ " (next composite; session only), last field=" + landFrameState;
+	}
 	private static boolean edgeField(RenderTarget main) {
 		if (edgeBroken || main.width <= 0 || main.height <= 0) return false;
 		int ew = Math.max(1, (main.width + 3) / 4), eh = Math.max(1, (main.height + 3) / 4);
@@ -380,7 +401,13 @@ public final class DhGroundMeshAfterPack {
 			edgeFbo = GL30.glGenFramebuffers();
 			edgeTex = GL11.glGenTextures();
 			edgePackTex = GL11.glGenTextures();
-			if (V6_LAND && !landUnavailable) landTex = GL11.glGenTextures();
+		}
+		// A session started with noLand can enable the third target without
+		// restarting or waiting for a resize. Keep it allocated after disable
+		// so A/B captures don't repeatedly reallocate the water targets.
+		if (landFrameEnabled && !landUnavailable && landTex == 0) {
+			landTex = GL11.glGenTextures();
+			edgeW = edgeH = 0;
 		}
 		if (ew != edgeW || eh != edgeH) {
 			for (int side = 0; side < (landTex != 0 ? 3 : 2); side++) {
