@@ -100,7 +100,9 @@ GL 脚本需 libEGL/libGL，浅克隆缺旧 commit 可用 --skip-baseline（不�
 
 
 ## 8. Forest Canopy LOD V2 — 阶段 A（2026-11-26）
-- 基于台架 B [29-island-fix-2cf111957](img/farmesh/fullbench-b/29-island-fix-2cf111957/README.md) 反馈：远处视高比约 0.83，近处约差 1.5 格；面积 0.892，岸偏 98；尖锥、静止跳变未验收。原 §5 不改。
+- 基于台架 B [29-island-fix-2cf111957](https://github.com/shuixingyun806201590-collab/radaraddon/blob/bench/fullbench-b-results/docs/ai/tasks/img/farmesh/fullbench-b/29-island-fix-2cf111957/README.md) 反馈：远处视高比约 0.83，近处约差 1.5 格；面积 0.892，岸偏 98；尖锥、静止跳变未验收。原 §5 不改。
 - 范围：本独立岛屿分支 DhGroundCanopy / TruthApply / 专项测试。FCL-A 用共享半格角点/中心与一格 halo 重建冠高场：缺测 NaN、明确无冠/水/无地为零；至少两个正证据且正权重占已知权重 2/3 才填未知，实测正冠高度仅在同样支持下做有界平滑。粗档与重建细档不叠加；无已知粗档证据不强制清空细档。保留原地面、适配模板、着色器与现有 morph。不是完整体积重建，不表示森林边缘绝无尖刺。
 - TruthApply 对完全一致的样本提前返回；原 MeshTruthLay 已有最终 same 检查，因此此改动主要避免无效结果构造，不应宣称已解决静止跳变。新增稀疏冠层、明确清场/水 veto、共享 halo、重复样本、粗档叠加测试。尚未实际跑完整 checkout；不部署。原 noCanopy 可关闭。
 - 阶段 B 待实现：独立实测冠底/覆盖率/颜色与可靠快照、跨档批量稳定发布及实际 morph 时间日志，独立冠层法线/侧面；在非冠层渲染不变前提下优化。沙嘴：1449 采样中 92 个无水 Y=62 被旧 dryDH 统计排除；须按最终绘制三角形/水面遮挡查证，不改海平面判定来猜测修复。V8 需重复帧比对。
+
+- 独立 Java 检查：从阶段 A 提交转录 sample/reconstruct/lift 方法体，使用最小 tile/water 替身，javac/java 通过 9005 个断言（5 个明确场景 + 500 组随机共享 halo、每组 9 个边界节点的高度相等和取值范围）。非完整仓库、非实际渲染。后续补了按 immutable tile identity 的每线程有界 16 瓦片节点缓存，避免自适应模板反复计算局部 stencil；缓存改动仅静态检查，待完整专项测试。实际性能、树冠底面/覆盖率、固定相机稳定性均未验。

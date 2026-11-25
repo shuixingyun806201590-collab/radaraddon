@@ -99,7 +99,30 @@ final class DhGroundCanopy {
 	 * neighbors. Positive heights are smoothed only with local corroboration.
 	 * No biome-derived or random height; no reads outside the one-cell halo.
 	 */
+	// Tiles are immutable snapshots. Cache only reconstructed nodes on the
+	// calling mesh worker, not a global mutable world-coordinate cache.
+	// Bounded to avoid retaining obsolete tile snapshots across long flights.
+	private static final int ROOF_SIDE=2*DhGroundTile.N+1;
+	private static final int ROOF_CACHE_LIMIT=16;
+	private static final ThreadLocal<java.util.IdentityHashMap<DhGroundTile,double[]>> ROOFS =
+		ThreadLocal.withInitial(java.util.IdentityHashMap::new);
+
 	private static double roof(DhGroundTile t,int x,int z) {
+		java.util.IdentityHashMap<DhGroundTile,double[]> cache=ROOFS.get();
+		double[] values=cache.get(t);
+		if(values==null) {
+			if(cache.size()>=ROOF_CACHE_LIMIT) cache.clear();
+			values=new double[ROOF_SIDE*ROOF_SIDE];
+			java.util.Arrays.fill(values,Double.NaN);
+			cache.put(t,values);
+		}
+		int k=x*ROOF_SIDE+z;
+		double v=values[k];
+		if(Double.isNaN(v)) values[k]=v=reconstruct(t,x,z);
+		return v;
+	}
+
+	private static double reconstruct(DhGroundTile t,int x,int z) {
 		double own=sample(t,x,z);
 		if(own==0) return 0;
 		double positive=0,known=0,sum=0;
