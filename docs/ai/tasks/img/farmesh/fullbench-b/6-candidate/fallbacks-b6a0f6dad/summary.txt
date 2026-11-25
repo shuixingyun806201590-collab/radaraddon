@@ -1,0 +1,48 @@
+[DhGround] FAR-MESH composite forced: none
+== water none
+composite: composite; frames by way: composite=453; composite midframe failures 0; way switches (last 1 of 1): 04:55:04.968 start->composite
+[DhGround] FAR-MESH composite forced: off
+== water off
+composite: turned off (meshComposite) [forced off]; last legacy reason: turned off (meshComposite); frames by way: composite=470 off=21; composite midframe failures 0
+[DhGround] FAR-MESH composite forced: fabulous
+== water fabulous
+composite: Fabulous graphics without a translucent target [forced fabulous]; last legacy reason: Fabulous graphics without a translucent target; frames by way: composite=470 off=39 fabulous=25; composite midframe failures 0
+[DhGround] FAR-MESH composite forced: fbo
+== water fbo
+composite: frame buffer not complete [forced fbo]; last legacy reason: frame buffer not complete; frames by way: composite=470 off=39 fabulous=42 fbo=25; composite midframe failures 0
+[DhGround] FAR-MESH composite forced: depth
+== water depth
+composite: the main depth texture not to be had [forced depth]; last legacy reason: the main depth texture not to be had; frames by way: composite=470 off=39 fabulous=42 fbo=42 depth=25; composite midframe failures 0
+[DhGround] FAR-MESH composite forced: shader
+== water shader
+composite: the mesh's or the depth prime's shader not loaded [forced shader]; last legacy reason: the mesh's or the depth prime's shader not loaded; frames by way: composite=470 off=39 fabulous=42 fbo=42 depth=42 shader=25; composite midframe failures 0
+[DhGround] FAR-MESH composite forced: failed
+== water failed
+composite: a pass failed this frame (held legacy) [forced failed]; last legacy reason: a pass failed this frame (held legacy); frames by way: composite=470 off=39 fabulous=42 fbo=42 depth=42 shader=41 failed=24; composite midframe failures 0
+[DhGround] FAR-MESH composite forced: none
+== water none2
+composite: composite; last legacy reason: a pass failed this frame (held legacy); frames by way: composite=495 off=39 fabulous=42 fbo=42 depth=42 shader=41 failed=41; composite midframe failures 0
+[DhGround] FAR-MESH composite forced: none
+== walls none
+composite: composite; last legacy reason: a pass failed this frame (held legacy); frames by way: composite=571 off=39 fabulous=42 fbo=42 depth=42 shader=41 failed=41; composite midframe failures 0
+[DhGround] FAR-MESH composite forced: off
+== walls off
+composite: turned off (meshComposite) [forced off]; last legacy reason: turned off (meshComposite); frames by way: composite=587 off=60 fabulous=42 fbo=42 depth=42 shader=41 failed=41; composite midframe failures 0
+[DhGround] FAR-MESH composite forced: fabulous
+== walls fabulous
+composite: Fabulous graphics without a translucent target [forced fabulous]; last legacy reason: Fabulous graphics without a translucent target; frames by way: composite=587 off=76 fabulous=63 fbo=42 depth=42 shader=41 failed=41; composite midframe failures 0
+[DhGround] FAR-MESH composite forced: fbo
+== walls fbo
+composite: frame buffer not complete [forced fbo]; last legacy reason: frame buffer not complete; frames by way: composite=587 off=76 fabulous=78 fbo=64 depth=42 shader=41 failed=41; composite midframe failures 0
+[DhGround] FAR-MESH composite forced: depth
+== walls depth
+composite: the main depth texture not to be had [forced depth]; last legacy reason: the main depth texture not to be had; frames by way: composite=587 off=76 fabulous=78 fbo=78 depth=64 shader=41 failed=41; composite midframe failures 0
+[DhGround] FAR-MESH composite forced: shader
+== walls shader
+composite: the mesh's or the depth prime's shader not loaded [forced shader]; last legacy reason: the mesh's or the depth prime's shader not loaded; frames by way: composite=587 off=76 fabulous=78 fbo=78 depth=78 shader=63 failed=41; composite midframe failures 0
+[DhGround] FAR-MESH composite forced: failed
+== walls failed
+composite: a pass failed this frame (held legacy) [forced failed]; last legacy reason: a pass failed this frame (held legacy); frames by way: composite=587 off=76 fabulous=78 fbo=78 depth=78 shader=78 failed=62; composite midframe failures 0
+[DhGround] FAR-MESH composite forced: none
+== walls none2
+composite: composite; last legacy reason: a pass failed this frame (held legacy); frames by way: composite=612 off=76 fabulous=78 fbo=78 depth=78 shader=78 failed=78; composite midframe failures 0
