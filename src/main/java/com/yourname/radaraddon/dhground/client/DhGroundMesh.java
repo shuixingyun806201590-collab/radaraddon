@@ -1045,14 +1045,36 @@ public final class DhGroundMesh {
 		if (!ok) DhGroundComposite.failed(water ? "water pass" : "ground pass");
 	}
 
+	/**
+	 * The caps and mask as found, through RenderSystem and forced: GL may have been set past the game's cache in between (the
+	 * shader-pack path's raw state restore, the depth prime), and a RenderSystem call whose cache already holds the value is
+	 * skipped: bench D 11-25 found depth test left off after AFTER_LEVEL that way (on with the mesh off). Each one first set the
+	 * other way, then as found, so the call reaches GL and the cache agrees.
+	 */
 	private static void restoreAfterDraw(int wasTex1, boolean wasCull, boolean wasBlend, boolean wasDepthTest, boolean wasMask) {
 		RenderSystem.setShaderTexture(1, wasTex1);
-		if (wasCull) RenderSystem.enableCull();
-		else RenderSystem.disableCull();
-		if (wasBlend) RenderSystem.enableBlend();
-		else RenderSystem.disableBlend();
-		if (wasDepthTest) RenderSystem.enableDepthTest();
-		else RenderSystem.disableDepthTest();
+		if (wasCull) {
+			RenderSystem.disableCull();
+			RenderSystem.enableCull();
+		} else {
+			RenderSystem.enableCull();
+			RenderSystem.disableCull();
+		}
+		if (wasBlend) {
+			RenderSystem.disableBlend();
+			RenderSystem.enableBlend();
+		} else {
+			RenderSystem.enableBlend();
+			RenderSystem.disableBlend();
+		}
+		if (wasDepthTest) {
+			RenderSystem.disableDepthTest();
+			RenderSystem.enableDepthTest();
+		} else {
+			RenderSystem.enableDepthTest();
+			RenderSystem.disableDepthTest();
+		}
+		RenderSystem.depthMask(!wasMask);
 		RenderSystem.depthMask(wasMask);
 	}
 
