@@ -29,6 +29,8 @@
 - ✔ 调参命令：`composite bias <floor> <rel>`、`composite topface <bool>`、`composite topbias <floor> <rel>`；配置 `meshComposite`（默认 false，台架验证后改默认）。
 - ✔ AIRC 11-25 收紧：帧中途失败计数 `composite midframe failures`（正常运行须 0，出现即 bug），进 status 与自检文件；每次新/旧路切换记墙钟时间（最近 16 条）；预检覆盖窗口尺寸（主颜色纹理 id/尺寸变化即重建 FBO）、光影包开关（光影下不走合成）、切维度/进出世界（非开阔地世界不进 decide，且 fallBack 释放资源）。
 - ✔ 水面归属掩码（调试，默认关，`composite owner <bool>`）：G 后存主深度（R32F），W 前写 R8 码（sampler `FarOwner`：bit0 原版半透明=水/玻璃/冰，bit1 DH 比原版实心近），水色会话在 json 与 far_water.glsl 自行声明使用。
+- ✔ 曲率（AIRC 11-25 (1)）：合成帧上曲率从 curveFrom = max(原版视距×16×√2, DH 远平面) 之外才开始（vsh `FarCurveFrom`，下沉 (r−from)²·bend/2R，C¹ 连续），比较范围内网格与原版/DH 一样平；地平线俯角按新形状闭式求（`dipFor`：r²=from²+2hR'，与暴力搜索对 3 组参数差 <1e-8°；from=0 时与旧式完全相同）；远云同形（`DhGroundMeshClouds.curveFrom`）。旧路径帧不变。
+- ✔ 深度量化（AIRC (2)）：bias 再加获胜场景源的两步 24 位量化 2z²/(n·2²⁴)；网格自有深度（近 16）量化在 8 km 为 0.24 格 ≪ bias 16 格，prime 写入的已是减过 bias 的值，比较只差一步量化，不叠成双重偏移。
 - 待做：AfterPack 改用 prime（替换「场景==1」）；V7 定位后修；FarWaterOwner 调试视图接口（水色会话着色）。
 - 明确不做：降距离/降画质/关 DH/加雾；改协议。
 
@@ -52,6 +54,16 @@
 
 ## 6 台架请求（已发台架B session_01AcTM7QjcLsJSFaMuJHsBPg）
 A 各 RenderLevelStage 主深度/DH 深度内容、DH 水是否在 DH 深度、DH 是否写主深度；VS 船体、Flywheel、本模组热成像/遮罩/AIRC 干舱遮罩所在阶段；Embeddium 下 AFTER_CUTOUT_BLOCKS / AFTER_TRANSLUCENT_BLOCKS 是否照常触发。B 修前四态与 V8 基准。C V7 定位（见 §7）。
+
+## 6.1 精度表（读码计算）
+| 距离 | 网格深度步长(近16) | bias=max(1.5,0.2%) | DH 步长(近7.5) | DH 步长(近0.5) | 旧曲率下沉(300 km) |
+|---|---|---|---|---|---|
+| 250 | 0.0002 | 1.5 | 0.000 | 0.01 | 0.1 |
+| 1 km | 0.004 | 2.0 | 0.008 | 0.12 | 1.7 |
+| 2 km | 0.015 | 4.0 | 0.032 | 0.48 | 6.7 |
+| 4 km | 0.060 | 8.0 | 0.127 | 1.91 | 26.7 |
+| 8 km | 0.238 | 16.0 | 0.509 | 7.63 | 106.7 |
+DH 近平面实际值与 DH 深度纹理格式（24 位/32F）待台架读出；DH 自身曲率设置（用户 config）待台架读出——若开着，比较范围内应按 DH 的公式弯而不是不弯。
 
 ## 7 未证与残余
 - V7 假设（未证实）：纱的半透明形态与 AfterPack blend 模式 `mix(c,pic,cloud)` 吻合；网格盖住相机下方 BSL 体积云——都指向 AFTER_WEATHER 拷到的深度不含地形（Iris 自有 depthtex 或 D24S8→D32F 拷贝失败）。鉴别：meshShaderDiag 三比例、拷贝后 glGetError、附件格式与 depthtex0 id、cover/horizon/blend 三张。

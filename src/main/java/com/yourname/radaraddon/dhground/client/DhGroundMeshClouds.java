@@ -87,6 +87,15 @@ final class DhGroundMeshClouds {
 		return inner * Math.pow(reach / inner, (double) i / RINGS);
 	}
 
+	/** Where the curve starts (blocks): DhGroundMesh.curveFrom on composite frames, 0 otherwise (as the mesh's FarCurveFrom). */
+	static double curveFrom;
+
+	private static double sink(double r) {
+		if (curveFrom <= 0) return r * r;
+		double past = Math.max(0, r - curveFrom);
+		return past * past;
+	}
+
 	private static void vertex(BufferBuilder bb, Matrix4f pose, double r, double a, double y, double curve, double u0, double v0, double period,
 		float base, float[] haze, double cloudL, double inner, double fadeIn, double reach, float rain) {
 		double x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -94,10 +103,10 @@ final class DhGroundMeshClouds {
 		float alpha = (float) (DhGroundMeshSky.smooth(inner, fadeIn, r) * (1 - DhGroundMeshSky.smooth(0.85 * reach, reach, r)) * Math.min(1, 0.85 + 0.3 * rain));
 		if (DEBUG) {
 			double u = u0 + x / period, v = v0 + z / period;
-			bb.vertex(pose, (float) x, (float) (y - r * r * curve), (float) z).color((float) (u - Math.floor(u)), (float) (v - Math.floor(v)), (float) (Math.log(r / inner) / Math.log(reach / inner)), 1f).endVertex();
+			bb.vertex(pose, (float) x, (float) (y - sink(r) * curve), (float) z).color((float) (u - Math.floor(u)), (float) (v - Math.floor(v)), (float) (Math.log(r / inner) / Math.log(reach / inner)), 1f).endVertex();
 			return;
 		}
-		bb.vertex(pose, (float) x, (float) (y - r * r * curve), (float) z)
+		bb.vertex(pose, (float) x, (float) (y - sink(r) * curve), (float) z)
 			.uv((float) (u0 + x / period), (float) (v0 + z / period))
 			.color(base * t + haze[0] * (1 - t), base * t + haze[1] * (1 - t), base * t + haze[2] * (1 - t), alpha)
 			.endVertex();

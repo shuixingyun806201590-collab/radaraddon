@@ -621,6 +621,7 @@ public final class DhGroundMesh {
 			float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
 			sh.safeGetUniform("FarFog").set(view, view * 4);
 			sh.safeGetUniform("FarCurve").set(0f);
+			sh.safeGetUniform("FarCurveFrom").set(0f);
 			sh.safeGetUniform("FarMode").set(0f);
 			sh.safeGetUniform("FarArt").set(0f);
 			sh.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
@@ -772,6 +773,14 @@ public final class DhGroundMesh {
 		// (PL-025 §8 ⑨: the made-up planet's curve, none low down, all from 5000 over the sea)
 		double overSea = cam.y - level.getSeaLevel(), bend = DhGroundConfig.meshCurvature() ? DhGroundMeshSky.smooth(500, 5000, overSea) : 0, planet = DhGroundConfig.meshPlanetKm() * 1000.0;
 		shader.safeGetUniform("FarCurve").set((float) (bend / (2 * planet)));
+		// (unified composite, AIRC 11-25 (1): decided here, before anything is drawn. Within what vanilla and DH draw the mesh is
+		// compared with their geometry, which does not bend: on composite frames the curve starts only past that reach (curveFrom),
+		// the horizon's dip worked out for that shape (dipFor; with no offset exactly the old value). Legacy frames as before)
+		boolean compNow = !afterPack && DhGroundComposite.decide(true, true) == DhGroundComposite.NONE;
+		double curveFrom = compNow && bend > 0 ? curveFrom(e.getPartialTick()) : 0;
+		shader.safeGetUniform("FarCurveFrom").set((float) curveFrom);
+		DhGroundMeshClouds.curveFrom = curveFrom;
+		double dipNow = dipFor(overSea, bend, planet, curveFrom);
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
 		// first a disk at sea level far past the rings, all fog: high up, below the horizon past the rings the vanilla sky's dark
@@ -787,25 +796,25 @@ public final class DhGroundMesh {
 		Matrix4f camView = afterPack ? DhGroundMeshAfterPack.view() : e.getPoseStack().last().pose(), camProj = afterPack ? DhGroundMeshAfterPack.projection() : e.getProjectionMatrix();
 		int wasTex2 = RenderSystem.getShaderTexture(2);
 		// (SP-B: lit like the pack: the sun, the sky's colour from the picture; FarMode 1)
-		if (afterPack) DhGroundMeshAfterPack.light(shader, camView, camProj, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), level, e.getPartialTick(), fog);
+		if (afterPack) DhGroundMeshAfterPack.light(shader, camView, camProj, dipNow, level, e.getPartialTick(), fog);
 		if (!afterPack && cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk()) drawDisk(e, cam, shader, level);
 		// (⑨: the zenith and the band of air, over the vanilla sky and the disk's edge, under the ground of ours)
-		if (art && DhGroundConfig.meshArtSky() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) DhGroundMeshSky.tint(e.getPoseStack().last().pose(), e.getProjectionMatrix(), bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), fog, dry);
-		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), art ? HAZE : null);
+		if (art && DhGroundConfig.meshArtSky() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) DhGroundMeshSky.tint(e.getPoseStack().last().pose(), e.getProjectionMatrix(), dipNow, fog, dry);
+		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, dipNow, art ? HAZE : null);
 		float far = (float) (reach * 1.5), near = 16f;
 		Matrix4f proj = new Matrix4f(camProj);
 		proj.m22((far + near) / (near - far));
 		proj.m32(2 * far * near / (near - far));
 		// (unified composite: decided once a frame here; the tiers, the haze band and the far clouds then drawn in the two passes
 		// after vanilla's layers, against the scene's depth per pixel; nothing of the mesh here and no depth cleared)
-		compFrame = !afterPack && DhGroundComposite.decide(true, true) == DhGroundComposite.NONE;
+		compFrame = compNow;
 		if (compFrame) {
 			COMP_VIEW.set(camView);
 			COMP_PROJ.set(proj);
 			compCam = cam;
 			compNear = near;
 			compFar = far;
-			compDip = bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet));
+			compDip = dipNow;
 			compReach = reach;
 			compCurve = bend / (2 * planet);
 			compArt = art;
@@ -836,11 +845,11 @@ public final class DhGroundMesh {
 		RenderSystem.setShaderTexture(2, wasTex2);
 		// (meshArt: the horizon no hard line: a band from 1 degree under it (the haze) to 1.5 over it (the sky), over the mesh's
 		// far edge; Fable 11-24 b, ⑨'s band of air taken into it)
-		if (art) DhGroundMeshSky.hazeBand(camView, proj, bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet)), BAND, BAND_BASE, sunSideX, reach * 0.5);
+		if (art) DhGroundMeshSky.hazeBand(camView, proj, dipNow, BAND, BAND_BASE, sunSideX, reach * 0.5);
 		// (⑩: the far cloud layer, after the mesh, against its depth)
 		if (art && DhGroundConfig.meshClouds()) DhGroundMeshClouds.draw(camView, proj, cam.x, cam.y, cam.z, DhGroundConfig.meshCloudY(), bend / (2 * planet), reach, fog, HAZE, hazeL, (level.getGameTime() + e.getPartialTick()) / 20.0, level.getRainLevel(e.getPartialTick()));
 		if (afterPack) {
-			double dip = bend <= 0 ? 0 : Math.min(Math.toRadians(30), Math.sqrt(2 * overSea * bend / planet));
+			double dip = dipNow;
 			DhGroundMeshAfterPack.end(camView, camProj, dip, fog);
 		}
 		// (everything drawn after this is drawn over the mesh)
@@ -917,6 +926,29 @@ public final class DhGroundMesh {
 			DhGroundMeshDh.end();
 			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
 		}
+	}
+
+	/**
+	 * Composite frames: where the made-up planet's curve starts (blocks from the camera): past the farthest of what Distant
+	 * Horizons draws (its far plane) and vanilla's chunks (render distance, to the square's corner), so that within both the
+	 * mesh is as flat as their geometry and the per-pixel comparison holds (AIRC 11-25 (1)).
+	 */
+	private static double curveFrom(float partial) {
+		double v = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0 * Math.sqrt(2);
+		return DhGroundMeshDh.ready(partial) ? Math.max(v, DhGroundMeshDh.far) : v;
+	}
+
+	/**
+	 * The horizon's dip (radians, at most 30 degrees) for a camera h over the sea and a ground sinking by (r - from)^2 * bend / 2R
+	 * past `from`: the least angle under level of (h + sink(r)) / r, at r^2 = from^2 + 2hR' (R' = R / bend). from 0: sqrt(2h bend / R),
+	 * the old value exactly.
+	 */
+	static double dipFor(double h, double bend, double planet, double from) {
+		if (bend <= 0) return 0;
+		if (from <= 0) return Math.min(Math.toRadians(30), Math.sqrt(2 * h * bend / planet));
+		if (h <= 0) return 0;
+		double rEff = planet / bend, r = Math.sqrt(from * from + 2 * h * rEff), sink = (r - from) * (r - from) / (2 * rEff);
+		return Math.min(Math.toRadians(30), Math.atan((h + sink) / r));
 	}
 
 	/** Unified composite: this frame goes the two-pass way; what AFTER_SKY worked out for the passes. */

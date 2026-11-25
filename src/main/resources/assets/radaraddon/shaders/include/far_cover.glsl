@@ -26,18 +26,36 @@ float farDepthFor(float z, float n, float f) {
 }
 
 // eye-space distance of the scene at pixel p (integer coordinates of the vanilla depth texture), vanilla and DH both; 1e30
-// where neither drew
-float farSceneZ(sampler2D mc, sampler2D dh, ivec2 p, vec4 scene) {
+// where neither drew. n: the near plane of the one that won (its depth's step there, farQuant)
+float farSceneZN(sampler2D mc, sampler2D dh, ivec2 p, vec4 scene, out float n) {
     float z = 1e30;
+    n = scene.x;
     ivec2 ms = textureSize(mc, 0);
     float vd = texelFetch(mc, clamp(p, ivec2(0), ms - 1), 0).r;
     if (vd < 1.0) z = farLinear(vd, scene.x, scene.y);
     if (scene.z > 0.0) {
         ivec2 ds = textureSize(dh, 0);
         float dd = texelFetch(dh, clamp(p * ds / ms, ivec2(0), ds - 1), 0).r;
-        if (dd < 1.0) z = min(z, farLinear(dd, scene.z, scene.w));
+        if (dd < 1.0) {
+            float zd = farLinear(dd, scene.z, scene.w);
+            if (zd < z) {
+                z = zd;
+                n = scene.z;
+            }
+        }
     }
     return z;
+}
+
+float farSceneZ(sampler2D mc, sampler2D dh, ivec2 p, vec4 scene) {
+    float n;
+    return farSceneZN(mc, dh, p, scene, n);
+}
+
+// two steps of a 24-bit depth at distance z with near plane n (z^2 / (n 2^24) each): the scene's own depth error, added to the
+// bias so that a coarse depth far off (a small near plane) never lets the mesh through a wall by its rounding (AIRC 11-25 (2))
+float farQuant(float z, float n) {
+    return 2.0 * z * z / (max(n, 1e-3) * 16777216.0);
 }
 
 // eye position of the scene at pixel p of a viewport of size vp, its distance z
@@ -67,9 +85,10 @@ bool farTopFace(sampler2D mc, sampler2D dh, ivec2 p, float z, vec4 scene, vec4 p
 // the nearest eye distance the mesh may be kept at, at p: the scene's less the bias (by the scene's distance: the mesh's own
 // differs from it by under the bias, so b(sceneZ) and b(meshZ) differ by under 0.2 % of 0.2 %); 1e30: no scene, all kept
 float farLimitZ(sampler2D mc, sampler2D dh, ivec2 p, vec4 scene, vec4 bias, vec4 proj, vec3 up) {
-    float sz = farSceneZ(mc, dh, p, scene);
+    float sn;
+    float sz = farSceneZN(mc, dh, p, scene, sn);
     if (sz >= 1e29) return 1e30;
-    float b = max(bias.x, bias.y * sz);
-    if (bias.z > 0.0 && farTopFace(mc, dh, p, sz, scene, proj, up)) b = max(b, max(bias.z, bias.w * sz));
+    float b = max(bias.x, bias.y * sz) + farQuant(sz, sn);
+    if (bias.z > 0.0 && farTopFace(mc, dh, p, sz, scene, proj, up)) b = max(b, max(bias.z, bias.w * sz) + farQuant(sz, sn));
     return sz - b;
 }
