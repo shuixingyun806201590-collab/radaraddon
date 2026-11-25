@@ -1829,14 +1829,13 @@ public final class DhGroundMeshAfterPack {
 			}
 			// Share the already fitted atmosphere curve and sky probes, not
 			// the water tone. Preserve the current material's high frequency detail.
-			vec3 landBase(vec2 p, vec3 original, float z) {
+			vec3 landBase(vec2 p, vec3 original, float z, vec3 air) {
 			    if (V6Land == 0 || V4Region == 0 || V6CameraHeight <= 8.0 || z <= 0.0 || RegionalStrength <= 0.0) return original;
 			    float haze = 1.0-atmosphereT(z*rayLength(p));
 			    if (haze <= 0.01) return original;
 			    // The existing fog texture is temporally smoothed; prefer it to
 			    // single-frame horizon probes for the land path. No history
 			    // reprojection of the geometry-dependent residual is attempted.
-			    vec3 air=mix(clamp(texture(FogSky,vec2(0.5)).rgb,0.0,1.0),regionalAir(p),0.35);
 			    vec3 delta = clamp(air-oldAir(p),vec3(-0.12),vec3(0.12));
 			    // Use only a bounded regional residual. No cloud blur or land
 			    // albedo replacement; leave the water path byte-for-byte intact.
@@ -1844,6 +1843,11 @@ public final class DhGroundMeshAfterPack {
 			}
 			// Match meshShown's cloud gate for BOTH correction layers, not
 			// only the regional sky term. Reuse the existing heuristic.
+			vec3 landAir(vec2 p) {
+			    vec3 base=clamp(texture(FogSky,vec2(0.5)).rgb,0.0,1.0);
+			    if(V4Region==0 || RegionalStrength<=0.0) return base;
+			    return mix(base,regionalAir(p),0.35);
+			}
 			float landCloudSupport(vec2 p) {
 			    if (Primed==1 && (texture(Scene,p).r<0.99999 || dhAt(p))) return 1.0;
 			    vec3 pic=texture(Pic,p).rgb, base=texture(FogSky,vec2(0.5)).rgb;
@@ -1863,7 +1867,7 @@ public final class DhGroundMeshAfterPack {
 			    return chroma+vec3(clamp(y,-0.12,0.10));
 			}
 			float landReceiver(vec2 p,float z);
-			void addLandReference(vec2 p,float z,vec3 m,vec2 q,float radial,inout vec3 sum,inout float wsum,inout float support,inout float energy) {
+			void addLandReference(vec2 p,float z,vec3 m,vec3 air,vec2 q,float radial,inout vec3 sum,inout float wsum,inout float support,inout float energy) {
 			    float evidence;
 			    float zb=opaqueLandDepth(q,evidence);
 			    float w=radial*evidence*landAgreement(p,z,q,zb);
@@ -1878,11 +1882,13 @@ public final class DhGroundMeshAfterPack {
 			    } else if (meshLand(q)) {
 			        float zm=terrainDepth(q,1);
 			        w*=landAgreement(q,zm,q,zb);
+			        // Cheap material proxy before costly atmosphere evaluations.
+			        w*=1.0-smoothstep(0.16,0.42,length(meshTone(q)-meshTone(p)));
 			        if(w<=0.0001) return;
 			        float qr=landReceiver(q,zm);
 			        if(qr<=0.0) return;
 			        vec3 raw=clamp(meshShown(q,elevation(q)),0.0,1.0);
-			        localMesh=mix(raw,landBase(q,raw,zm),qr);
+			        localMesh=mix(raw,landBase(q,raw,zm,air),qr);
 			        // Different mesh materials should not share residuals.
 			        w*=qr*(1.0-smoothstep(0.12,0.36,length(localMesh-m)));
 			    } else {
@@ -1910,22 +1916,33 @@ public final class DhGroundMeshAfterPack {
 			    float receiver=landReceiver(p,z);
 			    if(receiver<=0.0) return vec4(0.0);
 			    vec3 raw=clamp(meshShown(p,elevation(p)),0.0,1.0);
-			    vec3 m=mix(raw,landBase(p,raw,z),receiver);
+			    vec3 air=landAir(p);
+			    vec3 m=mix(raw,landBase(p,raw,z,air),receiver);
 			    vec3 sum=vec3(0.0); float wsum=0.0,support=0.0,energy=0.0;
 			    // Same-ray evidence is preferred; screen neighbours help where
 			    // there is no overlap. Fixed, bounded stencil, no dynamic loop.
-			    addLandReference(p,z,m,p,1.0,sum,wsum,support,energy);
+			    addLandReference(p,z,m,air,p,1.0,sum,wsum,support,energy);
 			    vec2 px=1.0/vec2(textureSize(Scene,0));
 			    float reach=clamp(EdgeReach*float(textureSize(Scene,0).y),8.0,48.0);
 			    // With reliable same-ray evidence there is no need for a ring
 			    // search. Fade neighbour weight to zero continuously first.
 			    float ringWeight=1.0-smoothstep(0.50,0.95,support);
-			    if(ringWeight>0.0) for (int k=0;k<8;k++) {
-			        float angle=float(k)*0.7853981634;
-			        vec2 dir=vec2(cos(angle),sin(angle));
-			        addLandReference(p,z,m,p+dir*px*min(8.0,reach),0.65*ringWeight,sum,wsum,support,energy);
-			        float outer=0.25*ringWeight*smoothstep(8.0,16.0,reach);
-			        if(outer>0.0001) addLandReference(p,z,m,p+dir*px*reach,outer,sum,wsum,support,energy);
+			    if(ringWeight>0.0) {
+			        for (int k=0;k<8;k++) {
+			            float angle=float(k)*0.7853981634;
+			            vec2 dir=vec2(cos(angle),sin(angle));
+			            addLandReference(p,z,m,air,p+dir*px*min(8.0,reach),0.65*ringWeight,sum,wsum,support,energy);
+			        }
+			        // Only omit the complete outer ring when the inner ring
+			        // provides coherent evidence. No direction-dependent early stop.
+			        float spread=wsum>0.0001?sqrt(max(0.0,energy/wsum-dot(sum/wsum,sum/wsum))):1.0;
+			        float innerTrust=smoothstep(0.7,2.0,wsum)*smoothstep(0.25,0.60,support)*(1.0-smoothstep(0.035,0.10,spread));
+			        float outer=0.25*ringWeight*smoothstep(8.0,16.0,reach)*(1.0-innerTrust);
+			        if(outer>0.0001) for (int k=0;k<8;k++) {
+			            float angle=float(k)*0.7853981634;
+			            vec2 dir=vec2(cos(angle),sin(angle));
+			            addLandReference(p,z,m,air,p+dir*px*reach,outer,sum,wsum,support,energy);
+			        }
 			    }
 			    if (wsum<=0.0001) return vec4(0.0);
 			    // Shrink unreliable/isolated matches towards zero. Premultiply
@@ -1944,7 +1961,7 @@ public final class DhGroundMeshAfterPack {
 			    float z=terrainDepth(p,1);
 			    float receiver=landReceiver(p,z);
 			    if(receiver<=0.0) return original;
-			    vec3 c=mix(original,landBase(p,original,z),receiver);
+			    vec3 c=mix(original,landBase(p,original,z,landAir(p)),receiver);
 			    if(texture(LandField,p).a<=0.0001) return c;
 			    // Read the low-resolution field with a full-resolution material,
 			    // depth and colour guide. Never normalize sparse support to 1.
