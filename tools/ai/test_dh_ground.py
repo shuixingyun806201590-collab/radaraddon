@@ -227,6 +227,16 @@ public class Probe {
  static int at(long[] a,int x,int z){ for(int i=0;i<a.length;i++) if(a[i]==DhGroundTile.key(x,z)) return i; return -1; }
  public static void main(String[] a){
   DhGroundMeshMath.curved=true; // (meshCornerCurve on: the new corners checked; off, they are the mean, as before)
+  if(a.length>0){
+   switch(a[0]){
+    case "TRUTH": truthTest(); return;
+    case "TRUTHDISK": truthDiskTest(); return;
+    case "SPLIT": splitTest(); return;
+    case "FINE": fineTest(); return;
+    case "COVERFAST": System.out.println("COVERFAST bare="+(run(1,70,6)+run(2,200,6))); return;
+    default: throw new IllegalArgumentException("unknown focused probe "+a[0]);
+   }
+  }
   // LANE, straight along +x from the middle of tile (0,0): rows -1..2, one to either side
   long[] l=DhGroundLane.wanted(64,64,250,0,1,2);
   Set<Long> s=new HashSet<>(); for(long k:l) s.add(k);
@@ -672,7 +682,7 @@ MUTATIONS = [
 ]
 
 
-def run(sources):
+def run(sources, focus=None):
     javac, java = shutil.which("javac"), shutil.which("java")
     if not javac or not java:
         print("SKIP probe: no JDK")
@@ -688,7 +698,7 @@ def run(sources):
             r = subprocess.run([javac, "-encoding", "UTF-8", "-proc:none", "-nowarn", "-d", str(t / "out")] + [str(x) for x in d.glob("*.java")], capture_output=True, text=True, timeout=120)
             if r.returncode != 0:
                 return "COMPILE " + r.stderr[-2000:]
-            r = subprocess.run([java, "-cp", str(t / "out"), "com.yourname.radaraddon.dhground.Probe"], capture_output=True, text=True, timeout=120)
+            r = subprocess.run([java, "-Djava.io.tmpdir=" + str(t), "-cp", str(t / "out"), "com.yourname.radaraddon.dhground.Probe"] + ([focus] if focus else []), capture_output=True, text=True, timeout=120)
             return r.stdout + ("\nRUN " + r.stderr[-1500:] if r.returncode != 0 else "")
         except subprocess.TimeoutExpired as exc:
             return "\nRUN timeout in " + str(exc.cmd[0])
@@ -704,60 +714,62 @@ def field(out, line, key):
     return None
 
 
-def verdicts(out):
+def verdicts(out, only=None):
     f = lambda line, key: field(out, line, key)
     num = lambda line, key: float(f(line, key) or "nan")
-    return {
-        "STRAIGHT": f("STRAIGHT", "n") == "12" and f("STRAIGHT", "distinct") == "12" and f("STRAIGHT", "behind") == "true" and f("STRAIGHT", "far") == "true" and f("STRAIGHT", "tooFar") == "false"
+    checks = {
+        "STRAIGHT": lambda: f("STRAIGHT", "n") == "12" and f("STRAIGHT", "distinct") == "12" and f("STRAIGHT", "behind") == "true" and f("STRAIGHT", "far") == "true" and f("STRAIGHT", "tooFar") == "false"
         and f("STRAIGHT", "tooWide") == "false" and f("STRAIGHT", "nearFirst") == "true" and f("STRAIGHT", "middleFirst") == "true",
-        "ASKEW": f("ASKEW", "holes") == "0" and f("ASKEW", "twice") == "0" and f("ASKEW", "outside") == "0" and 190 <= num("ASKEW", "most") <= 230 and f("ASKEW", "still") == "0",
-        "ORDER": f("ORDER", "bad") == "0" and f("ORDER", "away") == "10" and f("ORDER", "awayNeg") == "0",
-        "FLY": f("FLY", "vx") == "250" and f("FLY", "vz") == "-50" and f("FLY", "speed") == "255",
-        "BUNCHED": num("BUNCHED", "worst") <= 45 and f("BUNCHED", "stopped") == "0",
-        "TELEPORT": f("TELEPORT", "after") == "0" and f("TELEPORT", "after2") == "0" and f("TELEPORT", "later") == "100",
-        "STILL": f("STILL", "speed") == "0",
-        "LANEBUDGET": f("LANEBUDGET", "lane") == "208" and f("LANEBUDGET", "idle") == "120" and f("LANEBUDGET", "small") == "60" and f("LANEBUDGET", "partLater") == "120",
-        "QUIET": f("QUIET", "silentAt") == "20" and f("QUIET", "backAt") == "40" and f("QUIET", "answered") == "0" and f("QUIET", "g239") == "true" and f("QUIET", "g240") == "false"
+        "ASKEW": lambda: f("ASKEW", "holes") == "0" and f("ASKEW", "twice") == "0" and f("ASKEW", "outside") == "0" and 190 <= num("ASKEW", "most") <= 230 and f("ASKEW", "still") == "0",
+        "ORDER": lambda: f("ORDER", "bad") == "0" and f("ORDER", "away") == "10" and f("ORDER", "awayNeg") == "0",
+        "FLY": lambda: f("FLY", "vx") == "250" and f("FLY", "vz") == "-50" and f("FLY", "speed") == "255",
+        "BUNCHED": lambda: num("BUNCHED", "worst") <= 45 and f("BUNCHED", "stopped") == "0",
+        "TELEPORT": lambda: f("TELEPORT", "after") == "0" and f("TELEPORT", "after2") == "0" and f("TELEPORT", "later") == "100",
+        "STILL": lambda: f("STILL", "speed") == "0",
+        "LANEBUDGET": lambda: f("LANEBUDGET", "lane") == "208" and f("LANEBUDGET", "idle") == "120" and f("LANEBUDGET", "small") == "60" and f("LANEBUDGET", "partLater") == "120",
+        "QUIET": lambda: f("QUIET", "silentAt") == "20" and f("QUIET", "backAt") == "40" and f("QUIET", "answered") == "0" and f("QUIET", "g239") == "true" and f("QUIET", "g240") == "false"
         and f("QUIET", "g240later") == "true" and f("QUIET", "mixed") == "true" and f("QUIET", "idle") == "true" and f("QUIET", "silences") == "1" and f("QUIET", "resumed") == "true",
-        "RATE": f("RATE", "none") == "0" and f("RATE", "one") == "0" and f("RATE", "a") == "5.0" and f("RATE", "b") == "0.0" and f("RATE", "forgot") == "0",
-        "BUDGET": f("BUDGET", "first") == "60" and f("BUDGET", "half") == "30" and f("BUDGET", "idle") == "120" and f("BUDGET", "back") == "0",
-        "TILE": f("TILE", "x") == "-5" and f("TILE", "z") == "7" and f("TILE", "x2") == "-536870912" and f("TILE", "z2") == "536870911" and f("TILE", "key") == "true"
+        "RATE": lambda: f("RATE", "none") == "0" and f("RATE", "one") == "0" and f("RATE", "a") == "5.0" and f("RATE", "b") == "0.0" and f("RATE", "forgot") == "0",
+        "BUDGET": lambda: f("BUDGET", "first") == "60" and f("BUDGET", "half") == "30" and f("BUDGET", "idle") == "120" and f("BUDGET", "back") == "0",
+        "TILE": lambda: f("TILE", "x") == "-5" and f("TILE", "z") == "7" and f("TILE", "x2") == "-536870912" and f("TILE", "z2") == "536870911" and f("TILE", "key") == "true"
         and f("TILE", "middle") == "-632,376,-8" and f("TILE", "foot") == "38,-64,28,68" and f("TILE", "slots") == "3" and f("TILE", "last") == "99",
-        "SHAPE": f("SHAPE", "threw") == "true",
-        "SEAM": f("SEAM", "same") == "0.0000" and f("SEAM", "edge") == "1.00" and f("SEAM", "in") == "0.00" and f("SEAM", "mid") == "0.50" and f("SEAM", "corner") == "0.0000" and f("SEAM", "line") == "0.0000" and f("SEAM", "mean") == "0.0000" and f("SEAM", "curve") == "0.0000",
-        "COVERFAST": f("COVERFAST", "bare") == "0",
-        "WATERFACE": f("WATERFACE", "all62") == "1024" and f("WATERFACE", "all63") == "0" and f("WATERFACE", "under") == "true" and f("WATERFACE", "over") == "true" and f("WATERFACE", "rule") == "true",
-        "AHEADTRUST": f("AHEADTRUST", "r") == "cut,true,true,true",
-        "FRONT": f("FRONT", "first") == "ahead" and f("FRONT", "plain") == "behind",
-        "AHEADKEYS": f("AHEADKEYS", "slow") == "0" and int(f("AHEADKEYS", "fast") or 0) > 50 and f("AHEADKEYS", "far") == "0" and f("AHEADKEYS", "coarse") == "0" and f("AHEADKEYS", "soonFirst") == "true",
-        "COVER": f("COVER", "bare") == "0" and int(f("COVER", "looked") or 0) > 10000 and f("COVER", "settled") == "true",
-        "MAJORITY": f("MAJORITY", "bad") == "0" and int(f("MAJORITY", "mixed") or 0) > 4,
-        "MAJBIOME": f("MAJBIOME", "uniform") == "true" and f("MAJBIOME", "row13") == "1" and f("MAJBIOME", "row14") == "2",
-        "BIOMES4": f("BIOMES4", "oneAsks") == "81" and f("BIOMES4", "river") == "0" and f("BIOMES4", "line") == "0" and int(f("BIOMES4", "lineAsks") or 9999) < 400,
-        "MAJ3": f("MAJ3", "frag") == "0" and f("MAJ3", "edge") == "0" and int(f("MAJ3", "asks") or 0) >= 289,
-        "BIOMES": f("BIOMES", "wrong") == "0" and f("BIOMES", "allWrong") == "0" and f("BIOMES", "one") == "true" and f("BIOMES", "oneAsks") == "289" and int(f("BIOMES", "asks") or 9999) < 500,
-        "COLOURS": f("COLOURS", "code") == "27,6" and f("COLOURS", "mid") == "65.0,64.0" and f("COLOURS", "torus") == "true" and f("COLOURS", "uv") == "1.0039" and f("COLOURS", "kinds") == "6,1,0,3,0,0",
-        "RINGS": f("RINGS", "twice") == "0" and f("RINGS", "over") == "0" and f("RINGS", "holes") == "0" and f("RINGS", "multi") == "0" and f("RINGS", "nearCoarse") == "0" and num("RINGS", "verts") <= 300000 and f("RINGS", "none") == "0" and f("RINGS", "top") == "8" and num("RINGS", "reach") >= 64000,
-        "MESHMATH": f("MESHMATH", "sea") == "63" and f("MESHMATH", "land") == "81" and f("MESHMATH", "none") == "true" and f("MESHMATH", "water") == "true,false" and f("MESHMATH", "light") >= "0.55" and f("MESHMATH", "same") == "true" and f("MESHMATH", "cont") == "true",
-        "CORNERS": f("CORNERS", "edgeBad") == "0" and f("CORNERS", "ringBad") == "0" and f("CORNERS", "tierBad") == "0" and f("CORNERS", "vertBad") == "0" and f("CORNERS", "midBad") == "0" and f("CORNERS", "fans") == "true" and f("CORNERS", "flatFans") == "0",
-        "TRUTH": f("TRUTH", "rule") == "70,70/2,70/8,57/63/1,49/63/5,70/4,85/0,70/0,147/2" and f("TRUTH", "laid") == "true" and f("TRUTH", "notLaid") == "0" and f("TRUTH", "edgeAfter") == "0" and f("TRUTH", "changed") == "true" and f("TRUTH", "worse") == "0",
-        "QUEUE": f("QUEUE", "way") == "true" and f("QUEUE", "sizes") == "true" and f("QUEUE", "nearFront") == "true" and f("QUEUE", "before") == "36" and f("QUEUE", "left") == "0"
+        "SHAPE": lambda: f("SHAPE", "threw") == "true",
+        "SEAM": lambda: f("SEAM", "same") == "0.0000" and f("SEAM", "edge") == "1.00" and f("SEAM", "in") == "0.00" and f("SEAM", "mid") == "0.50" and f("SEAM", "corner") == "0.0000" and f("SEAM", "line") == "0.0000" and f("SEAM", "mean") == "0.0000" and f("SEAM", "curve") == "0.0000",
+        "COVERFAST": lambda: f("COVERFAST", "bare") == "0",
+        "WATERFACE": lambda: f("WATERFACE", "all62") == "1024" and f("WATERFACE", "all63") == "0" and f("WATERFACE", "under") == "true" and f("WATERFACE", "over") == "true" and f("WATERFACE", "rule") == "true",
+        "AHEADTRUST": lambda: f("AHEADTRUST", "r") == "cut,true,true,true",
+        "FRONT": lambda: f("FRONT", "first") == "ahead" and f("FRONT", "plain") == "behind",
+        "AHEADKEYS": lambda: f("AHEADKEYS", "slow") == "0" and int(f("AHEADKEYS", "fast") or 0) > 50 and f("AHEADKEYS", "far") == "0" and f("AHEADKEYS", "coarse") == "0" and f("AHEADKEYS", "soonFirst") == "true",
+        "COVER": lambda: f("COVER", "bare") == "0" and int(f("COVER", "looked") or 0) > 10000 and f("COVER", "settled") == "true",
+        "MAJORITY": lambda: f("MAJORITY", "bad") == "0" and int(f("MAJORITY", "mixed") or 0) > 4,
+        "MAJBIOME": lambda: f("MAJBIOME", "uniform") == "true" and f("MAJBIOME", "row13") == "1" and f("MAJBIOME", "row14") == "2",
+        "BIOMES4": lambda: f("BIOMES4", "oneAsks") == "81" and f("BIOMES4", "river") == "0" and f("BIOMES4", "line") == "0" and int(f("BIOMES4", "lineAsks") or 9999) < 400,
+        "MAJ3": lambda: f("MAJ3", "frag") == "0" and f("MAJ3", "edge") == "0" and int(f("MAJ3", "asks") or 0) >= 289,
+        "BIOMES": lambda: f("BIOMES", "wrong") == "0" and f("BIOMES", "allWrong") == "0" and f("BIOMES", "one") == "true" and f("BIOMES", "oneAsks") == "289" and int(f("BIOMES", "asks") or 9999) < 500,
+        "COLOURS": lambda: f("COLOURS", "code") == "27,6" and f("COLOURS", "mid") == "65.0,64.0" and f("COLOURS", "torus") == "true" and f("COLOURS", "uv") == "1.0039" and f("COLOURS", "kinds") == "6,1,0,3,0,0",
+        "RINGS": lambda: f("RINGS", "twice") == "0" and f("RINGS", "over") == "0" and f("RINGS", "holes") == "0" and f("RINGS", "multi") == "0" and f("RINGS", "nearCoarse") == "0" and num("RINGS", "verts") <= 300000 and f("RINGS", "none") == "0" and f("RINGS", "top") == "8" and num("RINGS", "reach") >= 64000,
+        "MESHMATH": lambda: f("MESHMATH", "sea") == "63" and f("MESHMATH", "land") == "81" and f("MESHMATH", "none") == "true" and f("MESHMATH", "water") == "true,false" and f("MESHMATH", "light") >= "0.55" and f("MESHMATH", "same") == "true" and f("MESHMATH", "cont") == "true",
+        "CORNERS": lambda: f("CORNERS", "edgeBad") == "0" and f("CORNERS", "ringBad") == "0" and f("CORNERS", "tierBad") == "0" and f("CORNERS", "vertBad") == "0" and f("CORNERS", "midBad") == "0" and f("CORNERS", "fans") == "true" and f("CORNERS", "flatFans") == "0",
+        "TRUTH": lambda: f("TRUTH", "rule") == "70,70/2,70/8,57/63/1,49/63/5,70/4,85/0,70/0,147/2" and f("TRUTH", "laid") == "true" and f("TRUTH", "notLaid") == "0" and f("TRUTH", "edgeAfter") == "0" and f("TRUTH", "changed") == "true" and f("TRUTH", "worse") == "0",
+        "QUEUE": lambda: f("QUEUE", "way") == "true" and f("QUEUE", "sizes") == "true" and f("QUEUE", "nearFront") == "true" and f("QUEUE", "before") == "36" and f("QUEUE", "left") == "0"
         and f("QUEUE", "stale") == "true" and f("QUEUE", "took") == "10,10" and f("QUEUE", "most") == "4096" and f("QUEUE", "nearKept") == "true" and f("QUEUE", "reach") == "true",
-        "GROUPS": f("GROUPS", "decide") == "02020110111" and f("GROUPS", "ops") == "1210" and f("GROUPS", "cell") == "0,-1,0,1" and num("GROUPS", "cells") <= 64,
-        "TIERKEY": f("TIERKEY", "bad") == "0" and f("TIERKEY", "kids") == "4" and f("TIERKEY", "top") == "true" and f("TIERKEY", "centre") == "-128,448" and f("TIERKEY", "far") == "256,0" and f("TIERKEY", "sizes") == "64/8/512/64",
-        "TIERS": f("TIERS", "twice") == "0" and f("TIERS", "overlap") == "0" and f("TIERS", "holes") == "0" and f("TIERS", "multi") == "0" and f("TIERS", "nearCoarse") == "0" and f("TIERS", "farFine") == "0"
+        "GROUPS": lambda: f("GROUPS", "decide") == "02020110111" and f("GROUPS", "ops") == "1210" and f("GROUPS", "cell") == "0,-1,0,1" and num("GROUPS", "cells") <= 64,
+        "TIERKEY": lambda: f("TIERKEY", "bad") == "0" and f("TIERKEY", "kids") == "4" and f("TIERKEY", "top") == "true" and f("TIERKEY", "centre") == "-128,448" and f("TIERKEY", "far") == "256,0" and f("TIERKEY", "sizes") == "64/8/512/64",
+        "TIERS": lambda: f("TIERS", "twice") == "0" and f("TIERS", "overlap") == "0" and f("TIERS", "holes") == "0" and f("TIERS", "multi") == "0" and f("TIERS", "nearCoarse") == "0" and f("TIERS", "farFine") == "0"
         and f("TIERS", "nearFirst") == "true" and f("TIERS", "still") == "0",
-        "MERGE": f("MERGE", "bad") == "0" and f("MERGE", "fewer") == "true" and f("MERGE", "one") == "1" and f("MERGE", "round") == "-8,64,1248",
-        "BOXES": num("BOXES", "sea") <= 27000 and num("BOXES", "plain") <= 27000 and num("BOXES", "mountains") <= 27000,
-        "ONETIER": f("ONETIER", "missing") == "0",
-        "TRUTHCACHE": f("TRUTHCACHE", "g") == "true,true,false" and f("TRUTHCACHE", "mixed") == "true,true,true" and f("TRUTHCACHE", "none") == "false" and f("TRUTHCACHE", "went") == "511"
+        "MERGE": lambda: f("MERGE", "bad") == "0" and f("MERGE", "fewer") == "true" and f("MERGE", "one") == "1" and f("MERGE", "round") == "-8,64,1248",
+        "BOXES": lambda: num("BOXES", "sea") <= 27000 and num("BOXES", "plain") <= 27000 and num("BOXES", "mountains") <= 27000,
+        "ONETIER": lambda: f("ONETIER", "missing") == "0",
+        "TRUTHCACHE": lambda: f("TRUTHCACHE", "g") == "true,true,false" and f("TRUTHCACHE", "mixed") == "true,true,true" and f("TRUTHCACHE", "none") == "false" and f("TRUTHCACHE", "went") == "511"
         and f("TRUTHCACHE", "near") == "true" and f("TRUTHCACHE", "far") == "true" and f("TRUTHCACHE", "push") == "8,0,8" and f("TRUTHCACHE", "merged") == "10" and f("TRUTHCACHE", "restart") == "true",
-        "FINE": f("FINE", "roundTrip") == "0" and f("FINE", "flags") == "0" and f("FINE", "edge") == "0" and f("FINE", "shared") == "true" and f("FINE", "level") == "0,0,2,1,0" and f("FINE", "edgeRule") == "0" and f("FINE", "edgeSome") == "true" and f("FINE", "cache") == "0" and f("FINE", "needMissing") == "0" and f("FINE", "insideShore") == "true" and f("FINE", "cornerWet") == "true" and f("FINE", "ringOracle") == "true",
-        "SPLIT": f("SPLIT", "badArea") == "0" and f("SPLIT", "neg") == "0" and f("SPLIT", "inner") == "0" and f("SPLIT", "differ") == "0" and f("SPLIT", "ringDiffer") == "0" and f("SPLIT", "selfMask") == "15" and f("SPLIT", "midShare") == "true" and f("SPLIT", "templates") == "33",
-        "TRUTHDISK": f("TRUTHDISK", "first") == "true" and f("TRUTHDISK", "early") == "false" and f("TRUTHDISK", "back") == "70/62/1,50/none/4,33/none/0,-40/-41/2" and f("TRUTHDISK", "off") == "true" and f("TRUTHDISK", "lazy") == "true" and f("TRUTHDISK", "other") == "true" and f("TRUTHDISK", "tmp") == "0",
-        "DISKCACHE": f("DISKCACHE", "miss") == "true" and f("DISKCACHE", "same") == "true" and f("DISKCACHE", "other") == "true" and f("DISKCACHE", "bad") == "true" and f("DISKCACHE", "trimmed") == "true" and f("DISKCACHE", "clean") == "true" and f("DISKCACHE", "gone") == "true",
-        "VOID": f("VOID", "foot") == "68" and f("VOID", "has") == "false,true" and f("VOID", "empty") == "false" and f("VOID", "allEmpty") == "true" and f("VOID1", "empty") == "false",
+        "FINE": lambda: f("FINE", "roundTrip") == "0" and f("FINE", "flags") == "0" and f("FINE", "edge") == "0" and f("FINE", "shared") == "true" and f("FINE", "level") == "0,0,2,1,0" and f("FINE", "edgeRule") == "0" and f("FINE", "edgeSome") == "true" and f("FINE", "cache") == "0" and f("FINE", "needMissing") == "0" and f("FINE", "insideShore") == "true" and f("FINE", "cornerWet") == "true" and f("FINE", "ringOracle") == "true",
+        "SPLIT": lambda: f("SPLIT", "badArea") == "0" and f("SPLIT", "neg") == "0" and f("SPLIT", "inner") == "0" and f("SPLIT", "differ") == "0" and f("SPLIT", "ringDiffer") == "0" and f("SPLIT", "selfMask") == "15" and f("SPLIT", "midShare") == "true" and f("SPLIT", "templates") == "33",
+        "TRUTHDISK": lambda: f("TRUTHDISK", "first") == "true" and f("TRUTHDISK", "early") == "false" and f("TRUTHDISK", "back") == "70/62/1,50/none/4,33/none/0,-40/-41/2" and f("TRUTHDISK", "off") == "true" and f("TRUTHDISK", "lazy") == "true" and f("TRUTHDISK", "other") == "true" and f("TRUTHDISK", "tmp") == "0",
+        "DISKCACHE": lambda: f("DISKCACHE", "miss") == "true" and f("DISKCACHE", "same") == "true" and f("DISKCACHE", "other") == "true" and f("DISKCACHE", "bad") == "true" and f("DISKCACHE", "trimmed") == "true" and f("DISKCACHE", "clean") == "true" and f("DISKCACHE", "gone") == "true",
+        "VOID": lambda: f("VOID", "foot") == "68" and f("VOID", "has") == "false,true" and f("VOID", "empty") == "false" and f("VOID", "allEmpty") == "true" and f("VOID1", "empty") == "false",
     }
+
+    return {key: fn() for key, fn in checks.items() if only is None or key == only}
 
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -765,9 +777,17 @@ parser.add_argument("--anchor-only", action="store_true", help="check every muta
 parser.add_argument("--baseline-only", action="store_true", help="run unmodified Java probe only")
 parser.add_argument("--mutation", action="append", default=[], help="only run mutations matching any case-insensitive name/group substring")
 parser.add_argument("--list-mutations", action="store_true")
+parser.add_argument("--focused", action="store_true", help="run only independent target probes when supported; baseline still full")
+parser.add_argument("--shard", default="1/1", help="one-based shard index/count (stable original mutation indices)")
 args = parser.parse_args()
 sources = {n: (DIR / (n + ".java")).read_text(encoding="utf-8") for n in NAMES}
-selected = [m for m in MUTATIONS if not args.mutation or any(q.lower() in (m[0]+" "+m[3]+" "+m[4]).lower() for q in args.mutation)]
+try:
+    shard, shards = map(int, args.shard.split("/"))
+    if not 1 <= shard <= shards: raise ValueError()
+except ValueError:
+    parser.error("--shard must be INDEX/COUNT, with 1 <= INDEX <= COUNT")
+selected = [m for i,m in enumerate(MUTATIONS) if i % shards == shard-1 and
+            (not args.mutation or any(q.lower() in (m[0]+" "+m[3]+" "+m[4]).lower() for q in args.mutation))]
 if not selected:
     parser.error("no mutations matched")
 if args.list_mutations:
@@ -839,18 +859,38 @@ if out is not None:
     for k, text in names.items():
         check(v.get(k), text)
     if all(v.values()) and not args.baseline_only:
+        from dh_ground_mutation_validation import validate_output, target_rows
+        focusable = {"TRUTH", "TRUTHDISK", "SPLIT", "FINE", "COVERFAST"}
+        focus_baselines = {}
         for what, old, new, name, line in selected:
             if sources[name].count(old) != 1:
                 check(False, f"mutation '{what}': its place in the source was not found exactly once")
                 continue
-            m = run({**sources, name: sources[name].replace(old, new)})
+            focus = line if args.focused and line in focusable else None
+            if focus and focus not in focus_baselines:
+                control = run(sources, focus)
+                problem = validate_output(out, control, target_rows(line))
+                try:
+                    valid = problem is None and verdicts(control, line).get(line) is True
+                except (TypeError, ValueError, OverflowError):
+                    valid = False
+                focus_baselines[focus] = valid
+                if not valid:
+                    print(f"FOCUS FALLBACK {focus}: {problem or 'baseline assertion failed'}", flush=True)
+            if focus and not focus_baselines[focus]:
+                focus = None
+            m = run({**sources, name: sources[name].replace(old, new)}, focus)
             if m is None or m.startswith("COMPILE") or "\nRUN " in m:
                 # An invalid mutant is not evidence that its intended assertion
                 # detected the bug. Report separately rather than false PASS.
                 check(False, f"mutation '{what}': compiler/runtime failure, not a verified behavioural kill: {str(m)[-500:]}")
                 continue
+            problem = validate_output(out, m, target_rows(line))
+            if problem:
+                check(False, f"mutation '{what}': unverified output: {problem}")
+                continue
             try:
-                detected = not verdicts(m).get(line)
+                detected = verdicts(m, line).get(line) is False
             except (TypeError, ValueError, OverflowError) as exc:
                 check(False, f"mutation '{what}': malformed probe output: {exc}")
                 continue
