@@ -32,3 +32,7 @@
 efc4d81d9 上那张"近处海山被平面盖住"（`../5-composite-efc4d81d9/seabed-covered-zoom.png`）在 786a14bbb 上**未复现**：默认（diag0、diag6、diag6+owner）、`composite topface true`、`composite topbias 8 0.002` 三种设置下海山都完整可见，画面一致。
 - efc4d81d9 那张拍于七条 force 循环之后最后一次 `force none`；锁定版的回退逐条把首、末两次 none 分开存图，以检验是否为"回退后恢复"的状态问题。
 - status composite 段：`composite: composite; frames by way: composite=344; composite midframe failures 0`。
+
+## 锁定版 b6a0f6dad 时间序列（`seabed-timeseries-b6a0f6dad/`）
+- 从 12000,-6000 tp 回该机位，20 s 后起每约 69 s 一组（diag0 + diag6/owner），05:25:38–05:38:16 共 12 组：**暗平面一次都没出现**（`montage-diag0.png`）。
+- 对照：出现那次是冷启动→进世界→直接 tp 到该机位后不久（回退逐条首末两次 none）。出现条件与进入路径/瓦片状态有关，待在 e6a7ae359 上按"冷启动直达"复现并做 ①–⑤。
