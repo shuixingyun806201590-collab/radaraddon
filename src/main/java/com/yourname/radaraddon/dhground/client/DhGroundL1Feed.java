@@ -40,7 +40,7 @@ public final class DhGroundL1Feed {
 	private static final boolean CANOPY_EVIDENCE = DhGroundCanopy.ENABLED || ISLAND_PROBE || Boolean.getBoolean("radar.farmesh.canopyEvidence");
 	private static int probeRows, denseAt, denseMissing, denseDry, denseLost, denseNoMesh;
 	private static long denseReadyAt;
-	private static volatile long canopyFound;
+	private static volatile long canopyFound, canopyProfileSpan, canopyProfileOccupied;
 	private static final int PROBE_MAX = 4096;
 	private static boolean said;
 
@@ -111,7 +111,10 @@ public final class DhGroundL1Feed {
 							if (seen != null && (seen > 0 ? now - seen < AGAIN_NS && (SEEN_MASK.getOrDefault(key,0)&(1<<t))!=0 : now + seen < MISSED_NS)) continue;
 							if (!hasReceiver(t,x,z)) continue;
 							int[] s = CANOPY_EVIDENCE ? DhGroundDhTerrain.surfaceWithCanopy(level, x, z, cache) : DhGroundDhTerrain.surface(level, x, z, cache);
-							if (s != null && s.length >= 4 && s[3] != com.yourname.radaraddon.dhground.DhGroundSurfaceRule.NO_WATER) canopyFound++;
+							if (s != null && s.length >= 4 && s[3] != com.yourname.radaraddon.dhground.DhGroundSurfaceRule.NO_WATER) {
+								canopyFound++;
+								if(s.length>=6) { canopyProfileSpan+=s[3]-s[4]+1; canopyProfileOccupied+=s[5]; }
+							}
 							if (ISLAND_PROBE) probe(world, t, x, z, s);
 							read++;
 							did++;
@@ -177,7 +180,8 @@ public final class DhGroundL1Feed {
 				else if(bare<com.yourname.radaraddon.dhground.DhGroundColours.waterFace(tile.sea)) denseLost++;
 			}
 			RadarAddonMod.LOGGER.info("[FARMESH-ISLAND-DENSE] x={} z={} dh={} liveTier={} bareApprox={}",
-				x,z,s==null?"missing":java.util.Arrays.toString(s),tile==null?-1:tile.tier,bare);
+				x,z,s==null?"missing":java.util.Arrays.toString(java.util.Arrays.copyOf(s,Math.min(4,s.length))),tile==null?-1:tile.tier,bare);
+			if(s!=null && s.length>=6 && s[5]>0) RadarAddonMod.LOGGER.info("[FARMESH-ISLAND-CROWN] x={} z={} top={} bottom={} occupied={}",x,z,s[3],s[4],s[5]);
 		}
 		if(did>0 && denseAt==nx*nz) RadarAddonMod.LOGGER.info("[FARMESH-ISLAND-SUMMARY] dense={} missingDH={} dryDH={} dryDHBelowApproxMeshSea={} dryDHNoMesh={}",
 			denseAt,denseMissing,denseDry,denseLost,denseNoMesh);
@@ -238,6 +242,6 @@ public final class DhGroundL1Feed {
 	static String status() {
 		return String.format(java.util.Locale.ROOT, "Distant Horizons' data (L1): %s; columns read %d, found %d, offered %d, passes %d (%.0f ms each, %.0f ms at most), stopped full %d, read errors %d",
 			!DhGroundConfig.meshDhData() ? "off (meshDhData)" : DhGroundDhTerrain.available() ? "on" : "not there", read, found, offered, passes, passes == 0 ? 0 : passNanos / 1e6 / passes, passMost / 1e6, refused, DhGroundDhTerrain.surfaceErrors)
-			+ (CANOPY_EVIDENCE ? "; canopy evidence columns " + canopyFound + (ISLAND_PROBE ? "; island probe enabled" : "") : "");
+			+ (CANOPY_EVIDENCE ? "; canopy evidence columns " + canopyFound + ", measured leaf span sum " + canopyProfileSpan + ", occupied leaf blocks sum " + canopyProfileOccupied + (ISLAND_PROBE ? "; island probe enabled" : "") : "");
 	}
 }

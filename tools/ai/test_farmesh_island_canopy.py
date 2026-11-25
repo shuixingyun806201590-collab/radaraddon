@@ -135,6 +135,15 @@ public final class IslandCanopyProbe {
         check(midL1.heightFrom[DhGroundTile.at(0,0)]==DhGroundTruthApply.L0 && DhGroundCanopy.middle(midL1,0,0)==20,"L1 supplements matching L0 center");
         DhGroundTile midWet=DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(4,4,70,75,DhGroundTruthApply.L0)),k->k==midL1.key()?midL1:null,0).get(midL1.key());
         check(DhGroundTruthApply.apply(List.of(new DhGroundTruthApply.Column(4,4,70,X,DhGroundTruthApply.L1,90)),k->k==midWet.key()?midWet:null,0).isEmpty(),"wet L0 center vetoes stale L1");
+        int[] profile=DhGroundSurfaceRule.surfaceWithCanopyProfile(new int[]{90,85,71,-64},new int[]{92,87,84,70},new int[]{L,L,G,S},4);
+        check(profile[3]==92 && profile[4]==85 && profile[5]==6,"separated leaf runs preserve gaps and thickness");
+        int[] overlapping=DhGroundSurfaceRule.surfaceWithCanopyProfile(new int[]{85,83,-64},new int[]{90,87,70},new int[]{L,L,S},3);
+        check(overlapping[3]==90 && overlapping[4]==83 && overlapping[5]==8,"overlapping runs counted once");
+        int[] tall=DhGroundSurfaceRule.surfaceWithCanopyProfile(new int[]{71,-64},new int[]{134,70},new int[]{L,S},2);
+        check(tall[3]==134 && tall[4]==71 && tall[5]==64,"full 64 block mask");
+        check(Arrays.equals(Arrays.copyOf(profile,4),DhGroundSurfaceRule.surfaceWithCanopy(new int[]{90,85,71,-64},new int[]{92,87,84,70},new int[]{L,L,G,S},4)),"legacy four fields remain equal");
+        int[] wetProfile=DhGroundSurfaceRule.surfaceWithCanopyProfile(new int[]{80,64,-64},new int[]{90,79,63},new int[]{L,W,S},3);
+        check(wetProfile[3]==X && wetProfile[4]==X && wetProfile[5]==0,"wet profile has no foliage");
         System.out.println("PASS total "+count);
     }
 }

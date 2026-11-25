@@ -50,20 +50,37 @@ public final class DhGroundSurfaceRule {
 	 * Keep the original three-element surface() API for L0/disk/network callers.
 	 */
 	public static int[] surfaceWithCanopy(int[] bottom, int[] top, int[] kind, int n) {
-		int[] base = surface(bottom, top, kind, n);
-		int canopy = NO_WATER;
-		if (base[0] != NO_WATER && base[1] == NO_WATER && (base[2] & F_OVERHANG) == 0 && (base[2] & F_LEAVES) != 0) {
-			for (int k = 0; k < n; k++) {
-				if (top[k] <= base[0]) break;
-				if (kind[k] == LEAVES && top[k] >= bottom[k]) {
-					// Bound the separate evidence to a plausible tree, not
-					// an unrelated floating leaf structure high above ground.
-					long lift = (long) top[k] - base[0];
-					if (lift >= 1 && lift <= 64) canopy = Math.max(canopy, top[k]);
-				}
+		return java.util.Arrays.copyOf(surfaceWithCanopyProfile(bottom,top,kind,n),4);
+	}
+
+	/** Same legacy four fields, followed by lowest measured leaf Y and the
+	 * count of occupied leaf blocks in the column. Gaps are not leaves:
+	 * span and occupied thickness are distinct. No additional DH query.
+	 * Data only, not a horizontal forest coverage estimate.
+	 */
+	public static int[] surfaceWithCanopyProfile(int[] bottom,int[] top,int[] kind,int n) {
+		int[] base=surface(bottom,top,kind,n);
+		int canopy=NO_WATER, lower=NO_WATER, occupied=0;
+		if(base[0]!=NO_WATER && base[1]==NO_WATER && (base[2]&F_OVERHANG)==0 && (base[2]&F_LEAVES)!=0) {
+			// Bitset of the 64 supported levels above ground; overlapping
+			// DH runs cannot double-count occupied thickness.
+			long bits=0L;
+			for(int k=0;k<n;k++) {
+				if(top[k]<=base[0]) break;
+				if(kind[k]!=LEAVES || top[k]<bottom[k]) continue;
+				long hi=(long)top[k]-base[0];
+				if(hi<1 || hi>64) continue;
+				int lo=(int)Math.max(1L,(long)bottom[k]-base[0]);
+				long mask=(-1L << (lo-1)) & (-1L >>> (64-(int)hi));
+				bits|=mask;
+			}
+			if(bits!=0) {
+				canopy=base[0]+64-Long.numberOfLeadingZeros(bits);
+				lower=base[0]+1+Long.numberOfTrailingZeros(bits);
+				occupied=Long.bitCount(bits);
 			}
 		}
-		return new int[] {base[0], base[1], base[2], canopy};
+		return new int[]{base[0],base[1],base[2],canopy,lower,occupied};
 	}
 
 	private static int[] from(int[] bottom, int[] top, int[] kind, int n, int k, int water, int flags) {

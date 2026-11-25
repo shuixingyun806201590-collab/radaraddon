@@ -178,7 +178,7 @@ public final class DhGroundDhTerrain {
 			if (n == 0) return null;
 			int[][] runs = DhGroundL1.runs(bottom, top, kind, n);
 			int[] out = canopy
-				? com.yourname.radaraddon.dhground.DhGroundSurfaceRule.surfaceWithCanopy(runs[0], runs[1], runs[2], runs[2].length)
+				? com.yourname.radaraddon.dhground.DhGroundSurfaceRule.surfaceWithCanopyProfile(runs[0], runs[1], runs[2], runs[2].length)
 				: com.yourname.radaraddon.dhground.DhGroundSurfaceRule.surface(runs[0], runs[1], runs[2], runs[2].length);
 			return out == null || out[0] == com.yourname.radaraddon.dhground.DhGroundSurfaceRule.NO_WATER ? null : out;
 		} catch (Throwable e) {
