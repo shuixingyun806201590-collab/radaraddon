@@ -763,15 +763,20 @@ public final class DhGroundMesh {
 			sh.safeGetUniform("FarArt").set(0f);
 			sh.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
 			boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
-			int wasTex1 = RenderSystem.getShaderTexture(1);
-			RenderSystem.disableDepthTest();
-			RenderSystem.depthMask(false);
-			RenderSystem.disableCull();
-			drawDisk(e, c, sh, l);
-			RenderSystem.setShaderTexture(1, wasTex1);
-			if (wasCull) RenderSystem.enableCull();
-			if (wasDepthTest) RenderSystem.enableDepthTest();
-			RenderSystem.depthMask(wasMask);
+			int wasTex0 = RenderSystem.getShaderTexture(0), wasTex1 = RenderSystem.getShaderTexture(1);
+			try {
+				RenderSystem.disableDepthTest();
+				RenderSystem.depthMask(false);
+				RenderSystem.disableCull();
+				drawDisk(e, c, sh, l);
+			} finally {
+				VertexBuffer.unbind();
+				RenderSystem.setShaderTexture(0, wasTex0);
+				RenderSystem.setShaderTexture(1, wasTex1);
+				if (wasCull) RenderSystem.enableCull(); else RenderSystem.disableCull();
+				if (wasDepthTest) RenderSystem.enableDepthTest(); else RenderSystem.disableDepthTest();
+				RenderSystem.depthMask(wasMask);
+			}
 			return;
 		}
 		// (only where there is open ground under a sky: not the Nether (a roof), not the End (islands in the void); selfcheck 11-24:
