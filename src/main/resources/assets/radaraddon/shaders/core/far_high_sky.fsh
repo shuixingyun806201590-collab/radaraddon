@@ -42,6 +42,12 @@ vec3 atmosphereColour(float h, float dip, float elev, vec3 fog, vec3 ray, vec3 s
     vec3 rim = mix(fog,min(vec3(1.0),fog*vec3(0.76,0.94,1.08)),0.7);
     float joinWidth = mix(0.035,0.007,smoothstep(8000.0,50000.0,h));
     vec3 noon = mix(fog,mix(top,rim,scatter),smoothstep(-joinWidth,0.0,elev+dip));
+    // Sun elevation is frame-uniform: skip the twilight lobes at noon.
+    // Match the old weather desaturation exactly.
+    if (day >= 1.0) {
+        float grey = dot(noon,vec3(0.2126,0.7152,0.0722));
+        return mix(vec3(grey)*vec3(0.85,0.92,1.0),noon,mix(0.28,1.0,dry));
+    }
     // Layered twilight, a bounded display-space approximation rather than a LUT.
     // Tilt the local solar elevation toward the viewed limb, with less
     // displacement overhead. The antisolar limb enters shadow earlier.
@@ -214,19 +220,23 @@ vec3 solarLayer(vec3 ray, vec3 sun, float h, float dip, float dry) {
     float primary = exp(-min(a.x,a.y)/mainW-rr/0.135) * (0.0045/mainW);
     float secondary = exp(-abs(a.x-a.y)/diagW-rr/0.082) * (0.006/diagW);
     float rays = (0.47*primary+0.21*secondary)*smoothstep(0.025,0.055,rr);
-    float thin = smoothstep(8000.0,50000.0,h);
-    float halo = (0.48*inner+0.095*outer)*mix(1.0,0.82,thin);
-    float sunAbove = asin(clamp(sun.y,-1.0,1.0))+dip;
+    float sunAlt = asin(clamp(sun.y,-1.0,1.0));
+    float sunAbove = sunAlt+dip;
+    // The limb can retain a long optical column even high above the
+    // atmosphere. Use it to color and narrow the diffuse halo, rather
+    // than making the sun uniformly orange or blue at a fixed height.
+    float air = 1.0-exp(-0.12*airColumn(h,dip,sunAlt));
+    float halo = (0.30+0.18*air)*inner+(0.022+0.073*air)*outer;
     float rayAbove = asin(clamp(ray.y,-1.0,1.0))+dip;
     // Clip the disc per ray. Do not fade the whole square when its centre
     // touches the tangent; the upper part remains visible as it sets.
     float horizonAA = clamp(fwidth(rayAbove),0.0005,0.006);
     float unoccluded = smoothstep(-horizonAA,horizonAA,rayAbove);
     float haloVisible = smoothstep(-0.095,0.02,sunAbove);
-    float amount = step(0.0001,d)*unoccluded*dry;
-    float warm = 1.0-smoothstep(0.02,0.42,sun.y+sin(dip)*0.4);
-    vec3 tint = mix(vec3(0.94,0.97,1.0),vec3(1.0,0.64,0.30),warm);
-    vec3 coreTint = mix(vec3(1.0),vec3(1.0,0.93,0.79),warm*0.65);
+    float amount = smoothstep(0.75,0.85,d)*unoccluded*dry;
+    float warm = air*(1.0-smoothstep(0.02,0.42,sunAbove));
+    vec3 tint = mix(vec3(0.98,0.98,1.0),vec3(1.0,0.64,0.30),warm);
+    vec3 coreTint = mix(vec3(1.0),vec3(1.0,0.91,0.72),warm*0.65);
     // Directional rays are analytic, bounded and have no ring/flare texture.
     return amount*(coreTint*core+tint*(1.0-core)*clamp((halo+rays)*haloVisible,0.0,1.0));
 }

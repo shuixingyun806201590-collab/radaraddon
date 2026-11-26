@@ -165,6 +165,12 @@ vec3 atmosphereColour(float h, float dip, float elev, vec3 fog, vec3 ray, vec3 s
     vec3 rim = mix(fog,min(vec3(1.0),fog*vec3(0.76,0.94,1.08)),0.7);
     float joinWidth = mix(0.035,0.007,smoothstep(8000.0,50000.0,h));
     vec3 noon = mix(fog,mix(top,rim,scatter),smoothstep(-joinWidth,0.0,elev+dip));
+    // Sun elevation is frame-uniform: skip the twilight lobes at noon.
+    // Match the old weather desaturation exactly.
+    if (day >= 1.0) {
+        float grey = dot(noon,vec3(0.2126,0.7152,0.0722));
+        return mix(vec3(grey)*vec3(0.85,0.92,1.0),noon,mix(0.28,1.0,dry));
+    }
     // Layered twilight, a bounded display-space approximation rather than a LUT.
     // Tilt the local solar elevation toward the viewed limb, with less
     // displacement overhead. The antisolar limb enters shadow earlier.

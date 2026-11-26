@@ -260,6 +260,22 @@ class HighAirV2(unittest.TestCase):
                         if above<=-0.003 or dry==0: self.assertEqual(keep,0)
                         prev=keep
 
+    def test_solar_optical_halo(self):
+        def sm(a,b,x):
+            t=max(0,min(1,(x-a)/(b-a)))
+            return t*t*(3-2*t)
+        for h in (8000,20000,35000,50000,80000):
+            for r in (300000,3000000,5000000,6371000):
+                _,dip=tangent(h,r,0)
+                for i in range(181):
+                    elev=-dip+(math.pi/2+dip)*i/180
+                    air=1-math.exp(-0.12*column(h,dip,elev))
+                    warm=air*(1-sm(0.02,0.42,elev+dip))
+                    inner,outer=0.30+0.18*air,0.022+0.073*air
+                    self.assertTrue(0<=warm<=air<=1)
+                    self.assertTrue(0.30<=inner<=0.48 and 0.022<=outer<=0.095)
+                    if elev+dip>=0.42: self.assertEqual(warm,0)
+
     def test_water_half_vector(self):
         for i in range(3601):
             a = math.pi*i/3600
@@ -303,6 +319,9 @@ class HighAirV2(unittest.TestCase):
         self.assertIn("float localSun = sunAlt+dip*azimuth*limb;", sky)
         self.assertIn("nightGate", sky)
         self.assertIn("roseLight", sky)
+        self.assertIn("if (day >= 1.0)", sky)
+        self.assertIn("airColumn(h,dip,sunAlt)", sky)
+        self.assertIn("smoothstep(0.75,0.85,d)*unoccluded*dry", sky)
         self.assertEqual(body(mesh, "cloudCover"), body(sky, "cloudCover"))
         self.assertIn("DhGroundHighAir.meshFarPlane", java)
         self.assertIn("DhGroundMeshAfterPack.meshProjection(near,far,(float)reach)", java)
