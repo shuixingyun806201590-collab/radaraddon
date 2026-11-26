@@ -25,7 +25,8 @@ public final class DhGroundPackHdr {
     private static final DhGroundGlState STATE = new DhGroundGlState();
     private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
     private static final Matrix4f INV = new Matrix4f();
-    private static int program, vao, fbo, uScene,uDh,uHasDh,uInv,uParams,uFog,uSun;
+    private static int program, vao, fbo, sampler, uScene,uLive,uOpaque,uDh,uDhOpaque,uHasDh,uInv,uParams,uFog,uSun;
+    private static final int[] OLD_SAMPLERS=new int[5], DEPTHS=new int[5];
     private static boolean applied, failed;
     private static long frames;
     private static String reason = ENABLED ? "waiting for hook" : "disabled (experimental)";
@@ -46,6 +47,7 @@ public final class DhGroundPackHdr {
     }
     public static void beforeComposite(Object pipeline) {
         if (!ENABLED || applied || failed) return;
+        if (!GL.getCapabilities().OpenGL40) { reason="indexed blend unavailable"; return; }
         Minecraft mc = Minecraft.getInstance();
         var level = mc.level;
         if (level == null || level.dimension() != Level.OVERWORLD || !DhGroundConfig.mesh()
@@ -72,11 +74,16 @@ public final class DhGroundPackHdr {
             if (!"RGBA16F".equals(format) && !"RGBA32F".equals(format) && !"RGB16F".equals(format)
                     && !"RGB32F".equals(format) && !"R11F_G11F_B10F".equals(format)) { reason="non-float colortex0: "+format; return; }
             int dest=number(target,set.contains(0)?"getAltTexture":"getMainTexture");
-            int scene=DhGroundMeshAfterPack.hdrSceneDepth();
-            int dh=ModList.get().isLoaded("distanthorizons")?DhGroundMeshAfterPack.dhDepth():0;
-            if (ModList.get().isLoaded("distanthorizons") && dh<=0) { reason="DH depth unavailable"; return; }
-            if (dest<=0 || dest==scene || dest==dh || !GL11.glIsTexture(dest) || !GL11.glIsTexture(scene)
-                    || (dh>0 && !GL11.glIsTexture(dh))) { reason="invalid attachment"; return; }
+            int scene=DhGroundMeshAfterPack.hdrSceneDepth(), live=main.getDepthTextureId();
+            int opaque=DhGroundMeshAfterPack.sceneOpaqueDepth(main);
+            boolean hasDh=ModList.get().isLoaded("distanthorizons");
+            int dh=hasDh?DhGroundMeshAfterPack.dhDepth():0;
+            int dhOpaque=hasDh?DhGroundMeshAfterPack.dhOpaqueDepth(dh):0;
+            if(opaque<=0 || (hasDh && (dh<=0 || dhOpaque<=0))) { reason="required opaque depth unavailable"; return; }
+            DEPTHS[0]=scene; DEPTHS[1]=live; DEPTHS[2]=opaque;
+            DEPTHS[3]=hasDh?dh:scene; DEPTHS[4]=hasDh?dhOpaque:scene;
+            if(dest<=0 || !GL11.glIsTexture(dest)) { reason="invalid color attachment"; return; }
+            for(int id:DEPTHS) if(id<=0 || id==dest || !GL11.glIsTexture(id)) { reason="invalid depth attachment"; return; }
             INV.set(DhGroundMeshAfterPack.projection()).mul(DhGroundMeshAfterPack.view());
             float det=INV.determinant();
             if (!Float.isFinite(det) || Math.abs(det)<1e-12f) return;
@@ -95,39 +102,34 @@ public final class DhGroundPackHdr {
             var fog=level.getSkyColor(cam,pt);
             float dry=1f-Math.max(level.getRainLevel(pt),level.getThunderLevel(pt));
             STATE.save();
-            int oldSampler0=GL30.glGetIntegeri(GL33.GL_SAMPLER_BINDING,0);
-            int oldSampler1=GL30.glGetIntegeri(GL33.GL_SAMPLER_BINDING,1);
-            int dhCompare=GL11.GL_NONE;
-            boolean dhChanged=false;
+            for(int i=0;i<5;i++) OLD_SAMPLERS[i]=GL30.glGetIntegeri(GL33.GL_SAMPLER_BINDING,i);
             try {
                 if (!ready()) return;
                 GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER,fbo);
                 GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER,GL30.GL_COLOR_ATTACHMENT0,GL11.GL_TEXTURE_2D,dest,0);
                 GL11.glDrawBuffer(GL30.GL_COLOR_ATTACHMENT0);
                 if(GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER)!=GL30.GL_FRAMEBUFFER_COMPLETE) { reason="incomplete HDR target"; return; }
-                GL13.glActiveTexture(GL13.GL_TEXTURE0);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D,scene);
-                GL33.glBindSampler(0,0);
-                GL13.glActiveTexture(GL13.GL_TEXTURE1);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D,dh>0?dh:scene);
-                GL33.glBindSampler(1,0);
-                if(dh>0) {
+                for(int i=0;i<5;i++){
+                    GL13.glActiveTexture(GL13.GL_TEXTURE0+i);
+                    GL11.glBindTexture(GL11.GL_TEXTURE_2D,DEPTHS[i]);
                     if(GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D,0,GL11.GL_TEXTURE_WIDTH)!=main.width
-                            || GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D,0,GL11.GL_TEXTURE_HEIGHT)!=main.height) { reason="DH size mismatch"; return; }
-                    dhCompare=GL11.glGetTexParameteri(GL11.GL_TEXTURE_2D,GL14.GL_TEXTURE_COMPARE_MODE);
-                    if(dhCompare!=GL11.GL_NONE) { GL11.glTexParameteri(GL11.GL_TEXTURE_2D,GL14.GL_TEXTURE_COMPARE_MODE,GL11.GL_NONE); dhChanged=true; }
+                            || GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D,0,GL11.GL_TEXTURE_HEIGHT)!=main.height) {
+                        reason="depth size mismatch"; return;
+                    }
+                    GL33.glBindSampler(i,sampler);
                 }
                 GL11.glViewport(0,0,main.width,main.height);
                 GL11.glDisable(GL11.GL_DEPTH_TEST); GL11.glDepthMask(false);
                 GL11.glDisable(GL11.GL_CULL_FACE); GL11.glDisable(GL11.GL_SCISSOR_TEST);
                 GL11.glDisable(GL30.GL_RASTERIZER_DISCARD);
                 for(int i=0;i<8;i++) if((STATE.clipBits & (1<<i))!=0) GL11.glDisable(GL30.GL_CLIP_DISTANCE0+i);
-                GL11.glEnable(GL11.GL_BLEND);
-                GL20.glBlendEquationSeparate(GL14.GL_FUNC_ADD,GL14.GL_FUNC_ADD);
-                GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA,GL11.GL_ONE_MINUS_SRC_ALPHA,GL11.GL_ZERO,GL11.GL_ONE);
-                GL11.glColorMask(true,true,true,false);
+                GL30.glEnablei(GL11.GL_BLEND,0);
+                GL40.glBlendEquationSeparatei(0,GL14.GL_FUNC_ADD,GL14.GL_FUNC_ADD);
+                GL40.glBlendFuncSeparatei(0,GL11.GL_SRC_ALPHA,GL11.GL_ONE_MINUS_SRC_ALPHA,GL11.GL_ZERO,GL11.GL_ONE);
+                GL30.glColorMaski(0,true,true,true,false);
                 GL20.glUseProgram(program); GL30.glBindVertexArray(vao);
-                GL20.glUniform1i(uScene,0); GL20.glUniform1i(uDh,1); GL20.glUniform1i(uHasDh,dh>0?1:0);
+                GL20.glUniform1i(uScene,0); GL20.glUniform1i(uLive,1); GL20.glUniform1i(uOpaque,2);
+                GL20.glUniform1i(uDh,3); GL20.glUniform1i(uDhOpaque,4); GL20.glUniform1i(uHasDh,hasDh?1:0);
                 GL20.glUniformMatrix4fv(uInv,false,MATRIX);
                 GL20.glUniform4f(uParams,(float)height,(float)dip,weight,dry);
                 GL20.glUniform3f(uFog,(float)fog.x,(float)fog.y,(float)fog.z);
@@ -135,10 +137,9 @@ public final class DhGroundPackHdr {
                 GL11.glDrawArrays(GL11.GL_TRIANGLES,0,3);
                 applied=true; frames++; reason="experimental active ("+format+")";
             } finally {
-                if(dhChanged) { GL13.glActiveTexture(GL13.GL_TEXTURE1); GL11.glBindTexture(GL11.GL_TEXTURE_2D,dh); GL11.glTexParameteri(GL11.GL_TEXTURE_2D,GL14.GL_TEXTURE_COMPARE_MODE,dhCompare); }
-                GL33.glBindSampler(0,oldSampler0); GL33.glBindSampler(1,oldSampler1);
+                for(int i=0;i<5;i++) GL33.glBindSampler(i,OLD_SAMPLERS[i]);
                 if(fbo!=0) { GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER,fbo); GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER,GL30.GL_COLOR_ATTACHMENT0,GL11.GL_TEXTURE_2D,0,0); }
-                STATE.restore(); STATE.syncCaches();
+                STATE.restore(true); // raw GL only; do not rewrite the pack's cached MRT state
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
             failed=true; reason="fallback: "+ex.getClass().getSimpleName();
@@ -153,12 +154,16 @@ public final class DhGroundPackHdr {
             fs=DhGroundMeshAfterPack.shader(GL20.GL_FRAGMENT_SHADER,FSH);
             p=GL20.glCreateProgram(); GL20.glAttachShader(p,vs); GL20.glAttachShader(p,fs); GL20.glLinkProgram(p);
             if(GL20.glGetProgrami(p,GL20.GL_LINK_STATUS)==0) throw new IllegalStateException(GL20.glGetProgramInfoLog(p));
-            uScene=GL20.glGetUniformLocation(p,"Scene"); uDh=GL20.glGetUniformLocation(p,"Dh");
+            uScene=GL20.glGetUniformLocation(p,"Scene"); uLive=GL20.glGetUniformLocation(p,"Live"); uOpaque=GL20.glGetUniformLocation(p,"Opaque");
+            uDh=GL20.glGetUniformLocation(p,"Dh"); uDhOpaque=GL20.glGetUniformLocation(p,"DhOpaque");
             uHasDh=GL20.glGetUniformLocation(p,"HasDh"); uInv=GL20.glGetUniformLocation(p,"Inv");
             uParams=GL20.glGetUniformLocation(p,"Params"); uFog=GL20.glGetUniformLocation(p,"Fog"); uSun=GL20.glGetUniformLocation(p,"Sun");
-            if(uScene<0||uDh<0||uHasDh<0||uInv<0||uParams<0||uFog<0||uSun<0) throw new IllegalStateException("missing HDR uniform");
-            vao=GL30.glGenVertexArrays(); fbo=GL30.glGenFramebuffers();
-            if(vao==0||fbo==0) throw new IllegalStateException("HDR object allocation failed");
+            if(uScene<0||uLive<0||uOpaque<0||uDh<0||uDhOpaque<0||uHasDh<0||uInv<0||uParams<0||uFog<0||uSun<0) throw new IllegalStateException("missing HDR uniform");
+            vao=GL30.glGenVertexArrays(); fbo=GL30.glGenFramebuffers(); sampler=GL33.glGenSamplers();
+            if(vao==0||fbo==0||sampler==0) throw new IllegalStateException("HDR object allocation failed");
+            GL33.glSamplerParameteri(sampler,GL11.GL_TEXTURE_MIN_FILTER,GL11.GL_NEAREST);
+            GL33.glSamplerParameteri(sampler,GL11.GL_TEXTURE_MAG_FILTER,GL11.GL_NEAREST);
+            GL33.glSamplerParameteri(sampler,GL14.GL_TEXTURE_COMPARE_MODE,GL11.GL_NONE);
             program=p; p=0; return true;
         } finally { if(vs!=0) GL20.glDeleteShader(vs); if(fs!=0) GL20.glDeleteShader(fs); if(p!=0) GL20.glDeleteProgram(p); }
     }
@@ -166,14 +171,15 @@ public final class DhGroundPackHdr {
         if(program!=0) GL20.glDeleteProgram(program);
         if(vao!=0) GL30.glDeleteVertexArrays(vao);
         if(fbo!=0) GL30.glDeleteFramebuffers(fbo);
-        program=vao=fbo=0; applied=false; failed=false;
+        if(sampler!=0) GL33.glDeleteSamplers(sampler);
+        program=vao=fbo=sampler=0; applied=false; failed=false;
         reason=ENABLED?"waiting for hook":"disabled (experimental)";
     }
     private static final String VSH="#version 150\nout vec2 uv; void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.0-1.0,0.0,1.0);}";
     private static final String FSH="""
         #version 150
         in vec2 uv; out vec4 o;
-        uniform sampler2D Scene,Dh; uniform int HasDh; uniform mat4 Inv;
+        uniform sampler2D Scene,Live,Opaque,Dh,DhOpaque; uniform int HasDh; uniform mat4 Inv;
         uniform vec4 Params; uniform vec3 Fog,Sun;
         float airColumn(float h, float dip, float elev) {
             const float H = 8000.0;
@@ -254,8 +260,10 @@ public final class DhGroundPackHdr {
         }
         void main(){
             ivec2 p=ivec2(gl_FragCoord.xy);
-            if(!(texelFetch(Scene,p,0).r>=0.999999)) discard;
-            if(HasDh==1 && !(texelFetch(Dh,p,0).r>=0.99999)) discard;
+            if(!(texelFetch(Scene,p,0).r>=0.999999) || !(texelFetch(Live,p,0).r>=0.999999)
+                    || !(texelFetch(Opaque,p,0).r>=0.99999)) discard;
+            if(HasDh==1 && (!(texelFetch(Dh,p,0).r>=0.99999)
+                    || !(texelFetch(DhOpaque,p,0).r>=0.99999))) discard;
             vec4 q=Inv*vec4(uv*2.0-1.0,0.0,1.0);
             float len2=dot(q.xyz,q.xyz);
             if(!(len2>1e-12)) discard;

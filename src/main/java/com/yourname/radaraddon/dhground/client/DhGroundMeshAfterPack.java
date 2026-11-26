@@ -84,6 +84,7 @@ public final class DhGroundMeshAfterPack {
 	static long staleSceneSkips;
 	static void frameStart() {
 		DhGroundPackHdr.frameStart();
+		hdrViewFresh=false;
 		fogThisFrame=false;
 		if(FRAME_GUARD) { sceneFresh=false; capturedFbo=-1; capturedLevel=null; }
 	}
@@ -201,7 +202,7 @@ public final class DhGroundMeshAfterPack {
 	// is evidence of a nearer translucent surface, NOT a water material ID.
 	// Require the separate water framebuffer: without it Oculus does not copy
 	// the opaque depth. Never use the texture from a previous pipeline lookup.
-	private static int dhOpaqueDepth(int fullDepth) {
+	static int dhOpaqueDepth(int fullDepth) {
 		packWaterWay = "geometric fallback (no compatible DH depth pair)";
 		Object compat = packDhCompat;
 		if (compat == null || fullDepth <= 0 || !validPlanes(packDhNear, packDhFar)) return 0;
@@ -220,7 +221,7 @@ public final class DhGroundMeshAfterPack {
 	// Oculus 1.20.1-new IrisRenderingPipeline copies depthtex1 in
 	// beginTranslucents(). Its RenderTargets field is private. Borrow the
 	// texture only for this frame; any incompatible implementation fails closed.
-	private static int sceneOpaqueDepth(RenderTarget main) {
+	static int sceneOpaqueDepth(RenderTarget main) {
 		if (!sceneFresh || sceneW != main.width || sceneH != main.height) return 0;
 		try {
 			Object pm = Class.forName("net.irisshaders.iris.Iris").getMethod("getPipelineManager").invoke(null);
@@ -749,13 +750,15 @@ public final class DhGroundMeshAfterPack {
 	// AFTER_LEVEL, whose event's pose is not the camera's any more (bench spb6-diag: no fragment drawn with it)
 	private static final Matrix4f KEPT_VIEW = new Matrix4f(), KEPT_PROJ = new Matrix4f();
 
+	private static boolean hdrViewFresh;
 	static void keepView(Matrix4f pose, Matrix4f projection) {
+		hdrViewFresh=sceneFresh;
 		KEPT_VIEW.set(pose);
 		KEPT_PROJ.set(projection);
 	}
 
 	static boolean hdrFrameReady(RenderTarget main) {
-		return sceneFresh && capturedLevel == Minecraft.getInstance().level && capturedFbo == main.frameBufferId
+		return hdrViewFresh && sceneFresh && capturedLevel == Minecraft.getInstance().level && capturedFbo == main.frameBufferId
 			&& sceneW == main.width && sceneH == main.height && sceneCopy != 0;
 	}
 	static int hdrSceneDepth() { return sceneCopy; }

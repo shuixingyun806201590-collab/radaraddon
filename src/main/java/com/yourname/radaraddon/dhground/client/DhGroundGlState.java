@@ -60,7 +60,11 @@ final class DhGroundGlState {
 		rasterDiscard = GL11.glIsEnabled(GL30.GL_RASTERIZER_DISCARD);
 	}
 
-	void restore() {
+	void restore() { restore(false); }
+
+	// HDR uses indexed blend/mask operations only; avoid broadcasting the
+	// draw-buffer-zero settings to every shader-pack MRT attachment.
+	void restore(boolean indexedBlendMask) {
 		GL30.glBindVertexArray(vao);
 		GL20.glUseProgram(program);
 		for (int u = UNITS - 1; u >= 0; u--) {
@@ -68,17 +72,26 @@ final class DhGroundGlState {
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, textures[u]);
 		}
 		GL13.glActiveTexture(activeTexture);
-		set(GL11.GL_BLEND, blend);
-		org.lwjgl.opengl.GL14.glBlendFuncSeparate(blendSrcRgb, blendDstRgb, blendSrcAlpha, blendDstAlpha);
-		GL20.glBlendEquationSeparate(blendEquationRgb, blendEquationAlpha);
+		if (indexedBlendMask) {
+			if(blend) GL30.glEnablei(GL11.GL_BLEND,0); else GL30.glDisablei(GL11.GL_BLEND,0);
+			org.lwjgl.opengl.GL40.glBlendFuncSeparatei(0,blendSrcRgb,blendDstRgb,blendSrcAlpha,blendDstAlpha);
+			org.lwjgl.opengl.GL40.glBlendEquationSeparatei(0,blendEquationRgb,blendEquationAlpha);
+		} else {
+			set(GL11.GL_BLEND, blend);
+			org.lwjgl.opengl.GL14.glBlendFuncSeparate(blendSrcRgb, blendDstRgb, blendSrcAlpha, blendDstAlpha);
+			GL20.glBlendEquationSeparate(blendEquationRgb, blendEquationAlpha);
+		}
 		GL11.glClearDepth(clearDepth);
 		set(GL11.GL_DEPTH_TEST, depthTest);
 		set(GL11.GL_CULL_FACE, cull);
 		set(GL11.GL_SCISSOR_TEST, scissor);
 		GL11.glDepthMask(depthMask);
 		GL11.glDepthFunc(depthFunc);
-		RenderSystem.colorMask(colourMask[0], colourMask[1], colourMask[2], colourMask[3]);
-		GL11.glColorMask(colourMask[0], colourMask[1], colourMask[2], colourMask[3]);
+		if (indexedBlendMask) GL30.glColorMaski(0,colourMask[0],colourMask[1],colourMask[2],colourMask[3]);
+		else {
+			RenderSystem.colorMask(colourMask[0], colourMask[1], colourMask[2], colourMask[3]);
+			GL11.glColorMask(colourMask[0], colourMask[1], colourMask[2], colourMask[3]);
+		}
 		GL11.glClearColor(clearColour[0], clearColour[1], clearColour[2], clearColour[3]);
 		for (int c = 0; c < 8; c++) set(GL30.GL_CLIP_DISTANCE0 + c, (clipBits & 1 << c) != 0);
 		set(GL30.GL_RASTERIZER_DISCARD, rasterDiscard);
