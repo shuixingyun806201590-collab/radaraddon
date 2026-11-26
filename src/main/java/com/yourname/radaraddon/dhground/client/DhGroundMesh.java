@@ -178,7 +178,9 @@ public final class DhGroundMesh {
 	private static boolean saidShader;
 	private static final long ASK_AGAIN = 4_000_000_000L;
 	private static final int OWED = 256;
-	private static final boolean FLIGHT_GUARD = !Boolean.getBoolean("radar.farmesh.opt.noFlightGuard");
+	// Experimental: never trade proven V4e.1 cruise throughput for unmeasured pacing by default.
+	private static final boolean FLIGHT_GUARD = Boolean.getBoolean("radar.farmesh.opt.flightGuard")
+		&& !Boolean.getBoolean("radar.farmesh.opt.noFlightGuard");
 	private static boolean lowCruise, cruisePressure;
 	private static long requestHeld, duplicateAnswers, cruisePacedFrames, buildHeld, flushSlow, flushMaxNs;
 	private static int cruiseBuildLane, peakColourPending;
