@@ -258,6 +258,25 @@ class HighAirV2(unittest.TestCase):
                         if d<=0.8660254: self.assertEqual(keep,0)
                         prev=keep
 
+    def test_fog_solar_probe_confidence(self):
+        def sm(a,b,x):
+            t=max(0,min(1,(x-a)/(b-a)))
+            return t*t*(3-2*t)
+        fallback=0.25
+        for count in range(9):
+            for filter in (0,0.25,0.5,1):
+                for dot in (-1,0,0.8660254,0.90,0.95,0.9902681,1):
+                    w=1-filter*sm(0.8660254,0.9902681,dot)
+                    # Two brightest discarded when at least five probes.
+                    k=(count-2 if count>=5 else count)*w
+                    estimate=0.9 if k>0.0001 else fallback
+                    confidence=1-filter*(1-sm(0,1.5,k))
+                    result=fallback+(estimate-fallback)*confidence
+                    self.assertTrue(fallback<=result<=0.9+1e-12)
+                    if count==0 or (filter==1 and dot>=0.9902681):
+                        self.assertAlmostEqual(result,fallback)
+                    if count>0 and filter==0: self.assertAlmostEqual(result,0.9)
+
     def test_pack_solar_grade_strength(self):
         def sm(a,b,x):
             t=max(0,min(1,(x-a)/(b-a)))
@@ -410,6 +429,10 @@ class HighAirV2(unittest.TestCase):
         self.assertIn("smoothstep(0.8660254,0.9902681,clamp(d,-1.0,1.0))", pack)
         self.assertIn("if (keep >= 1.0) return pic;", pack)
         self.assertIn("if (PackSkyGrade == 0) return pic;", pack)
+        self.assertIn("fogSolarWeights(n, th, solarFilter);", pack)
+        self.assertIn("GL20.glUniform1fv(uFogWeights, FOG_WEIGHTS);", pack)
+        self.assertIn('glGetUniformLocation(p, "Weights[0]")', pack)
+        self.assertIn("smoothstep(0.0,1.5,k)", pack)
         self.assertIn("GL20.glUniform1i(uPackSkyGrade, PACK_SKY_GRADE ? 1 : 0);", pack)
         self.assertNotIn("max(core,0.30*halo)", pack)
         self.assertIn("if (!afterPack && art && DhGroundConfig.meshArtSky()", java)

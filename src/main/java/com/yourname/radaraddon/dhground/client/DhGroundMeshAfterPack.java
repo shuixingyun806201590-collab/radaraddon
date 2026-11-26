@@ -795,9 +795,9 @@ public final class DhGroundMeshAfterPack {
 	static long released;
 
 	// ---- SP-B lighting (Fable 11-24: "lit like the pack", no jump in look next to what the pack draws)
-	private static int fogFbo, fogTex, fogProgram, uFogPic, uFogPts, uFogCount, uFogFallback, uFogKeep;
+	private static int fogFbo, fogTex, fogProgram, uFogPic, uFogPts, uFogCount, uFogFallback, uFogKeep, uFogWeights, uFogSolarFilter;
 	private static boolean fogFresh, fogThisFrame;
-	private static final float[] PTS = new float[16];
+	private static final float[] PTS = new float[16], FOG_WEIGHTS = new float[8];
 	static String lightWay = "-";
 
 	/**
@@ -812,6 +812,10 @@ public final class DhGroundMeshAfterPack {
 		if (!copyPicture(main)) { fboRetryAt = System.nanoTime() + 2_000_000_000L; fboRetries++; return false; }
 		int n = horizonPoints(view, proj, dip);
 		horizonCount = n;
+		double th = 2 * Math.PI * l.getTimeOfDay(partial);
+		float solarFilter = l.dimension() == net.minecraft.world.level.Level.OVERWORLD
+			? DhGroundHighAir.skyWeight(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().y - l.getSeaLevel()) : 0f;
+		fogSolarWeights(n, th, solarFilter);
 		if (fogReady()) {
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fogFbo);
 			GL11.glViewport(0, 0, 1, 1);
@@ -826,6 +830,8 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1i(uFogPic, 3);
 			GL20.glUniform2fv(uFogPts, PTS);
 			GL20.glUniform1i(uFogCount, n);
+			GL20.glUniform1fv(uFogWeights, FOG_WEIGHTS);
+			GL20.glUniform1f(uFogSolarFilter, solarFilter);
 			GL20.glUniform3f(uFogFallback, fallback[0], fallback[1], fallback[2]);
 			GL20.glUniform1f(uFogKeep, fogFresh ? 0.12f : 1f);
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
@@ -838,7 +844,6 @@ public final class DhGroundMeshAfterPack {
 			GL11.glEnable(GL11.GL_DEPTH_TEST);
 		}
 		// the sun: vanilla's sky turns about x by the day's angle after a quarter turn about y: at noon straight up, rising in +x
-		double th = 2 * Math.PI * l.getTimeOfDay(partial);
 		org.joml.Vector3f sun = new org.joml.Vector3f((float) -Math.sin(th), (float) Math.cos(th), 0f);
 		view.transformDirection(sun).normalize();
 		// (Fable 11-24: sunset darker and warmer than noon, not overcast: the sun stays up to the horizon, warm, less dimmed)
@@ -896,10 +901,30 @@ public final class DhGroundMeshAfterPack {
 		return Math.asin(Math.max(-1, Math.min(1, RAY.y / len)));
 	}
 
+	// Use the same inverse clip ray as packRay. Only eight CPU probes;
+	// no new GPU pass or readback. Preserve the old low-altitude estimator.
+	private static void fogSolarWeights(int n, double sunAngle, float filter) {
+		float sx = (float)-Math.sin(sunAngle), sy = (float)Math.cos(sunAngle);
+		for (int i = 0; i < n; i++) {
+			float weight = 1f;
+			if (filter > 0f) {
+				INV.transform(RAY.set(2f*PTS[2*i]-1f, 2f*PTS[2*i+1]-1f, 0f, 1f));
+				double len = Math.sqrt((double)RAY.x*RAY.x + (double)RAY.y*RAY.y + (double)RAY.z*RAY.z);
+				if (!(len > 1e-12) || !Double.isFinite(len)) weight = 0f;
+				else {
+					float d = (float)((RAY.x*sx + RAY.y*sy)/len) * (RAY.w < 0f ? -1f : 1f);
+					weight = 1f - smooth(0.8660254f, 0.9902681f, d);
+				}
+			}
+			FOG_WEIGHTS[i] = 1f - filter*(1f-weight);
+		}
+	}
+
 	private static final String FOG_FSH = """
 			#version 150
 			out vec4 o;
 			uniform sampler2D Pic; uniform vec2 Pts[8]; uniform int Count; uniform vec3 Fallback; uniform float Keep;
+			uniform float Weights[8]; uniform float SolarFilter;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 			void main() {
 			    vec3 c[8]; float l[8];
@@ -909,8 +934,15 @@ public final class DhGroundMeshAfterPack {
 			        if (b1 < 0 || l[i] > l[b1]) { b2 = b1; b1 = i; } else if (b2 < 0 || l[i] > l[b2]) b2 = i;
 			    }
 			    vec3 sum = vec3(0.0); float k = 0.0;
-			    for (int i = 0; i < Count; i++) if (Count < 5 || (i != b1 && i != b2)) { sum += c[i]; k += 1.0; }
-			    o = vec4(k > 0.0 ? sum / k : Fallback, Keep);
+			    for (int i = 0; i < Count; i++) if (Count < 5 || (i != b1 && i != b2)) {
+			        float w = clamp(Weights[i],0.0,1.0);
+			        sum += c[i]*w; k += w;
+			    }
+			    // A nearly empty set must not let the last tiny sun-contaminated
+			    // sample define the whole fog colour. Fall back continuously.
+			    vec3 estimate = k > 0.0001 ? sum/k : Fallback;
+			    float confidence = mix(1.0,smoothstep(0.0,1.5,k),SolarFilter);
+			    o = vec4(mix(Fallback,estimate,confidence), Keep);
 			}
 			""";
 
@@ -932,6 +964,8 @@ public final class DhGroundMeshAfterPack {
 			uFogCount = GL20.glGetUniformLocation(p, "Count");
 			uFogFallback = GL20.glGetUniformLocation(p, "Fallback");
 			uFogKeep = GL20.glGetUniformLocation(p, "Keep");
+			uFogWeights = GL20.glGetUniformLocation(p, "Weights[0]");
+			uFogSolarFilter = GL20.glGetUniformLocation(p, "SolarFilter");
 			fogProgram = p; // owned now, released on target allocation failure
 			fogTex = GL11.glGenTextures();
 			GL13.glActiveTexture(GL13.GL_TEXTURE3);
