@@ -136,12 +136,13 @@ public final class DhGroundPackHdr {
             for(int i=0;i<16;i++) if(!Float.isFinite(MATRIX.get(i))) return;
             float pt=mc.getFrameTime();
             double bend=DhGroundMeshSky.smooth(500,5000,height);
-            double radius=DhGroundConfig.meshPlanetKm()*1000.0/bend;
+            double planet=DhGroundHighAir.visualRadius(DhGroundConfig.meshPlanetKm()*1000.0,height);
+            double radius=planet/bend;
             if(!Double.isFinite(radius) || radius<=0) return;
             // Only the upper sky; retain lower curved background in the established pass.
             double start=DhGroundConfig.meshComposite() && DhGroundComposite.packPrime && DhGroundComposite.primeReady()
                     ? DhGroundMesh.curveFrom(pt) : 0;
-            double dip=DhGroundMesh.dipFor(height,bend,DhGroundConfig.meshPlanetKm()*1000.0,start);
+            double dip=DhGroundMesh.dipFor(height,bend,planet,start);
             dip+=(DhGroundHighAir.tangentDip(height,radius,start)-dip)*weight;
             if(!Double.isFinite(dip)){reason="invalid horizon";return;}
             double angle=2*Math.PI*level.getTimeOfDay(pt);
