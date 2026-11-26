@@ -1484,7 +1484,15 @@ public final class DhGroundMesh {
 						for (DhGroundTile tile : grp.getValue()) quads += DhGroundMeshBuild.tile(bb, tile, ox, oy, oz, flat, detail, has, band, FIRST_LIVE.getOrDefault(tile.key(), DhGroundMeshBuild.FADE_NEW), DhGroundMeshTruth.morph(tile), lookup, waterWritten);
 					}
 				} catch (RuntimeException ex) {
-					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be filled", ex);
+					// A partial tile can contain incomplete triangles and invalid
+					// material metadata. Never publish it as a successful part.
+					try {
+						bb.end().release();
+						FREE.add(bb);
+					} catch (RuntimeException cleanup) {
+						ex.addSuppressed(cleanup);
+					}
+					throw ex; // outer build handler sends FAILED; live tier stays intact
 				}
 				BufferBuilder.RenderedBuffer done = bb.end();
 				long gk = grp == null ? Long.MIN_VALUE : grp.getKey();
@@ -1882,12 +1890,15 @@ public final class DhGroundMesh {
 	}
 
 	private static void close(java.util.List<DhGroundMeshPart> parts) {
+		close(parts, true);
+	}
+	private static void close(java.util.List<DhGroundMeshPart> parts, boolean recycle) {
 		if (parts == null) return;
 		RetireFence fence=null;
 		boolean attempted=false;
 		for (DhGroundMeshPart p : parts) {
 			if (p == null) continue;
-			if (VB_FREE.size() < 64) {
+			if (recycle && VB_FREE.size() < 64) {
 				if (FENCED_REUSE && !attempted) {
 					attempted=true;
 					long sync=org.lwjgl.opengl.GL32.glFenceSync(org.lwjgl.opengl.GL32.GL_SYNC_GPU_COMMANDS_COMPLETE,0);
@@ -1952,14 +1963,14 @@ public final class DhGroundMesh {
 		for (int t = 0; t < DhGroundTile.TIERS; t++) {
 			// (a part kept on from the live build is in both: let go once)
 			if (STAGING[t] != null && LIVE[t] != null) STAGING[t].removeIf(LIVE[t]::contains);
-			close(LIVE[t]);
-			close(STAGING[t]);
+			close(LIVE[t], false);
+			close(STAGING[t], false);
 			LIVE[t] = STAGING[t] = null;
 			LIVE_GROUPS[t]=null;
 			VERTICES[t] = 0;
 			DIRTY[t] = false;
 		}
-		// close(LIVE/STAGING) above also retires buffers; do not carry them across worlds.
+		// Defensive final drain; world teardown itself does not pool buffers.
 		drainRetired();
 		level = null;
 	}
