@@ -1257,21 +1257,41 @@ public final class DhGroundMeshAfterPack {
 			uniform float MeshReach;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 			bool inside(vec2 p) { return all(greaterThanEqual(p, vec2(0.0))) && all(lessThanEqual(p, vec2(1.0))); }
-			bool dhAt(vec2 p) { return HasDh == 1 && texture(Dh, p).r < 0.99999; }
+			// Depth and material ownership must never interpolate across a silhouette.
+			// Each attachment may have a different resolution (DH / shader packs).
+			float skyDepthAt(sampler2D depthTex, vec2 p) {
+			    ivec2 ss = textureSize(depthTex, 0);
+			    if (any(lessThanEqual(ss,ivec2(0)))) return -1.0;
+			    ivec2 at = clamp(ivec2(p * vec2(ss)), ivec2(0), ss - ivec2(1));
+			    return texelFetch(depthTex, at, 0).r;
+			}
+			bool dhAt(vec2 p) {
+			    if (HasDh != 1) return false;
+			    float d = skyDepthAt(Dh,p);
+			    return d >= 0.0 && d < 0.99999;
+			}
+			float meshTag(vec2 p) {
+			    ivec2 ss = textureSize(Mesh,0);
+			    if (any(lessThanEqual(ss,ivec2(0)))) return 0.0;
+			    return texelFetch(Mesh,clamp(ivec2(p*vec2(ss)),ivec2(0),ss-ivec2(1)),0).a;
+			}
 			// One owner classification for the correction field and final composite.
 			// 0: protected near geometry or sky, 1: mesh, 2: pack/DH far terrain.
 			int owner(vec2 p) {
 			    if (!inside(p)) return 0;
-			    float sd = texture(Scene, p).r;
+			    float tag = meshTag(p);
+			    if (Primed == 1 && tag >= 0.5) return 1;
+			    float sd = skyDepthAt(Scene,p);
+			    if (!(sd >= 0.0)) return 0;
 			    bool dh = dhAt(p);
-			    if (texture(Mesh, p).a >= 0.5 && (Primed == 1 || (sd >= 0.99999 && !dh))) return 1;
+			    if (tag >= 0.5 && sd >= 0.99999 && !dh) return 1;
 			    if ((sd < 0.99999 && sd >= EdgeFar) || (sd >= 0.99999 && dh)) return 2;
 			    return 0;
 			}
 			// The private mesh FBO retains the actual generated water-face tag.
 			// It is NOT a claim that predicted water exists in the real world.
 			bool meshWater(vec2 p) {
-			    float tag = texture(Mesh, p).a;
+			    float tag = meshTag(p);
 			    return tag > 0.60 && tag < 0.90;
 			}
 			vec3 packRay(vec2 p) {
@@ -1287,10 +1307,10 @@ public final class DhGroundMeshAfterPack {
 			    return planes.x * planes.y / max(planes.y * (1.0 - d) + planes.x * d, 0.00001);
 			}
 			float terrainDepth(vec2 p, int kind) {
-			    if (kind == 1) return axialDepth(texture(MeshDepth, p).r, MeshPlanes);
-			    float sd = texture(Scene, p).r;
+			    if (kind == 1) return axialDepth(skyDepthAt(MeshDepth,p), MeshPlanes);
+			    float sd = skyDepthAt(Scene,p);
 			    if (sd < 0.99999) return axialDepth(sd, DepthPlanes.xy);
-			    if (dhAt(p)) return axialDepth(texture(Dh, p).r, DepthPlanes.zw);
+			    if (dhAt(p)) return axialDepth(skyDepthAt(Dh,p), DepthPlanes.zw);
 			    return 0.0;
 			}
 			float rayLength(vec2 p) {
@@ -1362,7 +1382,7 @@ public final class DhGroundMeshAfterPack {
 			    return dot(c,c)>0.00001 ? c : clamp(Sky,0.0,1.0);
 			}
 			vec3 oldAir(vec2 p) {
-			    bool behindTerrain = Primed == 1 && (texture(Scene, p).r < 0.99999 || dhAt(p));
+			    bool behindTerrain = Primed == 1 && (skyDepthAt(Scene,p) < 0.99999 || dhAt(p));
 			    return behindTerrain ? texture(FogSky, vec2(0.5)).rgb : texture(Pic, p).rgb;
 			}
 			vec3 waterAir(vec2 p, vec3 old) {
@@ -1384,7 +1404,7 @@ public final class DhGroundMeshAfterPack {
 			    if (Clouds != 2) return c;
 			    vec3 pic = texture(Pic, p).rgb;
 			    vec3 base = texture(FogSky, vec2(0.5)).rgb;
-			    bool behindTerrain = Primed == 1 && (texture(Scene, p).r < 0.99999 || dhAt(p));
+			    bool behindTerrain = Primed == 1 && (skyDepthAt(Scene,p) < 0.99999 || dhAt(p));
 			    if (behindTerrain) pic = base;
 			    float hi = max(pic.r, max(pic.g, pic.b));
 			    float sat = hi <= 0.0 ? 0.0 : (hi - min(pic.r, min(pic.g, pic.b))) / hi;
@@ -1436,7 +1456,7 @@ public final class DhGroundMeshAfterPack {
 			// Depth differences are translucent-surface evidence, never a true
 			// material ID. Scene uses depthtex1; DH uses its own opaque snapshot.
 			bool dualWaterCandidate(vec2 p) {
-			    float front = texture(Scene, p).r;
+			    float front = skyDepthAt(Scene,p);
 			    float back;
 			    vec2 planes;
 			    if (front < 0.99999) {
@@ -1464,7 +1484,7 @@ public final class DhGroundMeshAfterPack {
 			bool packWaterCandidate(vec2 p) {
 			    // Keep V4b's one-way reference fallback on scene-owned pixels.
 			    // The reverse correction below NEVER uses this weaker fallback.
-			    if (texture(Scene, p).r < 0.99999 || HasDhOpaque == 0) return true;
+			    if (skyDepthAt(Scene,p) < 0.99999 || HasDhOpaque == 0) return true;
 			    return dualWaterCandidate(p);
 			}
 			// Apply the same filter to anchor, ring search, refinement and mean.
@@ -1506,7 +1526,7 @@ public final class DhGroundMeshAfterPack {
 			    float sea = seaConfidence(p, z);
 			    if (sea < 0.85) return 0.0;
 			    float h = surfaceHeight(p, z);
-			    bool scene = texture(Scene, p).r < 0.99999;
+			    bool scene = skyDepthAt(Scene,p) < 0.99999;
 			    vec2 px = 2.0 / vec2(textureSize(Scene, 0));
 			    int support = 0;
 			    for (int k = 0; k < 4; k++) {
@@ -1797,7 +1817,7 @@ public final class DhGroundMeshAfterPack {
 			    // When a scene depth pair is present, demand its evidence here
 			    // just as for DH. Geometry-only references remain available
 			    // through the broad fallback, not the fine seam search.
-			    if (texture(Scene,p).r < 0.99999 && HasSceneOpaque != 0 && !dualWaterCandidate(p)) return false;
+			    if (skyDepthAt(Scene,p) < 0.99999 && HasSceneOpaque != 0 && !dualWaterCandidate(p)) return false;
 			    if (!packWaterCandidate(p)) return false;
 			    return seaConfidence(p, terrainDepth(p, 2)) > 0.35;
 			}
@@ -1845,8 +1865,7 @@ public final class DhGroundMeshAfterPack {
 			    vec2 px = 1.0 / size;
 			    float reach = min(18.0, EdgeReach * size.y);
 			    if (reach < 1.0) return false;
-			    float hint = texture(EdgePackField, p).a - texture(EdgeField, p).a;
-			    if (hint <= 0.0001 && !nearOwnerEdge(p, kind, px)) return false;
+			    // The only caller, reconstructWater, has already checked the same spatial gate.
 			    // Only after the cheap spatial gate do material/depth tests.
 			    if (!seamWater(p, kind)) return false;
 			    if (kind == 2 && !dualWaterCandidate(p)) return false;
@@ -1941,8 +1960,9 @@ public final class DhGroundMeshAfterPack {
 			    vec3 broad = kind == 1 ? harmonizeWater(p, original, 1) : original;
 			    // Guard receiver before the expensive local search; do not
 			    // allow a valid remote anchor to authorize a pack receiver.
-			    if (kind == 2 && texture(EdgePackField,p).a - texture(EdgeField,p).a <= 0.0001 &&
-			        !nearOwnerEdge(p, kind, 1.0 / vec2(textureSize(Scene,0)))) return original;
+			    float hint = texture(EdgePackField,p).a - texture(EdgeField,p).a;
+			    bool close = hint > 0.0001 || nearOwnerEdge(p, kind, 1.0 / vec2(textureSize(Scene,0)));
+			    if (!close) return broad;
 			    float receiverGuard = kind == 2 ? packWriteConfidence(p) : 1.0;
 			    if (receiverGuard <= 0.0) return original;
 			    vec3 m, b; float conf, share;
@@ -1975,7 +1995,7 @@ public final class DhGroundMeshAfterPack {
 			    if (V4Debug == 1) return kind == 0 ? vec3(0.06) : (kind == 1 ? (meshWater(p) ? vec3(0.1,0.6,1.0) : vec3(0.6,0.4,0.1)) : vec3(0.7,0.25,0.7));
 			    if (V4Debug == 2) {
 			        if (kind != 2) return vec3(0.06);
-			        bool available = texture(Scene,p).r < 0.99999 ? HasSceneOpaque != 0 : HasDhOpaque != 0;
+			        bool available = skyDepthAt(Scene,p) < 0.99999 ? HasSceneOpaque != 0 : HasDhOpaque != 0;
 			        if (!available) return vec3(0.8,0.6,0.1);
 			        return dualWaterCandidate(p) ? vec3(0.1,0.9,0.3) : vec3(0.8,0.1,0.1);
 			    }
@@ -2129,14 +2149,6 @@ public final class DhGroundMeshAfterPack {
 			    // Deliberately low-information, weather-relative neutral blue-grey.
 			    // Actual land/water is only supplied by the real mesh and DH.
 			    return mix(base, fog * vec3(0.52, 0.63, 0.72), w);
-			}
-			// Sample each depth attachment at its own pixel grid. Filtering depth
-			// across a silhouette must not turn occupied geometry into clear sky.
-			float skyDepthAt(sampler2D depthTex, vec2 p) {
-			    ivec2 ss = textureSize(depthTex, 0);
-			    if (any(lessThanEqual(ss,ivec2(0)))) return -1.0;
-			    ivec2 at = clamp(ivec2(p * vec2(ss)), ivec2(0), ss - ivec2(1));
-			    return texelFetch(depthTex, at, 0).r;
 			}
 			bool clearPackSky(vec2 p) {
 			    if (!(skyDepthAt(Scene,p) >= 0.999999)) return false;
