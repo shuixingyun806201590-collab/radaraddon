@@ -882,9 +882,13 @@ public final class DhGroundMesh {
 		boolean macroActive=DhGroundConfig.meshTruthHeights() && DhGroundConfig.meshDhData()
 			&& net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") && !afterPack && skyMatch>0f && bend>0 && overSea>8000;
 		var macroSnapshot=macroActive?DhGroundMacroLod.snapshot():null;
+		float geoOn=level.dimension()==net.minecraft.world.level.Level.OVERWORLD && !Boolean.getBoolean("radar.farmesh.opt.noProceduralPlanet")
+		    && Double.isFinite(cam.x) && Double.isFinite(cam.z)?1f:0f;
+		shader.safeGetUniform("PlanetGeo").set((float)(cam.x*0.000001),(float)(cam.z*0.000001),geoOn);
 		DhGroundMacroLod.bind(shader,macroSnapshot,cam.x,cam.z,reach,level.getSeaLevel(),macroActive);
 		if (!afterPack && DhGroundMeshShader.highSky() != null) {
 			DhGroundMeshSky.outerClouds(DhGroundMeshShader.highSky(),CLOUD_X,CLOUD_Z,aboveCloud,outerCloudReach,cloudLight);
+			DhGroundMeshShader.highSky().safeGetUniform("PlanetGeo").set((float)(cam.x*0.000001),(float)(cam.z*0.000001),geoOn);
 			DhGroundMacroLod.bind(DhGroundMeshShader.highSky(),macroSnapshot,cam.x,cam.z,reach,level.getSeaLevel(),macroActive);
 		}
 		RenderSystem.disableCull();
