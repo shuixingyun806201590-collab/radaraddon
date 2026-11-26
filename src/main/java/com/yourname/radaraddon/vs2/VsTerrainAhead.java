@@ -153,6 +153,7 @@ public final class VsTerrainAhead {
 			}
 			if (knownToVs(level, r.cx, r.cz)) {
 				h.have = top + 1;
+				h.top = VsAheadHeld.NONE;
 				continue;
 			}
 			// Real terrain may have replaced and then released the previous upper interval while this job ran.
@@ -284,6 +285,7 @@ public final class VsTerrainAhead {
 				if (knownToVs(level, cx, cz)) {
 					// (VS has the real chunk, all its sections: ours, if any, are replaced, and go when VS lets the chunk go)
 					h.have = top + 1;
+					h.top = VsAheadHeld.NONE;
 					if (queueEdits>0 && h.pending && h.job!=null) {
 						queueEdits--;
 						if(h.job.cancelQueued()) { h.job=null; h.request=null; h.pending=false; w.pending--; w.cancelledQueued++; }
@@ -342,6 +344,7 @@ public final class VsTerrainAhead {
 		int keep = VsAheadConfig.keepTicks(), top = w.proxy.topSection(), cancels=64;
 		VSCore core = VSGameUtilsKt.getVsCore();
 		List<TerrainUpdate> ups = new ArrayList<>();
+		it.unimi.dsi.fastutil.longs.LongArrayList deletes = new it.unimi.dsi.fastutil.longs.LongArrayList();
 		for (ObjectIterator<Long2ObjectMap.Entry<VsAheadHeld>> it = w.held.long2ObjectEntrySet().fastIterator(); it.hasNext(); ) {
 			Long2ObjectMap.Entry<VsAheadHeld> e = it.next();
 			VsAheadHeld h = e.getValue();
@@ -355,11 +358,14 @@ public final class VsTerrainAhead {
 			if (knownToVs(level, cx, cz)) w.takenByVs++;
 			else if (h.have <= top) {
 				for (int sy = h.have; sy <= top; sy++) ups.add(core.newDeleteTerrainUpdate(cx, sy, cz));
-				w.removed++;
+				// Keep ownership until the delete batch has been accepted. A failure can retry on the next sweep.
+				deletes.add(e.getLongKey());
+				continue;
 			}
 			it.remove();
 		}
 		if (!ups.isEmpty()) VSGameUtilsKt.getShipObjectWorld(level).addTerrainUpdates(VSGameUtilsKt.getDimensionId(level), ups);
+		for (int i=0;i<deletes.size();i++) { w.held.remove(deletes.getLong(i)); w.removed++; }
 		if (w.held.isEmpty() && w.pending == 0 && w.fastShips == 0 && w.lastFast.isEmpty()) WORLDS.remove(level.dimension());
 	}
 
