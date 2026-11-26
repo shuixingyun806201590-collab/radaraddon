@@ -12,6 +12,17 @@ final class DhGroundHighAir {
         if (DISABLED || !Double.isFinite(height)) return 0f;
         return (float) smooth(2500, 8000, height);
     }
+    // Restore the former default curvature at flight altitudes, while keeping
+    // the configured large planet in the high-altitude atmosphere. Interpolate
+    // inverse radius (the actual sag coefficient), not radius, to avoid a jump.
+    // Explicit custom radii remain untouched; only the migrated defaults vary.
+    static double visualRadius(double configured, double height) {
+        if ((configured != 3000000.0 && configured != 5000000.0)
+                || Boolean.getBoolean("radar.farmesh.opt.noLowRadiusRestore")) return configured;
+        if (!Double.isFinite(height)) return configured;
+        double w = smooth(2000.0, 8000.0, height);
+        return 1.0 / ((1.0-w)/300000.0 + w/configured);
+    }
     static double smooth(double a, double b, double x) {
         double t = Math.max(0, Math.min(1, (x-a)/(b-a)));
         return t*t*(3-2*t);
