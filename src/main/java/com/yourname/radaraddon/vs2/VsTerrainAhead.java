@@ -63,7 +63,7 @@ public final class VsTerrainAhead {
 	/** A ship that was fast is followed for this many ticks after (its own surroundings only). */
 	/** A ship that was fast and is not is followed this long (its own surroundings): with keepTicks at its 200 and the sweep once a second, what was given for it is taken back within 40 s of its stop. */
 	private static final int LINGER_TICKS = 560;
-	private static ExecutorService pool;
+	private static java.util.concurrent.ThreadPoolExecutor pool;
 	private static int poolThreads;
 	private static Field known;
 	private static boolean knownTried;
@@ -77,6 +77,7 @@ public final class VsTerrainAhead {
 		ResourceKey<Level> key = level.dimension();
 		VsAheadWorld w = WORLDS.get(key);
 		if (w != null && w.level.get() != level) {
+			cancelQueued(w);
 			WORLDS.remove(key);
 			w = null;
 		}
@@ -129,6 +130,7 @@ public final class VsTerrainAhead {
 			VsAheadHeld h = w.held.get(ChunkPos.asLong(r.cx, r.cz));
 			if (h == null) continue;
 			h.pending = false;
+			h.job = null;
 			if (r.failed) {
 				w.failed++;
 				h.retry = tick + 200;
@@ -241,7 +243,11 @@ public final class VsTerrainAhead {
 				if (h.have <= low) continue;
 				long due = w.laneFast[k] ? tick + (long) (i * seconds * 20.0 / Math.max(1, w.laneCount[k])) : tick;
 				if (due-tick<=20) w.urgentMissing++;
-				if (h.pending || tick < h.retry || allowance <= 0) continue;
+				if (h.pending) {
+					if (h.job!=null && h.job.promote(due)) w.promoted++;
+					continue;
+				}
+				if (tick < h.retry || allowance <= 0) continue;
 				// When its ship is there: the lane is `seconds` of flight long, its columns the nearest first. (A ship that is
 				// not fast stands in what it asks for: at once.) No more than WAITING are out at a time, but for those due
 				// within a second: they may not be kept back by a far end waiting.
@@ -253,7 +259,17 @@ public final class VsTerrainAhead {
 				VsAheadProxy proxy = w.proxy;
 				VsAheadWorld to = w;
 				int have = h.have;
-				pool().execute(new VsAheadJob(due, w.jobs2++, () -> to.ready.add(proxy.column(cx, cz, low, have, margin))));
+				VsAheadJob job=new VsAheadJob(due, w.jobs2++, () -> to.ready.add(proxy.column(cx, cz, low, have, margin)));
+				h.job=job;
+				try {
+					job.submit(pool());
+				} catch (RuntimeException ex) {
+					h.job=null;
+					h.pending=false;
+					w.pending--;
+					h.retry=tick+1;
+					throw ex;
+				}
 			}
 		}
 		w.urgentPeak=Math.max(w.urgentPeak,w.urgentMissing);
@@ -272,6 +288,10 @@ public final class VsTerrainAhead {
 		for (ObjectIterator<Long2ObjectMap.Entry<VsAheadHeld>> it = w.held.long2ObjectEntrySet().fastIterator(); it.hasNext(); ) {
 			Long2ObjectMap.Entry<VsAheadHeld> e = it.next();
 			VsAheadHeld h = e.getValue();
+			// Obsolete queued work should not outrank the next ship's path.
+			if (h.pending && tick-h.wanted>20 && h.job!=null && h.job.cancelQueued()) {
+				h.pending=false; h.job=null; w.pending--; w.cancelledQueued++;
+			}
 			if (h.pending || tick - h.wanted <= keep) continue;
 			int cx = VsAheadMath.keyX(e.getLongKey()), cz = VsAheadMath.keyZ(e.getLongKey());
 			if (knownToVs(level, cx, cz)) w.takenByVs++;
@@ -286,7 +306,14 @@ public final class VsTerrainAhead {
 	}
 
 	/** Switched off, or the world is not VS's any more: what we gave is taken back. */
+	private static void cancelQueued(VsAheadWorld w) {
+		for (VsAheadHeld h : w.held.values()) if(h.job!=null && h.job.cancelQueued()) {
+			h.job=null; h.pending=false; w.pending--; w.cancelledQueued++;
+		}
+	}
+
 	private static void letGo(ServerLevel level, VsAheadWorld w) {
+		cancelQueued(w);
 		com.yourname.radaraddon.world.RiderChunkGate.fastShips(level.dimension().hashCode(), w.hot, 0);
 		try {
 			if (VsPhysics.isLiveLevel(level)) {
@@ -326,7 +353,7 @@ public final class VsTerrainAhead {
 		return level.getChunkSource().getChunkNow(cx, cz) != null && level.shouldTickBlocksAt(ChunkPos.asLong(cx, cz));
 	}
 
-	private static synchronized ExecutorService pool() {
+	private static synchronized java.util.concurrent.ThreadPoolExecutor pool() {
 		int want = VsAheadConfig.threads();
 		if (pool == null || poolThreads != want) {
 			if (pool != null) pool.shutdown();
@@ -352,7 +379,8 @@ public final class VsTerrainAhead {
 	@SubscribeEvent
 	public static void onLevelUnload(LevelEvent.Unload e) {
 		if (e.getLevel() instanceof ServerLevel level) {
-			WORLDS.remove(level.dimension());
+			VsAheadWorld old=WORLDS.remove(level.dimension());
+			if(old!=null) cancelQueued(old);
 			com.yourname.radaraddon.world.RiderChunkGate.fastShips(level.dimension().hashCode(), new int[0], 0);
 		}
 	}
@@ -389,7 +417,7 @@ public final class VsTerrainAhead {
 			VsAheadWorld w = en.getValue();
 			String line = String.format(Locale.ROOT, "[VsAhead] %s: %d fast ships; %d columns followed, %d being worked out; asked %d, given %d (%d empty and %d dense sections), taken back %d, taken over by VS %d, failed %d; %.2f ms a column (%d of them block by block, %.1f ms each; the longest %.0f ms)",
 					en.getKey().location(), w.fastShips, w.held.size(), w.pending, w.asked, w.given, w.sectionsEmpty, w.sectionsDense, w.removed, w.takenByVs, w.failed, w.jobs == 0 ? 0 : w.jobNanos / 1.0e6 / w.jobs, w.fullJobs, w.fullJobs == 0 ? 0 : w.fullNanos / 1.0e6 / w.fullJobs, w.worstNanos / 1.0e6);
-			src.sendSuccess(() -> Component.literal(line + String.format(Locale.ROOT, "; urgent missing lane entries %d (peak %d), terrain give max %.2f ms, ask max %.2f ms",w.urgentMissing,w.urgentPeak,w.giveMaxNs/1e6,w.askMaxNs/1e6)), false);
+			src.sendSuccess(() -> Component.literal(line + String.format(Locale.ROOT, "; urgent missing lane entries %d (peak %d), terrain give max %.2f ms, ask max %.2f ms",w.urgentMissing,w.urgentPeak,w.giveMaxNs/1e6,w.askMaxNs/1e6) + "; promoted " + w.promoted + ", obsolete jobs cancelled " + w.cancelledQueued), false);
 		}
 		return 1;
 	}
