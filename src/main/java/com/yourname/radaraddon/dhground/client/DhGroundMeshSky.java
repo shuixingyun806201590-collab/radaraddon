@@ -31,6 +31,8 @@ final class DhGroundMeshSky {
 		float br = bandColour == null ? 0.66f : bandColour[0], bg = bandColour == null ? 0.79f : bandColour[1], bb2 = bandColour == null ? 0.96f : bandColour[2];
 		float zenith = (float) smooth(2000, 20000, height), band = (float) smooth(1000, 8000, height);
 		if (zenith <= 0 && band <= 0 && dip <= 0) return;
+		if (highSky >= 1f && drawAnalytic(pose, projection, height, dip, fog, highSky, sunAngle, dry)) return;
+		boolean analytic = highSky > 0f && DhGroundMeshShader.highSky() != null;
 		float far = 4_000_000f, near = 1f;
 		Matrix4f proj = new Matrix4f(projection);
 		proj.m22((far + near) / (near - far));
@@ -55,10 +57,33 @@ final class DhGroundMeshSky {
 			if (h < 0) ring(bb, pose, r, h, 0, Math.max(1, (int) Math.ceil(-h)), br, bg, bb2, at, at);
 			ring(bb, pose, r, Math.max(h, 0), Math.max(h, 0) + 8, 4, br, bg, bb2, at, 0f);
 		}
-		if (highSky > 0f) highDome(bb, pose, r, height, dip, fog, highSky, sunAngle, dry);
+		if (highSky > 0f && !analytic) highDome(bb, pose, r, height, dip, fog, highSky, sunAngle, dry);
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();
 		RenderSystem.restoreProjectionMatrix();
+		if (analytic) drawAnalytic(pose, projection, height, dip, fog, highSky, sunAngle, dry);
+	}
+
+	private static boolean drawAnalytic(Matrix4f pose, Matrix4f projection, double height, double dip, float[] fog, float weight, double sun, float dry) {
+		var shader = DhGroundMeshShader.highSky();
+		if (shader == null || !Double.isFinite(dip) || !Double.isFinite(height)) return false;
+		Matrix4f inv = new Matrix4f(projection).mul(pose).invert();
+		shader.safeGetUniform("InvAir").set(inv);
+		shader.safeGetUniform("AirParams").set((float)Math.min(height, 1000000), (float)dip, weight, DhGroundHighAir.dryDay(sun, dry));
+		shader.safeGetUniform("AirFog").set(fog[0],fog[1],fog[2]);
+		shader.safeGetUniform("AirSun").set((float)-Math.sin(sun),(float)Math.cos(sun),0f);
+		RenderSystem.setShader(() -> shader);
+		RenderSystem.enableBlend(); RenderSystem.defaultBlendFunc();
+		try {
+			BufferBuilder b = Tesselator.getInstance().getBuilder();
+			b.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+			b.vertex(-1,-1,0).color(255,255,255,255).endVertex();
+			b.vertex(1,-1,0).color(255,255,255,255).endVertex();
+			b.vertex(1,1,0).color(255,255,255,255).endVertex();
+			b.vertex(-1,1,0).color(255,255,255,255).endVertex();
+			BufferUploader.drawWithShader(b.end());
+		} finally { RenderSystem.disableBlend(); }
+		return true;
 	}
 
 	// Continuous angular dome with the actual horizon as a row, same draw.

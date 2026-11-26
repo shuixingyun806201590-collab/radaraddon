@@ -12,7 +12,8 @@ import net.minecraftforge.fml.common.Mod;
 /** FAR-MESH: the mesh's own shader (assets/radaraddon/shaders/core/far_mesh.*): position, light, colour texture, fog by distance. */
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class DhGroundMeshShader {
-	private static ShaderInstance shader, cloud, skyCached, cloudDynamic;
+	private static ShaderInstance shader, cloud, skyCached, cloudDynamic, highSky;
+	static ShaderInstance highSky() { return highSky; }
 	static ShaderInstance cloudDynamic() { return cloudDynamic; }
 	static ShaderInstance skyCached() { return skyCached; }
 	/** The mesh's vertex format (SP-B: with a normal, for the lighting after a shader pack). */
@@ -37,6 +38,7 @@ public final class DhGroundMeshShader {
 	public static void register(RegisterShadersEvent e) throws IOException {
 		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_mesh"), FORMAT), s -> shader = s);
 		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_cloud"), DefaultVertexFormat.POSITION_COLOR), s -> cloud = s);
+		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_high_sky"), DefaultVertexFormat.POSITION_COLOR), s -> highSky = s);
 		if(DhGroundMeshClouds.DYNAMIC_GPU) e.registerShader(new ShaderInstance(e.getResourceProvider(),new ResourceLocation("radaraddon","far_cloud_dynamic"),DefaultVertexFormat.POSITION_COLOR),s->cloudDynamic=s);
 		if(DhGroundSkyGpu.ENABLED) e.registerShader(new ShaderInstance(e.getResourceProvider(),new ResourceLocation("radaraddon","far_sky_cached"),DefaultVertexFormat.POSITION_COLOR),s->skyCached=s);
 	}

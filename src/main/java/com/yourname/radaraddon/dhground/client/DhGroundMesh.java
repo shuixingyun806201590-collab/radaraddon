@@ -354,7 +354,7 @@ public final class DhGroundMesh {
 	/** The camera's way (blocks a second), from its place at each ring update; how far on the asks look (s). */
 	private static double wayX, wayZ;
 	private static final boolean LAND_PACER=!Boolean.getBoolean("radar.farmesh.opt.noLandingPacer");
-	private static long landingUntil, pressuredFrames;
+	private static long landingUntil, recoveryUntil, pressuredFrames;
 	private static int uploadLane;
 	private static boolean uploadPressure, tracePaced;
 	private static int traceBacklog;
@@ -855,6 +855,11 @@ public final class DhGroundMesh {
 		shader.safeGetUniform("FarCurveFrom").set((float) curveFrom);
 		DhGroundMeshClouds.curveFrom = curveFrom;
 		double dipNow = dipFor(overSea, bend, planet, curveFrom);
+		if (highSky > 0f && bend > 0 && overSea > 0) {
+			double rEff = planet / bend, tangent = Math.sqrt(curveFrom*curveFrom + 2*overSea*rEff);
+			double sink = Math.pow(Math.max(0, tangent-curveFrom),2)/(2*rEff);
+			dipNow += (Math.atan2(overSea+sink,tangent)-dipNow)*highSky;
+		}
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
 		// first a disk at sea level far past the rings, all fog: high up, below the horizon past the rings the vanilla sky's dark
@@ -871,7 +876,7 @@ public final class DhGroundMesh {
 		int wasTex2 = RenderSystem.getShaderTexture(2);
 		// (SP-B: lit like the pack: the sun, the sky's colour from the picture; FarMode 1)
 		if (afterPack) DhGroundMeshAfterPack.light(shader, camView, camProj, dipNow, level, e.getPartialTick(), fog);
-		if (!afterPack && cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk()) drawDisk(e, cam, shader, level);
+		if (!afterPack && cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk() && (highSky < 1f || DhGroundMeshShader.highSky() == null)) drawDisk(e, cam, shader, level);
 		// (⑨: the zenith and the band of air, over the vanilla sky and the disk's edge, under the ground of ours)
 		if (art && DhGroundConfig.meshArtSky() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) DhGroundMeshSky.tint(e.getPoseStack().last().pose(), e.getProjectionMatrix(), dipNow, fog, dry * (1f - highSky));
 		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, dipNow, art ? HAZE : null, fog, highSky,
@@ -1475,7 +1480,11 @@ public final class DhGroundMesh {
 		long whole = DhGroundFrameClock.wholeMedian();
 		if (whole >= 50_000_000L) budget = Math.max(UPLOAD_BUDGET, Math.min(UPLOAD_SLOW_MOST, whole / 50));
 		budget = quota(budget, whole);
-		uploadPressure=LAND_PACER && DhGroundUploadPacer.pressured(DhGroundFrameClock.lastWhole(),whole,start<landingUntil);
+		long lastWhole=DhGroundFrameClock.lastWhole();
+		if (lastWhole<=0) recoveryUntil=0;
+		else if (LAND_PACER && DhGroundUploadPacer.recoveryTrigger(lastWhole,whole,Math.hypot(wayX,wayZ),traceBacklog))
+			recoveryUntil=start+DhGroundUploadPacer.RECOVERY_NS;
+		uploadPressure=LAND_PACER && (DhGroundUploadPacer.pressured(lastWhole,whole,start<landingUntil) || start<recoveryUntil);
 		tracePaced=uploadPressure;
 		if(uploadPressure) { budget=DhGroundUploadPacer.budget(budget,DhGroundFrameClock.spent()); pressuredFrames++; }
 		// (stutter 11-24: the tiles come (their colours into the textures) and the tiers' parts share the budget; one of each at
@@ -1801,7 +1810,7 @@ public final class DhGroundMesh {
 		worldAsked = worldAnswered = 0;
 		lastCam = null;
 		wayX = wayZ = 0;
-		landingUntil=0; uploadLane=0; uploadPressure=false; pressuredFrames=0;
+		landingUntil=recoveryUntil=0; uploadLane=0; uploadPressure=false; pressuredFrames=0;
 		tracePaced=false; traceBacklog=0;
 		java.util.Arrays.fill(LIVE_KEYS, null);
 		coverDone = null;

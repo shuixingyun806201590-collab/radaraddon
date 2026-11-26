@@ -1229,6 +1229,7 @@ public final class DhGroundMeshAfterPack {
 			    float over = smoothstep(-Dip - 0.02, -Dip + 0.02, elev);
 			    float cloud = behindTerrain ? 0.0 : (1.0 - smoothstep(mix(0.08, 0.18, over), mix(0.24, 0.40, over), sat))
 			        * smoothstep(0.08, 0.22, length(pic - base)) * smoothstep(0.03, 0.12, lum(pic) - lum(base));
+			    cloud *= 1.0 - HighAir.x * smoothstep(-0.04, 0.025, elev + Dip);
 			    c = mix(c, pic, cloud);
 			    float hazeFar = meshDistance(p, elev);
 			    // Do not change the cloud detection or the land path.
@@ -1870,11 +1871,13 @@ public final class DhGroundMeshAfterPack {
 			        // Keep bright cloud cores and the solar disc out of the
 			        // grade. This is still a heuristic, not a pack material ID.
 			        blue *= 1.0 - smoothstep(0.80, 0.98, min(pic.r, min(pic.g, pic.b)));
-			        float rise = smoothstep(0.025, 0.52, elev + Dip);
+			        float thin = smoothstep(8000.0, 50000.0, HighAir.y);
+			        float above = max(elev+Dip,0.0);
+			        float width = mix(0.34, 0.065, thin);
+			        float rise = 1.0 - exp(-above*above/(width*width));
 			        float w = HighAir.z * HighAir.w * day * blue * rise;
 			        if (w <= 0.001) discard;
-			        float thin = smoothstep(4000.0, 35000.0, HighAir.y);
-			        vec3 grade = mix(vec3(0.73, 0.82, 0.92), vec3(0.08, 0.13, 0.28), thin);
+			        vec3 grade = mix(vec3(0.73, 0.82, 0.92), vec3(0.055, 0.10, 0.23), thin);
 			        o = vec4(pic * mix(vec3(1.0), grade, w), 1.0);
 			        return;
 			    }
