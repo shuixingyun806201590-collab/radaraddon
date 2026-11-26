@@ -496,6 +496,7 @@ public final class DhGroundMeshAfterPack {
 		int opaque = 0, opaqueCompare = GL11.GL_NONE, oldOpaqueBinding = -1;
 		int sceneOpaque = 0, sceneOpaqueCompare = GL11.GL_NONE, oldSceneOpaqueBinding = -1;
 		int oldMacroBinding=-1, oldMacroSampler=0;
+		boolean macroSamplerSaved=false;
 		sceneWaterWay = "unavailable";
 		packWaterWay = "geometric fallback (not sampled)";
 		try {
@@ -636,9 +637,13 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform4f(uMacroMapParams,0f,0f,0f,0f);
 			GL13.glActiveTexture(GL13.GL_TEXTURE0+10);
 			oldMacroBinding=GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-			oldMacroSampler=GL30.glGetIntegeri(org.lwjgl.opengl.GL33.GL_SAMPLER_BINDING,10);
-			org.lwjgl.opengl.GL33.glBindSampler(10,0);
-			boolean macroActive=overworld && highSky>0f && curve>0 && highHeight>8000
+			boolean macroSamplerSupported=org.lwjgl.opengl.GL.getCapabilities().OpenGL33;
+			if(macroSamplerSupported){
+			    oldMacroSampler=GL30.glGetIntegeri(org.lwjgl.opengl.GL33.GL_SAMPLER_BINDING,10);
+			    macroSamplerSaved=true;
+			    org.lwjgl.opengl.GL33.glBindSampler(10,0);
+			}
+			boolean macroActive=macroSamplerSupported && overworld && highSky>0f && curve>0 && highHeight>8000
 			    && DhGroundConfig.meshTruthHeights() && DhGroundConfig.meshDhData()
 			    && net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons");
 			var macroSnapshot=macroActive?DhGroundMacroLod.snapshot():null;
@@ -717,7 +722,7 @@ public final class DhGroundMeshAfterPack {
 			if(oldMacroBinding>=0){
 				GL13.glActiveTexture(GL13.GL_TEXTURE0+10);
 				GL11.glBindTexture(GL11.GL_TEXTURE_2D,oldMacroBinding);
-				org.lwjgl.opengl.GL33.glBindSampler(10,oldMacroSampler);
+				if(macroSamplerSaved) org.lwjgl.opengl.GL33.glBindSampler(10,oldMacroSampler);
 			}
 			if (oldSceneOpaqueBinding >= 0) {
 				GL13.glActiveTexture(GL13.GL_TEXTURE0 + 9);

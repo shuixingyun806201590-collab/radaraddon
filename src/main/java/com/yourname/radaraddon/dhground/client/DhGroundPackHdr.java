@@ -21,7 +21,7 @@ import java.util.Set;
  */
 public final class DhGroundPackHdr {
     private static final String CERTIFIED_PACK=System.getProperty("radar.farmesh.hdrPackName","").trim();
-    private static final boolean ENABLED = !CERTIFIED_PACK.isEmpty() && Boolean.getBoolean("radar.farmesh.hdrLinearColortex0")
+    private static final boolean ENABLED = Boolean.parseBoolean(System.getProperty("radar.farmesh.hdrLinearColortex0","true"))
             && !Boolean.getBoolean("radar.farmesh.opt.noPackSkyGrade");
     private static final DhGroundGlState STATE = new DhGroundGlState();
     private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
@@ -32,7 +32,7 @@ public final class DhGroundPackHdr {
     private static java.lang.ref.WeakReference<Object> authorizedPack;
     private static Object lastPipeline;
     private static long frames;
-    private static String reason = ENABLED ? "waiting for hook" : "disabled (experimental)";
+    private static String reason = ENABLED ? "waiting for compatibility probe" : "disabled";
     private DhGroundPackHdr() {}
     static void frameStart() { applied = false; }
     static boolean applied() { return applied; }
@@ -68,12 +68,15 @@ public final class DhGroundPackHdr {
             Class<?> iris=Class.forName("net.irisshaders.iris.Iris");
             Object name=iris.getMethod("getCurrentPackName").invoke(null);
             Object value=iris.getMethod("getCurrentPack").invoke(null);
-            if(!CERTIFIED_PACK.equals(name) || !(value instanceof java.util.Optional<?> opt) || opt.isEmpty()){
-                reason="pack not explicitly certified"; return;
+            if(!(name instanceof String activeName) || !(value instanceof java.util.Optional<?> opt) || opt.isEmpty()){
+                reason="no active pack";return;
             }
             Object current=opt.get();
-            if(authorizedPack==null) authorizedPack=new java.lang.ref.WeakReference<>(current);
-            if(authorizedPack.get()!=current){reason="pack reloaded; restart required to recertify";return;}
+            boolean certified=!CERTIFIED_PACK.isEmpty() && CERTIFIED_PACK.equals(activeName);
+            if(certified){
+                if(authorizedPack==null) authorizedPack=new java.lang.ref.WeakReference<>(current);
+                if(authorizedPack.get()!=current){reason="pack reloaded; restart required to recertify";return;}
+            }
             if(lastPipeline!=pipeline){lastPipeline=pipeline;failed=false;}
             if(failed)return;
             if (!GL.getCapabilities().OpenGL40) { reason="indexed blend unavailable"; return; }
@@ -118,6 +121,9 @@ public final class DhGroundPackHdr {
                 default -> 0;
             };
             if(expectedFormat==0){reason="non-float colortex0: "+format;return;}
+            // The default probe is read-only. Float storage is not proof of
+            // linear radiance (some packs encode material data or sqrt RGB).
+            if(!certified){reason="detected "+activeName+" / "+format+"; radiance encoding unverified, using after-pack";return;}
             int dest=number(target,set.contains(0)?"getAltTexture":"getMainTexture");
             int scene=DhGroundMeshAfterPack.hdrSceneDepth(), live=main.getDepthTextureId();
             int opaque=DhGroundMeshAfterPack.sceneOpaqueDepth(main);
@@ -239,7 +245,7 @@ public final class DhGroundPackHdr {
         deleteObjects();
         applied=false; failed=false; lastPipeline=null;
         // Keep authorizedPack across release: switching packs is not recertification.
-        reason=ENABLED?"waiting for hook":"disabled (experimental)";
+        reason=ENABLED?"waiting for compatibility probe":"disabled";
     }
     private static final String VSH="#version 150\nout vec2 uv; void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.0-1.0,0.0,1.0);}";
     private static final String FSH="""
