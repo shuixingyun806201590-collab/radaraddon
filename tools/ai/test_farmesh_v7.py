@@ -28,8 +28,10 @@ def tool(name):
 def java_checks(tmp):
     run(tool("javac"), "--release", "17", "-d", tmp,
         JAVA / "DhGroundMacroData.java", JAVA / "DhGroundMacroPlanner.java",
-        TESTS / "MacroCheck.java", TESTS / "MacroPlannerCheck.java")
-    for name in ("MacroCheck", "MacroPlannerCheck"):
+        TESTS / "MacroCheck.java", TESTS / "MacroPlannerCheck.java",
+        JAVA / "client/DhGroundHighAir.java", TESTS / "HighAirDepthCheck.java")
+    for name in ("MacroCheck", "MacroPlannerCheck",
+                 "com.yourname.radaraddon.dhground.client.HighAirDepthCheck"):
         run(tool("java"), "-cp", tmp, name)
 
 

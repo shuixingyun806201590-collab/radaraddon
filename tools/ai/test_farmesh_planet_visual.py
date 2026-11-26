@@ -78,11 +78,12 @@ class PlanetVisual(unittest.TestCase):
             day=.14+.86*smooth(-.22,.25,i/100)
             for peak in (0,.01,.14,.3,.5,.8,1,2):
                 for high in (0,.25,.5,1):
-                    factor=1-high+high*min(1,day/max(peak,.001)) if day<1 else 1
-                    self.assertTrue(0<=factor<=1)
-                    if high==1 and day<1:
+                    tw=high*(1-smooth(.15,.25,i/100))
+                    factor=1-tw+tw*min(1,day/max(peak,.001))
+                    self.assertTrue(0<=factor<=1+1e-12)
+                    if high==1 and i<=15:
                         self.assertLessEqual(peak*factor,day+1e-12)
-                    if day==1 or high==0:
+                    if i>=25 or high==0:
                         self.assertEqual(factor,1)
 
     def test_regional_land(self):

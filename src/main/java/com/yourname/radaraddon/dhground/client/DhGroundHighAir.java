@@ -37,8 +37,8 @@ final class DhGroundHighAir {
     static double meshNearPlane(double height,double high,double far) {
         if(!Double.isFinite(height)||!Double.isFinite(high)||!Double.isFinite(far)
                 ||height<=16000||high<=0||far<=160) return 16;
-        double target=Math.min(8192,Math.min(height/16,far/32));
-        return 16+Math.max(0,target-16)*smooth(16000,24000,height)*Math.min(1,high);
+        double target=Math.max(16,Math.min(8192,Math.min(height/16,far/32)));
+        return Math.min(target,16+(target-16)*smooth(16000,24000,height)*Math.min(1,high));
     }
     static double tangentDistance(double h, double r, double start) {
         if (!(h > 0) || !(r > 0) || !Double.isFinite(h) || !Double.isFinite(r)) return Math.max(0, start);

@@ -514,10 +514,12 @@ void main() {
         float skyL = dot(sky, vec3(0.2126, 0.7152, 0.0722));
         vec3 skyLight = max(mix(vec3(skyL), sky, 0.7) * Ambient, AmbientFloor * (skyL / 0.7));
         vec3 illumination=skyLight+SunColour*max(dot(n,SunDir),0.0);
-        float day=planetIllumination(meshAirSun().y);
-        if(day<1.0 && FarHighAir>0.0){
+        float sunY=meshAirSun().y;
+        float day=planetIllumination(sunY);
+        float tw=FarHighAir*(1.0-smoothstep(0.15,0.25,sunY));
+        if(tw>0.0){
             float peak=max(illumination.r,max(illumination.g,illumination.b));
-            illumination*=mix(1.0,min(1.0,day/max(peak,0.001)),FarHighAir);
+            illumination*=mix(1.0,min(1.0,day/max(peak,0.001)),tw);
         }
         vec3 lit = colour * illumination * ao;
         if (water) {
@@ -561,10 +563,12 @@ void main() {
     // One twilight envelope for real terrain and the synthetic planet.
     // Only limit excess illumination; do not brighten already-dark terrain
     // or multiply the same twilight factor twice on dynamically lit land.
-    float day=planetIllumination(meshAirSun().y);
-    if(day<1.0 && FarHighAir>0.0){
+    float sunY=meshAirSun().y;
+    float day=planetIllumination(sunY);
+    float twilightWeight=FarHighAir*(1.0-smoothstep(0.15,0.25,sunY));
+    if(twilightWeight>0.0){
         float peak=max(wl.r,max(wl.g,wl.b))*max(light,0.001);
-        wl*=mix(1.0,min(1.0,day/max(peak,0.001)),FarHighAir);
+        wl*=mix(1.0,min(1.0,day/max(peak,0.001)),twilightWeight);
     }
     vec3 ground = colour * light * ao * wl;
     if (FarArt > 0.5 && FarMode < 0.5) {
