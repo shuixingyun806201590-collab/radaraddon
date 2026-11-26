@@ -70,6 +70,8 @@ public final class DhGroundMeshAfterPack {
 	private static String packWaterWay = "geometric fallback (not sampled)";
 	private static float meshNear, meshFar, meshReach;
 	private static int uHighAir, uPlanetCurve, uMeshReach, uPackSun, uPackSkyGrade, uHdrSky;
+	private static final boolean LOW_WATER_HAZE = !Boolean.getBoolean("radar.farmesh.opt.noLowWaterHaze");
+	private static int uLowWaterHaze;
 	private static final boolean PACK_SKY_GRADE = !Boolean.getBoolean("radar.farmesh.opt.noPackSkyGrade");
 	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog, uEdgeFar, uEdgeReach;
 	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
@@ -621,6 +623,7 @@ public final class DhGroundMeshAfterPack {
 			}
 			GL20.glUniform3f(uPackSun,sunX,sunYHigh,0f);
 			GL20.glUniform1i(uPackSkyGrade, PACK_SKY_GRADE ? 1 : 0);
+			GL20.glUniform1f(uLowWaterHaze, LOW_WATER_HAZE && fogThisFrame && fogTex != 0 && overworld ? (float)(smooth(200f,600f,hazeHeight)*(1f-smooth(2000f,4000f,hazeHeight))) : 0f);
 			GL20.glUniform1i(uHdrSky, DhGroundPackHdr.applied() ? 1 : 0);
 			// Physical altitude must not depend on the optional weather-tone path.
 			// Do not substitute a sampled fog colour on a frame without a completed sample.
@@ -1256,6 +1259,7 @@ public final class DhGroundMeshAfterPack {
 			uniform vec3 PackSun;
 			uniform int PackSkyGrade, HdrSky;
 			uniform float MeshReach;
+			uniform float LowWaterHaze;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 			bool inside(vec2 p) { return all(greaterThanEqual(p, vec2(0.0))) && all(lessThanEqual(p, vec2(1.0))); }
 			// Depth and material ownership must never interpolate across a silhouette.
@@ -1423,6 +1427,14 @@ public final class DhGroundMeshAfterPack {
 			    // At full high-air weight the regional estimate is unused.
 			    vec3 air = pic;
 			    if (HighAir.x < 1.0) air = waterAir(p, pic);
+			    // A sky pixel and a terrain pixel behind a mesh water face must
+			    // not select unrelated haze colors at the ownership boundary.
+			    // Cloud overlay remains per-pixel above; keep the twilight
+			    // directional estimate and only stabilize the low-air residual.
+			    if (LowWaterHaze > 0.0 && meshWater(p)) {
+			        vec3 shared = waterAir(p, clamp(base,0.0,1.0));
+			        air = mix(air, shared, LowWaterHaze);
+			    }
 			    if (HighAir.x > 0.0) {
 			        // A picture pixel may be a white cloud or solar bloom. Do not
 			        // use that as the optical column's source at high altitude.
@@ -2284,6 +2296,7 @@ public final class DhGroundMeshAfterPack {
 			uPlanetCurve = GL20.glGetUniformLocation(p, "PlanetCurve");
 			uPackSun = GL20.glGetUniformLocation(p, "PackSun");
 			uPackSkyGrade = GL20.glGetUniformLocation(p, "PackSkyGrade");
+			uLowWaterHaze = GL20.glGetUniformLocation(p, "LowWaterHaze");
 			uHdrSky = GL20.glGetUniformLocation(p, "HdrSky");
 			uMeshReach = GL20.glGetUniformLocation(p, "MeshReach");
 		uFogSky = GL20.glGetUniformLocation(p, "FogSky");
