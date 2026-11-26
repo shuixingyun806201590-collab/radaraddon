@@ -79,6 +79,8 @@ public final class DhGroundPackHdr {
             if (!GL.getCapabilities().OpenGL40) { reason="indexed blend unavailable"; return; }
             if(GL11.glIsEnabled(GL11.GL_STENCIL_TEST)||GL11.glIsEnabled(GL11.GL_COLOR_LOGIC_OP)
                     ||GL11.glIsEnabled(GL13.GL_SAMPLE_ALPHA_TO_COVERAGE)
+                    ||GL11.glIsEnabled(GL13.GL_SAMPLE_COVERAGE)
+                    ||GL11.glIsEnabled(GL13.GL_SAMPLE_ALPHA_TO_ONE)
                     ||GL11.glIsEnabled(GL32.GL_SAMPLE_MASK)){
                 reason="unsupported raster state"; return;
             }
@@ -91,8 +93,13 @@ public final class DhGroundPackHdr {
                     reason="non-fill polygon mode";return;
                 }
             }
+            Object manager=iris.getMethod("getPipelineManager").invoke(null);
+            if(manager==null||call(manager,"getPipelineNullable")!=pipeline){reason="not active pipeline";return;}
             Object targets=field(pipeline,"renderTargets");
             Object directives=field(pipeline,"packDirectives");
+            if(!Boolean.FALSE.equals(call(directives,"getConcurrentCompute"))){
+                reason="concurrent compute unsupported"; return;
+            }
             Object flips=call(pipeline,"getFlippedAfterTranslucent");
             Object pre=directives.getClass().getMethod("getExplicitFlips",String.class).invoke(directives,"composite_pre");
             if (!(flips instanceof Set<?> set) || !(pre instanceof Map<?,?> map) || Boolean.TRUE.equals(map.get(0))) {
@@ -102,8 +109,15 @@ public final class DhGroundPackHdr {
             if (target==null || number(target,"getWidth")!=main.width || number(target,"getHeight")!=main.height
                     || number(targets,"getDepthTexture")!=main.getDepthTextureId()) { reason="target/depth mismatch"; return; }
             String format=String.valueOf(call(target,"getInternalFormat"));
-            if (!"RGBA16F".equals(format) && !"RGBA32F".equals(format) && !"RGB16F".equals(format)
-                    && !"RGB32F".equals(format) && !"R11F_G11F_B10F".equals(format)) { reason="non-float colortex0: "+format; return; }
+            int expectedFormat=switch(format){
+                case "RGBA16F" -> GL30.GL_RGBA16F;
+                case "RGBA32F" -> GL30.GL_RGBA32F;
+                case "RGB16F" -> GL30.GL_RGB16F;
+                case "RGB32F" -> GL30.GL_RGB32F;
+                case "R11F_G11F_B10F" -> GL30.GL_R11F_G11F_B10F;
+                default -> 0;
+            };
+            if(expectedFormat==0){reason="non-float colortex0: "+format;return;}
             int dest=number(target,set.contains(0)?"getAltTexture":"getMainTexture");
             int scene=DhGroundMeshAfterPack.hdrSceneDepth(), live=main.getDepthTextureId();
             int opaque=DhGroundMeshAfterPack.sceneOpaqueDepth(main);
@@ -129,12 +143,21 @@ public final class DhGroundPackHdr {
                     ? DhGroundMesh.curveFrom(pt) : 0;
             double dip=DhGroundMesh.dipFor(height,bend,DhGroundConfig.meshPlanetKm()*1000.0,start);
             dip+=(DhGroundHighAir.tangentDip(height,radius,start)-dip)*weight;
+            if(!Double.isFinite(dip)){reason="invalid horizon";return;}
             double angle=2*Math.PI*level.getTimeOfDay(pt);
             var fog=level.getSkyColor(cam,pt);
             float dry=1f-Math.max(level.getRainLevel(pt),level.getThunderLevel(pt));
             STATE.save();
             for(int i=0;i<5;i++) OLD_SAMPLERS[i]=GL30.glGetIntegeri(GL33.GL_SAMPLER_BINDING,i);
             try {
+                // Verify driver storage, not only the pack's metadata.
+                GL13.glActiveTexture(GL13.GL_TEXTURE0);
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D,dest);
+                if(GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D,0,GL11.GL_TEXTURE_INTERNAL_FORMAT)!=expectedFormat
+                        ||GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D,0,GL11.GL_TEXTURE_WIDTH)!=main.width
+                        ||GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D,0,GL11.GL_TEXTURE_HEIGHT)!=main.height){
+                    reason="actual HDR storage mismatch";return;
+                }
                 if (!ready()) return;
                 GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER,fbo);
                 GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER,GL30.GL_COLOR_ATTACHMENT0,GL11.GL_TEXTURE_2D,dest,0);
@@ -144,8 +167,9 @@ public final class DhGroundPackHdr {
                     GL13.glActiveTexture(GL13.GL_TEXTURE0+i);
                     GL11.glBindTexture(GL11.GL_TEXTURE_2D,DEPTHS[i]);
                     if(GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D,0,GL11.GL_TEXTURE_WIDTH)!=main.width
-                            || GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D,0,GL11.GL_TEXTURE_HEIGHT)!=main.height) {
-                        reason="depth size mismatch"; return;
+                            || GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D,0,GL11.GL_TEXTURE_HEIGHT)!=main.height
+                            || GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D,0,GL14.GL_TEXTURE_DEPTH_SIZE)<=0) {
+                        reason="depth storage mismatch"; return;
                     }
                     GL33.glBindSampler(i,sampler);
                 }
