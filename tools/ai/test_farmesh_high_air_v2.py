@@ -472,7 +472,7 @@ class HighAirV2(unittest.TestCase):
         self.assertEqual(mesh.count("waterHalfSpec(n,SunDir,v)"),2)
         def normalized_pack_body(name):
             return body(re.sub(r"(?m)^\t{3}", "", pack), name)
-        for name in ("airColumn", "atmosphereColour", "atmosphereOpacity", "outerSurfaceWeight", "outerSurfaceColour", "outerCloudHit", "planetHash", "planetNoise", "planetSurface"):
+        for name in ("airColumn", "atmosphereColour", "atmosphereOpacity", "outerSurfaceWeight", "outerSurfaceColour", "outerCloudHit", "planetHash", "planetNoise", "planetIllumination", "planetSurface"):
             self.assertEqual(body(sky,name),normalized_pack_body(name))
         self.assertIn("packAirTarget(p,elev)", pack)
         self.assertIn("g = g * Tb + hazeTarget", mesh)
