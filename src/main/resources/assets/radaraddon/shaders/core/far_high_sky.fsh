@@ -210,6 +210,13 @@ vec3 solarLayer(vec3 ray, vec3 sun, float h, float dip, float dry) {
     return amount*(coreTint*core+tint*(1.0-core)*clamp((halo+rays)*haloVisible,0.0,1.0));
 }
 
+float airDither(vec2 p) {
+    vec2 q = mod(floor(p),4.0);
+    float x = q.x, y = q.y;
+    float lo = mod(x,2.0)*2.0+mod(x+y,2.0);
+    float hi = floor(x/2.0)*2.0+mod(floor(x/2.0)+floor(y/2.0),2.0);
+    return ((4.0*lo+hi+0.5)/16.0-0.5)/255.0;
+}
 void main() {
     vec4 q = InvAir * vec4(ndc, 0.0, 1.0);
     float len2 = dot(q.xyz, q.xyz);
@@ -226,5 +233,6 @@ void main() {
     vec3 solar = solarLayer(ray,sun,h,AirParams.y,dry);
     c = c+(1.0-c)*solar;
     float a = AirParams.z * atmosphereOpacity(elev,AirParams.y,sun.y);
+    c += vec3(airDither(gl_FragCoord.xy)*smoothstep(0.015,0.08,max(c.r,max(c.g,c.b)))*(1.0-max(solar.r,max(solar.g,solar.b))));
     fragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
 }

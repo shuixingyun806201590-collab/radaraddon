@@ -1339,7 +1339,8 @@ public final class DhGroundMeshAfterPack {
 			    if (HighAir.x > 0.0) {
 			        // A picture pixel may be a white cloud or solar bloom. Do not
 			        // use that as the optical column's source at high altitude.
-			        vec3 terminal = packAirTarget(p,elev);
+			        vec3 terminal = clamp(base,0.0,1.0);
+			        if (HighAir.z > 0.0) terminal = mix(terminal,packAirTarget(p,elev),HighAir.z);
 			        air = mix(air, terminal, HighAir.x);
 			    }
 			    return mix(c, air, (1.0 - cloud) * (1.0 - atmosphereT(hazeFar, elev)));
@@ -2070,13 +2071,13 @@ public final class DhGroundMeshAfterPack {
 			// Keep material tags in Mesh.a untouched. Coverage is a separate, final
 			// compositor weight; use the measured mesh depth, not a colour heuristic.
 			float highCoverage(vec2 p, float elev) {
-			    if (Clouds != 2 || HighAir.x <= 0.0 || MeshPlanes.y <= 0.0 || !clearPackSky(p)) return 1.0;
+			    if (Clouds != 2 || HighAir.x <= 0.0 || HighAir.z <= 0.0 || MeshPlanes.y <= 0.0 || !clearPackSky(p)) return 1.0;
 			    float z = terrainDepth(p, 1);
 			    if (z <= 0.0) return 1.0;
 			    float reach = MeshReach > 0.0 ? MeshReach : MeshPlanes.y / 1.5;
 			    float horizontal = z * rayLength(p) * max(0.0, cos(elev));
 			    float edge = smoothstep(0.78, 0.96, horizontal / max(1.0, reach));
-			    return 1.0 - HighAir.x * edge;
+			    return 1.0 - min(HighAir.x,HighAir.z) * edge;
 			}
 			void main() {
 			    if (EdgePass != 0) {

@@ -151,6 +151,41 @@ class HighAirV2(unittest.TestCase):
                         self.assertTrue(math.isfinite(hit) and hit>=0)
                         self.assertLess(abs(h+max(0,hit-start)**2/(2*r)-slope*hit),1e-6*h)
 
+    def test_directional_twilight_and_disc(self):
+        def sm(a,b,x):
+            z=max(0,min(1,(x-a)/(b-a)))
+            return z*z*(3-2*z)
+        for h in (8000,21365,35000,50000,80000):
+            _,dip=tangent(h,3000000,0)
+            for sun_alt in (-0.35,-0.15,0,0.15,0.30):
+                lit=sm(-0.25,0.10,sun_alt+dip*0.55)
+                dusk=lit*(1-sm(0.03,0.43,sun_alt))
+                def warm(elev, alignment):
+                    return dusk*math.exp(-max(elev+dip,0)/0.075)*(0.12+0.88*(0.5+0.5*alignment)**5)
+                self.assertGreaterEqual(warm(-dip,1),warm(-dip,-1))
+                self.assertGreaterEqual(warm(-dip,1),warm(math.pi/2,1))
+                self.assertTrue(0<=warm(-dip,1)<=1)
+            for i in range(-24,25):
+                centre=i*0.005
+                for j in range(-25,26):
+                    y=j*0.002
+                    core=1-sm(0.036,0.038,abs(y))
+                    occlusion=sm(-0.001,0.001,centre+y)
+                    value=core*occlusion
+                    self.assertTrue(0<=value<=1)
+                    if centre+y<=-0.001: self.assertEqual(value,0)
+
+    def test_dither(self):
+        values=[]
+        for x in range(4):
+            for y in range(4):
+                lo=x%2*2+(x+y)%2
+                hi=x//2*2+(x//2+y//2)%2
+                values.append(((4*lo+hi+0.5)/16-0.5)/255)
+        self.assertEqual(len(set(values)),16)
+        self.assertAlmostEqual(sum(values),0)
+        self.assertLess(max(abs(v) for v in values),0.5/255)
+
     def test_source_contracts(self):
         mesh, sky, cloud = (text(SHADERS / name) for name in ("far_mesh.fsh", "far_high_sky.fsh", "far_cloud.fsh"))
         pack = text(CLIENT / "DhGroundMeshAfterPack.java")
@@ -178,6 +213,12 @@ class HighAirV2(unittest.TestCase):
         self.assertEqual(body(mesh, "cloudPeriodic"), body(cloud, "cloudPeriodic"))
         self.assertIn("uniform vec2 PlanetCurve;", pack)
         self.assertIn("MeshPlanes.y <= 0.0 || !clearPackSky(p)", pack)
+        self.assertIn("HighAir.z <= 0.0 || MeshPlanes.y", pack)
+        self.assertIn("min(HighAir.x,HighAir.z) * edge", pack)
+        self.assertIn("float horizonAA = clamp(fwidth(rayAbove)", sky)
+        self.assertIn("airDither(gl_FragCoord.xy)", sky)
+        self.assertIn("packAirTarget(p,elev)", pack)
+        self.assertIn("g = g * Tb + hazeTarget", mesh)
         self.assertNotIn("sunMask", sky)
         self.assertIn("water ? 0.75 : 1.0", mesh)
         self.assertIn("float coverageFade = highCoverage", pack)

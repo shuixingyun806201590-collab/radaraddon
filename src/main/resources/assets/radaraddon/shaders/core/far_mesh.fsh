@@ -46,7 +46,7 @@ uniform vec2 FarHaze;
 // the length at the sea; T the analytic integral along the ray)
 uniform vec2 FarHazeH;
 uniform float FarHighAir;
-// x horizon dip, y high sky weight, z dry daylight (no-pack only).
+// x horizon dip, y high sky weight, z dry weather (no-pack only).
 uniform vec3 FarSkyParams;
 uniform vec3 FarAirSun;
 uniform vec4 OuterCloud;
@@ -466,11 +466,21 @@ void main() {
         // (water 11-24: not on water: its texel is vanilla's own colour, matched to the real chunks at the border)
         if (!water) g = mix(vec3(gl), g, 1.0 + 0.15 * T);
         g = mix(g, vec3(gl), pow(1.0 - T, FarHaze.y));
+    vec3 hazeTarget = FarHazeColor;
+        float twilightMix = FarSkyParams.y*(1.0-smoothstep(0.12,0.50,FarAirSun.y));
+        if (twilightMix > 0.001) {
+            vec3 vr = normalize(viewPos);
+            vec3 worldRay = vec3(dot(vr,normalize(mat3(ModelViewMat)*vec3(1.0,0.0,0.0))),dot(vr,normalize(upV)),dot(vr,normalize(mat3(ModelViewMat)*vec3(0.0,0.0,1.0))));
+            float el = asin(clamp(worldRay.y,-1.0,1.0));
+            vec3 twilightHaze = atmosphereColour(FarHazeH.x,FarSkyParams.x,el,FarFogColor.rgb,worldRay,normalize(FarAirSun),FarSkyParams.z);
+            hazeTarget = mix(hazeTarget,twilightHaze,twilightMix);
+        }
+
         if (water && FarOptics < 0.5) {
             // (candidate 11-25, AIRC: the water's optics (ripples, Fresnel sky, glint) not in this version unless meshWaterOptics:
             // the freeze 777191339's water, the user's approved look: the haze toward grazing angles)
             vec3 v = normalize(-viewPos);
-            g = mix(g, FarHazeColor, pow(1.0 - max(dot(v, normalize(upV)), 0.0), 8.0));
+            g = mix(g, hazeTarget, pow(1.0 - max(dot(v, normalize(upV)), 0.0), 8.0));
         } else if (water) {
             vec3 v = normalize(-viewPos);
             // (round 4: by the angle alone, as the sky's reflection is: r2's fading it out near left a dark blue strip under the
@@ -539,16 +549,7 @@ void main() {
         // (r10, Fable: bright things (snow) the most glaring: from T 0.8 on they go into the haze faster)
         float bright = smoothstep(0.55, 0.8, dot(colour, vec3(0.2126, 0.7152, 0.0722)));
         float Tb = T < 0.8 ? T * mix(1.0, T / 0.8, bright) : T;
-        vec3 hazeTarget = FarHazeColor;
-        float twilightMix = FarSkyParams.y*(1.0-smoothstep(0.12,0.50,FarAirSun.y));
-        if (twilightMix > 0.001) {
-            vec3 vr = normalize(viewPos);
-            vec3 worldRay = vec3(dot(vr,normalize(mat3(ModelViewMat)*vec3(1.0,0.0,0.0))),dot(vr,normalize(upV)),dot(vr,normalize(mat3(ModelViewMat)*vec3(0.0,0.0,1.0))));
-            float el = asin(clamp(worldRay.y,-1.0,1.0));
-            vec3 twilightHaze = atmosphereColour(FarHazeH.x,FarSkyParams.x,el,FarFogColor.rgb,worldRay,normalize(FarAirSun),FarSkyParams.z);
-            hazeTarget = mix(hazeTarget,twilightHaze,twilightMix);
-        }
-        g = g * Tb + hazeTarget * (1.0 - Tb);
+            g = g * Tb + hazeTarget * (1.0 - Tb);
         float fe = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
         if (FarHighAir > 0.0) fe = mix(fe, smoothstep(0.80, 1.0, length(relXZ) / max(FarFog.y, 1.0)), FarHighAir);
         // (round 2: the edge goes into the fog's own colour, the sky's at the horizon: no step there)
