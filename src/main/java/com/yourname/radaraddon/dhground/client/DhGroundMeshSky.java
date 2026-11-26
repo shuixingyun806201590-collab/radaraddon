@@ -35,6 +35,9 @@ final class DhGroundMeshSky {
 		float det = highSky > 0f ? new Matrix4f(projection).mul(pose).determinant() : 0f;
 		boolean analytic = highSky > 0f && DhGroundMeshShader.highSky() != null && Double.isFinite(dip)
 			&& Double.isFinite(height) && Float.isFinite(det) && Math.abs(det)>=1e-12f;
+		// On shader failure use the legacy sky rather than punch a solar hole
+		// through a low-resolution CPU dome. No replacement solar sprite then.
+		if (!analytic) highSky = 0f;
 		float far = 4_000_000f, near = 1f;
 		Matrix4f proj = new Matrix4f(projection);
 		proj.m22((far + near) / (near - far));
@@ -59,7 +62,6 @@ final class DhGroundMeshSky {
 			if (h < 0) ring(bb, pose, r, h, 0, Math.max(1, (int) Math.ceil(-h)), br, bg, bb2, at, at);
 			ring(bb, pose, r, Math.max(h, 0), Math.max(h, 0) + 8, 4, br, bg, bb2, at, 0f);
 		}
-		if (highSky > 0f && !analytic) highDome(bb, pose, r, height, dip, fog, highSky, sunAngle, dry);
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();
 		RenderSystem.restoreProjectionMatrix();
@@ -89,35 +91,6 @@ final class DhGroundMeshSky {
 			BufferUploader.drawWithShader(b.end());
 		} finally { RenderSystem.disableBlend(); }
 		return true;
-	}
-
-	// Continuous angular dome with the actual horizon as a row, same draw.
-	private static void highDome(BufferBuilder bb, Matrix4f pose, float r, double height, double dip, float[] fog, float strength, double sunAngle, float dry) {
-		float day = DhGroundHighAir.dryDay(sunAngle, dry);
-		double sx = -Math.sin(sunAngle), sy = Math.cos(sunAngle);
-		double h = Math.max(-Math.PI/2, Math.min(Math.PI/2, -dip));
-		for (int k=0;k<28;k++) {
-			double e0 = k<4 ? -Math.PI/2+(h+Math.PI/2)*k/4 : h+(Math.PI/2-h)*(k-4)/24;
-			double e1 = k<4 ? -Math.PI/2+(h+Math.PI/2)*(k+1)/4 : h+(Math.PI/2-h)*(k-3)/24;
-			float[] a=DhGroundHighAir.skyRow(height,e0,dip,fog,strength,day), b=DhGroundHighAir.skyRow(height,e1,dip,fog,strength,day);
-			float c0=(float)Math.cos(e0), c1=(float)Math.cos(e1);
-			double s0=Math.sin(e0), s1=Math.sin(e1);
-			for (int az=0;az<AROUND;az++) {
-				highVertex(bb,pose,r,c0,s0,az,a,sx,sy,day,e0+dip);
-				highVertex(bb,pose,r,c1,s1,az,b,sx,sy,day,e1+dip);
-				highVertex(bb,pose,r,c1,s1,az+1,b,sx,sy,day,e1+dip);
-				highVertex(bb,pose,r,c0,s0,az+1,a,sx,sy,day,e0+dip);
-			}
-		}
-	}
-
-	// Preserve the already-rendered solar disc and immediate aureole.
-	// Angular guard exceeds the 7.5-degree azimuth grid spacing.
-	private static void highVertex(BufferBuilder bb, Matrix4f pose, float r, float c, double s, int az, float[] colour,
-			double sunX, double sunY, float day, double above) {
-		double dot = AZ_COS[az]*c*sunX + s*sunY;
-		float alpha = colour[3] * DhGroundHighAir.sunKeep(dot, day, above);
-		vertex(bb,pose,r,c,s,az,colour[0],colour[1],colour[2],alpha);
 	}
 
 	/**

@@ -5,27 +5,65 @@ uniform vec3 AirFog;
 uniform vec3 AirSun;
 in vec2 ndc;
 out vec4 fragColor;
+
+// Low-cost curved exponential atmosphere. Match the artistic horizon dip,
+// rather than assuming the rendered planet uses the real Earth's radius.
+float airColumn(float h, float dip, float elev) {
+    const float H = 8000.0;
+    float cd = cos(clamp(dip, 0.0, 1.4));
+    float R = clamp(h * cd / max(1.0 - cd, 0.000001), 100000.0, 6371000.0);
+    float y = sin(clamp(max(elev, -dip), -1.5707963, 1.5707963));
+    float curvature = sqrt(H / R);
+    float local = exp(-h / H) / (abs(y) + curvature);
+    float tangent = sqrt(max(0.0, 1.0 - y*y));
+    // Stable form of (R+h)*sqrt(1-y*y)-R, avoiding large subtraction.
+    float low = max(0.0, h - (R+h)*y*y / (1.0+tangent));
+    float chord = max(-y, 0.0) / curvature;
+    float inward = 2.0 * exp(-low/H) * (1.0-exp(-chord)) / curvature;
+    return local + inward;
+}
+
+vec3 solarLayer(vec3 ray, vec3 sun, float h, float above) {
+    float d = dot(ray, sun);
+    if (d <= 0.0) return vec3(0.0);
+    // The vanilla sun is a square in the celestial plane. Reconstruct it
+    // independently of the sky opacity, not by revealing an underlying hole.
+    vec3 side = normalize(vec3(-sun.y, sun.x, 0.0));
+    vec3 up = cross(sun, side);
+    vec2 uv = vec2(dot(ray, side), dot(ray, up)) / max(d, 0.001);
+    float edge = max(abs(uv.x), abs(uv.y));
+    float aa = clamp(fwidth(edge), 0.0004, 0.012);
+    float core = 1.0 - smoothstep(0.054-aa, 0.054+aa, edge);
+    float a = max(0.0, 1.0-d);
+    float narrow = exp(-a/0.0016);
+    float wide = exp(-a/0.0075);
+    float halo = mix(1.0, 0.45, smoothstep(8000.0, 50000.0, h));
+    float visible = smoothstep(-0.012, 0.018, above);
+    return vec3(visible * (core + (1.0-core)*halo*(0.40*narrow+0.11*wide)));
+}
+
 void main() {
     vec4 q = InvAir * vec4(ndc, 0.0, 1.0);
     vec3 ray = normalize(q.xyz / q.w);
-    float above = asin(clamp(ray.y, -1.0, 1.0)) + AirParams.y;
+    float elev = asin(clamp(ray.y, -1.0, 1.0));
+    float above = elev + AirParams.y;
     float h = max(0.0, AirParams.x), day = AirParams.w;
     float thin = smoothstep(8000.0, 50000.0, h);
     float space = smoothstep(35000.0, 80000.0, h);
-    float width = mix(0.34, 0.065, thin);
-    float x = max(above, 0.0) / width;
-    float limb = exp(-x*x);
+    float tau = airColumn(h, AirParams.y, elev);
+    float scatter = 1.0-exp(-0.14*tau);
     vec3 top = mix(vec3(0.13, 0.32, 0.65), vec3(0.009, 0.018, 0.047), thin);
     top *= mix(1.0, 0.28, space);
-    vec3 rim = mix(AirFog, min(vec3(1.0), AirFog * vec3(0.84, 1.00, 1.08)), 0.7 * day);
-    vec3 c = mix(top, rim, limb);
+    vec3 rim = mix(AirFog, min(vec3(1.0), AirFog * vec3(0.76, 0.94, 1.08)), 0.7 * day);
+    vec3 c = mix(top, rim, scatter);
     c = mix(AirFog, c, smoothstep(0.0, 0.025, above));
     c = mix(AirFog, c, day);
-    float sunDot = dot(ray, normalize(AirSun));
-    // Protect the square sprite's corners as well as its centre. A continuous
-    // angular feather is preferable to a per-vertex alpha opening.
-    float sunMask = 1.0 - smoothstep(0.980, 0.9935, sunDot) * day;
+    vec3 sun = normalize(AirSun);
+    // Blend a neutral solar layer on top of the complete atmosphere. The
+    // alpha never depends on the sun direction, so no blue circular opening.
+    vec3 solar = solarLayer(ray, sun, h, above);
+    c = mix(c, vec3(1.0), clamp(solar.r*day, 0.0, 1.0));
     float upper = smoothstep(0.0, mix(0.22,0.09,thin), above);
-    float a = AirParams.z * mix(1.0, day, upper) * sunMask;
+    float a = AirParams.z * mix(1.0, day, upper);
     fragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
 }
