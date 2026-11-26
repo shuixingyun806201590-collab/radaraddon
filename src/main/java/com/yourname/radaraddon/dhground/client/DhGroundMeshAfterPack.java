@@ -67,8 +67,8 @@ public final class DhGroundMeshAfterPack {
 	private static java.lang.reflect.Field sceneTargetsField;
 	private static Object packDhCompat;
 	private static String packWaterWay = "geometric fallback (not sampled)";
-	private static float meshNear, meshFar;
-	private static int uHighAir, uPlanetCurve;
+	private static float meshNear, meshFar, meshReach;
+	private static int uHighAir, uPlanetCurve, uMeshReach;
 	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog, uEdgeFar, uEdgeReach;
 	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
 	private static boolean primed;
@@ -341,7 +341,7 @@ public final class DhGroundMeshAfterPack {
 				return false;
 			}
 		}
-		meshNear = meshFar = 0f;
+		meshNear = meshFar = meshReach = 0f;
 		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
 		GL11.glViewport(0, 0, w, h);
 		GL11.glDisable(GL11.GL_SCISSOR_TEST);
@@ -377,6 +377,14 @@ public final class DhGroundMeshAfterPack {
 	 * our depth (DhGroundComposite.prime, far_cover.glsl): the tiles then kept only where nearer, as without a pack, and the
 	 * full-screen pass no longer limited to the sky's pixels. Our frame buffer stays bound; false: not primed (the old way).
 	 */
+	// Use the intended planes, not the rounded float matrix inversion.
+	// The mesh reach remains independent of clipping-plane safety padding.
+	static void meshProjection(float near, float far, float reach) {
+		meshNear = near;
+		meshFar = far;
+		meshReach = reach;
+	}
+
 	static boolean prime(float meshNear, float meshFar, Matrix4f view, boolean dhReady, float dhNear, float dhFar) {
 		if (broken || !sceneFresh || sceneCopy == 0 || !DhGroundComposite.primeReady()) return false;
 		int dh = dhDepth();
@@ -525,6 +533,7 @@ public final class DhGroundMeshAfterPack {
 			// dhDepth() resolved the projection of the actual sampled pack texture.
 			GL20.glUniform4f(uDepthPlanes, mn, mf, packDhNear, packDhFar);
 			GL20.glUniform2f(uMeshPlanes, meshNear, meshFar);
+			GL20.glUniform1f(uMeshReach,meshReach);
 			GL20.glUniform2f(uProjScale, KEPT_PROJ.m00(), KEPT_PROJ.m11());
 			GL20.glUniform1i(uEdgePass, 0);
 			GL20.glUniform1i(uEdgeReady, 0);
@@ -1165,6 +1174,7 @@ public final class DhGroundMeshAfterPack {
 			// x terrain transition, y altitude, z sky transition, w dry daylight.
 			uniform vec4 HighAir;
 			uniform vec2 PlanetCurve;
+			uniform float MeshReach;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 			bool inside(vec2 p) { return all(greaterThanEqual(p, vec2(0.0))) && all(lessThanEqual(p, vec2(1.0))); }
 			bool dhAt(vec2 p) { return HasDh == 1 && texture(Dh, p).r < 0.99999; }
@@ -1998,7 +2008,7 @@ public final class DhGroundMeshAfterPack {
 			    if (Clouds != 2 || HighAir.x <= 0.0 || MeshPlanes.y <= 0.0 || !clearPackSky(p)) return 1.0;
 			    float z = terrainDepth(p, 1);
 			    if (z <= 0.0) return 1.0;
-			    float reach = MeshPlanes.y / 1.5;
+			    float reach = MeshReach > 0.0 ? MeshReach : MeshPlanes.y / 1.5;
 			    float horizontal = z * rayLength(p) * max(0.0, cos(elev));
 			    float edge = smoothstep(0.78, 0.96, horizontal / max(1.0, reach));
 			    return 1.0 - HighAir.x * edge;
@@ -2069,6 +2079,7 @@ public final class DhGroundMeshAfterPack {
 			uMesh = GL20.glGetUniformLocation(p, "Mesh");
 			uHighAir = GL20.glGetUniformLocation(p, "HighAir");
 			uPlanetCurve = GL20.glGetUniformLocation(p, "PlanetCurve");
+			uMeshReach = GL20.glGetUniformLocation(p, "MeshReach");
 		uFogSky = GL20.glGetUniformLocation(p, "FogSky");
 			uScene = GL20.glGetUniformLocation(p, "Scene");
 			uDh = GL20.glGetUniformLocation(p, "Dh");

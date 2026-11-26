@@ -19,6 +19,17 @@ final class DhGroundHighAir {
     static float dryDay(double angle, float dry) {
         return (float) smooth(0.12, 0.50, Math.cos(angle)) * Math.max(0f, Math.min(1f, dry));
     }
+    // Conservative axial far bound: the square's diagonal, camera altitude
+    // and curved terrain sag. Keep the old projection at low altitude.
+    static double meshFarPlane(double reach, double height, double curve, double start, double high) {
+        double legacy = reach * 1.5;
+        if (!(high > 0) || !(reach > 0)) return legacy;
+        double corner = Math.sqrt(2.0) * reach + 16384.0;
+        double past = Math.max(0, corner - Math.max(0, start));
+        double vertical = Math.max(0, height) + Math.max(0, curve)*past*past + 4096.0;
+        double needed = Math.hypot(corner, vertical) * 1.025;
+        return legacy + Math.max(0, needed-legacy)*Math.min(1,high);
+    }
     static double tangentDistance(double h, double r, double start) {
         if (!(h > 0) || !(r > 0) || !Double.isFinite(h) || !Double.isFinite(r)) return Math.max(0, start);
         return Math.hypot(Math.max(0, start), Math.sqrt(2*h*r));

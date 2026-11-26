@@ -894,10 +894,11 @@ public final class DhGroundMesh {
 		if (art && DhGroundConfig.meshArtSky() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) DhGroundMeshSky.tint(e.getPoseStack().last().pose(), e.getProjectionMatrix(), dipNow, fog, dry * (1f - highSky));
 		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, dipNow, art ? HAZE : null, fog, highSky,
 			2 * Math.PI * level.getTimeOfDay(e.getPartialTick()), dry, bend / (2 * planet), curveFrom);
-		float far = (float) (reach * 1.5), near = 16f;
+		float far = (float) DhGroundHighAir.meshFarPlane(reach,height,bend/(2*planet),curveFrom,highAir), near = 16f;
 		Matrix4f proj = new Matrix4f(camProj);
 		proj.m22((far + near) / (near - far));
 		proj.m32(2 * far * near / (near - far));
+		if (afterPack) DhGroundMeshAfterPack.meshProjection(near,far,(float)reach);
 		// (unified composite: decided once a frame here; the tiers, the haze band and the far clouds then drawn in the two passes
 		// after vanilla's layers, against the scene's depth per pixel; nothing of the mesh here and no depth cleared)
 		compFrame = compNow;

@@ -131,6 +131,22 @@ class HighAirV2(unittest.TestCase):
             for coordinate in (-123456.7,-0.001,0,123456.7,192000):
                 self.assertAlmostEqual((coordinate/scale)%period, ((coordinate+192000)/scale)%period, places=8)
 
+    def test_outer_cloud_hit(self):
+        for h in (8000,20000,50000,80000):
+            for r in (300000,3000000,6371000):
+                for start in (0,10000,64000):
+                    for degree in range(1,91):
+                        slope=math.tan(math.radians(degree))
+                        if h <= slope*start:
+                            hit=h/slope
+                        else:
+                            c=2*(h-slope*start)/r
+                            disc=slope*slope-c
+                            if disc<0: continue
+                            hit=start+c/(slope+math.sqrt(disc))*r
+                        self.assertTrue(math.isfinite(hit) and hit>=0)
+                        self.assertLess(abs(h+max(0,hit-start)**2/(2*r)-slope*hit),1e-6*h)
+
     def test_source_contracts(self):
         mesh, sky, cloud = (text(SHADERS / name) for name in ("far_mesh.fsh", "far_high_sky.fsh", "far_cloud.fsh"))
         pack = text(CLIENT / "DhGroundMeshAfterPack.java")
@@ -144,6 +160,12 @@ class HighAirV2(unittest.TestCase):
         self.assertEqual(body(mesh, "atmosphereColour"), body(sky, "atmosphereColour"))
         self.assertEqual(body(mesh, "outerSurfaceWeight"), body(sky, "outerSurfaceWeight"))
         self.assertEqual(body(mesh, "outerSurfaceColour"), body(sky, "outerSurfaceColour"))
+        self.assertEqual(body(mesh, "outerCloudHit"), body(sky, "outerCloudHit"))
+        self.assertEqual(body(mesh, "outerCloudColour"), body(sky, "outerCloudColour"))
+        self.assertEqual(body(mesh, "cloudCover"), body(sky, "cloudCover"))
+        self.assertIn("DhGroundHighAir.meshFarPlane", java)
+        self.assertIn("DhGroundMeshAfterPack.meshProjection(near,far,(float)reach)", java)
+        self.assertIn("uniform float MeshReach;", pack)
         self.assertEqual(body(mesh, "cloudPeriodic"), body(cloud, "cloudPeriodic"))
         self.assertIn("uniform vec2 PlanetCurve;", pack)
         self.assertIn("MeshPlanes.y <= 0.0 || !clearPackSky(p)", pack)
