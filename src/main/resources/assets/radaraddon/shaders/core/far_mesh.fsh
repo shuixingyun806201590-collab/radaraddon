@@ -48,6 +48,8 @@ uniform vec2 FarHazeH;
 uniform float FarHighAir;
 // x horizon dip, y high sky weight, z dry daylight (no-pack only).
 uniform vec3 FarSkyParams;
+uniform vec4 OuterCloud;
+uniform vec3 OuterCloudLight;
 uniform float FarCurve;
 uniform float FarCurveFrom;
 uniform vec3 FarHazeColor;
@@ -188,6 +190,42 @@ vec3 outerSurfaceColour(vec3 base, vec3 fog, float h, float dip, float elev, flo
     return mix(base, fog * vec3(0.52, 0.63, 0.72), w);
 }
 
+float outerCloudHit(vec3 ray, float h, float curve, float start) {
+    float horizontal = length(ray.xz);
+    if (h <= 0.0 || curve <= 0.0 || ray.y >= -0.000001 || horizontal <= 0.000001) return -1.0;
+    float slope = -ray.y / horizontal;
+    float offset = max(start, 0.0);
+    if (h <= slope * offset) return h / slope;
+    float invR = 2.0 * curve;
+    float c = 2.0 * (h - slope * offset) * invR;
+    float disc = slope*slope - c;
+    if (disc < 0.0) return -1.0;
+    return offset + (c / max(slope + sqrt(max(0.0, disc)), 1e-8)) / invR;
+}
+vec3 outerCloudColour(vec3 base, vec3 fog, vec3 ray, float curve, float start, vec4 params, vec3 light) {
+    // params: world-space drift XZ, camera above cloud, existing cloud reach.
+    if (params.w <= 0.0 || params.z <= 8000.0) return base;
+    float distance = outerCloudHit(ray, params.z, curve, start);
+    // Crossfade behind the regular ring. Never paint clouds on the sky
+    // above the cloud tangent or beyond the 800 km visual cap.
+    if (distance < 0.88*params.w || distance >= 800000.0) return base;
+    float tangent = sqrt(start*start + params.z/curve);
+    float cap = min(tangent, 800000.0);
+    if (cap <= params.w) return base;
+    float w = smoothstep(0.88, 1.12, distance/params.w)
+        * (1.0-smoothstep(0.78,0.99,distance/max(cap,1.0)))
+        * smoothstep(8000.0,18000.0,params.z);
+    if (w <= 0.0) return base;
+    vec2 where = params.xy + normalize(ray.xz)*distance;
+    float cover = cloudCover(where, 1.0);
+    // Coarse, distant cloud banks: no extra fine noise or high-contrast
+    // white sheet at grazing angles. Fade into the same weather colour.
+    float slant = max(0.06, params.z / length(vec2(distance,params.z)));
+    float transmittance = exp(-0.12/slant);
+    vec3 top = light * mix(0.78,1.07,smoothstep(0.12,0.88,cover));
+    return mix(base, mix(fog,top,transmittance), 0.765*cover*w);
+}
+
 vec3 edgeSky(vec3 fog) {
     if (FarSkyParams.y <= 0.0) return fog;
     float h = max(0.0, FarHazeH.x);
@@ -196,6 +234,11 @@ vec3 edgeSky(vec3 fog) {
     float day = FarSkyParams.z;
     vec3 c = atmosphereColour(h, FarSkyParams.x, elev, fog, day);
     c = outerSurfaceColour(c, fog, h, FarSkyParams.x, elev, FarCurve, FarCurveFrom);
+    vec3 viewRay = normalize(viewPos);
+    vec3 east = normalize(mat3(ModelViewMat)*vec3(1.0,0.0,0.0));
+    vec3 south = normalize(mat3(ModelViewMat)*vec3(0.0,0.0,1.0));
+    vec3 ray = vec3(dot(viewRay,east),dot(viewRay,normalize(upV)),dot(viewRay,south));
+    c = outerCloudColour(c, fog, ray, FarCurve, FarCurveFrom, OuterCloud, OuterCloudLight);
     float underside = 1.0 - smoothstep(-0.035, 0.025, above);
     return mix(fog, c, FarSkyParams.y * mix(day, 1.0, underside));
 }

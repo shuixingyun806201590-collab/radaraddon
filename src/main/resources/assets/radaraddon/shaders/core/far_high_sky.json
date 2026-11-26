@@ -57,6 +57,8 @@
       ]
     },
     {"name":"AirPlanet","type":"float","count":2,"values":[0,0]},
+    {"name":"OuterCloud","type":"float","count":4,"values":[0,0,0,0]},
+    {"name":"OuterCloudLight","type":"float","count":3,"values":[0,0,0]},
     {
       "name": "AirSun",
       "type": "float",

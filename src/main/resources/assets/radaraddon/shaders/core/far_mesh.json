@@ -24,6 +24,8 @@
     {"name":"FarHaze","type":"float","count":2,"values":[14000.0,0.7]},
     {"name":"FarHazeH","type":"float","count":2,"values":[0.0,1350.0]},
     {"name":"FarSkyParams","type":"float","count":3,"values":[0,0,0]},
+    {"name":"OuterCloud","type":"float","count":4,"values":[0,0,0,0]},
+    {"name":"OuterCloudLight","type":"float","count":3,"values":[0,0,0]},
     {"name":"FarHighAir","type":"float","count":1,"values":[0.0]},
     {"name":"FarHazeColor","type":"float","count":3,"values":[0.75,0.82,0.92]},
     {"name":"FarWaterLight","type":"float","count":3,"values":[0.99,0.99,0.99]},

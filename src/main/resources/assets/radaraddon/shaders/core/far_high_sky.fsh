@@ -4,6 +4,8 @@ uniform vec4 AirParams;
 uniform vec3 AirFog;
 uniform vec3 AirSun;
 uniform vec2 AirPlanet; // curvature coefficient, flat-region start (blocks)
+uniform vec4 OuterCloud;
+uniform vec3 OuterCloudLight;
 in vec2 ndc;
 out vec4 fragColor;
 
@@ -73,6 +75,77 @@ vec3 outerSurfaceColour(vec3 base, vec3 fog, float h, float dip, float elev, flo
     return mix(base, fog * vec3(0.52, 0.63, 0.72), w);
 }
 
+float cloudHash(vec2 c) {
+    c = mod(c, 64.0);
+    return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+}
+float cloudValueQ(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float cloudPeriodicHash(vec2 cell, float period) {
+    vec2 c = mod(cell, period);
+    return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+}
+float cloudPeriodic(vec2 p, float period) {
+    vec2 i = floor(p), f = fract(p);
+    f = f*f*f*(f*(f*6.0-15.0)+10.0);
+    return mix(mix(cloudPeriodicHash(i,period),cloudPeriodicHash(i+vec2(1,0),period),f.x),
+        mix(cloudPeriodicHash(i+vec2(0,1),period),cloudPeriodicHash(i+vec2(1,1),period),f.x),f.y);
+}
+float cloudCover(vec2 w, float highAir) {
+    float oldCover = 0.0;
+    if (highAir < 1.0) {
+        float n = 0.62 * cloudValueQ(w / 3000.0) + 0.30 * cloudValueQ(w / 1300.0 + vec2(17.0, 5.0)) + 0.08 * cloudValueQ(w / 420.0 + vec2(3.0, 11.0));
+        oldCover = smoothstep(0.44, 0.60, n);
+    }
+    if (highAir <= 0.0) return oldCover;
+    // 24 km weather systems, 8 km groups, 3 km cloud banks, 1.5 km details.
+    float macro = cloudPeriodic(w / 24000.0 + vec2(9.0,23.0), 8.0);
+    float group = cloudPeriodic(w / 8000.0 + vec2(31.0,7.0), 24.0);
+    float bank = cloudPeriodic(w / 3000.0, 64.0);
+    float detail = cloudPeriodic(w / 1500.0 + vec2(17.0,5.0), 128.0);
+    float density = 0.42*macro + 0.32*group + 0.19*bank + 0.07*detail;
+    float cluster = smoothstep(0.48,0.66,density) * smoothstep(0.30,0.55,macro);
+    return mix(oldCover, cluster, highAir);
+}
+float outerCloudHit(vec3 ray, float h, float curve, float start) {
+    float horizontal = length(ray.xz);
+    if (h <= 0.0 || curve <= 0.0 || ray.y >= -0.000001 || horizontal <= 0.000001) return -1.0;
+    float slope = -ray.y / horizontal;
+    float offset = max(start, 0.0);
+    if (h <= slope * offset) return h / slope;
+    float invR = 2.0 * curve;
+    float c = 2.0 * (h - slope * offset) * invR;
+    float disc = slope*slope - c;
+    if (disc < 0.0) return -1.0;
+    return offset + (c / max(slope + sqrt(max(0.0, disc)), 1e-8)) / invR;
+}
+vec3 outerCloudColour(vec3 base, vec3 fog, vec3 ray, float curve, float start, vec4 params, vec3 light) {
+    // params: world-space drift XZ, camera above cloud, existing cloud reach.
+    if (params.w <= 0.0 || params.z <= 8000.0) return base;
+    float distance = outerCloudHit(ray, params.z, curve, start);
+    // Crossfade behind the regular ring. Never paint clouds on the sky
+    // above the cloud tangent or beyond the 800 km visual cap.
+    if (distance < 0.88*params.w || distance >= 800000.0) return base;
+    float tangent = sqrt(start*start + params.z/curve);
+    float cap = min(tangent, 800000.0);
+    if (cap <= params.w) return base;
+    float w = smoothstep(0.88, 1.12, distance/params.w)
+        * (1.0-smoothstep(0.78,0.99,distance/max(cap,1.0)))
+        * smoothstep(8000.0,18000.0,params.z);
+    if (w <= 0.0) return base;
+    vec2 where = params.xy + normalize(ray.xz)*distance;
+    float cover = cloudCover(where, 1.0);
+    // Coarse, distant cloud banks: no extra fine noise or high-contrast
+    // white sheet at grazing angles. Fade into the same weather colour.
+    float slant = max(0.06, params.z / length(vec2(distance,params.z)));
+    float transmittance = exp(-0.12/slant);
+    vec3 top = light * mix(0.78,1.07,smoothstep(0.12,0.88,cover));
+    return mix(base, mix(fog,top,transmittance), 0.765*cover*w);
+}
+
 vec3 solarLayer(vec3 ray, vec3 sun, float h, float above) {
     float d = dot(ray, sun);
     // The vanilla sun is a square in the celestial plane. Reconstruct it
@@ -102,6 +175,7 @@ void main() {
     float h = max(0.0, AirParams.x), day = AirParams.w;
     vec3 c = atmosphereColour(h, AirParams.y, elev, AirFog, day);
     c = outerSurfaceColour(c, AirFog, h, AirParams.y, elev, AirPlanet.x, AirPlanet.y);
+    c = outerCloudColour(c, AirFog, ray, AirPlanet.x, AirPlanet.y, OuterCloud, OuterCloudLight);
     vec3 sun = normalize(AirSun);
     // Blend a neutral solar layer on top of the complete atmosphere. The
     // alpha never depends on the sun direction, so no blue circular opening.

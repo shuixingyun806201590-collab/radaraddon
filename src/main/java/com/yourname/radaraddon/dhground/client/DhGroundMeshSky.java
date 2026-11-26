@@ -26,6 +26,13 @@ final class DhGroundMeshSky {
 	private DhGroundMeshSky() {
 	}
 
+	// Shared uniforms for the direct sky and opaque mesh terminal colour.
+	// BSL owns its own clouds; the caller leaves reach zero in that path.
+	static void outerClouds(net.minecraft.client.renderer.ShaderInstance sh, float x, float z, float above, float reach, net.minecraft.world.phys.Vec3 light) {
+		sh.safeGetUniform("OuterCloud").set(x,z,above,reach);
+		sh.safeGetUniform("OuterCloudLight").set((float)light.x,(float)light.y,(float)light.z);
+	}
+
 	static boolean validProjection(Matrix4f pose, Matrix4f projection) {
 		float det = new Matrix4f(projection).mul(pose).determinant();
 		return Float.isFinite(det) && Math.abs(det) >= 1e-12f;

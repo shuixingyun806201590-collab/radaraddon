@@ -868,6 +868,13 @@ public final class DhGroundMesh {
 		}
 		float skyMatch = !afterPack && DhGroundMeshShader.highSky() != null ? highSky : 0f;
 		shader.safeGetUniform("FarSkyParams").set((float)dipNow,skyMatch,DhGroundHighAir.dryDay(2*Math.PI*level.getTimeOfDay(e.getPartialTick()),dry));
+		float outerCloudReach = art && DhGroundConfig.meshClouds() && skyMatch > 0f && bend > 0 ? (float)reach : 0f;
+		if (Boolean.getBoolean("radar.farmesh.opt.noOuterClouds")) outerCloudReach = 0f;
+		Vec3 cloudLight = level.getCloudColor(e.getPartialTick());
+		float aboveCloud = (float)Math.max(0,cam.y-DhGroundConfig.meshCloudY());
+		DhGroundMeshSky.outerClouds(shader,CLOUD_X,CLOUD_Z,aboveCloud,outerCloudReach,cloudLight);
+		if (!afterPack && DhGroundMeshShader.highSky() != null)
+			DhGroundMeshSky.outerClouds(DhGroundMeshShader.highSky(),CLOUD_X,CLOUD_Z,aboveCloud,outerCloudReach,cloudLight);
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
 		// first a disk at sea level far past the rings, all fog: high up, below the horizon past the rings the vanilla sky's dark
