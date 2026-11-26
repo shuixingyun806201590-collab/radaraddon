@@ -91,8 +91,12 @@ public final class VsTerrainAhead {
 				WORLDS.put(key, w);
 			}
 			long tick = level.getGameTime();
+			long start=System.nanoTime();
 			give(level, w, tick);
+			long afterGive=System.nanoTime();
 			ask(level, w, tick);
+			w.giveMaxNs=Math.max(w.giveMaxNs,afterGive-start);
+			w.askMaxNs=Math.max(w.askMaxNs,System.nanoTime()-afterGive);
 			if (tick % 20 == 0) sweep(level, w, tick);
 		} catch (Throwable t) {
 			complain("the tick of " + key.location(), t);
@@ -215,6 +219,7 @@ public final class VsTerrainAhead {
 			ships++;
 		}
 		w.fastShips = fast;
+		w.urgentMissing=0;
 		if (hot > 0 || w.hadHot) com.yourname.radaraddon.world.RiderChunkGate.fastShips(level.dimension().hashCode(), w.hot, 2 * hot);
 		w.hadHot = hot > 0;
 		for (int i = 0; i < longest; i++) {
@@ -233,11 +238,13 @@ public final class VsTerrainAhead {
 					h.have = top + 1;
 					continue;
 				}
-				if (h.have <= low || h.pending || tick < h.retry || allowance <= 0) continue;
+				if (h.have <= low) continue;
+				long due = w.laneFast[k] ? tick + (long) (i * seconds * 20.0 / Math.max(1, w.laneCount[k])) : tick;
+				if (due-tick<=20) w.urgentMissing++;
+				if (h.pending || tick < h.retry || allowance <= 0) continue;
 				// When its ship is there: the lane is `seconds` of flight long, its columns the nearest first. (A ship that is
 				// not fast stands in what it asks for: at once.) No more than WAITING are out at a time, but for those due
 				// within a second: they may not be kept back by a far end waiting.
-				long due = w.laneFast[k] ? tick + (long) (i * seconds * 20.0 / Math.max(1, w.laneCount[k])) : tick;
 				if (w.pending >= (due - tick <= 20 ? 2 * WAITING : WAITING)) continue;
 				h.pending = true;
 				w.pending++;
@@ -249,6 +256,7 @@ public final class VsTerrainAhead {
 				pool().execute(new VsAheadJob(due, w.jobs2++, () -> to.ready.add(proxy.column(cx, cz, low, have, margin))));
 			}
 		}
+		w.urgentPeak=Math.max(w.urgentPeak,w.urgentMissing);
 		if (tick % 200 == 0) {
 			long now = tick;
 			w.lastFast.values().removeIf(t -> now - t > LINGER_TICKS);
@@ -381,7 +389,7 @@ public final class VsTerrainAhead {
 			VsAheadWorld w = en.getValue();
 			String line = String.format(Locale.ROOT, "[VsAhead] %s: %d fast ships; %d columns followed, %d being worked out; asked %d, given %d (%d empty and %d dense sections), taken back %d, taken over by VS %d, failed %d; %.2f ms a column (%d of them block by block, %.1f ms each; the longest %.0f ms)",
 					en.getKey().location(), w.fastShips, w.held.size(), w.pending, w.asked, w.given, w.sectionsEmpty, w.sectionsDense, w.removed, w.takenByVs, w.failed, w.jobs == 0 ? 0 : w.jobNanos / 1.0e6 / w.jobs, w.fullJobs, w.fullJobs == 0 ? 0 : w.fullNanos / 1.0e6 / w.fullJobs, w.worstNanos / 1.0e6);
-			src.sendSuccess(() -> Component.literal(line), false);
+			src.sendSuccess(() -> Component.literal(line + String.format(Locale.ROOT, "; urgent missing lane entries %d (peak %d), terrain give max %.2f ms, ask max %.2f ms",w.urgentMissing,w.urgentPeak,w.giveMaxNs/1e6,w.askMaxNs/1e6)), false);
 		}
 		return 1;
 	}
