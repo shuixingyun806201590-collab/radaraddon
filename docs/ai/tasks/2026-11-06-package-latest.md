@@ -409,3 +409,10 @@
 - 同时核对发行/整合：发行仍3f16d7d06，整合更新ede80c5958f75dc876891af4fec8ae9712257b81，验证包含04e8b1f82。新增高空V2后续修正/矩阵和DH深度保护/光学开销优化。精确提交创建 package/0.1.6.9-ede80c595-20261126，源码无修改、dirty=false，版本0.1.6.9。
 - 完整离线 reobfJar 与 sealCores 通过，3m10s；日志 D:/5-package-20261126-ede80c595-build.log。包内版本/提交、CRC、三核封存及安装哈希通过。产物 build/release-candidates/0.1.6.9-ede80c595/early-warning-0.1.6.9.jar，96677540字节，SHA256 096B92FD2DE1996AFE6E83B54D830D2F6C1C703488F9AE948B00B2656C1C5133。
 - 15:44:08+08:00旧F9A44B0C包完整备份至 D:/5-package-20261021/build/deployment-backups/ha猴/20261126-154408/early-warning-0.1.6.9.jar 并核hash后直接覆盖海猴；仅一份本模组。未动配置/存档/训练/其他会话工作，未终止游戏，专服未同步。用户反馈无BSL改善但太阳弱、日出日落硬边；BSL泛白/色调等仍需实机复验，本轮未声称解决。仅构建产物校验通过，双方同jar重启。
+
+
+## 11-27 最新017295eca，0.1.6.9
+
+- 核对版本发行分支与整合线：发行仍3f16d7d06，整合更新017295eca89ef652faab98147a3b394f16925fd6，验证包含ede80c595。新增高空V2兼容保护等，HDR/宏观LOD默认关。精确提交创建 package/0.1.6.9-017295eca-20261127，生产源码无修改、dirty=false，版本0.1.6.9。
+- 完整离线 reobfJar 与 sealCores 通过，2m50s；日志 D:/5-package-20261127-017295eca-build.log。包内版本/提交、CRC、三核封存和安装哈希通过。产物 build/release-candidates/0.1.6.9-017295eca/early-warning-0.1.6.9.jar，96710141字节，SHA256 B98C1810B3CBDDB09E3175C0A74DC7977EA8B09465B59FFDDC68B75DD799AF2A。
+- 01:34:11+08:00旧096B92FD包完整备份至 D:/5-package-20261021/build/deployment-backups/ha猴/20261127-013410/early-warning-0.1.6.9.jar 并核hash后直接覆盖海猴；mods一份本模组。配置/存档/训练和其他会话工作未动，未终止游戏。太阳/日出日落/BSL与真显卡性能仍运行待验，专服未同步，双端同包重启。
