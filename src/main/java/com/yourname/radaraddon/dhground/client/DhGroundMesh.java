@@ -283,7 +283,7 @@ public final class DhGroundMesh {
 		// (FM2-1b: true columns laid into the tiles; DhGroundMeshTruth)
 		if (DhGroundConfig.meshTruthHeights() && on()) DhGroundMeshTruth.tick(level.dimension().location().hashCode(), top);
 		// (L1: Distant Horizons' stored columns past the loaded chunks, offered to the same; DhGroundL1Feed)
-		if (DhGroundConfig.meshTruthHeights() && DhGroundConfig.meshDhData() && on()) DhGroundL1Feed.tick(level.dimension().location().toString(), level.dimension().location().hashCode(), cam.x, cam.z, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16, LAND_PACER && (System.nanoTime() < landingUntil || System.nanoTime() < recoveryUntil || DhGroundFrameClock.lastWhole() > 80_000_000L));
+		if (DhGroundConfig.meshTruthHeights() && DhGroundConfig.meshDhData() && on()) DhGroundL1Feed.tick(level.dimension().location().toString(), level.dimension().location().hashCode(), cam.x, cam.z, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16, LAND_PACER && (System.nanoTime() < landingUntil || System.nanoTime() < recoveryUntil || DhGroundFrameClock.lastWhole() > 80_000_000L), level.dimension() == net.minecraft.world.level.Level.OVERWORLD && cam.y-level.getSeaLevel()>8000 && !shaderPack());
 		else DhGroundL1Feed.suspend();
 	}
 
@@ -879,8 +879,10 @@ public final class DhGroundMesh {
 		Vec3 cloudLight = level.getCloudColor(e.getPartialTick());
 		float aboveCloud = (float)Math.max(0,cam.y-DhGroundConfig.meshCloudY());
 		DhGroundMeshSky.outerClouds(shader,CLOUD_X,CLOUD_Z,aboveCloud,outerCloudReach,cloudLight);
-		if (!afterPack && DhGroundMeshShader.highSky() != null)
+		if (!afterPack && DhGroundMeshShader.highSky() != null) {
 			DhGroundMeshSky.outerClouds(DhGroundMeshShader.highSky(),CLOUD_X,CLOUD_Z,aboveCloud,outerCloudReach,cloudLight);
+			DhGroundMacroLod.bind(DhGroundMeshShader.highSky(),cam.x,cam.z,reach,highSky>0f && bend>0 && overSea>8000);
+		}
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
 		// first a disk at sea level far past the rings, all fog: high up, below the horizon past the rings the vanilla sky's dark
@@ -1850,6 +1852,7 @@ public final class DhGroundMesh {
 		EVER_ASKED.clear();
 		FIRST_LIVE.clear();
 		DhGroundL1Feed.forget(); // invalidate worker publication before clearing queue
+		DhGroundMacroLod.releaseTexture();
 		DhGroundMeshTruth.forget();
 		groundless = false;
 		worldAsked = worldAnswered = 0;
@@ -2060,7 +2063,7 @@ public final class DhGroundMesh {
 			+ (!DhGroundConfig.meshAdaptive() ? "" : String.format(Locale.ROOT, "; adaptive cells drawn by a template %d (%.1f%% of the cells built), tiles with fine samples %d of %d",
 				DhGroundMeshBuild.SPLIT_CELLS.get(), DhGroundMeshBuild.CELLS.get() == 0 ? 0 : 100.0 * DhGroundMeshBuild.SPLIT_CELLS.get() / DhGroundMeshBuild.CELLS.get(), fineTiles(), HAVE.size()))
 			+ (DhGroundConfig.meshTruthHeights() ? "; " + DhGroundMeshTruth.status() + "; " + DhGroundL1Feed.status() : "")
-			+ DhGroundFrameClock.status();
+			+ DhGroundFrameClock.status() + DhGroundMacroLod.status();
 	}
 
 	// FM2-1b (11-25): what DhGroundMeshTruth needs of the mesh (client and render thread, but had() and firstLive(): any thread)

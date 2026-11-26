@@ -41,7 +41,7 @@ public final class DhGroundL1Feed {
 	private static boolean said;
 
 	/** Client tick (meshTruthHeights and meshDhData on, the mesh drawn): a pass started when none is running. */
-	static void tick(String dimension, int world, double camX, double camZ, int loadedBlocks, boolean pressure) {
+	static void tick(String dimension, int world, double camX, double camZ, int loadedBlocks, boolean pressure, boolean macro) {
 		paused = pressure;
 		if (pressure) { pressureSkips++; return; }
 		if (busy || !DhGroundDhTerrain.available() || DhGroundMeshTruth.backlog() > HOLD_AT) return;
@@ -60,7 +60,7 @@ public final class DhGroundL1Feed {
 		worker.execute(() -> {
 			long t0 = System.nanoTime();
 			try {
-				pass(dimension, world, cx, cz, loadedBlocks, cells, t0, ticket);
+				pass(dimension, world, cx, cz, loadedBlocks, cells, t0, ticket, macro);
 			} catch (Throwable e) {
 				if (!said) {
 					said = true;
@@ -76,7 +76,7 @@ public final class DhGroundL1Feed {
 		});
 	}
 
-	private static void pass(String dimension, int world, int cx, int cz, int loadedBlocks, int cells, long t0, int ticket) {
+	private static void pass(String dimension, int world, int cx, int cz, int loadedBlocks, int cells, long t0, int ticket, boolean macro) {
 		if (paused || ticket != epoch) return;
 		if (ticket != seenEpoch || world != seenWorld || SEEN.size() > KEPT_MOST) {
 			SEEN.clear();
@@ -88,6 +88,26 @@ public final class DhGroundL1Feed {
 		Object cache = DhGroundDhTerrain.cache();
 		int did = 0;
 		try {
+			if (macro && DhGroundMacroLod.ENABLED) {
+				DhGroundMacroLod.Probe probe;
+				synchronized (PUBLISH_GATE) {
+					probe = paused || ticket != epoch ? null : DhGroundMacroLod.next(ticket,cx,cz,System.nanoTime());
+				}
+				if (probe != null) {
+					long at=System.nanoTime();
+					int[] surface=DhGroundDhTerrain.surface(level,probe.x(),probe.z(),cache);
+					long elapsed=System.nanoTime()-at;
+					synchronized(PUBLISH_GATE) {
+						if(!paused && ticket==epoch) DhGroundMacroLod.accept(ticket,probe,surface);
+					}
+					did++;
+					if(elapsed>=25_000_000L) {
+						slowReads++;readMostNs=Math.max(readMostNs,elapsed);
+						readRetryAt=System.nanoTime()+Math.min(3_000_000_000L,Math.max(250_000_000L,8*elapsed));
+						return;
+					}
+				}
+			}
 			for (int t = 0; t <= Math.min(TOP_TIER, DhGroundTile.TIERS - 1); t++) {
 				// (the tier's ring is cells of its cells each way (DhGroundRings), two more for the tiles' outer corners; not past
 				// what Distant Horizons can hold)
@@ -156,6 +176,7 @@ public final class DhGroundL1Feed {
 		synchronized (PUBLISH_GATE) {
 			epoch++;
 			paused = true;
+			DhGroundMacroLod.forgetData();
 		}
 		lastPass = 0;
 		readRetryAt = 0;

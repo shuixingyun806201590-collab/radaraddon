@@ -6,6 +6,8 @@ uniform vec3 AirSun;
 uniform vec2 AirPlanet; // curvature coefficient, flat-region start (blocks)
 uniform vec4 OuterCloud;
 uniform vec3 OuterCloudLight;
+uniform sampler2D MacroMap;
+uniform vec4 MacroMapParams; // camera relative to map origin, inverse extent, inner radius
 in vec2 ndc;
 out vec4 fragColor;
 
@@ -199,6 +201,30 @@ vec3 outerCloudColour(vec3 base, vec3 fog, vec3 ray, float curve, float start, v
     return mix(base, mix(fog,top,transmittance), 0.765*cover*w);
 }
 
+// Sparse truth-backed macro geography on the analytical surface only.
+// No invented terrain height or class outside validated patches. Apply
+// before clouds and solar optics, beyond the real mesh's diagonal.
+vec3 macroSurface(vec3 base,vec3 fog,vec3 ray,vec3 sun,float h,float dip,float curve,float start) {
+    if (MacroMapParams.z<=0.0 || curve<=0.0 || h<=8000.0) return base;
+    float elev=asin(clamp(ray.y,-1.0,1.0));
+    if (elev>=-dip) return base;
+    float distance=outerCloudHit(ray,h,curve,start);
+    if (distance<=MacroMapParams.w || distance>=800000.0) return base;
+    vec2 at=(MacroMapParams.xy+normalize(ray.xz)*distance)*MacroMapParams.z;
+    // Do not sample clamped edges when the camera has outrun the raster.
+    if(any(lessThanEqual(at,vec2(0.0)))||any(greaterThanEqual(at,vec2(1.0)))) return base;
+    vec4 patch=texture(MacroMap,at);
+    if(patch.a<=0.001) return base;
+    float fade=smoothstep(MacroMapParams.w,MacroMapParams.w+32000.0,distance)
+        *(1.0-smoothstep(720000.0,800000.0,distance))
+        *outerSurfaceWeight(h,dip,elev,curve,start);
+    float day=smoothstep(-0.15,0.35,sun.y);
+    vec3 material=patch.rgb/max(patch.a,0.001)*mix(0.22,1.0,day);
+    float trans=exp(-0.22*distance/max(h,1.0));
+    vec3 target=mix(fog*vec3(0.52,0.63,0.72),material,trans);
+    return mix(base,target,clamp(patch.a*fade,0.0,1.0));
+}
+
 vec3 solarLayer(vec3 ray, vec3 sun, float h, float dip, float dry) {
     float d = dot(ray,sun);
     // Keep the legacy square orientation on the normal solar orbit.
@@ -264,6 +290,7 @@ void main() {
     vec3 c = atmosphereColour(h, AirParams.y, elev, AirFog, ray, sun, dry);
     vec3 surfaceFog = mix(c,AirFog,smoothstep(0.12,0.50,sun.y));
     c = outerSurfaceColour(c, surfaceFog, h, AirParams.y, elev, AirPlanet.x, AirPlanet.y);
+    c = macroSurface(c,surfaceFog,ray,sun,h,AirParams.y,AirPlanet.x,AirPlanet.y);
     c = outerCloudColour(c, surfaceFog, ray, AirPlanet.x, AirPlanet.y, OuterCloud, OuterCloudLight);
     vec3 solar = solarLayer(ray,sun,h,AirParams.y,dry);
     c = c+(1.0-c)*solar;
