@@ -73,15 +73,15 @@ class PlanetVisual(unittest.TestCase):
             below=1-smooth(-.045,.015,a)
             for known in (False,True):
                 for d in (-1,0,.99,.995,1):
-                    keep=smooth(.9902681,.9986295,d)*side if known else 0
+                    keep=0 # brightness-only protection
                     for high in (0,.5,1):
                         for night in (0,.5,1):
                             prev=1
                             for l in (0,.4,.6,.88,1):
-                                strength=high*(night*(1-below)+below)*(.52+.48*below)*(1-keep)*(1-smooth(.4,.88,l)*side)
+                                strength=high*(night*(1-below)+below)*(.42+.58*below)*(1-smooth(.4,.88,l)*side)
                                 self.assertTrue(0<=strength<=1+1e-12)
                                 self.assertLessEqual(strength,prev+1e-12)
-                                if a>=0 and (l>=.88 or known and d==1):
+                                if a>=0 and l>=.88:
                                     self.assertEqual(strength,0)
                                 if a<=-.045:
                                     self.assertAlmostEqual(strength,high)

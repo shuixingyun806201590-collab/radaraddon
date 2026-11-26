@@ -314,9 +314,10 @@ vec3 outerCloudColour(vec3 base, vec3 fog, vec3 ray, float curve, float start, v
     // Analytic coverage only; no new geometry or chunk requests.
     float tangent = sqrt(start*start + params.z/curve);
     float cap = min(tangent, 1000000.0);
-    if (distance < 0.88*params.w || distance >= cap) return base;
+    if (distance < 0.76*params.w || distance >= cap) return base;
     if (cap <= params.w) return base;
-    float w = smoothstep(0.88, 1.12, distance/params.w)
+    float edge=distance/params.w;
+    float w = (1.0-(1.0-smoothstep(0.85,1.0,edge))*(1.0-smoothstep(0.76,0.99,edge)))
         * (1.0-smoothstep(0.78,0.99,distance/max(cap,1.0)))
         * smoothstep(8000.0,18000.0,params.z);
     if (w <= 0.0) return base;

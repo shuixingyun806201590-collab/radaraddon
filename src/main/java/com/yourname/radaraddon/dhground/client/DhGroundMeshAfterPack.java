@@ -69,7 +69,7 @@ public final class DhGroundMeshAfterPack {
 	private static Object packDhCompat;
 	private static String packWaterWay = "geometric fallback (not sampled)";
 	private static float meshNear, meshFar, meshReach;
-	private static int uHighAir, uPlanetCurve, uMeshReach, uPackSun, uPackSunKnown, uPackSkyGrade, uHdrSky, uPlanetGeo, uMacroMap, uMacroMapParams, uMacroSea;
+	private static int uHighAir, uPlanetCurve, uMeshReach, uPackSun, uPackSunKnown, uPackSkyGrade, uHdrSky, uPlanetGeo, uMacroMap, uMacroMapParams, uMacroSea, uPackCloud, uPackCloudLight, uCloudMacroOffset;
 	private static final boolean PACK_SKY_GRADE = !Boolean.getBoolean("radar.farmesh.opt.noPackSkyGrade");
 	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog, uEdgeFar, uEdgeReach;
 	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
@@ -632,6 +632,17 @@ public final class DhGroundMeshAfterPack {
 			var geoCam=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
 			GL20.glUniform3f(uPlanetGeo,(float)(geoCam.x*0.000001),(float)(geoCam.z*0.000001),
 			    overworld && !Boolean.getBoolean("radar.farmesh.opt.noProceduralPlanet") && Double.isFinite(geoCam.x) && Double.isFinite(geoCam.z)?1f:0f);
+			// Restore a coherent cloud sheet over the synthetic ground.
+			float ptCloud=Minecraft.getInstance().getFrameTime();
+			boolean packCloud=overworld && highSky>0f && curve>0 && DhGroundConfig.meshClouds()
+			    && PACK_SKY_GRADE && !Boolean.getBoolean("radar.farmesh.opt.noOuterClouds");
+			GL20.glUniform4f(uPackCloud,DhGroundMesh.CLOUD_X,DhGroundMesh.CLOUD_Z,
+			    packCloud?(float)Math.max(0,geoCam.y-DhGroundConfig.meshCloudY()):0f,packCloud?highSky:0f);
+			GL20.glUniform2f(uCloudMacroOffset,DhGroundMesh.CLOUD_MACRO_X,DhGroundMesh.CLOUD_MACRO_Z);
+			if(packCloud){
+			    var cl=lv.getCloudColor(ptCloud);
+			    GL20.glUniform3f(uPackCloudLight,(float)cl.x,(float)cl.y,(float)cl.z);
+			}
 			// A separate unit, never alias the pack's colour or depth attachments.
 			GL20.glUniform1i(uMacroMap,10);
 			GL20.glUniform4f(uMacroMapParams,0f,0f,0f,0f);
@@ -1286,6 +1297,8 @@ public final class DhGroundMeshAfterPack {
 			uniform vec4 HighAir;
 			uniform vec2 PlanetCurve;
 			uniform vec3 PlanetGeo;
+			uniform vec4 PackCloud;
+			uniform vec3 PackCloudLight;
 			uniform sampler2D MacroMap;
 			uniform vec4 MacroMapParams;
 			uniform float MacroSea;
@@ -1430,6 +1443,7 @@ public final class DhGroundMeshAfterPack {
 			    float cloud = behindTerrain ? 0.0 : (1.0 - smoothstep(mix(0.08, 0.18, over), mix(0.24, 0.40, over), sat))
 			        * smoothstep(0.08, 0.22, length(pic - base)) * smoothstep(0.03, 0.12, lum(pic) - lum(base));
 			    cloud *= 1.0 - HighAir.x * mix(0.80,1.0,smoothstep(-0.04,0.025,elev+Dip));
+			    if(PackCloud.w>0.0) cloud*=1.0-PackCloud.w;
 			    // Do not classify a pack solar highlight as a translucent cloud
 			    // laid over a real mesh surface. Keep the existing low-air path.
 			    if (HighAir.x > 0.0 && cloud > 0.0)
@@ -2168,6 +2182,49 @@ public final class DhGroundMeshAfterPack {
 			    // Actual land/water is only supplied by the real mesh and DH.
 			    return mix(base, fog * vec3(0.52, 0.63, 0.72), w);
 			}
+			float cloudHash(vec2 c) {
+			    c = mod(c, 64.0);
+			    return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+			}
+			float cloudValueQ(vec2 p) {
+			    vec2 i = floor(p), f = fract(p);
+			    f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+			    return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
+			}
+			uniform vec2 CloudMacroOffset;
+			float cloudPeriodicHash(vec2 cell, float period) {
+			    uvec2 c = uvec2(mod(cell, period));
+			    uint v = c.x * 1664525u + c.y * 1013904223u + 2246822519u;
+			    v ^= v >> 16u;
+			    v *= 2246822519u;
+			    v ^= v >> 13u;
+			    v *= 3266489917u;
+			    v ^= v >> 16u;
+			    return float(v & 16777215u) / 16777216.0;
+			}
+			float cloudPeriodic(vec2 p, float period) {
+			    vec2 i = floor(p), f = fract(p);
+			    f = f*f*f*(f*(f*6.0-15.0)+10.0);
+			    return mix(mix(cloudPeriodicHash(i,period),cloudPeriodicHash(i+vec2(1,0),period),f.x),
+			        mix(cloudPeriodicHash(i+vec2(0,1),period),cloudPeriodicHash(i+vec2(1,1),period),f.x),f.y);
+			}
+			float cloudCover(vec2 w, float highAir) {
+			    float oldCover = 0.0;
+			    if (highAir < 1.0) {
+			        float n = 0.62 * cloudValueQ(w / 3000.0) + 0.30 * cloudValueQ(w / 1300.0 + vec2(17.0, 5.0)) + 0.08 * cloudValueQ(w / 420.0 + vec2(3.0, 11.0));
+			        oldCover = smoothstep(0.44, 0.60, n);
+			    }
+			    if (highAir <= 0.0) return oldCover;
+			    // 24 km weather systems, 8 km groups, 3 km cloud banks, 1.5 km details.
+			    vec2 highW = w + CloudMacroOffset;
+			    float macro = cloudPeriodic(highW / 24000.0 + vec2(9.0,23.0), 128.0);
+			    float group = cloudPeriodic(highW / 8000.0 + vec2(31.0,7.0), 384.0);
+			    float bank = cloudPeriodic(highW / 3000.0, 1024.0);
+			    float detail = cloudPeriodic(highW / 1500.0 + vec2(17.0,5.0), 2048.0);
+			    float density = 0.42*macro + 0.32*group + 0.19*bank + 0.07*detail;
+			    float cluster = smoothstep(0.48,0.66,density) * smoothstep(0.30,0.55,macro);
+			    return mix(oldCover, cluster, highAir);
+			}
 			float outerCloudHit(vec3 ray, float h, float curve, float start) {
 			    float horizontal = length(ray.xz);
 			    if (h <= 0.0 || curve <= 0.0 || ray.y >= -0.000001 || horizontal <= 0.000001) return -1.0;
@@ -2308,28 +2365,46 @@ public final class DhGroundMeshAfterPack {
 			// Call only after clearPackSky has succeeded for this fragment.
 			vec3 highSkyGradeClear(vec2 p, vec3 pic, float elev) {
 			    if (PackSkyGrade == 0) return pic;
-			    vec3 ray = packRay(p), sun = highAirSun();
-			    float d = clamp(dot(ray,sun),-1.0,1.0);
+			    vec3 sun = highAirSun();
 			    float above = elev+Dip;
-			    // Protect the actual bright picture, not a 30-degree hole around
-			    // a guessed orbit. A small known-orbit shoulder protects dim discs.
-			    // A visible disc at the limb must retain full protection; only the
-			    // sub-limb edge gets a narrow transition into planet ownership.
+			    // A directional hole in dark pack sky looks like a second solar disc.
 			    float skySide=smoothstep(-0.006,0.0,above);
-			    float keep=PackSunKnown==1 ? smoothstep(0.9902681,0.9986295,d)*skySide : 0.0;
 			    float peak=max(pic.r,max(pic.g,pic.b));
 			    float highlights=smoothstep(0.40,0.88,max(lum(pic),0.92*peak))*skySide;
 			    float night=atmosphereOpacity(elev,Dip,sun.y);
 			    float below=1.0-smoothstep(-0.045,0.015,above);
 			    // Below the curved limb the planet must own the background.
 			    // Above it keep existing BSL optics, including warm dim highlights.
-			    float strength=HighAir.z*mix(night,1.0,below)*mix(0.52,1.0,below)
-			        *(1.0-keep)*(1.0-highlights);
+			    float strength=HighAir.z*mix(night,1.0,below)*mix(0.42,1.0,below)
+			        *(1.0-highlights);
 			    // The opt-in HDR stage owns the upper sky on this frame only.
 			    if (HdrSky == 1) strength *= 1.0-smoothstep(0.0,0.035,above);
 			    if (!(strength > 0.0)) return pic;
 			    vec3 target = packAirTarget(p,elev);
 			    return mix(pic,clamp(target,0.0,1.0),strength);
+			}
+			// Draw once, after terrain/background blending. No cloud above the limb.
+			vec3 packCloudLayer(vec3 base,vec2 p,float elev,float coverage) {
+			    if(PackCloud.w<=0.0 || PackCloud.z<=8000.0 || elev+Dip>=0.0) return base;
+			    vec3 ray=packRay(p);
+			    float distance=outerCloudHit(ray,PackCloud.z,PlanetCurve.x,PlanetCurve.y);
+			    if(!(distance>0.0)) return base;
+			    float visibility=1.0;
+			    if(coverage>0.0){
+			        float z=terrainDepth(p,1);
+			        float horizontal=z*rayLength(p)*max(0.0,cos(elev));
+			        float front=z>0.0?smoothstep(0.0,2000.0,horizontal-distance):0.0;
+			        visibility=mix(1.0,front,coverage);
+			    }
+			    float w=PackCloud.w*smoothstep(8000.0,18000.0,PackCloud.z)
+			        *smoothstep(0.0,0.014,-elev-Dip)*visibility;
+			    if(!(w>0.0)) return base;
+			    float cover=cloudCover(PackCloud.xy+ray.xz/max(length(ray.xz),0.000001)*distance,1.0);
+			    float slant=max(0.06,PackCloud.z/length(vec2(distance,PackCloud.z)));
+			    float trans=exp(-0.12/slant);
+			    vec3 top=PackCloudLight*mix(0.78,1.07,smoothstep(0.12,0.88,cover));
+			    vec3 cloudFog=mix(base,Sky,0.35);
+			    return mix(base,mix(cloudFog,top,trans),clamp(0.765*cover*w,0.0,1.0));
 			}
 			// Keep material tags in Mesh.a untouched. Coverage is a separate, final
 			// compositor weight; use the measured mesh depth, not a colour heuristic.
@@ -2355,7 +2430,8 @@ public final class DhGroundMeshAfterPack {
 			    if (kind == 0) {
 			        if (Clouds != 2 || HighAir.z <= 0.0 || !clearPackSky(uv)) discard;
 			        vec3 pic = texture(Pic, uv).rgb;
-			        vec3 graded = highSkyGradeClear(uv, pic, elevation(uv));
+			        float elev=elevation(uv);
+			        vec3 graded = packCloudLayer(highSkyGradeClear(uv, pic, elev),uv,elev,0.0);
 			        if (all(equal(graded, pic))) discard;
 			        o = vec4(graded, 1.0);
 			        return;
@@ -2388,6 +2464,7 @@ public final class DhGroundMeshAfterPack {
 			        vec3 background = highSkyGradeClear(uv, texture(Pic, uv).rgb, elev);
 			        c = mix(background, c, coverageFade);
 			    }
+			    c=packCloudLayer(c,uv,elev,coverageFade);
 			    o = vec4(c, 1.0);
 			}
 			""";
@@ -2413,6 +2490,9 @@ public final class DhGroundMeshAfterPack {
 			uMacroMap = GL20.glGetUniformLocation(p,"MacroMap");
 			uMacroMapParams = GL20.glGetUniformLocation(p,"MacroMapParams");
 			uMacroSea = GL20.glGetUniformLocation(p,"MacroSea");
+			uPackCloud = GL20.glGetUniformLocation(p,"PackCloud");
+			uPackCloudLight = GL20.glGetUniformLocation(p,"PackCloudLight");
+			uCloudMacroOffset = GL20.glGetUniformLocation(p,"CloudMacroOffset");
 			uPackSun = GL20.glGetUniformLocation(p, "PackSun");
 			uPackSunKnown = GL20.glGetUniformLocation(p, "PackSunKnown");
 			uPackSkyGrade = GL20.glGetUniformLocation(p, "PackSkyGrade");
