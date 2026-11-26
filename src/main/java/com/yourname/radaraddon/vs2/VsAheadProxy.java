@@ -184,28 +184,40 @@ public final class VsAheadProxy {
 		return is;
 	}
 
-	/** A section's 4096 kinds, or its one kind. */
+	/** A section's 4096 kinds, or its one kind. No cross-section memo or change to generator output. */
+	private static volatile boolean memoKinds = !Boolean.getBoolean("radar.vspeed.opt.noKindMemo");
+	private static final java.util.concurrent.atomic.AtomicInteger kindChecks = new java.util.concurrent.atomic.AtomicInteger();
 	private static byte[] kinds(LevelChunkSection section) {
 		if (section.hasOnlyAir()) return new byte[]{VsAheadColumn.AIR};
-		byte[] out = new byte[4096];
-		byte first = -1;
-		boolean same = true;
-		for (int y = 0; y < 16; y++) {
-			for (int z = 0; z < 16; z++) {
-				for (int x = 0; x < 16; x++) {
-					BlockState state = section.getBlockState(x, y, z);
-					byte kind;
-					if (state.isAir()) kind = VsAheadColumn.AIR;
-					else {
-						FluidState fluid = state.getFluidState();
-						kind = fluid.isEmpty() || !state.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO).isEmpty() ? VsAheadColumn.SOLID
-								: fluid.is(FluidTags.LAVA) ? VsAheadColumn.LAVA : VsAheadColumn.WATER;
-					}
-					out[x + 16 * z + 256 * y] = kind;
-					if (first < 0) first = kind;
-					else if (kind != first) same = false;
-				}
+		if (!memoKinds) return kindsOriginal(section);
+		byte[] result=VsAheadKinds.classify(i -> section.getBlockState(i&15, i>>8, (i>>4)&15), VsAheadProxy::kind);
+		if (kindChecks.get()<32 && kindChecks.getAndIncrement()<32) {
+			byte[] reference=kindsOriginal(section);
+			if (!java.util.Arrays.equals(reference,result)) {
+				memoKinds=false;
+				com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VsAhead] state memo differs from original section; disabled");
+				return reference;
 			}
+		}
+		return result;
+	}
+
+	private static int kind(BlockState state) {
+		if (state.isAir()) return VsAheadColumn.AIR;
+		FluidState fluid=state.getFluidState();
+		return fluid.isEmpty() || !state.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO).isEmpty()
+			? VsAheadColumn.SOLID : fluid.is(FluidTags.LAVA) ? VsAheadColumn.LAVA : VsAheadColumn.WATER;
+	}
+
+	private static byte[] kindsOriginal(LevelChunkSection section) {
+		byte[] out=new byte[4096];
+		byte first=-1;
+		boolean same=true;
+		for (int i=0;i<4096;i++) {
+			byte k=(byte)kind(section.getBlockState(i&15,i>>8,(i>>4)&15));
+			out[i]=k;
+			if(i==0) first=k;
+			else if(k!=first) same=false;
 		}
 		return same ? new byte[]{first} : out;
 	}
