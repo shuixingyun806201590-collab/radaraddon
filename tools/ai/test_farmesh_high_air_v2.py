@@ -211,6 +211,19 @@ class HighAirV2(unittest.TestCase):
                         if above<=-0.003 or dry==0: self.assertEqual(keep,0)
                         prev=keep
 
+    def test_water_half_vector(self):
+        for i in range(3601):
+            a = math.pi*i/3600
+            light=(math.sin(a),math.cos(a),0)
+            half=(light[0],light[1]-1,0)
+            len2=sum(v*v for v in half)
+            spec=max(0,min(1,-half[1]/math.sqrt(max(len2,1e-8))))
+            self.assertTrue(math.isfinite(spec) and 0<=spec<=1)
+            if i==0: self.assertEqual(spec,0)
+        for x in (0,1e-12,1e-8,1e-5,1e-4,1e-3,1):
+            spec=x/math.sqrt(max(x*x,1e-8))
+            self.assertTrue(0<=spec<=1)
+
     def test_dither(self):
         values=[]
         for x in range(4):
@@ -259,6 +272,11 @@ class HighAirV2(unittest.TestCase):
         self.assertIn("skyDepthAt(Dh,p)", pack)
         self.assertIn("max(core,0.30*halo)", pack)
         self.assertIn("vec3 highAirSun()", pack)
+        self.assertIn("vec3 meshAirSun()", mesh)
+        self.assertNotIn("normalize(FarAirSun)", mesh)
+        self.assertIn("float tw = twilightMix;", mesh)
+        self.assertIn("inversesqrt(max(halfLen2,1e-8))", mesh)
+        self.assertNotIn("normalize(SunDir + v)", mesh)
         def normalized_pack_body(name):
             return body(re.sub(r"(?m)^\t{3}", "", pack), name)
         for name in ("airColumn", "atmosphereColour", "atmosphereOpacity", "outerSurfaceWeight", "outerSurfaceColour"):
