@@ -85,6 +85,7 @@ public final class DhGroundMeshAfterPack {
 	static void frameStart() {
 		DhGroundPackHdr.frameStart();
 		hdrViewFresh=false;
+		hdrDepthFresh=false;
 		fogThisFrame=false;
 		if(FRAME_GUARD) { sceneFresh=false; capturedFbo=-1; capturedLevel=null; }
 	}
@@ -251,12 +252,11 @@ public final class DhGroundMeshAfterPack {
 
 	// ---- 1. AFTER_WEATHER: the scene's depth kept
 	static void keepDepth() {
+		hdrDepthFresh=false;
 		if (System.nanoTime() < fboRetryAt) { sceneFresh = false; return; }
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-		if(FRAME_GUARD) {
-			sceneFresh=false;
-			if(main.width<=0 || main.height<=0 || main.frameBufferId<=0 || main.getDepthTextureId()<=0) return;
-		}
+		sceneFresh=false;
+		if(main.width<=0 || main.height<=0 || main.frameBufferId<=0 || main.getDepthTextureId()<=0) return;
 		int read = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING), active = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
 		GL13.glActiveTexture(GL13.GL_TEXTURE0);
 		int tex0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
@@ -271,7 +271,9 @@ public final class DhGroundMeshAfterPack {
 				if (!boundSize(sceneW, sceneH)) { sceneW = sceneH = 0; sceneFresh = false; fboRetryAt = System.nanoTime() + 2_000_000_000L; fboRetries++; return; }
 			}
 			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
+			if(GL30.glCheckFramebufferStatus(GL30.GL_READ_FRAMEBUFFER)!=GL30.GL_FRAMEBUFFER_COMPLETE) return;
 			GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, sceneW, sceneH);
+			hdrDepthFresh=true; hdrLiveDepth=main.getDepthTextureId();
 			capturedFbo=main.frameBufferId;
 			capturedLevel=Minecraft.getInstance().level;
 			sceneFresh = true;
@@ -750,15 +752,16 @@ public final class DhGroundMeshAfterPack {
 	// AFTER_LEVEL, whose event's pose is not the camera's any more (bench spb6-diag: no fragment drawn with it)
 	private static final Matrix4f KEPT_VIEW = new Matrix4f(), KEPT_PROJ = new Matrix4f();
 
-	private static boolean hdrViewFresh;
+	private static boolean hdrViewFresh, hdrDepthFresh;
+	private static int hdrLiveDepth;
 	static void keepView(Matrix4f pose, Matrix4f projection) {
-		hdrViewFresh=sceneFresh;
+		hdrViewFresh=sceneFresh && hdrDepthFresh;
 		KEPT_VIEW.set(pose);
 		KEPT_PROJ.set(projection);
 	}
 
 	static boolean hdrFrameReady(RenderTarget main) {
-		return hdrViewFresh && sceneFresh && capturedLevel == Minecraft.getInstance().level && capturedFbo == main.frameBufferId
+		return hdrViewFresh && hdrDepthFresh && sceneFresh && hdrLiveDepth==main.getDepthTextureId() && capturedLevel == Minecraft.getInstance().level && capturedFbo == main.frameBufferId
 			&& sceneW == main.width && sceneH == main.height && sceneCopy != 0;
 	}
 	static int hdrSceneDepth() { return sceneCopy; }

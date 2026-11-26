@@ -30,6 +30,7 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (mixinClassName.endsWith(".MixinFarMeshPackHdr")) {
             return Boolean.getBoolean("radar.farmesh.hdrLinearColortex0")
+                    && !System.getProperty("radar.farmesh.hdrPackName","").trim().isEmpty()
                     && resourceHasUtf8("net/irisshaders/iris/pipeline/IrisRenderingPipeline.class", "finalizeLevelRendering");
         }
         if (mixinClassName.contains(".taov.")) {

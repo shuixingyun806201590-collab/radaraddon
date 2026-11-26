@@ -20,7 +20,8 @@ import java.util.Set;
  * alpha, depth, other attachments, or the existing after-pack terrain renderer.
  */
 public final class DhGroundPackHdr {
-    private static final boolean ENABLED = Boolean.getBoolean("radar.farmesh.hdrLinearColortex0")
+    private static final String CERTIFIED_PACK=System.getProperty("radar.farmesh.hdrPackName","").trim();
+    private static final boolean ENABLED = !CERTIFIED_PACK.isEmpty() && Boolean.getBoolean("radar.farmesh.hdrLinearColortex0")
             && !Boolean.getBoolean("radar.farmesh.opt.noPackSkyGrade");
     private static final DhGroundGlState STATE = new DhGroundGlState();
     private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
@@ -28,6 +29,7 @@ public final class DhGroundPackHdr {
     private static int program, vao, fbo, sampler, uScene,uLive,uOpaque,uDh,uDhOpaque,uHasDh,uInv,uParams,uFog,uSun;
     private static final int[] OLD_SAMPLERS=new int[5], DEPTHS=new int[5];
     private static boolean applied, failed;
+    private static Object authorizedPack, lastPipeline;
     private static long frames;
     private static String reason = ENABLED ? "waiting for hook" : "disabled (experimental)";
     private DhGroundPackHdr() {}
@@ -46,7 +48,7 @@ public final class DhGroundPackHdr {
         return ((Number)call(o,name)).intValue();
     }
     public static void beforeComposite(Object pipeline) {
-        if (!ENABLED || applied || failed) return;
+        if (!ENABLED || applied) return;
 
         Minecraft mc = Minecraft.getInstance();
         var level = mc.level;
@@ -60,7 +62,34 @@ public final class DhGroundPackHdr {
         float weight=DhGroundHighAir.skyWeight(height);
         if (weight<=0 || !Double.isFinite(height)) return;
         try {
+            // A certificate for one pack must never silently transfer to
+            // another pack, or a reloaded/modified instance of the same pack.
+            Class<?> iris=Class.forName("net.irisshaders.iris.Iris");
+            Object name=iris.getMethod("getCurrentPackName").invoke(null);
+            Object value=iris.getMethod("getCurrentPack").invoke(null);
+            if(!CERTIFIED_PACK.equals(name) || !(value instanceof java.util.Optional<?> opt) || opt.isEmpty()){
+                reason="pack not explicitly certified"; return;
+            }
+            Object current=opt.get();
+            if(authorizedPack==null) authorizedPack=current;
+            if(authorizedPack!=current){reason="pack reloaded; restart required to recertify";return;}
+            if(lastPipeline!=pipeline){lastPipeline=pipeline;failed=false;}
+            if(failed)return;
             if (!GL.getCapabilities().OpenGL40) { reason="indexed blend unavailable"; return; }
+            if(GL11.glIsEnabled(GL11.GL_STENCIL_TEST)||GL11.glIsEnabled(GL11.GL_COLOR_LOGIC_OP)
+                    ||GL11.glIsEnabled(GL13.GL_SAMPLE_ALPHA_TO_COVERAGE)
+                    ||GL11.glIsEnabled(GL32.GL_SAMPLE_MASK)){
+                reason="unsupported raster state"; return;
+            }
+            // A wireframe or point polygon mode would leave part of the sky
+            // untouched while marking the whole HDR stage successful.
+            try(var stack=org.lwjgl.system.MemoryStack.stackPush()){
+                var polygon=stack.mallocInt(2);
+                GL11.glGetIntegerv(GL11.GL_POLYGON_MODE,polygon);
+                if(polygon.get(0)!=GL11.GL_FILL || polygon.get(1)!=GL11.GL_FILL){
+                    reason="non-fill polygon mode";return;
+                }
+            }
             Object targets=field(pipeline,"renderTargets");
             Object directives=field(pipeline,"packDirectives");
             Object flips=call(pipeline,"getFlippedAfterTranslucent");
@@ -143,7 +172,7 @@ public final class DhGroundPackHdr {
                 STATE.restore(true); // raw GL only; do not rewrite the pack's cached MRT state
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
-            failed=true; reason="fallback: "+ex.getClass().getSimpleName();
+            failed=true; lastPipeline=pipeline; reason="fallback: "+ex.getClass().getSimpleName();
             com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[DhGround] experimental HDR disabled",ex);
         }
     }
@@ -182,7 +211,8 @@ public final class DhGroundPackHdr {
     }
     static void release() {
         deleteObjects();
-        applied=false; failed=false;
+        applied=false; failed=false; lastPipeline=null;
+        // Keep authorizedPack across release: switching packs is not recertification.
         reason=ENABLED?"waiting for hook":"disabled (experimental)";
     }
     private static final String VSH="#version 150\nout vec2 uv; void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.0-1.0,0.0,1.0);}";
