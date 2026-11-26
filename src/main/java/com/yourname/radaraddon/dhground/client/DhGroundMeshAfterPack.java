@@ -48,7 +48,8 @@ public final class DhGroundMeshAfterPack {
 	private static int uFogSky;
 	// Experimental low-frequency correction, not a blur of the final scene.
 	private static int edgeFbo, edgeTex, edgePackTex, edgeW, edgeH, uEdgePass, uEdgeField, uEdgePackField, uEdgeReady;
-	private static boolean edgeBroken;
+	private static long edgeRetryAt;
+	static long edgeRetries;
 	private static int uMeshDepth, uDepthPlanes, uMeshPlanes, uProjScale, uDhOpaque, uHasDhOpaque, uV4Debug, uV4Transport, uV4Geometry, uSceneOpaque, uHasSceneOpaque, uV4Hybrid;
 	private static int uV4Region, uV4Seam, uHorizonPts, uHorizonCount, uRegionalStrength, uV5Reconstruct;
 	private static final boolean V5_RECONSTRUCT = !Boolean.getBoolean("radar.farmesh.v4e.noReconstruct");
@@ -67,13 +68,15 @@ public final class DhGroundMeshAfterPack {
 	private static java.lang.reflect.Field sceneTargetsField;
 	private static Object packDhCompat;
 	private static String packWaterWay = "geometric fallback (not sampled)";
-	private static float meshNear, meshFar;
-	private static int uHighAir;
+	private static float meshNear, meshFar, meshReach;
+	private static int uHighAir, uPlanetCurve, uMeshReach;
 	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog, uEdgeFar, uEdgeReach;
 	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
 	private static boolean primed;
 	static long primes;
-	private static boolean broken, sceneFresh;
+	private static boolean broken, sceneFresh, passActive;
+	private static long fboRetryAt;
+	static long fboRetries;
 	private static final boolean FRAME_GUARD=!Boolean.getBoolean("radar.farmesh.opt.noFrameGuard");
 	private static int capturedFbo=-1;
 	private static Object capturedLevel;
@@ -245,6 +248,7 @@ public final class DhGroundMeshAfterPack {
 
 	// ---- 1. AFTER_WEATHER: the scene's depth kept
 	static void keepDepth() {
+		if (System.nanoTime() < fboRetryAt) { sceneFresh = false; return; }
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
 		if(FRAME_GUARD) {
 			sceneFresh=false;
@@ -259,8 +263,9 @@ public final class DhGroundMeshAfterPack {
 			if (main.width != sceneW || main.height != sceneH) {
 				sceneW = main.width;
 				sceneH = main.height;
-				GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_DEPTH_COMPONENT32F, sceneW, sceneH, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, (FloatBuffer) null);
+				allocate2D(GL30.GL_DEPTH_COMPONENT32F, sceneW, sceneH, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT);
 				nearest();
+				if (!boundSize(sceneW, sceneH)) { sceneW = sceneH = 0; sceneFresh = false; fboRetryAt = System.nanoTime() + 2_000_000_000L; fboRetries++; return; }
 			}
 			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
 			GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, sceneW, sceneH);
@@ -273,6 +278,23 @@ public final class DhGroundMeshAfterPack {
 			GL13.glActiveTexture(active);
 			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
 		}
+	}
+
+	// A null pointer is a PBO offset when PIXEL_UNPACK_BUFFER is bound.
+	// Isolate allocations without changing the pack's upload state.
+	private static void allocate2D(int internal, int width, int height, int format, int type) {
+		int unpack = GL11.glGetInteger(GL30.GL_PIXEL_UNPACK_BUFFER_BINDING);
+		if (unpack != 0) GL30.glBindBuffer(GL30.GL_PIXEL_UNPACK_BUFFER, 0);
+		try {
+			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, internal, width, height, 0, format, type, (ByteBuffer) null);
+		} finally {
+			if (unpack != 0) GL30.glBindBuffer(GL30.GL_PIXEL_UNPACK_BUFFER, unpack);
+		}
+	}
+
+	private static boolean boundSize(int w, int h) {
+		return w > 0 && h > 0 && GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH) == w
+			&& GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT) == h;
 	}
 
 	private static void nearest() {
@@ -292,11 +314,15 @@ public final class DhGroundMeshAfterPack {
 	static boolean begin() {
 		if (broken) return false;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+		if (main.width <= 0 || main.height <= 0 || System.nanoTime() < fboRetryAt) return false;
 		if (!sceneFresh || FRAME_GUARD && (capturedFbo!=main.frameBufferId || capturedLevel!=Minecraft.getInstance().level || sceneW!=main.width || sceneH!=main.height)) {
 			if(FRAME_GUARD) { staleSceneSkips++; sceneFresh=false; }
 			return false;
 		}
 		STATE.save();
+		passActive = true;
+		boolean started = false;
+		try {
 		if (fbo == 0 || main.width != w || main.height != h) {
 			w = main.width;
 			h = main.height;
@@ -307,30 +333,36 @@ public final class DhGroundMeshAfterPack {
 			}
 			GL13.glActiveTexture(GL13.GL_TEXTURE0);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
-			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+			allocate2D(GL11.GL_RGBA8, w, h, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE);
 			nearest();
+			boolean colourSizeOk = boundSize(w, h);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, meshDepthTex);
-			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_DEPTH_COMPONENT32F, w, h, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, (FloatBuffer) null);
+			allocate2D(GL30.GL_DEPTH_COMPONENT32F, w, h, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT);
 			nearest();
 			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
 			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, colourTex, 0);
 			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, meshDepthTex, 0);
+			boolean depthSizeOk = boundSize(w, h);
 			int st = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER);
-			if (st != GL30.GL_FRAMEBUFFER_COMPLETE) {
-				broken = true;
-				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH with a shader pack: our frame buffer is not complete (0x{}); the mesh is not drawn with the pack", Integer.toHexString(st));
-				STATE.restore();
+			if (st != GL30.GL_FRAMEBUFFER_COMPLETE || !colourSizeOk || !depthSizeOk) {
+				// Allocation/resize failures need not disable the pack forever.
+				fboRetryAt = System.nanoTime() + 2_000_000_000L;
+				fboRetries++;
+				w = h = 0; // Force a new allocation even at the same dimensions.
+				if (fboRetries == 1 || fboRetries % 30 == 0)
+					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH pack framebuffer incomplete (0x{}); retry scheduled", Integer.toHexString(st));
 				return false;
 			}
 		}
-		meshNear = meshFar = 0f;
+		meshNear = meshFar = meshReach = 0f;
 		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
 		GL11.glViewport(0, 0, w, h);
 		GL11.glDisable(GL11.GL_SCISSOR_TEST);
 		GL11.glDepthMask(true);
 		GL11.glColorMask(true, true, true, true);
 		GL11.glClearColor(0, 0, 0, 0);
+		GL11.glClearDepth(1.0);
 		GL11.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
 		// (the mesh drawn with the usual depth test, all colours written (through RenderSystem, so its cache agrees: Iris's write
 		// lock puts back what is cached at apply()), and none of what another renderer may leave on that would drop its
@@ -339,8 +371,11 @@ public final class DhGroundMeshAfterPack {
 		com.mojang.blaze3d.systems.RenderSystem.colorMask(true, true, true, true);
 		for (int c = 0; c < 8; c++) if ((STATE.clipBits & 1 << c) != 0) GL11.glDisable(GL30.GL_CLIP_DISTANCE0 + c);
 		if (STATE.rasterDiscard) GL11.glDisable(GL30.GL_RASTERIZER_DISCARD);
-		queryBegin();
+		started = true;
 		return true;
+		} finally {
+			if (!started) finishPass();
+		}
 	}
 
 	// ---- 3. the mesh put into the main target's sky pixels
@@ -355,6 +390,14 @@ public final class DhGroundMeshAfterPack {
 	 * our depth (DhGroundComposite.prime, far_cover.glsl): the tiles then kept only where nearer, as without a pack, and the
 	 * full-screen pass no longer limited to the sky's pixels. Our frame buffer stays bound; false: not primed (the old way).
 	 */
+	// Use the intended planes, not the rounded float matrix inversion.
+	// The mesh reach remains independent of clipping-plane safety padding.
+	static void meshProjection(float near, float far, float reach) {
+		meshNear = near;
+		meshFar = far;
+		meshReach = reach;
+	}
+
 	static boolean prime(float meshNear, float meshFar, Matrix4f view, boolean dhReady, float dhNear, float dhFar) {
 		if (broken || !sceneFresh || sceneCopy == 0 || !DhGroundComposite.primeReady()) return false;
 		int dh = dhDepth();
@@ -387,7 +430,7 @@ public final class DhGroundMeshAfterPack {
 	 * changes, synchronous readback, or wait for GPU completion.
 	 */
 	private static boolean edgeField(RenderTarget main) {
-		if (edgeBroken || main.width <= 0 || main.height <= 0) return false;
+		if (System.nanoTime() < edgeRetryAt || main.width <= 0 || main.height <= 0) return false;
 		int ew = Math.max(1, (main.width + 3) / 4), eh = Math.max(1, (main.height + 3) / 4);
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + 5);
 		if (edgeFbo == 0) {
@@ -396,10 +439,12 @@ public final class DhGroundMeshAfterPack {
 			edgePackTex = GL11.glGenTextures();
 		}
 		if (ew != edgeW || eh != edgeH) {
+			boolean sizesOk = true;
 			for (int side = 0; side < 2; side++) {
 				GL11.glBindTexture(GL11.GL_TEXTURE_2D, side == 0 ? edgeTex : edgePackTex);
-				GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, ew, eh, 0, GL11.GL_RGBA, GL11.GL_FLOAT, (FloatBuffer) null);
+				allocate2D(GL30.GL_RGBA16F, ew, eh, GL11.GL_RGBA, GL11.GL_FLOAT);
 				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+				sizesOk &= boundSize(ew, eh);
 				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
 				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL13.GL_CLAMP_TO_EDGE);
 				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL13.GL_CLAMP_TO_EDGE);
@@ -408,11 +453,14 @@ public final class DhGroundMeshAfterPack {
 			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, edgeTex, 0);
 			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT1, GL11.GL_TEXTURE_2D, edgePackTex, 0);
 			GL20.glDrawBuffers(new int[]{GL30.GL_COLOR_ATTACHMENT0, GL30.GL_COLOR_ATTACHMENT1});
-			if (GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
-				edgeBroken = true;
+			if (!sizesOk || GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
+				edgeRetryAt = System.nanoTime() + 2_000_000_000L;
+				edgeRetries++;
+				edgeW = edgeH = 0;
 				GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
 				GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
-				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH V3 edge MRT unavailable; using unfiltered composite");
+				if (edgeRetries == 1 || edgeRetries % 30 == 0)
+					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH V3 edge MRT unavailable; using unfiltered composite and retrying");
 				return false;
 			}
 			edgeW = ew;
@@ -436,7 +484,7 @@ public final class DhGroundMeshAfterPack {
 		return true;
 	}
 
-	static void end(Matrix4f view, Matrix4f proj, double dip, float[] sky) {
+	static void end(Matrix4f view, Matrix4f proj, double dip, float[] sky, double curve, double curveFrom) {
 		frames++;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
 		int dh = 0, dhCompare = GL11.GL_NONE, oldEdgeBinding = -1, oldPackEdgeBinding = -1, oldDepthBinding = -1;
@@ -503,6 +551,7 @@ public final class DhGroundMeshAfterPack {
 			// dhDepth() resolved the projection of the actual sampled pack texture.
 			GL20.glUniform4f(uDepthPlanes, mn, mf, packDhNear, packDhFar);
 			GL20.glUniform2f(uMeshPlanes, meshNear, meshFar);
+			GL20.glUniform1f(uMeshReach,meshReach);
 			GL20.glUniform2f(uProjScale, KEPT_PROJ.m00(), KEPT_PROJ.m11());
 			GL20.glUniform1i(uEdgePass, 0);
 			GL20.glUniform1i(uEdgeReady, 0);
@@ -559,7 +608,8 @@ public final class DhGroundMeshAfterPack {
 			}
 			// Physical altitude must not depend on the optional weather-tone path.
 			// Do not substitute a sampled fog colour on a frame without a completed sample.
-			GL20.glUniform4f(uHighAir, fogThisFrame ? highAir : 0f, highAir > 0f ? highHeight : 0f, highSky, daylight);
+			GL20.glUniform4f(uHighAir, fogThisFrame ? highAir : 0f, highAir > 0f || highSky > 0f ? highHeight : 0f, highSky, daylight);
+			GL20.glUniform2f(uPlanetCurve, (float)curve, (float)curveFrom);
 			GL20.glUniform4f(uPackFog, hazeDensity, hazeExp, hazeHeight, mode == 2 ? hazeMost : 0f);
 			GL20.glUniform1f(uRegionalStrength, mode == 2 && fogFresh ? regionalStrength : 0f);
 			GL20.glUniform4f(uTint, (float) DhGroundConfig.meshShaderBrightness() * toneB, (float) DhGroundConfig.meshShaderSaturation() * toneS, (float) DhGroundConfig.meshShaderContrast(), (float) DhGroundConfig.meshShaderWarmth());
@@ -661,7 +711,22 @@ public final class DhGroundMeshAfterPack {
 			}
 			sceneFresh = false;
 			primed = false;
+			finishPass();
+		}
+	}
+
+	// Called on exceptional exits before end(), too. Never leave the private FBO bound.
+	static void abort() { if (passActive) finishPass(); }
+	private static void finishPass() {
+		if (!passActive) return;
+		passActive = false;
+		try {
+			if (querying) { querying = false; GL15.glEndQuery(GL15.GL_SAMPLES_PASSED); }
+		} finally {
+			sceneFresh = false;
+			primed = false;
 			STATE.restore();
+			STATE.syncCaches();
 		}
 	}
 
@@ -687,12 +752,15 @@ public final class DhGroundMeshAfterPack {
 
 	/** The pack turned off, or meshWithShaders: our frame buffer, textures and program let go (made again when next wanted). */
 	static void release() {
+		abort();
+		broken = false;
+		fboRetryAt = 0;
 		if (fbo == 0 && sceneCopy == 0 && program == 0 && picCopy == 0 && query == 0 && edgeFbo == 0) return;
 		if (edgeFbo != 0) GL30.glDeleteFramebuffers(edgeFbo);
 		if (edgeTex != 0) GL11.glDeleteTextures(edgeTex);
 		if (edgePackTex != 0) GL11.glDeleteTextures(edgePackTex);
 		edgeFbo = edgeTex = edgePackTex = edgeW = edgeH = 0;
-		edgeBroken = false;
+		edgeRetryAt = 0;
 		if (fbo != 0) GL30.glDeleteFramebuffers(fbo);
 		if (colourTex != 0) GL11.glDeleteTextures(colourTex);
 		if (meshDepthTex != 0) GL11.glDeleteTextures(meshDepthTex);
@@ -728,9 +796,10 @@ public final class DhGroundMeshAfterPack {
 	 * frames' (smooth in time, no read-back); the shader set to FarMode 1 with the sun's way (view space) and colour, and the
 	 * sky's texture on Sampler2. Our frame buffer bound again after.
 	 */
-	static void light(net.minecraft.client.renderer.ShaderInstance sh, Matrix4f view, Matrix4f proj, double dip, net.minecraft.client.multiplayer.ClientLevel l, float partial, float[] fallback) {
+	static boolean light(net.minecraft.client.renderer.ShaderInstance sh, Matrix4f view, Matrix4f proj, double dip, net.minecraft.client.multiplayer.ClientLevel l, float partial, float[] fallback) {
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-		copyPicture(main);
+		if (!DhGroundMeshSky.validProjection(view, proj) || !Double.isFinite(dip)) return false;
+		if (!copyPicture(main)) { fboRetryAt = System.nanoTime() + 2_000_000_000L; fboRetries++; return false; }
 		int n = horizonPoints(view, proj, dip);
 		horizonCount = n;
 		if (fogReady()) {
@@ -738,6 +807,7 @@ public final class DhGroundMeshAfterPack {
 			GL11.glViewport(0, 0, 1, 1);
 			GL11.glDisable(GL11.GL_DEPTH_TEST);
 			GL11.glEnable(GL11.GL_BLEND);
+			GL20.glBlendEquationSeparate(GL14.GL_FUNC_ADD, GL14.GL_FUNC_ADD);
 			org.lwjgl.opengl.GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
 			GL20.glUseProgram(fogProgram);
 			GL30.glBindVertexArray(vao);
@@ -776,6 +846,8 @@ public final class DhGroundMeshAfterPack {
 		sh.safeGetUniform("AmbientFloor").set(f, f * 0.95f, f * 0.88f);
 		com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(2, fogTex != 0 ? fogTex : 0);
 		lightWay = String.format(Locale.ROOT, "sun up %.2f, day %.2f, warm %.2f, sky from %d of 8 places", up, day, warm, n);
+		if (fogThisFrame) queryBegin(); // exclude the 1x1 sky sampling pass
+		return fogThisFrame;
 	}
 
 	private static float smooth(float a, float b, float x) {
@@ -850,16 +922,27 @@ public final class DhGroundMeshAfterPack {
 			uFogCount = GL20.glGetUniformLocation(p, "Count");
 			uFogFallback = GL20.glGetUniformLocation(p, "Fallback");
 			uFogKeep = GL20.glGetUniformLocation(p, "Keep");
+			fogProgram = p; // owned now, released on target allocation failure
 			fogTex = GL11.glGenTextures();
 			GL13.glActiveTexture(GL13.GL_TEXTURE3);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, fogTex);
-			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, 1, 1, 0, GL11.GL_RGBA, GL11.GL_FLOAT, (FloatBuffer) null);
+			allocate2D(GL30.GL_RGBA16F, 1, 1, GL11.GL_RGBA, GL11.GL_FLOAT);
 			nearest();
 			fogFbo = GL30.glGenFramebuffers();
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fogFbo);
 			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, fogTex, 0);
+			boolean complete = boundSize(1, 1) && GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE;
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
-			fogProgram = p;
+			if (!complete) {
+				GL30.glDeleteFramebuffers(fogFbo);
+				GL11.glDeleteTextures(fogTex);
+				GL20.glDeleteProgram(fogProgram);
+				fogFbo = fogTex = fogProgram = 0;
+				fogFresh = false;
+				fboRetryAt = System.nanoTime() + 2_000_000_000L;
+				fboRetries++;
+				return false;
+			}
 			fogFresh = false;
 			return true;
 		} catch (Throwable t) {
@@ -1069,18 +1152,20 @@ public final class DhGroundMeshAfterPack {
 	}
 
 
-	private static void copyPicture(RenderTarget main) {
+	private static boolean copyPicture(RenderTarget main) {
 		GL13.glActiveTexture(GL13.GL_TEXTURE3);
 		if (picCopy == 0) picCopy = GL11.glGenTextures();
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, picCopy);
 		if (main.width != picW || main.height != picH) {
 			picW = main.width;
 			picH = main.height;
-			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, picW, picH, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+			allocate2D(GL11.GL_RGBA8, picW, picH, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE);
 			nearest();
+			if (!boundSize(picW, picH)) { picW = picH = 0; return false; }
 		}
 		GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
 		GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, picW, picH);
+		return true;
 	}
 
 	private static void set(int cap, boolean on) {
@@ -1107,6 +1192,8 @@ public final class DhGroundMeshAfterPack {
 			uniform int EdgePass; uniform int EdgeReady;
 			// x terrain transition, y altitude, z sky transition, w dry daylight.
 			uniform vec4 HighAir;
+			uniform vec2 PlanetCurve;
+			uniform float MeshReach;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 			bool inside(vec2 p) { return all(greaterThanEqual(p, vec2(0.0))) && all(lessThanEqual(p, vec2(1.0))); }
 			bool dhAt(vec2 p) { return HasDh == 1 && texture(Dh, p).r < 0.99999; }
@@ -1128,7 +1215,9 @@ public final class DhGroundMeshAfterPack {
 			}
 			float elevation(vec2 p) {
 			    vec4 q = Inv * vec4(p * 2.0 - 1.0, 1.0, 1.0);
-			    return asin(clamp(normalize(q.xyz / q.w).y, -1.0, 1.0));
+			    float len2 = dot(q.xyz, q.xyz);
+			    if (!(len2 > 1e-12)) return 0.0;
+			    return asin(clamp(q.y * inversesqrt(len2) * (q.w < 0.0 ? -1.0 : 1.0), -1.0, 1.0));
 			}
 			// Perspective depth in block units. Return 0 when the projection is not known.
 			float axialDepth(float d, vec2 planes) {
@@ -1861,6 +1950,88 @@ public final class DhGroundMeshAfterPack {
 			    if (V4Debug == 12) return kind == 2 ? vec3(packWriteConfidence(p)) : vec3(0.06);
 			    return min(abs(delta) * 4.0, vec3(1.0));
 			}
+			// Match the no-pack curved optical column; BSL owns the solar layer.
+			float airColumn(float h, float dip, float elev) {
+			    const float H = 8000.0;
+			    float cd = cos(clamp(dip, 0.0, 1.4));
+			    float R = clamp(h * cd / max(1.0 - cd, 0.000001), 100000.0, 6371000.0);
+			    float y = sin(clamp(max(elev, -dip), -1.5707963, 1.5707963));
+			    float curvature = sqrt(H / R);
+			    float local = exp(-h / H) / (abs(y) + curvature);
+			    float tangent = sqrt(max(0.0, 1.0 - y*y));
+			    // Stable form of (R+h)*sqrt(1-y*y)-R, avoiding large subtraction.
+			    float low = max(0.0, h - (R+h)*y*y / (1.0+tangent));
+			    float chord = max(-y, 0.0) / curvature;
+			    float inward = 2.0 * exp(-low/H) * (1.0-exp(-chord)) / curvature;
+			    return local + inward;
+			}
+			// Analytic, unclassified far surface behind the real terrain. Intersect
+			// the same shifted parabola as far_mesh.vsh; no world generation or fake
+			// biome/coastline data. The normalized root avoids large squared distances.
+			float outerSurfaceWeight(float h, float dip, float elev, float curve, float start) {
+			    if (curve <= 0.0 || h <= 8000.0 || elev >= -dip) return 0.0;
+			    float slope = -sin(elev) / max(cos(elev), 0.0001);
+			    if (slope <= 0.0) return 0.0;
+			    float invR = 2.0 * curve;
+			    float local = h * invR;
+			    float offset = max(start, 0.0) * invR;
+			    float incidence;
+			    if (local <= slope * offset) {
+			        incidence = slope / sqrt(1.0 + slope*slope);
+			    } else {
+			        float c = 2.0 * (local - slope * offset);
+			        float disc = slope*slope - c;
+			        if (disc < 0.0) return 0.0;
+			        float root = sqrt(max(0.0, disc));
+			        float hit = c / max(slope + root, 1e-8);
+			        incidence = root / (sqrt(1.0+slope*slope)*sqrt(1.0+hit*hit));
+			    }
+			    return smoothstep(8000.0, 18000.0, h)
+			        * smoothstep(0.0, 0.028, -elev-dip)
+			        * smoothstep(0.0, 0.22, incidence);
+			}
+			vec3 outerSurfaceColour(vec3 base, vec3 fog, float h, float dip, float elev, float curve, float start) {
+			    float w = outerSurfaceWeight(h, dip, elev, curve, start);
+			    // Deliberately low-information, weather-relative neutral blue-grey.
+			    // Actual land/water is only supplied by the real mesh and DH.
+			    return mix(base, fog * vec3(0.52, 0.63, 0.72), w);
+			}
+			bool clearPackSky(vec2 p) {
+			    ivec2 ss = textureSize(Scene, 0);
+			    ivec2 at = clamp(ivec2(p * vec2(ss)), ivec2(0), ss - ivec2(1));
+			    if (!(texelFetch(Scene, at, 0).r >= 0.999999) || dhAt(p)) return false;
+			    return HasSceneOpaque == 0 || texture(SceneOpaque, p).r >= 0.99999;
+			}
+			vec3 highSkyGrade(vec2 p, vec3 pic, float elev) {
+			    if (Clouds != 2 || HighAir.z <= 0.0 || HighAir.w <= 0.0 || !clearPackSky(p)) return pic;
+			    float day = smoothstep(0.18, 0.60, lum(Sky));
+			    float blue = smoothstep(0.035, 0.17, pic.b - pic.r);
+			    // Protect white and near-white pack bloom and clouds. Never add a sun.
+			    blue *= 1.0 - smoothstep(0.70, 0.94, min(pic.r, min(pic.g, pic.b)));
+			    float thin = 1.0 - exp(-max(HighAir.y - 6000.0, 0.0) / 9000.0);
+			    float rise = exp(-0.14 * airColumn(HighAir.y, Dip, elev));
+			    float w = HighAir.z * HighAir.w * day * blue;
+			    float below = 1.0 - smoothstep(-0.055, 0.015, elev + Dip);
+			    vec3 terminalAir = clamp(applyMeshTone(fogFreshForHighAir()), 0.0, 1.0);
+			    vec3 grade = mix(vec3(0.73, 0.82, 0.92), vec3(0.035, 0.065, 0.15), thin);
+			    vec3 graded = mix(pic * mix(vec3(1.0), grade, rise), terminalAir, below * 0.70);
+			    vec3 skyGrade = mix(pic, graded, w);
+			    float surface = outerSurfaceWeight(HighAir.y, Dip, elev, PlanetCurve.x, PlanetCurve.y);
+			    // Only depth-clear rays, and protect bright pack-owned clouds/bloom.
+			    float protect = 1.0 - smoothstep(0.58, 0.88, min(pic.r, min(pic.g, pic.b)));
+			    return mix(skyGrade, terminalAir * vec3(0.52, 0.63, 0.72), surface * HighAir.z * HighAir.w * protect);
+			}
+			// Keep material tags in Mesh.a untouched. Coverage is a separate, final
+			// compositor weight; use the measured mesh depth, not a colour heuristic.
+			float highCoverage(vec2 p, float elev) {
+			    if (Clouds != 2 || HighAir.x <= 0.0 || MeshPlanes.y <= 0.0 || !clearPackSky(p)) return 1.0;
+			    float z = terrainDepth(p, 1);
+			    if (z <= 0.0) return 1.0;
+			    float reach = MeshReach > 0.0 ? MeshReach : MeshPlanes.y / 1.5;
+			    float horizontal = z * rayLength(p) * max(0.0, cos(elev));
+			    float edge = smoothstep(0.78, 0.96, horizontal / max(1.0, reach));
+			    return 1.0 - HighAir.x * edge;
+			}
 			void main() {
 			    if (EdgePass != 0) {
 			        buildEdge(uv);
@@ -1873,32 +2044,10 @@ public final class DhGroundMeshAfterPack {
 			    int kind = owner(uv);
 			    if (kind == 0) {
 			        if (Clouds != 2 || HighAir.z <= 0.0 || HighAir.w <= 0.0) discard;
-			        // Nearest depth texels: a filtered far/sky edge must not
-			        // become permission to repaint actual terrain.
-			        ivec2 ss = textureSize(Scene, 0);
-			        ivec2 at = clamp(ivec2(uv * vec2(ss)), ivec2(0), ss - ivec2(1));
-			        if (!(texelFetch(Scene, at, 0).r >= 0.999999) || dhAt(uv)) discard;
-			        if (HasSceneOpaque != 0 && texture(SceneOpaque, uv).r < 0.99999) discard;
 			        vec3 pic = texture(Pic, uv).rgb;
-			        float elev = elevation(uv);
-			        float day = smoothstep(0.18, 0.60, lum(Sky));
-			        float blue = smoothstep(0.035, 0.17, pic.b - pic.r);
-			        // Keep bright cloud cores and the solar disc out of the
-			        // grade. This is still a heuristic, not a pack material ID.
-			        blue *= 1.0 - smoothstep(0.80, 0.98, min(pic.r, min(pic.g, pic.b)));
-			        float thin = smoothstep(8000.0, 50000.0, HighAir.y);
-			        float above = max(elev+Dip,0.0);
-			        float width = mix(0.34, 0.065, thin);
-			        float rise = 1.0 - exp(-above*above/(width*width));
-			        float w = HighAir.z * HighAir.w * day * blue;
-			        float below = 1.0 - smoothstep(-0.055, 0.015, elev + Dip);
-			        // Blend the depth-clear lower sky toward the same terminal air
-			        // colour as the mesh, rather than exposing a separate shell.
-			        vec3 terminalAir = clamp(applyMeshTone(fogFreshForHighAir()), 0.0, 1.0);
-			        vec3 grade = mix(vec3(0.73, 0.82, 0.92), vec3(0.055, 0.10, 0.23), thin);
-			        vec3 graded = mix(pic * mix(vec3(1.0), grade, rise), terminalAir, below * 0.70);
-			        if (w * max(rise,below) <= 0.001) discard;
-			        o = vec4(mix(pic,graded,w), 1.0);
+			        vec3 graded = highSkyGrade(uv, pic, elevation(uv));
+			        if (all(equal(graded, pic))) discard;
+			        o = vec4(graded, 1.0);
 			        return;
 			    }
 			    if (kind == 2) {
@@ -1923,6 +2072,11 @@ public final class DhGroundMeshAfterPack {
 			        if (V5Reconstruct != 0) c = reconstructWater(uv, c, 1, sd, blend);
 			        else c = harmonizeWater(uv, c, 1);
 			    }
+			    float coverageFade = highCoverage(uv, elev);
+			    if (coverageFade < 1.0) {
+			        vec3 background = highSkyGrade(uv, texture(Pic, uv).rgb, elev);
+			        c = mix(background, c, coverageFade);
+			    }
 			    o = vec4(c, 1.0);
 			}
 			""";
@@ -1943,6 +2097,8 @@ public final class DhGroundMeshAfterPack {
 			if (GL20.glGetProgrami(p, GL20.GL_LINK_STATUS) == 0) throw new IllegalStateException("link: " + GL20.glGetProgramInfoLog(p));
 			uMesh = GL20.glGetUniformLocation(p, "Mesh");
 			uHighAir = GL20.glGetUniformLocation(p, "HighAir");
+			uPlanetCurve = GL20.glGetUniformLocation(p, "PlanetCurve");
+			uMeshReach = GL20.glGetUniformLocation(p, "MeshReach");
 		uFogSky = GL20.glGetUniformLocation(p, "FogSky");
 			uScene = GL20.glGetUniformLocation(p, "Scene");
 			uDh = GL20.glGetUniformLocation(p, "Dh");
@@ -2003,6 +2159,6 @@ public final class DhGroundMeshAfterPack {
 	/** For /radar_farmesh status. */
 	static String status() {
 		return String.format(Locale.ROOT, "; with the shader pack: after its composite (clouds %s, depth %s, %s, light: %s), %d frames, %d depth copies, %d shadow-pass skips, %d releases%s%s",
-				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar +  "], V4e.1 mesh-water tag / " + packWaterWay + " / scene " + sceneWaterWay + " / hybrid " + V4_HYBRID + " / atmosphere " + (V4_TRANSPORT ? "on" : "off") + " / regional " + V4_REGION + " / seam guard " + V4_SEAM + " / full-res seam " + V5_RECONSTRUCT + " / geometry AB " + V4_GEOMETRY + " / debug " + V4_DEBUG, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", broken ? ", BROKEN (see the log)" : "");
+				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar +  "], V4e.1 mesh-water tag / " + packWaterWay + " / scene " + sceneWaterWay + " / hybrid " + V4_HYBRID + " / atmosphere " + (V4_TRANSPORT ? "on" : "off") + " / regional " + V4_REGION + " / seam guard " + V4_SEAM + " / full-res seam " + V5_RECONSTRUCT + " / geometry AB " + V4_GEOMETRY + " / debug " + V4_DEBUG, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", (broken ? ", BROKEN (see the log)" : "") + ", target retries " + fboRetries + ", edge retries " + edgeRetries);
 	}
 }

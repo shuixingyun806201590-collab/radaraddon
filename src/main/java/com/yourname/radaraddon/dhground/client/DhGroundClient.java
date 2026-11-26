@@ -93,7 +93,7 @@ public final class DhGroundClient {
 	private static final java.util.concurrent.atomic.AtomicLong notTakenAway = new java.util.concurrent.atomic.AtomicLong(), goneWithWorld = new java.util.concurrent.atomic.AtomicLong();
 	/** Distant Horizons' handle of the world that was dropped last: for boxes that were being made at that moment. */
 	private static volatile Object droppedLevel;
-	private static boolean saidOn;
+	private static boolean saidOn, planetRadiusChecked;
 	/** How much of what Distant Horizons was lately asked about it had terrain for (0 to 1, the last twenty or so answers; status and log only since DH-B2-P0). */
 	private static double known;
 	/** When nothing is asked (no answers for ten seconds, or answers without ground). */
@@ -115,6 +115,7 @@ public final class DhGroundClient {
 	public static void onClientTick(TickEvent.ClientTickEvent e) {
 		if (e.phase != TickEvent.Phase.END) return;
 		Minecraft mc = Minecraft.getInstance();
+		if (!planetRadiusChecked && mc.player != null) planetRadiusChecked = DhGroundConfig.migratePlanetRadius();
 		DhGroundMesh.fallBack();
 		// (FM2-0 bench 11-24: the self-check runs its course mesh on or off (case A: DH only); it was only ticked with the mesh on, so
 		// with it off it never ended and never wrote its file)

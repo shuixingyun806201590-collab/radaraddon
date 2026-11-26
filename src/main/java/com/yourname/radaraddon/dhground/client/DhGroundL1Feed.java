@@ -26,20 +26,27 @@ public final class DhGroundL1Feed {
 	static final int PASS_COLUMNS = 1024, KEPT_MOST = 600_000, REACH_MOST = 4608;
 	/** Tiers read (cells of 8 to 256 blocks: out to about what Distant Horizons holds). */
 	static final int TOP_TIER = 5;
-	private static volatile boolean busy;
+	private static volatile boolean busy, paused;
+	private static volatile int epoch;
+	private static final Object PUBLISH_GATE = new Object();
+	private static volatile long readRetryAt;
+	static volatile long slowReads, readMostNs, abandoned;
+	static volatile long pressureSkips;
 	private static long lastPass;
 	private static java.util.concurrent.ExecutorService worker;
 	/** Worker thread only: a column (x, z packed) to when it was last read (found: the time; not found: minus the time). */
 	private static final HashMap<Long, Long> SEEN = new HashMap<>();
-	private static volatile int seenWorld;
+	private static int seenWorld, seenEpoch = -1;
 	static volatile long read, found, offered, refused, passes, passNanos, passMost;
 	private static boolean said;
 
 	/** Client tick (meshTruthHeights and meshDhData on, the mesh drawn): a pass started when none is running. */
-	static void tick(String dimension, int world, double camX, double camZ, int loadedBlocks) {
+	static void tick(String dimension, int world, double camX, double camZ, int loadedBlocks, boolean pressure) {
+		paused = pressure;
+		if (pressure) { pressureSkips++; return; }
 		if (busy || !DhGroundDhTerrain.available() || DhGroundMeshTruth.backlog() > HOLD_AT) return;
 		long now = System.nanoTime();
-		if (now - lastPass < EVERY_NS) return;
+		if (now - lastPass < EVERY_NS || now < readRetryAt) return;
 		lastPass = now;
 		busy = true;
 		if (worker == null) worker = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
@@ -49,10 +56,11 @@ public final class DhGroundL1Feed {
 			return th;
 		});
 		int cx = (int) Math.floor(camX), cz = (int) Math.floor(camZ), cells = DhGroundConfig.meshCells();
+		int ticket = epoch;
 		worker.execute(() -> {
 			long t0 = System.nanoTime();
 			try {
-				pass(dimension, world, cx, cz, loadedBlocks, cells, t0);
+				pass(dimension, world, cx, cz, loadedBlocks, cells, t0, ticket);
 			} catch (Throwable e) {
 				if (!said) {
 					said = true;
@@ -68,10 +76,12 @@ public final class DhGroundL1Feed {
 		});
 	}
 
-	private static void pass(String dimension, int world, int cx, int cz, int loadedBlocks, int cells, long t0) {
-		if (world != seenWorld || SEEN.size() > KEPT_MOST) {
+	private static void pass(String dimension, int world, int cx, int cz, int loadedBlocks, int cells, long t0, int ticket) {
+		if (paused || ticket != epoch) return;
+		if (ticket != seenEpoch || world != seenWorld || SEEN.size() > KEPT_MOST) {
 			SEEN.clear();
 			seenWorld = world;
+			seenEpoch = ticket;
 		}
 		Object level = DhGroundDhTerrain.level(dimension);
 		if (level == null) return;
@@ -89,6 +99,7 @@ public final class DhGroundL1Feed {
 					for (int i = -d; i <= d; i++) {
 						boolean edge = i == -d || i == d;
 						for (int j = -d; j <= d; j += edge || d == 0 ? 1 : 2 * d) {
+							if (paused || ticket != epoch || System.nanoTime() - t0 > PASS_NS) return;
 							int x = bx + i * half, z = bz + j * half;
 							if ((Math.floorMod(x, cell) == 0) != (Math.floorMod(z, cell) == 0)) continue;
 							// (inside the loaded chunks the server's true columns come: L0, better than these)
@@ -96,13 +107,21 @@ public final class DhGroundL1Feed {
 							long key = (long) x << 32 | z & 0xFFFFFFFFL, now = System.nanoTime();
 							Long seen = SEEN.get(key);
 							if (seen != null && (seen > 0 ? now - seen < AGAIN_NS : now + seen < MISSED_NS)) continue;
+							long readAt = System.nanoTime();
 							int[] s = DhGroundDhTerrain.surface(level, x, z, cache);
+							long readNs = System.nanoTime() - readAt;
+							readMostNs = Math.max(readMostNs, readNs);
+							if (readNs >= 25_000_000L) {
+								slowReads++;
+								readRetryAt = System.nanoTime() + Math.min(3_000_000_000L, Math.max(250_000_000L, 8 * readNs));
+							}
 							read++;
 							did++;
+							if (paused || ticket != epoch) { abandoned++; return; }
 							if (s == null) SEEN.put(key, -now);
 							else {
 								found++;
-								if (!DhGroundMeshTruth.offer(world, DhGroundL1.column(x, z, s))) {
+								if (!publish(ticket, world, x, z, s)) {
 									// (the mesh has enough waiting: the rest the next pass)
 									refused++;
 									return;
@@ -110,7 +129,7 @@ public final class DhGroundL1Feed {
 								offered++;
 								SEEN.put(key, now);
 							}
-							if (did >= PASS_COLUMNS || System.nanoTime() - t0 > PASS_NS || DhGroundMeshTruth.backlog() > HOLD_AT) return;
+							if (readNs >= 25_000_000L || did >= PASS_COLUMNS || System.nanoTime() - t0 > PASS_NS || DhGroundMeshTruth.backlog() > HOLD_AT) return;
 						}
 					}
 				}
@@ -120,14 +139,30 @@ public final class DhGroundL1Feed {
 		}
 	}
 
-	/** The world left or the mesh let go: a pass running ends by itself; what was seen is dropped at the next. */
+	// Only a nonblocking queue offer is under this gate. Never acquire it
+	// across a DH read, so world exit and render thread cannot wait on disk.
+	private static boolean publish(int ticket, int world, int x, int z, int[] surface) {
+		var column = DhGroundL1.column(x, z, surface);
+		synchronized (PUBLISH_GATE) {
+			if (paused || ticket != epoch) { abandoned++; return false; }
+			return DhGroundMeshTruth.offer(world, column);
+		}
+	}
+
+	static void suspend() { paused = true; }
+
+	/** Invalidate publication BEFORE the caller clears the truth queue. */
 	static void forget() {
-		seenWorld = 0;
+		synchronized (PUBLISH_GATE) {
+			epoch++;
+			paused = true;
+		}
 		lastPass = 0;
+		readRetryAt = 0;
 	}
 
 	static String status() {
-		return String.format(java.util.Locale.ROOT, "Distant Horizons' data (L1): %s; columns read %d, found %d, offered %d, passes %d (%.0f ms each, %.0f ms at most), stopped full %d, read errors %d",
-			!DhGroundConfig.meshDhData() ? "off (meshDhData)" : DhGroundDhTerrain.available() ? "on" : "not there", read, found, offered, passes, passes == 0 ? 0 : passNanos / 1e6 / passes, passMost / 1e6, refused, DhGroundDhTerrain.surfaceErrors);
+		return String.format(java.util.Locale.ROOT, "Distant Horizons' data (L1): %s; columns read %d, found %d, offered %d, passes %d (%.0f ms each, %.0f ms at most), stopped/refused %d, read errors %d, pressure skips %d, slow reads %d, max read %.1f ms, abandoned %d",
+			!DhGroundConfig.meshDhData() ? "off (meshDhData)" : DhGroundDhTerrain.available() ? "on" : "not there", read, found, offered, passes, passes == 0 ? 0 : passNanos / 1e6 / passes, passMost / 1e6, refused, DhGroundDhTerrain.surfaceErrors, pressureSkips, slowReads, readMostNs / 1e6, abandoned);
 	}
 }

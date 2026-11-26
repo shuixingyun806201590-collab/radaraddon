@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""FarMesh High Air V2 numeric/source contract checks; not a GL/game test."""
+import math
+import pathlib
+import re
+import json
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+CLIENT = ROOT / "src/main/java/com/yourname/radaraddon/dhground/client"
+SHADERS = ROOT / "src/main/resources/assets/radaraddon/shaders/core"
+
+def text(path):
+    return path.read_text(encoding="utf-8")
+
+def tangent(h, r, start):
+    t = math.hypot(start, math.sqrt(2*h*r))
+    beyond = 2*h*r/(t+start)
+    return t, math.atan2(h+beyond*beyond/(2*r), t)
+
+def column(h, dip, elev):
+    H = 8000.0
+    cd = math.cos(min(1.4, max(0, dip)))
+    r = min(6371000, max(100000, h*cd/max(1-cd, 1e-6)))
+    y = math.sin(max(elev, -dip))
+    k = math.sqrt(H/r)
+    local = math.exp(-h/H)/(abs(y)+k)
+    low = max(0, h-(r+h)*y*y/(1+math.sqrt(max(0, 1-y*y))))
+    return local+2*math.exp(-low/H)*(1-math.exp(-max(-y, 0)/k))/k
+
+class HighAirV2(unittest.TestCase):
+    def test_optical_column_and_tangent(self):
+        previous = math.inf
+        for h in (8000, 20000, 35000, 50000, 80000):
+            for start in (0, 10000, 64000):
+                with self.subTest(h=h, start=start):
+                    t, d = tangent(h, 6371000, start)
+                    self.assertAlmostEqual(t*t/(start*start+2*h*6371000), 1)
+                    a, b, c = (column(h, d, e) for e in (-d, 0, math.pi/2))
+                    self.assertTrue(all(math.isfinite(v) for v in (a,b,c)))
+                    self.assertGreaterEqual(a,b)
+                    self.assertGreaterEqual(b,c)
+            self.assertLess(c, previous)
+            previous = c
+
+    def test_twilight_opacity(self):
+        for day in (0, 0.1, 0.5, 1):
+            prev = 1
+            for i in range(201):
+                angle = -0.1 + i * 0.001
+                x = max(0, min(1, (angle + 0.035) / 0.06))
+                a = day + (1-day)*(1-x*x*(3-2*x))
+                self.assertGreaterEqual(a, 0)
+                self.assertLessEqual(a, 1+1e-12)
+                self.assertLessEqual(a, prev+1e-12)
+                prev = a
+
+    def test_stratosphere_palette(self):
+        def smooth(a, b, x):
+            u = max(0, min(1, (x-a)/(b-a)))
+            return u*u*(3-2*u)
+        def palette(h, dip, elev):
+            fog = (0.66, 0.79, 0.96)
+            density = math.exp(-max(h-6000, 0)/6500)
+            space = smooth(35000, 80000, h)
+            scatter = 1-math.exp(-0.14*column(h, dip, elev))
+            width = 0.035+(0.007-0.035)*smooth(8000,50000,h)
+            join = smooth(-width,0,elev+dip)
+            result = []
+            for v, base, tint, mul in zip(fog,(0.006,0.012,0.028),(0.13,0.30,0.58),(0.76,0.94,1.08)):
+                top = base*(1-0.75*space)+tint*density
+                rim = 0.3*v+0.7*min(1,v*mul)
+                result.append(v+(top*(1-scatter)+rim*scatter-v)*join)
+            return result
+        previous = [1,1,1]
+        for h in (8000,20000,35000,50000,80000):
+            dip = math.acos(6371000/(6371000+h))
+            zenith, limb = palette(h,dip,math.pi/2), palette(h,dip,-dip)
+            for z, old, rim in zip(zenith,previous,limb):
+                self.assertLess(z,old)
+                self.assertLess(z,rim)
+            previous = zenith
+            for j in range(-50,51):
+                self.assertTrue(all(0<=v<=1 and math.isfinite(v) for v in palette(h,dip,-dip+j*0.0001)))
+            left,right=palette(h,dip,-dip-0.00001),palette(h,dip,-dip+0.00001)
+            self.assertLess(max(abs(a-b) for a,b in zip(left,right)),0.005)
+
+    def test_planet_default(self):
+        config = text(CLIENT.parent / "DhGroundConfig.java")
+        client = text(CLIENT / "DhGroundClient.java")
+        self.assertIn("DEFAULT_PLANET_KM = 3000", config)
+        self.assertIn('defineInRange("meshPlanetKm", DEFAULT_PLANET_KM, 50, 20000)', config)
+        self.assertIn("return of(MESH_PLANET_KM, DEFAULT_PLANET_KM);", config)
+        self.assertIn("if (MESH_PLANET_KM.get() == 300)", config)
+        self.assertIn("if (MESH_PLANET_3000_MIGRATED.get()) return true;", config)
+        self.assertIn("planetRadiusChecked = DhGroundConfig.migratePlanetRadius()", client)
+        self.assertAlmostEqual(math.sqrt(2*3000*50), 547.7225575)
+        self.assertAlmostEqual(100**2/(2*3000), 1.6666666667)
+
+    def test_planet_outer_surface(self):
+        def smooth(a,b,x):
+            t = max(0,min(1,(x-a)/(b-a)))
+            return t*t*(3-2*t)
+        for h in (8000,12000,20000,35000,50000,80000):
+            for r in (300000,1500000,3000000,6371000):
+                for start in (0,10000,64000):
+                    _,dip = tangent(h,r,start)
+                    prev = 0
+                    for i in range(101):
+                        e = -dip-(math.pi/2-dip)*i/100
+                        w = 0
+                        if e < -dip and h > 8000:
+                            slope = -math.sin(e)/max(math.cos(e),0.0001)
+                            local,offset = h/r,start/r
+                            if local <= slope*offset:
+                                inc = slope/math.hypot(1,slope)
+                            else:
+                                c=2*(local-slope*offset)
+                                disc=slope*slope-c
+                                root=math.sqrt(max(0,disc))
+                                hit=c/max(slope+root,1e-8)
+                                inc=root/(math.hypot(1,slope)*math.hypot(1,hit))
+                            w=smooth(8000,18000,h)*smooth(0,0.028,-e-dip)*smooth(0,0.22,inc)
+                        self.assertTrue(math.isfinite(w) and 0<=w<=1)
+                        self.assertGreaterEqual(w+1e-9,prev)
+                        prev=w
+
+    def test_cloud_wrap(self):
+        for scale, period in ((24000,128),(8000,384),(3000,1024),(1500,2048)):
+            self.assertEqual(scale*period,3072000)
+            for coordinate in (-123456.7,-0.001,0,123456.7,192000):
+                self.assertAlmostEqual((coordinate/scale)%period, ((coordinate+3072000)/scale)%period, places=8)
+
+    def test_outer_cloud_hit(self):
+        for h in (8000,20000,50000,80000):
+            for r in (300000,3000000,6371000):
+                for start in (0,10000,64000):
+                    for degree in range(1,91):
+                        slope=math.tan(math.radians(degree))
+                        if h <= slope*start:
+                            hit=h/slope
+                        else:
+                            c=2*(h-slope*start)/r
+                            disc=slope*slope-c
+                            if disc<0: continue
+                            hit=start+c/(slope+math.sqrt(disc))*r
+                        self.assertTrue(math.isfinite(hit) and hit>=0)
+                        self.assertLess(abs(h+max(0,hit-start)**2/(2*r)-slope*hit),1e-6*h)
+
+    def test_source_contracts(self):
+        mesh, sky, cloud = (text(SHADERS / name) for name in ("far_mesh.fsh", "far_high_sky.fsh", "far_cloud.fsh"))
+        pack = text(CLIENT / "DhGroundMeshAfterPack.java")
+        java = text(CLIENT / "DhGroundMesh.java")
+        gl = text(CLIENT / "DhGroundGlState.java")
+        l1 = text(CLIENT / "DhGroundL1Feed.java")
+        def body(source, name):
+            return re.search(r"(?:float|vec3) "+name+r"\([^\n]*\) \{[\s\S]*?\n\}", source).group()
+        self.assertEqual(body(mesh, "cloudCover"), body(cloud, "cloudCover"))
+        self.assertEqual(body(mesh, "airColumn"), body(sky, "airColumn"))
+        self.assertEqual(body(mesh, "atmosphereColour"), body(sky, "atmosphereColour"))
+        self.assertEqual(body(mesh, "outerSurfaceWeight"), body(sky, "outerSurfaceWeight"))
+        self.assertEqual(body(mesh, "outerSurfaceColour"), body(sky, "outerSurfaceColour"))
+        self.assertEqual(body(mesh, "outerCloudHit"), body(sky, "outerCloudHit"))
+        self.assertEqual(body(mesh, "outerCloudColour"), body(sky, "outerCloudColour"))
+        self.assertEqual(body(mesh, "cloudCover"), body(sky, "cloudCover"))
+        self.assertIn("DhGroundHighAir.meshFarPlane", java)
+        self.assertIn("DhGroundMeshAfterPack.meshProjection(near,far,(float)reach)", java)
+        self.assertIn("uniform float MeshReach;", pack)
+        self.assertIn("GL30.glBindBuffer(GL30.GL_PIXEL_UNPACK_BUFFER, unpack)", pack)
+        self.assertIn("edgeW = edgeH = 0;", pack)
+        self.assertNotIn("edgeBroken", pack)
+        self.assertIn("if (fogThisFrame) queryBegin();", pack)
+        self.assertIn("DhGroundMeshAfterPack.release(); // never reuse another world", java)
+        self.assertEqual(body(mesh, "cloudPeriodic"), body(cloud, "cloudPeriodic"))
+        self.assertIn("uniform vec2 PlanetCurve;", pack)
+        self.assertIn("MeshPlanes.y <= 0.0 || !clearPackSky(p)", pack)
+        self.assertNotIn("sunMask", sky)
+        self.assertIn("water ? 0.75 : 1.0", mesh)
+        self.assertIn("float coverageFade = highCoverage", pack)
+        self.assertIn("if (afterPack) DhGroundMeshAfterPack.abort();", java)
+        self.assertIn("GL20.glBlendEquationSeparate(blendEquationRgb, blendEquationAlpha);", gl)
+        self.assertIn("ticket != epoch", l1)
+        self.assertLess(java.index("DhGroundL1Feed.forget();"), java.index("DhGroundMeshTruth.forget();"))
+        self.assertIn("synchronized (PUBLISH_GATE)", l1)
+        self.assertIn("if (readNs >= 25_000_000L || did", l1)
+        self.assertIn("else DhGroundL1Feed.suspend();", java)
+        self.assertIn("if (!started) finishPass();", pack)
+        self.assertIn("!colourSizeOk || !depthSizeOk", pack)
+        self.assertIn("boolean complete = boundSize(1, 1)", pack)
+        self.assertIn("mix(day, 1.0, underside)", sky)
+        self.assertIn("mix(day, 1.0, underside)", mesh)
+        self.assertIn("GL13.glActiveTexture(GL13.GL_TEXTURE0 + u);\n\t\t\tcom.mojang.blaze3d.platform.GlStateManager._activeTexture", gl)
+        self.assertIn("uniform vec3 FarSkyParams;", mesh)
+        uniforms = json.loads(text(SHADERS / "far_mesh.json"))["uniforms"]
+        self.assertEqual([u["count"] for u in uniforms if u["name"] == "FarSkyParams"], [3])
+
+if __name__ == "__main__":
+    unittest.main()

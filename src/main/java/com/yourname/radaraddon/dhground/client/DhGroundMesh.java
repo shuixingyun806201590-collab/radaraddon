@@ -99,7 +99,7 @@ public final class DhGroundMesh {
 	/** This frame's sunrise / sunset glow (0 none .. 1), by the weather: the sky's own treatment as the freeze had it (V8). */
 	static float SUNSET_GLOW;
 	/** The cloud pattern's place this frame (FarCloud.xy): the far clouds (DhGroundMeshClouds) use the same, so clouds and shadows agree. */
-	static float CLOUD_X, CLOUD_Z;
+	static float CLOUD_X, CLOUD_Z, CLOUD_MACRO_X, CLOUD_MACRO_Z;
 
 	/** The vanilla sky's sunrise / sunset glow strength now (its colour's alpha, 0 none). */
 	private static float sunsetGlow(float partial) {
@@ -226,7 +226,7 @@ public final class DhGroundMesh {
 		}
 		boolean now = DhGroundConfig.mesh() && shaderPack() && !DhGroundConfig.meshWithShaders();
 		// (②B: not drawn after a pack now: its frame buffer and textures let go; Fable 11-24)
-		if (!(DhGroundConfig.mesh() && DhGroundConfig.meshWithShaders() && shaderPack())) DhGroundMeshAfterPack.release();
+		if (!(DhGroundConfig.mesh() && DhGroundConfig.meshWithShaders() && shaderPack()) || Minecraft.getInstance().level == null) DhGroundMeshAfterPack.release();
 		// (unified composite: its frame buffer, prime program and queries let go when not drawn: the mesh off, the composite off,
 		// a pack in use, no world or one without open ground (leaving, another dimension); each enter / leave counted, S1)
 		ClientLevel cl = Minecraft.getInstance().level;
@@ -283,7 +283,8 @@ public final class DhGroundMesh {
 		// (FM2-1b: true columns laid into the tiles; DhGroundMeshTruth)
 		if (DhGroundConfig.meshTruthHeights() && on()) DhGroundMeshTruth.tick(level.dimension().location().hashCode(), top);
 		// (L1: Distant Horizons' stored columns past the loaded chunks, offered to the same; DhGroundL1Feed)
-		if (DhGroundConfig.meshTruthHeights() && DhGroundConfig.meshDhData() && on()) DhGroundL1Feed.tick(level.dimension().location().toString(), level.dimension().location().hashCode(), cam.x, cam.z, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16);
+		if (DhGroundConfig.meshTruthHeights() && DhGroundConfig.meshDhData() && on()) DhGroundL1Feed.tick(level.dimension().location().toString(), level.dimension().location().hashCode(), cam.x, cam.z, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16, LAND_PACER && (System.nanoTime() < landingUntil || System.nanoTime() < recoveryUntil || DhGroundFrameClock.lastWhole() > 80_000_000L));
+		else DhGroundL1Feed.suspend();
 	}
 
 	private static void rings(Vec3 cam) {
@@ -729,6 +730,7 @@ public final class DhGroundMesh {
 			float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
 			sh.safeGetUniform("FarFog").set(view, view * 4);
 			sh.safeGetUniform("FarHighAir").set(0f);
+			sh.safeGetUniform("FarSkyParams").set(0f,0f,0f);
 			sh.safeGetUniform("FarCurve").set(0f);
 			sh.safeGetUniform("FarCurveFrom").set(0f);
 			sh.safeGetUniform("FarMode").set(0f);
@@ -780,6 +782,7 @@ public final class DhGroundMesh {
 		float hazeL = (float) (9500 + (18000 - 9500) * Math.max(0, Math.min(1, (hazeH - 2000) / 6000)));
 		float highAir = level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? DhGroundHighAir.weight(hazeH) : 0f;
 		float highSky = level.dimension() == net.minecraft.world.level.Level.OVERWORLD && DhGroundConfig.meshSky() ? DhGroundHighAir.skyWeight(hazeH) : 0f;
+		if (!afterPack && highSky > 0f && (DhGroundMeshShader.highSky() == null || !DhGroundMeshSky.validProjection(e.getPoseStack().last().pose(), e.getProjectionMatrix()))) highSky = 0f;
 		shader.safeGetUniform("FarHighAir").set(highAir);
 		hazeL += (Math.max(hazeL, 45000f + 2f * (float) hazeH) - hazeL) * highAir;
 		// (user 11-24, rain at 706: the horizon white under a grey sky. The haze's whiteness, its blue and the band's whiteness
@@ -834,8 +837,12 @@ public final class DhGroundMesh {
 		// 16% dark at most, none in rain)
 		double drift = (level.getGameTime() + e.getPartialTick()) / 20.0, period = 64 * 3000.0;
 		float shadow = art && DhGroundConfig.meshArtCloudShadows() ? 0.18f * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
-		CLOUD_X = (float) (((cam.x + 6 * drift) % period + period) % period);
-		CLOUD_Z = (float) (((cam.z + 3.6 * drift) % period + period) % period);
+		double driftX = cam.x + 6 * drift, driftZ = cam.z + 3.6 * drift;
+		CLOUD_X = (float) ((driftX % period + period) % period);
+		CLOUD_Z = (float) ((driftZ % period + period) % period);
+		double macroPeriod = 16 * period;
+		CLOUD_MACRO_X = (float) ((driftX % macroPeriod + macroPeriod) % macroPeriod) - CLOUD_X;
+		CLOUD_MACRO_Z = (float) ((driftZ % macroPeriod + macroPeriod) % macroPeriod) - CLOUD_Z;
 		shader.safeGetUniform("FarCloud").set(CLOUD_X, CLOUD_Z, dry, shadow);
 		// (far clouds 11-25: each shadow under its cloud along the sun (vanilla's sun crosses east-west: world x only); faded
 		// out with the sun low (the offset grows without bound) and at night)
@@ -860,10 +867,18 @@ public final class DhGroundMesh {
 		DhGroundMeshClouds.curveFrom = curveFrom;
 		double dipNow = dipFor(overSea, bend, planet, curveFrom);
 		if (highSky > 0f && bend > 0 && overSea > 0) {
-			double rEff = planet / bend, tangent = Math.sqrt(curveFrom*curveFrom + 2*overSea*rEff);
-			double sink = Math.pow(Math.max(0, tangent-curveFrom),2)/(2*rEff);
-			dipNow += (Math.atan2(overSea+sink,tangent)-dipNow)*highSky;
+			double rEff = planet / bend;
+			dipNow += (DhGroundHighAir.tangentDip(overSea,rEff,curveFrom)-dipNow)*highSky;
 		}
+		float skyMatch = !afterPack && DhGroundMeshShader.highSky() != null ? highSky : 0f;
+		shader.safeGetUniform("FarSkyParams").set((float)dipNow,skyMatch,DhGroundHighAir.dryDay(2*Math.PI*level.getTimeOfDay(e.getPartialTick()),dry));
+		float outerCloudReach = art && DhGroundConfig.meshClouds() && skyMatch > 0f && bend > 0 ? (float)reach : 0f;
+		if (Boolean.getBoolean("radar.farmesh.opt.noOuterClouds")) outerCloudReach = 0f;
+		Vec3 cloudLight = level.getCloudColor(e.getPartialTick());
+		float aboveCloud = (float)Math.max(0,cam.y-DhGroundConfig.meshCloudY());
+		DhGroundMeshSky.outerClouds(shader,CLOUD_X,CLOUD_Z,aboveCloud,outerCloudReach,cloudLight);
+		if (!afterPack && DhGroundMeshShader.highSky() != null)
+			DhGroundMeshSky.outerClouds(DhGroundMeshShader.highSky(),CLOUD_X,CLOUD_Z,aboveCloud,outerCloudReach,cloudLight);
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
 		// first a disk at sea level far past the rings, all fog: high up, below the horizon past the rings the vanilla sky's dark
@@ -872,23 +887,22 @@ public final class DhGroundMesh {
 		RenderSystem.depthMask(false);
 		shader.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
 		// (with a shader pack the sky is the pack's: no disk, no zenith or band of air; the mesh into our frame buffer)
-		if (afterPack && !DhGroundMeshAfterPack.begin()) {
-			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
-			return;
-		}
-		Matrix4f camView = afterPack ? DhGroundMeshAfterPack.view() : e.getPoseStack().last().pose(), camProj = afterPack ? DhGroundMeshAfterPack.projection() : e.getProjectionMatrix();
 		int wasTex2 = RenderSystem.getShaderTexture(2);
+		try {
+		if (afterPack && !DhGroundMeshAfterPack.begin()) return;
+		Matrix4f camView = afterPack ? DhGroundMeshAfterPack.view() : e.getPoseStack().last().pose(), camProj = afterPack ? DhGroundMeshAfterPack.projection() : e.getProjectionMatrix();
 		// (SP-B: lit like the pack: the sun, the sky's colour from the picture; FarMode 1)
-		if (afterPack) DhGroundMeshAfterPack.light(shader, camView, camProj, dipNow, level, e.getPartialTick(), fog);
+		if (afterPack && !DhGroundMeshAfterPack.light(shader, camView, camProj, dipNow, level, e.getPartialTick(), fog)) return;
 		if (!afterPack && cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk() && (highSky < 1f || DhGroundMeshShader.highSky() == null)) drawDisk(e, cam, shader, level);
 		// (⑨: the zenith and the band of air, over the vanilla sky and the disk's edge, under the ground of ours)
 		if (art && DhGroundConfig.meshArtSky() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) DhGroundMeshSky.tint(e.getPoseStack().last().pose(), e.getProjectionMatrix(), dipNow, fog, dry * (1f - highSky));
 		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, dipNow, art ? HAZE : null, fog, highSky,
-			2 * Math.PI * level.getTimeOfDay(e.getPartialTick()), dry);
-		float far = (float) (reach * 1.5), near = 16f;
+			2 * Math.PI * level.getTimeOfDay(e.getPartialTick()), dry, bend / (2 * planet), curveFrom);
+		float far = (float) DhGroundHighAir.meshFarPlane(reach,height,bend/(2*planet),curveFrom,highAir), near = 16f;
 		Matrix4f proj = new Matrix4f(camProj);
 		proj.m22((far + near) / (near - far));
 		proj.m32(2 * far * near / (near - far));
+		if (afterPack) DhGroundMeshAfterPack.meshProjection(near,far,(float)reach);
 		// (unified composite: decided once a frame here; the tiers, the haze band and the far clouds then drawn in the two passes
 		// after vanilla's layers, against the scene's depth per pixel; nothing of the mesh here and no depth cleared)
 		compFrame = compNow;
@@ -899,6 +913,7 @@ public final class DhGroundMesh {
 			compNear = near;
 			compFar = far;
 			compDip = dipNow;
+			compHighSky = highSky;
 			compReach = reach;
 			compCurve = bend / (2 * planet);
 			compArt = art;
@@ -907,8 +922,6 @@ public final class DhGroundMesh {
 			compRain = level.getRainLevel(e.getPartialTick());
 			System.arraycopy(fog, 0, COMP_FOG, 0, Math.min(fog.length, COMP_FOG.length));
 			dhFrame = false;
-			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
-			RenderSystem.setShaderTexture(2, wasTex2);
 			return;
 		}
 		// (0.1.6.9, the mesh under a shader pack: the same per-pixel decision as without one, into our frame buffer's depth; with
@@ -940,11 +953,15 @@ public final class DhGroundMesh {
 		if (art && DhGroundConfig.meshClouds()) DhGroundMeshClouds.draw(camView, proj, cam.x, cam.y, cam.z, DhGroundConfig.meshCloudY(), bend / (2 * planet), reach, fog, HAZE, hazeL, (level.getGameTime() + e.getPartialTick()) / 20.0, level.getRainLevel(e.getPartialTick()));
 		if (afterPack) {
 			double dip = dipNow;
-			DhGroundMeshAfterPack.end(camView, camProj, dip, fog);
+			DhGroundMeshAfterPack.end(camView, camProj, dip, fog, bend / (2 * planet), curveFrom);
 		}
 		// (everything drawn after this is drawn over the mesh)
 		else RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
-		restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+		} finally {
+			if (afterPack) DhGroundMeshAfterPack.abort();
+			RenderSystem.setShaderTexture(2, wasTex2);
+			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+		}
 	}
 
 	/** The live tiers drawn (one matrix kept, set anew each tier: no allocation a tier a frame); the parts drawn. */
@@ -1073,7 +1090,7 @@ public final class DhGroundMesh {
 	private static final Matrix4f COMP_VIEW = new Matrix4f(), COMP_PROJ = new Matrix4f();
 	private static final float[] COMP_FOG = new float[4];
 	private static Vec3 compCam;
-	private static float compNear, compFar, compHazeL, compRain;
+	private static float compNear, compFar, compHazeL, compRain, compHighSky;
 	private static double compDip, compReach, compCurve, compTime;
 	private static final DhGroundGlState COMP_STATE = new DhGroundGlState();
 	private static final org.joml.Vector3f COMP_UP = new org.joml.Vector3f(), COMP_EAST = new org.joml.Vector3f();
@@ -1143,7 +1160,7 @@ public final class DhGroundMesh {
 			if (water && compArt) {
 				// (the band over the mesh's far edge and the far clouds: our depth has the scene's in it now, so a nearer hill of
 				// vanilla's or DH's stands in front of them as one of ours does)
-				DhGroundMeshSky.hazeBand(COMP_VIEW, COMP_PROJ, compDip, BAND, BAND_BASE, sunSideX, compReach * 0.5, DhGroundConfig.meshSky() && mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? 1f - DhGroundHighAir.skyWeight(compCam.y - mc.level.getSeaLevel()) : 1f);
+				DhGroundMeshSky.hazeBand(COMP_VIEW, COMP_PROJ, compDip, BAND, BAND_BASE, sunSideX, compReach * 0.5, DhGroundConfig.meshSky() && mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? 1f - compHighSky : 1f);
 				if (DhGroundConfig.meshClouds()) DhGroundMeshClouds.draw(COMP_VIEW, COMP_PROJ, compCam.x, compCam.y, compCam.z, DhGroundConfig.meshCloudY(), compCurve, compReach, COMP_FOG, HAZE, compHazeL, compTime, compRain);
 			}
 			if (water) DhGroundComposite.ownerOverlay();
@@ -1808,6 +1825,7 @@ public final class DhGroundMesh {
 	}
 
 	static void forget() {
+		DhGroundMeshAfterPack.release(); // never reuse another world's fog history or target captures
 		DhGroundMeshClouds.release();
 		DhGroundSkyGpu.release();
 		generation++;
@@ -1829,8 +1847,8 @@ public final class DhGroundMesh {
 		drawn = new HashSet<>();
 		EVER_ASKED.clear();
 		FIRST_LIVE.clear();
+		DhGroundL1Feed.forget(); // invalidate worker publication before clearing queue
 		DhGroundMeshTruth.forget();
-		DhGroundL1Feed.forget();
 		groundless = false;
 		worldAsked = worldAnswered = 0;
 		lastCam = null;

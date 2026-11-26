@@ -1,0 +1,52 @@
+# FarMesh High Altitude Air V2 — 2026-11-26
+
+Owner: GPT / FarMesh high-air branch only. Base: 1b9ceb930 (V1). Freeze and integrate branches untouched.
+
+Implementation commits:
+- 76c9127a: analytic no-pack sky, independent square sun/neutral halo, curved optical column; legacy fallback.
+- 6ec22648: after-pack coverage weight independent of material tags, pack-owned sun, high-altitude cloud/shadow clusters.
+- 8b215b6a: temporary framebuffer retry, GL restore/abort, DH L1 landing pressure and epoch guards.
+- 2614cf63: stable artistic curvature tangent, cloud-height tangent, direct sky terminal colour matching.
+
+Checks performed in chat: 19 numeric assertions (finite/ordered optical columns, decreasing zenith density, tangent identity) and 12 source contracts on the remotely fetched files. No Forge compile, GL compile, deployment, or live game validation in this environment. Test script added for local repetition.
+
+Acceptance matrix (not yet run):
+1. No-pack and BSL, camera heights 8/20/35/50/80 km, noon, sunrise, night, rain; pitch/roll sweep; sun near frame edge.
+2. Compare against V1 and frozen V4e.1. No blue solar cutout, duplicate bloom, hard polygons, white lines or sky/mesh mismatch. Direct renderer uses colour convergence and opaque depth, not alpha blending; pack uses actual composite coverage weight.
+3. BSL enable/disable/reload, resize, world switch; confirm recovery and no stale scene use. FBO retry is not proof of VRAM causation.
+4. Repeat both flight traces, high-speed cruise to normal speed/landing, compare p95/p99/max frame time and DH stack samples; pressure guard only limits FarMesh L1 reads, not DH internal lock contention.
+5. Check land/water/cloud ownership, depth priming and cloud-shadow alignment; retain stable low-altitude path.
+6. Run tools/ai/test_farmesh_high_air_v2.py, existing FarMesh tests, reobfJar --offline with sealCores in local authorized environment. No integrate merge until real visual/performance validation.
+
+## Subsequent review iterations
+- 97553fb6: close initialization failure cleanup; verify actual private texture dimensions after allocation; skip invalid picture without leaving framebuffer bound.
+- 0523c0bc: preserve twilight sky and align shader fallback with mesh/disk/haze; reject degenerate view/projection matrices.
+- e064582b: gate DH L1 publication across forget/queue clear, suspend when disabled, stop batches on >=25 ms read and back off; verify 1x1 fog attachment.
+- Final follow-up: synchronize the actual and cached GL texture unit before restoring bindings; add regression checks.
+- Remote cross-check: 20 source contracts and 804 sampled twilight alpha points passed in chat. The checked-in Python test is expanded, not executed from a local repository. Still no full Forge/GLSL compilation or live visual/performance test.
+- DH backoff is cooperative; an in-progress DH API call cannot be interrupted safely by this patch. No claim that DH internal locks or OOM are resolved.
+
+## Visual target lock (reference-driven follow-up)
+Reference images: Brown University Engineering balloon (~32 km), AirPano stratospheric flight (35–37 km), USRA Earth Science Picture of the Day 35 km balloon. Links: https://engineering.brown.edu/news/2017-09-29/space-engineering-group-launch-high-altitude-balloon ; https://www.airpano.com/360article/stratosphere/ ; https://epod.usra.edu/blog/2011/01/-weather-balloon-launch-into-the-stratosphere.html . These are qualitative references, not calibrated radiometry or exact 50 km captures. Do not copy lens flare or fisheye distortion.
+- 8 km: blue zenith, continuous bright atmospheric horizon, readable terrain/clouds.
+- 20 km: substantially darker upper sky, bright limb, clouds remain below viewer where appropriate.
+- 35 km: almost black zenith, thin smooth blue atmospheric limb, visible earth/terrain/clouds, white sun without blue mask.
+- 50 km: near-black zenith, narrow limb with smooth optical transition, distinct land/sea/cloud fields, no polygon boundaries or white seam. Keep the Minecraft square sun small, no fake camera streaks; shader pack owns its existing sun/bloom.
+- 80 km: further gradual darkening; no altitude hard switch. Visual target is artistic, not exact Earth geometry. Keep approved low-altitude V4e.1 style.
+- Use fixed FOV, exposure/time/weather and pitch/roll for A/B. 8/20/35/50/80 km, sun toward/away, noon/sunset/night, BSL on/off, sea and land; compare horizon width, zenith luminance, seams, cloud distribution, stability. Quantitative palette checks are not screenshots.
+- 7999fcb8: exponential local-density zenith palette; optical column controls upper limb, underside-only transition; narrower high-altitude halo; BSL grade earlier and protects real pack geometry from coverage fade. The 525 sampled checks ran in chat (representative clear-day fog, 5 altitudes, finite/range/order/continuity). Calculated zenith RGB: 8 km 31/66/122, 20 km 7/14/27, 35 km 2/4/9, 50 km 1/3/6, 80 km 0/1/2. These are display-space model values, not calibrated camera results.
+
+## Planet radius target (user-approved)
+Default and unloaded-config fallback: 3000 km radius (6000 km diameter). One-time client migration of stored 300 km legacy default; other radii preserved, later explicit 300 km choices remain possible after migration. This works on remote multiplayer without relying on server-side migration. Normal mesh generation range unchanged; outer visual coverage/800 km extension remains a separate unimplemented task. At 50 km the unshifted parabolic tangent is about 548 km away, so edge mismatch is a known risk until coverage is extended. No actual game compile/test in this environment.
+
+## Planet V3 analytic backdrop and cloud continuity
+406ed28b implements a shared analytic, unclassified surface backdrop under the actual curved tangent, using the same shifted parabola as FarMesh, including depth-clear BSL path. The new outer layer is a visual fallback only: no new real terrain, no generated geography, no increase in chunk requests or visual claim of 800 km terrain coverage. 7272 sampled weight/angle/radius/start combinations passed in chat. Follow-up: high-altitude cloud octaves now tile exactly at the CPU's 192 km coordinate wrap, use 24/8/3/1.5 km scales with more separated cloud systems. Low-altitude pattern is unchanged; the transitional mix still inherits the legacy pattern's wrap limitation. Real extended cloud geometry and far terrain data beyond current reach are still outstanding. No full compile or game validation.
+
+## Further Planet V3 review
+600aea74: direct (non-pack) analytical outer cloud backdrop, bounded at 800 km or cloud tangent, same cloud field and terminal colour in sky/mesh. Existing cloud geometry is unchanged, overlap may need visual tuning; BSL owns clouds and is deliberately excluded. 2832 ray intersections checked in chat. Follow-up: altitude-aware far plane includes square diagonal, altitude and curved sag, preserves old low-altitude projection; BSL coverage uses separately supplied real ring reach instead of deriving it from projection far. No new actual terrain data; the analytical cloud cap is not a promise of real terrain coverage. Full Forge/GLSL compile and game validation remain required.
+
+## Follow-up recovery review
+Guard all six BSL texture allocations against inherited pixel-unpack PBO binding; restore it even on exception. Scene-depth allocation failure observes the existing retry cooldown. Edge MRT now validates both allocated sizes and retries independently instead of permanently disabling the correction pass. Clear pack fog history and resources on world exit/switch. Start diagnostic query after the fog sample. No extra per-frame queries for PBO handling (allocation only). These are source-level corrections; no GL execution yet.
+
+## High-altitude cloud pattern scale review
+The 192 km repeat from Cloud V3 is too short for a view extending hundreds of km. High-air cloud noise now uses a separate 3072 km wrap and integer cell hash, with common offset in sky, mesh shadows, normal and dynamic cloud shaders. The legacy low-altitude coordinates remain unchanged; the old pattern's wrap limitations remain during partial blend. No extra noise octave or texture, but visual appearance and shader compilation require real tests.
