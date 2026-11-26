@@ -893,6 +893,7 @@ public final class DhGroundMeshAfterPack {
 			uFogCount = GL20.glGetUniformLocation(p, "Count");
 			uFogFallback = GL20.glGetUniformLocation(p, "Fallback");
 			uFogKeep = GL20.glGetUniformLocation(p, "Keep");
+			fogProgram = p; // owned now, released on target allocation failure
 			fogTex = GL11.glGenTextures();
 			GL13.glActiveTexture(GL13.GL_TEXTURE3);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, fogTex);
@@ -901,8 +902,18 @@ public final class DhGroundMeshAfterPack {
 			fogFbo = GL30.glGenFramebuffers();
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fogFbo);
 			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, fogTex, 0);
+			boolean complete = boundSize(1, 1) && GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE;
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
-			fogProgram = p;
+			if (!complete) {
+				GL30.glDeleteFramebuffers(fogFbo);
+				GL11.glDeleteTextures(fogTex);
+				GL20.glDeleteProgram(fogProgram);
+				fogFbo = fogTex = fogProgram = 0;
+				fogFresh = false;
+				fboRetryAt = System.nanoTime() + 2_000_000_000L;
+				fboRetries++;
+				return false;
+			}
 			fogFresh = false;
 			return true;
 		} catch (Throwable t) {

@@ -284,6 +284,7 @@ public final class DhGroundMesh {
 		if (DhGroundConfig.meshTruthHeights() && on()) DhGroundMeshTruth.tick(level.dimension().location().hashCode(), top);
 		// (L1: Distant Horizons' stored columns past the loaded chunks, offered to the same; DhGroundL1Feed)
 		if (DhGroundConfig.meshTruthHeights() && DhGroundConfig.meshDhData() && on()) DhGroundL1Feed.tick(level.dimension().location().toString(), level.dimension().location().hashCode(), cam.x, cam.z, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16, LAND_PACER && (System.nanoTime() < landingUntil || System.nanoTime() < recoveryUntil || DhGroundFrameClock.lastWhole() > 80_000_000L));
+		else DhGroundL1Feed.suspend();
 	}
 
 	private static void rings(Vec3 cam) {
@@ -1833,8 +1834,8 @@ public final class DhGroundMesh {
 		drawn = new HashSet<>();
 		EVER_ASKED.clear();
 		FIRST_LIVE.clear();
+		DhGroundL1Feed.forget(); // invalidate worker publication before clearing queue
 		DhGroundMeshTruth.forget();
-		DhGroundL1Feed.forget();
 		groundless = false;
 		worldAsked = worldAnswered = 0;
 		lastCam = null;
