@@ -213,20 +213,20 @@ public final class DhGroundServer {
 			boolean cam = a.camAt != 0 && System.nanoTime() - a.camAt < 10_000_000_000L;
 			at.add(new double[] {cam ? a.camX : e.getKey().getX(), cam ? a.camZ : e.getKey().getZ()});
 		}
-		List<long[]> far = new ArrayList<>();
+		DhGroundTrimSelection<CompletableFuture<DhGroundTile>> far = new DhGroundTrimSelection<>(Math.min(over, TRIM_BATCH));
 		for (Map.Entry<Long, CompletableFuture<DhGroundTile>> e : kept.entrySet()) {
-			if (!e.getValue().isDone()) continue;
+			CompletableFuture<DhGroundTile> candidate = e.getValue();
+			if (!candidate.isDone()) continue;
 			long k = e.getKey();
 			int t = DhGroundTile.keyTier(k);
 			double cx = DhGroundTile.centre(t, DhGroundTile.keyX(k)), cz = DhGroundTile.centre(t, DhGroundTile.keyZ(k)), d = at.isEmpty() ? 0 : Double.MAX_VALUE;
 			// (in tile sizes of its own tier: a far coarse tile is as near as a near fine one, as the rings are)
 			for (double[] p : at) d = Math.min(d, Math.max(Math.abs(cx - p[0]), Math.abs(cz - p[1])) / DhGroundTile.size(t));
-			far.add(new long[] {Double.doubleToLongBits(d), k});
+			far.offer(d, k, candidate);
 		}
-		far.sort((a, b) -> Double.compare(Double.longBitsToDouble(b[0]), Double.longBitsToDouble(a[0])));
-		for (int i = 0; i < Math.min(Math.min(over, TRIM_BATCH), far.size()); i++) {
-			kept.remove(far.get(i)[1]);
-			trimmed++;
+		for (var candidate : far.selected()) {
+			// The worker may have replaced a failed future since selection.
+			if (kept.remove(candidate.key(), candidate.value())) trimmed++;
 		}
 	}
 
