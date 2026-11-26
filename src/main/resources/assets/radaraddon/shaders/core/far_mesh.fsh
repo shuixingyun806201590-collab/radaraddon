@@ -493,14 +493,22 @@ void main() {
     vec3 ground = colour * light * ao * wl;
     if (FarArt > 0.5 && FarMode < 0.5) {
         float hc = FarHazeH.x, H = FarHazeH.y, dy = dot(viewPos, normalize(upV));
-        float hp = max(hc + dy, -50.0);
-        float k = abs(hp - hc) < 1.0 ? exp(-hc / H) : H * (exp(-hc / H) - exp(-hp / H)) / (hp - hc);
-        float T = exp(-vertexDistance * k / FarHaze.x);
+        // Artistic curvature is a display-space deformation, not real depth
+        // in the atmosphere. Below high-air activation, remove the sag from
+        // the optical endpoint so the same sea/land does not acquire an
+        // abrupt extra fog column just outside DH's flat coverage.
         float physicalHeight = hc + dy;
+        float horizontal = length(relXZ);
+        float past = max(horizontal - FarCurveFrom, 0.0);
+        float sag = past * past * FarCurve;
+        physicalHeight += sag;
+        float lowDy = dy + sag * (1.0 - FarHighAir);
+        float hp = max(hc + lowDy, -50.0);
+        float k = abs(hp - hc) < 1.0 ? exp(-hc / H) : H * (exp(-hc / H) - exp(-hp / H)) / (hp - hc);
+        float opticalDistance = sag > 0.0 && FarHighAir < 1.0
+            ? length(vec2(horizontal, lowDy)) : vertexDistance;
+        float T = exp(-opticalDistance * k / FarHaze.x);
         if (FarHighAir > 0.0) {
-            float horizontal = length(relXZ);
-            float past = max(horizontal - FarCurveFrom, 0.0);
-            physicalHeight += past * past * FarCurve;
             // An actual land surface is not hundreds of km underground
             // just because the display geometry was curved downward.
             float endH = max(physicalHeight, -50.0);
@@ -626,7 +634,7 @@ void main() {
             } else {
                 // (the cloud overhead along the sun: this point's height over the sea up to the cloud base (FarCloudSun.z), across
                 // by the sun's slope (FarCloudSun.xy); FarCloudSun.w the sun high enough (0 low / night))
-                float hSea = mix(hc + dy, physicalHeight, FarHighAir);
+                float hSea = physicalHeight;
                 vec2 under = worldXZ + FarCloudSun.xy * max(FarCloudSun.z - hSea, 0.0);
                 g *= 1.0 - FarCloud.w * FarCloudSun.w * cloudCover(under, FarHighAir) * (water ? airW : 1.0);
             }
