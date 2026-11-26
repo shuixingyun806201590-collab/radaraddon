@@ -51,7 +51,7 @@ public final class DhGroundMeshTruth {
 	/** From the colour threads: {tile, texels}. */
 	static final ConcurrentLinkedQueue<Object[]> RECOLOURED = new ConcurrentLinkedQueue<>();
 	private static final List<DhGroundMeshBlend> BLENDS = new ArrayList<>();
-	private static int generation;
+	private static volatile int generation;
 	static long taken, otherWorld, dropped, batches, laidTiers, putTiers, putBack, corrected, morphs, morphsDone, morphsLost, blends, blendSteps, plainColours, workNanos, workMost;
 
 	/** Columns offered from elsewhere (L1), {world, Column}, taken on the client tick with the server's. */
@@ -77,6 +77,9 @@ public final class DhGroundMeshTruth {
 	}
 
 	private static void waitFor(DhGroundTruthApply.Column c) {
+		waitFor(c,(1 << DhGroundTile.TIERS) - 1);
+	}
+	private static void waitFor(DhGroundTruthApply.Column c,int tiers) {
 		// (bench B 11-25, with Distant Horizons' columns coming by the thousand: the queue full, the oldest pushed out, the
 		// server's true columns among them. A column of DH's does not push anything out: it is read again later)
 		if (WAITING.size() >= WAITING_MOST && c.from() != DhGroundTruthApply.L0) {
@@ -87,7 +90,7 @@ public final class DhGroundMeshTruth {
 			WAITING.poll();
 			dropped++;
 		}
-		WAITING.add(new DhGroundMeshWait(c, (1 << DhGroundTile.TIERS) - 1));
+		WAITING.add(new DhGroundMeshWait(c, tiers));
 	}
 
 	/** The client tick's part (meshTruthHeights on): batches put in, columns taken, a batch handed over, morphs moved on. */
@@ -193,7 +196,7 @@ public final class DhGroundMeshTruth {
 			if (!still) {
 				// (its tiles changed meanwhile, or the tier is morphing: its columns wait again for that tier)
 				putBack++;
-				for (DhGroundTruthApply.Column c : l.columns) WAITING.add(new DhGroundMeshWait(c, 1 << l.tier));
+				for (DhGroundTruthApply.Column c : l.columns) waitFor(c, 1 << l.tier);
 				continue;
 			}
 			double[] box = DhGroundMesh.loadedBox();
@@ -284,7 +287,8 @@ public final class DhGroundMeshTruth {
 
 	private static boolean colourStep0() {
 		Object[] r;
-		while ((r = RECOLOURED.poll()) != null) {
+		int scan=0;
+		while (scan++ < 64 && (r = RECOLOURED.poll()) != null) {
 			DhGroundTile t = (DhGroundTile) r[0];
 			int[] px = (int[]) r[1];
 			if ((Integer) r[2] != generation || px == null || DhGroundMesh.had(t.key()) != t) continue;
