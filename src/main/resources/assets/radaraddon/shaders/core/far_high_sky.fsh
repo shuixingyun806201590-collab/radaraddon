@@ -84,9 +84,16 @@ float cloudValueQ(vec2 p) {
     f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+uniform vec2 CloudMacroOffset;
 float cloudPeriodicHash(vec2 cell, float period) {
-    vec2 c = mod(cell, period);
-    return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+    uvec2 c = uvec2(mod(cell, period));
+    uint v = c.x * 1664525u + c.y * 1013904223u + 2246822519u;
+    v ^= v >> 16u;
+    v *= 2246822519u;
+    v ^= v >> 13u;
+    v *= 3266489917u;
+    v ^= v >> 16u;
+    return float(v & 16777215u) / 16777216.0;
 }
 float cloudPeriodic(vec2 p, float period) {
     vec2 i = floor(p), f = fract(p);
@@ -102,10 +109,11 @@ float cloudCover(vec2 w, float highAir) {
     }
     if (highAir <= 0.0) return oldCover;
     // 24 km weather systems, 8 km groups, 3 km cloud banks, 1.5 km details.
-    float macro = cloudPeriodic(w / 24000.0 + vec2(9.0,23.0), 8.0);
-    float group = cloudPeriodic(w / 8000.0 + vec2(31.0,7.0), 24.0);
-    float bank = cloudPeriodic(w / 3000.0, 64.0);
-    float detail = cloudPeriodic(w / 1500.0 + vec2(17.0,5.0), 128.0);
+    vec2 highW = w + CloudMacroOffset;
+    float macro = cloudPeriodic(highW / 24000.0 + vec2(9.0,23.0), 128.0);
+    float group = cloudPeriodic(highW / 8000.0 + vec2(31.0,7.0), 384.0);
+    float bank = cloudPeriodic(highW / 3000.0, 1024.0);
+    float detail = cloudPeriodic(highW / 1500.0 + vec2(17.0,5.0), 2048.0);
     float density = 0.42*macro + 0.32*group + 0.19*bank + 0.07*detail;
     float cluster = smoothstep(0.48,0.66,density) * smoothstep(0.30,0.55,macro);
     return mix(oldCover, cluster, highAir);

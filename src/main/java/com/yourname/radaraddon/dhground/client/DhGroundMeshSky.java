@@ -29,6 +29,7 @@ final class DhGroundMeshSky {
 	// Shared uniforms for the direct sky and opaque mesh terminal colour.
 	// BSL owns its own clouds; the caller leaves reach zero in that path.
 	static void outerClouds(net.minecraft.client.renderer.ShaderInstance sh, float x, float z, float above, float reach, net.minecraft.world.phys.Vec3 light) {
+		sh.safeGetUniform("CloudMacroOffset").set(DhGroundMesh.CLOUD_MACRO_X,DhGroundMesh.CLOUD_MACRO_Z);
 		sh.safeGetUniform("OuterCloud").set(x,z,above,reach);
 		sh.safeGetUniform("OuterCloudLight").set((float)light.x,(float)light.y,(float)light.z);
 	}

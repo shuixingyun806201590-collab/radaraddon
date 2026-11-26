@@ -71,6 +71,7 @@ final class DhGroundMeshClouds {
 		// grey in rain, the sunset's tint as vanilla gives it))
 		net.minecraft.world.phys.Vec3 lit = level.getCloudColor(Minecraft.getInstance().getFrameTime());
 		sh.safeGetUniform("FarCloud").set(DhGroundMesh.CLOUD_X, DhGroundMesh.CLOUD_Z, 0f, 0f);
+		sh.safeGetUniform("CloudMacroOffset").set(DhGroundMesh.CLOUD_MACRO_X,DhGroundMesh.CLOUD_MACRO_Z);
 		sh.safeGetUniform("CloudLight").set((float) lit.x, (float) lit.y, (float) lit.z);
 		sh.safeGetUniform("CloudHaze").set(haze[0], haze[1], haze[2]);
 		sh.safeGetUniform("CloudHazeL").set((float) cloudL, 0f);

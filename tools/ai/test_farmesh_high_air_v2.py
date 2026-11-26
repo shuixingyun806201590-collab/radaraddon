@@ -126,10 +126,10 @@ class HighAirV2(unittest.TestCase):
                         prev=w
 
     def test_cloud_wrap(self):
-        for scale, period in ((24000,8),(8000,24),(3000,64),(1500,128)):
-            self.assertEqual(scale*period,192000)
+        for scale, period in ((24000,128),(8000,384),(3000,1024),(1500,2048)):
+            self.assertEqual(scale*period,3072000)
             for coordinate in (-123456.7,-0.001,0,123456.7,192000):
-                self.assertAlmostEqual((coordinate/scale)%period, ((coordinate+192000)/scale)%period, places=8)
+                self.assertAlmostEqual((coordinate/scale)%period, ((coordinate+3072000)/scale)%period, places=8)
 
     def test_outer_cloud_hit(self):
         for h in (8000,20000,50000,80000):

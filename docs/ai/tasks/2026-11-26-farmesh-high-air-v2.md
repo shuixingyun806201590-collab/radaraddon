@@ -47,3 +47,6 @@ Default and unloaded-config fallback: 3000 km radius (6000 km diameter). One-tim
 
 ## Follow-up recovery review
 Guard all six BSL texture allocations against inherited pixel-unpack PBO binding; restore it even on exception. Scene-depth allocation failure observes the existing retry cooldown. Edge MRT now validates both allocated sizes and retries independently instead of permanently disabling the correction pass. Clear pack fog history and resources on world exit/switch. Start diagnostic query after the fog sample. No extra per-frame queries for PBO handling (allocation only). These are source-level corrections; no GL execution yet.
+
+## High-altitude cloud pattern scale review
+The 192 km repeat from Cloud V3 is too short for a view extending hundreds of km. High-air cloud noise now uses a separate 3072 km wrap and integer cell hash, with common offset in sky, mesh shadows, normal and dynamic cloud shaders. The legacy low-altitude coordinates remain unchanged; the old pattern's wrap limitations remain during partial blend. No extra noise octave or texture, but visual appearance and shader compilation require real tests.

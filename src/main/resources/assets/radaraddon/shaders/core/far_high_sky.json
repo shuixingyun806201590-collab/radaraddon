@@ -12,6 +12,7 @@
   },
   "samplers": [],
   "uniforms": [
+    {"name":"CloudMacroOffset","type":"float","count":2,"values":[0,0]},
     {
       "name": "InvAir",
       "type": "matrix4x4",

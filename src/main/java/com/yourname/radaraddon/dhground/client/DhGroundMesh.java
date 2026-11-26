@@ -99,7 +99,7 @@ public final class DhGroundMesh {
 	/** This frame's sunrise / sunset glow (0 none .. 1), by the weather: the sky's own treatment as the freeze had it (V8). */
 	static float SUNSET_GLOW;
 	/** The cloud pattern's place this frame (FarCloud.xy): the far clouds (DhGroundMeshClouds) use the same, so clouds and shadows agree. */
-	static float CLOUD_X, CLOUD_Z;
+	static float CLOUD_X, CLOUD_Z, CLOUD_MACRO_X, CLOUD_MACRO_Z;
 
 	/** The vanilla sky's sunrise / sunset glow strength now (its colour's alpha, 0 none). */
 	private static float sunsetGlow(float partial) {
@@ -837,8 +837,12 @@ public final class DhGroundMesh {
 		// 16% dark at most, none in rain)
 		double drift = (level.getGameTime() + e.getPartialTick()) / 20.0, period = 64 * 3000.0;
 		float shadow = art && DhGroundConfig.meshArtCloudShadows() ? 0.18f * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
-		CLOUD_X = (float) (((cam.x + 6 * drift) % period + period) % period);
-		CLOUD_Z = (float) (((cam.z + 3.6 * drift) % period + period) % period);
+		double driftX = cam.x + 6 * drift, driftZ = cam.z + 3.6 * drift;
+		CLOUD_X = (float) ((driftX % period + period) % period);
+		CLOUD_Z = (float) ((driftZ % period + period) % period);
+		double macroPeriod = 16 * period;
+		CLOUD_MACRO_X = (float) ((driftX % macroPeriod + macroPeriod) % macroPeriod) - CLOUD_X;
+		CLOUD_MACRO_Z = (float) ((driftZ % macroPeriod + macroPeriod) % macroPeriod) - CLOUD_Z;
 		shader.safeGetUniform("FarCloud").set(CLOUD_X, CLOUD_Z, dry, shadow);
 		// (far clouds 11-25: each shadow under its cloud along the sun (vanilla's sun crosses east-west: world x only); faded
 		// out with the sun low (the offset grows without bound) and at night)
