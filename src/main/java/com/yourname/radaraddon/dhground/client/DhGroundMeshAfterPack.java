@@ -1362,6 +1362,8 @@ public final class DhGroundMeshAfterPack {
 			// Use the drawn mesh's depth; retain the old sea-plane estimate only as fallback.
 			// In the primed path a terrain pixel behind mesh is not a sky reference.
 			vec3 packAirTarget(vec2 p,float elev);
+			vec3 highAirSun();
+			float packSolarKeep(float d);
 			vec3 meshShown(vec2 p, float elev) {
 			    vec3 c = meshTone(p);
 			    if (Clouds != 2) return c;
@@ -1375,10 +1377,16 @@ public final class DhGroundMeshAfterPack {
 			    float cloud = behindTerrain ? 0.0 : (1.0 - smoothstep(mix(0.08, 0.18, over), mix(0.24, 0.40, over), sat))
 			        * smoothstep(0.08, 0.22, length(pic - base)) * smoothstep(0.03, 0.12, lum(pic) - lum(base));
 			    cloud *= 1.0 - HighAir.x * mix(0.80,1.0,smoothstep(-0.04,0.025,elev+Dip));
+			    // Do not classify a pack solar highlight as a translucent cloud
+			    // laid over a real mesh surface. Keep the existing low-air path.
+			    if (HighAir.x > 0.0 && cloud > 0.0)
+			        cloud *= 1.0-HighAir.x*packSolarKeep(dot(packRay(p),highAirSun()));
 			    c = mix(c, pic, cloud);
 			    float hazeFar = meshDistance(p, elev);
 			    // Do not change the cloud detection or the land path.
-			    vec3 air = waterAir(p, pic);
+			    // At full high-air weight the regional estimate is unused.
+			    vec3 air = pic;
+			    if (HighAir.x < 1.0) air = waterAir(p, pic);
 			    if (HighAir.x > 0.0) {
 			        // A picture pixel may be a white cloud or solar bloom. Do not
 			        // use that as the optical column's source at high altitude.
@@ -2151,13 +2159,17 @@ public final class DhGroundMeshAfterPack {
 			    // Protect strong existing highlights even if the pack's apparent
 			    // solar direction differs. Do not manufacture new flare or use
 			    // a hard screen-space shape. This is not a true HDR solar mask.
-			    float highlights = smoothstep(0.62,0.96,lum(pic));
+			    // Warm red/orange highlights can have modest luminance even
+			    // when one channel is saturated. Preserve those near the limb.
+			    float peak = max(pic.r,max(pic.g,pic.b));
+			    float highlights = smoothstep(0.62,0.96,max(lum(pic),0.80*peak));
+			    float highlightGate = smoothstep(-0.12,-0.025,above);
 			    float night = atmosphereOpacity(elev,Dip,sun.y);
 			    float below = 1.0-smoothstep(-0.045,0.015,above);
 			    // Keep a portion of the pack's own sky signal above the limb;
 			    // continue filling the unclassified lower planet background.
 			    float strength = HighAir.z*night*(1.0-keep)*mix(0.72,0.96,below)
-			        * (1.0-0.85*highlights*(1.0-below));
+			        * (1.0-0.85*highlights*highlightGate);
 			    if (!(strength > 0.0)) return pic;
 			    vec3 target = packAirTarget(p,elev);
 			    return mix(pic,clamp(target,0.0,1.0),strength);

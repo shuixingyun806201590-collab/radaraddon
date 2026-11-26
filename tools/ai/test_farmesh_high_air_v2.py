@@ -290,11 +290,31 @@ class HighAirV2(unittest.TestCase):
                         prev=1
                         for l in (0,0.3,0.62,0.8,0.96,1):
                             highlight=sm(0.62,0.96,l)
-                            strength=high*night*(1-keep)*(0.72+0.24*below)*(1-0.85*highlight*(1-below))
+                            gate=sm(-0.12,-0.025,above)
+                            strength=high*night*(1-keep)*(0.72+0.24*below)*(1-0.85*highlight*gate)
                             self.assertTrue(0<=strength<=0.96+1e-12)
                             self.assertLessEqual(strength,prev+1e-12)
                             if keep==1 or high==0 or night==0: self.assertEqual(strength,0)
                             prev=strength
+
+    def test_pack_warm_highlights_and_clouds(self):
+        def sm(a,b,x):
+            t=max(0,min(1,(x-a)/(b-a)))
+            return t*t*(3-2*t)
+        for r in (0,0.25,0.5,0.75,1):
+            for g in (0,0.25,0.5,0.75,1):
+                for b in (0,0.25,0.5,0.75,1):
+                    lum=0.2126*r+0.7152*g+0.0722*b
+                    old=sm(0.62,0.96,lum)
+                    new=sm(0.62,0.96,max(lum,0.8*max(r,g,b)))
+                    self.assertTrue(0<=old<=new<=1)
+        for high in (0,0.25,0.5,0.75,1):
+            for keep in (0,0.25,0.5,0.75,1):
+                for cloud in (0,0.25,0.5,0.75,1):
+                    result=cloud*(1-high*keep)
+                    self.assertTrue(0<=result<=cloud)
+                    if high==0 or keep==0: self.assertEqual(result,cloud)
+                    if high==1 and keep==1: self.assertEqual(result,0)
 
     def test_pack_coverage_clear_contract(self):
         for clear in (False,True):
@@ -433,6 +453,10 @@ class HighAirV2(unittest.TestCase):
         self.assertIn("GL20.glUniform1fv(uFogWeights, FOG_WEIGHTS);", pack)
         self.assertIn('glGetUniformLocation(p, "Weights[0]")', pack)
         self.assertIn("smoothstep(0.0,1.5,k)", pack)
+        self.assertIn("max(lum(pic),0.80*peak)", pack)
+        self.assertIn("smoothstep(-0.12,-0.025,above)", pack)
+        self.assertIn("cloud *= 1.0-HighAir.x*packSolarKeep", pack)
+        self.assertIn("if (HighAir.x < 1.0) air = waterAir(p, pic);", pack)
         self.assertIn("GL20.glUniform1i(uPackSkyGrade, PACK_SKY_GRADE ? 1 : 0);", pack)
         self.assertNotIn("max(core,0.30*halo)", pack)
         self.assertIn("if (!afterPack && art && DhGroundConfig.meshArtSky()", java)
