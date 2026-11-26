@@ -125,6 +125,7 @@ public final class VsTerrainAhead {
 		List<VsAheadHeld> accepted = new ArrayList<>();
 		List<int[]> heights = new ArrayList<>();
 		long empty=0, denseCount=0;
+		long buildStart=System.nanoTime();
 		for (VsAheadColumn r; (r = w.ready.poll()) != null; ) {
 			w.pending--;
 			w.jobs++;
@@ -136,6 +137,9 @@ public final class VsTerrainAhead {
 			if (r.nanos > w.worstNanos) w.worstNanos = r.nanos;
 			VsAheadHeld h = w.held.get(ChunkPos.asLong(r.cx, r.cz));
 			if (h == null) continue;
+			if (h.job!=null) w.queueTime.add(h.job.queueNs);
+			w.readyTime.add(Math.max(0L,System.nanoTime()-r.readyNs));
+			if (!r.failed && r.fillNs>0) { w.fillTime.add(r.fillNs); w.classifyTime.add(r.classifyNs); }
 			h.pending = false;
 			h.job = null;
 			h.request = null;
@@ -158,6 +162,7 @@ public final class VsTerrainAhead {
 				ups = new ArrayList<>();
 			}
 			BlockTypes kinds = core.getBlockTypes();
+			BlockType air = kinds.getAir(), solid = kinds.getSolid(), water = kinds.getWater(), lava = kinds.getLava();
 			int highest=h.top;
 			for (int sy = r.low; sy <= Math.min(h.have - 1, top); sy++) {
 				byte[] dense = sy >= r.firstEmpty || sy - r.low >= r.dense.length ? null : r.dense[sy - r.low];
@@ -168,16 +173,23 @@ public final class VsTerrainAhead {
 					continue;
 				}
 				TerrainUpdate.Builder b = core.newDenseTerrainUpdateBuilder(r.cx, sy, r.cz);
-				BlockType air = kinds.getAir(), solid = kinds.getSolid(), water = kinds.getWater(), lava = kinds.getLava();
+				if (dense.length==1) {
+					BlockType type=dense[0]==VsAheadColumn.SOLID ? solid : dense[0]==VsAheadColumn.WATER ? water : dense[0]==VsAheadColumn.LAVA ? lava : air;
+					for(int y=0;y<16;y++) for(int z=0;z<16;z++) for(int x=0;x<16;x++) b.addBlock(x,y,z,type);
+					if(dense[0]!=VsAheadColumn.AIR) highest=Math.max(highest,(sy<<4)+15);
+				} else {
+					if ((sy<<4)+15>highest) {
+						int y=VsAheadTiming.highest(dense);
+						if(y>=0) highest=Math.max(highest,(sy<<4)+y);
+					}
 				for (int y = 0; y < 16; y++) {
 					for (int z = 0; z < 16; z++) {
 						for (int x = 0; x < 16; x++) {
-							byte k = dense.length == 1 ? dense[0] : dense[x + 16 * z + 256 * y];
+							byte k = dense[x + 16 * z + 256 * y];
 							b.addBlock(x, y, z, k == VsAheadColumn.SOLID ? solid : k == VsAheadColumn.WATER ? water : k == VsAheadColumn.LAVA ? lava : air);
-							// (for whoever steers by the ground and has no chunk to read it from: see groundKnown)
-							if (k != VsAheadColumn.AIR && (sy << 4) + y > highest) highest = (sy << 4) + y;
 						}
 					}
+				}
 				}
 				ups.add(b.build());
 				denseCount++;
@@ -187,7 +199,12 @@ public final class VsTerrainAhead {
 		}
 		// A failed submission must not mark collision terrain as delivered.
 		// The next ask can retry all consumed columns without changing their shape.
-		if (ups != null && !ups.isEmpty()) VSGameUtilsKt.getShipObjectWorld(level).addTerrainUpdates(VSGameUtilsKt.getDimensionId(level), ups);
+		w.buildTime.add(System.nanoTime()-buildStart);
+		if (ups != null && !ups.isEmpty()) {
+			long submitStart=System.nanoTime();
+			try { VSGameUtilsKt.getShipObjectWorld(level).addTerrainUpdates(VSGameUtilsKt.getDimensionId(level), ups); }
+			finally { w.submitTime.add(System.nanoTime()-submitStart); }
+		}
 		for(int i=0;i<accepted.size();i++){
 			VsAheadHeld h=accepted.get(i);
 			int[] values=heights.get(i);
@@ -455,6 +472,7 @@ public final class VsTerrainAhead {
 			String line = String.format(Locale.ROOT, "[VsAhead] %s: %d fast ships; %d columns followed, %d being worked out; asked %d, given %d (%d empty and %d dense sections), taken back %d, taken over by VS %d, failed %d; %.2f ms a column (%d of them block by block, %.1f ms each; the longest %.0f ms)",
 					en.getKey().location(), w.fastShips, w.held.size(), w.pending, w.asked, w.given, w.sectionsEmpty, w.sectionsDense, w.removed, w.takenByVs, w.failed, w.jobs == 0 ? 0 : w.jobNanos / 1.0e6 / w.jobs, w.fullJobs, w.fullJobs == 0 ? 0 : w.fullNanos / 1.0e6 / w.fullJobs, w.worstNanos / 1.0e6);
 			src.sendSuccess(() -> Component.literal(line + String.format(Locale.ROOT, "; urgent missing lane entries %d (peak %d), terrain give max %.2f ms, ask max %.2f ms",w.urgentMissing,w.urgentPeak,w.giveMaxNs/1e6,w.askMaxNs/1e6) + "; promoted " + w.promoted + ", obsolete jobs cancelled " + w.cancelledQueued + ", vertical coalesces " + w.coalescedLow + ", incomplete retries " + w.incompleteRetry), false);
+			src.sendSuccess(() -> Component.literal("[VsAhead] queue " + w.queueTime.status() + "; ready " + w.readyTime.status() + "; noise fill " + w.fillTime.status() + "; classification " + w.classifyTime.status() + "; build batch " + w.buildTime.status() + "; submit batch " + w.submitTime.status()), false);
 		}
 		return 1;
 	}
