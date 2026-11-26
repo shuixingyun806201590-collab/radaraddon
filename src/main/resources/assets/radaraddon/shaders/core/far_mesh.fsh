@@ -366,14 +366,14 @@ void main() {
             vec2 q = abs(relXZ - FarVanillaSquare.yz);
             if (FarVanillaSquare.x > 0.0 && max(q.x, q.y) > FarVanillaSquare.x) {
                 float vn = FarVanillaPlanes.x, vf = FarVanillaPlanes.y;
-                float vDist = 2.0 * vn * vf / ((vf + vn) - (2.0 * vd - 1.0) * (vf - vn));
+                float vDist = vn * vf / max(vf * (1.0 - vd) + vn * vd, 1e-8);
                 cover = vDist > ours * (1.0 + FarDh.w);
             }
         } else if (FarDh.y > 0.0) {
             float d = texture(DhDepth, gl_FragCoord.xy / vec2(textureSize(DhDepth, 0))).r;
             if (d < 1.0) {
                 float n = FarDh.y, f = FarDh.z;
-                cover = 2.0 * n * f / ((f + n) - (2.0 * d - 1.0) * (f - n)) > ours * (1.0 + FarDh.w);
+                cover = n * f / max(f * (1.0 - d) + n * d, 1e-8) > ours * (1.0 + FarDh.w);
             }
         }
         if (!cover) discard;
