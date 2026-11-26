@@ -25,3 +25,13 @@ Acceptance matrix (not yet run):
 - Final follow-up: synchronize the actual and cached GL texture unit before restoring bindings; add regression checks.
 - Remote cross-check: 20 source contracts and 804 sampled twilight alpha points passed in chat. The checked-in Python test is expanded, not executed from a local repository. Still no full Forge/GLSL compilation or live visual/performance test.
 - DH backoff is cooperative; an in-progress DH API call cannot be interrupted safely by this patch. No claim that DH internal locks or OOM are resolved.
+
+## Visual target lock (reference-driven follow-up)
+Reference images: Brown University Engineering balloon (~32 km), AirPano stratospheric flight (35–37 km), USRA Earth Science Picture of the Day 35 km balloon. Links: https://engineering.brown.edu/news/2017-09-29/space-engineering-group-launch-high-altitude-balloon ; https://www.airpano.com/360article/stratosphere/ ; https://epod.usra.edu/blog/2011/01/-weather-balloon-launch-into-the-stratosphere.html . These are qualitative references, not calibrated radiometry or exact 50 km captures. Do not copy lens flare or fisheye distortion.
+- 8 km: blue zenith, continuous bright atmospheric horizon, readable terrain/clouds.
+- 20 km: substantially darker upper sky, bright limb, clouds remain below viewer where appropriate.
+- 35 km: almost black zenith, thin smooth blue atmospheric limb, visible earth/terrain/clouds, white sun without blue mask.
+- 50 km: near-black zenith, narrow limb with smooth optical transition, distinct land/sea/cloud fields, no polygon boundaries or white seam. Keep the Minecraft square sun small, no fake camera streaks; shader pack owns its existing sun/bloom.
+- 80 km: further gradual darkening; no altitude hard switch. Visual target is artistic, not exact Earth geometry. Keep approved low-altitude V4e.1 style.
+- Use fixed FOV, exposure/time/weather and pitch/roll for A/B. 8/20/35/50/80 km, sun toward/away, noon/sunset/night, BSL on/off, sea and land; compare horizon width, zenith luminance, seams, cloud distribution, stability. Quantitative palette checks are not screenshots.
+- 7999fcb8: exponential local-density zenith palette; optical column controls upper limb, underside-only transition; narrower high-altitude halo; BSL grade earlier and protects real pack geometry from coverage fade. The 525 sampled checks ran in chat (representative clear-day fog, 5 altitudes, finite/range/order/continuity). Calculated zenith RGB: 8 km 31/66/122, 20 km 7/14/27, 35 km 2/4/9, 50 km 1/3/6, 80 km 0/1/2. These are display-space model values, not calibrated camera results.

@@ -55,6 +55,36 @@ class HighAirV2(unittest.TestCase):
                 self.assertLessEqual(a, prev+1e-12)
                 prev = a
 
+    def test_stratosphere_palette(self):
+        def smooth(a, b, x):
+            u = max(0, min(1, (x-a)/(b-a)))
+            return u*u*(3-2*u)
+        def palette(h, dip, elev):
+            fog = (0.66, 0.79, 0.96)
+            density = math.exp(-max(h-6000, 0)/6500)
+            space = smooth(35000, 80000, h)
+            scatter = 1-math.exp(-0.14*column(h, dip, elev))
+            width = 0.035+(0.007-0.035)*smooth(8000,50000,h)
+            join = smooth(-width,0,elev+dip)
+            result = []
+            for v, base, tint, mul in zip(fog,(0.006,0.012,0.028),(0.13,0.30,0.58),(0.76,0.94,1.08)):
+                top = base*(1-0.75*space)+tint*density
+                rim = 0.3*v+0.7*min(1,v*mul)
+                result.append(v+(top*(1-scatter)+rim*scatter-v)*join)
+            return result
+        previous = [1,1,1]
+        for h in (8000,20000,35000,50000,80000):
+            dip = math.acos(6371000/(6371000+h))
+            zenith, limb = palette(h,dip,math.pi/2), palette(h,dip,-dip)
+            for z, old, rim in zip(zenith,previous,limb):
+                self.assertLess(z,old)
+                self.assertLess(z,rim)
+            previous = zenith
+            for j in range(-50,51):
+                self.assertTrue(all(0<=v<=1 and math.isfinite(v) for v in palette(h,dip,-dip+j*0.0001)))
+            left,right=palette(h,dip,-dip-0.00001),palette(h,dip,-dip+0.00001)
+            self.assertLess(max(abs(a-b) for a,b in zip(left,right)),0.005)
+
     def test_source_contracts(self):
         mesh, sky, cloud = (text(SHADERS / name) for name in ("far_mesh.fsh", "far_high_sky.fsh", "far_cloud.fsh"))
         pack = text(CLIENT / "DhGroundMeshAfterPack.java")
@@ -65,6 +95,8 @@ class HighAirV2(unittest.TestCase):
             return re.search(r"(?:float|vec3) "+name+r"\([^\n]*\) \{[\s\S]*?\n\}", source).group()
         self.assertEqual(body(mesh, "cloudCover"), body(cloud, "cloudCover"))
         self.assertEqual(body(mesh, "airColumn"), body(sky, "airColumn"))
+        self.assertEqual(body(mesh, "atmosphereColour"), body(sky, "atmosphereColour"))
+        self.assertIn("MeshPlanes.y <= 0.0 || !clearPackSky(p)", pack)
         self.assertNotIn("sunMask", sky)
         self.assertIn("water ? 0.75 : 1.0", mesh)
         self.assertIn("float coverageFade = highCoverage", pack)
