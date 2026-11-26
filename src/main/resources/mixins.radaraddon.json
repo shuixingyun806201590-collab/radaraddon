@@ -199,6 +199,7 @@
         "client.MixinLocalPlayerLandingPodSneak",
         "mapsyncer.MixinMapSyncerAutoProbe",
         "mapsyncer.MixinMapSyncerAutoSync",
+        "client.MixinFarMeshPackHdr",
         "client.MixinMinecraftShaderGui",
         "client.MixinScreenShaderGui",
         "client.MixinCreativeModeInventoryScreenSubTab",

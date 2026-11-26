@@ -28,6 +28,10 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".MixinFarMeshPackHdr")) {
+            return Boolean.getBoolean("radar.farmesh.hdrLinearColortex0")
+                    && resourceHasUtf8("net/irisshaders/iris/pipeline/IrisRenderingPipeline.class", "finalizeLevelRendering");
+        }
         if (mixinClassName.contains(".taov.")) {
             if (mixinClassName.contains("MixinTaovHelmPendulumWeather")) {
                 // 0.7.21 才有舵机横摇；只查 class 字节，勿 Class.forName 目标
