@@ -1946,19 +1946,19 @@ public final class DhGroundMeshAfterPack {
 			    float blue = smoothstep(0.035, 0.17, pic.b - pic.r);
 			    // Protect white and near-white pack bloom and clouds. Never add a sun.
 			    blue *= 1.0 - smoothstep(0.70, 0.94, min(pic.r, min(pic.g, pic.b)));
-			    float thin = smoothstep(8000.0, 50000.0, HighAir.y);
+			    float thin = 1.0 - exp(-max(HighAir.y - 6000.0, 0.0) / 9000.0);
 			    float rise = exp(-0.14 * airColumn(HighAir.y, Dip, elev));
 			    float w = HighAir.z * HighAir.w * day * blue;
 			    float below = 1.0 - smoothstep(-0.055, 0.015, elev + Dip);
 			    vec3 terminalAir = clamp(applyMeshTone(fogFreshForHighAir()), 0.0, 1.0);
-			    vec3 grade = mix(vec3(0.73, 0.82, 0.92), vec3(0.055, 0.10, 0.23), thin);
+			    vec3 grade = mix(vec3(0.73, 0.82, 0.92), vec3(0.035, 0.065, 0.15), thin);
 			    vec3 graded = mix(pic * mix(vec3(1.0), grade, rise), terminalAir, below * 0.70);
 			    return mix(pic, graded, w);
 			}
 			// Keep material tags in Mesh.a untouched. Coverage is a separate, final
 			// compositor weight; use the measured mesh depth, not a colour heuristic.
 			float highCoverage(vec2 p, float elev) {
-			    if (Clouds != 2 || HighAir.x <= 0.0 || MeshPlanes.y <= 0.0) return 1.0;
+			    if (Clouds != 2 || HighAir.x <= 0.0 || MeshPlanes.y <= 0.0 || !clearPackSky(p)) return 1.0;
 			    float z = terrainDepth(p, 1);
 			    if (z <= 0.0) return 1.0;
 			    float reach = MeshPlanes.y / 1.5;

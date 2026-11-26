@@ -121,20 +121,30 @@ float airColumn(float h, float dip, float elev) {
     float inward = 2.0 * exp(-low/H) * (1.0-exp(-chord)) / curvature;
     return local + inward;
 }
+vec3 atmosphereColour(float h, float dip, float elev, vec3 fog, float day) {
+    float scatter = 1.0 - exp(-0.14 * airColumn(h, dip, elev));
+    // Zenith brightness follows the thinning local column; do not keep
+    // an almost ground-level blue sky all the way to 20-30 km.
+    float density = exp(-max(h - 6000.0, 0.0) / 6500.0);
+    float space = smoothstep(35000.0, 80000.0, h);
+    vec3 top = vec3(0.006, 0.012, 0.028) * mix(1.0, 0.25, space)
+             + vec3(0.13, 0.30, 0.58) * density;
+    vec3 rim = mix(fog, min(vec3(1.0), fog * vec3(0.76, 0.94, 1.08)), 0.7 * day);
+    vec3 c = mix(top, rim, scatter);
+    // Blend only on the underside of the tangent. Above it, apparent
+    // atmospheric width is governed by the optical column, not a blue ring.
+    float joinWidth = mix(0.035, 0.007, smoothstep(8000.0, 50000.0, h));
+    c = mix(fog, c, smoothstep(-joinWidth, 0.0, elev + dip));
+    return mix(fog, c, day);
+}
+
 vec3 edgeSky(vec3 fog) {
     if (FarSkyParams.y <= 0.0) return fog;
     float h = max(0.0, FarHazeH.x);
     float elev = asin(clamp(dot(normalize(viewPos), normalize(upV)), -1.0, 1.0));
     float above = elev + FarSkyParams.x;
     float day = FarSkyParams.z;
-    float thin = smoothstep(8000.0, 50000.0, h);
-    float space = smoothstep(35000.0, 80000.0, h);
-    float scatter = 1.0-exp(-0.14*airColumn(h, FarSkyParams.x, elev));
-    vec3 top = mix(vec3(0.13, 0.32, 0.65), vec3(0.009, 0.018, 0.047), thin);
-    top *= mix(1.0, 0.28, space);
-    vec3 rim = mix(fog, min(vec3(1.0), fog * vec3(0.76, 0.94, 1.08)), 0.7 * day);
-    vec3 c = mix(fog, mix(top, rim, scatter), smoothstep(0.0, 0.025, above));
-    c = mix(fog, c, day);
+    vec3 c = atmosphereColour(h, FarSkyParams.x, elev, fog, day);
     float underside = 1.0 - smoothstep(-0.035, 0.025, above);
     return mix(fog, c, FarSkyParams.y * mix(day, 1.0, underside));
 }
