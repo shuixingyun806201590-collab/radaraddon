@@ -29,7 +29,8 @@ public final class DhGroundPackHdr {
     private static int program, vao, fbo, sampler, uScene,uLive,uOpaque,uDh,uDhOpaque,uHasDh,uInv,uParams,uFog,uSun;
     private static final int[] OLD_SAMPLERS=new int[5], DEPTHS=new int[5];
     private static boolean applied, failed;
-    private static Object authorizedPack, lastPipeline;
+    private static java.lang.ref.WeakReference<Object> authorizedPack;
+    private static Object lastPipeline;
     private static long frames;
     private static String reason = ENABLED ? "waiting for hook" : "disabled (experimental)";
     private DhGroundPackHdr() {}
@@ -48,7 +49,7 @@ public final class DhGroundPackHdr {
         return ((Number)call(o,name)).intValue();
     }
     public static void beforeComposite(Object pipeline) {
-        if (!ENABLED || applied) return;
+        if (!ENABLED || applied || (failed && lastPipeline==pipeline)) return;
 
         Minecraft mc = Minecraft.getInstance();
         var level = mc.level;
@@ -71,8 +72,8 @@ public final class DhGroundPackHdr {
                 reason="pack not explicitly certified"; return;
             }
             Object current=opt.get();
-            if(authorizedPack==null) authorizedPack=current;
-            if(authorizedPack!=current){reason="pack reloaded; restart required to recertify";return;}
+            if(authorizedPack==null) authorizedPack=new java.lang.ref.WeakReference<>(current);
+            if(authorizedPack.get()!=current){reason="pack reloaded; restart required to recertify";return;}
             if(lastPipeline!=pipeline){lastPipeline=pipeline;failed=false;}
             if(failed)return;
             if (!GL.getCapabilities().OpenGL40) { reason="indexed blend unavailable"; return; }

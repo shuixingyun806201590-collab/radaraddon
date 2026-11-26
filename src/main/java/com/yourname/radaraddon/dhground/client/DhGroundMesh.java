@@ -879,11 +879,13 @@ public final class DhGroundMesh {
 		Vec3 cloudLight = level.getCloudColor(e.getPartialTick());
 		float aboveCloud = (float)Math.max(0,cam.y-DhGroundConfig.meshCloudY());
 		DhGroundMeshSky.outerClouds(shader,CLOUD_X,CLOUD_Z,aboveCloud,outerCloudReach,cloudLight);
-		var macroSnapshot=DhGroundMacroLod.snapshot();
-		DhGroundMacroLod.bind(shader,macroSnapshot,cam.x,cam.z,reach,level.getSeaLevel(),!afterPack && skyMatch>0f && bend>0 && overSea>8000);
+		boolean macroActive=DhGroundConfig.meshTruthHeights() && DhGroundConfig.meshDhData()
+			&& net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") && !afterPack && skyMatch>0f && bend>0 && overSea>8000;
+		var macroSnapshot=macroActive?DhGroundMacroLod.snapshot():null;
+		DhGroundMacroLod.bind(shader,macroSnapshot,cam.x,cam.z,reach,level.getSeaLevel(),macroActive);
 		if (!afterPack && DhGroundMeshShader.highSky() != null) {
 			DhGroundMeshSky.outerClouds(DhGroundMeshShader.highSky(),CLOUD_X,CLOUD_Z,aboveCloud,outerCloudReach,cloudLight);
-			DhGroundMacroLod.bind(DhGroundMeshShader.highSky(),macroSnapshot,cam.x,cam.z,reach,level.getSeaLevel(),highSky>0f && bend>0 && overSea>8000);
+			DhGroundMacroLod.bind(DhGroundMeshShader.highSky(),macroSnapshot,cam.x,cam.z,reach,level.getSeaLevel(),macroActive);
 		}
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
