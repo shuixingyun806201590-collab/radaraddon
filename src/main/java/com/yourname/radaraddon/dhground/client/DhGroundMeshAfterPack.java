@@ -2227,7 +2227,9 @@ public final class DhGroundMeshAfterPack {
 			}
 			float outerCloudHit(vec3 ray, float h, float curve, float start) {
 			    float horizontal = length(ray.xz);
-			    if (h <= 0.0 || curve <= 0.0 || ray.y >= -0.000001 || horizontal <= 0.000001) return -1.0;
+			    if (h <= 0.0 || curve <= 0.0 || ray.y >= -0.000001) return -1.0;
+			    // At nadir the valid surface distance is zero, not a missing hit.
+			    if(horizontal<=0.000001) return h*horizontal/max(-ray.y,0.000001);
 			    float slope = -ray.y / horizontal;
 			    float offset = max(start, 0.0);
 			    if (h <= slope * offset) return h / slope;
@@ -2253,13 +2255,20 @@ public final class DhGroundMeshAfterPack {
 			    return mix(mix(planetHash(i),planetHash(i+vec2(1,0)),f.x),
 			        mix(planetHash(i+vec2(0,1)),planetHash(i+vec2(1,1)),f.x),f.y);
 			}
+			float planetIllumination(float sunY) {
+			    return mix(0.14,1.0,smoothstep(-0.22,0.25,sunY));
+			}
 			vec3 planetSurface(vec3 base,vec3 fog,vec3 ray,vec3 sun,float h,float dip,float elev,float curve,float start) {
 			    if(PlanetGeo.z<=0.0) return outerSurfaceColour(base,fog,h,dip,elev,curve,start);
 			    if(h<=8000.0||curve<=0.0||elev>=-dip) return base;
 			    float distance=outerCloudHit(ray,h,curve,start);
-			    if(!(distance>0.0)) return base;
+			    if(!(distance>=0.0)) return base;
 			    float horizontal=length(ray.xz);
 			    vec2 p=PlanetGeo.xy+ray.xz/max(horizontal,0.000001)*(distance*0.000001);
+			    // Local, world-anchored coastal adjustment: move the nearby
+			    // continent away from the origin without moving distant continents
+			    // or making terrain follow the camera. No effect on real data.
+			    p*=mix(0.80,1.0,smoothstep(0.42,0.95,length(p)));
 			    // Supercontinents remain, but regional land/sea can appear much closer.
 			    float broad=planetNoise(p*0.625+vec2(17.3,8.1));
 			    float region=planetNoise(p*4.1667+vec2(5.2,19.6));
@@ -2274,8 +2283,7 @@ public final class DhGroundMeshAfterPack {
 			    float dryland=smoothstep(0.52,0.78,region);
 			    vec3 ground=mix(vec3(0.17,0.28,0.18),vec3(0.32,0.29,0.20),dryland);
 			    ground*=mix(0.82,1.15,detail);
-			    float day=smoothstep(-0.22,0.25,sun.y);
-			    vec3 material=mix(ocean,ground,land)*mix(0.14,1.0,day);
+			    vec3 material=mix(ocean,ground,land)*planetIllumination(sun.y);
 			    // Slope of the same shifted parabola at the near ray intersection.
 			    // Grazing rays lose surface contrast continuously into the sky itself,
 			    // rather than to a separate opaque blue/grey ring.
@@ -2317,10 +2325,10 @@ public final class DhGroundMeshAfterPack {
 			    float fade=smoothstep(MacroMapParams.w,MacroMapParams.w+32000.0,min(distance,corrected))
 			        *(1.0-smoothstep(720000.0,800000.0,max(distance,corrected)))
 			        *outerSurfaceWeight(h,dip,elev,curve,start)*agreement;
-			    float day=smoothstep(-0.15,0.35,sun.y);
+			    float day=planetIllumination(sun.y);
 			    float relief=smoothstep(200.0,1800.0,ground);
 			    vec3 land=mix(vec3(0.32,0.40,0.26),vec3(0.49,0.46,0.40),relief);
-			    vec3 material=mix(land,vec3(0.14,0.33,0.49),refinedWater)*mix(0.22,1.0,day);
+			    vec3 material=mix(land,vec3(0.14,0.33,0.49),refinedWater)*day;
 			    float trans=exp(-0.22*corrected/max(h,1.0));
 			    vec3 target=mix(fog*vec3(0.52,0.63,0.72),material,trans);
 			    return mix(base,target,clamp(min(patch.a,refined.a)*fade,0.0,1.0));
@@ -2388,7 +2396,7 @@ public final class DhGroundMeshAfterPack {
 			    if(PackCloud.w<=0.0 || PackCloud.z<=8000.0 || elev+Dip>=0.0) return base;
 			    vec3 ray=packRay(p);
 			    float distance=outerCloudHit(ray,PackCloud.z,PlanetCurve.x,PlanetCurve.y);
-			    if(!(distance>0.0)) return base;
+			    if(!(distance>=0.0)) return base;
 			    float visibility=1.0;
 			    if(coverage>0.0){
 			        float z=terrainDepth(p,1);

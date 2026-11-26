@@ -873,7 +873,9 @@ public final class DhGroundMesh {
 		float skyMatch = !afterPack && DhGroundMeshShader.highSky() != null ? highSky : 0f;
 		shader.safeGetUniform("FarSkyParams").set((float)dipNow,skyMatch,dry);
 		double airSunAngle = 2*Math.PI*level.getTimeOfDay(e.getPartialTick());
-		shader.safeGetUniform("FarAirSun").set((float)-Math.sin(airSunAngle),(float)Math.cos(airSunAngle),0f);
+		var airPackSun=afterPack?DhGroundPackSun.direction(level):null;
+		shader.safeGetUniform("FarAirSun").set(airPackSun==null?(float)-Math.sin(airSunAngle):airPackSun.x,
+		    airPackSun==null?(float)Math.cos(airSunAngle):airPackSun.y,airPackSun==null?0f:airPackSun.z);
 		float outerCloudReach = art && DhGroundConfig.meshClouds() && skyMatch > 0f && bend > 0 ? (float)reach : 0f;
 		if (Boolean.getBoolean("radar.farmesh.opt.noOuterClouds")) outerCloudReach = 0f;
 		Vec3 cloudLight = level.getCloudColor(e.getPartialTick());

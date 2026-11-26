@@ -23,6 +23,8 @@ def noise(x, z):
 
 
 def field(x,z):
+    scale=.8+.2*smooth(.42,.95,math.hypot(x,z))
+    x,z=x*scale,z*scale
     return (.48*noise(x*.625+17.3,z*.625+8.1)
             +.42*noise(x*4.1667+5.2,z*4.1667+19.6)
             +.10*noise(x*15.3846+41.1,z*15.3846+11.7))
@@ -58,6 +60,30 @@ class PlanetVisual(unittest.TestCase):
         values=[field(i*.02,j*.02) for i in range(-35,36) for j in range(-35,36)]
         self.assertLess(min(values),.49)
         self.assertGreater(max(values),.53)
+
+    def test_local_coastal_warp(self):
+        previous=-1
+        for i in range(2001):
+            r=i/1000
+            warped=r*(.8+.2*smooth(.42,.95,r))
+            self.assertGreater(warped,previous)
+            if r>=.95:
+                self.assertAlmostEqual(warped,r)
+            if r<=.42:
+                self.assertAlmostEqual(warped,.8*r)
+            previous=warped
+
+    def test_twilight_cap(self):
+        for i in range(-100,101):
+            day=.14+.86*smooth(-.22,.25,i/100)
+            for peak in (0,.01,.14,.3,.5,.8,1,2):
+                for high in (0,.25,.5,1):
+                    factor=1-high+high*min(1,day/max(peak,.001)) if day<1 else 1
+                    self.assertTrue(0<=factor<=1)
+                    if high==1 and day<1:
+                        self.assertLessEqual(peak*factor,day+1e-12)
+                    if day==1 or high==0:
+                        self.assertEqual(factor,1)
 
     def test_regional_land(self):
         for radius in (.30,.45,.70):
