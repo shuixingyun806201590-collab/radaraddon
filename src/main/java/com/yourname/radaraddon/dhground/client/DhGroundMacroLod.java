@@ -11,11 +11,11 @@ import org.lwjgl.opengl.GL21;
 import org.lwjgl.opengl.GL15;
 import java.nio.ByteBuffer;
 
-/** Opt-in analytical macro surface map: no chunk generation, no terrain packet changes.
+/** Default-on analytical macro surface map: no chunk generation, no terrain packet changes.
  * Worker reads use the existing DH L1 worker and its epoch gate. Render only
  * uploads a 128x128 premultiplied colour/coverage raster, no disk access. */
 final class DhGroundMacroLod {
-    static final boolean ENABLED=Boolean.getBoolean("radar.farmesh.macroLod");
+    static final boolean ENABLED=Boolean.parseBoolean(System.getProperty("radar.farmesh.macroLod","true"));
     private static final DhGroundMacroData DATA=new DhGroundMacroData();
     private static DhGroundMacroPlanner planner; // allocated by worker only when enabled
     private static final int C=DhGroundMacroData.CELL,S=DhGroundMacroData.SIDE;
@@ -80,13 +80,12 @@ final class DhGroundMacroLod {
         texture=0;uploaded=null;uploadBytes=null;uploadFailed=false;
     }
     static DhGroundMacroData.Raster snapshot(){return raster;}
-    static void bind(ShaderInstance sh,DhGroundMacroData.Raster next,double camX,double camZ,double reach,double sea,boolean active){
+    static int prepare(DhGroundMacroData.Raster next,double camX,double camZ,double reach,double sea,boolean active){
         if(!ENABLED||!active||uploadFailed||next==null||next.count()==0
                 || !Double.isFinite(camX)||!Double.isFinite(camZ)||!Double.isFinite(reach)||!Double.isFinite(sea)
                 || Math.abs(camX-((double)next.gx()+S/2)*C)>3.0*C
                 || Math.abs(camZ-((double)next.gz()+S/2)*C)>3.0*C){
-            sh.safeGetUniform("MacroMapParams").set(0f,0f,0f,0f);
-            sh.setSampler("MacroMap",0);return;
+            return 0;
         }
         if(next!=uploaded){
             // The raster is raw data, not sRGB colour. Avoid NativeImage's
@@ -121,21 +120,27 @@ final class DhGroundMacroLod {
                 uploaded=next;
             } catch(RuntimeException | LinkageError ex) {
                 releaseTexture();uploadFailed=true;
-                sh.safeGetUniform("MacroMapParams").set(0f,0f,0f,0f);
-                sh.setSampler("MacroMap",0);
                 com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[DhGround] macro raster upload failed; using analytic background",ex);
-                return;
+                return 0;
             } finally {
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D,previous);
                 for(int i=0;i<UNPACK.length;i++)GL11.glPixelStorei(UNPACK[i],OLD_UNPACK[i]);
                 GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER,pbo);
             }
         }
+        return texture;
+    }
+    static float offsetX(DhGroundMacroData.Raster r,double x){return (float)(x-(double)r.gx()*C);}
+    static float offsetZ(DhGroundMacroData.Raster r,double z){return (float)(z-(double)r.gz()*C);}
+    static float invExtent(){return 1f/(S*C);}
+    static float inner(double reach){return (float)Math.max(DhGroundMacroData.NEAR,Math.sqrt(2)*reach+C);}
+    static void bind(ShaderInstance sh,DhGroundMacroData.Raster next,double camX,double camZ,double reach,double sea,boolean active){
+        int id=prepare(next,camX,camZ,reach,sea,active);
+        sh.setSampler("MacroMap",id);
+        if(id==0){sh.safeGetUniform("MacroMapParams").set(0f,0f,0f,0f);return;}
         // Camera relative offset avoids subtracting large floats in GLSL.
-        sh.setSampler("MacroMap",texture);
         sh.safeGetUniform("MacroSea").set((float)sea);
-        sh.safeGetUniform("MacroMapParams").set((float)(camX-(double)next.gx()*C),(float)(camZ-(double)next.gz()*C),
-            1f/(S*C),(float)Math.max(DhGroundMacroData.NEAR,Math.sqrt(2)*reach+C));
+        sh.safeGetUniform("MacroMapParams").set(offsetX(next,camX),offsetZ(next,camZ),invExtent(),inner(reach));
     }
     static String status(){
         var r=raster;

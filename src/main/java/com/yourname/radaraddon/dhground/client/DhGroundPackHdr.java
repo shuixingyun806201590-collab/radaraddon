@@ -21,7 +21,7 @@ import java.util.Set;
  */
 public final class DhGroundPackHdr {
     private static final String CERTIFIED_PACK=System.getProperty("radar.farmesh.hdrPackName","").trim();
-    private static final boolean ENABLED = !CERTIFIED_PACK.isEmpty() && Boolean.getBoolean("radar.farmesh.hdrLinearColortex0")
+    private static final boolean ENABLED = Boolean.parseBoolean(System.getProperty("radar.farmesh.hdrLinearColortex0","true"))
             && !Boolean.getBoolean("radar.farmesh.opt.noPackSkyGrade");
     private static final DhGroundGlState STATE = new DhGroundGlState();
     private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
@@ -32,7 +32,7 @@ public final class DhGroundPackHdr {
     private static java.lang.ref.WeakReference<Object> authorizedPack;
     private static Object lastPipeline;
     private static long frames;
-    private static String reason = ENABLED ? "waiting for hook" : "disabled (experimental)";
+    private static String reason = ENABLED ? "waiting for compatibility probe" : "disabled";
     private DhGroundPackHdr() {}
     static void frameStart() { applied = false; }
     static boolean applied() { return applied; }
@@ -68,12 +68,15 @@ public final class DhGroundPackHdr {
             Class<?> iris=Class.forName("net.irisshaders.iris.Iris");
             Object name=iris.getMethod("getCurrentPackName").invoke(null);
             Object value=iris.getMethod("getCurrentPack").invoke(null);
-            if(!CERTIFIED_PACK.equals(name) || !(value instanceof java.util.Optional<?> opt) || opt.isEmpty()){
-                reason="pack not explicitly certified"; return;
+            if(!(name instanceof String activeName) || !(value instanceof java.util.Optional<?> opt) || opt.isEmpty()){
+                reason="no active pack";return;
             }
             Object current=opt.get();
-            if(authorizedPack==null) authorizedPack=new java.lang.ref.WeakReference<>(current);
-            if(authorizedPack.get()!=current){reason="pack reloaded; restart required to recertify";return;}
+            boolean certified=!CERTIFIED_PACK.isEmpty() && CERTIFIED_PACK.equals(activeName);
+            if(certified){
+                if(authorizedPack==null) authorizedPack=new java.lang.ref.WeakReference<>(current);
+                if(authorizedPack.get()!=current){reason="pack reloaded; restart required to recertify";return;}
+            }
             if(lastPipeline!=pipeline){lastPipeline=pipeline;failed=false;}
             if(failed)return;
             if (!GL.getCapabilities().OpenGL40) { reason="indexed blend unavailable"; return; }
@@ -118,6 +121,9 @@ public final class DhGroundPackHdr {
                 default -> 0;
             };
             if(expectedFormat==0){reason="non-float colortex0: "+format;return;}
+            // The default probe is read-only. Float storage is not proof of
+            // linear radiance (some packs encode material data or sqrt RGB).
+            if(!certified){reason="detected "+activeName+" / "+format+"; radiance encoding unverified, using after-pack";return;}
             int dest=number(target,set.contains(0)?"getAltTexture":"getMainTexture");
             int scene=DhGroundMeshAfterPack.hdrSceneDepth(), live=main.getDepthTextureId();
             int opaque=DhGroundMeshAfterPack.sceneOpaqueDepth(main);
@@ -144,7 +150,8 @@ public final class DhGroundPackHdr {
             double dip=DhGroundMesh.dipFor(height,bend,DhGroundConfig.meshPlanetKm()*1000.0,start);
             dip+=(DhGroundHighAir.tangentDip(height,radius,start)-dip)*weight;
             if(!Double.isFinite(dip)){reason="invalid horizon";return;}
-            double angle=2*Math.PI*level.getTimeOfDay(pt);
+            var packSun=DhGroundPackSun.direction(level);
+            if(packSun==null){reason="unknown pack solar orbit";return;}
             var fog=level.getSkyColor(cam,pt);
             float dry=1f-Math.max(level.getRainLevel(pt),level.getThunderLevel(pt));
             STATE.save();
@@ -188,7 +195,7 @@ public final class DhGroundPackHdr {
                 GL20.glUniformMatrix4fv(uInv,false,MATRIX);
                 GL20.glUniform4f(uParams,(float)height,(float)dip,weight,dry);
                 GL20.glUniform3f(uFog,(float)fog.x,(float)fog.y,(float)fog.z);
-                GL20.glUniform3f(uSun,(float)-Math.sin(angle),(float)Math.cos(angle),0f);
+                GL20.glUniform3f(uSun,packSun.x,packSun.y,packSun.z);
                 GL11.glDrawArrays(GL11.GL_TRIANGLES,0,3);
                 applied=true; frames++; reason="experimental active ("+format+")";
             } finally {
@@ -238,7 +245,7 @@ public final class DhGroundPackHdr {
         deleteObjects();
         applied=false; failed=false; lastPipeline=null;
         // Keep authorizedPack across release: switching packs is not recertification.
-        reason=ENABLED?"waiting for hook":"disabled (experimental)";
+        reason=ENABLED?"waiting for compatibility probe":"disabled";
     }
     private static final String VSH="#version 150\nout vec2 uv; void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.0-1.0,0.0,1.0);}";
     private static final String FSH="""
@@ -334,12 +341,14 @@ public final class DhGroundPackHdr {
             if(!(len2>1e-12)) discard;
             vec3 ray=q.xyz*inversesqrt(len2)*(q.w<0.0?-1.0:1.0);
             float elev=asin(clamp(ray.y,-1.0,1.0)), above=elev+Params.y;
-            float solar=smoothstep(0.8660254,0.9902681,dot(ray,Sun));
+            float solar=smoothstep(0.9902681,0.9986295,dot(ray,Sun));
             float a=0.55*Params.z*atmosphereOpacity(elev,Params.y,Sun.y)*(1.0-solar)*smoothstep(0.0,0.035,above);
             if(!(a>0.0)) discard;
             // Palette is display-space; approximate linear radiance only for
             // explicitly certified linear colortex0 packs, not arbitrary G-buffers.
-            vec3 c=clamp(atmosphereColour(Params.x,Params.y,elev,Fog,ray,Sun,Params.w),0.0,1.0);
+            vec3 neutralRay=vec3(0.0,sin(elev),cos(elev));
+            vec3 neutralSun=vec3(sqrt(max(0.0,1.0-Sun.y*Sun.y)),Sun.y,0.0);
+            vec3 c=clamp(atmosphereColour(Params.x,Params.y,elev,Fog,neutralRay,neutralSun,Params.w),0.0,1.0);
             o=vec4(pow(c,vec3(2.2)),a);
         }
         """;
