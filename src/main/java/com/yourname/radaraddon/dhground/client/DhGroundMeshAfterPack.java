@@ -540,7 +540,15 @@ public final class DhGroundMeshAfterPack {
 			boolean overworld = lv != null && lv.dimension() == net.minecraft.world.level.Level.OVERWORLD;
 			float highHeight = overworld ? (float) (Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().y - lv.getSeaLevel()) : 0f;
 			float highAir = DhGroundHighAir.weight(highHeight);
-			float highSky = overworld && DhGroundConfig.meshSky() ? DhGroundHighAir.skyWeight(highHeight) : 0f;
+			// Pic is only bound to the copied pack image in blend mode.
+			// Do not sample the mesh FBO as if it were sky in cover/horizon.
+			boolean highSkyReady = mode == 2 && sceneFresh && picCopy != 0
+				&& sceneW == main.width && sceneH == main.height
+				&& picW == main.width && picH == main.height
+				&& Float.isFinite(proj.m00()) && Float.isFinite(proj.m11())
+				&& Math.abs(proj.m00()) > 0.00001f && Math.abs(proj.m11()) > 0.00001f
+				&& Double.isFinite(dip);
+			float highSky = overworld && highSkyReady && DhGroundConfig.meshSky() ? DhGroundHighAir.skyWeight(highHeight) : 0f;
 			float daylight = 0f;
 			if (highSky > 0f) {
 				float pt = Minecraft.getInstance().getFrameTime();
@@ -1147,7 +1155,12 @@ public final class DhGroundMeshAfterPack {
 			    fx = min(fx, (fx - 0.8) * 0.25 + 0.8);
 			    float oldT = 1.0 - min(1.0 - exp(-2.0 * pow(max(fx, 0.0), PackFog.y)), PackFog.w);
 			    if (HighAir.x <= 0.0) return oldT;
-			    float slant = max(0.055, max(-sin(elev), HighAir.y / max(distance, 1.0)));
+			    // Geometry is deliberately bent on a small artistic planet.
+			    // Its downward component is not the physical air column.
+			    // Use horizontal distance and sea-relative height instead.
+			    float horizontal = max(0.0, distance * cos(elev));
+			    float h = max(HighAir.y, 1.0);
+			    float slant = max(0.055, h / length(vec2(horizontal, h)));
 			    float columnT = 1.0 - min(1.0 - exp(-0.20 * clamp(PackFog.x, 1.0, 4.0) / slant), PackFog.w);
 			    return mix(oldT, max(oldT, columnT), HighAir.x);
 			}
@@ -1156,9 +1169,12 @@ public final class DhGroundMeshAfterPack {
 			    if (HighAir.x > 0.0) {
 			        // The legacy 60 km cap is for its old fog formula only. A high
 			        // view can reach much farther, and needs the actual slant length.
-			        float actual = z > 0.0 ? z * rayLength(p)
-			            : HighAir.y / max(-sin(elev), 0.0005);
-			        return clamp(actual, 0.0, 4000000.0);
+			        if (z > 0.0) return clamp(z * rayLength(p), 0.0, 4000000.0);
+			        // No measured depth: ease away from the legacy fallback.
+			        // Never jump from a 60 km estimate to a 4M estimate at 2500m.
+			        float oldD = elev < -0.0005 ? min(PackFog.z / tan(-elev), 60000.0) : 60000.0;
+			        float estimated = clamp(HighAir.y / max(-sin(elev), 0.0005), 0.0, 4000000.0);
+			        return mix(oldD, estimated, HighAir.x);
 			    }
 			    return z > 0.0 ? min(z * rayLength(p), 60000.0)
 			        : (elev < -0.0005 ? min(PackFog.z / tan(-elev), 60000.0) : 60000.0);
@@ -1836,15 +1852,24 @@ public final class DhGroundMeshAfterPack {
 			    }
 			    oPack = vec4(0.0);
 			    if (V4Debug != 0) { o = vec4(diagnostic(uv), 1.0); return; }
-			    // Sky and near geometry are never written in normal mode.
+			    // Near geometry is protected. Only the opt-in high-air blend path
+			    // may grade positively identified depth-clear daytime sky.
 			    int kind = owner(uv);
 			    if (kind == 0) {
-			        if (HighAir.z <= 0.0 || HighAir.w <= 0.0 || texture(Scene, uv).r < 0.99999 || dhAt(uv)) discard;
+			        if (Clouds != 2 || HighAir.z <= 0.0 || HighAir.w <= 0.0) discard;
+			        // Nearest depth texels: a filtered far/sky edge must not
+			        // become permission to repaint actual terrain.
+			        ivec2 ss = textureSize(Scene, 0);
+			        ivec2 at = clamp(ivec2(uv * vec2(ss)), ivec2(0), ss - ivec2(1));
+			        if (!(texelFetch(Scene, at, 0).r >= 0.999999) || dhAt(uv)) discard;
 			        if (HasSceneOpaque != 0 && texture(SceneOpaque, uv).r < 0.99999) discard;
 			        vec3 pic = texture(Pic, uv).rgb;
 			        float elev = elevation(uv);
 			        float day = smoothstep(0.18, 0.60, lum(Sky));
-			        float blue = smoothstep(0.025, 0.15, pic.b - pic.r);
+			        float blue = smoothstep(0.035, 0.17, pic.b - pic.r);
+			        // Keep bright cloud cores and the solar disc out of the
+			        // grade. This is still a heuristic, not a pack material ID.
+			        blue *= 1.0 - smoothstep(0.80, 0.98, min(pic.r, min(pic.g, pic.b)));
 			        float rise = smoothstep(0.025, 0.52, elev + Dip);
 			        float w = HighAir.z * HighAir.w * day * blue * rise;
 			        if (w <= 0.001) discard;

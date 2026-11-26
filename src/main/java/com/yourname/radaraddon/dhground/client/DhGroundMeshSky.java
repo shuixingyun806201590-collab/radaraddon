@@ -27,7 +27,7 @@ final class DhGroundMeshSky {
 	}
 
 	/** `height` over the sea; `dip` how far the horizon lies under level (radians; the curve's). */
-	static void draw(Matrix4f pose, Matrix4f projection, double height, double dip, float[] bandColour, float[] fog, float highSky) {
+	static void draw(Matrix4f pose, Matrix4f projection, double height, double dip, float[] bandColour, float[] fog, float highSky, double sunAngle, float dry) {
 		float br = bandColour == null ? 0.66f : bandColour[0], bg = bandColour == null ? 0.79f : bandColour[1], bb2 = bandColour == null ? 0.96f : bandColour[2];
 		float zenith = (float) smooth(2000, 20000, height), band = (float) smooth(1000, 8000, height);
 		if (zenith <= 0 && band <= 0 && dip <= 0) return;
@@ -55,28 +55,39 @@ final class DhGroundMeshSky {
 			if (h < 0) ring(bb, pose, r, h, 0, Math.max(1, (int) Math.ceil(-h)), br, bg, bb2, at, at);
 			ring(bb, pose, r, Math.max(h, 0), Math.max(h, 0) + 8, 4, br, bg, bb2, at, 0f);
 		}
-		if (highSky > 0f) highDome(bb, pose, r, height, dip, fog, highSky);
+		if (highSky > 0f) highDome(bb, pose, r, height, dip, fog, highSky, sunAngle, dry);
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();
 		RenderSystem.restoreProjectionMatrix();
 	}
 
 	// Continuous angular dome with the actual horizon as a row, same draw.
-	private static void highDome(BufferBuilder bb, Matrix4f pose, float r, double height, double dip, float[] fog, float strength) {
+	private static void highDome(BufferBuilder bb, Matrix4f pose, float r, double height, double dip, float[] fog, float strength, double sunAngle, float dry) {
+		float day = DhGroundHighAir.dryDay(sunAngle, dry);
+		double sx = -Math.sin(sunAngle), sy = Math.cos(sunAngle);
 		double h = Math.max(-Math.PI/2, Math.min(Math.PI/2, -dip));
 		for (int k=0;k<28;k++) {
 			double e0 = k<4 ? -Math.PI/2+(h+Math.PI/2)*k/4 : h+(Math.PI/2-h)*(k-4)/24;
 			double e1 = k<4 ? -Math.PI/2+(h+Math.PI/2)*(k+1)/4 : h+(Math.PI/2-h)*(k-3)/24;
-			float[] a=DhGroundHighAir.skyRow(height,e0,dip,fog,strength), b=DhGroundHighAir.skyRow(height,e1,dip,fog,strength);
+			float[] a=DhGroundHighAir.skyRow(height,e0,dip,fog,strength,day), b=DhGroundHighAir.skyRow(height,e1,dip,fog,strength,day);
 			float c0=(float)Math.cos(e0), c1=(float)Math.cos(e1);
 			double s0=Math.sin(e0), s1=Math.sin(e1);
 			for (int az=0;az<AROUND;az++) {
-				vertex(bb,pose,r,c0,s0,az,a[0],a[1],a[2],a[3]);
-				vertex(bb,pose,r,c1,s1,az,b[0],b[1],b[2],b[3]);
-				vertex(bb,pose,r,c1,s1,az+1,b[0],b[1],b[2],b[3]);
-				vertex(bb,pose,r,c0,s0,az+1,a[0],a[1],a[2],a[3]);
+				highVertex(bb,pose,r,c0,s0,az,a,sx,sy,day,e0+dip);
+				highVertex(bb,pose,r,c1,s1,az,b,sx,sy,day,e1+dip);
+				highVertex(bb,pose,r,c1,s1,az+1,b,sx,sy,day,e1+dip);
+				highVertex(bb,pose,r,c0,s0,az+1,a,sx,sy,day,e0+dip);
 			}
 		}
+	}
+
+	// Preserve the already-rendered solar disc and immediate aureole.
+	// Angular guard exceeds the 7.5-degree azimuth grid spacing.
+	private static void highVertex(BufferBuilder bb, Matrix4f pose, float r, float c, double s, int az, float[] colour,
+			double sunX, double sunY, float day, double above) {
+		double dot = AZ_COS[az]*c*sunX + s*sunY;
+		float alpha = colour[3] * DhGroundHighAir.sunKeep(dot, day, above);
+		vertex(bb,pose,r,c,s,az,colour[0],colour[1],colour[2],alpha);
 	}
 
 	/**

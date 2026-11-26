@@ -237,18 +237,26 @@ void main() {
     if (FarArt > 0.5 && FarMode < 0.5) {
         float hc = FarHazeH.x, H = FarHazeH.y, dy = dot(viewPos, normalize(upV));
         float hp = max(hc + dy, -50.0);
-        if (FarHighAir > 0.0) {
-            float past = max(length(relXZ) - FarCurveFrom, 0.0);
-            hp = max(hc + dy + past * past * FarCurve * FarHighAir, -50.0);
-        }
         float k = abs(hp - hc) < 1.0 ? exp(-hc / H) : H * (exp(-hc / H) - exp(-hp / H)) / (hp - hc);
         float T = exp(-vertexDistance * k / FarHaze.x);
+        float physicalHeight = hc + dy;
         if (FarHighAir > 0.0) {
-            float rayD = max(length(viewPos), 1.0);
-            float down = max(-dy / rayD, 0.0);
-            float slant = max(0.055, max(down, hc / rayD));
+            float horizontal = length(relXZ);
+            float past = max(horizontal - FarCurveFrom, 0.0);
+            physicalHeight += past * past * FarCurve;
+            // An actual land surface is not hundreds of km underground
+            // just because the display geometry was curved downward.
+            float endH = max(physicalHeight, -50.0);
+            float delta = hc - endH;
+            float opticalK = abs(delta) < 1.0 ? exp(-hc / H)
+                : H * (exp(-endH / H) - exp(-hc / H)) / delta;
+            float opticalD = length(vec2(horizontal, delta));
+            float correctedT = exp(-opticalD * opticalK / FarHaze.x);
+            // Match the pack's sea-level slant convention; high islands
+            // retain the corrected exponential model where it is clearer.
+            float slant = max(0.055, hc / max(length(vec2(horizontal, hc)), 1.0));
             float columnT = exp(-0.20 / slant);
-            T = mix(T, max(T, columnT), FarHighAir);
+            T = mix(T, max(correctedT, columnT), FarHighAir);
         }
         // (water 11-24, user: no line at the real chunks, which show vanilla's water with no air over it a few hundred blocks
         // off: on water the air comes in smoothly, none there, all of it from 1 - T = 0.4 (some 3.5 km low down) on)
@@ -332,7 +340,7 @@ void main() {
             } else {
                 // (the cloud overhead along the sun: this point's height over the sea up to the cloud base (FarCloudSun.z), across
                 // by the sun's slope (FarCloudSun.xy); FarCloudSun.w the sun high enough (0 low / night))
-                float hSea = FarHazeH.x + dot(viewPos, normalize(upV));
+                float hSea = mix(hc + dy, physicalHeight, FarHighAir);
                 vec2 under = worldXZ + FarCloudSun.xy * max(FarCloudSun.z - hSea, 0.0);
                 g *= 1.0 - FarCloud.w * FarCloudSun.w * cloudCover(under) * (water ? airW : 1.0);
             }
