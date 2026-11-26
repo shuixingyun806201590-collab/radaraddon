@@ -31,7 +31,10 @@ final class DhGroundUploadPacer {
     static int dhColumns(boolean limited) { return limited ? 64 : 1024; }
     // The worst flight workload is near terrain, not at orbital altitude.
     static boolean lowCruise(double height, double speed) {
-        return height < 512 && speed >= 80;
+        return lowCruise(height,speed,false);
+    }
+    static boolean lowCruise(double height,double speed,boolean active) {
+        return height < (active ? 640 : 512) && speed >= (active ? 55 : 80);
     }
     static boolean cruisePressure(boolean cruise, long last, long median, int pending) {
         return cruise && (last >= 25_000_000L || median >= 22_000_000L || pending >= 128);
