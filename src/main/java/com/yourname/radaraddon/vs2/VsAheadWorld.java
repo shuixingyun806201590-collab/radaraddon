@@ -26,6 +26,7 @@ public final class VsAheadWorld {
 	/** Missing lane entries due within one second; includes overlapping lanes. Server thread only. */
 	public int urgentMissing, urgentPeak;
 	public long giveMaxNs, askMaxNs, promoted, cancelledQueued, coalescedLow, incompleteRetry;
+	public final VsAheadTiming queueTime=new VsAheadTiming(), readyTime=new VsAheadTiming(), fillTime=new VsAheadTiming(), classifyTime=new VsAheadTiming(), submitTime=new VsAheadTiming(), buildTime=new VsAheadTiming();
 	/** The fast ships' columns this tick (chunk x, chunk z), for the chunk gate; and whether any were told last tick. */
 	public int[] hot = new int[16];
 	public boolean hadHot;
