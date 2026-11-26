@@ -1258,7 +1258,7 @@ public final class DhGroundMeshAfterPack {
 			    float horizontal = max(0.0, distance * cos(elev));
 			    float h = max(HighAir.y, 1.0);
 			    float slant = max(0.055, h / length(vec2(horizontal, h)));
-			    float columnT = 1.0 - min(1.0 - exp(-0.20 * clamp(PackFog.x, 1.0, 4.0) / slant), PackFog.w);
+			    float columnT = 1.0 - min(1.0 - exp(-0.20 * mix(1.0,1.55,1.0-HighAir.w) / slant), PackFog.w);
 			    return mix(oldT, max(oldT, columnT), HighAir.x);
 			}
 			float meshDistance(vec2 p, float elev) {
@@ -1318,7 +1318,7 @@ public final class DhGroundMeshAfterPack {
 			}
 			// Use the drawn mesh's depth; retain the old sea-plane estimate only as fallback.
 			// In the primed path a terrain pixel behind mesh is not a sky reference.
-			vec3 atmosphereColour(float h,float dip,float elev,vec3 fog,vec3 ray,vec3 sun,float dry);
+			vec3 packAirTarget(vec2 p,float elev);
 			vec3 meshShown(vec2 p, float elev) {
 			    vec3 c = meshTone(p);
 			    if (Clouds != 2) return c;
@@ -1339,7 +1339,7 @@ public final class DhGroundMeshAfterPack {
 			    if (HighAir.x > 0.0) {
 			        // A picture pixel may be a white cloud or solar bloom. Do not
 			        // use that as the optical column's source at high altitude.
-			        vec3 terminal = atmosphereColour(HighAir.y,Dip,elev,Sky,packRay(p),normalize(PackSun),HighAir.w);
+			        vec3 terminal = packAirTarget(p,elev);
 			        air = mix(air, terminal, HighAir.x);
 			    }
 			    return mix(c, air, (1.0 - cloud) * (1.0 - atmosphereT(hazeFar, elev)));
@@ -2043,21 +2043,27 @@ public final class DhGroundMeshAfterPack {
 			    if (!(texelFetch(Scene, at, 0).r >= 0.999999) || dhAt(p)) return false;
 			    return HasSceneOpaque == 0 || texture(SceneOpaque, p).r >= 0.99999;
 			}
+			vec3 packAirTarget(vec2 p,float elev) {
+			    vec3 ray = packRay(p), sun = normalize(PackSun);
+			    vec3 c = atmosphereColour(HighAir.y,Dip,elev,Sky,ray,sun,HighAir.w);
+			    vec3 surfaceFog = mix(c,Sky,smoothstep(0.12,0.50,sun.y));
+			    float surface = outerSurfaceWeight(HighAir.y,Dip,elev,PlanetCurve.x,PlanetCurve.y);
+			    return mix(c,surfaceFog*vec3(0.52,0.63,0.72),surface);
+			}
 			vec3 highSkyGrade(vec2 p, vec3 pic, float elev) {
 			    if (Clouds != 2 || HighAir.z <= 0.0 || !clearPackSky(p)) return pic;
 			    vec3 ray = packRay(p), sun = normalize(PackSun);
 			    float d = clamp(dot(ray,sun),-1.0,1.0);
 			    float above = elev+Dip;
-			    vec3 target = atmosphereColour(HighAir.y,Dip,elev,Sky,ray,sun,HighAir.w);
-			    float surface = outerSurfaceWeight(HighAir.y,Dip,elev,PlanetCurve.x,PlanetCurve.y);
-			    target = mix(target,target*vec3(0.52,0.63,0.72),surface);
+			    vec3 target = packAirTarget(p,elev);
 			    // Do not protect broad white fog merely because it is white. Keep the
 			    // compact pack-owned solar core/near halo and a fraction of cloud detail.
-			    float visible = smoothstep(-0.012,0.018,asin(clamp(sun.y,-1.0,1.0))+Dip);
-			    float core = smoothstep(0.996,0.9994,d)*visible*HighAir.w;
+			    float sunAbove = asin(clamp(sun.y,-1.0,1.0))+Dip;
+			    float visible = smoothstep(-0.055,0.012,sunAbove)*smoothstep(-0.006,0.009,above);
+			    float core = smoothstep(0.9972,0.9994,d)*visible*HighAir.w;
 			    float night = atmosphereOpacity(elev,Dip,sun.y);
 			    float below = 1.0-smoothstep(-0.045,0.015,above);
-			    float strength = HighAir.z*night*(1.0-0.92*core)*mix(0.91,0.68,below);
+			    float strength = HighAir.z*night*(1.0-0.92*core)*mix(0.96,0.86,below);
 			    // Conservative post-tone replacement. No second sun, no additive bloom.
 			    return mix(pic,clamp(target,0.0,1.0),strength);
 			}

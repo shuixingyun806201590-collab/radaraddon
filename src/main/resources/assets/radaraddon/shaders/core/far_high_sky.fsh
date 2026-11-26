@@ -222,7 +222,7 @@ void main() {
     vec3 c = atmosphereColour(h, AirParams.y, elev, AirFog, ray, sun, dry);
     vec3 surfaceFog = mix(c,AirFog,smoothstep(0.12,0.50,sun.y));
     c = outerSurfaceColour(c, surfaceFog, h, AirParams.y, elev, AirPlanet.x, AirPlanet.y);
-    c = outerCloudColour(c, AirFog, ray, AirPlanet.x, AirPlanet.y, OuterCloud, OuterCloudLight);
+    c = outerCloudColour(c, surfaceFog, ray, AirPlanet.x, AirPlanet.y, OuterCloud, OuterCloudLight);
     vec3 solar = solarLayer(ray,sun,h,AirParams.y,dry);
     c = c+(1.0-c)*solar;
     float a = AirParams.z * atmosphereOpacity(elev,AirParams.y,sun.y);

@@ -268,7 +268,7 @@ vec3 edgeSky(vec3 fog) {
     vec3 c = atmosphereColour(h,FarSkyParams.x,elev,fog,ray,sun,dry);
     vec3 surfaceFog = mix(c,fog,smoothstep(0.12,0.50,sun.y));
     c = outerSurfaceColour(c,surfaceFog,h,FarSkyParams.x,elev,FarCurve,FarCurveFrom);
-    c = outerCloudColour(c, fog, ray, FarCurve, FarCurveFrom, OuterCloud, OuterCloudLight);
+    c = outerCloudColour(c, surfaceFog, ray, FarCurve, FarCurveFrom, OuterCloud, OuterCloudLight);
     return mix(fog,c,FarSkyParams.y * atmosphereOpacity(elev,FarSkyParams.x,sun.y));
 }
 void main() {
@@ -500,6 +500,11 @@ void main() {
             // a setting sun as bright as the sky is there. The glint apart: by the sun's height (none under the horizon), the
             // weather (FarCloud.z, 0 in rain) and the light now (weak by moonlight))
             vec3 skyR = mix(FarFogColor.rgb, top, smoothstep(0.0, 0.35, dot(r, up)));
+            float tw = FarSkyParams.y*(1.0-smoothstep(0.12,0.50,FarAirSun.y));
+            if (tw > 0.001) {
+                vec3 rr = vec3(dot(r,east),dot(r,up),dot(r,south));
+                skyR = mix(skyR,atmosphereColour(FarHazeH.x,FarSkyParams.x,asin(clamp(rr.y,-1.0,1.0)),FarFogColor.rgb,rr,normalize(FarAirSun),FarSkyParams.z),tw);
+            }
             float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
             g = mix(g, skyR, fresnel * airW);
             // (the sky session 01225a490: SunDir / SunColour set every frame now (the moon's, weak and cool, at night))
@@ -534,7 +539,16 @@ void main() {
         // (r10, Fable: bright things (snow) the most glaring: from T 0.8 on they go into the haze faster)
         float bright = smoothstep(0.55, 0.8, dot(colour, vec3(0.2126, 0.7152, 0.0722)));
         float Tb = T < 0.8 ? T * mix(1.0, T / 0.8, bright) : T;
-        g = g * Tb + FarHazeColor * (1.0 - Tb);
+        vec3 hazeTarget = FarHazeColor;
+        float twilightMix = FarSkyParams.y*(1.0-smoothstep(0.12,0.50,FarAirSun.y));
+        if (twilightMix > 0.001) {
+            vec3 vr = normalize(viewPos);
+            vec3 worldRay = vec3(dot(vr,normalize(mat3(ModelViewMat)*vec3(1.0,0.0,0.0))),dot(vr,normalize(upV)),dot(vr,normalize(mat3(ModelViewMat)*vec3(0.0,0.0,1.0))));
+            float el = asin(clamp(worldRay.y,-1.0,1.0));
+            vec3 twilightHaze = atmosphereColour(FarHazeH.x,FarSkyParams.x,el,FarFogColor.rgb,worldRay,normalize(FarAirSun),FarSkyParams.z);
+            hazeTarget = mix(hazeTarget,twilightHaze,twilightMix);
+        }
+        g = g * Tb + hazeTarget * (1.0 - Tb);
         float fe = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
         if (FarHighAir > 0.0) fe = mix(fe, smoothstep(0.80, 1.0, length(relXZ) / max(FarFog.y, 1.0)), FarHighAir);
         // (round 2: the edge goes into the fog's own colour, the sky's at the horizon: no step there)
