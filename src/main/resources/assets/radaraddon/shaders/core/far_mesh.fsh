@@ -9,6 +9,7 @@ uniform vec2 FarFog;
 in vec4 vertexColor;
 in vec2 texCoord0;
 in float vertexDistance;
+in float curveSagV;
 in vec3 normalV;
 in vec3 upV;
 in vec3 viewPos;
@@ -427,14 +428,14 @@ void main() {
             vec2 q = abs(relXZ - FarVanillaSquare.yz);
             if (FarVanillaSquare.x > 0.0 && max(q.x, q.y) > FarVanillaSquare.x) {
                 float vn = FarVanillaPlanes.x, vf = FarVanillaPlanes.y;
-                float vDist = 2.0 * vn * vf / ((vf + vn) - (2.0 * vd - 1.0) * (vf - vn));
+                float vDist = vn * vf / max(vf * (1.0 - vd) + vn * vd, 1e-8);
                 cover = vDist > ours * (1.0 + FarDh.w);
             }
         } else if (FarDh.y > 0.0) {
             float d = texture(DhDepth, gl_FragCoord.xy / vec2(textureSize(DhDepth, 0))).r;
             if (d < 1.0) {
                 float n = FarDh.y, f = FarDh.z;
-                cover = 2.0 * n * f / ((f + n) - (2.0 * d - 1.0) * (f - n)) > ours * (1.0 + FarDh.w);
+                cover = n * f / max(f * (1.0 - d) + n * d, 1e-8) > ours * (1.0 + FarDh.w);
             }
         }
         if (!cover) discard;
@@ -526,7 +527,8 @@ void main() {
             vec3 v = normalize(-viewPos);
             float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
             float spec = waterHalfSpec(n,SunDir,v);
-            float glint = mix(pow(spec, 400.0)*0.35, pow(spec, 100.0)*0.12 + pow(spec, 24.0)*0.025, FarHighAir);
+            float glint = pow(spec, 400.0)*0.35;
+            if (FarHighAir > 0.0) glint = mix(glint, pow(spec, 100.0)*0.12 + pow(spec, 24.0)*0.025, FarHighAir);
             lit = mix(lit, sky, fresnel) + SunColour * glint;
         }
         float fa = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
@@ -573,14 +575,23 @@ void main() {
     vec3 ground = colour * light * ao * wl;
     if (FarArt > 0.5 && FarMode < 0.5) {
         float hc = FarHazeH.x, H = FarHazeH.y, dy = dot(viewPos, normalize(upV));
-        float hp = max(hc + dy, -50.0);
-        float k = abs(hp - hc) < 1.0 ? exp(-hc / H) : H * (exp(-hc / H) - exp(-hp / H)) / (hp - hc);
-        float T = exp(-vertexDistance * k / FarHaze.x);
+        // Artistic curvature is a display-space deformation, not real depth
+        // in the atmosphere. Below high-air activation, remove the sag from
+        // the optical endpoint so the same sea/land does not acquire an
+        // abrupt extra fog column just outside DH's flat coverage.
         float physicalHeight = hc + dy;
+        float horizontal = length(relXZ);
+        // Recover the actual interpolated vertex deformation, rather than
+        // recomputing a quadratic inside a coarse triangle.
+        float sag = max(curveSagV, 0.0);
+        physicalHeight += sag;
+        float lowDy = dy + sag * (1.0 - FarHighAir);
+        float hp = max(hc + lowDy, -50.0);
+        float k = abs(hp - hc) < 1.0 ? exp(-hc / H) : H * (exp(-hc / H) - exp(-hp / H)) / (hp - hc);
+        float opticalDistance = sag > 0.0 && FarHighAir < 1.0
+            ? length(vec2(horizontal, lowDy)) : vertexDistance;
+        float T = exp(-opticalDistance * k / FarHaze.x);
         if (FarHighAir > 0.0) {
-            float horizontal = length(relXZ);
-            float past = max(horizontal - FarCurveFrom, 0.0);
-            physicalHeight += past * past * FarCurve;
             // An actual land surface is not hundreds of km underground
             // just because the display geometry was curved downward.
             float endH = max(physicalHeight, -50.0);
@@ -629,8 +640,12 @@ void main() {
         if (!water) g = mix(vec3(gl), g, 1.0 + 0.15 * T);
         g = mix(g, vec3(gl), pow(1.0 - T, FarHaze.y));
         vec3 hazeTarget = FarHazeColor;
-        vec3 airSun = meshAirSun();
-        float twilightMix = FarSkyParams.y*(1.0-smoothstep(0.12,0.50,airSun.y));
+        vec3 airSun = vec3(0.0,-1.0,0.0);
+        float twilightMix = 0.0;
+        if (FarSkyParams.y > 0.0) {
+            airSun = meshAirSun();
+            twilightMix = FarSkyParams.y*(1.0-smoothstep(0.12,0.50,airSun.y));
+        }
         if (twilightMix > 0.001) {
             vec3 vr = normalize(viewPos);
             vec3 worldRay = vec3(dot(vr,normalize(mat3(ModelViewMat)*vec3(1.0,0.0,0.0))),dot(vr,normalize(upV)),dot(vr,normalize(mat3(ModelViewMat)*vec3(0.0,0.0,1.0))));
@@ -687,11 +702,12 @@ void main() {
                 // vector. Fade the tiny near-degenerate region to zero
                 // rather than normalizing zero or inventing a highlight.
                 float spec = waterHalfSpec(n,SunDir,v);
-                float glint = mix(pow(spec,300.0)*0.4, pow(spec,100.0)*0.13+pow(spec,24.0)*0.025,FarHighAir);
+                float glint = pow(spec,300.0)*0.4;
+                if (FarHighAir > 0.0) glint = mix(glint, pow(spec,100.0)*0.13+pow(spec,24.0)*0.025,FarHighAir);
                 g += SunColour * glint * high * FarCloud.z * lit * airW;
             }
         }
-        if (FarCloud.w > 0.0) {
+        if (FarCloud.w > 0.0 && FarCloudSun.w != 0.0) {
             // (AIRC review 11-25: meshClouds off (FarCloudSun.w < 0) the shadows exactly as before (the approved freeze, V8): two
             // octaves of cloudValue, no sun offset. Only with the far clouds on, each shadow under its cloud along the sun)
             if (FarCloudSun.w < 0.0) {
@@ -701,7 +717,7 @@ void main() {
             } else {
                 // (the cloud overhead along the sun: this point's height over the sea up to the cloud base (FarCloudSun.z), across
                 // by the sun's slope (FarCloudSun.xy); FarCloudSun.w the sun high enough (0 low / night))
-                float hSea = mix(hc + dy, physicalHeight, FarHighAir);
+                float hSea = physicalHeight;
                 vec2 under = worldXZ + FarCloudSun.xy * max(FarCloudSun.z - hSea, 0.0);
                 g *= 1.0 - FarCloud.w * FarCloudSun.w * cloudCover(under, FarHighAir) * (water ? airW : 1.0);
             }
@@ -723,7 +739,8 @@ void main() {
         // depth and material opaque: enabling blending here breaks the DH
         // cover and dual ground/water passes.
         float coverageFade = 1.0 - fe * fe * (3.0 - 2.0 * fe);
-        vec3 terminal = coverageFade < 0.999 ? edgeSky(FarFogColor.rgb) : FarFogColor.rgb;
+        vec3 terminal = FarFogColor.rgb;
+        if (FarSkyParams.y > 0.0 && coverageFade < 0.999) terminal = edgeSky(terminal);
         fragColor = vec4(mix(terminal, g, coverageFade), 1.0);
         return;
     }

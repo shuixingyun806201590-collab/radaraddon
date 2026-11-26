@@ -11,12 +11,18 @@ final class DhGroundMeshPart {
 	final VertexBuffer buffer;
 	final int vertices;
 	final long group, hash;
+	final boolean hasWater;
 
 	DhGroundMeshPart(VertexBuffer buffer, int vertices) {
 		this(buffer, vertices, Long.MIN_VALUE, 0);
 	}
 
 	DhGroundMeshPart(VertexBuffer buffer, int vertices, long group, long hash) {
+		this(buffer, vertices, group, hash, true); // unknown: retain all draws
+	}
+
+	DhGroundMeshPart(VertexBuffer buffer, int vertices, long group, long hash, boolean hasWater) {
+		this.hasWater = hasWater;
 		this.buffer = buffer;
 		this.vertices = vertices;
 		this.group = group;

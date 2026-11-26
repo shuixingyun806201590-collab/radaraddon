@@ -89,14 +89,19 @@ public final class VsAheadProxy {
 			}
 			boolean part = density != null && doFillOk();
 			ProtoChunk chunk = new ProtoChunk(new ChunkPos(cx, cz), UpgradeData.EMPTY, part ? new VsAheadHeights(low << 4, (high - low + 1) << 4) : heights, biomes, null);
+			long fillStart=System.nanoTime();
 			fill(chunk);
+			long filled=System.nanoTime();
 			// from the top down: the first section that holds anything ends the empty ones
 			int firstEmpty = high + 1;
 			while (firstEmpty - 1 >= low && chunk.getSection(chunk.getSectionIndexFromSectionY(firstEmpty - 1)).hasOnlyAir()) firstEmpty--;
 			int n = Math.max(0, Math.min(firstEmpty - 1, upTo) - low + 1);
 			byte[][] dense = new byte[n][];
 			for (int i = 0; i < n; i++) dense[i] = kinds(chunk.getSection(chunk.getSectionIndexFromSectionY(low + i)));
-			return new VsAheadColumn(cx, cz, low, firstEmpty, dense, false, System.nanoTime() - began);
+			VsAheadColumn result=new VsAheadColumn(cx, cz, low, firstEmpty, dense, false, System.nanoTime() - began);
+			result.fillNs=filled-fillStart;
+			result.classifyNs=System.nanoTime()-filled;
+			return result;
 		} catch (Throwable t) {
 			VsTerrainAhead.complain("working out the ground of column " + cx + " " + cz, t);
 			return new VsAheadColumn(cx, cz, low, top + 1, new byte[0][], true, System.nanoTime() - began);
@@ -184,28 +189,40 @@ public final class VsAheadProxy {
 		return is;
 	}
 
-	/** A section's 4096 kinds, or its one kind. */
+	/** A section's 4096 kinds, or its one kind. No cross-section memo or change to generator output. */
+	private static volatile boolean memoKinds = !Boolean.getBoolean("radar.vspeed.opt.noKindMemo");
+	private static final java.util.concurrent.atomic.AtomicInteger kindChecks = new java.util.concurrent.atomic.AtomicInteger();
 	private static byte[] kinds(LevelChunkSection section) {
 		if (section.hasOnlyAir()) return new byte[]{VsAheadColumn.AIR};
-		byte[] out = new byte[4096];
-		byte first = -1;
-		boolean same = true;
-		for (int y = 0; y < 16; y++) {
-			for (int z = 0; z < 16; z++) {
-				for (int x = 0; x < 16; x++) {
-					BlockState state = section.getBlockState(x, y, z);
-					byte kind;
-					if (state.isAir()) kind = VsAheadColumn.AIR;
-					else {
-						FluidState fluid = state.getFluidState();
-						kind = fluid.isEmpty() || !state.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO).isEmpty() ? VsAheadColumn.SOLID
-								: fluid.is(FluidTags.LAVA) ? VsAheadColumn.LAVA : VsAheadColumn.WATER;
-					}
-					out[x + 16 * z + 256 * y] = kind;
-					if (first < 0) first = kind;
-					else if (kind != first) same = false;
-				}
+		if (!memoKinds) return kindsOriginal(section);
+		byte[] result=VsAheadKinds.classify(i -> section.getBlockState(i&15, i>>8, (i>>4)&15), VsAheadProxy::kind);
+		if (kindChecks.get()<32 && kindChecks.getAndIncrement()<32) {
+			byte[] reference=kindsOriginal(section);
+			if (!java.util.Arrays.equals(reference,result)) {
+				memoKinds=false;
+				com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[VsAhead] state memo differs from original section; disabled");
+				return reference;
 			}
+		}
+		return result;
+	}
+
+	private static int kind(BlockState state) {
+		if (state.isAir()) return VsAheadColumn.AIR;
+		FluidState fluid=state.getFluidState();
+		return fluid.isEmpty() || !state.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO).isEmpty()
+			? VsAheadColumn.SOLID : fluid.is(FluidTags.LAVA) ? VsAheadColumn.LAVA : VsAheadColumn.WATER;
+	}
+
+	private static byte[] kindsOriginal(LevelChunkSection section) {
+		byte[] out=new byte[4096];
+		byte first=-1;
+		boolean same=true;
+		for (int i=0;i<4096;i++) {
+			byte k=(byte)kind(section.getBlockState(i&15,i>>8,(i>>4)&15));
+			out[i]=k;
+			if(i==0) first=k;
+			else if(k!=first) same=false;
 		}
 		return same ? new byte[]{first} : out;
 	}

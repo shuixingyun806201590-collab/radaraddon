@@ -12,6 +12,8 @@ public final class VsAheadColumn {
 	public final byte[][] dense;
 	public final boolean failed;
 	public final long nanos;
+    public final long readyNs;
+    public long fillNs, classifyNs;
 
 	public VsAheadColumn(int cx, int cz, int low, int firstEmpty, byte[][] dense, boolean failed, long nanos) {
 		this.cx = cx;
@@ -21,5 +23,6 @@ public final class VsAheadColumn {
 		this.dense = dense;
 		this.failed = failed;
 		this.nanos = nanos;
+        this.readyNs = System.nanoTime();
 	}
 }

@@ -23,9 +23,14 @@ public final class VsAheadWorld {
 	/** Ships too fast for chunks to be made about them (the config's noNewChunksSpeed): when each was last seen so. */
 	public final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap lastTooFast = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
 	public int pending, fastShips;
+	/** Missing lane entries due within one second; includes overlapping lanes. Server thread only. */
+	public int urgentMissing, urgentPeak;
+	public long giveMaxNs, askMaxNs, promoted, cancelledQueued, coalescedLow, incompleteRetry;
+	public final VsAheadTiming queueTime=new VsAheadTiming(), readyTime=new VsAheadTiming(), fillTime=new VsAheadTiming(), classifyTime=new VsAheadTiming(), submitTime=new VsAheadTiming(), buildTime=new VsAheadTiming();
 	/** The fast ships' columns this tick (chunk x, chunk z), for the chunk gate; and whether any were told last tick. */
 	public int[] hot = new int[16];
-	public boolean hadHot;
+	public boolean hadHot, retiring;
+	public long retireRetryAt;
 	public long asked, given, sectionsEmpty, sectionsDense, removed, takenByVs, failed, jobNanos, jobs;
 	/** Of those: columns whose ground had to be worked out block by block, and the time they took; the longest any column took. */
 	public long fullJobs, fullNanos, worstNanos;

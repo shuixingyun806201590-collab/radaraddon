@@ -71,6 +71,9 @@ public final class DhGroundServer {
 	 */
 	private static volatile java.util.concurrent.Semaphore gate;
 	private static int poolThreads, heldBack;
+	private static final boolean VS_PRIORITY = !Boolean.getBoolean("radar.farmesh.opt.noVsPriority");
+	private static long vsPriorityUntil, vsPrefetchSkipped, vsPriorityTicks, prefetchRaces;
+	private static int vsPendingPeak, vsUrgentPeak;
 	private static boolean saidFailed;
 
 	private DhGroundServer() {
@@ -347,6 +350,8 @@ public final class DhGroundServer {
 
 	private static void ahead(ServerPlayer player, DhGroundAsker asker) {
 		if (!asker.colours || player.hasDisconnected() || !(player.level() instanceof ServerLevel level)) return;
+		// Speculative visual work must not compete with overdue collision terrain.
+		if (VS_PRIORITY && tick < vsPriorityUntil) { vsPrefetchSkipped++; return; }
 		DhGroundWorld world = WORLDS.get(level.dimension());
 		if (world == null || world.maker == null || world.name != asker.world) return;
 		double x = player.getX(), z = player.getZ(), y = player.getEyeY();
@@ -385,8 +390,7 @@ public final class DhGroundServer {
 			if (waiting.get() >= threads) break;
 			if (world.coloured.containsKey(key)) continue;
 			// (kept within bounds on the server tick: DhGroundServer.trim)
-			make(world, key, true, world.coloured);
-			madeAhead++;
+			if (make(world, key, true, world.coloured) != null) madeAhead++;
 		}
 	}
 
@@ -410,7 +414,9 @@ public final class DhGroundServer {
 	private static CompletableFuture<DhGroundTile> make(DhGroundWorld world, long key, boolean colours, java.util.Map<Long, CompletableFuture<DhGroundTile>> into) {
 		ensurePool();
 		CompletableFuture<DhGroundTile> tile = new CompletableFuture<>();
-		into.put(key, tile);
+		// A request worker may have reserved this key since containsKey().
+		// Never replace its future or generate the same tile twice.
+		if (into.putIfAbsent(key, tile) != null) { prefetchRaces++; return null; }
 		waiting.incrementAndGet();
 		java.util.concurrent.Semaphore g = gate;
 		pool.execute(() -> {
@@ -598,11 +604,34 @@ public final class DhGroundServer {
 		long cpuNow = cpuNanos.get();
 		adaptiveTick(poolThreads <= 0 ? 0 : (cpuNow - adaptiveLastCpu) / (poolThreads * 1e9), mspt);
 		adaptiveLastCpu = cpuNow;
-		int half = poolThreads / 2;
-		if (mspt > 45 && heldBack < half && gate.tryAcquire(half - heldBack)) heldBack = half;
-		else if (mspt < 35 && heldBack > 0) {
-			gate.release(heldBack);
-			heldBack = 0;
+		// Permit adjustment runs separately every tick, not only once per second.
+	}
+	private static void prioritizePhysics(net.minecraft.server.MinecraftServer server) {
+		if (server == null) return;
+		if (VS_PRIORITY && !ASKERS.isEmpty() && net.minecraftforge.fml.ModList.get().isLoaded("valkyrienskies")) {
+			int pending=0, urgentMissing=0;
+			for (ServerLevel level : server.getAllLevels()) {
+				var ahead=com.yourname.radaraddon.vs2.VsTerrainAhead.peek(level);
+				if (ahead!=null && (ahead.fastShips>0 || ahead.urgentMissing>0)) {
+					pending=Math.max(pending,ahead.pending);
+					urgentMissing=Math.max(urgentMissing,ahead.urgentMissing);
+				}
+			}
+			vsPendingPeak=Math.max(vsPendingPeak,pending);
+			vsUrgentPeak=Math.max(vsUrgentPeak,urgentMissing);
+			if (pending>=96 || urgentMissing>=8) vsPriorityUntil=tick+20;
+			if (tick<vsPriorityUntil) vsPriorityTicks++;
+		}
+		if (gate == null) return;
+		float mspt=server.getAverageTickTime();
+		int half=poolThreads/2;
+		boolean urgent=VS_PRIORITY && tick<vsPriorityUntil;
+		int target=urgent || mspt>45 ? half : mspt<35 ? 0 : heldBack;
+		// Nonblocking, incremental: a busy pool rarely has all half free at once.
+		while (heldBack<target && gate.tryAcquire()) heldBack++;
+		if (heldBack>target) {
+			gate.release(heldBack-target);
+			heldBack=target;
 		}
 	}
 
@@ -614,6 +643,7 @@ public final class DhGroundServer {
 		// (sampled whether anyone asks: "the last 10 s" goes to nothing when nobody does)
 		if (tick % 20 == 0) RATE.sample(System.nanoTime(), made.get(), sent, overBudget + outOfRange);
 		if (tick % 20 == 0) govern(net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer());
+		prioritizePhysics(net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer());
 		if (ASKERS.isEmpty()) return;
 		// (the tiles kept, within bounds: the farthest from every asker go first, a batch at a time)
 		if (tick % 20 == 0) for (DhGroundWorld w : WORLDS.values()) {
@@ -834,6 +864,8 @@ public final class DhGroundServer {
 		pool = null;
 		gate = null;
 		heldBack = 0;
+		vsPriorityUntil=vsPrefetchSkipped=vsPriorityTicks=prefetchRaces=0;
+		vsPendingPeak=vsUrgentPeak=0;
 	}
 
 	@SubscribeEvent
@@ -866,6 +898,7 @@ public final class DhGroundServer {
 			+ (madeAhead > 0 ? "; made ahead of fast mesh clients " + madeAhead : "")
 			+ stages()
 			+ String.format(Locale.ROOT, "; tile threads %d (%d held back while ticks run long); kept tiles let go %d; true heights: columns read %d (%d as chunks went), changed %d, sent %d, on disk %s; adaptive cells %s; disk cache %s; biome cache %d hits, %d misses; climate lattice asks %d, interpolated agreeing %d of %d checked", poolThreads, heldBack, trimmed, DhGroundTruthHeights.read, DhGroundTruthHeights.unloadRead, DhGroundTruthHeights.changed, columnsSent, truthDiskStatus(), adaptiveStatus(), diskStatus(), DhGroundMaker.CACHE_HITS.get(), DhGroundMaker.CACHE_MISSES.get(), DhGroundMaker.LATTICE_ASKS.get(), DhGroundMaker.CLIMATE_SAME.get(), DhGroundMaker.CLIMATE_ALL.get()) + climateTiers()
+			+ "; VS priority " + VS_PRIORITY + " active " + (tick<vsPriorityUntil) + " ticks " + vsPriorityTicks + " pending peak " + vsPendingPeak + " urgent peak " + vsUrgentPeak + " speculative skips " + vsPrefetchSkipped + " duplicate prefetch prevented " + prefetchRaces
 			+ (DhGroundConfig.meshTruth() ? String.format(Locale.ROOT, "; truth (loaded world's tops): read %.3f ms a tick on average, %.3f p99, %.3f at most (%d samples that tick; budget %.1f, %d samples a tick at most); its thread's CPU %.3f / %.3f / %.3f (%d samples that tick; %.0f ns a sample), samples %d, tiles gained %d, sent again %d, left for the next tick %d, kept %d", DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.spentAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.p99() / 1e6, DhGroundTruth.longest / 1e6, DhGroundTruth.longestSamples, DhGroundTruth.BUDGET_NS / 1e6, DhGroundTruth.SAMPLES_TICK, DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.cpuAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.cpuP99() / 1e6, DhGroundTruth.cpuLongest / 1e6, DhGroundTruth.cpuLongestSamples, DhGroundTruth.samples == 0 ? 0 : (double) DhGroundTruth.cpuAll / DhGroundTruth.samples, DhGroundTruth.samples, DhGroundTruth.gained, DhGroundTruth.pushed, DhGroundTruth.deferred, truthKept()) : "")
 			+ (DhGroundMaker.TILES_CHECKED.get() > 0 ? String.format(Locale.ROOT, "; column cache proof: tiles %d checked, %d different; columns %d checked, %d different", DhGroundMaker.TILES_CHECKED.get(), DhGroundMaker.TILES_DIFFERENT.get(), DhGroundMaker.COLUMNS_CHECKED.get(), DhGroundMaker.COLUMNS_DIFFERENT.get()) : "");
 	}
