@@ -910,7 +910,8 @@ public final class DhGroundMesh {
 		if (!afterPack && art && DhGroundConfig.meshArtSky() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) DhGroundMeshSky.tint(e.getPoseStack().last().pose(), e.getProjectionMatrix(), dipNow, fog, dry * (1f - highSky));
 		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, dipNow, art ? HAZE : null, fog, highSky,
 			2 * Math.PI * level.getTimeOfDay(e.getPartialTick()), dry, bend / (2 * planet), curveFrom);
-		float far = (float) DhGroundHighAir.meshFarPlane(reach,height,bend/(2*planet),curveFrom,highAir), near = 16f;
+		float far = (float) DhGroundHighAir.meshFarPlane(reach,height,bend/(2*planet),curveFrom,highAir);
+		float near = (float) DhGroundHighAir.meshNearPlane(height,highAir,far);
 		Matrix4f proj = new Matrix4f(camProj);
 		proj.m22((far + near) / (near - far));
 		proj.m32(2 * far * near / (near - far));
@@ -1151,7 +1152,11 @@ public final class DhGroundMesh {
 			// (water owner mask, debug: W's code from the main depth now against G's kept one, before W's prime)
 			if (water) DhGroundComposite.ownerPass(1, sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far);
 			// (loaded yield: at G only; W keeps G's depth, so the mesh's water gives way there too, vanilla's own water being there)
-			float loadedHalf = !water && DhGroundComposite.loadedYield ? mc.options.getEffectiveRenderDistance() * 16f : 0f;
+			// At extreme altitude, vanilla's apparent loaded square is not
+			// reliable proof of visible ground. Keep per-pixel depth ownership
+			// but do not force a zero-depth exclusion over that square.
+			float loadedHalf = !water && DhGroundComposite.loadedYield && compHighSky < 0.99f
+				? mc.options.getEffectiveRenderDistance() * 16f : 0f;
 			COMP_VIEW.transformDirection(COMP_EAST.set(1, 0, 0));
 			DhGroundComposite.prime(sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), vp.m00(), vp.m11(), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far, compNear, compFar, COMP_UP.x, COMP_UP.y, COMP_UP.z, water, COMP_EAST.x, COMP_EAST.y, COMP_EAST.z, loadedHalf);
 			if (!water) DhGroundComposite.ownerPass(0, sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far);

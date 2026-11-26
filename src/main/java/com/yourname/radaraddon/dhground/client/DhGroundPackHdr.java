@@ -341,8 +341,8 @@ public final class DhGroundPackHdr {
             if(!(len2>1e-12)) discard;
             vec3 ray=q.xyz*inversesqrt(len2)*(q.w<0.0?-1.0:1.0);
             float elev=asin(clamp(ray.y,-1.0,1.0)), above=elev+Params.y;
-            // No directional hole in the pre-composite atmosphere either.
-            float a=0.35*Params.z*atmosphereOpacity(elev,Params.y,Sun.y)*smoothstep(0.0,0.035,above);
+            float solar=smoothstep(0.9902681,0.9986295,dot(ray,Sun));
+            float a=0.55*Params.z*atmosphereOpacity(elev,Params.y,Sun.y)*(1.0-solar)*smoothstep(0.0,0.035,above);
             if(!(a>0.0)) discard;
             // Palette is display-space; approximate linear radiance only for
             // explicitly certified linear colortex0 packs, not arbitrary G-buffers.

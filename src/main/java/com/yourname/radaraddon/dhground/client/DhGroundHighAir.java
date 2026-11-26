@@ -30,6 +30,16 @@ final class DhGroundHighAir {
         double needed = Math.hypot(corner, vertical) * 1.025;
         return legacy + Math.max(0, needed-legacy)*Math.min(1,high);
     }
+    // Only FarMesh's private terrain projection, never the game's camera.
+    // Above 16 km normal terrain is far from the eye, so a larger near
+    // plane reduces water/bed and inter-tier depth quantization. Fade the
+    // change in, cap it, and keep the low-altitude projection unchanged.
+    static double meshNearPlane(double height,double high,double far) {
+        if(!Double.isFinite(height)||!Double.isFinite(high)||!Double.isFinite(far)
+                ||height<=16000||high<=0||far<=160) return 16;
+        double target=Math.min(8192,Math.min(height/16,far/32));
+        return 16+Math.max(0,target-16)*smooth(16000,24000,height)*Math.min(1,high);
+    }
     static double tangentDistance(double h, double r, double start) {
         if (!(h > 0) || !(r > 0) || !Double.isFinite(h) || !Double.isFinite(r)) return Math.max(0, start);
         return Math.hypot(Math.max(0, start), Math.sqrt(2*h*r));

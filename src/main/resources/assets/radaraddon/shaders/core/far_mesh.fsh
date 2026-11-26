@@ -472,7 +472,9 @@ void main() {
     // the light map's floor (0.03 of noon's), dark but never black, the same at every depth past 15.)
     float bedLight = 1.0;
     if (!water) {
-        float wa = texelFetch(Sampler1, ivec2(texCoord0 * vec2(textureSize(Sampler1, 0))), 0).a * 255.0;
+        ivec2 waterSize=textureSize(Sampler1,0);
+        ivec2 waterPixel=clamp(ivec2(texCoord0*vec2(waterSize)),ivec2(0),waterSize-ivec2(1));
+        float wa = texelFetch(Sampler1, waterPixel, 0).a * 255.0;
         if (wa < 127.5) {
             const float DEPTH_UNKNOWN = 3.0;
             float d = wa < 0.5 ? DEPTH_UNKNOWN : wa / 6.0;

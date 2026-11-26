@@ -238,8 +238,7 @@ vec3 outerCloudColour(vec3 base, vec3 fog, vec3 ray, float curve, float start, v
     float tangent = sqrt(start*start + params.z/curve);
     float cap = min(tangent, 1000000.0);
     if (distance < 0.76*params.w || distance >= cap) return base;
-    // Allow the overlap even when the cloud horizon lies inside mesh reach.
-    if (cap <= 0.76*params.w) return base;
+    if (cap <= params.w) return base;
     float edge=distance/params.w;
     float w = (1.0-(1.0-smoothstep(0.85,1.0,edge))*(1.0-smoothstep(0.76,0.99,edge)))
         * (1.0-smoothstep(0.78,0.99,distance/max(cap,1.0)))
