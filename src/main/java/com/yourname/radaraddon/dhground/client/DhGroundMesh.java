@@ -1101,9 +1101,8 @@ public final class DhGroundMesh {
 	 * the old value exactly.
 	 */
 	static double dipFor(double h, double bend, double planet, double from) {
-		if (bend <= 0) return 0;
+		if (!(h > 0 && bend > 0 && planet > 0) || !Double.isFinite(h) || !Double.isFinite(bend) || !Double.isFinite(planet) || !Double.isFinite(from)) return 0;
 		if (from <= 0) return Math.min(Math.toRadians(30), Math.sqrt(2 * h * bend / planet));
-		if (h <= 0) return 0;
 		double rEff = planet / bend, r = Math.sqrt(from * from + 2 * h * rEff), sink = (r - from) * (r - from) / (2 * rEff);
 		return Math.min(Math.toRadians(30), Math.atan((h + sink) / r));
 	}
@@ -1515,6 +1514,7 @@ public final class DhGroundMesh {
 		long sync;
 		int refs;
 		boolean ready;
+		long lastBusyFrame = Long.MIN_VALUE;
 		RetireFence(long sync) { this.sync=sync; }
 		void release() {
 			if (--refs == 0 && sync != 0) {
@@ -1529,8 +1529,9 @@ public final class DhGroundMesh {
 		if (old==null || frames-old.frame()<VB_WAIT) return null;
 		RetireFence fence=old.fence();
 		if (fence!=null && !fence.ready) {
+			if (fence.lastBusyFrame == frames) return null;
 			int result=org.lwjgl.opengl.GL32.glClientWaitSync(fence.sync,0,0L);
-			if (result==org.lwjgl.opengl.GL32.GL_TIMEOUT_EXPIRED) { fenceBusy++; return null; }
+			if (result==org.lwjgl.opengl.GL32.GL_TIMEOUT_EXPIRED) { fence.lastBusyFrame=frames; fenceBusy++; return null; }
 			if (result!=org.lwjgl.opengl.GL32.GL_ALREADY_SIGNALED && result!=org.lwjgl.opengl.GL32.GL_CONDITION_SATISFIED) {
 				VB_FREE.remove();
 				old.buffer().close();
