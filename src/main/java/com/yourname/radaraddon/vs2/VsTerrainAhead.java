@@ -58,6 +58,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class VsTerrainAhead {
 	private static final Map<ResourceKey<Level>, VsAheadWorld> WORLDS = new HashMap<>();
 	private static final int WAITING = 1024;
+	private static final boolean COALESCE_LOW = !Boolean.getBoolean("radar.vspeed.opt.noVerticalCoalesce");
 	private static final AtomicInteger COMPLAINTS = new AtomicInteger();
 	/** A ship that was fast is followed for this many ticks after (its own surroundings only). */
 	/** A ship that was fast and is not is followed this long (its own surroundings): with keepTicks at its 200 and the sweep once a second, what was given for it is taken back within 40 s of its stop. */
@@ -134,6 +135,7 @@ public final class VsTerrainAhead {
 			if (h == null) continue;
 			h.pending = false;
 			h.job = null;
+			h.request = null;
 			if (r.failed) {
 				w.failed++;
 				h.retry = tick + 200;
@@ -141,6 +143,11 @@ public final class VsTerrainAhead {
 			}
 			if (knownToVs(level, r.cx, r.cz)) {
 				h.have = top + 1;
+				continue;
+			}
+			// Real terrain may have replaced and then released the previous upper interval while this job ran.
+			if (!VsAheadRequest.covers(r.low, r.firstEmpty, r.dense.length, h.have, top)) {
+				w.incompleteRetry++;
 				continue;
 			}
 			if (core == null) {
@@ -255,7 +262,7 @@ public final class VsTerrainAhead {
 					h.have = top + 1;
 					if (queueEdits>0 && h.pending && h.job!=null) {
 						queueEdits--;
-						if(h.job.cancelQueued()) { h.job=null; h.pending=false; w.pending--; w.cancelledQueued++; }
+						if(h.job.cancelQueued()) { h.job=null; h.request=null; h.pending=false; w.pending--; w.cancelledQueued++; }
 					}
 					continue;
 				}
@@ -263,6 +270,7 @@ public final class VsTerrainAhead {
 				long due = w.laneFast[k] ? tick + (long) (i * seconds * 20.0 / Math.max(1, w.laneCount[k])) : tick;
 				if (due-tick<=20) w.urgentMissing++;
 				if (h.pending) {
+					if (COALESCE_LOW && h.request!=null && h.request.lower(low)) w.coalescedLow++;
 					if (queueEdits>0 && h.job!=null && h.job.shouldPromote(due)) {
 						queueEdits--;
 						if(h.job.promote(due)) w.promoted++;
@@ -281,12 +289,15 @@ public final class VsTerrainAhead {
 				VsAheadProxy proxy = w.proxy;
 				VsAheadWorld to = w;
 				int have = h.have;
-				VsAheadJob job=new VsAheadJob(due, w.jobs2++, () -> to.ready.add(proxy.column(cx, cz, low, have, margin)));
+				VsAheadRequest request=new VsAheadRequest(low);
+				VsAheadJob job=new VsAheadJob(due, w.jobs2++, () -> to.ready.add(proxy.column(cx, cz, request.claim(), have, margin)));
+				h.request=request;
 				h.job=job;
 				try {
 					job.submit(pool());
 				} catch (RuntimeException ex) {
 					h.job=null;
+					h.request=null;
 					h.pending=false;
 					w.pending--;
 					h.retry=tick+1;
@@ -313,7 +324,7 @@ public final class VsTerrainAhead {
 			// Obsolete queued work should not outrank the next ship's path.
 			if (cancels>0 && h.pending && tick-h.wanted>20 && h.job!=null) {
 				cancels--;
-				if(h.job.cancelQueued()) { h.pending=false; h.job=null; w.pending--; w.cancelledQueued++; }
+				if(h.job.cancelQueued()) { h.pending=false; h.job=null; h.request=null; w.pending--; w.cancelledQueued++; }
 			}
 			if (h.pending || tick - h.wanted <= keep) continue;
 			int cx = VsAheadMath.keyX(e.getLongKey()), cz = VsAheadMath.keyZ(e.getLongKey());
@@ -331,7 +342,7 @@ public final class VsTerrainAhead {
 	/** Switched off, or the world is not VS's any more: what we gave is taken back. */
 	private static void cancelQueued(VsAheadWorld w) {
 		for (VsAheadHeld h : w.held.values()) if(h.job!=null && h.job.cancelQueued()) {
-			h.job=null; h.pending=false; w.pending--; w.cancelledQueued++;
+			h.job=null; h.request=null; h.pending=false; w.pending--; w.cancelledQueued++;
 		}
 	}
 
@@ -440,7 +451,7 @@ public final class VsTerrainAhead {
 			VsAheadWorld w = en.getValue();
 			String line = String.format(Locale.ROOT, "[VsAhead] %s: %d fast ships; %d columns followed, %d being worked out; asked %d, given %d (%d empty and %d dense sections), taken back %d, taken over by VS %d, failed %d; %.2f ms a column (%d of them block by block, %.1f ms each; the longest %.0f ms)",
 					en.getKey().location(), w.fastShips, w.held.size(), w.pending, w.asked, w.given, w.sectionsEmpty, w.sectionsDense, w.removed, w.takenByVs, w.failed, w.jobs == 0 ? 0 : w.jobNanos / 1.0e6 / w.jobs, w.fullJobs, w.fullJobs == 0 ? 0 : w.fullNanos / 1.0e6 / w.fullJobs, w.worstNanos / 1.0e6);
-			src.sendSuccess(() -> Component.literal(line + String.format(Locale.ROOT, "; urgent missing lane entries %d (peak %d), terrain give max %.2f ms, ask max %.2f ms",w.urgentMissing,w.urgentPeak,w.giveMaxNs/1e6,w.askMaxNs/1e6) + "; promoted " + w.promoted + ", obsolete jobs cancelled " + w.cancelledQueued), false);
+			src.sendSuccess(() -> Component.literal(line + String.format(Locale.ROOT, "; urgent missing lane entries %d (peak %d), terrain give max %.2f ms, ask max %.2f ms",w.urgentMissing,w.urgentPeak,w.giveMaxNs/1e6,w.askMaxNs/1e6) + "; promoted " + w.promoted + ", obsolete jobs cancelled " + w.cancelledQueued + ", vertical coalesces " + w.coalescedLow + ", incomplete retries " + w.incompleteRetry), false);
 		}
 		return 1;
 	}
