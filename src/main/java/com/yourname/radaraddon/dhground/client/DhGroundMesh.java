@@ -1482,8 +1482,10 @@ public final class DhGroundMesh {
 		budget = quota(budget, whole);
 		long lastWhole=DhGroundFrameClock.lastWhole();
 		if (lastWhole<=0) recoveryUntil=0;
-		else if (LAND_PACER && DhGroundUploadPacer.recoveryTrigger(lastWhole,whole,Math.hypot(wayX,wayZ),traceBacklog))
-			recoveryUntil=start+DhGroundUploadPacer.RECOVERY_NS;
+		else if (LAND_PACER) {
+			long hold=DhGroundUploadPacer.recoveryHold(lastWhole,whole,Math.hypot(wayX,wayZ),traceBacklog);
+			if (hold>0) recoveryUntil=Math.max(recoveryUntil,start+hold);
+		}
 		uploadPressure=LAND_PACER && (DhGroundUploadPacer.pressured(lastWhole,whole,start<landingUntil) || start<recoveryUntil);
 		tracePaced=uploadPressure;
 		if(uploadPressure) { budget=DhGroundUploadPacer.budget(budget,DhGroundFrameClock.spent()); pressuredFrames++; }

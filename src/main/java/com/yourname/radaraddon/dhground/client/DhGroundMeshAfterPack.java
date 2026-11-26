@@ -548,7 +548,7 @@ public final class DhGroundMeshAfterPack {
 				&& Float.isFinite(proj.m00()) && Float.isFinite(proj.m11())
 				&& Math.abs(proj.m00()) > 0.00001f && Math.abs(proj.m11()) > 0.00001f
 				&& Double.isFinite(dip);
-			float highSky = overworld && highSkyReady && DhGroundConfig.meshSky() ? DhGroundHighAir.skyWeight(highHeight) : 0f;
+			float highSky = overworld && highSkyReady && fogFresh && fogTex != 0 && DhGroundConfig.meshSky() ? DhGroundHighAir.skyWeight(highHeight) : 0f;
 			float daylight = 0f;
 			if (highSky > 0f) {
 				float pt = Minecraft.getInstance().getFrameTime();
@@ -1201,6 +1201,10 @@ public final class DhGroundMeshAfterPack {
 			        count += w;
 			    }
 			    return clamp(sum / count, 0.0, 1.0);
+			}
+			vec3 fogFreshForHighAir() {
+			    vec3 c = clamp(texture(FogSky, vec2(0.5)).rgb, 0.0, 1.0);
+			    return dot(c,c)>0.00001 ? c : clamp(Sky,0.0,1.0);
 			}
 			vec3 oldAir(vec2 p) {
 			    bool behindTerrain = Primed == 1 && (texture(Scene, p).r < 0.99999 || dhAt(p));
@@ -1875,10 +1879,15 @@ public final class DhGroundMeshAfterPack {
 			        float above = max(elev+Dip,0.0);
 			        float width = mix(0.34, 0.065, thin);
 			        float rise = 1.0 - exp(-above*above/(width*width));
-			        float w = HighAir.z * HighAir.w * day * blue * rise;
-			        if (w <= 0.001) discard;
+			        float w = HighAir.z * HighAir.w * day * blue;
+			        float below = 1.0 - smoothstep(-0.055, 0.015, elev + Dip);
+			        // Blend the depth-clear lower sky toward the same terminal air
+			        // colour as the mesh, rather than exposing a separate shell.
+			        vec3 terminalAir = fogFreshForHighAir();
 			        vec3 grade = mix(vec3(0.73, 0.82, 0.92), vec3(0.055, 0.10, 0.23), thin);
-			        o = vec4(pic * mix(vec3(1.0), grade, w), 1.0);
+			        vec3 graded = mix(pic * mix(vec3(1.0), grade, rise), terminalAir, below * 0.70);
+			        if (w * max(rise,below) <= 0.001) discard;
+			        o = vec4(mix(pic,graded,w), 1.0);
 			        return;
 			    }
 			    if (kind == 2) {

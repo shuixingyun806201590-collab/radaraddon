@@ -22,7 +22,9 @@ void main() {
     c = mix(AirFog, c, smoothstep(0.0, 0.025, above));
     c = mix(AirFog, c, day);
     float sunDot = dot(ray, normalize(AirSun));
-    float sunMask = 1.0 - smoothstep(0.994, 0.9990, sunDot) * day;
+    // Protect the square sprite's corners as well as its centre. A continuous
+    // angular feather is preferable to a per-vertex alpha opening.
+    float sunMask = 1.0 - smoothstep(0.980, 0.9935, sunDot) * day;
     float upper = smoothstep(0.0, mix(0.22,0.09,thin), above);
     float a = AirParams.z * mix(1.0, day, upper) * sunMask;
     fragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
