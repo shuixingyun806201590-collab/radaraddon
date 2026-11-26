@@ -44,3 +44,6 @@ Default and unloaded-config fallback: 3000 km radius (6000 km diameter). One-tim
 
 ## Further Planet V3 review
 600aea74: direct (non-pack) analytical outer cloud backdrop, bounded at 800 km or cloud tangent, same cloud field and terminal colour in sky/mesh. Existing cloud geometry is unchanged, overlap may need visual tuning; BSL owns clouds and is deliberately excluded. 2832 ray intersections checked in chat. Follow-up: altitude-aware far plane includes square diagonal, altitude and curved sag, preserves old low-altitude projection; BSL coverage uses separately supplied real ring reach instead of deriving it from projection far. No new actual terrain data; the analytical cloud cap is not a promise of real terrain coverage. Full Forge/GLSL compile and game validation remain required.
+
+## Follow-up recovery review
+Guard all six BSL texture allocations against inherited pixel-unpack PBO binding; restore it even on exception. Scene-depth allocation failure observes the existing retry cooldown. Edge MRT now validates both allocated sizes and retries independently instead of permanently disabling the correction pass. Clear pack fog history and resources on world exit/switch. Start diagnostic query after the fog sample. No extra per-frame queries for PBO handling (allocation only). These are source-level corrections; no GL execution yet.

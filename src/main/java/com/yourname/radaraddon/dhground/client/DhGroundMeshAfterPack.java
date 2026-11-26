@@ -48,7 +48,8 @@ public final class DhGroundMeshAfterPack {
 	private static int uFogSky;
 	// Experimental low-frequency correction, not a blur of the final scene.
 	private static int edgeFbo, edgeTex, edgePackTex, edgeW, edgeH, uEdgePass, uEdgeField, uEdgePackField, uEdgeReady;
-	private static boolean edgeBroken;
+	private static long edgeRetryAt;
+	static long edgeRetries;
 	private static int uMeshDepth, uDepthPlanes, uMeshPlanes, uProjScale, uDhOpaque, uHasDhOpaque, uV4Debug, uV4Transport, uV4Geometry, uSceneOpaque, uHasSceneOpaque, uV4Hybrid;
 	private static int uV4Region, uV4Seam, uHorizonPts, uHorizonCount, uRegionalStrength, uV5Reconstruct;
 	private static final boolean V5_RECONSTRUCT = !Boolean.getBoolean("radar.farmesh.v4e.noReconstruct");
@@ -247,6 +248,7 @@ public final class DhGroundMeshAfterPack {
 
 	// ---- 1. AFTER_WEATHER: the scene's depth kept
 	static void keepDepth() {
+		if (System.nanoTime() < fboRetryAt) { sceneFresh = false; return; }
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
 		if(FRAME_GUARD) {
 			sceneFresh=false;
@@ -261,9 +263,9 @@ public final class DhGroundMeshAfterPack {
 			if (main.width != sceneW || main.height != sceneH) {
 				sceneW = main.width;
 				sceneH = main.height;
-				GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_DEPTH_COMPONENT32F, sceneW, sceneH, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, (FloatBuffer) null);
+				allocate2D(GL30.GL_DEPTH_COMPONENT32F, sceneW, sceneH, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT);
 				nearest();
-				if (!boundSize(sceneW, sceneH)) { sceneW = sceneH = 0; sceneFresh = false; return; }
+				if (!boundSize(sceneW, sceneH)) { sceneW = sceneH = 0; sceneFresh = false; fboRetryAt = System.nanoTime() + 2_000_000_000L; fboRetries++; return; }
 			}
 			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
 			GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, sceneW, sceneH);
@@ -275,6 +277,18 @@ public final class DhGroundMeshAfterPack {
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex0);
 			GL13.glActiveTexture(active);
 			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
+		}
+	}
+
+	// A null pointer is a PBO offset when PIXEL_UNPACK_BUFFER is bound.
+	// Isolate allocations without changing the pack's upload state.
+	private static void allocate2D(int internal, int width, int height, int format, int type) {
+		int unpack = GL11.glGetInteger(GL30.GL_PIXEL_UNPACK_BUFFER_BINDING);
+		if (unpack != 0) GL30.glBindBuffer(GL30.GL_PIXEL_UNPACK_BUFFER, 0);
+		try {
+			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, internal, width, height, 0, format, type, (ByteBuffer) null);
+		} finally {
+			if (unpack != 0) GL30.glBindBuffer(GL30.GL_PIXEL_UNPACK_BUFFER, unpack);
 		}
 	}
 
@@ -319,11 +333,11 @@ public final class DhGroundMeshAfterPack {
 			}
 			GL13.glActiveTexture(GL13.GL_TEXTURE0);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
-			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+			allocate2D(GL11.GL_RGBA8, w, h, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE);
 			nearest();
 			boolean colourSizeOk = boundSize(w, h);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, meshDepthTex);
-			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_DEPTH_COMPONENT32F, w, h, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, (FloatBuffer) null);
+			allocate2D(GL30.GL_DEPTH_COMPONENT32F, w, h, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT);
 			nearest();
 			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
@@ -357,7 +371,6 @@ public final class DhGroundMeshAfterPack {
 		com.mojang.blaze3d.systems.RenderSystem.colorMask(true, true, true, true);
 		for (int c = 0; c < 8; c++) if ((STATE.clipBits & 1 << c) != 0) GL11.glDisable(GL30.GL_CLIP_DISTANCE0 + c);
 		if (STATE.rasterDiscard) GL11.glDisable(GL30.GL_RASTERIZER_DISCARD);
-		queryBegin();
 		started = true;
 		return true;
 		} finally {
@@ -417,7 +430,7 @@ public final class DhGroundMeshAfterPack {
 	 * changes, synchronous readback, or wait for GPU completion.
 	 */
 	private static boolean edgeField(RenderTarget main) {
-		if (edgeBroken || main.width <= 0 || main.height <= 0) return false;
+		if (System.nanoTime() < edgeRetryAt || main.width <= 0 || main.height <= 0) return false;
 		int ew = Math.max(1, (main.width + 3) / 4), eh = Math.max(1, (main.height + 3) / 4);
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + 5);
 		if (edgeFbo == 0) {
@@ -426,10 +439,12 @@ public final class DhGroundMeshAfterPack {
 			edgePackTex = GL11.glGenTextures();
 		}
 		if (ew != edgeW || eh != edgeH) {
+			boolean sizesOk = true;
 			for (int side = 0; side < 2; side++) {
 				GL11.glBindTexture(GL11.GL_TEXTURE_2D, side == 0 ? edgeTex : edgePackTex);
-				GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, ew, eh, 0, GL11.GL_RGBA, GL11.GL_FLOAT, (FloatBuffer) null);
+				allocate2D(GL30.GL_RGBA16F, ew, eh, GL11.GL_RGBA, GL11.GL_FLOAT);
 				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+				sizesOk &= boundSize(ew, eh);
 				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
 				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL13.GL_CLAMP_TO_EDGE);
 				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL13.GL_CLAMP_TO_EDGE);
@@ -438,11 +453,14 @@ public final class DhGroundMeshAfterPack {
 			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, edgeTex, 0);
 			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT1, GL11.GL_TEXTURE_2D, edgePackTex, 0);
 			GL20.glDrawBuffers(new int[]{GL30.GL_COLOR_ATTACHMENT0, GL30.GL_COLOR_ATTACHMENT1});
-			if (GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
-				edgeBroken = true;
+			if (!sizesOk || GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
+				edgeRetryAt = System.nanoTime() + 2_000_000_000L;
+				edgeRetries++;
+				edgeW = edgeH = 0;
 				GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
 				GL11.glBindTexture(GL11.GL_TEXTURE_2D, colourTex);
-				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH V3 edge MRT unavailable; using unfiltered composite");
+				if (edgeRetries == 1 || edgeRetries % 30 == 0)
+					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH V3 edge MRT unavailable; using unfiltered composite and retrying");
 				return false;
 			}
 			edgeW = ew;
@@ -742,7 +760,7 @@ public final class DhGroundMeshAfterPack {
 		if (edgeTex != 0) GL11.glDeleteTextures(edgeTex);
 		if (edgePackTex != 0) GL11.glDeleteTextures(edgePackTex);
 		edgeFbo = edgeTex = edgePackTex = edgeW = edgeH = 0;
-		edgeBroken = false;
+		edgeRetryAt = 0;
 		if (fbo != 0) GL30.glDeleteFramebuffers(fbo);
 		if (colourTex != 0) GL11.glDeleteTextures(colourTex);
 		if (meshDepthTex != 0) GL11.glDeleteTextures(meshDepthTex);
@@ -828,6 +846,7 @@ public final class DhGroundMeshAfterPack {
 		sh.safeGetUniform("AmbientFloor").set(f, f * 0.95f, f * 0.88f);
 		com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(2, fogTex != 0 ? fogTex : 0);
 		lightWay = String.format(Locale.ROOT, "sun up %.2f, day %.2f, warm %.2f, sky from %d of 8 places", up, day, warm, n);
+		if (fogThisFrame) queryBegin(); // exclude the 1x1 sky sampling pass
 		return fogThisFrame;
 	}
 
@@ -907,7 +926,7 @@ public final class DhGroundMeshAfterPack {
 			fogTex = GL11.glGenTextures();
 			GL13.glActiveTexture(GL13.GL_TEXTURE3);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, fogTex);
-			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, 1, 1, 0, GL11.GL_RGBA, GL11.GL_FLOAT, (FloatBuffer) null);
+			allocate2D(GL30.GL_RGBA16F, 1, 1, GL11.GL_RGBA, GL11.GL_FLOAT);
 			nearest();
 			fogFbo = GL30.glGenFramebuffers();
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fogFbo);
@@ -1140,7 +1159,7 @@ public final class DhGroundMeshAfterPack {
 		if (main.width != picW || main.height != picH) {
 			picW = main.width;
 			picH = main.height;
-			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, picW, picH, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+			allocate2D(GL11.GL_RGBA8, picW, picH, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE);
 			nearest();
 			if (!boundSize(picW, picH)) { picW = picH = 0; return false; }
 		}
@@ -2140,6 +2159,6 @@ public final class DhGroundMeshAfterPack {
 	/** For /radar_farmesh status. */
 	static String status() {
 		return String.format(Locale.ROOT, "; with the shader pack: after its composite (clouds %s, depth %s, %s, light: %s), %d frames, %d depth copies, %d shadow-pass skips, %d releases%s%s",
-				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar +  "], V4e.1 mesh-water tag / " + packWaterWay + " / scene " + sceneWaterWay + " / hybrid " + V4_HYBRID + " / atmosphere " + (V4_TRANSPORT ? "on" : "off") + " / regional " + V4_REGION + " / seam guard " + V4_SEAM + " / full-res seam " + V5_RECONSTRUCT + " / geometry AB " + V4_GEOMETRY + " / debug " + V4_DEBUG, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", (broken ? ", BROKEN (see the log)" : "") + ", target retries " + fboRetries);
+				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar +  "], V4e.1 mesh-water tag / " + packWaterWay + " / scene " + sceneWaterWay + " / hybrid " + V4_HYBRID + " / atmosphere " + (V4_TRANSPORT ? "on" : "off") + " / regional " + V4_REGION + " / seam guard " + V4_SEAM + " / full-res seam " + V5_RECONSTRUCT + " / geometry AB " + V4_GEOMETRY + " / debug " + V4_DEBUG, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", (broken ? ", BROKEN (see the log)" : "") + ", target retries " + fboRetries + ", edge retries " + edgeRetries);
 	}
 }

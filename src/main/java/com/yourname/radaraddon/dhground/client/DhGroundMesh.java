@@ -226,7 +226,7 @@ public final class DhGroundMesh {
 		}
 		boolean now = DhGroundConfig.mesh() && shaderPack() && !DhGroundConfig.meshWithShaders();
 		// (②B: not drawn after a pack now: its frame buffer and textures let go; Fable 11-24)
-		if (!(DhGroundConfig.mesh() && DhGroundConfig.meshWithShaders() && shaderPack())) DhGroundMeshAfterPack.release();
+		if (!(DhGroundConfig.mesh() && DhGroundConfig.meshWithShaders() && shaderPack()) || Minecraft.getInstance().level == null) DhGroundMeshAfterPack.release();
 		// (unified composite: its frame buffer, prime program and queries let go when not drawn: the mesh off, the composite off,
 		// a pack in use, no world or one without open ground (leaving, another dimension); each enter / leave counted, S1)
 		ClientLevel cl = Minecraft.getInstance().level;
@@ -1821,6 +1821,7 @@ public final class DhGroundMesh {
 	}
 
 	static void forget() {
+		DhGroundMeshAfterPack.release(); // never reuse another world's fog history or target captures
 		DhGroundMeshClouds.release();
 		DhGroundSkyGpu.release();
 		generation++;
