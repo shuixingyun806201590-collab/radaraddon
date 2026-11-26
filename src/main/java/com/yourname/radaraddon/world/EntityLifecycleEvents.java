@@ -56,6 +56,9 @@ public final class EntityLifecycleEvents {
             .then(Commands.literal("status").executes(c->{
                 var src=c.getSource();
                 src.sendSuccess(()->Component.literal("[HSE] "+RiderChunkGate.strictReadStatus()),false);
+                src.sendSuccess(()->Component.literal("[HSE] server tick event envelope: "+HseServerPerfEvents.report()),false);
+                Runtime vm=Runtime.getRuntime();
+                src.sendSuccess(()->Component.literal("[HSE] JVM heap used MiB="+((vm.totalMemory()-vm.freeMemory())>>20)+", committed MiB="+(vm.totalMemory()>>20)),false);
                 EntityLifecycleAudit<Entity> audit=LEVELS.get(src.getLevel());
                 src.sendSuccess(()->Component.literal("[HSE] lifecycle "+(!ENABLED?"off; enable -Dradar.hse.lifecycleAudit=true":audit==null?"no observed events":audit.report())),false);
                 return 1;
