@@ -369,6 +369,19 @@ void main() {
         return;
     }
     float f = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
+    if (FarHighAir > 0.0) {
+        // Plain renderer must not turn into a uniformly opaque distance fog
+        // merely because optional meshArt was disabled.
+        float horizontal = length(relXZ);
+        float h = max(FarHazeH.x, 1.0);
+        float slant = max(0.055, h / length(vec2(horizontal,h)));
+        float column = 1.0 - exp(-0.20 / slant);
+        float edge = smoothstep(0.80,1.0,horizontal / max(FarFog.y,1.0));
+        float air = 1.0 - (1.0-column)*(1.0-edge);
+        float legacy = f*f*(3.0-2.0*f);
+        fragColor = vec4(mix(ground,FarFogColor.rgb,mix(legacy,air,FarHighAir)),1.0);
+        return;
+    }
     float s = f * f * (3.0 - 2.0 * f);
     // (bluer on the way only: at the end exactly the fog's colour, which the sky has at the horizon; a constant blue tint left a
     // pale band with a hard top edge between the disk and the sky high up, Fable 11-23)

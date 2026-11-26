@@ -32,7 +32,9 @@ final class DhGroundMeshSky {
 		float zenith = (float) smooth(2000, 20000, height), band = (float) smooth(1000, 8000, height);
 		if (zenith <= 0 && band <= 0 && dip <= 0) return;
 		if (highSky >= 1f && drawAnalytic(pose, projection, height, dip, fog, highSky, sunAngle, dry)) return;
-		boolean analytic = highSky > 0f && DhGroundMeshShader.highSky() != null;
+		float det = highSky > 0f ? new Matrix4f(projection).mul(pose).determinant() : 0f;
+		boolean analytic = highSky > 0f && DhGroundMeshShader.highSky() != null && Double.isFinite(dip)
+			&& Double.isFinite(height) && Float.isFinite(det) && Math.abs(det)>=1e-12f;
 		float far = 4_000_000f, near = 1f;
 		Matrix4f proj = new Matrix4f(projection);
 		proj.m22((far + near) / (near - far));
@@ -67,7 +69,10 @@ final class DhGroundMeshSky {
 	private static boolean drawAnalytic(Matrix4f pose, Matrix4f projection, double height, double dip, float[] fog, float weight, double sun, float dry) {
 		var shader = DhGroundMeshShader.highSky();
 		if (shader == null || !Double.isFinite(dip) || !Double.isFinite(height)) return false;
-		Matrix4f inv = new Matrix4f(projection).mul(pose).invert();
+		Matrix4f inv = new Matrix4f(projection).mul(pose);
+		float determinant = inv.determinant();
+		if (!Float.isFinite(determinant) || Math.abs(determinant)<1e-12f) return false;
+		inv.invert();
 		shader.safeGetUniform("InvAir").set(inv);
 		shader.safeGetUniform("AirParams").set((float)Math.min(height, 1000000), (float)dip, weight, DhGroundHighAir.dryDay(sun, dry));
 		shader.safeGetUniform("AirFog").set(fog[0],fog[1],fog[2]);

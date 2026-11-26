@@ -48,6 +48,7 @@ void main() {
         col = mix(col, top, CloudAir.x * CloudAir.w);
         t = mix(t, columnT, CloudAir.x);
         a *= mix(1.0,edge,CloudAir.x);
+        if (a < 0.004) discard;
     }
     fragColor = vec4(mix(CloudHaze, col, t), a);
 }
