@@ -88,6 +88,7 @@ public final class RiderChunkGate {
 	private static volatile long offThreadAt;
 	private static long offThreadShut;
 	private static int strict;
+	private static final EntityChunkReadStats STRICT_READS = new EntityChunkReadStats();
 	private static final EmptyLevelChunk[] EMPTY = new EmptyLevelChunk[8];
 	private static volatile Thread server;
 	private static int top, depth, nextEmpty, fastNow;
@@ -107,6 +108,7 @@ public final class RiderChunkGate {
 			depth = 0;
 			ownDepth = 0;
 			strict = 0;
+			STRICT_READS.nextTick();
 			FastPlayerPlace.tickStart();
 			tick++;
 			if (TRACE && tick % 100 == 0) sayWaits();
@@ -192,6 +194,7 @@ public final class RiderChunkGate {
 		java.util.Arrays.fill(EMPTY, null);
 		server = null;
 		top = depth = strict = fastNow = ownDepth = 0;
+		STRICT_READS.clear();
 	}
 
 	/**
@@ -395,6 +398,13 @@ public final class RiderChunkGate {
 	public static long onItsWay() {
 		return onItsWay;
 	}
+
+	/** A missing FULL chunk read left to vanilla; not proof of synchronous generation or actual wait. */
+	public static void noteStrictRead(boolean create) {
+		if (Thread.currentThread()==server && strict>0) STRICT_READS.record(create);
+	}
+
+	public static String strictReadStatus() { return STRICT_READS.report(); }
 
 	public static void noteWait(int x, int z) {
 		if (!TRACE || Thread.currentThread() != server) return;
