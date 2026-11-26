@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""FarMesh High Air V2 numeric/source contract checks; not a GL/game test."""
+import math
+import pathlib
+import re
+import json
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+CLIENT = ROOT / "src/main/java/com/yourname/radaraddon/dhground/client"
+SHADERS = ROOT / "src/main/resources/assets/radaraddon/shaders/core"
+
+def text(path):
+    return path.read_text(encoding="utf-8")
+
+def tangent(h, r, start):
+    t = math.hypot(start, math.sqrt(2*h*r))
+    beyond = 2*h*r/(t+start)
+    return t, math.atan2(h+beyond*beyond/(2*r), t)
+
+def column(h, dip, elev):
+    H = 8000.0
+    cd = math.cos(min(1.4, max(0, dip)))
+    r = min(6371000, max(100000, h*cd/max(1-cd, 1e-6)))
+    y = math.sin(max(elev, -dip))
+    k = math.sqrt(H/r)
+    local = math.exp(-h/H)/(abs(y)+k)
+    low = max(0, h-(r+h)*y*y/(1+math.sqrt(max(0, 1-y*y))))
+    return local+2*math.exp(-low/H)*(1-math.exp(-max(-y, 0)/k))/k
+
+class HighAirV2(unittest.TestCase):
+    def test_optical_column_and_tangent(self):
+        previous = math.inf
+        for h in (8000, 20000, 35000, 50000, 80000):
+            for start in (0, 10000, 64000):
+                with self.subTest(h=h, start=start):
+                    t, d = tangent(h, 6371000, start)
+                    self.assertAlmostEqual(t*t/(start*start+2*h*6371000), 1)
+                    a, b, c = (column(h, d, e) for e in (-d, 0, math.pi/2))
+                    self.assertTrue(all(math.isfinite(v) for v in (a,b,c)))
+                    self.assertGreaterEqual(a,b)
+                    self.assertGreaterEqual(b,c)
+            self.assertLess(c, previous)
+            previous = c
+
+    def test_source_contracts(self):
+        mesh, sky, cloud = (text(SHADERS / name) for name in ("far_mesh.fsh", "far_high_sky.fsh", "far_cloud.fsh"))
+        pack = text(CLIENT / "DhGroundMeshAfterPack.java")
+        java = text(CLIENT / "DhGroundMesh.java")
+        gl = text(CLIENT / "DhGroundGlState.java")
+        l1 = text(CLIENT / "DhGroundL1Feed.java")
+        def body(source, name):
+            return re.search(r"(?:float|vec3) "+name+r"\([^\n]*\) \{[\s\S]*?\n\}", source).group()
+        self.assertEqual(body(mesh, "cloudCover"), body(cloud, "cloudCover"))
+        self.assertEqual(body(mesh, "airColumn"), body(sky, "airColumn"))
+        self.assertNotIn("sunMask", sky)
+        self.assertIn("water ? 0.75 : 1.0", mesh)
+        self.assertIn("float coverageFade = highCoverage", pack)
+        self.assertIn("if (afterPack) DhGroundMeshAfterPack.abort();", java)
+        self.assertIn("GL20.glBlendEquationSeparate(blendEquationRgb, blendEquationAlpha);", gl)
+        self.assertIn("ticket != epoch", l1)
+        self.assertIn("uniform vec3 FarSkyParams;", mesh)
+        uniforms = json.loads(text(SHADERS / "far_mesh.json"))["uniforms"]
+        self.assertEqual([u["count"] for u in uniforms if u["name"] == "FarSkyParams"], [3])
+
+if __name__ == "__main__":
+    unittest.main()
