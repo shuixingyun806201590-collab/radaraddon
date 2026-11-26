@@ -23,6 +23,9 @@ public final class VsAheadWorld {
 	/** Ships too fast for chunks to be made about them (the config's noNewChunksSpeed): when each was last seen so. */
 	public final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap lastTooFast = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
 	public int pending, fastShips;
+	/** Missing lane entries due within one second; includes overlapping lanes. Server thread only. */
+	public int urgentMissing, urgentPeak;
+	public long giveMaxNs, askMaxNs;
 	/** The fast ships' columns this tick (chunk x, chunk z), for the chunk gate; and whether any were told last tick. */
 	public int[] hot = new int[16];
 	public boolean hadHot;
