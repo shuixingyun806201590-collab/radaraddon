@@ -30,6 +30,7 @@ public final class VsAheadWorld {
 	/** The fast ships' columns this tick (chunk x, chunk z), for the chunk gate; and whether any were told last tick. */
 	public int[] hot = new int[16];
 	public boolean hadHot, retiring;
+	public long retireRetryAt;
 	public long asked, given, sectionsEmpty, sectionsDense, removed, takenByVs, failed, jobNanos, jobs;
 	/** Of those: columns whose ground had to be worked out block by block, and the time they took; the longest any column took. */
 	public long fullJobs, fullNanos, worstNanos;
