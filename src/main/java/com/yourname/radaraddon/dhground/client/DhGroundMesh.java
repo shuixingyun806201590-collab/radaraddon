@@ -710,6 +710,8 @@ public final class DhGroundMesh {
 		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
 			frames++;
 			compFrame = false;
+			dhFrame = false;
+			dhReady = false;
 			DhGroundComposite.frameStart();
 			com.yourname.radaraddon.dhground.DhGroundMeshMath.curved = DhGroundConfig.meshCornerCurve();
 		}
@@ -795,7 +797,7 @@ public final class DhGroundMesh {
 		// (AIRC review 11-23: the state as it was found is put back afterwards)
 		boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasBlend = GL11.glIsEnabled(GL11.GL_BLEND), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
 		// (texture unit 1 is the game's overlay texture: put back; Sampler1 is the water's colour here)
-		int wasTex1 = RenderSystem.getShaderTexture(1);
+		int wasTex0 = RenderSystem.getShaderTexture(0), wasTex1 = RenderSystem.getShaderTexture(1);
 		// fog by the camera's height (7e-3): from twice the height on (at least a third of the way), all fog at the outermost ring's edge
 		double reach = (double) DhGroundTile.cell(top) * DhGroundConfig.meshCells(), height = Math.max(0, cam.y - level.getSeaLevel());
 		float fogEnd = (float) (reach * 0.97), fogStart = (float) Math.min(0.9 * fogEnd, Math.max(0.35 * fogEnd, 2 * height));
@@ -918,6 +920,8 @@ public final class DhGroundMesh {
 			DhGroundMeshSky.outerClouds(DhGroundMeshShader.highSky(),CLOUD_X,CLOUD_Z,aboveCloud,outerCloudReach,cloudLight);
 			DhGroundMacroLod.bind(DhGroundMeshShader.highSky(),macroSnapshot,cam.x,cam.z,reach,level.getSeaLevel(),macroActive);
 		}
+		int wasTex2 = RenderSystem.getShaderTexture(2);
+		try {
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
 		// first a disk at sea level far past the rings, all fog: high up, below the horizon past the rings the vanilla sky's dark
@@ -926,8 +930,6 @@ public final class DhGroundMesh {
 		RenderSystem.depthMask(false);
 		shader.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
 		// (with a shader pack the sky is the pack's: no disk, no zenith or band of air; the mesh into our frame buffer)
-		int wasTex2 = RenderSystem.getShaderTexture(2);
-		try {
 		if (afterPack && !DhGroundMeshAfterPack.begin()) return;
 		Matrix4f camView = afterPack ? DhGroundMeshAfterPack.view() : e.getPoseStack().last().pose(), camProj = afterPack ? DhGroundMeshAfterPack.projection() : e.getProjectionMatrix();
 		// (SP-B: lit like the pack: the sun, the sky's colour from the picture; FarMode 1)
@@ -997,9 +999,12 @@ public final class DhGroundMesh {
 		// (everything drawn after this is drawn over the mesh)
 		else RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
 		} finally {
-			if (afterPack) DhGroundMeshAfterPack.abort();
-			RenderSystem.setShaderTexture(2, wasTex2);
-			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+			try {
+				if (afterPack) DhGroundMeshAfterPack.abort();
+			} finally {
+				RenderSystem.setShaderTexture(2, wasTex2);
+				restoreAfterDraw(wasTex0, wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+			}
 		}
 	}
 
@@ -1078,16 +1083,18 @@ public final class DhGroundMesh {
 	 * something farther off than its surface and no vanilla block is (far_mesh.fsh FarDh): DH's walls under our ground covered.
 	 */
 	private static void dhPass(RenderLevelStageEvent e) {
-		if (!dhFrame) return;
+		if (!dhFrame || DhGroundMeshAfterPack.shadowPass()) return;
 		dhFrame = false;
+		if (!on() || level == null || Minecraft.getInstance().level != level || !groundWorld(level)) return;
 		ShaderInstance shader = DhGroundMeshShader.get();
 		if (shader == null || dhCam == null) return;
 		boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasBlend = GL11.glIsEnabled(GL11.GL_BLEND), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
-		int wasTex1 = RenderSystem.getShaderTexture(1);
+		int wasTex0 = RenderSystem.getShaderTexture(0), wasTex1 = RenderSystem.getShaderTexture(1);
 		if (!DhGroundMeshDh.begin()) {
 			DhGroundMeshDh.skipped++;
 			return;
 		}
+		try {
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
 		RenderSystem.enableDepthTest();
@@ -1104,14 +1111,16 @@ public final class DhGroundMesh {
 		Matrix4f vp = e.getProjectionMatrix();
 		float m22 = vp.m22(), m32 = vp.m32();
 		shader.safeGetUniform("FarVanillaPlanes").set(m32 / (m22 - 1f), m32 / (m22 + 1f));
-		try {
 			drawTiers(shader, DH_VIEW, DH_PROJ, dhCam, false);
 			VertexBuffer.unbind();
 			DhGroundMeshDh.passes++;
 		} finally {
-			shader.safeGetUniform("FarDh").set(0f, 0f, 0f, 0f);
-			DhGroundMeshDh.end();
-			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+			try {
+				shader.safeGetUniform("FarDh").set(0f, 0f, 0f, 0f);
+			} finally {
+				try { DhGroundMeshDh.end(); }
+				finally { restoreAfterDraw(wasTex0, wasTex1, wasCull, wasBlend, wasDepthTest, wasMask); }
+			}
 		}
 	}
 
@@ -1182,7 +1191,7 @@ public final class DhGroundMesh {
 		float m22 = vp.m22(), m32 = vp.m32();
 		COMP_VIEW.transformDirection(COMP_UP.set(0, 1, 0));
 		boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasBlend = GL11.glIsEnabled(GL11.GL_BLEND), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
-		int wasTex1 = RenderSystem.getShaderTexture(1), wasTex2 = RenderSystem.getShaderTexture(2);
+		int wasTex0 = RenderSystem.getShaderTexture(0), wasTex1 = RenderSystem.getShaderTexture(1), wasTex2 = RenderSystem.getShaderTexture(2);
 		COMP_STATE.save();
 		boolean ok = false;
 		try {
@@ -1225,7 +1234,7 @@ public final class DhGroundMesh {
 			COMP_STATE.restore();
 			COMP_STATE.syncCaches();
 			RenderSystem.setShaderTexture(2, wasTex2);
-			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+			restoreAfterDraw(wasTex0, wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
 			long ns = System.nanoTime() - t0;
 			DhGroundComposite.cpu(pass, ns);
 			DhGroundFrameClock.sub(water ? DhGroundFrameClock.COMP_W : DhGroundFrameClock.COMP_G, ns);
@@ -1358,7 +1367,8 @@ public final class DhGroundMesh {
 		}
 	}
 
-	private static void restoreAfterDraw(int wasTex1, boolean wasCull, boolean wasBlend, boolean wasDepthTest, boolean wasMask) {
+	private static void restoreAfterDraw(int wasTex0, int wasTex1, boolean wasCull, boolean wasBlend, boolean wasDepthTest, boolean wasMask) {
+		RenderSystem.setShaderTexture(0, wasTex0);
 		RenderSystem.setShaderTexture(1, wasTex1);
 		if (wasCull) {
 			RenderSystem.disableCull();
