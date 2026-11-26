@@ -2396,7 +2396,10 @@ public final class DhGroundMeshAfterPack {
 			        float front=z>0.0?smoothstep(0.0,2000.0,horizontal-distance):0.0;
 			        visibility=mix(1.0,front,coverage);
 			    }
+			    float cap=min(sqrt(PlanetCurve.y*PlanetCurve.y+PackCloud.z/PlanetCurve.x),1000000.0);
+			    if(!(cap>0.0) || distance>=cap) return base;
 			    float w=PackCloud.w*smoothstep(8000.0,18000.0,PackCloud.z)
+			        *(1.0-smoothstep(0.78,0.99,distance/cap))
 			        *smoothstep(0.0,0.014,-elev-Dip)*visibility;
 			    if(!(w>0.0)) return base;
 			    float cover=cloudCover(PackCloud.xy+ray.xz/max(length(ray.xz),0.000001)*distance,1.0);
@@ -2464,7 +2467,10 @@ public final class DhGroundMeshAfterPack {
 			        vec3 background = highSkyGradeClear(uv, texture(Pic, uv).rgb, elev);
 			        c = mix(background, c, coverageFade);
 			    }
-			    c=packCloudLayer(c,uv,elev,coverageFade);
+			    // Primed meshes may overlap real scene/DH geometry. Never add
+			    // synthetic clouds on those pixels without a comparable depth.
+			    if(PackCloud.w>0.0 && (coverageFade<1.0 || clearPackSky(uv)))
+			        c=packCloudLayer(c,uv,elev,coverageFade);
 			    o = vec4(c, 1.0);
 			}
 			""";
