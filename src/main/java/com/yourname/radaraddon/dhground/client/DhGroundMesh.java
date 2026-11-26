@@ -975,7 +975,13 @@ public final class DhGroundMesh {
 	/** The live tiers drawn (one matrix kept, set anew each tier: no allocation a tier a frame); the parts drawn. */
 	private static final boolean TIER_BATCH=!Boolean.getBoolean("radar.farmesh.opt.noTierBatch");
 	private static int framePartDraws, frameShaderApplies, lastPartDraws, lastShaderApplies;
+	private static final boolean WATER_PART_CULL = !Boolean.getBoolean("radar.farmesh.opt.noWaterPartCull");
 	private static int drawTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack) {
+		return drawTiers(shader, camView, proj, cam, afterPack, false);
+	}
+
+	private static int drawTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack, boolean waterPass) {
+		boolean waterOnly = WATER_PART_CULL && waterPass;
 		int drawn = 0;
 		for (int t = 0; t < DhGroundTile.TIERS; t++) {
 			if (LIVE[t] == null || VERTICES[t] == 0) continue;
@@ -990,6 +996,7 @@ public final class DhGroundMesh {
 			else DhGroundMeshColours.bind(t, low() && t <= from + 2);
 			if (!TIER_BATCH || LIVE[t].size()<=1) {
 				for (DhGroundMeshPart part : LIVE[t]) {
+					if (waterOnly && !part.hasWater) continue;
 					part.buffer.bind();
 					if (afterPack) DhGroundMeshAfterPack.draw(part.buffer, mv, proj, shader);
 					else part.buffer.drawWithShader(mv, proj, shader);
@@ -1010,6 +1017,7 @@ public final class DhGroundMesh {
 					}
 					frameShaderApplies++;
 					for(DhGroundMeshPart part:LIVE[t]) {
+						if (waterOnly && !part.hasWater) continue;
 						part.buffer.bind();
 						part.buffer.draw();
 						drawn++;
@@ -1162,7 +1170,7 @@ public final class DhGroundMesh {
 			RenderSystem.depthMask(true);
 			shader.safeGetUniform("FarPass").set(water ? 2f : 1f);
 			shader.safeGetUniform("FarDh").set(0f, 0f, 0f, 0f);
-			drawTiers(shader, COMP_VIEW, COMP_PROJ, compCam, false);
+			drawTiers(shader, COMP_VIEW, COMP_PROJ, compCam, false, water);
 			VertexBuffer.unbind();
 			shader.safeGetUniform("FarPass").set(0f);
 			if (water && compArt) {
@@ -1457,6 +1465,7 @@ public final class DhGroundMesh {
 				if(g!=generation) break;
 				long t0 = System.nanoTime();
 				int quads = 0; // (vertices since v7's triangles)
+				boolean[] waterWritten = {false};
 				Map.Entry<Long, java.util.List<DhGroundTile>> grp = each.hasNext() ? each.next() : null;
 				BufferBuilder bb = FREE.poll();
 				if (bb == null) bb = new BufferBuilder(1 << 16);
@@ -1465,7 +1474,7 @@ public final class DhGroundMesh {
 					// (the same order within a part every time: the same bytes for the same tiles)
 					if (grp != null) {
 						grp.getValue().sort(java.util.Comparator.comparingLong(DhGroundTile::key));
-						for (DhGroundTile tile : grp.getValue()) quads += DhGroundMeshBuild.tile(bb, tile, ox, oy, oz, flat, detail, has, band, FIRST_LIVE.getOrDefault(tile.key(), DhGroundMeshBuild.FADE_NEW), DhGroundMeshTruth.morph(tile), lookup);
+						for (DhGroundTile tile : grp.getValue()) quads += DhGroundMeshBuild.tile(bb, tile, ox, oy, oz, flat, detail, has, band, FIRST_LIVE.getOrDefault(tile.key(), DhGroundMeshBuild.FADE_NEW), DhGroundMeshTruth.morph(tile), lookup, waterWritten);
 					}
 				} catch (RuntimeException ex) {
 					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: a tier could not be filled", ex);
@@ -1476,7 +1485,7 @@ public final class DhGroundMesh {
 					// (nothing in it: no buffer to upload; the part is still counted, so the tier swaps when the rest are up)
 					done.release();
 					READY.add(new Object[] {t, null, origin, 0, g, System.nanoTime() - t0, bb, parts, keys, gk, 0L, byKey});
-				} else READY.add(new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys, gk, DhGroundMeshPart.hash(done.vertexBuffer()), byKey});
+				} else READY.add(new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys, gk, DhGroundMeshPart.hash(done.vertexBuffer()), byKey, waterWritten[0]});
 			}
 			DhGroundFrameClock.workerAllocated(al);
 		}
@@ -1697,7 +1706,7 @@ public final class DhGroundMesh {
 				STEP_MOST[1] = Math.max(STEP_MOST[1], p2 - p1);
 				STEP_MOST[2] = Math.max(STEP_MOST[2], p3 - p2);
 				STEP_MOST[3] = Math.max(STEP_MOST[3], (long) done.drawState().vertexCount());
-				STAGING[t].add(new DhGroundMeshPart(vb, (Integer) r[3], (Long) r[9], (Long) r[10]));
+				STAGING[t].add(new DhGroundMeshPart(vb, (Integer) r[3], (Long) r[9], (Long) r[10], r.length <= 12 || (Boolean) r[12]));
 			} else STAGING[t].add(null);
 			FREE.add(bb);
 			rebuildNanos += (Long) r[5];
