@@ -62,6 +62,9 @@ public final class VsTerrainAhead {
 	private static final boolean COALESCE_LOW = Boolean.getBoolean("radar.vspeed.opt.verticalCoalesce")
 		&& !Boolean.getBoolean("radar.vspeed.opt.noVerticalCoalesce");
 	private static final int COALESCE_TICKS = 10;
+	private static final boolean UNIFORM_SUBMIT = !Boolean.getBoolean("radar.vspeed.opt.noUniformSubmit");
+	// An extra scan may cost more than the original combined loop on sparse sections.
+	private static final boolean TOP_SCAN = Boolean.getBoolean("radar.vspeed.opt.topScan");
 	private static final AtomicInteger COMPLAINTS = new AtomicInteger();
 	/** A ship that was fast is followed for this many ticks after (its own surroundings only). */
 	/** A ship that was fast and is not is followed this long (its own surroundings): with keepTicks at its 200 and the sweep once a second, what was given for it is taken back within 40 s of its stop. */
@@ -173,20 +176,21 @@ public final class VsTerrainAhead {
 					continue;
 				}
 				TerrainUpdate.Builder b = core.newDenseTerrainUpdateBuilder(r.cx, sy, r.cz);
-				if (dense.length==1) {
+				if (UNIFORM_SUBMIT && dense.length==1) {
 					BlockType type=dense[0]==VsAheadColumn.SOLID ? solid : dense[0]==VsAheadColumn.WATER ? water : dense[0]==VsAheadColumn.LAVA ? lava : air;
 					for(int y=0;y<16;y++) for(int z=0;z<16;z++) for(int x=0;x<16;x++) b.addBlock(x,y,z,type);
 					if(dense[0]!=VsAheadColumn.AIR) highest=Math.max(highest,(sy<<4)+15);
 				} else {
-					if ((sy<<4)+15>highest) {
+					if (TOP_SCAN && dense.length>1 && (sy<<4)+15>highest) {
 						int y=VsAheadTiming.highest(dense);
 						if(y>=0) highest=Math.max(highest,(sy<<4)+y);
 					}
 				for (int y = 0; y < 16; y++) {
 					for (int z = 0; z < 16; z++) {
 						for (int x = 0; x < 16; x++) {
-							byte k = dense[x + 16 * z + 256 * y];
+							byte k = dense.length==1 ? dense[0] : dense[x + 16 * z + 256 * y];
 							b.addBlock(x, y, z, k == VsAheadColumn.SOLID ? solid : k == VsAheadColumn.WATER ? water : k == VsAheadColumn.LAVA ? lava : air);
+							if ((!TOP_SCAN || dense.length==1) && k!=VsAheadColumn.AIR && (sy<<4)+y>highest) highest=(sy<<4)+y;
 						}
 					}
 				}
@@ -472,7 +476,7 @@ public final class VsTerrainAhead {
 			String line = String.format(Locale.ROOT, "[VsAhead] %s: %d fast ships; %d columns followed, %d being worked out; asked %d, given %d (%d empty and %d dense sections), taken back %d, taken over by VS %d, failed %d; %.2f ms a column (%d of them block by block, %.1f ms each; the longest %.0f ms)",
 					en.getKey().location(), w.fastShips, w.held.size(), w.pending, w.asked, w.given, w.sectionsEmpty, w.sectionsDense, w.removed, w.takenByVs, w.failed, w.jobs == 0 ? 0 : w.jobNanos / 1.0e6 / w.jobs, w.fullJobs, w.fullJobs == 0 ? 0 : w.fullNanos / 1.0e6 / w.fullJobs, w.worstNanos / 1.0e6);
 			src.sendSuccess(() -> Component.literal(line + String.format(Locale.ROOT, "; urgent missing lane entries %d (peak %d), terrain give max %.2f ms, ask max %.2f ms",w.urgentMissing,w.urgentPeak,w.giveMaxNs/1e6,w.askMaxNs/1e6) + "; promoted " + w.promoted + ", obsolete jobs cancelled " + w.cancelledQueued + ", vertical coalesces " + w.coalescedLow + ", incomplete retries " + w.incompleteRetry), false);
-			src.sendSuccess(() -> Component.literal("[VsAhead] queue " + w.queueTime.status() + "; ready " + w.readyTime.status() + "; noise fill " + w.fillTime.status() + "; classification " + w.classifyTime.status() + "; build batch " + w.buildTime.status() + "; submit batch " + w.submitTime.status()), false);
+			src.sendSuccess(() -> Component.literal("[VsAhead] queue " + w.queueTime.status() + "; ready-to-drain " + w.readyTime.status() + "; noise fill " + w.fillTime.status() + "; classification " + w.classifyTime.status() + "; build batch " + w.buildTime.status() + "; submit batch " + w.submitTime.status()), false);
 		}
 		return 1;
 	}
