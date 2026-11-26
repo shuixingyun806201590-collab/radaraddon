@@ -855,7 +855,7 @@ public final class DhGroundMesh {
 			else shader.safeGetUniform("FarCloudSun").set(sy > 0.05 ? (float) (sx / sy) : 0f, 0f, (float) (DhGroundConfig.meshCloudY() - level.getSeaLevel()), w);
 		}
 		// (PL-025 §8 ⑨: the made-up planet's curve, none low down, all from 5000 over the sea)
-		double overSea = cam.y - level.getSeaLevel(), bend = DhGroundConfig.meshCurvature() ? DhGroundMeshSky.smooth(500, 5000, overSea) : 0, planet = DhGroundConfig.meshPlanetKm() * 1000.0;
+		double overSea = cam.y - level.getSeaLevel(), bend = DhGroundConfig.meshCurvature() ? DhGroundMeshSky.smooth(500, 5000, overSea) : 0, planet = DhGroundHighAir.visualRadius(DhGroundConfig.meshPlanetKm() * 1000.0, overSea);
 		shader.safeGetUniform("FarCurve").set((float) (bend / (2 * planet)));
 		// (unified composite, AIRC 11-25 (1): decided here, before anything is drawn. Within what vanilla and DH draw the mesh is
 		// compared with their geometry, which does not bend: on composite frames the curve starts only past that reach (curveFrom),
