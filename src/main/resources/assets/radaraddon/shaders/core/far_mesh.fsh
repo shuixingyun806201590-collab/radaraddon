@@ -94,9 +94,16 @@ float cloudValueQ(vec2 p) {
     f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-float cloudCover(vec2 w) {
+float cloudCover(vec2 w, float highAir) {
     float n = 0.62 * cloudValueQ(w / 3000.0) + 0.30 * cloudValueQ(w / 1300.0 + vec2(17.0, 5.0)) + 0.08 * cloudValueQ(w / 420.0 + vec2(3.0, 11.0));
-    return smoothstep(0.44, 0.60, n);
+    float oldCover = smoothstep(0.44, 0.60, n);
+    if (highAir <= 0.0) return oldCover;
+    // Synoptic patches separate clear regions from dense cloud clusters.
+    float macro = cloudValueQ(w / 14000.0 + vec2(9.0, 23.0));
+    float group = cloudValueQ(w / 5200.0 + vec2(31.0, 7.0));
+    float density = 0.43 * macro + 0.35 * group + 0.22 * n;
+    float cluster = smoothstep(0.40, 0.64, density) * smoothstep(0.28, 0.52, macro);
+    return mix(oldCover, cluster, highAir);
 }
 void main() {
     // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)
@@ -349,7 +356,7 @@ void main() {
                 // by the sun's slope (FarCloudSun.xy); FarCloudSun.w the sun high enough (0 low / night))
                 float hSea = mix(hc + dy, physicalHeight, FarHighAir);
                 vec2 under = worldXZ + FarCloudSun.xy * max(FarCloudSun.z - hSea, 0.0);
-                g *= 1.0 - FarCloud.w * FarCloudSun.w * cloudCover(under) * (water ? airW : 1.0);
+                g *= 1.0 - FarCloud.w * FarCloudSun.w * cloudCover(under, FarHighAir) * (water ? airW : 1.0);
             }
         }
         // (round 3, Fable: sunlit near ground warm, the far cold: a little warmth that the air takes away)

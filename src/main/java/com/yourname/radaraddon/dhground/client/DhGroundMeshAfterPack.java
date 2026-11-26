@@ -1861,6 +1861,53 @@ public final class DhGroundMeshAfterPack {
 			    if (V4Debug == 12) return kind == 2 ? vec3(packWriteConfidence(p)) : vec3(0.06);
 			    return min(abs(delta) * 4.0, vec3(1.0));
 			}
+			// Match the no-pack curved optical column; BSL owns the solar layer.
+			float airColumn(float h, float dip, float elev) {
+			    const float H = 8000.0;
+			    float cd = cos(clamp(dip, 0.0, 1.4));
+			    float R = clamp(h * cd / max(1.0 - cd, 0.000001), 100000.0, 6371000.0);
+			    float y = sin(clamp(max(elev, -dip), -1.5707963, 1.5707963));
+			    float curvature = sqrt(H / R);
+			    float local = exp(-h / H) / (abs(y) + curvature);
+			    float tangent = sqrt(max(0.0, 1.0 - y*y));
+			    // Stable form of (R+h)*sqrt(1-y*y)-R, avoiding large subtraction.
+			    float low = max(0.0, h - (R+h)*y*y / (1.0+tangent));
+			    float chord = max(-y, 0.0) / curvature;
+			    float inward = 2.0 * exp(-low/H) * (1.0-exp(-chord)) / curvature;
+			    return local + inward;
+			}
+			bool clearPackSky(vec2 p) {
+			    ivec2 ss = textureSize(Scene, 0);
+			    ivec2 at = clamp(ivec2(p * vec2(ss)), ivec2(0), ss - ivec2(1));
+			    if (!(texelFetch(Scene, at, 0).r >= 0.999999) || dhAt(p)) return false;
+			    return HasSceneOpaque == 0 || texture(SceneOpaque, p).r >= 0.99999;
+			}
+			vec3 highSkyGrade(vec2 p, vec3 pic, float elev) {
+			    if (Clouds != 2 || HighAir.z <= 0.0 || HighAir.w <= 0.0 || !clearPackSky(p)) return pic;
+			    float day = smoothstep(0.18, 0.60, lum(Sky));
+			    float blue = smoothstep(0.035, 0.17, pic.b - pic.r);
+			    // Protect white and near-white pack bloom and clouds. Never add a sun.
+			    blue *= 1.0 - smoothstep(0.70, 0.94, min(pic.r, min(pic.g, pic.b)));
+			    float thin = smoothstep(8000.0, 50000.0, HighAir.y);
+			    float rise = exp(-0.14 * airColumn(HighAir.y, Dip, elev));
+			    float w = HighAir.z * HighAir.w * day * blue;
+			    float below = 1.0 - smoothstep(-0.055, 0.015, elev + Dip);
+			    vec3 terminalAir = clamp(applyMeshTone(fogFreshForHighAir()), 0.0, 1.0);
+			    vec3 grade = mix(vec3(0.73, 0.82, 0.92), vec3(0.055, 0.10, 0.23), thin);
+			    vec3 graded = mix(pic * mix(vec3(1.0), grade, rise), terminalAir, below * 0.70);
+			    return mix(pic, graded, w);
+			}
+			// Keep material tags in Mesh.a untouched. Coverage is a separate, final
+			// compositor weight; use the measured mesh depth, not a colour heuristic.
+			float highCoverage(vec2 p, float elev) {
+			    if (Clouds != 2 || HighAir.x <= 0.0 || MeshPlanes.y <= 0.0) return 1.0;
+			    float z = terrainDepth(p, 1);
+			    if (z <= 0.0) return 1.0;
+			    float reach = MeshPlanes.y / 1.5;
+			    float horizontal = z * rayLength(p) * max(0.0, cos(elev));
+			    float edge = smoothstep(0.78, 0.96, horizontal / max(1.0, reach));
+			    return 1.0 - HighAir.x * edge;
+			}
 			void main() {
 			    if (EdgePass != 0) {
 			        buildEdge(uv);
@@ -1873,32 +1920,10 @@ public final class DhGroundMeshAfterPack {
 			    int kind = owner(uv);
 			    if (kind == 0) {
 			        if (Clouds != 2 || HighAir.z <= 0.0 || HighAir.w <= 0.0) discard;
-			        // Nearest depth texels: a filtered far/sky edge must not
-			        // become permission to repaint actual terrain.
-			        ivec2 ss = textureSize(Scene, 0);
-			        ivec2 at = clamp(ivec2(uv * vec2(ss)), ivec2(0), ss - ivec2(1));
-			        if (!(texelFetch(Scene, at, 0).r >= 0.999999) || dhAt(uv)) discard;
-			        if (HasSceneOpaque != 0 && texture(SceneOpaque, uv).r < 0.99999) discard;
 			        vec3 pic = texture(Pic, uv).rgb;
-			        float elev = elevation(uv);
-			        float day = smoothstep(0.18, 0.60, lum(Sky));
-			        float blue = smoothstep(0.035, 0.17, pic.b - pic.r);
-			        // Keep bright cloud cores and the solar disc out of the
-			        // grade. This is still a heuristic, not a pack material ID.
-			        blue *= 1.0 - smoothstep(0.80, 0.98, min(pic.r, min(pic.g, pic.b)));
-			        float thin = smoothstep(8000.0, 50000.0, HighAir.y);
-			        float above = max(elev+Dip,0.0);
-			        float width = mix(0.34, 0.065, thin);
-			        float rise = 1.0 - exp(-above*above/(width*width));
-			        float w = HighAir.z * HighAir.w * day * blue;
-			        float below = 1.0 - smoothstep(-0.055, 0.015, elev + Dip);
-			        // Blend the depth-clear lower sky toward the same terminal air
-			        // colour as the mesh, rather than exposing a separate shell.
-			        vec3 terminalAir = clamp(applyMeshTone(fogFreshForHighAir()), 0.0, 1.0);
-			        vec3 grade = mix(vec3(0.73, 0.82, 0.92), vec3(0.055, 0.10, 0.23), thin);
-			        vec3 graded = mix(pic * mix(vec3(1.0), grade, rise), terminalAir, below * 0.70);
-			        if (w * max(rise,below) <= 0.001) discard;
-			        o = vec4(mix(pic,graded,w), 1.0);
+			        vec3 graded = highSkyGrade(uv, pic, elevation(uv));
+			        if (all(equal(graded, pic))) discard;
+			        o = vec4(graded, 1.0);
 			        return;
 			    }
 			    if (kind == 2) {
@@ -1922,6 +1947,11 @@ public final class DhGroundMeshAfterPack {
 			        float sd, blend;
 			        if (V5Reconstruct != 0) c = reconstructWater(uv, c, 1, sd, blend);
 			        else c = harmonizeWater(uv, c, 1);
+			    }
+			    float coverageFade = highCoverage(uv, elev);
+			    if (coverageFade < 1.0) {
+			        vec3 background = highSkyGrade(uv, texture(Pic, uv).rgb, elev);
+			        c = mix(background, c, coverageFade);
 			    }
 			    o = vec4(c, 1.0);
 			}
