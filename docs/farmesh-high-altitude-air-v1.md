@@ -9,3 +9,5 @@ Changes: altitude weights, continuous angular sky dome, fade the legacy haze rin
 Rollback: -Dradar.farmesh.noHighAir=true (restart). Compare same camera/FOV/time at 500, 2500, 8000, 12000, 35000m, pitch -90/-30/0/+30, noon/dusk/night/rain, BSL on/off. Include sky seam, sun/stars, clouds, glint, reach edge, resize/reload and flight frame trace. With a real Earth radius and ordinary FOV at 35 km nadir, a full disc should not be visible. Evaluate radius/reach independently.
 
 Pre-submit: 4735 JS numeric/source checks including sampled bounds; no actual GLSL compiler, Gradle or Minecraft run. Candidate only.
+
+Follow-up audit: separate sky weight and actual altitude from pack weather tone; dry daylight and opaque-depth guard on pack sky; use uncapped actual slant distance for high-air (bounded at 4 million blocks), legacy fog still clamps internally. Low-alt mesh bypasses extra optical calculations. 4166 additional JS numeric/source checks including fallback distance, bounds and uniforms. No compile or game run.
