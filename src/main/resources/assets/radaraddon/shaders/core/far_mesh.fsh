@@ -96,15 +96,33 @@ float cloudValueQ(vec2 p) {
     f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+// Every high-altitude octave repeats exactly at the CPU's 192 km wrap.
+// Unlike the old 13/4.2/14/5.2 km ratios, crossing that boundary cannot
+// shift the entire cloud field or separate a shadow from its cloud.
+float cloudPeriodicHash(vec2 cell, float period) {
+    vec2 c = mod(cell, period);
+    return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+}
+float cloudPeriodic(vec2 p, float period) {
+    vec2 i = floor(p), f = fract(p);
+    f = f*f*f*(f*(f*6.0-15.0)+10.0);
+    return mix(mix(cloudPeriodicHash(i,period),cloudPeriodicHash(i+vec2(1,0),period),f.x),
+        mix(cloudPeriodicHash(i+vec2(0,1),period),cloudPeriodicHash(i+vec2(1,1),period),f.x),f.y);
+}
 float cloudCover(vec2 w, float highAir) {
-    float n = 0.62 * cloudValueQ(w / 3000.0) + 0.30 * cloudValueQ(w / 1300.0 + vec2(17.0, 5.0)) + 0.08 * cloudValueQ(w / 420.0 + vec2(3.0, 11.0));
-    float oldCover = smoothstep(0.44, 0.60, n);
+    float oldCover = 0.0;
+    if (highAir < 1.0) {
+        float n = 0.62 * cloudValueQ(w / 3000.0) + 0.30 * cloudValueQ(w / 1300.0 + vec2(17.0, 5.0)) + 0.08 * cloudValueQ(w / 420.0 + vec2(3.0, 11.0));
+        oldCover = smoothstep(0.44, 0.60, n);
+    }
     if (highAir <= 0.0) return oldCover;
-    // Synoptic patches separate clear regions from dense cloud clusters.
-    float macro = cloudValueQ(w / 14000.0 + vec2(9.0, 23.0));
-    float group = cloudValueQ(w / 5200.0 + vec2(31.0, 7.0));
-    float density = 0.43 * macro + 0.35 * group + 0.22 * n;
-    float cluster = smoothstep(0.40, 0.64, density) * smoothstep(0.28, 0.52, macro);
+    // 24 km weather systems, 8 km groups, 3 km cloud banks, 1.5 km details.
+    float macro = cloudPeriodic(w / 24000.0 + vec2(9.0,23.0), 8.0);
+    float group = cloudPeriodic(w / 8000.0 + vec2(31.0,7.0), 24.0);
+    float bank = cloudPeriodic(w / 3000.0, 64.0);
+    float detail = cloudPeriodic(w / 1500.0 + vec2(17.0,5.0), 128.0);
+    float density = 0.42*macro + 0.32*group + 0.19*bank + 0.07*detail;
+    float cluster = smoothstep(0.48,0.66,density) * smoothstep(0.30,0.55,macro);
     return mix(oldCover, cluster, highAir);
 }
 float airColumn(float h, float dip, float elev) {

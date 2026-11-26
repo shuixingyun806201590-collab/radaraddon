@@ -97,6 +97,40 @@ class HighAirV2(unittest.TestCase):
         self.assertAlmostEqual(math.sqrt(2*3000*50), 547.7225575)
         self.assertAlmostEqual(100**2/(2*3000), 1.6666666667)
 
+    def test_planet_outer_surface(self):
+        def smooth(a,b,x):
+            t = max(0,min(1,(x-a)/(b-a)))
+            return t*t*(3-2*t)
+        for h in (8000,12000,20000,35000,50000,80000):
+            for r in (300000,1500000,3000000,6371000):
+                for start in (0,10000,64000):
+                    _,dip = tangent(h,r,start)
+                    prev = 0
+                    for i in range(101):
+                        e = -dip-(math.pi/2-dip)*i/100
+                        w = 0
+                        if e < -dip and h > 8000:
+                            slope = -math.sin(e)/max(math.cos(e),0.0001)
+                            local,offset = h/r,start/r
+                            if local <= slope*offset:
+                                inc = slope/math.hypot(1,slope)
+                            else:
+                                c=2*(local-slope*offset)
+                                disc=slope*slope-c
+                                root=math.sqrt(max(0,disc))
+                                hit=c/max(slope+root,1e-8)
+                                inc=root/(math.hypot(1,slope)*math.hypot(1,hit))
+                            w=smooth(8000,18000,h)*smooth(0,0.028,-e-dip)*smooth(0,0.22,inc)
+                        self.assertTrue(math.isfinite(w) and 0<=w<=1)
+                        self.assertGreaterEqual(w+1e-9,prev)
+                        prev=w
+
+    def test_cloud_wrap(self):
+        for scale, period in ((24000,8),(8000,24),(3000,64),(1500,128)):
+            self.assertEqual(scale*period,192000)
+            for coordinate in (-123456.7,-0.001,0,123456.7,192000):
+                self.assertAlmostEqual((coordinate/scale)%period, ((coordinate+192000)/scale)%period, places=8)
+
     def test_source_contracts(self):
         mesh, sky, cloud = (text(SHADERS / name) for name in ("far_mesh.fsh", "far_high_sky.fsh", "far_cloud.fsh"))
         pack = text(CLIENT / "DhGroundMeshAfterPack.java")
@@ -108,6 +142,10 @@ class HighAirV2(unittest.TestCase):
         self.assertEqual(body(mesh, "cloudCover"), body(cloud, "cloudCover"))
         self.assertEqual(body(mesh, "airColumn"), body(sky, "airColumn"))
         self.assertEqual(body(mesh, "atmosphereColour"), body(sky, "atmosphereColour"))
+        self.assertEqual(body(mesh, "outerSurfaceWeight"), body(sky, "outerSurfaceWeight"))
+        self.assertEqual(body(mesh, "outerSurfaceColour"), body(sky, "outerSurfaceColour"))
+        self.assertEqual(body(mesh, "cloudPeriodic"), body(cloud, "cloudPeriodic"))
+        self.assertIn("uniform vec2 PlanetCurve;", pack)
         self.assertIn("MeshPlanes.y <= 0.0 || !clearPackSky(p)", pack)
         self.assertNotIn("sunMask", sky)
         self.assertIn("water ? 0.75 : 1.0", mesh)
