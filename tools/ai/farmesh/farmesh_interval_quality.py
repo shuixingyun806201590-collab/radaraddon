@@ -31,9 +31,9 @@ def classify(row):
 
 
 def quantile(a, p):
-    i = (len(a)-1)*p
-    lo = int(i)
-    return a[lo] + (i-lo)*(a[min(lo+1,len(a)-1)]-a[lo])
+    # Match DhGroundFrameTrace.q: nearest rank (not linear interpolation).
+    i = max(0, min(len(a)-1, math.ceil(p*len(a))-1))
+    return a[i]
 
 
 def metrics(rows):
@@ -43,7 +43,7 @@ def metrics(rows):
     return {'intervals':len(a), 'duration_ms':sum(a),
             'interval_rate_hz':1000/statistics.mean(a),
             'p99_ms':quantile(a,.99),
-            'slowest_1pct_interval_rate_hz':1000/statistics.mean(a[-max(1,int(len(a)*.01)):]),
+            'slowest_1pct_interval_rate_hz':1000/statistics.mean(a[-max(1,math.floor(len(a)*.01+.5)):]),
             'max_ms':a[-1], 'over_100_ms':sum(x>100 for x in a)}
 
 
@@ -78,8 +78,10 @@ def self_test():
     assert audit([r,dict(r,t_ms='18')])['timestamp_mismatches_over_0_01_ms']==1
     assert audit([r,dict(r,whole_ms='800',flip_calls='78')])['single_call_intervals']['max_ms']==20
     assert audit([])['all_intervals']['intervals']==0
-    assert metrics([dict(r,whole_ms='10'),dict(r,whole_ms='30')])['p99_ms']==29.8
-    print('12 assertions passed')
+    assert metrics([dict(r,whole_ms='10'),dict(r,whole_ms='30')])['p99_ms']==30
+    assert quantile(list(range(1,101)),.99)==99
+    assert metrics([dict(r,whole_ms='10')]*149+[dict(r,whole_ms='20')])['slowest_1pct_interval_rate_hz']==1000/15
+    print('14 assertions passed')
 
 
 def main():
