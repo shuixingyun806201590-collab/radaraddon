@@ -17,7 +17,8 @@ import java.nio.ByteBuffer;
  */
 final class DhGroundGlState {
 	static final int UNITS = 5;
-	int drawFbo, readFbo, program, vao, activeTexture, depthFunc, clipBits, blendSrcRgb, blendDstRgb, blendSrcAlpha, blendDstAlpha;
+	int drawFbo, readFbo, program, vao, activeTexture, depthFunc, clipBits, blendSrcRgb, blendDstRgb, blendSrcAlpha, blendDstAlpha, blendEquationRgb, blendEquationAlpha;
+	double clearDepth;
 	final int[] viewport = new int[4];
 	final int[] textures = new int[UNITS];
 	boolean blend, depthTest, cull, scissor, depthMask, rasterDiscard;
@@ -42,6 +43,9 @@ final class DhGroundGlState {
 		blendDstRgb = GL11.glGetInteger(org.lwjgl.opengl.GL14.GL_BLEND_DST_RGB);
 		blendSrcAlpha = GL11.glGetInteger(org.lwjgl.opengl.GL14.GL_BLEND_SRC_ALPHA);
 		blendDstAlpha = GL11.glGetInteger(org.lwjgl.opengl.GL14.GL_BLEND_DST_ALPHA);
+		blendEquationRgb = GL11.glGetInteger(GL20.GL_BLEND_EQUATION_RGB);
+		blendEquationAlpha = GL11.glGetInteger(GL20.GL_BLEND_EQUATION_ALPHA);
+		clearDepth = GL11.glGetDouble(GL11.GL_DEPTH_CLEAR_VALUE);
 		depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
 		cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
 		scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
@@ -66,6 +70,8 @@ final class DhGroundGlState {
 		GL13.glActiveTexture(activeTexture);
 		set(GL11.GL_BLEND, blend);
 		org.lwjgl.opengl.GL14.glBlendFuncSeparate(blendSrcRgb, blendDstRgb, blendSrcAlpha, blendDstAlpha);
+		GL20.glBlendEquationSeparate(blendEquationRgb, blendEquationAlpha);
+		GL11.glClearDepth(clearDepth);
 		set(GL11.GL_DEPTH_TEST, depthTest);
 		set(GL11.GL_CULL_FACE, cull);
 		set(GL11.GL_SCISSOR_TEST, scissor);

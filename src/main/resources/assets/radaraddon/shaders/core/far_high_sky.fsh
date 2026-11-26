@@ -25,7 +25,6 @@ float airColumn(float h, float dip, float elev) {
 
 vec3 solarLayer(vec3 ray, vec3 sun, float h, float above) {
     float d = dot(ray, sun);
-    if (d <= 0.0) return vec3(0.0);
     // The vanilla sun is a square in the celestial plane. Reconstruct it
     // independently of the sky opacity, not by revealing an underlying hole.
     vec3 side = normalize(vec3(-sun.y, sun.x, 0.0));
@@ -39,7 +38,7 @@ vec3 solarLayer(vec3 ray, vec3 sun, float h, float above) {
     float wide = exp(-a/0.0075);
     float halo = mix(1.0, 0.45, smoothstep(8000.0, 50000.0, h));
     float visible = smoothstep(-0.012, 0.018, above);
-    return vec3(visible * (core + (1.0-core)*halo*(0.40*narrow+0.11*wide)));
+    return vec3(step(0.0001, d) * visible * (core + (1.0-core)*halo*(0.40*narrow+0.11*wide)));
 }
 
 void main() {

@@ -26,7 +26,9 @@ public final class DhGroundL1Feed {
 	static final int PASS_COLUMNS = 1024, KEPT_MOST = 600_000, REACH_MOST = 4608;
 	/** Tiers read (cells of 8 to 256 blocks: out to about what Distant Horizons holds). */
 	static final int TOP_TIER = 5;
-	private static volatile boolean busy;
+	private static volatile boolean busy, paused;
+	private static volatile int epoch;
+	static volatile long pressureSkips;
 	private static long lastPass;
 	private static java.util.concurrent.ExecutorService worker;
 	/** Worker thread only: a column (x, z packed) to when it was last read (found: the time; not found: minus the time). */
@@ -36,7 +38,9 @@ public final class DhGroundL1Feed {
 	private static boolean said;
 
 	/** Client tick (meshTruthHeights and meshDhData on, the mesh drawn): a pass started when none is running. */
-	static void tick(String dimension, int world, double camX, double camZ, int loadedBlocks) {
+	static void tick(String dimension, int world, double camX, double camZ, int loadedBlocks, boolean pressure) {
+		paused = pressure;
+		if (pressure) { pressureSkips++; return; }
 		if (busy || !DhGroundDhTerrain.available() || DhGroundMeshTruth.backlog() > HOLD_AT) return;
 		long now = System.nanoTime();
 		if (now - lastPass < EVERY_NS) return;
@@ -49,10 +53,11 @@ public final class DhGroundL1Feed {
 			return th;
 		});
 		int cx = (int) Math.floor(camX), cz = (int) Math.floor(camZ), cells = DhGroundConfig.meshCells();
+		int ticket = epoch;
 		worker.execute(() -> {
 			long t0 = System.nanoTime();
 			try {
-				pass(dimension, world, cx, cz, loadedBlocks, cells, t0);
+				pass(dimension, world, cx, cz, loadedBlocks, cells, t0, ticket);
 			} catch (Throwable e) {
 				if (!said) {
 					said = true;
@@ -68,7 +73,8 @@ public final class DhGroundL1Feed {
 		});
 	}
 
-	private static void pass(String dimension, int world, int cx, int cz, int loadedBlocks, int cells, long t0) {
+	private static void pass(String dimension, int world, int cx, int cz, int loadedBlocks, int cells, long t0, int ticket) {
+		if (paused || ticket != epoch) return;
 		if (world != seenWorld || SEEN.size() > KEPT_MOST) {
 			SEEN.clear();
 			seenWorld = world;
@@ -89,6 +95,7 @@ public final class DhGroundL1Feed {
 					for (int i = -d; i <= d; i++) {
 						boolean edge = i == -d || i == d;
 						for (int j = -d; j <= d; j += edge || d == 0 ? 1 : 2 * d) {
+							if (paused || ticket != epoch || System.nanoTime() - t0 > PASS_NS) return;
 							int x = bx + i * half, z = bz + j * half;
 							if ((Math.floorMod(x, cell) == 0) != (Math.floorMod(z, cell) == 0)) continue;
 							// (inside the loaded chunks the server's true columns come: L0, better than these)
@@ -99,6 +106,7 @@ public final class DhGroundL1Feed {
 							int[] s = DhGroundDhTerrain.surface(level, x, z, cache);
 							read++;
 							did++;
+							if (paused || ticket != epoch) return;
 							if (s == null) SEEN.put(key, -now);
 							else {
 								found++;
@@ -122,6 +130,8 @@ public final class DhGroundL1Feed {
 
 	/** The world left or the mesh let go: a pass running ends by itself; what was seen is dropped at the next. */
 	static void forget() {
+		epoch++;
+		paused = true;
 		seenWorld = 0;
 		lastPass = 0;
 	}

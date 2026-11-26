@@ -73,7 +73,9 @@ public final class DhGroundMeshAfterPack {
 	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
 	private static boolean primed;
 	static long primes;
-	private static boolean broken, sceneFresh;
+	private static boolean broken, sceneFresh, passActive;
+	private static long fboRetryAt;
+	static long fboRetries;
 	private static final boolean FRAME_GUARD=!Boolean.getBoolean("radar.farmesh.opt.noFrameGuard");
 	private static int capturedFbo=-1;
 	private static Object capturedLevel;
@@ -292,6 +294,7 @@ public final class DhGroundMeshAfterPack {
 	static boolean begin() {
 		if (broken) return false;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+		if (main.width <= 0 || main.height <= 0 || System.nanoTime() < fboRetryAt) return false;
 		if (!sceneFresh || FRAME_GUARD && (capturedFbo!=main.frameBufferId || capturedLevel!=Minecraft.getInstance().level || sceneW!=main.width || sceneH!=main.height)) {
 			if(FRAME_GUARD) { staleSceneSkips++; sceneFresh=false; }
 			return false;
@@ -318,8 +321,12 @@ public final class DhGroundMeshAfterPack {
 			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, meshDepthTex, 0);
 			int st = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER);
 			if (st != GL30.GL_FRAMEBUFFER_COMPLETE) {
-				broken = true;
-				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH with a shader pack: our frame buffer is not complete (0x{}); the mesh is not drawn with the pack", Integer.toHexString(st));
+				// Allocation/resize failures need not disable the pack forever.
+				fboRetryAt = System.nanoTime() + 2_000_000_000L;
+				fboRetries++;
+				w = h = 0; // Force a new allocation even at the same dimensions.
+				if (fboRetries == 1 || fboRetries % 30 == 0)
+					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH pack framebuffer incomplete (0x{}); retry scheduled", Integer.toHexString(st));
 				STATE.restore();
 				return false;
 			}
@@ -331,6 +338,7 @@ public final class DhGroundMeshAfterPack {
 		GL11.glDepthMask(true);
 		GL11.glColorMask(true, true, true, true);
 		GL11.glClearColor(0, 0, 0, 0);
+		GL11.glClearDepth(1.0);
 		GL11.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
 		// (the mesh drawn with the usual depth test, all colours written (through RenderSystem, so its cache agrees: Iris's write
 		// lock puts back what is cached at apply()), and none of what another renderer may leave on that would drop its
@@ -340,6 +348,7 @@ public final class DhGroundMeshAfterPack {
 		for (int c = 0; c < 8; c++) if ((STATE.clipBits & 1 << c) != 0) GL11.glDisable(GL30.GL_CLIP_DISTANCE0 + c);
 		if (STATE.rasterDiscard) GL11.glDisable(GL30.GL_RASTERIZER_DISCARD);
 		queryBegin();
+		passActive = true;
 		return true;
 	}
 
@@ -661,7 +670,22 @@ public final class DhGroundMeshAfterPack {
 			}
 			sceneFresh = false;
 			primed = false;
+			finishPass();
+		}
+	}
+
+	// Called on exceptional exits before end(), too. Never leave the private FBO bound.
+	static void abort() { if (passActive) finishPass(); }
+	private static void finishPass() {
+		if (!passActive) return;
+		passActive = false;
+		try {
+			if (querying) { querying = false; GL15.glEndQuery(GL15.GL_SAMPLES_PASSED); }
+		} finally {
+			sceneFresh = false;
+			primed = false;
 			STATE.restore();
+			STATE.syncCaches();
 		}
 	}
 
@@ -687,6 +711,9 @@ public final class DhGroundMeshAfterPack {
 
 	/** The pack turned off, or meshWithShaders: our frame buffer, textures and program let go (made again when next wanted). */
 	static void release() {
+		abort();
+		broken = false;
+		fboRetryAt = 0;
 		if (fbo == 0 && sceneCopy == 0 && program == 0 && picCopy == 0 && query == 0 && edgeFbo == 0) return;
 		if (edgeFbo != 0) GL30.glDeleteFramebuffers(edgeFbo);
 		if (edgeTex != 0) GL11.glDeleteTextures(edgeTex);
@@ -738,6 +765,7 @@ public final class DhGroundMeshAfterPack {
 			GL11.glViewport(0, 0, 1, 1);
 			GL11.glDisable(GL11.GL_DEPTH_TEST);
 			GL11.glEnable(GL11.GL_BLEND);
+			GL20.glBlendEquationSeparate(GL14.GL_FUNC_ADD, GL14.GL_FUNC_ADD);
 			org.lwjgl.opengl.GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
 			GL20.glUseProgram(fogProgram);
 			GL30.glBindVertexArray(vao);
