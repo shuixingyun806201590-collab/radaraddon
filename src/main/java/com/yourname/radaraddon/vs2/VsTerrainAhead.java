@@ -58,7 +58,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class VsTerrainAhead {
 	private static final Map<ResourceKey<Level>, VsAheadWorld> WORLDS = new HashMap<>();
 	private static final int WAITING = 1024;
-	private static final boolean COALESCE_LOW = !Boolean.getBoolean("radar.vspeed.opt.noVerticalCoalesce");
+	// Experimental: paired synthetic stress shows regressions when deeper jobs crowd urgent shallow jobs.
+	private static final boolean COALESCE_LOW = Boolean.getBoolean("radar.vspeed.opt.verticalCoalesce")
+		&& !Boolean.getBoolean("radar.vspeed.opt.noVerticalCoalesce");
+	private static final int COALESCE_TICKS = 10;
 	private static final AtomicInteger COMPLAINTS = new AtomicInteger();
 	/** A ship that was fast is followed for this many ticks after (its own surroundings only). */
 	/** A ship that was fast and is not is followed this long (its own surroundings): with keepTicks at its 200 and the sweep once a second, what was given for it is taken back within 40 s of its stop. */
@@ -270,7 +273,7 @@ public final class VsTerrainAhead {
 				long due = w.laneFast[k] ? tick + (long) (i * seconds * 20.0 / Math.max(1, w.laneCount[k])) : tick;
 				if (due-tick<=20) w.urgentMissing++;
 				if (h.pending) {
-					if (COALESCE_LOW && h.request!=null && h.request.lower(low)) w.coalescedLow++;
+					if (COALESCE_LOW && due-tick<=COALESCE_TICKS && h.request!=null && h.request.lower(low)) w.coalescedLow++;
 					if (queueEdits>0 && h.job!=null && h.job.shouldPromote(due)) {
 						queueEdits--;
 						if(h.job.promote(due)) w.promoted++;
