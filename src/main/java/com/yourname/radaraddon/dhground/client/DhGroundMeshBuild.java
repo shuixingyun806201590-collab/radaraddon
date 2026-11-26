@@ -68,6 +68,10 @@ public final class DhGroundMeshBuild {
 	 * path); its lights, AO and normals `morph.step()` of the way from the old ones to the new (built again a step at a time).
 	 */
 	static int tile(BufferBuilder bb, DhGroundTile t, double ox, double oy, double oz, boolean flat, boolean detail, java.util.function.LongPredicate there, DhGroundMeshBand band, int arrival, DhGroundMeshMorph morph, java.util.function.LongFunction<DhGroundTile> tiles) {
+		return tile(bb, t, ox, oy, oz, flat, detail, there, band, arrival, morph, tiles, null);
+	}
+
+	static int tile(BufferBuilder bb, DhGroundTile t, double ox, double oy, double oz, boolean flat, boolean detail, java.util.function.LongPredicate there, DhGroundMeshBand band, int arrival, DhGroundMeshMorph morph, java.util.function.LongFunction<DhGroundTile> tiles, boolean[] waterWritten) {
 		int n = DhGroundTile.N, c = t.cell(), sub = DhGroundColours.SUB, verts = 0, cells = 0, fanned = 0, m = n + 3;
 		double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
 		boolean east = there.test(DhGroundTile.key(t.tier, t.tx + 1, t.tz)), south = there.test(DhGroundTile.key(t.tier, t.tx, t.tz + 1));
@@ -194,6 +198,8 @@ public final class DhGroundMeshBuild {
 					&& !(adaptive && fineWet(t, i, j, face))) continue;
 				float xa = (float) (x0 + (double) i * c - ox), xb = (float) (x0 + (double) (i + 1) * c - ox), za = (float) (z0 + (double) j * c - oz), zb = (float) (z0 + (double) (j + 1) * c - oz);
 				float ua = uv(t, true, i * sub, westThere, east), ub = uv(t, true, (i + 1) * sub, westThere, east), va = uv(t, false, j * sub, northThere, south), vb = uv(t, false, (j + 1) * sub, northThere, south);
+				// Mark only actual emitted water; include morph/fine-sample cells.
+				if (waterWritten != null) waterWritten[0] = true;
 				// (two triangles: 0 1 2, 2 3 0, as the quad was split)
 				water(bb, xa, ys, za, l, w[a], ua, va);
 				water(bb, xa, ys, zb, l, w[b], ua, vb);
