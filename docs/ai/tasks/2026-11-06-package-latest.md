@@ -402,3 +402,10 @@
 - 同时核对版本发行分支和整合线：发行仍3f16d7d06，整合更新04e8b1f820324ab33957af7fed891f9b28fac1e1，已验证包含上轮dfbf7d648。新增高空V2天空/行星背景/云层及GL/资源包稳健性。精确提交创建 package/0.1.6.9-04e8b1f82-20261126，生产源码无修改、dirty=false，版本0.1.6.9。
 - 完整离线 reobfJar 与 sealCores 通过，4m41s，日志 D:/5-package-20261126-04e8b1f82-build.log。包内版本/提交、CRC、三核封存及安装哈希通过。产物 build/release-candidates/0.1.6.9-04e8b1f82/early-warning-0.1.6.9.jar，96672382字节，SHA256 F9A44B0C2CC1CCC2D0D812419ADE6B7799DB385C90AFAE064E2D3D083265EBF3。
 - 13:25:36+08:00旧AAEF1E2E包已完整备份至 D:/5-package-20261021/build/deployment-backups/ha猴/20261126-132536/early-warning-0.1.6.9.jar 并核hash，再直接覆盖海猴（沿用D盘备份，避免C盘暂存）。配置/存档/训练与其他会话工作未动，未终止游戏。高空V2视觉/真显卡性能等运行待验，专服未同步，各端同jar重启。
+
+
+## 11-26 最新ede80c595，0.1.6.9
+
+- 同时核对发行/整合：发行仍3f16d7d06，整合更新ede80c5958f75dc876891af4fec8ae9712257b81，验证包含04e8b1f82。新增高空V2后续修正/矩阵和DH深度保护/光学开销优化。精确提交创建 package/0.1.6.9-ede80c595-20261126，源码无修改、dirty=false，版本0.1.6.9。
+- 完整离线 reobfJar 与 sealCores 通过，3m10s；日志 D:/5-package-20261126-ede80c595-build.log。包内版本/提交、CRC、三核封存及安装哈希通过。产物 build/release-candidates/0.1.6.9-ede80c595/early-warning-0.1.6.9.jar，96677540字节，SHA256 096B92FD2DE1996AFE6E83B54D830D2F6C1C703488F9AE948B00B2656C1C5133。
+- 15:44:08+08:00旧F9A44B0C包完整备份至 D:/5-package-20261021/build/deployment-backups/ha猴/20261126-154408/early-warning-0.1.6.9.jar 并核hash后直接覆盖海猴；仅一份本模组。未动配置/存档/训练/其他会话工作，未终止游戏，专服未同步。用户反馈无BSL改善但太阳弱、日出日落硬边；BSL泛白/色调等仍需实机复验，本轮未声称解决。仅构建产物校验通过，双方同jar重启。
