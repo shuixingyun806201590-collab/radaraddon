@@ -7,7 +7,9 @@ package com.yourname.radaraddon.vs2;
  * worked out yet).
  */
 public final class VsAheadJob implements Runnable, Comparable<VsAheadJob> {
-	private final long due, order;
+	private long due;
+	private final long order;
+	private java.util.concurrent.ThreadPoolExecutor owner;
 	private final Runnable work;
 
 	public VsAheadJob(long due, long order, Runnable work) {
@@ -16,6 +18,22 @@ public final class VsAheadJob implements Runnable, Comparable<VsAheadJob> {
 		this.work = work;
 	}
 
+	/** Bind before submission. Only the server thread changes a queued job's deadline. */
+	void submit(java.util.concurrent.ThreadPoolExecutor pool) {
+		owner=pool;
+		pool.execute(this);
+	}
+	boolean promote(long earlier) {
+		if (earlier>=due || owner==null || owner.isShutdown()) return false;
+		// Never mutate a key still in the heap, or a running job.
+		if (!owner.getQueue().remove(this)) return false;
+		due=earlier;
+		owner.getQueue().offer(this);
+		return true;
+	}
+	boolean cancelQueued() {
+		return owner!=null && owner.getQueue().remove(this);
+	}
 	@Override
 	public void run() {
 		work.run();
