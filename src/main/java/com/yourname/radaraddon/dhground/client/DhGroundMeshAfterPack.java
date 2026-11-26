@@ -814,7 +814,7 @@ public final class DhGroundMeshAfterPack {
 	static long released;
 
 	// ---- SP-B lighting (Fable 11-24: "lit like the pack", no jump in look next to what the pack draws)
-	private static int fogFbo, fogTex, fogProgram, uFogPic, uFogPts, uFogCount, uFogFallback, uFogKeep, uFogWeights, uFogSolarFilter;
+	private static int fogFbo, fogTex, fogProgram, uFogPic, uFogPts, uFogCount, uFogFallback, uFogKeep, uFogWeights, uFogSolarFilter, uFogScene, uFogDh, uFogHasDh;
 	private static boolean fogFresh, fogThisFrame;
 	private static final float[] PTS = new float[16], FOG_WEIGHTS = new float[8];
 	static String lightWay = "-";
@@ -847,13 +847,35 @@ public final class DhGroundMeshAfterPack {
 			GL13.glActiveTexture(GL13.GL_TEXTURE3);
 			GL11.glBindTexture(GL11.GL_TEXTURE_2D, picCopy);
 			GL20.glUniform1i(uFogPic, 3);
+			// Never estimate the common haze colour from an occupied horizon
+			// pixel (mountain, ship, or DH island). No CPU readback.
+			GL13.glActiveTexture(GL13.GL_TEXTURE1);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopy);
+			GL20.glUniform1i(uFogScene, 1);
+			int fogDh = dhDepth(), oldCompare = GL11.GL_NONE;
+			GL13.glActiveTexture(GL13.GL_TEXTURE2);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, fogDh > 0 ? fogDh : sceneCopy);
+			if (fogDh > 0) {
+				oldCompare = GL11.glGetTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE);
+				if (oldCompare != GL11.GL_NONE) GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
+			}
+			GL20.glUniform1i(uFogDh, 2);
+			GL20.glUniform1i(uFogHasDh, fogDh > 0 ? 1 : 0);
 			GL20.glUniform2fv(uFogPts, PTS);
 			GL20.glUniform1i(uFogCount, n);
 			GL20.glUniform1fv(uFogWeights, FOG_WEIGHTS);
 			GL20.glUniform1f(uFogSolarFilter, solarFilter);
 			GL20.glUniform3f(uFogFallback, fallback[0], fallback[1], fallback[2]);
 			GL20.glUniform1f(uFogKeep, fogFresh ? 0.12f : 1f);
-			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+			try {
+				GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+			} finally {
+				if (fogDh > 0 && oldCompare != GL11.GL_NONE) {
+					GL13.glActiveTexture(GL13.GL_TEXTURE2);
+					GL11.glBindTexture(GL11.GL_TEXTURE_2D, fogDh);
+					GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, oldCompare);
+				}
+			}
 			fogFresh = true;
 			fogThisFrame = true;
 			GL11.glDisable(GL11.GL_BLEND);
@@ -944,16 +966,25 @@ public final class DhGroundMeshAfterPack {
 			out vec4 o;
 			uniform sampler2D Pic; uniform vec2 Pts[8]; uniform int Count; uniform vec3 Fallback; uniform float Keep;
 			uniform float Weights[8]; uniform float SolarFilter;
+			uniform sampler2D Scene, Dh; uniform int HasDh;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+			bool clearDepth(sampler2D tex, vec2 p) {
+			    ivec2 sz = textureSize(tex,0);
+			    if (any(lessThanEqual(sz,ivec2(0)))) return false;
+			    return texelFetch(tex,clamp(ivec2(p*vec2(sz)),ivec2(0),sz-ivec2(1)),0).r >= 0.99999;
+			}
 			void main() {
-			    vec3 c[8]; float l[8];
-			    int b1 = -1, b2 = -1;
+			    vec3 c[8]; float l[8]; bool valid[8];
+			    int b1 = -1, b2 = -1, count = 0;
 			    for (int i = 0; i < Count; i++) {
+			        valid[i] = clearDepth(Scene, Pts[i]) && (HasDh == 0 || clearDepth(Dh, Pts[i]));
+			        if (!valid[i]) continue;
+			        count++;
 			        c[i] = texture(Pic, Pts[i]).rgb; l[i] = lum(c[i]);
 			        if (b1 < 0 || l[i] > l[b1]) { b2 = b1; b1 = i; } else if (b2 < 0 || l[i] > l[b2]) b2 = i;
 			    }
 			    vec3 sum = vec3(0.0); float k = 0.0;
-			    for (int i = 0; i < Count; i++) if (Count < 5 || (i != b1 && i != b2)) {
+			    for (int i = 0; i < Count; i++) if (valid[i] && (count < 5 || (i != b1 && i != b2))) {
 			        float w = clamp(Weights[i],0.0,1.0);
 			        sum += c[i]*w; k += w;
 			    }
@@ -979,6 +1010,9 @@ public final class DhGroundMeshAfterPack {
 			GL20.glDeleteShader(fs);
 			if (GL20.glGetProgrami(p, GL20.GL_LINK_STATUS) == 0) throw new IllegalStateException("link: " + GL20.glGetProgramInfoLog(p));
 			uFogPic = GL20.glGetUniformLocation(p, "Pic");
+			uFogScene = GL20.glGetUniformLocation(p, "Scene");
+			uFogDh = GL20.glGetUniformLocation(p, "Dh");
+			uFogHasDh = GL20.glGetUniformLocation(p, "HasDh");
 			uFogPts = GL20.glGetUniformLocation(p, "Pts");
 			uFogCount = GL20.glGetUniformLocation(p, "Count");
 			uFogFallback = GL20.glGetUniformLocation(p, "Fallback");
