@@ -246,19 +246,75 @@ class HighAirV2(unittest.TestCase):
                 self.assertAlmostEqual(dot(side,sun),0)
                 self.assertAlmostEqual(dot(side,up),0)
         for centre in (-0.12,-0.05,0,0.05,0.2):
-            for above in (-0.02,-0.003,0,0.006,0.1):
+            for above in (-0.10,-0.003,0,0.006,0.1):
                 for dry in (0,0.5,1):
                     prev=0
-                    for i in range(201):
-                        d=0.98+0.02*i/200
-                        visible=sm(-0.003,0.006,above)
-                        core=sm(0.9972,0.9994,d)*visible
-                        halo=sm(0.985,0.9972,d)*sm(-0.095,0.02,centre)*visible
-                        keep=max(core,0.30*halo)*dry
+                    for i in range(401):
+                        d=0.80+0.20*i/400
+                        keep=sm(0.8660254,0.9902681,d)
                         self.assertTrue(0<=keep<=1)
                         self.assertGreaterEqual(keep+1e-12,prev)
-                        if above<=-0.003 or dry==0: self.assertEqual(keep,0)
+                        if d>=0.9902681: self.assertEqual(keep,1)
+                        if d<=0.8660254: self.assertEqual(keep,0)
                         prev=keep
+
+    def test_fog_solar_probe_confidence(self):
+        def sm(a,b,x):
+            t=max(0,min(1,(x-a)/(b-a)))
+            return t*t*(3-2*t)
+        fallback=0.25
+        for count in range(9):
+            for filter in (0,0.25,0.5,1):
+                for dot in (-1,0,0.8660254,0.90,0.95,0.9902681,1):
+                    w=1-filter*sm(0.8660254,0.9902681,dot)
+                    # Two brightest discarded when at least five probes.
+                    k=(count-2 if count>=5 else count)*w
+                    estimate=0.9 if k>0.0001 else fallback
+                    confidence=1-filter*(1-sm(0,1.5,k))
+                    result=fallback+(estimate-fallback)*confidence
+                    self.assertTrue(fallback<=result<=0.9+1e-12)
+                    if count==0 or (filter==1 and dot>=0.9902681):
+                        self.assertAlmostEqual(result,fallback)
+                    if count>0 and filter==0: self.assertAlmostEqual(result,0.9)
+
+    def test_pack_solar_grade_strength(self):
+        def sm(a,b,x):
+            t=max(0,min(1,(x-a)/(b-a)))
+            return t*t*(3-2*t)
+        for d in (-1,0,0.8660254,0.90,0.95,0.9902681,1):
+            keep=sm(0.8660254,0.9902681,d)
+            for above in (-0.1,-0.045,-0.003,0.015,0.2):
+                below=1-sm(-0.045,0.015,above)
+                for high in (0,0.5,1):
+                    for night in (0,0.5,1):
+                        prev=1
+                        for l in (0,0.3,0.62,0.8,0.96,1):
+                            highlight=sm(0.62,0.96,l)
+                            gate=sm(-0.12,-0.025,above)
+                            strength=high*night*(1-keep)*(0.72+0.24*below)*(1-0.85*highlight*gate)
+                            self.assertTrue(0<=strength<=0.96+1e-12)
+                            self.assertLessEqual(strength,prev+1e-12)
+                            if keep==1 or high==0 or night==0: self.assertEqual(strength,0)
+                            prev=strength
+
+    def test_pack_warm_highlights_and_clouds(self):
+        def sm(a,b,x):
+            t=max(0,min(1,(x-a)/(b-a)))
+            return t*t*(3-2*t)
+        for r in (0,0.25,0.5,0.75,1):
+            for g in (0,0.25,0.5,0.75,1):
+                for b in (0,0.25,0.5,0.75,1):
+                    lum=0.2126*r+0.7152*g+0.0722*b
+                    old=sm(0.62,0.96,lum)
+                    new=sm(0.62,0.96,max(lum,0.8*max(r,g,b)))
+                    self.assertTrue(0<=old<=new<=1)
+        for high in (0,0.25,0.5,0.75,1):
+            for keep in (0,0.25,0.5,0.75,1):
+                for cloud in (0,0.25,0.5,0.75,1):
+                    result=cloud*(1-high*keep)
+                    self.assertTrue(0<=result<=cloud)
+                    if high==0 or keep==0: self.assertEqual(result,cloud)
+                    if high==1 and keep==1: self.assertEqual(result,0)
 
     def test_pack_coverage_clear_contract(self):
         for clear in (False,True):
@@ -390,7 +446,20 @@ class HighAirV2(unittest.TestCase):
         self.assertLess(pack.index("if (!(strength > 0.0)) return pic;"),pack.index("vec3 target = packAirTarget(p,elev);"))
         self.assertIn("skyDepthAt(Dh,p)", pack)
         self.assertIn("HasDhOpaque == 1 && !(skyDepthAt(DhOpaque,p) >= 0.99999)", pack)
-        self.assertIn("max(core,0.30*halo)", pack)
+        self.assertIn("smoothstep(0.8660254,0.9902681,clamp(d,-1.0,1.0))", pack)
+        self.assertIn("if (keep >= 1.0) return pic;", pack)
+        self.assertIn("if (PackSkyGrade == 0) return pic;", pack)
+        self.assertIn("fogSolarWeights(n, th, solarFilter);", pack)
+        self.assertIn("GL20.glUniform1fv(uFogWeights, FOG_WEIGHTS);", pack)
+        self.assertIn('glGetUniformLocation(p, "Weights[0]")', pack)
+        self.assertIn("smoothstep(0.0,1.5,k)", pack)
+        self.assertIn("max(lum(pic),0.80*peak)", pack)
+        self.assertIn("smoothstep(-0.12,-0.025,above)", pack)
+        self.assertIn("cloud *= 1.0-HighAir.x*packSolarKeep", pack)
+        self.assertIn("if (HighAir.x < 1.0) air = waterAir(p, pic);", pack)
+        self.assertIn("GL20.glUniform1i(uPackSkyGrade, PACK_SKY_GRADE ? 1 : 0);", pack)
+        self.assertNotIn("max(core,0.30*halo)", pack)
+        self.assertIn("if (!afterPack && art && DhGroundConfig.meshArtSky()", java)
         self.assertIn("vec3 highAirSun()", pack)
         self.assertIn("vec3 meshAirSun()", mesh)
         self.assertNotIn("normalize(FarAirSun)", mesh)

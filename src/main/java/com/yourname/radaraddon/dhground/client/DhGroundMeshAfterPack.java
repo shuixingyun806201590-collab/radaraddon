@@ -69,7 +69,8 @@ public final class DhGroundMeshAfterPack {
 	private static Object packDhCompat;
 	private static String packWaterWay = "geometric fallback (not sampled)";
 	private static float meshNear, meshFar, meshReach;
-	private static int uHighAir, uPlanetCurve, uMeshReach, uPackSun;
+	private static int uHighAir, uPlanetCurve, uMeshReach, uPackSun, uPackSkyGrade, uHdrSky;
+	private static final boolean PACK_SKY_GRADE = !Boolean.getBoolean("radar.farmesh.opt.noPackSkyGrade");
 	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog, uEdgeFar, uEdgeReach;
 	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
 	private static boolean primed;
@@ -82,6 +83,9 @@ public final class DhGroundMeshAfterPack {
 	private static Object capturedLevel;
 	static long staleSceneSkips;
 	static void frameStart() {
+		DhGroundPackHdr.frameStart();
+		hdrViewFresh=false;
+		hdrDepthFresh=false;
 		fogThisFrame=false;
 		if(FRAME_GUARD) { sceneFresh=false; capturedFbo=-1; capturedLevel=null; }
 	}
@@ -159,7 +163,7 @@ public final class DhGroundMeshAfterPack {
 	}
 
 	/** Iris's DH depth texture, or 0 with depthWay saying why not. */
-	private static int dhDepth() {
+	static int dhDepth() {
 		packDhNear = packDhFar = 0f;
 		packDhCompat = null;
 		packDhGuide = "unavailable (no pack DH depth)";
@@ -199,7 +203,7 @@ public final class DhGroundMeshAfterPack {
 	// is evidence of a nearer translucent surface, NOT a water material ID.
 	// Require the separate water framebuffer: without it Oculus does not copy
 	// the opaque depth. Never use the texture from a previous pipeline lookup.
-	private static int dhOpaqueDepth(int fullDepth) {
+	static int dhOpaqueDepth(int fullDepth) {
 		packWaterWay = "geometric fallback (no compatible DH depth pair)";
 		Object compat = packDhCompat;
 		if (compat == null || fullDepth <= 0 || !validPlanes(packDhNear, packDhFar)) return 0;
@@ -218,7 +222,7 @@ public final class DhGroundMeshAfterPack {
 	// Oculus 1.20.1-new IrisRenderingPipeline copies depthtex1 in
 	// beginTranslucents(). Its RenderTargets field is private. Borrow the
 	// texture only for this frame; any incompatible implementation fails closed.
-	private static int sceneOpaqueDepth(RenderTarget main) {
+	static int sceneOpaqueDepth(RenderTarget main) {
 		if (!sceneFresh || sceneW != main.width || sceneH != main.height) return 0;
 		try {
 			Object pm = Class.forName("net.irisshaders.iris.Iris").getMethod("getPipelineManager").invoke(null);
@@ -248,12 +252,11 @@ public final class DhGroundMeshAfterPack {
 
 	// ---- 1. AFTER_WEATHER: the scene's depth kept
 	static void keepDepth() {
+		hdrDepthFresh=false;
 		if (System.nanoTime() < fboRetryAt) { sceneFresh = false; return; }
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-		if(FRAME_GUARD) {
-			sceneFresh=false;
-			if(main.width<=0 || main.height<=0 || main.frameBufferId<=0 || main.getDepthTextureId()<=0) return;
-		}
+		sceneFresh=false;
+		if(main.width<=0 || main.height<=0 || main.frameBufferId<=0 || main.getDepthTextureId()<=0) return;
 		int read = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING), active = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
 		GL13.glActiveTexture(GL13.GL_TEXTURE0);
 		int tex0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
@@ -268,7 +271,9 @@ public final class DhGroundMeshAfterPack {
 				if (!boundSize(sceneW, sceneH)) { sceneW = sceneH = 0; sceneFresh = false; fboRetryAt = System.nanoTime() + 2_000_000_000L; fboRetries++; return; }
 			}
 			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
+			if(GL30.glCheckFramebufferStatus(GL30.GL_READ_FRAMEBUFFER)!=GL30.GL_FRAMEBUFFER_COMPLETE) return;
 			GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, sceneW, sceneH);
+			hdrDepthFresh=true; hdrLiveDepth=main.getDepthTextureId();
 			capturedFbo=main.frameBufferId;
 			capturedLevel=Minecraft.getInstance().level;
 			sceneFresh = true;
@@ -614,6 +619,8 @@ public final class DhGroundMeshAfterPack {
 				dry = 1f - Math.max(lv.getRainLevel(pt), lv.getThunderLevel(pt));
 			}
 			GL20.glUniform3f(uPackSun,sunX,sunYHigh,0f);
+			GL20.glUniform1i(uPackSkyGrade, PACK_SKY_GRADE ? 1 : 0);
+			GL20.glUniform1i(uHdrSky, DhGroundPackHdr.applied() ? 1 : 0);
 			// Physical altitude must not depend on the optional weather-tone path.
 			// Do not substitute a sampled fog colour on a frame without a completed sample.
 			GL20.glUniform4f(uHighAir, fogThisFrame ? highAir : 0f, highAir > 0f || highSky > 0f ? highHeight : 0f, highSky, dry);
@@ -745,10 +752,19 @@ public final class DhGroundMeshAfterPack {
 	// AFTER_LEVEL, whose event's pose is not the camera's any more (bench spb6-diag: no fragment drawn with it)
 	private static final Matrix4f KEPT_VIEW = new Matrix4f(), KEPT_PROJ = new Matrix4f();
 
+	private static boolean hdrViewFresh, hdrDepthFresh;
+	private static int hdrLiveDepth;
 	static void keepView(Matrix4f pose, Matrix4f projection) {
+		hdrViewFresh=sceneFresh && hdrDepthFresh;
 		KEPT_VIEW.set(pose);
 		KEPT_PROJ.set(projection);
 	}
+
+	static boolean hdrFrameReady(RenderTarget main) {
+		return hdrViewFresh && hdrDepthFresh && sceneFresh && hdrLiveDepth==main.getDepthTextureId() && capturedLevel == Minecraft.getInstance().level && capturedFbo == main.frameBufferId
+			&& sceneW == main.width && sceneH == main.height && sceneCopy != 0;
+	}
+	static int hdrSceneDepth() { return sceneCopy; }
 
 	static Matrix4f view() {
 		return KEPT_VIEW;
@@ -760,6 +776,7 @@ public final class DhGroundMeshAfterPack {
 
 	/** The pack turned off, or meshWithShaders: our frame buffer, textures and program let go (made again when next wanted). */
 	static void release() {
+		DhGroundPackHdr.release();
 		abort();
 		broken = false;
 		fboRetryAt = 0;
@@ -793,9 +810,9 @@ public final class DhGroundMeshAfterPack {
 	static long released;
 
 	// ---- SP-B lighting (Fable 11-24: "lit like the pack", no jump in look next to what the pack draws)
-	private static int fogFbo, fogTex, fogProgram, uFogPic, uFogPts, uFogCount, uFogFallback, uFogKeep;
+	private static int fogFbo, fogTex, fogProgram, uFogPic, uFogPts, uFogCount, uFogFallback, uFogKeep, uFogWeights, uFogSolarFilter;
 	private static boolean fogFresh, fogThisFrame;
-	private static final float[] PTS = new float[16];
+	private static final float[] PTS = new float[16], FOG_WEIGHTS = new float[8];
 	static String lightWay = "-";
 
 	/**
@@ -810,6 +827,10 @@ public final class DhGroundMeshAfterPack {
 		if (!copyPicture(main)) { fboRetryAt = System.nanoTime() + 2_000_000_000L; fboRetries++; return false; }
 		int n = horizonPoints(view, proj, dip);
 		horizonCount = n;
+		double th = 2 * Math.PI * l.getTimeOfDay(partial);
+		float solarFilter = l.dimension() == net.minecraft.world.level.Level.OVERWORLD
+			? DhGroundHighAir.skyWeight(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().y - l.getSeaLevel()) : 0f;
+		fogSolarWeights(n, th, solarFilter);
 		if (fogReady()) {
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fogFbo);
 			GL11.glViewport(0, 0, 1, 1);
@@ -824,6 +845,8 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1i(uFogPic, 3);
 			GL20.glUniform2fv(uFogPts, PTS);
 			GL20.glUniform1i(uFogCount, n);
+			GL20.glUniform1fv(uFogWeights, FOG_WEIGHTS);
+			GL20.glUniform1f(uFogSolarFilter, solarFilter);
 			GL20.glUniform3f(uFogFallback, fallback[0], fallback[1], fallback[2]);
 			GL20.glUniform1f(uFogKeep, fogFresh ? 0.12f : 1f);
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
@@ -836,7 +859,6 @@ public final class DhGroundMeshAfterPack {
 			GL11.glEnable(GL11.GL_DEPTH_TEST);
 		}
 		// the sun: vanilla's sky turns about x by the day's angle after a quarter turn about y: at noon straight up, rising in +x
-		double th = 2 * Math.PI * l.getTimeOfDay(partial);
 		org.joml.Vector3f sun = new org.joml.Vector3f((float) -Math.sin(th), (float) Math.cos(th), 0f);
 		view.transformDirection(sun).normalize();
 		// (Fable 11-24: sunset darker and warmer than noon, not overcast: the sun stays up to the horizon, warm, less dimmed)
@@ -894,10 +916,30 @@ public final class DhGroundMeshAfterPack {
 		return Math.asin(Math.max(-1, Math.min(1, RAY.y / len)));
 	}
 
+	// Use the same inverse clip ray as packRay. Only eight CPU probes;
+	// no new GPU pass or readback. Preserve the old low-altitude estimator.
+	private static void fogSolarWeights(int n, double sunAngle, float filter) {
+		float sx = (float)-Math.sin(sunAngle), sy = (float)Math.cos(sunAngle);
+		for (int i = 0; i < n; i++) {
+			float weight = 1f;
+			if (filter > 0f) {
+				INV.transform(RAY.set(2f*PTS[2*i]-1f, 2f*PTS[2*i+1]-1f, 0f, 1f));
+				double len = Math.sqrt((double)RAY.x*RAY.x + (double)RAY.y*RAY.y + (double)RAY.z*RAY.z);
+				if (!(len > 1e-12) || !Double.isFinite(len)) weight = 0f;
+				else {
+					float d = (float)((RAY.x*sx + RAY.y*sy)/len) * (RAY.w < 0f ? -1f : 1f);
+					weight = 1f - smooth(0.8660254f, 0.9902681f, d);
+				}
+			}
+			FOG_WEIGHTS[i] = 1f - filter*(1f-weight);
+		}
+	}
+
 	private static final String FOG_FSH = """
 			#version 150
 			out vec4 o;
 			uniform sampler2D Pic; uniform vec2 Pts[8]; uniform int Count; uniform vec3 Fallback; uniform float Keep;
+			uniform float Weights[8]; uniform float SolarFilter;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 			void main() {
 			    vec3 c[8]; float l[8];
@@ -907,8 +949,15 @@ public final class DhGroundMeshAfterPack {
 			        if (b1 < 0 || l[i] > l[b1]) { b2 = b1; b1 = i; } else if (b2 < 0 || l[i] > l[b2]) b2 = i;
 			    }
 			    vec3 sum = vec3(0.0); float k = 0.0;
-			    for (int i = 0; i < Count; i++) if (Count < 5 || (i != b1 && i != b2)) { sum += c[i]; k += 1.0; }
-			    o = vec4(k > 0.0 ? sum / k : Fallback, Keep);
+			    for (int i = 0; i < Count; i++) if (Count < 5 || (i != b1 && i != b2)) {
+			        float w = clamp(Weights[i],0.0,1.0);
+			        sum += c[i]*w; k += w;
+			    }
+			    // A nearly empty set must not let the last tiny sun-contaminated
+			    // sample define the whole fog colour. Fall back continuously.
+			    vec3 estimate = k > 0.0001 ? sum/k : Fallback;
+			    float confidence = mix(1.0,smoothstep(0.0,1.5,k),SolarFilter);
+			    o = vec4(mix(Fallback,estimate,confidence), Keep);
 			}
 			""";
 
@@ -930,6 +979,8 @@ public final class DhGroundMeshAfterPack {
 			uFogCount = GL20.glGetUniformLocation(p, "Count");
 			uFogFallback = GL20.glGetUniformLocation(p, "Fallback");
 			uFogKeep = GL20.glGetUniformLocation(p, "Keep");
+			uFogWeights = GL20.glGetUniformLocation(p, "Weights[0]");
+			uFogSolarFilter = GL20.glGetUniformLocation(p, "SolarFilter");
 			fogProgram = p; // owned now, released on target allocation failure
 			fogTex = GL11.glGenTextures();
 			GL13.glActiveTexture(GL13.GL_TEXTURE3);
@@ -1202,6 +1253,7 @@ public final class DhGroundMeshAfterPack {
 			uniform vec4 HighAir;
 			uniform vec2 PlanetCurve;
 			uniform vec3 PackSun;
+			uniform int PackSkyGrade, HdrSky;
 			uniform float MeshReach;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 			bool inside(vec2 p) { return all(greaterThanEqual(p, vec2(0.0))) && all(lessThanEqual(p, vec2(1.0))); }
@@ -1325,6 +1377,8 @@ public final class DhGroundMeshAfterPack {
 			// Use the drawn mesh's depth; retain the old sea-plane estimate only as fallback.
 			// In the primed path a terrain pixel behind mesh is not a sky reference.
 			vec3 packAirTarget(vec2 p,float elev);
+			vec3 highAirSun();
+			float packSolarKeep(float d);
 			vec3 meshShown(vec2 p, float elev) {
 			    vec3 c = meshTone(p);
 			    if (Clouds != 2) return c;
@@ -1338,10 +1392,16 @@ public final class DhGroundMeshAfterPack {
 			    float cloud = behindTerrain ? 0.0 : (1.0 - smoothstep(mix(0.08, 0.18, over), mix(0.24, 0.40, over), sat))
 			        * smoothstep(0.08, 0.22, length(pic - base)) * smoothstep(0.03, 0.12, lum(pic) - lum(base));
 			    cloud *= 1.0 - HighAir.x * mix(0.80,1.0,smoothstep(-0.04,0.025,elev+Dip));
+			    // Do not classify a pack solar highlight as a translucent cloud
+			    // laid over a real mesh surface. Keep the existing low-air path.
+			    if (HighAir.x > 0.0 && cloud > 0.0)
+			        cloud *= 1.0-HighAir.x*packSolarKeep(dot(packRay(p),highAirSun()));
 			    c = mix(c, pic, cloud);
 			    float hazeFar = meshDistance(p, elev);
 			    // Do not change the cloud detection or the land path.
-			    vec3 air = waterAir(p, pic);
+			    // At full high-air weight the regional estimate is unused.
+			    vec3 air = pic;
+			    if (HighAir.x < 1.0) air = waterAir(p, pic);
 			    if (HighAir.x > 0.0) {
 			        // A picture pixel may be a white cloud or solar bloom. Do not
 			        // use that as the optical column's source at high altitude.
@@ -2096,28 +2156,39 @@ public final class DhGroundMeshAfterPack {
 			    float surface = outerSurfaceWeight(HighAir.y,Dip,elev,PlanetCurve.x,PlanetCurve.y);
 			    return mix(c,surfaceFog*vec3(0.52,0.63,0.72),surface);
 			}
+			// Preserve the pack's already-tonemapped optics. Vanilla's nominal
+			// solar vector is only a proxy (some packs rotate it); do not use
+			// the curved horizon, weather or a reconstructed disc to clip it.
+			float packSolarKeep(float d) {
+			    // Full protection inside about 8 degrees; smoothly feather to 30.
+			    return smoothstep(0.8660254,0.9902681,clamp(d,-1.0,1.0));
+			}
 			// Call only after clearPackSky has succeeded for this fragment.
 			vec3 highSkyGradeClear(vec2 p, vec3 pic, float elev) {
+			    if (PackSkyGrade == 0) return pic;
 			    vec3 ray = packRay(p), sun = highAirSun();
 			    float d = clamp(dot(ray,sun),-1.0,1.0);
 			    float above = elev+Dip;
-			    // Do not protect broad white fog merely because it is white. Keep the
-			    // compact pack-owned solar core/near halo and a fraction of cloud detail.
-			    float sunAbove = asin(clamp(sun.y,-1.0,1.0))+Dip;
-			    // Retain a visible portion of the pack disc even when the centre
-			    // has set. Use a separate weaker, broad angular shoulder instead
-			    // of a hard annulus or a luminance-based mask.
-			    float visibleRay = smoothstep(-0.003,0.006,above);
-			    float core = smoothstep(0.9972,0.9994,d)*visibleRay;
-			    float halo = smoothstep(0.985,0.9972,d)*smoothstep(-0.095,0.02,sunAbove)*visibleRay;
-			    float keep = clamp(max(core,0.30*halo)*HighAir.w,0.0,1.0);
+			    float keep = packSolarKeep(d);
+			    if (keep >= 1.0) return pic;
+			    // Protect strong existing highlights even if the pack's apparent
+			    // solar direction differs. Do not manufacture new flare or use
+			    // a hard screen-space shape. This is not a true HDR solar mask.
+			    // Warm red/orange highlights can have modest luminance even
+			    // when one channel is saturated. Preserve those near the limb.
+			    float peak = max(pic.r,max(pic.g,pic.b));
+			    float highlights = smoothstep(0.62,0.96,max(lum(pic),0.80*peak));
+			    float highlightGate = smoothstep(-0.12,-0.025,above);
 			    float night = atmosphereOpacity(elev,Dip,sun.y);
 			    float below = 1.0-smoothstep(-0.045,0.015,above);
-			    float strength = HighAir.z*night*(1.0-keep)*mix(0.96,0.86,below);
-			    // Skip the optical column on untouched night/solar pixels.
+			    // Keep a portion of the pack's own sky signal above the limb;
+			    // continue filling the unclassified lower planet background.
+			    float strength = HighAir.z*night*(1.0-keep)*mix(0.72,0.96,below)
+			        * (1.0-0.85*highlights*highlightGate);
+			    // The opt-in HDR stage owns the upper sky on this frame only.
+			    if (HdrSky == 1) strength *= 1.0-smoothstep(0.0,0.035,above);
 			    if (!(strength > 0.0)) return pic;
 			    vec3 target = packAirTarget(p,elev);
-			    // Conservative post-tone replacement. No second sun, no additive bloom.
 			    return mix(pic,clamp(target,0.0,1.0),strength);
 			}
 			// Keep material tags in Mesh.a untouched. Coverage is a separate, final
@@ -2199,6 +2270,8 @@ public final class DhGroundMeshAfterPack {
 			uHighAir = GL20.glGetUniformLocation(p, "HighAir");
 			uPlanetCurve = GL20.glGetUniformLocation(p, "PlanetCurve");
 			uPackSun = GL20.glGetUniformLocation(p, "PackSun");
+			uPackSkyGrade = GL20.glGetUniformLocation(p, "PackSkyGrade");
+			uHdrSky = GL20.glGetUniformLocation(p, "HdrSky");
 			uMeshReach = GL20.glGetUniformLocation(p, "MeshReach");
 		uFogSky = GL20.glGetUniformLocation(p, "FogSky");
 			uScene = GL20.glGetUniformLocation(p, "Scene");
@@ -2249,17 +2322,24 @@ public final class DhGroundMeshAfterPack {
 		}
 	}
 
-	private static int shader(int type, String src) {
+	static int shader(int type, String src) {
 		int s = GL20.glCreateShader(type);
-		GL20.glShaderSource(s, src);
-		GL20.glCompileShader(s);
-		if (GL20.glGetShaderi(s, GL20.GL_COMPILE_STATUS) == 0) throw new IllegalStateException("compile: " + GL20.glGetShaderInfoLog(s));
-		return s;
+		if(s==0) throw new IllegalStateException("shader allocation failed");
+		boolean success=false;
+		try {
+			GL20.glShaderSource(s, src);
+			GL20.glCompileShader(s);
+			if (GL20.glGetShaderi(s, GL20.GL_COMPILE_STATUS) == 0) throw new IllegalStateException("compile: " + GL20.glGetShaderInfoLog(s));
+			success=true;
+			return s;
+		} finally {
+			if(!success) GL20.glDeleteShader(s);
+		}
 	}
 
 	/** For /radar_farmesh status. */
 	static String status() {
 		return String.format(Locale.ROOT, "; with the shader pack: after its composite (clouds %s, depth %s, %s, light: %s), %d frames, %d depth copies, %d shadow-pass skips, %d releases%s%s",
-				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar +  "], V4e.1 mesh-water tag / " + packWaterWay + " / scene " + sceneWaterWay + " / hybrid " + V4_HYBRID + " / atmosphere " + (V4_TRANSPORT ? "on" : "off") + " / regional " + V4_REGION + " / seam guard " + V4_SEAM + " / full-res seam " + V5_RECONSTRUCT + " / geometry AB " + V4_GEOMETRY + " / debug " + V4_DEBUG, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", (broken ? ", BROKEN (see the log)" : "") + ", target retries " + fboRetries + ", edge retries " + edgeRetries);
+				DhGroundConfig.meshShaderClouds(), depthWay + ", guide " + packDhGuide + " [" + packDhNear + ", " + packDhFar +  "], V4e.1 mesh-water tag / " + packWaterWay + " / scene " + sceneWaterWay + " / hybrid " + V4_HYBRID + " / atmosphere " + (V4_TRANSPORT ? "on" : "off") + " / regional " + V4_REGION + " / seam guard " + V4_SEAM + " / full-res seam " + V5_RECONSTRUCT + " / geometry AB " + V4_GEOMETRY + " / debug " + V4_DEBUG, lockWay, lightWay, frames, copies, shadowSkips, released, DhGroundConfig.meshShaderDiag() ? "; " + lastDiag : "", (broken ? ", BROKEN (see the log)" : "") + ", target retries " + fboRetries + ", edge retries " + edgeRetries + "; " + DhGroundPackHdr.status());
 	}
 }

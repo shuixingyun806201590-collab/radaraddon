@@ -6,6 +6,9 @@ uniform vec3 AirSun;
 uniform vec2 AirPlanet; // curvature coefficient, flat-region start (blocks)
 uniform vec4 OuterCloud;
 uniform vec3 OuterCloudLight;
+uniform sampler2D MacroMap;
+uniform float MacroSea;
+uniform vec4 MacroMapParams; // camera relative to map origin, inverse extent, inner radius
 in vec2 ndc;
 out vec4 fragColor;
 
@@ -199,6 +202,48 @@ vec3 outerCloudColour(vec3 base, vec3 fog, vec3 ray, float curve, float start, v
     return mix(base, mix(fog,top,transmittance), 0.765*cover*w);
 }
 
+// Sparse macro geography. The map encodes observed heights and water
+// coverage, not block colours.
+vec4 macroAt(vec2 direction,float distance) {
+    vec2 at=(MacroMapParams.xy+direction*distance)*MacroMapParams.z;
+    if(any(lessThanEqual(at,vec2(0.0)))||any(greaterThanEqual(at,vec2(1.0)))) return vec4(0.0);
+    return textureLod(MacroMap,at,0.0);
+}
+float macroHeight(vec4 p) {
+    return 166.0*(p.r+167.0*p.g)/max(p.a,0.001)-4096.0;
+}
+vec3 macroSurface(vec3 base,vec3 fog,vec3 ray,vec3 sun,float h,float dip,float curve,float start) {
+    if (MacroMapParams.z<=0.0 || curve<=0.0 || h<=8000.0) return base;
+    float elev=asin(clamp(ray.y,-1.0,1.0));
+    if (elev>=-dip) return base;
+    float distance=outerCloudHit(ray,h,curve,start);
+    if (distance<=MacroMapParams.w || distance>=800000.0) return base;
+    vec2 direction=ray.xz/max(length(ray.xz),0.000001);
+    vec4 patch=macroAt(direction,distance);
+    if(patch.a<=0.05) return base;
+    // One bounded height-aware correction. Require the refined point to
+    // have coverage and compatible class/height, not invented silhouettes.
+    float ground=macroHeight(patch)-MacroSea;
+    float corrected=outerCloudHit(ray,h-ground,curve,start);
+    if(corrected<=MacroMapParams.w || corrected>=800000.0 || abs(corrected-distance)>32000.0) return base;
+    vec4 refined=macroAt(direction,corrected);
+    if(refined.a<=0.05) return base;
+    float water=clamp(patch.b/patch.a,0.0,1.0);
+    float refinedWater=clamp(refined.b/refined.a,0.0,1.0);
+    float agreement=(1.0-smoothstep(0.15,0.45,abs(water-refinedWater)))
+        *(1.0-smoothstep(128.0,512.0,abs(macroHeight(patch)-macroHeight(refined))));
+    float fade=smoothstep(MacroMapParams.w,MacroMapParams.w+32000.0,min(distance,corrected))
+        *(1.0-smoothstep(720000.0,800000.0,max(distance,corrected)))
+        *outerSurfaceWeight(h,dip,elev,curve,start)*agreement;
+    float day=smoothstep(-0.15,0.35,sun.y);
+    float relief=smoothstep(200.0,1800.0,ground);
+    vec3 land=mix(vec3(0.32,0.40,0.26),vec3(0.49,0.46,0.40),relief);
+    vec3 material=mix(land,vec3(0.14,0.33,0.49),refinedWater)*mix(0.22,1.0,day);
+    float trans=exp(-0.22*corrected/max(h,1.0));
+    vec3 target=mix(fog*vec3(0.52,0.63,0.72),material,trans);
+    return mix(base,target,clamp(min(patch.a,refined.a)*fade,0.0,1.0));
+}
+
 vec3 solarLayer(vec3 ray, vec3 sun, float h, float dip, float dry) {
     float d = dot(ray,sun);
     // Keep the legacy square orientation on the normal solar orbit.
@@ -264,6 +309,7 @@ void main() {
     vec3 c = atmosphereColour(h, AirParams.y, elev, AirFog, ray, sun, dry);
     vec3 surfaceFog = mix(c,AirFog,smoothstep(0.12,0.50,sun.y));
     c = outerSurfaceColour(c, surfaceFog, h, AirParams.y, elev, AirPlanet.x, AirPlanet.y);
+    c = macroSurface(c,surfaceFog,ray,sun,h,AirParams.y,AirPlanet.x,AirPlanet.y);
     c = outerCloudColour(c, surfaceFog, ray, AirPlanet.x, AirPlanet.y, OuterCloud, OuterCloudLight);
     vec3 solar = solarLayer(ray,sun,h,AirParams.y,dry);
     c = c+(1.0-c)*solar;
