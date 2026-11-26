@@ -11,6 +11,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.event.level.ChunkEvent;
+import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -48,10 +49,17 @@ public final class HseClientPerfEvents {
     @SubscribeEvent(priority=EventPriority.LOWEST) public static void leave(EntityLeaveLevelEvent e){observe(e.getLevel(),1);}
     @SubscribeEvent public static void load(ChunkEvent.Load e){observe(e.getLevel(),2);}
     @SubscribeEvent public static void unload(ChunkEvent.Unload e){observe(e.getLevel(),3);}
+    @SubscribeEvent public static void unloadLevel(LevelEvent.Unload e){
+        if(ENABLED && e.getLevel()==world && Minecraft.getInstance().isSameThread())bind(null);
+    }
     @SubscribeEvent public static void commands(RegisterClientCommandsEvent e){
         e.getDispatcher().register(Commands.literal("radar_hse_client").executes(c->{
             c.getSource().sendSuccess(()->Component.literal("[HSE] client frame intervals: "+(ENABLED?WINDOW.report():"off; enable -Dradar.hse.perfAudit=true")),false);
             return 1;
-        }));
+        }).then(Commands.literal("reset").executes(ctx->{
+            WINDOW.clear();anchored=false;
+            ctx.getSource().sendSuccess(()->Component.literal("[HSE] client observation window cleared"),false);
+            return 1;
+        })));
     }
 }
