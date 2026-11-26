@@ -87,6 +87,10 @@ public final class VsTerrainAhead {
 			WORLDS.remove(key);
 			w = null;
 		}
+		if (w != null && w.retiring) {
+			letGo(level, w);
+			return;
+		}
 		if (!VsAheadConfig.terrain() || !VsPhysics.isLiveLevel(level)) {
 			if (w != null) letGo(level, w);
 			return;
@@ -377,6 +381,9 @@ public final class VsTerrainAhead {
 	}
 
 	private static void letGo(ServerLevel level, VsAheadWorld w) {
+		w.retiring=true;
+		w.fastShips=0;
+		w.urgentMissing=0;
 		cancelQueued(w);
 		com.yourname.radaraddon.world.RiderChunkGate.fastShips(level.dimension().hashCode(), w.hot, 0);
 		try {
@@ -387,6 +394,8 @@ public final class VsTerrainAhead {
 			}
 		} catch (Throwable t) {
 			complain("letting go", t);
+			// Retry cleanup before permitting a fresh world state. Old running workers publish only into this retired object.
+			return;
 		}
 		WORLDS.remove(level.dimension());
 	}
@@ -498,7 +507,7 @@ public final class VsTerrainAhead {
 	public static double groundKnown(ServerLevel level, double x, double z) {
 		if (level == null || !Double.isFinite(x) || !Double.isFinite(z)) return Double.NaN;
 		VsAheadWorld w = WORLDS.get(level.dimension());
-		if (w == null) return Double.NaN;
+		if (w == null || w.retiring) return Double.NaN;
 		VsAheadHeld h = w.held.get(ChunkPos.asLong((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4));
 		return h == null || h.top == VsAheadHeld.NONE ? Double.NaN : h.top + 1.0;
 	}
@@ -511,7 +520,7 @@ public final class VsTerrainAhead {
 	public static boolean carries(ServerLevel level, long shipId) {
 		if (level == null || !VsAheadConfig.terrain() || !VsAheadConfig.noNewChunks()) return false;
 		VsAheadWorld w = WORLDS.get(level.dimension());
-		return w != null && level.getGameTime() - w.lastTooFast.getOrDefault(shipId, Long.MIN_VALUE / 2) <= 40;
+		return w != null && !w.retiring && level.getGameTime() - w.lastTooFast.getOrDefault(shipId, Long.MIN_VALUE / 2) <= 40;
 	}
 
 	/** For the bench and the tests: the counters of a world, or null. */
