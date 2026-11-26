@@ -874,15 +874,12 @@ public final class DhGroundMesh {
 		RenderSystem.depthMask(false);
 		shader.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
 		// (with a shader pack the sky is the pack's: no disk, no zenith or band of air; the mesh into our frame buffer)
-		if (afterPack && !DhGroundMeshAfterPack.begin()) {
-			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
-			return;
-		}
-		Matrix4f camView = afterPack ? DhGroundMeshAfterPack.view() : e.getPoseStack().last().pose(), camProj = afterPack ? DhGroundMeshAfterPack.projection() : e.getProjectionMatrix();
 		int wasTex2 = RenderSystem.getShaderTexture(2);
 		try {
+		if (afterPack && !DhGroundMeshAfterPack.begin()) return;
+		Matrix4f camView = afterPack ? DhGroundMeshAfterPack.view() : e.getPoseStack().last().pose(), camProj = afterPack ? DhGroundMeshAfterPack.projection() : e.getProjectionMatrix();
 		// (SP-B: lit like the pack: the sun, the sky's colour from the picture; FarMode 1)
-		if (afterPack) DhGroundMeshAfterPack.light(shader, camView, camProj, dipNow, level, e.getPartialTick(), fog);
+		if (afterPack && !DhGroundMeshAfterPack.light(shader, camView, camProj, dipNow, level, e.getPartialTick(), fog)) return;
 		if (!afterPack && cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk() && (highSky < 1f || DhGroundMeshShader.highSky() == null)) drawDisk(e, cam, shader, level);
 		// (⑨: the zenith and the band of air, over the vanilla sky and the disk's edge, under the ground of ours)
 		if (art && DhGroundConfig.meshArtSky() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) DhGroundMeshSky.tint(e.getPoseStack().last().pose(), e.getProjectionMatrix(), dipNow, fog, dry * (1f - highSky));
@@ -910,8 +907,6 @@ public final class DhGroundMesh {
 			compRain = level.getRainLevel(e.getPartialTick());
 			System.arraycopy(fog, 0, COMP_FOG, 0, Math.min(fog.length, COMP_FOG.length));
 			dhFrame = false;
-			restoreAfterDraw(wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
-			RenderSystem.setShaderTexture(2, wasTex2);
 			return;
 		}
 		// (0.1.6.9, the mesh under a shader pack: the same per-pixel decision as without one, into our frame buffer's depth; with
