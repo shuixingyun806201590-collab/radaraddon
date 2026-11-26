@@ -267,7 +267,7 @@ public final class DhGroundMesh {
 		}
 		if (!groundWorld(level)) return;
 		tick++;
-		lowCruise = FLIGHT_GUARD && DhGroundUploadPacer.lowCruise(cam.y-level.getSeaLevel(), Math.hypot(wayX,wayZ));
+		lowCruise = FLIGHT_GUARD && DhGroundUploadPacer.lowCruise(cam.y-level.getSeaLevel(), Math.hypot(wayX,wayZ),lowCruise);
 		cruisePressure = DhGroundUploadPacer.cruisePressure(lowCruise,DhGroundFrameClock.lastWhole(),DhGroundFrameClock.wholeMedian(),colourPending());
 		if (tick % 10 == 0) {
 			long r0 = System.nanoTime();
@@ -384,7 +384,7 @@ public final class DhGroundMesh {
 		long[] ask = new long[DhGroundAskPacket.MOST];
 		int n = 0, owed = 0;
 		for (Long since : ASKED.values()) if (now - since < ASK_AGAIN) owed++;
-		int allowance = FLIGHT_GUARD ? DhGroundUploadPacer.requestLimit(cruisePressure, colourPending()+owed) : ask.length;
+		int allowance = FLIGHT_GUARD && lowCruise ? DhGroundUploadPacer.requestLimit(cruisePressure, colourPending()+owed) : ask.length;
 		if (owed >= OWED || allowance == 0) { requestHeld++; return; }
 		// (stand-ins first where nothing of any tier is had, then nearest first: DhGroundCover.askOrder)
 		long[] next = com.yourname.radaraddon.dhground.DhGroundCover.askOrder(order, wanted, split, HAVE::containsKey, k -> {
