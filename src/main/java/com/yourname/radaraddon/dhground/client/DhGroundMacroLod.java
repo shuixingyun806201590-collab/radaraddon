@@ -11,13 +11,14 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 final class DhGroundMacroLod {
     static final boolean ENABLED=Boolean.getBoolean("radar.farmesh.macroLod");
     private static final DhGroundMacroData DATA=new DhGroundMacroData();
+    private static final com.yourname.radaraddon.dhground.DhGroundMacroPlanner PLANNER=new com.yourname.radaraddon.dhground.DhGroundMacroPlanner();
     private static final int C=DhGroundMacroData.CELL,S=DhGroundMacroData.SIDE;
     private static volatile DhGroundMacroData.Raster raster;
     private static DhGroundMacroData.Raster uploaded;
     private static DynamicTexture texture;
     private static boolean uploadFailed;
     // Worker-only cursor; reset by epoch change, never under a disk lock.
-    private static int workerEpoch=-1, anchorX,anchorZ,index,point,gx,gz;
+    private static int workerEpoch=-1, anchorX,anchorZ,point,gx,gz;
     private static final int[][] samples=new int[5][];
     private static final int[] X={2,1,3,1,3}, Z={2,1,1,3,3};
     private static long lastProbe;
@@ -29,7 +30,7 @@ final class DhGroundMacroLod {
         if(!ENABLED) return null;
         int ax=Math.floorDiv(cx,C),az=Math.floorDiv(cz,C);
         if(workerEpoch!=epoch || Math.abs((long)ax-anchorX)>2 || Math.abs((long)az-anchorZ)>2){
-            workerEpoch=epoch;anchorX=ax;anchorZ=az;index=point=0;
+            workerEpoch=epoch;anchorX=ax;anchorZ=az;point=0;PLANNER.reanchor();
             java.util.Arrays.fill(samples,null);
             raster=DATA.raster(ax,az);
             lastProbe=0;
@@ -37,20 +38,9 @@ final class DhGroundMacroLod {
         if(now-lastProbe<1_500_000_000L) return null;
         // One read per eligible L1 pass, with no unbounded search loop.
         if(point==0){
-            boolean found=false;
-            for(int attempt=0;attempt<128;attempt++){
-                // Permutation of 101x101 offsets around anchor; scan cycles.
-                int k=(int)(((long)(index++ & 0x7fffffff)*7919)%10201);
-                int dx=k%101-50,dz=k/101-50;
-                double d=Math.hypot((dx+0.5)*C,(dz+0.5)*C);
-                if(d<DhGroundMacroData.NEAR+C||d>DhGroundMacroData.FAR-C) continue;
-                gx=anchorX+dx;gz=anchorZ+dz;
-                if(DATA.contains(gx,gz)) continue;
-                long wx=(long)gx*C,wz=(long)gz*C;
-                if(wx<-29980000L||wx+C>29980000L||wz<-29980000L||wz+C>29980000L) continue;
-                found=true;break;
-            }
-            if(!found) return null;
+            var cell=PLANNER.next(anchorX,anchorZ,now,key->DATA.contains((int)(key>>32),(int)key));
+            if(cell==null)return null;
+            gx=cell.x();gz=cell.z();
             java.util.Arrays.fill(samples,null);
         }
         lastProbe=now;
@@ -60,17 +50,17 @@ final class DhGroundMacroLod {
     static void accept(int epoch,Probe p,int[] result){
         if(epoch!=workerEpoch||p.gx()!=gx||p.gz()!=gz||p.point()!=point) return;
         reads++;
-        if(result==null){misses++;point=0;return;}
+        if(result==null){misses++;PLANNER.miss(new com.yourname.radaraddon.dhground.DhGroundMacroPlanner.Cell(gx,gz),System.nanoTime());point=0;return;}
         samples[point++]=result;
         if(point==5){
             var patch=DhGroundMacroData.classify(gx,gz,samples,DhGroundSurfaceRule.NO_WATER);
             if(patch!=null){DATA.put(patch);hits++;raster=DATA.raster(anchorX,anchorZ);}
-            else misses++;
+            else {misses++;PLANNER.miss(new com.yourname.radaraddon.dhground.DhGroundMacroPlanner.Cell(gx,gz),System.nanoTime());}
             point=0;
         }
     }
     static void forgetData(){
-        DATA.clear();workerEpoch=-1;point=0;lastProbe=0;raster=null;
+        DATA.clear();PLANNER.clear();workerEpoch=-1;point=0;lastProbe=0;raster=null;
         java.util.Arrays.fill(samples,null);
     }
     // Client/render thread, separate from worker-owned map.
@@ -78,10 +68,12 @@ final class DhGroundMacroLod {
         if(texture!=null) texture.close();
         texture=null;uploaded=null;uploadFailed=false;
     }
-    static void bind(ShaderInstance sh,double camX,double camZ,double reach,double sea,boolean active){
-        var next=raster;
+    static DhGroundMacroData.Raster snapshot(){return raster;}
+    static void bind(ShaderInstance sh,DhGroundMacroData.Raster next,double camX,double camZ,double reach,double sea,boolean active){
         if(!ENABLED||!active||uploadFailed||next==null||next.count()==0
-                || !Double.isFinite(camX)||!Double.isFinite(camZ)||!Double.isFinite(reach)||!Double.isFinite(sea)){
+                || !Double.isFinite(camX)||!Double.isFinite(camZ)||!Double.isFinite(reach)||!Double.isFinite(sea)
+                || Math.abs(camX-((double)next.gx()+S/2)*C)>3.0*C
+                || Math.abs(camZ-((double)next.gz()+S/2)*C)>3.0*C){
             sh.safeGetUniform("MacroMapParams").set(0f,0f,0f,0f);
             sh.setSampler("MacroMap",0);return;
         }

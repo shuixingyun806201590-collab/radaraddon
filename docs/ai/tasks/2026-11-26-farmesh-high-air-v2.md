@@ -115,3 +115,6 @@ Replace generic colour raster with premultiplied base-167 height digits, water c
 
 ## V7 Macro P3 — direct mesh seam parity and executed data regression
 The direct mesh terminal haze now uses exactly the same macro intersection function as the direct sky, before outer clouds. Explicitly disable macro uniforms in the shader-pack path, and save/restore the additional mesh sampler unit in existing GL state snapshots. No pack macro rendering yet. Java 17 standalone test executed on hash-matched P2 sources b6fd4c917d3645e35afab8d06cb4d8238507ef14 and e210a02bd499c987803a679b6b6467220246a40d: 449517 assertions passed. Shared GLSL source parity checked, not compiled. Full Forge, pack and game tests remain outstanding.
+
+## V7 Macro P4 — scan priority and frame coherence
+Bounded deterministic near-first scan (128 candidates maximum per call), five-minute negative cache (8192 cap), reset cursor on reanchor and clear all state on world epoch. Reject stale raster after a large camera displacement. Both direct sky and mesh bind the same captured raster object for a render invocation, avoiding worker publication races between the two calls. Existing DH worker, read spacing and backoff unchanged. Added pure MacroPlannerCheck; integration and actual game timing still pending. No persistence across worlds, no fabricated terrain, default off.
