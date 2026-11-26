@@ -1189,13 +1189,17 @@ public final class DhGroundMesh {
 		Object[] done = coverDone;
 		if (done != null) {
 			coverDone = null;
-			coverBusy = false;
+			// A retired world's result cannot release the current world's
+			// in-flight job. Keep the current live coverage on worker failure.
 			if ((Integer) done[1] == generation) {
+				coverBusy = false;
 				@SuppressWarnings("unchecked")
 				Set<Long> d = (Set<Long>) done[0];
-				applyDrawn(d);
-				coverWorkNanos += (Long) done[2];
-				coverWorkMost = Math.max(coverWorkMost, (Long) done[2]);
+				if (d != null) {
+					applyDrawn(d);
+					coverWorkNanos += (Long) done[2];
+					coverWorkMost = Math.max(coverWorkMost, (Long) done[2]);
+				} else redrawSoon = true;
 			}
 		}
 		if (redrawSoon && !coverBusy && System.nanoTime() - lastRedraw > REDRAW_EVERY) {
@@ -1213,12 +1217,19 @@ public final class DhGroundMesh {
 				return th;
 			});
 			coverer.execute(() -> {
+				if (g != generation) return;
 				long c0 = System.nanoTime();
-				Set<Long> d = com.yourname.radaraddon.dhground.DhGroundCover.drawn(w, sp, had::contains, before, k -> {
-					Set<Long> in = live[DhGroundTile.keyTier(k)];
-					return in != null && in.contains(k);
-				}, tp);
-				coverDone = new Object[] {d, g, System.nanoTime() - c0};
+				Set<Long> d = null;
+				try {
+					d = com.yourname.radaraddon.dhground.DhGroundCover.drawn(w, sp, had::contains, before, k -> {
+						Set<Long> in = live[DhGroundTile.keyTier(k)];
+						return in != null && in.contains(k);
+					}, tp);
+				} catch (RuntimeException ex) {
+					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: cover calculation failed; keeping live coverage", ex);
+				} finally {
+					if (g == generation) coverDone = new Object[] {d, g, System.nanoTime() - c0};
+				}
 			});
 			long rt = System.nanoTime() - r0;
 			redraws++;

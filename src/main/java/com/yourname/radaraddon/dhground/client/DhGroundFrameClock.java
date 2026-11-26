@@ -42,7 +42,7 @@ final class DhGroundFrameClock {
 	 */
 	private static final long PAUSED = 2_000_000_000L;
 	private static final long[] WHOLE = new long[KEPT];
-	private static int wholeN, secondFrames;
+	private static int wholeN, secondFrames, recentWholeN;
 	private static long lastFrame, wholeMost, secondStart;
 	private static double lowestFps = Double.MAX_VALUE;
 
@@ -131,7 +131,7 @@ final class DhGroundFrameClock {
 
 	/** The median of the last 8 whole frames (ns; 0 too few yet): the arrival budget's frame length (AIRC 11-25, no feedback). */
 	static long wholeMedian() {
-		int n = Math.min(wholeN, MEDIAN.length);
+		int n = recentWholeN;
 		if (n < 3) return lastWholeNs;
 		for (int i = 0; i < n; i++) MEDIAN[i] = WHOLE[(wholeN - 1 - i) % KEPT];
 		java.util.Arrays.sort(MEDIAN, 0, n);
@@ -145,6 +145,7 @@ final class DhGroundFrameClock {
 			long d = t - lastFrame;
 			lastWholeNs = d;
 			WHOLE[wholeN++ % KEPT] = d;
+			recentWholeN = Math.min(MEDIAN.length, recentWholeN+1);
 			wholeMost = Math.max(wholeMost, d);
 			secondFrames++;
 			if (t - secondStart >= 1_000_000_000L) {
@@ -154,6 +155,7 @@ final class DhGroundFrameClock {
 			}
 		} else {
 			lastWholeNs=0;
+			recentWholeN=0; // pause: preserve long-run statistics, not stale scheduling samples
 			secondStart = t;
 			secondFrames = 0;
 		}
@@ -180,7 +182,7 @@ final class DhGroundFrameClock {
 		bytesNow = bytesMost = 0;
 		uploadsNow = backlogMost = 0;
 		swapN = 0;
-		wholeN = secondFrames = 0;
+		wholeN = secondFrames = recentWholeN = 0;
 		lastWholeNs=0;
 		wholeMost = 0;
 		lowestFps = Double.MAX_VALUE;
