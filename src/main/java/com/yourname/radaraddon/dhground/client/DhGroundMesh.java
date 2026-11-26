@@ -160,7 +160,7 @@ public final class DhGroundMesh {
 	/** AIRC review 11-23: buffers are filled on a thread of their own, the render thread only uploads (budget 2 ms a frame). */
 	private static final boolean[] BUILDING = new boolean[DhGroundTile.TIERS];
 	/** From the filling thread, a part each: {tier, RenderedBuffer (null: the tier has nothing), origin double[], quads, generation, ns spent, BufferBuilder, parts, tile keys}. */
-	private static final java.util.concurrent.ConcurrentLinkedQueue<Object[]> READY = new java.util.concurrent.ConcurrentLinkedQueue<>();
+	private static final DhGroundCountedQueue<Object[]> READY = new DhGroundCountedQueue<>();
 	private static java.util.concurrent.ExecutorService filler;
 	private static volatile int generation;
 	private static VertexBuffer disk;
@@ -357,6 +357,8 @@ public final class DhGroundMesh {
 	private static long landingUntil, recoveryUntil, pressuredFrames;
 	private static int uploadLane;
 	private static boolean uploadPressure, tracePaced;
+	private static final boolean QUEUE_BUDGET = !Boolean.getBoolean("radar.farmesh.opt.noQueueBudget");
+	private static int colourIntakeLeft, colourCleanupLeft, readyScanLeft;
 	private static int traceBacklog;
 	/** Trace-only snapshot: estimated speed and height, no absolute coordinates. */
 	static void landingTrace(long[] rows,int offset) {
@@ -406,7 +408,7 @@ public final class DhGroundMesh {
 	/** When each tier's build now being made was handed to the filling thread (ns; 0: none). */
 	private static final long[] BUILD_SINCE = new long[DhGroundTile.TIERS];
 	/** From the colour threads: {tile, int[] texels (null: failed), generation, ns}. */
-	private static final java.util.concurrent.ConcurrentLinkedQueue<Object[]> COLOURED = new java.util.concurrent.ConcurrentLinkedQueue<>();
+	private static final DhGroundCountedQueue<Object[]> COLOURED = new DhGroundCountedQueue<>();
 	private static java.util.concurrent.ExecutorService colourer;
 	private static final int COLOUR_THREADS = Math.max(1, Math.min(3, Runtime.getRuntime().availableProcessors() / 8));
 	private static long coloured, colourNanos, colourMost, commits, commitNanos, commitMost;
@@ -514,9 +516,10 @@ public final class DhGroundMesh {
 			}
 		}
 		// Bound queue intake during a pressured frame; remaining entries stay queued.
-		for (int intake=0; !uploadPressure || intake<64; intake++) {
+		while (colourIntakeLeft > 0) {
 			Object[] in=COLOURED.poll();
 			if(in==null) break;
+			colourIntakeLeft--;
 			DhGroundTile tile=(DhGroundTile)in[0];
 			if(CANCEL_COLOUR && (in[1]==CANCELLED_COLOUR || (Integer)in[2]!=generation || !colourDemand.needs(tile.key()) || !java.util.Objects.equals(COLOURING.get(tile.key()),in[4]))) {
 				COLOURING.remove(tile.key(),(Long)in[4]); cancelledColours++; continue;
@@ -527,7 +530,8 @@ public final class DhGroundMesh {
 			TO_PUT.add(e);
 		}
 		Object[] r;
-		while ((r = TO_PUT.peek()) != null) {
+		while (colourCleanupLeft > 0 && (r = TO_PUT.peek()) != null) {
+			colourCleanupLeft--;
 			DhGroundTile t = (DhGroundTile) r[0];
 			if ((Integer) r[2] != generation) {
 				// (another generation's: its entry, if it is still there, cleared; a new one for the same tile is not)
@@ -1492,6 +1496,8 @@ public final class DhGroundMesh {
 		// (stutter 11-24: the tiles come (their colours into the textures) and the tiers' parts share the budget; one of each at
 		// least, so neither waits on the other)
 		putThisFrame = 0;
+		// Shared across all lane calls this frame, not restarted each put.
+		colourIntakeLeft = colourCleanupLeft = readyScanLeft = QUEUE_BUDGET ? (uploadPressure ? 64 : 256) : Integer.MAX_VALUE;
 		if(uploadPressure) {
 			// Fair rotation: at least one lane per frame, but not three
 			// unconditional costly operations when landing work is already late.
@@ -1601,9 +1607,11 @@ public final class DhGroundMesh {
 	/** One part up (empty ones on the way take no time). False: nothing was waiting. */
 	private static boolean uploadOne() {
 		Object[] r;
+		boolean uploadedPart = false;
 		long t0 = System.nanoTime();
-		// (empty parts take no time: on to one with something in it)
-		while ((r = READY.poll()) != null) {
+		// Reused/stale/empty parts still have CPU costs. Bound their scan.
+		while (readyScanLeft > 0 && (r = READY.poll()) != null) {
+			readyScanLeft--;
 			int t = (Integer) r[0];
 			if (r.length == 3) {
 				// (a failed build: what of it went up let go (not the parts kept from the live one), the tier built again)
@@ -1663,8 +1671,12 @@ public final class DhGroundMesh {
 				// (the parts kept on in the new build are not let go)
 				int keptParts = 0;
 				if (LIVE[t] != null) {
-					for (DhGroundMeshPart p : STAGING[t]) if (p != null && LIVE[t].contains(p)) keptParts++;
-					LIVE[t].removeIf(STAGING[t]::contains);
+					// Parts have identity equality. Replace quadratic list membership
+					// with a temporary identity set, preserving exactly which VBOs live.
+					Set<DhGroundMeshPart> staged = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+					staged.addAll(STAGING[t]);
+					for (DhGroundMeshPart p : LIVE[t]) if (staged.contains(p)) keptParts++;
+					LIVE[t].removeIf(staged::contains);
 				}
 				close(LIVE[t]);
 				java.util.List<DhGroundMeshPart> up = new java.util.ArrayList<>();
@@ -1717,9 +1729,9 @@ public final class DhGroundMesh {
 				// (not the upload's: counted apart)
 				t0 += st;
 			}
-			if (done != null) break;
+			if (done != null) { uploadedPart = true; break; }
 		}
-		if (r == null) return false;
+		if (!uploadedPart) return false;
 		long took = System.nanoTime() - t0;
 		uploads++;
 		uploadNanos += took;
@@ -1821,6 +1833,7 @@ public final class DhGroundMesh {
 		VB_FREE_AT.clear();
 		COLOURED.clear();
 		TO_PUT.clear();
+		rankedBy = null;
 		COLOURING.clear();
 		CAME.clear();
 		latN = 0;
