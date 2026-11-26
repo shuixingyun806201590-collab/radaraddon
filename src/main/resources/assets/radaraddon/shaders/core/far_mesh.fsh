@@ -259,6 +259,12 @@ vec3 meshAirSun() {
     float len2 = dot(FarAirSun,FarAirSun);
     return len2 > 1e-12 ? FarAirSun*inversesqrt(len2) : vec3(0.0,-1.0,0.0);
 }
+// Shared by direct water and the private pack-water render.
+float waterHalfSpec(vec3 n, vec3 lightDir, vec3 viewDir) {
+    vec3 halfRay = lightDir + viewDir;
+    float halfLen2 = dot(halfRay,halfRay);
+    return clamp(dot(n,halfRay)*inversesqrt(max(halfLen2,1e-8)),0.0,1.0);
+}
 vec3 edgeSky(vec3 fog) {
     if (FarSkyParams.y <= 0.0) return fog;
     float h = max(0.0, FarHazeH.x);
@@ -377,7 +383,7 @@ void main() {
         if (water) {
             vec3 v = normalize(-viewPos);
             float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
-            float spec = max(dot(n, normalize(SunDir + v)), 0.0);
+            float spec = waterHalfSpec(n,SunDir,v);
             float glint = mix(pow(spec, 400.0)*0.35, pow(spec, 100.0)*0.12 + pow(spec, 24.0)*0.025, FarHighAir);
             lit = mix(lit, sky, fresnel) + SunColour * glint;
         }
@@ -528,9 +534,7 @@ void main() {
                 // Opposite light/view directions have no valid halfway
                 // vector. Fade the tiny near-degenerate region to zero
                 // rather than normalizing zero or inventing a highlight.
-                vec3 halfRay = SunDir + v;
-                float halfLen2 = dot(halfRay,halfRay);
-                float spec = clamp(dot(n,halfRay)*inversesqrt(max(halfLen2,1e-8)),0.0,1.0);
+                float spec = waterHalfSpec(n,SunDir,v);
                 float glint = mix(pow(spec,300.0)*0.4, pow(spec,100.0)*0.13+pow(spec,24.0)*0.025,FarHighAir);
                 g += SunColour * glint * high * FarCloud.z * lit * airW;
             }

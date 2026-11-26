@@ -277,6 +277,7 @@ class HighAirV2(unittest.TestCase):
         self.assertIn("float tw = twilightMix;", mesh)
         self.assertIn("inversesqrt(max(halfLen2,1e-8))", mesh)
         self.assertNotIn("normalize(SunDir + v)", mesh)
+        self.assertEqual(mesh.count("waterHalfSpec(n,SunDir,v)"),2)
         def normalized_pack_body(name):
             return body(re.sub(r"(?m)^\t{3}", "", pack), name)
         for name in ("airColumn", "atmosphereColour", "atmosphereOpacity", "outerSurfaceWeight", "outerSurfaceColour"):
