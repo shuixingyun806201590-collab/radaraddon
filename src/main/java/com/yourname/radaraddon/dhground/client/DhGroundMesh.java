@@ -883,7 +883,7 @@ public final class DhGroundMesh {
 			&& net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons") && !afterPack && skyMatch>0f && bend>0 && overSea>8000;
 		var macroSnapshot=macroActive?DhGroundMacroLod.snapshot():null;
 		DhGroundMacroLod.bind(shader,macroSnapshot,cam.x,cam.z,reach,level.getSeaLevel(),macroActive);
-		if (!afterPack && DhGroundMeshShader.highSky() != null) {
+		if (!afterPack && skyMatch > 0f && DhGroundMeshShader.highSky() != null) {
 			DhGroundMeshSky.outerClouds(DhGroundMeshShader.highSky(),CLOUD_X,CLOUD_Z,aboveCloud,outerCloudReach,cloudLight);
 			DhGroundMacroLod.bind(DhGroundMeshShader.highSky(),macroSnapshot,cam.x,cam.z,reach,level.getSeaLevel(),macroActive);
 		}
