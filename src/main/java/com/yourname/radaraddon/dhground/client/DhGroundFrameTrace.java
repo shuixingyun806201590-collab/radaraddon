@@ -154,7 +154,7 @@ final class DhGroundFrameTrace {
 	/** The distribution and the slowest frames, as text for the self-check's file. */
 	static String report() {
 		int m = frames();
-		StringBuilder b = new StringBuilder("\n== FM2-0 frame times (every frame, monotonic clock; CPU on the render thread, not GPU) ==\n");
+		StringBuilder b = new StringBuilder("\n== FM2-0 frame times (AFTER_SKY sampling intervals; monotonic clock, not GPU) ==\n");
 		if (m == 0) return b.append("no frames\n").toString();
 		long[] w = new long[m];
 		for (int i = 0; i < m; i++) w[i] = at(i, C_WHOLE);
@@ -175,6 +175,26 @@ final class DhGroundFrameTrace {
 			q(s, 0.5), q(s, 0.95), q(s, 0.99), q(s, 0.999), s[m - 1] / 1e6));
 		b.append(String.format(Locale.ROOT, "1%% low %.1f fps, 0.1%% low %.1f fps (1000 / the mean of the slowest 1%% / 0.1%% frames' ms); lowest whole-second fps %.1f\n", low(s, 0.01), low(s, 0.001), lowestSecond(w)));
 		b.append(String.format(Locale.ROOT, "spikes: >33 ms %d, >50 ms %d, >100 ms %d; longest run of frames over 33 ms %.0f ms\n", over33, over50, over100, longestRun / 1e6));
+		// Retain all-interval statistics for comparison. Call counts do not prove display presentation.
+		long[] single = new long[m];
+		int singleN = 0, multiN = 0, unknownN = 0, singleOver100 = 0;
+		double singleSum = 0;
+		for (int i = 0; i < m; i++) {
+			long flips = at(i, C_TAIL + 7), polls = at(i, C_TAIL + 8);
+			if (flips > 1 || polls > 1) multiN++;
+			else if (flips == 1 && polls == 1 && w[i] > 0) {
+				single[singleN++] = w[i];
+				singleSum += w[i];
+				if (w[i] > 100_000_000L) singleOver100++;
+			} else unknownN++;
+		}
+		b.append(String.format(Locale.ROOT, "Sampling quality: single flip/poll %d, multiple calls %d, incomplete/invalid %d. All-interval rates above are not necessarily actual FPS.%n", singleN, multiN, unknownN));
+		if (singleN > 0) {
+			long[] clean = java.util.Arrays.copyOf(single, singleN);
+			java.util.Arrays.sort(clean);
+			b.append(String.format(Locale.ROOT, "Single-call intervals: mean rate %.2f Hz, P99 %.2f ms, slowest 1%% rate %.2f Hz, max %.2f ms, >100 ms %d%n",
+				singleN * 1e9 / singleSum, q(clean, .99), low(clean, .01), clean[singleN - 1] / 1e6, singleOver100));
+		}
 		b.append("Tail CSV: stage offsets are relative to AFTER_SKY, flip/poll are overlapping durations, CPU is render-thread CPU time; blanks mean missing hooks. AFTER_LEVEL LOWEST is not a guarantee of no subsequent listeners.\n");
 		b.append("slowest 20 (t s from start, whole ms | sky>solid(incl. DH) solid>transl transl>end, ms | this mod: ");
 		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(p == 0 ? "" : ", ").append(DhGroundFrameClock.NAMES[p]);
