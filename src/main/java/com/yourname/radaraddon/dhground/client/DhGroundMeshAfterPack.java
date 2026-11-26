@@ -578,6 +578,8 @@ public final class DhGroundMeshAfterPack {
 			// saturation 1.23. Brought to the pack's by how much of each the frame has: the sunset's glow, the night, the rain)
 			float toneB = 1f, toneS = 1f, hazeDensity = 1f, hazeExp = 1.6f, hazeHeight = 64f, hazeMost = 0f, regionalStrength = 0f;
 			net.minecraft.client.multiplayer.ClientLevel lv = Minecraft.getInstance().level;
+			// Geometry confidence must use real camera height even if weather toning is disabled.
+			if (lv != null) hazeHeight = (float) Math.max(8, Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().y - lv.getSeaLevel());
 			if (lv != null && DhGroundConfig.meshShaderWeatherTone()) {
 				float pt = Minecraft.getInstance().getFrameTime(), rain = lv.getRainLevel(pt);
 				double sunY = Math.cos(2 * Math.PI * lv.getTimeOfDay(pt));
@@ -589,7 +591,6 @@ public final class DhGroundMeshAfterPack {
 				float sunVis = (float) Math.max(0, Math.min(0.1, sunY + 0.05)) * 10f, clear = sunVis * (1 - rain);
 				hazeDensity = (1f + 0.5f * rain) / (0.25f + 0.75f * clear);
 				hazeExp = 1.25f + 0.35f * clear;
-				hazeHeight = (float) Math.max(8, Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().y - lv.getSeaLevel());
 				hazeMost = (float) DhGroundConfig.meshShaderHaze();
 				// (bench B 11-25, the same build in a game: with the saturation raised in the sunset's glow the far band came out a
 				// bright yellow against the pack's orange haze: a hue apart, not too little colour; the dusk left as it was)
@@ -1365,7 +1366,7 @@ public final class DhGroundMeshAfterPack {
 			        if (k >= HorizonCount) break;
 			        vec2 up = dot(HorizonUp,HorizonUp)>0.5 ? normalize(HorizonUp) : vec2(0.0,1.0);
 			        vec2 at = HorizonPts[k] + up * 0.025;
-			        if (!inside(at) || texture(Scene, at).r < 0.99999 || dhAt(at)) continue;
+			        if (!inside(at) || skyDepthAt(Scene,at) < 0.99999 || dhAt(at)) continue;
 			        float w = 1.0 - smoothstep(0.0, 0.32, abs(dot(at-p,vec2(up.y,-up.x))));
 			        if (w <= 0.0) continue;
 			        vec3 c = texture(Pic, at).rgb;
@@ -1535,7 +1536,7 @@ public final class DhGroundMeshAfterPack {
 			        int kind = owner(at);
 			        if (V4Seam != 0 && (kind == 0 || (kind == 1 && !meshWater(at)))) return 0.0;
 			        if (kind != 2) continue;
-			        if ((texture(Scene, at).r < 0.99999) != scene || !dualWaterCandidate(at)) return 0.0;
+			        if ((skyDepthAt(Scene,at) < 0.99999) != scene || !dualWaterCandidate(at)) return 0.0;
 			        float zd = terrainDepth(at, 2);
 			        if (zd <= 0.0 || seaConfidence(at, zd) < 0.85 || abs(surfaceHeight(at, zd) - h) > clamp(z * 0.001, 1.5, 6.0)) return 0.0;
 			        support++;
@@ -1551,7 +1552,7 @@ public final class DhGroundMeshAfterPack {
 			            int kind = owner(at);
 			            if (kind == 0 || (kind == 1 && !meshWater(at))) return 0.0;
 			            if (kind != 2) continue;
-			            if ((texture(Scene, at).r < 0.99999) != scene || !dualWaterCandidate(at)) return 0.0;
+			            if ((skyDepthAt(Scene,at) < 0.99999) != scene || !dualWaterCandidate(at)) return 0.0;
 			            float zd = terrainDepth(at, 2);
 			            if (zd <= 0.0 || seaConfidence(at, zd) < 0.85 || abs(surfaceHeight(at, zd) - h) > clamp(z * 0.001, 1.5, 6.0)) return 0.0;
 			        }
