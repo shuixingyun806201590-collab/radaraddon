@@ -292,8 +292,8 @@ public final class VsTerrainAhead {
 				VsAheadProxy proxy = w.proxy;
 				VsAheadWorld to = w;
 				int have = h.have;
-				VsAheadRequest request=new VsAheadRequest(low);
-				VsAheadJob job=new VsAheadJob(due, w.jobs2++, () -> to.ready.add(proxy.column(cx, cz, request.claim(), have, margin)));
+				VsAheadRequest request=COALESCE_LOW ? new VsAheadRequest(low) : null;
+				VsAheadJob job=new VsAheadJob(due, w.jobs2++, () -> to.ready.add(proxy.column(cx, cz, request==null ? low : request.claim(), have, margin)));
 				h.request=request;
 				h.job=job;
 				try {
