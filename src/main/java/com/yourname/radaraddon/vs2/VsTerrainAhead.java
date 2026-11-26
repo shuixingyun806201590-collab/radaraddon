@@ -88,7 +88,7 @@ public final class VsTerrainAhead {
 			w = null;
 		}
 		if (w != null && w.retiring) {
-			letGo(level, w);
+			if (level.getGameTime() >= w.retireRetryAt) letGo(level, w);
 			return;
 		}
 		if (!VsAheadConfig.terrain() || !VsPhysics.isLiveLevel(level)) {
@@ -394,6 +394,7 @@ public final class VsTerrainAhead {
 			}
 		} catch (Throwable t) {
 			complain("letting go", t);
+			w.retireRetryAt=level.getGameTime()+20;
 			// Retry cleanup before permitting a fresh world state. Old running workers publish only into this retired object.
 			return;
 		}
