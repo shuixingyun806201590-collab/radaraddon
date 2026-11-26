@@ -114,6 +114,7 @@ public final class VsTerrainAhead {
 
 	/** What the threads have worked out goes to VS. */
 	private static void give(ServerLevel level, VsAheadWorld w, long tick) {
+		if (w.ready.isEmpty()) return;
 		VSCore core = null;
 		List<TerrainUpdate> ups = null;
 		int top = w.proxy.topSection();
@@ -252,8 +253,9 @@ public final class VsTerrainAhead {
 				if (knownToVs(level, cx, cz)) {
 					// (VS has the real chunk, all its sections: ours, if any, are replaced, and go when VS lets the chunk go)
 					h.have = top + 1;
-					if (queueEdits>0 && h.pending && h.job!=null && h.job.cancelQueued()) {
-						queueEdits--; h.job=null; h.pending=false; w.pending--; w.cancelledQueued++;
+					if (queueEdits>0 && h.pending && h.job!=null) {
+						queueEdits--;
+						if(h.job.cancelQueued()) { h.job=null; h.pending=false; w.pending--; w.cancelledQueued++; }
 					}
 					continue;
 				}
@@ -302,15 +304,16 @@ public final class VsTerrainAhead {
 
 	/** Columns nobody has needed for a while: ours are taken out of the physics again; VS's are VS's. */
 	private static void sweep(ServerLevel level, VsAheadWorld w, long tick) {
-		int keep = VsAheadConfig.keepTicks(), top = w.proxy.topSection();
+		int keep = VsAheadConfig.keepTicks(), top = w.proxy.topSection(), cancels=64;
 		VSCore core = VSGameUtilsKt.getVsCore();
 		List<TerrainUpdate> ups = new ArrayList<>();
 		for (ObjectIterator<Long2ObjectMap.Entry<VsAheadHeld>> it = w.held.long2ObjectEntrySet().fastIterator(); it.hasNext(); ) {
 			Long2ObjectMap.Entry<VsAheadHeld> e = it.next();
 			VsAheadHeld h = e.getValue();
 			// Obsolete queued work should not outrank the next ship's path.
-			if (h.pending && tick-h.wanted>20 && h.job!=null && h.job.cancelQueued()) {
-				h.pending=false; h.job=null; w.pending--; w.cancelledQueued++;
+			if (cancels>0 && h.pending && tick-h.wanted>20 && h.job!=null) {
+				cancels--;
+				if(h.job.cancelQueued()) { h.pending=false; h.job=null; w.pending--; w.cancelledQueued++; }
 			}
 			if (h.pending || tick - h.wanted <= keep) continue;
 			int cx = VsAheadMath.keyX(e.getLongKey()), cz = VsAheadMath.keyZ(e.getLongKey());
