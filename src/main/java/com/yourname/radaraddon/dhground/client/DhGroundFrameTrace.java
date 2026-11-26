@@ -25,7 +25,7 @@ final class DhGroundFrameTrace {
 	/** Stage stamps kept: sky (start), solid, translucent, level end. */
 	private static final int S_SOLID = 0, S_TRANS = 1, S_LEVEL = 2, STAGES = 3;
 	private static final int C_START = 0, C_WHOLE = 1, C_STAGE = 2, C_PART = C_STAGE + STAGES, C_GC_N = C_PART + DhGroundFrameClock.ALL, C_GC_MS = C_GC_N + 1,
-		C_SERVER = C_GC_MS + 1, C_MESH = C_SERVER + 1, C_LANDING=C_MESH+1, W=C_LANDING+8;
+		C_SERVER = C_GC_MS + 1, C_MESH = C_SERVER + 1, C_LANDING=C_MESH+1, C_TAIL=C_LANDING+8, W=C_TAIL+DhGroundFrameTail.WIDTH;
 	private static long[] rows;
 	private static int n;
 	private static boolean on, manual;
@@ -61,10 +61,12 @@ final class DhGroundFrameTrace {
 		t0 = System.nanoTime();
 		java.util.Arrays.fill(STAMP, -1);
 		on = true;
+		DhGroundFrameTail.start();
 	}
 
 	static void stop() {
 		on = false;
+		DhGroundFrameTail.stop();
 	}
 
 	static int frames() {
@@ -95,11 +97,13 @@ final class DhGroundFrameTrace {
 			rows[o + C_SERVER] = serverTick();
 			rows[o + C_MESH] = DhGroundConfig_mesh() ? 1 : 0;
 			DhGroundMesh.landingTrace(rows,o+C_LANDING);
+			DhGroundFrameTail.copy(rows,o+C_TAIL,t);
 			n++;
 		} else if(paused) {
 			gcN=gcCount(); gcMs=gcTime();
 		}
 		frameStart = t;
+		DhGroundFrameTail.boundary(t);
 		java.util.Arrays.fill(STAMP, -1);
 	}
 
@@ -164,6 +168,7 @@ final class DhGroundFrameTrace {
 			q(s, 0.5), q(s, 0.95), q(s, 0.99), q(s, 0.999), s[m - 1] / 1e6));
 		b.append(String.format(Locale.ROOT, "1%% low %.1f fps, 0.1%% low %.1f fps (1000 / the mean of the slowest 1%% / 0.1%% frames' ms); lowest whole-second fps %.1f\n", low(s, 0.01), low(s, 0.001), lowestSecond(w)));
 		b.append(String.format(Locale.ROOT, "spikes: >33 ms %d, >50 ms %d, >100 ms %d; longest run of frames over 33 ms %.0f ms\n", over33, over50, over100, longestRun / 1e6));
+		b.append("Tail CSV: stage offsets are relative to AFTER_SKY, flip/poll are overlapping durations, CPU is render-thread CPU time; blanks mean missing hooks. AFTER_LEVEL LOWEST is not a guarantee of no subsequent listeners.\n");
 		b.append("slowest 20 (t s from start, whole ms | sky>solid(incl. DH) solid>transl transl>end, ms | this mod: ");
 		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(p == 0 ? "" : ", ").append(DhGroundFrameClock.NAMES[p]);
 		b.append(" ms | GC n/ms | server tick ms | mesh):\n");
@@ -191,7 +196,7 @@ final class DhGroundFrameTrace {
 	static String csv() {
 		StringBuilder b = new StringBuilder("t_ms,whole_ms,solid_ms,transl_ms,level_ms");
 		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(',').append(DhGroundFrameClock.NAMES[p].replace(' ', '_')).append("_ms");
-		b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies\n");
+		b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies,level_event_end_ms,render_end_begin_ms,render_end_done_ms,next_render_start_begin_ms,next_render_start_done_ms,flip_ms,poll_ms,flip_calls,poll_calls,render_thread_cpu_ms,level_end_events\n");
 		int m = frames();
 		for (int i = 0; i < m; i++) {
 			b.append(String.format(Locale.ROOT, "%.3f,%.3f", at(i, C_START) / 1e6, at(i, C_WHOLE) / 1e6));
@@ -205,6 +210,14 @@ final class DhGroundFrameTrace {
 			long h=at(i,C_LANDING+1);
 			b.append(String.format(Locale.ROOT,",%.3f,%s",at(i,C_LANDING)/1000.0,h==Long.MIN_VALUE?"":String.format(Locale.ROOT,"%.3f",h/1000.0)));
 			for(int k=2;k<8;k++) b.append(',').append(at(i,C_LANDING+k));
+			for(int k=0;k<DhGroundFrameTail.WIDTH;k++) {
+				long v=at(i,C_TAIL+k);
+				b.append(',');
+				if(v>=0) {
+					if(k==7||k==8||k==10) b.append(v);
+					else b.append(String.format(Locale.ROOT,"%.3f",v/1e6));
+				}
+			}
 			b.append('\n');
 		}
 		return b.toString();

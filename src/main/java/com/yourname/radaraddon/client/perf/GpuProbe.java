@@ -185,10 +185,12 @@ public final class GpuProbe {
 	private static long flipStart, pollStart, flipNs, pollNs, flips, polls;
 
 	public static void flipBegin() {
+		com.yourname.radaraddon.dhground.client.DhGroundFrameTail.flipBegin();
 		if (on) flipStart = System.nanoTime();
 	}
 
 	public static void flipEnd() {
+		com.yourname.radaraddon.dhground.client.DhGroundFrameTail.flipEnd();
 		if (on && flipStart != 0) {
 			flipNs += System.nanoTime() - flipStart;
 			flips++;
@@ -197,10 +199,12 @@ public final class GpuProbe {
 	}
 
 	public static void pollBegin() {
+		com.yourname.radaraddon.dhground.client.DhGroundFrameTail.pollBegin();
 		if (on) pollStart = System.nanoTime();
 	}
 
 	public static void pollEnd() {
+		com.yourname.radaraddon.dhground.client.DhGroundFrameTail.pollEnd();
 		if (on && pollStart != 0) {
 			pollNs += System.nanoTime() - pollStart;
 			polls++;
