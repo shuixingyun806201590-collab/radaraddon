@@ -10,6 +10,7 @@ uniform vec3 CloudHaze;
 uniform vec2 CloudHazeL;
 // (bench: 1 the pattern's place as colour (fract of worldXZ / 3000, red / green), the cover blue, opaque)
 uniform float CloudDebug;
+uniform vec4 CloudAir;
 in vec2 worldXZ;
 in float distXZ;
 in float fadeA;
@@ -39,5 +40,15 @@ void main() {
     // (thicker in the middle a little darker underneath, the rims lighter)
     vec3 col = CloudLight * mix(1.0, 0.86, smoothstep(0.5, 1.0, c));
     float t = exp(-distXZ / max(1.0, CloudHazeL.x));
+    if (CloudAir.x > 0.0 && CloudAir.y > 1.0) {
+        float edge = 1.0 - smoothstep(0.76, 0.99, distXZ / CloudAir.z);
+        float slant = max(0.06, CloudAir.y / length(vec2(distXZ,CloudAir.y)));
+        float columnT = exp(-0.12 / slant);
+        vec3 top = CloudLight * mix(0.82, 1.04, smoothstep(0.15,0.90,c));
+        col = mix(col, top, CloudAir.x * CloudAir.w);
+        t = mix(t, columnT, CloudAir.x);
+        a *= mix(1.0,edge,CloudAir.x);
+        if (a < 0.004) discard;
+    }
     fragColor = vec4(mix(CloudHaze, col, t), a);
 }

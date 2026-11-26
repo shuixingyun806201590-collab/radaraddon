@@ -160,7 +160,7 @@ public final class DhGroundMesh {
 	/** AIRC review 11-23: buffers are filled on a thread of their own, the render thread only uploads (budget 2 ms a frame). */
 	private static final boolean[] BUILDING = new boolean[DhGroundTile.TIERS];
 	/** From the filling thread, a part each: {tier, RenderedBuffer (null: the tier has nothing), origin double[], quads, generation, ns spent, BufferBuilder, parts, tile keys}. */
-	private static final java.util.concurrent.ConcurrentLinkedQueue<Object[]> READY = new java.util.concurrent.ConcurrentLinkedQueue<>();
+	private static final DhGroundCountedQueue<Object[]> READY = new DhGroundCountedQueue<>();
 	private static java.util.concurrent.ExecutorService filler;
 	private static volatile int generation;
 	private static VertexBuffer disk;
@@ -354,9 +354,11 @@ public final class DhGroundMesh {
 	/** The camera's way (blocks a second), from its place at each ring update; how far on the asks look (s). */
 	private static double wayX, wayZ;
 	private static final boolean LAND_PACER=!Boolean.getBoolean("radar.farmesh.opt.noLandingPacer");
-	private static long landingUntil, pressuredFrames;
+	private static long landingUntil, recoveryUntil, pressuredFrames;
 	private static int uploadLane;
 	private static boolean uploadPressure, tracePaced;
+	private static final boolean QUEUE_BUDGET = !Boolean.getBoolean("radar.farmesh.opt.noQueueBudget");
+	private static int colourIntakeLeft, colourCleanupLeft, readyScanLeft;
 	private static int traceBacklog;
 	/** Trace-only snapshot: estimated speed and height, no absolute coordinates. */
 	static void landingTrace(long[] rows,int offset) {
@@ -406,7 +408,7 @@ public final class DhGroundMesh {
 	/** When each tier's build now being made was handed to the filling thread (ns; 0: none). */
 	private static final long[] BUILD_SINCE = new long[DhGroundTile.TIERS];
 	/** From the colour threads: {tile, int[] texels (null: failed), generation, ns}. */
-	private static final java.util.concurrent.ConcurrentLinkedQueue<Object[]> COLOURED = new java.util.concurrent.ConcurrentLinkedQueue<>();
+	private static final DhGroundCountedQueue<Object[]> COLOURED = new DhGroundCountedQueue<>();
 	private static java.util.concurrent.ExecutorService colourer;
 	private static final int COLOUR_THREADS = Math.max(1, Math.min(3, Runtime.getRuntime().availableProcessors() / 8));
 	private static long coloured, colourNanos, colourMost, commits, commitNanos, commitMost;
@@ -514,9 +516,10 @@ public final class DhGroundMesh {
 			}
 		}
 		// Bound queue intake during a pressured frame; remaining entries stay queued.
-		for (int intake=0; !uploadPressure || intake<64; intake++) {
+		while (colourIntakeLeft > 0) {
 			Object[] in=COLOURED.poll();
 			if(in==null) break;
+			colourIntakeLeft--;
 			DhGroundTile tile=(DhGroundTile)in[0];
 			if(CANCEL_COLOUR && (in[1]==CANCELLED_COLOUR || (Integer)in[2]!=generation || !colourDemand.needs(tile.key()) || !java.util.Objects.equals(COLOURING.get(tile.key()),in[4]))) {
 				COLOURING.remove(tile.key(),(Long)in[4]); cancelledColours++; continue;
@@ -527,7 +530,8 @@ public final class DhGroundMesh {
 			TO_PUT.add(e);
 		}
 		Object[] r;
-		while ((r = TO_PUT.peek()) != null) {
+		while (colourCleanupLeft > 0 && (r = TO_PUT.peek()) != null) {
+			colourCleanupLeft--;
 			DhGroundTile t = (DhGroundTile) r[0];
 			if ((Integer) r[2] != generation) {
 				// (another generation's: its entry, if it is still there, cleared; a new one for the same tile is not)
@@ -855,6 +859,11 @@ public final class DhGroundMesh {
 		shader.safeGetUniform("FarCurveFrom").set((float) curveFrom);
 		DhGroundMeshClouds.curveFrom = curveFrom;
 		double dipNow = dipFor(overSea, bend, planet, curveFrom);
+		if (highSky > 0f && bend > 0 && overSea > 0) {
+			double rEff = planet / bend, tangent = Math.sqrt(curveFrom*curveFrom + 2*overSea*rEff);
+			double sink = Math.pow(Math.max(0, tangent-curveFrom),2)/(2*rEff);
+			dipNow += (Math.atan2(overSea+sink,tangent)-dipNow)*highSky;
+		}
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
 		// first a disk at sea level far past the rings, all fog: high up, below the horizon past the rings the vanilla sky's dark
@@ -871,7 +880,7 @@ public final class DhGroundMesh {
 		int wasTex2 = RenderSystem.getShaderTexture(2);
 		// (SP-B: lit like the pack: the sun, the sky's colour from the picture; FarMode 1)
 		if (afterPack) DhGroundMeshAfterPack.light(shader, camView, camProj, dipNow, level, e.getPartialTick(), fog);
-		if (!afterPack && cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk()) drawDisk(e, cam, shader, level);
+		if (!afterPack && cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk() && (highSky < 1f || DhGroundMeshShader.highSky() == null)) drawDisk(e, cam, shader, level);
 		// (⑨: the zenith and the band of air, over the vanilla sky and the disk's edge, under the ground of ours)
 		if (art && DhGroundConfig.meshArtSky() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) DhGroundMeshSky.tint(e.getPoseStack().last().pose(), e.getProjectionMatrix(), dipNow, fog, dry * (1f - highSky));
 		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, dipNow, art ? HAZE : null, fog, highSky,
@@ -1180,13 +1189,17 @@ public final class DhGroundMesh {
 		Object[] done = coverDone;
 		if (done != null) {
 			coverDone = null;
-			coverBusy = false;
+			// A retired world's result cannot release the current world's
+			// in-flight job. Keep the current live coverage on worker failure.
 			if ((Integer) done[1] == generation) {
+				coverBusy = false;
 				@SuppressWarnings("unchecked")
 				Set<Long> d = (Set<Long>) done[0];
-				applyDrawn(d);
-				coverWorkNanos += (Long) done[2];
-				coverWorkMost = Math.max(coverWorkMost, (Long) done[2]);
+				if (d != null) {
+					applyDrawn(d);
+					coverWorkNanos += (Long) done[2];
+					coverWorkMost = Math.max(coverWorkMost, (Long) done[2]);
+				} else redrawSoon = true;
 			}
 		}
 		if (redrawSoon && !coverBusy && System.nanoTime() - lastRedraw > REDRAW_EVERY) {
@@ -1204,12 +1217,19 @@ public final class DhGroundMesh {
 				return th;
 			});
 			coverer.execute(() -> {
+				if (g != generation) return;
 				long c0 = System.nanoTime();
-				Set<Long> d = com.yourname.radaraddon.dhground.DhGroundCover.drawn(w, sp, had::contains, before, k -> {
-					Set<Long> in = live[DhGroundTile.keyTier(k)];
-					return in != null && in.contains(k);
-				}, tp);
-				coverDone = new Object[] {d, g, System.nanoTime() - c0};
+				Set<Long> d = null;
+				try {
+					d = com.yourname.radaraddon.dhground.DhGroundCover.drawn(w, sp, had::contains, before, k -> {
+						Set<Long> in = live[DhGroundTile.keyTier(k)];
+						return in != null && in.contains(k);
+					}, tp);
+				} catch (RuntimeException ex) {
+					RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: cover calculation failed; keeping live coverage", ex);
+				} finally {
+					if (g == generation) coverDone = new Object[] {d, g, System.nanoTime() - c0};
+				}
 			});
 			long rt = System.nanoTime() - r0;
 			redraws++;
@@ -1475,12 +1495,20 @@ public final class DhGroundMesh {
 		long whole = DhGroundFrameClock.wholeMedian();
 		if (whole >= 50_000_000L) budget = Math.max(UPLOAD_BUDGET, Math.min(UPLOAD_SLOW_MOST, whole / 50));
 		budget = quota(budget, whole);
-		uploadPressure=LAND_PACER && DhGroundUploadPacer.pressured(DhGroundFrameClock.lastWhole(),whole,start<landingUntil);
+		long lastWhole=DhGroundFrameClock.lastWhole();
+		if (lastWhole<=0) recoveryUntil=0;
+		else if (LAND_PACER) {
+			long hold=DhGroundUploadPacer.recoveryHold(lastWhole,whole,Math.hypot(wayX,wayZ),traceBacklog);
+			if (hold>0) recoveryUntil=Math.max(recoveryUntil,start+hold);
+		}
+		uploadPressure=LAND_PACER && (DhGroundUploadPacer.pressured(lastWhole,whole,start<landingUntil) || start<recoveryUntil);
 		tracePaced=uploadPressure;
 		if(uploadPressure) { budget=DhGroundUploadPacer.budget(budget,DhGroundFrameClock.spent()); pressuredFrames++; }
 		// (stutter 11-24: the tiles come (their colours into the textures) and the tiers' parts share the budget; one of each at
 		// least, so neither waits on the other)
 		putThisFrame = 0;
+		// Shared across all lane calls this frame, not restarted each put.
+		colourIntakeLeft = colourCleanupLeft = readyScanLeft = QUEUE_BUDGET ? (uploadPressure ? 64 : 256) : Integer.MAX_VALUE;
 		if(uploadPressure) {
 			// Fair rotation: at least one lane per frame, but not three
 			// unconditional costly operations when landing work is already late.
@@ -1590,9 +1618,11 @@ public final class DhGroundMesh {
 	/** One part up (empty ones on the way take no time). False: nothing was waiting. */
 	private static boolean uploadOne() {
 		Object[] r;
+		boolean uploadedPart = false;
 		long t0 = System.nanoTime();
-		// (empty parts take no time: on to one with something in it)
-		while ((r = READY.poll()) != null) {
+		// Reused/stale/empty parts still have CPU costs. Bound their scan.
+		while (readyScanLeft > 0 && (r = READY.poll()) != null) {
+			readyScanLeft--;
 			int t = (Integer) r[0];
 			if (r.length == 3) {
 				// (a failed build: what of it went up let go (not the parts kept from the live one), the tier built again)
@@ -1652,8 +1682,12 @@ public final class DhGroundMesh {
 				// (the parts kept on in the new build are not let go)
 				int keptParts = 0;
 				if (LIVE[t] != null) {
-					for (DhGroundMeshPart p : STAGING[t]) if (p != null && LIVE[t].contains(p)) keptParts++;
-					LIVE[t].removeIf(STAGING[t]::contains);
+					// Parts have identity equality. Replace quadratic list membership
+					// with a temporary identity set, preserving exactly which VBOs live.
+					Set<DhGroundMeshPart> staged = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+					staged.addAll(STAGING[t]);
+					for (DhGroundMeshPart p : LIVE[t]) if (staged.contains(p)) keptParts++;
+					LIVE[t].removeIf(staged::contains);
 				}
 				close(LIVE[t]);
 				java.util.List<DhGroundMeshPart> up = new java.util.ArrayList<>();
@@ -1706,9 +1740,9 @@ public final class DhGroundMesh {
 				// (not the upload's: counted apart)
 				t0 += st;
 			}
-			if (done != null) break;
+			if (done != null) { uploadedPart = true; break; }
 		}
-		if (r == null) return false;
+		if (!uploadedPart) return false;
 		long took = System.nanoTime() - t0;
 		uploads++;
 		uploadNanos += took;
@@ -1801,7 +1835,7 @@ public final class DhGroundMesh {
 		worldAsked = worldAnswered = 0;
 		lastCam = null;
 		wayX = wayZ = 0;
-		landingUntil=0; uploadLane=0; uploadPressure=false; pressuredFrames=0;
+		landingUntil=recoveryUntil=0; uploadLane=0; uploadPressure=false; pressuredFrames=0;
 		tracePaced=false; traceBacklog=0;
 		java.util.Arrays.fill(LIVE_KEYS, null);
 		coverDone = null;
@@ -1810,6 +1844,7 @@ public final class DhGroundMesh {
 		VB_FREE_AT.clear();
 		COLOURED.clear();
 		TO_PUT.clear();
+		rankedBy = null;
 		COLOURING.clear();
 		CAME.clear();
 		latN = 0;

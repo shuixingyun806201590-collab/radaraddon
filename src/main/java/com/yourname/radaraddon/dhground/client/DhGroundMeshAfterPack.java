@@ -79,6 +79,7 @@ public final class DhGroundMeshAfterPack {
 	private static Object capturedLevel;
 	static long staleSceneSkips;
 	static void frameStart() {
+		fogThisFrame=false;
 		if(FRAME_GUARD) { sceneFresh=false; capturedFbo=-1; capturedLevel=null; }
 	}
 	/** What the last frame used for "is it sky": "scene+DH", or "scene only (why)". */
@@ -548,7 +549,7 @@ public final class DhGroundMeshAfterPack {
 				&& Float.isFinite(proj.m00()) && Float.isFinite(proj.m11())
 				&& Math.abs(proj.m00()) > 0.00001f && Math.abs(proj.m11()) > 0.00001f
 				&& Double.isFinite(dip);
-			float highSky = overworld && highSkyReady && DhGroundConfig.meshSky() ? DhGroundHighAir.skyWeight(highHeight) : 0f;
+			float highSky = overworld && highSkyReady && fogThisFrame && fogTex != 0 && DhGroundConfig.meshSky() ? DhGroundHighAir.skyWeight(highHeight) : 0f;
 			float daylight = 0f;
 			if (highSky > 0f) {
 				float pt = Minecraft.getInstance().getFrameTime();
@@ -557,7 +558,8 @@ public final class DhGroundMeshAfterPack {
 					* (1f - Math.max(lv.getRainLevel(pt), lv.getThunderLevel(pt)));
 			}
 			// Physical altitude must not depend on the optional weather-tone path.
-			GL20.glUniform4f(uHighAir, highAir, highAir > 0f ? highHeight : 0f, highSky, daylight);
+			// Do not substitute a sampled fog colour on a frame without a completed sample.
+			GL20.glUniform4f(uHighAir, fogThisFrame ? highAir : 0f, highAir > 0f ? highHeight : 0f, highSky, daylight);
 			GL20.glUniform4f(uPackFog, hazeDensity, hazeExp, hazeHeight, mode == 2 ? hazeMost : 0f);
 			GL20.glUniform1f(uRegionalStrength, mode == 2 && fogFresh ? regionalStrength : 0f);
 			GL20.glUniform4f(uTint, (float) DhGroundConfig.meshShaderBrightness() * toneB, (float) DhGroundConfig.meshShaderSaturation() * toneS, (float) DhGroundConfig.meshShaderContrast(), (float) DhGroundConfig.meshShaderWarmth());
@@ -716,7 +718,7 @@ public final class DhGroundMeshAfterPack {
 
 	// ---- SP-B lighting (Fable 11-24: "lit like the pack", no jump in look next to what the pack draws)
 	private static int fogFbo, fogTex, fogProgram, uFogPic, uFogPts, uFogCount, uFogFallback, uFogKeep;
-	private static boolean fogFresh;
+	private static boolean fogFresh, fogThisFrame;
 	private static final float[] PTS = new float[16];
 	static String lightWay = "-";
 
@@ -748,6 +750,7 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1f(uFogKeep, fogFresh ? 0.12f : 1f);
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 			fogFresh = true;
+			fogThisFrame = true;
 			GL11.glDisable(GL11.GL_BLEND);
 			GL20.glUseProgram(0);
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
@@ -1143,11 +1146,12 @@ public final class DhGroundMeshAfterPack {
 			    vec2 q = (p * 2.0 - 1.0) / max(abs(ProjScale), vec2(0.00001));
 			    return length(vec3(q, 1.0));
 			}
-			vec3 meshTone(vec2 p) {
-			    vec3 c = (texture(Mesh, p).rgb - 0.5) * Tint.z + 0.5;
+			vec3 applyMeshTone(vec3 inputColor) {
+			    vec3 c = (inputColor - 0.5) * Tint.z + 0.5;
 			    c = mix(vec3(lum(c)), c, Tint.y);
 			    return max(c * vec3(1.0 + Tint.w, 1.0, 1.0 - Tint.w) * Tint.x, 0.0);
 			}
+			vec3 meshTone(vec2 p) { return applyMeshTone(texture(Mesh,p).rgb); }
 			// Effective display-space transmittance: preserve V4b's weather-calibrated
 			// optical depth and haze cap. This is NOT BSL's physical scattering LUT.
 			float atmosphereT(float distance, float elev) {
@@ -1202,6 +1206,10 @@ public final class DhGroundMeshAfterPack {
 			    }
 			    return clamp(sum / count, 0.0, 1.0);
 			}
+			vec3 fogFreshForHighAir() {
+			    vec3 c = clamp(texture(FogSky, vec2(0.5)).rgb, 0.0, 1.0);
+			    return dot(c,c)>0.00001 ? c : clamp(Sky,0.0,1.0);
+			}
 			vec3 oldAir(vec2 p) {
 			    bool behindTerrain = Primed == 1 && (texture(Scene, p).r < 0.99999 || dhAt(p));
 			    return behindTerrain ? texture(FogSky, vec2(0.5)).rgb : texture(Pic, p).rgb;
@@ -1229,10 +1237,18 @@ public final class DhGroundMeshAfterPack {
 			    float over = smoothstep(-Dip - 0.02, -Dip + 0.02, elev);
 			    float cloud = behindTerrain ? 0.0 : (1.0 - smoothstep(mix(0.08, 0.18, over), mix(0.24, 0.40, over), sat))
 			        * smoothstep(0.08, 0.22, length(pic - base)) * smoothstep(0.03, 0.12, lum(pic) - lum(base));
+			    cloud *= 1.0 - HighAir.x * smoothstep(-0.04, 0.025, elev + Dip);
 			    c = mix(c, pic, cloud);
 			    float hazeFar = meshDistance(p, elev);
 			    // Do not change the cloud detection or the land path.
-			    return mix(c, waterAir(p, pic), (1.0 - cloud) * (1.0 - atmosphereT(hazeFar, elev)));
+			    vec3 air = waterAir(p, pic);
+			    if (HighAir.x > 0.0) {
+			        // A picture pixel may be a white cloud or solar bloom. Do not
+			        // use that as the optical column's source at high altitude.
+			        vec3 terminal = clamp(applyMeshTone(base), 0.0, 1.0);
+			        air = mix(air, terminal, HighAir.x);
+			    }
+			    return mix(c, air, (1.0 - cloud) * (1.0 - atmosphereT(hazeFar, elev)));
 			}
 			// Depth guide is deliberately soft: a mismatch can be an actual cliff,
 			// or a prediction error. No claim of true land/water material IDs.
@@ -1870,12 +1886,19 @@ public final class DhGroundMeshAfterPack {
 			        // Keep bright cloud cores and the solar disc out of the
 			        // grade. This is still a heuristic, not a pack material ID.
 			        blue *= 1.0 - smoothstep(0.80, 0.98, min(pic.r, min(pic.g, pic.b)));
-			        float rise = smoothstep(0.025, 0.52, elev + Dip);
-			        float w = HighAir.z * HighAir.w * day * blue * rise;
-			        if (w <= 0.001) discard;
-			        float thin = smoothstep(4000.0, 35000.0, HighAir.y);
-			        vec3 grade = mix(vec3(0.73, 0.82, 0.92), vec3(0.08, 0.13, 0.28), thin);
-			        o = vec4(pic * mix(vec3(1.0), grade, w), 1.0);
+			        float thin = smoothstep(8000.0, 50000.0, HighAir.y);
+			        float above = max(elev+Dip,0.0);
+			        float width = mix(0.34, 0.065, thin);
+			        float rise = 1.0 - exp(-above*above/(width*width));
+			        float w = HighAir.z * HighAir.w * day * blue;
+			        float below = 1.0 - smoothstep(-0.055, 0.015, elev + Dip);
+			        // Blend the depth-clear lower sky toward the same terminal air
+			        // colour as the mesh, rather than exposing a separate shell.
+			        vec3 terminalAir = clamp(applyMeshTone(fogFreshForHighAir()), 0.0, 1.0);
+			        vec3 grade = mix(vec3(0.73, 0.82, 0.92), vec3(0.055, 0.10, 0.23), thin);
+			        vec3 graded = mix(pic * mix(vec3(1.0), grade, rise), terminalAir, below * 0.70);
+			        if (w * max(rise,below) <= 0.001) discard;
+			        o = vec4(mix(pic,graded,w), 1.0);
 			        return;
 			    }
 			    if (kind == 2) {

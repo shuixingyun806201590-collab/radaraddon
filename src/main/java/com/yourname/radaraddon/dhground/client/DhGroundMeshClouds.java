@@ -74,6 +74,12 @@ final class DhGroundMeshClouds {
 		sh.safeGetUniform("CloudLight").set((float) lit.x, (float) lit.y, (float) lit.z);
 		sh.safeGetUniform("CloudHaze").set(haze[0], haze[1], haze[2]);
 		sh.safeGetUniform("CloudHazeL").set((float) cloudL, 0f);
+		float air = level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? DhGroundHighAir.weight(camY-level.getSeaLevel()) : 0f;
+		double aboveCloud = Math.max(0,camY-cloudY);
+		double aboveSea = Math.max(0,camY-level.getSeaLevel());
+		double tangent = curve > 0 ? Math.sqrt(curveFrom*curveFrom + aboveSea/curve) : reach;
+		float cloudEdge = (float)Math.min(reach,tangent);
+		sh.safeGetUniform("CloudAir").set(air,(float)aboveCloud,Math.max(1f,cloudEdge),1f-rain);
 		sh.safeGetUniform("CloudDebug").set(Boolean.getBoolean("radaraddon.farmesh.cloudDebug") ? 1f : 0f);
 		RenderSystem.backupProjectionMatrix();
 		RenderSystem.setProjectionMatrix(projection, VertexSorting.DISTANCE_TO_ORIGIN);

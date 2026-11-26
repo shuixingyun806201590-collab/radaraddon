@@ -105,6 +105,17 @@
       "values": [
         0
       ]
+    },
+    {
+      "name": "CloudAir",
+      "type": "float",
+      "count": 4,
+      "values": [
+        0,
+        0,
+        1,
+        1
+      ]
     }
   ]
 }

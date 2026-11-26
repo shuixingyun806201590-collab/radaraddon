@@ -200,11 +200,13 @@ void main() {
         if (water) {
             vec3 v = normalize(-viewPos);
             float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
-            lit = mix(lit, sky, fresnel) + SunColour * pow(max(dot(n, normalize(SunDir + v)), 0.0), 400.0) * 0.35;
+            float spec = max(dot(n, normalize(SunDir + v)), 0.0);
+            float glint = mix(pow(spec, 400.0)*0.35, pow(spec, 100.0)*0.12 + pow(spec, 24.0)*0.025, FarHighAir);
+            lit = mix(lit, sky, fresnel) + SunColour * glint;
         }
         float fa = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
         // Compositor owns the altitude-aware slant haze; retain only the edge fade.
-        if (FarHighAir > 0.0) fa = mix(fa, smoothstep(0.88, 1.0, vertexDistance / max(FarFog.y, 1.0)), FarHighAir);
+        if (FarHighAir > 0.0) fa = mix(fa, smoothstep(0.80, 1.0, length(relXZ) / max(FarFog.y, 1.0)), FarHighAir);
         // FarMode=1 is the private after-pack FBO, not a transparent surface.
         // Alpha is coverage plus material: 0 empty, 0.75 water face, 1 ground.
         // The final compositor still emits opaque alpha. Other paths stay unchanged.
@@ -311,9 +313,12 @@ void main() {
             float rip = 1.0 - smoothstep(300.0, 3000.0, vertexDistance);
             vec2 q1 = worldXZ / 9.0, q2 = worldXZ / 45.0 + vec2(31.0, 7.0);
             float e1 = 0.2;
-            vec2 d1 = vec2(cloudValue(q1 + vec2(e1, 0.0)) - cloudValue(q1 - vec2(e1, 0.0)), cloudValue(q1 + vec2(0.0, e1)) - cloudValue(q1 - vec2(0.0, e1))) / (2.0 * e1);
-            vec2 d2 = vec2(cloudValue(q2 + vec2(e1, 0.0)) - cloudValue(q2 - vec2(e1, 0.0)), cloudValue(q2 + vec2(0.0, e1)) - cloudValue(q2 - vec2(0.0, e1))) / (2.0 * e1);
-            vec2 tilt = (0.05 * d1 + 0.08 * d2) * rip;
+            vec2 tilt = vec2(0.0);
+            if (rip > 0.0) {
+                vec2 d1 = vec2(cloudValue(q1 + vec2(e1, 0.0)) - cloudValue(q1 - vec2(e1, 0.0)), cloudValue(q1 + vec2(0.0, e1)) - cloudValue(q1 - vec2(0.0, e1))) / (2.0 * e1);
+                vec2 d2 = vec2(cloudValue(q2 + vec2(e1, 0.0)) - cloudValue(q2 - vec2(e1, 0.0)), cloudValue(q2 + vec2(0.0, e1)) - cloudValue(q2 - vec2(0.0, e1))) / (2.0 * e1);
+                tilt = (0.05 * d1 + 0.08 * d2) * rip;
+            }
             vec3 n = normalize(up - tilt.x * east - tilt.y * south);
             vec3 r = reflect(-v, n);
             vec3 top = dot(FarSkyTop, FarSkyTop) > 0.0 ? FarSkyTop : FarHazeColor;
@@ -327,7 +332,9 @@ void main() {
             // (the sky session 01225a490: SunDir / SunColour set every frame now (the moon's, weak and cool, at night))
             {
                 float high = smoothstep(-0.02, 0.12, dot(SunDir, up)), lit = dot(FarWaterLight, vec3(0.2126, 0.7152, 0.0722));
-                g += SunColour * pow(max(dot(n, normalize(SunDir + v)), 0.0), 300.0) * 0.4 * high * FarCloud.z * lit * airW;
+                float spec = max(dot(n, normalize(SunDir + v)), 0.0);
+                float glint = mix(pow(spec,300.0)*0.4, pow(spec,100.0)*0.13+pow(spec,24.0)*0.025,FarHighAir);
+                g += SunColour * glint * high * FarCloud.z * lit * airW;
             }
         }
         if (FarCloud.w > 0.0) {
@@ -356,12 +363,25 @@ void main() {
         float Tb = T < 0.8 ? T * mix(1.0, T / 0.8, bright) : T;
         g = g * Tb + FarHazeColor * (1.0 - Tb);
         float fe = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
-        if (FarHighAir > 0.0) fe = mix(fe, smoothstep(0.88, 1.0, vertexDistance / max(FarFog.y, 1.0)), FarHighAir);
+        if (FarHighAir > 0.0) fe = mix(fe, smoothstep(0.80, 1.0, length(relXZ) / max(FarFog.y, 1.0)), FarHighAir);
         // (round 2: the edge goes into the fog's own colour, the sky's at the horizon: no step there)
         fragColor = vec4(mix(g, FarFogColor.rgb, fe * fe * (3.0 - 2.0 * fe)), 1.0);
         return;
     }
     float f = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
+    if (FarHighAir > 0.0) {
+        // Plain renderer must not turn into a uniformly opaque distance fog
+        // merely because optional meshArt was disabled.
+        float horizontal = length(relXZ);
+        float h = max(FarHazeH.x, 1.0);
+        float slant = max(0.055, h / length(vec2(horizontal,h)));
+        float column = 1.0 - exp(-0.20 / slant);
+        float edge = smoothstep(0.80,1.0,horizontal / max(FarFog.y,1.0));
+        float air = 1.0 - (1.0-column)*(1.0-edge);
+        float legacy = f*f*(3.0-2.0*f);
+        fragColor = vec4(mix(ground,FarFogColor.rgb,mix(legacy,air,FarHighAir)),1.0);
+        return;
+    }
     float s = f * f * (3.0 - 2.0 * f);
     // (bluer on the way only: at the end exactly the fog's colour, which the sky has at the horizon; a constant blue tint left a
     // pale band with a hard top edge between the disk and the sky high up, Fable 11-23)
