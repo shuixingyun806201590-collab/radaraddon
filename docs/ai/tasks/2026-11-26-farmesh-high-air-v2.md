@@ -82,3 +82,6 @@ Repository inspection: DhGroundMeshAfterPack captures depth at AFTER_WEATHER and
 
 ## Atmosphere V5 B.1 — repeated edge-case review
 Azimuth at zenith/nadir or a vertical sun is undefined; fade the directional twilight term in a small pole neighbourhood. 2005 modeled pole samples and three-way atmosphere source parity passed. Reject singular/nonfinite after-pack inverse projection before composite work, using existing finally cleanup; no new GL allocation or pass. The matrix guard is source-reviewed, not tested against a live GL context. Actual compile and game validation still outstanding.
+
+## Atmosphere V5 B.2 — immediate compile-contract and ownership review
+B.1 used an enhanced for loop on MATRIX; the declaration is FloatBuffer, not float[]. Corrected to absolute indexed reads (does not change buffer position). Added the existing borrowed DH opaque-depth attachment to the sky eligibility predicate when available; no new texture allocation or readback. 19208 modeled depth/availability cases passed in chat; actual GL formats and Java/GLSL compile still unverified. The previous B.1 intermediate commit is superseded and should not be built alone.

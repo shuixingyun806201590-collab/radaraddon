@@ -260,6 +260,21 @@ class HighAirV2(unittest.TestCase):
                         if above<=-0.003 or dry==0: self.assertEqual(keep,0)
                         prev=keep
 
+    def test_pack_sky_depth_ownership(self):
+        import itertools
+        samples=(0.0,0.5,0.99998,0.99999,0.999998,1.0,float("nan"))
+        for scene,dh,dh_opaque,scene_opaque in itertools.product(samples,repeat=4):
+            for has_dh,has_dh_opaque,has_scene_opaque in itertools.product((False,True),repeat=3):
+                clear=(scene>=0.999999 and (not has_dh or dh>=0.99999)
+                       and (not has_dh_opaque or dh_opaque>=0.99999)
+                       and (not has_scene_opaque or scene_opaque>=0.99999))
+                if clear:
+                    self.assertEqual(scene,1.0)
+                    for enabled,value in ((has_dh,dh),(has_dh_opaque,dh_opaque),(has_scene_opaque,scene_opaque)):
+                        if enabled: self.assertTrue(value>=0.99999)
+                if has_dh_opaque and not dh_opaque>=0.99999: self.assertFalse(clear)
+                if has_scene_opaque and not scene_opaque>=0.99999: self.assertFalse(clear)
+
     def test_twilight_pole_fade(self):
         for i in range(401):
             hz=i*0.0001
@@ -331,7 +346,9 @@ class HighAirV2(unittest.TestCase):
         self.assertIn("nightGate", sky)
         self.assertIn("smoothstep(0.0,0.035,hz)", sky)
         self.assertIn("float determinant = INV.determinant();", pack)
-        self.assertIn("for (float value : MATRIX) if (!Float.isFinite(value)) return;", pack)
+        self.assertIn("FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16)", pack)
+        self.assertIn("for (int i = 0; i < 16; i++) if (!Float.isFinite(MATRIX.get(i))) return;", pack)
+        self.assertNotIn("for (float value : MATRIX)", pack)
         self.assertIn("roseLight", sky)
         self.assertIn("if (day >= 1.0)", sky)
         self.assertIn("airColumn(h,dip,sunAlt)", sky)
@@ -356,6 +373,7 @@ class HighAirV2(unittest.TestCase):
         self.assertIn("/max(d,0.25)", sky)
         self.assertIn("skyDepthAt(SceneOpaque,p)", pack)
         self.assertIn("skyDepthAt(Dh,p)", pack)
+        self.assertIn("HasDhOpaque == 1 && !(skyDepthAt(DhOpaque,p) >= 0.99999)", pack)
         self.assertIn("max(core,0.30*halo)", pack)
         self.assertIn("vec3 highAirSun()", pack)
         self.assertIn("vec3 meshAirSun()", mesh)

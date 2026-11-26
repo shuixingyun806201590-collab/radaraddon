@@ -500,7 +500,7 @@ public final class DhGroundMeshAfterPack {
 			float determinant = INV.determinant();
 			if (!Float.isFinite(determinant) || Math.abs(determinant) < 1e-12f || !Double.isFinite(dip)) return;
 			INV.invert().get(MATRIX);
-			for (float value : MATRIX) if (!Float.isFinite(value)) return;
+			for (int i = 0; i < 16; i++) if (!Float.isFinite(MATRIX.get(i))) return;
 			String clouds = DhGroundConfig.meshShaderClouds();
 			int mode = "cover".equals(clouds) ? 0 : "horizon".equals(clouds) ? 1 : 2;
 			// (blend reads the picture: its copy, taken in light() before anything of ours was drawn)
@@ -2080,6 +2080,7 @@ public final class DhGroundMeshAfterPack {
 			bool clearPackSky(vec2 p) {
 			    if (!(skyDepthAt(Scene,p) >= 0.999999)) return false;
 			    if (HasDh == 1 && !(skyDepthAt(Dh,p) >= 0.99999)) return false;
+			    if (HasDhOpaque == 1 && !(skyDepthAt(DhOpaque,p) >= 0.99999)) return false;
 			    if (HasSceneOpaque == 1 && !(skyDepthAt(SceneOpaque,p) >= 0.99999)) return false;
 			    return true;
 			}
