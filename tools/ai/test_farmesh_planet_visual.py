@@ -23,9 +23,9 @@ def noise(x, z):
 
 
 def field(x,z):
-    return (.72*noise(x*.625+17.3,z*.625+8.1)
-            +.21*noise(x*2.5+5.2,z*2.5+19.6)
-            +.07*noise(x*10+41.1,z*10+11.7))
+    return (.48*noise(x*.625+17.3,z*.625+8.1)
+            +.42*noise(x*4.1667+5.2,z*4.1667+19.6)
+            +.10*noise(x*15.3846+41.1,z*15.3846+11.7))
 
 
 def smooth(a,b,x):
@@ -58,6 +58,14 @@ class PlanetVisual(unittest.TestCase):
         values=[field(i*.02,j*.02) for i in range(-35,36) for j in range(-35,36)]
         self.assertLess(min(values),.49)
         self.assertGreater(max(values),.53)
+
+    def test_regional_land(self):
+        for radius in (.30,.45,.70):
+            samples=[field(i*radius/70,j*radius/70)
+                for i in range(-70,71) for j in range(-70,71)
+                if .128<=math.hypot(i*radius/70,j*radius/70)<=radius]
+            self.assertGreater(sum(v>.53 for v in samples)/len(samples),.10)
+            self.assertGreater(sum(v<.49 for v in samples)/len(samples),.10)
 
     def test_horizon_protection(self):
         for a in (-.1,-.045,-.006,-.003,0,.002,.02):

@@ -2203,18 +2203,20 @@ public final class DhGroundMeshAfterPack {
 			    if(!(distance>0.0)) return base;
 			    float horizontal=length(ray.xz);
 			    vec2 p=PlanetGeo.xy+ray.xz/max(horizontal,0.000001)*(distance*0.000001);
-			    // Continental provinces at 1,600 km, coastal breaks at 400 km,
-			    // and subdued 100 km regional detail. Stable even while flying.
+			    // Supercontinents remain, but regional land/sea can appear much closer.
 			    float broad=planetNoise(p*0.625+vec2(17.3,8.1));
-			    float coast=planetNoise(p*2.5+vec2(5.2,19.6));
-			    float detail=planetNoise(p*10.0+vec2(41.1,11.7));
-			    float field=0.72*broad+0.21*coast+0.07*detail;
+			    float region=planetNoise(p*4.1667+vec2(5.2,19.6));
+			    float coast=planetNoise(p*15.3846+vec2(41.1,11.7));
+			    float detail=planetNoise(p*80.0+vec2(12.6,53.7));
+			    float field=0.48*broad+0.42*region+0.10*coast;
 			    float land=smoothstep(0.49,0.53,field);
 			    float shelf=smoothstep(0.37,0.49,field)*(1.0-land);
-			    vec3 ocean=mix(vec3(0.075,0.15,0.27),vec3(0.13,0.29,0.35),shelf);
-			    float dryland=smoothstep(0.52,0.78,coast);
+			    // Match the blue/teal family of the observed far-mesh ocean.
+			    float waterDetail=smoothstep(0.28,0.73,detail*0.65+coast*0.35);
+			    vec3 ocean=mix(vec3(0.12,0.20,0.40),vec3(0.15,0.36,0.43),clamp(0.68*shelf+0.45*waterDetail,0.0,1.0));
+			    float dryland=smoothstep(0.52,0.78,region);
 			    vec3 ground=mix(vec3(0.17,0.28,0.18),vec3(0.32,0.29,0.20),dryland);
-			    ground*=mix(0.86,1.12,detail);
+			    ground*=mix(0.82,1.15,detail);
 			    float day=smoothstep(-0.22,0.25,sun.y);
 			    vec3 material=mix(ocean,ground,land)*mix(0.14,1.0,day);
 			    // Slope of the same shifted parabola at the near ray intersection.
@@ -2337,7 +2339,7 @@ public final class DhGroundMeshAfterPack {
 			    if (z <= 0.0) return 1.0;
 			    float reach = MeshReach > 0.0 ? MeshReach : MeshPlanes.y / 1.5;
 			    float horizontal = z * rayLength(p) * max(0.0, cos(elev));
-			    float edge = smoothstep(0.78, 0.96, horizontal / max(1.0, reach));
+			    float edge = smoothstep(0.48, 0.98, horizontal / max(1.0, reach));
 			    return 1.0 - min(HighAir.x,HighAir.z) * edge;
 			}
 			void main() {
