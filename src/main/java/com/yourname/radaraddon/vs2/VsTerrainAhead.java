@@ -481,6 +481,7 @@ public final class VsTerrainAhead {
 				VsAheadConfig.terrain() ? "on" : "off", VsAheadConfig.onSpeed(), VsAheadConfig.seconds(), VsAheadConfig.riders() ? "on" : "off", VsAheadConfig.riderSpeed(), com.yourname.radaraddon.world.RiderChunkGate.answered(),
 				com.yourname.radaraddon.world.RiderChunkGate.fastPlayers(), com.yourname.radaraddon.world.RiderChunkGate.offThreadNow(), com.yourname.radaraddon.world.RiderChunkGate.offThreadShut(), com.yourname.radaraddon.world.RiderChunkGate.onItsWay());
 		src.sendSuccess(() -> Component.literal(head), false);
+		src.sendSuccess(() -> Component.literal("[EntityChunkReads] " + com.yourname.radaraddon.world.RiderChunkGate.strictReadStatus()), false);
 		if (WORLDS.isEmpty()) src.sendSuccess(() -> Component.literal("[VsAhead] no world has a fast ship"), false);
 		String demand = com.yourname.radaraddon.world.ChunkDemand.status(src.getLevel());
 		src.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "[VsAhead] no new chunks while fast %s (from %.0f m/s): %s", VsAheadConfig.noNewChunks() ? "on" : "off", VsAheadConfig.noNewSpeed(), demand == null ? "nothing held back in this world yet" : demand)), false);
