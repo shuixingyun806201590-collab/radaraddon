@@ -47,7 +47,7 @@ public final class DhGroundPackHdr {
     }
     public static void beforeComposite(Object pipeline) {
         if (!ENABLED || applied || failed) return;
-        if (!GL.getCapabilities().OpenGL40) { reason="indexed blend unavailable"; return; }
+
         Minecraft mc = Minecraft.getInstance();
         var level = mc.level;
         if (level == null || level.dimension() != Level.OVERWORLD || !DhGroundConfig.mesh()
@@ -60,6 +60,7 @@ public final class DhGroundPackHdr {
         float weight=DhGroundHighAir.skyWeight(height);
         if (weight<=0 || !Double.isFinite(height)) return;
         try {
+            if (!GL.getCapabilities().OpenGL40) { reason="indexed blend unavailable"; return; }
             Object targets=field(pipeline,"renderTargets");
             Object directives=field(pipeline,"packDirectives");
             Object flips=call(pipeline,"getFlippedAfterTranslucent");
@@ -165,14 +166,23 @@ public final class DhGroundPackHdr {
             GL33.glSamplerParameteri(sampler,GL11.GL_TEXTURE_MAG_FILTER,GL11.GL_NEAREST);
             GL33.glSamplerParameteri(sampler,GL14.GL_TEXTURE_COMPARE_MODE,GL11.GL_NONE);
             program=p; p=0; return true;
-        } finally { if(vs!=0) GL20.glDeleteShader(vs); if(fs!=0) GL20.glDeleteShader(fs); if(p!=0) GL20.glDeleteProgram(p); }
+        } finally {
+            if(vs!=0) GL20.glDeleteShader(vs);
+            if(fs!=0) GL20.glDeleteShader(fs);
+            if(p!=0) GL20.glDeleteProgram(p);
+            if(program==0) deleteObjects();
+        }
     }
-    static void release() {
+    private static void deleteObjects() {
         if(program!=0) GL20.glDeleteProgram(program);
         if(vao!=0) GL30.glDeleteVertexArrays(vao);
         if(fbo!=0) GL30.glDeleteFramebuffers(fbo);
         if(sampler!=0) GL33.glDeleteSamplers(sampler);
-        program=vao=fbo=sampler=0; applied=false; failed=false;
+        program=vao=fbo=sampler=0;
+    }
+    static void release() {
+        deleteObjects();
+        applied=false; failed=false;
         reason=ENABLED?"waiting for hook":"disabled (experimental)";
     }
     private static final String VSH="#version 150\nout vec2 uv; void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.0-1.0,0.0,1.0);}";

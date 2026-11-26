@@ -118,3 +118,6 @@ The direct mesh terminal haze now uses exactly the same macro intersection funct
 
 ## V7 Macro P4 — scan priority and frame coherence
 Bounded deterministic near-first scan (128 candidates maximum per call), five-minute negative cache (8192 cap), reset cursor on reanchor and clear all state on world epoch. Reject stale raster after a large camera displacement. Both direct sky and mesh bind the same captured raster object for a render invocation, avoiding worker publication races between the two calls. Existing DH worker, read spacing and backoff unchanged. Added pure MacroPlannerCheck; integration and actual game timing still pending. No persistence across worlds, no fabricated terrain, default off.
+
+## V7 P5 — exact spatial bounds and failure cleanup
+Macro candidates now require the entire 16 km cell inside the actual camera's 128–800 km annulus, including partially sampled cells after movement. The planner allocates only on the enabled worker. HDR checks GL capability inside its guarded fallback; release partial HDR objects on shader/program initialization failure and delete a failed shader in shared compiler helper. P4 exact hash-matched Java regression ran 449517 data and 31833 planner assertions. P5 standalone test expanded; live GL/Forge not run. No persistent world cache or HDR terrain integration yet.

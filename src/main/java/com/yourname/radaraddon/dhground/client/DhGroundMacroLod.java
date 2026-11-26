@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.dhground.client;
 
 import com.yourname.radaraddon.dhground.DhGroundMacroData;
+import com.yourname.radaraddon.dhground.DhGroundMacroPlanner;
 import com.yourname.radaraddon.dhground.DhGroundSurfaceRule;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -11,7 +12,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 final class DhGroundMacroLod {
     static final boolean ENABLED=Boolean.getBoolean("radar.farmesh.macroLod");
     private static final DhGroundMacroData DATA=new DhGroundMacroData();
-    private static final com.yourname.radaraddon.dhground.DhGroundMacroPlanner PLANNER=new com.yourname.radaraddon.dhground.DhGroundMacroPlanner();
+    private static DhGroundMacroPlanner planner; // allocated by worker only when enabled
     private static final int C=DhGroundMacroData.CELL,S=DhGroundMacroData.SIDE;
     private static volatile DhGroundMacroData.Raster raster;
     private static DhGroundMacroData.Raster uploaded;
@@ -28,17 +29,19 @@ final class DhGroundMacroLod {
     // Called under L1 PUBLISH_GATE. A new epoch invalidates incomplete patches.
     static Probe next(int epoch,int cx,int cz,long now){
         if(!ENABLED) return null;
+        if(planner==null)planner=new DhGroundMacroPlanner();
         int ax=Math.floorDiv(cx,C),az=Math.floorDiv(cz,C);
         if(workerEpoch!=epoch || Math.abs((long)ax-anchorX)>2 || Math.abs((long)az-anchorZ)>2){
-            workerEpoch=epoch;anchorX=ax;anchorZ=az;point=0;PLANNER.reanchor();
+            workerEpoch=epoch;anchorX=ax;anchorZ=az;point=0;planner.reanchor();
             java.util.Arrays.fill(samples,null);
             raster=DATA.raster(ax,az);
             lastProbe=0;
         }
         if(now-lastProbe<1_500_000_000L) return null;
         // One read per eligible L1 pass, with no unbounded search loop.
+        if(point!=0&&!DhGroundMacroPlanner.eligible(gx,gz,cx,cz))point=0;
         if(point==0){
-            var cell=PLANNER.next(anchorX,anchorZ,now,key->DATA.contains((int)(key>>32),(int)key));
+            var cell=planner.next(anchorX,anchorZ,cx,cz,now,key->DATA.contains((int)(key>>32),(int)key));
             if(cell==null)return null;
             gx=cell.x();gz=cell.z();
             java.util.Arrays.fill(samples,null);
@@ -50,17 +53,17 @@ final class DhGroundMacroLod {
     static void accept(int epoch,Probe p,int[] result){
         if(epoch!=workerEpoch||p.gx()!=gx||p.gz()!=gz||p.point()!=point) return;
         reads++;
-        if(result==null){misses++;PLANNER.miss(new com.yourname.radaraddon.dhground.DhGroundMacroPlanner.Cell(gx,gz),System.nanoTime());point=0;return;}
+        if(result==null){misses++;planner.miss(new DhGroundMacroPlanner.Cell(gx,gz),System.nanoTime());point=0;return;}
         samples[point++]=result;
         if(point==5){
             var patch=DhGroundMacroData.classify(gx,gz,samples,DhGroundSurfaceRule.NO_WATER);
             if(patch!=null){DATA.put(patch);hits++;raster=DATA.raster(anchorX,anchorZ);}
-            else {misses++;PLANNER.miss(new com.yourname.radaraddon.dhground.DhGroundMacroPlanner.Cell(gx,gz),System.nanoTime());}
+            else {misses++;planner.miss(new DhGroundMacroPlanner.Cell(gx,gz),System.nanoTime());}
             point=0;
         }
     }
     static void forgetData(){
-        DATA.clear();PLANNER.clear();workerEpoch=-1;point=0;lastProbe=0;raster=null;
+        DATA.clear();if(planner!=null)planner.clear();workerEpoch=-1;point=0;lastProbe=0;raster=null;
         java.util.Arrays.fill(samples,null);
     }
     // Client/render thread, separate from worker-owned map.

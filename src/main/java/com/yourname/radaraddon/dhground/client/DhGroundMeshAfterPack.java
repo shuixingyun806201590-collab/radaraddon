@@ -2321,10 +2321,17 @@ public final class DhGroundMeshAfterPack {
 
 	static int shader(int type, String src) {
 		int s = GL20.glCreateShader(type);
-		GL20.glShaderSource(s, src);
-		GL20.glCompileShader(s);
-		if (GL20.glGetShaderi(s, GL20.GL_COMPILE_STATUS) == 0) throw new IllegalStateException("compile: " + GL20.glGetShaderInfoLog(s));
-		return s;
+		if(s==0) throw new IllegalStateException("shader allocation failed");
+		boolean success=false;
+		try {
+			GL20.glShaderSource(s, src);
+			GL20.glCompileShader(s);
+			if (GL20.glGetShaderi(s, GL20.GL_COMPILE_STATUS) == 0) throw new IllegalStateException("compile: " + GL20.glGetShaderInfoLog(s));
+			success=true;
+			return s;
+		} finally {
+			if(!success) GL20.glDeleteShader(s);
+		}
 	}
 
 	/** For /radar_farmesh status. */
