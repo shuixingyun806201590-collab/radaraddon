@@ -89,14 +89,19 @@ public final class VsAheadProxy {
 			}
 			boolean part = density != null && doFillOk();
 			ProtoChunk chunk = new ProtoChunk(new ChunkPos(cx, cz), UpgradeData.EMPTY, part ? new VsAheadHeights(low << 4, (high - low + 1) << 4) : heights, biomes, null);
+			long fillStart=System.nanoTime();
 			fill(chunk);
+			long filled=System.nanoTime();
 			// from the top down: the first section that holds anything ends the empty ones
 			int firstEmpty = high + 1;
 			while (firstEmpty - 1 >= low && chunk.getSection(chunk.getSectionIndexFromSectionY(firstEmpty - 1)).hasOnlyAir()) firstEmpty--;
 			int n = Math.max(0, Math.min(firstEmpty - 1, upTo) - low + 1);
 			byte[][] dense = new byte[n][];
 			for (int i = 0; i < n; i++) dense[i] = kinds(chunk.getSection(chunk.getSectionIndexFromSectionY(low + i)));
-			return new VsAheadColumn(cx, cz, low, firstEmpty, dense, false, System.nanoTime() - began);
+			VsAheadColumn result=new VsAheadColumn(cx, cz, low, firstEmpty, dense, false, System.nanoTime() - began);
+			result.fillNs=filled-fillStart;
+			result.classifyNs=System.nanoTime()-filled;
+			return result;
 		} catch (Throwable t) {
 			VsTerrainAhead.complain("working out the ground of column " + cx + " " + cz, t);
 			return new VsAheadColumn(cx, cz, low, top + 1, new byte[0][], true, System.nanoTime() - began);
