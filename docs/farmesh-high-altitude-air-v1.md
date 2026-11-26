@@ -1,0 +1,28 @@
+# High altitude air V1 (2026-11-26)
+
+Base: feat/farmesh-v4e1-opt at 1257c89939fabe9dd64a3ec3e6bffd4dd8b8d46d. Separate branch, not merged into active island or V4f tests.
+
+8 km and 35 km screenshots show blue/grey wash, hard sky latitude boundary and strong apparent curvature. Source: tint/zenith/opaque horizon overlays, distance haze in both mesh and pack compositor, density using curved geometry, cloud haze length saturating at 18 km. Default planet radius is a stylized 300 km. No radius or tile reach changes.
+
+Changes: altitude weights, continuous angular sky dome, fade the legacy haze ring on CPU and opt-in GPU sky paths, height-adjusted cloud haze, bounded slant transmission in both paths, depth-clear blue daytime pack sky grade. Same pack transmittance for both seam references. No extra FBO, GL readback, texture, full-screen draw or terrain generation. Existing cloud classification, glint, tile generation, flight scheduling unchanged. Not full spectral Rayleigh/Mie/LUT or volume clouds; pack sky grade is conservative, not semantic cloud recognition. Sky object preservation and performance remain unverified.
+
+Rollback: -Dradar.farmesh.noHighAir=true (restart). Compare same camera/FOV/time at 500, 2500, 8000, 12000, 35000m, pitch -90/-30/0/+30, noon/dusk/night/rain, BSL on/off. Include sky seam, sun/stars, clouds, glint, reach edge, resize/reload and flight frame trace. With a real Earth radius and ordinary FOV at 35 km nadir, a full disc should not be visible. Evaluate radius/reach independently.
+
+Pre-submit: 4735 JS numeric/source checks including sampled bounds; no actual GLSL compiler, Gradle or Minecraft run. Candidate only.
+
+Follow-up audit: separate sky weight and actual altitude from pack weather tone; dry daylight and opaque-depth guard on pack sky; use uncapped actual slant distance for high-air (bounded at 4 million blocks), legacy fog still clamps internally. Low-alt mesh bypasses extra optical calculations. 4166 additional JS numeric/source checks including fallback distance, bounds and uniforms. No compile or game run.
+
+## V1 second iteration
+Fix pack sky mode binding: cover/horizon use mesh texture, not Pic; sky grading now blend-only with frame dimensions, projection and depth gates. Actual horizontal range controls the sea-level optical column rather than artificial downward angle; ordinary mesh uses an independently reconstructed physical height and applies it to cloud shadow projection. Missing-depth fallback ramps from legacy estimate. Ordinary upper sky grade now depends on dry daylight; solar neighbourhood gets an angular opacity guard. These are artistic approximations; cloud/solar preservation and seam behavior need real captures. 2230 JS numerical/source assertions, including monotonic transmission and invariance to synthetic parabola, passed before commit. No Gradle or real game test. No extra textures, draw calls or chunk work.
+
+Independent Java verification: copied the exact committed DhGroundHighAir.java (Git blob 2474a457a7a38b16a1ba0b15bcd20c3eaf9b2511 verified with git hash-object) into a temporary directory, compiled it with javac and ran HighAirTest. PASS 44709 assertions normal, PASS 48710 rollback. These are bounded parameter sweeps and helper-only checks, not thousands of distinct rendering tests. Reproduce from repo root with a temporary output directory:
+
+```sh
+out=$(mktemp -d)
+javac -d "$out" src/main/java/com/yourname/radaraddon/dhground/client/DhGroundHighAir.java tools/ai/HighAirTest.java
+java -cp "$out" com.yourname.radaraddon.dhground.client.HighAirTest
+java -Dradar.farmesh.noHighAir=true -cp "$out" com.yourname.radaraddon.dhground.client.HighAirTest
+rm -r "$out"
+```
+
+Still not compiled: full Forge integration or both real GLSL programs. Next test: one real build and a single consolidated set of 8km/35km captures, BSL blend and no pack, noon/rain/night, direct sun and vertical down, check low altitude and flight trace. If BSL cover/horizon mode is used, the pack sky intentionally remains unchanged. No changes to radius or generated cloud coverage.

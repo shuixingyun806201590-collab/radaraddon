@@ -27,7 +27,7 @@ final class DhGroundMeshSky {
 	}
 
 	/** `height` over the sea; `dip` how far the horizon lies under level (radians; the curve's). */
-	static void draw(Matrix4f pose, Matrix4f projection, double height, double dip, float[] bandColour) {
+	static void draw(Matrix4f pose, Matrix4f projection, double height, double dip, float[] bandColour, float[] fog, float highSky, double sunAngle, float dry) {
 		float br = bandColour == null ? 0.66f : bandColour[0], bg = bandColour == null ? 0.79f : bandColour[1], bb2 = bandColour == null ? 0.96f : bandColour[2];
 		float zenith = (float) smooth(2000, 20000, height), band = (float) smooth(1000, 8000, height);
 		if (zenith <= 0 && band <= 0 && dip <= 0) return;
@@ -44,28 +44,59 @@ final class DhGroundMeshSky {
 		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 		float r = 1000f;
 		// the zenith: 10 degrees up to straight up, darker toward the top
-		if (zenith > 0) ring(bb, pose, r, 10, 90, 9, 0.10f, 0.17f, 0.40f, 0f, 0.8f * zenith);
+		if (zenith > 0 && highSky < 1f) ring(bb, pose, r, 10, 90, 9, 0.10f, 0.17f, 0.40f, 0f, 0.8f * zenith * (1f - highSky));
 		// the band: from a little under the horizon to 8 degrees over it, palest at it. With the curve, the horizon lies under
 		// level and between it and level the vanilla sky's dark lower half showed through the half-clear band (bench 11-24, ⑨:
 		// a wide black band over the curved horizon high up): there it is the band's colour, all of it
-		if (band > 0 || dip > 0) {
+		if ((band > 0 || dip > 0) && highSky < 1f) {
 			double h = -Math.toDegrees(dip);
-			float at = dip > 0 ? 1f : 0.55f * band;
+			float at = (dip > 0 ? 1f : 0.55f * band) * (1f - highSky);
 			ring(bb, pose, r, h - 2, h, 1, br, bg, bb2, 0.0f, at);
 			if (h < 0) ring(bb, pose, r, h, 0, Math.max(1, (int) Math.ceil(-h)), br, bg, bb2, at, at);
 			ring(bb, pose, r, Math.max(h, 0), Math.max(h, 0) + 8, 4, br, bg, bb2, at, 0f);
 		}
+		if (highSky > 0f) highDome(bb, pose, r, height, dip, fog, highSky, sunAngle, dry);
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();
 		RenderSystem.restoreProjectionMatrix();
+	}
+
+	// Continuous angular dome with the actual horizon as a row, same draw.
+	private static void highDome(BufferBuilder bb, Matrix4f pose, float r, double height, double dip, float[] fog, float strength, double sunAngle, float dry) {
+		float day = DhGroundHighAir.dryDay(sunAngle, dry);
+		double sx = -Math.sin(sunAngle), sy = Math.cos(sunAngle);
+		double h = Math.max(-Math.PI/2, Math.min(Math.PI/2, -dip));
+		for (int k=0;k<28;k++) {
+			double e0 = k<4 ? -Math.PI/2+(h+Math.PI/2)*k/4 : h+(Math.PI/2-h)*(k-4)/24;
+			double e1 = k<4 ? -Math.PI/2+(h+Math.PI/2)*(k+1)/4 : h+(Math.PI/2-h)*(k-3)/24;
+			float[] a=DhGroundHighAir.skyRow(height,e0,dip,fog,strength,day), b=DhGroundHighAir.skyRow(height,e1,dip,fog,strength,day);
+			float c0=(float)Math.cos(e0), c1=(float)Math.cos(e1);
+			double s0=Math.sin(e0), s1=Math.sin(e1);
+			for (int az=0;az<AROUND;az++) {
+				highVertex(bb,pose,r,c0,s0,az,a,sx,sy,day,e0+dip);
+				highVertex(bb,pose,r,c1,s1,az,b,sx,sy,day,e1+dip);
+				highVertex(bb,pose,r,c1,s1,az+1,b,sx,sy,day,e1+dip);
+				highVertex(bb,pose,r,c0,s0,az+1,a,sx,sy,day,e0+dip);
+			}
+		}
+	}
+
+	// Preserve the already-rendered solar disc and immediate aureole.
+	// Angular guard exceeds the 7.5-degree azimuth grid spacing.
+	private static void highVertex(BufferBuilder bb, Matrix4f pose, float r, float c, double s, int az, float[] colour,
+			double sunX, double sunY, float day, double above) {
+		double dot = AZ_COS[az]*c*sunX + s*sunY;
+		float alpha = colour[3] * DhGroundHighAir.sunKeep(dot, day, above);
+		vertex(bb,pose,r,c,s,az,colour[0],colour[1],colour[2],alpha);
 	}
 
 	/**
 	 * meshArt (Fable 11-24 b): after the mesh, a band from 3 degrees under the horizon (`dip` under level) to 9 over it (round 3 / 6: brighter than the sky, Fable), the
 	 * haze colour at its foot going clear at its top: no hard line between the ground's end and the sky. Blended, no depth.
 	 */
-	static void hazeBand(Matrix4f pose, Matrix4f projection, double dip, float[] haze, float[] away, float sunX, double radius) {
-		if(DhGroundSkyGpu.haze(pose,projection,dip,haze,away,sunX,radius)) return;
+	static void hazeBand(Matrix4f pose, Matrix4f projection, double dip, float[] haze, float[] away, float sunX, double radius, float strength) {
+		if (strength <= 0f) return;
+		if(DhGroundSkyGpu.haze(pose,projection,dip,haze,away,sunX,radius,strength)) return;
 		// (r14t, bench: drawn without depth it lay over a near hill taller than the camera, a white stripe across it; now at
 		// `radius` (half the reach: nearer ground in front of it, the far ground about the horizon behind it) with the mesh's own projection, tested against its depth: what of ours is nearer
 		// stays in front. Not written to depth)
@@ -84,11 +115,11 @@ final class DhGroundMeshSky {
 		// (sky5r 11-24, AIRC: the sunset's restore (V8) on the sun's side only, as vanilla's glow; away from it the band as it is
 		// without (`away`): 2.5 times vanilla's fog facing east at dusk otherwise)
 		SIDE_X = sunX;
-		ring(bb, pose, r, h - 3, h, 4, haze, away, 0.0f, 1f);
+		ring(bb, pose, r, h - 3, h, 4, haze, away, 0.0f, strength);
 		// (round 6, Fable B: up to 9 degrees, fading on a smooth curve)
 		for (int s = 0; s < 12; s++) {
 			double e0 = h + 9.0 * s / 12, e1 = h + 9.0 * (s + 1) / 12;
-			ring(bb, pose, r, e0, e1, 1, haze, away, 1f - (float) smooth(0, 1, s / 12.0), 1f - (float) smooth(0, 1, (s + 1) / 12.0));
+			ring(bb, pose, r, e0, e1, 1, haze, away, strength * (1f - (float) smooth(0, 1, s / 12.0)), strength * (1f - (float) smooth(0, 1, (s + 1) / 12.0)));
 		}
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();

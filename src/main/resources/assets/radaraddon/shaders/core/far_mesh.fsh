@@ -45,6 +45,9 @@ uniform vec2 FarHaze;
 // (r10, Fable: haze thick low down: density exp(-y / H) over the sea, FarHazeH = (camera's height over the sea, H); FarHaze.x
 // the length at the sea; T the analytic integral along the ray)
 uniform vec2 FarHazeH;
+uniform float FarHighAir;
+uniform float FarCurve;
+uniform float FarCurveFrom;
 uniform vec3 FarHazeColor;
 // (water look 11-24: the vanilla sky's own colour this frame, up high; 0: not set, the haze stands in)
 uniform vec3 FarSkyTop;
@@ -200,6 +203,8 @@ void main() {
             lit = mix(lit, sky, fresnel) + SunColour * pow(max(dot(n, normalize(SunDir + v)), 0.0), 400.0) * 0.35;
         }
         float fa = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
+        // Compositor owns the altitude-aware slant haze; retain only the edge fade.
+        if (FarHighAir > 0.0) fa = mix(fa, smoothstep(0.88, 1.0, vertexDistance / max(FarFog.y, 1.0)), FarHighAir);
         // FarMode=1 is the private after-pack FBO, not a transparent surface.
         // Alpha is coverage plus material: 0 empty, 0.75 water face, 1 ground.
         // The final compositor still emits opaque alpha. Other paths stay unchanged.
@@ -234,6 +239,25 @@ void main() {
         float hp = max(hc + dy, -50.0);
         float k = abs(hp - hc) < 1.0 ? exp(-hc / H) : H * (exp(-hc / H) - exp(-hp / H)) / (hp - hc);
         float T = exp(-vertexDistance * k / FarHaze.x);
+        float physicalHeight = hc + dy;
+        if (FarHighAir > 0.0) {
+            float horizontal = length(relXZ);
+            float past = max(horizontal - FarCurveFrom, 0.0);
+            physicalHeight += past * past * FarCurve;
+            // An actual land surface is not hundreds of km underground
+            // just because the display geometry was curved downward.
+            float endH = max(physicalHeight, -50.0);
+            float delta = hc - endH;
+            float opticalK = abs(delta) < 1.0 ? exp(-hc / H)
+                : H * (exp(-endH / H) - exp(-hc / H)) / delta;
+            float opticalD = length(vec2(horizontal, delta));
+            float correctedT = exp(-opticalD * opticalK / FarHaze.x);
+            // Match the pack's sea-level slant convention; high islands
+            // retain the corrected exponential model where it is clearer.
+            float slant = max(0.055, hc / max(length(vec2(horizontal, hc)), 1.0));
+            float columnT = exp(-0.20 / slant);
+            T = mix(T, max(correctedT, columnT), FarHighAir);
+        }
         // (water 11-24, user: no line at the real chunks, which show vanilla's water with no air over it a few hundred blocks
         // off: on water the air comes in smoothly, none there, all of it from 1 - T = 0.4 (some 3.5 km low down) on)
         float airW = smoothstep(0.02, 0.4, 1.0 - T);
@@ -316,7 +340,7 @@ void main() {
             } else {
                 // (the cloud overhead along the sun: this point's height over the sea up to the cloud base (FarCloudSun.z), across
                 // by the sun's slope (FarCloudSun.xy); FarCloudSun.w the sun high enough (0 low / night))
-                float hSea = FarHazeH.x + dot(viewPos, normalize(upV));
+                float hSea = mix(hc + dy, physicalHeight, FarHighAir);
                 vec2 under = worldXZ + FarCloudSun.xy * max(FarCloudSun.z - hSea, 0.0);
                 g *= 1.0 - FarCloud.w * FarCloudSun.w * cloudCover(under) * (water ? airW : 1.0);
             }
@@ -332,6 +356,7 @@ void main() {
         float Tb = T < 0.8 ? T * mix(1.0, T / 0.8, bright) : T;
         g = g * Tb + FarHazeColor * (1.0 - Tb);
         float fe = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
+        if (FarHighAir > 0.0) fe = mix(fe, smoothstep(0.88, 1.0, vertexDistance / max(FarFog.y, 1.0)), FarHighAir);
         // (round 2: the edge goes into the fog's own colour, the sky's at the horizon: no step there)
         fragColor = vec4(mix(g, FarFogColor.rgb, fe * fe * (3.0 - 2.0 * fe)), 1.0);
         return;

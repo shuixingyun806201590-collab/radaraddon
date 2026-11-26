@@ -68,6 +68,7 @@ public final class DhGroundMeshAfterPack {
 	private static Object packDhCompat;
 	private static String packWaterWay = "geometric fallback (not sampled)";
 	private static float meshNear, meshFar;
+	private static int uHighAir;
 	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog, uEdgeFar, uEdgeReach;
 	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
 	private static boolean primed;
@@ -536,6 +537,27 @@ public final class DhGroundMeshAfterPack {
 			// (the scene's depth at 96 blocks, by the projection kept with the depth: nearer things are not the border)
 			GL20.glUniform1f(uEdgeFar, (-KEPT_PROJ.m22() + KEPT_PROJ.m32() / 96f) * 0.5f + 0.5f);
 			GL20.glUniform1f(uEdgeReach, (float) DhGroundConfig.meshShaderEdgeBlur());
+			boolean overworld = lv != null && lv.dimension() == net.minecraft.world.level.Level.OVERWORLD;
+			float highHeight = overworld ? (float) (Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().y - lv.getSeaLevel()) : 0f;
+			float highAir = DhGroundHighAir.weight(highHeight);
+			// Pic is only bound to the copied pack image in blend mode.
+			// Do not sample the mesh FBO as if it were sky in cover/horizon.
+			boolean highSkyReady = mode == 2 && sceneFresh && picCopy != 0
+				&& sceneW == main.width && sceneH == main.height
+				&& picW == main.width && picH == main.height
+				&& Float.isFinite(proj.m00()) && Float.isFinite(proj.m11())
+				&& Math.abs(proj.m00()) > 0.00001f && Math.abs(proj.m11()) > 0.00001f
+				&& Double.isFinite(dip);
+			float highSky = overworld && highSkyReady && DhGroundConfig.meshSky() ? DhGroundHighAir.skyWeight(highHeight) : 0f;
+			float daylight = 0f;
+			if (highSky > 0f) {
+				float pt = Minecraft.getInstance().getFrameTime();
+				double sunY = Math.cos(2 * Math.PI * lv.getTimeOfDay(pt));
+				daylight = (float) DhGroundHighAir.smooth(0.12, 0.50, sunY)
+					* (1f - Math.max(lv.getRainLevel(pt), lv.getThunderLevel(pt)));
+			}
+			// Physical altitude must not depend on the optional weather-tone path.
+			GL20.glUniform4f(uHighAir, highAir, highAir > 0f ? highHeight : 0f, highSky, daylight);
 			GL20.glUniform4f(uPackFog, hazeDensity, hazeExp, hazeHeight, mode == 2 ? hazeMost : 0f);
 			GL20.glUniform1f(uRegionalStrength, mode == 2 && fogFresh ? regionalStrength : 0f);
 			GL20.glUniform4f(uTint, (float) DhGroundConfig.meshShaderBrightness() * toneB, (float) DhGroundConfig.meshShaderSaturation() * toneS, (float) DhGroundConfig.meshShaderContrast(), (float) DhGroundConfig.meshShaderWarmth());
@@ -1080,6 +1102,8 @@ public final class DhGroundMeshAfterPack {
 			uniform vec4 DepthPlanes; uniform vec2 MeshPlanes; uniform vec2 ProjScale;
 			uniform int HasDh; uniform int Primed; uniform int Clouds; uniform mat4 Inv; uniform float Dip; uniform vec3 Sky; uniform vec4 Tint; uniform vec4 PackFog; uniform float EdgeFar; uniform float EdgeReach;
 			uniform int EdgePass; uniform int EdgeReady;
+			// x terrain transition, y altitude, z sky transition, w dry daylight.
+			uniform vec4 HighAir;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 			bool inside(vec2 p) { return all(greaterThanEqual(p, vec2(0.0))) && all(lessThanEqual(p, vec2(1.0))); }
 			bool dhAt(vec2 p) { return HasDh == 1 && texture(Dh, p).r < 0.99999; }
@@ -1126,13 +1150,32 @@ public final class DhGroundMeshAfterPack {
 			}
 			// Effective display-space transmittance: preserve V4b's weather-calibrated
 			// optical depth and haze cap. This is NOT BSL's physical scattering LUT.
-			float atmosphereT(float distance) {
+			float atmosphereT(float distance, float elev) {
 			    float fx = clamp(distance, 0.0, 60000.0) / 1024.0 * PackFog.x;
 			    fx = min(fx, (fx - 0.8) * 0.25 + 0.8);
-			    return 1.0 - min(1.0 - exp(-2.0 * pow(max(fx, 0.0), PackFog.y)), PackFog.w);
+			    float oldT = 1.0 - min(1.0 - exp(-2.0 * pow(max(fx, 0.0), PackFog.y)), PackFog.w);
+			    if (HighAir.x <= 0.0) return oldT;
+			    // Geometry is deliberately bent on a small artistic planet.
+			    // Its downward component is not the physical air column.
+			    // Use horizontal distance and sea-relative height instead.
+			    float horizontal = max(0.0, distance * cos(elev));
+			    float h = max(HighAir.y, 1.0);
+			    float slant = max(0.055, h / length(vec2(horizontal, h)));
+			    float columnT = 1.0 - min(1.0 - exp(-0.20 * clamp(PackFog.x, 1.0, 4.0) / slant), PackFog.w);
+			    return mix(oldT, max(oldT, columnT), HighAir.x);
 			}
 			float meshDistance(vec2 p, float elev) {
 			    float z = terrainDepth(p, 1);
+			    if (HighAir.x > 0.0) {
+			        // The legacy 60 km cap is for its old fog formula only. A high
+			        // view can reach much farther, and needs the actual slant length.
+			        if (z > 0.0) return clamp(z * rayLength(p), 0.0, 4000000.0);
+			        // No measured depth: ease away from the legacy fallback.
+			        // Never jump from a 60 km estimate to a 4M estimate at 2500m.
+			        float oldD = elev < -0.0005 ? min(PackFog.z / tan(-elev), 60000.0) : 60000.0;
+			        float estimated = clamp(HighAir.y / max(-sin(elev), 0.0005), 0.0, 4000000.0);
+			        return mix(oldD, estimated, HighAir.x);
+			    }
 			    return z > 0.0 ? min(z * rayLength(p), 60000.0)
 			        : (elev < -0.0005 ? min(PackFog.z / tan(-elev), 60000.0) : 60000.0);
 			}
@@ -1189,7 +1232,7 @@ public final class DhGroundMeshAfterPack {
 			    c = mix(c, pic, cloud);
 			    float hazeFar = meshDistance(p, elev);
 			    // Do not change the cloud detection or the land path.
-			    return mix(c, waterAir(p, pic), (1.0 - cloud) * (1.0 - atmosphereT(hazeFar)));
+			    return mix(c, waterAir(p, pic), (1.0 - cloud) * (1.0 - atmosphereT(hazeFar, elev)));
 			}
 			// Depth guide is deliberately soft: a mismatch can be an actual cliff,
 			// or a prediction error. No claim of true land/water material IDs.
@@ -1357,8 +1400,8 @@ public final class DhGroundMeshAfterPack {
 			// residual in display RGB, because Pic is already tone-mapped by BSL.
 			vec3 transportReference(vec3 b, vec2 pm, vec2 pb, float zm, float zb) {
 			    if (V4Transport == 0 || zm <= 0.0 || zb <= 0.0) return b;
-			    float tm = atmosphereT(zm * rayLength(pm));
-			    float tb = atmosphereT(zb * rayLength(pb));
+			    float tm = atmosphereT(zm * rayLength(pm), elevation(pm));
+			    float tb = atmosphereT(zb * rayLength(pb), elevation(pb));
 			    if (tb < 0.12) return b; // inversion ill-conditioned in dense fog
 			    float ratio = clamp(tm / tb, 0.80, 1.25);
 			    vec3 air = V4Region != 0 && RegionalStrength > 0.0
@@ -1763,8 +1806,8 @@ public final class DhGroundMeshAfterPack {
 			        if (kind != 1 || !meshWater(p)) return texture(Pic, p).rgb * 0.25;
 			        float elev = elevation(p);
 			        if (V4Debug == 5) return clamp(meshTone(p), 0.0, 1.0);
-			        if (V4Debug == 6) return vec3(log(1.0 + meshDistance(p, elev)) / log(60001.0));
-			        if (V4Debug == 7) return vec3(1.0 - atmosphereT(meshDistance(p, elev)));
+			        if (V4Debug == 6) return vec3(min(1.0, log(1.0 + meshDistance(p, elev)) / log(60001.0)));
+			        if (V4Debug == 7) return vec3(1.0 - atmosphereT(meshDistance(p, elev), elev));
 			        if (V4Debug == 8) return waterAir(p, oldAir(p));
 			        return clamp(meshShown(p, elev), 0.0, 1.0);
 			    }
@@ -1809,9 +1852,32 @@ public final class DhGroundMeshAfterPack {
 			    }
 			    oPack = vec4(0.0);
 			    if (V4Debug != 0) { o = vec4(diagnostic(uv), 1.0); return; }
-			    // Sky and near geometry are never written in normal mode.
+			    // Near geometry is protected. Only the opt-in high-air blend path
+			    // may grade positively identified depth-clear daytime sky.
 			    int kind = owner(uv);
-			    if (kind == 0) discard;
+			    if (kind == 0) {
+			        if (Clouds != 2 || HighAir.z <= 0.0 || HighAir.w <= 0.0) discard;
+			        // Nearest depth texels: a filtered far/sky edge must not
+			        // become permission to repaint actual terrain.
+			        ivec2 ss = textureSize(Scene, 0);
+			        ivec2 at = clamp(ivec2(uv * vec2(ss)), ivec2(0), ss - ivec2(1));
+			        if (!(texelFetch(Scene, at, 0).r >= 0.999999) || dhAt(uv)) discard;
+			        if (HasSceneOpaque != 0 && texture(SceneOpaque, uv).r < 0.99999) discard;
+			        vec3 pic = texture(Pic, uv).rgb;
+			        float elev = elevation(uv);
+			        float day = smoothstep(0.18, 0.60, lum(Sky));
+			        float blue = smoothstep(0.035, 0.17, pic.b - pic.r);
+			        // Keep bright cloud cores and the solar disc out of the
+			        // grade. This is still a heuristic, not a pack material ID.
+			        blue *= 1.0 - smoothstep(0.80, 0.98, min(pic.r, min(pic.g, pic.b)));
+			        float rise = smoothstep(0.025, 0.52, elev + Dip);
+			        float w = HighAir.z * HighAir.w * day * blue * rise;
+			        if (w <= 0.001) discard;
+			        float thin = smoothstep(4000.0, 35000.0, HighAir.y);
+			        vec3 grade = mix(vec3(0.73, 0.82, 0.92), vec3(0.08, 0.13, 0.28), thin);
+			        o = vec4(pic * mix(vec3(1.0), grade, w), 1.0);
+			        return;
+			    }
 			    if (kind == 2) {
 			        if (V4Hybrid == 0 || Clouds != 2 || EdgeReady == 0) discard;
 			        // The alpha difference encodes the narrow reverse band. Outside
@@ -1853,7 +1919,8 @@ public final class DhGroundMeshAfterPack {
 			GL20.glDeleteShader(fs);
 			if (GL20.glGetProgrami(p, GL20.GL_LINK_STATUS) == 0) throw new IllegalStateException("link: " + GL20.glGetProgramInfoLog(p));
 			uMesh = GL20.glGetUniformLocation(p, "Mesh");
-			uFogSky = GL20.glGetUniformLocation(p, "FogSky");
+			uHighAir = GL20.glGetUniformLocation(p, "HighAir");
+		uFogSky = GL20.glGetUniformLocation(p, "FogSky");
 			uScene = GL20.glGetUniformLocation(p, "Scene");
 			uDh = GL20.glGetUniformLocation(p, "Dh");
 			uPic = GL20.glGetUniformLocation(p, "Pic");

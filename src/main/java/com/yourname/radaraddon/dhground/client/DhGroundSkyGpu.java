@@ -48,14 +48,14 @@ final class DhGroundSkyGpu {
         draw(sh,pose,SKY_PROJ,false);
         return true;
     }
-    static boolean haze(Matrix4f pose,Matrix4f proj,double dip,float[] sun,float[] away,float sunX,double radius) {
+    static boolean haze(Matrix4f pose,Matrix4f proj,double dip,float[] sun,float[] away,float sunX,double radius,float strength) {
         ShaderInstance sh=DhGroundMeshShader.skyCached();
         if(!ENABLED || sh==null || !Double.isFinite(dip) || !Double.isFinite(radius)) return false;
         double h=-Math.toDegrees(dip); float r=(float)radius;
         for(int i=0;i<=16;i++) {
             double e=i<=4?h-3+3.0*i/4:h+9.0*(i-4)/12;
             float a=i<=4?i/4f:1f-(float)DhGroundMeshSky.smooth(0,1,(i-4)/12.0);
-            row(i,e,r,1,1,1,a);
+            row(i,e,r,1,1,1,a*strength);
         }
         for(int k=0;k<=AROUND;k++) {
             float w=DhGroundMeshSky.sunSide(2*Math.PI*k/AROUND,sunX);
