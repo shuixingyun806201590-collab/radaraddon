@@ -416,3 +416,10 @@
 - 核对版本发行分支与整合线：发行仍3f16d7d06，整合更新017295eca89ef652faab98147a3b394f16925fd6，验证包含ede80c595。新增高空V2兼容保护等，HDR/宏观LOD默认关。精确提交创建 package/0.1.6.9-017295eca-20261127，生产源码无修改、dirty=false，版本0.1.6.9。
 - 完整离线 reobfJar 与 sealCores 通过，2m50s；日志 D:/5-package-20261127-017295eca-build.log。包内版本/提交、CRC、三核封存和安装哈希通过。产物 build/release-candidates/0.1.6.9-017295eca/early-warning-0.1.6.9.jar，96710141字节，SHA256 B98C1810B3CBDDB09E3175C0A74DC7977EA8B09465B59FFDDC68B75DD799AF2A。
 - 01:34:11+08:00旧096B92FD包完整备份至 D:/5-package-20261021/build/deployment-backups/ha猴/20261127-013410/early-warning-0.1.6.9.jar 并核hash后直接覆盖海猴；mods一份本模组。配置/存档/训练和其他会话工作未动，未终止游戏。太阳/日出日落/BSL与真显卡性能仍运行待验，专服未同步，双端同包重启。
+
+
+## 11-27 最新17f4b1af3，0.1.6.9
+
+- 同时核对发行分支与整合线：发行仍3f16d7d06，整合更新17f4b1af3b48cceeb048a0f8118164b9a0333809，验证包含017295eca。新增默认HDR兼容探测/宏观LOD/采样保护。精确提交创建 package/0.1.6.9-17f4b1af3-20261127，生产源码无修改、dirty=false，版本0.1.6.9。
+- 完整离线 reobfJar 与 sealCores 通过，2m39s；日志 D:/5-package-20261127-17f4b1af3-build.log。包内版本/提交、CRC、三核封存及安装哈希通过。产物 build/release-candidates/0.1.6.9-17f4b1af3/early-warning-0.1.6.9.jar，96717325字节，SHA256 E8B092F43A6EE5D2FC91558DF14EFBEAEFFF93FCBD6351F347FAA9C8F50A9CA7。
+- 02:17:18+08:00旧B98C1810包完整备份至 D:/5-package-20261021/build/deployment-backups/ha猴/20261127-021718/early-warning-0.1.6.9.jar 并核hash后直接覆盖海猴，mods一份本模组。未改配置/存档/训练/其他会话工作，未终止游戏。HDR探测/宏观LOD及BSL和太阳的真显卡实测仍待验，专服未同步，各端同jar重启。
