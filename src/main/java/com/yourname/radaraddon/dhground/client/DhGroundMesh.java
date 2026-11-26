@@ -724,6 +724,7 @@ public final class DhGroundMesh {
 			sh.safeGetUniform("FarFogColor").set(fog[0], fog[1], fog[2], 1f);
 			float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
 			sh.safeGetUniform("FarFog").set(view, view * 4);
+			sh.safeGetUniform("FarHighAir").set(0f);
 			sh.safeGetUniform("FarCurve").set(0f);
 			sh.safeGetUniform("FarCurveFrom").set(0f);
 			sh.safeGetUniform("FarMode").set(0f);
@@ -773,6 +774,10 @@ public final class DhGroundMesh {
 		// (round 6, Fable A: thicker, sooner: 9.5 km low, the same ratio up as before, 18 km at 8000)
 		// (the far clouds still take a length by the height; the ground's haze is by height in the shader, r10)
 		float hazeL = (float) (9500 + (18000 - 9500) * Math.max(0, Math.min(1, (hazeH - 2000) / 6000)));
+		float highAir = level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? DhGroundHighAir.weight(hazeH) : 0f;
+		float highSky = level.dimension() == net.minecraft.world.level.Level.OVERWORLD && DhGroundConfig.meshSky() ? DhGroundHighAir.skyWeight(hazeH) : 0f;
+		shader.safeGetUniform("FarHighAir").set(highAir);
+		hazeL += (Math.max(hazeL, 45000f + 2f * (float) hazeH) - hazeL) * highAir;
 		// (user 11-24, rain at 706: the horizon white under a grey sky. The haze's whiteness, its blue and the band's whiteness
 		// go with the weather: in full rain or thunder none, the haze and the band the vanilla fog's own colour, never brighter
 		// than the sky's bottom)
@@ -868,8 +873,8 @@ public final class DhGroundMesh {
 		if (afterPack) DhGroundMeshAfterPack.light(shader, camView, camProj, dipNow, level, e.getPartialTick(), fog);
 		if (!afterPack && cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk()) drawDisk(e, cam, shader, level);
 		// (⑨: the zenith and the band of air, over the vanilla sky and the disk's edge, under the ground of ours)
-		if (art && DhGroundConfig.meshArtSky() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) DhGroundMeshSky.tint(e.getPoseStack().last().pose(), e.getProjectionMatrix(), dipNow, fog, dry);
-		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, dipNow, art ? HAZE : null);
+		if (art && DhGroundConfig.meshArtSky() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) DhGroundMeshSky.tint(e.getPoseStack().last().pose(), e.getProjectionMatrix(), dipNow, fog, dry * (1f - highSky));
+		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, dipNow, art ? HAZE : null, fog, highSky);
 		float far = (float) (reach * 1.5), near = 16f;
 		Matrix4f proj = new Matrix4f(camProj);
 		proj.m22((far + near) / (near - far));
@@ -920,7 +925,7 @@ public final class DhGroundMesh {
 		RenderSystem.setShaderTexture(2, wasTex2);
 		// (meshArt: the horizon no hard line: a band from 1 degree under it (the haze) to 1.5 over it (the sky), over the mesh's
 		// far edge; Fable 11-24 b, ⑨'s band of air taken into it)
-		if (art) DhGroundMeshSky.hazeBand(camView, proj, dipNow, BAND, BAND_BASE, sunSideX, reach * 0.5);
+		if (art) DhGroundMeshSky.hazeBand(camView, proj, dipNow, BAND, BAND_BASE, sunSideX, reach * 0.5, 1f - highSky);
 		// (⑩: the far cloud layer, after the mesh, against its depth)
 		if (art && DhGroundConfig.meshClouds()) DhGroundMeshClouds.draw(camView, proj, cam.x, cam.y, cam.z, DhGroundConfig.meshCloudY(), bend / (2 * planet), reach, fog, HAZE, hazeL, (level.getGameTime() + e.getPartialTick()) / 20.0, level.getRainLevel(e.getPartialTick()));
 		if (afterPack) {
@@ -1128,7 +1133,7 @@ public final class DhGroundMesh {
 			if (water && compArt) {
 				// (the band over the mesh's far edge and the far clouds: our depth has the scene's in it now, so a nearer hill of
 				// vanilla's or DH's stands in front of them as one of ours does)
-				DhGroundMeshSky.hazeBand(COMP_VIEW, COMP_PROJ, compDip, BAND, BAND_BASE, sunSideX, compReach * 0.5);
+				DhGroundMeshSky.hazeBand(COMP_VIEW, COMP_PROJ, compDip, BAND, BAND_BASE, sunSideX, compReach * 0.5, DhGroundConfig.meshSky() && mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? 1f - DhGroundHighAir.skyWeight(compCam.y - mc.level.getSeaLevel()) : 1f);
 				if (DhGroundConfig.meshClouds()) DhGroundMeshClouds.draw(COMP_VIEW, COMP_PROJ, compCam.x, compCam.y, compCam.z, DhGroundConfig.meshCloudY(), compCurve, compReach, COMP_FOG, HAZE, compHazeL, compTime, compRain);
 			}
 			if (water) DhGroundComposite.ownerOverlay();
