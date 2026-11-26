@@ -395,3 +395,10 @@
 - 同时核对发行分支与整合线：发行仍3f16d7d06，整合更新dfbf7d648f315b9bf43b43aaec9ca3b05506e960，验证包含上轮12ffd3798；新增高空解析天空、云海细化、恢复节奏/积压扫描限额等更新。精确提交创建 package/0.1.6.9-dfbf7d648-20261126，源码无修改、dirty=false，版本0.1.6.9。
 - 完整离线 reobfJar 与 sealCores 通过，2m33s，日志 D:/5-package-20261126-dfbf7d648-build.log。包内版本/提交、CRC、三核封存和安装哈希通过。产物 build/release-candidates/0.1.6.9-dfbf7d648/early-warning-0.1.6.9.jar，96662134字节，SHA256 AAEF1E2E954D0EA27020DAAF67E3D13AEC81C7E79BCDA62D4E88F9D554D202C3。
 - 09:45:44+08:00旧DABA5D11包已完整备份至 D:/5-package-20261021/build/deployment-backups/ha猴/20261126-094543/early-warning-0.1.6.9.jar 并核hash，再直接覆盖海猴（延续C盘低空间处置，不使用C盘暂存）。未改配置、存档、训练或其他会话工作，未终止/启动游戏，专服未同步。仅构建与产物校验，真显卡画面/性能等运行待验，双端同包重启。
+
+
+## 11-26 最新04e8b1f82，高空V2，0.1.6.9
+
+- 同时核对版本发行分支和整合线：发行仍3f16d7d06，整合更新04e8b1f820324ab33957af7fed891f9b28fac1e1，已验证包含上轮dfbf7d648。新增高空V2天空/行星背景/云层及GL/资源包稳健性。精确提交创建 package/0.1.6.9-04e8b1f82-20261126，生产源码无修改、dirty=false，版本0.1.6.9。
+- 完整离线 reobfJar 与 sealCores 通过，4m41s，日志 D:/5-package-20261126-04e8b1f82-build.log。包内版本/提交、CRC、三核封存及安装哈希通过。产物 build/release-candidates/0.1.6.9-04e8b1f82/early-warning-0.1.6.9.jar，96672382字节，SHA256 F9A44B0C2CC1CCC2D0D812419ADE6B7799DB385C90AFAE064E2D3D083265EBF3。
+- 13:25:36+08:00旧AAEF1E2E包已完整备份至 D:/5-package-20261021/build/deployment-backups/ha猴/20261126-132536/early-warning-0.1.6.9.jar 并核hash，再直接覆盖海猴（沿用D盘备份，避免C盘暂存）。配置/存档/训练与其他会话工作未动，未终止游戏。高空V2视觉/真显卡性能等运行待验，专服未同步，各端同jar重启。
