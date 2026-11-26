@@ -283,7 +283,7 @@ public final class DhGroundMesh {
 		// (FM2-1b: true columns laid into the tiles; DhGroundMeshTruth)
 		if (DhGroundConfig.meshTruthHeights() && on()) DhGroundMeshTruth.tick(level.dimension().location().hashCode(), top);
 		// (L1: Distant Horizons' stored columns past the loaded chunks, offered to the same; DhGroundL1Feed)
-		if (DhGroundConfig.meshTruthHeights() && DhGroundConfig.meshDhData() && on()) DhGroundL1Feed.tick(level.dimension().location().toString(), level.dimension().location().hashCode(), cam.x, cam.z, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16, LAND_PACER && (System.nanoTime() < landingUntil || System.nanoTime() < recoveryUntil || DhGroundFrameClock.lastWhole() > 80_000_000L), level.dimension() == net.minecraft.world.level.Level.OVERWORLD && cam.y-level.getSeaLevel()>8000 && !shaderPack());
+		if (DhGroundConfig.meshTruthHeights() && DhGroundConfig.meshDhData() && on()) DhGroundL1Feed.tick(level.dimension().location().toString(), level.dimension().location().hashCode(), cam.x, cam.z, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16, LAND_PACER && (System.nanoTime() < landingUntil || System.nanoTime() < recoveryUntil || DhGroundFrameClock.lastWhole() > 80_000_000L), level.dimension() == net.minecraft.world.level.Level.OVERWORLD && cam.y-level.getSeaLevel()>8000 && !shaderPack(), LAND_PACER && DhGroundUploadPacer.limitedDh(DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian()));
 		else DhGroundL1Feed.suspend();
 	}
 
@@ -354,6 +354,7 @@ public final class DhGroundMesh {
 	private static long[] order = new long[0];
 	/** The camera's way (blocks a second), from its place at each ring update; how far on the asks look (s). */
 	private static double wayX, wayZ;
+	private static final boolean NO_OUTER_CLOUDS=Boolean.getBoolean("radar.farmesh.opt.noOuterClouds");
 	private static final boolean LAND_PACER=!Boolean.getBoolean("radar.farmesh.opt.noLandingPacer");
 	private static long landingUntil, recoveryUntil, pressuredFrames;
 	private static int uploadLane;
@@ -875,7 +876,7 @@ public final class DhGroundMesh {
 		double airSunAngle = 2*Math.PI*level.getTimeOfDay(e.getPartialTick());
 		shader.safeGetUniform("FarAirSun").set((float)-Math.sin(airSunAngle),(float)Math.cos(airSunAngle),0f);
 		float outerCloudReach = art && DhGroundConfig.meshClouds() && skyMatch > 0f && bend > 0 ? (float)reach : 0f;
-		if (Boolean.getBoolean("radar.farmesh.opt.noOuterClouds")) outerCloudReach = 0f;
+		if (NO_OUTER_CLOUDS) outerCloudReach = 0f;
 		Vec3 cloudLight = level.getCloudColor(e.getPartialTick());
 		float aboveCloud = (float)Math.max(0,cam.y-DhGroundConfig.meshCloudY());
 		DhGroundMeshSky.outerClouds(shader,CLOUD_X,CLOUD_Z,aboveCloud,outerCloudReach,cloudLight);
