@@ -165,20 +165,37 @@ vec3 atmosphereColour(float h, float dip, float elev, vec3 fog, vec3 ray, vec3 s
     vec3 rim = mix(fog,min(vec3(1.0),fog*vec3(0.76,0.94,1.08)),0.7);
     float joinWidth = mix(0.035,0.007,smoothstep(8000.0,50000.0,h));
     vec3 noon = mix(fog,mix(top,rim,scatter),smoothstep(-joinWidth,0.0,elev+dip));
-    // Directional twilight, not a global orange fog. Rayleigh-like cool
-    // background plus a warm forward scattering lobe at the curved limb.
+    // Layered twilight, a bounded display-space approximation rather than a LUT.
+    // Tilt the local solar elevation toward the viewed limb, with less
+    // displacement overhead. The antisolar limb enters shadow earlier.
     float sunAlt = asin(clamp(sun.y,-1.0,1.0));
-    float lit = smoothstep(-0.25,0.10,sunAlt+dip*0.55);
-    float dusk = lit*(1.0-smoothstep(0.03,0.43,sunAlt));
-    float azimuth = 0.5+0.5*clamp(dot(ray,sun),-1.0,1.0);
-    float forward = pow(azimuth,5.0);
-    float limb = exp(-max(elev+dip,0.0)/0.075);
+    float mu = clamp(dot(ray,sun),-1.0,1.0);
+    float hz = length(ray.xz)*length(sun.xz);
+    float azimuth = clamp(dot(ray.xz,sun.xz)/max(hz,0.0001),-1.0,1.0);
+    float above = max(elev+dip,0.0);
+    float limb = exp(-above/0.075);
+    float localSun = sunAlt+dip*azimuth*limb;
+    float nightGate = smoothstep(-0.50,-0.35,sunAlt);
+    float lit = smoothstep(-0.25,0.10,localSun)*nightGate;
+    float dusk = 1.0-smoothstep(0.03,0.43,sunAlt);
+    // Broad Rayleigh-like lobe, narrower aerosol forward lobe, and weak
+    // antisolar rose band (an artistic absorption-inspired tint).
+    float rayleigh = 0.75*(1.0+mu*mu);
+    float forward = pow(0.5+0.5*mu,5.0);
+    float aerosol = exp(-above/0.038);
+    float aerosolLit = smoothstep(-0.12,0.04,localSun)*nightGate;
+    float upperLit = smoothstep(-0.30,-0.04,localSun+0.06)*nightGate;
+    float roseHeight = (above-0.055)/0.05;
+    float rose = exp(-roseHeight*roseHeight);
+    float anti = 0.5-0.5*azimuth;
+    float twilightWindow = smoothstep(-0.28,-0.12,sunAlt)*(1.0-smoothstep(-0.04,0.14,sunAlt));
     vec3 dark = vec3(0.004,0.007,0.016)+vec3(0.025,0.051,0.12)*lit;
-    vec3 cool = vec3(0.12,0.24,0.43)*lit*scatter;
-    vec3 warm = vec3(0.89,0.32,0.095)*dusk*limb*(0.12+0.88*forward);
-    vec3 twilightColour = dark+cool+warm;
+    vec3 cool = vec3(0.12,0.24,0.43)*upperLit*scatter*rayleigh;
+    vec3 warm = vec3(0.81,0.30,0.085)*aerosolLit*dusk*aerosol*(0.08+0.92*forward);
+    vec3 roseLight = vec3(0.18,0.075,0.14)*rose*anti*twilightWindow*upperLit*scatter;
+    vec3 twilightColour = clamp(dark+cool+warm+roseLight,0.0,1.0);
     vec3 under = mix(vec3(0.009,0.013,0.027),vec3(0.19,0.23,0.30),lit)
-        + vec3(0.19,0.065,0.02)*dusk*forward;
+        + vec3(0.19,0.065,0.02)*aerosolLit*dusk*forward;
     twilightColour = mix(under,twilightColour,smoothstep(-joinWidth,0.0,elev+dip));
     vec3 c = mix(twilightColour,noon,day);
     // Rain desaturates rather than exposing the original flat sky boundary.
@@ -232,13 +249,12 @@ float outerCloudHit(vec3 ray, float h, float curve, float start) {
 }
 vec3 outerCloudColour(vec3 base, vec3 fog, vec3 ray, float curve, float start, vec4 params, vec3 light) {
     // params: world-space drift XZ, camera above cloud, existing cloud reach.
-    if (params.w <= 0.0 || params.z <= 8000.0) return base;
+    if (params.w <= 0.0 || params.z <= 8000.0 || curve <= 0.0) return base;
     float distance = outerCloudHit(ray, params.z, curve, start);
-    // Crossfade behind the regular ring. Never paint clouds on the sky
-    // above the cloud tangent or beyond the 800 km visual cap.
-    if (distance < 0.88*params.w || distance >= 800000.0) return base;
+    // Analytic coverage only; no new geometry or chunk requests.
     float tangent = sqrt(start*start + params.z/curve);
-    float cap = min(tangent, 800000.0);
+    float cap = min(tangent, 1000000.0);
+    if (distance < 0.88*params.w || distance >= cap) return base;
     if (cap <= params.w) return base;
     float w = smoothstep(0.88, 1.12, distance/params.w)
         * (1.0-smoothstep(0.78,0.99,distance/max(cap,1.0)))

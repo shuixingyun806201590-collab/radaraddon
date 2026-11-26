@@ -197,6 +197,33 @@ class HighAirV2(unittest.TestCase):
                     self.assertTrue(0<=value<=1)
                     if centre+y<=-0.001: self.assertEqual(value,0)
 
+    def test_layered_twilight_and_cloud_cap(self):
+        def sm(a,b,x):
+            t=max(0,min(1,(x-a)/(b-a)))
+            return t*t*(3-2*t)
+        for h in (8000,20000,35000,50000,80000):
+            _,dip=tangent(h,5000000,0)
+            for altitude in (-0.5,-0.28,-0.12,-0.05,0,0.1,0.4):
+                for above in (0,0.01,0.055,0.1,0.5,1.5):
+                    limb=math.exp(-above/0.075)
+                    gate=sm(-0.50,-0.35,altitude)
+                    def illumination(az):
+                        local=altitude+dip*az*limb
+                        return tuple(gate*v for v in (sm(-0.25,0.10,local),sm(-0.12,0.04,local),sm(-0.30,-0.04,local+0.06)))
+                    sunward,opposite=illumination(1),illumination(-1)
+                    for a,b in zip(sunward,opposite):
+                        self.assertTrue(0<=b<=a<=1)
+                    if altitude==-0.5:
+                        self.assertEqual(sunward,(0,0,0))
+            for start in (0,10000,64000):
+                cap=min(math.sqrt(start*start+2*h*5000000),1000000)
+                self.assertLessEqual(cap,1000000)
+                for i in range(101):
+                    distance=cap*i/100
+                    w=sm(0.88,1.12,distance/64000)*(1-sm(0.78,0.99,distance/cap))*sm(8000,18000,h)
+                    self.assertTrue(0<=w<=1)
+                    if i>=99: self.assertAlmostEqual(w,0)
+
     def test_solar_basis_and_pack_mask(self):
         def dot(a,b): return sum(x*y for x,y in zip(a,b))
         def cross(a,b):
@@ -272,6 +299,10 @@ class HighAirV2(unittest.TestCase):
         self.assertEqual(body(mesh, "outerSurfaceColour"), body(sky, "outerSurfaceColour"))
         self.assertEqual(body(mesh, "outerCloudHit"), body(sky, "outerCloudHit"))
         self.assertEqual(body(mesh, "outerCloudColour"), body(sky, "outerCloudColour"))
+        self.assertIn("min(tangent, 1000000.0)", sky)
+        self.assertIn("float localSun = sunAlt+dip*azimuth*limb;", sky)
+        self.assertIn("nightGate", sky)
+        self.assertIn("roseLight", sky)
         self.assertEqual(body(mesh, "cloudCover"), body(sky, "cloudCover"))
         self.assertIn("DhGroundHighAir.meshFarPlane", java)
         self.assertIn("DhGroundMeshAfterPack.meshProjection(near,far,(float)reach)", java)
