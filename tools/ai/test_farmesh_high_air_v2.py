@@ -284,7 +284,7 @@ class HighAirV2(unittest.TestCase):
         for known in (False,True):
             for d in (-1,0,0.99,0.995,1):
                 for above in (-0.1,-0.045,-0.018,0,0.008,0.2):
-                    side=sm(-0.018,0.008,above)
+                    side=sm(-0.006,0.0,above)
                     below=1-sm(-0.045,0.015,above)
                     keep=sm(0.9902681,0.9986295,d)*side if known else 0
                     for high in (0,0.5,1):
@@ -456,7 +456,7 @@ class HighAirV2(unittest.TestCase):
         self.assertIn('glGetUniformLocation(p, "Weights[0]")', pack)
         self.assertIn("smoothstep(0.0,1.5,k)", pack)
         self.assertIn("max(lum(pic),0.92*peak)", pack)
-        self.assertIn("smoothstep(-0.018,0.008,above)", pack)
+        self.assertIn("smoothstep(-0.006,0.0,above)", pack)
         self.assertIn("cloud *= 1.0-HighAir.x*packSolarKeep", pack)
         self.assertIn("if (HighAir.x < 1.0) air = waterAir(p, pic);", pack)
         self.assertIn("GL20.glUniform1i(uPackSkyGrade, PACK_SKY_GRADE ? 1 : 0);", pack)
@@ -471,7 +471,7 @@ class HighAirV2(unittest.TestCase):
         self.assertEqual(mesh.count("waterHalfSpec(n,SunDir,v)"),2)
         def normalized_pack_body(name):
             return body(re.sub(r"(?m)^\t{3}", "", pack), name)
-        for name in ("airColumn", "atmosphereColour", "atmosphereOpacity", "outerSurfaceWeight", "outerSurfaceColour"):
+        for name in ("airColumn", "atmosphereColour", "atmosphereOpacity", "outerSurfaceWeight", "outerSurfaceColour", "outerCloudHit", "planetHash", "planetNoise", "planetSurface"):
             self.assertEqual(body(sky,name),normalized_pack_body(name))
         self.assertIn("packAirTarget(p,elev)", pack)
         self.assertIn("g = g * Tb + hazeTarget", mesh)

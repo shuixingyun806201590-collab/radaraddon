@@ -2239,7 +2239,9 @@ public final class DhGroundMeshAfterPack {
 			    float above = elev+Dip;
 			    // Protect the actual bright picture, not a 30-degree hole around
 			    // a guessed orbit. A small known-orbit shoulder protects dim discs.
-			    float skySide=smoothstep(-0.018,0.008,above);
+			    // A visible disc at the limb must retain full protection; only the
+			    // sub-limb edge gets a narrow transition into planet ownership.
+			    float skySide=smoothstep(-0.006,0.0,above);
 			    float keep=PackSunKnown==1 ? smoothstep(0.9902681,0.9986295,d)*skySide : 0.0;
 			    float peak=max(pic.r,max(pic.g,pic.b));
 			    float highlights=smoothstep(0.40,0.88,max(lum(pic),0.92*peak))*skySide;
