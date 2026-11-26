@@ -1948,7 +1948,11 @@ public final class DhGroundMesh {
 					String r=DhGroundFrameTrace.startManual();
 					c.getSource().sendSuccess(()->Component.literal(r),false);
 					return 1;
-				}))
+				}).then(Commands.literal("stacks").executes(c -> {
+					String r=DhGroundFrameTrace.startManual(true);
+					c.getSource().sendSuccess(()->Component.literal(r),false);
+					return 1;
+				})))
 				.then(Commands.literal("stop").executes(c -> {
 					String r=DhGroundFrameTrace.stopManual();
 					c.getSource().sendSuccess(()->Component.literal(r),false);

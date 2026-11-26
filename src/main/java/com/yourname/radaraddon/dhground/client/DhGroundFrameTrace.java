@@ -29,12 +29,15 @@ final class DhGroundFrameTrace {
 	private static long[] rows;
 	private static int n;
 	private static boolean on, manual;
+	private static DhGroundStallSampler sampler;
 	static boolean manual() { return manual; }
-	static String startManual() {
+	static String startManual() { return startManual(false); }
+	static String startManual(boolean stacks) {
 		if(on || DhGroundSelfCheck.running()) return "[DhGround] a frame trace is already running";
 		if(Minecraft.getInstance().level==null) return "[DhGround] enter a world before tracing";
 		start(); manual=true;
-		return "[DhGround] frame trace started; fly normally, then /radar_farmesh trace stop";
+		if(stacks) { sampler=new DhGroundStallSampler(Thread.currentThread(),t0); sampler.start(); }
+		return "[DhGround] frame trace started"+(stacks?" with opt-in slow-frame stacks":"")+"; fly normally, then /radar_farmesh trace stop";
 	}
 	static String stopManual() {
 		if(!manual) return "[DhGround] no manual trace running";
@@ -42,10 +45,11 @@ final class DhGroundFrameTrace {
 		String name="farmesh-flight-"+System.currentTimeMillis();
 		try {
 			var dir=Minecraft.getInstance().gameDirectory.toPath();
-			java.nio.file.Files.writeString(dir.resolve(name+".txt"),report());
+			java.nio.file.Files.writeString(dir.resolve(name+".txt"),report()+(sampler==null?"":sampler.report()));
 			java.nio.file.Files.writeString(dir.resolve(name+"-frames.csv"),csv());
 			return "[DhGround] saved "+name+".txt and "+name+"-frames.csv ("+frames()+" frames)";
 		} catch(java.io.IOException e) { return "[DhGround] trace save failed: "+e.getClass().getSimpleName(); }
+		finally { sampler=null; }
 	}
 	private static long t0, frameStart, gcN, gcMs;
 	private static final long[] STAMP = new long[STAGES];
@@ -66,6 +70,7 @@ final class DhGroundFrameTrace {
 
 	static void stop() {
 		on = false;
+		if(sampler!=null) sampler.stop();
 		DhGroundFrameTail.stop();
 	}
 
@@ -104,6 +109,7 @@ final class DhGroundFrameTrace {
 		}
 		frameStart = t;
 		DhGroundFrameTail.boundary(t);
+		if(sampler!=null) sampler.boundary(t);
 		java.util.Arrays.fill(STAMP, -1);
 	}
 
