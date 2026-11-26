@@ -92,21 +92,43 @@ class HighAirV2(unittest.TestCase):
     def test_planet_default(self):
         config = text(CLIENT.parent / "DhGroundConfig.java")
         client = text(CLIENT / "DhGroundClient.java")
-        self.assertIn("DEFAULT_PLANET_KM = 3000", config)
+        self.assertIn("DEFAULT_PLANET_KM = 5000", config)
         self.assertIn('defineInRange("meshPlanetKm", DEFAULT_PLANET_KM, 50, 20000)', config)
         self.assertIn("return of(MESH_PLANET_KM, DEFAULT_PLANET_KM);", config)
-        self.assertIn("if (MESH_PLANET_KM.get() == 300)", config)
-        self.assertIn("if (MESH_PLANET_3000_MIGRATED.get()) return true;", config)
+        self.assertIn("if (radius == 3000 || (radius == 300 && !legacyMigrated))", config)
+        self.assertIn("if (MESH_PLANET_5000_MIGRATED.get()) return true;", config)
+        self.assertIn("MESH_PLANET_5000_MIGRATED.set(true);", config)
+        self.assertIn('define("meshPlanet5000Migrated", false)', config)
         self.assertIn("planetRadiusChecked = DhGroundConfig.migratePlanetRadius()", client)
-        self.assertAlmostEqual(math.sqrt(2*3000*50), 547.7225575)
-        self.assertAlmostEqual(100**2/(2*3000), 1.6666666667)
+        self.assertAlmostEqual(math.sqrt(2*5000*50), 707.1067812)
+        self.assertAlmostEqual(100**2/(2*5000), 1.0)
+        for h in (8000,20000,35000,50000,80000):
+            for start in (0,10000,64000):
+                t0,d0=tangent(h,3000000,start)
+                t1,d1=tangent(h,5000000,start)
+                self.assertGreater(t1,t0)
+                self.assertLess(d1,d0)
+                self.assertAlmostEqual(t1*t1/(start*start+2*h*5000000),1)
+
+    def test_radius_migration_policy(self):
+        def migrate(radius,old,new):
+            if new: return radius,old,new
+            if radius==3000 or (radius==300 and not old): radius=5000
+            return radius,True,True
+        for radius in (50,300,1500,3000,5000,6371,20000):
+            for old in (False,True):
+                for new in (False,True):
+                    actual=migrate(radius,old,new)
+                    expected=5000 if not new and (radius==3000 or (radius==300 and not old)) else radius
+                    self.assertEqual(actual[0],expected)
+                    self.assertEqual(migrate(*actual),actual)
 
     def test_planet_outer_surface(self):
         def smooth(a,b,x):
             t = max(0,min(1,(x-a)/(b-a)))
             return t*t*(3-2*t)
         for h in (8000,12000,20000,35000,50000,80000):
-            for r in (300000,1500000,3000000,6371000):
+            for r in (300000,1500000,3000000,5000000,6371000):
                 for start in (0,10000,64000):
                     _,dip = tangent(h,r,start)
                     prev = 0
@@ -137,7 +159,7 @@ class HighAirV2(unittest.TestCase):
 
     def test_outer_cloud_hit(self):
         for h in (8000,20000,50000,80000):
-            for r in (300000,3000000,6371000):
+            for r in (300000,3000000,5000000,6371000):
                 for start in (0,10000,64000):
                     for degree in range(1,91):
                         slope=math.tan(math.radians(degree))
@@ -156,7 +178,7 @@ class HighAirV2(unittest.TestCase):
             z=max(0,min(1,(x-a)/(b-a)))
             return z*z*(3-2*z)
         for h in (8000,21365,35000,50000,80000):
-            _,dip=tangent(h,3000000,0)
+            _,dip=tangent(h,5000000,0)
             for sun_alt in (-0.35,-0.15,0,0.15,0.30):
                 lit=sm(-0.25,0.10,sun_alt+dip*0.55)
                 dusk=lit*(1-sm(0.03,0.43,sun_alt))
