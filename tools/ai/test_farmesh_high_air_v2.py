@@ -220,7 +220,7 @@ class HighAirV2(unittest.TestCase):
                 self.assertLessEqual(cap,1000000)
                 for i in range(101):
                     distance=cap*i/100
-                    w=sm(0.88,1.12,distance/64000)*(1-sm(0.78,0.99,distance/cap))*sm(8000,18000,h)
+                    w=(1-(1-sm(.85,1,distance/64000))*(1-sm(.76,.99,distance/64000)))*(1-sm(0.78,0.99,distance/cap))*sm(8000,18000,h)
                     self.assertTrue(0<=w<=1)
                     if i>=99: self.assertAlmostEqual(w,0)
 
@@ -286,13 +286,13 @@ class HighAirV2(unittest.TestCase):
                 for above in (-0.1,-0.045,-0.018,0,0.008,0.2):
                     side=sm(-0.006,0.0,above)
                     below=1-sm(-0.045,0.015,above)
-                    keep=sm(0.9902681,0.9986295,d)*side if known else 0
+                    keep=0 # no angle-dependent colour hole
                     for high in (0,0.5,1):
                         for night in (0,0.5,1):
                             prev=1
                             for l in (0,0.4,0.6,0.88,1):
                                 highlights=sm(0.4,0.88,l)*side
-                                strength=high*(night*(1-below)+below)*(0.52+0.48*below)*(1-keep)*(1-highlights)
+                                strength=high*(night*(1-below)+below)*(0.42+0.58*below)*(1-highlights)
                                 self.assertTrue(0<=strength<=1+1e-12)
                                 self.assertLessEqual(strength,prev+1e-12)
                                 if above<=-0.045: self.assertAlmostEqual(strength,high)
@@ -449,7 +449,8 @@ class HighAirV2(unittest.TestCase):
         self.assertIn("skyDepthAt(Dh,p)", pack)
         self.assertIn("HasDhOpaque == 1 && !(skyDepthAt(DhOpaque,p) >= 0.99999)", pack)
         self.assertIn("smoothstep(0.8660254,0.9902681,clamp(d,-1.0,1.0))", pack)
-        self.assertIn("PackSunKnown==1 ? smoothstep(0.9902681,0.9986295,d)*skySide", pack)
+        self.assertNotIn("PackSunKnown==1 ? smoothstep(0.9902681,0.9986295,d)*skySide", pack)
+        self.assertIn("c=packCloudLayer(c,uv,elev,coverageFade);", pack)
         self.assertIn("if (PackSkyGrade == 0) return pic;", pack)
         self.assertIn("fogSolarWeights(n, DhGroundPackSun.direction(l), solarFilter);", pack)
         self.assertIn("GL20.glUniform1fv(uFogWeights, FOG_WEIGHTS);", pack)

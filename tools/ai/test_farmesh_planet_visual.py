@@ -23,9 +23,9 @@ def noise(x, z):
 
 
 def field(x,z):
-    return (.72*noise(x*.625+17.3,z*.625+8.1)
-            +.21*noise(x*2.5+5.2,z*2.5+19.6)
-            +.07*noise(x*10+41.1,z*10+11.7))
+    return (.48*noise(x*.625+17.3,z*.625+8.1)
+            +.42*noise(x*4.1667+5.2,z*4.1667+19.6)
+            +.10*noise(x*15.3846+41.1,z*15.3846+11.7))
 
 
 def smooth(a,b,x):
@@ -59,21 +59,29 @@ class PlanetVisual(unittest.TestCase):
         self.assertLess(min(values),.49)
         self.assertGreater(max(values),.53)
 
+    def test_regional_land(self):
+        for radius in (.30,.45,.70):
+            samples=[field(i*radius/70,j*radius/70)
+                for i in range(-70,71) for j in range(-70,71)
+                if .128<=math.hypot(i*radius/70,j*radius/70)<=radius]
+            self.assertGreater(sum(v>.53 for v in samples)/len(samples),.10)
+            self.assertGreater(sum(v<.49 for v in samples)/len(samples),.10)
+
     def test_horizon_protection(self):
         for a in (-.1,-.045,-.006,-.003,0,.002,.02):
             side=smooth(-.006,0,a)
             below=1-smooth(-.045,.015,a)
             for known in (False,True):
                 for d in (-1,0,.99,.995,1):
-                    keep=smooth(.9902681,.9986295,d)*side if known else 0
+                    keep=0 # brightness-only protection
                     for high in (0,.5,1):
                         for night in (0,.5,1):
                             prev=1
                             for l in (0,.4,.6,.88,1):
-                                strength=high*(night*(1-below)+below)*(.52+.48*below)*(1-keep)*(1-smooth(.4,.88,l)*side)
+                                strength=high*(night*(1-below)+below)*(.42+.58*below)*(1-smooth(.4,.88,l)*side)
                                 self.assertTrue(0<=strength<=1+1e-12)
                                 self.assertLessEqual(strength,prev+1e-12)
-                                if a>=0 and (l>=.88 or known and d==1):
+                                if a>=0 and l>=.88:
                                     self.assertEqual(strength,0)
                                 if a<=-.045:
                                     self.assertAlmostEqual(strength,high)
