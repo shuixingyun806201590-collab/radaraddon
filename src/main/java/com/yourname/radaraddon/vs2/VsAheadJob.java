@@ -23,8 +23,11 @@ public final class VsAheadJob implements Runnable, Comparable<VsAheadJob> {
 		owner=pool;
 		pool.execute(this);
 	}
+	boolean shouldPromote(long earlier) {
+		return earlier<due && due-earlier>=4 && owner!=null && !owner.isShutdown();
+	}
 	boolean promote(long earlier) {
-		if (earlier>=due || owner==null || owner.isShutdown()) return false;
+		if (!shouldPromote(earlier)) return false;
 		// Never mutate a key still in the heap, or a running job.
 		if (!owner.getQueue().remove(this)) return false;
 		due=earlier;
