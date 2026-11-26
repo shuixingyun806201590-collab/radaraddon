@@ -166,3 +166,6 @@ Assume screenshot near world origin as previous report (actual latest coordinate
 
 ## V7 S11 — exact near cap and continuous twilight exit
 Hash-matched standalone Java execution of S9 found the bound assertion could fail by floating rounding when the interpolation reached its target. Clamp the final result to target explicitly. Twilight lighting limits now fade continuously to unchanged daylight between sun elevation sine .15 and .25 rather than switching abruptly for bright materials. Include HighAirDepthCheck in the existing regression runner. No full Forge or GLSL test.
+
+## S11 regression correction
+The earlier actual Java failure at assertion 4073 was ultimately traced to the test's integer division h/16, not a demonstrated production floating-point violation. Retain defensive final clamp and correct test to h/16.0. Compiled exact source blobs 676981b9e6283f9ae821676297997cd701dc4687 and c90ebf481d35035e891526506231ec3f86953e66 with javac --release 17; HighAirDepthCheck passed 36605 assertions. GLSL validator unavailable; game validation remains open.
