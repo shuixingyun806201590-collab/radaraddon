@@ -28,6 +28,7 @@ public final class DhGroundL1Feed {
 	static final int TOP_TIER = 5;
 	private static volatile boolean busy, paused;
 	private static volatile int epoch;
+	private static volatile int pauseSerial;
 	private static final Object PUBLISH_GATE = new Object();
 	private static volatile long readRetryAt;
 	static volatile long slowReads, readMostNs, abandoned;
@@ -45,8 +46,8 @@ public final class DhGroundL1Feed {
 	static void tick(String dimension, int world, double camX, double camZ, int loadedBlocks, boolean pressure, boolean macro, boolean limited) {
 		limited = ADAPTIVE && limited;
 		final boolean budgeted = limited;
-		paused = pressure;
-		if (pressure) { pressureSkips++; return; }
+		if (pressure) { suspend(); pressureSkips++; return; }
+		paused = false;
 		if (busy || !DhGroundDhTerrain.available() || DhGroundMeshTruth.backlog() > HOLD_AT) return;
 		long now = System.nanoTime();
 		if (now - lastPass < DhGroundUploadPacer.dhInterval(budgeted) || now < readRetryAt) return;
@@ -59,12 +60,12 @@ public final class DhGroundL1Feed {
 			return th;
 		});
 		int cx = (int) Math.floor(camX), cz = (int) Math.floor(camZ), cells = DhGroundConfig.meshCells();
-		int ticket = epoch;
+		int ticket = epoch, serial = pauseSerial;
 		worker.execute(() -> {
 			long t0 = System.nanoTime();
 			try {
 				if (budgeted) limitedPasses++;
-				pass(dimension, world, cx, cz, loadedBlocks, cells, t0, ticket, macro && !budgeted, budgeted);
+				pass(dimension, world, cx, cz, loadedBlocks, cells, t0, ticket, macro && !budgeted, budgeted, serial);
 			} catch (Throwable e) {
 				if (!said) {
 					said = true;
@@ -80,10 +81,10 @@ public final class DhGroundL1Feed {
 		});
 	}
 
-	private static void pass(String dimension, int world, int cx, int cz, int loadedBlocks, int cells, long t0, int ticket, boolean macro, boolean limited) {
+	private static void pass(String dimension, int world, int cx, int cz, int loadedBlocks, int cells, long t0, int ticket, boolean macro, boolean limited, int serial) {
 		long budget = DhGroundUploadPacer.dhBudget(limited);
 		int columns = DhGroundUploadPacer.dhColumns(limited);
-		if (paused || ticket != epoch) return;
+		if (cancelled(ticket, serial)) return;
 		if (ticket != seenEpoch || world != seenWorld || SEEN.size() > KEPT_MOST) {
 			SEEN.clear();
 			seenWorld = world;
@@ -97,19 +98,19 @@ public final class DhGroundL1Feed {
 			if (macro && DhGroundMacroLod.ENABLED) {
 				DhGroundMacroLod.Probe probe;
 				synchronized (PUBLISH_GATE) {
-					probe = paused || ticket != epoch ? null : DhGroundMacroLod.next(ticket,cx,cz,System.nanoTime());
+					probe = cancelled(ticket, serial) ? null : DhGroundMacroLod.next(ticket,cx,cz,System.nanoTime());
 				}
 				if (probe != null) {
 					long at=System.nanoTime();
 					int[] surface=DhGroundDhTerrain.surface(level,probe.x(),probe.z(),cache);
 					long elapsed=System.nanoTime()-at;
 					synchronized(PUBLISH_GATE) {
-						if(!paused && ticket==epoch) DhGroundMacroLod.accept(ticket,probe,surface);
+						if(!cancelled(ticket, serial)) DhGroundMacroLod.accept(ticket,probe,surface);
 					}
 					did++;
 					if(elapsed>=25_000_000L) {
 						slowReads++;readMostNs=Math.max(readMostNs,elapsed);
-						readRetryAt=System.nanoTime()+Math.min(3_000_000_000L,Math.max(250_000_000L,8*elapsed));
+						retry(ticket, serial, elapsed);
 						return;
 					}
 				}
@@ -125,7 +126,7 @@ public final class DhGroundL1Feed {
 					for (int i = -d; i <= d; i++) {
 						boolean edge = i == -d || i == d;
 						for (int j = -d; j <= d; j += edge || d == 0 ? 1 : 2 * d) {
-							if (paused || ticket != epoch || System.nanoTime() - t0 > budget) return;
+							if (cancelled(ticket, serial) || System.nanoTime() - t0 > budget) return;
 							int x = bx + i * half, z = bz + j * half;
 							if ((Math.floorMod(x, cell) == 0) != (Math.floorMod(z, cell) == 0)) continue;
 							// (inside the loaded chunks the server's true columns come: L0, better than these)
@@ -139,15 +140,15 @@ public final class DhGroundL1Feed {
 							readMostNs = Math.max(readMostNs, readNs);
 							if (readNs >= 25_000_000L) {
 								slowReads++;
-								readRetryAt = System.nanoTime() + Math.min(3_000_000_000L, Math.max(250_000_000L, 8 * readNs));
+								retry(ticket, serial, readNs);
 							}
 							read++;
 							did++;
-							if (paused || ticket != epoch) { abandoned++; return; }
+							if (cancelled(ticket, serial)) { abandoned++; return; }
 							if (s == null) SEEN.put(key, -now);
 							else {
 								found++;
-								if (!publish(ticket, world, x, z, s)) {
+								if (!publish(ticket, serial, world, x, z, s)) {
 									// (the mesh has enough waiting: the rest the next pass)
 									refused++;
 									return;
@@ -167,25 +168,43 @@ public final class DhGroundL1Feed {
 
 	// Only a nonblocking queue offer is under this gate. Never acquire it
 	// across a DH read, so world exit and render thread cannot wait on disk.
-	private static boolean publish(int ticket, int world, int x, int z, int[] surface) {
+	private static boolean publish(int ticket, int serial, int world, int x, int z, int[] surface) {
 		var column = DhGroundL1.column(x, z, surface);
 		synchronized (PUBLISH_GATE) {
-			if (paused || ticket != epoch) { abandoned++; return false; }
+			if (cancelled(ticket, serial)) { abandoned++; return false; }
 			return DhGroundMeshTruth.offer(world, column);
 		}
 	}
 
-	static void suspend() { paused = true; }
+	private static boolean cancelled(int ticket, int serial) {
+		return paused || ticket != epoch || serial != pauseSerial;
+	}
+
+	static void suspend() {
+		if (!paused) {
+			synchronized (PUBLISH_GATE) {
+				pauseSerial++;
+				paused = true;
+			}
+		}
+	}
+	private static void retry(int ticket, int serial, long elapsed) {
+		synchronized (PUBLISH_GATE) {
+			if (!cancelled(ticket, serial))
+				readRetryAt = System.nanoTime() + Math.min(3_000_000_000L, Math.max(250_000_000L, 8 * elapsed));
+		}
+	}
 
 	/** Invalidate publication BEFORE the caller clears the truth queue. */
 	static void forget() {
 		synchronized (PUBLISH_GATE) {
 			epoch++;
+			pauseSerial++;
 			paused = true;
+			readRetryAt = 0;
 			DhGroundMacroLod.forgetData();
 		}
 		lastPass = 0;
-		readRetryAt = 0;
 	}
 
 	static String status() {
