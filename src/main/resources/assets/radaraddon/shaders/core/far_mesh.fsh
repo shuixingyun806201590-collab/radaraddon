@@ -9,6 +9,7 @@ uniform vec2 FarFog;
 in vec4 vertexColor;
 in vec2 texCoord0;
 in float vertexDistance;
+in float curveSagV;
 in vec3 normalV;
 in vec3 upV;
 in vec3 viewPos;
@@ -499,8 +500,9 @@ void main() {
         // abrupt extra fog column just outside DH's flat coverage.
         float physicalHeight = hc + dy;
         float horizontal = length(relXZ);
-        float past = max(horizontal - FarCurveFrom, 0.0);
-        float sag = past * past * FarCurve;
+        // Recover the actual interpolated vertex deformation, rather than
+        // recomputing a quadratic inside a coarse triangle.
+        float sag = max(curveSagV, 0.0);
         physicalHeight += sag;
         float lowDy = dy + sag * (1.0 - FarHighAir);
         float hp = max(hc + lowDy, -50.0);
