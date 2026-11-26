@@ -19,6 +19,16 @@ final class DhGroundHighAir {
     static float dryDay(double angle, float dry) {
         return (float) smooth(0.12, 0.50, Math.cos(angle)) * Math.max(0f, Math.min(1f, dry));
     }
+    static double tangentDistance(double h, double r, double start) {
+        if (!(h > 0) || !(r > 0) || !Double.isFinite(h) || !Double.isFinite(r)) return Math.max(0, start);
+        return Math.hypot(Math.max(0, start), Math.sqrt(2*h*r));
+    }
+    static double tangentDip(double h, double r, double start) {
+        if (!(h > 0) || !(r > 0)) return 0;
+        double tangent = tangentDistance(h, r, start);
+        double beyond = 2*h*r / Math.max(1e-9, tangent + Math.max(0, start));
+        return Math.atan2(h + beyond*beyond/(2*r), tangent);
+    }
     static float sunKeep(double dot, float day, double above) {
         return 1f - day * (float) (smooth(0.94, 0.975, dot) * smooth(0, 0.05, above));
     }

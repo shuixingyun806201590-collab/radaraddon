@@ -729,6 +729,7 @@ public final class DhGroundMesh {
 			float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
 			sh.safeGetUniform("FarFog").set(view, view * 4);
 			sh.safeGetUniform("FarHighAir").set(0f);
+			sh.safeGetUniform("FarSkyParams").set(0f,0f,0f);
 			sh.safeGetUniform("FarCurve").set(0f);
 			sh.safeGetUniform("FarCurveFrom").set(0f);
 			sh.safeGetUniform("FarMode").set(0f);
@@ -860,10 +861,11 @@ public final class DhGroundMesh {
 		DhGroundMeshClouds.curveFrom = curveFrom;
 		double dipNow = dipFor(overSea, bend, planet, curveFrom);
 		if (highSky > 0f && bend > 0 && overSea > 0) {
-			double rEff = planet / bend, tangent = Math.sqrt(curveFrom*curveFrom + 2*overSea*rEff);
-			double sink = Math.pow(Math.max(0, tangent-curveFrom),2)/(2*rEff);
-			dipNow += (Math.atan2(overSea+sink,tangent)-dipNow)*highSky;
+			double rEff = planet / bend;
+			dipNow += (DhGroundHighAir.tangentDip(overSea,rEff,curveFrom)-dipNow)*highSky;
 		}
+		float skyMatch = !afterPack && DhGroundMeshShader.highSky() != null ? highSky : 0f;
+		shader.safeGetUniform("FarSkyParams").set((float)dipNow,skyMatch,DhGroundHighAir.dryDay(2*Math.PI*level.getTimeOfDay(e.getPartialTick()),dry));
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
 		// first a disk at sea level far past the rings, all fog: high up, below the horizon past the rings the vanilla sky's dark

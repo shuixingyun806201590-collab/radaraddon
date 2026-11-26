@@ -46,6 +46,8 @@ uniform vec2 FarHaze;
 // the length at the sea; T the analytic integral along the ray)
 uniform vec2 FarHazeH;
 uniform float FarHighAir;
+// x horizon dip, y high sky weight, z dry daylight (no-pack only).
+uniform vec3 FarSkyParams;
 uniform float FarCurve;
 uniform float FarCurveFrom;
 uniform vec3 FarHazeColor;
@@ -104,6 +106,36 @@ float cloudCover(vec2 w, float highAir) {
     float density = 0.43 * macro + 0.35 * group + 0.22 * n;
     float cluster = smoothstep(0.40, 0.64, density) * smoothstep(0.28, 0.52, macro);
     return mix(oldCover, cluster, highAir);
+}
+float airColumn(float h, float dip, float elev) {
+    const float H = 8000.0;
+    float cd = cos(clamp(dip, 0.0, 1.4));
+    float R = clamp(h * cd / max(1.0 - cd, 0.000001), 100000.0, 6371000.0);
+    float y = sin(clamp(max(elev, -dip), -1.5707963, 1.5707963));
+    float curvature = sqrt(H / R);
+    float local = exp(-h / H) / (abs(y) + curvature);
+    float tangent = sqrt(max(0.0, 1.0 - y*y));
+    // Stable form of (R+h)*sqrt(1-y*y)-R, avoiding large subtraction.
+    float low = max(0.0, h - (R+h)*y*y / (1.0+tangent));
+    float chord = max(-y, 0.0) / curvature;
+    float inward = 2.0 * exp(-low/H) * (1.0-exp(-chord)) / curvature;
+    return local + inward;
+}
+vec3 edgeSky(vec3 fog) {
+    if (FarSkyParams.y <= 0.0) return fog;
+    float h = max(0.0, FarHazeH.x);
+    float elev = asin(clamp(dot(normalize(viewPos), normalize(upV)), -1.0, 1.0));
+    float above = elev + FarSkyParams.x;
+    float day = FarSkyParams.z;
+    float thin = smoothstep(8000.0, 50000.0, h);
+    float space = smoothstep(35000.0, 80000.0, h);
+    float scatter = 1.0-exp(-0.14*airColumn(h, FarSkyParams.x, elev));
+    vec3 top = mix(vec3(0.13, 0.32, 0.65), vec3(0.009, 0.018, 0.047), thin);
+    top *= mix(1.0, 0.28, space);
+    vec3 rim = mix(fog, min(vec3(1.0), fog * vec3(0.76, 0.94, 1.08)), 0.7 * day);
+    vec3 c = mix(fog, mix(top, rim, scatter), smoothstep(0.0, 0.025, above));
+    c = mix(fog, c, day);
+    return mix(fog, c, FarSkyParams.y);
 }
 void main() {
     // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)
@@ -372,7 +404,12 @@ void main() {
         float fe = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
         if (FarHighAir > 0.0) fe = mix(fe, smoothstep(0.80, 1.0, length(relXZ) / max(FarFog.y, 1.0)), FarHighAir);
         // (round 2: the edge goes into the fog's own colour, the sky's at the horizon: no step there)
-        fragColor = vec4(mix(g, FarFogColor.rgb, fe * fe * (3.0 - 2.0 * fe)), 1.0);
+        // Direct-render coverage converges to the same analytic sky. Keep
+        // depth and material opaque: enabling blending here breaks the DH
+        // cover and dual ground/water passes.
+        float coverageFade = 1.0 - fe * fe * (3.0 - 2.0 * fe);
+        vec3 terminal = coverageFade < 0.999 ? edgeSky(FarFogColor.rgb) : FarFogColor.rgb;
+        fragColor = vec4(mix(terminal, g, coverageFade), 1.0);
         return;
     }
     float f = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
@@ -386,7 +423,7 @@ void main() {
         float edge = smoothstep(0.80,1.0,horizontal / max(FarFog.y,1.0));
         float air = 1.0 - (1.0-column)*(1.0-edge);
         float legacy = f*f*(3.0-2.0*f);
-        fragColor = vec4(mix(ground,FarFogColor.rgb,mix(legacy,air,FarHighAir)),1.0);
+        fragColor = vec4(mix(ground,edgeSky(FarFogColor.rgb),mix(legacy,air,FarHighAir)),1.0);
         return;
     }
     float s = f * f * (3.0 - 2.0 * f);
