@@ -29,6 +29,7 @@ out vec2 relXZ;
 out vec4 vertexColor;
 out vec2 texCoord0;
 out float vertexDistance;
+out float curveSagV;
 out vec3 normalV;
 out vec3 upV;
 out vec3 viewPos;
@@ -45,7 +46,8 @@ void main() {
         p.y += (1.0 - fadeV) * float(UV2.x) / 4.0;
     }
     float past = max(length(rel.xz) - FarCurveFrom, 0.0);
-    p.y -= (FarCurveFrom > 0.0 ? past * past : rel.x * rel.x + rel.z * rel.z) * FarCurve;
+    curveSagV = (FarCurveFrom > 0.0 ? past * past : rel.x * rel.x + rel.z * rel.z) * FarCurve;
+    p.y -= curveSagV;
     vec4 view = ModelViewMat * vec4(p, 1.0);
     gl_Position = ProjMat * view;
     vertexDistance = length(view.xyz);
