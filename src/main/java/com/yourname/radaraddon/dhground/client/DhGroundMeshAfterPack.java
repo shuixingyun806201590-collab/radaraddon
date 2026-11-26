@@ -2038,14 +2038,25 @@ public final class DhGroundMeshAfterPack {
 			    // Actual land/water is only supplied by the real mesh and DH.
 			    return mix(base, fog * vec3(0.52, 0.63, 0.72), w);
 			}
-			bool clearPackSky(vec2 p) {
-			    ivec2 ss = textureSize(Scene, 0);
+			// Sample each depth attachment at its own pixel grid. Filtering depth
+			// across a silhouette must not turn occupied geometry into clear sky.
+			float skyDepthAt(sampler2D depthTex, vec2 p) {
+			    ivec2 ss = textureSize(depthTex, 0);
 			    ivec2 at = clamp(ivec2(p * vec2(ss)), ivec2(0), ss - ivec2(1));
-			    if (!(texelFetch(Scene, at, 0).r >= 0.999999) || dhAt(p)) return false;
-			    return HasSceneOpaque == 0 || texture(SceneOpaque, p).r >= 0.99999;
+			    return texelFetch(depthTex, at, 0).r;
+			}
+			bool clearPackSky(vec2 p) {
+			    if (!(skyDepthAt(Scene,p) >= 0.999999)) return false;
+			    if (HasDh == 1 && !(skyDepthAt(Dh,p) >= 0.99999)) return false;
+			    if (HasSceneOpaque == 1 && !(skyDepthAt(SceneOpaque,p) >= 0.99999)) return false;
+			    return true;
+			}
+			vec3 highAirSun() {
+			    float len2 = dot(PackSun,PackSun);
+			    return len2 > 1e-12 ? PackSun*inversesqrt(len2) : vec3(0.0,-1.0,0.0);
 			}
 			vec3 packAirTarget(vec2 p,float elev) {
-			    vec3 ray = packRay(p), sun = normalize(PackSun);
+			    vec3 ray = packRay(p), sun = highAirSun();
 			    vec3 c = atmosphereColour(HighAir.y,Dip,elev,Sky,ray,sun,HighAir.w);
 			    vec3 surfaceFog = mix(c,Sky,smoothstep(0.12,0.50,sun.y));
 			    float surface = outerSurfaceWeight(HighAir.y,Dip,elev,PlanetCurve.x,PlanetCurve.y);
@@ -2053,18 +2064,23 @@ public final class DhGroundMeshAfterPack {
 			}
 			vec3 highSkyGrade(vec2 p, vec3 pic, float elev) {
 			    if (Clouds != 2 || HighAir.z <= 0.0 || !clearPackSky(p)) return pic;
-			    vec3 ray = packRay(p), sun = normalize(PackSun);
+			    vec3 ray = packRay(p), sun = highAirSun();
 			    float d = clamp(dot(ray,sun),-1.0,1.0);
 			    float above = elev+Dip;
 			    vec3 target = packAirTarget(p,elev);
 			    // Do not protect broad white fog merely because it is white. Keep the
 			    // compact pack-owned solar core/near halo and a fraction of cloud detail.
 			    float sunAbove = asin(clamp(sun.y,-1.0,1.0))+Dip;
-			    float visible = smoothstep(-0.055,0.012,sunAbove)*smoothstep(-0.006,0.009,above);
-			    float core = smoothstep(0.9972,0.9994,d)*visible*HighAir.w;
+			    // Retain a visible portion of the pack disc even when the centre
+			    // has set. Use a separate weaker, broad angular shoulder instead
+			    // of a hard annulus or a luminance-based mask.
+			    float visibleRay = smoothstep(-0.003,0.006,above);
+			    float core = smoothstep(0.9972,0.9994,d)*visibleRay;
+			    float halo = smoothstep(0.985,0.9972,d)*smoothstep(-0.095,0.02,sunAbove)*visibleRay;
+			    float keep = clamp(max(core,0.30*halo)*HighAir.w,0.0,1.0);
 			    float night = atmosphereOpacity(elev,Dip,sun.y);
 			    float below = 1.0-smoothstep(-0.045,0.015,above);
-			    float strength = HighAir.z*night*(1.0-0.92*core)*mix(0.96,0.86,below);
+			    float strength = HighAir.z*night*(1.0-keep)*mix(0.96,0.86,below);
 			    // Conservative post-tone replacement. No second sun, no additive bloom.
 			    return mix(pic,clamp(target,0.0,1.0),strength);
 			}

@@ -176,9 +176,14 @@ vec3 outerCloudColour(vec3 base, vec3 fog, vec3 ray, float curve, float start, v
 
 vec3 solarLayer(vec3 ray, vec3 sun, float h, float dip, float dry) {
     float d = dot(ray,sun);
-    vec3 side = normalize(vec3(-sun.y,sun.x,0.0));
+    // Keep the legacy square orientation on the normal solar orbit.
+    // A pole direction parallel to Z has no XY tangent; select a safe
+    // orthogonal axis there. Bound the projection even on back-facing
+    // fragments so neighbouring derivative lanes remain finite.
+    vec3 axis = abs(sun.z) > 0.9999 ? vec3(0.0,1.0,0.0) : vec3(0.0,0.0,1.0);
+    vec3 side = normalize(cross(axis,sun));
     vec3 up = cross(sun,side);
-    vec2 uv = vec2(dot(ray,side),dot(ray,up))/max(d,0.001);
+    vec2 uv = vec2(dot(ray,side),dot(ray,up))/max(d,0.25);
     float edge = max(abs(uv.x),abs(uv.y));
     float aa = clamp(fwidth(edge),0.001,0.008);
     float core = 1.0-smoothstep(0.037-aa,0.037+aa,edge);
@@ -225,7 +230,8 @@ void main() {
     float elev = asin(clamp(ray.y, -1.0, 1.0));
     float above = elev + AirParams.y;
     float h = max(0.0, AirParams.x), dry = AirParams.w;
-    vec3 sun = normalize(AirSun);
+    float sunLen2 = dot(AirSun,AirSun);
+    vec3 sun = sunLen2 > 1e-12 ? AirSun*inversesqrt(sunLen2) : vec3(0.0,-1.0,0.0);
     vec3 c = atmosphereColour(h, AirParams.y, elev, AirFog, ray, sun, dry);
     vec3 surfaceFog = mix(c,AirFog,smoothstep(0.12,0.50,sun.y));
     c = outerSurfaceColour(c, surfaceFog, h, AirParams.y, elev, AirPlanet.x, AirPlanet.y);

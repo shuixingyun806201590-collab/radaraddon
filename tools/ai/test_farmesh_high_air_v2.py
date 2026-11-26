@@ -175,6 +175,42 @@ class HighAirV2(unittest.TestCase):
                     self.assertTrue(0<=value<=1)
                     if centre+y<=-0.001: self.assertEqual(value,0)
 
+    def test_solar_basis_and_pack_mask(self):
+        def dot(a,b): return sum(x*y for x,y in zip(a,b))
+        def cross(a,b):
+            return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
+        def sm(a,b,x):
+            t=max(0,min(1,(x-a)/(b-a)))
+            return t*t*(3-2*t)
+        for i in range(181):
+            theta=math.pi*i/180
+            for j in range(72):
+                phi=math.tau*j/72
+                sun=(math.sin(theta)*math.cos(phi),math.sin(theta)*math.sin(phi),math.cos(theta))
+                axis=(0,1,0) if abs(sun[2])>0.9999 else (0,0,1)
+                raw=cross(axis,sun)
+                norm=math.sqrt(dot(raw,raw))
+                self.assertGreater(norm,0)
+                side=tuple(v/norm for v in raw)
+                up=cross(sun,side)
+                self.assertAlmostEqual(dot(up,up),1)
+                self.assertAlmostEqual(dot(side,sun),0)
+                self.assertAlmostEqual(dot(side,up),0)
+        for centre in (-0.12,-0.05,0,0.05,0.2):
+            for above in (-0.02,-0.003,0,0.006,0.1):
+                for dry in (0,0.5,1):
+                    prev=0
+                    for i in range(201):
+                        d=0.98+0.02*i/200
+                        visible=sm(-0.003,0.006,above)
+                        core=sm(0.9972,0.9994,d)*visible
+                        halo=sm(0.985,0.9972,d)*sm(-0.095,0.02,centre)*visible
+                        keep=max(core,0.30*halo)*dry
+                        self.assertTrue(0<=keep<=1)
+                        self.assertGreaterEqual(keep+1e-12,prev)
+                        if above<=-0.003 or dry==0: self.assertEqual(keep,0)
+                        prev=keep
+
     def test_dither(self):
         values=[]
         for x in range(4):
@@ -217,6 +253,16 @@ class HighAirV2(unittest.TestCase):
         self.assertIn("min(HighAir.x,HighAir.z) * edge", pack)
         self.assertIn("float horizonAA = clamp(fwidth(rayAbove)", sky)
         self.assertIn("airDither(gl_FragCoord.xy)", sky)
+        self.assertIn("abs(sun.z) > 0.9999", sky)
+        self.assertIn("/max(d,0.25)", sky)
+        self.assertIn("skyDepthAt(SceneOpaque,p)", pack)
+        self.assertIn("skyDepthAt(Dh,p)", pack)
+        self.assertIn("max(core,0.30*halo)", pack)
+        self.assertIn("vec3 highAirSun()", pack)
+        def normalized_pack_body(name):
+            return body(re.sub(r"(?m)^\t{3}", "", pack), name)
+        for name in ("airColumn", "atmosphereColour", "atmosphereOpacity", "outerSurfaceWeight", "outerSurfaceColour"):
+            self.assertEqual(body(sky,name),normalized_pack_body(name))
         self.assertIn("packAirTarget(p,elev)", pack)
         self.assertIn("g = g * Tb + hazeTarget", mesh)
         self.assertNotIn("sunMask", sky)
