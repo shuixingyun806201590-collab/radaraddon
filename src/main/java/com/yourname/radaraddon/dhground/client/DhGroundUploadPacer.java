@@ -21,5 +21,13 @@ final class DhGroundUploadPacer {
     static long budget(long normal,long spent) {
         return Math.max(250_000L,Math.min(normal,1_000_000L-Math.max(0,spent)));
     }
+    // Moderate chronic pressure: keep DH reads making progress at a reduced
+    // rate instead of repeatedly feeding its database while the client is late.
+    static boolean limitedDh(long last, long median) {
+        return last >= 50_000_000L || median >= 33_000_000L;
+    }
+    static long dhInterval(boolean limited) { return limited ? 2_000_000_000L : 1_000_000_000L; }
+    static long dhBudget(boolean limited) { return limited ? 40_000_000L : 250_000_000L; }
+    static int dhColumns(boolean limited) { return limited ? 64 : 1024; }
     static int next(int lane) { return (lane+1)%3; }
 }
