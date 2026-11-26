@@ -17,13 +17,14 @@
 // FarUp:    xyz the world's up in eye space; w the height the mesh must stand over any scene fragment (0 off; the water pass).
 
 float farLinear(float d, float n, float f) {
-    return 2.0 * n * f / ((f + n) - (2.0 * d - 1.0) * (f - n));
+    // Stable window-depth inverse: avoid subtracting almost equal far-plane terms.
+    return n * f / max(f * (1.0 - d) + n * d, 1e-8);
 }
 
 // window depth [0, 1] of eye distance z in a perspective projection with planes n, f (the inverse of farLinear)
 float farDepthFor(float z, float n, float f) {
-    float ndc = (f + n) / (f - n) - 2.0 * f * n / ((f - n) * z);
-    return clamp(ndc * 0.5 + 0.5, 0.0, 1.0);
+    // Algebraically equivalent, with fewer cancellation-prone intermediates.
+    return clamp((f / (f - n)) * (1.0 - n / z), 0.0, 1.0);
 }
 
 // eye-space distance of the scene at pixel p (integer coordinates of the vanilla depth texture), vanilla and DH both; 1e30
@@ -40,7 +41,10 @@ float farSceneZN(sampler2D mc, sampler2D dh, ivec2 p, vec4 scene, out float n) {
     if (vd < 1.0 - FarEmptyGap) z = farLinear(vd, scene.x, scene.y);
     if (scene.z > 0.0) {
         ivec2 ds = textureSize(dh, 0);
-        float dd = texelFetch(dh, clamp(p * ds / ms, ivec2(0), ds - 1), 0).r;
+        // Sample the same pixel centre as the normalized-UV pack owner path.
+        // Clamp neighbours before mapping, including the top-face edge taps.
+        vec2 uv = (vec2(clamp(p, ivec2(0), ms - 1)) + 0.5) / vec2(ms);
+        float dd = texelFetch(dh, clamp(ivec2(uv * vec2(ds)), ivec2(0), ds - 1), 0).r;
         if (dd < 1.0 - FarEmptyGap) {
             float zd = farLinear(dd, scene.z, scene.w);
             if (zd < z) {
