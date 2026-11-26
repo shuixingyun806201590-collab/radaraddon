@@ -16,7 +16,7 @@ import java.nio.ByteBuffer;
  * agrees. Top-level (project rule); one instance, render thread only.
  */
 final class DhGroundGlState {
-	static final int UNITS = 5;
+	static final int UNITS = 6; // includes the macro map sampler
 	int drawFbo, readFbo, program, vao, activeTexture, depthFunc, clipBits, blendSrcRgb, blendDstRgb, blendSrcAlpha, blendDstAlpha, blendEquationRgb, blendEquationAlpha;
 	double clearDepth;
 	final int[] viewport = new int[4];

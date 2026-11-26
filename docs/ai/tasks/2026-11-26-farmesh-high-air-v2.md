@@ -112,3 +112,6 @@ Require same-frame view, copied scene depth, live scene depth, opaque scene dept
 
 ## V7 Macro P2 — height-aware analytical surface
 Replace generic colour raster with premultiplied base-167 height digits, water coverage, confidence. Same 64 KiB texture. One bounded analytical ray intersection refinement uses observed height relative to sea level; refined sample must have coverage and compatible class/height, otherwise neutral background. No above-limb terrain or actual geometry. 40962 independent height/class encoding cases passed in chat; standalone test expanded. Default off, direct sky only; no game or GLSL integration test. Height palette illustrative, not measured surface colour.
+
+## V7 Macro P3 — direct mesh seam parity and executed data regression
+The direct mesh terminal haze now uses exactly the same macro intersection function as the direct sky, before outer clouds. Explicitly disable macro uniforms in the shader-pack path, and save/restore the additional mesh sampler unit in existing GL state snapshots. No pack macro rendering yet. Java 17 standalone test executed on hash-matched P2 sources b6fd4c917d3645e35afab8d06cb4d8238507ef14 and e210a02bd499c987803a679b6b6467220246a40d: 449517 assertions passed. Shared GLSL source parity checked, not compiled. Full Forge, pack and game tests remain outstanding.
