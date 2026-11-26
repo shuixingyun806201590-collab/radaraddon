@@ -32,7 +32,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -118,6 +117,9 @@ public final class VsTerrainAhead {
 		VSCore core = null;
 		List<TerrainUpdate> ups = null;
 		int top = w.proxy.topSection();
+		List<VsAheadHeld> accepted = new ArrayList<>();
+		List<int[]> heights = new ArrayList<>();
+		long empty=0, denseCount=0;
 		for (VsAheadColumn r; (r = w.ready.poll()) != null; ) {
 			w.pending--;
 			w.jobs++;
@@ -145,12 +147,13 @@ public final class VsTerrainAhead {
 				ups = new ArrayList<>();
 			}
 			BlockTypes kinds = core.getBlockTypes();
+			int highest=h.top;
 			for (int sy = r.low; sy <= Math.min(h.have - 1, top); sy++) {
 				byte[] dense = sy >= r.firstEmpty || sy - r.low >= r.dense.length ? null : r.dense[sy - r.low];
 				if (sy < r.firstEmpty && dense == null) continue;
 				if (dense == null || dense.length == 1 && dense[0] == VsAheadColumn.AIR) {
 					ups.add(core.newEmptyVoxelShapeUpdate(r.cx, sy, r.cz, true));
-					w.sectionsEmpty++;
+					empty++;
 					continue;
 				}
 				TerrainUpdate.Builder b = core.newDenseTerrainUpdateBuilder(r.cx, sy, r.cz);
@@ -161,17 +164,28 @@ public final class VsTerrainAhead {
 							byte k = dense.length == 1 ? dense[0] : dense[x + 16 * z + 256 * y];
 							b.addBlock(x, y, z, k == VsAheadColumn.SOLID ? solid : k == VsAheadColumn.WATER ? water : k == VsAheadColumn.LAVA ? lava : air);
 							// (for whoever steers by the ground and has no chunk to read it from: see groundKnown)
-							if (k != VsAheadColumn.AIR && (sy << 4) + y > h.top) h.top = (sy << 4) + y;
+							if (k != VsAheadColumn.AIR && (sy << 4) + y > highest) highest = (sy << 4) + y;
 						}
 					}
 				}
 				ups.add(b.build());
-				w.sectionsDense++;
+				denseCount++;
 			}
-			h.have = Math.min(h.have, r.low);
+			accepted.add(h);
+			heights.add(new int[]{r.low, highest});
+		}
+		// A failed submission must not mark collision terrain as delivered.
+		// The next ask can retry all consumed columns without changing their shape.
+		if (ups != null && !ups.isEmpty()) VSGameUtilsKt.getShipObjectWorld(level).addTerrainUpdates(VSGameUtilsKt.getDimensionId(level), ups);
+		for(int i=0;i<accepted.size();i++){
+			VsAheadHeld h=accepted.get(i);
+			int[] values=heights.get(i);
+			h.have=Math.min(h.have,values[0]);
+			h.top=values[1];
 			w.given++;
 		}
-		if (ups != null && !ups.isEmpty()) VSGameUtilsKt.getShipObjectWorld(level).addTerrainUpdates(VSGameUtilsKt.getDimensionId(level), ups);
+		w.sectionsEmpty+=empty;
+		w.sectionsDense+=denseCount;
 	}
 
 	/**
@@ -185,7 +199,7 @@ public final class VsTerrainAhead {
 	private static void ask(ServerLevel level, VsAheadWorld w, long tick) {
 		double on = VsAheadConfig.onSpeed(), seconds = VsAheadConfig.seconds(), most = VsAheadConfig.maxAhead();
 		int allowance = VsAheadConfig.perTick(), margin = VsAheadConfig.margin(), top = w.proxy.topSection(), bottom = w.proxy.bottomSection();
-		int ships = 0, fast = 0, longest = 0, hot = 0;
+		int ships = 0, fast = 0, longest = 0, hot = 0, queueEdits=32;
 		double tooFast = VsAheadConfig.noNewSpeed();
 		double gateSpeed = Math.max(on, VsAheadConfig.riderSpeed());
 		for (LoadedServerShip ship : VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) {
@@ -238,13 +252,19 @@ public final class VsTerrainAhead {
 				if (knownToVs(level, cx, cz)) {
 					// (VS has the real chunk, all its sections: ours, if any, are replaced, and go when VS lets the chunk go)
 					h.have = top + 1;
+					if (queueEdits>0 && h.pending && h.job!=null && h.job.cancelQueued()) {
+						queueEdits--; h.job=null; h.pending=false; w.pending--; w.cancelledQueued++;
+					}
 					continue;
 				}
 				if (h.have <= low) continue;
 				long due = w.laneFast[k] ? tick + (long) (i * seconds * 20.0 / Math.max(1, w.laneCount[k])) : tick;
 				if (due-tick<=20) w.urgentMissing++;
 				if (h.pending) {
-					if (h.job!=null && h.job.promote(due)) w.promoted++;
+					if (queueEdits>0 && h.job!=null && h.job.shouldPromote(due)) {
+						queueEdits--;
+						if(h.job.promote(due)) w.promoted++;
+					}
 					continue;
 				}
 				if (tick < h.retry || allowance <= 0) continue;
