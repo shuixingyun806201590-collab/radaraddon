@@ -1037,8 +1037,9 @@ public final class DhGroundMesh {
 				RenderSystem.setShaderTexture(1, white.getId());
 			}
 			else DhGroundMeshColours.bind(t, low() && t <= from + 2);
-			if (!TIER_BATCH || parts.size()<=1) {
+			if (!TIER_BATCH || LIVE[t].size()<=1) {
 				for (DhGroundMeshPart part : parts) {
+					if (waterOnly && !part.hasWater) { frameDryWaterSkips++; continue; }
 					part.buffer.bind();
 					if (afterPack) DhGroundMeshAfterPack.draw(part.buffer, mv, proj, shader);
 					else part.buffer.drawWithShader(mv, proj, shader);
@@ -1059,6 +1060,7 @@ public final class DhGroundMesh {
 					}
 					frameShaderApplies++;
 					for(DhGroundMeshPart part:parts) {
+						if (waterOnly && !part.hasWater) { frameDryWaterSkips++; continue; }
 						part.buffer.bind();
 						part.buffer.draw();
 						drawn++;
