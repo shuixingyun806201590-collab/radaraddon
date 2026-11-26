@@ -11,6 +11,8 @@ public final class VsAheadJob implements Runnable, Comparable<VsAheadJob> {
 	private final long order;
 	private java.util.concurrent.ThreadPoolExecutor owner;
 	private final Runnable work;
+	private long submittedNs;
+	volatile long queueNs;
 
 	public VsAheadJob(long due, long order, Runnable work) {
 		this.due = due;
@@ -21,6 +23,7 @@ public final class VsAheadJob implements Runnable, Comparable<VsAheadJob> {
 	/** Bind before submission. Only the server thread changes a queued job's deadline. */
 	void submit(java.util.concurrent.ThreadPoolExecutor pool) {
 		owner=pool;
+		submittedNs=System.nanoTime();
 		pool.execute(this);
 	}
 	boolean shouldPromote(long earlier) {
@@ -39,6 +42,7 @@ public final class VsAheadJob implements Runnable, Comparable<VsAheadJob> {
 	}
 	@Override
 	public void run() {
+		queueNs=Math.max(0L,System.nanoTime()-submittedNs);
 		work.run();
 	}
 
