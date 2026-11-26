@@ -281,21 +281,23 @@ class HighAirV2(unittest.TestCase):
         def sm(a,b,x):
             t=max(0,min(1,(x-a)/(b-a)))
             return t*t*(3-2*t)
-        for d in (-1,0,0.8660254,0.90,0.95,0.9902681,1):
-            keep=sm(0.8660254,0.9902681,d)
-            for above in (-0.1,-0.045,-0.003,0.015,0.2):
-                below=1-sm(-0.045,0.015,above)
-                for high in (0,0.5,1):
-                    for night in (0,0.5,1):
-                        prev=1
-                        for l in (0,0.3,0.62,0.8,0.96,1):
-                            highlight=sm(0.62,0.96,l)
-                            gate=sm(-0.12,-0.025,above)
-                            strength=high*night*(1-keep)*(0.72+0.24*below)*(1-0.85*highlight*gate)
-                            self.assertTrue(0<=strength<=0.96+1e-12)
-                            self.assertLessEqual(strength,prev+1e-12)
-                            if keep==1 or high==0 or night==0: self.assertEqual(strength,0)
-                            prev=strength
+        for known in (False,True):
+            for d in (-1,0,0.99,0.995,1):
+                for above in (-0.1,-0.045,-0.018,0,0.008,0.2):
+                    side=sm(-0.018,0.008,above)
+                    below=1-sm(-0.045,0.015,above)
+                    keep=sm(0.9902681,0.9986295,d)*side if known else 0
+                    for high in (0,0.5,1):
+                        for night in (0,0.5,1):
+                            prev=1
+                            for l in (0,0.4,0.6,0.88,1):
+                                highlights=sm(0.4,0.88,l)*side
+                                strength=high*(night*(1-below)+below)*(0.52+0.48*below)*(1-keep)*(1-highlights)
+                                self.assertTrue(0<=strength<=1+1e-12)
+                                self.assertLessEqual(strength,prev+1e-12)
+                                if above<=-0.045: self.assertAlmostEqual(strength,high)
+                                if above>=0.008 and l>=0.88: self.assertEqual(strength,0)
+                                prev=strength
 
     def test_pack_warm_highlights_and_clouds(self):
         def sm(a,b,x):
@@ -447,14 +449,14 @@ class HighAirV2(unittest.TestCase):
         self.assertIn("skyDepthAt(Dh,p)", pack)
         self.assertIn("HasDhOpaque == 1 && !(skyDepthAt(DhOpaque,p) >= 0.99999)", pack)
         self.assertIn("smoothstep(0.8660254,0.9902681,clamp(d,-1.0,1.0))", pack)
-        self.assertIn("if (keep >= 1.0) return pic;", pack)
+        self.assertIn("PackSunKnown==1 ? smoothstep(0.9902681,0.9986295,d)*skySide", pack)
         self.assertIn("if (PackSkyGrade == 0) return pic;", pack)
-        self.assertIn("fogSolarWeights(n, th, solarFilter);", pack)
+        self.assertIn("fogSolarWeights(n, DhGroundPackSun.direction(l), solarFilter);", pack)
         self.assertIn("GL20.glUniform1fv(uFogWeights, FOG_WEIGHTS);", pack)
         self.assertIn('glGetUniformLocation(p, "Weights[0]")', pack)
         self.assertIn("smoothstep(0.0,1.5,k)", pack)
-        self.assertIn("max(lum(pic),0.80*peak)", pack)
-        self.assertIn("smoothstep(-0.12,-0.025,above)", pack)
+        self.assertIn("max(lum(pic),0.92*peak)", pack)
+        self.assertIn("smoothstep(-0.018,0.008,above)", pack)
         self.assertIn("cloud *= 1.0-HighAir.x*packSolarKeep", pack)
         self.assertIn("if (HighAir.x < 1.0) air = waterAir(p, pic);", pack)
         self.assertIn("GL20.glUniform1i(uPackSkyGrade, PACK_SKY_GRADE ? 1 : 0);", pack)

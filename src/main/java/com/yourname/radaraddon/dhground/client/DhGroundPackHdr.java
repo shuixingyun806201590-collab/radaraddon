@@ -144,7 +144,8 @@ public final class DhGroundPackHdr {
             double dip=DhGroundMesh.dipFor(height,bend,DhGroundConfig.meshPlanetKm()*1000.0,start);
             dip+=(DhGroundHighAir.tangentDip(height,radius,start)-dip)*weight;
             if(!Double.isFinite(dip)){reason="invalid horizon";return;}
-            double angle=2*Math.PI*level.getTimeOfDay(pt);
+            var packSun=DhGroundPackSun.direction(level);
+            if(packSun==null){reason="unknown pack solar orbit";return;}
             var fog=level.getSkyColor(cam,pt);
             float dry=1f-Math.max(level.getRainLevel(pt),level.getThunderLevel(pt));
             STATE.save();
@@ -188,7 +189,7 @@ public final class DhGroundPackHdr {
                 GL20.glUniformMatrix4fv(uInv,false,MATRIX);
                 GL20.glUniform4f(uParams,(float)height,(float)dip,weight,dry);
                 GL20.glUniform3f(uFog,(float)fog.x,(float)fog.y,(float)fog.z);
-                GL20.glUniform3f(uSun,(float)-Math.sin(angle),(float)Math.cos(angle),0f);
+                GL20.glUniform3f(uSun,packSun.x,packSun.y,packSun.z);
                 GL11.glDrawArrays(GL11.GL_TRIANGLES,0,3);
                 applied=true; frames++; reason="experimental active ("+format+")";
             } finally {
@@ -334,12 +335,14 @@ public final class DhGroundPackHdr {
             if(!(len2>1e-12)) discard;
             vec3 ray=q.xyz*inversesqrt(len2)*(q.w<0.0?-1.0:1.0);
             float elev=asin(clamp(ray.y,-1.0,1.0)), above=elev+Params.y;
-            float solar=smoothstep(0.8660254,0.9902681,dot(ray,Sun));
+            float solar=smoothstep(0.9902681,0.9986295,dot(ray,Sun));
             float a=0.55*Params.z*atmosphereOpacity(elev,Params.y,Sun.y)*(1.0-solar)*smoothstep(0.0,0.035,above);
             if(!(a>0.0)) discard;
             // Palette is display-space; approximate linear radiance only for
             // explicitly certified linear colortex0 packs, not arbitrary G-buffers.
-            vec3 c=clamp(atmosphereColour(Params.x,Params.y,elev,Fog,ray,Sun,Params.w),0.0,1.0);
+            vec3 neutralRay=vec3(0.0,sin(elev),cos(elev));
+            vec3 neutralSun=vec3(sqrt(max(0.0,1.0-Sun.y*Sun.y)),Sun.y,0.0);
+            vec3 c=clamp(atmosphereColour(Params.x,Params.y,elev,Fog,neutralRay,neutralSun,Params.w),0.0,1.0);
             o=vec4(pow(c,vec3(2.2)),a);
         }
         """;

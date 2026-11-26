@@ -69,7 +69,7 @@ public final class DhGroundMeshAfterPack {
 	private static Object packDhCompat;
 	private static String packWaterWay = "geometric fallback (not sampled)";
 	private static float meshNear, meshFar, meshReach;
-	private static int uHighAir, uPlanetCurve, uMeshReach, uPackSun, uPackSkyGrade, uHdrSky;
+	private static int uHighAir, uPlanetCurve, uMeshReach, uPackSun, uPackSunKnown, uPackSkyGrade, uHdrSky;
 	private static final boolean PACK_SKY_GRADE = !Boolean.getBoolean("radar.farmesh.opt.noPackSkyGrade");
 	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog, uEdgeFar, uEdgeReach;
 	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
@@ -618,7 +618,9 @@ public final class DhGroundMeshAfterPack {
 				sunYHigh = (float)Math.cos(angle);
 				dry = 1f - Math.max(lv.getRainLevel(pt), lv.getThunderLevel(pt));
 			}
-			GL20.glUniform3f(uPackSun,sunX,sunYHigh,0f);
+			var packSun=overworld?DhGroundPackSun.direction(lv):null;
+			GL20.glUniform3f(uPackSun,packSun==null?sunX:packSun.x,packSun==null?sunYHigh:packSun.y,packSun==null?0f:packSun.z);
+			GL20.glUniform1i(uPackSunKnown,packSun==null?0:1);
 			GL20.glUniform1i(uPackSkyGrade, PACK_SKY_GRADE ? 1 : 0);
 			GL20.glUniform1i(uHdrSky, DhGroundPackHdr.applied() ? 1 : 0);
 			// Physical altitude must not depend on the optional weather-tone path.
@@ -830,7 +832,7 @@ public final class DhGroundMeshAfterPack {
 		double th = 2 * Math.PI * l.getTimeOfDay(partial);
 		float solarFilter = l.dimension() == net.minecraft.world.level.Level.OVERWORLD
 			? DhGroundHighAir.skyWeight(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().y - l.getSeaLevel()) : 0f;
-		fogSolarWeights(n, th, solarFilter);
+		fogSolarWeights(n, DhGroundPackSun.direction(l), solarFilter);
 		if (fogReady()) {
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fogFbo);
 			GL11.glViewport(0, 0, 1, 1);
@@ -918,16 +920,15 @@ public final class DhGroundMeshAfterPack {
 
 	// Use the same inverse clip ray as packRay. Only eight CPU probes;
 	// no new GPU pass or readback. Preserve the old low-altitude estimator.
-	private static void fogSolarWeights(int n, double sunAngle, float filter) {
-		float sx = (float)-Math.sin(sunAngle), sy = (float)Math.cos(sunAngle);
+	private static void fogSolarWeights(int n, org.joml.Vector3f sun, float filter) {
 		for (int i = 0; i < n; i++) {
 			float weight = 1f;
-			if (filter > 0f) {
+			if (filter > 0f && sun != null) {
 				INV.transform(RAY.set(2f*PTS[2*i]-1f, 2f*PTS[2*i+1]-1f, 0f, 1f));
 				double len = Math.sqrt((double)RAY.x*RAY.x + (double)RAY.y*RAY.y + (double)RAY.z*RAY.z);
 				if (!(len > 1e-12) || !Double.isFinite(len)) weight = 0f;
 				else {
-					float d = (float)((RAY.x*sx + RAY.y*sy)/len) * (RAY.w < 0f ? -1f : 1f);
+					float d = (float)((RAY.x*sun.x + RAY.y*sun.y + RAY.z*sun.z)/len) * (RAY.w < 0f ? -1f : 1f);
 					weight = 1f - smooth(0.8660254f, 0.9902681f, d);
 				}
 			}
@@ -1253,6 +1254,7 @@ public final class DhGroundMeshAfterPack {
 			uniform vec4 HighAir;
 			uniform vec2 PlanetCurve;
 			uniform vec3 PackSun;
+			uniform int PackSunKnown;
 			uniform int PackSkyGrade, HdrSky;
 			uniform float MeshReach;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -2151,7 +2153,11 @@ public final class DhGroundMeshAfterPack {
 			}
 			vec3 packAirTarget(vec2 p,float elev) {
 			    vec3 ray = packRay(p), sun = highAirSun();
-			    vec3 c = atmosphereColour(HighAir.y,Dip,elev,Sky,ray,sun,HighAir.w);
+			    // The pack owns its directional solar aureole, flare and sunset
+			    // extinction. Grade only an azimuth-neutral atmospheric background.
+			    vec3 neutralRay=vec3(0.0,sin(elev),cos(elev));
+			    vec3 neutralSun=vec3(sqrt(max(0.0,1.0-sun.y*sun.y)),sun.y,0.0);
+			    vec3 c = atmosphereColour(HighAir.y,Dip,elev,Sky,neutralRay,neutralSun,HighAir.w);
 			    vec3 surfaceFog = mix(c,Sky,smoothstep(0.12,0.50,sun.y));
 			    float surface = outerSurfaceWeight(HighAir.y,Dip,elev,PlanetCurve.x,PlanetCurve.y);
 			    return mix(c,surfaceFog*vec3(0.52,0.63,0.72),surface);
@@ -2160,8 +2166,8 @@ public final class DhGroundMeshAfterPack {
 			// solar vector is only a proxy (some packs rotate it); do not use
 			// the curved horizon, weather or a reconstructed disc to clip it.
 			float packSolarKeep(float d) {
-			    // Full protection inside about 8 degrees; smoothly feather to 30.
-			    return smoothstep(0.8660254,0.9902681,clamp(d,-1.0,1.0));
+			    // No directional protection for an unknown pack orbit.
+			    return PackSunKnown == 1 ? smoothstep(0.8660254,0.9902681,clamp(d,-1.0,1.0)) : 0.0;
 			}
 			// Call only after clearPackSky has succeeded for this fragment.
 			vec3 highSkyGradeClear(vec2 p, vec3 pic, float elev) {
@@ -2169,22 +2175,18 @@ public final class DhGroundMeshAfterPack {
 			    vec3 ray = packRay(p), sun = highAirSun();
 			    float d = clamp(dot(ray,sun),-1.0,1.0);
 			    float above = elev+Dip;
-			    float keep = packSolarKeep(d);
-			    if (keep >= 1.0) return pic;
-			    // Protect strong existing highlights even if the pack's apparent
-			    // solar direction differs. Do not manufacture new flare or use
-			    // a hard screen-space shape. This is not a true HDR solar mask.
-			    // Warm red/orange highlights can have modest luminance even
-			    // when one channel is saturated. Preserve those near the limb.
-			    float peak = max(pic.r,max(pic.g,pic.b));
-			    float highlights = smoothstep(0.62,0.96,max(lum(pic),0.80*peak));
-			    float highlightGate = smoothstep(-0.12,-0.025,above);
-			    float night = atmosphereOpacity(elev,Dip,sun.y);
-			    float below = 1.0-smoothstep(-0.045,0.015,above);
-			    // Keep a portion of the pack's own sky signal above the limb;
-			    // continue filling the unclassified lower planet background.
-			    float strength = HighAir.z*night*(1.0-keep)*mix(0.72,0.96,below)
-			        * (1.0-0.85*highlights*highlightGate);
+			    // Protect the actual bright picture, not a 30-degree hole around
+			    // a guessed orbit. A small known-orbit shoulder protects dim discs.
+			    float skySide=smoothstep(-0.018,0.008,above);
+			    float keep=PackSunKnown==1 ? smoothstep(0.9902681,0.9986295,d)*skySide : 0.0;
+			    float peak=max(pic.r,max(pic.g,pic.b));
+			    float highlights=smoothstep(0.40,0.88,max(lum(pic),0.92*peak))*skySide;
+			    float night=atmosphereOpacity(elev,Dip,sun.y);
+			    float below=1.0-smoothstep(-0.045,0.015,above);
+			    // Below the curved limb the planet must own the background.
+			    // Above it keep existing BSL optics, including warm dim highlights.
+			    float strength=HighAir.z*mix(night,1.0,below)*mix(0.52,1.0,below)
+			        *(1.0-keep)*(1.0-highlights);
 			    // The opt-in HDR stage owns the upper sky on this frame only.
 			    if (HdrSky == 1) strength *= 1.0-smoothstep(0.0,0.035,above);
 			    if (!(strength > 0.0)) return pic;
@@ -2270,6 +2272,7 @@ public final class DhGroundMeshAfterPack {
 			uHighAir = GL20.glGetUniformLocation(p, "HighAir");
 			uPlanetCurve = GL20.glGetUniformLocation(p, "PlanetCurve");
 			uPackSun = GL20.glGetUniformLocation(p, "PackSun");
+			uPackSunKnown = GL20.glGetUniformLocation(p, "PackSunKnown");
 			uPackSkyGrade = GL20.glGetUniformLocation(p, "PackSkyGrade");
 			uHdrSky = GL20.glGetUniformLocation(p, "HdrSky");
 			uMeshReach = GL20.glGetUniformLocation(p, "MeshReach");
