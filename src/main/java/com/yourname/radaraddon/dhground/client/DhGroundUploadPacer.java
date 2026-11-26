@@ -29,5 +29,15 @@ final class DhGroundUploadPacer {
     static long dhInterval(boolean limited) { return limited ? 2_000_000_000L : 1_000_000_000L; }
     static long dhBudget(boolean limited) { return limited ? 40_000_000L : 250_000_000L; }
     static int dhColumns(boolean limited) { return limited ? 64 : 1024; }
+    // The worst flight workload is near terrain, not at orbital altitude.
+    static boolean lowCruise(double height, double speed) {
+        return height < 512 && speed >= 80;
+    }
+    static boolean cruisePressure(boolean cruise, long last, long median, int pending) {
+        return cruise && (last >= 25_000_000L || median >= 22_000_000L || pending >= 128);
+    }
+    static int requestLimit(boolean pressure, int pending) {
+        return Math.max(0, Math.min(pressure ? 32 : 128, (pressure ? 128 : 512) - pending));
+    }
     static int next(int lane) { return (lane+1)%3; }
 }
