@@ -14,3 +14,15 @@ Follow-up audit: separate sky weight and actual altitude from pack weather tone;
 
 ## V1 second iteration
 Fix pack sky mode binding: cover/horizon use mesh texture, not Pic; sky grading now blend-only with frame dimensions, projection and depth gates. Actual horizontal range controls the sea-level optical column rather than artificial downward angle; ordinary mesh uses an independently reconstructed physical height and applies it to cloud shadow projection. Missing-depth fallback ramps from legacy estimate. Ordinary upper sky grade now depends on dry daylight; solar neighbourhood gets an angular opacity guard. These are artistic approximations; cloud/solar preservation and seam behavior need real captures. 2230 JS numerical/source assertions, including monotonic transmission and invariance to synthetic parabola, passed before commit. No Gradle or real game test. No extra textures, draw calls or chunk work.
+
+Independent Java verification: copied the exact committed DhGroundHighAir.java (Git blob 2474a457a7a38b16a1ba0b15bcd20c3eaf9b2511 verified with git hash-object) into a temporary directory, compiled it with javac and ran HighAirTest. PASS 44709 assertions normal, PASS 48710 rollback. These are bounded parameter sweeps and helper-only checks, not thousands of distinct rendering tests. Reproduce from repo root with a temporary output directory:
+
+```sh
+out=$(mktemp -d)
+javac -d "$out" src/main/java/com/yourname/radaraddon/dhground/client/DhGroundHighAir.java tools/ai/HighAirTest.java
+java -cp "$out" com.yourname.radaraddon.dhground.client.HighAirTest
+java -Dradar.farmesh.noHighAir=true -cp "$out" com.yourname.radaraddon.dhground.client.HighAirTest
+rm -r "$out"
+```
+
+Still not compiled: full Forge integration or both real GLSL programs. Next test: one real build and a single consolidated set of 8km/35km captures, BSL blend and no pack, noon/rain/night, direct sun and vertical down, check low altitude and flight trace. If BSL cover/horizon mode is used, the pack sky intentionally remains unchanged. No changes to radius or generated cloud coverage.
