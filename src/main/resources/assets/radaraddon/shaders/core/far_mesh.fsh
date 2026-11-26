@@ -455,7 +455,8 @@ void main() {
             vec3 v = normalize(-viewPos);
             float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
             float spec = waterHalfSpec(n,SunDir,v);
-            float glint = mix(pow(spec, 400.0)*0.35, pow(spec, 100.0)*0.12 + pow(spec, 24.0)*0.025, FarHighAir);
+            float glint = pow(spec, 400.0)*0.35;
+            if (FarHighAir > 0.0) glint = mix(glint, pow(spec, 100.0)*0.12 + pow(spec, 24.0)*0.025, FarHighAir);
             lit = mix(lit, sky, fresnel) + SunColour * glint;
         }
         float fa = clamp((vertexDistance - FarFog.x) / max(1.0, FarFog.y - FarFog.x), 0.0, 1.0);
@@ -548,8 +549,12 @@ void main() {
         if (!water) g = mix(vec3(gl), g, 1.0 + 0.15 * T);
         g = mix(g, vec3(gl), pow(1.0 - T, FarHaze.y));
         vec3 hazeTarget = FarHazeColor;
-        vec3 airSun = meshAirSun();
-        float twilightMix = FarSkyParams.y*(1.0-smoothstep(0.12,0.50,airSun.y));
+        vec3 airSun = vec3(0.0,-1.0,0.0);
+        float twilightMix = 0.0;
+        if (FarSkyParams.y > 0.0) {
+            airSun = meshAirSun();
+            twilightMix = FarSkyParams.y*(1.0-smoothstep(0.12,0.50,airSun.y));
+        }
         if (twilightMix > 0.001) {
             vec3 vr = normalize(viewPos);
             vec3 worldRay = vec3(dot(vr,normalize(mat3(ModelViewMat)*vec3(1.0,0.0,0.0))),dot(vr,normalize(upV)),dot(vr,normalize(mat3(ModelViewMat)*vec3(0.0,0.0,1.0))));
@@ -606,11 +611,12 @@ void main() {
                 // vector. Fade the tiny near-degenerate region to zero
                 // rather than normalizing zero or inventing a highlight.
                 float spec = waterHalfSpec(n,SunDir,v);
-                float glint = mix(pow(spec,300.0)*0.4, pow(spec,100.0)*0.13+pow(spec,24.0)*0.025,FarHighAir);
+                float glint = pow(spec,300.0)*0.4;
+                if (FarHighAir > 0.0) glint = mix(glint, pow(spec,100.0)*0.13+pow(spec,24.0)*0.025,FarHighAir);
                 g += SunColour * glint * high * FarCloud.z * lit * airW;
             }
         }
-        if (FarCloud.w > 0.0) {
+        if (FarCloud.w > 0.0 && FarCloudSun.w != 0.0) {
             // (AIRC review 11-25: meshClouds off (FarCloudSun.w < 0) the shadows exactly as before (the approved freeze, V8): two
             // octaves of cloudValue, no sun offset. Only with the far clouds on, each shadow under its cloud along the sun)
             if (FarCloudSun.w < 0.0) {
@@ -642,7 +648,8 @@ void main() {
         // depth and material opaque: enabling blending here breaks the DH
         // cover and dual ground/water passes.
         float coverageFade = 1.0 - fe * fe * (3.0 - 2.0 * fe);
-        vec3 terminal = coverageFade < 0.999 ? edgeSky(FarFogColor.rgb) : FarFogColor.rgb;
+        vec3 terminal = FarFogColor.rgb;
+        if (FarSkyParams.y > 0.0 && coverageFade < 0.999) terminal = edgeSky(terminal);
         fragColor = vec4(mix(terminal, g, coverageFade), 1.0);
         return;
     }
