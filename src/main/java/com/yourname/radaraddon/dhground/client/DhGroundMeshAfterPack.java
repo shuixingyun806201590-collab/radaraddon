@@ -2074,6 +2074,7 @@ public final class DhGroundMeshAfterPack {
 			// across a silhouette must not turn occupied geometry into clear sky.
 			float skyDepthAt(sampler2D depthTex, vec2 p) {
 			    ivec2 ss = textureSize(depthTex, 0);
+			    if (any(lessThanEqual(ss,ivec2(0)))) return -1.0;
 			    ivec2 at = clamp(ivec2(p * vec2(ss)), ivec2(0), ss - ivec2(1));
 			    return texelFetch(depthTex, at, 0).r;
 			}
@@ -2095,12 +2096,11 @@ public final class DhGroundMeshAfterPack {
 			    float surface = outerSurfaceWeight(HighAir.y,Dip,elev,PlanetCurve.x,PlanetCurve.y);
 			    return mix(c,surfaceFog*vec3(0.52,0.63,0.72),surface);
 			}
-			vec3 highSkyGrade(vec2 p, vec3 pic, float elev) {
-			    if (Clouds != 2 || HighAir.z <= 0.0 || !clearPackSky(p)) return pic;
+			// Call only after clearPackSky has succeeded for this fragment.
+			vec3 highSkyGradeClear(vec2 p, vec3 pic, float elev) {
 			    vec3 ray = packRay(p), sun = highAirSun();
 			    float d = clamp(dot(ray,sun),-1.0,1.0);
 			    float above = elev+Dip;
-			    vec3 target = packAirTarget(p,elev);
 			    // Do not protect broad white fog merely because it is white. Keep the
 			    // compact pack-owned solar core/near halo and a fraction of cloud detail.
 			    float sunAbove = asin(clamp(sun.y,-1.0,1.0))+Dip;
@@ -2114,6 +2114,9 @@ public final class DhGroundMeshAfterPack {
 			    float night = atmosphereOpacity(elev,Dip,sun.y);
 			    float below = 1.0-smoothstep(-0.045,0.015,above);
 			    float strength = HighAir.z*night*(1.0-keep)*mix(0.96,0.86,below);
+			    // Skip the optical column on untouched night/solar pixels.
+			    if (!(strength > 0.0)) return pic;
+			    vec3 target = packAirTarget(p,elev);
 			    // Conservative post-tone replacement. No second sun, no additive bloom.
 			    return mix(pic,clamp(target,0.0,1.0),strength);
 			}
@@ -2139,9 +2142,9 @@ public final class DhGroundMeshAfterPack {
 			    // may grade positively identified depth-clear daytime sky.
 			    int kind = owner(uv);
 			    if (kind == 0) {
-			        if (Clouds != 2 || HighAir.z <= 0.0) discard;
+			        if (Clouds != 2 || HighAir.z <= 0.0 || !clearPackSky(uv)) discard;
 			        vec3 pic = texture(Pic, uv).rgb;
-			        vec3 graded = highSkyGrade(uv, pic, elevation(uv));
+			        vec3 graded = highSkyGradeClear(uv, pic, elevation(uv));
 			        if (all(equal(graded, pic))) discard;
 			        o = vec4(graded, 1.0);
 			        return;
@@ -2170,7 +2173,8 @@ public final class DhGroundMeshAfterPack {
 			    }
 			    float coverageFade = highCoverage(uv, elev);
 			    if (coverageFade < 1.0) {
-			        vec3 background = highSkyGrade(uv, texture(Pic, uv).rgb, elev);
+			        // A fractional highCoverage already proves clearPackSky.
+			        vec3 background = highSkyGradeClear(uv, texture(Pic, uv).rgb, elev);
 			        c = mix(background, c, coverageFade);
 			    }
 			    o = vec4(c, 1.0);

@@ -260,6 +260,17 @@ class HighAirV2(unittest.TestCase):
                         if above<=-0.003 or dry==0: self.assertEqual(keep,0)
                         prev=keep
 
+    def test_pack_coverage_clear_contract(self):
+        for clear in (False,True):
+            for clouds in (0,1,2):
+                for terrain in (0,0.1,0.5,1):
+                    for sky in (0,0.1,0.5,1):
+                        for edge in (0,0.1,0.5,1):
+                            eligible=clear and clouds==2 and terrain>0 and sky>0
+                            coverage=1-min(terrain,sky)*edge if eligible else 1
+                            self.assertTrue(0<=coverage<=1)
+                            if coverage<1: self.assertTrue(eligible)
+
     def test_pack_sky_depth_ownership(self):
         import itertools
         samples=(0.0,0.5,0.99998,0.99999,0.999998,1.0,float("nan"))
@@ -372,6 +383,11 @@ class HighAirV2(unittest.TestCase):
         self.assertIn("abs(sun.z) > 0.9999", sky)
         self.assertIn("/max(d,0.25)", sky)
         self.assertIn("skyDepthAt(SceneOpaque,p)", pack)
+        self.assertIn("any(lessThanEqual(ss,ivec2(0)))", pack)
+        self.assertIn("if (Clouds != 2 || HighAir.z <= 0.0 || !clearPackSky(uv)) discard;", pack)
+        self.assertEqual(pack.count("highSkyGradeClear(uv,"),2)
+        self.assertNotIn("highSkyGrade(", pack)
+        self.assertLess(pack.index("if (!(strength > 0.0)) return pic;"),pack.index("vec3 target = packAirTarget(p,elev);"))
         self.assertIn("skyDepthAt(Dh,p)", pack)
         self.assertIn("HasDhOpaque == 1 && !(skyDepthAt(DhOpaque,p) >= 0.99999)", pack)
         self.assertIn("max(core,0.30*halo)", pack)

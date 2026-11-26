@@ -85,3 +85,6 @@ Azimuth at zenith/nadir or a vertical sun is undefined; fade the directional twi
 
 ## Atmosphere V5 B.2 — immediate compile-contract and ownership review
 B.1 used an enhanced for loop on MATRIX; the declaration is FloatBuffer, not float[]. Corrected to absolute indexed reads (does not change buffer position). Added the existing borrowed DH opaque-depth attachment to the sky eligibility predicate when available; no new texture allocation or readback. 19208 modeled depth/availability cases passed in chat; actual GL formats and Java/GLSL compile still unverified. The previous B.1 intermediate commit is superseded and should not be built alone.
+
+## Atmosphere V5 B.3 — compositor hot path review
+Fail closed for a zero-size depth attachment; discard non-clear sky before evaluating its colour. Both remaining highSkyGradeClear call sites have an explicit clear-depth gate (direct or via fractional highCoverage). Remove the duplicate depth sampling in the mesh fade path and skip the optical target on zero-strength pixels. 384 modeled coverage cases and call-site contracts passed in chat. This is a source-level optimization; actual GPU performance and shader compilation remain unmeasured. No change to existing water ownership/alpha or new pass.
