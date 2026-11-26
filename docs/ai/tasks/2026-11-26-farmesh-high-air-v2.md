@@ -121,3 +121,6 @@ Bounded deterministic near-first scan (128 candidates maximum per call), five-mi
 
 ## V7 P5 — exact spatial bounds and failure cleanup
 Macro candidates now require the entire 16 km cell inside the actual camera's 128–800 km annulus, including partially sampled cells after movement. The planner allocates only on the enabled worker. HDR checks GL capability inside its guarded fallback; release partial HDR objects on shader/program initialization failure and delete a failed shader in shared compiler helper. P4 exact hash-matched Java regression ran 449517 data and 31833 planner assertions. P5 standalone test expanded; live GL/Forge not run. No persistent world cache or HDR terrain integration yet.
+
+## V7 P6 — reproducible standalone gate
+Run python tools/ai/test_farmesh_v7.py for Java 17 standalone data regression plus GLSL link checks (requires glslangValidator). Explicit --java-only skips GLSL and reports that limitation. Missing tools and test failures exit nonzero. P5 hash-matched Java sources executed: 449517 data assertions and 142656 planner assertions passed. glslangValidator unavailable in chat environment; no full Forge build or game test. Keep experimental switches off by default until actual BSL version/encoding and in-game scene behavior are verified.
