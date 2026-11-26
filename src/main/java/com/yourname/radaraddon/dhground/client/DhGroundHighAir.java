@@ -3,6 +3,7 @@ package com.yourname.radaraddon.dhground.client;
 /** High-altitude visual atmosphere. Artistic radius is independent of altitude. */
 final class DhGroundHighAir {
     private static final boolean DISABLED = Boolean.getBoolean("radar.farmesh.noHighAir");
+    private static final boolean LOW_RADIUS_RESTORE = !Boolean.getBoolean("radar.farmesh.opt.noLowRadiusRestore");
     private DhGroundHighAir() {}
     static float weight(double height) {
         if (DISABLED || !Double.isFinite(height)) return 0f;
@@ -18,7 +19,7 @@ final class DhGroundHighAir {
     // Explicit custom radii remain untouched; only the migrated defaults vary.
     static double visualRadius(double configured, double height) {
         if ((configured != 3000000.0 && configured != 5000000.0)
-                || Boolean.getBoolean("radar.farmesh.opt.noLowRadiusRestore")) return configured;
+                || !LOW_RADIUS_RESTORE) return configured;
         if (!Double.isFinite(height)) return configured;
         double w = smooth(2000.0, 8000.0, height);
         return 1.0 / ((1.0-w)/300000.0 + w/configured);
