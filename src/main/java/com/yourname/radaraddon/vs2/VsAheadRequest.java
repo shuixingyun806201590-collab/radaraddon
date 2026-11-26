@@ -2,13 +2,16 @@ package com.yourname.radaraddon.vs2;
 
 /** Monotonic vertical demand until the worker claims it; never mutate an executing fill. */
 public final class VsAheadRequest {
-    private int low;
-    private boolean claimed;
+    private volatile int low;
+    private volatile boolean claimed;
     public VsAheadRequest(int low) { this.low=low; }
-    public synchronized boolean lower(int requested) {
+    public boolean lower(int requested) {
         if (claimed || requested>=low) return false;
-        low=requested;
-        return true;
+        synchronized (this) {
+            if (claimed || requested>=low) return false;
+            low=requested;
+            return true;
+        }
     }
     public synchronized int claim() {
         if (claimed) throw new IllegalStateException("already claimed");
