@@ -94,9 +94,13 @@ final class DhGroundGlState {
 	 */
 	void syncCaches() {
 		for (int u = UNITS - 1; u >= 0; u--) {
+			// Raw GL was restored first. The cached active unit may still differ;
+			// if _activeTexture short-circuits, _bindTexture must not hit another unit.
+			GL13.glActiveTexture(GL13.GL_TEXTURE0 + u);
 			com.mojang.blaze3d.platform.GlStateManager._activeTexture(GL13.GL_TEXTURE0 + u);
 			com.mojang.blaze3d.platform.GlStateManager._bindTexture(textures[u]);
 		}
+		GL13.glActiveTexture(activeTexture);
 		com.mojang.blaze3d.platform.GlStateManager._activeTexture(activeTexture);
 		RenderSystem.blendFuncSeparate(blendSrcRgb, blendDstRgb, blendSrcAlpha, blendDstAlpha);
 		RenderSystem.depthFunc(depthFunc);

@@ -43,6 +43,18 @@ class HighAirV2(unittest.TestCase):
             self.assertLess(c, previous)
             previous = c
 
+    def test_twilight_opacity(self):
+        for day in (0, 0.1, 0.5, 1):
+            prev = 1
+            for i in range(201):
+                angle = -0.1 + i * 0.001
+                x = max(0, min(1, (angle + 0.035) / 0.06))
+                a = day + (1-day)*(1-x*x*(3-2*x))
+                self.assertGreaterEqual(a, 0)
+                self.assertLessEqual(a, 1+1e-12)
+                self.assertLessEqual(a, prev+1e-12)
+                prev = a
+
     def test_source_contracts(self):
         mesh, sky, cloud = (text(SHADERS / name) for name in ("far_mesh.fsh", "far_high_sky.fsh", "far_cloud.fsh"))
         pack = text(CLIENT / "DhGroundMeshAfterPack.java")
@@ -59,6 +71,16 @@ class HighAirV2(unittest.TestCase):
         self.assertIn("if (afterPack) DhGroundMeshAfterPack.abort();", java)
         self.assertIn("GL20.glBlendEquationSeparate(blendEquationRgb, blendEquationAlpha);", gl)
         self.assertIn("ticket != epoch", l1)
+        self.assertLess(java.index("DhGroundL1Feed.forget();"), java.index("DhGroundMeshTruth.forget();"))
+        self.assertIn("synchronized (PUBLISH_GATE)", l1)
+        self.assertIn("if (readNs >= 25_000_000L || did", l1)
+        self.assertIn("else DhGroundL1Feed.suspend();", java)
+        self.assertIn("if (!started) finishPass();", pack)
+        self.assertIn("!colourSizeOk || !depthSizeOk", pack)
+        self.assertIn("boolean complete = boundSize(1, 1)", pack)
+        self.assertIn("mix(day, 1.0, underside)", sky)
+        self.assertIn("mix(day, 1.0, underside)", mesh)
+        self.assertIn("GL13.glActiveTexture(GL13.GL_TEXTURE0 + u);\n\t\t\tcom.mojang.blaze3d.platform.GlStateManager._activeTexture", gl)
         self.assertIn("uniform vec3 FarSkyParams;", mesh)
         uniforms = json.loads(text(SHADERS / "far_mesh.json"))["uniforms"]
         self.assertEqual([u["count"] for u in uniforms if u["name"] == "FarSkyParams"], [3])
