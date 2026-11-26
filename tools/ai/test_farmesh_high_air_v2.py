@@ -246,19 +246,36 @@ class HighAirV2(unittest.TestCase):
                 self.assertAlmostEqual(dot(side,sun),0)
                 self.assertAlmostEqual(dot(side,up),0)
         for centre in (-0.12,-0.05,0,0.05,0.2):
-            for above in (-0.02,-0.003,0,0.006,0.1):
+            for above in (-0.10,-0.003,0,0.006,0.1):
                 for dry in (0,0.5,1):
                     prev=0
-                    for i in range(201):
-                        d=0.98+0.02*i/200
-                        visible=sm(-0.003,0.006,above)
-                        core=sm(0.9972,0.9994,d)*visible
-                        halo=sm(0.985,0.9972,d)*sm(-0.095,0.02,centre)*visible
-                        keep=max(core,0.30*halo)*dry
+                    for i in range(401):
+                        d=0.80+0.20*i/400
+                        keep=sm(0.8660254,0.9902681,d)
                         self.assertTrue(0<=keep<=1)
                         self.assertGreaterEqual(keep+1e-12,prev)
-                        if above<=-0.003 or dry==0: self.assertEqual(keep,0)
+                        if d>=0.9902681: self.assertEqual(keep,1)
+                        if d<=0.8660254: self.assertEqual(keep,0)
                         prev=keep
+
+    def test_pack_solar_grade_strength(self):
+        def sm(a,b,x):
+            t=max(0,min(1,(x-a)/(b-a)))
+            return t*t*(3-2*t)
+        for d in (-1,0,0.8660254,0.90,0.95,0.9902681,1):
+            keep=sm(0.8660254,0.9902681,d)
+            for above in (-0.1,-0.045,-0.003,0.015,0.2):
+                below=1-sm(-0.045,0.015,above)
+                for high in (0,0.5,1):
+                    for night in (0,0.5,1):
+                        prev=1
+                        for l in (0,0.3,0.62,0.8,0.96,1):
+                            highlight=sm(0.62,0.96,l)
+                            strength=high*night*(1-keep)*(0.72+0.24*below)*(1-0.85*highlight*(1-below))
+                            self.assertTrue(0<=strength<=0.96+1e-12)
+                            self.assertLessEqual(strength,prev+1e-12)
+                            if keep==1 or high==0 or night==0: self.assertEqual(strength,0)
+                            prev=strength
 
     def test_pack_coverage_clear_contract(self):
         for clear in (False,True):
@@ -390,7 +407,12 @@ class HighAirV2(unittest.TestCase):
         self.assertLess(pack.index("if (!(strength > 0.0)) return pic;"),pack.index("vec3 target = packAirTarget(p,elev);"))
         self.assertIn("skyDepthAt(Dh,p)", pack)
         self.assertIn("HasDhOpaque == 1 && !(skyDepthAt(DhOpaque,p) >= 0.99999)", pack)
-        self.assertIn("max(core,0.30*halo)", pack)
+        self.assertIn("smoothstep(0.8660254,0.9902681,clamp(d,-1.0,1.0))", pack)
+        self.assertIn("if (keep >= 1.0) return pic;", pack)
+        self.assertIn("if (PackSkyGrade == 0) return pic;", pack)
+        self.assertIn("GL20.glUniform1i(uPackSkyGrade, PACK_SKY_GRADE ? 1 : 0);", pack)
+        self.assertNotIn("max(core,0.30*halo)", pack)
+        self.assertIn("if (!afterPack && art && DhGroundConfig.meshArtSky()", java)
         self.assertIn("vec3 highAirSun()", pack)
         self.assertIn("vec3 meshAirSun()", mesh)
         self.assertNotIn("normalize(FarAirSun)", mesh)

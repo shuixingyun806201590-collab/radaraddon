@@ -897,7 +897,7 @@ public final class DhGroundMesh {
 		if (afterPack && !DhGroundMeshAfterPack.light(shader, camView, camProj, dipNow, level, e.getPartialTick(), fog)) return;
 		if (!afterPack && cam.y > level.getSeaLevel() + 1 && DhGroundConfig.horizonDisk() && (highSky < 1f || DhGroundMeshShader.highSky() == null)) drawDisk(e, cam, shader, level);
 		// (⑨: the zenith and the band of air, over the vanilla sky and the disk's edge, under the ground of ours)
-		if (art && DhGroundConfig.meshArtSky() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) DhGroundMeshSky.tint(e.getPoseStack().last().pose(), e.getProjectionMatrix(), dipNow, fog, dry * (1f - highSky));
+		if (!afterPack && art && DhGroundConfig.meshArtSky() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) DhGroundMeshSky.tint(e.getPoseStack().last().pose(), e.getProjectionMatrix(), dipNow, fog, dry * (1f - highSky));
 		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, dipNow, art ? HAZE : null, fog, highSky,
 			2 * Math.PI * level.getTimeOfDay(e.getPartialTick()), dry, bend / (2 * planet), curveFrom);
 		float far = (float) DhGroundHighAir.meshFarPlane(reach,height,bend/(2*planet),curveFrom,highAir), near = 16f;

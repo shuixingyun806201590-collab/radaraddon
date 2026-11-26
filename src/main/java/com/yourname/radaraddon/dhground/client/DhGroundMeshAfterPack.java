@@ -69,7 +69,8 @@ public final class DhGroundMeshAfterPack {
 	private static Object packDhCompat;
 	private static String packWaterWay = "geometric fallback (not sampled)";
 	private static float meshNear, meshFar, meshReach;
-	private static int uHighAir, uPlanetCurve, uMeshReach, uPackSun;
+	private static int uHighAir, uPlanetCurve, uMeshReach, uPackSun, uPackSkyGrade;
+	private static final boolean PACK_SKY_GRADE = !Boolean.getBoolean("radar.farmesh.opt.noPackSkyGrade");
 	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog, uEdgeFar, uEdgeReach;
 	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
 	private static boolean primed;
@@ -614,6 +615,7 @@ public final class DhGroundMeshAfterPack {
 				dry = 1f - Math.max(lv.getRainLevel(pt), lv.getThunderLevel(pt));
 			}
 			GL20.glUniform3f(uPackSun,sunX,sunYHigh,0f);
+			GL20.glUniform1i(uPackSkyGrade, PACK_SKY_GRADE ? 1 : 0);
 			// Physical altitude must not depend on the optional weather-tone path.
 			// Do not substitute a sampled fog colour on a frame without a completed sample.
 			GL20.glUniform4f(uHighAir, fogThisFrame ? highAir : 0f, highAir > 0f || highSky > 0f ? highHeight : 0f, highSky, dry);
@@ -1202,6 +1204,7 @@ public final class DhGroundMeshAfterPack {
 			uniform vec4 HighAir;
 			uniform vec2 PlanetCurve;
 			uniform vec3 PackSun;
+			uniform int PackSkyGrade;
 			uniform float MeshReach;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 			bool inside(vec2 p) { return all(greaterThanEqual(p, vec2(0.0))) && all(lessThanEqual(p, vec2(1.0))); }
@@ -2096,28 +2099,33 @@ public final class DhGroundMeshAfterPack {
 			    float surface = outerSurfaceWeight(HighAir.y,Dip,elev,PlanetCurve.x,PlanetCurve.y);
 			    return mix(c,surfaceFog*vec3(0.52,0.63,0.72),surface);
 			}
+			// Preserve the pack's already-tonemapped optics. Vanilla's nominal
+			// solar vector is only a proxy (some packs rotate it); do not use
+			// the curved horizon, weather or a reconstructed disc to clip it.
+			float packSolarKeep(float d) {
+			    // Full protection inside about 8 degrees; smoothly feather to 30.
+			    return smoothstep(0.8660254,0.9902681,clamp(d,-1.0,1.0));
+			}
 			// Call only after clearPackSky has succeeded for this fragment.
 			vec3 highSkyGradeClear(vec2 p, vec3 pic, float elev) {
+			    if (PackSkyGrade == 0) return pic;
 			    vec3 ray = packRay(p), sun = highAirSun();
 			    float d = clamp(dot(ray,sun),-1.0,1.0);
 			    float above = elev+Dip;
-			    // Do not protect broad white fog merely because it is white. Keep the
-			    // compact pack-owned solar core/near halo and a fraction of cloud detail.
-			    float sunAbove = asin(clamp(sun.y,-1.0,1.0))+Dip;
-			    // Retain a visible portion of the pack disc even when the centre
-			    // has set. Use a separate weaker, broad angular shoulder instead
-			    // of a hard annulus or a luminance-based mask.
-			    float visibleRay = smoothstep(-0.003,0.006,above);
-			    float core = smoothstep(0.9972,0.9994,d)*visibleRay;
-			    float halo = smoothstep(0.985,0.9972,d)*smoothstep(-0.095,0.02,sunAbove)*visibleRay;
-			    float keep = clamp(max(core,0.30*halo)*HighAir.w,0.0,1.0);
+			    float keep = packSolarKeep(d);
+			    if (keep >= 1.0) return pic;
+			    // Protect strong existing highlights even if the pack's apparent
+			    // solar direction differs. Do not manufacture new flare or use
+			    // a hard screen-space shape. This is not a true HDR solar mask.
+			    float highlights = smoothstep(0.62,0.96,lum(pic));
 			    float night = atmosphereOpacity(elev,Dip,sun.y);
 			    float below = 1.0-smoothstep(-0.045,0.015,above);
-			    float strength = HighAir.z*night*(1.0-keep)*mix(0.96,0.86,below);
-			    // Skip the optical column on untouched night/solar pixels.
+			    // Keep a portion of the pack's own sky signal above the limb;
+			    // continue filling the unclassified lower planet background.
+			    float strength = HighAir.z*night*(1.0-keep)*mix(0.72,0.96,below)
+			        * (1.0-0.85*highlights*(1.0-below));
 			    if (!(strength > 0.0)) return pic;
 			    vec3 target = packAirTarget(p,elev);
-			    // Conservative post-tone replacement. No second sun, no additive bloom.
 			    return mix(pic,clamp(target,0.0,1.0),strength);
 			}
 			// Keep material tags in Mesh.a untouched. Coverage is a separate, final
@@ -2199,6 +2207,7 @@ public final class DhGroundMeshAfterPack {
 			uHighAir = GL20.glGetUniformLocation(p, "HighAir");
 			uPlanetCurve = GL20.glGetUniformLocation(p, "PlanetCurve");
 			uPackSun = GL20.glGetUniformLocation(p, "PackSun");
+			uPackSkyGrade = GL20.glGetUniformLocation(p, "PackSkyGrade");
 			uMeshReach = GL20.glGetUniformLocation(p, "MeshReach");
 		uFogSky = GL20.glGetUniformLocation(p, "FogSky");
 			uScene = GL20.glGetUniformLocation(p, "Scene");
