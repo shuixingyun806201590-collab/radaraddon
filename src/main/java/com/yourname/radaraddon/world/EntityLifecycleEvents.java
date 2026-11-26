@@ -62,6 +62,10 @@ public final class EntityLifecycleEvents {
                 EntityLifecycleAudit<Entity> audit=LEVELS.get(src.getLevel());
                 src.sendSuccess(()->Component.literal("[HSE] lifecycle "+(!ENABLED?"off; enable -Dradar.hse.lifecycleAudit=true":audit==null?"no observed events":audit.report())),false);
                 return 1;
+            })).then(Commands.literal("reset_perf").executes(c->{
+                HseServerPerfEvents.reset();
+                c.getSource().sendSuccess(()->Component.literal("[HSE] server observation window cleared"),false);
+                return 1;
             })));
     }
 }
