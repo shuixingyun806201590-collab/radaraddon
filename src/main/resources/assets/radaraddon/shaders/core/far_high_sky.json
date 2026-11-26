@@ -56,6 +56,7 @@
         1
       ]
     },
+    {"name":"AirPlanet","type":"float","count":2,"values":[0,0]},
     {
       "name": "AirSun",
       "type": "float",

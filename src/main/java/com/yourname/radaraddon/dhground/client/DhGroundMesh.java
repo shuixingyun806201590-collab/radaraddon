@@ -886,7 +886,7 @@ public final class DhGroundMesh {
 		// (⑨: the zenith and the band of air, over the vanilla sky and the disk's edge, under the ground of ours)
 		if (art && DhGroundConfig.meshArtSky() && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) DhGroundMeshSky.tint(e.getPoseStack().last().pose(), e.getProjectionMatrix(), dipNow, fog, dry * (1f - highSky));
 		if (!afterPack && DhGroundConfig.meshSky() && overSea > 0) DhGroundMeshSky.draw(e.getPoseStack().last().pose(), e.getProjectionMatrix(), overSea, dipNow, art ? HAZE : null, fog, highSky,
-			2 * Math.PI * level.getTimeOfDay(e.getPartialTick()), dry);
+			2 * Math.PI * level.getTimeOfDay(e.getPartialTick()), dry, bend / (2 * planet), curveFrom);
 		float far = (float) (reach * 1.5), near = 16f;
 		Matrix4f proj = new Matrix4f(camProj);
 		proj.m22((far + near) / (near - far));
@@ -941,7 +941,7 @@ public final class DhGroundMesh {
 		if (art && DhGroundConfig.meshClouds()) DhGroundMeshClouds.draw(camView, proj, cam.x, cam.y, cam.z, DhGroundConfig.meshCloudY(), bend / (2 * planet), reach, fog, HAZE, hazeL, (level.getGameTime() + e.getPartialTick()) / 20.0, level.getRainLevel(e.getPartialTick()));
 		if (afterPack) {
 			double dip = dipNow;
-			DhGroundMeshAfterPack.end(camView, camProj, dip, fog);
+			DhGroundMeshAfterPack.end(camView, camProj, dip, fog, bend / (2 * planet), curveFrom);
 		}
 		// (everything drawn after this is drawn over the mesh)
 		else RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);

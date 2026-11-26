@@ -3,6 +3,7 @@ uniform mat4 InvAir;
 uniform vec4 AirParams;
 uniform vec3 AirFog;
 uniform vec3 AirSun;
+uniform vec2 AirPlanet; // curvature coefficient, flat-region start (blocks)
 in vec2 ndc;
 out vec4 fragColor;
 
@@ -40,6 +41,38 @@ vec3 atmosphereColour(float h, float dip, float elev, vec3 fog, float day) {
     return mix(fog, c, day);
 }
 
+// Analytic, unclassified far surface behind the real terrain. Intersect
+// the same shifted parabola as far_mesh.vsh; no world generation or fake
+// biome/coastline data. The normalized root avoids large squared distances.
+float outerSurfaceWeight(float h, float dip, float elev, float curve, float start) {
+    if (curve <= 0.0 || h <= 8000.0 || elev >= -dip) return 0.0;
+    float slope = -sin(elev) / max(cos(elev), 0.0001);
+    if (slope <= 0.0) return 0.0;
+    float invR = 2.0 * curve;
+    float local = h * invR;
+    float offset = max(start, 0.0) * invR;
+    float incidence;
+    if (local <= slope * offset) {
+        incidence = slope / sqrt(1.0 + slope*slope);
+    } else {
+        float c = 2.0 * (local - slope * offset);
+        float disc = slope*slope - c;
+        if (disc < 0.0) return 0.0;
+        float root = sqrt(max(0.0, disc));
+        float hit = c / max(slope + root, 1e-8);
+        incidence = root / (sqrt(1.0+slope*slope)*sqrt(1.0+hit*hit));
+    }
+    return smoothstep(8000.0, 18000.0, h)
+        * smoothstep(0.0, 0.028, -elev-dip)
+        * smoothstep(0.0, 0.22, incidence);
+}
+vec3 outerSurfaceColour(vec3 base, vec3 fog, float h, float dip, float elev, float curve, float start) {
+    float w = outerSurfaceWeight(h, dip, elev, curve, start);
+    // Deliberately low-information, weather-relative neutral blue-grey.
+    // Actual land/water is only supplied by the real mesh and DH.
+    return mix(base, fog * vec3(0.52, 0.63, 0.72), w);
+}
+
 vec3 solarLayer(vec3 ray, vec3 sun, float h, float above) {
     float d = dot(ray, sun);
     // The vanilla sun is a square in the celestial plane. Reconstruct it
@@ -68,6 +101,7 @@ void main() {
     float above = elev + AirParams.y;
     float h = max(0.0, AirParams.x), day = AirParams.w;
     vec3 c = atmosphereColour(h, AirParams.y, elev, AirFog, day);
+    c = outerSurfaceColour(c, AirFog, h, AirParams.y, elev, AirPlanet.x, AirPlanet.y);
     vec3 sun = normalize(AirSun);
     // Blend a neutral solar layer on top of the complete atmosphere. The
     // alpha never depends on the sun direction, so no blue circular opening.

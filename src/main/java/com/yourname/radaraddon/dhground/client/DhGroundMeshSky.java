@@ -32,11 +32,11 @@ final class DhGroundMeshSky {
 	}
 
 	/** `height` over the sea; `dip` how far the horizon lies under level (radians; the curve's). */
-	static void draw(Matrix4f pose, Matrix4f projection, double height, double dip, float[] bandColour, float[] fog, float highSky, double sunAngle, float dry) {
+	static void draw(Matrix4f pose, Matrix4f projection, double height, double dip, float[] bandColour, float[] fog, float highSky, double sunAngle, float dry, double curve, double curveFrom) {
 		float br = bandColour == null ? 0.66f : bandColour[0], bg = bandColour == null ? 0.79f : bandColour[1], bb2 = bandColour == null ? 0.96f : bandColour[2];
 		float zenith = (float) smooth(2000, 20000, height), band = (float) smooth(1000, 8000, height);
 		if (zenith <= 0 && band <= 0 && dip <= 0) return;
-		if (highSky >= 1f && drawAnalytic(pose, projection, height, dip, fog, highSky, sunAngle, dry)) return;
+		if (highSky >= 1f && drawAnalytic(pose, projection, height, dip, fog, highSky, sunAngle, dry, curve, curveFrom)) return;
 		boolean analytic = highSky > 0f && DhGroundMeshShader.highSky() != null && Double.isFinite(dip)
 			&& Double.isFinite(height) && validProjection(pose, projection);
 		// On shader failure use the legacy sky rather than punch a solar hole
@@ -69,10 +69,10 @@ final class DhGroundMeshSky {
 		BufferUploader.drawWithShader(bb.end());
 		RenderSystem.disableBlend();
 		RenderSystem.restoreProjectionMatrix();
-		if (analytic) drawAnalytic(pose, projection, height, dip, fog, highSky, sunAngle, dry);
+		if (analytic) drawAnalytic(pose, projection, height, dip, fog, highSky, sunAngle, dry, curve, curveFrom);
 	}
 
-	private static boolean drawAnalytic(Matrix4f pose, Matrix4f projection, double height, double dip, float[] fog, float weight, double sun, float dry) {
+	private static boolean drawAnalytic(Matrix4f pose, Matrix4f projection, double height, double dip, float[] fog, float weight, double sun, float dry, double curve, double curveFrom) {
 		var shader = DhGroundMeshShader.highSky();
 		if (shader == null || !Double.isFinite(dip) || !Double.isFinite(height)) return false;
 		Matrix4f inv = new Matrix4f(projection).mul(pose);
@@ -81,6 +81,7 @@ final class DhGroundMeshSky {
 		inv.invert();
 		shader.safeGetUniform("InvAir").set(inv);
 		shader.safeGetUniform("AirParams").set((float)Math.min(height, 1000000), (float)dip, weight, DhGroundHighAir.dryDay(sun, dry));
+		shader.safeGetUniform("AirPlanet").set((float)curve,(float)curveFrom);
 		shader.safeGetUniform("AirFog").set(fog[0],fog[1],fog[2]);
 		shader.safeGetUniform("AirSun").set((float)-Math.sin(sun),(float)Math.cos(sun),0f);
 		RenderSystem.setShader(() -> shader);

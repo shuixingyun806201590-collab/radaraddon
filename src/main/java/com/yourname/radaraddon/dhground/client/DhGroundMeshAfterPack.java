@@ -68,7 +68,7 @@ public final class DhGroundMeshAfterPack {
 	private static Object packDhCompat;
 	private static String packWaterWay = "geometric fallback (not sampled)";
 	private static float meshNear, meshFar;
-	private static int uHighAir;
+	private static int uHighAir, uPlanetCurve;
 	private static int program, vao, uMesh, uScene, uDh, uPic, uHasDh, uClouds, uInv, uDip, uSky, uTint, uPrimed, uPackFog, uEdgeFar, uEdgeReach;
 	/** This frame's mesh was drawn against the depth prime (the unified composite's per-pixel decision): no sky-only test after. */
 	private static boolean primed;
@@ -458,7 +458,7 @@ public final class DhGroundMeshAfterPack {
 		return true;
 	}
 
-	static void end(Matrix4f view, Matrix4f proj, double dip, float[] sky) {
+	static void end(Matrix4f view, Matrix4f proj, double dip, float[] sky, double curve, double curveFrom) {
 		frames++;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
 		int dh = 0, dhCompare = GL11.GL_NONE, oldEdgeBinding = -1, oldPackEdgeBinding = -1, oldDepthBinding = -1;
@@ -581,7 +581,8 @@ public final class DhGroundMeshAfterPack {
 			}
 			// Physical altitude must not depend on the optional weather-tone path.
 			// Do not substitute a sampled fog colour on a frame without a completed sample.
-			GL20.glUniform4f(uHighAir, fogThisFrame ? highAir : 0f, highAir > 0f ? highHeight : 0f, highSky, daylight);
+			GL20.glUniform4f(uHighAir, fogThisFrame ? highAir : 0f, highAir > 0f || highSky > 0f ? highHeight : 0f, highSky, daylight);
+			GL20.glUniform2f(uPlanetCurve, (float)curve, (float)curveFrom);
 			GL20.glUniform4f(uPackFog, hazeDensity, hazeExp, hazeHeight, mode == 2 ? hazeMost : 0f);
 			GL20.glUniform1f(uRegionalStrength, mode == 2 && fogFresh ? regionalStrength : 0f);
 			GL20.glUniform4f(uTint, (float) DhGroundConfig.meshShaderBrightness() * toneB, (float) DhGroundConfig.meshShaderSaturation() * toneS, (float) DhGroundConfig.meshShaderContrast(), (float) DhGroundConfig.meshShaderWarmth());
@@ -1163,6 +1164,7 @@ public final class DhGroundMeshAfterPack {
 			uniform int EdgePass; uniform int EdgeReady;
 			// x terrain transition, y altitude, z sky transition, w dry daylight.
 			uniform vec4 HighAir;
+			uniform vec2 PlanetCurve;
 			float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 			bool inside(vec2 p) { return all(greaterThanEqual(p, vec2(0.0))) && all(lessThanEqual(p, vec2(1.0))); }
 			bool dhAt(vec2 p) { return HasDh == 1 && texture(Dh, p).r < 0.99999; }
@@ -1934,6 +1936,37 @@ public final class DhGroundMeshAfterPack {
 			    float inward = 2.0 * exp(-low/H) * (1.0-exp(-chord)) / curvature;
 			    return local + inward;
 			}
+			// Analytic, unclassified far surface behind the real terrain. Intersect
+			// the same shifted parabola as far_mesh.vsh; no world generation or fake
+			// biome/coastline data. The normalized root avoids large squared distances.
+			float outerSurfaceWeight(float h, float dip, float elev, float curve, float start) {
+			    if (curve <= 0.0 || h <= 8000.0 || elev >= -dip) return 0.0;
+			    float slope = -sin(elev) / max(cos(elev), 0.0001);
+			    if (slope <= 0.0) return 0.0;
+			    float invR = 2.0 * curve;
+			    float local = h * invR;
+			    float offset = max(start, 0.0) * invR;
+			    float incidence;
+			    if (local <= slope * offset) {
+			        incidence = slope / sqrt(1.0 + slope*slope);
+			    } else {
+			        float c = 2.0 * (local - slope * offset);
+			        float disc = slope*slope - c;
+			        if (disc < 0.0) return 0.0;
+			        float root = sqrt(max(0.0, disc));
+			        float hit = c / max(slope + root, 1e-8);
+			        incidence = root / (sqrt(1.0+slope*slope)*sqrt(1.0+hit*hit));
+			    }
+			    return smoothstep(8000.0, 18000.0, h)
+			        * smoothstep(0.0, 0.028, -elev-dip)
+			        * smoothstep(0.0, 0.22, incidence);
+			}
+			vec3 outerSurfaceColour(vec3 base, vec3 fog, float h, float dip, float elev, float curve, float start) {
+			    float w = outerSurfaceWeight(h, dip, elev, curve, start);
+			    // Deliberately low-information, weather-relative neutral blue-grey.
+			    // Actual land/water is only supplied by the real mesh and DH.
+			    return mix(base, fog * vec3(0.52, 0.63, 0.72), w);
+			}
 			bool clearPackSky(vec2 p) {
 			    ivec2 ss = textureSize(Scene, 0);
 			    ivec2 at = clamp(ivec2(p * vec2(ss)), ivec2(0), ss - ivec2(1));
@@ -1953,7 +1986,11 @@ public final class DhGroundMeshAfterPack {
 			    vec3 terminalAir = clamp(applyMeshTone(fogFreshForHighAir()), 0.0, 1.0);
 			    vec3 grade = mix(vec3(0.73, 0.82, 0.92), vec3(0.035, 0.065, 0.15), thin);
 			    vec3 graded = mix(pic * mix(vec3(1.0), grade, rise), terminalAir, below * 0.70);
-			    return mix(pic, graded, w);
+			    vec3 skyGrade = mix(pic, graded, w);
+			    float surface = outerSurfaceWeight(HighAir.y, Dip, elev, PlanetCurve.x, PlanetCurve.y);
+			    // Only depth-clear rays, and protect bright pack-owned clouds/bloom.
+			    float protect = 1.0 - smoothstep(0.58, 0.88, min(pic.r, min(pic.g, pic.b)));
+			    return mix(skyGrade, terminalAir * vec3(0.52, 0.63, 0.72), surface * HighAir.z * HighAir.w * protect);
 			}
 			// Keep material tags in Mesh.a untouched. Coverage is a separate, final
 			// compositor weight; use the measured mesh depth, not a colour heuristic.
@@ -2031,6 +2068,7 @@ public final class DhGroundMeshAfterPack {
 			if (GL20.glGetProgrami(p, GL20.GL_LINK_STATUS) == 0) throw new IllegalStateException("link: " + GL20.glGetProgramInfoLog(p));
 			uMesh = GL20.glGetUniformLocation(p, "Mesh");
 			uHighAir = GL20.glGetUniformLocation(p, "HighAir");
+			uPlanetCurve = GL20.glGetUniformLocation(p, "PlanetCurve");
 		uFogSky = GL20.glGetUniformLocation(p, "FogSky");
 			uScene = GL20.glGetUniformLocation(p, "Scene");
 			uDh = GL20.glGetUniformLocation(p, "Dh");
