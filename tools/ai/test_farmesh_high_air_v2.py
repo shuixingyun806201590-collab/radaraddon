@@ -85,6 +85,18 @@ class HighAirV2(unittest.TestCase):
             left,right=palette(h,dip,-dip-0.00001),palette(h,dip,-dip+0.00001)
             self.assertLess(max(abs(a-b) for a,b in zip(left,right)),0.005)
 
+    def test_planet_default(self):
+        config = text(CLIENT.parent / "DhGroundConfig.java")
+        client = text(CLIENT / "DhGroundClient.java")
+        self.assertIn("DEFAULT_PLANET_KM = 3000", config)
+        self.assertIn('defineInRange("meshPlanetKm", DEFAULT_PLANET_KM, 50, 20000)', config)
+        self.assertIn("return of(MESH_PLANET_KM, DEFAULT_PLANET_KM);", config)
+        self.assertIn("if (MESH_PLANET_KM.get() == 300)", config)
+        self.assertIn("if (MESH_PLANET_3000_MIGRATED.get()) return true;", config)
+        self.assertIn("planetRadiusChecked = DhGroundConfig.migratePlanetRadius()", client)
+        self.assertAlmostEqual(math.sqrt(2*3000*50), 547.7225575)
+        self.assertAlmostEqual(100**2/(2*3000), 1.6666666667)
+
     def test_source_contracts(self):
         mesh, sky, cloud = (text(SHADERS / name) for name in ("far_mesh.fsh", "far_high_sky.fsh", "far_cloud.fsh"))
         pack = text(CLIENT / "DhGroundMeshAfterPack.java")
