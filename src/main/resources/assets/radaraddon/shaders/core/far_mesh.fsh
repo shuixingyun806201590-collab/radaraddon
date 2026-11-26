@@ -135,7 +135,8 @@ vec3 edgeSky(vec3 fog) {
     vec3 rim = mix(fog, min(vec3(1.0), fog * vec3(0.76, 0.94, 1.08)), 0.7 * day);
     vec3 c = mix(fog, mix(top, rim, scatter), smoothstep(0.0, 0.025, above));
     c = mix(fog, c, day);
-    return mix(fog, c, FarSkyParams.y);
+    float underside = 1.0 - smoothstep(-0.035, 0.025, above);
+    return mix(fog, c, FarSkyParams.y * mix(day, 1.0, underside));
 }
 void main() {
     // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)

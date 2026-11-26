@@ -26,15 +26,19 @@ final class DhGroundMeshSky {
 	private DhGroundMeshSky() {
 	}
 
+	static boolean validProjection(Matrix4f pose, Matrix4f projection) {
+		float det = new Matrix4f(projection).mul(pose).determinant();
+		return Float.isFinite(det) && Math.abs(det) >= 1e-12f;
+	}
+
 	/** `height` over the sea; `dip` how far the horizon lies under level (radians; the curve's). */
 	static void draw(Matrix4f pose, Matrix4f projection, double height, double dip, float[] bandColour, float[] fog, float highSky, double sunAngle, float dry) {
 		float br = bandColour == null ? 0.66f : bandColour[0], bg = bandColour == null ? 0.79f : bandColour[1], bb2 = bandColour == null ? 0.96f : bandColour[2];
 		float zenith = (float) smooth(2000, 20000, height), band = (float) smooth(1000, 8000, height);
 		if (zenith <= 0 && band <= 0 && dip <= 0) return;
 		if (highSky >= 1f && drawAnalytic(pose, projection, height, dip, fog, highSky, sunAngle, dry)) return;
-		float det = highSky > 0f ? new Matrix4f(projection).mul(pose).determinant() : 0f;
 		boolean analytic = highSky > 0f && DhGroundMeshShader.highSky() != null && Double.isFinite(dip)
-			&& Double.isFinite(height) && Float.isFinite(det) && Math.abs(det)>=1e-12f;
+			&& Double.isFinite(height) && validProjection(pose, projection);
 		// On shader failure use the legacy sky rather than punch a solar hole
 		// through a low-resolution CPU dome. No replacement solar sprite then.
 		if (!analytic) highSky = 0f;

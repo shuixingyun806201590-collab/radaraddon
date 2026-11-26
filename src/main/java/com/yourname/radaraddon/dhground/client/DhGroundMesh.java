@@ -781,6 +781,7 @@ public final class DhGroundMesh {
 		float hazeL = (float) (9500 + (18000 - 9500) * Math.max(0, Math.min(1, (hazeH - 2000) / 6000)));
 		float highAir = level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? DhGroundHighAir.weight(hazeH) : 0f;
 		float highSky = level.dimension() == net.minecraft.world.level.Level.OVERWORLD && DhGroundConfig.meshSky() ? DhGroundHighAir.skyWeight(hazeH) : 0f;
+		if (!afterPack && highSky > 0f && (DhGroundMeshShader.highSky() == null || !DhGroundMeshSky.validProjection(e.getPoseStack().last().pose(), e.getProjectionMatrix()))) highSky = 0f;
 		shader.safeGetUniform("FarHighAir").set(highAir);
 		hazeL += (Math.max(hazeL, 45000f + 2f * (float) hazeH) - hazeL) * highAir;
 		// (user 11-24, rain at 706: the horizon white under a grey sky. The haze's whiteness, its blue and the band's whiteness
@@ -899,6 +900,7 @@ public final class DhGroundMesh {
 			compNear = near;
 			compFar = far;
 			compDip = dipNow;
+			compHighSky = highSky;
 			compReach = reach;
 			compCurve = bend / (2 * planet);
 			compArt = art;
@@ -1075,7 +1077,7 @@ public final class DhGroundMesh {
 	private static final Matrix4f COMP_VIEW = new Matrix4f(), COMP_PROJ = new Matrix4f();
 	private static final float[] COMP_FOG = new float[4];
 	private static Vec3 compCam;
-	private static float compNear, compFar, compHazeL, compRain;
+	private static float compNear, compFar, compHazeL, compRain, compHighSky;
 	private static double compDip, compReach, compCurve, compTime;
 	private static final DhGroundGlState COMP_STATE = new DhGroundGlState();
 	private static final org.joml.Vector3f COMP_UP = new org.joml.Vector3f(), COMP_EAST = new org.joml.Vector3f();
@@ -1145,7 +1147,7 @@ public final class DhGroundMesh {
 			if (water && compArt) {
 				// (the band over the mesh's far edge and the far clouds: our depth has the scene's in it now, so a nearer hill of
 				// vanilla's or DH's stands in front of them as one of ours does)
-				DhGroundMeshSky.hazeBand(COMP_VIEW, COMP_PROJ, compDip, BAND, BAND_BASE, sunSideX, compReach * 0.5, DhGroundConfig.meshSky() && mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? 1f - DhGroundHighAir.skyWeight(compCam.y - mc.level.getSeaLevel()) : 1f);
+				DhGroundMeshSky.hazeBand(COMP_VIEW, COMP_PROJ, compDip, BAND, BAND_BASE, sunSideX, compReach * 0.5, DhGroundConfig.meshSky() && mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? 1f - compHighSky : 1f);
 				if (DhGroundConfig.meshClouds()) DhGroundMeshClouds.draw(COMP_VIEW, COMP_PROJ, compCam.x, compCam.y, compCam.z, DhGroundConfig.meshCloudY(), compCurve, compReach, COMP_FOG, HAZE, compHazeL, compTime, compRain);
 			}
 			if (water) DhGroundComposite.ownerOverlay();

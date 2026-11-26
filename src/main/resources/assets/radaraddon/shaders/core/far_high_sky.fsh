@@ -43,7 +43,9 @@ vec3 solarLayer(vec3 ray, vec3 sun, float h, float above) {
 
 void main() {
     vec4 q = InvAir * vec4(ndc, 0.0, 1.0);
-    vec3 ray = normalize(q.xyz / q.w);
+    float len2 = dot(q.xyz, q.xyz);
+    if (!(len2 > 1e-12)) discard;
+    vec3 ray = q.xyz * inversesqrt(len2) * (q.w < 0.0 ? -1.0 : 1.0);
     float elev = asin(clamp(ray.y, -1.0, 1.0));
     float above = elev + AirParams.y;
     float h = max(0.0, AirParams.x), day = AirParams.w;
@@ -62,7 +64,9 @@ void main() {
     // alpha never depends on the sun direction, so no blue circular opening.
     vec3 solar = solarLayer(ray, sun, h, above);
     c = mix(c, vec3(1.0), clamp(solar.r*day, 0.0, 1.0));
-    float upper = smoothstep(0.0, mix(0.22,0.09,thin), above);
-    float a = AirParams.z * mix(1.0, day, upper);
+    // Fill only the geometric underside at twilight/night; preserve the
+    // vanilla sunrise, moon and stars above it. No directional solar hole.
+    float underside = 1.0 - smoothstep(-0.035, 0.025, above);
+    float a = AirParams.z * mix(day, 1.0, underside);
     fragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
 }

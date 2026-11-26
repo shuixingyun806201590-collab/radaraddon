@@ -770,6 +770,7 @@ public final class DhGroundMeshAfterPack {
 	 */
 	static boolean light(net.minecraft.client.renderer.ShaderInstance sh, Matrix4f view, Matrix4f proj, double dip, net.minecraft.client.multiplayer.ClientLevel l, float partial, float[] fallback) {
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+		if (!DhGroundMeshSky.validProjection(view, proj) || !Double.isFinite(dip)) return false;
 		if (!copyPicture(main)) { fboRetryAt = System.nanoTime() + 2_000_000_000L; fboRetries++; return false; }
 		int n = horizonPoints(view, proj, dip);
 		horizonCount = n;
@@ -1172,7 +1173,9 @@ public final class DhGroundMeshAfterPack {
 			}
 			float elevation(vec2 p) {
 			    vec4 q = Inv * vec4(p * 2.0 - 1.0, 1.0, 1.0);
-			    return asin(clamp(normalize(q.xyz / q.w).y, -1.0, 1.0));
+			    float len2 = dot(q.xyz, q.xyz);
+			    if (!(len2 > 1e-12)) return 0.0;
+			    return asin(clamp(q.y * inversesqrt(len2) * (q.w < 0.0 ? -1.0 : 1.0), -1.0, 1.0));
 			}
 			// Perspective depth in block units. Return 0 when the projection is not known.
 			float axialDepth(float d, vec2 planes) {
