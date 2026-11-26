@@ -494,6 +494,13 @@ public final class DhGroundMeshAfterPack {
 		packWaterWay = "geometric fallback (not sampled)";
 		try {
 			if (!ready()) return;
+			// Reject a singular projection before any depth-derived colour or
+			// ownership work. The existing finally restores the active pass.
+			INV.set(proj).mul(view);
+			float determinant = INV.determinant();
+			if (!Float.isFinite(determinant) || Math.abs(determinant) < 1e-12f || !Double.isFinite(dip)) return;
+			INV.invert().get(MATRIX);
+			for (float value : MATRIX) if (!Float.isFinite(value)) return;
 			String clouds = DhGroundConfig.meshShaderClouds();
 			int mode = "cover".equals(clouds) ? 0 : "horizon".equals(clouds) ? 1 : 2;
 			// (blend reads the picture: its copy, taken in light() before anything of ours was drawn)
@@ -558,7 +565,6 @@ public final class DhGroundMeshAfterPack {
 			GL20.glUniform1i(uHasDh, dh > 0 ? 1 : 0);
 			GL20.glUniform1i(uPrimed, primed ? 1 : 0);
 			GL20.glUniform1i(uClouds, mode);
-			INV.set(proj).mul(view).invert().get(MATRIX);
 			GL20.glUniformMatrix4fv(uInv, false, MATRIX);
 			GL20.glUniform1f(uDip, (float) dip);
 			GL20.glUniform3f(uSky, sky[0], sky[1], sky[2]);
@@ -1999,7 +2005,10 @@ public final class DhGroundMeshAfterPack {
 			    float sunAlt = asin(clamp(sun.y,-1.0,1.0));
 			    float mu = clamp(dot(ray,sun),-1.0,1.0);
 			    float hz = length(ray.xz)*length(sun.xz);
-			    float azimuth = clamp(dot(ray.xz,sun.xz)/max(hz,0.0001),-1.0,1.0);
+			    // Azimuth is undefined at either pole. Fade the directional term
+			    // over a small angular neighbourhood instead of amplifying noise.
+			    float azimuth = clamp(dot(ray.xz,sun.xz)/max(hz,0.0001),-1.0,1.0)
+			        * smoothstep(0.0,0.035,hz);
 			    float above = max(elev+dip,0.0);
 			    float limb = exp(-above/0.075);
 			    float localSun = sunAlt+dip*azimuth*limb;

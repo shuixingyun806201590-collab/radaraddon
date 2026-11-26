@@ -54,7 +54,10 @@ vec3 atmosphereColour(float h, float dip, float elev, vec3 fog, vec3 ray, vec3 s
     float sunAlt = asin(clamp(sun.y,-1.0,1.0));
     float mu = clamp(dot(ray,sun),-1.0,1.0);
     float hz = length(ray.xz)*length(sun.xz);
-    float azimuth = clamp(dot(ray.xz,sun.xz)/max(hz,0.0001),-1.0,1.0);
+    // Azimuth is undefined at either pole. Fade the directional term
+    // over a small angular neighbourhood instead of amplifying noise.
+    float azimuth = clamp(dot(ray.xz,sun.xz)/max(hz,0.0001),-1.0,1.0)
+        * smoothstep(0.0,0.035,hz);
     float above = max(elev+dip,0.0);
     float limb = exp(-above/0.075);
     float localSun = sunAlt+dip*azimuth*limb;

@@ -260,6 +260,17 @@ class HighAirV2(unittest.TestCase):
                         if above<=-0.003 or dry==0: self.assertEqual(keep,0)
                         prev=keep
 
+    def test_twilight_pole_fade(self):
+        for i in range(401):
+            hz=i*0.0001
+            t=max(0,min(1,hz/0.035))
+            fade=t*t*(3-2*t)
+            for a in (-1,-0.5,0,0.5,1):
+                az=max(-1,min(1,a*hz/max(hz,0.0001)))*fade
+                self.assertTrue(math.isfinite(az) and abs(az)<=1)
+                if i==0: self.assertEqual(az,0)
+                if hz>=0.035: self.assertAlmostEqual(az,a)
+
     def test_solar_optical_halo(self):
         def sm(a,b,x):
             t=max(0,min(1,(x-a)/(b-a)))
@@ -318,6 +329,9 @@ class HighAirV2(unittest.TestCase):
         self.assertIn("min(tangent, 1000000.0)", sky)
         self.assertIn("float localSun = sunAlt+dip*azimuth*limb;", sky)
         self.assertIn("nightGate", sky)
+        self.assertIn("smoothstep(0.0,0.035,hz)", sky)
+        self.assertIn("float determinant = INV.determinant();", pack)
+        self.assertIn("for (float value : MATRIX) if (!Float.isFinite(value)) return;", pack)
         self.assertIn("roseLight", sky)
         self.assertIn("if (day >= 1.0)", sky)
         self.assertIn("airColumn(h,dip,sunAlt)", sky)
