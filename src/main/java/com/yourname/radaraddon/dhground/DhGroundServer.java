@@ -73,7 +73,7 @@ public final class DhGroundServer {
 	private static int poolThreads, heldBack;
 	private static final boolean VS_PRIORITY = !Boolean.getBoolean("radar.farmesh.opt.noVsPriority");
 	private static long vsPriorityUntil, vsPrefetchSkipped, vsPriorityTicks, prefetchRaces;
-	private static int vsPendingPeak;
+	private static int vsPendingPeak, vsUrgentPeak;
 	private static boolean saidFailed;
 
 	private DhGroundServer() {
@@ -608,14 +608,18 @@ public final class DhGroundServer {
 	}
 	private static void prioritizePhysics(net.minecraft.server.MinecraftServer server) {
 		if (server == null) return;
-		if (VS_PRIORITY) {
-			int pending=0;
+		if (VS_PRIORITY && !ASKERS.isEmpty() && net.minecraftforge.fml.ModList.get().isLoaded("valkyrienskies")) {
+			int pending=0, urgentMissing=0;
 			for (ServerLevel level : server.getAllLevels()) {
 				var ahead=com.yourname.radaraddon.vs2.VsTerrainAhead.peek(level);
-				if (ahead!=null && ahead.fastShips>0) pending=Math.max(pending,ahead.pending);
+				if (ahead!=null && (ahead.fastShips>0 || ahead.urgentMissing>0)) {
+					pending=Math.max(pending,ahead.pending);
+					urgentMissing=Math.max(urgentMissing,ahead.urgentMissing);
+				}
 			}
 			vsPendingPeak=Math.max(vsPendingPeak,pending);
-			if (pending>=96) vsPriorityUntil=tick+20;
+			vsUrgentPeak=Math.max(vsUrgentPeak,urgentMissing);
+			if (pending>=96 || urgentMissing>=8) vsPriorityUntil=tick+20;
 			if (tick<vsPriorityUntil) vsPriorityTicks++;
 		}
 		if (gate == null) return;
@@ -861,7 +865,7 @@ public final class DhGroundServer {
 		gate = null;
 		heldBack = 0;
 		vsPriorityUntil=vsPrefetchSkipped=vsPriorityTicks=prefetchRaces=0;
-		vsPendingPeak=0;
+		vsPendingPeak=vsUrgentPeak=0;
 	}
 
 	@SubscribeEvent
@@ -894,6 +898,7 @@ public final class DhGroundServer {
 			+ (madeAhead > 0 ? "; made ahead of fast mesh clients " + madeAhead : "")
 			+ stages()
 			+ String.format(Locale.ROOT, "; tile threads %d (%d held back while ticks run long); kept tiles let go %d; true heights: columns read %d (%d as chunks went), changed %d, sent %d, on disk %s; adaptive cells %s; disk cache %s; biome cache %d hits, %d misses; climate lattice asks %d, interpolated agreeing %d of %d checked", poolThreads, heldBack, trimmed, DhGroundTruthHeights.read, DhGroundTruthHeights.unloadRead, DhGroundTruthHeights.changed, columnsSent, truthDiskStatus(), adaptiveStatus(), diskStatus(), DhGroundMaker.CACHE_HITS.get(), DhGroundMaker.CACHE_MISSES.get(), DhGroundMaker.LATTICE_ASKS.get(), DhGroundMaker.CLIMATE_SAME.get(), DhGroundMaker.CLIMATE_ALL.get()) + climateTiers()
+			+ "; VS priority " + VS_PRIORITY + " active " + (tick<vsPriorityUntil) + " ticks " + vsPriorityTicks + " pending peak " + vsPendingPeak + " urgent peak " + vsUrgentPeak + " speculative skips " + vsPrefetchSkipped + " duplicate prefetch prevented " + prefetchRaces
 			+ (DhGroundConfig.meshTruth() ? String.format(Locale.ROOT, "; truth (loaded world's tops): read %.3f ms a tick on average, %.3f p99, %.3f at most (%d samples that tick; budget %.1f, %d samples a tick at most); its thread's CPU %.3f / %.3f / %.3f (%d samples that tick; %.0f ns a sample), samples %d, tiles gained %d, sent again %d, left for the next tick %d, kept %d", DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.spentAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.p99() / 1e6, DhGroundTruth.longest / 1e6, DhGroundTruth.longestSamples, DhGroundTruth.BUDGET_NS / 1e6, DhGroundTruth.SAMPLES_TICK, DhGroundTruth.ticks == 0 ? 0 : DhGroundTruth.cpuAll / 1e6 / DhGroundTruth.ticks, DhGroundTruth.cpuP99() / 1e6, DhGroundTruth.cpuLongest / 1e6, DhGroundTruth.cpuLongestSamples, DhGroundTruth.samples == 0 ? 0 : (double) DhGroundTruth.cpuAll / DhGroundTruth.samples, DhGroundTruth.samples, DhGroundTruth.gained, DhGroundTruth.pushed, DhGroundTruth.deferred, truthKept()) : "")
 			+ (DhGroundMaker.TILES_CHECKED.get() > 0 ? String.format(Locale.ROOT, "; column cache proof: tiles %d checked, %d different; columns %d checked, %d different", DhGroundMaker.TILES_CHECKED.get(), DhGroundMaker.TILES_DIFFERENT.get(), DhGroundMaker.COLUMNS_CHECKED.get(), DhGroundMaker.COLUMNS_DIFFERENT.get()) : "");
 	}
