@@ -378,6 +378,19 @@ public final class DhGroundMesh {
 		rows[offset+4]=traceBacklog; rows[offset+5]=tracePaced?1:0;
 		rows[offset+6]=lastPartDraws; rows[offset+7]=lastShaderApplies;
 	}
+	// Append-only CSV diagnostics: no per-frame allocations or GL readback.
+	static final int FLIGHT_TRACE_WIDTH=9;
+	static void flightTrace(long[] rows,int offset) {
+		rows[offset]=lowCruise?1:0;
+		rows[offset+1]=cruisePressure?1:0;
+		rows[offset+2]=colourPending();
+		rows[offset+3]=READY.size();
+		rows[offset+4]=DhGroundMeshTruth.backlog();
+		rows[offset+5]=requestHeld;
+		rows[offset+6]=buildHeld;
+		rows[offset+7]=flushSlow;
+		rows[offset+8]=fenceBusy;
+	}
 	private static Vec3 lastCam;
 	private static long lastAt;
 	private static final double LEAD = 3.0;
