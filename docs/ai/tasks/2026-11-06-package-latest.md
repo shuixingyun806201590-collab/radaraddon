@@ -388,3 +388,10 @@
 - 完整离线 reobfJar 与 sealCores 通过，4m25s，日志 D:/5-package-20261126-12ffd3798-build.log。包内版本/精确提交、CRC、三核封存与安装哈希通过。产物 build/release-candidates/0.1.6.9-12ffd3798/early-warning-0.1.6.9.jar，96656092字节，SHA256 DABA5D1187C7975D6E9B2B042503B450C6C2681FFEA1A67E827D6E134042B2BD。
 - 首次向C盘radaraddon-backups/20261126-085522备份报磁盘空间不足，覆盖未开始；复查未生成残缺jar。随后旧550BB85D包完整复制到 D:/5-package-20261021/build/deployment-backups/ha猴/20261126-085558/early-warning-0.1.6.9.jar 并核验哈希，在08:55:59+08:00直接覆盖原包，再核验安装哈希通过。C盘无法容纳暂存副本，本轮没有使用原子替换；未删除历史备份或其他数据。
 - 仅海猴，配置/存档/训练未动，未终止游戏，专服未同步。高空天空/雾、真显卡性能及发布卡既有问题仍运行待验，本轮不称游戏实测通过，各端同包重启。
+
+
+## 11-26 最新dfbf7d648，0.1.6.9
+
+- 同时核对发行分支与整合线：发行仍3f16d7d06，整合更新dfbf7d648f315b9bf43b43aaec9ca3b05506e960，验证包含上轮12ffd3798；新增高空解析天空、云海细化、恢复节奏/积压扫描限额等更新。精确提交创建 package/0.1.6.9-dfbf7d648-20261126，源码无修改、dirty=false，版本0.1.6.9。
+- 完整离线 reobfJar 与 sealCores 通过，2m33s，日志 D:/5-package-20261126-dfbf7d648-build.log。包内版本/提交、CRC、三核封存和安装哈希通过。产物 build/release-candidates/0.1.6.9-dfbf7d648/early-warning-0.1.6.9.jar，96662134字节，SHA256 AAEF1E2E954D0EA27020DAAF67E3D13AEC81C7E79BCDA62D4E88F9D554D202C3。
+- 09:45:44+08:00旧DABA5D11包已完整备份至 D:/5-package-20261021/build/deployment-backups/ha猴/20261126-094543/early-warning-0.1.6.9.jar 并核hash，再直接覆盖海猴（延续C盘低空间处置，不使用C盘暂存）。未改配置、存档、训练或其他会话工作，未终止/启动游戏，专服未同步。仅构建与产物校验，真显卡画面/性能等运行待验，双端同包重启。
