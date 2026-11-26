@@ -29,10 +29,17 @@ public final class DhGroundMacroData {
         }
         if((wet && hi-lo>8)||(!wet && hi-lo>512)) return null;
         int height=(int)Math.round(sum/5.0);
-        // ABGR NativeImage, premultiplied with confidence 0.65.
-        int a=166, r=wet?24:53, g=wet?55:67, b=wet?82:43;
-        return new Patch(gx,gz,height,wet,(a<<24)|(b<<16)|(g<<8)|r);
+        return new Patch(gx,gz,height,wet,encode(height,wet));
     }
+    // ABGR: R/G are base-167 height digits, B is water coverage, A is
+    // confidence. Every component <= alpha. Linear filtering preserves
+    // height/class sums even across unknown transparent texels.
+    public static int encode(int height,boolean wet){
+        int h=Math.max(-4096,Math.min(16384,height))+4096;
+        int a=166;
+        return (a<<24)|((wet?a:0)<<16)|((h/167)<<8)|(h%167);
+    }
+    public static int decodeHeight(int rgba){return (rgba&255)+167*((rgba>>>8)&255)-4096;}
     public boolean contains(int gx,int gz){return patches.containsKey(key(gx,gz));}
     public void put(Patch p){
         if(p==null) return;

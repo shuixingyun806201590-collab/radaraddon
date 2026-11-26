@@ -19,6 +19,13 @@ public class MacroCheck {
             int[][] a=samples(w,63);a[4][w?1:0]+=delta;
             check((DhGroundMacroData.classify(0,0,a,NONE)!=null)==(delta<=(w?8:512)));
         }
+        for(int h=-4096;h<=16384;h++)for(boolean wet:new boolean[]{false,true}){
+            int p=DhGroundMacroData.encode(h,wet);
+            check(DhGroundMacroData.decodeHeight(p)==h);
+            check((p>>>24)==166);
+            check(((p>>>16)&255)==(wet?166:0));
+            check((p&255)<=166&&((p>>>8)&255)<=166);
+        }
         var data=new DhGroundMacroData();
         for(int i=0;i<5000;i++){data.put(DhGroundMacroData.classify(i,-i,samples(false,70),NONE));check(data.size()<=4096);}
         check(data.size()==4096);check(!data.contains(0,0));check(data.contains(4999,-4999));

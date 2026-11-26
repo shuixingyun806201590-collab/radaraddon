@@ -78,9 +78,10 @@ final class DhGroundMacroLod {
         if(texture!=null) texture.close();
         texture=null;uploaded=null;uploadFailed=false;
     }
-    static void bind(ShaderInstance sh,double camX,double camZ,double reach,boolean active){
+    static void bind(ShaderInstance sh,double camX,double camZ,double reach,double sea,boolean active){
         var next=raster;
-        if(!ENABLED||!active||uploadFailed||next==null||next.count()==0){
+        if(!ENABLED||!active||uploadFailed||next==null||next.count()==0
+                || !Double.isFinite(camX)||!Double.isFinite(camZ)||!Double.isFinite(reach)||!Double.isFinite(sea)){
             sh.safeGetUniform("MacroMapParams").set(0f,0f,0f,0f);
             sh.setSampler("MacroMap",0);return;
         }
@@ -108,6 +109,7 @@ final class DhGroundMacroLod {
         }
         // Camera relative offset avoids subtracting large floats in GLSL.
         sh.setSampler("MacroMap",texture.getId());
+        sh.safeGetUniform("MacroSea").set((float)sea);
         sh.safeGetUniform("MacroMapParams").set((float)(camX-(double)next.gx()*C),(float)(camZ-(double)next.gz()*C),
             1f/(S*C),(float)Math.max(DhGroundMacroData.NEAR,Math.sqrt(2)*reach+C));
     }

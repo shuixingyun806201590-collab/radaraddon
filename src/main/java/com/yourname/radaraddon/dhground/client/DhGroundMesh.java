@@ -881,7 +881,7 @@ public final class DhGroundMesh {
 		DhGroundMeshSky.outerClouds(shader,CLOUD_X,CLOUD_Z,aboveCloud,outerCloudReach,cloudLight);
 		if (!afterPack && DhGroundMeshShader.highSky() != null) {
 			DhGroundMeshSky.outerClouds(DhGroundMeshShader.highSky(),CLOUD_X,CLOUD_Z,aboveCloud,outerCloudReach,cloudLight);
-			DhGroundMacroLod.bind(DhGroundMeshShader.highSky(),cam.x,cam.z,reach,highSky>0f && bend>0 && overSea>8000);
+			DhGroundMacroLod.bind(DhGroundMeshShader.highSky(),cam.x,cam.z,reach,level.getSeaLevel(),highSky>0f && bend>0 && overSea>8000);
 		}
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();

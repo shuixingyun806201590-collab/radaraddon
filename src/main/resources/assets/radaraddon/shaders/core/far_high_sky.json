@@ -119,6 +119,14 @@
         0,
         0
       ]
+    },
+    {
+      "name": "MacroSea",
+      "type": "float",
+      "count": 1,
+      "values": [
+        63
+      ]
     }
   ]
 }
