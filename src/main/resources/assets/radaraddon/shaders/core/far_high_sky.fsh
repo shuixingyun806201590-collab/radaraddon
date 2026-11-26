@@ -26,21 +26,41 @@ float airColumn(float h, float dip, float elev) {
     return local + inward;
 }
 
-vec3 atmosphereColour(float h, float dip, float elev, vec3 fog, float day) {
-    float scatter = 1.0 - exp(-0.14 * airColumn(h, dip, elev));
-    // Zenith brightness follows the thinning local column; do not keep
-    // an almost ground-level blue sky all the way to 20-30 km.
-    float density = exp(-max(h - 6000.0, 0.0) / 6500.0);
-    float space = smoothstep(35000.0, 80000.0, h);
-    vec3 top = vec3(0.006, 0.012, 0.028) * mix(1.0, 0.25, space)
-             + vec3(0.13, 0.30, 0.58) * density;
-    vec3 rim = mix(fog, min(vec3(1.0), fog * vec3(0.76, 0.94, 1.08)), 0.7 * day);
-    vec3 c = mix(top, rim, scatter);
-    // Blend only on the underside of the tangent. Above it, apparent
-    // atmospheric width is governed by the optical column, not a blue ring.
-    float joinWidth = mix(0.035, 0.007, smoothstep(8000.0, 50000.0, h));
-    c = mix(fog, c, smoothstep(-joinWidth, 0.0, elev + dip));
-    return mix(fog, c, day);
+float atmosphereOpacity(float elev, float dip, float sunY) {
+    // At twilight the analytic sky owns the whole sky. At deep night keep
+    // vanilla stars/moon overhead; mask the vanilla flat lower sky smoothly.
+    float twilight = smoothstep(-0.30,-0.12,sunY + sin(dip)*0.45);
+    float lower = 1.0-smoothstep(0.015,0.16,elev);
+    return mix(lower,1.0,twilight);
+}
+vec3 atmosphereColour(float h, float dip, float elev, vec3 fog, vec3 ray, vec3 sun, float dry) {
+    float day = smoothstep(0.12,0.50,sun.y);
+    float scatter = 1.0-exp(-0.14*airColumn(h,dip,elev));
+    float density = exp(-max(h-6000.0,0.0)/6500.0);
+    float space = smoothstep(35000.0,80000.0,h);
+    vec3 top = vec3(0.006,0.012,0.028)*mix(1.0,0.25,space)+vec3(0.13,0.30,0.58)*density;
+    vec3 rim = mix(fog,min(vec3(1.0),fog*vec3(0.76,0.94,1.08)),0.7);
+    float joinWidth = mix(0.035,0.007,smoothstep(8000.0,50000.0,h));
+    vec3 noon = mix(fog,mix(top,rim,scatter),smoothstep(-joinWidth,0.0,elev+dip));
+    // Directional twilight, not a global orange fog. Rayleigh-like cool
+    // background plus a warm forward scattering lobe at the curved limb.
+    float sunAlt = asin(clamp(sun.y,-1.0,1.0));
+    float lit = smoothstep(-0.25,0.10,sunAlt+dip*0.55);
+    float dusk = lit*(1.0-smoothstep(0.03,0.43,sunAlt));
+    float azimuth = 0.5+0.5*clamp(dot(ray,sun),-1.0,1.0);
+    float forward = pow(azimuth,5.0);
+    float limb = exp(-max(elev+dip,0.0)/0.075);
+    vec3 dark = vec3(0.004,0.007,0.016)+vec3(0.025,0.051,0.12)*lit;
+    vec3 cool = vec3(0.12,0.24,0.43)*lit*scatter;
+    vec3 warm = vec3(0.89,0.32,0.095)*dusk*limb*(0.12+0.88*forward);
+    vec3 twilightColour = dark+cool+warm;
+    vec3 under = mix(vec3(0.009,0.013,0.027),vec3(0.19,0.23,0.30),lit)
+        + vec3(0.19,0.065,0.02)*dusk*forward;
+    twilightColour = mix(under,twilightColour,smoothstep(-joinWidth,0.0,elev+dip));
+    vec3 c = mix(twilightColour,noon,day);
+    // Rain desaturates rather than exposing the original flat sky boundary.
+    float grey = dot(c,vec3(0.2126,0.7152,0.0722));
+    return mix(vec3(grey)*vec3(0.85,0.92,1.0),c,mix(0.28,1.0,dry));
 }
 
 // Analytic, unclassified far surface behind the real terrain. Intersect
@@ -154,23 +174,30 @@ vec3 outerCloudColour(vec3 base, vec3 fog, vec3 ray, float curve, float start, v
     return mix(base, mix(fog,top,transmittance), 0.765*cover*w);
 }
 
-vec3 solarLayer(vec3 ray, vec3 sun, float h, float above) {
-    float d = dot(ray, sun);
-    // The vanilla sun is a square in the celestial plane. Reconstruct it
-    // independently of the sky opacity, not by revealing an underlying hole.
-    vec3 side = normalize(vec3(-sun.y, sun.x, 0.0));
-    vec3 up = cross(sun, side);
-    vec2 uv = vec2(dot(ray, side), dot(ray, up)) / max(d, 0.001);
-    float edge = max(abs(uv.x), abs(uv.y));
-    float aa = clamp(fwidth(edge), 0.0004, 0.012);
-    float core = 1.0 - smoothstep(0.054-aa, 0.054+aa, edge);
-    float a = max(0.0, 1.0-d);
-    float thin = smoothstep(8000.0, 50000.0, h);
-    float narrow = exp(-a/mix(0.0016, 0.0009, thin));
-    float wide = exp(-a/mix(0.0075, 0.0030, thin));
-    float halo = mix(1.0, 0.32, thin);
-    float visible = smoothstep(-0.012, 0.018, above);
-    return vec3(step(0.0001, d) * visible * (core + (1.0-core)*halo*(0.40*narrow+0.11*wide)));
+vec3 solarLayer(vec3 ray, vec3 sun, float h, float dip, float dry) {
+    float d = dot(ray,sun);
+    vec3 side = normalize(vec3(-sun.y,sun.x,0.0));
+    vec3 up = cross(sun,side);
+    vec2 uv = vec2(dot(ray,side),dot(ray,up))/max(d,0.001);
+    float edge = max(abs(uv.x),abs(uv.y));
+    float aa = clamp(fwidth(edge),0.001,0.008);
+    float core = 1.0-smoothstep(0.037-aa,0.037+aa,edge);
+    float rr = length(uv);
+    float inner = exp(-rr*rr/0.0032);
+    float outer = exp(-rr*rr/0.025);
+    vec2 a = abs(uv);
+    float primary = exp(-min(a.x,a.y)/0.0065-rr/0.105);
+    float secondary = exp(-abs(a.x-a.y)/0.008-rr/0.070);
+    float rays = (0.47*primary+0.21*secondary)*smoothstep(0.025,0.055,rr);
+    float thin = smoothstep(8000.0,50000.0,h);
+    float halo = (0.48*inner+0.095*outer)*mix(1.0,0.82,thin);
+    float visible = smoothstep(-0.012,0.018,asin(clamp(sun.y,-1.0,1.0))+dip);
+    float unoccluded = smoothstep(-0.004,0.008,asin(clamp(ray.y,-1.0,1.0))+dip);
+    float amount = step(0.0001,d)*visible*unoccluded*dry;
+    float warm = 1.0-smoothstep(0.02,0.42,sun.y+sin(dip)*0.4);
+    vec3 tint = mix(vec3(0.94,0.97,1.0),vec3(1.0,0.64,0.30),warm);
+    // Directional rays are analytic, bounded and have no ring/flare texture.
+    return amount*(vec3(core)+tint*(1.0-core)*clamp(halo+rays,0.0,1.0));
 }
 
 void main() {
@@ -180,18 +207,14 @@ void main() {
     vec3 ray = q.xyz * inversesqrt(len2) * (q.w < 0.0 ? -1.0 : 1.0);
     float elev = asin(clamp(ray.y, -1.0, 1.0));
     float above = elev + AirParams.y;
-    float h = max(0.0, AirParams.x), day = AirParams.w;
-    vec3 c = atmosphereColour(h, AirParams.y, elev, AirFog, day);
-    c = outerSurfaceColour(c, AirFog, h, AirParams.y, elev, AirPlanet.x, AirPlanet.y);
-    c = outerCloudColour(c, AirFog, ray, AirPlanet.x, AirPlanet.y, OuterCloud, OuterCloudLight);
+    float h = max(0.0, AirParams.x), dry = AirParams.w;
     vec3 sun = normalize(AirSun);
-    // Blend a neutral solar layer on top of the complete atmosphere. The
-    // alpha never depends on the sun direction, so no blue circular opening.
-    vec3 solar = solarLayer(ray, sun, h, above);
-    c = mix(c, vec3(1.0), clamp(solar.r*smoothstep(0.75, 0.98, day), 0.0, 1.0));
-    // Fill only the geometric underside at twilight/night; preserve the
-    // vanilla sunrise, moon and stars above it. No directional solar hole.
-    float underside = 1.0 - smoothstep(-0.035, 0.025, above);
-    float a = AirParams.z * mix(day, 1.0, underside);
+    vec3 c = atmosphereColour(h, AirParams.y, elev, AirFog, ray, sun, dry);
+    vec3 surfaceFog = mix(c,AirFog,smoothstep(0.12,0.50,sun.y));
+    c = outerSurfaceColour(c, surfaceFog, h, AirParams.y, elev, AirPlanet.x, AirPlanet.y);
+    c = outerCloudColour(c, AirFog, ray, AirPlanet.x, AirPlanet.y, OuterCloud, OuterCloudLight);
+    vec3 solar = solarLayer(ray,sun,h,AirParams.y,dry);
+    c = c+(1.0-c)*solar;
+    float a = AirParams.z * atmosphereOpacity(elev,AirParams.y,sun.y);
     fragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
 }

@@ -48,6 +48,7 @@ uniform vec2 FarHazeH;
 uniform float FarHighAir;
 // x horizon dip, y high sky weight, z dry daylight (no-pack only).
 uniform vec3 FarSkyParams;
+uniform vec3 FarAirSun;
 uniform vec4 OuterCloud;
 uniform vec3 OuterCloudLight;
 uniform float FarCurve;
@@ -148,21 +149,41 @@ float airColumn(float h, float dip, float elev) {
     float inward = 2.0 * exp(-low/H) * (1.0-exp(-chord)) / curvature;
     return local + inward;
 }
-vec3 atmosphereColour(float h, float dip, float elev, vec3 fog, float day) {
-    float scatter = 1.0 - exp(-0.14 * airColumn(h, dip, elev));
-    // Zenith brightness follows the thinning local column; do not keep
-    // an almost ground-level blue sky all the way to 20-30 km.
-    float density = exp(-max(h - 6000.0, 0.0) / 6500.0);
-    float space = smoothstep(35000.0, 80000.0, h);
-    vec3 top = vec3(0.006, 0.012, 0.028) * mix(1.0, 0.25, space)
-             + vec3(0.13, 0.30, 0.58) * density;
-    vec3 rim = mix(fog, min(vec3(1.0), fog * vec3(0.76, 0.94, 1.08)), 0.7 * day);
-    vec3 c = mix(top, rim, scatter);
-    // Blend only on the underside of the tangent. Above it, apparent
-    // atmospheric width is governed by the optical column, not a blue ring.
-    float joinWidth = mix(0.035, 0.007, smoothstep(8000.0, 50000.0, h));
-    c = mix(fog, c, smoothstep(-joinWidth, 0.0, elev + dip));
-    return mix(fog, c, day);
+float atmosphereOpacity(float elev, float dip, float sunY) {
+    // At twilight the analytic sky owns the whole sky. At deep night keep
+    // vanilla stars/moon overhead; mask the vanilla flat lower sky smoothly.
+    float twilight = smoothstep(-0.30,-0.12,sunY + sin(dip)*0.45);
+    float lower = 1.0-smoothstep(0.015,0.16,elev);
+    return mix(lower,1.0,twilight);
+}
+vec3 atmosphereColour(float h, float dip, float elev, vec3 fog, vec3 ray, vec3 sun, float dry) {
+    float day = smoothstep(0.12,0.50,sun.y);
+    float scatter = 1.0-exp(-0.14*airColumn(h,dip,elev));
+    float density = exp(-max(h-6000.0,0.0)/6500.0);
+    float space = smoothstep(35000.0,80000.0,h);
+    vec3 top = vec3(0.006,0.012,0.028)*mix(1.0,0.25,space)+vec3(0.13,0.30,0.58)*density;
+    vec3 rim = mix(fog,min(vec3(1.0),fog*vec3(0.76,0.94,1.08)),0.7);
+    float joinWidth = mix(0.035,0.007,smoothstep(8000.0,50000.0,h));
+    vec3 noon = mix(fog,mix(top,rim,scatter),smoothstep(-joinWidth,0.0,elev+dip));
+    // Directional twilight, not a global orange fog. Rayleigh-like cool
+    // background plus a warm forward scattering lobe at the curved limb.
+    float sunAlt = asin(clamp(sun.y,-1.0,1.0));
+    float lit = smoothstep(-0.25,0.10,sunAlt+dip*0.55);
+    float dusk = lit*(1.0-smoothstep(0.03,0.43,sunAlt));
+    float azimuth = 0.5+0.5*clamp(dot(ray,sun),-1.0,1.0);
+    float forward = pow(azimuth,5.0);
+    float limb = exp(-max(elev+dip,0.0)/0.075);
+    vec3 dark = vec3(0.004,0.007,0.016)+vec3(0.025,0.051,0.12)*lit;
+    vec3 cool = vec3(0.12,0.24,0.43)*lit*scatter;
+    vec3 warm = vec3(0.89,0.32,0.095)*dusk*limb*(0.12+0.88*forward);
+    vec3 twilightColour = dark+cool+warm;
+    vec3 under = mix(vec3(0.009,0.013,0.027),vec3(0.19,0.23,0.30),lit)
+        + vec3(0.19,0.065,0.02)*dusk*forward;
+    twilightColour = mix(under,twilightColour,smoothstep(-joinWidth,0.0,elev+dip));
+    vec3 c = mix(twilightColour,noon,day);
+    // Rain desaturates rather than exposing the original flat sky boundary.
+    float grey = dot(c,vec3(0.2126,0.7152,0.0722));
+    return mix(vec3(grey)*vec3(0.85,0.92,1.0),c,mix(0.28,1.0,dry));
 }
 
 // Analytic, unclassified far surface behind the real terrain. Intersect
@@ -238,16 +259,17 @@ vec3 edgeSky(vec3 fog) {
     float h = max(0.0, FarHazeH.x);
     float elev = asin(clamp(dot(normalize(viewPos), normalize(upV)), -1.0, 1.0));
     float above = elev + FarSkyParams.x;
-    float day = FarSkyParams.z;
-    vec3 c = atmosphereColour(h, FarSkyParams.x, elev, fog, day);
-    c = outerSurfaceColour(c, fog, h, FarSkyParams.x, elev, FarCurve, FarCurveFrom);
+    float dry = FarSkyParams.z;
+    vec3 sun = normalize(FarAirSun);
     vec3 viewRay = normalize(viewPos);
     vec3 east = normalize(mat3(ModelViewMat)*vec3(1.0,0.0,0.0));
     vec3 south = normalize(mat3(ModelViewMat)*vec3(0.0,0.0,1.0));
     vec3 ray = vec3(dot(viewRay,east),dot(viewRay,normalize(upV)),dot(viewRay,south));
+    vec3 c = atmosphereColour(h,FarSkyParams.x,elev,fog,ray,sun,dry);
+    vec3 surfaceFog = mix(c,fog,smoothstep(0.12,0.50,sun.y));
+    c = outerSurfaceColour(c,surfaceFog,h,FarSkyParams.x,elev,FarCurve,FarCurveFrom);
     c = outerCloudColour(c, fog, ray, FarCurve, FarCurveFrom, OuterCloud, OuterCloudLight);
-    float underside = 1.0 - smoothstep(-0.035, 0.025, above);
-    return mix(fog, c, FarSkyParams.y * mix(day, 1.0, underside));
+    return mix(fog,c,FarSkyParams.y * atmosphereOpacity(elev,FarSkyParams.x,sun.y));
 }
 void main() {
     // vertex alpha: 0.5 and up ground (band weight over the rest), under 0.5 the water's flat face (user 11-23: a tilted sea)

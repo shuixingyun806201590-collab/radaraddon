@@ -44,12 +44,16 @@ class HighAirV2(unittest.TestCase):
             previous = c
 
     def test_twilight_opacity(self):
-        for day in (0, 0.1, 0.5, 1):
+        def smooth(a,b,x):
+            z=max(0,min(1,(x-a)/(b-a)))
+            return z*z*(3-2*z)
+        for sun_y in (-1,-0.3,-0.2,0,1):
             prev = 1
-            for i in range(201):
+            twilight=smooth(-0.30,-0.12,sun_y+math.sin(0.15)*0.45)
+            for i in range(301):
                 angle = -0.1 + i * 0.001
-                x = max(0, min(1, (angle + 0.035) / 0.06))
-                a = day + (1-day)*(1-x*x*(3-2*x))
+                lower=1-smooth(0.015,0.16,angle)
+                a=lower+(1-lower)*twilight
                 self.assertGreaterEqual(a, 0)
                 self.assertLessEqual(a, 1+1e-12)
                 self.assertLessEqual(a, prev+1e-12)
@@ -187,8 +191,13 @@ class HighAirV2(unittest.TestCase):
         self.assertIn("if (!started) finishPass();", pack)
         self.assertIn("!colourSizeOk || !depthSizeOk", pack)
         self.assertIn("boolean complete = boundSize(1, 1)", pack)
-        self.assertIn("mix(day, 1.0, underside)", sky)
-        self.assertIn("mix(day, 1.0, underside)", mesh)
+        self.assertEqual(body(mesh, "atmosphereOpacity"), body(sky, "atmosphereOpacity"))
+        self.assertIn("atmosphereOpacity(elev,AirParams.y,sun.y)", sky)
+        self.assertIn("atmosphereOpacity(elev,FarSkyParams.x,sun.y)", mesh)
+        self.assertIn("uniform vec3 FarAirSun;", mesh)
+        self.assertIn("uniform vec3 PackSun;", pack)
+        self.assertIn("0.47*primary+0.21*secondary", sky)
+        self.assertNotIn("HighAir.w <= 0.0", pack)
         self.assertIn("GL13.glActiveTexture(GL13.GL_TEXTURE0 + u);\n\t\t\tcom.mojang.blaze3d.platform.GlStateManager._activeTexture", gl)
         self.assertIn("uniform vec3 FarSkyParams;", mesh)
         uniforms = json.loads(text(SHADERS / "far_mesh.json"))["uniforms"]

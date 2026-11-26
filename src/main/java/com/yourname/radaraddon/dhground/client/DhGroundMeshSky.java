@@ -88,7 +88,7 @@ final class DhGroundMeshSky {
 		if (!Float.isFinite(determinant) || Math.abs(determinant)<1e-12f) return false;
 		inv.invert();
 		shader.safeGetUniform("InvAir").set(inv);
-		shader.safeGetUniform("AirParams").set((float)Math.min(height, 1000000), (float)dip, weight, DhGroundHighAir.dryDay(sun, dry));
+		shader.safeGetUniform("AirParams").set((float)Math.min(height, 1000000), (float)dip, weight, Math.max(0f,Math.min(1f,dry)));
 		shader.safeGetUniform("AirPlanet").set((float)curve,(float)curveFrom);
 		shader.safeGetUniform("AirFog").set(fog[0],fog[1],fog[2]);
 		shader.safeGetUniform("AirSun").set((float)-Math.sin(sun),(float)Math.cos(sun),0f);
