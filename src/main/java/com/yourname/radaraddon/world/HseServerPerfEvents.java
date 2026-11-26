@@ -38,5 +38,6 @@ public final class HseServerPerfEvents {
     @SubscribeEvent public static void load(ChunkEvent.Load e){observe(e.getLevel(),2);}
     @SubscribeEvent public static void unload(ChunkEvent.Unload e){observe(e.getLevel(),3);}
     @SubscribeEvent public static void stop(ServerStoppedEvent e){WINDOW.clear();active=false;}
+    public static void reset(){WINDOW.clear();active=false;}
     public static String report(){return ENABLED?WINDOW.report():"off; enable -Dradar.hse.perfAudit=true";}
 }
