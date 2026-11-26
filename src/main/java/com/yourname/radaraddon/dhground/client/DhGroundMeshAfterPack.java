@@ -1426,15 +1426,11 @@ public final class DhGroundMeshAfterPack {
 			    // Do not change the cloud detection or the land path.
 			    // At full high-air weight the regional estimate is unused.
 			    vec3 air = pic;
-			    if (HighAir.x < 1.0) air = waterAir(p, pic);
-			    // A sky pixel and a terrain pixel behind a mesh water face must
-			    // not select unrelated haze colors at the ownership boundary.
-			    // Cloud overlay remains per-pixel above; keep the twilight
-			    // directional estimate and only stabilize the low-air residual.
-			    if (LowWaterHaze > 0.0 && meshWater(p)) {
-			        vec3 shared = waterAir(p, clamp(base,0.0,1.0));
-			        air = mix(air, shared, LowWaterHaze);
-			    }
+			    // Use one stable haze input before the regional estimate so the
+			    // directional probe is not run twice. Cloud overlay stays above.
+			    if (LowWaterHaze > 0.0 && meshWater(p))
+			        air = mix(air, clamp(base,0.0,1.0), LowWaterHaze);
+			    if (HighAir.x < 1.0) air = waterAir(p, air);
 			    if (HighAir.x > 0.0) {
 			        // A picture pixel may be a white cloud or solar bloom. Do not
 			        // use that as the optical column's source at high altitude.
