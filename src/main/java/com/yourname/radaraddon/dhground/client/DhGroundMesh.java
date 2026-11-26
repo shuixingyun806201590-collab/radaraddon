@@ -366,6 +366,7 @@ public final class DhGroundMesh {
 	private static double wayX, wayZ;
 	private static final boolean NO_OUTER_CLOUDS=Boolean.getBoolean("radar.farmesh.opt.noOuterClouds");
 	private static final boolean LAND_PACER=!Boolean.getBoolean("radar.farmesh.opt.noLandingPacer");
+	private static final boolean STRICT_UPLOAD_BUDGET=!Boolean.getBoolean("radar.farmesh.opt.noStrictUploadBudget");
 	private static long landingUntil, recoveryUntil, pressuredFrames;
 	private static int uploadLane;
 	private static boolean uploadPressure, tracePaced;
@@ -1013,6 +1014,8 @@ public final class DhGroundMesh {
 	private static int framePartDraws, frameShaderApplies, lastPartDraws, lastShaderApplies;
 	private static int frameDryWaterSkips, lastDryWaterSkips;
 	private static final boolean WATER_PART_CULL = !Boolean.getBoolean("radar.farmesh.opt.noWaterPartCull");
+	@SuppressWarnings("unchecked")
+	private static final java.util.List<DhGroundMeshPart>[] WATER_LIVE = new java.util.List[DhGroundTile.TIERS];
 	private static int drawTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack) {
 		return drawTiers(shader, camView, proj, cam, afterPack, false);
 	}
@@ -1022,11 +1025,9 @@ public final class DhGroundMesh {
 		int drawn = 0;
 		for (int t = 0; t < DhGroundTile.TIERS; t++) {
 			if (LIVE[t] == null || VERTICES[t] == 0) continue;
-			if (waterOnly) {
-				boolean anyWater = false;
-				for (DhGroundMeshPart part : LIVE[t]) if (part.hasWater) { anyWater = true; break; }
-				if (!anyWater) { frameDryWaterSkips += LIVE[t].size(); continue; }
-			}
+			java.util.List<DhGroundMeshPart> parts = waterOnly && WATER_LIVE[t] != null ? WATER_LIVE[t] : LIVE[t];
+			if (waterOnly && WATER_LIVE[t] != null) frameDryWaterSkips += LIVE[t].size() - parts.size();
+			if (parts.isEmpty()) continue;
 			double[] o = ORIGIN[t];
 			Matrix4f mv = MV.set(camView).translate((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
 			shader.safeGetUniform("FarOrigin").set((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
@@ -1036,9 +1037,8 @@ public final class DhGroundMesh {
 				RenderSystem.setShaderTexture(1, white.getId());
 			}
 			else DhGroundMeshColours.bind(t, low() && t <= from + 2);
-			if (!TIER_BATCH || LIVE[t].size()<=1) {
-				for (DhGroundMeshPart part : LIVE[t]) {
-					if (waterOnly && !part.hasWater) { frameDryWaterSkips++; continue; }
+			if (!TIER_BATCH || parts.size()<=1) {
+				for (DhGroundMeshPart part : parts) {
 					part.buffer.bind();
 					if (afterPack) DhGroundMeshAfterPack.draw(part.buffer, mv, proj, shader);
 					else part.buffer.drawWithShader(mv, proj, shader);
@@ -1058,8 +1058,7 @@ public final class DhGroundMesh {
 						shader.apply();
 					}
 					frameShaderApplies++;
-					for(DhGroundMeshPart part:LIVE[t]) {
-						if (waterOnly && !part.hasWater) { frameDryWaterSkips++; continue; }
+					for(DhGroundMeshPart part:parts) {
 						part.buffer.bind();
 						part.buffer.draw();
 						drawn++;
@@ -1661,7 +1660,8 @@ public final class DhGroundMesh {
 		putThisFrame = 0;
 		// Shared across all lane calls this frame, not restarted each put.
 		colourIntakeLeft = colourCleanupLeft = readyScanLeft = QUEUE_BUDGET ? (uploadPressure ? 64 : 256) : Integer.MAX_VALUE;
-		if(uploadPressure) {
+		try {
+		if(uploadPressure || STRICT_UPLOAD_BUDGET) {
 			// Fair rotation: at least one lane per frame, but not three
 			// unconditional costly operations when landing work is already late.
 			int misses=0;
@@ -1679,7 +1679,7 @@ public final class DhGroundMesh {
 				if(x && System.nanoTime()-start<budget) x=DhGroundMeshTruth.colourStep();
 			}
 		}
-		uploadPressure=false;
+		} finally { uploadPressure=false; }
 		// (candidate blocker A: this frame's puts to the GPU at once, a row of blocks an upload; counted with the colours)
 		long f0 = System.nanoTime();
 		long bytes = DhGroundMeshColours.flush();
@@ -1849,6 +1849,10 @@ public final class DhGroundMesh {
 					vertices += p.vertices;
 				}
 				LIVE[t] = up;
+				// Material membership is immutable for the uploaded buffers; build the filtered list only at swap.
+				java.util.List<DhGroundMeshPart> wet = new java.util.ArrayList<>();
+				for (DhGroundMeshPart p : up) if (p.hasWater) wet.add(p);
+				WATER_LIVE[t] = wet;
 				Map<Long,DhGroundMeshPart> index=new HashMap<>();
 				for(DhGroundMeshPart p:up) index.put(p.group,p);
 				LIVE_GROUPS[t]=index;
@@ -2026,6 +2030,7 @@ public final class DhGroundMesh {
 			close(LIVE[t], false);
 			close(STAGING[t], false);
 			LIVE[t] = STAGING[t] = null;
+			WATER_LIVE[t] = null;
 			LIVE_GROUPS[t]=null;
 			VERTICES[t] = 0;
 			DIRTY[t] = false;
